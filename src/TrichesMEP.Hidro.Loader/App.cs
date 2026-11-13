@@ -10,6 +10,7 @@ namespace TrichesMEP.Hidro.Loader
     /// </summary>
     public sealed class App : IExternalApplication
     {
+        private ImagensFaixa _imagensFaixa;
         /// <summary>Definição usada na criação da aba; null antes do OnStartup.</summary>
         public static FaixaDef Definicao { get; private set; }
 
@@ -31,6 +32,7 @@ namespace TrichesMEP.Hidro.Loader
                 Definicao = def;
                 Faixa.Criar(application, def, pastaIcones);
                 EspacamentoFaixa.Aplicar(def);
+                _imagensFaixa = new ImagensFaixa(Autodesk.Windows.ComponentManager.Ribbon, def);
                 RegistroLoader.Info("Aba " + def.Aba + " criada com " + def.Botoes.Count + " botões; ícones de "
                     + (pastaIcones ?? "(nenhuma pasta)") + ".");
             }
@@ -43,6 +45,8 @@ namespace TrichesMEP.Hidro.Loader
 
         public Result OnShutdown(UIControlledApplication application)
         {
+            _imagensFaixa?.Dispose();
+            _imagensFaixa = null;
             return Result.Succeeded;
         }
     }

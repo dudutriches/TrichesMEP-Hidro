@@ -22,6 +22,12 @@
   <ItemGroup>
     <Reference Include="System.Xml.Linq" />
     <Reference Include="PresentationCore" />
+    <Reference Include="PresentationFramework" />
+    <Reference Include="System.Xaml" />
     <Reference Include="WindowsBase" />
+    <Reference Include="AdWindows">
+      <HintPath>$([MSBuild]::EnsureTrailingSlash('$(RevitDir)'))AdWindows.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
   </ItemGroup>
 </Project>
