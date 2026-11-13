@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Add-in: comandos, janelas WebView2 e páginas de ui. A saída vira a pasta da versão (tools\empacotar.ps1). -->
+  <PropertyGroup>
+    <AssemblyName>TrichesMEP.Hidro</AssemblyName>
+    <RootNamespace>TrichesMEP.Hidro</RootNamespace>
+    <PastaRevit>$([MSBuild]::EnsureTrailingSlash('$(RevitDir)'))</PastaRevit>
+    <!-- Copia Newtonsoft.Json e as DLLs do WebView2 para a saída, que é a base da pasta da versão. -->
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\TrichesMEP.Hidro.Core\TrichesMEP.Hidro.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="RevitAPI">
+      <HintPath>$(PastaRevit)RevitAPI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="RevitAPIUI">
+      <HintPath>$(PastaRevit)RevitAPIUI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="PresentationCore" />
+    <Reference Include="PresentationFramework" />
+    <Reference Include="WindowsBase" />
+    <Reference Include="System.Xaml" />
+  </ItemGroup>
+
+  <!-- Arquivos que vão para a pasta da versão junto com as DLLs (spec 4.1). -->
+  <ItemGroup>
+    <None Update="faixa.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="ui\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Icons\*.png" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

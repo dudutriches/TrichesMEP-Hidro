@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RevitAddIns>
+  <AddIn Type="Application">
+    <Name>TrichesMEP Hidro</Name>
+    <Assembly>TrichesMEP.Hidro\loader\TrichesMEP.Hidro.Loader.dll</Assembly>
+    <AddInId>9DE761C4-777C-480D-98AC-B9611FEFCA91</AddInId>
+    <FullClassName>TrichesMEP.Hidro.Loader.App</FullClassName>
+    <VendorId>TRICHES</VendorId>
+    <VendorDescription>Triches Engenharia</VendorDescription>
+  </AddIn>
+</RevitAddIns>

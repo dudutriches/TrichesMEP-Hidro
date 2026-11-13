@@ -1,0 +1,93 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Autodesk.Revit.UI;
+
+namespace TrichesMEP.Hidro.Loader
+{
+    /// <summary>Cria a aba, os painéis e os botões a partir de um FaixaDef.</summary>
+    public static class Faixa
+    {
+        public static void Criar(UIControlledApplication app, FaixaDef def, string pastaIcones)
+        {
+            try
+            {
+                app.CreateRibbonTab(def.Aba);
+            }
+            catch (Autodesk.Revit.Exceptions.ArgumentException ex)
+            {
+                RegistroLoader.Info("Aba " + def.Aba + " já existia: " + ex.Message);
+            }
+
+            var caminhoLoader = typeof(Faixa).Assembly.Location;
+            foreach (var nomePainel in def.Paineis)
+            {
+                var painel = app.CreateRibbonPanel(def.Aba, nomePainel);
+                foreach (var grupo in def.Grupos(nomePainel))
+                {
+                    try
+                    {
+                        Adicionar(painel, grupo, caminhoLoader, pastaIcones);
+                    }
+                    catch (Exception ex)
+                    {
+                        RegistroLoader.Erro("Falha ao criar o botão " + string.Join(", ", grupo.Select(b => b.Id)) + ".", ex);
+                    }
+                }
+            }
+        }
+
+        static void Adicionar(RibbonPanel painel, List<BotaoDef> grupo, string caminhoLoader, string pastaIcones)
+        {
+            var dados = grupo.Select(b => Dados(b, caminhoLoader, pastaIcones)).ToList();
+            if (dados.Count == 1) painel.AddItem(dados[0]);
+            else if (dados.Count == 2) painel.AddStackedItems(dados[0], dados[1]);
+            else painel.AddStackedItems(dados[0], dados[1], dados[2]);
+        }
+
+        static PushButtonData Dados(BotaoDef botao, string caminhoLoader, string pastaIcones)
+        {
+            var dados = new PushButtonData("TrichesMEPHidro_" + botao.Id, botao.Texto, caminhoLoader, "TrichesMEP.Hidro.Loader.Cmd_" + botao.Id);
+            if (!string.IsNullOrEmpty(botao.Dica)) dados.ToolTip = botao.Dica;
+            var pequeno = Icone(pastaIcones, botao.Icone, 16);
+            if (pequeno != null) dados.Image = pequeno;
+            var grande = Icone(pastaIcones, botao.Icone, 32);
+            if (grande != null) dados.LargeImage = grande;
+            return dados;
+        }
+
+        /// <summary>
+        /// Icons\&lt;nome&gt;_&lt;tamanho&gt;.png lido por inteiro na hora (OnLoad): o arquivo não fica travado e a
+        /// pasta da versão pode ser substituída com o Revit aberto. Ausente ou ilegível: null e linha no log.
+        /// </summary>
+        public static ImageSource Icone(string pastaIcones, string nome, int tamanho)
+        {
+            if (string.IsNullOrEmpty(pastaIcones) || string.IsNullOrEmpty(nome)) return null;
+            var caminho = Path.Combine(pastaIcones, nome + "_" + tamanho + ".png");
+            if (!File.Exists(caminho))
+            {
+                RegistroLoader.Erro("Ícone ausente: " + caminho);
+                return null;
+            }
+            try
+            {
+                var imagem = new BitmapImage();
+                imagem.BeginInit();
+                imagem.CacheOption = BitmapCacheOption.OnLoad;
+                imagem.CreateOptions = BitmapCreateOptions.IgnoreImageCache;
+                imagem.UriSource = new Uri(caminho, UriKind.Absolute);
+                imagem.EndInit();
+                imagem.Freeze();
+                return imagem;
+            }
+            catch (Exception ex)
+            {
+                RegistroLoader.Erro("Ícone ilegível: " + caminho, ex);
+                return null;
+            }
+        }
+    }
+}

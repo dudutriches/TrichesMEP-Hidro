@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Loader fixo: só Revit e .NET Framework. Não referencia o Core nem Newtonsoft.Json (o Revit 2023 traz a
+       Newtonsoft 12.0.0.0 com redirecionamento próprio); faixa.json é lido com JavaScriptSerializer. -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <AssemblyName>TrichesMEP.Hidro.Loader</AssemblyName>
+    <RootNamespace>TrichesMEP.Hidro.Loader</RootNamespace>
+    <RevitDir Condition="'$(RevitDir)' == ''">C:\Program Files\Autodesk\Revit 2023\</RevitDir>
+    <PastaRevit>$([MSBuild]::EnsureTrailingSlash('$(RevitDir)'))</PastaRevit>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="RevitAPI">
+      <HintPath>$(PastaRevit)RevitAPI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="RevitAPIUI">
+      <HintPath>$(PastaRevit)RevitAPIUI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="AdWindows">
+      <HintPath>$(PastaRevit)AdWindows.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="PresentationCore" />
+    <Reference Include="PresentationFramework" />
+    <Reference Include="WindowsBase" />
+    <Reference Include="System.Xaml" />
+    <Reference Include="System.Web.Extensions" />
+  </ItemGroup>
+
+  <!-- Faixa própria do loader (mesma aba e botões, sem dicas), usada quando a versão ativa não pode ser lida na
+       inicialização. É separada do faixa.json do add-in para que editar uma dica não mude os bytes do loader. -->
+  <ItemGroup>
+    <EmbeddedResource Include="faixa-padrao.json" LogicalName="TrichesMEP.Hidro.Loader.faixa.json" />
+  </ItemGroup>
+
+</Project>

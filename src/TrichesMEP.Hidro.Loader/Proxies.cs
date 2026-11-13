@@ -1,0 +1,25 @@
+using Autodesk.Revit.Attributes;
+using Autodesk.Revit.DB;
+using Autodesk.Revit.UI;
+
+namespace TrichesMEP.Hidro.Loader
+{
+    [Transaction(TransactionMode.Manual)]
+    public sealed class Cmd_EstudosPreliminares : IExternalCommand
+    {
+        public Result Execute(ExternalCommandData commandData, ref string message, ElementSet elements)
+        {
+            return Encaminhador.Executar(App.Comando("EstudosPreliminares"), commandData, ref message, elements);
+        }
+    }
+
+    [Transaction(TransactionMode.Manual)]
+    public sealed class Cmd_DiagnosticoRede : IExternalCommand
+    {
+        public Result Execute(ExternalCommandData commandData, ref string message, ElementSet elements)
+        {
+            return Encaminhador.Executar(App.Comando("DiagnosticoRede"), commandData, ref message, elements);
+        }
+    }
+
+}

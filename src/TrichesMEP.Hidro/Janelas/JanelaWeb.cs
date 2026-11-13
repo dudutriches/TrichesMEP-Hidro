@@ -1,0 +1,385 @@
+using System;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media;
+using Microsoft.Web.WebView2.Core;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using TrichesMEP.Hidro.Core.Infra;
+using TrichesMEP.Hidro.Core.Servicos;
+
+namespace TrichesMEP.Hidro.Janelas
+{
+    /// <summary>
+    /// Janela WPF com WebView2 que mostra uma página de ui\ (servida em https://trichesmep-hidro.local/) e troca
+    /// mensagens JSON com o C#: "pronto" recebe a carga inicial; os demais comandos vão ao RoteadorMensagens
+    /// e a resposta volta à página. DeveFechar é consultado depois de cada resposta.
+    /// </summary>
+    public sealed class JanelaWeb : Window
+    {
+        public const string Host = "trichesmep-hidro.local";
+        private const string Origem = "https://" + Host + "/";
+
+        // Atributos do DWM para a barra de título (Windows 10 20H1 ou mais novo; cores só no Windows 11).
+        private const int DwmwaModoEscuro = 20;
+        private const int DwmwaCorBorda = 34;
+        private const int DwmwaCorLegenda = 35;
+        private const int DwmwaCorTexto = 36;
+        private const int DwmCorPadrao = unchecked((int)0xFFFFFFFF);
+
+        private static bool _loaderPreparado;
+
+        private readonly Microsoft.Web.WebView2.Wpf.WebView2 _web;
+        private readonly RoteadorMensagens _roteador;
+        private readonly JObject _cargaInicial;
+        private readonly string _paginaRelativa;
+        private readonly string _pastaVersao;
+        private readonly string _pastaPerfil;
+        private bool _fechada;
+        private bool _imprimindo;
+        private bool _impressaoPreparada;
+
+        public JanelaWeb(string titulo, string paginaRelativa, double largura, double altura,
+            RoteadorMensagens roteador, JObject cargaInicial)
+        {
+            _roteador = roteador ?? throw new ArgumentNullException(nameof(roteador));
+            _cargaInicial = cargaInicial ?? new JObject();
+            _paginaRelativa = (paginaRelativa ?? "").Replace('\\', '/').TrimStart('/');
+            // Lida agora: se o usuário trocar de versão com a janela abrindo, ela continua com os arquivos da sua versão.
+            _pastaVersao = Caminhos.PastaVersao;
+            _pastaPerfil = Caminhos.Padrao().PastaWebView2;
+            bool escuro = (bool?)_cargaInicial.SelectToken("dados.preferencias.IsDarkTheme") ?? true;
+
+            // Cabe na área de trabalho (notebook 1366x768 a 125 %: ~580 DIP de altura); o tamanho pedido vale quando couber.
+            largura = Math.Min(largura, SystemParameters.WorkArea.Width);
+            altura = Math.Min(altura, SystemParameters.WorkArea.Height);
+
+            Title = titulo;
+            Width = largura;
+            Height = altura;
+            MinWidth = largura;
+            MinHeight = altura;
+            // Centro da tela: com dono nativo (WindowInteropHelper), CenterOwner aplica a escala do monitor duas vezes
+            // ao retângulo do Revit e, a 200 %, abria a janela no canto superior esquerdo. O dono continua valendo.
+            WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            Background = Pincel(escuro);
+
+            _web = new Microsoft.Web.WebView2.Wpf.WebView2
+            {
+                DefaultBackgroundColor = escuro ? System.Drawing.Color.FromArgb(0x14, 0x14, 0x14) : System.Drawing.Color.White
+            };
+            Content = _web;
+
+            SourceInitialized += (s, e) => AplicarTemaBarra(escuro);
+            Loaded += AoCarregar;
+            Closing += (s, e) => { if (_imprimindo || _impressaoPreparada) e.Cancel = true; };
+            Closed += AoFechar;
+        }
+
+        /// <summary>Consultado depois de cada resposta à página; true fecha a janela.</summary>
+        public Func<bool> DeveFechar { get; set; }
+
+        /// <summary>Memorial A4 retrato com margens definidas pelo CSS. O padrão mantém os relatórios em paisagem.</summary>
+        public bool ImprimirPdfEmRetrato { get; set; }
+
+        /// <summary>Congela exclusivamente o recorte recebido; não consulta o estado vivo dos filtros da página.</summary>
+        public async Task PrepararImpressaoAsync(JObject conteudo)
+        {
+            if (_fechada || _web.CoreWebView2 == null) throw new InvalidOperationException("A página do relatório ainda não está pronta.");
+            if (_imprimindo || _impressaoPreparada) throw new InvalidOperationException("Uma exportação PDF já está em andamento.");
+            _impressaoPreparada = true;
+            try
+            {
+                string script = "window.prepararImpressaoRelatorio(" + conteudo.ToString(Formatting.None) + ")";
+                string resultado = await _web.CoreWebView2.ExecuteScriptAsync(script);
+                if (resultado != "true") throw new InvalidOperationException("A página não preparou o recorte solicitado para impressão.");
+            }
+            catch
+            {
+                await LimparImpressaoAsync();
+                throw;
+            }
+        }
+
+        /// <summary>Restaura a página somente depois de terminar a API de impressão.</summary>
+        public async Task LimparImpressaoAsync()
+        {
+            try
+            {
+                if (!_fechada && _web.CoreWebView2 != null)
+                    await _web.CoreWebView2.ExecuteScriptAsync("window.limparImpressaoRelatorio()");
+            }
+            finally { _impressaoPreparada = false; }
+        }
+
+        /// <summary>Imprime o HTML local já preparado; mantém a janela viva até a conclusão do WebView.</summary>
+        public async Task<bool> ImprimirPdfAsync(string caminho)
+        {
+            if (_fechada || _web.CoreWebView2 == null) throw new InvalidOperationException("A página do relatório ainda não está pronta.");
+            if (_imprimindo) throw new InvalidOperationException("Uma exportação PDF já está em andamento.");
+            _imprimindo = true;
+            try
+            {
+                var ajustes = _web.CoreWebView2.Environment.CreatePrintSettings();
+                ajustes.Orientation = ImprimirPdfEmRetrato
+                    ? CoreWebView2PrintOrientation.Portrait : CoreWebView2PrintOrientation.Landscape;
+                ajustes.ShouldPrintBackgrounds = true;
+                ajustes.ShouldPrintHeaderAndFooter = false;
+                ajustes.PageWidth = ImprimirPdfEmRetrato ? 210d / 25.4d : 8.27;
+                ajustes.PageHeight = ImprimirPdfEmRetrato ? 297d / 25.4d : 11.69;
+                ajustes.MarginTop = ajustes.MarginBottom = ajustes.MarginLeft = ajustes.MarginRight = ImprimirPdfEmRetrato ? 0 : 0.35;
+                return await _web.CoreWebView2.PrintToPdfAsync(caminho, ajustes);
+            }
+            finally { _imprimindo = false; }
+        }
+
+        /// <summary>Memorial hidrossanitário em papel branco, preservando o fundo da janela depois da impressão ou de falha.</summary>
+        public async Task<bool> ImprimirPdfFundoBrancoAsync(string caminho)
+        {
+            System.Drawing.Color anterior = _web.DefaultBackgroundColor;
+            try
+            {
+                _web.DefaultBackgroundColor = System.Drawing.Color.White;
+                return await ImprimirPdfAsync(caminho);
+            }
+            finally { if (!_fechada) _web.DefaultBackgroundColor = anterior; }
+        }
+
+        /// <summary>
+        /// Antes de abrir uma janela: confere se o WebView2 Runtime está instalado e se a pasta do perfil aceita
+        /// escrita. Se não, mostra o diálogo da seção 9 da spec e devolve false (o comando não abre a janela).
+        /// </summary>
+        public static bool VerificarAmbiente()
+        {
+            string pastaPerfil = Caminhos.Padrao().PastaWebView2;
+            try
+            {
+                PrepararLoader(Caminhos.PastaVersao);
+                if (string.IsNullOrEmpty(CoreWebView2Environment.GetAvailableBrowserVersionString()))
+                {
+                    Log.Erro("WebView2 Runtime não encontrado (versão vazia).");
+                    Dialogos.WebView2Ausente();
+                    return false;
+                }
+            }
+            catch (WebView2RuntimeNotFoundException ex)
+            {
+                Log.Erro("WebView2 Runtime não encontrado.", ex);
+                Dialogos.WebView2Ausente();
+                return false;
+            }
+            catch (Exception ex)
+            {
+                Log.Erro("Falha ao verificar o WebView2.", ex);
+                MostrarFalha(ex, pastaPerfil);
+                return false;
+            }
+
+            if (!DiagnosticoWebView2.PastaGravavel(pastaPerfil))
+            {
+                Log.Erro("Sem permissão de escrita na pasta do perfil do WebView2: " + pastaPerfil);
+                Dialogos.Erro(Dialogos.TituloPadrao, MensagemPerfil(pastaPerfil));
+                return false;
+            }
+            return true;
+        }
+
+        /// <summary>Barra de título escura (#141414, texto #E6E6E6, borda #2A2A2A) ou a do sistema.</summary>
+        public void AplicarTemaBarra(bool escuro)
+        {
+            Background = Pincel(escuro);
+            IntPtr hwnd = new WindowInteropHelper(this).Handle;
+            if (hwnd == IntPtr.Zero) return;
+            DefinirAtributo(hwnd, DwmwaModoEscuro, escuro ? 1 : 0);
+            DefinirAtributo(hwnd, DwmwaCorBorda, escuro ? 0x002A2A2A : DwmCorPadrao);
+            DefinirAtributo(hwnd, DwmwaCorLegenda, escuro ? 0x00141414 : DwmCorPadrao);
+            DefinirAtributo(hwnd, DwmwaCorTexto, escuro ? 0x00E6E6E6 : DwmCorPadrao);
+        }
+
+        private async void AoCarregar(object sender, RoutedEventArgs e)
+        {
+            Loaded -= AoCarregar;
+            try
+            {
+                await IniciarAsync();
+            }
+            catch (Exception ex)
+            {
+                Log.Erro("Falha ao iniciar o WebView2.", ex);
+                // Fora do evento Loaded: fecha a janela e mostra o diálogo sem reentrar no evento.
+                _ = Dispatcher.BeginInvoke(new Action(() => FecharComFalha(ex)));
+            }
+        }
+
+        private async Task IniciarAsync()
+        {
+            if (string.IsNullOrEmpty(_pastaVersao))
+                throw new InvalidOperationException(
+                    "A pasta da versão ativa não foi informada pelo loader (" + Caminhos.ChavePastaVersao + ").");
+            PrepararLoader(_pastaVersao);
+
+            CoreWebView2Environment ambiente = await CoreWebView2Environment.CreateAsync(userDataFolder: _pastaPerfil);
+            if (_fechada) return;
+            await _web.EnsureCoreWebView2Async(ambiente);
+            if (_fechada) return;
+
+            CoreWebView2 core = _web.CoreWebView2;
+            core.Settings.AreDefaultContextMenusEnabled = false;
+            core.Settings.IsStatusBarEnabled = false;
+            core.Settings.IsZoomControlEnabled = false;
+            // F5/Ctrl+R recarregariam a página com a carga inicial antiga; impressão, busca e zoom também ficam desligados.
+            core.Settings.AreBrowserAcceleratorKeysEnabled = false;
+            core.SetVirtualHostNameToFolderMapping(Host, Path.Combine(_pastaVersao, "ui"), CoreWebView2HostResourceAccessKind.Allow);
+            core.NavigationStarting += (s, e) =>
+            {
+                // Só as páginas do TrichesMEP Hidro: um link externo não substitui o conteúdo da janela.
+                if (!e.Uri.StartsWith(Origem, StringComparison.OrdinalIgnoreCase)) e.Cancel = true;
+            };
+            // Popups bloqueados: target=_blank e window.open não abrem janela fora do bloqueio de navegação.
+            core.NewWindowRequested += (s, e) => e.Handled = true;
+            core.WebMessageReceived += AoReceberMensagem;
+            try
+            {
+                // Todas as versões usam a mesma origem: sem cache, uma versão nova nunca recebe arquivos da anterior.
+                await core.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.DiskCache);
+            }
+            catch (Exception ex)
+            {
+                Log.Erro("Não foi possível limpar o cache do WebView2.", ex);
+            }
+            if (_fechada) return;
+            core.Navigate(Origem + _paginaRelativa);
+        }
+
+        private void AoReceberMensagem(object sender, CoreWebView2WebMessageReceivedEventArgs e)
+        {
+            string origem = e.Source ?? "";
+            if (!origem.StartsWith(Origem, StringComparison.OrdinalIgnoreCase)) return;
+            string json = e.WebMessageAsJson;
+            // Responde fora do evento do WebView2: exportar e importar abrem diálogos modais,
+            // e um diálogo modal dentro do evento trava a página.
+            Dispatcher.BeginInvoke(new Action(() => Processar(json)));
+        }
+
+        private async void Processar(string json)
+        {
+            if (_fechada) return;
+            try
+            {
+                if (EhPronto(json))
+                {
+                    Enviar(_cargaInicial);
+                    return;
+                }
+                JObject resposta = await _roteador.DespacharAsync(json);
+                if (_fechada) return;
+                Enviar(resposta);
+                if (DeveFechar != null && DeveFechar()) Close();
+            }
+            catch (Exception ex)
+            {
+                Log.Erro("Falha ao tratar a mensagem da página.", ex);
+            }
+        }
+
+        private void Enviar(JObject mensagem)
+        {
+            _web.CoreWebView2?.PostWebMessageAsJson(mensagem.ToString(Formatting.None));
+        }
+
+        private static bool EhPronto(string json)
+        {
+            if (string.IsNullOrEmpty(json)) return false;
+            try
+            {
+                JToken cmd = JObject.Parse(json)["cmd"];
+                return cmd != null && cmd.Type == JTokenType.String && (string)cmd == "pronto";
+            }
+            catch (JsonException)
+            {
+                return false;
+            }
+        }
+
+        private void AoFechar(object sender, EventArgs e)
+        {
+            _fechada = true;
+            // Closed roda no WndProc do WPF, na linha do Revit: nenhuma exceção pode escapar daqui.
+            try
+            {
+                _web.Dispose();
+            }
+            catch (Exception ex)
+            {
+                Log.Erro("Falha ao liberar o WebView2.", ex);
+            }
+        }
+
+        private void FecharComFalha(Exception ex)
+        {
+            if (_fechada) return; // o usuário fechou durante a inicialização: nada a mostrar
+            try
+            {
+                Close();
+            }
+            catch (InvalidOperationException erro)
+            {
+                Log.Erro("Falha ao fechar a janela depois do erro do WebView2.", erro);
+            }
+            MostrarFalha(ex, _pastaPerfil);
+        }
+
+        private static void MostrarFalha(Exception ex, string pastaPerfil)
+        {
+            switch (DiagnosticoWebView2.Classificar(ex))
+            {
+                case FalhaWebView2.RuntimeAusente:
+                    Dialogos.WebView2Ausente();
+                    break;
+                case FalhaWebView2.PerfilSemPermissao:
+                    Dialogos.Erro(Dialogos.TituloPadrao, MensagemPerfil(pastaPerfil));
+                    break;
+                default:
+                    Dialogos.Erro(Dialogos.TituloPadrao, "Não foi possível abrir a janela do TrichesMEP Hidro: " + ex.Message);
+                    break;
+            }
+        }
+
+        private static string MensagemPerfil(string pasta) =>
+            "O navegador embutido não tem permissão para gravar na pasta do perfil:\n" + pasta +
+            "\n\nVerifique as permissões dessa pasta (ou apague-a, para que seja criada de novo) e clique outra vez no botão.";
+
+        /// <summary>Informa ao SDK onde está o WebView2Loader.dll nativo da versão ativa (uma vez por sessão).</summary>
+        private static void PrepararLoader(string pastaVersao)
+        {
+            if (_loaderPreparado || string.IsNullOrEmpty(pastaVersao)) return;
+            _loaderPreparado = true;
+            string pastaNativa = Path.Combine(pastaVersao, "runtimes", "win-x64", "native");
+            if (!File.Exists(Path.Combine(pastaNativa, "WebView2Loader.dll"))) return;
+            try
+            {
+                CoreWebView2Environment.SetLoaderDllFolderPath(pastaNativa);
+            }
+            catch (Exception ex)
+            {
+                // Uma versão anterior já carregou o WebView2Loader.dll nesta sessão do Revit; ele continua valendo.
+                Log.Info("WebView2Loader.dll já carregado: " + ex.Message);
+            }
+        }
+
+        private static SolidColorBrush Pincel(bool escuro) =>
+            new SolidColorBrush(escuro ? Color.FromRgb(0x14, 0x14, 0x14) : Colors.White);
+
+        private static void DefinirAtributo(IntPtr hwnd, int atributo, int valor)
+        {
+            // Em versões do Windows sem o atributo, o DWM devolve erro e nada muda: o retorno é ignorado de propósito.
+            DwmSetWindowAttribute(hwnd, atributo, ref valor, sizeof(int));
+        }
+
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int atributo, ref int valor, int tamanho);
+    }
+}

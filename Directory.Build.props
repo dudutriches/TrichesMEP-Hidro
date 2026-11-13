@@ -1,0 +1,23 @@
+<Project>
+
+  <!-- Valores comuns a todos os projetos do repositório (src e tests). -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <PlatformTarget>x64</PlatformTarget>
+    <Deterministic>true</Deterministic>
+    <Company>Triches Engenharia</Company>
+    <Product>TrichesMEP Hidro</Product>
+    <Copyright>Triches Engenharia</Copyright>
+    <!-- Pasta do Revit 2023 das referências RevitAPI, RevitAPIUI e AdWindows (sempre com Private=false). -->
+    <RevitDir Condition="'$(RevitDir)' == ''">C:\Program Files\Autodesk\Revit 2023\</RevitDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Assemblies de referência do .NET Framework 4.8 sem depender do Developer Pack instalado. -->
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

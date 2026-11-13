@@ -1,0 +1,57 @@
+
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{0F719DBC-98B1-4605-A458-1A6039EF7DBF}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TrichesMEP.Hidro.Core", "src\TrichesMEP.Hidro.Core\TrichesMEP.Hidro.Core.csproj", "{FCAFD855-6ED3-45A7-B2B9-8CF832546D7A}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TrichesMEP.Hidro.Loader", "src\TrichesMEP.Hidro.Loader\TrichesMEP.Hidro.Loader.csproj", "{6ACF4993-5513-4474-BABB-4C02448487C0}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TrichesMEP.Hidro", "src\TrichesMEP.Hidro\TrichesMEP.Hidro.csproj", "{DA40DB31-7549-40C4-8523-84E9BC60C6C4}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{B0CAF6A9-476B-48A3-8965-6126CA7CADB8}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TrichesMEP.Hidro.Core.Tests", "tests\TrichesMEP.Hidro.Core.Tests\TrichesMEP.Hidro.Core.Tests.csproj", "{913E8C25-2DC1-4F0D-9C11-E9BB01406382}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TrichesMEP.Hidro.Loader.Tests", "tests\TrichesMEP.Hidro.Loader.Tests\TrichesMEP.Hidro.Loader.Tests.csproj", "{52038064-4FD5-421C-B180-0D63B53703B2}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{FCAFD855-6ED3-45A7-B2B9-8CF832546D7A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{FCAFD855-6ED3-45A7-B2B9-8CF832546D7A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{FCAFD855-6ED3-45A7-B2B9-8CF832546D7A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{FCAFD855-6ED3-45A7-B2B9-8CF832546D7A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6ACF4993-5513-4474-BABB-4C02448487C0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6ACF4993-5513-4474-BABB-4C02448487C0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6ACF4993-5513-4474-BABB-4C02448487C0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6ACF4993-5513-4474-BABB-4C02448487C0}.Release|Any CPU.Build.0 = Release|Any CPU
+		{DA40DB31-7549-40C4-8523-84E9BC60C6C4}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{DA40DB31-7549-40C4-8523-84E9BC60C6C4}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DA40DB31-7549-40C4-8523-84E9BC60C6C4}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{DA40DB31-7549-40C4-8523-84E9BC60C6C4}.Release|Any CPU.Build.0 = Release|Any CPU
+		{913E8C25-2DC1-4F0D-9C11-E9BB01406382}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{913E8C25-2DC1-4F0D-9C11-E9BB01406382}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{913E8C25-2DC1-4F0D-9C11-E9BB01406382}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{913E8C25-2DC1-4F0D-9C11-E9BB01406382}.Release|Any CPU.Build.0 = Release|Any CPU
+		{52038064-4FD5-421C-B180-0D63B53703B2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{52038064-4FD5-421C-B180-0D63B53703B2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{52038064-4FD5-421C-B180-0D63B53703B2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{52038064-4FD5-421C-B180-0D63B53703B2}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{FCAFD855-6ED3-45A7-B2B9-8CF832546D7A} = {0F719DBC-98B1-4605-A458-1A6039EF7DBF}
+		{6ACF4993-5513-4474-BABB-4C02448487C0} = {0F719DBC-98B1-4605-A458-1A6039EF7DBF}
+		{DA40DB31-7549-40C4-8523-84E9BC60C6C4} = {0F719DBC-98B1-4605-A458-1A6039EF7DBF}
+		{913E8C25-2DC1-4F0D-9C11-E9BB01406382} = {B0CAF6A9-476B-48A3-8965-6126CA7CADB8}
+		{52038064-4FD5-421C-B180-0D63B53703B2} = {B0CAF6A9-476B-48A3-8965-6126CA7CADB8}
+	EndGlobalSection
+EndGlobal

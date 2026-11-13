@@ -1,0 +1,172 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { novoEstudo, aplicarPrevia, consolidarAmbientes } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/estado.mjs';
+
+const ambiente = (id, fonteId, unidade = '101', dormitorios = 1) => ({
+  id, origem: { projetoId: 'projeto', fonteId, elementoUniqueId: id },
+  lido: { nome: 'Dormitório', numero: id, unidade, area: { valorM2: 12, natureza: 'liquida' } },
+  adotado: { incluir: true, uso: 'dormitorio', dormitorios, unidadeId: unidade, areaM2: 12, revisado: true }, pendencias: [],
+});
+const previa = (ambientes, fonteId = 'v1') => ({ ambientes, fontes: [{ id: fonteId, nome: fonteId }], coletadoUtc: '2026-11-04T00:00:00Z', pendencias: [] });
+
+test('estudo novo distingue ausência de zero e congela origem do Recalque', () => {
+  const a = novoEstudo(), b = novoEstudo();
+  assert.equal(a.tipo, 'TrichesMEP.EstudosPreliminares');
+  assert.equal(a.consumo.adotadoLdia, null);
+  assert.equal(a.reservatorios.dias, 2);
+  assert.equal(a.referencia.sha256, 'FA254900C768E06D7499E555F09B2BAA9099F22BF726DF0206A97B0BA5297BA1');
+  a.populacao.parcelas.push({ id: 'manual' });
+  assert.equal(b.populacao.parcelas.length, 0);
+});
+
+test('prévia não confirma classificação e recoleta igual preserva correções sem duplicar', () => {
+  const p = previa([ambiente('a', 'v1')]);
+  const a = aplicarPrevia(novoEstudo(), p);
+  assert.equal(a.ambientes[0].adotado.revisado, false);
+  a.ambientes[0].adotado.areaM2 = 15;
+  a.ambientes[0].adotado.revisado = true;
+  const b = aplicarPrevia(a, p);
+  assert.equal(b.ambientes.length, 1);
+  assert.equal(b.ambientes[0].adotado.areaM2, 15);
+  assert.equal(p.ambientes[0].adotado.areaM2, 12);
+});
+
+test('mudança na origem pede substituição explícita e mantém original ao cancelar', () => {
+  const a = aplicarPrevia(novoEstudo(), previa([ambiente('a', 'v1')]));
+  a.ambientes[0].adotado.areaM2 = 16;
+  a.ambientes[0].adotado.revisado = true;
+  const p = previa([ambiente('a', 'v1')]);
+  p.ambientes[0].lido.area.valorM2 = 13;
+  assert.throws(() => aplicarPrevia(a, p), /substitu|correç/i);
+  assert.equal(a.ambientes[0].adotado.areaM2, 16);
+  assert.equal(aplicarPrevia(a, p, true).ambientes[0].adotado.areaM2, 13);
+});
+
+test('instâncias distintas permanecem distintas e reconsolidação não soma pavimentos novamente', () => {
+  let a = aplicarPrevia(novoEstudo(), previa([ambiente('a', 'v1'), ambiente('b', 'v1')]));
+  a = aplicarPrevia(a, previa([ambiente('c', 'v2'), ambiente('d', 'v2')], 'v2'));
+  for (const row of a.ambientes) row.adotado.revisado = true;
+  a.coleta.ocorrenciasDistintasConfirmadas = true;
+  const b = consolidarAmbientes(a), c = consolidarAmbientes(b);
+  assert.equal(b.populacao.parcelas.reduce((s, p) => s + p.quantidade, 0), 4);
+  assert.deepEqual(c.populacao.parcelas, b.populacao.parcelas);
+  assert.equal(b.residuos.unidades.u2, 2);
+  assert.equal(a.populacao.parcelas.length, 0);
+});
+
+test('consolidação preserva parcelas manuais, separa áreas auxiliares e não exige área para contar dormitório', () => {
+  const a = novoEstudo();
+  a.populacao.parcelas = [{ id: 'manual', criterio: 'casanHotelEmp', quantidade: 2, repeticoes: 1, origemIds: [] }];
+  const quarto = ambiente('a', 'v1'); quarto.lido.area.valorM2 = null; quarto.adotado.areaM2 = null;
+  const loja = ambiente('b', 'v1'); loja.adotado = { incluir: true, uso: 'loja', areaM2: 80, revisado: true };
+  a.ambientes = [quarto, loja];
+  const b = consolidarAmbientes(a);
+  assert.equal(b.populacao.parcelas.find(x => x.id === 'manual').quantidade, 2);
+  assert.equal(b.consumo.complementosModelo.lojasM2, 80);
+  assert.equal(b.consumo.complementos.lojasM2, 0);
+  assert.equal(b.coleta.pendencias.length, 0);
+});
+
+test('unidade ausente não vira população de lixo confirmada, permitindo adoção justificada', () => {
+  const a = novoEstudo(); a.ambientes = [ambiente('a', 'v1', null)];
+  const b = consolidarAmbientes(a);
+  assert.ok(b.coleta.pendencias.some(p => /unidade/i.test(p.mensagem)));
+  assert.equal(b.coleta.revalidada, false);
+  b.residuos.populacao = 2; b.residuos.justificativaPopulacao = 'Contagem manual conferida';
+  assert.equal(consolidarAmbientes(b).coleta.pendencias.length, 0);
+});
+
+test('abertura exige recoleta, mesmo que as linhas guardadas estejam revisadas', () => {
+  const a = novoEstudo(); a.ambientes = [ambiente('a', 'v1')]; a.coleta.exigeRecoleta = true;
+  assert.equal(consolidarAmbientes(a).coleta.revalidada, false);
+});
+
+test('identidade duplicada na mesma prévia é recusada', () => {
+  assert.throws(() => aplicarPrevia(novoEstudo(), previa([ambiente('a', 'v1'), ambiente('a', 'v1')])), /duplicad|repetid/i);
+});
+
+test('área bruta não é adotada automaticamente e exclusão técnica da prévia é preservada', () => {
+  const bruto = ambiente('a', 'v1'); bruto.lido.area.natureza = 'bruta';
+  const excluido = ambiente('b', 'v1'); excluido.adotado.incluir = false;
+  const a = aplicarPrevia(novoEstudo(), previa([bruto, excluido]));
+  assert.equal(a.ambientes[0].adotado.areaM2, null);
+  assert.equal(a.ambientes[1].adotado.incluir, false);
+});
+
+test('leitura incompleta exige complementação manual identificada e conferida', () => {
+  const p = previa([]); p.pendencias = ['IFC sem IfcSpace: complete o estudo manualmente.'];
+  const a = aplicarPrevia(novoEstudo(), p);
+  a.populacao.parcelas = [{ id: 'manual', criterio: 'multifam', quantidade: 20, repeticoes: 1, origemIds: [] }];
+  let b = consolidarAmbientes(a);
+  assert.equal(b.coleta.revalidada, false);
+  assert.ok(b.coleta.pendencias.some(p => /complet|leitura/i.test(p.mensagem)));
+  a.coleta.leituraParcialConfirmada = true;
+  assert.equal(consolidarAmbientes(a).coleta.revalidada, false);
+  a.coleta.justificativaLeitura = '10 unidades de dois dormitórios, conferidas manualmente na planta.';
+  a.residuos.unidades.u2 = 10;
+  b = consolidarAmbientes(a);
+  assert.equal(b.coleta.revalidada, true);
+  assert.equal(b.residuos.unidades.u2, 10);
+  assert.equal(b.coleta.avisos.length, 1);
+});
+
+test('reconsolidação preserva contagem manual de unidades e atualiza somente o rastro do modelo', () => {
+  const a = novoEstudo(); a.residuos.unidades.u2 = 10;
+  assert.equal(consolidarAmbientes(a).residuos.unidades.u2, 10);
+  a.ambientes = [ambiente('a', 'v1', '101', 2)];
+  const b = consolidarAmbientes(a);
+  assert.equal(b.residuos.unidadesModelo.u2, 1);
+  assert.equal(b.residuos.unidades.u2, 10);
+});
+
+test('recoletar uma origem não revalida outras origens antigas preservadas', () => {
+  const a = novoEstudo(); a.ambientes = [ambiente('a', 'v1'), ambiente('b', 'v2')];
+  a.coleta.fontes = [{ id: 'v1' }, { id: 'v2' }];
+  a.coleta.exigeRecoleta = true; a.coleta.fontesDesatualizadas = ['v1', 'v2'];
+  let b = aplicarPrevia(a, previa([ambiente('a', 'v1')]));
+  b.coleta.ocorrenciasDistintasConfirmadas = true;
+  assert.equal(b.coleta.exigeRecoleta, true);
+  assert.deepEqual(b.coleta.fontesDesatualizadas, ['v2']);
+  assert.equal(consolidarAmbientes(b).coleta.revalidada, false);
+  b = aplicarPrevia(b, previa([ambiente('b', 'v2')], 'v2'));
+  b.coleta.ocorrenciasDistintasConfirmadas = true;
+  assert.equal(consolidarAmbientes(b).coleta.revalidada, true);
+});
+
+test('GUID repetido na mesma instância exige excluir ou resolver a representação duplicada', () => {
+  const a = novoEstudo(); a.ambientes = [ambiente('a', 'v1'), ambiente('b', 'v1')];
+  a.ambientes.forEach(r => r.origem.ifcGuid = 'duplicado');
+  assert.ok(consolidarAmbientes(a).coleta.pendencias.some(p => /GUID|duplicad/i.test(p.mensagem)));
+  a.ambientes[1].adotado.incluir = false;
+  assert.equal(consolidarAmbientes(a).coleta.pendencias.length, 0);
+});
+
+test('origem manual da contagem permanece quando o modelo passa pelo mesmo valor adotado', () => {
+  let a = novoEstudo();
+  a.ambientes = [ambiente('a', 'v1', '101', 2)];
+  a = consolidarAmbientes(a);
+  a.residuos.unidades.u2 = 2;
+  a.ambientes.push(ambiente('b', 'v1', '102', 2));
+  a = consolidarAmbientes(a);
+  assert.equal(a.residuos.unidades.u2, 2);
+  a.ambientes.push(ambiente('c', 'v1', '103', 2));
+  a = consolidarAmbientes(a);
+  assert.equal(a.residuos.unidadesModelo.u2, 3);
+  assert.equal(a.residuos.unidades.u2, 2);
+  assert.equal(a.residuos.unidadesEditadas, true);
+});
+
+test('consolidação conserva coeficientes personalizados e separa grupos com coeficientes diferentes', async () => {
+  const a = novoEstudo();
+  const r1 = ambiente('a', 'v1', '101', 2), r2 = ambiente('b', 'v1', '102', 1);
+  Object.assign(r1.adotado, { criterio: 'custom', perBed: 3, perCap: 180 });
+  Object.assign(r2.adotado, { criterio: 'custom', perBed: 2, perCap: 250 });
+  a.ambientes = [r1, r2];
+  const b = consolidarAmbientes(a);
+  assert.equal(b.populacao.parcelas.length, 2);
+  const { calcularPopulacao } = await import('../../src/TrichesMEP.Hidro/ui/estudos-preliminares/calculos.mjs');
+  const p = calcularPopulacao(b.populacao.parcelas);
+  assert.equal(p.pessoasAgua, 8);
+  assert.equal(p.consumoLdia, 1580);
+  assert.equal(p.parcelas[0].consumoLdia, 1080);
+});
