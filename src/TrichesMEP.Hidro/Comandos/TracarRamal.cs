@@ -18,6 +18,7 @@ namespace TrichesMEP.Hidro.Comandos
     {
         public Result Execute(ExternalCommandData commandData, ref string message, ElementSet elements)
         {
+            Log.Configurar(Caminhos.Padrao().PastaLogs);
             try
             {
                 UIApplication aplicacao = commandData.Application;
