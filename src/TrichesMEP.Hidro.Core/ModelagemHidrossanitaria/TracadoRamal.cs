@@ -74,6 +74,37 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             return alternativas.AsReadOnly();
         }
 
+        /// <summary>Cosseno da maior quebra que a luva aceita entre dois tubos. Medido no Revit 2023: une a 0,802°
+        /// (ponta plana e ramal a 1,4 %) e recusa a 0,917° (1,6 %). O limite fica logo acima do valor que uniu.</summary>
+        public static readonly double CossenoDeAlinhamento = Math.Cos(0.81 * Math.PI / 180);
+
+        /// <summary>A luva só une tubos alinhados: diz se a ponta de origem, com o eixo dado para fora do tubo,
+        /// aceita um ramal na declividade pedida, e quanto a ponta desce no sentido da saída (negativo: sobe).</summary>
+        public static bool SaidaAlinhada(double eixoX, double eixoY, double eixoZ, double declividadePercentual,
+            out double quedaDaOrigemPercentual)
+        {
+            double horizontal = Math.Sqrt(eixoX * eixoX + eixoY * eixoY), queda = declividadePercentual / 100;
+            quedaDaOrigemPercentual = -eixoZ / horizontal * 100;
+            double cosseno = (horizontal - eixoZ * queda)
+                / (Math.Sqrt(horizontal * horizontal + eixoZ * eixoZ) * Math.Sqrt(1 + queda * queda));
+            return cosseno >= CossenoDeAlinhamento;
+        }
+
+        /// <summary>Por que nenhuma rota cabe até o destino, com a medida e a saída. Mesmos limites de TentarCalcular.</summary>
+        public static string MotivoSemRota(Ponto origemMm, double direcaoX, double direcaoY, double destinoXmm, double destinoYmm,
+            double comprimentoMinimoMm)
+        {
+            double modulo = Math.Sqrt(direcaoX * direcaoX + direcaoY * direcaoY);
+            double dx = destinoXmm - origemMm.X, dy = destinoYmm - origemMm.Y;
+            double avanco = (dx * direcaoX + dy * direcaoY) / modulo, desvio = Math.Abs(dy * direcaoX - dx * direcaoY) / modulo;
+            if (!(avanco > 0)) return "O destino está atrás da saída: o ramal só segue para a frente dela.";
+            if (desvio <= 25) return $"Trecho reto de {avanco:0} mm: o mínimo é {comprimentoMinimoMm:0} mm.";
+            double diagonal = comprimentoMinimoMm / Math.Sqrt(2);
+            if (desvio < diagonal)
+                return $"Desvio lateral de {desvio:0} mm: até 25 mm o ramal sai reto e a partir de {diagonal:0} mm cabe o desvio a 45°.";
+            return $"Faltam {comprimentoMinimoMm - (avanco - desvio):0} mm de avanço: o trecho reto antes do desvio a 45° tem no mínimo {comprimentoMinimoMm:0} mm.";
+        }
+
         private static void AdicionarAlternativa(List<AlternativaRamal> alternativas, string id, string nome,
             RotaRamal referencia, double eixoX, double eixoY, double primeiroReto, double minimo)
         {

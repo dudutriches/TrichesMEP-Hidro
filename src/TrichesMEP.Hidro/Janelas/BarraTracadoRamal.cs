@@ -11,7 +11,7 @@ namespace TrichesMEP.Hidro.Janelas
     /// <summary>Apresenta intenções; toda leitura/escrita Revit pertence à sessão.</summary>
     internal sealed class BarraTracadoRamal : Window
     {
-        private readonly TextBlock _estado, _dados, _dica;
+        private readonly TextBlock _estado, _dados;
         private readonly Button _alternar, _ajustar, _confirmar, _continuar;
         private readonly Action<AcaoTracadoRamal> _pedir;
         private bool _fechando;
@@ -30,9 +30,8 @@ namespace TrichesMEP.Hidro.Janelas
             _estado = new TextBlock { FontSize = 16, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
             // Altura fixa de cinco linhas: a barra não cresce depois de posicionada no canto da vista.
             _dados = new TextBlock { Margin = new Thickness(0, 8, 0, 8), TextWrapping = TextWrapping.Wrap, MinHeight = 88 };
-            _dica = new TextBlock { Foreground = Brushes.DimGray, TextWrapping = TextWrapping.Wrap, FontSize = 12 };
-            painel.Children.Add(_estado); painel.Children.Add(_dados); painel.Children.Add(_dica);
-            var acoes = new WrapPanel { Margin = new Thickness(0, 12, 0, 0) };
+            painel.Children.Add(_estado); painel.Children.Add(_dados);
+            var acoes = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
             Button Botao(string texto, AcaoTracadoRamal acao)
             {
                 var botao = new Button { Content = texto, Padding = new Thickness(10, 7, 10, 7),
@@ -75,9 +74,6 @@ namespace TrichesMEP.Hidro.Janelas
                     (tuboCapturado.HasValue ? $"\nPresa à ponta livre do tubo {tuboCapturado}: confirmar liga os dois." : "") +
                     (string.IsNullOrEmpty(mensagem) ? "" : "\n" + mensagem);
             }
-            _dica.Text = estado.Fixado
-                ? "Espaço alterna · Enter confirma · Ajustar destino volta à prévia móvel · Esc encerra."
-                : "Mova o cursor para ver a prévia · perto de uma ponta livre compatível o ramal se prende a ela · clique fixa · botão direito fixa o ponto livre, sem prender · Espaço alterna · Esc encerra.";
             _alternar.IsEnabled = !ocupada && estado.Quantidade > 1;
             _ajustar.IsEnabled = !ocupada && estado.Fixado;
             _confirmar.IsEnabled = !ocupada && estado.PodeConfirmar;

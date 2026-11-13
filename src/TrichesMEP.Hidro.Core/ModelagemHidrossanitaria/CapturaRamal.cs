@@ -29,8 +29,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
     {
         // Meio milímetro em planta e na cota: juntos cabem no milímetro que a montagem aceita entre conectores.
         private const double ToleranciaMm = 0.5;
-        // Mesmo limite que a montagem usa para considerar dois conectores ligados de frente.
-        private static readonly double CossenoMinimo = Math.Cos(Math.PI / 180);
+        private static readonly double CossenoMinimo = TracadoRamal.CossenoDeAlinhamento;
 
         private CapturaRamal(PontaLivreRamal ponta, IReadOnlyList<AlternativaRamal> alternativas, string recusa, string aviso)
         {

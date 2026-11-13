@@ -59,6 +59,7 @@ namespace TrichesMEP.Hidro.Janelas
             _vista = melhor;
         }
 
+        internal AreaViewportRamal Area => _area;
         internal void Suspender() => _entrada.Suspender();
 
         internal void HabilitarSeDisponivel()

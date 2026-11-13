@@ -14,6 +14,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         public bool Encerrado { get; private set; }
         public int Indice { get; private set; }
         public int Quantidade => _alternativas.Count;
+        public IReadOnlyList<AlternativaRamal> Alternativas => _alternativas;
         public AlternativaRamal Atual => Encerrado || Quantidade == 0 ? null : _alternativas[Indice];
         public bool PodeConfirmar => !Encerrado && Fixado && Atual != null;
 

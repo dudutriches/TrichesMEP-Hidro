@@ -8,6 +8,7 @@ using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Plumbing;
 using Autodesk.Revit.UI;
 using Autodesk.Revit.UI.Selection;
+using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.Infra;
 using TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria;
 
@@ -33,7 +34,7 @@ namespace TrichesMEP.Hidro.Comandos
                     "Clique perto da ponta livre do tubo sanitário que será a origem.");
                 var tubo = (Pipe)doc.GetElement(escolha);
                 Connector origem = MontadorRamal.EscolherOrigem(tubo, escolha.GlobalPoint);
-                double? declividade = InformarDeclividade(aplicacao.MainWindowHandle);
+                double? declividade = InformarDeclividade(aplicacao.MainWindowHandle, 2 * origem.Radius * Medida.MmPorPe);
                 if (!declividade.HasValue) return Result.Cancelled;
                 SessaoTracadoRamal.Iniciar(aplicacao, tubo.Id, origem.Id, declividade.Value);
                 return Result.Succeeded;
@@ -47,11 +48,12 @@ namespace TrichesMEP.Hidro.Comandos
             }
         }
 
-        private static double? InformarDeclividade(IntPtr dono)
+        private static double? InformarDeclividade(IntPtr dono, double dnMm)
         {
             var painel = new StackPanel { Margin = new Thickness(18) };
-            painel.Children.Add(new TextBlock { Text = "Informe a declividade do ramal em %.", Margin = new Thickness(0, 0, 0, 6) });
-            var campo = new System.Windows.Controls.TextBox { MinWidth = 80 };
+            painel.Children.Add(new TextBlock { Text = $"Declividade do ramal em %. Sugestão para DN {dnMm:0.##}: 2% até DN 75, 1% a partir de DN 100.",
+                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) });
+            var campo = new System.Windows.Controls.TextBox { MinWidth = 80, Text = dnMm <= 75 ? "2" : "1" };
             painel.Children.Add(campo);
             var erro = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 5, 0, 0) };
             painel.Children.Add(erro);
@@ -67,11 +69,12 @@ namespace TrichesMEP.Hidro.Comandos
                 ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 ShowInTaskbar = false, Content = painel };
             if (dono != IntPtr.Zero) new WindowInteropHelper(janela).Owner = dono;
-            janela.Loaded += (_, __) => campo.Focus();
+            janela.Loaded += (_, __) => { campo.Focus(); campo.SelectAll(); };
             double valor = 0;
             continuar.Click += (_, __) =>
             {
-                if (double.TryParse(campo.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out valor) &&
+                // Vírgula ou ponto: "1,5" e "1.5" valem em qualquer formato regional.
+                if (double.TryParse(campo.Text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out valor) &&
                     valor > 0 && !double.IsInfinity(valor))
                     janela.DialogResult = true;
                 else

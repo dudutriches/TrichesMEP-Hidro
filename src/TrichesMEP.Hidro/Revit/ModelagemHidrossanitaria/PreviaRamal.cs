@@ -35,13 +35,14 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         {
             internal readonly Transform Transformacao;
             internal readonly XYZ Minimo, Maximo;
-            internal readonly (XYZ Inicio, XYZ Fim, bool Eixo)[] Linhas;
+            // Cor: 0 borda (cor do sistema), 1 eixo da rota escolhida, 2 alternativa não escolhida.
+            internal readonly (XYZ Inicio, XYZ Fim, int Cor)[] Linhas;
             // Faixas translúcidas com a largura do tubo: cada tubo e, em cor própria, a peça de cada curva.
             // O contorno traz esquerda e direita de cada vértice, intercaladas.
             internal readonly (XYZ[] Contorno, bool Curva)[] Pecas;
             internal readonly Color Cor;
 
-            internal Quadro(Transform transformacao, XYZ minimo, XYZ maximo, (XYZ Inicio, XYZ Fim, bool Eixo)[] linhas,
+            internal Quadro(Transform transformacao, XYZ minimo, XYZ maximo, (XYZ Inicio, XYZ Fim, int Cor)[] linhas,
                 (XYZ[] Contorno, bool Curva)[] pecas, Color cor)
             {
                 Transformacao = transformacao;
@@ -102,8 +103,10 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 
         /// <summary>Publica um quadro imutável; chamar somente no contexto da API Revit.
         /// A cor é a do sistema do tubo de origem, quando definida. Com <paramref name="capturado"/>, um anel
-        /// marca a ponta livre em que o ramal se prendeu.</summary>
-        internal void Atualizar(IReadOnlyList<XYZ> pontos, double diametroPes, Color cor = null, bool capturado = false)
+        /// marca a ponta livre em que o ramal se prendeu. <paramref name="outras"/> são os eixos das rotas não
+        /// escolhidas, desenhados em tracejado.</summary>
+        internal void Atualizar(IReadOnlyList<XYZ> pontos, double diametroPes, Color cor = null, bool capturado = false,
+            IEnumerable<XYZ[]> outras = null)
         {
             if (_descartada) throw new ObjectDisposedException(nameof(PreviaRamal));
             InvalidarQuadro();
@@ -111,7 +114,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             {
                 if (!VistaValida(_ui.ActiveGraphicalView) || !_servico.IsRegisteredServerId(_id))
                     throw new InvalidOperationException("O documento, a vista ou o servidor da prévia mudou.");
-                Quadro quadro = Preparar(pontos, diametroPes, cor, capturado);
+                Quadro quadro = Preparar(pontos, diametroPes, cor, capturado, outras);
                 lock (_sincronia)
                 {
                     if (_descartada) throw new ObjectDisposedException(nameof(PreviaRamal));
@@ -186,7 +189,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             }
         }
 
-        private Quadro Preparar(IReadOnlyList<XYZ> pontos, double diametroPes, Color cor, bool capturado)
+        private Quadro Preparar(IReadOnlyList<XYZ> pontos, double diametroPes, Color cor, bool capturado, IEnumerable<XYZ[]> outras)
         {
             if (pontos == null || pontos.Count < 2 || pontos.Count > 4 || pontos.Any(p => !Finito(p))
                 || !(diametroPes > 0) || !Finito(diametroPes))
@@ -204,16 +207,25 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 .Select(p => (p.Contorno.Select(c => new XYZ(c.X, c.Y, 0)).ToArray(), p.Curva)).ToArray();
             if (pecas.Length == 0 || pecas.Any(p => p.Item1.Any(c => !Finito(c))))
                 throw new ArgumentException("A prévia contém um trecho sem extensão em planta.");
-            var linhas = new List<(XYZ Inicio, XYZ Fim, bool Eixo)>();
-            for (int i = 1; i < eixo.Length; i++) linhas.Add((eixo[i - 1], eixo[i], true));
+            var linhas = new List<(XYZ Inicio, XYZ Fim, int Cor)>();
+            for (int i = 1; i < eixo.Length; i++) linhas.Add((eixo[i - 1], eixo[i], 1));
+            // Rotas não escolhidas: eixo tracejado. O DirectContext3D não tem traço; cada traço é um segmento.
+            foreach (XYZ[] outra in outras ?? Enumerable.Empty<XYZ[]>())
+                for (int i = 1; i < outra.Length; i++)
+                {
+                    XYZ a = NaPlanta(outra[i - 1], origemGrafica), delta = NaPlanta(outra[i], origemGrafica) - a;
+                    double comprimento = delta.GetLength(), traco = 1.5 * diametroPes, passo = 2.5 * diametroPes;
+                    for (double t = 0; t < comprimento; t += passo)
+                        linhas.Add((a + delta * (t / comprimento), a + delta * (Math.Min(t + traco, comprimento) / comprimento), 2));
+                }
             foreach (var (contorno, curva) in pecas)
             {
                 if (curva && curvaReal != null) continue; // a peça real traz a própria borda
-                for (int k = 2; k < contorno.Length; k++) linhas.Add((contorno[k - 2], contorno[k], false));
+                for (int k = 2; k < contorno.Length; k++) linhas.Add((contorno[k - 2], contorno[k], 0));
                 if (!curva) continue;
                 // Curva nominal: os topos mostram onde ela começa e termina sobre o tubo.
-                linhas.Add((contorno[0], contorno[1], false));
-                linhas.Add((contorno[contorno.Length - 2], contorno[contorno.Length - 1], false));
+                linhas.Add((contorno[0], contorno[1], 0));
+                linhas.Add((contorno[contorno.Length - 2], contorno[contorno.Length - 1], 0));
             }
             // Peça real girada para cada vértice e espelhada conforme o lado da saída.
             for (int i = 1; curvaReal != null && i < eixo.Length - 1; i++)
@@ -225,12 +237,12 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 foreach (UV[] aresta in curvaReal)
                     for (int k = 1; k < aresta.Length; k++)
                         linhas.Add((eixo[i] + chegada * aresta[k - 1].U + saida * aresta[k - 1].V,
-                            eixo[i] + chegada * aresta[k].U + saida * aresta[k].V, false));
+                            eixo[i] + chegada * aresta[k].U + saida * aresta[k].V, 0));
             }
             // Ponta capturada: anel na cor do eixo em torno do destino, maior que o tubo.
             XYZ NoAnel(int k) => eixo[eixo.Length - 1]
                 + new XYZ(Math.Cos(k * Math.PI / 12), Math.Sin(k * Math.PI / 12), 0) * (diametroPes * 1.2);
-            for (int k = 0; capturado && k < 24; k++) linhas.Add((NoAnel(k), NoAnel(k + 1), true));
+            for (int k = 0; capturado && k < 24; k++) linhas.Add((NoAnel(k), NoAnel(k + 1), 1));
             var vertices = linhas.SelectMany(linha => new[] { linha.Inicio, linha.Fim }).ToArray();
             XYZ minimo = origemGrafica + new XYZ(vertices.Min(p => p.X), vertices.Min(p => p.Y), -diametroPes / 2);
             XYZ maximo = origemGrafica + new XYZ(vertices.Max(p => p.X), vertices.Max(p => p.Y), diametroPes / 2);
@@ -333,6 +345,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 using (var efeito = new EffectInstance(atributos))
                 using (var eixo = new ColorWithTransparency(24, 105, 230, 0))
                 using (var borda = new ColorWithTransparency(quadro.Cor.Red, quadro.Cor.Green, quadro.Cor.Blue, 0))
+                using (var alternativa = new ColorWithTransparency(70, 80, 95, 0))
                 {
                     bufferVertices.Map(tamanhoVertices);
                     try
@@ -341,7 +354,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                         {
                             foreach (var linha in quadro.Linhas)
                             {
-                                var cor = linha.Eixo ? eixo : borda;
+                                var cor = linha.Cor == 1 ? eixo : linha.Cor == 2 ? alternativa : borda;
                                 fluxo.AddVertex(new VertexPositionColored(linha.Inicio, cor));
                                 fluxo.AddVertex(new VertexPositionColored(linha.Fim, cor));
                             }

@@ -1,0 +1,72 @@
+using TrichesMEP.Hidro.Core.Geometria;
+using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
+using Xunit;
+
+namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
+{
+    public class TextoTracadoRamalTests
+    {
+        private static EstadoTracadoRamal Com(double x, double y)
+        {
+            var estado = new EstadoTracadoRamal();
+            estado.AtualizarDestino(new Ponto(x, y, 0),
+                TracadoRamal.CalcularAlternativas(new Ponto(0, 0, 1000), 1, 0, x, y, 100, 1, 200));
+            return estado;
+        }
+
+        [Fact]
+        public void CartaoTrazPosicaoNomeEMedidasDaRota()
+        {
+            string[] linhas = TextoTracadoRamal.Cartao(Com(3000, 500), null, null).Split('\n');
+            Assert.Equal(2, linhas.Length);
+            Assert.Equal("1/3 · Desvio a 45° no final", linhas[0]);
+            Assert.Contains("1% · desce 32 mm · DN 100", linhas[1]);
+        }
+
+        [Fact]
+        public void CartaoAcrescentaAPontaCapturadaEAMensagem()
+        {
+            string[] linhas = TextoTracadoRamal.Cartao(Com(3000, 500), "Aviso da ligação.", 123).Split('\n');
+            Assert.Equal(new[] { "Prende na ponta livre do tubo 123", "Aviso da ligação." }, new[] { linhas[2], linhas[3] });
+            // Sem rota, só o motivo: nunca um cartão vazio quando há o que dizer.
+            Assert.Equal("Motivo.", TextoTracadoRamal.Cartao(Com(-500, 0), "Motivo.", 123));
+        }
+
+        [Fact]
+        public void AtalhosSeguemOEstadoESoCitamATrocaQuandoHaOutraRota()
+        {
+            var movel = Com(3000, 500);
+            Assert.StartsWith("Clique fixa o destino", TextoTracadoRamal.Atalhos(movel, false));
+            Assert.Contains("Espaço troca a rota (1/3)", TextoTracadoRamal.Atalhos(movel, false));
+            movel.Fixar();
+            Assert.StartsWith("Enter confirma", TextoTracadoRamal.Atalhos(movel, false));
+            Assert.DoesNotContain("Clique", TextoTracadoRamal.Atalhos(movel, false));
+            Assert.DoesNotContain("Espaço", TextoTracadoRamal.Atalhos(Com(3000, 0), false));
+            Assert.Equal("Montando o ramal…", TextoTracadoRamal.Atalhos(movel, true));
+        }
+
+        [Theory]
+        [InlineData(-0.01, 1, true, 1)] // ponta que já desce 1 %
+        [InlineData(0, 1, true, 0)] // ponta plana, ramal a 1 %: meio grau
+        [InlineData(0, 1.4, true, 0)] // limites medidos no Revit: une a 1,4 %...
+        [InlineData(0, 1.6, false, 0)] // ...e recusa a 1,6 %
+        [InlineData(0, 2, false, 0)] // ponta plana, ramal a 2 %
+        [InlineData(0.01, 1.5, false, -1)] // ponta que sobe no sentido da saída
+        public void SaidaSoAceitaRamalAlinhadoComAPontaDeOrigem(double eixoZ, double declividade, bool alinhada, double queda)
+        {
+            Assert.Equal(alinhada, TracadoRamal.SaidaAlinhada(0.6, 0.8, eixoZ, declividade, out double quedaDaOrigem));
+            Assert.Equal(queda, quedaDaOrigem, 6);
+        }
+
+        [Theory]
+        [InlineData(-500, 0, "atrás")]
+        [InlineData(150, 0, "150 mm")] // em linha, curto demais
+        [InlineData(3000, 100, "100 mm")] // desvio pequeno demais para a diagonal
+        [InlineData(600, 500, "100 mm")] // sem avanço para o trecho reto antes do desvio
+        public void SemRotaOMotivoTrazAMedida(double x, double y, string trecho)
+        {
+            Assert.Empty(TracadoRamal.CalcularAlternativas(new Ponto(0, 0, 1000), 1, 0, x, y, 100, 1, 200));
+            Assert.Contains(trecho, TracadoRamal.MotivoSemRota(new Ponto(0, 0, 1000), 1, 0, x, y, 200));
+        }
+    }
+}

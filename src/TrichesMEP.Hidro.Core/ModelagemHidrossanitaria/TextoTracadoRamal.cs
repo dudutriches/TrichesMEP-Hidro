@@ -1,0 +1,34 @@
+using System.Collections.Generic;
+
+namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
+{
+    /// <summary>Textos mostrados sobre a planta durante o traçado: o cartão junto do cursor e a faixa de atalhos.</summary>
+    public static class TextoTracadoRamal
+    {
+        /// <summary>Rota escolhida e suas medidas; na última linha, a ponta capturada ou a mensagem (aviso ou motivo).</summary>
+        public static string Cartao(EstadoTracadoRamal estado, string mensagem, int? tuboCapturado)
+        {
+            var linhas = new List<string>();
+            AlternativaRamal opcao = estado.Atual;
+            if (opcao != null)
+            {
+                RotaRamal r = opcao.Rota;
+                linhas.Add($"{estado.Indice + 1}/{estado.Quantidade} · {opcao.Nome}");
+                linhas.Add($"{r.ComprimentoHorizontalMm / 1000:0.00} m · {r.DeclividadePercentual:0.##}% · desce {r.QuedaMm:0} mm · DN {r.DiametroMm:0.##}");
+                if (tuboCapturado.HasValue) linhas.Add($"Prende na ponta livre do tubo {tuboCapturado}");
+            }
+            if (!string.IsNullOrEmpty(mensagem)) linhas.Add(mensagem);
+            return string.Join("\n", linhas);
+        }
+
+        /// <summary>Só anuncia o que a entrada faz em cada estado (ver EntradaTracadoRamal.Processar).</summary>
+        public static string Atalhos(EstadoTracadoRamal estado, bool ocupada)
+        {
+            if (ocupada) return "Montando o ramal…";
+            string troca = estado.Quantidade > 1 ? $"Espaço troca a rota ({estado.Indice + 1}/{estado.Quantidade})  ·  " : "";
+            return estado.Fixado
+                ? "Enter confirma  ·  " + troca + "Esc encerra"
+                : "Clique fixa o destino  ·  Botão direito fixa sem prender em ponta  ·  " + troca + "Esc encerra";
+        }
+    }
+}
