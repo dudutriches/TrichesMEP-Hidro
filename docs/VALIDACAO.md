@@ -64,3 +64,22 @@ O botão instalado no ribbon também foi exercitado: seleção da ponta `892401:
 Os três documentos originais conservaram suas descrições completas, versões, hashes de identidade, contagens e `IsModified=true` nos recibos comparados. O ensaio de montagem registrou zero evento `DocumentChanged` protegido. Nenhum salvamento foi solicitado; os snapshots UI não fornecem monitor contínuo nem hashes dos arquivos originais em disco.
 
 Continuam pendentes repetição/tecla de confirmação mantida, Esc imediatamente após uma montagem na mesma sessão de continuação, pan com botão central, foco fora da vista, mudança de enquadramento durante o clique e outros ambientes de DPI. Esc em nova sessão após montagens existentes foi aprovado. A matriz distingue os critérios comprovados dos ainda pendentes em [TRACADO-INTERATIVO.md](TRACADO-INTERATIVO.md); o [resumo de evidência](testes/tracado-interativo-r04-20261113.json) contém resultados e SHA-256 dos 15 recibos locais, sem dados de produção.
+
+## Branch feat/tracado-robustez — r33
+
+Parte de `feat/icones-modelagem`. Pacote r33 instalado, identidade de assembly `0.2.0.2543`; a R04 e a r07 continuam na pasta de versões para rollback (basta gravar o nome da versão em `current.txt`).
+
+O que mudou em relação à R04: escoamento da tecla mantida ao encerrar; Esc junto de uma confirmação pendente; barra posicionada no canto da vista; prévia em faixa com a curva real do tipo de tubo; prévia e clique sem depender do foco do teclado; redesenho com o foco em outro painel do Revit; log ligado no comando; captura assistida de ponta livre com ligação conferida; cartão no cursor, faixa de atalhos e alternativas tracejadas; motivo com medida quando não há rota; declividade sugerida pelo DN; conferência do alinhamento da ponta de origem.
+
+| Verificação offline da r33 | Resultado |
+|---|---|
+| Build Release | 0 erros e 0 avisos |
+| Core | 329 aprovados |
+| Loader | 48 aprovados |
+| Interface Node | 87 aprovados |
+
+**Validação nativa em 13/11/2026, Revit 2023, 200% de escala.** Os 27 cenários executados passaram: interação (Enter mantido, cliques rápidos, Esc após confirmar, pan, zoom durante o clique), foco (barra, Navegador, Propriedades, outro aplicativo, diálogo nativo), encerramento por troca de vista, troca e fechamento de documento e edição externa, curva real em dois tipos de tubo, captura com cinco recusas, três ligações com Desfazer e Refazer, uma falha com reversão exata, e os textos sobre a planta. Três defeitos foram demonstrados antes de corrigidos: Enter mantido reabria a ferramenta (R04), Esc logo após "Confirmar e continuar" perdia a montagem ou a tecla (r21), e a planta não repintava com o foco em outro painel (r25/r26).
+
+A matriz por cenário, com o que foi entrada real e o que foi chamada pela API, está em [TRACADO-INTERATIVO.md](TRACADO-INTERATIVO.md); o [resumo de evidência](testes/tracado-robustez-r33-20261113.json) traz os SHA-256 dos 336 recibos. Nenhum documento foi salvo; a cópia de QA permaneceu aberta e modificada e o arquivo em disco não mudou.
+
+Pendentes: outras escalas de tela e segundo monitor; limite exato da luva e outros tipos e diâmetros; medição da coincidência da curva; captura de aparelhos, junção em tubo, reduções e ventilação.
