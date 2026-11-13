@@ -1,0 +1,62 @@
+using System.Linq;
+using TrichesMEP.Hidro.Core.Geometria;
+using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
+using Xunit;
+
+namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
+{
+    public class EstadoTracadoRamalTests
+    {
+        private static AlternativaRamal[] Rotas(double x = 2000, double y = 600) =>
+            TracadoRamal.CalcularAlternativas(new Ponto(0,0,3000),1,0,x,y,100,1,200).ToArray();
+
+        [Fact] public void FixarSemRotaValidaNaoLiberaConfirmacao()
+        {
+            var estado = new EstadoTracadoRamal();
+            estado.AtualizarDestino(new Ponto(0,0,0),new AlternativaRamal[0]);
+            Assert.False(estado.Fixar()); Assert.False(estado.PodeConfirmar);
+        }
+        [Fact] public void CursorNaoAlteraDestinoFixadoEAlternarPreservaDestino()
+        {
+            var estado = new EstadoTracadoRamal();
+            estado.AtualizarDestino(new Ponto(2000,600,0),Rotas());
+            Assert.True(estado.Fixar());
+            var primeira = estado.Atual;
+            estado.AtualizarDestino(new Ponto(4000,1000,0),Rotas(4000,1000));
+            Assert.Same(primeira,estado.Atual);
+            Assert.Equal(2000,estado.Destino.Value.X);
+            estado.Alternar();
+            Assert.NotSame(primeira,estado.Atual);
+            Assert.True(estado.PodeConfirmar);
+            Assert.Equal(2000,estado.Atual.Rota.PontosMm.Last().X);
+        }
+        [Fact] public void AjustarRetomaCursorSemConfirmacaoAteFixarNovamente()
+        {
+            var estado = new EstadoTracadoRamal();
+            estado.AtualizarDestino(new Ponto(2000,600,0),Rotas()); estado.Fixar();
+            estado.Ajustar(); Assert.False(estado.PodeConfirmar);
+            estado.AtualizarDestino(new Ponto(3000,600,0),Rotas(3000,600));
+            Assert.Equal(3000,estado.Destino.Value.X); Assert.True(estado.Fixar());
+        }
+        [Fact] public void RotaInvalidaApagaPreviaAnteriorEImpossibilitaFixar()
+        {
+            var estado = new EstadoTracadoRamal();
+            estado.AtualizarDestino(new Ponto(2000,600,0),Rotas());
+            estado.AtualizarDestino(new Ponto(-100,0,0),new AlternativaRamal[0]);
+            Assert.Null(estado.Atual); Assert.False(estado.Fixar());
+        }
+        [Fact] public void ContinuacaoExigeNovoDestinoENovaConfirmacao()
+        {
+            var estado = new EstadoTracadoRamal();
+            estado.AtualizarDestino(new Ponto(2000,600,0),Rotas()); estado.Fixar();
+            estado.ReiniciarDestino();
+            Assert.Null(estado.Destino); Assert.Null(estado.Atual); Assert.False(estado.PodeConfirmar);
+        }
+        [Fact] public void EncerrarImpedeNovasAcoesMesmoComCursorValido()
+        {
+            var estado = new EstadoTracadoRamal(); estado.Encerrar();
+            estado.AtualizarDestino(new Ponto(2000,600,0),Rotas());
+            Assert.False(estado.Fixar()); Assert.False(estado.PodeConfirmar); Assert.Null(estado.Atual);
+        }
+    }
+}

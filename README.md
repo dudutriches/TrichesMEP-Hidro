@@ -6,7 +6,7 @@ Plugin independente para projeto hidrossanitário no **Revit 2023**, extraído d
 
 - **Estudos Preliminares:** população, consumo diário, reservatórios e resíduos; leitura revisável dos ambientes do próprio projeto e da arquitetura vinculada RVT/IFC; arquivos externos JSON e memoriais em PDF. Mantém capa e logo Triches, sem quadro de ambientes.
 - **Diagnóstico de redes:** leitura da rede conectada aos tubos selecionados, premissas revisáveis e relatório. Não altera o modelo.
-- **Traçar Ramal:** protótipo na branch `feat/tracar-ramal`. Traçado reto ou a 45°, diâmetro herdado do tubo e declividade informada, prévia e confirmação antes da criação. A distribuição Hidro ainda requer validação no Revit.
+- **Traçar Ramal:** traçado interativo na branch `feat/tracado-interativo`, com prévia no cursor, alternativas a 45°, destino ajustável e continuação pela última ponta. DN herdado, declividade informada e confirmação antes da criação. Consulte [uso e limites](docs/TRACADO-INTERATIVO.md).
 
 ## Organização
 
@@ -14,6 +14,8 @@ Plugin independente para projeto hidrossanitário no **Revit 2023**, extraído d
 |---|---|
 | `main` | Estudos Preliminares, diagnóstico e infraestrutura independente |
 | `feat/tracar-ramal` | Base da main mais o protótipo de modelagem |
+| `feat/hidro-revit-qa` | Leitura do projeto atual e refinamento da interface de Estudos |
+| `feat/tracado-interativo` | Base de QA mais a evolução interativa do Traçar Ramal |
 
 As branches do repositório TrichesMEP foram preservadas. A origem dos módulos está em [docs/ORIGEM.md](docs/ORIGEM.md). Não há dependência de execução dos plugins Furações ou SPDA.
 

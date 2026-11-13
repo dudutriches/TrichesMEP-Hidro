@@ -4,6 +4,20 @@ using TrichesMEP.Hidro.Core.Geometria;
 
 namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 {
+    public sealed class AlternativaRamal
+    {
+        public AlternativaRamal(string id, string nome, RotaRamal rota)
+        {
+            Id = id;
+            Nome = nome;
+            Rota = rota;
+        }
+
+        public string Id { get; }
+        public string Nome { get; }
+        public RotaRamal Rota { get; }
+    }
+
     public sealed class RotaRamal
     {
         internal RotaRamal(Ponto[] pontosMm, double diametroMm, double declividadePercentual,
@@ -25,6 +39,75 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 
     public static class TracadoRamal
     {
+        /// <summary>Oferece rotas distintas com o mesmo destino e queda. Até 25 mm do eixo, projeta o destino na reta.</summary>
+        public static IReadOnlyList<AlternativaRamal> CalcularAlternativas(Ponto origemMm, double direcaoX, double direcaoY,
+            double destinoXmm, double destinoYmm, double diametroMm, double declividadePercentual, double comprimentoMinimoMm)
+        {
+            var alternativas = new List<AlternativaRamal>();
+            double modulo = Math.Sqrt(direcaoX * direcaoX + direcaoY * direcaoY);
+            if (!Finito(modulo) || modulo <= 1e-9) return alternativas.AsReadOnly();
+            double eixoX = direcaoX / modulo, eixoY = direcaoY / modulo;
+            double dx = destinoXmm - origemMm.X, dy = destinoYmm - origemMm.Y;
+            double avanco = dx * eixoX + dy * eixoY;
+            double desvio = Math.Abs(dy * eixoX - dx * eixoY);
+            if (desvio <= 25)
+            {
+                destinoXmm = origemMm.X + avanco * eixoX;
+                destinoYmm = origemMm.Y + avanco * eixoY;
+            }
+            if (!TentarCalcular(origemMm, direcaoX, direcaoY, destinoXmm, destinoYmm, diametroMm,
+                declividadePercentual, comprimentoMinimoMm, out var final, out _)) return alternativas.AsReadOnly();
+
+            if (final.PontosMm.Count == 2)
+            {
+                alternativas.Add(new AlternativaRamal("reta", "Ramal reto", final));
+                return alternativas.AsReadOnly();
+            }
+            alternativas.Add(new AlternativaRamal("45-final", "Desvio a 45° no final", final));
+            double reto = avanco - desvio;
+            if (reto < 2 * comprimentoMinimoMm) return alternativas.AsReadOnly();
+
+            AdicionarAlternativa(alternativas, "45-inicio", "Desvio a 45° no início", final,
+                eixoX, eixoY, comprimentoMinimoMm, comprimentoMinimoMm);
+            AdicionarAlternativa(alternativas, "45-central", "Desvio a 45° central", final,
+                eixoX, eixoY, reto / 2, comprimentoMinimoMm);
+            return alternativas.AsReadOnly();
+        }
+
+        private static void AdicionarAlternativa(List<AlternativaRamal> alternativas, string id, string nome,
+            RotaRamal referencia, double eixoX, double eixoY, double primeiroReto, double minimo)
+        {
+            Ponto origem = referencia.PontosMm[0], vertice = referencia.PontosMm[1], destino = referencia.PontosMm[2];
+            double x1 = origem.X + primeiroReto * eixoX, y1 = origem.Y + primeiroReto * eixoY;
+            var pontos = new[] { origem, new Ponto(x1, y1, 0),
+                new Ponto(x1 + destino.X - vertice.X, y1 + destino.Y - vertice.Y, 0), destino };
+            double acumulado = 0;
+            for (int i = 1; i < pontos.Length; i++)
+            {
+                double dx = pontos[i].X - pontos[i - 1].X, dy = pontos[i].Y - pontos[i - 1].Y;
+                double horizontal = Math.Sqrt(dx * dx + dy * dy);
+                if (!Finito(horizontal) || horizontal + 1e-8 * Math.Max(1, minimo) < minimo) return;
+                acumulado += horizontal;
+                double z = i == pontos.Length - 1 ? destino.Z : origem.Z - acumulado * referencia.DeclividadePercentual / 100;
+                if (!Finito(z) || z >= pontos[i - 1].Z) return;
+                pontos[i] = new Ponto(pontos[i].X, pontos[i].Y, z);
+            }
+            foreach (var existente in alternativas)
+            {
+                if (existente.Rota.PontosMm.Count != pontos.Length) continue;
+                bool igual = true;
+                for (int i = 0; i < pontos.Length && igual; i++)
+                {
+                    Ponto a = existente.Rota.PontosMm[i], b = pontos[i];
+                    igual = Math.Abs(a.X - b.X) <= Medida.Epsilon && Math.Abs(a.Y - b.Y) <= Medida.Epsilon &&
+                        Math.Abs(a.Z - b.Z) <= Medida.Epsilon;
+                }
+                if (igual) return;
+            }
+            alternativas.Add(new AlternativaRamal(id, nome, new RotaRamal(pontos, referencia.DiametroMm,
+                referencia.DeclividadePercentual, referencia.ComprimentoHorizontalMm, referencia.QuedaMm)));
+        }
+
         /// <summary>Avança pela direção de saída e, quando preciso, vira 45° em planta para chegar ao destino.
         /// A cota parte da origem e desce na declividade informada sobre a distância horizontal.</summary>
         public static bool TentarCalcular(Ponto origemMm, double direcaoX, double direcaoY,

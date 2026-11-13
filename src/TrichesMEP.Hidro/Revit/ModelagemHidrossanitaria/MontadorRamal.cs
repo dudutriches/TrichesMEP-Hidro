@@ -7,6 +7,18 @@ using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 
 namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 {
+    internal sealed class ResultadoMontagemRamal
+    {
+        internal ResultadoMontagemRamal(ElementId tuboFinalId, int conectorFinalId)
+        {
+            TuboFinalId = tuboFinalId;
+            ConectorFinalId = conectorFinalId;
+        }
+
+        internal ElementId TuboFinalId { get; }
+        internal int ConectorFinalId { get; }
+    }
+
     internal static class MontadorRamal
     {
         private const double ToleranciaPes = 1 / Medida.MmPorPe;
@@ -17,7 +29,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 tubo.ReferenceLevel == null || Sistema(tubo)?.SystemClassification != MEPSystemClassification.Sanitary)
                 throw new InvalidOperationException("Selecione um tubo rígido e reto do sistema sanitário com nível de referência.");
             Connector[] pontas = Pontas(tubo);
-            if (pontas.Length != 2 || clique == null)
+            if (pontas.Length != 2 || !Finito(clique))
                 throw new InvalidOperationException("Clique perto de uma das duas extremidades do tubo.");
 
             // O ponto selecionado em planta pode estar na cota do plano de trabalho, acima do tubo.
@@ -37,53 +49,114 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             return origem;
         }
 
-        internal static void Montar(Document doc, ElementId tuboId, int conectorId, XYZ[] pontos, RotaRamal rota)
+        internal static ResultadoMontagemRamal Montar(Document doc, ElementId tuboId, int conectorId, XYZ[] pontos, RotaRamal rota)
         {
-            if (!(doc.GetElement(tuboId) is Pipe tubo) || tubo.Pinned ||
+            ValidarRota(doc, pontos, rota);
+            pontos = (XYZ[])pontos.Clone();
+            if (tuboId == null || !(doc.GetElement(tuboId) is Pipe tubo) || tubo.Pinned || tubo.ReferenceLevel == null ||
+                !((tubo.Location as LocationCurve)?.Curve is Line) ||
                 !(tubo.ConnectorManager.Lookup(conectorId) is Connector origem) || origem.IsConnected ||
+                origem.Domain != Domain.DomainPiping || origem.ConnectorType != ConnectorType.End ||
                 !Perto(origem.Origin, pontos[0]) || !MesmoDn(origem, rota) ||
                 Sistema(tubo)?.SystemClassification != MEPSystemClassification.Sanitary)
                 throw new InvalidOperationException("A origem mudou. Selecione a ponta novamente.");
 
-            XYZ outraPonta = Pontas(tubo).Single(c => c.Id != conectorId).Origin;
-            using (var tx = new Transaction(doc, "Traçar Ramal"))
+            Connector[] pontasOrigem = Pontas(tubo);
+            if (pontasOrigem.Length != 2 || pontasOrigem.All(c => c.Id != conectorId))
+                throw new InvalidOperationException("A origem mudou. Selecione a ponta novamente.");
+            XYZ outraPonta = pontasOrigem.Single(c => c.Id != conectorId).Origin;
+            using (var grupo = new TransactionGroup(doc, "Traçar Ramal"))
             {
-                if (tx.Start() != TransactionStatus.Started)
+                if (grupo.Start() != TransactionStatus.Started)
                     throw new InvalidOperationException("Não foi possível iniciar a montagem.");
-                var falhas = new ErrosMontagem();
-                tx.SetFailureHandlingOptions(tx.GetFailureHandlingOptions().SetClearAfterRollback(true)
-                    .SetFailuresPreprocessor(falhas).SetForcedModalHandling(true));
-                var tubos = new Pipe[pontos.Length - 1];
-                var conexoes = new FamilyInstance[tubos.Length];
                 try
                 {
-                    for (int i = 0; i < tubos.Length; i++)
+                    ElementId tuboFinalId;
+                    int conectorFinalId;
+                    using (var tx = new Transaction(doc, "Traçar Ramal"))
                     {
-                        Pipe novo = Pipe.Create(doc, Sistema(tubo).Id, tubo.GetTypeId(), tubo.ReferenceLevel.Id, pontos[i], pontos[i + 1]);
-                        Parameter diametro = novo.get_Parameter(BuiltInParameter.RBS_PIPE_DIAMETER_PARAM);
-                        if (diametro == null || diametro.IsReadOnly || !diametro.Set(rota.DiametroMm / Medida.MmPorPe))
-                            throw new InvalidOperationException("O tipo de tubo recusou o DN da origem.");
-                        tubos[i] = novo;
+                        if (tx.Start() != TransactionStatus.Started)
+                            throw new InvalidOperationException("Não foi possível iniciar a montagem.");
+                        var falhas = new ErrosMontagem();
+                        tx.SetFailureHandlingOptions(tx.GetFailureHandlingOptions().SetClearAfterRollback(true)
+                            .SetFailuresPreprocessor(falhas).SetForcedModalHandling(true));
+                        var tubos = new Pipe[pontos.Length - 1];
+                        var conexoes = new FamilyInstance[tubos.Length];
+                        try
+                        {
+                            for (int i = 0; i < tubos.Length; i++)
+                            {
+                                Pipe novo = Pipe.Create(doc, Sistema(tubo).Id, tubo.GetTypeId(), tubo.ReferenceLevel.Id, pontos[i], pontos[i + 1]);
+                                Parameter diametro = novo.get_Parameter(BuiltInParameter.RBS_PIPE_DIAMETER_PARAM);
+                                if (diametro == null || diametro.IsReadOnly || !diametro.Set(rota.DiametroMm / Medida.MmPorPe))
+                                    throw new InvalidOperationException("O tipo de tubo recusou o DN da origem.");
+                                tubos[i] = novo;
+                            }
+                            doc.Regenerate();
+                            // Cada cotovelo recua as pontas junto ao vértice. A origem é ligada depois.
+                            for (int i = 1; i < tubos.Length; i++)
+                            {
+                                conexoes[i] = doc.Create.NewElbowFitting(Ponta(tubos[i - 1], pontos[i]), Ponta(tubos[i], pontos[i]));
+                                doc.Regenerate();
+                            }
+                            conexoes[0] = doc.Create.NewUnionFitting(tubo.ConnectorManager.Lookup(conectorId), Ponta(tubos[0], pontos[0]));
+                            doc.Regenerate();
+                            Conferir(tubo, outraPonta, conectorId, tubos, conexoes, pontos, rota);
+                            tuboFinalId = tubos.Last().Id;
+                            conectorFinalId = Ponta(tubos.Last(), pontos.Last()).Id;
+                            if (tx.Commit() != TransactionStatus.Committed)
+                                throw new InvalidOperationException(falhas.Mensagem ?? "O Revit reverteu a montagem.");
+                        }
+                        catch
+                        {
+                            if (tx.GetStatus() == TransactionStatus.Started) tx.RollBack();
+                            throw;
+                        }
                     }
-                    doc.Regenerate();
-                    // O cotovelo recua as pontas junto ao vértice. A ligação de origem é montada depois.
-                    if (tubos.Length == 2)
-                    {
-                        conexoes[1] = doc.Create.NewElbowFitting(Ponta(tubos[0], pontos[1]), Ponta(tubos[1], pontos[1]));
-                        doc.Regenerate();
-                    }
-                    conexoes[0] = doc.Create.NewUnionFitting(tubo.ConnectorManager.Lookup(conectorId), Ponta(tubos[0], pontos[0]));
-                    doc.Regenerate();
-                    Conferir(tubo, outraPonta, conectorId, tubos, conexoes, pontos, rota);
-                    if (tx.Commit() != TransactionStatus.Committed)
-                        throw new InvalidOperationException(falhas.Mensagem ?? "O Revit reverteu a montagem.");
+                    // O grupo permite desfazer tudo se a ponta real não sobreviver ao commit.
+                    Pipe tuboFinal = doc.GetElement(tuboFinalId) as Pipe;
+                    Connector pontaFinal = tuboFinal?.ConnectorManager.Lookup(conectorFinalId);
+                    if (pontaFinal == null || pontaFinal.IsConnected || pontaFinal.Domain != Domain.DomainPiping ||
+                        pontaFinal.ConnectorType != ConnectorType.End || !Perto(pontaFinal.Origin, pontos.Last()) || !MesmoDn(pontaFinal, rota))
+                        throw new InvalidOperationException("A ponta final mudou após a montagem. O ramal foi revertido.");
+                    var resultado = new ResultadoMontagemRamal(tuboFinal.Id, pontaFinal.Id);
+                    if (grupo.Assimilate() != TransactionStatus.Committed)
+                        throw new InvalidOperationException("O Revit não confirmou a montagem do ramal.");
+                    return resultado;
                 }
                 catch
                 {
-                    if (tx.GetStatus() == TransactionStatus.Started) tx.RollBack();
+                    if (grupo.GetStatus() == TransactionStatus.Started) grupo.RollBack();
                     throw;
                 }
             }
+        }
+
+        private static void ValidarRota(Document doc, XYZ[] pontos, RotaRamal rota)
+        {
+            if (doc == null || !doc.IsValidObject || doc.IsFamilyDocument || doc.IsReadOnly || rota == null ||
+                pontos == null || pontos.Length < 2 || pontos.Length > 4 || pontos.Any(p => !Finito(p)) ||
+                rota.PontosMm == null || rota.PontosMm.Count != pontos.Length || !Positivo(rota.DiametroMm) ||
+                !Positivo(rota.DeclividadePercentual) || !Positivo(rota.ComprimentoHorizontalMm) || !Positivo(rota.QuedaMm))
+                throw new ArgumentException("Informe um traçado válido de um a três trechos, com DN e declividade positivos.");
+            double horizontalTotal = 0;
+            for (int i = 0; i < pontos.Length; i++)
+            {
+                var esperado = rota.PontosMm[i];
+                if (!Finito(esperado.X) || !Finito(esperado.Y) || !Finito(esperado.Z) ||
+                    !Perto(pontos[i], new XYZ(esperado.X / Medida.MmPorPe, esperado.Y / Medida.MmPorPe, esperado.Z / Medida.MmPorPe)))
+                    throw new ArgumentException("Os pontos não correspondem à rota calculada.");
+                if (i == 0) continue;
+                XYZ delta = pontos[i] - pontos[i - 1];
+                double horizontal = Math.Sqrt(delta.X * delta.X + delta.Y * delta.Y);
+                if (!Finito(delta) || !Positivo(horizontal) || horizontal <= doc.Application.ShortCurveTolerance ||
+                    delta.Z >= 0 || Math.Abs(delta.Z + horizontal * rota.DeclividadePercentual / 100) > ToleranciaPes)
+                    throw new ArgumentException("Cada trecho precisa ter extensão e manter a declividade calculada.");
+                horizontalTotal += horizontal;
+            }
+            if (!Finito(horizontalTotal) || Math.Abs(horizontalTotal * Medida.MmPorPe - rota.ComprimentoHorizontalMm) > 1 ||
+                Math.Abs((pontos[0].Z - pontos.Last().Z) * Medida.MmPorPe - rota.QuedaMm) > 1)
+                throw new ArgumentException("O comprimento ou a queda não corresponde à rota calculada.");
         }
 
         private static void Conferir(Pipe origem, XYZ outraPonta, int idOrigem, Pipe[] tubos, FamilyInstance[] conexoes,
@@ -136,6 +209,10 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 
         private static bool MesmoDn(Connector c, RotaRamal rota) =>
             c.Shape == ConnectorProfileType.Round && Math.Abs(c.Radius * 2 * Medida.MmPorPe - rota.DiametroMm) <= 0.1;
+
+        private static bool Finito(double valor) => !double.IsNaN(valor) && !double.IsInfinity(valor);
+        private static bool Finito(XYZ ponto) => ponto != null && Finito(ponto.X) && Finito(ponto.Y) && Finito(ponto.Z);
+        private static bool Positivo(double valor) => Finito(valor) && valor > 0;
 
         private static bool Perto(XYZ a, XYZ b) => a.DistanceTo(b) <= ToleranciaPes;
         private static double DistanciaDoEixo(XYZ p, XYZ inicio, XYZ direcao) => (p - inicio).CrossProduct(direcao).GetLength();

@@ -1,0 +1,212 @@
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Text;
+using TrichesMEP.Hidro.Core.Infra;
+using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
+
+namespace TrichesMEP.Hidro.Janelas
+{
+    /// <summary>Entrada restrita à thread e à janela da vista. O callback entrega apenas intenções e pixels.</summary>
+    internal sealed class EntradaViewportRamal : IDisposable
+    {
+        // Se o desregistro falhar, o Windows ainda pode chamar o delegate: manter sua instância viva.
+        private static readonly List<EntradaViewportRamal> LimpezasPendentes = new List<EntradaViewportRamal>();
+        private readonly IntPtr _dono, _barra;
+        private readonly uint _thread;
+        private readonly Action<AcaoTracadoRamal, int, int> _pedir;
+        private readonly Hook _callback;
+        private readonly EntradaTracadoRamal _entrada = new EntradaTracadoRamal();
+        private IntPtr _hook, _vista;
+        private AreaViewportRamal _area;
+        private bool _descartada, _falhou;
+
+        internal EntradaViewportRamal(IntPtr dono, IntPtr barra, AreaViewportRamal area,
+            Action<AcaoTracadoRamal, int, int> pedir)
+        {
+            if (dono == IntPtr.Zero) throw new ArgumentException("Janela principal do Revit não informada.", nameof(dono));
+            _pedir = pedir ?? throw new ArgumentNullException(nameof(pedir));
+            _dono = dono; _barra = barra;
+            _thread = GetWindowThreadProcessId(dono, out _);
+            if (_thread == 0 || _thread != GetCurrentThreadId())
+                throw new InvalidOperationException("A entrada do ramal precisa iniciar na thread do Revit.");
+            TentarLimpezasPendentes();
+            AtualizarArea(area);
+            if (_vista == IntPtr.Zero)
+                throw new InvalidOperationException("Não foi possível identificar a janela da vista para o ramal.");
+            _callback = Processar;
+            _hook = SetWindowsHookEx(3, _callback, IntPtr.Zero, _thread); // WH_GETMESSAGE local; nunca global.
+            if (_hook == IntPtr.Zero) throw new InvalidOperationException("Não foi possível iniciar a entrada do ramal.");
+            // Somente o primeiro Idling pode habilitar: não capturar a seleção que iniciou o comando.
+        }
+
+        internal void AtualizarArea(AreaViewportRamal area)
+        {
+            _area = area;
+            IntPtr melhor = IntPtr.Zero;
+            int profundidade = -1;
+            if (!_descartada && area.Direita > area.Esquerda && area.Base > area.Topo)
+                EnumChildWindows(_dono, (janela, dado) =>
+                {
+                    if (!IsWindowVisible(janela) || !GetWindowRect(janela, out AreaViewportRamal r) || !area.MesmaArea(r)) return true;
+                    int nivel = 0;
+                    for (IntPtr pai = janela; pai != IntPtr.Zero && pai != _dono; pai = GetParent(pai)) nivel++;
+                    if (nivel > profundidade) { melhor = janela; profundidade = nivel; }
+                    return true;
+                }, IntPtr.Zero);
+            if (_vista != melhor) Suspender();
+            _vista = melhor;
+        }
+
+        internal void Suspender() => _entrada.Suspender();
+
+        internal void HabilitarEmIdle()
+        {
+            if (!_descartada && !_falhou && _hook != IntPtr.Zero && VistaDisponivel()) _entrada.Habilitar();
+            else Suspender();
+        }
+
+        internal bool TentarCursor(out int x, out int y)
+        {
+            x = y = 0;
+            if (_descartada || _falhou || !_entrada.Habilitada || !VistaDisponivel() || !GetCursorPos(out PontoTela ponto)
+                || !_area.Contem(ponto.X, ponto.Y) || !NaVista(WindowFromPoint(ponto))) return false;
+            x = ponto.X; y = ponto.Y;
+            return true;
+        }
+
+        private bool NaVista(IntPtr janela) => janela != IntPtr.Zero && _vista != IntPtr.Zero
+            && (janela == _vista || IsChild(_vista, janela));
+
+        private bool VistaDisponivel()
+        {
+            IntPtr frente = GetForegroundWindow();
+            if (_vista == IntPtr.Zero || !IsWindowVisible(_vista) || !NaVista(GetFocus())
+                || (frente != _dono && !IsChild(_dono, frente))) return false;
+            var estado = new EstadoThread { Tamanho = (uint)Marshal.SizeOf<EstadoThread>() };
+            // Não tomar teclas de menus/popup/menu do sistema ou durante mover/redimensionar uma janela.
+            return GetGUIThreadInfo(_thread, ref estado) && (estado.Flags & 0x1E) == 0 && estado.Menu == IntPtr.Zero;
+        }
+
+        private static bool Editavel(IntPtr janela)
+        {
+            var classe = new StringBuilder(256);
+            GetClassName(janela, classe, classe.Capacity);
+            string nome = classe.ToString();
+            return nome.IndexOf("Edit", StringComparison.OrdinalIgnoreCase) >= 0
+                || nome.IndexOf("ComboBox", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        private IntPtr Processar(int codigo, IntPtr removida, IntPtr ponteiro)
+        {
+            if (!_descartada && !_falhou && codigo >= 0 && removida == new IntPtr(1))
+            {
+                try
+                {
+                    Mensagem mensagem = Marshal.PtrToStructure<Mensagem>(ponteiro);
+                    bool mouse = mensagem.Tipo >= 0x201 && mensagem.Tipo <= 0x206;
+                    bool teclado = mensagem.Tipo == 0x100 || mensagem.Tipo == 0x101 || mensagem.Tipo == 0x104 || mensagem.Tipo == 0x105;
+                    if (mouse || teclado)
+                    {
+                        bool escopo = NaVista(mensagem.Janela) && VistaDisponivel()
+                            && (!mouse || _area.Contem(mensagem.X, mensagem.Y));
+                        bool modificador = Pressionada(0x10) || Pressionada(0x11) || Pressionada(0x12)
+                            || Pressionada(0x5B) || Pressionada(0x5C);
+                        var decisao = _entrada.Processar(mensagem.Tipo, teclado ? mensagem.WParam.ToInt32() : 0,
+                            (mensagem.LParam.ToInt64() & (1L << 30)) != 0, modificador, escopo, Editavel(mensagem.Janela));
+                        if (decisao.Consumir)
+                        {
+                            int x = mensagem.X, y = mensagem.Y;
+                            mensagem.Tipo = 0; mensagem.WParam = mensagem.LParam = IntPtr.Zero; // WM_NULL
+                            Marshal.StructureToPtr(mensagem, ponteiro, false);
+                            if (decisao.Acao != AcaoTracadoRamal.Nenhuma) _pedir(decisao.Acao, x, y);
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _falhou = true;
+                    Suspender();
+                    Log.Erro("Traçar Ramal: entrada suspensa após falha no hook.", ex);
+                    try { _pedir(AcaoTracadoRamal.Cancelar, 0, 0); } catch { /* Nunca lançar de dentro do hook nativo. */ }
+                }
+            }
+            return CallNextHookEx(_hook, codigo, removida, ponteiro);
+        }
+
+        internal void FocarVista()
+        {
+            if (_descartada || _vista == IntPtr.Zero) return;
+            IntPtr frente = GetForegroundWindow();
+            if (frente != _dono && frente != _barra && !IsChild(_dono, frente)
+                && (_barra == IntPtr.Zero || !IsChild(_barra, frente))) return;
+            SetForegroundWindow(_dono);
+            SetFocus(_vista);
+            // O foco volta agora; o próximo Idling habilita a entrada.
+        }
+
+        public void Dispose()
+        {
+            _descartada = true;
+            Suspender();
+            if (_hook == IntPtr.Zero) return;
+            if (UnhookWindowsHookEx(_hook))
+            {
+                _hook = IntPtr.Zero;
+                LimpezasPendentes.Remove(this);
+            }
+            else
+            {
+                if (!LimpezasPendentes.Contains(this)) LimpezasPendentes.Add(this);
+                Log.Info("Traçar Ramal: Windows recusou remover o hook; entrada desativada e delegate preservado para nova tentativa.");
+            }
+        }
+
+        internal static void TentarLimpezasPendentes()
+        {
+            foreach (EntradaViewportRamal entrada in LimpezasPendentes.ToArray()) entrada.Dispose();
+        }
+
+        private static bool Pressionada(int tecla) => (GetKeyState(tecla) & 0x8000) != 0;
+        private delegate IntPtr Hook(int codigo, IntPtr wParam, IntPtr lParam);
+        private delegate bool Enumerar(IntPtr janela, IntPtr dado);
+        [StructLayout(LayoutKind.Sequential)] private struct Mensagem
+        { internal IntPtr Janela; internal uint Tipo; internal IntPtr WParam, LParam; internal uint Tempo; internal int X, Y; internal uint Privado; }
+        [StructLayout(LayoutKind.Sequential)] private struct PontoTela { internal int X, Y; }
+        [StructLayout(LayoutKind.Sequential)] private struct EstadoThread
+        {
+            internal uint Tamanho, Flags;
+            internal IntPtr Ativa, Foco, Captura, Menu, Movendo, Caret;
+            internal AreaViewportRamal AreaCaret;
+        }
+        [DllImport("user32.dll")] private static extern IntPtr SetWindowsHookEx(int tipo, Hook callback, IntPtr modulo, uint thread);
+        [DllImport("user32.dll")] private static extern bool UnhookWindowsHookEx(IntPtr hook);
+        [DllImport("user32.dll")] private static extern IntPtr CallNextHookEx(IntPtr hook, int codigo, IntPtr wParam, IntPtr lParam);
+        [DllImport("user32.dll")] private static extern bool EnumChildWindows(IntPtr dono, Enumerar callback, IntPtr dado);
+        [DllImport("user32.dll")] private static extern bool IsChild(IntPtr dono, IntPtr janela);
+        [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr janela);
+        [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr janela, out AreaViewportRamal area);
+        [DllImport("user32.dll")] private static extern IntPtr GetParent(IntPtr janela);
+        [DllImport("user32.dll")] private static extern IntPtr GetFocus();
+        [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] private static extern IntPtr SetFocus(IntPtr janela);
+        [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr janela);
+        [DllImport("user32.dll")] private static extern short GetKeyState(int tecla);
+        [DllImport("user32.dll")] private static extern bool GetCursorPos(out PontoTela ponto);
+        [DllImport("user32.dll")] private static extern IntPtr WindowFromPoint(PontoTela ponto);
+        [DllImport("user32.dll")] private static extern bool GetGUIThreadInfo(uint thread, ref EstadoThread info);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr janela, StringBuilder classe, int tamanho);
+        [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr janela, out uint processo);
+        [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct AreaViewportRamal
+    {
+        internal int Esquerda, Topo, Direita, Base;
+        internal bool Contem(int x, int y) => x >= Esquerda && x < Direita && y >= Topo && y < Base;
+        internal bool MesmaArea(AreaViewportRamal outro) => Math.Abs((long)Esquerda - outro.Esquerda) <= 4
+            && Math.Abs((long)Topo - outro.Topo) <= 4 && Math.Abs((long)Direita - outro.Direita) <= 4
+            && Math.Abs((long)Base - outro.Base) <= 4;
+    }
+}

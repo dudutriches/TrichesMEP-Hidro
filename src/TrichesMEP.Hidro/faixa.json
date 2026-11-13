@@ -30,7 +30,7 @@
       "texto": "Traçar Ramal",
       "formato": "grande",
       "comando": "TrichesMEP.Hidro.Comandos.TracarRamal",
-      "dica": "Protótipo: cria um ramal sanitário reto ou a 45° a partir de uma ponta livre, com prévia e confirmação.",
+      "dica": "Traçado interativo: prévia no cursor, alternativas a 45°, ajuste do destino e continuação pela última ponta. Clique fixa; confirme para criar.",
       "icone": "tracar-ramal"
     }
   ]
