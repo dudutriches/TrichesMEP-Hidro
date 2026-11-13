@@ -61,7 +61,7 @@ namespace TrichesMEP.Hidro.Janelas
 
         internal void Suspender() => _entrada.Suspender();
 
-        internal void HabilitarEmIdle()
+        internal void HabilitarSeDisponivel()
         {
             if (!_descartada && !_falhou && _hook != IntPtr.Zero && VistaDisponivel()) _entrada.Habilitar();
             else Suspender();

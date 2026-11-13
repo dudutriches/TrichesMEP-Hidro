@@ -31,13 +31,14 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private ElementId _tuboId;
         private int _conectorId, _montagens;
         private XYZ _origem, _eixo;
+        private Color _cor;
         private double _dnMm, _nivelMm, _minimoMm;
         private PreviaRamal _previa;
         private BarraTracadoRamal _barra;
         private EntradaViewportRamal _entrada;
         private DispatcherTimer _pulso;
         private AcaoTracadoRamal _pendente;
-        private bool _inscrita, _ocupada, _montando, _descartada, _invalidada;
+        private bool _inscrita, _ocupada, _montando, _descartada, _invalidada, _cancelar;
         private string _erro;
         private DateTime _ultimoFrame, _ultimaArea;
         private QuadroCursorRamal _camera, _cameraPedido;
@@ -90,6 +91,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             _tuboId = tuboId; _conectorId = conectorId;
             _origem = conector.Origin; _eixo = conector.CoordinateSystem.BasisZ;
             _dnMm = 2 * conector.Radius * Medida.MmPorPe;
+            _cor = MontadorRamal.Sistema(tubo)?.LineColor;
             _nivelMm = tubo.ReferenceLevel.ProjectElevation * Medida.MmPorPe;
             // Deixa espaço para a tomada das conexões. A montagem ainda verifica o comprimento real.
             _minimoMm = Math.Max(2 * _dnMm, _doc.Application.ShortCurveTolerance * Medida.MmPorPe);
@@ -99,7 +101,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         {
             // Chamado pelo hook: não consultar Revit nem abrir janela aqui.
             if (_descartada) return;
-            if (acao != AcaoTracadoRamal.Cancelar && (_ocupada || _pendente != AcaoTracadoRamal.Nenhuma)) return;
+            // Esc não descarta uma confirmação já pedida: ela é processada e só então a sessão encerra.
+            if (acao == AcaoTracadoRamal.Cancelar) { _cancelar = true; return; }
+            if (_ocupada || _pendente != AcaoTracadoRamal.Nenhuma) return;
             _pendente = acao;
             if (acao == AcaoTracadoRamal.FixarDestino)
             {
@@ -174,7 +178,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             }
             else
             {
-                _previa.Atualizar(Pontos(_estado.Atual.Rota), _dnMm / Medida.MmPorPe);
+                _previa.Atualizar(Pontos(_estado.Atual.Rota), _dnMm / Medida.MmPorPe, _cor);
             }
             AtualizarBarra();
         }
@@ -188,7 +192,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private void Pulsar(object sender, EventArgs e)
         {
             if (_descartada || _ocupada) return;
-            if (_pendente == AcaoTracadoRamal.Nenhuma && !_invalidada &&
+            if (_pendente == AcaoTracadoRamal.Nenhuma && !_cancelar && !_invalidada &&
                 (_estado.Fixado || !_entrada.TentarCursor(out _, out _))) return;
             try
             {
@@ -210,7 +214,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 {
                     _ultimaArea = DateTime.UtcNow; _entrada.AtualizarArea(Area());
                 }
-                if (idling) _entrada.HabilitarEmIdle();
+                if (idling) _entrada.HabilitarSeDisponivel();
                 ProcessarAcao();
                 if (_descartada) return;
                 if (!_estado.Fixado && DateTime.UtcNow - _ultimoFrame >= TimeSpan.FromMilliseconds(40))
@@ -227,8 +231,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             if (_descartada || _ocupada) return;
             if (_invalidada || !ContextoAtual()) { EncerrarInvalidada(); return; }
             AcaoTracadoRamal acao = _pendente; _pendente = AcaoTracadoRamal.Nenhuma;
-            if (acao == AcaoTracadoRamal.Nenhuma) return;
-            if (acao == AcaoTracadoRamal.Cancelar) { Dispose(); return; }
+            if (acao == AcaoTracadoRamal.Nenhuma) { if (_cancelar) Dispose(); return; }
             _ocupada = true;
             bool montagemConcluida = false;
             try
@@ -275,8 +278,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             catch (Exception ex)
             {
                 _erro = ex.Message; Log.Erro("Traçado interativo: ação recusada", ex);
-                // A montagem reverte sua transação. A sessão conserva o destino para ajuste/revisão.
-                if (montagemConcluida || _invalidada || !ContextoAtual())
+                // A montagem reverte sua transação. A sessão conserva o destino para ajuste/revisão,
+                // salvo se o usuário já pediu para encerrar: aí a falha é avisada antes de fechar.
+                if (montagemConcluida || _invalidada || _cancelar || !ContextoAtual())
                 {
                     if (montagemConcluida) _erro = "O trecho foi criado, mas não foi possível continuar: " + _erro;
                     Dispose(); Dialogos.Aviso(_erro);
@@ -285,7 +289,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             finally
             {
                 _ocupada = false;
-                if (!_descartada) { AtualizarBarra(); _entrada.FocarVista(); }
+                if (!_descartada && _cancelar) Dispose();
+                // Habilita já: Esc ou clique enfileirados durante a montagem não podem esperar o próximo Idling.
+                if (!_descartada) { AtualizarBarra(); _entrada.FocarVista(); _entrada.HabilitarSeDisponivel(); }
             }
         }
 

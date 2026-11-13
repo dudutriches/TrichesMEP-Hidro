@@ -201,7 +201,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 throw new InvalidOperationException("A ponta final não ficou livre no destino mostrado.");
         }
 
-        private static PipingSystemType Sistema(Pipe tubo)
+        internal static PipingSystemType Sistema(Pipe tubo)
         {
             ElementId id = tubo.get_Parameter(BuiltInParameter.RBS_PIPING_SYSTEM_TYPE_PARAM)?.AsElementId();
             return id == null || id == ElementId.InvalidElementId ? null : tubo.Document.GetElement(id) as PipingSystemType;
