@@ -9,14 +9,17 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 {
     internal sealed class ResultadoMontagemRamal
     {
-        internal ResultadoMontagemRamal(ElementId tuboFinalId, int conectorFinalId)
+        internal ResultadoMontagemRamal(ElementId tuboFinalId, int conectorFinalId, ElementId[] conexoesIds)
         {
             TuboFinalId = tuboFinalId;
             ConectorFinalId = conectorFinalId;
+            ConexoesIds = conexoesIds;
         }
 
         internal ElementId TuboFinalId { get; }
         internal int ConectorFinalId { get; }
+        /// <summary>Luva na origem em [0] e a curva de cada vértice em [i].</summary>
+        internal ElementId[] ConexoesIds { get; }
     }
 
     internal static class MontadorRamal
@@ -73,6 +76,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 {
                     ElementId tuboFinalId;
                     int conectorFinalId;
+                    ElementId[] conexoesIds;
                     using (var tx = new Transaction(doc, "Traçar Ramal"))
                     {
                         if (tx.Start() != TransactionStatus.Started)
@@ -104,6 +108,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                             Conferir(tubo, outraPonta, conectorId, tubos, conexoes, pontos, rota);
                             tuboFinalId = tubos.Last().Id;
                             conectorFinalId = Ponta(tubos.Last(), pontos.Last()).Id;
+                            conexoesIds = conexoes.Select(c => c.Id).ToArray();
                             if (tx.Commit() != TransactionStatus.Committed)
                                 throw new InvalidOperationException(falhas.Mensagem ?? "O Revit reverteu a montagem.");
                         }
@@ -119,7 +124,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     if (pontaFinal == null || pontaFinal.IsConnected || pontaFinal.Domain != Domain.DomainPiping ||
                         pontaFinal.ConnectorType != ConnectorType.End || !Perto(pontaFinal.Origin, pontos.Last()) || !MesmoDn(pontaFinal, rota))
                         throw new InvalidOperationException("A ponta final mudou após a montagem. O ramal foi revertido.");
-                    var resultado = new ResultadoMontagemRamal(tuboFinal.Id, pontaFinal.Id);
+                    var resultado = new ResultadoMontagemRamal(tuboFinal.Id, pontaFinal.Id, conexoesIds);
                     if (grupo.Assimilate() != TransactionStatus.Committed)
                         throw new InvalidOperationException("O Revit não confirmou a montagem do ramal.");
                     return resultado;
@@ -129,6 +134,20 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     if (grupo.GetStatus() == TransactionStatus.Started) grupo.RollBack();
                     throw;
                 }
+            }
+        }
+
+        /// <summary>Monta de verdade, deixa <paramref name="ler"/> examinar as peças criadas e reverte tudo.
+        /// Serve para a prévia conhecer a conexão real do tipo de tubo sem alterar o modelo.</summary>
+        internal static void Ensaiar(Document doc, ElementId tuboId, int conectorId, XYZ[] pontos, RotaRamal rota,
+            Action<ResultadoMontagemRamal> ler)
+        {
+            using (var ensaio = new TransactionGroup(doc, "Prévia do ramal"))
+            {
+                if (ensaio.Start() != TransactionStatus.Started)
+                    throw new InvalidOperationException("Não foi possível ensaiar a montagem.");
+                try { ler(Montar(doc, tuboId, conectorId, pontos, rota)); }
+                finally { if (ensaio.GetStatus() == TransactionStatus.Started) ensaio.RollBack(); }
             }
         }
 

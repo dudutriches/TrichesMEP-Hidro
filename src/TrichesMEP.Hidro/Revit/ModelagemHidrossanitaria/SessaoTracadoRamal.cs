@@ -63,6 +63,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 if (_evento == null) _evento = ExternalEvent.Create(_handler);
                 sessao.DefinirOrigem(tuboId, conectorId);
                 sessao._previa = new PreviaRamal(sessao._ui);
+                sessao.EnsaiarCurvaReal();
                 sessao._barra = new BarraTracadoRamal(app.MainWindowHandle, sessao.PedirPelaBarra);
                 AreaViewportRamal area = sessao.Area();
                 sessao.AtualizarBarra(); sessao._barra.Show(); sessao._barra.Posicionar(area);
@@ -95,6 +96,32 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             _nivelMm = tubo.ReferenceLevel.ProjectElevation * Medida.MmPorPe;
             // Deixa espaço para a tomada das conexões. A montagem ainda verifica o comprimento real.
             _minimoMm = Math.Max(2 * _dnMm, _doc.Application.ShortCurveTolerance * Medida.MmPorPe);
+        }
+
+        /// <summary>Monta e reverte uma rota a 45° para a prévia desenhar a curva que este tipo de tubo realmente cria
+        /// (preferências de roteamento). Uma vez por sessão: tipo e DN não mudam na continuação.</summary>
+        private void EnsaiarCurvaReal()
+        {
+            double modulo = Math.Sqrt(_eixo.X * _eixo.X + _eixo.Y * _eixo.Y);
+            double x = _eixo.X / modulo * _dnMm, y = _eixo.Y / modulo * _dnMm;
+            Ponto origem = EmMm(_origem);
+            RotaRamal rota = TracadoRamal.CalcularAlternativas(origem, _eixo.X, _eixo.Y, origem.X + 8 * x - 3 * y,
+                origem.Y + 8 * y + 3 * x, _dnMm, _declividade, _minimoMm).FirstOrDefault(a => a.Id == "45-final")?.Rota;
+            if (rota == null) return;
+            XYZ[] pontos = Pontos(rota);
+            _montando = true;
+            try
+            {
+                MontadorRamal.Ensaiar(_doc, _tuboId, _conectorId, pontos, rota,
+                    r => _previa.UsarCurvaReal(_doc, r.ConexoesIds[1], pontos[0], pontos[1], pontos[2]));
+            }
+            catch (Exception ex)
+            {
+                // A prévia segue com a curva nominal; confirmar daria o mesmo motivo, então o usuário já fica sabendo.
+                Log.Erro("Traçar Ramal: o ensaio da curva real falhou.", ex);
+                _erro = "Este tipo de tubo não montou a curva de 45° no ensaio: " + ex.Message;
+            }
+            finally { _montando = false; }
         }
 
         private void PedirPelaVista(AcaoTracadoRamal acao, int x, int y)

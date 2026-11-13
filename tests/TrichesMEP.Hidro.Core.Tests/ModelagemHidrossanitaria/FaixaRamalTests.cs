@@ -58,6 +58,9 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             Igual(1000 - alcance, 50, pecas[1].Contorno[0]);
             double diagonal = alcance * Math.Sqrt(0.5);
             Igual(1000 + diagonal - 50 * Math.Sqrt(0.5), diagonal + 50 * Math.Sqrt(0.5), pecas[2].Contorno[0]);
+
+            // Com a perna medida da conexão real, o tubo termina exatamente nela.
+            Igual(1000 - 30, 50, FaixaRamal.Pecas(eixo, 100, 30)[0].Contorno[2]);
         }
 
         [Fact]

@@ -27,6 +27,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private volatile bool _desenhada;
         private volatile FalhaDesenho _falhaDeDesenho;
         private volatile bool _semFaixa;
+        // Peça real da curva do tipo de tubo: arestas em planta no referencial da curva e a perna até as bolsas.
+        private UV[][] _arestasCurva;
+        private double _pernaCurva;
 
         private sealed class Quadro
         {
@@ -124,6 +127,38 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             }
         }
 
+        /// <summary>Lê, de uma curva montada em ensaio, a peça que o tipo de tubo realmente cria: arestas em planta
+        /// no referencial da curva (origem no vértice, X na chegada, Y para o lado da saída). Chamar antes de reverter.</summary>
+        internal void UsarCurvaReal(Document doc, ElementId curvaId, XYZ antes, XYZ vertice, XYZ depois)
+        {
+            if (!(doc.GetElement(curvaId) is FamilyInstance curva)) return;
+            XYZ chegada = NaPlanta(vertice, antes).Normalize(), lado = new XYZ(-chegada.Y, chegada.X, 0);
+            double sinal = lado.DotProduct(NaPlanta(depois, vertice)) < 0 ? -1 : 1;
+            var arestas = new List<UV[]>();
+            using (var opcoes = new Options { View = doc.GetElement(_vistaId) as View })
+                LerArestas(curva.get_Geometry(opcoes), arestas, p =>
+                {
+                    XYZ relativo = NaPlanta(p, vertice);
+                    return new UV(relativo.DotProduct(chegada), sinal * relativo.DotProduct(lado));
+                });
+            if (arestas.Count == 0) return;
+            _pernaCurva = curva.MEPModel.ConnectorManager.Connectors.Cast<Connector>()
+                .Max(c => NaPlanta(c.Origin, vertice).GetLength());
+            _arestasCurva = arestas.ToArray();
+        }
+
+        private static void LerArestas(GeometryElement geometria, List<UV[]> arestas, Func<XYZ, UV> local)
+        {
+            if (geometria == null) return;
+            foreach (GeometryObject objeto in geometria)
+            {
+                if (objeto is GeometryInstance instancia) LerArestas(instancia.GetInstanceGeometry(), arestas, local);
+                else if (objeto is Solid solido)
+                    foreach (Edge aresta in solido.Edges) arestas.Add(aresta.Tessellate().Select(local).ToArray());
+                else if (objeto is Curve linha) arestas.Add(linha.Tessellate().Select(local).ToArray());
+            }
+        }
+
         /// <summary>Retira a geometria sem remover o servidor; chamar no contexto da API Revit.</summary>
         internal void Ocultar()
         {
@@ -153,25 +188,35 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             // Os buffers de floats recebem coordenadas relativas para manter precisão em plantas georreferenciadas.
             XYZ origemGrafica = new XYZ(pontos[0].X, pontos[0].Y, cotaGrafica);
             XYZ[] eixo = pontos.Select(p => NaPlanta(p, origemGrafica)).ToArray();
-            // Bordas com junta em esquadria: a faixa fecha nas curvas sem sobrepor nem abrir.
-            Ponto[] eixoEmPlanta = eixo.Select(p => new Ponto(p.X, p.Y, 0)).ToArray();
-            XYZ[] faixa = FaixaRamal.Contorno(eixoEmPlanta, diametroPes).Select(p => new XYZ(p.X, p.Y, 0)).ToArray();
-            var pecas = FaixaRamal.Pecas(eixoEmPlanta, diametroPes)
+            // Tubos em faixa e, em cada curva, a peça da curva: a real do tipo de tubo quando o ensaio a leu.
+            UV[][] curvaReal = _arestasCurva;
+            var pecas = FaixaRamal.Pecas(eixo.Select(p => new Ponto(p.X, p.Y, 0)).ToArray(), diametroPes,
+                    curvaReal == null ? (double?)null : _pernaCurva)
                 .Select(p => (p.Contorno.Select(c => new XYZ(c.X, c.Y, 0)).ToArray(), p.Curva)).ToArray();
-            if (faixa.Length == 0 || pecas.Length == 0 || faixa.Any(p => !Finito(p)))
+            if (pecas.Length == 0 || pecas.Any(p => p.Item1.Any(c => !Finito(c))))
                 throw new ArgumentException("A prévia contém um trecho sem extensão em planta.");
             var linhas = new List<(XYZ Inicio, XYZ Fim, bool Eixo)>();
-            for (int i = 1; i < eixo.Length; i++)
+            for (int i = 1; i < eixo.Length; i++) linhas.Add((eixo[i - 1], eixo[i], true));
+            foreach (var (contorno, curva) in pecas)
             {
-                linhas.Add((eixo[i - 1], eixo[i], true));
-                linhas.Add((faixa[2 * i - 2], faixa[2 * i], false));
-                linhas.Add((faixa[2 * i - 1], faixa[2 * i + 1], false));
-            }
-            // Topos da peça da curva: mostram onde ela começa e termina sobre o tubo.
-            foreach (var (contorno, _) in pecas.Where(p => p.Item2))
-            {
+                if (curva && curvaReal != null) continue; // a peça real traz a própria borda
+                for (int k = 2; k < contorno.Length; k++) linhas.Add((contorno[k - 2], contorno[k], false));
+                if (!curva) continue;
+                // Curva nominal: os topos mostram onde ela começa e termina sobre o tubo.
                 linhas.Add((contorno[0], contorno[1], false));
                 linhas.Add((contorno[contorno.Length - 2], contorno[contorno.Length - 1], false));
+            }
+            // Peça real girada para cada vértice e espelhada conforme o lado da saída.
+            for (int i = 1; curvaReal != null && i < eixo.Length - 1; i++)
+            {
+                XYZ chegada = (eixo[i] - eixo[i - 1]).Normalize(), lado = new XYZ(-chegada.Y, chegada.X, 0);
+                double giro = lado.DotProduct(eixo[i + 1] - eixo[i]);
+                if (Math.Abs(giro) < 1e-9) continue;
+                XYZ saida = giro < 0 ? -lado : lado;
+                foreach (UV[] aresta in curvaReal)
+                    for (int k = 1; k < aresta.Length; k++)
+                        linhas.Add((eixo[i] + chegada * aresta[k - 1].U + saida * aresta[k - 1].V,
+                            eixo[i] + chegada * aresta[k].U + saida * aresta[k].V, false));
             }
             var vertices = linhas.SelectMany(linha => new[] { linha.Inicio, linha.Fim }).ToArray();
             XYZ minimo = origemGrafica + new XYZ(vertices.Min(p => p.X), vertices.Min(p => p.Y), -diametroPes / 2);

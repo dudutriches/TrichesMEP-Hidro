@@ -39,9 +39,10 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         }
 
         /// <summary>Divide a rota nas peças da prévia: tubos e, em cada curva, a peça da curva como trecho próprio.
-        /// O alcance da curva de cada lado do vértice é nominal (meia largura mais o avanço da esquadria),
-        /// limitado à metade do trecho vizinho; a conexão real só é conhecida na montagem.</summary>
-        public static IReadOnlyList<(bool Curva, Ponto[] Contorno)> Pecas(IReadOnlyList<Ponto> eixo, double largura)
+        /// O alcance da curva de cada lado do vértice é a perna medida da conexão real, quando informada;
+        /// sem ela é nominal (meia largura mais o avanço da esquadria). Fica limitado à metade do trecho vizinho.</summary>
+        public static IReadOnlyList<(bool Curva, Ponto[] Contorno)> Pecas(IReadOnlyList<Ponto> eixo, double largura,
+            double? alcanceCurva = null)
         {
             var pecas = new List<(bool, Ponto[])>();
             if (Contorno(eixo, largura).Length == 0) return pecas;
@@ -53,7 +54,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     + (eixo[i].Y - eixo[i - 1].Y) * (eixo[i + 1].Y - eixo[i].Y)) / (antes * depois);
                 double angulo = Math.Acos(Math.Max(-1, Math.Min(1, cosseno)));
                 if (angulo > 1e-6)
-                    alcance[i] = Math.Min(largura / 2 * Math.Tan(angulo / 2) + largura / 2, Math.Min(antes, depois) / 2);
+                    alcance[i] = Math.Min(alcanceCurva ?? largura / 2 * Math.Tan(angulo / 2) + largura / 2,
+                        Math.Min(antes, depois) / 2);
             }
             for (int i = 0; i < eixo.Count - 1; i++)
             {
