@@ -81,9 +81,11 @@ namespace TrichesMEP.Hidro.Janelas
 
         private bool VistaDisponivel()
         {
-            IntPtr frente = GetForegroundWindow();
-            if (_vista == IntPtr.Zero || !IsWindowVisible(_vista) || !NaVista(GetFocus())
-                || (frente != _dono && !IsChild(_dono, frente))) return false;
+            IntPtr frente = GetForegroundWindow(), foco = GetFocus();
+            // Foco na própria barra não tira a planta da sessão: a prévia segue o cursor e o clique na planta fixa.
+            bool naBarra = _barra != IntPtr.Zero && frente == _barra && (foco == _barra || IsChild(_barra, foco));
+            if (_vista == IntPtr.Zero || !IsWindowVisible(_vista)
+                || (!naBarra && (!NaVista(foco) || (frente != _dono && !IsChild(_dono, frente))))) return false;
             var estado = new EstadoThread { Tamanho = (uint)Marshal.SizeOf<EstadoThread>() };
             // Não tomar teclas de menus/popup/menu do sistema ou durante mover/redimensionar uma janela.
             return GetGUIThreadInfo(_thread, ref estado) && (estado.Flags & 0x1E) == 0 && estado.Menu == IntPtr.Zero;

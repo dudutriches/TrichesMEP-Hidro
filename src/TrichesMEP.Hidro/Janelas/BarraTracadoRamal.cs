@@ -28,7 +28,8 @@ namespace TrichesMEP.Hidro.Janelas
             Background = Brushes.White; Foreground = new SolidColorBrush(Color.FromRgb(27, 44, 62));
             var painel = new StackPanel { Margin = new Thickness(16) };
             _estado = new TextBlock { FontSize = 16, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
-            _dados = new TextBlock { Margin = new Thickness(0, 8, 0, 8), TextWrapping = TextWrapping.Wrap };
+            // Altura fixa de quatro linhas: a barra não cresce depois de posicionada no canto da vista.
+            _dados = new TextBlock { Margin = new Thickness(0, 8, 0, 8), TextWrapping = TextWrapping.Wrap, MinHeight = 70 };
             _dica = new TextBlock { Foreground = Brushes.DimGray, TextWrapping = TextWrapping.Wrap, FontSize = 12 };
             painel.Children.Add(_estado); painel.Children.Add(_dados); painel.Children.Add(_dica);
             var acoes = new WrapPanel { Margin = new Thickness(0, 12, 0, 0) };
@@ -36,6 +37,7 @@ namespace TrichesMEP.Hidro.Janelas
             {
                 var botao = new Button { Content = texto, Padding = new Thickness(10, 7, 10, 7),
                     Margin = new Thickness(0, 0, 6, 6), MinHeight = 34 };
+                ToolTipService.SetShowOnDisabled(botao, true);
                 botao.Click += (_, __) => pedir(acao); acoes.Children.Add(botao); return botao;
             }
             _alternar = Botao("Alternar rota", AcaoTracadoRamal.Alternar);
@@ -59,7 +61,8 @@ namespace TrichesMEP.Hidro.Janelas
         internal void Atualizar(EstadoTracadoRamal estado, double nivelMm, string mensagem, bool ocupada = false)
         {
             var opcao = estado.Atual;
-            _estado.Text = ocupada ? "Montando o ramal…" : estado.Fixado ? "Destino fixado · confira o traçado" : "Mova o cursor na planta";
+            _estado.Text = ocupada ? "Montando o ramal…" : estado.Fixado ? "Destino fixado · confira o traçado"
+                : "Clique na planta para fixar o destino";
             if (opcao == null) _dados.Text = mensagem ?? "Indique um destino à frente da ponta selecionada.";
             else
             {
@@ -71,10 +74,14 @@ namespace TrichesMEP.Hidro.Janelas
             }
             _dica.Text = estado.Fixado
                 ? "Espaço alterna · Enter confirma · Ajustar destino volta à prévia móvel · Esc encerra."
-                : "Clique na planta para fixar · Espaço alterna · roda e botão central navegam. Ponto livre, sem captura automática de conectores.";
+                : "Mova o cursor para ver a prévia · Espaço alterna · roda e botão central navegam · Esc encerra. Ponto livre, sem captura automática de conectores.";
             _alternar.IsEnabled = !ocupada && estado.Quantidade > 1;
             _ajustar.IsEnabled = !ocupada && estado.Fixado;
             _confirmar.IsEnabled = _continuar.IsEnabled = !ocupada && estado.PodeConfirmar;
+            // Botão cinza sem explicação parecia travado: a dica aparece também no botão desabilitado.
+            _alternar.ToolTip = _alternar.IsEnabled ? null : "Só há uma rota para este destino.";
+            _ajustar.ToolTip = _confirmar.ToolTip = _continuar.ToolTip = estado.Fixado ? null
+                : "Clique na planta para fixar o destino primeiro.";
         }
         internal void Fechar() { _fechando = true; Close(); }
 
