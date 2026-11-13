@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Xml.Linq;
 using TrichesMEP.Hidro.Loader;
 using Xunit;
@@ -13,6 +14,37 @@ namespace TrichesMEP.Hidro.Loader.Tests
 {
     public sealed class FaixaDefTests
     {
+        [Theory]
+        [InlineData("estudos-preliminares", 128)]
+        [InlineData("relatorio", 128)]
+        [InlineData("tracar-ramal", 128)]
+        [InlineData("estudos-preliminares", 32)]
+        public void IconeGrandeCabeEm32DipSemPerderPixelsOuAlpha(string nome, int tamanho)
+        {
+            string pasta = Path.Combine(Repositorio.Raiz(), "src", "TrichesMEP.Hidro", "Icons");
+            var original = (BitmapSource)Faixa.Icone(pasta, nome, tamanho);
+            double larguraOriginal = original.Width, dpiOriginal = original.DpiX;
+            var ajustar = typeof(Faixa).GetMethod("IconeGrande", BindingFlags.NonPublic | BindingFlags.Static);
+            var grande = (BitmapSource)ajustar.Invoke(null, new object[] { original });
+
+            Assert.Equal(tamanho, grande.PixelWidth);
+            Assert.Equal(tamanho, grande.PixelHeight);
+            Assert.Equal(32.0, grande.Width, 8);
+            Assert.Equal(32.0, grande.Height, 8);
+            Assert.Equal(tamanho * 3.0, grande.DpiX, 8);
+            Assert.Equal(tamanho * 3.0, grande.DpiY, 8);
+            Assert.Equal(original.Format, grande.Format);
+            Assert.True(grande.IsFrozen);
+            int stride = (original.PixelWidth * original.Format.BitsPerPixel + 7) / 8;
+            byte[] antes = new byte[stride * original.PixelHeight], depois = new byte[antes.Length];
+            original.CopyPixels(antes, stride, 0);
+            grande.CopyPixels(depois, stride, 0);
+            Assert.Equal(antes, depois);
+            // A imagem original continua disponível ao tooltip com sua dimensão lógica e DPI originais.
+            Assert.Equal(larguraOriginal, original.Width);
+            Assert.Equal(dpiOriginal, original.DpiX);
+        }
+
         [Fact]
         public void LarguraGrandeAmpliaAreaDoBotaoSemCortarRotulos()
         {

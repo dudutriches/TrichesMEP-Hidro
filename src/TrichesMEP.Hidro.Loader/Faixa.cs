@@ -55,8 +55,7 @@ namespace TrichesMEP.Hidro.Loader
             var pequeno = Icone(pastaIcones, botao.Icone, 16);
             if (pequeno != null) dados.Image = pequeno;
             var ilustracao = Icone(pastaIcones, botao.Icone, 128);
-            // O Revit ajusta a fonte maior ao encaixe nativo de 32 DIP, preservando nitidez em DPI alto.
-            var grande = ilustracao ?? Icone(pastaIcones, botao.Icone, 32);
+            var grande = IconeGrande((BitmapSource)(ilustracao ?? Icone(pastaIcones, botao.Icone, 32)));
             if (grande != null) dados.LargeImage = grande;
             if (ilustracao != null)
             {
@@ -64,6 +63,20 @@ namespace TrichesMEP.Hidro.Loader
                 dados.ToolTipImage = ilustracao;
             }
             return dados;
+        }
+
+        static BitmapSource IconeGrande(BitmapSource imagem)
+        {
+            if (imagem == null) return null;
+            // Só a escala lógica muda: 128 pixels a 384 DPI ocupam 32 DIP, sem recortar ou reamostrar a arte.
+            int stride = (imagem.PixelWidth * imagem.Format.BitsPerPixel + 7) / 8;
+            var pixels = new byte[stride * imagem.PixelHeight];
+            imagem.CopyPixels(pixels, stride, 0);
+            double dpi = Math.Max(imagem.PixelWidth, imagem.PixelHeight) * 96.0 / 32;
+            var ajustada = BitmapSource.Create(imagem.PixelWidth, imagem.PixelHeight, dpi, dpi,
+                imagem.Format, imagem.Palette, pixels, stride);
+            ajustada.Freeze();
+            return ajustada;
         }
 
         /// <summary>
