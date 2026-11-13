@@ -1,9 +1,6 @@
 {
   "aba": "TrichesMEP Hidro",
-  "paineis": [
-    "Estudos Preliminares",
-    "Redes"
-  ],
+  "paineis": ["Estudos Preliminares", "Redes", "Modelagem"],
   "botoes": [
     {
       "id": "EstudosPreliminares",
@@ -22,6 +19,14 @@
       "icone": "relatorio",
       "comando": "TrichesMEP.Hidro.Comandos.DiagnosticoRede",
       "dica": "Inspeciona os tubos e as conexões da rede selecionada."
+    },
+    {
+      "id": "TracarRamal",
+      "painel": "Modelagem",
+      "texto": "Traçar\nRamal",
+      "formato": "grande",
+      "comando": "TrichesMEP.Hidro.Comandos.TracarRamal",
+      "dica": "Cria um ramal sanitário reto ou a 45° a partir de uma ponta livre."
     }
   ]
 }

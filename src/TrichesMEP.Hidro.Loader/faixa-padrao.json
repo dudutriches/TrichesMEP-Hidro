@@ -2,7 +2,8 @@
   "aba": "TrichesMEP Hidro",
   "paineis": [
     "Estudos Preliminares",
-    "Redes"
+    "Redes",
+    "Modelagem"
   ],
   "botoes": [
     {
@@ -20,6 +21,13 @@
       "formato": "grande",
       "icone": "relatorio",
       "comando": "TrichesMEP.Hidro.Comandos.DiagnosticoRede"
+    },
+    {
+      "id": "TracarRamal",
+      "painel": "Modelagem",
+      "texto": "Traçar\nRamal",
+      "formato": "grande",
+      "comando": "TrichesMEP.Hidro.Comandos.TracarRamal"
     }
   ]
 }

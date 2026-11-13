@@ -31,3 +31,9 @@ Resultados locais da `main`, em Release/.NET Framework 4.8:
 | Revisão independente | Caminho das referências normalizado; botão ampliado para 74 DIP com teste de largura |
 
 O teste de instalação verifica coexistência por sentinelas, preservação na reexecução, rejeição de SHA adulterado e rejeição do manifesto antigo renomeado. Não representa carga de assemblies dentro do Revit. O CI roda Core, interface e esse ensaio de instalação; Loader e build completo continuam locais porque precisam das referências do Revit.
+
+## Branch feat/tracar-ramal
+
+Após restaurar somente o protótipo nessa branch: build completo com zero erros/avisos, **230 testes Core e 40 Loader aprovados**. A interface permanece com os mesmos 74 testes e os arquivos de cálculo/memorial inalterados. O ramal acrescenta 14 testes geométricos; não foi homologado novamente no Revit com a identidade Hidro.
+
+O pacote da main foi instalado em uma pasta temporária de QA, com os 30 arquivos do manifesto verificados por SHA-256. Essa cópia não é a pasta de Addins do Revit.
