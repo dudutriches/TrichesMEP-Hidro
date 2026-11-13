@@ -1,0 +1,645 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-11-13",
+  "status": "native_functional_scenarios_passed_with_residual_limits",
+  "product": {
+    "branch": "feat/tracado-interativo",
+    "featureCommit": "8326429",
+    "package": "0.2.0_20261113_r04",
+    "assemblyVersion": "0.2.0.2514",
+    "revit": "2023"
+  },
+  "offline": {
+    "buildErrors": 0,
+    "buildWarnings": 0,
+    "corePassed": 298,
+    "loaderPassed": 40,
+    "interfacePassed": 87
+  },
+  "evidencePolicy": {
+    "source": "Local native receipts and CUA observations reported by the executing agent; no native execution by the documentation reviewer.",
+    "privacy": "Full receipts, document paths/titles/unique IDs and production inventories are excluded. Original documents use SHA-256(key) prefixes.",
+    "networkComparison": "Parse JSON; sort pipes by ID, endpoints by XYZ, ports by connector ID and references by owner/port ID. Compare all values without numeric rounding or tolerance. Canonical SHA uses sorted JSON keys, UTF-8 and compact separators.",
+    "r1ComparisonFailure": "R1 compared noncanonical connector/reference enumeration. R2 canonicalizes order only and keeps exact inventory/network equality. All five R2 cases passed."
+  },
+  "nativeMount": {
+    "ok": true,
+    "casesPassed": 5,
+    "cases": [
+      {
+        "name": "45-final",
+        "ok": true,
+        "beforeElementCount": 22102,
+        "afterElementCount": 22102,
+        "inventoryEqual": true,
+        "networkEqual": true,
+        "isolationRolledBack": true,
+        "measurement": {
+          "pipeCount": 2,
+          "fittingCountIncludingOriginUnion": 2,
+          "endpointErrorMm": 0,
+          "finalPipeId": 892394,
+          "finalConnectorId": 1,
+          "pipeDiametersMm": [
+            100,
+            100
+          ],
+          "signedSlopesPercent": [
+            1.0000000000001694,
+            0.9999999999998445
+          ],
+          "physicalChainValidated": true,
+          "oppositeSourceEndpointPreserved": true
+        }
+      },
+      {
+        "name": "45-inicio",
+        "ok": true,
+        "beforeElementCount": 22102,
+        "afterElementCount": 22102,
+        "inventoryEqual": true,
+        "networkEqual": true,
+        "isolationRolledBack": true,
+        "measurement": {
+          "pipeCount": 3,
+          "fittingCountIncludingOriginUnion": 3,
+          "endpointErrorMm": 0,
+          "finalPipeId": 892415,
+          "finalConnectorId": 1,
+          "pipeDiametersMm": [
+            100,
+            100,
+            100
+          ],
+          "signedSlopesPercent": [
+            1.0000000000009568,
+            0.9999999999999709,
+            0.9999999999998513
+          ],
+          "physicalChainValidated": true,
+          "oppositeSourceEndpointPreserved": true
+        }
+      },
+      {
+        "name": "45-central",
+        "ok": true,
+        "beforeElementCount": 22102,
+        "afterElementCount": 22102,
+        "inventoryEqual": true,
+        "networkEqual": true,
+        "isolationRolledBack": true,
+        "measurement": {
+          "pipeCount": 3,
+          "fittingCountIncludingOriginUnion": 3,
+          "endpointErrorMm": 0,
+          "finalPipeId": 892440,
+          "finalConnectorId": 1,
+          "pipeDiametersMm": [
+            100,
+            100,
+            100
+          ],
+          "signedSlopesPercent": [
+            1.0000000000003042,
+            1.0000000000000104,
+            0.9999999999996978
+          ],
+          "physicalChainValidated": true,
+          "oppositeSourceEndpointPreserved": true
+        }
+      },
+      {
+        "name": "continuacao-ponta-real",
+        "ok": true,
+        "beforeElementCount": 22102,
+        "afterElementCount": 22102,
+        "inventoryEqual": true,
+        "networkEqual": true,
+        "isolationRolledBack": true,
+        "measurement": {
+          "first": {
+            "pipeCount": 3,
+            "fittingCountIncludingOriginUnion": 3,
+            "endpointErrorMm": 0,
+            "finalPipeId": 892465,
+            "finalConnectorId": 1,
+            "pipeDiametersMm": [
+              100,
+              100,
+              100
+            ],
+            "signedSlopesPercent": [
+              1.0000000000003042,
+              1.0000000000000104,
+              0.9999999999996978
+            ],
+            "physicalChainValidated": true,
+            "oppositeSourceEndpointPreserved": true
+          },
+          "continuation": {
+            "pipeCount": 1,
+            "fittingCountIncludingOriginUnion": 1,
+            "endpointErrorMm": 0,
+            "finalPipeId": 892480,
+            "finalConnectorId": 1,
+            "pipeDiametersMm": [
+              100
+            ],
+            "signedSlopesPercent": [
+              1.0000000000000284
+            ],
+            "physicalChainValidated": true,
+            "oppositeSourceEndpointPreserved": true
+          },
+          "sourceReacquiredByReturnedIds": true
+        }
+      },
+      {
+        "name": "falha-sem-regra-cotovelo",
+        "ok": true,
+        "beforeElementCount": 22102,
+        "afterElementCount": 22102,
+        "inventoryEqual": true,
+        "networkEqual": true,
+        "isolationRolledBack": true,
+        "measurement": {
+          "removedElbowRules": 1,
+          "expectedFailure": "Autodesk.Revit.Exceptions.InvalidOperationException: failed to insert elbow.",
+          "elementInventoryRestored": true,
+          "sourceAndPortsRestored": true,
+          "scope": "Valid route, private type without elbow rule; checks rollback for this fitting failure, not every possible failure stage."
+        }
+      }
+    ],
+    "protectedDocumentChangeEvents": 0,
+    "activeDocumentPreserved": true,
+    "project_saved": false,
+    "qa_saved": false
+  },
+  "uiBeforeConfirmation": {
+    "processId": 18816,
+    "qaFile": "Hidro-Tracado-Interativo-QA.rvt",
+    "viewId": 711900,
+    "sourcePipeId": 892383,
+    "sourceConnectorId": 1,
+    "elementCount": 22102,
+    "pipeCount": 492,
+    "allElementIdsExactlyEqual": true,
+    "allQaDescriptionsExactlyEqual": true,
+    "canonicalNetworksExactlyEqual": true,
+    "canonicalNetworkSha256": "07c0a9a5b7f80c11caeb97ec65c754a8c170907dd98d687bd298724f4e0e6a87",
+    "isModified": false,
+    "fixtureDiskSha256": "9271c1db5d183aa5ea0d85dc7d23256feab80e1279f4a83baaabd4a9f3dbfa69",
+    "fixtureDiskHashUnchanged": true,
+    "snapshots": [
+      {
+        "receipt": "native-ui-live-01.json",
+        "utc": "2026-11-13T18:53:35.6065886Z",
+        "sessionActive": true,
+        "destinationFixed": false,
+        "route": null,
+        "alternativeCount": 0,
+        "committedAssemblies": 0,
+        "canConfirm": false,
+        "previewAvailable": true,
+        "currentFrameDrawn": false,
+        "inputAvailable": true,
+        "rawNetworkOrderEqualToBaseline": true,
+        "diagnosticErrorCount": 0
+      },
+      {
+        "receipt": "native-ui-fixed-final.json",
+        "utc": "2026-11-13T18:54:57.9620232Z",
+        "sessionActive": true,
+        "destinationFixed": true,
+        "route": "45-final",
+        "alternativeCount": 3,
+        "committedAssemblies": 0,
+        "canConfirm": true,
+        "previewAvailable": true,
+        "currentFrameDrawn": true,
+        "inputAvailable": true,
+        "rawNetworkOrderEqualToBaseline": false,
+        "diagnosticErrorCount": 0
+      },
+      {
+        "receipt": "native-ui-adjusted-central.json",
+        "utc": "2026-11-13T18:55:49.4920447Z",
+        "sessionActive": true,
+        "destinationFixed": false,
+        "route": "45-central",
+        "alternativeCount": 3,
+        "committedAssemblies": 0,
+        "canConfirm": false,
+        "previewAvailable": true,
+        "currentFrameDrawn": true,
+        "inputAvailable": true,
+        "rawNetworkOrderEqualToBaseline": false,
+        "diagnosticErrorCount": 0
+      },
+      {
+        "receipt": "native-ui-after-esc.json",
+        "utc": "2026-11-13T18:56:09.2280683Z",
+        "sessionActive": false,
+        "destinationFixed": false,
+        "route": "45-central",
+        "alternativeCount": 3,
+        "committedAssemblies": 0,
+        "canConfirm": null,
+        "previewAvailable": false,
+        "currentFrameDrawn": false,
+        "inputAvailable": false,
+        "rawNetworkOrderEqualToBaseline": false,
+        "diagnosticErrorCount": 0
+      }
+    ],
+    "observedByCUA": [
+      "Preview followed the cursor in the plan.",
+      "Mouse-wheel zoom remained available.",
+      "Click fixed the destination without creating elements.",
+      "Space cycled 1/3, 2/3 and 3/3.",
+      "Adjust destination resumed the moving preview.",
+      "Esc removed the preview and bar."
+    ],
+    "observationLimit": "The live-01 snapshot caught an invalid destination and no frame. Rendered current-frame evidence comes from fixed-final and adjusted-central; movement and zoom are CUA observations."
+  },
+  "originalDocumentPreservation": {
+    "originalCount": 3,
+    "allRecordedDescriptionsExactlyEqual": true,
+    "comparisonReceipts": [
+      "native-mount-r2.json",
+      "native-ui-start-01.json",
+      "native-ui-live-01.json",
+      "native-ui-fixed-final.json",
+      "native-ui-adjusted-central.json",
+      "native-ui-after-esc.json",
+      "native-ui-before-continue.json",
+      "native-ui-after-continue.json",
+      "native-ui-before-enter.json",
+      "native-ui-after-enter.json",
+      "native-ui-undo-one.json",
+      "native-ui-redo-one.json",
+      "native-ui-ribbon-live.json",
+      "native-ui-final.json"
+    ],
+    "documents": [
+      {
+        "anonymousKeySha256Prefix": "f6a486e3a2f5",
+        "elementCount": 103625,
+        "isModifiedBefore": true,
+        "isModifiedAfter": true,
+        "documentVersionUnchanged": true,
+        "elementIdentityHashUnchanged": true
+      },
+      {
+        "anonymousKeySha256Prefix": "16e55be8ac48",
+        "elementCount": 22121,
+        "isModifiedBefore": true,
+        "isModifiedAfter": true,
+        "documentVersionUnchanged": true,
+        "elementIdentityHashUnchanged": true
+      },
+      {
+        "anonymousKeySha256Prefix": "e0e892b7cd05",
+        "elementCount": 22106,
+        "isModifiedBefore": true,
+        "isModifiedAfter": true,
+        "documentVersionUnchanged": true,
+        "elementIdentityHashUnchanged": true
+      }
+    ],
+    "project_saved": false,
+    "limits": [
+      "UI snapshots are not continuous mutation monitoring.",
+      "Original disk-file hashes were not recorded; disk equality of production files is not claimed."
+    ]
+  },
+  "pending": [
+    "Repeated/held confirmation input.",
+    "Esc immediately after a mount in the same continuation session; a new ribbon session Esc preserved existing confirmed assemblies.",
+    "Middle-button pan and focus outside the model viewport.",
+    "Camera changes while a click is queued.",
+    "Other DPI environments and other fitting-failure stages."
+  ],
+  "receipts": [
+    {
+      "file": "native-mount-r1.json",
+      "sha256": "a6331eed5b1544a82d9fe3f235ec571277814dc3155804506b53e6fef563ef2c"
+    },
+    {
+      "file": "native-mount-r2.json",
+      "sha256": "512d44327857208cf564ec2794f25288293a23dddf4987d3df1c49bb0d7a1e6e"
+    },
+    {
+      "file": "native-ui-start-01.json",
+      "sha256": "f562047b7104cba59d2508a18805140e943b7625249cdb70a2ae62be8b4ad3fb"
+    },
+    {
+      "file": "native-ui-live-01.json",
+      "sha256": "31008a8d0d760b199fb9f14786795d4f5c4e1127c209531caf2faab0741dc5dc"
+    },
+    {
+      "file": "native-ui-fixed-final.json",
+      "sha256": "03fd4900091ed338107eede07c04ec81f1d4a568d6b0b7f814f60a852ce61987"
+    },
+    {
+      "file": "native-ui-adjusted-central.json",
+      "sha256": "aa874e050b623f2264c0f224e70898316117d7a0037e3499f0cedfc0bdb01e35"
+    },
+    {
+      "file": "native-ui-after-esc.json",
+      "sha256": "405b77d26d36fed54f10030a37f1df54599e64b78e81124a84a40fb34adc4f29"
+    },
+    {
+      "file": "native-ui-before-continue.json",
+      "sha256": "fbf3fb1d12ec106473dc4a1778118079544b043bb553b5ef059ed7e1e8232a7d"
+    },
+    {
+      "file": "native-ui-after-continue.json",
+      "sha256": "a4f6c0523b18db67168f5fe53da42101bf5a6d1be4a428a62eae4561dd04f368"
+    },
+    {
+      "file": "native-ui-before-enter.json",
+      "sha256": "7eae498a0d23329d03d0f77df8c47fec9d25096b67213988c1a4ab93800c9d5c"
+    },
+    {
+      "file": "native-ui-after-enter.json",
+      "sha256": "bf47254ff1f8b414fdf9db870c50d12a5ab3da4446cf176b5deb7047ad8e6650"
+    },
+    {
+      "file": "native-ui-undo-one.json",
+      "sha256": "51518d82baa2b4b0afd3c0e23c0961585ddbae129296e35bdb2d4919fda28b73"
+    },
+    {
+      "file": "native-ui-redo-one.json",
+      "sha256": "70e9da39ed02b02790ed5d33ec589c35f616f051c9da0d169ef8f8f563166c1d"
+    },
+    {
+      "file": "native-ui-ribbon-live.json",
+      "sha256": "3a94ee225530ccc1e4117a271fed1bdf78f2e25fd22f5ba075cab25806ff3243"
+    },
+    {
+      "file": "native-ui-final.json",
+      "sha256": "6330b7a23e3ed31c7095ae27b8b88966fc459efe10bd0e103567637ab9c63fd7"
+    }
+  ],
+  "uiConfirmationAndUndo": {
+    "status": "passed_for_observed_actions",
+    "confirmedAssemblies": 2,
+    "firstMount": {
+      "route": "45-final",
+      "sourcePipeId": 892383,
+      "sourceConnectorId": 1,
+      "plannedPointsMm": [
+        [
+          2200,
+          -10200,
+          3499.9999999998936
+        ],
+        [
+          8319.618444756894,
+          -10200,
+          3438.8038155523245
+        ],
+        [
+          10166.803185247962,
+          -8352.815259508932,
+          3412.680678430214
+        ]
+      ],
+      "addedElementCount": 8,
+      "addedPipeIds": [
+        892387,
+        892390
+      ],
+      "fittingIdsFromConnectedPipeReferences": [
+        892398,
+        892393
+      ],
+      "segments": [
+        {
+          "index": 0,
+          "pipeId": 892387,
+          "entryConnectorId": 0,
+          "exitConnectorId": 1,
+          "dnMm": 100,
+          "signedSlopePercent": 1.000000000000037,
+          "startAxisErrorMm": 6.877831637552845e-14,
+          "endAxisErrorMm": 5.833049544463905e-12
+        },
+        {
+          "index": 1,
+          "pipeId": 892390,
+          "entryConnectorId": 0,
+          "exitConnectorId": 1,
+          "dnMm": 100,
+          "signedSlopePercent": 0.999999999999914,
+          "startAxisErrorMm": 7.949978171194817e-12,
+          "endAxisErrorMm": 0.0
+        }
+      ],
+      "finalPipeId": 892390,
+      "finalConnectorId": 1,
+      "finalEndpointMm": [
+        10166.803185247962,
+        -8352.815259508932,
+        3412.680678430214
+      ],
+      "finalEndpointErrorMm": 0.0,
+      "sourceOppositePortExactlyPreserved": true,
+      "sourceAxisErrorMm": 6.547540287726861e-13,
+      "sourceSelectedEndpointRetreatMm": 26.1937500000065,
+      "allOtherExistingPipesExactlyPreserved": true,
+      "newFreeEndpointCount": 1,
+      "scope": "Pipe geometry and connected pipe-side fitting references audited from snapshots; fitting port geometry/DN is not included in these UI snapshots."
+    },
+    "secondMount": {
+      "route": "reta",
+      "sourcePipeId": 892390,
+      "sourceConnectorId": 1,
+      "plannedPointsMm": [
+        [
+          10166.803185247962,
+          -8352.815259508932,
+          3412.680678430214
+        ],
+        [
+          14264.59030040333,
+          -4255.02814435354,
+          3354.7292172905095
+        ]
+      ],
+      "addedElementCount": 4,
+      "addedPipeIds": [
+        892401
+      ],
+      "fittingIdsFromConnectedPipeReferences": [
+        892404
+      ],
+      "segments": [
+        {
+          "index": 0,
+          "pipeId": 892401,
+          "entryConnectorId": 0,
+          "exitConnectorId": 1,
+          "dnMm": 100,
+          "signedSlopePercent": 0.9999999999999983,
+          "startAxisErrorMm": 1.4658575507683688e-12,
+          "endAxisErrorMm": 1.0134890268129079e-12
+        }
+      ],
+      "finalPipeId": 892401,
+      "finalConnectorId": 1,
+      "finalEndpointMm": [
+        14264.590300403328,
+        -4255.02814435354,
+        3354.72921729051
+      ],
+      "finalEndpointErrorMm": 1.8749713606747085e-12,
+      "sourceOppositePortExactlyPreserved": true,
+      "sourceAxisErrorMm": 1.2211918891811754e-12,
+      "sourceSelectedEndpointRetreatMm": 26.193750000006663,
+      "allOtherExistingPipesExactlyPreserved": true,
+      "newFreeEndpointCount": 1,
+      "scope": "Pipe geometry and connected pipe-side fitting references audited from snapshots; fitting port geometry/DN is not included in these UI snapshots."
+    },
+    "continuationOriginMatchesReturnedEndpointExactly": true,
+    "fixingNextDestinationDoesNotChangeIdsOrNetwork": true,
+    "continueLeavesSessionActiveWithoutFixedDestination": true,
+    "enterConfirmsAndEndsSession": true,
+    "undoOneExactlyMatchesAfterContinue": true,
+    "redoOneExactlyMatchesAfterEnter": true,
+    "canonicalNetworkSha256AfterContinueAndUndo": "3485c1fee3c4ce77b5097358e4525ac7014c2f83e6c0371994a012b89c365694",
+    "canonicalNetworkSha256AfterEnterAndRedo": "404b1c5997ec1023c37efb7bce7fe53300b4fa1a4631ce078d264f7aa130c401",
+    "fixtureDiskSha256Unchanged": "9271c1db5d183aa5ea0d85dc7d23256feab80e1279f4a83baaabd4a9f3dbfa69",
+    "qaRemainsOpenAndUnsaved": true,
+    "snapshots": [
+      {
+        "receipt": "native-ui-before-continue.json",
+        "utc": "2026-11-13T18:59:23.7599276Z",
+        "elementCount": 22102,
+        "pipeCount": 492,
+        "isModified": false,
+        "sessionActive": true,
+        "recordedSessionMounts": 0,
+        "diagnosticErrorCount": 0
+      },
+      {
+        "receipt": "native-ui-after-continue.json",
+        "utc": "2026-11-13T18:59:55.3529252Z",
+        "elementCount": 22110,
+        "pipeCount": 494,
+        "isModified": true,
+        "sessionActive": true,
+        "recordedSessionMounts": 1,
+        "diagnosticErrorCount": 0
+      },
+      {
+        "receipt": "native-ui-before-enter.json",
+        "utc": "2026-11-13T19:00:28.9605673Z",
+        "elementCount": 22110,
+        "pipeCount": 494,
+        "isModified": true,
+        "sessionActive": true,
+        "recordedSessionMounts": 1,
+        "diagnosticErrorCount": 0
+      },
+      {
+        "receipt": "native-ui-after-enter.json",
+        "utc": "2026-11-13T19:00:51.8596655Z",
+        "elementCount": 22114,
+        "pipeCount": 495,
+        "isModified": true,
+        "sessionActive": false,
+        "recordedSessionMounts": 2,
+        "diagnosticErrorCount": 0
+      },
+      {
+        "receipt": "native-ui-undo-one.json",
+        "utc": "2026-11-13T19:01:13.2327322Z",
+        "elementCount": 22110,
+        "pipeCount": 494,
+        "isModified": true,
+        "sessionActive": false,
+        "recordedSessionMounts": 2,
+        "diagnosticErrorCount": 0
+      },
+      {
+        "receipt": "native-ui-redo-one.json",
+        "utc": "2026-11-13T19:01:43.1174753Z",
+        "elementCount": 22114,
+        "pipeCount": 495,
+        "isModified": true,
+        "sessionActive": false,
+        "recordedSessionMounts": 2,
+        "diagnosticErrorCount": 0
+      }
+    ],
+    "observedByCUA": [
+      "Confirm and continue created one assembly and returned to Move cursor.",
+      "Continuation offered a straight 1/1 route.",
+      "Enter created the second assembly and closed the command.",
+      "Ctrl+Z removed only the last assembly.",
+      "Ctrl+Y restored that assembly."
+    ],
+    "limits": [
+      "Repeated/held confirmation input was not separately stress-tested.",
+      "The session diagnostic retained its last committed count after closing; Undo/Redo proof uses element IDs and geometry, not that counter.",
+      "Esc after a confirmed assembly was not exercised in this sequence; Enter closed it."
+    ]
+  },
+  "installedRibbonAndFinalEsc": {
+    "status": "passed",
+    "entryPoint": "Actual installed ribbon button, selected free endpoint, slope 1%, Start preview; observed through CUA.",
+    "sourcePipeId": 892401,
+    "sourceConnectorId": 1,
+    "liveCurrentFrameDrawn": true,
+    "liveRoute": "reta",
+    "liveHorizontalLengthMm": 4341.300401739289,
+    "newSessionCommittedAssemblies": 0,
+    "finalSessionActive": false,
+    "finalPreviewAvailable": false,
+    "finalInputAvailable": false,
+    "liveAndFinalIdsExactlyEqualToRedo": true,
+    "liveAndFinalCanonicalNetworkExactlyEqualToRedo": true,
+    "previouslyConfirmedAssembliesPreserved": true,
+    "finalElementCount": 22114,
+    "finalPipeCount": 495,
+    "qaRemainsOpen": true,
+    "qaIsModified": true,
+    "project_saved": false,
+    "qa_saved": false,
+    "fixtureDiskSha256": "9271c1db5d183aa5ea0d85dc7d23256feab80e1279f4a83baaabd4a9f3dbfa69",
+    "originalDescriptionsExactlyPreserved": true,
+    "snapshots": [
+      {
+        "receipt": "native-ui-ribbon-live.json",
+        "utc": "2026-11-13T19:04:58.8065499Z"
+      },
+      {
+        "receipt": "native-ui-final.json",
+        "utc": "2026-11-13T19:05:26.1951391Z"
+      }
+    ],
+    "scope": "Esc tested in a new ribbon-started session after existing confirmed assemblies. Esc immediately after a mount within the same continuation session was not directly tested."
+  },
+  "verification": {
+    "nativeMountCasesPassed": 5,
+    "uiSnapshotCount": 12,
+    "receiptHashesVerified": 15,
+    "originalDocumentCount": 3,
+    "executedNativeScenariosPassed": true,
+    "passed": [
+      "Three 45-degree assembly alternatives.",
+      "Continuation by returned endpoint IDs.",
+      "Induced missing-elbow rollback.",
+      "Live preview, three-option cycling, fixed destination, adjustment and zoom.",
+      "Esc before confirmation.",
+      "UI Confirm and continue, straight continuation and Enter confirmation.",
+      "One-assembly Undo and Redo with exact IDs and canonical network restoration.",
+      "Actual installed ribbon start and Esc preserving existing confirmed assemblies."
+    ],
+    "finalModelState": "Own QA open, modified and unsaved; two confirmed assemblies retained. Three original documents retain all recorded descriptions.",
+    "fullHomologationClaimed": false
+  }
+}

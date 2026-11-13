@@ -7,7 +7,7 @@ Este registro trata da extração de TrichesMEP Hidro em 13/11/2026. Provas hist
 - **Projeto ativo:** a partir de 0.2.0, Estudos oferece o próprio projeto e vínculos diretos carregados. As origens podem ser lidas separadamente ou em conjunto, com fase/opção explícitas, IDs separados e prévia revisável. A prova nativa é registrada separadamente dos testes offline.
 - **IFC:** aliases incompletos podem ocultar nomes e pavimentos; dados ausentes exigem revisão manual. Não inferir população zero de uma coleta vazia.
 - **Diagnóstico:** leitura e relatório não equivalem à homologação automática da rede ou do dimensionamento.
-- **Traçar Ramal:** protótipo; não oferece modelagem automática completa de banheiros. A prévia é apresentada após a escolha do destino.
+- **Traçar Ramal:** protótipo; não oferece modelagem automática completa de banheiros. A extração inicial apresentava a prévia após a escolha do destino. A branch `feat/tracado-interativo` acrescenta prévia móvel e continuação; seu estado de validação está registrado abaixo.
 
 ## Homologação nativa necessária
 
@@ -37,3 +37,28 @@ O teste de instalação verifica coexistência por sentinelas, preservação na 
 Após restaurar somente o protótipo nessa branch: build completo com zero erros/avisos, **230 testes Core e 40 Loader aprovados**. A interface permanece com os mesmos 74 testes e os arquivos de cálculo/memorial inalterados. O ramal acrescenta 14 testes geométricos; não foi homologado novamente no Revit com a identidade Hidro.
 
 O pacote da main foi instalado em uma pasta temporária de QA, com os 30 arquivos do manifesto verificados por SHA-256. Essa cópia não é a pasta de Addins do Revit.
+
+## Branch feat/tracado-interativo — R04
+
+Implementação do commit `8326429`, com pacote R04 instalado e identidade de assembly `0.2.0.2514`. A instalação não comprova funcionamento do traçado dentro do Revit. Os registros anteriores permanecem como evidência das respectivas revisões.
+
+O comando mantém uma sessão modeless: cursor acompanha a prévia, Espaço alterna rotas válidas, clique fixa o destino, ajuste retoma o cursor e confirmação cria a montagem. A continuação usa os IDs reais da ponta final após commit. O montador aceita até três tubos e dois cotovelos, conserva as verificações de DN, direção, declividade e conectividade e pode reverter a montagem inteira. Cada confirmação corresponde a um passo de Desfazer.
+
+| Verificação offline da R04 | Resultado |
+|---|---|
+| Build Release | 0 erros e 0 avisos |
+| Core | 298 aprovados |
+| Loader | 40 aprovados |
+| Interface Node | 87 aprovados |
+
+**Validação nativa parcial em 13/11/2026, Revit 2023.** O harness R2 aprovou cinco casos: 45° final, início e central, continuação pela ponta real e falha provocada pela ausência de regra de cotovelo. As três alternativas chegaram ao destino com erro de 0 mm, DN 100 e declividade de 1%; início e central produziram três tubos e dois cotovelos, além da união à origem. Cada caso terminou com rollback, inventário e rede exatamente restaurados. A comparação ordena coleções; não arredonda valores nem acrescenta tolerância à igualdade.
+
+Na interface foram observados movimento da prévia, zoom, clique que apenas fixa, alternância das três opções com Espaço, ajuste e Esc. Os snapshots de destino fixado e ajustado registraram o frame atual desenhado. Do movimento ao Esc, permaneceram os mesmos 22.102 elementos, 492 tubos, rede canônica, `IsModified=false` e SHA-256 do RVT QA. Após Esc, sessão, prévia e entrada estavam encerradas.
+
+Em uma segunda sequência UI, **Confirmar e continuar** criou dois tubos e adotou a ponta real `892390:1`; a continuação reta foi confirmada por Enter, criando o terceiro tubo e encerrando a sessão. A auditoria dos snapshots confirmou DN 100, 1%, erro final máximo de `1,875 × 10⁻¹² mm`, preservação da ponta oposta e dos demais tubos existentes. Ctrl+Z retirou somente a última montagem; Ctrl+Y a restaurou. IDs e rede canônica coincidiram exatamente com os estados após a primeira e a segunda confirmação. A QA permaneceu aberta, `IsModified=true`, sem alteração do arquivo em disco.
+
+O botão instalado no ribbon também foi exercitado: seleção da ponta `892401:1`, declividade de 1% e início da prévia. O snapshot registrou rota reta de 4.341,300 mm e frame atual desenhado. Esc encerrou essa nova sessão, preservando exatamente os 22.114 IDs e a rede de 495 tubos após Redo, inclusive as duas montagens anteriores. Os cinco casos de montagem e os cenários UI executados passaram; isso não elimina os limites abaixo.
+
+Os três documentos originais conservaram suas descrições completas, versões, hashes de identidade, contagens e `IsModified=true` nos recibos comparados. O ensaio de montagem registrou zero evento `DocumentChanged` protegido. Nenhum salvamento foi solicitado; os snapshots UI não fornecem monitor contínuo nem hashes dos arquivos originais em disco.
+
+Continuam pendentes repetição/tecla de confirmação mantida, Esc imediatamente após uma montagem na mesma sessão de continuação, pan com botão central, foco fora da vista, mudança de enquadramento durante o clique e outros ambientes de DPI. Esc em nova sessão após montagens existentes foi aprovado. A matriz distingue os critérios comprovados dos ainda pendentes em [TRACADO-INTERATIVO.md](TRACADO-INTERATIVO.md); o [resumo de evidência](testes/tracado-interativo-r04-20261113.json) contém resultados e SHA-256 dos 15 recibos locais, sem dados de produção.

@@ -17,12 +17,16 @@
 
 ## Etapas
 
-- [ ] Core: acrescentar `AlternativaRamal` e `TracadoRamal.CalcularAlternativas` preservando `TentarCalcular`; testes de destino, queda, lados, eixo rotacionado, mínimo, duplicatas e entradas inválidas. Criar projeção de cursor testável sem Revit.
-- [ ] Entrada e estado: `EntradaViewportRamal` captura movimento/cliques/atalhos somente na vista da sessão; política testável e remoção determinística do hook. Não chamar API Revit no callback.
-- [ ] Montagem e desenho: `PreviaRamal.Atualizar/Ocultar` aceita 2–4 pontos e reinicia confirmação de desenho; `MontadorRamal.Montar` monta todos os vértices e retorna IDs do tubo/conector finais, após conferência.
-- [ ] Sessão e barra: `SessaoTracadoRamal` coordena cursor, destino fixo, alternativas, confirmação/continuação e invalidadores; `BarraTracadoRamal` apresenta estado e ações. `TracarRamal` inicia a sessão depois da seleção inicial e declividade.
-- [ ] Verificar: testes Core/Loader/UI, build Release, revisão independente. Preparar/rodar QA nativo somente se a sessão estiver livre, em cópia própria. Instalar somente após verificações apropriadas, registrar limites de prova e publicar a branch de desenvolvimento.
+- [x] Core: acrescentar `AlternativaRamal` e `TracadoRamal.CalcularAlternativas` preservando `TentarCalcular`; testes de destino, queda, lados, eixo rotacionado, mínimo, duplicatas e entradas inválidas. Criar projeção de cursor testável sem Revit.
+- [x] Entrada e estado: `EntradaViewportRamal` captura movimento/cliques/atalhos somente na vista da sessão; política testável e remoção determinística do hook. Não chamar API Revit no callback.
+- [x] Montagem e desenho: `PreviaRamal.Atualizar/Ocultar` aceita 2–4 pontos e reinicia confirmação de desenho; `MontadorRamal.Montar` monta todos os vértices e retorna IDs do tubo/conector finais, após conferência.
+- [x] Sessão e barra: `SessaoTracadoRamal` coordena cursor, destino fixo, alternativas, confirmação/continuação e invalidadores; `BarraTracadoRamal` apresenta estado e ações. `TracarRamal` inicia a sessão depois da seleção inicial e declividade.
+- [x] Verificar: testes Core/Loader/UI, build Release, revisão independente. Preparar/rodar QA nativo somente se a sessão estiver livre, em cópia própria. Instalar somente após verificações apropriadas, registrar limites de prova e publicar a branch de desenvolvimento.
 
 ## Critérios de aceitação
 
 Três alternativas quando há espaço; uma reta alinhada; todas terminam no destino mostrado. Clique fixa sem criar; ajuste retoma cursor; confirmar cria uma montagem; continuar usa a ponta final real. Esc antes da confirmação não altera o modelo. Falha reverte a montagem inteira. A prévia e a entrada são removidas em todos os encerramentos.
+
+## Resultado
+
+R04 instalada e ensaiada no Revit 2023. As quatro funções solicitadas, entrada pelo botão, cancelamento, montagem, continuação e Undo/Redo foram verificadas em QA própria. Escopo, limites e evidências: [TRACADO-INTERATIVO.md](../../TRACADO-INTERATIVO.md) e [resumo nativo](../../testes/tracado-interativo-r04-20261113.json). Os três documentos anteriores foram preservados; a QA permanece aberta e sem salvar as duas montagens de teste.
