@@ -54,9 +54,10 @@ namespace TrichesMEP.Hidro.Loader
             if (!string.IsNullOrEmpty(botao.Dica)) dados.ToolTip = botao.Dica;
             var pequeno = Icone(pastaIcones, botao.Icone, 16);
             if (pequeno != null) dados.Image = pequeno;
-            var grande = Icone(pastaIcones, botao.Icone, 32);
-            if (grande != null) dados.LargeImage = grande;
             var ilustracao = Icone(pastaIcones, botao.Icone, 128);
+            // O Revit ajusta a fonte maior ao encaixe nativo de 32 DIP, preservando nitidez em DPI alto.
+            var grande = ilustracao ?? Icone(pastaIcones, botao.Icone, 32);
+            if (grande != null) dados.LargeImage = grande;
             if (ilustracao != null)
             {
                 dados.LongDescription = botao.Dica;

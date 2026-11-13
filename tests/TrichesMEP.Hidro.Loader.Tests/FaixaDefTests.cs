@@ -14,7 +14,7 @@ namespace TrichesMEP.Hidro.Loader.Tests
     public sealed class FaixaDefTests
     {
         [Fact]
-        public void LarguraGrandeCabeAMaiorLinhaDosRotulos()
+        public void LarguraGrandeAmpliaAreaDoBotaoSemCortarRotulos()
         {
             double largura = (double)typeof(FaixaDef).Assembly.GetType("TrichesMEP.Hidro.Loader.EspacamentoFaixa", true)
                 .GetField("LarguraGrande", BindingFlags.NonPublic | BindingFlags.Static).GetRawConstantValue();
@@ -23,8 +23,8 @@ namespace TrichesMEP.Hidro.Loader.Tests
                 .SelectMany(b => b.Texto.Split('\n'))
                 .Max(linha => new FormattedText(linha, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
                     fonte, 12, Brushes.Black, 1.0).WidthIncludingTrailingWhitespace);
-            // Ao menos 4 DIP por lado; ambas as composições (com ou sem ramal) usam a mesma largura.
-            Assert.InRange(largura - maior, 8, 20);
+            // Ao menos 16 DIP por lado; os três comandos mantêm a mesma área ampliada de clique.
+            Assert.InRange(largura - maior, 32, 48);
         }
 
         [Fact]
