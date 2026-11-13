@@ -249,8 +249,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     _ultimoFrame = DateTime.UtcNow;
                     if (_entrada.TentarCursor(out int x, out int y))
                     {
-                        // O Revit só redesenha a prévia com o foco na planta: sem isso a barra mostraria uma rota
-                        // e a tela outra, e o clique fixaria o que não está desenhado.
+                        // Com o cursor na planta, Espaço, Enter e Esc são da sessão: sem o foco na vista, o Enter
+                        // abriria a vista selecionada no Navegador e encerraria o traçado.
                         _entrada.FocarVista();
                         AtualizarDestino(x, y);
                     }

@@ -116,12 +116,12 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     if (_descartada) throw new ObjectDisposedException(nameof(PreviaRamal));
                     _quadro = quadro;
                 }
-                _ui.RefreshActiveView();
+                Redesenhar();
             }
             catch
             {
                 InvalidarQuadro();
-                try { if (_documento.IsValidObject) _ui.RefreshActiveView(); }
+                try { if (_documento.IsValidObject) Redesenhar(); }
                 catch (Exception ex) { Log.Erro("Falha ao limpar a prévia inválida do ramal.", ex); }
                 throw;
             }
@@ -163,7 +163,15 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         internal void Ocultar()
         {
             InvalidarQuadro();
-            if (!_descartada && _documento.IsValidObject) _ui.RefreshActiveView();
+            if (!_descartada && _documento.IsValidObject) Redesenhar();
+        }
+
+        // Com o foco em outro painel do Revit (Navegador, Propriedades) o RefreshActiveView não repinta a planta.
+        // UpdateAllOpenViews repinta nesse caso, no ciclo de mensagens seguinte.
+        private void Redesenhar()
+        {
+            _ui.RefreshActiveView();
+            if (!_desenhada) _ui.UpdateAllOpenViews();
         }
 
         private void InvalidarQuadro()
@@ -266,8 +274,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             catch (Exception ex) { Log.Erro("Falha ao remover a prévia do ramal.", ex); }
             try
             {
-                if (_documento.IsValidObject)
-                    _ui.RefreshActiveView();
+                if (_documento.IsValidObject) Redesenhar();
             }
             catch (Exception ex) { Log.Erro("Falha ao atualizar a planta após a prévia do ramal.", ex); }
         }
