@@ -54,6 +54,44 @@ test('instâncias distintas permanecem distintas e reconsolidação não soma pa
   assert.equal(a.populacao.parcelas.length, 0);
 });
 
+test('projeto atual e vínculo separam a mesma identidade de elemento e preservam adoções e parcelas manuais', () => {
+  const estudo = novoEstudo();
+  const manual = { id: 'manual', criterio: 'multifam', quantidade: 3, repeticoes: 1, origemIds: [] };
+  estudo.populacao.parcelas = [manual];
+  estudo.consumo.adotadoLdia = 1234;
+  estudo.residuos.unidades.u2 = 12;
+  estudo.residuos.unidadesEditadas = true;
+  const linhas = ['host', 'v1'].map(fonteId => {
+    const a = ambiente(`projeto/${fonteId}/mesmo-elemento`, fonteId, '101');
+    a.origem.elementoUniqueId = 'mesmo-elemento';
+    return a;
+  });
+  const p = { ...previa(linhas), fontes: [{ id: 'host', nome: 'Projeto atual' }, { id: 'v1', nome: 'Vínculo' }] };
+  let atual = aplicarPrevia(estudo, p);
+  assert.equal(estudo.ambientes.length, 0);
+  assert.equal(atual.ambientes.length, 2);
+  assert.equal(atual.coleta.ocorrenciasDistintasConfirmadas, false);
+  for (const row of atual.ambientes) Object.assign(row.adotado, { areaM2: 15, revisado: true });
+  atual = aplicarPrevia(atual, p);
+  assert.ok(atual.ambientes.every(a => a.adotado.areaM2 === 15 && a.adotado.revisado));
+  atual.coleta.ocorrenciasDistintasConfirmadas = true;
+  atual = consolidarAmbientes(atual);
+  assert.equal(atual.residuos.unidadesModelo.u1, 2);
+  assert.equal(atual.residuos.unidades.u2, 12);
+  assert.equal(atual.consumo.adotadoLdia, 1234);
+  assert.deepEqual(atual.populacao.parcelas.find(p => p.id === 'manual'), manual);
+  const vinculo = structuredClone(atual.ambientes.find(a => a.origem.fonteId === 'v1'));
+  const hostAlterado = structuredClone(linhas[0]);
+  hostAlterado.lido.area.valorM2 = 14;
+  const recoleta = previa([hostAlterado], 'host');
+  assert.throws(() => aplicarPrevia(atual, recoleta), /substitu|correç/i);
+  const atualizado = aplicarPrevia(atual, recoleta, true);
+  assert.deepEqual(atualizado.ambientes.find(a => a.origem.fonteId === 'v1'), vinculo);
+  assert.deepEqual(atualizado.populacao.parcelas.find(p => p.id === 'manual'), manual);
+  assert.equal(atualizado.consumo.adotadoLdia, 1234);
+  assert.equal(atualizado.residuos.unidades.u2, 12);
+});
+
 test('consolidação preserva parcelas manuais, separa áreas auxiliares e não exige área para contar dormitório', () => {
   const a = novoEstudo();
   a.populacao.parcelas = [{ id: 'manual', criterio: 'casanHotelEmp', quantidade: 2, repeticoes: 1, origemIds: [] }];

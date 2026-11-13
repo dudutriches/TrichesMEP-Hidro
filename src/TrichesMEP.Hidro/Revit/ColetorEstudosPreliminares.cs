@@ -10,7 +10,7 @@ using Newtonsoft.Json.Linq;
 
 namespace TrichesMEP.Hidro.Revit
 {
-    /// <summary>Lê somente vínculos já carregados. Não usa vista, geometria, transações ou arquivos intermediários.</summary>
+    /// <summary>Lê o projeto atual e vínculos já carregados. Não usa vista, geometria, transações ou arquivos intermediários.</summary>
     public static class ColetorEstudosPreliminares
     {
         private static readonly Regex ClasseIfc = new Regex(@"\bIfc[A-Za-z0-9]+\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -23,21 +23,22 @@ namespace TrichesMEP.Hidro.Revit
         {
             var fontes = new JArray();
             if (doc == null || doc.IsFamilyDocument) return fontes;
-            foreach (RevitLinkInstance link in VinculosDiretos(doc)) fontes.Add(Fonte(link));
+            fontes.Add(Fonte(doc));
+            foreach (RevitLinkInstance link in VinculosDiretos(doc)) fontes.Add(Fonte(link.GetLinkDocument(), link));
             return fontes;
         }
 
         public static JObject Coletar(Document doc, JArray selecoes)
         {
-            if (doc == null || doc.IsFamilyDocument) throw new ArgumentException("Abra um projeto para ler a arquitetura vinculada.");
-            if (selecoes == null || selecoes.Count == 0) throw new ArgumentException("Escolha ao menos uma instância de arquitetura vinculada.");
+            if (doc == null || doc.IsFamilyDocument) throw new ArgumentException("Abra um projeto para ler a arquitetura.");
+            if (selecoes == null || selecoes.Count == 0) throw new ArgumentException("Escolha ao menos uma origem de arquitetura.");
             var ids = new HashSet<string>(StringComparer.Ordinal);
             foreach (JToken item in selecoes)
             {
                 if (!(item is JObject)) throw new ArgumentException("Seleção de origens inválida.");
                 string id = (string)item["fonteId"];
-                if (string.IsNullOrWhiteSpace(id) || id == "host" || !ids.Add(id))
-                    throw new ArgumentException("Escolha instâncias de vínculo sem repetição; o modelo ativo não é uma origem permitida.");
+                if (string.IsNullOrWhiteSpace(id) || !ids.Add(id))
+                    throw new ArgumentException("Escolha origens de arquitetura sem repetição.");
             }
 
             var ambientes = new JArray();
@@ -48,42 +49,44 @@ namespace TrichesMEP.Hidro.Revit
             foreach (JObject selecao in selecoes)
             {
                 string id = (string)selecao["fonteId"];
-                if (!vinculos.TryGetValue(id, out RevitLinkInstance link))
+                RevitLinkInstance link = null;
+                if (id != "host" && !vinculos.TryGetValue(id, out link))
                 {
                     pendencias.Add("A instância de vínculo " + id + " foi removida ou não é um vínculo direto. Selecione novamente a origem.");
                     continue;
                 }
-                JObject fonte = Fonte(link);
+                Document arquitetura = id == "host" ? doc : link.GetLinkDocument();
+                JObject fonte = Fonte(arquitetura, link);
+                string nomeFonte = link?.Name ?? (string)fonte["nome"];
                 fontes.Add(fonte);
                 fonte["selecao"] = selecao.DeepClone();
                 fonte["coletadoUtc"] = utc;
                 fonte["projetoId"] = doc.ProjectInformation.UniqueId;
                 fonte["projetoModificado"] = doc.IsModified;
-                Document arquitetura = link.GetLinkDocument();
                 if (arquitetura == null)
                 {
-                    pendencias.Add("Vínculo descarregado: " + link.Name + ". Sua arquitetura não foi coletada.");
+                    pendencias.Add("Vínculo descarregado: " + nomeFonte + ". Sua arquitetura não foi coletada.");
                     continue;
                 }
                 string fase = (string)selecao["faseId"], opcao = (string)selecao["opcaoId"];
                 if (!((JArray)fonte["fases"]).OfType<JObject>().Any(p => (string)p["id"] == fase)
                     || !((JArray)fonte["opcoes"]).OfType<JObject>().Any(p => (string)p["id"] == opcao))
                 {
-                    pendencias.Add("Escolha fase e opção válidas para " + link.Name + "; nenhuma linha dessa origem foi coletada.");
+                    pendencias.Add("Escolha fase e opção válidas para " + nomeFonte + "; nenhuma linha dessa origem foi coletada.");
                     continue;
                 }
                 string parametroUnidade = (string)selecao["parametroUnidade"];
                 if (!string.IsNullOrEmpty(parametroUnidade) && !((JArray)fonte["parametrosUnidade"]).Values<string>().Contains(parametroUnidade))
                 {
-                    pendencias.Add("O parâmetro de unidade escolhido já não está disponível em " + link.Name + ". Escolha novamente.");
+                    pendencias.Add("O parâmetro de unidade escolhido já não está disponível em " + nomeFonte + ". Escolha novamente.");
                     continue;
                 }
-                if (new FilteredElementCollector(arquitetura).OfClass(typeof(RevitLinkInstance)).Any())
-                    pendencias.Add(link.Name + ": vínculos aninhados não foram incluídos; complete ou vincule diretamente as ocorrências necessárias.");
+                if (link != null && new FilteredElementCollector(arquitetura).OfClass(typeof(RevitLinkInstance)).Any())
+                    pendencias.Add(nomeFonte + ": vínculos aninhados não foram incluídos; complete ou vincule diretamente as ocorrências necessárias.");
                 if ((string)fonte["tipo"] == "IFC")
-                    pendencias.Add(link.Name + ": a fase do Revit informa o intermediário/importação IFC; confira a fase real da arquitetura manualmente.");
+                    pendencias.Add(nomeFonte + ": a fase do Revit informa o intermediário/importação IFC; confira a fase real da arquitetura manualmente.");
                 if (arquitetura.IsModified || doc.IsModified)
-                    pendencias.Add(link.Name + ": há alterações não salvas observadas; confira a versão da arquitetura antes de aplicar a prévia.");
+                    pendencias.Add(nomeFonte + ": há alterações não salvas observadas; confira a versão da arquitetura antes de aplicar a prévia.");
 
                 var linhas = new List<JObject>();
                 foreach (Element elemento in Candidatos(arquitetura))
@@ -94,19 +97,19 @@ namespace TrichesMEP.Hidro.Revit
                         List<ParametroLido> parametros = Parametros(elemento).ToList();
                         MetadadosIfc ifc = LerIfc(elemento, parametros, (string)fonte["tipo"] == "IFC");
                         if (!(elemento is Room) && !ifc.EspacoCandidato) continue;
-                        linhas.Add(Ambiente(doc, link, elemento, parametros, ifc, parametroUnidade, fase));
+                        linhas.Add(Ambiente(doc, id, elemento, parametros, ifc, parametroUnidade, fase));
                     }
                     catch (Autodesk.Revit.Exceptions.OperationCanceledException) { throw; }
                     catch (System.OperationCanceledException) { throw; }
                     catch (Exception ex)
                     {
-                        pendencias.Add(link.Name + ", elemento " + Id(elemento.Id) + ": leitura incompleta: " + ex.Message);
+                        pendencias.Add(nomeFonte + ", elemento " + Id(elemento.Id) + ": leitura incompleta: " + ex.Message);
                     }
                 }
-                ConciliarRepresentacoes(linhas, pendencias, link.Name);
+                ConciliarRepresentacoes(linhas, pendencias, nomeFonte);
                 foreach (JObject linha in linhas) ambientes.Add(linha);
                 if (linhas.Count == 0)
-                    pendencias.Add(link.Name + ": nenhum Room/IfcSpace identificável na fase/opção escolhida. Complete o estudo manualmente; ausência não prova população zero.");
+                    pendencias.Add(nomeFonte + ": nenhum Room/IfcSpace identificável na fase/opção escolhida. Complete o estudo manualmente; ausência não prova população zero.");
             }
             if (fontes.Count > 1)
                 pendencias.Add("Confirme que as fontes escolhidas são ocorrências reais distintas. RVT e IFC da mesma arquitetura não devem ser somados.");
@@ -122,17 +125,16 @@ namespace TrichesMEP.Hidro.Revit
                 .Where(l => !(doc.GetElement(l.GetTypeId()) is RevitLinkType tipo) || !tipo.IsNestedLink)
                 .OrderBy(l => l.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(l => l.Id.IntegerValue);
 
-        private static JObject Fonte(RevitLinkInstance link)
+        private static JObject Fonte(Document doc, RevitLinkInstance link = null)
         {
-            Document doc = link.GetLinkDocument();
             var fases = new JArray();
             var opcoes = new JArray { new JObject { ["id"] = "-1", ["nome"] = "Modelo principal (sem alternativas)" } };
             var unidades = new SortedSet<string>(StringComparer.CurrentCultureIgnoreCase);
             string caminhoExterno = "";
-            var tipo = link.Document.GetElement(link.GetTypeId()) as RevitLinkType;
+            var tipo = link?.Document.GetElement(link.GetTypeId()) as RevitLinkType;
             if (tipo != null && tipo.IsExternalFileReference())
                 caminhoExterno = ModelPathUtils.ConvertModelPathToUserVisiblePath(tipo.GetExternalFileReference().GetAbsolutePath());
-            bool ifc = (caminhoExterno + " " + doc?.PathName + " " + link.Name).IndexOf(".ifc", StringComparison.OrdinalIgnoreCase) >= 0;
+            bool ifc = (caminhoExterno + " " + doc?.PathName + " " + link?.Name).IndexOf(".ifc", StringComparison.OrdinalIgnoreCase) >= 0;
             if (doc != null)
             {
                 foreach (Phase fase in doc.Phases) fases.Add(new JObject { ["id"] = Id(fase.Id), ["nome"] = fase.Name });
@@ -151,16 +153,17 @@ namespace TrichesMEP.Hidro.Revit
             }
             var fonte = new JObject
             {
-                ["id"] = link.UniqueId, ["nome"] = link.Name + " [" + Id(link.Id) + "]", ["tipo"] = ifc ? "IFC" : "RVT",
+                ["id"] = link?.UniqueId ?? "host", ["nome"] = link == null ? "Projeto atual — " + doc.Title : link.Name + " [" + Id(link.Id) + "]",
+                ["tipo"] = ifc ? "IFC" : "RVT",
                 ["carregado"] = doc != null, ["fases"] = fases, ["opcoes"] = opcoes, ["parametrosUnidade"] = new JArray(unidades),
-                ["instanciaId"] = Id(link.Id), ["fonteCaminho"] = doc?.PathName ?? "", ["referenciaExterna"] = caminhoExterno
+                ["instanciaId"] = link == null ? null : Id(link.Id), ["fonteCaminho"] = doc?.PathName ?? "", ["referenciaExterna"] = caminhoExterno
             };
             if (doc != null)
             {
                 DocumentVersion versao = Document.GetDocumentVersion(doc);
                 fonte["documentoVersao"] = versao.VersionGUID.ToString("D") + ":" + versao.NumberOfSaves.ToString(CultureInfo.InvariantCulture);
                 fonte["documentoModificado"] = doc.IsModified;
-                Transform t = link.GetTotalTransform();
+                Transform t = link?.GetTotalTransform() ?? Transform.Identity;
                 fonte["transformacao"] = new JArray(t.BasisX.X, t.BasisX.Y, t.BasisX.Z, t.BasisY.X, t.BasisY.Y, t.BasisY.Z,
                     t.BasisZ.X, t.BasisZ.Y, t.BasisZ.Z, t.Origin.X, t.Origin.Y, t.Origin.Z);
                 fonte["formatoTransformacao"] = "bases X/Y/Z e origem XYZ em pés internos Revit; fonte para projeto ativo";
@@ -186,7 +189,7 @@ namespace TrichesMEP.Hidro.Revit
             return status == ElementOnPhaseStatus.New || status == ElementOnPhaseStatus.Existing || status == ElementOnPhaseStatus.None;
         }
 
-        private static JObject Ambiente(Document host, RevitLinkInstance link, Element elemento, List<ParametroLido> parametros,
+        private static JObject Ambiente(Document host, string fonteId, Element elemento, List<ParametroLido> parametros,
             MetadadosIfc ifc, string parametroUnidade, string fase)
         {
             var pendencias = new JArray(ifc.Pendencias);
@@ -212,8 +215,8 @@ namespace TrichesMEP.Hidro.Revit
                 pendencias.Add("Elemento sem associação de fase Revit verificável; confirme a fase da arquitetura manualmente.");
             return new JObject
             {
-                ["id"] = host.ProjectInformation.UniqueId + "/" + link.UniqueId + "/" + elemento.UniqueId,
-                ["origem"] = new JObject { ["projetoId"] = host.ProjectInformation.UniqueId, ["fonteId"] = link.UniqueId,
+                ["id"] = host.ProjectInformation.UniqueId + "/" + fonteId + "/" + elemento.UniqueId,
+                ["origem"] = new JObject { ["projetoId"] = host.ProjectInformation.UniqueId, ["fonteId"] = fonteId,
                     ["elementoId"] = Id(elemento.Id), ["elementoUniqueId"] = elemento.UniqueId, ["ifcGuid"] = ifc.Guid },
                 ["lido"] = new JObject { ["nome"] = nome, ["numero"] = numero, ["nivel"] = nivel, ["faseId"] = fase,
                     ["opcaoId"] = elemento.DesignOption == null ? "-1" : Id(elemento.DesignOption.Id), ["unidade"] = unidade,

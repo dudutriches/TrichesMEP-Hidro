@@ -54,6 +54,70 @@ test('mapeamento explícito de fase/opção/unidade segue no pedido da coleta', 
   disparar($('btn-coletar'),'click');
   assert.deepEqual(mensagens.at(-1).selecoes,[{fonteId:'f',faseId:'fase',opcaoId:'op',parametroUnidade:'Apartamento'}]);
 });
+
+test('projeto atual e vínculo exigem escolhas explícitas e mantêm a seleção ao receber a prévia', () => {
+  const fontes = ['host', 'v1'].map((id, i) => ({
+    id, nome: i ? 'Arquitetura vinculada' : 'Projeto atual — Edifício', tipo: 'RVT', carregado: true,
+    fases: [{ id: `fase-${id}`, nome: 'Nova construção' }],
+    opcoes: [{ id: '-1', nome: 'Modelo principal' }], parametrosUnidade: ['Apartamento'],
+  }));
+  const estudo = novoEstudo();
+  estudo.populacao.parcelas = [{ id: 'manual', criterio: 'multifam', quantidade: 3, repeticoes: 1, origemIds: [] }];
+  app.receberCarga({ estudo, fontes });
+  const achar = label => encontrarTodos($('fontes'), e => e.getAttribute('aria-label') === label)[0];
+  for (const f of fontes) {
+    assert.equal(achar(`Selecionar ${f.nome}`).checked, false);
+    achar(`Selecionar ${f.nome}`).checked = true;
+    disparar(achar(`Selecionar ${f.nome}`), 'change');
+  }
+  assert.match($('confirmacao-origens').textContent, /ocorrências distintas/);
+  const antes = mensagens.length;
+  disparar($('btn-coletar'), 'click');
+  assert.equal(mensagens.length, antes);
+  assert.match($('mensagem').textContent, /fase e a opção.*Projeto atual/);
+  for (const f of fontes) {
+    for (const [nome, valor] of [['Fase', `fase-${f.id}`], ['Opção de projeto', '-1'], ['Parâmetro de unidade', 'Apartamento']]) {
+      achar(`${nome} · ${f.nome}`).value = valor;
+      disparar(achar(`${nome} · ${f.nome}`), 'change');
+    }
+  }
+  disparar($('btn-coletar'), 'click');
+  const pedido = mensagens.at(-1);
+  assert.equal(pedido.cmd, 'coletar');
+  assert.deepEqual(pedido.selecoes, fontes.map(f => ({ fonteId: f.id, faseId: `fase-${f.id}`, opcaoId: '-1', parametroUnidade: 'Apartamento' })));
+  const previa = { ambientes: [], fontes: fontes.map((f, i) => ({ ...f, selecao: pedido.selecoes[i] })), pendencias: [] };
+  app.receberCarga({ estudo: pedido.estudo, fontes, previa });
+  assert.equal($('previa').hidden, false);
+  assert.deepEqual(app.obterEstudo().populacao.parcelas, estudo.populacao.parcelas);
+  assert.equal(app.obterEstudo().ambientes.length, 0);
+  for (const f of fontes) {
+    assert.equal(achar(`Selecionar ${f.nome}`).checked, true);
+    assert.equal(achar(`Fase · ${f.nome}`).value, `fase-${f.id}`);
+    assert.equal(achar(`Opção de projeto · ${f.nome}`).value, '-1');
+    assert.equal(achar(`Parâmetro de unidade · ${f.nome}`).value, 'Apartamento');
+  }
+  app.receberCarga({ estudo: pedido.estudo, fontes });
+  assert.equal(achar(`Selecionar ${fontes[0].nome}`).checked, false);
+});
+
+test('prévia só restaura fontes carregadas e escolhas ainda disponíveis no contexto', () => {
+  const fontes = [
+    { id: 'host', nome: 'Projeto atual', tipo: 'RVT', carregado: true, fases: [{ id: 'nova', nome: 'Nova' }], opcoes: [{ id: '-1', nome: 'Modelo principal' }], parametrosUnidade: [] },
+    { id: 'v1', nome: 'Vínculo descarregado', tipo: 'RVT', carregado: false },
+  ];
+  const previa = { ambientes: [], fontes: ['host', 'v1', 'removida'].map(id => ({ id, selecao: { fonteId: id, faseId: 'antiga', opcaoId: '-1', parametroUnidade: 'Apartamento' } })), pendencias: [] };
+  app.receberCarga({ estudo: novoEstudo(), fontes, previa });
+  const achar = label => encontrarTodos($('fontes'), e => e.getAttribute('aria-label') === label)[0];
+  assert.equal(achar('Selecionar Projeto atual').checked, true);
+  assert.equal(achar('Fase · Projeto atual').value, '');
+  assert.equal(achar('Opção de projeto · Projeto atual').value, '-1');
+  assert.equal(achar('Parâmetro de unidade · Projeto atual').value, '');
+  assert.equal(achar('Selecionar Vínculo descarregado').checked, false);
+  assert.equal(achar('Selecionar Vínculo descarregado').disabled, true);
+  const antes = mensagens.length;
+  disparar($('btn-coletar'), 'click');
+  assert.equal(mensagens.length, antes);
+});
 test('impressão síncrona bloqueia controles e limpeza restaura snapshot', () => {
   const e=novoEstudo();
   assert.equal(app.prepararImpressaoRelatorio({estudo:e,memorial:'integrado'}),true);

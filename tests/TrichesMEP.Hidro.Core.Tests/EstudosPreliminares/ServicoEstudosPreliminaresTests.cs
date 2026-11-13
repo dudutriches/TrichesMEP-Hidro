@@ -84,12 +84,82 @@ namespace TrichesMEP.Hidro.Core.Tests.EstudosPreliminares
         [Theory]
         [InlineData("host")]
         [InlineData("inexistente")]
-        public void ColetaRecusaModeloAtivoOuOrigemNaoDisponivel(string fonte)
+        public void ColetaRecusaOrigemAusenteDoContexto(string fonte)
         {
             var s = new ServicoEstudosPreliminares();
             Assert.False(s.Executar(new JObject { ["cmd"] = "coletar", ["estudo"] = ServicoEstudosPreliminares.NovoEstudo(),
                 ["selecoes"] = new JArray(new JObject { ["fonteId"] = fonte }) }, null, null).Ok);
             Assert.False(s.Fechar);
+            Assert.Null(s.PedidoColeta);
+        }
+
+        [Fact]
+        public void ColetaAceitaProjetoAtualDisponivelEPreservaEscolhasEAdocoesManuais()
+        {
+            var s = new ServicoEstudosPreliminares(new JObject { ["fontes"] = new JArray(
+                new JObject { ["id"] = "host", ["carregado"] = true }) });
+            JObject estudo = s.Estudo;
+            estudo["consumo"]["adotadoLdia"] = 8200;
+            estudo["populacao"]["parcelas"] = new JArray(new JObject { ["id"] = "manual-1", ["populacao"] = 12 });
+            var selecoes = new JArray(new JObject { ["fonteId"] = "host", ["faseId"] = "101",
+                ["opcaoId"] = "-1", ["parametroUnidade"] = "Apartamento" });
+
+            Assert.True(s.Executar(new JObject { ["cmd"] = "coletar", ["estudo"] = estudo,
+                ["selecoes"] = selecoes }, null, null).Ok);
+            Assert.True(s.Fechar);
+            Assert.Equal("host", (string)s.PedidoColeta["selecoes"][0]["fonteId"]);
+            Assert.Equal("101", (string)s.PedidoColeta["selecoes"][0]["faseId"]);
+            Assert.Equal("-1", (string)s.PedidoColeta["selecoes"][0]["opcaoId"]);
+            Assert.Equal("Apartamento", (string)s.PedidoColeta["selecoes"][0]["parametroUnidade"]);
+            Assert.Equal(1, (int)s.Estudo["schema"]);
+            Assert.Equal(8200, (int)s.Estudo["consumo"]["adotadoLdia"]);
+            Assert.Equal(12, (int)s.Estudo["populacao"]["parcelas"][0]["populacao"]);
+            selecoes[0]["faseId"] = "202";
+            Assert.Equal("101", (string)s.PedidoColeta["selecoes"][0]["faseId"]);
+        }
+
+        [Fact]
+        public void ColetaRecusaProjetoAtualIndisponivel()
+        {
+            var s = new ServicoEstudosPreliminares(new JObject { ["fontes"] = new JArray(
+                new JObject { ["id"] = "host", ["carregado"] = false }) });
+            Assert.False(s.Executar(new JObject { ["cmd"] = "coletar", ["estudo"] = s.Estudo,
+                ["selecoes"] = new JArray(new JObject { ["fonteId"] = "host" }) }, null, null).Ok);
+            Assert.False(s.Fechar);
+            Assert.Null(s.PedidoColeta);
+        }
+
+        [Fact]
+        public void ColetaRecusaProjetoAtualRepetidoSemSubstituirEstudo()
+        {
+            var s = new ServicoEstudosPreliminares(new JObject { ["fontes"] = new JArray(
+                new JObject { ["id"] = "host", ["carregado"] = true }) });
+            JObject estudo = s.Estudo;
+            estudo["nome"] = "Não aceitar seleção duplicada";
+            Assert.False(s.Executar(new JObject { ["cmd"] = "coletar", ["estudo"] = estudo,
+                ["selecoes"] = new JArray(new JObject { ["fonteId"] = "host", ["faseId"] = "101" },
+                    new JObject { ["fonteId"] = "host", ["faseId"] = "202" }) }, null, null).Ok);
+            Assert.False(s.Fechar);
+            Assert.Null(s.PedidoColeta);
+            Assert.Equal("", (string)s.Estudo["nome"]);
+        }
+
+        [Fact]
+        public void ColetaMistaPreservaIdsExatosESelecoesIndependentes()
+        {
+            const string vinculoId = "46df919e-63d8-4c98-a324-c79897657137-000001f4";
+            var s = new ServicoEstudosPreliminares(new JObject { ["fontes"] = new JArray(
+                new JObject { ["id"] = "host", ["carregado"] = true },
+                new JObject { ["id"] = vinculoId, ["carregado"] = true }) });
+            var selecoes = new JArray(
+                new JObject { ["fonteId"] = "host", ["faseId"] = "101", ["opcaoId"] = "-1", ["parametroUnidade"] = "Apartamento" },
+                new JObject { ["fonteId"] = vinculoId, ["faseId"] = "202", ["opcaoId"] = "303", ["parametroUnidade"] = "Unidade" });
+            Assert.True(s.Executar(new JObject { ["cmd"] = "coletar", ["estudo"] = s.Estudo,
+                ["selecoes"] = selecoes }, null, null).Ok);
+            Assert.True(s.Fechar);
+            Assert.Equal(2, ((JArray)s.PedidoColeta["selecoes"]).Count);
+            Assert.True(JToken.DeepEquals(selecoes, s.PedidoColeta["selecoes"]));
+            Assert.Empty((JArray)s.Estudo["ambientes"]);
         }
 
         [Fact]

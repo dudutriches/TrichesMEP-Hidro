@@ -153,7 +153,7 @@ function tema(valor) {
 function renderFontes() {
   const host=$('fontes');
   host.replaceChildren();
-  if(!fontes.length)host.append(el('p','Nenhuma arquitetura vinculada disponível. Você pode preencher parcelas manuais.','vazio'));
+  if(!fontes.length)host.append(el('p','Nenhuma origem disponível no projeto atual ou nos vínculos. Você pode preencher parcelas manuais.','vazio'));
   for(const f of fontes) {
     const bloco=el('div',undefined,'fonte'),l=el('label',undefined,'confirmacao');
     const c=check(selecoes.has(f.id),v=> {
@@ -181,14 +181,14 @@ function renderFontes() {
   }
   const c=$('confirmacao-origens');
   c.replaceChildren();
-  if(selecoes.size>1||new Set((previa?.fontes??estudo.coleta.fontes??[]).map(f=>f.id)).size>1)booleano(c,'Confirmo que estas origens representam ocorrências distintas, sem somar RVT e IFC da mesma arquitetura.',estudo.coleta,'ocorrenciasDistintasConfirmadas');
+  if(selecoes.size>1||new Set((previa?.fontes??estudo.coleta.fontes??[]).map(f=>f.id)).size>1)booleano(c,'Confirmo que estas origens representam ocorrências distintas, sem duplicar a mesma arquitetura no projeto atual e nos vínculos RVT/IFC.',estudo.coleta,'ocorrenciasDistintasConfirmadas');
 }
 
 function renderAmbientes() {
   const host=$('ambientes');
   host.replaceChildren();
   if(!estudo.ambientes.length) {
-    host.append(el('p','Nenhum ambiente aplicado. Leia vínculos ou preencha as parcelas manualmente.','vazio'));
+    host.append(el('p','Nenhum ambiente aplicado. Leia o projeto atual e os vínculos ou preencha as parcelas manualmente.','vazio'));
     return;
   }
   const body=tabela(host,['Incluir','Dado lido / origem','Uso adotado','Área adotada (m²)','Dormitórios / unidade','Confirmar revisão']);
@@ -439,6 +439,15 @@ export function receberCarga(dados) {
   previa=dados.previa?clone(dados.previa):null;
   fontes=clone(dados.fontes??[]);
   selecoes=new Map();
+  for(const origem of previa?.fontes??[]) {
+    const f=fontes.find(f=>f.id===origem.id&&f.carregado===true),anterior=origem.selecao;
+    if(!f||anterior?.fonteId!==f.id)continue;
+    const s={fonteId:f.id};
+    for(const[chave,lista]of[['faseId',f.fases],['opcaoId',f.opcoes],['parametroUnidade',f.parametrosUnidade]]) {
+      s[chave]=(lista??[]).some(v=>(typeof v==='string'?v:v.id??v.nome)===anterior[chave])?anterior[chave]:null;
+    }
+    selecoes.set(f.id,s);
+  }
   tema(dados.preferencias?.IsDarkTheme??escuro);
   $('versao').textContent=dados.versao??'';
   mensagem();

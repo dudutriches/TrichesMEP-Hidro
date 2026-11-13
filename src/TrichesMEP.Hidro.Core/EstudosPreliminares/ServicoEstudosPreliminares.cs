@@ -135,17 +135,17 @@ namespace TrichesMEP.Hidro.Core.EstudosPreliminares
         private JArray ValidarSelecoes(JToken token)
         {
             if (!(token is JArray lista) || lista.Count == 0 || lista.Count > 100)
-                throw new ArgumentException("Escolha pelo menos uma instância de arquitetura vinculada.");
+                throw new ArgumentException("Escolha pelo menos uma origem de arquitetura.");
             var ids = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
             JArray fontes = _contexto["fontes"] as JArray ?? new JArray();
             foreach (JToken item in lista)
             {
                 if (!(item is JObject selecao) || selecao["fonteId"]?.Type != JTokenType.String)
-                    throw new ArgumentException("Seleção de vínculo inválida.");
+                    throw new ArgumentException("Seleção de origem inválida.");
                 string id = (string)selecao["fonteId"];
                 JObject fonte = fontes.OfType<JObject>().FirstOrDefault(f => (string)f["id"] == id);
-                if (string.IsNullOrWhiteSpace(id) || id == "host" || !ids.Add(id) || fonte == null || (bool?)fonte["carregado"] != true)
-                    throw new ArgumentException("Escolha vínculos carregados e disponíveis, sem repetição.");
+                if (string.IsNullOrWhiteSpace(id) || !ids.Add(id) || fonte == null || (bool?)fonte["carregado"] != true)
+                    throw new ArgumentException("Escolha origens carregadas e disponíveis, sem repetição.");
                 foreach (string campo in new[] { "faseId", "opcaoId", "parametroUnidade" })
                     if (selecao[campo] != null && selecao[campo].Type != JTokenType.Null && selecao[campo].Type != JTokenType.String)
                         throw new ArgumentException("Fase, opção e parâmetro de unidade devem identificar escolhas válidas.");

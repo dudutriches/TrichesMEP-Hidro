@@ -1,20 +1,24 @@
 {
   "aba": "TrichesMEP Hidro",
-  "paineis": ["Estudos Preliminares", "Redes", "Modelagem"],
+  "paineis": [
+    "Estudos Preliminares",
+    "Redes",
+    "Modelagem"
+  ],
   "botoes": [
     {
       "id": "EstudosPreliminares",
       "painel": "Estudos Preliminares",
-      "texto": "Estudos\nPreliminares",
+      "texto": "Estudos",
       "formato": "grande",
       "icone": "estudos-preliminares",
       "comando": "TrichesMEP.Hidro.Comandos.EstudosPreliminares",
-      "dica": "Calcula população, consumo diário, reservatórios e resíduos com leitura revisável do modelo."
+      "dica": "Estudos Preliminares: calcula população, consumo diário, reservatórios e resíduos com leitura revisável do projeto atual e dos vínculos."
     },
     {
       "id": "DiagnosticoRede",
       "painel": "Redes",
-      "texto": "Diagnóstico\nde Rede",
+      "texto": "Diagnóstico",
       "formato": "grande",
       "icone": "relatorio",
       "comando": "TrichesMEP.Hidro.Comandos.DiagnosticoRede",
@@ -23,10 +27,11 @@
     {
       "id": "TracarRamal",
       "painel": "Modelagem",
-      "texto": "Traçar\nRamal",
+      "texto": "Traçar Ramal",
       "formato": "grande",
       "comando": "TrichesMEP.Hidro.Comandos.TracarRamal",
-      "dica": "Cria um ramal sanitário reto ou a 45° a partir de uma ponta livre."
+      "dica": "Protótipo: cria um ramal sanitário reto ou a 45° a partir de uma ponta livre, com prévia e confirmação.",
+      "icone": "tracar-ramal"
     }
   ]
 }

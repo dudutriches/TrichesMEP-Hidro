@@ -4,7 +4,7 @@ Este registro trata da extração de TrichesMEP Hidro em 13/11/2026. Provas hist
 
 ## Pendências funcionais preservadas
 
-- **Projeto ativo:** a versão de origem de Estudos aceita somente vínculos diretos carregados. `ServicoEstudosPreliminares` e `ColetorEstudosPreliminares` recusam a origem `host`. A leitura dos ambientes do próprio projeto ainda precisa ser implementada.
+- **Projeto ativo:** a partir de 0.2.0, Estudos oferece o próprio projeto e vínculos diretos carregados. As origens podem ser lidas separadamente ou em conjunto, com fase/opção explícitas, IDs separados e prévia revisável. A prova nativa é registrada separadamente dos testes offline.
 - **IFC:** aliases incompletos podem ocultar nomes e pavimentos; dados ausentes exigem revisão manual. Não inferir população zero de uma coleta vazia.
 - **Diagnóstico:** leitura e relatório não equivalem à homologação automática da rede ou do dimensionamento.
 - **Traçar Ramal:** protótipo; não oferece modelagem automática completa de banheiros. A prévia é apresentada após a escolha do destino.

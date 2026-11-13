@@ -56,6 +56,12 @@ namespace TrichesMEP.Hidro.Loader
             if (pequeno != null) dados.Image = pequeno;
             var grande = Icone(pastaIcones, botao.Icone, 32);
             if (grande != null) dados.LargeImage = grande;
+            var ilustracao = Icone(pastaIcones, botao.Icone, 128);
+            if (ilustracao != null)
+            {
+                dados.LongDescription = botao.Dica;
+                dados.ToolTipImage = ilustracao;
+            }
             return dados;
         }
 

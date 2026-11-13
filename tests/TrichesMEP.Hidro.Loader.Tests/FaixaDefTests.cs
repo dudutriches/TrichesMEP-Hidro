@@ -23,7 +23,8 @@ namespace TrichesMEP.Hidro.Loader.Tests
                 .SelectMany(b => b.Texto.Split('\n'))
                 .Max(linha => new FormattedText(linha, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
                     fonte, 12, Brushes.Black, 1.0).WidthIncludingTrailingWhitespace);
-            Assert.InRange(largura - maior, 8, 10);
+            // Ao menos 4 DIP por lado; ambas as composições (com ou sem ramal) usam a mesma largura.
+            Assert.InRange(largura - maior, 8, 20);
         }
 
         [Fact]

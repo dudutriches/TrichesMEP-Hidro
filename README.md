@@ -4,7 +4,7 @@ Plugin independente para projeto hidrossanitário no **Revit 2023**, extraído d
 
 ## Funcionalidades
 
-- **Estudos Preliminares:** população, consumo diário, reservatórios e resíduos; leitura revisável da arquitetura vinculada RVT/IFC; arquivos externos JSON e memoriais em PDF. Mantém capa e logo Triches, sem quadro de ambientes.
+- **Estudos Preliminares:** população, consumo diário, reservatórios e resíduos; leitura revisável dos ambientes do próprio projeto e da arquitetura vinculada RVT/IFC; arquivos externos JSON e memoriais em PDF. Mantém capa e logo Triches, sem quadro de ambientes.
 - **Diagnóstico de redes:** leitura da rede conectada aos tubos selecionados, premissas revisáveis e relatório. Não altera o modelo.
 - **Traçar Ramal:** protótipo na branch `feat/tracar-ramal`. Traçado reto ou a 45°, diâmetro herdado do tubo e declividade informada, prévia e confirmação antes da criação. A distribuição Hidro ainda requer validação no Revit.
 

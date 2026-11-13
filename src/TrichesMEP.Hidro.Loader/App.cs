@@ -30,7 +30,6 @@ namespace TrichesMEP.Hidro.Loader
                     RegistroLoader.Erro("Aba criada com a definição embutida no loader.", erro);
                 Definicao = def;
                 Faixa.Criar(application, def, pastaIcones);
-                CoresPainel.Aplicar(def);
                 EspacamentoFaixa.Aplicar(def);
                 RegistroLoader.Info("Aba " + def.Aba + " criada com " + def.Botoes.Count + " botões; ícones de "
                     + (pastaIcones ?? "(nenhuma pasta)") + ".");
