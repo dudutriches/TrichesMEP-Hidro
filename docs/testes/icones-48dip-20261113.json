@@ -1,0 +1,212 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-11-13",
+  "status": "visual_applied_current_session_permanent_install_pending",
+  "branch": "feat/icones-modelagem",
+  "revit": "2023",
+  "art": {
+    "source": "src/TrichesMEP.Hidro/Icons/originais/tracar-ramal.png",
+    "widthPixels": 1254,
+    "heightPixels": 1254,
+    "transparent": true,
+    "method": "image_gen",
+    "prompt": "src/TrichesMEP.Hidro/Icons/originais/tracar-ramal.prompt.md"
+  },
+  "native": {
+    "helper": "R8",
+    "ok": true,
+    "buttons": [
+      {
+        "id": "TrichesMEPHidro_EstudosPreliminares",
+        "imageWidth": 48,
+        "imageHeight": 48,
+        "actualWidth": 48,
+        "actualHeight": 48,
+        "stretch": "Uniform",
+        "margin": "2,0,2,0",
+        "sourceWidthDip": 32,
+        "sourceHeightDip": 32,
+        "buttonWidth": 104,
+        "buttonHeight": 72,
+        "imageBounds": {
+          "x": 28,
+          "y": 1,
+          "width": 48,
+          "height": 48,
+          "right": 76,
+          "bottom": 49
+        },
+        "labels": [
+          {
+            "type": "Autodesk.Private.Windows.TextBlockWithToolTip",
+            "name": "mText",
+            "text": "Estudos",
+            "bounds": {
+              "x": 31.5,
+              "y": 50,
+              "width": 41,
+              "height": 16,
+              "right": 72.5,
+              "bottom": 66
+            },
+            "withinButton": true
+          }
+        ]
+      },
+      {
+        "id": "TrichesMEPHidro_DiagnosticoRede",
+        "imageWidth": 48,
+        "imageHeight": 48,
+        "actualWidth": 48,
+        "actualHeight": 48,
+        "stretch": "Uniform",
+        "margin": "2,0,2,0",
+        "sourceWidthDip": 32,
+        "sourceHeightDip": 32,
+        "buttonWidth": 104,
+        "buttonHeight": 72,
+        "imageBounds": {
+          "x": 28,
+          "y": 1,
+          "width": 48,
+          "height": 48,
+          "right": 76,
+          "bottom": 49
+        },
+        "labels": [
+          {
+            "type": "Autodesk.Private.Windows.TextBlockWithToolTip",
+            "name": "mText",
+            "text": "Diagnóstico",
+            "bounds": {
+              "x": 20.5,
+              "y": 50,
+              "width": 63,
+              "height": 16,
+              "right": 83.5,
+              "bottom": 66
+            },
+            "withinButton": true
+          }
+        ]
+      },
+      {
+        "id": "TrichesMEPHidro_TracarRamal",
+        "imageWidth": 48,
+        "imageHeight": 48,
+        "actualWidth": 48,
+        "actualHeight": 48,
+        "stretch": "Uniform",
+        "margin": "2,0,2,0",
+        "sourceWidthDip": 32,
+        "sourceHeightDip": 32,
+        "buttonWidth": 104,
+        "buttonHeight": 72,
+        "imageBounds": {
+          "x": 28,
+          "y": 1,
+          "width": 48,
+          "height": 48,
+          "right": 76,
+          "bottom": 49
+        },
+        "labels": [
+          {
+            "type": "Autodesk.Private.Windows.TextBlockWithToolTip",
+            "name": "mText",
+            "text": "Traçar Ramal",
+            "bounds": {
+              "x": 18.5,
+              "y": 50,
+              "width": 67,
+              "height": 16,
+              "right": 85.5,
+              "bottom": 66
+            },
+            "withinButton": true
+          }
+        ]
+      }
+    ],
+    "preservationPassed": true,
+    "protectedDocumentChanges": 0,
+    "projectSaved": false,
+    "installationWritten": false,
+    "sourcesBindingsCommandsAndButtonSizesPreserved": true,
+    "receiptSha256": "4b22ba5d416b5cf60740ed30c8e1922607f290996d890273313e4e9ed006bb73"
+  },
+  "visual": {
+    "complete48DipImages": true,
+    "legibleLabels": true,
+    "tabSwitchPreservedSize": true,
+    "source": "CUA observation of Hidro, Architecture, Hidro",
+    "screenshotsCommitted": false,
+    "collapseExpandPreservedSize": true
+  },
+  "limits": [
+    "Permanent Loader installation deferred by user choice to keep Revit open.",
+    "Next Revit startup and other DPI environments remain untested.",
+    "Native receipts contain production inventory and stay outside Git.",
+    "The R8 current-session helper applies the same four local Image properties; it does not install the Loader."
+  ],
+  "product": {
+    "featureCommit": "3893d1e",
+    "package": "0.2.0_20261113_r07",
+    "assemblyVersion": "0.2.0.2517",
+    "packageFilesVerified": 70,
+    "manifestSha256": "54f39930c1df3397301a83039c266388412271a89db62bf5b6af13f9ce482442",
+    "loaderSha256": "e6072c6a5f35708a8fe2424029d28c04658293568614079f9c9bd83be3111e41",
+    "permanentlyInstalled": false
+  },
+  "offline": {
+    "loaderTestsPassed": 48,
+    "buildErrors": 0,
+    "buildWarningCode": "NU1900",
+    "buildWarningReason": "NuGet vulnerability metadata was unavailable; no package versions changed."
+  },
+  "realControllerNative": {
+    "helper": "R9",
+    "productSourceSha256": "5855fe07610f42d6b37074165b94e3bc9eda448cbd3730981f4b7dea39e8952c",
+    "activeUntilRevitProcessEnds": true,
+    "initial48DipPassed": true,
+    "collapseExpand48DipPassed": true,
+    "finalPreservationPassed": true,
+    "finalImages": [
+      {
+        "button": "TrichesMEPHidro_EstudosPreliminares",
+        "widthDip": 48,
+        "heightDip": 48,
+        "sourcePixels": 128,
+        "stretch": "Uniform"
+      },
+      {
+        "button": "TrichesMEPHidro_DiagnosticoRede",
+        "widthDip": 48,
+        "heightDip": 48,
+        "sourcePixels": 128,
+        "stretch": "Uniform"
+      },
+      {
+        "button": "TrichesMEPHidro_TracarRamal",
+        "widthDip": 48,
+        "heightDip": 48,
+        "sourcePixels": 128,
+        "stretch": "Uniform"
+      }
+    ],
+    "receipts": [
+      {
+        "receipt": "native-controller-r9.json",
+        "sha256": "5c8fd14e081e2250686eccb9fa6c5ca3c99d85b9d840fd6baf6c9886ed174f0e"
+      },
+      {
+        "receipt": "native-controller-r9-initial.json",
+        "sha256": "6e032772328e0eb105058e53504a241a6662513312d7747aae3434e576b3a6c2"
+      },
+      {
+        "receipt": "native-controller-r9-after-expand.json",
+        "sha256": "6e032772328e0eb105058e53504a241a6662513312d7747aae3434e576b3a6c2"
+      }
+    ]
+  }
+}
