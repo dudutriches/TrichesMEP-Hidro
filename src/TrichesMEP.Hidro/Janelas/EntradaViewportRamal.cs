@@ -82,9 +82,9 @@ namespace TrichesMEP.Hidro.Janelas
         private bool VistaDisponivel()
         {
             IntPtr frente = GetForegroundWindow();
-            // Basta o Revit ou a barra em primeiro plano: a prévia e o clique na planta não dependem de onde está o
-            // foco do teclado (barra, Propriedades, Navegador). Tecla só é da sessão se o alvo for a planta.
-            if (_vista == IntPtr.Zero || !IsWindowVisible(_vista)
+            // Basta o Revit ou a barra em primeiro plano, sem campo em edição: a prévia e o clique na planta não
+            // dependem de o foco estar na barra, em Propriedades ou no Navegador (ver FocarVista ao entrar na planta).
+            if (_vista == IntPtr.Zero || !IsWindowVisible(_vista) || Editavel(GetFocus())
                 || (frente != _dono && frente != _barra && !IsChild(_dono, frente))) return false;
             var estado = new EstadoThread { Tamanho = (uint)Marshal.SizeOf<EstadoThread>() };
             // Não tomar teclas de menus/popup/menu do sistema ou durante mover/redimensionar uma janela.
@@ -152,7 +152,7 @@ namespace TrichesMEP.Hidro.Janelas
 
         internal void FocarVista()
         {
-            if (_descartada || _vista == IntPtr.Zero) return;
+            if (_descartada || _vista == IntPtr.Zero || NaVista(GetFocus())) return;
             IntPtr frente = GetForegroundWindow();
             if (frente != _dono && frente != _barra && !IsChild(_dono, frente)
                 && (_barra == IntPtr.Zero || !IsChild(_barra, frente))) return;
@@ -210,6 +210,7 @@ namespace TrichesMEP.Hidro.Janelas
         [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr janela);
         [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr janela, out AreaViewportRamal area);
         [DllImport("user32.dll")] private static extern IntPtr GetParent(IntPtr janela);
+        [DllImport("user32.dll")] private static extern IntPtr GetFocus();
         [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] private static extern IntPtr SetFocus(IntPtr janela);
         [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr janela);

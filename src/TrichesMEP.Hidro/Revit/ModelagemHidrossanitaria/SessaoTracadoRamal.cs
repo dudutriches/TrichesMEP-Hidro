@@ -247,7 +247,13 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 if (!_estado.Fixado && DateTime.UtcNow - _ultimoFrame >= TimeSpan.FromMilliseconds(40))
                 {
                     _ultimoFrame = DateTime.UtcNow;
-                    if (_entrada.TentarCursor(out int x, out int y)) AtualizarDestino(x, y);
+                    if (_entrada.TentarCursor(out int x, out int y))
+                    {
+                        // O Revit só redesenha a prévia com o foco na planta: sem isso a barra mostraria uma rota
+                        // e a tela outra, e o clique fixaria o que não está desenhado.
+                        _entrada.FocarVista();
+                        AtualizarDestino(x, y);
+                    }
                 }
             }
             catch (Exception ex) { _erro = ex.Message; Log.Erro("Traçado interativo", ex); Dispose(); Dialogos.Aviso(_erro); }
