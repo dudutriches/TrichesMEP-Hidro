@@ -133,9 +133,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 
         /// <summary>Lê, de uma curva montada em ensaio, a peça que o tipo de tubo realmente cria: arestas em planta
         /// no referencial da curva (origem no vértice, X na chegada, Y para o lado da saída). Chamar antes de reverter.</summary>
-        internal void UsarCurvaReal(Document doc, ElementId curvaId, XYZ antes, XYZ vertice, XYZ depois)
+        internal double UsarCurvaReal(Document doc, ElementId curvaId, XYZ antes, XYZ vertice, XYZ depois)
         {
-            if (!(doc.GetElement(curvaId) is FamilyInstance curva)) return;
+            if (!(doc.GetElement(curvaId) is FamilyInstance curva)) return 0;
             XYZ chegada = NaPlanta(vertice, antes).Normalize(), lado = new XYZ(-chegada.Y, chegada.X, 0);
             double sinal = lado.DotProduct(NaPlanta(depois, vertice)) < 0 ? -1 : 1;
             var arestas = new List<UV[]>();
@@ -145,10 +145,11 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     XYZ relativo = NaPlanta(p, vertice);
                     return new UV(relativo.DotProduct(chegada), sinal * relativo.DotProduct(lado));
                 });
-            if (arestas.Count == 0) return;
+            if (arestas.Count == 0) return 0;
             _pernaCurva = curva.MEPModel.ConnectorManager.Connectors.Cast<Connector>()
                 .Max(c => NaPlanta(c.Origin, vertice).GetLength());
             _arestasCurva = arestas.ToArray();
+            return _pernaCurva;
         }
 
         private static void LerArestas(GeometryElement geometria, List<UV[]> arestas, Func<XYZ, UV> local)

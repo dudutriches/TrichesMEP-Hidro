@@ -11,7 +11,8 @@ namespace TrichesMEP.Hidro.Janelas
     /// <summary>Apresenta intenções; toda leitura/escrita Revit pertence à sessão.</summary>
     internal sealed class BarraTracadoRamal : Window
     {
-        private readonly TextBlock _estado, _dados;
+        private readonly TextBlock _estado, _dados, _rodape;
+        private const string Rodape = "Encerrar mantém os trechos já confirmados. Cada confirmação pode ser desfeita no Revit.";
         private readonly Button _alternar, _ajustar, _confirmar, _continuar;
         private readonly Action<AcaoTracadoRamal> _pedir;
         private bool _fechando;
@@ -45,8 +46,8 @@ namespace TrichesMEP.Hidro.Janelas
             _continuar = Botao("Confirmar e continuar", AcaoTracadoRamal.Continuar);
             Botao("Encerrar", AcaoTracadoRamal.Cancelar);
             painel.Children.Add(acoes);
-            painel.Children.Add(new TextBlock { Text = "Encerrar mantém os trechos já confirmados. Cada confirmação pode ser desfeita no Revit.",
-                FontSize = 11, Foreground = Brushes.DimGray, TextWrapping = TextWrapping.Wrap });
+            _rodape = new TextBlock { Text = Rodape, FontSize = 11, Foreground = Brushes.DimGray, TextWrapping = TextWrapping.Wrap };
+            painel.Children.Add(_rodape);
             Content = painel;
             new WindowInteropHelper(this).Owner = dono;
             Closing += (_, e) => { if (!_fechando) { e.Cancel = true; pedir(AcaoTracadoRamal.Cancelar); } };
@@ -58,9 +59,11 @@ namespace TrichesMEP.Hidro.Janelas
         }
 
         /// <summary><paramref name="tuboCapturado"/>: tubo cuja ponta livre vai receber o ramal, quando há captura válida.</summary>
+        /// <param name="resultado">O que a última confirmação criou; fica no rodapé enquanto a sessão continua.</param>
         internal void Atualizar(EstadoTracadoRamal estado, double nivelMm, string mensagem, bool ocupada = false,
-            int? tuboCapturado = null)
+            int? tuboCapturado = null, string resultado = null)
         {
+            _rodape.Text = resultado == null ? Rodape : resultado + "\n" + Rodape;
             var opcao = estado.Atual;
             _estado.Text = ocupada ? "Montando o ramal…" : estado.Fixado ? "Destino fixado · confira o traçado"
                 : "Clique na planta para fixar o destino";

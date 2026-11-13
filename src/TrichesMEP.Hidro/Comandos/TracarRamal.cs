@@ -10,6 +10,7 @@ using Autodesk.Revit.UI;
 using Autodesk.Revit.UI.Selection;
 using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.Infra;
+using TrichesMEP.Hidro.Janelas;
 using TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria;
 
 namespace TrichesMEP.Hidro.Comandos
@@ -30,14 +31,22 @@ namespace TrichesMEP.Hidro.Comandos
                     throw new InvalidOperationException("Abra uma planta de piso de um projeto editável.");
 
                 Document doc = ui.Document;
-                Reference escolha = ui.Selection.PickObject(ObjectType.Element, new FiltroTubo(),
-                    "Clique perto da ponta livre do tubo sanitário que será a origem.");
-                var tubo = (Pipe)doc.GetElement(escolha);
-                Connector origem = MontadorRamal.EscolherOrigem(tubo, escolha.GlobalPoint);
-                double? declividade = InformarDeclividade(aplicacao.MainWindowHandle, 2 * origem.Radius * Medida.MmPorPe);
-                if (!declividade.HasValue) return Result.Cancelled;
-                SessaoTracadoRamal.Iniciar(aplicacao, tubo.Id, origem.Id, declividade.Value);
-                return Result.Succeeded;
+                // Ponta recusada não encerra o comando: o motivo aparece e a escolha se repete, até acertar ou Esc.
+                while (true)
+                {
+                    Reference escolha = ui.Selection.PickObject(ObjectType.Element, new FiltroTubo(),
+                        "Clique perto da ponta livre do tubo sanitário que será a origem. Esc sai.");
+                    try
+                    {
+                        var tubo = (Pipe)doc.GetElement(escolha);
+                        Connector origem = MontadorRamal.EscolherOrigem(tubo, escolha.GlobalPoint);
+                        double? declividade = InformarDeclividade(aplicacao.MainWindowHandle, 2 * origem.Radius * Medida.MmPorPe);
+                        if (!declividade.HasValue) return Result.Cancelled;
+                        SessaoTracadoRamal.Iniciar(aplicacao, tubo.Id, origem.Id, declividade.Value);
+                        return Result.Succeeded;
+                    }
+                    catch (InvalidOperationException ex) { Dialogos.Aviso(ex.Message); }
+                }
             }
             catch (Autodesk.Revit.Exceptions.OperationCanceledException) { return Result.Cancelled; }
             catch (Exception ex)
@@ -70,15 +79,21 @@ namespace TrichesMEP.Hidro.Comandos
                 ShowInTaskbar = false, Content = painel };
             if (dono != IntPtr.Zero) new WindowInteropHelper(janela).Owner = dono;
             janela.Loaded += (_, __) => { campo.Focus(); campo.SelectAll(); };
-            double valor = 0;
+            double valor = 0, minimo = dnMm <= 75 ? 2 : 1;
+            bool avisado = false;
             continuar.Click += (_, __) =>
             {
                 // Vírgula ou ponto: "1,5" e "1.5" valem em qualquer formato regional.
-                if (double.TryParse(campo.Text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out valor) &&
-                    valor > 0 && !double.IsInfinity(valor))
-                    janela.DialogResult = true;
-                else
+                if (!double.TryParse(campo.Text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out valor) ||
+                    !(valor > 0) || double.IsInfinity(valor))
                     erro.Text = "Digite um valor numérico positivo.";
+                // Abaixo do mínimo usual só avisa: confirmar de novo segue com o valor digitado.
+                else if (valor < minimo && !avisado)
+                {
+                    avisado = true;
+                    erro.Text = $"Abaixo de {minimo}%, o mínimo usual para DN {dnMm:0.##}. Confirme de novo para usar {valor:0.##}% assim mesmo.";
+                }
+                else janela.DialogResult = true;
             };
             return janela.ShowDialog() == true ? (double?)valor : null;
         }
