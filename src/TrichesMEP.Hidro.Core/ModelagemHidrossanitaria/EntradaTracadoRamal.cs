@@ -2,7 +2,8 @@ using System.Collections.Generic;
 
 namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 {
-    public enum AcaoTracadoRamal { Nenhuma, FixarDestino, Alternar, AjustarDestino, Confirmar, Continuar, Cancelar }
+    /// <summary>FixarDestino prende o ramal à ponta livre capturada; FixarPontoLivre ignora a captura.</summary>
+    public enum AcaoTracadoRamal { Nenhuma, FixarDestino, FixarPontoLivre, Alternar, AjustarDestino, Confirmar, Continuar, Cancelar }
 
     public readonly struct DecisaoEntradaRamal
     {
@@ -68,7 +69,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             bool primeira = _capturados.Add(identidade);
             bool duplo = mensagem == 0x203 || mensagem == 0x206;
             var acao = !primeira || duplo ? AcaoTracadoRamal.Nenhuma
-                : mouse ? AcaoTracadoRamal.FixarDestino
+                : mouse ? (identidade == 1 ? AcaoTracadoRamal.FixarDestino : AcaoTracadoRamal.FixarPontoLivre)
                 : tecla == 32 ? AcaoTracadoRamal.Alternar
                 : tecla == 13 ? AcaoTracadoRamal.Confirmar
                 : AcaoTracadoRamal.Cancelar;

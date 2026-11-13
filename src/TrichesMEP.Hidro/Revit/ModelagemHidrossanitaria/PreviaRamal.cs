@@ -101,8 +101,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         }
 
         /// <summary>Publica um quadro imutável; chamar somente no contexto da API Revit.
-        /// A cor é a do sistema do tubo de origem, quando definida.</summary>
-        internal void Atualizar(IReadOnlyList<XYZ> pontos, double diametroPes, Color cor = null)
+        /// A cor é a do sistema do tubo de origem, quando definida. Com <paramref name="capturado"/>, um anel
+        /// marca a ponta livre em que o ramal se prendeu.</summary>
+        internal void Atualizar(IReadOnlyList<XYZ> pontos, double diametroPes, Color cor = null, bool capturado = false)
         {
             if (_descartada) throw new ObjectDisposedException(nameof(PreviaRamal));
             InvalidarQuadro();
@@ -110,7 +111,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             {
                 if (!VistaValida(_ui.ActiveGraphicalView) || !_servico.IsRegisteredServerId(_id))
                     throw new InvalidOperationException("O documento, a vista ou o servidor da prévia mudou.");
-                Quadro quadro = Preparar(pontos, diametroPes, cor);
+                Quadro quadro = Preparar(pontos, diametroPes, cor, capturado);
                 lock (_sincronia)
                 {
                     if (_descartada) throw new ObjectDisposedException(nameof(PreviaRamal));
@@ -185,7 +186,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             }
         }
 
-        private Quadro Preparar(IReadOnlyList<XYZ> pontos, double diametroPes, Color cor)
+        private Quadro Preparar(IReadOnlyList<XYZ> pontos, double diametroPes, Color cor, bool capturado)
         {
             if (pontos == null || pontos.Count < 2 || pontos.Count > 4 || pontos.Any(p => !Finito(p))
                 || !(diametroPes > 0) || !Finito(diametroPes))
@@ -226,6 +227,10 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                         linhas.Add((eixo[i] + chegada * aresta[k - 1].U + saida * aresta[k - 1].V,
                             eixo[i] + chegada * aresta[k].U + saida * aresta[k].V, false));
             }
+            // Ponta capturada: anel na cor do eixo em torno do destino, maior que o tubo.
+            XYZ NoAnel(int k) => eixo[eixo.Length - 1]
+                + new XYZ(Math.Cos(k * Math.PI / 12), Math.Sin(k * Math.PI / 12), 0) * (diametroPes * 1.2);
+            for (int k = 0; capturado && k < 24; k++) linhas.Add((NoAnel(k), NoAnel(k + 1), true));
             var vertices = linhas.SelectMany(linha => new[] { linha.Inicio, linha.Fim }).ToArray();
             XYZ minimo = origemGrafica + new XYZ(vertices.Min(p => p.X), vertices.Min(p => p.Y), -diametroPes / 2);
             XYZ maximo = origemGrafica + new XYZ(vertices.Max(p => p.X), vertices.Max(p => p.Y), diametroPes / 2);

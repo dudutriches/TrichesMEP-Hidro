@@ -1,0 +1,125 @@
+using System;
+using System.Linq;
+using TrichesMEP.Hidro.Core.Geometria;
+using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
+using Xunit;
+
+namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
+{
+    public class CapturaRamalTests
+    {
+        private const int Sistema = 7;
+        private static readonly Ponto Origem = new Ponto(0, 0, 1000);
+
+        // Ponta de frente para uma chegada na direção (dx, dy), com o tubo seguindo em queda de 1 %.
+        private static PontaLivreRamal Ponta(double x, double y, double z, double dx = 1, double dy = 0,
+            double dn = 100, int sistema = Sistema, double quedaPercentual = 1)
+        {
+            double h = Math.Sqrt(dx * dx + dy * dy), dz = quedaPercentual / 100, m = Math.Sqrt(1 + dz * dz);
+            return new PontaLivreRamal(11, 1, new Ponto(x, y, z), new Ponto(-dx / h / m, -dy / h / m, dz / m), dn, sistema);
+        }
+
+        private static CapturaRamal Avaliar(PontaLivreRamal ponta, double declividade = 1) =>
+            CapturaRamal.Avaliar(Origem, 1, 0, Sistema, 100, declividade, 200, ponta);
+
+        [Fact]
+        public void EscolheAPontaMaisProximaDentroDoRaio()
+        {
+            var pontas = new[] { Ponta(1000, 0, 990), Ponta(1050, 30, 990), Ponta(5000, 0, 950) };
+            Assert.Same(pontas[1], CapturaRamal.MaisProxima(pontas, 1040, 30, 40));
+            Assert.Same(pontas[0], CapturaRamal.MaisProxima(pontas, 1000, -39, 40));
+            Assert.Null(CapturaRamal.MaisProxima(pontas, 1000, -41, 40));
+            Assert.Null(CapturaRamal.MaisProxima(new PontaLivreRamal[0], 0, 0, 40));
+        }
+
+        [Fact]
+        public void PontaEmLinhaRecebeARetaNaCotaDaDeclividade()
+        {
+            var captura = Avaliar(Ponta(2000, 0, 980));
+            Assert.Null(captura.Recusa);
+            Assert.Null(captura.Aviso);
+            Assert.Equal(new[] { "reta" }, captura.Alternativas.Select(a => a.Id));
+            Ponto fim = captura.Alternativas[0].Rota.PontosMm.Last();
+            Assert.Equal(2000, fim.X, 6);
+            Assert.Equal(980, fim.Z, 6);
+        }
+
+        [Fact]
+        public void PontaParalelaDeslocadaSoAceitaAsRotasQueChegamNoEixoDela()
+        {
+            double comprimento = 2500 + 500 * Math.Sqrt(2);
+            var captura = Avaliar(Ponta(3000, 500, 1000 - comprimento / 100));
+            Assert.Null(captura.Recusa);
+            // O desvio a 45° no final chegaria atravessado: fica fora.
+            Assert.Equal(new[] { "45-inicio", "45-central" }, captura.Alternativas.Select(a => a.Id));
+            Assert.All(captura.Alternativas, a => Assert.Equal(500, a.Rota.PontosMm.Last().Y, 6));
+        }
+
+        [Fact]
+        public void PontaA45GrausSoAceitaODesvioNoFinal()
+        {
+            double comprimento = 2500 + 500 * Math.Sqrt(2);
+            var captura = Avaliar(Ponta(3000, 500, 1000 - comprimento / 100, 1, 1));
+            Assert.Null(captura.Recusa);
+            Assert.Equal(new[] { "45-final" }, captura.Alternativas.Select(a => a.Id));
+        }
+
+        [Fact]
+        public void RecusaOutroSistemaEOutroDnSemOferecerRota()
+        {
+            var sistema = Avaliar(Ponta(2000, 0, 980, sistema: 8));
+            Assert.Contains("sistema", sistema.Recusa);
+            Assert.Empty(sistema.Alternativas);
+
+            var dn = Avaliar(Ponta(2000, 0, 980, dn: 50));
+            Assert.Contains("DN 50", dn.Recusa);
+            Assert.Contains("DN 100", dn.Recusa);
+            Assert.Empty(dn.Alternativas);
+        }
+
+        [Fact]
+        public void RecusaCotaDiferenteEInformaADeclividadeQueEncaixaria()
+        {
+            // A 1 % o ramal chega em 980; a ponta está 20 mm abaixo, onde só 2 % chegariam.
+            var captura = Avaliar(Ponta(2000, 0, 960));
+            Assert.Contains("20 mm acima", captura.Recusa);
+            Assert.Contains("2%", captura.Recusa);
+            Assert.Empty(captura.Alternativas);
+
+            Assert.Contains("acima da saída", Avaliar(Ponta(2000, 0, 1005)).Recusa);
+        }
+
+        [Fact]
+        public void RecusaPontaViradaParaOutroLado()
+        {
+            // De frente para quem chega pela lateral, não pela saída.
+            Assert.Contains("direção", Avaliar(Ponta(2000, 0, 980, 0, 1)).Recusa);
+            // De costas: a boca aponta para longe da origem.
+            Assert.Contains("direção", Avaliar(Ponta(2000, 0, 980, -1, 0)).Recusa);
+        }
+
+        [Fact]
+        public void RecusaPontaQueSobeNoSentidoDoEscoamento()
+        {
+            var captura = Avaliar(Ponta(2000, 0, 980, quedaPercentual: -1));
+            Assert.Contains("-1%", captura.Recusa);
+            Assert.Empty(captura.Alternativas);
+            // Meio grau de diferença cabe na tolerância da conexão: tubo de chegada plano. O ajuste não é silencioso.
+            var plano = Avaliar(Ponta(2000, 0, 980, quedaPercentual: 0));
+            Assert.Null(plano.Recusa);
+            Assert.Contains("0%", plano.Aviso);
+            Assert.Contains("1%", plano.Aviso);
+        }
+
+        [Fact]
+        public void RecusaPontaSemRotaOuForaDoEixoPorPouco()
+        {
+            // Atrás da origem.
+            Assert.Contains("rota", Avaliar(Ponta(-2000, 0, 1020)).Recusa);
+            // 10 mm fora do eixo: a rota livre seria projetada na reta e não chegaria na ponta.
+            Assert.Contains("10 mm", Avaliar(Ponta(2000, 10, 980)).Recusa);
+            // Até meio milímetro conta como alinhada.
+            Assert.Null(Avaliar(Ponta(2000, 0.4, 980)).Recusa);
+        }
+    }
+}

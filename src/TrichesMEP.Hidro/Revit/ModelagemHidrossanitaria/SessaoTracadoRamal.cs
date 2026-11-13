@@ -42,7 +42,11 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private string _erro;
         private DateTime _ultimoFrame, _ultimaArea;
         private QuadroCursorRamal _camera, _cameraPedido;
-        private Ponto? _destinoPedido;
+        private Ponto? _destinoPedido, _cursor;
+        // Captura visual: pontas livres candidatas e a que está sob o cursor. A ligação física é do MontadorRamal.
+        private PontaLivreRamal[] _pontas = new PontaLivreRamal[0];
+        private CapturaRamal _captura;
+        private int _sistemaId;
 
         private SessaoTracadoRamal(UIApplication app, double declividade)
         {
@@ -92,10 +96,20 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             _tuboId = tuboId; _conectorId = conectorId;
             _origem = conector.Origin; _eixo = conector.CoordinateSystem.BasisZ;
             _dnMm = 2 * conector.Radius * Medida.MmPorPe;
-            _cor = MontadorRamal.Sistema(tubo)?.LineColor;
+            PipingSystemType sistema = MontadorRamal.Sistema(tubo);
+            _cor = sistema?.LineColor; _sistemaId = sistema?.Id.IntegerValue ?? -1;
             _nivelMm = tubo.ReferenceLevel.ProjectElevation * Medida.MmPorPe;
             // Deixa espaço para a tomada das conexões. A montagem ainda verifica o comprimento real.
             _minimoMm = Math.Max(2 * _dnMm, _doc.Application.ShortCurveTolerance * Medida.MmPorPe);
+            // Pontas livres de tubos retos visíveis na planta. O modelo não muda durante a prévia: lidas uma vez por origem.
+            _pontas = new FilteredElementCollector(_doc, _vistaId).OfClass(typeof(Pipe)).Cast<Pipe>()
+                .Where(t => t.Id != tuboId && !t.Pinned && (t.Location as LocationCurve)?.Curve is Line)
+                .SelectMany(t => t.ConnectorManager.Connectors.Cast<Connector>()
+                    .Where(c => c.ConnectorType == ConnectorType.End && c.Domain == Domain.DomainPiping && !c.IsConnected
+                        && c.Shape == ConnectorProfileType.Round)
+                    .Select(c => new PontaLivreRamal(t.Id.IntegerValue, c.Id, EmMm(c.Origin), Vetor(c.CoordinateSystem.BasisZ),
+                        2 * c.Radius * Medida.MmPorPe, MontadorRamal.Sistema(t)?.Id.IntegerValue ?? -1)))
+                .ToArray();
         }
 
         /// <summary>Monta e reverte uma rota a 45° para a prévia desenhar a curva que este tipo de tubo realmente cria
@@ -132,7 +146,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             if (acao == AcaoTracadoRamal.Cancelar) { _cancelar = true; return; }
             if (_ocupada || _pendente != AcaoTracadoRamal.Nenhuma) return;
             _pendente = acao;
-            if (acao == AcaoTracadoRamal.FixarDestino)
+            if (acao == AcaoTracadoRamal.FixarDestino || acao == AcaoTracadoRamal.FixarPontoLivre)
             {
                 _cameraPedido = _camera;
                 _destinoPedido = _cameraPedido != null && _cameraPedido.TentarProjetar(x, y, out Ponto p) ? p : (Ponto?)null;
@@ -178,22 +192,32 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             _camera = CapturarCamera();
             if (!_camera.TentarProjetar(x, y, out Ponto p))
             {
-                _estado.AtualizarDestino(default, Array.Empty<AlternativaRamal>());
+                _estado.AtualizarDestino(default, Array.Empty<AlternativaRamal>()); _captura = null;
                 _previa.Ocultar(); _erro = "A posição não pertence à área válida da planta."; AtualizarBarra(); return false;
             }
-            if (!forcar && _estado.Destino.HasValue)
+            // Compara o cursor, não o destino: com uma ponta capturada o destino é a ponta e não acompanha o cursor.
+            if (!forcar && _estado.Destino.HasValue && _cursor.HasValue)
             {
-                var anterior = _estado.Destino.Value;
+                var anterior = _cursor.Value;
                 if (Math.Abs(p.X - anterior.X) < 0.1 && Math.Abs(p.Y - anterior.Y) < 0.1) return _estado.Atual != null;
             }
+            _cursor = p;
             AplicarDestino(p);
             return _estado.Atual != null;
         }
-        private void AplicarDestino(Ponto p)
+        /// <summary>Perto de uma ponta livre o destino passa a ser a ponta: rotas que chegam alinhadas a ela, ou a recusa
+        /// com o motivo. <paramref name="capturar"/> falso mantém o ponto livre sob o cursor.</summary>
+        private void AplicarDestino(Ponto p, bool capturar = true)
         {
-            var alternativas = TracadoRamal.CalcularAlternativas(EmMm(_origem), _eixo.X, _eixo.Y,
+            // Alcance de 12 px lógicos em torno do cursor, e nunca menor que um diâmetro do tubo.
+            double raio = Math.Max(_dnMm, 12 * System.Windows.Media.VisualTreeHelper.GetDpi(_barra).DpiScaleX
+                * (_camera?.UnidadesPorPixel ?? 0));
+            PontaLivreRamal ponta = capturar ? CapturaRamal.MaisProxima(_pontas, p.X, p.Y, raio) : null;
+            _captura = ponta == null ? null : CapturaRamal.Avaliar(EmMm(_origem), _eixo.X, _eixo.Y, _sistemaId, _dnMm,
+                _declividade, _minimoMm, ponta);
+            var alternativas = _captura?.Alternativas ?? TracadoRamal.CalcularAlternativas(EmMm(_origem), _eixo.X, _eixo.Y,
                 p.X, p.Y, _dnMm, _declividade, _minimoMm);
-            _estado.AtualizarDestino(p, alternativas); _erro = null;
+            _estado.AtualizarDestino(ponta?.PosicaoMm ?? p, alternativas); _erro = _captura?.Aviso;
             DesenharAtual();
         }
         private void DesenharAtual()
@@ -201,17 +225,18 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             if (_estado.Atual == null)
             {
                 _previa.Ocultar();
-                _erro = "Escolha um destino à frente, com espaço para os tubos e as conexões.";
+                _erro = _captura?.Recusa ?? "Escolha um destino à frente, com espaço para os tubos e as conexões.";
             }
             else
             {
-                _previa.Atualizar(Pontos(_estado.Atual.Rota), _dnMm / Medida.MmPorPe, _cor);
+                _previa.Atualizar(Pontos(_estado.Atual.Rota), _dnMm / Medida.MmPorPe, _cor, _captura != null);
             }
             AtualizarBarra();
         }
         private static XYZ[] Pontos(RotaRamal rota) => rota.PontosMm
             .Select(p => new XYZ(p.X, p.Y, p.Z) / Medida.MmPorPe).ToArray();
-        private void AtualizarBarra() => _barra?.Atualizar(_estado, _nivelMm, _erro, _ocupada);
+        private void AtualizarBarra() => _barra?.Atualizar(_estado, _nivelMm, _erro, _ocupada,
+            _captura == null || _estado.Atual == null ? (int?)null : _captura.Ponta.TuboId);
 
         private void EmIdle(object sender, IdlingEventArgs e)
         { AtualizarEmContexto(true); }
@@ -269,13 +294,14 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             bool montagemConcluida = false;
             try
             {
-                if (acao == AcaoTracadoRamal.FixarDestino && !_estado.Fixado)
+                if ((acao == AcaoTracadoRamal.FixarDestino || acao == AcaoTracadoRamal.FixarPontoLivre) && !_estado.Fixado)
                 {
                     // Congela coordenadas do modelo correspondentes ao clique, nunca pixels da tela.
                     var atual = CapturarCamera();
                     if (_destinoPedido.HasValue && _cameraPedido.MesmoEnquadramento(atual))
                     {
-                        AplicarDestino(_destinoPedido.Value); _estado.Fixar();
+                        // Botão esquerdo prende à ponta livre capturada; o direito fixa o ponto livre do clique.
+                        AplicarDestino(_destinoPedido.Value, acao == AcaoTracadoRamal.FixarDestino); _estado.Fixar();
                     }
                     else
                     {
@@ -300,14 +326,15 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     _entrada.HabilitarSeDisponivel(); AtualizarBarra();
                     ResultadoMontagemRamal resultado;
                     _montando = true;
-                    try { resultado = MontadorRamal.Montar(_doc, _tuboId, _conectorId, Pontos(rota), rota); }
+                    try { resultado = MontadorRamal.Montar(_doc, _tuboId, _conectorId, Pontos(rota), rota, _captura?.Ponta); }
                     finally { _montando = false; }
                     _montagens++;
                     montagemConcluida = true;
-                    if (acao == AcaoTracadoRamal.Confirmar) { Dispose(); return; }
+                    // Ligado a uma ponta de destino, o ramal não tem ponta livre para continuar.
+                    if (acao == AcaoTracadoRamal.Confirmar || resultado.Conectado) { Dispose(); return; }
                     // IDs retornados após a montagem; não reusar Connector anterior à regeneração/commit.
                     DefinirOrigem(resultado.TuboFinalId, resultado.ConectorFinalId);
-                    _estado.ReiniciarDestino(); _previa.Ocultar(); _erro = null; _camera = null; _pulso.Start();
+                    _estado.ReiniciarDestino(); _captura = null; _previa.Ocultar(); _erro = null; _camera = null; _pulso.Start();
                 }
             }
             catch (Exception ex)

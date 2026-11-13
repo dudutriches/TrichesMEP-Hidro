@@ -13,6 +13,14 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             100, 50, 900, 450, new Ponto(deslocamento, 0, 300), new Ponto(deslocamento + 400, 200, 300), Direita, Cima);
 
         [Fact]
+        public void PixelMedeALarguraDoModeloDivididaPelaDaVista()
+        {
+            // 400 unidades de modelo em 800 pixels.
+            Assert.Equal(0.5, Criar().UnidadesPorPixel, 12);
+            Assert.Equal(0, new QuadroCursorRamal(100, 50, 100, 450, new Ponto(0, 0, 0), new Ponto(400, 200, 0), Direita, Cima).UnidadesPorPixel);
+        }
+
+        [Fact]
         public void CliqueMantemPontoDoSnapshotMesmoAposPan()
         {
             var capturado = Criar();

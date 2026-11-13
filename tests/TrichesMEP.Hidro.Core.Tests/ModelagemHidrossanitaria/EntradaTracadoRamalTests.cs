@@ -34,12 +34,12 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         }
 
         [Theory]
-        [InlineData(0x201u, 0x202u, 0x203u)]
-        [InlineData(0x204u, 0x205u, 0x206u)]
-        public void CliqueFixaUmaVezESegundoCliqueDoDuploNaoConfirma(uint pressionar, uint soltar, uint duplo)
+        [InlineData(0x201u, 0x202u, 0x203u, AcaoTracadoRamal.FixarDestino)]
+        [InlineData(0x204u, 0x205u, 0x206u, AcaoTracadoRamal.FixarPontoLivre)] // botão direito ignora a captura
+        public void CliqueFixaUmaVezESegundoCliqueDoDuploNaoConfirma(uint pressionar, uint soltar, uint duplo, AcaoTracadoRamal acao)
         {
             var entrada = Habilitada();
-            Assert.Equal(AcaoTracadoRamal.FixarDestino, entrada.Processar(pressionar, 0, false, false, true, false).Acao);
+            Assert.Equal(acao, entrada.Processar(pressionar, 0, false, false, true, false).Acao);
             Assert.True(entrada.Processar(soltar, 0, false, false, true, false).Consumir);
             var segundo = entrada.Processar(duplo, 0, false, false, true, false);
             Assert.True(segundo.Consumir);

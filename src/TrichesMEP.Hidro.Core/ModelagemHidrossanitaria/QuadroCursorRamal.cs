@@ -26,6 +26,20 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 _canto1, _canto2, _direita, _cima, out ponto);
         }
 
+        /// <summary>Largura de um pixel da vista na unidade dos cantos; 0 sem projeção válida.</summary>
+        public double UnidadesPorPixel
+        {
+            get
+            {
+                if (!_valido || !ProjecaoCursorRamal.TentarProjetar(_left, _top, _left, _top, _right, _bottom,
+                        _canto1, _canto2, _direita, _cima, out Ponto a)
+                    || !ProjecaoCursorRamal.TentarProjetar(_right, _top, _left, _top, _right, _bottom,
+                        _canto1, _canto2, _direita, _cima, out Ponto b)) return 0;
+                double x = b.X - a.X, y = b.Y - a.Y, z = b.Z - a.Z;
+                return Math.Sqrt(x * x + y * y + z * z) / (_right - _left);
+            }
+        }
+
         /// <summary>Rejeita pan, zoom, rotação e alteração do retângulo entre captura e processamento do clique.</summary>
         public bool MesmoEnquadramento(QuadroCursorRamal outro)
         {
