@@ -45,6 +45,34 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             Assert.Empty(FaixaRamal.Contorno(new[] { new Ponto(0, 0, 0), new Ponto(1000, 0, 0), new Ponto(0, 1, 0) }, 100));
         }
 
+        [Fact]
+        public void CurvaViraPecaPropriaEntreOsTubos()
+        {
+            var eixo = new[] { new Ponto(0, 0, 0), new Ponto(1000, 0, 0), new Ponto(2000, 1000, 0) };
+            var pecas = FaixaRamal.Pecas(eixo, 100);
+            Assert.Equal(new[] { false, true, false }, System.Linq.Enumerable.Select(pecas, p => p.Curva));
+            // Alcance nominal da curva de 45°: meia largura mais o avanço da esquadria.
+            double alcance = 50 * Math.Tan(Math.PI / 8) + 50;
+            Igual(1000 - alcance, 50, pecas[0].Contorno[2]); // o tubo termina onde a curva começa
+            Assert.Equal(6, pecas[1].Contorno.Length);
+            Igual(1000 - alcance, 50, pecas[1].Contorno[0]);
+            double diagonal = alcance * Math.Sqrt(0.5);
+            Igual(1000 + diagonal - 50 * Math.Sqrt(0.5), diagonal + 50 * Math.Sqrt(0.5), pecas[2].Contorno[0]);
+        }
+
+        [Fact]
+        public void RetaTemUmTuboSoETrechoCurtoFicaTodoNasCurvas()
+        {
+            var reta = FaixaRamal.Pecas(new[] { new Ponto(0, 0, 0), new Ponto(500, 0, 0), new Ponto(1000, 0, 0) }, 100);
+            Assert.Equal(new[] { false, false }, System.Linq.Enumerable.Select(reta, p => p.Curva));
+
+            var curto = FaixaRamal.Pecas(new[] { new Ponto(0, 0, 0), new Ponto(1000, 0, 0),
+                new Ponto(1070, 70, 0), new Ponto(2000, 70, 0) }, 100);
+            // O trecho central (99 mm) é menor que os dois alcances: fica inteiro dividido entre as curvas.
+            Assert.Equal(new[] { false, true, true, false }, System.Linq.Enumerable.Select(curto, p => p.Curva));
+            Assert.Empty(FaixaRamal.Pecas(new[] { new Ponto(0, 0, 0) }, 100));
+        }
+
         private static void Igual(double x, double y, Ponto p)
         {
             Assert.Equal(x, p.X, 6);

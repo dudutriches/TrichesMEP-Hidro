@@ -33,18 +33,19 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             internal readonly Transform Transformacao;
             internal readonly XYZ Minimo, Maximo;
             internal readonly (XYZ Inicio, XYZ Fim, bool Eixo)[] Linhas;
-            // Esquerda e direita de cada vértice, intercaladas: a faixa translúcida com a largura do tubo.
-            internal readonly XYZ[] Faixa;
+            // Faixas translúcidas com a largura do tubo: cada tubo e, em cor própria, a peça de cada curva.
+            // O contorno traz esquerda e direita de cada vértice, intercaladas.
+            internal readonly (XYZ[] Contorno, bool Curva)[] Pecas;
             internal readonly Color Cor;
 
             internal Quadro(Transform transformacao, XYZ minimo, XYZ maximo, (XYZ Inicio, XYZ Fim, bool Eixo)[] linhas,
-                XYZ[] faixa, Color cor)
+                (XYZ[] Contorno, bool Curva)[] pecas, Color cor)
             {
                 Transformacao = transformacao;
                 Minimo = minimo;
                 Maximo = maximo;
                 Linhas = linhas;
-                Faixa = faixa;
+                Pecas = pecas;
                 Cor = cor;
             }
         }
@@ -153,9 +154,11 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             XYZ origemGrafica = new XYZ(pontos[0].X, pontos[0].Y, cotaGrafica);
             XYZ[] eixo = pontos.Select(p => NaPlanta(p, origemGrafica)).ToArray();
             // Bordas com junta em esquadria: a faixa fecha nas curvas sem sobrepor nem abrir.
-            XYZ[] faixa = FaixaRamal.Contorno(eixo.Select(p => new Ponto(p.X, p.Y, 0)).ToArray(), diametroPes)
-                .Select(p => new XYZ(p.X, p.Y, 0)).ToArray();
-            if (faixa.Length == 0 || faixa.Any(p => !Finito(p)))
+            Ponto[] eixoEmPlanta = eixo.Select(p => new Ponto(p.X, p.Y, 0)).ToArray();
+            XYZ[] faixa = FaixaRamal.Contorno(eixoEmPlanta, diametroPes).Select(p => new XYZ(p.X, p.Y, 0)).ToArray();
+            var pecas = FaixaRamal.Pecas(eixoEmPlanta, diametroPes)
+                .Select(p => (p.Contorno.Select(c => new XYZ(c.X, c.Y, 0)).ToArray(), p.Curva)).ToArray();
+            if (faixa.Length == 0 || pecas.Length == 0 || faixa.Any(p => !Finito(p)))
                 throw new ArgumentException("A prévia contém um trecho sem extensão em planta.");
             var linhas = new List<(XYZ Inicio, XYZ Fim, bool Eixo)>();
             for (int i = 1; i < eixo.Length; i++)
@@ -164,12 +167,18 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 linhas.Add((faixa[2 * i - 2], faixa[2 * i], false));
                 linhas.Add((faixa[2 * i - 1], faixa[2 * i + 1], false));
             }
+            // Topos da peça da curva: mostram onde ela começa e termina sobre o tubo.
+            foreach (var (contorno, _) in pecas.Where(p => p.Item2))
+            {
+                linhas.Add((contorno[0], contorno[1], false));
+                linhas.Add((contorno[contorno.Length - 2], contorno[contorno.Length - 1], false));
+            }
             var vertices = linhas.SelectMany(linha => new[] { linha.Inicio, linha.Fim }).ToArray();
             XYZ minimo = origemGrafica + new XYZ(vertices.Min(p => p.X), vertices.Min(p => p.Y), -diametroPes / 2);
             XYZ maximo = origemGrafica + new XYZ(vertices.Max(p => p.X), vertices.Max(p => p.Y), diametroPes / 2);
             if (!Finito(minimo) || !Finito(maximo) || vertices.Any(p => !Finito(p) || Math.Abs(p.X) > float.MaxValue || Math.Abs(p.Y) > float.MaxValue))
                 throw new ArgumentException("As coordenadas da prévia excedem os limites gráficos.");
-            return new Quadro(Transform.CreateTranslation(origemGrafica), minimo, maximo, linhas.ToArray(), faixa,
+            return new Quadro(Transform.CreateTranslation(origemGrafica), minimo, maximo, linhas.ToArray(), pecas,
                 cor != null && cor.IsValid ? cor : new Color(30, 155, 175));
         }
 
@@ -325,7 +334,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         {
             if (_semFaixa) return;
             const VertexFormatBits atributos = VertexFormatBits.PositionColored;
-            int vertices = quadro.Faixa.Length, triangulos = vertices - 2;
+            int vertices = quadro.Pecas.Sum(p => p.Contorno.Length);
+            int triangulos = quadro.Pecas.Sum(p => p.Contorno.Length - 2);
             int tamanhoVertices = vertices * VertexPositionColored.GetSizeInFloats();
             int tamanhoIndices = triangulos * IndexTriangle.GetSizeInShortInts();
             try
@@ -334,13 +344,16 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 using (var bufferIndices = new IndexBuffer(tamanhoIndices))
                 using (var formato = new VertexFormat(atributos))
                 using (var efeito = new EffectInstance(atributos))
-                using (var cor = new ColorWithTransparency(quadro.Cor.Red, quadro.Cor.Green, quadro.Cor.Blue, 165))
+                using (var tubo = new ColorWithTransparency(quadro.Cor.Red, quadro.Cor.Green, quadro.Cor.Blue, 165))
+                using (var curva = new ColorWithTransparency(240, 190, 80, 110)) // peça da curva em tom próprio
                 {
                     bufferVertices.Map(tamanhoVertices);
                     try
                     {
                         using (var fluxo = bufferVertices.GetVertexStreamPositionColored())
-                            foreach (XYZ ponto in quadro.Faixa) fluxo.AddVertex(new VertexPositionColored(ponto, cor));
+                            foreach (var peca in quadro.Pecas)
+                                foreach (XYZ ponto in peca.Contorno)
+                                    fluxo.AddVertex(new VertexPositionColored(ponto, peca.Curva ? curva : tubo));
                     }
                     finally { bufferVertices.Unmap(); }
 
@@ -348,12 +361,19 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     try
                     {
                         using (var fluxo = bufferIndices.GetIndexStreamTriangle())
-                            for (int i = 0; i + 3 < vertices; i += 2)
+                        {
+                            int primeiro = 0;
+                            foreach (var peca in quadro.Pecas)
                             {
-                                // Sentido anti-horário visto de cima: a face fica voltada para quem olha a planta.
-                                fluxo.AddTriangle(new IndexTriangle(i, i + 1, i + 2));
-                                fluxo.AddTriangle(new IndexTriangle(i + 1, i + 3, i + 2));
+                                for (int i = primeiro; i + 3 < primeiro + peca.Contorno.Length; i += 2)
+                                {
+                                    // Sentido anti-horário visto de cima: a face fica voltada para quem olha a planta.
+                                    fluxo.AddTriangle(new IndexTriangle(i, i + 1, i + 2));
+                                    fluxo.AddTriangle(new IndexTriangle(i + 1, i + 3, i + 2));
+                                }
+                                primeiro += peca.Contorno.Length;
                             }
+                        }
                     }
                     finally { bufferIndices.Unmap(); }
 

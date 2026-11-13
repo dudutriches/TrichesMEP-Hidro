@@ -123,6 +123,9 @@ namespace TrichesMEP.Hidro.Janelas
                     {
                         bool escopo = NaVista(mensagem.Janela) && VistaDisponivel()
                             && (!mouse || _area.Contem(mensagem.X, mensagem.Y));
+                        // Esc com o foco na barra também é da sessão: durante a montagem a barra pode nem receber a tecla.
+                        escopo |= teclado && tecla == 27 && _barra != IntPtr.Zero
+                            && (mensagem.Janela == _barra || IsChild(_barra, mensagem.Janela));
                         bool modificador = Pressionada(0x10) || Pressionada(0x11) || Pressionada(0x12)
                             || Pressionada(0x5B) || Pressionada(0x5C);
                         decisao = _entrada.Processar(mensagem.Tipo, tecla, repetida, modificador, escopo, Editavel(mensagem.Janela));

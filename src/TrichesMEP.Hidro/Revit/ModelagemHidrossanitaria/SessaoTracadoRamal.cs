@@ -262,7 +262,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 {
                     _previa.ExigirDisponivel();
                     var rota = _estado.Atual.Rota;
-                    _entrada.Suspender(); AtualizarBarra();
+                    // Entrada ligada durante a montagem: o Revit pode consumir o Esc nesse intervalo e a sessão
+                    // não encerraria. Cliques e atalhos chegam aqui e são ignorados enquanto _ocupada.
+                    _entrada.HabilitarSeDisponivel(); AtualizarBarra();
                     ResultadoMontagemRamal resultado;
                     _montando = true;
                     try { resultado = MontadorRamal.Montar(_doc, _tuboId, _conectorId, Pontos(rota), rota); }
