@@ -81,11 +81,11 @@ namespace TrichesMEP.Hidro.Janelas
 
         private bool VistaDisponivel()
         {
-            IntPtr frente = GetForegroundWindow(), foco = GetFocus();
-            // Foco na própria barra não tira a planta da sessão: a prévia segue o cursor e o clique na planta fixa.
-            bool naBarra = _barra != IntPtr.Zero && frente == _barra && (foco == _barra || IsChild(_barra, foco));
+            IntPtr frente = GetForegroundWindow();
+            // Basta o Revit ou a barra em primeiro plano: a prévia e o clique na planta não dependem de onde está o
+            // foco do teclado (barra, Propriedades, Navegador). Tecla só é da sessão se o alvo for a planta.
             if (_vista == IntPtr.Zero || !IsWindowVisible(_vista)
-                || (!naBarra && (!NaVista(foco) || (frente != _dono && !IsChild(_dono, frente))))) return false;
+                || (frente != _dono && frente != _barra && !IsChild(_dono, frente))) return false;
             var estado = new EstadoThread { Tamanho = (uint)Marshal.SizeOf<EstadoThread>() };
             // Não tomar teclas de menus/popup/menu do sistema ou durante mover/redimensionar uma janela.
             return GetGUIThreadInfo(_thread, ref estado) && (estado.Flags & 0x1E) == 0 && estado.Menu == IntPtr.Zero;
@@ -210,7 +210,6 @@ namespace TrichesMEP.Hidro.Janelas
         [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr janela);
         [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr janela, out AreaViewportRamal area);
         [DllImport("user32.dll")] private static extern IntPtr GetParent(IntPtr janela);
-        [DllImport("user32.dll")] private static extern IntPtr GetFocus();
         [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] private static extern IntPtr SetFocus(IntPtr janela);
         [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr janela);
