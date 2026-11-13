@@ -41,4 +41,6 @@ O esquema do estudo, os coeficientes, o motor de cálculo, a coleta e o conteúd
 
 Pacote R02 (`0.2.0.2512`, commit `3f87782`) carregado pelo loader instalado: três botões atualizados; clique no botão Estudos abriu a nova janela no Revit 2023. A fonte do projeto atual apareceu. Cinco documentos abertos foram preservados, sem salvar projetos. A inspeção da janela não equivale à validação do coletor de ambientes.
 
+Pacote R03 (`0.2.0.2513`, commit `15d3bb6`) instalado com 70 arquivos conferidos por SHA-256 e `current.txt` apontando para `0.2.0_20261113_r03`. Loader e manifesto `.addin` idênticos foram mantidos. A abertura desta revisão no Revit ficou pendente: a inspeção da interface revelou seleção de origem de ramal em andamento no projeto URBITA, apesar de a Ponte informar janela livre. Nenhum comando foi enviado à Ponte e a operação em andamento não foi cancelada. O próximo clique em Estudos usa a revisão nova.
+
 A prova de navegador não substitui o clique no botão instalado nem o teste do coletor dentro do Revit. Evidências nativas são registradas separadamente.
