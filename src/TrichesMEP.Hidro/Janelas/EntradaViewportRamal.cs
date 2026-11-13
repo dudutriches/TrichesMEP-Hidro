@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using TrichesMEP.Hidro.Core.Infra;
@@ -99,28 +100,37 @@ namespace TrichesMEP.Hidro.Janelas
 
         private IntPtr Processar(int codigo, IntPtr removida, IntPtr ponteiro)
         {
-            if (!_descartada && !_falhou && codigo >= 0 && removida == new IntPtr(1))
+            if (!_falhou && codigo >= 0 && removida == new IntPtr(1))
             {
                 try
                 {
                     Mensagem mensagem = Marshal.PtrToStructure<Mensagem>(ponteiro);
                     bool mouse = mensagem.Tipo >= 0x201 && mensagem.Tipo <= 0x206;
                     bool teclado = mensagem.Tipo == 0x100 || mensagem.Tipo == 0x101 || mensagem.Tipo == 0x104 || mensagem.Tipo == 0x105;
-                    if (mouse || teclado)
+                    int tecla = teclado ? mensagem.WParam.ToInt32() : 0;
+                    bool repetida = (mensagem.LParam.ToInt64() & (1L << 30)) != 0;
+                    var decisao = default(DecisaoEntradaRamal);
+                    if (_descartada)
+                    {
+                        // Sessão encerrada com a tecla ainda pressionada: resta consumir sua repetição e soltura.
+                        bool escoando = _entrada.Escoando;
+                        decisao = _entrada.Escoar(mensagem.Tipo, tecla, repetida, Pressionada);
+                        if (escoando && !_entrada.Escoando) Desligar();
+                    }
+                    else if (mouse || teclado)
                     {
                         bool escopo = NaVista(mensagem.Janela) && VistaDisponivel()
                             && (!mouse || _area.Contem(mensagem.X, mensagem.Y));
                         bool modificador = Pressionada(0x10) || Pressionada(0x11) || Pressionada(0x12)
                             || Pressionada(0x5B) || Pressionada(0x5C);
-                        var decisao = _entrada.Processar(mensagem.Tipo, teclado ? mensagem.WParam.ToInt32() : 0,
-                            (mensagem.LParam.ToInt64() & (1L << 30)) != 0, modificador, escopo, Editavel(mensagem.Janela));
-                        if (decisao.Consumir)
-                        {
-                            int x = mensagem.X, y = mensagem.Y;
-                            mensagem.Tipo = 0; mensagem.WParam = mensagem.LParam = IntPtr.Zero; // WM_NULL
-                            Marshal.StructureToPtr(mensagem, ponteiro, false);
-                            if (decisao.Acao != AcaoTracadoRamal.Nenhuma) _pedir(decisao.Acao, x, y);
-                        }
+                        decisao = _entrada.Processar(mensagem.Tipo, tecla, repetida, modificador, escopo, Editavel(mensagem.Janela));
+                    }
+                    if (decisao.Consumir)
+                    {
+                        int x = mensagem.X, y = mensagem.Y;
+                        mensagem.Tipo = 0; mensagem.WParam = mensagem.LParam = IntPtr.Zero; // WM_NULL
+                        Marshal.StructureToPtr(mensagem, ponteiro, false);
+                        if (decisao.Acao != AcaoTracadoRamal.Nenhuma) _pedir(decisao.Acao, x, y);
                     }
                 }
                 catch (Exception ex)
@@ -128,7 +138,8 @@ namespace TrichesMEP.Hidro.Janelas
                     _falhou = true;
                     Suspender();
                     Log.Erro("Traçar Ramal: entrada suspensa após falha no hook.", ex);
-                    try { _pedir(AcaoTracadoRamal.Cancelar, 0, 0); } catch { /* Nunca lançar de dentro do hook nativo. */ }
+                    if (_descartada) Desligar();
+                    else try { _pedir(AcaoTracadoRamal.Cancelar, 0, 0); } catch { /* Nunca lançar de dentro do hook nativo. */ }
                 }
             }
             return CallNextHookEx(_hook, codigo, removida, ponteiro);
@@ -148,7 +159,14 @@ namespace TrichesMEP.Hidro.Janelas
         public void Dispose()
         {
             _descartada = true;
-            Suspender();
+            // A tecla que encerrou a sessão pode continuar pressionada: o hook fica até a soltura (ver Escoar).
+            _entrada.Encerrar(_hook == IntPtr.Zero || _falhou ? new int[0] : new[] { 13, 27, 32 }.Where(Pressionada));
+            if (!_entrada.Escoando) Desligar();
+            else if (!LimpezasPendentes.Contains(this)) LimpezasPendentes.Add(this); // mantém o delegate vivo
+        }
+
+        private void Desligar()
+        {
             if (_hook == IntPtr.Zero) return;
             if (UnhookWindowsHookEx(_hook))
             {

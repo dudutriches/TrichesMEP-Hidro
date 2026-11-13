@@ -14,9 +14,34 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
     public sealed class EntradaTracadoRamal
     {
         private readonly HashSet<int> _capturados = new HashSet<int>();
+        private readonly HashSet<int> _escoando = new HashSet<int>();
         public bool Habilitada { get; private set; }
+        public bool Escoando => _escoando.Count > 0;
         public void Habilitar() => Habilitada = true;
         public void Suspender() { Habilitada = false; _capturados.Clear(); }
+
+        /// <summary>Fim da sessão. As teclas ainda pressionadas seguem em escoamento até a soltura:
+        /// a repetição do Enter chegaria ao Revit como "repetir o último comando".</summary>
+        public void Encerrar(IEnumerable<int> pressionadas)
+        {
+            Suspender();
+            _escoando.UnionWith(pressionadas);
+        }
+
+        /// <summary>Consome a repetição e a soltura das teclas em escoamento. Uma nova pressão já pertence ao Revit.</summary>
+        public DecisaoEntradaRamal Escoar(uint mensagem, int tecla, bool repetida, System.Predicate<int> pressionada)
+        {
+            bool soltura = mensagem == 0x101 || mensagem == 0x105;
+            bool consumir = false;
+            if ((soltura || mensagem == 0x100 || mensagem == 0x104) && _escoando.Contains(tecla))
+            {
+                consumir = soltura || repetida;
+                if (soltura || !repetida) _escoando.Remove(tecla);
+            }
+            // Soltura entregue a outra janela: o estado da thread já mostra a tecla solta.
+            _escoando.RemoveWhere(t => !pressionada(t));
+            return new DecisaoEntradaRamal(consumir, AcaoTracadoRamal.Nenhuma);
+        }
 
         /// <summary>Política de mensagens, sem dependência de Win32 ou da API Revit.</summary>
         public DecisaoEntradaRamal Processar(uint mensagem, int tecla, bool repetida, bool modificador, bool noEscopo, bool editavel)

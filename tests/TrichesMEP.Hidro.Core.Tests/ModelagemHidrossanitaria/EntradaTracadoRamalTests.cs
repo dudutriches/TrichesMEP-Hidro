@@ -87,6 +87,45 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             Assert.False(entrada.Processar(0x101, 13, false, false, true, false).Consumir);
         }
 
+        [Fact]
+        public void TeclaPressionadaNoEncerramentoEscoaRepeticaoESoltura()
+        {
+            var entrada = Habilitada();
+            entrada.Processar(0x100, 13, false, false, true, false);
+            entrada.Encerrar(new[] { 13 });
+            Assert.False(entrada.Habilitada);
+            Assert.True(entrada.Escoando);
+            Assert.True(entrada.Escoar(0x100, 13, true, t => true).Consumir); // repetição não chega ao Revit
+            Assert.False(entrada.Escoar(0x200, 0, false, t => true).Consumir); // movimento segue nativo
+            Assert.False(entrada.Escoar(0x100, 32, true, t => true).Consumir); // outra tecla segue nativa
+            Assert.True(entrada.Escoando);
+            var soltura = entrada.Escoar(0x101, 13, false, t => true);
+            Assert.True(soltura.Consumir);
+            Assert.Equal(AcaoTracadoRamal.Nenhuma, soltura.Acao);
+            Assert.False(entrada.Escoando);
+            Assert.False(entrada.Escoar(0x100, 13, false, t => false).Consumir);
+        }
+
+        [Fact]
+        public void EscoamentoTerminaComNovaPressaoOuSolturaPerdida()
+        {
+            var entrada = new EntradaTracadoRamal();
+            entrada.Encerrar(new[] { 13, 27 });
+            Assert.False(entrada.Escoar(0x100, 13, false, t => true).Consumir); // nova pressão pertence ao Revit
+            Assert.True(entrada.Escoando); // Esc continua pressionado
+            Assert.False(entrada.Escoar(0x200, 0, false, t => false).Consumir); // soltura entregue a outra janela
+            Assert.False(entrada.Escoando);
+        }
+
+        [Fact]
+        public void EncerrarSemTeclaPressionadaNaoEscoa()
+        {
+            var entrada = Habilitada();
+            entrada.Encerrar(new int[0]);
+            Assert.False(entrada.Escoando);
+            Assert.False(entrada.Escoar(0x100, 13, true, t => true).Consumir);
+        }
+
         private static EntradaTracadoRamal Habilitada()
         {
             var entrada = new EntradaTracadoRamal();
