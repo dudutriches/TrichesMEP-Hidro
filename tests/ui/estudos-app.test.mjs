@@ -46,6 +46,39 @@ test('38 critérios expostos e vazio numérico não adota zero', () => {
   assert.equal(app.obterEstudo().populacao.parcelas[0].quantidade,null);
   assert.equal(app.obterEstudo().resultado,null);
 });
+
+test('usar critério da tabela adiciona parcela sem substituir valores adotados nem parcelas existentes', () => {
+  const estudo=novoEstudo();
+  estudo.populacao.parcelas=[{id:'manual-antiga',descricao:'Mantida',criterio:'multifam',quantidade:4,repeticoes:2,origemIds:[]}];
+  estudo.consumo.adotadoLdia=3200;
+  app.receberCarga({estudo,fontes:[]});
+  const antes=app.obterEstudo();
+  const usar=encontrarTodos($('criterios-consumo'),e=>e.getAttribute('aria-label')==='Usar critério: Hospital/clínica/repouso · residente · CASAN · Anexo 2')[0];
+  assert.ok(usar);
+  disparar(usar,'click');
+  const depois=app.obterEstudo();
+  assert.deepEqual(depois.populacao.parcelas[0],antes.populacao.parcelas[0]);
+  assert.equal(depois.populacao.parcelas[1].criterio,'casanHospResid');
+  assert.equal(depois.populacao.parcelas[1].quantidade,null);
+  assert.equal(depois.populacao.parcelas[1].repeticoes,1);
+  assert.equal(depois.consumo.adotadoLdia,3200);
+  assert.equal(depois.resultado,null);
+});
+
+test('selecionar volume atualiza a foto sem alterar quantidade ou capacidade útil adotadas', () => {
+  const estudo=novoEstudo();
+  estudo.reservatorios.adotados.inf=[{marca:'Fortlev',tamanhoL:1000,quantidade:3,utilL:800}];
+  app.receberCarga({estudo,fontes:[]});
+  const achar=nome=>encontrarTodos($('tanques'),e=>e.getAttribute('aria-label')===nome)[0];
+  const volume=achar('Volume Inferior');
+  volume.value='2000'; disparar(volume,'change');
+  assert.equal(achar('Volume Inferior'),volume,'Mantém o controle para preservar foco e navegação por teclado');
+  assert.deepEqual(app.obterEstudo().reservatorios.adotados.inf,[{marca:'Fortlev',tamanhoL:2000,quantidade:3,utilL:800}]);
+  const imagens=encontrarTodos($('tanques'),e=>e.tagName==='IMG');
+  assert.equal(imagens.length,1);
+  assert.match(imagens[0].getAttribute('alt'),/Fortlev/);
+  assert.match($('tanques').textContent,/2[.\s]?000|2000/);
+});
 test('mapeamento explícito de fase/opção/unidade segue no pedido da coleta', () => {
   app.receberCarga({estudo:novoEstudo(),fontes:[{id:'f',nome:'Arquitetura',tipo:'RVT',carregado:true,fases:[{id:'fase',nome:'Nova construção'}],opcoes:[{id:'op',nome:'Modelo principal'}],parametrosUnidade:['Apartamento']}]});
   const achar=label=>encontrarTodos($('fontes'),e=>e.getAttribute('aria-label')===label)[0];

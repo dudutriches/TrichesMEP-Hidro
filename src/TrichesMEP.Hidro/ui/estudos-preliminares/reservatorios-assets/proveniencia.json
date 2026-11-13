@@ -1,0 +1,281 @@
+{
+  "fonte": "recalque-potavel_49.html",
+  "sha256Fonte": "fa254900c768e06d7499e555f09b2baa9099f22bf726df0206a97b0ba5297ba1",
+  "extraidoEm": "2026-11-13",
+  "observacao": "Bytes extraidos dos data URIs locais, sem conversao; dominios declarados pelo codigo de origem, sem URL individual preservada ou verificacao remota nesta extracao.",
+  "entradasEmbutidas": 27,
+  "arquivosUnicos": 27,
+  "paresCatalogo": 71,
+  "paresComImagem": 65,
+  "semImagem": [
+    {
+      "marca": "Bakof Tec",
+      "volume": 1250
+    },
+    {
+      "marca": "Bakof Tec",
+      "volume": 1950
+    },
+    {
+      "marca": "Bakof Tec",
+      "volume": 2200
+    },
+    {
+      "marca": "Bakof Tec",
+      "volume": 2500
+    },
+    {
+      "marca": "Bakof Tec",
+      "volume": 16000
+    },
+    {
+      "marca": "Fortlev · Cisterna Estrutural",
+      "volume": 5000
+    }
+  ],
+  "imagens": [
+    {
+      "constante": "FOTOS_FORTLEV",
+      "chave": "t500",
+      "arquivo": "fortlev-t500.webp",
+      "sha256": "9078c2b7d26b4942cd97931e19dc6b83214eab05d46534446243342a7751dbae",
+      "bytes": 10458,
+      "linha": 6256,
+      "dominioDeclarado": "fortlev.com.br"
+    },
+    {
+      "constante": "FOTOS_FORTLEV",
+      "chave": "c1500",
+      "arquivo": "fortlev-c1500.webp",
+      "sha256": "bebdde3a3af811aa07b50fd8c72e7f920b7e40a98d78173472e17b45a0654ebc",
+      "bytes": 9278,
+      "linha": 6257,
+      "dominioDeclarado": "fortlev.com.br"
+    },
+    {
+      "constante": "FOTOS_FORTLEV",
+      "chave": "t2000",
+      "arquivo": "fortlev-t2000.webp",
+      "sha256": "1bd6d738df1213d3e69fc40dc8c0daafaef347fbc8496bb56a07254a409344f5",
+      "bytes": 9472,
+      "linha": 6258,
+      "dominioDeclarado": "fortlev.com.br"
+    },
+    {
+      "constante": "FOTOS_FORTLEV",
+      "chave": "t5000",
+      "arquivo": "fortlev-t5000.webp",
+      "sha256": "c8e188e956f2b8c5addfba30afde371291740cb874c5b1f752a4469825a29538",
+      "bytes": 8252,
+      "linha": 6259,
+      "dominioDeclarado": "fortlev.com.br"
+    },
+    {
+      "constante": "FOTOS_FORTLEV",
+      "chave": "c7500",
+      "arquivo": "fortlev-c7500.webp",
+      "sha256": "0eaf35cdfe25961caa6b97f83fdd80ff7cb853cb89bdf4badd83a2ffdc5dd0e5",
+      "bytes": 11490,
+      "linha": 6260,
+      "dominioDeclarado": "fortlev.com.br"
+    },
+    {
+      "constante": "FOTOS_FORTLEV",
+      "chave": "t10000",
+      "arquivo": "fortlev-t10000.webp",
+      "sha256": "40ec88d425e25c3ecf330fbce370d0b4908d097fad402da8c774de82463780aa",
+      "bytes": 7796,
+      "linha": 6261,
+      "dominioDeclarado": "fortlev.com.br"
+    },
+    {
+      "constante": "FOTOS_FORTLEV",
+      "chave": "t20000",
+      "arquivo": "fortlev-t20000.webp",
+      "sha256": "18b5de6bc051b788da733ac4680d303defeddf5f9863d01077374e369caf1aaa",
+      "bytes": 9924,
+      "linha": 6262,
+      "dominioDeclarado": "fortlev.com.br"
+    },
+    {
+      "constante": "FOTOS_FORTLEV",
+      "chave": "t30000",
+      "arquivo": "fortlev-t30000.webp",
+      "sha256": "60b22614cc207aade5e9aba99574230f1b3772810fb46b61eb9436d3ce9dd5aa",
+      "bytes": 6436,
+      "linha": 6263,
+      "dominioDeclarado": "fortlev.com.br"
+    },
+    {
+      "constante": "FOTOS_ACQUA",
+      "chave": "c500",
+      "arquivo": "acqualimp-c500.webp",
+      "sha256": "ffa6279ce9fd36cd7e5e7f2920a4f7c4f45f6d72092b6543c545f46d04df5506",
+      "bytes": 11192,
+      "linha": 6289,
+      "dominioDeclarado": "acqualimp.com"
+    },
+    {
+      "constante": "FOTOS_ACQUA",
+      "chave": "c1000",
+      "arquivo": "acqualimp-c1000.webp",
+      "sha256": "ff0fe0922c6205528a1ddbc423392cf2a9a30b7702542469c8cf1b3414e23186",
+      "bytes": 11062,
+      "linha": 6290,
+      "dominioDeclarado": "acqualimp.com"
+    },
+    {
+      "constante": "FOTOS_ACQUA",
+      "chave": "c1500",
+      "arquivo": "acqualimp-c1500.webp",
+      "sha256": "2180543b0778fc4a985bcea163903ecd68814b25641cac40db47fe6808b1a51d",
+      "bytes": 12150,
+      "linha": 6291,
+      "dominioDeclarado": "acqualimp.com"
+    },
+    {
+      "constante": "FOTOS_ACQUA",
+      "chave": "c1750",
+      "arquivo": "acqualimp-c1750.webp",
+      "sha256": "3a1e1594ec090bc27e21b16ee6b4bc768b9a73c256dbb7da758661d20ca03708",
+      "bytes": 11412,
+      "linha": 6292,
+      "dominioDeclarado": "acqualimp.com"
+    },
+    {
+      "constante": "FOTOS_ACQUA",
+      "chave": "c2500",
+      "arquivo": "acqualimp-c2500.webp",
+      "sha256": "a25458713c586f7193a350aee21fe443a4091d75b29400ab7aa28cf4d17a8446",
+      "bytes": 11148,
+      "linha": 6293,
+      "dominioDeclarado": "acqualimp.com"
+    },
+    {
+      "constante": "FOTOS_ACQUA",
+      "chave": "t3000",
+      "arquivo": "acqualimp-t3000.webp",
+      "sha256": "5dd23b494e4b17b086ed2d82e539653150498bf3a7e08c6c541d98c5f2ce4712",
+      "bytes": 10886,
+      "linha": 6294,
+      "dominioDeclarado": "acqualimp.com"
+    },
+    {
+      "constante": "FOTOS_ACQUA",
+      "chave": "t5000",
+      "arquivo": "acqualimp-t5000.webp",
+      "sha256": "c147b4a4722c46a7b134dc61809249f5ac132db55f20cb3e93173009a3beccb4",
+      "bytes": 11886,
+      "linha": 6295,
+      "dominioDeclarado": "acqualimp.com"
+    },
+    {
+      "constante": "FOTOS_ACQUA",
+      "chave": "t7500",
+      "arquivo": "acqualimp-t7500.webp",
+      "sha256": "12bf00999260743bd681698895d16eede69d08590071dcad9c1e8919148b4805",
+      "bytes": 13444,
+      "linha": 6296,
+      "dominioDeclarado": "acqualimp.com"
+    },
+    {
+      "constante": "FOTOS_ACQUA",
+      "chave": "t10000",
+      "arquivo": "acqualimp-t10000.webp",
+      "sha256": "f46e2c47a2695b0ce133241d26fc1fda5d553ebbb7806ccb40671bd1b61f5a36",
+      "bytes": 12500,
+      "linha": 6297,
+      "dominioDeclarado": "acqualimp.com"
+    },
+    {
+      "constante": "FOTOS_ACQUA",
+      "chave": "t15000",
+      "arquivo": "acqualimp-t15000.webp",
+      "sha256": "292db7dba7a45ffcd43496aa8c5a3a8a20c2a72c9e7d6d0ee5830c90d6efe08c",
+      "bytes": 12500,
+      "linha": 6298,
+      "dominioDeclarado": "acqualimp.com"
+    },
+    {
+      "constante": "FOTOS_ACQUA",
+      "chave": "t20000",
+      "arquivo": "acqualimp-t20000.webp",
+      "sha256": "20e61601293b523b6a292b10cd1b78954ee898f77ee6d78110b80d29c5fd977d",
+      "bytes": 12912,
+      "linha": 6299,
+      "dominioDeclarado": "acqualimp.com"
+    },
+    {
+      "constante": "FOTOS_BAKOF",
+      "chave": "poli",
+      "arquivo": "bakof-poli.webp",
+      "sha256": "e5de5ca9e5e28807895bbc5f383f19475f1b5d161860a7a3757dab0fea80a1c6",
+      "bytes": 11788,
+      "linha": 6328,
+      "dominioDeclarado": "bakof.com.br"
+    },
+    {
+      "constante": "FOTOS_BAKOF",
+      "chave": "fibra",
+      "arquivo": "bakof-fibra.webp",
+      "sha256": "fb37253e5c21df34aebcd6393b3b9e06e403e41787615734a2df4158c734f1ff",
+      "bytes": 16800,
+      "linha": 6329,
+      "dominioDeclarado": "bakof.com.br"
+    },
+    {
+      "constante": "FOTOS_BAKOF",
+      "chave": "cistVert",
+      "arquivo": "bakof-cistvert.webp",
+      "sha256": "2e274fe99eaf88df249708df9f4dba568fd11fffd3663459ffccf9a0d6174435",
+      "bytes": 11886,
+      "linha": 6330,
+      "dominioDeclarado": "bakof.com.br"
+    },
+    {
+      "constante": "FOTOS_BAKOF",
+      "chave": "cistHoriz",
+      "arquivo": "bakof-cisthoriz.webp",
+      "sha256": "4808fd449e5948b74f4c7d96f3952d3992a39cd5b3c1d8ec5268c9c4dfcf7564",
+      "bytes": 12086,
+      "linha": 6331,
+      "dominioDeclarado": "bakof.com.br"
+    },
+    {
+      "constante": "FOTOS_CIST",
+      "chave": "slim600",
+      "arquivo": "especial-slim600.webp",
+      "sha256": "62f8de56f61c5ff1b1490ca2a85b4925ae6a9982a563a0693da6c8e27b3cdaa7",
+      "bytes": 8228,
+      "linha": 6334,
+      "dominioDeclarado": null
+    },
+    {
+      "constante": "FOTOS_CIST",
+      "chave": "acq3000",
+      "arquivo": "especial-acq3000.webp",
+      "sha256": "acc2c650896dca0ee036fcfb9437f9b54fa71337a78e407b0a3f55c7d7f74b9e",
+      "bytes": 9178,
+      "linha": 6335,
+      "dominioDeclarado": null
+    },
+    {
+      "constante": "FOTOS_CIST",
+      "chave": "acq5000",
+      "arquivo": "especial-acq5000.webp",
+      "sha256": "cf52192e7636408230698047ca9d4b6a8ae52d689880f94e54f355117eeca346",
+      "bytes": 10824,
+      "linha": 6336,
+      "dominioDeclarado": null
+    },
+    {
+      "constante": "FOTOS_CIST",
+      "chave": "acq10000",
+      "arquivo": "especial-acq10000.webp",
+      "sha256": "92a30c160f4a0658d0c3fd48013543a1c709c670d24eb0ffbb2776fa37b5cc9d",
+      "bytes": 5222,
+      "linha": 6337,
+      "dominioDeclarado": null
+    }
+  ]
+}

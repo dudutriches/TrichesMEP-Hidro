@@ -23,5 +23,11 @@ export function iniciarNavegacao() {
   }
   window.addEventListener('scroll', agendar, { passive: true });
   window.addEventListener('resize', agendar);
+  for (const etapa of etapas) {
+    if (etapa.secao.tagName === 'DETAILS') {
+      etapa.secao.addEventListener('toggle', agendar);
+      etapa.link.addEventListener('click', () => { etapa.secao.open = true; });
+    }
+  }
   atualizar();
 }

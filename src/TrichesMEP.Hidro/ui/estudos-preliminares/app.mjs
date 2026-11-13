@@ -4,6 +4,8 @@ import { novoEstudo, aplicarPrevia, consolidarAmbientes } from './estado.mjs';
 import { calcularEstudo } from './calculos.mjs';
 import { ocupacoes, catalogoTanques, tiposComerciais, referencia } from './catalogo.mjs';
 import { gerarMemorial, renderizarResultado } from './memorial.mjs';
+import { renderizarCriterios } from './criterios-consumo.mjs';
+import { criarFiguraTanque } from './reservatorios-imagens.mjs';
 let estudo = novoEstudo(), previa = null, fontes = [], selecoes = new Map(), escuro = true, iniciado = false;
 let controlesImpressao = [];
 let alterado = false;
@@ -302,8 +304,8 @@ function renderCampos() {
   const p=$('campos-populacao');
   p.replaceChildren();
   numerico(p,'População de água registrada (pessoas, informativo)',estudo.populacao,'adotadaAgua');
-  p.append(el('p', 'O consumo é calculado pelas parcelas e complementos. A população registrada acima não altera esses cálculos.', 'ajuda'));
   numerico(p,'População resíduos a transferir (pessoas, opcional)',estudo.populacao,'adotadaResiduos');
+  p.append(el('p', 'O consumo é calculado pelas parcelas e complementos. A população de água registrada acima não altera esses cálculos.', 'ajuda'));
   const c=$('campos-consumo');
   c.replaceChildren();
   const co=estudo.consumo.complementos;
@@ -373,6 +375,8 @@ function renderTanques() {
     let lista=estudo.reservatorios.adotados[id];
     lista=Array.isArray(lista)?lista:lista?[lista]:[];
     for(const a of lista) {
+      const foto=el('div',undefined,'tanque-visual');
+      foto.append(criarFiguraTanque(a.marca,a.tamanhoL));
       const linha=el('div',undefined,'grade-campos');
       campo(linha,'Marca',escolha(a.marca,[...Object.keys(catalogoTanques),'Personalizado'].map(m=>[m,m]),v=> {
         a.marca=v;
@@ -381,7 +385,10 @@ function renderTanques() {
         renderTanques();
       },`Marca ${titulo}`));
       if(a.marca==='Personalizado')numerico(linha,'Volume nominal (L)',a,'tamanhoL');
-      else campo(linha,'Volume de catálogo (L)',escolha(a.tamanhoL,[['','Escolher…'],...(catalogoTanques[a.marca]??[]).map(v=>[v,`${v} L`])],v=>a.tamanhoL=v?Number(v):null,`Volume ${titulo}`));
+      else campo(linha,'Volume de catálogo (L)',escolha(a.tamanhoL,[['','Escolher…'],...(catalogoTanques[a.marca]??[]).map(v=>[v,`${v} L`])],v=> {
+        a.tamanhoL=v?Number(v):null;
+        foto.replaceChildren(criarFiguraTanque(a.marca,a.tamanhoL));
+      },`Volume ${titulo}`));
       numerico(linha,'Quantidade',a,'quantidade');
       numerico(linha,'Volume útil por tanque (L, opcional)',a,'utilL');
       linha.append(botao('Remover tanque',()=> {
@@ -389,7 +396,9 @@ function renderTanques() {
         invalidar();
         renderTanques();
       }));
-      host.append(linha);
+      const ficha=el('div',undefined,'tanque-adotado');
+      ficha.append(foto,linha);
+      host.append(ficha);
     }
     grade.append(botao(`Adicionar tanque ${titulo.toLowerCase()}`,()=> {
       lista.push({
@@ -558,10 +567,25 @@ export function limparImpressaoRelatorio() {
   return true;
 }
 
+function adicionarParcela(criterio='multifam',descricao='Nova parcela') {
+  estudo.populacao.parcelas.push({
+    id:`manual-${Date.now()}-${estudo.populacao.parcelas.length}`,descricao,criterio,quantidade:null,repeticoes:1,origemIds:[]
+  });
+  invalidar();
+  renderParcelas();
+}
+
 export function iniciar() {
   if(iniciado)return;
   iniciado=true;
   render();
+  renderizarCriterios($('criterios-consumo'),id=> {
+    const regra=ocupacoes.find(r=>r.id===id);
+    if(!regra)return;
+    adicionarParcela(id,regra.label);
+    mensagem(`Critério ${regra.label} adicionado à população. Preencha quantidade e repetições da nova parcela.`);
+    $('populacao').scrollIntoView?.({block:'start'});
+  });
   tema(escuro);
   globalThis.prepararImpressaoRelatorio=prepararImpressaoRelatorio;
   globalThis.limparImpressaoRelatorio=limparImpressaoRelatorio;
@@ -581,13 +605,7 @@ export function iniciar() {
       operacao('coletar', {
         selecoes:[...selecoes.values()],aba:'origem'
       });
-    }, 'btn-aplicar-previa':()=>aplicarPreviaAtual($('substituir-correcoes').checked),'btn-consolidar':consolidar,'btn-calcular':recalcular, 'btn-parcela':()=> {
-      estudo.populacao.parcelas.push({
-        id:`manual-${Date.now()}-${estudo.populacao.parcelas.length}`,descricao:'Nova parcela',criterio:'multifam',quantidade:null,repeticoes:1,origemIds:[]
-      });
-      invalidar();
-      renderParcelas();
-    }, 'btn-aplicar-consumo':()=> {
+    }, 'btn-aplicar-previa':()=>aplicarPreviaAtual($('substituir-correcoes').checked),'btn-consolidar':consolidar,'btn-calcular':recalcular, 'btn-parcela':()=>adicionarParcela(), 'btn-aplicar-consumo':()=> {
       const r=calcularEstudo(estudo);
       if(!Number.isFinite(r.consumo.estimadoLdia)) {
         mensagem('Complete as parcelas de consumo antes de aplicar o estimado.');

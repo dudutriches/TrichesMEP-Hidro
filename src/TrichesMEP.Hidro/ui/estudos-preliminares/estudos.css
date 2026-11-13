@@ -86,12 +86,13 @@
   .secao > .ajuda { margin: 0 0 20px; max-width: 90ch; }
   .secao > .grade-campos + .ajuda { margin: 18px 0 0; }
   .etiqueta { color: var(--texto-secundario); font-size: 12px; }
-  .grade-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 18px 20px; align-items: end; }
+  .grade-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr)); gap: 12px 14px; align-items: end; }
   .grade-campos > .ajuda { grid-column: 1 / -1; margin: 0; }
   .grade-campos > .botao { justify-self: start; }
-  .entrada { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+  #campos-populacao { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .entrada { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
   .entrada > span { color: var(--texto-secundario); font-size: 13px; font-weight: 600; }
-  .entrada input, .entrada select, .entrada textarea, td input, td select { width: 100%; min-width: 0; min-height: 42px; padding: 10px 12px; background: var(--campo); border: 1px solid var(--campo-borda); border-radius: 8px; color: var(--texto); font: 650 15px/1.4 var(--fonte); font-variant-numeric: tabular-nums; }
+  .entrada input, .entrada select, .entrada textarea, td input, td select { width: 100%; min-width: 0; min-height: 38px; padding: 8px 10px; background: var(--campo); border: 1px solid var(--campo-borda); border-radius: 8px; color: var(--texto); font: 650 15px/1.4 var(--fonte); font-variant-numeric: tabular-nums; }
   .entrada select, td select { cursor: pointer; }
   .entrada textarea { min-height: 70px; resize: vertical; }
   input[aria-invalid="true"] { border-color: var(--erro); background: var(--erro-suave); }
@@ -131,6 +132,29 @@
   .situacao.ok { color: var(--verde); }
   details { margin-top: 18px; border-top: 1px solid var(--borda); }
   summary { cursor: pointer; color: var(--texto-secundario); padding: 14px 0; font-weight: 600; }
+  .identificacao-retratil { margin-top: 0; }
+  .identificacao-retratil:not([open]) { padding-bottom: 0; }
+  .identificacao-retratil > summary.titulo-secao { margin-bottom: 0; border-bottom: 0; border-radius: 13px; list-style: none; color: var(--texto); }
+  .identificacao-retratil > summary::-webkit-details-marker { display: none; }
+  .identificacao-retratil > summary::after { content: ''; width: 8px; height: 8px; border: solid var(--azul); border-width: 0 2px 2px 0; transform: rotate(45deg); margin-left: auto; flex: none; }
+  .identificacao-retratil[open] > summary.titulo-secao { margin-bottom: 16px; border-bottom: 1px solid var(--borda); border-radius: 13px 13px 0 0; }
+  .identificacao-retratil[open] > summary::after { transform: rotate(225deg); }
+  .consulta-criterios { margin: 0 0 20px; padding: 0 14px; border: 1px solid var(--borda); border-radius: 9px; background: var(--campo); }
+  .consulta-criterios > summary { color: var(--azul); }
+  .consulta-criterios .tabela-rolagem { max-height: 360px; background: var(--cartao); }
+  .consulta-criterios th { position: sticky; top: 0; z-index: 1; }
+  .consulta-criterios td { min-width: 115px; }
+  .consulta-criterios td:first-child { min-width: 180px; }
+  .consulta-criterios td small { min-width: 0; }
+  .consulta-criterios .botao { white-space: nowrap; }
+  .tanque-adotado { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 18px; align-items: start; padding: 14px 0; border-bottom: 1px solid var(--borda); }
+  .tanque-adotado .grade-campos { margin: 0; }
+  .tanque-adotado figure { margin: 0; }
+  .tanque-adotado img { display: block; width: 160px; height: 128px; object-fit: contain; border-radius: 8px; background: #fff; }
+  .tanque-adotado figcaption { margin-top: 8px; color: var(--texto-secundario); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+  .tanque-adotado figcaption a { color: var(--azul); }
+  .tanque-foto-nota { display: block; margin-top: 4px; color: var(--texto-secundario); font-size: 11px; line-height: 1.4; }
+  .tanque-adotado .sem-imagem { color: var(--texto-secundario); font-size: 12px; padding: 12px; border: 1px dashed var(--borda); border-radius: 8px; }
   .memorias { font-size: 13px; color: var(--texto-secundario); white-space: pre-wrap; line-height: 1.7; overflow-wrap: anywhere; }
   button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--azul); outline-offset: 3px; }
   #residuos { --acento-secao: var(--verde); }
@@ -167,7 +191,8 @@
   .cabecalho .acoes { gap: 8px; }
   .secao { padding: 18px; }
   .titulo-secao { margin: -18px -18px 18px; padding: 16px 18px; }
-  .grade-campos { grid-template-columns: 1fr; }
+  .grade-campos, #campos-populacao { grid-template-columns: 1fr; }
+  .tanque-adotado { grid-template-columns: 1fr; gap: 12px; }
   h2 { font-size: 20px; }
   h2 span { width: 32px; height: 32px; font-size: 15px; }
 }
