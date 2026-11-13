@@ -21,7 +21,7 @@
 - [x] Isolar loader, faixa, instalador, dados, logs e identificadores.
 - [x] Compilar Release e executar testes Core, Loader, UI e instalação em diretório temporário.
 - [x] Revisar independência, arquivos publicados, compatibilidade dos estudos e ausência de módulos das outras disciplinas.
-- [ ] Criar repositório privado, publicar `main` (Estudos e diagnóstico) e `feat/tracar-ramal` (protótipo), preparar checkout permanente e pacote de desenvolvimento.
+- [x] Criar repositório privado, publicar `main` (Estudos e diagnóstico) e `feat/tracar-ramal` (protótipo), preparar checkout permanente e pacote de desenvolvimento.
 
 ## Reversão
 
