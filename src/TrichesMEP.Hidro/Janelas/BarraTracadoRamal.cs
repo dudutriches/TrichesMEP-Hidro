@@ -77,5 +77,18 @@ namespace TrichesMEP.Hidro.Janelas
             _confirmar.IsEnabled = _continuar.IsEnabled = !ocupada && estado.PodeConfirmar;
         }
         internal void Fechar() { _fechando = true; Close(); }
+
+        /// <summary>Canto inferior esquerdo da vista, em pixels físicos: CenterOwner erra sob escala de tela e cobria o traçado.</summary>
+        internal void Posicionar(AreaViewportRamal vista)
+        {
+            if (!GetWindowRect(Handle, out AreaViewportRamal janela)) return;
+            SetWindowPos(Handle, IntPtr.Zero, vista.Esquerda + 12, vista.Base - (janela.Base - janela.Topo) - 12,
+                0, 0, 0x0015); // sem redimensionar, reordenar ou ativar
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool GetWindowRect(IntPtr janela, out AreaViewportRamal area);
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool SetWindowPos(IntPtr janela, IntPtr depois, int x, int y, int largura, int altura, uint opcoes);
     }
 }

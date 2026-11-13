@@ -63,9 +63,10 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 sessao.DefinirOrigem(tuboId, conectorId);
                 sessao._previa = new PreviaRamal(sessao._ui);
                 sessao._barra = new BarraTracadoRamal(app.MainWindowHandle, sessao.PedirPelaBarra);
-                sessao.AtualizarBarra(); sessao._barra.Show();
+                AreaViewportRamal area = sessao.Area();
+                sessao.AtualizarBarra(); sessao._barra.Show(); sessao._barra.Posicionar(area);
                 sessao._entrada = new EntradaViewportRamal(app.MainWindowHandle, sessao._barra.Handle,
-                    sessao.Area(), sessao.PedirPelaVista);
+                    area, sessao.PedirPelaVista);
                 sessao._inscrita = true;
                 app.Idling += sessao.EmIdle;
                 app.ViewActivated += sessao.VistaAtivada;
