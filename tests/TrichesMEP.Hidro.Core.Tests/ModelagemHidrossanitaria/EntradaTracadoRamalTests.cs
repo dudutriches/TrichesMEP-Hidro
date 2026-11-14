@@ -223,7 +223,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             // teclado ou de mouse depois do prazo.
             VarrerEntradaQueNaoFechaAEspera(entrada, true, 1040); // o mouse treme ou uma tecla vem com o botão seguro
             Assert.True(entrada.Escoar(0x202, 0, false, t => false, 1080).Consumir);
-            Assert.True(entrada.Escoando, "a espera fechou antes da soltura do botão");
+            Assert.True(entrada.Escoando, "a espera fechou com o botão seguro ou na soltura dele");
             VarrerEntradaQueNaoFechaAEspera(entrada, false, 1120);
             Assert.True(entrada.Escoar(0x203, 0, false, t => true, 1150).Consumir);
             Assert.True(entrada.Escoar(0x202, 0, false, t => false, 1250).Consumir);
@@ -286,29 +286,54 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             Assert.False(entrada.Escoando);
         }
 
-        // Manda o movimento, as rodas e cada tecla em pressão e soltura, comum e de sistema, com e sem o bit 30, com e
-        // sem a própria tecla pressionada, sob cada combinação de Shift, Ctrl, Alt e Windows. A varredura inclui
-        // combinações que o hook não entrega, como a soltura sem o bit 30; nenhuma é consumida nem fecha a espera.
+        // Manda o movimento, as rodas, a soltura dos outros botões e cada tecla em pressão e soltura, comum e de sistema,
+        // com e sem o bit 30, com e sem a própria tecla pressionada. Repete isso sob cada combinação das oito teclas
+        // físicas de Shift, Ctrl, Alt e Windows, pressionadas antes e soltas depois, e com outro botão do mouse seguro.
+        // O estado segue o GetKeyState: com uma tecla física segura, o código do lado e o genérico aparecem juntos. A
+        // varredura inclui combinações que a entrada física não produz, como a soltura sem o bit 30, mas que uma
+        // mensagem postada pode trazer; nenhuma é consumida nem fecha a espera.
         private static void VarrerEntradaQueNaoFechaAEspera(EntradaTracadoRamal entrada, bool botaoSeguro, uint tempo)
         {
-            int[] modificadores = { 16, 17, 18, 0x5B, 0x5C };
-            for (int conjunto = 0; conjunto < 1 << modificadores.Length; conjunto++)
-            {
-                var pressionadas = new bool[256];
-                pressionadas[1] = botaoSeguro;
-                for (int i = 0; i < modificadores.Length; i++) pressionadas[modificadores[i]] = (conjunto >> i & 1) != 0;
-                Predicate<int> estado = t => pressionadas[t];
-                foreach (uint mouse in new uint[] { 0x200, 0x20A, 0x20E })
-                    ConferirQueNaoFechaAEspera(entrada, mouse, 0, false, estado, tempo);
-                for (int k = 3; k <= 254; k++)
+            int[] fisicas = { 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0x5B, 0x5C };
+            int[][] outrosBotoes = { new int[0], new[] { 2 }, new[] { 4 }, new[] { 5 }, new[] { 6 }, new[] { 2, 4, 5, 6 } };
+            for (int conjunto = 0; conjunto < 1 << fisicas.Length; conjunto++)
+                foreach (int[] botoes in outrosBotoes)
                 {
-                    if (k >= 4 && k <= 6) continue; // VK 4 a 6 são botões do mouse
-                    foreach (uint mensagem in new uint[] { 0x100, 0x101, 0x104, 0x105 })
-                        foreach (bool repetida in new[] { false, true })
-                            foreach (bool propria in new[] { false, true })
-                                ConferirQueNaoFechaAEspera(entrada, mensagem, k, repetida, t => propria && t == k || estado(t), tempo);
+                    var pressionadas = new bool[256];
+                    pressionadas[1] = botaoSeguro;
+                    foreach (int botao in botoes) pressionadas[botao] = true;
+                    Predicate<int> estado = t => pressionadas[t];
+                    for (int i = 0; i < fisicas.Length; i++)
+                        if ((conjunto >> i & 1) != 0) MudarTeclaFisica(entrada, pressionadas, fisicas[i], true, tempo);
+                    foreach (uint mouse in new uint[] { 0x200, 0x20A, 0x20E, 0x205, 0x208, 0x20C })
+                        ConferirQueNaoFechaAEspera(entrada, mouse, 0, false, estado, tempo);
+                    for (int k = 3; k <= 254; k++)
+                    {
+                        if (k >= 4 && k <= 6) continue; // VK 4 a 6 são botões do mouse
+                        bool segura = pressionadas[k];
+                        foreach (uint mensagem in new uint[] { 0x100, 0x101, 0x104, 0x105 })
+                            foreach (bool repetida in new[] { false, true })
+                                foreach (bool propria in new[] { false, true })
+                                {
+                                    pressionadas[k] = segura || propria;
+                                    ConferirQueNaoFechaAEspera(entrada, mensagem, k, repetida, estado, tempo);
+                                }
+                        pressionadas[k] = segura;
+                    }
+                    for (int i = fisicas.Length - 1; i >= 0; i--)
+                        if ((conjunto >> i & 1) != 0) MudarTeclaFisica(entrada, pressionadas, fisicas[i], false, tempo);
                 }
-            }
+        }
+
+        // Pressiona ou solta uma tecla física de Shift, Ctrl, Alt ou Windows: a mensagem traz o código genérico, e o
+        // estado mostra o do lado e o genérico juntos.
+        private static void MudarTeclaFisica(EntradaTracadoRamal entrada, bool[] pressionadas, int fisica, bool pressao, uint tempo)
+        {
+            pressionadas[fisica] = pressao;
+            for (int g = 0; g < 3; g++) pressionadas[16 + g] = pressionadas[0xA0 + 2 * g] || pressionadas[0xA1 + 2 * g];
+            int tecla = fisica >= 0xA0 && fisica <= 0xA5 ? 16 + (fisica - 0xA0) / 2 : fisica;
+            uint mensagem = (tecla == 18 ? 0x104u : 0x100u) + (pressao ? 0u : 1u);
+            ConferirQueNaoFechaAEspera(entrada, mensagem, tecla, !pressao, t => pressionadas[t], tempo);
         }
 
         private static void ConferirQueNaoFechaAEspera(EntradaTracadoRamal entrada, uint mensagem, int tecla, bool repetida, Predicate<int> estado, uint tempo)
