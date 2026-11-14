@@ -224,6 +224,8 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             Assert.False(entrada.Escoar(0x105, 18, false, t => false, 1145).Consumir);
             Assert.False(entrada.Escoar(0x100, 27, false, t => true, 1146).Consumir); // Esc também: o teclado não desfaz o duplo do Windows
             Assert.False(entrada.Escoar(0x101, 27, false, t => false, 1147).Consumir);
+            Assert.False(entrada.Escoar(0x100, 65, false, t => true, 1148).Consumir); // letra de atalho também
+            Assert.False(entrada.Escoar(0x101, 65, false, t => false, 1149).Consumir);
             Assert.True(entrada.Escoando);
             Assert.True(entrada.Escoar(0x203, 0, false, t => true, 1150).Consumir);
             Assert.True(entrada.Escoar(0x202, 0, false, t => false, 1250).Consumir);
