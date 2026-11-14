@@ -4,8 +4,8 @@
   "status": "cenarios_nativos_executados_aprovados_com_limites_residuais",
   "product": {
     "branch": "feat/tracado-robustez",
-    "package": "0.2.0_20261113_r36",
-    "assemblyVersion": "0.2.0.2546",
+    "package": "0.2.0_20261113_r37",
+    "assemblyVersion": "0.2.0.2547",
     "revit": "2023"
   },
   "offline": {
@@ -614,10 +614,10 @@
     },
     {
       "id": "dialogo-nativo-durante-a-sessao",
-      "pacote": "r27, r32, r35 e r36",
+      "pacote": "r27, r32 e r35 a r37",
       "resultado": "aprovado",
       "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
-      "resumo": "O lembrete nativo de salvamento abriu durante a sessão, quatro vezes. Foi cancelado sem salvar; a sessão continuou.",
+      "resumo": "O lembrete nativo de salvamento abriu durante a sessão, cinco vezes. Foi cancelado sem salvar; a sessão continuou.",
       "recibos": [
         {
           "arquivo": "r27-60-iniciar.json",
@@ -662,6 +662,10 @@
         {
           "arquivo": "r36-17-cancelar-lembrete.entrada.txt",
           "sha256": "f3db84fd201c697cd4c9bad74c30db4c8cc6ca1f79bcac0d3796f4a07934e66e"
+        },
+        {
+          "arquivo": "r37-07-cancelar-lembrete.entrada.txt",
+          "sha256": "e5fe52ca338aca5f700ad132ade0f62907312de9df17ba0f8ecd05428e02c2b3"
         }
       ]
     },
@@ -2657,14 +2661,197 @@
           "sha256": "eeb8f92113a342a869f7a643926716cc28dfc5b3ae53cbbb35734f34a5c4263a"
         }
       ]
+    },
+    {
+      "id": "declividade-primeiro-enter",
+      "pacote": "r37",
+      "resultado": "defeito demonstrado na r36 e corrigido",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
+      "resumo": "Segunda abertura da janela de declividade na mesma sessão do Revit. Na r36 o primeiro Enter era ignorado e a janela ficava aberta. Na r37 um Enter abre a sessão. Com \"0.5\" e a tecla 5 ainda presa quando o Enter desce, o Enter mantido mostra o aviso e não o confirma; um segundo Enter abre a sessão a 0,5%.",
+      "recibos": [
+        {
+          "arquivo": "r37-02-r36-faixa-e-tubo.entrada.txt",
+          "sha256": "a0a53752926a72f796c12ff045aa4bceffc23ea306e46153daf4665d1afae10e"
+        },
+        {
+          "arquivo": "r37-03-r36-primeiro-enter.entrada.txt",
+          "sha256": "bc0fe10b818c04253c5b8acb6c72f8173b82fa8788053effe7f9e159f0f9caa8"
+        },
+        {
+          "arquivo": "r37-04-r36-segundo-enter-entrada.entrada.txt",
+          "sha256": "726c381e2963ae517b99c11e818233c42235b55cd01df5c5893f3d8219fc4b29"
+        },
+        {
+          "arquivo": "r37-08-r36-sessao-aberta-estado.json",
+          "sha256": "5b600eb175b04a25eb923aa3cb477d375a37801f36deee112361d7a7965f8fe0"
+        },
+        {
+          "arquivo": "r37-14-faixa-e-tubo.entrada.txt",
+          "sha256": "c92e77a1e7453f48d1f9a1ee50ee536fef1824b48181b97bd5a789da335b00e2"
+        },
+        {
+          "arquivo": "r37-15-primeiro-enter.entrada.txt",
+          "sha256": "f4bbe44714668c2cf5e1a233b01ee0009cbed74db234bd8241d69c53af537d30"
+        },
+        {
+          "arquivo": "r37-16-sessao-aberta-estado.json",
+          "sha256": "a97399b1824415ca137cafd2af12886b5a306579a360db7d325cd1982d91c75a"
+        },
+        {
+          "arquivo": "r37-23-esc.json",
+          "sha256": "0fbcef483024f159a6e675ca4a97db0314db18f1084d08a3ed1eb6fc247044e4"
+        },
+        {
+          "arquivo": "r37-24-apos-esc-estado.json",
+          "sha256": "47da5c832c499441fee2856a2f0ed12437677fac83d8e164bb22cac485d7ada8"
+        },
+        {
+          "arquivo": "r37-25-faixa-e-tubo.entrada.txt",
+          "sha256": "60ee68b71d0121e249a45ddac74e6edc5f0d448ae3aef78aa2e36094af93b235"
+        },
+        {
+          "arquivo": "r37-26-enter-mantido-com-5-preso.entrada.txt",
+          "sha256": "a366722f619f72261a054c6b8892d72901d3bc983308888367b0fe37a83b72f7"
+        },
+        {
+          "arquivo": "r37-27-segunda-confirmacao.entrada.txt",
+          "sha256": "16500a5d1a2895630f58929fd1410b48b12ed9e3387a809fc55b0e942f169188"
+        },
+        {
+          "arquivo": "r37-28-sessao-0-5-entrada.entrada.txt",
+          "sha256": "c54dde89ad7a2dd2f6dc46703f7711c017e56802fb1a7edec137935d0c0b558b"
+        },
+        {
+          "arquivo": "r37-28-sessao-0-5-estado.json",
+          "sha256": "982f8b56b041aff07fd9b1872f267430e963c7f3418816002ac226588cccf579"
+        },
+        {
+          "arquivo": "r37-29-fixar-livre.json",
+          "sha256": "35ed2ad3a4cdf11f820e3210c4fbb6f3f9a82a16553a218ab9cc38e80a63a348"
+        },
+        {
+          "arquivo": "r37-30-declividade-na-barra-estado.json",
+          "sha256": "6eac0da79332a45bfc0e24a85066eb52c97f1b01e293b3825297f7d2f0dffc78"
+        },
+        {
+          "arquivo": "r37-31-esc.json",
+          "sha256": "654cdda2a2f527ec75e5f0e307389d57b61ca2c26657ef535ccb53e3a3a3bf12"
+        },
+        {
+          "arquivo": "r37-32-apos-esc-estado.json",
+          "sha256": "250aa3863e5c52fdc4fc6d7d6eb357f9a5288ae7857ae8daaf46b884f97eb9a2"
+        }
+      ]
+    },
+    {
+      "id": "barra-com-seis-linhas-acompanha",
+      "pacote": "r37",
+      "resultado": "defeito demonstrado na r36 e corrigido",
+      "prova": "pedido pela ponte (mesmos métodos da sessão), sem entrada real; posição da janela pelo Windows",
+      "resumo": "Destino fixado em ponta plana com o aviso de inclinação (seis linhas na barra). Na r36 a barra crescia para baixo, passava da vista e ficava para trás quando a janela do Revit mudava. Na r37 ela cresce para cima (base em 1964, vista até 1975), acompanha a vista estreitada e volta ao canto ao devolver a janela; com o resultado no rodapé e seis linhas a base continua no lugar.",
+      "recibos": [
+        {
+          "arquivo": "r37-09-r36-fixar-ponta-plana.json",
+          "sha256": "f41d67363d49454cd3952a4469b5fe3123916e68437322afea81b18cd974ddbd"
+        },
+        {
+          "arquivo": "r37-10-r36-seis-linhas-estado.json",
+          "sha256": "00b8c5f883e73cb60e27942eee1af77a335523be3d8419db6f97b51cd6d7d1a5"
+        },
+        {
+          "arquivo": "r37-11-r36-estreita-seis-linhas-estado.json",
+          "sha256": "6efdc15c8f41d5db683c45cfddbfcde6d5179e583b42c5ae5ac053babf76c532"
+        },
+        {
+          "arquivo": "r37-12-r36-cancelar-estado.json",
+          "sha256": "eb7fc99025938a85742bae1b1fb73649badc69734e05867d77bab5070f96be04"
+        },
+        {
+          "arquivo": "r37-12-r36-cancelar-pedido.json",
+          "sha256": "cb00fe729b674244b36f170e6a97796a5dc1f77bb13e4b8564b1d11b93d577ca"
+        },
+        {
+          "arquivo": "r37-17-fixar-ponta-plana.json",
+          "sha256": "314ad447ef21524a1802bf84fba056b4f8fb343e99c021e983b6243a95df50fb"
+        },
+        {
+          "arquivo": "r37-18-seis-linhas-estado.json",
+          "sha256": "1ca149eea79fb57d4515eab1b32749ecfcd9ef8880f8081ce2da3a5ca616de3c"
+        },
+        {
+          "arquivo": "r37-19-estreita-seis-linhas-estado.json",
+          "sha256": "4e27d9106669ec701e8a26a0c9604c0b5cca1ec3a2ffa2e113964541e421a9eb"
+        },
+        {
+          "arquivo": "r37-33-iniciar.json",
+          "sha256": "52b37661d8e2cdf9a738d8a6719692998c9eb4f06179b739fdd9eeecfc2c3a7b"
+        },
+        {
+          "arquivo": "r37-34-fixar-livre.json",
+          "sha256": "ae81265e0e047b0a23836473760ffbc8d1e97d963bfee5a6bcb913e878eb9828"
+        },
+        {
+          "arquivo": "r37-35-continuar-estado.json",
+          "sha256": "6dab1070a117abeaf7d2d75f481112e113e639f11a4249c559fc98854ffacd02"
+        },
+        {
+          "arquivo": "r37-35-continuar-pedido.json",
+          "sha256": "5fe0a34993aebd0f81a5bb93dd18ee7d6949b5c9488bf19f8e1c88a22a61784a"
+        },
+        {
+          "arquivo": "r37-36-fixar-ponta-plana.json",
+          "sha256": "818a0d597e5ea6861059d8d66e74eda4e347a92bdcc8b7bd4f3c75792b38fdb1"
+        },
+        {
+          "arquivo": "r37-37-confirmar-estado.json",
+          "sha256": "adb81d74e28bfd1f35bcde4f5e51f19af179ecbdb718bc021f7a96f7fb2096ff"
+        },
+        {
+          "arquivo": "r37-37-confirmar-pedido.json",
+          "sha256": "90733487da8f663c53ac9f2c22ec93aba87ea7de9f0a7e683d4330ea6a9e6310"
+        },
+        {
+          "arquivo": "r37-38-depois-estado.json",
+          "sha256": "dc19ff7409b16d1de9a328c76cd871b915ca4c59c631e73e53ed0db35715005c"
+        }
+      ]
+    },
+    {
+      "id": "cartao-cabe-na-vista-estreita",
+      "pacote": "r37",
+      "resultado": "aprovado",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte; posição da janela pelo Windows",
+      "resumo": "Vista de 489 px: o cartão quebra em três linhas, ocupa 487 px e fica inteiro dentro da vista, com o cursor no meio e junto da borda direita.",
+      "recibos": [
+        {
+          "arquivo": "r37-20-ajustar.json",
+          "sha256": "d3b54758fb09284a68d3a68357e57eb981f654c86e3300f4adefc2b93741dcfa"
+        },
+        {
+          "arquivo": "r37-21-cartao-vista-estreita-entrada.entrada.txt",
+          "sha256": "e753c15edae70010dde1f4d0b77885245543120a441f62667a52b35026c1a952"
+        },
+        {
+          "arquivo": "r37-21-cartao-vista-estreita-estado.json",
+          "sha256": "3696daf1a6178c64779f349a9c6caee4e906df3eff47b255f04ab1e34ae4f6d7"
+        },
+        {
+          "arquivo": "r37-22-cartao-perto-da-borda-direita-entrada.entrada.txt",
+          "sha256": "a81d7b85317ee681280581daaa3d9beb44d02c1c092d1b8d38e901d9ead8368d"
+        },
+        {
+          "arquivo": "r37-22-cartao-perto-da-borda-direita-estado.json",
+          "sha256": "6a7387dea1171ba07d561b221ff7d8f1aafaa46053c5dfedd2a29ceb25500bb3"
+        }
+      ]
     }
   ],
   "estadoFinal": {
     "documentosAbertos": 1,
     "qaModificadaENaoSalva": true,
     "arquivoQaEmDiscoInalterado": true,
-    "elementos": 22409,
-    "tubos": 568,
+    "elementos": 22421,
+    "tubos": 571,
     "sessaoAtiva": false,
     "hookAtivo": false,
     "previaRegistrada": false
@@ -2674,7 +2861,7 @@
     "Limite exato da luva entre 0,80° e 0,92°; medido só com o tipo Standard e DN 100.",
     "Coincidência milimétrica entre o contorno da curva na prévia e a peça criada não foi medida; a comparação foi visual.",
     "Captura só de ponta livre de tubo reto. Aparelhos, junção em tubo, reduções e ventilação continuam fora.",
-    "Troca de lado do cartão: vista só junto do topo; a borda direita da planta fica sob uma janela de outro aplicativo nesta máquina.",
+    "Troca de lado do cartão em vista larga: vista só junto do topo; a borda direita da planta fica sob uma janela de outro aplicativo nesta máquina.",
     "Recusa do comando com a aba da vista destacada da janela principal: não ensaiada (só o caminho com a vista encaixada).",
     "Teto de 400 traços por trecho e dica do botão Alternar: só por leitura do código.",
     "Painel web de outro add-in com o foco (classe Chrome_): não ensaiado; o ensaio da caixa de texto usou o campo de busca do Revit.",
