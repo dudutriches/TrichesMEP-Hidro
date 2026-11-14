@@ -289,14 +289,16 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         // Manda o movimento, as rodas, a soltura dos outros botões e cada tecla em pressão e soltura, comum e de sistema,
         // com e sem o bit 30, com e sem a própria tecla pressionada. Repete isso sob cada combinação das teclas físicas
         // de Shift, Ctrl, Alt e Windows, pressionadas antes, na ordem da lista e na inversa, e soltas depois, da última
-        // para a primeira, e com outro botão do mouse seguro. A combinação não junta as duas teclas de Shift, de Ctrl ou
-        // de Alt: com as duas seguras, a segunda pressão chega com o bit 30, porque o código genérico já estava seguro, e
-        // no Shift o Windows não entrega a primeira soltura; o laço de teclas já manda essas formas. As teclas seguras
-        // vêm por último no laço, com as solturas antes das pressões: quem segue o modificador pela mensagem o vê seguro
-        // durante as outras teclas e de novo até a soltura física. O estado segue o GetKeyState: com Shift, Ctrl ou Alt
-        // seguro, o código do lado e o genérico aparecem juntos; o Windows não tem código genérico. A varredura inclui
-        // combinações que a entrada física não produz, como a soltura sem o bit 30, mas que uma mensagem postada pode
-        // trazer; nenhuma é consumida nem fecha a espera.
+        // para a primeira, e com outro botão do mouse seguro. Antes de soltá-las, sem a tecla Windows, que o sistema usa
+        // nos atalhos dele, toca F1, 1 e F como num atalho: quem fecha a espera no fim do atalho, na soltura do
+        // modificador, recebe as mensagens de tecla que o Windows entrega. A combinação não junta as duas teclas de
+        // Shift, de Ctrl ou de Alt: com as duas seguras, a segunda pressão chega com o bit 30, porque o código genérico
+        // já estava seguro, e no Shift o Windows não entrega a primeira soltura; o laço de teclas já manda essas formas.
+        // As teclas seguras vêm por último no laço, com as solturas antes das pressões: quem segue o modificador pela
+        // mensagem o vê seguro durante as outras teclas e de novo até a soltura física. O estado segue o GetKeyState:
+        // com Shift, Ctrl ou Alt seguro, o código do lado e o genérico aparecem juntos; o Windows não tem código
+        // genérico. A varredura inclui combinações que a entrada física não produz, como a soltura sem o bit 30, mas
+        // que uma mensagem postada pode trazer; nenhuma é consumida nem fecha a espera.
         private static void VarrerEntradaQueNaoFechaAEspera(EntradaTracadoRamal entrada, bool botaoSeguro, uint tempo)
         {
             int[] fisicas = { 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0x5B, 0x5C };
@@ -328,16 +330,19 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
                                     }
                             pressionadas[k] = segura;
                         }
+                        if (!pressionadas[0x5B] && !pressionadas[0x5C])
+                            foreach (int atalho in new[] { 0x70, 0x31, 0x46 })
+                                foreach (bool pressao in new[] { true, false }) MudarTeclaFisica(entrada, pressionadas, atalho, pressao, tempo);
                         foreach (int fisica in Enumerable.Reverse(ordem)) MudarTeclaFisica(entrada, pressionadas, fisica, false, tempo);
                     }
             }
         }
 
-        // Pressiona ou solta uma tecla física de Shift, Ctrl, Alt ou Windows com a mensagem que o Windows entrega nas
-        // sequências da varredura. A mensagem traz o código genérico de Shift, Ctrl e Alt (o Windows vem pelo código do
-        // lado), e o estado mostra o do lado e o genérico juntos. Ela é de sistema com o Alt seguro e o Ctrl solto, já
-        // contando esta tecla, e comum nos outros casos: com o Ctrl seguro, como no AltGr, e na soltura do Alt, que na
-        // varredura sempre vem depois de outras teclas.
+        // Pressiona ou solta uma tecla física, de Shift, Ctrl, Alt, Windows ou de um atalho, com a mensagem que o Windows
+        // entrega nas sequências da varredura. A mensagem traz o código genérico de Shift, Ctrl e Alt (o Windows vem pelo
+        // código do lado), e o estado mostra o do lado e o genérico juntos. Ela é de sistema com o Alt seguro e o Ctrl
+        // solto, já contando esta tecla, e comum nos outros casos: com o Ctrl seguro, como no AltGr, e na soltura do
+        // Alt, que na varredura sempre vem depois de outras teclas.
         private static void MudarTeclaFisica(EntradaTracadoRamal entrada, bool[] pressionadas, int fisica, bool pressao, uint tempo)
         {
             pressionadas[fisica] = pressao;
