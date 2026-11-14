@@ -236,20 +236,22 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             _captura = capturar ? CapturaRamal.NoCursor(_pontas, p.X, p.Y, raio, q => CapturaRamal.Avaliar(EmMm(_origem),
                 _eixo.X, _eixo.Y, _sistemaId, _dnMm, _declividade, _minimoMm, q)) : null;
             PontaLivreRamal ponta = _captura?.Ponta;
-            var alternativas = _captura?.Alternativas ?? TracadoRamal.CalcularAlternativas(EmMm(_origem), _eixo.X, _eixo.Y,
+            var todas = _captura?.Alternativas ?? TracadoRamal.CalcularAlternativas(EmMm(_origem), _eixo.X, _eixo.Y,
                 p.X, p.Y, _dnMm, _declividade, _minimoMm);
             // Ensaio reprovado: confirmar uma rota com curva falharia pelo mesmo motivo. Só a reta fica, com o aviso a sessão inteira.
-            if (_avisoEnsaio != null) alternativas = alternativas.Where(a => a.Rota.PontosMm.Count == 2).ToArray();
+            IReadOnlyList<AlternativaRamal> alternativas = _avisoEnsaio == null ? todas
+                : todas.Where(a => a.Rota.PontosMm.Count == 2).ToArray();
             _estado.AtualizarDestino(ponta?.PosicaoMm ?? p, alternativas); _erro = _captura?.Aviso ?? _avisoEnsaio;
-            DesenharAtual();
+            DesenharAtual(alternativas.Count < todas.Count);
         }
-        private void DesenharAtual()
+        /// <param name="curvasRetiradas">O ensaio reprovado tirou rotas deste destino; sem isso vale o motivo geométrico.</param>
+        private void DesenharAtual(bool curvasRetiradas = false)
         {
             if (_estado.Atual == null)
             {
                 _previa.Ocultar();
                 Ponto destino = _estado.Destino ?? EmMm(_origem);
-                _erro = _captura?.Recusa ?? (_avisoEnsaio != null ? _avisoEnsaio + " Só o ramal reto fica disponível."
+                _erro = _captura?.Recusa ?? (curvasRetiradas ? _avisoEnsaio + " Só o ramal reto fica disponível."
                     : TracadoRamal.MotivoSemRota(EmMm(_origem), _eixo.X, _eixo.Y, destino.X, destino.Y, _minimoMm));
             }
             else

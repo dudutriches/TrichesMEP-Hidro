@@ -44,6 +44,8 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             // Sem outra ponta que sirva, fica a recusa da mais próxima; fora do raio, nada.
             Assert.Contains("direção", CapturaRamal.NoCursor(new[] { vertical }, 2010, 0, 40, p => Avaliar(p)).Recusa);
             Assert.Null(CapturaRamal.NoCursor(new[] { coletor, vertical }, 2100, 0, 40, p => Avaliar(p)));
+            // Nenhuma serve: fica o motivo da que chegou mais longe na validação (a cota do coletor), não o do tubo vertical.
+            Assert.Contains("20 mm acima", CapturaRamal.NoCursor(new[] { Ponta(2000, 0, 960), vertical }, 2010, 0, 40, p => Avaliar(p)).Recusa);
         }
 
         [Fact]
