@@ -15,6 +15,7 @@ Os testes automáticos ficam em `tests\TrichesMEP.Hidro.Core.Tests`, `tests\Tric
 | `passo.ps1`, `ligar.ps1` | Passos compostos: entrada, pedido opcional e leitura do estado. |
 | `gerar-evidencia.py` | Gera o resumo `docs\testes\tracado-robustez-*.json` com nome e SHA-256 dos recibos. |
 | `Local.ps1`, `local.exemplo.json` | Leitura da configuração da máquina e o modelo dela. |
+| `testar-offline.ps1` | Confere os scripts sem pedido à Ponte e sem evento de mouse ou teclado: Ponte e entrada falsas numa pasta temporária. Sai com o número de falhas. Os casos que pedem o PID do Revit são pulados se não houver um único Revit aberto. |
 
 Ficam fora do git, na pasta `.local\ensaios-revit` do clone principal (o `.gitignore` ignora `.local/`):
 
@@ -43,6 +44,7 @@ Numa janela comum do PowerShell a política de execução pode recusar os script
 & .\ponte.ps1 -Pedido '{"modo":"estado"}' -Recibo 'nome-do-recibo'
 & .\passo.ps1 -Recibo 'prefixo' -Passos 'frente; move 1500 900; clique; espera 600'
 & .\compilar.ps1 -Revisao R19
+& .\testar-offline.ps1
 python gerar-evidencia.py ..\..\docs\testes\tracado-robustez-<pacote>-<data>.json
 ```
 
