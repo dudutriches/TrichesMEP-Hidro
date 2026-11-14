@@ -9,13 +9,23 @@ param(
 # Ensaio completo de ligacao: inicia na origem, aproxima o cursor da ponta alvo, clica, confirma com Enter e confere a rede.
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
-$antes = ((& .\ponte.ps1 -Pedido '{"modo":"estado"}' -Recibo "$Recibo-00-antes") | ConvertFrom-Json).contagem
+. (Join-Path $PSScriptRoot 'Local.ps1')
+# Cada entrada real so sai se o passo anterior deu certo: senao o clique e o Enter iriam para o documento ativo.
+$e = (& .\ponte.ps1 -Pedido '{"modo":"estado"}' -Recibo "$Recibo-00-antes") | ConvertFrom-Json
+if (-not $e.ok) { throw "Estado falhou; nenhuma entrada enviada: $($e.erro)" }
+$antes = $e.contagem
 $j = (& .\ponte.ps1 -Pedido ('{"modo":"iniciar","tubo":' + $Tubo + ',"porta":1,"declividade":1}') -Recibo "$Recibo-01-iniciar") | ConvertFrom-Json
 "iniciar ok=$($j.ok) $(if ($j.erro) { $j.erro.Substring(0, [Math]::Min(300, $j.erro.Length)) })"
+if (-not $j.ok) { throw 'Iniciar falhou; nenhuma entrada enviada.' }
 "cursor junto da ponta alvo:"
-& .\passo.ps1 -Recibo "$Recibo-02-captura" -Processo $Processo -Passos "frente; espera 400; move $($X - 60) $($Y + 14); espera 250; move $($X - 5) $($Y + 4); espera 900"
+$s = & .\passo.ps1 -Recibo "$Recibo-02-captura" -Processo $Processo -Passos "frente; espera 400; move $($X - 60) $($Y + 14); espera 250; move $($X - 5) $($Y + 4); espera 900"
+$s
+if ($s -match 'ABORTADO') { throw 'Entrada abortada; clique e Enter nao enviados.' }
 "clique:"
-& .\passo.ps1 -Recibo "$Recibo-03-clique" -Processo $Processo -Passos "frente; clique; espera 900"
+$s = & .\passo.ps1 -Recibo "$Recibo-03-clique" -Processo $Processo -Passos "frente; clique; espera 900"
+$s
+$c = Get-Content -LiteralPath (Join-Path $Registros "recibos\$Recibo-03-clique-estado.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+if ($s -match 'ABORTADO' -or -not ($c.ok -and $c.qaAtiva -and $c.sessao.ativa -and $c.sessao.fixado)) { throw 'Clique abortado ou destino nao fixado na QA; Enter nao enviado.' }
 "Enter:"
 & .\entrada.ps1 -Passos "frente; espera 300; tecla 13; espera 2500" -Processo $Processo -Recibo "$Recibo-04-enter" | Where-Object { $_ -match 'ABORTADO' }
 $k = (& .\ponte.ps1 -Pedido ('{"modo":"estado","desdeId":' + $antes.maiorId + '}') -Recibo "$Recibo-05-depois") | ConvertFrom-Json

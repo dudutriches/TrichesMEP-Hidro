@@ -9,7 +9,7 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Local.ps1')
 # DLLs compiladas, pedido e copias QA ficam na pasta de execucao (a Ponte so executa de pastas autorizadas).
 # Recibos e logs ficam em .local, fora do git.
-if (-not $Dll) { $Dll = (Get-ChildItem -LiteralPath $Execucao -Filter 'HidroQaRobustez20261113R*.dll' | Sort-Object { [int]($_.BaseName -replace '.*R', '') } | Select-Object -Last 1).FullName }
+if (-not $Dll) { $Dll = (Get-ChildItem -LiteralPath $Execucao -Filter 'HidroQaRobustez20261113R*.dll' | Where-Object { $_.BaseName -match '^HidroQaRobustez20261113R[1-9][0-9]{0,8}$' } | Sort-Object { [int]($_.BaseName -replace '.*R', '') } | Select-Object -Last 1).FullName }
 if (-not $Dll) { throw "Nenhuma DLL do harness em $Execucao. Rode compilar.ps1." }
 $recibos = Join-Path $Registros 'recibos'
 New-Item -ItemType Directory -Force $recibos | Out-Null

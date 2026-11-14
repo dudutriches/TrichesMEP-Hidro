@@ -1,5 +1,5 @@
 param(
-    [Parameter(Mandatory = $true)][string]$Recibo,   # prefixo dos recibos deste passo
+    [Parameter(Mandatory = $true)][ValidatePattern('^[a-z0-9-]+$')][string]$Recibo,   # prefixo dos recibos deste passo
     [string]$Passos = '',                             # passos de entrada.ps1; vazio = so ler o estado
     [string]$Pedido = '',                             # pedido extra pela Ponte antes de ler o estado
     [int]$Processo = 0                                # PID do Revit; sem ele, o unico Revit aberto
@@ -7,6 +7,10 @@ param(
 # Um passo de ensaio: entrada real opcional, pedido opcional, e uma linha com o estado da sessao e da captura.
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
+. (Join-Path $PSScriptRoot 'Local.ps1')
+# Recibo repetido para antes da entrada real: senao o clique sai de novo e fica sem leitura de estado.
+$ja = @('-entrada.entrada.txt', '-pedido.json', '-estado.json' | Where-Object { Test-Path -LiteralPath (Join-Path $Registros "recibos\$Recibo$_") })
+if ($ja) { throw "Recibo ja existe: $Recibo$($ja[0])" }
 if ($Passos) { & .\entrada.ps1 -Passos $Passos -Processo $Processo -Recibo "$Recibo-entrada" | Where-Object { $_ -match 'ABORTADO' } }
 if ($Pedido) {
     $j = (& .\ponte.ps1 -Pedido $Pedido -Recibo "$Recibo-pedido") | ConvertFrom-Json

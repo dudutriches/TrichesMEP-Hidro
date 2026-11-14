@@ -13,7 +13,8 @@ using Autodesk.Revit.DB.Plumbing;
 using Autodesk.Revit.UI;
 
 // Harness de observacao do Tracar Ramal. Le pedido.json na raiz e devolve JSON.
-// Nunca salva documentos nem fecha os existentes. So o modo "editar" altera a QA propria.
+// Nunca salva documentos nem fecha os existentes. "editar" e "tipoSemCurva" alteram a QA propria; "pedir", "tecla" e
+// "faixa" podem fazer a sessao, ou o comando postado, altera-la. Os modos que agem na sessao exigem que ela seja de uma copia QA.
 // "doc":"qa2" dirige o pedido a segunda copia propria (QA2), usada para ensaiar troca e fechamento de documento.
 public static class TaskCommand
 {
@@ -32,7 +33,7 @@ public static class TaskCommand
     public static string Run(UIApplication app, string root)
     {
         var r = new Dictionary<string, object>();
-        r["ok"] = false; r["project_saved"] = false; r["qa_saved"] = false; r["utc"] = DateTime.UtcNow.ToString("o");
+        r["ok"] = false; r["utc"] = DateTime.UtcNow.ToString("o");
         try
         {
             QaCommon.Guard(app, QaCommon.Root);
@@ -174,6 +175,7 @@ public static class TaskCommand
                 // Serve para ensaiar DocumentClosing com a sessao aberta nesse documento.
                 QaCommon.Require(String.Equals(app.ActiveUIDocument.Document.PathName, PathQa2, StringComparison.OrdinalIgnoreCase), "O documento ativo nao e a QA2.");
                 r["modificado"] = app.ActiveUIDocument.Document.IsModified;
+                QaCommon.Require(!app.ActiveUIDocument.Document.IsModified, "QA2 modificada: o Fechar nativo pediria para salvar.");
                 app.PostCommand(RevitCommandId.LookupPostableCommandId(PostableCommand.Close));
             }
             else if (modo == "fechar2")
@@ -276,6 +278,7 @@ public static class TaskCommand
                 // Tecla por mensagem na fila da thread do Revit: passa pelo hook da sessao como uma tecla real,
                 // sem teclado global (o app do Claude trata Esc global como parada).
                 QaCommon.Require(atual != null, "Sem sessao ativa.");
+                SessaoNaQa(atual);
                 object entrada = F(atual, "_entrada");
                 IntPtr alvo = QaCommon.Text(pedido["alvo"]) == "barra" ? (IntPtr)F(entrada, "_barra") : (IntPtr)F(entrada, "_vista");
                 int vk = Convert.ToInt32(pedido["vk"]);
@@ -292,6 +295,7 @@ public static class TaskCommand
             {
                 // Fixa um destino em coordenadas de modelo pelos mesmos metodos da sessao, sem cursor. Nao e entrada real.
                 QaCommon.Require(atual != null && ativa, "Sem sessao ativa na planta QA.");
+                SessaoNaQa(atual);
                 object[] d = QaCommon.Array(pedido["destinoMm"]);
                 MethodInfo aplicar = tipo.GetMethod("AplicarDestino", I);
                 object ponto = Activator.CreateInstance(aplicar.GetParameters()[0].ParameterType,
@@ -307,6 +311,7 @@ public static class TaskCommand
                 // Mesmas intencoes dos botoes da barra, na ordem dada, antes de o ExternalEvent da sessao executar.
                 // Reproduz corridas entre acoes pendentes sem depender de tempo de mouse. Nao e entrada real.
                 QaCommon.Require(atual != null, "Sem sessao ativa.");
+                SessaoNaQa(atual);
                 MethodInfo pedir = tipo.GetMethod("PedirPelaBarra", I);
                 Type acao = pedir.GetParameters()[0].ParameterType;
                 foreach (object nome in QaCommon.Array(pedido["acoes"]))
@@ -318,6 +323,14 @@ public static class TaskCommand
         }
         catch (Exception ex) { r["erro"] = (ex is TargetInvocationException && ex.InnerException != null ? ex.InnerException : ex).ToString(); }
         return QaCommon.Json.Serialize(r);
+    }
+
+    // A sessao do plugin e unica no Revit e pode estar aberta num projeto do usuario: so age a de uma copia QA propria.
+    private static void SessaoNaQa(object sessao)
+    {
+        Document dono = F(sessao, "_doc") as Document;
+        QaCommon.Require(dono != null && dono.IsValidObject && (String.Equals(dono.PathName, PathQa1, StringComparison.OrdinalIgnoreCase)
+            || String.Equals(dono.PathName, PathQa2, StringComparison.OrdinalIgnoreCase)), "A sessao aberta nao e de uma copia QA propria.");
     }
 
     private static object Tentar(Func<object> ler)

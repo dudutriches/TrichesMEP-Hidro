@@ -138,7 +138,7 @@
       "id": "esc-apos-confirmar-e-continuar",
       "pacote": "r24",
       "resultado": "defeito corrigido e aprovado",
-      "prova": "pedido pela ponte (mesmos métodos da sessão), sem entrada real; Esc por mensagem na fila da thread do Revit",
+      "prova": "pedido pela ponte (mesmos métodos da sessão), sem entrada real; Esc por mensagem na fila da thread do Revit. Exceção: em r22-13, clique real e Esc pelo teclado global (SendInput)",
       "resumo": "Esc logo após \"Confirmar e continuar\": o trecho confirmado fica, só a prévia sai e a sessão encerra. Ensaiado com o foco na barra e na vista, e com as duas ações pendentes no mesmo ciclo.",
       "recibos": [
         {

@@ -1,4 +1,4 @@
-param([Parameter(Mandatory = $true)][ValidatePattern('^R[1-9][0-9]*$')][string]$Revisao)
+param([Parameter(Mandatory = $true)][ValidatePattern('^R[1-9][0-9]{0,8}$')][string]$Revisao)
 # Compila o harness de robustez (C# 5, sem Revit em execucao). Cada revisao tem nome de arquivo e de assembly proprio.
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Local.ps1')
@@ -7,6 +7,7 @@ $wpf = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\WPF'
 # A DLL sai na pasta de execucao: a Ponte so executa DLLs de pastas autorizadas.
 $saida = Join-Path $Execucao "HidroQaRobustez20261113$Revisao.dll"
 if (Test-Path -LiteralPath $saida) { throw "Ja existe: $saida (use revisao nova)" }
+New-Item -ItemType Directory -Force $Execucao | Out-Null
 # Constantes desta maquina, de local.json: entram na DLL e ficam fora do repositorio. A raiz fixa na DLL e a
 # guarda do harness (QaCommon.Guard): ele recusa rodar em outra pasta.
 $gerado = Join-Path ([IO.Path]::GetTempPath()) "HidroQaLocal.$Revisao.$PID.cs"

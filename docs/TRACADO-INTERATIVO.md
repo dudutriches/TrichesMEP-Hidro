@@ -63,13 +63,13 @@ Testes de matemática e estado não provam DPI, captura de cursor, famílias de 
 
 ## Aceitação nativa r20 a r37
 
-Os ensaios usaram a cópia própria de QA no Revit 2023, a 200% de escala (192 DPI). O [resumo de evidência](testes/tracado-robustez-r37-20261113.json) lista 54 cenários com os nomes e SHA-256 de 583 recibos locais; os recibos completos ficam fora do repositório. O harness que os produz e o gerador do resumo estão em [`tests\nativo`](../tests/nativo/LEIA-ME.md). Onde a tabela diz "demonstrado na r34", "na r35" ou "na r36", o mesmo roteiro rodou primeiro no pacote anterior, com o defeito reproduzido, e depois no pacote corrigido. "Entrada real" é mouse e teclado enviados ao Windows; "pela API" são os mesmos métodos da sessão chamados por um harness, sem entrada real. Modelo "idêntico" significa hash igual dos IDs de todos os elementos e da rede canônica de tubos.
+Os ensaios usaram a cópia própria de QA no Revit 2023, a 200% de escala (192 DPI). O [resumo de evidência](testes/tracado-robustez-r37-20261113.json) lista 54 cenários com os nomes e SHA-256 de 572 recibos locais (583 referências: 11 recibos servem a dois cenários); os recibos completos ficam fora do repositório. O harness que os produz e o gerador do resumo estão em [`tests\nativo`](../tests/nativo/LEIA-ME.md). Onde a tabela diz "demonstrado na r34", "na r35" ou "na r36", o mesmo roteiro rodou primeiro no pacote anterior, com o defeito reproduzido, e depois no pacote corrigido. "Entrada real" é mouse e teclado enviados ao Windows; "pela API" são os mesmos métodos da sessão chamados por um harness, sem entrada real. Modelo "idêntico" significa hash igual dos IDs de todos os elementos e da rede canônica de tubos.
 
 | Cenário | Critério | Resultado | Prova |
 |---|---|---|---|
 | Enter mantido | A repetição da tecla que confirmou não chega ao Revit nem reabre a ferramenta. | Defeito demonstrado na R04, corrigido na r20 | Entrada real |
 | Cliques rápidos | Clique triplo fixa uma vez; duplo em "Confirmar e continuar" monta uma vez. | Aprovado, r20 | Entrada real |
-| Esc logo após "Confirmar e continuar" | O trecho confirmado fica, só a prévia sai, a sessão encerra. | Dois defeitos corrigidos; aprovado na r24 com o foco na barra e na vista | Pela API; Esc por mensagem na fila da thread |
+| Esc logo após "Confirmar e continuar" | O trecho confirmado fica, só a prévia sai, a sessão encerra. | Dois defeitos corrigidos; aprovado na r24 com o foco na barra e na vista | Pela API; Esc por mensagem na fila da thread. Exceção: em r22-13, clique real e Esc pelo teclado global |
 | Pan com botão central | A sessão sobrevive; depois do pan o clique fixa o ponto do modelo indicado. | Aprovado, r24 | Entrada real |
 | Zoom durante o clique | Roda e clique com 0 a 14 ms, nas duas ordens: fixação recusada, nenhum destino trocado. | Aprovado, r24 | Entrada real |
 | Foco na barra | A prévia segue o cursor e o clique na planta fixa. | Defeito corrigido; aprovado na r21 | Entrada real |

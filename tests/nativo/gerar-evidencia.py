@@ -4,7 +4,7 @@ import hashlib, io, json, os, re, subprocess, sys
 
 # Recibos do harness: ficam fora do git, em .local do clone principal (tambem quando o script roda de um worktree).
 comum = subprocess.run(['git', '-C', os.path.dirname(os.path.abspath(__file__)), 'rev-parse', '--path-format=absolute', '--git-common-dir'],
-                       capture_output=True, text=True, check=True).stdout.strip()
+                       capture_output=True, encoding='utf-8', check=True).stdout.strip()
 recibos = os.path.join(os.path.dirname(comum), '.local', 'ensaios-revit', 'robustez', 'recibos')
 saida = sys.argv[1]
 arquivos = sorted(os.listdir(recibos))
@@ -30,7 +30,8 @@ cenarios = [
  ('foco-na-barra', 'r21', 'defeito corrigido e aprovado', E,
   'Com o foco na barra a prévia segue o cursor e o clique na planta fixa o ponto indicado.',
   [r'r21-0[1-7]-']),
- ('esc-apos-confirmar-e-continuar', 'r24', 'defeito corrigido e aprovado', P + '; Esc por mensagem na fila da thread do Revit',
+ ('esc-apos-confirmar-e-continuar', 'r24', 'defeito corrigido e aprovado',
+  P + '; Esc por mensagem na fila da thread do Revit. Exceção: em r22-13, clique real e Esc pelo teclado global (SendInput)',
   'Esc logo após "Confirmar e continuar": o trecho confirmado fica, só a prévia sai e a sessão encerra. '
   'Ensaiado com o foco na barra e na vista, e com as duas ações pendentes no mesmo ciclo.',
   [r'r22-0[4-5]-', r'r22-1[0-4]-', r'r24-4[0-3]-', r'r24-5[0-6]-']),
@@ -252,4 +253,6 @@ doc = {
 vazios = [c['id'] for c in doc['cenarios'] if not c['recibos']]
 assert not vazios, vazios
 io.open(saida, 'w', encoding='utf-8', newline='\n').write(json.dumps(doc, ensure_ascii=False, indent=2) + '\n')
-print(len(doc['cenarios']), 'cenarios;', sum(len(c['recibos']) for c in doc['cenarios']), 'recibos')
+# Um recibo pode servir a dois cenarios: o total de referencias e maior que o de recibos.
+print(len(doc['cenarios']), 'cenarios;', sum(len(c['recibos']) for c in doc['cenarios']), 'referencias a',
+      len({r['arquivo'] for c in doc['cenarios'] for r in c['recibos']}), 'recibos')

@@ -11,7 +11,7 @@ Os testes automáticos ficam em `tests\TrichesMEP.Hidro.Core.Tests`, `tests\Tric
 | `TaskCommand.Robustez.cs`, `QaCommon.cs` | Comando que a Ponte executa no Revit. Cada pedido tem um modo (`estado`, `iniciar`, `fixar`, `pedir`, `tecla`, `editar` e outros, descritos no fonte). |
 | `compilar.ps1` | Compila uma revisão nova do harness e grava a DLL na pasta de execução. |
 | `ponte.ps1` | Envia um pedido e guarda o recibo. Não injeta entrada. |
-| `entrada.ps1` | Mouse e teclado reais (SendInput) em pixels físicos. |
+| `entrada.ps1` | Mouse e teclado reais (SendInput) em pixels físicos. Recusa Esc. |
 | `passo.ps1`, `ligar.ps1` | Passos compostos: entrada, pedido opcional e leitura do estado. |
 | `gerar-evidencia.py` | Gera o resumo `docs\testes\tracado-robustez-*.json` com nome e SHA-256 dos recibos. |
 | `Local.ps1`, `local.exemplo.json` | Leitura da configuração da máquina e o modelo dela. |
@@ -28,11 +28,12 @@ As DLLs compiladas, o `pedido.json` e as cópias do modelo ficam na pasta de exe
 
 1. Copie `local.exemplo.json` para `.local\ensaios-revit\local.json`, no clone principal, e preencha:
    - `ponte`: pasta da Ponte, onde está o `send.ps1`;
-   - `execucao`: pasta de execução do harness. Dentro dela ficam `robustez\` (DLLs, `pedido.json`, segunda cópia do modelo) e `tracado-interativo\` (cópia do modelo de ensaio);
+   - `execucao`: pasta de execução do harness. Dentro dela ficam `robustez\` (DLLs e `pedido.json`) e as cópias do modelo, com nomes fixos no harness: `tracado-interativo\Hidro-Tracado-Interativo-QA.rvt` e, só para os pedidos com `"doc":"qa2"`, `robustez\Hidro-Robustez-QA2.rvt`;
    - `vistaId`: ID da planta de piso de ensaio na cópia do modelo;
    - `tuboDeReferencia`: ID de um tubo sanitário da cópia, usado como amostra de tipo e sistema.
-2. Rode `compilar.ps1 -Revisao R1`. Os valores de `local.json` entram na DLL: ela recusa rodar em outra pasta de execução.
-3. Abra no Revit 2023 a cópia do modelo e a planta de ensaio.
+2. Copie o modelo de ensaio para `<execucao>\tracado-interativo\Hidro-Tracado-Interativo-QA.rvt`.
+3. Rode `compilar.ps1 -Revisao R1`. Ele cria `<execucao>\robustez` se faltar. Os valores de `local.json` entram na DLL: ela recusa rodar em outra pasta de execução.
+4. Abra no Revit 2023 a cópia do modelo e a planta de ensaio.
 
 Numa janela comum do PowerShell a política de execução pode recusar os scripts; abra com `powershell -ExecutionPolicy Bypass`.
 
@@ -45,14 +46,15 @@ Numa janela comum do PowerShell a política de execução pode recusar os script
 python gerar-evidencia.py ..\..\docs\testes\tracado-robustez-<pacote>-<data>.json
 ```
 
-- O nome do recibo aceita letras, dígitos e hífen, e não pode se repetir.
+- O nome do recibo aceita letras, dígitos e hífen, e não pode se repetir. `passo.ps1` e `entrada.ps1` conferem isso antes de mandar a entrada real.
+- `ligar.ps1` para antes do clique e do Enter se a leitura do estado ou o início da sessão falhar, se um passo de entrada abortar ou se o clique não fixar o destino na QA.
 - Sem `-Processo`, a entrada vai para o único Revit aberto; com mais de um aberto, informe o PID.
 - `entrada.ps1` confere, antes de cada evento, que a janela em primeiro plano é do Revit; antes de um clique, que a janela sob o cursor também é. Se não for, aborta e solta botões e teclas.
 - O harness lê a versão instalada do plugin a cada pedido. Encerre a sessão do traçado antes de instalar outro pacote.
 
 ## Regras dos ensaios
 
-- A cópia do modelo nunca é salva. Só o modo `editar` altera o modelo, e só a cópia.
-- Documentos do usuário não são fechados nem alterados.
-- Esc não é enviado por teclado sintético global: vai por mensagem na fila da thread do Revit (modo `tecla`).
+- A cópia do modelo nunca é salva. Os modos `editar` e `tipoSemCurva` alteram a cópia diretamente; `pedir`, `tecla` e `faixa` podem fazer a sessão, ou o comando postado, alterá-la. `pedir`, `tecla` e `fixar` recusam uma sessão que não seja de uma das cópias. `fecharAtivo` recusa a QA2 modificada, para o Fechar nativo não pedir para salvar.
+- Documentos do usuário não são fechados nem alterados. O harness não confere isso sozinho: os recibos não dizem se um documento foi salvo.
+- Esc não é enviado por teclado sintético global: vai por mensagem na fila da thread do Revit (modo `tecla`). `entrada.ps1` recusa a tecla 27.
 - Os recibos trazem inventários e caminhos da máquina. Por isso ficam fora do repositório; a documentação cita só nome e SHA-256.
