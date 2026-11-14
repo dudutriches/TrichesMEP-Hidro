@@ -158,7 +158,8 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         public void PrazoDoDuploSoVenceComEntradaPosteriorAoPrazo()
         {
             var entrada = Encerrada();
-            // WM_TIMER e WM_CHAR postados chegam antes da entrada que ficou na fila durante a montagem: não fecham o prazo.
+            // Mensagem postada, como o WM_CHAR do TranslateMessage, chega antes da entrada que ficou na fila durante a
+            // montagem; WM_TIMER não é entrada. Nenhuma das duas fecha o prazo.
             Assert.False(entrada.Escoar(0x113, 0, false, t => false, 9000).Consumir);
             Assert.False(entrada.Escoar(0x102, 13, false, t => false, 9000).Consumir);
             Assert.True(entrada.Escoando);
@@ -218,6 +219,9 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             Assert.True(entrada.Escoar(0x202, 0, false, t => false, 1080).Consumir);
             Assert.False(entrada.Escoar(0x200, 0, false, t => false, 1120).Consumir); // mouse treme entre os toques
             Assert.False(entrada.Escoar(0x100, 16, false, t => true, 1130).Consumir); // Shift segue com o Revit
+            Assert.False(entrada.Escoar(0x101, 16, false, t => false, 1135).Consumir);
+            Assert.False(entrada.Escoar(0x104, 18, false, t => true, 1140).Consumir); // Alt também
+            Assert.False(entrada.Escoar(0x105, 18, false, t => false, 1145).Consumir);
             Assert.True(entrada.Escoando);
             Assert.True(entrada.Escoar(0x203, 0, false, t => true, 1150).Consumir);
             Assert.True(entrada.Escoar(0x202, 0, false, t => false, 1250).Consumir);
@@ -254,6 +258,29 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             Assert.True(entrada.Escoar(0x202, 0, false, t => false, 0xFFFFFF80).Consumir);
             Assert.True(entrada.Escoar(0x203, 0, false, t => true, 0x10).Consumir); // o tempo da mensagem voltou a zero
             Assert.True(entrada.Escoar(0x202, 0, false, t => false, 0x60).Consumir);
+            Assert.False(entrada.Escoando);
+        }
+
+        [Fact]
+        public void PrazoDoDuploVenceDepoisDaVoltaDoContador()
+        {
+            var entrada = Habilitada();
+            entrada.Processar(0x201, 0, false, false, true, false, 0xFFFFFF00);
+            entrada.Processar(0x202, 0, false, false, true, false, 0xFFFFFF80);
+            entrada.Encerrar(new int[0], 500);
+            Assert.False(entrada.Escoar(0x200, 0, false, t => false, 0xF4).Consumir); // 500 ms depois do clique
+            Assert.True(entrada.Escoando);
+            Assert.False(entrada.Escoar(0x200, 0, false, t => false, 0xF5).Consumir);
+            Assert.False(entrada.Escoando);
+        }
+
+        [Fact]
+        public void SolturaDoCliqueQueEncerraDepoisDoPrazoDoDuploAindaEscoa()
+        {
+            var entrada = Habilitada();
+            entrada.Processar(0x201, 0, false, false, true, false, 1000);
+            entrada.Encerrar(new[] { 1 }, 500); // clique lento: a soltura é a primeira entrada depois do prazo
+            Assert.True(entrada.Escoar(0x202, 0, false, t => false, 1600).Consumir);
             Assert.False(entrada.Escoando);
         }
 

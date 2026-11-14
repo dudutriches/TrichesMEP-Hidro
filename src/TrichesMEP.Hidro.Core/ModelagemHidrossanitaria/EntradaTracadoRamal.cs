@@ -49,9 +49,9 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             bool soltura = mensagem == 0x101 || mensagem == 0x105 || mensagem == 0x202 || mensagem == 0x205;
             repetida &= teclado; // no mouse, o bit 30 do lParam é coordenada
             bool duplo = false;
-            // Só mensagem de teclado ou de mouse fecha o prazo: a entrada chega na ordem em que aconteceu, e WM_TIMER ou
-            // WM_CHAR postados passam à frente da entrada que esperou na fila durante a montagem. O filtro é pelo tipo:
-            // teclado ou mouse postado por outro programa também fecha o prazo.
+            // Só mensagem de teclado ou de mouse fecha o prazo: a entrada chega na ordem em que aconteceu, e as mensagens
+            // postadas, como o WM_CHAR do TranslateMessage, passam à frente da entrada que esperou na fila durante a
+            // montagem. O filtro é pelo tipo: teclado ou mouse postado por outro programa também fecha o prazo.
             if (_duplo && (teclado || mensagem >= 0x200 && mensagem <= 0x20E))
             {
                 bool noPrazo = unchecked((int)(tempo - _cliqueEm)) <= _tempoDuplo;
