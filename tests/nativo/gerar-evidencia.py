@@ -193,8 +193,9 @@ cenarios = [
  ('esc-encerra-na-r35', 'r35', 'aprovado',
   'Esc pela ponte, por mensagem na fila da thread do Revit; diagnóstico da sessão pela ponte; posição da janela pelo Windows; '
   'entrada real (SendInput) só antes do Esc: abertura das duas sessões pela faixa, tubo e Enter (na r36, com a declividade '
-  'digitada) e os ensaios anteriores de cada sessão (cursor sobre a vista e, na r36, clique em Cancelar no lembrete de '
-  'salvamento, cliques para fixar e em "Confirmar e continuar" e a barra arrastada pelo título)',
+  'digitada) e os ensaios anteriores de cada sessão (cursor sobre a vista, e em r35-86 o fim do arrasto até a borda direita '
+  'caiu na janela de outro aplicativo que cobre a vista; na r36, clique em Cancelar no lembrete de salvamento, cliques para '
+  'fixar e em "Confirmar e continuar" e a barra arrastada pelo título)',
   'Esc encerra a sessão sem criar nada.',
   [r'r35-8[2-9]-', r'r35-9[0-1]-', r'r36-1[3-9]-', r'r36-2[0-6]-']),
  # ------------------------------------------------------------ r36: achados da segunda revisão
