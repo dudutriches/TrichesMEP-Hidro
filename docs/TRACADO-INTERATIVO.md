@@ -1,13 +1,13 @@
 # Traçado interativo
 
-Estado desta revisão: branch `feat/tracado-robustez`, pacote r35 instalado, assembly `0.2.0.2545`. Implementação, testes offline e aceitação nativa dos cenários listados abaixo em 13/11/2026. A revisão anterior (R04, branch `feat/tracado-interativo`) segue registrada no fim deste arquivo.
+Estado desta revisão: branch `feat/tracado-robustez`, pacote r36 instalado, assembly `0.2.0.2546`. Implementação, testes offline e aceitação nativa dos cenários listados abaixo em 13/11/2026. A revisão anterior (R04, branch `feat/tracado-interativo`) segue registrada no fim deste arquivo.
 
 ## Uso
 
 1. Abra uma planta de piso e clique em **TrichesMEP Hidro > Traçar Ramal**.
-2. Selecione perto da ponta livre de um tubo sanitário. A janela de declividade abre com a sugestão para o DN da ponta (2% até DN 75, 1% a partir de DN 100) e aceita vírgula ou ponto. Abaixo do mínimo usual para o DN ela avisa e só segue se você confirmar de novo. Se a ponta for recusada (já ligada, desalinhada com a declividade), o motivo aparece e a escolha se repete até acertar ou Esc.
+2. Selecione perto da ponta livre de um tubo sanitário. A janela de declividade abre com a sugestão para o DN da ponta (2% até DN 75, 1% a partir de DN 100) e aceita vírgula ou ponto. Abaixo do mínimo usual para o DN ela avisa e só segue se você confirmar de novo o mesmo valor; segurar o Enter não conta como segunda confirmação. Se a ponta for recusada (já ligada, desalinhada com a declividade), o motivo aparece e a escolha se repete até acertar ou Esc.
 3. Mova o cursor na planta. A prévia mostra o tubo em faixa na cor do sistema e, em cada desvio, a curva que o tipo de tubo realmente cria. As rotas não escolhidas aparecem em tracejado. Nada é criado.
-4. Um cartão acompanha o cursor com a rota (posição na lista e nome), comprimento, declividade, queda e DN. Junto das bordas da vista o cartão troca de lado. A faixa no topo da planta mostra os atalhos válidos no momento e quebra em linhas quando a vista é estreita; a barra e a faixa acompanham a vista quando a janela muda de tamanho.
+4. Um cartão acompanha o cursor com a rota (posição na lista e nome), comprimento, declividade, queda e DN. Junto das bordas da vista o cartão troca de lado. A faixa no topo da planta mostra os atalhos válidos no momento e quebra em linhas quando a vista é estreita; a barra e a faixa acompanham a vista quando a janela muda de tamanho. A barra que você arrastou fica onde foi deixada.
 5. **Espaço** ou **Alternar rota** percorre as alternativas.
 6. Perto da ponta livre de outro tubo, o ramal se prende a ela: um anel marca a ponta e o cartão diz em qual tubo. Só ficam as rotas que chegam alinhadas à ponta.
 7. **Clique** fixa o destino (a ponta capturada, quando houver). **Botão direito** fixa o ponto do clique sem prender em ponta. **Ajustar destino** retoma a prévia móvel.
@@ -24,11 +24,11 @@ Quando alinhado até 25 mm do eixo, o destino é projetado sobre a reta. Fora de
 
 A posição do cursor fica congelada em coordenadas do modelo ao clicar. Se pan, zoom, rotação ou tamanho da vista mudarem entre a prévia e o processamento do clique, a fixação é recusada para evitar um destino diferente do indicado, e a prévia é reavaliada no enquadramento novo. O alcance da captura é medido em pixels: quando o zoom muda com o cursor parado, a prévia refaz a captura na hora, de modo que o clique sempre fixa o que a tela mostra.
 
-A curva da prévia é lida de uma montagem de ensaio feita e revertida ao abrir a sessão, com as preferências de roteamento do tipo de tubo da origem. Se o ensaio falhar, o motivo fica visível durante a sessão, a prévia usa a curva nominal e só o ramal reto é oferecido, porque confirmar uma rota com curva falharia pelo mesmo motivo.
+A curva da prévia é lida de uma montagem de ensaio feita e revertida ao abrir a sessão, com as preferências de roteamento do tipo de tubo da origem. Se o ensaio falhar, o motivo fica visível durante a sessão, a prévia usa a curva nominal e só o ramal reto é oferecido, porque confirmar uma rota com curva falharia pelo mesmo motivo. Nessa sessão, um destino fora do eixo da saída mostra o motivo do ensaio; no eixo, o motivo continua sendo o da reta, com a medida.
 
 ## Captura de ponta livre
 
-A captura é só visual: escolhe a ponta livre mais próxima do cursor (12 px lógicos ou um diâmetro, o que for maior) entre os tubos retos visíveis na planta e valida, nesta ordem, sistema, DN, posição, direção, cota e inclinação. Incompatibilidade vira recusa com o motivo; DN, declividade e cota nunca são alterados para encaixar. Se a ponta mais próxima é recusada e há outra na mesma posição em planta que serve (um tubo vertical solto sobre a ponta de um coletor, tubos empilhados), vale a que serve.
+A captura é só visual: escolhe a ponta livre mais próxima do cursor (12 px lógicos ou um diâmetro, o que for maior) entre os tubos retos visíveis na planta e valida, nesta ordem, sistema, DN, posição, direção, cota e inclinação. Incompatibilidade vira recusa com o motivo; DN, declividade e cota nunca são alterados para encaixar. Se a ponta mais próxima é recusada e há outra na mesma posição em planta que serve (um tubo vertical solto sobre a ponta de um coletor, tubos empilhados), vale a que serve; se nenhuma serve, aparece a recusa da que chegou mais longe na validação.
 
 | Situação | Resposta |
 |---|---|
@@ -57,13 +57,13 @@ A luva do Revit só une tubos quase alinhados. Medido no Revit 2023 com o tipo S
 
 ## Evidência
 
-Verificações offline: build Release sem erros nem avisos; 335 testes Core, 48 Loader e 87 da interface aprovados. Cobrem rota, projeção em planta girada, congelamento de câmera, política de teclas e botões, escoamento de tecla mantida, contorno da faixa e das curvas, captura e recusas, textos do cartão e da faixa, motivo sem rota (inclusive junto dos limites), empate de pontas na mesma posição e alinhamento da origem.
+Verificações offline: build Release sem erros nem avisos; 336 testes Core, 48 Loader e 87 da interface aprovados. Cobrem rota, projeção em planta girada, congelamento de câmera, política de teclas e botões, escoamento de tecla mantida, contorno da faixa e das curvas, captura e recusas, textos do cartão e da faixa, motivo sem rota (inclusive junto dos limites), empate de pontas na mesma posição e alinhamento da origem.
 
 Testes de matemática e estado não provam DPI, captura de cursor, famílias de conexão, Undo/Redo nem interação dentro do Revit. Essas provas são nativas e estão na seção seguinte.
 
-## Aceitação nativa r20 a r35
+## Aceitação nativa r20 a r36
 
-Os ensaios usaram a cópia própria de QA no Revit 2023, a 200% de escala (192 DPI). O [resumo de evidência](testes/tracado-robustez-r35-20261113.json) lista 45 cenários com os nomes e SHA-256 de 493 recibos locais; os recibos completos ficam fora do repositório. Onde a tabela diz "demonstrado na r34", o mesmo roteiro rodou primeiro no pacote r34, com o defeito reproduzido, e depois no pacote corrigido. "Entrada real" é mouse e teclado enviados ao Windows; "pela API" são os mesmos métodos da sessão chamados por um harness, sem entrada real. Modelo "idêntico" significa hash igual dos IDs de todos os elementos e da rede canônica de tubos.
+Os ensaios usaram a cópia própria de QA no Revit 2023, a 200% de escala (192 DPI). O [resumo de evidência](testes/tracado-robustez-r36-20261113.json) lista 51 cenários com os nomes e SHA-256 de 543 recibos locais; os recibos completos ficam fora do repositório. Onde a tabela diz "demonstrado na r34" ou "na r35", o mesmo roteiro rodou primeiro no pacote anterior, com o defeito reproduzido, e depois no pacote corrigido. "Entrada real" é mouse e teclado enviados ao Windows; "pela API" são os mesmos métodos da sessão chamados por um harness, sem entrada real. Modelo "idêntico" significa hash igual dos IDs de todos os elementos e da rede canônica de tubos.
 
 | Cenário | Critério | Resultado | Prova |
 |---|---|---|---|
@@ -106,17 +106,23 @@ Os ensaios usaram a cópia própria de QA no Revit 2023, a 200% de escala (192 D
 | Motivo da falha ao alternar | Depois de uma montagem recusada, a rota seguinte aparece sem o motivo da anterior. | Aprovado, r35 | Entrada real |
 | Janela redimensionada | Barra e faixa acompanham a vista; a faixa quebra em três linhas numa vista de 489 px. | Aprovado, r35 | Entrada real; posição da janela pelo Windows |
 | Espaço sem destino, Esc, botão da faixa e continuação | Espaço sem destino não muda a barra; Esc encerra sem criar; o botão da faixa abre a sessão com a vista encaixada; "Confirmar e continuar" segue da ponta nova. | Aprovado, r35 | Pela API e entrada real |
+| Ensaio da curva reprovado | Tipo de tubo sem curva nas preferências: só o ramal reto é oferecido; no eixo da saída o motivo traz a medida, fora dele vale o texto do ensaio. | Defeito demonstrado na r35 (o texto do ensaio cobria o motivo da reta), corrigido na r36 | Pela API |
+| Declividade com Enter mantido | O aviso de declividade baixa não é confirmado pela repetição da tecla; valor trocado depois do aviso avisa de novo. | Aprovado, r36 | Entrada real |
+| Barra com o resultado | O rodapé com o resultado faz a barra crescer para cima; a base continua dentro da vista. | Aprovado, r36 | Entrada real |
+| Barra arrastada | A barra arrastada pelo título fica onde foi deixada quando a janela muda; a não arrastada acompanha a vista. | Aprovado, r36 | Entrada real; posição da janela pelo Windows |
+| Cartão em vista estreita | Sem caber de nenhum lado do cursor, o cartão encosta na borda esquerda da vista e fica na tela. | Aprovado, r36 | Entrada real; posição da janela pelo Windows |
+| Captura e ligação na r36 | Ponta compatível capturada, confirmada e ligada. | Aprovado, r36 | Pela API |
 
 ### Limites desta aceitação
 
 - Só a escala de 200% foi ensaiada. Cartão e faixa não foram vistos a 100% e 150% nem em segundo monitor.
 - A troca de lado do cartão foi vista só junto do topo da vista: nesta máquina a borda direita da planta fica sob a janela de outro aplicativo.
-- Não foram ensaiados no Revit: a recusa com a aba da vista destacada (só o caminho com a vista encaixada), a retirada das rotas com curva quando o ensaio da curva falha (os três tipos de tubo da cópia de QA têm curva), o teto de traços do tracejado, a dica do botão Alternar e um painel web de outro add-in com o foco.
+- Não foram ensaiados no Revit: a recusa com a aba da vista destacada (só o caminho com a vista encaixada), o teto de traços do tracejado, a dica do botão Alternar e um painel web de outro add-in com o foco.
 - O limite exato da luva fica entre 0,80° e 0,92°; foi medido com um tipo de tubo e um DN.
 - A coincidência entre o contorno da curva na prévia e a peça criada foi conferida na tela, não medida.
 - Os cenários "pela API" não passam pelo mouse e teclado reais; os de entrada real não cobrem toda combinação de tempo.
 - Com uma sessão aberta numa versão antiga do pacote, instalar outra versão e clicar no botão abre uma segunda sessão; a antiga encerra com aviso na primeira alteração do modelo.
-- Nenhum documento foi salvo. A cópia de QA ficou aberta e modificada, com 22.383 elementos e 562 tubos, incluindo os tubos de ensaio e as ligações confirmadas.
+- Nenhum documento foi salvo. A cópia de QA ficou aberta e modificada, com 22.409 elementos e 568 tubos, incluindo os tubos de ensaio e as ligações confirmadas.
 
 ## Aceitação nativa R04
 

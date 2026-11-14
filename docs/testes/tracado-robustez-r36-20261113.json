@@ -4,14 +4,14 @@
   "status": "cenarios_nativos_executados_aprovados_com_limites_residuais",
   "product": {
     "branch": "feat/tracado-robustez",
-    "package": "0.2.0_20261113_r35",
-    "assemblyVersion": "0.2.0.2545",
+    "package": "0.2.0_20261113_r36",
+    "assemblyVersion": "0.2.0.2546",
     "revit": "2023"
   },
   "offline": {
     "buildErrors": 0,
     "buildWarnings": 0,
-    "corePassed": 335,
+    "corePassed": 336,
     "loaderPassed": 48,
     "interfacePassed": 87
   },
@@ -614,10 +614,10 @@
     },
     {
       "id": "dialogo-nativo-durante-a-sessao",
-      "pacote": "r27, r32 e r35",
+      "pacote": "r27, r32, r35 e r36",
       "resultado": "aprovado",
       "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
-      "resumo": "O lembrete nativo de salvamento abriu durante a sessão, três vezes. Foi cancelado sem salvar; a sessão continuou.",
+      "resumo": "O lembrete nativo de salvamento abriu durante a sessão, quatro vezes. Foi cancelado sem salvar; a sessão continuou.",
       "recibos": [
         {
           "arquivo": "r27-60-iniciar.json",
@@ -658,6 +658,10 @@
         {
           "arquivo": "r35-09-cancelar-lembrete.entrada.txt",
           "sha256": "dee37fc254c81d14d888f457db1675d29f3982fa7b5daae88757fbe785c8f010"
+        },
+        {
+          "arquivo": "r36-17-cancelar-lembrete.entrada.txt",
+          "sha256": "f3db84fd201c697cd4c9bad74c30db4c8cc6ca1f79bcac0d3796f4a07934e66e"
         }
       ]
     },
@@ -2401,6 +2405,256 @@
         {
           "arquivo": "r35-91-apos-esc-estado.json",
           "sha256": "91a861f460cf82f7f5ceee4e0afecffb3a8b2b081aa494e54654ee719f09cedb"
+        },
+        {
+          "arquivo": "r36-25-esc.json",
+          "sha256": "899422a6fb5c3cbe6bb700c69a6deddc696955f26d12f67ce8213e494302cd18"
+        },
+        {
+          "arquivo": "r36-26-apos-esc-estado.json",
+          "sha256": "0770f0dfad9ccb0a758cdf3256ee25b7e88322ed6576e45959289944135797bb"
+        }
+      ]
+    },
+    {
+      "id": "ensaio-da-curva-reprovado",
+      "pacote": "r36",
+      "resultado": "defeito demonstrado na r35 e corrigido",
+      "prova": "pedido pela ponte (mesmos métodos da sessão), sem entrada real",
+      "resumo": "Tipo de tubo próprio da QA sem curva nas preferências: o ensaio falha, a sessão abre com o aviso e só oferece o ramal reto. Na r35 todo destino sem rota mostrava o texto do ensaio. Na r36, no eixo da saída vale o motivo com a medida (reta curta, atrás da saída) e fora do eixo vale o texto do ensaio.",
+      "recibos": [
+        {
+          "arquivo": "r35-c0-tipo-sem-curva.json",
+          "sha256": "bdd56dc55c7da2ec0af18dbd00a9c129def2e45fd5467321269ea4c692744f6f"
+        },
+        {
+          "arquivo": "r35-c1-origem-sem-curva.json",
+          "sha256": "a8f72e327c2cbbffe14d953f596988a812a37606ac6214c9898fb2de5224a5f3"
+        },
+        {
+          "arquivo": "r35-c2-iniciar.json",
+          "sha256": "452d585946308f02523a1ee5ab50c65acc419d004cfc1f350accec6ce7d4bb1a"
+        },
+        {
+          "arquivo": "r35-c3-reta.json",
+          "sha256": "3bb0fe5ac187e56a1d81353ebee7e8740e3ae8b03a2d368363caee1d792e75c1"
+        },
+        {
+          "arquivo": "r35-c4-reta-estado.json",
+          "sha256": "82025a56215fc9db6e25cd401e66e7ac9bc29590674862938b6a03c9cc75740d"
+        },
+        {
+          "arquivo": "r35-c5-ajustar.json",
+          "sha256": "96c1dd095c38fb0b43f68ad37cc4ecf8b6aa6b9f475a3f971f75981934c1a953"
+        },
+        {
+          "arquivo": "r35-c6-com-curva.json",
+          "sha256": "320e308b12566975eb98a014cfc5033400424793bb2c1af4f5827e5f5abe2db9"
+        },
+        {
+          "arquivo": "r35-c7-com-curva-estado.json",
+          "sha256": "9623e9f8d0f0183a1261dc77efa44289800a32d30d6093011c1105b2f9311fd2"
+        },
+        {
+          "arquivo": "r35-c8-reta-curta.json",
+          "sha256": "832838fcd98714e792153eb780b400c4e8a5a004caab30e9a9e974abc9c9eed3"
+        },
+        {
+          "arquivo": "r35-c9-reta-curta-estado.json",
+          "sha256": "874ec34a8e2a1c5d9a7c1295425c645c7b3c4e4c6e1f7c632297712e8fbe7f35"
+        },
+        {
+          "arquivo": "r35-d0-cancelar-estado.json",
+          "sha256": "517e77e8680caf47cbe497235f8e4c5a7bdff99195f8be28189202edcacaf8fc"
+        },
+        {
+          "arquivo": "r35-d0-cancelar-pedido.json",
+          "sha256": "2837288ff30f4739fa78c0a8f9a781e56bb308fd357964c1d8a4f728f2e32eed"
+        },
+        {
+          "arquivo": "r36-01-iniciar-sem-curva.json",
+          "sha256": "577fa96143ad1300a198c65a035c1d6e37c1ced2f2437d67137804d5118fae1b"
+        },
+        {
+          "arquivo": "r36-02-reta-curta.json",
+          "sha256": "5809abe335e07c164c54bd610632b97a93bf44ca9747d67de9603dafe3e2cfad"
+        },
+        {
+          "arquivo": "r36-03-reta-curta-estado.json",
+          "sha256": "ddef2a692ca25bd13dd9e25d19e4e341c30752dd5a4d342a5a15fb4dc0cf4772"
+        },
+        {
+          "arquivo": "r36-04-atras.json",
+          "sha256": "a5b793a669eb119f2fe0bd82b60fefec3cf84597d8ae25a95805a325f428df3a"
+        },
+        {
+          "arquivo": "r36-05-atras-estado.json",
+          "sha256": "878daf3ea3d4e65ec1a1a966a3dca7aa2b44a2c31d66f47111d434d1067e8862"
+        },
+        {
+          "arquivo": "r36-06-fora-do-eixo.json",
+          "sha256": "f10937b6437c324ac08ebba0bddfdc8721fc5d009c68640fbfb4622419392847"
+        },
+        {
+          "arquivo": "r36-07-fora-do-eixo-estado.json",
+          "sha256": "76dc297e34753a8e949afceb9dfb178b0f2f724ca31251db3ef70adbb45e82a7"
+        },
+        {
+          "arquivo": "r36-08-fora-do-eixo-sem-caber.json",
+          "sha256": "9b99a5afa77c72170e1538552fc3075977491e26630668617410fedf4aa12ee9"
+        },
+        {
+          "arquivo": "r36-09-fora-do-eixo-sem-caber-estado.json",
+          "sha256": "b3fc5fc54de6c2a6c77e1d3bdd21c5912f4e1eeca65dfb12ae2133e4fc7f0e22"
+        },
+        {
+          "arquivo": "r36-10-reta.json",
+          "sha256": "b37b8cd0ad31bfe0e53a36854651bbfcf0348d6dd288d2624c5640f5a0bb1a1d"
+        },
+        {
+          "arquivo": "r36-11-reta-estado.json",
+          "sha256": "162554fff6e35cf690d750320eb6f3cac61bdfcc612cdf4d44f2dfb93943d40e"
+        },
+        {
+          "arquivo": "r36-12-cancelar-estado.json",
+          "sha256": "12bd77355706e43a8a58c78a669ce5a8fe35ebcee5783bb473cb01a53f9bdc26"
+        },
+        {
+          "arquivo": "r36-12-cancelar-pedido.json",
+          "sha256": "ae84ba90ab85d3d7aa812fa8916bc51cca271c223f886ad9faee0f59bd4b24bd"
+        }
+      ]
+    },
+    {
+      "id": "declividade-com-enter-mantido",
+      "pacote": "r36",
+      "resultado": "aprovado",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
+      "resumo": "\"0.5\" em DN 100 e Enter mantido (três pressões sem soltar): o aviso aparece e a janela continua aberta. Trocar para \"0.4\" e confirmar avisa de novo com o valor novo; a segunda confirmação abre a sessão a 0,4%.",
+      "recibos": [
+        {
+          "arquivo": "r36-13-faixa-e-tubo.entrada.txt",
+          "sha256": "6282d2e8d5ff396c66bca9ebef53234d6a77f23a13be3d304d74bc0388d153ca"
+        },
+        {
+          "arquivo": "r36-14-enter-mantido.entrada.txt",
+          "sha256": "159e412d8b56a1c9a1c00a0c1dc6ed1217eeda2e855d3e57fe4d6bb2bee310f4"
+        },
+        {
+          "arquivo": "r36-15-valor-trocado.entrada.txt",
+          "sha256": "de67e570ce801c7962b3d35bc924f7e7f7266b237ed52a9c339e1ebaaf19db3d"
+        },
+        {
+          "arquivo": "r36-16-segunda-confirmacao-entrada.entrada.txt",
+          "sha256": "fab52b5784aeef7d7950f4080a2ff36eff833812371926690eac31a3f2286e9b"
+        },
+        {
+          "arquivo": "r36-18-sessao-aberta-entrada.entrada.txt",
+          "sha256": "46abeb8420dc7fe8379fc8097008d4be7b37295bc82b7443a36c5c35b29ff57e"
+        },
+        {
+          "arquivo": "r36-18-sessao-aberta-estado.json",
+          "sha256": "4cf999a9841da5cc19b641a3c27ab92865132d27ea22f61afd61ca952d12f557"
+        }
+      ]
+    },
+    {
+      "id": "barra-cresce-para-cima",
+      "pacote": "r36",
+      "resultado": "aprovado",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
+      "resumo": "\"Confirmar e continuar\" põe o resultado no rodapé: o topo da barra sobe 59 px e a base fica em 1963, dentro da vista (1975).",
+      "recibos": [
+        {
+          "arquivo": "r36-19-fixar-entrada.entrada.txt",
+          "sha256": "7ce42a8e851d0c158af49008205037bf25911a6188f03f1824b98cfbf9040b25"
+        },
+        {
+          "arquivo": "r36-19-fixar-estado.json",
+          "sha256": "c06f7ecd1db2dd7fccf08171325e2fa423ff7bd83be622f62b0518a7827d3a4c"
+        },
+        {
+          "arquivo": "r36-20-confirmar-e-continuar-entrada.entrada.txt",
+          "sha256": "e2d340e31e444b6f6fea565058f63810bd6c62ac47c256e07ab1d2427bbf0200"
+        },
+        {
+          "arquivo": "r36-20-confirmar-e-continuar-estado.json",
+          "sha256": "016a7763e87981dd1891e0f73b94e91430bcce97df238402d79b6500cc051a12"
+        }
+      ]
+    },
+    {
+      "id": "barra-arrastada-fica-onde-foi-deixada",
+      "pacote": "r36",
+      "resultado": "aprovado",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte; posição da janela pelo Windows",
+      "resumo": "Sem arrastar, a barra já crescida acompanha a vista quando a janela do Revit é estreitada e devolvida. Arrastada pelo título, fica no lugar nas duas mudanças; a faixa continua acompanhando a vista.",
+      "recibos": [
+        {
+          "arquivo": "r36-21-estreita-barra-crescida-estado.json",
+          "sha256": "2fc8d3426d5264a66fb0ebcd3f22a3c18f3036569ad9e853fe2dd038fa6f3044"
+        },
+        {
+          "arquivo": "r36-22-arrasta-barra.entrada.txt",
+          "sha256": "a5e8e7762126264665f73e0e9cedef029d472db4b93d5f37f26e44c5077713b0"
+        },
+        {
+          "arquivo": "r36-23-barra-arrastada-fica-estado.json",
+          "sha256": "3d7f0af6d3e027f31b025051bdc23198c004fd2fc55ca90f1603d14be786f1a5"
+        }
+      ]
+    },
+    {
+      "id": "cartao-em-vista-estreita",
+      "pacote": "r36",
+      "resultado": "aprovado",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte; posição da janela pelo Windows",
+      "resumo": "Vista de 489 px, cursor em x = 800 e mensagem de 766 px: o cartão encosta na borda esquerda da vista (x = 705), acima do cursor, e fica na tela.",
+      "recibos": [
+        {
+          "arquivo": "r36-24-cartao-vista-estreita-entrada.entrada.txt",
+          "sha256": "c5df4409a62c66cb51963aa774797c99c7d0c2cdeb87cbe6bfc4f14189415566"
+        },
+        {
+          "arquivo": "r36-24-cartao-vista-estreita-estado.json",
+          "sha256": "cf2df3248f6d74097c3c7a8e756296aa4a01a3e146987dae5f4d84b845c1aad8"
+        }
+      ]
+    },
+    {
+      "id": "captura-e-ligacao-na-r36",
+      "pacote": "r36",
+      "resultado": "aprovado",
+      "prova": "pedido pela ponte (mesmos métodos da sessão), sem entrada real",
+      "resumo": "Destino junto de uma ponta compatível: capturada, confirmada e ligada (1 tubo, 1,50 m, luva); conferido no log do produto.",
+      "recibos": [
+        {
+          "arquivo": "r36-27-par-para-captura.json",
+          "sha256": "03e20cbf607455803d3350dbd3938f36483c3f992b15abb2ccd93593861e4ccc"
+        },
+        {
+          "arquivo": "r36-28-iniciar.json",
+          "sha256": "b6df9a002b321ed6af6048fa2fc021b7288ade1287acff6a7d0df15d18427342"
+        },
+        {
+          "arquivo": "r36-29-fixar-na-ponta.json",
+          "sha256": "bcf980b485d4725b2445cc7da599d82e6308db0885d45823243c93d9b2d2494a"
+        },
+        {
+          "arquivo": "r36-30-capturado-estado.json",
+          "sha256": "f9931f9c366b2fa71fdd0e420bf19ddeda66a9a73ed431ffd89d46ca72690153"
+        },
+        {
+          "arquivo": "r36-31-confirmar-estado.json",
+          "sha256": "f5cfcd57ccaa2e9afbc8a58d6c16fc27f3caa9f84b8e3a5db0041a6d4091232c"
+        },
+        {
+          "arquivo": "r36-31-confirmar-pedido.json",
+          "sha256": "c890a56256da468a65338b72ad18da572d51248b2f28a3c4b496e2859a0d090b"
+        },
+        {
+          "arquivo": "r36-32-depois-estado.json",
+          "sha256": "eeb8f92113a342a869f7a643926716cc28dfc5b3ae53cbbb35734f34a5c4263a"
         }
       ]
     }
@@ -2409,8 +2663,8 @@
     "documentosAbertos": 1,
     "qaModificadaENaoSalva": true,
     "arquivoQaEmDiscoInalterado": true,
-    "elementos": 22383,
-    "tubos": 562,
+    "elementos": 22409,
+    "tubos": 568,
     "sessaoAtiva": false,
     "hookAtivo": false,
     "previaRegistrada": false
@@ -2422,7 +2676,6 @@
     "Captura só de ponta livre de tubo reto. Aparelhos, junção em tubo, reduções e ventilação continuam fora.",
     "Troca de lado do cartão: vista só junto do topo; a borda direita da planta fica sob uma janela de outro aplicativo nesta máquina.",
     "Recusa do comando com a aba da vista destacada da janela principal: não ensaiada (só o caminho com a vista encaixada).",
-    "Retirada das rotas com curva quando o ensaio da curva falha: não ensaiada; os três tipos de tubo da cópia de QA têm curva nas preferências.",
     "Teto de 400 traços por trecho e dica do botão Alternar: só por leitura do código.",
     "Painel web de outro add-in com o foco (classe Chrome_): não ensaiado; o ensaio da caixa de texto usou o campo de busca do Revit.",
     "Sessão viva numa versão antiga do pacote enquanto outra é instalada: o botão da versão nova abre uma segunda sessão."
