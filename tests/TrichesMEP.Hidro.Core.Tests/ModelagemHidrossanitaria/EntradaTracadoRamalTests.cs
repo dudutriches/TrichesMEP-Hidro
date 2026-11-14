@@ -287,11 +287,14 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         }
 
         // Manda o movimento, as rodas, a soltura dos outros botões e cada tecla em pressão e soltura, comum e de sistema,
-        // com e sem o bit 30, com e sem a própria tecla pressionada. Repete isso sob cada combinação das oito teclas
-        // físicas de Shift, Ctrl, Alt e Windows, pressionadas antes e soltas depois, e com outro botão do mouse seguro.
-        // As teclas seguras vêm por último no laço: as mensagens delas trazem soltura, e quem segue o modificador pela
-        // mensagem só o vê solto depois das outras teclas. O estado segue o GetKeyState: com Shift, Ctrl ou Alt seguro,
-        // o código do lado e o genérico aparecem juntos; o Windows não tem código genérico. A varredura inclui
+        // com e sem o bit 30, com e sem a própria tecla pressionada. Repete isso sob cada combinação das teclas físicas
+        // de Shift, Ctrl, Alt e Windows, pressionadas antes, na ordem da lista e na inversa, e soltas depois, da última
+        // para a primeira, e com outro botão do mouse seguro. A combinação não junta as duas teclas de Shift, de Ctrl ou
+        // de Alt: com as duas seguras, a segunda pressão chega com o bit 30, porque o código genérico já estava seguro, e
+        // no Shift o Windows não entrega a primeira soltura; o laço de teclas já manda essas formas. As teclas seguras
+        // vêm por último no laço, com as solturas antes das pressões: quem segue o modificador pela mensagem o vê seguro
+        // durante as outras teclas e de novo até a soltura física. O estado segue o GetKeyState: com Shift, Ctrl ou Alt
+        // seguro, o código do lado e o genérico aparecem juntos; o Windows não tem código genérico. A varredura inclui
         // combinações que a entrada física não produz, como a soltura sem o bit 30, mas que uma mensagem postada pode
         // trazer; nenhuma é consumida nem fecha a espera.
         private static void VarrerEntradaQueNaoFechaAEspera(EntradaTracadoRamal entrada, bool botaoSeguro, uint tempo)
@@ -299,44 +302,48 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             int[] fisicas = { 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0x5B, 0x5C };
             int[][] outrosBotoes = { new int[0], new[] { 2 }, new[] { 4 }, new[] { 5 }, new[] { 6 }, new[] { 2, 4, 5, 6 } };
             for (int conjunto = 0; conjunto < 1 << fisicas.Length; conjunto++)
-                foreach (int[] botoes in outrosBotoes)
-                {
-                    var pressionadas = new bool[256];
-                    pressionadas[1] = botaoSeguro;
-                    foreach (int botao in botoes) pressionadas[botao] = true;
-                    Predicate<int> estado = t => pressionadas[t];
-                    for (int i = 0; i < fisicas.Length; i++)
-                        if ((conjunto >> i & 1) != 0) MudarTeclaFisica(entrada, pressionadas, fisicas[i], true, tempo);
-                    foreach (uint mouse in new uint[] { 0x200, 0x20A, 0x20E, 0x205, 0x208, 0x20C })
-                        ConferirQueNaoFechaAEspera(entrada, mouse, 0, false, estado, tempo);
-                    foreach (int k in Enumerable.Range(3, 252).OrderBy(t => pressionadas[t]).ToArray())
+            {
+                if ((conjunto & conjunto >> 1 & 0x15) != 0) continue; // as duas teclas de Shift, de Ctrl ou de Alt
+                int[] teclas = fisicas.Where((t, i) => (conjunto >> i & 1) != 0).ToArray();
+                foreach (int[] ordem in new[] { teclas, Enumerable.Reverse(teclas).ToArray() })
+                    foreach (int[] botoes in outrosBotoes)
                     {
-                        if (k >= 4 && k <= 6) continue; // VK 4 a 6 são botões do mouse
-                        bool segura = pressionadas[k];
-                        foreach (uint mensagem in new uint[] { 0x100, 0x101, 0x104, 0x105 })
-                            foreach (bool repetida in new[] { false, true })
-                                foreach (bool propria in new[] { false, true })
-                                {
-                                    pressionadas[k] = segura || propria;
-                                    ConferirQueNaoFechaAEspera(entrada, mensagem, k, repetida, estado, tempo);
-                                }
-                        pressionadas[k] = segura;
+                        var pressionadas = new bool[256];
+                        pressionadas[1] = botaoSeguro;
+                        foreach (int botao in botoes) pressionadas[botao] = true;
+                        Predicate<int> estado = t => pressionadas[t];
+                        foreach (int fisica in ordem) MudarTeclaFisica(entrada, pressionadas, fisica, true, tempo);
+                        foreach (uint mouse in new uint[] { 0x200, 0x20A, 0x20E, 0x205, 0x208, 0x20C })
+                            ConferirQueNaoFechaAEspera(entrada, mouse, 0, false, estado, tempo);
+                        foreach (int k in Enumerable.Range(3, 252).OrderBy(t => pressionadas[t]).ToArray())
+                        {
+                            if (k >= 4 && k <= 6) continue; // VK 4 a 6 são botões do mouse
+                            bool segura = pressionadas[k];
+                            foreach (uint mensagem in segura ? new uint[] { 0x101, 0x105, 0x100, 0x104 } : new uint[] { 0x100, 0x101, 0x104, 0x105 })
+                                foreach (bool repetida in new[] { false, true })
+                                    foreach (bool propria in new[] { false, true })
+                                    {
+                                        pressionadas[k] = segura || propria;
+                                        ConferirQueNaoFechaAEspera(entrada, mensagem, k, repetida, estado, tempo);
+                                    }
+                            pressionadas[k] = segura;
+                        }
+                        foreach (int fisica in Enumerable.Reverse(ordem)) MudarTeclaFisica(entrada, pressionadas, fisica, false, tempo);
                     }
-                    for (int i = fisicas.Length - 1; i >= 0; i--)
-                        if ((conjunto >> i & 1) != 0) MudarTeclaFisica(entrada, pressionadas, fisicas[i], false, tempo);
-                }
+            }
         }
 
-        // Pressiona ou solta uma tecla física de Shift, Ctrl, Alt ou Windows como o Windows a entrega. A mensagem traz o
-        // código genérico de Shift, Ctrl e Alt (o Windows vem pelo código do lado), e o estado mostra o do lado e o
-        // genérico juntos. Com o Alt seguro, ou na soltura dele, e o Ctrl solto, a mensagem é de sistema; com o Ctrl
-        // seguro, como no AltGr, ela é comum.
+        // Pressiona ou solta uma tecla física de Shift, Ctrl, Alt ou Windows com a mensagem que o Windows entrega nas
+        // sequências da varredura. A mensagem traz o código genérico de Shift, Ctrl e Alt (o Windows vem pelo código do
+        // lado), e o estado mostra o do lado e o genérico juntos. Ela é de sistema com o Alt seguro e o Ctrl solto, já
+        // contando esta tecla, e comum nos outros casos: com o Ctrl seguro, como no AltGr, e na soltura do Alt, que na
+        // varredura sempre vem depois de outras teclas.
         private static void MudarTeclaFisica(EntradaTracadoRamal entrada, bool[] pressionadas, int fisica, bool pressao, uint tempo)
         {
             pressionadas[fisica] = pressao;
             for (int g = 0; g < 3; g++) pressionadas[16 + g] = pressionadas[0xA0 + 2 * g] || pressionadas[0xA1 + 2 * g];
             int tecla = fisica >= 0xA0 && fisica <= 0xA5 ? 16 + (fisica - 0xA0) / 2 : fisica;
-            uint mensagem = (!pressionadas[17] && (pressionadas[18] || tecla == 18) ? 0x104u : 0x100u) + (pressao ? 0u : 1u);
+            uint mensagem = (!pressionadas[17] && pressionadas[18] ? 0x104u : 0x100u) + (pressao ? 0u : 1u);
             ConferirQueNaoFechaAEspera(entrada, mensagem, tecla, !pressao, t => pressionadas[t], tempo);
         }
 
