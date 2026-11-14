@@ -14,6 +14,8 @@ $Local = Get-Content -LiteralPath $arquivoLocal -Raw -Encoding UTF8 | ConvertFro
 foreach ($campo in 'ponte', 'execucao', 'vistaId', 'tuboDeReferencia') { if (-not $Local.$campo) { throw "local.json sem o campo $campo." } }
 # Forma canonica (sem barra final, barras invertidas): e com ela que a DLL compara a pasta de onde a Ponte executa.
 $Local.execucao = [IO.Path]::GetFullPath($Local.execucao).TrimEnd('\')
+# Sem a barra, a raiz de uma unidade ('Q:') e relativa a unidade: a DLL montaria 'Q:robustez' e recusaria todo pedido.
+if ($Local.execucao -match '^[a-z]:$') { throw "local.json: execucao nao pode ser a raiz de uma unidade ($($Local.execucao))." }
 $Registros = Join-Path $LocalDir 'robustez'
 $Execucao = Join-Path $Local.execucao 'robustez'
 

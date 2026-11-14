@@ -72,6 +72,12 @@ if (-not $ok) { $r.erro = 'falso: falha pedida' }
     $r = Rodar 'ok' ("`$o = [Console]::OutputEncoding; try { [Console]::OutputEncoding = [Text.Encoding]::GetEncoding(850); . '$nat\Local.ps1'; " +
         "'registros-ok=' + (Test-Path -LiteralPath (Split-Path `$Registros)) + ' execucao=' + `$Local.execucao } finally { [Console]::OutputEncoding = `$o }")
     Conferir 'acento com o console na pagina 850' ($r.saida -match 'registros-ok=True' -and $r.saida.Contains("execucao=$S\exec`r")) $r
+    # execucao na raiz de uma unidade: a DLL juntaria 'C:' e 'robustez' como 'C:robustez' e recusaria todo pedido.
+    $arquivoLocal = Join-Path $repo '.local\ensaios-revit\local.json'
+    [IO.File]::WriteAllText($arquivoLocal, (@{ ponte = (Join-Path $S 'ponte'); execucao = 'C:\'; vistaId = 1; tuboDeReferencia = 2 } | ConvertTo-Json), $utf8)
+    $r = Rodar 'ok' ". '$nat\Local.ps1'; 'execucao=' + `$Local.execucao"
+    [IO.File]::WriteAllText($arquivoLocal, $json, $utf8)
+    Conferir 'Local recusa execucao na raiz de uma unidade' ($r.saida -match 'raiz de uma unidade') $r
 
     $r = Rodar 'ok' "& '$nat\passo.ps1' -Recibo p1"
     Conferir 'passo so com estado' ($r.saida -match 'FIM-OK' -and (Test-Path -LiteralPath (Join-Path $recibos 'p1-estado.json'))) $r
@@ -122,6 +128,12 @@ if (-not $ok) { $r.erro = 'falso: falha pedida' }
         [EntradaQaOffline]::Enviados = 0
         $o = [EntradaQaOffline]::Executar($p, [int][EntradaQaOffline]::DonoDaFrente())
         Conferir "Esc recusado: $p" ($o -match 'ABORTADO: Esc so pelo modo tecla' -and [EntradaQaOffline]::Enviados -eq 0) ([pscustomobject]@{ saida = $o; log = @() })
+    }
+    # SendInput recebe (ushort)vk: 65563 e -65509 virariam 27. Fora de 1 a 254 nenhuma tecla sai.
+    foreach ($p in 'tecla 65563', 'td 65563', 'ts -65509', 'tecla 0', 'tecla 255') {
+        [EntradaQaOffline]::Enviados = 0
+        $o = [EntradaQaOffline]::Executar($p, [int][EntradaQaOffline]::DonoDaFrente())
+        Conferir "VK fora de 1 a 254 recusado: $p" ($o -match 'ABORTADO: VK fora de 1 a 254' -and [EntradaQaOffline]::Enviados -eq 0) ([pscustomobject]@{ saida = $o; log = @() })
     }
     [EntradaQaOffline]::Enviados = 0
     $o = [EntradaQaOffline]::Executar('tecla 13', [int][EntradaQaOffline]::DonoDaFrente())

@@ -18,6 +18,7 @@ def colher(padroes):
 
 E = 'entrada real (SendInput) com diagnóstico da sessão pela ponte'
 P = 'pedido pela ponte (mesmos métodos da sessão), sem entrada real'
+PE = 'pedido pela ponte (mesmos métodos da sessão) e entrada real (SendInput)'
 cenarios = [
  # ------------------------------------------------------------ robustez
  ('enter-mantido', 'r20', 'defeito demonstrado na R04 e corrigido', E,
@@ -31,7 +32,8 @@ cenarios = [
   'Com o foco na barra a prévia segue o cursor e o clique na planta fixa o ponto indicado.',
   [r'r21-0[1-7]-']),
  ('esc-apos-confirmar-e-continuar', 'r24', 'defeito corrigido e aprovado',
-  P + '; Esc por mensagem na fila da thread do Revit. Exceção: em r22-13, clique real e Esc pelo teclado global (SendInput)',
+  PE + ': Esc por mensagem na fila da thread do Revit, foco na barra e na vista por clique real. '
+  'Exceção: em r22-13, clique real e Esc pelo teclado global',
   'Esc logo após "Confirmar e continuar": o trecho confirmado fica, só a prévia sai e a sessão encerra. '
   'Ensaiado com o foco na barra e na vista, e com as duas ações pendentes no mesmo ciclo.',
   [r'r22-0[4-5]-', r'r22-1[0-4]-', r'r24-4[0-3]-', r'r24-5[0-6]-']),
@@ -54,20 +56,20 @@ cenarios = [
  ('outro-aplicativo-em-primeiro-plano', 'r27', 'aprovado', E,
   'Com outro aplicativo na frente e o cursor sobre a planta o destino não muda; ao voltar ao Revit a prévia retoma.',
   [r'r27-8[0-7]-']),
- ('dialogo-nativo-durante-a-sessao', 'r27, r32 e r35 a r37', 'aprovado', E,
+ ('dialogo-nativo-durante-a-sessao', 'r27, r32, r34 e r36', 'aprovado', E,
   'O lembrete nativo de salvamento abriu durante a sessão, cinco vezes. Foi cancelado sem salvar; a sessão continuou.',
   [r'r27-6[0-8]-', r'r32-0[1-5]-', r'r35-09-', r'r36-17-', r'r37-07-']),
- ('troca-de-vista', 'r27', 'aprovado', P,
+ ('troca-de-vista', 'r27', 'aprovado', PE + ' para mover o cursor e fechar o aviso com Enter',
   'Ativar outra vista encerra a sessão com aviso; prévia, entrada e eventos são liberados; modelo intacto.',
   [r'r27-2[0-8]-']),
- ('edicao-externa-do-modelo', 'r27', 'aprovado', P,
+ ('edicao-externa-do-modelo', 'r27', 'aprovado', PE + ' para mover o cursor e fechar o aviso com Enter',
   'Uma transação externa encerra a sessão com aviso; só os elementos da edição externa foram acrescentados; '
   'uma segunda edição não alcança a sessão encerrada.',
   [r'r27-3[0-8]-']),
- ('troca-de-documento', 'r27', 'aprovado', P,
+ ('troca-de-documento', 'r27', 'aprovado', PE + ' para mover o cursor e fechar o aviso com Enter',
   'Abrir e ativar outro documento encerra a sessão com aviso; ao voltar, a sessão encerrada não reage.',
   [r'r27-4[0-8]-']),
- ('fechamento-do-documento', 'r29', 'aprovado', P + '; fechamento pelo comando nativo Fechar',
+ ('fechamento-do-documento', 'r29', 'aprovado', PE + ' para mover o cursor; fechamento pelo comando nativo Fechar',
   'Fechar o documento da sessão (cópia QA2, sem salvar) encerra tudo sem diálogo e sem erro no log; '
   'o Revit segue aberto e o outro documento fica idêntico.',
   [r'r29-0[5-9]-', r'r29-1[0-7]-']),
@@ -252,6 +254,10 @@ doc = {
 }
 vazios = [c['id'] for c in doc['cenarios'] if not c['recibos']]
 assert not vazios, vazios
+# A prova tem de dizer se houve entrada real: entrada.ps1 grava um recibo .entrada.txt a cada uso.
+divergentes = [c['id'] for c in doc['cenarios'] if any(r['arquivo'].endswith('.entrada.txt') for r in c['recibos'])
+               != ('entrada real' in c['prova'] and 'sem entrada real' not in c['prova'])]
+assert not divergentes, divergentes
 io.open(saida, 'w', encoding='utf-8', newline='\n').write(json.dumps(doc, ensure_ascii=False, indent=2) + '\n')
 # Um recibo pode servir a dois cenarios: o total de referencias e maior que o de recibos.
 print(len(doc['cenarios']), 'cenarios;', sum(len(c['recibos']) for c in doc['cenarios']), 'referencias a',

@@ -69,18 +69,18 @@ Os ensaios usaram a cópia própria de QA no Revit 2023, a 200% de escala (192 D
 |---|---|---|---|
 | Enter mantido | A repetição da tecla que confirmou não chega ao Revit nem reabre a ferramenta. | Defeito demonstrado na R04, corrigido na r20 | Entrada real |
 | Cliques rápidos | Clique triplo fixa uma vez; duplo em "Confirmar e continuar" monta uma vez. | Aprovado, r20 | Entrada real |
-| Esc logo após "Confirmar e continuar" | O trecho confirmado fica, só a prévia sai, a sessão encerra. | Dois defeitos corrigidos; aprovado na r24 com o foco na barra e na vista | Pela API; Esc por mensagem na fila da thread. Exceção: em r22-13, clique real e Esc pelo teclado global |
+| Esc logo após "Confirmar e continuar" | O trecho confirmado fica, só a prévia sai, a sessão encerra. | Dois defeitos corrigidos; aprovado na r24 com o foco na barra e na vista | Pela API e entrada real: Esc por mensagem na fila da thread, foco na barra e na vista por clique real. Exceção: em r22-13, clique real e Esc pelo teclado global |
 | Pan com botão central | A sessão sobrevive; depois do pan o clique fixa o ponto do modelo indicado. | Aprovado, r24 | Entrada real |
 | Zoom durante o clique | Roda e clique com 0 a 14 ms, nas duas ordens: fixação recusada, nenhum destino trocado. | Aprovado, r24 | Entrada real |
 | Foco na barra | A prévia segue o cursor e o clique na planta fixa. | Defeito corrigido; aprovado na r21 | Entrada real |
 | Foco em outro painel do Revit | Com o foco no Navegador, a prévia segue o cursor, Espaço alterna, o primeiro clique fixa e nada fica desenhado ao encerrar. | Defeito demonstrado na r25/r26 (a planta não repintava), corrigido na r27 | Entrada real |
 | Campo de Propriedades em edição | A sessão pausa sem tomar foco nem teclas e retoma depois. | Aprovado, r27 | Entrada real |
 | Outro aplicativo na frente | O destino não muda; ao voltar, a prévia retoma. | Aprovado, r27 | Entrada real |
-| Diálogo nativo durante a sessão | O lembrete de salvamento do Revit abriu duas vezes; cancelado sem salvar, a sessão continuou. | Aprovado, r27 e r32 | Entrada real |
-| Troca de vista | Encerra com aviso; prévia, entrada e eventos liberados; modelo idêntico. | Aprovado, r27 | Pela API |
-| Edição externa do modelo | Encerra com aviso; só os elementos da edição externa entram no modelo. | Aprovado, r27 | Pela API |
-| Troca de documento | Encerra com aviso; a sessão encerrada não reage ao voltar. | Aprovado, r27 | Pela API |
-| Fechamento do documento | Encerra sem diálogo e sem erro no log; o Revit segue aberto. | Aprovado, r29 | Comando nativo Fechar numa segunda cópia de QA |
+| Diálogo nativo durante a sessão | O lembrete de salvamento do Revit abriu cinco vezes; cancelado sem salvar, a sessão continuou. | Aprovado, r27, r32, r34 e r36 | Entrada real |
+| Troca de vista | Encerra com aviso; prévia, entrada e eventos liberados; modelo idêntico. | Aprovado, r27 | Pela API e entrada real: cursor e Enter que fecha o aviso |
+| Edição externa do modelo | Encerra com aviso; só os elementos da edição externa entram no modelo. | Aprovado, r27 | Pela API e entrada real: cursor e Enter que fecha o aviso |
+| Troca de documento | Encerra com aviso; a sessão encerrada não reage ao voltar. | Aprovado, r27 | Pela API e entrada real: cursor e Enter que fecha o aviso |
+| Fechamento do documento | Encerra sem diálogo e sem erro no log; o Revit segue aberto. | Aprovado, r29 | Comando nativo Fechar numa segunda cópia de QA; cursor por entrada real |
 | Curva real por tipo de tubo | A prévia desenha a curva do tipo de tubo; o ensaio deixa o modelo idêntico. | Aprovado em dois tipos, r24; comparação visual | Pela API e tela |
 | Captura de ponta compatível | O destino vira a ponta; só rotas alinhadas. | Aprovado, r28 | Entrada real |
 | Recusas | Outro sistema, DN, cota e direção: sem rota, motivo na tela, modelo idêntico. | Aprovado, r28 | Entrada real |
@@ -123,7 +123,7 @@ Os ensaios usaram a cópia própria de QA no Revit 2023, a 200% de escala (192 D
 - Não foram ensaiados no Revit: a recusa com a aba da vista destacada (só o caminho com a vista encaixada), o teto de traços do tracejado, a dica do botão Alternar e um painel web de outro add-in com o foco.
 - O limite exato da luva fica entre 0,80° e 0,92°; foi medido com um tipo de tubo e um DN.
 - A coincidência entre o contorno da curva na prévia e a peça criada foi conferida na tela, não medida.
-- Os cenários "pela API" não passam pelo mouse e teclado reais; os de entrada real não cobrem toda combinação de tempo.
+- Os cenários só "pela API" não passam pelo mouse e teclado reais; os de entrada real não cobrem toda combinação de tempo.
 - Com uma sessão aberta numa versão antiga do pacote, instalar outra versão e clicar no botão abre uma segunda sessão; a antiga encerra com aviso na primeira alteração do modelo.
 - Nenhum documento foi salvo. A cópia de QA ficou aberta e modificada, com 22.421 elementos e 571 tubos, incluindo os tubos de ensaio e as ligações confirmadas.
 

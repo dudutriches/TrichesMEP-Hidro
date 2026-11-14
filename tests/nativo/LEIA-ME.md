@@ -29,7 +29,7 @@ As DLLs compiladas, o `pedido.json` e as cópias do modelo ficam na pasta de exe
 
 1. Copie `local.exemplo.json` para `.local\ensaios-revit\local.json`, no clone principal, e preencha:
    - `ponte`: pasta da Ponte, onde está o `send.ps1`;
-   - `execucao`: pasta de execução do harness. Dentro dela ficam `robustez\` (DLLs e `pedido.json`) e as cópias do modelo, com nomes fixos no harness: `tracado-interativo\Hidro-Tracado-Interativo-QA.rvt` e, só para os pedidos com `"doc":"qa2"`, `robustez\Hidro-Robustez-QA2.rvt`;
+   - `execucao`: pasta de execução do harness, que não pode ser a raiz de uma unidade. Dentro dela ficam `robustez\` (DLLs e `pedido.json`) e as cópias do modelo, com nomes fixos no harness: `tracado-interativo\Hidro-Tracado-Interativo-QA.rvt` e, só para os pedidos com `"doc":"qa2"`, `robustez\Hidro-Robustez-QA2.rvt`;
    - `vistaId`: ID da planta de piso de ensaio na cópia do modelo;
    - `tuboDeReferencia`: ID de um tubo sanitário da cópia, usado como amostra de tipo e sistema.
 2. Copie o modelo de ensaio para `<execucao>\tracado-interativo\Hidro-Tracado-Interativo-QA.rvt`.
@@ -58,5 +58,5 @@ python gerar-evidencia.py ..\..\docs\testes\tracado-robustez-<pacote>-<data>.jso
 
 - A cópia do modelo nunca é salva. Os modos `editar` e `tipoSemCurva` alteram a cópia diretamente; `pedir`, `tecla` e `faixa` podem fazer a sessão, ou o comando postado, alterá-la. `pedir`, `tecla` e `fixar` recusam uma sessão que não seja de uma das cópias. `fecharAtivo` recusa a QA2 modificada, para o Fechar nativo não pedir para salvar.
 - Documentos do usuário não são fechados nem alterados. O harness não confere isso sozinho: os recibos não dizem se um documento foi salvo.
-- Esc não é enviado por teclado sintético global: vai por mensagem na fila da thread do Revit (modo `tecla`). `entrada.ps1` recusa a tecla 27.
+- Esc não é enviado por teclado sintético global: vai por mensagem na fila da thread do Revit (modo `tecla`). `entrada.ps1` recusa a tecla 27 e qualquer VK fora de 1 a 254, que o SendInput truncaria (65563 viraria Esc).
 - Os recibos trazem inventários e caminhos da máquina. Por isso ficam fora do repositório; a documentação cita só nome e SHA-256.

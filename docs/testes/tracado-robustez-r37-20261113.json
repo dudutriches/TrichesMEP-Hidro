@@ -138,7 +138,7 @@
       "id": "esc-apos-confirmar-e-continuar",
       "pacote": "r24",
       "resultado": "defeito corrigido e aprovado",
-      "prova": "pedido pela ponte (mesmos métodos da sessão), sem entrada real; Esc por mensagem na fila da thread do Revit. Exceção: em r22-13, clique real e Esc pelo teclado global (SendInput)",
+      "prova": "pedido pela ponte (mesmos métodos da sessão) e entrada real (SendInput): Esc por mensagem na fila da thread do Revit, foco na barra e na vista por clique real. Exceção: em r22-13, clique real e Esc pelo teclado global",
       "resumo": "Esc logo após \"Confirmar e continuar\": o trecho confirmado fica, só a prévia sai e a sessão encerra. Ensaiado com o foco na barra e na vista, e com as duas ações pendentes no mesmo ciclo.",
       "recibos": [
         {
@@ -614,7 +614,7 @@
     },
     {
       "id": "dialogo-nativo-durante-a-sessao",
-      "pacote": "r27, r32 e r35 a r37",
+      "pacote": "r27, r32, r34 e r36",
       "resultado": "aprovado",
       "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
       "resumo": "O lembrete nativo de salvamento abriu durante a sessão, cinco vezes. Foi cancelado sem salvar; a sessão continuou.",
@@ -673,7 +673,7 @@
       "id": "troca-de-vista",
       "pacote": "r27",
       "resultado": "aprovado",
-      "prova": "pedido pela ponte (mesmos métodos da sessão), sem entrada real",
+      "prova": "pedido pela ponte (mesmos métodos da sessão) e entrada real (SendInput) para mover o cursor e fechar o aviso com Enter",
       "resumo": "Ativar outra vista encerra a sessão com aviso; prévia, entrada e eventos são liberados; modelo intacto.",
       "recibos": [
         {
@@ -718,7 +718,7 @@
       "id": "edicao-externa-do-modelo",
       "pacote": "r27",
       "resultado": "aprovado",
-      "prova": "pedido pela ponte (mesmos métodos da sessão), sem entrada real",
+      "prova": "pedido pela ponte (mesmos métodos da sessão) e entrada real (SendInput) para mover o cursor e fechar o aviso com Enter",
       "resumo": "Uma transação externa encerra a sessão com aviso; só os elementos da edição externa foram acrescentados; uma segunda edição não alcança a sessão encerrada.",
       "recibos": [
         {
@@ -763,7 +763,7 @@
       "id": "troca-de-documento",
       "pacote": "r27",
       "resultado": "aprovado",
-      "prova": "pedido pela ponte (mesmos métodos da sessão), sem entrada real",
+      "prova": "pedido pela ponte (mesmos métodos da sessão) e entrada real (SendInput) para mover o cursor e fechar o aviso com Enter",
       "resumo": "Abrir e ativar outro documento encerra a sessão com aviso; ao voltar, a sessão encerrada não reage.",
       "recibos": [
         {
@@ -808,7 +808,7 @@
       "id": "fechamento-do-documento",
       "pacote": "r29",
       "resultado": "aprovado",
-      "prova": "pedido pela ponte (mesmos métodos da sessão), sem entrada real; fechamento pelo comando nativo Fechar",
+      "prova": "pedido pela ponte (mesmos métodos da sessão) e entrada real (SendInput) para mover o cursor; fechamento pelo comando nativo Fechar",
       "resumo": "Fechar o documento da sessão (cópia QA2, sem salvar) encerra tudo sem diálogo e sem erro no log; o Revit segue aberto e o outro documento fica idêntico.",
       "recibos": [
         {

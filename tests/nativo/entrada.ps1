@@ -12,7 +12,7 @@ param(
     me / ms           botao central desce / sobe
     de / ds           botao direito desce / sobe      direito = de + ds
     roda N            N entalhes da roda (positivo aproxima)
-    td VK / ts VK     tecla desce / sobe (VK decimal)   tecla VK = td + ts
+    td VK / ts VK     tecla desce / sobe (VK decimal, 1 a 254)   tecla VK = td + ts
     espera MS
   Antes de cada evento confere que a janela em primeiro plano pertence ao processo do Revit;
   antes de botoes, que a janela sob o cursor tambem pertence. Caso contrario aborta e solta tudo.
@@ -125,6 +125,8 @@ public static class EntradaQa
                 else if (nome == "td" || nome == "ts" || nome == "tecla")
                 {
                     int vk = int.Parse(p[1]);
+                    // SendInput recebe (ushort)vk: fora de 1 a 254 o valor truncado pode ser outra tecla (65563 vira Esc).
+                    if (vk < 1 || vk > 254) throw new ArgumentException("VK fora de 1 a 254: " + p[1]);
                     if (vk == 27) throw new ArgumentException("Esc so pelo modo tecla da ponte (mensagem na fila da thread do Revit)");
                     if (nome != "ts") { Tecla(vk, false); teclas.Add(vk); }
                     if (nome != "td") { Tecla(vk, true); teclas.Remove(vk); }
