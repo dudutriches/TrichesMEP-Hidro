@@ -3,6 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using TrichesMEP.Hidro.Core.Infra;
 using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 
@@ -44,19 +47,27 @@ namespace TrichesMEP.Hidro.Janelas
         internal void AtualizarArea(AreaViewportRamal area)
         {
             _area = area;
+            IntPtr melhor = _descartada ? IntPtr.Zero : LocalizarVista(_dono, area);
+            if (_vista != melhor) Suspender();
+            _vista = melhor;
+        }
+
+        /// <summary>Janela da vista dentro da janela principal: a descendente mais profunda que ocupa a área.
+        /// Zero quando não há, como na aba de vista destacada da janela principal.</summary>
+        internal static IntPtr LocalizarVista(IntPtr dono, AreaViewportRamal area)
+        {
             IntPtr melhor = IntPtr.Zero;
             int profundidade = -1;
-            if (!_descartada && area.Direita > area.Esquerda && area.Base > area.Topo)
-                EnumChildWindows(_dono, (janela, dado) =>
+            if (area.Direita > area.Esquerda && area.Base > area.Topo)
+                EnumChildWindows(dono, (janela, dado) =>
                 {
                     if (!IsWindowVisible(janela) || !GetWindowRect(janela, out AreaViewportRamal r) || !area.MesmaArea(r)) return true;
                     int nivel = 0;
-                    for (IntPtr pai = janela; pai != IntPtr.Zero && pai != _dono; pai = GetParent(pai)) nivel++;
+                    for (IntPtr pai = janela; pai != IntPtr.Zero && pai != dono; pai = GetParent(pai)) nivel++;
                     if (nivel > profundidade) { melhor = janela; profundidade = nivel; }
                     return true;
                 }, IntPtr.Zero);
-            if (_vista != melhor) Suspender();
-            _vista = melhor;
+            return melhor;
         }
 
         internal AreaViewportRamal Area => _area;
@@ -98,7 +109,12 @@ namespace TrichesMEP.Hidro.Janelas
             GetClassName(janela, classe, classe.Capacity);
             string nome = classe.ToString();
             return nome.IndexOf("Edit", StringComparison.OrdinalIgnoreCase) >= 0
-                || nome.IndexOf("ComboBox", StringComparison.OrdinalIgnoreCase) >= 0;
+                || nome.IndexOf("ComboBox", StringComparison.OrdinalIgnoreCase) >= 0
+                // Painel web de outro add-in (WebView2/CEF): o campo não é visível daqui; com o foco nele a sessão espera.
+                || nome.StartsWith("Chrome_", StringComparison.Ordinal)
+                // Caixa de texto WPF não tem janela própria: o foco Win32 fica no HwndWrapper que a hospeda.
+                || nome.StartsWith("HwndWrapper", StringComparison.Ordinal)
+                    && (Keyboard.FocusedElement is TextBoxBase || Keyboard.FocusedElement is PasswordBox);
         }
 
         private IntPtr Processar(int codigo, IntPtr removida, IntPtr ponteiro)

@@ -98,11 +98,12 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             double dx = destinoXmm - origemMm.X, dy = destinoYmm - origemMm.Y;
             double avanco = (dx * direcaoX + dy * direcaoY) / modulo, desvio = Math.Abs(dy * direcaoX - dx * direcaoY) / modulo;
             if (!(avanco > 0)) return "O destino está atrás da saída: o ramal só segue para a frente dela.";
-            if (desvio <= 25) return $"Trecho reto de {avanco:0} mm: o mínimo é {comprimentoMinimoMm:0} mm.";
-            double diagonal = comprimentoMinimoMm / Math.Sqrt(2);
+            // Medidas arredondadas para o lado que não contradiz o limite ao lado delas (199,7 não vira "200 de 200").
+            if (desvio <= 25) return $"Trecho reto de {Math.Floor(avanco):0} mm: o mínimo é {comprimentoMinimoMm:0} mm.";
+            double diagonal = comprimentoMinimoMm / Math.Sqrt(2), limite = Math.Ceiling(diagonal);
             if (desvio < diagonal)
-                return $"Desvio lateral de {desvio:0} mm: até 25 mm o ramal sai reto e a partir de {diagonal:0} mm cabe o desvio a 45°.";
-            return $"Faltam {comprimentoMinimoMm - (avanco - desvio):0} mm de avanço: o trecho reto antes do desvio a 45° tem no mínimo {comprimentoMinimoMm:0} mm.";
+                return $"Desvio lateral de {Math.Min(Math.Ceiling(desvio), limite - 1):0} mm: até 25 mm o ramal sai reto e a partir de {limite:0} mm cabe o desvio a 45°.";
+            return $"Faltam {Math.Ceiling(comprimentoMinimoMm - (avanco - desvio)):0} mm de avanço: o trecho reto antes do desvio a 45° tem no mínimo {comprimentoMinimoMm:0} mm.";
         }
 
         private static void AdicionarAlternativa(List<AlternativaRamal> alternativas, string id, string nome,

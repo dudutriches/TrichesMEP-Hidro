@@ -54,6 +54,20 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             return melhor;
         }
 
+        /// <summary>Captura sob o cursor: avalia a ponta mais próxima dentro do raio. Se ela for recusada, vale outra
+        /// ponta na mesma posição em planta que possa receber o ramal (tubo vertical solto sobre a ponta de um
+        /// coletor, tubos empilhados); sem outra, fica a recusa. Nulo quando não há ponta no raio.</summary>
+        public static CapturaRamal NoCursor(IReadOnlyCollection<PontaLivreRamal> pontas, double xMm, double yMm, double raioMm,
+            Func<PontaLivreRamal, CapturaRamal> avaliar)
+        {
+            PontaLivreRamal perto = MaisProxima(pontas, xMm, yMm, raioMm);
+            if (perto == null) return null;
+            CapturaRamal captura = avaliar(perto);
+            return captura.Recusa == null ? captura : pontas
+                .Where(p => p != perto && Modulo(p.PosicaoMm.X - perto.PosicaoMm.X, p.PosicaoMm.Y - perto.PosicaoMm.Y) <= ToleranciaMm)
+                .Select(avaliar).FirstOrDefault(c => c.Recusa == null) ?? captura;
+        }
+
         public static CapturaRamal Avaliar(Ponto origemMm, double direcaoX, double direcaoY, int sistemaId, double diametroMm,
             double declividadePercentual, double comprimentoMinimoMm, PontaLivreRamal ponta)
         {
@@ -65,7 +79,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 
             var rotas = TracadoRamal.CalcularAlternativas(origemMm, direcaoX, direcaoY, alvo.X, alvo.Y, diametroMm,
                 declividadePercentual, comprimentoMinimoMm);
-            if (rotas.Count == 0) return Recusar("Não há rota até esta ponta com os trechos mínimos de tubo e conexão.");
+            const string semRota = "Não há rota até esta ponta com os trechos mínimos de tubo e conexão.";
+            if (rotas.Count == 0) return Recusar(semRota);
             Ponto fim = rotas[0].Rota.PontosMm.Last();
             // Quase alinhada, a rota livre é projetada na reta da saída e passaria ao lado da ponta.
             double fora = Modulo(fim.X - alvo.X, fim.Y - alvo.Y);
@@ -75,7 +90,10 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             double horizontalDaPonta = Modulo(ponta.Direcao.X, ponta.Direcao.Y);
             var alinhadas = rotas.Where(a => EmPlanta(Chegada(a.Rota), ponta.Direcao) >= CossenoMinimo).ToArray();
             if (horizontalDaPonta < 0.95 || alinhadas.Length == 0)
-                return Recusar("O ramal chegaria em outra direção: a ponta precisa estar de frente para a chegada, em linha com a saída ou a 45° dela.");
+                // Ponta de frente para a saída: a direção está certa, o que não coube foi o desvio em S até o eixo dela.
+                return Recusar(horizontalDaPonta >= 0.95 && EmPlanta(new Ponto(direcaoX, direcaoY, 0), ponta.Direcao) >= CossenoMinimo
+                    ? semRota
+                    : "O ramal chegaria em outra direção: a ponta precisa estar de frente para a chegada, em linha com a saída ou a 45° dela.");
 
             double acima = fim.Z - alvo.Z;
             if (Math.Abs(acima) > ToleranciaMm)

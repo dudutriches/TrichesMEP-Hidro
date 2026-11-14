@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
@@ -29,6 +30,14 @@ namespace TrichesMEP.Hidro.Comandos
                 if (ui == null || ui.Document.IsFamilyDocument || ui.Document.IsReadOnly ||
                     !(ui.ActiveGraphicalView is ViewPlan planta) || planta.ViewType != ViewType.FloorPlan)
                     throw new InvalidOperationException("Abra uma planta de piso de um projeto editável.");
+
+                // Antes de pedir tubo e declividade: com a aba da vista destacada, a janela dela não fica dentro da
+                // principal e a entrada do traçado não a alcança.
+                var r = ui.GetOpenUIViews().First(v => v.ViewId == planta.Id).GetWindowRectangle();
+                if (EntradaViewportRamal.LocalizarVista(aplicacao.MainWindowHandle, new AreaViewportRamal
+                        { Esquerda = r.Left, Topo = r.Top, Direita = r.Right, Base = r.Bottom }) == IntPtr.Zero)
+                    throw new InvalidOperationException("Não foi possível identificar a planta dentro da janela principal do Revit. " +
+                        "Se a aba da vista está destacada, encaixe-a de volta e chame o comando de novo.");
 
                 Document doc = ui.Document;
                 // Ponta recusada não encerra o comando: o motivo aparece e a escolha se repete, até acertar ou Esc.

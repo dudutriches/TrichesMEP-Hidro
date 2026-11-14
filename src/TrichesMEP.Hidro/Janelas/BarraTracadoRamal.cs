@@ -82,7 +82,7 @@ namespace TrichesMEP.Hidro.Janelas
             _confirmar.IsEnabled = !ocupada && estado.PodeConfirmar;
             _continuar.IsEnabled = _confirmar.IsEnabled && !tuboCapturado.HasValue;
             // Botão cinza sem explicação parecia travado: a dica aparece também no botão desabilitado.
-            _alternar.ToolTip = _alternar.IsEnabled ? null : "Só há uma rota para este destino.";
+            _alternar.ToolTip = !ocupada && estado.Quantidade == 1 ? "Só há uma rota para este destino." : null;
             _ajustar.ToolTip = _confirmar.ToolTip = _continuar.ToolTip = estado.Fixado ? null
                 : "Clique na planta para fixar o destino primeiro.";
             if (estado.Fixado && tuboCapturado.HasValue)

@@ -167,6 +167,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         /// <summary>Retira a geometria sem remover o servidor; chamar no contexto da API Revit.</summary>
         internal void Ocultar()
         {
+            // Nada publicado, nada a apagar: sem rota, a sessão chama a cada quadro e redesenharia todas as vistas.
+            if (_quadro == null) return;
             InvalidarQuadro();
             if (!_descartada && _documento.IsValidObject) Redesenhar();
         }
@@ -215,7 +217,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 for (int i = 1; i < outra.Length; i++)
                 {
                     XYZ a = NaPlanta(outra[i - 1], origemGrafica), delta = NaPlanta(outra[i], origemGrafica) - a;
-                    double comprimento = delta.GetLength(), traco = 1.5 * diametroPes, passo = 2.5 * diametroPes;
+                    // No máximo 400 traços por trecho: com a planta muito afastada, traços de 2,5 DN passariam do
+                    // limite de índices de 16 bits do buffer e as linhas seguintes sairiam erradas.
+                    double comprimento = delta.GetLength(), passo = Math.Max(2.5 * diametroPes, comprimento / 400), traco = 0.6 * passo;
                     for (double t = 0; t < comprimento; t += passo)
                         linhas.Add((a + delta * (t / comprimento), a + delta * (Math.Min(t + traco, comprimento) / comprimento), 2));
                 }

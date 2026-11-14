@@ -47,6 +47,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private DateTime _ultimoFrame, _ultimaArea;
         private QuadroCursorRamal _camera, _cameraPedido;
         private Ponto? _destinoPedido, _cursor;
+        private double _escalaCursor; // mm por pixel em que a captura mostrada foi avaliada
         // Captura visual: pontas livres candidatas e a que está sob o cursor. A ligação física é do MontadorRamal.
         private PontaLivreRamal[] _pontas = new PontaLivreRamal[0];
         private CapturaRamal _captura;
@@ -161,7 +162,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             if (_descartada) return;
             // Esc não descarta uma confirmação já pedida: ela é processada e só então a sessão encerra.
             if (acao == AcaoTracadoRamal.Cancelar) { _cancelar = true; return; }
-            if (_ocupada || _pendente != AcaoTracadoRamal.Nenhuma) return;
+            // Depois do Esc nada mais entra: um Enter que chega antes de a sessão fechar não cria ramal.
+            if (_ocupada || _cancelar || _pendente != AcaoTracadoRamal.Nenhuma) return;
             _pendente = acao;
             if (acao == AcaoTracadoRamal.FixarDestino || acao == AcaoTracadoRamal.FixarPontoLivre)
             {
@@ -213,12 +215,14 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 _previa.Ocultar(); _erro = "A posição não pertence à área válida da planta."; AtualizarBarra(); return false;
             }
             // Compara o cursor, não o destino: com uma ponta capturada o destino é a ponta e não acompanha o cursor.
-            if (!forcar && _estado.Destino.HasValue && _cursor.HasValue)
+            // A escala entra porque o alcance da captura é em pixels: o zoom com o cursor parado muda a ponta capturada.
+            double escala = _camera.UnidadesPorPixel;
+            if (!forcar && _estado.Destino.HasValue && _cursor.HasValue && Math.Abs(escala - _escalaCursor) < 1e-9)
             {
                 var anterior = _cursor.Value;
                 if (Math.Abs(p.X - anterior.X) < 0.1 && Math.Abs(p.Y - anterior.Y) < 0.1) return _estado.Atual != null;
             }
-            _cursor = p;
+            _cursor = p; _escalaCursor = escala;
             AplicarDestino(p);
             return _estado.Atual != null;
         }
@@ -229,9 +233,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             // Alcance de 12 px lógicos em torno do cursor, e nunca menor que um diâmetro do tubo.
             double raio = Math.Max(_dnMm, 12 * System.Windows.Media.VisualTreeHelper.GetDpi(_barra).DpiScaleX
                 * (_camera?.UnidadesPorPixel ?? 0));
-            PontaLivreRamal ponta = capturar ? CapturaRamal.MaisProxima(_pontas, p.X, p.Y, raio) : null;
-            _captura = ponta == null ? null : CapturaRamal.Avaliar(EmMm(_origem), _eixo.X, _eixo.Y, _sistemaId, _dnMm,
-                _declividade, _minimoMm, ponta);
+            _captura = capturar ? CapturaRamal.NoCursor(_pontas, p.X, p.Y, raio, q => CapturaRamal.Avaliar(EmMm(_origem),
+                _eixo.X, _eixo.Y, _sistemaId, _dnMm, _declividade, _minimoMm, q)) : null;
+            PontaLivreRamal ponta = _captura?.Ponta;
             var alternativas = _captura?.Alternativas ?? TracadoRamal.CalcularAlternativas(EmMm(_origem), _eixo.X, _eixo.Y,
                 p.X, p.Y, _dnMm, _declividade, _minimoMm);
             // Ensaio reprovado: confirmar uma rota com curva falharia pelo mesmo motivo. Só a reta fica, com o aviso a sessão inteira.
@@ -284,7 +288,10 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private void Pulsar(object sender, EventArgs e)
         {
             if (_descartada || _ocupada) return;
-            bool cursor = !_estado.Fixado && _entrada.TentarCursor(out _, out _);
+            bool naPlanta = _entrada.TentarCursor(out _, out _), cursor = naPlanta && !_estado.Fixado;
+            // Com o cursor na planta, Espaço, Enter e Esc são da sessão, com o destino fixado ou não: sem o foco
+            // na vista, o Enter abriria a vista selecionada no Navegador e encerraria o traçado.
+            if (naPlanta) _entrada.FocarVista();
             if (!cursor) _cartao?.Ocultar(); // cursor fora da planta ou Revit em segundo plano
             if (_pendente == AcaoTracadoRamal.Nenhuma && !_cancelar && !_invalidada && !cursor) return;
             try
@@ -318,14 +325,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 if (!_estado.Fixado && DateTime.UtcNow - _ultimoFrame >= TimeSpan.FromMilliseconds(40))
                 {
                     _ultimoFrame = DateTime.UtcNow;
-                    if (_entrada.TentarCursor(out int x, out int y))
-                    {
-                        // Com o cursor na planta, Espaço, Enter e Esc são da sessão: sem o foco na vista, o Enter
-                        // abriria a vista selecionada no Navegador e encerraria o traçado.
-                        _entrada.FocarVista();
-                        AtualizarDestino(x, y);
-                        MostrarCartao(x, y);
-                    }
+                    if (_entrada.TentarCursor(out int x, out int y)) { AtualizarDestino(x, y); MostrarCartao(x, y); }
                 }
             }
             catch (Exception ex) { _erro = ex.Message; Log.Erro("Traçado interativo", ex); Dispose(); Dialogos.Aviso(_erro); }
@@ -356,12 +356,16 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     else
                     {
                         _camera = atual;
+                        // Reavalia já no enquadramento novo: a prévia mostra o que o próximo clique fará e o aviso
+                        // fica até o cursor se mover.
+                        if (_cursor.HasValue) { _escalaCursor = atual.UnidadesPorPixel; AplicarDestino(_cursor.Value); }
                         _erro = "A vista mudou durante o clique. Confira a prévia e clique novamente.";
                     }
                 }
-                else if (acao == AcaoTracadoRamal.Alternar)
+                else if (acao == AcaoTracadoRamal.Alternar && _estado.Quantidade > 1)
                 {
-                    _estado.Alternar(); DesenharAtual();
+                    // O motivo de uma montagem recusada era da rota anterior: a nova volta ao aviso da captura.
+                    _erro = _captura?.Aviso ?? _avisoEnsaio; _estado.Alternar(); DesenharAtual();
                 }
                 else if (acao == AcaoTracadoRamal.AjustarDestino)
                 {

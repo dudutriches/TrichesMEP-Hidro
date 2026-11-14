@@ -33,6 +33,31 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         }
 
         [Fact]
+        public void PontaRecusadaNaoEscondeACompativelNaMesmaPosicao()
+        {
+            // Tubo vertical ainda solto sobre a ponta do coletor: mesma posição em planta, lido depois dela.
+            var coletor = Ponta(2000, 0, 980);
+            var vertical = new PontaLivreRamal(12, 0, new Ponto(2000, 0, 1500), new Ponto(0, 0, -1), 100, Sistema);
+            CapturaRamal captura = CapturaRamal.NoCursor(new[] { coletor, vertical }, 2010, 0, 40, p => Avaliar(p));
+            Assert.Same(coletor, captura.Ponta);
+            Assert.Null(captura.Recusa);
+            // Sem outra ponta que sirva, fica a recusa da mais próxima; fora do raio, nada.
+            Assert.Contains("direção", CapturaRamal.NoCursor(new[] { vertical }, 2010, 0, 40, p => Avaliar(p)).Recusa);
+            Assert.Null(CapturaRamal.NoCursor(new[] { coletor, vertical }, 2100, 0, 40, p => Avaliar(p)));
+        }
+
+        [Fact]
+        public void PontaDeFrenteSemAvancoParaODesvioEmSNaoCulpaADirecao()
+        {
+            // Paralela à saída e de frente para ela, na cota do desvio no final: só faltou 1 mm de avanço para o S.
+            double z = 1000 - (399 + 300 * Math.Sqrt(2)) / 100;
+            string recusa = Avaliar(Ponta(699, 300, z)).Recusa;
+            Assert.Contains("trechos mínimos", recusa);
+            Assert.DoesNotContain("direção", recusa);
+            Assert.Null(Avaliar(Ponta(700, 300, 1000 - (400 + 300 * Math.Sqrt(2)) / 100)).Recusa);
+        }
+
+        [Fact]
         public void PontaEmLinhaRecebeARetaNaCotaDaDeclividade()
         {
             var captura = Avaliar(Ponta(2000, 0, 980));

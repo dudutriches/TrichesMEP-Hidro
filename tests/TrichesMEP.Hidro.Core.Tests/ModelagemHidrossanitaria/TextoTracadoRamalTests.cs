@@ -63,6 +63,11 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         [InlineData(150, 0, "150 mm")] // em linha, curto demais
         [InlineData(3000, 100, "100 mm")] // desvio pequeno demais para a diagonal
         [InlineData(600, 500, "100 mm")] // sem avanço para o trecho reto antes do desvio
+        // Junto do limite a medida não pode igualar o limite que ela não atingiu.
+        [InlineData(199.7, 0, "Trecho reto de 199 mm")]
+        [InlineData(3000, 141, "de 141 mm: até 25 mm o ramal sai reto e a partir de 142 mm")]
+        [InlineData(3000, 25.3, "Desvio lateral de 26 mm")]
+        [InlineData(700.3, 500.5, "Faltam 1 mm")]
         public void SemRotaOMotivoTrazAMedida(double x, double y, string trecho)
         {
             Assert.Empty(TracadoRamal.CalcularAlternativas(new Ponto(0, 0, 1000), 1, 0, x, y, 100, 1, 200));
