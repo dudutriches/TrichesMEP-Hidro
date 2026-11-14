@@ -1,3 +1,5 @@
+using System;
+using System.Linq;
 using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 using Xunit;
 
@@ -216,21 +218,13 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             var entrada = Habilitada();
             entrada.Processar(0x201, 0, false, false, true, false, 1000);
             entrada.Encerrar(new[] { 1 }, 500);
+            // Tecla e mouse entre os toques seguem com o Revit e não fecham a espera: o Windows não desfaz o duplo pelo
+            // teclado. A espera só fecha no segundo toque, numa pressão nova do botão esquerdo ou na primeira mensagem de
+            // teclado ou de mouse depois do prazo.
+            VarrerEntradaQueNaoFechaAEspera(entrada, true, 1040); // o mouse treme ou uma tecla vem com o botão seguro
             Assert.True(entrada.Escoar(0x202, 0, false, t => false, 1080).Consumir);
-            Assert.False(entrada.Escoar(0x200, 0, false, t => false, 1120).Consumir); // mouse treme entre os toques
-            // Tecla entre os toques segue com o Revit e não fecha a espera: o Windows não desfaz o duplo pelo teclado.
-            // Toda tecla, em pressão e soltura, comum e de sistema, como o hook passa: o bit 30 vem 1 na soltura e o
-            // GetKeyState só mostra pressionada a própria tecla.
-            for (int k = 3; k <= 254; k++)
-            {
-                if (k >= 4 && k <= 6) continue; // VK 4 a 6 são botões do mouse
-                foreach (var par in new[] { new uint[] { 0x100, 0x101 }, new uint[] { 0x104, 0x105 } })
-                {
-                    Assert.False(entrada.Escoar(par[0], k, false, t => t == k, 1140).Consumir, "pressão " + par[0].ToString("X") + " da tecla " + k);
-                    Assert.False(entrada.Escoar(par[1], k, true, t => false, 1145).Consumir, "soltura " + par[1].ToString("X") + " da tecla " + k);
-                }
-            }
-            Assert.True(entrada.Escoando);
+            Assert.True(entrada.Escoando, "a espera fechou antes da soltura do botão");
+            VarrerEntradaQueNaoFechaAEspera(entrada, false, 1120);
             Assert.True(entrada.Escoar(0x203, 0, false, t => true, 1150).Consumir);
             Assert.True(entrada.Escoar(0x202, 0, false, t => false, 1250).Consumir);
             Assert.False(entrada.Escoando);
@@ -290,6 +284,40 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             entrada.Encerrar(new[] { 1 }, 500); // clique lento: a soltura é a primeira entrada depois do prazo
             Assert.True(entrada.Escoar(0x202, 0, false, t => false, 1600).Consumir);
             Assert.False(entrada.Escoando);
+        }
+
+        // Manda o movimento, as rodas e cada tecla em pressão e soltura, comum e de sistema, com e sem o bit 30, com e
+        // sem a própria tecla pressionada, sob cada combinação de Shift, Ctrl, Alt e Windows. A varredura inclui
+        // combinações que o hook não entrega, como a soltura sem o bit 30; nenhuma é consumida nem fecha a espera.
+        private static void VarrerEntradaQueNaoFechaAEspera(EntradaTracadoRamal entrada, bool botaoSeguro, uint tempo)
+        {
+            int[] modificadores = { 16, 17, 18, 0x5B, 0x5C };
+            for (int conjunto = 0; conjunto < 1 << modificadores.Length; conjunto++)
+            {
+                var pressionadas = new bool[256];
+                pressionadas[1] = botaoSeguro;
+                for (int i = 0; i < modificadores.Length; i++) pressionadas[modificadores[i]] = (conjunto >> i & 1) != 0;
+                Predicate<int> estado = t => pressionadas[t];
+                foreach (uint mouse in new uint[] { 0x200, 0x20A, 0x20E })
+                    ConferirQueNaoFechaAEspera(entrada, mouse, 0, false, estado, tempo);
+                for (int k = 3; k <= 254; k++)
+                {
+                    if (k >= 4 && k <= 6) continue; // VK 4 a 6 são botões do mouse
+                    foreach (uint mensagem in new uint[] { 0x100, 0x101, 0x104, 0x105 })
+                        foreach (bool repetida in new[] { false, true })
+                            foreach (bool propria in new[] { false, true })
+                                ConferirQueNaoFechaAEspera(entrada, mensagem, k, repetida, t => propria && t == k || estado(t), tempo);
+                }
+            }
+        }
+
+        private static void ConferirQueNaoFechaAEspera(EntradaTracadoRamal entrada, uint mensagem, int tecla, bool repetida, Predicate<int> estado, uint tempo)
+        {
+            bool consumiu = entrada.Escoar(mensagem, tecla, repetida, estado, tempo).Consumir;
+            // Com o botão seguro, a soltura dele ainda escoa e esconde a espera; ela é conferida depois da soltura.
+            if (consumiu || !estado(1) && !entrada.Escoando)
+                Assert.Fail(string.Format("mensagem {0:X} tecla {1} repetida {2} pressionadas [{3}]: {4}", mensagem, tecla, repetida,
+                    string.Join(",", Enumerable.Range(1, 254).Where(t => estado(t))), consumiu ? "consumida" : "fechou a espera"));
         }
 
         private static EntradaTracadoRamal Encerrada()
