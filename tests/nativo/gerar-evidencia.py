@@ -190,9 +190,13 @@ cenarios = [
   'Clique real em "Confirmar e continuar": um tubo criado, a sessão segue da ponta nova com a prévia desenhada e '
   'Esc encerra mantendo o trecho confirmado.',
   [r'r35-b[0-5]-']),
- ('esc-encerra-na-r35', 'r35', 'aprovado', P + '; Esc por mensagem na fila da thread do Revit',
+ ('esc-encerra-na-r35', 'r35', 'aprovado',
+  'pedido pela ponte (mesmos métodos da sessão); Esc por mensagem na fila da thread do Revit; posição da janela pelo Windows; '
+  'entrada real (SendInput) só antes do Esc: abertura das duas sessões pela faixa, tubo e Enter e os ensaios anteriores de '
+  'cada sessão (cursor sobre a vista e, na r36, clique em Cancelar no lembrete de salvamento, cliques para fixar e em '
+  '"Confirmar e continuar" e a barra arrastada pelo título)',
   'Esc encerra a sessão sem criar nada.',
-  [r'r35-9[0-1]-', r'r36-2[5-6]-']),
+  [r'r35-8[2-9]-', r'r35-9[0-1]-', r'r36-1[3-9]-', r'r36-2[0-6]-']),
  # ------------------------------------------------------------ r36: achados da segunda revisão
  ('ensaio-da-curva-reprovado', 'r36', 'defeito demonstrado na r35 e corrigido', P,
   'Tipo de tubo próprio da QA sem curva nas preferências: o ensaio falha, a sessão abre com o aviso e só oferece o ramal reto. '
@@ -223,12 +227,14 @@ cenarios = [
   'um segundo Enter abre a sessão a 0,5%.',
   [r'r37-0[2-4]-', r'r37-08-', r'r37-1[4-6]-', r'r37-2[3-9]-', r'r37-3[0-2]-']),
  ('barra-com-seis-linhas-acompanha', 'r37', 'defeito demonstrado na r36 e corrigido',
-  'pedido pela ponte (mesmos métodos da sessão) para fixar e confirmar; posição da janela pelo Windows; entrada real '
-  '(SendInput) só no preparo: abertura das sessões pela faixa, tubo e Enter, e clique em Cancelar no lembrete de salvamento',
+  'pedido pela ponte (mesmos métodos da sessão) para fixar, ajustar o destino, continuar e confirmar, para abrir a terceira '
+  'sessão e para encerrar a da r36; posição da janela pelo Windows; entrada real (SendInput) na abertura das duas primeiras '
+  'sessões pela faixa, tubo e Enter, no clique em Cancelar no lembrete de salvamento e no movimento do cursor antes de devolver a janela',
   'Destino fixado em ponta plana com o aviso de inclinação (seis linhas na barra). Na r36 a barra crescia para baixo, passava da vista '
-  'e ficava para trás quando a janela do Revit mudava. Na r37 ela cresce para cima (base em 1964, vista até 1975), acompanha a vista '
-  'estreitada e volta ao canto ao devolver a janela; com o resultado no rodapé e seis linhas a base continua no lugar.',
-  [r'r37-0[2-4]-', r'r37-0[7-9]-', r'r37-1[0-2]-', r'r37-1[4-9]-', r'r37-3[3-8]-']),
+  'e ficava para trás quando a janela do Revit mudava. Na r37 ela cresce para cima (base em 1964, vista até 1975) e acompanha a vista '
+  'estreitada. A janela só foi devolvida depois de o destino ser solto, com a barra já curta, que voltou ao canto. Com o resultado no '
+  'rodapé e seis linhas, a base continua no lugar.',
+  [r'r37-0[2-4]-', r'r37-0[7-9]-', r'r37-1[0-2]-', r'r37-1[4-9]-', r'r37-2[0-2]-', r'r37-3[3-8]-']),
  ('cartao-cabe-na-vista-estreita', 'r37', 'aprovado', E + '; posição da janela pelo Windows',
   'Vista de 489 px: o cartão quebra em três linhas, ocupa 487 px e fica inteiro dentro da vista, com o cursor no meio e junto da borda direita.',
   [r'r37-2[0-2]-']),

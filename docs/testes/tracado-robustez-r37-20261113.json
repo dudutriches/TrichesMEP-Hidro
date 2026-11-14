@@ -2407,9 +2407,57 @@
       "id": "esc-encerra-na-r35",
       "pacote": "r35",
       "resultado": "aprovado",
-      "prova": "pedido pela ponte (mesmos métodos da sessão), sem entrada real; Esc por mensagem na fila da thread do Revit",
+      "prova": "pedido pela ponte (mesmos métodos da sessão); Esc por mensagem na fila da thread do Revit; posição da janela pelo Windows; entrada real (SendInput) só antes do Esc: abertura das duas sessões pela faixa, tubo e Enter e os ensaios anteriores de cada sessão (cursor sobre a vista e, na r36, clique em Cancelar no lembrete de salvamento, cliques para fixar e em \"Confirmar e continuar\" e a barra arrastada pelo título)",
       "resumo": "Esc encerra a sessão sem criar nada.",
       "recibos": [
+        {
+          "arquivo": "r35-82-faixa-e-tubo.entrada.txt",
+          "sha256": "fb333fe63a53d3e17fbce775cf3941e6e606b330b5673a8e7f4423d7670edf51"
+        },
+        {
+          "arquivo": "r35-83-enter-declividade-entrada.entrada.txt",
+          "sha256": "8bf5f64583a5fcebfaca279a1051846e61b60d6475589c16bc33c2ffc57741dd"
+        },
+        {
+          "arquivo": "r35-83-enter-declividade-estado.json",
+          "sha256": "604a7e31a86a9e8e09babc17bf3159b6eff62bb300106448bb33ae1aaefe8ad0"
+        },
+        {
+          "arquivo": "r35-84-atras-da-saida-entrada.entrada.txt",
+          "sha256": "334e6c5a4a4ac76bdaa8a6c12ebfa8665b77e8d558ac7b58cb973644b2a8b19d"
+        },
+        {
+          "arquivo": "r35-84-atras-da-saida-estado.json",
+          "sha256": "83e6bb6e3efc36be5bb55ba80b4bd43d6501edeed80218395831d62f81d9c380"
+        },
+        {
+          "arquivo": "r35-85-volta-a-frente-entrada.entrada.txt",
+          "sha256": "eba6dc529ef55aaf8b980c4a4d2eee19dda09317de2a95fc7f11854ca0acdd8d"
+        },
+        {
+          "arquivo": "r35-85-volta-a-frente-estado.json",
+          "sha256": "0a850bd617eb0714079ee9b38caa5f59e4cee708248276d87050cdf930bee645"
+        },
+        {
+          "arquivo": "r35-86-borda-direita-entrada.entrada.txt",
+          "sha256": "b35de92cc7d04d278cd90da8e337ace0a06c68fbb57e4d846eb714da4614a203"
+        },
+        {
+          "arquivo": "r35-86-borda-direita-estado.json",
+          "sha256": "e328c79364a7779aa8c9092f8ce001d580f2947695ba66d321bb73d53562f2eb"
+        },
+        {
+          "arquivo": "r35-87-janela-restaurada-estado.json",
+          "sha256": "994237b4b5fe6343b1046e076b70dff478ddddaf625b3f2c0c80f8f1ccbb430d"
+        },
+        {
+          "arquivo": "r35-88-maximiza.entrada.txt",
+          "sha256": "209cb6c00aaaa1011fe3e31369098d992ee02d1d58c91e063f87cb552d57a741"
+        },
+        {
+          "arquivo": "r35-89-janela-maximizada-estado.json",
+          "sha256": "68801de150a0b27582cca88437580da5b9c893a5b88fa8b9a92290951edce224"
+        },
         {
           "arquivo": "r35-90-esc.json",
           "sha256": "ef8426bec7f915ce46543fc9a41118246e523ae6c1bf96b408be2a20eef11236"
@@ -2417,6 +2465,70 @@
         {
           "arquivo": "r35-91-apos-esc-estado.json",
           "sha256": "91a861f460cf82f7f5ceee4e0afecffb3a8b2b081aa494e54654ee719f09cedb"
+        },
+        {
+          "arquivo": "r36-13-faixa-e-tubo.entrada.txt",
+          "sha256": "6282d2e8d5ff396c66bca9ebef53234d6a77f23a13be3d304d74bc0388d153ca"
+        },
+        {
+          "arquivo": "r36-14-enter-mantido.entrada.txt",
+          "sha256": "159e412d8b56a1c9a1c00a0c1dc6ed1217eeda2e855d3e57fe4d6bb2bee310f4"
+        },
+        {
+          "arquivo": "r36-15-valor-trocado.entrada.txt",
+          "sha256": "de67e570ce801c7962b3d35bc924f7e7f7266b237ed52a9c339e1ebaaf19db3d"
+        },
+        {
+          "arquivo": "r36-16-segunda-confirmacao-entrada.entrada.txt",
+          "sha256": "fab52b5784aeef7d7950f4080a2ff36eff833812371926690eac31a3f2286e9b"
+        },
+        {
+          "arquivo": "r36-17-cancelar-lembrete.entrada.txt",
+          "sha256": "f3db84fd201c697cd4c9bad74c30db4c8cc6ca1f79bcac0d3796f4a07934e66e"
+        },
+        {
+          "arquivo": "r36-18-sessao-aberta-entrada.entrada.txt",
+          "sha256": "46abeb8420dc7fe8379fc8097008d4be7b37295bc82b7443a36c5c35b29ff57e"
+        },
+        {
+          "arquivo": "r36-18-sessao-aberta-estado.json",
+          "sha256": "4cf999a9841da5cc19b641a3c27ab92865132d27ea22f61afd61ca952d12f557"
+        },
+        {
+          "arquivo": "r36-19-fixar-entrada.entrada.txt",
+          "sha256": "7ce42a8e851d0c158af49008205037bf25911a6188f03f1824b98cfbf9040b25"
+        },
+        {
+          "arquivo": "r36-19-fixar-estado.json",
+          "sha256": "c06f7ecd1db2dd7fccf08171325e2fa423ff7bd83be622f62b0518a7827d3a4c"
+        },
+        {
+          "arquivo": "r36-20-confirmar-e-continuar-entrada.entrada.txt",
+          "sha256": "e2d340e31e444b6f6fea565058f63810bd6c62ac47c256e07ab1d2427bbf0200"
+        },
+        {
+          "arquivo": "r36-20-confirmar-e-continuar-estado.json",
+          "sha256": "016a7763e87981dd1891e0f73b94e91430bcce97df238402d79b6500cc051a12"
+        },
+        {
+          "arquivo": "r36-21-estreita-barra-crescida-estado.json",
+          "sha256": "2fc8d3426d5264a66fb0ebcd3f22a3c18f3036569ad9e853fe2dd038fa6f3044"
+        },
+        {
+          "arquivo": "r36-22-arrasta-barra.entrada.txt",
+          "sha256": "a5e8e7762126264665f73e0e9cedef029d472db4b93d5f37f26e44c5077713b0"
+        },
+        {
+          "arquivo": "r36-23-barra-arrastada-fica-estado.json",
+          "sha256": "3d7f0af6d3e027f31b025051bdc23198c004fd2fc55ca90f1603d14be786f1a5"
+        },
+        {
+          "arquivo": "r36-24-cartao-vista-estreita-entrada.entrada.txt",
+          "sha256": "c5df4409a62c66cb51963aa774797c99c7d0c2cdeb87cbe6bfc4f14189415566"
+        },
+        {
+          "arquivo": "r36-24-cartao-vista-estreita-estado.json",
+          "sha256": "cf2df3248f6d74097c3c7a8e756296aa4a01a3e146987dae5f4d84b845c1aad8"
         },
         {
           "arquivo": "r36-25-esc.json",
@@ -2755,8 +2867,8 @@
       "id": "barra-com-seis-linhas-acompanha",
       "pacote": "r37",
       "resultado": "defeito demonstrado na r36 e corrigido",
-      "prova": "pedido pela ponte (mesmos métodos da sessão) para fixar e confirmar; posição da janela pelo Windows; entrada real (SendInput) só no preparo: abertura das sessões pela faixa, tubo e Enter, e clique em Cancelar no lembrete de salvamento",
-      "resumo": "Destino fixado em ponta plana com o aviso de inclinação (seis linhas na barra). Na r36 a barra crescia para baixo, passava da vista e ficava para trás quando a janela do Revit mudava. Na r37 ela cresce para cima (base em 1964, vista até 1975), acompanha a vista estreitada e volta ao canto ao devolver a janela; com o resultado no rodapé e seis linhas a base continua no lugar.",
+      "prova": "pedido pela ponte (mesmos métodos da sessão) para fixar, ajustar o destino, continuar e confirmar, para abrir a terceira sessão e para encerrar a da r36; posição da janela pelo Windows; entrada real (SendInput) na abertura das duas primeiras sessões pela faixa, tubo e Enter, no clique em Cancelar no lembrete de salvamento e no movimento do cursor antes de devolver a janela",
+      "resumo": "Destino fixado em ponta plana com o aviso de inclinação (seis linhas na barra). Na r36 a barra crescia para baixo, passava da vista e ficava para trás quando a janela do Revit mudava. Na r37 ela cresce para cima (base em 1964, vista até 1975) e acompanha a vista estreitada. A janela só foi devolvida depois de o destino ser solto, com a barra já curta, que voltou ao canto. Com o resultado no rodapé e seis linhas, a base continua no lugar.",
       "recibos": [
         {
           "arquivo": "r37-02-r36-faixa-e-tubo.entrada.txt",
@@ -2821,6 +2933,26 @@
         {
           "arquivo": "r37-19-estreita-seis-linhas-estado.json",
           "sha256": "4e27d9106669ec701e8a26a0c9604c0b5cca1ec3a2ffa2e113964541e421a9eb"
+        },
+        {
+          "arquivo": "r37-20-ajustar.json",
+          "sha256": "d3b54758fb09284a68d3a68357e57eb981f654c86e3300f4adefc2b93741dcfa"
+        },
+        {
+          "arquivo": "r37-21-cartao-vista-estreita-entrada.entrada.txt",
+          "sha256": "e753c15edae70010dde1f4d0b77885245543120a441f62667a52b35026c1a952"
+        },
+        {
+          "arquivo": "r37-21-cartao-vista-estreita-estado.json",
+          "sha256": "3696daf1a6178c64779f349a9c6caee4e906df3eff47b255f04ab1e34ae4f6d7"
+        },
+        {
+          "arquivo": "r37-22-cartao-perto-da-borda-direita-entrada.entrada.txt",
+          "sha256": "a81d7b85317ee681280581daaa3d9beb44d02c1c092d1b8d38e901d9ead8368d"
+        },
+        {
+          "arquivo": "r37-22-cartao-perto-da-borda-direita-estado.json",
+          "sha256": "6a7387dea1171ba07d561b221ff7d8f1aafaa46053c5dfedd2a29ceb25500bb3"
         },
         {
           "arquivo": "r37-33-iniciar.json",
