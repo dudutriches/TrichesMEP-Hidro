@@ -26,13 +26,13 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         public void Habilitar() => Habilitada = true;
         public void Suspender() { Habilitada = false; _capturados.Clear(); }
 
-        /// <summary>Fim da sessão. As teclas, e os botões cuja pressão a sessão tomou, seguem em escoamento até a
+        /// <summary>Fim da sessão. As teclas, e os botões cuja pressão a sessão ainda segura, seguem em escoamento até a
         /// soltura: a repetição do Enter chegaria ao Revit como "repetir o último comando", e o resto de um clique,
         /// como clique nativo na vista. <paramref name="tempoDuplo"/> é o prazo do clique duplo do Windows, em ms;
         /// com 0 o segundo toque não é esperado.</summary>
         public void Encerrar(IEnumerable<int> pressionadas, int tempoDuplo = 0)
         {
-            // A soltura de um botão que o Revit recebeu pressionado é do Revit.
+            // Botão fora da captura: o Revit recebeu a pressão, ou uma suspensão já lhe devolveu o gesto. A soltura vai ao Revit.
             _escoando.UnionWith(pressionadas.Where(t => t > 2 || _capturados.Contains(t)));
             _tempoDuplo = tempoDuplo;
             _duplo &= tempoDuplo > 0;
@@ -49,8 +49,9 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             bool soltura = mensagem == 0x101 || mensagem == 0x105 || mensagem == 0x202 || mensagem == 0x205;
             repetida &= teclado; // no mouse, o bit 30 do lParam é coordenada
             bool duplo = false;
-            // Só a entrada de hardware fecha o prazo: ela chega na ordem em que aconteceu, e as mensagens postadas
-            // passam à frente da entrada que esperou na fila durante a montagem.
+            // Só mensagem de teclado ou de mouse fecha o prazo: a entrada chega na ordem em que aconteceu, e WM_TIMER ou
+            // WM_CHAR postados passam à frente da entrada que esperou na fila durante a montagem. O filtro é pelo tipo:
+            // teclado ou mouse postado por outro programa também fecha o prazo.
             if (_duplo && (teclado || mensagem >= 0x200 && mensagem <= 0x20E))
             {
                 bool noPrazo = unchecked((int)(tempo - _cliqueEm)) <= _tempoDuplo;

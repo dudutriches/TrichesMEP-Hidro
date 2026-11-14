@@ -133,7 +133,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             Assert.Equal(AcaoTracadoRamal.FixarDestino, entrada.Processar(0x201, 0, false, false, true, false, 1000).Acao);
             entrada.Encerrar(new[] { 1 }, 500); // a sessão encerrou com o botão ainda pressionado
             Assert.True(entrada.Escoando);
-            Assert.True(entrada.Escoar(0x202, 0, true, t => false, 1100).Consumir); // bit 30 do lParam é coordenada no mouse
+            Assert.True(entrada.Escoar(0x202, 0, false, t => false, 1100).Consumir);
             Assert.True(entrada.Escoando);
             Assert.True(entrada.Escoar(0x203, 0, false, t => true, 1200).Consumir); // no Revit seria um clique duplo nativo
             Assert.True(entrada.Escoar(0x202, 0, false, t => false, 1300).Consumir);
@@ -158,9 +158,11 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         public void PrazoDoDuploSoVenceComEntradaPosteriorAoPrazo()
         {
             var entrada = Encerrada();
-            // Mensagens postadas chegam antes da entrada que ficou na fila durante a montagem: não fecham o prazo.
+            // WM_TIMER e WM_CHAR postados chegam antes da entrada que ficou na fila durante a montagem: não fecham o prazo.
             Assert.False(entrada.Escoar(0x113, 0, false, t => false, 9000).Consumir);
             Assert.False(entrada.Escoar(0x102, 13, false, t => false, 9000).Consumir);
+            Assert.True(entrada.Escoando);
+            Assert.False(entrada.Escoar(0x200, 0, false, t => false, 1500).Consumir); // no limite do prazo
             Assert.True(entrada.Escoando);
             Assert.False(entrada.Escoar(0x200, 0, false, t => false, 1501).Consumir);
             Assert.False(entrada.Escoando);
@@ -204,6 +206,54 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             entrada.Processar(0x201, 0, false, false, true, false, 1000);
             entrada.Processar(0x202, 0, false, false, true, false, 1100);
             entrada.Encerrar(new int[0]); // hook falhou ou já removido: nada a escoar
+            Assert.False(entrada.Escoando);
+        }
+
+        [Fact]
+        public void EntradaDentroDoPrazoMantemAEsperaDoSegundoToque()
+        {
+            var entrada = Habilitada();
+            entrada.Processar(0x201, 0, false, false, true, false, 1000);
+            entrada.Encerrar(new[] { 1 }, 500);
+            Assert.True(entrada.Escoar(0x202, 0, false, t => false, 1080).Consumir);
+            Assert.False(entrada.Escoar(0x200, 0, false, t => false, 1120).Consumir); // mouse treme entre os toques
+            Assert.False(entrada.Escoar(0x100, 16, false, t => true, 1130).Consumir); // Shift segue com o Revit
+            Assert.True(entrada.Escoando);
+            Assert.True(entrada.Escoar(0x203, 0, false, t => true, 1150).Consumir);
+            Assert.True(entrada.Escoar(0x202, 0, false, t => false, 1250).Consumir);
+            Assert.False(entrada.Escoando);
+        }
+
+        [Fact]
+        public void PressaoNovaDeBotaoEmEscoamentoNaoViraRepeticaoPeloBit30()
+        {
+            var entrada = Habilitada();
+            entrada.Processar(0x204, 0, false, false, true, false, 1000);
+            entrada.Encerrar(new[] { 2 }, 500);
+            // No mouse, o bit 30 do lParam é o bit 14 do y: liga com o cursor acima da janela que tem a captura.
+            Assert.False(entrada.Escoar(0x204, 0, true, t => true, 1100).Consumir);
+            Assert.False(entrada.Escoando);
+        }
+
+        [Fact]
+        public void SegundoToqueEscoaSuaSolturaMesmoComOEstadoDoBotaoAtrasado()
+        {
+            var entrada = Encerrada();
+            Assert.True(entrada.Escoar(0x203, 0, false, t => false, 1200).Consumir); // estado ainda sem esta pressão
+            Assert.True(entrada.Escoando);
+            Assert.True(entrada.Escoar(0x202, 0, false, t => false, 1300).Consumir);
+            Assert.False(entrada.Escoando);
+        }
+
+        [Fact]
+        public void PrazoDoDuploAtravessaAVoltaDoContador()
+        {
+            var entrada = Habilitada();
+            entrada.Processar(0x201, 0, false, false, true, false, 0xFFFFFF00);
+            entrada.Encerrar(new[] { 1 }, 500);
+            Assert.True(entrada.Escoar(0x202, 0, false, t => false, 0xFFFFFF80).Consumir);
+            Assert.True(entrada.Escoar(0x203, 0, false, t => true, 0x10).Consumir); // o tempo da mensagem voltou a zero
+            Assert.True(entrada.Escoar(0x202, 0, false, t => false, 0x60).Consumir);
             Assert.False(entrada.Escoando);
         }
 

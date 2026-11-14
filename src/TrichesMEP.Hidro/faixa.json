@@ -30,7 +30,7 @@
       "texto": "Traçar Ramal",
       "formato": "grande",
       "comando": "TrichesMEP.Hidro.Comandos.TracarRamal",
-      "dica": "Traçado interativo: prévia no cursor com a curva do tipo de tubo, alternativas a 45°, ligação à ponta livre de outro tubo e continuação pela última ponta. O primeiro clique fixa o destino; o segundo clique ou o Enter cria e segue; Esc encerra.",
+      "dica": "Traçado interativo: prévia no cursor com a curva do tipo de tubo, alternativas a 45°, ligação à ponta livre de outro tubo e continuação pela última ponta. O primeiro clique fixa o destino; o segundo clique ou o Enter cria e segue, ou liga e encerra na ponta livre de outro tubo; Esc encerra.",
       "icone": "tracar-ramal"
     }
   ]
