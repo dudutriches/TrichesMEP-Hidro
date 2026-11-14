@@ -1,8 +1,8 @@
 # Traçado interativo — escopo aprovado
 
-O usuário autorizou prévia acompanhando o cursor, alternativas de rota, ajuste do destino e continuação pela última ponta, inspirados no Snap.
+O usuário autorizou prévia acompanhando o cursor, alternativas de rota, ajuste do destino e continuação pela última ponta, inspirados numa ferramenta de terceiros.
 
-Decisão de implementação: evoluir o comando existente em uma sessão modeless, com DirectContext3D, Idling e ExternalEvent. Reutilizar o padrão próprio de captura restrita à thread e à janela da vista; callbacks de entrada não chamam a API Revit. Nenhuma dependência binária de UnMEP, Fluxor ou TrichesMEP SPDA.
+Decisão de implementação: evoluir o comando existente em uma sessão modeless, com DirectContext3D, Idling e ExternalEvent. Reutilizar o padrão próprio de captura restrita à thread e à janela da vista; callbacks de entrada não chamam a API Revit. Nenhuma dependência binária de plugins de terceiros nem do TrichesMEP SPDA.
 
 Fluxo: selecionar ponta livre sanitária e declividade; mover o cursor na planta; Espaço alterna a rota; clique fixa o destino; a barra permite ajustar o destino, confirmar ou confirmar e continuar. Esc encerra a prévia. Cada confirmação corresponde a uma transação e um passo de Desfazer; encerrar a sessão mantém somente os trechos já confirmados.
 
@@ -12,4 +12,4 @@ O cursor é convertido da área real da UIView para coordenadas da planta, respe
 
 Segurança: mudanças de documento, vista ou modelo invalidam a sessão; não manter transação aberta durante navegação. Revalidar origem antes de montar; rollback integral em falha. Continuação obtém o conector final real por ID após montagem. Retirar desenho, hooks e eventos ao sair. Não interromper trabalho em andamento no Revit para executar QA.
 
-Alternativas consideradas: manter PickPoint e confirmação modal não atende à prévia móvel; reimplementar todo o Snap amplia o escopo. A sessão interativa reutilizando o montador cobre o pedido e conserva as verificações existentes.
+Alternativas consideradas: manter PickPoint e confirmação modal não atende à prévia móvel; reimplementar toda a ferramenta de terceiros amplia o escopo. A sessão interativa reutilizando o montador cobre o pedido e conserva as verificações existentes.
