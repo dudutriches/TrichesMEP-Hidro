@@ -2343,6 +2343,51 @@
       ]
     },
     {
+      "id": "confirmar-e-continuar-na-r35",
+      "pacote": "r35",
+      "resultado": "aprovado",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
+      "resumo": "Clique real em \"Confirmar e continuar\": um tubo criado, a sessão segue da ponta nova com a prévia desenhada e Esc encerra mantendo o trecho confirmado.",
+      "recibos": [
+        {
+          "arquivo": "r35-b0-iniciar.json",
+          "sha256": "df0535570ca53239075e082c9f8cec5dfac328e0e8a2c1cfc27f2565c9d0b7f3"
+        },
+        {
+          "arquivo": "r35-b1-destino-reto-entrada.entrada.txt",
+          "sha256": "15781d4828d08b343f6f999ae45a381b36192d8381ca07bd1c18abe28ea47637"
+        },
+        {
+          "arquivo": "r35-b1-destino-reto-estado.json",
+          "sha256": "fdedf42e0a4427bd179d78fd512c0f7aca4bd03b6013c54bfc2b41deb8f8b943"
+        },
+        {
+          "arquivo": "r35-b2-confirmar-e-continuar-entrada.entrada.txt",
+          "sha256": "4b74c10be4bca781ea17e7b78e9c77f2b085d719affa3d9c54bae27d81814f10"
+        },
+        {
+          "arquivo": "r35-b2-confirmar-e-continuar-estado.json",
+          "sha256": "ae581f9804c70c33f4fe2f13484656ed7d55c492f73a78a7b4c031b262d7c64b"
+        },
+        {
+          "arquivo": "r35-b3-previa-da-continuacao-entrada.entrada.txt",
+          "sha256": "87b444019cd4635585a4e6c680ae6738a4428e7473c747724b0dbeb2f7561ecc"
+        },
+        {
+          "arquivo": "r35-b3-previa-da-continuacao-estado.json",
+          "sha256": "a32a3046831e9059faad5fa8d68f0332aff408d3cc41ec7bce314a12b6a2f9c3"
+        },
+        {
+          "arquivo": "r35-b4-esc.json",
+          "sha256": "46e8e7478adb5c2a11c66da48def73583aac80b07ecfc094f769dbb6632cbaf3"
+        },
+        {
+          "arquivo": "r35-b5-apos-esc-estado.json",
+          "sha256": "db6d74cf73d51547b6b052026d65a391ba3332fa4800491c8509c23909ac0f3b"
+        }
+      ]
+    },
+    {
       "id": "esc-encerra-na-r35",
       "pacote": "r35",
       "resultado": "aprovado",
@@ -2364,8 +2409,8 @@
     "documentosAbertos": 1,
     "qaModificadaENaoSalva": true,
     "arquivoQaEmDiscoInalterado": true,
-    "elementos": 22379,
-    "tubos": 561,
+    "elementos": 22383,
+    "tubos": 562,
     "sessaoAtiva": false,
     "hookAtivo": false,
     "previaRegistrada": false

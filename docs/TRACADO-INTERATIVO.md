@@ -63,7 +63,7 @@ Testes de matemática e estado não provam DPI, captura de cursor, famílias de 
 
 ## Aceitação nativa r20 a r35
 
-Os ensaios usaram a cópia própria de QA no Revit 2023, a 200% de escala (192 DPI). O [resumo de evidência](testes/tracado-robustez-r35-20261113.json) lista 44 cenários com os nomes e SHA-256 de 484 recibos locais; os recibos completos ficam fora do repositório. Onde a tabela diz "demonstrado na r34", o mesmo roteiro rodou primeiro no pacote r34, com o defeito reproduzido, e depois no pacote corrigido. "Entrada real" é mouse e teclado enviados ao Windows; "pela API" são os mesmos métodos da sessão chamados por um harness, sem entrada real. Modelo "idêntico" significa hash igual dos IDs de todos os elementos e da rede canônica de tubos.
+Os ensaios usaram a cópia própria de QA no Revit 2023, a 200% de escala (192 DPI). O [resumo de evidência](testes/tracado-robustez-r35-20261113.json) lista 45 cenários com os nomes e SHA-256 de 493 recibos locais; os recibos completos ficam fora do repositório. Onde a tabela diz "demonstrado na r34", o mesmo roteiro rodou primeiro no pacote r34, com o defeito reproduzido, e depois no pacote corrigido. "Entrada real" é mouse e teclado enviados ao Windows; "pela API" são os mesmos métodos da sessão chamados por um harness, sem entrada real. Modelo "idêntico" significa hash igual dos IDs de todos os elementos e da rede canônica de tubos.
 
 | Cenário | Critério | Resultado | Prova |
 |---|---|---|---|
@@ -105,7 +105,7 @@ Os ensaios usaram a cópia própria de QA no Revit 2023, a 200% de escala (192 D
 | Caixa de texto em edição | Foco no campo de busca do Revit e cursor na planta: a sessão espera e não toma o foco. | Defeito demonstrado na r34 (foco tomado), corrigido na r35 | Entrada real |
 | Motivo da falha ao alternar | Depois de uma montagem recusada, a rota seguinte aparece sem o motivo da anterior. | Aprovado, r35 | Entrada real |
 | Janela redimensionada | Barra e faixa acompanham a vista; a faixa quebra em três linhas numa vista de 489 px. | Aprovado, r35 | Entrada real; posição da janela pelo Windows |
-| Espaço sem destino, Esc e botão da faixa | Espaço sem destino não muda a barra; Esc encerra sem criar; o botão da faixa abre a sessão com a vista encaixada. | Aprovado, r35 | Pela API e entrada real |
+| Espaço sem destino, Esc, botão da faixa e continuação | Espaço sem destino não muda a barra; Esc encerra sem criar; o botão da faixa abre a sessão com a vista encaixada; "Confirmar e continuar" segue da ponta nova. | Aprovado, r35 | Pela API e entrada real |
 
 ### Limites desta aceitação
 
@@ -116,7 +116,7 @@ Os ensaios usaram a cópia própria de QA no Revit 2023, a 200% de escala (192 D
 - A coincidência entre o contorno da curva na prévia e a peça criada foi conferida na tela, não medida.
 - Os cenários "pela API" não passam pelo mouse e teclado reais; os de entrada real não cobrem toda combinação de tempo.
 - Com uma sessão aberta numa versão antiga do pacote, instalar outra versão e clicar no botão abre uma segunda sessão; a antiga encerra com aviso na primeira alteração do modelo.
-- Nenhum documento foi salvo. A cópia de QA ficou aberta e modificada, com 22.379 elementos e 561 tubos, incluindo os tubos de ensaio e as ligações confirmadas.
+- Nenhum documento foi salvo. A cópia de QA ficou aberta e modificada, com 22.383 elementos e 562 tubos, incluindo os tubos de ensaio e as ligações confirmadas.
 
 ## Aceitação nativa R04
 
