@@ -11,7 +11,7 @@ Estado desta revisão: branch `feat/tracado-robustez`, pacote r37 instalado, ass
 5. **Espaço** ou **Alternar rota** percorre as alternativas.
 6. Perto da ponta livre de outro tubo, o ramal se prende a ela: um anel marca a ponta e o cartão diz em qual tubo. Só ficam as rotas que chegam alinhadas à ponta.
 7. **Clique** fixa o destino (a ponta capturada, quando houver). **Botão direito** fixa o ponto do clique sem prender em ponta. **Ajustar destino** retoma a prévia móvel.
-8. Com o destino fixado, um novo **clique**, **Enter** ou **Confirmar** cria o ramal, e a sessão segue da ponta final real, com a prévia móvel; o que foi criado (tubos, comprimento, família e tipo das peças) fica no rodapé da barra. Ligado à ponta de outro tubo, não sobra ponta livre: a sessão encerra e a faixa fica cinco segundos com o que foi criado. O botão direito com o destino fixado não cria, e o segundo toque de um clique duplo também não.
+8. Com o destino fixado, um novo **clique**, **Enter** ou **Confirmar** cria o ramal, e a sessão segue da ponta final real, com a prévia móvel; o que foi criado (tubos, comprimento, família e tipo das peças) fica no rodapé da barra. Ligado à ponta de outro tubo, não sobra ponta livre: a sessão encerra e a faixa fica cinco segundos com o que foi criado. O botão direito com o destino fixado não cria, e o segundo toque de um clique duplo também não. Quando o clique liga e encerra a sessão, a soltura dele e o segundo toque de um clique duplo não chegam ao Revit.
 9. **Esc/Encerrar** retira a prévia e encerra. Os trechos confirmados permanecem; cada confirmação é um passo de Desfazer no Revit.
 
 Roda e botão central mantêm a navegação. O primeiro clique só fixa o destino; tubos só são criados pelo clique esquerdo com o destino fixado, pelo Enter ou pelo botão Confirmar.
@@ -57,7 +57,7 @@ A luva do Revit só une tubos quase alinhados. Medido no Revit 2023 com o tipo S
 
 ## Evidência
 
-Verificações offline: build Release sem erros nem avisos; 336 testes Core, 48 Loader e 87 da interface aprovados. Cobrem rota, projeção em planta girada, congelamento de câmera, política de teclas e botões, escoamento de tecla mantida, contorno da faixa e das curvas, captura e recusas, textos do cartão e da faixa, motivo sem rota (inclusive junto dos limites), empate de pontas na mesma posição e alinhamento da origem.
+Verificações offline: build Release sem erros nem avisos; 336 testes Core, 48 Loader e 87 da interface aprovados. Cobrem rota, projeção em planta girada, congelamento de câmera, política de teclas e botões, escoamento de tecla mantida e do resto do clique que encerra, contorno da faixa e das curvas, captura e recusas, textos do cartão e da faixa, motivo sem rota (inclusive junto dos limites), empate de pontas na mesma posição e alinhamento da origem.
 
 Testes de matemática e estado não provam DPI, captura de cursor, famílias de conexão, Undo/Redo nem interação dentro do Revit. Essas provas são nativas e estão na seção seguinte.
 

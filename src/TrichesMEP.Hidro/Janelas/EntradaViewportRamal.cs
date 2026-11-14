@@ -131,9 +131,9 @@ namespace TrichesMEP.Hidro.Janelas
                     var decisao = default(DecisaoEntradaRamal);
                     if (_descartada)
                     {
-                        // Sessão encerrada com a tecla ainda pressionada: resta consumir sua repetição e soltura.
+                        // Sessão encerrada no meio de um gesto: resta consumir a repetição, a soltura e o segundo toque do clique duplo.
                         bool escoando = _entrada.Escoando;
-                        decisao = _entrada.Escoar(mensagem.Tipo, tecla, repetida, Pressionada);
+                        decisao = _entrada.Escoar(mensagem.Tipo, tecla, repetida, Pressionada, mensagem.Tempo);
                         if (escoando && !_entrada.Escoando) Desligar();
                     }
                     else if (mouse || teclado)
@@ -145,7 +145,7 @@ namespace TrichesMEP.Hidro.Janelas
                             && (mensagem.Janela == _barra || IsChild(_barra, mensagem.Janela));
                         bool modificador = Pressionada(0x10) || Pressionada(0x11) || Pressionada(0x12)
                             || Pressionada(0x5B) || Pressionada(0x5C);
-                        decisao = _entrada.Processar(mensagem.Tipo, tecla, repetida, modificador, escopo, Editavel(mensagem.Janela));
+                        decisao = _entrada.Processar(mensagem.Tipo, tecla, repetida, modificador, escopo, Editavel(mensagem.Janela), mensagem.Tempo);
                     }
                     if (decisao.Consumir)
                     {
@@ -181,8 +181,9 @@ namespace TrichesMEP.Hidro.Janelas
         public void Dispose()
         {
             _descartada = true;
-            // A tecla que encerrou a sessão pode continuar pressionada: o hook fica até a soltura (ver Escoar).
-            _entrada.Encerrar(_hook == IntPtr.Zero || _falhou ? new int[0] : new[] { 13, 27, 32 }.Where(Pressionada));
+            // A tecla ou o clique que encerrou a sessão pode continuar: o hook fica até a soltura e o prazo do clique duplo (ver Escoar).
+            bool vivo = _hook != IntPtr.Zero && !_falhou;
+            _entrada.Encerrar(vivo ? new[] { 1, 2, 13, 27, 32 }.Where(Pressionada) : new int[0], vivo ? (int)GetDoubleClickTime() : 0);
             if (!_entrada.Escoando) Desligar();
             else if (!LimpezasPendentes.Contains(this)) LimpezasPendentes.Add(this); // mantém o delegate vivo
         }
@@ -232,6 +233,7 @@ namespace TrichesMEP.Hidro.Janelas
         [DllImport("user32.dll")] private static extern IntPtr SetFocus(IntPtr janela);
         [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr janela);
         [DllImport("user32.dll")] private static extern short GetKeyState(int tecla);
+        [DllImport("user32.dll")] private static extern uint GetDoubleClickTime();
         [DllImport("user32.dll")] private static extern bool GetCursorPos(out PontoTela ponto);
         [DllImport("user32.dll")] private static extern IntPtr WindowFromPoint(PontoTela ponto);
         [DllImport("user32.dll")] private static extern bool GetGUIThreadInfo(uint thread, ref EstadoThread info);

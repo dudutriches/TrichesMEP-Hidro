@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 {
@@ -16,36 +17,67 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
     {
         private readonly HashSet<int> _capturados = new HashSet<int>();
         private readonly HashSet<int> _escoando = new HashSet<int>();
+        // A última pressão esquerda foi da sessão: o segundo toque de um clique duplo ainda pode chegar.
+        private bool _duplo;
+        private uint _cliqueEm;
+        private int _tempoDuplo;
         public bool Habilitada { get; private set; }
-        public bool Escoando => _escoando.Count > 0;
+        public bool Escoando => _escoando.Count > 0 || _duplo;
         public void Habilitar() => Habilitada = true;
         public void Suspender() { Habilitada = false; _capturados.Clear(); }
 
-        /// <summary>Fim da sessão. As teclas ainda pressionadas seguem em escoamento até a soltura:
-        /// a repetição do Enter chegaria ao Revit como "repetir o último comando".</summary>
-        public void Encerrar(IEnumerable<int> pressionadas)
+        /// <summary>Fim da sessão. As teclas, e os botões cuja pressão a sessão tomou, seguem em escoamento até a
+        /// soltura: a repetição do Enter chegaria ao Revit como "repetir o último comando", e o resto de um clique,
+        /// como clique nativo na vista. <paramref name="tempoDuplo"/> é o prazo do clique duplo do Windows, em ms;
+        /// com 0 o segundo toque não é esperado.</summary>
+        public void Encerrar(IEnumerable<int> pressionadas, int tempoDuplo = 0)
         {
+            // A soltura de um botão que o Revit recebeu pressionado é do Revit.
+            _escoando.UnionWith(pressionadas.Where(t => t > 2 || _capturados.Contains(t)));
+            _tempoDuplo = tempoDuplo;
+            _duplo &= tempoDuplo > 0;
             Suspender();
-            _escoando.UnionWith(pressionadas);
         }
 
-        /// <summary>Consome a repetição e a soltura das teclas em escoamento. Uma nova pressão já pertence ao Revit.</summary>
-        public DecisaoEntradaRamal Escoar(uint mensagem, int tecla, bool repetida, System.Predicate<int> pressionada)
+        /// <summary>Consome a repetição e a soltura do que está em escoamento e o segundo toque do clique duplo cuja
+        /// primeira pressão foi da sessão. Uma nova pressão já pertence ao Revit.</summary>
+        public DecisaoEntradaRamal Escoar(uint mensagem, int tecla, bool repetida, System.Predicate<int> pressionada, uint tempo = 0)
         {
-            bool soltura = mensagem == 0x101 || mensagem == 0x105;
-            bool consumir = false;
-            if ((soltura || mensagem == 0x100 || mensagem == 0x104) && _escoando.Contains(tecla))
+            bool teclado = mensagem == 0x100 || mensagem == 0x101 || mensagem == 0x104 || mensagem == 0x105;
+            bool mouse = mensagem >= 0x201 && mensagem <= 0x206;
+            int identidade = mouse ? (mensagem <= 0x203 ? 1 : 2) : tecla;
+            bool soltura = mensagem == 0x101 || mensagem == 0x105 || mensagem == 0x202 || mensagem == 0x205;
+            repetida &= teclado; // no mouse, o bit 30 do lParam é coordenada
+            bool duplo = false;
+            // Só a entrada de hardware fecha o prazo: ela chega na ordem em que aconteceu, e as mensagens postadas
+            // passam à frente da entrada que esperou na fila durante a montagem.
+            if (_duplo && (teclado || mensagem >= 0x200 && mensagem <= 0x20E))
+            {
+                bool noPrazo = unchecked((int)(tempo - _cliqueEm)) <= _tempoDuplo;
+                duplo = mensagem == 0x203 && noPrazo;
+                if (duplo || mensagem == 0x201 || !noPrazo) _duplo = false;
+            }
+            bool consumir = duplo;
+            if (!duplo && (teclado || mouse) && _escoando.Contains(identidade))
             {
                 consumir = soltura || repetida;
-                if (soltura || !repetida) _escoando.Remove(tecla);
+                if (soltura || !repetida) _escoando.Remove(identidade);
             }
             // Soltura entregue a outra janela: o estado da thread já mostra a tecla solta.
             _escoando.RemoveWhere(t => !pressionada(t));
+            if (duplo) _escoando.Add(1); // depois da conferência: o estado pode ainda não mostrar esta pressão
             return new DecisaoEntradaRamal(consumir, AcaoTracadoRamal.Nenhuma);
         }
 
         /// <summary>Política de mensagens, sem dependência de Win32 ou da API Revit.</summary>
-        public DecisaoEntradaRamal Processar(uint mensagem, int tecla, bool repetida, bool modificador, bool noEscopo, bool editavel)
+        public DecisaoEntradaRamal Processar(uint mensagem, int tecla, bool repetida, bool modificador, bool noEscopo, bool editavel, uint tempo = 0)
+        {
+            var decisao = Decidir(mensagem, tecla, repetida, modificador, noEscopo, editavel);
+            if (mensagem == 0x201 || mensagem == 0x203) { _duplo = decisao.Consumir && mensagem == 0x201; _cliqueEm = tempo; }
+            return decisao;
+        }
+
+        private DecisaoEntradaRamal Decidir(uint mensagem, int tecla, bool repetida, bool modificador, bool noEscopo, bool editavel)
         {
             bool teclado = mensagem == 0x100 || mensagem == 0x101 || mensagem == 0x104 || mensagem == 0x105;
             bool mouse = mensagem >= 0x201 && mensagem <= 0x206;

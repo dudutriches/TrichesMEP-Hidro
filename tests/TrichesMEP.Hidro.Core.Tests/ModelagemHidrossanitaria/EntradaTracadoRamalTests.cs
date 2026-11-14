@@ -126,6 +126,96 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             Assert.False(entrada.Escoar(0x100, 13, true, t => true).Consumir);
         }
 
+        [Fact]
+        public void CliqueQueEncerraEscoaSuaSolturaEOSegundoToqueDoDuplo()
+        {
+            var entrada = Habilitada();
+            Assert.Equal(AcaoTracadoRamal.FixarDestino, entrada.Processar(0x201, 0, false, false, true, false, 1000).Acao);
+            entrada.Encerrar(new[] { 1 }, 500); // a sessão encerrou com o botão ainda pressionado
+            Assert.True(entrada.Escoando);
+            Assert.True(entrada.Escoar(0x202, 0, true, t => false, 1100).Consumir); // bit 30 do lParam é coordenada no mouse
+            Assert.True(entrada.Escoando);
+            Assert.True(entrada.Escoar(0x203, 0, false, t => true, 1200).Consumir); // no Revit seria um clique duplo nativo
+            Assert.True(entrada.Escoar(0x202, 0, false, t => false, 1300).Consumir);
+            Assert.False(entrada.Escoando);
+            Assert.False(entrada.Escoar(0x201, 0, false, t => true, 1400).Consumir); // clique novo é do Revit
+        }
+
+        [Fact]
+        public void SegundoToqueDoDuploEscoaMesmoComASolturaConsumidaAntesDeEncerrar()
+        {
+            var entrada = Habilitada();
+            entrada.Processar(0x201, 0, false, false, true, false, 1000);
+            Assert.True(entrada.Processar(0x202, 0, false, false, true, false, 1100).Consumir);
+            entrada.Encerrar(new int[0], 500);
+            Assert.True(entrada.Escoando);
+            Assert.True(entrada.Escoar(0x203, 0, false, t => true, 1200).Consumir);
+            Assert.True(entrada.Escoar(0x202, 0, false, t => false, 1300).Consumir);
+            Assert.False(entrada.Escoando);
+        }
+
+        [Fact]
+        public void PrazoDoDuploSoVenceComEntradaPosteriorAoPrazo()
+        {
+            var entrada = Encerrada();
+            // Mensagens postadas chegam antes da entrada que ficou na fila durante a montagem: não fecham o prazo.
+            Assert.False(entrada.Escoar(0x113, 0, false, t => false, 9000).Consumir);
+            Assert.False(entrada.Escoar(0x102, 13, false, t => false, 9000).Consumir);
+            Assert.True(entrada.Escoando);
+            Assert.False(entrada.Escoar(0x200, 0, false, t => false, 1501).Consumir);
+            Assert.False(entrada.Escoando);
+            Assert.False(entrada.Escoar(0x203, 0, false, t => true, 1502).Consumir);
+        }
+
+        [Fact]
+        public void CliqueDoRevitDepoisDeEncerrarFechaOPrazoDoDuplo()
+        {
+            var entrada = Encerrada();
+            Assert.False(entrada.Escoar(0x201, 0, true, t => true, 1200).Consumir);
+            Assert.False(entrada.Escoando);
+            Assert.False(entrada.Escoar(0x203, 0, false, t => true, 1300).Consumir); // duplo do próprio Revit
+        }
+
+        [Fact]
+        public void BotaoSoEscoaSeASessaoTomouAPressao()
+        {
+            var entrada = Habilitada();
+            Assert.False(entrada.Processar(0x201, 0, false, false, false, false, 1000).Consumir); // fora da vista
+            entrada.Encerrar(new[] { 1, 2 }, 500); // pressionados num gesto que o Revit recebeu
+            Assert.False(entrada.Escoando);
+            Assert.False(entrada.Escoar(0x202, 0, false, t => false, 1100).Consumir);
+            Assert.False(entrada.Escoar(0x203, 0, false, t => true, 1200).Consumir);
+        }
+
+        [Fact]
+        public void BotaoDireitoTomadoEscoaSuaSolturaSemMenuDoRevit()
+        {
+            var entrada = Habilitada();
+            Assert.Equal(AcaoTracadoRamal.FixarPontoLivre, entrada.Processar(0x204, 0, false, false, true, false, 1000).Acao);
+            entrada.Encerrar(new[] { 2 }, 500);
+            Assert.True(entrada.Escoar(0x205, 0, false, t => false, 1100).Consumir);
+            Assert.False(entrada.Escoando);
+        }
+
+        [Fact]
+        public void SemJanelaDoDuploOEncerramentoNaoEsperaOSegundoToque()
+        {
+            var entrada = Habilitada();
+            entrada.Processar(0x201, 0, false, false, true, false, 1000);
+            entrada.Processar(0x202, 0, false, false, true, false, 1100);
+            entrada.Encerrar(new int[0]); // hook falhou ou já removido: nada a escoar
+            Assert.False(entrada.Escoando);
+        }
+
+        private static EntradaTracadoRamal Encerrada()
+        {
+            var entrada = Habilitada();
+            entrada.Processar(0x201, 0, false, false, true, false, 1000);
+            entrada.Processar(0x202, 0, false, false, true, false, 1100);
+            entrada.Encerrar(new int[0], 500);
+            return entrada;
+        }
+
         private static EntradaTracadoRamal Habilitada()
         {
             var entrada = new EntradaTracadoRamal();
