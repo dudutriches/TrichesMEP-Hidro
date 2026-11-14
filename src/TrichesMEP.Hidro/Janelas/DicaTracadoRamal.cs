@@ -41,10 +41,12 @@ namespace TrichesMEP.Hidro.Janelas
         /// do Revit. Troca de lado quando sairia da área da vista.</summary>
         internal void MostrarJunto(string texto, int estado, int x, int y, AreaViewportRamal area)
         {
-            Preparar(texto, estado, 460);
+            if (!IsVisible) Show(); // a escala da tela só existe com a janela criada
             DpiScale escala = VisualTreeHelper.GetDpi(this);
+            // Vista mais estreita que o cartão: o texto quebra em mais linhas e o cartão cabe nela (21 = borda e margem interna).
+            Preparar(texto, estado, Math.Min(460, Math.Max(160, (area.Direita - area.Esquerda) / escala.DpiScaleX - 21)));
             int largura = (int)(ActualWidth * escala.DpiScaleX), altura = (int)(ActualHeight * escala.DpiScaleY);
-            // Sem caber de nenhum lado (vista estreita), encosta na borda esquerda da vista em vez de sair dela e da tela.
+            // Sem caber de nenhum lado do cursor (vista estreita), encosta na borda esquerda da vista.
             Mover(x + 22 + largura <= area.Direita ? x + 22 : Math.Max(area.Esquerda, x - 22 - largura),
                 y - 18 - altura >= area.Topo ? y - 18 - altura : y + 26);
         }

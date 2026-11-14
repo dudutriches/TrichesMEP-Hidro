@@ -46,6 +46,11 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             Assert.Null(CapturaRamal.NoCursor(new[] { coletor, vertical }, 2100, 0, 40, p => Avaliar(p)));
             // Nenhuma serve: fica o motivo da que chegou mais longe na validação (a cota do coletor), não o do tubo vertical.
             Assert.Contains("20 mm acima", CapturaRamal.NoCursor(new[] { Ponta(2000, 0, 960), vertical }, 2010, 0, 40, p => Avaliar(p)).Recusa);
+            // Ponta de frente sem avanço para o desvio em S chegou mais longe que a prumada, em qualquer ordem de leitura.
+            var deFrente = Ponta(699, 300, 1000 - (399 + 300 * Math.Sqrt(2)) / 100);
+            var prumada = new PontaLivreRamal(12, 0, new Ponto(699, 300, 1500), new Ponto(0, 0, -1), 100, Sistema);
+            Assert.Contains("trechos mínimos", CapturaRamal.NoCursor(new[] { prumada, deFrente }, 699, 300, 40, p => Avaliar(p)).Recusa);
+            Assert.Contains("trechos mínimos", CapturaRamal.NoCursor(new[] { deFrente, prumada }, 699, 300, 40, p => Avaliar(p)).Recusa);
         }
 
         [Fact]

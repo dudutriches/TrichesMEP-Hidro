@@ -94,15 +94,16 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             var alinhadas = rotas.Where(a => EmPlanta(Chegada(a.Rota), ponta.Direcao) >= CossenoMinimo).ToArray();
             if (horizontalDaPonta < 0.95 || alinhadas.Length == 0)
                 // Ponta de frente para a saída: a direção está certa, o que não coube foi o desvio em S até o eixo dela.
-                return Recusar(4, horizontalDaPonta >= 0.95 && EmPlanta(new Ponto(direcaoX, direcaoY, 0), ponta.Direcao) >= CossenoMinimo
-                    ? semRota
-                    : "O ramal chegaria em outra direção: a ponta precisa estar de frente para a chegada, em linha com a saída ou a 45° dela.");
+                // Por isso vale uma etapa a mais que a ponta virada para outro lado.
+                return horizontalDaPonta >= 0.95 && EmPlanta(new Ponto(direcaoX, direcaoY, 0), ponta.Direcao) >= CossenoMinimo
+                    ? Recusar(5, semRota)
+                    : Recusar(4, "O ramal chegaria em outra direção: a ponta precisa estar de frente para a chegada, em linha com a saída ou a 45° dela.");
 
             double acima = fim.Z - alvo.Z;
             if (Math.Abs(acima) > ToleranciaMm)
             {
                 double necessaria = (origemMm.Z - alvo.Z) / rotas[0].Rota.ComprimentoHorizontalMm * 100;
-                return Recusar(5, $"Com {declividadePercentual:0.##}% o ramal chega {Math.Abs(acima):0.#} mm {(acima > 0 ? "acima" : "abaixo")} da ponta. " +
+                return Recusar(6, $"Com {declividadePercentual:0.##}% o ramal chega {Math.Abs(acima):0.#} mm {(acima > 0 ? "acima" : "abaixo")} da ponta. " +
                     (necessaria > 0 ? $"Só {necessaria:0.##}% chegariam nela." : "Ela está acima da saída.") +
                     " A declividade e a cota não são alteradas.");
             }
@@ -110,7 +111,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             Ponto chegada = Chegada(alinhadas[0].Rota);
             double inclinacao = ponta.Direcao.Z / horizontalDaPonta * 100;
             if (-(chegada.X * ponta.Direcao.X + chegada.Y * ponta.Direcao.Y + chegada.Z * ponta.Direcao.Z) < CossenoMinimo)
-                return Recusar(6, $"A ponta segue a {inclinacao:0.##}% e o ramal chega a {declividadePercentual:0.##}%: a luva exige os dois tubos alinhados.");
+                return Recusar(7, $"A ponta segue a {inclinacao:0.##}% e o ramal chega a {declividadePercentual:0.##}%: a luva exige os dois tubos alinhados.");
             // Dentro da tolerância a luva fica no eixo da ponta e o último tubo se inclina até ela (menos de 0,5 mm).
             return new CapturaRamal(ponta, alinhadas, null, Math.Abs(inclinacao - declividadePercentual) <= 0.05 ? null
                 : $"A ponta segue a {inclinacao:0.##}% e o ramal chega a {declividadePercentual:0.##}%: a luva acompanha a ponta e o último tubo se ajusta a ela.");

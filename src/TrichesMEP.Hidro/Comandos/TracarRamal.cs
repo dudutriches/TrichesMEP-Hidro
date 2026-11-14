@@ -88,8 +88,15 @@ namespace TrichesMEP.Hidro.Comandos
                 ShowInTaskbar = false, Content = painel };
             if (dono != IntPtr.Zero) new WindowInteropHelper(janela).Owner = dono;
             janela.Loaded += (_, __) => { campo.Focus(); campo.SelectAll(); };
-            // Enter mantido não vale como segunda confirmação do aviso: a repetição da tecla é ignorada.
-            janela.PreviewKeyDown += (_, e) => { if (e.IsRepeat && e.Key == System.Windows.Input.Key.Enter) e.Handled = true; };
+            // Enter mantido não vale como segunda confirmação do aviso. Vale o bit de repetição da própria mensagem: o
+            // IsRepeat do WPF compara com a última tecla que ele viu descer e só a esquece numa soltura que ele também
+            // veja; a soltura do Enter que fecha esta janela vai para o Revit, e o primeiro Enter da abertura seguinte
+            // seria ignorado.
+            janela.PreviewKeyDown += (_, e) =>
+            {
+                if (e.Key == System.Windows.Input.Key.Enter
+                    && ((long)ComponentDispatcher.CurrentKeyboardMessage.lParam & (1L << 30)) != 0) e.Handled = true;
+            };
             double valor = 0, minimo = dnMm <= 75 ? 2 : 1, avisado = double.NaN;
             continuar.Click += (_, __) =>
             {

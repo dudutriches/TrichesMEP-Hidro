@@ -63,14 +63,8 @@ namespace TrichesMEP.Hidro.Janelas
         internal void Atualizar(EstadoTracadoRamal estado, double nivelMm, string mensagem, bool ocupada = false,
             int? tuboCapturado = null, string resultado = null)
         {
-            string rodape = resultado == null ? Rodape : resultado + "\n" + Rodape;
-            if (_rodape.Text != rodape)
-            {
-                // O resultado acrescenta linhas: a barra cresce para cima e a base fica onde estava, dentro da vista.
-                double antes = ActualHeight;
-                _rodape.Text = rodape; UpdateLayout();
-                Top = Math.Max(SystemParameters.VirtualScreenTop, Top - (ActualHeight - antes));
-            }
+            double antes = ActualHeight;
+            _rodape.Text = resultado == null ? Rodape : resultado + "\n" + Rodape;
             var opcao = estado.Atual;
             _estado.Text = ocupada ? "Montando o ramal…" : estado.Fixado ? "Destino fixado · confira o traçado"
                 : "Clique na planta para fixar o destino";
@@ -94,6 +88,10 @@ namespace TrichesMEP.Hidro.Janelas
                 : "Clique na planta para fixar o destino primeiro.";
             if (estado.Fixado && tuboCapturado.HasValue)
                 _continuar.ToolTip = "A ligação fecha o ramal: não sobra ponta livre para continuar.";
+            // Resultado, aviso ou motivo longo mudam a altura: a barra cresce e encolhe para cima e a base fica onde a
+            // sessão a deixou, dentro da vista. Posicionar reconhece o arraste por essa base.
+            UpdateLayout();
+            if (ActualHeight != antes) Top = Math.Max(SystemParameters.VirtualScreenTop, Top - (ActualHeight - antes));
         }
         internal void Fechar() { _fechando = true; Close(); }
 
