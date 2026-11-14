@@ -1,7 +1,7 @@
 param(
     [Parameter(Mandatory = $true)][string]$Passos,
     [int]$Processo = 0,          # PID do Revit; sem ele, o unico Revit aberto
-    [ValidatePattern('^[a-z0-9-]*$')][string]$Recibo = ''
+    [Parameter(Mandatory = $true)][ValidatePattern('^[a-z0-9-]+$')][string]$Recibo
 )
 <#
   Entrada real (SendInput) para o Revit de QA, em pixels fisicos. Passos separados por ';':
@@ -17,7 +17,8 @@ param(
   Antes de cada evento confere que a janela em primeiro plano pertence ao processo do Revit;
   antes de botoes, que a janela sob o cursor tambem pertence. Caso contrario aborta e solta tudo.
   Esc (VK 27) e recusado: o app que conduz o ensaio trata Esc global como parada. Esc vai pelo modo tecla da ponte.
-  Recibo repetido e recusado antes de qualquer entrada.
+  Toda entrada grava o recibo <Recibo>.entrada.txt (o gerador do resumo depende dele); recibo repetido e recusado
+  antes de qualquer entrada.
 #>
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Local.ps1')
@@ -161,11 +162,9 @@ public static class EntradaQa
     }
 }
 '@
-$arquivo = if ($Recibo) { Join-Path (Join-Path $Registros 'recibos') ($Recibo + '.entrada.txt') }
-if ($arquivo -and (Test-Path -LiteralPath $arquivo)) { throw "Recibo ja existe: $Recibo" }
+$arquivo = Join-Path (Join-Path $Registros 'recibos') ($Recibo + '.entrada.txt')
+if (Test-Path -LiteralPath $arquivo) { throw "Recibo ja existe: $Recibo" }
 $saida = [EntradaQa]::Executar($Passos, $Processo)
-if ($arquivo) {
-    New-Item -ItemType Directory -Force (Split-Path $arquivo) | Out-Null
-    [IO.File]::WriteAllText($arquivo, "passos: $Passos`r`n$saida", (New-Object Text.UTF8Encoding $false))
-}
+New-Item -ItemType Directory -Force (Split-Path $arquivo) | Out-Null
+[IO.File]::WriteAllText($arquivo, "passos: $Passos`r`n$saida", (New-Object Text.UTF8Encoding $false))
 $saida

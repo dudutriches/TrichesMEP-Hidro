@@ -74,7 +74,10 @@ cenarios = [
   'o Revit segue aberto e o outro documento fica idêntico.',
   [r'r29-0[5-9]-', r'r29-1[0-7]-']),
  # ------------------------------------------------------------ curva real
- ('curva-real-do-tipo-de-tubo', 'r24', 'aprovado nos dois tipos ensaiados', P,
+ ('curva-real-do-tipo-de-tubo', 'r24', 'aprovado nos dois tipos ensaiados',
+  'pedido pela ponte (mesmos métodos da sessão), sem entrada do harness. De r24-11 a r24-16 a sessão seguiu o cursor '
+  'movido fora do harness e encerrou sem pedido pela ponte; refeito com o cursor parado fora da planta '
+  '(r24-20 a r24-23 e r24-30 a r24-38)',
   'A prévia desenha a curva lida de uma montagem de ensaio revertida: curva genérica no tipo Standard e curva DWV '
   'no tipo PVC - Sanitary. O ensaio deixa IDs e rede idênticos.',
   [r'r24-0[1-6]-', r'r24-1[0-6]-', r'r24-2[0-3]-', r'r24-3[0-8]-']),
@@ -254,7 +257,9 @@ doc = {
 }
 vazios = [c['id'] for c in doc['cenarios'] if not c['recibos']]
 assert not vazios, vazios
-# A prova tem de dizer se houve entrada real: entrada.ps1 grava um recibo .entrada.txt a cada uso.
+# A prova tem de dizer se houve entrada real do harness: cada uso de entrada.ps1 grava um recibo .entrada.txt
+# (-Recibo e obrigatorio; antes era opcional, mas passo.ps1 e ligar.ps1 sempre o passavam). Entrada feita fora do
+# harness nao deixa recibo: vai na prova a mao, sem a expressao "entrada real".
 divergentes = [c['id'] for c in doc['cenarios'] if any(r['arquivo'].endswith('.entrada.txt') for r in c['recibos'])
                != ('entrada real' in c['prova'] and 'sem entrada real' not in c['prova'])]
 assert not divergentes, divergentes

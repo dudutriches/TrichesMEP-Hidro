@@ -869,7 +869,7 @@
       "id": "curva-real-do-tipo-de-tubo",
       "pacote": "r24",
       "resultado": "aprovado nos dois tipos ensaiados",
-      "prova": "pedido pela ponte (mesmos métodos da sessão), sem entrada real",
+      "prova": "pedido pela ponte (mesmos métodos da sessão), sem entrada do harness. De r24-11 a r24-16 a sessão seguiu o cursor movido fora do harness e encerrou sem pedido pela ponte; refeito com o cursor parado fora da planta (r24-20 a r24-23 e r24-30 a r24-38)",
       "resumo": "A prévia desenha a curva lida de uma montagem de ensaio revertida: curva genérica no tipo Standard e curva DWV no tipo PVC - Sanitary. O ensaio deixa IDs e rede idênticos.",
       "recibos": [
         {

@@ -81,7 +81,7 @@ Os ensaios usaram a cópia própria de QA no Revit 2023, a 200% de escala (192 D
 | Edição externa do modelo | Encerra com aviso; só os elementos da edição externa entram no modelo. | Aprovado, r27 | Pela API e entrada real: cursor e Enter que fecha o aviso |
 | Troca de documento | Encerra com aviso; a sessão encerrada não reage ao voltar. | Aprovado, r27 | Pela API e entrada real: cursor e Enter que fecha o aviso |
 | Fechamento do documento | Encerra sem diálogo e sem erro no log; o Revit segue aberto. | Aprovado, r29 | Comando nativo Fechar numa segunda cópia de QA; cursor por entrada real |
-| Curva real por tipo de tubo | A prévia desenha a curva do tipo de tubo; o ensaio deixa o modelo idêntico. | Aprovado em dois tipos, r24; comparação visual | Pela API e tela |
+| Curva real por tipo de tubo | A prévia desenha a curva do tipo de tubo; o ensaio deixa o modelo idêntico. | Aprovado em dois tipos, r24; comparação visual | Pela API e tela. De r24-11 a r24-16 o cursor foi movido fora do harness e a sessão encerrou; refeito com o cursor parado fora da planta |
 | Captura de ponta compatível | O destino vira a ponta; só rotas alinhadas. | Aprovado, r28 | Entrada real |
 | Recusas | Outro sistema, DN, cota e direção: sem rota, motivo na tela, modelo idêntico. | Aprovado, r28 | Entrada real |
 | Botão direito | Fixa o ponto do clique sem prender; o esquerdo prende. | Aprovado, r28 | Entrada real |

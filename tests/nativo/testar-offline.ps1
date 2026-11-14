@@ -52,7 +52,8 @@ if (-not $ok) { $r.erro = 'falso: falha pedida' }
         $arquivo = Join-Path $S 'caso.ps1'; $out = Join-Path $S 'caso.out'
         [IO.File]::WriteAllText($arquivo, "`$ErrorActionPreference = 'Stop'; try { $comando; 'FIM-OK' } catch { 'ERRO: ' + `$_.Exception.Message }",
             (New-Object Text.UTF8Encoding $true))
-        $proc = Start-Process -FilePath powershell -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$arquivo`"") `
+        # -NonInteractive: parametro obrigatorio ausente vira erro, nao pergunta que trava.
+        $proc = Start-Process -FilePath powershell -ArgumentList @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', "`"$arquivo`"") `
             -RedirectStandardOutput $out -NoNewWindow -PassThru
         if ($proc.WaitForExit(90000)) { $saida = Get-Content -LiteralPath $out -Raw } else { Stop-Process -Id $proc.Id -Force; $saida = 'TEMPO ESGOTADO' }
         $log = @(); if (Test-Path -LiteralPath (Join-Path $S 'log.txt')) { $log = @(Get-Content -LiteralPath (Join-Path $S 'log.txt') -Encoding UTF8) }
@@ -101,6 +102,9 @@ if (-not $ok) { $r.erro = 'falso: falha pedida' }
 
     $r = Rodar 'ok' ". '$nat\Local.ps1'; Resolve-Revit `$PID"
     Conferir 'Resolve-Revit recusa PID que nao e o Revit' ($r.saida -match 'nao e o Revit') $r
+    # Sem -Recibo a entrada real nao deixaria recibo para o gerador do resumo: recusada antes de rodar.
+    $r = Rodar 'ok' "& '$nat\entrada-real.ps1' -Passos 'espera 1'"
+    Conferir 'entrada exige -Recibo' ($r.saida -match 'ERRO: .*Recibo') $r
     $revit = @(Get-Process -Name Revit -ErrorAction SilentlyContinue)
     if ($revit.Count -eq 1) {
         $id = $revit[0].Id
