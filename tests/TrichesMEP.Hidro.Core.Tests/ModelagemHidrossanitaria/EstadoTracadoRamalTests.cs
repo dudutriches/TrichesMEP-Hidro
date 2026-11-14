@@ -58,5 +58,20 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             estado.AtualizarDestino(new Ponto(2000,600,0),Rotas());
             Assert.False(estado.Fixar()); Assert.False(estado.PodeConfirmar); Assert.Null(estado.Atual);
         }
+        [Fact] public void CliqueEsquerdoComDestinoFixadoConfirmaEDireitoNao()
+        {
+            var estado = new EstadoTracadoRamal();
+            estado.AtualizarDestino(new Ponto(2000,600,0),Rotas());
+            Assert.Equal(AcaoTracadoRamal.FixarDestino, estado.Interpretar(AcaoTracadoRamal.FixarDestino));
+            estado.Fixar();
+            Assert.Equal(AcaoTracadoRamal.Confirmar, estado.Interpretar(AcaoTracadoRamal.FixarDestino));
+            Assert.Equal(AcaoTracadoRamal.FixarPontoLivre, estado.Interpretar(AcaoTracadoRamal.FixarPontoLivre));
+            Assert.Equal(AcaoTracadoRamal.Nenhuma, estado.Interpretar(AcaoTracadoRamal.Nenhuma)); // segundo toque do clique duplo
+            Assert.Equal(AcaoTracadoRamal.Alternar, estado.Interpretar(AcaoTracadoRamal.Alternar));
+            estado.Ajustar();
+            Assert.Equal(AcaoTracadoRamal.FixarDestino, estado.Interpretar(AcaoTracadoRamal.FixarDestino));
+            estado.Fixar(); estado.Encerrar();
+            Assert.Equal(AcaoTracadoRamal.FixarDestino, estado.Interpretar(AcaoTracadoRamal.FixarDestino));
+        }
     }
 }

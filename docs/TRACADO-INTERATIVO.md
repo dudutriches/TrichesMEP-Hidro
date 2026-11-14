@@ -11,12 +11,12 @@ Estado desta revisão: branch `feat/tracado-robustez`, pacote r37 instalado, ass
 5. **Espaço** ou **Alternar rota** percorre as alternativas.
 6. Perto da ponta livre de outro tubo, o ramal se prende a ela: um anel marca a ponta e o cartão diz em qual tubo. Só ficam as rotas que chegam alinhadas à ponta.
 7. **Clique** fixa o destino (a ponta capturada, quando houver). **Botão direito** fixa o ponto do clique sem prender em ponta. **Ajustar destino** retoma a prévia móvel.
-8. **Enter** ou **Confirmar** cria o ramal e encerra; a faixa fica cinco segundos com o que foi criado (tubos, comprimento, família e tipo das peças). **Confirmar e continuar** cria o ramal e usa a ponta final real como origem seguinte; não se aplica quando o ramal foi ligado a uma ponta.
-9. **Esc/Encerrar** retira a prévia. Os trechos confirmados permanecem; cada confirmação é um passo de Desfazer no Revit.
+8. Com o destino fixado, um novo **clique**, **Enter** ou **Confirmar** cria o ramal, e a sessão segue da ponta final real, com a prévia móvel; o que foi criado (tubos, comprimento, família e tipo das peças) fica no rodapé da barra. Ligado à ponta de outro tubo, não sobra ponta livre: a sessão encerra e a faixa fica cinco segundos com o que foi criado. O botão direito com o destino fixado não cria, e o segundo toque de um clique duplo também não.
+9. **Esc/Encerrar** retira a prévia e encerra. Os trechos confirmados permanecem; cada confirmação é um passo de Desfazer no Revit.
 
-Roda e botão central mantêm a navegação. O clique no modelo nunca cria tubos.
+Roda e botão central mantêm a navegação. O primeiro clique só fixa o destino; tubos só são criados pelo clique esquerdo com o destino fixado, pelo Enter ou pelo botão Confirmar.
 
-Com o cursor na planta, Espaço, Enter e Esc pertencem à sessão, com o destino fixado ou não, mesmo depois de um clique no Navegador, em Propriedades ou na barra. A exceção é um campo em edição (Propriedades, caixa de texto de outro painel ou painel web): a sessão espera sem tomar o foco e retoma com um clique na planta. Depois do Esc nenhuma outra tecla é aceita: um Enter que chegue antes de a sessão fechar não cria ramal.
+Com o cursor na planta, Espaço, Enter e Esc pertencem à sessão, com o destino fixado ou não, mesmo depois de um clique no Navegador, em Propriedades ou na barra. A exceção é um campo em edição (Propriedades, caixa de texto de outro painel ou painel web): a sessão espera sem tomar o foco e retoma com um clique na planta. Depois do Esc nenhuma outra tecla ou clique é aceito: um Enter ou clique que chegue antes de a sessão fechar não cria ramal.
 
 ## Rotas e precisão
 
@@ -49,7 +49,7 @@ A luva do Revit só une tubos quase alinhados. Medido no Revit 2023 com o tipo S
 
 - A origem é uma ponta livre, circular e aproximadamente horizontal de tubo sanitário reto, alinhada com a declividade pedida dentro da tolerância da luva.
 - O destino capturável é só ponta livre de tubo reto. Não conecta aparelhos, junções em tubo existente, reduções ou ventilação; não verifica colisões.
-- Mudar de documento ou de vista, fechar o documento ou editar o modelo encerra a sessão com aviso. A confirmação revalida a origem, o destino e a conectividade física.
+- Mudar de documento ou de vista, fechar o documento ou editar o modelo, inclusive com Desfazer no meio da sessão, encerra a sessão com aviso. A confirmação revalida a origem, o destino e a conectividade física.
 - Uma falha de montagem reverte toda aquela montagem. A continuação usa IDs reobtidos após commit, não conectores antigos.
 - O hook de entrada pertence à thread e à janela da vista e não chama a API do Revit. O timer só solicita contexto da API; desenho e transações ficam fora do callback de entrada. Cartão e faixa não recebem foco nem clique.
 - Com a aba da vista destacada da janela principal do Revit o comando recusa antes de pedir o tubo e diz para encaixar a aba de volta.

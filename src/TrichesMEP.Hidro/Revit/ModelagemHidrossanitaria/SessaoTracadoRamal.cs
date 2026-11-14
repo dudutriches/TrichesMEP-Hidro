@@ -162,7 +162,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             if (_descartada) return;
             // Esc não descarta uma confirmação já pedida: ela é processada e só então a sessão encerra.
             if (acao == AcaoTracadoRamal.Cancelar) { _cancelar = true; return; }
-            // Depois do Esc nada mais entra: um Enter que chega antes de a sessão fechar não cria ramal.
+            // Depois do Esc nada mais entra: um Enter ou clique que chega antes de a sessão fechar não cria ramal.
             if (_ocupada || _cancelar || _pendente != AcaoTracadoRamal.Nenhuma) return;
             _pendente = acao;
             if (acao == AcaoTracadoRamal.FixarDestino || acao == AcaoTracadoRamal.FixarPontoLivre)
@@ -272,7 +272,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             _barra?.Atualizar(_estado, _nivelMm, _erro, _ocupada, TuboCapturado, _resultado);
             if (_faixa == null || _entrada == null) return;
             // Faixa de atalhos no topo da planta; o cartão só existe com a prévia móvel.
-            _faixa.MostrarNoTopo(TextoTracadoRamal.Atalhos(_estado, _ocupada), 0, _entrada.Area);
+            _faixa.MostrarNoTopo(TextoTracadoRamal.Atalhos(_estado, _ocupada, TuboCapturado.HasValue), 0, _entrada.Area);
             if (_estado.Fixado || _ocupada) _cartao.Ocultar();
         }
         private void MostrarCartao(int x, int y)
@@ -336,7 +336,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         {
             if (_descartada || _ocupada) return;
             if (_invalidada || !ContextoAtual()) { EncerrarInvalidada(); return; }
-            AcaoTracadoRamal acao = _pendente; _pendente = AcaoTracadoRamal.Nenhuma;
+            AcaoTracadoRamal acao = _estado.Interpretar(_pendente); _pendente = AcaoTracadoRamal.Nenhuma;
             if (acao == AcaoTracadoRamal.Nenhuma) { if (_cancelar) Dispose(); return; }
             _ocupada = true;
             bool montagemConcluida = false;
@@ -372,7 +372,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 {
                     _estado.Ajustar(); _erro = null; _pulso.Start();
                 }
-                else if ((acao == AcaoTracadoRamal.Confirmar || acao == AcaoTracadoRamal.Continuar) && _estado.PodeConfirmar)
+                else if (acao == AcaoTracadoRamal.Confirmar && _estado.PodeConfirmar)
                 {
                     _previa.ExigirDisponivel();
                     var rota = _estado.Atual.Rota;
@@ -388,8 +388,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     _resultado = $"Criado: {rota.PontosMm.Count - 1} tubo(s), {rota.ComprimentoHorizontalMm / 1000:0.00} m; peças: " +
                         Pecas(resultado.ConexoesIds) + (resultado.Conectado ? $"; ligado à ponta do tubo {TuboCapturado}." : ".");
                     Log.Info($"Traçar Ramal: {_resultado} Tubo final {resultado.TuboFinalId.IntegerValue}.");
-                    // Ligado a uma ponta de destino, o ramal não tem ponta livre para continuar.
-                    if (acao == AcaoTracadoRamal.Confirmar || resultado.Conectado) { _despedida = _resultado; Dispose(); return; }
+                    // Ligado a uma ponta de destino, o ramal não tem ponta livre para continuar; sem ligação, a sessão segue.
+                    if (resultado.Conectado) { _despedida = _resultado; Dispose(); return; }
                     // IDs retornados após a montagem; não reusar Connector anterior à regeneração/commit.
                     DefinirOrigem(resultado.TuboFinalId, resultado.ConectorFinalId);
                     _estado.ReiniciarDestino(); _captura = null; _previa.Ocultar(); _erro = null; _camera = null; _pulso.Start();

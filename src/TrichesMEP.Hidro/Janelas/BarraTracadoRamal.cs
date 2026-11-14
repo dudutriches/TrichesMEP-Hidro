@@ -13,7 +13,7 @@ namespace TrichesMEP.Hidro.Janelas
     {
         private readonly TextBlock _estado, _dados, _rodape;
         private const string Rodape = "Encerrar mantém os trechos já confirmados. Cada confirmação pode ser desfeita no Revit.";
-        private readonly Button _alternar, _ajustar, _confirmar, _continuar;
+        private readonly Button _alternar, _ajustar, _confirmar;
         private readonly Action<AcaoTracadoRamal> _pedir;
         private bool _fechando;
         internal IntPtr Handle => new WindowInteropHelper(this).Handle;
@@ -43,7 +43,6 @@ namespace TrichesMEP.Hidro.Janelas
             _alternar = Botao("Alternar rota", AcaoTracadoRamal.Alternar);
             _ajustar = Botao("Ajustar destino", AcaoTracadoRamal.AjustarDestino);
             _confirmar = Botao("Confirmar", AcaoTracadoRamal.Confirmar);
-            _continuar = Botao("Confirmar e continuar", AcaoTracadoRamal.Continuar);
             Botao("Encerrar", AcaoTracadoRamal.Cancelar);
             painel.Children.Add(acoes);
             _rodape = new TextBlock { Text = Rodape, FontSize = 11, Foreground = Brushes.DimGray, TextWrapping = TextWrapping.Wrap };
@@ -66,7 +65,7 @@ namespace TrichesMEP.Hidro.Janelas
             double antes = ActualHeight;
             _rodape.Text = resultado == null ? Rodape : resultado + "\n" + Rodape;
             var opcao = estado.Atual;
-            _estado.Text = ocupada ? "Montando o ramal…" : estado.Fixado ? "Destino fixado · confira o traçado"
+            _estado.Text = ocupada ? "Montando o ramal…" : estado.Fixado ? "Destino fixado · clique de novo ou Enter para criar"
                 : "Clique na planta para fixar o destino";
             if (opcao == null) _dados.Text = mensagem ?? "Indique um destino à frente da ponta selecionada.";
             else
@@ -81,13 +80,12 @@ namespace TrichesMEP.Hidro.Janelas
             _alternar.IsEnabled = !ocupada && estado.Quantidade > 1;
             _ajustar.IsEnabled = !ocupada && estado.Fixado;
             _confirmar.IsEnabled = !ocupada && estado.PodeConfirmar;
-            _continuar.IsEnabled = _confirmar.IsEnabled && !tuboCapturado.HasValue;
             // Botão cinza sem explicação parecia travado: a dica aparece também no botão desabilitado.
             _alternar.ToolTip = !ocupada && estado.Quantidade == 1 ? "Só há uma rota para este destino." : null;
-            _ajustar.ToolTip = _confirmar.ToolTip = _continuar.ToolTip = estado.Fixado ? null
+            _ajustar.ToolTip = _confirmar.ToolTip = estado.Fixado ? null
                 : "Clique na planta para fixar o destino primeiro.";
             if (estado.Fixado && tuboCapturado.HasValue)
-                _continuar.ToolTip = "A ligação fecha o ramal: não sobra ponta livre para continuar.";
+                _confirmar.ToolTip = "Liga os dois tubos e encerra: não sobra ponta livre para continuar.";
             // Resultado, aviso ou motivo longo mudam a altura: a barra cresce e encolhe para cima e a base fica onde a
             // sessão a deixou, dentro da vista. Posicionar reconhece o arraste por essa base.
             UpdateLayout();

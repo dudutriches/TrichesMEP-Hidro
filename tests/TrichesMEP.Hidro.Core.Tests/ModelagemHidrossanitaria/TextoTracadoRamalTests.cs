@@ -36,13 +36,14 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         public void AtalhosSeguemOEstadoESoCitamATrocaQuandoHaOutraRota()
         {
             var movel = Com(3000, 500);
-            Assert.StartsWith("Clique fixa o destino", TextoTracadoRamal.Atalhos(movel, false));
-            Assert.Contains("Espaço troca a rota (1/3)", TextoTracadoRamal.Atalhos(movel, false));
+            Assert.StartsWith("Clique fixa o destino", TextoTracadoRamal.Atalhos(movel, false, false));
+            Assert.Contains("Espaço troca a rota (1/3)", TextoTracadoRamal.Atalhos(movel, false, false));
             movel.Fixar();
-            Assert.StartsWith("Enter confirma", TextoTracadoRamal.Atalhos(movel, false));
-            Assert.DoesNotContain("Clique", TextoTracadoRamal.Atalhos(movel, false));
-            Assert.DoesNotContain("Espaço", TextoTracadoRamal.Atalhos(Com(3000, 0), false));
-            Assert.Equal("Montando o ramal…", TextoTracadoRamal.Atalhos(movel, true));
+            Assert.StartsWith("Clique ou Enter cria e segue", TextoTracadoRamal.Atalhos(movel, false, false));
+            Assert.StartsWith("Clique ou Enter liga e encerra", TextoTracadoRamal.Atalhos(movel, false, true));
+            Assert.DoesNotContain("fixa", TextoTracadoRamal.Atalhos(movel, false, false));
+            Assert.DoesNotContain("Espaço", TextoTracadoRamal.Atalhos(Com(3000, 0), false, false));
+            Assert.Equal("Montando o ramal…", TextoTracadoRamal.Atalhos(movel, true, false));
         }
 
         [Theory]

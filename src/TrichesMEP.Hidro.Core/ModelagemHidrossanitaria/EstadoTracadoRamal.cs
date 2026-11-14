@@ -31,6 +31,9 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             if (Encerrado || Atual == null) return false;
             Fixado = true; return true;
         }
+        /// <summary>Com o destino fixado, o clique esquerdo confirma. O direito não: no Revit ele abre o menu com Cancelar.</summary>
+        public AcaoTracadoRamal Interpretar(AcaoTracadoRamal acao) =>
+            PodeConfirmar && acao == AcaoTracadoRamal.FixarDestino ? AcaoTracadoRamal.Confirmar : acao;
         public void Alternar() { if (!Encerrado && Quantidade > 1) Indice = (Indice + 1) % Quantidade; }
         public void Ajustar() { if (!Encerrado) Fixado = false; }
         public void ReiniciarDestino()

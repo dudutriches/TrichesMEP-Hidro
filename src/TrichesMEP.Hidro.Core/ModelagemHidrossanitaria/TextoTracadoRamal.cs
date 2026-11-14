@@ -21,13 +21,14 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             return string.Join("\n", linhas);
         }
 
-        /// <summary>Só anuncia o que a entrada faz em cada estado (ver EntradaTracadoRamal.Processar).</summary>
-        public static string Atalhos(EstadoTracadoRamal estado, bool ocupada)
+        /// <summary>Só anuncia o que a entrada faz em cada estado (ver EntradaTracadoRamal.Processar e
+        /// EstadoTracadoRamal.Interpretar). <paramref name="liga"/>: o destino fixado está preso a uma ponta capturada.</summary>
+        public static string Atalhos(EstadoTracadoRamal estado, bool ocupada, bool liga)
         {
             if (ocupada) return "Montando o ramal…";
             string troca = estado.Quantidade > 1 ? $"Espaço troca a rota ({estado.Indice + 1}/{estado.Quantidade})  ·  " : "";
             return estado.Fixado
-                ? "Enter confirma  ·  " + troca + "Esc encerra"
+                ? (liga ? "Clique ou Enter liga e encerra" : "Clique ou Enter cria e segue") + "  ·  " + troca + "Esc encerra"
                 : "Clique fixa o destino  ·  Botão direito fixa sem prender em ponta  ·  " + troca + "Esc encerra";
         }
     }
