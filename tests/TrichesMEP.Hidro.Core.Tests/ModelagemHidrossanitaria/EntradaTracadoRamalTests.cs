@@ -289,9 +289,11 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         // Manda o movimento, as rodas, a soltura dos outros botões e cada tecla em pressão e soltura, comum e de sistema,
         // com e sem o bit 30, com e sem a própria tecla pressionada. Repete isso sob cada combinação das oito teclas
         // físicas de Shift, Ctrl, Alt e Windows, pressionadas antes e soltas depois, e com outro botão do mouse seguro.
-        // O estado segue o GetKeyState: com uma tecla física segura, o código do lado e o genérico aparecem juntos. A
-        // varredura inclui combinações que a entrada física não produz, como a soltura sem o bit 30, mas que uma
-        // mensagem postada pode trazer; nenhuma é consumida nem fecha a espera.
+        // As teclas seguras vêm por último no laço: as mensagens delas trazem soltura, e quem segue o modificador pela
+        // mensagem só o vê solto depois das outras teclas. O estado segue o GetKeyState: com Shift, Ctrl ou Alt seguro,
+        // o código do lado e o genérico aparecem juntos; o Windows não tem código genérico. A varredura inclui
+        // combinações que a entrada física não produz, como a soltura sem o bit 30, mas que uma mensagem postada pode
+        // trazer; nenhuma é consumida nem fecha a espera.
         private static void VarrerEntradaQueNaoFechaAEspera(EntradaTracadoRamal entrada, bool botaoSeguro, uint tempo)
         {
             int[] fisicas = { 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0x5B, 0x5C };
@@ -307,7 +309,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
                         if ((conjunto >> i & 1) != 0) MudarTeclaFisica(entrada, pressionadas, fisicas[i], true, tempo);
                     foreach (uint mouse in new uint[] { 0x200, 0x20A, 0x20E, 0x205, 0x208, 0x20C })
                         ConferirQueNaoFechaAEspera(entrada, mouse, 0, false, estado, tempo);
-                    for (int k = 3; k <= 254; k++)
+                    foreach (int k in Enumerable.Range(3, 252).OrderBy(t => pressionadas[t]).ToArray())
                     {
                         if (k >= 4 && k <= 6) continue; // VK 4 a 6 são botões do mouse
                         bool segura = pressionadas[k];
@@ -325,14 +327,16 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
                 }
         }
 
-        // Pressiona ou solta uma tecla física de Shift, Ctrl, Alt ou Windows: a mensagem traz o código genérico, e o
-        // estado mostra o do lado e o genérico juntos.
+        // Pressiona ou solta uma tecla física de Shift, Ctrl, Alt ou Windows como o Windows a entrega. A mensagem traz o
+        // código genérico de Shift, Ctrl e Alt (o Windows vem pelo código do lado), e o estado mostra o do lado e o
+        // genérico juntos. Com o Alt seguro, ou na soltura dele, e o Ctrl solto, a mensagem é de sistema; com o Ctrl
+        // seguro, como no AltGr, ela é comum.
         private static void MudarTeclaFisica(EntradaTracadoRamal entrada, bool[] pressionadas, int fisica, bool pressao, uint tempo)
         {
             pressionadas[fisica] = pressao;
             for (int g = 0; g < 3; g++) pressionadas[16 + g] = pressionadas[0xA0 + 2 * g] || pressionadas[0xA1 + 2 * g];
             int tecla = fisica >= 0xA0 && fisica <= 0xA5 ? 16 + (fisica - 0xA0) / 2 : fisica;
-            uint mensagem = (tecla == 18 ? 0x104u : 0x100u) + (pressao ? 0u : 1u);
+            uint mensagem = (!pressionadas[17] && (pressionadas[18] || tecla == 18) ? 0x104u : 0x100u) + (pressao ? 0u : 1u);
             ConferirQueNaoFechaAEspera(entrada, mensagem, tecla, !pressao, t => pressionadas[t], tempo);
         }
 
