@@ -218,14 +218,18 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             entrada.Encerrar(new[] { 1 }, 500);
             Assert.True(entrada.Escoar(0x202, 0, false, t => false, 1080).Consumir);
             Assert.False(entrada.Escoar(0x200, 0, false, t => false, 1120).Consumir); // mouse treme entre os toques
-            Assert.False(entrada.Escoar(0x100, 16, false, t => true, 1130).Consumir); // Shift segue com o Revit
-            Assert.False(entrada.Escoar(0x101, 16, false, t => false, 1135).Consumir);
-            Assert.False(entrada.Escoar(0x104, 18, false, t => true, 1140).Consumir); // Alt também
-            Assert.False(entrada.Escoar(0x105, 18, false, t => false, 1145).Consumir);
-            Assert.False(entrada.Escoar(0x100, 27, false, t => true, 1146).Consumir); // Esc também: o teclado não desfaz o duplo do Windows
-            Assert.False(entrada.Escoar(0x101, 27, false, t => false, 1147).Consumir);
-            Assert.False(entrada.Escoar(0x100, 65, false, t => true, 1148).Consumir); // letra de atalho também
-            Assert.False(entrada.Escoar(0x101, 65, false, t => false, 1149).Consumir);
+            // Tecla entre os toques segue com o Revit e não fecha a espera: o Windows não desfaz o duplo pelo teclado.
+            // Toda tecla, em pressão e soltura, comum e de sistema, como o hook passa: o bit 30 vem 1 na soltura e o
+            // GetKeyState só mostra pressionada a própria tecla.
+            for (int k = 3; k <= 254; k++)
+            {
+                if (k >= 4 && k <= 6) continue; // VK 4 a 6 são botões do mouse
+                foreach (var par in new[] { new uint[] { 0x100, 0x101 }, new uint[] { 0x104, 0x105 } })
+                {
+                    Assert.False(entrada.Escoar(par[0], k, false, t => t == k, 1140).Consumir, "pressão " + par[0].ToString("X") + " da tecla " + k);
+                    Assert.False(entrada.Escoar(par[1], k, true, t => false, 1145).Consumir, "soltura " + par[1].ToString("X") + " da tecla " + k);
+                }
+            }
             Assert.True(entrada.Escoando);
             Assert.True(entrada.Escoar(0x203, 0, false, t => true, 1150).Consumir);
             Assert.True(entrada.Escoar(0x202, 0, false, t => false, 1250).Consumir);
