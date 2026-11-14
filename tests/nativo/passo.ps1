@@ -2,7 +2,8 @@ param(
     [Parameter(Mandatory = $true)][ValidatePattern('^[a-z0-9-]+$')][string]$Recibo,   # prefixo dos recibos deste passo
     [string]$Passos = '',                             # passos de entrada.ps1; vazio = so ler o estado
     [string]$Pedido = '',                             # pedido extra pela Ponte antes de ler o estado
-    [int]$Processo = 0                                # PID do Revit; sem ele, o unico Revit aberto
+    [int]$Processo = 0,                               # PID do Revit; sem ele, o unico Revit aberto
+    [ValidatePattern('^[a-z0-9-]*$')][string]$Doc = '' # modelo de local.json para o pedido de estado (o -Pedido leva o seu)
 )
 # Um passo de ensaio: entrada real opcional, pedido opcional, e uma linha com o estado da sessao e da captura.
 $ErrorActionPreference = 'Stop'
@@ -17,7 +18,7 @@ if ($Pedido) {
     if (-not $j.ok) { "  PEDIDO FALHOU: " + $j.erro.Substring(0, [Math]::Min(500, $j.erro.Length)) }
     Start-Sleep -Milliseconds 700
 }
-$k = (& .\ponte.ps1 -Pedido '{"modo":"estado"}' -Recibo "$Recibo-estado") | ConvertFrom-Json
+$k = (& .\ponte.ps1 -Pedido ('{"modo":"estado"' + $(if ($Doc) { ',"doc":"' + $Doc + '"' }) + '}') -Recibo "$Recibo-estado") | ConvertFrom-Json
 $d = $k.detalhe
 $c = $d.captura
 "  ativa={0} fixado={1} opcao={2} ({3}/{4}) destino=({5:N1};{6:N1}) desenhada={7} montagens={8}" -f $k.sessao.ativa, $k.sessao.fixado,

@@ -2,5 +2,6 @@
   "ponte": "C:\\caminho\\da\\Ponte",
   "execucao": "C:\\caminho\\da\\Ponte\\qa-hidro",
   "vistaId": 0,
-  "tuboDeReferencia": 0
+  "tuboDeReferencia": 0,
+  "modelos": {}
 }

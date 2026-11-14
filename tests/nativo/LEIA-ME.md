@@ -31,7 +31,8 @@ As DLLs compiladas, o `pedido.json` e as cópias do modelo ficam na pasta de exe
    - `ponte`: pasta da Ponte, onde está o `send.ps1`;
    - `execucao`: pasta de execução do harness, que não pode ser a raiz de uma unidade. Dentro dela ficam `robustez\` (DLLs e `pedido.json`) e as cópias do modelo, com nomes fixos no harness: `tracado-interativo\Hidro-Tracado-Interativo-QA.rvt` e, só para os pedidos com `"doc":"qa2"`, `robustez\Hidro-Robustez-QA2.rvt`;
    - `vistaId`: ID da planta de piso de ensaio na cópia do modelo;
-   - `tuboDeReferencia`: ID de um tubo sanitário da cópia, usado como amostra de tipo e sistema.
+   - `tuboDeReferencia`: ID de um tubo sanitário da cópia, usado como amostra de tipo e sistema;
+   - `modelos` (opcional): cópias QA de outros projetos, por nome, para ensaiar outros tipos de tubo e conexão. Exemplo: `"modelos": {"esgoto-a": {"arquivo": "modelos\\esgoto-a\\Esgoto-A-QA.rvt", "vistaId": 0, "tuboDeReferencia": 0}}`. O arquivo é um `.rvt` relativo a `execucao`, sem `..`; o nome `qa2` é reservado. Com `vistaId` 0, o modo `abrir` lista as plantas; preencha os dois IDs e compile uma revisão nova.
 2. Copie o modelo de ensaio para `<execucao>\tracado-interativo\Hidro-Tracado-Interativo-QA.rvt`.
 3. Rode `compilar.ps1 -Revisao R1`. Ele cria `<execucao>\robustez` se faltar. Os valores de `local.json` entram na DLL: ela recusa rodar em outra pasta de execução.
 4. Abra no Revit 2023 a cópia do modelo e a planta de ensaio.
@@ -53,6 +54,7 @@ python gerar-evidencia.py ..\..\docs\testes\tracado-robustez-<pacote>-<data>.jso
 - Sem `-Processo`, a entrada vai para o único Revit aberto; com mais de um aberto, informe o PID.
 - `entrada.ps1` confere, antes de cada evento, que a janela em primeiro plano é do Revit; antes de um clique, que a janela sob o cursor também é. Se não for, aborta e solta botões e teclas.
 - O harness lê a versão instalada do plugin a cada pedido. Encerre a sessão do traçado antes de instalar outro pacote.
+- Pedidos para um modelo de `local.json` levam `"doc":"<nome>"`; `passo.ps1` e `ligar.ps1` aceitam `-Doc <nome>` (no `-Pedido` de `passo.ps1`, o `doc` vai no próprio pedido). Na primeira abertura de um modelo, os vínculos RVT, IFC e CAD da cópia ficam descarregados: os caminhos são do projeto original.
 
 ## Regras dos ensaios
 

@@ -11,7 +11,7 @@ $falhas = 0
 try {
     New-Item -ItemType Directory -Force $nat | Out-Null
     & git -C $repo init -q
-    foreach ($n in 'Local.ps1', 'ponte.ps1', 'passo.ps1', 'ligar.ps1') { Copy-Item -LiteralPath (Join-Path $fonte $n) -Destination $nat }
+    foreach ($n in 'Local.ps1', 'ponte.ps1', 'passo.ps1', 'ligar.ps1', 'compilar.ps1', 'QaCommon.cs', 'TaskCommand.Robustez.cs') { Copy-Item -LiteralPath (Join-Path $fonte $n) -Destination $nat }
     Copy-Item -LiteralPath (Join-Path $fonte 'entrada.ps1') -Destination (Join-Path $nat 'entrada-real.ps1')
     $utf8 = New-Object Text.UTF8Encoding $false
     [IO.File]::WriteAllText((Join-Path $nat 'entrada.ps1'), @'
@@ -99,6 +99,38 @@ if (-not $ok) { $r.erro = 'falso: falha pedida' }
     $r = Rodar 'ok' "$lig l5"
     Conferir 'ligar completo manda o Enter' ($r.saida -match 'FIM-OK' -and $r.entradas -eq 3 -and
         ($r.log -join "`n") -match 'entrada recibo=l5-04-enter passos=frente; espera 300; tecla 13') $r
+
+    # -Doc dirige cada pedido a outra copia QA (modelo de local.json).
+    $r = Rodar 'ok' "& '$nat\passo.ps1' -Recibo p3 -Doc esgoto-x"
+    Conferir 'passo leva -Doc ao pedido de estado' ($r.saida -match 'FIM-OK' -and ($r.log -join "`n") -match 'pedido=\{"modo":"estado","doc":"esgoto-x"\}') $r
+    $r = Rodar 'ok' "$lig l6 -Doc esgoto-x"
+    $envios = @($r.log | Where-Object { $_ -like 'send *' })
+    Conferir 'ligar leva -Doc a todos os pedidos' ($r.saida -match 'FIM-OK' -and $envios.Count -eq 6 -and
+        @($envios | Where-Object { $_ -notmatch '"doc":"esgoto-x"' }).Count -eq 0) $r
+
+    # Modelos extras de local.json: so copias .rvt dentro de execucao; compilar leva cada um para a DLL.
+    $cfg = @{ ponte = (Join-Path $S 'ponte'); execucao = (Join-Path $S 'exec'); vistaId = 1; tuboDeReferencia = 2; modelos = $null }
+    foreach ($ruim in '..\fora.rvt', 'modelos\..\..\fora.rvt', 'C:\fora.rvt', 'modelos\x.txt') {
+        $cfg.modelos = @{ 'esgoto-x' = @{ arquivo = $ruim; vistaId = 0; tuboDeReferencia = 0 } }
+        [IO.File]::WriteAllText($arquivoLocal, ($cfg | ConvertTo-Json -Depth 4), $utf8)
+        $r = Rodar 'ok' ". '$nat\Local.ps1'; 'carregou'"
+        Conferir "Local recusa modelo com arquivo $ruim" ($r.saida -match 'arquivo do modelo esgoto-x') $r
+    }
+    $cfg.modelos = @{ 'qa2' = @{ arquivo = 'modelos\x.rvt'; vistaId = 0; tuboDeReferencia = 0 } }
+    [IO.File]::WriteAllText($arquivoLocal, ($cfg | ConvertTo-Json -Depth 4), $utf8)
+    $r = Rodar 'ok' ". '$nat\Local.ps1'; 'carregou'"
+    Conferir 'Local recusa modelo com o nome reservado qa2' ($r.saida -match 'nome de modelo invalido \(qa2\)') $r
+    $revitApi = 'C:\Program Files\Autodesk\Revit 2023\RevitAPI.dll'
+    if (Test-Path -LiteralPath $revitApi) {
+        $cfg.modelos = @{ 'esgoto-x' = @{ arquivo = 'modelos\x\X-QA.rvt'; vistaId = 11; tuboDeReferencia = 22 } }
+        [IO.File]::WriteAllText($arquivoLocal, ($cfg | ConvertTo-Json -Depth 4), $utf8)
+        $dll = Join-Path $S 'exec\robustez\HidroQaRobustez20261113R1.dll'
+        # Processo proprio: a DLL carregada fica presa a ele, nao a este script.
+        $r = Rodar 'ok' ("& '$nat\compilar.ps1' -Revisao R1 | Out-Null; [Reflection.Assembly]::LoadFile('$dll').GetType('Local')." +
+            "GetField('Modelos', [Reflection.BindingFlags]'NonPublic,Static').GetValue(`$null) | ForEach-Object { 'modelo=' + (`$_ -join '|') }")
+        Conferir 'compilar leva os modelos de local.json para a DLL' ($r.saida -match [regex]::Escape('modelo=esgoto-x|modelos\x\X-QA.rvt|11|22')) $r
+    } else { "PULADO  compilar com modelos: falta $revitApi" }
+    [IO.File]::WriteAllText($arquivoLocal, $json, $utf8)
 
     $r = Rodar 'ok' ". '$nat\Local.ps1'; Resolve-Revit `$PID"
     Conferir 'Resolve-Revit recusa PID que nao e o Revit' ($r.saida -match 'nao e o Revit') $r

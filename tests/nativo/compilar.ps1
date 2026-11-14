@@ -11,6 +11,9 @@ New-Item -ItemType Directory -Force $Execucao | Out-Null
 # Constantes desta maquina, de local.json: entram na DLL e ficam fora do repositorio. A raiz fixa na DLL e a
 # guarda do harness (QaCommon.Guard): ele recusa rodar em outra pasta.
 $gerado = Join-Path ([IO.Path]::GetTempPath()) "HidroQaLocal.$Revisao.$PID.cs"
+# Modelos extras (validados em Local.ps1): "doc" do pedido, arquivo relativo a execucao, planta e tubo de amostra.
+$modelos = @(if ($Local.modelos) { foreach ($m in $Local.modelos.PSObject.Properties) {
+    'new object[] {{ "{0}", @"{1}", {2}, {3} }}' -f $m.Name, $m.Value.arquivo, [int]$m.Value.vistaId, [int]$m.Value.tuboDeReferencia } }) -join ', '
 $fonte = @"
 internal static class Local
 {
@@ -18,6 +21,7 @@ internal static class Local
     internal const string Logs = @"$(Join-Path $Registros 'logs')";
     internal const int VistaId = $([int]$Local.vistaId);
     internal const int TuboDeReferencia = $([int]$Local.tuboDeReferencia);
+    internal static readonly object[][] Modelos = { $modelos };
 }
 "@
 [IO.File]::WriteAllText($gerado, $fonte, (New-Object Text.UTF8Encoding $false))

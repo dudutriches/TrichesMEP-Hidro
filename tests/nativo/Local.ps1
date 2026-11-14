@@ -16,6 +16,17 @@ foreach ($campo in 'ponte', 'execucao', 'vistaId', 'tuboDeReferencia') { if (-no
 $Local.execucao = [IO.Path]::GetFullPath($Local.execucao).TrimEnd('\')
 # Sem a barra, a raiz de uma unidade ('Q:') e relativa a unidade: a DLL montaria 'Q:robustez' e recusaria todo pedido.
 if ($Local.execucao -match '^[a-z]:$') { throw "local.json: execucao nao pode ser a raiz de uma unidade ($($Local.execucao))." }
+# Modelos extras: copias QA de outros projetos, pedidas por "doc". O harness edita a copia: um caminho fora de execucao
+# poderia ser um projeto do usuario. O nome qa2 ja e da segunda copia.
+if ($Local.modelos) {
+    foreach ($m in $Local.modelos.PSObject.Properties) {
+        if ($m.Name -notmatch '^[a-z0-9-]+$' -or $m.Name -eq 'qa2') { throw "local.json: nome de modelo invalido ($($m.Name))." }
+        $a = [string]$m.Value.arquivo
+        if ($a -notmatch '\.rvt$' -or [IO.Path]::IsPathRooted($a) -or $a.Contains('"') -or ($a -split '[\\/]') -contains '..') {
+            throw "local.json: arquivo do modelo $($m.Name) precisa ser um .rvt relativo a execucao, sem '..' ($a)." }
+        foreach ($c in 'vistaId', 'tuboDeReferencia') { if ($null -eq $m.Value.$c -or [int]$m.Value.$c -lt 0) { throw "local.json: modelo $($m.Name) sem $c." } }
+    }
+}
 $Registros = Join-Path $LocalDir 'robustez'
 $Execucao = Join-Path $Local.execucao 'robustez'
 

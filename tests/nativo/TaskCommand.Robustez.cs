@@ -16,11 +16,13 @@ using Autodesk.Revit.UI;
 // Nunca salva documentos nem fecha os existentes. "editar" e "tipoSemCurva" alteram a QA propria; "pedir", "tecla" e
 // "faixa" podem fazer a sessao, ou o comando postado, altera-la. Os modos que agem na sessao exigem que ela seja de uma copia QA.
 // "doc":"qa2" dirige o pedido a segunda copia propria (QA2), usada para ensaiar troca e fechamento de documento.
+// "doc":"<nome>" dirige o pedido a um modelo de local.json (Local.Modelos): copia QA de outro projeto, dentro da raiz.
 public static class TaskCommand
 {
     private const string Chave = "HidroQa.Robustez.Sessao";
-    // Planta de ensaio e tubo de amostra da copia QA: IDs de local.json (classe Local, gerada por compilar.ps1).
-    private const int ViewId = Local.VistaId, ReferencePipe = Local.TuboDeReferencia;
+    // Planta de ensaio e tubo de amostra da copia do pedido: IDs de local.json (classe Local, gerada por compilar.ps1).
+    // Definidos no inicio de cada pedido; os pedidos da Ponte chegam um de cada vez.
+    private static int ViewId, ReferencePipe;
     private const BindingFlags S = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
     private const BindingFlags I = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
     // Raiz de execucao: pasta da Ponte (so de la ela aceita DLL e pedido). Os logs do plugin vao para a pasta
@@ -29,6 +31,14 @@ public static class TaskCommand
     private const string Logs = Local.Logs;
     private static readonly string PathQa1 = Path.Combine(QaCommon.Root, @"tracado-interativo\Hidro-Tracado-Interativo-QA.rvt");
     private static readonly string PathQa2 = Path.Combine(QaCommon.Root, @"robustez\Hidro-Robustez-QA2.rvt");
+
+    // O harness edita a copia: um modelo fora da raiz poderia ser um projeto do usuario.
+    private static string PathModelo(object[] modelo)
+    {
+        string caminho = Path.GetFullPath(Path.Combine(QaCommon.Root, (string)modelo[1]));
+        QaCommon.Require(caminho.StartsWith(QaCommon.Root + "\\", StringComparison.OrdinalIgnoreCase), "Modelo fora da raiz de execucao.");
+        return caminho;
+    }
 
     public static string Run(UIApplication app, string root)
     {
@@ -40,7 +50,12 @@ public static class TaskCommand
             QaCommon.Require(String.Equals(Path.GetFullPath(root).TrimEnd('\\'), Raiz, StringComparison.OrdinalIgnoreCase), "Raiz inesperada.");
             var pedido = QaCommon.Object(QaCommon.Json.DeserializeObject(File.ReadAllText(Path.Combine(Raiz, "pedido.json"))));
             string modo = QaCommon.Text(pedido["modo"]);
-            string PathQa = pedido.ContainsKey("doc") && QaCommon.Text(pedido["doc"]) == "qa2" ? PathQa2 : PathQa1;
+            string doc = pedido.ContainsKey("doc") ? QaCommon.Text(pedido["doc"]) : "";
+            object[] modelo = Local.Modelos.SingleOrDefault(m => (string)m[0] == doc);
+            QaCommon.Require(doc == "" || doc == "qa2" || modelo != null, "doc desconhecido: " + doc);
+            string PathQa = doc == "qa2" ? PathQa2 : modelo != null ? PathModelo(modelo) : PathQa1;
+            ViewId = modelo != null ? (int)modelo[2] : Local.VistaId;
+            ReferencePipe = modelo != null ? (int)modelo[3] : Local.TuboDeReferencia;
             r["modo"] = modo;
             string pasta;
             Assembly plugin = QaCommon.InstalledPlugin(out pasta);
@@ -51,9 +66,15 @@ public static class TaskCommand
             if (modo == "abrir")
             {
                 // Abre (ou ativa) somente a copia QA propria e sua planta de teste. Nao salva nem fecha nada.
+                // Modelo ainda fechado: vinculos descarregados na copia antes de abrir (os caminhos sao do projeto original).
+                if (modelo != null && qa == null) r["vinculos"] = DescarregarVinculos(PathQa);
                 UIDocument aberto = qa != null && app.ActiveUIDocument != null && app.ActiveUIDocument.Document.Equals(qa)
                     ? app.ActiveUIDocument : app.OpenAndActivateDocument(PathQa);
-                aberto.ActiveView = (View)aberto.Document.GetElement(new ElementId(ViewId));
+                // Planta ainda nao escolhida (vistaId 0 em local.json): lista as plantas para escolher.
+                if (ViewId != 0) aberto.ActiveView = (View)aberto.Document.GetElement(new ElementId(ViewId));
+                else r["plantas"] = new FilteredElementCollector(aberto.Document).OfClass(typeof(ViewPlan)).Cast<ViewPlan>()
+                    .Where(v => !v.IsTemplate && v.ViewType == ViewType.FloorPlan)
+                    .Select(v => new { id = v.Id.IntegerValue, nome = v.Name, nivel = v.GenLevel == null ? null : v.GenLevel.Name }).ToArray();
                 qa = aberto.Document;
                 r["documentos"] = app.Application.Documents.Cast<Document>()
                     .Select(d => new { titulo = d.Title, modificado = d.IsModified, caminho = d.PathName }).ToArray();
@@ -90,7 +111,7 @@ public static class TaskCommand
             }
             else if (modo == "levantamento")
             {
-                QaCommon.Require(ativa, "Ative a planta Toilet Room da QA.");
+                QaCommon.Require(ativa, "Ative a planta de ensaio da QA.");
                 r["vista"] = Vista(ui, pedido);
                 r["contagem"] = Contagem(qa);
                 r["pontasLivres"] = new FilteredElementCollector(qa, new ElementId(ViewId)).OfClass(typeof(Pipe)).Cast<Pipe>()
@@ -123,7 +144,7 @@ public static class TaskCommand
             }
             else if (modo == "faixa")
             {
-                QaCommon.Require(ativa, "Ative a planta Toilet Room da QA.");
+                QaCommon.Require(ativa, "Ative a planta de ensaio da QA.");
                 app.PostCommand(RevitCommandId.LookupCommandId(QaCommon.Text(pedido["comando"])));
             }
             else if (modo == "guardar")
@@ -330,7 +351,29 @@ public static class TaskCommand
     {
         Document dono = F(sessao, "_doc") as Document;
         QaCommon.Require(dono != null && dono.IsValidObject && (String.Equals(dono.PathName, PathQa1, StringComparison.OrdinalIgnoreCase)
-            || String.Equals(dono.PathName, PathQa2, StringComparison.OrdinalIgnoreCase)), "A sessao aberta nao e de uma copia QA propria.");
+            || String.Equals(dono.PathName, PathQa2, StringComparison.OrdinalIgnoreCase)
+            || Local.Modelos.Any(m => String.Equals(dono.PathName, PathModelo(m), StringComparison.OrdinalIgnoreCase))),
+            "A sessao aberta nao e de uma copia QA propria.");
+    }
+
+    // Vinculos RVT, IFC e CAD do modelo copiado ficam descarregados: abrir nao procura nem carrega os arquivos do projeto
+    // original, e nao abre o aviso de referencias nao resolvidas. So grava na copia, que ainda esta fechada.
+    private static object DescarregarVinculos(string caminho)
+    {
+        ModelPath mp = ModelPathUtils.ConvertUserVisiblePathToModelPath(caminho);
+        TransmissionData td = TransmissionData.ReadTransmissionData(mp);
+        if (td == null) return new string[0];
+        var feitos = new List<string>();
+        foreach (ElementId id in td.GetAllExternalFileReferenceIds())
+        {
+            ExternalFileReference ref0 = td.GetLastSavedReferenceData(id);
+            if (ref0.ExternalFileReferenceType != ExternalFileReferenceType.RevitLink && ref0.ExternalFileReferenceType != ExternalFileReferenceType.CADLink) continue;
+            td.SetDesiredReferenceData(id, ref0.GetPath(), ref0.PathType, false);
+            feitos.Add(ref0.ExternalFileReferenceType + ": " + ModelPathUtils.ConvertModelPathToUserVisiblePath(ref0.GetPath()));
+        }
+        td.IsTransmitted = true;
+        TransmissionData.WriteTransmissionData(mp, td);
+        return feitos;
     }
 
     private static object Tentar(Func<object> ler)
