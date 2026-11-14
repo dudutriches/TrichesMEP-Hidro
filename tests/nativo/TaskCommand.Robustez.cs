@@ -1,0 +1,585 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using Autodesk.Revit.DB;
+using Autodesk.Revit.DB.ExternalService;
+using Autodesk.Revit.DB.Plumbing;
+using Autodesk.Revit.UI;
+
+// Harness de observacao do Tracar Ramal. Le pedido.json na raiz e devolve JSON.
+// Nunca salva documentos nem fecha os existentes. So o modo "editar" altera a QA propria.
+// "doc":"qa2" dirige o pedido a segunda copia propria (QA2), usada para ensaiar troca e fechamento de documento.
+public static class TaskCommand
+{
+    private const string Chave = "HidroQa.Robustez.Sessao";
+    // Planta de ensaio e tubo de amostra da copia QA: IDs de local.json (classe Local, gerada por compilar.ps1).
+    private const int ViewId = Local.VistaId, ReferencePipe = Local.TuboDeReferencia;
+    private const BindingFlags S = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+    private const BindingFlags I = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+    // Raiz de execucao: pasta da Ponte (so de la ela aceita DLL e pedido). Os logs do plugin vao para a pasta
+    // local dos registros, junto dos recibos.
+    private static readonly string Raiz = Path.Combine(QaCommon.Root, "robustez");
+    private const string Logs = Local.Logs;
+    private static readonly string PathQa1 = Path.Combine(QaCommon.Root, @"tracado-interativo\Hidro-Tracado-Interativo-QA.rvt");
+    private static readonly string PathQa2 = Path.Combine(QaCommon.Root, @"robustez\Hidro-Robustez-QA2.rvt");
+
+    public static string Run(UIApplication app, string root)
+    {
+        var r = new Dictionary<string, object>();
+        r["ok"] = false; r["project_saved"] = false; r["qa_saved"] = false; r["utc"] = DateTime.UtcNow.ToString("o");
+        try
+        {
+            QaCommon.Guard(app, QaCommon.Root);
+            QaCommon.Require(String.Equals(Path.GetFullPath(root).TrimEnd('\\'), Raiz, StringComparison.OrdinalIgnoreCase), "Raiz inesperada.");
+            var pedido = QaCommon.Object(QaCommon.Json.DeserializeObject(File.ReadAllText(Path.Combine(Raiz, "pedido.json"))));
+            string modo = QaCommon.Text(pedido["modo"]);
+            string PathQa = pedido.ContainsKey("doc") && QaCommon.Text(pedido["doc"]) == "qa2" ? PathQa2 : PathQa1;
+            r["modo"] = modo;
+            string pasta;
+            Assembly plugin = QaCommon.InstalledPlugin(out pasta);
+            r["plugin"] = plugin.FullName; r["versao"] = Path.GetFileName(pasta); r["logs"] = Logs;
+            Type tipo = plugin.GetType("TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria.SessaoTracadoRamal", true);
+            Document qa = app.Application.Documents.Cast<Document>()
+                .SingleOrDefault(d => String.Equals(d.PathName, PathQa, StringComparison.OrdinalIgnoreCase));
+            if (modo == "abrir")
+            {
+                // Abre (ou ativa) somente a copia QA propria e sua planta de teste. Nao salva nem fecha nada.
+                UIDocument aberto = qa != null && app.ActiveUIDocument != null && app.ActiveUIDocument.Document.Equals(qa)
+                    ? app.ActiveUIDocument : app.OpenAndActivateDocument(PathQa);
+                aberto.ActiveView = (View)aberto.Document.GetElement(new ElementId(ViewId));
+                qa = aberto.Document;
+                r["documentos"] = app.Application.Documents.Cast<Document>()
+                    .Select(d => new { titulo = d.Title, modificado = d.IsModified, caminho = d.PathName }).ToArray();
+            }
+            QaCommon.Require(qa != null && !qa.IsReadOnly && !qa.IsLinked, "QA propria nao esta aberta.");
+            UIDocument ui = app.ActiveUIDocument;
+            bool ativa = ui != null && ui.Document.Equals(qa) && ui.ActiveGraphicalView != null
+                && ui.ActiveGraphicalView.Id.IntegerValue == ViewId;
+            r["qaAtiva"] = ativa;
+            r["ativo"] = ui == null ? null : ui.Document.Title + " | " + (ui.ActiveGraphicalView == null ? "" : ui.ActiveGraphicalView.Name);
+            object atual = tipo.GetField("_atual", S).GetValue(null);
+
+            if (modo == "estado")
+            {
+                object guardada = AppDomain.CurrentDomain.GetData(Chave);
+                r["sessao"] = QaCommon.Json.DeserializeObject(tipo.GetMethod("Diagnostico", S).Invoke(null, null).ToString());
+                r["atualPresente"] = atual != null;
+                r["guardadaPresente"] = guardada != null;
+                r["guardadaEhAtual"] = atual != null && Object.ReferenceEquals(atual, guardada);
+                object alvo = atual ?? guardada;
+                r["detalhe"] = Tentar(delegate { return Detalhe(alvo); });
+                r["previa"] = Tentar(delegate { return Previa(alvo); });
+                r["entrada"] = Tentar(delegate { return Entrada(alvo); });
+                r["barra"] = Tentar(delegate { return Barra(alvo); });
+                if (ativa) r["vista"] = Tentar(delegate { return Vista(ui, pedido); });
+                r["contagem"] = Contagem(qa);
+                if (pedido.ContainsKey("desdeId"))
+                {
+                    int desde = Convert.ToInt32(pedido["desdeId"]);
+                    r["tubosDesde"] = new FilteredElementCollector(qa).OfClass(typeof(Pipe)).Cast<Pipe>()
+                        .Where(p => p.Id.IntegerValue > desde).OrderBy(p => p.Id.IntegerValue).Select(Medir).ToArray();
+                    r["elementosDesde"] = Ids(qa).Where(id => id > desde).OrderBy(id => id).Select(id => Info(qa, id)).ToArray();
+                }
+            }
+            else if (modo == "levantamento")
+            {
+                QaCommon.Require(ativa, "Ative a planta Toilet Room da QA.");
+                r["vista"] = Vista(ui, pedido);
+                r["contagem"] = Contagem(qa);
+                r["pontasLivres"] = new FilteredElementCollector(qa, new ElementId(ViewId)).OfClass(typeof(Pipe)).Cast<Pipe>()
+                    .OrderBy(p => p.Id.IntegerValue).SelectMany(p => Portas(p).Where(c => !c.IsConnected).Select(c => Ponta(p, c))).ToArray();
+                int desde = pedido.ContainsKey("desdeId") ? Convert.ToInt32(pedido["desdeId"]) : int.MaxValue;
+                r["elementosDesde"] = Ids(qa).Where(id => id > desde).OrderBy(id => id).Select(id => Info(qa, id)).ToArray();
+                r["dpi"] = new { sistema = GetDpiForSystem(), janela = GetDpiForWindow(app.MainWindowHandle) };
+            }
+            else if (modo == "enquadrar")
+            {
+                QaCommon.Require(ativa && atual == null, "Ative a QA sem sessao aberta.");
+                object[] a = QaCommon.Array(pedido["retanguloMm"]);
+                UIView v = ui.GetOpenUIViews().Single(x => x.ViewId.IntegerValue == ViewId);
+                double z = ui.ActiveGraphicalView.GenLevel == null ? 0 : ui.ActiveGraphicalView.GenLevel.ProjectElevation;
+                v.ZoomAndCenterRectangle(new XYZ(Pe(a[0]), Pe(a[1]), z), new XYZ(Pe(a[2]), Pe(a[3]), z));
+                r["vista"] = Vista(ui, pedido);
+            }
+            else if (modo == "iniciar")
+            {
+                QaCommon.Require(ativa && atual == null, "Ative a QA sem sessao aberta.");
+                // O harness nao passa pelo comando: liga o log do plugin numa pasta propria para ler falhas so registradas.
+                string core = plugin.GetReferencedAssemblies().First(x => x.Name == "TrichesMEP.Hidro.Core").FullName;
+                AppDomain.CurrentDomain.GetAssemblies().First(x => x.FullName == core)
+                    .GetType("TrichesMEP.Hidro.Core.Infra.Log", true).GetMethod("Configurar")
+                    .Invoke(null, new object[] { Logs });
+                tipo.GetMethod("Iniciar", S).Invoke(null, new object[] { app, new ElementId(Convert.ToInt32(pedido["tubo"])),
+                    Convert.ToInt32(pedido["porta"]), Convert.ToDouble(pedido["declividade"]) });
+                AppDomain.CurrentDomain.SetData(Chave, tipo.GetField("_atual", S).GetValue(null));
+                r["sessao"] = QaCommon.Json.DeserializeObject(tipo.GetMethod("Diagnostico", S).Invoke(null, null).ToString());
+            }
+            else if (modo == "faixa")
+            {
+                QaCommon.Require(ativa, "Ative a planta Toilet Room da QA.");
+                app.PostCommand(RevitCommandId.LookupCommandId(QaCommon.Text(pedido["comando"])));
+            }
+            else if (modo == "guardar")
+            {
+                QaCommon.Require(atual != null, "Sem sessao ativa para guardar.");
+                AppDomain.CurrentDomain.SetData(Chave, atual);
+            }
+            else if (modo == "marcar")
+            {
+                // Prova de desinscricao: em sessao ja descartada, um evento ainda inscrito reescreveria estes campos.
+                object guardada = AppDomain.CurrentDomain.GetData(Chave);
+                QaCommon.Require(guardada != null && atual == null && (bool)F(guardada, "_descartada"), "Requer sessao guardada e ja encerrada.");
+                guardada.GetType().GetField("_erro", I).SetValue(guardada, "QA-MARCA");
+                guardada.GetType().GetField("_invalidada", I).SetValue(guardada, false);
+                r["detalhe"] = Detalhe(guardada);
+            }
+            else if (modo == "editar")
+            {
+                // Edicao externa na QA propria: cria tubos sanitarios de teste (origens e alvos).
+                Pipe amostra = qa.GetElement(new ElementId(ReferencePipe)) as Pipe;
+                ViewPlan planta = qa.GetElement(new ElementId(ViewId)) as ViewPlan;
+                QaCommon.Require(amostra != null && planta != null && planta.GenLevel != null, "Referencias da amostra ausentes.");
+                ElementId sistema = pedido.ContainsKey("sistemaDe")
+                    ? ((Pipe)qa.GetElement(new ElementId(Convert.ToInt32(pedido["sistemaDe"])))).get_Parameter(BuiltInParameter.RBS_PIPING_SYSTEM_TYPE_PARAM).AsElementId()
+                    : amostra.get_Parameter(BuiltInParameter.RBS_PIPING_SYSTEM_TYPE_PARAM).AsElementId();
+                var criados = new List<object>();
+                using (var tx = new Transaction(qa, "QA robustez: tubos de teste"))
+                {
+                    QaCommon.Require(tx.Start() == TransactionStatus.Started, "Transacao nao iniciou.");
+                    foreach (object item in QaCommon.Array(pedido["tubos"]))
+                    {
+                        object[] t = QaCommon.Array(item);
+                        ElementId tipoTubo = pedido.ContainsKey("tipo") ? new ElementId(Convert.ToInt32(pedido["tipo"])) : amostra.GetTypeId();
+                        Pipe novo = Pipe.Create(qa, sistema, tipoTubo, planta.GenLevel.Id,
+                            new XYZ(Pe(t[0]), Pe(t[1]), Pe(t[2])), new XYZ(Pe(t[3]), Pe(t[4]), Pe(t[5])));
+                        QaCommon.Require(novo.get_Parameter(BuiltInParameter.RBS_PIPE_DIAMETER_PARAM).Set(Pe(t[6])), "DN recusado.");
+                        criados.Add(novo);
+                    }
+                    qa.Regenerate();
+                    QaCommon.Require(tx.Commit() == TransactionStatus.Committed, "Transacao nao confirmou.");
+                }
+                r["criados"] = criados.Cast<Pipe>().Select(Medir).ToArray();
+                r["contagem"] = Contagem(qa);
+            }
+            else if (modo == "abrir") r["contagem"] = Contagem(qa);
+            else if (modo == "fecharAtivo")
+            {
+                // Fechamento nativo (Arquivo > Fechar) do documento ativo, somente quando ele e a copia QA2 propria.
+                // Serve para ensaiar DocumentClosing com a sessao aberta nesse documento.
+                QaCommon.Require(String.Equals(app.ActiveUIDocument.Document.PathName, PathQa2, StringComparison.OrdinalIgnoreCase), "O documento ativo nao e a QA2.");
+                r["modificado"] = app.ActiveUIDocument.Document.IsModified;
+                app.PostCommand(RevitCommandId.LookupPostableCommandId(PostableCommand.Close));
+            }
+            else if (modo == "fechar2")
+            {
+                // Fecha sem salvar somente a copia QA2 propria, e so quando ela nao e o documento ativo.
+                Document qa2 = app.Application.Documents.Cast<Document>()
+                    .SingleOrDefault(d => String.Equals(d.PathName, PathQa2, StringComparison.OrdinalIgnoreCase));
+                QaCommon.Require(qa2 != null && !qa2.Equals(app.ActiveUIDocument.Document), "QA2 fechada ou ativa.");
+                r["fechou"] = qa2.Close(false);
+            }
+            else if (modo == "vista")
+            {
+                // Troca a vista ativa da QA (para ensaiar o encerramento da sessao por mudanca de vista) ou volta a planta.
+                View destino = pedido.ContainsKey("nome")
+                    ? new FilteredElementCollector(qa).OfClass(typeof(View)).Cast<View>()
+                        .First(v => !v.IsTemplate && v.Name == QaCommon.Text(pedido["nome"]) && v.ViewType.ToString() == QaCommon.Text(pedido["tipo"]))
+                    : (View)qa.GetElement(new ElementId(ViewId));
+                app.ActiveUIDocument.ActiveView = destino;
+                r["vistaAtiva"] = destino.Name + " (" + destino.ViewType + ")";
+            }
+            else if (modo == "redesenhar")
+            {
+                // Experimento: o que faz o Revit redesenhar a previa quando a moldura da vista ficou inativa.
+                QaCommon.Require(atual != null && ativa, "Sem sessao ativa na planta QA.");
+                IntPtr vista = (IntPtr)F(F(atual, "_entrada"), "_vista");
+                string como = QaCommon.Text(pedido["como"]);
+                if (como == "refresh") ui.RefreshActiveView();
+                else if (como == "invalidar") r["retorno"] = RedrawWindow(vista, IntPtr.Zero, IntPtr.Zero, 0x0185); // INVALIDATE|ERASE|ALLCHILDREN|UPDATENOW
+                else if (como == "abertas") ui.UpdateAllOpenViews();
+                else if (como == "ativar") { SetActiveWindow(app.MainWindowHandle); SendMessage(GetParent(vista), 0x0006, new IntPtr(1), IntPtr.Zero); }
+                else if (como == "medir")
+                {
+                    // Custo de cada chamada (media de 10) e se o desenho acontece dentro da propria chamada.
+                    object previa = F(atual, "_previa");
+                    FieldInfo desenhada = previa.GetType().GetField("_desenhada", I);
+                    desenhada.SetValue(previa, false);
+                    ui.RefreshActiveView(); r["refreshSincrono"] = desenhada.GetValue(previa);
+                    var relogio = System.Diagnostics.Stopwatch.StartNew();
+                    for (int i = 0; i < 10; i++) ui.RefreshActiveView();
+                    r["refreshMs"] = relogio.Elapsed.TotalMilliseconds / 10;
+                    desenhada.SetValue(previa, false);
+                    ui.UpdateAllOpenViews(); r["abertasSincrono"] = desenhada.GetValue(previa);
+                    relogio.Restart();
+                    for (int i = 0; i < 10; i++) ui.UpdateAllOpenViews();
+                    r["abertasMs"] = relogio.Elapsed.TotalMilliseconds / 10;
+                    r["vistasAbertas"] = ui.GetOpenUIViews().Count;
+                }
+                r["previa"] = Previa(atual);
+            }
+            else if (modo == "sistemas")
+            {
+                r["sistemas"] = new FilteredElementCollector(qa).OfClass(typeof(Pipe)).Cast<Pipe>()
+                    .GroupBy(t => t.get_Parameter(BuiltInParameter.RBS_PIPING_SYSTEM_TYPE_PARAM).AsElementId().IntegerValue)
+                    .Select(g =>
+                    {
+                        PipingSystemType st = qa.GetElement(new ElementId(g.Key)) as PipingSystemType;
+                        return new { id = g.Key, nome = st == null ? null : st.Name, classe = st == null ? null : st.SystemClassification.ToString(),
+                            tubos = g.Count(), amostra = g.Min(t => t.Id.IntegerValue) };
+                    }).OrderBy(x => x.nome).ToArray();
+            }
+            else if (modo == "tipos")
+            {
+                // Tipos de tubo da QA e a conexao que cada um usa em curvas (preferencias de roteamento).
+                r["tipos"] = new FilteredElementCollector(qa).OfClass(typeof(PipeType)).Cast<PipeType>().OrderBy(t => t.Name)
+                    .Select(t =>
+                    {
+                        RoutingPreferenceManager m = t.RoutingPreferenceManager;
+                        var curvas = new List<string>();
+                        for (int i = 0; i < m.GetNumberOfRules(RoutingPreferenceRuleGroupType.Elbows); i++)
+                        {
+                            Element parte = qa.GetElement(m.GetRule(RoutingPreferenceRuleGroupType.Elbows, i).MEPPartId);
+                            FamilySymbol simbolo = parte as FamilySymbol;
+                            curvas.Add(simbolo == null ? "?" : simbolo.FamilyName + " : " + simbolo.Name);
+                        }
+                        return new { id = t.Id.IntegerValue, nome = t.Name, curvas };
+                    }).ToArray();
+            }
+            else if (modo == "tipoSemCurva")
+            {
+                // Tipo de tubo proprio da QA sem regra de curva: o ensaio da curva real da sessao falha com ele.
+                PipeType novo = new FilteredElementCollector(qa).OfClass(typeof(PipeType)).Cast<PipeType>()
+                    .FirstOrDefault(t => t.Name == "QA sem curva");
+                if (novo == null)
+                {
+                    using (var tx = new Transaction(qa, "QA robustez: tipo sem curva"))
+                    {
+                        QaCommon.Require(tx.Start() == TransactionStatus.Started, "Transacao nao iniciou.");
+                        PipeType amostra = (PipeType)qa.GetElement(((Pipe)qa.GetElement(new ElementId(ReferencePipe))).GetTypeId());
+                        novo = (PipeType)amostra.Duplicate("QA sem curva");
+                        RoutingPreferenceManager m = novo.RoutingPreferenceManager;
+                        while (m.GetNumberOfRules(RoutingPreferenceRuleGroupType.Elbows) > 0)
+                            m.RemoveRule(RoutingPreferenceRuleGroupType.Elbows, 0);
+                        QaCommon.Require(tx.Commit() == TransactionStatus.Committed, "Transacao nao confirmou.");
+                    }
+                }
+                r["tipo"] = novo.Id.IntegerValue;
+            }
+            else if (modo == "tecla")
+            {
+                // Tecla por mensagem na fila da thread do Revit: passa pelo hook da sessao como uma tecla real,
+                // sem teclado global (o app do Claude trata Esc global como parada).
+                QaCommon.Require(atual != null, "Sem sessao ativa.");
+                object entrada = F(atual, "_entrada");
+                IntPtr alvo = QaCommon.Text(pedido["alvo"]) == "barra" ? (IntPtr)F(entrada, "_barra") : (IntPtr)F(entrada, "_vista");
+                int vk = Convert.ToInt32(pedido["vk"]);
+                if (pedido.ContainsKey("antes"))
+                    foreach (object nome in QaCommon.Array(pedido["antes"]))
+                    {
+                        MethodInfo pedir = tipo.GetMethod("PedirPelaBarra", I);
+                        pedir.Invoke(atual, new object[] { Enum.Parse(pedir.GetParameters()[0].ParameterType, QaCommon.Text(nome)) });
+                    }
+                r["postou"] = PostMessage(alvo, 0x100, new IntPtr(vk), new IntPtr(1)) && PostMessage(alvo, 0x101, new IntPtr(vk), new IntPtr(unchecked((int)0xC0000001)));
+                r["alvo"] = Janela(alvo);
+            }
+            else if (modo == "fixar")
+            {
+                // Fixa um destino em coordenadas de modelo pelos mesmos metodos da sessao, sem cursor. Nao e entrada real.
+                QaCommon.Require(atual != null && ativa, "Sem sessao ativa na planta QA.");
+                object[] d = QaCommon.Array(pedido["destinoMm"]);
+                MethodInfo aplicar = tipo.GetMethod("AplicarDestino", I);
+                object ponto = Activator.CreateInstance(aplicar.GetParameters()[0].ParameterType,
+                    Convert.ToDouble(d[0]), Convert.ToDouble(d[1]), 0.0);
+                aplicar.Invoke(atual, new object[] { ponto, !pedido.ContainsKey("livre") });
+                object estado = F(atual, "_estado");
+                r["fixou"] = estado.GetType().GetMethod("Fixar").Invoke(estado, null);
+                tipo.GetMethod("AtualizarBarra", I).Invoke(atual, null);
+                r["detalhe"] = Detalhe(atual);
+            }
+            else if (modo == "pedir")
+            {
+                // Mesmas intencoes dos botoes da barra, na ordem dada, antes de o ExternalEvent da sessao executar.
+                // Reproduz corridas entre acoes pendentes sem depender de tempo de mouse. Nao e entrada real.
+                QaCommon.Require(atual != null, "Sem sessao ativa.");
+                MethodInfo pedir = tipo.GetMethod("PedirPelaBarra", I);
+                Type acao = pedir.GetParameters()[0].ParameterType;
+                foreach (object nome in QaCommon.Array(pedido["acoes"]))
+                    pedir.Invoke(atual, new object[] { Enum.Parse(acao, QaCommon.Text(nome)) });
+                r["detalhe"] = Detalhe(atual);
+            }
+            else throw new InvalidOperationException("Modo desconhecido: " + modo);
+            r["ok"] = true;
+        }
+        catch (Exception ex) { r["erro"] = (ex is TargetInvocationException && ex.InnerException != null ? ex.InnerException : ex).ToString(); }
+        return QaCommon.Json.Serialize(r);
+    }
+
+    private static object Tentar(Func<object> ler)
+    {
+        try { return ler(); }
+        catch (Exception ex) { return new { erro = ex.GetBaseException().GetType().Name + ": " + ex.GetBaseException().Message }; }
+    }
+
+    private static object F(object o, string nome)
+    {
+        if (o == null) return null;
+        for (Type t = o.GetType(); t != null; t = t.BaseType)
+        {
+            FieldInfo f = t.GetField(nome, I | BindingFlags.DeclaredOnly);
+            if (f != null) return f.GetValue(o);
+        }
+        return "<sem campo " + nome + ">";
+    }
+    private static object P(object o, string nome)
+    {
+        if (o == null) return null;
+        PropertyInfo p = o.GetType().GetProperty(nome, I);
+        return p == null ? "<sem propriedade " + nome + ">" : p.GetValue(o, null);
+    }
+    private static double[] Pt(object ponto)
+    {
+        return ponto == null || ponto is string ? null : new[] { (double)P(ponto, "X"), (double)P(ponto, "Y"), (double)P(ponto, "Z") };
+    }
+    private static string Tx(object o) { return o == null ? null : o.ToString(); }
+    private static double Pe(object mm) { return Convert.ToDouble(mm) / 304.8; }
+    private static double Mm(double pes) { return pes * 304.8; }
+    private static double[] Xyz(XYZ p) { return new[] { Mm(p.X), Mm(p.Y), Mm(p.Z) }; }
+
+    private static object Rota(object alternativa)
+    {
+        if (alternativa == null || alternativa is string) return null;
+        object rota = P(alternativa, "Rota");
+        return new { id = P(alternativa, "Id"), nome = P(alternativa, "Nome"),
+            pontosMm = ((IEnumerable)P(rota, "PontosMm")).Cast<object>().Select(Pt).ToArray(),
+            dnMm = P(rota, "DiametroMm"), declividade = P(rota, "DeclividadePercentual"),
+            comprimentoMm = P(rota, "ComprimentoHorizontalMm"), quedaMm = P(rota, "QuedaMm") };
+    }
+
+    private static object Camera(object c)
+    {
+        if (c == null || c is string) return null;
+        return new { valido = F(c, "_valido"), ret = new[] { F(c, "_left"), F(c, "_top"), F(c, "_right"), F(c, "_bottom") },
+            cantosMm = new[] { Pt(F(c, "_canto1")), Pt(F(c, "_canto2")) } };
+    }
+
+    private static object Detalhe(object s)
+    {
+        if (s == null) return null;
+        object e = F(s, "_estado");
+        var d = new Dictionary<string, object>();
+        foreach (string n in new[] { "_descartada", "_invalidada", "_ocupada", "_montando", "_erro", "_montagens", "_conectorId", "_cancelar", "_inscrita" })
+            d[n] = F(s, n);
+        d["_pendente"] = Tx(F(s, "_pendente"));
+        ElementId tubo = F(s, "_tuboId") as ElementId;
+        d["_tuboId"] = tubo == null ? (int?)null : tubo.IntegerValue;
+        d["fixado"] = P(e, "Fixado"); d["encerrado"] = P(e, "Encerrado"); d["podeConfirmar"] = P(e, "PodeConfirmar");
+        d["indice"] = P(e, "Indice"); d["quantidade"] = P(e, "Quantidade");
+        d["destinoMm"] = Pt(P(e, "Destino")); d["rota"] = Rota(P(e, "Atual"));
+        object captura = F(s, "_captura"), pontas = F(s, "_pontas");
+        d["pontasCandidatas"] = pontas is Array ? ((Array)pontas).Length : (int?)null;
+        if (captura != null && !(captura is string))
+        {
+            object ponta = P(captura, "Ponta");
+            d["captura"] = new { tubo = P(ponta, "TuboId"), conector = P(ponta, "ConectorId"), posicaoMm = Pt(P(ponta, "PosicaoMm")),
+                direcao = Pt(P(ponta, "Direcao")), dnMm = P(ponta, "DiametroMm"), recusa = P(captura, "Recusa"),
+                rotas = ((IEnumerable)P(captura, "Alternativas")).Cast<object>().Select(a => P(a, "Id")).ToArray() };
+        }
+        d["destinoPedidoMm"] = Pt(F(s, "_destinoPedido"));
+        d["camera"] = Camera(F(s, "_camera")); d["cameraPedido"] = Camera(F(s, "_cameraPedido"));
+        object pulso = F(s, "_pulso");
+        d["pulsoAtivo"] = pulso == null || pulso is string ? null : P(pulso, "IsEnabled");
+        d["alvo"] = Tx(F(s, "_alvo"));
+        return d;
+    }
+
+    private static object Previa(object s)
+    {
+        object p = s == null ? null : F(s, "_previa");
+        if (p == null || p is string) return null;
+        var servico = ExternalServiceRegistry.GetService(ExternalServices.BuiltInExternalServices.DirectContext3DService) as MultiServerService;
+        Guid id = (Guid)F(p, "_id");
+        lock (F(p, "_sincronia"))
+        {
+            object quadro = F(p, "_quadro"), desenhado = F(p, "_quadroDesenhado"), falha = F(p, "_falhaDeDesenho");
+            return new { descartada = F(p, "_descartada"), desenhada = F(p, "_desenhada"), quadro = quadro != null,
+                quadroAtualDesenhado = quadro != null && Object.ReferenceEquals(quadro, desenhado), falha = falha != null,
+                linhas = quadro == null ? 0 : ((Array)F(quadro, "Linhas")).Length,
+                servidorRegistrado = servico.IsRegisteredServerId(id), servidorAtivo = servico.GetActiveServerIds().Contains(id) };
+        }
+    }
+
+    private static object Entrada(object s)
+    {
+        object en = s == null ? null : F(s, "_entrada");
+        if (en == null || en is string) return null;
+        object politica = F(en, "_entrada"), area = F(en, "_area");
+        IList pendentes = (IList)en.GetType().GetField("LimpezasPendentes", S).GetValue(null);
+        var cursor = new Ponto2();
+        GetCursorPos(out cursor);
+        object[] args = { 0, 0 };
+        bool elegivel = (bool)en.GetType().GetMethod("TentarCursor", I).Invoke(en, args);
+        IntPtr vista = (IntPtr)F(en, "_vista"), frente = GetForegroundWindow(), foco = GetFocus();
+        return new { descartada = F(en, "_descartada"), falhou = F(en, "_falhou"), hook = ((IntPtr)F(en, "_hook")).ToInt64(),
+            limpezasPendentes = pendentes.Count, habilitada = P(politica, "Habilitada"),
+            capturados = ((IEnumerable)F(politica, "_capturados")).Cast<object>().ToArray(),
+            vistaDisponivel = en.GetType().GetMethod("VistaDisponivel", I).Invoke(en, null),
+            area = new[] { F(area, "Esquerda"), F(area, "Topo"), F(area, "Direita"), F(area, "Base") },
+            vista = vista.ToInt64(), frente = Janela(frente), foco = Janela(foco), focoNaVista = foco == vista || IsChild(vista, foco),
+            cursor = new[] { cursor.X, cursor.Y }, cursorElegivel = elegivel, sobCursor = Janela(WindowFromPoint(cursor)) };
+    }
+
+    private static object Janela(IntPtr h)
+    {
+        var classe = new StringBuilder(256); var titulo = new StringBuilder(256);
+        uint pid = 0;
+        if (h != IntPtr.Zero) { GetClassName(h, classe, classe.Capacity); GetWindowText(h, titulo, titulo.Capacity); GetWindowThreadProcessId(h, out pid); }
+        return new { h = h.ToInt64(), classe = classe.ToString(), titulo = titulo.ToString(), pid };
+    }
+
+    private static object Barra(object s)
+    {
+        var w = (s == null ? null : F(s, "_barra")) as System.Windows.Window;
+        if (w == null) return null;
+        var d = new Dictionary<string, object>();
+        bool viva = System.Windows.PresentationSource.FromVisual(w) != null;
+        d["visivel"] = w.IsVisible; d["ativa"] = w.IsActive; d["viva"] = viva;
+        foreach (string n in new[] { "_estado", "_dados", "_dica" })
+        {
+            var t = F(w, n) as System.Windows.Controls.TextBlock;
+            d[n] = t == null ? null : t.Text;
+        }
+        var botoes = new List<object>();
+        Coletar(w, botoes, viva);
+        d["botoes"] = botoes;
+        if (viva)
+        {
+            System.Windows.Point a = w.PointToScreen(new System.Windows.Point(0, 0));
+            d["cliente"] = new[] { (int)a.X, (int)a.Y, (int)(a.X + w.ActualWidth), (int)(a.Y + w.ActualHeight) };
+        }
+        return d;
+    }
+
+    private static void Coletar(object no, List<object> botoes, bool viva)
+    {
+        var b = no as System.Windows.Controls.Button;
+        if (b != null)
+        {
+            int[] centro = null;
+            if (viva && b.IsVisible)
+            {
+                System.Windows.Point p = b.PointToScreen(new System.Windows.Point(b.ActualWidth / 2, b.ActualHeight / 2));
+                centro = new[] { (int)p.X, (int)p.Y };
+            }
+            botoes.Add(new { texto = Tx(b.Content), habilitado = b.IsEnabled, focado = b.IsKeyboardFocused, centro });
+            return;
+        }
+        var d = no as System.Windows.DependencyObject;
+        if (d == null) return;
+        foreach (object filho in System.Windows.LogicalTreeHelper.GetChildren(d)) Coletar(filho, botoes, viva);
+    }
+
+    private static object Vista(UIDocument ui, Dictionary<string, object> pedido)
+    {
+        View v = ui.ActiveGraphicalView;
+        UIView uv = ui.GetOpenUIViews().Single(x => x.ViewId == v.Id);
+        var ret = uv.GetWindowRectangle();
+        IList<XYZ> c = uv.GetZoomCorners();
+        XYZ dir = v.RightDirection, cima = v.UpDirection, delta = c[1] - c[0];
+        double largura = delta.DotProduct(dir), altura = delta.DotProduct(cima);
+        var d = new Dictionary<string, object>();
+        d["ret"] = new[] { ret.Left, ret.Top, ret.Right, ret.Bottom };
+        d["cantosMm"] = new[] { Xyz(c[0]), Xyz(c[1]) };
+        d["direita"] = new[] { dir.X, dir.Y, dir.Z }; d["cima"] = new[] { cima.X, cima.Y, cima.Z };
+        d["mmPorPixel"] = Mm(largura) / (ret.Right - ret.Left);
+        if (pedido.ContainsKey("pontosMm"))
+        {
+            // Pixels de tela dos pontos de modelo pedidos, no enquadramento atual.
+            d["pixels"] = QaCommon.Array(pedido["pontosMm"]).Select(item =>
+            {
+                object[] a = QaCommon.Array(item);
+                XYZ rel = new XYZ(Pe(a[0]), Pe(a[1]), c[0].Z) - c[0];
+                return new[] { (int)Math.Round(ret.Left + rel.DotProduct(dir) / largura * (ret.Right - ret.Left)),
+                    (int)Math.Round(ret.Bottom - rel.DotProduct(cima) / altura * (ret.Bottom - ret.Top)) };
+            }).ToArray();
+        }
+        return d;
+    }
+
+    private static HashSet<int> Ids(Document doc)
+    {
+        return new HashSet<int>(new FilteredElementCollector(doc).WherePasses(new LogicalOrFilter(
+            new ElementIsElementTypeFilter(false), new ElementIsElementTypeFilter(true))).ToElementIds().Select(id => id.IntegerValue));
+    }
+
+    private static object Contagem(Document doc)
+    {
+        int[] ids = Ids(doc).OrderBy(i => i).ToArray();
+        Pipe[] tubos = new FilteredElementCollector(doc).OfClass(typeof(Pipe)).Cast<Pipe>().OrderBy(p => p.Id.IntegerValue).ToArray();
+        string rede = QaCommon.Json.Serialize(tubos.Select(Medir).ToArray());
+        return new { elementos = ids.Length, tubos = tubos.Length, maiorId = ids.Length == 0 ? 0 : ids[ids.Length - 1],
+            idsSha256 = Sha(String.Join(",", ids)), redeSha256 = Sha(rede), modificado = doc.IsModified };
+    }
+    private static string Sha(string texto)
+    {
+        using (var h = SHA256.Create()) return QaCommon.Hex(h.ComputeHash(Encoding.UTF8.GetBytes(texto)));
+    }
+
+    private static object Info(Document doc, int id)
+    {
+        Element e = doc.GetElement(new ElementId(id));
+        if (e == null) return new { id, ausente = true };
+        string nome;
+        try { nome = e.Name; } catch { nome = "?"; }
+        return new { id, classe = e.GetType().Name, categoria = e.Category == null ? null : e.Category.Name, nome };
+    }
+
+    private static Connector[] Portas(Pipe p)
+    {
+        return p.ConnectorManager.Connectors.Cast<Connector>()
+            .Where(c => c.Domain == Domain.DomainPiping && c.ConnectorType == ConnectorType.End).OrderBy(c => c.Id).ToArray();
+    }
+    private static PipingSystemType Sistema(Pipe p)
+    {
+        Parameter par = p.get_Parameter(BuiltInParameter.RBS_PIPING_SYSTEM_TYPE_PARAM);
+        ElementId id = par == null ? null : par.AsElementId();
+        return id == null || id == ElementId.InvalidElementId ? null : p.Document.GetElement(id) as PipingSystemType;
+    }
+    private static object Ponta(Pipe p, Connector c)
+    {
+        PipingSystemType s = Sistema(p);
+        XYZ z = c.CoordinateSystem.BasisZ;
+        return new { tubo = p.Id.IntegerValue, porta = c.Id, xyzMm = Xyz(c.Origin), direcao = new[] { z.X, z.Y, z.Z },
+            dnMm = Mm(c.Radius * 2), sistema = s == null ? null : s.Name, classe = s == null ? null : s.SystemClassification.ToString(),
+            tipo = p.PipeType.Name, reto = ((LocationCurve)p.Location).Curve is Line };
+    }
+    private static object Medir(Pipe p)
+    {
+        return new { id = p.Id.IntegerValue, tipo = p.PipeType.Name,
+            portas = Portas(p).Select(c => new { id = c.Id, xyzMm = Xyz(c.Origin), dnMm = Mm(c.Radius * 2), conectada = c.IsConnected,
+                refs = c.AllRefs.Cast<Connector>().Where(o => o.Owner.Id != c.Owner.Id && o.ConnectorType == ConnectorType.End && c.IsConnectedTo(o))
+                    .OrderBy(o => o.Owner.Id.IntegerValue).ThenBy(o => o.Id).Select(o => new { dono = o.Owner.Id.IntegerValue, porta = o.Id }).ToArray() }).ToArray() };
+    }
+
+    [StructLayout(LayoutKind.Sequential)] private struct Ponto2 { public int X, Y; }
+    [DllImport("user32.dll")] private static extern IntPtr WindowFromPoint(Ponto2 p);
+    [DllImport("user32.dll")] private static extern bool GetCursorPos(out Ponto2 p);
+    [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr h, uint mensagem, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr h, uint mensagem, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")] private static extern bool RedrawWindow(IntPtr h, IntPtr area, IntPtr regiao, uint opcoes);
+    [DllImport("user32.dll")] private static extern IntPtr SetActiveWindow(IntPtr h);
+    [DllImport("user32.dll")] private static extern IntPtr GetParent(IntPtr h);
+    [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern IntPtr GetFocus();
+    [DllImport("user32.dll")] private static extern bool IsChild(IntPtr pai, IntPtr filho);
+    [DllImport("user32.dll")] private static extern uint GetDpiForSystem();
+    [DllImport("user32.dll")] private static extern uint GetDpiForWindow(IntPtr h);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+}

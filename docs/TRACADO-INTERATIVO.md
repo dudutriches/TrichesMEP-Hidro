@@ -63,7 +63,7 @@ Testes de matemática e estado não provam DPI, captura de cursor, famílias de 
 
 ## Aceitação nativa r20 a r37
 
-Os ensaios usaram a cópia própria de QA no Revit 2023, a 200% de escala (192 DPI). O [resumo de evidência](testes/tracado-robustez-r37-20261113.json) lista 54 cenários com os nomes e SHA-256 de 583 recibos locais; os recibos completos ficam fora do repositório. Onde a tabela diz "demonstrado na r34", "na r35" ou "na r36", o mesmo roteiro rodou primeiro no pacote anterior, com o defeito reproduzido, e depois no pacote corrigido. "Entrada real" é mouse e teclado enviados ao Windows; "pela API" são os mesmos métodos da sessão chamados por um harness, sem entrada real. Modelo "idêntico" significa hash igual dos IDs de todos os elementos e da rede canônica de tubos.
+Os ensaios usaram a cópia própria de QA no Revit 2023, a 200% de escala (192 DPI). O [resumo de evidência](testes/tracado-robustez-r37-20261113.json) lista 54 cenários com os nomes e SHA-256 de 583 recibos locais; os recibos completos ficam fora do repositório. O harness que os produz e o gerador do resumo estão em [`tests\nativo`](../tests/nativo/LEIA-ME.md). Onde a tabela diz "demonstrado na r34", "na r35" ou "na r36", o mesmo roteiro rodou primeiro no pacote anterior, com o defeito reproduzido, e depois no pacote corrigido. "Entrada real" é mouse e teclado enviados ao Windows; "pela API" são os mesmos métodos da sessão chamados por um harness, sem entrada real. Modelo "idêntico" significa hash igual dos IDs de todos os elementos e da rede canônica de tubos.
 
 | Cenário | Critério | Resultado | Prova |
 |---|---|---|---|
