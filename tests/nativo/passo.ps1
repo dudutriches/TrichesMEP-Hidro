@@ -12,7 +12,8 @@ Set-Location $PSScriptRoot
 # Recibo repetido para antes da entrada real: senao o clique sai de novo e fica sem leitura de estado.
 $ja = @('-entrada.entrada.txt', '-pedido.json', '-estado.json' | Where-Object { Test-Path -LiteralPath (Join-Path $Registros "recibos\$Recibo$_") })
 if ($ja) { throw "Recibo ja existe: $Recibo$($ja[0])" }
-if ($Passos) { & .\entrada.ps1 -Passos $Passos -Processo $Processo -Recibo "$Recibo-entrada" | Where-Object { $_ -match 'ABORTADO' } }
+# Soltura recusada sai mesmo sem ABORTADO: a tecla ou o botao pode ter ficado preso para os passos seguintes.
+if ($Passos) { & .\entrada.ps1 -Passos $Passos -Processo $Processo -Recibo "$Recibo-entrada" | Where-Object { $_ -match 'ABORTADO|SOLTURA RECUSADA' } }
 if ($Pedido) {
     $j = (& .\ponte.ps1 -Pedido $Pedido -Recibo "$Recibo-pedido") | ConvertFrom-Json
     if (-not $j.ok) { "  PEDIDO FALHOU: " + $j.erro.Substring(0, [Math]::Min(500, $j.erro.Length)) }

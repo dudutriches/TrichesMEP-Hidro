@@ -54,11 +54,11 @@ python gerar-evidencia.py ..\..\docs\testes\tracado-robustez-<pacote>-<data>.jso
 - Sem `-Processo`, a entrada vai para o único Revit aberto; com mais de um aberto, informe o PID.
 - `entrada.ps1` confere, antes de cada evento, que a janela em primeiro plano é do Revit; antes de um clique, que a janela sob o cursor também é. Se não for, aborta e solta botões e teclas.
 - O harness lê a versão instalada do plugin a cada pedido. Encerre a sessão do traçado antes de instalar outro pacote.
-- Pedidos para um modelo de `local.json` levam `"doc":"<nome>"`; `passo.ps1` e `ligar.ps1` aceitam `-Doc <nome>` (no `-Pedido` de `passo.ps1`, o `doc` vai no próprio pedido). Na primeira abertura de um modelo, os vínculos RVT, IFC e CAD da cópia ficam descarregados: os caminhos são do projeto original.
+- Pedidos para um modelo de `local.json` levam `"doc":"<nome>"`; `passo.ps1` e `ligar.ps1` aceitam `-Doc <nome>` (no `-Pedido` de `passo.ps1`, o `doc` vai no próprio pedido). O modo `abrir` com a cópia de um modelo ainda fechada descarrega os vínculos RVT, IFC e CAD, porque os caminhos são do projeto original: grava isso na TransmissionData do arquivo e o marca como transmitido. Abra essas cópias só pelo `abrir`. Aberta à mão, a cópia carrega os vínculos do projeto original; nesse caso, feche sem salvar e repita o `abrir`.
 
 ## Regras dos ensaios
 
-- A cópia do modelo nunca é salva. Os modos `editar` e `tipoSemCurva` alteram a cópia diretamente; `pedir`, `tecla` e `faixa` podem fazer a sessão, ou o comando postado, alterá-la. `pedir`, `tecla` e `fixar` recusam uma sessão que não seja de uma das cópias. `fecharAtivo` recusa a QA2 modificada, para o Fechar nativo não pedir para salvar.
+- As cópias nunca são salvas. Os modos `editar` e `tipoSemCurva` alteram a cópia aberta diretamente; `pedir`, `tecla` e `faixa` podem fazer a sessão, ou o comando postado, alterá-la. O `abrir` de um modelo de `local.json` com a cópia fechada grava no arquivo só a TransmissionData (vínculos descarregados e marca de transmitido). `pedir`, `tecla` e `fixar` recusam uma sessão que não seja de uma das cópias. `fecharAtivo` recusa a QA2 modificada, para o Fechar nativo não pedir para salvar.
 - Documentos do usuário não são fechados nem alterados. O harness não confere isso sozinho: os recibos não dizem se um documento foi salvo.
 - Esc não é enviado por teclado sintético global: vai por mensagem na fila da thread do Revit (modo `tecla`). `entrada.ps1` recusa a tecla 27 e qualquer VK fora de 1 a 254, que o SendInput truncaria (65563 viraria Esc).
 - Os recibos trazem inventários e caminhos da máquina. Por isso ficam fora do repositório; a documentação cita só nome e SHA-256.

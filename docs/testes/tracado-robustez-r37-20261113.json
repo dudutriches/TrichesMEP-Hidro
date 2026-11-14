@@ -1702,12 +1702,20 @@
       "id": "esc-seguido-de-enter",
       "pacote": "r35",
       "resultado": "defeito demonstrado na r34 e corrigido",
-      "prova": "pedido pela ponte (mesmos métodos da sessão), sem entrada real; Enter por mensagem na fila da thread do Revit",
+      "prova": "pedido pela ponte (mesmos métodos da sessão); Enter por mensagem na fila da thread do Revit; entrada real (SendInput) só no preparo: Revit à frente com o cursor em 1500, 700, e clique em Cancelar no lembrete de salvamento",
       "resumo": "Encerrar e, antes de a sessão fechar, Enter na vista. Na r34 o ramal era criado depois do cancelamento (22.331 para 22.339 elementos). Na r35 a sessão encerra e o modelo fica igual.",
       "recibos": [
         {
+          "arquivo": "r35-03-frente.entrada.txt",
+          "sha256": "63fe5bc841e211d6a659a63838a6c5f535e860c912e575fda0c0be1e0b007c7a"
+        },
+        {
           "arquivo": "r35-04-r34-iniciar.json",
           "sha256": "cc0dae9d8e4714ab9c7cd75cf4790fe9639cc2c6a2597fb26eaa89ff4d4ce2a8"
+        },
+        {
+          "arquivo": "r35-09-cancelar-lembrete.entrada.txt",
+          "sha256": "dee37fc254c81d14d888f457db1675d29f3982fa7b5daae88757fbe785c8f010"
         },
         {
           "arquivo": "r35-10-r34-fixar.json",
@@ -2747,9 +2755,29 @@
       "id": "barra-com-seis-linhas-acompanha",
       "pacote": "r37",
       "resultado": "defeito demonstrado na r36 e corrigido",
-      "prova": "pedido pela ponte (mesmos métodos da sessão), sem entrada real; posição da janela pelo Windows",
+      "prova": "pedido pela ponte (mesmos métodos da sessão) para fixar e confirmar; posição da janela pelo Windows; entrada real (SendInput) só no preparo: abertura das sessões pela faixa, tubo e Enter, e clique em Cancelar no lembrete de salvamento",
       "resumo": "Destino fixado em ponta plana com o aviso de inclinação (seis linhas na barra). Na r36 a barra crescia para baixo, passava da vista e ficava para trás quando a janela do Revit mudava. Na r37 ela cresce para cima (base em 1964, vista até 1975), acompanha a vista estreitada e volta ao canto ao devolver a janela; com o resultado no rodapé e seis linhas a base continua no lugar.",
       "recibos": [
+        {
+          "arquivo": "r37-02-r36-faixa-e-tubo.entrada.txt",
+          "sha256": "a0a53752926a72f796c12ff045aa4bceffc23ea306e46153daf4665d1afae10e"
+        },
+        {
+          "arquivo": "r37-03-r36-primeiro-enter.entrada.txt",
+          "sha256": "bc0fe10b818c04253c5b8acb6c72f8173b82fa8788053effe7f9e159f0f9caa8"
+        },
+        {
+          "arquivo": "r37-04-r36-segundo-enter-entrada.entrada.txt",
+          "sha256": "726c381e2963ae517b99c11e818233c42235b55cd01df5c5893f3d8219fc4b29"
+        },
+        {
+          "arquivo": "r37-07-cancelar-lembrete.entrada.txt",
+          "sha256": "e5fe52ca338aca5f700ad132ade0f62907312de9df17ba0f8ecd05428e02c2b3"
+        },
+        {
+          "arquivo": "r37-08-r36-sessao-aberta-estado.json",
+          "sha256": "5b600eb175b04a25eb923aa3cb477d375a37801f36deee112361d7a7965f8fe0"
+        },
         {
           "arquivo": "r37-09-r36-fixar-ponta-plana.json",
           "sha256": "f41d67363d49454cd3952a4469b5fe3123916e68437322afea81b18cd974ddbd"
@@ -2769,6 +2797,18 @@
         {
           "arquivo": "r37-12-r36-cancelar-pedido.json",
           "sha256": "cb00fe729b674244b36f170e6a97796a5dc1f77bb13e4b8564b1d11b93d577ca"
+        },
+        {
+          "arquivo": "r37-14-faixa-e-tubo.entrada.txt",
+          "sha256": "c92e77a1e7453f48d1f9a1ee50ee536fef1824b48181b97bd5a789da335b00e2"
+        },
+        {
+          "arquivo": "r37-15-primeiro-enter.entrada.txt",
+          "sha256": "f4bbe44714668c2cf5e1a233b01ee0009cbed74db234bd8241d69c53af537d30"
+        },
+        {
+          "arquivo": "r37-16-sessao-aberta-estado.json",
+          "sha256": "a97399b1824415ca137cafd2af12886b5a306579a360db7d325cd1982d91c75a"
         },
         {
           "arquivo": "r37-17-fixar-ponta-plana.json",

@@ -1,7 +1,7 @@
 # Confere os scripts do harness sem Revit e sem entrada real, numa copia em pasta temporaria (caminho com acento):
 # ponte.ps1 chama um send.ps1 falso; passo.ps1 e ligar.ps1 chamam um entrada.ps1 falso; o entrada.ps1 verdadeiro so
-# roda com 'espera 1', que nao gera evento; o teste do Esc compila o C# do entrada.ps1 com SendInput trocado por um
-# contador. Uso: & .\testar-offline.ps1 (sai com o numero de falhas).
+# roda passos que nao geram evento ('espera', e 'tecla 0', que aborta antes); o teste do Esc compila o C# do
+# entrada.ps1 com SendInput trocado por um contador. Uso: & .\testar-offline.ps1 (sai com o numero de falhas).
 $ErrorActionPreference = 'Stop'
 $fonte = $PSScriptRoot
 $S = Join-Path ([IO.Path]::GetTempPath()) ('hidro-nativo-offline-' + $PID)
@@ -18,7 +18,9 @@ try {
 param([string]$Passos, [int]$Processo = 0, [string]$Recibo = '')
 $S = $env:HIDRO_NATIVO_OFFLINE
 Add-Content -LiteralPath (Join-Path $S 'log.txt') -Value "entrada recibo=$Recibo passos=$Passos" -Encoding UTF8
-if ((Get-Content -LiteralPath (Join-Path $S 'cenario.txt') -Raw).Trim() -eq 'captura-aborta') { 'ABORTADO: falso' }
+$c = (Get-Content -LiteralPath (Join-Path $S 'cenario.txt') -Raw).Trim()
+if ($c -eq 'captura-aborta') { 'ABORTADO: falso' }
+if ($c -eq 'soltura-recusada') { '     5 ms  td 16                  cursor=0,0'; 'SOLTURA RECUSADA: falso' }
 '@, $utf8)
     New-Item -ItemType Directory -Force (Join-Path $S 'ponte') | Out-Null
     [IO.File]::WriteAllText((Join-Path $S 'ponte\send.ps1'), @'
@@ -86,6 +88,9 @@ if (-not $ok) { $r.erro = 'falso: falha pedida' }
     Conferir 'passo recusa recibo repetido antes da entrada' ($r.saida -match 'Recibo ja existe: p1-estado\.json' -and $r.entradas -eq 0) $r
     $r = Rodar 'ok' "& '$nat\passo.ps1' -Recibo 'p_1' -Passos 'espera 1'"
     Conferir 'passo recusa nome invalido antes da entrada' ($r.saida -match 'ERRO' -and $r.entradas -eq 0) $r
+    # Tecla que so o fim do passo solta: a soltura recusada vem sem ABORTADO e precisa aparecer (a tecla pode ter ficado presa).
+    $r = Rodar 'soltura-recusada' "& '$nat\passo.ps1' -Recibo p2 -Passos 'td 16'"
+    Conferir 'passo mostra soltura recusada sem ABORTADO' ($r.saida -match 'SOLTURA RECUSADA: falso' -and $r.saida -notmatch 'td 16') $r
 
     $lig = "& '$nat\ligar.ps1' -Tubo 1 -Alvo 2 -X 100 -Y 100 -Recibo"
     $r = Rodar 'estado-falha' "$lig l1"
@@ -148,6 +153,10 @@ if (-not $ok) { $r.erro = 'falso: falha pedida' }
         Conferir 'entrada recusa recibo repetido' ($r.saida -match 'Recibo ja existe: e1' -and [IO.File]::ReadAllText((Join-Path $recibos 'e1.entrada.txt')) -eq 'original') $r
         $r = Rodar 'ok' "& '$nat\entrada-real.ps1' -Passos 'espera 1' -Recibo e2 -Processo $id"
         Conferir 'entrada grava recibo novo' ($r.saida -match 'FIM-OK' -and [IO.File]::ReadAllText((Join-Path $recibos 'e2.entrada.txt')).StartsWith('passos: espera 1')) $r
+        # O log vai para o fim do recibo. 'tecla 0' aborta antes de qualquer evento (primeiro plano ou VK fora de 1 a 254).
+        $r = Rodar 'ok' "& '$nat\entrada-real.ps1' -Passos 'espera 1; tecla 0' -Recibo e5 -Processo $id"
+        Conferir 'entrada acrescenta o log ao recibo' ($r.saida -match 'FIM-OK' -and
+            [IO.File]::ReadAllText((Join-Path $recibos 'e5.entrada.txt')) -match '\Apassos: espera 1; tecla 0\r\nABORTADO: [^\r\n]+\r\n\z') $r
         $r = Rodar 'ok' "& '$nat\entrada-real.ps1' -Passos 'espera 1' -Recibo 'e_3' -Processo $id"
         Conferir 'entrada recusa nome invalido' ($r.saida -match 'ERRO' -and -not (Test-Path -LiteralPath (Join-Path $recibos 'e_3.entrada.txt'))) $r
         # Processo morto no meio da entrada ('espera' nao gera evento): o recibo ja existe, com os passos.
@@ -157,15 +166,17 @@ if (-not $ok) { $r.erro = 'falso: falha pedida' }
         for ($i = 0; $i -lt 300 -and -not (Test-Path -LiteralPath $e4); $i++) { Start-Sleep -Milliseconds 100 }
         Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
         Conferir 'entrada grava o recibo antes do primeiro evento' ((Test-Path -LiteralPath $e4) -and [IO.File]::ReadAllText($e4).StartsWith('passos: espera 60000')) $null
-    } else { "PULADO  cinco casos do entrada.ps1 e do Resolve-Revit: pedem um unico Revit aberto ($($revit.Count) abertos)" }
+    } else { "PULADO  seis casos do entrada.ps1 e do Resolve-Revit: pedem um unico Revit aberto ($($revit.Count) abertos)" }
 
-    # Esc: o C# do entrada.ps1 com SendInput trocado por um contador. A checagem de primeiro plano passa com o PID dono
-    # da janela da frente; nenhuma tecla sai.
+    # Esc: o C# do entrada.ps1 com SendInput trocado por um contador. As checagens de primeiro plano e da janela sob o
+    # cursor passam com o PID dono da janela da frente; nenhuma tecla nem botao sai.
     $cs = [regex]::Match([IO.File]::ReadAllText((Join-Path $fonte 'entrada.ps1')), "(?s)Add-Type -TypeDefinition @'\r?\n(.*?)\r?\n'@").Groups[1].Value
     $cs = $cs.Replace('public static class EntradaQa', 'public static class EntradaQaOffline').Replace(
         '[DllImport("user32.dll", SetLastError = true)] static extern uint SendInput(uint n, INPUT[] inputs, int size);',
-        'public static int Enviados, Tentados, Limite = int.MaxValue; static uint SendInput(uint n, INPUT[] inputs, int size) { Tentados += (int)n; if (Enviados >= Limite) return 0; Enviados += (int)n; return n; } public static uint DonoDaFrente() { return Dono(GetForegroundWindow()); }')
-    if (-not $cs.Contains('Enviados += (int)n') -or $cs.Contains('extern uint SendInput')) { throw 'Nao achei o SendInput do entrada.ps1 para trocar; teste do Esc nao roda.' }
+        'public static int Enviados, Tentados, Limite = int.MaxValue; static uint SendInput(uint n, INPUT[] inputs, int size) { Tentados += (int)n; if (Enviados >= Limite) return 0; Enviados += (int)n; return n; } public static uint DonoDaFrente() { return Dono(GetForegroundWindow()); }').Replace(
+        'Dono(WindowFromPoint(cursor))', 'Dono(GetForegroundWindow())')
+    if (-not $cs.Contains('Enviados += (int)n') -or $cs.Contains('extern uint SendInput') -or $cs.Contains('Dono(WindowFromPoint(cursor))')) {
+        throw 'Nao achei o SendInput ou a checagem do cursor no entrada.ps1 para trocar; teste do Esc nao roda.' }
     Add-Type -TypeDefinition $cs
     foreach ($p in 'tecla 27', 'td 27', 'ts 27', 'tecla 027') {
         [EntradaQaOffline]::Enviados = 0
@@ -181,11 +192,12 @@ if (-not $ok) { $r.erro = 'falso: falha pedida' }
     [EntradaQaOffline]::Enviados = 0
     $o = [EntradaQaOffline]::Executar('tecla 13', [int][EntradaQaOffline]::DonoDaFrente())
     Conferir 'outra tecla segue: Enter = 2 eventos' ($o -notmatch 'ABORTADO' -and [EntradaQaOffline]::Enviados -eq 2) ([pscustomobject]@{ saida = $o; log = @() })
-    # SendInput passa a recusar no meio (UIPI, por exemplo): as duas teclas presas ainda sao soltas e o log volta.
+    # SendInput passa a recusar no meio (UIPI, por exemplo): o botao e a tecla presos ainda tem a soltura tentada, cada
+    # uma por si (aqui as duas sao recusadas), e o log volta.
     [EntradaQaOffline]::Enviados = 0; [EntradaQaOffline]::Tentados = 0; [EntradaQaOffline]::Limite = 2
-    try { $o = [EntradaQaOffline]::Executar('td 65; td 66; tecla 67', [int][EntradaQaOffline]::DonoDaFrente()) } catch { $o = 'EXCECAO: ' + $_.Exception.Message }
+    try { $o = [EntradaQaOffline]::Executar('le; td 65; tecla 67', [int][EntradaQaOffline]::DonoDaFrente()) } catch { $o = 'EXCECAO: ' + $_.Exception.Message }
     [EntradaQaOffline]::Limite = [int]::MaxValue
-    Conferir 'SendInput recusado: tenta soltar as duas teclas e devolve o log' ($o -match 'ABORTADO: SendInput recusado' -and
+    Conferir 'SendInput recusado: tenta soltar o botao e a tecla e devolve o log' ($o -match 'ABORTADO: SendInput recusado' -and
         [regex]::Matches($o, 'SOLTURA RECUSADA').Count -eq 2 -and [EntradaQaOffline]::Tentados -eq 5) ([pscustomobject]@{ saida = $o; log = @() })
 }
 finally { Remove-Item -LiteralPath $S -Recurse -Force -ErrorAction SilentlyContinue }

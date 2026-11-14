@@ -137,10 +137,12 @@ cenarios = [
   'Depois do Enter a faixa fica 5 s com o que foi criado, com família e tipo das peças, e some; o log registra o mesmo.',
   [r'r34-0[5-7]-']),
  # ------------------------------------------------------------ r35: achados da revisão do código
- ('esc-seguido-de-enter', 'r35', 'defeito demonstrado na r34 e corrigido', P + '; Enter por mensagem na fila da thread do Revit',
+ ('esc-seguido-de-enter', 'r35', 'defeito demonstrado na r34 e corrigido',
+  'pedido pela ponte (mesmos métodos da sessão); Enter por mensagem na fila da thread do Revit; entrada real (SendInput) '
+  'só no preparo: Revit à frente com o cursor em 1500, 700, e clique em Cancelar no lembrete de salvamento',
   'Encerrar e, antes de a sessão fechar, Enter na vista. Na r34 o ramal era criado depois do cancelamento '
   '(22.331 para 22.339 elementos). Na r35 a sessão encerra e o modelo fica igual.',
-  [r'r35-0[4-8]-', r'r35-1[0-8]-']),
+  [r'r35-0[3-9]-', r'r35-1[0-8]-']),
  ('espaco-sem-destino', 'r35', 'aprovado',
   'pedido pela ponte (mesmos métodos da sessão); Espaço por mensagem na fila da thread do Revit. Antes de r35-20, '
   'entrada real sem recibo (entrada.ps1 sem -Recibo, então opcional): Revit à frente e cursor em 300, 900',
@@ -220,11 +222,13 @@ cenarios = [
   'Na r37 um Enter abre a sessão. Com "0.5" e a tecla 5 ainda presa quando o Enter desce, o Enter mantido mostra o aviso e não o confirma; '
   'um segundo Enter abre a sessão a 0,5%.',
   [r'r37-0[2-4]-', r'r37-08-', r'r37-1[4-6]-', r'r37-2[3-9]-', r'r37-3[0-2]-']),
- ('barra-com-seis-linhas-acompanha', 'r37', 'defeito demonstrado na r36 e corrigido', P + '; posição da janela pelo Windows',
+ ('barra-com-seis-linhas-acompanha', 'r37', 'defeito demonstrado na r36 e corrigido',
+  'pedido pela ponte (mesmos métodos da sessão) para fixar e confirmar; posição da janela pelo Windows; entrada real '
+  '(SendInput) só no preparo: abertura das sessões pela faixa, tubo e Enter, e clique em Cancelar no lembrete de salvamento',
   'Destino fixado em ponta plana com o aviso de inclinação (seis linhas na barra). Na r36 a barra crescia para baixo, passava da vista '
   'e ficava para trás quando a janela do Revit mudava. Na r37 ela cresce para cima (base em 1964, vista até 1975), acompanha a vista '
   'estreitada e volta ao canto ao devolver a janela; com o resultado no rodapé e seis linhas a base continua no lugar.',
-  [r'r37-09-', r'r37-1[0-2]-', r'r37-1[7-9]-', r'r37-3[3-8]-']),
+  [r'r37-0[2-4]-', r'r37-0[7-9]-', r'r37-1[0-2]-', r'r37-1[4-9]-', r'r37-3[3-8]-']),
  ('cartao-cabe-na-vista-estreita', 'r37', 'aprovado', E + '; posição da janela pelo Windows',
   'Vista de 489 px: o cartão quebra em três linhas, ocupa 487 px e fica inteiro dentro da vista, com o cursor no meio e junto da borda direita.',
   [r'r37-2[0-2]-']),
@@ -259,10 +263,13 @@ doc = {
 }
 vazios = [c['id'] for c in doc['cenarios'] if not c['recibos']]
 assert not vazios, vazios
-# A prova tem de dizer se houve entrada real do harness. Desde eba1964 o -Recibo e obrigatorio e cada uso de
-# entrada.ps1 grava um recibo .entrada.txt. Antes era opcional; passo.ps1 e ligar.ps1 sempre o passavam, mas o
-# historico da sessao de ensaio tem duas chamadas diretas sem recibo, em 13/11: 21:51:13, antes de r35-20
-# (espaco-sem-destino, em SEM_RECIBO), e 21:52:56, entre r35-33 e r35-34 (cenario que ja tem recibos de entrada).
+# A prova tem de dizer se houve entrada real do harness, tambem a do preparo. O -Recibo e obrigatorio desde eba1964,
+# e o recibo .entrada.txt e gravado antes do primeiro evento desde f144411; antes, so no fim, e a entrada interrompida
+# no meio nao deixava recibo. O historico da sessao de ensaio, em 13/11, tem entradas sem recibo:
+# - duas chamadas diretas sem -Recibo: 21:51:13, antes de r35-20 (espaco-sem-destino, em SEM_RECIBO), e 21:52:56,
+#   entre r35-34 e r35-35 (cenario que ja tem recibos de entrada);
+# - seis chamadas com -Recibo paradas pelo Esc que elas mesmas enviavam, antes de gravar o recibo: r04-07, r04-19,
+#   r20-02, r20-27, r21-27 e r23-21. Nenhum padrao de cenario cobre esses nomes.
 # Entrada feita fora do harness nao deixa recibo: vai na prova a mao, sem a expressao "entrada real".
 SEM_RECIBO = {'espaco-sem-destino'}
 divergentes = [c['id'] for c in doc['cenarios']

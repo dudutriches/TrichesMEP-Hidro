@@ -15,6 +15,7 @@ using Autodesk.Revit.UI;
 // Harness de observacao do Tracar Ramal. Le pedido.json na raiz e devolve JSON.
 // Nunca salva documentos nem fecha os existentes. "editar" e "tipoSemCurva" alteram a QA propria; "pedir", "tecla" e
 // "faixa" podem fazer a sessao, ou o comando postado, altera-la. Os modos que agem na sessao exigem que ela seja de uma copia QA.
+// "abrir" de um modelo com a copia fechada grava a TransmissionData no arquivo da copia (vinculos descarregados, transmitido).
 // "doc":"qa2" dirige o pedido a segunda copia propria (QA2), usada para ensaiar troca e fechamento de documento.
 // "doc":"<nome>" dirige o pedido a um modelo de local.json (Local.Modelos): copia QA de outro projeto, dentro da raiz.
 public static class TaskCommand
@@ -66,7 +67,8 @@ public static class TaskCommand
             if (modo == "abrir")
             {
                 // Abre (ou ativa) somente a copia QA propria e sua planta de teste. Nao salva nem fecha nada.
-                // Modelo ainda fechado: vinculos descarregados na copia antes de abrir (os caminhos sao do projeto original).
+                // Modelo ainda fechado: vinculos descarregados no arquivo da copia antes de abrir (os caminhos sao do
+                // projeto original). Copia ja aberta, inclusive a mao, segue como esta.
                 if (modelo != null && qa == null) r["vinculos"] = DescarregarVinculos(PathQa);
                 UIDocument aberto = qa != null && app.ActiveUIDocument != null && app.ActiveUIDocument.Document.Equals(qa)
                     ? app.ActiveUIDocument : app.OpenAndActivateDocument(PathQa);
