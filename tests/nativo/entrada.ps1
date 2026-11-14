@@ -17,8 +17,8 @@ param(
   Antes de cada evento confere que a janela em primeiro plano pertence ao processo do Revit;
   antes de botoes, que a janela sob o cursor tambem pertence. Caso contrario aborta e solta tudo.
   Esc (VK 27) e recusado: o app que conduz o ensaio trata Esc global como parada. Esc vai pelo modo tecla da ponte.
-  Toda entrada grava o recibo <Recibo>.entrada.txt (o gerador do resumo depende dele); recibo repetido e recusado
-  antes de qualquer entrada.
+  Toda entrada grava o recibo <Recibo>.entrada.txt (o gerador do resumo depende dele) antes do primeiro evento e o
+  completa com o log no fim; recibo repetido e recusado antes de qualquer entrada.
 #>
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Local.ps1')
@@ -153,10 +153,12 @@ public static class EntradaQa
         catch (Exception ex) { log.AppendLine("ABORTADO: " + ex.Message); }
         finally
         {
-            if (esquerdo) Mouse(0x0004, 0, 0, 0);
-            if (central) Mouse(0x0040, 0, 0, 0);
-            if (direito) Mouse(0x0010, 0, 0, 0);
-            foreach (int vk in teclas) Tecla(vk, true);
+            // Uma soltura recusada nao pode pular as outras nem perder o log.
+            Action<Action> soltar = a => { try { a(); } catch (Exception ex) { log.AppendLine("SOLTURA RECUSADA: " + ex.Message); } };
+            if (esquerdo) soltar(() => Mouse(0x0004, 0, 0, 0));
+            if (central) soltar(() => Mouse(0x0040, 0, 0, 0));
+            if (direito) soltar(() => Mouse(0x0010, 0, 0, 0));
+            foreach (int vk in teclas) soltar(() => Tecla(vk, true));
         }
         return log.ToString();
     }
@@ -164,7 +166,9 @@ public static class EntradaQa
 '@
 $arquivo = Join-Path (Join-Path $Registros 'recibos') ($Recibo + '.entrada.txt')
 if (Test-Path -LiteralPath $arquivo) { throw "Recibo ja existe: $Recibo" }
-$saida = [EntradaQa]::Executar($Passos, $Processo)
 New-Item -ItemType Directory -Force (Split-Path $arquivo) | Out-Null
-[IO.File]::WriteAllText($arquivo, "passos: $Passos`r`n$saida", (New-Object Text.UTF8Encoding $false))
+# Antes do primeiro evento: entrada interrompida (erro, processo morto) tambem deixa o recibo, so com os passos.
+[IO.File]::WriteAllText($arquivo, "passos: $Passos`r`n", (New-Object Text.UTF8Encoding $false))
+$saida = [EntradaQa]::Executar($Passos, $Processo)
+[IO.File]::AppendAllText($arquivo, $saida, (New-Object Text.UTF8Encoding $false))
 $saida

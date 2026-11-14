@@ -1751,7 +1751,7 @@
       "id": "espaco-sem-destino",
       "pacote": "r35",
       "resultado": "aprovado",
-      "prova": "pedido pela ponte (mesmos métodos da sessão), sem entrada real; Espaço por mensagem na fila da thread do Revit",
+      "prova": "pedido pela ponte (mesmos métodos da sessão); Espaço por mensagem na fila da thread do Revit. Antes de r35-20, entrada real sem recibo (entrada.ps1 sem -Recibo, então opcional): Revit à frente e cursor em 300, 900",
       "resumo": "Espaço sem destino indicado não muda a mensagem da barra.",
       "recibos": [
         {

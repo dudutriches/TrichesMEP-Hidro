@@ -11,7 +11,7 @@ Os testes automáticos ficam em `tests\TrichesMEP.Hidro.Core.Tests`, `tests\Tric
 | `TaskCommand.Robustez.cs`, `QaCommon.cs` | Comando que a Ponte executa no Revit. Cada pedido tem um modo (`estado`, `iniciar`, `fixar`, `pedir`, `tecla`, `editar` e outros, descritos no fonte). |
 | `compilar.ps1` | Compila uma revisão nova do harness e grava a DLL na pasta de execução. |
 | `ponte.ps1` | Envia um pedido e guarda o recibo. Não injeta entrada. |
-| `entrada.ps1` | Mouse e teclado reais (SendInput) em pixels físicos. Exige `-Recibo` e grava `<recibo>.entrada.txt` a cada uso. Recusa Esc. |
+| `entrada.ps1` | Mouse e teclado reais (SendInput) em pixels físicos. Exige `-Recibo` e grava `<recibo>.entrada.txt` a cada uso, antes do primeiro evento; o log entra no fim. Recusa Esc. |
 | `passo.ps1`, `ligar.ps1` | Passos compostos: entrada, pedido opcional e leitura do estado. |
 | `gerar-evidencia.py` | Gera o resumo `docs\testes\tracado-robustez-*.json` com nome e SHA-256 dos recibos. |
 | `Local.ps1`, `local.exemplo.json` | Leitura da configuração da máquina e o modelo dela. |

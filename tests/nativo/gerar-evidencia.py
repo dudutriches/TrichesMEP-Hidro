@@ -141,7 +141,9 @@ cenarios = [
   'Encerrar e, antes de a sessão fechar, Enter na vista. Na r34 o ramal era criado depois do cancelamento '
   '(22.331 para 22.339 elementos). Na r35 a sessão encerra e o modelo fica igual.',
   [r'r35-0[4-8]-', r'r35-1[0-8]-']),
- ('espaco-sem-destino', 'r35', 'aprovado', P + '; Espaço por mensagem na fila da thread do Revit',
+ ('espaco-sem-destino', 'r35', 'aprovado',
+  'pedido pela ponte (mesmos métodos da sessão); Espaço por mensagem na fila da thread do Revit. Antes de r35-20, '
+  'entrada real sem recibo (entrada.ps1 sem -Recibo, então opcional): Revit à frente e cursor em 300, 900',
   'Espaço sem destino indicado não muda a mensagem da barra.',
   [r'r35-2[0-3]-']),
  ('foco-com-destino-fixado', 'r35', 'defeito corrigido e aprovado', E,
@@ -257,10 +259,14 @@ doc = {
 }
 vazios = [c['id'] for c in doc['cenarios'] if not c['recibos']]
 assert not vazios, vazios
-# A prova tem de dizer se houve entrada real do harness: cada uso de entrada.ps1 grava um recibo .entrada.txt
-# (-Recibo e obrigatorio; antes era opcional, mas passo.ps1 e ligar.ps1 sempre o passavam). Entrada feita fora do
-# harness nao deixa recibo: vai na prova a mao, sem a expressao "entrada real".
-divergentes = [c['id'] for c in doc['cenarios'] if any(r['arquivo'].endswith('.entrada.txt') for r in c['recibos'])
+# A prova tem de dizer se houve entrada real do harness. Desde eba1964 o -Recibo e obrigatorio e cada uso de
+# entrada.ps1 grava um recibo .entrada.txt. Antes era opcional; passo.ps1 e ligar.ps1 sempre o passavam, mas o
+# historico da sessao de ensaio tem duas chamadas diretas sem recibo, em 13/11: 21:51:13, antes de r35-20
+# (espaco-sem-destino, em SEM_RECIBO), e 21:52:56, entre r35-33 e r35-34 (cenario que ja tem recibos de entrada).
+# Entrada feita fora do harness nao deixa recibo: vai na prova a mao, sem a expressao "entrada real".
+SEM_RECIBO = {'espaco-sem-destino'}
+divergentes = [c['id'] for c in doc['cenarios']
+               if (c['id'] in SEM_RECIBO or any(r['arquivo'].endswith('.entrada.txt') for r in c['recibos']))
                != ('entrada real' in c['prova'] and 'sem entrada real' not in c['prova'])]
 assert not divergentes, divergentes
 io.open(saida, 'w', encoding='utf-8', newline='\n').write(json.dumps(doc, ensure_ascii=False, indent=2) + '\n')

@@ -118,14 +118,21 @@ if (-not $ok) { $r.erro = 'falso: falha pedida' }
         Conferir 'entrada grava recibo novo' ($r.saida -match 'FIM-OK' -and [IO.File]::ReadAllText((Join-Path $recibos 'e2.entrada.txt')).StartsWith('passos: espera 1')) $r
         $r = Rodar 'ok' "& '$nat\entrada-real.ps1' -Passos 'espera 1' -Recibo 'e_3' -Processo $id"
         Conferir 'entrada recusa nome invalido' ($r.saida -match 'ERRO' -and -not (Test-Path -LiteralPath (Join-Path $recibos 'e_3.entrada.txt'))) $r
-    } else { "PULADO  quatro casos do entrada.ps1 e do Resolve-Revit: pedem um unico Revit aberto ($($revit.Count) abertos)" }
+        # Processo morto no meio da entrada ('espera' nao gera evento): o recibo ja existe, com os passos.
+        $e4 = Join-Path $recibos 'e4.entrada.txt'; $caso = Join-Path $S 'e4.ps1'
+        [IO.File]::WriteAllText($caso, "& '$nat\entrada-real.ps1' -Passos 'espera 60000' -Recibo e4 -Processo $id", (New-Object Text.UTF8Encoding $true))
+        $proc = Start-Process -FilePath powershell -ArgumentList @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', "`"$caso`"") -NoNewWindow -PassThru
+        for ($i = 0; $i -lt 300 -and -not (Test-Path -LiteralPath $e4); $i++) { Start-Sleep -Milliseconds 100 }
+        Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+        Conferir 'entrada grava o recibo antes do primeiro evento' ((Test-Path -LiteralPath $e4) -and [IO.File]::ReadAllText($e4).StartsWith('passos: espera 60000')) $null
+    } else { "PULADO  cinco casos do entrada.ps1 e do Resolve-Revit: pedem um unico Revit aberto ($($revit.Count) abertos)" }
 
     # Esc: o C# do entrada.ps1 com SendInput trocado por um contador. A checagem de primeiro plano passa com o PID dono
     # da janela da frente; nenhuma tecla sai.
     $cs = [regex]::Match([IO.File]::ReadAllText((Join-Path $fonte 'entrada.ps1')), "(?s)Add-Type -TypeDefinition @'\r?\n(.*?)\r?\n'@").Groups[1].Value
     $cs = $cs.Replace('public static class EntradaQa', 'public static class EntradaQaOffline').Replace(
         '[DllImport("user32.dll", SetLastError = true)] static extern uint SendInput(uint n, INPUT[] inputs, int size);',
-        'public static int Enviados; static uint SendInput(uint n, INPUT[] inputs, int size) { Enviados += (int)n; return n; } public static uint DonoDaFrente() { return Dono(GetForegroundWindow()); }')
+        'public static int Enviados, Tentados, Limite = int.MaxValue; static uint SendInput(uint n, INPUT[] inputs, int size) { Tentados += (int)n; if (Enviados >= Limite) return 0; Enviados += (int)n; return n; } public static uint DonoDaFrente() { return Dono(GetForegroundWindow()); }')
     if (-not $cs.Contains('Enviados += (int)n') -or $cs.Contains('extern uint SendInput')) { throw 'Nao achei o SendInput do entrada.ps1 para trocar; teste do Esc nao roda.' }
     Add-Type -TypeDefinition $cs
     foreach ($p in 'tecla 27', 'td 27', 'ts 27', 'tecla 027') {
@@ -142,6 +149,12 @@ if (-not $ok) { $r.erro = 'falso: falha pedida' }
     [EntradaQaOffline]::Enviados = 0
     $o = [EntradaQaOffline]::Executar('tecla 13', [int][EntradaQaOffline]::DonoDaFrente())
     Conferir 'outra tecla segue: Enter = 2 eventos' ($o -notmatch 'ABORTADO' -and [EntradaQaOffline]::Enviados -eq 2) ([pscustomobject]@{ saida = $o; log = @() })
+    # SendInput passa a recusar no meio (UIPI, por exemplo): as duas teclas presas ainda sao soltas e o log volta.
+    [EntradaQaOffline]::Enviados = 0; [EntradaQaOffline]::Tentados = 0; [EntradaQaOffline]::Limite = 2
+    try { $o = [EntradaQaOffline]::Executar('td 65; td 66; tecla 67', [int][EntradaQaOffline]::DonoDaFrente()) } catch { $o = 'EXCECAO: ' + $_.Exception.Message }
+    [EntradaQaOffline]::Limite = [int]::MaxValue
+    Conferir 'SendInput recusado: tenta soltar as duas teclas e devolve o log' ($o -match 'ABORTADO: SendInput recusado' -and
+        [regex]::Matches($o, 'SOLTURA RECUSADA').Count -eq 2 -and [EntradaQaOffline]::Tentados -eq 5) ([pscustomobject]@{ saida = $o; log = @() })
 }
 finally { Remove-Item -LiteralPath $S -Recurse -Force -ErrorAction SilentlyContinue }
 "falhas: $falhas"
