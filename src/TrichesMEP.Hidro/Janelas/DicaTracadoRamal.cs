@@ -44,7 +44,8 @@ namespace TrichesMEP.Hidro.Janelas
             Preparar(texto, estado, 460);
             DpiScale escala = VisualTreeHelper.GetDpi(this);
             int largura = (int)(ActualWidth * escala.DpiScaleX), altura = (int)(ActualHeight * escala.DpiScaleY);
-            Mover(x + 22 + largura <= area.Direita ? x + 22 : x - 22 - largura,
+            // Sem caber de nenhum lado (vista estreita), encosta na borda esquerda da vista em vez de sair dela e da tela.
+            Mover(x + 22 + largura <= area.Direita ? x + 22 : Math.Max(area.Esquerda, x - 22 - largura),
                 y - 18 - altura >= area.Topo ? y - 18 - altura : y + 26);
         }
 

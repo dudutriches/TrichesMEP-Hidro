@@ -90,9 +90,11 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             return cosseno >= CossenoDeAlinhamento;
         }
 
-        /// <summary>Por que nenhuma rota cabe até o destino, com a medida e a saída. Mesmos limites de TentarCalcular.</summary>
+        /// <summary>Por que nenhuma rota cabe até o destino, com a medida e a saída. Mesmos limites de TentarCalcular.
+        /// Com <paramref name="soReto"/> (sessão que só oferece o ramal reto), devolve nulo fora do eixo da saída:
+        /// ali só um desvio a 45° chegaria e o motivo é de quem o retirou.</summary>
         public static string MotivoSemRota(Ponto origemMm, double direcaoX, double direcaoY, double destinoXmm, double destinoYmm,
-            double comprimentoMinimoMm)
+            double comprimentoMinimoMm, bool soReto = false)
         {
             double modulo = Math.Sqrt(direcaoX * direcaoX + direcaoY * direcaoY);
             double dx = destinoXmm - origemMm.X, dy = destinoYmm - origemMm.Y;
@@ -100,6 +102,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             if (!(avanco > 0)) return "O destino está atrás da saída: o ramal só segue para a frente dela.";
             // Medidas arredondadas para o lado que não contradiz o limite ao lado delas (199,7 não vira "200 de 200").
             if (desvio <= 25) return $"Trecho reto de {Math.Floor(avanco):0} mm: o mínimo é {comprimentoMinimoMm:0} mm.";
+            if (soReto) return null;
             double diagonal = comprimentoMinimoMm / Math.Sqrt(2), limite = Math.Ceiling(diagonal);
             if (desvio < diagonal)
                 return $"Desvio lateral de {Math.Min(Math.Ceiling(desvio), limite - 1):0} mm: até 25 mm o ramal sai reto e a partir de {limite:0} mm cabe o desvio a 45°.";

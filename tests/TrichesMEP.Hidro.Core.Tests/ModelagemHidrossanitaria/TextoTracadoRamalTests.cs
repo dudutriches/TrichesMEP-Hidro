@@ -73,5 +73,15 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             Assert.Empty(TracadoRamal.CalcularAlternativas(new Ponto(0, 0, 1000), 1, 0, x, y, 100, 1, 200));
             Assert.Contains(trecho, TracadoRamal.MotivoSemRota(new Ponto(0, 0, 1000), 1, 0, x, y, 200));
         }
+
+        [Fact]
+        public void SessaoSoComRamalRetoNaoCitaODesvioQueNaoOferece()
+        {
+            // Ensaio da curva reprovado: no eixo da saída o motivo é o da reta, com a medida; fora dele não há motivo próprio.
+            Assert.Contains("atrás", TracadoRamal.MotivoSemRota(new Ponto(0, 0, 1000), 1, 0, -500, 0, 200, true));
+            Assert.Contains("150 mm", TracadoRamal.MotivoSemRota(new Ponto(0, 0, 1000), 1, 0, 150, 0, 200, true));
+            Assert.Null(TracadoRamal.MotivoSemRota(new Ponto(0, 0, 1000), 1, 0, 3000, 100, 200, true));
+            Assert.Null(TracadoRamal.MotivoSemRota(new Ponto(0, 0, 1000), 1, 0, 600, 500, 200, true));
+        }
     }
 }

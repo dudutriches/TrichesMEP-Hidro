@@ -88,18 +88,19 @@ namespace TrichesMEP.Hidro.Comandos
                 ShowInTaskbar = false, Content = painel };
             if (dono != IntPtr.Zero) new WindowInteropHelper(janela).Owner = dono;
             janela.Loaded += (_, __) => { campo.Focus(); campo.SelectAll(); };
-            double valor = 0, minimo = dnMm <= 75 ? 2 : 1;
-            bool avisado = false;
+            // Enter mantido não vale como segunda confirmação do aviso: a repetição da tecla é ignorada.
+            janela.PreviewKeyDown += (_, e) => { if (e.IsRepeat && e.Key == System.Windows.Input.Key.Enter) e.Handled = true; };
+            double valor = 0, minimo = dnMm <= 75 ? 2 : 1, avisado = double.NaN;
             continuar.Click += (_, __) =>
             {
                 // Vírgula ou ponto: "1,5" e "1.5" valem em qualquer formato regional.
                 if (!double.TryParse(campo.Text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out valor) ||
                     !(valor > 0) || double.IsInfinity(valor))
                     erro.Text = "Digite um valor numérico positivo.";
-                // Abaixo do mínimo usual só avisa: confirmar de novo segue com o valor digitado.
-                else if (valor < minimo && !avisado)
+                // Abaixo do mínimo usual só avisa: confirmar de novo o mesmo valor segue com ele.
+                else if (valor < minimo && valor != avisado)
                 {
-                    avisado = true;
+                    avisado = valor;
                     erro.Text = $"Abaixo de {minimo}%, o mínimo usual para DN {dnMm:0.##}. Confirme de novo para usar {valor:0.##}% assim mesmo.";
                 }
                 else janela.DialogResult = true;

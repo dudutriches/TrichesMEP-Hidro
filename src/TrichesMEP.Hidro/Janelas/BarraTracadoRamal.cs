@@ -63,7 +63,14 @@ namespace TrichesMEP.Hidro.Janelas
         internal void Atualizar(EstadoTracadoRamal estado, double nivelMm, string mensagem, bool ocupada = false,
             int? tuboCapturado = null, string resultado = null)
         {
-            _rodape.Text = resultado == null ? Rodape : resultado + "\n" + Rodape;
+            string rodape = resultado == null ? Rodape : resultado + "\n" + Rodape;
+            if (_rodape.Text != rodape)
+            {
+                // O resultado acrescenta linhas: a barra cresce para cima e a base fica onde estava, dentro da vista.
+                double antes = ActualHeight;
+                _rodape.Text = rodape; UpdateLayout();
+                Top = Math.Max(SystemParameters.VirtualScreenTop, Top - (ActualHeight - antes));
+            }
             var opcao = estado.Atual;
             _estado.Text = ocupada ? "Montando o ramal…" : estado.Fixado ? "Destino fixado · confira o traçado"
                 : "Clique na planta para fixar o destino";
@@ -90,11 +97,17 @@ namespace TrichesMEP.Hidro.Janelas
         }
         internal void Fechar() { _fechando = true; Close(); }
 
-        /// <summary>Canto inferior esquerdo da vista, em pixels físicos: CenterOwner erra sob escala de tela e cobria o traçado.</summary>
+        // Canto inferior esquerdo em que a sessão deixou a barra, em pixels físicos.
+        private int? _x, _base;
+
+        /// <summary>Canto inferior esquerdo da vista, em pixels físicos: CenterOwner erra sob escala de tela e cobria o traçado.
+        /// A barra que o usuário arrastou fica onde ele a deixou.</summary>
         internal void Posicionar(AreaViewportRamal vista)
         {
             if (!GetWindowRect(Handle, out AreaViewportRamal janela)) return;
-            SetWindowPos(Handle, IntPtr.Zero, vista.Esquerda + 12, vista.Base - (janela.Base - janela.Topo) - 12,
+            if (_x.HasValue && (Math.Abs(janela.Esquerda - _x.Value) > 4 || Math.Abs(janela.Base - _base.Value) > 4)) return;
+            _x = vista.Esquerda + 12; _base = vista.Base - 12;
+            SetWindowPos(Handle, IntPtr.Zero, _x.Value, _base.Value - (janela.Base - janela.Topo),
                 0, 0, 0x0015); // sem redimensionar, reordenar ou ativar
         }
 
