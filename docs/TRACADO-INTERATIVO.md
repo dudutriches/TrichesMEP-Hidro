@@ -57,7 +57,7 @@ A luva do Revit só une tubos quase alinhados. Medido no Revit 2023 com o tipo S
 
 ## Evidência
 
-Verificações offline: build Release sem erros nem avisos; 350 testes Core, 48 Loader e 87 da interface aprovados. Cobrem rota, projeção em planta girada, congelamento de câmera, política de teclas e botões, criação pelo clique com o destino fixado e estado da continuação, escoamento de tecla mantida e do resto do clique que encerra, contorno da faixa e das curvas, captura e recusas, textos do cartão e da faixa, motivo sem rota (inclusive junto dos limites), empate de pontas na mesma posição e alinhamento da origem.
+Verificações offline: build Release sem erros nem avisos; 352 testes Core, 48 Loader e 87 da interface aprovados. Cobrem rota, projeção em planta girada, congelamento de câmera, política de teclas e botões, criação pelo clique com o destino fixado e estado da continuação, escoamento de tecla mantida e do resto do clique que encerra, contorno da faixa e das curvas, captura e recusas, textos do cartão e da faixa, motivo sem rota (inclusive junto dos limites), empate de pontas na mesma posição e alinhamento da origem.
 
 Testes de matemática e estado não provam DPI, captura de cursor, famílias de conexão, Undo/Redo nem interação dentro do Revit. Essas provas são nativas e estão na seção seguinte.
 

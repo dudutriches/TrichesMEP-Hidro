@@ -235,11 +235,14 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         {
             // A varredura usa uma entrada só, e o resto do clique vem uma vez, depois dela. Aqui, cada atalho curto e cada
             // toque do conjunto da varredura vêm numa entrada nova, encerrada no primeiro clique de um duplo, com o botão
-            // ainda seguro e já solto, seguidos de nada, de uma das mensagens de mouse da varredura ou de um toque de F1,
-            // de 1 ou de F, e logo do resto do clique. Quem guarda o atalho e decide no evento seguinte, como num menu
-            // aberto pelo Alt, pelo F10 ou pela tecla Windows, que tomaria o segundo toque, recebe assim cada um deles.
+            // ainda seguro e já solto, seguidos de nada, de uma das mensagens de mouse da varredura ou do toque de uma
+            // tecla, e logo do resto do clique. As teclas são F1, 1 e F e as que fecham, acionam ou percorrem um menu, as
+            // dicas de tecla ou o foco: Esc, Enter, espaço, Tab, setas, Home, End, F10 e Alt. Quem guarda o atalho e
+            // decide no evento seguinte, como num menu aberto pelo Alt, pelo F10, pelo Alt+espaço, pela tecla de
+            // aplicativo, pelo Shift+F10 ou pela tecla Windows, que tomaria o segundo toque, recebe assim cada um deles.
             // Outro botão do mouse seguro fica só com a varredura: a espera do segundo toque não lê o estado dos botões.
-            int[] seguintes = new[] { 0, 0x70, 0x31, 0x46 }.Concat(Mouse.Select(m => (int)m)).ToArray(); // 0: nada
+            int[] teclas = { 0x70, 0x31, 0x46, 0x1B, 0x0D, 0x20, 0x09, 0x25, 0x26, 0x27, 0x28, 0x24, 0x23, 0x79, 0xA4 };
+            int[] seguintes = new[] { 0 }.Concat(teclas).Concat(Mouse.Select(m => (int)m)).ToArray(); // 0: nada
             foreach (bool botaoSeguro in new[] { true, false })
                 foreach (int[] ordem in Ordens)
                     foreach (int atalho in Atalhos(ordem))
@@ -266,6 +269,33 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
                                         string.Join(",", ordem.Select(t => t.ToString("X"))), atalho, lifo ? "inversa" : "na ordem",
                                         depois == 0 ? "nada" : (depois >= 0x200 ? "mouse " : "tecla ") + depois.ToString("X"), botaoSeguro ? "seguro" : "solto"));
                             }
+        }
+
+        [Fact]
+        public void PressaoNovaDoBotaoLogoDepoisDeCadaAtalhoCurtoEToqueFechaAEspera()
+        {
+            // A pressão nova do botão esquerdo é do Revit e fecha a espera, mesmo logo depois de um atalho ou de um toque
+            // que abre um menu: o segundo toque que vier depois é par dela, não do clique da sessão. Com o botão ainda
+            // seguro não há pressão nova.
+            foreach (int[] ordem in Ordens)
+                foreach (int atalho in Atalhos(ordem))
+                    foreach (bool lifo in new[] { true, false })
+                    {
+                        var entrada = Habilitada();
+                        entrada.Processar(0x201, 0, false, false, true, false, 1000);
+                        entrada.Encerrar(new[] { 1 }, 500);
+                        Assert.True(entrada.Escoar(0x202, 0, false, t => false, 1080).Consumir);
+                        var pressionadas = new bool[256];
+                        bool altSozinho = false;
+                        TocarAtalho(entrada, pressionadas, ref altSozinho, ordem, atalho, lifo, 1120);
+                        bool doRevit = !entrada.Escoar(0x201, 0, false, t => t == 1, 1200).Consumir && !entrada.Escoando
+                            && !entrada.Escoar(0x202, 0, false, t => false, 1250).Consumir
+                            && !entrada.Escoar(0x203, 0, false, t => true, 1300).Consumir
+                            && !entrada.Escoar(0x202, 0, false, t => false, 1350).Consumir;
+                        if (!doRevit)
+                            Assert.Fail(string.Format("o clique novo depois de [{0}], atalho {1:X}, soltura {2}, não fechou a espera ou não chegou ao Revit",
+                                string.Join(",", ordem.Select(t => t.ToString("X"))), atalho, lifo ? "inversa" : "na ordem"));
+                    }
         }
 
         [Fact]
