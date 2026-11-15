@@ -236,12 +236,15 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             // A varredura usa uma entrada só, e o resto do clique vem uma vez, depois dela. Aqui, cada atalho curto e cada
             // toque do conjunto da varredura vêm numa entrada nova, encerrada no primeiro clique de um duplo, com o botão
             // ainda seguro e já solto, seguidos de nada, de uma das mensagens de mouse da varredura ou do toque de uma
-            // tecla, e logo do resto do clique. As teclas são F1, 1 e F e as que fecham, acionam ou percorrem um menu, as
-            // dicas de tecla ou o foco: Esc, Enter, espaço, Tab, setas, Home, End, F10 e Alt. Quem guarda o atalho e
-            // decide no evento seguinte, como num menu aberto pelo Alt, pelo F10, pelo Alt+espaço, pela tecla de
-            // aplicativo, pelo Shift+F10 ou pela tecla Windows, que tomaria o segundo toque, recebe assim cada um deles.
-            // Outro botão do mouse seguro fica só com a varredura: a espera do segundo toque não lê o estado dos botões.
-            int[] teclas = { 0x70, 0x31, 0x46, 0x1B, 0x0D, 0x20, 0x09, 0x25, 0x26, 0x27, 0x28, 0x24, 0x23, 0x79, 0xA4 };
+            // tecla, e logo do resto do clique. As teclas são as que abrem, fecham, acionam ou percorrem um menu, as dicas
+            // de tecla ou o foco: F1, as letras, os dígitos, Esc, Enter, espaço, Tab, setas, Home, End, F10, Alt, Windows e
+            // aplicativo. Quem guarda o atalho e decide no evento seguinte, como num menu aberto pelo Alt, pelo F10, pelo
+            // Alt+espaço, pela tecla de aplicativo, pelo Shift+F10 ou pela tecla Windows, que tomaria o segundo toque,
+            // recebe assim cada um deles. Um atalho como sonda, como o Alt+Tab, fica fora: seria cada atalho depois de cada
+            // atalho. Outro botão do mouse seguro fica só com a varredura: a espera do segundo toque não lê o estado dos
+            // botões.
+            int[] teclas = new[] { 0x70, 0x1B, 0x0D, 0x20, 0x09, 0x25, 0x26, 0x27, 0x28, 0x24, 0x23, 0x79, 0xA4, 0x5B, 0x5D }
+                .Concat(Enumerable.Range(0x41, 26)).Concat(Enumerable.Range(0x30, 10)).ToArray();
             int[] seguintes = new[] { 0 }.Concat(teclas).Concat(Mouse.Select(m => (int)m)).ToArray(); // 0: nada
             foreach (bool botaoSeguro in new[] { true, false })
                 foreach (int[] ordem in Ordens)
