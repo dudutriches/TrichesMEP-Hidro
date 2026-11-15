@@ -289,9 +289,11 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         // Manda o movimento, as rodas, a soltura dos outros botões e cada tecla em pressão e soltura, comum e de sistema,
         // com e sem o bit 30, com e sem a própria tecla pressionada. Repete isso sob cada combinação das teclas físicas
         // de Shift, Ctrl, Alt e Windows, pressionadas antes, na ordem da lista e na inversa, e soltas depois, da última
-        // para a primeira, e com outro botão do mouse seguro. Antes de soltá-las, sem a tecla Windows, que o sistema usa
-        // nos atalhos dele, toca F1, 1 e F como num atalho: quem fecha a espera no fim do atalho, na soltura do
-        // modificador, recebe as mensagens de tecla que o Windows entrega. A combinação não junta as duas teclas de
+        // para a primeira, e com outro botão do mouse seguro. Sem a tecla Windows, que o sistema usa nos atalhos dele,
+        // toca F1, 1 e F antes de soltá-las e, depois da soltura, faz um atalho curto com cada uma: pressiona de novo as
+        // teclas do conjunto, toca a tecla e solta as do conjunto. Quem fecha a espera no fim de um atalho, na soltura
+        // física do modificador, recebe assim as mensagens de tecla que o Windows entrega no fim de uma retenção longa e
+        // num atalho curto com cada uma das três teclas. A combinação não junta as duas teclas de
         // Shift, de Ctrl ou de Alt: com as duas seguras, a segunda pressão chega com o bit 30, porque o código genérico
         // já estava seguro, e no Shift o Windows não entrega a primeira soltura; o laço de teclas já manda essas formas.
         // As teclas seguras vêm por último no laço, com as solturas antes das pressões: quem segue o modificador pela
@@ -330,10 +332,16 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
                                     }
                             pressionadas[k] = segura;
                         }
-                        if (!pressionadas[0x5B] && !pressionadas[0x5C])
-                            foreach (int atalho in new[] { 0x70, 0x31, 0x46 })
-                                foreach (bool pressao in new[] { true, false }) MudarTeclaFisica(entrada, pressionadas, atalho, pressao, tempo);
+                        int[] atalhos = pressionadas[0x5B] || pressionadas[0x5C] ? new int[0] : new[] { 0x70, 0x31, 0x46 };
+                        foreach (int atalho in atalhos)
+                            foreach (bool pressao in new[] { true, false }) MudarTeclaFisica(entrada, pressionadas, atalho, pressao, tempo);
                         foreach (int fisica in Enumerable.Reverse(ordem)) MudarTeclaFisica(entrada, pressionadas, fisica, false, tempo);
+                        foreach (int atalho in atalhos)
+                        {
+                            foreach (int fisica in ordem) MudarTeclaFisica(entrada, pressionadas, fisica, true, tempo);
+                            foreach (bool pressao in new[] { true, false }) MudarTeclaFisica(entrada, pressionadas, atalho, pressao, tempo);
+                            foreach (int fisica in Enumerable.Reverse(ordem)) MudarTeclaFisica(entrada, pressionadas, fisica, false, tempo);
+                        }
                     }
             }
         }
