@@ -1,6 +1,6 @@
 # Traçado interativo
 
-Estado desta revisão: branch `feat/tracado-robustez`, pacote r38 instalado, assembly `0.2.0.2548`. O traçado contínuo do item 8 do Uso (o clique com o destino fixado cria e a sessão segue) tem implementação e testes offline de 14/11/2026 e ainda não tem aceitação nativa. A aceitação nativa dos cenários listados abaixo é da r37, em 13/11/2026. A revisão anterior (R04, branch `feat/tracado-interativo`) segue registrada no fim deste arquivo.
+Estado desta revisão: branch `feat/tracado-robustez`, pacote r38 instalado, assembly `0.2.0.2548`. O traçado contínuo do item 8 do Uso (o clique com o destino fixado cria e a sessão segue) é de 14/11/2026 e ainda não tem aceitação nativa. Os testes offline dele cobrem a regra do clique, o escoamento do resto do clique e os textos da faixa; que a sessão siga depois de criar, e só encerre ao ligar a uma ponta, não tem teste offline. A aceitação nativa dos cenários listados abaixo foi feita nos pacotes r20 a r37, em 13/11/2026 (o pacote de cada cenário está na tabela); nenhum cenário rodou no r38. A revisão anterior (R04, branch `feat/tracado-interativo`) segue registrada no fim deste arquivo.
 
 ## Uso
 
@@ -57,7 +57,7 @@ A luva do Revit só une tubos quase alinhados. Medido no Revit 2023 com o tipo S
 
 ## Evidência
 
-Verificações offline: build Release sem erros nem avisos; 350 testes Core, 48 Loader e 87 da interface aprovados. Cobrem rota, projeção em planta girada, congelamento de câmera, política de teclas e botões, criação pelo clique com o destino fixado e continuação da sessão, escoamento de tecla mantida e do resto do clique que encerra, contorno da faixa e das curvas, captura e recusas, textos do cartão e da faixa, motivo sem rota (inclusive junto dos limites), empate de pontas na mesma posição e alinhamento da origem.
+Verificações offline: build Release sem erros nem avisos; 350 testes Core, 48 Loader e 87 da interface aprovados. Cobrem rota, projeção em planta girada, congelamento de câmera, política de teclas e botões, criação pelo clique com o destino fixado e estado da continuação, escoamento de tecla mantida e do resto do clique que encerra, contorno da faixa e das curvas, captura e recusas, textos do cartão e da faixa, motivo sem rota (inclusive junto dos limites), empate de pontas na mesma posição e alinhamento da origem.
 
 Testes de matemática e estado não provam DPI, captura de cursor, famílias de conexão, Undo/Redo nem interação dentro do Revit. Essas provas são nativas e estão na seção seguinte.
 

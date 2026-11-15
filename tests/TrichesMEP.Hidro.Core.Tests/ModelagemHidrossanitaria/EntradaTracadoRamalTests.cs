@@ -290,12 +290,14 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         // com e sem o bit 30, com e sem a própria tecla pressionada. Repete isso sob cada combinação das teclas físicas
         // de Shift, Ctrl, Alt e Windows, pressionadas antes, na ordem da lista e na inversa, e soltas depois, da última
         // para a primeira, e com outro botão do mouse seguro. Sem a tecla Windows, que o sistema usa nos atalhos dele,
-        // toca F1, 1 e F antes de soltá-las e, depois da soltura, faz um atalho curto com cada uma: pressiona de novo as
-        // teclas do conjunto, toca a tecla e solta as do conjunto. Quem fecha a espera no fim de um atalho, na soltura
-        // física do modificador, recebe assim as mensagens de tecla que o Windows entrega no fim de uma retenção longa e
-        // num atalho curto com cada uma das três teclas. A combinação não junta as duas teclas de
-        // Shift, de Ctrl ou de Alt: com as duas seguras, a segunda pressão chega com o bit 30, porque o código genérico
-        // já estava seguro, e no Shift o Windows não entrega a primeira soltura; o laço de teclas já manda essas formas.
+        // toca F1, 1 e F antes de soltá-las e, depois da soltura, faz um atalho curto com cada tecla do laço que não é de
+        // Shift, Ctrl, Alt ou Windows: pressiona de novo as teclas do conjunto, toca a tecla e solta as do conjunto, da
+        // última para a primeira e na ordem da pressão, como no AltGr, que solta o Ctrl antes do Alt. Quem fecha a espera
+        // no fim de um atalho, na soltura física do modificador, recebe assim as mensagens de tecla que o Windows entrega
+        // no fim de uma retenção longa e de um atalho curto com cada tecla, nas duas ordens. A combinação não junta as
+        // duas teclas de Shift, de Ctrl ou de Alt: com as duas seguras, a segunda pressão chega com o bit 30, porque o
+        // código genérico já estava seguro, e no Shift o Windows não entrega a primeira soltura; o laço de teclas já
+        // manda essas formas.
         // As teclas seguras vêm por último no laço, com as solturas antes das pressões: quem segue o modificador pela
         // mensagem o vê seguro durante as outras teclas e de novo até a soltura física. O estado segue o GetKeyState:
         // com Shift, Ctrl ou Alt seguro, o código do lado e o genérico aparecem juntos; o Windows não tem código
@@ -332,16 +334,20 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
                                     }
                             pressionadas[k] = segura;
                         }
-                        int[] atalhos = pressionadas[0x5B] || pressionadas[0x5C] ? new int[0] : new[] { 0x70, 0x31, 0x46 };
+                        bool windows = pressionadas[0x5B] || pressionadas[0x5C];
+                        int[] atalhos = windows ? new int[0] : new[] { 0x70, 0x31, 0x46 };
                         foreach (int atalho in atalhos)
                             foreach (bool pressao in new[] { true, false }) MudarTeclaFisica(entrada, pressionadas, atalho, pressao, tempo);
                         foreach (int fisica in Enumerable.Reverse(ordem)) MudarTeclaFisica(entrada, pressionadas, fisica, false, tempo);
-                        foreach (int atalho in atalhos)
-                        {
-                            foreach (int fisica in ordem) MudarTeclaFisica(entrada, pressionadas, fisica, true, tempo);
-                            foreach (bool pressao in new[] { true, false }) MudarTeclaFisica(entrada, pressionadas, atalho, pressao, tempo);
-                            foreach (int fisica in Enumerable.Reverse(ordem)) MudarTeclaFisica(entrada, pressionadas, fisica, false, tempo);
-                        }
+                        int[] curtos = windows ? new int[0] : Enumerable.Range(3, 252).Where(t => (t < 4 || t > 6) && (t < 0x10 || t > 0x12)
+                            && t != 0x5B && t != 0x5C && (t < 0xA0 || t > 0xA5)).ToArray();
+                        foreach (int atalho in curtos)
+                            foreach (bool lifo in new[] { true, false })
+                            {
+                                foreach (int fisica in ordem) MudarTeclaFisica(entrada, pressionadas, fisica, true, tempo);
+                                foreach (bool pressao in new[] { true, false }) MudarTeclaFisica(entrada, pressionadas, atalho, pressao, tempo);
+                                foreach (int fisica in lifo ? Enumerable.Reverse(ordem) : ordem) MudarTeclaFisica(entrada, pressionadas, fisica, false, tempo);
+                            }
                     }
             }
         }
