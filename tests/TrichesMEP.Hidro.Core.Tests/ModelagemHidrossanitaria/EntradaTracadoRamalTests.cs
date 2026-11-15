@@ -292,12 +292,14 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         // para a primeira, e com outro botão do mouse seguro. Sem a tecla Windows, que o sistema usa nos atalhos dele,
         // toca F1, 1 e F antes de soltá-las e, depois da soltura, faz um atalho curto com cada tecla do laço que não é de
         // Shift, Ctrl, Alt ou Windows: pressiona de novo as teclas do conjunto, toca a tecla e solta as do conjunto, da
-        // última para a primeira e na ordem da pressão, como no AltGr, que solta o Ctrl antes do Alt. Quem fecha a espera
-        // no fim de um atalho, na soltura física do modificador, recebe assim as mensagens de tecla que o Windows entrega
-        // no fim de uma retenção longa e de um atalho curto com cada tecla, nas duas ordens. A combinação não junta as
-        // duas teclas de Shift, de Ctrl ou de Alt: com as duas seguras, a segunda pressão chega com o bit 30, porque o
-        // código genérico já estava seguro, e no Shift o Windows não entrega a primeira soltura; o laço de teclas já
-        // manda essas formas.
+        // última para a primeira e na ordem da pressão, como no AltGr, que solta o Ctrl antes do Alt. Por fim, com ou sem
+        // a tecla Windows, toca só o conjunto: pressiona as teclas e as solta, nas duas ordens, sem outra tecla no meio,
+        // como no Alt tocado sozinho, que ativa o menu, e na tecla Windows, que abre o Iniciar. Quem fecha a espera no fim
+        // de um atalho, na soltura física do modificador, recebe assim as mensagens de tecla que o Windows entrega no fim
+        // de uma retenção longa, de um atalho curto com cada tecla e do toque do conjunto, nas duas ordens. A combinação
+        // não junta as duas teclas de Shift, de Ctrl ou de Alt: com as duas seguras, a segunda pressão chega com o bit 30,
+        // porque o código genérico já estava seguro, e no Shift o Windows não entrega a primeira soltura; o laço de
+        // teclas já manda essas formas.
         // As teclas seguras vêm por último no laço, com as solturas antes das pressões: quem segue o modificador pela
         // mensagem o vê seguro durante as outras teclas e de novo até a soltura física. O estado segue o GetKeyState:
         // com Shift, Ctrl ou Alt seguro, o código do lado e o genérico aparecem juntos; o Windows não tem código
@@ -351,6 +353,12 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
                                 foreach (int fisica in lifo ? Enumerable.Reverse(ordem) : ordem)
                                     MudarTeclaFisica(entrada, pressionadas, ref altSozinho, fisica, false, tempo);
                             }
+                        foreach (bool lifo in new[] { true, false })
+                        {
+                            foreach (int fisica in ordem) MudarTeclaFisica(entrada, pressionadas, ref altSozinho, fisica, true, tempo);
+                            foreach (int fisica in lifo ? Enumerable.Reverse(ordem) : ordem)
+                                MudarTeclaFisica(entrada, pressionadas, ref altSozinho, fisica, false, tempo);
+                        }
                     }
             }
         }
@@ -360,8 +368,9 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         // código do lado), e o estado mostra o do lado e o genérico juntos. Ela é de sistema no F10, sempre, e com o Alt
         // seguro e o Ctrl solto, já contando esta tecla; com o Ctrl seguro, como no AltGr, é comum. A soltura do Alt segue
         // outra regra: é de sistema quando o Alt foi pressionado sem o Ctrl e nenhuma mensagem de sistema veio depois, e
-        // altSozinho guarda isso entre as chamadas. Assim, o Alt solto antes do Ctrl, depois de uma tecla comum, chega por
-        // WM_SYSKEYUP, e o Alt de um atalho que já mandou uma tecla de sistema chega por WM_KEYUP.
+        // altSozinho guarda isso entre as chamadas. Assim, o Alt pressionado antes do Ctrl e solto antes dele, depois de
+        // uma tecla comum, chega por WM_SYSKEYUP; pressionado depois do Ctrl, como no Ctrl+Alt+N, chega por WM_KEYUP, e o
+        // Alt de um atalho que já mandou uma tecla de sistema também chega por WM_KEYUP.
         private static void MudarTeclaFisica(EntradaTracadoRamal entrada, bool[] pressionadas, ref bool altSozinho, int fisica, bool pressao, uint tempo)
         {
             pressionadas[fisica] = pressao;
