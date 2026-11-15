@@ -231,6 +231,44 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         }
 
         [Fact]
+        public void RestoDoCliqueEscoaLogoDepoisDeCadaAtalhoCurtoEToqueDoConjunto()
+        {
+            // A varredura usa uma entrada só, e o resto do clique vem uma vez, depois dela. Aqui, cada atalho curto e cada
+            // toque do conjunto da varredura vêm numa entrada nova, encerrada no primeiro clique de um duplo, com o botão
+            // ainda seguro e já solto, seguidos de nada, de uma das mensagens de mouse da varredura ou de um toque de F1,
+            // de 1 ou de F, e logo do resto do clique. Quem guarda o atalho e decide no evento seguinte, como num menu
+            // aberto pelo Alt, pelo F10 ou pela tecla Windows, que tomaria o segundo toque, recebe assim cada um deles.
+            // Outro botão do mouse seguro fica só com a varredura: a espera do segundo toque não lê o estado dos botões.
+            int[] seguintes = new[] { 0, 0x70, 0x31, 0x46 }.Concat(Mouse.Select(m => (int)m)).ToArray(); // 0: nada
+            foreach (bool botaoSeguro in new[] { true, false })
+                foreach (int[] ordem in Ordens)
+                    foreach (int atalho in Atalhos(ordem))
+                        foreach (bool lifo in new[] { true, false })
+                            foreach (int depois in seguintes)
+                            {
+                                var entrada = Habilitada();
+                                entrada.Processar(0x201, 0, false, false, true, false, 1000);
+                                entrada.Encerrar(new[] { 1 }, 500);
+                                if (!botaoSeguro) Assert.True(entrada.Escoar(0x202, 0, false, t => false, 1080).Consumir);
+                                var pressionadas = new bool[256];
+                                pressionadas[1] = botaoSeguro;
+                                bool altSozinho = false;
+                                uint tempo = botaoSeguro ? 1040u : 1120u;
+                                TocarAtalho(entrada, pressionadas, ref altSozinho, ordem, atalho, lifo, tempo);
+                                if (depois >= 0x200) ConferirQueNaoFechaAEspera(entrada, (uint)depois, 0, false, t => pressionadas[t], tempo);
+                                else if (depois != 0)
+                                    foreach (bool pressao in new[] { true, false }) MudarTeclaFisica(entrada, pressionadas, ref altSozinho, depois, pressao, tempo);
+                                bool escoou = (!botaoSeguro || entrada.Escoar(0x202, 0, false, t => false, 1080).Consumir && entrada.Escoando)
+                                    && entrada.Escoar(0x203, 0, false, t => true, 1150).Consumir
+                                    && entrada.Escoar(0x202, 0, false, t => false, 1250).Consumir && !entrada.Escoando;
+                                if (!escoou)
+                                    Assert.Fail(string.Format("o resto do clique chegou ao Revit depois de [{0}], atalho {1:X}, soltura {2}, {3}, botão {4}",
+                                        string.Join(",", ordem.Select(t => t.ToString("X"))), atalho, lifo ? "inversa" : "na ordem",
+                                        depois == 0 ? "nada" : (depois >= 0x200 ? "mouse " : "tecla ") + depois.ToString("X"), botaoSeguro ? "seguro" : "solto"));
+                            }
+        }
+
+        [Fact]
         public void PressaoNovaDeBotaoEmEscoamentoNaoViraRepeticaoPeloBit30()
         {
             var entrada = Habilitada();
@@ -307,60 +345,66 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         // que uma mensagem postada pode trazer; nenhuma é consumida nem fecha a espera.
         private static void VarrerEntradaQueNaoFechaAEspera(EntradaTracadoRamal entrada, bool botaoSeguro, uint tempo)
         {
-            int[] fisicas = { 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0x5B, 0x5C };
             int[][] outrosBotoes = { new int[0], new[] { 2 }, new[] { 4 }, new[] { 5 }, new[] { 6 }, new[] { 2, 4, 5, 6 } };
-            for (int conjunto = 0; conjunto < 1 << fisicas.Length; conjunto++)
-            {
-                if ((conjunto & conjunto >> 1 & 0x15) != 0) continue; // as duas teclas de Shift, de Ctrl ou de Alt
-                int[] teclas = fisicas.Where((t, i) => (conjunto >> i & 1) != 0).ToArray();
-                foreach (int[] ordem in new[] { teclas, Enumerable.Reverse(teclas).ToArray() })
-                    foreach (int[] botoes in outrosBotoes)
+            foreach (int[] ordem in Ordens)
+                foreach (int[] botoes in outrosBotoes)
+                {
+                    var pressionadas = new bool[256];
+                    bool altSozinho = false;
+                    pressionadas[1] = botaoSeguro;
+                    foreach (int botao in botoes) pressionadas[botao] = true;
+                    Predicate<int> estado = t => pressionadas[t];
+                    foreach (int fisica in ordem) MudarTeclaFisica(entrada, pressionadas, ref altSozinho, fisica, true, tempo);
+                    foreach (uint mouse in Mouse) ConferirQueNaoFechaAEspera(entrada, mouse, 0, false, estado, tempo);
+                    foreach (int k in Enumerable.Range(3, 252).OrderBy(t => pressionadas[t]).ToArray())
                     {
-                        var pressionadas = new bool[256];
-                        bool altSozinho = false;
-                        pressionadas[1] = botaoSeguro;
-                        foreach (int botao in botoes) pressionadas[botao] = true;
-                        Predicate<int> estado = t => pressionadas[t];
-                        foreach (int fisica in ordem) MudarTeclaFisica(entrada, pressionadas, ref altSozinho, fisica, true, tempo);
-                        foreach (uint mouse in new uint[] { 0x200, 0x20A, 0x20E, 0x205, 0x208, 0x20C })
-                            ConferirQueNaoFechaAEspera(entrada, mouse, 0, false, estado, tempo);
-                        foreach (int k in Enumerable.Range(3, 252).OrderBy(t => pressionadas[t]).ToArray())
-                        {
-                            if (k >= 4 && k <= 6) continue; // VK 4 a 6 são botões do mouse
-                            bool segura = pressionadas[k];
-                            foreach (uint mensagem in segura ? new uint[] { 0x101, 0x105, 0x100, 0x104 } : new uint[] { 0x100, 0x101, 0x104, 0x105 })
-                                foreach (bool repetida in new[] { false, true })
-                                    foreach (bool propria in new[] { false, true })
-                                    {
-                                        pressionadas[k] = segura || propria;
-                                        ConferirQueNaoFechaAEspera(entrada, mensagem, k, repetida, estado, tempo);
-                                    }
-                            pressionadas[k] = segura;
-                        }
-                        bool windows = pressionadas[0x5B] || pressionadas[0x5C];
-                        int[] atalhos = windows ? new int[0] : new[] { 0x70, 0x31, 0x46 };
-                        foreach (int atalho in atalhos)
-                            foreach (bool pressao in new[] { true, false }) MudarTeclaFisica(entrada, pressionadas, ref altSozinho, atalho, pressao, tempo);
-                        foreach (int fisica in Enumerable.Reverse(ordem)) MudarTeclaFisica(entrada, pressionadas, ref altSozinho, fisica, false, tempo);
-                        int[] curtos = windows ? new int[0] : Enumerable.Range(3, 252).Where(t => (t < 4 || t > 6) && (t < 0x10 || t > 0x12)
-                            && t != 0x5B && t != 0x5C && (t < 0xA0 || t > 0xA5)).ToArray();
-                        foreach (int atalho in curtos)
-                            foreach (bool lifo in new[] { true, false })
-                            {
-                                foreach (int fisica in ordem) MudarTeclaFisica(entrada, pressionadas, ref altSozinho, fisica, true, tempo);
-                                foreach (bool pressao in new[] { true, false })
-                                    MudarTeclaFisica(entrada, pressionadas, ref altSozinho, atalho, pressao, tempo);
-                                foreach (int fisica in lifo ? Enumerable.Reverse(ordem) : ordem)
-                                    MudarTeclaFisica(entrada, pressionadas, ref altSozinho, fisica, false, tempo);
-                            }
-                        foreach (bool lifo in new[] { true, false })
-                        {
-                            foreach (int fisica in ordem) MudarTeclaFisica(entrada, pressionadas, ref altSozinho, fisica, true, tempo);
-                            foreach (int fisica in lifo ? Enumerable.Reverse(ordem) : ordem)
-                                MudarTeclaFisica(entrada, pressionadas, ref altSozinho, fisica, false, tempo);
-                        }
+                        if (k >= 4 && k <= 6) continue; // VK 4 a 6 são botões do mouse
+                        bool segura = pressionadas[k];
+                        foreach (uint mensagem in segura ? new uint[] { 0x101, 0x105, 0x100, 0x104 } : new uint[] { 0x100, 0x101, 0x104, 0x105 })
+                            foreach (bool repetida in new[] { false, true })
+                                foreach (bool propria in new[] { false, true })
+                                {
+                                    pressionadas[k] = segura || propria;
+                                    ConferirQueNaoFechaAEspera(entrada, mensagem, k, repetida, estado, tempo);
+                                }
+                        pressionadas[k] = segura;
                     }
-            }
+                    bool windows = pressionadas[0x5B] || pressionadas[0x5C];
+                    int[] atalhos = windows ? new int[0] : new[] { 0x70, 0x31, 0x46 };
+                    foreach (int atalho in atalhos)
+                        foreach (bool pressao in new[] { true, false }) MudarTeclaFisica(entrada, pressionadas, ref altSozinho, atalho, pressao, tempo);
+                    foreach (int fisica in Enumerable.Reverse(ordem)) MudarTeclaFisica(entrada, pressionadas, ref altSozinho, fisica, false, tempo);
+                    foreach (int atalho in Atalhos(ordem))
+                        foreach (bool lifo in new[] { true, false })
+                            TocarAtalho(entrada, pressionadas, ref altSozinho, ordem, atalho, lifo, tempo);
+                }
+        }
+
+        // Cada combinação das teclas físicas de Shift, Ctrl, Alt e Windows, sem as duas teclas de Shift, de Ctrl ou de
+        // Alt, na ordem da lista e na inversa.
+        private static readonly int[][] Ordens = Enumerable.Range(0, 256).Where(c => (c & c >> 1 & 0x15) == 0)
+            .Select(c => new[] { 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0x5B, 0x5C }.Where((t, i) => (c >> i & 1) != 0).ToArray())
+            .SelectMany(t => new[] { t, Enumerable.Reverse(t).ToArray() }).ToArray();
+        // O movimento, as rodas e a soltura dos outros botões.
+        private static readonly uint[] Mouse = { 0x200, 0x20A, 0x20E, 0x205, 0x208, 0x20C };
+        // As teclas do laço que não são de Shift, Ctrl, Alt ou Windows.
+        private static readonly int[] Curtos = Enumerable.Range(3, 252).Where(t => (t < 4 || t > 6) && (t < 0x10 || t > 0x12)
+            && t != 0x5B && t != 0x5C && (t < 0xA0 || t > 0xA5)).ToArray();
+
+        // O atalho curto com cada tecla que não é de Shift, Ctrl, Alt ou Windows, só sem a tecla Windows, que o sistema
+        // usa nos atalhos dele, e o toque do conjunto sozinho, como 0.
+        private static int[] Atalhos(int[] ordem) =>
+            (ordem.Contains(0x5B) || ordem.Contains(0x5C) ? new int[0] : Curtos).Concat(new[] { 0 }).ToArray();
+
+        // Pressiona as teclas do conjunto na ordem dada, toca a tecla do atalho, se houver, e solta as do conjunto, da
+        // última para a primeira ou na ordem da pressão.
+        private static void TocarAtalho(EntradaTracadoRamal entrada, bool[] pressionadas, ref bool altSozinho, int[] ordem, int atalho, bool lifo, uint tempo)
+        {
+            foreach (int fisica in ordem) MudarTeclaFisica(entrada, pressionadas, ref altSozinho, fisica, true, tempo);
+            if (atalho != 0)
+                foreach (bool pressao in new[] { true, false }) MudarTeclaFisica(entrada, pressionadas, ref altSozinho, atalho, pressao, tempo);
+            foreach (int fisica in lifo ? Enumerable.Reverse(ordem) : ordem)
+                MudarTeclaFisica(entrada, pressionadas, ref altSozinho, fisica, false, tempo);
         }
 
         // Pressiona ou solta uma tecla física, de Shift, Ctrl, Alt, Windows ou de um atalho, com a mensagem que o Windows
