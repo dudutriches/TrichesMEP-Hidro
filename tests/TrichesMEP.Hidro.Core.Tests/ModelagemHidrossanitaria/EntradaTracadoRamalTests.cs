@@ -315,10 +315,11 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
                     foreach (int[] botoes in outrosBotoes)
                     {
                         var pressionadas = new bool[256];
+                        bool altSozinho = false;
                         pressionadas[1] = botaoSeguro;
                         foreach (int botao in botoes) pressionadas[botao] = true;
                         Predicate<int> estado = t => pressionadas[t];
-                        foreach (int fisica in ordem) MudarTeclaFisica(entrada, pressionadas, fisica, true, tempo);
+                        foreach (int fisica in ordem) MudarTeclaFisica(entrada, pressionadas, ref altSozinho, fisica, true, tempo);
                         foreach (uint mouse in new uint[] { 0x200, 0x20A, 0x20E, 0x205, 0x208, 0x20C })
                             ConferirQueNaoFechaAEspera(entrada, mouse, 0, false, estado, tempo);
                         foreach (int k in Enumerable.Range(3, 252).OrderBy(t => pressionadas[t]).ToArray())
@@ -337,16 +338,18 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
                         bool windows = pressionadas[0x5B] || pressionadas[0x5C];
                         int[] atalhos = windows ? new int[0] : new[] { 0x70, 0x31, 0x46 };
                         foreach (int atalho in atalhos)
-                            foreach (bool pressao in new[] { true, false }) MudarTeclaFisica(entrada, pressionadas, atalho, pressao, tempo);
-                        foreach (int fisica in Enumerable.Reverse(ordem)) MudarTeclaFisica(entrada, pressionadas, fisica, false, tempo);
+                            foreach (bool pressao in new[] { true, false }) MudarTeclaFisica(entrada, pressionadas, ref altSozinho, atalho, pressao, tempo);
+                        foreach (int fisica in Enumerable.Reverse(ordem)) MudarTeclaFisica(entrada, pressionadas, ref altSozinho, fisica, false, tempo);
                         int[] curtos = windows ? new int[0] : Enumerable.Range(3, 252).Where(t => (t < 4 || t > 6) && (t < 0x10 || t > 0x12)
                             && t != 0x5B && t != 0x5C && (t < 0xA0 || t > 0xA5)).ToArray();
                         foreach (int atalho in curtos)
                             foreach (bool lifo in new[] { true, false })
                             {
-                                foreach (int fisica in ordem) MudarTeclaFisica(entrada, pressionadas, fisica, true, tempo);
-                                foreach (bool pressao in new[] { true, false }) MudarTeclaFisica(entrada, pressionadas, atalho, pressao, tempo);
-                                foreach (int fisica in lifo ? Enumerable.Reverse(ordem) : ordem) MudarTeclaFisica(entrada, pressionadas, fisica, false, tempo);
+                                foreach (int fisica in ordem) MudarTeclaFisica(entrada, pressionadas, ref altSozinho, fisica, true, tempo);
+                                foreach (bool pressao in new[] { true, false })
+                                    MudarTeclaFisica(entrada, pressionadas, ref altSozinho, atalho, pressao, tempo);
+                                foreach (int fisica in lifo ? Enumerable.Reverse(ordem) : ordem)
+                                    MudarTeclaFisica(entrada, pressionadas, ref altSozinho, fisica, false, tempo);
                             }
                     }
             }
@@ -354,15 +357,19 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
 
         // Pressiona ou solta uma tecla física, de Shift, Ctrl, Alt, Windows ou de um atalho, com a mensagem que o Windows
         // entrega nas sequências da varredura. A mensagem traz o código genérico de Shift, Ctrl e Alt (o Windows vem pelo
-        // código do lado), e o estado mostra o do lado e o genérico juntos. Ela é de sistema com o Alt seguro e o Ctrl
-        // solto, já contando esta tecla, e comum nos outros casos: com o Ctrl seguro, como no AltGr, e na soltura do
-        // Alt, que na varredura sempre vem depois de outras teclas.
-        private static void MudarTeclaFisica(EntradaTracadoRamal entrada, bool[] pressionadas, int fisica, bool pressao, uint tempo)
+        // código do lado), e o estado mostra o do lado e o genérico juntos. Ela é de sistema no F10, sempre, e com o Alt
+        // seguro e o Ctrl solto, já contando esta tecla; com o Ctrl seguro, como no AltGr, é comum. A soltura do Alt segue
+        // outra regra: é de sistema quando o Alt foi pressionado sem o Ctrl e nenhuma mensagem de sistema veio depois, e
+        // altSozinho guarda isso entre as chamadas. Assim, o Alt solto antes do Ctrl, depois de uma tecla comum, chega por
+        // WM_SYSKEYUP, e o Alt de um atalho que já mandou uma tecla de sistema chega por WM_KEYUP.
+        private static void MudarTeclaFisica(EntradaTracadoRamal entrada, bool[] pressionadas, ref bool altSozinho, int fisica, bool pressao, uint tempo)
         {
             pressionadas[fisica] = pressao;
             for (int g = 0; g < 3; g++) pressionadas[16 + g] = pressionadas[0xA0 + 2 * g] || pressionadas[0xA1 + 2 * g];
             int tecla = fisica >= 0xA0 && fisica <= 0xA5 ? 16 + (fisica - 0xA0) / 2 : fisica;
-            uint mensagem = (!pressionadas[17] && pressionadas[18] ? 0x104u : 0x100u) + (pressao ? 0u : 1u);
+            bool sistema = tecla == 18 && !pressao ? altSozinho : fisica == 0x79 || !pressionadas[17] && pressionadas[18];
+            altSozinho = tecla == 18 && pressao ? sistema : altSozinho && !sistema;
+            uint mensagem = (sistema ? 0x104u : 0x100u) + (pressao ? 0u : 1u);
             ConferirQueNaoFechaAEspera(entrada, mensagem, tecla, !pressao, t => pressionadas[t], tempo);
         }
 
