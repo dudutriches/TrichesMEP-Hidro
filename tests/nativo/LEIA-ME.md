@@ -16,6 +16,7 @@ Os testes automáticos ficam em `tests\TrichesMEP.Hidro.Core.Tests`, `tests\Tric
 | `gerar-evidencia.py` | Gera o resumo `docs\testes\tracado-robustez-*.json` com nome e SHA-256 dos recibos. |
 | `Local.ps1`, `local.exemplo.json` | Leitura da configuração da máquina e o modelo dela. |
 | `testar-offline.ps1` | Confere os scripts sem pedido à Ponte e sem evento de mouse ou teclado: Ponte e entrada falsas numa pasta temporária. Sai com o número de falhas. Os casos que pedem o PID do Revit são pulados se não houver um único Revit aberto. |
+| `bancada-esgoto-a.ps1`, `observar-esc-esgoto-a.ps1`, `TaskCommand.*EsgotoA.cs` | Bancada de ensaios numa cópia QA de outro projeto e observador passivo do Esc. Guia em [BANCADA-ESGOTO-A.md](BANCADA-ESGOTO-A.md). Os nomes do projeto e das famílias de terceiros vêm da seção `bancada` de `local.json`. |
 
 Ficam fora do git, na pasta `.local\ensaios-revit` do clone principal (o `.gitignore` ignora `.local/`):
 
@@ -57,6 +58,24 @@ python gerar-evidencia.py ..\..\docs\testes\tracado-robustez-<pacote>-<data>.jso
 - Pedidos para um modelo de `local.json` levam `"doc":"<nome>"`; `passo.ps1` e `ligar.ps1` aceitam `-Doc <nome>` (no `-Pedido` de `passo.ps1`, o `doc` vai no próprio pedido). O modo `abrir` com a cópia de um modelo ainda fechada descarrega os vínculos RVT, IFC e CAD, porque os caminhos são do projeto original: grava isso na TransmissionData do arquivo e o marca como transmitido. Abra essas cópias só pelo `abrir`. Aberta à mão, a cópia carrega os vínculos do projeto original; nesse caso, feche sem salvar e repita o `abrir`.
 
 ## Regras dos ensaios
+
+### Regressão: Ajustar destino no mesmo pixel
+
+Na R39, em 16/11/2026, a correção de 15/11 foi comprovada por chamadas API síncronas dentro do Revit (`regressaoCursor`, recibo 006). O roteiro abaixo, com o gesto completo por mouse, continua pendente. Usar somente uma cópia QA, sem salvar; guardar os recibos de entrada e os estados do harness.
+
+1. Iniciar a prévia com uma ponta de destino compatível. Posicionar o cursor em **A**, perto dessa ponta, mas sem coincidir com ela. Registrar as coordenadas de tela de A; conferir o anel de captura e o destino na ponta.
+2. Clicar com o botão direito em A. O destino deve ficar fixado no ponto livre, sem captura. Conferir que nenhum elemento foi criado.
+3. Acionar **Ajustar destino** e devolver o cursor exatamente às coordenadas de A, sem mudar o zoom. O anel e o destino na ponta devem reaparecer antes de qualquer clique.
+4. Clicar com o botão esquerdo em A. O destino fixado deve coincidir com a prévia capturada do passo 3; nenhum elemento deve ser criado por esse primeiro clique.
+5. Encerrar sem confirmar. IDs, rede e documentos devem permanecer iguais ao estado anterior ao ensaio.
+
+A versão anterior podia manter o ponto livre do passo 2 no passo 3, porque comparava A com o cursor armazenado antes do botão direito. O clique seguinte recalculava a captura e mudava o destino mostrado. Este caso não comprova a continuação após montar. Os ensaios separados de clique/Enter/botão, ligação que encerra, nova tentativa após falha e Desfazer por montagem foram executados na R39; veja [resultados e limites](../../docs/testes/tracado-robustez-r39-20261116.md).
+
+O harness oferece `{"modo":"regressaoCursor","pixels":[x,y],"tuboAlvo":ID}` e `{"modo":"pedidoDuplo","pixels":[x1,y1,x2,y2]}`. Exigem QA ativa, sessão móvel livre e pixels dentro da planta. Chamam os métodos reais sem alterar campos da sessão e encerram sem montar, comparando inventário/rede. O primeiro exige uma captura compatível perto do pixel, sem coincidir com ele. O segundo cobre apenas dois `PedirPelaVista` antes de `ProcessarAcao`: não percorre a política de entrada ou mensagens Windows e não executa o controle com o segundo pedido depois do primeiro processado.
+
+Validação R39: 496 testes offline (361 Core, 48 Loader, 87 interface), 33 recibos nativos e 17 comparações exatas de inventário/rede. Ainda faltam o gesto físico acima, clique triplo, Esc no instante exato da montagem e o caminho de mensagens dos pedidos pendentes. O relatório distingue a entrada UI das chamadas API e registra a observação de foco após arrastar a barra sem classificá-la como defeito confirmado.
+
+### Preservação e entrada
 
 - As cópias nunca são salvas. Os modos `editar` e `tipoSemCurva` alteram a cópia aberta diretamente; `pedir`, `tecla` e `faixa` podem fazer a sessão, ou o comando postado, alterá-la. O `abrir` de um modelo de `local.json` com a cópia fechada grava no arquivo só a TransmissionData (vínculos descarregados e marca de transmitido). `pedir`, `tecla` e `fixar` recusam uma sessão que não seja de uma das cópias. `fecharAtivo` recusa a QA2 modificada, para o Fechar nativo não pedir para salvar.
 - Documentos do usuário não são fechados nem alterados. O harness não confere isso sozinho: os recibos não dizem se um documento foi salvo.

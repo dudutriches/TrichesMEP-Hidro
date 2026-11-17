@@ -141,6 +141,27 @@ if (-not $ok) { $r.erro = 'falso: falha pedida' }
     } else { "PULADO  compilar com modelos: falta $revitApi" }
     [IO.File]::WriteAllText($arquivoLocal, $json, $utf8)
 
+    # Bancada: os nomes de terceiros saem de local.json; sem a secao, ou com pasta que sai da raiz, nao ha fonte.
+    $r = Rodar 'ok' ". '$nat\Local.ps1'; Get-FonteLocalBancada"
+    Conferir 'bancada exige a secao em local.json' ($r.saida -match 'sem a secao bancada') $r
+    $cfg.modelos = $null
+    $boa = @{ pasta = 'b-x'; arquivo = 'B.rvt'; pastaUi = 'b-ui'; arquivoUi = 'B-UI.rvt'; fabricante = 'Fab "X"'; tipoDeTubo = 'T'; familiaDoVaso = 'V'; parametroGeometria3d = 'P' }
+    # Um campo ruim por vez: pasta e arquivo que saem da raiz ou levam a outro lugar, tipo errado, campo vazio ou ausente.
+    foreach ($ruim in @(@('pasta', '..\fora'), @('pasta', '..'), @('pastaUi', '..'), @('pastaUi', 'a\b'), @('arquivo', '..\B.rvt'),
+            @('arquivo', 'C:\fora\B.rvt'), @('arquivoUi', 'sub/B.rvt'), @('arquivoUi', 'B.txt'), @('fabricante', ''), @('parametroGeometria3d', $null))) {
+        $cfg.bancada = $boa.Clone(); $cfg.bancada[$ruim[0]] = $ruim[1]
+        [IO.File]::WriteAllText($arquivoLocal, ($cfg | ConvertTo-Json -Depth 4), $utf8)
+        $r = Rodar 'ok' ". '$nat\Local.ps1'; Get-FonteLocalBancada"
+        Conferir "bancada recusa $($ruim[0]) = '$($ruim[1])'" ($r.saida -match "ERRO: local\.json: bancada(\.| sem o campo )$($ruim[0])[ .]" -and
+            $r.saida -notmatch 'const string') $r
+    }
+    $cfg.bancada = $boa
+    [IO.File]::WriteAllText($arquivoLocal, ($cfg | ConvertTo-Json -Depth 4), $utf8)
+    $r = Rodar 'ok' ". '$nat\Local.ps1'; Get-FonteLocalBancada"
+    Conferir 'bancada gera as constantes, com aspas dobradas' ($r.saida.Contains('const string BancadaPasta = @"b-x";') -and
+        $r.saida.Contains('const string BancadaFabricante = @"Fab ""X""";') -and $r.saida.Contains("const string Execucao = @`"$S\exec`";")) $r
+    [IO.File]::WriteAllText($arquivoLocal, $json, $utf8)
+
     $r = Rodar 'ok' ". '$nat\Local.ps1'; Resolve-Revit `$PID"
     Conferir 'Resolve-Revit recusa PID que nao e o Revit' ($r.saida -match 'nao e o Revit') $r
     # Sem -Recibo a entrada real nao deixaria recibo para o gerador do resumo: recusada antes de rodar.

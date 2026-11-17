@@ -40,3 +40,23 @@ function Resolve-Revit([int]$Processo) {
     if ($abertos.Count -ne 1) { throw "Informe -Processo: ha $($abertos.Count) processos do Revit abertos." }
     return $abertos[0].Id
 }
+
+# Fonte C# da classe Local para os harnesses da bancada. Pastas, arquivos e nomes de familias e parametros de terceiros
+# saem de local.json (secao bancada), entram na DLL e ficam fora do repositorio.
+function Get-FonteLocalBancada {
+    $b = $Local.bancada
+    if (-not $b) { throw 'local.json sem a secao bancada (veja local.exemplo.json).' }
+    foreach ($campo in 'pasta', 'pastaUi') {
+        if ([string]$b.$campo -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]*\z') { throw "local.json: bancada.$campo precisa ser um nome de pasta simples." }
+    }
+    foreach ($campo in 'arquivo', 'arquivoUi') {
+        if ([string]$b.$campo -notmatch '^[^\\/:*?"<>|]+\.rvt\z') { throw "local.json: bancada.$campo precisa ser um nome de arquivo .rvt, sem pasta." }
+    }
+    $linhas = @('internal static class Local', '{', ('    internal const string Execucao = @"' + ([string]$Local.execucao).Replace('"', '""') + '";'))
+    foreach ($campo in 'pasta', 'arquivo', 'pastaUi', 'arquivoUi', 'fabricante', 'tipoDeTubo', 'familiaDoVaso', 'parametroGeometria3d') {
+        if ([string]::IsNullOrWhiteSpace([string]$b.$campo)) { throw "local.json: bancada sem o campo $campo." }
+        $linhas += '    internal const string Bancada' + $campo.Substring(0, 1).ToUpperInvariant() + $campo.Substring(1) +
+            ' = @"' + ([string]$b.$campo).Replace('"', '""') + '";'
+    }
+    return ($linhas + '}') -join "`r`n"
+}

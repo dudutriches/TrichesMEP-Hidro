@@ -9,6 +9,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.ExternalService;
+using Autodesk.Revit.DB.Events;
 using Autodesk.Revit.DB.Plumbing;
 using Autodesk.Revit.UI;
 
@@ -314,6 +315,228 @@ public static class TaskCommand
                 r["postou"] = PostMessage(alvo, 0x100, new IntPtr(vk), new IntPtr(1)) && PostMessage(alvo, 0x101, new IntPtr(vk), new IntPtr(unchecked((int)0xC0000001)));
                 r["alvo"] = Janela(alvo);
             }
+            else if (modo == "primeiroCliqueSemFrame")
+            {
+                // Inicia e entrega o primeiro clique no mesmo contexto, antes de qualquer Idling/frame intermediario.
+                // Habilita pelo metodo de producao; nao escreve camera, cursor ou estado para fabricar a falha.
+                QaCommon.Require(ativa && atual == null, "Ative a QA sem sessao aberta.");
+                int[] xy = Pixels(ui, pedido, 2);
+                QaCommon.Require(pedido.ContainsKey("fixadoEsperado"), "Informe fixadoEsperado para distinguir reproducao e regressao.");
+                r["prova"] = "API sincrona: inicio e primeira pressao na politica real, sem frame intermediario ou mouse fisico";
+                r["antes"] = Contagem(qa);
+                tipo.GetMethod("Iniciar", S).Invoke(null, new object[] { app, new ElementId(Convert.ToInt32(pedido["tubo"])),
+                    Convert.ToInt32(pedido["porta"]), Convert.ToDouble(pedido["declividade"]) });
+                atual = tipo.GetField("_atual", S).GetValue(null);
+                AppDomain.CurrentDomain.SetData(Chave, atual);
+                var mensagens = new List<object>();
+                r["mensagens"] = mensagens;
+                try
+                {
+                    object estado = F(atual, "_estado"), entrada = F(atual, "_entrada");
+                    QaCommon.Require(P(estado, "Destino") == null && F(atual, "_cursor") == null, "Um quadro de destino ja foi calculado.");
+                    r["antesClique"] = Detalhe(atual);
+                    entrada.GetType().GetMethod("HabilitarSeDisponivel", I).Invoke(entrada, null);
+                    QaCommon.Require((bool)P(F(entrada, "_entrada"), "Habilitada"), "Entrada indisponivel na QA.");
+                    MensagemPolitica(atual, 0x201, 0, xy[0], xy[1], mensagens);
+                    MensagemPolitica(atual, 0x202, 0, xy[0], xy[1], mensagens);
+                    r["pedidoAntesProcessar"] = Detalhe(atual);
+                    tipo.GetMethod("ProcessarAcao", I).Invoke(atual, null);
+                    r["depoisClique"] = Detalhe(atual);
+                    r["fixou"] = P(estado, "Fixado"); r["fixadoEsperado"] = Convert.ToBoolean(pedido["fixadoEsperado"]);
+                    QaCommon.Require((bool)r["fixou"] == (bool)r["fixadoEsperado"] && Convert.ToInt32(F(atual, "_montagens")) == 0,
+                        "Resultado do primeiro clique divergiu do esperado ou criou montagem.");
+                }
+                finally { CancelarEnsaio(atual); r["depois"] = Contagem(qa); r["encerrada"] = tipo.GetField("_atual", S).GetValue(null) == null; }
+                QaCommon.Require((bool)r["encerrada"] && QaCommon.Json.Serialize(r["antes"]) == QaCommon.Json.Serialize(r["depois"]),
+                    "Ensaio deixou sessao ou alterou inventario/rede.");
+            }
+            else if (modo == "pedidoDuploMensagens" || modo == "controlePedidoProcessado" || modo == "escDuranteMontagem")
+            {
+                // Mensagens sinteticas entregues a politica real; nao injeta entrada Windows nem altera campos do produto.
+                QaCommon.Require(atual != null && ativa, "Sem sessao ativa na planta QA.");
+                SessaoNaQa(atual);
+                object estado = F(atual, "_estado"), entrada = F(atual, "_entrada");
+                QaCommon.Require(!(bool)F(atual, "_ocupada") && !(bool)F(atual, "_invalidada") &&
+                    !(bool)F(atual, "_cancelar") && Tx(F(atual, "_pendente")) == "Nenhuma", "Sessao ocupada ou com pedido pendente.");
+                entrada.GetType().GetMethod("HabilitarSeDisponivel", I).Invoke(entrada, null);
+                QaCommon.Require((bool)P(F(entrada, "_entrada"), "Habilitada"), "Entrada indisponivel; deixe a QA em primeiro plano.");
+                var mensagens = new List<object>();
+                r["prova"] = "API: politica de mensagens e sessao reais, sem entrada fisica Windows";
+                r["mensagens"] = mensagens;
+                r["antes"] = Contagem(qa);
+                MethodInfo processar = tipo.GetMethod("ProcessarAcao", I);
+                int montagens = Convert.ToInt32(F(atual, "_montagens"));
+                if (modo == "pedidoDuploMensagens")
+                {
+                    QaCommon.Require(!(bool)P(estado, "Fixado"), "Requer destino movel.");
+                    int[] xy = Pixels(ui, pedido, 4);
+                    QaCommon.Require(xy[0] != xy[2] || xy[1] != xy[3], "Use pixels distintos nos dois pedidos.");
+                    try
+                    {
+                        QaCommon.Require((bool)tipo.GetMethod("AtualizarDestino", I).Invoke(atual, new object[] { xy[0], xy[1], false }), "Primeiro ponto sem rota.");
+                        QaCommon.Require(F(atual, "_captura") == null, "Use destino livre para o controle continuar apos montar.");
+                        MensagemPolitica(atual, 0x201, 0, xy[0], xy[1], mensagens);
+                        MensagemPolitica(atual, 0x202, 0, xy[0], xy[1], mensagens);
+                        string primeiro = QaCommon.Json.Serialize(Pt(F(atual, "_destinoPedido")));
+                        QaCommon.Require(Tx(F(atual, "_pendente")) == "FixarDestino" && F(atual, "_destinoPedido") != null, "Primeira pressao nao ficou pendente.");
+                        r["antesSegundaPressao"] = Detalhe(atual);
+                        MensagemPolitica(atual, 0x201, 0, xy[2], xy[3], mensagens);
+                        MensagemPolitica(atual, 0x202, 0, xy[2], xy[3], mensagens);
+                        r["depoisSegundaPressao"] = Detalhe(atual);
+                        QaCommon.Require(Tx(F(atual, "_pendente")) == "FixarDestino" && !(bool)P(estado, "Fixado") &&
+                            QaCommon.Json.Serialize(Pt(F(atual, "_destinoPedido"))) == primeiro, "Segunda pressao substituiu o pedido pendente.");
+                        processar.Invoke(atual, null);
+                        r["processado"] = Detalhe(atual); r["depois"] = Contagem(qa);
+                        QaCommon.Require((bool)P(estado, "Fixado") && Convert.ToInt32(F(atual, "_montagens")) == montagens &&
+                            QaCommon.Json.Serialize(r["antes"]) == QaCommon.Json.Serialize(r["depois"]), "Fixacao criou elementos ou nao fixou.");
+                        AppDomain.CurrentDomain.SetData(Chave + ".PedidoMensagens", new object[] { atual, montagens, xy, QaCommon.Json.Serialize(r["depois"]) });
+                        r["controlePendente"] = "Aguardar quadro desenhado e chamar controlePedidoProcessado; deixa destino fixado, sem montar.";
+                    }
+                    catch { CancelarEnsaio(atual); throw; }
+                }
+                else
+                {
+                    QaCommon.Require((bool)P(estado, "Fixado") && (bool)P(estado, "PodeConfirmar"), "Requer destino fixado valido.");
+                    object previa = F(atual, "_previa");
+                    previa.GetType().GetMethod("ExigirDisponivel", I).Invoke(previa, null);
+                    if (modo == "controlePedidoProcessado")
+                    {
+                        object[] prova = AppDomain.CurrentDomain.GetData(Chave + ".PedidoMensagens") as object[];
+                        QaCommon.Require(prova != null && Object.ReferenceEquals(prova[0], atual) && (int)prova[1] == montagens &&
+                            (string)prova[3] == QaCommon.Json.Serialize(r["antes"]), "Controle nao corresponde ao ensaio pendente ou o modelo mudou.");
+                        int[] xy = (int[])prova[2];
+                        try
+                        {
+                            MensagemPolitica(atual, 0x201, 0, xy[0], xy[1], mensagens);
+                            MensagemPolitica(atual, 0x202, 0, xy[0], xy[1], mensagens);
+                            r["controleEnfileirado"] = Detalhe(atual);
+                            processar.Invoke(atual, null);
+                            r["controleProcessado"] = Detalhe(atual);
+                            QaCommon.Require(Convert.ToInt32(F(atual, "_montagens")) == montagens + 1 &&
+                                !(bool)F(atual, "_descartada") && !(bool)P(estado, "Fixado"), "Controle nao criou exatamente uma montagem com continuacao.");
+                        }
+                        finally { AppDomain.CurrentDomain.SetData(Chave + ".PedidoMensagens", null); CancelarEnsaio(atual); }
+                    }
+                    else
+                    {
+                        string erroCallback = null;
+                        int chamadas = 0;
+                        EventHandler<DocumentChangedEventArgs> aoConfirmar = delegate(object sender, DocumentChangedEventArgs e) {
+                            if (!e.GetDocument().Equals(qa) || !(bool)F(atual, "_montando") || !(bool)F(atual, "_ocupada")) return;
+                            chamadas++;
+                            if (chamadas != 1) return;
+                            try
+                            {
+                                r["duranteMontagemAntesEsc"] = Detalhe(atual);
+                                r["elementosAdicionadosNoCommit"] = e.GetAddedElementIds().Select(id => id.IntegerValue).ToArray();
+                                MensagemPolitica(atual, 0x100, 27, 0, 0, mensagens);
+                                MensagemPolitica(atual, 0x101, 27, 0, 0, mensagens);
+                                r["duranteMontagemDepoisEsc"] = Detalhe(atual);
+                            }
+                            catch (Exception ex) { erroCallback = ex.GetBaseException().Message; }
+                        };
+                        app.Application.DocumentChanged += aoConfirmar;
+                        try
+                        {
+                            MethodInfo pedir = tipo.GetMethod("PedirPelaBarra", I);
+                            pedir.Invoke(atual, new object[] { Enum.Parse(pedir.GetParameters()[0].ParameterType, "Confirmar") });
+                            processar.Invoke(atual, null);
+                            r["eventosDuranteMontagem"] = chamadas; r["erroCallback"] = erroCallback;
+                            r["resultado"] = Detalhe(atual);
+                            QaCommon.Require(erroCallback == null && chamadas >= 1 && (bool)F(atual, "_cancelar") &&
+                                Convert.ToInt32(F(atual, "_montagens")) == montagens + 1 && (bool)F(atual, "_descartada"),
+                                "Esc no commit nao encerrou preservando exatamente uma montagem.");
+                        }
+                        finally { app.Application.DocumentChanged -= aoConfirmar; CancelarEnsaio(atual); }
+                    }
+                    r["depois"] = Contagem(qa); r["encerrada"] = tipo.GetField("_atual", S).GetValue(null) == null;
+                }
+            }
+            else if (modo == "regressaoCursor" || modo == "pedidoDuplo")
+            {
+                // Prova API sincrona: chama os metodos reais, sem injetar mouse nem alterar campos da sessao.
+                // Os dois modos sempre encerram sem confirmar montagem; nao comprovam entrada fisica ou pintura.
+                QaCommon.Require(atual != null && ativa, "Sem sessao ativa na planta QA.");
+                SessaoNaQa(atual);
+                object estado = F(atual, "_estado");
+                QaCommon.Require(!(bool)P(estado, "Fixado") && !(bool)F(atual, "_ocupada") &&
+                    !(bool)F(atual, "_invalidada") && !(bool)F(atual, "_cancelar") &&
+                    Tx(F(atual, "_pendente")) == "Nenhuma", "Requer sessao movel, livre e sem acao pendente.");
+                object[] pixels = QaCommon.Array(pedido["pixels"]);
+                QaCommon.Require(pixels.Length == (modo == "pedidoDuplo" ? 4 : 2), "Quantidade de coordenadas invalida.");
+                int[] xy = pixels.Select(Convert.ToInt32).ToArray();
+                var ret = ui.GetOpenUIViews().Single(v => v.ViewId.IntegerValue == ViewId).GetWindowRectangle();
+                for (int i = 0; i < xy.Length; i += 2)
+                    QaCommon.Require(xy[i] > ret.Left && xy[i] < ret.Right && xy[i + 1] > ret.Top && xy[i + 1] < ret.Bottom,
+                        "Coordenada fora da planta QA.");
+                MethodInfo atualizar = tipo.GetMethod("AtualizarDestino", I), processar = tipo.GetMethod("ProcessarAcao", I);
+                MethodInfo pedirVista = tipo.GetMethod("PedirPelaVista", I);
+                Type acaoVista = pedirVista.GetParameters()[0].ParameterType;
+                Action<string, int, int> pedirAcao = delegate(string nome, int x, int y) {
+                    pedirVista.Invoke(atual, new object[] { Enum.Parse(acaoVista, nome), x, y });
+                };
+                object antes = Contagem(qa);
+                int montagens = Convert.ToInt32(F(atual, "_montagens"));
+                r["prova"] = "API sincrona, sem entrada fisica nem confirmacao de montagem";
+                r["antes"] = antes;
+                try
+                {
+                    QaCommon.Require((bool)atualizar.Invoke(atual, new object[] { xy[0], xy[1], false }), "Primeiro ponto sem rota valida.");
+                    r["previaInicial"] = Detalhe(atual);
+                    if (modo == "regressaoCursor")
+                    {
+                        object captura = F(atual, "_captura");
+                        QaCommon.Require(captura != null && P(captura, "Recusa") == null, "Requer captura compativel inicial.");
+                        object ponta = P(captura, "Ponta");
+                        int tuboAlvo = Convert.ToInt32(P(ponta, "TuboId")), portaAlvo = Convert.ToInt32(P(ponta, "ConectorId"));
+                        QaCommon.Require(tuboAlvo == Convert.ToInt32(pedido["tuboAlvo"]), "Captura inicial nao corresponde ao alvo pedido.");
+                        double[] cursor = Pt(F(atual, "_cursor")), destino = Pt(P(ponta, "PosicaoMm"));
+                        QaCommon.Require(Math.Abs(cursor[0] - destino[0]) + Math.Abs(cursor[1] - destino[1]) > 0.1,
+                            "O pixel deve ficar perto da ponta, sem coincidir com ela.");
+                        pedirAcao("FixarPontoLivre", xy[0], xy[1]); processar.Invoke(atual, null);
+                        QaCommon.Require((bool)P(estado, "Fixado") && F(atual, "_captura") == null, "Ponto livre nao ficou fixado sem captura.");
+                        r["pontoLivre"] = Detalhe(atual);
+                        pedirAcao("AjustarDestino", 0, 0); processar.Invoke(atual, null);
+                        r["cursorInvalidado"] = F(atual, "_cursor") == null;
+                        QaCommon.Require(!(bool)P(estado, "Fixado") && (bool)r["cursorInvalidado"], "Ajustar nao invalidou o cursor.");
+                        QaCommon.Require((bool)atualizar.Invoke(atual, new object[] { xy[0], xy[1], false }), "Mesmo pixel nao recuperou a rota.");
+                        object recaptura = F(atual, "_captura");
+                        QaCommon.Require(recaptura != null && P(recaptura, "Recusa") == null, "Mesmo pixel nao recuperou captura compativel.");
+                        object novaPonta = P(recaptura, "Ponta");
+                        QaCommon.Require(Convert.ToInt32(P(novaPonta, "TuboId")) == tuboAlvo &&
+                            Convert.ToInt32(P(novaPonta, "ConectorId")) == portaAlvo, "Recaptura mudou a ponta.");
+                        r["recaptura"] = Detalhe(atual);
+                        pedirAcao("FixarDestino", xy[0], xy[1]); processar.Invoke(atual, null);
+                        QaCommon.Require((bool)P(estado, "Fixado") &&
+                            QaCommon.Json.Serialize(Pt(P(estado, "Destino"))) == QaCommon.Json.Serialize(destino), "Primeiro clique divergiu da previa capturada.");
+                        r["primeiroClique"] = Detalhe(atual);
+                    }
+                    else
+                    {
+                        QaCommon.Require(xy[0] != xy[2] || xy[1] != xy[3], "Os dois pedidos precisam de pixels diferentes.");
+                        pedirAcao("FixarDestino", xy[0], xy[1]);
+                        string primeiro = QaCommon.Json.Serialize(Pt(F(atual, "_destinoPedido")));
+                        QaCommon.Require(Tx(F(atual, "_pendente")) == "FixarDestino" && F(atual, "_destinoPedido") != null,
+                            "Primeiro pedido nao ficou pendente.");
+                        pedirAcao("FixarDestino", xy[2], xy[3]);
+                        QaCommon.Require(Tx(F(atual, "_pendente")) == "FixarDestino" &&
+                            QaCommon.Json.Serialize(Pt(F(atual, "_destinoPedido"))) == primeiro, "Segundo pedido sobrescreveu o primeiro pendente.");
+                        r["pendentePreservado"] = Detalhe(atual);
+                        processar.Invoke(atual, null);
+                        QaCommon.Require((bool)P(estado, "Fixado"), "Primeiro pedido nao fixou o destino.");
+                        r["primeiroProcessado"] = Detalhe(atual);
+                    }
+                    QaCommon.Require(Convert.ToInt32(F(atual, "_montagens")) == montagens, "O ensaio criou uma montagem inesperada.");
+                }
+                finally
+                {
+                    pedirAcao("Cancelar", 0, 0); processar.Invoke(atual, null);
+                    r["depois"] = Contagem(qa);
+                    r["encerrada"] = tipo.GetField("_atual", S).GetValue(null) == null;
+                }
+                QaCommon.Require((bool)r["encerrada"] && QaCommon.Json.Serialize(antes) == QaCommon.Json.Serialize(r["depois"]),
+                    "A sessao nao encerrou ou o inventario/rede mudou.");
+            }
             else if (modo == "fixar")
             {
                 // Fixa um destino em coordenadas de modelo pelos mesmos metodos da sessao, sem cursor. Nao e entrada real.
@@ -346,6 +569,41 @@ public static class TaskCommand
         }
         catch (Exception ex) { r["erro"] = (ex is TargetInvocationException && ex.InnerException != null ? ex.InnerException : ex).ToString(); }
         return QaCommon.Json.Serialize(r);
+    }
+
+    private static int[] Pixels(UIDocument ui, Dictionary<string, object> pedido, int quantidade)
+    {
+        int[] xy = QaCommon.Array(pedido["pixels"]).Select(Convert.ToInt32).ToArray();
+        QaCommon.Require(xy.Length == quantidade, "Quantidade de coordenadas invalida.");
+        var ret = ui.GetOpenUIViews().Single(v => v.ViewId.IntegerValue == ViewId).GetWindowRectangle();
+        for (int i = 0; i < xy.Length; i += 2)
+            QaCommon.Require(xy[i] > ret.Left && xy[i] < ret.Right && xy[i + 1] > ret.Top && xy[i + 1] < ret.Bottom, "Pixel fora da QA.");
+        return xy;
+    }
+
+    private static void MensagemPolitica(object sessao, uint mensagem, int tecla, int x, int y, List<object> registro)
+    {
+        object politica = F(F(sessao, "_entrada"), "_entrada");
+        object decisao = politica.GetType().GetMethod("Processar").Invoke(politica,
+            new object[] { mensagem, tecla, false, false, true, false, unchecked((uint)Environment.TickCount) });
+        string acao = Tx(P(decisao, "Acao"));
+        bool consumir = (bool)P(decisao, "Consumir");
+        if (consumir && acao != "Nenhuma")
+        {
+            MethodInfo pedir = sessao.GetType().GetMethod("PedirPelaVista", I);
+            pedir.Invoke(sessao, new object[] { P(decisao, "Acao"), x, y });
+        }
+        registro.Add(new { mensagem = "0x" + mensagem.ToString("X"), tecla = tecla, consumir = consumir, acao = acao,
+            pendente = Tx(F(sessao, "_pendente")), fixado = P(F(sessao, "_estado"), "Fixado"), montagens = F(sessao, "_montagens") });
+        QaCommon.Require(consumir, "Politica nao consumiu a mensagem sintetica.");
+    }
+
+    private static void CancelarEnsaio(object sessao)
+    {
+        if ((bool)F(sessao, "_descartada")) return;
+        MethodInfo pedir = sessao.GetType().GetMethod("PedirPelaVista", I);
+        pedir.Invoke(sessao, new object[] { Enum.Parse(pedir.GetParameters()[0].ParameterType, "Cancelar"), 0, 0 });
+        sessao.GetType().GetMethod("ProcessarAcao", I).Invoke(sessao, null);
     }
 
     // A sessao do plugin e unica no Revit e pode estar aberta num projeto do usuario: so age a de uma copia QA propria.
