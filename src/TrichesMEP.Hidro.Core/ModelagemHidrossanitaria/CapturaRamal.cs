@@ -24,7 +24,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
     }
 
     /// <summary>Resultado de apontar o ramal para uma ponta livre: as rotas que chegam alinhadas a ela ou o motivo
-    /// da recusa. Só valida: nunca muda DN, declividade ou cota para encaixar.</summary>
+    /// da recusa. Não muda DN nem cota. Na ponta aceita, só o último trecho de cada rota muda de declividade, para
+    /// terminar na cota dela (até meio milímetro), e o aviso diz com quanto ele chega.</summary>
     public sealed class CapturaRamal
     {
         // Meio milímetro em planta e na cota: juntos cabem no milímetro que a montagem aceita entre conectores.
@@ -112,13 +113,15 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             // Revit inclinaria o último tubo para ligar, e a curva antes dele sairia dos 45°.
             var exatas = alinhadas.Select(a => TracadoRamal.AteACota(a, alvo.Z, comprimentoMinimoMm)).Where(a => a != null).ToArray();
             if (exatas.Length == 0) return Recusar(5, semRota);
-            Ponto chegada = Chegada(exatas[0].Rota);
-            double inclinacao = ponta.Direcao.Z / horizontalDaPonta * 100;
-            if (-(chegada.X * ponta.Direcao.X + chegada.Y * ponta.Direcao.Y + chegada.Z * ponta.Direcao.Z) < CossenoMinimo)
-                return Recusar(7, $"A ponta segue a {inclinacao:0.##}% e o ramal chega a {declividadePercentual:0.##}%: a luva exige os dois tubos alinhados.");
-            // Dentro da tolerância a luva fica no eixo da ponta, e o último trecho já chega na cota dela.
-            return new CapturaRamal(ponta, exatas, null, Math.Abs(inclinacao - declividadePercentual) <= 0.05 ? null
-                : $"A ponta segue a {inclinacao:0.##}% e o ramal chega a {declividadePercentual:0.##}%: a luva acompanha a ponta e o último tubo se ajusta a ela.");
+            // Cada rota exata chega com a declividade do seu último trecho: ficam só as que a luva une.
+            var unidas = exatas.Where(a => NoEspaco(Chegada(a.Rota), ponta.Direcao) >= CossenoMinimo).ToArray();
+            Ponto chegada = Chegada((unidas.Length > 0 ? unidas : exatas)[0].Rota);
+            double inclinacao = ponta.Direcao.Z / horizontalDaPonta * 100, chegando = -chegada.Z / Modulo(chegada.X, chegada.Y) * 100;
+            if (unidas.Length == 0)
+                return Recusar(7, $"A ponta segue a {inclinacao:0.##}% e o ramal chega a {chegando:0.##}%: a luva exige os dois tubos alinhados.");
+            // Dentro da tolerância a luva fica no eixo da ponta. O último trecho termina na cota dela.
+            return new CapturaRamal(ponta, unidas, null, Math.Abs(inclinacao - chegando) <= 0.05 ? null
+                : $"A ponta segue a {inclinacao:0.##}% e o ramal chega a {chegando:0.##}%: a luva acompanha a ponta e o último tubo se ajusta a ela.");
         }
 
         // Direção unitária do último trecho, no sentido do escoamento.
@@ -128,6 +131,10 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             double x = b.X - a.X, y = b.Y - a.Y, z = b.Z - a.Z, m = Math.Sqrt(x * x + y * y + z * z);
             return new Ponto(x / m, y / m, z / m);
         }
+
+        // Cosseno, no espaço, entre a chegada e o sentido de entrada na ponta (oposto ao eixo dela).
+        private static double NoEspaco(Ponto chegada, Ponto direcaoDaPonta) =>
+            -(chegada.X * direcaoDaPonta.X + chegada.Y * direcaoDaPonta.Y + chegada.Z * direcaoDaPonta.Z);
 
         // Cosseno, em planta, entre a chegada e o sentido de entrada na ponta (oposto ao eixo dela).
         private static double EmPlanta(Ponto chegada, Ponto direcaoDaPonta) =>

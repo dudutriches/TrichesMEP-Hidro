@@ -28,7 +28,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
     internal static class MontadorRamal
     {
         private const double ToleranciaPes = 1 / Medida.MmPorPe;
-        private const double ToleranciaDeAngulo = 0.001 * Math.PI / 180;
+        // Meio centésimo de grau: o Revit ainda mostra a peça com 45,00°. A luva com comprimento leva a ponta do tubo
+        // ligado a ela para o próprio conector, e isso gira o tubo, e a curva vizinha, em milésimos de grau.
+        private const double ToleranciaDeAngulo = 0.005 * Math.PI / 180;
 
         internal static Connector EscolherOrigem(Pipe tubo, XYZ clique)
         {

@@ -106,6 +106,10 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             Assert.NotEmpty(TracadoRamal.CalcularAlternativas(origem, 1, 0, 700.3, 500.5, 100, 5, 200));
             Assert.Empty(TracadoRamal.CalcularAlternativas(origem, 1, 0, 699.4, 500.5, 100, 5, 200));
             Assert.Contains("Faltam 1 mm", TracadoRamal.MotivoSemRota(origem, 1, 0, 699.4, 500.5, 5, 200));
+            // O limite do desvio lateral também segue a virada: 141,5 mm não cabem a 5% (141,57) e cabem a 1% (141,43).
+            Assert.Empty(TracadoRamal.CalcularAlternativas(origem, 1, 0, 3000, 141.5, 100, 5, 200));
+            Assert.Contains("Desvio lateral de 141 mm", TracadoRamal.MotivoSemRota(origem, 1, 0, 3000, 141.5, 5, 200));
+            Assert.NotEmpty(TracadoRamal.CalcularAlternativas(origem, 1, 0, 3000, 141.5, 100, 1, 200));
         }
     }
 }

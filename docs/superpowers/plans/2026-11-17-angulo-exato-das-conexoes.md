@@ -15,7 +15,7 @@
 ## Global Constraints
 
 - O hook de entrada não chama a API do Revit; a sessão usa ExternalEvent; a prévia usa DirectContext3D; nenhuma transação aberta durante a navegação; conectores reobtidos por ID após commit.
-- Toda conexão criada que tem ângulo sai com o ângulo nominal da peça, a 0,001°, pelo ângulo entre os conectores. As juntas retas (luva) ficam só com a deflexão que a bolsa aceita (0,80° medido).
+- Toda conexão criada que tem ângulo sai com o ângulo nominal da peça, a 0,005°, o que o Revit ainda mostra como 45,00°, pelo ângulo entre os conectores. A geometria calculada é exata; a folga cobre o giro de milésimos de grau que a luva com comprimento dá ao tubo ligado a ela. As juntas retas (luva) ficam só com a deflexão que a bolsa aceita (0,80° medido).
 - Pacote novo `0.2.0_<data>_r51`, assembly `0.2.0.2561`. Nunca sobrescrever pacote instalado; rollback gravando `0.2.0_20261116_r49` no `current.txt` da pasta de instalação.
 - Nenhum nome de terceiro, de cliente ou de projeto no repo, na interface, no código ou nos commits; nenhum caminho pessoal.
 - Prova nativa só com cópia QA própria ativa e o PC livre. Não salvar, fechar nem alterar projetos do usuário. Esc nunca por teclado global.
@@ -136,7 +136,7 @@ git commit -m "fix(ramal): curva de 45° exatos no espaço, e não em planta"
 
 ### Task 2: Ligação a uma ponta com a curva exata (Core)
 
-Hoje a rota até uma ponta capturada termina a até 0,5 mm da cota dela, e o Revit inclina o último tubo para ligar: a curva antes dele sai de 45° (até 0,14° com 200 mm de tubo).
+Hoje a rota até uma ponta capturada termina a até 0,5 mm da cota dela, e o Revit inclina o último tubo para ligar, até 0,14° com 200 mm de tubo. A curva antes dele sai de 45° em milésimos de grau (0,0014° a 2% e 0,003° a 5%), o bastante para passar de uma conferência apertada. A primeira versão deste plano dava os 0,14° como o desvio da curva; é o do tubo.
 
 **Files:**
 - Modify: `src/TrichesMEP.Hidro.Core/ModelagemHidrossanitaria/TracadoRamal.cs`
@@ -202,7 +202,7 @@ Em `Avaliar`, a ponta aceita devolve `alinhadas.Select(a => TracadoRamal.AteACot
 - [ ] **Step 4: Rodar a suíte Core**
 
 Run: `& $dotnet test tests\TrichesMEP.Hidro.Core.Tests -c Release`
-Expected: todos aprovados (mais 4).
+Expected: todos aprovados (mais 6).
 
 - [ ] **Step 5: Commit**
 
@@ -221,10 +221,10 @@ git commit -m "fix(ramal): ligação a uma ponta mira a cota dela com a curva ex
 - Consumes: as rotas das Tasks 1 e 2.
 - Produces: o modo `{"modo":"angulos","depoisDe":ID}` do harness, que devolve em `conexoes`, para cada conexão de tubo com ID maior que `depoisDe`: `id`, `familia`, `tipo`, `dobraGraus` (180° menos o ângulo entre os eixos dos dois conectores de ponta; nulo sem exatamente dois) e `parametrosDeAngulo` (nome e valor em graus de cada parâmetro de instância cujo tipo de dado é ângulo).
 
-- [ ] **Step 1: `MontadorRamal.Conferir`.** Para cada curva (`conexoes[i]`, i ≥ 1), a dobra lida pelos conectores tem de ser 45° a 0,001°; fora disso, `InvalidOperationException` com "A curva criada ficou com {dobra:0.###}°, e não com 45°: essa peça não existe no catálogo.". A exceção reverte a montagem pelo caminho que já existe e chega ao usuário como motivo; no ensaio da curva real, deixa só o ramal reto.
+- [ ] **Step 1: `MontadorRamal.Conferir`.** Para cada curva (`conexoes[i]`, i ≥ 1), a dobra lida pelos conectores tem de ser 45° a 0,005°; fora disso, `InvalidOperationException` com "A curva criada ficou com {dobra:0.###}°, e não com 45°: essa peça não existe no catálogo.". A exceção reverte a montagem pelo caminho que já existe e chega ao usuário como motivo; no ensaio da curva real, deixa só o ramal reto.
 
 ```csharp
-private const double ToleranciaDeAngulo = 0.001 * Math.PI / 180;
+private const double ToleranciaDeAngulo = 0.005 * Math.PI / 180;
 
 // Ângulo da curva pelos conectores, que apontam para fora da peça: zero numa peça reta.
 private static double Dobra(FamilyInstance conexao)
@@ -253,7 +253,7 @@ git commit -m "fix(ramal): montagem confere o ângulo real de cada curva"
 
 ### Task 4: Documentação e pacote r51
 
-- [ ] **Step 1:** `docs/TRACADO-INTERATIVO.md`: no cabeçalho, o estado do r51; em "Evidência", a contagem que a suíte der e a frase "As curvas saem com 45° exatos no espaço: a virada em planta passa um pouco de 45° (45,009° a 2%), e a montagem reverte se a curva criada não ficar com 45°."; nos limites, que a prova nativa do ângulo está pendente até a Task 5.
+- [ ] **Step 1:** `docs/TRACADO-INTERATIVO.md`: no cabeçalho, o estado do r51; em "Evidência", a contagem que a suíte der e a frase "As curvas saem com 45° exatos no espaço: a virada em planta passa um pouco de 45° (45,009° a 2%), e a montagem reverte se a curva criada não ficar com 45°."; nos limites, que a prova nativa do ângulo está pendente até a Task 5. Trocar também as frases que a ligação exata tornou falsas: "DN, declividade e cota nunca são alterados para encaixar", "Todas chegam ao mesmo ponto, com o DN da origem e a declividade informada" e "o último tubo se ajusta em menos de 0,5 mm" (na ligação, o último trecho muda de declividade para terminar na cota da ponta).
 - [ ] **Step 2:** `tools\empacotar.ps1 -Versao 0.2.0 -RevisaoPacote 51 -RevisaoAssembly 2561 -Desenvolvimento -DotNet $dotnet`. Expected: pasta `0.2.0_<data>_r51`.
 - [ ] **Step 3:** Conferir que o Revit não tem a barra "Traçar Ramal · Interativo" aberta e instalar com `tools\instalar.ps1 -Versao 0.2.0_<data>_r51`. Expected: `current.txt` = r51 e a pasta r49 intacta.
 - [ ] **Step 4:** Commit `docs: r51 instalado, com a curva de 45° exatos ainda sem prova nativa`.
@@ -267,4 +267,6 @@ Estado e modelo conferidos por `ponte.ps1` antes e depois; ângulos lidos pelo m
 - [ ] c. r51, continuação: segundo trecho a partir da ponta final do primeiro, com desvio: curvas com 45,000.
 - [ ] d. r51, ligação a uma ponta com a cota 0,4 mm fora da declividade: curva com 45,000 e ligação conferida.
 - [ ] e. Tipo de tubo cuja curva não segue a geometria, se a cópia QA tiver um: montagem revertida com o ângulo no motivo e modelo idêntico. Sem esse tipo, registrar como não exercitado.
+- [ ] f. Tipo de tubo com luva de comprimento (o padrão do Revit), ligação a uma ponta a 45° exatos em planta, a 2% com o último tubo de 250 mm e a 5%: ler a curva. A luva leva a ponta do tubo ao conector dela e gira o tubo; se a curva passar de 45,005°, a montagem reverte, e a rota passa a mirar o conector da luva.
+- [ ] g. Origem com declividade diferente da do ramal (aviso de inclinação) e curva logo depois de um primeiro trecho no comprimento mínimo: ler a curva.
 - [ ] **Registrar:** relatório `docs/testes/tracado-angulo-r51-<data>.md`, com a separação entre entrada real e chamada pela API, resumo de recibos por `tests/nativo/gerar-evidencia.py` e a linha nova na aceitação nativa de `docs/TRACADO-INTERATIVO.md`; commit.

@@ -200,5 +200,51 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             Assert.Equal(cabe, captura.Recusa == null);
             if (!cabe) Assert.Contains("trechos mínimos", captura.Recusa);
         }
+
+        [Theory]
+        [InlineData(-0.4, false)]
+        [InlineData(0.4, true)]
+        public void LigacaoNoLimiteDoUltimoTrechoSoValeSeEleCouber(double folga, bool cabe)
+        {
+            // Último trecho um micrômetro acima do mínimo de 200 mm. Com a ponta 0,4 mm abaixo, a curva exata avança
+            // o vértice e o último trecho fica abaixo do mínimo; com a ponta acima, ele cresce.
+            double cosseno = Math.Sqrt(.5) * 1.0001 - .0001, seno = Math.Sqrt(1 - cosseno * cosseno);
+            double x = 2000 + 200.001 * cosseno, y = 200.001 * seno, comprimento = 2000 + 200.001;
+            CapturaRamal captura = Avaliar(Ponta(x, y, 1000 - comprimento * .01 + folga, cosseno, seno));
+            Assert.Equal(cabe, captura.Recusa == null);
+            if (!cabe) Assert.Contains("trechos mínimos", captura.Recusa);
+        }
+
+        [Fact]
+        public void LigacaoRetaQueDeixariaDeDescerERecusada()
+        {
+            // A 0,2% o ramal desce 0,4 mm em 200 mm: a ponta 0,45 mm acima da cota da declividade fica acima da saída.
+            CapturaRamal captura = Avaliar(Ponta(200, 0, 1000 - 200 * .002 + .45, quedaPercentual: .2), .2);
+            Assert.NotNull(captura.Recusa);
+            Assert.Empty(captura.Alternativas);
+        }
+
+        [Fact]
+        public void LigacaoSoOfereceAsRotasCujaChegadaALuvaUne()
+        {
+            // Cada rota chega com a declividade do seu último trecho. Ponta plana, de frente, a 500 mm do eixo da
+            // saída e quase meio milímetro fora da cota: perto do limite da luva (0,81°), uma rota une e a outra não.
+            Func<double, double, PontaLivreRamal> ponta = (declividade, folga) =>
+            {
+                double s = declividade / 100, cosseno = Math.Sqrt(.5) * (1 + s * s) - s * s, seno = Math.Sqrt(1 - cosseno * cosseno);
+                return Ponta(5000, 500, 1000 - (5000 - 500 * cosseno / seno + 500 / seno) * s + folga, quedaPercentual: 0);
+            };
+            Assert.Equal(new[] { "45-inicio" }, Avaliar(ponta(1.4, -0.49), 1.4).Alternativas.Select(a => a.Id));
+            Assert.Equal(new[] { "45-central" }, Avaliar(ponta(1.43, 0.49), 1.43).Alternativas.Select(a => a.Id));
+        }
+
+        [Fact]
+        public void AvisoDaLigacaoDizComQuantoOUltimoTrechoChega()
+        {
+            // Ponta em linha, a 1%, 0,4 mm abaixo da cota da declividade: o trecho de 200 mm chega a 1,2%, não a 1%.
+            CapturaRamal captura = Avaliar(Ponta(200, 0, 1000 - 200 * .01 - .4));
+            Assert.Null(captura.Recusa);
+            Assert.Contains($"o ramal chega a {1.2:0.##}%", captura.Aviso);
+        }
     }
 }
