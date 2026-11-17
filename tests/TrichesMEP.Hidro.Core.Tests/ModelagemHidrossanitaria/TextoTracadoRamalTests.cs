@@ -32,18 +32,30 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             Assert.Equal("Motivo.", TextoTracadoRamal.Cartao(Com(-500, 0), "Motivo.", 123));
         }
 
-        [Fact]
-        public void AtalhosSeguemOEstadoESoCitamATrocaQuandoHaOutraRota()
+        [Theory]
+        [InlineData(false, false, false, "Clique fixa o destino  ·  Botão direito fixa sem prender em ponta  ·  Esc encerra")]
+        [InlineData(false, true, false, "Clique fixa o destino  ·  Botão direito fixa sem prender em ponta  ·  Esc encerra")]
+        [InlineData(false, false, true, "Clique fixa o destino  ·  Botão direito fixa sem prender em ponta  ·  Espaço troca a rota (1/3)  ·  Esc encerra")]
+        [InlineData(false, true, true, "Clique fixa o destino  ·  Botão direito fixa sem prender em ponta  ·  Espaço troca a rota (1/3)  ·  Esc encerra")]
+        [InlineData(true, false, false, "Clique ou Enter cria e segue  ·  Esc encerra")]
+        [InlineData(true, true, false, "Clique ou Enter liga e encerra  ·  Esc encerra")]
+        [InlineData(true, false, true, "Clique ou Enter cria e segue  ·  Espaço troca a rota (1/3)  ·  Esc encerra")]
+        [InlineData(true, true, true, "Clique ou Enter liga e encerra  ·  Espaço troca a rota (1/3)  ·  Esc encerra")]
+        public void AtalhosCompletosSeguemFixacaoCapturaEAlternativas(bool fixado, bool liga, bool variasRotas, string esperado)
         {
-            var movel = Com(3000, 500);
-            Assert.StartsWith("Clique fixa o destino", TextoTracadoRamal.Atalhos(movel, false, false));
-            Assert.Contains("Espaço troca a rota (1/3)", TextoTracadoRamal.Atalhos(movel, false, false));
-            movel.Fixar();
-            Assert.StartsWith("Clique ou Enter cria e segue", TextoTracadoRamal.Atalhos(movel, false, false));
-            Assert.StartsWith("Clique ou Enter liga e encerra", TextoTracadoRamal.Atalhos(movel, false, true));
-            Assert.DoesNotContain("fixa", TextoTracadoRamal.Atalhos(movel, false, false));
-            Assert.DoesNotContain("Espaço", TextoTracadoRamal.Atalhos(Com(3000, 0), false, false));
-            Assert.Equal("Montando o ramal…", TextoTracadoRamal.Atalhos(movel, true, false));
+            var estado = Com(3000, variasRotas ? 500 : 0);
+            if (fixado) Assert.True(estado.Fixar());
+            Assert.Equal(esperado, TextoTracadoRamal.Atalhos(estado, false, liga));
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void MontagemOcultaAtalhosComESemPontaCapturada(bool liga)
+        {
+            var estado = Com(3000, 500);
+            Assert.True(estado.Fixar());
+            Assert.Equal("Montando o ramal…", TextoTracadoRamal.Atalhos(estado, true, liga));
         }
 
         [Theory]

@@ -78,6 +78,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 sessao._cartao = new DicaTracadoRamal(app.MainWindowHandle);
                 sessao._faixa = new DicaTracadoRamal(app.MainWindowHandle);
                 sessao.AtualizarBarra(); sessao._barra.Show(); sessao._barra.Posicionar(area);
+                // O primeiro clique pode chegar antes do primeiro quadro: preparar a projeção antes de habilitar a entrada.
+                sessao._camera = sessao.CapturarCamera();
                 sessao._entrada = new EntradaViewportRamal(app.MainWindowHandle, sessao._barra.Handle,
                     area, sessao.PedirPelaVista);
                 sessao._inscrita = true;
@@ -176,6 +178,11 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             PedirPelaVista(acao, 0, 0);
             try
             {
+                // O Click da barra vem após a soltura, que suspendeu a entrada por estar fora da vista.
+                // Receber Esc já enquanto a confirmação espera a API, sem capturar o clique da barra.
+                if (acao == AcaoTracadoRamal.Confirmar && _pendente == AcaoTracadoRamal.Confirmar &&
+                    !_descartada && !_invalidada && !_cancelar)
+                    _entrada.HabilitarSeDisponivel();
                 var pedido = _evento.Raise();
                 if (pedido != ExternalEventRequest.Accepted && pedido != ExternalEventRequest.Pending)
                     Invalidar("O Revit não recebeu a ação. Encerre e abra o traçado novamente.");
@@ -370,7 +377,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 }
                 else if (acao == AcaoTracadoRamal.AjustarDestino)
                 {
-                    _estado.Ajustar(); _erro = null; _pulso.Start();
+                    // O clique pode ter mudado o destino ou desligado a captura sem atualizar o cursor do último frame.
+                    // Recalcular também ao voltar ao mesmo pixel, para a prévia coincidir com o próximo clique.
+                    _estado.Ajustar(); _cursor = null; _erro = null; _pulso.Start();
                 }
                 else if (acao == AcaoTracadoRamal.Confirmar && _estado.PodeConfirmar)
                 {
@@ -392,7 +401,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     if (resultado.Conectado) { _despedida = _resultado; Dispose(); return; }
                     // IDs retornados após a montagem; não reusar Connector anterior à regeneração/commit.
                     DefinirOrigem(resultado.TuboFinalId, resultado.ConectorFinalId);
-                    _estado.ReiniciarDestino(); _captura = null; _previa.Ocultar(); _erro = null; _camera = null; _pulso.Start();
+                    _estado.ReiniciarDestino(); _captura = null; _previa.Ocultar(); _erro = null; _camera = CapturarCamera(); _pulso.Start();
                 }
             }
             catch (Exception ex)

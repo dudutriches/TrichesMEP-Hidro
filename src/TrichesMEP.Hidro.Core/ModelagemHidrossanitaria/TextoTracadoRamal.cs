@@ -22,7 +22,9 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         }
 
         /// <summary>Só anuncia o que a entrada faz em cada estado (ver EntradaTracadoRamal.Processar e
-        /// EstadoTracadoRamal.Interpretar). <paramref name="liga"/>: o destino fixado está preso a uma ponta capturada.</summary>
+        /// EstadoTracadoRamal.Interpretar).</summary>
+        /// <param name="liga">Há uma ponta livre capturada no destino atual, móvel ou fixado.
+        /// Só muda a ação anunciada com o destino fixado; durante a montagem, prevalece o aviso de ocupação.</param>
         public static string Atalhos(EstadoTracadoRamal estado, bool ocupada, bool liga)
         {
             if (ocupada) return "Montando o ramal…";
