@@ -84,17 +84,28 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         public void SemRotaOMotivoTrazAMedida(double x, double y, string trecho)
         {
             Assert.Empty(TracadoRamal.CalcularAlternativas(new Ponto(0, 0, 1000), 1, 0, x, y, 100, 1, 200));
-            Assert.Contains(trecho, TracadoRamal.MotivoSemRota(new Ponto(0, 0, 1000), 1, 0, x, y, 200));
+            Assert.Contains(trecho, TracadoRamal.MotivoSemRota(new Ponto(0, 0, 1000), 1, 0, x, y, 1, 200));
         }
 
         [Fact]
         public void SessaoSoComRamalRetoNaoCitaODesvioQueNaoOferece()
         {
             // Ensaio da curva reprovado: no eixo da saída o motivo é o da reta, com a medida; fora dele não há motivo próprio.
-            Assert.Contains("atrás", TracadoRamal.MotivoSemRota(new Ponto(0, 0, 1000), 1, 0, -500, 0, 200, true));
-            Assert.Contains("150 mm", TracadoRamal.MotivoSemRota(new Ponto(0, 0, 1000), 1, 0, 150, 0, 200, true));
-            Assert.Null(TracadoRamal.MotivoSemRota(new Ponto(0, 0, 1000), 1, 0, 3000, 100, 200, true));
-            Assert.Null(TracadoRamal.MotivoSemRota(new Ponto(0, 0, 1000), 1, 0, 600, 500, 200, true));
+            Assert.Contains("atrás", TracadoRamal.MotivoSemRota(new Ponto(0, 0, 1000), 1, 0, -500, 0, 1, 200, true));
+            Assert.Contains("150 mm", TracadoRamal.MotivoSemRota(new Ponto(0, 0, 1000), 1, 0, 150, 0, 1, 200, true));
+            Assert.Null(TracadoRamal.MotivoSemRota(new Ponto(0, 0, 1000), 1, 0, 3000, 100, 1, 200, true));
+            Assert.Null(TracadoRamal.MotivoSemRota(new Ponto(0, 0, 1000), 1, 0, 600, 500, 1, 200, true));
+        }
+
+        [Fact]
+        public void MotivoSemRotaSegueAViradaDaDeclividade()
+        {
+            // A 5% a virada em planta é de 45,059°: o destino que não cabe a 1% cabe a 5%, e o motivo acompanha.
+            var origem = new Ponto(0, 0, 1000);
+            Assert.Empty(TracadoRamal.CalcularAlternativas(origem, 1, 0, 700.3, 500.5, 100, 1, 200));
+            Assert.NotEmpty(TracadoRamal.CalcularAlternativas(origem, 1, 0, 700.3, 500.5, 100, 5, 200));
+            Assert.Empty(TracadoRamal.CalcularAlternativas(origem, 1, 0, 699.4, 500.5, 100, 5, 200));
+            Assert.Contains("Faltam 1 mm", TracadoRamal.MotivoSemRota(origem, 1, 0, 699.4, 500.5, 5, 200));
         }
     }
 }

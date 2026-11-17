@@ -141,7 +141,7 @@ public static class TaskCommand
             if (numero == 10)
             {
                 r["recusa"] = Chamar(tracado.GetMethod("MotivoSemRota", S), null,
-                    new object[] { ponto, eixo.X, eixo.Y, Convert.ToDouble(destino[0]), Convert.ToDouble(destino[1]), minimo, false });
+                    new object[] { ponto, eixo.X, eixo.Y, Convert.ToDouble(destino[0]), Convert.ToDouble(destino[1]), declividade, minimo, false });
                 r["alternativas"] = alternativas.Length;
                 return alternativas.Length == 0 && r["recusa"] != null && QaCommon.Text(r["recusa"]).Contains("mínimo");
             }

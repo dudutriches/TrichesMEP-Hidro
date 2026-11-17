@@ -64,8 +64,10 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 return alternativas.AsReadOnly();
             }
             alternativas.Add(new AlternativaRamal("45-final", "Desvio a 45° no final", final));
-            double reto = avanco - desvio;
-            if (reto < 2 * comprimentoMinimoMm) return alternativas.AsReadOnly();
+            Virada(declividadePercentual / 100, out _, out double tangente);
+            double reto = avanco - desvio / tangente;
+            // A mesma folga de AdicionarAlternativa: no limite, o reto já não é um número inteiro.
+            if (reto + 1e-8 * Math.Max(1, comprimentoMinimoMm) < 2 * comprimentoMinimoMm) return alternativas.AsReadOnly();
 
             AdicionarAlternativa(alternativas, "45-inicio", "Desvio a 45° no início", final,
                 eixoX, eixoY, comprimentoMinimoMm, comprimentoMinimoMm);
@@ -94,7 +96,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         /// Com <paramref name="soReto"/> (sessão que só oferece o ramal reto), devolve nulo fora do eixo da saída:
         /// ali só um desvio a 45° chegaria e o motivo é de quem o retirou.</summary>
         public static string MotivoSemRota(Ponto origemMm, double direcaoX, double direcaoY, double destinoXmm, double destinoYmm,
-            double comprimentoMinimoMm, bool soReto = false)
+            double declividadePercentual, double comprimentoMinimoMm, bool soReto = false)
         {
             double modulo = Math.Sqrt(direcaoX * direcaoX + direcaoY * direcaoY);
             double dx = destinoXmm - origemMm.X, dy = destinoYmm - origemMm.Y;
@@ -103,10 +105,11 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             // Medidas arredondadas para o lado que não contradiz o limite ao lado delas (199,7 não vira "200 de 200").
             if (desvio <= 25) return $"Trecho reto de {Math.Floor(avanco):0} mm: o mínimo é {comprimentoMinimoMm:0} mm.";
             if (soReto) return null;
-            double diagonal = comprimentoMinimoMm / Math.Sqrt(2), limite = Math.Ceiling(diagonal);
+            Virada(declividadePercentual / 100, out double seno, out double tangente);
+            double diagonal = comprimentoMinimoMm * seno, limite = Math.Ceiling(diagonal);
             if (desvio < diagonal)
                 return $"Desvio lateral de {Math.Min(Math.Ceiling(desvio), limite - 1):0} mm: até 25 mm o ramal sai reto e a partir de {limite:0} mm cabe o desvio a 45°.";
-            return $"Faltam {Math.Ceiling(comprimentoMinimoMm - (avanco - desvio)):0} mm de avanço: o trecho reto antes do desvio a 45° tem no mínimo {comprimentoMinimoMm:0} mm.";
+            return $"Faltam {Math.Ceiling(comprimentoMinimoMm - (avanco - desvio / tangente)):0} mm de avanço: o trecho reto antes do desvio a 45° tem no mínimo {comprimentoMinimoMm:0} mm.";
         }
 
         private static void AdicionarAlternativa(List<AlternativaRamal> alternativas, string id, string nome,
@@ -143,7 +146,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 referencia.DeclividadePercentual, referencia.ComprimentoHorizontalMm, referencia.QuedaMm)));
         }
 
-        /// <summary>Avança pela direção de saída e, quando preciso, vira 45° em planta para chegar ao destino.
+        /// <summary>Avança pela direção de saída e, quando preciso, vira para chegar ao destino, com 45° exatos entre
+        /// os dois trechos no espaço (em planta, um pouco mais: ver Virada).
         /// A cota parte da origem e desce na declividade informada sobre a distância horizontal.</summary>
         public static bool TentarCalcular(Ponto origemMm, double direcaoX, double direcaoY,
             double destinoXmm, double destinoYmm, double diametroMm, double declividadePercentual,
@@ -177,8 +181,10 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             double avanco = deltaX * eixoX + deltaY * eixoY;
             double desvio = Math.Abs(deltaY * eixoX - deltaX * eixoY);
             bool emLinha = desvio <= Medida.Epsilon;
-            double trechoReto = emLinha ? avanco : avanco - desvio;
-            double diagonal = emLinha ? 0 : desvio * Math.Sqrt(2);
+            double declividade = declividadePercentual / 100;
+            Virada(declividade, out double seno, out double tangente);
+            double trechoReto = emLinha ? avanco : avanco - desvio / tangente;
+            double diagonal = emLinha ? 0 : desvio / seno;
             if (!Finito(trechoReto) || !Finito(diagonal) || trechoReto < comprimentoMinimoMm ||
                 (!emLinha && diagonal < comprimentoMinimoMm))
             {
@@ -186,7 +192,6 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 return false;
             }
 
-            double declividade = declividadePercentual / 100;
             double comprimentoHorizontal = trechoReto + diagonal;
             double queda = comprimentoHorizontal * declividade;
             var fimDoReto = new Ponto(origemMm.X + trechoReto * eixoX, origemMm.Y + trechoReto * eixoY,
@@ -205,6 +210,15 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             rota = new RotaRamal(pontos, diametroMm, declividadePercentual, comprimentoHorizontal, queda);
             motivo = string.Empty;
             return true;
+        }
+
+        /// <summary>Virada em planta que dá 45° exatos no espaço entre dois trechos na mesma declividade.
+        /// Virar 45° em planta daria menos: 44,991° a 2%, e uma curva assim não existe no catálogo.</summary>
+        private static void Virada(double declividade, out double seno, out double tangente)
+        {
+            double cosseno = Math.Sqrt(0.5) * (1 + declividade * declividade) - declividade * declividade;
+            seno = Math.Sqrt(1 - cosseno * cosseno);
+            tangente = seno / cosseno;
         }
 
         private static bool Finito(double valor) => !double.IsNaN(valor) && !double.IsInfinity(valor);

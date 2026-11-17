@@ -258,7 +258,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 Ponto destino = _estado.Destino ?? EmMm(_origem);
                 // Ensaio reprovado: atrás da saída ou com a reta curta vale o motivo com a medida; fora do eixo, o do ensaio.
                 _erro = _captura?.Recusa ?? TracadoRamal.MotivoSemRota(EmMm(_origem), _eixo.X, _eixo.Y, destino.X, destino.Y,
-                    _minimoMm, _avisoEnsaio != null) ?? _avisoEnsaio + " Só o ramal reto fica disponível.";
+                    _declividade, _minimoMm, _avisoEnsaio != null) ?? _avisoEnsaio + " Só o ramal reto fica disponível.";
             }
             else
             {

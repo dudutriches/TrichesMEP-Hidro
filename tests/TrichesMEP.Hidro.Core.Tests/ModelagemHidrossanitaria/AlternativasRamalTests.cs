@@ -19,7 +19,8 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             double y = Origem.Y + .8 * 1400 + .6 * 400 * lado;
             var alternativas = TracadoRamal.CalcularAlternativas(Origem, 3, 4, x, y, 75, 2, 100);
             Assert.Equal(new[] { "45-final", "45-inicio", "45-central" }, alternativas.Select(a => a.Id));
-            double comprimento = 1000 + 400 * Math.Sqrt(2);
+            double cosseno = Math.Sqrt(.5) * 1.0004 - .0004, seno = Math.Sqrt(1 - cosseno * cosseno);
+            double comprimento = 1400 - 400 * cosseno / seno + 400 / seno;
             foreach (var alternativa in alternativas)
             {
                 Assert.False(string.IsNullOrWhiteSpace(alternativa.Nome));
@@ -41,7 +42,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
                     Assert.Equal(horizontal * .02, a.Z - b.Z, 8);
                     double avanco = dx * .6 + dy * .8, desvio = Math.Abs(dy * .6 - dx * .8);
                     Assert.True(avanco > 0);
-                    Assert.True(desvio < 1e-8 || Math.Abs(avanco - desvio) < 1e-8);
+                    Assert.True(desvio < 1e-8 || Math.Abs(desvio / avanco - seno / cosseno) < 1e-9);
                 }
             }
             Assert.Equal(3, alternativas[0].Rota.PontosMm.Count);
@@ -54,7 +55,8 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         {
             var alternativas = TracadoRamal.CalcularAlternativas(Origem, 1, 0, 1500, 600, 75, 2, 100);
             Assert.Equal(200, alternativas.Single(a => a.Id == "45-inicio").Rota.PontosMm[1].X, 8);
-            Assert.Equal(600, alternativas.Single(a => a.Id == "45-central").Rota.PontosMm[1].X, 8);
+            double cosseno = Math.Sqrt(.5) * 1.0004 - .0004, seno = Math.Sqrt(1 - cosseno * cosseno);
+            Assert.Equal(100 + (1400 - 400 * cosseno / seno) / 2, alternativas.Single(a => a.Id == "45-central").Rota.PontosMm[1].X, 8);
             Assert.True(TracadoRamal.TentarCalcular(Origem, 1, 0, 1500, 600, 75, 2, 100, out var legado, out _));
             Assert.Equal(legado.PontosMm.ToArray(), alternativas[0].Rota.PontosMm.ToArray());
         }
@@ -75,7 +77,9 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         [Fact]
         public void RetiraDuplicataCentralQuandoOsDoisRetosSaoMinimos()
         {
-            var alternativas = TracadoRamal.CalcularAlternativas(Origem, 1, 0, 700, 600, 75, 2, 100);
+            // Destino em que os dois trechos retos ficam no mínimo: a virada em planta não é de 45° exatos.
+            double cosseno = Math.Sqrt(.5) * 1.0004 - .0004, seno = Math.Sqrt(1 - cosseno * cosseno);
+            var alternativas = TracadoRamal.CalcularAlternativas(Origem, 1, 0, 100 + 200 + 400 * cosseno / seno, 600, 75, 2, 100);
             Assert.Equal(new[] { "45-final", "45-inicio" }, alternativas.Select(a => a.Id));
         }
 
@@ -105,6 +109,38 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         {
             Assert.Empty(TracadoRamal.CalcularAlternativas(Origem, 0, 0, 1300, 200, 75, 1, 100));
             Assert.Empty(TracadoRamal.CalcularAlternativas(Origem, double.NaN, 1, 1300, 200, 75, 1, 100));
+        }
+
+        [Theory]
+        [InlineData(1, 0)]
+        [InlineData(2, 0)]
+        [InlineData(5, 0)]
+        [InlineData(2, 1e6)]
+        public void CadaCurvaTemQuarentaECincoGrausNoEspaco(double declividade, double longe)
+        {
+            // Uma curva de 45° que não fica com 45° entre os dois tubos inclinados não existe no catálogo.
+            var origem = new Ponto(Origem.X + longe, Origem.Y - longe, Origem.Z);
+            var alternativas = TracadoRamal.CalcularAlternativas(origem, 3, 4,
+                origem.X + .6 * 1400 - .8 * 400, origem.Y + .8 * 1400 + .6 * 400, 75, declividade, 100);
+            Assert.Equal(new[] { "45-final", "45-inicio", "45-central" }, alternativas.Select(a => a.Id));
+            foreach (var alternativa in alternativas)
+            {
+                var p = alternativa.Rota.PontosMm;
+                for (int i = 2; i < p.Count; i++) Assert.Equal(45, AnguloGraus(p[i - 2], p[i - 1], p[i]), 6);
+                for (int i = 1; i < p.Count; i++)
+                    Assert.Equal(Horizontal(p[i - 1], p[i]) * declividade / 100, p[i - 1].Z - p[i].Z, 6);
+            }
+        }
+
+        internal static double Horizontal(Ponto a, Ponto b) =>
+            Math.Sqrt((b.X - a.X) * (b.X - a.X) + (b.Y - a.Y) * (b.Y - a.Y));
+
+        // Ângulo, em graus, entre o trecho de a até b e o trecho de b até c.
+        internal static double AnguloGraus(Ponto a, Ponto b, Ponto c)
+        {
+            double ux = b.X - a.X, uy = b.Y - a.Y, uz = b.Z - a.Z, vx = c.X - b.X, vy = c.Y - b.Y, vz = c.Z - b.Z;
+            return Math.Acos((ux * vx + uy * vy + uz * vz)
+                / Math.Sqrt((ux * ux + uy * uy + uz * uz) * (vx * vx + vy * vy + vz * vz))) * 180 / Math.PI;
         }
     }
 }

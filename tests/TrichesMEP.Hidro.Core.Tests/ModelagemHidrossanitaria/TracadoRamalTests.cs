@@ -32,13 +32,15 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             double x = 100 + 0.6 * 1400 - 0.8 * 400 * lado;
             double y = 200 + 0.8 * 1400 + 0.6 * 400 * lado;
             RotaRamal rota = Calcular(3, 4, x, y, 50, 1.75);
-            double diagonal = 400 * Math.Sqrt(2);
+            // A virada em planta passa um pouco de 45°, para a curva ter 45° exatos entre os dois trechos inclinados.
+            double s = 0.0175, cosseno = Math.Sqrt(.5) * (1 + s * s) - s * s, seno = Math.Sqrt(1 - cosseno * cosseno);
+            double reto = 1400 - 400 * cosseno / seno, diagonal = 400 / seno;
 
             Assert.Equal(3, rota.PontosMm.Count);
-            AssertPonto(rota.PontosMm[1], 700, 1000, 3500 - 1000 * 0.0175);
-            AssertPonto(rota.PontosMm[2], x, y, 3500 - (1000 + diagonal) * 0.0175);
-            Assert.Equal(1000 + diagonal, rota.ComprimentoHorizontalMm, 8);
-            Assert.Equal((1000 + diagonal) * 0.0175, rota.QuedaMm, 8);
+            AssertPonto(rota.PontosMm[1], 100 + .6 * reto, 200 + .8 * reto, 3500 - reto * s);
+            AssertPonto(rota.PontosMm[2], x, y, 3500 - (reto + diagonal) * s);
+            Assert.Equal(reto + diagonal, rota.ComprimentoHorizontalMm, 8);
+            Assert.Equal((reto + diagonal) * s, rota.QuedaMm, 8);
         }
 
         [Fact]
