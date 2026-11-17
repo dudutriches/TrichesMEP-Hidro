@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using TrichesMEP.Hidro.Core.Geometria;
 
 namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
@@ -90,6 +91,42 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             double cosseno = (horizontal - eixoZ * queda)
                 / (Math.Sqrt(horizontal * horizontal + eixoZ * eixoZ) * Math.Sqrt(1 + queda * queda));
             return cosseno >= CossenoDeAlinhamento;
+        }
+
+        /// <summary>A mesma alternativa com o último ponto na cota dada e a última curva com 45° exatos. Só o último
+        /// trecho muda de declividade, e o vértice dele anda para a curva não sair do ângulo. Nulo quando um
+        /// trecho fica abaixo do mínimo ou sem queda.</summary>
+        public static AlternativaRamal AteACota(AlternativaRamal alternativa, double cotaDestinoMm, double comprimentoMinimoMm)
+        {
+            RotaRamal rota = alternativa.Rota;
+            Ponto[] pontos = rota.PontosMm.ToArray();
+            int n = pontos.Length;
+            double folga = 1e-8 * Math.Max(1, comprimentoMinimoMm);
+            if (n > 2)
+            {
+                // Trecho de q até o vértice, na declividade s, e do vértice até o destino. Com A o avanço do destino
+                // ao longo do trecho, D o afastamento lateral e e = q.Z - cota - A*s, o ângulo entre os dois é de
+                // 45° quando o último trecho avança u = (-s*e + raiz((1 + s²)*D² + e²)) / (1 + s²).
+                Ponto q = pontos[n - 3], v = pontos[n - 2], fim = pontos[n - 1];
+                double ax = v.X - q.X, ay = v.Y - q.Y, modulo = Math.Sqrt(ax * ax + ay * ay);
+                ax /= modulo; ay /= modulo;
+                double dx = fim.X - q.X, dy = fim.Y - q.Y, s = rota.DeclividadePercentual / 100;
+                double avanco = dx * ax + dy * ay, desvio = dy * ax - dx * ay, e = q.Z - cotaDestinoMm - avanco * s;
+                double reto = avanco - (-s * e + Math.Sqrt((1 + s * s) * desvio * desvio + e * e)) / (1 + s * s);
+                if (!Finito(reto)) return null;
+                pontos[n - 2] = new Ponto(q.X + reto * ax, q.Y + reto * ay, q.Z - reto * s);
+            }
+            pontos[n - 1] = new Ponto(pontos[n - 1].X, pontos[n - 1].Y, cotaDestinoMm);
+            double horizontalTotal = 0;
+            for (int i = 1; i < n; i++)
+            {
+                double hx = pontos[i].X - pontos[i - 1].X, hy = pontos[i].Y - pontos[i - 1].Y;
+                double horizontal = Math.Sqrt(hx * hx + hy * hy);
+                if (!Finito(horizontal) || horizontal + folga < comprimentoMinimoMm || !(pontos[i].Z < pontos[i - 1].Z)) return null;
+                horizontalTotal += horizontal;
+            }
+            return new AlternativaRamal(alternativa.Id, alternativa.Nome, new RotaRamal(pontos, rota.DiametroMm,
+                rota.DeclividadePercentual, horizontalTotal, pontos[0].Z - cotaDestinoMm));
         }
 
         /// <summary>Por que nenhuma rota cabe até o destino, com a medida e a saída. Mesmos limites de TentarCalcular.

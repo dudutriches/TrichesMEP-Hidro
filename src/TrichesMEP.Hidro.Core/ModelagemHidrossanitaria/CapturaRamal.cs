@@ -108,12 +108,16 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     " A declividade e a cota não são alteradas.");
             }
 
-            Ponto chegada = Chegada(alinhadas[0].Rota);
+            // A rota livre termina a até meio milímetro da cota da ponta. A da ligação mira a cota real: sem isso o
+            // Revit inclinaria o último tubo para ligar, e a curva antes dele sairia dos 45°.
+            var exatas = alinhadas.Select(a => TracadoRamal.AteACota(a, alvo.Z, comprimentoMinimoMm)).Where(a => a != null).ToArray();
+            if (exatas.Length == 0) return Recusar(5, semRota);
+            Ponto chegada = Chegada(exatas[0].Rota);
             double inclinacao = ponta.Direcao.Z / horizontalDaPonta * 100;
             if (-(chegada.X * ponta.Direcao.X + chegada.Y * ponta.Direcao.Y + chegada.Z * ponta.Direcao.Z) < CossenoMinimo)
                 return Recusar(7, $"A ponta segue a {inclinacao:0.##}% e o ramal chega a {declividadePercentual:0.##}%: a luva exige os dois tubos alinhados.");
-            // Dentro da tolerância a luva fica no eixo da ponta e o último tubo se inclina até ela (menos de 0,5 mm).
-            return new CapturaRamal(ponta, alinhadas, null, Math.Abs(inclinacao - declividadePercentual) <= 0.05 ? null
+            // Dentro da tolerância a luva fica no eixo da ponta, e o último trecho já chega na cota dela.
+            return new CapturaRamal(ponta, exatas, null, Math.Abs(inclinacao - declividadePercentual) <= 0.05 ? null
                 : $"A ponta segue a {inclinacao:0.##}% e o ramal chega a {declividadePercentual:0.##}%: a luva acompanha a ponta e o último tubo se ajusta a ela.");
         }
 

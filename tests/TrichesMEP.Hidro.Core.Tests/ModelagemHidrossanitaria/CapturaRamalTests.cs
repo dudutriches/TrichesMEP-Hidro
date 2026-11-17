@@ -153,5 +153,52 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             // Até meio milímetro conta como alinhada.
             Assert.Null(Avaliar(Ponta(2000, 0.4, 980)).Recusa);
         }
+
+        [Theory]
+        [InlineData(0.4, false)]
+        [InlineData(-0.4, false)]
+        [InlineData(0.4, true)]
+        [InlineData(-0.4, true)]
+        public void LigacaoMiraACotaDaPontaComACurvaExata(double folga, bool deFrente)
+        {
+            // Cota da ponta a 0,4 mm da que a declividade daria. A 45° da saída chega a rota de uma curva;
+            // de frente para a saída, as de duas curvas. Sem mirar a cota, o Revit inclinaria o último tubo
+            // para ligar, e a curva antes dele sairia dos 45°.
+            double cosseno = Math.Sqrt(.5) * 1.0001 - .0001, seno = Math.Sqrt(1 - cosseno * cosseno);
+            double comprimento = 3000 - 500 * cosseno / seno + 500 / seno;
+            double cota = 1000 - comprimento * .01 + folga;
+            var ponta = deFrente ? Ponta(3000, 500, cota) : Ponta(3000, 500, cota, cosseno, seno);
+            CapturaRamal captura = Avaliar(ponta);
+            Assert.Null(captura.Recusa);
+            Assert.Equal(deFrente ? new[] { 4, 4 } : new[] { 3 }, captura.Alternativas.Select(a => a.Rota.PontosMm.Count));
+            foreach (var alternativa in captura.Alternativas)
+            {
+                var p = alternativa.Rota.PontosMm;
+                Assert.Equal(ponta.PosicaoMm.X, p.Last().X, 9);
+                Assert.Equal(ponta.PosicaoMm.Y, p.Last().Y, 9);
+                Assert.Equal(ponta.PosicaoMm.Z, p.Last().Z, 9);
+                for (int i = 2; i < p.Count; i++)
+                    Assert.Equal(45, AlternativasRamalTests.AnguloGraus(p[i - 2], p[i - 1], p[i]), 6);
+                for (int i = 1; i < p.Count - 1; i++)
+                    Assert.Equal(AlternativasRamalTests.Horizontal(p[i - 1], p[i]) * .01, p[i - 1].Z - p[i].Z, 6);
+                double ultimo = AlternativasRamalTests.Horizontal(p[p.Count - 2], p.Last());
+                Assert.InRange(p[p.Count - 2].Z - p.Last().Z - ultimo * .01, -.5, .5);
+                Assert.Equal(1000 - ponta.PosicaoMm.Z, alternativa.Rota.QuedaMm, 9);
+            }
+        }
+
+        [Theory]
+        [InlineData(0.4, false)]
+        [InlineData(-0.4, true)]
+        public void LigacaoNoLimiteDoTrechoRetoSoValeSeACurvaExataCouber(double folga, bool cabe)
+        {
+            // Trecho reto um micrômetro acima do mínimo de 200 mm. Com a ponta 0,4 mm acima, a curva exata recua
+            // o vértice dois micrômetros e o reto fica abaixo do mínimo; com a ponta abaixo, ele cresce.
+            double cosseno = Math.Sqrt(.5) * 1.0001 - .0001, seno = Math.Sqrt(1 - cosseno * cosseno);
+            double x = 200.001 + 500 * cosseno / seno, comprimento = 200.001 + 500 / seno;
+            CapturaRamal captura = Avaliar(Ponta(x, 500, 1000 - comprimento * .01 + folga, cosseno, seno));
+            Assert.Equal(cabe, captura.Recusa == null);
+            if (!cabe) Assert.Contains("trechos mínimos", captura.Recusa);
+        }
     }
 }
