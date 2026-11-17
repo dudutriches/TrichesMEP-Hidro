@@ -6,6 +6,8 @@ Correção de 15/11/2026 incluída na R39: **Ajustar destino** invalida o cursor
 
 Pacotes seguintes, todos de 16/11/2026: o r40 corrige o primeiro clique depois de arrastar a barra ([R40](testes/tracado-robustez-r40-20261116.md)); o r41 corrige o Esc logo depois do Confirmar da barra ([R41](testes/tracado-esgoto-a-ui-r41-20261116.md)). Uma [bancada na cópia do esgoto-a](testes/bancada-esgoto-a-20261116.md) recebeu dez ensaios pela API no r40. Do r42 ao r49 mudaram só os Estudos Preliminares e os ícones da faixa ([Estudos R49](testes/estudos-arquitetura-populacao-20261116.md)). O instalado em 17/11/2026 é o r49, assembly `0.2.0.2559`.
 
+Em 17/11/2026 o branch passou a criar cada curva com 45° exatos entre os dois tubos, e não 45° em planta, e a montagem passou a conferir esse ângulo (seções "Rotas e precisão" e "Captura de ponta livre"). Essa mudança entra no pacote r51 e ainda não tem prova nativa.
+
 ## Uso
 
 1. Abra uma planta de piso e clique em **TrichesMEP Hidro > Traçar Ramal**.
@@ -24,7 +26,7 @@ Com o cursor na planta, Espaço, Enter e Esc pertencem à sessão, com o destino
 
 ## Rotas e precisão
 
-Quando alinhado até 25 mm do eixo, o destino é projetado sobre a reta. Fora dessa faixa, as opções são desvio a 45° no final, no início ou central. Todas chegam ao mesmo ponto, com o DN da origem e a declividade informada. Quando nenhuma rota cabe, o cartão e a barra dizem o motivo com a medida: destino atrás da saída, trecho reto curto, desvio lateral pequeno demais para a diagonal ou falta de avanço antes do desvio.
+Quando alinhado até 25 mm do eixo, o destino é projetado sobre a reta. Fora dessa faixa, as opções são desvio a 45° no final, no início ou central. Todas chegam ao mesmo ponto, com o DN da origem e a declividade informada. Cada curva fica com 45° exatos entre os dois tubos: como eles são inclinados, a virada em planta passa um pouco de 45° (45,009° a 2% e 45,059° a 5%). Uma curva de 45° com outro ângulo não existe no catálogo. Quando nenhuma rota cabe, o cartão e a barra dizem o motivo com a medida: destino atrás da saída, trecho reto curto, desvio lateral pequeno demais para a diagonal ou falta de avanço antes do desvio.
 
 A posição do cursor fica congelada em coordenadas do modelo ao clicar. Se pan, zoom, rotação ou tamanho da vista mudarem entre a prévia e o processamento do clique, a fixação é recusada para evitar um destino diferente do indicado, e a prévia é reavaliada no enquadramento novo. O alcance da captura é medido em pixels: quando o zoom muda com o cursor parado, a prévia refaz a captura na hora, de modo que o clique sempre fixa o que a tela mostra.
 
@@ -32,7 +34,7 @@ A curva da prévia é lida de uma montagem de ensaio feita e revertida ao abrir 
 
 ## Captura de ponta livre
 
-A captura é só visual: escolhe a ponta livre mais próxima do cursor (12 px lógicos ou um diâmetro, o que for maior) entre os tubos retos visíveis na planta e valida, nesta ordem, sistema, DN, posição, direção, cota e inclinação. Incompatibilidade vira recusa com o motivo; DN, declividade e cota nunca são alterados para encaixar. Se a ponta mais próxima é recusada e há outra na mesma posição em planta que serve (um tubo vertical solto sobre a ponta de um coletor, tubos empilhados), vale a que serve; se nenhuma serve, aparece a recusa da que chegou mais longe na validação.
+A captura é só visual: escolhe a ponta livre mais próxima do cursor (12 px lógicos ou um diâmetro, o que for maior) entre os tubos retos visíveis na planta e valida, nesta ordem, sistema, DN, posição, direção, cota e inclinação. Incompatibilidade vira recusa com o motivo; DN e cota nunca são alterados para encaixar. A declividade só muda no último trecho da ligação, que termina na cota real da ponta (até 0,5 mm da que a declividade daria), para o Revit não inclinar esse tubo depois e tirar a curva dos 45°. Se a ponta mais próxima é recusada e há outra na mesma posição em planta que serve (um tubo vertical solto sobre a ponta de um coletor, tubos empilhados), vale a que serve; se nenhuma serve, aparece a recusa da que chegou mais longe na validação.
 
 | Situação | Resposta |
 |---|---|
@@ -41,11 +43,12 @@ A captura é só visual: escolhe a ponta livre mais próxima do cursor (12 px l�
 | Ponta a menos de 25 mm do eixo, mas fora dele | Recusa com o afastamento |
 | Ponta virada para outro lado | Recusa; a ponta precisa estar de frente para a chegada, em linha com a saída ou a 45° dela |
 | Ponta de frente para a saída, sem avanço para o desvio em S até o eixo dela | Recusa por trechos mínimos de tubo e conexão |
-| Cota diferente da que a declividade produz | Recusa com a diferença e a declividade que chegaria na ponta |
-| Inclinação da ponta diferente, além da tolerância da luva | Recusa com as duas inclinações |
-| Inclinação diferente dentro da tolerância | Liga, com aviso antes de confirmar: a luva acompanha a ponta e o último tubo se ajusta em menos de 0,5 mm |
+| Cota mais de 0,5 mm diferente da que a declividade produz | Recusa com a diferença e a declividade que chegaria na ponta |
+| Com a curva exata, um trecho ficaria abaixo do mínimo ou sem queda | Recusa por trechos mínimos de tubo e conexão |
+| Inclinação da ponta diferente da do último trecho, além da tolerância da luva | Recusa com as duas inclinações; ficam só as rotas que a luva une |
+| Inclinação diferente dentro da tolerância | Liga, com aviso antes de confirmar, que diz com quanto a ponta segue e com quanto o último trecho chega: a luva acompanha a ponta e o último tubo se ajusta a ela |
 
-A ligação física pertence à montagem: luva entre o último tubo e a ponta, conferência dos conectores reais antes e depois do commit (reobtidos por IDs) e reversão da montagem inteira em qualquer divergência. A ligação só é declarada depois dessa conferência.
+A ligação física pertence à montagem: luva entre o último tubo e a ponta, conferência dos conectores reais antes e depois do commit (reobtidos por IDs) e reversão da montagem inteira em qualquer divergência. A ligação só é declarada depois dessa conferência. Em toda montagem, com ligação ou sem, o ângulo de cada curva criada também é lido pelos conectores da peça: fora de 45°, com folga de 0,005°, a montagem inteira é revertida e o motivo diz o ângulo lido.
 
 A luva do Revit só une tubos quase alinhados. Medido no Revit 2023 com o tipo Standard, DN 100: une a 0,80° e recusa a 0,92°. O limite adotado é 0,81° e vale também para a ponta de origem: uma ponta que sobe no sentido do ramal, ou plana com declividade de 1,6% ou mais, é recusada ao abrir a sessão, com as duas inclinações na mensagem.
 
@@ -58,10 +61,11 @@ A luva do Revit só une tubos quase alinhados. Medido no Revit 2023 com o tipo S
 - O hook de entrada pertence à thread e à janela da vista e não chama a API do Revit. O timer só solicita contexto da API; desenho e transações ficam fora do callback de entrada. Cartão e faixa não recebem foco nem clique.
 - Com a aba da vista destacada da janela principal do Revit o comando recusa antes de pedir o tubo e diz para encaixar a aba de volta.
 - O tracejado das rotas não escolhidas tem no máximo 400 traços por trecho; com a planta muito afastada os traços ficam mais longos.
+- A curva de 45° exatos e a conferência do ângulo ainda não têm prova nativa. Com tipo de tubo cuja luva tem comprimento, a luva leva a ponta do tubo ligado a ela ao próprio conector e gira esse tubo em milésimos de grau; a folga de 0,005° da conferência cobre esse resto na maioria dos casos, não em todos (ramal a 5% com último tubo de 200 mm).
 
 ## Evidência
 
-Verificações offline: build Release sem erros nem avisos; 362 testes Core, 48 Loader e 128 da interface aprovados. Cobrem rota, projeção em planta girada, congelamento de câmera, política de teclas e botões, criação pelo clique com o destino fixado e estado da continuação, escoamento de tecla mantida e do resto do clique que encerra, contorno da faixa e das curvas, captura e recusas, textos do cartão e da faixa, motivo sem rota (inclusive junto dos limites), empate de pontas na mesma posição e alinhamento da origem.
+Verificações offline: build Release sem erros nem avisos; 378 testes Core, 48 Loader e 128 da interface aprovados. Cobrem rota, curva de 45° exatos no espaço, ligação que termina na cota da ponta, projeção em planta girada, congelamento de câmera, política de teclas e botões, criação pelo clique com o destino fixado e estado da continuação, escoamento de tecla mantida e do resto do clique que encerra, contorno da faixa e das curvas, captura e recusas, textos do cartão e da faixa, motivo sem rota (inclusive junto dos limites), empate de pontas na mesma posição e alinhamento da origem.
 
 Testes de matemática e estado não provam DPI, captura de cursor, famílias de conexão, Undo/Redo nem interação dentro do Revit. Essas provas são nativas e estão na seção seguinte.
 
