@@ -260,6 +260,32 @@ public static class TaskCommand
                             tubos = g.Count(), amostra = g.Min(t => t.Id.IntegerValue) };
                     }).OrderBy(x => x.nome).ToArray();
             }
+            else if (modo == "angulos")
+            {
+                // Angulo real de cada conexao de tubo com ID maior que depoisDe: pelos conectores e pelos parametros
+                // de angulo da instancia. So leitura.
+                int depoisDe = Convert.ToInt32(pedido["depoisDe"]);
+                r["conexoes"] = new FilteredElementCollector(qa).OfCategory(BuiltInCategory.OST_PipeFitting)
+                    .OfClass(typeof(FamilyInstance)).Cast<FamilyInstance>()
+                    .Where(f => f.Id.IntegerValue > depoisDe).OrderBy(f => f.Id.IntegerValue)
+                    .Select(f =>
+                    {
+                        Connector[] portas = f.MEPModel == null || f.MEPModel.ConnectorManager == null ? new Connector[0]
+                            : f.MEPModel.ConnectorManager.Connectors.Cast<Connector>()
+                                .Where(c => c.ConnectorType == ConnectorType.End).ToArray();
+                        object dobra = null;
+                        if (portas.Length == 2)
+                            dobra = (Math.PI - portas[0].CoordinateSystem.BasisZ.AngleTo(portas[1].CoordinateSystem.BasisZ)) * 180 / Math.PI;
+                        return new
+                        {
+                            id = f.Id.IntegerValue, familia = f.Symbol.FamilyName, tipo = f.Symbol.Name, dobraGraus = dobra,
+                            parametrosDeAngulo = f.Parameters.Cast<Parameter>()
+                                .Where(p => p.StorageType == StorageType.Double && p.Definition.GetDataType() == SpecTypeId.Angle)
+                                .Select(p => new { nome = p.Definition.Name, graus = p.AsDouble() * 180 / Math.PI })
+                                .OrderBy(p => p.nome).ToArray()
+                        };
+                    }).ToArray();
+            }
             else if (modo == "tipos")
             {
                 // Tipos de tubo da QA e a conexao que cada um usa em curvas (preferencias de roteamento).

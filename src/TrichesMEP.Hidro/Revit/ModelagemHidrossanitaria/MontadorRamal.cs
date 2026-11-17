@@ -28,6 +28,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
     internal static class MontadorRamal
     {
         private const double ToleranciaPes = 1 / Medida.MmPorPe;
+        private const double ToleranciaDeAngulo = 0.001 * Math.PI / 180;
 
         internal static Connector EscolherOrigem(Pipe tubo, XYZ clique)
         {
@@ -272,6 +273,10 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 
                 if (!LigadaEntre(conexoes[i], anterior, inicio, rota))
                     throw new InvalidOperationException("O Revit não ligou fisicamente as duas pontas à conexão.");
+                // Curva com ângulo fora do nominal não existe no catálogo: a montagem não a deixa no modelo.
+                if (i > 0 && !(Math.Abs(Dobra(conexoes[i]) - Math.PI / 4) <= ToleranciaDeAngulo))
+                    throw new InvalidOperationException(
+                        $"A curva criada ficou com {Dobra(conexoes[i]) * 180 / Math.PI:0.###}°, e não com 45°: essa peça não existe no catálogo.");
                 anterior = fim;
             }
             return anterior;
@@ -289,6 +294,14 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private static bool Finito(double valor) => !double.IsNaN(valor) && !double.IsInfinity(valor);
         private static bool Finito(XYZ ponto) => ponto != null && Finito(ponto.X) && Finito(ponto.Y) && Finito(ponto.Z);
         private static bool Positivo(double valor) => Finito(valor) && valor > 0;
+
+        // Ângulo da curva pelos conectores, que apontam para fora da peça: zero numa peça reta.
+        private static double Dobra(FamilyInstance conexao)
+        {
+            Connector[] portas = conexao.MEPModel.ConnectorManager.Connectors.Cast<Connector>()
+                .Where(c => c.ConnectorType == ConnectorType.End).ToArray();
+            return Math.PI - portas[0].CoordinateSystem.BasisZ.AngleTo(portas[1].CoordinateSystem.BasisZ);
+        }
 
         private static bool Perto(XYZ a, XYZ b) => a.DistanceTo(b) <= ToleranciaPes;
         private static double DistanciaDoEixo(XYZ p, XYZ inicio, XYZ direcao) => (p - inicio).CrossProduct(direcao).GetLength();
