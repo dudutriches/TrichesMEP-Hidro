@@ -35,9 +35,10 @@ foreach ($nome in 'estudos-preliminares','relatorio','tracar-ramal') {
                 $g.Clear([Drawing.Color]::Transparent)
                 $g.InterpolationMode = [Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
                 $g.CompositingQuality = [Drawing.Drawing2D.CompositingQuality]::HighQuality
-                # Ocupa o espaco nativo sem deformar a arte; 1 px de respiro na faixa e 4 px na dica.
+                # Reduz a arte em 10% dentro do mesmo canvas, sem deformar ou acumular reducoes.
+                # Cada execucao parte do original: a area util de 120 px no PNG de 128 passa a 108 px.
                 $margem = [Math]::Max(1, $tamanho / 32)
-                $escala = ($tamanho - 2 * $margem) / [Math]::Max($limites.Width, $limites.Height)
+                $escala = 0.9 * ($tamanho - 2 * $margem) / [Math]::Max($limites.Width, $limites.Height)
                 $largura = [single]($limites.Width * $escala)
                 $altura = [single]($limites.Height * $escala)
                 $destino = New-Object Drawing.RectangleF([single](($tamanho-$largura)/2),[single](($tamanho-$altura)/2),$largura,$altura)
@@ -48,6 +49,5 @@ foreach ($nome in 'estudos-preliminares','relatorio','tracar-ramal') {
         }
     } finally { $origem.Dispose() }
 }
-# O dominio do WebView aponta para ui/: a janela recebe o mesmo PNG, dentro dessa raiz.
-$pastaEstudos = Join-Path (Split-Path $PastaIcones -Parent) 'ui\estudos-preliminares'
-Copy-Item -LiteralPath (Join-Path $PastaIcones 'estudos-preliminares_128.png') -Destination (Join-Path $pastaEstudos 'estudos-preliminares.png')
+# Os cabecalhos de Reservatorios e Residuos usam imagens proprias em ui/.
+# Sao independentes da arte integrada da ribbon e nao sao alterados neste preparo.
