@@ -6,7 +6,7 @@
 
 **Architecture:** A regra "clique esquerdo com destino fixado confirma" fica em `EstadoTracadoRamal.Interpretar`, em Core, testável sem o Revit. `SessaoTracadoRamal.ProcessarAcao` interpreta a ação pendente e, depois de montar, só encerra quando o trecho ligou a uma ponta. A ação `Continuar` e o botão "Confirmar e continuar" saem.
 
-**Tech Stack:** C# net48, Revit 2023 API, xUnit; SDK em `C:\Users\Windows\Desktop\Plugins\.analysis\toolchains\dotnet8-20261103\dotnet.exe` (fora do PATH).
+**Tech Stack:** C# net48, Revit 2023 API, xUnit. Antes dos comandos, definir `$dotnet` com o executável do SDK disponível na máquina: `(Get-Command dotnet -ErrorAction Stop).Source` quando estiver no PATH, ou o caminho da instalação local informado pelo operador. Manter esse caminho na variável da sessão, fora deste plano.
 
 **Spec:** `docs/superpowers/specs/2026-11-14-tracado-continuo-design.md`
 
@@ -21,7 +21,7 @@
 
 ## Review Focus
 
-1. Segundo clique antes de a fixação ser processada: é descartado (ação pendente) e só fixa; nunca dois trechos. Teste: Task 4, cenário f.
+1. Segundo clique simples antes de a fixação ser processada: é descartado (ação pendente) e só fixa. A prova deve registrar a primeira ação ainda pendente e excluir a mensagem de clique duplo; um intervalo fixo entre cliques não prova essa condição. Teste: Task 4, cenário f, com controle após o processamento da primeira ação.
 2. Clique duplo na planta: o segundo toque (0x203) não cria. Teste: Task 1 (`Interpretar(Nenhuma)` com destino fixado) e Task 4, cenário d.
 3. Botão direito com destino fixado: não cria. Teste: Task 1 e Task 4, cenário e.
 4. Montagem recusada no clique (luva falha): trecho revertido, destino segue fixado com o motivo, e um novo clique tenta de novo. Teste: Task 4, cenário g.
@@ -96,7 +96,7 @@ Expected: todos aprovados (336 antes, mais 1). O projeto do plugin só volta a c
 
 - [ ] **Step 1: Sessão.** Em `ProcessarAcao`, `AcaoTracadoRamal acao = _estado.Interpretar(_pendente);`; o ramo de montagem passa a exigir `acao == AcaoTracadoRamal.Confirmar && _estado.PodeConfirmar`; depois de montar, só `resultado.Conectado` grava `_despedida` e encerra; o resto segue pelo caminho atual de continuação. Em `AtualizarBarra`, `Atalhos(_estado, _ocupada, TuboCapturado.HasValue)`.
 - [ ] **Step 2: Barra.** Tirar o campo `_continuar` e o botão "Confirmar e continuar". Estado fixado: "Destino fixado · clique de novo ou Enter para criar". Dicas: `_ajustar` e `_confirmar` com "Clique na planta para fixar o destino primeiro." enquanto não fixado; com ponta capturada, `_confirmar` diz "Liga os dois tubos e encerra: não sobra ponta livre para continuar."
-- [ ] **Step 3: Documentação de uso.** Itens 7 a 9 e a linha 17 de `docs/TRACADO-INTERATIVO.md` descrevem o comportamento do spec: o primeiro clique fixa; com o destino fixado, clique esquerdo, Enter ou Confirmar criam e a sessão segue da ponta final real; ligado a uma ponta, encerra com a faixa de cinco segundos; botão direito e segundo toque do clique duplo não criam; Esc e Encerrar mantêm os trechos criados.
+- [ ] **Step 3: Documentação de uso.** Itens 7 a 9 e a linha 17 de `docs/TRACADO-INTERATIVO.md` descrevem o comportamento do spec: o primeiro clique fixa; com o destino fixado, clique esquerdo, Enter ou Confirmar criam e a sessão segue da ponta final real; ligado a uma ponta, encerra com a faixa de cinco segundos; botão direito e segundo toque do clique duplo não criam. O terceiro toque de um clique triplo é um clique novo e cria se a fixação já foi processada. Esc e Encerrar mantêm os trechos criados. Distinguir os resultados históricos até r37, que ainda tinham o botão "Confirmar e continuar" e encerravam ao confirmar, do r38: resultado no rodapé ao seguir; faixa de cinco segundos somente ao encerrar por ligação.
 - [ ] **Step 4: Build**
 
 Run: `& $dotnet build TrichesMEP.Hidro.sln -c Release`
@@ -130,14 +130,14 @@ git commit -m "feat(ramal): traçado contínuo, o segundo clique cria e segue"
 
 ### Task 4: Prova nativa r38 (só com o Revit livre e a QA ativa)
 
-Entrada real por `passo.ps1`/`entrada.ps1`; Esc pelo modo `tecla`; estado e modelo conferidos por `ponte.ps1` antes e depois.
+Roteiro pendente, sem alegação de execução. Entrada real por `passo.ps1`/`entrada.ps1`; Esc pelo modo `tecla`; estado e modelo conferidos por `ponte.ps1` antes e depois. O cenário f exige controle determinístico pelo harness e deve ser identificado como prova pela API, separado da entrada real dos demais cenários.
 
 - [ ] a. Clique e segundo clique: um trecho; sessão ativa, `montagens` 1, origem no tubo final, prévia móvel desenhada.
 - [ ] b. Enter e clique real em "Confirmar": criam e seguem.
 - [ ] c. Ponta capturada: o segundo clique liga e a sessão encerra com a faixa de despedida.
-- [ ] d. Clique duplo: só fixa, `montagens` 0.
+- [ ] d. Clique duplo: só fixa, `montagens` 0. Registrar a mensagem do segundo toque (`WM_LBUTTONDBLCLK`, `0x203`). Em subcaso de clique triplo, registrar o terceiro toque como clique simples e comprovar que cria uma montagem quando a primeira fixação já foi processada.
 - [ ] e. Botão direito com destino fixado: `montagens` 0, destino fixado.
-- [ ] f. Dois cliques a 50 ms: fixa, `montagens` 0.
+- [ ] f. Duas pressões simples enquanto a primeira ação ainda está pendente, sem depender de intervalo entre cliques. Preparar um pedido de ensaio que percorra os métodos de produção de entrada e `PedirPelaVista` duas vezes no mesmo contexto, antes de devolver o controle ao loop do Revit. Registrar duas sequências `WM_LBUTTONDOWN`/`WM_LBUTTONUP` (`0x201`/`0x202`), nenhuma `WM_LBUTTONDBLCLK` (`0x203`), e os snapshots imediatamente antes e depois da segunda pressão: `_pendente = FixarDestino`, destino ainda móvel, `montagens = 0`. Não escrever nos campos da sessão para fabricar a pendência. Ao liberar o processamento, conferir destino fixado, `montagens = 0`, IDs e rede inalterados. Controle: somente depois de observar `_pendente = Nenhuma` e destino fixado, entregar outra pressão simples pelo mesmo caminho; ela deve criar uma montagem e continuar. O harness atual ainda precisa desse modo de ensaio; sem esses registros, o cenário permanece pendente. Duas chamadas de ação pela barra não substituem a passagem pelo caminho da vista, e um atraso de 50 ms não é evidência de ação pendente.
 - [ ] g. Alvo de 20 mm (`editar`): montagem revertida, motivo na barra, destino fixado; novo clique tenta de novo.
 - [ ] h. Esc logo depois do clique que cria: o trecho fica e a sessão encerra.
 - [ ] i. Esc depois de dois trechos: os dois ficam; Ctrl+Z, já fora da sessão, desfaz um trecho por vez.

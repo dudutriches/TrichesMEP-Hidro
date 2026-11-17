@@ -20,7 +20,7 @@ Os commits posteriores de documentação não alteram os binários verificados. 
 
 ## Cópia local e pacotes
 
-Checkout independente: `C:\Users\Windows\Desktop\Plugins\TrichesMEP-Hidro`, com `main` selecionada e `feat/tracar-ramal` disponível.
+Checkout independente, fora deste clone, com `main` selecionada e `feat/tracar-ramal` disponível.
 
 - Main: `artifacts\0.1.0_20261113`, assembly `0.1.0.2508`; loader em `artifacts\loader`.
 - Protótipo: `artifacts\prototipo-ramal\0.1.0_20261113_r01`, assembly `0.1.0.2509`; loader próprio na mesma raiz de artefatos.
