@@ -10,7 +10,7 @@ using Newtonsoft.Json.Linq;
 
 namespace TrichesMEP.Hidro.Revit
 {
-    /// <summary>Lê o projeto atual e vínculos já carregados. Não usa vista, geometria, transações ou arquivos intermediários.</summary>
+    /// <summary>Lê projeto e vínculos carregados sem depender da visibilidade da vista. Usa sua fase apenas como sugestão; não usa geometria, transações ou arquivos intermediários.</summary>
     public static class ColetorEstudosPreliminares
     {
         private static readonly Regex ClasseIfc = new Regex(@"\bIfc[A-Za-z0-9]+\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -156,6 +156,7 @@ namespace TrichesMEP.Hidro.Revit
                 ["id"] = link?.UniqueId ?? "host", ["nome"] = link == null ? "Projeto atual — " + doc.Title : link.Name + " [" + Id(link.Id) + "]",
                 ["tipo"] = ifc ? "IFC" : "RVT",
                 ["carregado"] = doc != null, ["fases"] = fases, ["opcoes"] = opcoes, ["parametrosUnidade"] = new JArray(unidades),
+                ["selecaoSugerida"] = SugerirSelecao(doc, link, tipo, fases),
                 ["instanciaId"] = link == null ? null : Id(link.Id), ["fonteCaminho"] = doc?.PathName ?? "", ["referenciaExterna"] = caminhoExterno
             };
             if (doc != null)
@@ -169,6 +170,36 @@ namespace TrichesMEP.Hidro.Revit
                 fonte["formatoTransformacao"] = "bases X/Y/Z e origem XYZ em pés internos Revit; fonte para projeto ativo";
             }
             return fonte;
+        }
+
+        private static JObject SugerirSelecao(Document doc, RevitLinkInstance link, RevitLinkType tipo, JArray fases)
+        {
+            var sugestao = new JObject();
+            if (doc == null) return sugestao;
+            Document principal = link?.Document ?? doc;
+            ElementId fase = principal.ActiveView?.get_Parameter(BuiltInParameter.VIEW_PHASE)?.AsElementId();
+            string origem = "fase da vista ativa";
+            if (link != null)
+            {
+                origem = "mapa de fases do vínculo";
+                ElementId vinculada = null;
+                try
+                {
+                    if (fase != null && tipo != null) tipo.GetPhaseMap().TryGetValue(fase, out vinculada);
+                }
+                catch (Autodesk.Revit.Exceptions.InvalidOperationException) { /* Mapa ausente: exigir escolha, salvo fase única. */ }
+                fase = vinculada;
+            }
+            string id = fase == null ? null : Id(fase);
+            if (!fases.OfType<JObject>().Any(f => (string)f["id"] == id))
+            {
+                id = fases.Count == 1 ? (string)fases[0]["id"] : null;
+                origem = "fase única";
+            }
+            if (id != null) { sugestao["faseId"] = id; sugestao["faseDefinidaPor"] = origem; }
+            sugestao["opcaoId"] = "-1";
+            sugestao["opcaoDefinidaPor"] = "modelo principal";
+            return sugestao;
         }
 
         private static IEnumerable<Element> Candidatos(Document doc) => new FilteredElementCollector(doc).WhereElementIsNotElementType()

@@ -1,0 +1,171 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as motor from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/calculos.mjs';
+
+const ambiente = (id, fonteId, adotado) => ({ id, origem: { fonteId }, lido: { nome: id },
+  adotado: { incluir: true, revisado: true, ...adotado }, pendencias: [] });
+const estudo = () => ({
+  coleta: { fonteSelecionadaId: 'v1', fontes: [{ id: 'v1' }, { id: 'host' }], revalidada: true, ocorrenciasDistintasConfirmadas: true, pendencias: [] },
+  ambientes: [ambiente('a', 'v1', { uso: 'dormitorio', dormitorios: 1, unidadeId: '101' }),
+    ambiente('b', 'host', { uso: 'dormitorio', dormitorios: 2, unidadeId: '101' }),
+    ambiente('c', 'v1', { uso: 'areaComum', areaM2: 2.1 }), ambiente('d', 'v1', { uso: 'loja', areaM2: 15 }),
+    ambiente('e', 'host', { uso: 'areaComum', areaM2: 1000 })],
+  populacao: { modo: 'modelo', manual: { pessoas: 80, perCap: 150 }, adotadaAgua: 999,
+    parcelas: [{ id: 'v1', criterio: 'multifam', quantidade: 1, origemIds: ['a'] },
+      { id: 'host', criterio: 'multifam', quantidade: 2, origemIds: ['b'] },
+      { id: 'antiga-manual', criterio: 'multifam', quantidade: 1000 }] },
+  consumo: { complementos: { areasComunsM2: 1, lojasM2: 7.5 }, complementosModelo: { areasComunsM2: 9999, lojasM2: 9999 }, adotadoLdia: 12055 },
+  reservatorios: { dias: 2 },
+  residuos: { populacao: null, unidades: { u1: 1, u2: 1 }, unidadesModelo: { u1: 1, u2: 1 }, unidadesEditadas: false, testadaM: 12 },
+});
+const populacao = e => { assert.equal(typeof motor.calcularPopulacaoEstudo, 'function'); return motor.calcularPopulacaoEstudo(e); };
+
+test('manual substitui toda população de água e mantém apenas complementos explícitos', () => {
+  const e = estudo(); e.populacao.modo = 'manual'; const antes = structuredClone(e);
+  const r = motor.calcularEstudo(e);
+  assert.equal(r.populacao.pessoasAgua, 80);
+  assert.equal(r.populacao.consumoLdia, 12000);
+  assert.equal(r.populacao.parcelas.length, 1);
+  assert.match(r.populacao.parcelas[0].memoria, /80 pessoas × 150 L\/pessoa·dia = 12000 L\/dia/);
+  assert.doesNotMatch(r.populacao.parcelas[0].memoria, /dormitório/i);
+  assert.equal(r.consumo.estimadoLdia, 12055);
+  assert.equal(r.consumo.pessoasAgua, 82);
+  assert.equal(r.residuos.populacao, 2);
+  assert.deepEqual(e, antes);
+});
+
+test('manual exige pessoas e per capita válidos; zero pessoas explícito continua válido', () => {
+  for (const pessoas of [undefined, null, '', -1, NaN, Infinity, '80']) {
+    const e = estudo(); e.populacao.modo = 'manual'; e.populacao.manual.pessoas = pessoas;
+    const r = populacao(e); assert.equal(r.ok, false); assert.equal(r.pessoasAgua, null);
+    assert.ok(r.pendencias.some(p => p.campo === 'populacao.manual.pessoas'));
+  }
+  for (const perCap of [undefined, null, '', -1, 0, NaN, Infinity, '150']) {
+    const e = estudo(); e.populacao.modo = 'manual'; e.populacao.manual.perCap = perCap;
+    const r = populacao(e); assert.equal(r.ok, false); assert.equal(r.consumoLdia, null);
+    assert.ok(r.pendencias.some(p => p.campo === 'populacao.manual.perCap'));
+  }
+  const e = estudo(); e.populacao.modo = 'manual'; e.populacao.manual = { pessoas: 0, perCap: 150 };
+  assert.equal(populacao(e).pessoasAgua, 0); assert.equal(populacao(e).ok, true);
+});
+
+test('modelo escolhe uma única fonte, exclui parcelas manuais ocultas e permite alternar sem perder dados', () => {
+  const e = estudo(), antes = structuredClone(e);
+  assert.equal(populacao(e).pessoasAgua, 2);
+  e.coleta.fonteSelecionadaId = 'host'; assert.equal(populacao(e).pessoasAgua, 4);
+  e.populacao.modo = 'manual'; assert.equal(populacao(e).pessoasAgua, 80);
+  e.populacao.modo = 'modelo'; e.coleta.fonteSelecionadaId = 'v1';
+  assert.equal(populacao(e).pessoasAgua, 2); assert.deepEqual(e, antes);
+});
+
+test('modelo ausente ou não consolidado é indeterminado; modo desconhecido não vira legado', () => {
+  for (const alterar of [e => { e.coleta.fonteSelecionadaId = null; }, e => { e.populacao.parcelas = []; },
+    e => { e.populacao.parcelas = [e.populacao.parcelas[2]]; }, e => { e.populacao.modo = 'automatico-invalido'; }]) {
+    const e = estudo(); alterar(e); const r = populacao(e);
+    assert.equal(r.ok, false); assert.equal(r.pessoasAgua, null); assert.ok(r.pendencias.length);
+  }
+});
+
+test('parcela histórica mista ou sem correspondência exige reconsolidar sem usar o total agregado', () => {
+  for (const origemIds of [['a', 'b'], ['a', 'apagado']]) {
+    const e = estudo(); e.populacao.parcelas = [{ criterio: 'multifam', quantidade: 3, origemIds }];
+    const r = populacao(e); assert.equal(r.ok, false); assert.equal(r.pessoasAgua, null);
+    assert.ok(r.pendencias.some(p => /consolid/i.test(p.mensagem)));
+  }
+});
+
+test('complementos do modelo usam áreas adotadas/revisadas da fonte, nunca o agregado antigo', () => {
+  const e = estudo(); const antes = structuredClone(e); const r = motor.calcularConsumo(e);
+  assert.equal(r.estimadoLdia, 570); assert.equal(r.pessoasAgua, 9); assert.deepEqual(e, antes);
+  e.ambientes[2].adotado.revisado = false;
+  assert.equal(motor.calcularConsumo(e).estimadoLdia, null);
+  assert.ok(motor.calcularConsumo(e).pendencias.some(p => p.campo.includes('ambientes.c')));
+  e.populacao.modo = 'manual'; e.consumo.complementosModelo = { areasComunsM2: -1, lojasM2: null };
+  assert.equal(motor.calcularConsumo(e).estimadoLdia, 12055);
+});
+
+test('área excluída não entra no complemento e área adotada inválida permanece pendente', () => {
+  const e = estudo(); e.ambientes[2].adotado.incluir = false;
+  assert.equal(motor.calcularConsumo(e).estimadoLdia, 555);
+  e.ambientes[3].adotado.areaM2 = null;
+  assert.equal(motor.calcularConsumo(e).estimadoLdia, null);
+});
+
+test('resíduos do modelo acompanham a origem sem somar a mesma unidade de arquiteturas diferentes', () => {
+  const e = estudo(); const antes = structuredClone(e);
+  const r = motor.calcularEstudo(e).residuos;
+  assert.equal(r.populacao, 2);
+  assert.deepEqual(r.entradaEfetiva.unidades, { u1: 1, u2: 0, u3: 0, u4: 0 });
+  r.entradaEfetiva.unidades.u1 = 999;
+  assert.deepEqual(e, antes); // O memorial recebe um snapshot independente das entradas guardadas.
+  e.coleta.fonteSelecionadaId = 'host'; assert.equal(motor.calcularEstudo(e).residuos.populacao, 3);
+  e.coleta.fonteSelecionadaId = 'v1'; assert.deepEqual(e, antes);
+});
+
+test('resíduos manuais prevalecem e não recebem a população de água', () => {
+  const e = estudo(); e.populacao.modo = 'manual';
+  e.residuos.populacao = 21; e.residuos.justificativaPopulacao = 'Conferência própria';
+  assert.equal(motor.calcularEstudo(e).residuos.populacao, 21);
+  e.residuos.populacao = null; e.residuos.unidadesEditadas = true; e.residuos.unidades = { u2: 10 };
+  assert.equal(motor.calcularEstudo(e).residuos.populacao, 30);
+});
+
+test('falta de unidade ou revisão não transforma resíduos derivados em zero confirmado', () => {
+  for (const alterar of [a => { a.unidadeId = ''; }, a => { a.revisado = false; }]) {
+    const e = estudo(); alterar(e.ambientes[0].adotado);
+    const r = motor.calcularEstudo(e); assert.equal(r.residuos.ok, false);
+    assert.equal(r.residuos.populacao, null); assert.equal(r.completo, false);
+  }
+});
+
+test('manual não precisa selecionar fonte quando nenhum cálculo depende do modelo', () => {
+  const e = estudo(); e.populacao.modo = 'manual'; e.coleta.fonteSelecionadaId = null;
+  e.coleta.revalidada = false; e.residuos.populacao = 21; e.residuos.justificativaPopulacao = 'Conferência independente';
+  e.ambientes[0].adotado.revisado = false;
+  const r = motor.calcularEstudo(e); assert.equal(r.completo, true);
+  assert.equal(r.populacao.pessoasAgua, 80); assert.equal(r.residuos.populacao, 21);
+  e.residuos.populacao = null;
+  assert.equal(motor.calcularEstudo(e).completo, false);
+});
+
+test('modo ausente ou null conserva integralmente o cálculo legado das parcelas e complementos', () => {
+  const e = estudo(); delete e.populacao.modo;
+  assert.deepEqual(populacao(e), motor.calcularPopulacao(e.populacao.parcelas));
+  assert.equal(motor.calcularEstudo(e).residuos.populacao, 5);
+  const legado = motor.calcularEstudo(e); e.populacao.modo = null;
+  assert.deepEqual(motor.calcularEstudo(e), legado);
+});
+
+test('sem dormitórios reconhecidos os resíduos ficam indeterminados; zero explícito permanece válido', () => {
+  for (const ambientes of [[], [ambiente('x', 'v1', { uso: null })]]) {
+    const e = estudo(); e.ambientes = ambientes;
+    const r = motor.calcularEstudo(e).residuos;
+    assert.equal(r.ok, false); assert.equal(r.populacao, null);
+    assert.ok(r.pendencias.some(p => p.campo === 'residuos.unidadesModelo'));
+  }
+  const e = estudo(); e.ambientes[0].adotado.dormitorios = 0;
+  assert.equal(motor.calcularEstudo(e).residuos.populacao, 0);
+  e.residuos.populacao = 0; e.ambientes = [];
+  assert.equal(motor.calcularEstudo(e).residuos.populacao, 0);
+});
+
+test('GUID duplicado da fonte impede reintroduzir áreas ou unidades duplicadas no cálculo efetivo', () => {
+  const e = estudo(); e.ambientes[2].origem.ifcGuid = 'area-duplicada';
+  e.ambientes.push({ ...structuredClone(e.ambientes[2]), id: 'c-copia' });
+  let r = motor.calcularConsumo(e); assert.equal(r.estimadoLdia, null);
+  assert.ok(r.pendencias.some(p => p.campo.endsWith('.ifcGuid')));
+  e.ambientes[0].origem.ifcGuid = 'quarto-duplicado';
+  e.ambientes.push({ ...structuredClone(e.ambientes[0]), id: 'a-copia' });
+  r = motor.calcularEstudo(e).residuos; assert.equal(r.populacao, null);
+  assert.ok(r.pendencias.some(p => p.campo.endsWith('.ifcGuid')));
+});
+
+test('GUID de outra fonte ou ocorrência excluída não bloqueia o modelo selecionado', () => {
+  const e = estudo(); e.ambientes[0].origem.ifcGuid = e.ambientes[1].origem.ifcGuid = 'mesmo-guid';
+  const excluida = structuredClone(e.ambientes[0]); excluida.id = 'excluida'; excluida.adotado.incluir = false;
+  e.ambientes.push(excluida);
+  const r = motor.calcularEstudo(e).residuos;
+  assert.equal(r.populacao, 2); assert.equal(r.fonteModeloId, 'v1');
+  e.residuos.populacao = 21;
+  assert.equal(motor.calcularEstudo(e).residuos.fonteModeloId, null);
+});

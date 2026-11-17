@@ -83,10 +83,14 @@ namespace TrichesMEP.Hidro.Comandos
                 try { return await Exportar(servico, pedido, janela); }
                 finally { exportando = false; }
             });
-            janela = new JanelaWeb("TrichesMEP Hidro — Estudos Preliminares", "estudos-preliminares/index.html", 1280, 860, roteador, servico.Carregar(escuro))
+            // Reduz o tamanho já limitado à tela, inclusive com escala de exibição alta.
+            var area = System.Windows.SystemParameters.WorkArea;
+            double largura = Math.Min(1280, area.Width) * 0.85;
+            double altura = Math.Min(860, area.Height) * 0.85;
+            janela = new JanelaWeb("TrichesMEP Hidro — Estudos Preliminares", "estudos-preliminares/index.html", largura, altura, roteador, servico.Carregar(escuro))
             {
-                MinWidth = Math.Min(780, System.Windows.SystemParameters.WorkArea.Width),
-                MinHeight = Math.Min(520, System.Windows.SystemParameters.WorkArea.Height),
+                MinWidth = Math.Min(780, largura),
+                MinHeight = Math.Min(520, altura),
                 DeveFechar = () => servico.Fechar,
                 ImprimirPdfEmRetrato = true,
                 ShowInTaskbar = false

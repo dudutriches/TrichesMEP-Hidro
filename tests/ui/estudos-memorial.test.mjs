@@ -3,15 +3,17 @@ import assert from 'node:assert/strict';
 import { gerarMemorial, escapar, renderizarResultado } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/memorial.mjs';
 import { novoEstudo } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/estado.mjs';
 import { calcularEstudo } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/calculos.mjs';
+// As verificações históricas abaixo mantêm o cálculo anterior por parcelas.
+const estudoLegado = () => { const estudo = novoEstudo(); delete estudo.populacao.modo; return estudo; };
 test('memorial recalcula adotados; escapa texto e ignora resultado forjado', () => {
-  const e=novoEstudo(); e.nome='<img src=x onerror=alert(1)>';e.populacao.parcelas=[{id:'m',descricao:'Residencial',criterio:'multifam',quantidade:20,repeticoes:1}];
+  const e=estudoLegado(); e.nome='<img src=x onerror=alert(1)>';e.populacao.parcelas=[{id:'m',descricao:'Residencial',criterio:'multifam',quantidade:20,repeticoes:1}];
   e.consumo.adotadoLdia=9000; e.reservatorios.adotados.inf={marca:'Personalizado',tamanhoL:100,quantidade:1};e.resultado={completo:true,consumo:{adotadoLdia:99999}};
   const html=gerarMemorial({estudo:e,memorial:'integrado',emitidoUtc:'2026-11-04T00:00:00Z'});
   assert.ok(html.includes('&lt;img src=x onerror=alert(1)&gt;'));assert.ok(!html.includes('<img src=x'));assert.ok(!html.includes('99.999'));
   assert.match(html,/9\.000/);assert.match(html,/PRELIMINAR/);assert.match(html,/Pendências/);assert.match(html,/Insuficiente/i);
 });
 test('resíduos tem critérios, frequências e croqui de depósito', () => {
-  const e=novoEstudo();e.residuos.populacao=30;
+  const e=estudoLegado();e.residuos.populacao=30;
   const html=gerarMemorial({estudo:e,memorial:'residuos'});
   assert.match(html,/Resíduos sólidos/);assert.match(html,/Frequências/);assert.match(html,/Depósito/);assert.match(html,/recalque-49/);
 });
@@ -22,7 +24,7 @@ test('escape preserva aspas/apóstrofos e situação usa classe gerada localment
   assert.ok(!html.includes('${'));
 });
 test('resumo e memorial incluem população dos complementos no total de água', () => {
-  const estudo = novoEstudo();
+  const estudo = estudoLegado();
   estudo.populacao.parcelas = [{
     id: 'residencial', descricao: 'Residencial', criterio: 'multifam',
     quantidade: 20, repeticoes: 1, origemIds: [],
@@ -41,7 +43,7 @@ test('resumo e memorial incluem população dos complementos no total de água',
 
 test('documentos usam capa Triches e corpo numerado sem cartões da interface', () => {
   for (const memorial of ['integrado', 'residuos']) {
-    const html = gerarMemorial({ estudo: novoEstudo(), memorial, emitidoUtc: '2026-11-04T12:00:00Z' });
+    const html = gerarMemorial({ estudo: estudoLegado(), memorial, emitidoUtc: '2026-11-04T12:00:00Z' });
     assert.match(html, /class="mem-capa"/);
     assert.match(html, /triches-capa\.png/);
     assert.match(html, /triches-cabecalho\.png/);
@@ -57,7 +59,7 @@ test('documentos usam capa Triches e corpo numerado sem cartões da interface', 
 });
 
 test('memorial apresenta equação, variáveis e substituição preservando valores calculados', () => {
-  const estudo = novoEstudo();
+  const estudo = estudoLegado();
   estudo.populacao.parcelas = [{ id: 'r', descricao: 'Dez apartamentos', criterio: 'multifam', quantidade: 2, repeticoes: 10 }];
   estudo.consumo.adotadoLdia = 8000;
   estudo.reservatorios.rtiL = 5000;
@@ -73,7 +75,7 @@ test('memorial apresenta equação, variáveis e substituição preservando valo
 });
 
 test('memorial de resíduos não inclui água e conserva premissas e origem escapadas', () => {
-  const estudo = novoEstudo();
+  const estudo = estudoLegado();
   estudo.identificacao.obra = 'Obra <script>indesejado</script>';
   estudo.coleta.fontes = [{ nome: 'Arquitetura <b>origem</b>', tipo: 'IFC', id: 'vinculo-123' }];
   estudo.coleta.avisos = [{ mensagem: 'Área não obtida; revisão manual.' }];
@@ -93,7 +95,7 @@ test('memorial de resíduos não inclui água e conserva premissas e origem esca
 });
 
 test('ambos os memoriais omitem quadro e dados individuais dos ambientes sem alterar o estudo', () => {
-  const estudo = novoEstudo();
+  const estudo = estudoLegado();
   estudo.coleta.fontes = [{ nome: 'Arquitetura vinculada', tipo: 'IFC', id: 'fonte-arquitetura' }];
   estudo.coleta.revalidada = true;
   estudo.ambientes = [{
@@ -114,7 +116,7 @@ test('ambos os memoriais omitem quadro e dados individuais dos ambientes sem alt
     assert.match(html, /Arquitetura vinculada/);
     assert.match(html, /Arquitetura revalidada: Sim/);
     assert.match(html, /PRELIMINAR/); // Pendências de cálculo continuam presentes.
-    const manual = gerarMemorial({ estudo: novoEstudo(), memorial });
+    const manual = gerarMemorial({ estudo: estudoLegado(), memorial });
     assert.ok(!manual.includes('Identificação da instância'));
     assert.match(manual, /preenchido manualmente/);
   }
@@ -123,7 +125,7 @@ test('ambos os memoriais omitem quadro e dados individuais dos ambientes sem alt
 
 const textoDocumento = html => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 const estudoComVolumes = () => {
-  const estudo = novoEstudo();
+  const estudo = estudoLegado();
   estudo.populacao.parcelas = [{ id: 'r', descricao: 'Residencial', criterio: 'multifam', quantidade: 2, repeticoes: 10 }];
   estudo.consumo.adotadoLdia = 8000;
   estudo.reservatorios.rtiL = 5000;
@@ -214,7 +216,7 @@ test('croqui SVG usa pegadas, fileiras e cotas do layout calculado', () => {
     const nomes = [...atributos.matchAll(/([\w-]+)="[^"]*"/g)].map(m => m[1]);
     assert.equal(new Set(nomes).size, nomes.length, 'Atributos SVG duplicados impedem aplicar cotas e alinhamentos.');
   }
-  const vazio = gerarMemorial({ estudo: novoEstudo(), memorial: 'residuos' });
+  const vazio = gerarMemorial({ estudo: estudoLegado(), memorial: 'residuos' });
   assert.ok(!vazio.includes('class="mem-croqui-svg"'));
 });
 
@@ -290,4 +292,92 @@ test('fração comercial de vidro conserva a memória informada no modo separado
   estudo.residuos.comercial = { ativo: true, tipo: 1, areaM2: 80, vidroL: 123.4, combinar: false };
   const html = gerarMemorial({ estudo, memorial: 'residuos' });
   assert.equal((textoDocumento(html).match(/Vidro comercial informado: 123,4 L/g) ?? []).length, 1);
+});
+
+const estudoDuasOrigens = () => {
+  const estudo = novoEstudo();
+  estudo.coleta = { ...estudo.coleta, fonteSelecionadaId: 'v1', revalidada: true,
+    ocorrenciasDistintasConfirmadas: true,
+    fontes: [{ id: 'v1', nome: 'Arquitetura atual', tipo: 'RVT' }, { id: 'host', nome: 'Arquitetura anterior', tipo: 'IFC' }] };
+  estudo.ambientes = [['a', 'v1', 1], ['b', 'host', 2]].map(([id, fonteId, dormitorios]) => ({
+    id, origem: { fonteId }, lido: { nome: 'Suíte' }, pendencias: [],
+    adotado: { incluir: true, revisado: true, uso: 'dormitorio', dormitorios, unidadeId: '101' },
+  }));
+  estudo.populacao.parcelas = [{ id: 'ativa', criterio: 'multifam', quantidade: 1, origemIds: ['a'] },
+    { id: 'historica', criterio: 'comercial', quantidade: 75, origemIds: ['b'] }];
+  estudo.residuos.unidades = { u1: 1, u2: 1, u3: 0, u4: 0 };
+  estudo.residuos.testadaM = 12;
+  return estudo;
+};
+
+test('memorial usa unidades e critérios efetivos da fonte ativa sem alterar o histórico', () => {
+  const estudo = estudoDuasOrigens(), antes = structuredClone(estudo);
+  for (const memorial of ['integrado', 'residuos']) {
+    const texto = textoDocumento(gerarMemorial({ estudo, memorial }));
+    assert.match(texto, /Unidades residenciais adotadas: 1 dormitório 1; 2 dormitórios 0/);
+    assert.match(texto, /P unidades = 2 × 1 \+ 3 × 0 \+ 4 × 0 \+ 5 × 0 = 2 pessoas/);
+    assert.match(texto, /Origem ativa.*Arquitetura atual/);
+    assert.match(texto, /Histórico guardado.*Arquitetura anterior/);
+    assert.ok(!texto.includes('Edificação comercial'));
+  }
+  assert.deepEqual(estudo, antes);
+});
+
+test('memorial identifica população manual e seus coeficientes sem adotar parcelas guardadas', () => {
+  const estudo = estudoDuasOrigens(); estudo.populacao.modo = 'manual';
+  estudo.populacao.manual = { pessoas: 80, perCap: 150 };
+  estudo.residuos.populacao = 21; estudo.residuos.justificativaPopulacao = 'Conferência independente';
+  const antes = structuredClone(estudo), texto = textoDocumento(gerarMemorial({ estudo }));
+  assert.match(texto, /População de água informada manualmente/);
+  assert.match(texto, /População informada manualmente/);
+  assert.match(texto, /Personalizado pessoas 150 L\/pessoa·dia/);
+  assert.ok(!texto.includes('80 dormitórios'));
+  assert.match(texto, /Histórico guardado.*Arquitetura atual.*Arquitetura anterior/);
+  assert.ok(!texto.includes('Origem ativa'));
+  assert.ok(!texto.includes('Edificação comercial'));
+  assert.deepEqual(estudo, antes);
+});
+
+test('memorial separa água manual da origem ativa das unidades de resíduos', () => {
+  const estudo = estudoDuasOrigens(); estudo.populacao.modo = 'manual';
+  estudo.populacao.manual = { pessoas: 80, perCap: 150 };
+  const texto = textoDocumento(gerarMemorial({ estudo }));
+  assert.match(texto, /População de água informada manualmente/);
+  assert.match(texto, /Origem ativa.*Arquitetura atual/);
+  assert.match(texto, /P unidades = 2 × 1 \+ 3 × 0 \+ 4 × 0 \+ 5 × 0 = 2 pessoas/);
+});
+
+test('memorial não apresenta zeros parciais como unidades adotadas quando a leitura não determina população', () => {
+  const estudo = estudoDuasOrigens(); estudo.ambientes = []; estudo.populacao.parcelas = [];
+  const texto = textoDocumento(gerarMemorial({ estudo, memorial: 'residuos' }));
+  assert.match(texto, /Unidades residenciais adotadas: 1 dormitório Não informado; 2 dormitórios Não informado/);
+  assert.match(texto, /P unidades = 2 × Não informado/);
+  assert.ok(!texto.includes('= 0 pessoas'));
+});
+
+test('resultado por aba separa blocos e pendências, mantendo aviso do estudo integrado incompleto', () => {
+  const resultado = { completo: false, populacao: { ok: true, parcelas: [] }, consumo: { ok: true },
+    reservatorios: { ok: true }, residuos: { ok: false },
+    pendencias: [{ campo: 'residuos.testadaM', mensagem: 'PENDENCIA_RESIDUOS' }] };
+  const agua = renderizarResultado(resultado, { somenteAgua: true });
+  assert.match(agua, /População de água/); assert.match(agua, /Reservatórios/);
+  assert.ok(!agua.includes('População de resíduos')); assert.ok(!agua.includes('Depósito'));
+  assert.ok(!agua.includes('PENDENCIA_RESIDUOS')); assert.match(agua, /integrado.*PRELIMINAR/);
+  resultado.residuos.ok = true; resultado.consumo.ok = false;
+  resultado.pendencias = [{ campo: 'consumo.adotadoLdia', mensagem: 'PENDENCIA_AGUA' }];
+  const residuos = renderizarResultado(resultado, { somenteResiduos: true });
+  assert.match(residuos, /População de resíduos/); assert.match(residuos, /Depósito/);
+  assert.ok(!residuos.includes('População de água')); assert.ok(!residuos.includes('Reservatórios'));
+  assert.ok(!residuos.includes('PENDENCIA_AGUA')); assert.match(residuos, /integrado.*PRELIMINAR/);
+});
+
+test('pendências comuns de coleta continuam visíveis e bloqueiam as duas abas', () => {
+  const resultado = { completo: false, populacao: { ok: true }, consumo: { ok: true },
+    reservatorios: { ok: true }, residuos: { ok: true },
+    pendencias: [{ campo: 'coleta.exigeRecoleta', mensagem: 'ARQUITETURA_DESATUALIZADA' }] };
+  for (const opcoes of [{ somenteAgua: true }, { somenteResiduos: true }]) {
+    const html = renderizarResultado(resultado, opcoes);
+    assert.match(html, /ARQUITETURA_DESATUALIZADA/);
+    assert.ok(!html.includes('class="situacao ok"'));
+  }
 });

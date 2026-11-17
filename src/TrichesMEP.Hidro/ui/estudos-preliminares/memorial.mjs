@@ -87,7 +87,17 @@ function residuos(resultado) {
     <div class="croqui">${croqui}</div>${memorias(resultado.grupos?.map(g => g.memorias))}`;
 }
 
-export function renderizarResultado(resultado, { somenteResiduos = false } = {}) {
+export function renderizarResultado(resultado, { somenteResiduos = false, somenteAgua = false } = {}) {
+  const porSecao = somenteResiduos || somenteAgua;
+  const pendenciasAtuais = (resultado.pendencias ?? []).filter(p => {
+    if (!porSecao) return true;
+    const campo = String(p.campo ?? '');
+    const deResiduos = campo.startsWith('residuos.') || campo === 'populacao.adotadaResiduos';
+    const deAgua = !deResiduos && /^(populacao|consumo|reservatorios)\./.test(campo);
+    return somenteResiduos ? !deAgua : !deResiduos;
+  });
+  const completos = somenteResiduos ? [resultado.residuos] : [resultado.populacao, resultado.consumo, resultado.reservatorios];
+  const completo = porSecao ? !pendenciasAtuais.length && completos.every(r => r?.ok === true) : resultado.completo;
   const linhas = (resultado.populacao?.parcelas ?? []).map(p => [
     e(p.descricao ?? ocupacoes.find(o => o.id === p.criterio)?.label ?? p.criterio),
     n(p.pessoasAgua), n(p.consumoLdia), memorias(p.memoria),
@@ -100,22 +110,39 @@ export function renderizarResultado(resultado, { somenteResiduos = false } = {})
     <h3>População e consumo por parcela</h3>
     ${tabela(['Parcela', 'População água (pessoas)', 'Consumo (L/dia)', 'Memória'], linhas)}
     ${memorias(resultado.consumo?.memorias)}${reserva(resultado.reservatorios ?? {})}`;
-  return `<p class="situacao${resultado.completo ? ' ok' : ''}">
-      ${resultado.completo ? 'Cálculo atualizado — confira critérios e premissas' : 'PRELIMINAR — existem pendências ou capacidade insuficiente'}</p>
-    <div class="resumos">${agua}${resumo('População de resíduos', resultado.residuos?.populacao, 'pessoas')}</div>
-    ${pendencias(resultado.pendencias)}${detalhesAgua}${residuos(resultado.residuos ?? {})}`;
+  return `<p class="situacao${completo ? ' ok' : ''}">
+      ${completo ? (porSecao && !resultado.completo ? 'Seção calculada; estudo integrado PRELIMINAR — confira as outras abas.'
+        : 'Cálculo atualizado — confira critérios e premissas') : 'PRELIMINAR — existem pendências ou capacidade insuficiente'}</p>
+    <div class="resumos">${agua}${somenteAgua ? '' : resumo('População de resíduos', resultado.residuos?.populacao, 'pessoas')}</div>
+    ${pendencias(pendenciasAtuais)}${detalhesAgua}${somenteAgua ? '' : residuos(resultado.residuos ?? {})}`;
 }
 
-function proveniencia(estudo) {
+function proveniencia(estudo, resultado) {
   const coleta = estudo.coleta ?? {};
-  const fontes = (coleta.fontes ?? []).map(f => [e(f.nome), e(f.tipo), e(f.id)]);
-  const ambientes = estudo.ambientes ?? [];
+  const modo = estudo.populacao?.modo;
+  const fonteAtiva = modo === 'modelo' ? coleta.fonteSelecionadaId : resultado.residuos?.fonteModeloId;
+  const linhasFontes = fontes => fontes.map(f => [e(f.nome), e(f.tipo), e(f.id)]);
+  const fontes = linhasFontes(coleta.fontes ?? []);
+  const ambientes = (estudo.ambientes ?? []).filter(a => modo == null || a.origem?.fonteId === fonteAtiva);
   const incluidos = ambientes.filter(a => a.adotado?.incluir).length;
   const revisados = ambientes.filter(a => a.adotado?.incluir && a.adotado?.revisado).length;
   const temImportacao = ambientes.length > 0 || (estudo.populacao?.parcelas ?? []).some(p => p.origemIds?.length);
-  const origem = fontes.length ? tabela(['Origem', 'Formato', 'Identificação da instância'], fontes)
+  let origem = fontes.length ? tabela(['Origem', 'Formato', 'Identificação da instância'], fontes)
     : `<p>${!temImportacao && !coleta.coletadoUtc ? 'Estudo preenchido manualmente, sem coleta de arquitetura vinculada.'
       : 'Nenhuma origem de arquitetura vinculada registrada; confira as pendências do estudo.'}</p>`;
+  if (modo != null) {
+    const ativas = (coleta.fontes ?? []).filter(f => f.id === fonteAtiva);
+    const historico = (coleta.fontes ?? []).filter(f => f.id !== fonteAtiva);
+    origem = modo === 'manual' ? '<p>População de água informada manualmente. A base de resíduos é apresentada separadamente.</p>'
+      : modo === 'modelo' ? '<p>População de água: cálculo a partir da arquitetura selecionada, sujeito às pendências de revisão apresentadas.</p>'
+        : '<p>Modo da população de água não reconhecido; confira as pendências.</p>';
+    if (fonteAtiva) origem += `<h3>Origem ativa</h3><p>${modo === 'manual' ? 'Base das unidades residenciais de resíduos.' : 'Arquitetura selecionada para o cálculo.'}</p>`
+      + (ativas.length ? tabela(['Origem', 'Formato', 'Identificação da instância'], linhasFontes(ativas))
+        : `<p>Origem ${e(fonteAtiva)} não registrada; confira as pendências.</p>`);
+    else if (modo === 'modelo') origem += '<p>Origem de arquitetura não selecionada.</p>';
+    if (historico.length) origem += '<h3>Histórico guardado</h3><p>Origens preservadas para consulta, fora da seleção atual.</p>'
+      + tabela(['Origem', 'Formato', 'Identificação da instância'], linhasFontes(historico));
+  }
   const avisos = (coleta.avisos ?? []).map(p => `<li>${e(p.mensagem ?? p)}</li>`).join('');
   return `<p>Coleta UTC: ${e(coleta.coletadoUtc ?? 'Não realizada')}. Arquitetura revalidada: ${coleta.revalidada ? 'Sim' : 'Não'}.
       Origens distintas confirmadas: ${coleta.ocorrenciasDistintasConfirmadas ? 'Sim' : 'Não'}.</p>
@@ -421,21 +448,26 @@ export function gerarMemorial({ estudo, memorial = 'integrado', emitidoUtc } = {
   const resultado = calcularEstudo(estudo), id = estudo.identificacao ?? {};
   const somenteResiduos = memorial === 'residuos', emissao = emitidoUtc ?? new Date().toISOString();
   const titulo = somenteResiduos ? 'Memorial de Resíduos sólidos' : 'Memorial integrado hidrossanitário';
-  const criterios = [...new Set((estudo.populacao?.parcelas ?? []).map(p => p.criterio))].map(criterio => {
-    const o = ocupacoes.find(o => o.id === criterio);
-    return [e(o?.label ?? criterio), e(o?.baseLabel), n(o?.perCap), e(o?.capUnit), e(o?.fonte)];
-  });
+  const criterios = [...new Map((resultado.populacao?.parcelas ?? []).map(p => {
+    const o = ocupacoes.find(o => o.id === p.criterio), manual = estudo.populacao?.modo === 'manual';
+    const linha = [e(o?.label ?? p.criterio), e(manual ? 'pessoas' : o?.baseLabel), n(p.perCap),
+      e(manual ? 'L/pessoa·dia' : o?.capUnit), e(manual ? 'Informado pelo responsável' : o?.fonte)];
+    return [JSON.stringify(linha), linha];
+  })).values()];
+  const entradaResiduos = resultado.residuos.entradaEfetiva ?? estudo.residuos;
+  const estudoEfetivo = { ...estudo, residuos: { ...entradaResiduos,
+    ...(resultado.residuos.populacaoUnidades == null ? { unidades: { u1: null, u2: null, u3: null, u4: null } } : {}) } };
   let numero = 0;
   const adicionar = (tituloSecao, conteudo, classe) => capitulo(++numero, tituloSecao, conteudo(numero), classe);
   const dados = identificacaoDocumento(estudo, emissao);
   const conteudo = adicionar('Dados do estudo', () => `<p class="mem-titulo-documento">${titulo}</p>${dados}
       ${resultado.completo ? '' : '<p class="preliminar">PRELIMINAR — dados pendentes, não revisados ou capacidade insuficiente.</p>'}${pendencias(resultado.pendencias)}`)
-    + adicionar('Origem e revisão', () => proveniencia(estudo))
-    + adicionar('Premissas e critérios adotados', () => premissas(estudo, somenteResiduos))
+    + adicionar('Origem e revisão', () => proveniencia(estudo, resultado))
+    + adicionar('Premissas e critérios adotados', () => premissas(estudoEfetivo, somenteResiduos))
     + (somenteResiduos ? '' : adicionar('Estimativa populacional', nSecao => populacaoDocumento(resultado, nSecao))
       + adicionar('Consumo diário', nSecao => consumoDocumento(resultado, nSecao))
       + adicionar('Reservatórios', nSecao => reservatoriosDocumento(resultado, nSecao)))
-    + adicionar('Resíduos sólidos', nSecao => residuosDocumento(resultado, estudo, nSecao), 'mem-residuos')
+    + adicionar('Resíduos sólidos', nSecao => residuosDocumento(resultado, estudoEfetivo, nSecao), 'mem-residuos')
     + adicionar('Proveniência dos critérios', () => `<p>${e(referencia.arquivo)} · ${e(referencia.tabelasVersao)}<br>SHA-256: <span class="mem-hash">${e(referencia.sha256)}</span></p>
       ${somenteResiduos ? '' : tabela(['Critério', 'Base', 'Coeficiente', 'Unidade', 'Fonte'], criterios)}
       <p>Critérios reproduzidos do Recalque Potável 49, com premissas e ajustes descritos neste estudo. Não constituem declaração de conformidade normativa.</p>`)

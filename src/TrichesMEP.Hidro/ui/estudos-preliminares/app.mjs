@@ -1,7 +1,7 @@
 import { enviar, aoReceber } from '../comum/ponte.mjs';
 import { lerNumero, formatarNumero } from '../comum/numeros.mjs';
-import { novoEstudo, aplicarPrevia, consolidarAmbientes } from './estado.mjs';
-import { calcularEstudo } from './calculos.mjs';
+import { novoEstudo, aplicarPrevia, consolidarAmbientes, resumoPopulacaoModelo } from './estado.mjs';
+import { calcularEstudo, calcularPopulacaoEstudo } from './calculos.mjs';
 import { ocupacoes, catalogoTanques, tiposComerciais, referencia } from './catalogo.mjs';
 import { gerarMemorial, renderizarResultado } from './memorial.mjs';
 import { renderizarCriterios } from './criterios-consumo.mjs';
@@ -9,6 +9,7 @@ import { criarFiguraTanque } from './reservatorios-imagens.mjs';
 let estudo = novoEstudo(), previa = null, fontes = [], selecoes = new Map(), escuro = true, iniciado = false;
 let controlesImpressao = [];
 let alterado = false;
+let abaAtiva = 'agua';
 const $ = id => document.getElementById(id);
 const clone = x => JSON.parse(JSON.stringify(x));
 const el = (tag, texto, classe) => {
@@ -25,6 +26,7 @@ function invalidar(marcar = true) {
   if(marcar)alterado=true;
   estudo.resultado = null;
   $('painel-resultado').replaceChildren(el('p', 'Premissas alteradas. Calcule novamente para atualizar o resumo.', 'vazio'));
+  renderResumoPopulacao();
 }
 
 function confirmarDescarte() {
@@ -155,35 +157,133 @@ function tema(valor) {
 function renderFontes() {
   const host=$('fontes');
   host.replaceChildren();
-  if(!fontes.length)host.append(el('p','Nenhuma origem disponível no projeto atual ou nos vínculos. Você pode preencher parcelas manuais.','vazio'));
-  for(const f of fontes) {
-    const bloco=el('div',undefined,'fonte'),l=el('label',undefined,'confirmacao');
-    const c=check(selecoes.has(f.id),v=> {
-      if(v)selecoes.set(f.id, {
-        fonteId:f.id,faseId:null,opcaoId:null,parametroUnidade:null
-      });
-      else selecoes.delete(f.id);
-      estudo.coleta.ocorrenciasDistintasConfirmadas=false;
-      renderFontes();
-    },`Selecionar ${f.nome}`);
-    c.disabled=f.carregado===false;
-    l.append(c,el('strong',`${f.nome} · ${f.tipo}${f.carregado===false?' · Descarregado':''}`));
-    bloco.append(l);
-    const grade=el('div',undefined,'grade-campos');
-    const s=selecoes.get(f.id);
-    if(s) {
-      for(const[chave,nome,lista]of[['faseId','Fase',f.fases],['opcaoId','Opção de projeto',f.opcoes],['parametroUnidade','Parâmetro de unidade',f.parametrosUnidade]]) {
-        const op=[['','Escolher…'],...(lista??[]).map(v=>typeof v==='string'?[v,v]:[v.id??v.nome,v.nome??v.id])];
-        campo(grade,nome,escolha(s[chave],op,v=>s[chave]=v||null,`${nome} · ${f.nome}`));
-      }
-      bloco.append(grade);
+  const atual=estudo.coleta.fonteSelecionadaId??'';
+  const opcoes=[['','Escolher projeto ou vínculo…'],...fontes.map(f=>[f.id,`${f.nome}${f.carregado===false?' · Descarregado':''}`])];
+  if(atual&&!fontes.some(f=>f.id===atual))opcoes.push([atual,'Origem indisponível — selecione novamente']);
+  const seletor=escolha(atual,opcoes,id=> {
+    estudo.coleta.fonteSelecionadaId=id||null;
+    const fonte=fontes.find(f=>f.id===id&&f.carregado!==false);
+    if(fonte&&!selecoes.has(id))selecoes.set(id,selecaoInicial(fonte));
+    renderOpcoesOrigem();
+    renderCampos();
+  },'Modelo de arquitetura');
+  seletor.id='origem-arquitetura';
+  for(const opcao of seletor.children) {
+    const f=fontes.find(f=>f.id===opcao.value);
+    opcao.disabled=f?.carregado===false||(opcao.value===atual&&atual&&!f);
+  }
+  campo(host,'Modelo de arquitetura',seletor);
+  renderOpcoesOrigem();
+}
+
+function selecaoInicial(fonte,anterior) {
+  const s={fonteId:fonte.id};
+  for(const[chave,lista]of[['faseId',fonte.fases],['opcaoId',fonte.opcoes],['parametroUnidade',fonte.parametrosUnidade]]) {
+    const valores=(lista??[]).map(v=>typeof v==='string'?v:v.id??v.nome);
+    const origem=chave==='faseId'?'faseDefinidaPor':chave==='opcaoId'?'opcaoDefinidaPor':null;
+    if(anterior) {
+      s[chave]=valores.includes(anterior[chave])?anterior[chave]:null;
+      if(origem&&s[chave]&&anterior[origem])s[origem]=anterior[origem];
+      continue;
     }
-    if(f.tipo==='IFC')bloco.append(el('p','A fase de importação não confirma a fase real da arquitetura.','ajuda'));
-    host.append(bloco);
+    const sugerida=fonte.selecaoSugerida?.[chave];
+    s[chave]=valores.includes(sugerida)?sugerida
+      :chave==='faseId'&&valores.length===1?valores[0]
+      :chave==='opcaoId'&&valores.includes('-1')?'-1'
+      :chave==='opcaoId'&&valores.length===1?valores[0]:null;
+    if(origem&&s[chave])s[origem]=fonte.selecaoSugerida?.[origem]??(chave==='faseId'?'fase única':'modelo principal');
+  }
+  return s;
+}
+
+function renderOpcoesOrigem() {
+  const grade=$('opcoes-origem');
+  grade.replaceChildren();
+  const f=fontes.find(f=>f.id===estudo.coleta.fonteSelecionadaId&&f.carregado!==false);
+  const s=f?selecoes.get(f.id):null;
+  if(f&&s) {
+    for(const[chave,nome,lista]of[['faseId','Fase',f.fases],['opcaoId','Opção de projeto',f.opcoes],['parametroUnidade','Parâmetro de unidade',f.parametrosUnidade]]) {
+      const op=[['','Escolher…'],...(lista??[]).map(v=>typeof v==='string'?[v,v]:[v.id??v.nome,v.nome??v.id])];
+      campo(grade,nome,escolha(s[chave],op,v=> {
+        s[chave]=v||null;
+        if(chave==='faseId')s.faseDefinidaPor='manual';
+        if(chave==='opcaoId')s.opcaoDefinidaPor='manual';
+      },`${nome} · ${f.nome}`));
+    }
+    if(s.faseDefinidaPor)grade.append(el('p',`Fase: ${s.faseDefinidaPor}. Confira essa seleção antes de usar a população.`, 'ajuda'));
+    if(f.tipo==='IFC')grade.append(el('p','A fase de importação não confirma a fase real da arquitetura.','ajuda'));
   }
   const c=$('confirmacao-origens');
   c.replaceChildren();
-  if(selecoes.size>1||new Set((previa?.fontes??estudo.coleta.fontes??[]).map(f=>f.id)).size>1)booleano(c,'Confirmo que estas origens representam ocorrências distintas, sem duplicar a mesma arquitetura no projeto atual e nos vínculos RVT/IFC.',estudo.coleta,'ocorrenciasDistintasConfirmadas');
+  if(new Set((previa?.fontes??estudo.coleta.fontes??[]).map(f=>f.id)).size>1)booleano(c,'Confirmo que estas origens representam ocorrências distintas, sem duplicar a mesma arquitetura no projeto atual e nos vínculos RVT/IFC.',estudo.coleta,'ocorrenciasDistintasConfirmadas');
+}
+
+function renderPopulacao() {
+  const modo=estudo.populacao.modo;
+  const host=$('modo-populacao');
+  host.replaceChildren();
+  const controle=escolha(modo??'',[['','Escolher modo…'],['modelo','Calcular a partir do modelo'],['manual','Informar população manualmente']],v=> {
+    if(!['modelo','manual'].includes(v))return;
+    estudo.populacao.modo=v;
+    if(v==='manual')estudo.populacao.manual??={pessoas:null,perCap:null};
+    renderPopulacao();
+    renderCampos();
+  },'Origem da população');
+  controle.id='origem-populacao';
+  controle.children[0].disabled=true;
+  campo(host,'Origem da população',controle);
+  $('aviso-modo-populacao').textContent=modo==='manual'
+    ?'Informe pessoas e consumo por pessoa. Dados do modelo e parcelas anteriores permanecem guardados.'
+    :modo==='modelo'?'A população reconhecida é uma prévia. Revise os dados antes de adotar o resultado.'
+    :'Cálculo pelas parcelas preservadas. Escolha modelo ou manual para alterar a base da população.';
+  const manual=$('entrada-populacao-manual');
+  manual.replaceChildren();
+  manual.hidden=modo!=='manual';
+  if(modo==='manual') {
+    const dados=estudo.populacao.manual??{pessoas:null,perCap:null};
+    for(const[chave,nome]of[['pessoas','População informada (pessoas)'],['perCap','Consumo por pessoa (L/pessoa·dia)']]) {
+      campo(manual,nome,numero(dados[chave],v=> {
+        estudo.populacao.manual??={pessoas:null,perCap:null};
+        estudo.populacao.manual[chave]=v;
+      },nome));
+    }
+  }
+  renderResumoPopulacao();
+}
+
+function renderResumoPopulacao() {
+  const host=$('resultados-populacao');
+  if(!host)return;
+  host.replaceChildren();
+  const modo=estudo.populacao.modo;
+  const resumo=resumoPopulacaoModelo(estudo,previa);
+  const efetiva=calcularPopulacaoEstudo(estudo);
+  const indisponivel=modo==='modelo'&&estudo.coleta.fonteSelecionadaId
+    &&!fontes.some(f=>f.id===estudo.coleta.fonteSelecionadaId&&f.carregado!==false);
+  const calculado=(rotulo,valor)=> {
+    const grupo=el('div',undefined,'campo-calculado');
+    grupo.append(el('span','Calculado','rotulo-calculado'));
+    const saida=el('input');
+    saida.readOnly=true;
+    saida.setAttribute('readonly','');
+    saida.setAttribute('aria-label',rotulo);
+    saida.value=Number.isFinite(valor)?formatarNumero(valor):'Não determinado';
+    campo(grupo,rotulo,saida);
+    host.append(grupo);
+  };
+  if(modo==='modelo')calculado('População reconhecida no modelo (pessoas)',indisponivel?null:resumo.pessoasAgua);
+  calculado('População usada no cálculo (pessoas)',indisponivel?null:efetiva.pessoasAgua);
+  const pendentes=$('pendencias-populacao');
+  pendentes.replaceChildren();
+  if(indisponivel)pendentes.append(el('p','A origem selecionada está indisponível ou descarregada. Escolha uma origem carregada e releia o modelo. Os dados anteriores permanecem guardados.','aviso aviso-atencao'));
+  const pendencias=modo==='modelo'?resumo.pendencias:efetiva.pendencias;
+  if(modo==='modelo')pendentes.append(el('p',`${resumo.reconhecidos} de ${resumo.totalAmbientes} ambientes reconhecidos. ${resumo.parcial?'Prévia parcial. ':''}${resumo.revisaoPendente?'Revisão pendente.':''}`, 'ajuda'));
+  if(pendencias?.length) {
+    const lista=el('ul',undefined,'pendencias-populacao');
+    for(const p of pendencias.slice(0,5))lista.append(el('li',p.mensagem??String(p)));
+    if(pendencias.length>5)lista.append(el('li',`Mais ${pendencias.length-5} pendências. Confira a revisão dos dados.`));
+    pendentes.append(lista);
+  }
 }
 
 function renderAmbientes() {
@@ -304,7 +404,6 @@ function renderCampos() {
   const p=$('campos-populacao');
   p.replaceChildren();
   numerico(p,'População de água registrada (pessoas, informativo)',estudo.populacao,'adotadaAgua');
-  numerico(p,'População resíduos a transferir (pessoas, opcional)',estudo.populacao,'adotadaResiduos');
   p.append(el('p', 'O consumo é calculado pelas parcelas e complementos. A população de água registrada acima não altera esses cálculos.', 'ajuda'));
   const c=$('campos-consumo');
   c.replaceChildren();
@@ -313,7 +412,7 @@ function renderCampos() {
     areasComunsM2:'Áreas comuns manuais (m²)',lojasM2:'Lojas complementares manuais (m²)',lojasDivisor:'Área por pessoa nas lojas (m²/pessoa)',zeladores:'Zeladoria (pessoas)',zeladoriaLdiaPorPessoa:'Consumo zeladoria (L/pessoa·dia, opcional)',lavanderiaMaquinas:'Lavanderia (máquinas)',lavanderiaLmaquina:'Lavanderia (L/máquina·dia)'
   }))numerico(c,n,co,k);
   numerico(c,'Consumo adotado (L/dia)',estudo.consumo,'adotadoLdia');
-  if(estudo.consumo.complementosModelo)c.append(el('p',`Consolidados da arquitetura: áreas comuns ${formatarNumero(estudo.consumo.complementosModelo.areasComunsM2)} m²; lojas ${formatarNumero(estudo.consumo.complementosModelo.lojasM2)} m².`, 'ajuda'));
+  if(estudo.consumo.complementosModelo&&!['modelo','manual'].includes(estudo.populacao.modo))c.append(el('p',`Consolidados da arquitetura: áreas comuns ${formatarNumero(estudo.consumo.complementosModelo.areasComunsM2)} m²; lojas ${formatarNumero(estudo.consumo.complementosModelo.lojasM2)} m².`, 'ajuda'));
   const re=$('campos-reservatorios');
   re.replaceChildren();
   for(const[k,n]of Object.entries({
@@ -326,23 +425,51 @@ function renderCampos() {
   renderTanques();
   const rr=$('campos-residuos');
   rr.replaceChildren();
-  numerico(rr,'População residencial adotada para resíduos (pessoas)',estudo.residuos,'populacao');
+  numerico(rr,'População resíduos a transferir (pessoas, opcional)',estudo.populacao,'adotadaResiduos');
+  campo(rr,'População residencial adotada para resíduos (pessoas)',numero(estudo.residuos.populacao,v=> {
+    estudo.residuos.populacao=v;
+    renderCampos();
+  },'População residencial adotada para resíduos (pessoas)'));
   textual(rr,'Justificativa da população adotada',estudo.residuos,'justificativaPopulacao');
+  const residuoEfetivo=calcularEstudo(estudo).residuos;
+  const derivadas=residuoEfetivo.fonteModeloId!=null
+    ||residuoEfetivo.pendencias.some(p=>p.campo==='coleta.fonteSelecionadaId');
+  const fonteDisponivel=id=>fontes.some(f=>f.id===id&&f.carregado!==false);
+  const determinadas=!derivadas||(residuoEfetivo.populacaoUnidades!=null&&fonteDisponivel(residuoEfetivo.fonteModeloId));
+  const vazias={u1:null,u2:null,u3:null,u4:null};
+  const unidades=derivadas?(determinadas?residuoEfetivo.entradaEfetiva.unidades:vazias):estudo.residuos.unidades;
   for (let i = 1; i <= 4; i++) {
     const nome = `Unidades de ${i} dormitório${i > 1 ? 's' : ''}`;
-    campo(rr, nome, numero(estudo.residuos.unidades[`u${i}`], valor => {
+    const entrada=campo(rr, nome, numero(unidades[`u${i}`], valor => {
+      if(derivadas)estudo.residuos.unidades=clone(unidades);
       estudo.residuos.unidades[`u${i}`] = valor;
       estudo.residuos.unidadesEditadas = true;
+      renderCampos();
     }, nome));
+    if(derivadas) {
+      entrada.parentElement.classList.add('contagem-calculada');
+      entrada.parentElement.append(el('small',determinadas?'Calculado do modelo':'Não determinado','rotulo-calculado'));
+      if(!determinadas)entrada.placeholder='Não determinado';
+    }
   }
-  if(estudo.residuos.unidadesModelo) {
-    const contagem=estudo.residuos.unidadesModelo;
-    rr.append(el('p',`Contagem lida e agrupada da arquitetura: 1 dormitório ${contagem.u1}; 2 dormitórios ${contagem.u2}; 3 dormitórios ${contagem.u3}; 4 dormitórios ${contagem.u4}. Os campos acima são os valores adotados.`, 'ajuda'),botao('Usar contagem do modelo',()=> {
+  if(derivadas&&!determinadas)rr.append(el('p','Contagem de unidades não determinada para a origem selecionada. Revise os ambientes ou preencha manualmente as quatro quantidades; dados ausentes não são zero.','aviso aviso-atencao'));
+  const modoNovo=['modelo','manual'].includes(estudo.populacao.modo);
+  const previaContagem=modoNovo?calcularEstudo({...estudo,residuos:{...estudo.residuos,populacao:null,unidadesEditadas:false}}).residuos:null;
+  const podeUsarModelo=modoNovo?previaContagem.fonteModeloId!=null&&previaContagem.populacaoUnidades!=null&&fonteDisponivel(previaContagem.fonteModeloId)
+    :estudo.residuos.unidadesModelo!=null;
+  const contagem=modoNovo?(podeUsarModelo?previaContagem.entradaEfetiva.unidades:null):estudo.residuos.unidadesModelo;
+  if(contagem||modoNovo) {
+    const descricao=contagem?`Contagem da ${modoNovo?'origem selecionada':'arquitetura preservada'}: 1 dormitório ${contagem.u1}; 2 dormitórios ${contagem.u2}; 3 dormitórios ${contagem.u3}; 4 dormitórios ${contagem.u4}.`
+      :'A contagem da origem selecionada ainda não está disponível para adoção.';
+    const usar=botao('Usar contagem do modelo',()=> {
+      if(!podeUsarModelo)return;
       estudo.residuos.unidades=clone(contagem);
       estudo.residuos.unidadesEditadas=false;
       renderCampos();
       invalidar();
-    }));
+    });
+    usar.disabled=!podeUsarModelo;
+    rr.append(el('p',descricao,'ajuda'),usar);
   }
   for(const[k,vs]of Object.entries({
     seco:[1,2,3,6],rejeito:[2,3,6],organico:[2]
@@ -426,6 +553,7 @@ function resumoPrevia() {
 
 function render() {
   renderFontes();
+  renderPopulacao();
   renderAvisosLeitura();
   renderAmbientes();
   renderParcelas();
@@ -434,6 +562,36 @@ function render() {
   $('previa').textContent=resumoPrevia();
   $('btn-aplicar-previa').disabled=!previa;
   $('referencia').textContent=`${referencia.arquivo??'Recalque Potável 49'} · ${referencia.tabelasVersao??'recalque-49'} · SHA-256 ${referencia.sha256??''}`;
+  selecionarAba(abaAtiva);
+}
+
+function mostrarResultadoAtual() {
+  if(estudo.resultado)$('painel-resultado').innerHTML=renderizarResultado(estudo.resultado,
+    abaAtiva==='residuos'?{somenteResiduos:true}:{somenteAgua:true});
+}
+
+function selecionarAba(aba,focar=false) {
+  abaAtiva=aba==='residuos'?'residuos':'agua';
+  document.documentElement.setAttribute('data-estudo',abaAtiva);
+  $('imagem-estudo').setAttribute('src',abaAtiva==='residuos'?'./residuos-preliminares.png':'./estudos-preliminares.png');
+  for(const nome of ['agua','residuos']) {
+    const ativa=nome===abaAtiva,botao=$(`aba-${nome}`);
+    botao.setAttribute('aria-selected',String(ativa));
+    botao.setAttribute('tabindex',ativa?'0':'-1');
+    $(`painel-${nome}`).hidden=!ativa;
+    if(ativa&&focar)botao.focus();
+  }
+  for(const id of ['populacao','consumo','reservatorios','residuos']) {
+    const link=$(`nav-${id}`);
+    link.hidden=(id==='residuos')!==(abaAtiva==='residuos');
+    if(link.hidden)link.removeAttribute('aria-current');
+  }
+  const numeroResumo=abaAtiva==='residuos'?'03':'05';
+  $('numero-nav-resumo').textContent=numeroResumo;
+  $('btn-pdf-residuos').hidden=abaAtiva!=='residuos';
+  $('titulo-resumo').replaceChildren(el('span',numeroResumo),document.createTextNode(` Resumo · ${abaAtiva==='residuos'?'Resíduos sólidos':'População e reservatórios'}`));
+  mostrarResultadoAtual();
+  document.dispatchEvent?.(new Event('estudos:aba-alterada'));
 }
 
 export function obterEstudo() {
@@ -446,17 +604,17 @@ export function receberCarga(dados) {
   alterado = typeof dados.alteracoesPendentes === 'boolean'
     ? dados.alteracoesPendentes : dados.previa != null;
   previa=dados.previa?clone(dados.previa):null;
+  if(dados.aba==='residuos')abaAtiva='residuos';
+  else if(['agua','populacao','consumo','reservatorios'].includes(dados.aba))abaAtiva='agua';
   fontes=clone(dados.fontes??[]);
   selecoes=new Map();
-  for(const origem of previa?.fontes??[]) {
+  for(const origem of [...(estudo.coleta.fontes??[]),...(previa?.fontes??[])]) {
     const f=fontes.find(f=>f.id===origem.id&&f.carregado===true),anterior=origem.selecao;
     if(!f||anterior?.fonteId!==f.id)continue;
-    const s={fonteId:f.id};
-    for(const[chave,lista]of[['faseId',f.fases],['opcaoId',f.opcoes],['parametroUnidade',f.parametrosUnidade]]) {
-      s[chave]=(lista??[]).some(v=>(typeof v==='string'?v:v.id??v.nome)===anterior[chave])?anterior[chave]:null;
-    }
-    selecoes.set(f.id,s);
+    selecoes.set(f.id,selecaoInicial(f,anterior));
   }
+  const selecionada=fontes.find(f=>f.id===estudo.coleta.fonteSelecionadaId&&f.carregado!==false);
+  if(selecionada&&!selecoes.has(selecionada.id))selecoes.set(selecionada.id,selecaoInicial(selecionada));
   tema(dados.preferencias?.IsDarkTheme??escuro);
   $('versao').textContent=dados.versao??'';
   mensagem();
@@ -530,7 +688,7 @@ function renderContentores(resultado) {
 
 export function recalcular() {
   estudo.resultado=calcularEstudo(estudo);
-  $('painel-resultado').innerHTML=renderizarResultado(estudo.resultado);
+  mostrarResultadoAtual();
   renderContentores(estudo.resultado);
   mensagem(estudo.resultado.completo?'Cálculo atualizado. Confira os valores e critérios antes de emitir.':'Cálculo preliminar: resolva as pendências listadas no resumo.');
   return estudo.resultado;
@@ -539,7 +697,7 @@ export function recalcular() {
 function operacao(cmd,extras= {
 }) {
   return enviar(cmd, {
-    estudo:obterEstudo(),aba:'resumo',...extras
+    estudo:obterEstudo(),aba:abaAtiva,...extras
   });
 }
 
@@ -573,17 +731,30 @@ function adicionarParcela(criterio='multifam',descricao='Nova parcela') {
   });
   invalidar();
   renderParcelas();
+  $('detalhes-populacao').open=true;
+  mensagem(estudo.populacao.modo
+    ?'Parcela guardada. Preencha os dados e escolha “Calcular pelas parcelas preservadas” para usá-la no cálculo.'
+    :'Parcela adicionada ao cálculo. Preencha quantidade e repetições.');
 }
 
 export function iniciar() {
   if(iniciado)return;
   iniciado=true;
   render();
+  for(const nome of ['agua','residuos']) {
+    const aba=$(`aba-${nome}`);
+    aba.addEventListener('click',()=>selecionarAba(nome));
+    aba.addEventListener('keydown',evento=> {
+      const destino=evento.key==='Home'?'agua':evento.key==='End'?'residuos'
+        :['ArrowLeft','ArrowRight'].includes(evento.key)?(nome==='agua'?'residuos':'agua'):null;
+      if(destino) { evento.preventDefault();selecionarAba(destino,true); }
+    });
+  }
   renderizarCriterios($('criterios-consumo'),id=> {
     const regra=ocupacoes.find(r=>r.id===id);
     if(!regra)return;
     adicionarParcela(id,regra.label);
-    mensagem(`Critério ${regra.label} adicionado à população. Preencha quantidade e repetições da nova parcela.`);
+    mensagem(`Critério ${regra.label} guardado nas parcelas. Preencha quantidade e repetições.${estudo.populacao.modo?' Escolha “Calcular pelas parcelas preservadas” para usá-lo no cálculo.':''}`);
     $('populacao').scrollIntoView?.({block:'start'});
   });
   tema(escuro);
@@ -591,21 +762,27 @@ export function iniciar() {
   globalThis.limparImpressaoRelatorio=limparImpressaoRelatorio;
   const acoes= {
     'btn-coletar':()=> {
-      if(!selecoes.size) {
-        mensagem('Selecione ao menos uma origem carregada para ler os ambientes.');
+      const fonte=fontes.find(f=>f.id===estudo.coleta.fonteSelecionadaId&&f.carregado!==false);
+      const s=fonte?selecoes.get(fonte.id):null;
+      if(!s) {
+        mensagem('Selecione uma origem carregada para ler os ambientes.');
         return;
       }
-      for(const s of selecoes.values()) {
-        const f=fontes.find(f=>f.id===s.fonteId);
-        if(f?.tipo==='RVT'&&((f.fases?.length&&!s.faseId)||(f.opcoes?.length&&!s.opcaoId))) {
-          mensagem(`Escolha a fase e a opção de projeto de ${f.nome} antes da leitura.`);
-          return;
-        }
+      if(!s.faseId||!s.opcaoId) {
+        mensagem(`Escolha a fase e a opção de projeto de ${fonte.nome} na revisão dos dados antes da leitura.`);
+        $('detalhes-leitura-modelo').open=true;
+        return;
       }
       operacao('coletar', {
-        selecoes:[...selecoes.values()],aba:'origem'
+        selecoes:[s],aba:abaAtiva
       });
-    }, 'btn-aplicar-previa':()=>aplicarPreviaAtual($('substituir-correcoes').checked),'btn-consolidar':consolidar,'btn-calcular':recalcular, 'btn-parcela':()=>adicionarParcela(), 'btn-aplicar-consumo':()=> {
+    }, 'btn-aplicar-previa':()=>aplicarPreviaAtual($('substituir-correcoes').checked),'btn-consolidar':consolidar,'btn-calcular':recalcular, 'btn-parcela':()=>adicionarParcela(), 'btn-usar-parcelas':()=> {
+      delete estudo.populacao.modo;
+      renderPopulacao();
+      renderCampos();
+      invalidar();
+      mensagem('Cálculo pelas parcelas preservadas ativado. Dados manuais e do modelo continuam guardados.');
+    }, 'btn-aplicar-consumo':()=> {
       const r=calcularEstudo(estudo);
       if(!Number.isFinite(r.consumo.estimadoLdia)) {
         mensagem('Complete as parcelas de consumo antes de aplicar o estimado.');

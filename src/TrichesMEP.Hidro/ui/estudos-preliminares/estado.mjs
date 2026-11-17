@@ -1,4 +1,5 @@
 // Dados do modelo e dados adotados permanecem separados. Aplicar e consolidar são ações explícitas.
+import { calcularPopulacao } from './calculos.mjs';
 const copiar = valor => structuredClone(valor);
 const hash = 'FA254900C768E06D7499E555F09B2BAA9099F22BF726DF0206A97B0BA5297BA1';
 const valido = n => typeof n === 'number' && Number.isFinite(n) && n >= 0;
@@ -12,7 +13,7 @@ export function novoEstudo() {
     referencia: { arquivo: 'recalque-potavel_49.html', sha256: hash, tabelasVersao: 'recalque-49' },
     coleta: { fontes: [], coletadoUtc: null, revalidada: false, exigeRecoleta: false, fontesDesatualizadas: [],
       ocorrenciasDistintasConfirmadas: false, leituraParcialConfirmada: false, justificativaLeitura: '', pendencias: [], avisos: [] },
-    ambientes: [], populacao: { parcelas: [], adotadaAgua: null, adotadaResiduos: null },
+    ambientes: [], populacao: { modo: 'modelo', manual: { pessoas: null, perCap: null }, parcelas: [], adotadaAgua: null, adotadaResiduos: null },
     consumo: {
       complementos: { areasComunsM2: 0, lojasM2: 0, lojasDivisor: 7.5, zeladores: 0, lavanderiaMaquinas: 0, lavanderiaLmaquina: 3000 },
       complementosModelo: { areasComunsM2: 0, lojasM2: 0 }, adotadoLdia: null,
@@ -26,6 +27,59 @@ export function novoEstudo() {
       testadaM: 0, alturaSacosM: 1.2,
     }, resultado: null,
   };
+}
+
+// Estimativa para a tela: não aplica a prévia, não confirma revisão nem grava resultados.
+export function resumoPopulacaoModelo(estudo, previa = null) {
+  const fonteId = estudo?.coleta?.fonteSelecionadaId;
+  const pendencias = [], parcelas = [];
+  const avisar = (campo, mensagem) => pendencias.push({ campo, mensagem });
+  const resumo = { pessoasAgua: null, pendencias, parcial: false, totalAmbientes: 0, reconhecidos: 0, revisaoPendente: false };
+  if (!fonteId) {
+    avisar('coleta.fonteSelecionadaId', 'Escolha a arquitetura que será analisada.');
+    return resumo;
+  }
+  let linhas = estudo.ambientes ?? [];
+  if (previa?.fontes?.some(f => f.id === fonteId)) {
+    try { linhas = aplicarPrevia(novoEstudo(), previa).ambientes; }
+    catch (e) { avisar('coleta.previa', e.message); return { ...resumo, parcial: true }; }
+    for (const p of previa.pendencias ?? [])
+      avisar('coleta.previa', typeof p === 'string' ? p : p.mensagem ?? 'Leitura incompleta.');
+  }
+  linhas = linhas.filter(a => a.origem?.fonteId === fonteId && a.adotado?.incluir !== false && a.adotado?.uso !== 'ignorar');
+  resumo.totalAmbientes = linhas.length;
+  const guids = new Map();
+  for (const a of linhas) if (a.origem?.ifcGuid) guids.set(a.origem.ifcGuid, (guids.get(a.origem.ifcGuid) ?? 0) + 1);
+  for (const row of linhas) {
+    const a = row.adotado ?? {}, nome = row.lido?.nome ?? row.id;
+    resumo.revisaoPendente ||= !a.revisado;
+    if (guids.get(row.origem?.ifcGuid) > 1) {
+      avisar(`ambientes.${row.id}.ifcGuid`, `Identidade IFC repetida em ${nome}; não incluída na estimativa.`);
+      continue;
+    }
+    for (const p of row.pendencias ?? [])
+      avisar(`ambientes.${row.id}`, typeof p === 'string' ? p : p.mensagem ?? 'Dados a conferir.');
+    if (a.uso === 'areaComum' || a.uso === 'loja') continue; // Complementos de consumo têm quadro próprio.
+    let quantidade, criterio;
+    if (a.uso === 'dormitorio') {
+      quantidade = a.dormitorios; criterio = a.criterio || 'multifam';
+      if (!Number.isSafeInteger(quantidade) || quantidade < 0) quantidade = null;
+    } else if (a.uso === 'ocupacao') {
+      quantidade = a.quantidade ?? (areaPorCriterio.has(a.criterio) ? a.areaM2 : null);
+      criterio = a.criterio;
+    } else {
+      avisar(`ambientes.${row.id}.uso`, `Classifique ${nome} para completar a população.`);
+      continue;
+    }
+    const parcela = { id: row.id, criterio, quantidade, repeticoes: 1, perBed: a.perBed, perCap: a.perCap };
+    const r = calcularPopulacao([parcela]);
+    if (r.ok) { parcelas.push(parcela); resumo.reconhecidos++; }
+    else for (const p of r.pendencias) avisar(`ambientes.${row.id}`, `${nome}: ${p.mensagem}`);
+  }
+  if (parcelas.length) resumo.pessoasAgua = calcularPopulacao(parcelas).pessoasAgua;
+  else avisar('populacao.modelo', 'População não determinada. Complete a leitura ou informe a população manualmente.');
+  resumo.parcial = pendencias.length > 0;
+  return resumo;
 }
 
 export function aplicarPrevia(estudo, previa, substituirCorrecoes = false) {
@@ -94,7 +148,8 @@ export function consolidarAmbientes(estudo) {
         falhar(`ambientes.${row.id}.dormitorios`, `Informe a quantidade de dormitórios de ${nome}.`); continue;
       }
       const criterio = a.criterio || 'multifam';
-      const chaveGrupo = criterio === 'custom' ? JSON.stringify([criterio, a.perBed ?? null, a.perCap ?? null]) : criterio;
+      const chaveGrupo = JSON.stringify([row.origem?.fonteId ?? '', criterio,
+        ...(criterio === 'custom' ? [a.perBed ?? null, a.perCap ?? null] : [])]);
       if (!dormitorios.has(chaveGrupo)) dormitorios.set(chaveGrupo, { criterio, quantidade: 0, origemIds: [],
         ...(criterio === 'custom' ? { perBed: a.perBed ?? null, perCap: a.perCap ?? null } : {}) });
       dormitorios.get(chaveGrupo).quantidade += a.dormitorios;
@@ -118,7 +173,7 @@ export function consolidarAmbientes(estudo) {
     } else falhar(`ambientes.${row.id}.uso`, `Classifique o uso de ${nome} ou exclua essa linha.`);
   }
   for (const [chave, dados] of dormitorios)
-    parcelas.push({ id: `modelo-dormitorios-${encodeURIComponent(chave)}`, descricao: 'Dormitórios da arquitetura vinculada',
+    parcelas.push({ id: `modelo-dormitorios-${encodeURIComponent(chave)}`, descricao: 'Dormitórios do modelo',
       ...dados, repeticoes: 1 });
   const counts = contagens();
   for (const [id, quantidade] of unidades) {

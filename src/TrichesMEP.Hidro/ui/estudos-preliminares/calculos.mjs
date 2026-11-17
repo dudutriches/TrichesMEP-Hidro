@@ -48,10 +48,78 @@ export function calcularPopulacao(entradas) {
   return retorno(pendencias, { pessoasAgua: pendencias.length ? null : pessoasAgua, consumoLdia: pendencias.length ? null : consumoLdia, parcelas });
 }
 
+// A escolha altera apenas a entrada efetiva do cálculo; parcelas e valores guardados não são apagados.
+export function calcularPopulacaoEstudo(estudo = {}) {
+  const p = estudo?.populacao || {};
+  if (p.modo == null) return calcularPopulacao(p.parcelas);
+  if (p.modo === 'manual') {
+    const r = calcularPopulacao([{ id: 'populacao-manual', descricao: 'População informada manualmente',
+      criterio: 'custom', quantidade: p.manual?.pessoas, repeticoes: 1, perBed: 1, perCap: p.manual?.perCap }]);
+    if (r.ok) r.parcelas[0].memoria = `${r.pessoasAgua} pessoas × ${r.parcelas[0].perCap} L/pessoa·dia = ${r.consumoLdia} L/dia. População informada manualmente.`;
+    r.pendencias = r.pendencias.map(item => ({ ...item, campo: item.campo
+      .replace('populacao.parcelas.0.quantidade', 'populacao.manual.pessoas')
+      .replace('populacao.parcelas.0.perCap', 'populacao.manual.perCap')
+      .replace('populacao.parcelas.0', 'populacao.manual') }));
+    return r;
+  }
+  const pendencias = [], parcelas = [], fonte = estudo?.coleta?.fonteSelecionadaId;
+  if (p.modo !== 'modelo') erro(pendencias, 'populacao.modo', 'Escolha população pelo modelo ou informada manualmente.');
+  else if (!fonte) erro(pendencias, 'coleta.fonteSelecionadaId', 'Escolha a arquitetura para calcular a população.');
+  else {
+    const ambientes = new Map((estudo?.ambientes || []).map(a => [a.id, a]));
+    for (const [i, parcela] of (Array.isArray(p.parcelas) ? p.parcelas : []).entries()) {
+      const ids = parcela?.origemIds;
+      if (!Array.isArray(ids) || !ids.length) continue; // Parcelas manuais preservadas, fora deste modo.
+      const origens = ids.map(id => ambientes.get(id));
+      if (origens.some(a => !a?.origem?.fonteId) ||
+          (origens.some(a => a.origem.fonteId === fonte) && origens.some(a => a.origem.fonteId !== fonte))) {
+        erro(pendencias, `populacao.parcelas.${i}.origemIds`, 'Consolide novamente os ambientes: a parcela tem origens misturadas ou não identificadas.');
+      } else if (origens.every(a => a.origem.fonteId === fonte)) {
+        if (origens.some(a => a.adotado?.incluir === false || a.adotado?.uso === 'ignorar'))
+          erro(pendencias, `populacao.parcelas.${i}.origemIds`, 'Consolide novamente os ambientes após alterar as ocorrências incluídas.');
+        else parcelas.push(parcela);
+      }
+    }
+  }
+  const r = calcularPopulacao(parcelas);
+  if (pendencias.length) return retorno([...pendencias, ...r.pendencias], { pessoasAgua: null, consumoLdia: null, parcelas: r.parcelas });
+  return r;
+}
+
+function guidsDuplicadosDaFonte(estudo, fonte) {
+  const vistos = new Set(), duplicados = new Set();
+  for (const row of estudo?.ambientes || []) {
+    const guid = row.origem?.ifcGuid;
+    if (row.origem?.fonteId !== fonte || !row.adotado?.incluir || row.adotado?.uso === 'ignorar' || !guid) continue;
+    if (vistos.has(guid)) duplicados.add(guid);
+    vistos.add(guid);
+  }
+  return duplicados;
+}
+
+function complementosModeloEstudo(estudo, pendencias) {
+  const modo = estudo?.populacao?.modo;
+  if (modo == null) return estudo?.consumo?.complementosModelo || {};
+  const r = { areasComunsM2: 0, lojasM2: 0 };
+  if (modo !== 'modelo') return r;
+  const fonte = estudo?.coleta?.fonteSelecionadaId;
+  if (!fonte) return r;
+  const duplicados = guidsDuplicadosDaFonte(estudo, fonte);
+  for (const row of estudo?.ambientes || []) {
+    const a = row.adotado || {};
+    if (row.origem?.fonteId !== fonte || !a.incluir || !['areaComum', 'loja'].includes(a.uso)) continue;
+    if (duplicados.has(row.origem?.ifcGuid)) { erro(pendencias, `ambientes.${row.id}.ifcGuid`, 'Resolva o GUID IFC duplicado antes de calcular o complemento.'); continue; }
+    if (!a.revisado) { erro(pendencias, `ambientes.${row.id}.revisado`, 'Revise a área do modelo antes de calcular o complemento.'); continue; }
+    const area = numero(a.areaM2, null, `ambientes.${row.id}.areaM2`, pendencias);
+    if (area !== null) r[a.uso === 'loja' ? 'lojasM2' : 'areasComunsM2'] += area;
+  }
+  return r;
+}
+
 export function calcularConsumo(estudo = {}) {
-  const populacao = calcularPopulacao(estudo?.populacao?.parcelas);
+  const populacao = calcularPopulacaoEstudo(estudo);
   const pendencias = [...populacao.pendencias];
-  const c = estudo?.consumo || {}, a = c.complementos || {}, modelo = c.complementosModelo || {};
+  const c = estudo?.consumo || {}, a = c.complementos || {}, modelo = complementosModeloEstudo(estudo, pendencias);
   const areasComunsM2 = numero(a.areasComunsM2, 0, 'consumo.areasComunsM2', pendencias);
   const lojasM2 = numero(a.lojasM2, 0, 'consumo.lojasM2', pendencias);
   const areasModeloM2 = numero(modelo.areasComunsM2, 0, 'consumo.modelo.areasComunsM2', pendencias);
@@ -266,18 +334,57 @@ export function calcularResiduos(entrada = {}) {
   return retorno(pendencias, { populacao: p, populacaoUnidades, grupos, fluxos, totais, deposito });
 }
 
+function residuosUsamModelo(estudo) {
+  const modo = estudo?.populacao?.modo, r = estudo?.residuos || {};
+  return ['manual', 'modelo'].includes(modo) && r.populacao == null && r.unidadesEditadas !== true &&
+    (modo === 'modelo' || !!estudo?.coleta?.fonteSelecionadaId || (estudo?.ambientes || []).length > 0);
+}
+
+function calcularResiduosEstudo(estudo) {
+  const entradaEfetiva = objeto(estudo?.residuos) ? structuredClone(estudo.residuos) : {};
+  if (!residuosUsamModelo(estudo)) return { ...calcularResiduos(entradaEfetiva), entradaEfetiva, fonteModeloId: null };
+  const pendencias = [], unidades = { u1: 0, u2: 0, u3: 0, u4: 0 }, grupos = new Map();
+  const fonte = estudo?.coleta?.fonteSelecionadaId;
+  const duplicados = guidsDuplicadosDaFonte(estudo, fonte);
+  let residenciaisValidos = 0;
+  if (!fonte) erro(pendencias, 'coleta.fonteSelecionadaId', 'Escolha a arquitetura para calcular as unidades de resíduos ou informe os dados de resíduos manualmente.');
+  else for (const row of estudo?.ambientes || []) {
+    const a = row.adotado || {};
+    if (row.origem?.fonteId !== fonte || !a.incluir || a.uso !== 'dormitorio') continue;
+    if (duplicados.has(row.origem?.ifcGuid)) { erro(pendencias, `ambientes.${row.id}.ifcGuid`, 'Resolva o GUID IFC duplicado antes de calcular as unidades de resíduos.'); continue; }
+    if (!a.revisado) { erro(pendencias, `ambientes.${row.id}.revisado`, 'Revise o ambiente antes de calcular as unidades de resíduos.'); continue; }
+    const quartos = numero(a.dormitorios, null, `ambientes.${row.id}.dormitorios`, pendencias, false, true);
+    if (quartos === null) continue;
+    if (quartos === 0) { residenciaisValidos++; continue; }
+    const id = String(a.unidadeId ?? '').trim();
+    if (!id) { erro(pendencias, `ambientes.${row.id}.unidadeId`, 'Identifique a unidade ou informe a população de resíduos manualmente.'); continue; }
+    residenciaisValidos++;
+    grupos.set(id, (grupos.get(id) || 0) + quartos);
+  }
+  if (!residenciaisValidos) erro(pendencias, 'residuos.unidadesModelo', 'Unidades residenciais não determinadas. Complete os ambientes ou informe os dados de resíduos manualmente.');
+  for (const [id, quartos] of grupos) {
+    if (quartos >= 1 && quartos <= 4) unidades[`u${quartos}`]++;
+    else erro(pendencias, 'residuos.populacao', `A unidade ${id} tem ${quartos} dormitórios. Adote e justifique a população de resíduos.`);
+  }
+  entradaEfetiva.unidades = unidades;
+  if (pendencias.length) return retorno(pendencias, { populacao: null, populacaoUnidades: null, grupos: [], fluxos: [], totais: null, deposito: null, entradaEfetiva, fonteModeloId: fonte ?? null });
+  return { ...calcularResiduos(entradaEfetiva), entradaEfetiva, fonteModeloId: fonte };
+}
+
 export function calcularEstudo(estudo = {}) {
-  const populacao = calcularPopulacao(estudo?.populacao?.parcelas);
+  const populacao = calcularPopulacaoEstudo(estudo);
   const consumo = calcularConsumo(estudo);
   const reservatorios = calcularReservatorios(estudo?.reservatorios, consumo.adotadoLdia);
-  const residuos = calcularResiduos(estudo?.residuos);
+  const residuos = calcularResiduosEstudo(estudo);
   const pendencias = [...populacao.pendencias, ...consumo.pendencias, ...reservatorios.pendencias, ...residuos.pendencias];
   for (const [campo, chave] of [['adotadaAgua', 'pessoasAguaAdotadas'], ['adotadaResiduos', 'pessoasResiduosAdotadas']]) {
     const valor = estudo?.populacao?.[campo];
     populacao[chave] = valor == null ? null : numero(valor, null, `populacao.${campo}`, pendencias);
   }
-  const coleta = estudo?.coleta;
-  const temImportacao = populacao.parcelas.some(p => Array.isArray(p.origemIds) && p.origemIds.length) || (estudo?.ambientes || []).length > 0;
+  const integralmenteManual = estudo?.populacao?.modo === 'manual' && !residuosUsamModelo(estudo);
+  const coleta = integralmenteManual ? null : estudo?.coleta;
+  const ambientes = integralmenteManual ? [] : estudo?.ambientes || [];
+  const temImportacao = populacao.parcelas.some(p => Array.isArray(p.origemIds) && p.origemIds.length) || ambientes.length > 0;
   if (temImportacao && !coleta?.fontes?.length) erro(pendencias, 'coleta.fontes', 'Confirme a origem das parcelas importadas antes de concluir.');
   if (temImportacao && !coleta?.revalidada) erro(pendencias, 'coleta.revalidada', 'Revalide os dados da arquitetura vinculada.');
   if (coleta) {
@@ -288,7 +395,7 @@ export function calcularEstudo(estudo = {}) {
       if (coleta.fontes.length > 1 && !coleta.ocorrenciasDistintasConfirmadas) erro(pendencias, 'coleta.ocorrenciasDistintasConfirmadas', 'Confirme quais origens representam ocorrências distintas.');
     }
   }
-  for (const a of estudo?.ambientes || []) if (a.adotado?.incluir !== false) {
+  for (const a of ambientes) if (a.adotado?.incluir !== false) {
     // Diagnósticos lidos permanecem na origem. Após revisão e consolidação,
     // os bloqueios vigentes são os de coleta.pendencias, derivados dos valores adotados.
     if (!a.adotado?.revisado || !coleta?.revalidada)

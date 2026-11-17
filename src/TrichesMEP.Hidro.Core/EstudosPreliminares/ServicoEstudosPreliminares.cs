@@ -35,7 +35,7 @@ namespace TrichesMEP.Hidro.Core.EstudosPreliminares
           'identificacao':{'obra':'','cliente':'','responsavel':'','registro':'','art':'','endereco':'','revisao':''},
           'referencia':{'arquivo':'recalque-potavel_49.html','sha256':'FA254900C768E06D7499E555F09B2BAA9099F22BF726DF0206A97B0BA5297BA1','tabelasVersao':'recalque-49'},
           'coleta':{'fontes':[],'coletadoUtc':null,'revalidada':false,'exigeRecoleta':false,'fontesDesatualizadas':[],'ocorrenciasDistintasConfirmadas':false,'leituraParcialConfirmada':false,'justificativaLeitura':'','pendencias':[],'avisos':[]},
-          'ambientes':[],'populacao':{'parcelas':[],'adotadaAgua':null,'adotadaResiduos':null},
+          'ambientes':[],'populacao':{'modo':'modelo','manual':{'pessoas':null,'perCap':null},'parcelas':[],'adotadaAgua':null,'adotadaResiduos':null},
           'consumo':{'complementos':{'areasComunsM2':0,'lojasM2':0,'lojasDivisor':7.5,'zeladores':0,'lavanderiaMaquinas':0,'lavanderiaLmaquina':3000},'complementosModelo':{'areasComunsM2':0,'lojasM2':0},'adotadoLdia':null},
           'reservatorios':{'dias':2,'inferiorPercentual':60,'rtiL':0,'configuracao':'dividido','adotados':{'inf':null,'sup':null,'unico':null}},
           'residuos':{'populacao':null,'justificativaPopulacao':'','unidades':{'u1':0,'u2':0,'u3':0,'u4':0},'unidadesModelo':{'u1':0,'u2':0,'u3':0,'u4':0},'unidadesEditadas':false,'frequencias':{'seco':1,'rejeito':3,'organico':2},'vidroIndicador':4,'regiaoNorte':false,'coletaSeletivaVidro':true,

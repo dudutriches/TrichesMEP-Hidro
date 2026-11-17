@@ -19,9 +19,31 @@ namespace TrichesMEP.Hidro.Core.Tests.EstudosPreliminares
             Assert.Equal("TrichesMEP.EstudosPreliminares", (string)s.Estudo["tipo"]);
             Assert.Equal(JTokenType.Null, s.Estudo["consumo"]["adotadoLdia"].Type);
             Assert.Equal(2, (int)s.Estudo["reservatorios"]["dias"]);
+            Assert.Equal("modelo", (string)s.Estudo["populacao"]["modo"]);
+            Assert.Equal(JTokenType.Null, s.Estudo["populacao"]["manual"]["pessoas"].Type);
             Assert.False((bool)s.Estudo["coleta"]["revalidada"]);
             JObject clone = s.Estudo; clone["nome"] = "Outra coisa";
             Assert.Equal("", (string)s.Estudo["nome"]);
+        }
+
+        [Fact]
+        public void PopulacaoManualPersisteSemPerderParcelasENaoMigraLegado()
+        {
+            string path = Path.Combine(_pasta, "modo.json");
+            var s = new ServicoEstudosPreliminares();
+            JObject a = s.Estudo;
+            a["populacao"]["modo"] = "manual";
+            a["populacao"]["manual"] = new JObject { ["pessoas"] = 45, ["perCap"] = 200 };
+            a["populacao"]["parcelas"] = new JArray(new JObject { ["id"] = "preservada", ["quantidade"] = 6 });
+            Assert.True(s.Executar(new JObject { ["cmd"] = "salvar", ["estudo"] = a }, _ => path, null).Ok);
+            Assert.True(s.Executar(new JObject { ["cmd"] = "abrir" }, null, () => path).Ok);
+            Assert.True(JToken.DeepEquals(a["populacao"], s.Estudo["populacao"]));
+            ((JObject)a["populacao"]).Remove("modo");
+            ((JObject)a["populacao"]).Remove("manual");
+            Assert.True(s.Executar(new JObject { ["cmd"] = "salvar", ["estudo"] = a }, _ => path, null).Ok);
+            Assert.True(s.Executar(new JObject { ["cmd"] = "abrir" }, null, () => path).Ok);
+            Assert.Null(s.Estudo["populacao"]["modo"]);
+            Assert.True(JToken.DeepEquals(a["populacao"]["parcelas"], s.Estudo["populacao"]["parcelas"]));
         }
 
         [Fact]
