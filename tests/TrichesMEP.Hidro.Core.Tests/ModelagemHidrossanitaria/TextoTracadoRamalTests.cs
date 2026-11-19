@@ -71,6 +71,20 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             Assert.Equal(queda, quedaDaOrigem, 6);
         }
 
+        [Fact]
+        public void OrigemRecusadaCitaOLimiteQueARecusou()
+        {
+            // Ponta plana e ramal a 1,5 %: 0,86°, abaixo de 1° e acima dos 0,81° que a luva une. A frase dizia "menos de 1°".
+            Assert.False(TracadoRamal.SaidaAlinhada(1, 0, 0, 1.5, out double queda));
+            string texto = TextoTracadoRamal.SaidaDesalinhada(queda, 1.5);
+            Assert.Contains($"(até {0.81:0.##}°)", texto);
+            Assert.DoesNotContain("1°", texto.Replace($"{0.81:0.##}°", ""));
+            Assert.StartsWith("A ponta escolhida desce", texto);
+            Assert.Contains($"pedida é {1.5:0.##}%", texto);
+            Assert.True(TracadoRamal.SaidaAlinhada(1, 0, 0, 1.4, out _));
+            Assert.StartsWith("A ponta escolhida sobe 1%", TextoTracadoRamal.SaidaDesalinhada(-1, 1));
+        }
+
         [Theory]
         [InlineData(-500, 0, "atrás")]
         [InlineData(150, 0, "150 mm")] // em linha, curto demais

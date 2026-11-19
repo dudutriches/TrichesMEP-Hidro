@@ -107,9 +107,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             if (conferido.Id != conectorId) throw new InvalidOperationException("A ponta de continuação ficou ambígua.");
             XYZ eixo = conector.CoordinateSystem.BasisZ;
             if (!TracadoRamal.SaidaAlinhada(eixo.X, eixo.Y, eixo.Z, _declividade, out double queda))
-                throw new InvalidOperationException((queda < 0 ? $"A ponta escolhida sobe {-queda:0.##}%" : $"A ponta escolhida desce {queda:0.##}%")
-                    + $" no sentido do ramal e a declividade pedida é {_declividade:0.##}%. A luva só une tubos quase alinhados (menos de 1°): "
-                    + "escolha a outra ponta do tubo ou uma declividade mais próxima da dele.");
+                throw new InvalidOperationException(TextoTracadoRamal.SaidaDesalinhada(queda, _declividade));
             _tuboId = tuboId; _conectorId = conectorId;
             _origem = conector.Origin; _eixo = eixo;
             _dnMm = 2 * conector.Radius * Medida.MmPorPe;

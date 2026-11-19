@@ -77,9 +77,13 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             return alternativas.AsReadOnly();
         }
 
-        /// <summary>Cosseno da maior quebra que a luva aceita entre dois tubos. Medido no Revit 2023: une a 0,802°
-        /// (ponta plana e ramal a 1,4 %) e recusa a 0,917° (1,6 %). O limite fica logo acima do valor que uniu.</summary>
-        public static readonly double CossenoDeAlinhamento = Math.Cos(0.81 * Math.PI / 180);
+        /// <summary>Maior quebra, em graus, que a luva aceita entre dois tubos. Medido no Revit 2023: une a 0,802°
+        /// (ponta plana e ramal a 1,4 %) e recusa a 0,917° (1,6 %). O limite fica logo acima do valor que uniu.
+        /// A captura, a origem, a montagem e a mensagem leem este valor.</summary>
+        public const double LimiteDeAlinhamentoGraus = 0.81;
+
+        /// <summary>Cosseno de <see cref="LimiteDeAlinhamentoGraus"/>.</summary>
+        public static readonly double CossenoDeAlinhamento = Math.Cos(LimiteDeAlinhamentoGraus * Math.PI / 180);
 
         /// <summary>A luva só une tubos alinhados: diz se a ponta de origem, com o eixo dado para fora do tubo,
         /// aceita um ramal na declividade pedida, e quanto a ponta desce no sentido da saída (negativo: sobe).</summary>

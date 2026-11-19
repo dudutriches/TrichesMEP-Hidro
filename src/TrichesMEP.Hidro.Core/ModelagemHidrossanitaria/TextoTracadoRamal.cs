@@ -21,6 +21,14 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             return string.Join("\n", linhas);
         }
 
+        /// <summary>Por que a ponta de origem não aceita o ramal na declividade pedida (TracadoRamal.SaidaAlinhada falso),
+        /// com o mesmo limite da luva que a conferência usa.</summary>
+        public static string SaidaDesalinhada(double quedaDaOrigemPercentual, double declividadePercentual) =>
+            (quedaDaOrigemPercentual < 0 ? $"A ponta escolhida sobe {-quedaDaOrigemPercentual:0.##}%"
+                : $"A ponta escolhida desce {quedaDaOrigemPercentual:0.##}%")
+            + $" no sentido do ramal e a declividade pedida é {declividadePercentual:0.##}%. A luva só une tubos quase alinhados "
+            + $"(até {TracadoRamal.LimiteDeAlinhamentoGraus:0.##}°): escolha a outra ponta do tubo ou uma declividade mais próxima da dele.";
+
         /// <summary>Só anuncia o que a entrada faz em cada estado (ver EntradaTracadoRamal.Processar e
         /// EstadoTracadoRamal.Interpretar).</summary>
         /// <param name="liga">Há uma ponta livre capturada no destino atual, móvel ou fixado.

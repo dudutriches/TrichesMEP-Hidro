@@ -307,6 +307,10 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 
         private static bool Perto(XYZ a, XYZ b) => a.DistanceTo(b) <= ToleranciaPes;
         private static double DistanciaDoEixo(XYZ p, XYZ inicio, XYZ direcao) => (p - inicio).CrossProduct(direcao).GetLength();
+        // Opostos até 1°, pelos conectores reais. Não é o limite da rota (TracadoRamal.LimiteDeAlinhamentoGraus, 0,81°):
+        // a luva com comprimento fica no eixo do tubo existente e leva a ponta do tubo novo ao conector dela, o que
+        // aumenta a quebra entre os dois na razão L/(L - c), com L o tubo e c o recuo da luva (pela conta, 0,80° vira
+        // 0,92° com 200 e 26 mm). Apertar para 0,81° reverteria ligações que hoje se montam.
         private static bool Ligados(Connector a, Connector b) =>
             a.IsConnected && b.IsConnected && a.IsConnectedTo(b) && b.IsConnectedTo(a) && Perto(a.Origin, b.Origin) &&
             a.CoordinateSystem.BasisZ.DotProduct(b.CoordinateSystem.BasisZ) <= -Math.Cos(Math.PI / 180);
