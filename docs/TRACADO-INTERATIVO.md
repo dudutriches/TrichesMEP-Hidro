@@ -8,7 +8,9 @@ Pacotes seguintes, todos de 16/11/2026: o r40 corrige o primeiro clique depois d
 
 Em 17/11/2026 o branch passou a criar cada curva com 45° exatos entre os dois tubos, e não 45° em planta, e a montagem passou a conferir esse ângulo (seções "Rotas e precisão" e "Captura de ponta livre"). Essa mudança entra no pacote r51 e ainda não tem prova nativa.
 
-Em 19/11/2026 entraram as correções da análise de remendos (achados 21 a 29): o Esc no escopo encerra também com a entrada suspensa, e o portão dos pedidos passou ao Core (`EstadoTracadoRamal.Pedir`); o motivo sem rota sai de `TentarCalcular`; as recusas da captura têm ordem fixa; só a recusa da montagem de ensaio tira as rotas a 45°; a recusa da origem cita o limite de 0,81°; o aviso da montagem recusada depois do Esc só fecha pelo botão. Sem pacote nem prova nativa; o harness nativo foi ajustado aos nomes novos sem ser compilado.
+Em 19/11/2026 entraram as correções da análise de remendos (achados 21 a 29): o Esc no escopo encerra também com a entrada suspensa, e o portão dos pedidos passou ao Core (`EstadoTracadoRamal.Pedir`); o motivo sem rota sai de `TentarCalcular`; as recusas da captura têm ordem fixa; só a recusa da montagem de ensaio tira as rotas a 45°; a recusa da origem cita o limite de 0,81°; o aviso da montagem recusada depois do Esc só fecha pelo botão. O harness nativo foi ajustado aos nomes novos sem ser compilado.
+
+Pacote de 19/11/2026: **r52 montado, não instalado**, `0.2.0_20261119_r52`, assembly `0.2.0.2562`, de `34cc00f` com `-Desenvolvimento` (ângulo exato de 17/11 e correções de 19/11). Manifesto com 71 arquivos conferido por SHA-256; versão informativa `0.2.0+34cc00f`; loader sem mudança de fonte desde o r38. O número r51 ficou de fora porque pode existir no outro computador, montado de `01dc3f3`, e cada pasta de versão é imutável. A instalação continua só na hora da prova nativa ([plano de 17/11](superpowers/plans/2026-11-17-angulo-exato-das-conexoes.md), Task 5, com r52 no lugar do r51), que deve cobrir também o Esc com a entrada suspensa e a ponta desalinhada em planta dentro dos 0,81°.
 
 ## Uso
 
