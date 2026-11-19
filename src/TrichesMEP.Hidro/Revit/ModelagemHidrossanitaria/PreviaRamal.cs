@@ -95,12 +95,6 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             }
         }
 
-        internal PreviaRamal(UIDocument ui, IReadOnlyList<XYZ> pontos, double diametroPes) : this(ui)
-        {
-            try { Atualizar(pontos, diametroPes); }
-            catch { Dispose(); throw; }
-        }
-
         /// <summary>Publica um quadro imutável; chamar somente no contexto da API Revit.
         /// A cor é a do sistema do tubo de origem, quando definida. Com <paramref name="capturado"/>, um anel
         /// marca a ponta livre em que o ramal se prendeu. <paramref name="outras"/> são os eixos das rotas não

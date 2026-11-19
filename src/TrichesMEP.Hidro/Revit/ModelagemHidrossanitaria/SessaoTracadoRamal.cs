@@ -130,7 +130,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         }
 
         /// <summary>Monta e reverte uma rota a 45° para a prévia desenhar a curva que este tipo de tubo realmente cria
-        /// (preferências de roteamento). Uma vez por sessão: tipo e DN não mudam na continuação.</summary>
+        /// (preferências de roteamento). Uma vez por sessão: tipo e DN não mudam na continuação. Roda antes da inscrição
+        /// em DocumentChanged (ver Iniciar): o ensaio revertido não chega a DocumentoAlterado.</summary>
         private void EnsaiarCurvaReal()
         {
             double modulo = Math.Sqrt(_eixo.X * _eixo.X + _eixo.Y * _eixo.Y);
@@ -140,7 +141,6 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 origem.Y + 8 * y + 3 * x, _dnMm, _declividade, _minimoMm).FirstOrDefault(a => a.Id == "45-final")?.Rota;
             if (rota == null) return;
             XYZ[] pontos = Pontos(rota);
-            _montando = true;
             try
             {
                 MontadorRamal.Ensaiar(_doc, _tuboId, _conectorId, pontos, rota, r =>
@@ -155,7 +155,6 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 Log.Erro("Traçar Ramal: o ensaio da curva real falhou.", ex);
                 _erro = _avisoEnsaio = "A montagem de ensaio falhou com este tipo de tubo: " + ex.Message;
             }
-            finally { _montando = false; }
         }
 
         private void PedirPelaVista(AcaoTracadoRamal acao, int x, int y)
