@@ -239,6 +239,30 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         }
 
         [Fact]
+        public void AvisoNoLimiteDaLuvaDeixaADiferencaNaLuvaENaoNaCurva()
+        {
+            // Pior caso do aviso âmbar: ponta plana, de frente e a 500 mm do eixo, ramal a 1,4 % (0,80°, logo abaixo dos
+            // 0,81° que a luva une) e ponta quase meio milímetro abaixo da cota. A rota aceita chega com aviso, cada curva
+            // fica com 45° exatos (a montagem confere a 0,005°) e a diferença de declividade fica toda na luva.
+            double s = .014, cosseno = Math.Sqrt(.5) * (1 + s * s) - s * s, seno = Math.Sqrt(1 - cosseno * cosseno);
+            var ponta = Ponta(5000, 500, 1000 - (5000 - 500 * cosseno / seno + 500 / seno) * s - .49, quedaPercentual: 0);
+            CapturaRamal captura = Avaliar(ponta, 1.4);
+            Assert.Null(captura.Recusa);
+            Assert.Contains("a luva acompanha a ponta", captura.Aviso);
+            Assert.NotEmpty(captura.Alternativas);
+            foreach (var alternativa in captura.Alternativas)
+            {
+                var p = alternativa.Rota.PontosMm;
+                Assert.Equal(4, p.Count);
+                for (int i = 2; i < p.Count; i++)
+                    Assert.Equal(45, AlternativasRamalTests.AnguloGraus(p[i - 2], p[i - 1], p[i]), 6);
+                // Ponta plana e em linha em planta: a quebra na luva é a inclinação do último trecho.
+                double quebra = Math.Atan2(p[p.Count - 2].Z - p.Last().Z, AlternativasRamalTests.Horizontal(p[p.Count - 2], p.Last())) * 180 / Math.PI;
+                Assert.InRange(quebra, .79, TracadoRamal.LimiteDeAlinhamentoGraus);
+            }
+        }
+
+        [Fact]
         public void AvisoDaLigacaoDizComQuantoOUltimoTrechoChega()
         {
             // Ponta em linha, a 1%, 0,4 mm abaixo da cota da declividade: o trecho de 200 mm chega a 1,2%, não a 1%.
