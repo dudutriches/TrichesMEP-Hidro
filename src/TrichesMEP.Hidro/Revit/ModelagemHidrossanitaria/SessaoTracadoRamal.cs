@@ -416,7 +416,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 if (montagemConcluida || _invalidada || _estado.CancelamentoPedido || !ContextoAtual())
                 {
                     if (montagemConcluida) _erro = "O trecho foi criado, mas não foi possível continuar: " + _erro;
-                    Dispose(); Dialogos.Aviso(_erro);
+                    // Depois do Esc, só o botão fecha o aviso: um segundo Esc o fecharia antes da leitura.
+                    Dispose(); Dialogos.Aviso(_erro, ignorarEsc: _estado.CancelamentoPedido);
                 }
             }
             finally

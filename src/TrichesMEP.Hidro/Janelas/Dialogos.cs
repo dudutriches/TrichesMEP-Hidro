@@ -13,10 +13,10 @@ namespace TrichesMEP.Hidro.Janelas
         public const string TituloPadrao = "TrichesMEP Hidro";
         public const string LinkWebView2 = "https://developer.microsoft.com/microsoft-edge/webview2/";
 
-        /// <summary>Mensagem da seção 10 da spec: botão Fechar, sem ícone.</summary>
-        public static void Aviso(string texto)
+        /// <summary>Mensagem da seção 10 da spec: botão Fechar, sem ícone; com `ignorarEsc`, só o botão a fecha.</summary>
+        public static void Aviso(string texto, bool ignorarEsc = false)
         {
-            Mostrar(TituloPadrao, texto, null, false);
+            Mostrar(TituloPadrao, texto, null, false, ignorarEsc);
         }
 
         /// <summary>Pergunta Sim/Não da seção 10 (Não é o padrão); true só com Sim.</summary>
@@ -101,7 +101,7 @@ namespace TrichesMEP.Hidro.Janelas
             return dialogo.ShowDialog() == true ? dialogo.FileName : null;
         }
 
-        private static void Mostrar(string titulo, string instrucao, string rodape, bool atencao)
+        private static void Mostrar(string titulo, string instrucao, string rodape, bool atencao, bool ignorarEsc = false)
         {
             try
             {
@@ -111,6 +111,7 @@ namespace TrichesMEP.Hidro.Janelas
                     MainInstruction = instrucao,
                     CommonButtons = TaskDialogCommonButtons.Close
                 };
+                if (ignorarEsc) dialogo.AllowCancellation = false;
                 if (atencao) dialogo.MainIcon = TaskDialogIcon.TaskDialogIconWarning;
                 if (rodape != null) dialogo.FooterText = rodape;
                 dialogo.Show();
