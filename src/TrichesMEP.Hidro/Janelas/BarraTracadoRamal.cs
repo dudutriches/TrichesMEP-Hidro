@@ -52,7 +52,8 @@ namespace TrichesMEP.Hidro.Janelas
             Closing += (_, e) => { if (!_fechando) { e.Cancel = true; pedir(AcaoTracadoRamal.Cancelar); } };
             PreviewKeyDown += (_, e) =>
             {
-                // Na barra, Enter pertence somente ao botão focado. Esc sempre encerra a sessão.
+                // Na barra, Enter pertence somente ao botão focado. Esc sempre encerra a sessão: o hook da entrada já o
+                // toma na barra (EntradaViewportRamal); este caminho fica para quando o hook falhou.
                 if (e.Key == Key.Escape) { e.Handled = true; pedir(AcaoTracadoRamal.Cancelar); }
             };
         }

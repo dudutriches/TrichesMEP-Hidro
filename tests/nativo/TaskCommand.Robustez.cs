@@ -383,7 +383,7 @@ public static class TaskCommand
                 SessaoNaQa(atual);
                 object estado = F(atual, "_estado"), entrada = F(atual, "_entrada");
                 QaCommon.Require(!(bool)F(atual, "_ocupada") && !(bool)F(atual, "_invalidada") &&
-                    !(bool)F(atual, "_cancelar") && Tx(F(atual, "_pendente")) == "Nenhuma", "Sessao ocupada ou com pedido pendente.");
+                    !Cancelamento(atual) && Pendente(atual) == "Nenhuma", "Sessao ocupada ou com pedido pendente.");
                 entrada.GetType().GetMethod("HabilitarSeDisponivel", I).Invoke(entrada, null);
                 QaCommon.Require((bool)P(F(entrada, "_entrada"), "Habilitada"), "Entrada indisponivel; deixe a QA em primeiro plano.");
                 var mensagens = new List<object>();
@@ -404,12 +404,12 @@ public static class TaskCommand
                         MensagemPolitica(atual, 0x201, 0, xy[0], xy[1], mensagens);
                         MensagemPolitica(atual, 0x202, 0, xy[0], xy[1], mensagens);
                         string primeiro = QaCommon.Json.Serialize(Pt(F(atual, "_destinoPedido")));
-                        QaCommon.Require(Tx(F(atual, "_pendente")) == "FixarDestino" && F(atual, "_destinoPedido") != null, "Primeira pressao nao ficou pendente.");
+                        QaCommon.Require(Pendente(atual) == "FixarDestino" && F(atual, "_destinoPedido") != null, "Primeira pressao nao ficou pendente.");
                         r["antesSegundaPressao"] = Detalhe(atual);
                         MensagemPolitica(atual, 0x201, 0, xy[2], xy[3], mensagens);
                         MensagemPolitica(atual, 0x202, 0, xy[2], xy[3], mensagens);
                         r["depoisSegundaPressao"] = Detalhe(atual);
-                        QaCommon.Require(Tx(F(atual, "_pendente")) == "FixarDestino" && !(bool)P(estado, "Fixado") &&
+                        QaCommon.Require(Pendente(atual) == "FixarDestino" && !(bool)P(estado, "Fixado") &&
                             QaCommon.Json.Serialize(Pt(F(atual, "_destinoPedido"))) == primeiro, "Segunda pressao substituiu o pedido pendente.");
                         processar.Invoke(atual, null);
                         r["processado"] = Detalhe(atual); r["depois"] = Contagem(qa);
@@ -469,7 +469,7 @@ public static class TaskCommand
                             processar.Invoke(atual, null);
                             r["eventosDuranteMontagem"] = chamadas; r["erroCallback"] = erroCallback;
                             r["resultado"] = Detalhe(atual);
-                            QaCommon.Require(erroCallback == null && chamadas >= 1 && (bool)F(atual, "_cancelar") &&
+                            QaCommon.Require(erroCallback == null && chamadas >= 1 && Cancelamento(atual) &&
                                 Convert.ToInt32(F(atual, "_montagens")) == montagens + 1 && (bool)F(atual, "_descartada"),
                                 "Esc no commit nao encerrou preservando exatamente uma montagem.");
                         }
@@ -486,8 +486,8 @@ public static class TaskCommand
                 SessaoNaQa(atual);
                 object estado = F(atual, "_estado");
                 QaCommon.Require(!(bool)P(estado, "Fixado") && !(bool)F(atual, "_ocupada") &&
-                    !(bool)F(atual, "_invalidada") && !(bool)F(atual, "_cancelar") &&
-                    Tx(F(atual, "_pendente")) == "Nenhuma", "Requer sessao movel, livre e sem acao pendente.");
+                    !(bool)F(atual, "_invalidada") && !Cancelamento(atual) &&
+                    Pendente(atual) == "Nenhuma", "Requer sessao movel, livre e sem acao pendente.");
                 object[] pixels = QaCommon.Array(pedido["pixels"]);
                 QaCommon.Require(pixels.Length == (modo == "pedidoDuplo" ? 4 : 2), "Quantidade de coordenadas invalida.");
                 int[] xy = pixels.Select(Convert.ToInt32).ToArray();
@@ -542,10 +542,10 @@ public static class TaskCommand
                         QaCommon.Require(xy[0] != xy[2] || xy[1] != xy[3], "Os dois pedidos precisam de pixels diferentes.");
                         pedirAcao("FixarDestino", xy[0], xy[1]);
                         string primeiro = QaCommon.Json.Serialize(Pt(F(atual, "_destinoPedido")));
-                        QaCommon.Require(Tx(F(atual, "_pendente")) == "FixarDestino" && F(atual, "_destinoPedido") != null,
+                        QaCommon.Require(Pendente(atual) == "FixarDestino" && F(atual, "_destinoPedido") != null,
                             "Primeiro pedido nao ficou pendente.");
                         pedirAcao("FixarDestino", xy[2], xy[3]);
-                        QaCommon.Require(Tx(F(atual, "_pendente")) == "FixarDestino" &&
+                        QaCommon.Require(Pendente(atual) == "FixarDestino" &&
                             QaCommon.Json.Serialize(Pt(F(atual, "_destinoPedido"))) == primeiro, "Segundo pedido sobrescreveu o primeiro pendente.");
                         r["pendentePreservado"] = Detalhe(atual);
                         processar.Invoke(atual, null);
@@ -620,7 +620,7 @@ public static class TaskCommand
             pedir.Invoke(sessao, new object[] { P(decisao, "Acao"), x, y });
         }
         registro.Add(new { mensagem = "0x" + mensagem.ToString("X"), tecla = tecla, consumir = consumir, acao = acao,
-            pendente = Tx(F(sessao, "_pendente")), fixado = P(F(sessao, "_estado"), "Fixado"), montagens = F(sessao, "_montagens") });
+            pendente = Pendente(sessao), fixado = P(F(sessao, "_estado"), "Fixado"), montagens = F(sessao, "_montagens") });
         QaCommon.Require(consumir, "Politica nao consumiu a mensagem sintetica.");
     }
 
@@ -689,6 +689,9 @@ public static class TaskCommand
         return ponto == null || ponto is string ? null : new[] { (double)P(ponto, "X"), (double)P(ponto, "Y"), (double)P(ponto, "Z") };
     }
     private static string Tx(object o) { return o == null ? null : o.ToString(); }
+    // Acao pendente e pedido de encerrar ficam no estado da sessao (EstadoTracadoRamal.Pedir).
+    private static string Pendente(object sessao) { return Tx(P(F(sessao, "_estado"), "Pendente")); }
+    private static bool Cancelamento(object sessao) { return (bool)P(F(sessao, "_estado"), "CancelamentoPedido"); }
     private static double Pe(object mm) { return Convert.ToDouble(mm) / 304.8; }
     private static double Mm(double pes) { return pes * 304.8; }
     private static double[] Xyz(XYZ p) { return new[] { Mm(p.X), Mm(p.Y), Mm(p.Z) }; }
@@ -715,9 +718,11 @@ public static class TaskCommand
         if (s == null) return null;
         object e = F(s, "_estado");
         var d = new Dictionary<string, object>();
-        foreach (string n in new[] { "_descartada", "_invalidada", "_ocupada", "_montando", "_erro", "_montagens", "_conectorId", "_cancelar", "_inscrita" })
+        foreach (string n in new[] { "_descartada", "_invalidada", "_ocupada", "_montando", "_erro", "_montagens", "_conectorId", "_inscrita" })
             d[n] = F(s, n);
-        d["_pendente"] = Tx(F(s, "_pendente"));
+        // Mesmas chaves dos recibos anteriores: o pedido pendente e o de encerrar passaram ao estado.
+        d["_cancelar"] = Cancelamento(s);
+        d["_pendente"] = Pendente(s);
         ElementId tubo = F(s, "_tuboId") as ElementId;
         d["_tuboId"] = tubo == null ? (int?)null : tubo.IntegerValue;
         d["fixado"] = P(e, "Fixado"); d["encerrado"] = P(e, "Encerrado"); d["podeConfirmar"] = P(e, "PodeConfirmar");

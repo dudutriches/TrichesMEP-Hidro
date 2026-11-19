@@ -103,9 +103,14 @@ namespace TrichesMEP.Hidro.Janelas
         {
             // Basta o Revit ou a barra em primeiro plano, sem campo em edição: a prévia e o clique na planta não
             // dependem de o foco estar na barra, em Propriedades ou no Navegador (ver FocarVista ao entrar na planta).
-            if (_vista == IntPtr.Zero || !IsWindowVisible(_vista) || Editavel(GetFocus()) || !RevitOuBarraNaFrente()) return false;
+            return _vista != IntPtr.Zero && IsWindowVisible(_vista) && !Editavel(GetFocus()) && RevitOuBarraNaFrente()
+                && SemMenuNemArraste();
+        }
+
+        // Não tomar teclas de menus/popup/menu do sistema ou durante mover/redimensionar uma janela.
+        private bool SemMenuNemArraste()
+        {
             var estado = new EstadoThread { Tamanho = (uint)Marshal.SizeOf<EstadoThread>() };
-            // Não tomar teclas de menus/popup/menu do sistema ou durante mover/redimensionar uma janela.
             return GetGUIThreadInfo(_thread, ref estado) && (estado.Flags & 0x1E) == 0 && estado.Menu == IntPtr.Zero;
         }
 
@@ -147,8 +152,10 @@ namespace TrichesMEP.Hidro.Janelas
                         bool escopo = NaVista(mensagem.Janela) && VistaDisponivel()
                             && (!mouse || _area.Contem(mensagem.X, mensagem.Y));
                         // Esc com o foco na barra também é da sessão: durante a montagem a barra pode nem receber a tecla.
+                        // O Esc que fecha o menu do sistema da barra ou desfaz o arraste dela continua do Windows: a
+                        // política encerra com Esc mesmo com a entrada suspensa.
                         escopo |= teclado && tecla == 27 && _barra != IntPtr.Zero
-                            && (mensagem.Janela == _barra || IsChild(_barra, mensagem.Janela));
+                            && (mensagem.Janela == _barra || IsChild(_barra, mensagem.Janela)) && SemMenuNemArraste();
                         bool modificador = Pressionada(0x10) || Pressionada(0x11) || Pressionada(0x12)
                             || Pressionada(0x5B) || Pressionada(0x5C);
                         decisao = _entrada.Processar(mensagem.Tipo, tecla, repetida, modificador, escopo, Editavel(mensagem.Janela), mensagem.Tempo);

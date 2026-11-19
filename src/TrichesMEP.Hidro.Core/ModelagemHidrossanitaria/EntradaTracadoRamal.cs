@@ -90,8 +90,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 Suspender();
                 return default;
             }
-            if (!Habilitada) return default;
 
+            // Com a entrada suspensa nada está capturado, salvo o Esc abaixo: a soltura e a repetição seguem nativas.
             int identidade = mouse ? (mensagem <= 0x203 ? 1 : 2) : tecla;
             bool soltura = mensagem == 0x101 || mensagem == 0x202 || mensagem == 0x205;
             if (soltura) return new DecisaoEntradaRamal(_capturados.Remove(identidade), AcaoTracadoRamal.Nenhuma);
@@ -99,6 +99,9 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             // Não tomar a repetição de uma tecla cujo início pertenceu a outra ferramenta.
             if (teclado && repetida)
                 return new DecisaoEntradaRamal(_capturados.Contains(identidade), AcaoTracadoRamal.Nenhuma);
+            // Esc no escopo sempre encerra, também com a entrada suspensa. Cada caminho que a suspende (o clique na
+            // barra, o atalho de outra ferramenta, a espera do primeiro Idling) perdia o Esc para o Revit.
+            if (!Habilitada && !(teclado && tecla == 27)) return default;
             bool primeira = _capturados.Add(identidade);
             bool duplo = mensagem == 0x203 || mensagem == 0x206;
             var acao = !primeira || duplo ? AcaoTracadoRamal.Nenhuma

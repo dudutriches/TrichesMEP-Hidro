@@ -73,5 +73,53 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             estado.Fixar(); estado.Encerrar();
             Assert.Equal(AcaoTracadoRamal.FixarDestino, estado.Interpretar(AcaoTracadoRamal.FixarDestino));
         }
+        [Fact] public void EscDepoisDaConfirmacaoPedidaEncerraSoDepoisDela()
+        {
+            var estado = new EstadoTracadoRamal();
+            estado.AtualizarDestino(new Ponto(2000,600,0),Rotas()); estado.Fixar();
+            Assert.True(estado.Pedir(AcaoTracadoRamal.FixarDestino, false)); // clique com o destino fixado
+            Assert.True(estado.Pedir(AcaoTracadoRamal.Cancelar, false));
+            Assert.True(estado.CancelamentoPedido);
+            Assert.Equal(AcaoTracadoRamal.Confirmar, estado.RetirarPendente());
+            Assert.Equal(AcaoTracadoRamal.Nenhuma, estado.Pendente);
+            Assert.Equal(AcaoTracadoRamal.Nenhuma, estado.RetirarPendente());
+        }
+        [Fact] public void DepoisDoEscNadaMaisEntra()
+        {
+            var estado = new EstadoTracadoRamal();
+            estado.AtualizarDestino(new Ponto(2000,600,0),Rotas()); estado.Fixar();
+            Assert.True(estado.Pedir(AcaoTracadoRamal.Cancelar, false));
+            // Enter ou clique colado no Esc, antes de a sessão fechar, não cria ramal.
+            foreach (var acao in new[] { AcaoTracadoRamal.Confirmar, AcaoTracadoRamal.FixarDestino, AcaoTracadoRamal.FixarPontoLivre,
+                AcaoTracadoRamal.Alternar, AcaoTracadoRamal.AjustarDestino })
+                Assert.False(estado.Pedir(acao, false));
+            Assert.Equal(AcaoTracadoRamal.Nenhuma, estado.RetirarPendente());
+            Assert.True(estado.Pedir(AcaoTracadoRamal.Cancelar, false)); // o segundo Esc não muda nada
+        }
+        [Fact] public void OcupadaOuComAcaoPendenteSoOEscEntra()
+        {
+            var estado = new EstadoTracadoRamal();
+            estado.AtualizarDestino(new Ponto(2000,600,0),Rotas()); estado.Fixar();
+            Assert.False(estado.Pedir(AcaoTracadoRamal.Confirmar, true)); // durante a montagem
+            Assert.Equal(AcaoTracadoRamal.Nenhuma, estado.Pendente);
+            Assert.False(estado.Pedir(AcaoTracadoRamal.Nenhuma, false));
+            Assert.True(estado.Pedir(AcaoTracadoRamal.Alternar, false));
+            Assert.False(estado.Pedir(AcaoTracadoRamal.Confirmar, false)); // a primeira pendente fica
+            Assert.Equal(AcaoTracadoRamal.Alternar, estado.Pendente);
+            Assert.False(estado.CancelamentoPedido);
+            Assert.True(estado.Pedir(AcaoTracadoRamal.Cancelar, true)); // Esc durante a montagem vale
+            Assert.True(estado.CancelamentoPedido);
+            Assert.Equal(AcaoTracadoRamal.Alternar, estado.RetirarPendente());
+        }
+        [Fact] public void EncerradoNaoAceitaPedidoNemGuardaOPendente()
+        {
+            var estado = new EstadoTracadoRamal();
+            Assert.True(estado.Pedir(AcaoTracadoRamal.Alternar, false));
+            estado.Encerrar();
+            Assert.Equal(AcaoTracadoRamal.Nenhuma, estado.Pendente);
+            Assert.False(estado.Pedir(AcaoTracadoRamal.Cancelar, false));
+            Assert.False(estado.Pedir(AcaoTracadoRamal.FixarDestino, false));
+            Assert.False(estado.CancelamentoPedido);
+        }
     }
 }

@@ -67,6 +67,51 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         }
 
         [Fact]
+        public void EscNoEscopoEncerraMesmoComAEntradaSuspensa()
+        {
+            // Antes do primeiro Idling, depois da tecla de outra ferramenta e depois do clique na barra (fora da vista),
+            // a entrada fica suspensa: cliques e atalhos voltam ao Revit, o Esc continua da sessão.
+            var suspensoes = new Action<EntradaTracadoRamal>[]
+            {
+                e => { },
+                e => { e.Habilitar(); e.Processar(0x100, 65, false, false, true, false); },
+                e => { e.Habilitar(); e.Processar(0x201, 0, false, false, false, false); },
+            };
+            foreach (var suspender in suspensoes)
+            {
+                var entrada = new EntradaTracadoRamal();
+                suspender(entrada);
+                Assert.False(entrada.Habilitada);
+                foreach (var (mensagem, tecla) in new[] { (0x100u, 13), (0x100u, 32), (0x201u, 0), (0x204u, 0) })
+                    Assert.False(entrada.Processar(mensagem, tecla, false, false, true, false).Consumir);
+                var esc = entrada.Processar(0x100, 27, false, false, true, false);
+                Assert.True(esc.Consumir);
+                Assert.Equal(AcaoTracadoRamal.Cancelar, esc.Acao);
+                // A repetição e a soltura desse Esc também não chegam ao Revit.
+                var repetido = entrada.Processar(0x100, 27, true, false, true, false);
+                Assert.True(repetido.Consumir);
+                Assert.Equal(AcaoTracadoRamal.Nenhuma, repetido.Acao);
+                Assert.True(entrada.Processar(0x101, 27, false, false, true, false).Consumir);
+                Assert.False(entrada.Processar(0x101, 27, false, false, true, false).Consumir);
+                Assert.False(entrada.Habilitada);
+            }
+        }
+
+        [Theory]
+        [InlineData(false, true, false, false)] // fora da vista e da barra
+        [InlineData(true, true, true, false)] // campo editável
+        [InlineData(true, true, false, true)] // com Ctrl, Alt, Shift ou Windows
+        [InlineData(true, false, false, false)] // repetição de um Esc que começou fora da sessão
+        public void EscQueNaoEDaSessaoSegueNativoComAEntradaSuspensa(bool noEscopo, bool novo, bool editavel, bool modificador)
+        {
+            var entrada = new EntradaTracadoRamal();
+            Assert.False(entrada.Processar(0x100, 27, !novo, modificador, noEscopo, editavel).Consumir);
+            Assert.False(entrada.Processar(0x101, 27, false, modificador, noEscopo, editavel).Consumir);
+            Assert.False(entrada.Processar(0x104, 27, false, false, true, false).Consumir); // Esc de sistema, com Alt
+            Assert.False(entrada.Habilitada);
+        }
+
+        [Fact]
         public void MovimentoPanERodaNaoSaoInterceptadosNemDesabilitamAtalhos()
         {
             var entrada = Habilitada();

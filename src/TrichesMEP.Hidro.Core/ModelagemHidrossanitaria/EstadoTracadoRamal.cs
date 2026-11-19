@@ -17,6 +17,31 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         public IReadOnlyList<AlternativaRamal> Alternativas => _alternativas;
         public AlternativaRamal Atual => Encerrado || Quantidade == 0 ? null : _alternativas[Indice];
         public bool PodeConfirmar => !Encerrado && Fixado && Atual != null;
+        /// <summary>Ação aceita por <see cref="Pedir"/> e ainda não processada pela sessão.</summary>
+        public AcaoTracadoRamal Pendente { get; private set; }
+        /// <summary>Esc ou Encerrar chegou: a sessão encerra depois da ação pendente.</summary>
+        public bool CancelamentoPedido { get; private set; }
+
+        /// <summary>Portão das intenções que chegam pela vista e pela barra, antes de a sessão consultar o Revit.
+        /// Cancelar sempre vale, também com uma ação pendente ou a sessão ocupada: a ação é processada e só então a
+        /// sessão encerra. Depois dele nada mais entra (um Enter ou clique colado no Esc não cria ramal); ocupada ou
+        /// com outra ação pendente, a nova é descartada. Devolve se o pedido foi aceito.</summary>
+        public bool Pedir(AcaoTracadoRamal acao, bool ocupada)
+        {
+            if (Encerrado || acao == AcaoTracadoRamal.Nenhuma) return false;
+            if (acao == AcaoTracadoRamal.Cancelar) { CancelamentoPedido = true; return true; }
+            if (ocupada || CancelamentoPedido || Pendente != AcaoTracadoRamal.Nenhuma) return false;
+            Pendente = acao;
+            return true;
+        }
+
+        /// <summary>Tira a ação pendente para processar, já interpretada (ver <see cref="Interpretar"/>).</summary>
+        public AcaoTracadoRamal RetirarPendente()
+        {
+            AcaoTracadoRamal acao = Interpretar(Pendente);
+            Pendente = AcaoTracadoRamal.Nenhuma;
+            return acao;
+        }
 
         public void AtualizarDestino(Ponto ponto, IReadOnlyList<AlternativaRamal> alternativas)
         {
@@ -41,6 +66,6 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             Fixado = false; Destino = null; Indice = 0;
             _alternativas = Array.Empty<AlternativaRamal>();
         }
-        public void Encerrar() { Encerrado = true; ReiniciarDestino(); }
+        public void Encerrar() { Encerrado = true; Pendente = AcaoTracadoRamal.Nenhuma; ReiniciarDestino(); }
     }
 }

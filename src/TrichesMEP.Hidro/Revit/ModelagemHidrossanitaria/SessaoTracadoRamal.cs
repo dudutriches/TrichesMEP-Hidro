@@ -41,8 +41,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private string _avisoEnsaio, _resultado, _despedida;
         private EntradaViewportRamal _entrada;
         private DispatcherTimer _pulso;
-        private AcaoTracadoRamal _pendente;
-        private bool _inscrita, _ocupada, _montando, _descartada, _invalidada, _cancelar;
+        // A ação pendente e o pedido de encerrar ficam no estado (EstadoTracadoRamal.Pedir).
+        private bool _inscrita, _ocupada, _montando, _descartada, _invalidada;
         private string _erro;
         private DateTime _ultimoFrame, _ultimaArea;
         private QuadroCursorRamal _camera, _cameraPedido;
@@ -159,13 +159,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 
         private void PedirPelaVista(AcaoTracadoRamal acao, int x, int y)
         {
-            // Chamado pelo hook: não consultar Revit nem abrir janela aqui.
-            if (_descartada) return;
-            // Esc não descarta uma confirmação já pedida: ela é processada e só então a sessão encerra.
-            if (acao == AcaoTracadoRamal.Cancelar) { _cancelar = true; return; }
-            // Depois do Esc nada mais entra: um Enter ou clique que chega antes de a sessão fechar não cria ramal.
-            if (_ocupada || _cancelar || _pendente != AcaoTracadoRamal.Nenhuma) return;
-            _pendente = acao;
+            // Chamado pelo hook: não consultar Revit nem abrir janela aqui. Esc não descarta uma confirmação já pedida, e
+            // depois dele nada mais entra (ver EstadoTracadoRamal.Pedir).
+            if (_descartada || !_estado.Pedir(acao, _ocupada)) return;
             if (acao == AcaoTracadoRamal.FixarDestino || acao == AcaoTracadoRamal.FixarPontoLivre)
             {
                 _cameraPedido = _camera;
@@ -174,14 +170,10 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         }
         private void PedirPelaBarra(AcaoTracadoRamal acao)
         {
+            // O clique na barra suspende a entrada, e o Esc logo depois ainda encerra: a política o aceita suspensa.
             PedirPelaVista(acao, 0, 0);
             try
             {
-                // O Click da barra vem após a soltura, que suspendeu a entrada por estar fora da vista.
-                // Receber Esc já enquanto a confirmação espera a API, sem capturar o clique da barra.
-                if (acao == AcaoTracadoRamal.Confirmar && _pendente == AcaoTracadoRamal.Confirmar &&
-                    !_descartada && !_invalidada && !_cancelar)
-                    _entrada.HabilitarSeDisponivel();
                 var pedido = _evento.Raise();
                 if (pedido != ExternalEventRequest.Accepted && pedido != ExternalEventRequest.Pending)
                     Invalidar("O Revit não recebeu a ação. Encerre e abra o traçado novamente.");
@@ -300,7 +292,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             // na vista, o Enter abriria a vista selecionada no Navegador e encerraria o traçado.
             if (naPlanta) _entrada.FocarVista();
             if (!cursor) _cartao?.Ocultar(); // cursor fora da planta ou Revit em segundo plano
-            if (_pendente == AcaoTracadoRamal.Nenhuma && !_cancelar && !_invalidada && !cursor) return;
+            if (_estado.Pendente == AcaoTracadoRamal.Nenhuma && !_estado.CancelamentoPedido && !_invalidada && !cursor) return;
             try
             {
                 // Apenas acorda a API; não consultar Document, UIView ou desenhar no timer WPF.
@@ -342,8 +334,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         {
             if (_descartada || _ocupada) return;
             if (_invalidada || !ContextoAtual()) { EncerrarInvalidada(); return; }
-            AcaoTracadoRamal acao = _estado.Interpretar(_pendente); _pendente = AcaoTracadoRamal.Nenhuma;
-            if (acao == AcaoTracadoRamal.Nenhuma) { if (_cancelar) Dispose(); return; }
+            AcaoTracadoRamal acao = _estado.RetirarPendente();
+            if (acao == AcaoTracadoRamal.Nenhuma) { if (_estado.CancelamentoPedido) Dispose(); return; }
             _ocupada = true;
             bool montagemConcluida = false;
             try
@@ -384,8 +376,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 {
                     _previa.ExigirDisponivel();
                     var rota = _estado.Atual.Rota;
-                    // Entrada ligada durante a montagem: o Revit pode consumir o Esc nesse intervalo e a sessão
-                    // não encerraria. Cliques e atalhos chegam aqui e são ignorados enquanto _ocupada.
+                    // Entrada ligada durante a montagem também quando a confirmação veio da barra, cujo clique a
+                    // suspendeu: cliques, Enter e Espaço chegam aqui e são ignorados enquanto _ocupada, em vez de ir ao
+                    // Revit (o Enter repetiria o último comando). O Esc encerra mesmo com ela suspensa.
                     _entrada.HabilitarSeDisponivel(); AtualizarBarra();
                     ResultadoMontagemRamal resultado;
                     _montando = true;
@@ -408,7 +401,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 _erro = ex.Message; Log.Erro("Traçado interativo: ação recusada", ex);
                 // A montagem reverte sua transação. A sessão conserva o destino para ajuste/revisão,
                 // salvo se o usuário já pediu para encerrar: aí a falha é avisada antes de fechar.
-                if (montagemConcluida || _invalidada || _cancelar || !ContextoAtual())
+                if (montagemConcluida || _invalidada || _estado.CancelamentoPedido || !ContextoAtual())
                 {
                     if (montagemConcluida) _erro = "O trecho foi criado, mas não foi possível continuar: " + _erro;
                     Dispose(); Dialogos.Aviso(_erro);
@@ -417,7 +410,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             finally
             {
                 _ocupada = false;
-                if (!_descartada && _cancelar) Dispose();
+                if (!_descartada && _estado.CancelamentoPedido) Dispose();
                 // Habilita já: Esc ou clique enfileirados durante a montagem não podem esperar o próximo Idling.
                 if (!_descartada) { AtualizarBarra(); _entrada.FocarVista(); _entrada.HabilitarSeDisponivel(); }
             }
@@ -445,7 +438,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         public void Dispose()
         {
             if (_descartada) return;
-            _descartada = true; _pendente = AcaoTracadoRamal.Nenhuma;
+            _descartada = true;
             _ultimo = Snapshot(); _estado.Encerrar();
             Limpar(() => { if (_pulso != null) { _pulso.Stop(); _pulso.Tick -= Pulsar; } });
             Limpar(() => _entrada?.Dispose());

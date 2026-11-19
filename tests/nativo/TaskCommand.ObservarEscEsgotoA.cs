@@ -116,6 +116,8 @@ public static class TaskCommand
         private readonly object _sessao, _entrada, _politica;
         private readonly FieldInfo _atual;
         private readonly Dictionary<string, FieldInfo> _campos;
+        private readonly object _estado;
+        private readonly PropertyInfo _pendente, _cancelar;
         private readonly Hook _callback;
         private readonly EventHandler<DocumentChangedEventArgs> _documentChanged;
         private readonly EventHandler<ProgressChangedEventArgs> _progressChanged;
@@ -140,9 +142,15 @@ public static class TaskCommand
             _thread = GetCurrentThreadId();
             uint processo; GetWindowThreadProcessId(app.MainWindowHandle, out processo); _processo = processo;
             QaCommon.Require(_processo != 0, "Processo Revit nao identificado.");
-            string[] nomes = { "_montando", "_ocupada", "_pendente", "_cancelar", "_montagens", "_descartada", "_invalidada" };
+            string[] nomes = { "_montando", "_ocupada", "_montagens", "_descartada", "_invalidada" };
             _campos = nomes.ToDictionary(n => n, n => sessao.GetType().GetField(n, I));
-            QaCommon.Require(_campos.Values.All(f => f != null), "Campos observados nao correspondem ao plugin instalado.");
+            // Acao pendente e pedido de encerrar ficam no estado da sessao (EstadoTracadoRamal.Pedir); os registros
+            // mantem as chaves _pendente e _cancelar.
+            _estado = F(sessao, "_estado");
+            _pendente = _estado == null ? null : _estado.GetType().GetProperty("Pendente");
+            _cancelar = _estado == null ? null : _estado.GetType().GetProperty("CancelamentoPedido");
+            QaCommon.Require(_campos.Values.All(f => f != null) && _pendente != null && _cancelar != null,
+                "Campos observados nao correspondem ao plugin instalado.");
             _montagensInicial = Convert.ToInt32(_campos["_montagens"].GetValue(sessao));
             _callback = ObservarMensagem;
             _documentChanged = DocumentoAlterado;
@@ -221,6 +229,8 @@ public static class TaskCommand
                 object valor = campo.Value.GetValue(_sessao);
                 d[campo.Key] = valor != null && valor.GetType().IsEnum ? valor.ToString() : valor;
             }
+            d["_pendente"] = _pendente.GetValue(_estado, null).ToString();
+            d["_cancelar"] = _cancelar.GetValue(_estado, null);
             d["hookProduto"] = ((IntPtr)F(_entrada, "_hook")).ToInt64();
             d["entradaDescartada"] = F(_entrada, "_descartada");
             d["entradaFalhou"] = F(_entrada, "_falhou");
