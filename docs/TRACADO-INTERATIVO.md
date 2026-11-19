@@ -8,6 +8,8 @@ Pacotes seguintes, todos de 16/11/2026: o r40 corrige o primeiro clique depois d
 
 Em 17/11/2026 o branch passou a criar cada curva com 45° exatos entre os dois tubos, e não 45° em planta, e a montagem passou a conferir esse ângulo (seções "Rotas e precisão" e "Captura de ponta livre"). Essa mudança entra no pacote r51 e ainda não tem prova nativa.
 
+Em 19/11/2026 entraram as correções da análise de remendos (achados 21 a 29): o Esc no escopo encerra também com a entrada suspensa, e o portão dos pedidos passou ao Core (`EstadoTracadoRamal.Pedir`); o motivo sem rota sai de `TentarCalcular`; as recusas da captura têm ordem fixa; só a recusa da montagem de ensaio tira as rotas a 45°; a recusa da origem cita o limite de 0,81°; o aviso da montagem recusada depois do Esc só fecha pelo botão. Sem pacote nem prova nativa; o harness nativo foi ajustado aos nomes novos sem ser compilado.
+
 ## Uso
 
 1. Abra uma planta de piso e clique em **TrichesMEP Hidro > Traçar Ramal**.
@@ -62,10 +64,11 @@ A luva do Revit só une tubos quase alinhados. Medido no Revit 2023 com o tipo S
 - Com a aba da vista destacada da janela principal do Revit o comando recusa antes de pedir o tubo e diz para encaixar a aba de volta.
 - O tracejado das rotas não escolhidas tem no máximo 400 traços por trecho; com a planta muito afastada os traços ficam mais longos.
 - A curva de 45° exatos e a conferência do ângulo ainda não têm prova nativa. Com tipo de tubo cuja luva tem comprimento, a luva leva a ponta do tubo ligado a ela ao próprio conector e gira esse tubo em milésimos de grau; a folga de 0,005° da conferência cobre esse resto na maioria dos casos, não em todos (ramal a 5% com último tubo de 200 mm).
+- Pendente de medição (dedução de 19/11/2026): o mesmo giro cresce com a quebra na luva. Uma ponta desalinhada em planta dentro dos 0,81°, que a captura aceita sem aviso, giraria o último tubo no plano da curva (pela conta, 0,045° com 0,3° de quebra, 26 mm de recuo e 200 mm de tubo), e a montagem reverteria. O Core não conhece o recuo da luva; recusar antes exigiria lê-lo no ensaio.
 
 ## Evidência
 
-Verificações offline: build Release sem erros nem avisos; 378 testes Core, 48 Loader e 128 da interface aprovados. Cobrem rota, curva de 45° exatos no espaço, ligação que termina na cota da ponta, projeção em planta girada, congelamento de câmera, política de teclas e botões, criação pelo clique com o destino fixado e estado da continuação, escoamento de tecla mantida e do resto do clique que encerra, contorno da faixa e das curvas, captura e recusas, textos do cartão e da faixa, motivo sem rota (inclusive junto dos limites), empate de pontas na mesma posição e alinhamento da origem.
+Verificações offline: build Release sem erros nem avisos; 378 testes Core, 48 Loader e 128 da interface aprovados. Em 19/11/2026, build Debug com 409 testes Core e 62 Loader aprovados; a interface não foi rodada de novo. Cobrem rota, curva de 45° exatos no espaço, ligação que termina na cota da ponta, projeção em planta girada, congelamento de câmera, política de teclas e botões, criação pelo clique com o destino fixado e estado da continuação, escoamento de tecla mantida e do resto do clique que encerra, contorno da faixa e das curvas, captura e recusas, textos do cartão e da faixa, motivo sem rota (inclusive junto dos limites), empate de pontas na mesma posição e alinhamento da origem.
 
 Testes de matemática e estado não provam DPI, captura de cursor, famílias de conexão, Undo/Redo nem interação dentro do Revit. Essas provas são nativas e estão na seção seguinte.
 
