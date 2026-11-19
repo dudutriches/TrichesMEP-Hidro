@@ -12,8 +12,186 @@ using Xunit;
 
 namespace TrichesMEP.Hidro.Loader.Tests
 {
-    public sealed class FaixaDefTests
+    public sealed class FaixaDefTests : IDisposable
     {
+        // Leitor da faixa: os mesmos testes do TrichesMEP, cujo FaixaDef é a mesma cópia.
+        const string Exemplo = @"{
+  ""aba"": ""Teste"",
+  ""paineis"": [""Painel A"", ""Painel B""],
+  ""botoes"": [
+    { ""id"": ""Um"", ""painel"": ""Painel A"", ""texto"": ""Um"", ""formato"": ""pequeno"", ""icone"": ""um"", ""comando"": ""X.Um"", ""dica"": ""Dica um"" },
+    { ""id"": ""Dois"", ""painel"": ""Painel B"", ""texto"": ""Dois"", ""formato"": ""grande"", ""icone"": ""dois"", ""comando"": ""X.Dois"", ""dica"": ""Dica dois"" }
+  ]
+}";
+
+        readonly PastaTemporaria temp = new PastaTemporaria();
+
+        public void Dispose()
+        {
+            temp.Dispose();
+        }
+
+        static string Botao(string id, string painel, string formato)
+        {
+            return "{ \"id\": \"" + id + "\", \"painel\": \"" + painel + "\", \"texto\": \"" + id
+                + "\", \"formato\": \"" + formato + "\", \"comando\": \"X." + id + "\" }";
+        }
+
+        static string FaixaJson(params string[] botoes)
+        {
+            return "{ \"aba\": \"Teste\", \"paineis\": [\"P\"], \"botoes\": [" + string.Join(",", botoes) + "] }";
+        }
+
+        [Fact]
+        public void Ler_ArquivoValido_LeAbaPaineisEBotoesNaOrdem()
+        {
+            var arquivo = Path.Combine(temp.Caminho, "faixa.json");
+            File.WriteAllText(arquivo, Exemplo);
+
+            var def = FaixaDef.Ler(arquivo);
+
+            Assert.Equal("Teste", def.Aba);
+            Assert.Equal(new[] { "Painel A", "Painel B" }, def.Paineis);
+            Assert.Equal(new[] { "Um", "Dois" }, def.Botoes.Select(b => b.Id));
+            var um = def.Botoes[0];
+            Assert.Equal("Painel A", um.Painel);
+            Assert.Equal("Um", um.Texto);
+            Assert.Equal("pequeno", um.Formato);
+            Assert.Equal("um", um.Icone);
+            Assert.Equal("X.Um", um.Comando);
+            Assert.Equal("Dica um", um.Dica);
+        }
+
+        [Fact]
+        public void DeTexto_ChavesComMaiusculas_SaoAceitas()
+        {
+            var def = FaixaDef.DeTexto(
+                "{ \"Aba\": \"Teste\", \"Paineis\": [\"P\"], \"Botoes\": [ { \"Id\": \"Um\", \"Painel\": \"P\", \"Texto\": \"Um\", \"Formato\": \"grande\", \"Comando\": \"X.Um\" } ] }");
+            Assert.Equal("Teste", def.Aba);
+            Assert.Equal("X.Um", def.Botoes.Single().Comando);
+        }
+
+        [Fact]
+        public void DeTexto_SemDicaNemIcone_UsaTextoVazio()
+        {
+            var botao = FaixaDef.DeTexto(FaixaJson(Botao("Um", "P", "grande"))).Botoes.Single();
+            Assert.Equal("", botao.Dica);
+            Assert.Equal("", botao.Icone);
+        }
+
+        [Fact]
+        public void DeTexto_JsonMalFormado_LancaInvalidData()
+        {
+            var ex = Assert.Throws<InvalidDataException>(() => FaixaDef.DeTexto("{ \"aba\": "));
+            Assert.StartsWith("faixa.json inválido", ex.Message);
+        }
+
+        [Fact]
+        public void DeTexto_SemAba_LancaInvalidData()
+        {
+            var ex = Assert.Throws<InvalidDataException>(() => FaixaDef.DeTexto("{ \"paineis\": [\"P\"], \"botoes\": [] }"));
+            Assert.Contains("aba", ex.Message);
+        }
+
+        [Fact]
+        public void DeTexto_FormatoDesconhecido_LancaInvalidData()
+        {
+            var ex = Assert.Throws<InvalidDataException>(() => FaixaDef.DeTexto(FaixaJson(Botao("Um", "P", "medio"))));
+            Assert.Contains("formato", ex.Message);
+        }
+
+        [Fact]
+        public void DeTexto_PainelForaDaLista_LancaInvalidData()
+        {
+            var ex = Assert.Throws<InvalidDataException>(() => FaixaDef.DeTexto(FaixaJson(Botao("Um", "Outro", "grande"))));
+            Assert.Contains("Outro", ex.Message);
+        }
+
+        [Fact]
+        public void DeTexto_IdRepetido_LancaInvalidData()
+        {
+            var ex = Assert.Throws<InvalidDataException>(
+                () => FaixaDef.DeTexto(FaixaJson(Botao("Um", "P", "grande"), Botao("Um", "P", "grande"))));
+            Assert.Contains("id repetido", ex.Message);
+        }
+
+        [Fact]
+        public void Grupos_PequenosConsecutivosEmPilhasDeAteTresEGrandesSozinhos()
+        {
+            var def = FaixaDef.DeTexto(FaixaJson(
+                Botao("P1", "P", "pequeno"), Botao("P2", "P", "pequeno"), Botao("G1", "P", "grande"),
+                Botao("P3", "P", "pequeno"), Botao("P4", "P", "pequeno"), Botao("P5", "P", "pequeno"),
+                Botao("P6", "P", "pequeno")));
+
+            var grupos = def.Grupos("P").Select(g => string.Join("+", g.Select(b => b.Id))).ToArray();
+
+            Assert.Equal(new[] { "P1+P2", "G1", "P3+P4+P5", "P6" }, grupos);
+        }
+
+        [Fact]
+        public void ComandoDe_IdDoArquivo_DevolveOComandoDoArquivo()
+        {
+            var def = FaixaDef.DeTexto(Exemplo);
+            Assert.Equal("X.Dois", def.ComandoDe("Dois"));
+        }
+
+        [Fact]
+        public void ComandoDe_IdForaDoArquivo_DevolveOComandoPadraoDaVersao()
+        {
+            var def = FaixaDef.DeTexto(Exemplo);
+            Assert.Equal("TrichesMEP.Hidro.Comandos.Outro", def.ComandoDe("Outro"));
+        }
+
+        [Fact]
+        public void DaVersao_SemCurrentTxt_DevolveOEmbutidoSemIconesEOErro()
+        {
+            string pastaIcones;
+            Exception erro;
+
+            var def = FaixaDef.DaVersao(new VersaoAtiva(temp.Caminho), out pastaIcones, out erro);
+
+            Assert.Equal(FaixaDef.Padrao().Botoes.Count, def.Botoes.Count);
+            Assert.Null(pastaIcones);
+            Assert.IsType<VersaoNaoEncontradaException>(erro);
+        }
+
+        [Fact]
+        public void DaVersao_VersaoComFaixaJson_LeOArquivoDaVersaoEAPastaIcons()
+        {
+            var pasta = Path.Combine(temp.Caminho, "versoes", "1.0.0_20261014");
+            Directory.CreateDirectory(pasta);
+            File.WriteAllText(Path.Combine(pasta, VersaoAtiva.DllPrincipal), "x");
+            File.WriteAllText(Path.Combine(pasta, VersaoAtiva.DllCore), "x");
+            File.WriteAllText(Path.Combine(pasta, "faixa.json"), Exemplo);
+            File.WriteAllText(Path.Combine(temp.Caminho, "current.txt"), "1.0.0_20261014");
+            string pastaIcones;
+            Exception erro;
+
+            var def = FaixaDef.DaVersao(new VersaoAtiva(temp.Caminho), out pastaIcones, out erro);
+
+            Assert.Null(erro);
+            Assert.Equal("Teste", def.Aba);
+            Assert.Equal(Path.Combine(pasta, "Icons"), pastaIcones);
+        }
+
+        [Fact]
+        public void DaVersao_VersaoSemFaixaJson_DevolveOEmbutidoComOsIconesDaVersao()
+        {
+            var pasta = Path.Combine(temp.Caminho, "versoes", "1.0.0_20261014");
+            Directory.CreateDirectory(pasta);
+            File.WriteAllText(Path.Combine(pasta, VersaoAtiva.DllPrincipal), "x");
+            File.WriteAllText(Path.Combine(pasta, VersaoAtiva.DllCore), "x");
+            File.WriteAllText(Path.Combine(temp.Caminho, "current.txt"), "1.0.0_20261014");
+            string pastaIcones;
+            Exception erro;
+
+            var def = FaixaDef.DaVersao(new VersaoAtiva(temp.Caminho), out pastaIcones, out erro);
+
+            Assert.IsType<FileNotFoundException>(erro);
+            Assert.Equal("TrichesMEP Hidro", def.Aba);
+            Assert.Equal(Path.Combine(pasta, "Icons"), pastaIcones);
+        }
+
         [Theory]
         [InlineData("estudos-preliminares", 128)]
         [InlineData("relatorio", 128)]
