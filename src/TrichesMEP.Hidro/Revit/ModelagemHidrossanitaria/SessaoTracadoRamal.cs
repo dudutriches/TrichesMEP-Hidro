@@ -141,20 +141,31 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 origem.Y + 8 * y + 3 * x, _dnMm, _declividade, _minimoMm).FirstOrDefault(a => a.Id == "45-final")?.Rota;
             if (rota == null) return;
             XYZ[] pontos = Pontos(rota);
+            Exception leitura = null;
             try
             {
                 MontadorRamal.Ensaiar(_doc, _tuboId, _conectorId, pontos, rota, r =>
                 {
-                    double perna = _previa.UsarCurvaReal(_doc, r.ConexoesIds[1], pontos[0], pontos[1], pontos[2]);
-                    Log.Info($"Traçar Ramal: curva de 45° deste tipo de tubo: {Pecas(r.ConexoesIds.Skip(1))}, perna de {perna * Medida.MmPorPe:0.#} mm.");
+                    // A montagem passou: uma falha daqui em diante é da leitura da peça, não do tipo de tubo.
+                    try
+                    {
+                        double perna = _previa.UsarCurvaReal(_doc, r.ConexoesIds[1], pontos[0], pontos[1], pontos[2]);
+                        Log.Info($"Traçar Ramal: curva de 45° deste tipo de tubo: {Pecas(r.ConexoesIds.Skip(1))}, perna de {perna * Medida.MmPorPe:0.#} mm.");
+                    }
+                    catch (Exception ex) { leitura = ex; }
                 });
             }
-            catch (Exception ex)
+            // Só a recusa da montagem: as conferências de Montar e a API do Revit criando as peças. As exceções do Revit
+            // não derivam das do .NET. Outra falha é defeito e sobe com a causa.
+            catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException
+                || ex is Autodesk.Revit.Exceptions.ApplicationException)
             {
                 // A prévia segue com a curva nominal; confirmar daria o mesmo motivo, então o usuário já fica sabendo.
                 Log.Erro("Traçar Ramal: o ensaio da curva real falhou.", ex);
                 _erro = _avisoEnsaio = "A montagem de ensaio falhou com este tipo de tubo: " + ex.Message;
             }
+            // Leitura falha não tira as rotas a 45°: a prévia só fica com a curva nominal.
+            if (leitura != null) Log.Erro("Traçar Ramal: a montagem de ensaio passou, mas a leitura da curva real falhou; a prévia segue com a curva nominal.", leitura);
         }
 
         private void PedirPelaVista(AcaoTracadoRamal acao, int x, int y)
@@ -185,7 +196,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         {
             try { return _doc.IsValidObject && !_doc.IsReadOnly && _app.ActiveUIDocument?.Document.Equals(_doc) == true
                 && _app.ActiveUIDocument.ActiveGraphicalView?.Id == _vistaId; }
-            catch { return false; }
+            // Sem como ler, a sessão encerra como se o contexto tivesse mudado; o log guarda a causa.
+            catch (Exception ex) { Log.Erro("Traçar Ramal: não foi possível ler a vista ou o documento ativos.", ex); return false; }
         }
         private UIView VistaUi() => _ui.GetOpenUIViews().First(v => v.ViewId == _vistaId);
         private AreaViewportRamal Area()
