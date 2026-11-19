@@ -91,13 +91,19 @@ namespace TrichesMEP.Hidro.Janelas
         private bool NaVista(IntPtr janela) => janela != IntPtr.Zero && _vista != IntPtr.Zero
             && (janela == _vista || IsChild(_vista, janela));
 
-        private bool VistaDisponivel()
+        // A mesma regra vale para a entrada e para devolver o foco à vista. GetForegroundWindow só devolve janela de
+        // nível superior, que nunca é filha de outra: basta comparar com a janela principal e com a barra.
+        private bool RevitOuBarraNaFrente()
         {
             IntPtr frente = GetForegroundWindow();
+            return frente == _dono || frente == _barra;
+        }
+
+        private bool VistaDisponivel()
+        {
             // Basta o Revit ou a barra em primeiro plano, sem campo em edição: a prévia e o clique na planta não
             // dependem de o foco estar na barra, em Propriedades ou no Navegador (ver FocarVista ao entrar na planta).
-            if (_vista == IntPtr.Zero || !IsWindowVisible(_vista) || Editavel(GetFocus())
-                || (frente != _dono && frente != _barra && !IsChild(_dono, frente))) return false;
+            if (_vista == IntPtr.Zero || !IsWindowVisible(_vista) || Editavel(GetFocus()) || !RevitOuBarraNaFrente()) return false;
             var estado = new EstadoThread { Tamanho = (uint)Marshal.SizeOf<EstadoThread>() };
             // Não tomar teclas de menus/popup/menu do sistema ou durante mover/redimensionar uma janela.
             return GetGUIThreadInfo(_thread, ref estado) && (estado.Flags & 0x1E) == 0 && estado.Menu == IntPtr.Zero;
@@ -169,10 +175,7 @@ namespace TrichesMEP.Hidro.Janelas
 
         internal void FocarVista()
         {
-            if (_descartada || _vista == IntPtr.Zero || NaVista(GetFocus())) return;
-            IntPtr frente = GetForegroundWindow();
-            if (frente != _dono && frente != _barra && !IsChild(_dono, frente)
-                && (_barra == IntPtr.Zero || !IsChild(_barra, frente))) return;
+            if (_descartada || _vista == IntPtr.Zero || NaVista(GetFocus()) || !RevitOuBarraNaFrente()) return;
             SetForegroundWindow(_dono);
             SetFocus(_vista);
             // O foco volta agora; o próximo Idling habilita a entrada.
