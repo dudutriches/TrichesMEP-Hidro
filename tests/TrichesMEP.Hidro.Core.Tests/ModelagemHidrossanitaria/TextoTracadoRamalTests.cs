@@ -1,3 +1,4 @@
+using System.Linq;
 using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 using Xunit;
@@ -97,18 +98,43 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         [InlineData(700.3, 500.5, "Faltam 1 mm")]
         public void SemRotaOMotivoTrazAMedida(double x, double y, string trecho)
         {
-            Assert.Empty(TracadoRamal.CalcularAlternativas(new Ponto(0, 0, 1000), 1, 0, x, y, 100, 1, 200));
-            Assert.Contains(trecho, TracadoRamal.MotivoSemRota(new Ponto(0, 0, 1000), 1, 0, x, y, 1, 200));
+            Assert.Empty(TracadoRamal.CalcularAlternativas(new Ponto(0, 0, 1000), 1, 0, x, y, 100, 1, 200, false, out string motivo));
+            Assert.Contains(trecho, motivo);
+        }
+
+        [Fact]
+        public void MotivoSoExisteSemRotaEVemDeTentarCalcular()
+        {
+            var origem = new Ponto(0, 0, 1000);
+            Assert.NotEmpty(TracadoRamal.CalcularAlternativas(origem, 1, 0, 3000, 500, 100, 1, 200, false, out string motivo));
+            Assert.Null(motivo);
+            // Sem a projeção de até 25 mm, quem chama TentarCalcular direto recebe o mesmo motivo com a medida.
+            Assert.False(TracadoRamal.TentarCalcular(origem, 1, 0, 150, 0, 100, 1, 200, out _, out motivo));
+            Assert.Contains("Trecho reto de 150 mm: o mínimo é 200 mm", motivo);
+            Assert.False(TracadoRamal.TentarCalcular(origem, 0, 0, 150, 0, 100, 1, 200, out _, out motivo));
+            Assert.Empty(TracadoRamal.CalcularAlternativas(origem, 0, 0, 150, 0, 100, 1, 200, false, out string semDirecao));
+            Assert.Equal(motivo, semDirecao);
         }
 
         [Fact]
         public void SessaoSoComRamalRetoNaoCitaODesvioQueNaoOferece()
         {
-            // Ensaio da curva reprovado: no eixo da saída o motivo é o da reta, com a medida; fora dele não há motivo próprio.
-            Assert.Contains("atrás", TracadoRamal.MotivoSemRota(new Ponto(0, 0, 1000), 1, 0, -500, 0, 1, 200, true));
-            Assert.Contains("150 mm", TracadoRamal.MotivoSemRota(new Ponto(0, 0, 1000), 1, 0, 150, 0, 1, 200, true));
-            Assert.Null(TracadoRamal.MotivoSemRota(new Ponto(0, 0, 1000), 1, 0, 3000, 100, 1, 200, true));
-            Assert.Null(TracadoRamal.MotivoSemRota(new Ponto(0, 0, 1000), 1, 0, 600, 500, 1, 200, true));
+            // Ensaio da curva reprovado: no eixo da saída o motivo é o da reta, com a medida; atrás dela, o de sempre; fora
+            // do eixo não há rota nem motivo próprio.
+            string Motivo(double x, double y)
+            {
+                Assert.Empty(TracadoRamal.CalcularAlternativas(new Ponto(0, 0, 1000), 1, 0, x, y, 100, 1, 200, true, out string motivo));
+                return motivo;
+            }
+            Assert.Contains("atrás", Motivo(-500, 0));
+            Assert.Contains("atrás", Motivo(-500, 300));
+            Assert.Contains("150 mm", Motivo(150, 0));
+            Assert.Null(Motivo(3000, 100));
+            Assert.Null(Motivo(600, 500));
+            Assert.Null(Motivo(3000, 500)); // o desvio a 45° caberia, mas a sessão não o oferece
+            Assert.Equal(new[] { "reta" }, TracadoRamal.CalcularAlternativas(new Ponto(0, 0, 1000), 1, 0, 3000, 20, 100, 1, 200, true,
+                out string reta).Select(a => a.Id));
+            Assert.Null(reta);
         }
 
         [Fact]
@@ -118,11 +144,11 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             var origem = new Ponto(0, 0, 1000);
             Assert.Empty(TracadoRamal.CalcularAlternativas(origem, 1, 0, 700.3, 500.5, 100, 1, 200));
             Assert.NotEmpty(TracadoRamal.CalcularAlternativas(origem, 1, 0, 700.3, 500.5, 100, 5, 200));
-            Assert.Empty(TracadoRamal.CalcularAlternativas(origem, 1, 0, 699.4, 500.5, 100, 5, 200));
-            Assert.Contains("Faltam 1 mm", TracadoRamal.MotivoSemRota(origem, 1, 0, 699.4, 500.5, 5, 200));
+            Assert.Empty(TracadoRamal.CalcularAlternativas(origem, 1, 0, 699.4, 500.5, 100, 5, 200, false, out string motivo));
+            Assert.Contains("Faltam 1 mm", motivo);
             // O limite do desvio lateral também segue a virada: 141,5 mm não cabem a 5% (141,57) e cabem a 1% (141,43).
-            Assert.Empty(TracadoRamal.CalcularAlternativas(origem, 1, 0, 3000, 141.5, 100, 5, 200));
-            Assert.Contains("Desvio lateral de 141 mm", TracadoRamal.MotivoSemRota(origem, 1, 0, 3000, 141.5, 5, 200));
+            Assert.Empty(TracadoRamal.CalcularAlternativas(origem, 1, 0, 3000, 141.5, 100, 5, 200, false, out motivo));
+            Assert.Contains("Desvio lateral de 141 mm", motivo);
             Assert.NotEmpty(TracadoRamal.CalcularAlternativas(origem, 1, 0, 3000, 141.5, 100, 1, 200));
         }
     }

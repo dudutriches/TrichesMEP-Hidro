@@ -39,6 +39,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         // Sobre a planta, sem foco nem clique: cartão junto do cursor e faixa de atalhos no topo da vista.
         private DicaTracadoRamal _cartao, _faixa;
         private string _avisoEnsaio, _resultado, _despedida;
+        // Por que o último destino livre não tem rota (TracadoRamal.CalcularAlternativas); nulo com rota ou captura.
+        private string _motivoSemRota;
         private EntradaViewportRamal _entrada;
         private DispatcherTimer _pulso;
         // A ação pendente e o pedido de encerrar ficam no estado (EstadoTracadoRamal.Pedir).
@@ -232,9 +234,12 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             _captura = capturar ? CapturaRamal.NoCursor(_pontas, p.X, p.Y, raio, q => CapturaRamal.Avaliar(EmMm(_origem),
                 _eixo.X, _eixo.Y, _sistemaId, _dnMm, _declividade, _minimoMm, q)) : null;
             PontaLivreRamal ponta = _captura?.Ponta;
+            // Ensaio reprovado: confirmar uma rota com curva falharia pelo mesmo motivo. Só a reta fica, com o aviso a sessão
+            // inteira; atrás da saída ou com a reta curta vale o motivo com a medida, fora do eixo, o do ensaio.
+            string motivo = null;
             var alternativas = _captura?.Alternativas ?? TracadoRamal.CalcularAlternativas(EmMm(_origem), _eixo.X, _eixo.Y,
-                p.X, p.Y, _dnMm, _declividade, _minimoMm);
-            // Ensaio reprovado: confirmar uma rota com curva falharia pelo mesmo motivo. Só a reta fica, com o aviso a sessão inteira.
+                p.X, p.Y, _dnMm, _declividade, _minimoMm, _avisoEnsaio != null, out motivo);
+            _motivoSemRota = motivo;
             if (_avisoEnsaio != null) alternativas = alternativas.Where(a => a.Rota.PontosMm.Count == 2).ToArray();
             _estado.AtualizarDestino(ponta?.PosicaoMm ?? p, alternativas); _erro = _captura?.Aviso ?? _avisoEnsaio;
             DesenharAtual();
@@ -244,10 +249,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             if (_estado.Atual == null)
             {
                 _previa.Ocultar();
-                Ponto destino = _estado.Destino ?? EmMm(_origem);
-                // Ensaio reprovado: atrás da saída ou com a reta curta vale o motivo com a medida; fora do eixo, o do ensaio.
-                _erro = _captura?.Recusa ?? TracadoRamal.MotivoSemRota(EmMm(_origem), _eixo.X, _eixo.Y, destino.X, destino.Y,
-                    _declividade, _minimoMm, _avisoEnsaio != null) ?? _avisoEnsaio + " Só o ramal reto fica disponível.";
+                _erro = _captura?.Recusa ?? _motivoSemRota ?? _avisoEnsaio + " Só o ramal reto fica disponível.";
             }
             else
             {

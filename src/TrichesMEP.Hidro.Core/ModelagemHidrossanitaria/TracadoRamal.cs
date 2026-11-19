@@ -40,24 +40,45 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 
     public static class TracadoRamal
     {
+        // Até este afastamento do eixo da saída o destino é projetado nele e o ramal sai reto.
+        private const double DesvioDaReta = 25;
+        private const string SemDirecao = "A saída precisa ter uma direção em planta.";
+        private const string Atras = "O destino está atrás da saída: o ramal só segue para a frente dela.";
+
         /// <summary>Oferece rotas distintas com o mesmo destino e queda. Até 25 mm do eixo, projeta o destino na reta.</summary>
         public static IReadOnlyList<AlternativaRamal> CalcularAlternativas(Ponto origemMm, double direcaoX, double direcaoY,
-            double destinoXmm, double destinoYmm, double diametroMm, double declividadePercentual, double comprimentoMinimoMm)
+            double destinoXmm, double destinoYmm, double diametroMm, double declividadePercentual, double comprimentoMinimoMm) =>
+            CalcularAlternativas(origemMm, direcaoX, direcaoY, destinoXmm, destinoYmm, diametroMm, declividadePercentual,
+                comprimentoMinimoMm, false, out _);
+
+        /// <summary>As mesmas rotas e, sem nenhuma, <paramref name="motivo"/>: por que não cabem, com a medida e a saída
+        /// (o de TentarCalcular). Nulo quando há rota. Com <paramref name="soReto"/> (sessão que só oferece o ramal reto),
+        /// fora do eixo da saída não há rota nem motivo: ali só um desvio a 45° chegaria e o motivo é de quem o retirou.</summary>
+        public static IReadOnlyList<AlternativaRamal> CalcularAlternativas(Ponto origemMm, double direcaoX, double direcaoY,
+            double destinoXmm, double destinoYmm, double diametroMm, double declividadePercentual, double comprimentoMinimoMm,
+            bool soReto, out string motivo)
         {
             var alternativas = new List<AlternativaRamal>();
+            motivo = null;
             double modulo = Math.Sqrt(direcaoX * direcaoX + direcaoY * direcaoY);
-            if (!Finito(modulo) || modulo <= 1e-9) return alternativas.AsReadOnly();
+            if (!Finito(modulo) || modulo <= 1e-9) { motivo = SemDirecao; return alternativas.AsReadOnly(); }
             double eixoX = direcaoX / modulo, eixoY = direcaoY / modulo;
             double dx = destinoXmm - origemMm.X, dy = destinoYmm - origemMm.Y;
             double avanco = dx * eixoX + dy * eixoY;
             double desvio = Math.Abs(dy * eixoX - dx * eixoY);
-            if (desvio <= 25)
+            if (desvio <= DesvioDaReta)
             {
                 destinoXmm = origemMm.X + avanco * eixoX;
                 destinoYmm = origemMm.Y + avanco * eixoY;
             }
+            else if (soReto)
+            {
+                if (!(avanco > 0)) motivo = Atras;
+                return alternativas.AsReadOnly();
+            }
             if (!TentarCalcular(origemMm, direcaoX, direcaoY, destinoXmm, destinoYmm, diametroMm,
-                declividadePercentual, comprimentoMinimoMm, out var final, out _)) return alternativas.AsReadOnly();
+                declividadePercentual, comprimentoMinimoMm, out var final, out motivo)) return alternativas.AsReadOnly();
+            motivo = null;
 
             if (final.PontosMm.Count == 2)
             {
@@ -68,7 +89,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             Virada(declividadePercentual / 100, out _, out double tangente);
             double reto = avanco - desvio / tangente;
             // A mesma folga de AdicionarAlternativa: no limite, o reto já não é um número inteiro.
-            if (reto + 1e-8 * Math.Max(1, comprimentoMinimoMm) < 2 * comprimentoMinimoMm) return alternativas.AsReadOnly();
+            if (reto + Folga(comprimentoMinimoMm) < 2 * comprimentoMinimoMm) return alternativas.AsReadOnly();
 
             AdicionarAlternativa(alternativas, "45-inicio", "Desvio a 45° no início", final,
                 eixoX, eixoY, comprimentoMinimoMm, comprimentoMinimoMm);
@@ -79,7 +100,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 
         /// <summary>Maior quebra, em graus, que a luva aceita entre dois tubos. Medido no Revit 2023: une a 0,802°
         /// (ponta plana e ramal a 1,4 %) e recusa a 0,917° (1,6 %). O limite fica logo acima do valor que uniu.
-        /// A captura, a origem, a montagem e a mensagem leem este valor.</summary>
+        /// A captura, a origem e a mensagem leem este valor; a montagem confere os conectores reais a 1° (ver MontadorRamal.Ligados).</summary>
         public const double LimiteDeAlinhamentoGraus = 0.81;
 
         /// <summary>Cosseno de <see cref="LimiteDeAlinhamentoGraus"/>.</summary>
@@ -105,7 +126,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             RotaRamal rota = alternativa.Rota;
             Ponto[] pontos = rota.PontosMm.ToArray();
             int n = pontos.Length;
-            double folga = 1e-8 * Math.Max(1, comprimentoMinimoMm);
+            double folga = Folga(comprimentoMinimoMm);
             if (n > 2)
             {
                 // Trecho de q até o vértice, na declividade s, e do vértice até o destino. Com A o avanço do destino
@@ -133,26 +154,6 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 rota.DeclividadePercentual, horizontalTotal, pontos[0].Z - cotaDestinoMm));
         }
 
-        /// <summary>Por que nenhuma rota cabe até o destino, com a medida e a saída. Mesmos limites de TentarCalcular.
-        /// Com <paramref name="soReto"/> (sessão que só oferece o ramal reto), devolve nulo fora do eixo da saída:
-        /// ali só um desvio a 45° chegaria e o motivo é de quem o retirou.</summary>
-        public static string MotivoSemRota(Ponto origemMm, double direcaoX, double direcaoY, double destinoXmm, double destinoYmm,
-            double declividadePercentual, double comprimentoMinimoMm, bool soReto = false)
-        {
-            double modulo = Math.Sqrt(direcaoX * direcaoX + direcaoY * direcaoY);
-            double dx = destinoXmm - origemMm.X, dy = destinoYmm - origemMm.Y;
-            double avanco = (dx * direcaoX + dy * direcaoY) / modulo, desvio = Math.Abs(dy * direcaoX - dx * direcaoY) / modulo;
-            if (!(avanco > 0)) return "O destino está atrás da saída: o ramal só segue para a frente dela.";
-            // Medidas arredondadas para o lado que não contradiz o limite ao lado delas (199,7 não vira "200 de 200").
-            if (desvio <= 25) return $"Trecho reto de {Math.Floor(avanco):0} mm: o mínimo é {comprimentoMinimoMm:0} mm.";
-            if (soReto) return null;
-            Virada(declividadePercentual / 100, out double seno, out double tangente);
-            double diagonal = comprimentoMinimoMm * seno, limite = Math.Ceiling(diagonal);
-            if (desvio < diagonal)
-                return $"Desvio lateral de {Math.Min(Math.Ceiling(desvio), limite - 1):0} mm: até 25 mm o ramal sai reto e a partir de {limite:0} mm cabe o desvio a 45°.";
-            return $"Faltam {Math.Ceiling(comprimentoMinimoMm - (avanco - desvio / tangente)):0} mm de avanço: o trecho reto antes do desvio a 45° tem no mínimo {comprimentoMinimoMm:0} mm.";
-        }
-
         private static void AdicionarAlternativa(List<AlternativaRamal> alternativas, string id, string nome,
             RotaRamal referencia, double eixoX, double eixoY, double primeiroReto, double minimo)
         {
@@ -165,7 +166,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             {
                 double dx = pontos[i].X - pontos[i - 1].X, dy = pontos[i].Y - pontos[i - 1].Y;
                 double horizontal = Math.Sqrt(dx * dx + dy * dy);
-                if (!Finito(horizontal) || horizontal + 1e-8 * Math.Max(1, minimo) < minimo) return;
+                if (!Finito(horizontal) || horizontal + Folga(minimo) < minimo) return;
                 acumulado += horizontal;
                 double z = i == pontos.Length - 1 ? destino.Z : origem.Z - acumulado * referencia.DeclividadePercentual / 100;
                 if (!Finito(z) || z >= pontos[i - 1].Z) return;
@@ -189,7 +190,9 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 
         /// <summary>Avança pela direção de saída e, quando preciso, vira para chegar ao destino, com 45° exatos entre
         /// os dois trechos no espaço (em planta, um pouco mais: ver Virada).
-        /// A cota parte da origem e desce na declividade informada sobre a distância horizontal.</summary>
+        /// A cota parte da origem e desce na declividade informada sobre a distância horizontal. Sem rota,
+        /// <paramref name="motivo"/> diz por quê, com a medida: atrás da saída, reta curta, desvio lateral pequeno demais
+        /// para a diagonal ou avanço que falta para o trecho reto antes dela.</summary>
         public static bool TentarCalcular(Ponto origemMm, double direcaoX, double direcaoY,
             double destinoXmm, double destinoYmm, double diametroMm, double declividadePercentual,
             double comprimentoMinimoMm, out RotaRamal rota, out string motivo)
@@ -205,7 +208,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             double moduloDirecao = Math.Sqrt(direcaoX * direcaoX + direcaoY * direcaoY);
             if (!Finito(moduloDirecao) || moduloDirecao <= 1e-9)
             {
-                motivo = "A saída precisa ter uma direção em planta.";
+                motivo = SemDirecao;
                 return false;
             }
 
@@ -229,7 +232,13 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             if (!Finito(trechoReto) || !Finito(diagonal) || trechoReto < comprimentoMinimoMm ||
                 (!emLinha && diagonal < comprimentoMinimoMm))
             {
-                motivo = "Escolha um destino à frente que permita o comprimento mínimo de cada trecho.";
+                // Medidas arredondadas para o lado que não contradiz o limite ao lado delas (199,7 não vira "200 de 200").
+                double limite = Math.Ceiling(comprimentoMinimoMm * seno);
+                motivo = !(avanco > 0) ? Atras
+                    : emLinha ? $"Trecho reto de {Math.Floor(avanco):0} mm: o mínimo é {comprimentoMinimoMm:0} mm."
+                    : diagonal < comprimentoMinimoMm
+                        ? $"Desvio lateral de {Math.Min(Math.Ceiling(desvio), limite - 1):0} mm: até {DesvioDaReta:0} mm o ramal sai reto e a partir de {limite:0} mm cabe o desvio a 45°."
+                        : $"Faltam {Math.Ceiling(comprimentoMinimoMm - trechoReto):0} mm de avanço: o trecho reto antes do desvio a 45° tem no mínimo {comprimentoMinimoMm:0} mm.";
                 return false;
             }
 
@@ -262,6 +271,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             tangente = seno / cosseno;
         }
 
+        // Folga relativa das comparações com o comprimento mínimo: no limite, a conta já não dá um número inteiro.
+        private static double Folga(double minimo) => 1e-8 * Math.Max(1, minimo);
         private static bool Finito(double valor) => !double.IsNaN(valor) && !double.IsInfinity(valor);
         private static bool Positivo(double valor) => Finito(valor) && valor > 0;
     }

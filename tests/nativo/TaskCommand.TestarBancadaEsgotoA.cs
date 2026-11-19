@@ -136,12 +136,13 @@ public static class TaskCommand
         else
         {
             object[] destino = QaCommon.Array(posto["destinoMm"]);
-            alternativas = Itens(Chamar(tracado.GetMethod("CalcularAlternativas", S), null,
-                new object[] { ponto, eixo.X, eixo.Y, Convert.ToDouble(destino[0]), Convert.ToDouble(destino[1]), dn, declividade, minimo }));
+            // Sobrecarga com o motivo: sem rota, ele vem pelo ultimo argumento (out).
+            MethodInfo calcular = tracado.GetMethods(S).Single(m => m.Name == "CalcularAlternativas" && m.GetParameters().Length == 10);
+            object[] argumentos = { ponto, eixo.X, eixo.Y, Convert.ToDouble(destino[0]), Convert.ToDouble(destino[1]), dn, declividade, minimo, false, null };
+            alternativas = Itens(Chamar(calcular, null, argumentos));
             if (numero == 10)
             {
-                r["recusa"] = Chamar(tracado.GetMethod("MotivoSemRota", S), null,
-                    new object[] { ponto, eixo.X, eixo.Y, Convert.ToDouble(destino[0]), Convert.ToDouble(destino[1]), declividade, minimo, false });
+                r["recusa"] = argumentos[9];
                 r["alternativas"] = alternativas.Length;
                 return alternativas.Length == 0 && r["recusa"] != null && QaCommon.Text(r["recusa"]).Contains("mínimo");
             }
