@@ -54,6 +54,23 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         }
 
         [Fact]
+        public void EntreRecusasEmpilhadasValeADaQueChegouMaisLongeNaValidacao()
+        {
+            // Duas pontas na mesma posição em planta, a 0,2 %: uma 0,45 mm acima da cota da declividade, que passa da
+            // conferência da cota e cai na rota exata (o trecho deixaria de descer); a outra 9,6 mm abaixo, recusada na
+            // cota. Vale a recusa da primeira, em qualquer ordem de leitura.
+            var quaseNaCota = Ponta(200, 0, 1000 - 200 * .002 + .45, quedaPercentual: .2);
+            var abaixo = Ponta(200, 0, 990, quedaPercentual: .2);
+            foreach (var pontas in new[] { new[] { quaseNaCota, abaixo }, new[] { abaixo, quaseNaCota } })
+            {
+                CapturaRamal captura = CapturaRamal.NoCursor(pontas, 200, 0, 40, p => Avaliar(p, .2));
+                Assert.Same(quaseNaCota, captura.Ponta);
+                Assert.Contains("trechos mínimos", captura.Recusa);
+            }
+            Assert.Contains("acima da ponta", Avaliar(abaixo, .2).Recusa);
+        }
+
+        [Fact]
         public void PontaDeFrenteSemAvancoParaODesvioEmSNaoCulpaADirecao()
         {
             // Paralela à saída e de frente para ela, na cota do desvio no final: só faltou 1 mm de avanço para o S.
