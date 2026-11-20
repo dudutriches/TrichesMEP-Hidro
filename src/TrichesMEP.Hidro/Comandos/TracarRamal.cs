@@ -37,9 +37,9 @@ namespace TrichesMEP.Hidro.Comandos
                         SessaoTracadoRamal.Iniciar(aplicacao, tubo.Id, origem.Id, declividade.Value);
                         return Result.Succeeded;
                     }
-                    catch (InvalidOperationException ex)
+                    catch (OrigemRecusada ex)
                     {
-                        Log.Info("Traçar Ramal: o traçado não abriu: " + ex.Message);
+                        Log.Info("Traçar Ramal: origem recusada: " + ex.Message);
                         Dialogos.Aviso(ex.Message);
                     }
                 }

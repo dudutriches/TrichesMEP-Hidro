@@ -26,6 +26,12 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         internal bool Conectado { get; }
     }
 
+    /// <summary>A ponta escolhida não serve de origem do ramal, e o usuário pode escolher outra.</summary>
+    internal sealed class OrigemRecusada : InvalidOperationException
+    {
+        internal OrigemRecusada(string mensagem) : base(mensagem) { }
+    }
+
     /// <summary>Tudo o que o traçado lê e escreve nos tubos do modelo: que tubo e que ponta servem, a montagem da
     /// rota e a conferência do que o Revit criou.</summary>
     internal static class MontadorRamal
@@ -40,10 +46,10 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         internal static Connector EscolherOrigem(Pipe tubo, XYZ clique)
         {
             if (!TuboDeOrigem(tubo))
-                throw new InvalidOperationException("Selecione um tubo rígido e reto do sistema sanitário com nível de referência.");
+                throw new OrigemRecusada("Selecione um tubo rígido e reto do sistema sanitário com nível de referência.");
             Connector[] pontas = Pontas(tubo);
             if (pontas.Length != 2 || !clique.Finito())
-                throw new InvalidOperationException("Clique perto de uma das duas extremidades do tubo.");
+                throw new OrigemRecusada("Clique perto de uma das duas extremidades do tubo.");
 
             // O ponto selecionado em planta pode estar na cota do plano de trabalho, acima do tubo.
             double DistanciaXY(Connector c)
@@ -53,9 +59,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             }
             pontas = pontas.OrderBy(DistanciaXY).ToArray();
             if (Math.Abs(DistanciaXY(pontas[1]) - DistanciaXY(pontas[0])) <= ToleranciaPes)
-                throw new InvalidOperationException("Clique mais perto da ponta desejada para definir a saída.");
+                throw new OrigemRecusada("Clique mais perto da ponta desejada para definir a saída.");
             if (!PontaDeSaida(pontas[0]))
-                throw new InvalidOperationException("Escolha uma ponta livre, circular e com direção definida em planta.");
+                throw new OrigemRecusada("Escolha uma ponta livre, circular e com direção definida em planta.");
             return pontas[0];
         }
 
@@ -75,12 +81,12 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         internal static SaidaRamal Saida(Pipe tubo, int conectorId, double declividadePercentual)
         {
             Connector ponta = tubo?.ConnectorManager.Lookup(conectorId);
-            if (ponta == null) throw new InvalidOperationException("A ponta de origem não está disponível.");
+            if (ponta == null) throw new OrigemRecusada("A ponta de origem não está disponível.");
             if (EscolherOrigem(tubo, ponta.Origin).Id != conectorId)
-                throw new InvalidOperationException("A ponta de continuação ficou ambígua.");
+                throw new OrigemRecusada("A ponta de continuação ficou ambígua.");
             XYZ eixo = ponta.CoordinateSystem.BasisZ;
             if (!TracadoRamal.SaidaAlinhada(eixo.X, eixo.Y, eixo.Z, declividadePercentual, out double queda))
-                throw new InvalidOperationException(TextoTracadoRamal.SaidaDesalinhada(queda, declividadePercentual));
+                throw new OrigemRecusada(TextoTracadoRamal.SaidaDesalinhada(queda, declividadePercentual));
             double dnMm = DnMm(ponta);
             return new SaidaRamal(ponta.Origin.EmMm(), eixo.X, eixo.Y, SistemaId(tubo), dnMm, declividadePercentual,
                 TracadoRamal.ComprimentoMinimoMm(dnMm, tubo.Document.Application.ShortCurveTolerance * Medida.MmPorPe));
