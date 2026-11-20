@@ -108,6 +108,22 @@ namespace TrichesMEP.Hidro.Core.Tests.Diagnostico
             Assert.Equal(PadraoImovel.NaoInformado, Repositorio.Ler(Modelo(@"C:\Copias\Projeto.rvt")).Premissas.Padrao);
         }
 
+        [Theory]
+        [InlineData(PadraoImovel.NaoInformado, ContextoAguaQuente.NaoInformado, 0)]
+        [InlineData(PadraoImovel.Economico, ContextoAguaQuente.Ausente, 1)]
+        [InlineData(PadraoImovel.Medio, ContextoAguaQuente.Individual, 2)]
+        [InlineData(PadraoImovel.Alto, ContextoAguaQuente.Central, 3)]
+        public void Ficha_grava_padrao_e_agua_quente_pelo_numero_fixo_de_cada_membro(PadraoImovel padrao, ContextoAguaQuente aguaQuente, int numero)
+        {
+            var modelo = Modelo();
+            Repositorio.Salvar(modelo, new PremissasDiagnostico { Padrao = padrao, AguaQuente = aguaQuente });
+            var premissas = JObject.Parse(File.ReadAllText(Arquivo(modelo)))["premissas"];
+            Assert.Equal(JTokenType.Integer, premissas["Padrao"].Type);
+            Assert.Equal(numero, (int)premissas["Padrao"]);
+            Assert.Equal(JTokenType.Integer, premissas["AguaQuente"].Type);
+            Assert.Equal(numero, (int)premissas["AguaQuente"]);
+        }
+
         [Fact]
         public void Segunda_gravacao_mantem_backup_anterior()
         {

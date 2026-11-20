@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Plumbing;
 using Autodesk.Revit.DB.Mechanical;
 using TrichesMEP.Hidro.Core.Diagnostico;
+using TrichesMEP.Hidro.Core.Geometria;
 
 namespace TrichesMEP.Hidro.Revit
 {
@@ -116,8 +118,9 @@ namespace TrichesMEP.Hidro.Revit
             double dx = fim.X - inicio.X;
             double dy = fim.Y - inicio.Y;
             dado.ProjecaoHorizontalMm = leitura.Mm(Math.Sqrt(dx * dx + dy * dy), "Projeção horizontal");
-            if (dado.ProjecaoHorizontalMm <= 0.001)
-                leitura.Notas.Add("Tubo vertical/quase vertical (XY <= 0,001 mm): declividade percentual não avaliada.");
+            if (dado.ProjecaoHorizontalMm <= ComponenteRede.ProjecaoMaximaDeTuboVerticalMm)
+                leitura.Notas.Add(string.Format(CultureInfo.GetCultureInfo("pt-BR"),
+                    "Tubo vertical/quase vertical (XY <= {0} mm): declividade percentual não avaliada.", ComponenteRede.ProjecaoMaximaDeTuboVerticalMm));
         }
 
         private static void LerConexoes(Document doc, Element elemento, Leitura leitura, bool atravessa)
@@ -205,7 +208,7 @@ namespace TrichesMEP.Hidro.Revit
                 Normal = leitura.Obter(() => Coordenadas(conector.CoordinateSystem?.BasisZ, false, leitura), "Normal da porta"),
                 LimiteTravessia = limite
             };
-            if (porta.Forma == ConnectorProfileType.Round.ToString())
+            if (porta.Forma == PortaRede.FormaRedonda)
                 porta.DiametroGeometricoMm = leitura.Obter(() => leitura.Mm(2 * conector.Radius, "Diâmetro geométrico da porta", true), "Diâmetro geométrico da porta");
             // PipeSystemType é indefinido para portas desconectadas; não usar o nome como função hidráulica.
             if (porta.Dominio == Domain.DomainPiping.ToString() && porta.Conectada == true)
@@ -216,9 +219,9 @@ namespace TrichesMEP.Hidro.Revit
         private static double[] Coordenadas(XYZ valor, bool emMm, Leitura leitura)
         {
             if (valor == null) return null;
-            double fator = emMm ? 304.8 : 1;
+            double fator = emMm ? Medida.MmPorPe : 1;
             var valores = new[] { valor.X * fator, valor.Y * fator, valor.Z * fator };
-            if (valores.Any(v => double.IsNaN(v) || double.IsInfinity(v)))
+            if (valores.Any(v => !Medida.Finito(v)))
             {
                 leitura.Falhar("Coordenadas de porta não finitas; geometria indeterminada.");
                 return null;
@@ -328,14 +331,9 @@ namespace TrichesMEP.Hidro.Revit
             return tipo == ConnectorType.End || tipo == ConnectorType.Curve || tipo == ConnectorType.Physical;
         }
         // Falhas locais documentadas viram dados parciais. Erros internos, memória e demais falhas globais propagam.
-        private static bool FalhaLocal(Exception ex)
-        {
-            if (ex is Autodesk.Revit.Exceptions.InternalException) return false;
-            return ex is Autodesk.Revit.Exceptions.InvalidOperationException ||
-                ex is Autodesk.Revit.Exceptions.InvalidObjectException ||
-                ex is Autodesk.Revit.Exceptions.ArgumentException ||
-                ex is InvalidOperationException || ex is ArgumentException;
-        }
+        private static bool FalhaLocal(Exception ex) =>
+            ex is Autodesk.Revit.Exceptions.InvalidOperationException || ex is Autodesk.Revit.Exceptions.ArgumentException
+            || ex is InvalidOperationException || ex is ArgumentException;
 
         private sealed class Leitura
         {
@@ -357,8 +355,8 @@ namespace TrichesMEP.Hidro.Revit
 
             public double? Mm(double pes, string campo, bool positivo = false)
             {
-                double mm = pes * 304.8;
-                if (double.IsNaN(mm) || double.IsInfinity(mm) || (positivo && mm <= 0))
+                double mm = pes * Medida.MmPorPe;
+                if (!Medida.Finito(mm) || (positivo && mm <= 0))
                 {
                     Falhar(campo + " inválido: valor não disponível.");
                     return null;

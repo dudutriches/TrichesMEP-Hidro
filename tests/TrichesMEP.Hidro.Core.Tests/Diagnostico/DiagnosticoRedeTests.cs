@@ -298,6 +298,18 @@ namespace TrichesMEP.Hidro.Core.Tests.Diagnostico
             Assert.All(linhas, linha => Assert.Equal(14, linha.Split(';').Length));
         }
 
+        [Fact]
+        public void Csv_sem_componentes_tem_as_colunas_do_cabecalho_com_situacao_e_avisos()
+        {
+            var csv = RelatorioDiagnostico.ParaCsv(new ResultadoDiagnostico { Parcial = true, Avisos = new[] { "A1", "A2" } });
+            var linhas = csv.Split(new[] { Environment.NewLine }, StringSplitOptions.RemoveEmptyEntries);
+            Assert.Equal(2, linhas.Length);
+            var colunas = linhas[1].Split(';');
+            Assert.Equal(linhas[0].Split(';').Length, colunas.Length);
+            Assert.Equal("Parcial", colunas[0]);
+            Assert.Equal("A1 | A2", colunas[colunas.Length - 1]);
+        }
+
         [Theory]
         [InlineData("=1+1", "'=1+1")]
         [InlineData("+1+1", "'+1+1")]

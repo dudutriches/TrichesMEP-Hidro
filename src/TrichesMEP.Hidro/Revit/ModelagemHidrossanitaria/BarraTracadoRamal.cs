@@ -6,21 +6,18 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 
-namespace TrichesMEP.Hidro.Janelas
+namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 {
     /// <summary>Apresenta intenções; toda leitura/escrita Revit pertence à sessão.</summary>
     internal sealed class BarraTracadoRamal : Window
     {
         private readonly TextBlock _estado, _dados, _rodape;
-        private const string Rodape = "Encerrar mantém os trechos já confirmados. Cada confirmação pode ser desfeita no Revit.";
         private readonly Button _alternar, _ajustar, _confirmar;
-        private readonly Action<AcaoTracadoRamal> _pedir;
         private bool _fechando;
         internal IntPtr Handle => new WindowInteropHelper(this).Handle;
 
         internal BarraTracadoRamal(IntPtr dono, Action<AcaoTracadoRamal> pedir)
         {
-            _pedir = pedir;
             Title = "Traçar Ramal · Interativo";
             Width = 500; SizeToContent = SizeToContent.Height;
             ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false; ShowActivated = false;
@@ -29,7 +26,7 @@ namespace TrichesMEP.Hidro.Janelas
             Background = Brushes.White; Foreground = new SolidColorBrush(Color.FromRgb(27, 44, 62));
             var painel = new StackPanel { Margin = new Thickness(16) };
             _estado = new TextBlock { FontSize = 16, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
-            // Altura fixa de cinco linhas: a barra não cresce depois de posicionada no canto da vista.
+            // Reserva cinco linhas para os dados: enquanto couberem nelas, trocar de rota ou de aviso não muda a altura da barra.
             _dados = new TextBlock { Margin = new Thickness(0, 8, 0, 8), TextWrapping = TextWrapping.Wrap, MinHeight = 88 };
             painel.Children.Add(_estado); painel.Children.Add(_dados);
             var acoes = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
@@ -45,7 +42,7 @@ namespace TrichesMEP.Hidro.Janelas
             _confirmar = Botao("Confirmar", AcaoTracadoRamal.Confirmar);
             Botao("Encerrar", AcaoTracadoRamal.Cancelar);
             painel.Children.Add(acoes);
-            _rodape = new TextBlock { Text = Rodape, FontSize = 11, Foreground = Brushes.DimGray, TextWrapping = TextWrapping.Wrap };
+            _rodape = new TextBlock { FontSize = 11, Foreground = Brushes.DimGray, TextWrapping = TextWrapping.Wrap };
             painel.Children.Add(_rodape);
             Content = painel;
             new WindowInteropHelper(this).Owner = dono;
@@ -58,35 +55,13 @@ namespace TrichesMEP.Hidro.Janelas
             };
         }
 
-        /// <summary><paramref name="tuboCapturado"/>: tubo cuja ponta livre vai receber o ramal, quando há captura válida.</summary>
-        /// <param name="resultado">O que a última confirmação criou; fica no rodapé enquanto a sessão continua.</param>
-        internal void Atualizar(EstadoTracadoRamal estado, double nivelMm, string mensagem, bool ocupada = false,
-            int? tuboCapturado = null, string resultado = null)
+        internal void Atualizar(PainelTracadoRamal painel)
         {
             double antes = ActualHeight;
-            _rodape.Text = resultado == null ? Rodape : resultado + "\n" + Rodape;
-            var opcao = estado.Atual;
-            _estado.Text = ocupada ? "Montando o ramal…" : estado.Fixado ? "Destino fixado · clique de novo ou Enter para criar"
-                : "Clique na planta para fixar o destino";
-            if (opcao == null) _dados.Text = mensagem ?? "Indique um destino à frente da ponta selecionada.";
-            else
-            {
-                var r = opcao.Rota;
-                _dados.Text = $"{opcao.Nome} · opção {estado.Indice + 1}/{estado.Quantidade}\n" +
-                    $"DN {r.DiametroMm:0.##} · {r.DeclividadePercentual:0.##}% · {r.ComprimentoHorizontalMm/1000:0.###} m\n" +
-                    $"Queda {r.QuedaMm:0.#} mm · cota final {r.PontosMm[r.PontosMm.Count-1].Z-nivelMm:0.#} mm" +
-                    (tuboCapturado.HasValue ? $"\nPresa à ponta livre do tubo {tuboCapturado}: confirmar liga os dois." : "") +
-                    (string.IsNullOrEmpty(mensagem) ? "" : "\n" + mensagem);
-            }
-            _alternar.IsEnabled = !ocupada && estado.Quantidade > 1;
-            _ajustar.IsEnabled = !ocupada && estado.Fixado;
-            _confirmar.IsEnabled = !ocupada && estado.PodeConfirmar;
-            // Botão cinza sem explicação parecia travado: a dica aparece também no botão desabilitado.
-            _alternar.ToolTip = !ocupada && estado.Quantidade == 1 ? "Só há uma rota para este destino." : null;
-            _ajustar.ToolTip = _confirmar.ToolTip = estado.Fixado ? null
-                : "Clique na planta para fixar o destino primeiro.";
-            if (estado.Fixado && tuboCapturado.HasValue)
-                _confirmar.ToolTip = "Liga os dois tubos e encerra: não sobra ponta livre para continuar.";
+            _estado.Text = painel.Titulo; _dados.Text = painel.Dados; _rodape.Text = painel.Rodape;
+            _alternar.IsEnabled = painel.PodeAlternar; _alternar.ToolTip = painel.DicaAlternar;
+            _ajustar.IsEnabled = painel.PodeAjustar; _ajustar.ToolTip = painel.DicaAjustar;
+            _confirmar.IsEnabled = painel.PodeConfirmar; _confirmar.ToolTip = painel.DicaConfirmar;
             // Resultado, aviso ou motivo longo mudam a altura: a barra cresce e encolhe para cima e a base fica onde a
             // sessão a deixou, dentro da vista. Posicionar reconhece o arraste por essa base.
             UpdateLayout();
@@ -101,16 +76,10 @@ namespace TrichesMEP.Hidro.Janelas
         /// A barra que o usuário arrastou fica onde ele a deixou.</summary>
         internal void Posicionar(AreaViewportRamal vista)
         {
-            if (!GetWindowRect(Handle, out AreaViewportRamal janela)) return;
+            if (!JanelaNativa.Area(Handle, out AreaViewportRamal janela)) return;
             if (_x.HasValue && (Math.Abs(janela.Esquerda - _x.Value) > 4 || Math.Abs(janela.Base - _base.Value) > 4)) return;
             _x = vista.Esquerda + 12; _base = vista.Base - 12;
-            SetWindowPos(Handle, IntPtr.Zero, _x.Value, _base.Value - (janela.Base - janela.Topo),
-                0, 0, 0x0015); // sem redimensionar, reordenar ou ativar
+            JanelaNativa.MoverSemAtivar(Handle, _x.Value, _base.Value - (janela.Base - janela.Topo));
         }
-
-        [System.Runtime.InteropServices.DllImport("user32.dll")]
-        private static extern bool GetWindowRect(IntPtr janela, out AreaViewportRamal area);
-        [System.Runtime.InteropServices.DllImport("user32.dll")]
-        private static extern bool SetWindowPos(IntPtr janela, IntPtr depois, int x, int y, int largura, int altura, uint opcoes);
     }
 }

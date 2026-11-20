@@ -6,7 +6,7 @@ Plugin independente para projeto hidrossanitário no **Revit 2023**, extraído d
 
 - **Estudos Preliminares:** população, consumo diário, reservatórios e resíduos; leitura revisável dos ambientes do próprio projeto e da arquitetura vinculada RVT/IFC; arquivos externos JSON e memoriais em PDF. Mantém capa e logo Triches, sem quadro de ambientes.
 - **Diagnóstico de redes:** leitura da rede conectada aos tubos selecionados, premissas revisáveis e relatório. Não altera o modelo.
-- **Traçar Ramal:** traçado interativo na branch `feat/tracado-interativo`, com prévia no cursor, alternativas a 45°, destino ajustável e continuação pela última ponta. DN herdado, declividade informada e confirmação antes da criação. Consulte [uso e limites](docs/TRACADO-INTERATIVO.md).
+- **Traçar Ramal:** traçado interativo, com prévia no cursor, alternativas a 45°, destino ajustável e continuação pela última ponta. DN herdado, declividade informada e confirmação antes da criação. Consulte [uso e limites](docs/TRACADO-INTERATIVO.md).
 
 ## Organização
 
@@ -16,6 +16,8 @@ Plugin independente para projeto hidrossanitário no **Revit 2023**, extraído d
 | `feat/tracar-ramal` | Base da main mais o protótipo de modelagem |
 | `feat/hidro-revit-qa` | Leitura do projeto atual e refinamento da interface de Estudos |
 | `feat/tracado-interativo` | Base de QA mais a evolução interativa do Traçar Ramal |
+| `feat/icones-modelagem` | Botões e ícones da faixa ampliados ([docs/ICONES.md](docs/ICONES.md)) |
+| `feat/tracado-robustez` | Parte de `feat/icones-modelagem`: robustez do traçado interativo |
 
 As branches do repositório TrichesMEP foram preservadas. A origem dos módulos está em [docs/ORIGEM.md](docs/ORIGEM.md). Não há dependência de execução dos plugins Furações ou SPDA.
 
@@ -29,7 +31,7 @@ dotnet test TrichesMEP.Hidro.sln -c Release --no-build
 node --test "tests/ui/*.test.mjs"
 ```
 
-O CI executa Core e interface. A compilação completa, testes do Loader e ensaios no Revit dependem do ambiente local.
+O CI executa os testes do Core e da interface e o ensaio de instalação com arquivos simulados. A compilação completa, os testes do Loader e do add-in e os ensaios no Revit dependem do ambiente local. Os testes do add-in (`tests/TrichesMEP.Hidro.Tests`) conferem, sem o Revit aberto, o que o harness de [ensaios nativos](tests/nativo/LEIA-ME.md) alcança no produto pelo nome, que cada comando de `faixa.json` é uma classe de comando do add-in e que as constantes do Core com nomes de enums do Revit existem na API.
 
 ## Instalação e dados
 

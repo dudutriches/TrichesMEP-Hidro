@@ -1,7 +1,7 @@
-using System.Linq;
 using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 using Xunit;
+using static TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria.ApoioRamal;
 
 namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
 {
@@ -10,8 +10,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         private static EstadoTracadoRamal Com(double x, double y)
         {
             var estado = new EstadoTracadoRamal();
-            estado.AtualizarDestino(new Ponto(x, y, 0),
-                TracadoRamal.CalcularAlternativas(new Ponto(0, 0, 1000), 1, 0, x, y, 100, 1, 200));
+            estado.AtualizarDestino(new Ponto(x, y, 0), TracadoRamal.CalcularAlternativas(Saida(), x, y, out _));
             return estado;
         }
 
@@ -59,23 +58,85 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             Assert.Equal("Montando o ramal…", TextoTracadoRamal.Atalhos(estado, true, liga));
         }
 
-        [Theory]
-        [InlineData(-0.01, 1, true, 1)] // ponta que já desce 1 %
-        [InlineData(0, 1, true, 0)] // ponta plana, ramal a 1 %: meio grau
-        [InlineData(0, 1.4, true, 0)] // limites medidos no Revit: une a 1,4 %...
-        [InlineData(0, 1.6, false, 0)] // ...e recusa a 1,6 %
-        [InlineData(0, 2, false, 0)] // ponta plana, ramal a 2 %
-        [InlineData(0.01, 1.5, false, -1)] // ponta que sobe no sentido da saída
-        public void SaidaSoAceitaRamalAlinhadoComAPontaDeOrigem(double eixoZ, double declividade, bool alinhada, double queda)
+        [Fact]
+        public void BarraSemRotaConvidaOuDizOMotivoEExplicaOsBotoesDesabilitados()
         {
-            Assert.Equal(alinhada, TracadoRamal.SaidaAlinhada(0.6, 0.8, eixoZ, declividade, out double quedaDaOrigem));
-            Assert.Equal(queda, quedaDaOrigem, 6);
+            var estado = Com(-500, 0);
+            PainelTracadoRamal painel = TextoTracadoRamal.Painel(estado, 0, null, false, null, null);
+            Assert.Equal("Clique na planta para fixar o destino", painel.Titulo);
+            Assert.Equal("Indique um destino à frente da ponta selecionada.", painel.Dados);
+            Assert.False(painel.PodeAlternar || painel.PodeAjustar || painel.PodeConfirmar);
+            Assert.Null(painel.DicaAlternar);
+            Assert.Equal("Clique na planta para fixar o destino primeiro.", painel.DicaAjustar);
+            Assert.Equal(painel.DicaAjustar, painel.DicaConfirmar);
+            Assert.Equal("Motivo.", TextoTracadoRamal.Painel(estado, 0, "Motivo.", false, null, null).Dados);
+            Assert.StartsWith("Encerrar mantém os trechos já confirmados.", painel.Rodape);
+        }
+
+        [Fact]
+        public void BarraComRotaTrazMedidasCotaFinalPontaCapturadaEMensagem()
+        {
+            var estado = Com(3000, 500);
+            string[] linhas = TextoTracadoRamal.Painel(estado, 900, "Aviso da ligação.", false, 123, null).Dados.Split('\n');
+            Assert.Equal("Desvio a 45° no final · opção 1/3", linhas[0]);
+            Assert.Equal($"DN 100 · 1% · {3.207:0.###} m", linhas[1]);
+            Assert.Equal($"Queda {32.1:0.#} mm · cota final {67.9:0.#} mm", linhas[2]);
+            Assert.Equal(new[] { "Presa à ponta livre do tubo 123: confirmar liga os dois.", "Aviso da ligação." }, new[] { linhas[3], linhas[4] });
+            Assert.Equal(3, TextoTracadoRamal.Painel(estado, 900, null, false, null, null).Dados.Split('\n').Length);
+        }
+
+        [Theory]
+        [InlineData(false, false, false)]
+        [InlineData(true, false, false)]
+        [InlineData(true, true, false)]
+        [InlineData(true, false, true)]
+        public void BarraHabilitaCadaBotaoConformeFixacaoRotasEMontagem(bool fixado, bool liga, bool ocupada)
+        {
+            var estado = Com(3000, 500);
+            if (fixado) Assert.True(estado.Fixar());
+            PainelTracadoRamal painel = TextoTracadoRamal.Painel(estado, 0, null, ocupada, liga ? 123 : (int?)null, null);
+            Assert.Equal(ocupada ? "Montando o ramal…" : fixado ? "Destino fixado · clique de novo ou Enter para criar"
+                : "Clique na planta para fixar o destino", painel.Titulo);
+            Assert.Equal(!ocupada, painel.PodeAlternar);
+            Assert.Equal(fixado && !ocupada, painel.PodeAjustar);
+            Assert.Equal(fixado && !ocupada, painel.PodeConfirmar);
+            Assert.Null(painel.DicaAlternar);
+            Assert.Equal(fixado ? null : "Clique na planta para fixar o destino primeiro.", painel.DicaAjustar);
+            Assert.Equal(liga ? "Liga os dois tubos e encerra: não sobra ponta livre para continuar." : painel.DicaAjustar, painel.DicaConfirmar);
+        }
+
+        [Fact]
+        public void BarraExplicaARotaUnicaEGuardaOResultadoNoRodape()
+        {
+            PainelTracadoRamal painel = TextoTracadoRamal.Painel(Com(3000, 0), 0, null, false, null, "Criado: 1 tubo(s).");
+            Assert.False(painel.PodeAlternar);
+            Assert.Equal("Só há uma rota para este destino.", painel.DicaAlternar);
+            Assert.StartsWith("Criado: 1 tubo(s).\nEncerrar mantém", painel.Rodape);
+            Assert.Null(TextoTracadoRamal.Painel(Com(3000, 0), 0, null, true, null, null).DicaAlternar);
+        }
+
+        [Fact]
+        public void CartaoVerdeComRotaAmbarComAvisoEVermelhoSemRota()
+        {
+            Assert.Equal(TomTracadoRamal.RotaPronta, TextoTracadoRamal.Tom(Com(3000, 500), null));
+            Assert.Equal(TomTracadoRamal.RotaPronta, TextoTracadoRamal.Tom(Com(3000, 500), ""));
+            Assert.Equal(TomTracadoRamal.RotaComAviso, TextoTracadoRamal.Tom(Com(3000, 500), "Aviso."));
+            Assert.Equal(TomTracadoRamal.SemRota, TextoTracadoRamal.Tom(Com(-500, 0), "Motivo."));
+        }
+
+        [Fact]
+        public void ResultadoDizTubosComprimentoPecasEALigacao()
+        {
+            RotaRamal rota = Com(3000, 500).Atual.Rota;
+            Assert.Equal($"Criado: 2 tubo(s), {3.21:0.00} m; peças: Luva : 100, Curva : 45.",
+                TextoTracadoRamal.Criado(rota, "Luva : 100, Curva : 45", null));
+            Assert.EndsWith("; ligado à ponta do tubo 123.", TextoTracadoRamal.Criado(rota, "Luva : 100", 123));
         }
 
         [Fact]
         public void OrigemRecusadaCitaOLimiteQueARecusou()
         {
-            // Ponta plana e ramal a 1,5 %: 0,86°, abaixo de 1° e acima dos 0,81° que a luva une. A frase dizia "menos de 1°".
+            // Ponta plana e ramal a 1,5 %: 0,86°, abaixo de 1° e acima dos 0,81° que a luva une. Citar 1° como limite desmentiria a recusa.
             Assert.False(TracadoRamal.SaidaAlinhada(1, 0, 0, 1.5, out double queda));
             string texto = TextoTracadoRamal.SaidaDesalinhada(queda, 1.5);
             Assert.Contains($"(até {0.81:0.##}°)", texto);
@@ -84,72 +145,6 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             Assert.Contains($"pedida é {1.5:0.##}%", texto);
             Assert.True(TracadoRamal.SaidaAlinhada(1, 0, 0, 1.4, out _));
             Assert.StartsWith("A ponta escolhida sobe 1%", TextoTracadoRamal.SaidaDesalinhada(-1, 1));
-        }
-
-        [Theory]
-        [InlineData(-500, 0, "atrás")]
-        [InlineData(150, 0, "150 mm")] // em linha, curto demais
-        [InlineData(3000, 100, "100 mm")] // desvio pequeno demais para a diagonal
-        [InlineData(600, 500, "100 mm")] // sem avanço para o trecho reto antes do desvio
-        // Junto do limite a medida não pode igualar o limite que ela não atingiu.
-        [InlineData(199.7, 0, "Trecho reto de 199 mm")]
-        [InlineData(3000, 141, "de 141 mm: até 25 mm o ramal sai reto e a partir de 142 mm")]
-        [InlineData(3000, 25.3, "Desvio lateral de 26 mm")]
-        [InlineData(700.3, 500.5, "Faltam 1 mm")]
-        public void SemRotaOMotivoTrazAMedida(double x, double y, string trecho)
-        {
-            Assert.Empty(TracadoRamal.CalcularAlternativas(new Ponto(0, 0, 1000), 1, 0, x, y, 100, 1, 200, false, out string motivo));
-            Assert.Contains(trecho, motivo);
-        }
-
-        [Fact]
-        public void MotivoSoExisteSemRotaEVemDeTentarCalcular()
-        {
-            var origem = new Ponto(0, 0, 1000);
-            Assert.NotEmpty(TracadoRamal.CalcularAlternativas(origem, 1, 0, 3000, 500, 100, 1, 200, false, out string motivo));
-            Assert.Null(motivo);
-            // Sem a projeção de até 25 mm, quem chama TentarCalcular direto recebe o mesmo motivo com a medida.
-            Assert.False(TracadoRamal.TentarCalcular(origem, 1, 0, 150, 0, 100, 1, 200, out _, out motivo));
-            Assert.Contains("Trecho reto de 150 mm: o mínimo é 200 mm", motivo);
-            Assert.False(TracadoRamal.TentarCalcular(origem, 0, 0, 150, 0, 100, 1, 200, out _, out motivo));
-            Assert.Empty(TracadoRamal.CalcularAlternativas(origem, 0, 0, 150, 0, 100, 1, 200, false, out string semDirecao));
-            Assert.Equal(motivo, semDirecao);
-        }
-
-        [Fact]
-        public void SessaoSoComRamalRetoNaoCitaODesvioQueNaoOferece()
-        {
-            // Ensaio da curva reprovado: no eixo da saída o motivo é o da reta, com a medida; atrás dela, o de sempre; fora
-            // do eixo não há rota nem motivo próprio.
-            string Motivo(double x, double y)
-            {
-                Assert.Empty(TracadoRamal.CalcularAlternativas(new Ponto(0, 0, 1000), 1, 0, x, y, 100, 1, 200, true, out string motivo));
-                return motivo;
-            }
-            Assert.Contains("atrás", Motivo(-500, 0));
-            Assert.Contains("atrás", Motivo(-500, 300));
-            Assert.Contains("150 mm", Motivo(150, 0));
-            Assert.Null(Motivo(3000, 100));
-            Assert.Null(Motivo(600, 500));
-            Assert.Null(Motivo(3000, 500)); // o desvio a 45° caberia, mas a sessão não o oferece
-            Assert.Equal(new[] { "reta" }, TracadoRamal.CalcularAlternativas(new Ponto(0, 0, 1000), 1, 0, 3000, 20, 100, 1, 200, true,
-                out string reta).Select(a => a.Id));
-            Assert.Null(reta);
-        }
-
-        [Fact]
-        public void MotivoSemRotaSegueAViradaDaDeclividade()
-        {
-            // A 5% a virada em planta é de 45,059°: o destino que não cabe a 1% cabe a 5%, e o motivo acompanha.
-            var origem = new Ponto(0, 0, 1000);
-            Assert.Empty(TracadoRamal.CalcularAlternativas(origem, 1, 0, 700.3, 500.5, 100, 1, 200));
-            Assert.NotEmpty(TracadoRamal.CalcularAlternativas(origem, 1, 0, 700.3, 500.5, 100, 5, 200));
-            Assert.Empty(TracadoRamal.CalcularAlternativas(origem, 1, 0, 699.4, 500.5, 100, 5, 200, false, out string motivo));
-            Assert.Contains("Faltam 1 mm", motivo);
-            // O limite do desvio lateral também segue a virada: 141,5 mm não cabem a 5% (141,57) e cabem a 1% (141,43).
-            Assert.Empty(TracadoRamal.CalcularAlternativas(origem, 1, 0, 3000, 141.5, 100, 5, 200, false, out motivo));
-            Assert.Contains("Desvio lateral de 141 mm", motivo);
-            Assert.NotEmpty(TracadoRamal.CalcularAlternativas(origem, 1, 0, 3000, 141.5, 100, 1, 200));
         }
     }
 }

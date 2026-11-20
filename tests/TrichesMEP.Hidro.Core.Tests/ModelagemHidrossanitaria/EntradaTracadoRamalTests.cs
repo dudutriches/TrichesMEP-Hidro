@@ -8,6 +8,33 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
     public class EntradaTracadoRamalTests
     {
         [Fact]
+        public void TudoOQueASessaoTomaEstaNaListaQueOHookConfereAoEncerrar()
+        {
+            // O hook pergunta ao Windows quais destas identidades ainda estão pressionadas quando a sessão encerra.
+            // Uma tecla ou botão que a política passasse a tomar sem entrar na lista não seria escoado.
+            var tomadas = Enumerable.Range(1, 254)
+                .Where(tecla => Toma(0x100, tecla)).ToList();
+            if (Toma(0x201, 0)) tomadas.Add(EntradaTracadoRamal.BotaoEsquerdo);
+            if (Toma(0x204, 0)) tomadas.Add(EntradaTracadoRamal.BotaoDireito);
+            Assert.Equal(EntradaTracadoRamal.Identidades.OrderBy(i => i), tomadas.OrderBy(i => i));
+
+            foreach (uint mensagem in Enumerable.Range(0x100, 0x110).Select(m => (uint)m))
+            {
+                bool tecla = mensagem == 0x100 || mensagem == 0x101 || mensagem == 0x104 || mensagem == 0x105;
+                bool botao = mensagem >= 0x201 && mensagem <= 0x206;
+                Assert.Equal(tecla, EntradaTracadoRamal.Teclado(mensagem));
+                Assert.Equal(botao, EntradaTracadoRamal.Botao(mensagem));
+            }
+        }
+
+        private static bool Toma(uint mensagem, int tecla)
+        {
+            var entrada = new EntradaTracadoRamal();
+            entrada.Habilitar();
+            return entrada.Processar(mensagem, tecla, false, false, true, false).Consumir;
+        }
+
+        [Fact]
         public void IniciaDesabilitadaAteOPrimeiroIdle()
         {
             var entrada = new EntradaTracadoRamal();

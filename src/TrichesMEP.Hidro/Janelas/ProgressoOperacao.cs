@@ -56,6 +56,7 @@ namespace TrichesMEP.Hidro.Janelas
                     _texto.Text = message ?? "";
                 }));
             }
+            // A janela está fechando: não há mais onde mostrar este progresso.
             catch (InvalidOperationException) when (_dispatcher.HasShutdownStarted) { }
         }
 
@@ -81,7 +82,7 @@ namespace TrichesMEP.Hidro.Janelas
                 painel.Children.Add(cancelar);
                 _janela = new Window
                 {
-                    Title = titulo ?? "TrichesMEP Hidro", Width = 440, SizeToContent = SizeToContent.Height,
+                    Title = titulo, Width = 440, SizeToContent = SizeToContent.Height,
                     ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterScreen,
                     ShowInTaskbar = false, Topmost = true, Content = painel
                 };
@@ -118,6 +119,7 @@ namespace TrichesMEP.Hidro.Janelas
                         if (!_dispatcher.HasShutdownStarted) _dispatcher.BeginInvokeShutdown(DispatcherPriority.Send);
                     }));
                 }
+                // O dispatcher da janela encerrou depois da checagem acima: não resta o que fechar.
                 catch (TaskCanceledException) { }
                 catch (InvalidOperationException) when (_dispatcher.HasShutdownStarted) { }
             }

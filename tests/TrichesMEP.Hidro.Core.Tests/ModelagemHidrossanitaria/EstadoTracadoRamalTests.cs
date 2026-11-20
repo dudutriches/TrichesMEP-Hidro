@@ -8,7 +8,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
     public class EstadoTracadoRamalTests
     {
         private static AlternativaRamal[] Rotas(double x = 2000, double y = 600) =>
-            TracadoRamal.CalcularAlternativas(new Ponto(0,0,3000),1,0,x,y,100,1,200).ToArray();
+            TracadoRamal.CalcularAlternativas(new SaidaRamal(new Ponto(0,0,3000),1,0,0,100,1,200),x,y,out _).ToArray();
 
         [Fact] public void FixarSemRotaValidaNaoLiberaConfirmacao()
         {
@@ -57,6 +57,17 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             var estado = new EstadoTracadoRamal(); estado.Encerrar();
             estado.AtualizarDestino(new Ponto(2000,600,0),Rotas());
             Assert.False(estado.Fixar()); Assert.False(estado.PodeConfirmar); Assert.Null(estado.Atual);
+        }
+        [Fact] public void SoPodeAlternarComMaisDeUmaRotaEAntesDeEncerrar()
+        {
+            var estado = new EstadoTracadoRamal();
+            Assert.False(estado.PodeAlternar);
+            estado.AtualizarDestino(new Ponto(2000,600,0),Rotas().Take(1).ToArray());
+            Assert.Equal(1,estado.Quantidade); Assert.False(estado.PodeAlternar);
+            estado.AtualizarDestino(new Ponto(2000,600,0),Rotas().Take(2).ToArray());
+            Assert.Equal(2,estado.Quantidade); Assert.True(estado.PodeAlternar);
+            estado.Encerrar();
+            Assert.False(estado.PodeAlternar);
         }
         [Fact] public void CliqueEsquerdoComDestinoFixadoConfirmaEDireitoNao()
         {

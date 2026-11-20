@@ -3,24 +3,23 @@ using System.Linq;
 using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 using Xunit;
+using static TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria.ApoioRamal;
 
 namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
 {
     public class CapturaRamalTests
     {
-        private const int Sistema = 7;
-        private static readonly Ponto Origem = new Ponto(0, 0, 1000);
+        private static CapturaRamal Avaliar(PontaLivreRamal ponta, double declividade = 1) => CapturaRamal.Avaliar(Saida(declividade), ponta);
 
-        // Ponta de frente para uma chegada na direção (dx, dy), com o tubo seguindo em queda de 1 %.
-        private static PontaLivreRamal Ponta(double x, double y, double z, double dx = 1, double dy = 0,
-            double dn = 100, int sistema = Sistema, double quedaPercentual = 1)
+        [Theory]
+        [InlineData(100, 1, 2)] // perto: o diâmetro do tubo manda
+        [InlineData(100, 1, 20)] // afastado: 12 px × 20 mm/px
+        [InlineData(100, 1.5, 20)] // tela a 150 %
+        public void AlcanceDaCapturaEDozePixelsLogicosENuncaMenosQueOTubo(double dn, double escala, double mmPorPixel)
         {
-            double h = Math.Sqrt(dx * dx + dy * dy), dz = quedaPercentual / 100, m = Math.Sqrt(1 + dz * dz);
-            return new PontaLivreRamal(11, 1, new Ponto(x, y, z), new Ponto(-dx / h / m, -dy / h / m, dz / m), dn, sistema);
+            Assert.Equal(Math.Max(dn, 12 * escala * mmPorPixel), CapturaRamal.RaioMm(dn, escala, mmPorPixel));
+            Assert.Equal(dn, CapturaRamal.RaioMm(dn, escala, 0));
         }
-
-        private static CapturaRamal Avaliar(PontaLivreRamal ponta, double declividade = 1) =>
-            CapturaRamal.Avaliar(Origem, 1, 0, Sistema, 100, declividade, 200, ponta);
 
         [Fact]
         public void EscolheAPontaMaisProximaDentroDoRaio()
@@ -38,19 +37,19 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             // Tubo vertical ainda solto sobre a ponta do coletor: mesma posição em planta, lido depois dela.
             var coletor = Ponta(2000, 0, 980);
             var vertical = new PontaLivreRamal(12, 0, new Ponto(2000, 0, 1500), new Ponto(0, 0, -1), 100, Sistema);
-            CapturaRamal captura = CapturaRamal.NoCursor(new[] { coletor, vertical }, 2010, 0, 40, p => Avaliar(p));
+            CapturaRamal captura = CapturaRamal.NoCursor(Saida(), new[] { coletor, vertical }, 2010, 0, 40);
             Assert.Same(coletor, captura.Ponta);
             Assert.Null(captura.Recusa);
             // Sem outra ponta que sirva, fica a recusa da mais próxima; fora do raio, nada.
-            Assert.Contains("direção", CapturaRamal.NoCursor(new[] { vertical }, 2010, 0, 40, p => Avaliar(p)).Recusa);
-            Assert.Null(CapturaRamal.NoCursor(new[] { coletor, vertical }, 2100, 0, 40, p => Avaliar(p)));
+            Assert.Contains("direção", CapturaRamal.NoCursor(Saida(), new[] { vertical }, 2010, 0, 40).Recusa);
+            Assert.Null(CapturaRamal.NoCursor(Saida(), new[] { coletor, vertical }, 2100, 0, 40));
             // Nenhuma serve: fica o motivo da que chegou mais longe na validação (a cota do coletor), não o do tubo vertical.
-            Assert.Contains("20 mm acima", CapturaRamal.NoCursor(new[] { Ponta(2000, 0, 960), vertical }, 2010, 0, 40, p => Avaliar(p)).Recusa);
+            Assert.Contains("20 mm acima", CapturaRamal.NoCursor(Saida(), new[] { Ponta(2000, 0, 960), vertical }, 2010, 0, 40).Recusa);
             // Ponta de frente sem avanço para o desvio em S chegou mais longe que a prumada, em qualquer ordem de leitura.
             var deFrente = Ponta(699, 300, 1000 - (399 + 300 * Math.Sqrt(2)) / 100);
             var prumada = new PontaLivreRamal(12, 0, new Ponto(699, 300, 1500), new Ponto(0, 0, -1), 100, Sistema);
-            Assert.Contains("trechos mínimos", CapturaRamal.NoCursor(new[] { prumada, deFrente }, 699, 300, 40, p => Avaliar(p)).Recusa);
-            Assert.Contains("trechos mínimos", CapturaRamal.NoCursor(new[] { deFrente, prumada }, 699, 300, 40, p => Avaliar(p)).Recusa);
+            Assert.Contains("trechos mínimos", CapturaRamal.NoCursor(Saida(), new[] { prumada, deFrente }, 699, 300, 40).Recusa);
+            Assert.Contains("trechos mínimos", CapturaRamal.NoCursor(Saida(), new[] { deFrente, prumada }, 699, 300, 40).Recusa);
         }
 
         [Fact]
@@ -63,7 +62,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             var abaixo = Ponta(200, 0, 990, quedaPercentual: .2);
             foreach (var pontas in new[] { new[] { quaseNaCota, abaixo }, new[] { abaixo, quaseNaCota } })
             {
-                CapturaRamal captura = CapturaRamal.NoCursor(pontas, 200, 0, 40, p => Avaliar(p, .2));
+                CapturaRamal captura = CapturaRamal.NoCursor(Saida(.2), pontas, 200, 0, 40);
                 Assert.Same(quaseNaCota, captura.Ponta);
                 Assert.Contains("trechos mínimos", captura.Recusa);
             }
@@ -116,13 +115,15 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         [Fact]
         public void RecusaOutroSistemaEOutroDnSemOferecerRota()
         {
+            // O harness nativo reconhece as duas recusas por estes trechos (tests\nativo\contrato-do-produto.txt).
             var sistema = Avaliar(Ponta(2000, 0, 980, sistema: 8));
-            Assert.Contains("sistema", sistema.Recusa);
+            Assert.Contains("outro sistema", sistema.Recusa);
             Assert.Empty(sistema.Alternativas);
 
             var dn = Avaliar(Ponta(2000, 0, 980, dn: 50));
             Assert.Contains("DN 50", dn.Recusa);
             Assert.Contains("DN 100", dn.Recusa);
+            Assert.Contains("O traçado não insere redução", dn.Recusa);
             Assert.Empty(dn.Alternativas);
         }
 
@@ -181,7 +182,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             // Cota da ponta a 0,4 mm da que a declividade daria. A 45° da saída chega a rota de uma curva;
             // de frente para a saída, as de duas curvas. Sem mirar a cota, o Revit inclinaria o último tubo
             // para ligar, e a curva antes dele sairia dos 45°.
-            double cosseno = Math.Sqrt(.5) * 1.0001 - .0001, seno = Math.Sqrt(1 - cosseno * cosseno);
+            double cosseno = CossenoDaVirada(.01), seno = Math.Sqrt(1 - cosseno * cosseno);
             double comprimento = 3000 - 500 * cosseno / seno + 500 / seno;
             double cota = 1000 - comprimento * .01 + folga;
             var ponta = deFrente ? Ponta(3000, 500, cota) : Ponta(3000, 500, cota, cosseno, seno);
@@ -195,10 +196,10 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
                 Assert.Equal(ponta.PosicaoMm.Y, p.Last().Y, 9);
                 Assert.Equal(ponta.PosicaoMm.Z, p.Last().Z, 9);
                 for (int i = 2; i < p.Count; i++)
-                    Assert.Equal(45, AlternativasRamalTests.AnguloGraus(p[i - 2], p[i - 1], p[i]), 6);
+                    Assert.Equal(45, AnguloGraus(p[i - 2], p[i - 1], p[i]), 6);
                 for (int i = 1; i < p.Count - 1; i++)
-                    Assert.Equal(AlternativasRamalTests.Horizontal(p[i - 1], p[i]) * .01, p[i - 1].Z - p[i].Z, 6);
-                double ultimo = AlternativasRamalTests.Horizontal(p[p.Count - 2], p.Last());
+                    Assert.Equal(Horizontal(p[i - 1], p[i]) * .01, p[i - 1].Z - p[i].Z, 6);
+                double ultimo = Horizontal(p[p.Count - 2], p.Last());
                 Assert.InRange(p[p.Count - 2].Z - p.Last().Z - ultimo * .01, -.5, .5);
                 Assert.Equal(1000 - ponta.PosicaoMm.Z, alternativa.Rota.QuedaMm, 9);
             }
@@ -211,7 +212,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         {
             // Trecho reto um micrômetro acima do mínimo de 200 mm. Com a ponta 0,4 mm acima, a curva exata recua
             // o vértice dois micrômetros e o reto fica abaixo do mínimo; com a ponta abaixo, ele cresce.
-            double cosseno = Math.Sqrt(.5) * 1.0001 - .0001, seno = Math.Sqrt(1 - cosseno * cosseno);
+            double cosseno = CossenoDaVirada(.01), seno = Math.Sqrt(1 - cosseno * cosseno);
             double x = 200.001 + 500 * cosseno / seno, comprimento = 200.001 + 500 / seno;
             CapturaRamal captura = Avaliar(Ponta(x, 500, 1000 - comprimento * .01 + folga, cosseno, seno));
             Assert.Equal(cabe, captura.Recusa == null);
@@ -225,7 +226,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         {
             // Último trecho um micrômetro acima do mínimo de 200 mm. Com a ponta 0,4 mm abaixo, a curva exata avança
             // o vértice e o último trecho fica abaixo do mínimo; com a ponta acima, ele cresce.
-            double cosseno = Math.Sqrt(.5) * 1.0001 - .0001, seno = Math.Sqrt(1 - cosseno * cosseno);
+            double cosseno = CossenoDaVirada(.01), seno = Math.Sqrt(1 - cosseno * cosseno);
             double x = 2000 + 200.001 * cosseno, y = 200.001 * seno, comprimento = 2000 + 200.001;
             CapturaRamal captura = Avaliar(Ponta(x, y, 1000 - comprimento * .01 + folga, cosseno, seno));
             Assert.Equal(cabe, captura.Recusa == null);
@@ -248,7 +249,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             // saída e quase meio milímetro fora da cota: perto do limite da luva (0,81°), uma rota une e a outra não.
             Func<double, double, PontaLivreRamal> ponta = (declividade, folga) =>
             {
-                double s = declividade / 100, cosseno = Math.Sqrt(.5) * (1 + s * s) - s * s, seno = Math.Sqrt(1 - cosseno * cosseno);
+                double s = declividade / 100, cosseno = CossenoDaVirada(s), seno = Math.Sqrt(1 - cosseno * cosseno);
                 return Ponta(5000, 500, 1000 - (5000 - 500 * cosseno / seno + 500 / seno) * s + folga, quedaPercentual: 0);
             };
             Assert.Equal(new[] { "45-inicio" }, Avaliar(ponta(1.4, -0.49), 1.4).Alternativas.Select(a => a.Id));
@@ -261,7 +262,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             // Pior caso do aviso âmbar: ponta plana, de frente e a 500 mm do eixo, ramal a 1,4 % (0,80°, logo abaixo dos
             // 0,81° que a luva une) e ponta quase meio milímetro abaixo da cota. A rota aceita chega com aviso, cada curva
             // fica com 45° exatos (a montagem confere a 0,005°) e a diferença de declividade fica toda na luva.
-            double s = .014, cosseno = Math.Sqrt(.5) * (1 + s * s) - s * s, seno = Math.Sqrt(1 - cosseno * cosseno);
+            double s = .014, cosseno = CossenoDaVirada(s), seno = Math.Sqrt(1 - cosseno * cosseno);
             var ponta = Ponta(5000, 500, 1000 - (5000 - 500 * cosseno / seno + 500 / seno) * s - .49, quedaPercentual: 0);
             CapturaRamal captura = Avaliar(ponta, 1.4);
             Assert.Null(captura.Recusa);
@@ -272,9 +273,9 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
                 var p = alternativa.Rota.PontosMm;
                 Assert.Equal(4, p.Count);
                 for (int i = 2; i < p.Count; i++)
-                    Assert.Equal(45, AlternativasRamalTests.AnguloGraus(p[i - 2], p[i - 1], p[i]), 6);
+                    Assert.Equal(45, AnguloGraus(p[i - 2], p[i - 1], p[i]), 6);
                 // Ponta plana e em linha em planta: a quebra na luva é a inclinação do último trecho.
-                double quebra = Math.Atan2(p[p.Count - 2].Z - p.Last().Z, AlternativasRamalTests.Horizontal(p[p.Count - 2], p.Last())) * 180 / Math.PI;
+                double quebra = Math.Atan2(p[p.Count - 2].Z - p.Last().Z, Horizontal(p[p.Count - 2], p.Last())) * 180 / Math.PI;
                 Assert.InRange(quebra, .79, TracadoRamal.LimiteDeAlinhamentoGraus);
             }
         }

@@ -1,7 +1,7 @@
 using System;
-using System.Linq;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
+using TrichesMEP.Hidro.Core.Geometria;
 
 namespace TrichesMEP.Hidro.Core.Diagnostico
 {
@@ -16,7 +16,6 @@ namespace TrichesMEP.Hidro.Core.Diagnostico
             if (premissas == null) throw new ArgumentNullException(nameof(premissas));
             if (premissasSalvas && !identidade.Persistente)
                 throw new ArgumentException("Uma ficha temporária não pode ser declarada salva.", nameof(premissasSalvas));
-            var avisosPremissas = AnalisadorPremissas.Analisar(premissas);
             var relatorio = new
             {
                 Versao = 1,
@@ -33,7 +32,7 @@ namespace TrichesMEP.Hidro.Core.Diagnostico
                     DesvioOposicaoGraus = AnalisadorPortas.ToleranciaOposicaoGraus,
                     DiferencaDiametroGeometricoMm = AnalisadorPortas.ToleranciaDiametroMm
                 },
-                Achados = AnalisadorPortas.Analisar(resultado).Concat(avisosPremissas).ToArray(),
+                Achados = AchadosDiagnostico.Listar(AnalisadorPortas.Analisar(resultado), premissas),
                 Limitacoes = "O diagnóstico não comprova conformidade normativa. Tolerâncias são técnicas desta versão. "
                     + "Diâmetro geométrico não é DN, DE ou DI. Normais não indicam sentido hidráulico. "
                     + "Portas de aparelhos e acessórios são inventariadas sem travessia dos circuitos internos. "
@@ -52,8 +51,8 @@ namespace TrichesMEP.Hidro.Core.Diagnostico
             public override bool CanRead => false;
             public override void WriteJson(JsonWriter writer, object value, JsonSerializer serializer)
             {
-                if (value == null || double.IsNaN((double)value) || double.IsInfinity((double)value)) writer.WriteNull();
-                else writer.WriteValue((double)value);
+                if (Medida.Finito((double?)value)) writer.WriteValue((double)value);
+                else writer.WriteNull();
             }
             public override object ReadJson(JsonReader reader, Type objectType, object existingValue, JsonSerializer serializer)
                 => throw new NotSupportedException();

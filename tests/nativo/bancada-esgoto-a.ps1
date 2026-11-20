@@ -139,7 +139,9 @@ try {
     $record.resultado = $native
     $record.ok = $native.ok
     if ($null -ne $native.PSObject.Properties['aprovado']) { $record.aprovado = $native.aprovado }
-    if (-not $native.ok) { throw "Harness retornou ok=false: $($native.erro)" }
+    # O harness do ensaio (TaskCommand.TestarBancadaEsgotoA.cs) grava a falha em erroHarness; os outros dois, em erro.
+    $erroNativo = if ($null -ne $native.PSObject.Properties['erroHarness']) { $native.erroHarness } else { $native.erro }
+    if (-not $native.ok) { throw "Harness retornou ok=false: $erroNativo" }
     if ($Acao -eq 'ensaiar') {
         if ($native.aprovado -isnot [bool]) { throw 'Resultado do ensaio precisa conter aprovado booleano.' }
         if (-not $native.aprovado) {

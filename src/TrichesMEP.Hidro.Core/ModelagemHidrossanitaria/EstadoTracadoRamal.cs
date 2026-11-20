@@ -8,14 +8,15 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
     /// <summary>Estado da intenção; não conhece documentos, transações ou coordenadas de tela.</summary>
     public sealed class EstadoTracadoRamal
     {
-        private IReadOnlyList<AlternativaRamal> _alternativas = Array.Empty<AlternativaRamal>();
+        private AlternativaRamal[] _alternativas = Array.Empty<AlternativaRamal>();
         public Ponto? Destino { get; private set; }
         public bool Fixado { get; private set; }
         public bool Encerrado { get; private set; }
         public int Indice { get; private set; }
-        public int Quantidade => _alternativas.Count;
+        public int Quantidade => _alternativas.Length;
         public IReadOnlyList<AlternativaRamal> Alternativas => _alternativas;
         public AlternativaRamal Atual => Encerrado || Quantidade == 0 ? null : _alternativas[Indice];
+        public bool PodeAlternar => Quantidade > 1;
         public bool PodeConfirmar => !Encerrado && Fixado && Atual != null;
         /// <summary>Ação aceita por <see cref="Pedir"/> e ainda não processada pela sessão.</summary>
         public AcaoTracadoRamal Pendente { get; private set; }
@@ -35,7 +36,6 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             return true;
         }
 
-        /// <summary>Tira a ação pendente para processar, já interpretada (ver <see cref="Interpretar"/>).</summary>
         public AcaoTracadoRamal RetirarPendente()
         {
             AcaoTracadoRamal acao = Interpretar(Pendente);
@@ -49,7 +49,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             string anterior = Atual?.Id;
             Destino = ponto;
             _alternativas = alternativas?.ToArray() ?? Array.Empty<AlternativaRamal>();
-            Indice = Math.Max(0, Array.FindIndex(_alternativas.ToArray(), a => a.Id == anterior));
+            Indice = Math.Max(0, Array.FindIndex(_alternativas, a => a.Id == anterior));
         }
         public bool Fixar()
         {
@@ -59,7 +59,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         /// <summary>Com o destino fixado, o clique esquerdo confirma. O direito não: no Revit ele abre o menu com Cancelar.</summary>
         public AcaoTracadoRamal Interpretar(AcaoTracadoRamal acao) =>
             PodeConfirmar && acao == AcaoTracadoRamal.FixarDestino ? AcaoTracadoRamal.Confirmar : acao;
-        public void Alternar() { if (!Encerrado && Quantidade > 1) Indice = (Indice + 1) % Quantidade; }
+        public void Alternar() { if (PodeAlternar) Indice = (Indice + 1) % Quantidade; }
         public void Ajustar() { if (!Encerrado) Fixado = false; }
         public void ReiniciarDestino()
         {

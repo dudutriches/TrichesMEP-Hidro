@@ -7,7 +7,7 @@ using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Plumbing;
 using Autodesk.Revit.UI;
 
-// Somente leitura. Compilar isoladamente com QaCommon.cs e Local.cs, C# 5.
+// Somente leitura. Compilar isoladamente com QaCommon.cs e a classe Local de Get-FonteLocalBancada (Local.ps1), em C# 5.
 // Run recebe a pasta da copia de interacao (Local.BancadaPastaUi); nao exige pedido.json nem escreve arquivos.
 public static class TaskCommand
 {
@@ -23,10 +23,7 @@ public static class TaskCommand
         r["errosPorItem"] = erros;
         try
         {
-            QaCommon.Guard(app, QaCommon.Root);
-            QaCommon.Require(String.Equals(Path.GetFullPath(root).TrimEnd('\\'), Pasta, StringComparison.OrdinalIgnoreCase), "Raiz QA UI inesperada.");
-            QaCommon.Require(Directory.Exists(Pasta) && (File.GetAttributes(Pasta) & FileAttributes.ReparsePoint) == 0,
-                "Pasta QA UI ausente ou redirecionada.");
+            QaCommon.Guard(app, root, Pasta);
             UIDocument ui = app.ActiveUIDocument;
             Document doc = ui == null ? null : ui.Document;
             QaCommon.Require(doc != null && String.Equals(doc.PathName, Arquivo, StringComparison.OrdinalIgnoreCase)

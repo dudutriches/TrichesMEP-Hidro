@@ -25,12 +25,12 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 
     /// <summary>Resultado de apontar o ramal para uma ponta livre: as rotas que chegam alinhadas a ela ou o motivo
     /// da recusa. Não muda DN nem cota. Na ponta aceita, só o último trecho de cada rota muda de declividade, para
-    /// terminar na cota dela (até meio milímetro), e o aviso diz com quanto ele chega.</summary>
+    /// terminar na cota dela (até ToleranciaMm), e o aviso diz com quanto ele chega.</summary>
     public sealed class CapturaRamal
     {
-        // Meio milímetro em planta e na cota: juntos cabem no milímetro que a montagem aceita entre conectores.
-        private const double ToleranciaMm = 0.5;
-        private static readonly double CossenoMinimo = TracadoRamal.CossenoDeAlinhamento;
+        // Metade em planta e metade na cota: juntas cabem no que a montagem aceita entre conectores.
+        private const double ToleranciaMm = TracadoRamal.ToleranciaDeLigacaoMm / 2;
+        private const double AlcancePx = 12;
 
         // Etapas de Avaliar na ordem em que ela confere: entre pontas na mesma posição vale a aceita e, entre recusas, a que
         // chegou mais longe. A ponta de frente sem avanço para o desvio em S passou da direção que a virada não passou.
@@ -52,6 +52,10 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         /// <summary>Ajuste que a ligação fará e que o usuário precisa ver antes de confirmar; nulo quando não há.</summary>
         public string Aviso { get; }
 
+        /// <summary>Alcance da captura em torno do cursor, medido em pixels lógicos e nunca menor que um diâmetro do tubo.</summary>
+        public static double RaioMm(double diametroMm, double escalaDaTela, double mmPorPixel) =>
+            Math.Max(diametroMm, AlcancePx * escalaDaTela * mmPorPixel);
+
         public static PontaLivreRamal MaisProxima(IEnumerable<PontaLivreRamal> pontas, double xMm, double yMm, double raioMm)
         {
             PontaLivreRamal melhor = null;
@@ -66,27 +70,26 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         /// <summary>Captura sob o cursor: a ponta mais próxima dentro do raio. Havendo outras na mesma posição em planta
         /// (tubo vertical solto sobre a ponta de um coletor, tubos empilhados), vale a que pode receber o ramal; se
         /// nenhuma pode, a recusa da que chegou mais longe na validação. Nulo quando não há ponta no raio.</summary>
-        public static CapturaRamal NoCursor(IReadOnlyCollection<PontaLivreRamal> pontas, double xMm, double yMm, double raioMm,
-            Func<PontaLivreRamal, CapturaRamal> avaliar)
+        public static CapturaRamal NoCursor(SaidaRamal saida, IReadOnlyCollection<PontaLivreRamal> pontas, double xMm, double yMm,
+            double raioMm)
         {
             PontaLivreRamal perto = MaisProxima(pontas, xMm, yMm, raioMm);
             if (perto == null) return null;
             return pontas
                 .Where(p => Modulo(p.PosicaoMm.X - perto.PosicaoMm.X, p.PosicaoMm.Y - perto.PosicaoMm.Y) <= ToleranciaMm)
-                .Select(avaliar).OrderByDescending(c => c._etapa).First();
+                .Select(p => Avaliar(saida, p)).OrderByDescending(c => c._etapa).First();
         }
 
-        public static CapturaRamal Avaliar(Ponto origemMm, double direcaoX, double direcaoY, int sistemaId, double diametroMm,
-            double declividadePercentual, double comprimentoMinimoMm, PontaLivreRamal ponta)
+        public static CapturaRamal Avaliar(SaidaRamal saida, PontaLivreRamal ponta)
         {
             CapturaRamal Recusar(Etapa etapa, string motivo) => new CapturaRamal(ponta, Array.Empty<AlternativaRamal>(), motivo, null, etapa);
-            Ponto alvo = ponta.PosicaoMm;
-            if (ponta.SistemaId != sistemaId) return Recusar(Etapa.OutroSistema, "A ponta pertence a outro sistema de tubulação.");
-            if (Math.Abs(ponta.DiametroMm - diametroMm) > 0.1)
+            Ponto alvo = ponta.PosicaoMm, origemMm = saida.OrigemMm;
+            double diametroMm = saida.DiametroMm, declividadePercentual = saida.DeclividadePercentual;
+            if (ponta.SistemaId != saida.SistemaId) return Recusar(Etapa.OutroSistema, "A ponta pertence a outro sistema de tubulação.");
+            if (Math.Abs(ponta.DiametroMm - diametroMm) > TracadoRamal.ToleranciaDeDnMm)
                 return Recusar(Etapa.OutroDiametro, $"A ponta é DN {ponta.DiametroMm:0.##} e o ramal é DN {diametroMm:0.##}. O traçado não insere redução.");
 
-            var rotas = TracadoRamal.CalcularAlternativas(origemMm, direcaoX, direcaoY, alvo.X, alvo.Y, diametroMm,
-                declividadePercentual, comprimentoMinimoMm);
+            var rotas = TracadoRamal.CalcularAlternativas(saida, alvo.X, alvo.Y, out _);
             const string semRota = "Não há rota até esta ponta com os trechos mínimos de tubo e conexão.";
             if (rotas.Count == 0) return Recusar(Etapa.SemRota, semRota);
             Ponto fim = rotas[0].Rota.PontosMm.Last();
@@ -95,11 +98,12 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             if (fora > ToleranciaMm)
                 return Recusar(Etapa.ForaDoEixo, $"A ponta está {fora:0.#} mm fora do eixo da saída: pouco para um desvio a 45° e demais para um trecho reto.");
 
-            double horizontalDaPonta = Modulo(ponta.Direcao.X, ponta.Direcao.Y);
-            var alinhadas = rotas.Where(a => EmPlanta(Chegada(a.Rota), ponta.Direcao) >= CossenoMinimo).ToArray();
-            if (horizontalDaPonta < 0.95 || alinhadas.Length == 0)
+            bool emPlanta = Modulo(ponta.Direcao.X, ponta.Direcao.Y) >= TracadoRamal.HorizontalMinimo;
+            double cossenoMinimo = TracadoRamal.CossenoDeAlinhamento;
+            var alinhadas = rotas.Where(a => EmPlanta(Chegada(a.Rota), ponta.Direcao) >= cossenoMinimo).ToArray();
+            if (!emPlanta || alinhadas.Length == 0)
                 // Ponta de frente para a saída: a direção está certa, o que não coube foi o desvio em S até o eixo dela.
-                return horizontalDaPonta >= 0.95 && EmPlanta(new Ponto(direcaoX, direcaoY, 0), ponta.Direcao) >= CossenoMinimo
+                return emPlanta && EmPlanta(new Ponto(saida.DirecaoX, saida.DirecaoY, 0), ponta.Direcao) >= cossenoMinimo
                     ? Recusar(Etapa.DeFrenteSemDesvio, semRota)
                     : Recusar(Etapa.OutraDirecao, "O ramal chegaria em outra direção: a ponta precisa estar de frente para a chegada, em linha com a saída ou a 45° dela.");
 
@@ -112,17 +116,16 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     " A declividade e a cota não são alteradas.");
             }
 
-            // A rota livre termina a até meio milímetro da cota da ponta. A da ligação mira a cota real: sem isso o
+            // A rota livre termina a até ToleranciaMm da cota da ponta. A da ligação mira a cota real: sem isso o
             // Revit inclinaria o último tubo para ligar, e a curva antes dele sairia dos 45°.
-            var exatas = alinhadas.Select(a => TracadoRamal.AteACota(a, alvo.Z, comprimentoMinimoMm)).Where(a => a != null).ToArray();
+            var exatas = alinhadas.Select(a => TracadoRamal.AteACota(a, alvo.Z, saida.ComprimentoMinimoMm)).Where(a => a != null).ToArray();
             if (exatas.Length == 0) return Recusar(Etapa.SemRotaNaCota, semRota);
             // Cada rota exata chega com a declividade do seu último trecho: ficam só as que a luva une.
-            var unidas = exatas.Where(a => NoEspaco(Chegada(a.Rota), ponta.Direcao) >= CossenoMinimo).ToArray();
+            var unidas = exatas.Where(a => NoEspaco(Chegada(a.Rota), ponta.Direcao) >= cossenoMinimo).ToArray();
             Ponto chegada = Chegada((unidas.Length > 0 ? unidas : exatas)[0].Rota);
-            double inclinacao = ponta.Direcao.Z / horizontalDaPonta * 100, chegando = -chegada.Z / Modulo(chegada.X, chegada.Y) * 100;
+            double inclinacao = ponta.Direcao.Z / Modulo(ponta.Direcao.X, ponta.Direcao.Y) * 100, chegando = -chegada.Z / Modulo(chegada.X, chegada.Y) * 100;
             if (unidas.Length == 0)
                 return Recusar(Etapa.Desalinhada, $"A ponta segue a {inclinacao:0.##}% e o ramal chega a {chegando:0.##}%: a luva exige os dois tubos alinhados.");
-            // Dentro da tolerância a luva fica no eixo da ponta. O último trecho termina na cota dela.
             return new CapturaRamal(ponta, unidas, null, Math.Abs(inclinacao - chegando) <= 0.05 ? null
                 : $"A ponta segue a {inclinacao:0.##}% e o ramal chega a {chegando:0.##}%: a luva acompanha a ponta e o último tubo se ajusta a ela.");
         }

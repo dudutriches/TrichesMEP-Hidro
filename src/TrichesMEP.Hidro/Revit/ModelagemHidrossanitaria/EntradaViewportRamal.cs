@@ -9,7 +9,7 @@ using System.Windows.Input;
 using TrichesMEP.Hidro.Core.Infra;
 using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 
-namespace TrichesMEP.Hidro.Janelas
+namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 {
     /// <summary>Entrada restrita à thread e à janela da vista. O callback entrega apenas intenções e pixels.</summary>
     internal sealed class EntradaViewportRamal : IDisposable
@@ -41,7 +41,7 @@ namespace TrichesMEP.Hidro.Janelas
             _callback = Processar;
             _hook = SetWindowsHookEx(3, _callback, IntPtr.Zero, _thread); // WH_GETMESSAGE local; nunca global.
             if (_hook == IntPtr.Zero) throw new InvalidOperationException("Não foi possível iniciar a entrada do ramal.");
-            // Somente o primeiro Idling pode habilitar: não capturar a seleção que iniciou o comando.
+            // A entrada nasce suspensa: habilitada aqui, tomaria o clique da seleção que iniciou o comando.
         }
 
         internal void AtualizarArea(AreaViewportRamal area)
@@ -61,7 +61,7 @@ namespace TrichesMEP.Hidro.Janelas
             if (area.Direita > area.Esquerda && area.Base > area.Topo)
                 EnumChildWindows(dono, (janela, dado) =>
                 {
-                    if (!IsWindowVisible(janela) || !GetWindowRect(janela, out AreaViewportRamal r) || !area.MesmaArea(r)) return true;
+                    if (!IsWindowVisible(janela) || !JanelaNativa.Area(janela, out AreaViewportRamal r) || !area.MesmaArea(r)) return true;
                     int nivel = 0;
                     for (IntPtr pai = janela; pai != IntPtr.Zero && pai != dono; pai = GetParent(pai)) nivel++;
                     if (nivel > profundidade) { melhor = janela; profundidade = nivel; }
@@ -135,8 +135,7 @@ namespace TrichesMEP.Hidro.Janelas
                 try
                 {
                     Mensagem mensagem = Marshal.PtrToStructure<Mensagem>(ponteiro);
-                    bool mouse = mensagem.Tipo >= 0x201 && mensagem.Tipo <= 0x206;
-                    bool teclado = mensagem.Tipo == 0x100 || mensagem.Tipo == 0x101 || mensagem.Tipo == 0x104 || mensagem.Tipo == 0x105;
+                    bool mouse = EntradaTracadoRamal.Botao(mensagem.Tipo), teclado = EntradaTracadoRamal.Teclado(mensagem.Tipo);
                     int tecla = teclado ? mensagem.WParam.ToInt32() : 0;
                     bool repetida = (mensagem.LParam.ToInt64() & (1L << 30)) != 0;
                     var decisao = default(DecisaoEntradaRamal);
@@ -154,7 +153,7 @@ namespace TrichesMEP.Hidro.Janelas
                         // Esc com o foco na barra também é da sessão: durante a montagem a barra pode nem receber a tecla.
                         // O Esc que fecha o menu do sistema da barra ou desfaz o arraste dela continua do Windows: a
                         // política encerra com Esc mesmo com a entrada suspensa.
-                        escopo |= teclado && tecla == 27 && _barra != IntPtr.Zero
+                        escopo |= teclado && tecla == EntradaTracadoRamal.Esc && _barra != IntPtr.Zero
                             && (mensagem.Janela == _barra || IsChild(_barra, mensagem.Janela)) && SemMenuNemArraste();
                         bool modificador = Pressionada(0x10) || Pressionada(0x11) || Pressionada(0x12)
                             || Pressionada(0x5B) || Pressionada(0x5C);
@@ -185,7 +184,6 @@ namespace TrichesMEP.Hidro.Janelas
             if (_descartada || _vista == IntPtr.Zero || NaVista(GetFocus()) || !RevitOuBarraNaFrente()) return;
             SetForegroundWindow(_dono);
             SetFocus(_vista);
-            // O foco volta agora; o próximo Idling habilita a entrada.
         }
 
         public void Dispose()
@@ -193,9 +191,9 @@ namespace TrichesMEP.Hidro.Janelas
             _descartada = true;
             // A tecla ou o clique que encerrou a sessão pode continuar: o hook fica até a soltura e o prazo do clique duplo (ver Escoar).
             bool vivo = _hook != IntPtr.Zero && !_falhou;
-            _entrada.Encerrar(vivo ? new[] { 1, 2, 13, 27, 32 }.Where(Pressionada) : new int[0], vivo ? (int)GetDoubleClickTime() : 0);
+            _entrada.Encerrar(vivo ? EntradaTracadoRamal.Identidades.Where(Pressionada) : new int[0], vivo ? (int)GetDoubleClickTime() : 0);
             if (!_entrada.Escoando) Desligar();
-            else if (!LimpezasPendentes.Contains(this)) LimpezasPendentes.Add(this); // mantém o delegate vivo
+            else if (!LimpezasPendentes.Contains(this)) LimpezasPendentes.Add(this);
         }
 
         private void Desligar()
@@ -236,7 +234,6 @@ namespace TrichesMEP.Hidro.Janelas
         [DllImport("user32.dll")] private static extern bool EnumChildWindows(IntPtr dono, Enumerar callback, IntPtr dado);
         [DllImport("user32.dll")] private static extern bool IsChild(IntPtr dono, IntPtr janela);
         [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr janela);
-        [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr janela, out AreaViewportRamal area);
         [DllImport("user32.dll")] private static extern IntPtr GetParent(IntPtr janela);
         [DllImport("user32.dll")] private static extern IntPtr GetFocus();
         [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
@@ -250,15 +247,5 @@ namespace TrichesMEP.Hidro.Janelas
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr janela, StringBuilder classe, int tamanho);
         [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr janela, out uint processo);
         [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    internal struct AreaViewportRamal
-    {
-        internal int Esquerda, Topo, Direita, Base;
-        internal bool Contem(int x, int y) => x >= Esquerda && x < Direita && y >= Topo && y < Base;
-        internal bool MesmaArea(AreaViewportRamal outro) => Math.Abs((long)Esquerda - outro.Esquerda) <= 4
-            && Math.Abs((long)Topo - outro.Topo) <= 4 && Math.Abs((long)Direita - outro.Direita) <= 4
-            && Math.Abs((long)Base - outro.Base) <= 4;
     }
 }

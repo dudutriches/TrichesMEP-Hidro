@@ -17,9 +17,7 @@ public static class TaskCommand
         var r = new Dictionary<string, object> { { "ok", false }, { "project_saved", false }, { "revisao", "R02" }, { "utc", DateTime.UtcNow.ToString("o") } };
         try
         {
-            QaCommon.Guard(app, QaCommon.Root);
-            QaCommon.Require(String.Equals(Path.GetFullPath(root).TrimEnd('\\'), Pasta, StringComparison.OrdinalIgnoreCase), "Raiz QA UI inesperada.");
-            QaCommon.Require(Directory.Exists(Pasta) && (File.GetAttributes(Pasta) & FileAttributes.ReparsePoint) == 0, "Pasta QA ausente ou redirecionada.");
+            QaCommon.Guard(app, root, Pasta);
             UIDocument ui = app.ActiveUIDocument;
             Document doc = ui == null ? null : ui.Document;
             QaCommon.Require(doc != null && String.Equals(doc.PathName, Arquivo, StringComparison.OrdinalIgnoreCase)

@@ -14,8 +14,9 @@ using Autodesk.Revit.DB.Plumbing;
 using Autodesk.Revit.UI;
 
 // Harness de observacao do Tracar Ramal. Le pedido.json na raiz e devolve JSON.
-// Nunca salva documentos nem fecha os existentes. "editar" e "tipoSemCurva" alteram a QA propria; "pedir", "tecla" e
-// "faixa" podem fazer a sessao, ou o comando postado, altera-la. Os modos que agem na sessao exigem que ela seja de uma copia QA.
+// Nunca salva documentos nem fecha os existentes. "editar" e "tipoSemCurva" alteram a QA propria; "controlePedidoProcessado"
+// e "escDuranteMontagem" confirmam uma montagem nela; "pedir", "tecla" e "faixa" podem fazer a sessao, ou o comando postado,
+// altera-la. Os modos que agem na sessao exigem que ela seja de uma copia QA.
 // "abrir" de um modelo com a copia fechada grava a TransmissionData no arquivo da copia (vinculos descarregados, transmitido).
 // "doc":"qa2" dirige o pedido a segunda copia propria (QA2), usada para ensaiar troca e fechamento de documento.
 // "doc":"<nome>" dirige o pedido a um modelo de local.json (Local.Modelos): copia QA de outro projeto, dentro da raiz.
@@ -48,8 +49,7 @@ public static class TaskCommand
         r["ok"] = false; r["utc"] = DateTime.UtcNow.ToString("o");
         try
         {
-            QaCommon.Guard(app, QaCommon.Root);
-            QaCommon.Require(String.Equals(Path.GetFullPath(root).TrimEnd('\\'), Raiz, StringComparison.OrdinalIgnoreCase), "Raiz inesperada.");
+            QaCommon.Guard(app, root, Raiz);
             var pedido = QaCommon.Object(QaCommon.Json.DeserializeObject(File.ReadAllText(Path.Combine(Raiz, "pedido.json"))));
             string modo = QaCommon.Text(pedido["modo"]);
             string doc = pedido.ContainsKey("doc") ? QaCommon.Text(pedido["doc"]) : "";
@@ -160,7 +160,7 @@ public static class TaskCommand
                 // Prova de desinscricao: em sessao ja descartada, um evento ainda inscrito reescreveria estes campos.
                 object guardada = AppDomain.CurrentDomain.GetData(Chave);
                 QaCommon.Require(guardada != null && atual == null && (bool)F(guardada, "_descartada"), "Requer sessao guardada e ja encerrada.");
-                guardada.GetType().GetField("_erro", I).SetValue(guardada, "QA-MARCA");
+                guardada.GetType().GetField("_motivoInvalidacao", I).SetValue(guardada, "QA-MARCA");
                 guardada.GetType().GetField("_invalidada", I).SetValue(guardada, false);
                 r["detalhe"] = Detalhe(guardada);
             }
@@ -400,7 +400,7 @@ public static class TaskCommand
                     try
                     {
                         QaCommon.Require((bool)tipo.GetMethod("AtualizarDestino", I).Invoke(atual, new object[] { xy[0], xy[1], false }), "Primeiro ponto sem rota.");
-                        QaCommon.Require(F(atual, "_captura") == null, "Use destino livre para o controle continuar apos montar.");
+                        QaCommon.Require(Captura(atual) == null, "Use destino livre para o controle continuar apos montar.");
                         MensagemPolitica(atual, 0x201, 0, xy[0], xy[1], mensagens);
                         MensagemPolitica(atual, 0x202, 0, xy[0], xy[1], mensagens);
                         string primeiro = QaCommon.Json.Serialize(Pt(F(atual, "_destinoPedido")));
@@ -488,13 +488,7 @@ public static class TaskCommand
                 QaCommon.Require(!(bool)P(estado, "Fixado") && !(bool)F(atual, "_ocupada") &&
                     !(bool)F(atual, "_invalidada") && !Cancelamento(atual) &&
                     Pendente(atual) == "Nenhuma", "Requer sessao movel, livre e sem acao pendente.");
-                object[] pixels = QaCommon.Array(pedido["pixels"]);
-                QaCommon.Require(pixels.Length == (modo == "pedidoDuplo" ? 4 : 2), "Quantidade de coordenadas invalida.");
-                int[] xy = pixels.Select(Convert.ToInt32).ToArray();
-                var ret = ui.GetOpenUIViews().Single(v => v.ViewId.IntegerValue == ViewId).GetWindowRectangle();
-                for (int i = 0; i < xy.Length; i += 2)
-                    QaCommon.Require(xy[i] > ret.Left && xy[i] < ret.Right && xy[i + 1] > ret.Top && xy[i + 1] < ret.Bottom,
-                        "Coordenada fora da planta QA.");
+                int[] xy = Pixels(ui, pedido, modo == "pedidoDuplo" ? 4 : 2);
                 MethodInfo atualizar = tipo.GetMethod("AtualizarDestino", I), processar = tipo.GetMethod("ProcessarAcao", I);
                 MethodInfo pedirVista = tipo.GetMethod("PedirPelaVista", I);
                 Type acaoVista = pedirVista.GetParameters()[0].ParameterType;
@@ -511,7 +505,7 @@ public static class TaskCommand
                     r["previaInicial"] = Detalhe(atual);
                     if (modo == "regressaoCursor")
                     {
-                        object captura = F(atual, "_captura");
+                        object captura = Captura(atual);
                         QaCommon.Require(captura != null && P(captura, "Recusa") == null, "Requer captura compativel inicial.");
                         object ponta = P(captura, "Ponta");
                         int tuboAlvo = Convert.ToInt32(P(ponta, "TuboId")), portaAlvo = Convert.ToInt32(P(ponta, "ConectorId"));
@@ -520,13 +514,13 @@ public static class TaskCommand
                         QaCommon.Require(Math.Abs(cursor[0] - destino[0]) + Math.Abs(cursor[1] - destino[1]) > 0.1,
                             "O pixel deve ficar perto da ponta, sem coincidir com ela.");
                         pedirAcao("FixarPontoLivre", xy[0], xy[1]); processar.Invoke(atual, null);
-                        QaCommon.Require((bool)P(estado, "Fixado") && F(atual, "_captura") == null, "Ponto livre nao ficou fixado sem captura.");
+                        QaCommon.Require((bool)P(estado, "Fixado") && Captura(atual) == null, "Ponto livre nao ficou fixado sem captura.");
                         r["pontoLivre"] = Detalhe(atual);
                         pedirAcao("AjustarDestino", 0, 0); processar.Invoke(atual, null);
                         r["cursorInvalidado"] = F(atual, "_cursor") == null;
                         QaCommon.Require(!(bool)P(estado, "Fixado") && (bool)r["cursorInvalidado"], "Ajustar nao invalidou o cursor.");
                         QaCommon.Require((bool)atualizar.Invoke(atual, new object[] { xy[0], xy[1], false }), "Mesmo pixel nao recuperou a rota.");
-                        object recaptura = F(atual, "_captura");
+                        object recaptura = Captura(atual);
                         QaCommon.Require(recaptura != null && P(recaptura, "Recusa") == null, "Mesmo pixel nao recuperou captura compativel.");
                         object novaPonta = P(recaptura, "Ponta");
                         QaCommon.Require(Convert.ToInt32(P(novaPonta, "TuboId")) == tuboAlvo &&
@@ -689,6 +683,8 @@ public static class TaskCommand
         return ponto == null || ponto is string ? null : new[] { (double)P(ponto, "X"), (double)P(ponto, "Y"), (double)P(ponto, "Z") };
     }
     private static string Tx(object o) { return o == null ? null : o.ToString(); }
+    // A ponta livre capturada fica no destino avaliado pela sessao.
+    private static object Captura(object sessao) { return P(F(sessao, "_destino"), "Captura"); }
     // Acao pendente e pedido de encerrar ficam no estado da sessao (EstadoTracadoRamal.Pedir).
     private static string Pendente(object sessao) { return Tx(P(F(sessao, "_estado"), "Pendente")); }
     private static bool Cancelamento(object sessao) { return (bool)P(F(sessao, "_estado"), "CancelamentoPedido"); }
@@ -718,9 +714,9 @@ public static class TaskCommand
         if (s == null) return null;
         object e = F(s, "_estado");
         var d = new Dictionary<string, object>();
-        foreach (string n in new[] { "_descartada", "_invalidada", "_ocupada", "_montando", "_erro", "_montagens", "_conectorId", "_inscrita" })
+        foreach (string n in new[] { "_descartada", "_invalidada", "_motivoInvalidacao", "_ocupada", "_montando", "_erro", "_montagens", "_conectorId", "_inscrita" })
             d[n] = F(s, n);
-        // Mesmas chaves dos recibos anteriores: o pedido pendente e o de encerrar passaram ao estado.
+        // _cancelar e _pendente sao nomes dos recibos; os valores vem do estado da sessao.
         d["_cancelar"] = Cancelamento(s);
         d["_pendente"] = Pendente(s);
         ElementId tubo = F(s, "_tuboId") as ElementId;
@@ -728,7 +724,7 @@ public static class TaskCommand
         d["fixado"] = P(e, "Fixado"); d["encerrado"] = P(e, "Encerrado"); d["podeConfirmar"] = P(e, "PodeConfirmar");
         d["indice"] = P(e, "Indice"); d["quantidade"] = P(e, "Quantidade");
         d["destinoMm"] = Pt(P(e, "Destino")); d["rota"] = Rota(P(e, "Atual"));
-        object captura = F(s, "_captura"), pontas = F(s, "_pontas");
+        object captura = Captura(s), pontas = F(s, "_pontas");
         d["pontasCandidatas"] = pontas is Array ? ((Array)pontas).Length : (int?)null;
         if (captura != null && !(captura is string))
         {
@@ -741,8 +737,7 @@ public static class TaskCommand
         d["camera"] = Camera(F(s, "_camera")); d["cameraPedido"] = Camera(F(s, "_cameraPedido"));
         object pulso = F(s, "_pulso");
         d["pulsoAtivo"] = pulso == null || pulso is string ? null : P(pulso, "IsEnabled");
-        d["alvo"] = Tx(F(s, "_alvo"));
-        return d;
+       return d;
     }
 
     private static object Previa(object s)
@@ -796,7 +791,7 @@ public static class TaskCommand
         var d = new Dictionary<string, object>();
         bool viva = System.Windows.PresentationSource.FromVisual(w) != null;
         d["visivel"] = w.IsVisible; d["ativa"] = w.IsActive; d["viva"] = viva;
-        foreach (string n in new[] { "_estado", "_dados", "_dica" })
+        foreach (string n in new[] { "_estado", "_dados", "_rodape" })
         {
             var t = F(w, n) as System.Windows.Controls.TextBlock;
             d[n] = t == null ? null : t.Text;

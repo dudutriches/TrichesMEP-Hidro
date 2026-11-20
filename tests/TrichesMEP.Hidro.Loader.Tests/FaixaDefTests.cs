@@ -264,10 +264,7 @@ namespace TrichesMEP.Hidro.Loader.Tests
         [Fact]
         public void FaixaDaVersaoEEmbutidaTemOsMesmosBotoes()
         {
-            var dir = Path.Combine(Repositorio.Raiz(), "src");
-            var caminhoAddin = Path.Combine(dir, "TrichesMEP.Hidro", "faixa.json");
-            var caminhoLoader = Path.Combine(dir, "TrichesMEP.Hidro.Loader", "faixa.json");
-            var instalada = FaixaDef.Ler(File.Exists(caminhoAddin) ? caminhoAddin : caminhoLoader);
+            var instalada = FaixaDef.Ler(Path.Combine(Repositorio.Raiz(), "src", "TrichesMEP.Hidro", "faixa.json"));
             var fallback = FaixaDef.Padrao();
 
             Assert.Equal(fallback.Aba, instalada.Aba);

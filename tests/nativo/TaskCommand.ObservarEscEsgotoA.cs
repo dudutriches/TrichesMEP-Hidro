@@ -9,7 +9,7 @@ using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Events;
 using Autodesk.Revit.UI;
 
-// Observador passivo. Compilar separadamente com QaCommon.cs e Local.Execucao (C# 5).
+// Observador passivo. Compilar separadamente com QaCommon.cs e a classe Local de Get-FonteLocalBancada (Local.ps1), em C# 5.
 // pedido.json: {"modo":"armar"}, {"modo":"estado"} ou {"modo":"desarmar"}.
 // Armar DEPOIS de iniciar Tracar Ramal pelo ribbon: o hook mais novo observa a mensagem antes
 // de o produto eventualmente troca-la por WM_NULL. Nao cria entrada nem chama acoes do produto.
@@ -35,10 +35,7 @@ public static class TaskCommand
             { "project_saved", false }, { "somenteObservacao", true } };
         try
         {
-            QaCommon.Guard(app, QaCommon.Root);
-            QaCommon.Require(String.Equals(Path.GetFullPath(root).TrimEnd('\\'), Pasta, StringComparison.OrdinalIgnoreCase), "Raiz inesperada.");
-            SemRedirecionamento(Pasta);
-            QaCommon.Require(Directory.Exists(Pasta), "Pasta do observador ausente.");
+            QaCommon.Guard(app, root, Pasta);
             string pedidoPath = Path.Combine(Pasta, "pedido.json");
             SemRedirecionamento(pedidoPath);
             var pedido = QaCommon.Object(QaCommon.Json.DeserializeObject(File.ReadAllText(pedidoPath)));

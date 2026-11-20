@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using TrichesMEP.Hidro.Core.Geometria;
 
 namespace TrichesMEP.Hidro.Core.Diagnostico
 {
@@ -29,7 +30,7 @@ namespace TrichesMEP.Hidro.Core.Diagnostico
             return csv.ToString();
         }
 
-        private static string Numero(double? valor) => ComponenteRede.Finito(valor)
+        private static string Numero(double? valor) => Medida.Finito(valor)
             ? valor.Value.ToString("G", CultureInfo.InvariantCulture) : "";
 
         // Planilhas podem interpretar texto como fórmula, mesmo com espaços/controles iniciais.

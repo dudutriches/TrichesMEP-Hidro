@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Testes do add-in que rodam sem o Revit aberto. Como a compilação do add-in, dependem do Revit 2023 instalado
+       (ou de -p:RevitDir): a API não é copiada para a saída, e o teste a carrega de lá para ler assinaturas. -->
+  <PropertyGroup>
+    <AssemblyName>TrichesMEP.Hidro.Tests</AssemblyName>
+    <RootNamespace>TrichesMEP.Hidro.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\TrichesMEP.Hidro\TrichesMEP.Hidro.csproj" />
+    <ProjectReference Include="..\..\src\TrichesMEP.Hidro.Loader\TrichesMEP.Hidro.Loader.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>RevitDir</_Parameter1>
+      <_Parameter2>$(PastaRevit)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+</Project>

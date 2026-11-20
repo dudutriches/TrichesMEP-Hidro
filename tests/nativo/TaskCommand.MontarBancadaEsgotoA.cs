@@ -10,7 +10,7 @@ using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Plumbing;
 using Autodesk.Revit.UI;
 
-// Bancada isolada: compilar este TaskCommand separadamente, com QaCommon.cs e Local.cs.
+// Bancada isolada: compilar este TaskCommand separadamente, com QaCommon.cs e a classe Local de Get-FonteLocalBancada (Local.ps1).
 // Run recebe a pasta da bancada (Local.BancadaPasta). pedido.json: montar, salvar, exportar ou apresentar.
 public static class TaskCommand
 {
@@ -29,11 +29,7 @@ public static class TaskCommand
         var r = new Dictionary<string, object> { { "ok", false }, { "utc", DateTime.UtcNow.ToString("o") }, { "project_saved", false } };
         try
         {
-            QaCommon.Guard(app, QaCommon.Root);
-            QaCommon.Require(String.Equals(Path.GetFullPath(root).TrimEnd('\\'), Pasta, StringComparison.OrdinalIgnoreCase),
-                "Este harness aceita somente sua pasta QA da bancada.");
-            QaCommon.Require(Directory.Exists(Pasta) && (new DirectoryInfo(Pasta).Attributes & FileAttributes.ReparsePoint) == 0,
-                "Pasta QA ausente ou redirecionada.");
+            QaCommon.Guard(app, root, Pasta);
             QaCommon.Require(File.Exists(Arquivo) && (File.GetAttributes(Arquivo) & FileAttributes.ReparsePoint) == 0,
                 "A copia RVT QA deve existir e nao pode ser um redirecionamento.");
             Document doc = app.ActiveUIDocument == null ? null : app.ActiveUIDocument.Document;

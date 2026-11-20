@@ -1,14 +1,20 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 using Xunit;
+using static TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria.ApoioRamal;
 
 namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
 {
     public class AlternativasRamalTests
     {
         private static readonly Ponto Origem = new Ponto(100, 200, 3500);
+
+        private static IReadOnlyList<AlternativaRamal> Alternativas(Ponto origem, double dx, double dy, double x, double y,
+            double dn, double declividade, double minimo) =>
+            TracadoRamal.CalcularAlternativas(new SaidaRamal(origem, dx, dy, 0, dn, declividade, minimo), x, y, out _);
 
         [Theory]
         [InlineData(1)]
@@ -17,9 +23,9 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         {
             double x = Origem.X + .6 * 1400 - .8 * 400 * lado;
             double y = Origem.Y + .8 * 1400 + .6 * 400 * lado;
-            var alternativas = TracadoRamal.CalcularAlternativas(Origem, 3, 4, x, y, 75, 2, 100);
+            var alternativas = Alternativas(Origem, 3, 4, x, y, 75, 2, 100);
             Assert.Equal(new[] { "45-final", "45-inicio", "45-central" }, alternativas.Select(a => a.Id));
-            double cosseno = Math.Sqrt(.5) * 1.0004 - .0004, seno = Math.Sqrt(1 - cosseno * cosseno);
+            double cosseno = CossenoDaVirada(.02), seno = Math.Sqrt(1 - cosseno * cosseno);
             double comprimento = 1400 - 400 * cosseno / seno + 400 / seno;
             foreach (var alternativa in alternativas)
             {
@@ -53,11 +59,11 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         [Fact]
         public void InicioUsaMinimoECentroDivideOsTrechosRetos()
         {
-            var alternativas = TracadoRamal.CalcularAlternativas(Origem, 1, 0, 1500, 600, 75, 2, 100);
+            var alternativas = Alternativas(Origem, 1, 0, 1500, 600, 75, 2, 100);
             Assert.Equal(200, alternativas.Single(a => a.Id == "45-inicio").Rota.PontosMm[1].X, 8);
-            double cosseno = Math.Sqrt(.5) * 1.0004 - .0004, seno = Math.Sqrt(1 - cosseno * cosseno);
+            double cosseno = CossenoDaVirada(.02), seno = Math.Sqrt(1 - cosseno * cosseno);
             Assert.Equal(100 + (1400 - 400 * cosseno / seno) / 2, alternativas.Single(a => a.Id == "45-central").Rota.PontosMm[1].X, 8);
-            Assert.True(TracadoRamal.TentarCalcular(Origem, 1, 0, 1500, 600, 75, 2, 100, out var legado, out _));
+            Assert.True(TracadoRamal.TentarCalcular(new SaidaRamal(Origem, 1, 0, 0, 75, 2, 100), 1500, 600, out var legado, out _));
             Assert.Equal(legado.PontosMm.ToArray(), alternativas[0].Rota.PontosMm.ToArray());
         }
 
@@ -67,7 +73,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         [InlineData(-25)]
         public void AlinhamentoAteVinteECincoMilimetrosProduzUmaRetaProjetada(double desvio)
         {
-            var alternativa = Assert.Single(TracadoRamal.CalcularAlternativas(Origem, 2, 0, 1300, 200 + desvio, 75, 1, 100));
+            var alternativa = Assert.Single(Alternativas(Origem, 2, 0, 1300, 200 + desvio, 75, 1, 100));
             Assert.Equal("reta", alternativa.Id);
             Assert.Equal(2, alternativa.Rota.PontosMm.Count);
             Assert.Equal(200, alternativa.Rota.PontosMm.Last().Y);
@@ -78,15 +84,15 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         public void RetiraDuplicataCentralQuandoOsDoisRetosSaoMinimos()
         {
             // Destino em que os dois trechos retos ficam no mínimo: a virada em planta não é de 45° exatos.
-            double cosseno = Math.Sqrt(.5) * 1.0004 - .0004, seno = Math.Sqrt(1 - cosseno * cosseno);
-            var alternativas = TracadoRamal.CalcularAlternativas(Origem, 1, 0, 100 + 200 + 400 * cosseno / seno, 600, 75, 2, 100);
+            double cosseno = CossenoDaVirada(.02), seno = Math.Sqrt(1 - cosseno * cosseno);
+            var alternativas = Alternativas(Origem, 1, 0, 100 + 200 + 400 * cosseno / seno, 600, 75, 2, 100);
             Assert.Equal(new[] { "45-final", "45-inicio" }, alternativas.Select(a => a.Id));
         }
 
         [Fact]
         public void SemEspacoParaDoisRetosConservaApenasDesvioFinal()
         {
-            var alternativa = Assert.Single(TracadoRamal.CalcularAlternativas(Origem, 1, 0, 650, 600, 75, 2, 100));
+            var alternativa = Assert.Single(Alternativas(Origem, 1, 0, 650, 600, 75, 2, 100));
             Assert.Equal("45-final", alternativa.Id);
         }
 
@@ -101,14 +107,14 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         [InlineData(double.PositiveInfinity, 200, 75, 1, 100)]
         public void EntradasOuSegmentosInvalidosNaoOferecemAlternativa(double x, double y, double dn, double queda, double minimo)
         {
-            Assert.Empty(TracadoRamal.CalcularAlternativas(Origem, 1, 0, x, y, dn, queda, minimo));
+            Assert.Empty(Alternativas(Origem, 1, 0, x, y, dn, queda, minimo));
         }
 
         [Fact]
         public void DirecaoInvalidaNaoOfereceAlternativa()
         {
-            Assert.Empty(TracadoRamal.CalcularAlternativas(Origem, 0, 0, 1300, 200, 75, 1, 100));
-            Assert.Empty(TracadoRamal.CalcularAlternativas(Origem, double.NaN, 1, 1300, 200, 75, 1, 100));
+            Assert.Empty(Alternativas(Origem, 0, 0, 1300, 200, 75, 1, 100));
+            Assert.Empty(Alternativas(Origem, double.NaN, 1, 1300, 200, 75, 1, 100));
         }
 
         [Theory]
@@ -120,7 +126,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         {
             // Uma curva de 45° que não fica com 45° entre os dois tubos inclinados não existe no catálogo.
             var origem = new Ponto(Origem.X + longe, Origem.Y - longe, Origem.Z);
-            var alternativas = TracadoRamal.CalcularAlternativas(origem, 3, 4,
+            var alternativas = Alternativas(origem, 3, 4,
                 origem.X + .6 * 1400 - .8 * 400, origem.Y + .8 * 1400 + .6 * 400, 75, declividade, 100);
             Assert.Equal(new[] { "45-final", "45-inicio", "45-central" }, alternativas.Select(a => a.Id));
             foreach (var alternativa in alternativas)
@@ -132,15 +138,27 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             }
         }
 
-        internal static double Horizontal(Ponto a, Ponto b) =>
-            Math.Sqrt((b.X - a.X) * (b.X - a.X) + (b.Y - a.Y) * (b.Y - a.Y));
-
-        // Ângulo, em graus, entre o trecho de a até b e o trecho de b até c.
-        internal static double AnguloGraus(Ponto a, Ponto b, Ponto c)
+        [Fact]
+        public void ComprimentoEQuedaDeCadaRotaSaoMedidosNosPontosDela()
         {
-            double ux = b.X - a.X, uy = b.Y - a.Y, uz = b.Z - a.Z, vx = c.X - b.X, vy = c.Y - b.Y, vz = c.Z - b.Z;
-            return Math.Acos((ux * vx + uy * vy + uz * vz)
-                / Math.Sqrt((ux * ux + uy * uy + uz * uz) * (vx * vx + vy * vy + vz * vz))) * 180 / Math.PI;
+            double x = Origem.X + .6 * 1400, y = Origem.Y + .8 * 1400;
+            var rotas = Alternativas(Origem, 3, 4, x, y, 75, 2, 100)
+                .Concat(Alternativas(Origem, 3, 4, x - .8 * 400, y + .6 * 400, 75, 2, 100)).ToList();
+            Assert.Equal(new[] { "reta", "45-final", "45-inicio", "45-central" }, rotas.Select(a => a.Id));
+            // Ao mirar a cota de uma ponta, o último trecho deixa a declividade da rota: comprimento e queda só saem dos pontos.
+            foreach (var livre in rotas.ToArray())
+                foreach (double folga in new[] { .4, -.4 })
+                {
+                    AlternativaRamal naCota = TracadoRamal.AteACota(livre, livre.Rota.PontosMm.Last().Z + folga, 100);
+                    Assert.NotNull(naCota);
+                    rotas.Add(naCota);
+                }
+            foreach (var alternativa in rotas)
+            {
+                var p = alternativa.Rota.PontosMm;
+                Assert.Equal(p.Zip(p.Skip(1), Horizontal).Sum(), alternativa.Rota.ComprimentoHorizontalMm, 1e-6);
+                Assert.Equal(p[0].Z - p.Last().Z, alternativa.Rota.QuedaMm, 1e-6);
+            }
         }
     }
 }

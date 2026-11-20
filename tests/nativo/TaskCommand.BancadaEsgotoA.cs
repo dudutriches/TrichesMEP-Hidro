@@ -8,7 +8,7 @@ using Autodesk.Revit.DB.Plumbing;
 using Autodesk.Revit.UI;
 
 // Inventario somente leitura da copia QA da bancada. Nao abre, edita, salva ou fecha documentos/familias.
-// Compilar separadamente de TaskCommand.Robustez.cs, com QaCommon.cs e Local.Execucao desta maquina.
+// Compilar separadamente de TaskCommand.Robustez.cs, com QaCommon.cs e a classe Local de Get-FonteLocalBancada (Local.ps1).
 public static class TaskCommand
 {
     private static readonly string Pasta = Path.Combine(QaCommon.Root, Local.BancadaPasta);
@@ -25,11 +25,7 @@ public static class TaskCommand
         r["errosPorItem"] = erros;
         try
         {
-            QaCommon.Guard(app, QaCommon.Root);
-            QaCommon.Require(String.Equals(Path.GetFullPath(root).TrimEnd('\\'), Pasta, StringComparison.OrdinalIgnoreCase),
-                "Este inventario aceita somente sua pasta QA da bancada.");
-            QaCommon.Require(Directory.Exists(Pasta) && (new DirectoryInfo(Pasta).Attributes & FileAttributes.ReparsePoint) == 0,
-                "Pasta QA ausente ou redirecionada.");
+            QaCommon.Guard(app, root, Pasta);
             var pedido = QaCommon.Object(QaCommon.Json.DeserializeObject(File.ReadAllText(Path.Combine(Pasta, "pedido.json"))));
             QaCommon.Require(pedido.ContainsKey("modo") && QaCommon.Text(pedido["modo"]) == "inventario", "Modo permitido: inventario.");
             Document doc = app.Application.Documents.Cast<Document>().SingleOrDefault(d =>

@@ -1,0 +1,196 @@
+# O que o harness alcança no produto pelo nome, por reflexão, e os textos do produto que ele procura.
+#
+# Os fontes do harness (TaskCommand.*.cs e QaCommon.cs) são compilados sozinhos, sem referência ao plugin: um campo
+# renomeado em src só apareceria como falha dentro do Revit, no meio de um ensaio. tests\TrichesMEP.Hidro.Tests
+# confere, sem o Revit aberto, que cada linha daqui descreve o produto como ele é, que todo nome que o harness alcança
+# está aqui e que nada daqui deixou de ser usado.
+#
+# Ao mudar o harness ou renomear algo em src, atualize os dois lados e esta lista no mesmo commit. Quando uma linha
+# diverge, a falha do teste mostra como o produto tem o membro hoje.
+# Um harness só serve aos pacotes que têm estes nomes: para ensaiar um pacote antigo, use o harness do commit dele.
+#
+# Formato: [assembly]; o tipo; recuados, os membros, com "estatico" depois da espécie quando for o caso:
+#   campo N : Tipo | propriedade N : Tipo | metodo N(Tipo parametro, ...) : Retorno | construtor(Tipo parametro, ...)
+#   valor N (de enum) | constante N = texto
+#   frase texto   trecho de mensagem que o harness procura com Contains("..."); conferido nos literais de texto do
+#                 fonte do tipo, fora dos comentários
+#   chave N       chave do retrato Snapshot() de SessaoTracadoRamal, que os scripts leem em .sessao.N
+# O harness acha os métodos só pelo nome: um método com sobrecarga reprova.
+#
+# O teste enxerga no harness os nomes dados a GetType, GetField, GetMethod, GetProperty e aos auxiliares F, P e D,
+# as listas de campos lidos em laço, os valores de enum passados por nome a Enum.Parse e a pedirAcao ou comparados
+# como texto com Pendente(...) e acao, os textos de Contains("...") e as chaves .sessao.N dos scripts. A conferência
+# do que o harness alcança é só pelo nome: um nome já declarado em outro tipo não reprova quando falta a linha deste
+# tipo. Ao ler um nome num tipo novo ou ao tirar uma linha, confira o harness à mão.
+[TrichesMEP.Hidro.Loader]
+TrichesMEP.Hidro.Loader.Encaminhador
+  propriedade estatico Versao : VersaoAtiva
+TrichesMEP.Hidro.Loader.VersaoAtiva
+  metodo Carregar() : Assembly
+  propriedade PastaCarregada : String
+
+[TrichesMEP.Hidro]
+TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria.SessaoTracadoRamal
+  campo estatico _atual : SessaoTracadoRamal
+  campo _doc : Document
+  campo _vistaId : ElementId
+  campo _estado : EstadoTracadoRamal
+  campo _entrada : EntradaViewportRamal
+  campo _previa : PreviaRamal
+  campo _barra : BarraTracadoRamal
+  campo _pulso : DispatcherTimer
+  campo _tuboId : ElementId
+  campo _conectorId : Int32
+  campo _montagens : Int32
+  campo _pontas : PontaLivreRamal[]
+  campo _destino : DestinoRamal
+  campo _cursor : Nullable<Ponto>
+  campo _camera : QuadroCursorRamal
+  campo _cameraPedido : QuadroCursorRamal
+  campo _destinoPedido : Nullable<Ponto>
+  campo _erro : String
+  campo _inscrita : Boolean
+  campo _ocupada : Boolean
+  campo _montando : Boolean
+  campo _descartada : Boolean
+  campo _invalidada : Boolean
+  campo _motivoInvalidacao : String
+  metodo estatico Iniciar(UIApplication app, ElementId tuboId, Int32 conectorId, Double declividade) : Void
+  metodo estatico Diagnostico() : JObject
+  metodo PedirPelaBarra(AcaoTracadoRamal acao) : Void
+  metodo PedirPelaVista(AcaoTracadoRamal acao, Int32 x, Int32 y) : Void
+  metodo ProcessarAcao() : Void
+  metodo AtualizarDestino(Int32 x, Int32 y, Boolean forcar) : Boolean
+  metodo AplicarDestino(Ponto p, Boolean capturar) : Void
+  metodo AtualizarBarra() : Void
+  chave ativa
+  chave fixado
+  chave opcao
+  chave montagens
+  chave erro
+TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria.EntradaViewportRamal
+  campo estatico LimpezasPendentes : List<EntradaViewportRamal>
+  campo _entrada : EntradaTracadoRamal
+  campo _vista : IntPtr
+  campo _barra : IntPtr
+  campo _area : AreaViewportRamal
+  campo _hook : IntPtr
+  campo _thread : UInt32
+  campo _descartada : Boolean
+  campo _falhou : Boolean
+  metodo HabilitarSeDisponivel() : Void
+  metodo TentarCursor(Int32& x, Int32& y) : Boolean
+  metodo VistaDisponivel() : Boolean
+TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria.AreaViewportRamal
+  campo Esquerda : Int32
+  campo Topo : Int32
+  campo Direita : Int32
+  campo Base : Int32
+TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria.PreviaRamal
+  campo _id : Guid
+  campo _sincronia : Object
+  campo _quadro : Quadro
+  campo _quadroDesenhado : Quadro
+  campo _falhaDeDesenho : FalhaDesenho
+  campo _descartada : Boolean
+  campo _desenhada : Boolean
+  metodo ExigirDisponivel() : Void
+TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria.PreviaRamal+Quadro
+  campo Linhas : ValueTuple<XYZ, XYZ, Traco>[]
+TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria.BarraTracadoRamal
+  campo _estado : TextBlock
+  campo _dados : TextBlock
+  campo _rodape : TextBlock
+TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria.MontadorRamal
+  metodo estatico Saida(Pipe tubo, Int32 conectorId, Double declividadePercentual) : SaidaRamal
+  metodo estatico PontaLivre(Pipe tubo, Connector ponta) : PontaLivreRamal
+  metodo estatico Montar(Document doc, ElementId tuboId, Int32 conectorId, RotaRamal rota, PontaLivreRamal alvo) : ResultadoMontagemRamal
+TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria.ResultadoMontagemRamal
+  propriedade TuboFinalId : ElementId
+  propriedade ConectorFinalId : Int32
+  propriedade Conectado : Boolean
+
+[TrichesMEP.Hidro.Core]
+TrichesMEP.Hidro.Core.Infra.Log
+  metodo estatico Configurar(String pastaLogs) : Void
+TrichesMEP.Hidro.Core.Geometria.Ponto
+  construtor(Double x, Double y, Double z)
+  propriedade X : Double
+  propriedade Y : Double
+  propriedade Z : Double
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.SaidaRamal
+  propriedade ComprimentoMinimoMm : Double
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TracadoRamal
+  metodo estatico CalcularAlternativas(SaidaRamal saida, Double destinoXmm, Double destinoYmm, String& motivo) : IReadOnlyList<AlternativaRamal>
+  frase o mínimo é
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.AlternativaRamal
+  constante Reta = reta
+  constante DesvioNoFinal = 45-final
+  propriedade Id : String
+  propriedade Nome : String
+  propriedade Rota : RotaRamal
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.RotaRamal
+  propriedade PontosMm : IReadOnlyList<Ponto>
+  propriedade DiametroMm : Double
+  propriedade DeclividadePercentual : Double
+  propriedade ComprimentoHorizontalMm : Double
+  propriedade QuedaMm : Double
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.PontaLivreRamal
+  propriedade TuboId : Int32
+  propriedade ConectorId : Int32
+  propriedade PosicaoMm : Ponto
+  propriedade Direcao : Ponto
+  propriedade DiametroMm : Double
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.CapturaRamal
+  metodo estatico Avaliar(SaidaRamal saida, PontaLivreRamal ponta) : CapturaRamal
+  propriedade Ponta : PontaLivreRamal
+  propriedade Alternativas : IReadOnlyList<AlternativaRamal>
+  propriedade Recusa : String
+  propriedade Aviso : String
+  frase O traçado não insere redução
+  frase outro sistema
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.DestinoRamal
+  propriedade Captura : CapturaRamal
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.EstadoTracadoRamal
+  metodo Fixar() : Boolean
+  propriedade Destino : Nullable<Ponto>
+  propriedade Fixado : Boolean
+  propriedade Encerrado : Boolean
+  propriedade PodeConfirmar : Boolean
+  propriedade Indice : Int32
+  propriedade Quantidade : Int32
+  propriedade Atual : AlternativaRamal
+  propriedade Pendente : AcaoTracadoRamal
+  propriedade CancelamentoPedido : Boolean
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.EntradaTracadoRamal
+  campo _capturados : HashSet<Int32>
+  propriedade Habilitada : Boolean
+  metodo Processar(UInt32 mensagem, Int32 tecla, Boolean repetida, Boolean modificador, Boolean noEscopo, Boolean editavel, UInt32 tempo) : DecisaoEntradaRamal
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.DecisaoEntradaRamal
+  propriedade Consumir : Boolean
+  propriedade Acao : AcaoTracadoRamal
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.AcaoTracadoRamal
+  valor Nenhuma
+  valor FixarDestino
+  valor FixarPontoLivre
+  valor AjustarDestino
+  valor Confirmar
+  valor Cancelar
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.QuadroCursorRamal
+  campo _valido : Boolean
+  campo _left : Double
+  campo _top : Double
+  campo _right : Double
+  campo _bottom : Double
+  campo _canto1 : Ponto
+  campo _canto2 : Ponto
+
+# Nomes que os mesmos auxiliares de reflexão do harness leem fora do produto.
+[fora do produto]
+# TaskCommand.ObservarEscEsgotoA.cs, classe Observador (pode ser de uma DLL anterior do próprio harness)
+  Root
+  LimpezaCompleta
+  Desarmar
+  Ler
+# System.Windows.Threading.DispatcherTimer
+  IsEnabled

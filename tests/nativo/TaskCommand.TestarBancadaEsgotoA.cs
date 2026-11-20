@@ -10,7 +10,7 @@ using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Plumbing;
 using Autodesk.Revit.UI;
 
-// Compilar separadamente, com QaCommon.cs e Local.Execucao. Um posto por pedido.
+// Compilar separadamente, com QaCommon.cs e a classe Local de Get-FonteLocalBancada (Local.ps1). Um posto por pedido.
 // Usa as APIs reais do plugin instalado; nao simula mouse, hook, barra ou captura sob cursor.
 // A montagem confirma suas transacoes internas, mas o grupo externo SEMPRE reverte o ensaio.
 public static class TaskCommand
@@ -27,10 +27,7 @@ public static class TaskCommand
             { "escopo", "API instalada: TracadoRamal, CapturaRamal.Avaliar e MontadorRamal. Sem prova de UI/hook." } };
         try
         {
-            QaCommon.Guard(app, QaCommon.Root);
-            QaCommon.Require(String.Equals(Path.GetFullPath(root).TrimEnd('\\'), Pasta, StringComparison.OrdinalIgnoreCase), "Raiz inesperada.");
-            QaCommon.Require(Directory.Exists(Pasta) && (new DirectoryInfo(Pasta).Attributes & FileAttributes.ReparsePoint) == 0,
-                "Pasta QA ausente ou redirecionada.");
+            QaCommon.Guard(app, root, Pasta);
             var pedido = Ler("pedido.json");
             QaCommon.Require(QaCommon.Text(pedido["modo"]) == "ensaiar", "Modo permitido: ensaiar.");
             int numero = Convert.ToInt32(pedido["posto"]);
@@ -51,7 +48,9 @@ public static class TaskCommand
             QaCommon.Require(sessao.GetField("_atual", S).GetValue(null) == null, "Encerre a sessao interativa antes do ensaio API.");
             Type montador = plugin.GetType("TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria.MontadorRamal", true);
             MethodInfo montar = montador.GetMethod("Montar", S);
-            Assembly core = montar.GetParameters()[4].ParameterType.Assembly;
+            // O Core desta versao do plugin: o assembly dos tipos que Montar recebe, e nao outro Core carregado na sessao.
+            Assembly core = montar.GetParameters().Select(p => p.ParameterType.Assembly)
+                .First(a => a.GetName().Name == "TrichesMEP.Hidro.Core");
             r["posto"] = numero; r["manifestoSha256"] = Sha(File.ReadAllBytes(Path.Combine(Pasta, "bancada-manifest.json")));
             r["plugin"] = new { pasta = pastaPlugin, nome = plugin.FullName, mvid = plugin.ManifestModule.ModuleVersionId.ToString(),
                 coreMvid = core.ManifestModule.ModuleVersionId.ToString() };
@@ -88,7 +87,6 @@ public static class TaskCommand
     private static bool Ensaiar(Document doc, Dictionary<string, object> posto, int numero, Assembly core, Type montador,
         MethodInfo montar, int[] antesIds, Dictionary<string, object> r)
     {
-        Type pontoTipo = core.GetType("TrichesMEP.Hidro.Core.Geometria.Ponto", true);
         Type tracado = core.GetType("TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TracadoRamal", true);
         var origemDados = QaCommon.Object(posto["origem"]);
         Pipe origem = doc.GetElement(new ElementId(Convert.ToInt32(origemDados["tuboId"]))) as Pipe;
@@ -98,17 +96,14 @@ public static class TaskCommand
         int portaId = Convert.ToInt32(origemDados["conectorId"]);
         Connector porta = origem.ConnectorManager.Lookup(portaId);
         QaCommon.Require(porta != null, "Porta de origem ausente.");
-        Connector conferida = (Connector)Chamar(montador.GetMethod("EscolherOrigem", S), null, new object[] { origem, porta.Origin });
-        QaCommon.Require(conferida.Id == portaId, "Origem ambigua.");
         double dn = Convert.ToDouble(posto["dnMm"]), declividade = Convert.ToDouble(posto["declividadePercentual"]);
         QaCommon.Require(Math.Abs(porta.Radius * 609.6 - dn) <= 0.1 && declividade > 0, "DN ou declividade do manifesto divergente.");
-        XYZ inicio = porta.Origin, eixo = porta.CoordinateSystem.BasisZ;
-        double minimo = Math.Max(2 * dn, doc.Application.ShortCurveTolerance * 304.8);
-        object ponto = Ponto(pontoTipo, inicio, 304.8);
-        object[] alinhamento = { eixo.X, eixo.Y, eixo.Z, declividade, 0.0 };
-        QaCommon.Require((bool)Chamar(tracado.GetMethod("SaidaAlinhada", S), null, alinhamento), "Origem incompativel com a declividade pedida.");
+        // A saida e a ponta de destino vem das funcoes que a sessao do plugin usa para le-las do modelo. Saida faz as
+        // conferencias da escolha da origem e recusa a ponta desalinhada com a declividade.
+        object saida = Chamar(montador.GetMethod("Saida", S), null, new object[] { origem, portaId, declividade });
+        double minimo = D(saida, "ComprimentoMinimoMm");
         r["origemAntes"] = Medir(origem);
-        r["parametros"] = new { dnMm = dn, declividadePercentual = declividade, minimoMm = minimo, quedaOrigemPercentual = alinhamento[4] };
+        r["parametros"] = new { dnMm = dn, declividadePercentual = declividade, minimoMm = minimo };
         object alvo = null;
         object[] alternativas;
         string esperado = QaCommon.Text(posto["esperado"]);
@@ -121,11 +116,9 @@ public static class TaskCommand
             QaCommon.Require(tuboAlvo != null, "Alvo ausente.");
             Connector destino = tuboAlvo.ConnectorManager.Lookup(Convert.ToInt32(dados["conectorId"]));
             QaCommon.Require(destino != null && !destino.IsConnected && (tuboAlvo.Location as LocationCurve).Curve is Line, "Alvo nao e ponta livre reta.");
-            alvo = Activator.CreateInstance(core.GetType("TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.PontaLivreRamal", true),
-                new object[] { tuboAlvo.Id.IntegerValue, destino.Id, Ponto(pontoTipo, destino.Origin, 304.8),
-                    Ponto(pontoTipo, destino.CoordinateSystem.BasisZ, 1), destino.Radius * 609.6, SistemaId(tuboAlvo) });
+            alvo = Chamar(montador.GetMethod("PontaLivre", S), null, new object[] { tuboAlvo, destino });
             object captura = Chamar(core.GetType("TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.CapturaRamal", true).GetMethod("Avaliar", S), null,
-                new object[] { ponto, eixo.X, eixo.Y, SistemaId(origem), dn, declividade, minimo, alvo });
+                new object[] { saida, alvo });
             string recusa = (string)P(captura, "Recusa");
             r["captura"] = new { alvo = Medir(tuboAlvo), recusa = recusa, aviso = P(captura, "Aviso") };
             alternativas = Itens(P(captura, "Alternativas"));
@@ -136,15 +129,14 @@ public static class TaskCommand
         else
         {
             object[] destino = QaCommon.Array(posto["destinoMm"]);
-            // Sobrecarga com o motivo: sem rota, ele vem pelo ultimo argumento (out).
-            MethodInfo calcular = tracado.GetMethods(S).Single(m => m.Name == "CalcularAlternativas" && m.GetParameters().Length == 10);
-            object[] argumentos = { ponto, eixo.X, eixo.Y, Convert.ToDouble(destino[0]), Convert.ToDouble(destino[1]), dn, declividade, minimo, false, null };
-            alternativas = Itens(Chamar(calcular, null, argumentos));
+            // Sem rota, o motivo vem pelo ultimo argumento (out).
+            object[] argumentos = { saida, Convert.ToDouble(destino[0]), Convert.ToDouble(destino[1]), null };
+            alternativas = Itens(Chamar(tracado.GetMethod("CalcularAlternativas", S), null, argumentos));
             if (numero == 10)
             {
-                r["recusa"] = argumentos[9];
+                r["recusa"] = argumentos[3];
                 r["alternativas"] = alternativas.Length;
-                return alternativas.Length == 0 && r["recusa"] != null && QaCommon.Text(r["recusa"]).Contains("mínimo");
+                return alternativas.Length == 0 && r["recusa"] != null && QaCommon.Text(r["recusa"]).Contains("o mínimo é");
             }
         }
         string alternativaId = numero == 1 || numero == 7 ? "reta" : "45-final";
@@ -155,7 +147,7 @@ public static class TaskCommand
         r["rota"] = new { alternativa = alternativaId, pontosMm = pontos.Select(Mm).ToArray(),
             comprimentoHorizontalMm = P(rota, "ComprimentoHorizontalMm"), quedaMm = P(rota, "QuedaMm") };
         r["etapa"] = "MontadorRamal.Montar";
-        object montagem = Chamar(montar, null, new object[] { doc, origem.Id, portaId, pontos, rota, alvo });
+        object montagem = Chamar(montar, null, new object[] { doc, origem.Id, portaId, rota, alvo });
         r["etapa"] = "medicao apos commit interno";
         int[] novosIds = Ids(doc).Except(antesIds).ToArray();
         Element[] novos = novosIds.Select(id => doc.GetElement(new ElementId(id))).ToArray();
@@ -217,7 +209,6 @@ public static class TaskCommand
     private static object P(object obj, string nome) { return obj.GetType().GetProperty(nome, I).GetValue(obj, null); }
     private static double D(object obj, string nome) { return Convert.ToDouble(P(obj, nome)); }
     private static object[] Itens(object obj) { return ((IEnumerable)obj).Cast<object>().ToArray(); }
-    private static object Ponto(Type tipo, XYZ p, double fator) { return Activator.CreateInstance(tipo, new object[] { p.X * fator, p.Y * fator, p.Z * fator }); }
     private static object Chamar(MethodInfo metodo, object obj, object[] args) { return metodo.Invoke(obj, args); }
     private static string Erro(Exception ex) { while (ex is TargetInvocationException && ex.InnerException != null) ex = ex.InnerException; return ex.GetType().Name + ": " + ex.Message; }
     private static string Sha(byte[] bytes) { using (var sha = SHA256.Create()) return QaCommon.Hex(sha.ComputeHash(bytes)); }

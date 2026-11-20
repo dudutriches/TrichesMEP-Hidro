@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Threading;
 using Autodesk.Revit.DB;
@@ -15,9 +14,14 @@ using TrichesMEP.Hidro.Janelas;
 
 namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 {
-    /// <summary>Sessão sem transação durante navegação. Entrada nativa apenas enfileira intenções.</summary>
+    /// <summary>Sessão sem transação durante navegação. Entrada nativa apenas enfileira intenções.
+    /// O harness nativo (tests\nativo) chega a campos e métodos privados desta classe pelo nome:
+    /// tests\TrichesMEP.Hidro.Tests confere que eles existem.</summary>
     internal sealed class SessaoTracadoRamal : IDisposable
     {
+        private const string ContextoMudou = "A vista ou o documento mudou. Inicie o traçado novamente.";
+        private static readonly TimeSpan IntervaloDaPrevia = TimeSpan.FromMilliseconds(40);
+        private static readonly TimeSpan ConferenciaDaArea = TimeSpan.FromMilliseconds(150);
         private static SessaoTracadoRamal _atual;
         // O Revit pode continuar usando o ExternalEvent após Execute; não liberar dentro do callback.
         private static readonly Evento _handler = new Evento();
@@ -31,40 +35,54 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private readonly EstadoTracadoRamal _estado = new EstadoTracadoRamal();
         private ElementId _tuboId;
         private int _conectorId, _montagens;
-        private XYZ _origem, _eixo;
+        private SaidaRamal _saida;
         private Color _cor;
-        private double _dnMm, _nivelMm, _minimoMm;
+        private double _nivelMm;
         private PreviaRamal _previa;
         private BarraTracadoRamal _barra;
-        // Sobre a planta, sem foco nem clique: cartão junto do cursor e faixa de atalhos no topo da vista.
         private DicaTracadoRamal _cartao, _faixa;
-        private string _avisoEnsaio, _resultado, _despedida;
-        // Por que o último destino livre não tem rota (TracadoRamal.CalcularAlternativas); nulo com rota ou captura.
-        private string _motivoSemRota;
+        // Com o ensaio reprovado, confirmar uma rota com curva falharia pelo mesmo motivo: só a reta fica, a sessão inteira.
+        private string _avisoEnsaio;
+        private string _resultado;
         private EntradaViewportRamal _entrada;
         private DispatcherTimer _pulso;
-        // A ação pendente e o pedido de encerrar ficam no estado (EstadoTracadoRamal.Pedir).
         private bool _inscrita, _ocupada, _montando, _descartada, _invalidada;
+        // A mensagem do destino ou da última ação, na barra e no cartão.
         private string _erro;
-        private DateTime _ultimoFrame, _ultimaArea;
+        private string _motivoInvalidacao;
+        private DateTime _ultimaPrevia, _ultimaArea;
         private QuadroCursorRamal _camera, _cameraPedido;
         private Ponto? _destinoPedido, _cursor;
         private double _escalaCursor; // mm por pixel em que a captura mostrada foi avaliada
-        // Captura visual: pontas livres candidatas e a que está sob o cursor. A ligação física é do MontadorRamal.
         private PontaLivreRamal[] _pontas = new PontaLivreRamal[0];
-        private CapturaRamal _captura;
-        private int _sistemaId;
+        // O destino sob o cursor ou fixado, e a ponta livre capturada nele. A ligação física é do MontadorRamal.
+        private DestinoRamal _destino;
 
         private SessaoTracadoRamal(UIApplication app, double declividade)
         {
             _app = app; _ui = app.ActiveUIDocument; _doc = _ui.Document;
             _vistaId = _ui.ActiveGraphicalView.Id; _declividade = declividade;
         }
+
         internal static bool MostrarSeAtiva()
         {
             if (_atual == null || _atual._descartada) return false;
             _atual._barra?.Activate(); return true;
         }
+
+        /// <summary>Confere, antes de o comando pedir tubo e declividade, se o traçado pode abrir na vista ativa.</summary>
+        internal static void ExigirPlanta(UIApplication app)
+        {
+            UIDocument ui = app.ActiveUIDocument;
+            ViewPlan planta = ui == null ? null : PreviaRamal.PlantaDePiso(ui.ActiveGraphicalView);
+            if (planta == null || ui.Document.IsFamilyDocument || ui.Document.IsReadOnly)
+                throw new InvalidOperationException("Abra uma planta de piso de um projeto editável.");
+            // Com a aba da vista destacada, a janela dela não fica dentro da principal e a entrada do traçado não a alcança.
+            if (EntradaViewportRamal.LocalizarVista(app.MainWindowHandle, AreaDaVista(ui, planta.Id)) == IntPtr.Zero)
+                throw new InvalidOperationException("Não foi possível identificar a planta dentro da janela principal do Revit. " +
+                    "Se a aba da vista está destacada, encaixe-a de volta e chame o comando de novo.");
+        }
+
         internal static void Iniciar(UIApplication app, ElementId tuboId, int conectorId, double declividade)
         {
             if (_atual != null) throw new InvalidOperationException("Encerre o traçado interativo já aberto.");
@@ -76,11 +94,12 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 sessao._previa = new PreviaRamal(sessao._ui);
                 sessao.EnsaiarCurvaReal();
                 sessao._barra = new BarraTracadoRamal(app.MainWindowHandle, sessao.PedirPelaBarra);
-                AreaViewportRamal area = sessao.Area();
+                AreaViewportRamal area = AreaDaVista(sessao._ui, sessao._vistaId);
                 sessao._cartao = new DicaTracadoRamal(app.MainWindowHandle);
                 sessao._faixa = new DicaTracadoRamal(app.MainWindowHandle);
                 sessao.AtualizarBarra(); sessao._barra.Show(); sessao._barra.Posicionar(area);
-                // O primeiro clique pode chegar antes do primeiro quadro: preparar a projeção antes de habilitar a entrada.
+                // O primeiro clique pode chegar antes da primeira atualização da prévia: preparar a projeção antes de
+                // habilitar a entrada.
                 sessao._camera = sessao.CapturarCamera();
                 sessao._entrada = new EntradaViewportRamal(app.MainWindowHandle, sessao._barra.Handle,
                     area, sessao.PedirPelaVista);
@@ -89,12 +108,12 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 app.ViewActivated += sessao.VistaAtivada;
                 app.Application.DocumentChanged += sessao.DocumentoAlterado;
                 app.Application.DocumentClosing += sessao.DocumentoFechando;
-                sessao._pulso = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(40) };
+                sessao._pulso = new DispatcherTimer(DispatcherPriority.Background) { Interval = IntervaloDaPrevia };
                 sessao._pulso.Tick += sessao.Pulsar;
                 sessao._pulso.Start();
                 sessao._entrada.FocarVista();
                 sessao.AtualizarBarra();
-                Log.Info($"Traçar Ramal: origem {tuboId.IntegerValue}:{conectorId}, DN {sessao._dnMm:0.##}, {declividade:0.##}%, " +
+                Log.Info($"Traçar Ramal: origem {tuboId.IntegerValue}:{conectorId}, DN {sessao._saida.DiametroMm:0.##}, {declividade:0.##}%, " +
                     $"{sessao._pontas.Length} pontas livres candidatas" + (sessao._avisoEnsaio == null ? "." : "; " + sessao._avisoEnsaio));
             }
             catch { sessao.Dispose(); throw; }
@@ -103,57 +122,35 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private void DefinirOrigem(ElementId tuboId, int conectorId)
         {
             var tubo = _doc.GetElement(tuboId) as Pipe;
-            Connector conector = tubo?.ConnectorManager.Lookup(conectorId);
-            if (conector == null) throw new InvalidOperationException("A ponta de origem não está disponível.");
-            Connector conferido = MontadorRamal.EscolherOrigem(tubo, conector.Origin);
-            if (conferido.Id != conectorId) throw new InvalidOperationException("A ponta de continuação ficou ambígua.");
-            XYZ eixo = conector.CoordinateSystem.BasisZ;
-            if (!TracadoRamal.SaidaAlinhada(eixo.X, eixo.Y, eixo.Z, _declividade, out double queda))
-                throw new InvalidOperationException(TextoTracadoRamal.SaidaDesalinhada(queda, _declividade));
+            _saida = MontadorRamal.Saida(tubo, conectorId, _declividade);
             _tuboId = tuboId; _conectorId = conectorId;
-            _origem = conector.Origin; _eixo = eixo;
-            _dnMm = 2 * conector.Radius * Medida.MmPorPe;
-            PipingSystemType sistema = MontadorRamal.Sistema(tubo);
-            _cor = sistema?.LineColor; _sistemaId = sistema?.Id.IntegerValue ?? -1;
-            _nivelMm = tubo.ReferenceLevel.ProjectElevation * Medida.MmPorPe;
-            // Deixa espaço para a tomada das conexões. A montagem ainda verifica o comprimento real.
-            _minimoMm = Math.Max(2 * _dnMm, _doc.Application.ShortCurveTolerance * Medida.MmPorPe);
-            // Pontas livres de tubos retos visíveis na planta. O modelo não muda durante a prévia: lidas uma vez por origem.
-            _pontas = new FilteredElementCollector(_doc, _vistaId).OfClass(typeof(Pipe)).Cast<Pipe>()
-                .Where(t => t.Id != tuboId && !t.Pinned && (t.Location as LocationCurve)?.Curve is Line)
-                .SelectMany(t => t.ConnectorManager.Connectors.Cast<Connector>()
-                    .Where(c => c.ConnectorType == ConnectorType.End && c.Domain == Domain.DomainPiping && !c.IsConnected
-                        && c.Shape == ConnectorProfileType.Round)
-                    .Select(c => new PontaLivreRamal(t.Id.IntegerValue, c.Id, EmMm(c.Origin), Vetor(c.CoordinateSystem.BasisZ),
-                        2 * c.Radius * Medida.MmPorPe, MontadorRamal.Sistema(t)?.Id.IntegerValue ?? -1)))
-                .ToArray();
+            _cor = MontadorRamal.Sistema(tubo)?.LineColor;
+            _nivelMm = MontadorRamal.NivelMm(tubo);
+            _pontas = MontadorRamal.PontasLivres(_doc, _vistaId, tuboId);
         }
 
         /// <summary>Monta e reverte uma rota a 45° para a prévia desenhar a curva que este tipo de tubo realmente cria
-        /// (preferências de roteamento). Uma vez por sessão: tipo e DN não mudam na continuação. Roda antes da inscrição
-        /// em DocumentChanged (ver Iniciar): o ensaio revertido não chega a DocumentoAlterado.</summary>
+        /// (preferências de roteamento). Uma vez por sessão: tipo e DN não mudam na continuação.</summary>
         private void EnsaiarCurvaReal()
         {
-            double modulo = Math.Sqrt(_eixo.X * _eixo.X + _eixo.Y * _eixo.Y);
-            double x = _eixo.X / modulo * _dnMm, y = _eixo.Y / modulo * _dnMm;
-            Ponto origem = EmMm(_origem);
-            RotaRamal rota = TracadoRamal.CalcularAlternativas(origem, _eixo.X, _eixo.Y, origem.X + 8 * x - 3 * y,
-                origem.Y + 8 * y + 3 * x, _dnMm, _declividade, _minimoMm).FirstOrDefault(a => a.Id == "45-final")?.Rota;
+            RotaRamal rota = TracadoRamal.RotaDeEnsaio(_saida);
             if (rota == null) return;
-            XYZ[] pontos = Pontos(rota);
+            XYZ[] pontos = rota.EmPes();
             Exception leitura = null;
             try
             {
-                MontadorRamal.Ensaiar(_doc, _tuboId, _conectorId, pontos, rota, r =>
+                Montando(() => MontadorRamal.Ensaiar(_doc, _tuboId, _conectorId, rota, r =>
                 {
                     // A montagem passou: uma falha daqui em diante é da leitura da peça, não do tipo de tubo.
                     try
                     {
-                        double perna = _previa.UsarCurvaReal(_doc, r.ConexoesIds[1], pontos[0], pontos[1], pontos[2]);
-                        Log.Info($"Traçar Ramal: curva de 45° deste tipo de tubo: {Pecas(r.ConexoesIds.Skip(1))}, perna de {perna * Medida.MmPorPe:0.#} mm.");
+                        double perna = _previa.UsarCurvaReal(r.ConexoesIds[1], pontos[0], pontos[1], pontos[2]);
+                        string pecas = MontadorRamal.Pecas(_doc, r.ConexoesIds.Skip(1));
+                        Log.Info(perna > 0 ? $"Traçar Ramal: curva de 45° deste tipo de tubo: {pecas}, perna de {perna * Medida.MmPorPe:0.#} mm."
+                            : $"Traçar Ramal: a curva de 45° deste tipo de tubo ({pecas}) não tem geometria legível na planta; a prévia segue com a curva nominal.");
                     }
                     catch (Exception ex) { leitura = ex; }
-                });
+                }));
             }
             // Só a recusa da montagem: as conferências de Montar e a API do Revit criando as peças. As exceções do Revit
             // não derivam das do .NET. Outra falha é defeito e sobe com a causa.
@@ -168,10 +165,17 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             if (leitura != null) Log.Erro("Traçar Ramal: a montagem de ensaio passou, mas a leitura da curva real falhou; a prévia segue com a curva nominal.", leitura);
         }
 
+        // O modelo muda por obra da própria sessão: enquanto isso DocumentoAlterado não a invalida.
+        private void Montando(Action montar)
+        {
+            _montando = true;
+            try { montar(); }
+            finally { _montando = false; }
+        }
+
         private void PedirPelaVista(AcaoTracadoRamal acao, int x, int y)
         {
-            // Chamado pelo hook: não consultar Revit nem abrir janela aqui. Esc não descarta uma confirmação já pedida, e
-            // depois dele nada mais entra (ver EstadoTracadoRamal.Pedir).
+            // Chamado pelo hook: não consultar Revit nem abrir janela aqui.
             if (_descartada || !_estado.Pedir(acao, _ocupada)) return;
             if (acao == AcaoTracadoRamal.FixarDestino || acao == AcaoTracadoRamal.FixarPontoLivre)
             {
@@ -181,15 +185,19 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         }
         private void PedirPelaBarra(AcaoTracadoRamal acao)
         {
-            // O clique na barra suspende a entrada, e o Esc logo depois ainda encerra: a política o aceita suspensa.
             PedirPelaVista(acao, 0, 0);
+            Acordar("O Revit não recebeu a ação. Encerre e abra o traçado novamente.");
+        }
+
+        // Só acorda a API: nem o hook nem o timer do WPF consultam Document, UIView ou desenham.
+        private void Acordar(string recusado)
+        {
             try
             {
                 var pedido = _evento.Raise();
-                if (pedido != ExternalEventRequest.Accepted && pedido != ExternalEventRequest.Pending)
-                    Invalidar("O Revit não recebeu a ação. Encerre e abra o traçado novamente.");
+                if (pedido != ExternalEventRequest.Accepted && pedido != ExternalEventRequest.Pending) Invalidar(recusado);
             }
-            catch (Exception ex) { Invalidar(ex.Message); }
+            catch (Exception ex) { Log.Erro("Traçar Ramal: o Revit não aceitou acordar a sessão.", ex); Invalidar(ex.Message); }
         }
 
         private bool ContextoAtual()
@@ -199,35 +207,34 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             // Sem como ler, a sessão encerra como se o contexto tivesse mudado; o log guarda a causa.
             catch (Exception ex) { Log.Erro("Traçar Ramal: não foi possível ler a vista ou o documento ativos.", ex); return false; }
         }
-        private UIView VistaUi() => _ui.GetOpenUIViews().First(v => v.ViewId == _vistaId);
-        private AreaViewportRamal Area()
+        private static UIView VistaUi(UIDocument ui, ElementId vistaId) => ui.GetOpenUIViews().First(v => v.ViewId == vistaId);
+        private static AreaViewportRamal AreaDaVista(UIDocument ui, ElementId vistaId)
         {
-            var r = VistaUi().GetWindowRectangle();
+            var r = VistaUi(ui, vistaId).GetWindowRectangle();
             return new AreaViewportRamal { Esquerda = r.Left, Topo = r.Top, Direita = r.Right, Base = r.Bottom };
         }
         private QuadroCursorRamal CapturarCamera()
         {
-            var vistaUi = VistaUi(); var r = vistaUi.GetWindowRectangle(); var cantos = vistaUi.GetZoomCorners();
+            var vistaUi = VistaUi(_ui, _vistaId); var r = vistaUi.GetWindowRectangle(); var cantos = vistaUi.GetZoomCorners();
             View vista = _ui.ActiveGraphicalView;
             return new QuadroCursorRamal(r.Left, r.Top, r.Right, r.Bottom,
-                EmMm(cantos[0]), EmMm(cantos[1]), Vetor(vista.RightDirection), Vetor(vista.UpDirection));
+                cantos[0].EmMm(), cantos[1].EmMm(), vista.RightDirection.SemUnidade(), vista.UpDirection.SemUnidade());
         }
-        private static Ponto EmMm(XYZ p) => new Ponto(p.X * Medida.MmPorPe, p.Y * Medida.MmPorPe, p.Z * Medida.MmPorPe);
-        private static Ponto Vetor(XYZ p) => new Ponto(p.X, p.Y, p.Z);
 
+        /// <param name="forcar">Nenhuma chamada da sessão o liga; o harness nativo o informa por posição.</param>
         private bool AtualizarDestino(int x, int y, bool forcar = false)
         {
             if (_estado.Fixado) return false;
             _camera = CapturarCamera();
             if (!_camera.TentarProjetar(x, y, out Ponto p))
             {
-                _estado.AtualizarDestino(default, Array.Empty<AlternativaRamal>()); _captura = null;
+                EsquecerDestino();
                 _previa.Ocultar(); _erro = "A posição não pertence à área válida da planta."; AtualizarBarra(); return false;
             }
             // Compara o cursor, não o destino: com uma ponta capturada o destino é a ponta e não acompanha o cursor.
             // A escala entra porque o alcance da captura é em pixels: o zoom com o cursor parado muda a ponta capturada.
             double escala = _camera.UnidadesPorPixel;
-            if (!forcar && _estado.Destino.HasValue && _cursor.HasValue && Math.Abs(escala - _escalaCursor) < 1e-9)
+            if (!forcar && _cursor.HasValue && Math.Abs(escala - _escalaCursor) < 1e-9)
             {
                 var anterior = _cursor.Value;
                 if (Math.Abs(p.X - anterior.X) < 0.1 && Math.Abs(p.Y - anterior.Y) < 0.1) return _estado.Atual != null;
@@ -240,57 +247,36 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         /// com o motivo. <paramref name="capturar"/> falso mantém o ponto livre sob o cursor.</summary>
         private void AplicarDestino(Ponto p, bool capturar = true)
         {
-            // Alcance de 12 px lógicos em torno do cursor, e nunca menor que um diâmetro do tubo.
-            double raio = Math.Max(_dnMm, 12 * System.Windows.Media.VisualTreeHelper.GetDpi(_barra).DpiScaleX
-                * (_camera?.UnidadesPorPixel ?? 0));
-            _captura = capturar ? CapturaRamal.NoCursor(_pontas, p.X, p.Y, raio, q => CapturaRamal.Avaliar(EmMm(_origem),
-                _eixo.X, _eixo.Y, _sistemaId, _dnMm, _declividade, _minimoMm, q)) : null;
-            PontaLivreRamal ponta = _captura?.Ponta;
-            // Ensaio reprovado: confirmar uma rota com curva falharia pelo mesmo motivo. Só a reta fica, com o aviso a sessão
-            // inteira; atrás da saída ou com a reta curta vale o motivo com a medida, fora do eixo, o do ensaio.
-            string motivo = null;
-            var alternativas = _captura?.Alternativas ?? TracadoRamal.CalcularAlternativas(EmMm(_origem), _eixo.X, _eixo.Y,
-                p.X, p.Y, _dnMm, _declividade, _minimoMm, _avisoEnsaio != null, out motivo);
-            _motivoSemRota = motivo;
-            if (_avisoEnsaio != null) alternativas = alternativas.Where(a => a.Rota.PontosMm.Count == 2).ToArray();
-            _estado.AtualizarDestino(ponta?.PosicaoMm ?? p, alternativas); _erro = _captura?.Aviso ?? _avisoEnsaio;
+            double raio = CapturaRamal.RaioMm(_saida.DiametroMm, System.Windows.Media.VisualTreeHelper.GetDpi(_barra).DpiScaleX,
+                _camera?.UnidadesPorPixel ?? 0);
+            _destino = DestinoRamal.Avaliar(_saida, _pontas, p, raio, capturar, _avisoEnsaio);
+            _estado.AtualizarDestino(_destino.PontoMm, _destino.Alternativas);
             DesenharAtual();
         }
+        // Sem o cursor guardado, voltar ao mesmo ponto recalcula o destino em vez de manter a prévia oculta.
+        private void EsquecerDestino() { _destino = null; _cursor = null; _estado.ReiniciarDestino(); }
         private void DesenharAtual()
         {
-            if (_estado.Atual == null)
-            {
-                _previa.Ocultar();
-                _erro = _captura?.Recusa ?? _motivoSemRota ?? _avisoEnsaio + " Só o ramal reto fica disponível.";
-            }
+            _erro = _estado.Atual == null ? _destino?.SemRota : _destino?.Aviso;
+            if (_estado.Atual == null) _previa.Ocultar();
             else
-            {
-                _previa.Atualizar(Pontos(_estado.Atual.Rota), _dnMm / Medida.MmPorPe, _cor, _captura != null,
-                    _estado.Alternativas.Where(a => a != _estado.Atual).Select(a => Pontos(a.Rota)));
-            }
+                _previa.Atualizar(_estado.Atual.Rota.EmPes(), _saida.DiametroMm / Medida.MmPorPe, _cor, _destino?.Captura != null,
+                    _estado.Alternativas.Where(a => a != _estado.Atual).Select(a => a.Rota.EmPes()));
             AtualizarBarra();
         }
-        private static XYZ[] Pontos(RotaRamal rota) => rota.PontosMm
-            .Select(p => new XYZ(p.X, p.Y, p.Z) / Medida.MmPorPe).ToArray();
-        private int? TuboCapturado => _captura == null || _estado.Atual == null ? (int?)null : _captura.Ponta.TuboId;
-        // Família e tipo de cada conexão criada: a prova de que a peça é a do tipo de tubo.
-        private string Pecas(IEnumerable<ElementId> ids) => string.Join(", ", ids
-            .Select(id => (_doc.GetElement(id) as FamilyInstance)?.Symbol).Where(s => s != null)
-            .Select(s => s.FamilyName + " : " + s.Name).Distinct());
+        private int? TuboCapturado => _estado.Atual == null ? null : _destino?.Captura?.Ponta.TuboId;
         private void AtualizarBarra()
         {
-            _barra?.Atualizar(_estado, _nivelMm, _erro, _ocupada, TuboCapturado, _resultado);
+            _barra?.Atualizar(TextoTracadoRamal.Painel(_estado, _nivelMm, _erro, _ocupada, TuboCapturado, _resultado));
             if (_faixa == null || _entrada == null) return;
-            // Faixa de atalhos no topo da planta; o cartão só existe com a prévia móvel.
-            _faixa.MostrarNoTopo(TextoTracadoRamal.Atalhos(_estado, _ocupada, TuboCapturado.HasValue), 0, _entrada.Area);
+            _faixa.MostrarNoTopo(TextoTracadoRamal.Atalhos(_estado, _ocupada, TuboCapturado.HasValue), _entrada.Area);
             if (_estado.Fixado || _ocupada) _cartao.Ocultar();
         }
         private void MostrarCartao(int x, int y)
         {
             string texto = TextoTracadoRamal.Cartao(_estado, _erro, TuboCapturado);
             if (texto.Length == 0) { _cartao.Ocultar(); return; }
-            // Verde: rota pronta. Âmbar: liga com aviso. Vermelho: não há rota, com o motivo.
-            _cartao.MostrarJunto(texto, _estado.Atual == null ? 2 : string.IsNullOrEmpty(_erro) ? 0 : 1, x, y, _entrada.Area);
+            _cartao.MostrarJunto(texto, TextoTracadoRamal.Tom(_estado, _erro), x, y, _entrada.Area);
         }
 
         private void EmIdle(object sender, IdlingEventArgs e)
@@ -303,16 +289,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             // Com o cursor na planta, Espaço, Enter e Esc são da sessão, com o destino fixado ou não: sem o foco
             // na vista, o Enter abriria a vista selecionada no Navegador e encerraria o traçado.
             if (naPlanta) _entrada.FocarVista();
-            if (!cursor) _cartao?.Ocultar(); // cursor fora da planta ou Revit em segundo plano
+            if (!cursor) _cartao?.Ocultar();
             if (_estado.Pendente == AcaoTracadoRamal.Nenhuma && !_estado.CancelamentoPedido && !_invalidada && !cursor) return;
-            try
-            {
-                // Apenas acorda a API; não consultar Document, UIView ou desenhar no timer WPF.
-                var pedido = _evento.Raise();
-                if (pedido != ExternalEventRequest.Accepted && pedido != ExternalEventRequest.Pending)
-                    Invalidar("O Revit não recebeu a atualização da prévia.");
-            }
-            catch (Exception ex) { Invalidar(ex.Message); }
+            Acordar("O Revit não recebeu a atualização da prévia.");
         }
 
         private void AtualizarEmContexto(bool idling)
@@ -321,27 +300,27 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             if (_invalidada || !ContextoAtual()) { EncerrarInvalidada(); return; }
             try
             {
-                if (DateTime.UtcNow - _ultimaArea >= TimeSpan.FromMilliseconds(150))
+                if (DateTime.UtcNow - _ultimaArea >= ConferenciaDaArea)
                 {
                     _ultimaArea = DateTime.UtcNow;
-                    AreaViewportRamal area = Area();
+                    AreaViewportRamal area = AreaDaVista(_ui, _vistaId);
                     bool mudou = !area.MesmaArea(_entrada.Area);
                     _entrada.AtualizarArea(area);
-                    // Vista movida ou redimensionada: a barra e a faixa acompanham.
                     if (mudou) { _barra.Posicionar(area); AtualizarBarra(); }
                 }
                 if (idling) _entrada.HabilitarSeDisponivel();
                 ProcessarAcao();
                 if (_descartada) return;
-                if (!_estado.Fixado && DateTime.UtcNow - _ultimoFrame >= TimeSpan.FromMilliseconds(40))
+                if (!_estado.Fixado && DateTime.UtcNow - _ultimaPrevia >= IntervaloDaPrevia)
                 {
-                    _ultimoFrame = DateTime.UtcNow;
+                    _ultimaPrevia = DateTime.UtcNow;
                     if (_entrada.TentarCursor(out int x, out int y)) { AtualizarDestino(x, y); MostrarCartao(x, y); }
                 }
             }
-            catch (Exception ex) { _erro = ex.Message; Log.Erro("Traçado interativo", ex); Dispose(); Dialogos.Aviso(_erro); }
+            catch (Exception ex) { _erro = ex.Message; Log.Erro("Traçar Ramal: a sessão falhou ao atualizar e foi encerrada.", ex); EncerrarComAviso(_erro); }
         }
 
+        // Repete as guardas de AtualizarEmContexto: o harness nativo chama este método direto.
         private void ProcessarAcao()
         {
             if (_descartada || _ocupada) return;
@@ -358,7 +337,6 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     var atual = CapturarCamera();
                     if (_destinoPedido.HasValue && _cameraPedido.MesmoEnquadramento(atual))
                     {
-                        // Botão esquerdo prende à ponta livre capturada; o direito fixa o ponto livre do clique.
                         AplicarDestino(_destinoPedido.Value, acao == AcaoTracadoRamal.FixarDestino);
                         if (_estado.Fixar())
                             Log.Info($"Traçar Ramal: destino fixado, rota {_estado.Atual.Id}" +
@@ -373,16 +351,17 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                         _erro = "A vista mudou durante o clique. Confira a prévia e clique novamente.";
                     }
                 }
-                else if (acao == AcaoTracadoRamal.Alternar && _estado.Quantidade > 1)
+                else if (acao == AcaoTracadoRamal.Alternar && _estado.PodeAlternar)
                 {
-                    // O motivo de uma montagem recusada era da rota anterior: a nova volta ao aviso da captura.
-                    _erro = _captura?.Aviso ?? _avisoEnsaio; _estado.Alternar(); DesenharAtual();
+                    // O motivo de uma montagem recusada era da rota anterior: a nova volta ao aviso do destino.
+                    _estado.Alternar(); DesenharAtual();
                 }
                 else if (acao == AcaoTracadoRamal.AjustarDestino)
                 {
-                    // O clique pode ter mudado o destino ou desligado a captura sem atualizar o cursor do último frame.
+                    // O clique pode ter mudado o destino ou desligado a captura sem atualizar o cursor guardado na última
+                    // atualização da prévia.
                     // Recalcular também ao voltar ao mesmo pixel, para a prévia coincidir com o próximo clique.
-                    _estado.Ajustar(); _cursor = null; _erro = null; _pulso.Start();
+                    _estado.Ajustar(); _cursor = null; _erro = null;
                 }
                 else if (acao == AcaoTracadoRamal.Confirmar && _estado.PodeConfirmar)
                 {
@@ -392,32 +371,30 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     // suspendeu: cliques, Enter e Espaço chegam aqui e são ignorados enquanto _ocupada, em vez de ir ao
                     // Revit (o Enter repetiria o último comando). O Esc encerra mesmo com ela suspensa.
                     _entrada.HabilitarSeDisponivel(); AtualizarBarra();
-                    ResultadoMontagemRamal resultado;
-                    _montando = true;
-                    try { resultado = MontadorRamal.Montar(_doc, _tuboId, _conectorId, Pontos(rota), rota, _captura?.Ponta); }
-                    finally { _montando = false; }
+                    ResultadoMontagemRamal resultado = null;
+                    Montando(() => resultado = MontadorRamal.Montar(_doc, _tuboId, _conectorId, rota, _destino?.Captura?.Ponta));
                     _montagens++;
                     montagemConcluida = true;
-                    _resultado = $"Criado: {rota.PontosMm.Count - 1} tubo(s), {rota.ComprimentoHorizontalMm / 1000:0.00} m; peças: " +
-                        Pecas(resultado.ConexoesIds) + (resultado.Conectado ? $"; ligado à ponta do tubo {TuboCapturado}." : ".");
+                    _resultado = TextoTracadoRamal.Criado(rota, MontadorRamal.Pecas(_doc, resultado.ConexoesIds),
+                        resultado.Conectado ? TuboCapturado : null);
                     Log.Info($"Traçar Ramal: {_resultado} Tubo final {resultado.TuboFinalId.IntegerValue}.");
                     // Ligado a uma ponta de destino, o ramal não tem ponta livre para continuar; sem ligação, a sessão segue.
-                    if (resultado.Conectado) { _despedida = _resultado; Dispose(); return; }
+                    if (resultado.Conectado) { Encerrar(_resultado); return; }
                     // IDs retornados após a montagem; não reusar Connector anterior à regeneração/commit.
                     DefinirOrigem(resultado.TuboFinalId, resultado.ConectorFinalId);
-                    _estado.ReiniciarDestino(); _captura = null; _previa.Ocultar(); _erro = null; _camera = CapturarCamera(); _pulso.Start();
+                    EsquecerDestino(); _previa.Ocultar(); _erro = null; _camera = CapturarCamera();
                 }
             }
             catch (Exception ex)
             {
-                _erro = ex.Message; Log.Erro("Traçado interativo: ação recusada", ex);
+                _erro = ex.Message; Log.Erro("Traçar Ramal: ação recusada.", ex);
                 // A montagem reverte sua transação. A sessão conserva o destino para ajuste/revisão,
                 // salvo se o usuário já pediu para encerrar: aí a falha é avisada antes de fechar.
                 if (montagemConcluida || _invalidada || _estado.CancelamentoPedido || !ContextoAtual())
                 {
                     if (montagemConcluida) _erro = "O trecho foi criado, mas não foi possível continuar: " + _erro;
                     // Depois do Esc, só o botão fecha o aviso: um segundo Esc o fecharia antes da leitura.
-                    Dispose(); Dialogos.Aviso(_erro, ignorarEsc: _estado.CancelamentoPedido);
+                    EncerrarComAviso(_erro, _estado.CancelamentoPedido);
                 }
             }
             finally
@@ -429,9 +406,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             }
         }
 
-        private void Invalidar(string motivo) { _invalidada = true; _erro = motivo; _entrada?.Suspender(); }
+        private void Invalidar(string motivo) { _invalidada = true; _motivoInvalidacao = motivo; _entrada?.Suspender(); }
         private void VistaAtivada(object sender, ViewActivatedEventArgs e)
-        { if (!ContextoAtual()) Invalidar("A vista ou o documento mudou. Inicie o traçado novamente."); }
+        { if (!ContextoAtual()) Invalidar(ContextoMudou); }
         private void DocumentoAlterado(object sender, DocumentChangedEventArgs e)
         {
             if (!e.GetDocument().Equals(_doc)) return;
@@ -439,16 +416,23 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         }
         private void DocumentoFechando(object sender, DocumentClosingEventArgs e)
         { if (e.Document.Equals(_doc)) { Invalidar("O documento foi fechado."); Dispose(); } }
-        private void EncerrarInvalidada()
+        private void EncerrarInvalidada() => EncerrarComAviso(_motivoInvalidacao ?? ContextoMudou);
+        // A sessão fecha antes de o aviso abrir: com o diálogo na tela ela não pode continuar tomando a entrada.
+        private void EncerrarComAviso(string aviso, bool ignorarEsc = false)
         {
-            string motivo = _erro ?? "A vista ou o documento mudou. Inicie o traçado novamente.";
-            Dispose(); Dialogos.Aviso(motivo);
+            Dispose();
+            Dialogos.Aviso(aviso, ignorarEsc);
         }
+
         internal static JObject Diagnostico() => _atual?.Snapshot() ?? _ultimo ?? new JObject { ["ativa"] = false };
         private JObject Snapshot() => new JObject { ["ativa"] = !_descartada, ["fixado"] = _estado.Fixado,
             ["opcao"] = _estado.Atual?.Id, ["quantidadeOpcoes"] = _estado.Quantidade, ["montagens"] = _montagens,
-            ["tuboOrigemId"] = _tuboId?.IntegerValue, ["conectorOrigemId"] = _conectorId, ["erro"] = _erro };
-        public void Dispose()
+            ["tuboOrigemId"] = _tuboId?.IntegerValue, ["conectorOrigemId"] = _conectorId, ["erro"] = _motivoInvalidacao ?? _erro };
+
+        public void Dispose() => Encerrar(null);
+
+        /// <param name="despedida">O que a última confirmação criou: a faixa fica uns segundos com ele e fecha sozinha.</param>
+        private void Encerrar(string despedida)
         {
             if (_descartada) return;
             _descartada = true;
@@ -464,11 +448,10 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             }
             Limpar(() => _barra?.Fechar());
             Limpar(() => _cartao?.Close());
-            // Depois de confirmar, a faixa fica uns segundos com o que foi criado e fecha sozinha.
-            Limpar(() => { if (_despedida != null && _entrada != null) _faixa?.Despedir(_despedida, _entrada.Area, TimeSpan.FromSeconds(5)); else _faixa?.Close(); });
+            Limpar(() => { if (despedida != null && _entrada != null) _faixa?.Despedir(despedida, _entrada.Area, TimeSpan.FromSeconds(5)); else _faixa?.Close(); });
             if (ReferenceEquals(_atual, this)) _atual = null;
         }
-        private static void Limpar(Action acao) { try { acao(); } catch (Exception ex) { Log.Erro("Limpeza do traçado interativo", ex); } }
+        private static void Limpar(Action acao) { try { acao(); } catch (Exception ex) { Log.Erro("Traçar Ramal: falha ao encerrar a sessão.", ex); } }
         private sealed class Evento : IExternalEventHandler
         {
             public string GetName() => "TrichesMEP Hidro: traçado interativo";

@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using TrichesMEP.Hidro.Core.Diagnostico;
 using Xunit;
 

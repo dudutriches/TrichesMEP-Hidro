@@ -31,18 +31,20 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private UV[][] _arestasCurva;
         private double _pernaCurva;
 
+        // Borda na cor do sistema, eixo da rota escolhida e eixo tracejado das rotas não escolhidas.
+        private enum Traco { Borda, Eixo, Alternativa }
+
         private sealed class Quadro
         {
             internal readonly Transform Transformacao;
             internal readonly XYZ Minimo, Maximo;
-            // Cor: 0 borda (cor do sistema), 1 eixo da rota escolhida, 2 alternativa não escolhida.
-            internal readonly (XYZ Inicio, XYZ Fim, int Cor)[] Linhas;
+            internal readonly (XYZ Inicio, XYZ Fim, Traco Traco)[] Linhas;
             // Faixas translúcidas com a largura do tubo: cada tubo e, em cor própria, a peça de cada curva.
             // O contorno traz esquerda e direita de cada vértice, intercaladas.
             internal readonly (XYZ[] Contorno, bool Curva)[] Pecas;
             internal readonly Color Cor;
 
-            internal Quadro(Transform transformacao, XYZ minimo, XYZ maximo, (XYZ Inicio, XYZ Fim, int Cor)[] linhas,
+            internal Quadro(Transform transformacao, XYZ minimo, XYZ maximo, (XYZ Inicio, XYZ Fim, Traco Traco)[] linhas,
                 (XYZ[] Contorno, bool Curva)[] pecas, Color cor)
             {
                 Transformacao = transformacao;
@@ -65,8 +67,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         {
             _ui = ui ?? throw new ArgumentNullException(nameof(ui));
             _documento = ui.Document;
-            if (!(ui.ActiveGraphicalView is ViewPlan vista) || vista.ViewType != ViewType.FloorPlan || vista.IsTemplate)
-                throw new InvalidOperationException("Abra uma planta de piso para conferir a prévia do ramal.");
+            ViewPlan vista = PlantaDePiso(ui.ActiveGraphicalView)
+                ?? throw new InvalidOperationException("Abra uma planta de piso para conferir a prévia do ramal.");
             _vistaId = vista.Id;
             _cotaGrafica = vista.GenLevel?.ProjectElevation;
             using (var faixa = vista.GetViewRange())
@@ -83,7 +85,6 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             var ativos = _porDocumento ? ativosLocais : _servico.GetActiveServerIds().ToList();
             try
             {
-                // O servidor fica registrado durante a sessão, inclusive antes do primeiro destino.
                 _servico.AddServer(this);
                 ativos.Add(_id);
                 DefinirServidoresAtivos(ativos);
@@ -95,12 +96,15 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             }
         }
 
+        /// <summary>A vista como planta de piso, a única em que o traçado trabalha; nulo se não for.</summary>
+        internal static ViewPlan PlantaDePiso(View vista) =>
+            vista is ViewPlan planta && planta.ViewType == ViewType.FloorPlan && !planta.IsTemplate ? planta : null;
+
         /// <summary>Publica um quadro imutável; chamar somente no contexto da API Revit.
         /// A cor é a do sistema do tubo de origem, quando definida. Com <paramref name="capturado"/>, um anel
         /// marca a ponta livre em que o ramal se prendeu. <paramref name="outras"/> são os eixos das rotas não
         /// escolhidas, desenhados em tracejado.</summary>
-        internal void Atualizar(IReadOnlyList<XYZ> pontos, double diametroPes, Color cor = null, bool capturado = false,
-            IEnumerable<XYZ[]> outras = null)
+        internal void Atualizar(IReadOnlyList<XYZ> pontos, double diametroPes, Color cor, bool capturado, IEnumerable<XYZ[]> outras)
         {
             if (_descartada) throw new ObjectDisposedException(nameof(PreviaRamal));
             InvalidarQuadro();
@@ -120,24 +124,24 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             {
                 InvalidarQuadro();
                 try { if (_documento.IsValidObject) Redesenhar(); }
-                catch (Exception ex) { Log.Erro("Falha ao limpar a prévia inválida do ramal.", ex); }
+                catch (Exception ex) { Log.Erro("Traçar Ramal: falha ao limpar a prévia inválida.", ex); }
                 throw;
             }
         }
 
         /// <summary>Lê, de uma curva montada em ensaio, a peça que o tipo de tubo realmente cria: arestas em planta
-        /// no referencial da curva (origem no vértice, X na chegada, Y para o lado da saída). Chamar antes de reverter.</summary>
-        internal double UsarCurvaReal(Document doc, ElementId curvaId, XYZ antes, XYZ vertice, XYZ depois)
+        /// no referencial da curva. Chamar antes de reverter. Devolve a perna da peça, em pés; zero quando a peça não
+        /// tem geometria legível nesta vista.</summary>
+        internal double UsarCurvaReal(ElementId curvaId, XYZ antes, XYZ vertice, XYZ depois)
         {
-            if (!(doc.GetElement(curvaId) is FamilyInstance curva)) return 0;
-            XYZ chegada = NaPlanta(vertice, antes).Normalize(), lado = new XYZ(-chegada.Y, chegada.X, 0);
-            double sinal = lado.DotProduct(NaPlanta(depois, vertice)) < 0 ? -1 : 1;
+            if (!(_documento.GetElement(curvaId) is FamilyInstance curva)) return 0;
+            ReferencialDaCurva(antes, vertice, depois, out XYZ chegada, out XYZ saida, out _);
             var arestas = new List<UV[]>();
-            using (var opcoes = new Options { View = doc.GetElement(_vistaId) as View })
+            using (var opcoes = new Options { View = _documento.GetElement(_vistaId) as View })
                 LerArestas(curva.get_Geometry(opcoes), arestas, p =>
                 {
                     XYZ relativo = NaPlanta(p, vertice);
-                    return new UV(relativo.DotProduct(chegada), sinal * relativo.DotProduct(lado));
+                    return new UV(relativo.DotProduct(chegada), relativo.DotProduct(saida));
                 });
             if (arestas.Count == 0) return 0;
             _pernaCurva = curva.MEPModel.ConnectorManager.Connectors.Cast<Connector>()
@@ -161,7 +165,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         /// <summary>Retira a geometria sem remover o servidor; chamar no contexto da API Revit.</summary>
         internal void Ocultar()
         {
-            // Nada publicado, nada a apagar: sem rota, a sessão chama a cada quadro e redesenharia todas as vistas.
+            // Nada publicado, nada a apagar: sem rota, a sessão chama a cada atualização e redesenharia todas as vistas.
             if (_quadro == null) return;
             InvalidarQuadro();
             if (!_descartada && _documento.IsValidObject) Redesenhar();
@@ -188,26 +192,25 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 
         private Quadro Preparar(IReadOnlyList<XYZ> pontos, double diametroPes, Color cor, bool capturado, IEnumerable<XYZ[]> outras)
         {
-            if (pontos == null || pontos.Count < 2 || pontos.Count > 4 || pontos.Any(p => !Finito(p))
-                || !(diametroPes > 0) || !Finito(diametroPes))
+            if (pontos == null || pontos.Count < 2 || pontos.Any(p => !p.Finito())
+                || !Medida.Positivo(diametroPes))
                 throw new ArgumentException("O traçado e o diâmetro precisam ser válidos para exibir a prévia.");
             // A planta mostra o eixo e a largura do DN em projeção. A rota mantém as cotas hidráulicas.
             double cotaGrafica = _cotaGrafica ?? pontos[0].Z;
-            if (!Finito(cotaGrafica)) throw new ArgumentException("A cota gráfica da prévia é inválida.");
+            if (!Medida.Finito(cotaGrafica)) throw new ArgumentException("A cota gráfica da prévia é inválida.");
             // Os buffers de floats recebem coordenadas relativas para manter precisão em plantas georreferenciadas.
             XYZ origemGrafica = new XYZ(pontos[0].X, pontos[0].Y, cotaGrafica);
             XYZ[] eixo = pontos.Select(p => NaPlanta(p, origemGrafica)).ToArray();
-            // Tubos em faixa e, em cada curva, a peça da curva: a real do tipo de tubo quando o ensaio a leu.
             UV[][] curvaReal = _arestasCurva;
             var pecas = FaixaRamal.Pecas(eixo.Select(p => new Ponto(p.X, p.Y, 0)).ToArray(), diametroPes,
                     curvaReal == null ? (double?)null : _pernaCurva)
                 .Select(p => (p.Contorno.Select(c => new XYZ(c.X, c.Y, 0)).ToArray(), p.Curva)).ToArray();
-            if (pecas.Length == 0 || pecas.Any(p => p.Item1.Any(c => !Finito(c))))
+            if (pecas.Length == 0 || pecas.Any(p => p.Item1.Any(c => !c.Finito())))
                 throw new ArgumentException("A prévia contém um trecho sem extensão em planta.");
-            var linhas = new List<(XYZ Inicio, XYZ Fim, int Cor)>();
-            for (int i = 1; i < eixo.Length; i++) linhas.Add((eixo[i - 1], eixo[i], 1));
+            var linhas = new List<(XYZ Inicio, XYZ Fim, Traco Traco)>();
+            for (int i = 1; i < eixo.Length; i++) linhas.Add((eixo[i - 1], eixo[i], Traco.Eixo));
             // Rotas não escolhidas: eixo tracejado. O DirectContext3D não tem traço; cada traço é um segmento.
-            foreach (XYZ[] outra in outras ?? Enumerable.Empty<XYZ[]>())
+            foreach (XYZ[] outra in outras)
                 for (int i = 1; i < outra.Length; i++)
                 {
                     XYZ a = NaPlanta(outra[i - 1], origemGrafica), delta = NaPlanta(outra[i], origemGrafica) - a;
@@ -215,37 +218,32 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     // limite de índices de 16 bits do buffer e as linhas seguintes sairiam erradas.
                     double comprimento = delta.GetLength(), passo = Math.Max(2.5 * diametroPes, comprimento / 400), traco = 0.6 * passo;
                     for (double t = 0; t < comprimento; t += passo)
-                        linhas.Add((a + delta * (t / comprimento), a + delta * (Math.Min(t + traco, comprimento) / comprimento), 2));
+                        linhas.Add((a + delta * (t / comprimento), a + delta * (Math.Min(t + traco, comprimento) / comprimento), Traco.Alternativa));
                 }
             foreach (var (contorno, curva) in pecas)
             {
                 if (curva && curvaReal != null) continue; // a peça real traz a própria borda
-                for (int k = 2; k < contorno.Length; k++) linhas.Add((contorno[k - 2], contorno[k], 0));
+                for (int k = 2; k < contorno.Length; k++) linhas.Add((contorno[k - 2], contorno[k], Traco.Borda));
                 if (!curva) continue;
-                // Curva nominal: os topos mostram onde ela começa e termina sobre o tubo.
-                linhas.Add((contorno[0], contorno[1], 0));
-                linhas.Add((contorno[contorno.Length - 2], contorno[contorno.Length - 1], 0));
+                linhas.Add((contorno[0], contorno[1], Traco.Borda));
+                linhas.Add((contorno[contorno.Length - 2], contorno[contorno.Length - 1], Traco.Borda));
             }
-            // Peça real girada para cada vértice e espelhada conforme o lado da saída.
             for (int i = 1; curvaReal != null && i < eixo.Length - 1; i++)
             {
-                XYZ chegada = (eixo[i] - eixo[i - 1]).Normalize(), lado = new XYZ(-chegada.Y, chegada.X, 0);
-                double giro = lado.DotProduct(eixo[i + 1] - eixo[i]);
+                ReferencialDaCurva(eixo[i - 1], eixo[i], eixo[i + 1], out XYZ chegada, out XYZ saida, out double giro);
                 if (Math.Abs(giro) < 1e-9) continue;
-                XYZ saida = giro < 0 ? -lado : lado;
                 foreach (UV[] aresta in curvaReal)
                     for (int k = 1; k < aresta.Length; k++)
                         linhas.Add((eixo[i] + chegada * aresta[k - 1].U + saida * aresta[k - 1].V,
-                            eixo[i] + chegada * aresta[k].U + saida * aresta[k].V, 0));
+                            eixo[i] + chegada * aresta[k].U + saida * aresta[k].V, Traco.Borda));
             }
-            // Ponta capturada: anel na cor do eixo em torno do destino, maior que o tubo.
             XYZ NoAnel(int k) => eixo[eixo.Length - 1]
                 + new XYZ(Math.Cos(k * Math.PI / 12), Math.Sin(k * Math.PI / 12), 0) * (diametroPes * 1.2);
-            for (int k = 0; capturado && k < 24; k++) linhas.Add((NoAnel(k), NoAnel(k + 1), 1));
+            for (int k = 0; capturado && k < 24; k++) linhas.Add((NoAnel(k), NoAnel(k + 1), Traco.Eixo));
             var vertices = linhas.SelectMany(linha => new[] { linha.Inicio, linha.Fim }).ToArray();
             XYZ minimo = origemGrafica + new XYZ(vertices.Min(p => p.X), vertices.Min(p => p.Y), -diametroPes / 2);
             XYZ maximo = origemGrafica + new XYZ(vertices.Max(p => p.X), vertices.Max(p => p.Y), diametroPes / 2);
-            if (!Finito(minimo) || !Finito(maximo) || vertices.Any(p => !Finito(p) || Math.Abs(p.X) > float.MaxValue || Math.Abs(p.Y) > float.MaxValue))
+            if (!minimo.Finito() || !maximo.Finito() || vertices.Any(p => !p.Finito() || Math.Abs(p.X) > float.MaxValue || Math.Abs(p.Y) > float.MaxValue))
                 throw new ArgumentException("As coordenadas da prévia excedem os limites gráficos.");
             return new Quadro(Transform.CreateTranslation(origemGrafica), minimo, maximo, linhas.ToArray(), pecas,
                 cor != null && cor.IsValid ? cor : new Color(30, 155, 175));
@@ -275,29 +273,38 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     if (locais.Remove(_id)) _servico.SetActiveServers(locais, _documento);
                 }
             }
-            catch (Exception ex) { Log.Erro("Falha ao desativar a prévia do ramal.", ex); }
+            catch (Exception ex) { Log.Erro("Traçar Ramal: falha ao desativar a prévia.", ex); }
             try
             {
                 var ativos = _servico.GetActiveServerIds().ToList();
                 if (ativos.Remove(_id)) _servico.SetActiveServers(ativos);
             }
-            catch (Exception ex) { Log.Erro("Falha ao desativar a prévia global do ramal.", ex); }
+            catch (Exception ex) { Log.Erro("Traçar Ramal: falha ao desativar a prévia global.", ex); }
             try
             {
                 if (_servico.IsRegisteredServerId(_id))
                     _servico.RemoveServer(_id);
             }
-            catch (Exception ex) { Log.Erro("Falha ao remover a prévia do ramal.", ex); }
+            catch (Exception ex) { Log.Erro("Traçar Ramal: falha ao remover a prévia.", ex); }
             try
             {
                 if (_documento.IsValidObject) Redesenhar();
             }
-            catch (Exception ex) { Log.Erro("Falha ao atualizar a planta após a prévia do ramal.", ex); }
+            catch (Exception ex) { Log.Erro("Traçar Ramal: falha ao atualizar a planta após a prévia.", ex); }
         }
 
         private static XYZ NaPlanta(XYZ ponto, XYZ origem) => new XYZ(ponto.X - origem.X, ponto.Y - origem.Y, 0);
-        private static bool Finito(double valor) => !double.IsNaN(valor) && !double.IsInfinity(valor);
-        private static bool Finito(XYZ ponto) => ponto != null && Finito(ponto.X) && Finito(ponto.Y) && Finito(ponto.Z);
+
+        // Referencial da curva em planta, o mesmo na leitura da peça real e no desenho: origem no vértice, X na chegada
+        // e Y para o lado em que a rota sai dele. O giro é a componente do trecho seguinte na normal à esquerda da
+        // chegada: zero quando a rota não vira no vértice.
+        private static void ReferencialDaCurva(XYZ antes, XYZ vertice, XYZ depois, out XYZ chegada, out XYZ saida, out double giro)
+        {
+            chegada = NaPlanta(vertice, antes).Normalize();
+            XYZ lado = new XYZ(-chegada.Y, chegada.X, 0);
+            giro = lado.DotProduct(NaPlanta(depois, vertice));
+            saida = giro < 0 ? -lado : lado;
+        }
 
         private void DefinirServidoresAtivos(IList<Guid> ativos)
         {
@@ -332,61 +339,34 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             Quadro quadro = _quadro;
             if (!PodeDesenhar(vista, quadro) || !DrawContext.IsAvailable() || DrawContext.IsInterrupted()) return;
             if (DrawContext.IsTransparentPass()) { DesenharFaixa(quadro); return; }
-            const VertexFormatBits atributos = VertexFormatBits.PositionColored;
-            int vertices = quadro.Linhas.Length * 2;
-            int tamanhoVertices = vertices * VertexPositionColored.GetSizeInFloats();
-            int tamanhoIndices = quadro.Linhas.Length * IndexLine.GetSizeInShortInts();
             try
             {
-                using (var bufferVertices = new VertexBuffer(tamanhoVertices))
-                using (var bufferIndices = new IndexBuffer(tamanhoIndices))
-                using (var formato = new VertexFormat(atributos))
-                using (var efeito = new EffectInstance(atributos))
                 using (var eixo = new ColorWithTransparency(24, 105, 230, 0))
                 using (var borda = new ColorWithTransparency(quadro.Cor.Red, quadro.Cor.Green, quadro.Cor.Blue, 0))
                 using (var alternativa = new ColorWithTransparency(70, 80, 95, 0))
-                {
-                    bufferVertices.Map(tamanhoVertices);
-                    try
-                    {
-                        using (var fluxo = bufferVertices.GetVertexStreamPositionColored())
+                    Enviar(quadro.Transformacao, PrimitiveType.LineList, quadro.Linhas.Length * 2, quadro.Linhas.Length,
+                        IndexLine.GetSizeInShortInts(),
+                        vertices =>
                         {
                             foreach (var linha in quadro.Linhas)
                             {
-                                var cor = linha.Cor == 1 ? eixo : linha.Cor == 2 ? alternativa : borda;
-                                fluxo.AddVertex(new VertexPositionColored(linha.Inicio, cor));
-                                fluxo.AddVertex(new VertexPositionColored(linha.Fim, cor));
+                                var cor = linha.Traco == Traco.Eixo ? eixo : linha.Traco == Traco.Alternativa ? alternativa : borda;
+                                vertices.AddVertex(new VertexPositionColored(linha.Inicio, cor));
+                                vertices.AddVertex(new VertexPositionColored(linha.Fim, cor));
                             }
-                        }
-                    }
-                    finally { bufferVertices.Unmap(); }
-
-                    bufferIndices.Map(tamanhoIndices);
-                    try
-                    {
-                        using (var fluxo = bufferIndices.GetIndexStreamLine())
+                        },
+                        buffer =>
                         {
-                            for (int i = 0; i < quadro.Linhas.Length; i++)
-                                fluxo.AddLine(new IndexLine(i * 2, i * 2 + 1));
-                        }
-                    }
-                    finally { bufferIndices.Unmap(); }
-
-                    DrawContext.SetWorldTransform(quadro.Transformacao);
-                    try
+                            using (var indices = buffer.GetIndexStreamLine())
+                                for (int i = 0; i < quadro.Linhas.Length; i++) indices.AddLine(new IndexLine(i * 2, i * 2 + 1));
+                        });
+                lock (_sincronia)
+                {
+                    if (!_descartada && ReferenceEquals(_quadro, quadro))
                     {
-                        DrawContext.FlushBuffer(bufferVertices, vertices, bufferIndices, tamanhoIndices, formato, efeito,
-                            PrimitiveType.LineList, 0, quadro.Linhas.Length);
-                        lock (_sincronia)
-                        {
-                            if (!_descartada && ReferenceEquals(_quadro, quadro))
-                            {
-                                _quadroDesenhado = quadro;
-                                _desenhada = true;
-                            }
-                        }
+                        _quadroDesenhado = quadro;
+                        _desenhada = true;
                     }
-                    finally { DrawContext.SetWorldTransform(Transform.Identity); }
                 }
             }
             catch (Exception ex)
@@ -402,63 +382,72 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private void DesenharFaixa(Quadro quadro)
         {
             if (_semFaixa) return;
-            const VertexFormatBits atributos = VertexFormatBits.PositionColored;
-            int vertices = quadro.Pecas.Sum(p => p.Contorno.Length);
-            int triangulos = quadro.Pecas.Sum(p => p.Contorno.Length - 2);
-            int tamanhoVertices = vertices * VertexPositionColored.GetSizeInFloats();
-            int tamanhoIndices = triangulos * IndexTriangle.GetSizeInShortInts();
             try
             {
-                using (var bufferVertices = new VertexBuffer(tamanhoVertices))
-                using (var bufferIndices = new IndexBuffer(tamanhoIndices))
-                using (var formato = new VertexFormat(atributos))
-                using (var efeito = new EffectInstance(atributos))
                 using (var tubo = new ColorWithTransparency(quadro.Cor.Red, quadro.Cor.Green, quadro.Cor.Blue, 165))
-                using (var curva = new ColorWithTransparency(240, 190, 80, 110)) // peça da curva em tom próprio
-                {
-                    bufferVertices.Map(tamanhoVertices);
-                    try
-                    {
-                        using (var fluxo = bufferVertices.GetVertexStreamPositionColored())
+                using (var curva = new ColorWithTransparency(240, 190, 80, 110))
+                    Enviar(quadro.Transformacao, PrimitiveType.TriangleList, quadro.Pecas.Sum(p => p.Contorno.Length),
+                        quadro.Pecas.Sum(p => p.Contorno.Length - 2), IndexTriangle.GetSizeInShortInts(),
+                        vertices =>
+                        {
                             foreach (var peca in quadro.Pecas)
                                 foreach (XYZ ponto in peca.Contorno)
-                                    fluxo.AddVertex(new VertexPositionColored(ponto, peca.Curva ? curva : tubo));
-                    }
-                    finally { bufferVertices.Unmap(); }
-
-                    bufferIndices.Map(tamanhoIndices);
-                    try
-                    {
-                        using (var fluxo = bufferIndices.GetIndexStreamTriangle())
+                                    vertices.AddVertex(new VertexPositionColored(ponto, peca.Curva ? curva : tubo));
+                        },
+                        buffer =>
                         {
-                            int primeiro = 0;
-                            foreach (var peca in quadro.Pecas)
+                            using (var indices = buffer.GetIndexStreamTriangle())
                             {
-                                for (int i = primeiro; i + 3 < primeiro + peca.Contorno.Length; i += 2)
+                                int primeiro = 0;
+                                foreach (var peca in quadro.Pecas)
                                 {
-                                    // Sentido anti-horário visto de cima: a face fica voltada para quem olha a planta.
-                                    fluxo.AddTriangle(new IndexTriangle(i, i + 1, i + 2));
-                                    fluxo.AddTriangle(new IndexTriangle(i + 1, i + 3, i + 2));
+                                    for (int i = primeiro; i + 3 < primeiro + peca.Contorno.Length; i += 2)
+                                    {
+                                        // Sentido anti-horário visto de cima: a face fica voltada para quem olha a planta.
+                                        indices.AddTriangle(new IndexTriangle(i, i + 1, i + 2));
+                                        indices.AddTriangle(new IndexTriangle(i + 1, i + 3, i + 2));
+                                    }
+                                    primeiro += peca.Contorno.Length;
                                 }
-                                primeiro += peca.Contorno.Length;
                             }
-                        }
-                    }
-                    finally { bufferIndices.Unmap(); }
-
-                    DrawContext.SetWorldTransform(quadro.Transformacao);
-                    try
-                    {
-                        DrawContext.FlushBuffer(bufferVertices, vertices, bufferIndices, tamanhoIndices, formato, efeito,
-                            PrimitiveType.TriangleList, 0, triangulos);
-                    }
-                    finally { DrawContext.SetWorldTransform(Transform.Identity); }
-                }
+                        });
             }
             catch (Exception ex)
             {
                 _semFaixa = true;
-                Log.Erro("Prévia do ramal sem faixa translúcida nesta sessão.", ex);
+                Log.Erro("Traçar Ramal: prévia sem faixa translúcida nesta sessão.", ex);
+            }
+        }
+
+        private static void Enviar(Transform transformacao, PrimitiveType tipo, int vertices, int primitivas, int inteirosPorPrimitiva,
+            Action<VertexStreamPositionColored> preencherVertices, Action<IndexBuffer> preencherIndices)
+        {
+            const VertexFormatBits atributos = VertexFormatBits.PositionColored;
+            int tamanhoVertices = vertices * VertexPositionColored.GetSizeInFloats();
+            int tamanhoIndices = primitivas * inteirosPorPrimitiva;
+            using (var bufferVertices = new VertexBuffer(tamanhoVertices))
+            using (var bufferIndices = new IndexBuffer(tamanhoIndices))
+            using (var formato = new VertexFormat(atributos))
+            using (var efeito = new EffectInstance(atributos))
+            {
+                bufferVertices.Map(tamanhoVertices);
+                try
+                {
+                    using (var fluxo = bufferVertices.GetVertexStreamPositionColored()) preencherVertices(fluxo);
+                }
+                finally { bufferVertices.Unmap(); }
+
+                bufferIndices.Map(tamanhoIndices);
+                try { preencherIndices(bufferIndices); }
+                finally { bufferIndices.Unmap(); }
+
+                DrawContext.SetWorldTransform(transformacao);
+                try
+                {
+                    DrawContext.FlushBuffer(bufferVertices, vertices, bufferIndices, tamanhoIndices, formato, efeito, tipo, 0, primitivas);
+                }
+                // Desfeita depois do envio: senão a transformação do quadro valeria para o resto da cena.
+                finally { DrawContext.SetWorldTransform(Transform.Identity); }
             }
         }
 
