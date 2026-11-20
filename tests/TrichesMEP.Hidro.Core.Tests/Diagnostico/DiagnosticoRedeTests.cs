@@ -249,20 +249,20 @@ namespace TrichesMEP.Hidro.Core.Tests.Diagnostico
         }
 
         [Fact]
-        public void Csv_escapa_campos_preserva_unidades_e_usa_cultura_invariavel()
+        public void Csv_escapa_campos_preserva_unidades_e_usa_a_virgula_decimal_do_excel_em_portugues()
         {
             var n = No(1, 12.5); n.Tipo = "Tê; \"especial\"\r\nlinha"; n.DiametroMm = 25.4;
             n.CotaInicialMm = 0; n.CotaFinalMm = 20; n.ProjecaoHorizontalMm = 1000;
             var anterior = CultureInfo.CurrentCulture;
             try
             {
-                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("pt-BR");
+                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-US");
                 var csv = RelatorioDiagnostico.ParaCsv(Analisar(new[] { 1 }, n));
                 Assert.Contains("\"Tê; \"\"especial\"\"\r\nlinha\"", csv);
-                Assert.Contains("25.4", csv); Assert.Contains("12.5", csv);
+                Assert.Contains("25,4", csv); Assert.Contains("12,5", csv);
                 Assert.Contains("mm", csv); Assert.Contains("%", csv);
                 Assert.Contains("Completa", csv);
-                Assert.DoesNotContain("25,4", csv);
+                Assert.DoesNotContain("25.4", csv);
             }
             finally { CultureInfo.CurrentCulture = anterior; }
         }
@@ -330,8 +330,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Diagnostico
             var csv = RelatorioDiagnostico.ParaCsv(r);
             Assert.Contains(";" + esperado + ";" + esperado + ";" + esperado + ";", csv);
             Assert.EndsWith(";" + esperado + ";" + esperado + Environment.NewLine, csv);
-            Assert.Contains(";-12.5;", csv);
-            Assert.DoesNotContain(";'-12.5;", csv);
+            Assert.Contains(";-12,5;", csv);
+            Assert.DoesNotContain(";'-12,5;", csv);
         }
 
     }

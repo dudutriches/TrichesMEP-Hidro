@@ -45,7 +45,7 @@ namespace TrichesMEP.Hidro.Janelas
             Width = Math.Min(1160, SystemParameters.WorkArea.Width - 40);
             Height = Math.Min(680, SystemParameters.WorkArea.Height - 40);
             MinWidth = 640; MinHeight = 420;
-            WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            WindowStartupLocation = WindowStartupLocation.CenterScreen; // com dono nativo, CenterOwner erra a posição sob escala de exibição alta (ver JanelaWeb)
             ShowInTaskbar = false;
             var painel = new DockPanel { Margin = new Thickness(20) };
             Content = painel;
@@ -90,7 +90,7 @@ namespace TrichesMEP.Hidro.Janelas
             var exportar = new Button { Content = "Exportar CSV…", MinWidth = 120, Padding = new Thickness(12, 6, 12, 6), Margin = new Thickness(0, 0, 8, 0) };
             exportar.Click += (s, e) => Exportar("Exportar diagnóstico de rede", "diagnostico-redes-", ".csv", "Diagnóstico em CSV (*.csv)|*.csv",
                 () => RelatorioDiagnostico.ParaCsv(_resultado), true, "o diagnóstico");
-            var fechar = new Button { Content = "Fechar", IsCancel = true, IsDefault = true, MinWidth = 90, Padding = new Thickness(12, 6, 12, 6) };
+            var fechar = new Button { Content = "Fechar", IsCancel = true, MinWidth = 90, Padding = new Thickness(12, 6, 12, 6) };
             fechar.Click += (s, e) => Close();
             var completo = new Button { Content = "Relatório JSON…", MinWidth = 130, Padding = new Thickness(12, 6, 12, 6), Margin = new Thickness(0, 0, 8, 0) };
             completo.Click += (s, e) => Exportar("Exportar relatório completo", "diagnostico-completo-", ".json", "Relatório completo JSON (*.json)|*.json",

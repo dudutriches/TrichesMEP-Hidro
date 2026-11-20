@@ -50,7 +50,7 @@ namespace TrichesMEP.Hidro.Comandos
                     int lidos = 0;
                     resultado = AnalisadorRede.Analisar(ids.Select(id => id.IntegerValue), id =>
                     {
-                        progresso.Informar(++lidos, AnalisadorRede.LimitePadrao, "Lendo elemento " + id + " · " + lidos + " elementos");
+                        progresso.Informar("Lendo elemento " + id + " · " + (++lidos) + " elementos");
                         return ColetorRede.Ler(doc, id);
                     }, cancelamento: progresso.Token);
                 }
