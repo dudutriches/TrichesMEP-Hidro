@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Interop;
 using Autodesk.Revit.Attributes;
@@ -16,7 +15,7 @@ using TrichesMEP.Hidro.Revit;
 
 namespace TrichesMEP.Hidro.Comandos
 {
-    /// <summary>Leitura dos vínculos apenas no contexto do comando; estudo e PDFs são arquivos externos.</summary>
+    /// <summary>Lê o projeto atual e seus vínculos só no contexto do comando, com a janela fechada; estudo e PDFs são arquivos externos.</summary>
     [Transaction(TransactionMode.ReadOnly)]
     public sealed class EstudosPreliminares : IExternalCommand
     {
@@ -27,33 +26,35 @@ namespace TrichesMEP.Hidro.Comandos
             {
                 if (!JanelaWeb.VerificarAmbiente()) return Result.Cancelled;
                 Document documento = commandData.Application.ActiveUIDocument?.Document;
-                var servico = new ServicoEstudosPreliminares(new JObject
-                {
-                    ["fontes"] = ColetorEstudosPreliminares.Fontes(documento),
-                    ["versao"] = VersaoPlugin.Texto(), ["aba"] = "origem"
-                });
+                var servico = new ServicoEstudosPreliminares(ColetorEstudosPreliminares.Fontes(documento), VersaoPlugin.Texto());
                 var configuracao = new RepositorioPreferencias(Caminhos.Padrao());
                 while (true)
                 {
                     Mostrar(commandData.Application.MainWindowHandle, servico, configuracao);
-                    JObject pedido = servico.PedidoColeta;
-                    if (pedido == null) return Result.Succeeded;
+                    JArray selecoes = servico.TomarPedidoDeColeta();
+                    if (selecoes == null) return Result.Succeeded;
                     try
                     {
                         // O diálogo já fechou. Nenhum callback do navegador lê ou altera documentos.
-                        servico.ReceberPrevia(ColetorEstudosPreliminares.Coletar(documento, (JArray)pedido["selecoes"]));
+                        servico.ReceberPrevia(ColetorEstudosPreliminares.Coletar(documento, selecoes));
+                    }
+                    catch (Exception ex) when (ColetorEstudosPreliminares.Cancelamento(ex))
+                    {
+                        // Leitura interrompida pelo usuário: a janela volta com o estudo como estava, sem prévia nova.
+                        Log.Info("Leitura da arquitetura para Estudos Preliminares cancelada pelo usuário.");
                     }
                     catch (Exception ex)
                     {
                         Log.Erro("Não foi possível ler a arquitetura para Estudos Preliminares.", ex);
-                        Dialogos.Aviso(ex.Message + " O estudo anterior foi preservado; confira os vínculos e tente novamente.");
+                        Dialogos.Aviso(ex.Message + " O estudo anterior foi preservado; confira as origens de arquitetura escolhidas e tente novamente.");
                     }
                 }
             }
+            catch (Exception ex) when (ColetorEstudosPreliminares.Cancelamento(ex)) { return Result.Cancelled; }
             catch (Exception ex)
             {
+                // Só o aviso próprio: com Result.Failed o Revit mostraria também o texto de message, num segundo aviso.
                 Log.Erro("Erro nos Estudos Preliminares hidrossanitários.", ex);
-                message = ex.Message;
                 Dialogos.Erro(Dialogos.TituloPadrao, "Não foi possível abrir os Estudos Preliminares: " + ex.Message);
                 return Result.Failed;
             }
@@ -61,11 +62,10 @@ namespace TrichesMEP.Hidro.Comandos
 
         private static void Mostrar(IntPtr dono, ServicoEstudosPreliminares servico, RepositorioPreferencias configuracao)
         {
-            bool escuro = configuracao.LerTemaEscuro();
             bool exportando = false;
             JanelaWeb janela = null;
             var roteador = new RoteadorMensagens();
-            foreach (string nome in new[] { "salvar", "abrir", "coletar", "fechar" })
+            foreach (string nome in ServicoEstudosPreliminares.Comandos)
                 roteador.Registrar(nome, pedido => exportando
                     ? ResultadoOperacao.Falha("Aguarde a conclusão da exportação.")
                     : servico.Executar(pedido, EscolherSalvar, EscolherAbrir));
@@ -83,11 +83,15 @@ namespace TrichesMEP.Hidro.Comandos
                 try { return await Exportar(servico, pedido, janela); }
                 finally { exportando = false; }
             });
+            JObject carga = servico.Carregar();
+            // A JanelaWeb (barra de título) e a página leem o tema da carga inicial, em dados.preferencias.
+            carga["dados"]["preferencias"] = new JObject { [RepositorioPreferencias.ChaveDoTemaEscuro] = configuracao.LerTemaEscuro() };
+            // 1280 × 860 DIP é o tamanho pedido para a janela e 780 × 520 o mínimo (docs/INTERFACE-ESTUDOS.md).
             // Reduz o tamanho já limitado à tela, inclusive com escala de exibição alta.
             var area = System.Windows.SystemParameters.WorkArea;
             double largura = Math.Min(1280, area.Width) * 0.85;
             double altura = Math.Min(860, area.Height) * 0.85;
-            janela = new JanelaWeb("TrichesMEP Hidro — Estudos Preliminares", "estudos-preliminares/index.html", largura, altura, roteador, servico.Carregar(escuro))
+            janela = new JanelaWeb("TrichesMEP Hidro — Estudos Preliminares", "estudos-preliminares/index.html", largura, altura, roteador, carga)
             {
                 MinWidth = Math.Min(780, largura),
                 MinHeight = Math.Min(520, altura),
@@ -115,16 +119,18 @@ namespace TrichesMEP.Hidro.Comandos
 
         private static async Task<ResultadoOperacao> Exportar(ServicoEstudosPreliminares servico, JObject pedido, JanelaWeb janela)
         {
-            if (!(pedido["estudo"] is JObject estudo)) return ResultadoOperacao.Falha("Informe o estudo atual para emitir o memorial.");
-            string tipo = (string)pedido["memorial"] ?? "integrado";
-            JObject payload = servico.PrepararMemorial(estudo, tipo);
-            string nome = (string)payload.SelectToken("estudo.identificacao.obra");
-            if (string.IsNullOrWhiteSpace(nome)) nome = (string)payload.SelectToken("estudo.nome");
-            if (string.IsNullOrWhiteSpace(nome)) nome = "Estudos Preliminares";
-            nome = string.Concat(nome.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
-            string destino = Dialogos.EscolherSalvar(nome + (tipo == "residuos" ? "_residuos.pdf" : "_estudos_preliminares.pdf"),
+            string memorial;
+            JObject payload;
+            // Estudo ou memorial inválidos voltam à página com a mensagem do serviço, como em salvar e coletar.
+            try
+            {
+                memorial = (string)pedido["memorial"];
+                payload = servico.PrepararMemorial(pedido["estudo"] as JObject, memorial);
+            }
+            catch (ArgumentException ex) { return ResultadoOperacao.Falha(ex.Message); }
+            string destino = Dialogos.EscolherSalvar(ServicoEstudosPreliminares.NomeDoPdf((JObject)payload["estudo"], memorial),
                 "Exportar memorial de Estudos Preliminares", ".pdf", "PDF (*.pdf)|*.pdf");
-            if (destino == null) return ResultadoOperacao.Sucesso("Exportação cancelada.", new JObject { ["cancelado"] = true });
+            if (destino == null) return ResultadoOperacao.Sucesso("Exportação cancelada.");
             await ArquivoExportado.GravarAsync(destino, File.Exists(destino), async temporario =>
             {
                 try
@@ -134,7 +140,7 @@ namespace TrichesMEP.Hidro.Comandos
                 }
                 finally { await janela.LimparImpressaoAsync(); }
             });
-            return ResultadoOperacao.Sucesso("Memorial exportado: " + destino, new JObject { ["caminho"] = destino });
+            return ResultadoOperacao.Sucesso("Memorial exportado: " + destino);
         }
     }
 }

@@ -1,59 +1,55 @@
-import { ocupacoes } from './catalogo.mjs';
+import { ocupacoes, CRITERIO_PERSONALIZADO } from './catalogo.mjs';
 import { formatarNumero } from '../comum/numeros.mjs';
+import { el } from './dom.mjs';
+import { semAcentos } from './rotulos.mjs';
 
-const normalizar = texto => String(texto ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-const criterios = ocupacoes.filter(regra => regra.id !== 'custom');
+// O critério personalizado não tem coeficientes para consultar: fica só no formulário das parcelas.
+const criterios = ocupacoes.filter(regra => regra.id !== CRITERIO_PERSONALIZADO);
 
-// Consulta o catálogo existente; só o botão de cada linha solicita uma nova parcela.
-export function renderizarCriterios(host, adicionarParcela) {
-  const criar = (tag, texto, classe) => {
-    const no = document.createElement(tag);
-    if (texto !== undefined) no.textContent = texto;
-    if (classe) no.className = classe;
-    return no;
-  };
-  const campo = criar('label', undefined, 'entrada');
-  const busca = criar('input');
+/** Tabela de consulta dos critérios da referência. Consultar ou filtrar não altera nada; só "Usar critério" chama `usar(regra)`. */
+export function renderizarCriterios(host, usar) {
+  const campo = el('label', undefined, 'entrada');
+  const busca = el('input');
   busca.type = 'search';
   busca.setAttribute('aria-label', 'Buscar critérios de consumo');
   busca.placeholder = 'Ocupação, fonte, unidade ou observação';
-  campo.append(criar('span', 'Buscar critérios'), busca);
-  const contagem = criar('p', undefined, 'ajuda');
+  campo.append(el('span', 'Buscar critérios'), busca);
+  const contagem = el('p', undefined, 'ajuda');
   contagem.setAttribute('role', 'status');
   contagem.setAttribute('aria-live', 'polite');
-  const rolagem = criar('div', undefined, 'tabela-rolagem criterios-consumo-tabela');
-  const tabela = criar('table');
+  const rolagem = el('div', undefined, 'tabela-rolagem');
+  const tabela = el('table');
   tabela.setAttribute('aria-label', 'Critérios de consumo cadastrados');
-  const cabecalho = criar('thead'), linhaCabecalho = criar('tr'), corpo = criar('tbody');
+  const cabecalho = el('thead'), linhaCabecalho = el('tr'), corpo = el('tbody');
   for (const titulo of ['Ocupação', 'Consumo', 'Unidade', 'Base populacional e observações', 'Fonte', 'Ação']) {
-    const th = criar('th', titulo);
+    const th = el('th', titulo);
     th.setAttribute('scope', 'col');
     linhaCabecalho.append(th);
   }
   cabecalho.append(linhaCabecalho);
   tabela.append(cabecalho, corpo);
   rolagem.append(tabela);
-  const vazio = criar('p', 'Nenhum critério encontrado. Tente outra ocupação, fonte ou unidade.', 'vazio');
+  const vazio = el('p', 'Nenhum critério encontrado. Tente outra ocupação, fonte ou unidade.', 'vazio');
   host.replaceChildren(campo, contagem, rolagem, vazio);
 
   function atualizar() {
-    const termo = normalizar(busca.value);
-    const visiveis = criterios.filter(regra => normalizar([
+    const termo = semAcentos(busca.value).trim();
+    const visiveis = criterios.filter(regra => semAcentos([
       regra.label, regra.fonte, regra.capUnit, regra.popLabel, regra.baseLabel, regra.popTermo, regra.nota,
     ].join(' ')).includes(termo));
     corpo.replaceChildren();
     for (const regra of visiveis) {
-      const linha = criar('tr');
+      const linha = el('tr');
       linha.setAttribute('data-criterio', regra.id);
-      const base = criar('td', `${formatarNumero(regra.perBed)} ${regra.popLabel}`);
-      if (regra.nota) base.append(criar('small', regra.nota));
-      const acao = criar('td'), botao = criar('button', 'Usar critério', 'botao');
+      const base = el('td', `${formatarNumero(regra.perBed)} ${regra.popLabel}`);
+      if (regra.nota) base.append(el('small', regra.nota));
+      const acao = el('td'), botao = el('button', 'Usar critério', 'botao');
       botao.type = 'button';
       botao.setAttribute('aria-label', `Usar critério: ${regra.label} · ${regra.fonte}`);
-      botao.addEventListener('click', () => adicionarParcela(regra.id));
+      botao.addEventListener('click', () => usar(regra));
       acao.append(botao);
-      linha.append(criar('td', regra.label), criar('td', formatarNumero(regra.perCap)),
-        criar('td', regra.capUnit), base, criar('td', regra.fonte), acao);
+      linha.append(el('td', regra.label), el('td', formatarNumero(regra.perCap)),
+        el('td', regra.capUnit), base, el('td', regra.fonte), acao);
       corpo.append(linha);
     }
     contagem.textContent = `${visiveis.length} de ${criterios.length} critérios cadastrados`;

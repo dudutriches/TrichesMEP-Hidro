@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gerarMemorial, escapar, renderizarResultado } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/memorial.mjs';
-import { novoEstudo } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/estado.mjs';
+import { gerarMemorial } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/impressao.mjs';
+import { renderizarResultado } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/resultado-tela.mjs';
+import { escapar } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/escrita.mjs';
+import { novoEstudo } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/documento.mjs';
 import { calcularEstudo } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/calculos.mjs';
 // As verificações históricas abaixo mantêm o cálculo anterior por parcelas.
 const estudoLegado = () => { const estudo = novoEstudo(); delete estudo.populacao.modo; return estudo; };
@@ -19,7 +21,7 @@ test('resíduos tem critérios, frequências e croqui de depósito', () => {
 });
 test('escape preserva aspas/apóstrofos e situação usa classe gerada localmente', () => {
   assert.equal(escapar('&<>"\''),'&amp;&lt;&gt;&quot;&#39;');
-  const html=renderizarResultado({completo:true,residuos:{}});
+  const html=renderizarResultado({completo:true,residuos:{ok:true}},'residuos');
   assert.ok(html.includes('class="situacao ok"'));
   assert.ok(!html.includes('${'));
 });
@@ -36,7 +38,7 @@ test('resumo e memorial incluem população dos complementos no total de água',
   assert.equal(resultado.consumo.pessoasAgua, 52);
   assert.equal(resultado.consumo.estimadoLdia, 8900);
   const total = /<span>População de água<\/span><strong>52 <small>pessoas<\/small>/;
-  assert.match(renderizarResultado(resultado), total);
+  assert.match(renderizarResultado(resultado, 'agua'), total);
   const memorial = gerarMemorial({ estudo, memorial: 'integrado' }).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   assert.match(memorial, /População de água\s+52\s+pessoas/);
 });
@@ -359,13 +361,13 @@ test('resultado por aba separa blocos e pendências, mantendo aviso do estudo in
   const resultado = { completo: false, populacao: { ok: true, parcelas: [] }, consumo: { ok: true },
     reservatorios: { ok: true }, residuos: { ok: false },
     pendencias: [{ campo: 'residuos.testadaM', mensagem: 'PENDENCIA_RESIDUOS' }] };
-  const agua = renderizarResultado(resultado, { somenteAgua: true });
+  const agua = renderizarResultado(resultado, 'agua');
   assert.match(agua, /População de água/); assert.match(agua, /Reservatórios/);
   assert.ok(!agua.includes('População de resíduos')); assert.ok(!agua.includes('Depósito'));
   assert.ok(!agua.includes('PENDENCIA_RESIDUOS')); assert.match(agua, /integrado.*PRELIMINAR/);
   resultado.residuos.ok = true; resultado.consumo.ok = false;
   resultado.pendencias = [{ campo: 'consumo.adotadoLdia', mensagem: 'PENDENCIA_AGUA' }];
-  const residuos = renderizarResultado(resultado, { somenteResiduos: true });
+  const residuos = renderizarResultado(resultado, 'residuos');
   assert.match(residuos, /População de resíduos/); assert.match(residuos, /Depósito/);
   assert.ok(!residuos.includes('População de água')); assert.ok(!residuos.includes('Reservatórios'));
   assert.ok(!residuos.includes('PENDENCIA_AGUA')); assert.match(residuos, /integrado.*PRELIMINAR/);
@@ -375,8 +377,8 @@ test('pendências comuns de coleta continuam visíveis e bloqueiam as duas abas'
   const resultado = { completo: false, populacao: { ok: true }, consumo: { ok: true },
     reservatorios: { ok: true }, residuos: { ok: true },
     pendencias: [{ campo: 'coleta.exigeRecoleta', mensagem: 'ARQUITETURA_DESATUALIZADA' }] };
-  for (const opcoes of [{ somenteAgua: true }, { somenteResiduos: true }]) {
-    const html = renderizarResultado(resultado, opcoes);
+  for (const qual of ['agua', 'residuos']) {
+    const html = renderizarResultado(resultado, qual);
     assert.match(html, /ARQUITETURA_DESATUALIZADA/);
     assert.ok(!html.includes('class="situacao ok"'));
   }

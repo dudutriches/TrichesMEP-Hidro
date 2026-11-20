@@ -7,7 +7,7 @@ import { ocupacoes } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/ca
 function montar() {
   const doc = instalarDomFalso(), host = doc.createElement('div'), usados = [];
   doc.body.append(host);
-  renderizarCriterios(host, id => usados.push(id));
+  renderizarCriterios(host, regra => usados.push(regra.id));
   const busca = encontrarTodos(host, no => no.tagName === 'INPUT')[0];
   return { host, usados, filtrar(termo) { busca.value = termo; disparar(busca, 'input'); },
     linhas() { return encontrarTodos(host, no => no.hasAttribute('data-criterio')); } };
@@ -32,7 +32,7 @@ test('busca normaliza acentos e pesquisa fonte, unidade e observação sem adota
   assert.deepEqual(tela.usados, []);
 });
 
-test('somente o clique explícito informa o identificador do critério e conserva o catálogo', () => {
+test('somente o clique explícito informa o critério e conserva o catálogo', () => {
   const antes = JSON.stringify(ocupacoes), tela = montar();
   tela.filtrar('Residência coletiva');
   assert.deepEqual(tela.usados, []);

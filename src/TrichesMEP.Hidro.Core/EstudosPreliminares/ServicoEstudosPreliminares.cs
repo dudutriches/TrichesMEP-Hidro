@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -6,106 +7,120 @@ using System.Text;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using TrichesMEP.Hidro.Core.Config;
+using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.Infra;
 
 namespace TrichesMEP.Hidro.Core.EstudosPreliminares
 {
-    /// <summary>Estado externo ao RVT. A página calcula; resultados recebidos não são evidência e não são persistidos.</summary>
+    /// <summary>
+    /// O que os Estudos Preliminares guardam entre uma janela e outra, fora do RVT: o estudo que a página mandou por
+    /// último, a prévia de uma leitura do modelo e se há alteração por gravar. Quem cria, completa e calcula o estudo
+    /// é a página (ui/estudos-preliminares/documento.mjs); aqui ele é conferido, gravado e devolvido. Resultados
+    /// recebidos não são evidência e não são persistidos.
+    /// </summary>
     public sealed class ServicoEstudosPreliminares
     {
+        // Identidade do arquivo e a referência de cálculo que esta versão aceita. A página declara os mesmos valores
+        // em documento.mjs e catalogo.mjs; tests/ui/estudos-documento.test.mjs confere que os dois lados coincidem.
         private const string Tipo = "TrichesMEP.EstudosPreliminares";
-        private const string Sha = "FA254900C768E06D7499E555F09B2BAA9099F22BF726DF0206A97B0BA5297BA1";
+        private const int Schema = 1;
+        private const string ArquivoDaReferencia = "recalque-potavel_49.html";
+        private const string Sha256DaReferencia = "FA254900C768E06D7499E555F09B2BAA9099F22BF726DF0206A97B0BA5297BA1";
+        private const string TabelasDaReferencia = "recalque-49";
         private const int LimiteBytes = 32 * 1024 * 1024;
-        private readonly JObject _contexto;
+        private const int MaximoDeOrigens = 100;
+
+        public const string MemorialIntegrado = "integrado";
+        public const string MemorialDeResiduos = "residuos";
+
+        /// <summary>Os comandos da página que <see cref="Executar"/> atende.</summary>
+        public static readonly IReadOnlyList<string> Comandos = new[] { "salvar", "abrir", "coletar", "fechar" };
+
+        private readonly JArray _fontes;
+        private readonly string _versao;
         private JObject _estudo;
         private JObject _previa;
+        private JArray _selecoesPedidas;
+        private JToken _aba;
         private bool _alteracoesPendentes;
-        public JObject Estudo => (JObject)_estudo.DeepClone();
-        public bool Fechar { get; private set; }
-        public JObject PedidoColeta { get; private set; }
 
-        public ServicoEstudosPreliminares(JObject contexto = null)
+        /// <summary>O estudo que a página mandou por último ou que foi aberto de arquivo; null enquanto não houver nenhum.</summary>
+        public JObject Estudo => (JObject)_estudo?.DeepClone();
+
+        /// <summary>A página pediu para fechar a janela (ou uma leitura, que só acontece com ela fechada).</summary>
+        public bool Fechar { get; private set; }
+
+        /// <param name="fontes">Origens de arquitetura do modelo aberto, como o coletor as descreve.</param>
+        /// <param name="versao">Texto da versão do plugin que a janela mostra.</param>
+        public ServicoEstudosPreliminares(JArray fontes = null, string versao = null)
         {
-            _contexto = (JObject)(contexto?.DeepClone() ?? new JObject());
-            _estudo = NovoEstudo();
+            _fontes = (JArray)(fontes?.DeepClone() ?? new JArray());
+            _versao = versao;
         }
 
-        public static JObject NovoEstudo() => JObject.Parse(@"{
-          'tipo':'TrichesMEP.EstudosPreliminares','schema':1,'nome':'',
-          'identificacao':{'obra':'','cliente':'','responsavel':'','registro':'','art':'','endereco':'','revisao':''},
-          'referencia':{'arquivo':'recalque-potavel_49.html','sha256':'FA254900C768E06D7499E555F09B2BAA9099F22BF726DF0206A97B0BA5297BA1','tabelasVersao':'recalque-49'},
-          'coleta':{'fontes':[],'coletadoUtc':null,'revalidada':false,'exigeRecoleta':false,'fontesDesatualizadas':[],'ocorrenciasDistintasConfirmadas':false,'leituraParcialConfirmada':false,'justificativaLeitura':'','pendencias':[],'avisos':[]},
-          'ambientes':[],'populacao':{'modo':'modelo','manual':{'pessoas':null,'perCap':null},'parcelas':[],'adotadaAgua':null,'adotadaResiduos':null},
-          'consumo':{'complementos':{'areasComunsM2':0,'lojasM2':0,'lojasDivisor':7.5,'zeladores':0,'lavanderiaMaquinas':0,'lavanderiaLmaquina':3000},'complementosModelo':{'areasComunsM2':0,'lojasM2':0},'adotadoLdia':null},
-          'reservatorios':{'dias':2,'inferiorPercentual':60,'rtiL':0,'configuracao':'dividido','adotados':{'inf':null,'sup':null,'unico':null}},
-          'residuos':{'populacao':null,'justificativaPopulacao':'','unidades':{'u1':0,'u2':0,'u3':0,'u4':0},'unidadesModelo':{'u1':0,'u2':0,'u3':0,'u4':0},'unidadesEditadas':false,'frequencias':{'seco':1,'rejeito':3,'organico':2},'vidroIndicador':4,'regiaoNorte':false,'coletaSeletivaVidro':true,
-            'comercial':{'ativo':false,'areaM2':0,'tipo':1,'frequencias':{'seco':1,'rejeito':6,'organico':2},'vidroL':0,'combinar':false},'testadaM':0,'alturaSacosM':1.2},
-          'resultado':null
-        }");
-
-        public JObject Carregar(bool escuro)
+        /// <summary>Carga de uma janela que vai abrir. Começa um ciclo novo: nesta janela ninguém pediu para fechar.</summary>
+        public JObject Carregar()
         {
             Fechar = false;
-            PedidoColeta = null;
             return new JObject
             {
                 ["tipo"] = "carregar", ["dados"] = new JObject
                 {
-                    ["estudo"] = Estudo, ["fontes"] = _contexto["fontes"]?.DeepClone() ?? new JArray(),
+                    // null: ainda não há estudo e a página começa um novo.
+                    ["estudo"] = Estudo ?? (JToken)JValue.CreateNull(), ["fontes"] = _fontes.DeepClone(),
                     ["alteracoesPendentes"] = _alteracoesPendentes,
                     ["previa"] = _previa?.DeepClone() ?? JValue.CreateNull(),
-                    ["preferencias"] = new JObject { ["IsDarkTheme"] = escuro },
-                    ["versao"] = _contexto["versao"]?.DeepClone() ?? "Estudos Preliminares",
-                    ["aba"] = _contexto["aba"]?.DeepClone() ?? "origem"
+                    ["versao"] = _versao ?? "",
+                    // A aba em que a página estava ao pedir a leitura volta como veio; só ela conhece as abas.
+                    ["aba"] = _aba?.DeepClone() ?? JValue.CreateNull()
                 }
             };
         }
 
+        /// <summary>
+        /// Atende um dos <see cref="Comandos"/>. Na resposta, "estudo" só vai quando há um documento novo para a página
+        /// mostrar (abrir); "alteracoesPendentes" vai quando a gravação ou a abertura aconteceu de fato.
+        /// </summary>
         public ResultadoOperacao Executar(JObject mensagem, Func<string, string> salvar, Func<string> abrir)
         {
             try
             {
-                if (mensagem == null) return ResultadoOperacao.Falha("Mensagem vazia.");
                 switch ((string)mensagem["cmd"])
                 {
                     case "salvar":
                         JObject candidato = ValidarDocumento(mensagem["estudo"]);
                         string destino = salvar?.Invoke("TrichesMEP-Estudos-Preliminares.json");
-                        if (string.IsNullOrWhiteSpace(destino)) return Cancelado("Gravação cancelada.");
+                        if (string.IsNullOrWhiteSpace(destino)) return ResultadoOperacao.Sucesso("Gravação cancelada.");
                         JsonArquivo.GravarAtomico(destino, candidato);
                         _estudo = candidato;
                         _alteracoesPendentes = false;
-                        return Sucesso("Estudo salvo: " + destino, destino);
+                        return ResultadoOperacao.Sucesso("Estudo salvo: " + destino, new JObject { ["alteracoesPendentes"] = false });
                     case "abrir":
                         string caminho = abrir?.Invoke();
-                        if (string.IsNullOrWhiteSpace(caminho)) return Cancelado("Abertura cancelada.");
+                        if (string.IsNullOrWhiteSpace(caminho)) return ResultadoOperacao.Sucesso("Abertura cancelada.");
                         if (new FileInfo(caminho).Length > LimiteBytes) return ResultadoOperacao.Falha("O estudo excede 32 MB.");
                         JObject lido = ValidarDocumento(JsonArquivo.Ler(caminho));
-                        lido["coleta"]["revalidada"] = false;
-                        lido["coleta"]["ocorrenciasDistintasConfirmadas"] = false;
-                        lido["coleta"]["exigeRecoleta"] = ((JArray)lido["ambientes"]).Count > 0 || ((JArray)lido["coleta"]["fontes"]).Count > 0;
-                        lido["coleta"]["fontesDesatualizadas"] = new JArray(((JArray)lido["coleta"]["fontes"]).OfType<JObject>()
-                            .Select(f => (string)f["id"]).Concat(((JArray)lido["ambientes"]).OfType<JObject>().Select(a => (string)a.SelectToken("origem.fonteId")))
-                            .Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal));
+                        ExigirRecoleta(lido);
                         _estudo = lido;
                         _alteracoesPendentes = false;
                         _previa = null;
-                        return Sucesso("Estudo aberto. Confira novamente a arquitetura e recalcule os resultados.", caminho);
+                        return ResultadoOperacao.Sucesso("Estudo aberto. Confira novamente a arquitetura e recalcule os resultados.",
+                            new JObject { ["estudo"] = Estudo, ["alteracoesPendentes"] = false });
                     case "coletar":
                         JObject atual = ValidarDocumento(mensagem["estudo"]);
                         JArray selecoes = ValidarSelecoes(mensagem["selecoes"]);
                         _estudo = atual;
                         _alteracoesPendentes = true;
                         _previa = null;
-                        _contexto["aba"] = mensagem["aba"]?.Type == JTokenType.String ? mensagem["aba"].DeepClone() : "origem";
-                        PedidoColeta = new JObject { ["selecoes"] = selecoes, ["aba"] = _contexto["aba"].DeepClone() };
+                        _aba = mensagem["aba"]?.DeepClone();
+                        _selecoesPedidas = selecoes;
                         Fechar = true;
                         return ResultadoOperacao.Sucesso("Leitura da arquitetura solicitada.");
                     case "fechar":
                         Fechar = true;
                         return ResultadoOperacao.Sucesso();
                     default:
-                        return ResultadoOperacao.Falha("Comando de Estudos Preliminares desconhecido.");
+                        throw new ArgumentException("Comando de Estudos Preliminares desconhecido.");
                 }
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is JsonException
@@ -115,6 +130,14 @@ namespace TrichesMEP.Hidro.Core.EstudosPreliminares
             }
         }
 
+        /// <summary>As seleções da leitura que a página pediu antes de fechar, ou null. Entrega uma vez só.</summary>
+        public JArray TomarPedidoDeColeta()
+        {
+            JArray pedido = _selecoesPedidas;
+            _selecoesPedidas = null;
+            return pedido;
+        }
+
         public void ReceberPrevia(JObject previa)
         {
             if (!(previa?["ambientes"] is JArray) || !(previa["fontes"] is JArray))
@@ -122,9 +145,10 @@ namespace TrichesMEP.Hidro.Core.EstudosPreliminares
             _previa = (JObject)previa.DeepClone();
         }
 
+        /// <summary>O pedido que a página recebe em window.prepararImpressaoRelatorio para montar o memorial.</summary>
         public JObject PrepararMemorial(JObject estudo, string memorial)
         {
-            if (memorial != "integrado" && memorial != "residuos") throw new ArgumentException("Tipo de memorial inválido.");
+            if (memorial != MemorialIntegrado && memorial != MemorialDeResiduos) throw new ArgumentException("Tipo de memorial inválido.");
             return new JObject
             {
                 ["estudo"] = ValidarDocumento(estudo), ["memorial"] = memorial,
@@ -132,18 +156,45 @@ namespace TrichesMEP.Hidro.Core.EstudosPreliminares
             };
         }
 
+        /// <summary>Nome sugerido para o PDF do memorial: a obra ou, sem ela, o nome do estudo, sem os caracteres que o Windows recusa.</summary>
+        public static string NomeDoPdf(JObject estudo, string memorial)
+        {
+            string nome = (string)estudo?.SelectToken("identificacao.obra");
+            if (string.IsNullOrWhiteSpace(nome)) nome = (string)estudo?["nome"];
+            if (string.IsNullOrWhiteSpace(nome)) nome = "Estudos Preliminares";
+            char[] proibidos = Path.GetInvalidFileNameChars();
+            return string.Concat(nome.Select(c => proibidos.Contains(c) ? '_' : c))
+                + (memorial == MemorialDeResiduos ? "_residuos.pdf" : "_estudos_preliminares.pdf");
+        }
+
+        // O modelo pode ter mudado desde a gravação: nenhuma origem guardada vale sem nova leitura. A página só tira
+        // de "fontesDesatualizadas" as origens que forem relidas (arquitetura.mjs, aplicarPrevia).
+        private static void ExigirRecoleta(JObject estudo)
+        {
+            var coleta = (JObject)estudo["coleta"];
+            var ambientes = (JArray)estudo["ambientes"];
+            var fontes = (JArray)coleta["fontes"];
+            coleta["revalidada"] = false;
+            coleta["ocorrenciasDistintasConfirmadas"] = false;
+            coleta["exigeRecoleta"] = ambientes.Count > 0 || fontes.Count > 0;
+            coleta["fontesDesatualizadas"] = new JArray(fontes.OfType<JObject>().Select(f => (string)f["id"])
+                .Concat(ambientes.OfType<JObject>().Select(a => (string)a.SelectToken("origem.fonteId")))
+                .Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal));
+        }
+
         private JArray ValidarSelecoes(JToken token)
         {
-            if (!(token is JArray lista) || lista.Count == 0 || lista.Count > 100)
+            if (!(token is JArray lista) || lista.Count == 0)
                 throw new ArgumentException("Escolha pelo menos uma origem de arquitetura.");
-            var ids = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
-            JArray fontes = _contexto["fontes"] as JArray ?? new JArray();
+            if (lista.Count > MaximoDeOrigens)
+                throw new ArgumentException("Escolha no máximo " + MaximoDeOrigens + " origens de arquitetura.");
+            var ids = new HashSet<string>(StringComparer.Ordinal);
             foreach (JToken item in lista)
             {
                 if (!(item is JObject selecao) || selecao["fonteId"]?.Type != JTokenType.String)
                     throw new ArgumentException("Seleção de origem inválida.");
                 string id = (string)selecao["fonteId"];
-                JObject fonte = fontes.OfType<JObject>().FirstOrDefault(f => (string)f["id"] == id);
+                JObject fonte = _fontes.OfType<JObject>().FirstOrDefault(f => (string)f["id"] == id);
                 if (string.IsNullOrWhiteSpace(id) || !ids.Add(id) || fonte == null || (bool?)fonte["carregado"] != true)
                     throw new ArgumentException("Escolha origens carregadas e disponíveis, sem repetição.");
                 foreach (string campo in new[] { "faseId", "opcaoId", "parametroUnidade" })
@@ -153,37 +204,33 @@ namespace TrichesMEP.Hidro.Core.EstudosPreliminares
             return (JArray)lista.DeepClone();
         }
 
+        // Confere o envelope do arquivo; o conteúdo de cada seção é assunto da página, que completa o que faltar.
         private static JObject ValidarDocumento(JToken token)
         {
-            if (!(token is JObject documento) || (string)documento["tipo"] != Tipo || documento["schema"]?.Type != JTokenType.Integer || (long)documento["schema"] != 1)
-                throw new ArgumentException("Use um estudo de Estudos Preliminares schema 1.");
+            if (!(token is JObject documento) || (string)documento["tipo"] != Tipo || documento["schema"]?.Type != JTokenType.Integer || (long)documento["schema"] != Schema)
+                throw new ArgumentException("Use um estudo de Estudos Preliminares schema " + Schema + ".");
             if (Encoding.UTF8.GetByteCount(documento.ToString(Formatting.None)) > LimiteBytes)
                 throw new ArgumentException("O estudo excede 32 MB.");
             var copia = (JObject)documento.DeepClone();
+            // "resultado" é reservada pelo formato e nunca é gravada: o que vier nela é descartado.
             copia["resultado"] = JValue.CreateNull();
             foreach (string campo in new[] { "identificacao", "referencia", "coleta", "populacao", "consumo", "reservatorios", "residuos" })
                 if (!(copia[campo] is JObject)) throw new ArgumentException("Objeto ausente ou inválido: " + campo);
             if (!(copia["ambientes"] is JArray ambientes) || !(copia["populacao"]["parcelas"] is JArray)
                 || !(copia["coleta"]["fontes"] is JArray) || !(copia["consumo"]["complementos"] is JObject))
                 throw new ArgumentException("Ambientes, parcelas, fontes ou complementos inválidos.");
-            if ((string)copia["referencia"]["arquivo"] != "recalque-potavel_49.html" || (string)copia["referencia"]["sha256"] != Sha
-                || (string)copia["referencia"]["tabelasVersao"] != "recalque-49")
+            if ((string)copia["referencia"]["arquivo"] != ArquivoDaReferencia || (string)copia["referencia"]["sha256"] != Sha256DaReferencia
+                || (string)copia["referencia"]["tabelasVersao"] != TabelasDaReferencia)
                 throw new ArgumentException("A referência de cálculo deste estudo não corresponde ao Recalque 49 suportado.");
-            var ids = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
+            var ids = new HashSet<string>(StringComparer.Ordinal);
             foreach (JToken row in ambientes)
                 if (!(row is JObject) || row["id"]?.Type != JTokenType.String || string.IsNullOrWhiteSpace((string)row["id"])
                     || !ids.Add((string)row["id"]) || !(row["origem"] is JObject) || !(row["lido"] is JObject) || !(row["adotado"] is JObject))
                     throw new ArgumentException("Há ambiente inválido ou com identidade repetida.");
             foreach (JValue valor in copia.DescendantsAndSelf().OfType<JValue>().Where(v => v.Type == JTokenType.Float || v.Type == JTokenType.Integer))
-            {
-                double numero = Convert.ToDouble(valor.Value, CultureInfo.InvariantCulture);
-                if (double.IsNaN(numero) || double.IsInfinity(numero)) throw new ArgumentException("Há um valor numérico não finito no estudo.");
-            }
+                if (!Medida.Finito(Convert.ToDouble(valor.Value, CultureInfo.InvariantCulture)))
+                    throw new ArgumentException("Há um valor numérico não finito no estudo.");
             return copia;
         }
-
-        private ResultadoOperacao Sucesso(string mensagem, string caminho = null) => ResultadoOperacao.Sucesso(mensagem,
-            new JObject { ["estudo"] = Estudo, ["caminho"] = caminho, ["alteracoesPendentes"] = _alteracoesPendentes });
-        private static ResultadoOperacao Cancelado(string mensagem) => ResultadoOperacao.Sucesso(mensagem, new JObject { ["cancelado"] = true });
     }
 }

@@ -10,7 +10,7 @@ Refinamento solicitado a partir do aplicativo local Recalque, referência `recal
 - Navegação lateral com seção atual; abaixo de 850 px, navegação horizontal. Identificação retrátil, recolhida inicialmente; o atalho de navegação a expande sem apagar os campos.
 - Azul para água e verde para resíduos. Temas escuro e claro; foco de teclado visível.
 - Imagem de reservatório e documento de 72 px no cabeçalho (56 px em áreas menores que 520 px).
-- Janela solicitada de 1280 × 860 DIP, limitada à área de trabalho, redimensionável até 780 × 520 DIP.
+- Janela solicitada de 1280 × 860 DIP: o comando limita à área de trabalho e abre com 85% desse tamanho; redimensionável até 780 × 520 DIP (ou o tamanho de abertura, se menor).
 
 O espaço nativo de `LargeImage` do Revit permanece em 32 px. O preparo remove margens transparentes mantendo a proporção: Estudos passa de 25 × 21 para 30 × 27 px visíveis, Diagnóstico de 27 × 28 para 29 × 30 e Traçar Ramal de 24 × 26 para 29 × 30. Originais preservados. A imagem da janela é copiada para dentro de `ui`, raiz publicada pelo WebView2.
 

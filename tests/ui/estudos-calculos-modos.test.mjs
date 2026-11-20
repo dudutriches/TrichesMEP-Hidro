@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as motor from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/calculos.mjs';
+import { escreverMemoria } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/memoria.mjs';
 
 const ambiente = (id, fonteId, adotado) => ({ id, origem: { fonteId }, lido: { nome: id },
   adotado: { incluir: true, revisado: true, ...adotado }, pendencias: [] });
@@ -18,7 +19,7 @@ const estudo = () => ({
   reservatorios: { dias: 2 },
   residuos: { populacao: null, unidades: { u1: 1, u2: 1 }, unidadesModelo: { u1: 1, u2: 1 }, unidadesEditadas: false, testadaM: 12 },
 });
-const populacao = e => { assert.equal(typeof motor.calcularPopulacaoEstudo, 'function'); return motor.calcularPopulacaoEstudo(e); };
+const populacao = motor.calcularPopulacaoEstudo;
 
 test('manual substitui toda população de água e mantém apenas complementos explícitos', () => {
   const e = estudo(); e.populacao.modo = 'manual'; const antes = structuredClone(e);
@@ -26,8 +27,9 @@ test('manual substitui toda população de água e mantém apenas complementos e
   assert.equal(r.populacao.pessoasAgua, 80);
   assert.equal(r.populacao.consumoLdia, 12000);
   assert.equal(r.populacao.parcelas.length, 1);
-  assert.match(r.populacao.parcelas[0].memoria, /80 pessoas × 150 L\/pessoa·dia = 12000 L\/dia/);
-  assert.doesNotMatch(r.populacao.parcelas[0].memoria, /dormitório/i);
+  const memoria = escreverMemoria(r.populacao.parcelas[0].memoria);
+  assert.match(memoria, /80 pessoas × 150 L\/pessoa·dia = 12000 L\/dia/);
+  assert.doesNotMatch(memoria, /dormitório/i);
   assert.equal(r.consumo.estimadoLdia, 12055);
   assert.equal(r.consumo.pessoasAgua, 82);
   assert.equal(r.residuos.populacao, 2);
@@ -95,8 +97,8 @@ test('resíduos do modelo acompanham a origem sem somar a mesma unidade de arqui
   const e = estudo(); const antes = structuredClone(e);
   const r = motor.calcularEstudo(e).residuos;
   assert.equal(r.populacao, 2);
-  assert.deepEqual(r.entradaEfetiva.unidades, { u1: 1, u2: 0, u3: 0, u4: 0 });
-  r.entradaEfetiva.unidades.u1 = 999;
+  assert.deepEqual(r.unidades, { u1: 1, u2: 0, u3: 0, u4: 0 });
+  r.unidades.u1 = 999;
   assert.deepEqual(e, antes); // O memorial recebe um snapshot independente das entradas guardadas.
   e.coleta.fonteSelecionadaId = 'host'; assert.equal(motor.calcularEstudo(e).residuos.populacao, 3);
   e.coleta.fonteSelecionadaId = 'v1'; assert.deepEqual(e, antes);

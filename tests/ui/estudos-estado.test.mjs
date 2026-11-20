@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { novoEstudo, aplicarPrevia, consolidarAmbientes } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/estado.mjs';
+import { novoEstudo } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/documento.mjs';
+import { aplicarPrevia, consolidarAmbientes } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/arquitetura.mjs';
+import { calcularPopulacao } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/calculos.mjs';
 
 const ambiente = (id, fonteId, unidade = '101', dormitorios = 1) => ({
   id, origem: { projetoId: 'projeto', fonteId, elementoUniqueId: id },
@@ -194,7 +196,7 @@ test('origem manual da contagem permanece quando o modelo passa pelo mesmo valor
   assert.equal(a.residuos.unidadesEditadas, true);
 });
 
-test('consolidação conserva coeficientes personalizados e separa grupos com coeficientes diferentes', async () => {
+test('consolidação conserva coeficientes personalizados e separa grupos com coeficientes diferentes', () => {
   const a = novoEstudo();
   const r1 = ambiente('a', 'v1', '101', 2), r2 = ambiente('b', 'v1', '102', 1);
   Object.assign(r1.adotado, { criterio: 'custom', perBed: 3, perCap: 180 });
@@ -202,7 +204,6 @@ test('consolidação conserva coeficientes personalizados e separa grupos com co
   a.ambientes = [r1, r2];
   const b = consolidarAmbientes(a);
   assert.equal(b.populacao.parcelas.length, 2);
-  const { calcularPopulacao } = await import('../../src/TrichesMEP.Hidro/ui/estudos-preliminares/calculos.mjs');
   const p = calcularPopulacao(b.populacao.parcelas);
   assert.equal(p.pessoasAgua, 8);
   assert.equal(p.consumoLdia, 1580);

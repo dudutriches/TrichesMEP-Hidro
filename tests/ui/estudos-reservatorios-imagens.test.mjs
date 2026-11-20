@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { criarFiguraTanque, imagensTanques } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/reservatorios-imagens.mjs';
+import { criarFiguraTanque } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/reservatorios-imagens.mjs';
+import { imagensTanques } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/reservatorios-assets/mapa.mjs';
 import { instalarDomFalso, encontrar, porTag, disparar } from './dom-falso.mjs';
 
 instalarDomFalso();

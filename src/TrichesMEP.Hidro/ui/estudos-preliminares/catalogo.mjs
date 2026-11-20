@@ -138,14 +138,30 @@ const RZ_TAB2=[
 
 
 export const ocupacoes = Object.freeze(Object.entries(TIPO_EDIF).map(([id, valor]) => Object.freeze({id, ...valor})));
+/** Critério cujos coeficientes são informados pelo responsável. */
+export const CRITERIO_PERSONALIZADO = 'custom';
+/** Critério de quem classifica um dormitório, ou cria uma parcela, sem escolher outro. */
+export const CRITERIO_RESIDENCIAL = 'multifam';
 export const catalogoTanques = Object.freeze(Object.fromEntries(Object.entries(TANKS).map(([marca, valores]) => [marca, Object.freeze(valores)])));
+/** Marca de quem adota um tanque fora do catálogo: o volume é digitado e não é conferido. */
+export const MARCA_PERSONALIZADA = 'Personalizado';
 export const dimensoesTanques = Object.freeze({
  'Fortlev': FORTLEV_DIM, 'Acqualimp': ACQUA_DIM, 'Bakof Tec': BAKOF_DIM,
  'Fortlev · Tanque Slim': SLIM_DIM, 'Fortlev · Cisterna': CIST_FTL_DIM,
  'Fortlev · Cisterna Estrutural': CIST_FTL_EST_DIM, 'Acqualimp · Cisterna': CIST_ACQ_DIM,
  'Bakof Tec · Cisterna vertical': CIST_BKF_V_DIM, 'Bakof Tec · Cisterna horizontal': CIST_BKF_H_DIM,
 });
+// O id de cada tipo é a posição na tabela e fica gravado nos estudos (`residuos.comercial.tipo`): não reordenar.
 export const tiposComerciais = Object.freeze(RZ_TAB2.map((v,id) => Object.freeze({id,label:v.t,classe:v.cl,n:v.n,K1:v.K1,K2:v.K2,K3:v.K3,special:!!v.special})));
-export const indicadoresResiduos = Object.freeze({ seco:{1:13,2:6.5,3:4.3,6:2.2}, rejeito:{2:8.7,3:5.8,6:2.9}, organico:{2:1.9}, vidro:{4:4,2:2} });
+// Litros por pessoa conforme as coletas por semana de cada fração; as chaves são as frequências admitidas.
+export const indicadoresResiduos = Object.freeze({ seco:{1:13,2:6.5,3:4.3,6:2.2}, rejeito:{2:8.7,3:5.8,6:2.9}, organico:{2:1.9} });
+// O vidro não depende de frequência: o responsável adota um dos dois indicadores, em L/pessoa.
+export const indicadoresVidro = Object.freeze([4, 2]);
 export const fatoresComerciais = Object.freeze({1:6,2:3,3:2,6:1});
 export const contentores = Object.freeze({120:{larguraCm:48,profundidadeCm:55,alturaCm:93},240:{larguraCm:58,profundidadeCm:76,alturaCm:110},660:{larguraCm:127,profundidadeCm:77,alturaCm:119},1000:{larguraCm:140,profundidadeCm:106,alturaCm:127}});
+/** Uma unidade residencial conta uma pessoa a mais que os seus dormitórios. */
+export const pessoasPorUnidade = dormitorios => dormitorios + 1;
+// Depósito de resíduos: acima de `volumeComRecuoL` de dimensionamento pede recuo para o caminhão; o arranjo não passa
+// de `profundidadeMaximaCm` e guarda as folgas entre contentores e entre fileiras.
+export const criteriosDoDeposito = Object.freeze({ volumeComRecuoL: 2400, profundidadeMaximaCm: 500, manobraMinimaCm: 75,
+  larguraMinimaCm: 180, folgaLateralCm: 10, folgaEntreFileirasCm: 15 });
