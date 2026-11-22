@@ -139,7 +139,8 @@ try {
     $faixa = Get-Content -LiteralPath (Join-Path $buildVersao 'faixa.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $ids = @($faixa.botoes.id) -join '|'
     if ($faixa.aba -cne 'TrichesMEP Hidro' -or
-        $ids -cnotin @('EstudosPreliminares|DiagnosticoRede', 'EstudosPreliminares|DiagnosticoRede|TracarRamal')) {
+        $ids -cnotin @('EstudosPreliminares|DiagnosticoRede', 'EstudosPreliminares|DiagnosticoRede|TracarRamal',
+            'EstudosPreliminares|DiagnosticoRede|TracarRamal|OneClickModelling')) {
         Falhar 'faixa.json deve conter apenas os comandos hidrossanitarios previstos'
     }
     $icones = @(foreach ($botao in $faixa.botoes) {

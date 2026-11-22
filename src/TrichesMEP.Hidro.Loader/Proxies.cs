@@ -30,4 +30,13 @@ namespace TrichesMEP.Hidro.Loader
             return Encaminhador.Executar(App.Comando("TracarRamal"), commandData, ref message, elements);
         }
     }
+
+    [Transaction(TransactionMode.ReadOnly)]
+    public sealed class Cmd_OneClickModelling : IExternalCommand
+    {
+        public Result Execute(ExternalCommandData commandData, ref string message, ElementSet elements)
+        {
+            return Encaminhador.Executar(App.Comando("OneClickModelling"), commandData, ref message, elements);
+        }
+    }
 }
