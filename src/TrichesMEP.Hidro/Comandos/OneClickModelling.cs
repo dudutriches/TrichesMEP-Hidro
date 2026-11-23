@@ -41,6 +41,7 @@ namespace TrichesMEP.Hidro.Comandos
             UIDocument ui = app.ActiveUIDocument;
             if (ui == null || ui.Document.IsFamilyDocument)
                 throw new ArgumentException("Abra um projeto para selecionar as peças.");
+            SessaoImplantacao.Atual?.Dispose();
 
             var ids = ui.Selection.GetElementIds();
             if (ids.Count < 2)
@@ -51,9 +52,10 @@ namespace TrichesMEP.Hidro.Comandos
                     "Selecione duas ou mais peças hidrossanitárias e clique em Concluir.", iniciais)
                     .Select(r => r.ElementId).ToList();
             }
-            var pecas = ColetorPecasSanitarias.LerComUso(ui.Document, ids,
-                (nome, opcoes) => JanelaUsoPeca.Escolher(app.MainWindowHandle, nome, opcoes));
-            JanelaOneClickModelling.Mostrar(app, pecas, DestinosVentilacao.NoModelo(ui.Document, pecas));
+            var selecao = ColetorPecasSanitarias.LerSelecaoComBocas(ui.Document, ids,
+                (nome, opcoes) => JanelaUsoPeca.Escolher(app.MainWindowHandle, nome, opcoes),
+                (nome, bocas) => JanelaUsoPeca.EscolherBoca(app.MainWindowHandle, nome, bocas));
+            SessaoImplantacao.Iniciar(app, DestinosVentilacao.NoModelo(ui.Document, selecao.Descargas, selecao.Contexto));
             return Result.Succeeded;
         }
 

@@ -4,7 +4,7 @@ Plugin independente para projeto hidrossanitário no **Revit 2023**, extraído d
 
 ## Funcionalidades
 
-- **One Click Modelling** compara prévias de interligação de duas ou mais peças do mesmo pavimento em planta e isométrica. A tabela de trechos informa DN, UHC, inclinação e cotas. [Uso e critérios de projeto](docs/ONE-CLICK-MODELLING.md)
+- **One Click Modelling** mostra na vista do Revit as posições propostas para as peças e os respectivos ramais de esgoto e ventilação. Pressione **Espaço** para percorrer as opções, abra **Detalhes** para conferir trechos e pendências e use **Esc** para encerrar. [Uso e critérios de projeto](docs/ONE-CLICK-MODELLING.md)
 - **Estudos Preliminares:** população, consumo diário, reservatórios e resíduos; leitura revisável dos ambientes do próprio projeto e da arquitetura vinculada RVT/IFC; arquivos externos JSON e memoriais em PDF. Mantém capa e logo Triches, sem quadro de ambientes.
 - **Diagnóstico de redes:** leitura da rede conectada aos tubos selecionados, premissas revisáveis e relatório. Não altera o modelo.
 - **Traçar Ramal:** traçado interativo, com prévia no cursor, alternativas a 45°, destino ajustável e continuação pela última ponta. DN herdado, declividade informada e confirmação antes da criação. Consulte [uso e limites](docs/TRACADO-INTERATIVO.md).

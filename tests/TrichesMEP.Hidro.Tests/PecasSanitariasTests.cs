@@ -8,6 +8,49 @@ namespace TrichesMEP.Hidro.Tests
     public sealed class PecasSanitariasTests
     {
         [Theory]
+        [InlineData(0, 0, false, false, true)] // Aminox 100 cm, saída física livre sem classe na instância.
+        [InlineData(0, 0, true, false, false)]
+        [InlineData(0, 0, false, true, false)]
+        [InlineData(28, 0, false, false, true)]
+        [InlineData(28, 28, false, false, true)]
+        [InlineData(16, 16, false, false, true)]
+        [InlineData(16, 16, false, true, false)]
+        [InlineData(0, 20, false, false, false)]
+        [InlineData(19, 0, false, false, false)]
+        [InlineData(28, 18, false, false, false)]
+        [InlineData(17, 17, false, false, false)]
+        [InlineData(29, 29, false, false, false)]
+        public void OfertaBocasDeCatalogoSomenteQuandoClassesESentidoPermitem(int atribuida, int efetiva,
+            bool temRede, bool entrada, bool esperado)
+        {
+            var coletor = Repositorio.Produto("TrichesMEP.Hidro")
+                .GetType("TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria.ColetorPecasSanitarias", true);
+            var metodo = coletor.GetMethod("ClasseDeBocaElegivel", BindingFlags.NonPublic | BindingFlags.Static);
+            var classe = metodo.GetParameters()[0].ParameterType;
+            var parametros = new object[] { Enum.ToObject(classe, atribuida), Enum.ToObject(classe, efetiva), temRede, entrada };
+            Assert.Equal(esperado, (bool)metodo.Invoke(null, parametros));
+        }
+
+        [Theory]
+        [InlineData("Ralo Linear Central 85mm - Aminox", true)]
+        [InlineData("BrittoBIM / Ralo linear com grelha inox", true)]
+        [InlineData("Linear Shower Drain", true)]
+        [InlineData("Ralo seco", false)]
+        [InlineData("Grelha para Ralo Linear BrittoBIM", false)]
+        [InlineData("Acabamento ralo linear", false)]
+        [InlineData("Adaptador de saída para ralo linear", false)]
+        [InlineData("Ralo linear pluvial", false)]
+        [InlineData("Roof - Linear Drain", false)]
+        [InlineData("Ralo linear de água de chuva", false)]
+        public void AutorizaEscolhaDeBocaSomenteParaRaloLinearDeCatalogo(string nome, bool esperado)
+        {
+            var coletor = Repositorio.Produto("TrichesMEP.Hidro")
+                .GetType("TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria.ColetorPecasSanitarias", true);
+            var metodo = coletor.GetMethod("RaloLinearNomeado", BindingFlags.NonPublic | BindingFlags.Static);
+            Assert.Equal(esperado, (bool)metodo.Invoke(null, new object[] { nome }));
+        }
+
+        [Theory]
         [InlineData("UnMEP_PH_AF-ESG_Bacia Sanitária com Caixa Acoplada / UnMEP", "Bacia")]
         [InlineData("UnMEP_ACE_ESG_Caixa Sifonada 150 x 150 x 50 / UnMEP - Grelha Circular", "CaixaSifonada")]
         [InlineData("UnMEP_PH_ESG_Peça Genérica de Parede / UnMEP - Lavatório de Uso Coletivo", "Lavatorio")]
@@ -16,6 +59,7 @@ namespace TrichesMEP.Hidro.Tests
         [InlineData("Lavatório / Pia de cozinha", "Desconhecido")]
         [InlineData("Adaptador para bacia sanitária", "Desconhecido")]
         [InlineData("Ralo linear", "Desconhecido")]
+        [InlineData("Linear shower drain", "Desconhecido")]
         [InlineData("PLUV_Ralo Seco", "Desconhecido")]
         [InlineData("Ralo linear sifonado", "RaloSifonado")]
         [InlineData("USO_ESG_ConectorGeral_Parede / Bacia sanitária (UHC 6)", "Bacia")]
@@ -41,6 +85,7 @@ namespace TrichesMEP.Hidro.Tests
         [Theory]
         [InlineData("Pia / Cuba", true, "Lavatorio,PiaCozinha")]
         [InlineData("Ralo linear Aminox", false, "RaloSeco,RaloSifonado")]
+        [InlineData("Linear shower drain", true, "RaloSeco,RaloSifonado")]
         [InlineData("UnMEP_PH_AF-ESG_Mictório com Sifão Integrado", true, "MictorioValvula,MictorioCaixa,MictorioAutomatico")]
         [InlineData("Torneira para pia", true, "")]
         [InlineData("Conexão da pia", true, "")]

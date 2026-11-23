@@ -294,32 +294,31 @@ internal static class Ensaio
 
     private static object ExercitarComando(UIApplication app, string root, Pipe coluna)
     {
-        object evidencia = null;
-        Exception falha = null;
         int? id = coluna == null ? (int?)null : coluna.Id.IntegerValue;
         var eixo = coluna == null ? null : ((LocationCurve)coluna.Location).Curve;
         Ponto? pe = eixo == null ? (Ponto?)null : new Ponto(eixo.GetEndPoint(0).X * 304.8, eixo.GetEndPoint(0).Y * 304.8, eixo.GetEndPoint(0).Z * 304.8);
         double topo = eixo == null ? 0 : eixo.GetEndPoint(1).Z * 304.8;
-        var relogio = new DispatcherTimer(DispatcherPriority.ApplicationIdle) { Interval = TimeSpan.FromMilliseconds(200) };
-        relogio.Tick += delegate
-        {
-            var janela = PresentationSource.CurrentSources.OfType<HwndSource>().Select(s => s.RootVisual as Window)
-                .FirstOrDefault(w => w != null && w.IsVisible && w.Title == "One Click Modelling");
-            if (janela == null) return;
-            relogio.Stop();
-            try { evidencia = ConferirJanela(janela, root, id, pe, topo); }
-            catch (Exception ex) { falha = ex; }
-            finally { janela.Close(); }
-        };
-        relogio.Start();
+        var produto = typeof(OneClickModelling).Assembly;
+        var tipo = produto.GetType("TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria.SessaoImplantacao", true);
+        const BindingFlags estatico = BindingFlags.Static | BindingFlags.NonPublic;
+        const BindingFlags instancia = BindingFlags.Instance | BindingFlags.NonPublic;
+        Exigir(OneClickModelling.Executar(app) == Result.Succeeded, "O comando não iniciou a prévia.");
+        var sessao = (IDisposable)tipo.GetProperty("Atual", estatico).GetValue(null, null);
+        Exigir(sessao != null, "A sessão gráfica não está ativa.");
         try
         {
-            var resultado = OneClickModelling.Executar(app);
-            if (falha != null) throw new InvalidOperationException("Falha ao conferir a janela modal.", falha);
-            Exigir(resultado == Result.Succeeded && evidencia != null, "A prévia não concluiu pelo comando do produto.");
-            return evidencia;
+            var opcoes = (IReadOnlyList<ImplantacaoSanitaria>)tipo.GetProperty("Opcoes", instancia).GetValue(sessao, null);
+            var originais = opcoes.Where(op => op.Existente).ToList();
+            Exigir(originais.Count >= 2, "O comando não ofereceu os dois ramais da implantação original.");
+            // Exercita o mesmo componente WPF usado em Detalhes, comparando os dois ramais na mesma bancada.
+            var criar = produto.GetType("TrichesMEP.Hidro.Janelas.JanelaOneClickModelling", true).GetMethod("Criar", estatico);
+            var janela = (Window)criar.Invoke(null, new object[] { originais[0].Pecas, originais.Select(o => o.Rede).ToArray() });
+            new WindowInteropHelper(janela).Owner = app.MainWindowHandle;
+            janela.Show();
+            try { return ConferirJanela(janela, root, id, pe, topo); }
+            finally { janela.Close(); }
         }
-        finally { relogio.Stop(); }
+        finally { sessao.Dispose(); }
     }
 
     private static object ConferirJanela(Window janela, string root, int? coluna, Ponto? pe, double topo)

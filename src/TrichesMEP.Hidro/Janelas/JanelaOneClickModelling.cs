@@ -25,6 +25,18 @@ namespace TrichesMEP.Hidro.Janelas
         }
 
         internal static Window Criar(IReadOnlyList<PecaSanitaria> pecas, IReadOnlyList<AlternativaSanitaria> alternativas)
+            => Montar(pecas, alternativas, Array.Empty<string>());
+
+        internal static void MostrarImplantacao(UIApplication app, ImplantacaoSanitaria proposta)
+        {
+            var janela = Montar(proposta.Pecas, new[] { proposta.Rede }, proposta.Pendencias);
+            janela.Title = proposta.Nome + " · One Click Modelling";
+            new WindowInteropHelper(janela).Owner = app.MainWindowHandle;
+            janela.ShowDialog();
+        }
+
+        private static Window Montar(IReadOnlyList<PecaSanitaria> pecas, IReadOnlyList<AlternativaSanitaria> alternativas,
+            IReadOnlyList<string> pendenciasImplantacao)
         {
             var layout = new DockPanel { Margin = new Thickness(16) };
             var janela = new Window
@@ -85,12 +97,13 @@ namespace TrichesMEP.Hidro.Janelas
                     Comprimento = F(Comprimento(t), "0.00"), Inicial = F(t.InicioMm.Z / 1000, "0.000"),
                     Final = F(t.FimMm.Z / 1000, "0.000")
                 }).ToArray();
-                abaVerificacoes.Header = "Pendências (" + alternativa.Pendencias.Count + ")";
+                var pendencias = alternativa.Pendencias.Concat(pendenciasImplantacao).Distinct().ToList();
+                abaVerificacoes.Header = "Pendências (" + pendencias.Count + ")";
                 verificacoes.Children.Clear();
-                foreach (var mensagem in alternativa.Pendencias)
+                foreach (var mensagem in pendencias)
                     verificacoes.Children.Add(Texto("•  " + mensagem));
                 resumo.Text = string.Format(Pt, "{0} peças   ·   {1} m de traçado   ·   {2} pendências de projeto",
-                    pecas.Count, F(alternativa.Trechos.Sum(Comprimento), "0.00"), alternativa.Pendencias.Count);
+                    pecas.Count, F(alternativa.Trechos.Sum(Comprimento), "0.00"), pendencias.Count);
             };
             campo.SelectedIndex = 0;
             return janela;

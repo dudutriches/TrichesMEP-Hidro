@@ -11,33 +11,125 @@ using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 
 namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 {
-    public static class ColetorPecasSanitarias
+    public static partial class ColetorPecasSanitarias
     {
         internal static bool AceitaCategoria(Element e)
         {
             int? categoria = e?.Category?.Id.IntegerValue;
-            return e is FamilyInstance && (categoria == (int)BuiltInCategory.OST_PlumbingFixtures ||
-                categoria == (int)BuiltInCategory.OST_PipeAccessory || categoria == (int)BuiltInCategory.OST_PipeFitting);
+            if (!(e is FamilyInstance f)) return false;
+            var texto = TextoComparavel(Nome(f));
+            if (NomeDeRaloLinear(texto) && !RaloLinearNomeado(texto)) return false;
+            return (categoria == (int)BuiltInCategory.OST_PlumbingFixtures ||
+                categoria == (int)BuiltInCategory.OST_PipeAccessory || categoria == (int)BuiltInCategory.OST_PipeFitting ||
+                (categoria == (int)BuiltInCategory.OST_GenericModel && RaloLinearNomeado(Nome(f))) ||
+                ((categoria == (int)BuiltInCategory.OST_MechanicalEquipment || categoria == (int)BuiltInCategory.OST_GenericModel) &&
+                    Classificar(Nome(f)) == TipoPecaSanitaria.Chuveiro));
         }
+
+        internal static bool RaloLinearNomeado(string nome)
+        {
+            var texto = TextoComparavel(nome);
+            return NomeDeRaloLinear(texto) &&
+                !Componente(texto) && !Regex.IsMatch(texto,
+                    @"\b(pluv|pluviais|pluvial|chuva|rain|storm|roof|cobertura|tampa|acabamento|impermeabilizacao|acessorio|grelha (para|de|ralo)|grate for|aro|moldura)\b");
+        }
+
+        private static bool NomeDeRaloLinear(string texto) =>
+            Regex.IsMatch(texto, @"\b(ralos? (linear|lineares|canaleta)|linear (floor |shower )?drain)\b");
 
         public static IReadOnlyList<PecaSanitaria> Ler(Document doc, IEnumerable<ElementId> selecionados)
             => LerComUso(doc, selecionados, null);
 
         internal static IReadOnlyList<PecaSanitaria> LerComUso(Document doc, IEnumerable<ElementId> selecionados,
             Func<string, TipoPecaSanitaria[], TipoPecaSanitaria> confirmar)
+            => LerPecas(doc, selecionados, confirmar, null, null);
+
+        public static SelecaoImplantacao LerSelecao(Document doc, IEnumerable<ElementId> selecionados,
+            Func<string, TipoPecaSanitaria[], TipoPecaSanitaria> confirmar = null)
+            => LerSelecaoComBocas(doc, selecionados, confirmar, null);
+
+        public static SelecaoImplantacao LerSelecaoComBocas(Document doc, IEnumerable<ElementId> selecionados,
+            Func<string, TipoPecaSanitaria[], TipoPecaSanitaria> confirmar,
+            Func<string, BocaRaloCatalogo[], int> escolherBoca)
+        {
+            var referencias = new List<FamilyInstance>();
+            var avisos = new List<string>();
+            var bocasConfirmadas = new List<string>();
+            var descargas = LerPecas(doc, selecionados, confirmar, referencias, avisos, escolherBoca, bocasConfirmadas).ToList();
+            if (descargas.Count == 0)
+                throw new ArgumentException("Os chuveiros selecionados são referências de alimentação. Selecione também o ralo e a caixa ou outra peça com descarga de esgoto.");
+            var contexto = new ColetorLayoutSanitario(doc).Ler(descargas, referencias);
+            if (bocasConfirmadas.Count > 0)
+                contexto.Motivo = string.Join(" ", new[] { contexto.Motivo }.Concat(bocasConfirmadas).Where(s => !string.IsNullOrWhiteSpace(s)));
+            if (avisos.Count > 0)
+                contexto.Motivo = string.Join(" ", new[] { contexto.Motivo,
+                    "Estudo de substituição hipotética das ligações existentes das peças " + string.Join(", ", avisos) +
+                    ". A carga calculada abrange a seleção. Conferir os demais contribuintes, a capacidade a jusante e as reconexões antes de alterar o projeto." }
+                    .Where(s => !string.IsNullOrWhiteSpace(s)));
+            if (descargas.Count == 1)
+            {
+                var ralo = descargas[0];
+                if (ralo.Tipo != TipoPecaSanitaria.RaloSeco)
+                    throw new ArgumentException("O chuveiro de alimentação serve de referência. Selecione também uma caixa ou outra peça sanitária para estabelecer a interligação.");
+                var origem = contexto.Geometrias.FirstOrDefault(g => g.Id == ralo.Id);
+                var caixas = new List<PecaSanitaria>();
+                foreach (var g in contexto.Geometrias.Where(g => g.Id > 0 && g.Fixa && g.Tipo == TipoPecaSanitaria.CaixaSifonada &&
+                    origem?.AmbienteId != null && g.AmbienteId == origem.AmbienteId))
+                {
+                    var instancia = doc.GetElement(new ElementId(g.Id)) as FamilyInstance;
+                    if (instancia == null) continue;
+                    try
+                    {
+                        var caixa = LerInstancia(instancia, Nome(instancia), null);
+                        // Valida caminho, cotas, direção, unidade, DN e disponibilidade pela mesma regra usada no cálculo final.
+                        PlanejadorSanitario.Gerar(new[] { ralo, caixa });
+                        caixas.Add(caixa);
+                    }
+                    catch (ArgumentException) { /* Caixa existente sem caminho por gravidade compatível. */ }
+                }
+                if (caixas.Count != 1)
+                    throw new ArgumentException("Selecione a caixa sifonada que receberá o ralo seco. Não foi possível identificar uma única caixa com ligação viável no mesmo recinto.");
+                descargas.Add(caixas[0]);
+            }
+            return new SelecaoImplantacao(descargas.AsReadOnly(), contexto);
+        }
+
+        internal static string Nome(FamilyInstance f) => f?.Symbol == null ? "" : f.Symbol.FamilyName + " / " + f.Symbol.Name;
+
+        private static IReadOnlyList<PecaSanitaria> LerPecas(Document doc, IEnumerable<ElementId> selecionados,
+            Func<string, TipoPecaSanitaria[], TipoPecaSanitaria> confirmar, List<FamilyInstance> referencias, List<string> avisos,
+            Func<string, BocaRaloCatalogo[], int> escolherBoca = null, List<string> bocasConfirmadas = null)
         {
             var ids = selecionados.Distinct().OrderBy(id => id.IntegerValue).ToList();
             if (ids.Count < 2) throw new ArgumentException("Selecione pelo menos duas peças distintas.");
             var pecas = new List<PecaSanitaria>();
             var problemas = new List<string>();
+            var idsEstudo = avisos == null ? null : new HashSet<int>(ids.Select(i => i.IntegerValue));
             foreach (ElementId id in ids)
             {
                 var instancia = doc.GetElement(id) as FamilyInstance;
-                string nome = instancia?.Symbol == null ? "" : instancia.Symbol.FamilyName + " / " + instancia.Symbol.Name;
+                string nome = Nome(instancia);
                 try
                 {
                     if (!AceitaCategoria(instancia)) throw new ArgumentException("Selecione uma peça hidrossanitária ou caixa.");
-                    pecas.Add(LerInstancia(instancia, nome, confirmar));
+                    int categoria = instancia.Category.Id.IntegerValue;
+                    if (RaloLinearNomeado(nome) && (categoria == (int)BuiltInCategory.OST_PlumbingFixtures ||
+                        categoria == (int)BuiltInCategory.OST_GenericModel))
+                    {
+                        if (bocasConfirmadas == null && categoria == (int)BuiltInCategory.OST_GenericModel)
+                            throw new ArgumentException("O ralo de modelo genérico requer seleção no One Click Modelling.");
+                        if (bocasConfirmadas != null)
+                        {
+                            var ralo = LerRaloCatalogo(instancia, nome, confirmar, escolherBoca, bocasConfirmadas);
+                            if (ralo != null) { pecas.Add(ralo); continue; }
+                        }
+                    }
+                    if (referencias != null && ChuveiroAlimentacao(instancia, nome))
+                    {
+                        referencias.Add(instancia);
+                        continue;
+                    }
+                    pecas.Add(LerInstancia(instancia, nome, confirmar, idsEstudo, avisos));
                 }
                 catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException ||
                     ex is Autodesk.Revit.Exceptions.InvalidOperationException)
@@ -50,10 +142,19 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             return pecas;
         }
 
-        private static string TextoComparavel(string nome)
+        internal static string TextoComparavel(string nome)
         {
             string texto = Regex.Replace((nome ?? "").Normalize(NormalizationForm.FormD).ToLowerInvariant(), @"\p{Mn}", "");
             return Regex.Replace(texto, @"[^a-z0-9]+", " ");
+        }
+
+        internal static bool ChuveiroAlimentacao(FamilyInstance f, string nome)
+        {
+            if (Classificar(nome) != TipoPecaSanitaria.Chuveiro || f.MEPModel?.ConnectorManager == null) return false;
+            var classes = f.MEPModel.ConnectorManager.Connectors.Cast<Connector>()
+                .Where(c => c.Domain == Domain.DomainPiping && c.ConnectorType == ConnectorType.End)
+                .Select(ClasseTubulacao).ToArray();
+            return classes.Length > 0 && classes.All(c => c == PipeSystemType.DomesticHotWater || c == PipeSystemType.DomesticColdWater);
         }
 
         private static bool Componente(string texto) => Regex.IsMatch(texto,
@@ -72,7 +173,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             if (Regex.IsMatch(texto, @"\bralo( linear)? seco\b")) tipos.Add(TipoPecaSanitaria.RaloSeco);
             if (Regex.IsMatch(texto, @"\bralo( linear)? sifonado\b")) tipos.Add(TipoPecaSanitaria.RaloSifonado);
             if (Regex.IsMatch(texto, @"\b(caixa sifonada|csf|cs)\b")) tipos.Add(TipoPecaSanitaria.CaixaSifonada);
-            if (Regex.IsMatch(texto, @"\b(chuveiro|shower|ch)\b") && !texto.Contains("ralo")) tipos.Add(TipoPecaSanitaria.Chuveiro);
+            if (Regex.IsMatch(texto, @"\b(chuveiro|shower|ch)\b") && !texto.Contains("ralo") && !texto.Contains("drain"))
+                tipos.Add(TipoPecaSanitaria.Chuveiro);
             if (Regex.IsMatch(texto, @"\b(tanque (de )?(lavar|lavanderia|roupa|servico)|laundry tub|tlr)\b") ||
                 texto.Trim() == "tanque") tipos.Add(TipoPecaSanitaria.Tanque);
             if (Regex.IsMatch(texto, @"\b(maquina (de )?lavar loucas?|lava loucas?|mll|dishwasher)\b")) tipos.Add(TipoPecaSanitaria.MaquinaLavarLouca);
@@ -92,24 +194,27 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 return new[] { TipoPecaSanitaria.Lavatorio, TipoPecaSanitaria.PiaCozinha };
             if (categoriaLouca && Regex.IsMatch(texto, @"\b(mictorio|urinal)\b"))
                 return new[] { TipoPecaSanitaria.MictorioValvula, TipoPecaSanitaria.MictorioCaixa, TipoPecaSanitaria.MictorioAutomatico };
-            if (Regex.IsMatch(texto, @"\bralo\b"))
+            if (Regex.IsMatch(texto, @"\bralo\b") || RaloLinearNomeado(nome))
                 return new[] { TipoPecaSanitaria.RaloSeco, TipoPecaSanitaria.RaloSifonado };
             return Array.Empty<TipoPecaSanitaria>();
         }
 
         private static PecaSanitaria LerInstancia(FamilyInstance instancia, string nome,
-            Func<string, TipoPecaSanitaria[], TipoPecaSanitaria> confirmar)
+            Func<string, TipoPecaSanitaria[], TipoPecaSanitaria> confirmar,
+            HashSet<int> idsEstudo = null, List<string> avisos = null)
         {
             var manager = instancia.MEPModel?.ConnectorManager;
             if (manager == null) throw new ArgumentException("A família não possui conectores de tubulação.");
             var portas = manager.Connectors.Cast<Connector>()
                 .Where(c => c.Domain == Domain.DomainPiping && c.ConnectorType == ConnectorType.End &&
-                    Sanitaria(c)).ToList();
+                    ClasseTubulacao(c) == PipeSystemType.Sanitary).ToList();
             var saidas = portas.Where(c => c.AssignedFlowDirection == FlowDirectionType.Out).ToList();
             if (saidas.Count != 1)
-                throw new ArgumentException("É necessária uma única saída de esgoto com sentido de fluxo definido na família.");
+                throw new ArgumentException("É necessária uma única saída de esgoto com sentido de fluxo definido na família." +
+                    (RaloLinearNomeado(nome) ? " Configure na família a boca de descarga do ralo como esgoto sanitário e fluxo de saída." : ""));
             Connector saida = saidas[0];
-            if (saida.IsConnected) throw new ArgumentException("A saída de esgoto já está conectada.");
+            if (saida.IsConnected && idsEstudo == null) throw new ArgumentException("A saída de esgoto já está conectada.");
+            bool substituir = saida.IsConnected;
             double dn = LerDn(saida);
             TipoPecaSanitaria tipo = Classificar(nome);
             if (tipo == TipoPecaSanitaria.Desconhecido)
@@ -130,19 +235,59 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             };
             if (tipo == TipoPecaSanitaria.CaixaSifonada)
             {
-                if (portas.Any(c => c.AssignedFlowDirection == FlowDirectionType.In && c.IsConnected))
-                    throw new ArgumentException("A caixa já recebe esgoto em uma entrada. A contribuição existente precisa ser apurada antes de acrescentar descargas.");
+                var entradas = portas.Where(c => c.AssignedFlowDirection == FlowDirectionType.In).ToArray();
+                foreach (var entrada in entradas.Where(c => c.IsConnected))
+                {
+                    if (idsEstudo == null || !ContribuicoesSelecionadas(entrada, idsEstudo))
+                        throw new ArgumentException("A caixa já recebe esgoto na entrada " + entrada.Id +
+                            ". Inclua os aparelhos que a alimentam. Há contribuição externa ou um caminho físico que não pôde ser apurado.");
+                    substituir = true;
+                }
                 peca.DiametroCorpoMm = LerComprimentoCaixa(instancia, "diâmetro do corpo", "diâmetro nominal do corpo",
                     "diâmetro do corpo da caixa", "diâmetro interno da caixa", "dn do corpo da caixa sifonada");
                 peca.FechoHidricoMm = LerComprimentoCaixa(instancia, "fecho hídrico", "altura do fecho hídrico",
                     "profundidade do fecho hídrico", "altura do selo hídrico");
-                peca.Entradas = portas.Where(c => c.AssignedFlowDirection == FlowDirectionType.In)
+                peca.Entradas = entradas
                     .OrderBy(c => c.Id)
                     .Select(c => new EntradaCaixaSanitaria(c.Origin.EmMm(), LerDn(c)) { Direcao = c.CoordinateSystem.BasisZ.SemUnidade() })
                     .ToArray();
             }
+            if (substituir) avisos?.Add(instancia.Id.IntegerValue.ToString(CultureInfo.InvariantCulture));
             return peca;
         }
+
+        private static bool ContribuicoesSelecionadas(Connector entrada, HashSet<int> selecionados)
+        {
+            // O caminho de cada afluente deve terminar numa saída sanitária selecionada. Conexões lógicas,
+            // laços, outras caixas, pontas abertas e acessórios de circuito desconhecido não comprovam a carga.
+            var vistos = new HashSet<int> { entrada.Owner.Id.IntegerValue };
+            var fila = new Queue<Connector>();
+            fila.Enqueue(entrada);
+            while (fila.Count > 0)
+            {
+                var local = fila.Dequeue();
+                var pares = local.AllRefs.Cast<Connector>().Where(c => c.Owner.Id != local.Owner.Id &&
+                    PortaFisica(c) && local.IsConnectedTo(c) && c.IsConnectedTo(local)).ToList();
+                if (pares.Count != 1) return false;
+                var outra = pares[0];
+                var e = outra.Owner;
+                if (!vistos.Add(e.Id.IntegerValue) || vistos.Count > 512) return false;
+                if (selecionados.Contains(e.Id.IntegerValue) && e is FamilyInstance fi &&
+                    Classificar(Nome(fi)) != TipoPecaSanitaria.CaixaSifonada &&
+                    ClasseTubulacao(outra) == PipeSystemType.Sanitary && outra.AssignedFlowDirection == FlowDirectionType.Out)
+                    continue;
+                var manager = e is Pipe tubo ? tubo.ConnectorManager :
+                    e.Category?.Id.IntegerValue == (int)BuiltInCategory.OST_PipeFitting ? (e as FamilyInstance)?.MEPModel?.ConnectorManager : null;
+                if (manager == null) return false;
+                var portas = manager.Connectors.Cast<Connector>().Where(c => PortaFisica(c) && c.Id != outra.Id).ToList();
+                if (portas.Count == 0 || portas.Any(c => !c.IsConnected)) return false;
+                foreach (var proxima in portas) fila.Enqueue(proxima);
+            }
+            return true;
+        }
+
+        private static bool PortaFisica(Connector c) => c.Domain == Domain.DomainPiping &&
+            (c.ConnectorType == ConnectorType.End || c.ConnectorType == ConnectorType.Curve || c.ConnectorType == ConnectorType.Physical);
 
         internal static double CargaPia(string nome, double? informada)
         {
@@ -223,7 +368,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             return Medida.Positivo(carga) ? (double?)carga : null;
         }
 
-        private static bool Sanitaria(Connector c)
+        private static PipeSystemType ClasseTubulacao(Connector c)
         {
             // A classe atribuída pertence à porta específica da família. A de uma rede próxima pode ser outra.
             using (var info = c.GetMEPConnectorInfo() as MEPFamilyConnectorInfo)
@@ -231,10 +376,10 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 var id = new ElementId(BuiltInParameter.RBS_PIPE_CONNECTOR_SYSTEM_CLASSIFICATION_PARAM);
                 using (var valor = info?.GetConnectorParameterValue(id) as IntegerParameterValue)
                 {
-                    if (valor != null) return valor.Value == (int)PipeSystemType.Sanitary;
+                    if (valor != null) return (PipeSystemType)valor.Value;
                 }
             }
-            return c.PipeSystemType == PipeSystemType.Sanitary;
+            return c.PipeSystemType;
         }
 
         private static double LerDn(Connector c)
@@ -244,5 +389,13 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 throw new ArgumentException("A porta sanitária precisa de seção circular, diâmetro e eixo válidos.");
             return MontadorRamal.DnMm(c);
         }
+    }
+
+    public sealed class SelecaoImplantacao
+    {
+        internal SelecaoImplantacao(IReadOnlyList<PecaSanitaria> descargas, ContextoImplantacao contexto)
+        { Descargas = descargas; Contexto = contexto; }
+        public IReadOnlyList<PecaSanitaria> Descargas { get; }
+        public ContextoImplantacao Contexto { get; }
     }
 }

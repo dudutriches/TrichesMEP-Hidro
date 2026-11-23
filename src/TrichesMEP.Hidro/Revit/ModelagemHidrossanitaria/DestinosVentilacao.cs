@@ -11,9 +11,20 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
     internal static class DestinosVentilacao
     {
         internal static IReadOnlyList<AlternativaSanitaria> NoModelo(Document doc, IReadOnlyList<PecaSanitaria> pecas)
+            => Ventilar(doc, pecas.Select(p => p.Id), PlanejadorSanitario.Gerar(pecas));
+
+        internal static IReadOnlyList<ImplantacaoSanitaria> NoModelo(Document doc, IReadOnlyList<PecaSanitaria> pecas,
+            ContextoImplantacao contexto)
         {
-            var alternativas = PlanejadorSanitario.Gerar(pecas);
-            var elementos = pecas.Select(p => doc.GetElement(new ElementId(p.Id))).ToList();
+            var cenarios = GeradorImplantacoes.Gerar(pecas, contexto);
+            var redes = Ventilar(doc, pecas.Select(p => p.Id), cenarios.Select(c => c.Rede).ToList());
+            return cenarios.Select((c, i) => c.ComRede(redes[i])).ToArray();
+        }
+
+        private static IReadOnlyList<AlternativaSanitaria> Ventilar(Document doc, IEnumerable<int> ids,
+            IReadOnlyList<AlternativaSanitaria> alternativas)
+        {
+            var elementos = ids.Select(id => doc.GetElement(new ElementId(id))).ToList();
             var opcoes = elementos.Where(e => e.DesignOption != null).Select(e => e.DesignOption.Id.IntegerValue).Distinct().ToArray();
             if (opcoes.Length > 1) throw new ArgumentException("Selecione peças da mesma opção de projeto.");
             ElementId fase = doc.ActiveView?.get_Parameter(BuiltInParameter.VIEW_PHASE)?.AsElementId();

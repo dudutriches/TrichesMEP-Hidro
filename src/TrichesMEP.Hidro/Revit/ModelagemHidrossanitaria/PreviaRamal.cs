@@ -419,7 +419,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             }
         }
 
-        private static void Enviar(Transform transformacao, PrimitiveType tipo, int vertices, int primitivas, int inteirosPorPrimitiva,
+        internal static void Enviar(Transform transformacao, PrimitiveType tipo, int vertices, int primitivas, int inteirosPorPrimitiva,
             Action<VertexStreamPositionColored> preencherVertices, Action<IndexBuffer> preencherIndices)
         {
             const VertexFormatBits atributos = VertexFormatBits.PositionColored;

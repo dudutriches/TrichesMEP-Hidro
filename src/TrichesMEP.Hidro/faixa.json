@@ -39,7 +39,7 @@
       "texto": "One Click\nModelling",
       "formato": "grande",
       "comando": "TrichesMEP.Hidro.Comandos.OneClickModelling",
-      "dica": "Selecione duas ou mais peças para comparar prévias de interligação sanitária, declividades e pendências de ventilação.",
+      "dica": "Conclua a seleção para ver a prévia na vista. Use Espaço para percorrer as configurações, Detalhes para conferir o cálculo e Esc para encerrar.",
       "icone": "tracar-ramal"
     }
   ]
