@@ -53,6 +53,29 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
                 new[] { new ColunaVentilacao(87, new Ponto(x, 2300, -1500), topo, dn) });
             Assert.Equal(original.Trechos.ToArray(), proposta.Trechos.ToArray());
             Assert.True(proposta.Pendencias.Count > original.Pendencias.Count);
+            if (aparelho.HasValue)
+                Assert.Contains(proposta.Pendencias, p => p.Contains("atenda ao DN, ao alcance e à altura"));
+        }
+
+        [Fact]
+        public void DiferenciaPesquisaSemColunaDeColunaComEncaixeInviavel()
+        {
+            var original = Configuracao();
+            var proposta = EncaminhamentoVentilacao.Propor(original, 1350, Array.Empty<ColunaVentilacao>());
+            Assert.Equal(original.Trechos.ToArray(), proposta.Trechos.ToArray());
+            Assert.Contains(proposta.Pendencias, p => p.Contains("sem coluna de ventilação identificada"));
+        }
+
+        [Fact]
+        public void NomeDeSistemaClassificadoComoEsgotoForneceSomenteDiagnostico()
+        {
+            var original = Configuracao();
+            var pendente = EncaminhamentoVentilacao.Propor(original, 1350, Array.Empty<ColunaVentilacao>(), "Ventilação");
+            Assert.Equal(original.Trechos.ToArray(), pendente.Trechos.ToArray());
+            Assert.Contains(pendente.Pendencias, p => p.Contains("classificado como esgoto no Revit"));
+            var adequada = new ColunaVentilacao(87, new Ponto(3500, 2300, -1500), 4200, 100);
+            var atendida = EncaminhamentoVentilacao.Propor(original, 1350, new[] { adequada }, "Ventilação");
+            Assert.DoesNotContain(atendida.Pendencias, p => p.Contains("classificado como esgoto no Revit"));
         }
 
         private static TrechoSanitario Espera(int peca, double x, double y, double z, double dn = 50) =>
@@ -155,6 +178,8 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             Assert.Empty(Entradas(rede, proposta, obstaculo));
             if (viavel)
                 Assert.True(proposta.Trechos.Single(t => t.InicioMm.X == 0 && t.FimMm.X > 800).InicioMm.Z > 1400);
+            else
+                Assert.Contains(proposta.Pendencias, p => p.Contains("sem coluna com passagem livre"));
         }
 
         [Fact]

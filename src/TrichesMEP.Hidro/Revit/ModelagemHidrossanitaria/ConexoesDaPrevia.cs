@@ -242,7 +242,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     }
                     foreach (var d in opcao.Rede.DestinosAtendidos)
                     {
-                        string local = $"{d.Rede} · destino {d.ElementoId}, boca {d.ConectorId}";
+                        string local = DerivacaoNaPrumada.Consultar(d,out _) ? $"{d.Rede} · nova derivação na prumada {d.ElementoId}, Z {d.PontoMm.Z:0} mm" :
+                            $"{d.Rede} · destino {d.ElementoId}, boca {d.ConectorId}";
                         var ponto = d.PontoMm.EmPes();
                         var finais = Enumerable.Range(0,tubos.Length).Where(i => topologia.Segmentos[i].Trecho.Tipo == d.Rede &&
                             topologia.Segmentos[i].Trecho.FimMm.EmPes().DistanceTo(ponto) < 0.5/304.8).ToArray();
@@ -374,7 +375,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             return rede.ToList();
         }
 
-        private static string Transacao(Document doc,string nome,Action executar)
+        internal static string Transacao(Document doc,string nome,Action executar)
         {
             using (var tx = new Transaction(doc,nome))
             {

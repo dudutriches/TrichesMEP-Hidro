@@ -36,6 +36,27 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             return true;
         }
 
+        public static bool TentarNoNivel(Ponto tela,Ponto direcaoVista,Ponto centro,out Ponto resultado)
+        {
+            resultado=default;
+            if(!Medida.Finito(tela) || !Medida.Finito(centro) || !Normalizar(direcaoVista,out var normal) ||
+                Math.Abs(normal.Z)<1e-6) return false;
+            double t=(centro.Z-tela.Z)/normal.Z;
+            resultado=new Ponto(tela.X+t*normal.X,tela.Y+t*normal.Y,centro.Z);
+            return Medida.Finito(resultado);
+        }
+
+        public static Ponto PontoNoEixoEmPlanta(Ponto clique,double nivel,Ponto a,Ponto b)
+        {
+            double dx=b.X-a.X,dy=b.Y-a.Y,dz=b.Z-a.Z,h2=dx*dx+dy*dy;
+            // Em uma prumada, a posição em planta não distingue as cotas. Restringir à
+            // extensão do tubo realmente selecionado e ao pavimento das louças.
+            double t=h2<1e-10 || Math.Abs(dz)>Math.Sqrt(h2)*57.29 ?
+                (Math.Abs(dz)<1e-9 ? 0 : (nivel-a.Z)/dz) : ((clique.X-a.X)*dx+(clique.Y-a.Y)*dy)/h2;
+            t=Math.Max(0,Math.Min(1,t));
+            return new Ponto(a.X+t*dx,a.Y+t*dy,a.Z+t*dz);
+        }
+
         private static bool Normalizar(Ponto vetor, out Ponto unidade)
         {
             unidade = default;

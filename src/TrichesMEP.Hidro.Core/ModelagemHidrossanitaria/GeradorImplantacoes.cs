@@ -16,6 +16,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             if (pecas == null || pecas.Count < 2 || pecas.Any(p => p == null) || pecas.Select(p => p.Id).Distinct().Count() != pecas.Count)
                 throw new ArgumentException("Selecione duas ou mais peças de esgoto distintas para o estudo.");
             contexto = contexto ?? new ContextoImplantacao();
+            // A posição ou o giro de uma peça proposta não muda a indicação de saída da seleção original.
+            Ponto? rumo = PlanejadorSanitario.ResolverRumoLivre(pecas,contexto.Destinos,contexto.DirecaoSaidaPreferida);
             var geometria = (contexto.Geometrias ?? Array.Empty<GeometriaPecaImplantacao>()).Where(g => g != null && Medida.Finito(g.CentroMm)).ToList();
             if (geometria.GroupBy(g => g.Id).Any(g => g.Count() > 1)) throw new ArgumentException("Há geometrias de peças com ID duplicado.");
             var avisos = new List<string>();
@@ -121,6 +123,9 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             // revalida contornos e as bocas de entrada da caixa antes de entrar na comparação.
             var idsCaixas=new HashSet<int>(caixas.Select(g=>g.Id));
             var escolhidos=result.Select(c=>new { Cenario=c,Custo=PlanejadorSanitario.CustoDeRota(c.Rede.Trechos,c.Pecas),
+                Drenagem=contexto.DirecaoSaidaPreferida.HasValue || c.Rede.DestinosAtendidos.Count>0 ?
+                    PlanejadorSanitario.CustoParaEscolha(c.Rede.Trechos,c.Pecas,true,
+                        contexto.DirecaoSaidaPreferida.HasValue ? c.Rede.DestinosAtendidos : null) : default,
                 Giro=c.Posicoes.Where(p=>idsCaixas.Contains(p.Id)).Sum(p=>Math.Abs(p.RotacaoGraus)) }).GroupBy(a=>a.Cenario.Nome)
                 .Select(g=>
                 {
@@ -133,13 +138,13 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                         var propostas=PlanejadorSanitario.RamaisDeEntrada(a.Cenario);
                         return entradas.Count==propostas.Count && entradas.All(e=>propostas.TryGetValue(e.Key,out var p) &&
                             p.Curvas<=e.Value.Curvas && p.Comprimento<=e.Value.Comprimento+0.1);
-                    }).OrderBy(a=>a.Cenario.Rede.DeficitBolsasMm).ThenBy(a=>a.Cenario.Rede.ReducaoNaJuncao).ThenBy(a=>a.Custo).ThenBy(a=>a.Giro).First();
+                    }).OrderBy(a=>a.Cenario.Rede.DeficitBolsasMm).ThenBy(a=>a.Cenario.Rede.ReducaoNaJuncao).ThenBy(a=>a.Drenagem).ThenBy(a=>a.Custo).ThenBy(a=>a.Giro).First();
                 }).ToArray();
             var porPosicao = escolhidos.GroupBy(a=>a.Cenario.Nome.Substring(0,a.Cenario.Nome.LastIndexOf(" · ",StringComparison.Ordinal)))
-                .Select(g=>g.OrderBy(a=>a.Cenario.Rede.DeficitBolsasMm).ThenBy(a=>a.Cenario.Rede.ReducaoNaJuncao).ThenBy(a=>a.Custo).ThenBy(a=>a.Giro).ToArray()).ToArray();
+                .Select(g=>g.OrderBy(a=>a.Cenario.Rede.DeficitBolsasMm).ThenBy(a=>a.Cenario.Rede.ReducaoNaJuncao).ThenBy(a=>a.Drenagem).ThenBy(a=>a.Custo).ThenBy(a=>a.Giro).ToArray()).ToArray();
             var ordenados = Enumerable.Range(0, porPosicao.Max(g => g.Length))
                 .SelectMany(i => porPosicao.Where(g => i < g.Length).Select(g => g[i])
-                    .OrderBy(a=>a.Cenario.Rede.DeficitBolsasMm).ThenBy(a=>a.Cenario.Rede.ReducaoNaJuncao).ThenBy(a=>a.Custo).ThenBy(a=>a.Giro).Select(a=>a.Cenario));
+                    .OrderBy(a=>a.Cenario.Rede.DeficitBolsasMm).ThenBy(a=>a.Cenario.Rede.ReducaoNaJuncao).ThenBy(a=>a.Drenagem).ThenBy(a=>a.Custo).ThenBy(a=>a.Giro).Select(a=>a.Cenario));
             return ordenados.Select(c => new ImplantacaoSanitaria(c.Nome, c.Rede, c.Pecas, c.Posicoes,
                 comuns.Concat(c.Pendencias).Distinct().ToArray())).ToArray();
 
@@ -159,7 +164,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     RotaRamal.Horizontal(p.CentroPropostoMm, m.Value.CentroPropostoMm) < 1 && Math.Abs(p.RotacaoGraus - m.Value.RotacaoGraus) < 0.1))) return;
                 var projetadas = pecas.Select(p => propostas.TryGetValue(p.Id, out var posicao) ? posicao.Transformar(p) : p).ToArray();
                 IReadOnlyList<AlternativaSanitaria> redes;
-                try { redes = PlanejadorSanitario.Gerar(projetadas, contexto.Destinos); }
+                try { redes = PlanejadorSanitario.GerarComRumoResolvido(projetadas, contexto.Destinos, rumo); }
                 catch (ArgumentException e) { avisos.Add(nome + " — " + e.Message); return; }
                 cenarios.Add(mudancas);
                 var criterios = new List<string>();

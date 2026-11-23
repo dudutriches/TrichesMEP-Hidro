@@ -38,21 +38,37 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             return tipos.Length == 1 ? tipos[0].First() : null;
         }
 
-        private static bool PortaRedonda(Connector c) => c.Domain == Domain.DomainPiping &&
+        internal static bool PortaRedonda(Connector c) => c.Domain == Domain.DomainPiping &&
             c.ConnectorType == ConnectorType.End && c.Shape == ConnectorProfileType.Round;
+
+        internal static IReadOnlyList<DestinoSanitario> LerIndicacao(Document doc, Element alvo, XYZ ponto,
+            IReadOnlyList<PecaSanitaria> pecas, Func<string,string[],int> escolher)
+        {
+            if (alvo == null || !alvo.Document.Equals(doc) || !AceitaElemento(alvo))
+                throw new ArgumentException("Indique um tubo, uma espera ou uma conexão de esgoto deste modelo.");
+            if (alvo is Pipe coluna && PrumadaDeDescarga.Vertical(coluna))
+                return new[]{PrumadaDeDescarga.Resolver(doc,coluna,ponto,pecas,escolher)};
+            return Ler(doc,new[]{alvo},pecas,escolher);
+        }
+
+        internal static Func<Element,bool> NaFaseEOpcao(Document doc, IReadOnlyList<PecaSanitaria> pecas)
+        {
+            var fase = doc.ActiveView?.get_Parameter(BuiltInParameter.VIEW_PHASE)?.AsElementId();
+            var opcoes = pecas.Select(p => doc.GetElement(new ElementId(p.Id))?.DesignOption?.Id)
+                .Where(id => id != null).ToArray();
+            return e => (e.DesignOption == null || opcoes.Contains(e.DesignOption.Id)) &&
+                (fase == null || fase == ElementId.InvalidElementId || !e.HasPhases() ||
+                e.GetPhaseStatus(fase) == ElementOnPhaseStatus.Existing || e.GetPhaseStatus(fase) == ElementOnPhaseStatus.New);
+        }
 
         internal static IReadOnlyList<DestinoSanitario> Ler(Document doc, IEnumerable<Element> destinos,
             IReadOnlyList<PecaSanitaria> pecas, Func<string,string[],int> escolher)
         {
             var resultado = new List<DestinoSanitario>();
-            var fase = doc.ActiveView?.get_Parameter(BuiltInParameter.VIEW_PHASE)?.AsElementId();
-            var opcoes = pecas.Select(p => doc.GetElement(new ElementId(p.Id))?.DesignOption?.Id)
-                .Where(id => id != null).ToArray();
+            var atual = NaFaseEOpcao(doc,pecas);
             foreach (var e in destinos)
             {
-                if ((e.DesignOption != null && !opcoes.Contains(e.DesignOption.Id)) ||
-                    (fase != null && fase != ElementId.InvalidElementId && e.HasPhases() &&
-                    e.GetPhaseStatus(fase) != ElementOnPhaseStatus.Existing && e.GetPhaseStatus(fase) != ElementOnPhaseStatus.New))
+                if (!atual(e))
                     throw new ArgumentException($"Destino {e.Id} fora da fase ou da opção de projeto das peças.");
                 var candidatos = new List<DestinoSanitario>();
                 var rotulos = new List<string>();
@@ -68,7 +84,16 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     candidatos.Add(new DestinoSanitario(e.Id.IntegerValue,c.Id,rede.Value,ponto,eixo.SemUnidade(),dn));
                     rotulos.Add($"{s.Name} · boca {c.Id} · DN {dn:0} · X {ponto.X:0}, Y {ponto.Y:0}, Z {ponto.Z:0} mm");
                 }
+                // Uma boca livre explicitamente selecionada mantém o fluxo original. Se o tubo
+                // vertical só tiver bocas ocupadas, seguir a passagem até a espera do pavimento.
+                if (candidatos.Count == 0 && e is Pipe coluna && PrumadaDeDescarga.Vertical(coluna) &&
+                    MontadorRamal.Sistema(coluna)?.SystemClassification == MEPSystemClassification.Sanitary)
+                {
+                    var destinoDaColuna = PrumadaDeDescarga.Resolver(doc,coluna,null,pecas,escolher);
+                    candidatos.Add(destinoDaColuna);
+                }
                 if (candidatos.Count == 0) throw new ArgumentException($"Destino {e.Id} sem boca livre de entrada identificada em esgoto, gordura ou serviço. Selecione a espera ou a junção da prumada.");
+                if (candidatos.Count > 1 && escolher == null) throw new ArgumentException($"O destino {e.Id} possui mais de uma boca livre. Indique a boca que receberá o ramal.");
                 int i = candidatos.Count == 1 ? 0 : escolher($"ID {e.Id} · {e.Name} · coordenadas internas",rotulos.ToArray());
                 if (i < 0 || i >= candidatos.Count) throw new OperationCanceledException();
                 var destino = candidatos[i];
@@ -82,6 +107,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         internal static FamilyInstance Ligar(Document doc,Pipe ramal,DestinoSanitario destino,out double aparoMm)
         {
             aparoMm = 0;
+            if (DerivacaoNaPrumada.Consultar(destino,out var indicacao)) return indicacao.Ligar(doc,ramal,destino);
             var dono = doc.GetElement(new ElementId(destino.ElementoId));
             var portas = Portas(dono);
             var alvo = portas?.Lookup(destino.ConectorId);

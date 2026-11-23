@@ -54,13 +54,13 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         {
             var referencias = new List<FamilyInstance>();
             var avisos = new List<string>();
-            var bocasConfirmadas = new List<string>();
-            var descargas = LerPecas(doc, selecionados, confirmar, referencias, avisos, escolherBoca, bocasConfirmadas).ToList();
+            var observacoes = new List<string>();
+            var descargas = LerPecas(doc, selecionados, confirmar, referencias, avisos, escolherBoca, observacoes).ToList();
             if (descargas.Count == 0)
                 throw new ArgumentException("Os chuveiros selecionados são referências de alimentação. Selecione também o ralo e a caixa ou outra peça com descarga de esgoto.");
             var contexto = new ColetorLayoutSanitario(doc).Ler(descargas, referencias);
-            if (bocasConfirmadas.Count > 0)
-                contexto.Motivo = string.Join(" ", new[] { contexto.Motivo }.Concat(bocasConfirmadas).Where(s => !string.IsNullOrWhiteSpace(s)));
+            if (observacoes.Count > 0)
+                contexto.Motivo = string.Join(" ", new[] { contexto.Motivo }.Concat(observacoes).Where(s => !string.IsNullOrWhiteSpace(s)));
             if (avisos.Count > 0)
                 contexto.Motivo = string.Join(" ", new[] { contexto.Motivo,
                     "Estudo de substituição hipotética das ligações existentes das peças " + string.Join(", ", avisos) +
@@ -98,7 +98,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 
         private static IReadOnlyList<PecaSanitaria> LerPecas(Document doc, IEnumerable<ElementId> selecionados,
             Func<string, TipoPecaSanitaria[], TipoPecaSanitaria> confirmar, List<FamilyInstance> referencias, List<string> avisos,
-            Func<string, BocaRaloCatalogo[], int> escolherBoca = null, List<string> bocasConfirmadas = null)
+            Func<string, BocaRaloCatalogo[], int> escolherBoca = null, List<string> observacoes = null)
         {
             var ids = selecionados.Distinct().OrderBy(id => id.IntegerValue).ToList();
             if (ids.Count < 2) throw new ArgumentException("Selecione pelo menos duas peças distintas.");
@@ -116,11 +116,11 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     if (RaloLinearNomeado(nome) && (categoria == (int)BuiltInCategory.OST_PlumbingFixtures ||
                         categoria == (int)BuiltInCategory.OST_GenericModel))
                     {
-                        if (bocasConfirmadas == null && categoria == (int)BuiltInCategory.OST_GenericModel)
+                        if (observacoes == null && categoria == (int)BuiltInCategory.OST_GenericModel)
                             throw new ArgumentException("O ralo de modelo genérico requer seleção no One Click Modelling.");
-                        if (bocasConfirmadas != null)
+                        if (observacoes != null)
                         {
-                            var ralo = LerRaloCatalogo(instancia, nome, confirmar, escolherBoca, bocasConfirmadas);
+                            var ralo = LerRaloCatalogo(instancia, nome, confirmar, escolherBoca, observacoes);
                             if (ralo != null) { pecas.Add(ralo); continue; }
                         }
                     }
@@ -129,7 +129,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                         referencias.Add(instancia);
                         continue;
                     }
-                    pecas.Add(LerInstancia(instancia, nome, confirmar, idsEstudo, avisos));
+                    pecas.Add(LerInstancia(instancia, nome, confirmar, idsEstudo, avisos, observacoes));
                 }
                 catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException ||
                     ex is Autodesk.Revit.Exceptions.InvalidOperationException)
@@ -221,7 +221,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 
         private static PecaSanitaria LerInstancia(FamilyInstance instancia, string nome,
             Func<string, TipoPecaSanitaria[], TipoPecaSanitaria> confirmar,
-            HashSet<int> idsEstudo = null, List<string> avisos = null)
+            HashSet<int> idsEstudo = null, List<string> avisos = null, List<string> observacoes = null)
         {
             var manager = instancia.MEPModel?.ConnectorManager;
             if (manager == null) throw new ArgumentException("A família não possui conectores de tubulação.");
@@ -258,6 +258,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             };
             if (tipo == TipoPecaSanitaria.CaixaSifonada)
             {
+                string ventilacao = idsEstudo != null && saida.IsConnected ? VentilacaoExistente.Rastrear(saida) : null;
                 var entradas = new List<EntradaCaixaSanitaria>();
                 foreach (var porta in portas.Where(c => c.AssignedFlowDirection == FlowDirectionType.In).OrderBy(c => c.Id))
                 {
@@ -268,7 +269,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                         var fontes = new List<int>();
                         if (idsEstudo == null || !ContribuicoesSelecionadas(porta, idsEstudo, fontes))
                             throw new ArgumentException("A caixa já recebe esgoto na entrada " + porta.Id +
-                                ". Inclua os aparelhos que a alimentam. Há contribuição externa ou um caminho físico que não pôde ser apurado.");
+                                ". Inclua os aparelhos que a alimentam. Há contribuição externa ou um caminho físico que não pôde ser apurado." +
+                                (ventilacao == null ? "" : " " + ventilacao));
                         entrada.FontesLigadas = fontes.AsReadOnly();
                         peca.GiroDeCaixaBloqueado = true;
                         substituir = true;
@@ -276,6 +278,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     entradas.Add(entrada);
                 }
                 peca.Entradas = entradas.AsReadOnly();
+                if (ventilacao != null) observacoes?.Add(ventilacao);
                 peca.DiametroCorpoMm = LerComprimentoCaixa(instancia, "diâmetro do corpo", "diâmetro nominal do corpo",
                     "diâmetro do corpo da caixa", "diâmetro interno da caixa", "dn do corpo da caixa sifonada");
                 peca.FechoHidricoMm = LerComprimentoCaixa(instancia, "fecho hídrico", "altura do fecho hídrico",

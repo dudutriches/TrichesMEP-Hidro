@@ -16,7 +16,14 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             => Gerar(pecas, null);
 
         public static IReadOnlyList<AlternativaSanitaria> Gerar(IReadOnlyList<PecaSanitaria> pecas,
-            IReadOnlyList<DestinoSanitario> destinos)
+            IReadOnlyList<DestinoSanitario> destinos) => Gerar(pecas,destinos,null);
+
+        public static IReadOnlyList<AlternativaSanitaria> Gerar(IReadOnlyList<PecaSanitaria> pecas,
+            IReadOnlyList<DestinoSanitario> destinos,Ponto? direcaoSaidaPreferida)
+            => GerarComRumoResolvido(pecas,destinos,ResolverRumoLivre(pecas,destinos,direcaoSaidaPreferida));
+
+        internal static IReadOnlyList<AlternativaSanitaria> GerarComRumoResolvido(IReadOnlyList<PecaSanitaria> pecas,
+            IReadOnlyList<DestinoSanitario> destinos,Ponto? rumo)
         {
             if (pecas == null || pecas.Count < 2) throw new ArgumentException("Selecione ao menos duas peças sanitárias.");
             if (pecas.Any(p => p == null) || pecas.Select(p => p.Id).Distinct().Count() != pecas.Count)
@@ -129,6 +136,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                         $"Déficit mínimo aproximado de {falta:0.##} mm.");
             }
             var referencias = sanitarios == null ? new[] { 0d } : EixosDaBateria(sanitarios.ToArray());
+            bool orientar=rumo.HasValue && grupos.Any(g=>alvos.All(d=>d.Rede!=g.Key));
             IEnumerable<(int Lado,bool Antecipar)> Lados()
             {
                 yield return (1,false); yield return (-1,false);
@@ -142,14 +150,14 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 var recusasDestino = new RecusasDeChegada();
                 try
                 {
-                    if (alvos.Count>0 && grupos.Length>1)
+                    if ((alvos.Count>0 || orientar) && grupos.Length>1)
                     {
-                        var combinada=CombinarRedesComDestino(grupos,saidas,cargas,baseTrechos,alvos,lado);
+                        var combinada=CombinarRedesComDestino(grupos,saidas,cargas,baseTrechos,alvos,lado,rumo);
                         alternativas.Add(new AlternativaSanitaria(nome,combinada,pendencias) { DestinosAtendidos=alvos });
                         continue;
                     }
                     List<TrechoSanitario> melhor = null;
-                    (int Desvios,int CurvasCaixa,int CurvasTotais,double Comprimento) custoMelhor=default;
+                    (int JuncoesInvertidas,int,double,int,double) custoMelhor=default;
                     var reservas=new Dictionary<(bool CaixaEmLinha,int Reserva),List<TrechoSanitario>>();
                     var custosReservas=new Dictionary<(bool,int),(double Folga,int Desvios,int Caixas,int Total,double Comprimento)>();
                     void Avaliar(List<TrechoSanitario> candidata)
@@ -185,12 +193,22 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                             }
                             return;
                         }
+                        if(orientar && !TentarOrientarSaida(candidata,grupos[0].Key,rumo.Value)) return;
                         if (alvos.Count == 0 ? InterferenciaSanitaria.TemChoque(candidata) :
                             !LigarDestino(candidata, alvos[0], recusasDestino)) return;
-                        var custo=CustoDeRota(candidata,saidas);
+                        var custo=CustoParaEscolha(candidata,saidas,orientar || caixaNoPar!=null && alvos.Count==1,orientar ? alvos : null);
                         if (melhor==null || custo.CompareTo(custoMelhor)<0) { melhor=candidata; custoMelhor=custo; }
                     }
                     string ultimaRecusa=null;
+                    if(orientar)
+                        foreach(double eixoDeSaida in EixosParaSaida(rumo.Value))
+                        foreach(bool compacto in new[]{true,false})
+                        {
+                            var direta=new List<TrechoSanitario>(baseTrechos);
+                            try { TracarGrupo(saidas,cargas,lado,0,grupos[0].Key,direta,compacto,eixoDeSaida,true,true); }
+                            catch(ArgumentException e) { ultimaRecusa=e.Message; continue; }
+                            Avaliar(direta);
+                        }
                     if(!tentativa.Antecipar)
                     foreach (double? referencia in referencias)
                     foreach (bool compacto in new[]{true,false})
@@ -198,7 +216,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     {
                         var trechos=new List<TrechoSanitario>(baseTrechos);
                         try { foreach (var grupo in grupos) TracarGrupo(grupo.ToArray(), cargas, lado, giro, grupo.Key,
-                            trechos, compacto, grupo.Key == TipoTrechoSanitario.Esgoto ? referencia : null); }
+                            trechos, compacto, grupo.Key == TipoTrechoSanitario.Esgoto ? referencia : null, emPlanta:orientar); }
                         catch(ArgumentException e) { ultimaRecusa=e.Message; continue; }
                         Avaliar(trechos);
                     }
@@ -211,6 +229,9 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                             catch(ArgumentException e) { ultimaRecusa=e.Message; continue; }
                             Avaliar(completa);
                         }
+                    if(orientar && (melhor==null || custoMelhor.JuncoesInvertidas>0))
+                        foreach(var candidata in VariarSaidaDasPecas(saidas,cargas,baseTrechos,grupos[0].Key,lado,rumo.Value))
+                            Avaliar(candidata);
                     if(tentativa.Antecipar && reservas.Count>0)
                     {
                         recusas.RemoveAll(r=>r.StartsWith(nome+" — ",StringComparison.Ordinal));
@@ -238,6 +259,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             if (alternativas.Count == 0) throw new ArgumentException(
                 (alvos.Count>0 ? "Nenhuma das rotas avaliadas chegou a todos os destinos selecionados. " : "")+
                 string.Join(" ",recusas.OrderBy(r=>deficits[r])));
+            if (caixaNoPar != null && alvos.Count == 1 && alternativas.Count == 2)
+                TestarAproximacaoMaisLonga(alternativas, saidas, alvos[0], pendencias);
             pendencias.AddRange(recusas);
             return alternativas.AsReadOnly();
         }
@@ -264,7 +287,18 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             return Math.Max(minimo, p.UhcInformada.GetValueOrDefault());
         }
 
-        private static TipoTrechoSanitario Rede(PecaSanitaria p)
+        /// <summary>DN calculado na reunião de todas as descargas da rede, em mm. Sem descarga retorna null.</summary>
+        public static double? DiametroColetorMinimo(IReadOnlyList<PecaSanitaria> pecas,TipoTrechoSanitario rede)
+        {
+            if(pecas==null || pecas.Any(p=>p==null)) throw new ArgumentException("Seleção de aparelhos inválida.");
+            var fontes=pecas.Where(p=>Rede(p)==rede).ToArray();
+            if(fontes.Length==0) return null;
+            // Entradas de uma caixa contribuem com suas UHC uma vez; seu DN individual termina na caixa.
+            var ligadas=new HashSet<PecaSanitaria>(LigarEntradas(fontes).Select(l=>l.Fonte));
+            return DnRamal(fontes.Sum(Carga),fontes.Where(p=>!ligadas.Contains(p)).Max(Diametro));
+        }
+
+        public static TipoTrechoSanitario Rede(PecaSanitaria p)
         {
             if (p.Tipo == TipoPecaSanitaria.PiaCozinha || p.Tipo == TipoPecaSanitaria.MaquinaLavarLouca) return TipoTrechoSanitario.Gordura;
             if (p.Tipo == TipoPecaSanitaria.Tanque || p.Tipo == TipoPecaSanitaria.MaquinaLavarRoupa) return TipoTrechoSanitario.Servico;
@@ -300,7 +334,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             public Ponto InicioDiagonal => Pontos[Pontos.Count - 1];
         }
 
-        private static List<Ponto> InicioDoBraco(PecaSanitaria p, int dn, double rumo)
+        private static List<Ponto> InicioDoBraco(PecaSanitaria p, int dn, double rumo,bool emPlanta,int reservaEmDn)
         {
             var pontos = new List<Ponto> { p.SaidaMm };
             if (!p.DirecaoSaida.HasValue) return pontos;
@@ -316,12 +350,14 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             double diferenca = Math.Atan2(Math.Sin(rumo - angulo), Math.Cos(rumo - angulo));
             int oitavos = (int)Math.Round(diferenca / (Math.PI / 4));
             bool gradesDistintas = Math.Abs(diferenca - oitavos * (Math.PI / 4)) > Math.PI / 720;
+            if(emPlanta && (gradesDistintas || Math.Abs(oitavos)>3))
+                throw new ArgumentException($"Peça {p.Id}: a boca exige outro eixo para chegar ao coletor sem retorno ou desvio vertical.");
             int segmentos = gradesDistintas ? 1 : Math.Max(1, Math.Abs(oitavos));
             for (int i = 0; i < segmentos; i++)
             {
                 double atual = angulo + Math.Sign(oitavos) * i * (Math.PI / 4);
                 var a = pontos[pontos.Count - 1];
-                pontos.Add(Avancar(a, Math.Cos(atual), Math.Sin(atual), 2 * dn, DeclividadeRamal.MinimoUsual(dn)));
+                pontos.Add(Avancar(a, Math.Cos(atual), Math.Sin(atual), (i==0 ? reservaEmDn : 2) * dn, DeclividadeRamal.MinimoUsual(dn)));
             }
             // Conectores com rotações incompatíveis não se encontram só com curvas de 45° no mesmo plano.
             // Duas curvas para a vertical permitem girar o azimute respeitando a direção da boca real.
@@ -368,7 +404,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         }
 
         private static void TracarGrupo(PecaSanitaria[] grupo, Dictionary<PecaSanitaria, double> cargas,
-            int lado, int giro, TipoTrechoSanitario tipo, List<TrechoSanitario> trechos,bool compacto=false, double? referencia=null)
+            int lado, int giro, TipoTrechoSanitario tipo, List<TrechoSanitario> trechos,bool compacto=false,
+            double? referencia=null,bool fixarEixo=false,bool emPlanta=false,int reservaEmDn=2)
         {
             var origem = grupo[0].SaidaMm;
             double eixo = referencia.GetValueOrDefault();
@@ -391,14 +428,14 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             double rumoBase = eixo + giro * Math.PI / 180;
             Braco[] reserva = null;
             (double Ux, double Uy, double Vx, double Vy, double Linha) eixoReserva = default;
-            foreach (int ajuste in new[] { 0, 45, -45, 90, -90, 135, -135, 180 })
+            foreach (int ajuste in fixarEixo ? new[]{0} : new[] { 0, 45, -45, 90, -90, 135, -135, 180 })
             {
                 double rumo = rumoBase + ajuste * Math.PI / 180;
                 ux = Math.Cos(rumo); uy = Math.Sin(rumo); vx = -uy * lado; vy = ux * lado;
                 bracos = grupo.Select(p =>
                 {
                     int dn = DnRamal(cargas[p], Diametro(p));
-                    var b = new Braco { Peca = p, Dn = dn, Pontos = InicioDoBraco(p, dn, Math.Atan2(uy + vy, ux + vx)) };
+                    var b = new Braco { Peca = p, Dn = dn, Pontos = InicioDoBraco(p, dn, Math.Atan2(uy + vy, ux + vx),emPlanta,reservaEmDn) };
                     var a = b.InicioDiagonal;
                     b.Lateral = (a.X - origem.X) * vx + (a.Y - origem.Y) * vy;
                     b.Estacao = (a.X - origem.X) * ux + (a.Y - origem.Y) * uy;

@@ -21,7 +21,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private readonly ElementId _vista;
         private readonly double? _cotaPlanta;
         private readonly MultiServerService _servico;
-        private readonly IReadOnlyDictionary<int, GeometriaVisualFamilia> _familias;
+        private IReadOnlyDictionary<int, GeometriaVisualFamilia> _familias;
+        private readonly int[] _selecaoNaAbertura;
+        internal AparelhosDaUltimaPrevia Cena { get; private set; }
         private volatile Quadro _quadro;
         private long _revisao, _desenhada, _passes;
         internal long RevisaoDesenhada => Interlocked.Read(ref _desenhada);
@@ -33,7 +35,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         internal int ArestasDeFamilias => _quadro?.ArestasDeFamilias ?? 0;
         internal int TriangulosDeFamilias => _quadro?.TriangulosDeFamilias ?? 0;
         internal int ConexoesDesenhadas => _quadro?.Conexoes ?? 0;
-        internal string AvisoDeVisibilidade { get; }
+        internal string AvisoDeVisibilidade { get; private set; }
         internal string Falha => _quadro?.Erro;
 
         private enum Tinta { Esgoto, Ventilacao, Gordura, Servico, Peca, Movida, ConexaoEsgoto, ConexaoVentilacao, ConexaoGordura, ConexaoServico }
@@ -67,12 +69,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     if (_doc.GetElement(faixa.GetLevelId(PlanViewPlane.CutPlane)) is Level nivel)
                         _cotaPlanta = nivel.ProjectElevation + faixa.GetOffset(PlanViewPlane.CutPlane);
             }
-            _familias = familias ?? AparelhosDaUltimaPrevia.Capturar(app, vista, primeira.Posicoes.Select(p => p.Id),
-                primeira.Rede.DestinosAtendidos.Select(d => d.ElementoId));
-            var invisiveis = primeira.Pecas.Select(p => p.Id).Where(id => !_familias.TryGetValue(id, out var f)
-                || f.Arestas.Count + f.Faces.Count == 0).Select(id =>
-                _doc.GetElement(new ElementId(id)) is FamilyInstance fi ? fi.Symbol.FamilyName + " (" + id + ")" : id.ToString()).ToArray();
-            if (invisiveis.Length > 0) AvisoDeVisibilidade = "Sem representação visível nesta vista: " + string.Join(", ", invisiveis);
+            if (familias == null) _selecaoNaAbertura = _ui.Selection.GetElementIds().Select(id=>id.IntegerValue).ToArray();
+            AtualizarFamilias(app,primeira,familias);
             _servico = (MultiServerService)ExternalServiceRegistry.GetService(GetServiceId());
             _servico.AddServer(this);
             try
@@ -84,6 +82,23 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 if (local) _servico.SetActiveServers(ativos, _doc); else _servico.SetActiveServers(ativos);
             }
             catch { Dispose(); throw; }
+        }
+
+        internal bool RevalidarCena(UIApplication app,ImplantacaoSanitaria opcao)
+        {
+            if (_selecaoNaAbertura == null || Cena?.Corresponde(_ui) == true) return true;
+            AtualizarFamilias(app,opcao,null);
+            return false;
+        }
+
+        private void AtualizarFamilias(UIApplication app,ImplantacaoSanitaria opcao,IReadOnlyDictionary<int,GeometriaVisualFamilia> fornecidas)
+        {
+            _familias = fornecidas ?? AparelhosDaUltimaPrevia.CapturarNaSessao(app,_ui.ActiveGraphicalView,opcao.Posicoes.Select(p=>p.Id),
+                opcao.Rede.DestinosAtendidos.Select(d=>d.ElementoId),_selecaoNaAbertura);
+            Cena = fornecidas == null ? AparelhosDaUltimaPrevia.DaCaptura(_familias) : null;
+            var invisiveis = opcao.Pecas.Select(p=>p.Id).Where(id=>!_familias.TryGetValue(id,out var f) || f.Arestas.Count+f.Faces.Count==0)
+                .Select(id=>_doc.GetElement(new ElementId(id)) is FamilyInstance fi ? fi.Symbol.FamilyName+" ("+id+")" : id.ToString()).ToArray();
+            AvisoDeVisibilidade = invisiveis.Length == 0 ? null : "Sem representação visível nesta vista: "+string.Join(", ",invisiveis);
         }
 
         internal void Mostrar(ImplantacaoSanitaria proposta, MontagemVisualDaPrevia montagem)

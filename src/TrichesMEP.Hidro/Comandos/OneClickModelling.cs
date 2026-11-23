@@ -44,23 +44,70 @@ namespace TrichesMEP.Hidro.Comandos
             SessaoImplantacao.Atual?.Dispose();
 
             var selecaoAnterior = ui.Selection.GetElementIds().ToList();
+            try { return SelecionarEIniciar(app, ui, selecaoAnterior); }
+            catch
+            {
+                ui.Selection.SetElementIds(selecaoAnterior);
+                throw;
+            }
+        }
+
+        private static Result SelecionarEIniciar(UIApplication app, UIDocument ui,
+            System.Collections.Generic.List<ElementId> selecaoAnterior)
+        {
             var ids = selecaoAnterior;
             var filtro = new Filtro();
-            if (ids.Select(ui.Document.GetElement).Count(e => !DestinosDeDescarga.AceitaElemento(e)) < 2)
+            if (ids.Select(ui.Document.GetElement).Count(e => filtro.AllowElement(e) && !DestinosDeDescarga.AceitaElemento(e)) < 2)
             {
                 var iniciais = ids.Select(ui.Document.GetElement).Where(filtro.AllowElement)
                     .Select(e => new Reference(e)).ToList();
                 ids = ui.Selection.PickObjects(ObjectType.Element, filtro,
-                    "Selecione duas ou mais peças e, se desejar, um tubo ou conexão de destino por rede. Clique em Concluir.", iniciais)
+                    "Selecione duas ou mais peças e clique em Concluir para indicar a saída. Você também pode incluir um destino por rede.", iniciais)
                     .Select(r => r.ElementId).ToList();
             }
             var destinos = ids.Select(ui.Document.GetElement).Where(DestinosDeDescarga.AceitaElemento).ToList();
-            var selecao = ColetorPecasSanitarias.LerSelecaoComBocas(ui.Document, ids.Except(destinos.Select(e => e.Id)),
+            var selecao = ColetorPecasSanitarias.LerSelecaoComBocas(ui.Document,
+                ids.Where(id => filtro.AllowElement(ui.Document.GetElement(id))).Except(destinos.Select(e => e.Id)),
                 (nome, opcoes) => JanelaUsoPeca.Escolher(app.MainWindowHandle, nome, opcoes),
                 (nome, bocas) => JanelaUsoPeca.EscolherBoca(app.MainWindowHandle, nome, bocas));
-            selecao.Contexto.Destinos = DestinosDeDescarga.Ler(ui.Document, destinos, selecao.Descargas,
-                (nome, bocas) => JanelaUsoPeca.EscolherDestino(app.MainWindowHandle, nome, bocas));
-            SessaoImplantacao.Iniciar(app, DestinosVentilacao.NoModelo(ui.Document, selecao.Descargas, selecao.Contexto), selecaoAnterior);
+            int EscolherBoca(string nome, string[] bocas) => JanelaUsoPeca.EscolherDestino(app.MainWindowHandle, nome, bocas);
+            string descricaoRumo = null;
+            if (destinos.Count > 0)
+                selecao.Contexto.Destinos = DestinosDeDescarga.Ler(ui.Document, destinos, selecao.Descargas, EscolherBoca);
+            else
+            {
+                var saidas = selecao.Descargas.Select(p => p.SaidaMm.EmPes()).ToArray();
+                if (saidas.Length < 2) throw new ArgumentException("Selecione pelo menos duas peças com saída identificada.");
+                var centro = new XYZ(saidas.Average(p => p.X), saidas.Average(p => p.Y), saidas.Average(p => p.Z));
+                string aviso = null;
+                while (true)
+                {
+                    var ponto = IndicacaoSaida.Escolher(ui, centro, out var elemento, aviso);
+                    if (elemento != null)
+                    {
+                        try { selecao.Contexto.Destinos = DestinosDeDescarga.LerIndicacao(ui.Document, elemento, ponto, selecao.Descargas, EscolherBoca); }
+                        catch (ArgumentException erro) { aviso = erro.Message; continue; }
+                    }
+                    else
+                    {
+                        var rumo = new XYZ(ponto.X - centro.X, ponto.Y - centro.Y, 0);
+                        if (rumo.GetLength() < 1.0 / 304.8)
+                        { aviso = "Clique mais longe do centro das peças para definir o sentido."; continue; }
+                        var indicado = rumo.Normalize().SemUnidade();
+                        var efetivo = PlanejadorSanitario.RumoDeMontagem(selecao.Descargas, indicado, out bool gradesDiferentes);
+                        selecao.Contexto.DirecaoSaidaPreferida = efetivo;
+                        double angulo = Math.Atan2(efetivo.Y, efetivo.X);
+                        double ajuste = Math.Abs(Math.Atan2(indicado.X * efetivo.Y - indicado.Y * efetivo.X,
+                            indicado.X * efetivo.X + indicado.Y * efetivo.Y)) * 180 / Math.PI;
+                        double azimute = (Math.Round(angulo * 180 / Math.PI, 1) + 360) % 360;
+                        descricaoRumo = $"Saída a {azimute:0.#}° de +X · ajuste ao clique {ajuste:0.#}°";
+                        if (gradesDiferentes) descricaoRumo += " · bocas com orientações distintas";
+                    }
+                    break;
+                }
+            }
+            SessaoImplantacao.IniciarComRumo(app, DestinosVentilacao.NoModelo(ui.Document, selecao.Descargas, selecao.Contexto),
+                selecaoAnterior, descricaoRumo);
             return Result.Succeeded;
         }
 

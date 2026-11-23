@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using TrichesMEP.Hidro.Core.Geometria;
-using CustoDeRede = System.ValueTuple<int,int,int,double>;
+using CustoDeRede = System.ValueTuple<int,int,double,int,double>;
 
 namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 {
@@ -47,7 +47,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         private static List<TrechoSanitario> CombinarRedesComDestino(
             IEnumerable<IGrouping<TipoTrechoSanitario,PecaSanitaria>> grupos,PecaSanitaria[] saidas,
             Dictionary<PecaSanitaria,double> cargas,List<TrechoSanitario> entradas,
-            IReadOnlyList<DestinoSanitario> alvos,int lado)
+            IReadOnlyList<DestinoSanitario> alvos,int lado,Ponto? rumo=null)
         {
             var bancos=new List<List<List<TrechoSanitario>>>();
             var custos=new Dictionary<List<TrechoSanitario>,CustoDeRede>();
@@ -57,6 +57,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 var banco=new List<List<TrechoSanitario>>();
                 var destino=alvos.Where(d=>d.Rede==grupo.Key).ToArray();
                 var fixas=entradas.Where(t=>t.Tipo==grupo.Key).ToList();
+                bool orientar=rumo.HasValue && destino.Length==0;
                 var recusas=new RecusasDeChegada();
                 string motivo=null;
                 // A/B fixa o lado da primeira rede. Cada rede vizinha é livre para chegar ao
@@ -79,12 +80,21 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                         Ventilar(tomada,-l*uy,l*ux,cargas[p]<=12?40:cargas[p]<=18?50:75,cargas[p],p.Id,direta);
                         Registrar(direta);
                     }
+                    if(orientar)
+                        foreach(double eixoDeSaida in EixosParaSaida(rumo.Value))
+                        foreach(bool compacto in new[]{true,false})
+                        {
+                            var direta=new List<TrechoSanitario>(fixas);
+                            try { TracarGrupo(pecas,cargas,l,0,grupo.Key,direta,compacto,eixoDeSaida,true,true); }
+                            catch(ArgumentException e) { motivo=e.Message; continue; }
+                            Registrar(direta);
+                        }
                     foreach(double eixo in EixosDaBateria(pecas))
                     foreach(bool compacto in new[]{true,false})
                     foreach(int giro in new[]{0,45,-45,90,-90,135,-135,180})
                     {
                         var ramal=new List<TrechoSanitario>(fixas);
-                        try { TracarGrupo(pecas,cargas,l,giro,grupo.Key,ramal,compacto,eixo); }
+                        try { TracarGrupo(pecas,cargas,l,giro,grupo.Key,ramal,compacto,eixo,emPlanta:orientar); }
                         catch(ArgumentException e) { motivo=e.Message; continue; }
                         Registrar(ramal);
                     }
@@ -96,17 +106,24 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                             Registrar(ramal);
                         }
                 }
+                if(orientar && banco.All(r=>custos[r].Item1>0))
+                    foreach(var candidata in VariarSaidaDasPecas(pecas,cargas,fixas,grupo.Key,lado,rumo.Value))
+                        Registrar(candidata);
                 if(banco.Count==0)
                     throw new ArgumentException(recusas.Motivo ?? $"Rede {grupo.Key}: {motivo ?? "as tubulações interferem entre si."}");
-                foreach(var r in banco) custos[r]=CustoDeRota(r,saidas);
                 bancos.Add(banco.OrderBy(r=>custos[r]).ToList());
 
                 void Registrar(List<TrechoSanitario> ramal)
                 {
+                    if(orientar && !TentarOrientarSaida(ramal,grupo.Key,rumo.Value)) return;
                     if(destino.Length>0 ? !LigarDestino(ramal,destino[0],recusas) : InterferenciaSanitaria.TemChoque(ramal)) return;
                     if(!banco.Any(outra=>outra.Count==ramal.Count && outra.Zip(ramal,(a,b)=>
                         a.Tipo==b.Tipo && a.PecaId==b.PecaId && a.InicioMm.Equals(b.InicioMm) && a.FimMm.Equals(b.FimMm) &&
-                        a.DnMm==b.DnMm).All(igual=>igual))) banco.Add(ramal);
+                        a.DnMm==b.DnMm).All(igual=>igual)))
+                    {
+                        banco.Add(ramal);
+                        custos[ramal]=CustoParaEscolha(ramal,saidas,rumo.HasValue,orientar ? alvos : null);
+                    }
                 }
             }
             var combinacao=new List<TrechoSanitario>();
@@ -120,7 +137,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             return melhor;
 
             CustoDeRede Somar(CustoDeRede a,CustoDeRede b) =>
-                (a.Item1+b.Item1,a.Item2+b.Item2,a.Item3+b.Item3,a.Item4+b.Item4);
+                (a.Item1+b.Item1,a.Item2+b.Item2,a.Item3+b.Item3,a.Item4+b.Item4,a.Item5+b.Item5);
             void Combinar(int i,CustoDeRede custo)
             {
                 if(i==bancos.Count)
@@ -177,8 +194,37 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             }
         }
 
+        // Uma diagonal entre dois trechos retos pode mudar de estação mantendo as mesmas
+        // curvas e bocas. Ofereça essa alternativa quando poupar curvas e comprimento
+        // em relação à segunda implantação, preservando também a implantação anterior.
+        private static void TestarAproximacaoMaisLonga(List<AlternativaSanitaria> alternativas, PecaSanitaria[] pecas,
+            DestinoSanitario d, List<string> pendencias)
+        {
+            if (Math.Abs(d.DirecaoExterna.Z) > 0.1 || alternativas.Any(a => a.DeficitBolsasMm > 0 || a.ReducaoNaJuncao)) return;
+            var avaliadas = alternativas.Select(a => new { Rede = a, Custo = CustoParaEscolha(a.Trechos, pecas, true) })
+                .OrderBy(a => a.Custo).ToArray();
+            if (avaliadas[0].Custo.Primeiro >= avaliadas[1].Custo.Primeiro) return;
+            var rede = avaliadas[0].Rede.Trechos;
+            var final = rede.Last(t => t.Tipo == d.Rede);
+            var coletor = rede.Where(t => t.Tipo == d.Rede && !t.PecaId.HasValue && t.Uhc == final.Uhc).ToArray();
+            if (coletor.Length != 3 || coletor.Any(t => t.DnMm != final.DnMm) ||
+                !coletor[0].FimMm.Equals(coletor[1].InicioMm) || !coletor[1].FimMm.Equals(final.InicioMm)) return;
+            var nova = rede.Except(coletor).ToList();
+            nova.Add(coletor[0]);
+            double retaFinal = RotaRamal.Horizontal(final.InicioMm, final.FimMm);
+            double reservaFinal = retaFinal + Math.Max(6 * final.DnMm, RotaRamal.Horizontal(pecas[0].SaidaMm, pecas[1].SaidaMm));
+            if (!LigarDestino(nova, d, new RecusasDeChegada(), reservaFinal: reservaFinal)) return;
+            var custo = CustoParaEscolha(nova, pecas, true);
+            if (custo.Primeiro != avaliadas[0].Custo.Primeiro || custo.Segundo > avaliadas[1].Custo.Segundo) return;
+            var mesmaJuncao = avaliadas[0].Rede;
+            alternativas[alternativas.IndexOf(mesmaJuncao)] = new AlternativaSanitaria("Mesmo ramal, aproximação curta na espera",
+                rede.ToList(), pendencias) { DestinosAtendidos = mesmaJuncao.DestinosAtendidos };
+            alternativas.Add(new AlternativaSanitaria("Mesmo ramal, aproximação longa na espera", nova, pendencias)
+                { DestinosAtendidos = mesmaJuncao.DestinosAtendidos });
+        }
+
         private static bool LigarDestino(List<TrechoSanitario> trechos, DestinoSanitario d,
-            RecusasDeChegada recusas,bool compacto=false,double reservaInicial=0)
+            RecusasDeChegada recusas,bool compacto=false,double reservaInicial=0,double reservaFinal=0)
         {
             // O trecho final livre parte da última junção ou da última tomada do circuito.
             int i = trechos.FindLastIndex(t => t.Tipo == d.Rede && !t.PecaId.HasValue);
@@ -200,7 +246,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             return false;
             List<TrechoSanitario> Chegada(bool diagonal,bool contornar,out bool tentarVertical) => compacto ?
                 recusas.Chegada(terminal,d,diagonal,contornar,reservaInicial,out tentarVertical) :
-                ChegadaAoConector(terminal,d,recusas,diagonal,contornar,out tentarVertical,false,0);
+                ChegadaAoConector(terminal,d,recusas,diagonal,contornar,out tentarVertical,false,0,reservaFinal);
 
             bool Encaixa(List<TrechoSanitario> novos)
             {
@@ -215,7 +261,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         }
 
         private static List<TrechoSanitario> ChegadaAoConector(TrechoSanitario terminal, DestinoSanitario d,
-            RecusasDeChegada recusas, bool preferirDiagonal,bool contornar, out bool tentarVertical,bool compacto,double reservaInicial)
+            RecusasDeChegada recusas, bool preferirDiagonal,bool contornar, out bool tentarVertical,bool compacto,double reservaInicial,double reservaFinal=0)
         {
             tentarVertical=false;
             var a = terminal.InicioMm;
@@ -238,7 +284,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 Math.Abs((b.X-a.X)*u.Y-(b.Y-a.Y)*u.X) < 0.01 &&
                 (vertical || -(n.X*u.X+n.Y*u.Y)/Math.Sqrt(n.X*n.X+n.Y*n.Y) > Math.Cos(Math.PI/720));
             var planta = reto ? new List<Ponto>{a,b} :
-                LigacaoCaixaSanitaria.CaminhoDe45(a,b,u,vertical ? (Ponto?)null : n,dn,resguardarFace:!contornar,compacto:compacto,minimoInicial:reservaInicial);
+                LigacaoCaixaSanitaria.CaminhoDe45(a,b,u,vertical ? (Ponto?)null : n,dn,resguardarFace:!contornar,compacto:compacto,minimoInicial:reservaInicial,minimoFinal:reservaFinal);
             if (planta == null)
             { recusas.Geometria(d,"sem espaço para aproximar os eixos das duas bocas com curvas de 45°."); return null; }
             double comprimento = Enumerable.Range(1,planta.Count-1).Sum(i => RotaRamal.Horizontal(planta[i-1],planta[i]));

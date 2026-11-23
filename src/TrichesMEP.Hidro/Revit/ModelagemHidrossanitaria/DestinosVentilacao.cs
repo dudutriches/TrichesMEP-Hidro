@@ -47,23 +47,35 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             var maximo = new Ponto(terminais.Max(p => p.X) + alcance, terminais.Max(p => p.Y) + alcance,
                 Math.Max(cota ?? 0, terminais.Max(p => p.Z)) + alcance);
             var colunas = new List<ColunaVentilacao>();
+            var sistemasComClasseSanitaria = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+            var tiposVerificados = new Dictionary<ElementId,bool>();
             using (var envelope = new Outline(minimo.EmPes(), maximo.EmPes()))
             using (var filtro = new BoundingBoxIntersectsFilter(envelope))
             using (var coletor = new FilteredElementCollector(doc))
             {
                 foreach (var tubo in coletor.OfClass(typeof(Pipe)).WherePasses(filtro).Cast<Pipe>())
                 {
-                    if (MontadorRamal.Sistema(tubo)?.SystemClassification != MEPSystemClassification.Vent ||
-                        !ExisteNaFase(tubo) || (tubo.DesignOption != null && !opcoes.Contains(tubo.DesignOption.Id.IntegerValue))) continue;
+                    var sistema = MontadorRamal.Sistema(tubo);
+                    if (sistema == null) continue;
+                    bool classeVent = sistema.SystemClassification == MEPSystemClassification.Vent;
+                    if (!classeVent)
+                    {
+                        if (!tiposVerificados.TryGetValue(sistema.Id,out bool nomeVent))
+                            tiposVerificados[sistema.Id] = nomeVent = VentilacaoExistente.NomeDeVentilacaoComClasseSanitaria(sistema);
+                        if (!nomeVent) continue;
+                    }
+                    if (!ExisteNaFase(tubo) || (tubo.DesignOption != null && !opcoes.Contains(tubo.DesignOption.Id.IntegerValue))) continue;
                     if (!((tubo.Location as LocationCurve)?.Curve is Line linha)) continue;
                     var a = linha.GetEndPoint(0).EmMm();
                     var b = linha.GetEndPoint(1).EmMm();
                     if (Math.Abs(a.X - b.X) > Medida.Epsilon || Math.Abs(a.Y - b.Y) > Medida.Epsilon) continue;
+                    if (!classeVent) { sistemasComClasseSanitaria.Add(sistema.Name); continue; }
                     var baseMm = a.Z < b.Z ? a : b;
                     colunas.Add(new ColunaVentilacao(tubo.Id.IntegerValue, baseMm, Math.Max(a.Z, b.Z), tubo.Diameter * Medida.MmPorPe));
                 }
             }
-            return alternativas.Select(a => EncaminhamentoVentilacao.Propor(a, cota, colunas)).ToList();
+            string nomes = string.Join(", ", sistemasComClasseSanitaria.Select(s => "“" + s + "”"));
+            return alternativas.Select(a => EncaminhamentoVentilacao.Propor(a, cota, colunas, nomes)).ToList();
         }
     }
 }

@@ -12,6 +12,37 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         private static readonly Ponto Canto2 = new Ponto(180, 640, 300);
 
         [Theory]
+        [InlineData(0,0,1,10,20)]
+        [InlineData(2,1,-1,50,40)]
+        [InlineData(-2,-1,1,50,40)]
+        public void CliqueEmVistaOrtograficaInterceptaONivelDasPecas(double nx,double ny,double nz,double x,double y)
+        {
+            Assert.True(ProjecaoCursorRamal.TentarNoNivel(new Ponto(10,20,50),new Ponto(nx,ny,nz),new Ponto(0,0,30),out var hit));
+            Assert.Equal(x,hit.X,8); Assert.Equal(y,hit.Y,8); Assert.Equal(30,hit.Z);
+        }
+
+        [Fact]
+        public void VistaDeFrenteNaoInventaProfundidadeParaOCliqueVazio()
+        {
+            Assert.False(ProjecaoCursorRamal.TentarNoNivel(new Ponto(10,20,30),new Ponto(1,0,0),default,out _));
+        }
+
+        [Fact]
+        public void SelecaoEmPlantaMantemACotaNoTrechoDePrumadaMesmoQuandoOutroAndarSeSobrepoe()
+        {
+            var click=new Ponto(101,198,0);
+            Assert.Equal(7500,ProjecaoCursorRamal.PontoNoEixoEmPlanta(click,7500,new Ponto(100,200,6000),new Ponto(100,200,9000)).Z);
+            Assert.Equal(3000,ProjecaoCursorRamal.PontoNoEixoEmPlanta(click,7500,new Ponto(100,200,0),new Ponto(100,200,3000)).Z);
+        }
+
+        [Fact]
+        public void TuboInclinadoEmPlantaUsaACotaInterpoladaDoElementoSelecionado()
+        {
+            var p=ProjecaoCursorRamal.PontoNoEixoEmPlanta(new Ponto(300,80,0),9000,new Ponto(0,100,1200),new Ponto(1000,100,1180));
+            Assert.Equal(new Ponto(300,100,1194),p);
+        }
+
+        [Theory]
         [InlineData(100, 50, -60, 320)]
         [InlineData(900, 450, 340, 520)]
         [InlineData(500, 250, 140, 420)]

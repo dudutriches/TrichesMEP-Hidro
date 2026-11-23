@@ -17,6 +17,47 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             new DestinoSanitario(14130791,0,TipoTrechoSanitario.Esgoto,P(-48324.068,81002.505,z),P(0,0.999950,0.0099995),dn);
 
         [Theory]
+        [InlineData(0)]
+        [InlineData(37)]
+        public void DuasChegadasAoMesmoColetorAproveitamAQuedaSemContramarcha(double graus)
+        {
+            double rad = graus * Math.PI / 180, c = Math.Cos(rad), s = Math.Sin(rad);
+            Ponto Girar(double x, double y, double z) => P(x*c-y*s, x*s+y*c, z);
+            var bacia = new PecaSanitaria(7, TipoPecaSanitaria.Bacia, P(0,0,0), 100) { DirecaoSaida=P(0,0,-1) };
+            var caixa = new PecaSanitaria(19, TipoPecaSanitaria.CaixaSifonada, Girar(-38.855,332.477,-437.328), 50)
+                { DirecaoSaida=Girar(-1,0,0) };
+            var destino = new DestinoSanitario(37, 0, TipoTrechoSanitario.Esgoto,
+                Girar(-5911.487,-3375.227,-536.364), Girar(0,0.999950152,0.009984685), 100);
+            var contexto = new ContextoImplantacao { Destinos = new[] { destino } };
+            var primeiras = GeradorImplantacoes.Gerar(new[] { bacia, caixa }, contexto).Take(2).ToArray();
+            Assert.Equal(2, primeiras.Length);
+            var comprimentosFinais = primeiras.Select(op =>
+            {
+                Assert.Same(destino, Assert.Single(op.Rede.DestinosAtendidos));
+                var trechos = op.Rede.Trechos.Where(t => t.Tipo == destino.Rede).ToArray();
+                var terminal = Assert.Single(trechos, t => t.FimMm.Equals(destino.PontoMm));
+                Assert.Equal(100, terminal.DnMm);
+                Assert.All(trechos, t =>
+                {
+                    double dx = t.FimMm.X-t.InicioMm.X, dy = t.FimMm.Y-t.InicioMm.Y;
+                    Assert.True(dx*c+dy*s < 0.01 && -dx*s+dy*c < 0.01);
+                    Assert.True(t.InicioMm.Z > t.FimMm.Z);
+                    if (t.DeclividadePercentual.HasValue)
+                        Assert.True(t.DeclividadePercentual >= DeclividadeRamal.MinimoUsual(t.DnMm)-1e-6);
+                });
+                double Horizontal2(TrechoSanitario t) => Math.Pow(t.FimMm.X-t.InicioMm.X,2) + Math.Pow(t.FimMm.Y-t.InicioMm.Y,2);
+                var comprimento = trechos.Sum(t => Math.Sqrt(Horizontal2(t) + Math.Pow(t.FimMm.Z-t.InicioMm.Z,2)));
+                Assert.InRange(comprimento, 8600, 9000);
+                var topo = TopologiaConexoesSanitarias.Analisar(trechos);
+                Assert.Empty(topo.Pendencias);
+                Assert.Equal(4, topo.Nos.Count(n => n.Tipo == TipoConexaoSanitaria.Joelho));
+                return Math.Sqrt(Horizontal2(terminal));
+            }).ToArray();
+            Assert.InRange(comprimentosFinais[0], 199, 201);
+            Assert.InRange(comprimentosFinais[1], 799, 801);
+        }
+
+        [Theory]
         [InlineData(-3914.635)]
         [InlineData(-3955.384)]
         [InlineData(-4100)]

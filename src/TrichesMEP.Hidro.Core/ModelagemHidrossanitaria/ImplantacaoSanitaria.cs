@@ -7,6 +7,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 {
     public sealed class ContextoImplantacao
     {
+        /// <summary>Rumo em planta para a ponta livre de cada rede sem receptor selecionado.</summary>
+        public Ponto? DirecaoSaidaPreferida { get; set; }
         public IReadOnlyList<DestinoSanitario> Destinos { get; set; } = Array.Empty<DestinoSanitario>();
         public IReadOnlyList<AmbienteImplantacao> Ambientes { get; set; } = Array.Empty<AmbienteImplantacao>();
         public IReadOnlyList<GeometriaPecaImplantacao> Geometrias { get; set; } = Array.Empty<GeometriaPecaImplantacao>();

@@ -22,6 +22,10 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 
         public static AlternativaSanitaria Propor(AlternativaSanitaria alternativa, double? topoAparelhosMm,
             IReadOnlyList<ColunaVentilacao> colunas)
+            => Propor(alternativa, topoAparelhosMm, colunas, null);
+
+        public static AlternativaSanitaria Propor(AlternativaSanitaria alternativa, double? topoAparelhosMm,
+            IReadOnlyList<ColunaVentilacao> colunas, string sistemasComClasseSanitaria)
         {
             var trechos = alternativa.Trechos.ToList();
             var pendencias = alternativa.Pendencias.ToList();
@@ -73,7 +77,18 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 pendencias.Add("Ligação proposta à coluna de ventilação do modelo (ID " + string.Join(", ", ligacoes.Keys.OrderBy(i => i))
                     + "). Confirmar a borda de transbordamento real, a capacidade da coluna, as interferências e a continuidade até a cobertura.");
             if (propostas < esperas.Length)
-                pendencias.Add($"{esperas.Length - propostas} espera(s) sem coluna de ventilação com ligação viável em até 6 m. Confira o DN, a cota disponível para encaixe e as interferências.");
+            {
+                int semOpcao = esperas.Count(e => e.Opcoes.Length == 0);
+                if (validas.Length == 0)
+                    pendencias.Add($"{semOpcao} espera(s) sem coluna de ventilação identificada na pesquisa de 6 m do modelo.");
+                else if (semOpcao > 0)
+                    pendencias.Add($"{semOpcao} espera(s) sem coluna de ventilação que atenda ao DN, ao alcance e à altura disponível para encaixe.");
+                int semPassagem = esperas.Length - propostas - semOpcao;
+                if (semPassagem > 0)
+                    pendencias.Add($"{semPassagem} espera(s) sem coluna com passagem livre. As colunas candidatas atenderam ao DN e à altura, mas o traçado encontrou interferência ou espaçamento insuficiente entre tomadas.");
+                if (!string.IsNullOrWhiteSpace(sistemasComClasseSanitaria))
+                    pendencias.Add($"Na região pesquisada há tubo vertical em sistema de nome {sistemasComClasseSanitaria}, classificado como esgoto no Revit. Confira a classificação e o percurso conectado antes de usar esse tubo para a ventilação.");
+            }
             return new AlternativaSanitaria(alternativa.Nome, trechos, pendencias) { DestinosAtendidos = alternativa.DestinosAtendidos };
         }
 
