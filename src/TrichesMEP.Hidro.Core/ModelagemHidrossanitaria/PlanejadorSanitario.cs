@@ -6,7 +6,7 @@ using TrichesMEP.Hidro.Core.Geometria;
 namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 {
     /// <summary>Traçados preliminares dos eixos, em mm. A seleção contém as saídas e as entradas livres efetivamente lidas.</summary>
-    public static class PlanejadorSanitario
+    public static partial class PlanejadorSanitario
     {
         private static readonly int[] Diametros = { 40, 50, 75, 100 };
         private static readonly int[] CapacidadeRamal = { 3, 6, 20, 160 }; // NBR 8160:1999, tabela 5.
@@ -105,19 +105,38 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 string nome = "Ramal comum pelo lado " + (lado == 1 ? "A" : "B");
                 try
                 {
-                    List<TrechoSanitario> trechos = null;
+                    List<TrechoSanitario> melhor = null;
+                    var grupos=saidas.GroupBy(Rede).ToArray();
+                    (int Desvios,int CurvasCaixa,int CurvasTotais,double Comprimento) custoMelhor=default;
+                    void Avaliar(List<TrechoSanitario> candidata)
+                    {
+                        if (candidata.Any(t=>!Medida.Finito(t.InicioMm) || !Medida.Finito(t.FimMm) ||
+                            t.InicioMm.Equals(t.FimMm) || !Medida.Finito(Comprimento(t.InicioMm,t.FimMm)))) return;
+                        if (InterferenciaSanitaria.TemChoque(candidata)) return;
+                        var custo=CustoDeRota(candidata,saidas);
+                        if (melhor==null || custo.CompareTo(custoMelhor)<0) { melhor=candidata; custoMelhor=custo; }
+                    }
+                    string ultimaRecusa=null;
+                    foreach (bool compacto in new[]{true,false})
                     foreach (int giro in new[] { 0, 45, -45, 90, -90, 135, -135, 180 })
                     {
-                        trechos = new List<TrechoSanitario>(baseTrechos);
-                        foreach (var grupo in saidas.GroupBy(Rede)) TracarGrupo(grupo.ToArray(), cargas, lado, giro, grupo.Key, trechos);
-                        if (trechos.Any(t => !Medida.Finito(t.InicioMm) || !Medida.Finito(t.FimMm) ||
-                            t.InicioMm.Equals(t.FimMm) || !Medida.Finito(Comprimento(t.InicioMm, t.FimMm))))
-                            throw new ArgumentException("Coordenadas fora da precisão disponível para o traçado.");
-                        if (!InterferenciaSanitaria.TemChoque(trechos)) break;
-                        trechos = null;
+                        var trechos=new List<TrechoSanitario>(baseTrechos);
+                        try { foreach (var grupo in grupos) TracarGrupo(grupo.ToArray(), cargas, lado, giro, grupo.Key, trechos,compacto); }
+                        catch(ArgumentException e) { ultimaRecusa=e.Message; continue; }
+                        Avaliar(trechos);
                     }
-                    if (trechos == null) throw new ArgumentException("As tubulações propostas interferem entre si.");
-                    alternativas.Add(new AlternativaSanitaria(nome, trechos, pendencias));
+                    var sanitarios=grupos.FirstOrDefault(g=>g.Key==TipoTrechoSanitario.Esgoto);
+                    if (sanitarios!=null)
+                        foreach(var compacta in RotasDaCaixa(sanitarios.ToArray(),cargas,lado))
+                        {
+                            var completa=new List<TrechoSanitario>(baseTrechos);
+                            completa.AddRange(compacta);
+                            try { foreach(var grupo in grupos.Where(g=>g!=sanitarios)) TracarGrupo(grupo.ToArray(),cargas,lado,0,grupo.Key,completa); }
+                            catch(ArgumentException e) { ultimaRecusa=e.Message; continue; }
+                            Avaliar(completa);
+                        }
+                    if (melhor == null) throw new ArgumentException(ultimaRecusa??"As tubulações propostas interferem entre si.");
+                    alternativas.Add(new AlternativaSanitaria(nome, melhor, pendencias));
                 }
                 catch (ArgumentException e) { recusas.Add(nome + " — " + e.Message); }
             }
@@ -272,7 +291,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             new Ponto(a.X + ux * mm, a.Y + uy * mm, a.Z - mm * quedaPercentual / 100);
 
         private static void TracarGrupo(PecaSanitaria[] grupo, Dictionary<PecaSanitaria, double> cargas,
-            int lado, int giro, TipoTrechoSanitario tipo, List<TrechoSanitario> trechos)
+            int lado, int giro, TipoTrechoSanitario tipo, List<TrechoSanitario> trechos,bool compacto=false)
         {
             var origem = grupo[0].SaidaMm;
             double largura = grupo.Max(p => p.SaidaMm.X) - grupo.Min(p => p.SaidaMm.X);
@@ -309,6 +328,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     return b;
                 }).ToArray();
                 double afastamento = tipo == TipoTrechoSanitario.Esgoto ? 1000 : tipo == TipoTrechoSanitario.Gordura ? 1400 : 1800;
+                if (compacto) afastamento=5*bracos.Max(b=>b.Dn);
                 linha = bracos.Max(b => b.Lateral) + afastamento;
                 foreach (var b in bracos)
                 {

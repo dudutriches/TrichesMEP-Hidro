@@ -138,8 +138,26 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             int avisos = Selecionada.Pendencias.Concat(Selecionada.Rede.Pendencias)
                 .Concat(montagem?.Pendencias ?? Array.Empty<string>()).Distinct().Count();
             if (montagem != null)
+            {
                 _resumoConexoes.Text = (ConexoesDesenhadas == 1 ? "1 conexão na vista" : ConexoesDesenhadas + " conexões na vista") +
                     (montagem.Pendencias.Count == 0 ? "" : " · conferir montagem em Detalhes");
+                var caixas = new HashSet<int>(Selecionada.Pecas.Where(p => p.Tipo == TipoPecaSanitaria.CaixaSifonada).Select(p => p.Id));
+                if (caixas.Count > 0 && montagem.Pendencias.Count == 0)
+                {
+                    var tubos = montagem.Tubos.Where(e => {
+                        var t = Selecionada.Rede.Trechos[e.IndiceTrecho];
+                        return t.Tipo == TipoTrechoSanitario.Esgoto && t.PecaId.HasValue && caixas.Contains(t.PecaId.Value);
+                    }).ToArray();
+                    if (tubos.Length > 0 && tubos.All(e => e.InstanciaTemporariaId > 0))
+                    {
+                        var joelhos = montagem.Conexoes.Count(c => c.Sistema == TipoTrechoSanitario.Esgoto &&
+                            c.Classe == Autodesk.Revit.DB.PartType.Elbow && c.PecaDoRamal.HasValue && caixas.Contains(c.PecaDoRamal.Value));
+                        double metros = tubos.Sum(e => e.Inicio.DistanceTo(e.Fim)) * 0.3048;
+                        _resumoConexoes.Text += Environment.NewLine + (caixas.Count == 1 ? "Saída da caixa" : "Saídas das caixas") +
+                            $" · {joelhos} {(joelhos == 1 ? "joelho" : "joelhos")} · {metros:0.00} m de tubo";
+                    }
+                }
+            }
             _detalhes.Content = avisos == 0 ? "Detalhes" : "Detalhes · " + avisos + " pend.";
         }
         private void Exibir()

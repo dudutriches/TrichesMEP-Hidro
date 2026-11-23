@@ -36,13 +36,14 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             var caixa = new GeometriaPecaImplantacao(2, TipoPecaSanitaria.CaixaSifonada, P(800, 800, -100))
                 { AmbienteId = "banheiro", RaioMm = 75 };
             var pecas = Pecas(vaso, caixa);
+            pecas[0].DirecaoSaida=P(0,0,-1);
+            pecas[1].DirecaoSaida=P(0,-1,0);
             var entrada = new EntradaCaixaSanitaria(P(750, 800, -90), 40) { Direcao = P(-1, 0) };
             pecas[1].Entradas = new[] {entrada};
             var contexto = new ContextoImplantacao { Ambientes = new[] {Ambiente(Retangulo(0, 0, 2000, 1800))}, Geometrias = new[] {vaso, caixa} };
             var opcoes = GeradorImplantacoes.Gerar(pecas, contexto);
             Assert.Contains(opcoes, o => o.Existente);
-            Assert.True(opcoes[0].Existente);
-            Assert.False(opcoes[1].Existente);
+            Assert.Equal(3,opcoes.Take(3).Select(o=>o.Posicoes.Single(p=>p.Id==2).CentroPropostoMm).Distinct().Count());
             foreach (var lado in new[] {1, -1})
             {
                 var o = opcoes.First(c => c.Nome.Contains(lado == 1 ? "direita" : "esquerda"));
@@ -53,8 +54,14 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
                 Assert.False(o.Posicoes.Single(p => p.Id == 1).Movida);
                 var proposta = o.Pecas.Single(p => p.Id == 2);
                 Assert.Equal(pos.CentroPropostoMm, proposta.SaidaMm);
-                Assert.Equal(pos.CentroPropostoMm.X - 50, proposta.Entradas[0].PontoMm.X, 6);
+                double rad=pos.RotacaoGraus*Math.PI/180;
+                Assert.Equal(pos.CentroPropostoMm.X - 50*Math.Cos(rad), proposta.Entradas[0].PontoMm.X, 6);
+                Assert.Equal(pos.CentroPropostoMm.Y - 50*Math.Sin(rad), proposta.Entradas[0].PontoMm.Y, 6);
                 Assert.Equal(-90, proposta.Entradas[0].PontoMm.Z, 6);
+                Assert.Equal(-Math.Cos(rad), proposta.Entradas[0].Direcao.Value.X, 6);
+                Assert.Equal(-Math.Sin(rad), proposta.Entradas[0].Direcao.Value.Y, 6);
+                Assert.Equal(Math.Sin(rad), proposta.DirecaoSaida.Value.X, 6);
+                Assert.Equal(-Math.Cos(rad), proposta.DirecaoSaida.Value.Y, 6);
                 Assert.Contains(o.Rede.Trechos, t => t.PecaId == 2 && t.InicioMm.Equals(proposta.SaidaMm));
             }
             Assert.Equal(P(800, 800, -100), pecas[1].SaidaMm);

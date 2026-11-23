@@ -32,6 +32,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         public double? DiametroCorpoMm { get; set; }
         public double? FechoHidricoMm { get; set; }
         public string UnidadeAutonoma { get; set; }
+        public bool GiroDeCaixaBloqueado { get; set; }
         public IReadOnlyList<EntradaCaixaSanitaria> Entradas { get; set; } = Array.Empty<EntradaCaixaSanitaria>();
     }
 

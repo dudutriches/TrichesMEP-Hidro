@@ -38,12 +38,6 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
                     Assert.All(ramal, t => Assert.True(t.FimMm.Z < t.InicioMm.Z));
                     Assert.All(ramal.Where(t => t.DeclividadePercentual.HasValue),
                         t => Assert.True(t.DeclividadePercentual.Value + 1e-7 >= DeclividadeRamal.MinimoUsual(t.DnMm)));
-                    var juncao = ramal.Last();
-                    var comum = a.Trechos.First(t => t.PecaId == null && t.InicioMm.Equals(juncao.FimMm));
-                    double cosseno = ((juncao.FimMm.X - juncao.InicioMm.X) * (comum.FimMm.X - comum.InicioMm.X)
-                        + (juncao.FimMm.Y - juncao.InicioMm.Y) * (comum.FimMm.Y - comum.InicioMm.Y))
-                        / (Horizontal(juncao.InicioMm, juncao.FimMm) * Horizontal(comum.InicioMm, comum.FimMm));
-                    Assert.Equal(Math.Sqrt(0.5), cosseno, 7);
                     int indiceTomada = Array.FindIndex(ramal, t => t.FimMm.Equals(vent.First().InicioMm));
                     Assert.True(indiceTomada >= 0);
                     double ateTomada = ramal.Take(indiceTomada + 1).Sum(t => Distancia(t.InicioMm, t.FimMm));
@@ -51,8 +45,12 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
                     Assert.All(vent, t => Assert.True(t.FimMm.Z > t.InicioMm.Z));
                     Assert.Equal(vent[0].FimMm, vent[1].InicioMm);
                 }
+                var topologia=TopologiaConexoesSanitarias.Analisar(a.Trechos);
+                var juncao=Assert.Single(topologia.Nos,n=>!n.Ventilacao && n.Tipo==TipoConexaoSanitaria.Juncao);
+                Assert.InRange(juncao.AnguloGraus,44.8,45.2);
+                Assert.Equal(new[]{50d,100d,100d},juncao.Portas.Select(p=>p.DnMm).OrderBy(d=>d));
                 var comuns = a.Trechos.Where(t => t.PecaId == null).ToArray();
-                Assert.Equal(comuns[0].FimMm, comuns[1].InicioMm);
+                for(int i=1;i<comuns.Length;i++) Assert.Equal(comuns[i-1].FimMm,comuns[i].InicioMm);
                 Assert.Equal(8, comuns.Last().Uhc);
                 Assert.Equal(100, comuns.Last().DnMm);
             }

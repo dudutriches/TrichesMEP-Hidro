@@ -193,7 +193,7 @@ internal static partial class Bancada
             var eixo = opcao.Rede.Trechos[i];
             Exigir(Math.Abs(nativo.Dn-eixo.DnMm)<=0.5,"DN do Pipe "+id+" diverge do trecho de projeto.");
             tubulacoes.Add(new {indiceTrecho=i,id=nativo.Id,tipoId=tipo,sistemaId=sistema,nivelId=nivel,
-                inicioMm=Mm(inicio),fimMm=Mm(fim),dnMm=eixo.DnMm,
+                inicioMm=Mm(inicio),fimMm=Mm(fim),dnMm=eixo.DnMm,pecaId=eixo.PecaId,
                 afericaoNativa=ConferirDeclividade(i,eixo,nativo,inicio)});
         }
         foreach (var c in conexoes) idsTemporarios.Add(Inteiro(c,"InstanciaTemporariaId"));
@@ -247,7 +247,15 @@ internal static partial class Bancada
         }
         Exigir(desenhos==Inteiro(sessao,"ConexoesDesenhadas") && (desenhos>0 || pendencias.Length>0), "A vista não confirmou o desenho das conexões reais. "+String.Join(" | ",pendencias));
         Exigir(observador.TodosRevertidos(), "Instâncias de montagem temporárias ainda existem no modelo.");
-        return new {indice, vista=ui.ActiveGraphicalView.Name, transacoesObservadas=observador.Transacoes,
+        var aparelhos=opcao.Pecas.Select(p=>{
+            var pos=opcao.Posicoes.Single(x=>x.Id==p.Id);
+            return new {id=p.Id,tipo=p.Tipo.ToString(),dnMm=p.DnMm,saidaMm=Coord(p.SaidaMm),eixo=p.DirecaoSaida.HasValue?Coord(p.DirecaoSaida.Value):null,
+                centroOriginalMm=Coord(pos.CentroOriginalMm),centroPropostoMm=Coord(pos.CentroPropostoMm),rotacaoGraus=pos.RotacaoGraus,
+                entradas=p.Entradas.Select(e=>new {posicaoMm=Coord(e.PontoMm),dnMm=e.DnMm})};
+        }).ToArray();
+        var eixos=opcao.Rede.Trechos.Select((t,i)=>new {indice=i,tipo=t.Tipo.ToString(),pecaId=t.PecaId,dnMm=t.DnMm,
+            inicioMm=Coord(t.InicioMm),fimMm=Coord(t.FimMm)}).ToArray();
+        return new {indice, vista=ui.ActiveGraphicalView.Name, transacoesObservadas=observador.Transacoes,aparelhos,eixos,
             conexoes=registros, tubos=tubulacoes, tubosConceituais, joelhos=conexoes.Count(Joelho), derivacoes=conexoes.Count(Derivacao),desenhadas=desenhos,
             pendencias,notasCatalogo,temporariosRevertidos=true};
     }

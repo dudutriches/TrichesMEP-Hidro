@@ -216,6 +216,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 throw new ArgumentException("É necessária uma única saída de esgoto com sentido de fluxo definido na família." +
                     (RaloLinearNomeado(nome) ? " Configure na família a boca de descarga do ralo como esgoto sanitário e fluxo de saída." : ""));
             Connector saida = saidas[0];
+            if (saida.IsConnected && RedePluvial(saida))
+                throw new ArgumentException("A saída da peça " + instancia.Id.IntegerValue +
+                    " está ligada ao sistema de águas pluviais do projeto. Selecione uma descarga sanitária.");
             if (saida.IsConnected && idsEstudo == null) throw new ArgumentException("A saída de esgoto já está conectada.");
             bool substituir = saida.IsConnected;
             double dn = LerDn(saida);
@@ -239,6 +242,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             if (tipo == TipoPecaSanitaria.CaixaSifonada)
             {
                 var entradas = portas.Where(c => c.AssignedFlowDirection == FlowDirectionType.In).ToArray();
+                peca.GiroDeCaixaBloqueado = entradas.Any(c => c.IsConnected);
                 foreach (var entrada in entradas.Where(c => c.IsConnected))
                 {
                     if (idsEstudo == null || !ContribuicoesSelecionadas(entrada, idsEstudo))
@@ -257,6 +261,33 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             }
             if (substituir) avisos?.Add(instancia.Id.IntegerValue.ToString(CultureInfo.InvariantCulture));
             return peca;
+        }
+
+        private static bool RedePluvial(Connector saida)
+        {
+            var doc = saida.Owner.Document;
+            bool Pluvial(ElementId id)
+            {
+                if (id == null || !(doc.GetElement(id) is PipingSystemType sistema)) return false;
+                return sistema.SystemClassification == MEPSystemClassification.Storm ||
+                    Regex.IsMatch(TextoComparavel(sistema.Name), @"\b(pluv|pluvial|pluviais|chuva|storm|rainwater)\b");
+            }
+            if (Pluvial(saida.MEPSystem?.GetTypeId())) return true;
+            var vistos = new HashSet<int> { saida.Owner.Id.IntegerValue };
+            var porta = saida;
+            while (porta.IsConnected)
+            {
+                var par = porta.AllRefs.Cast<Connector>().FirstOrDefault(c =>
+                    c.Owner.Id != porta.Owner.Id && PortaFisica(c) && porta.IsConnectedTo(c));
+                if (par == null || !vistos.Add(par.Owner.Id.IntegerValue)) return false;
+                if (par.Owner is Pipe tubo) return Pluvial(tubo.get_Parameter(BuiltInParameter.RBS_PIPING_SYSTEM_TYPE_PARAM)?.AsElementId());
+                if (!(par.Owner is FamilyInstance f) || f.Category?.Id.IntegerValue != (int)BuiltInCategory.OST_PipeFitting)
+                    return false;
+                var outras = PortasDeTubulacao(f).Where(c => c.Id != par.Id).ToArray();
+                if (outras.Length != 1) return false;
+                porta = outras[0];
+            }
+            return false;
         }
 
         private static bool ContribuicoesSelecionadas(Connector entrada, HashSet<int> selecionados)

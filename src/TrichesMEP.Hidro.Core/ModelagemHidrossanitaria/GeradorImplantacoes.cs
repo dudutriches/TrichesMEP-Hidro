@@ -49,6 +49,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             Avaliar("Implantação atual", new Dictionary<int, PosicaoPecaImplantacao>());
             foreach (var lados in Distribuicoes(caixas))
             foreach (bool moverRalo in ralos.Count > 0 ? new[] { false, true } : new[] { false })
+            foreach (double giro in Giros(lados))
             {
                 if (lados.Count == 0 && !moverRalo) continue;
                 var propostas = new Dictionary<int, PosicaoPecaImplantacao>();
@@ -67,9 +68,12 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                                 throw new ArgumentException($"Bacia {bacia.Id}: falta frente ou contorno para identificar o lado.");
                             var lateral = new Ponto(lados[g.Id] * frente.Value.Y, -lados[g.Id] * frente.Value.X, 0);
                             double bordaBacia = Extremo(originais[bacia.Id], lateral, true);
-                            double bordaCaixa = Extremo(originais[g.Id], lateral, false);
+                            var caixa=pecas.First(p=>p.Id==g.Id);
+                            double radianos=caixa.GiroDeCaixaBloqueado || !caixa.DirecaoSaida.HasValue ? 0 : giro;
+                            var orientada=new PosicaoPecaImplantacao(g,g.CentroMm,radianos);
+                            double bordaCaixa = Extremo(orientada, lateral, false);
                             var centro = Somar(new Ponto(bacia.CentroMm.X, bacia.CentroMm.Y, g.CentroMm.Z), lateral, bordaBacia - bordaCaixa + FolgaLateral);
-                            propostas[g.Id] = new PosicaoPecaImplantacao(g, centro, 0);
+                            propostas[g.Id] = new PosicaoPecaImplantacao(g, centro, radianos);
                         }
                     if (moverRalo)
                         foreach (var g in ralos)
@@ -101,16 +105,42 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     }
                     Avaliar(nome, propostas);
                 }
-                catch (ArgumentException e) { avisos.Add(nome + " — " + e.Message); }
+                catch (ArgumentException e) { if (giro==0) avisos.Add(nome + " — " + e.Message); }
             }
             if (result.Count == 0) throw new ArgumentException(string.Join(Environment.NewLine, avisos.Distinct()));
             var comuns = avisos.Distinct().ToArray();
-            // Percorrendo com Espaço, comparar primeiro todas as implantações com o seu primeiro traçado viável.
-            var porPosicao = result.GroupBy(c => c.Posicoes).Select(grupo => grupo.ToArray()).ToArray();
+            // Escolher apenas um giro por combinação de posição e lado do ramal. Cada pose
+            // revalida contornos e as bocas de entrada da caixa antes de entrar na comparação.
+            var idsCaixas=new HashSet<int>(caixas.Select(g=>g.Id));
+            var escolhidos=result.Select(c=>new { Cenario=c,Custo=PlanejadorSanitario.CustoDeRota(c.Rede.Trechos,c.Pecas),
+                Giro=c.Posicoes.Where(p=>idsCaixas.Contains(p.Id)).Sum(p=>Math.Abs(p.RotacaoGraus)) }).GroupBy(a=>a.Cenario.Nome)
+                .Select(g=>
+                {
+                    var baseFixa=g.FirstOrDefault(a=>a.Giro<0.1);
+                    var entradas=baseFixa==null ? null : PlanejadorSanitario.RamaisDeEntrada(baseFixa.Cenario);
+                    return g.Where(a=>
+                    {
+                        if (baseFixa==null || a.Giro<0.1) return true;
+                        if (a.Custo.CurvasTotais>baseFixa.Custo.CurvasTotais || a.Custo.Comprimento>baseFixa.Custo.Comprimento+0.1) return false;
+                        var propostas=PlanejadorSanitario.RamaisDeEntrada(a.Cenario);
+                        return entradas.Count==propostas.Count && entradas.All(e=>propostas.TryGetValue(e.Key,out var p) &&
+                            p.Curvas<=e.Value.Curvas && p.Comprimento<=e.Value.Comprimento+0.1);
+                    }).OrderBy(a=>a.Custo).ThenBy(a=>a.Giro).First();
+                }).ToArray();
+            var porPosicao = escolhidos.GroupBy(a=>a.Cenario.Nome.Substring(0,a.Cenario.Nome.LastIndexOf(" · ",StringComparison.Ordinal)))
+                .Select(g=>g.OrderBy(a=>a.Custo).ThenBy(a=>a.Giro).ToArray()).ToArray();
             var ordenados = Enumerable.Range(0, porPosicao.Max(g => g.Length))
-                .SelectMany(i => porPosicao.Where(g => i < g.Length).Select(g => g[i]));
+                .SelectMany(i => porPosicao.Where(g => i < g.Length).Select(g => g[i])
+                    .OrderBy(a=>a.Custo).ThenBy(a=>a.Giro).Select(a=>a.Cenario));
             return ordenados.Select(c => new ImplantacaoSanitaria(c.Nome, c.Rede, c.Pecas, c.Posicoes,
                 comuns.Concat(c.Pendencias).Distinct().ToArray())).ToArray();
+
+            IEnumerable<double> Giros(Dictionary<int,int> lados)
+            {
+                yield return 0;
+                if (!pecas.Any(p=>lados.ContainsKey(p.Id) && !p.GiroDeCaixaBloqueado && p.DirecaoSaida.HasValue)) yield break;
+                foreach(int graus in new[]{45,-45,90,-90,135,-135,180}) yield return graus*Math.PI/180;
+            }
 
             void Avaliar(string nome, Dictionary<int, PosicaoPecaImplantacao> propostas)
             {

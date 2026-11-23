@@ -8,18 +8,31 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
     {
         internal static bool TemChoque(IReadOnlyList<TrechoSanitario> trechos, int primeiroNovo = 0)
         {
+            var limites=new (double X0,double X1,double Y0,double Y1,double Z0,double Z1)[trechos.Count];
+            for(int i=0;i<trechos.Count;i++) limites[i]=Limites(trechos[i]);
             for (int i = primeiroNovo; i < trechos.Count; i++)
             {
                 var a = trechos[i];
                 for (int j = 0; j < i; j++)
                 {
                     var b = trechos[j];
-                    if (LigacaoPrevista(a, b)) continue;
+                    // Em baterias, a maioria dos trechos pertence a aparelhos distantes.
+                    // Descartar caixas separadas pelo diâmetro antes do ensaio exato de eixos.
                     double folga = (a.DnMm + b.DnMm) / 2 - Medida.Epsilon;
+                    var atual=limites[i]; var outra=limites[j];
+                    if (atual.X0-outra.X1>=folga || outra.X0-atual.X1>=folga ||
+                        atual.Y0-outra.Y1>=folga || outra.Y0-atual.Y1>=folga ||
+                        atual.Z0-outra.Z1>=folga || outra.Z0-atual.Z1>=folga) continue;
+                    if (LigacaoPrevista(a, b)) continue;
                     if (DistanciaQuadrada(a, b) < folga * folga) return true;
                 }
             }
             return false;
+
+            (double,double,double,double,double,double) Limites(TrechoSanitario t) =>
+                (Math.Min(t.InicioMm.X,t.FimMm.X),Math.Max(t.InicioMm.X,t.FimMm.X),
+                 Math.Min(t.InicioMm.Y,t.FimMm.Y),Math.Max(t.InicioMm.Y,t.FimMm.Y),
+                 Math.Min(t.InicioMm.Z,t.FimMm.Z),Math.Max(t.InicioMm.Z,t.FimMm.Z));
         }
 
         private static bool LigacaoPrevista(TrechoSanitario a, TrechoSanitario b)

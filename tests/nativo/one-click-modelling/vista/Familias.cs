@@ -194,8 +194,7 @@ internal static partial class Bancada
     static void CapturarFamilias(UIDocument ui, Assembly produto, Dictionary<string, object> dados, IReadOnlyList<ImplantacaoSanitaria> opcoes)
     {
         var doc = ui.Document;
-        var inicial = opcoes.First();
-        Exigir(inicial.Existente, "A referência nativa requer a implantação inicial.");
+        var inicial = opcoes.First(o=>o.Existente);
         var ids = inicial.Posicoes.Select(p => p.Id).Where(id => id > 0 && doc.GetElement(new ElementId(id)) is FamilyInstance).ToArray();
         var obrigatorias = new HashSet<int>(inicial.Pecas.Select(p => p.Id));
         var capturar = produto.GetType("TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria.GeometriaVisualFamilia", true).GetMethod("Capturar", Stat);

@@ -43,3 +43,5 @@ Com a prévia aberta, execute `evidencia` após cada alternativa de interesse e 
 A ação `enquadrarConexao` aproxima um par de conexões, com preferência por uma derivação e um joelho. `imagensConexoes` identifica as capturas individuais da opção atual. A verificação de fechamento exige que todos os tubos e conexões temporários observados tenham desaparecido.
 
 Com a bancada aberta na planta, execute `& .\tests\nativo\one-click-modelling\vista\matriz.ps1 @qa -Sonda ralo` (ou `-Sonda caixa`). O script percorre todas as opções em planta e 3D, gera um índice dos recibos com as aferições de tubos e conexões, e fecha a bancada restaurando a vista e a seleção.
+
+Para repetir a comparação de economia de tubo e curvas na saída da caixa, consulte [a referência da Carrara no Urbitá e os comandos de medição](../vista/rota-da-caixa.md).

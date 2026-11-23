@@ -45,11 +45,13 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         internal string Tipo { get; }
         internal PartType Classe { get; }
         internal TipoTrechoSanitario Sistema { get; }
+        internal int? PecaDoRamal { get; }
         internal IReadOnlyList<XYZ> Portas { get; }
         internal IReadOnlyList<double> DiametrosMm { get; }
         internal double? AnguloGraus { get; }
         internal GeometriaVisualFamilia Geometria { get; }
-        internal ConexaoVisualDaPrevia(FamilyInstance f, TipoTrechoSanitario sistema, GeometriaVisualFamilia geometria, ElementId nivel)
+        internal ConexaoVisualDaPrevia(FamilyInstance f, TipoTrechoSanitario sistema, int? pecaDoRamal,
+            GeometriaVisualFamilia geometria, ElementId nivel)
         {
             InstanciaTemporariaId = f.Id.IntegerValue;
             SimboloId = f.Symbol.Id.IntegerValue;
@@ -58,6 +60,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             Tipo = f.Symbol.Name;
             Classe = ((MechanicalFitting)f.MEPModel).PartType;
             Sistema = sistema;
+            PecaDoRamal = pecaDoRamal;
             Geometria = geometria;
             var portas = ConexoesDaPrevia.PortasFisicas(f).OrderBy(p => p.Id).ToArray();
             Portas = portas.Select(p => p.Origin).ToArray();
@@ -103,7 +106,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             var problemas = topologia.Pendencias.ToList();
             var notas = new List<string>();
             var tubos = new Pipe[topologia.Segmentos.Count];
-            var familias = new Dictionary<int,TipoTrechoSanitario>();
+            var familias = new Dictionary<int, (TipoTrechoSanitario Rede, int? Origem)>();
             var visuais = new List<ConexaoVisualDaPrevia>();
             MontagemVisualDaPrevia Resultado() => new MontagemVisualDaPrevia(topologia.Segmentos.Select((s,i) => new EixoTuboDaPrevia(s,tubos[i])).ToArray(),visuais,problemas,notas);
             if (topologia.Nos.Count == 0) return Resultado();
@@ -190,7 +193,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                             continue;
                         }
                         var rede = topologia.Segmentos[no.Portas[0].IndiceSegmento].Trecho.Tipo;
-                        foreach (int id in ids) familias[id] = rede;
+                        var origens = no.Portas.Select(p => topologia.Segmentos[p.IndiceSegmento].Trecho.PecaId).Distinct().ToArray();
+                        foreach (int id in ids) familias[id] = (rede, origens.Length == 1 ? origens[0] : null);
                     }
                     if (familias.Count > 0)
                     {
@@ -199,7 +203,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                         {
                             var f = (FamilyInstance)doc.GetElement(new ElementId(item.Key));
                             if (!geometrias.TryGetValue(item.Key,out var g)) g = GeometriaVisualFamilia.CorpoFisicoDaConexao(f);
-                            if (g != null) visuais.Add(new ConexaoVisualDaPrevia(f,item.Value,g,catalogo.Nivel.Id));
+                            if (g != null) visuais.Add(new ConexaoVisualDaPrevia(f,item.Value.Rede,item.Value.Origem,g,catalogo.Nivel.Id));
                             else problemas.Add($"{f.Symbol.FamilyName} · {f.Symbol.Name} sem representação disponível nesta vista ou no corpo físico.");
                         }
                     }
