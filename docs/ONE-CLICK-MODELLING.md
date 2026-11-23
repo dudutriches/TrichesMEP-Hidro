@@ -2,9 +2,19 @@
 
 No Revit 2023, abra **TrichesMEP Hidro → Modelagem → One Click Modelling**, selecione duas ou mais peças do mesmo pavimento e clique em **Concluir**. A primeira opção aparece diretamente na vista ativa. Se as peças já estiverem selecionadas ao abrir o comando, a prévia usa essa seleção.
 
-Com a prévia aberta, pressione **Espaço** para passar à próxima configuração. Observe a posição proposta das peças e por onde os ramais chegam a elas. Em planta, a prévia usa as linhas de representação que o Revit fornece para a família na vista, incluindo sua simbologia quando disponível. Em 3D, a posição proposta é representada com a geometria da instância selecionada. O comando funciona em modo de leitura e desenha sobre a vista. **Esc** encerra a comparação e remove os desenhos temporários.
+Com a prévia aberta, pressione **Espaço** para passar à próxima configuração. Observe a posição proposta das peças e por onde os ramais chegam a elas. Em planta, a prévia usa as linhas de representação que o Revit fornece para a família na vista, incluindo sua simbologia quando disponível. Em 3D, a posição proposta é representada com a geometria da instância selecionada. A ferramenta ensaia a montagem com tubos e conexões temporários, guarda o desenho e desfaz o ensaio. **Esc** encerra a comparação e remove os desenhos da vista.
 
-**Detalhes** abre o esquema em planta ou isométrica, a tabela de trechos e as pendências. No esquema, as setas mostram o sentido do traçado e os rótulos identificam as peças por tipo e ID do Revit. A tabela usa milímetros para DN e metros para extensão e cotas no sistema interno do modelo.
+**Detalhes → Conexões** lista as peças que o Revit montou na alternativa atual. Para cada família e tipo, a tabela mostra a rede, os DNs das bocas, o ângulo dos joelhos e das derivações e a quantidade. As notas de catálogo identificam a série de tubos utilizada quando aplicável. As abas **Planta**, **Isométrica** e **Trechos** mostram o esquema e as medidas da proposta. No esquema, as setas indicam o sentido do traçado e os rótulos identificam os aparelhos por tipo e ID do Revit. A tabela de trechos usa milímetros para DN e metros para extensão e cotas no sistema interno do modelo.
+
+## Onde aparecem os joelhos e as conexões
+
+Na vista do Revit, aproxime uma mudança de direção para ver o joelho encaixado entre os tubos. A barra da prévia indica quantas conexões a opção desenhou. Um trecho reto de mesmo DN segue contínuo. Onde muda o diâmetro, a ferramenta procura uma transição. Onde um ramal desemboca no coletor ou nasce uma tomada de ventilação, o ângulo, o sentido do fluxo e os diâmetros das três portas definem o encaixe procurado. Tubos que apenas se cruzam na projeção em planta continuam independentes.
+
+Para cada trecho, o comando procura um tipo de tubo e um sistema usados no projeto que admitam o DN previsto. Dá preferência à ligação já existente na peça e considera o diâmetro, o pavimento e a proximidade. As **Preferências de roteamento** do tipo de tubo determinam as famílias que o Revit pode usar para montar o joelho, a transição ou a derivação. Nos encaixes aceitos, a prévia mostra a geometria da família e os tubos aparados em suas bocas.
+
+Nas junções, a montagem começa pelas regras de roteamento ativas. Se o primeiro encaixe falhar, o comando pode experimentar outra junção da mesma lista, uma redução compatível ou uma cópia temporária de um exemplar do projeto com os DNs e os ângulos adequados. A peça só aparece como conexão montada depois da conferência das bocas e das ligações físicas entre os tubos.
+
+Se um joelho esperado não aparecer, abra **Detalhes → Pendências** naquela opção. A mensagem indica o impedimento, por exemplo um DN sem tipo de tubo compatível, uma família que não atende ao ângulo proposto ou um segmento curto demais para acomodar as bolsas das conexões. O trecho pode continuar visível como trajeto proposto. Para conferir outra montagem, volte à vista e pressione **Espaço**.
 
 ## Posições propostas
 

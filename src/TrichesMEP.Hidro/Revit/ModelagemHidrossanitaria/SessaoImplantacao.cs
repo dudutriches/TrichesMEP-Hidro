@@ -28,6 +28,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         internal int FamiliasDesenhadas => _previa.FamiliasDesenhadas;
         internal int ArestasDeFamilias => _previa.ArestasDeFamilias;
         internal int TriangulosDeFamilias => _previa.TriangulosDeFamilias;
+        internal int ConexoesDesenhadas => _previa.ConexoesDesenhadas;
+        internal MontagemVisualDaPrevia MontagemDesenhada { get; private set; }
         internal long PassesTransparentes => _previa.PassesTransparentes;
         internal int Transparencia => PreviaImplantacao.Transparencia;
         internal Guid ServidorId => _previa.GetServerId();
@@ -41,8 +43,13 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private ExternalEvent _evento;
         private UI.Window _barra;
         private TextBlock _titulo;
+        private TextBlock _resumoConexoes;
         private UI.Controls.Button _detalhes;
         private int _passos;
+        private bool _montando;
+        private bool _perfilInterativo;
+        private readonly Dictionary<(TipoTrechoSanitario, double), PerfilTuboDaPrevia> _perfis = new Dictionary<(TipoTrechoSanitario, double), PerfilTuboDaPrevia>();
+        private readonly Dictionary<int, MontagemVisualDaPrevia> _montagens = new Dictionary<int, MontagemVisualDaPrevia>();
         private bool _fechar, _abrirDetalhes, _emDetalhes, _descartada;
 
         private SessaoImplantacao(UIApplication app, IReadOnlyList<ImplantacaoSanitaria> opcoes)
@@ -51,14 +58,18 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             _vista = _ui.ActiveGraphicalView.Id; Opcoes = opcoes;
         }
         internal static void Iniciar(UIApplication app, IReadOnlyList<ImplantacaoSanitaria> opcoes)
-            => IniciarComFamilias(app, opcoes, null);
+            => Abrir(app, opcoes, null, true);
 
         internal static void IniciarComFamilias(UIApplication app, IReadOnlyList<ImplantacaoSanitaria> opcoes,
             IReadOnlyDictionary<int, GeometriaVisualFamilia> familias)
+            => Abrir(app, opcoes, familias, false);
+
+        private static void Abrir(UIApplication app, IReadOnlyList<ImplantacaoSanitaria> opcoes,
+            IReadOnlyDictionary<int, GeometriaVisualFamilia> familias, bool perfilInterativo)
         {
             Atual?.Dispose();
             if (opcoes == null || opcoes.Count == 0) throw new ArgumentException("Não foi encontrada uma interligação para as peças selecionadas.");
-            var s = new SessaoImplantacao(app, opcoes);
+            var s = new SessaoImplantacao(app, opcoes) { _perfilInterativo = perfilInterativo };
             try
             {
                 s._previa = new PreviaImplantacao(s._ui, s.Selecionada, familias);
@@ -95,6 +106,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             var painel = new StackPanel { Margin = new Thickness(12, 7, 12, 7) };
             _titulo = new TextBlock { TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.SemiBold, FontSize = 14 };
             painel.Children.Add(_titulo);
+            _resumoConexoes = new TextBlock { TextWrapping = TextWrapping.Wrap };
+            painel.Children.Add(_resumoConexoes);
             if (_previa.AvisoDeVisibilidade != null)
                 painel.Children.Add(new TextBlock { Text = _previa.AvisoDeVisibilidade, TextWrapping = TextWrapping.Wrap });
             var acoes = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
@@ -121,10 +134,42 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private void AtualizarTexto()
         {
             _titulo.Text = (Indice + 1) + "/" + Opcoes.Count + "   " + Selecionada.Nome;
-            int avisos = Selecionada.Pendencias.Concat(Selecionada.Rede.Pendencias).Distinct().Count();
+            var montagem = MontagemDesenhada;
+            int avisos = Selecionada.Pendencias.Concat(Selecionada.Rede.Pendencias)
+                .Concat(montagem?.Pendencias ?? Array.Empty<string>()).Distinct().Count();
+            if (montagem != null)
+                _resumoConexoes.Text = (ConexoesDesenhadas == 1 ? "1 conexão na vista" : ConexoesDesenhadas + " conexões na vista") +
+                    (montagem.Pendencias.Count == 0 ? "" : " · conferir montagem em Detalhes");
             _detalhes.Content = avisos == 0 ? "Detalhes" : "Detalhes · " + avisos + " pend.";
         }
-        private void Exibir() { _previa.Mostrar(Selecionada); AtualizarTexto(); }
+        private void Exibir()
+        {
+            if (!_montagens.TryGetValue(Indice, out var montagem))
+            {
+                _montando = true;
+                try { montagem = ConexoesDaPrevia.CapturarComEscolha(_doc, _ui.ActiveGraphicalView, Selecionada, EscolherPerfil); }
+                finally { _montando = false; }
+                _montagens.Add(Indice, montagem);
+            }
+            MontagemDesenhada = montagem;
+            _previa.Mostrar(Selecionada, montagem);
+            AtualizarTexto();
+        }
+        private PerfilTuboDaPrevia EscolherPerfil(TipoTrechoSanitario rede, double diametro, IReadOnlyList<PerfilTuboDaPrevia> candidatos)
+        {
+            var chave = (rede, diametro);
+            if (_perfis.TryGetValue(chave, out var anterior))
+            {
+                if (anterior == null) return null;
+                var aplicavel = candidatos.FirstOrDefault(p => p.SistemaId == anterior.SistemaId && p.TipoId == anterior.TipoId);
+                if (aplicavel != null) return aplicavel;
+            }
+            if (!_perfilInterativo) return null;
+            _emDetalhes = true;
+            _entrada.Suspender();
+            try { return _perfis[chave] = JanelaUsoPeca.EscolherPerfil(_app.MainWindowHandle, rede, diametro, candidatos); }
+            finally { _emDetalhes = false; }
+        }
         private void Pedir(AcaoTracadoRamal acao)
         {
             if (_descartada || _emDetalhes) return;
@@ -151,7 +196,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private void VistaAtivada(object sender, ViewActivatedEventArgs e)
         { if (!MesmaVista()) { _fechar = true; _entrada.Suspender(); } }
         private void ModeloAlterado(object sender, DocumentChangedEventArgs e)
-        { if (e.GetDocument().Equals(_doc)) { _fechar = true; _entrada.Suspender(); } }
+        { if (!_montando && e.GetDocument().Equals(_doc)) { _fechar = true; _entrada.Suspender(); } }
         private void Fechando(object sender, DocumentClosingEventArgs e)
         { if (e.Document.Equals(_doc)) Dispose(); }
         public string GetName() => "One Click Modelling · comparar implantações";
@@ -170,7 +215,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 if (_abrirDetalhes)
                 {
                     _abrirDetalhes = false; _emDetalhes = true; _entrada.Suspender(); _barra.Hide();
-                    try { JanelaOneClickModelling.MostrarImplantacao(app, Selecionada); }
+                    try { JanelaOneClickModelling.MostrarImplantacao(app, Selecionada, MontagemDesenhada); }
                     finally { _emDetalhes = false; if (!_descartada) { _barra.Show(); _entrada.FocarVista(); _entrada.HabilitarSeDisponivel(); } }
                 }
             }

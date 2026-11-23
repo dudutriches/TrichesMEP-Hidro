@@ -11,7 +11,7 @@ using TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria;
 
 namespace TrichesMEP.Hidro.Comandos
 {
-    [Transaction(TransactionMode.ReadOnly)]
+    [Transaction(TransactionMode.Manual)]
     public sealed class OneClickModelling : IExternalCommand
     {
         public Result Execute(ExternalCommandData commandData, ref string message, ElementSet elements)

@@ -303,7 +303,22 @@ internal static partial class Bancada
             (int)Prop(sessao, "FamiliasDesenhadas") >= opcao.Pecas.Count &&
             (planta ? (int)Prop(sessao, "ArestasDeFamilias") > 0 : (int)Prop(sessao, "TriangulosDeFamilias") > 0),
             "O renderizador não confirmou o desenho das próprias famílias no último quadro da vista.");
-        return new { estado = Estado(tipo, ralo), imagens, fontesPreservadas = AssinaturaFontes(ui.Document, ralo) == (string)dados["fontes"] };
+        var conferir=(Func<UIDocument,object,Dictionary<string,object>,object>)dados["conferirMontagem"];
+        var montagem = conferir(ui,sessao,dados);
+        var conexoes = Inteiro(sessao,"ConexoesDesenhadas")>0 ? AmostrasConexoes(Prop(sessao,"MontagemDesenhada")) : new object[0];
+        var camera = UIView(ui).GetZoomCorners().ToArray();
+        var detalhes = new List<object>();
+        try
+        {
+            foreach (var c in conexoes)
+            {
+                Enquadrar(ui,VerticesConexao(c),0.26);
+                detalhes.Add(Exportar(ui,dados,nome+"-conexao-"+Prop(c,"Classe")+"-"+Prop(c,"InstanciaTemporariaId")));
+            }
+        }
+        finally { UIView(ui).ZoomAndCenterRectangle(camera[0],camera[1]);ui.RefreshActiveView(); }
+        var detalhesConexoes=indice==0 && planta ? TestarDetalhesConexoes(sessao,dados) : null;
+        return new { estado = Estado(tipo, ralo), imagens, montagem, imagensConexoes=detalhes,detalhesConexoes, fontesPreservadas = AssinaturaFontes(ui.Document, ralo) == (string)dados["fontes"] };
     }
 
     static XYZ[] VerticesDaFamilia(UIDocument ui, Dictionary<string, object> dados, PosicaoPecaImplantacao pos)

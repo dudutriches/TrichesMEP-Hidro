@@ -106,7 +106,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 try
                 {
                     List<TrechoSanitario> trechos = null;
-                    foreach (int giro in new[] { 0, 15, -15, 30, -30, 45, -45 })
+                    foreach (int giro in new[] { 0, 45, -45, 90, -90, 135, -135, 180 })
                     {
                         trechos = new List<TrechoSanitario>(baseTrechos);
                         foreach (var grupo in saidas.GroupBy(Rede)) TracarGrupo(grupo.ToArray(), cargas, lado, giro, grupo.Key, trechos);
@@ -249,12 +249,21 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 pontos.Add(new Ponto(p.SaidaMm.X + 2 * dn * eixo.X, p.SaidaMm.Y + 2 * dn * eixo.Y, p.SaidaMm.Z + 2 * dn * eixo.Z));
             double angulo = Math.Atan2(eixo.Y, eixo.X);
             double diferenca = Math.Atan2(Math.Sin(rumo - angulo), Math.Cos(rumo - angulo));
-            int segmentos = Math.Max(1, (int)Math.Ceiling(Math.Abs(diferenca) / (Math.PI / 4)));
+            int oitavos = (int)Math.Round(diferenca / (Math.PI / 4));
+            bool gradesDistintas = Math.Abs(diferenca - oitavos * (Math.PI / 4)) > Math.PI / 720;
+            int segmentos = gradesDistintas ? 1 : Math.Max(1, Math.Abs(oitavos));
             for (int i = 0; i < segmentos; i++)
             {
-                double atual = angulo + diferenca * i / segmentos;
+                double atual = angulo + Math.Sign(oitavos) * i * (Math.PI / 4);
                 var a = pontos[pontos.Count - 1];
                 pontos.Add(Avancar(a, Math.Cos(atual), Math.Sin(atual), 2 * dn, DeclividadeRamal.MinimoUsual(dn)));
+            }
+            // Conectores com rotações incompatíveis não se encontram só com curvas de 45° no mesmo plano.
+            // Duas curvas para a vertical permitem girar o azimute respeitando a direção da boca real.
+            if (gradesDistintas)
+            {
+                var a = pontos[pontos.Count - 1];
+                pontos.Add(new Ponto(a.X, a.Y, a.Z - 3 * dn));
             }
             return pontos;
         }
@@ -269,13 +278,26 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             double largura = grupo.Max(p => p.SaidaMm.X) - grupo.Min(p => p.SaidaMm.X);
             double altura = grupo.Max(p => p.SaidaMm.Y) - grupo.Min(p => p.SaidaMm.Y);
             double eixo = largura >= altura ? 0 : Math.PI / 2;
+            var direcao = grupo.Select(p => p.DirecaoSaida).FirstOrDefault(d => d.HasValue && d.Value.Z > -0.999999);
+            if (direcao.HasValue)
+            {
+                double origemAngular = Math.Atan2(direcao.Value.Y, direcao.Value.X);
+                eixo = origemAngular + Math.Round((eixo - origemAngular) / (Math.PI / 4)) * Math.PI / 4;
+            }
             if (tipo == TipoTrechoSanitario.Gordura) lado = -lado;
             double ux = 0, uy = 0, vx = 0, vy = 0, linha = 0;
             Braco[] bracos = null;
-            // Rodar o eixo evita ocuparem a mesma junção duas peças alinhadas na diagonal.
-            foreach (int ajuste in new[] { 0, 15, -15, 30, -30, 45, -45, 60, -60, 75, -75, 90 })
+            // Dar ao maior DN a entrada principal da junção, para a peça menor derivar no corpo do coletor.
+            var maior = grupo.OrderByDescending(p => DnRamal(cargas[p], Diametro(p))).First();
+            var menor = grupo.OrderBy(p => DnRamal(cargas[p], Diametro(p))).First();
+            double rumoBase = eixo + giro * Math.PI / 180;
+            if (maior.Id != menor.Id && (menor.SaidaMm.X - maior.SaidaMm.X) * Math.Cos(rumoBase) +
+                (menor.SaidaMm.Y - maior.SaidaMm.Y) * Math.Sin(rumoBase) < 0) rumoBase += Math.PI;
+            Braco[] reserva = null;
+            (double Ux, double Uy, double Vx, double Vy, double Linha) eixoReserva = default;
+            foreach (int ajuste in new[] { 0, 45, -45, 90, -90, 135, -135, 180 })
             {
-                double rumo = eixo + (ajuste + giro) * Math.PI / 180;
+                double rumo = rumoBase + ajuste * Math.PI / 180;
                 ux = Math.Cos(rumo); uy = Math.Sin(rumo); vx = -uy * lado; vy = ux * lado;
                 bracos = grupo.Select(p =>
                 {
@@ -295,8 +317,17 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     b.Comprimento = Math.Sqrt(2) * distancia;
                 }
                 Array.Sort(bracos, (a, b) => a.Estacao.CompareTo(b.Estacao));
-                if (bracos.Skip(1).Select((b, i) => b.Estacao - bracos[i].Estacao).All(d => d >= 200)) break;
+                if (bracos.Skip(1).Select((b, i) => b.Estacao - bracos[i].Estacao).All(d => d >= 200))
+                {
+                    if (bracos[0].Dn == bracos.Max(b => b.Dn)) break;
+                    if (reserva == null) { reserva = bracos; eixoReserva = (ux, uy, vx, vy, linha); }
+                }
                 bracos = null;
+            }
+            if (bracos == null && reserva != null)
+            {
+                bracos = reserva;
+                (ux, uy, vx, vy, linha) = eixoReserva;
             }
             if (bracos == null) throw new ArgumentException("Espaço insuficiente para distribuir as junções do ramal. Selecione outro grupo de aparelhos.");
             double carga = 0, desnivel = 0;
@@ -312,6 +343,12 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 if (i + 1 < bracos.Length)
                     desnivel += (bracos[i + 1].Estacao - b.Estacao) * DeclividadeRamal.MinimoUsual(dnComum) / 100;
             }
+            double Sobra(Braco b) => b.InicioDiagonal.Z - b.Comprimento * DeclividadeRamal.MinimoUsual(b.Dn) / 100 +
+                b.Desnivel - cotaInicial;
+            // Um pequeno desnível não pode virar um ângulo livre no último tubo que entra no Y.
+            // Reservar comprimento para as bolsas dos dois joelhos verticais de uma saída horizontal.
+            if (bracos.Any(b => !(b.Peca.DirecaoSaida?.Z < -0.999999) && Sobra(b) > 1e-6 && Sobra(b) < 3 * b.Dn))
+                cotaInicial -= 3 * bracos.Max(b => b.Dn);
             Ponto Juncao(Braco b) => new Ponto(origem.X + b.Estacao * ux + linha * vx,
                 origem.Y + b.Estacao * uy + linha * vy, cotaInicial - b.Desnivel);
             carga = 0; dnComum = 40;
@@ -331,6 +368,14 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 var juncao = Juncao(b);
                 double declive = DeclividadeRamal.MinimoUsual(b.Dn);
                 double ateTomada = 3 * b.Dn;
+                double sobra = Sobra(b);
+                if (b.Peca.DirecaoSaida?.Z < -0.999999 && sobra > 1e-6 &&
+                    Comprimento(ramal[0],ramal[1]) + sobra + ateTomada * Math.Sqrt(1 + declive*declive / 10000) <=
+                    DistanciaVentilada[Array.IndexOf(Diametros,b.Dn)])
+                {
+                    var a = ramal[1];
+                    ramal[1] = new Ponto(a.X, a.Y, a.Z - sobra);
+                }
                 var tomada = Avancar(b.InicioDiagonal, dx, dy, ateTomada, declive);
                 double distanciaVent = 0;
                 for (int j = 1; j < ramal.Count; j++) distanciaVent += Comprimento(ramal[j - 1], ramal[j]);

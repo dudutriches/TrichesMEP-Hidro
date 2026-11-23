@@ -35,3 +35,11 @@ Depois de abrir, execute `& $executor @qa -Acao evidencia`. A pasta `vista-*/ima
 Para uma captura da janela inteira do Revit, a ação `enquadrar` aproxima as peças da opção atual e mantém a barra de comparação visível. A ação `fechar` recupera o enquadramento anterior ao ensaio.
 
 A opção `-MedirZoom` em `abrir` compara o desenho da bacia em dois enquadramentos antes do rollback. No recibo `comparacaoZoom`, as diagonais indicam a distância visível e o SHA-256 permite comparar as coordenadas XY de todos os segmentos da família nos dois níveis de zoom.
+
+### Joelhos e derivações
+
+Com a prévia aberta, execute `evidencia` após cada alternativa de interesse e novamente após `abrir3d`. O campo `montagem` compara as conexões desenhadas com as instâncias nativas observadas durante as transações do Revit. Confira família, tipo, DN, nível, ângulo do joelho, coordenadas das portas e tubos aos quais elas se ligam. Os eixos aparados dos tubos são conferidos em modelo com tolerância de 1 mm. O recibo distingue trechos conceituais e pendências de catálogo das conexões que o Revit conseguiu montar.
+
+A ação `enquadrarConexao` aproxima um par de conexões, com preferência por uma derivação e um joelho. `imagensConexoes` identifica as capturas individuais da opção atual. A verificação de fechamento exige que todos os tubos e conexões temporários observados tenham desaparecido.
+
+Com a bancada aberta na planta, execute `& .\tests\nativo\one-click-modelling\vista\matriz.ps1 @qa -Sonda ralo` (ou `-Sonda caixa`). O script percorre todas as opções em planta e 3D, gera um índice dos recibos com as aferições de tubos e conexões, e fecha a bancada restaurando a vista e a seleção.

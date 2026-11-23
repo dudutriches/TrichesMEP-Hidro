@@ -19,19 +19,30 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             if (eixoInicial.HasValue && eixoInicial.Value.Z < -DeclividadeRamal.MinimoUsual(dn) / 100)
                 saida = new Ponto(saida.X + 2 * dn * eixoInicial.Value.X, saida.Y + 2 * dn * eixoInicial.Value.Y,
                     saida.Z + 2 * dn * eixoInicial.Value.Z);
-            foreach (double guia in new[] { 2.0, 5.0, 9.0, 15.0, 25.0 })
+            IEnumerable<(List<Ponto> Pontos, bool QuedaObrigatoria)> Plantas()
             {
-                var vertices = new List<Ponto> { saida };
-                if (eixoInicial.HasValue) vertices.Add(Deslocar(saida, eixoInicial.Value, guia * dn));
-                if (eixoFinal.HasValue) vertices.Add(Deslocar(fim, eixoFinal.Value, guia * dn));
-                vertices.Add(fim);
-                var planta = ConcordarCurvas(vertices, dn);
+                var nominal = CaminhoDe45(saida, fim, eixoInicial, eixoFinal, dn);
+                if (nominal != null) yield return (nominal, false);
+                if (eixoInicial.HasValue && eixoFinal.HasValue)
+                {
+                    var desvio = Deslocar(saida, eixoInicial.Value, 3 * dn);
+                    var restante = CaminhoDe45(desvio, fim, null, eixoFinal, dn);
+                    if (restante != null)
+                    {
+                        restante.Insert(0, saida);
+                        yield return (restante, true);
+                    }
+                }
+            }
+            foreach (var candidata in Plantas())
+            {
+                var planta = candidata.Pontos;
                 if (planta == null || (eixoFinal.HasValue && planta.Any(p => Projecao(fim, p, eixoFinal.Value) < -Medida.Epsilon))) continue;
                 double comprimento = 0;
                 for (int j = 1; j < planta.Count; j++) comprimento += RotaRamal.Horizontal(planta[j - 1], planta[j]);
                 double declive = DeclividadeRamal.MinimoUsual(dn) / 100;
                 double excesso = saida.Z - fim.Z - comprimento * declive;
-                if (excesso < -1e-7 || (vertical && excesso < 2 * dn)) continue;
+                if (excesso < -1e-7 || (vertical && excesso < 2 * dn) || (candidata.QuedaObrigatoria && excesso < 3 * dn)) continue;
                 // Pequeno saldo de cota cabe numa declividade constante. Reservar espaço para as duas curvas quando houver queda vertical.
                 int indiceDescida = excesso < 2 * dn ? -1 : eixoInicial.HasValue ? 1 : 0;
                 if (indiceDescida < 0) declive = (saida.Z - fim.Z) / comprimento;
@@ -66,49 +77,79 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             return new Ponto(a.X + dir.X / norma * mm, a.Y + dir.Y / norma * mm, 0);
         }
 
-        // Arredonda cada quina do polígono de controle; cada mudança em planta tem no máximo 45°.
-        private static List<Ponto> ConcordarCurvas(List<Ponto> vertices, int dn)
+        // Com bocas fixas, a direção da primeira e da última reta é dada pelas famílias. Os
+        // comprimentos intermediários são resolvidos em planta, mantendo cada mudança em 45°.
+        private static List<Ponto> CaminhoDe45(Ponto inicio, Ponto fim, Ponto? saida, Ponto? entrada, int dn)
         {
-            var rota = new List<Ponto> { vertices[0] };
-            for (int i = 1; i < vertices.Count; i++)
+            double dx = fim.X - inicio.X, dy = fim.Y - inicio.Y, minimo = 2 * dn;
+            if (Math.Sqrt(dx*dx + dy*dy) < minimo) return null;
+            if (!saida.HasValue && !entrada.HasValue) return new List<Ponto> { inicio, fim };
+            double baseAngular = saida.HasValue ? Math.Atan2(saida.Value.Y, saida.Value.X) :
+                Math.Atan2(-entrada.Value.Y, -entrada.Value.X);
+            int? chegada = null;
+            if (entrada.HasValue)
             {
-                var a = vertices[i - 1];
-                var b = vertices[i];
-                double ab = RotaRamal.Horizontal(a, b);
-                if (!Medida.Finito(ab) || ab < 2 * dn - 1e-7) return null;
-                double ux = (b.X - a.X) / ab, uy = (b.Y - a.Y) / ab;
-                var dir = new Ponto(ux, uy, 0);
-                if (i == vertices.Count - 1)
-                {
-                    if (Projecao(rota.Last(), b, dir) < 2 * dn - 1e-7) return null;
-                    rota.Add(b);
-                    break;
-                }
-                var c = vertices[i + 1];
-                double bc = RotaRamal.Horizontal(b, c);
-                if (!Medida.Finito(bc) || bc < 2 * dn - 1e-7) return null;
-                double vx = (c.X - b.X) / bc, vy = (c.Y - b.Y) / bc;
-                double angulo = Math.Atan2(ux * vy - uy * vx, ux * vx + uy * vy);
-                if (Math.Abs(angulo) <= Math.PI / 4 + 1e-8)
-                {
-                    if (Projecao(rota.Last(), b, dir) < 2 * dn - 1e-7) return null;
-                    rota.Add(b);
-                    continue;
-                }
-                if (Math.Abs(angulo) > 0.98 * Math.PI) return null;
-                int passos = (int)Math.Ceiling(Math.Abs(angulo) / (Math.PI / 4));
-                double raio = dn / Math.Sin(Math.Abs(angulo) / (2 * passos));
-                double recuo = raio * Math.Tan(Math.Abs(angulo) / 2);
-                if (recuo + 2 * dn > Math.Min(bc, Projecao(rota.Last(), b, dir))) return null;
-                var inicio = new Ponto(b.X - ux * recuo, b.Y - uy * recuo, 0);
-                double lado = Math.Sign(angulo), cx = inicio.X - lado * uy * raio, cy = inicio.Y + lado * ux * raio;
-                double radial = Math.Atan2(inicio.Y - cy, inicio.X - cx);
-                rota.Add(inicio);
-                for (int j = 1; j <= passos; j++)
-                    rota.Add(new Ponto(cx + raio * Math.Cos(radial + angulo * j / passos),
-                        cy + raio * Math.Sin(radial + angulo * j / passos), 0));
+                double a = Math.Atan2(-entrada.Value.Y,-entrada.Value.X) - baseAngular;
+                int k = (int)Math.Round(a / (Math.PI / 4));
+                if (Math.Abs(a - k * Math.PI / 4) > Math.PI / 720) return null;
+                chegada = (k % 8 + 8) % 8;
             }
-            return rota;
+            var eixos = Enumerable.Range(0,8).Select(i =>
+                new Ponto(Math.Cos(baseAngular+i*Math.PI/4),Math.Sin(baseAngular+i*Math.PI/4),0)).ToArray();
+            // Em duas dimensões, o saldo após reservar os comprimentos mínimos pode ser composto
+            // por até duas direções do percurso. Preferir menos curvas e, entre elas, o menor percurso.
+            for (int n=1; n<=5; n++)
+            {
+                var direcoes = new int[n];
+                List<Ponto> melhor = null;
+                double menorComprimento = double.MaxValue;
+                void Avaliar()
+                {
+                    if (chegada.HasValue && direcoes[n-1] != chegada.Value) return;
+                    var vetores = direcoes.Select(i=>eixos[i]).ToArray();
+                    double x = dx - minimo*vetores.Sum(v=>v.X), y = dy - minimo*vetores.Sum(v=>v.Y);
+                    for (int i=0; i<n; i++)
+                    for (int j=i; j<n; j++)
+                    {
+                        var u=vetores[i]; var v=vetores[j];
+                        double det=u.X*v.Y-u.Y*v.X, m, l;
+                        if (i==j)
+                        {
+                            if (Math.Abs(x*u.Y-y*u.X)>1e-6) continue;
+                            m=x*u.X+y*u.Y; l=0;
+                        }
+                        else
+                        {
+                            if (Math.Abs(det)<1e-6) continue;
+                            m=(x*v.Y-y*v.X)/det; l=(u.X*y-u.Y*x)/det;
+                        }
+                        double comprimento=n*minimo+m+l;
+                        if (m < -1e-6 || l < -1e-6 || comprimento >= menorComprimento) continue;
+                        var pontos = new List<Ponto> { inicio };
+                        for (int k=0;k<n-1;k++)
+                        {
+                            double d=minimo+(k==i?m:0)+(k==j?l:0);
+                            var anterior=pontos[pontos.Count-1];
+                            pontos.Add(new Ponto(anterior.X+d*vetores[k].X,anterior.Y+d*vetores[k].Y,0));
+                        }
+                        if (entrada.HasValue && pontos.Any(p=>Projecao(fim,p,entrada.Value) < -Medida.Epsilon)) continue;
+                        pontos.Add(fim);
+                        melhor=pontos; menorComprimento=comprimento;
+                    }
+                }
+                void Continuar(int i)
+                {
+                    if(i==n) { Avaliar(); return; }
+                    int anterior=direcoes[i-1];
+                    direcoes[i]=(anterior+1)%8; Continuar(i+1);
+                    direcoes[i]=(anterior+7)%8; Continuar(i+1);
+                }
+                for (int primeiro=0;primeiro<(saida.HasValue ? 1 : 8);primeiro++)
+                { direcoes[0]=primeiro; Continuar(1); }
+                if (melhor != null) return melhor;
+            }
+            return null;
         }
+
     }
 }

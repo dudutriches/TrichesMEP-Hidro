@@ -9,6 +9,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using UIApplication = Autodesk.Revit.UI.UIApplication;
 using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
+using TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria;
 
 namespace TrichesMEP.Hidro.Janelas
 {
@@ -27,16 +28,17 @@ namespace TrichesMEP.Hidro.Janelas
         internal static Window Criar(IReadOnlyList<PecaSanitaria> pecas, IReadOnlyList<AlternativaSanitaria> alternativas)
             => Montar(pecas, alternativas, Array.Empty<string>());
 
-        internal static void MostrarImplantacao(UIApplication app, ImplantacaoSanitaria proposta)
+        internal static void MostrarImplantacao(UIApplication app, ImplantacaoSanitaria proposta, MontagemVisualDaPrevia montagem)
         {
-            var janela = Montar(proposta.Pecas, new[] { proposta.Rede }, proposta.Pendencias);
+            var janela = Montar(proposta.Pecas, new[] { proposta.Rede },
+                proposta.Pendencias.Concat(montagem.Pendencias).Distinct().ToArray(), montagem);
             janela.Title = proposta.Nome + " · One Click Modelling";
             new WindowInteropHelper(janela).Owner = app.MainWindowHandle;
             janela.ShowDialog();
         }
 
         private static Window Montar(IReadOnlyList<PecaSanitaria> pecas, IReadOnlyList<AlternativaSanitaria> alternativas,
-            IReadOnlyList<string> pendenciasImplantacao)
+            IReadOnlyList<string> pendenciasImplantacao, MontagemVisualDaPrevia montagem = null)
         {
             var layout = new DockPanel { Margin = new Thickness(16) };
             var janela = new Window
@@ -84,6 +86,32 @@ namespace TrichesMEP.Hidro.Janelas
             abas.Items.Add(new TabItem { Header = "Isométrica", Content = Vista(isometria) });
             abas.Items.Add(new TabItem { Header = "Trechos", Content = tabela });
             abas.Items.Add(abaVerificacoes);
+            if (montagem != null)
+            {
+                var conexoes = montagem.Conexoes;
+                var lista = new ListView();
+                var colunas = new GridView();
+                foreach (var coluna in new[] { ("Família do projeto", "Familia"), ("Tipo", "Tipo"),
+                    ("Rede", "Rede"), ("DN das bocas (mm)", "Bocas"), ("Ângulo", "Angulo"), ("Quantidade", "Quantidade") })
+                    colunas.Columns.Add(new GridViewColumn { Header = coluna.Item1, DisplayMemberBinding = new Binding(coluna.Item2) });
+                lista.View = colunas;
+                lista.ItemsSource = conexoes.GroupBy(c => new { c.Familia, c.Tipo, Rede = Rede(c.Sistema),
+                    Bocas = string.Join(" × ", c.DiametrosMm.Select(d => F(d, "0.#"))),
+                    Angulo = c.AnguloGraus.HasValue ? F(c.AnguloGraus.Value, "0.#") + "°" : "—" })
+                    .Select(g => new { g.Key.Familia, g.Key.Tipo, g.Key.Rede, g.Key.Bocas, g.Key.Angulo, Quantidade = g.Count() })
+                    .OrderBy(c => c.Familia).ToArray();
+                var painelConexoes = new DockPanel();
+                foreach (var nota in montagem.NotasDeCatalogo)
+                {
+                    var info = Texto(nota);
+                    DockPanel.SetDock(info, Dock.Bottom);
+                    painelConexoes.Children.Add(info);
+                }
+                painelConexoes.Children.Add(lista);
+                var aba = new TabItem { Header = "Conexões (" + conexoes.Count + ")", Content = painelConexoes };
+                abas.Items.Add(aba);
+                abas.SelectedItem = aba;
+            }
             campo.SelectionChanged += (_, __) =>
             {
                 if (!(campo.SelectedItem is AlternativaSanitaria alternativa)) return;

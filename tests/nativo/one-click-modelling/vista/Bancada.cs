@@ -94,6 +94,10 @@ internal static partial class Bancada
             try{
                 object matriz=ralo?PrepararRalo(app,dados,dll[1],pasta):Preparar(ui,dados,dll[1]);
                 Exigir(AssinaturaFontes(d,ralo)==(string)dados["fontes"],"Posição ou conexões das peças originais mudaram.");
+                var observador=new ObservadorDeMontagem(d);
+                dados["observadorDeMontagem"]=observador;
+                dados["temporariosRevertidos"]=new Func<bool>(observador.TodosRevertidos);
+                dados["conferirMontagem"]=new Func<UIDocument,object,Dictionary<string,object>,object>(ConferirConexoes);
                 Mostrar(app,tipo,dados);
                 return new {matriz,geometria=dados["geometria"],baciaCatalogo=dados.ContainsKey("baciaCatalogo")?dados["baciaCatalogo"]:null,comparacaoZoom=dados.ContainsKey("comparacaoZoom")?dados["comparacaoZoom"]:null,referencias=dados["nativas"],estado=Estado(tipo,ralo),mvid=dll.Select(a=>a.ManifestModule.ModuleVersionId.ToString()).ToArray(),fontesPreservadas=true,rollback=Contar(d)==(int)dados["quantidade"] && d.IsModified==(bool)dados["mod"]};
             }catch{Restaurar(app,tipo,dados);AppDomain.CurrentDomain.SetData(chave,null);throw;}
@@ -103,6 +107,25 @@ internal static partial class Bancada
         Exigir(dados!=null && d.Equals(dados["documento"]),"Nenhuma bancada deste build está em andamento no documento ativo.");
         if(acao=="estado")return Estado(tipo,ralo);
         if(acao=="evidencia")return Evidencia(ui,dados,tipo,ralo);
+        if(acao=="detalhesConexoes")
+        {
+            Exigir(sess!=null,"Abra uma alternativa para consultar seus detalhes.");
+            return TestarDetalhesConexoes(sess,dados);
+        }
+        if(acao=="enquadrarConexao" || acao=="enquadrarJuncao")
+        {
+            Exigir(sess!=null,"Inicie a prévia antes de enquadrar as conexões.");
+            var montagem=Prop(sess,"MontagemDesenhada");
+            bool juncao=acao=="enquadrarJuncao";
+            var amostras=juncao ? Itens(montagem,"Conexoes").Where(c=>PortasDe(c).Length==3 && Prop(c,"Geometria")!=null &&
+                Prop(c,"AnguloGraus")!=null && Convert.ToDouble(Prop(c,"AnguloGraus"))<70)
+                .OrderBy(c=>PortasDe(c).Max(p=>p.Z)-PortasDe(c).Min(p=>p.Z)).Take(1).ToArray() : AmostrasConexoes(montagem);
+            Exigir(amostras.Length>0,"Esta alternativa não apresenta uma junção oblíqua nativa de três bocas e ângulo inferior a 70°.");
+            Enquadrar(ui,amostras.SelectMany(VerticesConexao).ToArray(),juncao?0.35:0.65);
+            ui.RefreshActiveView();
+            return new {vista=ui.ActiveGraphicalView.Name,familias=amostras.Select(c=>Prop(c,"Familia")),classes=amostras.Select(c=>Prop(c,"Classe").ToString()),
+                angulos=amostras.Select(c=>Prop(c,"AnguloGraus")),ids=amostras.Select(c=>Prop(c,"InstanciaTemporariaId"))};
+        }
         if(acao=="enquadrar")
         {
             Exigir(sess!=null,"Inicie a prévia antes de enquadrar as peças.");
@@ -133,11 +156,12 @@ internal static partial class Bancada
         }
         if(acao=="fechar"||acao=="voltar")
         {
+            bool montagemRevertida=((Func<bool>)dados["temporariosRevertidos"])();
             Restaurar(app,tipo,dados);AppDomain.CurrentDomain.SetData(chave,null);
             var camera=UIView(ui).GetZoomCorners(); var orig=(List<XYZ>)dados["camera"];
             bool fontesPreservadas=AssinaturaFontes(d,ralo)==(string)dados["fontes"];
-            Exigir(fontesPreservadas,"Posição ou conexões de peças originais mudaram no ensaio.");
-            return new {vista=d.ActiveView.Name,vistaRestaurada=d.ActiveView.Id==(ElementId)dados["vista"],cameraErroPes=camera.Zip(orig,(a,b)=>a.DistanceTo(b)).Max(),fontesPreservadas,
+            Exigir(fontesPreservadas && montagemRevertida,"Elementos de origem ou montagem temporária divergiram ao fechar.");
+            return new {vista=d.ActiveView.Name,vistaRestaurada=d.ActiveView.Id==(ElementId)dados["vista"],cameraErroPes=camera.Zip(orig,(a,b)=>a.DistanceTo(b)).Max(),fontesPreservadas,montagemRevertida,
                 selecaoRestaurada=new HashSet<ElementId>(ui.Selection.GetElementIds()).SetEquals((List<ElementId>)dados["selecao"]),
                 mesmoModelo=Contar(d)==(int)dados["quantidade"] && d.IsModified==(bool)dados["mod"]};
         }
@@ -147,6 +171,7 @@ internal static partial class Bancada
     static void Restaurar(UIApplication app,Type tipo,Dictionary<string,object> dados)
     {
         var ui=app.ActiveUIDocument;var d=ui.Document;
+        if(dados.ContainsKey("observadorDeMontagem"))((IDisposable)dados["observadorDeMontagem"]).Dispose();
         var sess=tipo.GetProperty("Atual",Stat).GetValue(null,null) as IDisposable;if(sess!=null)sess.Dispose();
         if(dados.ContainsKey("camera3d") && ((int[])dados["vistasOriginais"]).Contains(((ElementId)dados["vista3d"]).IntegerValue)
            && ui.ActiveGraphicalView.Id==(ElementId)dados["vista3d"]){var c3=(List<XYZ>)dados["camera3d"];try{UIView(ui).ZoomAndCenterRectangle(c3[0],c3[1]);}catch(Autodesk.Revit.Exceptions.ArgumentsInconsistentException){ UIView(ui).ZoomToFit(); }}
@@ -162,7 +187,7 @@ internal static partial class Bancada
         var a=(ImplantacaoSanitaria)Prop(s,"Selecionada");
         var corpo=a.Pecas.Single(p=>p.Tipo==(ralo?TipoPecaSanitaria.RaloSifonado:TipoPecaSanitaria.CaixaSifonada));
         var centro=Coord(a.Posicoes.Single(p=>p.Id==corpo.Id).CentroPropostoMm);
-        return new{ativa=true,nome=a.Nome,indice=Prop(s,"Indice"),revisao=Prop(s,"RevisaoDesenhada"),revisaoPreparada=Prop(s,"RevisaoPreparada"),triangulos=Prop(s,"TriangulosDesenhados"),passes=Prop(s,"PassesTransparentes"),vista=Prop(s,"VistaDesenhada"),transparencia=Prop(s,"Transparencia"),familias=Prop(s,"FamiliasDesenhadas"),arestasFamilias=Prop(s,"ArestasDeFamilias"),triangulosFamilias=Prop(s,"TriangulosDeFamilias"),tipoCorpo=corpo.Tipo.ToString(),posicaoCorpo=centro,caixa=ralo?null:centro,ralo=ralo?centro:null};
+        return new{ativa=true,nome=a.Nome,indice=Prop(s,"Indice"),revisao=Prop(s,"RevisaoDesenhada"),revisaoPreparada=Prop(s,"RevisaoPreparada"),triangulos=Prop(s,"TriangulosDesenhados"),passes=Prop(s,"PassesTransparentes"),vista=Prop(s,"VistaDesenhada"),transparencia=Prop(s,"Transparencia"),familias=Prop(s,"FamiliasDesenhadas"),arestasFamilias=Prop(s,"ArestasDeFamilias"),triangulosFamilias=Prop(s,"TriangulosDeFamilias"),conexoesDesenhadas=Prop(s,"ConexoesDesenhadas"),tipoCorpo=corpo.Tipo.ToString(),posicaoCorpo=centro,caixa=ralo?null:centro,ralo=ralo?centro:null};
     }
     static void Mostrar(UIApplication app,Type tipo,Dictionary<string,object> dados)
     {

@@ -1,0 +1,209 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Autodesk.Revit.DB;
+using Autodesk.Revit.DB.Plumbing;
+using TrichesMEP.Hidro.Core.Geometria;
+using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
+
+namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
+{
+    internal sealed class PerfilTuboDaPrevia
+    {
+        internal int SistemaId { get; }
+        internal int TipoId { get; }
+        internal string Sistema { get; }
+        internal string Tipo { get; }
+        internal PerfilTuboDaPrevia(PipingSystemType sistema,PipeType tipo)
+        { SistemaId=sistema.Id.IntegerValue; TipoId=tipo.Id.IntegerValue; Sistema=sistema.Name; Tipo=tipo.Name; }
+        public override string ToString() => Sistema + " · " + Tipo;
+    }
+    // As preferências de roteamento pertencem ao PipeType. O par sistema/tipo vem de tubos
+    // efetivamente usados no projeto, priorizando a ligação existente do aparelho e o DN.
+    internal sealed class TiposDeTuboDaPrevia
+    {
+        private sealed class Amostra
+        {
+            internal Pipe Tubo;
+            internal ElementId Sistema;
+            internal Curve Eixo;
+            internal double Dn;
+            internal TipoTrechoSanitario Rede;
+        }
+        private readonly List<Amostra> _amostras = new List<Amostra>();
+        private readonly Dictionary<int,HashSet<int>> _ligados = new Dictionary<int,HashSet<int>>();
+        private readonly Dictionary<(int,double),bool> _diametros = new Dictionary<(int,double),bool>();
+        private readonly Document _doc;
+        private readonly ElementId _tipoPadrao;
+        private readonly PipeType[] _tipos;
+        private readonly PipingSystemType[] _sistemas;
+        private readonly HashSet<int> _usadosEmOutrasRedes = new HashSet<int>();
+        private readonly Dictionary<(TipoTrechoSanitario,double),PerfilTuboDaPrevia> _escolhas = new Dictionary<(TipoTrechoSanitario,double),PerfilTuboDaPrevia>();
+        private readonly Func<TipoTrechoSanitario,double,IReadOnlyList<PerfilTuboDaPrevia>,PerfilTuboDaPrevia> _escolher;
+        internal HashSet<string> Notas { get; } = new HashSet<string>();
+        internal HashSet<string> Pendencias { get; } = new HashSet<string>();
+        internal Level Nivel { get; }
+
+        internal TiposDeTuboDaPrevia(Document doc, View vista, ImplantacaoSanitaria opcao,
+            Func<TipoTrechoSanitario,double,IReadOnlyList<PerfilTuboDaPrevia>,PerfilTuboDaPrevia> escolher)
+        {
+            _doc=doc;
+            _escolher=escolher;
+            _tipoPadrao=doc.GetDefaultElementTypeId(ElementTypeGroup.PipeType);
+            _tipos=new FilteredElementCollector(doc).OfClass(typeof(PipeType)).Cast<PipeType>().ToArray();
+            _sistemas=new FilteredElementCollector(doc).OfClass(typeof(PipingSystemType)).Cast<PipingSystemType>()
+                .Where(s => s.SystemClassification == MEPSystemClassification.Sanitary || s.SystemClassification == MEPSystemClassification.Vent).ToArray();
+            var familias = opcao.Pecas.Select(p => doc.GetElement(new ElementId(p.Id)) as FamilyInstance).Where(f => f != null).ToArray();
+            var niveis = familias.Select(f => doc.GetElement(f.LevelId) as Level).Where(l => l != null)
+                .GroupBy(l => l.Id.IntegerValue).Select(g => g.First()).ToList();
+            double z = opcao.Rede.Trechos.First().InicioMm.Z / Medida.MmPorPe;
+            Nivel = niveis.Count == 1 ? niveis[0] : vista.GenLevel ?? new FilteredElementCollector(doc).OfClass(typeof(Level)).Cast<Level>()
+                .OrderBy(l => Math.Abs(l.ProjectElevation-z)).FirstOrDefault();
+            foreach (var f in familias) _ligados[f.Id.IntegerValue] = TubosLigados(f);
+            var fase = vista.get_Parameter(BuiltInParameter.VIEW_PHASE)?.AsElementId();
+            var opcoes = familias.Where(f => f.DesignOption != null).Select(f => f.DesignOption.Id.IntegerValue).ToArray();
+            foreach (var tubo in new FilteredElementCollector(doc).OfClass(typeof(Pipe)).Cast<Pipe>())
+            {
+                if (tubo.DesignOption != null && !opcoes.Contains(tubo.DesignOption.Id.IntegerValue)) continue;
+                if (fase != null && fase != ElementId.InvalidElementId && tubo.HasPhases())
+                {
+                    var situacao = tubo.GetPhaseStatus(fase);
+                    if (situacao != ElementOnPhaseStatus.New && situacao != ElementOnPhaseStatus.Existing) continue;
+                }
+                var sistema = MontadorRamal.Sistema(tubo);
+                var classe = sistema?.SystemClassification;
+                var eixo = (tubo.Location as LocationCurve)?.Curve;
+                if (classe != MEPSystemClassification.Sanitary && classe != MEPSystemClassification.Vent)
+                { if (sistema != null) _usadosEmOutrasRedes.Add(tubo.GetTypeId().IntegerValue); continue; }
+                if (eixo == null || Incompativel(sistema.Name) || (classe == MEPSystemClassification.Sanitary && UsoEspecial(sistema.Name))) continue;
+                string nome = sistema.Name.ToLowerInvariant();
+                var rede = classe == MEPSystemClassification.Vent ? TipoTrechoSanitario.Ventilacao :
+                    nome.Contains("gord") ? TipoTrechoSanitario.Gordura :
+                    nome.Contains("servi") || nome.Contains("espum") ? TipoTrechoSanitario.Servico : TipoTrechoSanitario.Esgoto;
+                _amostras.Add(new Amostra { Tubo=tubo, Sistema=sistema.Id, Eixo=eixo, Dn=tubo.Diameter*Medida.MmPorPe, Rede=rede });
+            }
+        }
+
+        internal (ElementId Sistema,ElementId Tipo)? Escolher(TrechoSanitario trecho)
+        {
+            var centro = (trecho.InicioMm.EmPes()+trecho.FimMm.EmPes())/2;
+            _ligados.TryGetValue(trecho.PecaId ?? -1,out var ligados);
+            var candidatos = _amostras.Where(a => a.Rede == trecho.Tipo);
+            // Um sistema sanitário geral é aplicável ao ramal de serviço/gordura se a própria
+            // peça já o utiliza. A ausência de outro exemplo não define o sistema de uma pia.
+            if (trecho.Tipo == TipoTrechoSanitario.Gordura || trecho.Tipo == TipoTrechoSanitario.Servico)
+                candidatos = candidatos.Concat(_amostras.Where(a => a.Rede == TipoTrechoSanitario.Esgoto && ligados?.Contains(a.Tubo.Id.IntegerValue) == true));
+            IEnumerable<Amostra> Ordenar(IEnumerable<Amostra> amostras) => amostras.OrderByDescending(c => ligados?.Contains(c.Tubo.Id.IntegerValue) == true)
+                .ThenByDescending(c => Math.Abs(c.Dn-trecho.DnMm) < 0.5)
+                .ThenByDescending(c => c.Tubo.ReferenceLevel?.Id == Nivel?.Id)
+                .ThenBy(c => c.Eixo.Distance(centro)).ThenBy(c => c.Tubo.Id.IntegerValue);
+            foreach (var a in Ordenar(candidatos))
+            {
+                var tipo = (PipeType)a.Tubo.Document.GetElement(a.Tubo.GetTypeId());
+                if (!Incompativel(tipo.Name) && Serve(tipo,trecho.DnMm)) return (a.Sistema,tipo.Id);
+            }
+            // A série sanitária usada no aparelho é evidência para o material da ventilação.
+            // O sistema continua sendo obrigatoriamente Vent e precisa ser inequívoco.
+            if (trecho.Tipo == TipoTrechoSanitario.Ventilacao)
+            {
+                var vent=_sistemas.Where(s=>s.SystemClassification==MEPSystemClassification.Vent && !Incompativel(s.Name)).ToArray();
+                if (vent.Length==1)
+                    foreach (var a in Ordenar(_amostras.Where(s=>s.Rede==TipoTrechoSanitario.Esgoto)))
+                    {
+                        var tipo=(PipeType)_doc.GetElement(a.Tubo.GetTypeId());
+                        if (!UsoSanitario(tipo.Name.ToLowerInvariant()) || Incompativel(tipo.Name) || !Serve(tipo,trecho.DnMm)) continue;
+                        Notas.Add($"Ventilação DN {trecho.DnMm:0}: {vent[0].Name}, com a série sanitária {tipo.Name} do arranjo.");
+                        return (vent[0].Id,tipo.Id);
+                    }
+            }
+            var chave=(trecho.Tipo,trecho.DnMm);
+            if (!_escolhas.TryGetValue(chave,out var perfil))
+                _escolhas[chave]=perfil=PerfilDeCatalogo(trecho);
+            return perfil == null ? ((ElementId,ElementId)?)null : (new ElementId(perfil.SistemaId),new ElementId(perfil.TipoId));
+        }
+
+        private bool Serve(PipeType tipo,double dnMm)
+        {
+            var chave=(tipo.Id.IntegerValue,dnMm);
+            if (_diametros.TryGetValue(chave,out bool serve)) return serve;
+            using (var cond=new RoutingConditions(RoutingPreferenceErrorLevel.None))
+            using (var diametro=new RoutingCondition(dnMm/Medida.MmPorPe))
+            {
+                cond.AppendCondition(diametro);
+                var id=tipo.RoutingPreferenceManager.GetMEPPartId(RoutingPreferenceRuleGroupType.Segments,cond);
+                var segmento=id == null ? null : _doc.GetElement(id) as PipeSegment;
+                serve=segmento?.GetSizes().Any(s => Math.Abs(s.NominalDiameter*Medida.MmPorPe-dnMm)<0.5) == true;
+            }
+            return _diametros[chave]=serve;
+        }
+
+        private static bool UsoSanitario(string nome) => nome.Contains("esgot") || nome.Contains("sanit") || nome.Contains("waste") ||
+            nome.Contains("sewer") || nome.Contains("dwv") || nome.Contains("vent") || nome.Contains("esg");
+        private static bool UsoEspecial(string nome)
+        { var n=nome.ToLowerInvariant(); return n.Contains("vent") || n.Contains("pool") || n.Contains("piscina"); }
+        private static bool Incompativel(string nome)
+        {
+            var n=nome.ToLowerInvariant();
+            if (n.Contains("água fria") || n.Contains("agua fria") || n.Contains("água quente") || n.Contains("agua quente") ||
+                n.Contains("potável") || n.Contains("potavel") || n.Contains("pressur") || n.Contains("water supply") ||
+                n.Contains("cold water") || n.Contains("hot water") || n.Contains("incênd") || n.Contains("fire protect")) return true;
+            return !UsoSanitario(n) && (n.Contains("pluv") || n.Contains("storm") || n.Contains("rainwater"));
+        }
+
+        private PerfilTuboDaPrevia PerfilDeCatalogo(TrechoSanitario t)
+        {
+            var classe=t.Tipo == TipoTrechoSanitario.Ventilacao ? MEPSystemClassification.Vent : MEPSystemClassification.Sanitary;
+            var sistemas=_sistemas.Where(s => s.SystemClassification == classe && !Incompativel(s.Name) &&
+                (classe==MEPSystemClassification.Vent || !UsoEspecial(s.Name)))
+                .Select(s => new { Sistema=s,Nome=s.Name.ToLowerInvariant() }).ToArray();
+            bool Gordura(string n) => n.Contains("gord") || n.Contains("grease");
+            bool Servico(string n) => n.Contains("servi") || n.Contains("espum") || n.Contains("laundry");
+            var gerais=sistemas.Where(s => !Gordura(s.Nome) && !Servico(s.Nome)).ToArray();
+            var dedicados=sistemas.Where(s => t.Tipo == TipoTrechoSanitario.Gordura && Gordura(s.Nome) ||
+                t.Tipo == TipoTrechoSanitario.Servico && Servico(s.Nome)).ToArray();
+            if (t.Tipo != TipoTrechoSanitario.Ventilacao) sistemas=dedicados.Length > 0 ? dedicados : gerais;
+            if (sistemas.Length == 0) return null;
+            var tipos=_tipos.Where(tipo => !Incompativel(tipo.Name) && (UsoSanitario(tipo.Name.ToLowerInvariant()) ||
+                !_usadosEmOutrasRedes.Contains(tipo.Id.IntegerValue)) && Serve(tipo,t.DnMm) &&
+                (tipo.RoutingPreferenceManager.GetNumberOfRules(RoutingPreferenceRuleGroupType.Elbows)>0 ||
+                 tipo.RoutingPreferenceManager.GetNumberOfRules(RoutingPreferenceRuleGroupType.Junctions)>0)).ToArray();
+            var sanitarios=tipos.Where(tipo => UsoSanitario(tipo.Name.ToLowerInvariant())).ToArray();
+            if (sanitarios.Length>0) tipos=sanitarios;
+            var padrao=tipos.FirstOrDefault(tipo => tipo.Id == _tipoPadrao);
+            if (padrao != null) tipos=new[]{padrao};
+            var opcoes=(from s in sistemas from tipo in tipos select new PerfilTuboDaPrevia(s.Sistema,tipo))
+                .OrderBy(p => p.Sistema).ThenBy(p => p.Tipo).ToArray();
+            if (opcoes.Length==0) return null;
+            var escolhido=opcoes.Length==1 ? opcoes[0] : _escolher?.Invoke(t.Tipo,t.DnMm,opcoes);
+            if (escolhido==null || !opcoes.Any(p => p.TipoId==escolhido.TipoId && p.SistemaId==escolhido.SistemaId))
+            { Pendencias.Add($"{t.Tipo} DN {t.DnMm:0}: selecione um dos perfis do catálogo do projeto ({string.Join(", ",opcoes.Select(p=>p.ToString()).Take(6))})."); return null; }
+            Notas.Add($"{t.Tipo} DN {t.DnMm:0}: o ensaio usa o catálogo do projeto, {escolhido}.");
+            if (dedicados.Length == 0 && (t.Tipo == TipoTrechoSanitario.Gordura || t.Tipo == TipoTrechoSanitario.Servico))
+                Pendencias.Add($"{t.Tipo} DN {t.DnMm:0}: confirmar o sistema sanitário geral para este ramal.");
+            return escolhido;
+        }
+
+        private static HashSet<int> TubosLigados(FamilyInstance origem)
+        {
+            var tubos = new HashSet<int>();
+            var vistos = new HashSet<int> { origem.Id.IntegerValue };
+            var fila = new Queue<FamilyInstance>();
+            fila.Enqueue(origem);
+            while (fila.Count > 0)
+            {
+                var f = fila.Dequeue();
+                var cm = f.MEPModel?.ConnectorManager;
+                if (cm == null) continue;
+                foreach (var c in cm.Connectors.Cast<Connector>().Where(c => c.Domain == Domain.DomainPiping && c.ConnectorType == ConnectorType.End && c.IsConnected))
+                    foreach (var r in c.AllRefs.Cast<Connector>().Where(r => r.ConnectorType == ConnectorType.End && c.IsConnectedTo(r)))
+                    {
+                        if (!vistos.Add(r.Owner.Id.IntegerValue)) continue;
+                        if (r.Owner is Pipe) tubos.Add(r.Owner.Id.IntegerValue);
+                        else if (r.Owner is FamilyInstance junta && junta.Category?.Id.IntegerValue == (int)BuiltInCategory.OST_PipeFitting)
+                            fila.Enqueue(junta);
+                    }
+            }
+            return tubos;
+        }
+    }
+}

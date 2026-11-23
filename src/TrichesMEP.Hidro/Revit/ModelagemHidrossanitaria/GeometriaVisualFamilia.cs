@@ -17,6 +17,46 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private readonly HashSet<int> _poligonaisInteirasComDoisVertices = new HashSet<int>();
         private GeometriaVisualFamilia(string origem) { Origem = origem; }
 
+        // O corte da planta pode excluir completamente um joelho abaixo da laje. O fantasma de
+        // montagem pode exibir o corpo tridimensional daquela conexão já ajustada pelo Revit.
+        internal static GeometriaVisualFamilia CorpoFisicoDaConexao(FamilyInstance conexao)
+        {
+            if (conexao?.Category?.Id.IntegerValue != (int)BuiltInCategory.OST_PipeFitting) return null;
+            var corpo = new GeometriaVisualFamilia("Revit · corpo físico da conexão fora do traçado da vista");
+            void Ler(GeometryElement geometria,Transform t)
+            {
+                if (geometria == null) return;
+                foreach (var obj in geometria)
+                {
+                    if (obj is GeometryInstance gi)
+                        Ler(gi.GetSymbolGeometry(),t.Multiply(gi.Transform));
+                    else if (obj is Solid solido && solido.Faces.Size > 0)
+                    {
+                        foreach (Face face in solido.Faces)
+                            using (var malha = face.Triangulate(1)) AdicionarMalha(malha,t);
+                        foreach (Edge aresta in solido.Edges)
+                        {
+                            var pontos = aresta.Tessellate();
+                            for (int i=1;i<pontos.Count;i++)
+                            { corpo._arestas.Add(t.OfPoint(pontos[i-1])); corpo._arestas.Add(t.OfPoint(pontos[i])); }
+                        }
+                    }
+                    else if (obj is Mesh malha) AdicionarMalha(malha,t);
+                }
+            }
+            void AdicionarMalha(Mesh malha,Transform t)
+            {
+                for (int i=0;i<malha.NumTriangles;i++)
+                {
+                    var tri = malha.get_Triangle(i);
+                    for (int j=0;j<3;j++) corpo._faces.Add(t.OfPoint(tri.get_Vertex(j)));
+                }
+            }
+            using (var op = new Options { DetailLevel=ViewDetailLevel.Fine, IncludeNonVisibleObjects=false })
+                Ler(conexao.get_Geometry(op),Transform.Identity);
+            return corpo._faces.Count > 0 ? corpo : null;
+        }
+
         // Coordenadas internas do documento (pés); os dados permanecem válidos após desfazer as peças do ensaio.
         internal static IReadOnlyDictionary<int, GeometriaVisualFamilia> Capturar(Document doc, View vista, IEnumerable<int> ids)
         {

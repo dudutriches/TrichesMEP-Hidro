@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -18,6 +19,28 @@ namespace TrichesMEP.Hidro.Janelas
 
         internal static int EscolherBoca(IntPtr dono, string nome, BocaRaloCatalogo[] opcoes)
             => EscolherOpcao(dono, nome, "Qual boca receberá o ramal de descarga?", opcoes.Select(b => b.Descricao).ToArray());
+
+        internal static PerfilTuboDaPrevia EscolherPerfil(IntPtr dono, TipoTrechoSanitario rede,
+            double diametro, IReadOnlyList<PerfilTuboDaPrevia> perfis)
+        {
+            var painel = new StackPanel { Margin = new Thickness(16) };
+            var janela = new Window { Title = "One Click Modelling", Width = 560, Content = painel,
+                SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false };
+            new WindowInteropHelper(janela).Owner = dono;
+            painel.Children.Add(new TextBlock { Text = $"Qual sistema e tipo de tubo usar para {rede} DN {diametro:0}?",
+                TextWrapping = TextWrapping.Wrap, FontSize = 16 });
+            var lista = new ComboBox { ItemsSource = perfis, SelectedIndex = 0, Margin = new Thickness(0, 12, 0, 12) };
+            painel.Children.Add(lista);
+            var acoes = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            var usar = new Button { Content = "Usar na prévia", IsDefault = true, Padding = new Thickness(10, 4, 10, 4) };
+            usar.Click += (_, __) => janela.DialogResult = true;
+            acoes.Children.Add(usar);
+            acoes.Children.Add(new Button { Content = "Deixar pendente", IsCancel = true,
+                Padding = usar.Padding, Margin = new Thickness(8, 0, 0, 0) });
+            painel.Children.Add(acoes);
+            return janela.ShowDialog() == true ? (PerfilTuboDaPrevia)lista.SelectedItem : null;
+        }
 
         private static int EscolherOpcao(IntPtr dono, string nome, string pergunta, string[] opcoes)
         {

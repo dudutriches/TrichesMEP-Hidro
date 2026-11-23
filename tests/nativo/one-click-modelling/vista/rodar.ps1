@@ -1,5 +1,5 @@
 param(
-    [Parameter(Mandatory)][ValidateSet('compilar','abrir','estado','evidencia','enquadrar','proxima','abrir3d','fechar','voltar','validarCad')][string]$Acao,
+    [Parameter(Mandatory)][ValidateSet('compilar','abrir','estado','evidencia','detalhesConexoes','enquadrar','enquadrarConexao','enquadrarJuncao','proxima','abrir3d','fechar','voltar','validarCad')][string]$Acao,
     [Parameter(Mandatory)][string]$PastaBuild,
     [Parameter(Mandatory)][string]$Ponte,
     [Parameter(Mandatory)][string]$PastaQa,
@@ -12,7 +12,7 @@ param(
     [string]$Revit = (Join-Path $env:ProgramFiles 'Autodesk/Revit 2023')
 )
 $ErrorActionPreference = 'Stop'
-$fontes = @((Join-Path $PSScriptRoot 'Bancada.cs'), (Join-Path $PSScriptRoot 'Familias.cs'),
+$fontes = @((Join-Path $PSScriptRoot 'Bancada.cs'), (Join-Path $PSScriptRoot 'Familias.cs'), (Join-Path $PSScriptRoot 'Conexoes.cs'), (Join-Path $PSScriptRoot 'DetalhesConexoes.cs'),
     (Join-Path $PSScriptRoot '../ralo/Ralo.cs'), (Join-Path $PSScriptRoot '../cad/Cad.cs'))
 $preparar = $Acao -in 'compilar','abrir','validarCad'
 $templateCad = $null
