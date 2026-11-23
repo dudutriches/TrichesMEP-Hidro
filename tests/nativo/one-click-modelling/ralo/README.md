@@ -25,3 +25,13 @@ $familias = @{
 **Abrir** cria quatro paredes temporárias, instancia o ralo, posiciona o chuveiro junto a uma delas e copia a bacia do Urbitá. A seleção envia as três peças ao coletor usado pelo comando e confirma a boca inferior do catálogo. A matriz de resultados exige duas descargas, rotação do ralo, eixo paralelo à parede oposta e folga de 30 mm. Também confere a cota da boca e a coincidência com o primeiro trecho de esgoto.
 
 A bancada desfaz o grupo de transações antes de mostrar as configurações na vista. **Estado** registra a opção na tela, a posição da peça e os contadores de desenho. **Fechar** encerra a sessão de comparação e restaura a planta, o zoom e a seleção. A pasta de QA recebe os registros JSON de cada etapa.
+
+### Aparência da família
+
+As bancadas de caixa e ralo capturam o desenho das famílias ainda presentes na planta e na vista 3D escolhida. Para comparar uma louça detalhada, acrescente `-ArquivoBacia $rfaDaBacia` ao comando `abrir`. Para a Deca Carrara P.606, use também `-ApoioBacia parede`. A bancada instala a peça na face interna da parede e exige que a boca de descarga aponte para o piso. Outras famílias hospedadas por face admitem `-ApoioBacia piso`. O recibo registra a orientação da descarga e o resultado da comparação de tipo, posição e conexões das peças originais do Urbitá.
+
+Depois de abrir, execute `& $executor @qa -Acao evidencia`. A pasta `vista-*/imagens/<execução>` reúne uma referência nativa da planta, anterior ao rollback, e a prévia posterior. Compare os arquivos de mesmo sufixo para ver o conjunto, a bacia ou o ralo no mesmo enquadramento. Pressione Espaço, aguarde a mudança de opção e repita `evidencia`. Execute `abrir3d`, aguarde o desenho e faça outra `evidencia` antes de `fechar`. Os recibos identificam a vista, a família, o tipo e a origem gráfica. Em planta, a conferência exige segmentos da família. Em 3D, exige faces trianguladas.
+
+Para uma captura da janela inteira do Revit, a ação `enquadrar` aproxima as peças da opção atual e mantém a barra de comparação visível. A ação `fechar` recupera o enquadramento anterior ao ensaio.
+
+A opção `-MedirZoom` em `abrir` compara o desenho da bacia em dois enquadramentos antes do rollback. No recibo `comparacaoZoom`, as diagonais indicam a distância visível e o SHA-256 permite comparar as coordenadas XY de todos os segmentos da família nos dois níveis de zoom.

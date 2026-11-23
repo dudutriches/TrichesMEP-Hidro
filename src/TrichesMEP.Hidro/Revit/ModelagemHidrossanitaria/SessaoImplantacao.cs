@@ -22,8 +22,12 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         internal int Indice { get; private set; }
         internal ImplantacaoSanitaria Selecionada => Opcoes[Indice];
         internal long RevisaoDesenhada => _previa.RevisaoDesenhada;
+        internal long RevisaoPreparada => _previa.RevisaoPreparada;
         internal int VistaDesenhada => _previa.VistaDesenhada;
         internal int TriangulosDesenhados => _previa.TriangulosDesenhados;
+        internal int FamiliasDesenhadas => _previa.FamiliasDesenhadas;
+        internal int ArestasDeFamilias => _previa.ArestasDeFamilias;
+        internal int TriangulosDeFamilias => _previa.TriangulosDeFamilias;
         internal long PassesTransparentes => _previa.PassesTransparentes;
         internal int Transparencia => PreviaImplantacao.Transparencia;
         internal Guid ServidorId => _previa.GetServerId();
@@ -47,13 +51,17 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             _vista = _ui.ActiveGraphicalView.Id; Opcoes = opcoes;
         }
         internal static void Iniciar(UIApplication app, IReadOnlyList<ImplantacaoSanitaria> opcoes)
+            => IniciarComFamilias(app, opcoes, null);
+
+        internal static void IniciarComFamilias(UIApplication app, IReadOnlyList<ImplantacaoSanitaria> opcoes,
+            IReadOnlyDictionary<int, GeometriaVisualFamilia> familias)
         {
             Atual?.Dispose();
             if (opcoes == null || opcoes.Count == 0) throw new ArgumentException("Não foi encontrada uma interligação para as peças selecionadas.");
             var s = new SessaoImplantacao(app, opcoes);
             try
             {
-                s._previa = new PreviaImplantacao(s._ui, s.Selecionada);
+                s._previa = new PreviaImplantacao(s._ui, s.Selecionada, familias);
                 s._evento = ExternalEvent.Create(s);
                 s.MontarBarra();
                 var area = SessaoTracadoRamal.AreaDaVista(s._ui, s._vista);
@@ -87,6 +95,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             var painel = new StackPanel { Margin = new Thickness(12, 7, 12, 7) };
             _titulo = new TextBlock { TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.SemiBold, FontSize = 14 };
             painel.Children.Add(_titulo);
+            if (_previa.AvisoDeVisibilidade != null)
+                painel.Children.Add(new TextBlock { Text = _previa.AvisoDeVisibilidade, TextWrapping = TextWrapping.Wrap });
             var acoes = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
             UI.Controls.Button Botao(string nome, AcaoTracadoRamal acao)
             {

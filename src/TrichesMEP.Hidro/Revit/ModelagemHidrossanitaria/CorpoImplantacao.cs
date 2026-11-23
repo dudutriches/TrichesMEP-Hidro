@@ -29,13 +29,18 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             Ponto centro = local == null ? pontos[0] : paraHost.OfPoint(local).EmMm();
             if (casco.Count >= 3)
                 centro = RetanguloOrientado(casco, out eixo);
-            var frente = f?.FacingOrientation;
+            var frente = f == null ? null : Horizontal(paraHost.OfVector(f.FacingOrientation));
+            // Algumas louças hospedadas por face usam FacingOrientation como eixo vertical.
+            // A face vertical em que a bacia encosta define para onde ela se projeta no ambiente.
+            if (!frente.HasValue && tipo == TipoPecaSanitaria.Bacia && f?.Host is Wall parede && f.HostFace != null &&
+                parede.GetGeometryObjectFromReference(f.HostFace) is PlanarFace face && Math.Abs(face.FaceNormal.Z) < 1e-6)
+                frente = Horizontal(paraHost.OfVector(face.FaceNormal));
             string nome = ColetorPecasSanitarias.TextoComparavel(f == null ? e.Name : ColetorPecasSanitarias.Nome(f));
             bool linear = (tipo == TipoPecaSanitaria.RaloSeco || tipo == TipoPecaSanitaria.RaloSifonado) &&
                 System.Text.RegularExpressions.Regex.IsMatch(nome, @"\b(linear|canaleta)\b");
             return new GeometriaPecaImplantacao(id, tipo, centro)
             {
-                Frente = frente == null ? null : Horizontal(paraHost.OfVector(frente)),
+                Frente = frente,
                 EixoLongitudinal = linear ? eixo : null,
                 ContornoMm = casco,
                 Fixa = fixa,

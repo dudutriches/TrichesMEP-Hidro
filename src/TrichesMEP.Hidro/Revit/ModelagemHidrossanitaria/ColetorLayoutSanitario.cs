@@ -110,6 +110,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 if (dado?.StorageType == StorageType.ElementId && p.Document.GetElement(dado.AsElementId()) is Level referencia)
                     return referencia;
             }
+            // Famílias instaladas na face do piso podem ter LevelId e nível de referência vazios.
+            if (p.Host is Level plano) return plano;
+            if (p.Host is Floor piso && p.Document.GetElement(piso.LevelId) is Level pavimento) return pavimento;
             return null;
         }
 

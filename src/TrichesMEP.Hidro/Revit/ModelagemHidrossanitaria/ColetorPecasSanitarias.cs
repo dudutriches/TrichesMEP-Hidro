@@ -167,7 +167,10 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 Componente(Regex.Replace(texto, @"\b(com|c) valvula de descarga\b", " ")))
                 return TipoPecaSanitaria.Desconhecido;
             var tipos = new List<TipoPecaSanitaria>();
-            if (Regex.IsMatch(texto, @"\b(bacias? sanitarias?|vasos? sanitarios?|vsca|vcsa|water closet|toilet)\b")) tipos.Add(TipoPecaSanitaria.Bacia);
+            bool baciaAcoplada = Regex.IsMatch(texto, @"\bbacia\b.*\bcaixa acoplada\b") &&
+                !Regex.IsMatch(texto, @"\b(assento|tampa|kit|mecanismo)\b");
+            if (baciaAcoplada || Regex.IsMatch(texto, @"\b(bacias? sanitarias?|vasos? sanitarios?|vsca|vcsa|water closet|toilet)\b"))
+                tipos.Add(TipoPecaSanitaria.Bacia);
             if (Regex.IsMatch(texto, @"\b(lavatorios?|lv|washbasin|wash basin|bathroom sink|pia (de |do )?banheiro)\b")) tipos.Add(TipoPecaSanitaria.Lavatorio);
             if (Regex.IsMatch(texto, @"\b((pia|cuba) (de |da )?(cozinha|copa|sacada|churrasqueira|gourmet|industrial)|kitchen sink)\b")) tipos.Add(TipoPecaSanitaria.PiaCozinha);
             if (Regex.IsMatch(texto, @"\bralo( linear)? seco\b")) tipos.Add(TipoPecaSanitaria.RaloSeco);

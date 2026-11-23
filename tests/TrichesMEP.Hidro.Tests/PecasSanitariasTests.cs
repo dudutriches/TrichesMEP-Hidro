@@ -52,6 +52,8 @@ namespace TrichesMEP.Hidro.Tests
 
         [Theory]
         [InlineData("UnMEP_PH_AF-ESG_Bacia Sanitária com Caixa Acoplada / UnMEP", "Bacia")]
+        [InlineData("Deca_Bacia Carrara_P.606_Caixa Acoplada / Dual Flux 3 lpf / 6 lpf", "Bacia")]
+        [InlineData("Assento para bacia Carrara com caixa acoplada", "Desconhecido")]
         [InlineData("UnMEP_ACE_ESG_Caixa Sifonada 150 x 150 x 50 / UnMEP - Grelha Circular", "CaixaSifonada")]
         [InlineData("UnMEP_PH_ESG_Peça Genérica de Parede / UnMEP - Lavatório de Uso Coletivo", "Lavatorio")]
         [InlineData("Pia de cozinha", "PiaCozinha")]

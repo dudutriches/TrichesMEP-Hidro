@@ -74,22 +74,44 @@ internal static partial class Bancada
         var dados=AppDomain.CurrentDomain.GetData(chave) as Dictionary<string,object>;
         var acao=File.ReadAllText(Path.Combine(pasta,"acao.txt")).Trim();
         object sess=tipo.GetProperty("Atual",Stat).GetValue(null,null);
+        if(acao=="validarCad")
+        {
+            Exigir(sess==null,"Feche a prévia antes da regressão CAD.");
+            return TestarCad(app,pasta,dll);
+        }
         if(acao=="abrir")
         {
             Exigir(sess==null && dados==null,"Feche a bancada ou a sessão anterior.");
             Exigir(ui.ActiveGraphicalView is ViewPlan,"Inicie a bancada em uma planta.");
             dados=new Dictionary<string,object>{{"documento",d},{"pasta",Path.GetFullPath(pasta)},{"vista",d.ActiveView.Id},{"selecao",ui.Selection.GetElementIds().ToList()},{"camera",UIView(ui).GetZoomCorners().ToList()},{"mod",d.IsModified},{"quantidade",Contar(d)},{"vistasOriginais",ui.GetOpenUIViews().Select(v=>v.ViewId.IntegerValue).ToArray()}};
+            var abertas=(int[])dados["vistasOriginais"];
+            var tridimensional=new FilteredElementCollector(d).OfClass(typeof(View3D)).Cast<View3D>()
+                .Where(v=>!v.IsTemplate && !v.IsPerspective && !v.IsSectionBoxActive).OrderByDescending(v=>abertas.Contains(v.Id.IntegerValue)).ThenByDescending(v=>v.Name=="{3D}").FirstOrDefault();
+            Exigir(tridimensional!=null,"Não há vista 3D ortográfica sem caixa de corte disponível.");
+            dados["alvo3d"]=tridimensional.Id;
+            dados["fontes"]=AssinaturaFontes(d,ralo);
             AppDomain.CurrentDomain.SetData(chave,dados);
             try{
-                object matriz=ralo?PrepararRalo(app,dados,dll[1],pasta):Preparar(d,dados,dll[1]);
+                object matriz=ralo?PrepararRalo(app,dados,dll[1],pasta):Preparar(ui,dados,dll[1]);
+                Exigir(AssinaturaFontes(d,ralo)==(string)dados["fontes"],"Posição ou conexões das peças originais mudaram.");
                 Mostrar(app,tipo,dados);
-                return new {matriz,estado=Estado(tipo,ralo),mvid=dll.Select(a=>a.ManifestModule.ModuleVersionId.ToString()).ToArray(),rollback=Contar(d)==(int)dados["quantidade"] && d.IsModified==(bool)dados["mod"]};
+                return new {matriz,geometria=dados["geometria"],baciaCatalogo=dados.ContainsKey("baciaCatalogo")?dados["baciaCatalogo"]:null,comparacaoZoom=dados.ContainsKey("comparacaoZoom")?dados["comparacaoZoom"]:null,referencias=dados["nativas"],estado=Estado(tipo,ralo),mvid=dll.Select(a=>a.ManifestModule.ModuleVersionId.ToString()).ToArray(),fontesPreservadas=true,rollback=Contar(d)==(int)dados["quantidade"] && d.IsModified==(bool)dados["mod"]};
             }catch{Restaurar(app,tipo,dados);AppDomain.CurrentDomain.SetData(chave,null);throw;}
         }
         if(dados!=null && !String.Equals((string)dados["pasta"],Path.GetFullPath(pasta),StringComparison.OrdinalIgnoreCase))dados=null;
         if(dados==null && (acao=="fechar" || acao=="voltar"))return new{ativa=false,bancadaIniciada=false};
         Exigir(dados!=null && d.Equals(dados["documento"]),"Nenhuma bancada deste build está em andamento no documento ativo.");
         if(acao=="estado")return Estado(tipo,ralo);
+        if(acao=="evidencia")return Evidencia(ui,dados,tipo,ralo);
+        if(acao=="enquadrar")
+        {
+            Exigir(sess!=null,"Inicie a prévia antes de enquadrar as peças.");
+            var atual=(ImplantacaoSanitaria)Prop(sess,"Selecionada");
+            var pontos=atual.Pecas.SelectMany(p=>VerticesDaFamilia(ui,dados,atual.Posicoes.Single(g=>g.Id==p.Id))).ToArray();
+            Enquadrar(ui,pontos,0.95);
+            ui.RefreshActiveView();
+            return new{vista=ui.ActiveGraphicalView.Name,opcao=atual.Nome,pecas=atual.Pecas.Select(p=>p.Id).ToArray()};
+        }
         if(acao=="proxima")
         {
             Exigir(sess!=null,"A sessão de prévia foi encerrada.");
@@ -100,10 +122,7 @@ internal static partial class Bancada
         if(acao=="abrir3d")
         {
             Exigir(ui.ActiveGraphicalView.Id==(ElementId)dados["vista"],"Abra a planta inicial antes da etapa 3D.");
-            var abertas=ui.GetOpenUIViews().Select(v=>v.ViewId.IntegerValue).ToArray();
-            var vista=new FilteredElementCollector(d).OfClass(typeof(View3D)).Cast<View3D>()
-                .Where(v=>!v.IsTemplate && !v.IsPerspective && !v.IsSectionBoxActive).OrderByDescending(v=>abertas.Contains(v.Id.IntegerValue)).ThenByDescending(v=>v.Name=="{3D}").FirstOrDefault();
-            Exigir(vista!=null,"Não há vista 3D ortográfica sem caixa de corte disponível.");
+            var vista=(View3D)d.GetElement((ElementId)dados["alvo3d"]);
             if(sess!=null)((IDisposable)sess).Dispose();
             try{
                 ui.ActiveView=vista;
@@ -116,7 +135,9 @@ internal static partial class Bancada
         {
             Restaurar(app,tipo,dados);AppDomain.CurrentDomain.SetData(chave,null);
             var camera=UIView(ui).GetZoomCorners(); var orig=(List<XYZ>)dados["camera"];
-            return new {vista=d.ActiveView.Name,vistaRestaurada=d.ActiveView.Id==(ElementId)dados["vista"],cameraErroPes=camera.Zip(orig,(a,b)=>a.DistanceTo(b)).Max(),
+            bool fontesPreservadas=AssinaturaFontes(d,ralo)==(string)dados["fontes"];
+            Exigir(fontesPreservadas,"Posição ou conexões de peças originais mudaram no ensaio.");
+            return new {vista=d.ActiveView.Name,vistaRestaurada=d.ActiveView.Id==(ElementId)dados["vista"],cameraErroPes=camera.Zip(orig,(a,b)=>a.DistanceTo(b)).Max(),fontesPreservadas,
                 selecaoRestaurada=new HashSet<ElementId>(ui.Selection.GetElementIds()).SetEquals((List<ElementId>)dados["selecao"]),
                 mesmoModelo=Contar(d)==(int)dados["quantidade"] && d.IsModified==(bool)dados["mod"]};
         }
@@ -141,18 +162,24 @@ internal static partial class Bancada
         var a=(ImplantacaoSanitaria)Prop(s,"Selecionada");
         var corpo=a.Pecas.Single(p=>p.Tipo==(ralo?TipoPecaSanitaria.RaloSifonado:TipoPecaSanitaria.CaixaSifonada));
         var centro=Coord(a.Posicoes.Single(p=>p.Id==corpo.Id).CentroPropostoMm);
-        return new{ativa=true,nome=a.Nome,indice=Prop(s,"Indice"),revisao=Prop(s,"RevisaoDesenhada"),triangulos=Prop(s,"TriangulosDesenhados"),passes=Prop(s,"PassesTransparentes"),vista=Prop(s,"VistaDesenhada"),transparencia=Prop(s,"Transparencia"),tipoCorpo=corpo.Tipo.ToString(),posicaoCorpo=centro,caixa=ralo?null:centro,ralo=ralo?centro:null};
+        return new{ativa=true,nome=a.Nome,indice=Prop(s,"Indice"),revisao=Prop(s,"RevisaoDesenhada"),revisaoPreparada=Prop(s,"RevisaoPreparada"),triangulos=Prop(s,"TriangulosDesenhados"),passes=Prop(s,"PassesTransparentes"),vista=Prop(s,"VistaDesenhada"),transparencia=Prop(s,"Transparencia"),familias=Prop(s,"FamiliasDesenhadas"),arestasFamilias=Prop(s,"ArestasDeFamilias"),triangulosFamilias=Prop(s,"TriangulosDeFamilias"),tipoCorpo=corpo.Tipo.ToString(),posicaoCorpo=centro,caixa=ralo?null:centro,ralo=ralo?centro:null};
     }
     static void Mostrar(UIApplication app,Type tipo,Dictionary<string,object> dados)
     {
-        var ui=app.ActiveUIDocument;var vista=ui.ActiveGraphicalView;
+        var ui=app.ActiveUIDocument;
         var op=(IReadOnlyList<ImplantacaoSanitaria>)dados["opcoes"];
         var pontos=op.SelectMany(o=>o.Posicoes.SelectMany(p=>p.ContornoPropostoMm).Concat(o.Rede.Trechos.SelectMany(t=>new[]{t.InicioMm,t.FimMm}))).Select(Pe).ToArray();
+        Enquadrar(ui,pontos,0.8);
+        var leitura=(Dictionary<int,object>)dados["familiasPorVista"];
+        tipo.GetMethod("IniciarComFamilias",Stat).Invoke(null,new object[]{app,op,leitura[ui.ActiveGraphicalView.Id.IntegerValue]});
+    }
+    static void Enquadrar(UIDocument ui,XYZ[] pontos,double m)
+    {
+        var vista=ui.ActiveGraphicalView;
         XYZ x=vista.RightDirection.Normalize(),y=vista.UpDirection.Normalize(),z=vista.ViewDirection.Normalize();
         var u=pontos.Select(x.DotProduct).ToArray();var v=pontos.Select(y.DotProduct).ToArray();
-        var h=z*z.DotProduct(pontos[0]);double m=0.8;
+        var h=z*z.DotProduct(pontos[0]);
         UIView(ui).ZoomAndCenterRectangle(h+x*(u.Min()-m)+y*(v.Min()-m),h+x*(u.Max()+m)+y*(v.Max()+m));
-        tipo.GetMethod("Iniciar",Stat).Invoke(null,new object[]{app,op});
     }
     static XYZ CentroLivre(Document d,XYZ preferencia)
     {
@@ -173,8 +200,9 @@ internal static partial class Bancada
         }
         throw new InvalidOperationException("A planta não comporta uma bancada QA de 5 m livre de aparelhos.");
     }
-    static object Preparar(Document d,Dictionary<string,object> dados,Assembly produto)
+    static object Preparar(UIDocument ui,Dictionary<string,object> dados,Assembly produto)
     {
+        var d=ui.Document;
         var vaso=(FamilyInstance)d.GetElement(new ElementId(14207197));var caixa=(FamilyInstance)d.GetElement(new ElementId(14129775));
         Exigir(vaso!=null && caixa!=null && vaso.LevelId==caixa.LevelId,"Famílias reais da bancada ou pavimento divergentes.");
         var nivel=(Level)d.GetElement(caixa.LevelId);
@@ -191,22 +219,30 @@ internal static partial class Bancada
                     tx.Start();
                     var tipo=new FilteredElementCollector(d).OfClass(typeof(WallType)).Cast<WallType>().First(w=>w.Kind==WallKind.Basic);
                     for(int i=0;i<4;i++) paredes.Add(Wall.Create(d,Line.CreateBound(esquinas[i],esquinas[(i+1)%4]),tipo.Id,nivel.Id,10,0,false,false).Id);
-                    var fontes=new[]{vaso,caixa};var destinos=new[]{baseQa+new XYZ(0,0,0.5),baseQa+new XYZ(3,3,0)};
-                    for(int i=0;i<2;i++){var f=fontes[i];ids.Add(ElementTransformUtils.CopyElement(d,f.Id,destinos[i]-Saida(f).Origin).Single(id=>d.GetElement(id).GetTypeId()==f.GetTypeId()));}
-                    Exigir(tx.Commit()==TransactionStatus.Committed,"A bancada não pôde ser criada.");
+                    ids.Add(ColocarBacia(d,dados,vaso,nivel,baseQa+new XYZ(0,0,0.5),(Wall)d.GetElement(paredes[2])));
+                    ids.Add(ElementTransformUtils.CopyElement(d,caixa.Id,baseQa+new XYZ(3,3,0)-Saida(caixa).Origin)
+                        .Single(id=>d.GetElement(id).GetTypeId()==caixa.GetTypeId()));
+                    FinalizarEnsaio(tx,dados);
                 }
                 var selecao=ColetorPecasSanitarias.LerSelecao(d,ids);
-                if(selecao.Contexto.Ambientes.Count!=1 || selecao.Contexto.Ambientes[0].Paredes.Count<4)
+                if(PrecisaDeRoom(selecao,ids))
                 {
                     using(var tx=new Transaction(d,"Delimitar ambiente de QA nas quatro paredes físicas"))
-                    {tx.Start();var room=d.Create.NewRoom(nivel,new UV(baseQa.X,baseQa.Y));Exigir(room!=null,"O Revit não criou o Room provisório.");room.Name="Banheiro QA";Exigir(tx.Commit()==TransactionStatus.Committed,"O Room temporário não foi aceito.");}
+                    {tx.Start();var room=d.Create.NewRoom(nivel,new UV(baseQa.X,baseQa.Y));Exigir(room!=null,"O Revit não criou o Room provisório.");room.Name="Banheiro QA";FinalizarEnsaio(tx,dados);}
                     selecao=ColetorPecasSanitarias.LerSelecao(d,ids);metodo="Room e quatro paredes físicas";
                 }else metodo="Quatro paredes físicas";
                 var recinto=selecao.Contexto.Ambientes.SingleOrDefault();Exigir(recinto!=null && paredes.All(id=>recinto.Paredes.Any(p=>p.Id==id.IntegerValue)),"O perímetro não identificou as quatro paredes: "+selecao.Contexto.Motivo);
                 ambiente=recinto.Id;
                 var inf=produto.GetType("TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria.DestinosVentilacao",true);
                 var opcoes=(IReadOnlyList<ImplantacaoSanitaria>)inf.GetMethods(Stat).Single(m=>m.Name=="NoModelo"&&m.GetParameters().Length==3).Invoke(null,new object[]{d,selecao.Descargas,selecao.Contexto});
-                var g=selecao.Contexto.Geometrias.Single(p=>p.Id==ids[0].IntegerValue);var frente=g.Frente.Value;
+                ConferirRecinto(d,selecao,ids,recinto.Id);
+                var g=selecao.Contexto.Geometrias.Single(p=>p.Id==ids[0].IntegerValue);
+                var baciaQa=(FamilyInstance)d.GetElement(ids[0]);var hostBacia=baciaQa.Host;
+                Exigir(g.Frente.HasValue,"Sem frente horizontal na bacia "+baciaQa.Id+" ("+baciaQa.Symbol.FamilyName+
+                    "). FacingOrientation="+baciaQa.FacingOrientation+", origem="+((LocationPoint)baciaQa.Location).Point+
+                    ", hospedeiro="+(hostBacia==null?"ausente":hostBacia.GetType().Name+" "+hostBacia.Id)+
+                    ", hostFace="+(baciaQa.HostFace==null?"ausente":baciaQa.HostFace.ConvertToStableRepresentation(d))+".");
+                var frente=g.Frente.Value;
                 var mov=opcoes.Where(o=>!o.Existente).ToArray();
                 var resumo=new List<object>();
                 foreach(string lado in new[]{"direita","esquerda"})
@@ -219,7 +255,7 @@ internal static partial class Bancada
                     Exigir(t0!=null && o.Rede.Trechos.Any(t=>t.PecaId==pc.Id&&t.Tipo==TipoTrechoSanitario.Ventilacao),"Falta ligação ou ventilação no lado "+lado);
                     resumo.Add(new{lado,nome=o.Nome,indice=opcoes.ToList().IndexOf(o),centroOriginal=Coord(p.CentroOriginalMm),centroProposto=Coord(p.CentroPropostoMm),lateralMm=lateral,saida=Coord(pc.SaidaMm),inicioRede=Coord(t0.InicioMm),entradas=pc.Entradas.Count,vertices=p.ContornoPropostoMm.Count,trechos=o.Rede.Trechos.Count});
                 }
-                dados["opcoes"]=opcoes;
+                CapturarFamilias(ui,produto,dados,opcoes);
                 registro=new{metodo,ambiente,idsDasParedes=paredes.Select(p=>p.IntegerValue).ToArray(),idsFontes=new[]{vaso.Id.IntegerValue,caixa.Id.IntegerValue},idsCopias=ids.Select(p=>p.IntegerValue).ToArray(),contornos=recinto.ContornosMm.Count,total=opcoes.Count,lados=resumo,origem=Coord(g.CentroMm),frente=Coord(frente)};
             }
             finally{Exigir(grupo.RollBack()==TransactionStatus.RolledBack,"O grupo da bancada não desfez.");}

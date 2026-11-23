@@ -116,9 +116,8 @@ internal static partial class Bancada
                     var centroDucha = ((LocationPoint)ducha.Location).Point;
                     if (Math.Abs(giro) > 0.001)
                         ElementTransformUtils.RotateElement(doc, ducha.Id, Line.CreateBound(centroDucha, centroDucha + XYZ.BasisZ), giro);
-                    ids.Add(ElementTransformUtils.CopyElement(doc, vaso.Id, piso + new XYZ(4,1,0.5) - Saida(vaso).Origin)
-                        .Single(id => doc.GetElement(id).GetTypeId() == vaso.GetTypeId()));
-                    Exigir(tx.Commit() == TransactionStatus.Committed, "O Revit recusou a bancada.");
+                    ids.Add(ColocarBacia(doc, dados, vaso, nivel, piso + new XYZ(4,1,0.5), (Wall)doc.GetElement(paredes[2])));
+                    FinalizarEnsaio(tx, dados);
                 }
 
                 bool confirmou = false;
@@ -141,7 +140,7 @@ internal static partial class Bancada
                     return inferior;
                 };
                 var selecao = ColetorPecasSanitarias.LerSelecaoComBocas(doc, ids, confirmar, escolher);
-                if (selecao.Contexto.Ambientes.Count != 1 || selecao.Contexto.Ambientes[0].Paredes.Count < 4)
+                if (PrecisaDeRoom(selecao, ids))
                 {
                     using (var tx = new Transaction(doc, "Delimitar banheiro nas quatro paredes de ensaio"))
                     {
@@ -149,7 +148,7 @@ internal static partial class Bancada
                         var room = doc.Create.NewRoom(nivel, new UV(piso.X, piso.Y));
                         Exigir(room != null, "Falha ao criar Room.");
                         room.Name = "Banheiro QA";
-                        Exigir(tx.Commit() == TransactionStatus.Committed, "O Revit recusou o Room da bancada.");
+                        FinalizarEnsaio(tx, dados);
                     }
                     selecao = ColetorPecasSanitarias.LerSelecaoComBocas(doc, ids, confirmar, escolher);
                     metodo = "Room e quatro paredes físicas";
@@ -157,6 +156,7 @@ internal static partial class Bancada
                 var recinto = selecao.Contexto.Ambientes.SingleOrDefault();
                 Exigir(recinto != null && paredes.All(id => recinto.Paredes.Any(w => w.Id == id.IntegerValue)),
                     "A bancada não identificou as quatro paredes. " + selecao.Contexto.Motivo);
+                ConferirRecinto(doc, selecao, ids, recinto.Id);
                 int idDucha = ids[1].IntegerValue, idRalo = ids[0].IntegerValue;
                 Exigir(confirmou && escolhida != null && selecao.Descargas.Count == 2 && selecao.Descargas.All(p => p.Id != idDucha) &&
                     selecao.Contexto.Geometrias.Any(g => g.Id == idDucha && g.Selecionada && g.Fixa && g.Tipo == TipoPecaSanitaria.Chuveiro),
@@ -178,7 +178,7 @@ internal static partial class Bancada
                     Math.Abs(anterior.SaidaMm.Z - final.SaidaMm.Z) < 1e-6, "O eixo, a cota ou a folga à parede oposta divergem.");
                 var partida = proposta.Rede.Trechos.FirstOrDefault(t => t.PecaId == idRalo && t.Tipo == TipoTrechoSanitario.Esgoto && t.InicioMm.Equals(final.SaidaMm));
                 Exigir(partida != null, "O traçado deve partir da boca de descarga deslocada.");
-                dados["opcoes"] = alternativas;
+                CapturarFamilias(app.ActiveUIDocument, produto, dados, alternativas);
                 registro = new { metodo, opcoes = alternativas.Count, nome = proposta.Nome, indice = alternativas.ToList().IndexOf(proposta),
                     familiaRalo = Path.GetFileName(caminhoRalo), tipoRalo = ((FamilyInstance)doc.GetElement(ids[0])).Symbol.Name,
                     chuveiroDeEnsaio = Path.GetFileName(chuveiro), ids = ids.Select(id => id.IntegerValue).ToArray(), descargas = selecao.Descargas.Count,

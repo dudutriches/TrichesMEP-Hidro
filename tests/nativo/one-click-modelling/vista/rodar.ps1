@@ -1,37 +1,57 @@
 param(
-    [Parameter(Mandatory)][ValidateSet('compilar','abrir','estado','proxima','abrir3d','fechar','voltar')][string]$Acao,
+    [Parameter(Mandatory)][ValidateSet('compilar','abrir','estado','evidencia','enquadrar','proxima','abrir3d','fechar','voltar','validarCad')][string]$Acao,
     [Parameter(Mandatory)][string]$PastaBuild,
     [Parameter(Mandatory)][string]$Ponte,
     [Parameter(Mandatory)][string]$PastaQa,
     [ValidateSet('caixa','ralo')][string]$Sonda = 'caixa',
     [string]$ArquivoRalo,
     [string]$ModeloFamilia,
+    [string]$ArquivoBacia,
+    [ValidateSet('piso','parede')][string]$ApoioBacia = 'piso',
+    [switch]$MedirZoom,
     [string]$Revit = (Join-Path $env:ProgramFiles 'Autodesk/Revit 2023')
 )
 $ErrorActionPreference = 'Stop'
-$fontes = @((Join-Path $PSScriptRoot 'Bancada.cs'), (Join-Path $PSScriptRoot '../ralo/Ralo.cs'))
+$fontes = @((Join-Path $PSScriptRoot 'Bancada.cs'), (Join-Path $PSScriptRoot 'Familias.cs'),
+    (Join-Path $PSScriptRoot '../ralo/Ralo.cs'), (Join-Path $PSScriptRoot '../cad/Cad.cs'))
+$preparar = $Acao -in 'compilar','abrir','validarCad'
+$templateCad = $null
 $qa = (New-Item -ItemType Directory -Force -Path $PastaQa).FullName
 $marcador = Join-Path $qa 'one-click-vista-ativa.txt'
 $trava = [IO.File]::Open((Join-Path $qa 'one-click-vista.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
 try {
-    if ($Acao -in 'compilar','abrir') {
+    if ($preparar) {
         $produto = @(Get-ChildItem -LiteralPath $PastaBuild -File |
             Where-Object { $_.Name -match '^TrichesMEP\.Hidro(\.OneClickQa_[0-9a-f]+)?\.dll$' })
         if ($produto.Count -ne 1) { throw 'A pasta de build deve conter exatamente um add-in One Click Modelling.' }
         $addin = $produto[0]
         $core = Get-Item -LiteralPath (Join-Path $PastaBuild ($addin.Name -replace '^TrichesMEP\.Hidro','TrichesMEP.Hidro.Core'))
         $recursos = @()
+        if ($Acao -eq 'validarCad') {
+            if (!$ModeloFamilia) { throw 'Informe o template métrico de peça hidrossanitária em -ModeloFamilia.' }
+            $templateCad = Get-Item -LiteralPath $ModeloFamilia
+            if ($templateCad.Extension -ne '.rft') { throw 'O template CAD precisa ser um arquivo .rft.' }
+        }
         if ($Sonda -eq 'ralo' -and ($Acao -eq 'abrir' -or $ArquivoRalo -or $ModeloFamilia)) {
             if (!$ArquivoRalo -or !$ModeloFamilia) { throw 'Informe a família .rfa do ralo e o template .rft do chuveiro de ensaio.' }
             $recursos = @(Get-Item -LiteralPath $ArquivoRalo, $ModeloFamilia)
             if ($recursos[0].Extension -ne '.rfa' -or $recursos[1].Extension -ne '.rft') { throw 'Recursos da bancada de ralo incompatíveis.' }
         }
         $arquivos = @($core.FullName, $addin.FullName) + $fontes + @($recursos | ForEach-Object { $_.FullName })
-        $hashes = $arquivos | ForEach-Object { (Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash }
+        if ($templateCad) { $arquivos += $templateCad.FullName }
+        if ($ArquivoBacia) {
+            $bacia = Get-Item -LiteralPath $ArquivoBacia
+            if ($bacia.Extension -ne '.rfa') { throw 'Informe uma família .rfa de bacia.' }
+            $arquivos += $bacia.FullName
+        }
+        $hashes = @($arquivos | ForEach-Object { (Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash })
+        if ($ArquivoBacia) { $hashes += $ApoioBacia }
+        if ($MedirZoom) { $hashes += 'comparar-zoom' }
         $sha = [Security.Cryptography.SHA256]::Create()
         try { $digest = $sha.ComputeHash([Text.Encoding]::ASCII.GetBytes(($hashes -join '|'))) }
         finally { $sha.Dispose() }
         $tag = $Sonda + '-' + [BitConverter]::ToString($digest).Replace('-','').Substring(0,24)
+        if ($Acao -eq 'validarCad') { $tag = 'cad-' + $tag }
     } else {
         if (!(Test-Path -LiteralPath $marcador -PathType Leaf)) { throw 'Nenhuma bancada foi aberta nesta pasta de QA.' }
         $tag = (Get-Content -LiteralPath $marcador -Raw).Trim()
@@ -39,7 +59,7 @@ try {
     }
     $pasta = Join-Path $qa "vista-$tag"
     $dllSonda = Join-Path $pasta "Bancada_$tag.dll"
-    if ($Acao -in 'compilar','abrir') {
+    if ($preparar) {
         New-Item -ItemType Directory -Path $pasta -Force | Out-Null
         $manifesto = foreach ($item in $core, $addin) {
             $destino = Join-Path $pasta $item.Name
@@ -52,9 +72,12 @@ try {
         }
         [IO.File]::WriteAllLines((Join-Path $pasta 'build.txt'), [string[]]$manifesto)
         [IO.File]::WriteAllText((Join-Path $pasta 'sonda.txt'), $Sonda)
+        if ($templateCad) { [IO.File]::WriteAllText((Join-Path $pasta 'template-cad.txt'), $templateCad.FullName) }
         if ($recursos.Count) {
             [IO.File]::WriteAllLines((Join-Path $pasta 'recursos-ralo.txt'), [string[]]@($recursos | ForEach-Object { $_.FullName }))
         }
+        if ($ArquivoBacia) { [IO.File]::WriteAllLines((Join-Path $pasta 'bacia.txt'), [string[]]@($bacia.FullName, $ApoioBacia)) }
+        if ($MedirZoom) { [IO.File]::WriteAllText((Join-Path $pasta 'medir-zoom.txt'),'1') }
         if (!(Test-Path -LiteralPath $dllSonda)) {
             $fw = Join-Path $env:windir 'Microsoft.NET/Framework64/v4.0.30319'
             $refs = @((Join-Path $Revit 'RevitAPI.dll'), (Join-Path $Revit 'RevitAPIUI.dll'), 'System.Web.Extensions.dll',

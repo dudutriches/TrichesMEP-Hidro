@@ -2,7 +2,9 @@
 
 No Revit 2023, abra **TrichesMEP Hidro → Modelagem → One Click Modelling**, selecione duas ou mais peças do mesmo pavimento e clique em **Concluir**. A primeira opção aparece diretamente na vista ativa. Se as peças já estiverem selecionadas ao abrir o comando, a prévia usa essa seleção.
 
-Pressione **Espaço** para percorrer as configurações e acompanhar as posições e os ramais de cada opção sobre o projeto. **Detalhes** abre o esquema em planta ou isométrica, a tabela de trechos e as pendências. No esquema, as setas mostram o sentido do traçado e os rótulos identificam as peças por tipo e ID do Revit. A tabela usa milímetros para DN e metros para extensão e cotas no sistema interno do modelo. **Esc** encerra a prévia. As posições e tubulações desenhadas são temporárias.
+Com a prévia aberta, pressione **Espaço** para passar à próxima configuração. Observe a posição proposta das peças e por onde os ramais chegam a elas. Em planta, a prévia usa as linhas de representação que o Revit fornece para a família na vista, incluindo sua simbologia quando disponível. Em 3D, a posição proposta é representada com a geometria da instância selecionada. O comando funciona em modo de leitura e desenha sobre a vista. **Esc** encerra a comparação e remove os desenhos temporários.
+
+**Detalhes** abre o esquema em planta ou isométrica, a tabela de trechos e as pendências. No esquema, as setas mostram o sentido do traçado e os rótulos identificam as peças por tipo e ID do Revit. A tabela usa milímetros para DN e metros para extensão e cotas no sistema interno do modelo.
 
 ## Posições propostas
 

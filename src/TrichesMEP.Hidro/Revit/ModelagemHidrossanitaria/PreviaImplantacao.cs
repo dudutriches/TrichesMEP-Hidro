@@ -13,31 +13,34 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 {
     internal sealed class PreviaImplantacao : IDirectContext3DServer, IDisposable
     {
-        internal const int Transparencia = 98;
+        internal const int Transparencia = 150;
+        private const int TonsDeLuz = 8;
         private readonly Guid _id = Guid.NewGuid();
         private readonly UIDocument _ui;
         private readonly Document _doc;
         private readonly ElementId _vista;
         private readonly double? _cotaPlanta;
         private readonly MultiServerService _servico;
-        private readonly Dictionary<int, Corpo> _corpos = new Dictionary<int, Corpo>();
+        private readonly IReadOnlyDictionary<int, GeometriaVisualFamilia> _familias;
         private volatile Quadro _quadro;
         private long _revisao, _desenhada, _passes;
         internal long RevisaoDesenhada => Interlocked.Read(ref _desenhada);
+        internal long RevisaoPreparada => _quadro?.Revisao ?? 0;
         internal long PassesTransparentes => Interlocked.Read(ref _passes);
         internal int VistaDesenhada { get; private set; }
         internal int TriangulosDesenhados { get; private set; }
+        internal int FamiliasDesenhadas => _quadro?.Familias ?? 0;
+        internal int ArestasDeFamilias => _quadro?.ArestasDeFamilias ?? 0;
+        internal int TriangulosDeFamilias => _quadro?.TriangulosDeFamilias ?? 0;
+        internal string AvisoDeVisibilidade { get; }
         internal string Falha => _quadro?.Erro;
 
         private enum Tinta { Esgoto, Ventilacao, Gordura, Servico, Peca, Movida }
-        private sealed class Corpo
-        {
-            internal readonly List<XYZ> Faces = new List<XYZ>();
-            internal readonly List<XYZ> Arestas = new List<XYZ>();
-        }
         private sealed class Quadro
         {
             internal long Revisao;
+            internal int Familias, ArestasDeFamilias, TriangulosDeFamilias;
+            internal readonly List<byte> LuzPorTriangulo = new List<byte>();
             internal Transform Transformacao;
             internal XYZ Min, Max;
             internal readonly List<(XYZ Ponto, Tinta Tinta)> Faces = new List<(XYZ, Tinta)>();
@@ -45,7 +48,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             internal volatile string Erro;
         }
 
-        internal PreviaImplantacao(UIDocument ui, ImplantacaoSanitaria primeira)
+        internal PreviaImplantacao(UIDocument ui, ImplantacaoSanitaria primeira, IReadOnlyDictionary<int, GeometriaVisualFamilia> familias)
         {
             _ui = ui; _doc = ui.Document;
             var vista = ui.ActiveGraphicalView;
@@ -59,33 +62,11 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     if (_doc.GetElement(faixa.GetLevelId(PlanViewPlane.CutPlane)) is Level nivel)
                         _cotaPlanta = nivel.ProjectElevation + faixa.GetOffset(PlanViewPlane.CutPlane);
             }
-            foreach (var p in primeira.Posicoes)
-            {
-                if (p.Id < 0 || !(_doc.GetElement(new ElementId(p.Id)) is FamilyInstance fi)) continue;
-                var corpo = new Corpo();
-                using (var opts = new Options { DetailLevel = ViewDetailLevel.Medium })
-                    foreach (var par in CorpoImplantacao.Solidos(fi.get_Geometry(opts), Transform.Identity))
-                    {
-                        if (!_cotaPlanta.HasValue)
-                            foreach (Face face in par.Item1.Faces)
-                                using (var mesh = face.Triangulate())
-                                    for (int i = 0; i < mesh.NumTriangles; i++)
-                                    {
-                                        var t = mesh.get_Triangle(i);
-                                        for (int j = 0; j < 3; j++) corpo.Faces.Add(par.Item2.OfPoint(t.get_Vertex(j)));
-                                    }
-                        foreach (Edge edge in par.Item1.Edges)
-                        {
-                            var pontos = edge.Tessellate();
-                            for (int i = 1; i < pontos.Count; i++)
-                            {
-                                corpo.Arestas.Add(par.Item2.OfPoint(pontos[i - 1]));
-                                corpo.Arestas.Add(par.Item2.OfPoint(pontos[i]));
-                            }
-                        }
-                    }
-                _corpos[p.Id] = corpo;
-            }
+            _familias = familias ?? GeometriaVisualFamilia.Capturar(_doc, vista, primeira.Posicoes.Select(p => p.Id));
+            var invisiveis = primeira.Pecas.Select(p => p.Id).Where(id => !_familias.TryGetValue(id, out var f)
+                || f.Arestas.Count + f.Faces.Count == 0).Select(id =>
+                _doc.GetElement(new ElementId(id)) is FamilyInstance fi ? fi.Symbol.FamilyName + " (" + id + ")" : id.ToString()).ToArray();
+            if (invisiveis.Length > 0) AvisoDeVisibilidade = "Sem representação visível nesta vista: " + string.Join(", ", invisiveis);
             _servico = (MultiServerService)ExternalServiceRegistry.GetService(GetServiceId());
             _servico.AddServer(this);
             try
@@ -111,23 +92,27 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             { if (!a.IsAlmostEqualTo(b)) { q.Arestas.Add((a, tinta)); q.Arestas.Add((b, tinta)); } }
             foreach (var pos in proposta.Posicoes)
             {
+                if (!_familias.TryGetValue(pos.Id, out var corpo)) continue;
                 var tinta = pos.Movida ? Tinta.Movida : Tinta.Peca;
-                var casco = pos.ContornoPropostoMm.Select(p => Local(p.EmPes())).ToArray();
-                XYZ centro = Local(pos.CentroPropostoMm.EmPes());
                 var giro = Transform.CreateRotation(XYZ.BasisZ, pos.RotacaoGraus * Math.PI / 180);
                 XYZ inicial = pos.CentroOriginalMm.EmPes(), final = pos.CentroPropostoMm.EmPes();
                 XYZ Mover(XYZ p) => Local(final + giro.OfVector(p - inicial));
-                _corpos.TryGetValue(pos.Id, out var corpo);
-                for (int i = 0; i < casco.Length; i++)
-                {
-                    XYZ a = casco[i], b = casco[(i + 1) % casco.Length];
-                    if (_cotaPlanta.HasValue || corpo == null || corpo.Faces.Count == 0) Face3(centro, a, b, tinta);
-                    Linha(a, b, tinta);
-                }
-                if (corpo == null) continue;
+                int arestasAntes = q.Arestas.Count;
                 foreach (var p in corpo.Faces) q.Faces.Add((Mover(p), tinta));
                 for (int i = 0; i < corpo.Arestas.Count; i += 2)
                     Linha(Mover(corpo.Arestas[i]), Mover(corpo.Arestas[i + 1]), tinta);
+                if (corpo.Faces.Count > 0 || q.Arestas.Count > arestasAntes) q.Familias++;
+            }
+            q.ArestasDeFamilias = q.Arestas.Count / 2;
+            q.TriangulosDeFamilias = q.Faces.Count / 3;
+            if (_doc.GetElement(_vista) is View3D vista3D)
+            {
+                var luz = (vista3D.ViewDirection + vista3D.UpDirection - vista3D.RightDirection * 0.7).Normalize();
+                for (int i = 0; i < q.Faces.Count; i += 3)
+                {
+                    var normal = (q.Faces[i + 1].Ponto - q.Faces[i].Ponto).CrossProduct(q.Faces[i + 2].Ponto - q.Faces[i].Ponto).Normalize();
+                    q.LuzPorTriangulo.Add((byte)Math.Round((TonsDeLuz - 1) * Math.Min(1, Math.Abs(normal.DotProduct(luz)))));
+                }
             }
             foreach (var t in proposta.Rede.Trechos)
             {
@@ -137,7 +122,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     t.Tipo == TipoTrechoSanitario.Gordura ? Tinta.Gordura : t.Tipo == TipoTrechoSanitario.Servico ? Tinta.Servico : Tinta.Esgoto;
                 if (_cotaPlanta.HasValue)
                 {
-                    // Pequeno desnível exclusivamente gráfico para que a rede passe sobre a película das peças.
+                    // Desempate gráfico no plano de projeção das famílias.
                     a += XYZ.BasisZ * 0.002; b += XYZ.BasisZ * 0.002;
                     XYZ lado = XYZ.BasisZ.CrossProduct(b - a).Normalize() * raio;
                     if (lado.GetLength() > 1e-8)
@@ -187,7 +172,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             bool faces = DrawContext.IsTransparentPass();
             var pontos = faces ? q.Faces : q.Arestas;
             int largura = faces ? 3 : 2;
-            var cores = Paleta(faces);
+            var cores = Paleta(faces, faces && q.LuzPorTriangulo.Count > 0);
             try
             {
                 // Índices de 16 bits relativos a cada lote, inclusive em famílias com malhas extensas.
@@ -200,7 +185,12 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                         vertices =>
                         {
                             for (int j = inicio; j < inicio + quantidade; j++)
-                                vertices.AddVertex(new VertexPositionColored(pontos[j].Ponto, cores[(int)pontos[j].Tinta]));
+                            {
+                                int cor = (int)pontos[j].Tinta;
+                                if (faces && j / 3 < q.LuzPorTriangulo.Count)
+                                    cor = (int)Tinta.Movida + 1 + (cor - (int)Tinta.Peca) * TonsDeLuz + q.LuzPorTriangulo[j / 3];
+                                vertices.AddVertex(new VertexPositionColored(pontos[j].Ponto, cores[cor]));
+                            }
                         }, indices =>
                         {
                             if (faces)
@@ -221,13 +211,22 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             finally { foreach (var cor in cores) cor.Dispose(); }
         }
 
-        private static ColorWithTransparency[] Paleta(bool faces)
+        private static ColorWithTransparency[] Paleta(bool faces, bool sombrear)
         {
             ColorWithTransparency Cor(int r, int g, int b) => new ColorWithTransparency(
                 (uint)(faces ? r : r * 0.59), (uint)(faces ? g : g * 0.59), (uint)(faces ? b : b * 0.59),
                 (uint)(faces ? Transparencia : 0));
-            return new[] { Cor(99, 198, 222), Cor(132, 211, 156), Cor(246, 191, 103),
-                Cor(179, 165, 234), Cor(178, 215, 231), Cor(84, 214, 204) };
+            var cores = new List<ColorWithTransparency> { Cor(99, 198, 222), Cor(132, 211, 156), Cor(246, 191, 103),
+                Cor(179, 165, 234), faces ? Cor(178, 215, 231) : new ColorWithTransparency(73, 147, 168, 0),
+                faces ? Cor(84, 214, 204) : new ColorWithTransparency(31, 152, 140, 0) };
+            if (sombrear)
+                foreach (var cor in new[] { (R: 178, G: 215, B: 231), (R: 84, G: 214, B: 204) })
+                    for (int tom = 0; tom < TonsDeLuz; tom++)
+                    {
+                        double k = 0.55 + 0.45 * tom / (TonsDeLuz - 1);
+                        cores.Add(new ColorWithTransparency((uint)(cor.R * k), (uint)(cor.G * k), (uint)(cor.B * k), 65));
+                    }
+            return cores.ToArray();
         }
         public void Dispose()
         {
