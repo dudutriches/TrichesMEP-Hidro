@@ -78,11 +78,12 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                         tubos[i].ReferenceLevel.Id,eixo.GetEndPoint(0),eixo.GetEndPoint(1));
                     trabalho[i].get_Parameter(BuiltInParameter.RBS_PIPE_DIAMETER_PARAM).Set(dn);
                 }
-            doc.Regenerate();
+            if (tentativa.Reduzir) doc.Regenerate();
             var portas=trabalho.Select(t => ConexoesDaPrevia.Ponta(t,ponto)).ToArray();
             int a=tentativa.Inverter ? 1 : 0;
             var junta=doc.Create.NewTeeFitting(portas[a],portas[1-a],portas[2]);
-            doc.Regenerate();
+            // Sem tubos de ensaio maiores, o chamador regenera a junta antes de conferir as bocas.
+            if (tentativa.Reduzir) doc.Regenerate();
             for (int i=0;i<tubos.Length;i++)
             {
                 if (trabalho[i].Id==tubos[i].Id) continue;

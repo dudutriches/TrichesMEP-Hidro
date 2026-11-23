@@ -148,6 +148,26 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             public string Motivo => _altura ?? _geometria;
             public void Geometria(DestinoSanitario d, string motivo) =>
                 _geometria = $"Destino {d.ElementoId}, boca {d.ConectorId} ({d.Rede}): {motivo}";
+            private readonly Dictionary<(Ponto Inicio,Ponto Fim,double Reserva,bool Contornar,bool Diagonal),
+                (List<TrechoSanitario> Caminho,bool TentarVertical)> _chegadas = new Dictionary<
+                    (Ponto,Ponto,double,bool,bool),(List<TrechoSanitario>,bool)>();
+
+            // A busca de junção antecipada troca a bacia e as tomadas em torno de um mesmo tronco.
+            // A memória pertence a esta tentativa, com um destino, uma carga e um DN constantes.
+            public List<TrechoSanitario> Chegada(TrechoSanitario trecho,DestinoSanitario d,bool diagonal,
+                bool contornar,double reserva,out bool tentarVertical)
+            {
+                var chave=(trecho.InicioMm,trecho.FimMm,reserva,contornar,diagonal);
+                if(!_chegadas.TryGetValue(chave,out var guardada))
+                {
+                    var caminho=ChegadaAoConector(trecho,d,this,diagonal,contornar,out tentarVertical,true,reserva);
+                    _chegadas.Add(chave,(caminho,tentarVertical));
+                    return caminho;
+                }
+                tentarVertical=guardada.TentarVertical;
+                return guardada.Caminho;
+            }
+
             public void Altura(DestinoSanitario d, double mm)
             {
                 if (mm >= _menorDeficit) return;
@@ -158,7 +178,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         }
 
         private static bool LigarDestino(List<TrechoSanitario> trechos, DestinoSanitario d,
-            RecusasDeChegada recusas)
+            RecusasDeChegada recusas,bool compacto=false,double reservaInicial=0)
         {
             // O trecho final livre parte da última junção ou da última tomada do circuito.
             int i = trechos.FindLastIndex(t => t.Tipo == d.Rede && !t.PecaId.HasValue);
@@ -173,11 +193,15 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             if (InterferenciaSanitaria.TemChoque(trechos)) return false;
             foreach (bool contornar in new[]{false,true})
             {
-                var caminho=ChegadaAoConector(terminal,d,recusas,true,contornar,out bool tentarVertical);
+                var caminho=Chegada(true,contornar,out bool tentarVertical);
                 if (Encaixa(caminho)) return true;
-                if (tentarVertical && Encaixa(ChegadaAoConector(terminal,d,recusas,false,contornar,out _))) return true;
+                if (tentarVertical && Encaixa(Chegada(false,contornar,out _))) return true;
             }
             return false;
+            List<TrechoSanitario> Chegada(bool diagonal,bool contornar,out bool tentarVertical) => compacto ?
+                recusas.Chegada(terminal,d,diagonal,contornar,reservaInicial,out tentarVertical) :
+                ChegadaAoConector(terminal,d,recusas,diagonal,contornar,out tentarVertical,false,0);
+
             bool Encaixa(List<TrechoSanitario> novos)
             {
                 if (novos==null) return false;
@@ -191,7 +215,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         }
 
         private static List<TrechoSanitario> ChegadaAoConector(TrechoSanitario terminal, DestinoSanitario d,
-            RecusasDeChegada recusas, bool preferirDiagonal,bool contornar, out bool tentarVertical)
+            RecusasDeChegada recusas, bool preferirDiagonal,bool contornar, out bool tentarVertical,bool compacto,double reservaInicial)
         {
             tentarVertical=false;
             var a = terminal.InicioMm;
@@ -214,7 +238,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 Math.Abs((b.X-a.X)*u.Y-(b.Y-a.Y)*u.X) < 0.01 &&
                 (vertical || -(n.X*u.X+n.Y*u.Y)/Math.Sqrt(n.X*n.X+n.Y*n.Y) > Math.Cos(Math.PI/720));
             var planta = reto ? new List<Ponto>{a,b} :
-                LigacaoCaixaSanitaria.CaminhoDe45(a,b,u,vertical ? (Ponto?)null : n,dn,resguardarFace:!contornar);
+                LigacaoCaixaSanitaria.CaminhoDe45(a,b,u,vertical ? (Ponto?)null : n,dn,resguardarFace:!contornar,compacto:compacto,minimoInicial:reservaInicial);
             if (planta == null)
             { recusas.Geometria(d,"sem espaço para aproximar os eixos das duas bocas com curvas de 45°."); return null; }
             double comprimento = Enumerable.Range(1,planta.Count-1).Sum(i => RotaRamal.Horizontal(planta[i-1],planta[i]));

@@ -17,6 +17,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             new DestinoSanitario(14130791,0,TipoTrechoSanitario.Esgoto,P(-48324.068,81002.505,z),P(0,0.999950,0.0099995),dn);
 
         [Theory]
+        [InlineData(-3914.635)]
         [InlineData(-3955.384)]
         [InlineData(-4100)]
         [InlineData(-4500)]
@@ -41,14 +42,55 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             }
         }
 
+        [Theory]
+        [InlineData(263.270473,90.624977,402.519103,.707106781,.707106781,1072.466725,90.964608,-16.426941,-.999950004,.000002596,.009999500)]
+        [InlineData(308.281994,-234.75,300.378467,0,1,644.143543,739.843794,-13.374354,-.707071428,-.707071428,.009999500)]
+        [InlineData(301.012956,-60.438503,425.961072,0,-1,629.798158,-856.494896,-18.127792,0,.999950003,.009999531)]
+        [InlineData(298.468007,66.602707,469.908057,0,1,621.036360,634.084292,-13.134416,-.707071344,-.707071344,.010011445)]
+        public void JuncaoAntecipadaChegaAoColetorSemPerderAsTomadasOuAQueda(double bx,double by,double bz,
+            double cx,double cy,double dx,double dy,double dz,double nx,double ny,double nz)
+        {
+            var caixa=new PecaSanitaria(1,TipoPecaSanitaria.CaixaSifonada,P(0,0),50){DirecaoSaida=P(cx,cy)};
+            var bacia=new PecaSanitaria(2,TipoPecaSanitaria.Bacia,P(bx,by,bz),100){DirecaoSaida=P(0,0,-1)};
+            var d=new DestinoSanitario(3,1,TipoTrechoSanitario.Esgoto,P(dx,dy,dz),P(nx,ny,nz),100);
+            var opcoes=PlanejadorSanitario.Gerar(new[]{caixa,bacia},new[]{d});
+            Assert.NotEmpty(opcoes);
+            foreach(var op in opcoes)
+            {
+                Assert.Same(d,Assert.Single(op.DestinosAtendidos));
+                var rede=TopologiaConexoesSanitarias.Analisar(op.Trechos);
+                Assert.Empty(rede.Pendencias);
+                Assert.Single(rede.Nos,n=>n.Tipo==TipoConexaoSanitaria.Juncao && !n.Ventilacao);
+                Assert.Equal(2,rede.Nos.Count(n=>n.Ventilacao));
+                var esgoto=op.Trechos.Where(t=>t.Tipo==TipoTrechoSanitario.Esgoto).ToArray();
+                Assert.Equal(50,Assert.Single(esgoto,t=>t.InicioMm.Equals(caixa.SaidaMm)).DnMm);
+                Assert.Equal(100,Assert.Single(esgoto,t=>t.InicioMm.Equals(bacia.SaidaMm)).DnMm);
+                Assert.Equal(d.PontoMm,Assert.Single(esgoto,t=>esgoto.All(s=>!s.InicioMm.Equals(t.FimMm))).FimMm);
+                Assert.All(esgoto,t=>
+                {
+                    Assert.True(t.InicioMm.Z>t.FimMm.Z);
+                    if(t.DeclividadePercentual.HasValue)
+                        Assert.True(t.DeclividadePercentual>=DeclividadeRamal.MinimoUsual(t.DnMm)-1e-6);
+                });
+            }
+        }
+
+        [Fact]
+        public void RecusaColetorQuandoNemORamalRetoDeMaiorDiametroDispoeDeQueda()
+        {
+            var msg=Assert.Throws<ArgumentException>(()=>PlanejadorSanitario.Gerar(Banheiro(),new[]{Coletor(-3870)})).Message;
+            Assert.Contains("14130791, boca 0",msg);
+            Assert.Contains("linha reta a 1%",msg);
+        }
+
         [Fact]
         public void ChegadaExecutivaAltaRecusaAsAlternativasEInformaDeficitEmCentimetros()
         {
-            string msg=Assert.Throws<ArgumentException>(()=>PlanejadorSanitario.Gerar(Banheiro(),new[]{Coletor(-3914.635)})).Message;
+            string msg=Assert.Throws<ArgumentException>(()=>PlanejadorSanitario.Gerar(Banheiro(),new[]{Coletor(-3902)})).Message;
             Assert.Contains("14130791, boca 0",msg);
-            Assert.Contains("faltam 0,5 cm de queda neste traçado",msg);
+            Assert.Contains("faltam 1,8 cm de queda neste traçado",msg);
             var msgNaVista=Assert.Throws<ArgumentException>(()=>GeradorImplantacoes.Gerar(Banheiro(),
-                new ContextoImplantacao{Destinos=new[]{Coletor(-3914.635)},Motivo="Ainda faltam os contornos."})).Message;
+                new ContextoImplantacao{Destinos=new[]{Coletor(-3902)},Motivo="Ainda faltam os contornos."})).Message;
             Assert.StartsWith("Implantação atual — Nenhuma das rotas avaliadas",msgNaVista);
         }
 

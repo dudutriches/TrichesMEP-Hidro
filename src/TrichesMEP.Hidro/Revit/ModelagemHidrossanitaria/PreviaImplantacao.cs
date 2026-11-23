@@ -53,10 +53,10 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             internal volatile string Erro;
         }
 
-        internal PreviaImplantacao(UIDocument ui, ImplantacaoSanitaria primeira, IReadOnlyDictionary<int, GeometriaVisualFamilia> familias)
+        internal PreviaImplantacao(UIApplication app, ImplantacaoSanitaria primeira, IReadOnlyDictionary<int, GeometriaVisualFamilia> familias)
         {
-            _ui = ui; _doc = ui.Document;
-            var vista = ui.ActiveGraphicalView;
+            _ui = app.ActiveUIDocument; _doc = _ui.Document;
+            var vista = _ui.ActiveGraphicalView;
             if (!(vista is ViewPlan || vista is View3D || vista is ViewSection) || vista.IsTemplate)
                 throw new ArgumentException("Abra uma planta, um corte ou uma vista 3D para comparar as implantações.");
             _vista = vista.Id;
@@ -67,7 +67,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     if (_doc.GetElement(faixa.GetLevelId(PlanViewPlane.CutPlane)) is Level nivel)
                         _cotaPlanta = nivel.ProjectElevation + faixa.GetOffset(PlanViewPlane.CutPlane);
             }
-            _familias = familias ?? GeometriaVisualFamilia.Capturar(_doc, vista, primeira.Posicoes.Select(p => p.Id));
+            _familias = familias ?? AparelhosDaUltimaPrevia.Capturar(app, vista, primeira.Posicoes.Select(p => p.Id),
+                primeira.Rede.DestinosAtendidos.Select(d => d.ElementoId));
             var invisiveis = primeira.Pecas.Select(p => p.Id).Where(id => !_familias.TryGetValue(id, out var f)
                 || f.Arestas.Count + f.Faces.Count == 0).Select(id =>
                 _doc.GetElement(new ElementId(id)) is FamilyInstance fi ? fi.Symbol.FamilyName + " (" + id + ")" : id.ToString()).ToArray();

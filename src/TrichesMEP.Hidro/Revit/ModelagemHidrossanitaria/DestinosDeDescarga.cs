@@ -17,7 +17,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 f.Category?.Id.IntegerValue != (int)BuiltInCategory.OST_PipeFitting) return false;
             // Algumas caixas e ralos do escritório também são famílias de Conexões de tubo.
             string nome = ColetorPecasSanitarias.Nome(f);
-            return ColetorPecasSanitarias.Classificar(nome) == TipoPecaSanitaria.Desconhecido &&
+            return ColetorPecasSanitarias.UsoNaInstancia(f) == TipoPecaSanitaria.Desconhecido &&
                 !ColetorPecasSanitarias.RaloLinearNomeado(nome);
         }
 

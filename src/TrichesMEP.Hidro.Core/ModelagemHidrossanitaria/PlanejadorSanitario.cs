@@ -114,9 +114,30 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     pendencias.Add($"O destino de {rede.Key} ainda é proposto.");
             }
             var sanitarios = grupos.FirstOrDefault(g => g.Key == TipoTrechoSanitario.Esgoto);
-            var referencias = sanitarios == null ? new[] { 0d } : EixosDaBateria(sanitarios.ToArray());
-            foreach (int lado in new[] { 1, -1 })
+            var caixaNoPar=saidas.Length==2 && saidas.Any(p=>p.Tipo==TipoPecaSanitaria.Bacia) ?
+                saidas.FirstOrDefault(p=>p.Tipo==TipoPecaSanitaria.CaixaSifonada) : null;
+            if(caixaNoPar!=null && alvos.Count==1 && alvos[0].DnMm>=100)
             {
+                var d=alvos[0];
+                // O coletor DN 100 tem o menor declive desta rede. A reta em planta fornece um
+                // limite inferior mesmo que toda a rota, incluindo o ramal da caixa, fosse DN 100.
+                double falta=RotaRamal.Horizontal(caixaNoPar.SaidaMm,d.PontoMm)*DeclividadeRamal.MinimoUsual(100)/100
+                    -(caixaNoPar.SaidaMm.Z-d.PontoMm.Z);
+                if(falta>0.01)
+                    throw new ArgumentException($"Nenhuma das rotas avaliadas chegou a todos os destinos selecionados. "+
+                        $"Destino {d.ElementoId}, boca {d.ConectorId} ({d.Rede}): falta queda mesmo em linha reta a 1%. "+
+                        $"Déficit mínimo aproximado de {falta:0.##} mm.");
+            }
+            var referencias = sanitarios == null ? new[] { 0d } : EixosDaBateria(sanitarios.ToArray());
+            IEnumerable<(int Lado,bool Antecipar)> Lados()
+            {
+                yield return (1,false); yield return (-1,false);
+                if(alternativas.Count==0 && caixaNoPar!=null && alvos.Count==1)
+                { yield return (1,true); yield return (-1,true); }
+            }
+            foreach (var tentativa in Lados())
+            {
+                int lado=tentativa.Lado;
                 string nome = "Ramal comum pelo lado " + (lado == 1 ? "A" : "B");
                 var recusasDestino = new RecusasDeChegada();
                 try
@@ -129,16 +150,48 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     }
                     List<TrechoSanitario> melhor = null;
                     (int Desvios,int CurvasCaixa,int CurvasTotais,double Comprimento) custoMelhor=default;
+                    var reservas=new Dictionary<(bool CaixaEmLinha,int Reserva),List<TrechoSanitario>>();
+                    var custosReservas=new Dictionary<(bool,int),(double Folga,int Desvios,int Caixas,int Total,double Comprimento)>();
                     void Avaliar(List<TrechoSanitario> candidata)
                     {
                         if (candidata.Any(t=>!Medida.Finito(t.InicioMm) || !Medida.Finito(t.FimMm) ||
                             t.InicioMm.Equals(t.FimMm) || !Medida.Finito(Comprimento(t.InicioMm,t.FimMm)))) return;
+                        if(tentativa.Antecipar)
+                        {
+                            var caixa=caixaNoPar;
+                            bool emLinha=candidata.Any(t=>t.PecaId==caixa.Id && t.Tipo==TipoTrechoSanitario.Esgoto && t.DnMm>caixa.DnMm+1);
+                            var j=candidata.Last(t=>t.Tipo==TipoTrechoSanitario.Esgoto && !t.PecaId.HasValue).InicioMm;
+                            var braco=candidata.First(t=>t.Tipo==TipoTrechoSanitario.Esgoto && t.FimMm.Equals(j) && t.PecaId!=caixa.Id);
+                            // O tê de ventilação e a junção compartilham a perna da bacia. Seus
+                            // corpos podem consumir mais de dois diâmetros mesmo com a caixa na lateral.
+                            double falta=Math.Max(0,2.1*braco.DnMm-Comprimento(braco.InicioMm,j));
+                            if(!emLinha)
+                            {
+                                var lateral=candidata.First(t=>t.PecaId==caixa.Id && t.FimMm.Equals(j));
+                                falta+=Math.Max(0,2.75*lateral.DnMm-Comprimento(lateral.InicioMm,j));
+                            }
+                            falta=Math.Round(falta,1);
+                            foreach(int reserva in new[]{200,125})
+                            {
+                                var chave=(emLinha,reserva);
+                                bool temAnterior=custosReservas.TryGetValue(chave,out var anterior);
+                                if(temAnterior && falta>anterior.Folga) continue;
+                                var completa=new List<TrechoSanitario>(candidata);
+                                if(!LigarDestino(completa,alvos[0],recusasDestino,true,reserva)) continue;
+                                var c=CustoDeRota(completa,saidas);
+                                var ordem=(falta,c.Desvios,c.CurvasCaixa,c.CurvasTotais,c.Comprimento);
+                                if(!temAnterior || ordem.CompareTo(anterior)<0)
+                                { reservas[chave]=completa; custosReservas[chave]=ordem; }
+                            }
+                            return;
+                        }
                         if (alvos.Count == 0 ? InterferenciaSanitaria.TemChoque(candidata) :
                             !LigarDestino(candidata, alvos[0], recusasDestino)) return;
                         var custo=CustoDeRota(candidata,saidas);
                         if (melhor==null || custo.CompareTo(custoMelhor)<0) { melhor=candidata; custoMelhor=custo; }
                     }
                     string ultimaRecusa=null;
+                    if(!tentativa.Antecipar)
                     foreach (double? referencia in referencias)
                     foreach (bool compacto in new[]{true,false})
                     foreach (int giro in new[] { 0, 45, -45, 90, -90, 135, -135, 180 })
@@ -150,7 +203,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                         Avaliar(trechos);
                     }
                     if (sanitarios!=null)
-                        foreach(var compacta in RotasDaCaixa(sanitarios.ToArray(),cargas,lado,alvos.FirstOrDefault(d=>d.Rede==TipoTrechoSanitario.Esgoto)))
+                        foreach(var compacta in RotasDaCaixa(sanitarios.ToArray(),cargas,lado,alvos.FirstOrDefault(d=>d.Rede==TipoTrechoSanitario.Esgoto),tentativa.Antecipar))
                         {
                             var completa=new List<TrechoSanitario>(baseTrechos);
                             completa.AddRange(compacta);
@@ -158,6 +211,20 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                             catch(ArgumentException e) { ultimaRecusa=e.Message; continue; }
                             Avaliar(completa);
                         }
+                    if(tentativa.Antecipar && reservas.Count>0)
+                    {
+                        recusas.RemoveAll(r=>r.StartsWith(nome+" — ",StringComparison.Ordinal));
+                        foreach(var entrada in reservas.OrderBy(e=>e.Key.CaixaEmLinha).ThenByDescending(e=>e.Key.Reserva))
+                        {
+                            if(entrada.Key.Reserva==125 && reservas.TryGetValue((entrada.Key.CaixaEmLinha,200),out var longa) &&
+                                longa.Select(t=>t.FimMm).SequenceEqual(entrada.Value.Select(t=>t.FimMm))) continue;
+                            string montante=entrada.Key.CaixaEmLinha ? "caixa em linha" : "caixa na lateral";
+                            string folga=entrada.Key.Reserva==200 ? "" : ", bolsas aproximadas";
+                            alternativas.Add(new AlternativaSanitaria(nome+" ("+montante+folga+")",entrada.Value,pendencias)
+                            { DestinosAtendidos=alvos, DeficitBolsasMm=custosReservas[entrada.Key].Folga, ReducaoNaJuncao=entrada.Key.CaixaEmLinha });
+                        }
+                    }
+                    if(tentativa.Antecipar) continue;
                     if (melhor == null) throw new ArgumentException(recusasDestino.Motivo ?? ultimaRecusa ?? "As tubulações propostas interferem entre si.");
                     alternativas.Add(new AlternativaSanitaria(nome, melhor, pendencias) { DestinosAtendidos = alvos });
                 }

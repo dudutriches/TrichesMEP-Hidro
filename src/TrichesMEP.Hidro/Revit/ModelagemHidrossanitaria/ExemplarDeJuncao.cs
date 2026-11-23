@@ -43,10 +43,20 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             var dir=no.Portas.Select(p=>new XYZ(p.Direcao.X,p.Direcao.Y,p.Direcao.Z)).ToArray();
             var centro=no.PontoMm.EmPes();
             var destino=Referencial(centro,dir[0],dir[2]);
-            var possiveis=new FilteredElementCollector(doc).OfCategory(BuiltInCategory.OST_PipeFitting).WhereElementIsNotElementType()
-                .OfType<FamilyInstance>().Where(f=>simbolos.Contains(f.GetTypeId().IntegerValue) && f.MEPModel is MechanicalFitting &&
+            if(simbolos.Count==0) throw new InvalidOperationException("Nenhuma família de junção da regra contempla o diâmetro do tronco.");
+            var filtros=simbolos.Distinct().Select(id=>(ElementFilter)new FamilyInstanceFilter(doc,new ElementId(id))).ToList();
+            var possiveis=new FilteredElementCollector(doc).OfCategory(BuiltInCategory.OST_PipeFitting)
+                .WherePasses(filtros.Count==1 ? filtros[0] : new LogicalOrFilter(filtros))
+                .OfType<FamilyInstance>().Where(f=>f.MEPModel is MechanicalFitting &&
                     f.MEPModel.ConnectorManager!=null).OrderBy(f=>simbolos.IndexOf(f.GetTypeId().IntegerValue))
                 .ThenBy(f=>usarReducao?ConexoesDaPrevia.PortasFisicas(f).Where(c=>c.Shape==ConnectorProfileType.Round).Sum(MontadorRamal.DnMm):0);
+            var extremos=tubos.Select(tubo=>{
+                var linha=((LocationCurve)tubo.Location).Curve;
+                var a=linha.GetEndPoint(0);var b=linha.GetEndPoint(1);
+                return a.DistanceTo(centro)>b.DistanceTo(centro)?a:b;
+            }).ToArray();
+            double maiorSobra=double.NegativeInfinity;
+            string impedimento=null;
             foreach(var f in possiveis)
             {
                 var portas=ConexoesDaPrevia.PortasFisicas(f).Where(p=>p.Shape==ConnectorProfileType.Round).ToArray();
@@ -68,6 +78,25 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     // Não translate independentemente bolsas ou dimensões da peça.
                     if(Enumerable.Range(0,3).Any(i=>t.OfVector(eixos[i]).AngleTo(dir[i])>1.2*Graus ||
                         (t.OfPoint(bocas[i].Origin)-centro).CrossProduct(dir[i]).GetLength()*304.8>2.5)) continue;
+                    // A mesma regra pode conter corpos de comprimentos diferentes. Compare as bolsas
+                    // antes de copiar, admitindo o mesmo desvio transversal permitido na montagem.
+                    int critica=0;
+                    double sobraMin=double.PositiveInfinity;
+                    for(int k=0;k<3;k++)
+                    {
+                        double sobra=(extremos[k]-t.OfPoint(bocas[k].Origin)).DotProduct(dir[k])*304.8;
+                        if(sobra<sobraMin){sobraMin=sobra;critica=k;}
+                    }
+                    if(sobraMin+2.5<=doc.Application.ShortCurveTolerance*304.8)
+                    {
+                        if(sobraMin>maiorSobra)
+                        {
+                            maiorSobra=sobraMin;
+                            double bolsa=(t.OfPoint(bocas[critica].Origin)-centro).DotProduct(dir[critica])*304.8;
+                            impedimento=FolgaDaBolsa(f, no, critica, bolsa, sobraMin);
+                        }
+                        continue;
+                    }
                     // As cópias de algumas famílias MEP reatribuem portas ou nivelam a
                     // orientação inicial. Medir e girar a cópia antes de levá-la à rede.
                     var ids=ElementTransformUtils.CopyElement(doc,f.Id,centro+100*XYZ.BasisZ-intersecao);
@@ -86,9 +115,12 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                         XYZ inicio=linha.Curve.GetEndPoint(0), fim=linha.Curve.GetEndPoint(1);
                         bool noInicio=inicio.DistanceTo(centro)<fim.DistanceTo(centro);
                         var fixo=noInicio?fim:inicio;
-                        if((fixo-boca.Origin).DotProduct(dir[k])<=doc.Application.ShortCurveTolerance ||
-                            (fixo-boca.Origin).AngleTo(dir[k])>1.2*Graus)
-                            throw new InvalidOperationException("Sem comprimento ou alinhamento para a bolsa desta junção.");
+                        var restante = fixo - boca.Origin;
+                        double livre = restante.DotProduct(dir[k]) * 304.8;
+                        if (livre <= doc.Application.ShortCurveTolerance * 304.8)
+                            throw new InvalidOperationException(FolgaDaBolsa(f,no,k,(boca.Origin-centro).DotProduct(dir[k])*304.8,livre));
+                        if (restante.AngleTo(dir[k]) > 1.2*Graus)
+                            throw new InvalidOperationException($"A bolsa DN {no.Portas[k].DnMm:0} de {f.Symbol.FamilyName} exige desviar o tubo em {restante.AngleTo(dir[k])/Graus:0.0}°.");
                         linha.Curve=noInicio?Line.CreateBound(boca.Origin,fixo):Line.CreateBound(fixo,boca.Origin);
                         doc.Regenerate();
                         boca=copia.MEPModel.ConnectorManager.Lookup(portaIds[k]);
@@ -108,14 +140,22 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     return copia;
                 }
             }
-            throw new InvalidOperationException(usarReducao ? "O projeto não contém uma junção da regra com tronco compatível e boca lateral maior para redução." :
-                "O projeto não contém exemplar aplicável da regra com o DN e o ângulo desta junção.");
+            throw new InvalidOperationException(impedimento ?? (usarReducao ? "O projeto não contém uma junção da regra com tronco compatível e boca lateral maior para redução." :
+                "O projeto não contém exemplar aplicável da regra com o DN e o ângulo desta junção."));
+        }
+
+        private static string FolgaDaBolsa(FamilyInstance exemplar, NoConexaoSanitaria no, int indice, double bolsa, double sobra)
+        {
+            string ramo=indice==2 ? "derivação" : "passagem";
+            return $"Na {ramo} DN {no.Portas[indice].DnMm:0} de {exemplar.Symbol.FamilyName}, " +
+                $"há {bolsa+sobra:0.#} mm livres desde o encontro dos eixos. A bolsa ocupa {bolsa:0.#} mm e sobram {sobra:0.#} mm para o tubo.";
         }
 
         private static int[] Orientar(Document doc,FamilyInstance copia,FamilyInstance fonte,double[] dns,XYZ[] dir,XYZ centro)
         {
             // Alguns acessórios reinicializam valores da tabela após perder os tubos originais.
             // Restaurar apenas dimensões nominais e ângulos declarados na mesma família.
+            bool alterou=false;
             foreach (Parameter p in fonte.Parameters)
             {
                 if (p.StorageType!=StorageType.Double || p.IsReadOnly) continue;
@@ -123,9 +163,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 if (!n.Contains("nominal") && !n.Contains("ângulo") && !n.Contains("angulo") && !n.Contains("angle")) continue;
                 var copiaParam=copia.get_Parameter(p.Definition);
                 if (copiaParam!=null && !copiaParam.IsReadOnly && Math.Abs(copiaParam.AsDouble()-p.AsDouble())>1e-8)
-                    copiaParam.Set(p.AsDouble());
+                    alterou |= copiaParam.Set(p.AsDouble());
             }
-            doc.Regenerate();
+            if(alterou) doc.Regenerate();
             var portas=ConexoesDaPrevia.PortasFisicas(copia).ToArray();
             for (int a=0;a<portas.Length;a++) for(int b=0;b<portas.Length;b++)
             {

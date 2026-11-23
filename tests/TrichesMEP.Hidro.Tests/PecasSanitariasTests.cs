@@ -113,6 +113,19 @@ namespace TrichesMEP.Hidro.Tests
         }
 
         [Theory]
+        [InlineData("PVC Esgoto_Adaptador para Saida de Vaso Sanitário", "Bacia Sanitária BS (6 UHC)", true)]
+        [InlineData("PVC Esgoto_Adaptador para Saida de Vaso Sanitário", "DN 100", false)]
+        [InlineData("Adaptador para bacia sanitária", "Bacia sanitária", false)]
+        [InlineData("Junção de passagem", "Bacia sanitária", false)]
+        public void ReconheceNomeDaFamiliaETipoDoPontoTerminal(string familia, string nomeTipo, bool esperado)
+        {
+            var coletor = Repositorio.Produto("TrichesMEP.Hidro")
+                .GetType("TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria.ColetorPecasSanitarias", true);
+            Assert.Equal(esperado, (bool)coletor.GetMethod("NomeDePontoDeBacia", BindingFlags.NonPublic | BindingFlags.Static)
+                .Invoke(null, new object[] { familia, nomeTipo }));
+        }
+
+        [Theory]
         [InlineData("Pia / Cuba", true, "Lavatorio,PiaCozinha")]
         [InlineData("Ralo linear Aminox", false, "RaloSeco,RaloSifonado")]
         [InlineData("Linear shower drain", true, "RaloSeco,RaloSifonado")]

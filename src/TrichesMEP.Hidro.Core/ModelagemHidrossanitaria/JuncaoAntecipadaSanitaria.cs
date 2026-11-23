@@ -1,0 +1,73 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using TrichesMEP.Hidro.Core.Geometria;
+
+namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
+{
+    public static partial class PlanejadorSanitario
+    {
+        // Depois de reunir a caixa e a bacia, o DN 100 pode seguir com menor queda que o DN 50.
+        // Aproximar a junção da caixa permite aproveitar essa diferença sem mover o receptor.
+        private static IEnumerable<(Ponto[] Braco,Ponto Tronco,Ponto? EixoBacia)> JuncoesAntecipadas(
+            Ponto bacia,Ponto caixa,Ponto saida,Ponto chegada,Ponto destino,int db,int dc,double qb,double qc,int lado)
+        {
+            double Cruz(Ponto p,Ponto q) => p.X*q.Y-p.Y*q.X;
+            double Intersecao(Ponto origem,Ponto vetor,Ponto ponto,Ponto eixo)
+            {
+                double det=Cruz(vetor,eixo);
+                return Math.Abs(det)<1e-6 ? double.NaN : Cruz(new Ponto(ponto.X-origem.X,ponto.Y-origem.Y,0),eixo)/det;
+            }
+            bool Cabe(Ponto p) => p.Z-destino.Z >= RotaRamal.Horizontal(p,destino)*qb/100-1e-6;
+            if(!Cabe(Avancar(caixa,saida.X,saida.Y,2*dc,qc))) yield break;
+            foreach(int dobra in new[]{0,1,-1})
+            foreach(bool caixaEmLinha in new[]{false,true})
+            {
+                double a=Math.Atan2(saida.Y,saida.X)+dobra*Math.PI/4;
+                var fimDoBraco=new Ponto(Math.Cos(a),Math.Sin(a),0);
+                var lateral=new Ponto(Math.Cos(a+lado*Math.PI/4),Math.Sin(a+lado*Math.PI/4),0);
+                var tronco=caixaEmLinha ? fimDoBraco : lateral;
+                var eixoBacia=caixaEmLinha ? lateral : tronco;
+                // Se houver uma curva, cada extremo do coletor reserva ao menos 1,25 DN.
+                // A reta entre as extremidades internas desses dois trechos limita o percurso
+                // por baixo, antes de gerar os pés de bacia e as quatro orientações das tomadas.
+                double reserva=1.25*db, azimute=Math.Atan2(tronco.Y,tronco.X);
+                double passos=Math.Round((Math.Atan2(chegada.Y,chegada.X)-azimute)/(Math.PI/4));
+                double ultimo=azimute+passos*Math.PI/4;
+                var antesDoDestino=Avancar(destino,-Math.Cos(ultimo),-Math.Sin(ultimo),reserva,0);
+                bool CabeColetor(Ponto j)
+                {
+                    double dx=destino.X-j.X,dy=destino.Y-j.Y;
+                    if(Math.Abs(dx*tronco.Y-dy*tronco.X)<.011 && dx*tronco.X+dy*tronco.Y>0 &&
+                        tronco.X*chegada.X+tronco.Y*chegada.Y>=Math.Cos(Math.PI/720)) return Cabe(j);
+                    var depoisDaJuncao=Avancar(j,tronco.X,tronco.Y,reserva,0);
+                    double percurso=2*reserva+RotaRamal.Horizontal(depoisDaJuncao,antesDoDestino);
+                    return j.Z-destino.Z>=percurso*qb/100-1e-6;
+                }
+                var iniciais=Enumerable.Range(8,27).Select(i=>i*dc/4d).ToList();
+                if(dobra==0) iniciais.Add(Intersecao(caixa,saida,destino,chegada));
+                else
+                    foreach(double distancia in new[]{2d*db,3d*db,4d*db})
+                    {
+                        var juncao=Avancar(bacia,eixoBacia.X,eixoBacia.Y,distancia,0);
+                        iniciais.Add(Intersecao(caixa,saida,juncao,fimDoBraco));
+                    }
+                foreach(double l in iniciais.Where(mm=>mm>=2*dc-1e-6).Distinct())
+                {
+                    var inicio=Avancar(caixa,saida.X,saida.Y,l,qc);
+                    if(!Cabe(inicio)) continue;
+                    var finais=dobra==0 ? new[]{0d} : Enumerable.Range(8,27).Select(i=>i*dc/4d).Concat(new[]{
+                        Intersecao(inicio,fimDoBraco,bacia,eixoBacia),Intersecao(inicio,fimDoBraco,destino,chegada)}).ToArray();
+                    foreach(double s in finais.Distinct())
+                    {
+                        if(dobra!=0 && (!Medida.Finito(s) || s<2*dc)) continue;
+                        var juncao=Avancar(inicio,fimDoBraco.X,fimDoBraco.Y,s,qc);
+                        if(!CabeColetor(juncao)) continue;
+                        var braco=dobra==0 ? new[]{caixa,juncao} : new[]{caixa,inicio,juncao};
+                        yield return (braco,tronco,caixaEmLinha ? (Ponto?)eixoBacia : null);
+                    }
+                }
+            }
+        }
+    }
+}

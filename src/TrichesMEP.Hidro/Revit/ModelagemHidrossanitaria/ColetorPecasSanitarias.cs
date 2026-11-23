@@ -160,6 +160,23 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private static bool Componente(string texto) => Regex.IsMatch(texto,
             @"\b(adaptador|prolongador|joelho|valvula|torneira|registro|engate|anel de vedacao|tubo|luva|juncao|conexao|te|porta grelha)\b");
 
+        internal static bool NomeDePontoDeBacia(string familia, string tipo) =>
+            Regex.IsMatch(TextoComparavel(familia), @"\badaptador (?:para )?(?:a )?saida (?:de |do )(?:vaso sanitario|bacia sanitaria)\b") &&
+            Regex.IsMatch(TextoComparavel(tipo), @"^bacia sanitaria\b");
+
+        internal static TipoPecaSanitaria UsoNaInstancia(FamilyInstance f)
+        {
+            var uso = Classificar(Nome(f));
+            if (uso != TipoPecaSanitaria.Desconhecido || f?.Symbol == null ||
+                !NomeDePontoDeBacia(f.Symbol.FamilyName, f.Symbol.Name)) return uso;
+            var portas = f.MEPModel?.ConnectorManager?.Connectors.Cast<Connector>()
+                .Where(c => c.Domain == Domain.DomainPiping && c.ConnectorType == ConnectorType.End &&
+                    ClasseTubulacao(c) == PipeSystemType.Sanitary).ToArray();
+            return portas?.Length == 1 && portas[0].AssignedFlowDirection == FlowDirectionType.Out &&
+                portas[0].Shape == ConnectorProfileType.Round && Math.Abs(LerDn(portas[0]) - 100) <= 0.5
+                ? TipoPecaSanitaria.Bacia : uso;
+        }
+
         internal static TipoPecaSanitaria Classificar(string nome)
         {
             string texto = TextoComparavel(nome);
@@ -222,7 +239,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             if (saida.IsConnected && idsEstudo == null) throw new ArgumentException("A saída de esgoto já está conectada.");
             bool substituir = saida.IsConnected;
             double dn = LerDn(saida);
-            TipoPecaSanitaria tipo = Classificar(nome);
+            TipoPecaSanitaria tipo = UsoNaInstancia(instancia);
             if (tipo == TipoPecaSanitaria.Desconhecido)
             {
                 bool louca = instancia.Category.Id.IntegerValue == (int)BuiltInCategory.OST_PlumbingFixtures;

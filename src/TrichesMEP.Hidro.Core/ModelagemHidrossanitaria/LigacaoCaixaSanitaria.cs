@@ -80,9 +80,10 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         // Com bocas fixas, a direção da primeira e da última reta é dada pelas famílias. Os
         // comprimentos intermediários são resolvidos em planta, mantendo cada mudança em 45°.
         internal static List<Ponto> CaminhoDe45(Ponto inicio, Ponto fim, Ponto? saida, Ponto? entrada, int dn,
-            double reservaMm=0, int ladoDoDesvio=0,bool resguardarFace=true)
+            double reservaMm=0, int ladoDoDesvio=0,bool resguardarFace=true,bool compacto=false,double minimoInicial=0)
         {
-            double dx = fim.X - inicio.X, dy = fim.Y - inicio.Y, minimo = Math.Max(2*dn,reservaMm);
+            double dx = fim.X - inicio.X, dy = fim.Y - inicio.Y, minimo = Math.Max((compacto ? 1.25 : 2)*dn,reservaMm);
+            double extraInicial=Math.Max(0,minimoInicial-minimo);
             if (Math.Sqrt(dx*dx + dy*dy) < minimo) return null;
             if (!saida.HasValue && !entrada.HasValue) return new List<Ponto> { inicio, fim };
             double baseAngular = saida.HasValue ? Math.Atan2(saida.Value.Y, saida.Value.X) :
@@ -113,7 +114,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                         if(lateral!=0 && (lateral<4 ? 1 : -1)!=ladoDoDesvio) return;
                     }
                     var vetores = direcoes.Select(i=>eixos[i]).ToArray();
-                    double x = dx - minimo*vetores.Sum(v=>v.X), y = dy - minimo*vetores.Sum(v=>v.Y);
+                    double x = dx - minimo*vetores.Sum(v=>v.X)-extraInicial*vetores[0].X;
+                    double y = dy - minimo*vetores.Sum(v=>v.Y)-extraInicial*vetores[0].Y;
                     for (int i=0; i<n; i++)
                     for (int j=i; j<n; j++)
                     {
@@ -129,12 +131,12 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                             if (Math.Abs(det)<1e-6) continue;
                             m=(x*v.Y-y*v.X)/det; l=(u.X*y-u.Y*x)/det;
                         }
-                        double comprimento=n*minimo+m+l;
+                        double comprimento=n*minimo+extraInicial+m+l;
                         if (m < -1e-6 || l < -1e-6 || comprimento >= menorComprimento-(ladoDoDesvio==0 ? 0 : Medida.Epsilon)) continue;
                         var pontos = new List<Ponto> { inicio };
                         for (int k=0;k<n-1;k++)
                         {
-                            double d=minimo+(k==i?m:0)+(k==j?l:0);
+                            double d=minimo+(k==0?extraInicial:0)+(k==i?m:0)+(k==j?l:0);
                             var anterior=pontos[pontos.Count-1];
                             pontos.Add(new Ponto(anterior.X+d*vetores[k].X,anterior.Y+d*vetores[k].Y,0));
                         }

@@ -374,7 +374,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 {
                     int id = Identidade(fonte.Chave, f.Id);
                     if (ids.Contains(id) || !Ativo(f, fonte)) continue;
-                    var tipo = ColetorPecasSanitarias.Classificar(ColetorPecasSanitarias.Nome(f));
+                    var tipo = ColetorPecasSanitarias.UsoNaInstancia(f);
                     if (tipo == TipoPecaSanitaria.Desconhecido && f.Category.Id.IntegerValue != (int)BuiltInCategory.OST_PlumbingFixtures) continue;
                     var g = LerCorpo(fonte, f, tipo, true);
                     if (g == null || EncontrarAmbiente(f, fonte, g.CentroMm) != ambiente) continue;

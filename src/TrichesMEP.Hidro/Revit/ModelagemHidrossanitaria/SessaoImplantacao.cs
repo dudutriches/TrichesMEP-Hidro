@@ -18,6 +18,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
     internal sealed class SessaoImplantacao : IDisposable, IExternalEventHandler
     {
         internal static SessaoImplantacao Atual { get; private set; }
+        internal static bool Ensaiando(Document doc) => Atual?._montando == true && Atual._doc.Equals(doc);
         internal IReadOnlyList<ImplantacaoSanitaria> Opcoes { get; private set; }
         internal int Indice { get; private set; }
         internal ImplantacaoSanitaria Selecionada => Opcoes[Indice];
@@ -77,7 +78,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             {
                 // O ensaio pode tocar o coletor selecionado e o Revit pode desmarcá-lo no rollback.
                 s._selecaoAnterior = selecaoAnterior;
-                s._previa = new PreviaImplantacao(s._ui, s.Selecionada, familias);
+                s._previa = new PreviaImplantacao(app, s.Selecionada, familias);
                 s._evento = ExternalEvent.Create(s);
                 s.MontarBarra();
                 var area = SessaoTracadoRamal.AreaDaVista(s._ui, s._vista);
