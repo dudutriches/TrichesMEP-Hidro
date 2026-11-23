@@ -15,6 +15,53 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         private static double Distancia(Ponto a, Ponto b) => Math.Sqrt(Math.Pow(Horizontal(a, b), 2) + Math.Pow(a.Z - b.Z, 2));
 
         [Fact]
+        public void DuasBaciasECaixaPreservamAmbosOsLadosEORamalCurtoAoRenumerarEGirar()
+        {
+            // Cenário 13 da comparação com a revisão 6201: o empate de DN entre as bacias
+            // suprimia o lado A e deixava 9,726 m de esgoto conforme o ID da primeira peça.
+            string[][] primeira = null;
+            foreach (double giro in new[] { -32.8, 19.3, 90.0 })
+            {
+                double r = giro * Math.PI / 180, c = Math.Cos(r), s = Math.Sin(r);
+                Ponto Girar(double x, double y, double z) => new Ponto(c*x - s*y, s*x + c*y, z);
+                Ponto Boca(double x, double y, double z)
+                {
+                    var p = Girar(x, y, z);
+                    return new Ponto(p.X - 42398, p.Y + 88575, p.Z);
+                }
+                (double X,double Y,double Z) Local(Ponto p)
+                {
+                    double x = p.X + 42398, y = p.Y - 88575;
+                    return (Math.Round(c*x + s*y, 2), Math.Round(-s*x + c*y, 2), Math.Round(p.Z, 2));
+                }
+                foreach (var ids in new[] { new[] {1,2,3}, new[] {1,3,2}, new[] {2,1,3}, new[] {2,3,1},
+                                            new[] {3,1,2}, new[] {3,2,1} })
+                {
+                    var caixa = new PecaSanitaria(ids[0], TipoPecaSanitaria.CaixaSifonada, Boca(0,0,-70), 50)
+                        { DirecaoSaida = Girar(0,-1,0), DiametroCorpoMm = 200, FechoHidricoMm = 50 };
+                    var distante = new PecaSanitaria(ids[1], TipoPecaSanitaria.Bacia, Boca(-1110,-1030,330), 100)
+                        { DirecaoSaida = new Ponto(0,0,-1) };
+                    var proxima = new PecaSanitaria(ids[2], TipoPecaSanitaria.Bacia, Boca(330,-350,170), 100)
+                        { DirecaoSaida = new Ponto(0,0,-1) };
+                    var opcoes = PlanejadorSanitario.Gerar(new[] { proxima, caixa, distante }.OrderBy(p => p.Id).ToArray());
+                    Assert.Equal(2, opcoes.Count);
+                    Assert.Contains(opcoes, a =>
+                    {
+                        var esgoto = a.Trechos.Where(t => t.Tipo == TipoTrechoSanitario.Esgoto).ToArray();
+                        return esgoto.Sum(t => Distancia(t.InicioMm,t.FimMm)) <= 6883.1 &&
+                            TopologiaConexoesSanitarias.Analisar(esgoto).Nos.Count(n => n.Tipo == TipoConexaoSanitaria.Joelho) <= 3;
+                    });
+                    var assinaturas = opcoes.Select(a => a.Trechos.Select(t =>
+                        (t.Tipo, t.DnMm, Local(t.InicioMm), Local(t.FimMm),
+                            t.PecaId.HasValue ? Array.IndexOf(ids,t.PecaId.Value) : -1).ToString())
+                        .OrderBy(k => k,StringComparer.Ordinal).ToArray()).ToArray();
+                    if (primeira == null) primeira = assinaturas;
+                    for (int lado = 0; lado < opcoes.Count; lado++) Assert.Equal(primeira[lado], assinaturas[lado]);
+                }
+            }
+        }
+
+        [Fact]
         public void BaciaECaixaTemDoisTracadosContinuosComVentilacaoCaimentoEJuncao()
         {
             var bacia = Peca(10, TipoPecaSanitaria.Bacia, 0, 0, 800, 100);

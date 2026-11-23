@@ -91,7 +91,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 UhcInformada = p.UhcInformada, DiametroCorpoMm = p.DiametroCorpoMm, FechoHidricoMm = p.FechoHidricoMm,
                 UnidadeAutonoma = p.UnidadeAutonoma, GiroDeCaixaBloqueado = p.GiroDeCaixaBloqueado,
                 Entradas = (p.Entradas ?? Array.Empty<EntradaCaixaSanitaria>()).Select(e => new EntradaCaixaSanitaria(Transformar(e.PontoMm), e.DnMm)
-                    { Direcao = e.Direcao.HasValue ? Girar(e.Direcao.Value) : (Ponto?)null }).ToArray()
+                    { Direcao = e.Direcao.HasValue ? Girar(e.Direcao.Value) : (Ponto?)null, FontesLigadas = e.FontesLigadas }).ToArray()
             };
         }
     }

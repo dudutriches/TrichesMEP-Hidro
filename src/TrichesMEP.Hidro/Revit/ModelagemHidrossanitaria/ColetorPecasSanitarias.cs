@@ -241,27 +241,35 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             };
             if (tipo == TipoPecaSanitaria.CaixaSifonada)
             {
-                var entradas = portas.Where(c => c.AssignedFlowDirection == FlowDirectionType.In).ToArray();
-                peca.GiroDeCaixaBloqueado = entradas.Any(c => c.IsConnected);
-                foreach (var entrada in entradas.Where(c => c.IsConnected))
+                var entradas = new List<EntradaCaixaSanitaria>();
+                foreach (var porta in portas.Where(c => c.AssignedFlowDirection == FlowDirectionType.In).OrderBy(c => c.Id))
                 {
-                    if (idsEstudo == null || !ContribuicoesSelecionadas(entrada, idsEstudo))
-                        throw new ArgumentException("A caixa já recebe esgoto na entrada " + entrada.Id +
-                            ". Inclua os aparelhos que a alimentam. Há contribuição externa ou um caminho físico que não pôde ser apurado.");
-                    substituir = true;
+                    var entrada = new EntradaCaixaSanitaria(porta.Origin.EmMm(), LerDn(porta))
+                        { Direcao = porta.CoordinateSystem.BasisZ.SemUnidade() };
+                    if (porta.IsConnected)
+                    {
+                        var fontes = new List<int>();
+                        if (idsEstudo == null || !ContribuicoesSelecionadas(porta, idsEstudo, fontes))
+                            throw new ArgumentException("A caixa já recebe esgoto na entrada " + porta.Id +
+                                ". Inclua os aparelhos que a alimentam. Há contribuição externa ou um caminho físico que não pôde ser apurado.");
+                        entrada.FontesLigadas = fontes.AsReadOnly();
+                        peca.GiroDeCaixaBloqueado = true;
+                        substituir = true;
+                    }
+                    entradas.Add(entrada);
                 }
+                peca.Entradas = entradas.AsReadOnly();
                 peca.DiametroCorpoMm = LerComprimentoCaixa(instancia, "diâmetro do corpo", "diâmetro nominal do corpo",
                     "diâmetro do corpo da caixa", "diâmetro interno da caixa", "dn do corpo da caixa sifonada");
                 peca.FechoHidricoMm = LerComprimentoCaixa(instancia, "fecho hídrico", "altura do fecho hídrico",
                     "profundidade do fecho hídrico", "altura do selo hídrico");
-                peca.Entradas = entradas
-                    .OrderBy(c => c.Id)
-                    .Select(c => new EntradaCaixaSanitaria(c.Origin.EmMm(), LerDn(c)) { Direcao = c.CoordinateSystem.BasisZ.SemUnidade() })
-                    .ToArray();
             }
             if (substituir) avisos?.Add(instancia.Id.IntegerValue.ToString(CultureInfo.InvariantCulture));
             return peca;
         }
+
+        internal static bool NomeDeSistemaPluvial(string nome) =>
+            Regex.IsMatch(TextoComparavel(nome), @"\b(pluv|pluvial|pluviais|chuva|storm|stormwater|rainwater)\b");
 
         private static bool RedePluvial(Connector saida)
         {
@@ -269,8 +277,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             bool Pluvial(ElementId id)
             {
                 if (id == null || !(doc.GetElement(id) is PipingSystemType sistema)) return false;
-                return sistema.SystemClassification == MEPSystemClassification.Storm ||
-                    Regex.IsMatch(TextoComparavel(sistema.Name), @"\b(pluv|pluvial|pluviais|chuva|storm|rainwater)\b");
+                return sistema.SystemClassification == MEPSystemClassification.Storm || NomeDeSistemaPluvial(sistema.Name);
             }
             if (Pluvial(saida.MEPSystem?.GetTypeId())) return true;
             var vistos = new HashSet<int> { saida.Owner.Id.IntegerValue };
@@ -290,7 +297,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             return false;
         }
 
-        private static bool ContribuicoesSelecionadas(Connector entrada, HashSet<int> selecionados)
+        private static bool ContribuicoesSelecionadas(Connector entrada, HashSet<int> selecionados, List<int> fontes)
         {
             // O caminho de cada afluente deve terminar numa saída sanitária selecionada. Conexões lógicas,
             // laços, outras caixas, pontas abertas e acessórios de circuito desconhecido não comprovam a carga.
@@ -309,7 +316,10 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 if (selecionados.Contains(e.Id.IntegerValue) && e is FamilyInstance fi &&
                     Classificar(Nome(fi)) != TipoPecaSanitaria.CaixaSifonada &&
                     ClasseTubulacao(outra) == PipeSystemType.Sanitary && outra.AssignedFlowDirection == FlowDirectionType.Out)
+                {
+                    fontes.Add(e.Id.IntegerValue);
                     continue;
+                }
                 var manager = e is Pipe tubo ? tubo.ConnectorManager :
                     e.Category?.Id.IntegerValue == (int)BuiltInCategory.OST_PipeFitting ? (e as FamilyInstance)?.MEPModel?.ConnectorManager : null;
                 if (manager == null) return false;

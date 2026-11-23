@@ -32,53 +32,132 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             }
             var ventilacao = trechos.Where(t => t.Tipo == TipoTrechoSanitario.Ventilacao).ToArray();
             var origens = new HashSet<Ponto>(ventilacao.Select(t => t.InicioMm));
-            var esperas = ventilacao.Where(t => !origens.Contains(t.FimMm)).ToArray();
-            var ultimaLigacao = new Dictionary<int, double>();
+            var validas = colunas.Where(c => c != null && Medida.Finito(c.BaseMm) && Medida.Finito(c.TopoMm) &&
+                Medida.Positivo(c.DnMm) && c.TopoMm > c.BaseMm.Z).ToArray();
+            var volumes = validas.Select(c => new TrechoSanitario(c.BaseMm,
+                new Ponto(c.BaseMm.X, c.BaseMm.Y, c.TopoMm), c.DnMm, 0, TipoTrechoSanitario.Ventilacao, c.Id)).ToArray();
+            var esperas = ventilacao.Where(t => !origens.Contains(t.FimMm))
+                .Select(t => new { Trecho = t, Opcoes = Opcoes(t, topoAparelhosMm.Value, validas).ToArray() })
+                .OrderBy(e => e.Opcoes.Length).ThenBy(e => e.Trecho.FimMm.Z)
+                .ThenBy(e => e.Trecho.FimMm.X).ThenBy(e => e.Trecho.FimMm.Y).ThenBy(e => e.Trecho.PecaId).ToArray();
+            var ligacoes = new Dictionary<int, List<double>>();
             int propostas = 0;
             foreach (var espera in esperas)
             {
-                var a = espera.FimMm;
-                double perna = 2 * espera.DnMm;
-                foreach (var coluna in colunas.Where(c => c.DnMm + TracadoRamal.ToleranciaDeDnMm >= espera.DnMm)
-                    .OrderBy(c => RotaRamal.Horizontal(a, c.BaseMm)).ThenBy(c => c.Id))
+                foreach (var opcao in espera.Opcoes)
                 {
-                    double comprimento = RotaRamal.Horizontal(a, coluna.BaseMm);
-                    if (comprimento < 2 * perna || comprimento > AlcanceMm) continue;
-                    // 150 mm acima do maior aparelho antes de reunir ventilações (NBR 8160, 4.3.16).
-                    // Reservar espaço para as junções na mesma coluna e usar chegada a 45°.
-                    double subida = (comprimento - perna) * 0.01 + perna;
-                    double inicioZ = Math.Max(a.Z, topoAparelhosMm.Value + 150);
-                    double fimZ = Math.Max(inicioZ + subida, coluna.BaseMm.Z + 2 * coluna.DnMm);
-                    if (ultimaLigacao.TryGetValue(coluna.Id, out double anterior))
-                        fimZ = Math.Max(fimZ, anterior + 3 * coluna.DnMm);
-                    if (fimZ > coluna.TopoMm - 2 * coluna.DnMm) continue;
-                    inicioZ = fimZ - subida;
-                    var alto = new Ponto(a.X, a.Y, inicioZ);
-                    var chegada = new Ponto(coluna.BaseMm.X, coluna.BaseMm.Y, fimZ);
-                    var diagonal = new Ponto(chegada.X - (chegada.X - a.X) * perna / comprimento,
-                        chegada.Y - (chegada.Y - a.Y) * perna / comprimento, fimZ - perna);
-                    int primeiroNovo = trechos.Count;
-                    void Adicionar(Ponto de, Ponto ate) => trechos.Add(new TrechoSanitario(
-                        de, ate, espera.DnMm, espera.Uhc, TipoTrechoSanitario.Ventilacao, espera.PecaId));
-                    if (alto.Z > a.Z + Medida.Epsilon) Adicionar(a, alto);
-                    Adicionar(alto, diagonal);
-                    Adicionar(diagonal, chegada);
-                    if (InterferenciaSanitaria.TemChoque(trechos, primeiroNovo))
+                    var coluna = opcao.Coluna;
+                    if (!ligacoes.TryGetValue(coluna.Id, out var ocupadas)) ocupadas = new List<double>();
+                    var ensaio = trechos.Concat(volumes.Where(v => v.PecaId != coluna.Id)).ToList();
+                    int inicio = ensaio.Count;
+                    bool ligada = false;
+                    foreach (double altura in CotasLivres(opcao, espera.Trecho, ocupadas, ensaio))
                     {
-                        trechos.RemoveRange(primeiroNovo, trechos.Count - primeiroNovo);
-                        continue;
+                        AcrescentarRota(ensaio, espera.Trecho, opcao, altura);
+                        if (!InterferenciaSanitaria.TemChoque(ensaio, inicio))
+                        {
+                            trechos.AddRange(ensaio.Skip(inicio));
+                            ocupadas.Add(altura);
+                            ocupadas.Sort();
+                            ligacoes[coluna.Id] = ocupadas;
+                            propostas++;
+                            ligada = true;
+                            break;
+                        }
+                        ensaio.RemoveRange(inicio, ensaio.Count - inicio);
                     }
-                    ultimaLigacao[coluna.Id] = fimZ;
-                    propostas++;
-                    break;
+                    if (ligada) break;
                 }
             }
             if (propostas > 0)
-                pendencias.Add("Ligação proposta à coluna de ventilação do modelo (ID " + string.Join(", ", ultimaLigacao.Keys.OrderBy(i => i))
+                pendencias.Add("Ligação proposta à coluna de ventilação do modelo (ID " + string.Join(", ", ligacoes.Keys.OrderBy(i => i))
                     + "). Confirmar a borda de transbordamento real, a capacidade da coluna, as interferências e a continuidade até a cobertura.");
             if (propostas < esperas.Length)
-                pendencias.Add($"{esperas.Length - propostas} espera(s) sem coluna de ventilação compatível identificada a até 6 m. Defina o destino no projeto.");
+                pendencias.Add($"{esperas.Length - propostas} espera(s) sem coluna de ventilação com ligação viável em até 6 m. Confira o DN, a cota disponível para encaixe e as interferências.");
             return new AlternativaSanitaria(alternativa.Nome, trechos, pendencias);
+        }
+
+        private readonly struct Opcao
+        {
+            internal Opcao(ColunaVentilacao coluna, double distancia, double diagonal, double inicioMinimo)
+            {
+                Coluna = coluna;
+                Distancia = distancia;
+                Diagonal = diagonal;
+                Subida = (distancia - diagonal) * 0.01 + diagonal;
+                Minima = Math.Max(inicioMinimo + Subida, coluna.BaseMm.Z + 2 * coluna.DnMm);
+                Maxima = coluna.TopoMm - 2 * coluna.DnMm;
+            }
+            internal readonly ColunaVentilacao Coluna;
+            internal readonly double Distancia, Diagonal, Subida, Minima, Maxima;
+        }
+
+        private static IEnumerable<Opcao> Opcoes(TrechoSanitario espera, double topo, IEnumerable<ColunaVentilacao> colunas)
+        {
+            // A inflexão fica pelo menos 150 mm acima da maior borda (NBR 8160, 4.3.16).
+            double inicioMinimo = Math.Max(espera.FimMm.Z, topo + 150);
+            double perna = 2 * espera.DnMm;
+            foreach (var coluna in colunas.Where(c => c.DnMm + TracadoRamal.ToleranciaDeDnMm >= espera.DnMm)
+                .OrderBy(c => RotaRamal.Horizontal(espera.FimMm, c.BaseMm)).ThenBy(c => c.Id))
+            {
+                double distancia = RotaRamal.Horizontal(espera.FimMm, coluna.BaseMm);
+                double minimo = Math.Max(perna, (espera.DnMm + coluna.DnMm) / 2);
+                if (distancia < minimo - Medida.Epsilon || distancia > AlcanceMm + Medida.Epsilon) continue;
+                // Num desvio curto, uma diagonal única evita um trecho sem espaço entre bolsas.
+                double diagonal = distancia < 2 * perna - Medida.Epsilon ? distancia : perna;
+                var opcao = new Opcao(coluna, distancia, diagonal, inicioMinimo);
+                if (opcao.Minima <= opcao.Maxima) yield return opcao;
+            }
+        }
+
+        private static IEnumerable<double> CotasLivres(Opcao opcao, TrechoSanitario espera,
+            List<double> ocupadas, List<TrechoSanitario> obstaculos)
+        {
+            double espacamento = 3 * opcao.Coluna.DnMm;
+            // Além do encaixe mais baixo, testar a passagem por cima dos tubos existentes e o limite do topo.
+            var candidatas = new SortedSet<double> { opcao.Minima, opcao.Maxima };
+            foreach (double ocupada in ocupadas)
+            {
+                double abaixo = ocupada - espacamento;
+                if (abaixo > opcao.Minima && abaixo < opcao.Maxima) candidatas.Add(abaixo);
+            }
+            foreach (var t in obstaculos)
+            {
+                double acima = Math.Max(t.InicioMm.Z, t.FimMm.Z) + (espera.DnMm + t.DnMm) / 2 + opcao.Subida;
+                if (acima > opcao.Minima && acima < opcao.Maxima) candidatas.Add(acima);
+            }
+            double ultima = double.NegativeInfinity;
+            foreach (double candidata in candidatas)
+            {
+                double cota = candidata;
+                foreach (double ocupada in ocupadas)
+                    if (Math.Abs(cota - ocupada) < espacamento - Medida.Epsilon) cota = ocupada + espacamento;
+                if (cota <= opcao.Maxima && cota > ultima + Medida.Epsilon)
+                {
+                    yield return cota;
+                    ultima = cota;
+                }
+            }
+        }
+
+        private static void AcrescentarRota(List<TrechoSanitario> ensaio, TrechoSanitario espera, Opcao opcao, double cota)
+        {
+            var a = espera.FimMm;
+            double z = cota - opcao.Subida;
+            var alto = z > a.Z + Medida.Epsilon ? new Ponto(a.X, a.Y, z) : a;
+            var chegada = new Ponto(opcao.Coluna.BaseMm.X, opcao.Coluna.BaseMm.Y, cota);
+            void Adicionar(Ponto de, Ponto ate) => ensaio.Add(new TrechoSanitario(de, ate, espera.DnMm, espera.Uhc,
+                TipoTrechoSanitario.Ventilacao, espera.PecaId));
+            if (!alto.Equals(a)) Adicionar(a, alto);
+            if (opcao.Diagonal < opcao.Distancia)
+            {
+                double fracao = opcao.Diagonal / opcao.Distancia;
+                var curva = new Ponto(chegada.X - (chegada.X - a.X) * fracao,
+                    chegada.Y - (chegada.Y - a.Y) * fracao, cota - opcao.Diagonal);
+                Adicionar(alto, curva);
+                Adicionar(curva, chegada);
+            }
+            else Adicionar(alto, chegada);
         }
     }
 }

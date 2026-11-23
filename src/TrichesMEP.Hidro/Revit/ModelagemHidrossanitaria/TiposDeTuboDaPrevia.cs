@@ -52,7 +52,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             _tipoPadrao=doc.GetDefaultElementTypeId(ElementTypeGroup.PipeType);
             _tipos=new FilteredElementCollector(doc).OfClass(typeof(PipeType)).Cast<PipeType>().ToArray();
             _sistemas=new FilteredElementCollector(doc).OfClass(typeof(PipingSystemType)).Cast<PipingSystemType>()
-                .Where(s => s.SystemClassification == MEPSystemClassification.Sanitary || s.SystemClassification == MEPSystemClassification.Vent).ToArray();
+                .Where(s => RedeDoSistema(s.SystemClassification, s.Name).HasValue).ToArray();
             var familias = opcao.Pecas.Select(p => doc.GetElement(new ElementId(p.Id)) as FamilyInstance).Where(f => f != null).ToArray();
             var niveis = familias.Select(f => doc.GetElement(f.LevelId) as Level).Where(l => l != null)
                 .GroupBy(l => l.Id.IntegerValue).Select(g => g.First()).ToList();
@@ -75,12 +75,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 var eixo = (tubo.Location as LocationCurve)?.Curve;
                 if (classe != MEPSystemClassification.Sanitary && classe != MEPSystemClassification.Vent)
                 { if (sistema != null) _usadosEmOutrasRedes.Add(tubo.GetTypeId().IntegerValue); continue; }
-                if (eixo == null || Incompativel(sistema.Name) || (classe == MEPSystemClassification.Sanitary && UsoEspecial(sistema.Name))) continue;
-                string nome = sistema.Name.ToLowerInvariant();
-                var rede = classe == MEPSystemClassification.Vent ? TipoTrechoSanitario.Ventilacao :
-                    nome.Contains("gord") ? TipoTrechoSanitario.Gordura :
-                    nome.Contains("servi") || nome.Contains("espum") ? TipoTrechoSanitario.Servico : TipoTrechoSanitario.Esgoto;
-                _amostras.Add(new Amostra { Tubo=tubo, Sistema=sistema.Id, Eixo=eixo, Dn=tubo.Diameter*Medida.MmPorPe, Rede=rede });
+                var rede = RedeDoSistema(sistema.SystemClassification, sistema.Name);
+                if (eixo == null || !rede.HasValue) continue;
+                _amostras.Add(new Amostra { Tubo=tubo, Sistema=sistema.Id, Eixo=eixo, Dn=tubo.Diameter*Medida.MmPorPe, Rede=rede.Value });
             }
         }
 
@@ -106,7 +103,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             // O sistema continua sendo obrigatoriamente Vent e precisa ser inequívoco.
             if (trecho.Tipo == TipoTrechoSanitario.Ventilacao)
             {
-                var vent=_sistemas.Where(s=>s.SystemClassification==MEPSystemClassification.Vent && !Incompativel(s.Name)).ToArray();
+                var vent=_sistemas.Where(s=>s.SystemClassification==MEPSystemClassification.Vent).ToArray();
                 if (vent.Length==1)
                     foreach (var a in Ordenar(_amostras.Where(s=>s.Rede==TipoTrechoSanitario.Esgoto)))
                     {
@@ -139,8 +136,20 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 
         private static bool UsoSanitario(string nome) => nome.Contains("esgot") || nome.Contains("sanit") || nome.Contains("waste") ||
             nome.Contains("sewer") || nome.Contains("dwv") || nome.Contains("vent") || nome.Contains("esg");
-        private static bool UsoEspecial(string nome)
-        { var n=nome.ToLowerInvariant(); return n.Contains("vent") || n.Contains("pool") || n.Contains("piscina"); }
+        internal static TipoTrechoSanitario? RedeDoSistema(MEPSystemClassification classe, string nome)
+        {
+            if (classe != MEPSystemClassification.Sanitary && classe != MEPSystemClassification.Vent) return null;
+            // Uma série de tubos pode servir a esgoto e pluvial. O sistema escolhido para o ramal é específico.
+            if (ColetorPecasSanitarias.NomeDeSistemaPluvial(nome) || Incompativel(nome)) return null;
+            string n = ColetorPecasSanitarias.TextoComparavel(nome);
+            if (n.Contains("piscina") || n.Contains("pool")) return null;
+            if (classe == MEPSystemClassification.Vent) return TipoTrechoSanitario.Ventilacao;
+            if (n.Contains("vent")) return null;
+            if (n.Contains("gord") || n.Contains("grease")) return TipoTrechoSanitario.Gordura;
+            if (n.Contains("servi") || n.Contains("espum") || n.Contains("sabao") || n.Contains("laundry"))
+                return TipoTrechoSanitario.Servico;
+            return TipoTrechoSanitario.Esgoto;
+        }
         private static bool Incompativel(string nome)
         {
             var n=nome.ToLowerInvariant();
@@ -153,15 +162,10 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private PerfilTuboDaPrevia PerfilDeCatalogo(TrechoSanitario t)
         {
             var classe=t.Tipo == TipoTrechoSanitario.Ventilacao ? MEPSystemClassification.Vent : MEPSystemClassification.Sanitary;
-            var sistemas=_sistemas.Where(s => s.SystemClassification == classe && !Incompativel(s.Name) &&
-                (classe==MEPSystemClassification.Vent || !UsoEspecial(s.Name)))
-                .Select(s => new { Sistema=s,Nome=s.Name.ToLowerInvariant() }).ToArray();
-            bool Gordura(string n) => n.Contains("gord") || n.Contains("grease");
-            bool Servico(string n) => n.Contains("servi") || n.Contains("espum") || n.Contains("laundry");
-            var gerais=sistemas.Where(s => !Gordura(s.Nome) && !Servico(s.Nome)).ToArray();
-            var dedicados=sistemas.Where(s => t.Tipo == TipoTrechoSanitario.Gordura && Gordura(s.Nome) ||
-                t.Tipo == TipoTrechoSanitario.Servico && Servico(s.Nome)).ToArray();
-            if (t.Tipo != TipoTrechoSanitario.Ventilacao) sistemas=dedicados.Length > 0 ? dedicados : gerais;
+            var disponiveis = _sistemas.Where(s => s.SystemClassification == classe)
+                .Select(s => new { Sistema=s, Rede=RedeDoSistema(classe, s.Name) }).ToArray();
+            var dedicados = disponiveis.Where(s => s.Rede == t.Tipo).ToArray();
+            var sistemas = dedicados.Length > 0 ? dedicados : disponiveis.Where(s => s.Rede == TipoTrechoSanitario.Esgoto).ToArray();
             if (sistemas.Length == 0) return null;
             var tipos=_tipos.Where(tipo => !Incompativel(tipo.Name) && (UsoSanitario(tipo.Name.ToLowerInvariant()) ||
                 !_usadosEmOutrasRedes.Contains(tipo.Id.IntegerValue)) && Serve(tipo,t.DnMm) &&

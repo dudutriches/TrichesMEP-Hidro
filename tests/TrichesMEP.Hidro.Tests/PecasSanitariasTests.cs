@@ -8,6 +8,28 @@ namespace TrichesMEP.Hidro.Tests
     public sealed class PecasSanitariasTests
     {
         [Theory]
+        [InlineData("Sanitary", "Esgoto - Sabão", "Servico")]
+        [InlineData("Sanitary", "Esgoto - Secundário", "Esgoto")]
+        [InlineData("Sanitary", "1.3_Esg. Serviço", "Servico")]
+        [InlineData("Sanitary", "Águas Servidas", "Servico")]
+        [InlineData("Sanitary", "Laundry Drain", "Servico")]
+        [InlineData("Sanitary", "Kitchen Grease", "Gordura")]
+        [InlineData("Sanitary", "Esgoto - Gordura", "Gordura")]
+        [InlineData("Sanitary", "Esgoto / Águas Pluviais", null)]
+        [InlineData("Sanitary", "UnMEP Pool - Esgoto", null)]
+        [InlineData("Sanitary", "UnMEP Slope - Ventilação", null)]
+        [InlineData("Vent", "1.4_Esg. Ventilação", "Ventilacao")]
+        [InlineData("Storm", "Esgoto", null)]
+        public void RespeitaUsoDoSistemaNoCatalogoENasAmostras(string classificacao, string nome, string esperado)
+        {
+            var tipo = Repositorio.Produto("TrichesMEP.Hidro")
+                .GetType("TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria.TiposDeTuboDaPrevia", true);
+            var metodo = tipo.GetMethod("RedeDoSistema", BindingFlags.NonPublic | BindingFlags.Static);
+            var classe = Enum.Parse(metodo.GetParameters()[0].ParameterType, classificacao);
+            Assert.Equal(esperado, metodo.Invoke(null, new[] { classe, nome })?.ToString());
+        }
+
+        [Theory]
         [InlineData(0, 0, false, false, true)] // Aminox 100 cm, saída física livre sem classe na instância.
         [InlineData(0, 0, true, false, false)]
         [InlineData(0, 0, false, true, false)]

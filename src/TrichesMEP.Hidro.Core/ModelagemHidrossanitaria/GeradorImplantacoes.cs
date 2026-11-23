@@ -69,7 +69,9 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                             var lateral = new Ponto(lados[g.Id] * frente.Value.Y, -lados[g.Id] * frente.Value.X, 0);
                             double bordaBacia = Extremo(originais[bacia.Id], lateral, true);
                             var caixa=pecas.First(p=>p.Id==g.Id);
-                            double radianos=caixa.GiroDeCaixaBloqueado || !caixa.DirecaoSaida.HasValue ? 0 : giro;
+                            bool manterOrientacao = caixa.GiroDeCaixaBloqueado || !caixa.DirecaoSaida.HasValue ||
+                                caixa.Entradas?.Any(e => e?.FontesLigadas?.Count > 0) == true;
+                            double radianos = manterOrientacao ? 0 : giro;
                             var orientada=new PosicaoPecaImplantacao(g,g.CentroMm,radianos);
                             double bordaCaixa = Extremo(orientada, lateral, false);
                             var centro = Somar(new Ponto(bacia.CentroMm.X, bacia.CentroMm.Y, g.CentroMm.Z), lateral, bordaBacia - bordaCaixa + FolgaLateral);

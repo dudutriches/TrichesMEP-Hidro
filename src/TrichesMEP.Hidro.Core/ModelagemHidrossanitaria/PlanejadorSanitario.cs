@@ -5,7 +5,7 @@ using TrichesMEP.Hidro.Core.Geometria;
 
 namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 {
-    /// <summary>Traçados preliminares dos eixos, em mm. A seleção contém as saídas e as entradas livres efetivamente lidas.</summary>
+    /// <summary>Traçados preliminares dos eixos, em mm, a partir das bocas lidas nas peças selecionadas.</summary>
     public static partial class PlanejadorSanitario
     {
         private static readonly int[] Diametros = { 40, 50, 75, 100 };
@@ -65,13 +65,10 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             {
                 var fonte = ligacao.Fonte;
                 cargas[ligacao.Caixa] += cargas[fonte];
-                int dn = Diametro(fonte);
-                var caminho = ligacao.Caminho;
-                for (int i = 1; i < caminho.Count; i++)
-                    baseTrechos.Add(new TrechoSanitario(caminho[i - 1], caminho[i], dn, cargas[fonte], TipoTrechoSanitario.Esgoto, fonte.Id));
+                baseTrechos.AddRange(ligacao.Trechos);
             }
             if (ligacoes.Count > 0)
-                pendencias.Add("Ligações às caixas usam as cotas reais das entradas livres. Conferir alinhamento das bocas e espaço para curvas nas famílias.");
+                pendencias.Add("Ligações às caixas usam as cotas das entradas identificadas no modelo. Conferir alinhamento das bocas e espaço para curvas nas famílias.");
             if (ligacoes.Any(l => string.IsNullOrWhiteSpace(l.Caixa.UnidadeAutonoma) || string.IsNullOrWhiteSpace(l.Fonte.UnidadeAutonoma)))
                 pendencias.Add("Confirmar que as peças encaminhadas às caixas pertencem à mesma unidade autônoma. Falta identificação na seleção.");
             foreach (var caixa in pecas.Where(p => p.Tipo == TipoPecaSanitaria.CaixaSifonada))
@@ -88,7 +85,10 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     pendencias.Add($"Caixa {caixa.Id}: verificar fecho hídrico de pelo menos 50 mm. A família não informou sua altura.");
             }
             var encaminhadas = new HashSet<PecaSanitaria>(ligacoes.Select(l => l.Fonte));
-            var saidas = pecas.Where(p => !encaminhadas.Contains(p)).OrderBy(p => p.Id).ToArray();
+            // O ID identifica a peça no modelo. A referência geométrica da bateria vem das bocas.
+            var saidas = pecas.Where(p => !encaminhadas.Contains(p))
+                .OrderBy(p => p.Tipo).ThenByDescending(p => DnRamal(cargas[p], Diametro(p)))
+                .ThenBy(p => p.SaidaMm.Z).ThenBy(p => p.SaidaMm.X).ThenBy(p => p.SaidaMm.Y).ToArray();
             if (saidas.Any(p => p.Tipo == TipoPecaSanitaria.Lavatorio || p.Tipo == TipoPecaSanitaria.PiaCozinha))
                 pendencias.Add("Conferir sifão próprio nos lavatórios e pias encaminhados diretamente ao ramal.");
             if (saidas.Any(p => p.Tipo == TipoPecaSanitaria.MictorioValvula || p.Tipo == TipoPecaSanitaria.MictorioCaixa || p.Tipo == TipoPecaSanitaria.MictorioAutomatico))
@@ -100,13 +100,15 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 
             var alternativas = new List<AlternativaSanitaria>();
             var recusas = new List<string>();
+            var grupos = saidas.GroupBy(Rede).ToArray();
+            var sanitarios = grupos.FirstOrDefault(g => g.Key == TipoTrechoSanitario.Esgoto);
+            var referencias = sanitarios == null ? new[] { 0d } : EixosDaBateria(sanitarios.ToArray());
             foreach (int lado in new[] { 1, -1 })
             {
                 string nome = "Ramal comum pelo lado " + (lado == 1 ? "A" : "B");
                 try
                 {
                     List<TrechoSanitario> melhor = null;
-                    var grupos=saidas.GroupBy(Rede).ToArray();
                     (int Desvios,int CurvasCaixa,int CurvasTotais,double Comprimento) custoMelhor=default;
                     void Avaliar(List<TrechoSanitario> candidata)
                     {
@@ -117,15 +119,16 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                         if (melhor==null || custo.CompareTo(custoMelhor)<0) { melhor=candidata; custoMelhor=custo; }
                     }
                     string ultimaRecusa=null;
+                    foreach (double? referencia in referencias)
                     foreach (bool compacto in new[]{true,false})
                     foreach (int giro in new[] { 0, 45, -45, 90, -90, 135, -135, 180 })
                     {
                         var trechos=new List<TrechoSanitario>(baseTrechos);
-                        try { foreach (var grupo in grupos) TracarGrupo(grupo.ToArray(), cargas, lado, giro, grupo.Key, trechos,compacto); }
+                        try { foreach (var grupo in grupos) TracarGrupo(grupo.ToArray(), cargas, lado, giro, grupo.Key,
+                            trechos, compacto, grupo.Key == TipoTrechoSanitario.Esgoto ? referencia : null); }
                         catch(ArgumentException e) { ultimaRecusa=e.Message; continue; }
                         Avaliar(trechos);
                     }
-                    var sanitarios=grupos.FirstOrDefault(g=>g.Key==TipoTrechoSanitario.Esgoto);
                     if (sanitarios!=null)
                         foreach(var compacta in RotasDaCaixa(sanitarios.ToArray(),cargas,lado))
                         {
@@ -194,57 +197,6 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         // ABNT NBR 8160:1999, 5.1.1.2. O DN do corpo é independente do DN da saída.
         private static int CorpoMinimo(double carga) => carga <= 6 ? 100 : carga <= 10 ? 125 : 150;
 
-        private sealed class Ligacao
-        {
-            internal PecaSanitaria Fonte, Caixa;
-            internal EntradaCaixaSanitaria Entrada;
-            internal List<Ponto> Caminho;
-        }
-
-        private static IReadOnlyList<Ligacao> LigarEntradas(IReadOnlyList<PecaSanitaria> pecas)
-        {
-            var caixas = pecas.Where(p => p.Tipo == TipoPecaSanitaria.CaixaSifonada).OrderBy(p => p.Id).ToArray();
-            var aparelhos = pecas.Where(p => PrecisaDeCaixa(p) || p.Tipo == TipoPecaSanitaria.Lavatorio)
-                .OrderByDescending(PrecisaDeCaixa).ThenBy(p => p.Id).ToArray();
-            var candidatas = aparelhos.ToDictionary(p => p, p =>
-                (from caixa in caixas
-                 from entrada in caixa.Entradas
-                 let dn = Diametro(p)
-                 where string.IsNullOrWhiteSpace(caixa.UnidadeAutonoma) || string.IsNullOrWhiteSpace(p.UnidadeAutonoma) ||
-                    string.Equals(caixa.UnidadeAutonoma.Trim(), p.UnidadeAutonoma.Trim(), StringComparison.OrdinalIgnoreCase)
-                 where entrada.DnMm + TracadoRamal.ToleranciaDeDnMm >= dn
-                 let rota = LigacaoCaixaSanitaria.Calcular(p, entrada, dn)
-                 where rota != null
-                 orderby RotaRamal.Horizontal(p.SaidaMm, entrada.PontoMm), caixa.Id, entrada.PontoMm.X, entrada.PontoMm.Y, entrada.PontoMm.Z
-                 select new Ligacao { Fonte = p, Caixa = caixa, Entrada = entrada, Caminho = rota }).ToList());
-            var ocupadas = new Dictionary<EntradaCaixaSanitaria, Ligacao>();
-            var cargas = caixas.ToDictionary(c => c, Carga);
-            // Aumenta o pareamento para que uma peça com duas entradas alcançáveis não reserve a única de outra.
-            bool Reservar(PecaSanitaria p, HashSet<EntradaCaixaSanitaria> visitadas)
-            {
-                foreach (var l in candidatas[p])
-                {
-                    if (visitadas.Contains(l.Entrada)) continue;
-                    ocupadas.TryGetValue(l.Entrada, out var outra);
-                    double anterior = cargas[l.Caixa];
-                    double carga = anterior + Carga(p) - (outra == null ? 0 : Carga(outra.Fonte));
-                    if (carga > 15 || DnRamal(carga, 40) > l.Caixa.DnMm + TracadoRamal.ToleranciaDeDnMm ||
-                        (l.Caixa.DiametroCorpoMm.HasValue && l.Caixa.DiametroCorpoMm.Value + 1e-7 < CorpoMinimo(carga))) continue;
-                    visitadas.Add(l.Entrada);
-                    cargas[l.Caixa] = carga;
-                    ocupadas[l.Entrada] = l;
-                    if (outra == null || Reservar(outra.Fonte, visitadas)) return true;
-                    ocupadas[l.Entrada] = outra;
-                    cargas[l.Caixa] = anterior;
-                }
-                return false;
-            }
-            foreach (var p in aparelhos)
-                if (!Reservar(p, new HashSet<EntradaCaixaSanitaria>()) && PrecisaDeCaixa(p))
-                    throw new ArgumentException($"Peça {p.Id}: selecione uma caixa sifonada da mesma unidade autônoma com capacidade e entrada livre de diâmetro, orientação e cota compatíveis.");
-            return ocupadas.Values.OrderBy(l => l.Fonte.Id).ToArray();
-        }
-
         private sealed class Braco
         {
             public PecaSanitaria Peca;
@@ -290,28 +242,59 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         private static Ponto Avancar(Ponto a, double ux, double uy, double mm, double quedaPercentual) =>
             new Ponto(a.X + ux * mm, a.Y + uy * mm, a.Z - mm * quedaPercentual / 100);
 
+        private static double[] EixosDaBateria(PecaSanitaria[] pecas)
+        {
+            var eixos = new List<double>();
+            void Incluir(double angulo)
+            {
+                // Cada eixo já será ensaiado nos oito rumos. Duas bocas a k × 45° compartilham a grade.
+                if (!eixos.Any(a => Math.Abs(Math.Sin(4 * (a - angulo))) < 1e-7)) eixos.Add(angulo);
+            }
+            foreach (var p in pecas)
+                if (p.DirecaoSaida is Ponto boca && boca.Z > -0.999999) Incluir(Math.Atan2(boca.Y, boca.X));
+            if (eixos.Count == 0)
+            {
+                // Uma bateria só de saídas verticais usa o alinhamento entre aparelhos.
+                // Ensaiar também os eixos do modelo preserva alternativas onde falta orientação de família.
+                double maior = 0, rumo = 0;
+                for (int i = 0; i < pecas.Length; i++)
+                for (int j = i + 1; j < pecas.Length; j++)
+                {
+                    var a = pecas[i].SaidaMm;
+                    var b = pecas[j].SaidaMm;
+                    double d = RotaRamal.Horizontal(a, b);
+                    if (d <= maior + Medida.Epsilon) continue;
+                    maior = d;
+                    rumo = Math.Atan2(b.Y - a.Y, b.X - a.X);
+                }
+                if (maior > Medida.Epsilon) Incluir(rumo);
+                Incluir(0);
+            }
+            return eixos.ToArray();
+        }
+
         private static void TracarGrupo(PecaSanitaria[] grupo, Dictionary<PecaSanitaria, double> cargas,
-            int lado, int giro, TipoTrechoSanitario tipo, List<TrechoSanitario> trechos,bool compacto=false)
+            int lado, int giro, TipoTrechoSanitario tipo, List<TrechoSanitario> trechos,bool compacto=false, double? referencia=null)
         {
             var origem = grupo[0].SaidaMm;
-            double largura = grupo.Max(p => p.SaidaMm.X) - grupo.Min(p => p.SaidaMm.X);
-            double altura = grupo.Max(p => p.SaidaMm.Y) - grupo.Min(p => p.SaidaMm.Y);
-            double eixo = largura >= altura ? 0 : Math.PI / 2;
-            var direcao = grupo.Select(p => p.DirecaoSaida).FirstOrDefault(d => d.HasValue && d.Value.Z > -0.999999);
-            if (direcao.HasValue)
+            double eixo = referencia.GetValueOrDefault();
+            if (!referencia.HasValue)
             {
-                double origemAngular = Math.Atan2(direcao.Value.Y, direcao.Value.X);
-                eixo = origemAngular + Math.Round((eixo - origemAngular) / (Math.PI / 4)) * Math.PI / 4;
+                double largura = grupo.Max(p => p.SaidaMm.X) - grupo.Min(p => p.SaidaMm.X);
+                double altura = grupo.Max(p => p.SaidaMm.Y) - grupo.Min(p => p.SaidaMm.Y);
+                eixo = largura >= altura ? 0 : Math.PI / 2;
+                var direcao = grupo.Select(p => p.DirecaoSaida).FirstOrDefault(d => d.HasValue && d.Value.Z > -0.999999);
+                if (direcao.HasValue)
+                {
+                    double origemAngular = Math.Atan2(direcao.Value.Y, direcao.Value.X);
+                    eixo = origemAngular + Math.Round((eixo - origemAngular) / (Math.PI / 4)) * Math.PI / 4;
+                }
             }
             if (tipo == TipoTrechoSanitario.Gordura) lado = -lado;
             double ux = 0, uy = 0, vx = 0, vy = 0, linha = 0;
             Braco[] bracos = null;
-            // Dar ao maior DN a entrada principal da junção, para a peça menor derivar no corpo do coletor.
-            var maior = grupo.OrderByDescending(p => DnRamal(cargas[p], Diametro(p))).First();
-            var menor = grupo.OrderBy(p => DnRamal(cargas[p], Diametro(p))).First();
+            // Avaliar os dois sentidos do coletor. A primeira estação ainda prioriza a entrada principal de maior DN.
             double rumoBase = eixo + giro * Math.PI / 180;
-            if (maior.Id != menor.Id && (menor.SaidaMm.X - maior.SaidaMm.X) * Math.Cos(rumoBase) +
-                (menor.SaidaMm.Y - maior.SaidaMm.Y) * Math.Sin(rumoBase) < 0) rumoBase += Math.PI;
             Braco[] reserva = null;
             (double Ux, double Uy, double Vx, double Vy, double Linha) eixoReserva = default;
             foreach (int ajuste in new[] { 0, 45, -45, 90, -90, 135, -135, 180 })

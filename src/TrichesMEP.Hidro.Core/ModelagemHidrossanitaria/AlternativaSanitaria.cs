@@ -17,6 +17,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         public Ponto PontoMm { get; }
         public double DnMm { get; }
         public Ponto? Direcao { get; set; }
+        public IReadOnlyList<int> FontesLigadas { get; set; } = Array.Empty<int>();
     }
 
     public sealed class PecaSanitaria

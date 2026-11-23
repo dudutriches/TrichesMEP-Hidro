@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 using Xunit;
@@ -51,6 +53,144 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
                 new[] { new ColunaVentilacao(87, new Ponto(x, 2300, -1500), topo, dn) });
             Assert.Equal(original.Trechos.ToArray(), proposta.Trechos.ToArray());
             Assert.True(proposta.Pendencias.Count > original.Pendencias.Count);
+        }
+
+        private static TrechoSanitario Espera(int peca, double x, double y, double z, double dn = 50) =>
+            Trecho(new Ponto(x, y, z - 250), new Ponto(x, y, z), dn,
+                TipoTrechoSanitario.Ventilacao, peca);
+
+        private static T Criar<T>(params object[] valores) =>
+            (T)typeof(T).GetConstructors(BindingFlags.NonPublic | BindingFlags.Instance).Single().Invoke(valores);
+
+        private static TrechoSanitario Trecho(Ponto inicio, Ponto fim, double dn, TipoTrechoSanitario tipo, int peca) =>
+            Criar<TrechoSanitario>(inicio, fim, dn, 3d, tipo, peca);
+
+        private static AlternativaSanitaria Rede(params TrechoSanitario[] trechos) =>
+            Criar<AlternativaSanitaria>("Ensaio", trechos.ToList(), new List<string>());
+
+        private static TrechoSanitario[] Entradas(AlternativaSanitaria baseProjeto, AlternativaSanitaria proposta, ColunaVentilacao coluna) =>
+            proposta.Trechos.Skip(baseProjeto.Trechos.Count).Where(t =>
+                t.FimMm.X == coluna.BaseMm.X && t.FimMm.Y == coluna.BaseMm.Y).ToArray();
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ReservaFaixasDeCotaAcimaEAbaixoSemDependerDaOrdem(bool inverter)
+        {
+            var alta = Espera(1, 0, 0, 1600);
+            var baixa = Espera(2, 0, 1800, 400);
+            var rede = inverter ? Rede(baixa, alta) : Rede(alta, baixa);
+            var coluna = new ColunaVentilacao(80, new Ponto(1800, 900, -500), 2010, 100);
+            var proposta = EncaminhamentoVentilacao.Propor(rede, 1000, new[] { coluna });
+            var finais = Entradas(rede, proposta, coluna).OrderBy(t => t.FimMm.Z).ToArray();
+            Assert.Equal(2, finais.Length);
+            Assert.Equal(baixa.PecaId, finais[0].PecaId);
+            Assert.True(finais[1].FimMm.Z - finais[0].FimMm.Z >= 300 - Medida.Epsilon);
+            Assert.True(finais[1].FimMm.Z <= 1810 + Medida.Epsilon);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ReservaColunaComMaiorDnParaEsperaSemOutroDestino(bool inverter)
+        {
+            var flexivel = Espera(1, 0, 0, 400, 50);
+            var restrita = Espera(2, 1650, 2700, 400, 75);
+            var rede = inverter ? Rede(restrita, flexivel) : Rede(flexivel, restrita);
+            var larga = new ColunaVentilacao(81, new Ponto(1800, 900, 0), 1600, 100);
+            var menor = new ColunaVentilacao(82, new Ponto(-2100, 900, 0), 1470, 50);
+            var proposta = EncaminhamentoVentilacao.Propor(rede, 1000, inverter ? new[] { menor, larga } : new[] { larga, menor });
+            Assert.Equal(restrita.PecaId, Assert.Single(Entradas(rede, proposta, larga)).PecaId);
+            Assert.Equal(flexivel.PecaId, Assert.Single(Entradas(rede, proposta, menor)).PecaId);
+        }
+
+        [Theory]
+        [InlineData(1800, true)]
+        [InlineData(1480, false)]
+        public void CruzaTubulacaoExistenteEmCotaLivreOuPreservaEspera(double topo, bool viavel)
+        {
+            var obstaculo = Trecho(new Ponto(800, 0, 1160), new Ponto(800, 1000, 1160),
+                100, TipoTrechoSanitario.Esgoto, 8);
+            var rede = Rede(Espera(1, 0, 0, 400), obstaculo);
+            var coluna = new ColunaVentilacao(80, new Ponto(2000, 1000, 0), topo, 100);
+            var proposta = EncaminhamentoVentilacao.Propor(rede, 1000, new[] { coluna });
+            Assert.Equal(viavel ? 1 : 0, Entradas(rede, proposta, coluna).Length);
+            if (viavel)
+            {
+                var cruzamento = proposta.Trechos.Single(t => t.InicioMm.X < 800 && t.FimMm.X > 800);
+                var z = cruzamento.InicioMm.Z + (800-cruzamento.InicioMm.X) / (cruzamento.FimMm.X-cruzamento.InicioMm.X)
+                    * (cruzamento.FimMm.Z-cruzamento.InicioMm.Z);
+                Assert.True(z >= 1160 + 75 - Medida.Epsilon);
+            }
+        }
+
+        [Theory]
+        [InlineData(90, 120, true)] // afastamento em planta 150 mm, dois DN livres
+        [InlineData(60, 80, true)]  // limite de 100 mm para espera DN50
+        [InlineData(59, 80, false)]
+        public void DeslocamentoCurtoForaDeEixoUsaUmaDiagonalInteiraDe45Graus(double x, double y, bool viavel)
+        {
+            var rede = Rede(Espera(1, 0, 0, 400));
+            var coluna = new ColunaVentilacao(80, new Ponto(x, y, -1500), 1800, 100);
+            var proposta = EncaminhamentoVentilacao.Propor(rede, 1000, new[] { coluna });
+            var ligacoes = Entradas(rede, proposta, coluna);
+            Assert.Equal(viavel ? 1 : 0, ligacoes.Length);
+            if (!viavel) return;
+            var ligada = ligacoes.Single();
+            Assert.Equal(100, ligada.DeclividadePercentual.Value, 6);
+            Assert.Equal(Math.Sqrt(x*x+y*y), ligada.FimMm.Z - ligada.InicioMm.Z, 6);
+            Assert.True(ligada.InicioMm.Z >= 1150 - Medida.Epsilon);
+        }
+
+        [Theory]
+        [InlineData(2400, true)]
+        [InlineData(1650, false)]
+        public void OutraColunaDoModeloOcupaEspacoMesmoComDnMenor(double topo, bool viavel)
+        {
+            var rede = Rede(Espera(1, 0, 0, 400));
+            var destino = new ColunaVentilacao(80, new Ponto(2000, 1000, 0), topo, 100);
+            var obstaculo = new ColunaVentilacao(88, new Ponto(800, 400, 0), 1400, 40);
+            var proposta = EncaminhamentoVentilacao.Propor(rede, 1000, new[] { destino, obstaculo });
+            Assert.Equal(viavel ? 1 : 0, Entradas(rede, proposta, destino).Length);
+            Assert.Empty(Entradas(rede, proposta, obstaculo));
+            if (viavel)
+                Assert.True(proposta.Trechos.Single(t => t.InicioMm.X == 0 && t.FimMm.X > 800).InicioMm.Z > 1400);
+        }
+
+        [Fact]
+        public void LimitesDeAfastamentoValemEmTodosOsAzimutesDoModelo()
+        {
+            var rede = Rede(Espera(9, -43249.92349, 89547.36719, 400));
+            var a = rede.Trechos[0].FimMm;
+            foreach (double grau in new[] { 0, 11, 45, 83, 90, 140, 180, 215, 275, 350 })
+            foreach (double distancia in new[] { 99.5, 100, 150, 200, 3000, 6000, 6000.5 })
+            {
+                double rad = grau * Math.PI / 180;
+                var coluna = new ColunaVentilacao(80, new Ponto(a.X + Math.Cos(rad) * distancia,
+                    a.Y + Math.Sin(rad) * distancia, 0), 2400, 100);
+                var proposta = EncaminhamentoVentilacao.Propor(rede, 1000, new[] { coluna });
+                var chegada = Entradas(rede, proposta, coluna);
+                if (distancia < 100 || distancia > EncaminhamentoVentilacao.AlcanceMm)
+                {
+                    Assert.Empty(chegada);
+                    Assert.Contains(proposta.Pendencias, s => s.Contains("sem coluna"));
+                    continue;
+                }
+                Assert.Equal(100, Assert.Single(chegada).DeclividadePercentual.Value, 6);
+                Assert.Equal(distancia < 200 ? 1 : 2, proposta.Trechos.Skip(1).Count(t => t.DeclividadePercentual.HasValue));
+                var cursor = a;
+                foreach (var t in proposta.Trechos.Skip(1))
+                {
+                    Assert.Equal(cursor, t.InicioMm);
+                    Assert.True(t.FimMm.Z > t.InicioMm.Z);
+                    if (t.DeclividadePercentual.HasValue)
+                    {
+                        Assert.True(t.InicioMm.Z >= 1150 - Medida.Epsilon);
+                        Assert.True(t.DeclividadePercentual.Value >= 1 - Medida.Epsilon);
+                    }
+                    cursor = t.FimMm;
+                }
+            }
         }
     }
 }
