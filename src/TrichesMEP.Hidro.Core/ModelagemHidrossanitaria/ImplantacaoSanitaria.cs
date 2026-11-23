@@ -7,6 +7,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 {
     public sealed class ContextoImplantacao
     {
+        public IReadOnlyList<DestinoSanitario> Destinos { get; set; } = Array.Empty<DestinoSanitario>();
         public IReadOnlyList<AmbienteImplantacao> Ambientes { get; set; } = Array.Empty<AmbienteImplantacao>();
         public IReadOnlyList<GeometriaPecaImplantacao> Geometrias { get; set; } = Array.Empty<GeometriaPecaImplantacao>();
         public string Motivo { get; set; }
@@ -107,6 +108,10 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         public IReadOnlyList<PosicaoPecaImplantacao> Posicoes { get; }
         public IReadOnlyList<string> Pendencias { get; }
         public bool Existente => !Posicoes.Any(p => p.Movida);
+        public int JoelhosSaidaCaixas => PlanejadorSanitario.CustoDeRota(Rede.Trechos, Pecas).CurvasCaixa;
+        public double ComprimentoEsgotoMm => ComprimentoDaRedeMm(TipoTrechoSanitario.Esgoto);
+        public double ComprimentoDaRedeMm(TipoTrechoSanitario tipo) => Rede.Trechos.Where(t => t.Tipo == tipo)
+            .Sum(t => PlanejadorSanitario.Comprimento(t.InicioMm, t.FimMm));
         public ImplantacaoSanitaria ComRede(AlternativaSanitaria rede) => new ImplantacaoSanitaria(Nome, rede, Pecas, Posicoes, Pendencias);
     }
 }

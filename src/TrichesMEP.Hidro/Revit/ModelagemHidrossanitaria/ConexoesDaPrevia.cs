@@ -89,9 +89,26 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         internal IReadOnlyList<ConexaoVisualDaPrevia> Conexoes { get; }
         internal IReadOnlyList<string> Pendencias { get; }
         internal IReadOnlyList<string> NotasDeCatalogo { get; }
+        internal IReadOnlyList<string> DestinosConferidos { get; }
+        internal IReadOnlyList<string> ImpedimentosDosDestinos { get; }
+        internal IReadOnlyList<string> InterferenciasEstruturais { get; }
+        internal IReadOnlyList<string> PendenciasEstruturais { get; }
+        internal bool EstruturaConferida { get; }
+        internal double? FolgaMinimaComprovadaMm { get; }
         internal MontagemVisualDaPrevia(IReadOnlyList<EixoTuboDaPrevia> tubos, IReadOnlyList<ConexaoVisualDaPrevia> conexoes,
-            IEnumerable<string> pendencias, IEnumerable<string> notas)
-        { Tubos = tubos; Conexoes = conexoes; Pendencias = pendencias.Distinct().ToArray(); NotasDeCatalogo = notas.ToArray(); }
+            IEnumerable<string> pendencias, IEnumerable<string> notas,IEnumerable<string> destinos,IEnumerable<string> impedimentos,VigasDaPrevia vigas)
+        {
+            Tubos = tubos;
+            Conexoes = conexoes;
+            Pendencias = pendencias.Distinct().ToArray();
+            NotasDeCatalogo = notas.ToArray();
+            DestinosConferidos = destinos.ToArray();
+            ImpedimentosDosDestinos = impedimentos.ToArray();
+            InterferenciasEstruturais = vigas.Interferencias.ToArray();
+            PendenciasEstruturais = vigas.Pendencias.ToArray();
+            EstruturaConferida = vigas.Concluida;
+            FolgaMinimaComprovadaMm = vigas.FolgaMm;
+        }
     }
 
     internal static class ConexoesDaPrevia
@@ -108,8 +125,12 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             var tubos = new Pipe[topologia.Segmentos.Count];
             var familias = new Dictionary<int, (TipoTrechoSanitario Rede, int? Origem)>();
             var visuais = new List<ConexaoVisualDaPrevia>();
-            MontagemVisualDaPrevia Resultado() => new MontagemVisualDaPrevia(topologia.Segmentos.Select((s,i) => new EixoTuboDaPrevia(s,tubos[i])).ToArray(),visuais,problemas,notas);
-            if (topologia.Nos.Count == 0) return Resultado();
+            var destinos = new List<string>();
+            var impedimentos = new List<string>();
+            var vigas = new VigasDaPrevia();
+            MontagemVisualDaPrevia Resultado() => new MontagemVisualDaPrevia(topologia.Segmentos.Select((s,i) => new EixoTuboDaPrevia(s,tubos[i])).ToArray(),
+                visuais,problemas,notas,destinos,impedimentos,vigas);
+            if (topologia.Segmentos.Count == 0) return Resultado();
             if (doc.IsReadOnly || doc.IsModifiable)
             {
                 problemas.Add("Conexões sem ensaio. O documento precisa permitir uma transação temporária independente.");
@@ -124,8 +145,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 { problemas.Add("O Revit recusou o início do ensaio de conexões."); return Resultado(); }
                 try
                 {
-                    // A criação das seções usa apenas XYZ e tipos reais. Os conectores de louças e
-                    // tubos existentes nunca são passados às operações da montagem temporária.
+                    // A ligação ao destino explícito só ocorre depois de montar os ramais, dentro deste grupo reversível.
                     for (int i = 0; i < tubos.Length; i++)
                     {
                         var trecho = topologia.Segmentos[i].Trecho;
@@ -196,6 +216,39 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                         var origens = no.Portas.Select(p => topologia.Segmentos[p.IndiceSegmento].Trecho.PecaId).Distinct().ToArray();
                         foreach (int id in ids) familias[id] = (rede, origens.Length == 1 ? origens[0] : null);
                     }
+                    foreach (var d in opcao.Rede.DestinosAtendidos)
+                    {
+                        string local = $"{d.Rede} · destino {d.ElementoId}, boca {d.ConectorId}";
+                        var ponto = d.PontoMm.EmPes();
+                        var finais = Enumerable.Range(0,tubos.Length).Where(i => topologia.Segmentos[i].Trecho.Tipo == d.Rede &&
+                            topologia.Segmentos[i].Trecho.FimMm.EmPes().DistanceTo(ponto) < 0.5/304.8).ToArray();
+                        if (finais.Length != 1 || tubos[finais[0]] == null)
+                        { impedimentos.Add(local + ": falta o tubo para ensaiar a chegada."); continue; }
+                        int fim = finais[0];
+                        FamilyInstance luva = null;
+                        double aparoMm = 0;
+                        string erro = Transacao(doc,"Ensaiar chegada ao destino",() =>
+                        {
+                            luva = DestinosDeDescarga.Ligar(doc,tubos[fim],d,out aparoMm);
+                            ConferirDeclividade(tubos[fim],topologia.Segmentos[fim]);
+                        });
+                        if (erro != null)
+                        {
+                            var grupoDestino = doc.GetElement(new ElementId(d.ElementoId))?.GroupId;
+                            if (grupoDestino != null && grupoDestino != ElementId.InvalidElementId &&
+                                (erro.IndexOf("grupo",StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                 erro.IndexOf("group",StringComparison.OrdinalIgnoreCase) >= 0))
+                                erro = $"O Revit impediu a ligação no grupo {grupoDestino.IntegerValue}. {erro}";
+                            impedimentos.Add(local + ": " + erro);
+                        }
+                        else
+                        {
+                            if (luva != null) familias[luva.Id.IntegerValue] = (d.Rede,topologia.Segmentos[fim].Trecho.PecaId);
+                            destinos.Add(aparoMm > 0 ? $"{local} · aparo no tubo receptor para a luva: {aparoMm:0.#} mm" : local);
+                        }
+                    }
+                    var elementos = tubos.Where(t => t != null).Cast<Element>().Concat(familias.Keys.Select(i => doc.GetElement(new ElementId(i))));
+                    vigas.Conferir(doc,elementos,opcao.Pecas.Select(p => p.Id),vista,problemas.Count == 0 && impedimentos.Count == 0);
                     if (familias.Count > 0)
                     {
                         var geometrias = GeometriaVisualFamilia.Capturar(doc,vista,familias.Keys);

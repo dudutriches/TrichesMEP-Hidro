@@ -79,9 +79,10 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 
         // Com bocas fixas, a direção da primeira e da última reta é dada pelas famílias. Os
         // comprimentos intermediários são resolvidos em planta, mantendo cada mudança em 45°.
-        private static List<Ponto> CaminhoDe45(Ponto inicio, Ponto fim, Ponto? saida, Ponto? entrada, int dn)
+        internal static List<Ponto> CaminhoDe45(Ponto inicio, Ponto fim, Ponto? saida, Ponto? entrada, int dn,
+            double reservaMm=0, int ladoDoDesvio=0,bool resguardarFace=true)
         {
-            double dx = fim.X - inicio.X, dy = fim.Y - inicio.Y, minimo = 2 * dn;
+            double dx = fim.X - inicio.X, dy = fim.Y - inicio.Y, minimo = Math.Max(2*dn,reservaMm);
             if (Math.Sqrt(dx*dx + dy*dy) < minimo) return null;
             if (!saida.HasValue && !entrada.HasValue) return new List<Ponto> { inicio, fim };
             double baseAngular = saida.HasValue ? Math.Atan2(saida.Value.Y, saida.Value.X) :
@@ -106,6 +107,11 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 void Avaliar()
                 {
                     if (chegada.HasValue && direcoes[n-1] != chegada.Value) return;
+                    if (ladoDoDesvio!=0)
+                    {
+                        int lateral=direcoes.FirstOrDefault(k=>k!=0 && k!=4);
+                        if(lateral!=0 && (lateral<4 ? 1 : -1)!=ladoDoDesvio) return;
+                    }
                     var vetores = direcoes.Select(i=>eixos[i]).ToArray();
                     double x = dx - minimo*vetores.Sum(v=>v.X), y = dy - minimo*vetores.Sum(v=>v.Y);
                     for (int i=0; i<n; i++)
@@ -124,7 +130,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                             m=(x*v.Y-y*v.X)/det; l=(u.X*y-u.Y*x)/det;
                         }
                         double comprimento=n*minimo+m+l;
-                        if (m < -1e-6 || l < -1e-6 || comprimento >= menorComprimento) continue;
+                        if (m < -1e-6 || l < -1e-6 || comprimento >= menorComprimento-(ladoDoDesvio==0 ? 0 : Medida.Epsilon)) continue;
                         var pontos = new List<Ponto> { inicio };
                         for (int k=0;k<n-1;k++)
                         {
@@ -132,7 +138,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                             var anterior=pontos[pontos.Count-1];
                             pontos.Add(new Ponto(anterior.X+d*vetores[k].X,anterior.Y+d*vetores[k].Y,0));
                         }
-                        if (entrada.HasValue && pontos.Any(p=>Projecao(fim,p,entrada.Value) < -Medida.Epsilon)) continue;
+                        if (resguardarFace && entrada.HasValue && pontos.Any(p=>Projecao(fim,p,entrada.Value) < -Medida.Epsilon)) continue;
                         pontos.Add(fim);
                         melhor=pontos; menorComprimento=comprimento;
                     }

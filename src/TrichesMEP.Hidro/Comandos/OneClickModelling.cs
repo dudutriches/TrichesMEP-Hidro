@@ -43,25 +43,30 @@ namespace TrichesMEP.Hidro.Comandos
                 throw new ArgumentException("Abra um projeto para selecionar as peças.");
             SessaoImplantacao.Atual?.Dispose();
 
-            var ids = ui.Selection.GetElementIds();
-            if (ids.Count < 2)
+            var selecaoAnterior = ui.Selection.GetElementIds().ToList();
+            var ids = selecaoAnterior;
+            var filtro = new Filtro();
+            if (ids.Select(ui.Document.GetElement).Count(e => !DestinosDeDescarga.AceitaElemento(e)) < 2)
             {
-                var iniciais = ids.Select(ui.Document.GetElement).Where(ColetorPecasSanitarias.AceitaCategoria)
+                var iniciais = ids.Select(ui.Document.GetElement).Where(filtro.AllowElement)
                     .Select(e => new Reference(e)).ToList();
-                ids = ui.Selection.PickObjects(ObjectType.Element, new Filtro(),
-                    "Selecione duas ou mais peças hidrossanitárias e clique em Concluir.", iniciais)
+                ids = ui.Selection.PickObjects(ObjectType.Element, filtro,
+                    "Selecione duas ou mais peças e, se desejar, um tubo ou conexão de destino por rede. Clique em Concluir.", iniciais)
                     .Select(r => r.ElementId).ToList();
             }
-            var selecao = ColetorPecasSanitarias.LerSelecaoComBocas(ui.Document, ids,
+            var destinos = ids.Select(ui.Document.GetElement).Where(DestinosDeDescarga.AceitaElemento).ToList();
+            var selecao = ColetorPecasSanitarias.LerSelecaoComBocas(ui.Document, ids.Except(destinos.Select(e => e.Id)),
                 (nome, opcoes) => JanelaUsoPeca.Escolher(app.MainWindowHandle, nome, opcoes),
                 (nome, bocas) => JanelaUsoPeca.EscolherBoca(app.MainWindowHandle, nome, bocas));
-            SessaoImplantacao.Iniciar(app, DestinosVentilacao.NoModelo(ui.Document, selecao.Descargas, selecao.Contexto));
+            selecao.Contexto.Destinos = DestinosDeDescarga.Ler(ui.Document, destinos, selecao.Descargas,
+                (nome, bocas) => JanelaUsoPeca.EscolherDestino(app.MainWindowHandle, nome, bocas));
+            SessaoImplantacao.Iniciar(app, DestinosVentilacao.NoModelo(ui.Document, selecao.Descargas, selecao.Contexto), selecaoAnterior);
             return Result.Succeeded;
         }
 
         private sealed class Filtro : ISelectionFilter
         {
-            public bool AllowElement(Element e) => ColetorPecasSanitarias.AceitaCategoria(e);
+            public bool AllowElement(Element e) => DestinosDeDescarga.AceitaElemento(e) || ColetorPecasSanitarias.AceitaCategoria(e);
             public bool AllowReference(Reference reference, XYZ position) => false;
         }
     }

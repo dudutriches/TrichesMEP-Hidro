@@ -50,7 +50,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 
         // Localiza a junção sobre a semirreta da boca, em vez de obrigar a caixa a dar a
         // volta até uma linha paralela ao projeto. A outra fonte fornece o tronco por gravidade.
-        private static IEnumerable<List<TrechoSanitario>> RotasDaCaixa(PecaSanitaria[] grupo,Dictionary<PecaSanitaria,double> cargas,int lado)
+        private static IEnumerable<List<TrechoSanitario>> RotasDaCaixa(PecaSanitaria[] grupo,Dictionary<PecaSanitaria,double> cargas,int lado,
+            DestinoSanitario destino)
         {
             if (grupo.Length!=2) yield break;
             var caixa=grupo.FirstOrDefault(p=>p.Tipo==TipoPecaSanitaria.CaixaSifonada && p.DirecaoSaida.HasValue &&
@@ -71,6 +72,10 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             double Cross(Ponto p,Ponto q) => p.X*q.Y-p.Y*q.X;
             Ponto Av(Ponto p,Ponto u,double l,double q) => Avancar(p,u.X,u.Y,l,q);
             var eixo=Rumo(rumo);
+            if (destino!=null)
+                foreach (var direta in CaixaAoDestino(principal,caixa,cargas[principal],cargas[caixa],
+                    db,dc,qb,qc,lado,destino))
+                    yield return direta;
             foreach (int desvio in new[]{0,1,-1})
             {
                 var d=Rumo(rumo+desvio*Math.PI/4);
@@ -80,6 +85,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 var baseCaixa=Av(c,eixo,prefixo,qc);
                 var delta=new Ponto(baseCaixa.X-b.X,baseCaixa.Y-b.Y,0);
                 foreach (int dobra in new[]{0,1,-1})
+                foreach (bool alinharAoDestino in destino!=null && dobra!=0 ? new[]{false,true} : new[]{false})
                 {
                     var q=Rumo(rumo+(desvio+lado+dobra)*Math.PI/4);
                     double tMin=desvio==0?3*dc+2*db:2*db+dc;
@@ -106,7 +112,14 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                             return tMin<=tMax+1e-6;
                         }
                         if (!Limitar(a1,x1,5.5*db) || !Limitar(a2,x2,3*db)) continue;
-                        t=tMin; l1=a1+x1*t; l2=a2+x2*t;
+                        t=tMin;
+                        if (alinharAoDestino)
+                        {
+                            var ateBoca=new Ponto(destino.PontoMm.X-baseCaixa.X,destino.PontoMm.Y-baseCaixa.Y,0);
+                            t=Cross(ateBoca,u)/Cross(d,u);
+                            if(t < tMin-0.01 || t > tMax+0.01) continue;
+                        }
+                        l1=a1+x1*t; l2=a2+x2*t;
                     }
                     var j=Av(baseCaixa,d,t,qc);
                     double zInicio=j.Z+(l1+l2)*qb/100;
@@ -139,6 +152,175 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                         var rede=new List<TrechoSanitario>(trechos);
                         Ventilar(tomadaB,-vb*q.Y,vb*q.X,cb<=17?50:75,cb,principal.Id,rede);
                         Ventilar(tomadaC,-vc*eixo.Y,vc*eixo.X,cc<=12?40:cc<=18?50:75,cc,caixa.Id,rede);
+                        yield return rede;
+                    }
+                }
+            }
+        }
+
+        // A boca a jusante de uma junção existente pode estar a apenas uma bolsa do centro
+        // dos eixos. Resolve primeiro essa junção em planta e aproxima a bacia por montante.
+        private static IEnumerable<List<TrechoSanitario>> CaixaAoDestino(PecaSanitaria bacia, PecaSanitaria caixa,
+            double cargaBacia,double cargaCaixa,int db,int dc,double qb,double qc,int lado,DestinoSanitario destino,
+            Ponto? eixoDeAproximacao=null)
+        {
+            var dir=caixa.DirecaoSaida.Value;
+            var n=eixoDeAproximacao ?? destino.DirecaoExterna;
+            if(n.Z>0.999999)
+            {
+                // Uma boca vertical aceita a queda vinda de qualquer azimute. O último
+                // cotovelo fica acima da boca e o ramal comum ainda precisa alcançá-lo.
+                for(int k=0;k<8;k++)
+                {
+                    double a=Math.Atan2(dir.Y,dir.X)+k*Math.PI/4;
+                    var eixo=new Ponto(Math.Cos(a),Math.Sin(a),0);
+                    foreach(var rede in CaixaAoDestino(bacia,caixa,cargaBacia,cargaCaixa,db,dc,qb,qc,lado,destino,eixo))
+                        yield return rede;
+                }
+                yield break;
+            }
+            if(Math.Abs(n.Z)>0.1) yield break;
+            double hc=Math.Sqrt(dir.X*dir.X+dir.Y*dir.Y), hn=Math.Sqrt(n.X*n.X+n.Y*n.Y);
+            var c=new Ponto(dir.X/hc,dir.Y/hc,0);
+            var u=new Ponto(-n.X/hn,-n.Y/hn,0);
+            var xy=new Ponto(destino.PontoMm.X-caixa.SaidaMm.X,destino.PontoMm.Y-caixa.SaidaMm.Y,0);
+            double quedaFinal=Math.Max(qb/100,n.Z/hn);
+            double Cross(Ponto a,Ponto b) => a.X*b.Y-a.Y*b.X;
+            Ponto Centro(double s) => Avancar(destino.PontoMm,-u.X,-u.Y,s,0);
+            foreach(int dobra in new[]{0,1,-1})
+            {
+                double angulo=Math.Atan2(c.Y,c.X)+dobra*Math.PI/4;
+                var v=new Ponto(Math.Cos(angulo),Math.Sin(angulo),0);
+                double det=Cross(v,u),giro=Math.Atan2(det,v.X*u.X+v.Y*u.Y);
+                if(Math.Abs(giro-lado*Math.PI/4)>Math.PI/360) continue;
+                if(dobra==0)
+                {
+                    double l=Cross(xy,u)/det, fim=Cross(c,xy)/det;
+                    if (l>=4*dc && fim>Medida.Epsilon)
+                        foreach(var rede in Montar(new[]{caixa.SaidaMm,Centro(fim)},fim)) yield return rede;
+                    continue;
+                }
+                // Com um joelho, a estação da junção no coletor fica livre. Ensaiar também
+                // a estação que satisfaz exatamente a cota para os declives de referência.
+                double detBraco=Cross(c,v);
+                double a0=Cross(xy,v)/detBraco, b0=Cross(c,xy)/detBraco;
+                double da=-Cross(u,v)/detBraco, dbeta=-Cross(c,u)/detBraco;
+                double derivada=quedaFinal+qc/100*(da+dbeta);
+                var estacoes=new List<double>{db/2d,db,2*db,4*db};
+                if(Math.Abs(derivada)>1e-8)
+                    estacoes.Add((caixa.SaidaMm.Z-destino.PontoMm.Z-qc/100*(a0+b0))/derivada);
+                foreach(double fim in estacoes.Distinct())
+                {
+                    double inicial=a0+da*fim, final=b0+dbeta*fim;
+                    if(fim<=Medida.Epsilon || inicial<4*dc || final<2*dc) continue;
+                    var curva=Avancar(caixa.SaidaMm,c.X,c.Y,inicial,0);
+                    foreach(var rede in Montar(new[]{caixa.SaidaMm,curva,Centro(fim)},fim)) yield return rede;
+                }
+            }
+
+            // Quando a direção inicial não chega à derivação por um único joelho, usa as mesmas
+            // curvas de 45° das entradas de caixa, terminando no eixo correto da perna da junção.
+            double anguloDoRamo=Math.Atan2(u.Y,u.X)-lado*Math.PI/4;
+            var eixoDaPorta=new Ponto(-Math.Cos(anguloDoRamo),-Math.Sin(anguloDoRamo),0);
+            double estacaoBacia=(destino.PontoMm.X-bacia.SaidaMm.X)*u.X+(destino.PontoMm.Y-bacia.SaidaMm.Y)*u.Y;
+            foreach(double fim in new[]{db/2d,db,2d*db,4d*db,estacaoBacia-3*db}.Where(s=>s>Medida.Epsilon).Distinct())
+            foreach(double reserva in new[]{2d*dc,3d*dc})
+            {
+                var braco=LigacaoCaixaSanitaria.CaminhoDe45(caixa.SaidaMm,Centro(fim),c,eixoDaPorta,dc,reserva);
+                if(braco!=null && braco.Count>=4)
+                    foreach(var rede in Montar(braco,fim)) yield return rede;
+            }
+
+            IEnumerable<List<TrechoSanitario>> Montar(IReadOnlyList<Ponto> bracoCaixa,double fim)
+            {
+                foreach(bool quedaNoBraco in new[]{false,true})
+                    foreach(var rede in Tracar(bracoCaixa,fim,quedaNoBraco)) yield return rede;
+            }
+
+            IEnumerable<List<TrechoSanitario>> Tracar(IReadOnlyList<Ponto> bracoCaixa,double fim,bool quedaNoBraco)
+            {
+                double l=Enumerable.Range(1,bracoCaixa.Count-1).Sum(i=>RotaRamal.Horizontal(bracoCaixa[i-1],bracoCaixa[i]));
+                double cotaJuncao=destino.PontoMm.Z+fim*quedaFinal+(eixoDeAproximacao.HasValue ? 2*destino.DnMm : 0);
+                double pretendida=(caixa.SaidaMm.Z-cotaJuncao)/l, declive=qc;
+                if(pretendida>=qc/100 && Math.Atan(pretendida)-Math.Atan(qc/100)<=Math.PI/144)
+                    declive=100*pretendida;
+                double primeiroCaixa=RotaRamal.Horizontal(bracoCaixa[0],bracoCaixa[1]);
+                double ateTomadaCaixa=Math.Min(3*dc,primeiroCaixa/2);
+                double excesso=caixa.SaidaMm.Z-l*declive/100-cotaJuncao;
+                int trechoDeQueda=0;
+                if(quedaNoBraco && excesso>=2*dc)
+                    trechoDeQueda=Enumerable.Range(1,bracoCaixa.Count-1).FirstOrDefault(i=>
+                        RotaRamal.Horizontal(bracoCaixa[i-1],bracoCaixa[i]) >= 4*dc+(i==1 ? ateTomadaCaixa : 0));
+                if(quedaNoBraco && trechoDeQueda==0) yield break;
+                var centro=bracoCaixa.Last();
+                var j=new Ponto(centro.X,centro.Y,trechoDeQueda>0 ? cotaJuncao : caixa.SaidaMm.Z-l*declive/100);
+                double dx=j.X-bacia.SaidaMm.X, dy=j.Y-bacia.SaidaMm.Y;
+                double longitudinal=dx*u.X+dy*u.Y, transversal=Math.Abs(dx*u.Y-dy*u.X);
+                bool alinhada=longitudinal>=2*db && transversal<=2 &&
+                    Math.Atan2(transversal,longitudinal)<=Math.PI/720;
+                foreach(int desvioBacia in alinhada ? new[]{0} : new[]{1,-1})
+                {
+                    var planta=alinhada ? new List<Ponto>{bacia.SaidaMm,j} :
+                        LigacaoCaixaSanitaria.CaminhoDe45(bacia.SaidaMm,j,null,n,db,0,desvioBacia);
+                    if(planta==null) continue;
+                    double comprimento=Enumerable.Range(1,planta.Count-1).Sum(i=>RotaRamal.Horizontal(planta[i-1],planta[i]));
+                    double z=j.Z+comprimento*qb/100;
+                    var inicio=new Ponto(bacia.SaidaMm.X,bacia.SaidaMm.Y,z);
+                    double primeiro=RotaRamal.Horizontal(inicio,planta[1]);
+                    bool bracoReto=planta.Count==2;
+                    double ateVent=Math.Min(3*db,bracoReto && primeiro<3*db ? db : primeiro/2);
+                    double descida=bacia.SaidaMm.Z-z;
+                    if(descida<2*db || descida+ateVent*Math.Sqrt(1+qb*qb/10000)>DistanciaVentilada[Array.IndexOf(Diametros,db)])
+                        continue;
+                    double ux=(planta[1].X-inicio.X)/primeiro, uy=(planta[1].Y-inicio.Y)/primeiro;
+                    var tomadaB=Avancar(inicio,ux,uy,ateVent,qb);
+                    var tomadaC=Avancar(caixa.SaidaMm,c.X,c.Y,ateTomadaCaixa,declive);
+                    var trechos=new List<TrechoSanitario>();
+                    void Tubo(Ponto a,Ponto b,int dn,double carga,int? id) =>
+                        trechos.Add(new TrechoSanitario(a,b,dn,carga,TipoTrechoSanitario.Esgoto,id));
+                    Tubo(bacia.SaidaMm,inicio,db,cargaBacia,bacia.Id);
+                    Tubo(inicio,tomadaB,db,cargaBacia,bacia.Id);
+                    var anterior=tomadaB;
+                    for (int i=1;i<planta.Count;i++)
+                    {
+                        z-=RotaRamal.Horizontal(planta[i-1],planta[i])*qb/100;
+                        var proximo=i==planta.Count-1 ? j : new Ponto(planta[i].X,planta[i].Y,z);
+                        Tubo(anterior,proximo,db,cargaBacia,!bracoReto && i==1 ? (int?)bacia.Id : null);
+                        anterior=proximo;
+                    }
+                    Tubo(caixa.SaidaMm,tomadaC,dc,cargaCaixa,caixa.Id);
+                    anterior=tomadaC;
+                    z=caixa.SaidaMm.Z;
+                    for(int i=1;i<bracoCaixa.Count;i++)
+                    {
+                        // Prumada baixa e pouco tubo após a junção: reservar a queda no ramal
+                        // já ventilado e preservar as direções das bocas da caixa e do coletor.
+                        if(i==trechoDeQueda)
+                        {
+                            var baseReta=bracoCaixa[i];
+                            double ateFim=RotaRamal.Horizontal(anterior,baseReta);
+                            double uxReta=(baseReta.X-anterior.X)/ateFim, uyReta=(baseReta.Y-anterior.Y)/ateFim;
+                            double diagonal=excesso/(1-declive/100);
+                            if(ateFim < diagonal+4*dc) diagonal=0;
+                            var alto=Avancar(anterior,uxReta,uyReta,(ateFim-diagonal)/2,declive);
+                            var baixo=diagonal>0 ? Avancar(alto,uxReta,uyReta,diagonal,100) :
+                                new Ponto(alto.X,alto.Y,alto.Z-excesso);
+                            Tubo(anterior,alto,dc,cargaCaixa,caixa.Id);
+                            Tubo(alto,baixo,dc,cargaCaixa,caixa.Id);
+                            anterior=baixo;
+                            z-=excesso;
+                        }
+                        z-=RotaRamal.Horizontal(bracoCaixa[i-1],bracoCaixa[i])*declive/100;
+                        var ponto=i==bracoCaixa.Count-1 ? j : new Ponto(bracoCaixa[i].X,bracoCaixa[i].Y,z);
+                        Tubo(anterior,ponto,dc,cargaCaixa,caixa.Id);
+                        anterior=ponto;
+                    }
+                    Tubo(j,Avancar(j,u.X,u.Y,fim,qb),db,cargaBacia+cargaCaixa,null);
+                    foreach(int vb in new[]{1,-1}) foreach(int vc in new[]{1,-1})
+                    {
+                        var rede=new List<TrechoSanitario>(trechos);
+                        Ventilar(tomadaB,-vb*uy,vb*ux,cargaBacia<=17?50:75,cargaBacia,bacia.Id,rede);
+                        Ventilar(tomadaC,-vc*c.Y,vc*c.X,cargaCaixa<=12?40:cargaCaixa<=18?50:75,cargaCaixa,caixa.Id,rede);
                         yield return rede;
                     }
                 }

@@ -31,7 +31,7 @@ namespace TrichesMEP.Hidro.Janelas
         internal static void MostrarImplantacao(UIApplication app, ImplantacaoSanitaria proposta, MontagemVisualDaPrevia montagem)
         {
             var janela = Montar(proposta.Pecas, new[] { proposta.Rede },
-                proposta.Pendencias.Concat(montagem.Pendencias).Distinct().ToArray(), montagem);
+                proposta.Pendencias.Concat(SessaoImplantacao.PendenciasDaMontagem(montagem)).Distinct().ToArray(), montagem);
             janela.Title = proposta.Nome + " · One Click Modelling";
             new WindowInteropHelper(janela).Owner = app.MainWindowHandle;
             janela.ShowDialog();
@@ -101,7 +101,7 @@ namespace TrichesMEP.Hidro.Janelas
                     .Select(g => new { g.Key.Familia, g.Key.Tipo, g.Key.Rede, g.Key.Bocas, g.Key.Angulo, Quantidade = g.Count() })
                     .OrderBy(c => c.Familia).ToArray();
                 var painelConexoes = new DockPanel();
-                foreach (var nota in montagem.NotasDeCatalogo)
+                foreach (var nota in montagem.DestinosConferidos.Concat(montagem.NotasDeCatalogo))
                 {
                     var info = Texto(nota);
                     DockPanel.SetDock(info, Dock.Bottom);

@@ -2,9 +2,17 @@
 
 No Revit 2023, abra **TrichesMEP Hidro → Modelagem → One Click Modelling**, selecione duas ou mais peças do mesmo pavimento e clique em **Concluir**. A primeira opção aparece diretamente na vista ativa. Se as peças já estiverem selecionadas ao abrir o comando, a prévia usa essa seleção.
 
+Para estudar a chegada ao coletor, inclua na seleção um tubo ou uma conexão do modelo hospedeiro com uma boca de entrada livre. Para uma prumada, selecione a espera ou a junção na altura de ligação. Você pode escolher um destino por rede de esgoto, gordura e serviço. Se houver mais de uma boca compatível no mesmo elemento, escolha pelo número da boca, DN e coordenadas. A seleção só de aparelhos continua disponível para comparar posições antes de definir o destino.
+
 Com a prévia aberta, pressione **Espaço** para passar à próxima configuração. Observe a posição proposta das peças e por onde os ramais chegam a elas. Em planta, a prévia usa as linhas de representação que o Revit fornece para a família na vista, incluindo sua simbologia quando disponível. Em 3D, a posição proposta é representada com a geometria da instância selecionada. A ferramenta ensaia a montagem com tubos e conexões temporários, guarda o desenho e desfaz o ensaio. **Esc** encerra a comparação e remove os desenhos da vista.
 
 **Detalhes → Conexões** lista as peças que o Revit montou na alternativa atual. Para cada família e tipo, a tabela mostra a rede, os DNs das bocas, o ângulo dos joelhos e das derivações e a quantidade. As notas de catálogo identificam a série de tubos utilizada quando aplicável. As abas **Planta**, **Isométrica** e **Trechos** mostram o esquema e as medidas da proposta. No esquema, as setas indicam o sentido do traçado e os rótulos identificam os aparelhos por tipo e ID do Revit. A tabela de trechos usa milímetros para DN e metros para extensão e cotas no sistema interno do modelo.
+
+A barra atualiza a metragem dos eixos por rede quando você pressiona **Espaço**. A linha da caixa conta os joelhos e os tubos efetivamente montados na saída. Se o catálogo deixar a montagem incompleta, a barra identifica a contagem prevista. O comprimento dos eixos inclui o espaço ocupado pelas conexões. Para cada destino selecionado, a chegada só conta como conferida quando o ensaio temporário do Revit confirma a ligação física à boca escolhida. Sem altura suficiente, o comando indica o destino, a boca e a queda que falta no percurso avaliado.
+
+Ao conectar a uma extremidade de tubo, a prévia monta uma luva. Se o encaixe exigir aparar o tubo receptor, **Detalhes → Conexões** informa o aparo em milímetros. A extremidade oposta permanece na posição original.
+
+O comando verifica os sólidos dos tubos e das conexões de cada alternativa contra as vigas acessíveis no modelo e nos vínculos carregados. Se a primeira configuração colidir com uma viga ou falhar na montagem ao destino, a barra informa o impedimento enquanto o comando procura uma alternativa livre. Você pode percorrer todas com **Espaço**. **Detalhes → Pendências** identifica as interferências e as limitações da verificação. Uma viga pode interferir na bolsa de um joelho mesmo quando o eixo do tubo passa livre. A verificação de vigas cobre a geometria disponível durante o ensaio. Confira lajes, furos, suportes, isolamento e as folgas de execução no projeto.
 
 ## Onde aparecem os joelhos e as conexões
 
@@ -34,7 +42,7 @@ Em baterias com bacias de mesmo diâmetro, a posição e o eixo das saídas orie
 
 Ao estudar a caixa à direita ou à esquerda da bacia, o comando também pode girar o corpo em passos de 45°. Cada giro leva consigo o contorno e todos os conectores. O estudo confere a folga ao redor das peças, as cotas das entradas e os aparelhos encaminhados à caixa. Havendo uma alternativa sem giro na mesma posição e lado, o giro só é aceito se preservar essas ligações e evitar acréscimos de comprimento ou joelhos nos ramais de entrada e na rede completa. Caixas fixas ou com giro bloqueado por entrada ocupada conservam a orientação.
 
-As folgas da estrutura, os desvios em torno de vigas e a posição e cota do coletor real dependem da compatibilização do projeto. Confira a saída a jusante e as pendências de montagem antes de adotar a alternativa.
+Quando uma alternativa acusa interferência com viga, compare as demais posições e confira o elemento indicado. A definição de furos e os desvios necessários dependem da compatibilização do projeto.
 
 Ralos lineares de catálogo podem trazer várias bocas de conexão. Quando a família não define uma única saída sanitária, confirme se o ralo é seco ou sifonado e escolha a boca que será usada na instalação. O comando mostra o DN, o ID, a posição em milímetros e o eixo de cada boca livre no sistema local da família. A indicação **classe indefinida** significa que a instância não declara o sistema daquela boca. Confira sua destinação sanitária no projeto. A prévia registra a decisão nas pendências. Confira o fechamento das demais bocas e o desconector conforme o modelo do fabricante.
 
@@ -47,6 +55,6 @@ Ralos lineares de catálogo podem trazer várias bocas de conexão. Quando a fam
 
 ## Leitura do resultado
 
-Os finais dos ramais de esgoto, gordura e serviço são pontos propostos. A coordenação do projeto define os destinos definitivos, confere as interferências com a edificação e as redes existentes, a disponibilidade das conexões, a capacidade das prumadas e a continuidade da ventilação até a cobertura. Famílias simplificadas podem representar só o ponto de ligação. Confira a altura de transbordamento do aparelho real.
+Nas redes sem destino selecionado, os finais dos ramais de esgoto, gordura e serviço são pontos propostos. Nas redes com destino, confira as chegadas e as eventuais pendências. A coordenação do projeto confere a capacidade das prumadas, as interferências com a edificação e as redes existentes, a disponibilidade das conexões e a continuidade da ventilação até a cobertura. Famílias simplificadas podem representar só o ponto de ligação. Confira a altura de transbordamento do aparelho real.
 
 Quando faltam dados da família, a janela informa as hipóteses de carga e as verificações de corpo, sifão e unidade autônoma que se aplicam. O ramal de esgoto é dimensionado no intervalo DN 40 a DN 100. Uma seleção sem alternativa viável é recusada com o motivo. As premissas para consulta constam na ABNT NBR 8160:1999, especialmente nos itens 4.2, 4.3, 5.1 e 5.2 e nas tabelas 1, 2, 3, 5 e 8.

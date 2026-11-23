@@ -9,6 +9,12 @@ namespace TrichesMEP.Hidro.Tests
     {
         [Theory]
         [InlineData("Sanitary", "Esgoto - Sabão", "Servico")]
+        [InlineData("Sanitary", "Esgoto - Gordura e Sabão", null)]
+        [InlineData("Sanitary", "Grease / Laundry", null)]
+        [InlineData("Sanitary", "3.0_Dreno Climatização", null)]
+        [InlineData("Sanitary", "Dreno Floreira", null)]
+        [InlineData("Sanitary", "Dreno de AC", null)]
+        [InlineData("Sanitary", "Esgoto - Dreno de piso", "Esgoto")]
         [InlineData("Sanitary", "Esgoto - Secundário", "Esgoto")]
         [InlineData("Sanitary", "1.3_Esg. Serviço", "Servico")]
         [InlineData("Sanitary", "Águas Servidas", "Servico")]

@@ -20,6 +20,9 @@ namespace TrichesMEP.Hidro.Janelas
         internal static int EscolherBoca(IntPtr dono, string nome, BocaRaloCatalogo[] opcoes)
             => EscolherOpcao(dono, nome, "Qual boca receberá o ramal de descarga?", opcoes.Select(b => b.Descricao).ToArray());
 
+        internal static int EscolherDestino(IntPtr dono, string nome, string[] bocas)
+            => EscolherOpcao(dono, nome, "Em qual boca o ramal deve chegar?", bocas);
+
         internal static PerfilTuboDaPrevia EscolherPerfil(IntPtr dono, TipoTrechoSanitario rede,
             double diametro, IReadOnlyList<PerfilTuboDaPrevia> perfis)
         {

@@ -31,6 +31,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             internal TipoTrechoSanitario Rede;
         }
         private readonly List<Amostra> _amostras = new List<Amostra>();
+        private readonly Dictionary<TipoTrechoSanitario,ElementId> _sistemasDestino = new Dictionary<TipoTrechoSanitario,ElementId>();
         private readonly Dictionary<int,HashSet<int>> _ligados = new Dictionary<int,HashSet<int>>();
         private readonly Dictionary<(int,double),bool> _diametros = new Dictionary<(int,double),bool>();
         private readonly Document _doc;
@@ -53,6 +54,12 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             _tipos=new FilteredElementCollector(doc).OfClass(typeof(PipeType)).Cast<PipeType>().ToArray();
             _sistemas=new FilteredElementCollector(doc).OfClass(typeof(PipingSystemType)).Cast<PipingSystemType>()
                 .Where(s => RedeDoSistema(s.SystemClassification, s.Name).HasValue).ToArray();
+            foreach (var d in opcao.Rede.DestinosAtendidos)
+            {
+                var c = DestinosDeDescarga.Portas(doc.GetElement(new ElementId(d.ElementoId)))?.Lookup(d.ConectorId);
+                var s = c == null ? null : DestinosDeDescarga.Sistema(c);
+                if (s != null) _sistemasDestino[d.Rede] = s.Id;
+            }
             var familias = opcao.Pecas.Select(p => doc.GetElement(new ElementId(p.Id)) as FamilyInstance).Where(f => f != null).ToArray();
             var niveis = familias.Select(f => doc.GetElement(f.LevelId) as Level).Where(l => l != null)
                 .GroupBy(l => l.Id.IntegerValue).Select(g => g.First()).ToList();
@@ -90,6 +97,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             // peça já o utiliza. A ausência de outro exemplo não define o sistema de uma pia.
             if (trecho.Tipo == TipoTrechoSanitario.Gordura || trecho.Tipo == TipoTrechoSanitario.Servico)
                 candidatos = candidatos.Concat(_amostras.Where(a => a.Rede == TipoTrechoSanitario.Esgoto && ligados?.Contains(a.Tubo.Id.IntegerValue) == true));
+            if (_sistemasDestino.TryGetValue(trecho.Tipo,out var fixo))
+                candidatos = candidatos.Where(a => a.Sistema == fixo);
             IEnumerable<Amostra> Ordenar(IEnumerable<Amostra> amostras) => amostras.OrderByDescending(c => ligados?.Contains(c.Tubo.Id.IntegerValue) == true)
                 .ThenByDescending(c => Math.Abs(c.Dn-trecho.DnMm) < 0.5)
                 .ThenByDescending(c => c.Tubo.ReferenceLevel?.Id == Nivel?.Id)
@@ -143,11 +152,16 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             if (ColetorPecasSanitarias.NomeDeSistemaPluvial(nome) || Incompativel(nome)) return null;
             string n = ColetorPecasSanitarias.TextoComparavel(nome);
             if (n.Contains("piscina") || n.Contains("pool")) return null;
+            if ((n.Contains("dreno") || n.Contains("drain")) &&
+                (n.Contains("climat") || n.Contains("condens") || n.Contains("floreira") || n.Contains("planter") ||
+                 n.Contains("ar condicionado") || (" " + n.Trim() + " ").Contains(" ac "))) return null;
             if (classe == MEPSystemClassification.Vent) return TipoTrechoSanitario.Ventilacao;
             if (n.Contains("vent")) return null;
-            if (n.Contains("gord") || n.Contains("grease")) return TipoTrechoSanitario.Gordura;
-            if (n.Contains("servi") || n.Contains("espum") || n.Contains("sabao") || n.Contains("laundry"))
-                return TipoTrechoSanitario.Servico;
+            bool gordura = n.Contains("gord") || n.Contains("grease");
+            bool servico = n.Contains("servi") || n.Contains("espum") || n.Contains("sabao") || n.Contains("laundry");
+            if (gordura && servico) return null;
+            if (gordura) return TipoTrechoSanitario.Gordura;
+            if (servico) return TipoTrechoSanitario.Servico;
             return TipoTrechoSanitario.Esgoto;
         }
         private static bool Incompativel(string nome)
@@ -163,6 +177,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         {
             var classe=t.Tipo == TipoTrechoSanitario.Ventilacao ? MEPSystemClassification.Vent : MEPSystemClassification.Sanitary;
             var disponiveis = _sistemas.Where(s => s.SystemClassification == classe)
+                .Where(s => !_sistemasDestino.TryGetValue(t.Tipo,out var fixo) || s.Id == fixo)
                 .Select(s => new { Sistema=s, Rede=RedeDoSistema(classe, s.Name) }).ToArray();
             var dedicados = disponiveis.Where(s => s.Rede == t.Tipo).ToArray();
             var sistemas = dedicados.Length > 0 ? dedicados : disponiveis.Where(s => s.Rede == TipoTrechoSanitario.Esgoto).ToArray();

@@ -109,7 +109,13 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 }
                 catch (ArgumentException e) { if (giro==0) avisos.Add(nome + " — " + e.Message); }
             }
-            if (result.Count == 0) throw new ArgumentException(string.Join(Environment.NewLine, avisos.Distinct()));
+            if (result.Count == 0)
+            {
+                var mensagens=avisos.Distinct();
+                if (contexto.Destinos?.Count>0)
+                    mensagens=mensagens.OrderByDescending(a=>a.Contains("Nenhuma das rotas avaliadas"));
+                throw new ArgumentException(string.Join(Environment.NewLine,mensagens));
+            }
             var comuns = avisos.Distinct().ToArray();
             // Escolher apenas um giro por combinação de posição e lado do ramal. Cada pose
             // revalida contornos e as bocas de entrada da caixa antes de entrar na comparação.
@@ -153,7 +159,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     RotaRamal.Horizontal(p.CentroPropostoMm, m.Value.CentroPropostoMm) < 1 && Math.Abs(p.RotacaoGraus - m.Value.RotacaoGraus) < 0.1))) return;
                 var projetadas = pecas.Select(p => propostas.TryGetValue(p.Id, out var posicao) ? posicao.Transformar(p) : p).ToArray();
                 IReadOnlyList<AlternativaSanitaria> redes;
-                try { redes = PlanejadorSanitario.Gerar(projetadas); }
+                try { redes = PlanejadorSanitario.Gerar(projetadas, contexto.Destinos); }
                 catch (ArgumentException e) { avisos.Add(nome + " — " + e.Message); return; }
                 cenarios.Add(mudancas);
                 var criterios = new List<string>();

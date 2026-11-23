@@ -64,5 +64,6 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         public string Nome { get; }
         public IReadOnlyList<TrechoSanitario> Trechos { get; }
         public IReadOnlyList<string> Pendencias { get; }
+        public IReadOnlyList<DestinoSanitario> DestinosAtendidos { get; internal set; } = Array.Empty<DestinoSanitario>();
     }
 }

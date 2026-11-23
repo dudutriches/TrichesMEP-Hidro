@@ -13,6 +13,10 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         private static readonly int[] DistanciaVentilada = { 1000, 1200, 1800, 2400 }; // Tabela 1, mm.
 
         public static IReadOnlyList<AlternativaSanitaria> Gerar(IReadOnlyList<PecaSanitaria> pecas)
+            => Gerar(pecas, null);
+
+        public static IReadOnlyList<AlternativaSanitaria> Gerar(IReadOnlyList<PecaSanitaria> pecas,
+            IReadOnlyList<DestinoSanitario> destinos)
         {
             if (pecas == null || pecas.Count < 2) throw new ArgumentException("Selecione ao menos duas peças sanitárias.");
             if (pecas.Any(p => p == null) || pecas.Select(p => p.Id).Distinct().Count() != pecas.Count)
@@ -100,21 +104,37 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 
             var alternativas = new List<AlternativaSanitaria>();
             var recusas = new List<string>();
+            var deficits = new Dictionary<string,double>();
             var grupos = saidas.GroupBy(Rede).ToArray();
+            var alvos = DestinoSanitario.Validar(destinos, grupos.Select(g => g.Key));
+            if (alvos.Count > 0)
+            {
+                pendencias.RemoveAt(0);
+                foreach (var rede in grupos.Where(g => alvos.All(d => d.Rede != g.Key)))
+                    pendencias.Add($"O destino de {rede.Key} ainda é proposto.");
+            }
             var sanitarios = grupos.FirstOrDefault(g => g.Key == TipoTrechoSanitario.Esgoto);
             var referencias = sanitarios == null ? new[] { 0d } : EixosDaBateria(sanitarios.ToArray());
             foreach (int lado in new[] { 1, -1 })
             {
                 string nome = "Ramal comum pelo lado " + (lado == 1 ? "A" : "B");
+                var recusasDestino = new RecusasDeChegada();
                 try
                 {
+                    if (alvos.Count>0 && grupos.Length>1)
+                    {
+                        var combinada=CombinarRedesComDestino(grupos,saidas,cargas,baseTrechos,alvos,lado);
+                        alternativas.Add(new AlternativaSanitaria(nome,combinada,pendencias) { DestinosAtendidos=alvos });
+                        continue;
+                    }
                     List<TrechoSanitario> melhor = null;
                     (int Desvios,int CurvasCaixa,int CurvasTotais,double Comprimento) custoMelhor=default;
                     void Avaliar(List<TrechoSanitario> candidata)
                     {
                         if (candidata.Any(t=>!Medida.Finito(t.InicioMm) || !Medida.Finito(t.FimMm) ||
                             t.InicioMm.Equals(t.FimMm) || !Medida.Finito(Comprimento(t.InicioMm,t.FimMm)))) return;
-                        if (InterferenciaSanitaria.TemChoque(candidata)) return;
+                        if (alvos.Count == 0 ? InterferenciaSanitaria.TemChoque(candidata) :
+                            !LigarDestino(candidata, alvos[0], recusasDestino)) return;
                         var custo=CustoDeRota(candidata,saidas);
                         if (melhor==null || custo.CompareTo(custoMelhor)<0) { melhor=candidata; custoMelhor=custo; }
                     }
@@ -130,7 +150,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                         Avaliar(trechos);
                     }
                     if (sanitarios!=null)
-                        foreach(var compacta in RotasDaCaixa(sanitarios.ToArray(),cargas,lado))
+                        foreach(var compacta in RotasDaCaixa(sanitarios.ToArray(),cargas,lado,alvos.FirstOrDefault(d=>d.Rede==TipoTrechoSanitario.Esgoto)))
                         {
                             var completa=new List<TrechoSanitario>(baseTrechos);
                             completa.AddRange(compacta);
@@ -138,12 +158,19 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                             catch(ArgumentException e) { ultimaRecusa=e.Message; continue; }
                             Avaliar(completa);
                         }
-                    if (melhor == null) throw new ArgumentException(ultimaRecusa??"As tubulações propostas interferem entre si.");
-                    alternativas.Add(new AlternativaSanitaria(nome, melhor, pendencias));
+                    if (melhor == null) throw new ArgumentException(recusasDestino.Motivo ?? ultimaRecusa ?? "As tubulações propostas interferem entre si.");
+                    alternativas.Add(new AlternativaSanitaria(nome, melhor, pendencias) { DestinosAtendidos = alvos });
                 }
-                catch (ArgumentException e) { recusas.Add(nome + " — " + e.Message); }
+                catch (ArgumentException e)
+                {
+                    string mensagem=nome+" — "+e.Message;
+                    recusas.Add(mensagem);
+                    deficits[mensagem]=recusasDestino.MenorDeficit;
+                }
             }
-            if (alternativas.Count == 0) throw new ArgumentException(string.Join(" ", recusas));
+            if (alternativas.Count == 0) throw new ArgumentException(
+                (alvos.Count>0 ? "Nenhuma das rotas avaliadas chegou a todos os destinos selecionados. " : "")+
+                string.Join(" ",recusas.OrderBy(r=>deficits[r])));
             pendencias.AddRange(recusas);
             return alternativas.AsReadOnly();
         }
@@ -426,7 +453,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             trechos.Add(new TrechoSanitario(cotovelo, espera, dn, uhc, TipoTrechoSanitario.Ventilacao, id));
         }
 
-        private static double Comprimento(Ponto a, Ponto b)
+        internal static double Comprimento(Ponto a, Ponto b)
         {
             double horizontal = RotaRamal.Horizontal(a, b), dz = b.Z - a.Z;
             return Math.Sqrt(horizontal * horizontal + dz * dz);

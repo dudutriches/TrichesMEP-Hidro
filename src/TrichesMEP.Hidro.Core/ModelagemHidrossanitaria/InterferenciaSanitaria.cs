@@ -23,7 +23,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     if (atual.X0-outra.X1>=folga || outra.X0-atual.X1>=folga ||
                         atual.Y0-outra.Y1>=folga || outra.Y0-atual.Y1>=folga ||
                         atual.Z0-outra.Z1>=folga || outra.Z0-atual.Z1>=folga) continue;
-                    if (LigacaoPrevista(a, b)) continue;
+                    if (LigacaoPrevista(a, b) || TomadaNaPassagemAoColetor(a, b, trechos)) continue;
                     if (DistanciaQuadrada(a, b) < folga * folga) return true;
                 }
             }
@@ -33,6 +33,26 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 (Math.Min(t.InicioMm.X,t.FimMm.X),Math.Max(t.InicioMm.X,t.FimMm.X),
                  Math.Min(t.InicioMm.Y,t.FimMm.Y),Math.Max(t.InicioMm.Y,t.FimMm.Y),
                  Math.Min(t.InicioMm.Z,t.FimMm.Z),Math.Max(t.InicioMm.Z,t.FimMm.Z));
+        }
+
+        private static bool TomadaNaPassagemAoColetor(TrechoSanitario a, TrechoSanitario b,
+            IReadOnlyList<TrechoSanitario> trechos)
+        {
+            // A tomada pode ser o próprio limite entre o braço da bacia e o coletor. As três
+            // bocas formam uma única conexão física, mesmo que só o trecho a montante tenha ID da peça.
+            var vent=a.Tipo==TipoTrechoSanitario.Ventilacao ? a : b;
+            var coletor=ReferenceEquals(vent,a) ? b : a;
+            if (vent.Tipo!=TipoTrechoSanitario.Ventilacao || !vent.PecaId.HasValue || coletor.PecaId.HasValue ||
+                coletor.Tipo==TipoTrechoSanitario.Ventilacao || !vent.InicioMm.Equals(coletor.InicioMm) ||
+                vent.FimMm.Z<=vent.InicioMm.Z || coletor.FimMm.Z>=coletor.InicioMm.Z) return false;
+            var eixo=Diferenca(coletor.FimMm,coletor.InicioMm);
+            foreach (var t in trechos)
+                if (t.Tipo==coletor.Tipo && t.PecaId==vent.PecaId && t.FimMm.Equals(coletor.InicioMm))
+                {
+                    var montante=Diferenca(t.FimMm,t.InicioMm);
+                    if (Produto(eixo,montante)>0.9999*Math.Sqrt(Produto(eixo,eixo)*Produto(montante,montante))) return true;
+                }
+            return false;
         }
 
         private static bool LigacaoPrevista(TrechoSanitario a, TrechoSanitario b)

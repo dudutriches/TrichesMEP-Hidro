@@ -18,7 +18,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
     internal sealed class SessaoImplantacao : IDisposable, IExternalEventHandler
     {
         internal static SessaoImplantacao Atual { get; private set; }
-        internal IReadOnlyList<ImplantacaoSanitaria> Opcoes { get; }
+        internal IReadOnlyList<ImplantacaoSanitaria> Opcoes { get; private set; }
         internal int Indice { get; private set; }
         internal ImplantacaoSanitaria Selecionada => Opcoes[Indice];
         internal long RevisaoDesenhada => _previa.RevisaoDesenhada;
@@ -44,12 +44,15 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private UI.Window _barra;
         private TextBlock _titulo;
         private TextBlock _resumoConexoes;
+        private TextBlock _indicadores;
+        private TextBlock _situacao;
         private UI.Controls.Button _detalhes;
         private int _passos;
+        private int _proximaParaVerificar;
         private bool _montando;
         private bool _perfilInterativo;
         private readonly Dictionary<(TipoTrechoSanitario, double), PerfilTuboDaPrevia> _perfis = new Dictionary<(TipoTrechoSanitario, double), PerfilTuboDaPrevia>();
-        private readonly Dictionary<int, MontagemVisualDaPrevia> _montagens = new Dictionary<int, MontagemVisualDaPrevia>();
+        private readonly Dictionary<ImplantacaoSanitaria, MontagemVisualDaPrevia> _montagens = new Dictionary<ImplantacaoSanitaria, MontagemVisualDaPrevia>();
         private bool _fechar, _abrirDetalhes, _emDetalhes, _descartada;
 
         private SessaoImplantacao(UIApplication app, IReadOnlyList<ImplantacaoSanitaria> opcoes)
@@ -57,41 +60,37 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             _app = app; _ui = app.ActiveUIDocument; _doc = _ui.Document;
             _vista = _ui.ActiveGraphicalView.Id; Opcoes = opcoes;
         }
-        internal static void Iniciar(UIApplication app, IReadOnlyList<ImplantacaoSanitaria> opcoes)
-            => Abrir(app, opcoes, null, true);
+        internal static void Iniciar(UIApplication app, IReadOnlyList<ImplantacaoSanitaria> opcoes, List<ElementId> selecaoAnterior)
+            => Abrir(app, opcoes, null, true, selecaoAnterior);
 
         internal static void IniciarComFamilias(UIApplication app, IReadOnlyList<ImplantacaoSanitaria> opcoes,
             IReadOnlyDictionary<int, GeometriaVisualFamilia> familias)
-            => Abrir(app, opcoes, familias, false);
+            => Abrir(app, opcoes, familias, false, app.ActiveUIDocument.Selection.GetElementIds().ToList());
 
         private static void Abrir(UIApplication app, IReadOnlyList<ImplantacaoSanitaria> opcoes,
-            IReadOnlyDictionary<int, GeometriaVisualFamilia> familias, bool perfilInterativo)
+            IReadOnlyDictionary<int, GeometriaVisualFamilia> familias, bool perfilInterativo, List<ElementId> selecaoAnterior)
         {
             Atual?.Dispose();
             if (opcoes == null || opcoes.Count == 0) throw new ArgumentException("Não foi encontrada uma interligação para as peças selecionadas.");
             var s = new SessaoImplantacao(app, opcoes) { _perfilInterativo = perfilInterativo };
             try
             {
+                // O ensaio pode tocar o coletor selecionado e o Revit pode desmarcá-lo no rollback.
+                s._selecaoAnterior = selecaoAnterior;
                 s._previa = new PreviaImplantacao(s._ui, s.Selecionada, familias);
                 s._evento = ExternalEvent.Create(s);
                 s.MontarBarra();
                 var area = SessaoTracadoRamal.AreaDaVista(s._ui, s._vista);
                 var handle = new WindowInteropHelper(s._barra).Handle;
-                if (JanelaNativa.Area(handle, out var barra))
-                    JanelaNativa.MoverSemAtivar(handle, area.Esquerda + 12, Math.Max(area.Topo, area.Base - (barra.Base - barra.Topo) - 12));
                 s._entrada = new EntradaViewportRamal(app.MainWindowHandle, handle, area, (acao, x, y) => s.Pedir(acao), true);
                 Atual = s;
                 app.Idling += s.EmIdle;
                 app.ViewActivated += s.VistaAtivada;
                 app.Application.DocumentChanged += s.ModeloAlterado;
                 app.Application.DocumentClosing += s.Fechando;
-                s.Exibir();
-                var marcadas = s._ui.Selection.GetElementIds().ToList();
-                if (marcadas.Count > 0)
-                {
+                s.Exibir(primeira: true);
+                if (s._ui.Selection.GetElementIds().Count > 0)
                     s._ui.Selection.SetElementIds(Array.Empty<ElementId>());
-                    s._selecaoAnterior = marcadas;
-                }
                 s._entrada.FocarVista(); s._entrada.HabilitarSeDisponivel();
             }
             catch { s.Dispose(); throw; }
@@ -108,6 +107,10 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             painel.Children.Add(_titulo);
             _resumoConexoes = new TextBlock { TextWrapping = TextWrapping.Wrap };
             painel.Children.Add(_resumoConexoes);
+            _indicadores = new TextBlock { TextWrapping = TextWrapping.Wrap };
+            _situacao = new TextBlock { TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.SemiBold };
+            painel.Children.Add(_indicadores);
+            painel.Children.Add(_situacao);
             if (_previa.AvisoDeVisibilidade != null)
                 painel.Children.Add(new TextBlock { Text = _previa.AvisoDeVisibilidade, TextWrapping = TextWrapping.Wrap });
             var acoes = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
@@ -131,16 +134,25 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             AtualizarTexto(); _barra.Show();
         }
 
+        private void PosicionarBarra()
+        {
+            _barra.UpdateLayout();
+            var area = SessaoTracadoRamal.AreaDaVista(_ui, _vista);
+            var handle = new WindowInteropHelper(_barra).Handle;
+            if (JanelaNativa.Area(handle, out var barra))
+                JanelaNativa.MoverSemAtivar(handle, area.Esquerda + 12, Math.Max(area.Topo, area.Base - (barra.Base - barra.Topo) - 12));
+        }
+
         private void AtualizarTexto()
         {
             _titulo.Text = (Indice + 1) + "/" + Opcoes.Count + "   " + Selecionada.Nome;
             var montagem = MontagemDesenhada;
             int avisos = Selecionada.Pendencias.Concat(Selecionada.Rede.Pendencias)
-                .Concat(montagem?.Pendencias ?? Array.Empty<string>()).Distinct().Count();
+                .Concat(montagem == null ? Array.Empty<string>() : PendenciasDaMontagem(montagem)).Distinct().Count();
             if (montagem != null)
             {
                 _resumoConexoes.Text = (ConexoesDesenhadas == 1 ? "1 conexão na vista" : ConexoesDesenhadas + " conexões na vista") +
-                    (montagem.Pendencias.Count == 0 ? "" : " · conferir montagem em Detalhes");
+                    (montagem.Pendencias.Count == 0 ? "" : " · montagem incompleta");
                 var caixas = new HashSet<int>(Selecionada.Pecas.Where(p => p.Tipo == TipoPecaSanitaria.CaixaSifonada).Select(p => p.Id));
                 if (caixas.Count > 0 && montagem.Pendencias.Count == 0)
                 {
@@ -158,20 +170,82 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     }
                 }
             }
+            var redes = Selecionada.Rede.Trechos.Where(t => t.Tipo != TipoTrechoSanitario.Ventilacao)
+                .Select(t => t.Tipo).Distinct().OrderBy(rede => rede).ToArray();
+            var medidas = redes.Select(rede => NomeRede(rede) + $" {Selecionada.ComprimentoDaRedeMm(rede) / 1000:0.00} m");
+            _indicadores.Text = "Eixos · " + string.Join(" · ", medidas);
+            if (montagem != null && montagem.Pendencias.Count > 0 &&
+                Selecionada.Pecas.Any(p => p.Tipo == TipoPecaSanitaria.CaixaSifonada))
+                _indicadores.Text += Environment.NewLine + $"Joelhos previstos na saída das caixas · {Selecionada.JoelhosSaidaCaixas}";
+
+            if (montagem != null)
+            {
+                var destinos = Selecionada.Rede.DestinosAtendidos;
+                var livres = redes.Where(rede => !destinos.Any(d => d.Rede == rede)).Select(NomeRede).ToArray();
+                var estado = new List<string>();
+                if (montagem.InterferenciasEstruturais.Count > 0)
+                    estado.Add("Traçado bloqueado · " + montagem.InterferenciasEstruturais[0]);
+                if (montagem.ImpedimentosDosDestinos.Count > 0)
+                    estado.Add("Chegada pendente · " + montagem.ImpedimentosDosDestinos[0]);
+                if (destinos.Count > 0)
+                    estado.Add($"Chegadas com encaixe conferido · {montagem.DestinosConferidos.Count}/{destinos.Count}");
+                if (livres.Length > 0) estado.Add("Sem destino selecionado · " + string.Join(", ", livres));
+                if (montagem.InterferenciasEstruturais.Count == 0)
+                {
+                    string vigas = montagem.EstruturaConferida ? "Vigas verificadas · sem interseção" : "Vigas · verificação parcial";
+                    if (montagem.EstruturaConferida && montagem.FolgaMinimaComprovadaMm >= 1)
+                        vigas += $" · folga ≥ {Math.Floor(montagem.FolgaMinimaComprovadaMm.Value):0} mm";
+                    estado.Add(vigas);
+                }
+                if (_proximaParaVerificar > 0) estado.Add("Verificando as próximas alternativas…");
+                _situacao.Foreground = montagem.InterferenciasEstruturais.Count > 0 || montagem.ImpedimentosDosDestinos.Count > 0
+                    ? System.Windows.Media.Brushes.DarkRed : System.Windows.SystemColors.ControlTextBrush;
+                _situacao.Text = string.Join(Environment.NewLine, estado);
+            }
             _detalhes.Content = avisos == 0 ? "Detalhes" : "Detalhes · " + avisos + " pend.";
         }
-        private void Exibir()
+
+        internal static IEnumerable<string> PendenciasDaMontagem(MontagemVisualDaPrevia m) =>
+            m.Pendencias.Concat(m.ImpedimentosDosDestinos).Concat(m.InterferenciasEstruturais).Concat(m.PendenciasEstruturais);
+
+        private static string NomeRede(TipoTrechoSanitario tipo) => tipo == TipoTrechoSanitario.Servico ? "Serviço" : tipo.ToString();
+        private MontagemVisualDaPrevia Montar(ImplantacaoSanitaria opcao)
         {
-            if (!_montagens.TryGetValue(Indice, out var montagem))
+            if (!_montagens.TryGetValue(opcao, out var montagem))
             {
                 _montando = true;
-                try { montagem = ConexoesDaPrevia.CapturarComEscolha(_doc, _ui.ActiveGraphicalView, Selecionada, EscolherPerfil); }
+                try { montagem = ConexoesDaPrevia.CapturarComEscolha(_doc, _ui.ActiveGraphicalView, opcao, EscolherPerfil); }
                 finally { _montando = false; }
-                _montagens.Add(Indice, montagem);
+                _montagens.Add(opcao, montagem);
             }
+            return montagem;
+        }
+
+        private static bool Impedida(ImplantacaoSanitaria opcao, MontagemVisualDaPrevia m) =>
+            m.InterferenciasEstruturais.Count > 0 || m.ImpedimentosDosDestinos.Count > 0 || m.Pendencias.Count > 0 ||
+            m.DestinosConferidos.Count < opcao.Rede.DestinosAtendidos.Count;
+
+        private void Exibir(bool primeira = false)
+        {
+            var montagem = Montar(Selecionada);
+            if (primeira && Opcoes.Count > 1 && Impedida(Selecionada, montagem)) _proximaParaVerificar = 1;
             MontagemDesenhada = montagem;
             _previa.Mostrar(Selecionada, montagem);
             AtualizarTexto();
+            PosicionarBarra();
+        }
+
+        private void VerificarProxima()
+        {
+            var opcao = Opcoes[_proximaParaVerificar++];
+            if (_proximaParaVerificar == Opcoes.Count) _proximaParaVerificar = 0;
+            if (!Impedida(opcao, Montar(opcao)))
+            {
+                _proximaParaVerificar = 0;
+                Opcoes = new[] { opcao }.Concat(Opcoes.Where(o => o != opcao)).ToArray();
+                Exibir();
+            }
+            else if (_proximaParaVerificar == 0) { AtualizarTexto(); PosicionarBarra(); }
         }
         private PerfilTuboDaPrevia EscolherPerfil(TipoTrechoSanitario rede, double diametro, IReadOnlyList<PerfilTuboDaPrevia> candidatos)
         {
@@ -191,6 +265,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private void Pedir(AcaoTracadoRamal acao)
         {
             if (_descartada || _emDetalhes) return;
+            bool procurando = _proximaParaVerificar > 0;
+            _proximaParaVerificar = 0;
+            if (procurando && acao == AcaoTracadoRamal.AjustarDestino) AtualizarTexto();
             if (acao == AcaoTracadoRamal.Cancelar) _fechar = true;
             if (acao == AcaoTracadoRamal.Alternar) _passos = (_passos + 1) % Opcoes.Count;
             if (acao == AcaoTracadoRamal.AjustarDestino) _abrirDetalhes = true;
@@ -208,6 +285,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 var area = SessaoTracadoRamal.AreaDaVista(_ui, _vista);
                 if (!_entrada.Area.MesmaArea(area)) _entrada.AtualizarArea(area);
                 _entrada.HabilitarSeDisponivel();
+                if (_proximaParaVerificar > 0) VerificarProxima();
             }
             catch (Exception ex) { Log.Erro("One Click Modelling: a vista deixou de estar disponível.", ex); Dispose(); }
         }
@@ -254,7 +332,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             Limpar(() => _entrada?.Dispose()); Limpar(() => _barra?.Close()); Limpar(() => _previa?.Dispose()); Limpar(() => _evento?.Dispose());
             Limpar(() =>
             {
-                if (_selecaoAnterior != null && MesmaVista() && _ui.Selection.GetElementIds().Count == 0)
+                if (_selecaoAnterior != null && _doc.IsValidObject && _app.ActiveUIDocument?.Document.Equals(_doc) == true &&
+                    _ui.Selection.GetElementIds().Count == 0)
                     _ui.Selection.SetElementIds(_selecaoAnterior.Where(id => _doc.GetElement(id) != null).ToList());
             });
         }

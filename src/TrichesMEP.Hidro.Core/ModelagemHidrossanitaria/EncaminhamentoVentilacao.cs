@@ -28,7 +28,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             if (!Medida.Finito(topoAparelhosMm))
             {
                 pendencias.Add("A cota de pelo menos um aparelho está indisponível. Defina a altura de transbordamento antes de ligar a ventilação à coluna.");
-                return new AlternativaSanitaria(alternativa.Nome, trechos, pendencias);
+                return new AlternativaSanitaria(alternativa.Nome, trechos, pendencias) { DestinosAtendidos = alternativa.DestinosAtendidos };
             }
             var ventilacao = trechos.Where(t => t.Tipo == TipoTrechoSanitario.Ventilacao).ToArray();
             var origens = new HashSet<Ponto>(ventilacao.Select(t => t.InicioMm));
@@ -74,7 +74,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     + "). Confirmar a borda de transbordamento real, a capacidade da coluna, as interferências e a continuidade até a cobertura.");
             if (propostas < esperas.Length)
                 pendencias.Add($"{esperas.Length - propostas} espera(s) sem coluna de ventilação com ligação viável em até 6 m. Confira o DN, a cota disponível para encaixe e as interferências.");
-            return new AlternativaSanitaria(alternativa.Nome, trechos, pendencias);
+            return new AlternativaSanitaria(alternativa.Nome, trechos, pendencias) { DestinosAtendidos = alternativa.DestinosAtendidos };
         }
 
         private readonly struct Opcao
