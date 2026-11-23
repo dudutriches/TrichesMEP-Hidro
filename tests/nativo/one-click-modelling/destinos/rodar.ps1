@@ -5,11 +5,23 @@ param(
     [Parameter(Mandatory)][string]$Configuracao,
     [Parameter(Mandatory)][string]$Evidencia,
     [string]$PastaRevit=(Join-Path $env:ProgramFiles 'Autodesk/Revit 2023'),
-    [string]$Fonte=(Join-Path $PSScriptRoot 'TaskCommand.cs')
+    [string]$Fonte=(Join-Path $PSScriptRoot 'TaskCommand.cs'),
+    [switch]$CompararExecutivo,
+    [int]$TimeoutSeconds=150
 )
 $ErrorActionPreference='Stop'
 $cfg=Get-Content -LiteralPath $Configuracao -Raw -Encoding UTF8 | ConvertFrom-Json
-if (!$cfg.documento -or !$cfg.documento.Contains('QA') -or $cfg.aparelhos.Count -lt 2 -or !$cfg.destinos.Count) {
+if ($CompararExecutivo) {
+    if (!$cfg.modelo -or !(Test-Path -LiteralPath $cfg.modelo -PathType Leaf) -or !$cfg.casos.Count) {
+        throw 'Informe uma cópia de QA em modelo e uma lista de casos executivos.'
+    }
+    foreach ($caso in $cfg.casos) {
+        if (!$caso.chave -or $caso.caixa.Count -lt 2 -or $caso.bacia.Count -lt 2 -or !$caso.destino) {
+            throw 'Cada caso deve conter chave, caixa, bacia e destino.'
+        }
+    }
+    $Fonte=Join-Path $PSScriptRoot '../executivos/MontagemNoRevit.cs'
+} elseif (!$cfg.documento -or !$cfg.documento.Contains('QA') -or $cfg.aparelhos.Count -lt 2 -or !$cfg.destinos.Count) {
     throw 'Informe o título do modelo de QA, os IDs dos aparelhos e os pares [elemento, boca] dos destinos.'
 }
 $token=[guid]::NewGuid().ToString('N')
@@ -27,7 +39,23 @@ $sonda=Join-Path $dir "QaDestinos_$token.dll"
 $refArgs=$refs | ForEach-Object {"/r:$_"}
 & (Join-Path $fw 'csc.exe') /nologo /target:library /platform:x64 /codepage:65001 "/out:$sonda" @refArgs (Resolve-Path -LiteralPath $Fonte).Path
 if ($LASTEXITCODE) {throw 'Falha na compilação do ensaio.'}
-$resposta=@(& (Join-Path $Ponte 'send.ps1') -Dll $sonda -Root $dir.FullName -TimeoutSeconds 150)
+$enviar=Join-Path $Ponte 'send.ps1'
+$resposta=@(& $enviar -Dll $sonda -Root $dir.FullName -TimeoutSeconds $TimeoutSeconds)
+if (($resposta -join ' ') -match 'estado.json ausente.*retirado da fila.*estado=(pronta|executando)') {
+    # A Ponte confirmou que retirou o pedido enquanto o arquivo de estado estava sendo regravado.
+    $resposta=@(& $enviar -Dll $sonda -Root $dir.FullName -TimeoutSeconds $TimeoutSeconds)
+}
+if (($resposta -join ' ') -match 'pedido ([a-f0-9]{32}) já em execução') {
+    $pedido=$Matches[1]
+    $recibo=Join-Path $Ponte "resultados/$pedido.json"
+    $limite=[DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+    while (!(Test-Path -LiteralPath $recibo) -and [DateTime]::UtcNow -lt $limite) {Start-Sleep -Milliseconds 500}
+    if (Test-Path -LiteralPath $recibo) {
+        $final=Get-Content -LiteralPath $recibo -Raw -Encoding utf8 | ConvertFrom-Json
+        if ($final.id -ne $pedido -or $final.root -ne $dir.FullName) {throw 'Recibo divergente do ensaio enviado.'}
+        $resposta=@("status=$($final.status)"; "result=$($final.result)"; "exception=$($final.exception)")
+    }
+}
 $linha=$resposta | Where-Object {$_ -like 'result=*'} | Select-Object -Last 1
 if ($resposta -notcontains 'status=complete' -or !$linha) {throw ($resposta -join [Environment]::NewLine)}
 $json=$linha.Substring(7)

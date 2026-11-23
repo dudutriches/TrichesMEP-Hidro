@@ -47,7 +47,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             if (alvo == null || !alvo.Document.Equals(doc) || !AceitaElemento(alvo))
                 throw new ArgumentException("Indique um tubo, uma espera ou uma conexão de esgoto deste modelo.");
             if (alvo is Pipe coluna && PrumadaDeDescarga.Vertical(coluna))
-                return new[]{PrumadaDeDescarga.Resolver(doc,coluna,ponto,pecas,escolher)};
+                return new[]{MedirBoca(doc,PrumadaDeDescarga.Resolver(doc,coluna,ponto,pecas,escolher),pecas)};
             return Ler(doc,new[]{alvo},pecas,escolher);
         }
 
@@ -99,9 +99,21 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 var destino = candidatos[i];
                 if (resultado.Any(d => d.Rede == destino.Rede))
                     throw new ArgumentException($"Há dois destinos para {destino.Rede}. Selecione apenas a boca que receberá essa rede.");
-                resultado.Add(destino);
+                resultado.Add(MedirBoca(doc,destino,pecas));
             }
             return resultado;
+        }
+
+        private static DestinoSanitario MedirBoca(Document doc,DestinoSanitario destino,IReadOnlyList<PecaSanitaria> pecas)
+        {
+            if (destino.Rede == TipoTrechoSanitario.Esgoto && !DerivacaoNaPrumada.Consultar(destino,out _) &&
+                doc.GetElement(new ElementId(destino.ElementoId)) is Pipe receptor &&
+                pecas.Any(p => p.Tipo == TipoPecaSanitaria.CaixaSifonada) && pecas.Any(p => p.Tipo == TipoPecaSanitaria.Bacia))
+            {
+                destino.RecuoCurva45Mm = CurvaNaBocaDoColetor.MedirRecuo(receptor);
+                if (destino.RecuoCurva45Mm.HasValue) destino.PerfilLateral = MontagemLateralMedida.Medir(receptor,pecas);
+            }
+            return destino;
         }
 
         internal static FamilyInstance Ligar(Document doc,Pipe ramal,DestinoSanitario destino,out double aparoMm)

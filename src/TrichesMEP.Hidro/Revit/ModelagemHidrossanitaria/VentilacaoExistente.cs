@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Plumbing;
+using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 
 namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 {
@@ -29,32 +30,68 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 
         private static bool Conexao(Element e) => e.Category?.Id.IntegerValue == (int)BuiltInCategory.OST_PipeFitting;
 
-        // Só entra no ramal nomeado a partir de uma tomada real com passagem de esgoto.
-        internal static string Rastrear(Connector saida)
+        // A tomada pode ter um joelho ou uma luva diretamente acoplada, antes do primeiro tubo.
+        private static Pipe PrimeiroTubo(Connector boca)
+        {
+            var vistos = new HashSet<int>();
+            var entrada = Par(boca);
+            while (entrada != null && vistos.Count < 32 && vistos.Add(entrada.Owner.Id.IntegerValue))
+            {
+                if (entrada.Owner is Pipe tubo) return tubo;
+                if (!Conexao(entrada.Owner)) break;
+                var adiante = Bocas(entrada.Owner).Where(p => p.Id != entrada.Id).ToArray();
+                if (adiante.Length != 1) break;
+                entrada = Par(adiante[0]);
+            }
+            return null;
+        }
+
+        internal static string DiagnosticarRamalDaCaixa(Connector saida)
         {
             if (saida == null || !saida.IsConnected) return null;
             var visitados = new HashSet<int> { saida.Owner.Id.IntegerValue };
             var entrada = Par(saida);
+            string ventilacao = null, declividade = null;
+            double maiorDeficit = 0;
             while (entrada != null && visitados.Count < 512 && visitados.Add(entrada.Owner.Id.IntegerValue))
             {
                 var dono = entrada.Owner;
-                if (!(dono is Pipe) && !Conexao(dono)) return null;
+                if (!(dono is Pipe) && !Conexao(dono)) break;
                 var adiante = Bocas(dono).Where(p => p.Id != entrada.Id).ToArray();
-                if (adiante.Length == 1) { entrada = Par(adiante[0]); continue; }
-                if (adiante.Length != 2 || !Conexao(dono)) return null;
-                var vizinhos = adiante.Select(Par).Select(p => p?.Owner as Pipe).ToArray();
-                if (vizinhos.Any(p => p == null)) return null;
-                var sistemas = vizinhos.Select(MontadorRamal.Sistema).ToArray();
-                for (int i = 0; i < 2; i++)
+                if (dono is Pipe tubo)
                 {
-                    var esgoto = sistemas[1-i];
-                    if (NomeDeVentilacaoComClasseSanitaria(sistemas[i]) && esgoto != null &&
-                        TiposDeTuboDaPrevia.RedeDoSistema(esgoto.SystemClassification,esgoto.Name) == Core.ModelagemHidrossanitaria.TipoTrechoSanitario.Esgoto)
-                        return SeguirRamal(dono, vizinhos[i], sistemas[i], visitados);
+                    var sistema = MontadorRamal.Sistema(tubo);
+                    if (adiante.Length != 1 || sistema == null ||
+                        TiposDeTuboDaPrevia.RedeDoSistema(sistema.SystemClassification,sistema.Name) != TipoTrechoSanitario.Esgoto) break;
+                    if ((tubo.Location as LocationCurve)?.Curve is Line)
+                    {
+                        var delta = (entrada.Origin - adiante[0].Origin) * 304.8;
+                        double horizontal = Math.Sqrt(delta.X * delta.X + delta.Y * delta.Y);
+                        double dn = tubo.Diameter * 304.8, minimo = DeclividadeRamal.MinimoUsual(dn);
+                        double falta = horizontal * minimo / 100 - delta.Z;
+                        if (horizontal > 0.001 && falta > 0.001 && falta > maiorDeficit)
+                        {
+                            maiorDeficit = falta;
+                            declividade = $"No ramal existente da caixa, o tubo {tubo.Id} (DN {dn:0}) tem {100*delta.Z/horizontal:0.###}% no sentido do escoamento. O mínimo adotado para esse trecho é {minimo:0.#}%.";
+                        }
+                    }
                 }
-                return null;
+                if (adiante.Length == 1) { entrada = Par(adiante[0]); continue; }
+                if (adiante.Length != 2 || !Conexao(dono)) break;
+                var vizinhos = adiante.Select(PrimeiroTubo).ToArray();
+                if (vizinhos.Any(p => p == null)) break;
+                var sistemas = vizinhos.Select(MontadorRamal.Sistema).ToArray();
+                int vent = Array.FindIndex(sistemas,s => s != null &&
+                    (NomeDeVentilacaoComClasseSanitaria(s) ||
+                    TiposDeTuboDaPrevia.RedeDoSistema(s.SystemClassification,s.Name) == TipoTrechoSanitario.Ventilacao));
+                if (vent < 0) break;
+                var esgoto = sistemas[1-vent];
+                if (esgoto == null || TiposDeTuboDaPrevia.RedeDoSistema(esgoto.SystemClassification,esgoto.Name) != TipoTrechoSanitario.Esgoto) break;
+                if (ventilacao == null && NomeDeVentilacaoComClasseSanitaria(sistemas[vent]))
+                    ventilacao = SeguirRamal(dono, vizinhos[vent], sistemas[vent], new HashSet<int>(visitados));
+                entrada = Par(adiante[1-vent]);
             }
-            return null;
+            return declividade != null && ventilacao != null ? declividade + " " + ventilacao : declividade ?? ventilacao;
         }
 
         private static string SeguirRamal(Element tomada, Pipe ramal, PipingSystemType sistema, HashSet<int> visitados)

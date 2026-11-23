@@ -49,7 +49,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 .WherePasses(filtros.Count==1 ? filtros[0] : new LogicalOrFilter(filtros))
                 .OfType<FamilyInstance>().Where(f=>f.MEPModel is MechanicalFitting &&
                     f.MEPModel.ConnectorManager!=null).OrderBy(f=>simbolos.IndexOf(f.GetTypeId().IntegerValue))
-                .ThenBy(f=>usarReducao?ConexoesDaPrevia.PortasFisicas(f).Where(c=>c.Shape==ConnectorProfileType.Round).Sum(MontadorRamal.DnMm):0);
+                .ThenBy(f=>usarReducao?ConexoesDaPrevia.PortasFisicas(f).Where(c=>c.Shape==ConnectorProfileType.Round).Sum(MontadorRamal.DnMm):0)
+                .ThenBy(f=>f.Id.IntegerValue);
             var extremos=tubos.Select(tubo=>{
                 var linha=((LocationCurve)tubo.Location).Curve;
                 var a=linha.GetEndPoint(0);var b=linha.GetEndPoint(1);
@@ -102,7 +103,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     var ids=ElementTransformUtils.CopyElement(doc,f.Id,centro+100*XYZ.BasisZ-intersecao);
                     var copia=ids.Select(doc.GetElement).OfType<FamilyInstance>().Single(k=>k.GetTypeId()==f.GetTypeId());
                     doc.Regenerate();
-                    var portaIds=Orientar(doc,copia,f,dns,dir,centro);
+                    var recuos=bocas.Select((boca,i)=>(boca.Origin-intersecao).DotProduct(eixos[i])).ToArray();
+                    var portaIds=Orientar(doc,copia,f,dns,dir,centro,recuos,extremos);
                     for(int k=0;k<3;k++)
                     {
                         var boca=copia.MEPModel.ConnectorManager.Lookup(portaIds[k]);
@@ -151,7 +153,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 $"há {bolsa+sobra:0.#} mm livres desde o encontro dos eixos. A bolsa ocupa {bolsa:0.#} mm e sobram {sobra:0.#} mm para o tubo.";
         }
 
-        private static int[] Orientar(Document doc,FamilyInstance copia,FamilyInstance fonte,double[] dns,XYZ[] dir,XYZ centro)
+        private static int[] Orientar(Document doc,FamilyInstance copia,FamilyInstance fonte,double[] dns,XYZ[] dir,XYZ centro,
+            double[] recuos,XYZ[] extremos)
         {
             // Alguns acessórios reinicializam valores da tabela após perder os tubos originais.
             // Restaurar apenas dimensões nominais e ângulos declarados na mesma família.
@@ -166,7 +169,11 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     alterou |= copiaParam.Set(p.AsDouble());
             }
             if(alterou) doc.Regenerate();
-            var portas=ConexoesDaPrevia.PortasFisicas(copia).ToArray();
+            var portas=ConexoesDaPrevia.PortasFisicas(copia).OrderBy(c=>c.Id).ToArray();
+            var destino=Referencial(centro,dir[0],dir[2]);
+            // Duas portas de passagem podem ter o mesmo DN e comprimentos de bolsa diferentes.
+            // Priorize a posição que passou pela medida no exemplar e confirme na geometria da cópia.
+            foreach (bool mesmosRecuos in new[]{true,false})
             for (int a=0;a<portas.Length;a++) for(int b=0;b<portas.Length;b++)
             {
                 if(a==b || portas.Length!=3) continue;
@@ -183,6 +190,10 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     var delta=Porta(2).Origin-Porta(0).Origin;
                     return Porta(0).Origin+Eixo(0)*delta.CrossProduct(Eixo(2)).DotProduct(cruz)/cruz.DotProduct(cruz);
                 }
+                var local=Origem();
+                if(mesmosRecuos && Enumerable.Range(0,3).Any(i=>Math.Abs((Porta(i).Origin-local).DotProduct(Eixo(i))-recuos[i])*304.8>.5)) continue;
+                var orientacao=destino.Multiply(Referencial(local,x,y).Inverse);
+                if(Enumerable.Range(0,3).Any(i=>(extremos[i]-orientacao.OfPoint(Porta(i).Origin)).DotProduct(dir[i])<=doc.Application.ShortCurveTolerance)) continue;
                 void Girar(XYZ eixo,double angulo)
                 {
                     if(Math.Abs(angulo)<1e-8) return;

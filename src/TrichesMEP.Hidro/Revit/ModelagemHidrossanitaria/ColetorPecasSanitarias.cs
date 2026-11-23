@@ -258,7 +258,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             };
             if (tipo == TipoPecaSanitaria.CaixaSifonada)
             {
-                string ventilacao = idsEstudo != null && saida.IsConnected ? VentilacaoExistente.Rastrear(saida) : null;
+                string ramalExistente = idsEstudo != null && saida.IsConnected ? VentilacaoExistente.DiagnosticarRamalDaCaixa(saida) : null;
                 var entradas = new List<EntradaCaixaSanitaria>();
                 foreach (var porta in portas.Where(c => c.AssignedFlowDirection == FlowDirectionType.In).OrderBy(c => c.Id))
                 {
@@ -270,7 +270,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                         if (idsEstudo == null || !ContribuicoesSelecionadas(porta, idsEstudo, fontes))
                             throw new ArgumentException("A caixa já recebe esgoto na entrada " + porta.Id +
                                 ". Inclua os aparelhos que a alimentam. Há contribuição externa ou um caminho físico que não pôde ser apurado." +
-                                (ventilacao == null ? "" : " " + ventilacao));
+                                (ramalExistente == null ? "" : " " + ramalExistente));
                         entrada.FontesLigadas = fontes.AsReadOnly();
                         peca.GiroDeCaixaBloqueado = true;
                         substituir = true;
@@ -278,7 +278,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     entradas.Add(entrada);
                 }
                 peca.Entradas = entradas.AsReadOnly();
-                if (ventilacao != null) observacoes?.Add(ventilacao);
+                if (ramalExistente != null) observacoes?.Add(ramalExistente);
                 peca.DiametroCorpoMm = LerComprimentoCaixa(instancia, "diâmetro do corpo", "diâmetro nominal do corpo",
                     "diâmetro do corpo da caixa", "diâmetro interno da caixa", "dn do corpo da caixa sifonada");
                 peca.FechoHidricoMm = LerComprimentoCaixa(instancia, "fecho hídrico", "altura do fecho hídrico",

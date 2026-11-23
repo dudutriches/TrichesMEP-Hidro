@@ -137,17 +137,21 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             }
             var referencias = sanitarios == null ? new[] { 0d } : EixosDaBateria(sanitarios.ToArray());
             bool orientar=rumo.HasValue && grupos.Any(g=>alvos.All(d=>d.Rede!=g.Key));
-            IEnumerable<(int Lado,bool Antecipar)> Lados()
+            IEnumerable<(int Lado,bool Antecipar,bool Compactar)> Lados()
             {
-                yield return (1,false); yield return (-1,false);
+                yield return (1,false,false); yield return (-1,false,false);
                 if(alternativas.Count==0 && caixaNoPar!=null && alvos.Count==1)
-                { yield return (1,true); yield return (-1,true); }
+                {
+                    yield return (1,true,false); yield return (-1,true,false);
+                    if(alternativas.Count==0)
+                    { yield return (1,true,true); yield return (-1,true,true); }
+                }
             }
             foreach (var tentativa in Lados())
             {
                 int lado=tentativa.Lado;
                 string nome = "Ramal comum pelo lado " + (lado == 1 ? "A" : "B");
-                var recusasDestino = new RecusasDeChegada();
+                var recusasDestino = new RecusasDeChegada { PermitirBocaCurta=tentativa.Compactar };
                 try
                 {
                     if ((alvos.Count>0 || orientar) && grupos.Length>1)
@@ -166,6 +170,16 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                             t.InicioMm.Equals(t.FimMm) || !Medida.Finito(Comprimento(t.InicioMm,t.FimMm)))) return;
                         if(tentativa.Antecipar)
                         {
+                            if(candidata.Any(t=>t.JuncaoMedida!=null))
+                            {
+                                if(!candidata.Any(t=>t.Tipo==alvos[0].Rede && t.FimMm.Equals(alvos[0].PontoMm)) ||
+                                    InterferenciaSanitaria.TemChoque(candidata)) return;
+                                var custoMedido=CustoDeRota(candidata,saidas);
+                                var ordem=(0d,custoMedido.Desvios,custoMedido.CurvasCaixa,custoMedido.CurvasTotais,custoMedido.Comprimento);
+                                if(!custosReservas.TryGetValue((false,-1),out var previa) || ordem.CompareTo(previa)<0)
+                                { reservas[(false,-1)]=candidata; custosReservas[(false,-1)]=ordem; }
+                                return;
+                            }
                             var caixa=caixaNoPar;
                             bool emLinha=candidata.Any(t=>t.PecaId==caixa.Id && t.Tipo==TipoTrechoSanitario.Esgoto && t.DnMm>caixa.DnMm+1);
                             var j=candidata.Last(t=>t.Tipo==TipoTrechoSanitario.Esgoto && !t.PecaId.HasValue).InicioMm;
@@ -221,7 +235,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                         Avaliar(trechos);
                     }
                     if (sanitarios!=null)
-                        foreach(var compacta in RotasDaCaixa(sanitarios.ToArray(),cargas,lado,alvos.FirstOrDefault(d=>d.Rede==TipoTrechoSanitario.Esgoto),tentativa.Antecipar))
+                        foreach(var compacta in RotasDaCaixa(sanitarios.ToArray(),cargas,lado,alvos.FirstOrDefault(d=>d.Rede==TipoTrechoSanitario.Esgoto),tentativa.Antecipar,tentativa.Compactar))
                         {
                             var completa=new List<TrechoSanitario>(baseTrechos);
                             completa.AddRange(compacta);
@@ -239,8 +253,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                         {
                             if(entrada.Key.Reserva==125 && reservas.TryGetValue((entrada.Key.CaixaEmLinha,200),out var longa) &&
                                 longa.Select(t=>t.FimMm).SequenceEqual(entrada.Value.Select(t=>t.FimMm))) continue;
-                            string montante=entrada.Key.CaixaEmLinha ? "caixa em linha" : "caixa na lateral";
-                            string folga=entrada.Key.Reserva==200 ? "" : ", bolsas aproximadas";
+                            string montante=entrada.Key.Reserva==-1 ? "junção do catálogo" : entrada.Key.CaixaEmLinha ? "caixa em linha" : "caixa na lateral";
+                            string folga=entrada.Key.Reserva==125 ? ", bolsas aproximadas" : "";
                             alternativas.Add(new AlternativaSanitaria(nome+" ("+montante+folga+")",entrada.Value,pendencias)
                             { DestinosAtendidos=alvos, DeficitBolsasMm=custosReservas[entrada.Key].Folga, ReducaoNaJuncao=entrada.Key.CaixaEmLinha });
                         }
@@ -258,7 +272,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             }
             if (alternativas.Count == 0) throw new ArgumentException(
                 (alvos.Count>0 ? "Nenhuma das rotas avaliadas chegou a todos os destinos selecionados. " : "")+
-                string.Join(" ",recusas.OrderBy(r=>deficits[r])));
+                string.Join(" ",recusas.OrderBy(r=>deficits[r]))+
+                (caixaNoPar!=null && alvos.Count==1 ? MargemDaCaixa(caixaNoPar,alvos[0]) : ""));
             if (caixaNoPar != null && alvos.Count == 1 && alternativas.Count == 2)
                 TestarAproximacaoMaisLonga(alternativas, saidas, alvos[0], pendencias);
             pendencias.AddRange(recusas);
@@ -266,6 +281,27 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         }
 
         private static bool EixoUnitario(Ponto v) => Medida.Finito(v) && Math.Abs(v.X * v.X + v.Y * v.Y + v.Z * v.Z - 1) < 0.001;
+
+        private static string MargemDaCaixa(PecaSanitaria caixa,DestinoSanitario d)
+        {
+            if(!caixa.DirecaoSaida.HasValue || Math.Abs(caixa.DirecaoSaida.Value.Z)>.03 ||
+                Math.Abs(caixa.DnMm-50)>1 || Math.Abs(d.DnMm-100)>1 || Math.Abs(d.DirecaoExterna.Z)>.1) return "";
+            var v=caixa.DirecaoSaida.Value;
+            double azimute=Math.Atan2(v.Y,v.X), inicial=100;
+            double dx=d.PontoMm.X-caixa.SaidaMm.X-inicial*Math.Cos(azimute);
+            double dy=d.PontoMm.Y-caixa.SaidaMm.Y-inicial*Math.Sin(azimute);
+            // Qualquer eixo de catálogo (com até meio grau de acomodação) projeta no máximo
+            // cos(22,5°–0,5°) na bissetriz do octante. O limite otimista ignora todas as bolsas.
+            double passo=Math.PI/4, bissetriz=azimute+passo/2;
+            bissetriz+=passo*Math.Round((Math.Atan2(dy,dx)-bissetriz)/passo);
+            double projecao=dx*Math.Cos(bissetriz)+dy*Math.Sin(bissetriz);
+            double percurso=Math.Max(Math.Sqrt(dx*dx+dy*dy),projecao/Math.Cos(passo/2-Math.PI/360));
+            double saldo=caixa.SaidaMm.Z-d.PontoMm.Z-inicial*.02-percurso*.01;
+            if(saldo>2) return "";
+            string numero=Math.Abs(saldo).ToString("0.##",System.Globalization.CultureInfo.GetCultureInfo("pt-BR"));
+            string margem=saldo<0 ? $"faltam pelo menos {numero} mm" : $"sobram no máximo {numero} mm";
+            return $" Reservando 100 mm iniciais de DN 50 a 2% na saída da caixa e idealizando o restante como DN 100 a 1% nos rumos de 45°, {margem} de queda nos eixos. O encaixe físico depende das cotas das faces das conexões.";
+        }
 
         private static double Carga(PecaSanitaria p)
         {

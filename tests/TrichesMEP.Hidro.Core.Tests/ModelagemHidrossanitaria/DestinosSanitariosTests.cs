@@ -16,6 +16,88 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         private static DestinoSanitario Coletor(double z,double dn=100) =>
             new DestinoSanitario(14130791,0,TipoTrechoSanitario.Esgoto,P(-48324.068,81002.505,z),P(0,0.999950,0.0099995),dn);
 
+        [Fact]
+        public void BaciaSobreColetorEntraEmElevacaoERamalDaCaixaTemUmUnicoJoelho()
+        {
+            double h=Math.Sqrt(.5);
+            var caixa=new PecaSanitaria(1,TipoPecaSanitaria.CaixaSifonada,P(0,0),50){DirecaoSaida=P(h,-h)};
+            var bacia=new PecaSanitaria(2,TipoPecaSanitaria.Bacia,P(239.678,-90.468,328.302),100){DirecaoSaida=P(0,0,-1)};
+            var alvo=new DestinoSanitario(3,1,TipoTrechoSanitario.Esgoto,P(1240.177,-90.611,-17.071),
+                P(-.99995,-.00008077,.0099995),100);
+            var melhor=GeradorImplantacoes.Gerar(new[]{bacia,caixa},new ContextoImplantacao{Destinos=new[]{alvo}})[0];
+            var esgoto=melhor.Rede.Trechos.Where(t=>t.Tipo==TipoTrechoSanitario.Esgoto).ToArray();
+            Assert.Equal(1,melhor.JoelhosSaidaCaixas);
+            Assert.Equal(1,esgoto.Count(t=>t.FimMm.Equals(alvo.PontoMm)));
+            Assert.Equal(100,Assert.Single(esgoto,t=>t.ReducaoExcentricaMedida).DnMm);
+            Assert.All(esgoto.Where(t=>t.DnMm==100),t=>Assert.InRange(Math.Abs(t.FimMm.Y-t.InicioMm.Y),0,.5));
+            Assert.Contains(esgoto,t=>t.PecaId==bacia.Id && t.DeclividadePercentual>95 && t.DeclividadePercentual<110);
+            Assert.All(esgoto.Where(t=>t.DeclividadePercentual.HasValue),
+                t=>Assert.True(t.DeclividadePercentual>=DeclividadeRamal.MinimoUsual(t.DnMm)-1e-6));
+            Assert.Equal(2,melhor.Rede.Trechos.Where(t=>t.Tipo==TipoTrechoSanitario.Ventilacao).Select(t=>t.PecaId).Distinct().Count());
+            Assert.All(melhor.Rede.Trechos.Where(t=>t.Tipo==TipoTrechoSanitario.Ventilacao && t.PecaId==caixa.Id),
+                t=>Assert.Equal(50,t.DnMm));
+            var descida=Assert.Single(esgoto,t=>t.InicioMm.Equals(bacia.SaidaMm));
+            Assert.InRange(descida.InicioMm.Z-descida.FimMm.Z,39.999,40.001);
+        }
+
+        [Fact]
+        public void CurvaFinalUsaORecuoDaFamiliaParaChegarNaBocaFixa()
+        {
+            var caixa=new PecaSanitaria(1,TipoPecaSanitaria.CaixaSifonada,P(0,0),50){DirecaoSaida=P(.99999994,.00033588)};
+            var bacia=new PecaSanitaria(2,TipoPecaSanitaria.Bacia,P(-157.778,979.232,355.867),100){DirecaoSaida=P(0,0,-1)};
+            var d=new DestinoSanitario(3,0,TipoTrechoSanitario.Esgoto,P(415.637,-163.875,-7.993),
+                P(0,.99995008,.00999151),100){RecuoCurva45Mm=28.53};
+            var melhor=GeradorImplantacoes.Gerar(new[]{bacia,caixa},new ContextoImplantacao{Destinos=new[]{d}})[0];
+            var ultimo=Assert.Single(melhor.Rede.Trechos,t=>t.FimMm.Equals(d.PontoMm));
+            Assert.InRange(Math.Abs(ultimo.InicioMm.Y-ultimo.FimMm.Y),28.529,28.531);
+            Assert.Equal(0,melhor.JoelhosSaidaCaixas);
+            Assert.All(melhor.Rede.Trechos.Where(t=>t.Tipo==d.Rede && t.DeclividadePercentual.HasValue),
+                t=>Assert.True(t.DeclividadePercentual>=DeclividadeRamal.MinimoUsual(t.DnMm)-1e-6));
+        }
+
+        [Fact]
+        public void DeficitComCemMilimetrosDeSaidaDistingueQuedaInsuficienteDeFalhaDeEncaixe()
+        {
+            var caixa=new PecaSanitaria(1,TipoPecaSanitaria.CaixaSifonada,P(0,0),50){DirecaoSaida=P(1,0)};
+            var bacia=new PecaSanitaria(2,TipoPecaSanitaria.Bacia,P(239,91,330),100){DirecaoSaida=P(0,0,-1)};
+            var d=new DestinoSanitario(3,1,TipoTrechoSanitario.Esgoto,P(650,-650,-9.3),P(-.70707,.70707,.01),100);
+            string aviso=Assert.Throws<ArgumentException>(()=>PlanejadorSanitario.Gerar(new[]{bacia,caixa},new[]{d})).Message;
+            Assert.Contains("100 mm iniciais de DN 50",aviso);
+            Assert.Contains("faltam pelo menos",aviso);
+        }
+
+        [Theory]
+        [InlineData(261.109,89.383,512.324,965.351,404.211,-12.4835,true)]
+        [InlineData(239.455,90.651,445.060,945.094,404.586,-10.914,false)]
+        public void JuncaoMedidaAproveitaAFaceLateralQuandoAArticulacaoPermite(double bx,double by,double bz,
+            double dx,double dy,double dz,bool cabe)
+        {
+            double h=Math.Sqrt(.5);
+            var caixa=new PecaSanitaria(39,TipoPecaSanitaria.CaixaSifonada,P(0,0),50){DirecaoSaida=P(h,h)};
+            var bacia=new PecaSanitaria(51,TipoPecaSanitaria.Bacia,P(bx,by,bz),100){DirecaoSaida=P(0,0,-1)};
+            var d=new DestinoSanitario(67,0,TipoTrechoSanitario.Esgoto,P(dx,dy,dz),P(-.702705,-.711411,.0099995),100)
+            {
+                RecuoCurva45Mm=28.53,
+                PerfilLateral=new PerfilJuncaoLateral{DnTronco=100,DnLateral=50,ComprimentoTronco=141.29,
+                    ComprimentoTomada=113.3,FaceLateral=P(121.919,70.324,0),CossenoLateral=.7027675}
+            };
+            var pecas=new[]{bacia,caixa};
+            if(!cabe)
+            {
+                Assert.Throws<ArgumentException>(()=>PlanejadorSanitario.Gerar(pecas,new[]{d}));
+                return;
+            }
+            var op=PlanejadorSanitario.Gerar(pecas,new[]{d})[0];
+            var ramal=Assert.Single(op.Trechos,t=>t.JuncaoMedida!=null);
+            var plano=ramal.JuncaoMedida;
+            Assert.InRange(plano.DesvioGraus,0,1.2);
+            var face=plano.FaceLateral;
+            Assert.True(-face.Z>=.02*Math.Sqrt(face.X*face.X+face.Y*face.Y));
+            Assert.True(face.Z-25>=plano.Saida.Z-50);
+            var terminal=Assert.Single(op.Trechos,t=>t.FimMm.Equals(d.PontoMm));
+            Assert.InRange(terminal.DeclividadePercentual.Value,.99999,1.001);
+        }
+
         [Theory]
         [InlineData(0)]
         [InlineData(37)]

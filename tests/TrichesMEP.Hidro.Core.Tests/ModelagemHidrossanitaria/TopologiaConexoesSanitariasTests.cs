@@ -30,7 +30,17 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             });
             Assert.Equal(2, rede.Segmentos.Count);
             Assert.Empty(rede.Pendencias);
-            if (tipo == null) { Assert.Empty(rede.Nos); return; }
+            if (tipo == null)
+            {
+                Assert.Empty(rede.Nos);
+                var emenda = Assert.Single(rede.EmendasRetas);
+                Assert.Equal(1, emenda.Montante.IndiceSegmento);
+                Assert.False(emenda.Montante.NoInicio);
+                Assert.Equal(0, emenda.Jusante.IndiceSegmento);
+                Assert.True(emenda.Jusante.NoInicio);
+                return;
+            }
+            Assert.Empty(rede.EmendasRetas);
             var no = Assert.Single(rede.Nos);
             Assert.Equal(tipo, no.Tipo.ToString());
             Assert.Equal(graus, no.AnguloGraus, 7);

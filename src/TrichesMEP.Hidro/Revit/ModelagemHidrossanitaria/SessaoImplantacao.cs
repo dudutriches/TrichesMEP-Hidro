@@ -185,7 +185,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 {
                     var tubos = montagem.Tubos.Where(e => {
                         var t = Selecionada.Rede.Trechos[e.IndiceTrecho];
-                        return t.Tipo == TipoTrechoSanitario.Esgoto && t.PecaId.HasValue && caixas.Contains(t.PecaId.Value);
+                        return !e.CobertoPelaCurva && t.Tipo == TipoTrechoSanitario.Esgoto && t.PecaId.HasValue && caixas.Contains(t.PecaId.Value);
                     }).ToArray();
                     if (tubos.Length > 0 && tubos.All(e => e.InstanciaTemporariaId > 0))
                     {

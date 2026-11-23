@@ -10,7 +10,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         // Depois de reunir a caixa e a bacia, o DN 100 pode seguir com menor queda que o DN 50.
         // Aproximar a junção da caixa permite aproveitar essa diferença sem mover o receptor.
         private static IEnumerable<(Ponto[] Braco,Ponto Tronco,Ponto? EixoBacia)> JuncoesAntecipadas(
-            Ponto bacia,Ponto caixa,Ponto saida,Ponto chegada,Ponto destino,int db,int dc,double qb,double qc,int lado)
+            Ponto bacia,Ponto caixa,Ponto saida,Ponto chegada,Ponto destino,int db,int dc,double qb,double qc,int lado,bool compacto,double? recuoCurva)
         {
             double Cruz(Ponto p,Ponto q) => p.X*q.Y-p.Y*q.X;
             double Intersecao(Ponto origem,Ponto vetor,Ponto ponto,Ponto eixo)
@@ -34,17 +34,23 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 double reserva=1.25*db, azimute=Math.Atan2(tronco.Y,tronco.X);
                 double passos=Math.Round((Math.Atan2(chegada.Y,chegada.X)-azimute)/(Math.PI/4));
                 double ultimo=azimute+passos*Math.PI/4;
-                var antesDoDestino=Avancar(destino,-Math.Cos(ultimo),-Math.Sin(ultimo),reserva,0);
+                double reservaFinal=compacto ? Math.Min(.25*db,recuoCurva ?? reserva) : reserva;
+                var antesDoDestino=Avancar(destino,-Math.Cos(ultimo),-Math.Sin(ultimo),reservaFinal,0);
                 bool CabeColetor(Ponto j)
                 {
                     double dx=destino.X-j.X,dy=destino.Y-j.Y;
                     if(Math.Abs(dx*tronco.Y-dy*tronco.X)<.011 && dx*tronco.X+dy*tronco.Y>0 &&
                         tronco.X*chegada.X+tronco.Y*chegada.Y>=Math.Cos(Math.PI/720)) return Cabe(j);
                     var depoisDaJuncao=Avancar(j,tronco.X,tronco.Y,reserva,0);
-                    double percurso=2*reserva+RotaRamal.Horizontal(depoisDaJuncao,antesDoDestino);
+                    double percurso=reserva+reservaFinal+RotaRamal.Horizontal(depoisDaJuncao,antesDoDestino);
                     return j.Z-destino.Z>=percurso*qb/100-1e-6;
                 }
                 var iniciais=Enumerable.Range(8,27).Select(i=>i*dc/4d).ToList();
+                if(compacto && !caixaEmLinha && dobra==0 && recuoCurva.HasValue)
+                {
+                    var curva=Avancar(destino,-chegada.X,-chegada.Y,recuoCurva.Value,0);
+                    iniciais.Insert(0,Intersecao(caixa,saida,curva,tronco));
+                }
                 if(dobra==0) iniciais.Add(Intersecao(caixa,saida,destino,chegada));
                 else
                     foreach(double distancia in new[]{2d*db,3d*db,4d*db})

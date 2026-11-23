@@ -52,15 +52,19 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         private const double RetaGraus = 1.0; // acomodação entre declividades nominais de 1 e 2%.
         private readonly List<SegmentoConexaoSanitaria> _segmentos = new List<SegmentoConexaoSanitaria>();
         private readonly List<NoConexaoSanitaria> _nos = new List<NoConexaoSanitaria>();
+        private readonly List<(PortaConexaoSanitaria Montante,PortaConexaoSanitaria Jusante)> _emendasRetas =
+            new List<(PortaConexaoSanitaria,PortaConexaoSanitaria)>();
         private readonly List<string> _pendencias = new List<string>();
         private TopologiaConexoesSanitarias()
         {
             Segmentos = _segmentos.AsReadOnly();
             Nos = _nos.AsReadOnly();
+            EmendasRetas = _emendasRetas.AsReadOnly();
             Pendencias = _pendencias.AsReadOnly();
         }
         public IReadOnlyList<SegmentoConexaoSanitaria> Segmentos { get; }
         public IReadOnlyList<NoConexaoSanitaria> Nos { get; }
+        public IReadOnlyList<(PortaConexaoSanitaria Montante,PortaConexaoSanitaria Jusante)> EmendasRetas { get; }
         public IReadOnlyList<string> Pendencias { get; }
 
         public static TopologiaConexoesSanitarias Analisar(IReadOnlyList<TrechoSanitario> trechos)
@@ -95,7 +99,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 cortes.Sort((a,b) => a.Estacao.CompareTo(b.Estacao));
                 for (int j = 1; j < cortes.Count; j++)
                 {
-                    var sub = cortes.Count == 2 ? t : new TrechoSanitario(cortes[j-1].Ponto, cortes[j].Ponto, t.DnMm, t.Uhc, t.Tipo, t.PecaId);
+                    var sub = cortes.Count == 2 ? t : new TrechoSanitario(cortes[j-1].Ponto, cortes[j].Ponto, t.DnMm, t.Uhc, t.Tipo, t.PecaId)
+                        { ReducaoExcentricaMedida=j==1 && t.ReducaoExcentricaMedida, JuncaoMedida=t.JuncaoMedida };
                     int indice = rede._segmentos.Count;
                     rede._segmentos.Add(new SegmentoConexaoSanitaria(i, sub));
                     Porta(sub.InicioMm, new PortaConexaoSanitaria(indice, true, sub));
@@ -167,7 +172,11 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 double giro = 180 - Angulo(montante.Direcao, jusante.Direcao);
                 if (giro >= 180 - RetaGraus) { _pendencias.Add("Duas portas coincidem com eixos sobrepostos."); return; }
                 bool reta = giro <= RetaGraus;
-                if (reta && Math.Abs(montante.DnMm - jusante.DnMm) <= ToleranciaMm) return;
+                if (reta && Math.Abs(montante.DnMm - jusante.DnMm) <= ToleranciaMm)
+                {
+                    _emendasRetas.Add((montante,jusante));
+                    return;
+                }
                 _nos.Add(new NoConexaoSanitaria(p, reta ? TipoConexaoSanitaria.Transicao : TipoConexaoSanitaria.Joelho,
                     giro, montante, jusante));
                 return;

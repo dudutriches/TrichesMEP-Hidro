@@ -22,6 +22,9 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         public Ponto PontoMm { get; }
         public Ponto DirecaoExterna { get; }
         public double DnMm { get; }
+        /// <summary>Distância em planta do encontro dos eixos à face da curva de 45° medida no tipo de tubo.</summary>
+        public double? RecuoCurva45Mm { get; set; }
+        public PerfilJuncaoLateral PerfilLateral { get; set; }
 
         internal static IReadOnlyList<DestinoSanitario> Validar(IReadOnlyList<DestinoSanitario> destinos,
             IEnumerable<TipoTrechoSanitario> redes)
@@ -30,7 +33,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             foreach (var d in destinos)
             {
                 if (d == null || d.ElementoId <= 0 || d.ConectorId < 0 || !Medida.Finito(d.PontoMm) ||
-                    !Medida.Positivo(d.DnMm) || !Medida.Finito(d.DirecaoExterna) ||
+                    !Medida.Positivo(d.DnMm) || (d.RecuoCurva45Mm.HasValue && !Medida.Positivo(d.RecuoCurva45Mm.Value)) || !Medida.Finito(d.DirecaoExterna) ||
                     Math.Abs(PlanejadorSanitario.Comprimento(default, d.DirecaoExterna) - 1) > 0.001)
                     throw new ArgumentException("O destino exige ID, conector livre, coordenadas, eixo unitário e diâmetro válidos.");
                 if (!redes.Contains(d.Rede)) throw new ArgumentException($"Destino {d.ElementoId}: a seleção não possui ramal de {d.Rede}.");
@@ -159,6 +162,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 
         private sealed class RecusasDeChegada
         {
+            public bool PermitirBocaCurta { get; set; }
             private double _menorDeficit = double.PositiveInfinity;
             public double MenorDeficit => _menorDeficit;
             private string _geometria, _altura;
@@ -285,6 +289,21 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 (vertical || -(n.X*u.X+n.Y*u.Y)/Math.Sqrt(n.X*n.X+n.Y*n.Y) > Math.Cos(Math.PI/720));
             var planta = reto ? new List<Ponto>{a,b} :
                 LigacaoCaixaSanitaria.CaminhoDe45(a,b,u,vertical ? (Ponto?)null : n,dn,resguardarFace:!contornar,compacto:compacto,minimoInicial:reservaInicial,minimoFinal:reservaFinal);
+            if(recusas.PermitirBocaCurta && !vertical && !diagonal && !reto)
+            {
+                // Um único joelho pode encostar no tubo receptor. O comprimento cortado
+                // que sobra entre as bolsas é conferido com a família na montagem do Revit.
+                double nh=Math.Sqrt(n.X*n.X+n.Y*n.Y), vx=-n.X/nh, vy=-n.Y/nh;
+                double det=u.X*vy-u.Y*vx;
+                if(Math.Abs(Math.Acos(Math.Max(-1,Math.Min(1,u.X*vx+u.Y*vy)))-Math.PI/4)<=Math.PI/360)
+                {
+                    double dx=b.X-a.X, dy=b.Y-a.Y;
+                    double primeiro=(dx*vy-dy*vx)/det, ultimo=(u.X*dy-u.Y*dx)/det;
+                    double minimoNaBoca=Math.Min(.25*dn,d.RecuoCurva45Mm ?? dn);
+                    if(primeiro>=reservaInicial && ultimo>=minimoNaBoca-1e-6)
+                        planta=new List<Ponto>{a,Avancar(a,u.X,u.Y,primeiro,0),b};
+                }
+            }
             if (planta == null)
             { recusas.Geometria(d,"sem espaço para aproximar os eixos das duas bocas com curvas de 45°."); return null; }
             double comprimento = Enumerable.Range(1,planta.Count-1).Sum(i => RotaRamal.Horizontal(planta[i-1],planta[i]));

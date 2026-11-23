@@ -150,7 +150,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             {
                 var t = proposta.Rede.Trechos[indice];
                 if (!eixos.Contains(indice)) DesenharTubo(t, t.InicioMm.EmPes(), t.FimMm.EmPes());
-                else foreach (var eixo in eixos[indice]) DesenharTubo(t, eixo.Inicio, eixo.Fim);
+                else foreach (var eixo in eixos[indice].Where(e => !e.CobertoPelaCurva)) DesenharTubo(t, eixo.Inicio, eixo.Fim);
             }
             void DesenharTubo(TrechoSanitario t, XYZ inicio, XYZ fim)
             {

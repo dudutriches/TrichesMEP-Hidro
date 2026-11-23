@@ -71,6 +71,10 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             {
                 if (a.PecaId == b.PecaId) return ai != bi;
                 if (a.Tipo == TipoTrechoSanitario.Ventilacao) return ai != bi && (a.PecaId == null || b.PecaId == null);
+                var juncao=a.JuncaoMedida ?? b.JuncaoMedida;
+                if(!ai && !bi && juncao!=null && comum.Equals(juncao.Centro) &&
+                    ((a.PecaId==juncao.IdCaixa && b.PecaId==juncao.IdBacia) ||
+                     (b.PecaId==juncao.IdCaixa && a.PecaId==juncao.IdBacia))) return true;
                 return (a.PecaId == null && !bi) || (b.PecaId == null && !ai);
             }
             if (a.PecaId != b.PecaId) return false;
