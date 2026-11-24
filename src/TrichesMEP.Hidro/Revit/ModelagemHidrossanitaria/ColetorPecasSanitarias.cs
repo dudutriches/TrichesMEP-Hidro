@@ -114,7 +114,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     if (!AceitaCategoria(instancia)) throw new ArgumentException("Selecione uma peça hidrossanitária ou caixa.");
                     int categoria = instancia.Category.Id.IntegerValue;
                     if (RaloLinearNomeado(nome) && (categoria == (int)BuiltInCategory.OST_PlumbingFixtures ||
-                        categoria == (int)BuiltInCategory.OST_GenericModel))
+                        categoria == (int)BuiltInCategory.OST_PipeAccessory || categoria == (int)BuiltInCategory.OST_GenericModel))
                     {
                         if (observacoes == null && categoria == (int)BuiltInCategory.OST_GenericModel)
                             throw new ArgumentException("O ralo de modelo genérico requer seleção no One Click Modelling.");
@@ -231,7 +231,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             var saidas = portas.Where(c => c.AssignedFlowDirection == FlowDirectionType.Out).ToList();
             if (saidas.Count != 1)
                 throw new ArgumentException("É necessária uma única saída de esgoto com sentido de fluxo definido na família." +
-                    (RaloLinearNomeado(nome) ? " Configure na família a boca de descarga do ralo como esgoto sanitário e fluxo de saída." : ""));
+                    (RaloLinearNomeado(nome) ? " Configure na família a saída de descarga do ralo como esgoto sanitário e fluxo de saída." : ""));
             Connector saida = saidas[0];
             if (saida.IsConnected && RedePluvial(saida))
                 throw new ArgumentException("A saída da peça " + instancia.Id.IntegerValue +

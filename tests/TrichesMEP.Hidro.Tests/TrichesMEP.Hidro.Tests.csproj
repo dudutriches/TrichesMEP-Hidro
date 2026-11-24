@@ -12,6 +12,14 @@
     <ProjectReference Include="..\..\src\TrichesMEP.Hidro.Loader\TrichesMEP.Hidro.Loader.csproj" />
   </ItemGroup>
 
+  <!-- A janela da prévia 3D é montada e desenhada fora do Revit. -->
+  <ItemGroup>
+    <Reference Include="PresentationCore" />
+    <Reference Include="PresentationFramework" />
+    <Reference Include="WindowsBase" />
+    <Reference Include="System.Xaml" />
+  </ItemGroup>
+
   <ItemGroup>
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
       <_Parameter1>RevitDir</_Parameter1>
