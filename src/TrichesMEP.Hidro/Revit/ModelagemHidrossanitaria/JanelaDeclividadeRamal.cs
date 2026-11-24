@@ -29,6 +29,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             acoes.Children.Add(cancelar);
             painel.Children.Add(acoes);
             var janela = new Window { Title = "Traçar Ramal", Width = 330, SizeToContent = SizeToContent.Height,
+                FontFamily = Janelas.FonteDasJanelas.Familia,
                 // Com dono nativo, CenterOwner erra a posição sob escala de exibição alta (ver JanelaWeb).
                 ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterScreen,
                 ShowInTaskbar = false, Content = painel };

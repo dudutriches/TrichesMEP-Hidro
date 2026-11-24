@@ -107,6 +107,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private void MontarBarra()
         {
             _barra = new UI.Window { Title = "One Click Modelling", SizeToContent = SizeToContent.Height,
+                FontFamily = Janelas.FonteDasJanelas.Familia,
                 Width = 416, ShowInTaskbar = false, ShowActivated = false, ResizeMode = ResizeMode.NoResize,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner };
             new WindowInteropHelper(_barra).Owner = _app.MainWindowHandle;

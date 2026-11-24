@@ -42,6 +42,7 @@ namespace TrichesMEP.Hidro.Janelas
             _salvas = _leitura.Carregada;
             _achadosPortas = AnalisadorPortas.Analisar(resultado);
             Title = "TrichesMEP Hidro — Diagnóstico de rede";
+            FontFamily = FonteDasJanelas.Familia;
             Width = Math.Min(1160, SystemParameters.WorkArea.Width - 40);
             Height = Math.Min(680, SystemParameters.WorkArea.Height - 40);
             MinWidth = 640; MinHeight = 420;

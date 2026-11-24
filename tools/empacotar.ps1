@@ -118,7 +118,7 @@ try {
     foreach ($arquivo in $ArquivosDaVersao) {
         if (-not (Test-Path -LiteralPath (Join-Path $buildVersao $arquivo) -PathType Leaf)) { Falhar "arquivo ausente na compilacao: $arquivo" }
     }
-    foreach ($pasta in @('ui', 'Icons')) {
+    foreach ($pasta in @('ui', 'Icons', 'Fonts')) {
         if (-not (Test-Path -LiteralPath (Join-Path $buildVersao $pasta) -PathType Container)) { Falhar "pasta ausente na compilacao: $pasta" }
     }
     if ($revisaoExplicita) {
@@ -179,6 +179,7 @@ try {
     foreach ($icone in $icones | Sort-Object -Unique) {
         Copy-Item -LiteralPath (Join-Path $buildVersao $icone) -Destination $pastaIcones
     }
+    Copy-Item -LiteralPath (Join-Path $buildVersao 'Fonts') -Destination $temp -Recurse
     Copy-Item -LiteralPath (Join-Path $Raiz 'licencas') -Destination $temp -Recurse
 
     # manifesto.sha256: "<sha256 em minusculas><2 espacos><caminho relativo>", em ordem ordinal.

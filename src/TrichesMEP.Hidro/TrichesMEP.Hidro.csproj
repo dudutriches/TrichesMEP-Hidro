@@ -37,6 +37,7 @@
     <None Update="faixa.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="ui\**\*" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Icons\*.png" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Fonts\*.ttf" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
