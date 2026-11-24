@@ -43,7 +43,7 @@ namespace TrichesMEP.Hidro.Janelas
             var layout = new DockPanel { Margin = new Thickness(16) };
             var janela = new Window
             {
-                Title = "One Click Modelling", Content = layout, Width = Math.Min(1040, SystemParameters.WorkArea.Width),
+                Title = "One Click Modelling", FontFamily = FonteDasJanelas.Familia, Content = layout, Width = Math.Min(1040, SystemParameters.WorkArea.Width),
                 Height = Math.Min(700, SystemParameters.WorkArea.Height), MinWidth = 550, MinHeight = 390,
                 ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.CenterScreen
             };

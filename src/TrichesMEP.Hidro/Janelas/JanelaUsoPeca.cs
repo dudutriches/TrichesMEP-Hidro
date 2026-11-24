@@ -28,6 +28,7 @@ namespace TrichesMEP.Hidro.Janelas
         {
             var painel = new StackPanel { Margin = new Thickness(16) };
             var janela = new Window { Title = "One Click Modelling", Width = 560, Content = painel,
+                FontFamily = FonteDasJanelas.Familia,
                 SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false };
             new WindowInteropHelper(janela).Owner = dono;
@@ -51,6 +52,7 @@ namespace TrichesMEP.Hidro.Janelas
             var janela = new Window
             {
                 Title = "One Click Modelling", Width = 490, SizeToContent = SizeToContent.Height, Content = painel,
+                FontFamily = FonteDasJanelas.Familia,
                 ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false
             };
             new WindowInteropHelper(janela).Owner = dono;

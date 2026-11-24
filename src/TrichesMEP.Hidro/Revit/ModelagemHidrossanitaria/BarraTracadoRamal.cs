@@ -22,7 +22,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             Width = 500; SizeToContent = SizeToContent.Height;
             ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false; ShowActivated = false;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
-            FontFamily = new FontFamily("Segoe UI"); FontSize = 13;
+            FontFamily = Janelas.FonteDasJanelas.Familia; FontSize = 13;
             Background = Brushes.White; Foreground = new SolidColorBrush(Color.FromRgb(27, 44, 62));
             var painel = new StackPanel { Margin = new Thickness(16) };
             _estado = new TextBlock { FontSize = 16, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
