@@ -114,6 +114,12 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         public double ComprimentoEsgotoMm => ComprimentoDaRedeMm(TipoTrechoSanitario.Esgoto);
         public double ComprimentoDaRedeMm(TipoTrechoSanitario tipo) => Rede.Trechos.Where(t => t.Tipo == tipo)
             .Sum(t => PlanejadorSanitario.Comprimento(t.InicioMm, t.FimMm));
-        public ImplantacaoSanitaria ComRede(AlternativaSanitaria rede) => new ImplantacaoSanitaria(Nome, rede, Pecas, Posicoes, Pendencias);
+        public ImplantacaoSanitaria ComRede(AlternativaSanitaria rede)
+        {
+            string nome = Nome;
+            if (rede.Nome.StartsWith(Rede.Nome + " · ", StringComparison.Ordinal))
+                nome += rede.Nome.Substring(Rede.Nome.Length);
+            return new ImplantacaoSanitaria(nome, rede, Pecas, Posicoes, Pendencias);
+        }
     }
 }

@@ -119,14 +119,17 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             {
                 var ramo=v.Portas.Single(p=>topologia.Segmentos[p.IndiceSegmento].Trecho.Tipo==TipoTrechoSanitario.Ventilacao);
                 saidasDeAr.Add(ramo.IndiceSegmento,v);
-                bool naCaixa=topologia.Segmentos[ramo.IndiceSegmento].Trecho.PecaId==caixa.Id;
+                var ar = topologia.Segmentos[ramo.IndiceSegmento].Trecho;
+                bool naCaixa=ar.PecaId==caixa.Id;
                 var f=copiaDe(naCaixa?perfil.ExemplarVentCaixa:perfil.ExemplarJuncao);
                 var (en,sa,la)=Perfil(f,naCaixa)??throw new InvalidOperationException("O exemplar não comporta a tomada de ventilação.");
                 int e=en.Id,s=sa.Id,l=la.Id;
                 var montante=v.Portas.Single(p=>!p.NoInicio&&p.IndiceSegmento!=ramo.IndiceSegmento);
                 var prox=topologia.Segmentos[montante.IndiceSegmento].Trecho;
                 var entradaDeAr=naCaixa?-direcaoCx:(prox.InicioMm.EmPes()-prox.FimMm.EmPes()).Normalize();
-                Alinhar(doc,f,s,-entradaDeAr);GirarAoRedorDaBoca(doc,f,s,Normal(Porta(f,l)),XYZ.BasisZ);
+                var direcaoDaSaida = ar.SaidaVentilacao == SaidaDeVentilacao.Original ? XYZ.BasisZ :
+                    (ar.FimMm.EmPes()-ar.InicioMm.EmPes()).Normalize();
+                Alinhar(doc,f,s,-entradaDeAr);GirarAoRedorDaBoca(doc,f,s,Normal(Porta(f,l)),direcaoDaSaida);
                 double tamanho=(Porta(f,e).Origin-Porta(f,s).Origin).DotProduct(entradaDeAr);
                 if(naCaixa)
                 {
@@ -143,10 +146,12 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                         var antes=Normal(Porta(f,l));var eixo=Normal(Porta(f,s));
                         var radial=(antes-eixo*antes.DotProduct(eixo)).Normalize();
                         var lateralDaTomada=direcaoCx.CrossProduct(XYZ.BasisZ).Normalize();
-                        foreach(double graus in new[]{0d,22.5,-22.5,45,-45})
+                        var direcoes = ar.SaidaVentilacao == SaidaDeVentilacao.Original
+                            ? new[]{0d,22.5,-22.5,45,-45}.Select(g => g*Math.PI/180)
+                                .Select(rad => XYZ.BasisZ*Math.Cos(rad)+lateralDaTomada*Math.Sin(rad))
+                            : new[]{direcaoDaSaida};
+                        foreach(var proposta in direcoes)
                         {
-                            double rad=graus*Math.PI/180;
-                            var proposta=XYZ.BasisZ*Math.Cos(rad)+lateralDaTomada*Math.Sin(rad);
                             var proj=(proposta-eixo*proposta.DotProduct(eixo)).Normalize();
                             double ang=Math.Atan2(eixo.DotProduct(radial.CrossProduct(proj)),radial.DotProduct(proj));
                             var giro=Transform.CreateRotationAtPoint(eixo,ang,origem);

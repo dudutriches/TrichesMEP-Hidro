@@ -20,12 +20,24 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         // Limite da pesquisa local de colunas para estas prévias, em mm.
         public const double AlcanceMm = 6000;
 
+        public static IReadOnlyList<AlternativaSanitaria> ProporComSaidas(AlternativaSanitaria alternativa,
+            double? topoAparelhosMm, IReadOnlyList<ColunaVentilacao> colunas, string sistemasComClasseSanitaria = null)
+        {
+            var receptores = new Dictionary<TrechoSanitario,int>();
+            var encaminhada = Propor(alternativa, topoAparelhosMm, colunas, sistemasComClasseSanitaria, receptores);
+            return SaidasDaAlca.Variar(alternativa, encaminhada, colunas, receptores);
+        }
+
         public static AlternativaSanitaria Propor(AlternativaSanitaria alternativa, double? topoAparelhosMm,
             IReadOnlyList<ColunaVentilacao> colunas)
             => Propor(alternativa, topoAparelhosMm, colunas, null);
 
         public static AlternativaSanitaria Propor(AlternativaSanitaria alternativa, double? topoAparelhosMm,
             IReadOnlyList<ColunaVentilacao> colunas, string sistemasComClasseSanitaria)
+            => Propor(alternativa, topoAparelhosMm, colunas, sistemasComClasseSanitaria, null);
+
+        private static AlternativaSanitaria Propor(AlternativaSanitaria alternativa, double? topoAparelhosMm,
+            IReadOnlyList<ColunaVentilacao> colunas, string sistemasComClasseSanitaria, Dictionary<TrechoSanitario,int> receptores)
         {
             var trechos = alternativa.Trechos.ToList();
             var pendencias = alternativa.Pendencias.ToList();
@@ -64,6 +76,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                             ocupadas.Add(altura);
                             ocupadas.Sort();
                             ligacoes[coluna.Id] = ocupadas;
+                            if (receptores != null) receptores.Add(espera.Trecho,coluna.Id);
                             propostas++;
                             ligada = true;
                             break;

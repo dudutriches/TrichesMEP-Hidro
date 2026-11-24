@@ -39,7 +39,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             a.Rede.DestinosAtendidos.Zip(b.Rede.DestinosAtendidos,(p,q) => p.ElementoId == q.ElementoId && p.ConectorId == q.ConectorId &&
                 p.Rede == q.Rede && p.PontoMm.Equals(q.PontoMm) && p.DirecaoExterna.Equals(q.DirecaoExterna) && p.DnMm == q.DnMm).All(iguais => iguais) &&
             a.Rede.Trechos.Zip(b.Rede.Trechos,(p,q) => p.Tipo == q.Tipo && p.PecaId == q.PecaId && p.InicioMm.Equals(q.InicioMm) &&
-                p.FimMm.Equals(q.FimMm) && p.DnMm == q.DnMm && p.Uhc == q.Uhc).All(iguais => iguais);
+                p.FimMm.Equals(q.FimMm) && p.DnMm == q.DnMm && p.Uhc == q.Uhc &&
+                p.SaidaVentilacao == q.SaidaVentilacao).All(iguais => iguais);
 
         internal bool Corresponde(UIDocument ui)
         {

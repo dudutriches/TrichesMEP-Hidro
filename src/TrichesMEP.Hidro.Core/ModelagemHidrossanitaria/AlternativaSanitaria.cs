@@ -10,6 +10,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         MaquinaLavarLouca, MaquinaLavarRoupa, MictorioValvula, MictorioCaixa, MictorioAutomatico
     }
     public enum TipoTrechoSanitario { Esgoto, Gordura, Ventilacao, Servico }
+    public enum SaidaDeVentilacao { Original, PeloTopo, TeInclinadoComJoelho45 }
 
     public sealed class EntradaCaixaSanitaria
     {
@@ -47,11 +48,12 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         public double Uhc { get; }
         public TipoTrechoSanitario Tipo { get; }
         public int? PecaId { get; }
+        public SaidaDeVentilacao SaidaVentilacao { get; internal set; }
         public bool ReducaoExcentricaMedida { get; internal set; }
         public PlanoDaJuncaoLateral JuncaoMedida { get; internal set; }
         public TrechoSanitario ComEixo(Ponto inicio, Ponto fim) =>
             new TrechoSanitario(inicio,fim,DnMm,Uhc,Tipo,PecaId)
-            { ReducaoExcentricaMedida=ReducaoExcentricaMedida, JuncaoMedida=JuncaoMedida };
+            { ReducaoExcentricaMedida=ReducaoExcentricaMedida, JuncaoMedida=JuncaoMedida, SaidaVentilacao=SaidaVentilacao };
         public double? DeclividadePercentual
         {
             get

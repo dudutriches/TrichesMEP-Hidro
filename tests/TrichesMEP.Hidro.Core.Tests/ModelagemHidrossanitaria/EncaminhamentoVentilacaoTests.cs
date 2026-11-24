@@ -91,6 +91,65 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         private static AlternativaSanitaria Rede(params TrechoSanitario[] trechos) =>
             Criar<AlternativaSanitaria>("Ensaio", trechos.ToList(), new List<string>());
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AlternaAlcaMantendoOEsgotoEAColunaNaMesmaBoca(bool comColuna)
+        {
+            var tomada = new Ponto(0,0,0);
+            var curva = new Ponto(-150,200,250);
+            var rede = Rede(
+                Trecho(new Ponto(-800,-600,20),tomada,100,TipoTrechoSanitario.Esgoto,1),
+                Trecho(tomada,new Ponto(800,600,-20),100,TipoTrechoSanitario.Esgoto,1),
+                Trecho(tomada,curva,50,TipoTrechoSanitario.Ventilacao,1),
+                Trecho(curva,new Ponto(curva.X,curva.Y,650),50,TipoTrechoSanitario.Ventilacao,1));
+            var colunas = comColuna ? new[] { new ColunaVentilacao(42,new Ponto(2100,1700,-1200),4700,100) }
+                : Array.Empty<ColunaVentilacao>();
+            var anterior = EncaminhamentoVentilacao.Propor(rede,1000,colunas);
+            var alternativas = EncaminhamentoVentilacao.ProporComSaidas(rede,1000,colunas);
+            Assert.Equal(2,alternativas.Count);
+            foreach (var alt in alternativas)
+            {
+                Assert.Equal(rede.Trechos.Take(2),alt.Trechos.Where(t => t.Tipo==TipoTrechoSanitario.Esgoto));
+                var ar = alt.Trechos.Where(t=>t.Tipo==TipoTrechoSanitario.Ventilacao).ToArray();
+                bool topo = ar[0].SaidaVentilacao==SaidaDeVentilacao.PeloTopo;
+                Assert.Equal(topo ? SaidaDeVentilacao.PeloTopo : SaidaDeVentilacao.TeInclinadoComJoelho45,ar[0].SaidaVentilacao);
+                Assert.Contains(topo ? "pelo topo" : "inclinado",alt.Nome);
+                Assert.True(ar.All(t => t.FimMm.Z>t.InicioMm.Z));
+                for(int i=1;i<ar.Length;i++) Assert.Equal(ar[i-1].FimMm,ar[i].InicioMm);
+                var nos = TopologiaConexoesSanitarias.Analisar(alt.Trechos).Nos;
+                var no = Assert.Single(nos,n=>n.Ventilacao);
+                Assert.Equal(TipoConexaoSanitaria.Te,no.Tipo);
+                Assert.Equal(90,no.AnguloGraus,7);
+                if (!topo)
+                {
+                    var cotovelo = Assert.Single(nos,n=>n.PontoMm.Equals(ar[0].FimMm));
+                    Assert.Equal(TipoConexaoSanitaria.Joelho,cotovelo.Tipo);
+                    Assert.Equal(45,cotovelo.AnguloGraus,7);
+                }
+                if(comColuna) Assert.Equal(anterior.Trechos.Last().FimMm,ar.Last().FimMm);
+                else Assert.Equal(650,ar.Last().FimMm.Z,7);
+            }
+            Assert.Equal(new[] { SaidaDeVentilacao.PeloTopo,SaidaDeVentilacao.TeInclinadoComJoelho45 },
+                alternativas.Select(a=>a.Trechos.First(t=>t.Tipo==TipoTrechoSanitario.Ventilacao).SaidaVentilacao));
+            Assert.All(rede.Trechos, t=>Assert.Equal(SaidaDeVentilacao.Original,t.SaidaVentilacao));
+        }
+
+        [Fact]
+        public void CaixaEBaciaMantemSuaRedeAoAlternarAsDuasSaidas()
+        {
+            var original = Configuracao();
+            var opcoes = EncaminhamentoVentilacao.ProporComSaidas(original,1000,Array.Empty<ColunaVentilacao>());
+            Assert.Equal(2,opcoes.Count);
+            foreach(var opcao in opcoes)
+            {
+                Assert.Equal(original.Trechos.Where(t=>t.Tipo==TipoTrechoSanitario.Esgoto),
+                    opcao.Trechos.Where(t=>t.Tipo==TipoTrechoSanitario.Esgoto));
+                Assert.Equal(new int?[]{1,2},opcao.Trechos.Where(t=>t.SaidaVentilacao!=SaidaDeVentilacao.Original)
+                    .Select(t=>t.PecaId).OrderBy(id=>id).ToArray());
+            }
+        }
+
         private static TrechoSanitario[] Entradas(AlternativaSanitaria baseProjeto, AlternativaSanitaria proposta, ColunaVentilacao coluna) =>
             proposta.Trechos.Skip(baseProjeto.Trechos.Count).Where(t =>
                 t.FimMm.X == coluna.BaseMm.X && t.FimMm.Y == coluna.BaseMm.Y).ToArray();

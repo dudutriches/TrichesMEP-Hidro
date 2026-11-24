@@ -420,6 +420,14 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                         catch (Exception e) when (e is InvalidOperationException || e is Autodesk.Revit.Exceptions.ApplicationException)
                         { problemas.Add("Sólidos após a montagem completa. "+e.Message); }
                     }
+                    if (problemas.Count == 0 && impedimentos.Count == 0)
+                        for (int i = 0; i < tubos.Length; i++)
+                        {
+                            if (topologia.Segmentos[i].Trecho.SaidaVentilacao == SaidaDeVentilacao.Original) continue;
+                            try { SaidasDeVentilacaoDaPrevia.Conferir(doc,topologia,tubos,i); }
+                            catch (Exception e) when (e is InvalidOperationException || e is Autodesk.Revit.Exceptions.ApplicationException)
+                            { problemas.Add("Saída da alça de ventilação. "+e.Message); }
+                        }
                     var elementos = tubos.Where(t => t != null).Cast<Element>().Concat(familias.Keys.Select(i => doc.GetElement(new ElementId(i))));
                     vigas.Conferir(doc,elementos,opcao.Pecas.Select(p => p.Id),vista,problemas.Count == 0 && impedimentos.Count == 0);
                     if (familias.Count > 0)
@@ -490,7 +498,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             return ids;
         }
 
-        private static void ConferirAnguloDoJoelho(FamilyInstance conexao,double previsto)
+        internal static void ConferirAnguloDoJoelho(FamilyInstance conexao,double previsto)
         {
             var bocas=PortasFisicas(conexao).ToArray();
             double graus=180-bocas[0].CoordinateSystem.BasisZ.AngleTo(bocas[1].CoordinateSystem.BasisZ)*180/Math.PI;

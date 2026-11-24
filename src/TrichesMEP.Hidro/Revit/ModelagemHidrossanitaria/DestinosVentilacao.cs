@@ -11,17 +11,17 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
     internal static class DestinosVentilacao
     {
         internal static IReadOnlyList<AlternativaSanitaria> NoModelo(Document doc, IReadOnlyList<PecaSanitaria> pecas)
-            => Ventilar(doc, pecas.Select(p => p.Id), PlanejadorSanitario.Gerar(pecas));
+            => Ventilar(doc, pecas.Select(p => p.Id), PlanejadorSanitario.Gerar(pecas)).SelectMany(redes => redes).ToArray();
 
         internal static IReadOnlyList<ImplantacaoSanitaria> NoModelo(Document doc, IReadOnlyList<PecaSanitaria> pecas,
             ContextoImplantacao contexto)
         {
             var cenarios = GeradorImplantacoes.Gerar(pecas, contexto);
             var redes = Ventilar(doc, pecas.Select(p => p.Id), cenarios.Select(c => c.Rede).ToList());
-            return cenarios.Select((c, i) => c.ComRede(redes[i])).ToArray();
+            return cenarios.SelectMany((c, i) => redes[i].Select(c.ComRede)).ToArray();
         }
 
-        private static IReadOnlyList<AlternativaSanitaria> Ventilar(Document doc, IEnumerable<int> ids,
+        private static IReadOnlyList<IReadOnlyList<AlternativaSanitaria>> Ventilar(Document doc, IEnumerable<int> ids,
             IReadOnlyList<AlternativaSanitaria> alternativas)
         {
             var elementos = ids.Select(id => doc.GetElement(new ElementId(id))).ToList();
@@ -41,7 +41,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             double? cota = caixas.All(c => c != null) ? (double?)(caixas.Max(c => c.Max.Z) * Medida.MmPorPe) : null;
             var terminais = alternativas.SelectMany(a => a.Trechos).Where(t => t.Tipo == TipoTrechoSanitario.Ventilacao)
                 .Select(t => t.FimMm).ToList();
-            if (terminais.Count == 0) return alternativas;
+            if (terminais.Count == 0) return alternativas.Select(a => (IReadOnlyList<AlternativaSanitaria>)new[] { a }).ToArray();
             double alcance = EncaminhamentoVentilacao.AlcanceMm;
             var minimo = new Ponto(terminais.Min(p => p.X) - alcance, terminais.Min(p => p.Y) - alcance, terminais.Min(p => p.Z) - alcance);
             var maximo = new Ponto(terminais.Max(p => p.X) + alcance, terminais.Max(p => p.Y) + alcance,
@@ -75,7 +75,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 }
             }
             string nomes = string.Join(", ", sistemasComClasseSanitaria.Select(s => "“" + s + "”"));
-            return alternativas.Select(a => EncaminhamentoVentilacao.Propor(a, cota, colunas, nomes)).ToList();
+            return alternativas.Select(a => EncaminhamentoVentilacao.ProporComSaidas(a, cota, colunas, nomes)).ToArray();
         }
     }
 }
