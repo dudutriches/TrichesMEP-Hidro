@@ -19,8 +19,7 @@ namespace TrichesMEP.Hidro.Loader.Tests
 
             foreach (var botao in botoes)
             {
-                string modo = botao.Id == "OneClickModelling" ? "ReadOnly" : "Manual";
-                Assert.Matches(@"\[Transaction\(TransactionMode\." + modo + @"\)\]\s+public sealed class Cmd_" +
+                Assert.Matches(@"\[Transaction\(TransactionMode\.Manual\)\]\s+public sealed class Cmd_" +
                     Regex.Escape(botao.Id) + @" : IExternalCommand", fonte);
                 Assert.Contains("Encaminhador.Executar(App.Comando(\"" + botao.Id + "\"), commandData, ref message, elements)", fonte);
             }

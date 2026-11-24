@@ -31,7 +31,8 @@ namespace TrichesMEP.Hidro.Loader
         }
     }
 
-    [Transaction(TransactionMode.ReadOnly)]
+    // Manual: o ensaio da primeira alternativa abre transação temporária ainda dentro do Execute.
+    [Transaction(TransactionMode.Manual)]
     public sealed class Cmd_OneClickModelling : IExternalCommand
     {
         public Result Execute(ExternalCommandData commandData, ref string message, ElementSet elements)
