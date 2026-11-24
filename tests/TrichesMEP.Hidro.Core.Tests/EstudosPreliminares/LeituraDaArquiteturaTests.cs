@@ -1,0 +1,256 @@
+using System.Collections.Generic;
+using System.Linq;
+using Newtonsoft.Json.Linq;
+using Xunit;
+using L = TrichesMEP.Hidro.Core.EstudosPreliminares.LeituraDaArquitetura;
+
+namespace TrichesMEP.Hidro.Core.Tests.EstudosPreliminares
+{
+    // Regras que o coletor do Revit aplica ao que lê do modelo; aqui, sem o Revit.
+    public sealed class LeituraDaArquiteturaTests
+    {
+        private const string GuidIfc = "2O2Fr$t4X7Zf8NOew3FLOH";
+        private const string OutroGuidIfc = "0wMqN7X7j0Qe8bHHk_cG$X";
+
+        [Theory]
+        [InlineData("Pset_SpaceCommon.NetFloorArea", "netfloorarea")]
+        [InlineData("Área Líquida", "arealiquida")]
+        [InlineData("IFC Export As", "ifcexportas")]
+        [InlineData(null, "")]
+        public void UltimoNomeIgnoraAcentosEspacosEPrefixo(string nome, string esperado) => Assert.Equal(esperado, L.UltimoNome(nome));
+
+        [Theory]
+        [InlineData("Qto_SpaceBaseQuantities.NetFloorArea", L.AreaLiquida)]
+        [InlineData("Área útil", L.AreaLiquida)]
+        [InlineData("GrossFloorArea", L.AreaBruta)]
+        [InlineData("Área", L.AreaSemNatureza)]
+        [InlineData("Perímetro", null)]
+        public void NaturezaDaAreaVemDoNomeDaPropriedade(string nome, string esperada) => Assert.Equal(esperada, L.NaturezaDaArea(nome));
+
+        [Fact]
+        public void NaturezaAdotadaPrefereLiquidaDepoisANaoDeclaradaEABrutaPorUltimo()
+        {
+            Assert.Equal(L.AreaLiquida, L.NaturezaAdotada(new[] { L.AreaBruta, L.AreaSemNatureza, L.AreaLiquida }));
+            Assert.Equal(L.AreaSemNatureza, L.NaturezaAdotada(new[] { L.AreaBruta, L.AreaSemNatureza }));
+            Assert.Equal(L.AreaBruta, L.NaturezaAdotada(new[] { L.AreaBruta }));
+            Assert.Equal(L.AreaBruta, L.NaturezaAdotada(new string[0]));
+        }
+
+        [Theory]
+        [InlineData("12,5 m²", 12.5, "m²")]
+        [InlineData(" 12.5m2 ", 12.5, "m2")]
+        [InlineData("1500 cm2", 0.15, "cm2")]
+        [InlineData("2000000 mm^2", 2.0, "mm^2")]
+        [InlineData("100 ft²", 9.290304, "ft²")]
+        [InlineData("10 sq ft", 0.9290304, "sq ft")]
+        [InlineData("+3 M2", 3.0, "M2")]
+        public void AreaEmTextoComUnidadeExplicitaVaiParaMetrosQuadrados(string texto, double m2, string unidade)
+        {
+            Assert.True(L.TentarAreaTexto(texto, out double lido, out string unidadeLida, out string conversao));
+            Assert.Equal(m2, lido, 9);
+            Assert.Equal(unidade, unidadeLida);
+            Assert.StartsWith("Unidade explícita no texto: " + unidade + "; fator para m² = ", conversao);
+        }
+
+        [Theory]
+        [InlineData("12 m")]
+        [InlineData("-3 m2")]
+        [InlineData("m2")]
+        [InlineData("doze m2")]
+        [InlineData(null)]
+        public void TextoSemAreaInequivocaNaoEhLido(string texto) => Assert.False(L.TentarAreaTexto(texto, out _, out _, out _));
+
+        private static JObject Area(double? m2, string propriedade = "NetFloorArea")
+        {
+            JObject area = L.AreaVazia();
+            area["natureza"] = L.AreaLiquida;
+            area["propriedade"] = propriedade;
+            area["valorM2"] = m2.HasValue ? new JValue(m2.Value) : JValue.CreateNull();
+            return area;
+        }
+
+        [Fact]
+        public void AreasConcordantesSaoAdotadasEFicamTodasComoCandidatas()
+        {
+            var pendencias = new JArray();
+            JObject escolhida = L.EscolherArea(new[] { Area(20.0), Area(20.00005, "Qto.NetFloorArea") }, L.AreaLiquida, pendencias);
+            Assert.Equal(20.0, (double)escolhida["valorM2"]);
+            Assert.Equal("NetFloorArea", (string)escolhida["propriedade"]);
+            Assert.Empty(pendencias);
+            Assert.Equal(new[] { 20.0, 20.00005 }, escolhida["candidatos"].Select(c => (double)c["valorM2"]));
+        }
+
+        [Fact]
+        public void AreasConflitantesNaoSaoAdotadasMasCadaCandidataGuardaOSeuValor()
+        {
+            var entrada = new[] { Area(20.0), Area(21.0, "Qto.NetFloorArea") };
+            var pendencias = new JArray();
+            JObject escolhida = L.EscolherArea(entrada, L.AreaLiquida, pendencias);
+            Assert.Equal(JTokenType.Null, escolhida["valorM2"].Type);
+            Assert.Contains("conflitantes entre instância/tipo", (string)pendencias.Single());
+            // A primeira candidata é a leitura que deixou de ser adotada; o valor dela continua registrado.
+            Assert.Equal(new[] { 20.0, 21.0 }, escolhida["candidatos"].Select(c => (double)c["valorM2"]));
+            Assert.Equal(20.0, (double)entrada[0]["valorM2"]);
+        }
+
+        [Fact]
+        public void CandidataSemValorImpedeAAdocao()
+        {
+            var pendencias = new JArray();
+            JObject escolhida = L.EscolherArea(new[] { Area(20.0), Area(null, "Qto.NetFloorArea") }, L.AreaLiquida, pendencias);
+            Assert.Equal(JTokenType.Null, escolhida["valorM2"].Type);
+            Assert.Single(pendencias);
+        }
+
+        [Fact]
+        public void SemPropriedadeDeAreaPedeAreaManual()
+        {
+            var pendencias = new JArray();
+            JObject area = L.EscolherArea(new JObject[0], L.AreaBruta, pendencias);
+            Assert.Equal(L.AreaAusente, (string)area["natureza"]);
+            Assert.Equal(JTokenType.Null, area["valorM2"].Type);
+            Assert.Null(area["candidatos"]);
+            Assert.Equal("Área IFC ausente; informe área manual documentada.", (string)pendencias.Single());
+        }
+
+        [Theory]
+        [InlineData(L.AreaBruta, "Só foi encontrada área bruta; sua adoção exige escolha explícita.")]
+        [InlineData(L.AreaSemNatureza, "Natureza líquida/bruta da área IFC não identificada; confirme antes de adotar.")]
+        public void AreaQueNaoEhLiquidaFicaComValorMasPedeConfirmacao(string natureza, string aviso)
+        {
+            var pendencias = new JArray();
+            JObject escolhida = L.EscolherArea(new[] { Area(20.0) }, natureza, pendencias);
+            Assert.Equal(20.0, (double)escolhida["valorM2"]);
+            Assert.Equal(aviso, (string)pendencias.Single());
+        }
+
+        [Theory]
+        [InlineData(GuidIfc, true)]
+        [InlineData(OutroGuidIfc, true)]
+        [InlineData("4O2Fr$t4X7Zf8NOew3FLOH", false)]
+        [InlineData("2O2Fr$t4X7Zf8NOew3FLO", false)]
+        [InlineData("46df919e-63d8-4c98-a324-c79897657137", true)]
+        [InlineData("", false)]
+        [InlineData(null, false)]
+        public void GuidValidoEhGlobalIdDoIfcOuGuidComum(string valor, bool valido) => Assert.Equal(valido, L.GuidValido(valor));
+
+        [Fact]
+        public void TipoDeEspacoContaComoEspaco()
+        {
+            Assert.Equal(new[] { L.EspacoIfc }, L.ClassesIfc("IfcSpaceType.USERDEFINED"));
+            Assert.Equal(new[] { "IfcSpace", "IfcZone" }, L.ClassesIfc("IfcSpace; IfcZone"));
+            Assert.Empty(L.ClassesIfc(null));
+            Assert.True(L.CitaClasseIfc("IfcWallStandardCase"));
+            Assert.False(L.CitaClasseIfc("Parede"));
+        }
+
+        [Fact]
+        public void EspacoImportadoComUmaClasseEUmGuidValidoEhValido()
+        {
+            L.IdentidadeIfc id = L.Identificar(new[] { L.EspacoIfc }, new[] { GuidIfc }, importado: true);
+            Assert.True(id.Valido);
+            Assert.True(id.EspacoCandidato);
+            Assert.Equal(GuidIfc, id.Guid);
+            Assert.Equal(L.EspacoIfc, id.Entidade);
+            Assert.Empty(id.Pendencias);
+        }
+
+        [Fact]
+        public void ImportacaoPrecisaDeIndicioNoObjetoOuDeOrigemIfc()
+        {
+            L.IdentidadeIfc semIndicio = L.Identificar(new[] { L.EspacoIfc }, new[] { GuidIfc }, importado: false);
+            Assert.False(semIndicio.Valido);
+            Assert.Contains("não comprova objeto importado", semIndicio.Pendencias.Single());
+            Assert.True(L.Identificar(new[] { L.EspacoIfc }, new[] { GuidIfc }, importado: false, origemIfc: true).Valido);
+        }
+
+        [Fact]
+        public void ClassificacaoOuGuidAmbiguosExcluemOEspaco()
+        {
+            L.IdentidadeIfc duasClasses = L.Identificar(new[] { L.EspacoIfc, "IfcZone" }, new[] { GuidIfc }, importado: true);
+            Assert.False(duasClasses.Valido);
+            Assert.Equal("IfcSpace; IfcZone", duasClasses.Entidade);
+            Assert.StartsWith("Classificação IFC conflitante", duasClasses.Pendencias.Single());
+
+            L.IdentidadeIfc doisGuids = L.Identificar(new[] { L.EspacoIfc }, new[] { GuidIfc, OutroGuidIfc }, importado: true);
+            Assert.Null(doisGuids.Guid);
+            Assert.StartsWith("GUID IFC conflitante", doisGuids.Pendencias.Single());
+
+            L.IdentidadeIfc guidInvalido = L.Identificar(new[] { L.EspacoIfc }, new[] { "abc" }, importado: true);
+            Assert.StartsWith("GUID IFC da instância inválido", guidInvalido.Pendencias.Single());
+
+            L.IdentidadeIfc semGuid = L.Identificar(new[] { L.EspacoIfc }, new string[0], importado: true);
+            Assert.StartsWith("IfcSpace sem GUID IFC válido e único", semGuid.Pendencias.Single());
+        }
+
+        [Fact]
+        public void ObjetoQueNaoEhEspacoNaoTemPendenciaDeEspaco()
+        {
+            L.IdentidadeIfc parede = L.Identificar(new[] { "IfcWall" }, new string[0], importado: true);
+            Assert.False(parede.EspacoCandidato);
+            Assert.False(parede.Valido);
+            Assert.Empty(parede.Pendencias);
+        }
+
+        // Uma linha da prévia no formato que o coletor grava.
+        private static JObject Linha(string natureza, double? area, string nome = "Sala", string fonte = L.ProjetoAtual) => new JObject
+        {
+            ["origem"] = new JObject { ["projetoId"] = "projeto", ["fonteId"] = fonte, ["ifcGuid"] = GuidIfc },
+            ["lido"] = new JObject
+            {
+                ["nome"] = nome, ["numero"] = "101", ["nivel"] = "Térreo", ["unidade"] = "A1", ["faseId"] = "1", ["opcaoId"] = L.ModeloPrincipal,
+                ["area"] = new JObject { ["natureza"] = natureza, ["valorM2"] = area.HasValue ? new JValue(area.Value) : JValue.CreateNull() }
+            },
+            ["adotado"] = new JObject { ["incluir"] = true },
+            ["pendencias"] = new JArray()
+        };
+
+        [Fact]
+        public void RoomERepresentacaoIfcConcordantesViramUmaLinha()
+        {
+            JObject room = Linha(L.AreaDoAmbienteRevit, 20.0), ifc = Linha(L.AreaLiquida, 20.00005);
+            var linhas = new List<JObject> { room, ifc };
+            var pendencias = new JArray();
+            L.ConciliarRepresentacoes(linhas, pendencias, "Arquitetura");
+            Assert.Same(room, linhas.Single());
+            Assert.True(JToken.DeepEquals(ifc["lido"], room["lido"]["representacoesEquivalentes"][0]));
+            Assert.True(JToken.DeepEquals(ifc["origem"], room["origem"]["representacoesEquivalentes"][0]));
+            Assert.StartsWith("Arquitetura: Room e representação IFC", (string)pendencias.Single());
+        }
+
+        [Theory]
+        [InlineData("Sala 2", 20.0, L.AreaLiquida)]
+        [InlineData("Sala", 21.0, L.AreaLiquida)]
+        [InlineData("Sala", 20.0, L.AreaBruta)]
+        [InlineData("", 20.0, L.AreaLiquida)]
+        public void GuidRepetidoSemConcordanciaPlenaExcluiAsDuas(string nome, double area, string natureza)
+        {
+            var linhas = new List<JObject> { Linha(L.AreaDoAmbienteRevit, 20.0), Linha(natureza, area, nome) };
+            var pendencias = new JArray();
+            L.ConciliarRepresentacoes(linhas, pendencias, "Arquitetura");
+            Assert.Equal(2, linhas.Count);
+            Assert.All(linhas, l => Assert.False((bool)l["adotado"]["incluir"]));
+            Assert.All(linhas, l => Assert.StartsWith("GUID IFC repetido/conflitante", (string)((JArray)l["pendencias"]).Single()));
+            Assert.Equal("Arquitetura: GUID IFC repetido/conflitante " + GuidIfc + "; ocorrências excluídas até revisão.", (string)pendencias.Single());
+        }
+
+        [Fact]
+        public void TresOcorrenciasDoMesmoGuidNuncaSaoConciliadas()
+        {
+            var linhas = new List<JObject> { Linha(L.AreaDoAmbienteRevit, 20.0), Linha(L.AreaLiquida, 20.0), Linha(L.AreaLiquida, 20.0) };
+            L.ConciliarRepresentacoes(linhas, new JArray(), "Arquitetura");
+            Assert.Equal(3, linhas.Count);
+            Assert.All(linhas, l => Assert.False((bool)l["adotado"]["incluir"]));
+        }
+
+        [Fact]
+        public void LeituraDeVariasOrigensAvisaOcorrenciasDistintasEGuidRepetidoEntreElas()
+        {
+            Assert.Empty(L.AvisosEntreOrigens(new JArray(Linha(L.AreaLiquida, 20.0)), 1));
+            var avisos = L.AvisosEntreOrigens(new JArray(Linha(L.AreaDoAmbienteRevit, 20.0), Linha(L.AreaLiquida, 20.0, fonte: "vinculo")), 2).ToList();
+            Assert.Equal(2, avisos.Count);
+            Assert.StartsWith("Confirme que as fontes escolhidas são ocorrências reais distintas.", avisos[0]);
+            Assert.Equal("GUID IFC " + GuidIfc + " aparece em fontes distintas; confirme instâncias reais ou exclua representações equivalentes.", avisos[1]);
+        }
+    }
+}

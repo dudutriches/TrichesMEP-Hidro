@@ -1,0 +1,46 @@
+# Interface de Estudos Preliminares — 13/11/2026
+
+Refinamento solicitado a partir do aplicativo local Recalque, referência `recalque-potavel_49.html`.
+
+## Direção aplicada
+
+- Seções com superfície própria e cabeçalho delimitado; títulos de 23 px e números de 16 px em selo de 36 px.
+- Hanken Grotesk e Bricolage Grotesque reutilizadas dos arquivos locais já distribuídos com os memoriais.
+- Campos de 15 px, controles com altura mínima de 38 px, intervalo de 12 × 14 px entre campos, valores de resumo de 28 px e unidades menores.
+- Navegação lateral com seção atual; abaixo de 850 px, navegação horizontal. Identificação retrátil, recolhida inicialmente; o atalho de navegação a expande sem apagar os campos.
+- Azul para água e verde para resíduos. Temas escuro e claro; foco de teclado visível.
+- Imagem de reservatório e documento de 72 px no cabeçalho (56 px em áreas menores que 520 px).
+- Janela solicitada de 1280 × 860 DIP: o comando limita à área de trabalho e abre com 85% desse tamanho; redimensionável até 780 × 520 DIP (ou o tamanho de abertura, se menor).
+
+O espaço nativo de `LargeImage` do Revit permanece em 32 px. O preparo remove margens transparentes mantendo a proporção: Estudos passa de 25 × 21 para 30 × 27 px visíveis, Diagnóstico de 27 × 28 para 29 × 30 e Traçar Ramal de 24 × 26 para 29 × 30. Originais preservados. A imagem da janela é copiada para dentro de `ui`, raiz publicada pelo WebView2.
+
+## Limites da alteração
+
+O esquema do estudo, os coeficientes, o motor de cálculo, a coleta e o conteúdo dos memoriais não foram modificados neste refinamento. `estudos-impressao.css` conserva as regras anteriores completas e é carregado somente em `print`, antes de `memorial.css`. A capa e a logo dos memoriais permanecem intactas.
+
+## Consulta de consumo e imagens
+
+- Tabela retrátil com os 37 critérios existentes no catálogo do Recalque, busca sem distinção de acentos, fonte, unidade e base populacional. O critério personalizado continua disponível no formulário.
+- Consultar ou filtrar não altera dados. “Usar critério” acrescenta uma parcela sem quantidade informada e preserva as parcelas e o consumo adotado existentes.
+- 27 fotos WebP, extraídas byte a byte do Recalque local, disponíveis offline; 65 correspondências entre marca e volume. Proveniência e hashes em `reservatorios-assets/proveniencia.json`.
+- A legenda informa quando a foto representa a linha de catálogo. Volumes sem imagem apresentam mensagem explícita; não recebem imagem aproximada. Não houve nova verificação dos catálogos dos fabricantes.
+- A mudança de volume atualiza apenas a figura, preservando foco do seletor, quantidade e volume útil.
+
+## Verificação
+
+- 87 testes Node aprovados, incluindo adoção explícita, preservação de dados manuais, inclusão pela tabela, correspondência das imagens, foco do seletor e emissão dos memoriais.
+- Compilação Release sem erros ou avisos.
+- Preparo dos ícones executado no PowerShell 5.1, determinístico; PNGs 16/32/128 com transparência.
+- Inspeção em navegador: largura ampla e prévias reais em iframes de 1280, 780 e 390 px. Temas claro e escuro, navegação e cabeçalhos conferidos. Sem transbordamento horizontal da página; tabelas e navegação estreita têm rolagem própria.
+- Contraste calculado sobre estilos renderizados: rótulos 9,52:1 no escuro e 5,83:1 no claro; ação principal 7,94:1 e 6,38:1. Avisos estáticos do detector misturavam regras de impressão e temas; as combinações renderizadas foram verificadas separadamente.
+- Revisão independente corrigiu o caminho da imagem no host virtual e confirmou equivalência literal das regras de impressão anteriores.
+- Revisão independente da tabela e das fotos corrigiu a substituição desnecessária do seletor ao mudar o volume. Sem demais regressões identificadas.
+- Inspeção adicional: identificação abre, recolhe e conserva o texto; busca “residencial” retorna dois critérios; foto Fortlev 5.000 L carregada e legível na janela compacta. Tabela conferida no tema claro e reservatórios no escuro.
+
+## Evidência nativa
+
+Pacote R02 (`0.2.0.2512`, commit `3f87782`) carregado pelo loader instalado: três botões atualizados; clique no botão Estudos abriu a nova janela no Revit 2023. A fonte do projeto atual apareceu. Cinco documentos abertos foram preservados, sem salvar projetos. A inspeção da janela não equivale à validação do coletor de ambientes.
+
+Pacote R03 (`0.2.0.2513`, commit `15d3bb6`) instalado com 70 arquivos conferidos por SHA-256 e `current.txt` apontando para `0.2.0_20261113_r03`. Loader e manifesto `.addin` idênticos foram mantidos. A abertura desta revisão no Revit ficou pendente: a inspeção da interface revelou seleção de origem de ramal em andamento num projeto do usuário, apesar de a Ponte informar janela livre. Nenhum comando foi enviado à Ponte e a operação em andamento não foi cancelada. O próximo clique em Estudos usa a revisão nova.
+
+A prova de navegador não substitui o clique no botão instalado nem o teste do coletor dentro do Revit. Evidências nativas são registradas separadamente.

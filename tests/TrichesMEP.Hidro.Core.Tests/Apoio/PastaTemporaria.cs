@@ -1,13 +1,8 @@
 using System;
 using System.IO;
-using TrichesMEP.Hidro.Core.Infra;
 
 namespace TrichesMEP.Hidro.Core.Tests.Apoio
 {
-    /// <summary>
-    /// Pasta nova em %TEMP%\TrichesMEP_testes\&lt;guid&gt;, apagada no Dispose
-    /// (inclusive arquivos marcados como somente leitura). Falha ao apagar não derruba o teste.
-    /// </summary>
     public sealed class PastaTemporaria : IDisposable
     {
         public PastaTemporaria()
@@ -17,10 +12,6 @@ namespace TrichesMEP.Hidro.Core.Tests.Apoio
         }
 
         public string Caminho { get; }
-
-        /// <summary>Caminhos com PastaConfig = &lt;pasta&gt;\config e dados locais em &lt;pasta&gt;\local (nenhuma das duas é criada).</summary>
-        public Caminhos CriarCaminhos() =>
-            new Caminhos(Path.Combine(Caminho, "config"), Path.Combine(Caminho, "local"));
 
         public void Dispose()
         {

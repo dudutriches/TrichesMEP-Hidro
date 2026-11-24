@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using TrichesMEP.Hidro.Core.Geometria;
 
 namespace TrichesMEP.Hidro.Core.Diagnostico
 {
@@ -29,8 +30,11 @@ namespace TrichesMEP.Hidro.Core.Diagnostico
             return csv.ToString();
         }
 
-        private static string Numero(double? valor) => ComponenteRede.Finito(valor)
-            ? valor.Value.ToString("G", CultureInfo.InvariantCulture) : "";
+        // O separador ";" e o BOM são os do Excel em português, e os decimais também: com ponto, ele lê "12.5" como data.
+        private static readonly CultureInfo Excel = CultureInfo.GetCultureInfo("pt-BR");
+
+        private static string Numero(double? valor) => Medida.Finito(valor)
+            ? valor.Value.ToString("G", Excel) : "";
 
         // Planilhas podem interpretar texto como fórmula, mesmo com espaços/controles iniciais.
         // Números passam somente por Numero e preservam o sinal da coordenada.

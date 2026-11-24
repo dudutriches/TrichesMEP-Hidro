@@ -1,0 +1,48 @@
+// O que vale para o estudo inteiro: identificação, mensagens, tema, resumo calculado e os comandos do cabeçalho.
+import { referencia } from './catalogo.mjs';
+import { MEMORIAL_INTEGRADO, MEMORIAL_DE_RESIDUOS } from './memorial.mjs';
+import { renderizarResultado } from './resultado-tela.mjs';
+import * as loja from './loja.mjs';
+import * as sessao from './sessao.mjs';
+import { $, el } from './dom.mjs';
+import { textual } from './campos.mjs';
+
+const { estado } = loja;
+const IDENTIFICACAO = [['obra', 'Obra'], ['cliente', 'Cliente'], ['responsavel', 'Responsável técnico'], ['registro', 'Registro profissional'],
+  ['art', 'ART'], ['endereco', 'Endereço'], ['revisao', 'Revisão']];
+
+function desenharIdentificacao(painel) {
+  const host = $('campos-identificacao');
+  host.replaceChildren();
+  textual(painel, host, 'Nome do estudo', ['nome']);
+  for (const [chave, nome] of IDENTIFICACAO) textual(painel, host, nome, ['identificacao', chave]);
+}
+
+// O resumo só aparece enquanto vale para o estudo como está; qualquer mudança pede novo cálculo.
+function desenharResultado() {
+  if (estado.calculoAtual) $('painel-resultado').innerHTML = renderizarResultado(estado.calculo, estado.aba);
+  else $('painel-resultado').replaceChildren(el('p', 'Premissas alteradas. Calcule novamente para atualizar o resumo.', 'vazio'));
+}
+
+function desenharTema() {
+  document.documentElement.setAttribute('data-tema', estado.escuro ? 'escuro' : 'claro');
+  $('btn-tema').textContent = estado.escuro ? 'Tema claro' : 'Tema escuro';
+}
+
+const podeDescartar = () => !estado.alterado || confirm('Este estudo tem alterações não salvas. Deseja descartá-las e continuar?');
+
+export function iniciarEstudo() {
+  loja.observar([['estudo', 'nome'], ['estudo', 'identificacao']], desenharIdentificacao);
+  loja.observar([['calculo'], ['aba']], desenharResultado);
+  loja.observar([['tema']], desenharTema);
+  loja.observar([['mensagem']], () => { $('mensagem').textContent = estado.mensagem; });
+  loja.observar([['versao']], () => { $('versao').textContent = estado.versao; });
+  $('referencia').textContent = `${referencia.arquivo} · ${referencia.tabelasVersao} · SHA-256 ${referencia.sha256}`;
+  $('btn-calcular').addEventListener('click', loja.recalcular);
+  $('btn-salvar').addEventListener('click', sessao.salvar);
+  $('btn-abrir').addEventListener('click', () => { if (podeDescartar()) sessao.abrir(); });
+  $('btn-fechar').addEventListener('click', () => { if (podeDescartar()) sessao.fechar(); });
+  $('btn-pdf').addEventListener('click', () => sessao.exportarPdf(MEMORIAL_INTEGRADO));
+  $('btn-pdf-residuos').addEventListener('click', () => sessao.exportarPdf(MEMORIAL_DE_RESIDUOS));
+  $('btn-tema').addEventListener('click', () => sessao.gravarTema(loja.alternarTema()));
+}

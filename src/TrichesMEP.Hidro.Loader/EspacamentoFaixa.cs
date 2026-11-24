@@ -7,7 +7,7 @@ namespace TrichesMEP.Hidro.Loader
     /// <summary>Mesma largura lógica para os botões grandes da própria aba; pilhas pequenas permanecem nativas.</summary>
     internal static class EspacamentoFaixa
     {
-        internal const double LarguraGrande = 74;
+        internal const double LarguraGrande = 104;
 
         internal static void Aplicar(FaixaDef def)
         {

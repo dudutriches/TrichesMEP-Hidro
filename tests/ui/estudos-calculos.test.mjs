@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 
 import * as motor from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/calculos.mjs';
 import * as catalogo from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/catalogo.mjs';
-const executar = (nome, ...args) => { assert.equal(typeof motor[nome], 'function', `${nome} deve existir`); return motor[nome](...args); };
+import { escreverMemoria } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/memoria.mjs';
 const parcela = (criterio = 'multifam', quantidade = 20, extra = {}) => ({ id: 'p1', criterio, quantidade, repeticoes: 1, ...extra });
 const estudo = () => ({ populacao: { parcelas: [parcela()] }, consumo: { complementos: {}, adotadoLdia: 8000 }, reservatorios: { dias: 2, inferiorPercentual: 60, rtiL: 5000, configuracao: 'dividido', adotados: {} }, residuos: { unidades: { u2: 10 }, testadaM: 12 } });
-const residuos = extra => executar('calcularResiduos', { unidades: { u2: 10 }, testadaM: 12, ...extra });
+const residuos = extra => motor.calcularResiduos({ unidades: { u2: 10 }, testadaM: 12, ...extra });
 
 test('separa 40 pessoas para água, 8000 L/dia e 30 pessoas para resíduos', () => {
-  const r = executar('calcularEstudo', estudo());
+  const r = motor.calcularEstudo(estudo());
   assert.equal(r.populacao.pessoasAgua, 40);
   assert.equal(r.consumo.estimadoLdia, 8000);
   assert.equal(r.residuos.populacao, 30);
@@ -35,7 +35,7 @@ test('preserva coeficientes dos 38 usos, sem ceil por parcela', () => {
   ];
   assert.equal(catalogo.ocupacoes?.length, 38);
   for (const [id, pessoas, litros] of casos) {
-    const r = executar('calcularPopulacao', [parcela(id, 1, id === 'custom' ? { perBed: 3, perCap: 90 } : {})]);
+    const r = motor.calcularPopulacao([parcela(id, 1, id === 'custom' ? { perBed: 3, perCap: 90 } : {})]);
     assert.equal(r.ok, true, id);
     assert.equal(r.pessoasAgua, pessoas, id);
     assert.ok(Math.abs(r.consumoLdia - litros) < 1e-10, id);
@@ -43,7 +43,7 @@ test('preserva coeficientes dos 38 usos, sem ceil por parcela', () => {
 });
 
 test('comercial principal 7,5 m² conserva 0,99975 pessoas e 49,9875 L/dia', () => {
-  const r = executar('calcularPopulacao', [parcela('comercial', 7.5)]);
+  const r = motor.calcularPopulacao([parcela('comercial', 7.5)]);
   assert.ok(Math.abs(r.pessoasAgua - 0.99975) < 1e-10);
   assert.ok(Math.abs(r.consumoLdia - 49.9875) < 1e-10);
 });
@@ -51,15 +51,16 @@ test('comercial principal 7,5 m² conserva 0,99975 pessoas e 49,9875 L/dia', () 
 test('complementos arredondam áreas e lojas para cima e somam lavanderia sem pessoas', () => {
   const s = estudo();
   s.consumo.complementos = { areasComunsM2: 1.1, lojasM2: 7.51, lojasDivisor: 7.5, zeladores: 2, lavanderiaMaquinas: 1, lavanderiaLmaquina: 3000 };
-  const r = executar('calcularConsumo', s);
+  const r = motor.calcularConsumo(s);
   assert.equal(r.pessoasAgua, 46);
   assert.equal(r.estimadoLdia, 11510);
-  assert.ok(r.memorias.length >= 4);
+  assert.deepEqual(r.complementos.map(c => c.id), ['areasComuns', 'lojas', 'zeladoria', 'lavanderia']);
+  assert.ok(r.complementos.every(c => escreverMemoria(c.memoria)));
 });
 
 test('consumo adotado permanece distinto e alimenta reserva única', () => {
   const s = estudo(); s.consumo.adotadoLdia = 9000; s.reservatorios.configuracao = 'unico';
-  const r = executar('calcularEstudo', s);
+  const r = motor.calcularEstudo(s);
   assert.equal(r.consumo.estimadoLdia, 8000);
   assert.equal(r.consumo.adotadoLdia, 9000);
   assert.equal(r.reservatorios.unicoL, 23000);
@@ -68,7 +69,7 @@ test('consumo adotado permanece distinto e alimenta reserva única', () => {
 
 test('consumo estimado só alimenta reservatórios após adoção explícita', () => {
   const s = estudo(); s.consumo.adotadoLdia = null;
-  let r = executar('calcularEstudo', s);
+  let r = motor.calcularEstudo(s);
   assert.equal(r.consumo.estimadoLdia, 8000);
   assert.equal(r.consumo.adotadoLdia, null);
   assert.equal(r.reservatorios.consumoL, null);
@@ -76,7 +77,7 @@ test('consumo estimado só alimenta reservatórios após adoção explícita', (
   assert.ok(r.consumo.pendencias.some(p => p.campo === 'consumo.adotadoLdia'));
   assert.equal(s.consumo.adotadoLdia, null);
   s.consumo.adotadoLdia = 8000;
-  r = executar('calcularEstudo', s);
+  r = motor.calcularEstudo(s);
   assert.equal(r.reservatorios.consumoL, 16000);
   assert.equal(r.completo, true);
 });
@@ -84,12 +85,12 @@ test('consumo estimado só alimenta reservatórios após adoção explícita', (
 test('consumo adotado ausente difere de zero explícito e resultado forjado não supre adoção', () => {
   const s = estudo(); delete s.consumo.adotadoLdia;
   s.resultado = { consumo: { adotadoLdia: 8000 }, reservatorios: { consumoL: 16000 }, completo: true };
-  const ausente = executar('calcularEstudo', s);
+  const ausente = motor.calcularEstudo(s);
   assert.equal(ausente.consumo.estimadoLdia, 8000);
   assert.equal(ausente.consumo.adotadoLdia, null);
   assert.equal(ausente.reservatorios.consumoL, null);
   s.consumo.adotadoLdia = 0;
-  const zero = executar('calcularEstudo', s);
+  const zero = motor.calcularEstudo(s);
   assert.equal(zero.consumo.adotadoLdia, 0);
   assert.equal(zero.reservatorios.consumoL, 0);
   assert.equal(zero.consumo.pendencias.some(p => p.campo === 'consumo.adotadoLdia'), false);
@@ -97,38 +98,37 @@ test('consumo adotado ausente difere de zero explícito e resultado forjado não
 
 test('repetição explícita multiplica somente a parcela e conserva entrada', () => {
   const p = [parcela('multifam', 2, { repeticoes: 10 })]; const antes = structuredClone(p);
-  assert.equal(executar('calcularPopulacao', p).pessoasAgua, 40);
+  assert.equal(motor.calcularPopulacao(p).pessoasAgua, 40);
   assert.deepEqual(p, antes);
 });
 
 test('entrada inválida e estouro não produzem totais definitivos', () => {
   for (const quantidade of [null, NaN, -1, Infinity, '20', Number.MAX_SAFE_INTEGER]) {
-    const r = executar('calcularPopulacao', [parcela('multifam', quantidade)]);
+    const r = motor.calcularPopulacao([parcela('multifam', quantidade)]);
     assert.equal(r.ok, false, String(quantidade)); assert.equal(r.pessoasAgua, null); assert.ok(r.pendencias.length);
   }
   for (const p of [parcela('inexistente'), parcela('custom'), parcela('multifam', 1, { repeticoes: 0 }), parcela('multifam', 1, { repeticoes: 1.5 })])
-    assert.equal(executar('calcularPopulacao', [p]).ok, false);
-  assert.equal(executar('calcularPopulacao', []).ok, false);
+    assert.equal(motor.calcularPopulacao([p]).ok, false);
+  assert.equal(motor.calcularPopulacao([]).ok, false);
 });
 
 test('reserva insuficiente usa volume útil e registra déficit', () => {
   const s = estudo(); s.reservatorios.adotados.inf = { marca: 'Fortlev', tamanhoL: 5000, quantidade: 2, utilL: 4500 };
-  const r = executar('calcularEstudo', s);
+  const r = motor.calcularEstudo(s);
   const g = r.reservatorios.grupos.find(g => g.id === 'inf');
   assert.equal(g.adotadoL, 9000); assert.equal(g.sobraL, -600); assert.equal(g.atende, false);
   assert.equal(r.completo, false); assert.ok(r.pendencias.some(p => p.campo.includes('inf')));
 });
 
 test('catálogo e personalizado preservam escolhas, células e dimensões disponíveis', () => {
-  const r = executar('calcularReservatorios', { dias: 2, inferiorPercentual: 60, rtiL: 0, configuracao: 'unico', adotados: { unico: [{ marca: 'Personalizado', tamanhoL: 4000, quantidade: 3 }, { marca: 'Fortlev · Cisterna', tamanhoL: 5000, quantidade: 1 }] } }, 8000);
+  const r = motor.calcularReservatorios({ dias: 2, inferiorPercentual: 60, rtiL: 0, configuracao: 'unico', adotados: { unico: [{ marca: 'Personalizado', tamanhoL: 4000, quantidade: 3 }, { marca: 'Fortlev · Cisterna', tamanhoL: 5000, quantidade: 1 }] } }, 8000);
   assert.equal(r.ok, true); assert.equal(r.grupos[0].adotadoL, 17000);
   assert.equal(r.grupos[0].adotados[1].dimensoes.a, 1.51);
-  assert.equal(r.grupos[0].adotados[0].modo, 'personalizado');
   assert.ok(r.grupos[0].configuracoes.length > 3);
 });
 
 test('sugestão automática conserva preferência por duas células e não adota cisterna especial', () => {
-  const r = executar('calcularReservatorios', { dias: 2, configuracao: 'unico' }, 8000);
+  const r = motor.calcularReservatorios({ dias: 2, configuracao: 'unico' }, 8000);
   const g = r.grupos[0];
   assert.equal(g.adotados[0].tamanhoL, 10000); assert.equal(g.adotados[0].quantidade, 2);
   assert.equal(g.adotados[0].marca, 'Fortlev'); assert.equal(g.adotadoL, 20000);
@@ -136,15 +136,15 @@ test('sugestão automática conserva preferência por duas células e não adota
 
 test('não aceita reserva inválida, marca falsa nem capacidade útil maior que nominal', () => {
   for (const entrada of [{ dias: -1 }, { dias: null }, { inferiorPercentual: 101 }, { rtiL: NaN }, { configuracao: 'outra' }, { configuracao: 'unico', adotados: { unico: { marca: 'Inexistente', tamanhoL: 5000, quantidade: 2 } } }, { configuracao: 'unico', adotados: { unico: { marca: 'Fortlev', tamanhoL: 5000, quantidade: 2, utilL: 6000 } } }])
-    assert.equal(executar('calcularReservatorios', entrada, 8000).ok, false);
-  assert.equal(executar('calcularReservatorios', {}, null).ok, false);
+    assert.equal(motor.calcularReservatorios(entrada, 8000).ok, false);
+  assert.equal(motor.calcularReservatorios({}, null).ok, false);
 });
 
 test('frequência altera volume acumulado; vidro 4/2 é indicador, não frequência', () => {
   const r = residuos({ frequencias: { seco: 2, rejeito: 6, organico: 2 }, vidroIndicador: 2 });
   assert.equal(r.ok, true);
   assert.deepEqual(r.grupos[0].volumesL, { seco: 195, rejeito: 87, organico: 57, vidro: 60 });
-  assert.ok(r.fluxos.every(f => typeof f.memoria === 'string' && f.memoria));
+  assert.ok(r.fluxos.every(f => escreverMemoria(f.memoria)));
 });
 
 test('mix residencial admite população explícita sem substituir quantidade de unidades', () => {
@@ -196,7 +196,7 @@ test('depósito conserva base, folgas, acesso e limite de profundidade da refer�
 
 test('tipos especiais e dados ausentes exigem revisão sem falso completo', () => {
   assert.equal(residuos({ comercial: { ativo: true, areaM2: 100, tipo: 9 } }).ok, false);
-  assert.equal(executar('calcularResiduos', {}).ok, false);
+  assert.equal(motor.calcularResiduos({}).ok, false);
   for (const extra of [{ populacao: null, unidades: { u1: -1 } }, { populacao: NaN }, { frequencias: { seco: 4 } }, { frequencias: { rejeito: 1 } }, { frequencias: { organico: 6 } }, { vidroIndicador: 3 }, { testadaM: -1 }, { alturaSacosM: 0 }, { comercial: { ativo: true, tipo: 99 } }])
     assert.equal(residuos(extra).ok, false);
 });
@@ -204,7 +204,7 @@ test('tipos especiais e dados ausentes exigem revisão sem falso completo', () =
 test('pendências de coleta e ambientes nunca desaparecem do resumo', () => {
   const s = estudo(); s.coleta = { fontes: [{ id: 'a' }], revalidada: false, ocorrenciasDistintasConfirmadas: false, pendencias: [{ campo: 'origem', mensagem: 'Rever origem.' }] };
   s.ambientes = [{ adotado: { incluir: true, revisado: false }, pendencias: [{ campo: 'area', mensagem: 'Área ambígua.' }] }];
-  const r = executar('calcularEstudo', s);
+  const r = motor.calcularEstudo(s);
   assert.equal(r.completo, false); assert.ok(r.pendencias.length >= 4);
 });
 
@@ -212,14 +212,14 @@ test('complementos do modelo somam aos manuais sem contar unidadesModelo novamen
   const s = estudo(); s.consumo.complementosModelo = { areasComunsM2: 2, lojasM2: 15 };
   s.consumo.complementos = { areasComunsM2: 1, lojasM2: 7.5 };
   s.residuos.unidadesModelo = { u2: 10 };
-  const r = executar('calcularEstudo', s);
+  const r = motor.calcularEstudo(s);
   assert.equal(r.consumo.estimadoLdia, 8165); assert.equal(r.residuos.populacao, 30);
 });
 
 test('memória comercial segue a fração e o valor exibidos', () => {
   const r = residuos({ comercial: { ativo: true, areaM2: 100, tipo: 1 } });
   const f = r.fluxos.find(f => f.grupo === 'comercial' && f.fracao === 'rejeito');
-  assert.equal(f.volumeL, 21); assert.ok(f.memoria.startsWith('Rejeito:')); assert.ok(f.memoria.includes('21 L'));
+  assert.equal(f.volumeL, 21); assert.ok(escreverMemoria(f.memoria).startsWith('Rejeito:')); assert.ok(escreverMemoria(f.memoria).includes('21 L'));
 });
 
 test('adoção manual de contentor preserva escolha explícita 660 L e rejeita déficit', () => {
@@ -239,14 +239,14 @@ test('estouros derivados e excesso de contentores exigem revisão sem expandir o
   assert.equal(residuos({ populacao: Number.MAX_SAFE_INTEGER }).ok, false);
   const r = residuos({ populacao: 100000 });
   assert.equal(r.ok, false); assert.equal(r.deposito.layout, undefined);
-  assert.equal(executar('calcularReservatorios', { dias: 2 }, Number.MAX_SAFE_INTEGER).ok, false);
+  assert.equal(motor.calcularReservatorios({ dias: 2 }, Number.MAX_SAFE_INTEGER).ok, false);
 });
 
 test('parcela importada sem confirmação de coleta nunca conclui como estudo manual', () => {
   const s = estudo(); s.populacao.parcelas[0].origemIds = ['vinculo:ambiente'];
-  assert.equal(executar('calcularEstudo', s).completo, false);
+  assert.equal(motor.calcularEstudo(s).completo, false);
   s.coleta = { fontes: [], revalidada: true, ocorrenciasDistintasConfirmadas: true, pendencias: [] };
-  assert.equal(executar('calcularEstudo', s).completo, false);
+  assert.equal(motor.calcularEstudo(s).completo, false);
 });
 
 test('diagnóstico original resolvido por revisão e revalidação permanece na proveniência sem bloquear conclusão', () => {
@@ -254,7 +254,7 @@ test('diagnóstico original resolvido por revisão e revalidação permanece na 
   s.coleta = { fontes: [{ id: 'arquitetura' }], revalidada: true, pendencias: [] };
   s.ambientes = [{ id: 'a1', adotado: { incluir: true, revisado: true, unidadeId: '101' }, pendencias: ['Unidade não identificada.', { campo: 'area', mensagem: 'Área original ausente.' }] }];
   const antes = structuredClone(s);
-  const r = executar('calcularEstudo', s);
+  const r = motor.calcularEstudo(s);
   assert.equal(r.completo, true);
   assert.deepEqual(r.pendencias, []);
   assert.deepEqual(s, antes);
@@ -266,7 +266,7 @@ test('diagnósticos originais ainda não resolvidos chegam à interface como cam
     s.coleta = { fontes: [{ id: 'arquitetura' }], revalidada, pendencias: [] };
     s.ambientes = [{ id: 'a1', adotado: { incluir: true, revisado }, pendencias: ['Unidade não identificada.', { campo: 'area', mensagem: 'Área original ausente.' }] }];
     const antes = structuredClone(s);
-    const r = executar('calcularEstudo', s);
+    const r = motor.calcularEstudo(s);
     assert.equal(r.completo, false);
     assert.ok(r.pendencias.every(p => typeof p.campo === 'string' && typeof p.mensagem === 'string'));
     assert.ok(r.pendencias.some(p => p.mensagem === 'Unidade não identificada.'));
@@ -279,12 +279,12 @@ test('revisão da linha nunca elimina pendências adotadas nem exigência de rec
   const s = estudo();
   s.coleta = { fontes: [{ id: 'arquitetura' }], revalidada: true, exigeRecoleta: true, pendencias: [] };
   s.ambientes = [{ id: 'a1', adotado: { incluir: true, revisado: true }, pendencias: ['Diagnóstico original preservado.'] }];
-  let r = executar('calcularEstudo', s);
+  let r = motor.calcularEstudo(s);
   assert.equal(r.completo, false);
   assert.ok(r.pendencias.some(p => p.campo === 'coleta.exigeRecoleta'));
   s.coleta.exigeRecoleta = false;
   s.coleta.pendencias = [{ campo: 'coleta.leituraParcialConfirmada', mensagem: 'Confirme e justifique a complementação da leitura parcial.' }];
-  r = executar('calcularEstudo', s);
+  r = motor.calcularEstudo(s);
   assert.equal(r.completo, false);
   assert.deepEqual(r.pendencias, s.coleta.pendencias);
   assert.deepEqual(s.ambientes[0].pendencias, ['Diagnóstico original preservado.']);

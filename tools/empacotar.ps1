@@ -146,7 +146,7 @@ try {
         if ($botao.comando -cne "TrichesMEP.Hidro.Comandos.$($botao.id)") { Falhar "comando invalido: $($botao.comando)" }
         if (-not $botao.icone) { continue }
         if ($botao.icone -cnotmatch '^[a-z0-9-]+$') { Falhar "nome de icone invalido: $($botao.icone)" }
-        foreach ($tamanho in @('16', '32')) {
+        foreach ($tamanho in @('16', '32', '128')) {
             $arquivo = "Icons\$($botao.icone)_$tamanho.png"
             if (-not (Test-Path -LiteralPath (Join-Path $buildVersao $arquivo) -PathType Leaf)) { Falhar "icone ausente: $arquivo (botao $($botao.Id))" }
             $arquivo

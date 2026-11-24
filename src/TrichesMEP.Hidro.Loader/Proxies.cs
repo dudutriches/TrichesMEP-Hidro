@@ -22,4 +22,12 @@ namespace TrichesMEP.Hidro.Loader
         }
     }
 
+    [Transaction(TransactionMode.Manual)]
+    public sealed class Cmd_TracarRamal : IExternalCommand
+    {
+        public Result Execute(ExternalCommandData commandData, ref string message, ElementSet elements)
+        {
+            return Encaminhador.Executar(App.Comando("TracarRamal"), commandData, ref message, elements);
+        }
+    }
 }

@@ -1,0 +1,666 @@
+{
+  "schema": 1,
+  "data": "2026-11-16",
+  "pacote": "0.2.0_20261116_r39",
+  "assembly": "0.2.0.2549",
+  "commit_do_pacote": "5063273e76308c49a98277a3eefa157e8e8a0fb4",
+  "dll_sha256": "21b93bfad6a65a797f340c7042d85d32ec5ae3be4e3f76cdc464465ca336ba3d",
+  "manifesto_sha256": "703240d70d6467325e453185668d6d62d4855cc76adbddb7692851229b468e70",
+  "manifesto_arquivos": 70,
+  "caminhos_relativos_a": "raiz do repositorio; evidencias locais em .local/r39-20261116",
+  "offline": {
+    "recibo": ".local/r39-20261116/offline.json",
+    "sha256": "680f0a4132b591f95f2b0dc1c08251f58e1ae3edd390c43cd817bb584416673e",
+    "core": 361,
+    "loader": 48,
+    "interface": 87,
+    "total": 496,
+    "falhas": 0
+  },
+  "ambiente": {
+    "revit": "2023 23.0.10.18",
+    "processo_retoma": 22084,
+    "documentos_na_reabertura": 1,
+    "somente_copia_qa": true,
+    "recibo_sessao_anterior": "r39-001-inicial.json",
+    "baseline_retoma": "r39-002-reabertura.json",
+    "nota": "001 comprova a carga da R39 na sessão anterior. O Revit foi encerrado pelo usuário e reaberto; comparações desta execução começam em 002."
+  },
+  "preservacao": {
+    "project_saved": false,
+    "qa_saved": false,
+    "base_da_declaracao": "Nenhum comando de salvamento emitido durante a execução informada pelo operador; data de gravação do RVT anterior ao ensaio, sem hash inicial para comparação.",
+    "tubos_iniciais": 492,
+    "tubos_preparados": 4,
+    "tubos_finais": 498,
+    "montagens_restantes": 2,
+    "qa_final_modificada": true,
+    "disco_final": {
+      "last_write_utc": "2026-11-13T18:48:29.4758053Z",
+      "length": 30789632,
+      "sha256": "9271C1DB5D183AA5EA0D85DC7D23256FEAB80E1279F4A83BAAABD4A9F3DBFA69",
+      "project_saved": false,
+      "initial_disk_hash_available": false
+    },
+    "evidencias_finais": [
+      {
+        "arquivo": ".local/r39-20261116/qa-disk-final.json",
+        "sha256": "bd771782a949c07cda9b1282a66bc4018d23a811bed4a755cce0331030ee8bbb"
+      },
+      {
+        "arquivo": ".local/r39-20261116/native-final-ping.txt",
+        "sha256": "f46317058611ca3959f0c71a64563a3a03f57991b47b5190af1563daac239546"
+      }
+    ]
+  },
+  "resultados": [
+    {
+      "id": "ajustar-mesmo-pixel",
+      "resultado": "aprovado-api",
+      "recibos": [
+        "r39-005-cursor-inicio.json",
+        "r39-006-cursor-mesmo-pixel.json"
+      ],
+      "descricao": "Cursor invalidado, recaptura da mesma ponta e primeiro clique coerente; sessão encerrada sem criar."
+    },
+    {
+      "id": "pedido-pendente",
+      "resultado": "aprovado-api-limitado",
+      "recibos": [
+        "r39-007-duplo-inicio.json",
+        "r39-008-duplo-vista.json",
+        "r39-009-duplo-pendente.json"
+      ],
+      "descricao": "Segundo PedirPelaVista não substitui o primeiro pendente; somente a fixação é processada."
+    },
+    {
+      "id": "reversao-ajuste-nova-tentativa",
+      "resultado": "aprovado-misto",
+      "recibos": [
+        "r39-010-rollback-inicio.json",
+        "r39-011-rollback-alvo.json",
+        "r39-012-rollback-resultado.json",
+        "r39-013-ajuste-real.json",
+        "r39-014-retry-fixado.json",
+        "r39-015-retry-sucesso.json"
+      ],
+      "descricao": "Destino fixado pela API; Confirmar e Ajustar pela UI. Tubo alvo de 20 mm provoca reversão exata; destino e motivo permanecem. Novo destino por API e Confirmar pela UI criam uma montagem e continuam."
+    },
+    {
+      "id": "esc-desfazer-refazer",
+      "resultado": "aprovado-ui",
+      "recibos": [
+        "r39-015-retry-sucesso.json",
+        "r39-016-esc-preserva.json",
+        "r39-017-undo.json",
+        "r39-018-redo.json"
+      ],
+      "descricao": "Esc mantém a montagem; Desfazer restaura a base e Refazer restaura a montagem, com hashes exatos."
+    },
+    {
+      "id": "cliques-alternancia-continuacao-enter",
+      "resultado": "aprovado-ui",
+      "recibos": [
+        "r39-019-interativo-inicio.json",
+        "r39-020-duplo-real.json",
+        "r39-021-alternar-direito.json",
+        "r39-022-segundo-clique.json",
+        "r39-023-primeiro-clique.json",
+        "r39-024-enter.json"
+      ],
+      "descricao": "Duplo clique fixa sem criar; Espaço alterna e botão direito não cria. Clique posterior cria 3 tubos e 3 conexões. Primeiro clique seguinte só fixa; Enter cria 2 tubos e 2 conexões. A sessão continua pela ponta final real em ambos."
+    },
+    {
+      "id": "esc-duas-e-desfazer-por-montagem",
+      "resultado": "aprovado-ui",
+      "recibos": [
+        "r39-024-enter.json",
+        "r39-025-esc-duas.json",
+        "r39-026-undo-segunda.json",
+        "r39-027-undo-primeira.json"
+      ],
+      "descricao": "Esc mantém as duas montagens; dois Desfazer retiram uma por vez e restauram hashes de cada estado anterior."
+    },
+    {
+      "id": "captura-ligacao-encerra",
+      "resultado": "aprovado-ui-com-observacao",
+      "recibos": [
+        "r39-028-ligacao-inicio.json",
+        "r39-029-captura-real.json",
+        "r39-030-captura-fixada.json",
+        "r39-031-ligacao-concluida.json"
+      ],
+      "descricao": "Captura da ponta 892390:0, fixação sem criar e confirmação criam 1 tubo e 2 conexões; ambas as portas do tubo novo estão conectadas, a sessão encerra e a prévia é removida."
+    },
+    {
+      "id": "fluxo-pelo-botao-apos-reabrir",
+      "resultado": "aprovado-ui",
+      "recibos": [
+        "r39-032-fluxo-botao.json",
+        "r39-033-final.json"
+      ],
+      "descricao": "Observação CUA dos ícones de reservatório/documento e vaso após reabrir o Revit; botão Traçar Ramal, seleção de 892453:1, declividade 1% e início da prévia. Esc encerra sem alterar IDs ou rede. O aspecto dos ícones é observação visual; os recibos comprovam versão, sessão e estado do modelo."
+    }
+  ],
+  "comparacoes_automaticas": [
+    {
+      "id": "cursor-api-sem-alteracao",
+      "antes": "r39-006-cursor-mesmo-pixel.json#antes",
+      "depois": "r39-006-cursor-mesmo-pixel.json#depois",
+      "campos": [
+        "elementos",
+        "tubos",
+        "maiorId",
+        "idsSha256",
+        "redeSha256"
+      ],
+      "iguais": true,
+      "idsSha256": "cc2318335257ca3eea6f9e0577c6d9b279d9e36b975f439c42caded85c632be9",
+      "redeSha256": "6dbae5cf4f087da4f94ae13f7f6901feb585d345ab6bd08a6df88162b81c0ca5"
+    },
+    {
+      "id": "pedidos-api-sem-alteracao",
+      "antes": "r39-009-duplo-pendente.json#antes",
+      "depois": "r39-009-duplo-pendente.json#depois",
+      "campos": [
+        "elementos",
+        "tubos",
+        "maiorId",
+        "idsSha256",
+        "redeSha256"
+      ],
+      "iguais": true,
+      "idsSha256": "cc2318335257ca3eea6f9e0577c6d9b279d9e36b975f439c42caded85c632be9",
+      "redeSha256": "6dbae5cf4f087da4f94ae13f7f6901feb585d345ab6bd08a6df88162b81c0ca5"
+    },
+    {
+      "id": "montagem-revertida",
+      "antes": "r39-003-fixtures.json#contagem",
+      "depois": "r39-012-rollback-resultado.json#contagem",
+      "campos": [
+        "elementos",
+        "tubos",
+        "maiorId",
+        "idsSha256",
+        "redeSha256"
+      ],
+      "iguais": true,
+      "idsSha256": "cc2318335257ca3eea6f9e0577c6d9b279d9e36b975f439c42caded85c632be9",
+      "redeSha256": "6dbae5cf4f087da4f94ae13f7f6901feb585d345ab6bd08a6df88162b81c0ca5"
+    },
+    {
+      "id": "ajustar-sem-criar",
+      "antes": "r39-012-rollback-resultado.json#contagem",
+      "depois": "r39-013-ajuste-real.json#contagem",
+      "campos": [
+        "elementos",
+        "tubos",
+        "maiorId",
+        "idsSha256",
+        "redeSha256"
+      ],
+      "iguais": true,
+      "idsSha256": "cc2318335257ca3eea6f9e0577c6d9b279d9e36b975f439c42caded85c632be9",
+      "redeSha256": "6dbae5cf4f087da4f94ae13f7f6901feb585d345ab6bd08a6df88162b81c0ca5"
+    },
+    {
+      "id": "esc-preserva-primeira",
+      "antes": "r39-015-retry-sucesso.json#contagem",
+      "depois": "r39-016-esc-preserva.json#contagem",
+      "campos": [
+        "elementos",
+        "tubos",
+        "maiorId",
+        "idsSha256",
+        "redeSha256"
+      ],
+      "iguais": true,
+      "idsSha256": "7fb785f6f2210d2b62a4a048244c939f31dc4e02a5cffd269dcedc5419b08f05",
+      "redeSha256": "c868f4544a4b791c9acd19f20a8f2304cc106cb9f6bdb802bf6655fa054e66e9"
+    },
+    {
+      "id": "desfazer-restaura-base",
+      "antes": "r39-003-fixtures.json#contagem",
+      "depois": "r39-017-undo.json#contagem",
+      "campos": [
+        "elementos",
+        "tubos",
+        "maiorId",
+        "idsSha256",
+        "redeSha256"
+      ],
+      "iguais": true,
+      "idsSha256": "cc2318335257ca3eea6f9e0577c6d9b279d9e36b975f439c42caded85c632be9",
+      "redeSha256": "6dbae5cf4f087da4f94ae13f7f6901feb585d345ab6bd08a6df88162b81c0ca5"
+    },
+    {
+      "id": "refazer-restaura-montagem",
+      "antes": "r39-015-retry-sucesso.json#contagem",
+      "depois": "r39-018-redo.json#contagem",
+      "campos": [
+        "elementos",
+        "tubos",
+        "maiorId",
+        "idsSha256",
+        "redeSha256"
+      ],
+      "iguais": true,
+      "idsSha256": "7fb785f6f2210d2b62a4a048244c939f31dc4e02a5cffd269dcedc5419b08f05",
+      "redeSha256": "c868f4544a4b791c9acd19f20a8f2304cc106cb9f6bdb802bf6655fa054e66e9"
+    },
+    {
+      "id": "duplo-clique-apenas-fixa",
+      "antes": "r39-018-redo.json#contagem",
+      "depois": "r39-020-duplo-real.json#contagem",
+      "campos": [
+        "elementos",
+        "tubos",
+        "maiorId",
+        "idsSha256",
+        "redeSha256"
+      ],
+      "iguais": true,
+      "idsSha256": "7fb785f6f2210d2b62a4a048244c939f31dc4e02a5cffd269dcedc5419b08f05",
+      "redeSha256": "c868f4544a4b791c9acd19f20a8f2304cc106cb9f6bdb802bf6655fa054e66e9"
+    },
+    {
+      "id": "alternar-e-direito-sem-criar",
+      "antes": "r39-020-duplo-real.json#contagem",
+      "depois": "r39-021-alternar-direito.json#contagem",
+      "campos": [
+        "elementos",
+        "tubos",
+        "maiorId",
+        "idsSha256",
+        "redeSha256"
+      ],
+      "iguais": true,
+      "idsSha256": "7fb785f6f2210d2b62a4a048244c939f31dc4e02a5cffd269dcedc5419b08f05",
+      "redeSha256": "c868f4544a4b791c9acd19f20a8f2304cc106cb9f6bdb802bf6655fa054e66e9"
+    },
+    {
+      "id": "primeiro-clique-continuacao-apenas-fixa",
+      "antes": "r39-022-segundo-clique.json#contagem",
+      "depois": "r39-023-primeiro-clique.json#contagem",
+      "campos": [
+        "elementos",
+        "tubos",
+        "maiorId",
+        "idsSha256",
+        "redeSha256"
+      ],
+      "iguais": true,
+      "idsSha256": "7d059ba3ef71690947f0e3fb1bf4feb55d3fbd364315c99bf731c4fb224a5c87",
+      "redeSha256": "01913d989f1348ca00e236c0505f3a03b2a575a596ec8ece5738a1d077df23e2"
+    },
+    {
+      "id": "esc-preserva-duas",
+      "antes": "r39-024-enter.json#contagem",
+      "depois": "r39-025-esc-duas.json#contagem",
+      "campos": [
+        "elementos",
+        "tubos",
+        "maiorId",
+        "idsSha256",
+        "redeSha256"
+      ],
+      "iguais": true,
+      "idsSha256": "612780759be38b319a51fe4b4e0015a70ce020fbcfd022374578d6eea209dceb",
+      "redeSha256": "b199b090f2441bb47fb7b94c41ccad8b3a6583a95e438631a9c29bb2c6b70e40"
+    },
+    {
+      "id": "desfazer-segunda-restaura-primeira",
+      "antes": "r39-022-segundo-clique.json#contagem",
+      "depois": "r39-026-undo-segunda.json#contagem",
+      "campos": [
+        "elementos",
+        "tubos",
+        "maiorId",
+        "idsSha256",
+        "redeSha256"
+      ],
+      "iguais": true,
+      "idsSha256": "7d059ba3ef71690947f0e3fb1bf4feb55d3fbd364315c99bf731c4fb224a5c87",
+      "redeSha256": "01913d989f1348ca00e236c0505f3a03b2a575a596ec8ece5738a1d077df23e2"
+    },
+    {
+      "id": "desfazer-primeira-restaura-base-interativa",
+      "antes": "r39-018-redo.json#contagem",
+      "depois": "r39-027-undo-primeira.json#contagem",
+      "campos": [
+        "elementos",
+        "tubos",
+        "maiorId",
+        "idsSha256",
+        "redeSha256"
+      ],
+      "iguais": true,
+      "idsSha256": "7fb785f6f2210d2b62a4a048244c939f31dc4e02a5cffd269dcedc5419b08f05",
+      "redeSha256": "c868f4544a4b791c9acd19f20a8f2304cc106cb9f6bdb802bf6655fa054e66e9"
+    },
+    {
+      "id": "captura-movel-sem-criar",
+      "antes": "r39-027-undo-primeira.json#contagem",
+      "depois": "r39-029-captura-real.json#contagem",
+      "campos": [
+        "elementos",
+        "tubos",
+        "maiorId",
+        "idsSha256",
+        "redeSha256"
+      ],
+      "iguais": true,
+      "idsSha256": "7fb785f6f2210d2b62a4a048244c939f31dc4e02a5cffd269dcedc5419b08f05",
+      "redeSha256": "c868f4544a4b791c9acd19f20a8f2304cc106cb9f6bdb802bf6655fa054e66e9"
+    },
+    {
+      "id": "captura-fixada-sem-criar",
+      "antes": "r39-029-captura-real.json#contagem",
+      "depois": "r39-030-captura-fixada.json#contagem",
+      "campos": [
+        "elementos",
+        "tubos",
+        "maiorId",
+        "idsSha256",
+        "redeSha256"
+      ],
+      "iguais": true,
+      "idsSha256": "7fb785f6f2210d2b62a4a048244c939f31dc4e02a5cffd269dcedc5419b08f05",
+      "redeSha256": "c868f4544a4b791c9acd19f20a8f2304cc106cb9f6bdb802bf6655fa054e66e9"
+    },
+    {
+      "id": "abrir-pelo-botao-sem-criar",
+      "antes": "r39-031-ligacao-concluida.json#contagem",
+      "depois": "r39-032-fluxo-botao.json#contagem",
+      "campos": [
+        "elementos",
+        "tubos",
+        "maiorId",
+        "idsSha256",
+        "redeSha256"
+      ],
+      "iguais": true,
+      "idsSha256": "27959542669d03ee3ff7b412e9418b275dea048b470a18abdb0e68203cd9e15c",
+      "redeSha256": "c16b538507ad0808ddf39ae3db5e2d5233b441493b53dc22fd8b647e877e1353"
+    },
+    {
+      "id": "esc-sessao-do-botao-sem-criar",
+      "antes": "r39-032-fluxo-botao.json#contagem",
+      "depois": "r39-033-final.json#contagem",
+      "campos": [
+        "elementos",
+        "tubos",
+        "maiorId",
+        "idsSha256",
+        "redeSha256"
+      ],
+      "iguais": true,
+      "idsSha256": "27959542669d03ee3ff7b412e9418b275dea048b470a18abdb0e68203cd9e15c",
+      "redeSha256": "c16b538507ad0808ddf39ae3db5e2d5233b441493b53dc22fd8b647e877e1353"
+    }
+  ],
+  "montagens_medidas": [
+    {
+      "recibo": "r39-015-retry-sucesso.json",
+      "tubos_ids": [
+        892453
+      ],
+      "conexoes_ids": [
+        892456
+      ],
+      "sessao_ativa": true,
+      "montagens_na_sessao": 1,
+      "origem_apos": [
+        892453,
+        1
+      ]
+    },
+    {
+      "recibo": "r39-022-segundo-clique.json",
+      "tubos_ids": [
+        892472,
+        892475,
+        892478
+      ],
+      "conexoes_ids": [
+        892481,
+        892486,
+        892490
+      ],
+      "sessao_ativa": true,
+      "montagens_na_sessao": 1,
+      "origem_apos": [
+        892478,
+        1
+      ]
+    },
+    {
+      "recibo": "r39-024-enter.json",
+      "tubos_ids": [
+        892492,
+        892495
+      ],
+      "conexoes_ids": [
+        892498,
+        892502
+      ],
+      "sessao_ativa": true,
+      "montagens_na_sessao": 2,
+      "origem_apos": [
+        892495,
+        1
+      ]
+    },
+    {
+      "recibo": "r39-031-ligacao-concluida.json",
+      "tubos_ids": [
+        892517
+      ],
+      "conexoes_ids": [
+        892520,
+        892522
+      ],
+      "sessao_ativa": false,
+      "montagens_na_sessao": 1,
+      "origem_apos": [
+        892387,
+        1
+      ]
+    }
+  ],
+  "observacoes": [
+    {
+      "id": "primeiro-clique-apos-arrastar",
+      "recibos": [
+        "r39-029-captura-real.json",
+        "r39-030-captura-fixada.json"
+      ],
+      "classificacao": "observacao-sem-defeito-confirmado",
+      "descricao": "Após arrastar a barra, o primeiro clique observado deixou captura móvel; destinoPedidoMm e cameraPedido eram nulos. O clique seguinte fixou. Não há estado de entrada imediatamente anterior ao primeiro clique; a suspensão até o próximo Idling é hipótese, não causa provada."
+    },
+    {
+      "id": "motivo-apos-continuar",
+      "recibos": [
+        "r39-022-segundo-clique.json",
+        "r39-024-enter.json"
+      ],
+      "descricao": "Após criar, o cursor antigo ficou atrás da nova saída; a barra mostrou esse motivo da prévia móvel. Montagens 1/2, novos elementos e origens reais comprovam que a criação concluiu."
+    }
+  ],
+  "limites": [
+    "Clique triplo não executado nesta revisão.",
+    "Esc no instante exato da montagem não executado nesta revisão; Esc após montagem concluída foi exercitado.",
+    "Recaptura no mesmo pixel comprovada por chamadas API síncronas; o gesto completo por mouse permanece pendente.",
+    "pedidoDuplo cobre PedirPelaVista antes de ProcessarAcao; não percorre mensagens Windows nem a política de entrada e não inclui o controle do segundo pedido após processar o primeiro.",
+    "Os casos 005 a 031 iniciaram sessão pelo harness. O fluxo pelo botão, seleção de ponta e declividade de 1% foi exercitado separadamente em 032/033; outros valores e recusas da janela não foram repetidos.",
+    "A gravação de projeto não foi solicitada. Há hash final e data de gravação anterior ao ensaio, mas não há hash inicial para comparação do RVT em disco.",
+    "Os demais limites históricos de DPI, segundo monitor, famílias, diâmetros e aparelhos permanecem; esta execução não repete integralmente a matriz r20-r37."
+  ],
+  "recibos": [
+    {
+      "arquivo": ".local/r39-20261116/recibos/r39-001-inicial.json",
+      "sha256": "4335744bbd31f712045f1ef55764742904ed2be77a3b58781be22f0d99294e8c",
+      "utc": "2026-11-16T13:24:11.4173888Z"
+    },
+    {
+      "arquivo": ".local/r39-20261116/recibos/r39-002-reabertura.json",
+      "sha256": "0b8eaf461b03f96e985aade9377aa98c572b442ae66e8d68e7515e2fa3ed8da6",
+      "utc": "2026-11-16T13:56:59.7796339Z"
+    },
+    {
+      "arquivo": ".local/r39-20261116/recibos/r39-003-fixtures.json",
+      "sha256": "71e32a62b86abe799d4389529ea12a41533cebca14e52a561b58e3c8066c1506",
+      "utc": "2026-11-16T13:59:00.5080039Z"
+    },
+    {
+      "arquivo": ".local/r39-20261116/recibos/r39-004-vista.json",
+      "sha256": "05ef00c674e1af2740117c1247dc2b73bc729ff6d617d4d19d2efc7f58479114",
+      "utc": "2026-11-16T13:59:16.1875446Z"
+    },
+    {
+      "arquivo": ".local/r39-20261116/recibos/r39-005-cursor-inicio.json",
+      "sha256": "dd616dffc2d415aef82b0d4e6ac1667ffa7910e0c5efbe4a68a2916d8c574b30",
+      "utc": "2026-11-16T13:59:17.8438145Z"
+    },
+    {
+      "arquivo": ".local/r39-20261116/recibos/r39-006-cursor-mesmo-pixel.json",
+      "sha256": "5bcf25bab9503bfa46604c6aece98663d08d3c9320983054d583f993080fd7bf",
+      "utc": "2026-11-16T13:59:31.5692508Z"
+    },
+    {
+      "arquivo": ".local/r39-20261116/recibos/r39-007-duplo-inicio.json",
+      "sha256": "7787a99ad0313c37695445e1dc9b95804f92b444a41083131d77d68132d82ae0",
+      "utc": "2026-11-16T14:02:01.4250624Z"
+    },
+    {
+      "arquivo": ".local/r39-20261116/recibos/r39-008-duplo-vista.json",
+      "sha256": "c0cb21f70fb6176437d834bcbb23761ec2d92b0ab6a9b1482875eae9603cb8bf",
+      "utc": "2026-11-16T14:02:02.5984525Z"
+    },
+    {
+      "arquivo": ".local/r39-20261116/recibos/r39-009-duplo-pendente.json",
+      "sha256": "633fb33a159a416555ee78cbfcc56f43961d69291b9633df4144d11ffa83d758",
+      "utc": "2026-11-16T14:02:03.5917881Z"
+    },
+    {
+      "arquivo": ".local/r39-20261116/recibos/r39-010-rollback-inicio.json",
+      "sha256": "965cd7ae6c1b17984d5201609de464cf581474e647518d33e52201da6a8fa650",
+      "utc": "2026-11-16T14:02:28.8017834Z"
+    },
+    {
+      "arquivo": ".local/r39-20261116/recibos/r39-011-rollback-alvo.json",
+      "sha256": "3e98502607d16367b003e3bf79ef961a84c853c3bf15c256d83f20a12b9ece2d",
+      "utc": "2026-11-16T14:02:29.4571909Z"
+    },
+    {
+      "arquivo": ".local/r39-20261116/recibos/r39-012-rollback-resultado.json",
+      "sha256": "036123ee84d303126068c77d81962105274091ed1c003628e1012eb8bc154d24",
+      "utc": "2026-11-16T14:02:57.9753784Z"
+    },
+    {
+      "arquivo": ".local/r39-20261116/recibos/r39-013-ajuste-real.json",
+      "sha256": "19b76d12bc91a5b468e93f449a0a1a0990b0dcf589f58ede5957c5c0bca3930c",
+      "utc": "2026-11-16T14:03:32.8045538Z"
+    },
+    {
+      "arquivo": ".local/r39-20261116/recibos/r39-014-retry-fixado.json",
+      "sha256": "93b7a3fe6a49e76b61c40629fa756e17b77f8f51f97ca53eb7a783349264fb7d",
+      "utc": "2026-11-16T14:03:33.8133611Z"
+    },
+    {
+      "arquivo": ".local/r39-20261116/recibos/r39-015-retry-sucesso.json",
+      "sha256": "376912ca07c3f83e2504dad73a3fd1c2c144d8a4dd1147dae7316c543185b736",
+      "utc": "2026-11-16T14:04:01.1906559Z"
+    },
+    {
+      "arquivo": ".local/r39-20261116/recibos/r39-016-esc-preserva.json",
+      "sha256": "f3d338058d275b0e6457d8f29b7788926735b12747fcbdd98707eb78e0af384b",
+      "utc": "2026-11-16T14:04:20.0168975Z"
+    },
+    {
+      "arquivo": ".local/r39-20261116/recibos/r39-017-undo.json",
+      "sha256": "8ee64a1712b25d51fae8f144987e9f791930ee358abb228b8201c50bf714d2fb",
+      "utc": "2026-11-16T14:04:38.1150395Z"
+    },
+    {
+      "arquivo": ".local/r39-20261116/recibos/r39-018-redo.json",
+      "sha256": "195e4dc0b2cd86c87250e415f27c5a3426b269f8ee761492d559a0cff1f18f86",
+      "utc": "2026-11-16T14:04:56.2779287Z"
+    },
+    {
+      "arquivo": ".local/r39-20261116/recibos/r39-019-interativo-inicio.json",
+      "sha256": "ca17661fc82231952425956c6a248ce092578109789eef670e405ab38824f3f9",
+      "utc": "2026-11-16T14:04:57.613902Z"
+    },
+    {
+      "arquivo": ".local/r39-20261116/recibos/r39-020-duplo-real.json",
+      "sha256": "53367adebfb186c870c64c628bf11b95f896f8a07ab2525ddbcc5fb62ffe5550",
+      "utc": "2026-11-16T14:06:11.5220026Z"
+    },
+    {
+      "arquivo": ".local/r39-20261116/recibos/r39-021-alternar-direito.json",
+      "sha256": "c4fcbc8410a25078b135edb58249f823f077a2e4e8ef520f5f6131d836d92e2e",
+      "utc": "2026-11-16T14:06:56.953068Z"
+    },
+    {
+      "arquivo": ".local/r39-20261116/recibos/r39-022-segundo-clique.json",
+      "sha256": "44dac580a9b60a4826ecdc52cb511846b8da9f20ecf49365d439863c722dd18a",
+      "utc": "2026-11-16T14:07:19.6494655Z"
+    },
+    {
+      "arquivo": ".local/r39-20261116/recibos/r39-023-primeiro-clique.json",
+      "sha256": "324aaeefa4ab8d55cdc6fd772e2277ff86544eb5efa5c5582200c291fddcda44",
+      "utc": "2026-11-16T14:07:48.0791438Z"
+    },
+    {
+      "arquivo": ".local/r39-20261116/recibos/r39-024-enter.json",
+      "sha256": "28eccf058da6d9faf46ea713071eaf21067442a3ca9b08d13c47f287236173e5",
+      "utc": "2026-11-16T14:08:08.3693096Z"
+    },
+    {
+      "arquivo": ".local/r39-20261116/recibos/r39-025-esc-duas.json",
+      "sha256": "ec1ac94979482de9b7d392654bb4c72b4e523e6a6d5b54f13211cb10e9a9492a",
+      "utc": "2026-11-16T14:08:34.5884Z"
+    },
+    {
+      "arquivo": ".local/r39-20261116/recibos/r39-026-undo-segunda.json",
+      "sha256": "0e705a63f56b67c498124aec4d17c1e4be5e34acb9e975dd493451d326c2e073",
+      "utc": "2026-11-16T14:08:57.4871396Z"
+    },
+    {
+      "arquivo": ".local/r39-20261116/recibos/r39-027-undo-primeira.json",
+      "sha256": "f713cf17317922e846d2490d48dd88cf85299ebae8e259eeb419af3d59705c71",
+      "utc": "2026-11-16T14:09:20.8667905Z"
+    },
+    {
+      "arquivo": ".local/r39-20261116/recibos/r39-028-ligacao-inicio.json",
+      "sha256": "0d2a0b5fd772cdad8943a8228057b0af79416ee2ea3245c847fc135c7bfe50d5",
+      "utc": "2026-11-16T14:09:23.2694968Z"
+    },
+    {
+      "arquivo": ".local/r39-20261116/recibos/r39-029-captura-real.json",
+      "sha256": "5c254a384a984e95c5ccfee3ec35a6622b23af32c9d9d6feba64047fc1172609",
+      "utc": "2026-11-16T14:10:02.6598724Z"
+    },
+    {
+      "arquivo": ".local/r39-20261116/recibos/r39-030-captura-fixada.json",
+      "sha256": "4e9d4c49476d9a303f021056b0dd95241c49403731545794eab8c4af979b4e44",
+      "utc": "2026-11-16T14:11:03.1718167Z"
+    },
+    {
+      "arquivo": ".local/r39-20261116/recibos/r39-031-ligacao-concluida.json",
+      "sha256": "5cc590030db741f80678e90dbea894ae9ab9333922406d6039f2f25eb8c64125",
+      "utc": "2026-11-16T14:11:57.5335414Z"
+    },
+    {
+      "arquivo": ".local/r39-20261116/recibos/r39-032-fluxo-botao.json",
+      "sha256": "af6282149cefb615fe6efb444a2f48bd5729c1b6a759336c1803013aef3b1a35",
+      "utc": "2026-11-16T14:14:05.0674189Z"
+    },
+    {
+      "arquivo": ".local/r39-20261116/recibos/r39-033-final.json",
+      "sha256": "a566e6dae26be1037327bad2d4a82fb162098e92a588c81a14a854b81f6cb696",
+      "utc": "2026-11-16T14:14:43.3688378Z"
+    }
+  ]
+}

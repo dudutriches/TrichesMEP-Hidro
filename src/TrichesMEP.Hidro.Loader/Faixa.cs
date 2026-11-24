@@ -54,9 +54,29 @@ namespace TrichesMEP.Hidro.Loader
             if (!string.IsNullOrEmpty(botao.Dica)) dados.ToolTip = botao.Dica;
             var pequeno = Icone(pastaIcones, botao.Icone, 16);
             if (pequeno != null) dados.Image = pequeno;
-            var grande = Icone(pastaIcones, botao.Icone, 32);
+            var ilustracao = Icone(pastaIcones, botao.Icone, 128);
+            var grande = IconeGrande((BitmapSource)(ilustracao ?? Icone(pastaIcones, botao.Icone, 32)));
             if (grande != null) dados.LargeImage = grande;
+            if (ilustracao != null)
+            {
+                dados.LongDescription = botao.Dica;
+                dados.ToolTipImage = ilustracao;
+            }
             return dados;
+        }
+
+        static BitmapSource IconeGrande(BitmapSource imagem)
+        {
+            if (imagem == null) return null;
+            // Só a escala lógica muda: 128 pixels a 384 DPI ocupam 32 DIP, sem recortar ou reamostrar a arte.
+            int stride = (imagem.PixelWidth * imagem.Format.BitsPerPixel + 7) / 8;
+            var pixels = new byte[stride * imagem.PixelHeight];
+            imagem.CopyPixels(pixels, stride, 0);
+            double dpi = Math.Max(imagem.PixelWidth, imagem.PixelHeight) * 96.0 / 32;
+            var ajustada = BitmapSource.Create(imagem.PixelWidth, imagem.PixelHeight, dpi, dpi,
+                imagem.Format, imagem.Palette, pixels, stride);
+            ajustada.Freeze();
+            return ajustada;
         }
 
         /// <summary>

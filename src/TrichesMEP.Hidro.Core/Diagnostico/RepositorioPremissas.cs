@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using Newtonsoft.Json;
@@ -87,6 +86,10 @@ namespace TrichesMEP.Hidro.Core.Diagnostico
     /// <summary>Um JSON por identidade; leitura nunca cria, corrige ou renomeia arquivos.</summary>
     public sealed class RepositorioPremissas
     {
+        const int VersaoFormato = 1;
+        const string CampoVersao = "versao", CampoIdentidade = "identidade", CampoCaminho = "caminho",
+            CampoUniqueId = "uniqueId", CampoChave = "chave", CampoPremissas = "premissas";
+
         readonly string _pastaRaiz;
 
         public RepositorioPremissas(string pastaRaiz)
@@ -132,12 +135,12 @@ namespace TrichesMEP.Hidro.Core.Diagnostico
             if (!leitura.PodeSalvar) throw new InvalidOperationException(leitura.Aviso);
             var envelope = new JObject
             {
-                ["versao"] = 1,
-                ["identidade"] = new JObject
+                [CampoVersao] = VersaoFormato,
+                [CampoIdentidade] = new JObject
                 {
-                    ["caminho"] = modelo.Caminho, ["uniqueId"] = modelo.UniqueId, ["chave"] = modelo.Chave
+                    [CampoCaminho] = modelo.Caminho, [CampoUniqueId] = modelo.UniqueId, [CampoChave] = modelo.Chave
                 },
-                ["premissas"] = JObject.FromObject(premissas)
+                [CampoPremissas] = JObject.FromObject(premissas)
             };
             JsonArquivo.GravarAtomico(Arquivo(modelo), envelope);
         }
@@ -148,18 +151,21 @@ namespace TrichesMEP.Hidro.Core.Diagnostico
         static PremissasDiagnostico LerValidado(string caminho, IdentidadeModelo modelo)
         {
             var envelope = JsonArquivo.Ler(caminho) as JObject;
-            if (envelope == null || envelope["versao"]?.Type != JTokenType.Integer || (long)envelope["versao"] != 1)
+            if (envelope == null || envelope[CampoVersao]?.Type != JTokenType.Integer || (long)envelope[CampoVersao] != VersaoFormato)
                 throw new InvalidOperationException("Formato ou versão de premissas incompatível.");
-            var identidade = envelope["identidade"] as JObject;
-            if (identidade == null || !TextoIgual(identidade["caminho"], modelo.Caminho)
-                || !TextoIgual(identidade["uniqueId"], modelo.UniqueId) || !TextoIgual(identidade["chave"], modelo.Chave))
+            var identidade = envelope[CampoIdentidade] as JObject;
+            if (identidade == null || !TextoIgual(identidade[CampoCaminho], modelo.Caminho)
+                || !TextoIgual(identidade[CampoUniqueId], modelo.UniqueId) || !TextoIgual(identidade[CampoChave], modelo.Chave))
                 throw new InvalidOperationException("A identidade do arquivo não corresponde ao modelo aberto.");
-            var dados = envelope["premissas"] as JObject;
-            if (dados == null || dados["Padrao"]?.Type != JTokenType.Integer || dados["AguaQuente"]?.Type != JTokenType.Integer
-                || !TipoOuNulo(dados["MaterialAF"], JTokenType.String) || !TipoOuNulo(dados["MaterialAQ"], JTokenType.String)
-                || !TipoOuNulo(dados["Recirculacao"], JTokenType.Boolean))
-                throw new InvalidOperationException("Campos ausentes ou tipos incompatíveis na ficha de premissas.");
+            var dados = envelope[CampoPremissas] as JObject;
             // Conversões JSON permissivas não podem transformar texto ou número em uma escolha válida.
+            if (dados == null
+                || dados[nameof(PremissasDiagnostico.Padrao)]?.Type != JTokenType.Integer
+                || dados[nameof(PremissasDiagnostico.AguaQuente)]?.Type != JTokenType.Integer
+                || !TipoOuNulo(dados[nameof(PremissasDiagnostico.MaterialAF)], JTokenType.String)
+                || !TipoOuNulo(dados[nameof(PremissasDiagnostico.MaterialAQ)], JTokenType.String)
+                || !TipoOuNulo(dados[nameof(PremissasDiagnostico.Recirculacao)], JTokenType.Boolean))
+                throw new InvalidOperationException("Campos ausentes ou tipos incompatíveis na ficha de premissas.");
             var premissas = dados.ToObject<PremissasDiagnostico>();
             var erros = premissas.Validar();
             if (erros.Count > 0) throw new InvalidOperationException(string.Join(" ", erros));

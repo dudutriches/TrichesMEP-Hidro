@@ -10,8 +10,9 @@ using TrichesMEP.Hidro.Core.Infra;
 namespace TrichesMEP.Hidro.Janelas
 {
     /// <summary>
-    /// A thread própria recebe somente contagens e texto; toda operação Revit permanece no chamador.
-    /// Fechar ou Cancelar sinaliza o token. Dispose fecha programaticamente sem cancelar.
+    /// A thread própria recebe somente texto; toda operação Revit permanece no chamador. A barra corre sem medida:
+    /// quem lê uma rede só conhece o total no fim. Fechar ou Cancelar sinaliza o token. Dispose fecha
+    /// programaticamente sem cancelar.
     /// </summary>
     public sealed class ProgressoOperacao : IDisposable
     {
@@ -21,7 +22,6 @@ namespace TrichesMEP.Hidro.Janelas
         Dispatcher _dispatcher;
         Window _janela;
         TextBlock _texto;
-        ProgressBar _barra;
         Exception _falha;
         int _descartado;
 
@@ -41,21 +41,20 @@ namespace TrichesMEP.Hidro.Janelas
 
         public CancellationToken Token => _estado.Token;
 
-        public void Informar(int completed, int total, string message)
+        public void Informar(string mensagem)
         {
             if (Volatile.Read(ref _descartado) != 0) return;
             if (_falha != null) throw new InvalidOperationException("A janela de progresso foi interrompida.", _falha);
-            int percentual = _estado.Informar(completed, total);
             if (_dispatcher.HasShutdownStarted || Token.IsCancellationRequested) return;
             try
             {
                 _dispatcher.BeginInvoke(new Action(() =>
                 {
                     if (Volatile.Read(ref _descartado) != 0 || Token.IsCancellationRequested) return;
-                    _barra.Value = percentual;
-                    _texto.Text = message ?? "";
+                    _texto.Text = mensagem ?? "";
                 }));
             }
+            // A janela está fechando: não há mais onde mostrar este progresso.
             catch (InvalidOperationException) when (_dispatcher.HasShutdownStarted) { }
         }
 
@@ -66,7 +65,7 @@ namespace TrichesMEP.Hidro.Janelas
             {
                 _dispatcher = Dispatcher.CurrentDispatcher;
                 _texto = new TextBlock { Text = "Preparando…", TextWrapping = TextWrapping.Wrap, MinHeight = 36 };
-                _barra = new ProgressBar { Minimum = 0, Maximum = 100, Height = 18, Margin = new Thickness(0, 8, 0, 12) };
+                var barra = new ProgressBar { IsIndeterminate = true, Height = 18, Margin = new Thickness(0, 8, 0, 12) };
                 var cancelar = new Button { Content = "Cancelar", Width = 100, Height = 28, HorizontalAlignment = HorizontalAlignment.Right };
                 Action pedirCancelamento = () =>
                 {
@@ -77,11 +76,11 @@ namespace TrichesMEP.Hidro.Janelas
                 cancelar.Click += (s, e) => pedirCancelamento();
                 var painel = new StackPanel { Margin = new Thickness(20) };
                 painel.Children.Add(_texto);
-                painel.Children.Add(_barra);
+                painel.Children.Add(barra);
                 painel.Children.Add(cancelar);
                 _janela = new Window
                 {
-                    Title = titulo ?? "TrichesMEP Hidro", Width = 440, SizeToContent = SizeToContent.Height,
+                    Title = titulo, Width = 440, SizeToContent = SizeToContent.Height,
                     ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterScreen,
                     ShowInTaskbar = false, Topmost = true, Content = painel
                 };
@@ -118,6 +117,7 @@ namespace TrichesMEP.Hidro.Janelas
                         if (!_dispatcher.HasShutdownStarted) _dispatcher.BeginInvokeShutdown(DispatcherPriority.Send);
                     }));
                 }
+                // O dispatcher da janela encerrou depois da checagem acima: não resta o que fechar.
                 catch (TaskCanceledException) { }
                 catch (InvalidOperationException) when (_dispatcher.HasShutdownStarted) { }
             }

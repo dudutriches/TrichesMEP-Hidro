@@ -2,12 +2,15 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using TrichesMEP.Hidro.Core.Geometria;
 
 namespace TrichesMEP.Hidro.Core.Diagnostico
 {
     /// <summary>Dados em mm, sem dependência da API Revit. Comprimento só em tubos rígidos.</summary>
     public sealed class ComponenteRede
     {
+        public const double ProjecaoMaximaDeTuboVerticalMm = 0.001;
+
         public int Id { get; set; }
         public string Categoria { get; set; } = "";
         public string Tipo { get; set; } = "";
@@ -24,14 +27,31 @@ namespace TrichesMEP.Hidro.Core.Diagnostico
         public string Observacao { get; set; } = "";
         public bool LeituraIncompleta { get; set; }
 
-        public double? DesnivelMm => Finito(CotaInicialMm) && Finito(CotaFinalMm)
-            ? ValorFinito(Math.Abs(CotaFinalMm.Value - CotaInicialMm.Value)) : null;
+        public double? DesnivelMm
+        {
+            get
+            {
+                if (Medida.Finito(CotaInicialMm) && Medida.Finito(CotaFinalMm))
+                {
+                    double desnivel = Math.Abs(CotaFinalMm.Value - CotaInicialMm.Value);
+                    if (Medida.Finito(desnivel)) return desnivel;
+                }
+                return null;
+            }
+        }
 
-        public double? DeclividadePercentual => Finito(ProjecaoHorizontalMm) && ProjecaoHorizontalMm > 0.001 && DesnivelMm.HasValue
-            ? ValorFinito(100 * (DesnivelMm.Value / ProjecaoHorizontalMm.Value)) : null;
-
-        internal static bool Finito(double? valor) => valor.HasValue && !double.IsNaN(valor.Value) && !double.IsInfinity(valor.Value);
-        private static double? ValorFinito(double valor) => Finito(valor) ? (double?)valor : null;
+        public double? DeclividadePercentual
+        {
+            get
+            {
+                if (Medida.Finito(ProjecaoHorizontalMm) && ProjecaoHorizontalMm > ProjecaoMaximaDeTuboVerticalMm && DesnivelMm.HasValue)
+                {
+                    double percentual = 100 * (DesnivelMm.Value / ProjecaoHorizontalMm.Value);
+                    if (Medida.Finito(percentual)) return percentual;
+                }
+                return null;
+            }
+        }
     }
 
     public sealed class ResultadoDiagnostico
@@ -47,8 +67,10 @@ namespace TrichesMEP.Hidro.Core.Diagnostico
 
     public static class AnalisadorRede
     {
+        public const int LimitePadrao = 5000;
+
         public static ResultadoDiagnostico Analisar(IEnumerable<int> sementes, Func<int, ComponenteRede> ler,
-            int limite = 5000, CancellationToken cancelamento = default)
+            int limite = LimitePadrao, CancellationToken cancelamento = default)
         {
             if (sementes == null) throw new ArgumentNullException(nameof(sementes));
             if (ler == null) throw new ArgumentNullException(nameof(ler));
@@ -90,10 +112,10 @@ namespace TrichesMEP.Hidro.Core.Diagnostico
                 componentes.Add(no);
                 if (no.LeituraIncompleta) avisos.Add($"Elemento {id}: leitura incompleta. {no.Observacao}".TrimEnd());
                 if (DadosInvalidos(no)) avisos.Add($"Elemento {id}: dados numéricos inválidos ou não finitos; valores inválidos não entram nos totais.");
-                if (ComponenteRede.Finito(no.ComprimentoMm) && no.ComprimentoMm >= 0)
+                if (Medida.Finito(no.ComprimentoMm) && no.ComprimentoMm >= 0)
                 {
                     double soma = comprimento + no.ComprimentoMm.Value;
-                    if (ComponenteRede.Finito(soma)) comprimento = soma;
+                    if (Medida.Finito(soma)) comprimento = soma;
                     else avisos.Add($"Elemento {id}: soma de comprimentos excedeu o intervalo numérico; total parcial.");
                 }
                 if (no.PontasAbertas >= 0)
@@ -129,10 +151,11 @@ namespace TrichesMEP.Hidro.Core.Diagnostico
         private static bool DadosInvalidos(ComponenteRede no)
         {
             double?[] valores = { no.DiametroMm, no.ComprimentoMm, no.CotaInicialMm, no.CotaFinalMm, no.ProjecaoHorizontalMm };
-            return valores.Any(v => v.HasValue && !ComponenteRede.Finito(v))
+            return valores.Any(v => v.HasValue && !Medida.Finito(v))
                 || no.DiametroMm < 0 || no.ComprimentoMm < 0 || no.ProjecaoHorizontalMm < 0 || no.PontasAbertas < 0
-                || (ComponenteRede.Finito(no.CotaInicialMm) && ComponenteRede.Finito(no.CotaFinalMm) && !no.DesnivelMm.HasValue)
-                || (no.DesnivelMm.HasValue && ComponenteRede.Finito(no.ProjecaoHorizontalMm) && no.ProjecaoHorizontalMm > 0.001 && !no.DeclividadePercentual.HasValue);
+                || (Medida.Finito(no.CotaInicialMm) && Medida.Finito(no.CotaFinalMm) && !no.DesnivelMm.HasValue)
+                || (no.DesnivelMm.HasValue && Medida.Finito(no.ProjecaoHorizontalMm)
+                    && no.ProjecaoHorizontalMm > ComponenteRede.ProjecaoMaximaDeTuboVerticalMm && !no.DeclividadePercentual.HasValue);
         }
     }
 }

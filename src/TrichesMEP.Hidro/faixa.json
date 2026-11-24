@@ -2,26 +2,36 @@
   "aba": "TrichesMEP Hidro",
   "paineis": [
     "Estudos Preliminares",
-    "Redes"
+    "Redes",
+    "Modelagem"
   ],
   "botoes": [
     {
       "id": "EstudosPreliminares",
       "painel": "Estudos Preliminares",
-      "texto": "Estudos\nPreliminares",
+      "texto": "Estudos",
       "formato": "grande",
       "icone": "estudos-preliminares",
       "comando": "TrichesMEP.Hidro.Comandos.EstudosPreliminares",
-      "dica": "Calcula população, consumo diário, reservatórios e resíduos com leitura revisável do modelo."
+      "dica": "Estudos Preliminares: calcula população, consumo diário, reservatórios e resíduos com leitura revisável do projeto atual e dos vínculos."
     },
     {
       "id": "DiagnosticoRede",
       "painel": "Redes",
-      "texto": "Diagnóstico\nde Rede",
+      "texto": "Diagnóstico",
       "formato": "grande",
       "icone": "relatorio",
       "comando": "TrichesMEP.Hidro.Comandos.DiagnosticoRede",
       "dica": "Inspeciona os tubos e as conexões da rede selecionada."
+    },
+    {
+      "id": "TracarRamal",
+      "painel": "Modelagem",
+      "texto": "Traçar Ramal",
+      "formato": "grande",
+      "comando": "TrichesMEP.Hidro.Comandos.TracarRamal",
+      "dica": "Traçado interativo: prévia no cursor com a curva do tipo de tubo, alternativas a 45°, ligação à ponta livre de outro tubo e continuação pela última ponta. O primeiro clique fixa o destino; o segundo clique ou o Enter cria e segue, ou liga e encerra na ponta livre de outro tubo; Esc encerra.",
+      "icone": "tracar-ramal"
     }
   ]
 }

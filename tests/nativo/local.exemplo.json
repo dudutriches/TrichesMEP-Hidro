@@ -1,0 +1,17 @@
+{
+  "ponte": "C:\\caminho\\da\\Ponte",
+  "execucao": "C:\\caminho\\da\\Ponte\\qa-hidro",
+  "vistaId": 0,
+  "tuboDeReferencia": 0,
+  "modelos": {},
+  "bancada": {
+    "pasta": "bancada-esgoto-a",
+    "arquivo": "Bancada-Esgoto-A-R01.rvt",
+    "pastaUi": "bancada-esgoto-a-ui",
+    "arquivoUi": "Bancada-Esgoto-A-UI-R01.rvt",
+    "fabricante": "prefixo do nome das familias de conexao da copia QA",
+    "tipoDeTubo": "prefixo do nome do tipo de tubo de esgoto da copia QA",
+    "familiaDoVaso": "nome da familia do vaso com caixa acoplada",
+    "parametroGeometria3d": "nome do parametro de instancia que liga a geometria 3D"
+  }
+}

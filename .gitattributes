@@ -1,0 +1,2 @@
+# O instalador compara o manifesto por bytes com o ja instalado (LF).
+tools/TrichesMEP.Hidro.addin text eol=lf

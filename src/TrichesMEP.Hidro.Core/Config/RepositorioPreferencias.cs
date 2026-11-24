@@ -8,6 +8,9 @@ namespace TrichesMEP.Hidro.Core.Config
 {
     public sealed class RepositorioPreferencias
     {
+        /// <summary>Chave do tema no arquivo de preferências; a carga inicial das janelas leva o tema com o mesmo nome.</summary>
+        public const string ChaveDoTemaEscuro = "IsDarkTheme";
+
         private static readonly object TravaGravacao = new object();
         private readonly string _arquivo;
 
@@ -21,7 +24,7 @@ namespace TrichesMEP.Hidro.Core.Config
         {
             try
             {
-                JToken tema = Ler()?["IsDarkTheme"];
+                JToken tema = Ler()?[ChaveDoTemaEscuro];
                 return tema?.Type != JTokenType.Boolean || (bool)tema;
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is JsonException)
@@ -31,6 +34,7 @@ namespace TrichesMEP.Hidro.Core.Config
             }
         }
 
+        /// <summary>Grava o tema pedido pela página; recusa o que não for booleano.</summary>
         public ResultadoOperacao GravarTema(JToken escuro)
         {
             if (escuro?.Type != JTokenType.Boolean)
@@ -44,9 +48,10 @@ namespace TrichesMEP.Hidro.Core.Config
                         return ResultadoOperacao.Falha("O arquivo de preferências está marcado como somente leitura.");
 
                     var dados = Ler() ?? new JObject();
-                    dados["IsDarkTheme"] = (bool)escuro;
+                    dados[ChaveDoTemaEscuro] = (bool)escuro;
                     JsonArquivo.GravarAtomico(_arquivo, dados);
-                    return ResultadoOperacao.Sucesso(dados: dados);
+                    // A página já mostra o tema que pediu: a resposta não devolve o arquivo de preferências.
+                    return ResultadoOperacao.Sucesso();
                 }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is JsonException)
                 {

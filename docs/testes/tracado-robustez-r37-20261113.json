@@ -1,0 +1,3043 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-11-13",
+  "status": "cenarios_nativos_executados_aprovados_com_limites_residuais",
+  "product": {
+    "branch": "feat/tracado-robustez",
+    "package": "0.2.0_20261113_r37",
+    "assemblyVersion": "0.2.0.2547",
+    "revit": "2023"
+  },
+  "offline": {
+    "buildErrors": 0,
+    "buildWarnings": 0,
+    "corePassed": 336,
+    "loaderPassed": 48,
+    "interfacePassed": 87
+  },
+  "ambiente": {
+    "dpi": 192,
+    "escalaDeTela": "200% (3840 x 2160)",
+    "documentoDeEnsaio": "cópia QA própria, aberta, modificada e nunca salva",
+    "segundoDocumento": "cópia QA2 própria, usada só para troca e fechamento de documento, fechada sem salvar"
+  },
+  "evidencePolicy": {
+    "origem": "Recibos locais do harness de robustez e observações de tela feitas pelo agente executor.",
+    "privacidade": "Os recibos completos ficam fora do repositório; aqui constam nomes de arquivo, SHA-256 e resumos.",
+    "comparacaoDeModelo": "Hash dos IDs de todos os elementos e hash da rede canônica de tubos, portas e referências, sem tolerância."
+  },
+  "cenarios": [
+    {
+      "id": "enter-mantido",
+      "pacote": "r20",
+      "resultado": "defeito demonstrado na R04 e corrigido",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
+      "resumo": "Na R04 a repetição do Enter que confirmou chegava ao Revit como \"repetir último comando\" e reabria a ferramenta. Na r20 a tecla é escoada até a soltura: nenhum Enter chegou ao Revit, uma montagem só, eventos desinscritos.",
+      "recibos": [
+        {
+          "arquivo": "r04-17-c1-enter-mantido.entrada.txt",
+          "sha256": "82daa7cf7fe7cd539cd9d19430e17e7ad67870f5981f5f82fe2fbad9402d3b0e"
+        },
+        {
+          "arquivo": "r20-13-c1-inicio.json",
+          "sha256": "c63858cef72624b77713f828564b4d49715a436beaf2123948ceec85e56e77b8"
+        },
+        {
+          "arquivo": "r20-14-c1-fixar.entrada.txt",
+          "sha256": "6a6c38cfb689dc0207f346956f1dc5a9f82c774931692f5448b35e38e4f7a060"
+        },
+        {
+          "arquivo": "r20-15-c1-fixado.json",
+          "sha256": "0a63b665ec4be95e12e39b1685deeee333da2df657b41d1ecc8e70c044922d0e"
+        },
+        {
+          "arquivo": "r20-16-c1-enter-mantido.entrada.txt",
+          "sha256": "1f301aca98babd35b33a126ba4ebd2dabef14a740c4e816140065c8403fcef14"
+        },
+        {
+          "arquivo": "r20-17-c1-apos-enter.json",
+          "sha256": "9142d39cadc558bfe391d1d585039d6e6e8f81415282c80e79d0e856687f68e3"
+        }
+      ]
+    },
+    {
+      "id": "cliques-rapidos",
+      "pacote": "r20",
+      "resultado": "aprovado",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
+      "resumo": "Clique triplo fixa o destino uma vez. Clique duplo em \"Confirmar e continuar\" cria uma montagem só.",
+      "recibos": [
+        {
+          "arquivo": "r20-20-c2-iniciar.json",
+          "sha256": "32906fb8e8e88b85d15099b76cca03a4040c483b6ba47ca0b4ec270b7ea50899"
+        },
+        {
+          "arquivo": "r20-21-c2-clique-triplo.entrada.txt",
+          "sha256": "7df37c03348a2df814c6ad286c789d768eb92308c5406a26e1531522bc018787"
+        },
+        {
+          "arquivo": "r20-22-c2-apos-triplo.json",
+          "sha256": "d43ec6fee176c0698e7d5659cd39f833df928745999ba5cb8442bf951e0da285"
+        },
+        {
+          "arquivo": "r20-23-c2-duplo-continuar.entrada.txt",
+          "sha256": "76da5ad915ddbbc15da09fa251eb4378f520e6c23323419a412a1edef91a6df6"
+        },
+        {
+          "arquivo": "r20-24-c2-apos-duplo.json",
+          "sha256": "f2beb6517220cdbe7b7e82dd6caf51426cac613b9d8ca51015305462d3b7d6ff"
+        },
+        {
+          "arquivo": "r20-25-c2-fixar-2.entrada.txt",
+          "sha256": "ed11f379d585a2e011df93bfc306c9b7334f224d5ad2d82342948d4c05d20a5d"
+        },
+        {
+          "arquivo": "r20-26-c2-fixado-2.json",
+          "sha256": "bd0a0ac260e655ed97fb0e91c92b00f96d81bc1def303196d7db24d759f5456b"
+        }
+      ]
+    },
+    {
+      "id": "foco-na-barra",
+      "pacote": "r21",
+      "resultado": "defeito corrigido e aprovado",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
+      "resumo": "Com o foco na barra a prévia segue o cursor e o clique na planta fixa o ponto indicado.",
+      "recibos": [
+        {
+          "arquivo": "r21-01-iniciar.json",
+          "sha256": "4467720c1bc3a6a5608a0f8de4da95597383edef177cb568a2e03410af617a87"
+        },
+        {
+          "arquivo": "r21-02-inicio.json",
+          "sha256": "ad3bc9b82a9d44b89d8add65d24b3f41d577cffb3025b9b86623a142518c2011"
+        },
+        {
+          "arquivo": "r21-03-foco-barra-mover.entrada.txt",
+          "sha256": "50865df39a480831b7751bc18ef90e2f04a167d3f565e6c8f5af0b6a86521488"
+        },
+        {
+          "arquivo": "r21-04-previa-com-foco-na-barra.json",
+          "sha256": "a5a95056e2238966c10b36701e0866e4fbc82f51060d13140c66f4d6bf8e5902"
+        },
+        {
+          "arquivo": "r21-05-clique-planta-foco-barra.entrada.txt",
+          "sha256": "666dafc7694ddf1740936d8270082146ebf6e51499e656a1bd5f078ff3e05755"
+        },
+        {
+          "arquivo": "r21-06-fixado-com-foco-na-barra.json",
+          "sha256": "405077f870d151a172c177e77053e16c724d4210cc0bd5d723a77cb5b6052c19"
+        },
+        {
+          "arquivo": "r21-07-reconferir.json",
+          "sha256": "432047532373171b3bc4d2054408127ed5b2b07e823fc69326168dfb123f32eb"
+        }
+      ]
+    },
+    {
+      "id": "esc-apos-confirmar-e-continuar",
+      "pacote": "r24",
+      "resultado": "defeito corrigido e aprovado",
+      "prova": "pedido pela ponte (mesmos métodos da sessão) e entrada real (SendInput): Esc por mensagem na fila da thread do Revit, foco na barra e na vista por clique real. Exceção: em r22-13, clique real e Esc pelo teclado global",
+      "resumo": "Esc logo após \"Confirmar e continuar\": o trecho confirmado fica, só a prévia sai e a sessão encerra. Ensaiado com o foco na barra e na vista, e com as duas ações pendentes no mesmo ciclo.",
+      "recibos": [
+        {
+          "arquivo": "r22-04-corrida-continuar-cancelar.json",
+          "sha256": "d7891a7203f95681afd7e8ab22ff05dcee525a61e4c0647508892f87f89b1e95"
+        },
+        {
+          "arquivo": "r22-05-corrida-depois.json",
+          "sha256": "2f8beb1edb76d169008004d167bb867bed29b5f45cb2db66b6e723f8bb9654eb"
+        },
+        {
+          "arquivo": "r22-10-iniciar-esc0.json",
+          "sha256": "b6300732ffc566569241a736416a75241060520ec7869888a2e6356eb2859be5"
+        },
+        {
+          "arquivo": "r22-11-fixar-esc0.json",
+          "sha256": "dfd61114c3b9d881a5303f6dacf60f9c0283eaea6af45088dcbb1e09fb51c9d1"
+        },
+        {
+          "arquivo": "r22-12-antes-esc0.json",
+          "sha256": "bd21639da53132102b3a9040f9c6a5f808ad607bf1e8bdc53a4be4ffe4b3682e"
+        },
+        {
+          "arquivo": "r22-13-continuar-esc-0.entrada.txt",
+          "sha256": "89911ca199e955556dcdfcc28a37e978469ded858b7a2016b6d76f0b4b55b66e"
+        },
+        {
+          "arquivo": "r22-14-apos-esc-0.json",
+          "sha256": "51272017e30a02f9d6f03cc49bf6f0944516274a3c987700b3f33036a63bed02"
+        },
+        {
+          "arquivo": "r24-40-antes-esc.json",
+          "sha256": "8214fea2f0bab2e492c1590db9ea799e96daec99298a56053a4354fb676f6c44"
+        },
+        {
+          "arquivo": "r24-41-foco-barra.entrada.txt",
+          "sha256": "5dc156fe0c4c49a63bb68ef0ab14fadb24667d565e8277d3a472d146b8cd4264"
+        },
+        {
+          "arquivo": "r24-42-continuar-esc-barra.json",
+          "sha256": "4eaedba6a364d983ea142ad6336e3c030d52c4ac6972b0e7ffb3c4a97b2233ab"
+        },
+        {
+          "arquivo": "r24-43-apos-continuar-esc-barra.json",
+          "sha256": "47dd76123d75615edbf9b39a129589bf841a2566159236a8e34a6bf7fc2279bc"
+        },
+        {
+          "arquivo": "r24-50-iniciar.json",
+          "sha256": "7f5542e5eabfca05542539809d711e98fe26cabcf1335b7d9d5218b7c9a0624d"
+        },
+        {
+          "arquivo": "r24-51-fixar.json",
+          "sha256": "80e7d91620d664990017bf5cae1755274da6b3ade68265b37301ede4c477c553"
+        },
+        {
+          "arquivo": "r24-52-antes.json",
+          "sha256": "3207e93750a1c5fe38062c975c326628cbbf4cd53ce72aafe6af57e88ebf6811"
+        },
+        {
+          "arquivo": "r24-53-foco-vista.entrada.txt",
+          "sha256": "2512ecb6c8baf40936d67c76fb4842fbd6711c4c5743da2b90ae930507a1d970"
+        },
+        {
+          "arquivo": "r24-54-foco.json",
+          "sha256": "38a4099e1450162a0ad39a12e08a05d332a4e00bf07acc37c6a360b7be66aa6b"
+        },
+        {
+          "arquivo": "r24-55-continuar-esc-vista.json",
+          "sha256": "ed7179fda52d27ecf5b1cccc42114e53d226493ffccfff1db17913ff57829024"
+        },
+        {
+          "arquivo": "r24-56-apos.json",
+          "sha256": "085186f66d7bee805f92c4a57a2bd709adc1cb91e6e121ebd4db792060c3b4d0"
+        }
+      ]
+    },
+    {
+      "id": "pan-com-botao-central",
+      "pacote": "r24",
+      "resultado": "aprovado",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
+      "resumo": "A sessão sobrevive ao pan; a prévia volta ao ponto do modelo sob o cursor; nada é criado. Depois do pan o clique fixa exatamente o ponto do modelo indicado.",
+      "recibos": [
+        {
+          "arquivo": "r24-60-enquadrar.json",
+          "sha256": "2d9d315a4d5d55367244a7d808786164bbab3bb857a42263f51434e70304a038"
+        },
+        {
+          "arquivo": "r24-61-iniciar.json",
+          "sha256": "ea917e7ad6df1218e0302e4413dfebeed47a51fcfd6e3eed207b0a1e75c38831"
+        },
+        {
+          "arquivo": "r24-62-pixels.json",
+          "sha256": "dd48e66bb8fe6212bd66b1cb185b60096fad52c5959643bd4088dfd5961215d8"
+        },
+        {
+          "arquivo": "r24-63-foco-mover.entrada.txt",
+          "sha256": "3d59be3f1c98e7547d1bee00d9e8cc10e450833c351824ef541768e2c58ed298"
+        },
+        {
+          "arquivo": "r24-64-previa.json",
+          "sha256": "cb2098cb8ad929d053cc6045c74f658a53a02e682bec86a7c3eb463ffcf6ff97"
+        },
+        {
+          "arquivo": "r24-65-pan-botao-central.entrada.txt",
+          "sha256": "40d39c8449b924b9de63130f086579d2286eb25f9c8046a40ccb11374099f34e"
+        },
+        {
+          "arquivo": "r24-66-apos-pan.json",
+          "sha256": "de1fbc812d4305fd7fea01fb032a8fa05e5c49a21f4698ce93282312cccb7c3e"
+        },
+        {
+          "arquivo": "r24-67-fixar-apos-pan.entrada.txt",
+          "sha256": "b024a1f0e5bf6267b42b272356954fb02b4ccd0595b8d5773d39906dd8c9a4c4"
+        },
+        {
+          "arquivo": "r24-68-fixado-apos-pan.json",
+          "sha256": "87805c7735f1c83320fcde3e7c0c5971c27f52f6b6fd9ede579ffced16e84ee5"
+        },
+        {
+          "arquivo": "r24-69-ajustar.json",
+          "sha256": "8c830a02abf016daafe63731bdbad43a77a85e4d78a49555e35d0691ea51fa80"
+        },
+        {
+          "arquivo": "r24-80-ajustar.json",
+          "sha256": "f36b9ea073afdc3e18c11ed097ba8ccb7e9c32279c2ddc03e643fcb4d8655a1b"
+        },
+        {
+          "arquivo": "r24-81-camera.json",
+          "sha256": "6b16289d4842816d8ef14c8e700242f5faf645296a1c621a6f8e99337f2fc921"
+        },
+        {
+          "arquivo": "r24-82-pan-e-clique.entrada.txt",
+          "sha256": "3983b3d28dcdd698ebb308f9bce5831607e471981f302c651bf67f949a649e0b"
+        },
+        {
+          "arquivo": "r24-83-fixado-apos-pan.json",
+          "sha256": "e2638131cc4dca110e20c3f0a86627b5262e90a1a61a11453a26eacddf3662e7"
+        },
+        {
+          "arquivo": "r24-84-ajustar.json",
+          "sha256": "bec2b92949616acd114b5968bcf38ef5dc4b85dbdacbae9c78a56232385915ec"
+        }
+      ]
+    },
+    {
+      "id": "zoom-durante-o-clique",
+      "pacote": "r24",
+      "resultado": "aprovado",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
+      "resumo": "Roda e clique com 0 a 14 ms de intervalo, nas duas ordens: a fixação é recusada com aviso e nenhum destino diferente do indicado é fixado.",
+      "recibos": [
+        {
+          "arquivo": "r24-70-roda-clique.entrada.txt",
+          "sha256": "c5f52692d37dd1d10d59359ebe7fbca810d0ac9aef6d7c8c66d89a5be5050981"
+        },
+        {
+          "arquivo": "r24-71-apos-roda-clique.json",
+          "sha256": "c8d3836d45784cc6f6d22fc7243ccaed58597651daa066fd977d094c1b4bd9c5"
+        },
+        {
+          "arquivo": "r24-72-antes-clique.json",
+          "sha256": "00329d8e5bfe801808ef19f587b1251c9027de513198ebb27f33f02884700fb3"
+        },
+        {
+          "arquivo": "r24-73-so-mover.entrada.txt",
+          "sha256": "44d3e1ed5db618147768f546d602e99e03b9ac808d8219936e2f0a8d8a54f835"
+        },
+        {
+          "arquivo": "r24-74-apos-frente.json",
+          "sha256": "0e14e5d5ff3c346032f1ead506c7ab1701a69f45c65f6c7014ed8ed1802daee4"
+        },
+        {
+          "arquivo": "r24-75-clique.entrada.txt",
+          "sha256": "06b5c7c4aed18d569a209a207a2c82103a6424f8c843f77eca22913662c9e6e3"
+        },
+        {
+          "arquivo": "r24-76-apos-clique.json",
+          "sha256": "9a92515fd51e05277473287b31f5eceb49843ff39f4a1619cdcb1446c5d013fd"
+        },
+        {
+          "arquivo": "r24-85-clique-roda.entrada.txt",
+          "sha256": "73bed083a899b66731342ead0b6725bdf5d1d6c51147f659d41cf6cbd8104a51"
+        },
+        {
+          "arquivo": "r24-86-apos-clique-roda.json",
+          "sha256": "a592079de40f67c42cc9d95a7419839bb1dccd98f816978cfce933c07c064239"
+        }
+      ]
+    },
+    {
+      "id": "foco-em-outro-painel-do-revit",
+      "pacote": "r27",
+      "resultado": "defeito demonstrado na r25/r26 e corrigido",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
+      "resumo": "Com o foco no Navegador de projeto, RefreshActiveView não repinta a planta (3 chamadas sem desenho); UpdateAllOpenViews repinta. Na r27 a prévia segue o cursor, Espaço alterna, o primeiro clique fixa e, ao encerrar, a prévia some da tela.",
+      "recibos": [
+        {
+          "arquivo": "r25-01-iniciar.json",
+          "sha256": "57026ba249c9951d2a258b389c3d45298acf7df23da8efeed2d587be5c529b7f"
+        },
+        {
+          "arquivo": "r25-02-foco-navegador.entrada.txt",
+          "sha256": "f5b52ebf297f2dc2621fe40c284381b0c2a1d1a4115a376947fedf92f273409d"
+        },
+        {
+          "arquivo": "r25-03-foco-navegador.json",
+          "sha256": "e3ec769e0cdad684d46f4a7bb935a049949832947aaf5d6bd03a24a17ddc5929"
+        },
+        {
+          "arquivo": "r25-04-primeiro-clique.entrada.txt",
+          "sha256": "98698e6a4026af72716342f7b9e64fd9787b32bd8608c962ac129dcfd99782de"
+        },
+        {
+          "arquivo": "r25-05-apos-primeiro-clique.json",
+          "sha256": "0eeda7867373435ae3a5a6b3b78242eff26ca06743b53f9a1c6828ee5a2c004c"
+        },
+        {
+          "arquivo": "r25-06-previa-fixada.json",
+          "sha256": "943b5749595f409f48448117c33d353aa8b82524ba44d7c7fbccaf76097f5f57"
+        },
+        {
+          "arquivo": "r25-07-ajustar.json",
+          "sha256": "8e75377f9f59e3ff7ef66167e7d61d05c6f6030c2255a5253a586efa90b8e866"
+        },
+        {
+          "arquivo": "r25-08-foco-navegador-mover.entrada.txt",
+          "sha256": "a70a0116c27f949be677d7d7908a15aee19504627e5910177942534db7a6f314"
+        },
+        {
+          "arquivo": "r25-09-encerrar.json",
+          "sha256": "8e8930ecf491c8ab0187d3b992a5a0496cf165fd5a6d1193e247c69092e0fe9d"
+        },
+        {
+          "arquivo": "r26-01-iniciar.json",
+          "sha256": "d105c6a6f542180b79a21b9e98f682ab639a1e687ba18dd4d2fd85e69460ad10"
+        },
+        {
+          "arquivo": "r26-02-foco-navegador-mover.entrada.txt",
+          "sha256": "b3a7b4222ef2d6e96bc96b3c6b45ea284738d78fddd08fdd88c6d95e93a57a2e"
+        },
+        {
+          "arquivo": "r26-03-foco.json",
+          "sha256": "5a854093f2a3c587bce0ae952e1a835a12272546ef8bedab123fc9360a9628ec"
+        },
+        {
+          "arquivo": "r26-04-de-novo.json",
+          "sha256": "13725ba9647f7290fdbe71247c3a347d7dc1d301a8d46c914b020f0ce1318231"
+        },
+        {
+          "arquivo": "r26-10-redesenhar-abertas.json",
+          "sha256": "b8cf4bb1008124be42c2e5b9ea01bbea03112b0ecc56744b2858ea6426450aa7"
+        },
+        {
+          "arquivo": "r26-10-redesenhar-invalidar.json",
+          "sha256": "9dbad23cd5b364d4185634c4bee68fcfae10287e5c324ce42f88caf4df3103e1"
+        },
+        {
+          "arquivo": "r26-10-redesenhar-refresh.json",
+          "sha256": "2ca65f5ffc25cff9021549f525e64c33dd0c4bba6355a5d01820dbafdd20e1a4"
+        },
+        {
+          "arquivo": "r26-11-apos-abertas.json",
+          "sha256": "91f849f945e3fb124a522450be1000437f663c87f41945ec65f11df4633d813e"
+        },
+        {
+          "arquivo": "r26-11-apos-invalidar.json",
+          "sha256": "679a2c0035474383cf7b29afb0b893ec23f7732f5460bcc952c46b74c346c278"
+        },
+        {
+          "arquivo": "r26-11-apos-refresh.json",
+          "sha256": "48b4846c41c4d6b96d87472bd2e4096af9bb3da05a2bb15fc177dc514e79715c"
+        },
+        {
+          "arquivo": "r26-12-mover.entrada.txt",
+          "sha256": "d1e444e2ba3fda8eb0fc2226adb007dae5da9d2067b9fd9d720997507beb83d3"
+        },
+        {
+          "arquivo": "r26-13-apos-mover.json",
+          "sha256": "7b431e327327e25e7ceec6631e56dafee7837468d80d1cb435616c974a27fdc9"
+        },
+        {
+          "arquivo": "r26-14-antes.json",
+          "sha256": "d252001cee1f165c52dc35296f85db9a4d613d7f4e5b743d5f56c344bf2aaf02"
+        },
+        {
+          "arquivo": "r26-15-refresh-1.json",
+          "sha256": "430392987d3b8d2ff8203e7f51d5462adbc2d57195a9df39e4167d776fbb2f20"
+        },
+        {
+          "arquivo": "r26-15-refresh-2.json",
+          "sha256": "05a6dd862110ecfbab0a336e18d1b27a31df4ad6841918c359f636bf689d818c"
+        },
+        {
+          "arquivo": "r26-15-refresh-3.json",
+          "sha256": "97ac094c18276bf024caacb3468f1ed220ad41f728c7f1f1b8fd702ef7f1f3eb"
+        },
+        {
+          "arquivo": "r26-16-apos-refresh-1.json",
+          "sha256": "ad870d2c83d9860b165d37b43992fa44e1d76be5b919e369838cac74500764f0"
+        },
+        {
+          "arquivo": "r26-16-apos-refresh-2.json",
+          "sha256": "fd5645b22698203a80498d00ab4354963c16f4ec23026a1ea59816f9f49d9f53"
+        },
+        {
+          "arquivo": "r26-16-apos-refresh-3.json",
+          "sha256": "df9cda839b2a10fae8d4cf92a0cc1a78b7c8f47a660b0c16935f36362da75056"
+        },
+        {
+          "arquivo": "r26-17-abertas.json",
+          "sha256": "28580568ac25c70a05ba2e4e20564a198eaf40793320457d85b8f48f88e3aa08"
+        },
+        {
+          "arquivo": "r26-18-apos-abertas.json",
+          "sha256": "bfad08e93ded0bef22c28fc04c72dc4db6b85e48511ff00480c92c476015d3ab"
+        },
+        {
+          "arquivo": "r26-19-medir.json",
+          "sha256": "1e11882e4ac60e60e0820c499c9ac7a149e6c2ad06969d6c772f33e43b3124eb"
+        },
+        {
+          "arquivo": "r26-20-medir.json",
+          "sha256": "473690e499bd30de152ac56005cbc286f91c5d61f84956efa7157c60a7b254f6"
+        },
+        {
+          "arquivo": "r26-21-clique-planta.entrada.txt",
+          "sha256": "6f623957edd66b681178676dac5e12d08cc5c3c2a5191380bb9ee3f2c47c4f5e"
+        },
+        {
+          "arquivo": "r26-22-apos-clique.json",
+          "sha256": "3e1c273766a32b91692c12aef270de6769027fd28b8bd6e7eabd1d96fa69c6de"
+        },
+        {
+          "arquivo": "r26-23-medir-ativa.json",
+          "sha256": "40f4862017450cd8148152ac051141cb19746e34014aa201a840f22111b06c52"
+        },
+        {
+          "arquivo": "r26-24-encerrar.json",
+          "sha256": "c3af9445e8117b990f12513e8c26ca06bbefcafc5a59387be87112b95db3629e"
+        },
+        {
+          "arquivo": "r26-25-apos-encerrar.json",
+          "sha256": "6f26bed8bb1e1cf54aa8e70f7cea7da6138a149cc889565a048552ad63f3970b"
+        },
+        {
+          "arquivo": "r27-01-iniciar.json",
+          "sha256": "cbccce9172d767764324260aadba56f1a26838c20917bbc1d21dae080187a0c1"
+        },
+        {
+          "arquivo": "r27-02-foco-navegador-mover.entrada.txt",
+          "sha256": "85027a24eee0b86dbb67cf5d8bfbbcbc9ea0da4e5841c9321e3049eefe4a4e33"
+        },
+        {
+          "arquivo": "r27-03-foco.json",
+          "sha256": "3b0c9ce208e42e011514b4ff0c7dba06a8bce571d40489ca2e9c0ace5a4c4fe9"
+        },
+        {
+          "arquivo": "r27-04-mover.entrada.txt",
+          "sha256": "6edd3bc6eccb952a7a27b9359164d7291b3c897c905d7695073686e0dde5fe1a"
+        },
+        {
+          "arquivo": "r27-05-apos-mover.json",
+          "sha256": "a4b3b620f3030e1aa2674000fc6ac88984d8fe04cf68b761ba07f38d243fcc39"
+        },
+        {
+          "arquivo": "r27-06-espaco.entrada.txt",
+          "sha256": "9142beb3658e26bd730aff379679585c8a9b8fb334f0e66eb9d03dd3b9a38b1c"
+        },
+        {
+          "arquivo": "r27-07-apos-espaco.json",
+          "sha256": "42dcd9a30bd02745cf98d146da619a8e4a5b380625b124e0b2c488cc42c0b978"
+        },
+        {
+          "arquivo": "r27-08-clique.entrada.txt",
+          "sha256": "c53e0d2e0d75376d1ff820cd6f43453c7a65df06fd676ea4002930b2a806892b"
+        },
+        {
+          "arquivo": "r27-09-apos-clique.json",
+          "sha256": "874d359c0c3e120ada9feed8b5ace2a22c1a735cd0c64919f6123628a90867f3"
+        },
+        {
+          "arquivo": "r27-10-encerrar.json",
+          "sha256": "23b22cae4f69038a7cc6dad153e5a97ff549136a002b77856cfdcef601c3f63a"
+        },
+        {
+          "arquivo": "r27-11-apos-encerrar.json",
+          "sha256": "53d9eb28f41d01337ac8cba9056596ee8e8341ba2eee6caf76560164a2d65f02"
+        }
+      ]
+    },
+    {
+      "id": "campo-de-propriedades-em-edicao",
+      "pacote": "r27",
+      "resultado": "aprovado",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
+      "resumo": "Com um campo de Propriedades em edição a sessão pausa (sem tomar o foco nem teclas). Retoma quando o Revit sai da edição.",
+      "recibos": [
+        {
+          "arquivo": "r27-70-mover.entrada.txt",
+          "sha256": "6b800aa59c70d948498491ab3e60e1f7bbaeea048ceadf655568b9e59a3b5390"
+        },
+        {
+          "arquivo": "r27-71-inicial.json",
+          "sha256": "dda900bdca0ccdac76d3771c1eb522031c54471fd87ac0496f87722c4ff61db7"
+        },
+        {
+          "arquivo": "r27-72-clique-propriedades.entrada.txt",
+          "sha256": "5cbadb493955238edcb22b7838773034d14618dd69af85e87977262162bb2c88"
+        },
+        {
+          "arquivo": "r27-73-foco-propriedades.json",
+          "sha256": "006ce8c02135dd4c079718b9997533b61a61255aedc09c9c49f5028703beb279"
+        },
+        {
+          "arquivo": "r27-74-mover-com-campo.entrada.txt",
+          "sha256": "d14aa4ecf6b0bd165d5851218d7c3e0197dc9594690734ee946a879db0c4f681"
+        },
+        {
+          "arquivo": "r27-75-campo-em-edicao.json",
+          "sha256": "f58b6552e77a59d9b56fc74441cd410326a2dad2a6e5371f78e2db4e6398c15b"
+        },
+        {
+          "arquivo": "r27-76-encerrar.json",
+          "sha256": "f19d2bda8b2858fe69e6aeb949d972b813ccd194126dc5a8105f481268816abb"
+        },
+        {
+          "arquivo": "r27-77-fim.json",
+          "sha256": "5facf890cc1608039857b0e45ec8c4e531d3e8333d561ec2902084f187f20408"
+        }
+      ]
+    },
+    {
+      "id": "outro-aplicativo-em-primeiro-plano",
+      "pacote": "r27",
+      "resultado": "aprovado",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
+      "resumo": "Com outro aplicativo na frente e o cursor sobre a planta o destino não muda; ao voltar ao Revit a prévia retoma.",
+      "recibos": [
+        {
+          "arquivo": "r27-80-iniciar.json",
+          "sha256": "0ea389b5cf88ec2f3ddd894d607ae645d242d7814b5c60d7f60b2dc79d4c3f45"
+        },
+        {
+          "arquivo": "r27-81-mover.entrada.txt",
+          "sha256": "5657036a9e36a90359af49bdf891c394078ca7414d2de59a1ec35093389fa550"
+        },
+        {
+          "arquivo": "r27-82-revit-na-frente.json",
+          "sha256": "4fa9f792cf018091df92c5d1aa93c7c439d795193443bcb24717271cae974ae7"
+        },
+        {
+          "arquivo": "r27-83-outro-app.json",
+          "sha256": "82c665a5dd5fc1267a8ad742d9a1022ee9de8e306c033b82ef191c8cbc0f3e8a"
+        },
+        {
+          "arquivo": "r27-84-voltar.entrada.txt",
+          "sha256": "d2bfbc236645356e6c3a294c82bedd11a095d8128abd1e176579c76a68c23765"
+        },
+        {
+          "arquivo": "r27-85-revit-de-volta.json",
+          "sha256": "d78eee5fa855cf5ea105d61bb6f1d3fb43d8c78b0e50588414fdcd5bb6871b51"
+        },
+        {
+          "arquivo": "r27-86-encerrar.json",
+          "sha256": "5d701a05370ddb76f7b3f0663a902624e45e4cc9a381da20dcd790d8fae0851f"
+        },
+        {
+          "arquivo": "r27-87-fim.json",
+          "sha256": "31adcf3d42f1628830de1b192a0eddfbed732cb8e841711de53e9234948adbde"
+        }
+      ]
+    },
+    {
+      "id": "dialogo-nativo-durante-a-sessao",
+      "pacote": "r27, r32, r34 e r36",
+      "resultado": "aprovado",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
+      "resumo": "O lembrete nativo de salvamento abriu durante a sessão, cinco vezes. Foi cancelado sem salvar; a sessão continuou.",
+      "recibos": [
+        {
+          "arquivo": "r27-60-iniciar.json",
+          "sha256": "d0bbe323ae6553a784ee9cd22378ebb0414671474556b6c4e04983ef48f041af"
+        },
+        {
+          "arquivo": "r27-61-mover.entrada.txt",
+          "sha256": "c981c3fe8baebf15579c3d52d31b55e5f81f0125109e223fc4b9a1b8dbf5e4b6"
+        },
+        {
+          "arquivo": "r27-67-cancelar-lembrete.entrada.txt",
+          "sha256": "1798b64aadb6570f356ea603c8d988a37b8beed76e2b8156c7871675b5011e9e"
+        },
+        {
+          "arquivo": "r27-68-apos-lembrete.json",
+          "sha256": "15f014fbdc6b409fa71f9fc754c5e4e9a7c728b15f6efa4def3bf9b6b817fa97"
+        },
+        {
+          "arquivo": "r32-01-iniciar.json",
+          "sha256": "1123395e3a21356b41554f73695c71c6940b8ea680af9edfca1b7685370b6393"
+        },
+        {
+          "arquivo": "r32-02-livre-entrada.entrada.txt",
+          "sha256": "bf95825cb652013591f73a7e92c78f026fc4abd456abeef9e6bb477b99ac5d4a"
+        },
+        {
+          "arquivo": "r32-04-cancelar-lembrete.entrada.txt",
+          "sha256": "38ccb88e298d75093eb509214b6415ef83d32a7dc2472bb4ca6aeeca5647b609"
+        },
+        {
+          "arquivo": "r32-05-livre-entrada.entrada.txt",
+          "sha256": "04e76114969191f8d48c15045df502f1bb911f0e8beac9c1118dbb83aaa066d4"
+        },
+        {
+          "arquivo": "r32-05-livre-estado.json",
+          "sha256": "0ede0f54a788b63bea444fd1f2765089177d91479120fa706e16584282a511b7"
+        },
+        {
+          "arquivo": "r35-09-cancelar-lembrete.entrada.txt",
+          "sha256": "dee37fc254c81d14d888f457db1675d29f3982fa7b5daae88757fbe785c8f010"
+        },
+        {
+          "arquivo": "r36-17-cancelar-lembrete.entrada.txt",
+          "sha256": "f3db84fd201c697cd4c9bad74c30db4c8cc6ca1f79bcac0d3796f4a07934e66e"
+        },
+        {
+          "arquivo": "r37-07-cancelar-lembrete.entrada.txt",
+          "sha256": "e5fe52ca338aca5f700ad132ade0f62907312de9df17ba0f8ecd05428e02c2b3"
+        }
+      ]
+    },
+    {
+      "id": "troca-de-vista",
+      "pacote": "r27",
+      "resultado": "aprovado",
+      "prova": "pedido pela ponte (mesmos métodos da sessão) e entrada real (SendInput) para mover o cursor e fechar o aviso com Enter",
+      "resumo": "Ativar outra vista encerra a sessão com aviso; prévia, entrada e eventos são liberados; modelo intacto.",
+      "recibos": [
+        {
+          "arquivo": "r27-20-iniciar.json",
+          "sha256": "973ba9a276e4c1c676425e294f14026d8c0a262a5f349970bdfdb04a5f45614e"
+        },
+        {
+          "arquivo": "r27-21-mover.entrada.txt",
+          "sha256": "06b3db1301ba210e58eceaa97c2e8374a4b6d787f968ccc418e23de4df743d70"
+        },
+        {
+          "arquivo": "r27-22-antes-vista.json",
+          "sha256": "974875c26ecf8ee13477939609c40452e7d1a553345084d3d03a9c2322216cbe"
+        },
+        {
+          "arquivo": "r27-23-trocar-vista.json",
+          "sha256": "fdeda8fd64164c2dfbf860564fe7f3a886992ea276f0e58b7fc9722bebab659a"
+        },
+        {
+          "arquivo": "r27-24-fechar-aviso.entrada.txt",
+          "sha256": "e910c582789cd8b5564094080fe1c8e3e07ba2ea6b7e3324d56984274f90b685"
+        },
+        {
+          "arquivo": "r27-25-apos-vista.json",
+          "sha256": "f18e3b6f1da19560b78b8e1cc4253d3c8415f03438d60aba7022e4e839b1136a"
+        },
+        {
+          "arquivo": "r27-26-marcar.json",
+          "sha256": "a9602b8cd6f5982d0806f4f48c33053a11338949683d6225b1d74d2fcaa96f91"
+        },
+        {
+          "arquivo": "r27-27-voltar-planta.json",
+          "sha256": "2e936eafa8a50245b76a9cf509e7111f499c00bf962a8b22a8707ab749926521"
+        },
+        {
+          "arquivo": "r27-28-apos-voltar.json",
+          "sha256": "fbdc00671c6873ac5b1b55169eb357ae16efaff01c6410cea3e9545fb026b348"
+        }
+      ]
+    },
+    {
+      "id": "edicao-externa-do-modelo",
+      "pacote": "r27",
+      "resultado": "aprovado",
+      "prova": "pedido pela ponte (mesmos métodos da sessão) e entrada real (SendInput) para mover o cursor e fechar o aviso com Enter",
+      "resumo": "Uma transação externa encerra a sessão com aviso; só os elementos da edição externa foram acrescentados; uma segunda edição não alcança a sessão encerrada.",
+      "recibos": [
+        {
+          "arquivo": "r27-30-iniciar.json",
+          "sha256": "13aae1a52b4d0a7926df2f35e371b7c5b7dbcb24322115d6263c98ed67ffeb72"
+        },
+        {
+          "arquivo": "r27-31-mover.entrada.txt",
+          "sha256": "c65155506f4610b1acf61e53964179fc6cae588b73714e94d73e71b453c2f535"
+        },
+        {
+          "arquivo": "r27-32-antes-edicao.json",
+          "sha256": "5a22e381b60788f072b0975f34093290b7e086a27254eb67fc89b4066a1b5a73"
+        },
+        {
+          "arquivo": "r27-33-editar.json",
+          "sha256": "c4ca2bc4404f046fb3751986c15ef852120eca87285c19cac5381fc1605e81b0"
+        },
+        {
+          "arquivo": "r27-34-fechar-aviso.entrada.txt",
+          "sha256": "4165447ade8ff10d7a131a57bc4fb6021d5d05a05f4371849b1da26a38384c0b"
+        },
+        {
+          "arquivo": "r27-35-apos-edicao.json",
+          "sha256": "06f64165b311383e6a1ea25b3ce6d9137383ed2bb0b4c78ab7f2ac701b52ea7b"
+        },
+        {
+          "arquivo": "r27-36-marcar.json",
+          "sha256": "93c26f65ed9daf8709b051ff513b967cb66ebde0a0184bb9152183383481ed0e"
+        },
+        {
+          "arquivo": "r27-37-editar-2.json",
+          "sha256": "ebce6f332dbce4531080283e2656dc05b840d4091b64df51e9bf973962ff33b7"
+        },
+        {
+          "arquivo": "r27-38-apos-editar-2.json",
+          "sha256": "19e4d44f4457279d4340b1b9b2a585361afa44d684a59abaf391e46721338dab"
+        }
+      ]
+    },
+    {
+      "id": "troca-de-documento",
+      "pacote": "r27",
+      "resultado": "aprovado",
+      "prova": "pedido pela ponte (mesmos métodos da sessão) e entrada real (SendInput) para mover o cursor e fechar o aviso com Enter",
+      "resumo": "Abrir e ativar outro documento encerra a sessão com aviso; ao voltar, a sessão encerrada não reage.",
+      "recibos": [
+        {
+          "arquivo": "r27-40-iniciar.json",
+          "sha256": "44332a8136e96a2a23bbecd8a1ab7ffd233f7cc5721597912d357fa9caa719ed"
+        },
+        {
+          "arquivo": "r27-41-mover.entrada.txt",
+          "sha256": "600ddb1b230226e4b1e4a4d73bc082d3bae9e1ad04972d3ed202f85ef90c2107"
+        },
+        {
+          "arquivo": "r27-42-antes-doc.json",
+          "sha256": "b95950a527553679063c19fba208f9d49a7031d8707e1a174614b6b07fbf7082"
+        },
+        {
+          "arquivo": "r27-43-abrir-qa2.json",
+          "sha256": "387986c226a5898043ddea1a006d1d3bae12c4b850bfe42d5e97557b8b117ebf"
+        },
+        {
+          "arquivo": "r27-44-fechar-aviso.entrada.txt",
+          "sha256": "c13f816d0fb3a692aa59cce3565faef2f7d412edbc95ed1b58eafdf8e2c6ad2a"
+        },
+        {
+          "arquivo": "r27-45-apos-doc.json",
+          "sha256": "ef80bbf0b11d36a8fe8b5218ea967600ec8c3c0fc5a8aeab2d3b3af7f6d9f868"
+        },
+        {
+          "arquivo": "r27-46-marcar.json",
+          "sha256": "0877fc9ad0ac703f0cf3ab2b6213f476c0cde8d02a6a64f8a96f882e2fd33fec"
+        },
+        {
+          "arquivo": "r27-47-voltar-qa.json",
+          "sha256": "7c67fa975f5c53a97b5f1361af4657481116c8e75b6519caa5d866d752c5e53c"
+        },
+        {
+          "arquivo": "r27-48-apos-voltar.json",
+          "sha256": "54617594819bb09010e4c95251d825a79879d4efc1300366fda0a51975caf34c"
+        }
+      ]
+    },
+    {
+      "id": "fechamento-do-documento",
+      "pacote": "r29",
+      "resultado": "aprovado",
+      "prova": "pedido pela ponte (mesmos métodos da sessão) e entrada real (SendInput) para mover o cursor; fechamento pelo comando nativo Fechar",
+      "resumo": "Fechar o documento da sessão (cópia QA2, sem salvar) encerra tudo sem diálogo e sem erro no log; o Revit segue aberto e o outro documento fica idêntico.",
+      "recibos": [
+        {
+          "arquivo": "r29-05-qa-antes-do-fechamento.json",
+          "sha256": "843c23ef7c21f76fe00b96fb74f6e9b53a6328a64c5e1c1ad272e1f872eacf8f"
+        },
+        {
+          "arquivo": "r29-06-ativar-qa2.json",
+          "sha256": "f4da94b08c67636ff9267d2d310e046741ee8ef79b581b2115a5fe46f88fc4a1"
+        },
+        {
+          "arquivo": "r29-07-levantamento-qa2.json",
+          "sha256": "a89e1a7131768232f46e9686a43a5b007b16ef42f7adf9d1e315249819204afb"
+        },
+        {
+          "arquivo": "r29-08-iniciar-qa2.json",
+          "sha256": "da3f6333347e2993fb386c0865a2d25dc438c33d634b153fb0a1df18d4cbe544"
+        },
+        {
+          "arquivo": "r29-09-mover.entrada.txt",
+          "sha256": "6eab8b8eb2fc844dce4468b6d6be291ed3cf7a6fb7579c1f642dbd1d12289043"
+        },
+        {
+          "arquivo": "r29-10-sessao-na-qa2.json",
+          "sha256": "eff7ae1742b284bf95a783a5c994f9a971ef05d05e71722cc84f6dfad353c4b7"
+        },
+        {
+          "arquivo": "r29-11-fechar-ativo.json",
+          "sha256": "54ce2f014e9be4b575ce851c0265dd0a0983f1837be09ebc98f2575684f1e5db"
+        },
+        {
+          "arquivo": "r29-12-inventario.json",
+          "sha256": "34e973dbf5f8b951362fce892a7ff75d75eeebda9a4ceb0b419446467ae9ff3d"
+        },
+        {
+          "arquivo": "r29-13-apos-fechamento.json",
+          "sha256": "58d3ea2400d5604dd9ebcf00d80dfa0c5429631e038c9553ee48836a5d9ab881"
+        },
+        {
+          "arquivo": "r29-14-marcar.json",
+          "sha256": "909aefa883ccd46e1258e262edfed8d268e5728a830aa47fc3b222d0f7015a27"
+        },
+        {
+          "arquivo": "r29-15-vista-3d.json",
+          "sha256": "3c2675000204500c40fe2fb7d83fc2ee6040c98cb960108cdf26f9525be40c4a"
+        },
+        {
+          "arquivo": "r29-16-vista-planta.json",
+          "sha256": "944bc51d564f742e4e57e3743264a4e4ecc9e48f6eabf52b1787f511d9e817b7"
+        },
+        {
+          "arquivo": "r29-17-marca.json",
+          "sha256": "b8ff18056190396def59526ec7bd2e3893e0534644ed7a0effc18d0c1352a02b"
+        }
+      ]
+    },
+    {
+      "id": "curva-real-do-tipo-de-tubo",
+      "pacote": "r24",
+      "resultado": "aprovado nos dois tipos ensaiados",
+      "prova": "pedido pela ponte (mesmos métodos da sessão), sem entrada do harness. De r24-11 a r24-16 a sessão seguiu o cursor movido fora do harness e encerrou sem pedido pela ponte; refeito com o cursor parado fora da planta (r24-20 a r24-23 e r24-30 a r24-38)",
+      "resumo": "A prévia desenha a curva lida de uma montagem de ensaio revertida: curva genérica no tipo Standard e curva DWV no tipo PVC - Sanitary. O ensaio deixa IDs e rede idênticos.",
+      "recibos": [
+        {
+          "arquivo": "r24-01-antes.json",
+          "sha256": "a0d19b0fe7d4afc7da903ba400a84d247351d260ce652b980811032aa8b6f641"
+        },
+        {
+          "arquivo": "r24-02-iniciar.json",
+          "sha256": "1e93817d88ada9e8f7c48cab6118900d792bbbb12fedf0cc7fc50aec7ebd290c"
+        },
+        {
+          "arquivo": "r24-03-apos-ensaio.json",
+          "sha256": "1f39ef188429d8b5e1b91240290faa978d3430affd8d5f77e55672d255008066"
+        },
+        {
+          "arquivo": "r24-04-fixar.json",
+          "sha256": "c4481229d2528109586e71b91adf16cbcfd1b2508d0ac9997fe8253fe2372280"
+        },
+        {
+          "arquivo": "r24-05-alternar.json",
+          "sha256": "d995b55cc0fea0102717d61f62a7bfd4b0ea63c8e184c3fb1c3482e2aec8d63e"
+        },
+        {
+          "arquivo": "r24-06-previa.json",
+          "sha256": "5dd5ffe23c66237cbe859de927ea91c7fe59281808824535ad9fd239d30d7d2c"
+        },
+        {
+          "arquivo": "r24-10-levantamento.json",
+          "sha256": "143abb86eba8e0de6f67fe33804a11b5e047967605b5c161cb9ff1503e50c836"
+        },
+        {
+          "arquivo": "r24-11-antes.json",
+          "sha256": "79912de516a129f8cc22dfca89f6a56b4a63d9282921bc3869efa96dc0a22e55"
+        },
+        {
+          "arquivo": "r24-12-iniciar.json",
+          "sha256": "73a62a4fbd7c0fc2a24e0fbeb7774ba8969da7a9180aa431d91d44e04487a74c"
+        },
+        {
+          "arquivo": "r24-13-apos-ensaio.json",
+          "sha256": "6859c4e27ae9e75e377e9751603a96a1d575d0717d3f97de4eaee958c51d1be5"
+        },
+        {
+          "arquivo": "r24-14-fixar.json",
+          "sha256": "74d9992f271746262659fd58ac50422beb03a375cac5b5eb9bdfadc06f64834f"
+        },
+        {
+          "arquivo": "r24-15-alternar.json",
+          "sha256": "a0754de0524a2e6d0494847fe80bed11d5dd1659958f0287a98dc5aa761d8031"
+        },
+        {
+          "arquivo": "r24-16-previa.json",
+          "sha256": "f8b42271b315c33023102e752d5da9b641bd0809b7532f19db291c6106c16c0a"
+        },
+        {
+          "arquivo": "r24-20-iniciar.json",
+          "sha256": "8d78e071c7c865e166858c2eaa44e255283bb7a4b8c055d3274885491b3f9c3f"
+        },
+        {
+          "arquivo": "r24-21-fixar.json",
+          "sha256": "137d9f8c2187cc75a5a340207baaa08d4c13d6fb66a36e1ffca3b2327f2a9fc8"
+        },
+        {
+          "arquivo": "r24-22-alternar.json",
+          "sha256": "ca7c7b090d8c7452e5fecac5257cc2767b8084f9684fb89bdcec8557397822ea"
+        },
+        {
+          "arquivo": "r24-23-previa.json",
+          "sha256": "49e0a0bf5484a082dcee31945b4153f57dfc0d90ea8c1e7f020816f24d835f39"
+        },
+        {
+          "arquivo": "r24-30-tipos.json",
+          "sha256": "ee9886ced4497aa77b3436742e75f9408df587918de70cc8b1138ab8f3141e7b"
+        },
+        {
+          "arquivo": "r24-31-encerrar-demo.json",
+          "sha256": "6385c024ca2682fa556b3c8e70d3f0a5e3910d583af35b887275c93fd21f863b"
+        },
+        {
+          "arquivo": "r24-32-origem-pvc.json",
+          "sha256": "7eee372caad5688e7e15d5bbc27ded9608b2ea7e6c0e2b4de6f5de53271b0a8e"
+        },
+        {
+          "arquivo": "r24-33-enquadrar.json",
+          "sha256": "c18131a87d2b184241ee12ef63e2b94ea4dd5c46d6725fd2618188e168e94dae"
+        },
+        {
+          "arquivo": "r24-34-iniciar-pvc.json",
+          "sha256": "fab7e237fd29cb9e2175aaabddd96ac3b23242ea060c74bea60008f3782b7aad"
+        },
+        {
+          "arquivo": "r24-35-apos-ensaio-pvc.json",
+          "sha256": "1da61f3bba3c1d0e9238b5901f5b9530288150454ee0401602d5e39c67b33352"
+        },
+        {
+          "arquivo": "r24-36-fixar-pvc.json",
+          "sha256": "05af95d618ec8dd00ab3bf41ac11001e530074bab7af3731e2935ca87d5e388e"
+        },
+        {
+          "arquivo": "r24-37-alternar-pvc.json",
+          "sha256": "08a5ace9098f785501b22ea96b619a85d18a5af50470edb7246e147eb9dd7bb3"
+        },
+        {
+          "arquivo": "r24-38-previa-pvc.json",
+          "sha256": "a8620985f1bfe434599f6309627c8d374f55870e5885a83b254b9ce1fc901d1c"
+        }
+      ]
+    },
+    {
+      "id": "captura-de-ponta-compativel",
+      "pacote": "r28",
+      "resultado": "aprovado",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
+      "resumo": "Perto de uma ponta livre paralela e deslocada o destino passa a ser a ponta; ficam só as rotas que chegam alinhadas (início e central).",
+      "recibos": [
+        {
+          "arquivo": "r28-20-livre-entrada.entrada.txt",
+          "sha256": "d2ce72cacdf4181d8178440bf2bd456ee3faa6b736ac3086f4c578cea5848b6b"
+        },
+        {
+          "arquivo": "r28-20-livre-estado.json",
+          "sha256": "741559f20566f737990f3aefaad4e8884d825825d140c3def05bdbb06dee32b7"
+        },
+        {
+          "arquivo": "r28-21-compativel-entrada.entrada.txt",
+          "sha256": "66fd4817f971f9704e17bebbd382c444063f61c350ab75442a3d2249d2e8b511"
+        },
+        {
+          "arquivo": "r28-21-compativel-estado.json",
+          "sha256": "d0cca0abdf77c328ecc46a798baf84ffa1e1fb30fe5787367301f08978bdfe53"
+        }
+      ]
+    },
+    {
+      "id": "recusas-com-motivo",
+      "pacote": "r28",
+      "resultado": "aprovado",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
+      "resumo": "Outro sistema, DN 50, cota 12,1 mm fora (com a declividade que encaixaria) e ponta virada: sem rota, motivo na tela, modelo intacto. Ao afastar o cursor volta o ponto livre.",
+      "recibos": [
+        {
+          "arquivo": "r28-22-sistema-entrada.entrada.txt",
+          "sha256": "f5e3c83541614ef5e42f8a211f43ba94722a5677059a5125c7dccacad60c12bc"
+        },
+        {
+          "arquivo": "r28-22-sistema-estado.json",
+          "sha256": "0decbe17e6930c9af6bc1486b74593738b86f1f625fabe3fa270127c6ae78740"
+        },
+        {
+          "arquivo": "r28-23-dn-entrada.entrada.txt",
+          "sha256": "34ceaf6f92b5dc097a6644fdf14c980ab66383e28ef75f58b6f769990fb0944e"
+        },
+        {
+          "arquivo": "r28-23-dn-estado.json",
+          "sha256": "8bb9d22bcf678a0acf773c684d1701aeba3237a7ea8b5001ce55e8564ab35ad9"
+        },
+        {
+          "arquivo": "r28-24-cota-entrada.entrada.txt",
+          "sha256": "5c3c3c571223b41eb1fd84d00acf7d612a46622c309df6ca952b347173050222"
+        },
+        {
+          "arquivo": "r28-24-cota-estado.json",
+          "sha256": "b699350c17483d56fce8ba3f43f5a606408cd4666ec83bf2515de00133682280"
+        },
+        {
+          "arquivo": "r28-25-direcao-entrada.entrada.txt",
+          "sha256": "f6b4c77ada789363de8457101f4d8cbd7a72147e1b8af30ca1ff6e669eb69fc6"
+        },
+        {
+          "arquivo": "r28-25-direcao-estado.json",
+          "sha256": "69c1ec0e6e11d701920be859b0b27592a84e326d0997f72ae9174aff2a3cf16b"
+        },
+        {
+          "arquivo": "r28-26-livre-entrada.entrada.txt",
+          "sha256": "d6bba940821dcc4fd3661e6e9921ce0c238eaa225f10cc1dc8a7f1ab2a199548"
+        },
+        {
+          "arquivo": "r28-26-livre-estado.json",
+          "sha256": "5a9c788ac63a914d54a05f90572639bc163927a289118051fbf9f05e1e849ec4"
+        }
+      ]
+    },
+    {
+      "id": "ponto-livre-pelo-botao-direito",
+      "pacote": "r28",
+      "resultado": "aprovado",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
+      "resumo": "Junto da ponta compatível, o botão direito fixa o ponto do clique sem prender; o esquerdo prende e \"Confirmar e continuar\" fica desabilitado.",
+      "recibos": [
+        {
+          "arquivo": "r28-30-direito-entrada.entrada.txt",
+          "sha256": "a79f8441aefdd56c101a8133d954a59ef6ab117be87b4aec934e260f30c694c4"
+        },
+        {
+          "arquivo": "r28-30-direito-estado.json",
+          "sha256": "49a0d2a7940604477f1a934b51ceb97c716f67170c3b88f332311d8fac3588b1"
+        },
+        {
+          "arquivo": "r28-31-ajustar-estado.json",
+          "sha256": "d8e02caf999127ccc70c1687efb3a551fb0ea3693ad84c91b75fb0cef62ba3a6"
+        },
+        {
+          "arquivo": "r28-31-ajustar-pedido.json",
+          "sha256": "6fde8c1a1015f997cf65f73899c99f9f924d14e771d3c2260626cc6b7a13fce6"
+        },
+        {
+          "arquivo": "r28-32-clique-entrada.entrada.txt",
+          "sha256": "5d6f1ea0ff0bb70318abe8b077d0b4bbb1d69d6de9fe455cd7afc49e2737660b"
+        },
+        {
+          "arquivo": "r28-32-clique-estado.json",
+          "sha256": "eb28d3030e8e65f3493a725f8b26c5d4358006f4251c5a8e96907c2f5b6a9f84"
+        }
+      ]
+    },
+    {
+      "id": "ligacao-paralela-e-desfazer",
+      "pacote": "r28",
+      "resultado": "aprovado",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
+      "resumo": "Enter cria 3 tubos, 2 curvas e 2 luvas; as 6 portas ficam ligadas e as duas pontas deixam de estar livres. Ctrl+Z restaura IDs e rede exatos; Ctrl+Y devolve o estado ligado.",
+      "recibos": [
+        {
+          "arquivo": "r28-33-enter.entrada.txt",
+          "sha256": "1eb8bf71df4469078979f0b426e4462a0b6219a8a5c670784a50c26cb6ee37ef"
+        },
+        {
+          "arquivo": "r28-34-apos-ligar.json",
+          "sha256": "1b47223acca5e5c487610a6e59f55b065cfd709b3d1d4d384e4310669a8c631e"
+        },
+        {
+          "arquivo": "r28-35-levantamento.json",
+          "sha256": "fafc998442c6eaedd5b19085ba46f71596a5d5a2a3029898bbe5a4c89cc88c27"
+        },
+        {
+          "arquivo": "r28-36-desfazer.entrada.txt",
+          "sha256": "1a6ff2c58fac0b080184b43ef84208557202ade14c7b8edfb71bcdfe4496690f"
+        },
+        {
+          "arquivo": "r28-37-apos-desfazer.json",
+          "sha256": "b21d1540a9eb74743940ac33b0c9f692efca9e76dcf0e21438bb65c9e0702289"
+        },
+        {
+          "arquivo": "r28-38-refazer.entrada.txt",
+          "sha256": "c8da1738f78557d9eda2ec77ba6b3b35bdabffcaca6e60db77b37b1d20561497"
+        },
+        {
+          "arquivo": "r28-39-apos-refazer.json",
+          "sha256": "77186dbb11e84c29dbe02848d1457029b7ad72afdace24f3d66c259c683b83f1"
+        }
+      ]
+    },
+    {
+      "id": "ligacao-em-linha",
+      "pacote": "r28",
+      "resultado": "aprovado",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
+      "resumo": "Ramal reto ligado à ponta em linha.",
+      "recibos": [
+        {
+          "arquivo": "r28-b-00-antes.json",
+          "sha256": "1f1008020f472b07158ff07326364dad66f537898a3cee14063c65a0c2b6673a"
+        },
+        {
+          "arquivo": "r28-b-01-iniciar.json",
+          "sha256": "df0445b8746b7ab96bd9baf082e847edcf6be2aca959a2e66f5162f81946105b"
+        },
+        {
+          "arquivo": "r28-b-02-captura-entrada.entrada.txt",
+          "sha256": "8334ffb2d7799574146971220e4e92d8a40bd4625d300e194d70240e90a0232e"
+        },
+        {
+          "arquivo": "r28-b-02-captura-estado.json",
+          "sha256": "7f05531cda039e5fc9701c1c9647af04cb10fe3d9edb61690b646b804c556dd6"
+        },
+        {
+          "arquivo": "r28-b-03-clique-entrada.entrada.txt",
+          "sha256": "e99d12f2990c6375ed1f6e4413c7fa711eade72a80155ba7baa86c4fd27bb268"
+        },
+        {
+          "arquivo": "r28-b-03-clique-estado.json",
+          "sha256": "168046ce1273ac77fee4fa44d56d1374f1b64daeeb59a9b00f5e08a7d4233492"
+        },
+        {
+          "arquivo": "r28-b-04-enter.entrada.txt",
+          "sha256": "b0946c7d3ad629c0e921544f8e00fc77ffe19c23f86f7cf2fa25de5535a184af"
+        },
+        {
+          "arquivo": "r28-b-05-depois.json",
+          "sha256": "d558cba219d9fcc660c2dad04dba3e08bbeecb0d0a1f16432b51a1e36fbdb90d"
+        },
+        {
+          "arquivo": "r28-b-06-levantamento.json",
+          "sha256": "461c09bf76f8b1a4b1546a1f18413b190c8094ea7f1a6fe0513414f53e3ae7ef"
+        }
+      ]
+    },
+    {
+      "id": "ligacao-a-45-graus",
+      "pacote": "r28",
+      "resultado": "aprovado",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
+      "resumo": "Só o desvio no final é oferecido; os dois tubos novos ficam ligados à ponta.",
+      "recibos": [
+        {
+          "arquivo": "r28-c-00-antes.json",
+          "sha256": "2f579a2731c8f02aabbd8eee6b5a34eb8b063b8c6a6d91015a92abbcd18e5d70"
+        },
+        {
+          "arquivo": "r28-c-01-iniciar.json",
+          "sha256": "06e4580aed11621a080331d92aa3f2b26a4da54393a5406658b23ff2977f62de"
+        },
+        {
+          "arquivo": "r28-c-02-captura-entrada.entrada.txt",
+          "sha256": "bba933a09cef5ec78f4741b5478a7a6682f7ebab0a2a94068f530e8e549c4e69"
+        },
+        {
+          "arquivo": "r28-c-02-captura-estado.json",
+          "sha256": "b12e04bccd4b0251d4892d91e7626f0b87ea7f42b1e6a41bae2865b17a62e1f3"
+        },
+        {
+          "arquivo": "r28-c-03-clique-entrada.entrada.txt",
+          "sha256": "23dd47acbccbb38febfb6b0defdc7bb844fb8c6beccc4e3374729657e499541b"
+        },
+        {
+          "arquivo": "r28-c-03-clique-estado.json",
+          "sha256": "57838c9d4c565e92421a3f55e7881941d2994db9c83af516427da33a65650037"
+        },
+        {
+          "arquivo": "r28-c-04-enter.entrada.txt",
+          "sha256": "62886fe27bb29ad357286bdd052503615409b4a9745e0487e21f4d3ece79c726"
+        },
+        {
+          "arquivo": "r28-c-05-depois.json",
+          "sha256": "c10f22c39657acf4fce261a26cce74316ee22195a0cdef65a81e162eda313760"
+        },
+        {
+          "arquivo": "r28-c-06-levantamento.json",
+          "sha256": "40ac5576579f38a6a54898da28b605509a7ca72dc97e5092c07d2ed78fbf154c"
+        }
+      ]
+    },
+    {
+      "id": "falha-com-reversao",
+      "pacote": "r28",
+      "resultado": "aprovado",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
+      "resumo": "Ponta em tubo de 20 mm, curto demais para a luva: a conferência recusa, a montagem é revertida e IDs e rede ficam idênticos; a sessão mantém o destino e mostra o motivo.",
+      "recibos": [
+        {
+          "arquivo": "r28-d-00-tubo-curto.json",
+          "sha256": "e581030c61d9108548c5c991af4f153cf8f6239ddc49c92f4b8ae3fbbf38b6ee"
+        },
+        {
+          "arquivo": "r28-d-01-base.json",
+          "sha256": "01a362f9a994b8bbdf1324019db5e8c5d2cf0524528408b0814a9855412f227f"
+        },
+        {
+          "arquivo": "r28-d-02-iniciar.json",
+          "sha256": "75433e29fe7eead35dcb9ac9d5d842785991b90a0d30b81124a5f076b1def723"
+        },
+        {
+          "arquivo": "r28-d-03-captura-entrada.entrada.txt",
+          "sha256": "36dce365672190af57e1fca719c73bde43f7f65a6f3b2abad198ae9a0b11a176"
+        },
+        {
+          "arquivo": "r28-d-03-captura-estado.json",
+          "sha256": "2a2f0e89c96ea27d27e01c22f95c89616a661781845d81b05f0d674baa2bf19e"
+        },
+        {
+          "arquivo": "r28-d-04-clique-entrada.entrada.txt",
+          "sha256": "a9bcd19b5fc0d64fb5b386cc0713faf4c95509b60308e84d235a12b0d66c0c48"
+        },
+        {
+          "arquivo": "r28-d-04-clique-estado.json",
+          "sha256": "8ddf90098f75fbe4f777259987a8821dc60c24734e66604095b2acfd235145fa"
+        },
+        {
+          "arquivo": "r28-d-05-enter.entrada.txt",
+          "sha256": "eaff361b8caed8fb02dfe7b119e56b207b0bc021742f2af64c1e08749a98dc80"
+        },
+        {
+          "arquivo": "r28-d-06-apos-falha.json",
+          "sha256": "dca5f44106f7f7e7fe4408ab9d65c6e4cdb77cda86b59a746fe61ad88be34543"
+        },
+        {
+          "arquivo": "r28-d-07-encerrar.json",
+          "sha256": "9fe62d5697778fff9b7e46f1f52cbeb6993c825f1ce98f9c2541ad165d678988"
+        },
+        {
+          "arquivo": "r28-d-08-fim.json",
+          "sha256": "b90d97ab717831534b105ddca8d7711e45916a1d797a3b8aaa97b3541ba8d892"
+        }
+      ]
+    },
+    {
+      "id": "inclinacao-diferente-avisada",
+      "pacote": "r28, r29 e r32",
+      "resultado": "aprovado",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
+      "resumo": "Ramal a 1% em ponta plana: o Revit liga ajustando o último tubo em 0,26 mm. A partir da r29 o ajuste é avisado antes de confirmar.",
+      "recibos": [
+        {
+          "arquivo": "r28-e-00-antes.json",
+          "sha256": "9217031e1fe33e1f545993d5ee5f3820e9b5f5997e008b6c88915b5fc7201d4c"
+        },
+        {
+          "arquivo": "r28-e-00-tubos.json",
+          "sha256": "a219c27074f3c685a62a026bb367d48224b9d47323001906c0c9dcd38b43b4ab"
+        },
+        {
+          "arquivo": "r28-e-01-base.json",
+          "sha256": "0fd3dbabe736d189c255240249d7bf2cbec5794d01fb721a40a9877a911b6e8c"
+        },
+        {
+          "arquivo": "r28-e-01-iniciar.json",
+          "sha256": "6d11cfeda5915ebab9536a7fe1e25f2a7407521beddbc3c0829232f3e70d4ba7"
+        },
+        {
+          "arquivo": "r28-e-02-captura-entrada.entrada.txt",
+          "sha256": "f968696bb8ac02d01989e2e6deebf9a26e50a0b8ac2a2884886a195e5ac6f9a5"
+        },
+        {
+          "arquivo": "r28-e-02-captura-estado.json",
+          "sha256": "c853405c8a62ce617b8a989cc32ab74f4e33c94e7b20715dec10c6b6ff4c0bcd"
+        },
+        {
+          "arquivo": "r28-e-03-clique-entrada.entrada.txt",
+          "sha256": "38f129c0b27ac3c0a878fde6415ac775a4cb70464741cea5abafd878b0f05bfc"
+        },
+        {
+          "arquivo": "r28-e-03-clique-estado.json",
+          "sha256": "5072453f5bc23d7ca386b90075e91522e18fa1a3c32ebe7f201b5480b2a7f7ca"
+        },
+        {
+          "arquivo": "r28-e-04-enter.entrada.txt",
+          "sha256": "543e0858d182102217ea76e347c77712f2c44addd305416c6c206321a19660c3"
+        },
+        {
+          "arquivo": "r28-e-05-depois.json",
+          "sha256": "87b05cdda13eaeeaf87424c6d207cbd6439655946d366cf46410d9f80b651433"
+        },
+        {
+          "arquivo": "r28-e-06-levantamento.json",
+          "sha256": "43c3c36336997e6b32145b77189af6b152f468a06f1d2725474d65c3990b46ac"
+        },
+        {
+          "arquivo": "r28-e-07-fim.json",
+          "sha256": "84a72ae06f818d0fab25ebeb828ce834790030f0a5a16b5a115d17dd60895cc5"
+        },
+        {
+          "arquivo": "r29-00-tubos.json",
+          "sha256": "86290446368b0938f35db83c38ac17fc3a3db2c1668f08a1d3e0c2c49b68a412"
+        },
+        {
+          "arquivo": "r29-01-iniciar.json",
+          "sha256": "447fa3d863fee8573a58256c72cddc13d31e3b6f238ff66e9918ecc9db6a66bc"
+        },
+        {
+          "arquivo": "r29-02-captura-entrada.entrada.txt",
+          "sha256": "bf5dc18ffce9859514ef8676b8d1ae0fc59a4ebf5da506651436b00afbadda0d"
+        },
+        {
+          "arquivo": "r29-02-captura-estado.json",
+          "sha256": "098052b746a4ab47687c2b41e7980bd0542b136cb3e0ee44630a8454df9afce0"
+        },
+        {
+          "arquivo": "r29-03-clique-entrada.entrada.txt",
+          "sha256": "d58d46389ee678ae29384244dee0bdd47a474a490e032b82385c31384d2f8e70"
+        },
+        {
+          "arquivo": "r29-03-clique-estado.json",
+          "sha256": "12bfa28b135b0615897afac50b12a36fe10094ae0df1572a99f962d6fdba3484"
+        },
+        {
+          "arquivo": "r32-06-espaco-entrada.entrada.txt",
+          "sha256": "0930490fb222a83301c26e2e4d810af789830d58a3ebc4d04cc4b5f34c95f97c"
+        },
+        {
+          "arquivo": "r32-06-espaco-estado.json",
+          "sha256": "24797610601a33bda62100bb5824cd66e3036d7bd2518560ae0f93b86c512a90"
+        },
+        {
+          "arquivo": "r32-07-captura-entrada.entrada.txt",
+          "sha256": "5d74fcc2b389c1247969a58ad79c6efbbac3392b01e7bb0364b597f5123dde2a"
+        },
+        {
+          "arquivo": "r32-07-captura-estado.json",
+          "sha256": "3ba4d700c939bbd0283b82e5b28e5f286d83d225d4c2761240861b1fc41b10b7"
+        },
+        {
+          "arquivo": "r32-08-clique-entrada.entrada.txt",
+          "sha256": "f66eb585222173035f686d35800d5e4341020a0044c4d1d9aa4716e80aac92a3"
+        },
+        {
+          "arquivo": "r32-08-clique-estado.json",
+          "sha256": "1ce8e751507cc39c59cbccecb9a4b0ad6a8cb8f7102b608cacbb989f87d2ba7b"
+        },
+        {
+          "arquivo": "r32-09-enter.entrada.txt",
+          "sha256": "954a93e4b8fa8f4ef0178fc1cc0e67c59e7d9d59380eb887eca5ecb41242659c"
+        },
+        {
+          "arquivo": "r32-10-depois.json",
+          "sha256": "b12bb9a27dfc7c5cf398185dbe02eeb7845862013fb57a668665fc067edeae60"
+        },
+        {
+          "arquivo": "r32-11-levantamento.json",
+          "sha256": "43d891dbc26b4f2377e1203f844a155636d0d3ee2390e4b5bce8151c80308e74"
+        }
+      ]
+    },
+    {
+      "id": "tolerancia-da-luva-medida",
+      "pacote": "r32",
+      "resultado": "medido",
+      "prova": "pedido pela ponte (mesmos métodos da sessão), sem entrada real",
+      "resumo": "Ponta plana e ramal inclinado: a montagem de ensaio une a 1%, 1,2% e 1,4% (0,80°) e falha a 1,6%, 1,8% e 2% (0,92° ou mais).",
+      "recibos": [
+        {
+          "arquivo": "r32-20-tubo-plano.json",
+          "sha256": "a6a0127453cd8f9b7879a86c3cd03a48368b50dce81639541c44e825b374ffa0"
+        },
+        {
+          "arquivo": "r32-21-plano-1.json",
+          "sha256": "33241d1a15bdb308a26c68b2ceadd581a176c086ca3970167c0cfc1094de7894"
+        },
+        {
+          "arquivo": "r32-21-plano-2.json",
+          "sha256": "2fb71039200d78b3070be5b2dfa0f5bae23bb38ec9e65596f1dd987c29d03591"
+        },
+        {
+          "arquivo": "r32-22-plano-estado-1.json",
+          "sha256": "e6617254c97a7c550b535e81080264a80efdbba415dc335b3e57aa6d46ecc831"
+        },
+        {
+          "arquivo": "r32-22-plano-estado-2.json",
+          "sha256": "cd9c7316279381b92410d45ee01d0996b1d6f534436451cc5113c8a9dc8572f6"
+        },
+        {
+          "arquivo": "r32-23-plano-fim-1.json",
+          "sha256": "45bfd2883f7b7dec709333c4f35777b73f0be828e8766d58b0248c389a8e5d3e"
+        },
+        {
+          "arquivo": "r32-23-plano-fim-2.json",
+          "sha256": "746dca876ecee0889745d2c89c80ccccc0128884ca4a3fb00534231577036023"
+        },
+        {
+          "arquivo": "r32-24-plano-1-estado.json",
+          "sha256": "a5133d7c2661161c9ca6712316dfad8386e4e6a9da439be0c74a98de27dd1571"
+        },
+        {
+          "arquivo": "r32-24-plano-1-fim.json",
+          "sha256": "262f8dd95ebafeb206ba8acc8cfbf4d3dea2ee9e5b7289787b84206e5f65a13f"
+        },
+        {
+          "arquivo": "r32-24-plano-1-iniciar.json",
+          "sha256": "03628d75b2b8e2479e5d27185295a093fba670cf25f3446503fa24ebf488e820"
+        },
+        {
+          "arquivo": "r32-24-plano-2-estado.json",
+          "sha256": "1abe520b61b4b990a9a35046c19f3008f18f483d2fa7b479ffd4657bcbde515a"
+        },
+        {
+          "arquivo": "r32-24-plano-2-fim.json",
+          "sha256": "79a7df8792124c5335892a2e26aef95b706d15cc9161c69240ba92afbcc61f5d"
+        },
+        {
+          "arquivo": "r32-24-plano-2-iniciar.json",
+          "sha256": "49ded39793e9f96420cf7c42bd77c11f67426c27443a67537a7971a3a297bcf2"
+        },
+        {
+          "arquivo": "r32-24-plano-3-estado.json",
+          "sha256": "35590d56d3f898f7cd1e3d0ee303671ac08769da11b5435f208dc585ffa24a80"
+        },
+        {
+          "arquivo": "r32-24-plano-3-fim.json",
+          "sha256": "75be8edd6b54382494e5633f1afdc06ac0fee8166b5a7d0d3bc97f67eb6d5fd3"
+        },
+        {
+          "arquivo": "r32-24-plano-3-iniciar.json",
+          "sha256": "bbb9ff3b5fc076c8ea1fe20481db4bceedd707c88a5cdb6cbf2426565d90c1cc"
+        },
+        {
+          "arquivo": "r32-24-plano-4-estado.json",
+          "sha256": "4463c17b3dcc81d672c5bd0ebb7b4b2705a2b446ccb5a2265198bb7ea5f3e107"
+        },
+        {
+          "arquivo": "r32-24-plano-4-fim.json",
+          "sha256": "550793ae0b64a04d2fd3042af2e8b8598919a0f1bff4eaf6012bf8ab2fe27a6b"
+        },
+        {
+          "arquivo": "r32-24-plano-4-iniciar.json",
+          "sha256": "a2dea51ef717a8789247635cab1958ead17d66029c435e2dd7fc67930f68dc66"
+        },
+        {
+          "arquivo": "r32-25-fim.json",
+          "sha256": "9a6aa896303e6df09faaecd4be6969d1c26ee613a3f5533acbd3230cd96b0306"
+        }
+      ]
+    },
+    {
+      "id": "origem-desalinhada-recusada",
+      "pacote": "r33",
+      "resultado": "aprovado",
+      "prova": "pedido pela ponte (mesmos métodos da sessão), sem entrada real",
+      "resumo": "Ponta que sobe no sentido do ramal e ponta plana com 2%: a sessão não abre e o motivo traz as duas inclinações.",
+      "recibos": [
+        {
+          "arquivo": "r33-01-origem-que-sobe.json",
+          "sha256": "f1570e1a22dabe65cfb5b20d52e4a4c7ba1dcc9e3bebe935dd3e9f394252ad2c"
+        },
+        {
+          "arquivo": "r33-02-plana-2.json",
+          "sha256": "720ec91f65504e6d6113d7209efb5e7228af430de3a3bd804a20376ba773fd56"
+        },
+        {
+          "arquivo": "r33-03-sem-sessao.json",
+          "sha256": "44cbb4922504d67730dfd92da377bb04c88f9112adee400b2215ba225d1404b2"
+        }
+      ]
+    },
+    {
+      "id": "cartao-faixa-e-alternativas",
+      "pacote": "r30 a r33",
+      "resultado": "aprovado",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
+      "resumo": "Cartão junto do cursor (verde, âmbar com aviso, vermelho com motivo), faixa de atalhos no topo da vista e alternativas tracejadas. O clique atravessa o cartão e chega à planta; a janela sob o cursor continua sendo a vista.",
+      "recibos": [
+        {
+          "arquivo": "r30-01-iniciar.json",
+          "sha256": "c32c58bc04e2b41b2b64aefbd0e07ad4fc6d043a02c17a90db1d5c4f3a0606b2"
+        },
+        {
+          "arquivo": "r30-02-livre-entrada.entrada.txt",
+          "sha256": "2e98c3292710553661b59bc95ad8a4702eb729a2364cf1a861e504fba1ef6df4"
+        },
+        {
+          "arquivo": "r30-02-livre-estado.json",
+          "sha256": "05033388d803b119be975f649bafc12b07f0e44eca52a8b73cdbb854b6f19f00"
+        },
+        {
+          "arquivo": "r31-05-fechar-aviso.entrada.txt",
+          "sha256": "7f649e30930eb28036ead1274c471598ad24c2494c36d5e9075d54fc3a2b9c59"
+        },
+        {
+          "arquivo": "r31-06-apos-aviso.json",
+          "sha256": "2b8f8321aae13f426034e602f5a75c3d6d68f1a32b1f6ca186f71d0cdaadc14d"
+        },
+        {
+          "arquivo": "r31-07-encerrar.json",
+          "sha256": "d63f8d89e9a32512a98d368bf9f2421dd7ff7611db63425b9c95d2d45a421bc7"
+        },
+        {
+          "arquivo": "r31-08-fim.json",
+          "sha256": "5a4f336e9617862657f69d3b0955d52ca1a6708034ef63aa68baf59b36714d4b"
+        },
+        {
+          "arquivo": "r32-05-livre-entrada.entrada.txt",
+          "sha256": "04e76114969191f8d48c15045df502f1bb911f0e8beac9c1118dbb83aaa066d4"
+        },
+        {
+          "arquivo": "r32-05-livre-estado.json",
+          "sha256": "0ede0f54a788b63bea444fd1f2765089177d91479120fa706e16584282a511b7"
+        },
+        {
+          "arquivo": "r32-06-espaco-entrada.entrada.txt",
+          "sha256": "0930490fb222a83301c26e2e4d810af789830d58a3ebc4d04cc4b5f34c95f97c"
+        },
+        {
+          "arquivo": "r32-06-espaco-estado.json",
+          "sha256": "24797610601a33bda62100bb5824cd66e3036d7bd2518560ae0f93b86c512a90"
+        },
+        {
+          "arquivo": "r32-07-captura-entrada.entrada.txt",
+          "sha256": "5d74fcc2b389c1247969a58ad79c6efbbac3392b01e7bb0364b597f5123dde2a"
+        },
+        {
+          "arquivo": "r32-07-captura-estado.json",
+          "sha256": "3ba4d700c939bbd0283b82e5b28e5f286d83d225d4c2761240861b1fc41b10b7"
+        },
+        {
+          "arquivo": "r32-08-clique-entrada.entrada.txt",
+          "sha256": "f66eb585222173035f686d35800d5e4341020a0044c4d1d9aa4716e80aac92a3"
+        },
+        {
+          "arquivo": "r32-08-clique-estado.json",
+          "sha256": "1ce8e751507cc39c59cbccecb9a4b0ad6a8cb8f7102b608cacbb989f87d2ba7b"
+        },
+        {
+          "arquivo": "r32-09-enter.entrada.txt",
+          "sha256": "954a93e4b8fa8f4ef0178fc1cc0e67c59e7d9d59380eb887eca5ecb41242659c"
+        },
+        {
+          "arquivo": "r32-10-depois.json",
+          "sha256": "b12bb9a27dfc7c5cf398185dbe02eeb7845862013fb57a668665fc067edeae60"
+        },
+        {
+          "arquivo": "r32-11-levantamento.json",
+          "sha256": "43d891dbc26b4f2377e1203f844a155636d0d3ee2390e4b5bce8151c80308e74"
+        },
+        {
+          "arquivo": "r33-04-iniciar.json",
+          "sha256": "2dc33cd497a0b2fa37364a145506a49c920d0763f51f4d47238be4de24e2a9d3"
+        },
+        {
+          "arquivo": "r33-05-livre-entrada.entrada.txt",
+          "sha256": "8191bdd2ef4f013a7fff0fbfc3b1ffcd13299992700d5e229e30ebfa5e60c7ed"
+        },
+        {
+          "arquivo": "r33-05-livre-estado.json",
+          "sha256": "dc548b61478e61b310b8386c32ec31e7ac1c62524f9517a42bc116d7bd1903d0"
+        },
+        {
+          "arquivo": "r33-06-encerrar.json",
+          "sha256": "135cce170fd396fcb8e0fc9aad11fddbb21688707777e288183b78818cecae8b"
+        },
+        {
+          "arquivo": "r33-07-inventario-final.json",
+          "sha256": "7f469f20260024de8d78d3b21c0651fbc8a05e6bb2f3f89cfb4f5f6989496b32"
+        },
+        {
+          "arquivo": "r33-08-final.json",
+          "sha256": "5529ca36d6f3bf12a87c8fdd8724138efe386671e5939e68b1dca571c694e6e9"
+        }
+      ]
+    },
+    {
+      "id": "comando-pela-faixa-e-declividade",
+      "pacote": "r32",
+      "resultado": "aprovado",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
+      "resumo": "Botão real da faixa, escolha da ponta, janela de declividade já preenchida pelo DN e \"1.5\" com ponto aceito; origem e parâmetros registrados no log do produto.",
+      "recibos": [
+        {
+          "arquivo": "r32-12-ribbon.entrada.txt",
+          "sha256": "14067fa5d4c63fbcdbd9eded8a828993230bb1708074b1a92eb1765b8ac3c9c9"
+        },
+        {
+          "arquivo": "r32-13-declividade.entrada.txt",
+          "sha256": "4dea20478f26bfbdba9e3284a0f5955acc49dfa7a7b769f92e1b8e1ebe056c56"
+        },
+        {
+          "arquivo": "r32-14-sessao-pela-faixa.json",
+          "sha256": "fc2595a95553a90d282aab966a6357bba98877e7b48340ed7354f3ab0af09ecc"
+        },
+        {
+          "arquivo": "r32-15-encerrar.json",
+          "sha256": "96eca30ab6f5de67edb0e678986e6300b2bcf09836412fdc087145fa59f4a232"
+        },
+        {
+          "arquivo": "r32-16-fim.json",
+          "sha256": "8f3d1e2d1253cbb8ec60236f7c0d0938268d0201c1ef9c6b2b8270bb7f2ba8bd"
+        }
+      ]
+    },
+    {
+      "id": "nova-tentativa-de-origem",
+      "pacote": "r34",
+      "resultado": "aprovado",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
+      "resumo": "Ponta já ligada escolhida pelo botão da faixa: o motivo aparece e a escolha se repete, sem voltar ao botão.",
+      "recibos": [
+        {
+          "arquivo": "r34-01-faixa-ponta-ligada.entrada.txt",
+          "sha256": "d0ceec161c4b29193361652e8cfa375ce800a7d3aafa3aa93021a2a03a685e65"
+        }
+      ]
+    },
+    {
+      "id": "declividade-abaixo-do-minimo",
+      "pacote": "r34",
+      "resultado": "aprovado",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
+      "resumo": "\"0.5\" em DN 100 avisa que está abaixo do mínimo usual e só segue na segunda confirmação.",
+      "recibos": [
+        {
+          "arquivo": "r34-02-nova-tentativa-declividade.entrada.txt",
+          "sha256": "f5489ee137869aecfb92c0baca153cf195e1eda66df25a8b25567c78512b2238"
+        },
+        {
+          "arquivo": "r34-03-confirmar-declividade.entrada.txt",
+          "sha256": "5f875fa177a293a732c46768d02a179d429d18d6cea43a5cca054c98c11bacdf"
+        }
+      ]
+    },
+    {
+      "id": "cartao-junto-do-topo",
+      "pacote": "r34",
+      "resultado": "aprovado",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
+      "resumo": "Junto do topo da vista o cartão passa para baixo do cursor.",
+      "recibos": [
+        {
+          "arquivo": "r34-04-topo-entrada.entrada.txt",
+          "sha256": "5b61649d5530c2fc84af447490f7bccfa8aae0c76ac46aff33bb72e70fefec51"
+        },
+        {
+          "arquivo": "r34-04-topo-estado.json",
+          "sha256": "b48ee242bc4a133ba4f0af05596e5028c9fe838f55789ef35366cab4f50217dc"
+        }
+      ]
+    },
+    {
+      "id": "resultado-com-as-pecas",
+      "pacote": "r34",
+      "resultado": "aprovado",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
+      "resumo": "Depois do Enter a faixa fica 5 s com o que foi criado, com família e tipo das peças, e some; o log registra o mesmo.",
+      "recibos": [
+        {
+          "arquivo": "r34-05-fixar-entrada.entrada.txt",
+          "sha256": "08f27d5b00a1f17a50c5856f0adffc18685b1f43198356352c930a76c33fbcef"
+        },
+        {
+          "arquivo": "r34-05-fixar-estado.json",
+          "sha256": "191c38bff6680adf4a6e7467d120382cc69df662a8318dda89b22dfb7ec350f2"
+        },
+        {
+          "arquivo": "r34-06-enter.entrada.txt",
+          "sha256": "eed59f9bf7c11b6311bfa0b5b3a026f5b7a2d40f3d302b5b231982379865e174"
+        },
+        {
+          "arquivo": "r34-07-depois.json",
+          "sha256": "0810c9942cf1042c5260d29268296e84a2ada9afed028b3070f77f68c74d9680"
+        }
+      ]
+    },
+    {
+      "id": "esc-seguido-de-enter",
+      "pacote": "r35",
+      "resultado": "defeito demonstrado na r34 e corrigido",
+      "prova": "pedido pela ponte (mesmos métodos da sessão); Enter por mensagem na fila da thread do Revit; entrada real (SendInput) só no preparo: Revit à frente com o cursor em 1500, 700, e clique em Cancelar no lembrete de salvamento",
+      "resumo": "Encerrar e, antes de a sessão fechar, Enter na vista. Na r34 o ramal era criado depois do cancelamento (22.331 para 22.339 elementos). Na r35 a sessão encerra e o modelo fica igual.",
+      "recibos": [
+        {
+          "arquivo": "r35-03-frente.entrada.txt",
+          "sha256": "63fe5bc841e211d6a659a63838a6c5f535e860c912e575fda0c0be1e0b007c7a"
+        },
+        {
+          "arquivo": "r35-04-r34-iniciar.json",
+          "sha256": "cc0dae9d8e4714ab9c7cd75cf4790fe9639cc2c6a2597fb26eaa89ff4d4ce2a8"
+        },
+        {
+          "arquivo": "r35-09-cancelar-lembrete.entrada.txt",
+          "sha256": "dee37fc254c81d14d888f457db1675d29f3982fa7b5daae88757fbe785c8f010"
+        },
+        {
+          "arquivo": "r35-10-r34-fixar.json",
+          "sha256": "87210a33a4c677af061642a28c4d3d538a215ef64663e7239b74f5775d91630d"
+        },
+        {
+          "arquivo": "r35-11-r34-antes-estado.json",
+          "sha256": "b401a7c46a1168900e69717f8df7905466b088208244e4edec0a07a0837f9ce5"
+        },
+        {
+          "arquivo": "r35-12-r34-esc-enter.json",
+          "sha256": "f301c90448923f9261e35fd3332419d0418c11bf155c33bcb28d7e7ce011b70d"
+        },
+        {
+          "arquivo": "r35-13-r34-depois-estado.json",
+          "sha256": "0e26f74c7dacd2379c2d7f78789fc16cb7ed1785e05c810b5ec8f5d4ad0d06ab"
+        },
+        {
+          "arquivo": "r35-14-iniciar.json",
+          "sha256": "b7f502c065551f3ba94cd6bd3384fd479b1e199d0e92553101549458c14c86bd"
+        },
+        {
+          "arquivo": "r35-15-fixar.json",
+          "sha256": "c243b64760f5641c68f6118df74f91c79a532733e0305d9795ab6f67e76aadb7"
+        },
+        {
+          "arquivo": "r35-16-antes-estado.json",
+          "sha256": "c5387941cc9b917753dfa4ee0f20b32677e96cc578c9adbdff89efcc4379aa71"
+        },
+        {
+          "arquivo": "r35-17-esc-enter.json",
+          "sha256": "4d2cbf63bf760c3faf3d20fd803cfdf6829560d5a5685b48ef75d284190b0c78"
+        },
+        {
+          "arquivo": "r35-18-depois-estado.json",
+          "sha256": "d9a2bcf60eb09cc2b4a7e17251e88a58e56a07bb8cc8bf47761c7fd6bb001a03"
+        }
+      ]
+    },
+    {
+      "id": "espaco-sem-destino",
+      "pacote": "r35",
+      "resultado": "aprovado",
+      "prova": "pedido pela ponte (mesmos métodos da sessão); Espaço por mensagem na fila da thread do Revit. Antes de r35-20, entrada real sem recibo (entrada.ps1 sem -Recibo, então opcional): Revit à frente e cursor em 300, 900",
+      "resumo": "Espaço sem destino indicado não muda a mensagem da barra.",
+      "recibos": [
+        {
+          "arquivo": "r35-20-iniciar.json",
+          "sha256": "a2517bb89234be6716476b5780924beecb741fa48a8212e661b37d4ac3749832"
+        },
+        {
+          "arquivo": "r35-21-inicio-estado.json",
+          "sha256": "9cac5372aca1240f62ce9d63fbc846048f9593bd55754a7c7c30beeb358d4145"
+        },
+        {
+          "arquivo": "r35-22-espaco-sem-destino.json",
+          "sha256": "2b3ca096ee95f2c9e71bfa5920ffdc5b34ffaf9e8585f6322cf2bf35cb5f8203"
+        },
+        {
+          "arquivo": "r35-23-apos-espaco-estado.json",
+          "sha256": "e5953df3fff4d8671c663450eecfb167b45d182466fef94d939a2249b61fc07a"
+        }
+      ]
+    },
+    {
+      "id": "foco-com-destino-fixado",
+      "pacote": "r35",
+      "resultado": "defeito corrigido e aprovado",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
+      "resumo": "Destino fixado, clique no Navegador de projeto (foco fora da vista) e cursor de volta à planta sem clicar: o foco volta à vista, Espaço alterna a rota e Enter confirma (3 tubos, 1,91 m). A vista ativa não mudou.",
+      "recibos": [
+        {
+          "arquivo": "r35-24-fixar-clique-entrada.entrada.txt",
+          "sha256": "65e8dc9c661e76dd3eeb84e02f4aa7cdf8046834f76db00651a549f15af36c53"
+        },
+        {
+          "arquivo": "r35-24-fixar-clique-estado.json",
+          "sha256": "5985be825b690a343bf8488839bb877aa3ac8067f53d06c4c3d28cccead983d5"
+        },
+        {
+          "arquivo": "r35-25-clique-navegador-entrada.entrada.txt",
+          "sha256": "a899a5946bd985a95707f324afd3151da85c333f1a2c12582fa3b55a37d28233"
+        },
+        {
+          "arquivo": "r35-25-clique-navegador-estado.json",
+          "sha256": "188de77806c8209b42425ee5bdfd8ec1940012d9cb2e14e34b4fd0b880a74d08"
+        },
+        {
+          "arquivo": "r35-26-cursor-volta-entrada.entrada.txt",
+          "sha256": "663daf348f5b9fa94d30c96f35947ddc3e198c08daf87fb7568fbb4974e3b5c5"
+        },
+        {
+          "arquivo": "r35-26-cursor-volta-estado.json",
+          "sha256": "8505204af9ab054b41a133fe8daf0cc623792ee21e2dfc703724b8e1cb1ef1bc"
+        },
+        {
+          "arquivo": "r35-27-espaco-entrada.entrada.txt",
+          "sha256": "e0d330a05b5611f5049ee62477671fea9e4e1d3a428c2a12ead4f65f85666585"
+        },
+        {
+          "arquivo": "r35-27-espaco-estado.json",
+          "sha256": "451e83dce799625008e559f137b8ae2e5f4de7928921f9ef86d492ecedf88d5d"
+        },
+        {
+          "arquivo": "r35-28-enter-entrada.entrada.txt",
+          "sha256": "7c889fb2dc2e3eed0f092832097ad31d49bc3feb187e93cb2142d0c900e7cedd"
+        },
+        {
+          "arquivo": "r35-28-enter-estado.json",
+          "sha256": "f8fad812f5d666de4cb0a70cd3dd1e87b9d4ccfa2112725473a7c372eedd2f14"
+        }
+      ]
+    },
+    {
+      "id": "zoom-com-o-cursor-parado",
+      "pacote": "r35",
+      "resultado": "defeito demonstrado na r34 e corrigido",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
+      "resumo": "Cursor a 110 mm de uma ponta compatível a 5 mm/px (alcance de 120 mm), um passo da roda sem mover o mouse (alcance de 104 mm). Na r34 a tela continuou mostrando a ponta presa e o clique fixou o ponto livre. Na r35 a prévia reavalia nos dois sentidos do zoom e o clique fixa o que a tela mostra.",
+      "recibos": [
+        {
+          "arquivo": "r35-30-r34-iniciar.json",
+          "sha256": "dd337c8f17f2e4c98e2f7cf88928f56f360e0ab8c7949ec59afa1362f0a3384d"
+        },
+        {
+          "arquivo": "r35-31-r34-perto-entrada.entrada.txt",
+          "sha256": "59804fe8d00d4c59a8ddba2af63b601374e41565e2de5dba15cd0a26be71fdfb"
+        },
+        {
+          "arquivo": "r35-31-r34-perto-estado.json",
+          "sha256": "f153d1de6927e327887e42b835435c0ba559e73b1ca06b8db9fd304f5175e74f"
+        },
+        {
+          "arquivo": "r35-32-r34-zoom-entrada.entrada.txt",
+          "sha256": "9d05c0ecdabbb60a1b11448d13882f4968fecef6cac2eefce976430e792c31f8"
+        },
+        {
+          "arquivo": "r35-32-r34-zoom-estado.json",
+          "sha256": "e6364bbd225480607e6f6df438be7d7a199b7e3da1c3d4c9333f71e67cd8cecc"
+        },
+        {
+          "arquivo": "r35-33-r34-clique-entrada.entrada.txt",
+          "sha256": "1ce0bb12a04368d6ac31759092969f61adc3b6b57a7b9b0a114c4a3dc105f15c"
+        },
+        {
+          "arquivo": "r35-33-r34-clique-estado.json",
+          "sha256": "a38a6fdf388127ef0144bf6f87fe3b76a6cfaa9f590b27770e2be39707a12754"
+        },
+        {
+          "arquivo": "r35-34-r34-cancelar-estado.json",
+          "sha256": "8a08efe2fe363dbfcfb000f550e64ca1a48e7657e2ea9a5cd170058aea4f71d0"
+        },
+        {
+          "arquivo": "r35-34-r34-cancelar-pedido.json",
+          "sha256": "f742fff1f729d1bdfa91ac21c7eeb23c557065331e7031a3719275cbc6f361b9"
+        },
+        {
+          "arquivo": "r35-35-iniciar.json",
+          "sha256": "08835a205366a21888c43fa488c47f777b451ea2a422a9ef53c58843d8bd4617"
+        },
+        {
+          "arquivo": "r35-36-perto-entrada.entrada.txt",
+          "sha256": "dc34a607dd8b4211b514c5cd5518d5021feb96e1975a7e7e4782560d054de22f"
+        },
+        {
+          "arquivo": "r35-36-perto-estado.json",
+          "sha256": "d66ff37c14ce351f2bc560fa791ecde9da3b74ca6a12bcf620fa7b7167482e08"
+        },
+        {
+          "arquivo": "r35-37-zoom-aproxima-entrada.entrada.txt",
+          "sha256": "024c4aef759a5c6ec4f54c98a68a47fa1e3efb0d2d4c1bfdf0f763393feec37f"
+        },
+        {
+          "arquivo": "r35-37-zoom-aproxima-estado.json",
+          "sha256": "97c257ead5f798b2b63af9b9ffeb3d177c6bd6b27707e6e7abc210487bfba995"
+        },
+        {
+          "arquivo": "r35-38-zoom-afasta-entrada.entrada.txt",
+          "sha256": "b62e139efa33697e7ff972e508b111b702589b2d45044a59d943fcdbb74b1ba7"
+        },
+        {
+          "arquivo": "r35-38-zoom-afasta-estado.json",
+          "sha256": "efa22e3a32c90073d26ea7b7f24dadd5abd9405809498184350843efc39cb644"
+        },
+        {
+          "arquivo": "r35-39-zoom-aproxima-2-entrada.entrada.txt",
+          "sha256": "605d70f27ceca68257b2fb9019fd2245697f580060df57a1ced4a8268a88aa6c"
+        },
+        {
+          "arquivo": "r35-39-zoom-aproxima-2-estado.json",
+          "sha256": "bbd21c63f54664731a75765669f283e5c28763109f2119f0fe7ce49cb68872b9"
+        },
+        {
+          "arquivo": "r35-40-clique-entrada.entrada.txt",
+          "sha256": "fdd902422c008927efff16682c05dafaa18543b93df4bfb8b89043e8ca192776"
+        },
+        {
+          "arquivo": "r35-40-clique-estado.json",
+          "sha256": "de9cf4daab2862122e56f3d3fb6fda6e9989bbfb42fcb5912f36870e9af67e4c"
+        }
+      ]
+    },
+    {
+      "id": "clique-durante-o-zoom-reavalia",
+      "pacote": "r35",
+      "resultado": "aprovado",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
+      "resumo": "Clique e roda no mesmo milissegundo: a fixação é recusada com aviso, a captura é reavaliada no enquadramento novo e o aviso continua na tela 3 s depois, com o cursor parado.",
+      "recibos": [
+        {
+          "arquivo": "r35-41-ajustar-estado.json",
+          "sha256": "72872159b4d61cf2146f10342430f9e840a5abbd76c86008830e7d7b139a4ca8"
+        },
+        {
+          "arquivo": "r35-41-ajustar-pedido.json",
+          "sha256": "1a670048678d26c57363e37ab9bc4c86391a9e0f6edc93a7623efacb034f8d2f"
+        },
+        {
+          "arquivo": "r35-42-afasta-entrada.entrada.txt",
+          "sha256": "99a35c918e5c57daea0f51e7f226d99af798a90054f1eefb24f3ebcbe67130a2"
+        },
+        {
+          "arquivo": "r35-42-afasta-estado.json",
+          "sha256": "65f9c9e08a0b18234b39f9f60b24525866785135c7a7233f4328ee5f294cb6d1"
+        },
+        {
+          "arquivo": "r35-43-zoom-e-clique-entrada.entrada.txt",
+          "sha256": "8dd37c7071dde1a029fc2bbadc116bf0928e9b21aa9eb809c4acb47a4d768c0a"
+        },
+        {
+          "arquivo": "r35-43-zoom-e-clique-estado.json",
+          "sha256": "6b811b568cfaa2c33cd37103c79c960fc40a8b216daf7a9ae2348eccd25ec40e"
+        },
+        {
+          "arquivo": "r35-44-parado-3s-estado.json",
+          "sha256": "abf0a44636766f19169ae79e01428768a090ac61162c3dc32d7629c106696d88"
+        },
+        {
+          "arquivo": "r35-45-segundo-clique-entrada.entrada.txt",
+          "sha256": "37f53e0ed0d4af7f210e51753569df553aef08de6465ea9d4fbbb2b5f36ccdc1"
+        },
+        {
+          "arquivo": "r35-45-segundo-clique-estado.json",
+          "sha256": "f5c74c074352e35bc1e30ff9457f2fa1386204e8bc083bddc15455b48fc7b307"
+        },
+        {
+          "arquivo": "r35-46-ajustar-estado.json",
+          "sha256": "d33dd227c51332b331a20cd71c10c4b2c8ce0654658caf0b4049c4ab2c205304"
+        },
+        {
+          "arquivo": "r35-46-ajustar-pedido.json",
+          "sha256": "933002d34943d0e63f47fbdf6fa8f91fe485baae7a7e9315600fcf3b80c85ae5"
+        },
+        {
+          "arquivo": "r35-47-clique-e-zoom-entrada.entrada.txt",
+          "sha256": "aa5c2f0cd379c1500291becc8cfeac46bb98c768c7240fdc2053aacb93c9e895"
+        },
+        {
+          "arquivo": "r35-47-clique-e-zoom-estado.json",
+          "sha256": "98bac7c836d3df70a5b7974f020208f467e38624807b674b79bca65c63ec962d"
+        },
+        {
+          "arquivo": "r35-48-parado-3s-estado.json",
+          "sha256": "902a48389d05632e9e7ba5fe42b896cea16dd7cea663ef0b9bd57396e12b440d"
+        }
+      ]
+    },
+    {
+      "id": "ponta-recusada-na-mesma-posicao",
+      "pacote": "r35",
+      "resultado": "defeito demonstrado na r34 e corrigido",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
+      "resumo": "Tubo vertical solto sobre a ponta de um tubo compatível. Na r34 a captura parava na ponta vertical e recusava. Na r35 prende na ponta compatível e o Enter liga os dois tubos (conferido no log do produto).",
+      "recibos": [
+        {
+          "arquivo": "r35-49-cancelar-estado.json",
+          "sha256": "bb51a2f4632b3040ff70ee124503aa315878ecedc6f5854ae0af75edf7d86fc8"
+        },
+        {
+          "arquivo": "r35-49-cancelar-pedido.json",
+          "sha256": "87277e6e2581c9b5cbda3f508f22e5e0780cd055a8520ec3f4a57de29d46735e"
+        },
+        {
+          "arquivo": "r35-50-tubo-vertical.json",
+          "sha256": "3e66b75ff2e328c6062e621d1cda56ce96f80ff3586bf6748476d4930be8f6ba"
+        },
+        {
+          "arquivo": "r35-51-r34-iniciar.json",
+          "sha256": "7365499afa0cc50dbd22093926f469d0bcbaf9b78debc5b5f689503a544a6d5f"
+        },
+        {
+          "arquivo": "r35-52-r34-sobre-a-ponta-entrada.entrada.txt",
+          "sha256": "a566e48ba283a67e5a07c347afaeff97aaaaf949bd05a35eef54776cdc11bff6"
+        },
+        {
+          "arquivo": "r35-52-r34-sobre-a-ponta-estado.json",
+          "sha256": "248284e7cdf735182582abe802759746f61facca34630fee94b5c6f82e6c3320"
+        },
+        {
+          "arquivo": "r35-53-r34-cancelar-estado.json",
+          "sha256": "f6ea690ac6e78a9774b783e6daa469bc4db27b9e8091904103120ea3cc5288b5"
+        },
+        {
+          "arquivo": "r35-53-r34-cancelar-pedido.json",
+          "sha256": "7369d76d5f2edba417b77d36a8a795c1a4cfc3d17847e75158490de68bbc2910"
+        },
+        {
+          "arquivo": "r35-54-iniciar.json",
+          "sha256": "f285c903e3c4c351570d792509fdde0a57e2fc71534a56dcc5ee8a35e74f467b"
+        },
+        {
+          "arquivo": "r35-55-sobre-a-ponta-entrada.entrada.txt",
+          "sha256": "8855ff84a6c29b526898de5f210a395c85fc59b021f8cb7db0441a6c96ec346a"
+        },
+        {
+          "arquivo": "r35-55-sobre-a-ponta-estado.json",
+          "sha256": "99bba686e2971cc508d7948d5f6f04c51389426f3c8c31e83edf814fc0c2aa91"
+        },
+        {
+          "arquivo": "r35-56-clique-entrada.entrada.txt",
+          "sha256": "5daa31e261f7828ed81a7146c6c4a3c2a7f8c01455a606c08a41917cdb6e1df6"
+        },
+        {
+          "arquivo": "r35-56-clique-estado.json",
+          "sha256": "f71000a1d8ac1c1005a9fb542685d843544419295b40cf1cce702020fd50e35e"
+        },
+        {
+          "arquivo": "r35-57-enter-entrada.entrada.txt",
+          "sha256": "186dbfd28bb28038916453905e9217000b7c1d4fa8a015a9fb0d4de97f012cbd"
+        },
+        {
+          "arquivo": "r35-57-enter-estado.json",
+          "sha256": "01f7cfb13d0f51e59ee1baa62cd259fe01592ecab4b9b999f80112569d03373b"
+        },
+        {
+          "arquivo": "r35-58-criados.json",
+          "sha256": "2515e4555ee51b389ae5218b3328ad8c96ddeb6cf41b91264899608a2cb08f42"
+        },
+        {
+          "arquivo": "r35-93-cena-empate.json",
+          "sha256": "00ed89189e69a2df30e13fdda8829eb7d65cd61518547fd712379ef1e60ba22d"
+        },
+        {
+          "arquivo": "r35-94-iniciar.json",
+          "sha256": "426883fcb77dcddefc82363b3974abaf4b6c3e3a26acd27ebd2d7d54be9f5620"
+        },
+        {
+          "arquivo": "r35-95-sobre-o-empate-entrada.entrada.txt",
+          "sha256": "f16f01b607c8bdf999f2682fde6cb61418c618d72a1a6f5f9c86fa66a567849d"
+        },
+        {
+          "arquivo": "r35-95-sobre-o-empate-estado.json",
+          "sha256": "f63864a015d5dc37a22474dca4faf15c31a02f695de0ab08f535a65db714e0d4"
+        },
+        {
+          "arquivo": "r35-96-clique-entrada.entrada.txt",
+          "sha256": "b130100fa06c2f1f8cfa4667a7bd09135f5919a83a84ac1b2fd24f3a6d6dd185"
+        },
+        {
+          "arquivo": "r35-96-clique-estado.json",
+          "sha256": "2aa2bf84d234e204b2d7c959636e0dd86954c78383e6c07fb31e7cf7d088b882"
+        },
+        {
+          "arquivo": "r35-97-enter-entrada.entrada.txt",
+          "sha256": "00ae36b4112ca40ad9f4284eab302640a126e143aada79dc376e0061ba815304"
+        },
+        {
+          "arquivo": "r35-97-enter-estado.json",
+          "sha256": "51bc701833da7613e7046f8c9ec10bb3c9000f326e331f1074baed93c9acb3f0"
+        }
+      ]
+    },
+    {
+      "id": "ligacao-com-ponta-0-3-mm-abaixo",
+      "pacote": "r35",
+      "resultado": "aprovado",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
+      "resumo": "Ponta de destino 0,3 mm abaixo da cota de chegada (dentro da tolerância de 0,5 mm da captura): a luva liga, as duas portas do tubo novo ficam conectadas e o último tubo se inclina até a ponta.",
+      "recibos": [
+        {
+          "arquivo": "r35-59-cancelar-estado.json",
+          "sha256": "8cb07a7a4a0a1300ba18e457c37f37091271fb02a395d10cb36bb0ff5d1a9441"
+        },
+        {
+          "arquivo": "r35-59-cancelar-pedido.json",
+          "sha256": "54815a5b16c8974a444282b6159decec96527b30cd110810ef16461a6a1636f4"
+        },
+        {
+          "arquivo": "r35-60-iniciar.json",
+          "sha256": "d20088ebcf791e6ea8bb0606704a53458eee235effa25cf7abf25eed7b5a9462"
+        },
+        {
+          "arquivo": "r35-61-sobre-a-ponta-entrada.entrada.txt",
+          "sha256": "920427f129636cfde818a21658ebebe480f74331386f0efb88206052dbd420e3"
+        },
+        {
+          "arquivo": "r35-61-sobre-a-ponta-estado.json",
+          "sha256": "7adfbc8ebd4a215150493e209507f428ec3dc86c8a09a384e9a4f20b4f700ed1"
+        },
+        {
+          "arquivo": "r35-62-clique-entrada.entrada.txt",
+          "sha256": "4793b53343e0aca8549e244ae785ffb85b786282b024f0c679180f2552f288d9"
+        },
+        {
+          "arquivo": "r35-62-clique-estado.json",
+          "sha256": "babaf90567bb1e1a361d317a3200cd593b213e93e9510308bf963999010f04aa"
+        },
+        {
+          "arquivo": "r35-63-enter-entrada.entrada.txt",
+          "sha256": "75929b12c945901115b4bb0f6894c16f98bfe275d72e641429709214a775e643"
+        },
+        {
+          "arquivo": "r35-63-enter-estado.json",
+          "sha256": "61cd8aeefceae799c10de81b32d42859e366d551b27d389a796892c591842c9c"
+        },
+        {
+          "arquivo": "r35-64-criados.json",
+          "sha256": "60464ee2ff5a752f9a460895acc69322b78b5e9ac899db0bfeef7daf99d00ead"
+        }
+      ]
+    },
+    {
+      "id": "caixa-de-texto-wpf-em-edicao",
+      "pacote": "r35",
+      "resultado": "defeito demonstrado na r34 e corrigido",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
+      "resumo": "Foco no campo de busca do Revit (caixa de texto WPF na janela principal) e cursor sobre a planta. Na r34 o foco era tomado pela vista. Na r35 a sessão espera, o foco fica no campo e um clique na planta retoma.",
+      "recibos": [
+        {
+          "arquivo": "r35-65-tubo-curto.json",
+          "sha256": "af2846e75b161172a0025e18d629e4ac9df599f27d8371f8864edbe5c7475ede"
+        },
+        {
+          "arquivo": "r35-66-iniciar.json",
+          "sha256": "d08e3964b83e59b6b3eebdd346861348e51bd39e65b6ad36c60f5ece01c77465"
+        },
+        {
+          "arquivo": "r35-67-previa-entrada.entrada.txt",
+          "sha256": "5da6f84a40076d451891478f2a8720c182218e252a1fbcd9722a8263a5aaed2a"
+        },
+        {
+          "arquivo": "r35-67-previa-estado.json",
+          "sha256": "ea23cb7b701532b64b2f9259b53247a03cbbeb254f516da85c1615d42f6af597"
+        },
+        {
+          "arquivo": "r35-68-abre-busca.entrada.txt",
+          "sha256": "c5ade4aeddca01155ca6821f92ab6cd370799f7c81356bd31571f4aa0e22aa9f"
+        },
+        {
+          "arquivo": "r35-69-foco-na-busca-entrada.entrada.txt",
+          "sha256": "f9540ecad28c68729df4c124665eafc36d43f72fa1edc211832f8171075270cb"
+        },
+        {
+          "arquivo": "r35-69-foco-na-busca-estado.json",
+          "sha256": "780323bbdff3c632f538164644afbf9692143f3acf90d683d907584bbc2e52a4"
+        },
+        {
+          "arquivo": "r35-70-cursor-na-planta-entrada.entrada.txt",
+          "sha256": "2ba20c60c24bb965abe5856461aec3c1eb9a3ff756a7c7dd22cebc6c95c2d939"
+        },
+        {
+          "arquivo": "r35-70-cursor-na-planta-estado.json",
+          "sha256": "3a5341afb6599fc22f0809f5feaa1992750b43e61d8921b26f974e004b275e9a"
+        },
+        {
+          "arquivo": "r35-71-clique-na-planta-entrada.entrada.txt",
+          "sha256": "7ff2286ec276212459c7dc63d08b1214d8e75d75c549990cd15204f47f7edb4a"
+        },
+        {
+          "arquivo": "r35-71-clique-na-planta-estado.json",
+          "sha256": "0d0a406f984bef4272ef25aa8e4a082de2d39f6b1593417a67c6f619982f271e"
+        },
+        {
+          "arquivo": "r35-72-sobre-ponta-curta-entrada.entrada.txt",
+          "sha256": "cce967d200491bf1df0c1dd7f7e16a126ffa7db4f8a49fa2d9e65d9bf02ca42c"
+        },
+        {
+          "arquivo": "r35-72-sobre-ponta-curta-estado.json",
+          "sha256": "a0d2e5942a8c40c83f5fbcbfde681692c4d92bbe6213739f6f57643634036587"
+        },
+        {
+          "arquivo": "r35-76-cancelar-estado.json",
+          "sha256": "1b35b7828dcc067dd92c9fc2a8d93d84926b44f08aca25cb989a37de62d6ab3c"
+        },
+        {
+          "arquivo": "r35-76-cancelar-pedido.json",
+          "sha256": "83d03408768cf93a3dfe13f676858ab070bea0707ac7ecb7026f5863119e641a"
+        },
+        {
+          "arquivo": "r35-77-r34-iniciar.json",
+          "sha256": "98a5b317c8993bcd05ade24444fa02bb74a088f03d45846a585de463dfaac7ce"
+        },
+        {
+          "arquivo": "r35-78-r34-foco-na-busca-entrada.entrada.txt",
+          "sha256": "9c94a82373c5378e92e1008b438d00870de78459840a2dbbb738dda30653d557"
+        },
+        {
+          "arquivo": "r35-78-r34-foco-na-busca-estado.json",
+          "sha256": "179847cc620e97cce0ba1dbc703fcfcc3cbf22c8b6cb3147ee31b567061ec759"
+        },
+        {
+          "arquivo": "r35-79-r34-cursor-na-planta-entrada.entrada.txt",
+          "sha256": "75c324faae48a047877f962f6e9bdeb0378eb1cfe3f7b5c92e14874e7a638f19"
+        },
+        {
+          "arquivo": "r35-79-r34-cursor-na-planta-estado.json",
+          "sha256": "7adfe1826c31609ffd3aa920a39c75811dadd0b9383778e73c9507b598ad176a"
+        },
+        {
+          "arquivo": "r35-80-r34-cancelar-estado.json",
+          "sha256": "64996d6d8d05f7e467414a6cf19f0811627a17096a948f3d679414721b73a963"
+        },
+        {
+          "arquivo": "r35-80-r34-cancelar-pedido.json",
+          "sha256": "dd27050e991f5321d52663e9304fa3a4704f0a1d0589ad32256581572f848a6d"
+        },
+        {
+          "arquivo": "r35-81-fecha-busca.entrada.txt",
+          "sha256": "e32b79291eaacd31c7fec820eebbee3c6e06f513f417748dcac6bb1964b4c600"
+        }
+      ]
+    },
+    {
+      "id": "motivo-da-falha-ao-alternar",
+      "pacote": "r35",
+      "resultado": "aprovado",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
+      "resumo": "Montagem recusada (ponta em tubo curto demais para a luva) e Espaço: a rota seguinte aparece sem o motivo da anterior.",
+      "recibos": [
+        {
+          "arquivo": "r35-73-clique-entrada.entrada.txt",
+          "sha256": "8accc5be8c34a8d8ccc533ef844f5baefa905d65b62127565465664a7c07285c"
+        },
+        {
+          "arquivo": "r35-73-clique-estado.json",
+          "sha256": "bfed166c71bd1aa579574a9e543c082e40061552b88c1819ed28f0dda10ef13a"
+        },
+        {
+          "arquivo": "r35-74-enter-falha-entrada.entrada.txt",
+          "sha256": "4e465504de9b98a3cbab3a9cc97f3ad6d5a4f9c3c5564d5c740a768febff4fb2"
+        },
+        {
+          "arquivo": "r35-74-enter-falha-estado.json",
+          "sha256": "fdb09cf5424dc831e4dbcf4dc610061b78f06b7499c448bb0d3de1b8a56ef42e"
+        },
+        {
+          "arquivo": "r35-75-espaco-entrada.entrada.txt",
+          "sha256": "9757c14febef29d5bc5ccd5e09d242618a3708ebed3cc49b7f2b6a962b52bbe8"
+        },
+        {
+          "arquivo": "r35-75-espaco-estado.json",
+          "sha256": "3afac572522f535780a340baee1ab212948cea3ce358a13a81dfe828d4df6650"
+        }
+      ]
+    },
+    {
+      "id": "comando-pela-faixa-na-r35",
+      "pacote": "r35",
+      "resultado": "aprovado",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
+      "resumo": "Botão real da faixa com a vista encaixada: a conferência nova da janela da vista passa, a ponta é escolhida e a sessão abre.",
+      "recibos": [
+        {
+          "arquivo": "r35-82-faixa-e-tubo.entrada.txt",
+          "sha256": "fb333fe63a53d3e17fbce775cf3941e6e606b330b5673a8e7f4423d7670edf51"
+        },
+        {
+          "arquivo": "r35-83-enter-declividade-entrada.entrada.txt",
+          "sha256": "8bf5f64583a5fcebfaca279a1051846e61b60d6475589c16bc33c2ffc57741dd"
+        },
+        {
+          "arquivo": "r35-83-enter-declividade-estado.json",
+          "sha256": "604a7e31a86a9e8e09babc17bf3159b6eff62bb300106448bb33ae1aaefe8ad0"
+        }
+      ]
+    },
+    {
+      "id": "sem-rota-e-volta",
+      "pacote": "r35",
+      "resultado": "aprovado",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
+      "resumo": "Cursor atrás da saída: sem rota e sem prévia, com o motivo. De volta à frente, a prévia é desenhada de novo.",
+      "recibos": [
+        {
+          "arquivo": "r35-84-atras-da-saida-entrada.entrada.txt",
+          "sha256": "334e6c5a4a4ac76bdaa8a6c12ebfa8665b77e8d558ac7b58cb973644b2a8b19d"
+        },
+        {
+          "arquivo": "r35-84-atras-da-saida-estado.json",
+          "sha256": "83e6bb6e3efc36be5bb55ba80b4bd43d6501edeed80218395831d62f81d9c380"
+        },
+        {
+          "arquivo": "r35-85-volta-a-frente-entrada.entrada.txt",
+          "sha256": "eba6dc529ef55aaf8b980c4a4d2eee19dda09317de2a95fc7f11854ca0acdd8d"
+        },
+        {
+          "arquivo": "r35-85-volta-a-frente-estado.json",
+          "sha256": "0a850bd617eb0714079ee9b38caa5f59e4cee708248276d87050cdf930bee645"
+        }
+      ]
+    },
+    {
+      "id": "barra-e-faixa-acompanham-a-vista",
+      "pacote": "r35",
+      "resultado": "aprovado",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
+      "resumo": "Janela do Revit restaurada, estreitada e maximizada de novo com a sessão aberta: a barra e a faixa acompanham a área da vista, a faixa quebra em três linhas na vista de 489 px e a sessão continua ativa.",
+      "recibos": [
+        {
+          "arquivo": "r35-87-janela-restaurada-estado.json",
+          "sha256": "994237b4b5fe6343b1046e076b70dff478ddddaf625b3f2c0c80f8f1ccbb430d"
+        },
+        {
+          "arquivo": "r35-88-maximiza.entrada.txt",
+          "sha256": "209cb6c00aaaa1011fe3e31369098d992ee02d1d58c91e063f87cb552d57a741"
+        },
+        {
+          "arquivo": "r35-89-janela-maximizada-estado.json",
+          "sha256": "68801de150a0b27582cca88437580da5b9c893a5b88fa8b9a92290951edce224"
+        },
+        {
+          "arquivo": "r35-98-iniciar.json",
+          "sha256": "aef653e4cf77b683cb297450b732737a4743002a944a01271c749349cb32a693"
+        },
+        {
+          "arquivo": "r35-99-janela-estreita-estado.json",
+          "sha256": "8dc7245a1d4f2b0cd65342867bf023d8923eac2e9da324062b7467412531d576"
+        },
+        {
+          "arquivo": "r35-a0-janela-devolvida-estado.json",
+          "sha256": "e2a29ab9ff8c032011247a21f449ee41b5e0f60757ba47e8248e7e8083e81d01"
+        },
+        {
+          "arquivo": "r35-a1-cancelar-estado.json",
+          "sha256": "013283cbec120db80213580e23f688b2240927c35924aacc71f741960a7782ec"
+        },
+        {
+          "arquivo": "r35-a1-cancelar-pedido.json",
+          "sha256": "4840b56ca645298a453916a76bb077fc8c605476324c858be18629a68b9e6040"
+        }
+      ]
+    },
+    {
+      "id": "confirmar-e-continuar-na-r35",
+      "pacote": "r35",
+      "resultado": "aprovado",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
+      "resumo": "Clique real em \"Confirmar e continuar\": um tubo criado, a sessão segue da ponta nova com a prévia desenhada e Esc encerra mantendo o trecho confirmado.",
+      "recibos": [
+        {
+          "arquivo": "r35-b0-iniciar.json",
+          "sha256": "df0535570ca53239075e082c9f8cec5dfac328e0e8a2c1cfc27f2565c9d0b7f3"
+        },
+        {
+          "arquivo": "r35-b1-destino-reto-entrada.entrada.txt",
+          "sha256": "15781d4828d08b343f6f999ae45a381b36192d8381ca07bd1c18abe28ea47637"
+        },
+        {
+          "arquivo": "r35-b1-destino-reto-estado.json",
+          "sha256": "fdedf42e0a4427bd179d78fd512c0f7aca4bd03b6013c54bfc2b41deb8f8b943"
+        },
+        {
+          "arquivo": "r35-b2-confirmar-e-continuar-entrada.entrada.txt",
+          "sha256": "4b74c10be4bca781ea17e7b78e9c77f2b085d719affa3d9c54bae27d81814f10"
+        },
+        {
+          "arquivo": "r35-b2-confirmar-e-continuar-estado.json",
+          "sha256": "ae581f9804c70c33f4fe2f13484656ed7d55c492f73a78a7b4c031b262d7c64b"
+        },
+        {
+          "arquivo": "r35-b3-previa-da-continuacao-entrada.entrada.txt",
+          "sha256": "87b444019cd4635585a4e6c680ae6738a4428e7473c747724b0dbeb2f7561ecc"
+        },
+        {
+          "arquivo": "r35-b3-previa-da-continuacao-estado.json",
+          "sha256": "a32a3046831e9059faad5fa8d68f0332aff408d3cc41ec7bce314a12b6a2f9c3"
+        },
+        {
+          "arquivo": "r35-b4-esc.json",
+          "sha256": "46e8e7478adb5c2a11c66da48def73583aac80b07ecfc094f769dbb6632cbaf3"
+        },
+        {
+          "arquivo": "r35-b5-apos-esc-estado.json",
+          "sha256": "db6d74cf73d51547b6b052026d65a391ba3332fa4800491c8509c23909ac0f3b"
+        }
+      ]
+    },
+    {
+      "id": "esc-encerra-na-r35",
+      "pacote": "r35",
+      "resultado": "aprovado",
+      "prova": "Esc pela ponte, por mensagem na fila da thread do Revit; diagnóstico da sessão pela ponte; posição da janela pelo Windows; entrada real (SendInput) só antes do Esc: abertura das duas sessões pela faixa, tubo e Enter (na r36, com a declividade digitada) e os ensaios anteriores de cada sessão (cursor sobre a vista, e em r35-86 o fim do arrasto até a borda direita caiu na janela de outro aplicativo que cobre a vista; na r36, clique em Cancelar no lembrete de salvamento, cliques para fixar e em \"Confirmar e continuar\" e a barra arrastada pelo título)",
+      "resumo": "Esc encerra a sessão sem criar nada.",
+      "recibos": [
+        {
+          "arquivo": "r35-82-faixa-e-tubo.entrada.txt",
+          "sha256": "fb333fe63a53d3e17fbce775cf3941e6e606b330b5673a8e7f4423d7670edf51"
+        },
+        {
+          "arquivo": "r35-83-enter-declividade-entrada.entrada.txt",
+          "sha256": "8bf5f64583a5fcebfaca279a1051846e61b60d6475589c16bc33c2ffc57741dd"
+        },
+        {
+          "arquivo": "r35-83-enter-declividade-estado.json",
+          "sha256": "604a7e31a86a9e8e09babc17bf3159b6eff62bb300106448bb33ae1aaefe8ad0"
+        },
+        {
+          "arquivo": "r35-84-atras-da-saida-entrada.entrada.txt",
+          "sha256": "334e6c5a4a4ac76bdaa8a6c12ebfa8665b77e8d558ac7b58cb973644b2a8b19d"
+        },
+        {
+          "arquivo": "r35-84-atras-da-saida-estado.json",
+          "sha256": "83e6bb6e3efc36be5bb55ba80b4bd43d6501edeed80218395831d62f81d9c380"
+        },
+        {
+          "arquivo": "r35-85-volta-a-frente-entrada.entrada.txt",
+          "sha256": "eba6dc529ef55aaf8b980c4a4d2eee19dda09317de2a95fc7f11854ca0acdd8d"
+        },
+        {
+          "arquivo": "r35-85-volta-a-frente-estado.json",
+          "sha256": "0a850bd617eb0714079ee9b38caa5f59e4cee708248276d87050cdf930bee645"
+        },
+        {
+          "arquivo": "r35-86-borda-direita-entrada.entrada.txt",
+          "sha256": "b35de92cc7d04d278cd90da8e337ace0a06c68fbb57e4d846eb714da4614a203"
+        },
+        {
+          "arquivo": "r35-86-borda-direita-estado.json",
+          "sha256": "e328c79364a7779aa8c9092f8ce001d580f2947695ba66d321bb73d53562f2eb"
+        },
+        {
+          "arquivo": "r35-87-janela-restaurada-estado.json",
+          "sha256": "994237b4b5fe6343b1046e076b70dff478ddddaf625b3f2c0c80f8f1ccbb430d"
+        },
+        {
+          "arquivo": "r35-88-maximiza.entrada.txt",
+          "sha256": "209cb6c00aaaa1011fe3e31369098d992ee02d1d58c91e063f87cb552d57a741"
+        },
+        {
+          "arquivo": "r35-89-janela-maximizada-estado.json",
+          "sha256": "68801de150a0b27582cca88437580da5b9c893a5b88fa8b9a92290951edce224"
+        },
+        {
+          "arquivo": "r35-90-esc.json",
+          "sha256": "ef8426bec7f915ce46543fc9a41118246e523ae6c1bf96b408be2a20eef11236"
+        },
+        {
+          "arquivo": "r35-91-apos-esc-estado.json",
+          "sha256": "91a861f460cf82f7f5ceee4e0afecffb3a8b2b081aa494e54654ee719f09cedb"
+        },
+        {
+          "arquivo": "r36-13-faixa-e-tubo.entrada.txt",
+          "sha256": "6282d2e8d5ff396c66bca9ebef53234d6a77f23a13be3d304d74bc0388d153ca"
+        },
+        {
+          "arquivo": "r36-14-enter-mantido.entrada.txt",
+          "sha256": "159e412d8b56a1c9a1c00a0c1dc6ed1217eeda2e855d3e57fe4d6bb2bee310f4"
+        },
+        {
+          "arquivo": "r36-15-valor-trocado.entrada.txt",
+          "sha256": "de67e570ce801c7962b3d35bc924f7e7f7266b237ed52a9c339e1ebaaf19db3d"
+        },
+        {
+          "arquivo": "r36-16-segunda-confirmacao-entrada.entrada.txt",
+          "sha256": "fab52b5784aeef7d7950f4080a2ff36eff833812371926690eac31a3f2286e9b"
+        },
+        {
+          "arquivo": "r36-17-cancelar-lembrete.entrada.txt",
+          "sha256": "f3db84fd201c697cd4c9bad74c30db4c8cc6ca1f79bcac0d3796f4a07934e66e"
+        },
+        {
+          "arquivo": "r36-18-sessao-aberta-entrada.entrada.txt",
+          "sha256": "46abeb8420dc7fe8379fc8097008d4be7b37295bc82b7443a36c5c35b29ff57e"
+        },
+        {
+          "arquivo": "r36-18-sessao-aberta-estado.json",
+          "sha256": "4cf999a9841da5cc19b641a3c27ab92865132d27ea22f61afd61ca952d12f557"
+        },
+        {
+          "arquivo": "r36-19-fixar-entrada.entrada.txt",
+          "sha256": "7ce42a8e851d0c158af49008205037bf25911a6188f03f1824b98cfbf9040b25"
+        },
+        {
+          "arquivo": "r36-19-fixar-estado.json",
+          "sha256": "c06f7ecd1db2dd7fccf08171325e2fa423ff7bd83be622f62b0518a7827d3a4c"
+        },
+        {
+          "arquivo": "r36-20-confirmar-e-continuar-entrada.entrada.txt",
+          "sha256": "e2d340e31e444b6f6fea565058f63810bd6c62ac47c256e07ab1d2427bbf0200"
+        },
+        {
+          "arquivo": "r36-20-confirmar-e-continuar-estado.json",
+          "sha256": "016a7763e87981dd1891e0f73b94e91430bcce97df238402d79b6500cc051a12"
+        },
+        {
+          "arquivo": "r36-21-estreita-barra-crescida-estado.json",
+          "sha256": "2fc8d3426d5264a66fb0ebcd3f22a3c18f3036569ad9e853fe2dd038fa6f3044"
+        },
+        {
+          "arquivo": "r36-22-arrasta-barra.entrada.txt",
+          "sha256": "a5e8e7762126264665f73e0e9cedef029d472db4b93d5f37f26e44c5077713b0"
+        },
+        {
+          "arquivo": "r36-23-barra-arrastada-fica-estado.json",
+          "sha256": "3d7f0af6d3e027f31b025051bdc23198c004fd2fc55ca90f1603d14be786f1a5"
+        },
+        {
+          "arquivo": "r36-24-cartao-vista-estreita-entrada.entrada.txt",
+          "sha256": "c5df4409a62c66cb51963aa774797c99c7d0c2cdeb87cbe6bfc4f14189415566"
+        },
+        {
+          "arquivo": "r36-24-cartao-vista-estreita-estado.json",
+          "sha256": "cf2df3248f6d74097c3c7a8e756296aa4a01a3e146987dae5f4d84b845c1aad8"
+        },
+        {
+          "arquivo": "r36-25-esc.json",
+          "sha256": "899422a6fb5c3cbe6bb700c69a6deddc696955f26d12f67ce8213e494302cd18"
+        },
+        {
+          "arquivo": "r36-26-apos-esc-estado.json",
+          "sha256": "0770f0dfad9ccb0a758cdf3256ee25b7e88322ed6576e45959289944135797bb"
+        }
+      ]
+    },
+    {
+      "id": "ensaio-da-curva-reprovado",
+      "pacote": "r36",
+      "resultado": "defeito demonstrado na r35 e corrigido",
+      "prova": "pedido pela ponte (mesmos métodos da sessão), sem entrada real",
+      "resumo": "Tipo de tubo próprio da QA sem curva nas preferências: o ensaio falha, a sessão abre com o aviso e só oferece o ramal reto. Na r35 todo destino sem rota mostrava o texto do ensaio. Na r36, no eixo da saída vale o motivo com a medida (reta curta, atrás da saída) e fora do eixo vale o texto do ensaio.",
+      "recibos": [
+        {
+          "arquivo": "r35-c0-tipo-sem-curva.json",
+          "sha256": "bdd56dc55c7da2ec0af18dbd00a9c129def2e45fd5467321269ea4c692744f6f"
+        },
+        {
+          "arquivo": "r35-c1-origem-sem-curva.json",
+          "sha256": "a8f72e327c2cbbffe14d953f596988a812a37606ac6214c9898fb2de5224a5f3"
+        },
+        {
+          "arquivo": "r35-c2-iniciar.json",
+          "sha256": "452d585946308f02523a1ee5ab50c65acc419d004cfc1f350accec6ce7d4bb1a"
+        },
+        {
+          "arquivo": "r35-c3-reta.json",
+          "sha256": "3bb0fe5ac187e56a1d81353ebee7e8740e3ae8b03a2d368363caee1d792e75c1"
+        },
+        {
+          "arquivo": "r35-c4-reta-estado.json",
+          "sha256": "82025a56215fc9db6e25cd401e66e7ac9bc29590674862938b6a03c9cc75740d"
+        },
+        {
+          "arquivo": "r35-c5-ajustar.json",
+          "sha256": "96c1dd095c38fb0b43f68ad37cc4ecf8b6aa6b9f475a3f971f75981934c1a953"
+        },
+        {
+          "arquivo": "r35-c6-com-curva.json",
+          "sha256": "320e308b12566975eb98a014cfc5033400424793bb2c1af4f5827e5f5abe2db9"
+        },
+        {
+          "arquivo": "r35-c7-com-curva-estado.json",
+          "sha256": "9623e9f8d0f0183a1261dc77efa44289800a32d30d6093011c1105b2f9311fd2"
+        },
+        {
+          "arquivo": "r35-c8-reta-curta.json",
+          "sha256": "832838fcd98714e792153eb780b400c4e8a5a004caab30e9a9e974abc9c9eed3"
+        },
+        {
+          "arquivo": "r35-c9-reta-curta-estado.json",
+          "sha256": "874ec34a8e2a1c5d9a7c1295425c645c7b3c4e4c6e1f7c632297712e8fbe7f35"
+        },
+        {
+          "arquivo": "r35-d0-cancelar-estado.json",
+          "sha256": "517e77e8680caf47cbe497235f8e4c5a7bdff99195f8be28189202edcacaf8fc"
+        },
+        {
+          "arquivo": "r35-d0-cancelar-pedido.json",
+          "sha256": "2837288ff30f4739fa78c0a8f9a781e56bb308fd357964c1d8a4f728f2e32eed"
+        },
+        {
+          "arquivo": "r36-01-iniciar-sem-curva.json",
+          "sha256": "577fa96143ad1300a198c65a035c1d6e37c1ced2f2437d67137804d5118fae1b"
+        },
+        {
+          "arquivo": "r36-02-reta-curta.json",
+          "sha256": "5809abe335e07c164c54bd610632b97a93bf44ca9747d67de9603dafe3e2cfad"
+        },
+        {
+          "arquivo": "r36-03-reta-curta-estado.json",
+          "sha256": "ddef2a692ca25bd13dd9e25d19e4e341c30752dd5a4d342a5a15fb4dc0cf4772"
+        },
+        {
+          "arquivo": "r36-04-atras.json",
+          "sha256": "a5b793a669eb119f2fe0bd82b60fefec3cf84597d8ae25a95805a325f428df3a"
+        },
+        {
+          "arquivo": "r36-05-atras-estado.json",
+          "sha256": "878daf3ea3d4e65ec1a1a966a3dca7aa2b44a2c31d66f47111d434d1067e8862"
+        },
+        {
+          "arquivo": "r36-06-fora-do-eixo.json",
+          "sha256": "f10937b6437c324ac08ebba0bddfdc8721fc5d009c68640fbfb4622419392847"
+        },
+        {
+          "arquivo": "r36-07-fora-do-eixo-estado.json",
+          "sha256": "76dc297e34753a8e949afceb9dfb178b0f2f724ca31251db3ef70adbb45e82a7"
+        },
+        {
+          "arquivo": "r36-08-fora-do-eixo-sem-caber.json",
+          "sha256": "9b99a5afa77c72170e1538552fc3075977491e26630668617410fedf4aa12ee9"
+        },
+        {
+          "arquivo": "r36-09-fora-do-eixo-sem-caber-estado.json",
+          "sha256": "b3fc5fc54de6c2a6c77e1d3bdd21c5912f4e1eeca65dfb12ae2133e4fc7f0e22"
+        },
+        {
+          "arquivo": "r36-10-reta.json",
+          "sha256": "b37b8cd0ad31bfe0e53a36854651bbfcf0348d6dd288d2624c5640f5a0bb1a1d"
+        },
+        {
+          "arquivo": "r36-11-reta-estado.json",
+          "sha256": "162554fff6e35cf690d750320eb6f3cac61bdfcc612cdf4d44f2dfb93943d40e"
+        },
+        {
+          "arquivo": "r36-12-cancelar-estado.json",
+          "sha256": "12bd77355706e43a8a58c78a669ce5a8fe35ebcee5783bb473cb01a53f9bdc26"
+        },
+        {
+          "arquivo": "r36-12-cancelar-pedido.json",
+          "sha256": "ae84ba90ab85d3d7aa812fa8916bc51cca271c223f886ad9faee0f59bd4b24bd"
+        }
+      ]
+    },
+    {
+      "id": "declividade-com-enter-mantido",
+      "pacote": "r36",
+      "resultado": "aprovado",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
+      "resumo": "\"0.5\" em DN 100 e Enter mantido (três pressões sem soltar): o aviso aparece e a janela continua aberta. Trocar para \"0.4\" e confirmar avisa de novo com o valor novo; a segunda confirmação abre a sessão a 0,4%.",
+      "recibos": [
+        {
+          "arquivo": "r36-13-faixa-e-tubo.entrada.txt",
+          "sha256": "6282d2e8d5ff396c66bca9ebef53234d6a77f23a13be3d304d74bc0388d153ca"
+        },
+        {
+          "arquivo": "r36-14-enter-mantido.entrada.txt",
+          "sha256": "159e412d8b56a1c9a1c00a0c1dc6ed1217eeda2e855d3e57fe4d6bb2bee310f4"
+        },
+        {
+          "arquivo": "r36-15-valor-trocado.entrada.txt",
+          "sha256": "de67e570ce801c7962b3d35bc924f7e7f7266b237ed52a9c339e1ebaaf19db3d"
+        },
+        {
+          "arquivo": "r36-16-segunda-confirmacao-entrada.entrada.txt",
+          "sha256": "fab52b5784aeef7d7950f4080a2ff36eff833812371926690eac31a3f2286e9b"
+        },
+        {
+          "arquivo": "r36-18-sessao-aberta-entrada.entrada.txt",
+          "sha256": "46abeb8420dc7fe8379fc8097008d4be7b37295bc82b7443a36c5c35b29ff57e"
+        },
+        {
+          "arquivo": "r36-18-sessao-aberta-estado.json",
+          "sha256": "4cf999a9841da5cc19b641a3c27ab92865132d27ea22f61afd61ca952d12f557"
+        }
+      ]
+    },
+    {
+      "id": "barra-cresce-para-cima",
+      "pacote": "r36",
+      "resultado": "aprovado",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
+      "resumo": "\"Confirmar e continuar\" põe o resultado no rodapé: o topo da barra sobe 59 px e a base fica em 1963, dentro da vista (1975).",
+      "recibos": [
+        {
+          "arquivo": "r36-19-fixar-entrada.entrada.txt",
+          "sha256": "7ce42a8e851d0c158af49008205037bf25911a6188f03f1824b98cfbf9040b25"
+        },
+        {
+          "arquivo": "r36-19-fixar-estado.json",
+          "sha256": "c06f7ecd1db2dd7fccf08171325e2fa423ff7bd83be622f62b0518a7827d3a4c"
+        },
+        {
+          "arquivo": "r36-20-confirmar-e-continuar-entrada.entrada.txt",
+          "sha256": "e2d340e31e444b6f6fea565058f63810bd6c62ac47c256e07ab1d2427bbf0200"
+        },
+        {
+          "arquivo": "r36-20-confirmar-e-continuar-estado.json",
+          "sha256": "016a7763e87981dd1891e0f73b94e91430bcce97df238402d79b6500cc051a12"
+        }
+      ]
+    },
+    {
+      "id": "barra-arrastada-fica-onde-foi-deixada",
+      "pacote": "r36",
+      "resultado": "aprovado",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte; posição da janela pelo Windows",
+      "resumo": "Sem arrastar, a barra já crescida acompanha a vista quando a janela do Revit é estreitada e devolvida. Arrastada pelo título, fica no lugar nas duas mudanças; a faixa continua acompanhando a vista.",
+      "recibos": [
+        {
+          "arquivo": "r36-21-estreita-barra-crescida-estado.json",
+          "sha256": "2fc8d3426d5264a66fb0ebcd3f22a3c18f3036569ad9e853fe2dd038fa6f3044"
+        },
+        {
+          "arquivo": "r36-22-arrasta-barra.entrada.txt",
+          "sha256": "a5e8e7762126264665f73e0e9cedef029d472db4b93d5f37f26e44c5077713b0"
+        },
+        {
+          "arquivo": "r36-23-barra-arrastada-fica-estado.json",
+          "sha256": "3d7f0af6d3e027f31b025051bdc23198c004fd2fc55ca90f1603d14be786f1a5"
+        }
+      ]
+    },
+    {
+      "id": "cartao-em-vista-estreita",
+      "pacote": "r36",
+      "resultado": "aprovado",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte; posição da janela pelo Windows",
+      "resumo": "Vista de 489 px, cursor em x = 800 e mensagem de 766 px: o cartão encosta na borda esquerda da vista (x = 705), acima do cursor, e fica na tela.",
+      "recibos": [
+        {
+          "arquivo": "r36-24-cartao-vista-estreita-entrada.entrada.txt",
+          "sha256": "c5df4409a62c66cb51963aa774797c99c7d0c2cdeb87cbe6bfc4f14189415566"
+        },
+        {
+          "arquivo": "r36-24-cartao-vista-estreita-estado.json",
+          "sha256": "cf2df3248f6d74097c3c7a8e756296aa4a01a3e146987dae5f4d84b845c1aad8"
+        }
+      ]
+    },
+    {
+      "id": "captura-e-ligacao-na-r36",
+      "pacote": "r36",
+      "resultado": "aprovado",
+      "prova": "pedido pela ponte (mesmos métodos da sessão), sem entrada real",
+      "resumo": "Destino junto de uma ponta compatível: capturada, confirmada e ligada (1 tubo, 1,50 m, luva); conferido no log do produto.",
+      "recibos": [
+        {
+          "arquivo": "r36-27-par-para-captura.json",
+          "sha256": "03e20cbf607455803d3350dbd3938f36483c3f992b15abb2ccd93593861e4ccc"
+        },
+        {
+          "arquivo": "r36-28-iniciar.json",
+          "sha256": "b6df9a002b321ed6af6048fa2fc021b7288ade1287acff6a7d0df15d18427342"
+        },
+        {
+          "arquivo": "r36-29-fixar-na-ponta.json",
+          "sha256": "bcf980b485d4725b2445cc7da599d82e6308db0885d45823243c93d9b2d2494a"
+        },
+        {
+          "arquivo": "r36-30-capturado-estado.json",
+          "sha256": "f9931f9c366b2fa71fdd0e420bf19ddeda66a9a73ed431ffd89d46ca72690153"
+        },
+        {
+          "arquivo": "r36-31-confirmar-estado.json",
+          "sha256": "f5cfcd57ccaa2e9afbc8a58d6c16fc27f3caa9f84b8e3a5db0041a6d4091232c"
+        },
+        {
+          "arquivo": "r36-31-confirmar-pedido.json",
+          "sha256": "c890a56256da468a65338b72ad18da572d51248b2f28a3c4b496e2859a0d090b"
+        },
+        {
+          "arquivo": "r36-32-depois-estado.json",
+          "sha256": "eeb8f92113a342a869f7a643926716cc28dfc5b3ae53cbbb35734f34a5c4263a"
+        }
+      ]
+    },
+    {
+      "id": "declividade-primeiro-enter",
+      "pacote": "r37",
+      "resultado": "defeito demonstrado na r36 e corrigido",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte",
+      "resumo": "Segunda abertura da janela de declividade na mesma sessão do Revit. Na r36 o primeiro Enter era ignorado e a janela ficava aberta. Na r37 um Enter abre a sessão. Com \"0.5\" e a tecla 5 ainda presa quando o Enter desce, o Enter mantido mostra o aviso e não o confirma; um segundo Enter abre a sessão a 0,5%.",
+      "recibos": [
+        {
+          "arquivo": "r37-02-r36-faixa-e-tubo.entrada.txt",
+          "sha256": "a0a53752926a72f796c12ff045aa4bceffc23ea306e46153daf4665d1afae10e"
+        },
+        {
+          "arquivo": "r37-03-r36-primeiro-enter.entrada.txt",
+          "sha256": "bc0fe10b818c04253c5b8acb6c72f8173b82fa8788053effe7f9e159f0f9caa8"
+        },
+        {
+          "arquivo": "r37-04-r36-segundo-enter-entrada.entrada.txt",
+          "sha256": "726c381e2963ae517b99c11e818233c42235b55cd01df5c5893f3d8219fc4b29"
+        },
+        {
+          "arquivo": "r37-08-r36-sessao-aberta-estado.json",
+          "sha256": "5b600eb175b04a25eb923aa3cb477d375a37801f36deee112361d7a7965f8fe0"
+        },
+        {
+          "arquivo": "r37-14-faixa-e-tubo.entrada.txt",
+          "sha256": "c92e77a1e7453f48d1f9a1ee50ee536fef1824b48181b97bd5a789da335b00e2"
+        },
+        {
+          "arquivo": "r37-15-primeiro-enter.entrada.txt",
+          "sha256": "f4bbe44714668c2cf5e1a233b01ee0009cbed74db234bd8241d69c53af537d30"
+        },
+        {
+          "arquivo": "r37-16-sessao-aberta-estado.json",
+          "sha256": "a97399b1824415ca137cafd2af12886b5a306579a360db7d325cd1982d91c75a"
+        },
+        {
+          "arquivo": "r37-23-esc.json",
+          "sha256": "0fbcef483024f159a6e675ca4a97db0314db18f1084d08a3ed1eb6fc247044e4"
+        },
+        {
+          "arquivo": "r37-24-apos-esc-estado.json",
+          "sha256": "47da5c832c499441fee2856a2f0ed12437677fac83d8e164bb22cac485d7ada8"
+        },
+        {
+          "arquivo": "r37-25-faixa-e-tubo.entrada.txt",
+          "sha256": "60ee68b71d0121e249a45ddac74e6edc5f0d448ae3aef78aa2e36094af93b235"
+        },
+        {
+          "arquivo": "r37-26-enter-mantido-com-5-preso.entrada.txt",
+          "sha256": "a366722f619f72261a054c6b8892d72901d3bc983308888367b0fe37a83b72f7"
+        },
+        {
+          "arquivo": "r37-27-segunda-confirmacao.entrada.txt",
+          "sha256": "16500a5d1a2895630f58929fd1410b48b12ed9e3387a809fc55b0e942f169188"
+        },
+        {
+          "arquivo": "r37-28-sessao-0-5-entrada.entrada.txt",
+          "sha256": "c54dde89ad7a2dd2f6dc46703f7711c017e56802fb1a7edec137935d0c0b558b"
+        },
+        {
+          "arquivo": "r37-28-sessao-0-5-estado.json",
+          "sha256": "982f8b56b041aff07fd9b1872f267430e963c7f3418816002ac226588cccf579"
+        },
+        {
+          "arquivo": "r37-29-fixar-livre.json",
+          "sha256": "35ed2ad3a4cdf11f820e3210c4fbb6f3f9a82a16553a218ab9cc38e80a63a348"
+        },
+        {
+          "arquivo": "r37-30-declividade-na-barra-estado.json",
+          "sha256": "6eac0da79332a45bfc0e24a85066eb52c97f1b01e293b3825297f7d2f0dffc78"
+        },
+        {
+          "arquivo": "r37-31-esc.json",
+          "sha256": "654cdda2a2f527ec75e5f0e307389d57b61ca2c26657ef535ccb53e3a3a3bf12"
+        },
+        {
+          "arquivo": "r37-32-apos-esc-estado.json",
+          "sha256": "250aa3863e5c52fdc4fc6d7d6eb357f9a5288ae7857ae8daaf46b884f97eb9a2"
+        }
+      ]
+    },
+    {
+      "id": "barra-com-seis-linhas-acompanha",
+      "pacote": "r37",
+      "resultado": "defeito demonstrado na r36 e corrigido",
+      "prova": "pedido pela ponte (mesmos métodos da sessão) para fixar, ajustar o destino, continuar e confirmar, para abrir a terceira sessão e para encerrar a da r36; posição da janela pelo Windows; entrada real (SendInput) na abertura das duas primeiras sessões pela faixa, tubo e Enter, no clique em Cancelar no lembrete de salvamento e no movimento do cursor antes de devolver a janela",
+      "resumo": "Destino fixado em ponta plana com o aviso de inclinação (seis linhas na barra). Na r36 a barra crescia para baixo, passava da vista e ficava para trás quando a janela do Revit mudava. Na r37 ela cresce para cima (base em 1964, vista até 1975) e acompanha a vista estreitada. A janela só foi devolvida depois de o destino ser solto, com a barra já curta, que voltou ao canto. Com o resultado no rodapé e seis linhas, a base continua no lugar.",
+      "recibos": [
+        {
+          "arquivo": "r37-02-r36-faixa-e-tubo.entrada.txt",
+          "sha256": "a0a53752926a72f796c12ff045aa4bceffc23ea306e46153daf4665d1afae10e"
+        },
+        {
+          "arquivo": "r37-03-r36-primeiro-enter.entrada.txt",
+          "sha256": "bc0fe10b818c04253c5b8acb6c72f8173b82fa8788053effe7f9e159f0f9caa8"
+        },
+        {
+          "arquivo": "r37-04-r36-segundo-enter-entrada.entrada.txt",
+          "sha256": "726c381e2963ae517b99c11e818233c42235b55cd01df5c5893f3d8219fc4b29"
+        },
+        {
+          "arquivo": "r37-07-cancelar-lembrete.entrada.txt",
+          "sha256": "e5fe52ca338aca5f700ad132ade0f62907312de9df17ba0f8ecd05428e02c2b3"
+        },
+        {
+          "arquivo": "r37-08-r36-sessao-aberta-estado.json",
+          "sha256": "5b600eb175b04a25eb923aa3cb477d375a37801f36deee112361d7a7965f8fe0"
+        },
+        {
+          "arquivo": "r37-09-r36-fixar-ponta-plana.json",
+          "sha256": "f41d67363d49454cd3952a4469b5fe3123916e68437322afea81b18cd974ddbd"
+        },
+        {
+          "arquivo": "r37-10-r36-seis-linhas-estado.json",
+          "sha256": "00b8c5f883e73cb60e27942eee1af77a335523be3d8419db6f97b51cd6d7d1a5"
+        },
+        {
+          "arquivo": "r37-11-r36-estreita-seis-linhas-estado.json",
+          "sha256": "6efdc15c8f41d5db683c45cfddbfcde6d5179e583b42c5ae5ac053babf76c532"
+        },
+        {
+          "arquivo": "r37-12-r36-cancelar-estado.json",
+          "sha256": "eb7fc99025938a85742bae1b1fb73649badc69734e05867d77bab5070f96be04"
+        },
+        {
+          "arquivo": "r37-12-r36-cancelar-pedido.json",
+          "sha256": "cb00fe729b674244b36f170e6a97796a5dc1f77bb13e4b8564b1d11b93d577ca"
+        },
+        {
+          "arquivo": "r37-14-faixa-e-tubo.entrada.txt",
+          "sha256": "c92e77a1e7453f48d1f9a1ee50ee536fef1824b48181b97bd5a789da335b00e2"
+        },
+        {
+          "arquivo": "r37-15-primeiro-enter.entrada.txt",
+          "sha256": "f4bbe44714668c2cf5e1a233b01ee0009cbed74db234bd8241d69c53af537d30"
+        },
+        {
+          "arquivo": "r37-16-sessao-aberta-estado.json",
+          "sha256": "a97399b1824415ca137cafd2af12886b5a306579a360db7d325cd1982d91c75a"
+        },
+        {
+          "arquivo": "r37-17-fixar-ponta-plana.json",
+          "sha256": "314ad447ef21524a1802bf84fba056b4f8fb343e99c021e983b6243a95df50fb"
+        },
+        {
+          "arquivo": "r37-18-seis-linhas-estado.json",
+          "sha256": "1ca149eea79fb57d4515eab1b32749ecfcd9ef8880f8081ce2da3a5ca616de3c"
+        },
+        {
+          "arquivo": "r37-19-estreita-seis-linhas-estado.json",
+          "sha256": "4e27d9106669ec701e8a26a0c9604c0b5cca1ec3a2ffa2e113964541e421a9eb"
+        },
+        {
+          "arquivo": "r37-20-ajustar.json",
+          "sha256": "d3b54758fb09284a68d3a68357e57eb981f654c86e3300f4adefc2b93741dcfa"
+        },
+        {
+          "arquivo": "r37-21-cartao-vista-estreita-entrada.entrada.txt",
+          "sha256": "e753c15edae70010dde1f4d0b77885245543120a441f62667a52b35026c1a952"
+        },
+        {
+          "arquivo": "r37-21-cartao-vista-estreita-estado.json",
+          "sha256": "3696daf1a6178c64779f349a9c6caee4e906df3eff47b255f04ab1e34ae4f6d7"
+        },
+        {
+          "arquivo": "r37-22-cartao-perto-da-borda-direita-entrada.entrada.txt",
+          "sha256": "a81d7b85317ee681280581daaa3d9beb44d02c1c092d1b8d38e901d9ead8368d"
+        },
+        {
+          "arquivo": "r37-22-cartao-perto-da-borda-direita-estado.json",
+          "sha256": "6a7387dea1171ba07d561b221ff7d8f1aafaa46053c5dfedd2a29ceb25500bb3"
+        },
+        {
+          "arquivo": "r37-33-iniciar.json",
+          "sha256": "52b37661d8e2cdf9a738d8a6719692998c9eb4f06179b739fdd9eeecfc2c3a7b"
+        },
+        {
+          "arquivo": "r37-34-fixar-livre.json",
+          "sha256": "ae81265e0e047b0a23836473760ffbc8d1e97d963bfee5a6bcb913e878eb9828"
+        },
+        {
+          "arquivo": "r37-35-continuar-estado.json",
+          "sha256": "6dab1070a117abeaf7d2d75f481112e113e639f11a4249c559fc98854ffacd02"
+        },
+        {
+          "arquivo": "r37-35-continuar-pedido.json",
+          "sha256": "5fe0a34993aebd0f81a5bb93dd18ee7d6949b5c9488bf19f8e1c88a22a61784a"
+        },
+        {
+          "arquivo": "r37-36-fixar-ponta-plana.json",
+          "sha256": "818a0d597e5ea6861059d8d66e74eda4e347a92bdcc8b7bd4f3c75792b38fdb1"
+        },
+        {
+          "arquivo": "r37-37-confirmar-estado.json",
+          "sha256": "adb81d74e28bfd1f35bcde4f5e51f19af179ecbdb718bc021f7a96f7fb2096ff"
+        },
+        {
+          "arquivo": "r37-37-confirmar-pedido.json",
+          "sha256": "90733487da8f663c53ac9f2c22ec93aba87ea7de9f0a7e683d4330ea6a9e6310"
+        },
+        {
+          "arquivo": "r37-38-depois-estado.json",
+          "sha256": "dc19ff7409b16d1de9a328c76cd871b915ca4c59c631e73e53ed0db35715005c"
+        }
+      ]
+    },
+    {
+      "id": "cartao-cabe-na-vista-estreita",
+      "pacote": "r37",
+      "resultado": "aprovado",
+      "prova": "entrada real (SendInput) com diagnóstico da sessão pela ponte; posição da janela pelo Windows",
+      "resumo": "Vista de 489 px: o cartão quebra em três linhas, ocupa 487 px e fica inteiro dentro da vista, com o cursor no meio e junto da borda direita.",
+      "recibos": [
+        {
+          "arquivo": "r37-20-ajustar.json",
+          "sha256": "d3b54758fb09284a68d3a68357e57eb981f654c86e3300f4adefc2b93741dcfa"
+        },
+        {
+          "arquivo": "r37-21-cartao-vista-estreita-entrada.entrada.txt",
+          "sha256": "e753c15edae70010dde1f4d0b77885245543120a441f62667a52b35026c1a952"
+        },
+        {
+          "arquivo": "r37-21-cartao-vista-estreita-estado.json",
+          "sha256": "3696daf1a6178c64779f349a9c6caee4e906df3eff47b255f04ab1e34ae4f6d7"
+        },
+        {
+          "arquivo": "r37-22-cartao-perto-da-borda-direita-entrada.entrada.txt",
+          "sha256": "a81d7b85317ee681280581daaa3d9beb44d02c1c092d1b8d38e901d9ead8368d"
+        },
+        {
+          "arquivo": "r37-22-cartao-perto-da-borda-direita-estado.json",
+          "sha256": "6a7387dea1171ba07d561b221ff7d8f1aafaa46053c5dfedd2a29ceb25500bb3"
+        }
+      ]
+    }
+  ],
+  "estadoFinal": {
+    "documentosAbertos": 1,
+    "qaModificadaENaoSalva": true,
+    "arquivoQaEmDiscoInalterado": true,
+    "elementos": 22421,
+    "tubos": 571,
+    "sessaoAtiva": false,
+    "hookAtivo": false,
+    "previaRegistrada": false
+  },
+  "pendentes": [
+    "Outras escalas de tela: só 200% (192 DPI) foi ensaiado; o cartão e a faixa não foram vistos a 100% e 150% nem em segundo monitor.",
+    "Limite exato da luva entre 0,80° e 0,92°; medido só com o tipo Standard e DN 100.",
+    "Coincidência milimétrica entre o contorno da curva na prévia e a peça criada não foi medida; a comparação foi visual.",
+    "Captura só de ponta livre de tubo reto. Aparelhos, junção em tubo, reduções e ventilação continuam fora.",
+    "Troca de lado do cartão em vista larga: vista só junto do topo; a borda direita da planta fica sob uma janela de outro aplicativo nesta máquina.",
+    "Recusa do comando com a aba da vista destacada da janela principal: não ensaiada (só o caminho com a vista encaixada).",
+    "Teto de 400 traços por trecho e dica do botão Alternar: só por leitura do código.",
+    "Painel web de outro add-in com o foco (classe Chrome_): não ensaiado; o ensaio da caixa de texto usou o campo de busca do Revit.",
+    "Sessão viva numa versão antiga do pacote enquanto outra é instalada: o botão da versão nova abre uma segunda sessão."
+  ],
+  "fullHomologationClaimed": false
+}

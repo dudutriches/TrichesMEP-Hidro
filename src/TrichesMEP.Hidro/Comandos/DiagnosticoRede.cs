@@ -33,7 +33,7 @@ namespace TrichesMEP.Hidro.Comandos
                 // GetReferences preserva também vínculos/subelementos da pré-seleção.
                 var referencias = ui.Selection.GetReferences();
                 if (referencias.Count == 0)
-                    referencias = ui.Selection.PickObjects(ObjectType.Element, new FiltroTubos(),
+                    referencias = ui.Selection.PickObjects(ObjectType.Element, new FiltroDeTubos(),
                         "Escolha os tubos de partida. A rede conectada deste projeto será lida; confirme em Concluir.");
                 if (referencias.Count == 0 || referencias.Any(r => r == null
                     || r.LinkedElementId != ElementId.InvalidElementId || !(doc.GetElement(r.ElementId) is Pipe)))
@@ -50,12 +50,11 @@ namespace TrichesMEP.Hidro.Comandos
                     int lidos = 0;
                     resultado = AnalisadorRede.Analisar(ids.Select(id => id.IntegerValue), id =>
                     {
-                        progresso.Informar(++lidos, 5000, "Lendo elemento " + id + " · " + lidos + " elementos");
+                        progresso.Informar("Lendo elemento " + id + " · " + (++lidos) + " elementos");
                         return ColetorRede.Ler(doc, id);
                     }, cancelamento: progresso.Token);
                 }
 
-                // A ficha pertence ao arquivo aberto, não ao título ou à central compartilhada.
                 var identidade = IdentidadeModelo.Criar(doc.IsModelInCloud ? "" : doc.PathName,
                     doc.ProjectInformation?.UniqueId, doc.IsDetached);
                 var repositorio = new RepositorioPremissas(System.IO.Path.Combine(Caminhos.Padrao().PastaConfig, "Premissas"));
@@ -76,12 +75,6 @@ namespace TrichesMEP.Hidro.Comandos
                     "Não foi possível concluir o diagnóstico: " + ex.Message.TrimEnd('.') + ". Nenhum elemento foi alterado.");
                 return Result.Failed;
             }
-        }
-
-        sealed class FiltroTubos : ISelectionFilter
-        {
-            public bool AllowElement(Element elemento) => elemento is Pipe;
-            public bool AllowReference(Reference referencia, XYZ ponto) => false;
         }
     }
 }
