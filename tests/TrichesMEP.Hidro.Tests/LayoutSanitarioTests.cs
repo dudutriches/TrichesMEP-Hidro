@@ -1,0 +1,59 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using TrichesMEP.Hidro.Core.Geometria;
+using Xunit;
+
+namespace TrichesMEP.Hidro.Tests
+{
+    public sealed class LayoutSanitarioTests
+    {
+        private static MethodInfo Metodo(string classe, string nome) => Repositorio.Produto("TrichesMEP.Hidro")
+            .GetType("TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria." + classe, true)
+            .GetMethod(nome, BindingFlags.Static | BindingFlags.NonPublic);
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(33)]
+        [InlineData(90)]
+        [InlineData(-120)]
+        public void MedeRaloPeloSolidoRotacionadoSemUsarCaixaAlinhadaAosEixos(double graus)
+        {
+            double angulo = graus * Math.PI / 180;
+            double x = Math.Cos(angulo), y = Math.Sin(angulo);
+            Ponto Modelo(double u, double v) => new Ponto(1300 + u*x - v*y, -2400 + u*y + v*x, 613);
+            var corpo = new[] { Modelo(400,40), Modelo(-400,40), Modelo(-400,-40), Modelo(400,-40), Modelo(0,0), Modelo(400,40) };
+            var casco = (IReadOnlyList<Ponto>)Metodo("CorpoImplantacao","Envoltoria").Invoke(null, new object[]{ corpo, 613d });
+            Assert.Equal(4, casco.Count);
+            var args = new object[] { casco, null };
+            var centro = (Ponto)Metodo("CorpoImplantacao","RetanguloOrientado").Invoke(null, args);
+            Assert.InRange(Math.Abs(centro.X - 1300), 0, 0.002);
+            Assert.InRange(Math.Abs(centro.Y + 2400), 0, 0.002);
+            Assert.Equal(613, centro.Z);
+            var eixo = (Ponto)args[1];
+            Assert.True(Math.Abs(x*eixo.X + y*eixo.Y) > 0.99999);
+        }
+
+        [Fact]
+        public void RecintoIfcComAberturaUsaContornosEmCoordenadasDoProjeto()
+        {
+            IReadOnlyList<Ponto> Quadrado(int a, int b) => new[] { new Ponto(a,a,500),new Ponto(a,b,500),new Ponto(b,b,500),new Ponto(b,a,500) };
+            var loops = new [] { Quadrado(11000,18000), Quadrado(12000,13000) };
+            bool Dentro(int x,int y) => (bool)Metodo("ColetorLayoutSanitario","ContemXY").Invoke(null,
+                new object[]{loops,new Ponto(x,y,1000)});
+            Assert.True(Dentro(14000,15000)); Assert.False(Dentro(12500,12500)); Assert.False(Dentro(9000,9000));
+        }
+
+        [Theory]
+        [InlineData("Box feminino", true)]
+        [InlineData("Cabine de banho", true)]
+        [InlineData("Banheiro com box", false)]
+        [InlineData("Box de estacionamento", false)]
+        [InlineData("Sanitário", false)]
+        public void IdentificaBoxSomenteSeOPerimetroForDoProprioBox(string nome, bool esperado)
+        {
+            Assert.Equal(esperado, (bool)Metodo("ColetorLayoutSanitario","NomeDeBox").Invoke(null,new object[]{nome}));
+        }
+    }
+}

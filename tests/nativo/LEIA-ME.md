@@ -82,3 +82,20 @@ Validação R39: 496 testes offline (361 Core, 48 Loader, 87 interface), 33 reci
 - Documentos do usuário não são fechados nem alterados. O harness não confere isso sozinho: os recibos não dizem se um documento foi salvo.
 - Esc não é enviado por teclado sintético global: vai por mensagem na fila da thread do Revit (modo `tecla`). `entrada.ps1` recusa a tecla 27 e qualquer VK fora de 1 a 254, que o SendInput truncaria (65563 viraria Esc).
 - Os recibos trazem inventários e caminhos da máquina. Por isso ficam fora do repositório; a documentação cita só nome e SHA-256.
+
+### Caixa sifonada na prévia de One Click Modelling
+
+Abra uma planta da cópia `Urbita-Botao-R54-QA.rvt`, localizada em uma pasta `qa-hidro-*`, no Revit 2023 com a PonteRevit disponível. A bancada usa a bacia 14207197 e a caixa 14129775. Ela cria quatro paredes e cópias das peças, calcula os dois lados em relação à frente da bacia e desfaz a transação antes de desenhar a prévia.
+
+Em `tests/nativo`, configure `$build` com a pasta das DLLs do Core e do add-in, `$ponte` com a pasta do `send.ps1` e `$qa` com uma pasta de execução autorizada pela ponte.
+
+```powershell
+$bancada = './one-click-modelling/vista/rodar.ps1'
+$local = @{ PastaBuild = $build; Ponte = $ponte; PastaQa = $qa }
+& $bancada @local -Acao abrir
+& $bancada @local -Acao estado
+```
+
+Com a vista em foco, pressione **Espaço** e consulte `estado` após o redesenho. Confira o nome, o índice, o centro da caixa e os triângulos desenhados na passagem transparente para os lados direito e esquerdo. A ação `abrir3d` repete a visualização em uma vista ortográfica. Pressione **Esc**, confirme `ativa=false` com `estado` e execute `& $bancada @local -Acao fechar` para restaurar vista, enquadramento e seleção. A ação `proxima` alterna a proposta pela API para ensaios automatizados; o ensaio do teclado usa a tecla física.
+
+As chamadas usam a mesma sonda e guardam os recibos em `$qa/vista-*/recibos`. A ação `compilar` prepara a sonda sem chamar o Revit. Ao interromper a sequência, retome com a mesma `PastaQa` e finalize com `fechar`.
