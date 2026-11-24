@@ -1,6 +1,6 @@
 # One Click Modelling
 
-No Revit 2023, abra **TrichesMEP Hidro → Modelagem → One Click Modelling**, selecione duas ou mais peças do mesmo pavimento e clique em **Concluir**. Também é possível selecionar as peças antes de abrir o comando.
+No Revit 2023, abra **TrichesMEP Hidro → Modelagem → One Click Modelling**, selecione duas ou mais peças do mesmo pavimento e clique em **Concluir**. Também é possível selecionar as peças antes de abrir o comando. Um cartão no topo da vista mostra o passo atual: primeiro a seleção dos aparelhos, depois a indicação do sentido do fluxo.
 
 Em planta ou em 3D ortográfico, indique a saída antes da primeira prévia.
 
