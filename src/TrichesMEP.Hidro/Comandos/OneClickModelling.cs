@@ -44,16 +44,29 @@ namespace TrichesMEP.Hidro.Comandos
             SessaoImplantacao.Atual?.Dispose();
 
             var selecaoAnterior = ui.Selection.GetElementIds().ToList();
-            try { return SelecionarEIniciar(app, ui, selecaoAnterior); }
+            DicaTracadoRamal guia = null;
+            // O tutorial é só um cartão sobre a vista: se ele falhar, o comando segue pela barra de status do Revit.
+            void Passo(string texto)
+            {
+                try
+                {
+                    if (texto == null) { guia?.Ocultar(); return; }
+                    if (guia == null) guia =new DicaTracadoRamal(app.MainWindowHandle);
+                    guia.MostrarNoTopo(texto, SessaoTracadoRamal.AreaDaVista(ui, ui.ActiveGraphicalView.Id));
+                }
+                catch (Exception) { }
+            }
+            try { return SelecionarEIniciar(app, ui, selecaoAnterior, Passo); }
             catch
             {
                 ui.Selection.SetElementIds(selecaoAnterior);
                 throw;
             }
+            finally { guia?.Close(); }
         }
 
         private static Result SelecionarEIniciar(UIApplication app, UIDocument ui,
-            System.Collections.Generic.List<ElementId> selecaoAnterior)
+            System.Collections.Generic.List<ElementId> selecaoAnterior, Action<string> passo)
         {
             var ids = selecaoAnterior;
             var filtro = new Filtro();
@@ -61,9 +74,11 @@ namespace TrichesMEP.Hidro.Comandos
             {
                 var iniciais = ids.Select(ui.Document.GetElement).Where(filtro.AllowElement)
                     .Select(e => new Reference(e)).ToList();
-                ids = ui.Selection.PickObjects(ObjectType.Element, filtro,
+                passo("Passo 1 de 2 · Selecione os aparelhos a interligar e clique em Concluir.");
+                ids =ui.Selection.PickObjects(ObjectType.Element, filtro,
                     "Selecione duas ou mais peças e clique em Concluir para indicar a saída. Você também pode incluir um destino por rede.", iniciais)
                     .Select(r => r.ElementId).ToList();
+                passo(null);
             }
             var destinos = ids.Select(ui.Document.GetElement).Where(DestinosDeDescarga.AceitaElemento).ToList();
             var selecao = ColetorPecasSanitarias.LerSelecaoComBocas(ui.Document,
@@ -82,7 +97,9 @@ namespace TrichesMEP.Hidro.Comandos
                 string aviso = null;
                 while (true)
                 {
-                    var ponto = IndicacaoSaida.Escolher(ui, centro, out var elemento, aviso);
+                    passo((aviso == null ? "" : aviso + "\n") +
+                        "Passo 2 de 2 · Clique em um tubo de queda, em um coletor ou em um ponto da planta para indicar o sentido do fluxo.");
+                    var ponto =IndicacaoSaida.Escolher(ui, centro, out var elemento, aviso);
                     if (elemento != null)
                     {
                         try { selecao.Contexto.Destinos = DestinosDeDescarga.LerIndicacao(ui.Document, elemento, ponto, selecao.Descargas, EscolherBoca); }
