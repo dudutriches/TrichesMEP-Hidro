@@ -37,6 +37,14 @@
       "formato": "grande",
       "comando": "TrichesMEP.Hidro.Comandos.OneClickModelling",
       "icone": "tracar-ramal"
+    },
+    {
+      "id": "VentilarRamal",
+      "painel": "Modelagem",
+      "texto": "Ventilar\nRamal",
+      "formato": "grande",
+      "comando": "TrichesMEP.Hidro.Comandos.VentilarRamal",
+      "icone": "tracar-ramal"
     }
   ]
 }
