@@ -14,6 +14,12 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
     {
         const double Mm=304.8;
         private static XYZ Normal(Connector c)=>c.CoordinateSystem.BasisZ.Normalize();
+        // Encontro do eixo da boca lateral com o da passagem, em pés desde a bolsa de entrada, no sentido do escoamento.
+        private static double NoDaTomada(FamilyInstance f,int entrada,int lateral,XYZ jusante)
+        {
+            var w=Porta(f,lateral).Origin-Porta(f,entrada).Origin;var n=Normal(Porta(f,lateral));double c=n.DotProduct(jusante);
+            return (w.DotProduct(jusante)-c*w.DotProduct(n))/(1-c*c);
+        }
         internal static (Connector Entrada,Connector Saida,Connector Lateral)? Perfil(FamilyInstance f,bool tomada)
         {
             var p=ConexoesDaPrevia.PortasFisicas(f).ToArray();
@@ -131,9 +137,14 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     (ar.FimMm.EmPes()-ar.InicioMm.EmPes()).Normalize();
                 Alinhar(doc,f,s,-entradaDeAr);GirarAoRedorDaBoca(doc,f,s,Normal(Porta(f,l)),direcaoDaSaida);
                 double tamanho=(Porta(f,e).Origin-Porta(f,s).Origin).DotProduct(entradaDeAr);
+                // 2 DN (NBR 8160) e o máximo adotado da tabela 1, até o nó real do tê, ao longo do tubo desde a boca da peça.
+                double ateNo=NoDaTomada(f,e,l,-entradaDeAr);
+                double planejada=PlanejadorSanitario.AoLongoDoRamal(opcao.Rede.Trechos,ar.PecaId.GetValueOrDefault(),v.PontoMm,out double dnRamal)
+                    ?? throw new InvalidOperationException("A tomada de ventilação não está no ramal da peça.");
                 if(naCaixa)
                 {
                     double disponivel=cx.DistanceTo(real.Origin)-tamanho;
+                    string foraDaNorma=null;bool naNorma=false;
                     if(disponivel<=2*doc.Application.ShortCurveTolerance)throw new InvalidOperationException("Falta comprimento de corte entre a tomada e a junção.");
                     using(var tocaCaixa=new ElementIntersectsElementFilter(doc.GetElement(new ElementId(caixa.Id))))
                     using(var tocaJuncao=new ElementIntersectsElementFilter(jun))
@@ -150,17 +161,23 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                             ? new[]{0d,22.5,-22.5,45,-45}.Select(g => g*Math.PI/180)
                                 .Select(rad => XYZ.BasisZ*Math.Cos(rad)+lateralDaTomada*Math.Sin(rad))
                             : new[]{direcaoDaSaida};
-                        foreach(var proposta in direcoes)
+                        // As frações, em todas as direções, vêm antes do corte que põe o nó a exatamente 2 DN da boca:
+                        // o Core aceita o tê encostado na face da junção.
+                        var fracoes=new[]{.5,.4,.6,.33,.67,.25,.75,.16,.84}.Select(fracao=>disponivel*fracao).ToArray();
+                        foreach(var (cortes,proposta) in new[]{fracoes,new[]{2*dnRamal/Mm-ateNo}}.SelectMany(c=>direcoes.Select(p=>(c,p))))
                         {
                             var proj=(proposta-eixo*proposta.DotProduct(eixo)).Normalize();
                             double ang=Math.Atan2(eixo.DotProduct(radial.CrossProduct(proj)),radial.DotProduct(proj));
                             var giro=Transform.CreateRotationAtPoint(eixo,ang,origem);
                             var vAr=giro.OfVector(antes);
                             if(vAr.Z<.01*Math.Sqrt(vAr.X*vAr.X+vAr.Y*vAr.Y))continue;
-                            foreach(double fracao in new[]{.5,.4,.6,.33,.67,.25,.75,.16,.84})
+                            foreach(double corte in cortes)
                             {
-                                double corte=disponivel*fracao;
                                 if(Math.Min(corte,disponivel-corte)<=doc.Application.ShortCurveTolerance)continue;
+                                // O tubo da caixa é reto até a bolsa de entrada: o nó fica a corte + ateNo da boca.
+                                var regra=PlanejadorSanitario.ConferirTomada(caixa.Id,dnRamal,(corte+ateNo)*Mm);
+                                if(regra!=null){foraDaNorma=regra;continue;}
+                                naNorma=true;
                                 var ponto=cx+direcaoCx*corte;
                                 var mover=Transform.CreateTranslation(ponto-origem).Multiply(giro);
                                 bool intercepta=false;
@@ -180,10 +197,19 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                             }
                             if(cabe)break;
                         }
-                        if(!cabe)throw new InvalidOperationException("O corpo da tomada de ventilação sobrepõe a caixa ou a junção nas posições que comportam os tubos.");
+                        if(!cabe)throw new InvalidOperationException(foraDaNorma!=null && !naNorma ? foraDaNorma :
+                            "O corpo da tomada de ventilação sobrepõe a caixa ou a junção nas posições que comportam os tubos.");
                     }
                 }
-                else LevarBoca(doc,f,s,v.PontoMm.EmPes()-entradaDeAr*tamanho/2);
+                else
+                {
+                    LevarBoca(doc,f,s,v.PontoMm.EmPes()-entradaDeAr*tamanho/2);
+                    // O corpo fica centrado no nó planejado; numa junção a 45° o encontro dos eixos cai fora do centro.
+                    var encontro=Porta(f,e).Origin-entradaDeAr*ateNo;
+                    var regra=PlanejadorSanitario.ConferirTomada(ar.PecaId.GetValueOrDefault(),dnRamal,
+                        planejada-(encontro-v.PontoMm.EmPes()).DotProduct(entradaDeAr)*Mm);
+                    if(regra!=null)throw new InvalidOperationException(regra);
+                }
                 foreach(var p in v.Portas)
                     encontros.Add((p.IndiceSegmento,p.NoInicio,f,p==ramo?l:p.NoInicio?s:e));
                 pecas[v]=new List<int>{f.Id.IntegerValue};

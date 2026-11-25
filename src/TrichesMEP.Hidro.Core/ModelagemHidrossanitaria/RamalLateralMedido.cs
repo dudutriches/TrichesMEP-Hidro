@@ -81,7 +81,11 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 if(h<perfil.ComprimentoTronco/Math.Sqrt(2)+.6*db || espaco<1.35*db)continue;
                 double inferior=Math.Min(1.22*db,espaco-.46*db);
                 var B=A(F,z,inferior);var T=new Ponto(W.X,W.Y,B.Z+h);
-                var VC=A(C,V(lat,C),.5);var VW=A(B,V(T,B),.5);
+                // A tomada da caixa fica no meio do tubo até a face da junção, ou a 2 DN da boca (NBR 8160) quando o meio fica
+                // mais perto, desde que o corpo do tê ainda caiba antes da face. A da bacia segue no meio da perna a 45°.
+                double ateFace=Comprimento(C,lat),ateVC=Math.Max(ateFace/2,2*dc);
+                if(ateVC>ateFace-perfil.ComprimentoTomada/2)continue;
+                var VC=A(C,V(lat,C),ateVC/ateFace);var VW=A(B,V(T,B),.5);
                 var plano=new PlanoDaJuncaoLateral{Centro=J,Saida=outY,FaceLateral=lat,NormalLateral=normal,
                     IdCaixa=caixa.Id,IdBacia=bacia.Id,DesvioGraus=desvio};
                 var rede=new List<TrechoSanitario>();
@@ -95,7 +99,9 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     rede.Add(new TrechoSanitario(vent.Item1,A(vent.Item1,z,400),dc,vent.Item3,TipoTrechoSanitario.Ventilacao,vent.Item2));
                 projeto.Add((rede,sobra,desvio));
             }
-            var melhor=projeto.OrderByDescending(p=>p.Folga).ThenBy(p=>p.Desvio).FirstOrDefault();
+            // A tomada da bacia (VW) só é conferida na rede pronta: vale a de maior sobra entre as que atendem às tomadas.
+            // Se nenhuma atender, a melhor das que violam segue para o Avaliar registrar o motivo.
+            var melhor=projeto.OrderBy(p=>ConferirTomadas(p.Rede)!=null).ThenByDescending(p=>p.Folga).ThenBy(p=>p.Desvio).FirstOrDefault();
             if(melhor.Rede!=null)yield return melhor.Rede;
         }
     }

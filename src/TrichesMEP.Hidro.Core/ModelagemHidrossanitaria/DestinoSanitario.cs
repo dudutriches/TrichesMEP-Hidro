@@ -62,7 +62,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 var fixas=entradas.Where(t=>t.Tipo==grupo.Key).ToList();
                 bool orientar=rumo.HasValue && destino.Length==0;
                 var recusas=new RecusasDeChegada();
-                string motivo=null;
+                string motivo=null, recusaDaTomada=null;
                 // A/B fixa o lado da primeira rede. Cada rede vizinha é livre para chegar ao
                 // seu próprio receptor por outro lado e por outro eixo.
                 foreach(int l in bancos.Count==0 ? new[]{lado} : new[]{1,-1})
@@ -113,11 +113,13 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     foreach(var candidata in VariarSaidaDasPecas(pecas,cargas,fixas,grupo.Key,lado,rumo.Value))
                         Registrar(candidata);
                 if(banco.Count==0)
-                    throw new ArgumentException(recusas.Motivo ?? $"Rede {grupo.Key}: {motivo ?? "as tubulações interferem entre si."}");
+                    throw new ArgumentException(ComRecusaDaTomada(recusas.Motivo ?? $"Rede {grupo.Key}: {motivo ?? "as tubulações interferem entre si."}",recusaDaTomada));
                 bancos.Add(banco.OrderBy(r=>custos[r]).ToList());
 
                 void Registrar(List<TrechoSanitario> ramal)
                 {
+                    var foraDaNorma=ConferirTomadas(ramal);
+                    if(foraDaNorma!=null) { motivo=recusaDaTomada=foraDaNorma; return; }
                     if(orientar && !TentarOrientarSaida(ramal,grupo.Key,rumo.Value)) return;
                     if(destino.Length>0 ? !LigarDestino(ramal,destino[0],recusas) : InterferenciaSanitaria.TemChoque(ramal)) return;
                     if(!banco.Any(outra=>outra.Count==ramal.Count && outra.Zip(ramal,(a,b)=>
