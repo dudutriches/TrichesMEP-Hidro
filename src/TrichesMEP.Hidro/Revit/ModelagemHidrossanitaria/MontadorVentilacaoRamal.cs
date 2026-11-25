@@ -5,6 +5,7 @@ using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Mechanical;
 using Autodesk.Revit.DB.Plumbing;
 using TrichesMEP.Hidro.Core.Geometria;
+using TrichesMEP.Hidro.Core.Infra;
 using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 
 namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
@@ -236,14 +237,26 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 
         private const string LigacaoEmConexao = "Ligação em Conexão", InverterLuva = "Inverter Sentido da Luva";
 
-        // Famílias UnMEP: um tipo do joelho com "Ligação em Conexão" e "Inverter Sentido da Luva" em Sim, duplicado uma vez
-        // por projeto para não mudar os outros joelhos do mesmo tipo. Sem os dois parâmetros, fica o tubo entre tê e joelho.
+        // Famílias UnMEP: "Ligação em Conexão" e "Inverter Sentido da Luva" em Sim. Na família do escritório (CDV, 25/11) os dois
+        // são de instância e se marcam só neste joelho. Se forem de tipo, o tipo é duplicado uma vez por projeto para não mudar os
+        // outros joelhos. Sem os dois parâmetros, fica o tubo entre tê e joelho.
         private static bool TipoEmConexao(Document doc, FamilyInstance joelho)
         {
+            bool Serve(Element e) => new[] { LigacaoEmConexao, InverterLuva }.All(n =>
+                e.LookupParameter(n) is Parameter p && p.StorageType == StorageType.Integer && !p.IsReadOnly);
+            if (Serve(joelho))
+            {
+                foreach (var n in new[] { LigacaoEmConexao, InverterLuva })
+                    if (joelho.LookupParameter(n).AsInteger() != 1) joelho.LookupParameter(n).Set(1);
+                doc.Regenerate();
+                return true;
+            }
             var atual = joelho.Symbol;
-            bool Serve(FamilySymbol s) => new[] { LigacaoEmConexao, InverterLuva }.All(n =>
-                s.LookupParameter(n) is Parameter p && p.StorageType == StorageType.Integer && !p.IsReadOnly);
-            if (!Serve(atual)) return false;
+            if (!Serve(atual))
+            {
+                Log.Info($"Ventilar Ramal: {atual.FamilyName} : {atual.Name} sem \"{LigacaoEmConexao}\" e \"{InverterLuva}\" editáveis; fica o tubo entre tê e joelho.");
+                return false;
+            }
             string nome = atual.Name + " - Ligação em Conexão";
             var tipo = atual.Family.GetFamilySymbolIds().Select(id => (FamilySymbol)doc.GetElement(id))
                 .FirstOrDefault(s => s.Name == nome) ?? (FamilySymbol)atual.Duplicate(nome);
