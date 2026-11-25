@@ -137,14 +137,16 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             }
             var referencias = sanitarios == null ? new[] { 0d } : EixosDaBateria(sanitarios.ToArray());
             bool orientar=rumo.HasValue && grupos.Any(g=>alvos.All(d=>d.Rede!=g.Key));
-            IEnumerable<(int Lado,bool Antecipar,bool Compactar)> Lados()
+            IEnumerable<(int Lado,bool Antecipar,bool Compactar,bool TeAposJoelho)> Lados()
             {
-                yield return (1,false,false); yield return (-1,false,false);
+                yield return (1,false,false,false); yield return (-1,false,false,false);
+                // O tê da caixa só vai para depois do joelho quando nenhuma rota com ele no 1º trecho passou.
+                foreach(bool joelho in new[]{false,true})
                 if(alternativas.Count==0 && caixaNoPar!=null && alvos.Count==1)
                 {
-                    yield return (1,true,false); yield return (-1,true,false);
+                    yield return (1,true,false,joelho); yield return (-1,true,false,joelho);
                     if(alternativas.Count==0)
-                    { yield return (1,true,true); yield return (-1,true,true); }
+                    { yield return (1,true,true,joelho); yield return (-1,true,true,joelho); }
                 }
             }
             // Fora das tentativas: a junção antecipada não lança e o motivo do destino tem precedência no lançamento.
@@ -239,7 +241,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                         Avaliar(trechos);
                     }
                     if (sanitarios!=null)
-                        foreach(var compacta in RotasDaCaixa(sanitarios.ToArray(),cargas,lado,alvos.FirstOrDefault(d=>d.Rede==TipoTrechoSanitario.Esgoto),tentativa.Antecipar,tentativa.Compactar))
+                        foreach(var compacta in RotasDaCaixa(sanitarios.ToArray(),cargas,lado,alvos.FirstOrDefault(d=>d.Rede==TipoTrechoSanitario.Esgoto),tentativa.Antecipar,tentativa.Compactar,tentativa.TeAposJoelho))
                         {
                             var completa=new List<TrechoSanitario>(baseTrechos);
                             completa.AddRange(compacta);

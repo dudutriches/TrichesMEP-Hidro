@@ -51,7 +51,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         // Localiza a junção sobre a semirreta da boca, em vez de obrigar a caixa a dar a
         // volta até uma linha paralela ao projeto. A outra fonte fornece o tronco por gravidade.
         private static IEnumerable<List<TrechoSanitario>> RotasDaCaixa(PecaSanitaria[] grupo,Dictionary<PecaSanitaria,double> cargas,int lado,
-            DestinoSanitario destino,bool antecipar=false,bool compacto=false)
+            DestinoSanitario destino,bool antecipar=false,bool compacto=false,bool teAposJoelho=false)
         {
             if (grupo.Length!=2) yield break;
             var caixa=grupo.FirstOrDefault(p=>p.Tipo==TipoPecaSanitaria.CaixaSifonada && p.DirecaoSaida.HasValue &&
@@ -74,7 +74,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             var eixo=Rumo(rumo);
             if (destino!=null)
                 foreach (var direta in CaixaAoDestino(principal,caixa,cargas[principal],cargas[caixa],
-                    db,dc,qb,qc,lado,destino,antecipar:antecipar,compacto:compacto))
+                    db,dc,qb,qc,lado,destino,antecipar:antecipar,compacto:compacto,teAposJoelho:teAposJoelho))
                     yield return direta;
             if(antecipar) yield break;
             foreach (int desvio in new[]{0,1,-1})
@@ -163,7 +163,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         // dos eixos. Resolve primeiro essa junção em planta e aproxima a bacia por montante.
         private static IEnumerable<List<TrechoSanitario>> CaixaAoDestino(PecaSanitaria bacia, PecaSanitaria caixa,
             double cargaBacia,double cargaCaixa,int db,int dc,double qb,double qc,int lado,DestinoSanitario destino,
-            Ponto? eixoDeAproximacao=null,bool antecipar=false,bool compacto=false)
+            Ponto? eixoDeAproximacao=null,bool antecipar=false,bool compacto=false,bool teAposJoelho=false)
         {
             var dir=caixa.DirecaoSaida.Value;
             var n=eixoDeAproximacao ?? destino.DirecaoExterna;
@@ -192,7 +192,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             Ponto Centro(double s) => Avancar(destino.PontoMm,-u.X,-u.Y,s,0);
             if(antecipar)
             {
-                if(compacto)
+                // Na volta do tê depois do joelho só o Tracar muda: estas já foram avaliadas.
+                if(compacto && !teAposJoelho)
                 {
                     foreach(var rede in RamalLateralMedido(bacia,caixa,cargaBacia,cargaCaixa,db,dc,qb,qc,lado,destino)) yield return rede;
                     foreach(var rede in BaciaSobreOColetor()) yield return rede;
@@ -321,11 +322,28 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     declive=100*pretendida;
                 double primeiroCaixa=RotaRamal.Horizontal(bracoCaixa[0],bracoCaixa[1]);
                 double ateTomadaCaixa=Math.Min(3*dc,primeiroCaixa/2);
+                var tomadaC=Avancar(caixa.SaidaMm,c.X,c.Y,ateTomadaCaixa,declive);
+                var rumoDaTomada=c;
+                int trechoDaTomada=1;
+                if(teAposJoelho)
+                {
+                    // Só quando o 1º trecho não dá os 2 DN da NBR 8160. O tê fica a 2,25 DN do joelho de 45° e a pelo menos 2,75 DN
+                    // (a reserva das bolsas da caixa) da junção: com o tê de 27/86 mm, o joelho de 16 mm e a porta lateral de 99 mm,
+                    // sobra 1 cm de tubo de cada lado. A montagem não move o tê.
+                    double segundoCaixa=bracoCaixa.Count>2 ? RotaRamal.Horizontal(bracoCaixa[1],bracoCaixa[2]) : 0;
+                    ateTomadaCaixa=2.25*dc;
+                    if(Comprimento(caixa.SaidaMm,tomadaC)>=2*dc-1e-6 || segundoCaixa<ateTomadaCaixa+2.75*dc-1e-6) yield break;
+                    rumoDaTomada=new Ponto((bracoCaixa[2].X-bracoCaixa[1].X)/segundoCaixa,(bracoCaixa[2].Y-bracoCaixa[1].Y)/segundoCaixa,0);
+                    trechoDaTomada=2;
+                    tomadaC=Avancar(new Ponto(bracoCaixa[1].X,bracoCaixa[1].Y,caixa.SaidaMm.Z-primeiroCaixa*declive/100),
+                        rumoDaTomada.X,rumoDaTomada.Y,ateTomadaCaixa,declive);
+                }
                 double excesso=caixa.SaidaMm.Z-l*declive/100-cotaJuncao;
                 int trechoDeQueda=0;
+                // A queda fica no ramal já ventilado, depois do tê.
                 if(quedaNoBraco && excesso>=2*dc)
-                    trechoDeQueda=Enumerable.Range(1,bracoCaixa.Count-1).FirstOrDefault(i=>
-                        RotaRamal.Horizontal(bracoCaixa[i-1],bracoCaixa[i]) >= 4*dc+(i==1 ? ateTomadaCaixa : 0));
+                    trechoDeQueda=Enumerable.Range(trechoDaTomada,bracoCaixa.Count-trechoDaTomada).FirstOrDefault(i=>
+                        RotaRamal.Horizontal(bracoCaixa[i-1],bracoCaixa[i]) >= 4*dc+(i==trechoDaTomada ? ateTomadaCaixa : 0));
                 if(quedaNoBraco && trechoDeQueda==0) yield break;
                 var centro=bracoCaixa.Last();
                 var j=new Ponto(centro.X,centro.Y,trechoDeQueda>0 ? cotaJuncao : caixa.SaidaMm.Z-l*declive/100);
@@ -366,7 +384,6 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                             continue;
                         double ux=(planta[1].X-inicio.X)/primeiro, uy=(planta[1].Y-inicio.Y)/primeiro;
                         var tomadaB=Avancar(inicio,ux,uy,ateVent,qb);
-                        var tomadaC=Avancar(caixa.SaidaMm,c.X,c.Y,ateTomadaCaixa,declive);
                         var trechos=new List<TrechoSanitario>();
                         void Tubo(Ponto a,Ponto b,int dn,double carga,int? id) =>
                             trechos.Add(new TrechoSanitario(a,b,dn,carga,TipoTrechoSanitario.Esgoto,id));
@@ -390,11 +407,15 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                             Tubo(anterior,proximo,db,cargaBacia,!bracoReto && i==1 ? (int?)bacia.Id : null);
                             anterior=proximo;
                         }
-                        Tubo(caixa.SaidaMm,tomadaC,dc,cargaCaixa,caixa.Id);
-                        anterior=tomadaC;
+                        anterior=caixa.SaidaMm;
                         z=caixa.SaidaMm.Z;
                         for(int i=1;i<bracoCaixa.Count;i++)
                         {
+                            if(i==trechoDaTomada)
+                            {
+                                Tubo(anterior,tomadaC,dc,cargaCaixa,caixa.Id);
+                                anterior=tomadaC;
+                            }
                             // Prumada baixa e pouco tubo após a junção: reservar a queda no ramal
                             // já ventilado e preservar as direções das bocas da caixa e do coletor.
                             if(i==trechoDeQueda)
@@ -431,7 +452,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                         {
                             var rede=new List<TrechoSanitario>(trechos);
                             Ventilar(tomadaB,-vb*uy,vb*ux,cargaBacia<=17?50:75,cargaBacia,bacia.Id,rede);
-                            Ventilar(tomadaC,-vc*c.Y,vc*c.X,cargaCaixa<=12?40:cargaCaixa<=18?50:75,cargaCaixa,caixa.Id,rede);
+                            Ventilar(tomadaC,-vc*rumoDaTomada.Y,vc*rumoDaTomada.X,cargaCaixa<=12?40:cargaCaixa<=18?50:75,cargaCaixa,caixa.Id,rede);
                             yield return rede;
                         }
                     }

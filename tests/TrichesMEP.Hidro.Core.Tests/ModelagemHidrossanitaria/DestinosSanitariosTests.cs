@@ -238,6 +238,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
 
         // Nestas duas geometrias, a única junção antecipada que chegava ao coletor punha a tomada da caixa a 40 mm da boca
         // (0,4 de um 1º trecho de 100 mm), abaixo dos 2 DN = 100 mm da NBR 8160. Com o 1º trecho maior falta queda e espaço.
+        // Com o tê depois do joelho também não há rota.
         [Theory]
         [InlineData(308.281994,-234.75,300.378467,0,1,644.143543,739.843794,-13.374354,-.707071428,-.707071428,.009999500)]
         [InlineData(298.468007,66.602707,469.908057,0,1,621.036360,634.084292,-13.134416,-.707071344,-.707071344,.010011445)]
@@ -252,6 +253,80 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             // e cita a última recusa avaliada, que pode ser de outra junção.
             Assert.Contains("Também foram descartadas rotas pela distância da tomada de ventilação. Peça 1: a tomada de ventilação fica a",msg);
             Assert.Contains("No ramal DN 50, a NBR 8160 pede pelo menos 100 mm (2 DN)",msg);
+        }
+
+        // Com o 1º trecho da caixa curto (a tomada ficaria a 57 mm da boca), o tê vai para depois do joelho de 45°: a 2,25 DN dele e
+        // com pelo menos 2,75 DN até a junção, a reserva das bolsas da caixa, que assim não falta. A tomada passa dos 2 DN e a espera
+        // sai perpendicular ao trecho do tê. Banheiros do Urbitá que ficavam sem rota com a regra dos 2 DN.
+        [Theory]
+        [InlineData(49.668189247,-365.461605628,326.270589328,0,-1,-728.520186452,-228.213643114,-13.155296717,.707071428,-.707071428,.0099995)] // 14207549.14126258.14077490.2
+        [InlineData(49.301971779,-364.123451988,371.531055865,0,-1,-952.884673798,-67.595164453,-16.558444342,0,-.999950004,.0099995)] // 14207785.14123914.14076931.0
+        public void JuncaoAntecipadaComPrimeiroTrechoCurtoPoeOTeDaCaixaDepoisDoJoelho(double bx,double by,double bz,
+            double cx,double cy,double dx,double dy,double dz,double nx,double ny,double nz)
+        {
+            var caixa=new PecaSanitaria(1,TipoPecaSanitaria.CaixaSifonada,P(0,0),50){DirecaoSaida=P(cx,cy)};
+            var bacia=new PecaSanitaria(2,TipoPecaSanitaria.Bacia,P(bx,by,bz),100){DirecaoSaida=P(0,0,-1)};
+            var d=new DestinoSanitario(3,1,TipoTrechoSanitario.Esgoto,P(dx,dy,dz),P(nx,ny,nz),100);
+            double H(TrechoSanitario t) => Math.Sqrt(Math.Pow(t.FimMm.X-t.InicioMm.X,2)+Math.Pow(t.FimMm.Y-t.InicioMm.Y,2));
+            double Cos(TrechoSanitario a,TrechoSanitario b) => ((a.FimMm.X-a.InicioMm.X)*(b.FimMm.X-b.InicioMm.X)+
+                (a.FimMm.Y-a.InicioMm.Y)*(b.FimMm.Y-b.InicioMm.Y))/(H(a)*H(b));
+            var opcoes=PlanejadorSanitario.Gerar(new[]{caixa,bacia},new[]{d});
+            Assert.All(opcoes,op=>Assert.Null(PlanejadorSanitario.ConferirTomadas(op.Trechos)));
+            var laterais=opcoes.Where(o=>o.Nome.Contains("(caixa na lateral")).ToArray();
+            Assert.NotEmpty(laterais);
+            Assert.All(laterais,op=>
+            {
+                var espera=op.Trechos.First(t=>t.Tipo==TipoTrechoSanitario.Ventilacao && t.PecaId==caixa.Id);
+                Assert.True(PlanejadorSanitario.AoLongoDoRamal(op.Trechos,caixa.Id,espera.InicioMm,out double dn)>=100);
+                Assert.Equal(50,dn);
+                var ramal=op.Trechos.Where(t=>t.Tipo==TipoTrechoSanitario.Esgoto && t.PecaId==caixa.Id).ToArray();
+                var primeiro=Assert.Single(ramal,t=>t.InicioMm.Equals(caixa.SaidaMm));
+                var ateTe=Assert.Single(ramal,t=>t.FimMm.Equals(espera.InicioMm));
+                var aposTe=Assert.Single(ramal,t=>t.InicioMm.Equals(espera.InicioMm));
+                Assert.True(H(primeiro)<200);
+                Assert.Equal(primeiro.FimMm,ateTe.InicioMm);
+                Assert.InRange(Cos(primeiro,ateTe),Math.Sqrt(.5)-1e-6,Math.Sqrt(.5)+1e-6);
+                Assert.InRange(H(ateTe),112.5-1e-6,112.5+1e-6);
+                Assert.True(H(aposTe)>=137.5-1e-6);
+                Assert.InRange(Cos(ateTe,espera),-1e-6,1e-6);
+                Assert.All(ramal,t=>Assert.True(t.InicioMm.Z>t.FimMm.Z && t.DeclividadePercentual>=DeclividadeRamal.MinimoUsual(t.DnMm)-1e-6));
+                var rede=TopologiaConexoesSanitarias.Analisar(op.Trechos);
+                Assert.Empty(rede.Pendencias);
+                Assert.Single(rede.Nos,n=>n.Tipo==TipoConexaoSanitaria.Juncao && !n.Ventilacao);
+                Assert.Equal(2,rede.Nos.Count(n=>n.Ventilacao));
+            });
+        }
+
+        // O 2º trecho de 237,5 mm não dá 2,25 DN do joelho ao tê e 2,75 DN dele à junção: o tê ficaria a 125 mm do centro da
+        // junção, e o lado curto do tê (27 mm) e a porta lateral (99 mm) já somam 126. A rota continua descartada pela tomada.
+        // Urbitá 14207648.14122226.14076887.2.
+        [Fact]
+        public void JuncaoAntecipadaSemLugarParaOTeDepoisDoJoelhoContinuaDescartada()
+        {
+            var caixa=new PecaSanitaria(1,TipoPecaSanitaria.CaixaSifonada,P(0,0),50){DirecaoSaida=P(0,-1)};
+            var bacia=new PecaSanitaria(2,TipoPecaSanitaria.Bacia,P(49.159889233,-365.082635283,389.568246008),100){DirecaoSaida=P(0,0,-1)};
+            var d=new DestinoSanitario(3,1,TipoTrechoSanitario.Esgoto,P(-703.421036511,-365.076252049,-13.595349953),P(.999950004,0,.0099995),100);
+            string msg=Assert.Throws<ArgumentException>(()=>PlanejadorSanitario.Gerar(new[]{caixa,bacia},new[]{d})).Message;
+            Assert.Contains("Também foram descartadas rotas pela distância da tomada de ventilação. Peça 1: a tomada de ventilação fica a",msg);
+        }
+
+        // Com rota que já passa com o tê no 1º trecho (4 DN, tomada a 2 DN da boca), a escolha fica a mesma, embora a junção com
+        // o 1º trecho curto e o tê depois do joelho dê um ramal mais curto. Urbitá 14207785.14123914.14076930.2.
+        [Fact]
+        public void TeDaCaixaSoVaiParaDepoisDoJoelhoQuandoNenhumaRotaOTemNoPrimeiroTrecho()
+        {
+            var caixa=new PecaSanitaria(1,TipoPecaSanitaria.CaixaSifonada,P(0,0),50){DirecaoSaida=P(0,-1)};
+            var bacia=new PecaSanitaria(2,TipoPecaSanitaria.Bacia,P(49.301971779,-364.123451988,371.531055865),100){DirecaoSaida=P(0,0,-1)};
+            var d=new DestinoSanitario(3,1,TipoTrechoSanitario.Esgoto,P(-952.884673798,1653.656700652,-33.770962993),P(0,-.999950004,.0099995),100);
+            var opcoes=PlanejadorSanitario.Gerar(new[]{caixa,bacia},new[]{d});
+            Assert.Equal(new[]{"Ramal comum pelo lado B (caixa na lateral)","Ramal comum pelo lado B (caixa na lateral, bolsas aproximadas)"},
+                opcoes.Select(o=>o.Nome));
+            Assert.All(opcoes,op=>
+            {
+                var espera=op.Trechos.First(t=>t.Tipo==TipoTrechoSanitario.Ventilacao && t.PecaId==caixa.Id);
+                Assert.Equal(espera.InicioMm,Assert.Single(op.Trechos,t=>t.InicioMm.Equals(caixa.SaidaMm)).FimMm);
+                Assert.InRange(PlanejadorSanitario.AoLongoDoRamal(op.Trechos,caixa.Id,espera.InicioMm,out _).Value,100,100.1);
+            });
         }
 
         // Caixa de costas para o coletor: o caminho de curvas de 45° até a junção começava com 2 ou 3 DN e punha a tomada a
