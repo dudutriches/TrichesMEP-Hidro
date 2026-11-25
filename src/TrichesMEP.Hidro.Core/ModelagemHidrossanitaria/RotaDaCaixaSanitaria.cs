@@ -327,16 +327,26 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 int trechoDaTomada=1;
                 if(teAposJoelho)
                 {
-                    // Só quando o 1º trecho não dá os 2 DN da NBR 8160. O tê fica a 2,25 DN do joelho de 45° e a pelo menos 2,75 DN
-                    // (a reserva das bolsas da caixa) da junção: com o tê de 27/86 mm, o joelho de 16 mm e a porta lateral de 99 mm,
-                    // sobra 1 cm de tubo de cada lado. A montagem não move o tê.
+                    // Só quando o tê centrado no 1º trecho não dá os 2 DN da NBR 8160. Com o tê de 27/86 mm, o joelho de 45° de 16 mm e a
+                    // porta lateral de 99 mm, fica 1 cm de tubo entre as peças. Com 3,1 DN até o joelho, o tê fica no 1º trecho a 2 DN da
+                    // boca: o lado longo para a caixa deixa 14 mm, e 2 DN, o lado curto e o joelho somam 143 mm (12 mm de tubo). Senão, fica
+                    // a 2,25 DN do joelho e a pelo menos 2,75 DN (a reserva das bolsas da caixa) da junção. A montagem não move o tê.
                     double segundoCaixa=bracoCaixa.Count>2 ? RotaRamal.Horizontal(bracoCaixa[1],bracoCaixa[2]) : 0;
-                    ateTomadaCaixa=2.25*dc;
-                    if(Comprimento(caixa.SaidaMm,tomadaC)>=2*dc-1e-6 || segundoCaixa<ateTomadaCaixa+2.75*dc-1e-6) yield break;
-                    rumoDaTomada=new Ponto((bracoCaixa[2].X-bracoCaixa[1].X)/segundoCaixa,(bracoCaixa[2].Y-bracoCaixa[1].Y)/segundoCaixa,0);
-                    trechoDaTomada=2;
-                    tomadaC=Avancar(new Ponto(bracoCaixa[1].X,bracoCaixa[1].Y,caixa.SaidaMm.Z-primeiroCaixa*declive/100),
-                        rumoDaTomada.X,rumoDaTomada.Y,ateTomadaCaixa,declive);
+                    if(Comprimento(caixa.SaidaMm,tomadaC)>=2*dc-1e-6) yield break;
+                    if(bracoCaixa.Count>2 && primeiroCaixa>=3.1*dc-1e-6)
+                    {
+                        ateTomadaCaixa=2*dc;
+                        tomadaC=Avancar(caixa.SaidaMm,c.X,c.Y,ateTomadaCaixa,declive);
+                    }
+                    else
+                    {
+                        ateTomadaCaixa=2.25*dc;
+                        if(segundoCaixa<ateTomadaCaixa+2.75*dc-1e-6) yield break;
+                        rumoDaTomada=new Ponto((bracoCaixa[2].X-bracoCaixa[1].X)/segundoCaixa,(bracoCaixa[2].Y-bracoCaixa[1].Y)/segundoCaixa,0);
+                        trechoDaTomada=2;
+                        tomadaC=Avancar(new Ponto(bracoCaixa[1].X,bracoCaixa[1].Y,caixa.SaidaMm.Z-primeiroCaixa*declive/100),
+                            rumoDaTomada.X,rumoDaTomada.Y,ateTomadaCaixa,declive);
+                    }
                 }
                 double excesso=caixa.SaidaMm.Z-l*declive/100-cotaJuncao;
                 int trechoDeQueda=0;
