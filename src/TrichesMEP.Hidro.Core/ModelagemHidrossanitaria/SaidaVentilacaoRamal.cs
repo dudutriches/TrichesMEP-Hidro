@@ -31,6 +31,17 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             return null;
         }
 
+        /// <summary>Família de junção Y que não é um tê. O Revit pode forçar uma junção paramétrica a 90°, e aí a geometria
+        /// não a distingue de um tê: só o nome distingue. "Te_Juncao" é tê.</summary>
+        public static bool EhJuncaoY(string familia)
+        {
+            string nome = (familia ?? "").ToLowerInvariant();
+            bool juncao = nome.Contains("jun") || nome.Contains("wye");
+            bool te = nome.Contains("tê") || nome.Contains("tee") ||
+                System.Text.RegularExpressions.Regex.IsMatch(nome, @"(^|[_\s-])te([_\s-]|$)");
+            return juncao && !te;
+        }
+
         public static SaidaVentilacaoRamal Tracar(Ponto eixoRamal, Ponto teMm, int lado, double inclinadoMm)
         {
             if (lado != 1 && lado != -1) throw new ArgumentException("O lado da saída deve ser 1 ou -1.", nameof(lado));

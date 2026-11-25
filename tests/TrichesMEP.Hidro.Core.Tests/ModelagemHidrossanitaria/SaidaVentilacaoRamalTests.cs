@@ -90,5 +90,21 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         {
             Assert.Equal(esperado, SaidaVentilacaoRamal.DnVentilacao(dnRamal));
         }
+
+        // Ensaio de 25/11: a família de junção do UnMEP, forçada a 90° pelo Revit, passa por tê na geometria.
+        [Theory]
+        [InlineData("UnMEP_CON_ESGPLUV_SN_Juncao", true)]
+        [InlineData("UnMEP_CON_ESGPLUV_SN_Juncao Invertida", true)]
+        [InlineData("Junção 45 PVC", true)]
+        [InlineData("Wye - PVC - DWV", true)]
+        [InlineData("UnMEP_CON_ESGPLUV_SN_Te_Juncao", false)]
+        [InlineData("UnMEP_CON_ESGPLUV_SN_Te", false)]
+        [InlineData("Tê 90 PVC Esgoto", false)]
+        [InlineData("Tee - Generic", false)]
+        [InlineData("TE ESGOTO", false)]
+        public void JuncaoYPeloNomeDaFamilia(string familia, bool esperado)
+        {
+            Assert.Equal(esperado, SaidaVentilacaoRamal.EhJuncaoY(familia));
+        }
     }
 }

@@ -138,7 +138,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 
         // Tenta o tê que o Revit escolhe. Se vier outra peça (uma junção Y), promove cada regra seguinte da lista, uma por vez,
         // e devolve a ordem original antes de seguir: as preferências do tipo terminam como estavam. Só passa um tê de 3 bocas
-        // com a lateral a 90° (TentarTe), por isso não se filtra a regra pelo nome da família.
+        // com a lateral a 90° cuja família não seja uma junção Y forçada a 90° (TentarTe).
         private static FamilyInstance TeDasPreferencias(Document doc, Pipe ramal, Pipe outro, VentilacaoMontada v, XYZ boca,
             out Connector lateral)
         {
@@ -183,7 +183,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             FamilyInstance te;
             try { te = doc.Create.NewTeeFitting(ConexoesDaPrevia.Ponta(ramal, c), ConexoesDaPrevia.Ponta(outro, c), ConexoesDaPrevia.Ponta(sonda, c)); }
             catch (Autodesk.Revit.Exceptions.ApplicationException) { return null; }
-            if (te == null || !(te.MEPModel is MechanicalFitting f) || f.PartType != PartType.Tee) return null;
+            if (te == null || !(te.MEPModel is MechanicalFitting f) || f.PartType != PartType.Tee ||
+                SaidaVentilacaoRamal.EhJuncaoY(te.Symbol.FamilyName)) return null;
             doc.Regenerate();
             var perfil = MontagemLateralMedida.Perfil(te, true);
             var ligada = perfil?.Lateral;
