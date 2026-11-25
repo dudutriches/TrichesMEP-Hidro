@@ -33,6 +33,7 @@ internal static class Bancada
     const double Mm = 304.8;
     const RoutingPreferenceRuleGroupType Juncoes = RoutingPreferenceRuleGroupType.Junctions;
     static MethodInfo _montar, _trocar;
+    static ElementId _vent;
 
     internal static object Executar(UIApplication app, string root, Assembly[] builds)
     {
@@ -54,6 +55,7 @@ internal static class Bancada
         {
             int total0 = Total(doc);
             r["sistemasVent"] = Sistemas(doc, MEPSystemClassification.Vent).Select(s => s.Name).ToArray();
+            _vent = Sistemas(doc, MEPSystemClassification.Vent).First().Id;
             var sanit = Sistemas(doc, MEPSystemClassification.Sanitary).First();
             var tipo = TipoDeEsgoto(doc);
             r["sistemaSanitario"] = sanit.Name; r["tipo"] = tipo.Name; r["juncoes"] = Regras(doc, tipo, Juncoes);
@@ -108,14 +110,13 @@ internal static class Bancada
                     while (m.GetNumberOfRules(Juncoes) > 0) m.RemoveRule(Juncoes, 0); });
                 var t8 = tubo(100, P(0, 18000), P(2000, 18000) - queda, tipoSem);
                 Caso(casos, doc, "tipo-sem-te", () => Montar(doc, t8, Meio(t8), planta), tipoSem);
-                // 9. Dois sistemas Vent.
-                var ventilacao = Sistemas(doc, MEPSystemClassification.Vent).FirstOrDefault();
-                if (ventilacao != null)
-                {
-                    Tx(doc, () => { ventilacao.Duplicate(ventilacao.Name + " QA-2"); });
-                    var t9 = tubo(100, P(0, 21000), P(2000, 21000) - queda, tipo);
-                    Caso(casos, doc, "dois-sistemas-vent", () => Montar(doc, t9, Meio(t9), planta), tipo);
-                }
+                // 9. Dois sistemas Vent: a ventilação sai no sistema escolhido (o segundo).
+                var ventilacao = Sistemas(doc, MEPSystemClassification.Vent).First();
+                ElementId segundo = null;
+                Tx(doc, () => { segundo = ventilacao.Duplicate(ventilacao.Name + " QA-2").Id; });
+                _vent = segundo;
+                var t9 = tubo(100, P(0, 21000), P(2000, 21000) - queda, tipo);
+                Caso(casos, doc, "dois-sistemas-vent-escolhido-QA-2", () => Montar(doc, t9, Meio(t9), planta), tipo);
                 g.RollBack();
             }
             r["totalAntes"] = total0; r["totalDepois"] = Total(doc);
@@ -126,7 +127,7 @@ internal static class Bancada
         return r;
     }
 
-    static object Montar(Document doc, Pipe t, XYZ ponto, View vista) { return Invocar(_montar, new object[] { doc, t, ponto, vista }); }
+    static object Montar(Document doc, Pipe t, XYZ ponto, View vista) { return Invocar(_montar, new object[] { doc, t, ponto, vista, _vent }); }
     static object Trocar(Document doc, object v) { return Invocar(_trocar, new object[] { doc, v }); }
     static object Invocar(MethodInfo m, object[] a)
     {
@@ -158,7 +159,9 @@ internal static class Bancada
     {
         Func<string, Element> el = n => doc.GetElement((ElementId)v.GetType().GetField(n, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(v));
         var te = (FamilyInstance)el("Te"); var joelho = (FamilyInstance)el("Joelho");
-        var inclinado = (Pipe)el("Inclinado"); var final = (Pipe)el("Final");
+        var inclinado = el("Inclinado") as Pipe; var final = (Pipe)el("Final");
+        c["joelhoNoTe"] = Portas(joelho).Any(x => x.IsConnected && x.AllRefs.Cast<Connector>().Any(o => o.Owner.Id == te.Id));
+        c["tipoJoelho"] = joelho.Symbol.Name;
         c["lado"] = v.GetType().GetField("Lado", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(v);
         c["te"] = te.Symbol.FamilyName + " : " + te.Symbol.Name + " (" + ((MechanicalFitting)te.MEPModel).PartType + ")";
         c["joelho"] = joelho.Symbol.FamilyName + " : " + joelho.Symbol.Name;
@@ -168,12 +171,17 @@ internal static class Bancada
         double h = Math.Sqrt((b.X - a.X) * (b.X - a.X) + (b.Y - a.Y) * (b.Y - a.Y));
         c["aclivePct"] = Math.Round((b.Z - a.Z) / h * 100, 3);
         c["tuboFinalMm"] = Math.Round(lf.Length * Mm, 1);
-        var li = ((LocationCurve)inclinado.Location).Curve; var di = (li.GetEndPoint(1) - li.GetEndPoint(0)).Normalize();
-        c["tuboInclinadoMm"] = Math.Round(li.Length * Mm, 1);
-        c["bocaGrausAcimaHorizontal"] = Math.Round(Math.Asin(di.Z) * 180 / Math.PI, 3);
+        if (inclinado != null)
+        {
+            var li = ((LocationCurve)inclinado.Location).Curve; var di = (li.GetEndPoint(1) - li.GetEndPoint(0)).Normalize();
+            c["tuboInclinadoMm"] = Math.Round(li.Length * Mm, 1);
+            c["bocaGrausAcimaHorizontal"] = Math.Round(Math.Asin(di.Z) * 180 / Math.PI, 3);
+        }
         c["dnVentilacao"] = Math.Round(final.Diameter * Mm, 1);
         c["sistemaVentilacao"] = doc.GetElement(final.get_Parameter(BuiltInParameter.RBS_PIPING_SYSTEM_TYPE_PARAM).AsElementId()).Name;
-        c["ligacoes"] = new[] { inclinado, final }.Sum(p => Portas(p).Count(x => x.IsConnected));
+        c["ligacoes"] = new[] { inclinado, final }.Where(p => p != null).Sum(p => Portas(p).Count(x => x.IsConnected));
+        c["outrosJoelhosDoTipoOriginal"] = new FilteredElementCollector(doc).OfClass(typeof(FamilyInstance)).Cast<FamilyInstance>()
+            .Count(f => f.Symbol.Family.Id == joelho.Symbol.Family.Id && f.Symbol.Id != joelho.Symbol.Id);
     }
 
     static void PromoverY(Document doc, PipeType tipo)

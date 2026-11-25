@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Autodesk.Revit.Attributes;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Plumbing;
@@ -32,6 +33,18 @@ namespace TrichesMEP.Hidro.Comandos
                     Dialogos.Aviso("Use o Ventilar Ramal em planta ou em vista 3D ortográfica.");
                     return Result.Cancelled;
                 }
+                // Com mais de um sistema de ventilação no projeto, o usuário escolhe um, que vale até o Esc.
+                var sistemas = MontadorVentilacaoRamal.SistemasDeVentilacao(ui.Document);
+                if (sistemas.Length == 0)
+                {
+                    Dialogos.Aviso("O projeto não tem sistema de ventilação (classificação Vent).");
+                    return Result.Cancelled;
+                }
+                int escolhido = sistemas.Length == 1 ? 0 : JanelaUsoPeca.EscolherOpcao(aplicacao.MainWindowHandle,
+                    "A escolha vale até sair do comando.", "Qual sistema de ventilação usar?",
+                    sistemas.Select(s => s.Name).ToArray(), "Ventilar Ramal");
+                if (escolhido < 0) return Result.Cancelled;
+                var sistemaVent = sistemas[escolhido].Id;
                 VentilacaoMontada atual = null;
                 using (var teclas = new EnterNaSelecao(aplicacao.MainWindowHandle, SessaoTracadoRamal.AreaDaVista(ui, vista.Id)))
                     while (true)
@@ -52,7 +65,7 @@ namespace TrichesMEP.Hidro.Comandos
                             return Result.Succeeded;
                         }
                         var tubo = (Pipe)ui.Document.GetElement(escolha);
-                        atual = Tentar(() => MontadorVentilacaoRamal.Montar(ui.Document, tubo, escolha.GlobalPoint, vista)) ?? atual;
+                        atual = Tentar(() => MontadorVentilacaoRamal.Montar(ui.Document, tubo, escolha.GlobalPoint, vista, sistemaVent)) ?? atual;
                     }
             }
             catch (Autodesk.Revit.Exceptions.OperationCanceledException) { return Result.Succeeded; }

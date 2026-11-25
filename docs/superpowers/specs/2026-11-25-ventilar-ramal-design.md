@@ -40,11 +40,13 @@ Em corte transversal ao ramal:
 
 - **Ajuste de 25/11:** o pedido original era "tê rotacionado + joelho 45º". Por isso o joelho fica em 45° e o 1% sai do giro do tê.
 
+- **Ajuste de 25/11, depois do primeiro uso:** o joelho encaixa **direto na boca do tê**, sem tubo entre eles, com "Ligação em Conexão" e "Inverter Sentido da Luva" em Sim. Era o que o usuário fazia à mão, com o Ascent. *Escolha minha:* esses parâmetros são de tipo, então a ferramenta duplica uma vez por projeto o tipo do joelho como `<tipo> - Ligação em Conexão` e não mexe nos outros joelhos. Família sem os dois parâmetros mantém o tubo curto entre o tê e o joelho.
+
 ## Uso (decidido com o usuário)
 
 1. Botão "Ventilar Ramal" no painel Modelagem, numa **planta ou numa vista 3D ortográfica** (pedido do usuário em 25/11). Em vista 3D em perspectiva, corte ou elevação, o plugin recusa com o motivo.
 2. Clique num tubo de esgoto: a ventilação já entra no modelo.
-3. **Enter** vira a saída para o outro lado (espelho em relação ao plano vertical do eixo do ramal). Um novo Enter volta.
+3. **Enter ou Espaço** (Espaço pedido em 25/11, como no One Click) vira a saída para o outro lado (espelho em relação ao plano vertical do eixo do ramal). Um novo Enter volta.
 4. **Clique em outro tubo** confirma a ventilação atual e monta a próxima.
 5. **Esc** confirma a última e encerra.
 6. Clique recusado (tubo inválido, ou o tê não cabe ali) mostra o motivo e a sessão continua esperando outro clique.
@@ -53,7 +55,7 @@ Em corte transversal ao ramal:
 
 - **Como os cliques são lidos:** pelo `PickObject` do próprio Revit, num laço do comando, igual à indicação de saída do One Click (`IndicacaoSaida`), que já funciona em planta e em 3D ortográfica. O tubo fica destacado ao passar o mouse, e o Tab alterna entre elementos sobrepostos. Um gancho de teclado, no molde de `IndicacaoSaida.CliqueNaVista`, transforma o Enter num Esc marcado. Esse Esc encerra o `PickObject`, o comando troca o lado e volta a esperar o clique. Um Esc de verdade encerra. A sessão do Traçar Ramal (`ExternalEvent` e `Idling`) fica fora: ela só sabe converter pixel em ponto de planta.
 - **Ponto do tê:** o ponto do clique projetado no eixo do tubo. Em 3D, a partir de `Reference.GlobalPoint`. Em planta, onde o Z desse ponto não vale, a projeção é feita em planta sobre o eixo (`ProjecaoCursorRamal.PontoNoEixoEmPlanta`, como em `IndicacaoSaida`).
-- **Tipo e sistema dos tubos novos:** o mesmo tipo de tubo do ramal clicado (assim valem as mesmas preferências de roteamento). O sistema é o de ventilação (classificação Vent) do projeto, com a mesma regra do One Click em `TiposDeTuboDaPrevia`: precisa ser único e inequívoco, senão o plugin recusa com o motivo.
+- **Tipo e sistema dos tubos novos:** o mesmo tipo de tubo do ramal clicado (assim valem as mesmas preferências de roteamento). O sistema é um de ventilação (classificação Vent) do projeto. *Ajuste de 25/11, decidido pelo usuário depois do primeiro uso, num projeto com três sistemas Vent:* quando há mais de um, o comando abre uma lista ao iniciar e o escolhido vale até o Esc. Quando não há nenhum, o comando avisa e não abre.
 - **Medidas:** os 15 cm são do centro do joelho até a ponta livre. O trecho a 45° tem o menor comprimento que deixe tubo visível entre o tê e o joelho, a definir no ensaio com as famílias do escritório.
 - **Tubos aceitos:** classificação Sanitary, não fixados, fora de grupo, com eixo a menos de 45° da horizontal (a mesma condição de `SaidasDaAlca`). Recusa também quando o tê não cabe: perto demais da ponta do tubo ou de outra conexão.
 - **Desfazer:** cada montagem e cada troca de lado é uma transação própria. O Ctrl+Z desfaz um passo por vez, depois de sair da sessão. Durante a seleção o Revit não oferece o Desfazer.

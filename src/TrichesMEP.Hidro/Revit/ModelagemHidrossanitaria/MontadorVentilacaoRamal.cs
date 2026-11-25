@@ -31,7 +31,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private const double Mm = 304.8;
         private const RoutingPreferenceRuleGroupType Juncoes = RoutingPreferenceRuleGroupType.Junctions;
 
-        internal static VentilacaoMontada Montar(Document doc, Pipe ramal, XYZ pontoClicado, View vista) =>
+        internal static VentilacaoMontada Montar(Document doc, Pipe ramal, XYZ pontoClicado, View vista, ElementId sistemaVent) =>
             Executar(doc, "Ventilar ramal", () =>
             {
                 var linha = (ramal.Location as LocationCurve)?.Curve as Line ?? throw new RecusaVentilacao("O tubo escolhido não é reto.");
@@ -49,7 +49,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 double dnRamal = ramal.Diameter * Mm;
                 double dnVent = SaidaVentilacaoRamal.DnVentilacao(dnRamal) ??
                     throw new RecusaVentilacao($"Ramal DN {dnRamal:0}: a ventilação automática atende DN 40, 50, 75 e 100.");
-                var sistemaVent = SistemaDeVentilacao(doc);
+                if (!(doc.GetElement(sistemaVent) is PipingSystemType vent) || !EhDeVentilacao(vent))
+                    throw new RecusaVentilacao("O sistema de ventilação escolhido não existe mais no projeto.");
                 XYZ centro = vista is View3D ? linha.Project(pontoClicado).XYZPoint
                     : ProjecaoCursorRamal.PontoNoEixoEmPlanta(pontoClicado.EmMm(), 0, a.EmMm(), b.EmMm()).EmPes();
                 // shortcut: folga fixa de DN ramal + DN ventilação; trocar pela medida das bolsas se o ensaio recusar cliques bons.
@@ -77,7 +78,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             {
                 var te = doc.GetElement(atual.Te) as FamilyInstance ??
                     throw new RecusaVentilacao("O tê da última ventilação não existe mais.");
-                doc.Delete(new List<ElementId> { atual.Inclinado, atual.Joelho, atual.Final });
+                doc.Delete(new[] { atual.Inclinado, atual.Joelho, atual.Final }.Where(id => id != ElementId.InvalidElementId).ToList());
                 doc.Regenerate();
                 int lado = -atual.Lado;
                 var alvo = Direcao(SaidaVentilacaoRamal.Tracar(atual.EixoRamal.SemUnidade(), atual.CentroTe.EmMm(), lado, 1).Boca);
@@ -127,14 +128,13 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             }
         }
 
-        private static ElementId SistemaDeVentilacao(Document doc)
-        {
-            var vent = new FilteredElementCollector(doc).OfClass(typeof(PipingSystemType)).Cast<PipingSystemType>()
-                .Where(s => s.SystemClassification == MEPSystemClassification.Vent).ToArray();
-            if (vent.Length == 1) return vent[0].Id;
-            throw new RecusaVentilacao(vent.Length == 0 ? "O projeto não tem sistema de ventilação (classificação Vent)."
-                : "O projeto tem mais de um sistema de ventilação: " + string.Join(", ", vent.Select(s => s.Name)) + ".");
-        }
+        // Classe Vent, ou "ventilação" no nome com qualquer classe: o escritório usa "UnMEP Slope - Ventilação".
+        internal static PipingSystemType[] SistemasDeVentilacao(Document doc) =>
+            new FilteredElementCollector(doc).OfClass(typeof(PipingSystemType)).Cast<PipingSystemType>()
+                .Where(EhDeVentilacao).OrderBy(s => s.Name).ToArray();
+
+        private static bool EhDeVentilacao(PipingSystemType s) => s.SystemClassification == MEPSystemClassification.Vent ||
+            ColetorPecasSanitarias.TextoComparavel(s.Name).Split(' ', '-', '_', '.').Any(p => p == "ventilacao" || p == "ventilation");
 
         // Tenta o tê que o Revit escolhe. Se vier outra peça (uma junção Y), promove cada regra seguinte da lista, uma por vez,
         // e devolve a ordem original antes de seguir: as preferências do tipo terminam como estavam. Só passa um tê de 3 bocas
@@ -216,6 +216,42 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 throw new RecusaVentilacao("A curva das preferências de roteamento não montou um joelho.");
             ConexoesDaPrevia.ConferirAnguloDoJoelho(joelho, SaidaVentilacaoRamal.AnguloJoelhoGraus, 0.5);
             v.Inclinado = inclinado.Id; v.Joelho = joelho.Id; v.Final = final.Id; v.Lado = lado;
+            if (!TipoEmConexao(doc, joelho)) return;
+            // Joelho encaixado direto na boca do tê, como o usuário fez à mão: sai o tubo inclinado e o joelho, com o tubo
+            // final, desliza ao longo da boca até a ponta encostar. Direção, aclive e comprimento do tubo final não mudam.
+            doc.Delete(inclinado.Id);
+            doc.Regenerate();
+            var livre = ConexoesDaPrevia.PortasFisicas(joelho).Single(p => !p.IsConnected);
+            ElementTransformUtils.MoveElements(doc, new List<ElementId> { joelho.Id, final.Id }, lateral.Origin - livre.Origin);
+            doc.Regenerate();
+            livre = ConexoesDaPrevia.PortasFisicas(joelho).Single(p => !p.IsConnected);
+            if (livre.Origin.DistanceTo(lateral.Origin) * Mm > .5)
+                throw new RecusaVentilacao("O joelho não chegou à boca do tê.");
+            livre.ConnectTo(lateral);
+            doc.Regenerate();
+            if (!lateral.IsConnectedTo(livre)) throw new RecusaVentilacao("O Revit não ligou o joelho direto no tê.");
+            ConexoesDaPrevia.ConferirAnguloDoJoelho(joelho, SaidaVentilacaoRamal.AnguloJoelhoGraus, 0.5);
+            v.Inclinado = ElementId.InvalidElementId;
+        }
+
+        private const string LigacaoEmConexao = "Ligação em Conexão", InverterLuva = "Inverter Sentido da Luva";
+
+        // Famílias UnMEP: um tipo do joelho com "Ligação em Conexão" e "Inverter Sentido da Luva" em Sim, duplicado uma vez
+        // por projeto para não mudar os outros joelhos do mesmo tipo. Sem os dois parâmetros, fica o tubo entre tê e joelho.
+        private static bool TipoEmConexao(Document doc, FamilyInstance joelho)
+        {
+            var atual = joelho.Symbol;
+            bool Serve(FamilySymbol s) => new[] { LigacaoEmConexao, InverterLuva }.All(n =>
+                s.LookupParameter(n) is Parameter p && p.StorageType == StorageType.Integer && !p.IsReadOnly);
+            if (!Serve(atual)) return false;
+            string nome = atual.Name + " - Ligação em Conexão";
+            var tipo = atual.Family.GetFamilySymbolIds().Select(id => (FamilySymbol)doc.GetElement(id))
+                .FirstOrDefault(s => s.Name == nome) ?? (FamilySymbol)atual.Duplicate(nome);
+            foreach (var n in new[] { LigacaoEmConexao, InverterLuva })
+                if (tipo.LookupParameter(n).AsInteger() != 1) tipo.LookupParameter(n).Set(1);
+            if (joelho.GetTypeId() != tipo.Id) joelho.ChangeTypeId(tipo.Id);
+            doc.Regenerate();
+            return true;
         }
 
         private static Pipe Tubo(Document doc, VentilacaoMontada v, XYZ inicio, XYZ fim)
