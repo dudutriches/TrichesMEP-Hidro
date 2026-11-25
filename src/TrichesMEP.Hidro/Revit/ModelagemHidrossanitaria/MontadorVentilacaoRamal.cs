@@ -31,7 +31,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private const double Mm = 304.8;
         private const RoutingPreferenceRuleGroupType Juncoes = RoutingPreferenceRuleGroupType.Junctions;
 
-        internal static VentilacaoMontada Montar(Document doc, Pipe ramal, XYZ pontoClicado, View vista) =>
+        internal static VentilacaoMontada Montar(Document doc, Pipe ramal, XYZ pontoClicado, View vista, ElementId sistemaVent) =>
             Executar(doc, "Ventilar ramal", () =>
             {
                 var linha = (ramal.Location as LocationCurve)?.Curve as Line ?? throw new RecusaVentilacao("O tubo escolhido não é reto.");
@@ -49,7 +49,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 double dnRamal = ramal.Diameter * Mm;
                 double dnVent = SaidaVentilacaoRamal.DnVentilacao(dnRamal) ??
                     throw new RecusaVentilacao($"Ramal DN {dnRamal:0}: a ventilação automática atende DN 40, 50, 75 e 100.");
-                var sistemaVent = SistemaDeVentilacao(doc);
+                if (!(doc.GetElement(sistemaVent) is PipingSystemType vent) || vent.SystemClassification != MEPSystemClassification.Vent)
+                    throw new RecusaVentilacao("O sistema de ventilação escolhido não existe mais no projeto.");
                 XYZ centro = vista is View3D ? linha.Project(pontoClicado).XYZPoint
                     : ProjecaoCursorRamal.PontoNoEixoEmPlanta(pontoClicado.EmMm(), 0, a.EmMm(), b.EmMm()).EmPes();
                 // shortcut: folga fixa de DN ramal + DN ventilação; trocar pela medida das bolsas se o ensaio recusar cliques bons.
@@ -127,14 +128,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             }
         }
 
-        private static ElementId SistemaDeVentilacao(Document doc)
-        {
-            var vent = new FilteredElementCollector(doc).OfClass(typeof(PipingSystemType)).Cast<PipingSystemType>()
-                .Where(s => s.SystemClassification == MEPSystemClassification.Vent).ToArray();
-            if (vent.Length == 1) return vent[0].Id;
-            throw new RecusaVentilacao(vent.Length == 0 ? "O projeto não tem sistema de ventilação (classificação Vent)."
-                : "O projeto tem mais de um sistema de ventilação: " + string.Join(", ", vent.Select(s => s.Name)) + ".");
-        }
+        internal static PipingSystemType[] SistemasDeVentilacao(Document doc) =>
+            new FilteredElementCollector(doc).OfClass(typeof(PipingSystemType)).Cast<PipingSystemType>()
+                .Where(s => s.SystemClassification == MEPSystemClassification.Vent).OrderBy(s => s.Name).ToArray();
 
         // Tenta o tê que o Revit escolhe. Se vier outra peça (uma junção Y), promove cada regra seguinte da lista, uma por vez,
         // e devolve a ordem original antes de seguir: as preferências do tipo terminam como estavam. Só passa um tê de 3 bocas

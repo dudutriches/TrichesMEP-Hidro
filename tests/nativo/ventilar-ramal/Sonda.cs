@@ -33,6 +33,7 @@ internal static class Bancada
     const double Mm = 304.8;
     const RoutingPreferenceRuleGroupType Juncoes = RoutingPreferenceRuleGroupType.Junctions;
     static MethodInfo _montar, _trocar;
+    static ElementId _vent;
 
     internal static object Executar(UIApplication app, string root, Assembly[] builds)
     {
@@ -54,6 +55,7 @@ internal static class Bancada
         {
             int total0 = Total(doc);
             r["sistemasVent"] = Sistemas(doc, MEPSystemClassification.Vent).Select(s => s.Name).ToArray();
+            _vent = Sistemas(doc, MEPSystemClassification.Vent).First().Id;
             var sanit = Sistemas(doc, MEPSystemClassification.Sanitary).First();
             var tipo = TipoDeEsgoto(doc);
             r["sistemaSanitario"] = sanit.Name; r["tipo"] = tipo.Name; r["juncoes"] = Regras(doc, tipo, Juncoes);
@@ -108,14 +110,13 @@ internal static class Bancada
                     while (m.GetNumberOfRules(Juncoes) > 0) m.RemoveRule(Juncoes, 0); });
                 var t8 = tubo(100, P(0, 18000), P(2000, 18000) - queda, tipoSem);
                 Caso(casos, doc, "tipo-sem-te", () => Montar(doc, t8, Meio(t8), planta), tipoSem);
-                // 9. Dois sistemas Vent.
-                var ventilacao = Sistemas(doc, MEPSystemClassification.Vent).FirstOrDefault();
-                if (ventilacao != null)
-                {
-                    Tx(doc, () => { ventilacao.Duplicate(ventilacao.Name + " QA-2"); });
-                    var t9 = tubo(100, P(0, 21000), P(2000, 21000) - queda, tipo);
-                    Caso(casos, doc, "dois-sistemas-vent", () => Montar(doc, t9, Meio(t9), planta), tipo);
-                }
+                // 9. Dois sistemas Vent: a ventilação sai no sistema escolhido (o segundo).
+                var ventilacao = Sistemas(doc, MEPSystemClassification.Vent).First();
+                ElementId segundo = null;
+                Tx(doc, () => { segundo = ventilacao.Duplicate(ventilacao.Name + " QA-2").Id; });
+                _vent = segundo;
+                var t9 = tubo(100, P(0, 21000), P(2000, 21000) - queda, tipo);
+                Caso(casos, doc, "dois-sistemas-vent-escolhido-QA-2", () => Montar(doc, t9, Meio(t9), planta), tipo);
                 g.RollBack();
             }
             r["totalAntes"] = total0; r["totalDepois"] = Total(doc);
@@ -126,7 +127,7 @@ internal static class Bancada
         return r;
     }
 
-    static object Montar(Document doc, Pipe t, XYZ ponto, View vista) { return Invocar(_montar, new object[] { doc, t, ponto, vista }); }
+    static object Montar(Document doc, Pipe t, XYZ ponto, View vista) { return Invocar(_montar, new object[] { doc, t, ponto, vista, _vent }); }
     static object Trocar(Document doc, object v) { return Invocar(_trocar, new object[] { doc, v }); }
     static object Invocar(MethodInfo m, object[] a)
     {

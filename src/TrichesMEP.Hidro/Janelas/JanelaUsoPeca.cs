@@ -69,12 +69,12 @@ namespace TrichesMEP.Hidro.Janelas
             return janela.ShowDialog() == true ? (PerfilTuboDaPrevia)lista.SelectedItem : null;
         }
 
-        private static int EscolherOpcao(IntPtr dono, string nome, string pergunta, string[] opcoes)
+        internal static int EscolherOpcao(IntPtr dono, string nome, string pergunta, string[] opcoes, string titulo = "One Click Modelling")
         {
             var painel = new StackPanel { Margin = new Thickness(16) };
             var janela = new Window
             {
-                Title = "One Click Modelling", Width = 490, SizeToContent = SizeToContent.Height, Content = painel,
+                Title = titulo, Width = 490, SizeToContent = SizeToContent.Height, Content = painel,
                 FontFamily = FonteDasJanelas.Familia,
                 ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false
             };
