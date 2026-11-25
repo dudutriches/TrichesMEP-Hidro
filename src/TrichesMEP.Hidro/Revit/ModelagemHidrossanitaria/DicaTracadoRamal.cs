@@ -16,12 +16,13 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
     {
         private static readonly Dictionary<TomTracadoRamal, Brush> Bordas = new Dictionary<TomTracadoRamal, Brush>
         {
-            { TomTracadoRamal.RotaPronta, new SolidColorBrush(Color.FromRgb(46, 160, 90)) },
+            { TomTracadoRamal.RotaPronta, new SolidColorBrush(Color.FromRgb(59, 130, 246)) },
             { TomTracadoRamal.RotaComAviso, new SolidColorBrush(Color.FromRgb(214, 150, 20)) },
             { TomTracadoRamal.SemRota, new SolidColorBrush(Color.FromRgb(200, 60, 50)) }
         };
         private readonly TextBlock _texto;
         private readonly Border _borda;
+        private readonly CorteDeCotaRamal _corte;
         private IntPtr Handle => new WindowInteropHelper(this).Handle;
 
         internal DicaTracadoRamal(IntPtr dono)
@@ -31,8 +32,11 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             ShowInTaskbar = false; ShowActivated = false; Focusable = false; IsHitTestVisible = false;
             FontFamily = new FontFamily("Segoe UI"); FontSize = 12.5;
             _texto = new TextBlock { Foreground = new SolidColorBrush(Color.FromRgb(27, 44, 62)), MaxWidth = 460, TextWrapping = TextWrapping.Wrap };
+            _corte = new CorteDeCotaRamal { Visibility = Visibility.Collapsed, Height = 52 };
+            var painel = new StackPanel();
+            painel.Children.Add(_texto); painel.Children.Add(_corte);
             _borda = new Border { Background = new SolidColorBrush(Color.FromArgb(240, 255, 255, 255)), BorderThickness = new Thickness(1.5),
-                CornerRadius = new CornerRadius(4), Padding = new Thickness(9, 5, 9, 6), Child = _texto };
+                CornerRadius = new CornerRadius(4), Padding = new Thickness(9, 5, 9, 6), Child = painel };
             Content = _borda;
             new WindowInteropHelper(this).Owner = dono;
             // WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW: fora do teste de janela sob o cursor e do Alt+Tab.
@@ -83,6 +87,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         }
 
         internal void Ocultar() { if (IsVisible) Hide(); }
+        internal void DefinirCorte(double? chegada, double? alvo, bool bocaDaPeca, RotaRamal rota = null) =>
+            _corte.Definir(chegada, alvo, bocaDaPeca, rota);
 
         [DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr janela, int indice);
         [DllImport("user32.dll")] private static extern int SetWindowLong(IntPtr janela, int indice, int valor);

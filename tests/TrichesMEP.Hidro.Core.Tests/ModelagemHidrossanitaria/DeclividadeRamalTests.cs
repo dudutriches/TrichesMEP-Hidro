@@ -1,3 +1,5 @@
+using System;
+using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 using Xunit;
 
@@ -5,6 +7,29 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
 {
     public class DeclividadeRamalTests
     {
+        [Theory]
+        [InlineData(0.375)]
+        [InlineData(1.75)]
+        public void ManterUsaAQuedaPorDistanciaHorizontalSemArredondar(double queda)
+        {
+            double horizontal = 1 / Math.Sqrt(1 + Math.Pow(queda / 100, 2));
+            var eixo = new Ponto(0.6 * horizontal, 0.8 * horizontal, -horizontal * queda / 100);
+            Assert.True(DeclividadeRamal.TentarManter(eixo, out double percentual, out string motivo));
+            Assert.Null(motivo);
+            Assert.Equal(queda, percentual, 12);
+        }
+
+        [Theory]
+        [InlineData(1, 0, "horizontal")]
+        [InlineData(1, 0.01, "sobe")]
+        [InlineData(0, -1, "direção")]
+        [InlineData(double.NaN, 0, "direção")]
+        public void ManterRecusaGeometriaSemQuedaNaSaida(double x, double z, string motivoEsperado)
+        {
+            Assert.False(DeclividadeRamal.TentarManter(new Ponto(x, 0, z), out _, out string motivo));
+            Assert.Contains(motivoEsperado, motivo);
+        }
+
         [Theory]
         [InlineData(40, 2)]
         [InlineData(75, 2)]
@@ -52,7 +77,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         {
             string aviso = DeclividadeRamal.AbaixoDoUsual(0.5, 100);
             Assert.StartsWith("Abaixo de 1%, o mínimo usual para DN 100.", aviso);
-            Assert.Contains($"usar {0.5:0.##}% assim mesmo", aviso);
+            Assert.Contains("usar 0,5% assim mesmo", aviso);
             Assert.StartsWith("Abaixo de 2%", DeclividadeRamal.AbaixoDoUsual(1, 50));
         }
     }

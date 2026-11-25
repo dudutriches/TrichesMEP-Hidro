@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using TrichesMEP.Hidro.Core.Geometria;
+using static TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TextoTracadoRamal;
 
 namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 {
@@ -137,7 +138,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             out double quedaDaOrigemPercentual)
         {
             double horizontal = Math.Sqrt(eixoX * eixoX + eixoY * eixoY), queda = declividadePercentual / 100;
-            quedaDaOrigemPercentual = -eixoZ / horizontal * 100;
+            quedaDaOrigemPercentual = DeclividadeRamal.QuedaPercentual(eixoZ, horizontal);
             double cosseno = (horizontal - eixoZ * queda)
                 / (Math.Sqrt(horizontal * horizontal + eixoZ * eixoZ) * Math.Sqrt(1 + queda * queda));
             return cosseno >= CossenoDeAlinhamento;
@@ -244,10 +245,10 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 // Medidas arredondadas para o lado que não contradiz o limite ao lado delas (199,7 não vira "200 de 200").
                 double limite = Math.Ceiling(comprimentoMinimoMm * seno);
                 motivo = !(avanco > 0) ? Atras
-                    : emLinha ? $"Trecho reto de {Math.Floor(avanco):0} mm: o mínimo é {comprimentoMinimoMm:0} mm."
+                    : emLinha ? $"Trecho reto de {Centimetros(Math.Floor(avanco))}: o mínimo é {Centimetros(comprimentoMinimoMm)}."
                     : diagonalCurta
-                        ? $"Desvio lateral de {Math.Min(Math.Ceiling(desvio), limite - 1):0} mm: até {DesvioDaReta:0} mm o ramal sai reto e a partir de {limite:0} mm cabe o desvio a 45°."
-                        : $"Faltam {Math.Ceiling(comprimentoMinimoMm - trechoReto):0} mm de avanço: o trecho reto antes do desvio a 45° tem no mínimo {comprimentoMinimoMm:0} mm.";
+                        ? $"Desvio lateral de {Centimetros(Math.Min(Math.Ceiling(desvio), limite - 1))}: até {Centimetros(DesvioDaReta)} o ramal sai reto e a partir de {Centimetros(limite)} cabe o desvio a 45°."
+                        : $"Faltam {Centimetros(Math.Ceiling(comprimentoMinimoMm - trechoReto))} de avanço: o trecho reto antes do desvio a 45° tem no mínimo {Centimetros(comprimentoMinimoMm)}.";
                 return false;
             }
 

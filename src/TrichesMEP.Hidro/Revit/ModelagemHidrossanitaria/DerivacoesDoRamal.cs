@@ -1,0 +1,344 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Autodesk.Revit.DB;
+using Autodesk.Revit.DB.Plumbing;
+using TrichesMEP.Hidro.Core.Geometria;
+using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
+using static TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TextoTracadoRamal;
+
+namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
+{
+    internal static partial class MontadorRamal
+    {
+        internal static TrechoPrincipalRamal[] TrechosPrincipais(Document doc, ElementId vistaId, ElementId excluirId) =>
+            new FilteredElementCollector(doc, vistaId).OfClass(typeof(Pipe)).Cast<Pipe>()
+                .Where(t => t.Id != excluirId).Select(LerPrincipal).Where(t => t != null).ToArray();
+
+        internal static TrechoPrincipalRamal TrechoDeOrigem(Pipe tubo) => LerPrincipal(tubo)
+            ?? throw new OrigemRecusada("Escolha o corpo de um tubo sanitário reto, com direção definida em planta.");
+
+        private static TrechoPrincipalRamal LerPrincipal(Pipe tubo)
+        {
+            if (!TuboDeOrigem(tubo)) return null;
+            Connector[] pontas = Pontas(tubo);
+            if (pontas.Length != 2 || pontas.Any(c => c.Shape != ConnectorProfileType.Round)) return null;
+            XYZ eixo = (pontas[1].Origin - pontas[0].Origin).Normalize();
+            if (Math.Sqrt(eixo.X * eixo.X + eixo.Y * eixo.Y) < TracadoRamal.HorizontalMinimo) return null;
+            return new TrechoPrincipalRamal(tubo.Id.IntegerValue, pontas[0].Origin.EmMm(), pontas[1].Origin.EmMm(),
+                DnMm(pontas[0]), SistemaId(tubo));
+        }
+
+        private sealed class PrincipalDividida
+        {
+            private readonly Document _doc;
+            private readonly ElementId _principalId, _tipoId, _nivelId;
+            private readonly int _sistemaId;
+            private readonly double _dnMm, _angulo;
+            private readonly XYZ _centro, _inicio, _fim, _eixo, _braco;
+            private readonly Vizinho[] _vizinhos;
+            private ElementId _outraId, _juncaoId;
+            private ElementId _reducaoId;
+
+            internal IEnumerable<ElementId> Pecas
+            {
+                get
+                {
+                    yield return _juncaoId;
+                    if (_reducaoId != null) yield return _reducaoId;
+                }
+            }
+
+            internal PrincipalDividida(Document doc, DerivacaoRamal captura, XYZ centro, XYZ adjacente, RotaRamal rota, bool origem)
+            {
+                _doc = doc;
+                _principalId = new ElementId(captura.TuboId);
+                Pipe principal = Tubo(_principalId);
+                if (LerPrincipal(principal) == null || SistemaId(principal) != captura.SistemaId ||
+                    !Perto(centro, captura.PontoMm.EmPes()))
+                    throw new InvalidOperationException("O trecho principal mudou. Escolha o ponto novamente.");
+                Connector[] extremidades = Pontas(principal);
+                _inicio = extremidades[0].Origin;
+                _fim = extremidades[1].Origin;
+                _eixo = (_fim - _inicio).Normalize();
+                _dnMm = DnMm(extremidades[0]);
+                _tipoId = principal.GetTypeId();
+                _nivelId = principal.ReferenceLevel.Id;
+                _sistemaId = SistemaId(principal);
+                RoutingPreferenceManager preferencias = ((PipeType)doc.GetElement(_tipoId)).RoutingPreferenceManager;
+                if (preferencias.PreferredJunctionType == PreferredJunctionType.Tap ||
+                    preferencias.GetNumberOfRules(RoutingPreferenceRuleGroupType.Junctions) == 0)
+                    throw new InvalidOperationException("O tipo da principal precisa de uma regra de roteamento para tê ou junção.");
+                _braco = (adjacente - centro).Normalize();
+                double distancia = (centro - _inicio).DotProduct(_eixo);
+                _centro = _inicio + distancia * _eixo;
+                double minimo = TracadoRamal.ComprimentoMinimoMm(_dnMm, doc.Application.ShortCurveTolerance * Medida.MmPorPe) / Medida.MmPorPe;
+                if (!Perto(_centro, centro))
+                    throw new InvalidOperationException($"O centro calculado está {Centimetros(_centro.DistanceTo(centro) * Medida.MmPorPe, "0.####")} fora do eixo da principal.");
+                double sobra = Math.Min(distancia, _inicio.DistanceTo(_fim) - distancia);
+                if (sobra < minimo - 1e-9)
+                    throw new InvalidOperationException($"Restam {Centimetros(sobra * Medida.MmPorPe, "0.####")} até a extremidade e a junção requer {Centimetros(minimo * Medida.MmPorPe, "0.####")}.");
+                if (Math.Abs(_dnMm - captura.DiametroMm) > TracadoRamal.ToleranciaDeDnMm ||
+                    rota.DiametroMm > _dnMm + TracadoRamal.ToleranciaDeDnMm)
+                    throw new InvalidOperationException($"A principal é DN {Numero(_dnMm)}, a captura previa DN {Numero(captura.DiametroMm)} e o ramal é DN {Numero(rota.DiametroMm)}.");
+                XYZ escoamento = _inicio.Z >= _fim.Z ? _eixo : -_eixo;
+                double angulo = (origem ? _braco : -_braco).AngleTo(escoamento);
+                _angulo = Math.Abs(angulo - Math.PI / 4) < Math.Abs(angulo - Math.PI / 2) ? Math.PI / 4 : Math.PI / 2;
+                if (Math.Abs(angulo - _angulo) > TracadoRamal.LimiteDeAlinhamentoGraus * Math.PI / 180)
+                    throw new InvalidOperationException("O ramal precisa encontrar a principal a 45° no sentido da queda ou a 90°.");
+                _vizinhos = LerVizinhos(principal).ToArray();
+            }
+
+            private Pipe Tubo(ElementId id) => _doc.GetElement(id) as Pipe;
+            private FamilyInstance Juncao => _doc.GetElement(_juncaoId) as FamilyInstance;
+
+            internal FamilyInstance Ligar(Pipe ramo)
+            {
+                ElementId ramoId = ramo.Id;
+                _outraId = PlumbingUtils.BreakCurve(_doc, _principalId, _centro);
+                if (_outraId == ElementId.InvalidElementId) throw new InvalidOperationException("O Revit não dividiu o tubo principal.");
+                _doc.Regenerate();
+                ReporLigacoesDoCorte();
+                var recusas = new List<string>();
+                double dnRamo = DnMm(Pontas(Tubo(ramoId))[0]);
+                var diametrosDoToco = new List<double?> { null, dnRamo };
+                if (Math.Abs(dnRamo - _dnMm) > TracadoRamal.ToleranciaDeDnMm) diametrosDoToco.Add(_dnMm);
+                // A ordem das duas bocas principais determina para qual lado abre a junção de algumas famílias.
+                // A família fixa pode aceitar o próprio ramal. A parametrizada pode exigir um tê a 90° antes de ajustar o braço.
+                foreach (double? dnToco in diametrosDoToco)
+                {
+                    bool provisoria = dnToco.HasValue;
+                    foreach (bool inverter in new[] { false, true })
+                    {
+                        using (var tentativa = new SubTransaction(_doc))
+                        {
+                            if (tentativa.Start() != TransactionStatus.Started) throw new InvalidOperationException(NaoIniciou);
+                            try
+                            {
+                                Pipe primeiro = Tubo(inverter ? _outraId : _principalId);
+                                Pipe segundo = Tubo(inverter ? _principalId : _outraId);
+                                Pipe tuboDoBraco = provisoria ? CriarToco(dnToco.Value) : Tubo(ramoId);
+                                var dependentesDoToco = provisoria ? new HashSet<ElementId>(tuboDoBraco.GetDependentElements(null)) : null;
+                                dependentesDoToco?.Add(tuboDoBraco.Id);
+                                Connector bocaRamo = Ponta(tuboDoBraco, _centro);
+                                FamilyInstance peca = _doc.Create.NewTeeFitting(Ponta(primeiro, _centro), Ponta(segundo, _centro), bocaRamo);
+                                _juncaoId = peca.Id;
+                                _doc.Regenerate();
+                                if (provisoria) AjustarBraco(tuboDoBraco.Id, ramoId, dependentesDoToco);
+                                Pipe ramal = Tubo(ramoId);
+                                Conferir(Ponta(ramal, _centro));
+                                double desvio = Pontas(ramal).Max(c => DistanciaDoEixo(c.Origin, _centro, _braco));
+                                if (desvio > ToleranciaPes)
+                                    throw new InvalidOperationException($"A peça afastou o ramal {Centimetros(desvio * Medida.MmPorPe, "0.####")} do eixo da prévia.");
+                                if (tentativa.Commit() != TransactionStatus.Committed)
+                                    throw new InvalidOperationException("O Revit recusou a junção.");
+                                return Juncao;
+                            }
+                            catch (Exception ex) when (!(ex is Autodesk.Revit.Exceptions.RegenerationFailedException) &&
+                                !(ex is Autodesk.Revit.Exceptions.ModificationForbiddenException) &&
+                                (ex is InvalidOperationException || ex is ArgumentException ||
+                                 ex is Autodesk.Revit.Exceptions.InvalidOperationException || ex is Autodesk.Revit.Exceptions.ArgumentException))
+                            {
+                                recusas.Add((provisoria ? $"Com toco DN {Numero(dnToco.Value)}" : "Direta") + (inverter ? ", ordem invertida: " : ": ") + ex.Message);
+                                if (tentativa.GetStatus() != TransactionStatus.Started || tentativa.RollBack() != TransactionStatus.RolledBack)
+                                    throw;
+                            }
+                        }
+                    }
+                }
+                throw new InvalidOperationException("O tipo de tubo não montou a junção no ângulo, posição e diâmetros da prévia. " + string.Join(" | ", recusas));
+            }
+
+            private Pipe CriarToco(double dnToco)
+            {
+                XYZ normal = (_braco - _braco.DotProduct(_eixo) * _eixo).Normalize();
+                Pipe toco = Pipe.Create(_doc, new ElementId(_sistemaId), _tipoId, _nivelId, _centro,
+                    _centro + normal * Math.Max(1, 8 * _dnMm / Medida.MmPorPe));
+                if (!toco.get_Parameter(BuiltInParameter.RBS_PIPE_DIAMETER_PARAM).Set(dnToco / Medida.MmPorPe))
+                    throw new InvalidOperationException("O tipo de tubo recusou o DN do toco de ensaio da junção.");
+                _doc.Regenerate();
+                return toco;
+            }
+
+            private void ReporLigacoesDoCorte()
+            {
+                // Ao partir um tubo ligado, uma ponta passa a pertencer ao novo ID. Algumas famílias exigem
+                // religar essa ponta. Só se repõe a mesma ligação, no mesmo lugar e sem tirar o vizinho de outra porta.
+                foreach (Vizinho antes in _vizinhos)
+                {
+                    Pipe[] metades = { Tubo(_principalId), Tubo(_outraId) };
+                    if (metades.SelectMany(LerVizinhos).Any(v => antes.Igual(v))) continue;
+                    Element vizinho = _doc.GetElement(new ElementId(antes.Elemento));
+                    ConnectorManager cm = (vizinho as MEPCurve)?.ConnectorManager ?? (vizinho as FamilyInstance)?.MEPModel?.ConnectorManager;
+                    Connector remoto = cm?.Lookup(antes.Conector);
+                    var locais = metades.SelectMany(t => t.ConnectorManager.Connectors.Cast<Connector>())
+                        .Where(c => c.ConnectorType == antes.TipoLocal && c.Domain == Domain.DomainPiping &&
+                            Perto(c.Origin, antes.PosicaoLocal) && !c.IsConnected).ToArray();
+                    if (remoto == null || remoto.IsConnected || !Perto(remoto.Origin, antes.PosicaoRemota) || locais.Length != 1)
+                        throw new InvalidOperationException("O corte não preservou uma ligação existente da principal.");
+                    locais[0].ConnectTo(remoto);
+                    _doc.Regenerate();
+                }
+            }
+
+            private void AjustarBraco(ElementId tocoId, ElementId ramoId, HashSet<ElementId> dependentesDoToco)
+            {
+                Connector boca = Portas(Juncao).Single(c => Ligados(c, Ponta(Tubo(tocoId), _centro)));
+                int idBoca = boca.Id;
+                boca.DisconnectFrom(Ponta(Tubo(tocoId), _centro));
+                if (_doc.Delete(tocoId).Any(id => !dependentesDoToco.Contains(id)))
+                    throw new InvalidOperationException("A retirada do toco provisório afetaria outro elemento.");
+                boca = Juncao.MEPModel.ConnectorManager.Lookup(idBoca);
+                // O Revit só permite alterar Angle quando a família liga o ângulo a um parâmetro gravável.
+                if (Math.Abs(Math.Acos(Math.Min(1, Math.Abs(boca.CoordinateSystem.BasisZ.DotProduct(_eixo)))) - _angulo) > ToleranciaDeAngulo)
+                    boca.Angle = _angulo;
+                _doc.Regenerate();
+                boca = Juncao.MEPModel.ConnectorManager.Lookup(idBoca);
+                XYZ atual = boca.CoordinateSystem.BasisZ;
+                // O parâmetro de algumas famílias é referido ao primeiro conector da linha. Quando a junção
+                // precisa abrir para o outro lado da principal, o suplementar conserva os 45° entre eixos.
+                if (_angulo < Math.PI / 2 && atual.DotProduct(_eixo) * _braco.DotProduct(_eixo) < 0)
+                {
+                    boca.Angle = Math.PI - _angulo;
+                    _doc.Regenerate();
+                    boca = Juncao.MEPModel.ConnectorManager.Lookup(idBoca);
+                    atual = boca.CoordinateSystem.BasisZ;
+                }
+                XYZ radial = (atual - atual.DotProduct(_eixo) * _eixo).Normalize();
+                XYZ desejada = (_braco - _braco.DotProduct(_eixo) * _eixo).Normalize();
+                double giro = Math.Atan2(_eixo.DotProduct(radial.CrossProduct(desejada)), radial.DotProduct(desejada));
+                if (Math.Abs(giro) > 1e-8)
+                {
+                    ElementTransformUtils.RotateElement(_doc, _juncaoId, Line.CreateBound(_inicio, _fim), giro);
+                    _doc.Regenerate();
+                }
+                boca = Juncao.MEPModel.ConnectorManager.Lookup(idBoca);
+                double diferenca = boca.CoordinateSystem.BasisZ.AngleTo(_braco) * 180 / Math.PI;
+                double afastamento = DistanciaDoEixo(boca.Origin, _centro, _braco);
+                if (diferenca > TracadoRamal.LimiteDeAlinhamentoGraus || afastamento > ToleranciaPes)
+                    throw new InvalidOperationException($"O braço da junção divergiu {Numero(diferenca, "0.###")}° e {Centimetros(afastamento * Medida.MmPorPe, "0.####")} do eixo da prévia.");
+                Pipe ramo = Tubo(ramoId);
+                var local = (LocationCurve)ramo.Location;
+                Curve linha = local.Curve;
+                int proximo = linha.GetEndPoint(0).DistanceTo(_centro) < linha.GetEndPoint(1).DistanceTo(_centro) ? 0 : 1;
+                XYZ extremo = linha.GetEndPoint(1 - proximo);
+                if ((extremo - boca.Origin).DotProduct(_braco) <= _doc.Application.ShortCurveTolerance)
+                    throw new InvalidOperationException("O braço da junção ocupa todo o trecho do ramal.");
+                local.Curve = proximo == 0 ? Line.CreateBound(boca.Origin, extremo) : Line.CreateBound(extremo, boca.Origin);
+                _doc.Regenerate();
+                boca = Juncao.MEPModel.ConnectorManager.Lookup(idBoca);
+                Connector ponta = Ponta(Tubo(ramoId), boca.Origin);
+                if (Math.Abs(DnMm(ponta) - DnMm(boca)) <= TracadoRamal.ToleranciaDeDnMm) ponta.ConnectTo(boca);
+                else _doc.Create.NewTransitionFitting(ponta, boca);
+                _doc.Regenerate();
+            }
+
+            internal void Conferir(Connector ramo)
+            {
+                Pipe[] metades = { Tubo(_principalId), Tubo(_outraId) };
+                if (metades.Any(t => t == null || t.GetTypeId() != _tipoId || t.ReferenceLevel?.Id != _nivelId ||
+                    SistemaId(t) != _sistemaId || Pontas(t).Length != 2 || Pontas(t).Any(c =>
+                        c.Shape != ConnectorProfileType.Round || Math.Abs(DnMm(c) - _dnMm) > TracadoRamal.ToleranciaDeDnMm ||
+                        DistanciaDoEixo(c.Origin, _inicio, _eixo) > ToleranciaPes)))
+                    throw new InvalidOperationException("A divisão alterou o tipo, DN, nível, sistema ou eixo da principal.");
+                Connector[] portas = Portas(Juncao);
+                if (portas == null || portas.Length != 3 || portas.Any(c => c.Shape != ConnectorProfileType.Round))
+                    throw new InvalidOperationException("A peça de roteamento não formou uma junção circular de três bocas.");
+                var principais = new List<int>();
+                var extremos = new List<XYZ>();
+                foreach (Pipe metade in metades)
+                {
+                    Connector[] ligadas = Pontas(metade).Where(c => portas.Any(p => Ligados(p, c))).ToArray();
+                    if (ligadas.Length != 1) throw new InvalidOperationException("A junção não ficou ligada às duas metades da principal.");
+                    Connector interna = ligadas[0];
+                    Connector externa = Pontas(metade).Single(c => c.Id != interna.Id);
+                    if (Math.Abs(DnMm(interna) - _dnMm) > TracadoRamal.ToleranciaDeDnMm ||
+                        (interna.Origin - externa.Origin).DotProduct(_centro - externa.Origin) <= 0 ||
+                        (_centro - interna.Origin).DotProduct(interna.Origin - externa.Origin) < -ToleranciaPes * interna.Origin.DistanceTo(externa.Origin))
+                        throw new InvalidOperationException("Uma metade da principal ultrapassou o centro da junção.");
+                    extremos.Add(externa.Origin);
+                    Connector naPeca = portas.Single(p => Ligados(p, interna));
+                    if (Math.Abs(DnMm(naPeca) - _dnMm) > TracadoRamal.ToleranciaDeDnMm)
+                        throw new InvalidOperationException("A junção alterou o DN da principal.");
+                    principais.Add(naPeca.Id);
+                }
+                if (!extremos.Any(p => Perto(p, _inicio)) || !extremos.Any(p => Perto(p, _fim)))
+                    throw new InvalidOperationException("A divisão deslocou uma extremidade original da principal.");
+                if (principais.Distinct().Count() != 2)
+                    throw new InvalidOperationException("As duas metades da principal precisam de bocas distintas da junção.");
+                Connector braco = portas.Single(p => !principais.Contains(p.Id));
+                XYZ direcao = braco.CoordinateSystem.BasisZ;
+                double angulo = Math.Acos(Math.Min(1, Math.Abs(direcao.DotProduct(_eixo))));
+                if (Math.Abs(angulo - _angulo) > ToleranciaDeAngulo ||
+                    direcao.AngleTo(_braco) > Math.PI / 180 || DistanciaDoEixo(braco.Origin, _centro, _braco) > ToleranciaPes ||
+                    !BracoLigado(braco, ramo))
+                    throw new InvalidOperationException("O ângulo, o sentido ou a ligação física da junção diverge da prévia.");
+                var atuais = metades.SelectMany(LerVizinhos).Where(v => v.Elemento != _juncaoId.IntegerValue).ToList();
+                foreach (Vizinho original in _vizinhos)
+                {
+                    int indice = atuais.FindIndex(v => original.Igual(v));
+                    if (indice < 0) throw new InvalidOperationException("Uma ligação existente da principal mudou.");
+                    atuais.RemoveAt(indice);
+                }
+                if (atuais.Count != 0) throw new InvalidOperationException("A divisão acrescentou uma ligação imprevista à principal.");
+            }
+
+            private bool BracoLigado(Connector braco, Connector ramo)
+            {
+                _reducaoId = null;
+                if (Ligados(braco, ramo)) return Math.Abs(DnMm(braco) - DnMm(ramo)) <= TracadoRamal.ToleranciaDeDnMm;
+                // NewTeeFitting pode acrescentar uma redução que não aparece no seu valor de retorno.
+                if (DnMm(braco) <= DnMm(ramo) + TracadoRamal.ToleranciaDeDnMm) return false;
+                foreach (Connector r in braco.AllRefs)
+                {
+                    if (r.Owner is FamilyInstance && r.ConnectorType == ConnectorType.End && Ligados(braco, r) &&
+                        Math.Abs(DnMm(braco) - DnMm(r)) <= TracadoRamal.ToleranciaDeDnMm &&
+                        Portas((FamilyInstance)r.Owner) is Connector[] bocas && bocas.Length == 2 &&
+                        bocas.Any(c => c.Id != r.Id && Ligados(c, ramo) &&
+                            Math.Abs(DnMm(c) - DnMm(ramo)) <= TracadoRamal.ToleranciaDeDnMm))
+                    {
+                        _reducaoId = r.Owner.Id;
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            private static IEnumerable<Vizinho> LerVizinhos(Pipe tubo)
+            {
+                // Inclui conectores de curva (ex.: derivação lateral), além das duas extremidades.
+                foreach (Connector local in tubo.ConnectorManager.Connectors)
+                {
+                    if (local.ConnectorType == ConnectorType.Logical || local.Domain != Domain.DomainPiping) continue;
+                    foreach (Connector remoto in local.AllRefs)
+                        if (remoto.Owner.Id != tubo.Id && remoto.ConnectorType != ConnectorType.Logical &&
+                            remoto.Domain == Domain.DomainPiping && local.IsConnectedTo(remoto) && remoto.IsConnectedTo(local))
+                            yield return new Vizinho(local, remoto);
+                }
+            }
+
+            private sealed class Vizinho
+            {
+                internal readonly int Elemento;
+                internal readonly int Conector;
+                internal readonly ConnectorType TipoLocal;
+                internal readonly XYZ PosicaoLocal, PosicaoRemota;
+                private readonly XYZ _direcao;
+
+                internal Vizinho(Connector local, Connector c)
+                {
+                    Elemento = c.Owner.Id.IntegerValue;
+                    Conector = c.Id;
+                    TipoLocal = local.ConnectorType;
+                    PosicaoLocal = local.Origin;
+                    PosicaoRemota = c.Origin;
+                    _direcao = c.CoordinateSystem.BasisZ;
+                }
+
+                internal bool Igual(Vizinho outro) => Elemento == outro.Elemento && Conector == outro.Conector &&
+                    TipoLocal == outro.TipoLocal && Perto(PosicaoLocal, outro.PosicaoLocal) &&
+                    Perto(PosicaoRemota, outro.PosicaoRemota) && _direcao.AngleTo(outro._direcao) <= ToleranciaDeAngulo;
+            }
+        }
+    }
+}
