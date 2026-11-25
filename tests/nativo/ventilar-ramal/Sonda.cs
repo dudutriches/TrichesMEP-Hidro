@@ -159,7 +159,9 @@ internal static class Bancada
     {
         Func<string, Element> el = n => doc.GetElement((ElementId)v.GetType().GetField(n, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(v));
         var te = (FamilyInstance)el("Te"); var joelho = (FamilyInstance)el("Joelho");
-        var inclinado = (Pipe)el("Inclinado"); var final = (Pipe)el("Final");
+        var inclinado = el("Inclinado") as Pipe; var final = (Pipe)el("Final");
+        c["joelhoNoTe"] = Portas(joelho).Any(x => x.IsConnected && x.AllRefs.Cast<Connector>().Any(o => o.Owner.Id == te.Id));
+        c["tipoJoelho"] = joelho.Symbol.Name;
         c["lado"] = v.GetType().GetField("Lado", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(v);
         c["te"] = te.Symbol.FamilyName + " : " + te.Symbol.Name + " (" + ((MechanicalFitting)te.MEPModel).PartType + ")";
         c["joelho"] = joelho.Symbol.FamilyName + " : " + joelho.Symbol.Name;
@@ -169,12 +171,17 @@ internal static class Bancada
         double h = Math.Sqrt((b.X - a.X) * (b.X - a.X) + (b.Y - a.Y) * (b.Y - a.Y));
         c["aclivePct"] = Math.Round((b.Z - a.Z) / h * 100, 3);
         c["tuboFinalMm"] = Math.Round(lf.Length * Mm, 1);
-        var li = ((LocationCurve)inclinado.Location).Curve; var di = (li.GetEndPoint(1) - li.GetEndPoint(0)).Normalize();
-        c["tuboInclinadoMm"] = Math.Round(li.Length * Mm, 1);
-        c["bocaGrausAcimaHorizontal"] = Math.Round(Math.Asin(di.Z) * 180 / Math.PI, 3);
+        if (inclinado != null)
+        {
+            var li = ((LocationCurve)inclinado.Location).Curve; var di = (li.GetEndPoint(1) - li.GetEndPoint(0)).Normalize();
+            c["tuboInclinadoMm"] = Math.Round(li.Length * Mm, 1);
+            c["bocaGrausAcimaHorizontal"] = Math.Round(Math.Asin(di.Z) * 180 / Math.PI, 3);
+        }
         c["dnVentilacao"] = Math.Round(final.Diameter * Mm, 1);
         c["sistemaVentilacao"] = doc.GetElement(final.get_Parameter(BuiltInParameter.RBS_PIPING_SYSTEM_TYPE_PARAM).AsElementId()).Name;
-        c["ligacoes"] = new[] { inclinado, final }.Sum(p => Portas(p).Count(x => x.IsConnected));
+        c["ligacoes"] = new[] { inclinado, final }.Where(p => p != null).Sum(p => Portas(p).Count(x => x.IsConnected));
+        c["outrosJoelhosDoTipoOriginal"] = new FilteredElementCollector(doc).OfClass(typeof(FamilyInstance)).Cast<FamilyInstance>()
+            .Count(f => f.Symbol.Family.Id == joelho.Symbol.Family.Id && f.Symbol.Id != joelho.Symbol.Id);
     }
 
     static void PromoverY(Document doc, PipeType tipo)

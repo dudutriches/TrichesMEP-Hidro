@@ -40,11 +40,13 @@ Em corte transversal ao ramal:
 
 - **Ajuste de 25/11:** o pedido original era "tê rotacionado + joelho 45º". Por isso o joelho fica em 45° e o 1% sai do giro do tê.
 
+- **Ajuste de 25/11, depois do primeiro uso:** o joelho encaixa **direto na boca do tê**, sem tubo entre eles, com "Ligação em Conexão" e "Inverter Sentido da Luva" em Sim. Era o que o usuário fazia à mão, com o Ascent. *Escolha minha:* esses parâmetros são de tipo, então a ferramenta duplica uma vez por projeto o tipo do joelho como `<tipo> - Ligação em Conexão` e não mexe nos outros joelhos. Família sem os dois parâmetros mantém o tubo curto entre o tê e o joelho.
+
 ## Uso (decidido com o usuário)
 
 1. Botão "Ventilar Ramal" no painel Modelagem, numa **planta ou numa vista 3D ortográfica** (pedido do usuário em 25/11). Em vista 3D em perspectiva, corte ou elevação, o plugin recusa com o motivo.
 2. Clique num tubo de esgoto: a ventilação já entra no modelo.
-3. **Enter** vira a saída para o outro lado (espelho em relação ao plano vertical do eixo do ramal). Um novo Enter volta.
+3. **Enter ou Espaço** (Espaço pedido em 25/11, como no One Click) vira a saída para o outro lado (espelho em relação ao plano vertical do eixo do ramal). Um novo Enter volta.
 4. **Clique em outro tubo** confirma a ventilação atual e monta a próxima.
 5. **Esc** confirma a última e encerra.
 6. Clique recusado (tubo inválido, ou o tê não cabe ali) mostra o motivo e a sessão continua esperando outro clique.

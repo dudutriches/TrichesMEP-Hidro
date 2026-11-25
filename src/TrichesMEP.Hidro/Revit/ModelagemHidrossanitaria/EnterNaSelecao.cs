@@ -9,7 +9,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
     internal sealed class EnterNaSelecao : IDisposable
     {
         private const uint KeyDown = 0x100, KeyUp = 0x101;
-        private const int Enter = 0x0D, Esc = 0x1B;
+        // Espaço também vira o lado: é a tecla que o One Click usa para trocar de opção (pedido do usuário, 25/11).
+        private const int Enter = 0x0D, Espaco = 0x20, Esc = 0x1B;
         // Se o desregistro falhar, o Windows ainda pode chamar o delegate: manter a instância viva.
         private static readonly List<EnterNaSelecao> Retidos = new List<EnterNaSelecao>();
         private readonly IntPtr _vista, _raiz;
@@ -43,7 +44,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 var m = Marshal.PtrToStructure<Mensagem>(endereco);
                 // Só a vista, uma filha dela ou a janela principal com o foco: o Enter de uma caixa de texto segue para ela.
                 bool naVista = m.Janela == _vista || IsChild(_vista, m.Janela) || m.Janela == _raiz;
-                if (m.Tipo == KeyDown && m.Tecla.ToInt64() == Enter && naVista)
+                long tecla = m.Tecla.ToInt64();
+                if (m.Tipo == KeyDown && (tecla == Enter || tecla == Espaco) && naVista)
                 {
                     PediuTroca = true;
                     m.Tecla = new IntPtr(Esc); m.Parametro = new IntPtr(0x10001);
