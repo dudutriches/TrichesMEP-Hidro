@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 {
@@ -9,22 +10,30 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
     /// (nula quando o botão dispensa explicação).</summary>
     public sealed class PainelTracadoRamal
     {
-        internal PainelTracadoRamal(string titulo, string dados, string rodape, bool podeAlternar, bool podeAjustar,
-            bool podeConfirmar, string dicaAlternar, string dicaAjustar, string dicaConfirmar)
-        {
-            Titulo = titulo; Dados = dados; Rodape = rodape; PodeAlternar = podeAlternar; PodeAjustar = podeAjustar;
-            PodeConfirmar = podeConfirmar; DicaAlternar = dicaAlternar; DicaAjustar = dicaAjustar; DicaConfirmar = dicaConfirmar;
-        }
+        internal PainelTracadoRamal() { }
 
-        public string Titulo { get; }
-        public string Dados { get; }
-        public string Rodape { get; }
-        public bool PodeAlternar { get; }
-        public bool PodeAjustar { get; }
-        public bool PodeConfirmar { get; }
-        public string DicaAlternar { get; }
-        public string DicaAjustar { get; }
-        public string DicaConfirmar { get; }
+        public string EstadoCurto { get; internal set; }
+        public string Instrucao { get; internal set; }
+        public string NomeRota { get; internal set; }
+        public string OpcaoRota { get; internal set; }
+        public string Diametro { get; internal set; }
+        public string Inclinacao { get; internal set; }
+        public string Comprimento { get; internal set; }
+        public string Queda { get; internal set; }
+        public string Cota { get; internal set; }
+        public string Detalhe { get; internal set; }
+        public string UltimoResultado { get; internal set; }
+        public bool TemImpedimento { get; internal set; }
+        public bool Fixado { get; internal set; }
+        public string Titulo { get; internal set; }
+        public string Dados { get; internal set; }
+        public string Rodape { get; internal set; }
+        public bool PodeAlternar { get; internal set; }
+        public bool PodeAjustar { get; internal set; }
+        public bool PodeConfirmar { get; internal set; }
+        public string DicaAlternar { get; internal set; }
+        public string DicaAjustar { get; internal set; }
+        public string DicaConfirmar { get; internal set; }
     }
 
     /// <summary>Textos do traçado: o cartão junto do cursor, a faixa de atalhos sobre a planta e a barra.</summary>
@@ -32,9 +41,16 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
     {
         private const string Montando = "Montando o ramal…";
         private const string Rodape = "Encerrar mantém os trechos já confirmados. Cada confirmação pode ser desfeita no Revit.";
+        private static readonly CultureInfo Portugues = CultureInfo.GetCultureInfo("pt-BR");
+
+        public static string Numero(double valor, string formato = "0.##") => valor.ToString(formato, Portugues);
+
+        /// <summary>Comprimento para exibição. Os dados da rota continuam em milímetros.</summary>
+        public static string Centimetros(double milimetros, string formato = "0.##") =>
+            Numero(milimetros / 10, formato) + " cm";
 
         /// <summary>Com rota, a escolhida, suas medidas e, quando há, a ponta capturada; por último, a mensagem (aviso ou motivo).</summary>
-        public static string Cartao(EstadoTracadoRamal estado, string mensagem, int? tuboCapturado)
+        public static string Cartao(EstadoTracadoRamal estado, string mensagem, int? tuboCapturado, bool naPrincipal = false)
         {
             var linhas = new List<string>();
             AlternativaRamal opcao = estado.Atual;
@@ -42,8 +58,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             {
                 RotaRamal r = opcao.Rota;
                 linhas.Add($"{estado.Indice + 1}/{estado.Quantidade} · {opcao.Nome}");
-                linhas.Add($"{r.ComprimentoHorizontalMm / 1000:0.00} m · {r.DeclividadePercentual:0.##}% · desce {r.QuedaMm:0} mm · DN {r.DiametroMm:0.##}");
-                if (tuboCapturado.HasValue) linhas.Add($"Prende na ponta livre do tubo {tuboCapturado}");
+                linhas.Add($"{Centimetros(r.ComprimentoHorizontalMm)} · {Numero(r.DeclividadePercentual)}% · desce {Centimetros(r.QuedaMm)} · DN {Numero(r.DiametroMm)}");
+                if (tuboCapturado.HasValue && !naPrincipal) linhas.Add($"Prende na ponta livre do tubo {tuboCapturado}");
             }
             if (!string.IsNullOrEmpty(mensagem)) linhas.Add(mensagem);
             return string.Join("\n", linhas);
@@ -57,56 +73,91 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         /// <summary>Por que a ponta de origem não aceita o ramal na declividade pedida (TracadoRamal.SaidaAlinhada falso),
         /// com o mesmo limite da luva que a conferência usa.</summary>
         public static string SaidaDesalinhada(double quedaDaOrigemPercentual, double declividadePercentual) =>
-            (quedaDaOrigemPercentual < 0 ? $"A ponta escolhida sobe {-quedaDaOrigemPercentual:0.##}%"
-                : $"A ponta escolhida desce {quedaDaOrigemPercentual:0.##}%")
-            + $" no sentido do ramal e a declividade pedida é {declividadePercentual:0.##}%. A luva só une tubos quase alinhados "
-            + $"(até {TracadoRamal.LimiteDeAlinhamentoGraus:0.##}°): escolha a outra ponta do tubo ou uma declividade mais próxima da dele.";
+            (quedaDaOrigemPercentual < 0 ? $"A ponta escolhida sobe {Numero(-quedaDaOrigemPercentual)}%"
+                : $"A ponta escolhida desce {Numero(quedaDaOrigemPercentual)}%")
+            + $" no sentido do ramal e a declividade pedida é {Numero(declividadePercentual)}%. A luva só une tubos quase alinhados "
+            + $"(até {Numero(TracadoRamal.LimiteDeAlinhamentoGraus)}°): escolha a outra ponta do tubo ou uma declividade mais próxima da dele.";
 
         /// <summary>Só anuncia o que a entrada faz em cada estado (ver EntradaTracadoRamal.Processar e
         /// EstadoTracadoRamal.Interpretar).</summary>
         /// <param name="liga">Há uma ponta livre capturada no destino atual, móvel ou fixado.
         /// Só muda a ação anunciada com o destino fixado; durante a montagem, prevalece o aviso de ocupação.</param>
-        public static string Atalhos(EstadoTracadoRamal estado, bool ocupada, bool liga)
+        public static string Atalhos(EstadoTracadoRamal estado, bool ocupada, bool liga, bool haPrincipais = false)
         {
             if (ocupada) return Montando;
+            if (estado.Atual == null)
+                return estado.Destino.HasValue
+                    ? "Mova o cursor para rever a rota  ·  Botão direito tenta um ponto livre  ·  Esc encerra"
+                    : "Aponte um destino na planta  ·  Esc encerra";
             string troca = estado.PodeAlternar ? $"Espaço troca a rota ({estado.Indice + 1}/{estado.Quantidade})  ·  " : "";
             return estado.Fixado
                 ? (liga ? "Clique ou Enter liga e encerra" : "Clique ou Enter cria e segue") + "  ·  " + troca + "Esc encerra"
-                : "Clique fixa o destino  ·  Botão direito fixa sem prender em ponta  ·  " + troca + "Esc encerra";
+                : "Clique fixa o destino  ·  " + (haPrincipais ? "Botão direito fixa um ponto livre" : "Botão direito fixa sem prender em ponta")
+                  + "  ·  " + troca + "Esc encerra";
         }
 
         /// <param name="nivelMm">Cota do nível de referência do tubo de origem: a cota final é mostrada a partir dele.</param>
         /// <param name="tuboCapturado">Tubo cuja ponta livre vai receber o ramal, quando há captura válida.</param>
         /// <param name="resultado">O que a última confirmação criou; fica no rodapé enquanto a sessão continua.</param>
         public static PainelTracadoRamal Painel(EstadoTracadoRamal estado, double nivelMm, string mensagem, bool ocupada,
-            int? tuboCapturado, string resultado)
+            int? tuboCapturado, string resultado, bool naPrincipal = false, bool origemLateral = false, bool cursorNaMontante = false,
+            double? dnPrincipalMm = null)
         {
             AlternativaRamal opcao = estado.Atual;
-            string dados = mensagem ?? "Indique um destino à frente da ponta selecionada.";
-            if (opcao != null)
-            {
-                RotaRamal r = opcao.Rota;
-                dados = $"{opcao.Nome} · opção {estado.Indice + 1}/{estado.Quantidade}\n" +
-                    $"DN {r.DiametroMm:0.##} · {r.DeclividadePercentual:0.##}% · {r.ComprimentoHorizontalMm / 1000:0.###} m\n" +
-                    $"Queda {r.QuedaMm:0.#} mm · cota final {r.PontosMm[r.PontosMm.Count - 1].Z - nivelMm:0.#} mm" +
-                    (tuboCapturado.HasValue ? $"\nPresa à ponta livre do tubo {tuboCapturado}: confirmar liga os dois." : "") +
-                    (string.IsNullOrEmpty(mensagem) ? "" : "\n" + mensagem);
-            }
             // Botão cinza sem explicação parecia travado: cada dica diz o que falta para ele valer.
             string fixarPrimeiro = estado.Fixado ? null : "Clique na planta para fixar o destino primeiro.";
-            return new PainelTracadoRamal(
-                ocupada ? Montando : estado.Fixado ? "Destino fixado · clique de novo ou Enter para criar" : "Clique na planta para fixar o destino",
-                dados, resultado == null ? Rodape : resultado + "\n" + Rodape,
-                !ocupada && estado.PodeAlternar, !ocupada && estado.Fixado, !ocupada && estado.PodeConfirmar,
-                !ocupada && estado.Quantidade == 1 ? "Só há uma rota para este destino." : null,
-                fixarPrimeiro,
-                estado.Fixado && tuboCapturado.HasValue ? "Liga os dois tubos e encerra: não sobra ponta livre para continuar." : fixarPrimeiro);
+            bool impedimento = opcao == null && !string.IsNullOrWhiteSpace(mensagem);
+            var painel = new PainelTracadoRamal
+            {
+                EstadoCurto = ocupada ? "Montando o ramal" : impedimento ? "Revise o destino"
+                    : estado.Fixado ? (naPrincipal ? "Principal fixada" : "Destino fixado") : "Prévia livre",
+                Instrucao = ocupada ? null : impedimento ? (estado.Fixado ? "Clique em Ajustar destino para rever o encaixe." : "Mova o cursor para rever o encaixe.")
+                    : !estado.Fixado ? "Clique na planta para fixar o destino."
+                    : tuboCapturado.HasValue ? "Clique de novo ou pressione Enter para ligar." : "Clique de novo ou pressione Enter para criar o trecho.",
+                Fixado = estado.Fixado,
+                TemImpedimento = impedimento,
+                Titulo = ocupada ? Montando : estado.Fixado && naPrincipal ? "Principal fixada · clique de novo ou Enter para ligar"
+                    : estado.Fixado ? "Destino fixado · clique de novo ou Enter para criar" : "Clique na planta para fixar o destino",
+                Detalhe = mensagem,
+                UltimoResultado = resultado,
+                Rodape = resultado == null ? Rodape : resultado + "\n" + Rodape,
+                PodeAlternar = !ocupada && estado.PodeAlternar,
+                PodeAjustar = !ocupada && estado.Fixado,
+                PodeConfirmar = !ocupada && estado.PodeConfirmar,
+                DicaAlternar = !ocupada && estado.Quantidade == 1 ? "Só há uma rota para este destino." : null,
+                DicaAjustar = fixarPrimeiro,
+                DicaConfirmar = estado.Fixado && tuboCapturado.HasValue ? "Liga os dois tubos e encerra: não sobra ponta livre para continuar." : fixarPrimeiro
+            };
+            if (opcao == null)
+            {
+                painel.Detalhe = mensagem ?? (origemLateral ? "Aponte o lado da saída e o destino do ramal na planta."
+                    : "Indique um destino à frente da ponta selecionada.");
+                painel.Dados = painel.Detalhe;
+                return painel;
+            }
+            RotaRamal r = opcao.Rota;
+            painel.NomeRota = opcao.Nome;
+            painel.OpcaoRota = estado.Quantidade > 1 ? $"{estado.Indice + 1} de {estado.Quantidade}" : null;
+            painel.Diametro = dnPrincipalMm.HasValue ? $"Ramal DN {Numero(r.DiametroMm)} · Principal DN {Numero(dnPrincipalMm.Value)}"
+                : "DN " + Numero(r.DiametroMm);
+            painel.Inclinacao = Numero(r.DeclividadePercentual) + "%";
+            painel.Comprimento = Centimetros(r.ComprimentoHorizontalMm);
+            painel.Queda = Centimetros(r.QuedaMm);
+            painel.Cota = Centimetros(r.PontosMm[cursorNaMontante ? 0 : r.PontosMm.Count - 1].Z - nivelMm);
+            if (tuboCapturado.HasValue && !naPrincipal)
+                painel.Detalhe = $"Presa à ponta livre do tubo {tuboCapturado}." + (string.IsNullOrEmpty(mensagem) ? "" : "\n" + mensagem);
+            painel.Dados = $"{painel.NomeRota} · opção {estado.Indice + 1}/{estado.Quantidade}\n" +
+                $"{painel.Diametro} · {painel.Inclinacao} · {painel.Comprimento}\n" +
+                $"Queda {painel.Queda} · cota final {painel.Cota}" +
+                (string.IsNullOrEmpty(painel.Detalhe) ? "" : "\n" + painel.Detalhe);
+            return painel;
         }
 
         /// <param name="pecas">Família e tipo das conexões criadas.</param>
         /// <param name="tuboLigado">Tubo a cuja ponta livre o ramal foi ligado; nulo quando ele termina em ponta livre.</param>
-        public static string Criado(RotaRamal rota, string pecas, int? tuboLigado) =>
-            $"Criado: {rota.PontosMm.Count - 1} tubo(s), {rota.ComprimentoHorizontalMm / 1000:0.00} m; peças: " + pecas
-            + (tuboLigado.HasValue ? $"; ligado à ponta do tubo {tuboLigado}." : ".");
+        public static string Criado(RotaRamal rota, string pecas, int? tuboLigado, bool naPrincipal = false) =>
+            $"Criado: {rota.PontosMm.Count - 1} tubo(s), {Centimetros(rota.ComprimentoHorizontalMm)}; peças: " + pecas
+            + (naPrincipal && tuboLigado.HasValue ? $"; ligado ao corpo da principal {tuboLigado}."
+                : tuboLigado.HasValue ? $"; ligado à ponta do tubo {tuboLigado}." : ".");
     }
 }

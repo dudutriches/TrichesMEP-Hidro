@@ -791,7 +791,7 @@ public static class TaskCommand
         var d = new Dictionary<string, object>();
         bool viva = System.Windows.PresentationSource.FromVisual(w) != null;
         d["visivel"] = w.IsVisible; d["ativa"] = w.IsActive; d["viva"] = viva;
-        foreach (string n in new[] { "_estado", "_dados", "_rodape" })
+        foreach (string n in new[] { "_estado", "_instrucao", "_rota", "_opcao", "_diametro", "_inclinacao", "_comprimento", "_queda", "_cota", "_detalhe", "_resultado" })
         {
             var t = F(w, n) as System.Windows.Controls.TextBlock;
             d[n] = t == null ? null : t.Text;

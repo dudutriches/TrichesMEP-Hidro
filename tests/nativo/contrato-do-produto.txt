@@ -99,8 +99,16 @@ TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria.PreviaRamal+Quadro
   campo Linhas : ValueTuple<XYZ, XYZ, Traco>[]
 TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria.BarraTracadoRamal
   campo _estado : TextBlock
-  campo _dados : TextBlock
-  campo _rodape : TextBlock
+  campo _instrucao : TextBlock
+  campo _rota : TextBlock
+  campo _opcao : TextBlock
+  campo _diametro : TextBlock
+  campo _inclinacao : TextBlock
+  campo _comprimento : TextBlock
+  campo _queda : TextBlock
+  campo _cota : TextBlock
+  campo _detalhe : TextBlock
+  campo _resultado : TextBlock
 TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria.MontadorRamal
   metodo estatico Saida(Pipe tubo, Int32 conectorId, Double declividadePercentual) : SaidaRamal
   metodo estatico PontaLivre(Pipe tubo, Connector ponta) : PontaLivreRamal

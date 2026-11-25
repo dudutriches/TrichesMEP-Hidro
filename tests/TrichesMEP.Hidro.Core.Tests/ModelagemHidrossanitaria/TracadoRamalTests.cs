@@ -91,14 +91,14 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
 
         [Theory]
         [InlineData(-500, 0, "atrás")]
-        [InlineData(150, 0, "150 mm")] // em linha, curto demais
-        [InlineData(3000, 100, "100 mm")] // desvio pequeno demais para a diagonal
-        [InlineData(600, 500, "100 mm")] // sem avanço para o trecho reto antes do desvio
+        [InlineData(150, 0, "15 cm")] // em linha, curto demais
+        [InlineData(3000, 100, "10 cm")] // desvio pequeno demais para a diagonal
+        [InlineData(600, 500, "10 cm")] // sem avanço para o trecho reto antes do desvio
         // Junto do limite a medida não pode igualar o limite que ela não atingiu.
-        [InlineData(199.7, 0, "Trecho reto de 199 mm")]
-        [InlineData(3000, 141, "de 141 mm: até 25 mm o ramal sai reto e a partir de 142 mm")]
-        [InlineData(3000, 25.3, "Desvio lateral de 26 mm")]
-        [InlineData(700.3, 500.5, "Faltam 1 mm")]
+        [InlineData(199.7, 0, "Trecho reto de 19,9 cm")]
+        [InlineData(3000, 141, "de 14,1 cm: até 2,5 cm o ramal sai reto e a partir de 14,2 cm")]
+        [InlineData(3000, 25.3, "Desvio lateral de 2,6 cm")]
+        [InlineData(700.3, 500.5, "Faltam 0,1 cm")]
         public void SemRotaOMotivoTrazAMedida(double x, double y, string trecho)
         {
             Assert.Empty(TracadoRamal.CalcularAlternativas(Saida(), x, y, out string motivo));
@@ -112,7 +112,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             Assert.Null(motivo);
             // Sem a projeção de até 25 mm, quem chama TentarCalcular direto recebe o mesmo motivo com a medida.
             Assert.False(TracadoRamal.TentarCalcular(Saida(), 150, 0, out _, out motivo));
-            Assert.Contains("Trecho reto de 150 mm: o mínimo é 200 mm", motivo);
+            Assert.Contains("Trecho reto de 15 cm: o mínimo é 20 cm", motivo);
             Assert.False(TracadoRamal.TentarCalcular(Saida(dx: 0), 150, 0, out _, out motivo));
             Assert.Empty(TracadoRamal.CalcularAlternativas(Saida(dx: 0), 150, 0, out string semDirecao));
             Assert.Equal(motivo, semDirecao);
@@ -125,10 +125,10 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             Assert.Empty(TracadoRamal.CalcularAlternativas(Saida(), 700.3, 500.5, out _));
             Assert.NotEmpty(TracadoRamal.CalcularAlternativas(Saida(declividade: 5), 700.3, 500.5, out _));
             Assert.Empty(TracadoRamal.CalcularAlternativas(Saida(declividade: 5), 699.4, 500.5, out string motivo));
-            Assert.Contains("Faltam 1 mm", motivo);
+            Assert.Contains("Faltam 0,1 cm", motivo);
             // O limite do desvio lateral também segue a virada: 141,5 mm não cabem a 5% (141,57) e cabem a 1% (141,43).
             Assert.Empty(TracadoRamal.CalcularAlternativas(Saida(declividade: 5), 3000, 141.5, out motivo));
-            Assert.Contains("Desvio lateral de 141 mm", motivo);
+            Assert.Contains("Desvio lateral de 14,1 cm", motivo);
             Assert.NotEmpty(TracadoRamal.CalcularAlternativas(Saida(), 3000, 141.5, out _));
         }
 
@@ -141,7 +141,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
 
             Assert.False(TracadoRamal.TentarCalcular(Saida(), 199.99, 0, out rota, out string motivo));
             Assert.Null(rota);
-            Assert.Equal("Trecho reto de 199 mm: o mínimo é 200 mm.", motivo);
+            Assert.Equal("Trecho reto de 19,9 cm: o mínimo é 20 cm.", motivo);
         }
 
         [Fact]
@@ -153,7 +153,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
 
             Assert.False(TracadoRamal.TentarCalcular(Saida(), 3000, 199.99 * seno, out rota, out string motivo));
             Assert.Null(rota);
-            Assert.StartsWith("Desvio lateral de 141 mm", motivo);
+            Assert.StartsWith("Desvio lateral de 14,1 cm", motivo);
         }
 
         [Theory]

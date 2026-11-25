@@ -60,6 +60,13 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         public AcaoTracadoRamal Interpretar(AcaoTracadoRamal acao) =>
             PodeConfirmar && acao == AcaoTracadoRamal.FixarDestino ? AcaoTracadoRamal.Confirmar : acao;
         public void Alternar() { if (PodeAlternar) Indice = (Indice + 1) % Quantidade; }
+        public void RecusarMontagemAtual()
+        {
+            if (Atual == null) return;
+            _alternativas = _alternativas.Where((a, i) => i != Indice).ToArray();
+            if (Indice >= Quantidade) Indice = 0;
+            if (Quantidade == 0) Fixado = false;
+        }
         public void Ajustar() { if (!Encerrado) Fixado = false; }
         public void ReiniciarDestino()
         {

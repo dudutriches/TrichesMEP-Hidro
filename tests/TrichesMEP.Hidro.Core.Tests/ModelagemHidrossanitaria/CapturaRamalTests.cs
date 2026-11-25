@@ -44,7 +44,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             Assert.Contains("direção", CapturaRamal.NoCursor(Saida(), new[] { vertical }, 2010, 0, 40).Recusa);
             Assert.Null(CapturaRamal.NoCursor(Saida(), new[] { coletor, vertical }, 2100, 0, 40));
             // Nenhuma serve: fica o motivo da que chegou mais longe na validação (a cota do coletor), não o do tubo vertical.
-            Assert.Contains("20 mm acima", CapturaRamal.NoCursor(Saida(), new[] { Ponta(2000, 0, 960), vertical }, 2010, 0, 40).Recusa);
+            Assert.Contains("2 cm acima", CapturaRamal.NoCursor(Saida(), new[] { Ponta(2000, 0, 960), vertical }, 2010, 0, 40).Recusa);
             // Ponta de frente sem avanço para o desvio em S chegou mais longe que a prumada, em qualquer ordem de leitura.
             var deFrente = Ponta(699, 300, 1000 - (399 + 300 * Math.Sqrt(2)) / 100);
             var prumada = new PontaLivreRamal(12, 0, new Ponto(699, 300, 1500), new Ponto(0, 0, -1), 100, Sistema);
@@ -132,11 +132,20 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         {
             // A 1 % o ramal chega em 980; a ponta está 20 mm abaixo, onde só 2 % chegariam.
             var captura = Avaliar(Ponta(2000, 0, 960));
-            Assert.Contains("20 mm acima", captura.Recusa);
+            Assert.Contains("2 cm acima", captura.Recusa);
             Assert.Contains("2%", captura.Recusa);
+            Assert.DoesNotContain("eleve", captura.Recusa);
             Assert.Empty(captura.Alternativas);
 
-            Assert.Contains("acima da saída", Avaliar(Ponta(2000, 0, 1005)).Recusa);
+            string faltaAltura = Avaliar(Ponta(2000, 0, 985)).Recusa;
+            Assert.Contains("0,5 cm abaixo", faltaAltura);
+            Assert.Contains("eleve a tubulação afluente em 0,5 cm", faltaAltura);
+            string acimaDaOrigem = Avaliar(Ponta(2000, 0, 1005)).Recusa;
+            Assert.Contains("acima da saída", acimaDaOrigem);
+            Assert.Contains("eleve a tubulação afluente em 2,5 cm", acimaDaOrigem);
+            string nivelada = Avaliar(Ponta(2000, 0, 1000)).Recusa;
+            Assert.Contains("mesma cota", nivelada);
+            Assert.Contains("eleve a tubulação afluente em 2 cm", nivelada);
         }
 
         [Fact]
@@ -167,7 +176,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             // Atrás da origem.
             Assert.Contains("rota", Avaliar(Ponta(-2000, 0, 1020)).Recusa);
             // 10 mm fora do eixo: a rota livre seria projetada na reta e não chegaria na ponta.
-            Assert.Contains("10 mm", Avaliar(Ponta(2000, 10, 980)).Recusa);
+            Assert.Contains("1 cm", Avaliar(Ponta(2000, 10, 980)).Recusa);
             // Até meio milímetro conta como alinhada.
             Assert.Null(Avaliar(Ponta(2000, 0.4, 980)).Recusa);
         }
@@ -286,7 +295,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             // Ponta em linha, a 1%, 0,4 mm abaixo da cota da declividade: o trecho de 200 mm chega a 1,2%, não a 1%.
             CapturaRamal captura = Avaliar(Ponta(200, 0, 1000 - 200 * .01 - .4));
             Assert.Null(captura.Recusa);
-            Assert.Contains($"o ramal chega a {1.2:0.##}%", captura.Aviso);
+            Assert.Contains("o ramal chega a 1,2%", captura.Aviso);
         }
     }
 }
