@@ -232,8 +232,10 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 var j=Avancar(destino.PontoMm,-u.X,-u.Y,final,-100*q);
                 var joelho=new Ponto(b.X,b.Y,b.Z-nipleVertical);
                 double compr=Comprimento(joelho,j);
-                if(compr<3*db || nipleVertical+compr>DistanciaVentilada[Array.IndexOf(Diametros,db)]) yield break;
-                double f=1.35*db/compr;
+                // A tomada fica a 2 DN da boca (NBR 8160), ao longo do tubo (niple e diagonal), com 1,65 DN até a junção.
+                double ateTomada=2*db-nipleVertical;
+                if(compr<ateTomada+1.65*db || nipleVertical+compr>DistanciaVentilada[Array.IndexOf(Diametros,db)]) yield break;
+                double f=ateTomada/compr;
                 var tomadoB=new Ponto(joelho.X+(j.X-joelho.X)*f,joelho.Y+(j.Y-joelho.Y)*f,joelho.Z+(j.Z-joelho.Z)*f);
                 foreach(int vento in new[]{1,-1})
                 {
@@ -294,7 +296,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             foreach(double fim in new[]{db/2d,db,2d*db,4d*db,estacaoBacia-3*db}.Where(s=>s>Medida.Epsilon).Distinct())
             foreach(double reserva in new[]{2d*dc,3d*dc})
             {
-                var braco=LigacaoCaixaSanitaria.CaminhoDe45(caixa.SaidaMm,Centro(fim),c,eixoDaPorta,dc,reserva);
+                // Com o 1º trecho de pelo menos 4 DN, a tomada da caixa (mín(3 DN; metade dele)) fica a pelo menos 2 DN da boca (NBR 8160).
+                var braco=LigacaoCaixaSanitaria.CaminhoDe45(caixa.SaidaMm,Centro(fim),c,eixoDaPorta,dc,reserva,minimoInicial:4*dc);
                 if(braco!=null && braco.Count>=4)
                     foreach(var rede in Montar(braco,fim)) yield return rede;
             }
@@ -318,8 +321,6 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     declive=100*pretendida;
                 double primeiroCaixa=RotaRamal.Horizontal(bracoCaixa[0],bracoCaixa[1]);
                 double ateTomadaCaixa=Math.Min(3*dc,primeiroCaixa/2);
-                if(eixoDaJuncao.HasValue && bracoCaixa.Count>2 && primeiroCaixa<2.5*dc-1e-6)
-                    ateTomadaCaixa=0.4*primeiroCaixa;
                 double excesso=caixa.SaidaMm.Z-l*declive/100-cotaJuncao;
                 int trechoDeQueda=0;
                 if(quedaNoBraco && excesso>=2*dc)

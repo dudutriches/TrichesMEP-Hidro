@@ -147,6 +147,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     { yield return (1,true,true); yield return (-1,true,true); }
                 }
             }
+            // Fora das tentativas: a junção antecipada não lança e o motivo do destino tem precedência no lançamento.
+            string recusaDaTomada=null;
             foreach (var tentativa in Lados())
             {
                 int lado=tentativa.Lado;
@@ -164,10 +166,13 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     (int JuncoesInvertidas,int,double,int,double) custoMelhor=default;
                     var reservas=new Dictionary<(bool CaixaEmLinha,int Reserva),List<TrechoSanitario>>();
                     var custosReservas=new Dictionary<(bool,int),(double Folga,int Desvios,int Caixas,int Total,double Comprimento)>();
+                    string ultimaRecusa=null;
                     void Avaliar(List<TrechoSanitario> candidata)
                     {
                         if (candidata.Any(t=>!Medida.Finito(t.InicioMm) || !Medida.Finito(t.FimMm) ||
                             t.InicioMm.Equals(t.FimMm) || !Medida.Finito(Comprimento(t.InicioMm,t.FimMm)))) return;
+                        var foraDaNorma=ConferirTomadas(candidata);
+                        if(foraDaNorma!=null) { ultimaRecusa=recusaDaTomada=foraDaNorma; return; }
                         if(tentativa.Antecipar)
                         {
                             if(candidata.Any(t=>t.JuncaoMedida!=null))
@@ -213,7 +218,6 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                         var custo=CustoParaEscolha(candidata,saidas,orientar || caixaNoPar!=null && alvos.Count==1,orientar ? alvos : null);
                         if (melhor==null || custo.CompareTo(custoMelhor)<0) { melhor=candidata; custoMelhor=custo; }
                     }
-                    string ultimaRecusa=null;
                     if(orientar)
                         foreach(double eixoDeSaida in EixosParaSaida(rumo.Value))
                         foreach(bool compacto in new[]{true,false})
@@ -270,10 +274,10 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     deficits[mensagem]=recusasDestino.MenorDeficit;
                 }
             }
-            if (alternativas.Count == 0) throw new ArgumentException(
+            if (alternativas.Count == 0) throw new ArgumentException(ComRecusaDaTomada(
                 (alvos.Count>0 ? "Nenhuma das rotas avaliadas chegou a todos os destinos selecionados. " : "")+
                 string.Join(" ",recusas.OrderBy(r=>deficits[r]))+
-                (caixaNoPar!=null && alvos.Count==1 ? MargemDaCaixa(caixaNoPar,alvos[0]) : ""));
+                (caixaNoPar!=null && alvos.Count==1 ? MargemDaCaixa(caixaNoPar,alvos[0]) : ""),recusaDaTomada));
             if (caixaNoPar != null && alvos.Count == 1 && alternativas.Count == 2)
                 TestarAproximacaoMaisLonga(alternativas, saidas, alvos[0], pendencias);
             pendencias.AddRange(recusas);
@@ -546,12 +550,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     var a = ramal[1];
                     ramal[1] = new Ponto(a.X, a.Y, a.Z - sobra);
                 }
+                // A distância da tomada (2 DN e tabela 1) é conferida na rede pronta, por ConferirTomadas.
                 var tomada = Avancar(b.InicioDiagonal, dx, dy, ateTomada, declive);
-                double distanciaVent = 0;
-                for (int j = 1; j < ramal.Count; j++) distanciaVent += Comprimento(ramal[j - 1], ramal[j]);
-                distanciaVent += Comprimento(b.InicioDiagonal, tomada);
-                if (distanciaVent > DistanciaVentilada[Array.IndexOf(Diametros, b.Dn)])
-                    throw new ArgumentException($"Peça {b.Peca.Id}: a tomada excede a distância de ventilação da tabela 1.");
                 ramal.Add(tomada);
                 // Absorver a diferença entre a cota real e o ramal comum depois da tomada; preservar o último trecho a 45°.
                 var alto = Avancar(tomada, dx, dy, 2 * b.Dn, declive);

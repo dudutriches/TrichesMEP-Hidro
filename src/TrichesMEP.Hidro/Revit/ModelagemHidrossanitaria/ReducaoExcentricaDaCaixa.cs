@@ -285,6 +285,11 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             var tomada = k+(faceMenor-k)*fracaoTomada+(faceMenor-k).Normalize()*(avancoTomadaDn*tubos[menor].Diameter);
             if ((faceMenor-tomada).DotProduct((faceMenor-k).Normalize())<=doc.Application.ShortCurveTolerance)
                 throw new InvalidOperationException("A tomada ficaria além da face útil da redução.");
+            // 2 DN (NBR 8160) e o máximo adotado da tabela 1 na posição real do tê, ao longo dos tubos montados: boca da caixa,
+            // joelho e nó.
+            var foraDaNorma = PlanejadorSanitario.ConferirTomada(pequeno.PecaId.GetValueOrDefault(),pequeno.DnMm,
+                (fonte.DistanceTo(k)+k.DistanceTo(tomada))*304.8);
+            if (foraDaNorma!=null) throw new InvalidOperationException(foraDaNorma);
             Mover(tubos[primeiro],fonte,k);
             Mover(tubos[meio],k,tomada);
             Mover(tubos[menor],tomada,faceMenor);
