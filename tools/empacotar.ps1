@@ -140,7 +140,8 @@ try {
     $ids = @($faixa.botoes.id) -join '|'
     if ($faixa.aba -cne 'TrichesMEP Hidro' -or
         $ids -cnotin @('EstudosPreliminares|DiagnosticoRede', 'EstudosPreliminares|DiagnosticoRede|TracarRamal',
-            'EstudosPreliminares|DiagnosticoRede|TracarRamal|OneClickModelling')) {
+            'EstudosPreliminares|DiagnosticoRede|TracarRamal|OneClickModelling',
+            'EstudosPreliminares|DiagnosticoRede|TracarRamal|OneClickModelling|VentilarRamal')) {
         Falhar 'faixa.json deve conter apenas os comandos hidrossanitarios previstos'
     }
     $icones = @(foreach ($botao in $faixa.botoes) {

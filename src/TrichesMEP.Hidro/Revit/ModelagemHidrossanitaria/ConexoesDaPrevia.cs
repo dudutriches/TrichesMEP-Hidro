@@ -498,11 +498,11 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             return ids;
         }
 
-        internal static void ConferirAnguloDoJoelho(FamilyInstance conexao,double previsto)
+        internal static void ConferirAnguloDoJoelho(FamilyInstance conexao,double previsto,double tolerancia=1)
         {
             var bocas=PortasFisicas(conexao).ToArray();
             double graus=180-bocas[0].CoordinateSystem.BasisZ.AngleTo(bocas[1].CoordinateSystem.BasisZ)*180/Math.PI;
-            if (Math.Abs(graus-previsto)>1) throw new InvalidOperationException($"O ângulo montado, {graus:0.#}°, divergiu do eixo proposto de {previsto:0.#}°.");
+            if (Math.Abs(graus-previsto)>tolerancia) throw new InvalidOperationException($"O ângulo montado, {graus:0.#}°, divergiu do eixo proposto de {previsto:0.#}°.");
         }
 
         internal static IEnumerable<Connector> PortasFisicas(FamilyInstance f) =>
@@ -581,7 +581,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             }
         }
 
-        private sealed class Falhas : IFailuresPreprocessor
+        internal sealed class Falhas : IFailuresPreprocessor
         {
             internal string Motivo { get; private set; }
             public FailureProcessingResult PreprocessFailures(FailuresAccessor acesso)
