@@ -23,7 +23,7 @@ public static class HidroIconeLimites {
 }
 '@
 }
-foreach ($nome in 'estudos-preliminares','relatorio','tracar-ramal') {
+foreach ($nome in 'estudos-preliminares','relatorio','tracar-ramal','ventilar-ramal') {
     $origem = New-Object Drawing.Bitmap((Join-Path $PastaIcones "originais\$nome.png"))
     try {
         $limites = [HidroIconeLimites]::Visiveis($origem)

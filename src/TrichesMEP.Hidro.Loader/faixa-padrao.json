@@ -44,7 +44,7 @@
       "texto": "Ventilar\nRamal",
       "formato": "grande",
       "comando": "TrichesMEP.Hidro.Comandos.VentilarRamal",
-      "icone": "tracar-ramal"
+      "icone": "ventilar-ramal"
     }
   ]
 }

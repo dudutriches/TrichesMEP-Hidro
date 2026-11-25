@@ -7,3 +7,5 @@ Ilustrações próprias geradas para esta interface em 13/11/2026 a partir da re
 O preparo elimina as margens quase transparentes da exportação (alfa até 8/255) e centraliza a ilustração sem deformá-la. A arte ocupa 90% da área útil, que desconta 1 px de margem nos ícones da faixa e 4 px na dica expandida. Os originais permanecem intactos. O Revit ajusta imagens grandes ao espaço nativo de 32 px; aumentar o arquivo sozinho não amplia esse espaço.
 
 A janela de Estudos usa imagens próprias em `ui/estudos-preliminares/`, porque o domínio local do WebView só expõe a pasta `ui/`. Este preparo não as altera.
+
+`ventilar-ramal` (25/11/2026) não veio do gerador de imagens: é desenhada por script no estilo do ícone final do One Click (tubos cinza grossos, conexões azuis, cursor com halo branco). O gerador fica em `originais/ventilar-ramal.gera.mjs`; ele grava um XAML de 512 px que é renderizado a 1024 px em `originais/ventilar-ramal.png`.
