@@ -20,6 +20,11 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         // Limite da pesquisa local de colunas para estas prévias, em mm.
         public const double AlcanceMm = 6000;
 
+        // Regras do encaixe na coluna, conferidas também pelas saídas da alça (SaidasDaAlca).
+        internal static double AfastamentoMinimo(double dnEspera, double dnColuna) => Math.Max(2 * dnEspera, (dnEspera + dnColuna) / 2);
+        internal static double MargemNasPontas(double dnColuna) => 2 * dnColuna;
+        internal static double EspacamentoEntreChegadas(double dnColuna) => 3 * dnColuna;
+
         public static IReadOnlyList<AlternativaSanitaria> ProporComSaidas(AlternativaSanitaria alternativa,
             double? topoAparelhosMm, IReadOnlyList<ColunaVentilacao> colunas, string sistemasComClasseSanitaria = null)
         {
@@ -113,8 +118,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 Distancia = distancia;
                 Diagonal = diagonal;
                 Subida = (distancia - diagonal) * 0.01 + diagonal;
-                Minima = Math.Max(inicioMinimo + Subida, coluna.BaseMm.Z + 2 * coluna.DnMm);
-                Maxima = coluna.TopoMm - 2 * coluna.DnMm;
+                Minima = Math.Max(inicioMinimo + Subida, coluna.BaseMm.Z + MargemNasPontas(coluna.DnMm));
+                Maxima = coluna.TopoMm - MargemNasPontas(coluna.DnMm);
             }
             internal readonly ColunaVentilacao Coluna;
             internal readonly double Distancia, Diagonal, Subida, Minima, Maxima;
@@ -129,7 +134,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 .OrderBy(c => RotaRamal.Horizontal(espera.FimMm, c.BaseMm)).ThenBy(c => c.Id))
             {
                 double distancia = RotaRamal.Horizontal(espera.FimMm, coluna.BaseMm);
-                double minimo = Math.Max(perna, (espera.DnMm + coluna.DnMm) / 2);
+                double minimo = AfastamentoMinimo(espera.DnMm, coluna.DnMm);
                 if (distancia < minimo - Medida.Epsilon || distancia > AlcanceMm + Medida.Epsilon) continue;
                 // Num desvio curto, uma diagonal única evita um trecho sem espaço entre bolsas.
                 double diagonal = distancia < 2 * perna - Medida.Epsilon ? distancia : perna;
@@ -141,7 +146,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         private static IEnumerable<double> CotasLivres(Opcao opcao, TrechoSanitario espera,
             List<double> ocupadas, List<TrechoSanitario> obstaculos)
         {
-            double espacamento = 3 * opcao.Coluna.DnMm;
+            double espacamento = EspacamentoEntreChegadas(opcao.Coluna.DnMm);
             // Além do encaixe mais baixo, testar a passagem por cima dos tubos existentes e o limite do topo.
             var candidatas = new SortedSet<double> { opcao.Minima, opcao.Maxima };
             foreach (double ocupada in ocupadas)

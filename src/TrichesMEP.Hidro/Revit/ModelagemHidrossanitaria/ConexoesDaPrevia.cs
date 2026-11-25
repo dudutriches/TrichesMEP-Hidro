@@ -432,7 +432,10 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     vigas.Conferir(doc,elementos,opcao.Pecas.Select(p => p.Id),vista,problemas.Count == 0 && impedimentos.Count == 0);
                     if (familias.Count > 0)
                     {
-                        var geometrias = GeometriaVisualFamilia.Capturar(doc,vista,familias.Keys);
+                        var copia = CopiaFechada(doc,vista);
+                        if (copia == null) notas.Add("Conexões desenhadas pelo corpo físico: o Revit não duplicou a vista para a captura.");
+                        IReadOnlyDictionary<int,GeometriaVisualFamilia> geometrias = copia == null
+                            ? new Dictionary<int,GeometriaVisualFamilia>() : GeometriaVisualFamilia.Capturar(doc,copia,familias.Keys);
                         foreach (var item in familias)
                         {
                             var f = (FamilyInstance)doc.GetElement(new ElementId(item.Key));
@@ -451,6 +454,18 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                         throw new InvalidOperationException("O Revit não confirmou a reversão do ensaio de conexões.");
                 }
             }
+        }
+
+        // A exportação da vista aberta na tela levou 15 min com o tê inclinado a 45° (diário do Revit, 24/11/2026), e a
+        // mesma exportação numa vista fechada leva cerca de 1 s. A cópia nasce dentro do grupo do ensaio e some na reversão.
+        // Sem cópia devolve null, para a captura nunca voltar à vista aberta.
+        private static View CopiaFechada(Document doc, View vista)
+        {
+            if (!vista.CanViewBeDuplicated(ViewDuplicateOption.Duplicate)) return null;
+            View copia = null;
+            var falha = Transacao(doc, "One Click · cópia da vista para a captura",
+                () => copia = doc.GetElement(vista.Duplicate(ViewDuplicateOption.Duplicate)) as View);
+            return falha == null && copia != null && copia.IsValidObject ? copia : null;
         }
 
         private static List<int> MontarConexao(Document doc,TopologiaConexoesSanitarias topologia,NoConexaoSanitaria no,
