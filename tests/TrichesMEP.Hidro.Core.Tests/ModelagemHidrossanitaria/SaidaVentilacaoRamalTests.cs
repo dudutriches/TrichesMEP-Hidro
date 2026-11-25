@@ -90,19 +90,5 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         {
             Assert.Equal(esperado, SaidaVentilacaoRamal.DnVentilacao(dnRamal));
         }
-
-        [Theory]
-        [InlineData("Tê 90 PVC Esgoto", true)]
-        [InlineData("Tee - Generic", true)]
-        [InlineData("Conexao_te PVC", true)]
-        [InlineData("Junção 45 PVC", false)]
-        [InlineData("Wye", false)]
-        [InlineData("Tê de inspeção", false)]
-        [InlineData("Junção dupla", false)]
-        [InlineData("Double Tee", false)]
-        public void NomesDeTe(string nome, bool esperado)
-        {
-            Assert.Equal(esperado, SaidaVentilacaoRamal.EhNomeDeTe(nome));
-        }
     }
 }

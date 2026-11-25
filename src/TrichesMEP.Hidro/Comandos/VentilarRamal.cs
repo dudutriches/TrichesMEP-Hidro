@@ -45,6 +45,12 @@ namespace TrichesMEP.Hidro.Comandos
                             if (atual != null) atual = Tentar(() => MontadorVentilacaoRamal.TrocarLado(ui.Document, atual)) ?? atual;
                             continue;
                         }
+                        // O gancho do Enter e a projeção do clique valem só para a vista em que o comando abriu.
+                        if (ui.ActiveGraphicalView?.Id != vista.Id)
+                        {
+                            Dialogos.Aviso("A vista mudou. Abra o Ventilar Ramal de novo na vista em que vai trabalhar.");
+                            return Result.Succeeded;
+                        }
                         var tubo = (Pipe)ui.Document.GetElement(escolha);
                         atual = Tentar(() => MontadorVentilacaoRamal.Montar(ui.Document, tubo, escolha.GlobalPoint, vista)) ?? atual;
                     }

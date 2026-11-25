@@ -31,15 +31,6 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             return null;
         }
 
-        /// <summary>Mesma regra de nome de <c>JuncaoTemporaria.Tentativas</c>: tê simples, sem junção, dupla ou inspeção.</summary>
-        public static bool EhNomeDeTe(string familiaETipo)
-        {
-            string nome = (familiaETipo ?? "").ToLowerInvariant();
-            if (nome.Contains("dupl") || nome.Contains("inspe") || nome.Contains("invert") || nome.Contains("double") ||
-                nome.Contains("jun") || nome.Contains("wye")) return false;
-            return nome.Contains("tê") || nome.Contains("_te") || nome.Contains("tee");
-        }
-
         public static SaidaVentilacaoRamal Tracar(Ponto eixoRamal, Ponto teMm, int lado, double inclinadoMm)
         {
             if (lado != 1 && lado != -1) throw new ArgumentException("O lado da saída deve ser 1 ou -1.", nameof(lado));

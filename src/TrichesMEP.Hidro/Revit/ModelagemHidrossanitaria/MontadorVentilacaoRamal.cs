@@ -68,7 +68,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 var te = TeDasPreferencias(doc, ramal, outro, v, boca, out var lateral);
                 v.Te = te.Id;
                 MontarSaida(doc, v, lateral, 1);
-                ConferirRamal(ramal, outro, eixo, a, sistemaRamal.Id, dnRamal, vizinhos);
+                ConferirRamal(ramal, outro, v.TipoTubo, eixo, a, sistemaRamal.Id, dnRamal, vizinhos);
                 return v;
             });
 
@@ -106,11 +106,16 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         {
             using (var t = new Transaction(doc, nome))
             {
-                t.Start();
+                if (t.Start() != TransactionStatus.Started) throw new RecusaVentilacao("O Revit recusou a transação da ventilação.");
+                // Erro no commit vira rollback com o motivo, em vez do diálogo do Revit, que poderia apagar peças e deixar o ramal cortado.
+                var falhas = new ConexoesDaPrevia.Falhas();
+                using (var op = t.GetFailureHandlingOptions())
+                    t.SetFailureHandlingOptions(op.SetFailuresPreprocessor(falhas).SetClearAfterRollback(true));
                 try
                 {
                     var v = montar();
-                    if (t.Commit() != TransactionStatus.Committed) throw new RecusaVentilacao("O Revit não confirmou a ventilação.");
+                    if (t.Commit() != TransactionStatus.Committed)
+                        throw new RecusaVentilacao(falhas.Motivo ?? "O Revit não confirmou a ventilação.");
                     return v;
                 }
                 catch (Exception ex)
@@ -131,21 +136,17 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 : "O projeto tem mais de um sistema de ventilação: " + string.Join(", ", vent.Select(s => s.Name)) + ".");
         }
 
-        // Tenta o tê que o Revit escolhe. Se vier uma junção, promove cada regra de tê da lista, uma por vez,
-        // e devolve a ordem original antes de seguir: as preferências do tipo terminam como estavam.
+        // Tenta o tê que o Revit escolhe. Se vier outra peça (uma junção Y), promove cada regra seguinte da lista, uma por vez,
+        // e devolve a ordem original antes de seguir: as preferências do tipo terminam como estavam. Só passa um tê de 3 bocas
+        // com a lateral a 90° (TentarTe), por isso não se filtra a regra pelo nome da família.
         private static FamilyInstance TeDasPreferencias(Document doc, Pipe ramal, Pipe outro, VentilacaoMontada v, XYZ boca,
             out Connector lateral)
         {
             var tipo = (PipeType)doc.GetElement(ramal.GetTypeId());
-            var rpm = tipo.RoutingPreferenceManager;
-            var regras = new List<int> { -1 };
-            for (int i = 1; i < rpm.GetNumberOfRules(Juncoes); i++)
-                using (var regra = rpm.GetRule(Juncoes, i))
-                    if (doc.GetElement(regra.MEPPartId) is FamilySymbol s && SaidaVentilacaoRamal.EhNomeDeTe(s.FamilyName + " " + s.Name))
-                        regras.Add(i);
-            foreach (int i in regras)
+            int total = tipo.RoutingPreferenceManager.GetNumberOfRules(Juncoes);
+            for (int i = 0; i < total; i++)
             {
-                if (i > 0) Mover(rpm, i, 0);
+                if (i > 0) Mover(tipo, i, 0);
                 try
                 {
                     using (var st = new SubTransaction(doc))
@@ -156,17 +157,21 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                         st.RollBack();
                     }
                 }
-                finally { if (i > 0) Mover(rpm, 0, i); }
+                finally { if (i > 0) Mover(tipo, 0, i); }
             }
             throw new RecusaVentilacao($"O tipo {tipo.Name} não tem tê a 90° nas preferências de roteamento para DN " +
                 $"{ramal.Diameter * Mm:0} × {v.DnVentilacaoMm:0}.");
         }
 
-        private static void Mover(RoutingPreferenceManager rpm, int de, int para)
+        // O gerenciador é pedido de novo a cada vez: o rollback de uma SubTransaction pode invalidar o anterior.
+        private static void Mover(PipeType tipo, int de, int para)
         {
-            var regra = rpm.GetRule(Juncoes, de);
-            rpm.RemoveRule(Juncoes, de);
-            rpm.AddRule(Juncoes, regra, para);
+            var rpm = tipo.RoutingPreferenceManager;
+            using (var regra = rpm.GetRule(Juncoes, de))
+            {
+                rpm.RemoveRule(Juncoes, de);
+                rpm.AddRule(Juncoes, regra, para);
+            }
         }
 
         private static FamilyInstance TentarTe(Document doc, Pipe ramal, Pipe outro, VentilacaoMontada v, XYZ boca, out Connector lateral)
@@ -189,7 +194,10 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             doc.Delete(sonda.Id);
             doc.Regenerate();
             lateral = te.MEPModel.ConnectorManager.Lookup(id);
-            return lateral == null || lateral.IsConnected ? null : te;
+            if (lateral == null || lateral.IsConnected) return null;
+            if (lateral.CoordinateSystem.BasisZ.AngleTo(boca) > 0.5 * Math.PI / 180)
+                throw new RecusaVentilacao("O tê não ficou com a boca na direção prevista da ventilação.");
+            return te;
         }
 
         private static void MontarSaida(Document doc, VentilacaoMontada v, Connector lateral, int lado)
@@ -227,13 +235,13 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     r.Owner.Id != tubo.Id && c.IsConnectedTo(r)).Select(r => (r.Owner.Id.IntegerValue, r.Id))))).ToArray();
 
         // Como em DerivacaoNaPrumada: o corte e o tê não podem mudar tipo, sistema, DN, eixo nem os vizinhos das pontas.
-        private static void ConferirRamal(Pipe ramal, Pipe outro, XYZ eixo, XYZ origem, ElementId sistema, double dnMm,
+        private static void ConferirRamal(Pipe ramal, Pipe outro, ElementId tipo, XYZ eixo, XYZ origem, ElementId sistema, double dnMm,
             (XYZ Origem, HashSet<(int, int)> Ligacoes)[] antes)
         {
             foreach (var tubo in new[] { ramal, outro })
             {
                 var linha = ((LocationCurve)tubo.Location).Curve;
-                if (tubo.GetTypeId() != ramal.GetTypeId() || MontadorRamal.Sistema(tubo)?.Id != sistema ||
+                if (tubo.GetTypeId() != tipo || MontadorRamal.Sistema(tubo)?.Id != sistema ||
                     Math.Abs(tubo.Diameter * Mm - dnMm) > .5 ||
                     Enumerable.Range(0, 2).Any(i => (linha.GetEndPoint(i) - origem).CrossProduct(eixo).GetLength() * Mm > .5))
                     throw new RecusaVentilacao("O tê mudou o sistema, o tipo, o DN ou o eixo do ramal.");

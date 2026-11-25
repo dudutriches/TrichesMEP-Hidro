@@ -581,7 +581,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             }
         }
 
-        private sealed class Falhas : IFailuresPreprocessor
+        internal sealed class Falhas : IFailuresPreprocessor
         {
             internal string Motivo { get; private set; }
             public FailureProcessingResult PreprocessFailures(FailuresAccessor acesso)
