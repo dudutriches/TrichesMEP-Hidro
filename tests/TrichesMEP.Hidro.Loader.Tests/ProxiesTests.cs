@@ -19,11 +19,11 @@ namespace TrichesMEP.Hidro.Loader.Tests
 
             foreach (var botao in botoes)
             {
-                Assert.Contains("public sealed class Cmd_" + botao.Id + " : IExternalCommand", fonte);
+                Assert.Matches(@"\[Transaction\(TransactionMode\.Manual\)\]\s+public sealed class Cmd_" +
+                    Regex.Escape(botao.Id) + @" : IExternalCommand", fonte);
                 Assert.Contains("Encaminhador.Executar(App.Comando(\"" + botao.Id + "\"), commandData, ref message, elements)", fonte);
             }
             Assert.Equal(botoes.Count, Regex.Matches(fonte, @"class Cmd_\w+ : IExternalCommand").Count);
-            Assert.Equal(botoes.Count, Regex.Matches(fonte, @"\[Transaction\(TransactionMode\.Manual\)\]").Count);
         }
     }
 }

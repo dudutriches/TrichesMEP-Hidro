@@ -1,0 +1,104 @@
+[
+  {
+    "opcao": "Implantação atual · Ramal comum pelo lado A",
+    "vista": "CANTEIRO - FASE 1",
+    "segmentosCaixa": 4,
+    "joelhosCaixa": 1,
+    "angulosCaixaGraus": [
+      44.990509934154886
+    ],
+    "tuboCaixaMm": 1341.4123170336231,
+    "joelhosRede": 5,
+    "tuboTotalMm": 6175.427606492519,
+    "tuboEsgotoMm": 4824.961900169048,
+    "tomadasVentilacao": 2,
+    "completa": true,
+    "pendencias": [],
+    "sha256": "999DDFDEBA0B52900224166B589DC158EBF1191471A83C2A8C7B27898B38A6AE"
+  },
+  {
+    "opcao": "Caixa à direita da bacia · Ramal comum pelo lado A",
+    "vista": "CANTEIRO - FASE 1",
+    "segmentosCaixa": 4,
+    "joelhosCaixa": 0,
+    "angulosCaixaGraus": [],
+    "tuboCaixaMm": 1541.8338805232834,
+    "joelhosRede": 4,
+    "tuboTotalMm": 5329.346176269045,
+    "tuboEsgotoMm": 3978.880469945572,
+    "tomadasVentilacao": 2,
+    "completa": true,
+    "pendencias": [],
+    "sha256": "C8645F1D508B9D176741923451574B87EAF562FC6CE56F0E230D53EAFE62815B"
+  },
+  {
+    "opcao": "Caixa à esquerda da bacia · Ramal comum pelo lado A",
+    "vista": "CANTEIRO - FASE 1",
+    "segmentosCaixa": 6,
+    "joelhosCaixa": 3,
+    "angulosCaixaGraus": [
+      44.990509934154886,
+      44.99050993415858,
+      44.990509934154886
+    ],
+    "tuboCaixaMm": 1881.818772286601,
+    "joelhosRede": 7,
+    "tuboTotalMm": 5972.714749034269,
+    "tuboEsgotoMm": 4622.249042710798,
+    "tomadasVentilacao": 2,
+    "completa": true,
+    "pendencias": [],
+    "sha256": "8184946DD7C4A0379BEFA61C5074D8839D4F3C51AF4B904E8397DF91CAA5C239"
+  },
+  {
+    "opcao": "Implantação atual · Ramal comum pelo lado B",
+    "vista": "CANTEIRO - FASE 1",
+    "segmentosCaixa": 4,
+    "joelhosCaixa": 1,
+    "angulosCaixaGraus": [
+      44.99050993415625
+    ],
+    "tuboCaixaMm": 2634.8278038780863,
+    "joelhosRede": 5,
+    "tuboTotalMm": 8025.019699832459,
+    "tuboEsgotoMm": 6674.55399350898,
+    "tomadasVentilacao": 2,
+    "completa": true,
+    "pendencias": [],
+    "sha256": "62D1D7D43B74429B21469B10B6B96F487FD0158251D870D963E40DA8846BFEFC"
+  },
+  {
+    "opcao": "Caixa à direita da bacia · Ramal comum pelo lado B",
+    "vista": "CANTEIRO - FASE 1",
+    "segmentosCaixa": 6,
+    "joelhosCaixa": 3,
+    "angulosCaixaGraus": [
+      44.99050993415858,
+      44.990509934154886,
+      44.99050993416094
+    ],
+    "tuboCaixaMm": 1881.818772286601,
+    "joelhosRede": 7,
+    "tuboTotalMm": 5972.713758984277,
+    "tuboEsgotoMm": 4622.248052660806,
+    "tomadasVentilacao": 2,
+    "completa": true,
+    "pendencias": [],
+    "sha256": "0A719E6BCF315F48C4AE6B9BD491D180881728AB49086EE20BB144D8C22F1B21"
+  },
+  {
+    "opcao": "Caixa à esquerda da bacia · Ramal comum pelo lado B",
+    "vista": "CANTEIRO - FASE 1",
+    "segmentosCaixa": 4,
+    "joelhosCaixa": 0,
+    "angulosCaixaGraus": [],
+    "tuboCaixaMm": 1541.8348807232317,
+    "joelhosRede": 4,
+    "tuboTotalMm": 5329.348596611121,
+    "tuboEsgotoMm": 3978.8828902876417,
+    "tomadasVentilacao": 2,
+    "completa": true,
+    "pendencias": [],
+    "sha256": "D4B76C8A1672E0C29727247EE6E7312E4512D4D03637FC7E78AC290BEC80A2CD"
+  }
+]

@@ -81,6 +81,7 @@ namespace TrichesMEP.Hidro.Janelas
                 _janela = new Window
                 {
                     Title = titulo, Width = 440, SizeToContent = SizeToContent.Height,
+                    FontFamily = FonteDasJanelas.Familia,
                     ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterScreen,
                     ShowInTaskbar = false, Topmost = true, Content = painel
                 };

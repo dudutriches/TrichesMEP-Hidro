@@ -4,6 +4,7 @@ Plugin independente para projeto hidrossanitário no **Revit 2023**, extraído d
 
 ## Funcionalidades
 
+- **One Click Modelling** mostra as famílias e as conexões na vista do Revit. Ao selecionar os aparelhos, você pode incluir uma boca de destino por rede de esgoto, gordura e serviço. Pressione **Espaço** para comparar as posições da caixa, os joelhos, o comprimento dos ramais e a chegada ao coletor. **Detalhes** mostra as pendências de montagem e as interferências com vigas. Use **Esc** para encerrar. [Uso e critérios de projeto](docs/ONE-CLICK-MODELLING.md)
 - **Estudos Preliminares:** população, consumo diário, reservatórios e resíduos; leitura revisável dos ambientes do próprio projeto e da arquitetura vinculada RVT/IFC; arquivos externos JSON e memoriais em PDF. Mantém capa e logo Triches, sem quadro de ambientes.
 - **Diagnóstico de redes:** leitura da rede conectada aos tubos selecionados, premissas revisáveis e relatório. Não altera o modelo.
 - **Traçar Ramal:** traçado interativo, com prévia no cursor, alternativas a 45°, destino ajustável e continuação pela última ponta. DN herdado, declividade informada e confirmação antes da criação. Consulte [uso e limites](docs/TRACADO-INTERATIVO.md).
@@ -12,6 +13,7 @@ Plugin independente para projeto hidrossanitário no **Revit 2023**, extraído d
 
 | Branch | Conteúdo |
 |---|---|
+| `feat/one-click-modelling` | Prévia de interligações sanitárias, derivada de `feat/tracado-robustez` |
 | `main` | Estudos Preliminares, diagnóstico e infraestrutura independente |
 | `feat/tracar-ramal` | Base da main mais o protótipo de modelagem |
 | `feat/hidro-revit-qa` | Leitura do projeto atual e refinamento da interface de Estudos |

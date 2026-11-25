@@ -297,7 +297,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             catch (Exception ex) { Log.Erro("Traçar Ramal: não foi possível ler a vista ou o documento ativos.", ex); return false; }
         }
         private static UIView VistaUi(UIDocument ui, ElementId vistaId) => ui.GetOpenUIViews().First(v => v.ViewId == vistaId);
-        private static AreaViewportRamal AreaDaVista(UIDocument ui, ElementId vistaId)
+        internal static AreaViewportRamal AreaDaVista(UIDocument ui, ElementId vistaId)
         {
             var r = VistaUi(ui, vistaId).GetWindowRectangle();
             return new AreaViewportRamal { Esquerda = r.Left, Topo = r.Top, Direita = r.Right, Base = r.Bottom };

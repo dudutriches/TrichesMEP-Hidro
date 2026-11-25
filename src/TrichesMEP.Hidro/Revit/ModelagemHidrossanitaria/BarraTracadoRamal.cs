@@ -48,7 +48,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             ShowInTaskbar = false;
             ShowActivated = false;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
-            FontFamily = new FontFamily("Segoe UI");
+            FontFamily = Janelas.FonteDasJanelas.Familia;
             FontSize = 13;
             UseLayoutRounding = true;
             Background = Papel;

@@ -32,6 +32,24 @@
       "comando": "TrichesMEP.Hidro.Comandos.TracarRamal",
       "dica": "Mantenha a inclinação do tubo ou informe outra. Clique na ponta para prolongar o tubo ou no corpo para abrir uma derivação. A prévia indica a ligação à ponta ou ao corpo de outro tubo. Clique para fixar e pressione Enter para criar.",
       "icone": "tracar-ramal"
+    },
+    {
+      "id": "OneClickModelling",
+      "painel": "Modelagem",
+      "texto": "One Click\nModelling",
+      "formato": "grande",
+      "comando": "TrichesMEP.Hidro.Comandos.OneClickModelling",
+      "dica": "Conclua a seleção para ver a prévia na vista. Use Espaço para percorrer as configurações, Detalhes para conferir o cálculo e Esc para encerrar.",
+      "icone": "tracar-ramal"
+    },
+    {
+      "id": "VentilarRamal",
+      "painel": "Modelagem",
+      "texto": "Ventilar\nRamal",
+      "formato": "grande",
+      "comando": "TrichesMEP.Hidro.Comandos.VentilarRamal",
+      "dica": "Clique num tubo de esgoto, em planta ou em 3D ortográfica, para inserir a ventilação: tê girado, joelho de 45° e 15 cm de tubo em aclive de 1%. Enter vira o lado da última; clique em outro tubo para a próxima; Esc encerra.",
+      "icone": "tracar-ramal"
     }
   ]
 }

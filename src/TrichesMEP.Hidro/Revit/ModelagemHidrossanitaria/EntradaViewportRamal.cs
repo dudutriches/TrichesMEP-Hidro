@@ -18,6 +18,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private static readonly List<EntradaViewportRamal> LimpezasPendentes = new List<EntradaViewportRamal>();
         private readonly IntPtr _dono, _barra;
         private readonly uint _thread;
+        private readonly bool _somentePrevia;
         private readonly Action<AcaoTracadoRamal, int, int> _pedir;
         private readonly Hook _callback;
         private readonly EntradaTracadoRamal _entrada = new EntradaTracadoRamal();
@@ -26,17 +27,18 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private bool _descartada, _falhou;
 
         internal EntradaViewportRamal(IntPtr dono, IntPtr barra, AreaViewportRamal area,
-            Action<AcaoTracadoRamal, int, int> pedir)
+            Action<AcaoTracadoRamal, int, int> pedir, bool somentePrevia = false)
         {
             if (dono == IntPtr.Zero) throw new ArgumentException("Janela principal do Revit não informada.", nameof(dono));
             _pedir = pedir ?? throw new ArgumentNullException(nameof(pedir));
+            _somentePrevia = somentePrevia;
             _dono = dono; _barra = barra;
             _thread = GetWindowThreadProcessId(dono, out _);
             if (_thread == 0 || _thread != GetCurrentThreadId())
                 throw new InvalidOperationException("A entrada do ramal precisa iniciar na thread do Revit.");
             TentarLimpezasPendentes();
             AtualizarArea(area);
-            if (_vista == IntPtr.Zero)
+            if (_vista == IntPtr.Zero && !_somentePrevia)
                 throw new InvalidOperationException("Não foi possível identificar a janela da vista para o ramal.");
             _callback = Processar;
             _hook = SetWindowsHookEx(3, _callback, IntPtr.Zero, _thread); // WH_GETMESSAGE local; nunca global.
@@ -48,6 +50,14 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         {
             _area = area;
             IntPtr melhor = _descartada ? IntPtr.Zero : LocalizarVista(_dono, area);
+            if (melhor == IntPtr.Zero && _somentePrevia && !_descartada)
+            {
+                // Uma aba destacada é outra janela superior. Somente uma vista pertencente à mesma thread do Revit.
+                var centro = new PontoTela { X = area.Esquerda + (area.Direita - area.Esquerda) / 2,
+                    Y = area.Topo + (area.Base - area.Topo) / 2 };
+                for (IntPtr j = WindowFromPoint(centro); j != IntPtr.Zero && GetWindowThreadProcessId(j, out _) == _thread; j = GetParent(j))
+                    if (j != _barra && JanelaNativa.Area(j, out var r) && area.MesmaArea(r)) { melhor = j; break; }
+            }
             if (_vista != melhor) Suspender();
             _vista = melhor;
         }
@@ -96,7 +106,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private bool RevitOuBarraNaFrente()
         {
             IntPtr frente = GetForegroundWindow();
-            return frente == _dono || frente == _barra;
+            return frente == _dono || frente == _barra || _somentePrevia && _vista != IntPtr.Zero && frente == GetAncestor(_vista, 2);
         }
 
         private bool VistaDisponivel()
@@ -146,14 +156,14 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                         decisao = _entrada.Escoar(mensagem.Tipo, tecla, repetida, Pressionada, mensagem.Tempo);
                         if (escoando && !_entrada.Escoando) Desligar();
                     }
-                    else if (mouse || teclado)
+                    else if (_somentePrevia ? teclado && (tecla == EntradaTracadoRamal.Espaco || tecla == EntradaTracadoRamal.Esc) : mouse || teclado)
                     {
                         bool escopo = NaVista(mensagem.Janela) && VistaDisponivel()
                             && (!mouse || _area.Contem(mensagem.X, mensagem.Y));
                         // Esc com o foco na barra também é da sessão: durante a montagem a barra pode nem receber a tecla.
                         // O Esc que fecha o menu do sistema da barra ou desfaz o arraste dela continua do Windows: a
                         // política encerra com Esc mesmo com a entrada suspensa.
-                        escopo |= teclado && tecla == EntradaTracadoRamal.Esc && _barra != IntPtr.Zero
+                        escopo |= teclado && (tecla == EntradaTracadoRamal.Esc || _somentePrevia && tecla == EntradaTracadoRamal.Espaco) && _barra != IntPtr.Zero
                             && (mensagem.Janela == _barra || IsChild(_barra, mensagem.Janela)) && SemMenuNemArraste();
                         bool modificador = Pressionada(0x10) || Pressionada(0x11) || Pressionada(0x12)
                             || Pressionada(0x5B) || Pressionada(0x5C);
@@ -182,7 +192,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         internal void FocarVista()
         {
             if (_descartada || _vista == IntPtr.Zero || NaVista(GetFocus()) || !RevitOuBarraNaFrente()) return;
-            SetForegroundWindow(_dono);
+            SetForegroundWindow(_somentePrevia ? GetAncestor(_vista, 2) : _dono);
             SetFocus(_vista);
         }
 
@@ -191,7 +201,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             _descartada = true;
             // A tecla ou o clique que encerrou a sessão pode continuar: o hook fica até a soltura e o prazo do clique duplo (ver Escoar).
             bool vivo = _hook != IntPtr.Zero && !_falhou;
-            _entrada.Encerrar(vivo ? EntradaTracadoRamal.Identidades.Where(Pressionada) : new int[0], vivo ? (int)GetDoubleClickTime() : 0);
+            _entrada.Encerrar(vivo ? EntradaTracadoRamal.Identidades.Where(t => Pressionada(t) &&
+                (!_somentePrevia || t == EntradaTracadoRamal.Espaco || t == EntradaTracadoRamal.Esc)) : new int[0], vivo ? (int)GetDoubleClickTime() : 0);
             if (!_entrada.Escoando) Desligar();
             else if (!LimpezasPendentes.Contains(this)) LimpezasPendentes.Add(this);
         }
@@ -235,6 +246,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         [DllImport("user32.dll")] private static extern bool IsChild(IntPtr dono, IntPtr janela);
         [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr janela);
         [DllImport("user32.dll")] private static extern IntPtr GetParent(IntPtr janela);
+        [DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr janela, uint tipo);
         [DllImport("user32.dll")] private static extern IntPtr GetFocus();
         [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] private static extern IntPtr SetFocus(IntPtr janela);

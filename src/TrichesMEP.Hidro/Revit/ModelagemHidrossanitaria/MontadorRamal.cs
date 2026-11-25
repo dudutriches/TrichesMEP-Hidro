@@ -426,7 +426,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             a.IsConnected && b.IsConnected && a.IsConnectedTo(b) && b.IsConnectedTo(a) && Perto(a.Origin, b.Origin) &&
             a.CoordinateSystem.BasisZ.DotProduct(b.CoordinateSystem.BasisZ) <= -Math.Cos(Math.PI / 180);
 
-        private static Connector[] Pontas(Pipe tubo) => tubo.ConnectorManager.Connectors.Cast<Connector>()
+        internal static Connector[] Pontas(Pipe tubo) => tubo.ConnectorManager.Connectors.Cast<Connector>()
             .Where(c => c.Domain == Domain.DomainPiping && c.ConnectorType == ConnectorType.End).ToArray();
 
         private static Connector Ponta(Pipe tubo, XYZ posicao) =>
