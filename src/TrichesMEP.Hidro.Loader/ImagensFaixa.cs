@@ -53,7 +53,7 @@ namespace TrichesMEP.Hidro.Loader
         {
             foreach (var painel in Descendentes(_faixa).OfType<RibbonPanelControl>().Where(p => PainelProprio(p, _aba, _def)))
             {
-                string[] ids = _def.Botoes.Where(b => b.Painel == painel.Panel.Source.Title && b.Formato == FaixaDef.FormatoGrande)
+                string[] ids = _def.Botoes.Where(b => b.Painel == painel.Panel.Source.Title && b.Formato != FaixaDef.FormatoPequeno)
                     .Select(b => "TrichesMEPHidro_" + b.Id).ToArray();
                 var botoes = painel.Panel.Source.Items.OfType<RibbonButton>()
                     .Where(b => ids.Any(id => b.Id == id || (b.Id != null && b.Id.EndsWith("%" + id, StringComparison.Ordinal)))).ToArray();

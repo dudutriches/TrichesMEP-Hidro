@@ -45,6 +45,176 @@
       "formato": "grande",
       "comando": "TrichesMEP.Hidro.Comandos.VentilarRamal",
       "icone": "ventilar-ramal"
+    },
+    {
+      "id": "FerramentasMep",
+      "painel": "Modelagem",
+      "texto": "Ferramentas\nMEP",
+      "formato": "lista",
+      "icone": "ferramentas-mep",
+      "itens": [
+        {
+          "id": "ConectarElementos",
+          "texto": "Conectar",
+          "grupo": "Conectar",
+          "icone": "conectar-elementos",
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.ConectarElementos"
+        },
+        {
+          "id": "ConectarCadeia",
+          "texto": "Conectar em cadeia",
+          "grupo": "Conectar",
+          "icone": "conectar-cadeia",
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.ConectarCadeia"
+        },
+        {
+          "id": "ConectarAlinhar",
+          "texto": "Conectar e alinhar",
+          "grupo": "Conectar",
+          "icone": "conectar-alinhar",
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.ConectarAlinhar"
+        },
+        {
+          "id": "ConectarAlinharCadeia",
+          "texto": "Conectar e alinhar em cadeia",
+          "grupo": "Conectar",
+          "icone": "conectar-alinhar-cadeia",
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.ConectarAlinharCadeia"
+        },
+        {
+          "id": "Desconectar",
+          "texto": "Desconectar",
+          "grupo": "Conectar",
+          "icone": "desconectar",
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.Desconectar"
+        },
+        {
+          "id": "DesconectarTudo",
+          "texto": "Desconectar tudo",
+          "grupo": "Conectar",
+          "icone": "desconectar-tudo",
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.DesconectarTudo"
+        },
+        {
+          "id": "Te",
+          "texto": "Tê",
+          "grupo": "Ramal",
+          "icone": "te",
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.Te"
+        },
+        {
+          "id": "TeDeclividade",
+          "texto": "Tê com declividade",
+          "grupo": "Ramal",
+          "icone": "te-declividade",
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.TeDeclividade"
+        },
+        {
+          "id": "AlinharRamal",
+          "texto": "Alinhar ramal",
+          "grupo": "Ramal",
+          "icone": "alinhar-ramal",
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.AlinharRamal"
+        },
+        {
+          "id": "AlinharRamalDeclividade",
+          "texto": "Alinhar ramal com declividade",
+          "grupo": "Ramal",
+          "icone": "alinhar-ramal-declividade",
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.AlinharRamalDeclividade"
+        },
+        {
+          "id": "ApararRamal",
+          "texto": "Aparar ramal",
+          "grupo": "Ramal",
+          "icone": "aparar-ramal",
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.ApararRamal"
+        },
+        {
+          "id": "ApararRamalDeclividade",
+          "texto": "Aparar ramal com declividade",
+          "grupo": "Ramal",
+          "icone": "aparar-ramal-declividade",
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.ApararRamalDeclividade"
+        },
+        {
+          "id": "Alinhar3D",
+          "texto": "Alinhar 3D",
+          "grupo": "Ramal",
+          "icone": "alinhar-3-d",
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.Alinhar3D"
+        },
+        {
+          "id": "GirarLivre",
+          "texto": "Girar conexão...",
+          "grupo": "Conexões",
+          "icone": "girar-livre",
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.GirarLivre"
+        },
+        {
+          "id": "Girar45",
+          "texto": "Girar 45°",
+          "grupo": "Conexões",
+          "icone": "girar-45",
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.Girar45"
+        },
+        {
+          "id": "Girar90",
+          "texto": "Girar 90°",
+          "grupo": "Conexões",
+          "icone": "girar-90",
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.Girar90"
+        },
+        {
+          "id": "Girar180",
+          "texto": "Girar 180°",
+          "grupo": "Conexões",
+          "icone": "girar-180",
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.Girar180"
+        },
+        {
+          "id": "CotoveloCima",
+          "texto": "Cotovelo para cima",
+          "grupo": "Conexões",
+          "icone": "cotovelo-cima",
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.CotoveloCima"
+        },
+        {
+          "id": "CotoveloBaixo",
+          "texto": "Cotovelo para baixo",
+          "grupo": "Conexões",
+          "icone": "cotovelo-baixo",
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.CotoveloBaixo"
+        },
+        {
+          "id": "CotoveloEsquerda",
+          "texto": "Cotovelo para a esquerda",
+          "grupo": "Conexões",
+          "icone": "cotovelo-esquerda",
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.CotoveloEsquerda"
+        },
+        {
+          "id": "CotoveloDireita",
+          "texto": "Cotovelo para a direita",
+          "grupo": "Conexões",
+          "icone": "cotovelo-direita",
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.CotoveloDireita"
+        },
+        {
+          "id": "Extensao",
+          "texto": "Extensão de tubo",
+          "grupo": "Conexões",
+          "icone": "extensao",
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.Extensao"
+        },
+        {
+          "id": "ApagarSistema",
+          "texto": "Apagar sistema",
+          "grupo": "Sistema",
+          "icone": "apagar-sistema",
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.ApagarSistema"
+        }
+      ]
     }
   ]
 }

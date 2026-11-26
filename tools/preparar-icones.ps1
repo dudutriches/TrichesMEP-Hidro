@@ -1,5 +1,5 @@
 # Prepara tamanhos nativos do Revit a partir das ilustracoes originais, preservando transparencia.
-param([string]$PastaIcones = '')
+param([string]$PastaIcones = '', [switch]$ComporDeclividade)
 $ErrorActionPreference = 'Stop'
 if (-not $PastaIcones) { $PastaIcones = Join-Path (Split-Path $PSScriptRoot -Parent) 'src\TrichesMEP.Hidro\Icons' }
 Add-Type -AssemblyName System.Drawing
@@ -23,11 +23,46 @@ public static class HidroIconeLimites {
 }
 '@
 }
-foreach ($nome in 'estudos-preliminares','relatorio','tracar-ramal','ventilar-ramal') {
+if ($ComporDeclividade) {
+    $originais = Join-Path $PastaIcones 'originais'
+    $sinal = [Drawing.Bitmap]::new((Join-Path $originais 'bases\porcentagem.png'))
+    try {
+        foreach ($nomeBase in 'te', 'alinhar-ramal', 'aparar-ramal') {
+            $base = [Drawing.Bitmap]::new((Join-Path $originais ($nomeBase + '.png')))
+            $composicao = [Drawing.Bitmap]::new(1254,1254)
+            $grafico = [Drawing.Graphics]::FromImage($composicao)
+            try {
+                $limites = [HidroIconeLimites]::Visiveis($base)
+                # Uma unica escala nos dois eixos. A faixa inferior fica livre para o percentual.
+                $escala = [Math]::Min(1152.0 / $limites.Width, 840.0 / $limites.Height)
+                $largura = [single]($limites.Width * $escala)
+                $altura = [single]($limites.Height * $escala)
+                # Centraliza o conjunto peca + sinal, inclusive quando a altura limita a peca.
+                $x = [single][Math]::Max((1254 - $largura) / 2, 1189 - $largura)
+                $destino = [Drawing.RectangleF]::new($x, 60, $largura, $altura)
+                $grafico.InterpolationMode = [Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+                $grafico.DrawImage($base, $destino, [Drawing.RectangleF]$limites, [Drawing.GraphicsUnit]::Pixel)
+                $destinoSinal = [Drawing.Rectangle]::new(58, 915, $sinal.Width, $sinal.Height)
+                $recorteSinal = [Drawing.Rectangle]::new(0, 0, $sinal.Width, $sinal.Height)
+                $grafico.DrawImage($sinal, $destinoSinal, $recorteSinal, [Drawing.GraphicsUnit]::Pixel)
+                $composicao.Save((Join-Path $originais ($nomeBase + '-declividade.png')), [Drawing.Imaging.ImageFormat]::Png)
+            } finally { $grafico.Dispose(); $composicao.Dispose(); $base.Dispose() }
+        }
+    } finally { $sinal.Dispose() }
+}
+foreach ($nome in (Get-ChildItem -LiteralPath (Join-Path $PastaIcones 'originais') -Filter *.png).BaseName) {
     $origem = New-Object Drawing.Bitmap((Join-Path $PastaIcones "originais\$nome.png"))
     try {
         $limites = [HidroIconeLimites]::Visiveis($origem)
         foreach ($tamanho in 16,32,128) {
+            $saida = Join-Path $PastaIcones "${nome}_$tamanho.png"
+            if ($tamanho -eq 16) {
+                $miniatura = Join-Path $PastaIcones "originais\16px\$nome.png"
+                if (Test-Path -LiteralPath $miniatura -PathType Leaf) {
+                    Copy-Item -LiteralPath $miniatura -Destination $saida -Force
+                    continue
+                }
+            }
             $png = New-Object Drawing.Bitmap($tamanho,$tamanho,[Drawing.Imaging.PixelFormat]::Format32bppArgb)
             $g = [Drawing.Graphics]::FromImage($png)
             try {
@@ -44,7 +79,7 @@ foreach ($nome in 'estudos-preliminares','relatorio','tracar-ramal','ventilar-ra
                 $destino = New-Object Drawing.RectangleF([single](($tamanho-$largura)/2),[single](($tamanho-$altura)/2),$largura,$altura)
                 $recorte = New-Object Drawing.RectangleF($limites.X,$limites.Y,$limites.Width,$limites.Height)
                 $g.DrawImage($origem,$destino,$recorte,[Drawing.GraphicsUnit]::Pixel)
-                $png.Save((Join-Path $PastaIcones "${nome}_$tamanho.png"),[Drawing.Imaging.ImageFormat]::Png)
+                $png.Save($saida,[Drawing.Imaging.ImageFormat]::Png)
             } finally { $g.Dispose(); $png.Dispose() }
         }
     } finally { $origem.Dispose() }
