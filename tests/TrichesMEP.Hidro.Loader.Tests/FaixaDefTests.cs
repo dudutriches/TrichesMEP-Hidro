@@ -290,6 +290,18 @@ namespace TrichesMEP.Hidro.Loader.Tests
         }
 
         [Fact]
+        public void CadaIconeDaFaixaTemOsTresTamanhos()
+        {
+            string raiz = Path.Combine(Repositorio.Raiz(), "src", "TrichesMEP.Hidro");
+            var def = FaixaDef.Ler(Path.Combine(raiz, "faixa.json"));
+            // Botoes traz a lista; Comandos() traz os itens dela.
+            var ausentes = def.Botoes.Concat(def.Comandos()).Select(b => b.Icone).Where(i => i != null).Distinct()
+                .SelectMany(i => new[] { 16, 32, 128 }.Select(t => i + "_" + t + ".png"))
+                .Where(a => !File.Exists(Path.Combine(raiz, "Icons", a)));
+            Assert.Empty(ausentes);
+        }
+
+        [Fact]
         public void LarguraGrandeAmpliaAreaDoBotaoSemCortarRotulos()
         {
             double largura = (double)typeof(FaixaDef).Assembly.GetType("TrichesMEP.Hidro.Loader.EspacamentoFaixa", true)
