@@ -8,6 +8,16 @@ Plugin independente para projeto hidrossanitário no **Revit 2023**, extraído d
 - **Estudos Preliminares:** população, consumo diário, reservatórios e resíduos; leitura revisável dos ambientes do próprio projeto e da arquitetura vinculada RVT/IFC; arquivos externos JSON e memoriais em PDF. Mantém capa e logo Triches, sem quadro de ambientes.
 - **Diagnóstico de redes:** leitura da rede conectada aos tubos selecionados, premissas revisáveis e relatório. Não altera o modelo.
 - **Traçar Ramal:** traçado interativo, com prévia no cursor, alternativas a 45°, destino ajustável e continuação pela última ponta. DN herdado, declividade informada e confirmação antes da criação. Consulte [uso e limites](docs/TRACADO-INTERATIVO.md).
+- **Ferramentas MEP:** um botão de lista no painel Modelagem reúne as ferramentas de tubulação.
+  - **Conectar** liga o elemento móvel ao fixo pelo par de conectores livres mais próximo, com sentidos opostos dentro da tolerância angular do projeto.
+  - **Conectar e alinhar** também gira o móvel até alinhar.
+  - As duas versões **em cadeia** ligam vários elementos selecionados, um a um, ao fixo.
+  - **Alinhar 3D** só encosta, sem ligar.
+  - **Desconectar** e **Desconectar tudo** desfazem ligações lógicas, sem mover nada.
+  - **Girar 45°, 90° e 180°** e **Girar livre** giram uma conexão em torno da ponta ligada.
+  - Tê, alinhar e aparar ramal, cotovelos, extensão e apagar sistema aparecem como "em breve".
+  - Elementos fixados (Pinned) não se movem: a ferramenta recusa com aviso.
+  - Validação na bancada em [docs/VALIDACAO.md](docs/VALIDACAO.md).
 
 ## Organização
 
