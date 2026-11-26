@@ -1,4 +1,5 @@
 using System.IO;
+using System.Linq;
 using System.Text.RegularExpressions;
 using TrichesMEP.Hidro.Loader;
 using Xunit;
@@ -15,7 +16,8 @@ namespace TrichesMEP.Hidro.Loader.Tests
         public void CadaBotaoDaFaixaTemUmaProxyQueEncaminhaOProprioId()
         {
             var fonte = File.ReadAllText(Path.Combine(Repositorio.Raiz(), "src", "TrichesMEP.Hidro.Loader", "Proxies.cs"));
-            var botoes = FaixaDef.Padrao().Botoes;
+            // A lista só abre os itens e não tem proxy; cada item tem a sua.
+            var botoes = FaixaDef.Padrao().Comandos().ToList();
 
             foreach (var botao in botoes)
             {

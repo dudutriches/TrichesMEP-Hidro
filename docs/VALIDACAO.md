@@ -105,3 +105,28 @@ Foram comparados automaticamente 17 pares de inventário/rede em 33 recibos. Ape
 Os pacotes r39 a r49 foram montados num clone de ensaio, fora deste repositório; os hashes de commit citados nos relatórios R39, R40 e R41 são desse clone. O mesmo código entrou neste branch em 17/11/2026, depois de conferido: build Release sem erros nem avisos, 362 testes Core, 48 Loader e 128 da interface aprovados; a interface e os ícones do branch são iguais, byte a byte, aos do r49 instalado (assembly `0.2.0.2559`). Em 17/11/2026 essas mudanças ainda não tinham passado por revisão adversarial. A imagem nova do cabeçalho de resíduos e o original do ícone de Estudos guardam, no próprio PNG, o registro de origem gravado pela ferramenta que os gerou; ele foi mantido, como nos originais dos outros ícones.
 
 Relatórios: [R40](testes/tracado-robustez-r40-20261116.md), [R41](testes/tracado-esgoto-a-ui-r41-20261116.md), [bancada do esgoto-a](testes/bancada-esgoto-a-20261116.md), [preparação da retomada do Esc](testes/esgoto-a-preparacao-esc-visual-20261116.md) e [Estudos Preliminares R49](testes/estudos-arquitetura-populacao-20261116.md). Nesses relatórios o projeto de origem da bancada aparece como esgoto-a, e as famílias de terceiros, pela função.
+
+## Ferramentas MEP, etapa 1, em 26/11/2026
+
+Pacote de teste r79, assembly `0.2.0.7900`. É o r77 instalado (main + PR #6 + correção do joelho do Ventilar Ramal) mais a branch `feat/ferramentas-mep`, para não tirar do Revit diário o que ainda não está na main. A instalação atualizou o Loader com o Revit fechado. Na abertura, o Revit pediu confiança para o Loader do Hidro, e a escolha foi **Carregar uma vez**. Verificação offline: build Release sem erros; 841 testes Core e 72 Loader aprovados. Nos testes do add-in, 77 passaram e 33 falharam por ambiente, as mesmas falhas de antes da etapa: 30 carregam a API do Revit fora dele e 3 da Boca 3D dependem da escala da tela.
+
+A [bancada das ferramentas MEP](../tests/nativo/ferramentas-mep/LEIA-ME.md) rodou com `-Alvo proprio` as execuções da etapa 1. O comando foi postado pela lista da faixa, com cliques reais guiados pelas linhas `pedido:` do log. `analisar.py --comparar` conferiu cada execução contra o recibo do plugin de referência medido em 25/11/2026: deslocamento de cada ponto e conector dos elementos do caso, com tolerância de 1 mm, peças criadas por categoria e tipo de peça, e ligações entre os papéis.
+
+| Grupo | Execuções | Resultado |
+|---|---|---|
+| Conectar | E01–E04 | iguais: colineares; paralelos afastados (−500, −400, 0); fixo com 1% de declividade (−500, 0, −15); o L recusado com aviso |
+| Conectar e alinhar | E06, E07 | iguais: paralelos afastados e móvel girado 15° em planta |
+| Cadeias | E05, E33, E35, E36 | iguais; −300 e −600 mm em C32; E05 e E33 cancelados nos dois por falta de passos na bancada |
+| Desconectar e Desconectar tudo | E08, E09, E34 | iguais |
+| Alinhar 3D | E16 | igual: translada sem ligar |
+| Girar | E17–E20, E27–E29, E47, E48 | iguais: 45°, 90° e 180° somando; recusa com as duas pontas ligadas; joelho de esgoto |
+| Conectar no esgoto | E49 | inconclusivo: nos dois plugins o clique no aparelho não virou o elemento fixo |
+
+Casos só do Hidro:
+- **C60, tubo móvel fixado:** a ferramenta recusou com "O elemento está fixado. Desafixe e tente de novo." e o modelo ficou inalterado.
+- **C61, pré-seleção com parede:** a parede foi ignorada e a cadeia ligou os três tubos (−300 e −600 mm).
+- **C62, DN 100 e DN 75:** a ferramenta inseriu a redução do tipo de tubo e o tubo fixo encurtou 26 mm.
+
+A tolerância angular foi lida de `PipeSettings.ConnectorTolerance` como 10° nos dois modelos. Isso confirma a leitura em radianos.
+
+Não cobertos: Girar livre com valor digitado diferente de 90° e sentido horário; cadeia com peças já ligadas entre si dentro da seleção, corrigida na revisão final sem caso de bancada; outras escalas de tela. Nenhum documento foi salvo sobre a cópia QA. Para sair do Revit sem perguntas, `bancada.ps1 -Acao encerrar` gravou as duas cópias alteradas em `descartes`.

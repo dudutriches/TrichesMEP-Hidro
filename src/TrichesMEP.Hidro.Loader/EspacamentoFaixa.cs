@@ -20,7 +20,7 @@ namespace TrichesMEP.Hidro.Loader
                     return;
                 }
                 int aplicados = Aplicar(aba, def);
-                int esperados = def.Botoes.Count(b => b.Formato == FaixaDef.FormatoGrande);
+                int esperados = def.Botoes.Count(b => b.Formato != FaixaDef.FormatoPequeno);
                 if (aplicados != esperados)
                     RegistroLoader.Erro("Espaçamento aplicado em " + aplicados + " de " + esperados + " botões grandes da aba " + def.Aba + ".");
             }
@@ -37,7 +37,8 @@ namespace TrichesMEP.Hidro.Loader
             foreach (var painel in aba.Panels)
             {
                 if (painel?.Source == null || !def.Paineis.Contains(painel.Source.Title)) continue;
-                var nomes = def.Botoes.Where(b => b.Painel == painel.Source.Title && b.Formato == FaixaDef.FormatoGrande)
+                // A lista ocupa a largura de um botão grande.
+                var nomes = def.Botoes.Where(b => b.Painel == painel.Source.Title && b.Formato != FaixaDef.FormatoPequeno)
                     .Select(b => "TrichesMEPHidro_" + b.Id).ToArray();
                 foreach (var botao in painel.Source.Items.OfType<RibbonButton>())
                 {

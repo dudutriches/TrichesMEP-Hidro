@@ -141,11 +141,23 @@ try {
     if ($faixa.aba -cne 'TrichesMEP Hidro' -or
         $ids -cnotin @('EstudosPreliminares|DiagnosticoRede', 'EstudosPreliminares|DiagnosticoRede|TracarRamal',
             'EstudosPreliminares|DiagnosticoRede|TracarRamal|OneClickModelling',
-            'EstudosPreliminares|DiagnosticoRede|TracarRamal|OneClickModelling|VentilarRamal')) {
+            'EstudosPreliminares|DiagnosticoRede|TracarRamal|OneClickModelling|VentilarRamal',
+            'EstudosPreliminares|DiagnosticoRede|TracarRamal|OneClickModelling|VentilarRamal|FerramentasMep')) {
         Falhar 'faixa.json deve conter apenas os comandos hidrossanitarios previstos'
     }
-    $icones = @(foreach ($botao in $faixa.botoes) {
-        if ($botao.comando -cne "TrichesMEP.Hidro.Comandos.$($botao.id)") { Falhar "comando invalido: $($botao.comando)" }
+    # A lista nao tem comando; os itens dela tem comando proprio ou o EmBreve, e icone.
+    $itens = @()
+    foreach ($botao in $faixa.botoes) {
+        if ($botao.formato -ceq 'lista') {
+            if ($botao.comando) { Falhar "lista com comando: $($botao.id)" }
+            foreach ($item in $botao.itens) {
+                if ($item.comando -cne "TrichesMEP.Hidro.Comandos.FerramentasMep.$($item.id)" -and
+                    $item.comando -cne 'TrichesMEP.Hidro.Comandos.FerramentasMep.EmBreve') { Falhar "comando invalido: $($item.comando)" }
+                $itens += $item
+            }
+        } elseif ($botao.comando -cne "TrichesMEP.Hidro.Comandos.$($botao.id)") { Falhar "comando invalido: $($botao.comando)" }
+    }
+    $icones = @(foreach ($botao in @($faixa.botoes) + $itens) {
         if (-not $botao.icone) { continue }
         if ($botao.icone -cnotmatch '^[a-z0-9-]+$') { Falhar "nome de icone invalido: $($botao.icone)" }
         foreach ($tamanho in @('16', '32', '128')) {
