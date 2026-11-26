@@ -62,4 +62,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/empacotar.ps1 -Versao 
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/instalar.ps1 -Versao 0.1.0_AAAAMMDD
 ```
 
-Substitua `AAAAMMDD` pela data da pasta gerada. `-DotNet` no empacotador aceita o caminho de um SDK local. Para ensaiar instalação sem alterar o Revit, use `-Addins CAMINHO_TEMPORARIO`. A opção `-AtualizarLoader` só é necessária quando o loader já instalado tem bytes diferentes; feche o Revit antes de usá-la. A pasta de cada versão é imutável.
+Substitua `AAAAMMDD` pela data da pasta gerada. `-DotNet` no empacotador aceita o caminho de um SDK local. Para ensaiar a instalação em uma pasta separada, use `-Addins CAMINHO_TEMPORARIO`.
+
+Com o Revit fechado, `-AtualizarLoader` permite atualizar o loader e migrar o manifesto `.addin` legado da R90 ou R91. Se o manifesto instalado tiver conteúdo personalizado, a instalação é interrompida antes de alterar o suplemento. A pasta de cada versão é imutável.

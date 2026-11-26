@@ -1,7 +1,7 @@
 <#
   Instala um pacote gerado pelo empacotar.ps1 em %APPDATA%\Autodesk\Revit\Addins\2023:
-    TrichesMEP.Hidro.addin                       so se ausente ou identico (-AtualizarLoader troca)
-    TrichesMEP.Hidro\loader\TrichesMEP.Hidro.Loader.dll  idem
+    TrichesMEP.Hidro.addin                       preserva manifestos personalizados; -AtualizarLoader migra o manifesto legado conhecido
+    TrichesMEP.Hidro\loader\TrichesMEP.Hidro.Loader.dll  -AtualizarLoader permite atualizar o loader
     TrichesMEP.Hidro\versoes\<versao>\            nunca sobrescrita; conferida por SHA-256
     TrichesMEP.Hidro\current.txt                  gravado por ultimo, de forma atomica
   Uso: powershell -NoProfile -ExecutionPolicy Bypass -File tools\instalar.ps1 -Versao 1.0.0_20261014
@@ -94,14 +94,24 @@ try {
     }
 
     # Loader e manifesto do Revit: decide tudo antes de mexer em qualquer arquivo.
+    $shaAddinLegadoR90R91 = 'f5bb6d81886d688d5e73f813c453d9c5c5974c12642a7ecef8c3f78cd3651bca'
     $pares = @(
         [pscustomobject]@{ Nome = 'TrichesMEP.Hidro.Loader.dll'; Origem = (Join-Path $Artefatos 'loader\TrichesMEP.Hidro.Loader.dll'); Destino = (Join-Path $raiz 'loader\TrichesMEP.Hidro.Loader.dll'); Acao = '' },
         [pscustomobject]@{ Nome = 'TrichesMEP.Hidro.addin'; Origem = (Join-Path $Artefatos 'loader\TrichesMEP.Hidro.addin'); Destino = (Join-Path $Addins 'TrichesMEP.Hidro.addin'); Acao = '' }
     )
     foreach ($par in $pares) {
         if (-not (Test-Path -LiteralPath $par.Origem -PathType Leaf)) { Falhar "arquivo do loader ausente: $($par.Origem)" }
-        if (-not (Test-Path -LiteralPath $par.Destino)) { $par.Acao = 'instalar' }
-        elseif ((Hash $par.Destino) -eq (Hash $par.Origem)) { $par.Acao = 'manter' }
+        $instalado = Get-Item -LiteralPath $par.Destino -Force -ErrorAction SilentlyContinue
+        if ($null -eq $instalado) { $par.Acao = 'instalar'; continue }
+        $eManifesto = $par.Nome -eq 'TrichesMEP.Hidro.addin'
+        if ($eManifesto -and ($instalado.PSIsContainer -or ($instalado.Attributes -band [IO.FileAttributes]::ReparsePoint))) {
+            Falhar 'O manifesto TrichesMEP.Hidro.addin existente foi preservado. O caminho nao e um arquivo regular.'
+        }
+        $shaInstalado = Hash $par.Destino
+        if ($shaInstalado -eq (Hash $par.Origem)) { $par.Acao = 'manter' }
+        elseif ($eManifesto -and $shaInstalado -ne $shaAddinLegadoR90R91) {
+            Falhar 'O manifesto TrichesMEP.Hidro.addin e a instalacao existente foram preservados. Consulte o suporte.'
+        }
         elseif ($AtualizarLoader) { $par.Acao = 'atualizar' }
         else { Falhar "$($par.Nome) instalado e diferente do pacote; feche o Revit e rode de novo com -AtualizarLoader para substitui-lo" }
     }

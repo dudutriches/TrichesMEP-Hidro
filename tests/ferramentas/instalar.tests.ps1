@@ -58,8 +58,11 @@ function NovoPacote([string]$Versao) {
     [IO.File]::WriteAllLines((Join-Path $pasta 'manifesto.sha256'), [string[]]$linhas)
 }
 
-function Instalar([string]$Versao) {
-    $saida = & $powershell -NoProfile -ExecutionPolicy Bypass -File $instalador -Versao $Versao -Artefatos $artefatos -Addins $addins
+function Instalar {
+    param([string]$Versao, [switch]$AtualizarLoader)
+    $opcoes = @()
+    if ($AtualizarLoader) { $opcoes += '-AtualizarLoader' }
+    $saida = & $powershell -NoProfile -ExecutionPolicy Bypass -File $instalador -Versao $Versao -Artefatos $artefatos -Addins $addins @opcoes
     [pscustomobject]@{ Codigo = $LASTEXITCODE; Saida = $saida -join [Environment]::NewLine }
 }
 
@@ -117,6 +120,18 @@ try {
     Conferir ($resultado.Codigo -eq 1) 'Manifesto original renomeado e recusado' $resultado.Saida
     Conferir ($resultado.Saida -match 'manifesto \.addin do pacote nao pertence ao TrichesMEP Hidro') 'Recusa identifica a identidade incorreta do manifesto' $resultado.Saida
     Conferir ((Estado $addins) -ceq $estadoAposInstalar) 'Manifesto incorreto nao altera as instalacoes'
+
+    $personalizada = '0.1.0_20261116'
+    NovoPacote $personalizada
+    Copy-Item -LiteralPath $manifestoHidro -Destination $addinEmpacotado -Force
+    Escrever (Join-Path $artefatos 'loader\TrichesMEP.Hidro.Loader.dll') 'Loader novo simulado'
+    $addinAtual = Join-Path $addins 'TrichesMEP.Hidro.addin'
+    Add-Content -LiteralPath $addinAtual -Value '<!-- personalizacao da estacao -->' -Encoding UTF8
+    $estadoPersonalizado = Estado $addins
+    $resultado = Instalar $personalizada -AtualizarLoader
+    Conferir ($resultado.Codigo -eq 1) 'Atualizacao do loader recusa substituir manifesto personalizado' $resultado.Saida
+    Conferir ($resultado.Saida -match 'manifesto .+ preservados') 'Recusa informa a preservacao do manifesto' $resultado.Saida
+    Conferir ((Estado $addins) -ceq $estadoPersonalizado) 'Recusa preserva o manifesto, o loader e a revisao ativa'
 
     Write-Host "$script:verificacoes verificacoes passaram."
 }
