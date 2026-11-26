@@ -18,7 +18,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         {
             var cenarios = GeradorImplantacoes.Gerar(pecas, contexto);
             var redes = Ventilar(doc, pecas.Select(p => p.Id), cenarios.Select(c => c.Rede).ToList());
-            return cenarios.SelectMany((c, i) => redes[i].Select(c.ComRede)).ToArray();
+            return GeradorImplantacoes.OrdenarParaPrevia(cenarios.SelectMany((c, i) => redes[i].Select(c.ComRede)));
         }
 
         private static IReadOnlyList<IReadOnlyList<AlternativaSanitaria>> Ventilar(Document doc, IEnumerable<int> ids,
@@ -75,7 +75,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 }
             }
             string nomes = string.Join(", ", sistemasComClasseSanitaria.Select(s => "“" + s + "”"));
-            return alternativas.Select(a => EncaminhamentoVentilacao.ProporComSaidas(a, cota, colunas, nomes)).ToArray();
+            return EncaminhamentoVentilacao.ProporParaImplantacoes(alternativas, cota, colunas, nomes);
         }
     }
 }

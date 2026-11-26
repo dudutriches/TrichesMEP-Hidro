@@ -26,7 +26,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             var rumo = NormalizarRumo(indicado).Value;
             if (pecas == null || pecas.Any(p => p == null))
                 throw new ArgumentException("Seleção de aparelhos inválida.");
-            var ligadas = new HashSet<int>(pecas.Where(p => p.Tipo == TipoPecaSanitaria.CaixaSifonada)
+            var caixas = pecas.Where(p => p.Tipo == TipoPecaSanitaria.CaixaSifonada).ToArray();
+            var ligadas = new HashSet<int>(caixas
                 .SelectMany(p => p.Entradas ?? Array.Empty<EntradaCaixaSanitaria>())
                 .SelectMany(e => e.FontesLigadas ?? Array.Empty<int>()));
             const double passo = Math.PI / 4;
@@ -34,7 +35,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             var raios = new List<(double Angulo, double Erro, PecaSanitaria Peca)>();
             foreach (var p in pecas)
             {
-                if (ligadas.Contains(p.Id) || PrecisaDeCaixa(p) || !(p.DirecaoSaida is Ponto eixo) || !Medida.Finito(eixo)) continue;
+                if (ligadas.Contains(p.Id) || PrecisaDeCaixa(p,caixas) || !(p.DirecaoSaida is Ponto eixo) || !Medida.Finito(eixo)) continue;
                 double xy = Math.Sqrt(eixo.X * eixo.X + eixo.Y * eixo.Y);
                 // Mesmo intervalo de boca horizontal da busca de ramais, incluindo saídas com 2% de queda.
                 if (xy < 1e-9 || Math.Abs(eixo.Z) > .03 * xy) continue;
@@ -133,16 +134,14 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             int invertidas=destinosDaSaidaLivre==null ? 0 : rede.Nos.Count(n=>!n.Ventilacao && n.Portas.Count==3 &&
                 n.Portas[0].Tipo!=TipoTrechoSanitario.Ventilacao && n.Portas[2].DnMm-n.Portas[0].DnMm>TracadoRamal.ToleranciaDeDnMm &&
                 !destinosDaSaidaLivre.Any(d=>d.Rede==n.Portas[0].Tipo));
-            var curvas=rede.Nos.Where(n=>n.Tipo==TipoConexaoSanitaria.Joelho).ToArray();
-            int curvasVent=curvas.Count(n=>n.Portas.All(p=>p.Tipo==TipoTrechoSanitario.Ventilacao));
-            double drenagem=0,ventilacao=0;
-            foreach(var t in trechos)
-            {
-                double comprimento=Comprimento(t.InicioMm,t.FimMm);
-                if(t.Tipo==TipoTrechoSanitario.Ventilacao) ventilacao+=comprimento;
-                else drenagem+=comprimento;
-            }
-            return (invertidas,curvas.Length-curvasVent,Math.Round(drenagem,1),curvasVent,Math.Round(ventilacao,1));
+            // Contar também as junções e transições. Uma reta curta com duas reduções
+            // pode gastar mais peças que um percurso ligeiramente mais longo com um joelho.
+            int conexoesDrenagem = rede.Nos.Count(n => n.Portas.All(p => p.Tipo != TipoTrechoSanitario.Ventilacao));
+            var caixas = new HashSet<int>(pecas.Where(p => p.Tipo == TipoPecaSanitaria.CaixaSifonada).Select(p => p.Id));
+            int joelhosCaixa = rede.Nos.Count(n => n.Tipo == TipoConexaoSanitaria.Joelho &&
+                n.Portas.Any(p => p.Tipo == TipoTrechoSanitario.Esgoto && p.PecaId.HasValue && caixas.Contains(p.PecaId.Value)));
+            double comprimento = trechos.Sum(t => Comprimento(t.InicioMm,t.FimMm));
+            return (invertidas,rede.Nos.Count,conexoesDrenagem,joelhosCaixa,Math.Round(comprimento,1));
         }
     }
 }

@@ -100,8 +100,10 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             var saidas = pecas.Where(p => !encaminhadas.Contains(p))
                 .OrderBy(p => p.Tipo).ThenByDescending(p => DnRamal(cargas[p], Diametro(p)))
                 .ThenBy(p => p.SaidaMm.Z).ThenBy(p => p.SaidaMm.X).ThenBy(p => p.SaidaMm.Y).ToArray();
-            if (saidas.Any(p => p.Tipo == TipoPecaSanitaria.Lavatorio || p.Tipo == TipoPecaSanitaria.PiaCozinha))
-                pendencias.Add("Conferir sifão próprio nos lavatórios e pias encaminhados diretamente ao ramal.");
+            foreach (var lavatorio in saidas.Where(p => p.Tipo == TipoPecaSanitaria.Lavatorio && !FechoProprioComprovado(p)))
+                pendencias.Add($"Lavatório {lavatorio.Id} com saída direta proposta. Confirme o sifão próprio ou inclua uma caixa sifonada da mesma unidade na seleção.");
+            if (saidas.Any(p => p.Tipo == TipoPecaSanitaria.PiaCozinha))
+                pendencias.Add("Conferir sifão próprio nas pias encaminhadas ao ramal de gordura.");
             if (saidas.Any(p => p.Tipo == TipoPecaSanitaria.MictorioValvula || p.Tipo == TipoPecaSanitaria.MictorioCaixa || p.Tipo == TipoPecaSanitaria.MictorioAutomatico))
                 pendencias.Add("Conferir o desconector do mictório e o tipo de descarga indicado. O ramal individual segue ao esgoto primário.");
             if (pecas.Any(p => Diametro(p) > p.DnMm + TracadoRamal.ToleranciaDeDnMm))
@@ -133,7 +135,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 if(falta>0.01)
                     throw new ArgumentException($"Nenhuma das rotas avaliadas chegou a todos os destinos selecionados. "+
                         $"Destino {d.ElementoId}, boca {d.ConectorId} ({d.Rede}): falta queda mesmo em linha reta a 1%. "+
-                        $"Déficit mínimo aproximado de {falta:0.##} mm.");
+                        $"Déficit mínimo aproximado de {TextoTracadoRamal.Numero(falta)} mm.");
             }
             var referencias = sanitarios == null ? new[] { 0d } : EixosDaBateria(sanitarios.ToArray());
             bool orientar=rumo.HasValue && grupos.Any(g=>alvos.All(d=>d.Rede!=g.Key));
@@ -361,8 +363,16 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             throw new ArgumentException("A contribuição ou o diâmetro excede o intervalo de ramais previsto na tabela 5 da NBR 8160.");
         }
 
-        private static bool PrecisaDeCaixa(PecaSanitaria p) =>
-            p.Tipo == TipoPecaSanitaria.Chuveiro || p.Tipo == TipoPecaSanitaria.RaloSeco;
+        public static bool FechoProprioComprovado(PecaSanitaria p) =>
+            Medida.Finito(p.FechoHidricoMm) && p.FechoHidricoMm.Value + 1e-7 >= 50;
+
+        public static bool MesmaUnidade(PecaSanitaria p, PecaSanitaria caixa) =>
+            string.IsNullOrWhiteSpace(p.UnidadeAutonoma) || string.IsNullOrWhiteSpace(caixa.UnidadeAutonoma) ||
+            string.Equals(p.UnidadeAutonoma.Trim(), caixa.UnidadeAutonoma.Trim(), StringComparison.OrdinalIgnoreCase);
+
+        private static bool PrecisaDeCaixa(PecaSanitaria p, IEnumerable<PecaSanitaria> caixas) =>
+            p.Tipo == TipoPecaSanitaria.Chuveiro || p.Tipo == TipoPecaSanitaria.RaloSeco ||
+            (p.Tipo == TipoPecaSanitaria.Lavatorio && !FechoProprioComprovado(p) && caixas.Any(c => MesmaUnidade(p,c)));
 
         // ABNT NBR 8160:1999, 5.1.1.2. O DN do corpo é independente do DN da saída.
         private static int CorpoMinimo(double carga) => carga <= 6 ? 100 : carga <= 10 ? 125 : 150;

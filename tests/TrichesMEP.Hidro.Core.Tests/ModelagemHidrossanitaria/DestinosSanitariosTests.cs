@@ -398,14 +398,24 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         }
 
         [Fact]
-        public void ChegadaExecutivaAltaRecusaAsAlternativasEInformaDeficitEmCentimetros()
+        public void ChegadaExecutivaAltaRecusaAsAlternativasEInformaDeficitEmMilimetros()
         {
             string msg=Assert.Throws<ArgumentException>(()=>PlanejadorSanitario.Gerar(Banheiro(),new[]{Coletor(-3902)})).Message;
             Assert.Contains("14130791, boca 0",msg);
-            Assert.Contains("faltam 1,8 cm de queda neste traçado",msg);
+            Assert.Matches(@"faltam 17,\d{1,2} mm de queda neste traçado",msg);
             var msgNaVista=Assert.Throws<ArgumentException>(()=>GeradorImplantacoes.Gerar(Banheiro(),
                 new ContextoImplantacao{Destinos=new[]{Coletor(-3902)},Motivo="Ainda faltam os contornos."})).Message;
             Assert.StartsWith("Implantação atual — Nenhuma das rotas avaliadas",msgNaVista);
+        }
+
+        [Fact]
+        public void QuedaEntreCurvasInformaSuaAlturaSemAtribuirDeficitAoLadoSemEspacoEmPlanta()
+        {
+            var alvo = new DestinoSanitario(14130791,0,TipoTrechoSanitario.Esgoto,
+                P(-48400,81000,-4010),P(-.999950,0,.0099995),100);
+            var msg = Assert.Throws<ArgumentException>(() => PlanejadorSanitario.Gerar(Banheiro(),new[]{alvo})).Message;
+            Assert.Contains("lado B — Destino 14130791, boca 0 (Esgoto): faltam 106,63 mm de altura para a alternativa com queda vertical entre curvas",msg);
+            Assert.Contains("lado A — Destino 14130791, boca 0 (Esgoto): sem espaço para aproximar os eixos",msg);
         }
 
         [Fact]

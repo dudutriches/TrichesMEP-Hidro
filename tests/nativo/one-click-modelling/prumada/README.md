@@ -14,3 +14,9 @@ Use uma cópia de QA com os tipos de tubo, luva e tê DN 100 e o sistema de vent
 ```
 
 Execute o runner `../destinos/rodar.ps1` com os argumentos usuais de compilação, ponte, configuração e recibo e acrescente `-Fonte <caminho deste diretório>/TaskCommand.cs`. O recibo registra 12 verificações e a restauração da contagem de elementos e do estado de modificação do documento.
+
+## Descarga da bacia selecionada junto com os aparelhos
+
+Execute o mesmo runner com `-Fonte <caminho deste diretório>/DescargaDaBacia.cs` e mantenha aberta a planta identificada no JSON. Informe `documento` e `vista` com os nomes exatos, `bacia`, `caixa`, `lavatorio`, `descarga` e `alimentacao` com os IDs dos elementos e `bocaCaixa` com o índice do conector de saída da caixa. O cenário requer uma descarga vertical DN 100 ligada diretamente à bacia, aberta por baixo, cuja derivação ficaria acima da cota disponível da caixa sifonada.
+
+A bancada responde ao diálogo real do comando com Ignorar, Cancelar e Usar. Ao ignorar, ela interrompe a execução quando o comando volta a pedir o destino. Ao usar, ela compara os milímetros da mensagem com a diferença calculada a partir dos conectores do modelo. A seleção inicial e o estado do documento são conferidos depois do rollback.

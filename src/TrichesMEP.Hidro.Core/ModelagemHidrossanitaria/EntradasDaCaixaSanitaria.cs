@@ -18,7 +18,6 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         private static IReadOnlyList<Ligacao> LigarEntradas(IReadOnlyList<PecaSanitaria> pecas)
         {
             var caixas = pecas.Where(p => p.Tipo == TipoPecaSanitaria.CaixaSifonada).ToArray();
-            var aparelhos = pecas.Where(p => PrecisaDeCaixa(p) || p.Tipo == TipoPecaSanitaria.Lavatorio).ToArray();
             var reservadas = new Dictionary<int, EntradaCaixaSanitaria>();
             foreach (var caixa in caixas)
             foreach (var entrada in caixa.Entradas)
@@ -29,12 +28,15 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                         "Preserve o coletor a montante. O estudo de ramais individuais não pode reproduzir essa ligação compartilhada.");
                 if (fontes.Length == 0) continue;
                 int id = fontes[0];
-                if (!aparelhos.Any(p => p.Id == id))
+                if (!pecas.Any(p => p.Id == id && (p.Tipo == TipoPecaSanitaria.Lavatorio || PrecisaDeCaixa(p,caixas))))
                     throw new ArgumentException($"Caixa {caixa.Id}: a entrada ocupada pela peça {id} requer esse aparelho selecionado e compatível.");
                 if (reservadas.ContainsKey(id))
                     throw new ArgumentException($"Peça {id}: o traçado existente aponta para mais de uma entrada de caixa.");
                 reservadas.Add(id, entrada);
             }
+            // Uma entrada ocupada do executivo fixa a ligação. Para bocas livres, um lavatório
+            // com fecho próprio comprovado pode seguir para o coletor sem uma segunda caixa.
+            var aparelhos = pecas.Where(p => reservadas.ContainsKey(p.Id) || PrecisaDeCaixa(p,caixas)).ToArray();
             var candidatas = new Dictionary<PecaSanitaria, List<Ligacao>>();
             foreach (var p in aparelhos)
             {
@@ -46,8 +48,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 {
                     if (entradaExistente != null ? entrada != entradaExistente : (entrada.FontesLigadas?.Count ?? 0) != 0) continue;
                     if (entrada.DnMm + TracadoRamal.ToleranciaDeDnMm < dn) continue;
-                    if (!string.IsNullOrWhiteSpace(caixa.UnidadeAutonoma) && !string.IsNullOrWhiteSpace(p.UnidadeAutonoma) &&
-                        !string.Equals(caixa.UnidadeAutonoma.Trim(), p.UnidadeAutonoma.Trim(), StringComparison.OrdinalIgnoreCase)) continue;
+                    if (!MesmaUnidade(p,caixa)) continue;
                     var caminho = LigacaoCaixaSanitaria.Calcular(p, entrada, dn);
                     if (caminho == null) continue;
                     var trechos = Enumerable.Range(1, caminho.Count - 1).Select(i =>
@@ -64,7 +65,6 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     .ThenBy(l => l.Entrada.PontoMm.Y).ThenBy(l => l.Entrada.PontoMm.Z).ThenBy(l => l.Caixa.Id).ToList();
             }
 
-            var obrigatorios = aparelhos.Where(p => PrecisaDeCaixa(p) || reservadas.ContainsKey(p.Id)).ToList();
             // Faixas de UHC do corpo e da saída, limitadas a 15 UHC por caixa.
             var capacidades = caixas.ToDictionary(c => c, c => new[] { 3, 6, 10, 15 }
                 .Where(carga => DnRamal(carga, 40) <= c.DnMm + TracadoRamal.ToleranciaDeDnMm &&
@@ -90,21 +90,38 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     double carga = cargas[l.Caixa] + Carga(l.Fonte);
                     return carga <= capacidades[l.Caixa] && selecionadas.All(outra => Compativeis(l, outra));
                 }
-                bool Buscar(int i)
+                List<Ligacao> melhor = null;
+                var menorCusto = (Curvas: int.MaxValue, Extensao: double.PositiveInfinity);
+                void Buscar(int i, int curvas, double extensao)
                 {
-                    if (i == previstas.Length) return true;
+                    if (i == previstas.Length)
+                    {
+                        if ((curvas, extensao).CompareTo(menorCusto) < 0)
+                        {
+                            melhor = new List<Ligacao>(selecionadas);
+                            menorCusto = (curvas, extensao);
+                        }
+                        return;
+                    }
                     // Atender primeiro a fonte que agora dispõe de menos bocas, inclusive
                     // quando uma ligação já escolhida bloqueia a passagem das vizinhas.
                     int proxima = i;
                     List<Ligacao> opcoes = null;
+                    int minimoCurvas = curvas;
+                    double minimoExtensao = extensao;
                     for (int j = i; j < previstas.Length; j++)
                     {
                         var alternativas = candidatas[previstas[j]].Where(Disponivel).ToList();
-                        if (alternativas.Count == 0) return false;
+                        if (alternativas.Count == 0) return;
+                        // Mesmo que cada aparelho recebesse sua primeira escolha, esta combinação
+                        // não poderia ser mais barata. Não é necessário ensaiar suas permutações.
+                        minimoCurvas += alternativas[0].Curvas;
+                        minimoExtensao += alternativas[0].Extensao;
                         if (opcoes != null && alternativas.Count >= opcoes.Count) continue;
                         proxima = j;
                         opcoes = alternativas;
                     }
+                    if ((minimoCurvas, minimoExtensao).CompareTo(menorCusto) >= 0) return;
                     (previstas[i], previstas[proxima]) = (previstas[proxima], previstas[i]);
                     foreach (var l in opcoes)
                     {
@@ -112,33 +129,26 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                         selecionadas.Add(l);
                         double antes = cargas[l.Caixa];
                         cargas[l.Caixa] = antes + Carga(l.Fonte);
-                        if (Buscar(i + 1)) return true;
+                        Buscar(i + 1, curvas + l.Curvas, extensao + l.Extensao);
                         cargas[l.Caixa] = antes;
                         selecionadas.RemoveAt(selecionadas.Count - 1);
                         ocupadas.Remove(l.Entrada);
+                        if ((minimoCurvas, minimoExtensao).CompareTo(menorCusto) >= 0) break;
                     }
                     (previstas[i], previstas[proxima]) = (previstas[proxima], previstas[i]);
-                    return false;
                 }
-                resultado = selecionadas;
-                return previstas.Sum(Carga) <= caixas.Sum(c => Math.Max(0, capacidades[c] - cargas[c])) &&
-                    previstas.Length <= previstas.SelectMany(p => candidatas[p]).Select(l => l.Entrada).Distinct().Count() && Buscar(0);
+                if (previstas.Sum(Carga) <= caixas.Sum(c => Math.Max(0, capacidades[c] - cargas[c])) &&
+                    previstas.Length <= previstas.SelectMany(p => candidatas[p]).Select(l => l.Entrada).Distinct().Count())
+                    Buscar(0, 0, 0);
+                resultado = melhor;
+                return melhor != null;
             }
-            if (!Resolver(obrigatorios, out var ligacoes))
+            if (!Resolver(aparelhos, out var ligacoes))
             {
-                var ids = obrigatorios.Where(p => candidatas[p].Count == 0).Select(p => p.Id).ToArray();
-                string fontes = string.Join(", ", ids.Length > 0 ? ids : obrigatorios.Select(p => p.Id));
+                var ids = aparelhos.Where(p => candidatas[p].Count == 0).Select(p => p.Id).ToArray();
+                string fontes = string.Join(", ", ids.Length > 0 ? ids : aparelhos.Select(p => p.Id));
                 throw new ArgumentException($"Peça(s) {fontes}: selecione uma caixa sifonada da mesma unidade autônoma com capacidade e entrada livre " +
                     "de diâmetro, orientação e cota compatíveis, ou mantenha a entrada existente identificada. Os ramais precisam chegar sem interferir entre si.");
-            }
-            // Um lavatório sem vínculo físico pode escoar diretamente. Só incluí-lo na caixa
-            // se todas as ligações já atendidas ainda tiverem uma combinação válida de bocas.
-            foreach (var p in aparelhos.Where(p => !obrigatorios.Contains(p) && candidatas[p].Count > 0)
-                .OrderBy(p => candidatas[p].Count).ThenBy(p => p.SaidaMm.X).ThenBy(p => p.SaidaMm.Y).ThenBy(p => p.Id))
-            {
-                if (!Resolver(obrigatorios.Concat(new[] { p }), out var novas)) continue;
-                obrigatorios.Add(p);
-                ligacoes = novas;
             }
             return ligacoes.OrderBy(l => l.Fonte.Id).ToArray();
         }

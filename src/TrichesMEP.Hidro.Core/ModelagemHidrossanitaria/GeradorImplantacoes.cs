@@ -11,6 +11,16 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         // Folgas de estudo (não normativas), medidas entre os contornos levantados.
         private const double FolgaLateral = 100, FolgaParede = 30;
 
+        // Comparar depois de acrescentar a ventilação: uma alça inclinada pode exigir
+        // outros joelhos mesmo quando os ramais de esgoto são idênticos.
+        public static IReadOnlyList<ImplantacaoSanitaria> OrdenarParaPrevia(IEnumerable<ImplantacaoSanitaria> opcoes)
+        {
+            return opcoes.OrderBy(o => o.Rede.EsperasSemColuna)
+                .ThenBy(o => o.Rede.DeficitBolsasMm)
+                .ThenBy(o => PlanejadorSanitario.CustoParaEscolha(o.Rede.Trechos, o.Pecas, true, o.Rede.DestinosAtendidos))
+                .ToArray();
+        }
+
         public static IReadOnlyList<ImplantacaoSanitaria> Gerar(IReadOnlyList<PecaSanitaria> pecas, ContextoImplantacao contexto)
         {
             if (pecas == null || pecas.Count < 2 || pecas.Any(p => p == null) || pecas.Select(p => p.Id).Distinct().Count() != pecas.Count)

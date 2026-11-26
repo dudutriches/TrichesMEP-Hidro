@@ -46,6 +46,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             if (andares.Length == 0) andares = pavimentos;
             var nivel = niveis.FirstOrDefault() ?? andares.OrderBy(l => Math.Abs(l.ProjectElevation-zSaida)).FirstOrDefault();
             if (nivel == null) throw new ArgumentException("Não foi possível identificar o pavimento das peças.");
+            var chegada = new AlturaDeChegadaNaPrumada(origens);
             var cotas = andares.Select(l => l.ProjectElevation).ToArray();
             double zNivel = nivel.ProjectElevation;
             var inferior = cotas.Where(z => z < zNivel-1/Mm).OrderByDescending(z=>z).Cast<double?>().FirstOrDefault();
@@ -59,9 +60,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             {
                 double? piso = zNivel-altura/2;
                 if (Nivel(doc,e)?.Id != nivel.Id) return piso;
-                double zInstalacao = origens.Min(p => p.SaidaMm.Z/Mm -
-                    Math.Sqrt(Math.Pow(p.SaidaMm.X/Mm-pos.X,2)+Math.Pow(p.SaidaMm.Y/Mm-pos.Y,2)) *
-                    DeclividadeRamal.MinimoUsual(dn)/100) - 2*dn/Mm;
+                double zInstalacao = (chegada.CotaMaximaMm(pos.EmMm(),dn) - 2*dn)/Mm;
                 return Math.Min(piso ?? zInstalacao,zInstalacao);
             }
             var entradas = new Dictionary<(int,int),DestinoSanitario>();
@@ -79,9 +78,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 if (dn+0.5 < dnMinimo || !cotaInferior.HasValue || c.Origin.Z < cotaInferior.Value-0.001/Mm) return;
                 // Queda geométrica mínima até esta boca. O planejador e o ensaio de famílias
                 // verificam a queda ao longo do traçado real com bolsas, desvios e reduções.
-                double minimo = DeclividadeRamal.MinimoUsual(dn)/100;
-                if (origens.Any(p => p.SaidaMm.Z-ponto.Z+0.001 <
-                    Math.Sqrt(Math.Pow(p.SaidaMm.X-ponto.X,2)+Math.Pow(p.SaidaMm.Y-ponto.Y,2))*minimo)) return;
+                if (chegada.FaltaAltura(ponto.Z,chegada.CotaMaximaMm(ponto,dn),$"a boca {c.Id} do elemento {c.Owner.Id}")) return;
                 entradas[(c.Owner.Id.IntegerValue,c.Id)] = new DestinoSanitario(c.Owner.Id.IntegerValue,c.Id,rede.Value,ponto,
                     c.CoordinateSystem.BasisZ.Normalize().SemUnidade(),dn);
             }
@@ -132,9 +129,11 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             if (opcoes.Length == 0)
             {
                 var proposta = DerivacaoNaPrumada.Ensaiar(doc,segmentos,origens,rede.Value,dnMinimo,
-                    LimiteDoPavimento,clique,out string motivo);
+                    LimiteDoPavimento,clique,chegada,out string motivo);
                 if (proposta != null) return proposta;
-                throw new ArgumentException($"A prumada {coluna.Id} não ofereceu entrada compatível em {nivel.Name}, DN {dnMinimo:0}. {motivo} Indique uma espera desta coluna ou instale uma derivação no pavimento.");
+                string detalhes = string.Join(" ", new[] { chegada.Aviso, motivo, "Indique uma espera desta coluna ou instale uma derivação no pavimento." }
+                    .Where(s => !string.IsNullOrEmpty(s)));
+                throw new ArgumentException($"A prumada {coluna.Id} não ofereceu entrada compatível em {nivel.Name}, DN {dnMinimo:0}. {detalhes}");
             }
             if (opcoes.Length == 1) return opcoes[0];
             if (escolher == null) throw new ArgumentException($"A prumada {coluna.Id} tem {opcoes.Length} entradas compatíveis. Indique a espera desejada.");

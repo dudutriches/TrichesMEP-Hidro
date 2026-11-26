@@ -17,6 +17,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             internal Phase Fase;
             internal string Chave;
             internal RevitLinkInstance Link;
+            internal readonly Dictionary<ElementId, bool> TiposDeCaixa = new Dictionary<ElementId, bool>();
         }
 
         private readonly Document _doc;
@@ -368,13 +369,24 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 using (var caixa = new Outline(min, max))
                 using (var espacial = new BoundingBoxIntersectsFilter(caixa))
                 using (var categorias = new ElementMulticategoryFilter(new[] { BuiltInCategory.OST_PlumbingFixtures,
-                    BuiltInCategory.OST_PipeAccessory, BuiltInCategory.OST_MechanicalEquipment, BuiltInCategory.OST_GenericModel }))
+                    BuiltInCategory.OST_PipeAccessory, BuiltInCategory.OST_MechanicalEquipment, BuiltInCategory.OST_GenericModel,
+                    BuiltInCategory.OST_PipeFitting }))
                 using (var coletor = new FilteredElementCollector(fonte.Doc))
                 foreach (var f in coletor.OfClass(typeof(FamilyInstance)).WherePasses(espacial).WherePasses(categorias).Cast<FamilyInstance>())
                 {
+                    bool conexao = f.Category.Id.IntegerValue == (int)BuiltInCategory.OST_PipeFitting;
+                    if (conexao)
+                    {
+                        if (fonte.Link != null) continue;
+                        var simbolo = f.GetTypeId();
+                        if (!fonte.TiposDeCaixa.TryGetValue(simbolo, out bool caixaSifonada))
+                            fonte.TiposDeCaixa[simbolo] = caixaSifonada =
+                                ColetorPecasSanitarias.Classificar(ColetorPecasSanitarias.Nome(f)) == TipoPecaSanitaria.CaixaSifonada;
+                        if (!caixaSifonada) continue;
+                    }
                     int id = Identidade(fonte.Chave, f.Id);
                     if (ids.Contains(id) || !Ativo(f, fonte)) continue;
-                    var tipo = ColetorPecasSanitarias.UsoNaInstancia(f);
+                    var tipo = conexao ? TipoPecaSanitaria.CaixaSifonada : ColetorPecasSanitarias.UsoNaInstancia(f);
                     if (tipo == TipoPecaSanitaria.Desconhecido && f.Category.Id.IntegerValue != (int)BuiltInCategory.OST_PlumbingFixtures) continue;
                     var g = LerCorpo(fonte, f, tipo, true);
                     if (g == null || EncontrarAmbiente(f, fonte, g.CentroMm) != ambiente) continue;

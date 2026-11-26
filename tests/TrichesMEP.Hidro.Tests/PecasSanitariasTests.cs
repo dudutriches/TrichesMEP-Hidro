@@ -151,16 +151,30 @@ namespace TrichesMEP.Hidro.Tests
                 .GetType("TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria.ColetorPecasSanitarias", true);
             var medida = tipo.GetMethod("MedidaUnica", BindingFlags.NonPublic | BindingFlags.Static);
             var unidade = tipo.GetMethod("UnidadeUnica", BindingFlags.NonPublic | BindingFlags.Static);
-            Assert.Null(medida.Invoke(null, new object[] { Array.Empty<double>(), "corpo" }));
-            Assert.Equal(150d, medida.Invoke(null, new object[] { new[] { 150d, 150.0001 }, "corpo" }));
+            Assert.Null(medida.Invoke(null, new object[] { Array.Empty<double>(), "corpo", false }));
+            Assert.Equal(150d, medida.Invoke(null, new object[] { new[] { 150d, 150.0001 }, "corpo", false }));
             var falha = Assert.Throws<TargetInvocationException>(() => medida.Invoke(null,
-                new object[] { new[] { 125d, 150d }, "corpo" }));
+                new object[] { new[] { 125d, 150d }, "corpo", false }));
             Assert.IsType<ArgumentException>(falha.InnerException);
             Assert.Null(unidade.Invoke(null, new object[] { new[] { "", " " } }));
             Assert.Equal("A-101", unidade.Invoke(null, new object[] { new[] { "A-101", " A-101 " } }));
             falha = Assert.Throws<TargetInvocationException>(() => unidade.Invoke(null,
                 new object[] { new[] { "A-101", "B-101" } }));
             Assert.IsType<ArgumentException>(falha.InnerException);
+        }
+
+        [Fact]
+        public void FechoZeroConsistenteEAdmitidoSomenteParaLavatorio()
+        {
+            var tipo = Repositorio.Produto("TrichesMEP.Hidro")
+                .GetType("TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria.ColetorPecasSanitarias", true);
+            var medida = tipo.GetMethod("MedidaUnica", BindingFlags.NonPublic | BindingFlags.Static);
+            object Fecho(bool lavatorio, params double[] valores) => medida.Invoke(null, new object[] { valores, "fecho hídrico", lavatorio });
+            Assert.Equal(0d, Fecho(true, 0, 0));
+            Assert.Null(Fecho(true));
+            Assert.IsType<ArgumentException>(Assert.Throws<TargetInvocationException>(() => Fecho(false, 0)).InnerException);
+            Assert.IsType<ArgumentException>(Assert.Throws<TargetInvocationException>(() => Fecho(true, 0, 50)).InnerException);
+            Assert.IsType<ArgumentException>(Assert.Throws<TargetInvocationException>(() => Fecho(true, -1)).InnerException);
         }
 
         [Theory]

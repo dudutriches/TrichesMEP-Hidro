@@ -66,32 +66,69 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     "Estudo de substituição hipotética das ligações existentes das peças " + string.Join(", ", avisos) +
                     ". A carga calculada abrange a seleção. Conferir os demais contribuintes, a capacidade a jusante e as reconexões antes de alterar o projeto." }
                     .Where(s => !string.IsNullOrWhiteSpace(s)));
-            if (descargas.Count == 1)
+            if (descargas.Count == 1 && descargas[0].Tipo != TipoPecaSanitaria.RaloSeco)
+                throw new ArgumentException("O chuveiro de alimentação serve de referência. Selecione também uma caixa ou outra peça sanitária para estabelecer a interligação.");
+            var caixaDoRecinto = DescobrirCaixaLivre(descargas, contexto, id =>
             {
-                var ralo = descargas[0];
-                if (ralo.Tipo != TipoPecaSanitaria.RaloSeco)
-                    throw new ArgumentException("O chuveiro de alimentação serve de referência. Selecione também uma caixa ou outra peça sanitária para estabelecer a interligação.");
-                var origem = contexto.Geometrias.FirstOrDefault(g => g.Id == ralo.Id);
-                var caixas = new List<PecaSanitaria>();
-                foreach (var g in contexto.Geometrias.Where(g => g.Id > 0 && g.Fixa && g.Tipo == TipoPecaSanitaria.CaixaSifonada &&
-                    origem?.AmbienteId != null && g.AmbienteId == origem.AmbienteId))
-                {
-                    var instancia = doc.GetElement(new ElementId(g.Id)) as FamilyInstance;
-                    if (instancia == null) continue;
-                    try
-                    {
-                        var caixa = LerInstancia(instancia, Nome(instancia), null);
-                        // Valida caminho, cotas, direção, unidade, DN e disponibilidade pela mesma regra usada no cálculo final.
-                        PlanejadorSanitario.Gerar(new[] { ralo, caixa });
-                        caixas.Add(caixa);
-                    }
-                    catch (ArgumentException) { /* Caixa existente sem caminho por gravidade compatível. */ }
-                }
-                if (caixas.Count != 1)
-                    throw new ArgumentException("Selecione a caixa sifonada que receberá o ralo seco. Não foi possível identificar uma única caixa com ligação viável no mesmo recinto.");
-                descargas.Add(caixas[0]);
+                var instancia = doc.GetElement(new ElementId(id)) as FamilyInstance;
+                // Sem substituir ligações, a leitura exige entradas e saída desocupadas.
+                return instancia == null ? null : LerInstancia(instancia, Nome(instancia), null);
+            });
+            if (caixaDoRecinto != null)
+            {
+                descargas.Add(caixaDoRecinto);
+                contexto.Motivo = $"Caixa sifonada {caixaDoRecinto.Id} identificada no mesmo recinto para receber as descargas. " + contexto.Motivo;
             }
             return new SelecaoImplantacao(descargas.AsReadOnly(), contexto);
+        }
+
+        internal static PecaSanitaria DescobrirCaixaLivre(IReadOnlyList<PecaSanitaria> descargas,
+            ContextoImplantacao contexto, Func<int, PecaSanitaria> lerCaixaLivre)
+        {
+            var selecionadas = descargas.Where(p => p.Tipo == TipoPecaSanitaria.CaixaSifonada).ToList();
+            bool variasUnidades = descargas.Select(p => p.UnidadeAutonoma?.Trim()).Where(u => !string.IsNullOrEmpty(u))
+                .Distinct(StringComparer.OrdinalIgnoreCase).Skip(1).Any();
+            bool UnidadeCompativel(PecaSanitaria fonte, PecaSanitaria caixa) =>
+                PlanejadorSanitario.MesmaUnidade(fonte, caixa) && (!variasUnidades ||
+                (!string.IsNullOrWhiteSpace(fonte.UnidadeAutonoma) && !string.IsNullOrWhiteSpace(caixa.UnidadeAutonoma)));
+            var fontes = descargas.Where(p => p.Tipo == TipoPecaSanitaria.RaloSeco || p.Tipo == TipoPecaSanitaria.Chuveiro ||
+                (p.Tipo == TipoPecaSanitaria.Lavatorio && !PlanejadorSanitario.FechoProprioComprovado(p)))
+                .Where(p => !selecionadas.Any(c => UnidadeCompativel(p, c) ||
+                    c.Entradas.Any(e => e.FontesLigadas?.Contains(p.Id) == true))).ToArray();
+            if (fontes.Length == 0) return null;
+            var recintos = fontes.Select(p => contexto.Geometrias.FirstOrDefault(g => g.Id == p.Id)?.AmbienteId).Distinct().ToList();
+            if (recintos.Count != 1 || recintos[0] == null)
+                throw new ArgumentException("Selecione a caixa sifonada que recebe os aparelhos. Não foi possível identificar um único recinto para eles.");
+            var candidatas = new List<PecaSanitaria>();
+            foreach (var g in contexto.Geometrias.Where(g => g.Id > 0 && g.Fixa && g.Tipo == TipoPecaSanitaria.CaixaSifonada &&
+                g.AmbienteId == recintos[0] && selecionadas.All(c => c.Id != g.Id)))
+            {
+                PecaSanitaria candidata;
+                try
+                {
+                    candidata = lerCaixaLivre(g.Id);
+                    if (candidata == null || fontes.Any(p => !UnidadeCompativel(p, candidata))) continue;
+                    // Ensaiar as fontes juntas evita disputar a mesma entrada ou exceder a capacidade da caixa.
+                    PlanejadorSanitario.Gerar(fontes.Concat(new[] { candidata }).ToArray());
+                }
+                catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException ||
+                    ex is Autodesk.Revit.Exceptions.InvalidOperationException) { continue; }
+                candidatas.Add(candidata);
+            }
+            if (candidatas.Count == 0)
+                throw new ArgumentException("Selecione a caixa sifonada que receberá os aparelhos. Nenhuma caixa livre no mesmo recinto pôde receber todas as descargas por gravidade.");
+            // O destino ainda será indicado. Uma caixa única não depende de um coletor provisório para ser considerada.
+            if (candidatas.Count == 1) return candidatas[0];
+            if (descargas.Count > fontes.Length)
+            {
+                var viaveis = candidatas.Where(c =>
+                {
+                    try { return PlanejadorSanitario.Gerar(descargas.Concat(new[] { c }).ToArray()).Count > 0; }
+                    catch (ArgumentException) { return false; }
+                }).Take(2).ToList();
+                if (viaveis.Count == 1) return viaveis[0];
+            }
+            throw new ArgumentException($"Selecione a caixa sifonada que receberá os aparelhos. As caixas {string.Join(" e ", candidatas.Select(c => c.Id))} no mesmo recinto têm entradas compatíveis.");
         }
 
         internal static string Nome(FamilyInstance f) => f?.Symbol == null ? "" : f.Symbol.FamilyName + " / " + f.Symbol.Name;
@@ -279,11 +316,12 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 }
                 peca.Entradas = entradas.AsReadOnly();
                 if (ramalExistente != null) observacoes?.Add(ramalExistente);
-                peca.DiametroCorpoMm = LerComprimentoCaixa(instancia, "diâmetro do corpo", "diâmetro nominal do corpo",
+                peca.DiametroCorpoMm = LerComprimentoDaPeca(instancia, false, "diâmetro do corpo", "diâmetro nominal do corpo",
                     "diâmetro do corpo da caixa", "diâmetro interno da caixa", "dn do corpo da caixa sifonada");
-                peca.FechoHidricoMm = LerComprimentoCaixa(instancia, "fecho hídrico", "altura do fecho hídrico",
-                    "profundidade do fecho hídrico", "altura do selo hídrico");
             }
+            if (tipo == TipoPecaSanitaria.CaixaSifonada || tipo == TipoPecaSanitaria.Lavatorio)
+                peca.FechoHidricoMm = LerComprimentoDaPeca(instancia, tipo == TipoPecaSanitaria.Lavatorio, "fecho hídrico", "altura do fecho hídrico",
+                    "profundidade do fecho hídrico", "altura do selo hídrico");
             if (substituir) avisos?.Add(instancia.Id.IntegerValue.ToString(CultureInfo.InvariantCulture));
             return peca;
         }
@@ -380,20 +418,21 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             return ids.FirstOrDefault();
         }
 
-        private static double? LerComprimentoCaixa(FamilyInstance instancia, params string[] nomes)
+        private static double? LerComprimentoDaPeca(FamilyInstance instancia, bool zeroIndicaSemSifao, params string[] nomes)
         {
             var valores = new Element[] { instancia, instancia.Symbol }.SelectMany(e => ParametrosNomeados(e, nomes))
                 .Where(p => p.StorageType == StorageType.Double && p.Definition.GetDataType().Equals(SpecTypeId.Length))
                 .Select(p => p.AsDouble() * Medida.MmPorPe);
-            return MedidaUnica(valores, nomes[0]);
+            return MedidaUnica(valores, nomes[0], zeroIndicaSemSifao);
         }
 
-        internal static double? MedidaUnica(IEnumerable<double> valores, string nome)
+        internal static double? MedidaUnica(IEnumerable<double> valores, string nome, bool zeroIndicaSemSifao)
         {
             var medidas = valores.ToArray();
             if (medidas.Length == 0) return null;
+            if (zeroIndicaSemSifao && medidas.All(v => v == 0)) return 0;
             if (medidas.Any(v => !Medida.Positivo(v)) || medidas.Max() - medidas.Min() > Medida.Epsilon)
-                throw new ArgumentException("Verifique os valores de " + nome + " da caixa. Há medidas inválidas ou divergentes.");
+                throw new ArgumentException("Verifique os valores de " + nome + " da família. Há medidas inválidas ou divergentes.");
             return medidas.Min();
         }
 

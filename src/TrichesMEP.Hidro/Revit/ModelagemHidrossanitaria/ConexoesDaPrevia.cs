@@ -537,10 +537,12 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             double minimo = ventilacao ? 1 : DeclividadeRamal.MinimoUsual(t.DnMm);
             // As bolsas aparadas podem diferir dos eixos analíticos em frações de micrômetro.
             const double toleranciaCotaMm = 0.001;
-            if (desnivel <= 0 || desnivel + toleranciaCotaMm < distancia * minimo / 100)
+            double deficit = distancia * minimo / 100 - desnivel;
+            if (desnivel <= 0 || deficit > toleranciaCotaMm)
             {
                 string medida = distancia > .001 ? $" O tubo aparado tem {desnivel*100/distancia:0.###}% em {distancia:0.##} mm horizontais." : "";
-                throw new InvalidOperationException($"O encaixe altera a inclinação do trecho {t.Tipo} DN {t.DnMm:0} abaixo de {minimo:0.#}% no sentido previsto.{medida}");
+                string altura = deficit > 0 ? $" Faltam {TextoTracadoRamal.DeficitMm(deficit)} de desnível neste trecho." : "";
+                throw new InvalidOperationException($"O encaixe altera a inclinação do trecho {t.Tipo} DN {t.DnMm:0} abaixo de {minimo:0.#}% no sentido previsto.{medida}{altura}");
             }
         }
 

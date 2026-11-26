@@ -41,6 +41,28 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             Assert.Contains(proposta.Pendencias, p => p.Contains("87"));
         }
 
+        [Fact]
+        public void OrdenaAsAlcasPorConexoesSemPremiarVentilacaoQueNaoChegaNaColuna()
+        {
+            var pecas = new[] {
+                new PecaSanitaria(1, TipoPecaSanitaria.Bacia, new Ponto(0,0,0), 100),
+                new PecaSanitaria(2, TipoPecaSanitaria.CaixaSifonada, new Ponto(2000,0,0), 50)
+            };
+            var baseProjeto = GeradorImplantacoes.Gerar(pecas, new ContextoImplantacao()).First();
+            var coluna = new ColunaVentilacao(87, new Ponto(3500,2300,-1500), 4200, 100);
+            var completas = EncaminhamentoVentilacao.ProporComSaidas(baseProjeto.Rede, 1350, new[] { coluna })
+                .Select(baseProjeto.ComRede).ToArray();
+            var abertas = EncaminhamentoVentilacao.ProporComSaidas(baseProjeto.Rede, 1350, Array.Empty<ColunaVentilacao>())
+                .Select(baseProjeto.ComRede);
+            var ordenadas = GeradorImplantacoes.OrdenarParaPrevia(abertas.Concat(completas.Reverse()));
+
+            Assert.True(completas.Length >= 2);
+            var primeiras = ordenadas.Take(completas.Length).ToArray();
+            Assert.All(primeiras, item => Assert.Contains(item, completas));
+            var quantidades = primeiras.Select(item => TopologiaConexoesSanitarias.Analisar(item.Rede.Trechos).Nos.Count).ToArray();
+            Assert.Equal(quantidades.OrderBy(n => n).ToArray(), quantidades);
+        }
+
         [Theory]
         [InlineData(3000, 10, 4200, 1350d)]  // coluna com DN insuficiente
         [InlineData(3000, 100, 1400, 1350d)] // coluna termina abaixo da ligação
@@ -313,6 +335,39 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
                 var ar = a.Trechos.Where(t => t.Tipo == TipoTrechoSanitario.Ventilacao).ToArray();
                 Assert.All(ar.Take(ar.Length - 1), t => Assert.True(AfastamentoEmPlanta(t, -30, 120) >= 75 - Medida.Epsilon));
             });
+        }
+
+        [Fact]
+        public void ArranjoMistoQueAtravessaAColunaTambemCedeLugarAsVariantesViaveis()
+        {
+            var coluna = new ColunaVentilacao(43,new Ponto(-30,120,-1200),4700,100);
+            var rede = Rede(RamalComAlca(0,1,true).Concat(RamalComAlca(3000,2,false)).ToArray());
+            var variantes = EncaminhamentoVentilacao.ProporComSaidas(rede,1000,new[] { coluna });
+            Assert.NotEmpty(variantes);
+            Assert.DoesNotContain(variantes,v => v.Nome == rede.Nome);
+        }
+
+        [Fact]
+        public void ColunaAtravessadaComAsDuasFormasBloqueadasRecusaSoEssaImplantacao()
+        {
+            var coluna = new[] { new ColunaVentilacao(43, new Ponto(-30,120,-1200), 4700,100) };
+            var alca = RamalComAlca(0,1,true);
+            var livre = Rede(alca);
+            var topoBloqueado = Trecho(new Ponto(0,0,900),new Ponto(0,0,300),100,TipoTrechoSanitario.Esgoto,7);
+            var ladoOpostoBloqueado = Trecho(new Ponto(150,-200,900),new Ponto(150,-200,300),100,TipoTrechoSanitario.Esgoto,8);
+            var bloqueada = Rede(alca.Concat(new[] { topoBloqueado, ladoOpostoBloqueado }).ToArray());
+
+            Assert.Contains("intercepta a coluna 43",Assert.Throws<ArgumentException>(() =>
+                EncaminhamentoVentilacao.ProporComSaidas(bloqueada,1000,coluna)).Message);
+            Assert.Contains("intercepta a coluna 43",Assert.Throws<ArgumentException>(() =>
+                EncaminhamentoVentilacao.ProporParaImplantacoes(new[] { bloqueada,bloqueada },1000,coluna)).Message);
+            var redes=EncaminhamentoVentilacao.ProporParaImplantacoes(new[] { bloqueada,livre,bloqueada },1000,coluna);
+            Assert.Equal(3,redes.Count);
+            Assert.Empty(redes[0]);
+            Assert.Equal(EncaminhamentoVentilacao.ProporComSaidas(livre,1000,coluna).Select(v=>v.Nome),
+                redes[1].Select(v=>v.Nome));
+            Assert.NotEmpty(redes[1]);
+            Assert.Empty(redes[2]);
         }
 
         // Critérios do roteador para todas as opções: afastamento mínimo de max(2 DN, (DN + DN da coluna) / 2) entre o tubo

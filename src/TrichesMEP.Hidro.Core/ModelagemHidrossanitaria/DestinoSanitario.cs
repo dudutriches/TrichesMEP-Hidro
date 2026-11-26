@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using TrichesMEP.Hidro.Core.Geometria;
 using CustoDeRede = System.ValueTuple<int,int,double,int,double>;
@@ -191,12 +190,12 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 return guardada.Caminho;
             }
 
-            public void Altura(DestinoSanitario d, double mm)
+            public void Altura(DestinoSanitario d, double mm, bool quedaEntreCurvas = false)
             {
                 if (mm >= _menorDeficit) return;
                 _menorDeficit = mm;
-                string cm = (Math.Ceiling(mm) / 10).ToString("0.0", CultureInfo.GetCultureInfo("pt-BR"));
-                _altura = $"Destino {d.ElementoId}, boca {d.ConectorId} ({d.Rede}): faltam {cm} cm de queda neste traçado.";
+                string uso = quedaEntreCurvas ? "de altura para a alternativa com queda vertical entre curvas" : "de queda neste traçado";
+                _altura = $"Destino {d.ElementoId}, boca {d.ConectorId} ({d.Rede}): faltam {TextoTracadoRamal.DeficitMm(mm)} {uso}.";
             }
         }
 
@@ -341,7 +340,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     tentarVertical=trechoDiagonal>0 && sobra>=2*dn;
                     if (trechoDiagonal<=0)
                     {
-                        if (sobra < 2*dn) { recusas.Geometria(d,"falta espaço para acomodar a diferença de cota com curvas."); return null; }
+                        if (sobra < 2*dn) { recusas.Altura(d,2*dn-sobra,quedaEntreCurvas:true); return null; }
                         if (planta.Count==2)
                         {
                             if (comprimento < 4*dn) { recusas.Geometria(d,"falta comprimento para as curvas da queda vertical."); return null; }

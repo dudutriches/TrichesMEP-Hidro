@@ -45,6 +45,9 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 
         public static string Numero(double valor, string formato = "0.##") => valor.ToString(formato, Portugues);
 
+        public static string DeficitMm(double deficit) =>
+            deficit < 0.01 ? "menos de 0,01 mm" : Numero(deficit) + " mm";
+
         /// <summary>Comprimento para exibição. Os dados da rota continuam em milímetros.</summary>
         public static string Centimetros(double milimetros, string formato = "0.##") =>
             Numero(milimetros / 10, formato) + " cm";

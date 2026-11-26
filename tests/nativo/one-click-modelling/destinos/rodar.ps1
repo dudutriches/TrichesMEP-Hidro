@@ -21,6 +21,10 @@ if ($CompararExecutivo) {
         }
     }
     $Fonte=Join-Path $PSScriptRoot '../executivos/MontagemNoRevit.cs'
+} elseif ((Resolve-Path -LiteralPath $Fonte).Path -eq (Join-Path (Resolve-Path (Join-Path $PSScriptRoot '../prumada')) 'DescargaDaBacia.cs')) {
+    if (!$cfg.documento -or !$cfg.vista -or !$cfg.descarga -or !$cfg.bacia -or !$cfg.caixa -or !$cfg.lavatorio -or !$cfg.alimentacao -or $null -eq $cfg.bocaCaixa) {
+        throw 'Informe documento, vista, descarga, bacia, caixa, lavatorio, alimentacao e bocaCaixa.'
+    }
 } elseif (!$cfg.documento -or !$cfg.documento.Contains('QA') -or $cfg.aparelhos.Count -lt 2 -or !$cfg.destinos.Count) {
     throw 'Informe o título do modelo de QA, os IDs dos aparelhos e os pares [elemento, boca] dos destinos.'
 }

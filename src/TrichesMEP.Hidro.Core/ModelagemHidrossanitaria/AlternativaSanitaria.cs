@@ -70,6 +70,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         { Nome = nome; Trechos = trechos.AsReadOnly(); Pendencias = pendencias.AsReadOnly(); }
         internal double DeficitBolsasMm { get; set; }
         internal bool ReducaoNaJuncao { get; set; }
+        internal int EsperasSemColuna { get; set; }
         public string Nome { get; }
         public IReadOnlyList<TrechoSanitario> Trechos { get; }
         public IReadOnlyList<string> Pendencias { get; }

@@ -28,9 +28,41 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         public static IReadOnlyList<AlternativaSanitaria> ProporComSaidas(AlternativaSanitaria alternativa,
             double? topoAparelhosMm, IReadOnlyList<ColunaVentilacao> colunas, string sistemasComClasseSanitaria = null)
         {
+            var redes = VariarSaidas(alternativa, topoAparelhosMm, colunas, sistemasComClasseSanitaria, out var recusa);
+            if (recusa != null) throw new ArgumentException(recusa);
+            return redes;
+        }
+
+        // Manter os índices das implantações mesmo quando as alças de uma delas não cabem.
+        public static IReadOnlyList<IReadOnlyList<AlternativaSanitaria>> ProporParaImplantacoes(
+            IReadOnlyList<AlternativaSanitaria> alternativas, double? topoAparelhosMm,
+            IReadOnlyList<ColunaVentilacao> colunas, string sistemasComClasseSanitaria = null)
+        {
+            var redes = new List<IReadOnlyList<AlternativaSanitaria>>();
+            var recusas = new List<string>();
+            foreach (var alternativa in alternativas)
+            {
+                redes.Add(VariarSaidas(alternativa, topoAparelhosMm, colunas, sistemasComClasseSanitaria, out var recusa));
+                if (recusa != null) recusas.Add(recusa);
+            }
+            if (recusas.Count > 0 && recusas.Count == redes.Count)
+                throw new ArgumentException(string.Join(" ",recusas.Distinct()));
+            return redes;
+        }
+
+        private static IReadOnlyList<AlternativaSanitaria> VariarSaidas(AlternativaSanitaria alternativa,
+            double? topoAparelhosMm, IReadOnlyList<ColunaVentilacao> colunas, string sistemasComClasseSanitaria, out string recusa)
+        {
             var receptores = new Dictionary<TrechoSanitario,int>();
             var encaminhada = Propor(alternativa, topoAparelhosMm, colunas, sistemasComClasseSanitaria, receptores);
-            return SaidasDaAlca.Variar(alternativa, encaminhada, colunas, receptores);
+            var variantes = SaidasDaAlca.Variar(alternativa, encaminhada, colunas, receptores, out recusa);
+            foreach (var variante in variantes)
+            {
+                variante.DeficitBolsasMm = alternativa.DeficitBolsasMm;
+                variante.ReducaoNaJuncao = alternativa.ReducaoNaJuncao;
+                variante.EsperasSemColuna = encaminhada.EsperasSemColuna;
+            }
+            return variantes;
         }
 
         public static AlternativaSanitaria Propor(AlternativaSanitaria alternativa, double? topoAparelhosMm,
@@ -46,18 +78,20 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         {
             var trechos = alternativa.Trechos.ToList();
             var pendencias = alternativa.Pendencias.ToList();
+            var ventilacao = trechos.Where(t => t.Tipo == TipoTrechoSanitario.Ventilacao).ToArray();
+            var origens = new HashSet<Ponto>(ventilacao.Select(t => t.InicioMm));
+            var terminais = ventilacao.Where(t => !origens.Contains(t.FimMm)).ToArray();
             if (!Medida.Finito(topoAparelhosMm))
             {
                 pendencias.Add("A cota de pelo menos um aparelho está indisponível. Defina a altura de transbordamento antes de ligar a ventilação à coluna.");
-                return new AlternativaSanitaria(alternativa.Nome, trechos, pendencias) { DestinosAtendidos = alternativa.DestinosAtendidos };
+                return new AlternativaSanitaria(alternativa.Nome, trechos, pendencias)
+                    { DestinosAtendidos = alternativa.DestinosAtendidos, EsperasSemColuna = terminais.Length };
             }
-            var ventilacao = trechos.Where(t => t.Tipo == TipoTrechoSanitario.Ventilacao).ToArray();
-            var origens = new HashSet<Ponto>(ventilacao.Select(t => t.InicioMm));
             var validas = colunas.Where(c => c != null && Medida.Finito(c.BaseMm) && Medida.Finito(c.TopoMm) &&
                 Medida.Positivo(c.DnMm) && c.TopoMm > c.BaseMm.Z).ToArray();
             var volumes = validas.Select(c => new TrechoSanitario(c.BaseMm,
                 new Ponto(c.BaseMm.X, c.BaseMm.Y, c.TopoMm), c.DnMm, 0, TipoTrechoSanitario.Ventilacao, c.Id)).ToArray();
-            var esperas = ventilacao.Where(t => !origens.Contains(t.FimMm))
+            var esperas = terminais
                 .Select(t => new { Trecho = t, Opcoes = Opcoes(t, topoAparelhosMm.Value, validas).ToArray() })
                 .OrderBy(e => e.Opcoes.Length).ThenBy(e => e.Trecho.FimMm.Z)
                 .ThenBy(e => e.Trecho.FimMm.X).ThenBy(e => e.Trecho.FimMm.Y).ThenBy(e => e.Trecho.PecaId).ToArray();
@@ -107,7 +141,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 if (!string.IsNullOrWhiteSpace(sistemasComClasseSanitaria))
                     pendencias.Add($"Na região pesquisada há tubo vertical em sistema de nome {sistemasComClasseSanitaria}, classificado como esgoto no Revit. Confira a classificação e o percurso conectado antes de usar esse tubo para a ventilação.");
             }
-            return new AlternativaSanitaria(alternativa.Nome, trechos, pendencias) { DestinosAtendidos = alternativa.DestinosAtendidos };
+            return new AlternativaSanitaria(alternativa.Nome, trechos, pendencias)
+                { DestinosAtendidos = alternativa.DestinosAtendidos, EsperasSemColuna = esperas.Length - propostas };
         }
 
         private readonly struct Opcao

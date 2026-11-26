@@ -24,6 +24,24 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         internal static ConnectorManager Portas(Element e) =>
             e is Pipe p ? p.ConnectorManager : (e as FamilyInstance)?.MEPModel?.ConnectorManager;
 
+        internal static FamilyInstance BaciaLigadaPelaSaida(Element destino)
+        {
+            if (!(destino is Pipe tubo)) return null;
+            foreach (var ponta in tubo.ConnectorManager.Connectors.Cast<Connector>().Where(PortaRedonda))
+            {
+                if (!ponta.IsConnected) continue;
+                foreach (Connector boca in ponta.AllRefs)
+                {
+                    if (boca.Owner is FamilyInstance bacia && PortaRedonda(boca) && ponta.IsConnectedTo(boca) &&
+                        ColetorPecasSanitarias.UsoNaInstancia(bacia) == TipoPecaSanitaria.Bacia &&
+                        ColetorPecasSanitarias.ClasseTubulacao(boca) == PipeSystemType.Sanitary &&
+                        boca.AssignedFlowDirection == FlowDirectionType.Out)
+                        return bacia;
+                }
+            }
+            return null;
+        }
+
         internal static PipingSystemType Sistema(Connector c)
         {
             if (c.Owner is Pipe p) return MontadorRamal.Sistema(p);

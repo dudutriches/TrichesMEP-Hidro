@@ -86,6 +86,7 @@ namespace TrichesMEP.Hidro.Comandos
                 (nome, opcoes) => JanelaUsoPeca.Escolher(app.MainWindowHandle, nome, opcoes),
                 (nome, bocas) => JanelaUsoPeca.EscolherBoca(app.MainWindowHandle, nome, bocas));
             int EscolherBoca(string nome, string[] bocas) => JanelaUsoPeca.EscolherDestino(app.MainWindowHandle, nome, bocas);
+            destinos = destinos.Where(ConfirmarDestinoSeDescargaDaBacia).ToList();
             string descricaoRumo = null;
             if (destinos.Count > 0)
                 selecao.Contexto.Destinos = DestinosDeDescarga.Ler(ui.Document, destinos, selecao.Descargas, EscolherBoca);
@@ -126,6 +127,31 @@ namespace TrichesMEP.Hidro.Comandos
             SessaoImplantacao.IniciarComRumo(app, DestinosVentilacao.NoModelo(ui.Document, selecao.Descargas, selecao.Contexto),
                 selecaoAnterior, descricaoRumo);
             return Result.Succeeded;
+        }
+
+        private static bool ConfirmarDestinoSeDescargaDaBacia(Element destino)
+        {
+            var bacia = DestinosDeDescarga.BaciaLigadaPelaSaida(destino);
+            if (bacia == null) return true;
+
+            using (var dialogo = new TaskDialog("One Click Modelling"))
+            {
+                dialogo.Id = "TrichesMEP_OneClick_ConfirmarDescargaBacia";
+                dialogo.TitleAutoPrefix = false;
+                dialogo.MainInstruction = $"Usar o tubo {destino.Id} como destino da rede?";
+                dialogo.MainContent = $"Este tubo está ligado diretamente à saída de esgoto da bacia {bacia.Id}.";
+                dialogo.AddCommandLink(TaskDialogCommandLinkId.CommandLink1, "Ignorar este tubo",
+                    "Manter os demais destinos selecionados ou indicar a saída no próximo passo.");
+                dialogo.AddCommandLink(TaskDialogCommandLinkId.CommandLink2, "Usar este tubo como destino");
+                dialogo.CommonButtons = TaskDialogCommonButtons.Cancel;
+                dialogo.DefaultButton = TaskDialogResult.CommandLink1;
+                switch (dialogo.Show())
+                {
+                    case TaskDialogResult.CommandLink1: return false;
+                    case TaskDialogResult.CommandLink2: return true;
+                    default: throw new System.OperationCanceledException();
+                }
+            }
         }
 
         private sealed class Filtro : ISelectionFilter

@@ -16,8 +16,10 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         }
 
         internal static IReadOnlyList<AlternativaSanitaria> Variar(AlternativaSanitaria baseLocal,
-            AlternativaSanitaria encaminhada, IReadOnlyList<ColunaVentilacao> colunas, IReadOnlyDictionary<TrechoSanitario,int> receptores)
+            AlternativaSanitaria encaminhada, IReadOnlyList<ColunaVentilacao> colunas,
+            IReadOnlyDictionary<TrechoSanitario,int> receptores, out string recusa)
         {
+            recusa = null;
             var topologia = TopologiaConexoesSanitarias.Analisar(baseLocal.Trechos);
             var esperas = baseLocal.Trechos.Where(t => t.Tipo == TipoTrechoSanitario.Ventilacao).ToArray();
             var prolongamentos = encaminhada.Trechos.Skip(baseLocal.Trechos.Count).ToArray();
@@ -65,13 +67,17 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     break;
                 }
             }
-            // Preservar os arranjos mistos do executivo e o traçado que já tinha uma passagem viável. O roteador não ensaia a
-            // alça contra a própria coluna receptora: um original que a atravessa só fica quando nenhuma variante passou.
-            bool originalCruza = tomadas.Any(t => receptores.TryGetValue(t.Alca.Last(), out var id) &&
-                volumes.FirstOrDefault(c => c.PecaId == id) is TrechoSanitario receptora &&
-                t.Alca.Any(a => InterferenciaSanitaria.TemChoque(new[] { receptora, a }, 1)));
-            if (!substitui && (!originalCruza || resultados.Count == 0) || tomadas.Any(t => t.Original != tomadas[0].Original))
-                resultados.Add(encaminhada);
+            // A chegada final toca a coluna de propósito. A parte da alça junto ao ramal
+            // deve passar livre, inclusive quando o executivo combina formas diferentes.
+            if (!substitui || tomadas.Any(t => t.Original != tomadas[0].Original))
+            {
+                var obstaculo = volumes.FirstOrDefault(c => tomadas.Any(t =>
+                    t.Alca.Any(a => InterferenciaSanitaria.TemChoque(new[] { c, a }, 1))));
+                if (obstaculo == null) resultados.Add(encaminhada);
+                else if (resultados.Count == 0)
+                    recusa = $"A alça de ventilação intercepta a coluna {obstaculo.PecaId} antes da chegada. " +
+                        "As saídas pelo topo e por tê inclinado com joelho de 45° também ficaram sem passagem.";
+            }
             return resultados;
 
             AlternativaSanitaria Propor(SaidaDeVentilacao forma,int lado)

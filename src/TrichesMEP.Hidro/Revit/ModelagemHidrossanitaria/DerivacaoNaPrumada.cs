@@ -30,7 +30,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             Indicacoes.TryGetValue(destino,out indicacao);
 
         internal static DestinoSanitario Ensaiar(Document doc,IEnumerable<Pipe> coluna,IReadOnlyList<PecaSanitaria> origens,
-            TipoTrechoSanitario rede,double dn,Func<Element,XYZ,double,double?> limiteDoPavimento,XYZ clique,out string motivo)
+            TipoTrechoSanitario rede,double dn,Func<Element,XYZ,double,double?> limiteDoPavimento,XYZ clique,
+            AlturaDeChegadaNaPrumada chegada,out string motivo)
         {
             motivo=null;
             if (doc.IsModifiable || doc.IsReadOnly) {motivo="O modelo precisa permitir um ensaio reversível."; return null;}
@@ -45,10 +46,15 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 // Reservar comprimento de tubo de cada lado do corte, e queda até o centro
                 // calculada a partir das saídas selecionadas, com folga para o corpo da junção.
                 double folga=2*Math.Max(t.Diameter,dn/Mm);
-                double limite = origens.Min(p=>p.SaidaMm.Z/Mm-Math.Sqrt(Math.Pow(p.SaidaMm.X/Mm-a.X,2)+Math.Pow(p.SaidaMm.Y/Mm-a.Y,2))*
-                    DeclividadeRamal.MinimoUsual(dn)/100);
+                double limite = chegada.CotaMaximaMm(a.EmMm(),dn)/Mm;
                 double z = Math.Max(limite-folga,zMin.Value+1/Mm);
-                if(z<=a.Z+folga || z>=b.Z-folga || z>limite) continue;
+                if(z<=a.Z+folga || z>=b.Z-folga || z>limite)
+                {
+                    double minimoFisico = Math.Max(a.Z+folga,zMin.Value+1/Mm);
+                    if (minimoFisico < b.Z-folga)
+                        chegada.FaltaAltura(minimoFisico*Mm,limite*Mm,$"instalar a derivação no tubo {t.Id}");
+                    continue;
+                }
                 var centro=a+(b-a)*((z-a.Z)/(b.Z-a.Z));
                 var horizontal = new XYZ(media.X-centro.X,media.Y-centro.Y,0);
                 if(horizontal.GetLength()<.001)continue;
@@ -66,12 +72,13 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                             motivo=ConexoesDaPrevia.Transacao(doc,"Ensaiar junção do catálogo na coluna",()=>
                             {
                                 tentativa.Criar(doc,out var boca,out _);
-                                if (boca.Origin.Z<zMin.Value || origens.Any(p => p.SaidaMm.Z/Mm-boca.Origin.Z+0.001/Mm <
-                                    Math.Sqrt(Math.Pow(p.SaidaMm.X/Mm-boca.Origin.X,2)+Math.Pow(p.SaidaMm.Y/Mm-boca.Origin.Y,2))*
-                                    DeclividadeRamal.MinimoUsual(dn)/100))
-                                    throw new InvalidOperationException("A boca desta família não cabe no intervalo de cotas do ramal.");
+                                if (boca.Origin.Z<zMin.Value)
+                                    throw new InvalidOperationException("A boca desta família está abaixo do limite do pavimento.");
                                 if(boca.AssignedFlowDirection==FlowDirectionType.Out || boca.CoordinateSystem.BasisZ.Z<-.0001)
                                     throw new InvalidOperationException("A boca da junção tem sentido incompatível com a descarga.");
+                                var ponto = boca.Origin.EmMm();
+                                if (chegada.FaltaAltura(ponto.Z,chegada.CotaMaximaMm(ponto,dn),$"a boca da junção ensaiada no tubo {t.Id}"))
+                                    throw new InvalidOperationException("A boca desta família está acima da cota alcançável pelo ramal.");
                                 destino=new DestinoSanitario(t.Id.IntegerValue,ancoraDoSistema,rede,boca.Origin.EmMm(),
                                     boca.CoordinateSystem.BasisZ.Normalize().SemUnidade(),dn);
                             });
