@@ -17,12 +17,14 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
 
     public sealed class PassoDaCadeia
     {
-        public PassoDaCadeia(int idElemento, ParDeConectores par, Rotacao rotacao, Ponto translacaoMm)
+        public PassoDaCadeia(int idElemento, int idElementoFixo, ParDeConectores par, Rotacao rotacao, Ponto translacaoMm)
         {
-            IdElemento = idElemento; Par = par; Rotacao = rotacao; TranslacaoMm = translacaoMm;
+            IdElemento = idElemento; IdElementoFixo = idElementoFixo; Par = par; Rotacao = rotacao; TranslacaoMm = translacaoMm;
         }
 
         public int IdElemento { get; }
+        /// <summary>Dono de Par.Fixo: o Id do conector só é único dentro do próprio elemento.</summary>
+        public int IdElementoFixo { get; }
         /// <summary>Par na posição simulada da cadeia até este passo, antes do giro e da translação do elemento.</summary>
         public ParDeConectores Par { get; }
         /// <summary>Nula na cadeia sem alinhamento; aplicada antes da translação.</summary>
@@ -38,6 +40,7 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
             double toleranciaGraus, bool alinhar)
         {
             var cadeia = fixo.Conectores.ToList();
+            var donos = fixo.Conectores.Select(_ => fixo.Id).ToList(); // donos[i] é o elemento de cadeia[i]
             var soltos = outros.ToList();
             var passos = new List<PassoDaCadeia>();
             while (soltos.Count > 0)
@@ -53,15 +56,17 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
 
                 var rotacao = alinhar ? MovimentoMep.ParaOpor(melhor) : null;
                 var translacao = MovimentoMep.Translacao(melhor);
-                passos.Add(new PassoDaCadeia(escolhido.Id, melhor, rotacao, translacao));
+                var indiceFixo = cadeia.IndexOf(melhor.Fixo);
+                passos.Add(new PassoDaCadeia(escolhido.Id, donos[indiceFixo], melhor, rotacao, translacao));
 
-                cadeia[cadeia.IndexOf(melhor.Fixo)] = Ligado(melhor.Fixo);
+                cadeia[indiceFixo] = Ligado(melhor.Fixo);
                 foreach (var c in escolhido.Conectores)
                 {
                     var origem = rotacao?.AplicarEmPonto(c.OrigemMm) ?? c.OrigemMm;
                     var direcao = rotacao == null ? c.Direcao : Vetor.Girar(c.Direcao, rotacao.Eixo, rotacao.Radianos);
                     cadeia.Add(new ConectorMep(c.Id, Vetor.Somar(origem, translacao), direcao, c.DnMm,
                         c.Ligado || c == melhor.Movel, c.Dominio, c.Forma));
+                    donos.Add(escolhido.Id);
                 }
                 soltos.Remove(escolhido);
             }

@@ -90,7 +90,7 @@ Regra de `Escolher`: avalia todos os pares; recusa conector ligado (`SemConector
 - Produces:
   - `static Ponto MovimentoMep.Translacao(ParDeConectores par)` = origem do fixo − origem do móvel.
   - `sealed class Rotacao { Ponto PivoMm; Ponto Eixo; double Radianos; }`; `static Rotacao MovimentoMep.ParaOpor(ParDeConectores par)`: gira o móvel em torno da origem do seu conector até a direção dele ficar oposta à do fixo; já opostas: `Radianos = 0`; mesmo sentido: eixo perpendicular, preferindo Z, `Radianos = π`.
-  - `sealed class ElementoMep { int Id; IReadOnlyList<ConectorMep> Conectores; }`; `sealed class PassoDaCadeia { int IdElemento; ParDeConectores Par; Rotacao Rotacao; Ponto TranslacaoMm; }`
+  - `sealed class ElementoMep { int Id; IReadOnlyList<ConectorMep> Conectores; }`; `sealed class PassoDaCadeia { int IdElemento; int IdElementoFixo /* dono de Par.Fixo */; ParDeConectores Par; Rotacao Rotacao; Ponto TranslacaoMm; }`
   - `static IReadOnlyList<PassoDaCadeia> CadeiaMep.Planejar(ElementoMep fixo, IReadOnlyList<ElementoMep> outros, double toleranciaGraus, bool alinhar)`: a cada passo, entre os soltos, o de menor distância a um conector livre da cadeia; aplica rotação (se `alinhar`) e translação aos conectores simulados; o conector usado passa a ligado. Sem par válido, a cadeia para.
 
 - [ ] **Step 1: Write the failing tests** (valores medidos)

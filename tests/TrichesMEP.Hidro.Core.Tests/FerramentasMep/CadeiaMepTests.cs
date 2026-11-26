@@ -8,16 +8,15 @@ namespace TrichesMEP.Hidro.Core.Tests.FerramentasMep
 {
     public sealed class CadeiaMepTests
     {
-        private static int _proximoId;
-
         // Tubo horizontal em z = 0 com os dois conectores de ponta livres, direção para fora, DN 100.
+        // Ids de conector 0 e 1 em todo elemento, como no ConnectorManager do Revit.
         private static ElementoMep El(int id, double x0, double y0, double x1, double y1)
         {
             double dx = x1 - x0, dy = y1 - y0, n = Math.Sqrt(dx * dx + dy * dy);
             return new ElementoMep(id, new[]
             {
-                new ConectorMep(++_proximoId, new Ponto(x0, y0, 0), new Ponto(-dx / n, -dy / n, 0), 100, false, "Piping", "Round"),
-                new ConectorMep(++_proximoId, new Ponto(x1, y1, 0), new Ponto(dx / n, dy / n, 0), 100, false, "Piping", "Round"),
+                new ConectorMep(0, new Ponto(x0, y0, 0), new Ponto(-dx / n, -dy / n, 0), 100, false, "Piping", "Round"),
+                new ConectorMep(1, new Ponto(x1, y1, 0), new Ponto(dx / n, dy / n, 0), 100, false, "Piping", "Round"),
             });
         }
 
@@ -33,6 +32,9 @@ namespace TrichesMEP.Hidro.Core.Tests.FerramentasMep
         {
             var p = CadeiaMep.Planejar(El(1, 0, 0, 1000, 0), new[] { El(2, 1300, 0, 2300, 0), El(3, 2600, 0, 3600, 0) }, 10, false);
             Assert.Equal(new[] { 2, 3 }, p.Select(x => x.IdElemento));
+            Assert.Equal(new[] { 1, 2 }, p.Select(x => x.IdElementoFixo));
+            Assert.Equal(1, p[1].Par.Fixo.Id); // conector 1 do elemento 2, não do 1
+            Assert.Equal(0, p[1].Par.Movel.Id);
             AssertPonto(-300, 0, 0, p[0].TranslacaoMm);
             AssertPonto(-600, 0, 0, p[1].TranslacaoMm);
             Assert.Null(p[0].Rotacao);
