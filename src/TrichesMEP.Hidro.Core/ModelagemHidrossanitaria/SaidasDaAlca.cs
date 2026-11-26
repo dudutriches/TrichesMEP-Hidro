@@ -46,7 +46,10 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     c.TopoMm > c.BaseMm.Z && Medida.Positivo(c.DnMm))
                 .Select(c=>new TrechoSanitario(c.BaseMm,new Ponto(c.BaseMm.X,c.BaseMm.Y,c.TopoMm),c.DnMm,0,
                     TipoTrechoSanitario.Ventilacao,c.Id)).ToArray();
+            // Cota de chegada de cada espera ligada pelo roteador, que confere margem e espaçamento por coluna (coluna.Id).
+            var chegadas = receptores.ToDictionary(r => r.Key, r => Seguir(r.Key.FimMm,r.Key.PecaId,prolongamentos).LastOrDefault()?.FimMm.Z);
             var resultados = new List<AlternativaSanitaria>();
+            bool substitui = false;
             var formas = new[] { SaidaDeVentilacao.PeloTopo, SaidaDeVentilacao.TeInclinadoComJoelho45 };
             foreach (var forma in formas)
             {
@@ -57,12 +60,17 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     var rede = Propor(forma,lado);
                     if (rede == null) continue;
                     resultados.Add(rede);
+                    // Só a variante da mesma forma e do mesmo lado toma o lugar do traçado original.
+                    substitui |= forma == tomadas[0].Original && lado == 1;
                     break;
                 }
             }
-            // Preservar os arranjos mistos do executivo e o traçado que já tinha uma passagem viável.
-            if (resultados.Count == 0 || tomadas.Any(t => t.Original != tomadas[0].Original) ||
-                !resultados.Any(r => r.Trechos.Any(t => t.SaidaVentilacao == tomadas[0].Original)))
+            // Preservar os arranjos mistos do executivo e o traçado que já tinha uma passagem viável. O roteador não ensaia a
+            // alça contra a própria coluna receptora: um original que a atravessa só fica quando nenhuma variante passou.
+            bool originalCruza = tomadas.Any(t => receptores.TryGetValue(t.Alca.Last(), out var id) &&
+                volumes.FirstOrDefault(c => c.PecaId == id) is TrechoSanitario receptora &&
+                t.Alca.Any(a => InterferenciaSanitaria.TemChoque(new[] { receptora, a }, 1)));
+            if (!substitui && (!originalCruza || resultados.Count == 0) || tomadas.Any(t => t.Original != tomadas[0].Original))
                 resultados.Add(encaminhada);
             return resultados;
 
@@ -70,13 +78,15 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             {
                 var trocas = new Dictionary<TrechoSanitario,List<TrechoSanitario>>();
                 var retirar = new HashSet<TrechoSanitario>();
+                var cotasDeChegada = new Dictionary<TrechoSanitario,double?>(chegadas);
                 foreach (var tomada in tomadas)
                 {
-                    var nova = Tracar(tomada, forma,lado);
-                    if (nova == null) return null;
                     int? alvo = receptores.TryGetValue(tomada.Alca.Last(),out var id) ? id : (int?)null;
+                    var nova = Tracar(tomada, forma,lado,volumes.FirstOrDefault(c => c.PecaId==alvo));
+                    if (nova == null) return null;
                     if (volumes.Any(coluna => coluna.PecaId!=alvo && nova.Any(t =>
                         InterferenciaSanitaria.TemChoque(new[] { coluna,t },1)))) return null;
+                    if (tomada.Ligacao.Count > 0) cotasDeChegada[tomada.Alca.Last()] = nova.Last().FimMm.Z;
                     trocas.Add(tomada.Alca[0], nova);
                     retirar.UnionWith(tomada.Alca);
                     retirar.UnionWith(tomada.Ligacao);
@@ -88,6 +98,17 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     else if (!retirar.Contains(t)) trechos.Add(t);
                 }
                 if (InterferenciaSanitaria.TemChoque(trechos)) return null;
+                // Uma chegada que subiu passa de novo pelas regras do roteador, só entre as chegadas da sua coluna: um tubo no
+                // mesmo prumo, ou qualquer trecho que termine no eixo, não conta. Nenhuma desce, por isso basta a margem do topo.
+                foreach (var coluna in volumes)
+                {
+                    var cotas = cotasDeChegada.Where(c => c.Value.HasValue && receptores[c.Key]==coluna.PecaId)
+                        .Select(c => c.Value.Value).OrderBy(c => c).ToArray();
+                    if (cotas.Length > 0 && cotas[cotas.Length-1] >
+                        coluna.FimMm.Z-EncaminhamentoVentilacao.MargemNasPontas(coluna.DnMm)+Medida.Epsilon) return null;
+                    for (int i = 1; i < cotas.Length; i++)
+                        if (cotas[i]-cotas[i-1] < EncaminhamentoVentilacao.EspacamentoEntreChegadas(coluna.DnMm)-Medida.Epsilon) return null;
+                }
                 var nome = forma == SaidaDeVentilacao.PeloTopo ? "Alça pelo topo" : "Alça com tê inclinado + joelho de 45°";
                 return new AlternativaSanitaria(encaminhada.Nome + " · " + nome, trechos, encaminhada.Pendencias.ToList())
                 {
@@ -110,7 +131,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             }
         }
 
-        private static List<TrechoSanitario> Tracar(Tomada tomada, SaidaDeVentilacao forma,int sentido)
+        private static List<TrechoSanitario> Tracar(Tomada tomada, SaidaDeVentilacao forma,int sentido,TrechoSanitario receptora)
         {
             var original = tomada.Alca[0];
             var inicio = original.InicioMm;
@@ -130,13 +151,9 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             }
             var primeiroAlto = tomada.Ligacao.FirstOrDefault(t => RotaRamal.Horizontal(t.InicioMm,t.FimMm) > Medida.Epsilon);
             double z = primeiroAlto?.InicioMm.Z ?? tomada.Alca.Last().FimMm.Z;
-            if (forma == SaidaDeVentilacao.PeloTopo)
-            {
-                // Normal superior da seção real de um tubo com declividade.
-                double dz=z-inicio.Z;
-                Tubo(new Ponto(inicio.X+dz*q*x,inicio.Y+dz*q*y,z));
-            }
-            else
+            // Pelo topo, a normal superior da seção real de um tubo com declividade avança q por mm de subida.
+            double avanco = q;
+            if (forma != SaidaDeVentilacao.PeloTopo)
             {
                 double corrida = RotaRamal.Horizontal(inicio,original.FimMm);
                 if (corrida < Medida.Epsilon) corrida=Math.Min(250,(z-inicio.Z)/2);
@@ -145,19 +162,43 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 double transversal=sentido*lado*Math.Sqrt(Math.Max(0,1-q*q));
                 Tubo(new Ponto(inicio.X+corrida*(q*x+transversal*lateral.X),
                     inicio.Y+corrida*(q*y+transversal*lateral.Y), inicio.Z+corrida));
-                Tubo(new Ponto(cursor.X,cursor.Y,z));
+                avanco = 0;
             }
-            if (tomada.Ligacao.Count == 0) return saida;
+            var pe = cursor;
+            Ponto Alto(double cota) => new Ponto(pe.X+(cota-pe.Z)*avanco*x, pe.Y+(cota-pe.Z)*avanco*y, cota);
+            if (tomada.Ligacao.Count == 0)
+            {
+                Tubo(Alto(z));
+                return saida;
+            }
             if (primeiroAlto == null) return null;
             var alvo = tomada.Ligacao.Last().FimMm;
-            double distancia = RotaRamal.Horizontal(cursor,alvo), subida = alvo.Z-z;
-            if (distancia < Medida.Epsilon || subida <= 0 || subida > distancia + Medida.Epsilon) return null;
+            double distancia = RotaRamal.Horizontal(Alto(z),alvo);
+            if (alvo.Z-z > distancia+Medida.Epsilon)
+            {
+                // Coluna mais perto: a inflexão sobe (a NBR 8160, 4.3.16, só a limita por baixo) até a diagonal de 45° chegar
+                // à mesma cota. Pelo topo o tubo avança ao subir: t é a raiz menor de (H - t)² = |w - t·avanco·eixo|².
+                double wx=alvo.X-pe.X, wy=alvo.Y-pe.Y, H=alvo.Z-pe.Z, a=1-avanco*avanco, b=H-avanco*(wx*x+wy*y);
+                z = pe.Z+(b-Math.Sqrt(Math.Max(0,b*b-a*(H*H-wx*wx-wy*wy))))/a;
+                distancia = RotaRamal.Horizontal(Alto(z),alvo);
+            }
+            Tubo(Alto(z));
+            // A coluna receptora fica fora do ensaio de choque em Propor: a alça não pode encostar nela, e o tubo vertical
+            // guarda o afastamento mínimo do roteador.
+            if (saida.Any(t => InterferenciaSanitaria.TemChoque(new[] { receptora,t },1)) || distancia <
+                EncaminhamentoVentilacao.AfastamentoMinimo(tomada.Alca.Last().DnMm,receptora.DnMm)-Medida.Epsilon) return null;
             // Conservar coluna, cota de ligação e altura da primeira inflexão acima dos aparelhos.
-            double diagonal = Math.Min(distancia,(subida-0.01*distancia)/0.99);
+            double diagonal = Math.Min(distancia,(alvo.Z-z-0.01*distancia)/0.99);
+            if (distancia-diagonal < original.DnMm)
+            {
+                // Sem lugar para o trecho a 1%, diagonal única de 45°. A inflexão não desce: a chegada fica onde estava,
+                // se a inflexão subiu, ou sobe o que falta.
+                diagonal = distancia;
+                alvo = new Ponto(alvo.X,alvo.Y,z+distancia);
+            }
             if (diagonal < original.DnMm) return null;
             if (distancia-diagonal > Medida.Epsilon)
             {
-                if (distancia-diagonal < original.DnMm) return null;
                 double fracao=diagonal/distancia;
                 Tubo(new Ponto(alvo.X+(cursor.X-alvo.X)*fracao, alvo.Y+(cursor.Y-alvo.Y)*fracao, alvo.Z-diagonal));
             }

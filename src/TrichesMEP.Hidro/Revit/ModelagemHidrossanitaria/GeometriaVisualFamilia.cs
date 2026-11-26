@@ -92,6 +92,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 if (!tresD) exportador.Export2DIncludingAnnotationObjects = true;
                 exportador.Export(vista);
             }
+            // Captura interrompida pelo limite de tempo: quem chamou usa o corpo físico ou avisa a peça sem representação.
+            if (contexto.Desistiu) return new Dictionary<int, GeometriaVisualFamilia>();
             if (contexto is Contexto2D planta) planta.RefinarTrechosVisiveis(elementos, corpos);
             return corpos.Where(p => p.Value._faces.Count > 0 || p.Value._arestas.Count > 0)
                 .ToDictionary(p => p.Key, p => p.Value);
@@ -217,7 +219,11 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             }
             public bool Start() => true;
             public void Finish() { }
-            public bool IsCanceled() => false;
+            // Uma exportação 2D da vista aberta chegou a prender o Revit por 15 min (24/11/2026); as normais levam até 4 s.
+            // shortcut: o Revit só consulta IsCanceled entre elementos, então um único elemento lento ainda prende a tela.
+            private readonly System.Diagnostics.Stopwatch _relogio = System.Diagnostics.Stopwatch.StartNew();
+            internal bool Desistiu { get; private set; }
+            public bool IsCanceled() => Desistiu || (Desistiu = _relogio.Elapsed > TimeSpan.FromSeconds(10));
             public RenderNodeAction OnViewBegin(ViewNode node)
             {
                 // A própria instância pode ocupar poucos pixels no zoom inicial; requisitar a malha
