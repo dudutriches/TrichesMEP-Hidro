@@ -432,7 +432,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private static Connector Ponta(Pipe tubo, XYZ posicao) =>
             Pontas(tubo).OrderBy(c => c.Origin.DistanceTo(posicao)).First();
 
-        private sealed class ErrosMontagem : IFailuresPreprocessor
+        internal sealed class ErrosMontagem : IFailuresPreprocessor
         {
             internal string Mensagem { get; private set; }
 

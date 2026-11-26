@@ -18,10 +18,14 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
         }
 
         /// <summary>Gira em torno do eixo que passa pelo pivô; positivo é anti-horário visto da ponta do eixo.</summary>
-        internal static void Girar(Document d, ElementId id, Ponto pivoMm, Ponto eixo, double radianos)
+        internal static void Girar(Document d, ElementId id, Ponto pivoMm, Ponto eixo, double radianos) =>
+            Girar(d, new[] { id }, pivoMm, eixo, radianos);
+
+        /// <summary>Gira o conjunto de uma vez, como um corpo só.</summary>
+        internal static void Girar(Document d, ICollection<ElementId> ids, Ponto pivoMm, Ponto eixo, double radianos)
         {
-            RecusarFixados(d, new[] { id });
-            ElementTransformUtils.RotateElement(d, id, Line.CreateUnbound(pivoMm.EmPes(), new XYZ(eixo.X, eixo.Y, eixo.Z)), radianos);
+            RecusarFixados(d, ids);
+            ElementTransformUtils.RotateElements(d, ids, Line.CreateUnbound(pivoMm.EmPes(), new XYZ(eixo.X, eixo.Y, eixo.Z)), radianos);
         }
 
         /// <summary>Mesmo DN liga direto; DN diferente insere a redução pela regra do tipo. Falta de tubo ou de regra vira

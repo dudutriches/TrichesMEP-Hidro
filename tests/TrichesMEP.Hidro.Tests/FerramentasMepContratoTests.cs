@@ -12,11 +12,10 @@ namespace TrichesMEP.Hidro.Tests
     {
         private const string Espaco = "TrichesMEP.Hidro.Comandos.FerramentasMep";
 
-        // Comandos da etapa 1 que chegam nas Tarefas 6 e 7; a Tarefa 7 esvazia esta lista.
+        // Comandos da etapa 1 que chegam na Tarefa 7, que esvazia esta lista.
         private static readonly string[] Pendentes =
         {
-            "ConectarElementos", "ConectarCadeia", "ConectarAlinhar", "ConectarAlinharCadeia", "Desconectar", "DesconectarTudo",
-            "Alinhar3D", "GirarLivre", "Girar45", "Girar90", "Girar180"
+            "Desconectar", "DesconectarTudo", "GirarLivre", "Girar45", "Girar90", "Girar180"
         };
 
         [Fact]
