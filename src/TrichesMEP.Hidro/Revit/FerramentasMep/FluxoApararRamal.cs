@@ -1,0 +1,42 @@
+using System;
+using Autodesk.Revit.DB;
+using Autodesk.Revit.DB.Mechanical;
+using Autodesk.Revit.DB.Plumbing;
+using TrichesMEP.Hidro.Core.FerramentasMep;
+using TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria;
+
+namespace TrichesMEP.Hidro.Revit.FerramentasMep
+{
+    internal static class FluxoApararRamal
+    {
+        internal static void Aplicar(Pipe principal, XYZ cliquePrincipal, Pipe ramal, XYZ cliqueRamal, bool comDeclividade)
+        {
+            Document doc = principal.Document;
+            Curve p = ((LocationCurve)principal.Location).Curve;
+            Curve r = ((LocationCurve)ramal.Location).Curve;
+            var plano = EncontroDeRamais.Calcular(p.GetEndPoint(0).EmMm(), p.GetEndPoint(1).EmMm(),
+                r.GetEndPoint(0).EmMm(), r.GetEndPoint(1).EmMm(), cliquePrincipal.EmMm(), cliqueRamal.EmMm(),
+                comDeclividade, anguloAlvoGraus: 90, exigirLadoPrincipal: true);
+            XYZ encontro = plano.Encontro.EmPes();
+            XYZ manterPrincipal = plano.PontaMantidaPrincipal.EmPes();
+            XYZ manterRamal = plano.PontaMantidaRamal.EmPes();
+            var tronco = new TrechoParaEncaixe(principal, plano.IndiceMantidoPrincipal, manterPrincipal, encontro);
+            var derivado = new TrechoParaEncaixe(ramal, plano.IndiceMantidoRamal, manterRamal, encontro);
+
+            tronco.Ajustar();
+            derivado.Ajustar();
+            doc.Regenerate();
+            var joelho = doc.Create.NewElbowFitting(tronco.Boca, derivado.Boca);
+            if (!(joelho?.MEPModel is MechanicalFitting modelo) || modelo.PartType != PartType.Elbow)
+                throw new InvalidOperationException("As preferências dos tubos não produziram um cotovelo no encontro.");
+            doc.Regenerate();
+            foreach (int id in ConexoesDaPrevia.ConferirLigacoes(joelho, new[] { principal, ramal }))
+                OperacoesMep.AplicarFaseDaVista(doc, doc.GetElement(new ElementId(id)));
+            doc.Regenerate();
+            double angulo = (encontro - manterPrincipal).AngleTo(manterRamal - encontro) * 180 / Math.PI;
+            ConexoesDaPrevia.ConferirAnguloDoJoelho(joelho, angulo);
+            tronco.Conferir();
+            derivado.Conferir();
+        }
+    }
+}

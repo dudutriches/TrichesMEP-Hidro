@@ -29,12 +29,13 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 DnMm(pontas[0]), SistemaId(tubo));
         }
 
-        private sealed class PrincipalDividida
+        internal sealed class PrincipalDividida
         {
             private readonly Document _doc;
             private readonly ElementId _principalId, _tipoId, _nivelId;
             private readonly int _sistemaId;
-            private readonly double _dnMm, _angulo;
+            private readonly double _dnMm, _angulo, _anguloDoToco;
+            private readonly double _toleranciaNominal = ToleranciaDeAngulo;
             private readonly XYZ _centro, _inicio, _fim, _eixo, _braco;
             private readonly Vizinho[] _vizinhos;
             private ElementId _outraId, _juncaoId;
@@ -50,13 +51,41 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             }
 
             internal PrincipalDividida(Document doc, DerivacaoRamal captura, XYZ centro, XYZ adjacente, RotaRamal rota, bool origem)
+                : this(PrincipalDaCaptura(doc, captura, centro), centro, adjacente, true)
             {
-                _doc = doc;
-                _principalId = new ElementId(captura.TuboId);
-                Pipe principal = Tubo(_principalId);
+                if (Math.Abs(_dnMm - captura.DiametroMm) > TracadoRamal.ToleranciaDeDnMm ||
+                    rota.DiametroMm > _dnMm + TracadoRamal.ToleranciaDeDnMm)
+                    throw new InvalidOperationException($"A principal é DN {Numero(_dnMm)}, a captura previa DN {Numero(captura.DiametroMm)} e o ramal é DN {Numero(rota.DiametroMm)}.");
+                XYZ escoamento = _inicio.Z >= _fim.Z ? _eixo : -_eixo;
+                double angulo = (origem ? _braco : -_braco).AngleTo(escoamento);
+                _angulo = Math.Abs(angulo - Math.PI / 4) < Math.Abs(angulo - Math.PI / 2) ? Math.PI / 4 : Math.PI / 2;
+                _anguloDoToco = _angulo;
+                if (Math.Abs(angulo - _angulo) > TracadoRamal.LimiteDeAlinhamentoGraus * Math.PI / 180)
+                    throw new InvalidOperationException("O ramal precisa encontrar a principal a 45° no sentido da queda ou a 90°.");
+            }
+
+            private static Pipe PrincipalDaCaptura(Document doc, DerivacaoRamal captura, XYZ centro)
+            {
+                Pipe principal = doc.GetElement(new ElementId(captura.TuboId)) as Pipe;
                 if (LerPrincipal(principal) == null || SistemaId(principal) != captura.SistemaId ||
                     !Perto(centro, captura.PontoMm.EmPes()))
                     throw new InvalidOperationException("O trecho principal mudou. Escolha o ponto novamente.");
+                return principal;
+            }
+
+            internal PrincipalDividida(Pipe principal, XYZ centro, XYZ pontaMantida, double anguloGraus, double toleranciaGraus)
+                : this(principal, centro, pontaMantida, false)
+            {
+                _angulo = anguloGraus * Math.PI / 180;
+                _toleranciaNominal = Math.Max(ToleranciaDeAngulo, toleranciaGraus * Math.PI / 180);
+                // O comando Tê preserva o eixo do ramal existente dentro da tolerância do projeto.
+                _anguloDoToco = Math.Acos(Math.Min(1, Math.Abs(_braco.DotProduct(_eixo))));
+            }
+
+            private PrincipalDividida(Pipe principal, XYZ centro, XYZ adjacente, bool usarFolgaDoTracado)
+            {
+                _doc = principal.Document;
+                _principalId = principal.Id;
                 Connector[] extremidades = Pontas(principal);
                 _inicio = extremidades[0].Origin;
                 _fim = extremidades[1].Origin;
@@ -65,28 +94,24 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 _tipoId = principal.GetTypeId();
                 _nivelId = principal.ReferenceLevel.Id;
                 _sistemaId = SistemaId(principal);
-                RoutingPreferenceManager preferencias = ((PipeType)doc.GetElement(_tipoId)).RoutingPreferenceManager;
+                RoutingPreferenceManager preferencias = ((PipeType)_doc.GetElement(_tipoId)).RoutingPreferenceManager;
                 if (preferencias.PreferredJunctionType == PreferredJunctionType.Tap ||
                     preferencias.GetNumberOfRules(RoutingPreferenceRuleGroupType.Junctions) == 0)
                     throw new InvalidOperationException("O tipo da principal precisa de uma regra de roteamento para tê ou junção.");
                 _braco = (adjacente - centro).Normalize();
                 double distancia = (centro - _inicio).DotProduct(_eixo);
                 _centro = _inicio + distancia * _eixo;
-                double minimo = TracadoRamal.ComprimentoMinimoMm(_dnMm, doc.Application.ShortCurveTolerance * Medida.MmPorPe) / Medida.MmPorPe;
+                double minimo = _doc.Application.ShortCurveTolerance;
+                if (usarFolgaDoTracado) minimo = TracadoRamal.ComprimentoMinimoMm(_dnMm, minimo * Medida.MmPorPe) / Medida.MmPorPe;
                 if (!Perto(_centro, centro))
                     throw new InvalidOperationException($"O centro calculado está {Centimetros(_centro.DistanceTo(centro) * Medida.MmPorPe, "0.####")} fora do eixo da principal.");
                 double sobra = Math.Min(distancia, _inicio.DistanceTo(_fim) - distancia);
                 if (sobra < minimo - 1e-9)
                     throw new InvalidOperationException($"Restam {Centimetros(sobra * Medida.MmPorPe, "0.####")} até a extremidade e a junção requer {Centimetros(minimo * Medida.MmPorPe, "0.####")}.");
-                if (Math.Abs(_dnMm - captura.DiametroMm) > TracadoRamal.ToleranciaDeDnMm ||
-                    rota.DiametroMm > _dnMm + TracadoRamal.ToleranciaDeDnMm)
-                    throw new InvalidOperationException($"A principal é DN {Numero(_dnMm)}, a captura previa DN {Numero(captura.DiametroMm)} e o ramal é DN {Numero(rota.DiametroMm)}.");
-                XYZ escoamento = _inicio.Z >= _fim.Z ? _eixo : -_eixo;
-                double angulo = (origem ? _braco : -_braco).AngleTo(escoamento);
-                _angulo = Math.Abs(angulo - Math.PI / 4) < Math.Abs(angulo - Math.PI / 2) ? Math.PI / 4 : Math.PI / 2;
-                if (Math.Abs(angulo - _angulo) > TracadoRamal.LimiteDeAlinhamentoGraus * Math.PI / 180)
-                    throw new InvalidOperationException("O ramal precisa encontrar a principal a 45° no sentido da queda ou a 90°.");
                 _vizinhos = LerVizinhos(principal).ToArray();
+                if (_vizinhos.Any(v => v.TipoLocal != ConnectorType.End &&
+                    Math.Abs((v.PosicaoLocal - _centro).DotProduct(_eixo)) <= ToleranciaPes))
+                    throw new InvalidOperationException("Já existe uma tomada no ponto de divisão da principal. Escolha outro ponto.");
             }
 
             private Pipe Tubo(ElementId id) => _doc.GetElement(id) as Pipe;
@@ -122,6 +147,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                                 dependentesDoToco?.Add(tuboDoBraco.Id);
                                 Connector bocaRamo = Ponta(tuboDoBraco, _centro);
                                 FamilyInstance peca = _doc.Create.NewTeeFitting(Ponta(primeiro, _centro), Ponta(segundo, _centro), bocaRamo);
+                                if (peca == null) throw new InvalidOperationException("A regra de roteamento não produziu uma junção.");
                                 _juncaoId = peca.Id;
                                 _doc.Regenerate();
                                 if (provisoria) AjustarBraco(tuboDoBraco.Id, ramoId, dependentesDoToco);
@@ -171,7 +197,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     Element vizinho = _doc.GetElement(new ElementId(antes.Elemento));
                     ConnectorManager cm = (vizinho as MEPCurve)?.ConnectorManager ?? (vizinho as FamilyInstance)?.MEPModel?.ConnectorManager;
                     Connector remoto = cm?.Lookup(antes.Conector);
-                    var locais = metades.SelectMany(t => t.ConnectorManager.Connectors.Cast<Connector>())
+                    var locais = metades.Where(t => antes.TipoLocal == ConnectorType.End || ContemEstacao(t, antes.PosicaoLocal))
+                        .SelectMany(t => t.ConnectorManager.Connectors.Cast<Connector>())
                         .Where(c => c.ConnectorType == antes.TipoLocal && c.Domain == Domain.DomainPiping &&
                             Perto(c.Origin, antes.PosicaoLocal) && !c.IsConnected).ToArray();
                     if (remoto == null || remoto.IsConnected || !Perto(remoto.Origin, antes.PosicaoRemota) || locais.Length != 1)
@@ -190,16 +217,16 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     throw new InvalidOperationException("A retirada do toco provisório afetaria outro elemento.");
                 boca = Juncao.MEPModel.ConnectorManager.Lookup(idBoca);
                 // O Revit só permite alterar Angle quando a família liga o ângulo a um parâmetro gravável.
-                if (Math.Abs(Math.Acos(Math.Min(1, Math.Abs(boca.CoordinateSystem.BasisZ.DotProduct(_eixo)))) - _angulo) > ToleranciaDeAngulo)
-                    boca.Angle = _angulo;
+                if (Math.Abs(Math.Acos(Math.Min(1, Math.Abs(boca.CoordinateSystem.BasisZ.DotProduct(_eixo)))) - _anguloDoToco) > ToleranciaDeAngulo)
+                    boca.Angle = _anguloDoToco;
                 _doc.Regenerate();
                 boca = Juncao.MEPModel.ConnectorManager.Lookup(idBoca);
                 XYZ atual = boca.CoordinateSystem.BasisZ;
                 // O parâmetro de algumas famílias é referido ao primeiro conector da linha. Quando a junção
                 // precisa abrir para o outro lado da principal, o suplementar conserva os 45° entre eixos.
-                if (_angulo < Math.PI / 2 && atual.DotProduct(_eixo) * _braco.DotProduct(_eixo) < 0)
+                if (_anguloDoToco < Math.PI / 2 && atual.DotProduct(_eixo) * _braco.DotProduct(_eixo) < 0)
                 {
-                    boca.Angle = Math.PI - _angulo;
+                    boca.Angle = Math.PI - _anguloDoToco;
                     _doc.Regenerate();
                     boca = Juncao.MEPModel.ConnectorManager.Lookup(idBoca);
                     atual = boca.CoordinateSystem.BasisZ;
@@ -269,7 +296,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 Connector braco = portas.Single(p => !principais.Contains(p.Id));
                 XYZ direcao = braco.CoordinateSystem.BasisZ;
                 double angulo = Math.Acos(Math.Min(1, Math.Abs(direcao.DotProduct(_eixo))));
-                if (Math.Abs(angulo - _angulo) > ToleranciaDeAngulo ||
+                if (Math.Abs(angulo - _angulo) > _toleranciaNominal ||
                     direcao.AngleTo(_braco) > Math.PI / 180 || DistanciaDoEixo(braco.Origin, _centro, _braco) > ToleranciaPes ||
                     !BracoLigado(braco, ramo))
                     throw new InvalidOperationException("O ângulo, o sentido ou a ligação física da junção diverge da prévia.");
@@ -313,8 +340,22 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     foreach (Connector remoto in local.AllRefs)
                         if (remoto.Owner.Id != tubo.Id && remoto.ConnectorType != ConnectorType.Logical &&
                             remoto.Domain == Domain.DomainPiping && local.IsConnectedTo(remoto) && remoto.IsConnectedTo(local))
+                        {
+                            if (local.ConnectorType != ConnectorType.End && !ContemEstacao(tubo, local.Origin))
+                                throw new InvalidOperationException("Uma tomada está fora do trecho de tubo ao qual o Revit a ligou.");
                             yield return new Vizinho(local, remoto);
+                        }
                 }
+            }
+
+            // A origem de uma tomada pode estar na superfície do tubo. Sua projeção longitudinal
+            // deve estar entre as bocas físicas da metade que passou a hospedá-la após o corte.
+            private static bool ContemEstacao(Pipe tubo, XYZ ponto)
+            {
+                Curve linha = ((LocationCurve)tubo.Location).Curve;
+                XYZ a = linha.GetEndPoint(0), b = linha.GetEndPoint(1);
+                double estacao = (ponto - a).DotProduct((b - a).Normalize());
+                return estacao >= -ToleranciaPes && estacao <= a.DistanceTo(b) + ToleranciaPes;
             }
 
             private sealed class Vizinho

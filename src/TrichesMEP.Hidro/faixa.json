@@ -57,7 +57,7 @@
       "texto": "Ferramentas\nMEP",
       "formato": "lista",
       "icone": "ferramentas-mep",
-      "dica": "Conecta, desconecta, alinha e gira elementos. Cria cotovelos e extensões de tubo.",
+      "dica": "Conecta, desconecta, alinha e gira elementos. Cria cotovelos e extensões, insere derivações, apara e alinha ramais.",
       "itens": [
         {
           "id": "ConectarElementos",
@@ -112,42 +112,48 @@
           "texto": "Tê",
           "grupo": "Ramal",
           "icone": "te",
-          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.EmBreve"
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.Te",
+          "dica": "Remove o trecho descartado do ramal e cria um tê ou uma junção no tubo principal."
         },
         {
           "id": "TeDeclividade",
           "texto": "Tê com declividade",
           "grupo": "Ramal",
           "icone": "te-declividade",
-          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.EmBreve"
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.TeDeclividade",
+          "dica": "Liga o ramal ao principal com um tê ou junção e aplica a declividade do principal ao ramal."
         },
         {
           "id": "AlinharRamal",
           "texto": "Alinhar ramal",
           "grupo": "Ramal",
           "icone": "alinhar-ramal",
-          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.EmBreve"
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.AlinharRamal",
+          "dica": "Ajusta a altura do ramal pela interseção dos eixos e preserva sua declividade."
         },
         {
           "id": "AlinharRamalDeclividade",
           "texto": "Alinhar ramal com declividade",
           "grupo": "Ramal",
           "icone": "alinhar-ramal-declividade",
-          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.EmBreve"
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.AlinharRamalDeclividade",
+          "dica": "Ajusta a altura e a declividade do ramal tomando o principal como referência."
         },
         {
           "id": "ApararRamal",
           "texto": "Aparar ramal",
           "grupo": "Ramal",
           "icone": "aparar-ramal",
-          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.EmBreve"
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.ApararRamal",
+          "dica": "Apara ou prolonga os dois tubos e liga os lados indicados por um cotovelo."
         },
         {
           "id": "ApararRamalDeclividade",
           "texto": "Aparar ramal com declividade",
           "grupo": "Ramal",
           "icone": "aparar-ramal-declividade",
-          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.EmBreve"
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.ApararRamalDeclividade",
+          "dica": "Liga os lados indicados por um cotovelo e aplica a declividade do principal ao ramal."
         },
         {
           "id": "Alinhar3D",

@@ -38,7 +38,10 @@ if ($Alvo -eq 'proprio') {
             girar = 'Cmd_GirarLivre|Girar livre'; girar45 = 'Cmd_Girar45|Girar 45.'; girar90 = 'Cmd_Girar90|Girar 90.'; girar180 = 'Cmd_Girar180|Girar 180.'
             cotoveloCima = 'Cmd_CotoveloCima|Cotovelo para cima'; cotoveloBaixo = 'Cmd_CotoveloBaixo|Cotovelo para baixo'
             cotoveloEsquerda = 'Cmd_CotoveloEsquerda|Cotovelo para a esquerda'; cotoveloDireita = 'Cmd_CotoveloDireita|Cotovelo para a direita'
-            extensao = 'Cmd_Extensao|Extens.o de tubo' }
+            extensao = 'Cmd_Extensao|Extens.o de tubo'
+            te = 'Cmd_Te|T.'; teDeclividade = 'Cmd_TeDeclividade|T. com declividade'
+            alinharRamal = 'Cmd_AlinharRamal|Alinhar ramal'; alinharRamalDeclividade = 'Cmd_AlinharRamalDeclividade|Alinhar ramal com declividade'
+            apararRamal = 'Cmd_ApararRamal|Aparar ramal'; apararRamalDeclividade = 'Cmd_ApararRamalDeclividade|Aparar ramal com declividade' }
     }
 }
 $ArqComandos = $(if ($Alvo -eq 'proprio') { 'comandos-proprio.json' } else { 'comandos.json' })

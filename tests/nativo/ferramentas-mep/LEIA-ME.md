@@ -48,3 +48,7 @@ Execuções com `"explorar": true` não têm passos conhecidos: a bancada posta 
 Depois de mapear os comandos de cada alvo, execute E21–E25 no modelo padrão e E50 com `-Modelo esgoto`. O comparador mede a posição da boca ligada em relação ao caso original e o vetor até a ponta livre, com tolerância de 1 mm. Ele confere também o comprimento e o DN de cada tubo novo, inclusive quando um tê dá origem a duas extensões.
 
 E67 e E70 partem de tubos idênticos com ambas as pontas livres. Os cliques perto de extremos opostos devem produzir saídas para lados opostos. E68 exercita a esquerda numa prumada com uma única boca livre. E69 pede um cotovelo para cima numa prumada cuja ponta já está voltada para cima e permite conferir a recusa e a integridade do modelo. Rode cada alvo numa cópia QA com o caso no estado inicial.
+
+### Tê, Aparar ramal e Alinhar ramal
+
+No modelo padrão, execute E10–E15 e E30–E32. No modelo de esgoto, execute E40–E46. Use `-Alvo proprio` para acionar os comandos do Hidro. Cada caso informa os dois pontos de seleção na ordem principal e ramal. No Aparar, os pontos indicam quais lados devem permanecer. Para o E41, verifique o ângulo de 45° e a ligação dos três tubos. O recibo do ASCENT registra uma recusa nesse caso.

@@ -148,3 +148,16 @@ Uma sessão separada do Revit 2023 executou os comandos da etapa 2 em cópias do
 Os 14 ensaios nativos passaram. Para E21–E25, as seis origens, os vetores até as pontas livres, os comprimentos e os diâmetros medidos coincidiram com os recibos da referência.
 
 Na compilação Release, passaram 920 testes do Core, 77 do Loader e 77 dos 110 testes do add-in, incluindo o contrato entre os itens da faixa e as classes de comando. As 33 falhas do add-in se reproduziram na R81 com os mesmos nomes e mensagens. Trinta ocorreram ao carregar a API nativa do Revit no processo de testes e três na verificação de pixels da janela de prévia 3D.
+
+## Ferramentas MEP, etapa 3, em 26/11/2026
+
+A bancada montou os tubos a partir das coordenadas, do tipo, do sistema e do DN registrados antes de cada comando da referência. Em cada uma das duas cópias de modelo, o Revit 2023 executou a operação com os pontos correspondentes aos cliques registrados. O ensaio conferiu todas as extremidades dos tubos, o DN, o tipo e a ligação física entre principal e ramal, e reverteu as alterações ao final de cada caso.
+
+| Ferramenta | Ensaios | Resultado |
+|---|---|---|
+| Tê, com e sem declividade | E10, E11, E30, E40, E42, E43, E46 | Principal dividido em dois trechos e ramal ligado à junção. Inclui principal vertical, ramal inclinado e famílias de esgoto. |
+| Tê a 45° em esgoto | E41 | O Hidro montou a junção de 45° e ligou os três tubos. A referência recusou a montagem nesse modelo. |
+| Aparar ramal, com e sem declividade | E14, E15, E31, E44 | O cotovelo uniu os lados indicados, inclusive quando o ramal terminava antes da interseção. |
+| Alinhar ramal, com e sem declividade | E12, E13, E32, E45 | O ramal chegou à altura prevista e continuou separado do principal. E32 reproduziu o desnível de 14 mm. |
+
+Nos 15 ensaios com montagem de referência bem-sucedida, o maior desvio medido nos extremos foi de aproximadamente 0,001 mm, dentro do critério de 1 mm. A suíte local aprovou 935 testes do Core, 83 do Loader e 149 da interface web. Na suíte do add-in passaram 77 de 110. As outras 33 falhas coincidiram com a R81 nos nomes e nas mensagens.

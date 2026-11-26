@@ -366,7 +366,13 @@ namespace TrichesMEP.Hidro.Loader.Tests
         [InlineData("CotoveloEsquerda")]
         [InlineData("CotoveloDireita")]
         [InlineData("Extensao")]
-        public void ComandosDeCotoveloEExtensaoEstaoAtivosNaVersao(string id)
+        [InlineData("Te")]
+        [InlineData("TeDeclividade")]
+        [InlineData("ApararRamal")]
+        [InlineData("ApararRamalDeclividade")]
+        [InlineData("AlinharRamal")]
+        [InlineData("AlinharRamalDeclividade")]
+        public void ComandosDeTubulacaoEstaoAtivosNaVersao(string id)
         {
             var faixa = FaixaDef.Ler(Path.Combine(Repositorio.Raiz(), "src", "TrichesMEP.Hidro", "faixa.json"));
             var item = faixa.Comandos().Single(b => b.Id == id);
