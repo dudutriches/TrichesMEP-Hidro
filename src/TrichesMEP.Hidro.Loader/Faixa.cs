@@ -42,6 +42,20 @@ namespace TrichesMEP.Hidro.Loader
 
         static void Adicionar(RibbonPanel painel, List<BotaoDef> grupo, string caminhoLoader, string pastaIcones)
         {
+            if (grupo[0].Formato == FaixaDef.FormatoLista)
+            {
+                var dadosLista = new PulldownButtonData("TrichesMEPHidro_" + grupo[0].Id, grupo[0].Texto);
+                Imagens(dadosLista, grupo[0], pastaIcones);
+                var lista = (PulldownButton)painel.AddItem(dadosLista);
+                string anterior = null;
+                foreach (var item in grupo[0].Itens)
+                {
+                    if (anterior != null && item.Grupo != anterior) lista.AddSeparator();
+                    anterior = item.Grupo;
+                    lista.AddPushButton(Dados(item, caminhoLoader, pastaIcones));
+                }
+                return;
+            }
             var dados = grupo.Select(b => Dados(b, caminhoLoader, pastaIcones)).ToList();
             if (dados.Count == 1) painel.AddItem(dados[0]);
             else if (dados.Count == 2) painel.AddStackedItems(dados[0], dados[1]);
@@ -51,6 +65,13 @@ namespace TrichesMEP.Hidro.Loader
         static PushButtonData Dados(BotaoDef botao, string caminhoLoader, string pastaIcones)
         {
             var dados = new PushButtonData("TrichesMEPHidro_" + botao.Id, botao.Texto, caminhoLoader, "TrichesMEP.Hidro.Loader.Cmd_" + botao.Id);
+            Imagens(dados, botao, pastaIcones);
+            return dados;
+        }
+
+        /// <summary>Dica e ícones: 16 px em Image; 128 px (ou 32) ajustado a 32 DIP em LargeImage; 128 px na dica.</summary>
+        static void Imagens(ButtonData dados, BotaoDef botao, string pastaIcones)
+        {
             if (!string.IsNullOrEmpty(botao.Dica)) dados.ToolTip = botao.Dica;
             var pequeno = Icone(pastaIcones, botao.Icone, 16);
             if (pequeno != null) dados.Image = pequeno;
@@ -62,7 +83,6 @@ namespace TrichesMEP.Hidro.Loader
                 dados.LongDescription = botao.Dica;
                 dados.ToolTipImage = ilustracao;
             }
-            return dados;
         }
 
         static BitmapSource IconeGrande(BitmapSource imagem)
