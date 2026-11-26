@@ -130,3 +130,112 @@ Casos só do Hidro:
 A tolerância angular foi lida de `PipeSettings.ConnectorTolerance` como 10° nos dois modelos. Isso confirma a leitura em radianos.
 
 Não cobertos: Girar livre com valor digitado diferente de 90° e sentido horário; cadeia com peças já ligadas entre si dentro da seleção, corrigida na revisão final sem caso de bancada; outras escalas de tela. Nenhum documento foi salvo sobre a cópia QA. Para sair do Revit sem perguntas, `bancada.ps1 -Acao encerrar` gravou as duas cópias alteradas em `descartes`.
+
+## Ferramentas MEP, etapa 2, em 26/11/2026
+
+Uma sessão separada do Revit 2023 executou os comandos da etapa 2 em cópias dos modelos de bancada. Para cada tubo novo, o ensaio conferiu a ligação física, a direção do eixo, o comprimento reto a partir da saída e o diâmetro. Cada caso reverteu as alterações no modelo.
+
+| Caso | Resultado no Hidro |
+|---|---|
+| E21–E24 · cotovelos | Na ponta voltada para −X, as quatro saídas seguiram +Z, −Z, −Y e +Y para cima, baixo, esquerda e direita. Cada cotovelo ligou o tubo existente a um trecho DN 100 de 500 mm. |
+| E25 · extensão de tê | As duas bocas livres receberam um trecho DN 100 de 500 mm cada, nos sentidos +X e +Y. |
+| E50 · extensão de aparelho | Na família de parede com uma boca DN 20 sem tubo ligado, o Hidro criou 500 mm de DN 20 em −X. O recibo de referência mostra a mesma direção e o mesmo comprimento com tubo DN 100. O requisito do Hidro é preservar o diâmetro da boca. |
+| E67 e E70 · duas pontas livres | Em planta e na vista 3D ortográfica, os pontos projetados a 10% e 90% do comprimento escolheram extremidades opostas. A ponta livre oposta ficou na posição original. Um ensaio complementar acionou o prompt real de seleção do Revit por journal. No mesmo tubo, o clique em planta retornou o conector 0 e o clique em 3D ortográfica retornou o conector 1. As coordenadas de tela foram (541, 483) e (954, 582), respectivamente. |
+| E68 e E69 · prumada | A saída lateral criou um trecho horizontal de 500 mm. O comando para cima recusou a ponta vertical e preservou os elementos e as ligações originais. |
+| DN e roteamento | Um cotovelo DN 75 manteve o diâmetro e os 500 mm. A ausência de regra de cotovelo para o tipo de tubo resultou em recusa e preservou a geometria e as ligações. |
+| Ponta de tubo e luva | A extensão em ponta livre criou uma ligação direta no tipo ensaiado. Em outro ensaio, a bancada montou uma união real DN 200 e verificou que o Hidro reconheceu as duas interfaces e a medida de 500 mm desde a saída da união. |
+
+Os 14 ensaios nativos passaram. Para E21–E25, as seis origens, os vetores até as pontas livres, os comprimentos e os diâmetros medidos coincidiram com os recibos da referência.
+
+Na compilação Release, passaram 920 testes do Core, 77 do Loader e 77 dos 110 testes do add-in, incluindo o contrato entre os itens da faixa e as classes de comando. As 33 falhas do add-in se reproduziram na R81 com os mesmos nomes e mensagens. Trinta ocorreram ao carregar a API nativa do Revit no processo de testes e três na verificação de pixels da janela de prévia 3D.
+
+## Ferramentas MEP, etapa 3, em 26/11/2026
+
+A bancada montou os tubos a partir das coordenadas, do tipo, do sistema e do DN registrados antes de cada comando da referência. Em cada uma das duas cópias de modelo, o Revit 2023 executou a operação com os pontos correspondentes aos cliques registrados. O ensaio conferiu todas as extremidades dos tubos, o DN, o tipo e a ligação física entre principal e ramal, e reverteu as alterações ao final de cada caso.
+
+| Ferramenta | Ensaios | Resultado |
+|---|---|---|
+| Tê, com e sem declividade | E10, E11, E30, E40, E42, E43, E46 | Principal dividido em dois trechos e ramal ligado à junção. Inclui principal vertical, ramal inclinado e famílias de esgoto. |
+| Tê a 45° em esgoto | E41 | O Hidro montou a junção de 45° e ligou os três tubos. A referência recusou a montagem nesse modelo. |
+| Aparar ramal, com e sem declividade | E14, E15, E31, E44 | O cotovelo uniu os lados indicados, inclusive quando o ramal terminava antes da interseção. |
+| Alinhar ramal, com e sem declividade | E12, E13, E32, E45 | O ramal chegou à altura prevista e continuou separado do principal. E32 reproduziu o desnível de 14 mm. |
+
+Nos 15 ensaios com montagem de referência bem-sucedida, o maior desvio medido nos extremos foi de aproximadamente 0,001 mm, dentro do critério de 1 mm. A suíte local aprovou 935 testes do Core, 83 do Loader e 149 da interface web. Na suíte do add-in passaram 77 de 110. As outras 33 falhas coincidiram com a R81 nos nomes e nas mensagens.
+
+Outros cinco ensaios passaram. A bancada verificou a integridade do modelo após as recusas por tubo fixado, eixos paralelos, ponta ocupada e deslocamento de conector vizinho. Verificou também que o tê preservou o vizinho ligado a uma extremidade da principal. Ao todo, foram 21 ensaios nativos aprovados. A preservação de uma tomada existente no corpo da principal segue sem ensaio físico porque os dois tipos de tubo usados na bancada não tinham regra de tomada.
+
+## Ferramentas MEP, etapa 4, em 26/11/2026
+
+O Revit 2023 passou em seis ensaios de Apagar sistema. A seleção vazia e a seleção de um tipo de sistema resultaram em zero exclusões. Selecionar uma instância de sistema diretamente removeu uma rede. Selecionar duas peças do mesmo sistema, com repetição de uma peça, também removeu uma rede. Três peças distribuídas entre dois sistemas removeram duas redes.
+
+Um aparelho com bocas ligadas a dois sistemas também removeu as duas redes correspondentes. A bancada conferiu 151 membros e 349 referências físicas nesse cenário. Os tipos, as posições, as ligações e uma terceira rede permaneceram íntegros. O Revit excluiu com cada sistema um registro interno dependente. O comando verifica esses dependentes antes da exclusão e reverte uma cascata inesperada. Todos os cenários foram executados em cópias com reversão das alterações.
+
+No sétimo ensaio, a bancada gravou um dado de usuário no registro dependente. O comando recusou a exclusão e a transação restaurou o sistema, os metadados e as ligações.
+
+O instalador de teste R82 inclui o assembly `0.2.0.8200` do commit `f7cb2bb`. O instalador extraído do ZIP conferiu o manifesto com 167 arquivos e ativou os 23 itens da lista em um diretório simulado de suplementos. Uma sessão separada do Revit 2023 carregou os binários extraídos do pacote e aprovou os 21 cenários de ramal e os sete de exclusão de sistemas. O SHA-256 do ZIP é `0dc4481c18099729f0bc37329b97bfc72382c70a26e685efcc5fa9987641d648`.
+
+## Tê com tomada lateral na R83 em 26/11/2026
+
+Nos tubos Standard e UnMEP PVC Esgoto Série Normal, o Revit 2023 aprovou os seis casos do [roteiro de tomada etiquetada](../tests/nativo/ferramentas-mep/LEIA-ME.md#tê-em-principal-com-tomada-etiquetada). No caso Standard que falhava na R82, a tomada DN 50 conservou seu identificador, a etiqueta original e os dois membros da seleção salva. O desvio medido foi de 0 mm. A releitura das duas cópias após salvar, fechar e reabrir confirmou a documentação e as ligações físicas.
+
+No ensaio adicional com uma tomada etiquetada em cada metade, o tipo Standard recusou o corte e preservou as duas etiquetas e a seleção. O UnMEP concluiu a montagem com ambas. A mesma DLL passou nas 21 regressões de ramal e nas derivações a 45° e 90° do Traçar Ramal.
+
+O instalador de teste R83 contém a DLL `0.2.0.8300` ensaiada, MVID `513082dc-eac9-47f3-8f23-bffcca470c4d`. A atualização R81 → R83 em uma pasta isolada conferiu os 167 arquivos do manifesto e manteve a versão anterior. O SHA-256 do ZIP é `b43a8e0b51b2562a36e71535e429f9a36896ca0faca469c354ebd689a10108c8`.
+
+## Identidade da rede no Tê e no Traçar Ramal na R84
+
+Em 26/11/2026, o Revit 2023 executou os ensaios em cópias com a DLL `0.2.0.8400`, MVID `da1c81c6-fffa-4acb-9d11-272167cbe222`. Na cópia Standard reaberta, a rede original Sanitary 1 15 (894869) continha a principal 894867, a nova metade 894915, o ramal 894870 e o lateral 894873. A etiqueta 894904 continuava vinculada à tomada 894888, e a seleção salva tinha os mesmos membros. A variante com isolamento preservou seu tipo, espessura e comentários e passou no ensaio de desfazer e repetir. Foram exercitados o corte a 1.500 mm e as tomadas a 600, 1.500 e 2.400 mm. A bancada também aprovou 12 comparações de identidade e 21 regressões de geometria e ligações de ramal.
+
+No Traçar Ramal, a rede selecionada permaneceu a mesma no término livre e nas duas direções de união entre redes distintas do mesmo tipo. Na partida do tubo isolado, a porta participante da caixa passou à rede de origem. As outras quatro portas preservaram suas atribuições e o acessório fisicamente separado permaneceu na antiga rede de destino. As chegadas no corpo da principal a 45° e 90° passaram tanto com trechos novos quanto com reaproveitamento da afluente. Os ensaios conferiram a rede das duas metades, os conectores, os vizinhos e a correspondência entre a prévia e a montagem. [Roteiro de verificação](../tests/nativo/ferramentas-mep/LEIA-ME.md#traçar-ramal-entre-redes-do-mesmo-tipo)
+
+As curvas para cima, para baixo, para a esquerda e para a direita mantiveram o tipo de tubo, o tipo de sistema e a instância de rede da origem. O mesmo ocorreu nas extensões múltiplas e na extensão iniciada por uma conexão. Em um ensaio adicional do Traçar Ramal, origem e destino tinham tipos de tubo diferentes, e o trecho criado herdou o tipo da origem. Nas três alças de ventilação ensaiadas, os trechos de ventilação ficaram na rede de ventilação e a tubulação de esgoto manteve sua rede.
+
+Na faixa do Revit 2023, Ferramentas MEP e Traçar Ramal exibiram a arte a 54 DIP. Nos dois cotovelos, a boca e o tubo de entrada ocupam o mesmo ponto. A saída do joelho aponta para cima ou para baixo. Os pixels nos controles coincidiram com os PNGs de 16, 32 e 128 px nas duas configurações ensaiadas. O instalador de conferência R84 passou na atualização da R83 em uma pasta isolada, com 170 arquivos no manifesto e 23 comandos no menu. O SHA-256 do ZIP é `c9ea30ea9515a86a62a3c6e8e9db9abfb11c7985896fea4e211d5b02c02edf31`.
+
+## Faixa compacta e cotovelo para baixo na R85
+
+No Revit 2023, a área de Modelagem passou de 444 para 384 DIP de largura. Traçar Ramal e Ventilar Ramal passaram de 104 para 80 DIP e Ferramentas MEP passou de 128 para 116 DIP. Os três exibiram imagens de 58 × 58 DIP. Em Ventilar Ramal, o desenho visível passou de 24 × 21 para 49 × 43 DIP e o nome passou a caber em uma linha. A seta de Ferramentas MEP acionou o menu com os 23 comandos.
+
+O cotovelo para baixo segue a câmera do cotovelo para cima. A parede do tubo esconde o interior da saída inferior. Os controles da faixa exibiram os mesmos pixels dos PNGs aprovados para as duas direções nos três tamanhos. Os 90 testes do Loader passaram.
+
+O instalador de conferência R85 passou na atualização da R84 em pasta isolada. Inclui o Loader ensaiado, MVID `440a2885-4a2c-4400-89c4-553a07d221f2`, e os mesmos binários funcionais da R84. O SHA-256 do ZIP é `da1436c3315dc29c3badc3b7970d55b15da1d6825f2d255f22178d430c0d8d76`.
+
+## Faixa compacta sem Diagnóstico na R86
+
+No Revit 2023, Estudos e One Click Modelling passaram de 104 para 80 DIP de largura. Os rótulos ficaram completos. A faixa apresentou cinco botões em dois painéis, e a seta abriu os 23 comandos de Ferramentas MEP. O botão Diagnóstico saiu tanto da configuração instalada quanto da definição de reserva. Os 90 testes do Loader passaram.
+
+A atualização R85 para R86 passou em uma pasta isolada. A instalação ativou a faixa da R86, com o Loader de MVID `851f81c2-f4d1-4d1a-b2dc-1e18420a0665` e os mesmos binários funcionais e imagens dos botões que continuam na faixa. O SHA-256 do ZIP é `c9e445b3590569e47cb58b154342df52531b4b4651e497952539e41e94a736f0`.
+
+## Menu Ferramentas MEP em duas colunas na R87
+
+No Revit 2023 a 1920 × 1080, o menu exibe os 23 ícones de 40 × 40 DIP. Os grupos Conectar e Ramal ocupam a coluna esquerda com 13 comandos. Conexões e Sistema ocupam a direita com dez. O menu mediu 413,5 × 638 DIP. A bancada confirmou os 23 rótulos inteiros, os alvos do mouse, a navegação por teclado e a reabertura. Com uma área simulada de 300 × 540 DIP, a rolagem da coluna única mostrou por inteiro Apagar sistema.
+
+Os 94 testes do Loader passaram. A atualização R86 para R87 passou em pasta isolada com o Loader de MVID `0a09b4be-7b4b-4260-b303-e5ff4ebffef7`. A configuração, as artes e os binários funcionais instalados conferem por SHA-256 com a R86. O SHA-256 do ZIP é `8e1be4de121417af524a82dd254cb7fcfadb03ed56acd15263efb8a658b59543`.
+
+## Cotovelos e nomes do menu Ferramentas MEP na R88
+
+O Revit 2023 exibiu os ícones de Cotovelo para Cima e Cotovelo para Baixo a 52 DIP de altura no menu. A largura visível passou de 25 para 32 DIP para ambos, com os quatro rótulos de cotovelo alinhados. A faixa ativa e o recurso de reserva concordam nos 23 títulos. Os 16 rótulos que precisavam de ajuste ganharam iniciais maiúsculas nas palavras principais.
+
+O menu mostrou 13 comandos à esquerda e dez à direita, com os 23 nomes completos. Passaram os ensaios de clique, teclado, reabertura e rolagem em área estreita, além dos 103 testes do Loader. A atualização da R87 para a R88 passou em pasta isolada. O SHA-256 do ZIP é `bc706a2b2b433482100463982da18ca67b2102f899ce3764f80e646ecb237614`.
+
+## Espaçamento do menu Ferramentas MEP na R89
+
+No Revit 2023, as linhas do menu passaram a avançar 48 DIP dentro de cada grupo. As imagens dos dois cotovelos verticais ocupam quadros de 40 × 40 DIP e exibem 32 DIP de largura visível. A centralização dos desenhos reduziu o espaço branco entre os dois de 41 para 13 pixels na captura a 96 DPI. Os quatro rótulos dos cotovelos começam em X = 273,5 DIP.
+
+A bancada conferiu os 23 comandos, os três separadores, a navegação, a reabertura e o modo com rolagem em janela estreita. Os 104 testes do Loader passaram. A atualização da R88 para a R89 passou em pasta isolada com o Loader de MVID `57d8448e-dddb-4438-a896-8fd7f24684d4`. O SHA-256 do ZIP é `182a1c1de3944cb0e9c19e325b6c009114ab3d0d3140c820761dbc5c518b7305`.
+
+## Preservação de redes, etiquetas e foco do menu na R90
+
+As dez rodadas funcionais passaram em cópias no Revit 2023. Entre as provas do Traçar Ramal, uma transferiu três terminais e preservou dez elementos na rede residual. Outra manteve o equipamento-base na rede do tubo selecionado. Uma recusa induzida no commit confirmou a reversão da tentativa de transferência.
+
+No Tê Standard, a tomada, a etiqueta e a seleção salva permaneceram após reabrir a cópia. Uma sonda induziu a perda de uma tomada após o corte e confirmou sua classificação antes do commit. A conferência da etiqueta detectou a perda de um alvo, o deslocamento da cabeça e alterações de visibilidade, de cotovelo e de ponta livre nas linhas de chamada.
+
+Ao limitar o popup real a 380 DIP, a lista passou para uma coluna e manteve o foco no comando. A seta para baixo continuou funcionando. Ao reabrir com espaço suficiente, o menu voltou às duas colunas.
+
+Passaram 935 testes do Core, 105 do Loader e 107 da suíte do plugin. As três falhas de projeção em `JanelaBoca3DTests` também ocorrem na R83. A atualização da R89 para a R90 passou em pasta isolada. O SHA-256 do ZIP é `461a75386ce0db08a423e2c1f83d6b1a00b0d2c1a7ab8608e682e7980bf20f90`.
+
+## Ajustes de proporção e espaçamento da faixa na R91
+
+Os ícones de Traçar Ramal, Ventilar Ramal e Ferramentas MEP receberam uma redução de 5% sobre o tamanho calculado. Na sessão do Revit 2023, os quadros passaram de 58 para 55 DIP após arredondamento. O intervalo entre as áreas clicáveis de Ventilar Ramal e Ferramentas MEP passou de 0 para 8 DIP. A bancada confirmou os rótulos e a seta do menu.
+
+Os 105 testes do Loader passaram. A atualização da R90 para a R91 passou em pasta isolada, com o mesmo conteúdo funcional e o Loader ensaiado, MVID `68622e73-f4e4-4440-b3dd-575dcb0f524b`. A instalação de conferência no Revit 2023 confirmou os 167 arquivos do manifesto. O SHA-256 do ZIP é `013f4451a24764dcb91925793e696a8a8a3a8cb51af55ea7872c204436909f8e`.

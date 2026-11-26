@@ -23,9 +23,12 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
 
         /// <summary>Vários elementos, até Concluir. Esc lança Autodesk.Revit.Exceptions.OperationCanceledException.</summary>
         internal static IReadOnlyList<Element> PedirVarios(UIDocument ui, string pedido)
+            => PedirVarios(ui, new FiltroMep(ui.Document), pedido);
+
+        internal static IReadOnlyList<Element> PedirVarios(UIDocument ui, ISelectionFilter filtro, string pedido)
         {
             Log.Info("pedido: " + pedido);
-            return ui.Selection.PickObjects(ObjectType.Element, new FiltroMep(ui.Document), pedido).Select(ui.Document.GetElement).ToList();
+            return ui.Selection.PickObjects(ObjectType.Element, filtro, pedido).Select(ui.Document.GetElement).ToList();
         }
 
         /// <summary>A seleção atual, sem os elementos que o filtro recusa.</summary>

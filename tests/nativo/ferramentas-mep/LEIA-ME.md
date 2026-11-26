@@ -42,3 +42,29 @@ python -I analisar.py <.local>\ensaios-revit\ferramentas-mep\recibos <saida.md> 
 ```
 
 Execuções com `"explorar": true` não têm passos conhecidos: a bancada posta o comando, espera o fim por 12 s e cancela com Esc. O log mostra o que o comando pediu. Com isso se escrevem os passos e se roda de novo numa cópia nova.
+
+### Cotovelos e extensão
+
+Depois de mapear os comandos de cada alvo, execute E21–E25 no modelo padrão e E50 com `-Modelo esgoto`. O comparador mede a posição da boca ligada em relação ao caso original e o vetor até a ponta livre, com tolerância de 1 mm. Ele confere também o comprimento e o DN de cada tubo novo, inclusive quando um tê dá origem a duas extensões.
+
+E67 e E70 partem de tubos idênticos com ambas as pontas livres. Os cliques perto de extremos opostos devem produzir saídas para lados opostos. E68 exercita a esquerda numa prumada com uma única boca livre. E69 pede um cotovelo para cima numa prumada cuja ponta já está voltada para cima e permite conferir a recusa e a integridade do modelo. Rode cada alvo numa cópia QA com o caso no estado inicial.
+
+### Tê, Aparar ramal e Alinhar ramal
+
+No modelo padrão, execute E10–E15 e E30–E32. No modelo de esgoto, execute E40–E46. Use `-Alvo proprio` para acionar os comandos do Hidro. Cada caso informa os dois pontos de seleção na ordem principal e ramal. No Aparar, os pontos indicam quais lados devem permanecer. Para o E41, verifique o ângulo de 45° e a ligação dos três tubos. O recibo do ASCENT registra uma recusa nesse caso.
+
+### Tê em principal com tomada etiquetada
+
+Em uma cópia do projeto, prepare uma principal reta Standard DN 100 com 3.000 mm e uma tomada física ligada a um tubo lateral DN 50. Coloque uma etiqueta de conexão na tomada, preencha marca e comentário e salve uma seleção contendo a tomada e outra peça. Registre os IDs, a posição da etiqueta, seus hospedeiros, os membros da seleção e as ligações físicas.
+
+Insira o Tê a 1.500 mm do início. Repita em cópias com a tomada a 600 mm e a 2.400 mm. Nos dois casos o Tê deve ligar os três tubos e a tomada deve continuar na mesma posição, ligada à metade correta e ao tubo lateral. Confira a etiqueta original, todos os membros da seleção, a marca e o comentário após a confirmação do comando. No caso de 600 mm, salve, feche e reabra o RVT e repita a conferência.
+
+Registre `tipoId`, `sistemaTipoId` e `redeId` da principal antes do corte. Confira os três IDs nas duas metades após o comando e após a reabertura. Em `PipingSystem.PipingNetwork`, a rede original deve conter as duas metades. Se a principal tem isolamento, confira o tipo e a espessura em cada metade.
+
+Com a tomada exatamente a 1.500 mm, o comando deve recusar o corte e manter o modelo íntegro. Com uma tomada etiquetada em cada metade, confira ambas as etiquetas e a seleção completa depois da montagem ou da recusa. Repita no tipo PVC Esgoto Série Normal quando disponível.
+
+### Traçar Ramal entre redes do mesmo tipo
+
+Em uma cópia, escolha um tubo de esgoto com ponta livre e registre seu ID, seu `PipeType.Id`, o tipo de sistema e o `MEPSystem.Id`. Trace dois trechos com uma mudança de direção. Repita em três situações: término livre, partida de uma rede existente até um tubo isolado de outra rede e partida do tubo isolado até a rede existente. Nos dois últimos casos, as redes devem ter IDs diferentes e o mesmo tipo de sistema.
+
+Após confirmar o traçado, confira o tubo escolhido e cada trecho novo. Todos devem conservar os três IDs de referência. Quando houver destino, confira a ligação física, a participação do componente de destino na rede original da partida e as ligações dos vizinhos preexistentes. Caso haja um componente fisicamente separado na rede de destino, confira que ele preservou a rede que tinha antes do comando.

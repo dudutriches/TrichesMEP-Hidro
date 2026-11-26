@@ -1,5 +1,39 @@
 # Ícones e botões do Hidro
 
+## Espaçamento das linhas na R89
+
+Os comandos de Ferramentas MEP usam o mesmo passo de 48 DIP dentro de cada grupo. No menu, os desenhos de Cotovelo para Cima e Cotovelo para Baixo foram centralizados verticalmente em quadros de 40 × 40 DIP. A escala da arte de 128 px conserva a largura visível de 32 DIP alcançada na R88.
+
+## Cotovelos e títulos de Ferramentas MEP na R88
+
+Cotovelo para Cima e Cotovelo para Baixo usam 52 DIP de altura no menu. O recorte das margens transparentes laterais mantém os nomes alinhados aos demais. No Revit 2023, a largura visível dos dois desenhos passou de 25 para 32 DIP, próxima à dos cotovelos laterais.
+
+Os nomes dos comandos usam iniciais maiúsculas nas palavras principais. Preposições, artigos e conjunções permanecem em minúsculas, como em “Conectar e Alinhar em Cadeia” e “Extensão de Tubo”.
+
+## Menu Ferramentas MEP da R87
+
+Os 23 comandos do menu usam imagens de 40 × 40 DIP na lista, a partir da arte de 128 px. O menu abre em duas colunas quando há espaço. Conectar e Ramal ficam à esquerda. Conexões e Sistema ficam à direita. Em uma janela estreita, o menu usa uma coluna com rolagem.
+
+## Faixa de modelagem da R86
+
+Os botões Estudos e One Click Modelling passaram de 104 para 80 DIP de largura. Estudos exibe a imagem a 48 × 48 DIP, e One Click Modelling exibe a sua a 32 × 32 DIP, com o nome em duas linhas. O painel de Estudos conserva o título completo.
+
+A faixa ativa e a definição de reserva têm dois painéis, Estudos Preliminares e Modelagem. A retirada do botão Diagnóstico deixou cinco botões e o menu Ferramentas MEP com 23 comandos.
+
+## Faixa de modelagem da R85
+
+Traçar Ramal e Ventilar Ramal ocupam 80 DIP de largura cada um. Ferramentas MEP ocupa 116 DIP, com espaço para o indicador de abertura ao lado do rótulo. Os três exibem imagens de 58 × 58 DIP na faixa do Revit 2023. Ventilar Ramal usa o original com menos margem transparente e o rótulo em uma linha. O desenho visível cresceu de 24 × 21 para 49 × 43 DIP.
+
+No cotovelo para baixo, a parede do tubo encobre a abertura na vista de cima. A borda curva obedece à mesma perspectiva do cotovelo para cima, e os dois ícones têm a entrada no mesmo ponto. A [prancha do menu](ferramentas-mep-icones.png) mostra as três resoluções.
+
+## Faixa de modelagem da R84
+
+No Revit 2023, o botão Traçar Ramal passou de 48 × 48 para 54 × 54 DIP de imagem. O menu Ferramentas MEP passou de 32 × 32 para 54 × 54 DIP, com 128 DIP de largura para manter o rótulo e a seta de abertura em uma linha. O Loader mede a imagem e o rótulo no controle ativo e reduz a imagem quando falta espaço.
+
+Os 23 itens do menu continuam com os três tamanhos de imagem. Nos cotovelos verticais, a boca frontal e o tubo de entrada ficam na mesma posição. A saída do joelho gira em torno desse tubo e a seta indica o novo sentido. A [prancha do menu](ferramentas-mep-icones.png) mostra as variantes de 128, 32 e 16 px.
+
+## Ampliação inicial da faixa
+
 A branch `feat/icones-modelagem` amplia os três botões próprios de 76 para 104 DIP e o desenho visível de 32 para 48 DIP. A altura do botão permanece em 72 DIP. A margem vertical da imagem foi retirada para preservar o texto abaixo dela.
 
 O ícone de Traçar Ramal reúne vaso com caixa acoplada, joelho, caixa sifonada e tubo de saída. A [arte original](../src/TrichesMEP.Hidro/Icons/originais/tracar-ramal.png) tem 1254 × 1254 pixels e transparência. Foi criada com `image_gen`; o [prompt](../src/TrichesMEP.Hidro/Icons/originais/tracar-ramal.prompt.md) acompanha o arquivo. O script existente prepara variantes de 16, 32 e 128 pixels.

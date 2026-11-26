@@ -81,7 +81,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 
         // Centro virtual: projeção da interseção da diretriz do braço na reta da principal. Não usar LocationPoint:
         // a origem da família pode ser um encaixe, e uma família reduzida pode ter a boca lateral excêntrica.
-        private static PecaFisicaRamal NoReferencial(FamilyInstance f, double dnPrincipal, double dnRamo, double angulo)
+        internal static PecaFisicaRamal NoReferencial(FamilyInstance f, double dnPrincipal, double dnRamo, double angulo)
         {
             var portas = f.MEPModel?.ConnectorManager?.Connectors.Cast<Connector>()
                 .Where(c => c.ConnectorType == ConnectorType.End && c.Domain == Domain.DomainPiping && c.Shape == ConnectorProfileType.Round)
@@ -90,6 +90,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             for (int i = 0; i < 3; i++)
             {
                 Connector braco = portas[i], uma = portas[(i+1)%3], outra = portas[(i+2)%3];
+                if (uma.CoordinateSystem.BasisZ.DotProduct(outra.CoordinateSystem.BasisZ) > -Math.Cos(Math.PI/180)) continue;
                 if (Math.Abs(MontadorRamal.DnMm(uma)-dnPrincipal) > TracadoRamal.ToleranciaDeDnMm ||
                     Math.Abs(MontadorRamal.DnMm(outra)-dnPrincipal) > TracadoRamal.ToleranciaDeDnMm ||
                     Math.Abs(MontadorRamal.DnMm(braco)-dnRamo) > TracadoRamal.ToleranciaDeDnMm ||

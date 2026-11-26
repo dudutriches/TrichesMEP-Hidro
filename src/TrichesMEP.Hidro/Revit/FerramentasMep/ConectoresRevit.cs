@@ -16,7 +16,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
 
         internal static Connector DoRevit(Element e, int id) => Gerente(e)?.Lookup(id);
 
-        private static IEnumerable<Connector> Pontas(Element e) => Gerente(e)?.Connectors.Cast<Connector>()
+        internal static IEnumerable<Connector> Pontas(Element e) => Gerente(e)?.Connectors.Cast<Connector>()
             .Where(c => c.ConnectorType == ConnectorType.End && c.Domain == Domain.DomainPiping) ?? Enumerable.Empty<Connector>();
 
         private static ConnectorManager Gerente(Element e) =>

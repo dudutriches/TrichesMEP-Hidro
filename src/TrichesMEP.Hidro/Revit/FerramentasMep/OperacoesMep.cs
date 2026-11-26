@@ -32,6 +32,16 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             ElementTransformUtils.MoveElements(d, ids, vetorMm.EmPes());
         }
 
+        /// <summary>Os trechos e conexões novos pertencem à fase em que o usuário está modelando.</summary>
+        internal static void AplicarFaseDaVista(Document d, Element novo)
+        {
+            ElementId fase = d.ActiveView?.get_Parameter(BuiltInParameter.VIEW_PHASE)?.AsElementId();
+            if (fase == null || fase == ElementId.InvalidElementId || !novo.HasPhases() || novo.CreatedPhaseId == fase) return;
+            if (!novo.ArePhasesModifiable() || !novo.IsPhaseCreatedValid(fase))
+                throw new InvalidOperationException("Não foi possível criar o elemento na fase da vista ativa.");
+            novo.CreatedPhaseId = fase;
+        }
+
         /// <summary>Gira em torno do eixo que passa pelo pivô; positivo é anti-horário visto da ponta do eixo.</summary>
         internal static void Girar(Document d, ElementId id, Ponto pivoMm, Ponto eixo, double radianos) =>
             Girar(d, new[] { id }, pivoMm, eixo, radianos);

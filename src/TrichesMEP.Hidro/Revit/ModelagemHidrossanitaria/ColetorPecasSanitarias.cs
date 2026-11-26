@@ -432,7 +432,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             return Medida.Positivo(carga) ? (double?)carga : null;
         }
 
-        private static PipeSystemType ClasseTubulacao(Connector c)
+        internal static PipeSystemType ClasseTubulacao(Connector c)
         {
             // A classe atribuída pertence à porta específica da família. A de uma rede próxima pode ser outra.
             using (var info = c.GetMEPConnectorInfo() as MEPFamilyConnectorInfo)

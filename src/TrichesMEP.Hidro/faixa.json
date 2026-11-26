@@ -2,7 +2,6 @@
   "aba": "TrichesMEP Hidro",
   "paineis": [
     "Estudos Preliminares",
-    "Redes",
     "Modelagem"
   ],
   "botoes": [
@@ -16,22 +15,13 @@
       "dica": "Estudos Preliminares: calcula população, consumo diário, reservatórios e resíduos com leitura revisável do projeto atual e dos vínculos."
     },
     {
-      "id": "DiagnosticoRede",
-      "painel": "Redes",
-      "texto": "Diagnóstico",
-      "formato": "grande",
-      "icone": "relatorio",
-      "comando": "TrichesMEP.Hidro.Comandos.DiagnosticoRede",
-      "dica": "Lê a rede ligada aos tubos que você escolher, sem alterar o modelo, e aponta pontas abertas, ligações que não se confirmam e diferenças de diâmetro. Exporta CSV e relatório."
-    },
-    {
       "id": "TracarRamal",
       "painel": "Modelagem",
       "texto": "Traçar Ramal",
       "formato": "grande",
       "comando": "TrichesMEP.Hidro.Comandos.TracarRamal",
       "dica": "Mantenha a inclinação do tubo ou informe outra. Clique na ponta para prolongar o tubo ou no corpo para abrir uma derivação. A prévia indica a ligação à ponta ou ao corpo de outro tubo. Clique para fixar e pressione Enter para criar.",
-      "icone": "tracar-ramal"
+      "icone": "tracar-ramal-faixa"
     },
     {
       "id": "OneClickModelling",
@@ -45,7 +35,7 @@
     {
       "id": "VentilarRamal",
       "painel": "Modelagem",
-      "texto": "Ventilar\nRamal",
+      "texto": "Ventilar\u00a0Ramal",
       "formato": "grande",
       "comando": "TrichesMEP.Hidro.Comandos.VentilarRamal",
       "dica": "Clique num tubo de esgoto, em planta ou em 3D ortográfica, para inserir a ventilação: tê girado, joelho de 45° e 15 cm de tubo em aclive de 1%. Enter vira o lado da última; clique em outro tubo para a próxima; Esc encerra.",
@@ -54,10 +44,10 @@
     {
       "id": "FerramentasMep",
       "painel": "Modelagem",
-      "texto": "Ferramentas\nMEP",
+      "texto": "Ferramentas\u00a0MEP",
       "formato": "lista",
       "icone": "ferramentas-mep",
-      "dica": "Ferramentas de edição de tubulação: conectar, desconectar, alinhar e girar conexões.",
+      "dica": "Conecta, desconecta, alinha e gira elementos. Cria cotovelos e extensões, insere derivações, apara e alinha ramais.",
       "itens": [
         {
           "id": "ConectarElementos",
@@ -69,7 +59,7 @@
         },
         {
           "id": "ConectarCadeia",
-          "texto": "Conectar em cadeia",
+          "texto": "Conectar em Cadeia",
           "grupo": "Conectar",
           "icone": "conectar-cadeia",
           "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.ConectarCadeia",
@@ -77,7 +67,7 @@
         },
         {
           "id": "ConectarAlinhar",
-          "texto": "Conectar e alinhar",
+          "texto": "Conectar e Alinhar",
           "grupo": "Conectar",
           "icone": "conectar-alinhar",
           "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.ConectarAlinhar",
@@ -85,7 +75,7 @@
         },
         {
           "id": "ConectarAlinharCadeia",
-          "texto": "Conectar e alinhar em cadeia",
+          "texto": "Conectar e Alinhar em Cadeia",
           "grupo": "Conectar",
           "icone": "conectar-alinhar-cadeia",
           "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.ConectarAlinharCadeia",
@@ -101,7 +91,7 @@
         },
         {
           "id": "DesconectarTudo",
-          "texto": "Desconectar tudo",
+          "texto": "Desconectar Tudo",
           "grupo": "Conectar",
           "icone": "desconectar-tudo",
           "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.DesconectarTudo",
@@ -112,42 +102,48 @@
           "texto": "Tê",
           "grupo": "Ramal",
           "icone": "te",
-          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.EmBreve"
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.Te",
+          "dica": "Remove o trecho descartado do ramal e cria um tê ou uma junção no tubo principal."
         },
         {
           "id": "TeDeclividade",
-          "texto": "Tê com declividade",
+          "texto": "Tê com Declividade",
           "grupo": "Ramal",
           "icone": "te-declividade",
-          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.EmBreve"
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.TeDeclividade",
+          "dica": "Liga o ramal ao principal com um tê ou junção e aplica a declividade do principal ao ramal."
         },
         {
           "id": "AlinharRamal",
-          "texto": "Alinhar ramal",
+          "texto": "Alinhar Ramal",
           "grupo": "Ramal",
           "icone": "alinhar-ramal",
-          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.EmBreve"
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.AlinharRamal",
+          "dica": "Ajusta a altura do ramal pela interseção dos eixos e preserva sua declividade."
         },
         {
           "id": "AlinharRamalDeclividade",
-          "texto": "Alinhar ramal com declividade",
+          "texto": "Alinhar Ramal com Declividade",
           "grupo": "Ramal",
           "icone": "alinhar-ramal-declividade",
-          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.EmBreve"
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.AlinharRamalDeclividade",
+          "dica": "Ajusta a altura e a declividade do ramal tomando o principal como referência."
         },
         {
           "id": "ApararRamal",
-          "texto": "Aparar ramal",
+          "texto": "Aparar Ramal",
           "grupo": "Ramal",
           "icone": "aparar-ramal",
-          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.EmBreve"
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.ApararRamal",
+          "dica": "Apara ou prolonga os dois tubos e liga os lados indicados por um cotovelo."
         },
         {
           "id": "ApararRamalDeclividade",
-          "texto": "Aparar ramal com declividade",
+          "texto": "Aparar Ramal com Declividade",
           "grupo": "Ramal",
           "icone": "aparar-ramal-declividade",
-          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.EmBreve"
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.ApararRamalDeclividade",
+          "dica": "Liga os lados indicados por um cotovelo e aplica a declividade do principal ao ramal."
         },
         {
           "id": "Alinhar3D",
@@ -159,7 +155,7 @@
         },
         {
           "id": "GirarLivre",
-          "texto": "Girar conexão...",
+          "texto": "Girar Conexão...",
           "grupo": "Conexões",
           "icone": "girar-livre",
           "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.GirarLivre",
@@ -191,45 +187,51 @@
         },
         {
           "id": "CotoveloCima",
-          "texto": "Cotovelo para cima",
+          "texto": "Cotovelo para Cima",
           "grupo": "Conexões",
           "icone": "cotovelo-cima",
-          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.EmBreve"
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.CotoveloCima",
+          "dica": "Cria um cotovelo para cima e 500 mm de tubo reto a partir da saída."
         },
         {
           "id": "CotoveloBaixo",
-          "texto": "Cotovelo para baixo",
+          "texto": "Cotovelo para Baixo",
           "grupo": "Conexões",
           "icone": "cotovelo-baixo",
-          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.EmBreve"
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.CotoveloBaixo",
+          "dica": "Cria um cotovelo para baixo e 500 mm de tubo reto a partir da saída."
         },
         {
           "id": "CotoveloEsquerda",
-          "texto": "Cotovelo para a esquerda",
+          "texto": "Cotovelo para a Esquerda",
           "grupo": "Conexões",
           "icone": "cotovelo-esquerda",
-          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.EmBreve"
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.CotoveloEsquerda",
+          "dica": "Cria um cotovelo para a esquerda e 500 mm de tubo reto a partir da saída."
         },
         {
           "id": "CotoveloDireita",
-          "texto": "Cotovelo para a direita",
+          "texto": "Cotovelo para a Direita",
           "grupo": "Conexões",
           "icone": "cotovelo-direita",
-          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.EmBreve"
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.CotoveloDireita",
+          "dica": "Cria um cotovelo para a direita e 500 mm de tubo reto a partir da saída."
         },
         {
           "id": "Extensao",
-          "texto": "Extensão de tubo",
+          "texto": "Extensão de Tubo",
           "grupo": "Conexões",
           "icone": "extensao",
-          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.EmBreve"
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.Extensao",
+          "dica": "Estende 500 mm a partir de cada boca de tubulação livre, no sentido e no diâmetro da boca."
         },
         {
           "id": "ApagarSistema",
-          "texto": "Apagar sistema",
+          "texto": "Apagar Sistema",
           "grupo": "Sistema",
           "icone": "apagar-sistema",
-          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.EmBreve"
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.ApagarSistema",
+          "dica": "Remove os sistemas de tubulação das peças selecionadas e preserva os tubos e suas ligações físicas."
         }
       ]
     }

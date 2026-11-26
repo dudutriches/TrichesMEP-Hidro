@@ -18,7 +18,8 @@ namespace TrichesMEP.Hidro.Tests
             string faixa = File.ReadAllText(Path.Combine(Repositorio.Raiz, "src", "TrichesMEP.Hidro", "faixa.json"));
             string[] classes = Regex.Matches(faixa, @"""comando""\s*:\s*""" + Regex.Escape(Espaco) + @"\.([^""]+)""")
                 .Cast<Match>().Select(m => m.Groups[1].Value).Distinct().ToArray();
-            Assert.Contains("EmBreve", classes);
+            Assert.Equal(23, classes.Length);
+            Assert.DoesNotContain("EmBreve", classes);
 
             var plugin = Repositorio.Produto("TrichesMEP.Hidro");
             string[] semClasse = classes.Where(nome => !EhComando(plugin.GetType(Espaco + "." + nome, false))).ToArray();

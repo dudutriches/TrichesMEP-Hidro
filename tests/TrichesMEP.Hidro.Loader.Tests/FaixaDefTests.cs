@@ -259,24 +259,29 @@ namespace TrichesMEP.Hidro.Loader.Tests
         }
 
         [Theory]
-        [InlineData("estudos-preliminares", 128)]
-        [InlineData("relatorio", 128)]
-        [InlineData("tracar-ramal", 128)]
-        [InlineData("estudos-preliminares", 32)]
-        public void IconeGrandeCabeEm32DipSemPerderPixelsOuAlpha(string nome, int tamanho)
+        [InlineData("estudos-preliminares", 128, 32)]
+        [InlineData("relatorio", 128, 32)]
+        [InlineData("tracar-ramal", 128, 32)]
+        [InlineData("estudos-preliminares", 32, 32)]
+        [InlineData("cotovelo-esquerda", 128, 40)]
+        [InlineData("cotovelo-cima", 128, 52)]
+        [InlineData("cotovelo-baixo", 128, 52)]
+        [InlineData("cotovelo-baixo", 32, 52)]
+        [InlineData("cotovelo-baixo", 16, 52)]
+        public void IconeGrandeMantemOsPixelsOriginaisNaDimensaoDaFaixaOuDoMenu(string nome, int tamanho, int tamanhoDip)
         {
             string pasta = Path.Combine(Repositorio.Raiz(), "src", "TrichesMEP.Hidro", "Icons");
             var original = (BitmapSource)Faixa.Icone(pasta, nome, tamanho);
             double larguraOriginal = original.Width, dpiOriginal = original.DpiX;
             var ajustar = typeof(Faixa).GetMethod("IconeGrande", BindingFlags.NonPublic | BindingFlags.Static);
-            var grande = (BitmapSource)ajustar.Invoke(null, new object[] { original });
+            var grande = (BitmapSource)ajustar.Invoke(null, new object[] { original, tamanhoDip });
 
             Assert.Equal(tamanho, grande.PixelWidth);
             Assert.Equal(tamanho, grande.PixelHeight);
-            Assert.Equal(32.0, grande.Width, 8);
-            Assert.Equal(32.0, grande.Height, 8);
-            Assert.Equal(tamanho * 3.0, grande.DpiX, 8);
-            Assert.Equal(tamanho * 3.0, grande.DpiY, 8);
+            Assert.Equal(tamanhoDip, grande.Width, 3);
+            Assert.Equal(tamanhoDip, grande.Height, 3);
+            Assert.Equal(tamanho * 96.0 / tamanhoDip, grande.DpiX, 3);
+            Assert.Equal(tamanho * 96.0 / tamanhoDip, grande.DpiY, 3);
             Assert.Equal(original.Format, grande.Format);
             Assert.True(grande.IsFrozen);
             int stride = (original.PixelWidth * original.Format.BitsPerPixel + 7) / 8;
@@ -287,6 +292,115 @@ namespace TrichesMEP.Hidro.Loader.Tests
             // A imagem original continua disponível ao tooltip com sua dimensão lógica e DPI originais.
             Assert.Equal(larguraOriginal, original.Width);
             Assert.Equal(dpiOriginal, original.DpiX);
+        }
+
+        [Fact]
+        public void ApenasOsDoisCotovelosVerticaisRecebemAEscalaMaiorNoMenuMep()
+        {
+            var medir = typeof(Faixa).GetMethod("TamanhoImagemNaLista", BindingFlags.NonPublic | BindingFlags.Static);
+            var menu = FaixaDef.Padrao().Botoes.Single(b => b.Id == "FerramentasMep");
+            foreach (var item in menu.Itens)
+            {
+                int esperado = item.Id == "CotoveloCima" || item.Id == "CotoveloBaixo" ? 52 : 40;
+                Assert.Equal(esperado, (int)medir.Invoke(null, new object[] { menu.Id, item.Id }));
+            }
+            Assert.Equal(32, (int)medir.Invoke(null, new object[] { "OutraLista", "CotoveloCima" }));
+        }
+
+        [Theory]
+        [InlineData("cotovelo-cima", 128)]
+        [InlineData("cotovelo-baixo", 128)]
+        [InlineData("cotovelo-cima", 32)]
+        [InlineData("cotovelo-baixo", 32)]
+        [InlineData("cotovelo-cima", 16)]
+        [InlineData("cotovelo-baixo", 16)]
+        public void CotoveloOcupaUmaLinhaNormalMantendoAEscalaEOsPixelsVisiveis(string nome, int lado)
+        {
+            var metodo = typeof(Faixa).GetMethod("EnquadrarCotoveloNoMenu", BindingFlags.NonPublic | BindingFlags.Static);
+            string pasta = Path.Combine(Repositorio.Raiz(), "src", "TrichesMEP.Hidro", "Icons");
+            var imagem = (BitmapSource)Faixa.Icone(pasta, nome, lado);
+            var recorte = (BitmapSource)metodo.Invoke(null, new object[] { imagem });
+            int margem = (int)Math.Round(lado * 15.0 / 128);
+            Assert.Equal(lado - 2 * margem, recorte.PixelWidth);
+            Assert.Equal(recorte.PixelWidth, recorte.PixelHeight);
+            Assert.InRange(recorte.Width, 39.8, 40.001);
+            Assert.Equal(recorte.Width, recorte.Height);
+            Assert.True(recorte.IsFrozen);
+
+            var antes = new int[lado * lado];
+            var original = new FormatConvertedBitmap(imagem, PixelFormats.Bgra32, null, 0);
+            original.CopyPixels(antes, lado * 4, 0);
+            var depois = new int[recorte.PixelWidth * recorte.PixelHeight];
+            recorte.CopyPixels(depois, recorte.PixelWidth * 4, 0);
+            var visiveis = Enumerable.Range(0, antes.Length).Where(i => ((uint)antes[i] >> 24) > 0).ToArray();
+            var noQuadro = Enumerable.Range(0, depois.Length).Where(i => ((uint)depois[i] >> 24) > 0).ToArray();
+            int topo = noQuadro.First() / recorte.PixelWidth;
+            int rodape = recorte.PixelHeight - 1 - noQuadro.Last() / recorte.PixelWidth;
+            Assert.InRange(Math.Abs(topo - rodape), 0, 1);
+            int deslocamentoY = topo - visiveis.First() / lado;
+            Assert.Equal(visiveis.Length, noQuadro.Length);
+            foreach (var i in visiveis)
+            {
+                int x = i % lado - margem, y = i / lado + deslocamentoY;
+                Assert.Equal(antes[i], depois[y * recorte.PixelWidth + x]);
+            }
+            if (lado == 128) Assert.Equal(128 * 96.0 / 52, recorte.DpiX, 3);
+        }
+
+        [Fact]
+        public void ArteAntigaQueChegaAsBordasMantemTodosOsPixelsNaLinhaCompacta()
+        {
+            var metodo = typeof(Faixa).GetMethod("EnquadrarCotoveloNoMenu", BindingFlags.NonPublic | BindingFlags.Static);
+            var borda = new int[128 * 128];
+            borda[0] = unchecked((int)0xFF0000FF);
+            borda[borda.Length - 1] = unchecked((int)0xFF00FF00);
+            var antiga = BitmapSource.Create(128, 128, 96, 96, PixelFormats.Bgra32, null, borda, 128 * 4);
+            var menu = (BitmapSource)metodo.Invoke(null, new object[] { antiga });
+            Assert.Equal(40.0, menu.Width, 3);
+            Assert.Equal(40.0, menu.Height, 3);
+            var pixels = new int[borda.Length];
+            menu.CopyPixels(pixels, 128 * 4, 0);
+            Assert.Equal(borda, pixels);
+        }
+
+        [Theory]
+        [InlineData(16)]
+        [InlineData(32)]
+        [InlineData(128)]
+        public void CotoveloMantemEntradaFixaEGiraSomenteASaida(int tamanho)
+        {
+            string pasta = Path.Combine(Repositorio.Raiz(), "src", "TrichesMEP.Hidro", "Icons");
+            var cima = (BitmapSource)Faixa.Icone(pasta, "cotovelo-cima", tamanho);
+            var baixo = (BitmapSource)Faixa.Icone(pasta, "cotovelo-baixo", tamanho);
+            var pixelsCima = new int[tamanho * tamanho];
+            var pixelsBaixo = new int[tamanho * tamanho];
+            int bytesPorLinha = tamanho * sizeof(int);
+            new FormatConvertedBitmap(cima, PixelFormats.Bgra32, null, 0).CopyPixels(pixelsCima, bytesPorLinha, 0);
+            new FormatConvertedBitmap(baixo, PixelFormats.Bgra32, null, 0).CopyPixels(pixelsBaixo, bytesPorLinha, 0);
+            var indices = Enumerable.Range(0, tamanho * tamanho).ToArray();
+            // Boca frontal e primeiro trecho de tubo, incluindo o aro e o interior.
+            var boca = indices.Where(i => i % tamanho < 0.37 * tamanho &&
+                i / tamanho > 0.48 * tamanho && i / tamanho < 0.84 * tamanho).ToArray();
+            Assert.Contains(boca, i => ((uint)pixelsCima[i] >> 24) > 128);
+            Assert.Equal(boca.Select(i => pixelsCima[i]), boca.Select(i => pixelsBaixo[i]));
+
+            Point Centro(int[] pixels, bool seta)
+            {
+                var amostra = indices.Where(i =>
+                {
+                    uint cor = (uint)pixels[i];
+                    if ((cor >> 24) < 155) return false;
+                    int r = (int)(cor >> 16) & 255, g = (int)(cor >> 8) & 255, b = (int)cor & 255;
+                    if (seta) return g > r + 50 && g > b + 48;
+                    return i % tamanho > 0.60 * tamanho && Math.Abs(b - r) < 35 && Math.Abs(g - r) < 29;
+                }).ToArray();
+                Assert.NotEmpty(amostra);
+                return new Point(amostra.Average(i => i % tamanho), amostra.Average(i => i / tamanho));
+            }
+            Point saidaCima = Centro(pixelsCima, false), saidaBaixo = Centro(pixelsBaixo, false);
+            Assert.InRange(Math.Abs(saidaCima.X - saidaBaixo.X), 0, 1.25);
+            Assert.True(saidaCima.Y < 0.34 * tamanho && saidaBaixo.Y > 0.70 * tamanho);
+            Assert.True(Centro(pixelsCima, true).Y < 0.48 * tamanho && Centro(pixelsBaixo, true).Y > 0.66 * tamanho);
         }
 
         [Fact]
@@ -302,17 +416,19 @@ namespace TrichesMEP.Hidro.Loader.Tests
         }
 
         [Fact]
-        public void LarguraGrandeAmpliaAreaDoBotaoSemCortarRotulos()
+        public void LargurasDosBotoesGrandesComportamTextoNaFonteDaFaixa()
         {
-            double largura = (double)typeof(FaixaDef).Assembly.GetType("TrichesMEP.Hidro.Loader.EspacamentoFaixa", true)
-                .GetField("LarguraGrande", BindingFlags.NonPublic | BindingFlags.Static).GetRawConstantValue();
+            var espaco = typeof(FaixaDef).Assembly.GetType("TrichesMEP.Hidro.Loader.EspacamentoFaixa", true);
+            var campos = BindingFlags.NonPublic | BindingFlags.Static;
+            double grande = (double)espaco.GetField("LarguraGrande", campos).GetRawConstantValue();
             var fonte = new Typeface("Segoe UI");
-            double maior = FaixaDef.Padrao().Botoes.Where(b => b.Formato != FaixaDef.FormatoPequeno)
-                .SelectMany(b => b.Texto.Split('\n'))
-                .Max(linha => new FormattedText(linha, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-                    fonte, 12, Brushes.Black, 1.0).WidthIncludingTrailingWhitespace);
-            // Ao menos 8 DIP por lado (88 DIP desde 25/11/2026, a pedido: a faixa estava larga demais); todos os botões grandes com a mesma área.
-            Assert.InRange(largura - maior, 16, 48);
+            foreach (var b in FaixaDef.Padrao().Botoes.Where(b => b.Formato == FaixaDef.FormatoGrande))
+            {
+                bool compacto = b.Id == "TracarRamal" || b.Id == "VentilarRamal";
+                double maior = b.Texto.Split('\n').Max(linha => new FormattedText(linha, CultureInfo.InvariantCulture,
+                    FlowDirection.LeftToRight, fonte, compacto ? 11.5 : 12, Brushes.Black, 1.0).WidthIncludingTrailingWhitespace);
+                Assert.True(grande >= maior + (compacto ? 4 : 12), b.Texto);
+            }
         }
 
         [Fact]
@@ -321,12 +437,12 @@ namespace TrichesMEP.Hidro.Loader.Tests
             var faixa = FaixaDef.Padrao();
             Assert.Equal("TrichesMEP Hidro", faixa.Aba);
             var ids = faixa.Botoes.Select(b => b.Id).ToArray();
-            Assert.Equal(new[] { "EstudosPreliminares", "DiagnosticoRede", "TracarRamal", "OneClickModelling", "VentilarRamal", "FerramentasMep" }, ids);
-            Assert.Equal(new[] { "Estudos Preliminares", "Redes", "Modelagem" }, faixa.Paineis);
+            Assert.Equal(new[] { "EstudosPreliminares", "TracarRamal", "OneClickModelling", "VentilarRamal", "FerramentasMep" }, ids);
+            Assert.Equal(new[] { "Estudos Preliminares", "Modelagem" }, faixa.Paineis);
             Assert.All(faixa.Botoes.Where(b => b.Formato != FaixaDef.FormatoLista),
                 botao => Assert.Equal(FaixaDef.PrefixoComando + botao.Id, botao.Comando));
             var lista = faixa.Botoes.Single(b => b.Formato == FaixaDef.FormatoLista);
-            Assert.Equal(("Modelagem", "Ferramentas\nMEP", "ferramentas-mep"), (lista.Painel, lista.Texto, lista.Icone));
+            Assert.Equal(("Modelagem", "Ferramentas\u00a0MEP", "ferramentas-mep"), (lista.Painel, lista.Texto, lista.Icone));
             Assert.Equal(23, lista.Itens.Count);
             Assert.Equal(new[] { "Conectar", "Ramal", "Conexões", "Sistema" }, lista.Itens.Select(i => i.Grupo).Distinct());
             // O embutido já aponta para o comando final de cada item; o faixa.json da versão pode usar EmBreve.
@@ -358,6 +474,26 @@ namespace TrichesMEP.Hidro.Loader.Tests
             // Comando e dica dos itens ficam livres: as etapas seguintes trocam EmBreve pelo comando só no faixa.json.
             Assert.Equal(fallback.Comandos().Select(b => new { b.Id, b.Painel, b.Texto, b.Grupo, b.Icone }),
                 instalada.Comandos().Select(b => new { b.Id, b.Painel, b.Texto, b.Grupo, b.Icone }));
+        }
+
+        [Theory]
+        [InlineData("CotoveloCima")]
+        [InlineData("CotoveloBaixo")]
+        [InlineData("CotoveloEsquerda")]
+        [InlineData("CotoveloDireita")]
+        [InlineData("Extensao")]
+        [InlineData("Te")]
+        [InlineData("TeDeclividade")]
+        [InlineData("ApararRamal")]
+        [InlineData("ApararRamalDeclividade")]
+        [InlineData("AlinharRamal")]
+        [InlineData("AlinharRamalDeclividade")]
+        [InlineData("ApagarSistema")]
+        public void ComandosDeTubulacaoEstaoAtivosNaVersao(string id)
+        {
+            var faixa = FaixaDef.Ler(Path.Combine(Repositorio.Raiz(), "src", "TrichesMEP.Hidro", "faixa.json"));
+            var item = faixa.Comandos().Single(b => b.Id == id);
+            Assert.Equal(FaixaDef.PrefixoComando + "FerramentasMep." + id, item.Comando);
         }
     }
 }

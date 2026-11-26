@@ -4,10 +4,14 @@ using Autodesk.Windows;
 
 namespace TrichesMEP.Hidro.Loader
 {
-    /// <summary>Mesma largura lógica para os botões grandes da própria aba; pilhas pequenas permanecem nativas.</summary>
+    /// <summary>Largura dos botões grandes da própria aba, incluindo a seta de abertura da lista MEP.</summary>
     internal static class EspacamentoFaixa
     {
-        internal const double LarguraGrande = 88;
+        internal const double LarguraGrande = 80;
+        internal const double LarguraMenuMep = 116;
+
+        internal static bool RamalCompacto(string id) =>
+            id == "TrichesMEPHidro_TracarRamal" || id == "TrichesMEPHidro_VentilarRamal";
 
         internal static void Aplicar(FaixaDef def)
         {
@@ -37,15 +41,16 @@ namespace TrichesMEP.Hidro.Loader
             foreach (var painel in aba.Panels)
             {
                 if (painel?.Source == null || !def.Paineis.Contains(painel.Source.Title)) continue;
-                // A lista ocupa a largura de um botão grande.
                 var nomes = def.Botoes.Where(b => b.Painel == painel.Source.Title && b.Formato != FaixaDef.FormatoPequeno)
                     .Select(b => "TrichesMEPHidro_" + b.Id).ToArray();
                 foreach (var botao in painel.Source.Items.OfType<RibbonButton>())
                 {
                     // O Revit prefixa os IDs nativos com o caminho da aba/painel, separado por '%'.
                     if (botao.Id == null || !nomes.Any(n => botao.Id == n || botao.Id.EndsWith("%" + n, StringComparison.Ordinal))) continue;
-                    botao.Width = LarguraGrande;
-                    botao.MinWidth = LarguraGrande;
+                    string id = botao.Id.Split('%').Last();
+                    double largura = id == "TrichesMEPHidro_FerramentasMep" ? LarguraMenuMep : LarguraGrande;
+                    botao.Width = largura;
+                    botao.MinWidth = largura;
                     aplicados++;
                 }
             }

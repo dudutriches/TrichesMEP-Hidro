@@ -1796,6 +1796,42 @@
           "dnMm": 75
         }
       ]
+    },
+    {
+      "id": "C67",
+      "descricao": "Tubo horizontal com duas pontas livres, clique perto do início",
+      "tubos": [
+        { "papel": "tubo", "deMm": [0, 0, 0], "paraMm": [1500, 0, 0] }
+      ]
+    },
+    {
+      "id": "C68",
+      "descricao": "Prumada com a ponta superior livre, cotovelo lateral na vista de ensaio",
+      "tubos": [
+        { "papel": "tubo", "deMm": [0, 0, 0], "paraMm": [0, 0, 1500] },
+        { "papel": "apoio", "deMm": [-1000, 0, 0], "paraMm": [0, 0, 0] }
+      ],
+      "ligacoes": [
+        { "tipo": "cotovelo", "papel": "base", "papeis": ["tubo", "apoio"] }
+      ]
+    },
+    {
+      "id": "C69",
+      "descricao": "Prumada com ponta livre orientada para cima, giro para cima incompatível",
+      "tubos": [
+        { "papel": "tubo", "deMm": [0, 0, 0], "paraMm": [0, 0, 1500] },
+        { "papel": "apoio", "deMm": [-1000, 0, 0], "paraMm": [0, 0, 0] }
+      ],
+      "ligacoes": [
+        { "tipo": "cotovelo", "papel": "base", "papeis": ["tubo", "apoio"] }
+      ]
+    },
+    {
+      "id": "C70",
+      "descricao": "Tubo horizontal com duas pontas livres, clique perto do fim",
+      "tubos": [
+        { "papel": "tubo", "deMm": [0, 0, 0], "paraMm": [1500, 0, 0] }
+      ]
     }
   ],
   "execucoes": [
@@ -2645,6 +2681,24 @@
           }
         }
       ]
+    },
+    {
+      "id": "E67", "comando": "cotoveloEsquerda", "caso": "C67", "preSelecao": ["tubo"],
+      "passos": [{ "espera": "ponta", "clique": { "papel": "tubo", "t": 0.10 } }],
+      "verificarPonta": "deMm"
+    },
+    {
+      "id": "E68", "comando": "cotoveloEsquerda", "caso": "C68", "preSelecao": ["tubo"],
+      "passos": [], "verificarPonta": "livre"
+    },
+    {
+      "id": "E69", "comando": "cotoveloCima", "caso": "C69", "preSelecao": ["tubo"],
+      "passos": [], "verificarPonta": "recusa"
+    },
+    {
+      "id": "E70", "comando": "cotoveloEsquerda", "caso": "C70", "preSelecao": ["tubo"],
+      "passos": [{ "espera": "ponta", "clique": { "papel": "tubo", "t": 0.90 } }],
+      "verificarPonta": "paraMm"
     }
   ]
 }

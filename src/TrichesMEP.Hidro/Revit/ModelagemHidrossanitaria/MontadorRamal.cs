@@ -134,6 +134,15 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private static ResultadoMontagemRamal MontarOrientado(Document doc, ElementId tuboId, int conectorId,
             RotaRamal rota, PontaLivreRamal alvo, DerivacaoRamal derivacaoOrigem, DerivacaoRamal derivacaoDestino, bool contraEscoamento)
         {
+            int? destino = alvo?.TuboId ?? derivacaoDestino?.TuboId;
+            return PreservarRedeDoTracado(doc, tuboId, destino, liberarDestino =>
+                MontarTrechos(doc, tuboId, conectorId, rota, alvo, derivacaoOrigem, derivacaoDestino, contraEscoamento, liberarDestino));
+        }
+
+        private static ResultadoMontagemRamal MontarTrechos(Document doc, ElementId tuboId, int conectorId,
+            RotaRamal rota, PontaLivreRamal alvo, DerivacaoRamal derivacaoOrigem, DerivacaoRamal derivacaoDestino,
+            bool contraEscoamento, Action liberarDestino)
+        {
             XYZ[] pontos = ValidarRota(doc, rota);
             // A rota entra sempre de montante a jusante. O laço de conexões abaixo começa no tubo
             // escolhido e termina no cursor para devolver a ponta certa à continuação do desenho.
@@ -162,7 +171,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             {
                 if (alvo != null || derivacaoDestino.TuboId == tubo.Id.IntegerValue || derivacaoDestino.SistemaId != SistemaId(tubo))
                     throw new InvalidOperationException("A principal de destino precisa ser outro tubo do mesmo sistema.");
-                chegada = new PrincipalDividida(doc, derivacaoDestino, pontos.Last(), pontos[pontos.Length - 2], rota, contraEscoamento);
+                chegada = new PrincipalDividida(doc, derivacaoDestino, pontos.Last(), pontos[pontos.Length - 2], rota,
+                    contraEscoamento, confirmarSistemaAposUniao: liberarDestino != null);
             }
             Pipe tuboAlvo = null;
             XYZ pontaAlvo = null, outraPontaAlvo = null;
@@ -188,6 +198,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     ElementId[] conexoesIds;
                     ElementId luvaAlvoId = null;
                     ElementId[] tubosIds = null;
+                    liberarDestino?.Invoke();
                     using (var tx = new Transaction(doc, "Traçar Ramal"))
                     {
                         if (tx.Start() != TransactionStatus.Started) throw new InvalidOperationException(NaoIniciou);
@@ -222,8 +233,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                             FamilyInstance luvaAlvo = null;
                             if (tuboAlvo != null)
                             {
-                                luvaAlvo = doc.Create.NewUnionFitting(Ponta(tubos.Last(), pontos.Last()),
-                                    tuboAlvo.ConnectorManager.Lookup(alvo.ConectorId));
+                                luvaAlvo = doc.Create.NewUnionFitting(tuboAlvo.ConnectorManager.Lookup(alvo.ConectorId),
+                                    Ponta(tubos.Last(), pontos.Last()));
                                 doc.Regenerate();
                                 luvaAlvoId = luvaAlvo.Id;
                             }

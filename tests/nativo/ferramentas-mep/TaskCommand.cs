@@ -536,10 +536,9 @@ public static class TaskCommand
             if (cm == null) continue;
             foreach (Connector c in cm.Connectors)
             {
-                if (c.ConnectorType != ConnectorType.End) continue;
-                foreach (Connector o in c.AllRefs)
+                if (c.ConnectorType != ConnectorType.End && !ConectorDeCorpo(c)) continue;
+                foreach (Connector o in ReferenciasDoRetrato(c))
                 {
-                    if (o.Owner == null || o.Owner is MEPSystem || o.Owner.Id == c.Owner.Id) continue;
                     if (ids.Add(o.Owner.Id.IntegerValue)) fila.Enqueue(new KeyValuePair<int, int>(o.Owner.Id.IntegerValue, k.Value + 1));
                 }
             }
@@ -573,7 +572,12 @@ public static class TaskCommand
         if (pipe != null)
         {
             d["tipo"] = pipe.PipeType.Name;
-            d["sistemaTipo"] = NomeDoTipoDeSistema(doc, pipe.get_Parameter(BuiltInParameter.RBS_PIPING_SYSTEM_TYPE_PARAM));
+            d["tipoId"] = pipe.GetTypeId().IntegerValue;
+            var tipoSistema = pipe.get_Parameter(BuiltInParameter.RBS_PIPING_SYSTEM_TYPE_PARAM);
+            d["sistemaTipo"] = NomeDoTipoDeSistema(doc, tipoSistema);
+            d["sistemaTipoId"] = tipoSistema == null ? -1 : tipoSistema.AsElementId().IntegerValue;
+            MEPSystem rede = pipe.MEPSystem;
+            d["redeId"] = rede == null ? -1 : rede.Id.IntegerValue;
             d["dnMm"] = Mm(pipe.Diameter);
             var lc = pipe.Location as LocationCurve;
             if (lc != null)
@@ -618,18 +622,39 @@ public static class TaskCommand
         }
         ConnectorManager cm = Gerente(e);
         if (cm != null)
-            d["conectores"] = cm.Connectors.Cast<Connector>().Where(c => c.ConnectorType == ConnectorType.End).OrderBy(c => c.Id)
-                .Select(c => new
-                {
-                    id = c.Id,
-                    xyzMm = Xyz(c.Origin),
-                    direcao = Vetor(c.CoordinateSystem.BasisZ),
-                    dnMm = c.Shape == ConnectorProfileType.Round ? Mm(c.Radius * 2) : 0,
-                    conectado = c.IsConnected,
-                    refs = c.AllRefs.Cast<Connector>().Where(o => o.Owner != null && !(o.Owner is MEPSystem) && o.Owner.Id != c.Owner.Id)
-                        .Select(o => new { dono = o.Owner.Id.IntegerValue, porta = o.Id }).ToArray()
-                }).ToArray();
+        {
+            var conectores = cm.Connectors.Cast<Connector>().OrderBy(c => c.Id).ToArray();
+            d["conectores"] = conectores.Where(c => c.ConnectorType == ConnectorType.End).Select(RetratarConector).ToArray();
+            // O analisador geométrico usa "conectores" como as extremidades do tubo.
+            var tomadas = conectores.Where(ConectorDeCorpo).Select(RetratarConector).ToArray();
+            if (tomadas.Length != 0) d["conectoresDeCorpo"] = tomadas;
+        }
         return d;
+    }
+
+    private static bool ConectorDeCorpo(Connector c)
+    {
+        return c.ConnectorType == ConnectorType.Curve && c.Domain == Domain.DomainPiping;
+    }
+
+    private static IEnumerable<Connector> ReferenciasDoRetrato(Connector c)
+    {
+        return c.AllRefs.Cast<Connector>().Where(o => o.Owner != null && !(o.Owner is MEPSystem) &&
+            o.Owner.Id != c.Owner.Id && (!ConectorDeCorpo(c) ||
+                (o.ConnectorType != ConnectorType.Logical && c.IsConnectedTo(o) && o.IsConnectedTo(c))));
+    }
+
+    private static object RetratarConector(Connector c)
+    {
+        return new
+        {
+            id = c.Id,
+            xyzMm = Xyz(c.Origin),
+            direcao = Vetor(c.CoordinateSystem.BasisZ),
+            dnMm = c.Shape == ConnectorProfileType.Round ? Mm(c.Radius * 2) : 0,
+            conectado = c.IsConnected,
+            refs = ReferenciasDoRetrato(c).Select(o => new { dono = o.Owner.Id.IntegerValue, porta = o.Id }).ToArray()
+        };
     }
 
     private static string NomeDoTipoDeSistema(Document doc, Parameter p)

@@ -101,7 +101,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private static string ChaveVinculo(Fonte fonte, RevitLinkInstance link) =>
             fonte.Link == null ? link.UniqueId : fonte.Chave + "/" + link.UniqueId;
 
-        private static Level NivelDaPeca(FamilyInstance p)
+        internal static Level NivelDaPeca(FamilyInstance p)
         {
             if (p.Document.GetElement(p.LevelId) is Level nivel) return nivel;
             foreach (var nome in new[] { BuiltInParameter.FAMILY_LEVEL_PARAM, BuiltInParameter.INSTANCE_REFERENCE_LEVEL_PARAM })

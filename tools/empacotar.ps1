@@ -142,7 +142,8 @@ try {
         $ids -cnotin @('EstudosPreliminares|DiagnosticoRede', 'EstudosPreliminares|DiagnosticoRede|TracarRamal',
             'EstudosPreliminares|DiagnosticoRede|TracarRamal|OneClickModelling',
             'EstudosPreliminares|DiagnosticoRede|TracarRamal|OneClickModelling|VentilarRamal',
-            'EstudosPreliminares|DiagnosticoRede|TracarRamal|OneClickModelling|VentilarRamal|FerramentasMep')) {
+            'EstudosPreliminares|DiagnosticoRede|TracarRamal|OneClickModelling|VentilarRamal|FerramentasMep',
+            'EstudosPreliminares|TracarRamal|OneClickModelling|VentilarRamal|FerramentasMep')) {
         Falhar 'faixa.json deve conter apenas os comandos hidrossanitarios previstos'
     }
     # A lista nao tem comando; os itens dela tem comando proprio ou o EmBreve, e icone.
