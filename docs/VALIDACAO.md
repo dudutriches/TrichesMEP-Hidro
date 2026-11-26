@@ -169,3 +169,7 @@ Outros cinco ensaios passaram. A bancada verificou a integridade do modelo após
 O Revit 2023 passou em seis ensaios de Apagar sistema. A seleção vazia e a seleção de um tipo de sistema resultaram em zero exclusões. Selecionar uma instância de sistema diretamente removeu uma rede. Selecionar duas peças do mesmo sistema, com repetição de uma peça, também removeu uma rede. Três peças distribuídas entre dois sistemas removeram duas redes.
 
 Um aparelho com bocas ligadas a dois sistemas também removeu as duas redes correspondentes. A bancada conferiu 151 membros e 349 referências físicas nesse cenário. Os tipos, as posições, as ligações e uma terceira rede permaneceram íntegros. O Revit excluiu com cada sistema um registro interno dependente. O comando verifica esses dependentes antes da exclusão e reverte uma cascata inesperada. Todos os cenários foram executados em cópias com reversão das alterações.
+
+No sétimo ensaio, a bancada gravou um dado de usuário no registro dependente. O comando recusou a exclusão e a transação restaurou o sistema, os metadados e as ligações.
+
+O instalador de teste R82 inclui o assembly `0.2.0.8200` do commit `f7cb2bb`. O instalador extraído do ZIP conferiu o manifesto com 167 arquivos e ativou os 23 itens da lista em um diretório simulado de suplementos. Uma sessão separada do Revit 2023 carregou os binários extraídos do pacote e aprovou os 21 cenários de ramal e os sete de exclusão de sistemas. O SHA-256 do ZIP é `0dc4481c18099729f0bc37329b97bfc72382c70a26e685efcc5fa9987641d648`.
