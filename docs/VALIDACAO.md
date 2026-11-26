@@ -163,3 +163,9 @@ A bancada montou os tubos a partir das coordenadas, do tipo, do sistema e do DN 
 Nos 15 ensaios com montagem de referência bem-sucedida, o maior desvio medido nos extremos foi de aproximadamente 0,001 mm, dentro do critério de 1 mm. A suíte local aprovou 935 testes do Core, 83 do Loader e 149 da interface web. Na suíte do add-in passaram 77 de 110. As outras 33 falhas coincidiram com a R81 nos nomes e nas mensagens.
 
 Outros cinco ensaios passaram. A bancada verificou a integridade do modelo após as recusas por tubo fixado, eixos paralelos, ponta ocupada e deslocamento de conector vizinho. Verificou também que o tê preservou o vizinho ligado a uma extremidade da principal. Ao todo, foram 21 ensaios nativos aprovados. A preservação de uma tomada existente no corpo da principal segue sem ensaio físico porque os dois tipos de tubo usados na bancada não tinham regra de tomada.
+
+## Ferramentas MEP, etapa 4, em 26/11/2026
+
+O Revit 2023 passou em seis ensaios de Apagar sistema. A seleção vazia e a seleção de um tipo de sistema resultaram em zero exclusões. Selecionar uma instância de sistema diretamente removeu uma rede. Selecionar duas peças do mesmo sistema, com repetição de uma peça, também removeu uma rede. Três peças distribuídas entre dois sistemas removeram duas redes.
+
+Um aparelho com bocas ligadas a dois sistemas também removeu as duas redes correspondentes. A bancada conferiu 151 membros e 349 referências físicas nesse cenário. Os tipos, as posições, as ligações e uma terceira rede permaneceram íntegros. O Revit excluiu com cada sistema um registro interno dependente. O comando verifica esses dependentes antes da exclusão e reverte uma cascata inesperada. Todos os cenários foram executados em cópias com reversão das alterações.

@@ -240,7 +240,8 @@
           "texto": "Apagar sistema",
           "grupo": "Sistema",
           "icone": "apagar-sistema",
-          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.EmBreve"
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.ApagarSistema",
+          "dica": "Remove os sistemas de tubulação das peças selecionadas e preserva os tubos e suas ligações físicas."
         }
       ]
     }

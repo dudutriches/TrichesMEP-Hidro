@@ -372,6 +372,7 @@ namespace TrichesMEP.Hidro.Loader.Tests
         [InlineData("ApararRamalDeclividade")]
         [InlineData("AlinharRamal")]
         [InlineData("AlinharRamalDeclividade")]
+        [InlineData("ApagarSistema")]
         public void ComandosDeTubulacaoEstaoAtivosNaVersao(string id)
         {
             var faixa = FaixaDef.Ler(Path.Combine(Repositorio.Raiz(), "src", "TrichesMEP.Hidro", "faixa.json"));

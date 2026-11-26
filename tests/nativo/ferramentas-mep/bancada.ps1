@@ -41,7 +41,8 @@ if ($Alvo -eq 'proprio') {
             extensao = 'Cmd_Extensao|Extens.o de tubo'
             te = 'Cmd_Te|T.'; teDeclividade = 'Cmd_TeDeclividade|T. com declividade'
             alinharRamal = 'Cmd_AlinharRamal|Alinhar ramal'; alinharRamalDeclividade = 'Cmd_AlinharRamalDeclividade|Alinhar ramal com declividade'
-            apararRamal = 'Cmd_ApararRamal|Aparar ramal'; apararRamalDeclividade = 'Cmd_ApararRamalDeclividade|Aparar ramal com declividade' }
+            apararRamal = 'Cmd_ApararRamal|Aparar ramal'; apararRamalDeclividade = 'Cmd_ApararRamalDeclividade|Aparar ramal com declividade'
+            apagarSistema = 'Cmd_ApagarSistema|Apagar sistema' }
     }
 }
 $ArqComandos = $(if ($Alvo -eq 'proprio') { 'comandos-proprio.json' } else { 'comandos.json' })

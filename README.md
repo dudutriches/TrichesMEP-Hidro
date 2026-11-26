@@ -18,7 +18,7 @@ Plugin independente para projeto hidrossanitário no **Revit 2023**, extraído d
   - **Cotovelo para cima, baixo, esquerda ou direita** cria um cotovelo de 90° e 500 mm de tubo reto na saída. Se as duas pontas estiverem livres, clique perto da que deseja usar. Em tubo inclinado, a saída para cima ou para baixo mantém os 90° com o tubo. Em prumada, use esquerda ou direita conforme a orientação da vista.
   - **Extensão de tubo** cria 500 mm de tubo no eixo de cada boca livre, com o diâmetro da boca.
   - **Tê** liga o ramal ao principal com uma derivação. **Aparar ramal** liga os lados escolhidos por um cotovelo. **Alinhar ramal** ajusta a altura do ramal sem criar ligação. Nas versões **com declividade**, o principal fornece a inclinação do ramal.
-  - **Apagar sistema** aparece como "em breve".
+  - **Apagar sistema** remove os sistemas de tubulação aos quais as peças selecionadas pertencem. Os tubos, as conexões e as ligações físicas ficam no modelo. Ao terminar, o comando informa quantos sistemas removeu.
   - Elementos fixados (Pinned) não se movem: a ferramenta recusa com aviso.
   - Validação na bancada em [docs/VALIDACAO.md](docs/VALIDACAO.md).
 
