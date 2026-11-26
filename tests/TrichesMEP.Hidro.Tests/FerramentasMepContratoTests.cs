@@ -6,8 +6,8 @@ using Xunit;
 
 namespace TrichesMEP.Hidro.Tests
 {
-    /// <summary>Cada item da lista Ferramentas MEP abre um comando pelo nome escrito em faixa.json. O teste lê os fontes,
-    /// sem carregar a API do Revit, para rodar também fora da máquina com o Revit.</summary>
+    /// <summary>Cada item da lista Ferramentas MEP abre um comando pelo nome escrito em faixa.json: o Loader cria a classe
+    /// por esse nome em TrichesMEP.Hidro.dll, e um nome sem classe só falharia ao clicar no item, dentro do Revit.</summary>
     public sealed class FerramentasMepContratoTests
     {
         private const string Espaco = "TrichesMEP.Hidro.Comandos.FerramentasMep";
@@ -27,14 +27,14 @@ namespace TrichesMEP.Hidro.Tests
                 .Cast<Match>().Select(m => m.Groups[1].Value).Distinct().ToArray();
             Assert.Contains("EmBreve", classes);
 
-            string[] fontes = Directory.GetFiles(Path.Combine(Repositorio.Raiz, "src", "TrichesMEP.Hidro"), "*.cs", SearchOption.AllDirectories)
-                .Where(f => !f.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar)
-                    && !f.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar))
-                .Select(File.ReadAllText).Where(t => Regex.IsMatch(t, @"namespace\s+" + Regex.Escape(Espaco) + @"\s*[{;]")).ToArray();
-            string[] semClasse = classes.Except(Pendentes).Where(nome => !fontes.Any(t => Regex.IsMatch(t,
-                @"public\s+(sealed\s+)?class\s+" + Regex.Escape(nome) + @"\s*:\s*([\w.]+\s*,\s*)*IExternalCommand\b"))).ToArray();
-            Assert.True(semClasse.Length == 0, "faixa.json cita comandos de " + Espaco + " sem classe pública que implemente " +
-                "IExternalCommand nos fontes do plugin:\n" + string.Join("\n", semClasse));
+            var plugin = Repositorio.Produto("TrichesMEP.Hidro");
+            string[] semClasse = classes.Except(Pendentes).Where(nome => !EhComando(plugin.GetType(Espaco + "." + nome, false))).ToArray();
+            Assert.True(semClasse.Length == 0, "faixa.json cita comandos de " + Espaco + " que não são classes públicas de comando, " +
+                "com construtor sem parâmetros, em TrichesMEP.Hidro.dll:\n" + string.Join("\n", semClasse));
         }
+
+        private static bool EhComando(Type tipo) => tipo != null && tipo.IsPublic && !tipo.IsAbstract
+            && tipo.GetConstructor(Type.EmptyTypes) != null
+            && tipo.GetInterfaces().Any(i => i.FullName == "Autodesk.Revit.UI.IExternalCommand");
     }
 }

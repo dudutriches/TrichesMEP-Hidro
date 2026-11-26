@@ -24,11 +24,20 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             ElementTransformUtils.RotateElement(d, id, Line.CreateUnbound(pivoMm.EmPes(), new XYZ(eixo.X, eixo.Y, eixo.Z)), radianos);
         }
 
-        /// <summary>Mesmo DN liga direto; DN diferente insere a redução pela regra do tipo (o Revit lança sem regra).</summary>
+        /// <summary>Mesmo DN liga direto; DN diferente insere a redução pela regra do tipo. Falta de tubo ou de regra vira
+        /// recusa, para o comando avisar e reverter.</summary>
         internal static void Ligar(Document d, Connector a, Connector b)
         {
-            if (Math.Abs(MontadorRamal.DnMm(a) - MontadorRamal.DnMm(b)) <= TracadoRamal.ToleranciaDeDnMm) a.ConnectTo(b);
-            else d.Create.NewTransitionFitting(a, b);
+            if (Math.Abs(MontadorRamal.DnMm(a) - MontadorRamal.DnMm(b)) <= TracadoRamal.ToleranciaDeDnMm) { a.ConnectTo(b); return; }
+            // O Revit exige que o primeiro conector da redução seja de um tubo.
+            if (!(a.Owner is MEPCurve)) (a, b) = (b, a);
+            if (!(a.Owner is MEPCurve)) throw new InvalidOperationException("Para inserir a redução, um dos elementos precisa ser um tubo.");
+            try { d.Create.NewTransitionFitting(a, b); }
+            catch (Autodesk.Revit.Exceptions.ApplicationException ex) when (ex is Autodesk.Revit.Exceptions.InvalidOperationException
+                || ex is Autodesk.Revit.Exceptions.ArgumentException)
+            {
+                throw new InvalidOperationException("O tipo do tubo não tem regra de redução para ligar esses diâmetros.");
+            }
         }
 
         internal static void Desligar(Connector a, Connector b)
