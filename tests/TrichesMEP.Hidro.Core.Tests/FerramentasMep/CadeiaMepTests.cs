@@ -1,0 +1,70 @@
+using System;
+using System.Linq;
+using TrichesMEP.Hidro.Core.FerramentasMep;
+using TrichesMEP.Hidro.Core.Geometria;
+using Xunit;
+
+namespace TrichesMEP.Hidro.Core.Tests.FerramentasMep
+{
+    public sealed class CadeiaMepTests
+    {
+        private static int _proximoId;
+
+        // Tubo horizontal em z = 0 com os dois conectores de ponta livres, direção para fora, DN 100.
+        private static ElementoMep El(int id, double x0, double y0, double x1, double y1)
+        {
+            double dx = x1 - x0, dy = y1 - y0, n = Math.Sqrt(dx * dx + dy * dy);
+            return new ElementoMep(id, new[]
+            {
+                new ConectorMep(++_proximoId, new Ponto(x0, y0, 0), new Ponto(-dx / n, -dy / n, 0), 100, false, "Piping", "Round"),
+                new ConectorMep(++_proximoId, new Ponto(x1, y1, 0), new Ponto(dx / n, dy / n, 0), 100, false, "Piping", "Round"),
+            });
+        }
+
+        private static void AssertPonto(double x, double y, double z, Ponto p)
+        {
+            Assert.Equal(x, p.X, 3);
+            Assert.Equal(y, p.Y, 3);
+            Assert.Equal(z, p.Z, 3);
+        }
+
+        [Fact]
+        public void CadeiaColinearTransladaUmPorVez() // C32
+        {
+            var p = CadeiaMep.Planejar(El(1, 0, 0, 1000, 0), new[] { El(2, 1300, 0, 2300, 0), El(3, 2600, 0, 3600, 0) }, 10, false);
+            Assert.Equal(new[] { 2, 3 }, p.Select(x => x.IdElemento));
+            AssertPonto(-300, 0, 0, p[0].TranslacaoMm);
+            AssertPonto(-600, 0, 0, p[1].TranslacaoMm);
+            Assert.Null(p[0].Rotacao);
+        }
+
+        [Fact]
+        public void CadeiaComAlinhamentoCorrigeDesvioLateral() // C33
+        {
+            var p = CadeiaMep.Planejar(El(1, 0, 0, 1000, 0), new[] { El(2, 1300, 300, 2300, 300), El(3, 2600, -200, 3600, -200) }, 10, true);
+            Assert.Equal(new[] { 2, 3 }, p.Select(x => x.IdElemento));
+            AssertPonto(-300, -300, 0, p[0].TranslacaoMm);
+            AssertPonto(-600, 200, 0, p[1].TranslacaoMm);
+        }
+
+        [Fact]
+        public void CadeiaComAlinhamentoGiraEDepoisUsaAPontaGirada()
+        {
+            // O 2 está a 15° em planta; girado em torno da ponta (1300, 0), a outra ponta vai para (2300, 0).
+            double c = Math.Cos(15 * Math.PI / 180) * 1000, s = Math.Sin(15 * Math.PI / 180) * 1000;
+            var p = CadeiaMep.Planejar(El(1, 0, 0, 1000, 0), new[] { El(2, 1300, 0, 1300 + c, s), El(3, 2600, 0, 3600, 0) }, 10, true);
+            Assert.Equal(new[] { 2, 3 }, p.Select(x => x.IdElemento));
+            Assert.Equal(-15 * Math.PI / 180, p[0].Rotacao.Radianos, 6);
+            AssertPonto(-300, 0, 0, p[0].TranslacaoMm);
+            AssertPonto(-600, 0, 0, p[1].TranslacaoMm);
+        }
+
+        [Fact]
+        public void SemParValidoACadeiaPara()
+        {
+            // O 2 está em L com o fixo: sem alinhar não tem par válido.
+            var p = CadeiaMep.Planejar(El(1, 0, 0, 1000, 0), new[] { El(2, 1300, 300, 1300, 1300) }, 10, false);
+            Assert.Empty(p);
+        }
+    }
+}
