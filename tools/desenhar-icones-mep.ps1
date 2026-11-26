@@ -1,8 +1,14 @@
-# Renderiza cada desenho WPF de Icons\originais\mep\*.xaml em Icons\originais\<nome>.png
-# (1024 px, fundo transparente). Depois rode tools\preparar-icones.ps1 para os tamanhos da faixa.
+# Exporta os estudos de composição em XAML. Na árvore do plugin, os PNGs finais são artes independentes.
 param([string]$PastaIcones = '', [int]$Tamanho = 1024)
 $ErrorActionPreference = 'Stop'
-if (-not $PastaIcones) { $PastaIcones = Join-Path (Split-Path $PSScriptRoot -Parent) 'src\TrichesMEP.Hidro\Icons' }
+$repositorio = Split-Path $PSScriptRoot -Parent
+$iconesPlugin = Join-Path $repositorio 'src\TrichesMEP.Hidro\Icons'
+if (-not $PastaIcones) { $PastaIcones = $iconesPlugin }
+$pastaSaida = Join-Path $PastaIcones 'originais'
+if ((Resolve-Path -LiteralPath $PastaIcones).Path -eq (Resolve-Path -LiteralPath $iconesPlugin).Path) {
+    $pastaSaida = Join-Path $repositorio 'artifacts\icones-mep-xaml'
+    [void][IO.Directory]::CreateDirectory($pastaSaida)
+}
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
 # RenderTargetBitmap exige thread STA (padrao do powershell.exe 5.1).
 if ([Threading.Thread]::CurrentThread.ApartmentState -ne 'STA') { throw 'Rode no PowerShell em modo STA (powershell.exe -STA).' }
@@ -19,7 +25,7 @@ foreach ($desenho in $desenhos) {
     $bitmap.Render($raiz)
     $codificador = New-Object Windows.Media.Imaging.PngBitmapEncoder
     $codificador.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($bitmap))
-    $saida = Join-Path $PastaIcones ("originais\" + $desenho.BaseName + '.png')
+    $saida = Join-Path $pastaSaida ($desenho.BaseName + '.png')
     $arquivo = [IO.File]::Create($saida)
     try { $codificador.Save($arquivo) } finally { $arquivo.Dispose() }
     Write-Host "desenhado: $($desenho.BaseName)"

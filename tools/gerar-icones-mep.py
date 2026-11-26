@@ -1,8 +1,8 @@
 """Gera os desenhos XAML dos icones das Ferramentas MEP em src/TrichesMEP.Hidro/Icons/originais/mep.
 
 Projecao isometrica com o raio do tubo = 1. Tubo cinza, conexao azul, seta verde (movimento),
-vermelha (remocao) e marinho (guias, declividade). Depois rode tools/desenhar-icones-mep.ps1 e
-tools/preparar-icones.ps1. Uso: python -I tools/gerar-icones-mep.py [pasta de saida]
+vermelha (remocao) e marinho (guias, declividade). tools/desenhar-icones-mep.ps1 exporta
+estes estudos em artifacts/icones-mep-xaml. Uso: python -I tools/gerar-icones-mep.py [pasta de saida]
 """
 import math, os, sys
 

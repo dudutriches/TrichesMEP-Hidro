@@ -49,7 +49,7 @@
       "formato": "grande",
       "comando": "TrichesMEP.Hidro.Comandos.VentilarRamal",
       "dica": "Clique num tubo de esgoto, em planta ou em 3D ortográfica, para inserir a ventilação: tê girado, joelho de 45° e 15 cm de tubo em aclive de 1%. Enter vira o lado da última; clique em outro tubo para a próxima; Esc encerra.",
-      "icone": "tracar-ramal"
+      "icone": "ventilar-ramal"
     },
     {
       "id": "FerramentasMep",
