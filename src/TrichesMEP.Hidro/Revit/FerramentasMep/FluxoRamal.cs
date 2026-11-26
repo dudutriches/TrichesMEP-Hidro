@@ -37,11 +37,16 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             if (ramal.GroupId != ElementId.InvalidElementId ||
                 (operacao != OperacaoDeRamal.Alinhar && principal.GroupId != ElementId.InvalidElementId))
                 throw new InvalidOperationException("O tubo que precisa ser alterado pertence a um grupo.");
-            OperacoesMep.EmTransacao(principal.Document, Titulo(operacao, comDeclividade), () =>
+            string titulo = Titulo(operacao, comDeclividade);
+            if (operacao == OperacaoDeRamal.Te)
+            {
+                FluxoTe.Aplicar(principal, cliquePrincipal, ramal, cliqueRamal, comDeclividade, titulo);
+                return;
+            }
+            OperacoesMep.EmTransacao(principal.Document, titulo, () =>
             {
                 switch (operacao)
                 {
-                    case OperacaoDeRamal.Te: FluxoTe.Aplicar(principal, cliquePrincipal, ramal, cliqueRamal, comDeclividade); break;
                     case OperacaoDeRamal.Aparar: FluxoApararRamal.Aplicar(principal, cliquePrincipal, ramal, cliqueRamal, comDeclividade); break;
                     case OperacaoDeRamal.Alinhar: FluxoAlinharRamal.Aplicar(principal, cliquePrincipal, ramal, cliqueRamal, comDeclividade); break;
                     default: throw new ArgumentOutOfRangeException(nameof(operacao));

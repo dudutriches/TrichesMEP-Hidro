@@ -11,7 +11,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
 {
     internal static class FluxoTe
     {
-        internal static void Aplicar(Pipe principal, XYZ cliquePrincipal, Pipe ramal, XYZ cliqueRamal, bool comDeclividade)
+        internal static void Aplicar(Pipe principal, XYZ cliquePrincipal, Pipe ramal, XYZ cliqueRamal, bool comDeclividade, string titulo)
         {
             if (principal.Id == ramal.Id)
                 throw new InvalidOperationException("Escolha dois tubos diferentes para o tê.");
@@ -37,15 +37,83 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             // Capturar as ligações dos dois tubos antes da primeira alteração. A divisão verifica as
             // duas metades após inserir a peça. O recorte verifica novamente o lado escolhido do ramal.
             var divisao = new MontadorRamal.PrincipalDividida(principal, centro, mantida, alvo, tolerancia);
-            var trecho = new TrechoParaEncaixe(ramal, plano.IndiceMantidoRamal, mantida, centro);
-            trecho.Ajustar();
-            doc.Regenerate();
-            divisao.Ligar(ramal);
-            foreach (var id in divisao.Pecas)
-                OperacoesMep.AplicarFaseDaVista(doc, doc.GetElement(id));
-            doc.Regenerate();
-            divisao.Conferir(trecho.Boca);
-            trecho.Conferir();
+            var documentos = new DocumentacaoDasTomadas(doc, divisao.Tomadas);
+            ElementId principalId = principal.Id, redeOriginal = principal.MEPSystem?.Id;
+            ElementId ramalId = ramal.Id;
+            if (TentarMontagem(false) || TentarMontagem(true)) return;
+            throw new InvalidOperationException("O Revit substituiria uma tomada ou alteraria sua documentação. O Tê foi desfeito.");
+
+            bool TentarMontagem(bool manterHospedeiro)
+            {
+                using (var grupo = new TransactionGroup(doc, titulo))
+                {
+                    if (grupo.Start() != TransactionStatus.Started)
+                        throw new InvalidOperationException("O Revit não iniciou a montagem do Tê.");
+                    // Após reverter uma tentativa, o Revit pode invalidar referências da API.
+                    var lateralAtual = (Pipe)doc.GetElement(ramalId);
+                    var trecho = new TrechoParaEncaixe(lateralAtual, plano.IndiceMantidoRamal, mantida, centro);
+                    try
+                    {
+                        OperacoesMep.EmTransacao(doc, titulo, () =>
+                        {
+                            trecho.Ajustar();
+                            doc.Regenerate();
+                            divisao.Ligar(lateralAtual, manterHospedeiro);
+                            foreach (var id in divisao.Pecas)
+                                OperacoesMep.AplicarFaseDaVista(doc, doc.GetElement(id));
+                        });
+                    }
+                    catch (MontadorRamal.TomadaPerdidaNoCorte) when (!manterHospedeiro)
+                    {
+                        return ReverterTentativa(grupo);
+                    }
+                    if (!documentos.Preservada(doc)) return ReverterTentativa(grupo);
+                    if (redeOriginal != null)
+                        PreservarRede(doc, principalId, redeOriginal, divisao, documentos, titulo);
+                    divisao.Conferir(trecho.Boca);
+                    trecho.Conferir();
+                    if (grupo.Assimilate() != TransactionStatus.Committed)
+                        throw new InvalidOperationException("O Revit não confirmou a montagem do Tê.");
+                    return true;
+                }
+            }
+        }
+
+        private static bool ReverterTentativa(TransactionGroup grupo)
+        {
+            if (grupo.RollBack() != TransactionStatus.RolledBack)
+                throw new InvalidOperationException("O Revit não reverteu a montagem do Tê.");
+            return false;
+        }
+
+        private static void PreservarRede(Document doc, ElementId principalId, ElementId redeOriginal,
+            MontadorRamal.PrincipalDividida divisao, DocumentacaoDasTomadas documentos, string titulo)
+        {
+            const string falha = "O Revit não manteve as duas metades na rede original da principal. O Tê foi desfeito.";
+            if (((Pipe)doc.GetElement(principalId)).MEPSystem?.Id != redeOriginal)
+                throw new InvalidOperationException(falha);
+            if (divisao.NovaMetade.MEPSystem?.Id == redeOriginal) return;
+
+            // A cópia que mantém a tomada hospedada pode receber uma rede independente no commit.
+            // Religamos as mesmas duas bocas após o Revit processar a desconexão. O grupo mantém um único Desfazer.
+            var juncao = divisao.Juncao;
+            var ponta = ConectoresRevit.Pontas(divisao.NovaMetade).Single(c =>
+                c.AllRefs.Cast<Connector>().Any(r => r.Owner.Id == juncao.Id && c.IsConnectedTo(r)));
+            var boca = ConectoresRevit.Pontas(juncao).Single(c => c.IsConnectedTo(ponta));
+            int idPonta = ponta.Id, idBoca = boca.Id;
+            OperacoesMep.EmTransacao(doc, titulo, () => ponta.DisconnectFrom(boca));
+            OperacoesMep.EmTransacao(doc, titulo, () =>
+            {
+                var atual = ConectoresRevit.DoRevit(divisao.NovaMetade, idPonta);
+                var entrada = ConectoresRevit.DoRevit(divisao.Juncao, idBoca);
+                if (atual.IsConnected || entrada.IsConnected || !atual.Origin.IsAlmostEqualTo(entrada.Origin))
+                    throw new InvalidOperationException(falha);
+                entrada.ConnectTo(atual);
+            });
+            if (divisao.NovaMetade.MEPSystem?.Id != redeOriginal || ((Pipe)doc.GetElement(principalId)).MEPSystem?.Id != redeOriginal)
+                throw new InvalidOperationException(falha);
+            if (!documentos.Preservada(doc))
+                throw new InvalidOperationException("A religação alterou a documentação da tomada. O Tê foi desfeito.");
         }
 
         private static double AnguloDeJuncao(Pipe principal, Pipe ramal, double medido, double tolerancia)

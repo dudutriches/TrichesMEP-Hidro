@@ -11,6 +11,11 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 {
     internal static partial class MontadorRamal
     {
+        internal sealed class TomadaPerdidaNoCorte : InvalidOperationException
+        {
+            internal TomadaPerdidaNoCorte() : base("O corte perdeu uma tomada existente da principal.") { }
+        }
+
         internal static TrechoPrincipalRamal[] TrechosPrincipais(Document doc, ElementId vistaId, ElementId excluirId) =>
             new FilteredElementCollector(doc, vistaId).OfClass(typeof(Pipe)).Cast<Pipe>()
                 .Where(t => t.Id != excluirId).Select(LerPrincipal).Where(t => t != null).ToArray();
@@ -34,12 +39,17 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             private readonly Document _doc;
             private readonly ElementId _principalId, _tipoId, _nivelId;
             private readonly int _sistemaId;
+            private readonly bool _confirmarSistemaAposUniao;
+            private readonly bool _sinalizarPerdaDeTomada;
             private readonly double _dnMm, _angulo, _anguloDoToco;
             private readonly double _toleranciaNominal = ToleranciaDeAngulo;
             private readonly XYZ _centro, _inicio, _fim, _eixo, _braco;
             private readonly Vizinho[] _vizinhos;
             private ElementId _outraId, _juncaoId;
             private ElementId _reducaoId;
+
+            internal IEnumerable<ElementId> Tomadas => _vizinhos.Where(v => v.TipoLocal != ConnectorType.End)
+                .Select(v => new ElementId(v.Elemento)).Distinct();
 
             internal IEnumerable<ElementId> Pecas
             {
@@ -50,9 +60,11 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 }
             }
 
-            internal PrincipalDividida(Document doc, DerivacaoRamal captura, XYZ centro, XYZ adjacente, RotaRamal rota, bool origem)
+            internal PrincipalDividida(Document doc, DerivacaoRamal captura, XYZ centro, XYZ adjacente, RotaRamal rota, bool origem,
+                bool confirmarSistemaAposUniao = false)
                 : this(PrincipalDaCaptura(doc, captura, centro), centro, adjacente, true)
             {
+                _confirmarSistemaAposUniao = confirmarSistemaAposUniao;
                 if (Math.Abs(_dnMm - captura.DiametroMm) > TracadoRamal.ToleranciaDeDnMm ||
                     rota.DiametroMm > _dnMm + TracadoRamal.ToleranciaDeDnMm)
                     throw new InvalidOperationException($"A principal é DN {Numero(_dnMm)}, a captura previa DN {Numero(captura.DiametroMm)} e o ramal é DN {Numero(rota.DiametroMm)}.");
@@ -76,6 +88,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             internal PrincipalDividida(Pipe principal, XYZ centro, XYZ pontaMantida, double anguloGraus, double toleranciaGraus)
                 : this(principal, centro, pontaMantida, false)
             {
+                _sinalizarPerdaDeTomada = true;
                 _angulo = anguloGraus * Math.PI / 180;
                 _toleranciaNominal = Math.Max(ToleranciaDeAngulo, toleranciaGraus * Math.PI / 180);
                 // O comando Tê preserva o eixo do ramal existente dentro da tolerância do projeto.
@@ -115,15 +128,16 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             }
 
             private Pipe Tubo(ElementId id) => _doc.GetElement(id) as Pipe;
-            private FamilyInstance Juncao => _doc.GetElement(_juncaoId) as FamilyInstance;
+            internal FamilyInstance Juncao => _doc.GetElement(_juncaoId) as FamilyInstance;
+            internal Pipe NovaMetade => Tubo(_outraId);
 
-            internal FamilyInstance Ligar(Pipe ramo)
+            internal FamilyInstance Ligar(Pipe ramo, bool manterHospedeiroDasTomadas = false)
             {
                 ElementId ramoId = ramo.Id;
-                _outraId = PlumbingUtils.BreakCurve(_doc, _principalId, _centro);
+                _outraId = manterHospedeiroDasTomadas ? DividirMantendoHospedeiro() : PlumbingUtils.BreakCurve(_doc, _principalId, _centro);
                 if (_outraId == ElementId.InvalidElementId) throw new InvalidOperationException("O Revit não dividiu o tubo principal.");
                 _doc.Regenerate();
-                ReporLigacoesDoCorte();
+                ReporLigacoesDoCorte(manterHospedeiroDasTomadas);
                 var recusas = new List<string>();
                 double dnRamo = DnMm(Pontas(Tubo(ramoId))[0]);
                 var diametrosDoToco = new List<double?> { null, dnRamo };
@@ -152,7 +166,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                                 _doc.Regenerate();
                                 if (provisoria) AjustarBraco(tuboDoBraco.Id, ramoId, dependentesDoToco);
                                 Pipe ramal = Tubo(ramoId);
-                                Conferir(Ponta(ramal, _centro));
+                                Conferir(Ponta(ramal, _centro), estacoesDefinitivas: !manterHospedeiroDasTomadas);
                                 double desvio = Pontas(ramal).Max(c => DistanciaDoEixo(c.Origin, _centro, _braco));
                                 if (desvio > ToleranciaPes)
                                     throw new InvalidOperationException($"A peça afastou o ramal {Centimetros(desvio * Medida.MmPorPe, "0.####")} do eixo da prévia.");
@@ -175,6 +189,49 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 throw new InvalidOperationException("O tipo de tubo não montou a junção no ângulo, posição e diâmetros da prévia. " + string.Join(" | ", recusas));
             }
 
+            private ElementId DividirMantendoHospedeiro()
+            {
+                Pipe principal = Tubo(_principalId);
+                var local = (LocationCurve)principal.Location;
+                XYZ inicio = local.Curve.GetEndPoint(0), fim = local.Curve.GetEndPoint(1);
+                var lados = _vizinhos.Where(v => v.TipoLocal != ConnectorType.End)
+                    .Select(v => (v.PosicaoLocal - _centro).DotProduct(fim - inicio) < 0).Distinct().ToArray();
+                if (lados.Length != 1)
+                    throw new InvalidOperationException("O corte substituiria uma tomada. Há tomadas nas duas metades e o Tê foi desfeito.");
+
+                // Manter o ID do tubo de hospedagem mantém a instância da tomada e todas as suas referências.
+                // A boca externa transferida é religada após posicionar os dois trechos.
+                bool manterInicio = lados[0];
+                XYZ pontaTransferida = manterInicio ? fim : inicio;
+                foreach (var vizinho in _vizinhos.Where(v => v.TipoLocal == ConnectorType.End && Perto(v.PosicaoLocal, pontaTransferida)))
+                {
+                    Connector ponta = Ponta(principal, vizinho.PosicaoLocal);
+                    Connector remoto = PortaDoVizinho(vizinho);
+                    if (remoto == null || !ponta.IsConnectedTo(remoto))
+                        throw new InvalidOperationException("Uma ligação da extremidade da principal mudou antes do corte.");
+                    ponta.DisconnectFrom(remoto);
+                }
+                local.Curve = manterInicio ? Line.CreateBound(inicio, _centro) : Line.CreateBound(_centro, fim);
+                _doc.Regenerate();
+
+                // Copiar o trecho conserva parâmetros de instância e isolamento. O afastamento temporário
+                // evita sobrepor as bocas da cópia às do original antes de definir o eixo definitivo.
+                XYZ afastamento = (Math.Abs(_eixo.Z) < 0.9 ? XYZ.BasisZ : XYZ.BasisX) * Math.Max(1, 2 * principal.Diameter);
+                var ids = ElementTransformUtils.CopyElement(_doc, _principalId, afastamento);
+                Pipe outra = ids.Count == 1 ? Tubo(ids.Single()) : null;
+                if (outra == null || LerVizinhos(outra).Any())
+                    throw new InvalidOperationException("O Revit não produziu uma metade livre da principal.");
+                ((LocationCurve)outra.Location).Curve = manterInicio ? Line.CreateBound(_centro, fim) : Line.CreateBound(inicio, _centro);
+                return outra.Id;
+            }
+
+            private Connector PortaDoVizinho(Vizinho antes)
+            {
+                Element vizinho = _doc.GetElement(new ElementId(antes.Elemento));
+                ConnectorManager cm = (vizinho as MEPCurve)?.ConnectorManager ?? (vizinho as FamilyInstance)?.MEPModel?.ConnectorManager;
+                return cm?.Lookup(antes.Conector);
+            }
+
             private Pipe CriarToco(double dnToco)
             {
                 XYZ normal = (_braco - _braco.DotProduct(_eixo) * _eixo).Normalize();
@@ -186,23 +243,30 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 return toco;
             }
 
-            private void ReporLigacoesDoCorte()
+            private void ReporLigacoesDoCorte(bool manteveHospedeiro)
             {
                 // Ao partir um tubo ligado, uma ponta passa a pertencer ao novo ID. Algumas famílias exigem
                 // religar essa ponta. Só se repõe a mesma ligação, no mesmo lugar e sem tirar o vizinho de outra porta.
                 foreach (Vizinho antes in _vizinhos)
                 {
                     Pipe[] metades = { Tubo(_principalId), Tubo(_outraId) };
-                    if (metades.SelectMany(LerVizinhos).Any(v => antes.Igual(v))) continue;
-                    Element vizinho = _doc.GetElement(new ElementId(antes.Elemento));
-                    ConnectorManager cm = (vizinho as MEPCurve)?.ConnectorManager ?? (vizinho as FamilyInstance)?.MEPModel?.ConnectorManager;
-                    Connector remoto = cm?.Lookup(antes.Conector);
+                    if (metades.SelectMany(LerVizinhos).Any(v => antes.Igual(v, !manteveHospedeiro))) continue;
+                    Connector remoto = PortaDoVizinho(antes);
                     var locais = metades.Where(t => antes.TipoLocal == ConnectorType.End || ContemEstacao(t, antes.PosicaoLocal))
                         .SelectMany(t => t.ConnectorManager.Connectors.Cast<Connector>())
                         .Where(c => c.ConnectorType == antes.TipoLocal && c.Domain == Domain.DomainPiping &&
                             Perto(c.Origin, antes.PosicaoLocal) && !c.IsConnected).ToArray();
                     if (remoto == null || remoto.IsConnected || !Perto(remoto.Origin, antes.PosicaoRemota) || locais.Length != 1)
+                    {
+                        // O corte nativo pode apagar ou desanexar a tomada antes mesmo do commit.
+                        // Uma ligação intacta que mudou de posição continua sendo uma falha geométrica.
+                        if (_sinalizarPerdaDeTomada && !manteveHospedeiro && antes.TipoLocal != ConnectorType.End &&
+                            (remoto == null || !remoto.AllRefs.Cast<Connector>().Any(c =>
+                                c.ConnectorType == antes.TipoLocal && metades.Any(t => c.Owner.Id == t.Id) &&
+                                Ligados(c, remoto))))
+                            throw new TomadaPerdidaNoCorte();
                         throw new InvalidOperationException("O corte não preservou uma ligação existente da principal.");
+                    }
                     locais[0].ConnectTo(remoto);
                     _doc.Regenerate();
                 }
@@ -260,14 +324,22 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 _doc.Regenerate();
             }
 
-            internal void Conferir(Connector ramo)
+            internal void Conferir(Connector ramo, bool estacoesDefinitivas = true)
             {
                 Pipe[] metades = { Tubo(_principalId), Tubo(_outraId) };
                 if (metades.Any(t => t == null || t.GetTypeId() != _tipoId || t.ReferenceLevel?.Id != _nivelId ||
-                    SistemaId(t) != _sistemaId || Pontas(t).Length != 2 || Pontas(t).Any(c =>
+                    Pontas(t).Length != 2 || Pontas(t).Any(c =>
                         c.Shape != ConnectorProfileType.Round || Math.Abs(DnMm(c) - _dnMm) > TracadoRamal.ToleranciaDeDnMm ||
                         DistanciaDoEixo(c.Origin, _inicio, _eixo) > ToleranciaPes)))
-                    throw new InvalidOperationException("A divisão alterou o tipo, DN, nível, sistema ou eixo da principal.");
+                    throw new InvalidOperationException("A divisão alterou o tipo, DN, nível ou eixo da principal.");
+                foreach (var metade in metades)
+                {
+                    int sistema = SistemaId(metade);
+                    // Na união dirigida, o Revit pode atribuir o sistema à metade só no commit.
+                    // A chamada após confirmar a transação exige sempre o tipo original.
+                    if (sistema != _sistemaId && !(_confirmarSistemaAposUniao && _doc.IsModifiable && sistema == -1))
+                        throw new InvalidOperationException($"A metade {metade.Id} recebeu o tipo de sistema {sistema}. Era esperado {_sistemaId}.");
+                }
                 Connector[] portas = Portas(Juncao);
                 if (portas == null || portas.Length != 3 || portas.Any(c => c.Shape != ConnectorProfileType.Round))
                     throw new InvalidOperationException("A peça de roteamento não formou uma junção circular de três bocas.");
@@ -303,7 +375,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 var atuais = metades.SelectMany(LerVizinhos).Where(v => v.Elemento != _juncaoId.IntegerValue).ToList();
                 foreach (Vizinho original in _vizinhos)
                 {
-                    int indice = atuais.FindIndex(v => original.Igual(v));
+                    int indice = atuais.FindIndex(v => original.Igual(v, estacoesDefinitivas));
                     if (indice < 0) throw new InvalidOperationException("Uma ligação existente da principal mudou.");
                     atuais.RemoveAt(indice);
                 }
@@ -376,8 +448,10 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     _direcao = c.CoordinateSystem.BasisZ;
                 }
 
-                internal bool Igual(Vizinho outro) => Elemento == outro.Elemento && Conector == outro.Conector &&
-                    TipoLocal == outro.TipoLocal && Perto(PosicaoLocal, outro.PosicaoLocal) &&
+                // Ao encurtar o hospedeiro, a estação do conector de curva pode acompanhar temporariamente
+                // o comprimento do tubo. A boca física da tomada deve permanecer no lugar o tempo todo.
+                internal bool Igual(Vizinho outro, bool estacoesDefinitivas) => Elemento == outro.Elemento && Conector == outro.Conector &&
+                    TipoLocal == outro.TipoLocal && ((!estacoesDefinitivas && TipoLocal == ConnectorType.Curve) || Perto(PosicaoLocal, outro.PosicaoLocal)) &&
                     Perto(PosicaoRemota, outro.PosicaoRemota) && _direcao.AngleTo(outro._direcao) <= ToleranciaDeAngulo;
             }
         }

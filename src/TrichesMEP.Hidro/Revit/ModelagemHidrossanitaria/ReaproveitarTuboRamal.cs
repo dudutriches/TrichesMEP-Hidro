@@ -44,6 +44,13 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         {
             if (plano == null || alternativa == null || !plano.Alternativas.Contains(alternativa))
                 throw new InvalidOperationException("Escolha uma alternativa válida para reaproveitar a afluente.");
+            return PreservarRedeDoTracado(doc, new ElementId(plano.Tubo.TuboId), plano.Destino.TuboId,
+                liberarDestino => Reaproveitar(doc, plano, alternativa, liberarDestino));
+        }
+
+        private static ResultadoMontagemRamal Reaproveitar(Document doc, ReaproveitamentoRamal plano,
+            AlternativaRamal alternativa, Action liberarDestino)
+        {
             RotaRamal rota = alternativa.Rota;
             bool desvioVertical = alternativa.Id == ReaproveitamentoRamal.IdDesvioVertical;
             XYZ[] pontos;
@@ -63,7 +70,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 !Perto(pontos[0], atual.FixaMm.EmPes()) || !Perto(pontos.Last(), plano.Destino.PontoMm.EmPes()))
                 throw new InvalidOperationException("O tubo afluente ou sua ligação de montante mudou. Escolha o destino novamente.");
 
-            var chegada = new PrincipalDividida(doc, plano.Destino, pontos.Last(), pontos[pontos.Length - 2], rota, false);
+            var chegada = new PrincipalDividida(doc, plano.Destino, pontos.Last(), pontos[pontos.Length - 2], rota, false,
+                confirmarSistemaAposUniao: liberarDestino != null);
             int idFixa = Pontas(original).Single(c => c.Id != atual.PortaLivre).Id;
             var montante = new MontanteDoTubo(doc, atual);
             ElementId tipo = original.GetTypeId(), nivel = original.ReferenceLevel.Id;
@@ -76,6 +84,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 if (grupo.Start() != TransactionStatus.Started) throw new InvalidOperationException(NaoIniciou);
                 try
                 {
+                    liberarDestino?.Invoke();
                     using (var tx = new Transaction(doc, "Reaproveitar a tubulação afluente"))
                     {
                         if (tx.Start() != TransactionStatus.Started) throw new InvalidOperationException(NaoIniciou);
