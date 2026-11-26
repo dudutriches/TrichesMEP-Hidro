@@ -157,7 +157,10 @@ class Icone:
         for a, b in cabecas:
             dx, dy = b[0]-a[0], b[1]-a[1]; l = math.hypot(dx, dy); ux, uy = dx/l, dy/l
             a = (b[0]-ux*larg*1.7, b[1]-uy*larg*1.7); W = larg * 1.25
-            pontas.append(((a[0]+ux*0.3, a[1]+uy*0.3), pts_txt([(a[0]-uy*W, a[1]+ux*W), b, (a[0]+uy*W, a[1]-ux*W)])))
+            tri = [(a[0]-uy*W, a[1]+ux*W), b, (a[0]+uy*W, a[1]-ux*W)]
+            # a cabeca e o contorno branco (0.45 de cada lado) passam da linha central: entram no enquadramento
+            self.todos += [(p[0]+ox, p[1]+oy) for p in tri for ox in (-0.45, 0.45) for oy in (-0.45, 0.45)]
+            pontas.append(((a[0]+ux*0.3, a[1]+uy*0.3), pts_txt(tri)))
         # o corpo vai ate a base de cada cabeca, para nao abrir fresta entre os dois
         corpo = ([pontas[1][0]] if duas else []) + corpo + [pontas[0][0]]
         d = 'M ' + ' L '.join('%.2f,%.2f' % p for p in corpo)
