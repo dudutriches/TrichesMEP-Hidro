@@ -140,5 +140,11 @@ Uma sessão separada do Revit 2023 executou os comandos da etapa 2 em cópias do
 | E21–E24 · cotovelos | Na ponta voltada para −X, as quatro saídas seguiram +Z, −Z, −Y e +Y para cima, baixo, esquerda e direita. Cada cotovelo ligou o tubo existente a um trecho DN 100 de 500 mm. |
 | E25 · extensão de tê | As duas bocas livres receberam um trecho DN 100 de 500 mm cada, nos sentidos +X e +Y. |
 | E50 · extensão de aparelho | Na família de parede com uma boca DN 20 sem tubo ligado, o Hidro criou 500 mm de DN 20 em −X. O recibo de referência mostra a mesma direção e o mesmo comprimento com tubo DN 100. O requisito do Hidro é preservar o diâmetro da boca. |
+| E67 e E70 · duas pontas livres | Em planta e na vista 3D ortográfica, os pontos projetados a 10% e 90% do comprimento escolheram extremidades opostas. A ponta livre oposta ficou na posição original. A projeção usou a orientação da vista e a interseção com o sólido do tubo. O clique manual no prompt do Revit segue pendente. |
+| E68 e E69 · prumada | A saída lateral criou um trecho horizontal de 500 mm. O comando para cima recusou a ponta vertical e preservou os elementos e as ligações originais. |
+| DN e roteamento | Um cotovelo DN 75 manteve o diâmetro e os 500 mm. A ausência de regra de cotovelo para o tipo de tubo resultou em recusa e preservou a geometria e as ligações. |
+| Ponta de tubo e luva | A extensão em ponta livre criou uma ligação direta no tipo ensaiado. Em outro ensaio, a bancada montou uma união real DN 200 e verificou que o Hidro reconheceu as duas interfaces e a medida de 500 mm desde a saída da união. |
+
+Os 14 ensaios nativos passaram. Para E21–E25, as seis origens, os vetores até as pontas livres, os comprimentos e os diâmetros medidos coincidiram com os recibos da referência.
 
 Na compilação Release, passaram 920 testes do Core, 77 do Loader e 77 dos 110 testes do add-in, incluindo o contrato entre os itens da faixa e as classes de comando. As 33 falhas do add-in se reproduziram na R81 com os mesmos nomes e mensagens. Trinta ocorreram ao carregar a API nativa do Revit no processo de testes e três na verificação de pixels da janela de prévia 3D.
