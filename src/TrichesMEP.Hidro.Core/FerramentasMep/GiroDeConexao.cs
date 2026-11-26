@@ -1,0 +1,44 @@
+using System.Collections.Generic;
+using System.Linq;
+using TrichesMEP.Hidro.Core.Geometria;
+
+namespace TrichesMEP.Hidro.Core.FerramentasMep
+{
+    public enum MotivoSemEixo { Nenhum, Travada, Solta }
+
+    /// <summary>Eixo em torno do qual a conexão gira; origem e direção zeradas quando há motivo.</summary>
+    public sealed class EixoDeGiro
+    {
+        public EixoDeGiro(Ponto origemMm, Ponto direcao, MotivoSemEixo motivo)
+        {
+            OrigemMm = origemMm; Direcao = direcao; Motivo = motivo;
+        }
+
+        public Ponto OrigemMm { get; }
+        public Ponto Direcao { get; }
+        public MotivoSemEixo Motivo { get; }
+    }
+
+    public static class GiroDeConexao
+    {
+        /// <summary>Com exatamente uma ponta ligada, o eixo é a origem e a direção dela.</summary>
+        public static EixoDeGiro Eixo(IReadOnlyList<ConectorMep> conectores)
+        {
+            var ligados = conectores.Where(c => c.Ligado).ToList();
+            if (ligados.Count == 0) return new EixoDeGiro(default, default, MotivoSemEixo.Solta);
+            if (ligados.Count > 1) return new EixoDeGiro(default, default, MotivoSemEixo.Travada);
+            return new EixoDeGiro(ligados[0].OrigemMm, Vetor.Unitario(ligados[0].Direcao), MotivoSemEixo.Nenhum);
+        }
+
+        /// <summary>Texto do aviso; nulo quando há eixo.</summary>
+        public static string Texto(MotivoSemEixo m)
+        {
+            switch (m)
+            {
+                case MotivoSemEixo.Travada: return "A conexão tem as duas pontas ligadas e não pode girar. Desligue uma das pontas e tente de novo.";
+                case MotivoSemEixo.Solta: return "A conexão não está ligada a nenhum tubo, então não há eixo para girar.";
+                default: return null;
+            }
+        }
+    }
+}
