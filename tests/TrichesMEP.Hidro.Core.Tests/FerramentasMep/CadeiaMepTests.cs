@@ -62,6 +62,25 @@ namespace TrichesMEP.Hidro.Core.Tests.FerramentasMep
         }
 
         [Fact]
+        public void ElementoJaLigadoAoFixoNaoSeMove()
+        {
+            // A está ligado ao fixo F em x = 1000 e entra como fixo; só B anda, até a ponta livre de A.
+            var f = El(1, 0, 0, 1000, 0);
+            var a = El(2, 1000, 0, 2000, 0);
+            f = new ElementoMep(1, new[] { f.Conectores[0], Ligado(f.Conectores[1]) });
+            a = new ElementoMep(2, new[] { Ligado(a.Conectores[0]), a.Conectores[1] });
+            var p = CadeiaMep.Planejar(new[] { f, a }, new[] { El(3, 3300, 0, 4300, 0) }, 10, false);
+            Assert.Single(p);
+            Assert.Equal(3, p[0].IdElemento);
+            Assert.Equal(2, p[0].IdElementoFixo);
+            Assert.Equal(1, p[0].Par.Fixo.Id);
+            Assert.Equal(0, p[0].Par.Movel.Id);
+            AssertPonto(-1300, 0, 0, p[0].TranslacaoMm);
+        }
+
+        private static ConectorMep Ligado(ConectorMep c) => new ConectorMep(c.Id, c.OrigemMm, c.Direcao, c.DnMm, true, c.Dominio, c.Forma);
+
+        [Fact]
         public void SemParValidoACadeiaPara()
         {
             // O 2 está em L com o fixo: sem alinhar não tem par válido.

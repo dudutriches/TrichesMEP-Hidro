@@ -37,10 +37,14 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
         /// <summary>Liga os elementos um a um ao fixo: a cada passo, o solto de par válido mais perto de um conector livre da cadeia.
         /// Sem alinhar, o par exige sentidos opostos. Para quando nenhum solto tem par válido.</summary>
         public static IReadOnlyList<PassoDaCadeia> Planejar(ElementoMep fixo, IReadOnlyList<ElementoMep> outros,
+            double toleranciaGraus, bool alinhar) => Planejar(new[] { fixo }, outros, toleranciaGraus, alinhar);
+
+        /// <summary>Como o de um fixo só, com vários elementos que não se movem: o fixo e os que já estão ligados a ele.</summary>
+        public static IReadOnlyList<PassoDaCadeia> Planejar(IReadOnlyList<ElementoMep> fixos, IReadOnlyList<ElementoMep> outros,
             double toleranciaGraus, bool alinhar)
         {
-            var cadeia = fixo.Conectores.ToList();
-            var donos = fixo.Conectores.Select(_ => fixo.Id).ToList(); // donos[i] é o elemento de cadeia[i]
+            var cadeia = fixos.SelectMany(f => f.Conectores).ToList();
+            var donos = fixos.SelectMany(f => f.Conectores.Select(_ => f.Id)).ToList(); // donos[i] é o elemento de cadeia[i]
             var soltos = outros.ToList();
             var passos = new List<PassoDaCadeia>();
             while (soltos.Count > 0)

@@ -57,8 +57,13 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             Element fixo = d.GetElement(ui.Selection.PickObject(ObjectType.Element, new FiltroEntre(ids),
                 "Escolha, entre os selecionados, o elemento fixo"));
 
-            var outros = selecionados.Where(e => e.Id != fixo.Id).Select(e => new ElementoMep(e.Id.IntegerValue, ConectoresRevit.Ler(e))).ToList();
-            var passos = CadeiaMep.Planejar(new ElementoMep(fixo.Id.IntegerValue, ConectoresRevit.Ler(fixo)), outros,
+            // Os já ligados ao fixo, direta ou indiretamente pela seleção, não se movem: entram na cadeia como fixos.
+            var parados = new List<Element> { fixo };
+            for (int i = 0; i < parados.Count; i++)
+                parados.AddRange(selecionados.Where(e => !parados.Any(p => p.Id == e.Id) && Ligacoes(parados[i], e).Any()).ToList());
+            var outros = selecionados.Where(e => !parados.Any(p => p.Id == e.Id))
+                .Select(e => new ElementoMep(e.Id.IntegerValue, ConectoresRevit.Ler(e))).ToList();
+            var passos = CadeiaMep.Planejar(parados.Select(e => new ElementoMep(e.Id.IntegerValue, ConectoresRevit.Ler(e))).ToList(), outros,
                 ToleranciaMep.Graus(d), alinhar);
             if (passos.Count == 0) throw new InvalidOperationException("Nenhum elemento tem par de conectores livre para ligar à cadeia.");
             Log.Info(nome + ": " + passos.Count + " de " + outros.Count + " elementos ligados; ordem " +
@@ -68,10 +73,17 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             {
                 foreach (var passo in passos)
                 {
-                    var id = new ElementId(passo.IdElemento);
-                    if (passo.Rotacao != null) Girar(d, new[] { id }, passo.Rotacao);
-                    OperacoesMep.Mover(d, new[] { id }, passo.TranslacaoMm);
-                    Ligar(d, d.GetElement(new ElementId(passo.IdElementoFixo)), passo.Par.Fixo.Id, d.GetElement(id), passo.Par.Movel.Id);
+                    // Mover arrasta o que já está ligado ao elemento: giro e translação saem das posições atuais, não das planejadas.
+                    d.Regenerate();
+                    Element movel = d.GetElement(new ElementId(passo.IdElemento)), donoFixo = d.GetElement(new ElementId(passo.IdElementoFixo));
+                    ConectorMep cf = ConectoresRevit.Ler(donoFixo).First(c => c.Id == passo.Par.Fixo.Id);
+                    ConectorMep cm = ConectoresRevit.Ler(movel).First(c => c.Id == passo.Par.Movel.Id);
+                    var par = new ParDeConectores(cf, cm, Vetor.Norma(Vetor.Subtrair(cm.OrigemMm, cf.OrigemMm)),
+                        Vetor.Produto(Vetor.Unitario(cf.Direcao), Vetor.Unitario(cm.Direcao)));
+                    // O giro é em torno da origem do conector do móvel, que por isso não muda antes da translação.
+                    if (passo.Rotacao != null) Girar(d, new[] { movel.Id }, MovimentoMep.ParaOpor(par));
+                    OperacoesMep.Mover(d, new[] { movel.Id }, MovimentoMep.Translacao(par));
+                    Ligar(d, donoFixo, passo.Par.Fixo.Id, movel, passo.Par.Movel.Id);
                 }
             });
         }
