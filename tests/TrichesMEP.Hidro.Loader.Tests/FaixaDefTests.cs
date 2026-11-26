@@ -311,8 +311,8 @@ namespace TrichesMEP.Hidro.Loader.Tests
                 .SelectMany(b => b.Texto.Split('\n'))
                 .Max(linha => new FormattedText(linha, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
                     fonte, 12, Brushes.Black, 1.0).WidthIncludingTrailingWhitespace);
-            // Ao menos 16 DIP por lado; os três comandos mantêm a mesma área ampliada de clique.
-            Assert.InRange(largura - maior, 32, 48);
+            // Ao menos 8 DIP por lado (88 DIP desde 25/11/2026, a pedido: a faixa estava larga demais); todos os botões grandes com a mesma área.
+            Assert.InRange(largura - maior, 16, 48);
         }
 
         [Fact]
