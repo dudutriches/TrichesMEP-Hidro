@@ -60,9 +60,14 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
                 if (melhor == null || distancia < melhor.DistanciaMm) melhor = new ParDeConectores(f, m, distancia, alinhamento);
             }
             if (melhor != null) return new ResultadoDoPar(melhor, MotivoSemPar.Nenhum, recusas);
-            // Sem nenhum par avaliado, falta conector livre; empate fica com o primeiro motivo do enum.
-            var maisFrequente = recusas.OrderByDescending(r => r.Value).ThenBy(r => r.Key).First();
-            return new ResultadoDoPar(null, maisFrequente.Value > 0 ? maisFrequente.Key : MotivoSemPar.SemConectorLivre, recusas);
+            // Falta conector livre só quando nenhum par livre × livre existe; senão o motivo vem desses pares
+            // (empate fica com o primeiro motivo do enum).
+            bool haParLivre = (fixos ?? Array.Empty<ConectorMep>()).Any(f => !f.Ligado)
+                && (moveis ?? Array.Empty<ConectorMep>()).Any(m => !m.Ligado);
+            if (!haParLivre) return new ResultadoDoPar(null, MotivoSemPar.SemConectorLivre, recusas);
+            var maisFrequente = recusas.Where(r => r.Key != MotivoSemPar.SemConectorLivre)
+                .OrderByDescending(r => r.Value).ThenBy(r => r.Key).First();
+            return new ResultadoDoPar(null, maisFrequente.Key, recusas);
         }
     }
 }

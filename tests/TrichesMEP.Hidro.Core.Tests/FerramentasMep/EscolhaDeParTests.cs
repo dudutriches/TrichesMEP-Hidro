@@ -12,12 +12,12 @@ namespace TrichesMEP.Hidro.Core.Tests.FerramentasMep
 
         // Os dois conectores de ponta de um tubo horizontal em z = 0, direção para fora, DN 100.
         private static IReadOnlyList<ConectorMep> Tubo(double x0, double y0, double x1, double y1, bool ligadoNoFim = false,
-            string dominio = "Piping")
+            string dominio = "Piping", bool ligadoNoInicio = false)
         {
             double dx = x1 - x0, dy = y1 - y0, n = Math.Sqrt(dx * dx + dy * dy);
             return new[]
             {
-                new ConectorMep(++_proximoId, new Ponto(x0, y0, 0), new Ponto(-dx / n, -dy / n, 0), 100, false, dominio, "Round"),
+                new ConectorMep(++_proximoId, new Ponto(x0, y0, 0), new Ponto(-dx / n, -dy / n, 0), 100, ligadoNoInicio, dominio, "Round"),
                 new ConectorMep(++_proximoId, new Ponto(x1, y1, 0), new Ponto(dx / n, dy / n, 0), 100, ligadoNoFim, dominio, "Round"),
             };
         }
@@ -39,6 +39,26 @@ namespace TrichesMEP.Hidro.Core.Tests.FerramentasMep
             var r = EscolhaDePar.Escolher(Tubo(0, 0, 1500, 0), Tubo(2000, 500, 2000, 2000), 10, true);
             Assert.Null(r.Par);
             Assert.Equal(MotivoSemPar.MauAlinhamento, r.Motivo);
+        }
+
+        [Fact]
+        public void PontasDistantesLigadasNaoEscondemOMauAlinhamento()
+        {
+            var r = EscolhaDePar.Escolher(Tubo(0, 0, 1500, 0, ligadoNoInicio: true),
+                Tubo(2000, 500, 2000, 2000, ligadoNoFim: true), 10, true);
+            Assert.Null(r.Par);
+            Assert.Equal(MotivoSemPar.MauAlinhamento, r.Motivo);
+
+            var soUmLado = EscolhaDePar.Escolher(Tubo(0, 0, 1500, 0, ligadoNoInicio: true), Tubo(2000, 500, 2000, 2000), 10, true);
+            Assert.Equal(MotivoSemPar.MauAlinhamento, soUmLado.Motivo);
+        }
+
+        [Fact]
+        public void TodosLigadosDaoSemConectorLivre()
+        {
+            var r = EscolhaDePar.Escolher(Tubo(0, 0, 1500, 0, ligadoNoFim: true, ligadoNoInicio: true), Tubo(2000, 0, 3500, 0), 10, true);
+            Assert.Null(r.Par);
+            Assert.Equal(MotivoSemPar.SemConectorLivre, r.Motivo);
         }
 
         [Fact]
