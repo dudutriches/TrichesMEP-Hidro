@@ -392,6 +392,18 @@ public static class TaskCommand
                 // Papeis apagados depois das ligacoes: deixam conectores livres na conexao (ex.: te com um tubo so).
                 if (caso.ContainsKey("apagar"))
                     foreach (object papel in QaCommon.Array(caso["apagar"])) doc.Delete(tubos[QaCommon.Text(papel)].Id);
+                // Paredes do tipo padrao, no nivel do tubo de referencia: elementos sem conector para a pre-selecao mista.
+                if (caso.ContainsKey("paredes"))
+                    foreach (object item in QaCommon.Array(caso["paredes"]))
+                    {
+                        var w = QaCommon.Object(item);
+                        XYZ a = o + Mm3(w["deMm"]), b = o + Mm3(w["paraMm"]);
+                        Wall parede = Wall.Create(doc, Line.CreateBound(new XYZ(a.X, a.Y, 0), new XYZ(b.X, b.Y, 0)), nivel, false);
+                        Marcar(parede, id, QaCommon.Text(w["papel"]));
+                    }
+                // Tubos fixados (Pinned): a ferramenta deve recusar move-los.
+                if (caso.ContainsKey("fixar"))
+                    foreach (object papel in QaCommon.Array(caso["fixar"])) tubos[QaCommon.Text(papel)].Pinned = true;
             }
             t.Commit();
         }

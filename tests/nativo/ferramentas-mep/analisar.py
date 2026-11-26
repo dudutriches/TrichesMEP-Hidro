@@ -1,6 +1,9 @@
 """Resumo das execucoes da bancada das ferramentas MEP.
-Uso: python -I analisar.py <pasta dos recibos> <saida.md>
-Para cada execucao (meta.json, antes.json, depois.json, log.txt): criados, apagados, alterados e o log condensado."""
+Uso: python -I analisar.py <pasta dos recibos> <saida.md> [--comparar]
+Para cada execucao (meta.json, antes.json, depois.json, log.txt): criados, apagados, alterados e o log condensado.
+Recibos do Hidro ficam em pastas <execucao>-proprio-<data>. Com --comparar, cada execucao com recibo dos dois alvos
+ganha a comparacao: deslocamentos dos elementos do caso (tolerancia de 1 mm), pecas criadas por categoria e tipo
+de peca, e ligacoes entre os papeis."""
 import glob
 import json
 import os
@@ -79,23 +82,110 @@ def linhas_log(texto):
     return linhas, ruido
 
 
-def bloco(d):
+def situacao(meta, log):
+    m = re.search(r'CONCLU\S+: \S+ - (\w+)', log) or re.search(r'\bfim .+? (Succeeded|Cancelled|Failed)\b', log)
+    return m.group(1) if m else ('cancelado pela bancada' if meta.get('canceladoPelaBancada') else 'sem fim no log')
+
+
+def alvo_da_pasta(d):
+    return 'proprio' if '-proprio-' in os.path.basename(d) else 'referencia'
+
+
+def recibo(d):
     meta = carregar(os.path.join(d, 'meta.json'))
     antes = carregar(os.path.join(d, 'antes.json'))['retrato']
     depois = carregar(os.path.join(d, 'depois.json'))['retrato']
     with open(os.path.join(d, 'log.txt'), encoding='utf-8') as f:
         log = f.read()
+    return meta, antes, depois, log
+
+
+def pontos(e):
+    """Pontos que descrevem a posicao: extremos ou ponto de insercao, e a origem de cada conector."""
+    p = {}
+    for k in ('deMm', 'paraMm', 'pontoMm'):
+        if e.get(k):
+            p[k] = e[k]
+    for c in e.get('conectores', []):
+        p['conector %s' % c['id']] = c['xyzMm']
+    return p
+
+
+def por_papel(retrato):
+    return {e['papel']: e for e in retrato['elementos'] if e.get('papel')}
+
+
+def ancora(papeis):
+    """Primeiro ponto do primeiro papel: tira a posicao do caso na grade, que muda entre sessoes."""
+    return next(iter(pontos(papeis[sorted(papeis)[0]]).values()))
+
+
+def peca(e):
+    return '%s%s' % (e.get('categoria') or e.get('classe'), (' ' + e['parte']) if e.get('parte') else '')
+
+
+def topologia(retrato):
+    ids = {e['id']: e for e in retrato['elementos']}
+    rot = {i: e.get('papel') or 'novo ' + peca(e) for i, e in ids.items()}
+    return {tuple(sorted((rot[e['id']], rot[r['dono']])))
+            for e in retrato['elementos'] for c in e.get('conectores', []) for r in c.get('refs', []) if r['dono'] in ids}
+
+
+def comparar(dref, dpro, tol=1.0):
+    """Linha da tabela e achados: o proprio deve repetir o de referencia no mesmo caso."""
+    R, P = recibo(dref), recibo(dpro)
+    achados = []
+    ra, pa, rd, pd = por_papel(R[1]), por_papel(P[1]), por_papel(R[2]), por_papel(P[2])
+    aref, apro = ancora(ra), ancora(pa)
+    comuns = sorted(set(ra) & set(pa))
+    # Estado inicial relativo: so com o mesmo ponto de partida os deslocamentos se comparam.
+    if any(max(abs(delta(aref, pontos(ra[x])[k])[i] - delta(apro, pontos(pa[x])[k])[i]) for i in range(3)) > tol
+           for x in comuns for k in set(pontos(ra[x])) & set(pontos(pa[x]))):
+        achados.append('estado inicial diferente entre as duas sessoes')
+    desloc_ok = True
+    for x in comuns:
+        if (x in rd) != (x in pd):
+            desloc_ok = False
+            achados.append('%s apagado so no %s' % (x, 'proprio' if x in rd else 'de referencia'))
+            continue
+        if x not in rd:
+            continue
+        a1, d1, a2, d2 = pontos(ra[x]), pontos(rd[x]), pontos(pa[x]), pontos(pd[x])
+        for k in sorted(set(a1) & set(d1) & set(a2) & set(d2)):
+            m1, m2 = delta(a1[k], d1[k]), delta(a2[k], d2[k])
+            if max(abs(m1[i] - m2[i]) for i in range(3)) > tol:
+                desloc_ok = False
+                achados.append('%s %s: referencia moveu %s, proprio moveu %s' % (x, k, fmt(m1), fmt(m2)))
+    cr = sorted(peca(e) for e in R[2]['elementos'] if e['id'] > R[0]['maiorIdAntes'])
+    cp = sorted(peca(e) for e in P[2]['elementos'] if e['id'] > P[0]['maiorIdAntes'])
+    if cr != cp:
+        achados.append('pecas criadas: referencia %s, proprio %s' % (cr or 'nenhuma', cp or 'nenhuma'))
+    tr, tp = topologia(R[2]), topologia(P[2])
+    if tr != tp:
+        achados.append('ligacoes so na referencia %s; so no proprio %s' % (sorted(tr - tp) or 'nenhuma', sorted(tp - tr) or 'nenhuma'))
+    jr = len([j for j in R[0].get('janelas') or [] if j])
+    jp = len([j for j in P[0].get('janelas') or [] if j])
+    igual = desloc_ok and cr == cp and tr == tp
+    ok = lambda b: 'ok' if b else 'DIFERE'
+    linha = '| %s | %s | %s | %s (%d jan.) | %s (%d jan.) | %s | %s | %s | **%s** |' % (
+        P[0]['execucao'], P[0]['comando'], P[0]['caso'], situacao(R[0], R[3]), jr, situacao(P[0], P[3]), jp,
+        ok(desloc_ok), ok(cr == cp), ok(tr == tp), 'igual' if igual else 'diferente')
+    return linha, achados
+
+
+def bloco(d):
+    meta, antes, depois, log = recibo(d)
     A = {e['id']: e for e in antes['elementos']}
     D = {e['id']: e for e in depois['elementos']}
     criados = [D[i] for i in sorted(D) if i > meta['maiorIdAntes']]
     apagados = depois.get('ausentes', [])
     alterados = [(A[i], alteracoes(A[i], D[i])) for i in sorted(A) if i in D]
     alterados = [(e, x) for e, x in alterados if x]
-    m = re.search(r'CONCLU\S+: \S+ - (\w+)', log)
-    status = m.group(1) if m else ('cancelado pela bancada' if meta.get('canceladoPelaBancada') else 'sem fim no log')
-    linha = '| %s | %s | %s | %s | %d | %d | %d |' % (meta['execucao'], meta['comando'], meta['caso'], status,
-                                                      len(criados), len(apagados), len(alterados))
-    b = ['## %s · %s · %s' % (meta['execucao'], meta['comando'], meta['caso']), '',
+    status = situacao(meta, log)
+    alvo = meta.get('alvo') or 'referencia'
+    linha = '| %s | %s | %s | %s | %s | %d | %d | %d |' % (meta['execucao'], alvo, meta['comando'], meta['caso'], status,
+                                                           len(criados), len(apagados), len(alterados))
+    b = ['## %s · %s · %s · %s' % (meta['execucao'], alvo, meta['comando'], meta['caso']), '',
          'Caso: %s. Classe: `%s`. Resultado no log: **%s**.' % (meta.get('descricao'), meta.get('classe'), status)]
     # O PowerShell grava lista vazia como [null].
     pre = [x for x in meta.get('preSelecao') or [] if x]
@@ -125,12 +215,19 @@ def bloco(d):
 
 
 def main():
-    pasta, saida = sys.argv[1], sys.argv[2]
+    pasta, saida = [a for a in sys.argv[1:] if not a.startswith('--')][:2]
     tabela, blocos = [], []
-    # Uma execucao repetida conta pelo recibo mais recente (o nome da pasta termina na data e hora).
+    # Uma execucao repetida conta pelo recibo mais recente de cada alvo (o nome da pasta termina na data e hora).
     ultimos = {}
     for d in sorted(glob.glob(os.path.join(pasta, 'E*-*'))):
-        ultimos[os.path.basename(d).split('-')[0]] = d
+        ultimos[(os.path.basename(d).split('-')[0], alvo_da_pasta(d))] = d
+    comparacao = []
+    for ex in sorted({k[0] for k in ultimos}) if '--comparar' in sys.argv else []:
+        if (ex, 'referencia') in ultimos and (ex, 'proprio') in ultimos:
+            try:
+                comparacao.append((ex,) + comparar(ultimos[(ex, 'referencia')], ultimos[(ex, 'proprio')]))
+            except (OSError, ValueError, KeyError, StopIteration) as e:
+                comparacao.append((ex, '| %s | | | | | | | | recibo incompleto: %s |' % (ex, e), []))
     for d in [ultimos[k] for k in sorted(ultimos)]:
         try:
             linha, texto = bloco(d)
@@ -139,10 +236,15 @@ def main():
         except (OSError, ValueError, KeyError) as e:
             blocos.append('## %s\n\nRecibo incompleto: %s\n' % (os.path.basename(d), e))
     with open(saida, 'w', encoding='utf-8') as f:
-        f.write('# Bancada das ferramentas MEP: execuções\n\n'
-                '| Execução | Comando | Caso | Resultado | Criados | Apagados | Alterados |\n|---|---|---|---|---|---|---|\n')
+        f.write('# Bancada das ferramentas MEP: execuções\n\n')
+        if comparacao:
+            f.write('## Comparação: Hidro × referência\n\n'
+                    '| Execução | Comando | Caso | Referência | Hidro | Deslocamentos | Peças criadas | Ligações | Veredito |\n'
+                    '|---|---|---|---|---|---|---|---|---|\n' + '\n'.join(c[1] for c in comparacao) + '\n\n')
+            f.write(''.join('- %s: %s\n' % (ex, '; '.join(a)) for ex, _, a in comparacao if a) + '\n')
+        f.write('| Execução | Alvo | Comando | Caso | Resultado | Criados | Apagados | Alterados |\n|---|---|---|---|---|---|---|---|\n')
         f.write('\n'.join(tabela) + '\n\n' + '\n'.join(blocos))
-    print('ok %d execucoes -> %s' % (len(tabela), saida))
+    print('ok %d recibos, %d comparacoes -> %s' % (len(tabela), len(comparacao), saida))
 
 
 if __name__ == '__main__':

@@ -4,6 +4,7 @@ param(
     [string]$Revisao = '',              # DLL da bancada (R1, R2...); vazio = a ultima compilada
     [string[]]$Execucoes = @(),         # ids de casos.json (E01,E02...); vazio = todas
     [int]$Processo = 0,                 # PID do Revit; sem ele, o unico Revit aberto
+    [ValidateSet('referencia', 'proprio')][string]$Alvo = 'referencia',   # plugin observado: o de referencia ou o Hidro
     [switch]$PermitirOutrosSalvos       # aceita outros documentos abertos, desde que salvos
 )
 # Bancada automatica das ferramentas MEP do plugin de referencia, numa copia QA propria (veja LEIA-ME.md).
@@ -22,6 +23,22 @@ $Qa = Join-Path $Pasta $(if ($Modelo) { "Bancada-Ferramentas-MEP-$Modelo-QA.rvt"
 $arquivoCfg = Join-Path $LocalDir 'ferramentas-mep.json'
 if (-not (Test-Path -LiteralPath $arquivoCfg)) { throw "Falta $arquivoCfg. Copie ferramentas-mep.exemplo.json para la e ajuste." }
 $Cfg = Get-Content -LiteralPath $arquivoCfg -Raw -Encoding UTF8 | ConvertFrom-Json
+# Perfil do plugin observado. O de referencia vem da configuracao local; o proprio e o Hidro, com nomes nossos.
+# No proprio, cada comando e "classe da proxy|titulo do log" e o titulo ja e regex (o grau vira ".": arquivo ASCII).
+$Perfil = $Cfg.referencia
+if ($Alvo -eq 'proprio') {
+    $Perfil = [pscustomobject]@{
+        aba = 'TrichesMEP Hidro'; logs = '%APPDATA%\TrichesMEP.Hidro\logs'; logArquivo = '{data}.log'; janelas = '^(TrichesMEP Hidro|Girar conex)'
+        prompts = [pscustomobject]@{ inicio = 'inicio {cmd}\r?\n'; fim = 'fim {cmd} (Succeeded|Cancelled|Failed)'
+            fixo = 'pedido: Escolha(, entre os selecionados,)? o elemento fixo'; movel = 'pedido: Escolha o elemento que vai se mover'
+            pedido = 'pedido: '; dialogo = 'pedido: janela Girar' }
+        comandos = [pscustomobject]@{ conectar = 'Cmd_ConectarElementos|Conectar'; conectarCadeia = 'Cmd_ConectarCadeia|Conectar em cadeia'
+            conectarAlinhar = 'Cmd_ConectarAlinhar|Conectar e alinhar'; conectarAlinharCadeia = 'Cmd_ConectarAlinharCadeia|Conectar e alinhar em cadeia'
+            desconectar = 'Cmd_Desconectar|Desconectar'; desconectarTudo = 'Cmd_DesconectarTudo|Desconectar tudo'; alinhar3d = 'Cmd_Alinhar3D|Alinhar 3D'
+            girar = 'Cmd_GirarLivre|Girar livre'; girar45 = 'Cmd_Girar45|Girar 45.'; girar90 = 'Cmd_Girar90|Girar 90.'; girar180 = 'Cmd_Girar180|Girar 180.' }
+    }
+}
+$ArqComandos = $(if ($Alvo -eq 'proprio') { 'comandos-proprio.json' } else { 'comandos.json' })
 $Mod = $Cfg
 if ($Modelo) { $Mod = $Cfg.modelos.$Modelo; if (-not $Mod) { throw "Configuracao sem modelos.$Modelo." } }
 $VistaId = [int]$Mod.vistaId
@@ -119,11 +136,11 @@ function Conferir-Documentos($estado) {
     if ($sujos.Count) { throw ('Ha documento com alteracoes nao salvas: ' + (($sujos | ForEach-Object { $_.titulo }) -join ', ')) }
 }
 
-# ---------- log do plugin de referencia
+# ---------- log do plugin observado
 
 function Arquivo-Log {
-    $dir = [Environment]::ExpandEnvironmentVariables([string]$Cfg.referencia.logs)
-    return Join-Path $dir (([string]$Cfg.referencia.logArquivo) -replace '\{data\}', (Get-Date -Format 'yyyy-MM-dd'))
+    $dir = [Environment]::ExpandEnvironmentVariables([string]$Perfil.logs)
+    return Join-Path $dir (([string]$Perfil.logArquivo) -replace '\{data\}', (Get-Date -Format 'yyyy-MM-dd'))
 }
 function Tamanho($arq) { if (Test-Path -LiteralPath $arq) { return (Get-Item -LiteralPath $arq).Length } return 0 }
 function Ler-Desde($arq, [long]$inicio) {
@@ -137,9 +154,10 @@ function Ler-Desde($arq, [long]$inicio) {
     finally { $fs.Dispose() }
 }
 function Padrao([string]$chave, [string]$curto) {
-    $p = [string]$Cfg.referencia.prompts.$chave
+    $p = [string]$Perfil.prompts.$chave
     if (-not $p) { throw "Configuracao sem prompts.$chave." }
-    return ($p -replace '\{cmd\}', [regex]::Escape($curto))
+    $c = $(if ($Alvo -eq 'proprio') { $curto } else { [regex]::Escape($curto) })
+    return $p.Replace('{cmd}', $c)
 }
 # Janelas extras do Revit (dialogos do plugin ou do Revit): registra cada uma; dialogo padrao do Windows leva Enter.
 function Tratar-Janelas($lista) {
@@ -156,7 +174,7 @@ function Fechar-Janelas($lista) {
     $principal = (Get-Process -Id $RevitPid).MainWindowHandle.ToInt64()
     foreach ($j in [JanelasQa]::Extras($RevitPid, $principal)) {
         if ($j[2] -match [string]$Cfg.ignorarJanelas) { continue }
-        if ($j[2] -match [string]$Cfg.referencia.janelas -or $j[1] -eq '#32770') {
+        if ($j[2] -match [string]$Perfil.janelas -or $j[1] -eq '#32770') {
             [void][JanelasQa]::Fechar([long]$j[0])
             $x = $lista | Where-Object { $_.handle -eq $j[0] }
             if ($x) { $x.acao = 'fechada' }
@@ -227,7 +245,7 @@ function Rodar($ex, $mapa, $layout) {
     if (-not $est.qaAtiva) { throw 'A copia QA da bancada nao esta ativa (rode -Acao preparar).' }
     Conferir-Documentos $est
     $v = $VistaId
-    $dir = Join-Path $Recibos ($ex.id + '-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+    $dir = Join-Path $Recibos ($ex.id + $(if ($Alvo -eq 'proprio') { '-proprio' }) + '-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
     New-Item -ItemType Directory -Force $dir | Out-Null
     $utf8 = New-Object Text.UTF8Encoding $false
     $antesTxt = PonteTexto @{ modo = 'retrato'; vistaId = $v; caso = $ex.caso } 120
@@ -279,7 +297,7 @@ function Rodar($ex, $mapa, $layout) {
     $depoisTxt = PonteTexto @{ modo = 'retrato'; vistaId = $v; caso = $ex.caso; desdeId = [int]$l.maiorId; idsAntes = $idsAntes } 120
     [IO.File]::WriteAllText((Join-Path $dir 'depois.json'), $depoisTxt, $utf8)
     [IO.File]::WriteAllText((Join-Path $dir 'log.txt'), (Ler-Desde $arq $ini), $utf8)
-    $meta = [ordered]@{ execucao = $ex.id; comando = $ex.comando; classe = $cmd.curto; texto = $cmd.texto; caso = $ex.caso
+    $meta = [ordered]@{ execucao = $ex.id; alvo = $Alvo; comando = $ex.comando; classe = $cmd.curto; texto = $cmd.texto; caso = $ex.caso
         descricao = ($Def.casos | Where-Object { $_.id -eq $ex.caso }).descricao; inicio = $t0.ToString('o'); fim = (Get-Date).ToString('o')
         iniciou = $iniciou; terminou = $terminou; canceladoPelaBancada = $cancelado; passos = $feitos; janelas = @($janelas)
         preSelecao = @($ex.preSelecao); selecaoNoLancamento = @($l.selecao); maiorIdAntes = [int]$l.maiorId; pixels = @($vista.pixels) }
@@ -311,19 +329,21 @@ elseif ($Acao -eq 'preparar') {
     'aberta: qaAtiva={0} vista={1} maiorId={2}' -f $r.qaAtiva, $r.vista.nome, $r.maiorId
 }
 elseif ($Acao -eq 'referencia') {
-    $texto = PonteTexto @{ modo = 'referencia'; aba = [string]$Cfg.referencia.aba }
+    $texto = PonteTexto @{ modo = 'referencia'; aba = [string]$Perfil.aba }
     $ref = ($texto | ConvertFrom-Json).referencia
-    [IO.File]::WriteAllText((Join-Path $Saida 'referencia.json'), $texto, (New-Object Text.UTF8Encoding $false))
+    [IO.File]::WriteAllText((Join-Path $Saida $(if ($Alvo -eq 'proprio') { 'referencia-proprio.json' } else { 'referencia.json' })), $texto, (New-Object Text.UTF8Encoding $false))
     if ($ref.erroApi) { "aviso (API): $($ref.erroApi)" }
     $mapa = [ordered]@{}
-    foreach ($k in $Cfg.referencia.comandos.PSObject.Properties) {
-        $curto = [string]$k.Value
-        $item = @($ref.itens | Where-Object { $_.classe -and ($_.classe -eq $curto -or $_.classe.EndsWith('.' + $curto)) }) | Select-Object -First 1
+    foreach ($k in $Perfil.comandos.PSObject.Properties) {
+        # Referencia: o valor e a classe e tambem o nome no log. Proprio: "classe|titulo".
+        $partes = ([string]$k.Value).Split('|')
+        $classe = $partes[0]; $curto = $partes[-1]
+        $item = @($ref.itens | Where-Object { $_.classe -and ($_.classe -eq $classe -or $_.classe.EndsWith('.' + $classe)) }) | Select-Object -First 1
         $id = $null
         if ($item) { $id = @($ref.ids | Where-Object { $_.postavel -and $_.id -like ('*%' + $item.nome) }) | Select-Object -First 1 }
         $mapa[$k.Name] = [ordered]@{ curto = $curto; nome = $(if ($item) { $item.nome }); texto = $(if ($item) { $item.texto }); id = $(if ($id) { $id.id }) }
     }
-    [IO.File]::WriteAllText((Join-Path $Saida 'comandos.json'), ($mapa | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding $false))
+    [IO.File]::WriteAllText((Join-Path $Saida $ArqComandos), ($mapa | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding $false))
     $mapa.GetEnumerator() | ForEach-Object { '{0,-24} {1}' -f $_.Key, $(if ($_.Value.id) { $_.Value.id } else { '(nao achado)' }) }
     'itens na faixa: {0}; ids postaveis: {1}' -f @($ref.itens).Count, @($ref.ids | Where-Object { $_.postavel }).Count
 }
@@ -343,9 +363,11 @@ elseif ($Acao -eq 'montar') {
     $lay.avisos | Select-Object -First 10
 }
 elseif ($Acao -eq 'rodar') {
-    $mapa = Get-Content -LiteralPath (Join-Path $Saida 'comandos.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    $mapa = Get-Content -LiteralPath (Join-Path $Saida $ArqComandos) -Raw -Encoding UTF8 | ConvertFrom-Json
     $layout = Get-Content -LiteralPath $ArqLayout -Raw -Encoding UTF8 | ConvertFrom-Json
-    $lista = @($Def.execucoes | Where-Object { [string]$_.modelo -eq $Modelo -and (-not $Execucoes.Count -or $Execucoes -contains $_.id) })
+    # Sem lista: as execucoes do alvo (as marcadas "alvo": "proprio" so rodam no Hidro) cujo comando o alvo tem.
+    $lista = @($Def.execucoes | Where-Object { [string]$_.modelo -eq $Modelo -and
+        $(if ($Execucoes.Count) { $Execucoes -contains $_.id } else { ([string]$_.alvo -eq '' -or [string]$_.alvo -eq $Alvo) -and $mapa.($_.comando) }) })
     foreach ($ex in $lista) {
         try { Rodar $ex $mapa $layout }
         catch { "{0} FALHOU: {1}" -f $ex.id, $_.Exception.Message; if ($_.Exception.Message -match 'Ponte sem resultado|Entrada abortada|nao esta ativa|Feche os outros|nao salvas|nao iniciou') { 'Bancada interrompida.'; break } }

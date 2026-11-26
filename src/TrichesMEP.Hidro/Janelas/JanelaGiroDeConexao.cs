@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using TrichesMEP.Hidro.Core.FerramentasMep;
+using TrichesMEP.Hidro.Core.Infra;
 
 namespace TrichesMEP.Hidro.Janelas
 {
@@ -58,6 +59,7 @@ namespace TrichesMEP.Hidro.Janelas
             girar.Click += (_, __) => janela.DialogResult = true;
 
             graus = 0;
+            Log.Info("pedido: janela Girar conexão"); // a bancada de testes espera esta linha para teclar
             if (janela.ShowDialog() != true || !GiroDeConexao.TentarLerGraus(campo.Text, out double valor)) return false;
             graus = antiHorario.IsChecked == true ? valor : -valor;
             return true;
