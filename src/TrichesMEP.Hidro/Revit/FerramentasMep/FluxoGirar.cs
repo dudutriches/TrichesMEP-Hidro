@@ -29,14 +29,17 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             OperacoesMep.EmTransacao(d, nome, () => OperacoesMep.Girar(d, conexao.Id, eixo.OrigemMm, eixo.Direcao, graus * Math.PI / 180));
         }
 
-        /// <summary>Conexões e acessórios: elementos com conector de tubulação que não são tubos.</summary>
+        /// <summary>Conexões e acessórios de tubulação com conector de tubulação; aparelhos e equipamentos ficam de fora.</summary>
         private sealed class FiltroConexao : ISelectionFilter
         {
             private readonly FiltroMep _mep;
 
             internal FiltroConexao(Document d) { _mep = new FiltroMep(d); }
 
-            public bool AllowElement(Element elemento) => !(elemento is MEPCurve) && _mep.AllowElement(elemento);
+            public bool AllowElement(Element elemento) =>
+                elemento.Category?.Id.IntegerValue is int c
+                && (c == (int)BuiltInCategory.OST_PipeFitting || c == (int)BuiltInCategory.OST_PipeAccessory)
+                && _mep.AllowElement(elemento);
 
             public bool AllowReference(Reference referencia, XYZ ponto) => false;
         }
