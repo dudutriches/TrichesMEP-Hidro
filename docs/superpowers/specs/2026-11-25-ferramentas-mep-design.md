@@ -168,6 +168,7 @@ Uma branch, um PR por etapa:
 - Aparelho como fixo no Conectar (inconclusivo): aceito, com as mesmas regras de par.
 - Tipo padrão da Extensão sem tubo ligado: o último tipo usado na sessão; na primeira vez, o tipo do tubo de referência do sistema da boca.
 - Cotovelo esquerda/direita numa ponta vertical (não medido): usa as direções direita e cima da vista ativa.
+- Sentido do Girar (não medido): anti-horário e horário valem na tela da vista ativa; o eixo do conector ligado é virado para quem olha. Com a vista paralela ao eixo, valem vistos da ponta do conector ligado.
 - Nomes, textos e ícones próprios em português; os ícones passam pela aprovação visual do usuário antes do PR da etapa 1.
 
 ## Para quem constrói

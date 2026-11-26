@@ -5,7 +5,7 @@ using TrichesMEP.Hidro.Revit.FerramentasMep;
 
 namespace TrichesMEP.Hidro.Comandos.FerramentasMep
 {
-    /// <summary>Gira a conexão 45° no sentido anti-horário em torno da ponta ligada.</summary>
+    /// <summary>Gira a conexão 45° no sentido anti-horário da vista ativa, em torno da ponta ligada.</summary>
     [Transaction(TransactionMode.Manual)]
     public sealed class Girar45 : IExternalCommand
     {

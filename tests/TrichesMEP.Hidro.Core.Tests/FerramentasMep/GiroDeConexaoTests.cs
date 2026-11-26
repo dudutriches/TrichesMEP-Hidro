@@ -25,6 +25,18 @@ namespace TrichesMEP.Hidro.Core.Tests.FerramentasMep
             AssertPonto(-1, 0, 0, e.Direcao);
         }
 
+        [Theory] // planta: a vista olha de +Z; cotovelo no topo de um tubo de queda tem o eixo em -Z
+        [InlineData(0, 0, 1, 0, 0, 1)]
+        [InlineData(0, 0, -1, 0, 0, 1)]
+        [InlineData(1, 0, 0, 1, 0, 0)] // vista paralela ao eixo mantém
+        public void EixoApontaParaQuemOlhaAVista(double ex, double ey, double ez, double rx, double ry, double rz)
+        {
+            var eixo = GiroDeConexao.OrientarPelaVista(new Ponto(ex, ey, ez), new Ponto(0, 0, 1));
+            AssertPonto(rx, ry, rz, eixo);
+            // anti-horário na tela da planta: +X vai para +Y
+            if (ez != 0) AssertPonto(0, 1, 0, Vetor.Girar(new Ponto(1, 0, 0), eixo, System.Math.PI / 2));
+        }
+
         [Fact]
         public void DuasPontasLigadasFicaTravada()
         {

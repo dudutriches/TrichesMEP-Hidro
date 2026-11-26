@@ -11,7 +11,7 @@ namespace TrichesMEP.Hidro.Janelas
     {
         private const string ForaDaFaixa = "Digite um valor entre −360° e 360°.";
 
-        /// <summary>Com a escolha confirmada, <paramref name="graus"/> é positivo no sentido anti-horário.</summary>
+        /// <summary>Com a escolha confirmada, <paramref name="graus"/> é positivo no sentido anti-horário de quem olha a vista ativa.</summary>
         internal static bool Escolher(IntPtr dono, out double graus)
         {
             var painel = new StackPanel { Margin = new Thickness(18) };

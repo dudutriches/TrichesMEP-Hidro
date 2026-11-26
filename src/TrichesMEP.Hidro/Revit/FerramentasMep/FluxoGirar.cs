@@ -5,6 +5,7 @@ using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
 using Autodesk.Revit.UI.Selection;
 using TrichesMEP.Hidro.Core.FerramentasMep;
+using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.Infra;
 
 namespace TrichesMEP.Hidro.Revit.FerramentasMep
@@ -12,8 +13,8 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
     /// <summary>Fluxo do Girar conexão: gira em torno da única ponta ligada, somando à posição atual.</summary>
     internal static class FluxoGirar
     {
-        /// <summary>Usa a conexão pré-selecionada, se houver uma só, ou pede uma. Positivo é anti-horário visto da ponta do
-        /// eixo, que é a direção do conector ligado.</summary>
+        /// <summary>Usa a conexão pré-selecionada, se houver uma só, ou pede uma. Positivo é anti-horário na tela da vista
+        /// ativa; com a vista paralela ao eixo, vale visto da ponta do conector ligado.</summary>
         internal static void Executar(UIDocument ui, double graus)
         {
             Document d = ui.Document;
@@ -24,9 +25,11 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
 
             EixoDeGiro eixo = GiroDeConexao.Eixo(ConectoresRevit.Ler(conexao));
             if (eixo.Motivo != MotivoSemEixo.Nenhum) throw new InvalidOperationException(GiroDeConexao.Texto(eixo.Motivo));
+            XYZ vista = ui.ActiveView.ViewDirection;
+            Ponto direcao = GiroDeConexao.OrientarPelaVista(eixo.Direcao, new Ponto(vista.X, vista.Y, vista.Z));
             string nome = "Girar " + graus.ToString("0.###", CultureInfo.InvariantCulture) + "°";
             Log.Info(nome + ": conexão " + conexao.Id.IntegerValue + ".");
-            OperacoesMep.EmTransacao(d, nome, () => OperacoesMep.Girar(d, conexao.Id, eixo.OrigemMm, eixo.Direcao, graus * Math.PI / 180));
+            OperacoesMep.EmTransacao(d, nome, () => OperacoesMep.Girar(d, conexao.Id, eixo.OrigemMm, direcao, graus * Math.PI / 180));
         }
 
         /// <summary>Conexões e acessórios de tubulação com conector de tubulação; aparelhos e equipamentos ficam de fora.</summary>

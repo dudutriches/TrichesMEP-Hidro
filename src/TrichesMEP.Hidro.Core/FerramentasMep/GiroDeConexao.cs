@@ -32,6 +32,11 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
             return new EixoDeGiro(ligados[0].OrigemMm, Vetor.Unitario(ligados[0].Direcao), MotivoSemEixo.Nenhum);
         }
 
+        /// <summary>Vira o eixo para quem olha a vista, para positivo ser anti-horário na tela. Vista paralela ao eixo
+        /// (corte que o mostra deitado) não dá sentido na tela e mantém o eixo.</summary>
+        public static Ponto OrientarPelaVista(Ponto eixo, Ponto direcaoDaVista) =>
+            Vetor.Produto(eixo, direcaoDaVista) < -1e-6 ? Vetor.Escalar(eixo, -1) : eixo;
+
         public const double LimiteGraus = 360;
 
         /// <summary>Ângulo digitado no Girar livre, com vírgula ou ponto; só vale de −360° a 360°.</summary>
