@@ -130,3 +130,15 @@ Casos só do Hidro:
 A tolerância angular foi lida de `PipeSettings.ConnectorTolerance` como 10° nos dois modelos. Isso confirma a leitura em radianos.
 
 Não cobertos: Girar livre com valor digitado diferente de 90° e sentido horário; cadeia com peças já ligadas entre si dentro da seleção, corrigida na revisão final sem caso de bancada; outras escalas de tela. Nenhum documento foi salvo sobre a cópia QA. Para sair do Revit sem perguntas, `bancada.ps1 -Acao encerrar` gravou as duas cópias alteradas em `descartes`.
+
+## Ferramentas MEP, etapa 2, em 26/11/2026
+
+Uma sessão separada do Revit 2023 executou os comandos da etapa 2 em cópias dos modelos de bancada. Para cada tubo novo, o ensaio conferiu a ligação física, a direção do eixo, o comprimento reto a partir da saída e o diâmetro. Cada caso reverteu as alterações no modelo.
+
+| Caso | Resultado no Hidro |
+|---|---|
+| E21–E24 · cotovelos | Na ponta voltada para −X, as quatro saídas seguiram +Z, −Z, −Y e +Y para cima, baixo, esquerda e direita. Cada cotovelo ligou o tubo existente a um trecho DN 100 de 500 mm. |
+| E25 · extensão de tê | As duas bocas livres receberam um trecho DN 100 de 500 mm cada, nos sentidos +X e +Y. |
+| E50 · extensão de aparelho | Na família de parede com uma boca DN 20 sem tubo ligado, o Hidro criou 500 mm de DN 20 em −X. O recibo de referência mostra a mesma direção e o mesmo comprimento com tubo DN 100. O requisito do Hidro é preservar o diâmetro da boca. |
+
+Na compilação Release, passaram 920 testes do Core, 77 do Loader e 77 dos 110 testes do add-in, incluindo o contrato entre os itens da faixa e as classes de comando. As 33 falhas do add-in se reproduziram na R81 com os mesmos nomes e mensagens. Trinta ocorreram ao carregar a API nativa do Revit no processo de testes e três na verificação de pixels da janela de prévia 3D.

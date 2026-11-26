@@ -42,3 +42,9 @@ python -I analisar.py <.local>\ensaios-revit\ferramentas-mep\recibos <saida.md> 
 ```
 
 Execuções com `"explorar": true` não têm passos conhecidos: a bancada posta o comando, espera o fim por 12 s e cancela com Esc. O log mostra o que o comando pediu. Com isso se escrevem os passos e se roda de novo numa cópia nova.
+
+### Cotovelos e extensão
+
+Depois de mapear os comandos de cada alvo, execute E21–E25 no modelo padrão e E50 com `-Modelo esgoto`. O comparador mede a posição da boca ligada em relação ao caso original e o vetor até a ponta livre, com tolerância de 1 mm. Ele confere também o comprimento e o DN de cada tubo novo, inclusive quando um tê dá origem a duas extensões.
+
+E67 e E70 partem de tubos idênticos com ambas as pontas livres. Os cliques perto de extremos opostos devem produzir saídas para lados opostos. E68 exercita a esquerda numa prumada com uma única boca livre. E69 pede um cotovelo para cima numa prumada cuja ponta já está voltada para cima e permite conferir a recusa e a integridade do modelo. Rode cada alvo numa cópia QA com o caso no estado inicial.

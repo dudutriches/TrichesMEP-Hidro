@@ -31,11 +31,14 @@ if ($Alvo -eq 'proprio') {
         aba = 'TrichesMEP Hidro'; logs = '%APPDATA%\TrichesMEP.Hidro\logs'; logArquivo = '{data}.log'; janelas = '^(TrichesMEP Hidro|Girar conex)'
         prompts = [pscustomobject]@{ inicio = 'inicio {cmd}\r?\n'; fim = 'fim {cmd} (Succeeded|Cancelled|Failed)'
             fixo = 'pedido: Escolha(, entre os selecionados,)? o elemento fixo'; movel = 'pedido: Escolha o elemento que vai se mover'
-            pedido = 'pedido: '; dialogo = 'pedido: janela Girar' }
+            pedido = 'pedido: '; ponta = 'pedido: Clique no tubo perto da ponta'; dialogo = 'pedido: janela Girar' }
         comandos = [pscustomobject]@{ conectar = 'Cmd_ConectarElementos|Conectar'; conectarCadeia = 'Cmd_ConectarCadeia|Conectar em cadeia'
             conectarAlinhar = 'Cmd_ConectarAlinhar|Conectar e alinhar'; conectarAlinharCadeia = 'Cmd_ConectarAlinharCadeia|Conectar e alinhar em cadeia'
             desconectar = 'Cmd_Desconectar|Desconectar'; desconectarTudo = 'Cmd_DesconectarTudo|Desconectar tudo'; alinhar3d = 'Cmd_Alinhar3D|Alinhar 3D'
-            girar = 'Cmd_GirarLivre|Girar livre'; girar45 = 'Cmd_Girar45|Girar 45.'; girar90 = 'Cmd_Girar90|Girar 90.'; girar180 = 'Cmd_Girar180|Girar 180.' }
+            girar = 'Cmd_GirarLivre|Girar livre'; girar45 = 'Cmd_Girar45|Girar 45.'; girar90 = 'Cmd_Girar90|Girar 90.'; girar180 = 'Cmd_Girar180|Girar 180.'
+            cotoveloCima = 'Cmd_CotoveloCima|Cotovelo para cima'; cotoveloBaixo = 'Cmd_CotoveloBaixo|Cotovelo para baixo'
+            cotoveloEsquerda = 'Cmd_CotoveloEsquerda|Cotovelo para a esquerda'; cotoveloDireita = 'Cmd_CotoveloDireita|Cotovelo para a direita'
+            extensao = 'Cmd_Extensao|Extens.o de tubo' }
     }
 }
 $ArqComandos = $(if ($Alvo -eq 'proprio') { 'comandos-proprio.json' } else { 'comandos.json' })
@@ -155,6 +158,10 @@ function Ler-Desde($arq, [long]$inicio) {
 }
 function Padrao([string]$chave, [string]$curto) {
     $p = [string]$Perfil.prompts.$chave
+    # Com o tubo pre-selecionado, o perfil de referencia confirma a selecao antes do PickPoint.
+    if (-not $p -and $chave -eq 'ponta' -and $Alvo -eq 'referencia') {
+        $p = '\[{cmd}\]\s+Sele..o: 1 elemento\(s\) \[\d+\], modo='
+    }
     if (-not $p) { throw "Configuracao sem prompts.$chave." }
     $c = $(if ($Alvo -eq 'proprio') { $curto } else { [regex]::Escape($curto) })
     return $p.Replace('{cmd}', $c)
@@ -273,12 +280,17 @@ function Rodar($ex, $mapa, $layout) {
         if (-not $p) { continue }
         $ok = $true
         if ($p.espera) { $ok = Esperar $arq $ini (Padrao $p.espera $cmd.curto) 20 $janelas }
+        $enviado = $false
         if ($p.clique) {
             $xy = $vista.pixels[$i]; $i++
-            if ($ok) { Entrar ("frente; espera 150; move {0} {1}; espera 300; clique; espera 300" -f $xy[0], $xy[1]) (NomeRecibo $ex.id ('c' + $i)) }
+            if ($ok) {
+                Entrar ("frente; espera 150; move {0} {1}; espera 300; clique; espera 300" -f $xy[0], $xy[1]) (NomeRecibo $ex.id ('c' + $i))
+                $enviado = $true
+            }
         }
         if ($p.tecla -and $ok) { Entrar ("frente; espera 150; tecla {0}; espera 300" -f [int]$p.tecla) (NomeRecibo $ex.id ('t' + $i)) }
-        $feitos += [pscustomobject]@{ espera = $p.espera; achou = $ok; clique = [bool]$p.clique; tecla = $p.tecla }
+        $feitos += [pscustomobject]@{ espera = $p.espera; achou = $ok; clique = $enviado; tecla = $p.tecla
+            destino = $p.clique; pontoMm = $(if ($p.clique) { ,$pontos[$i - 1] }); pixel = $(if ($p.clique) { ,$xy }) }
         if (-not $ok) { break }
     }
     $fim = Padrao 'fim' $cmd.curto
@@ -381,7 +393,10 @@ elseif ($Acao -eq 'rodar') {
     $layout = Get-Content -LiteralPath $ArqLayout -Raw -Encoding UTF8 | ConvertFrom-Json
     # Sem lista: as execucoes do alvo (as marcadas "alvo": "proprio" so rodam no Hidro) cujo comando o alvo tem.
     $lista = @($Def.execucoes | Where-Object { [string]$_.modelo -eq $Modelo -and
-        $(if ($Execucoes.Count) { $Execucoes -contains $_.id } else { ([string]$_.alvo -eq '' -or [string]$_.alvo -eq $Alvo) -and $mapa.($_.comando) }) })
+        ([string]$_.alvo -eq '' -or [string]$_.alvo -eq $Alvo) -and
+        $(if ($Execucoes.Count) { $Execucoes -contains $_.id } else { $mapa.($_.comando).id }) })
+    $ausentes = @($Execucoes | Where-Object { $_ -notin $lista.id })
+    if ($ausentes.Count) { throw ('Execucao ausente para o modelo e alvo selecionados: ' + ($ausentes -join ', ')) }
     foreach ($ex in $lista) {
         try { Rodar $ex $mapa $layout }
         catch { "{0} FALHOU: {1}" -f $ex.id, $_.Exception.Message; if ($_.Exception.Message -match 'Ponte sem resultado|Entrada abortada|nao esta ativa|Feche os outros|nao salvas|nao iniciou') { 'Bancada interrompida.'; break } }

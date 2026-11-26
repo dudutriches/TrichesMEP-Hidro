@@ -129,7 +129,7 @@ Rodada de 25/11/2026 numa cópia QA de projeto real com conteúdo UnMEP (tipo "P
 - **Ramal em outra cota ou inclinado, versões sem declividade (Tê, Aparar, Alinhar ramal).** O ramal mantém a própria declividade e se desloca até a ponta da junção ficar na cota do principal. O Aparar troca a âncora quando a interseção fica atrás da ponta clicada, para manter a direção original do tubo.
 - **Principal vertical.** O Tê funciona: sem endireitamento em planta, o tê fica na cota do ramal e o principal é dividido ali.
 - **Giro repetido.** Soma o ângulo (0° → 90° → 180° com dois cliques de 90°).
-- **Extensão a partir de aparelho.** Cria o tubo de 500 mm na boca livre do aparelho, com o diâmetro da boca e o tipo padrão, mesmo sem tubo ligado. A recusa "nenhuma tubulação ligada" só apareceu no modo que copia o tubo ligado.
+- **Extensão a partir de aparelho.** Em E50, a boca livre do aparelho era DN 20. A referência criou nela um tubo DN 100 de 500 mm. No Hidro, a extensão deve preservar o DN da boca mesmo sem tubo ligado. A recusa "nenhuma tubulação ligada" só apareceu na referência no modo que copia o tubo ligado.
 - **Conectar com aparelho como fixo.** Inconclusivo: o comando terminou com aviso, sem mudar o modelo.
 - As conexões auxiliares que o conteúdo UnMEP acrescenta sozinho (anel de borracha, luva) vêm das preferências de roteamento do tipo, não do plugin.
 

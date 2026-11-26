@@ -359,5 +359,18 @@ namespace TrichesMEP.Hidro.Loader.Tests
             Assert.Equal(fallback.Comandos().Select(b => new { b.Id, b.Painel, b.Texto, b.Grupo, b.Icone }),
                 instalada.Comandos().Select(b => new { b.Id, b.Painel, b.Texto, b.Grupo, b.Icone }));
         }
+
+        [Theory]
+        [InlineData("CotoveloCima")]
+        [InlineData("CotoveloBaixo")]
+        [InlineData("CotoveloEsquerda")]
+        [InlineData("CotoveloDireita")]
+        [InlineData("Extensao")]
+        public void ComandosDeCotoveloEExtensaoEstaoAtivosNaVersao(string id)
+        {
+            var faixa = FaixaDef.Ler(Path.Combine(Repositorio.Raiz(), "src", "TrichesMEP.Hidro", "faixa.json"));
+            var item = faixa.Comandos().Single(b => b.Id == id);
+            Assert.Equal(FaixaDef.PrefixoComando + "FerramentasMep." + id, item.Comando);
+        }
     }
 }
