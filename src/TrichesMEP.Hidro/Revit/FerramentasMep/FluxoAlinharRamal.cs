@@ -21,7 +21,6 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             const double tolerancia = Medida.Epsilon / Medida.MmPorPe;
             if (inicio.DistanceTo(r0) <= tolerancia && fim.DistanceTo(r1) <= tolerancia) return;
             if (ramal.Pinned) throw new InvalidOperationException("O ramal está fixado. Desafixe-o antes de alinhar.");
-            if (ramal.GroupId != ElementId.InvalidElementId) throw new InvalidOperationException("O ramal pertence a um grupo. Edite o grupo antes de alinhar.");
 
             var ligacoesPrincipal = new LigacoesProtegidasDoTubo(principal);
             var ligacoesRamal = new LigacoesProtegidasDoTubo(ramal);

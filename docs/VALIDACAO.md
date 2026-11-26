@@ -161,3 +161,5 @@ A bancada montou os tubos a partir das coordenadas, do tipo, do sistema e do DN 
 | Alinhar ramal, com e sem declividade | E12, E13, E32, E45 | O ramal chegou à altura prevista e continuou separado do principal. E32 reproduziu o desnível de 14 mm. |
 
 Nos 15 ensaios com montagem de referência bem-sucedida, o maior desvio medido nos extremos foi de aproximadamente 0,001 mm, dentro do critério de 1 mm. A suíte local aprovou 935 testes do Core, 83 do Loader e 149 da interface web. Na suíte do add-in passaram 77 de 110. As outras 33 falhas coincidiram com a R81 nos nomes e nas mensagens.
+
+Outros cinco ensaios passaram. A bancada verificou a integridade do modelo após as recusas por tubo fixado, eixos paralelos, ponta ocupada e deslocamento de conector vizinho. Verificou também que o tê preservou o vizinho ligado a uma extremidade da principal. Ao todo, foram 21 ensaios nativos aprovados. A preservação de uma tomada existente no corpo da principal segue sem ensaio físico porque os dois tipos de tubo usados na bancada não tinham regra de tomada.
