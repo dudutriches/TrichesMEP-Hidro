@@ -49,6 +49,7 @@ public static class TaskCommand
                 if (ativa) r["vista"] = Vista(ui, null);
             }
             else if (modo == "referencia") r["referencia"] = Referencia(app, QaCommon.Text(pedido["aba"]));
+            else if (modo == "encerrar") r["encerrar"] = Encerrar(app);
             else if (modo == "inventario")
             {
                 QaCommon.Require(qa != null, "Copia QA fechada (modo abrir).");
@@ -188,6 +189,28 @@ public static class TaskCommand
             feitos.Add(new { titulo, original, copia, fechado, motivo = (string)null });
         }
         return feitos;
+    }
+
+    // Sai do Revit pelo comando Sair, so com documentos da bancada abertos. Os alterados vao antes para uma copia em
+    // <raiz>\descartes (a copia QA no disco fica como estava): a saida nao pergunta nada e nenhuma alteracao se perde.
+    private static object Encerrar(UIApplication app)
+    {
+        List<Document> docs = app.Application.Documents.Cast<Document>().Where(d => !d.IsLinked).ToList();
+        string[] alheios = docs.Where(d => !DaBancada(d)).Select(d => d.Title).ToArray();
+        QaCommon.Require(alheios.Length == 0, "Ha documento fora da bancada aberto: " + String.Join(", ", alheios));
+        string pasta = Path.Combine(Raiz, "descartes");
+        Directory.CreateDirectory(pasta);
+        var salvos = new List<string>();
+        foreach (Document d in docs.Where(x => x.IsModified))
+        {
+            string copia = Path.Combine(pasta, Path.GetFileNameWithoutExtension(d.PathName) + " - " + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".rvt");
+            d.SaveAs(copia, new SaveAsOptions { OverwriteExistingFile = false, MaximumBackups = 1 });
+            salvos.Add(copia);
+        }
+        RevitCommandId sair = RevitCommandId.LookupPostableCommandId(PostableCommand.ExitRevit);
+        QaCommon.Require(app.CanPostCommand(sair), "O comando Sair nao pode ser postado agora.");
+        app.PostCommand(sair);
+        return new { salvos, documentos = docs.Count };
     }
 
     private static object DescarregarVinculos(string caminho)
@@ -451,7 +474,7 @@ public static class TaskCommand
     private static IEnumerable<Element> Marcados(Document doc)
     {
         var categorias = new List<BuiltInCategory> { BuiltInCategory.OST_PipeCurves, BuiltInCategory.OST_PipeFitting,
-            BuiltInCategory.OST_PipeAccessory, BuiltInCategory.OST_FlexPipeCurves, BuiltInCategory.OST_PlumbingFixtures };
+            BuiltInCategory.OST_PipeAccessory, BuiltInCategory.OST_FlexPipeCurves, BuiltInCategory.OST_PlumbingFixtures, BuiltInCategory.OST_Walls };
         return new FilteredElementCollector(doc).WherePasses(new ElementMulticategoryFilter(categorias))
             .WhereElementIsNotElementType().Where(e => MarcaDe(e) != null);
     }

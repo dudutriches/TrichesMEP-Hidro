@@ -1,5 +1,5 @@
 param(
-    [Parameter(Mandatory = $true)][ValidateSet('estado', 'preparar', 'fecharOutros', 'referencia', 'inventario', 'montar', 'rodar')][string]$Acao,
+    [Parameter(Mandatory = $true)][ValidateSet('estado', 'preparar', 'fecharOutros', 'referencia', 'inventario', 'montar', 'layout', 'rodar', 'encerrar')][string]$Acao,
     [ValidatePattern('^[a-z0-9-]*$')][string]$Modelo = '',   # copia QA de outro modelo (secao modelos da configuracao local)
     [string]$Revisao = '',              # DLL da bancada (R1, R2...); vazio = a ultima compilada
     [string[]]$Execucoes = @(),         # ids de casos.json (E01,E02...); vazio = todas
@@ -312,6 +312,13 @@ if ($Acao -eq 'estado') {
     $r.documentos | ForEach-Object { '{0} | modificado={1} | bancada={2}' -f $_.titulo, $_.modificado, $_.bancada }
     'qaAberta={0} qaAtiva={1} vista={2}' -f $r.qaAberta, $r.qaAtiva, $r.vista.nome
 }
+elseif ($Acao -eq 'encerrar') {
+    # Sai do Revit pelo comando Sair; recusa com documento fora da bancada. Os alterados vao antes para
+    # <execucao>\ferramentas-mep\descartes, para a saida nao perguntar nada.
+    $r = (Ponte @{ modo = 'encerrar' } 300).encerrar
+    @($r.salvos) | Where-Object { $_ } | ForEach-Object { "salvo em descartes: $_" }
+    'Sair postado; documentos abertos: ' + $r.documentos
+}
 elseif ($Acao -eq 'fecharOutros') {
     # Com alteracoes nao salvas, o documento vai para uma copia nova ao lado do original antes de fechar.
     $r = Ponte @{ modo = 'fecharOutros'; vistaId = $VistaId } 400
@@ -361,6 +368,13 @@ elseif ($Acao -eq 'montar') {
     [IO.File]::WriteAllText($ArqLayout, ($lay | ConvertTo-Json -Depth 12), (New-Object Text.UTF8Encoding $false))
     'casos montados: {0}; avisos: {1}; origem: {2}' -f @($lay.casos.PSObject.Properties).Count, @($lay.avisos).Count, ($lay.origemMm -join ', ')
     $lay.avisos | Select-Object -First 10
+}
+elseif ($Acao -eq 'layout') {
+    # Rele os casos ja montados (ids e geometria) sem montar nada; origem e cota da montagem ficam as do arquivo.
+    $lay = Get-Content -LiteralPath $ArqLayout -Raw -Encoding UTF8 | ConvertFrom-Json
+    $lay.casos = (Ponte @{ modo = 'layout'; vistaId = $VistaId } 300).layout.casos
+    [IO.File]::WriteAllText($ArqLayout, ($lay | ConvertTo-Json -Depth 12), (New-Object Text.UTF8Encoding $false))
+    'casos no layout: {0}' -f @($lay.casos.PSObject.Properties).Count
 }
 elseif ($Acao -eq 'rodar') {
     $mapa = Get-Content -LiteralPath (Join-Path $Saida $ArqComandos) -Raw -Encoding UTF8 | ConvertFrom-Json
