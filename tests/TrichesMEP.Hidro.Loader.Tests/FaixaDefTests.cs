@@ -42,6 +42,72 @@ namespace TrichesMEP.Hidro.Loader.Tests
             return "{ \"aba\": \"Teste\", \"paineis\": [\"P\"], \"botoes\": [" + string.Join(",", botoes) + "] }";
         }
 
+        static string Item(string id, string grupo)
+        {
+            return "{ \"id\": \"" + id + "\", \"texto\": \"" + id + "\", \"grupo\": \"" + grupo + "\", \"comando\": \"X." + id + "\" }";
+        }
+
+        static string ListaJson(string id, params string[] itens)
+        {
+            return "{ \"id\": \"" + id + "\", \"painel\": \"P\", \"texto\": \"" + id + "\", \"formato\": \"lista\", \"icone\": \"l\", \"itens\": ["
+                + string.Join(",", itens) + "] }";
+        }
+
+        [Fact]
+        public void ListaComItensELidaComGruposEOrdem()
+        {
+            var def = FaixaDef.DeTexto(FaixaJson(Botao("G1", "P", "grande"),
+                ListaJson("L", Item("A", "Um"), Item("B", "Um"), Item("C", "Dois"))));
+
+            var lista = def.Botoes[1];
+            Assert.Equal(FaixaDef.FormatoLista, lista.Formato);
+            Assert.Equal(new[] { "A", "B", "C" }, lista.Itens.Select(i => i.Id));
+            Assert.Equal(new[] { "Um", "Um", "Dois" }, lista.Itens.Select(i => i.Grupo));
+            Assert.Equal("X.C", lista.Itens[2].Comando);
+            Assert.Null(def.Botoes[0].Itens);
+            Assert.Equal(new[] { "G1", "L" }, def.Grupos("P").Select(g => g.Single().Id));
+        }
+
+        [Fact]
+        public void ListaSemItensERecusada()
+        {
+            var semChave = Assert.Throws<InvalidDataException>(() => FaixaDef.DeTexto(FaixaJson(
+                "{ \"id\": \"L\", \"painel\": \"P\", \"texto\": \"L\", \"formato\": \"lista\" }")));
+            Assert.Contains("itens", semChave.Message);
+            var vazia = Assert.Throws<InvalidDataException>(() => FaixaDef.DeTexto(FaixaJson(ListaJson("L"))));
+            Assert.Contains("itens", vazia.Message);
+        }
+
+        [Theory]
+        [InlineData("{ \"texto\": \"A\", \"grupo\": \"G\", \"comando\": \"X.A\" }", "id")]
+        [InlineData("{ \"id\": \"A\", \"grupo\": \"G\", \"comando\": \"X.A\" }", "texto")]
+        [InlineData("{ \"id\": \"A\", \"texto\": \"A\", \"comando\": \"X.A\" }", "grupo")]
+        [InlineData("{ \"id\": \"A\", \"texto\": \"A\", \"grupo\": \"G\" }", "comando")]
+        [InlineData("{ \"id\": \"A\", \"texto\": \"A\", \"grupo\": \"G\", \"comando\": \"X.A\", \"formato\": \"grande\" }", "formato")]
+        public void ItemIncompletoOuComFormatoERecusado(string item, string chave)
+        {
+            var ex = Assert.Throws<InvalidDataException>(() => FaixaDef.DeTexto(FaixaJson(ListaJson("L", item))));
+            Assert.Contains("itens[0]." + chave, ex.Message);
+        }
+
+        [Fact]
+        public void IdRepetidoEntreBotaoEItemERecusado()
+        {
+            var ex = Assert.Throws<InvalidDataException>(() => FaixaDef.DeTexto(FaixaJson(
+                Botao("A", "P", "grande"), ListaJson("L", Item("A", "Um")))));
+            Assert.Contains("id repetido: A", ex.Message);
+        }
+
+        [Fact]
+        public void ComandosIncluiItensDasListas()
+        {
+            var def = FaixaDef.DeTexto(FaixaJson(Botao("G1", "P", "grande"),
+                ListaJson("L", Item("A", "Um"), Item("B", "Dois")), Botao("P1", "P", "pequeno")));
+
+            Assert.Equal(new[] { "G1", "A", "B", "P1" }, def.Comandos().Select(b => b.Id));
+            Assert.Equal("X.B", def.ComandoDe("B"));
+        }
+
         [Fact]
         public void Ler_ArquivoValido_LeAbaPaineisEBotoesNaOrdem()
         {
@@ -224,12 +290,24 @@ namespace TrichesMEP.Hidro.Loader.Tests
         }
 
         [Fact]
+        public void CadaIconeDaFaixaTemOsTresTamanhos()
+        {
+            string raiz = Path.Combine(Repositorio.Raiz(), "src", "TrichesMEP.Hidro");
+            var def = FaixaDef.Ler(Path.Combine(raiz, "faixa.json"));
+            // Botoes traz a lista; Comandos() traz os itens dela.
+            var ausentes = def.Botoes.Concat(def.Comandos()).Select(b => b.Icone).Where(i => i != null).Distinct()
+                .SelectMany(i => new[] { 16, 32, 128 }.Select(t => i + "_" + t + ".png"))
+                .Where(a => !File.Exists(Path.Combine(raiz, "Icons", a)));
+            Assert.Empty(ausentes);
+        }
+
+        [Fact]
         public void LarguraGrandeAmpliaAreaDoBotaoSemCortarRotulos()
         {
             double largura = (double)typeof(FaixaDef).Assembly.GetType("TrichesMEP.Hidro.Loader.EspacamentoFaixa", true)
                 .GetField("LarguraGrande", BindingFlags.NonPublic | BindingFlags.Static).GetRawConstantValue();
             var fonte = new Typeface("Segoe UI");
-            double maior = FaixaDef.Padrao().Botoes.Where(b => b.Formato == FaixaDef.FormatoGrande)
+            double maior = FaixaDef.Padrao().Botoes.Where(b => b.Formato != FaixaDef.FormatoPequeno)
                 .SelectMany(b => b.Texto.Split('\n'))
                 .Max(linha => new FormattedText(linha, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
                     fonte, 12, Brushes.Black, 1.0).WidthIncludingTrailingWhitespace);
@@ -243,9 +321,16 @@ namespace TrichesMEP.Hidro.Loader.Tests
             var faixa = FaixaDef.Padrao();
             Assert.Equal("TrichesMEP Hidro", faixa.Aba);
             var ids = faixa.Botoes.Select(b => b.Id).ToArray();
-            Assert.Equal(new[] { "EstudosPreliminares", "DiagnosticoRede", "TracarRamal", "OneClickModelling", "VentilarRamal" }, ids);
+            Assert.Equal(new[] { "EstudosPreliminares", "DiagnosticoRede", "TracarRamal", "OneClickModelling", "VentilarRamal", "FerramentasMep" }, ids);
             Assert.Equal(new[] { "Estudos Preliminares", "Redes", "Modelagem" }, faixa.Paineis);
-            Assert.All(faixa.Botoes, botao => Assert.Equal(FaixaDef.PrefixoComando + botao.Id, botao.Comando));
+            Assert.All(faixa.Botoes.Where(b => b.Formato != FaixaDef.FormatoLista),
+                botao => Assert.Equal(FaixaDef.PrefixoComando + botao.Id, botao.Comando));
+            var lista = faixa.Botoes.Single(b => b.Formato == FaixaDef.FormatoLista);
+            Assert.Equal(("Modelagem", "Ferramentas\nMEP", "ferramentas-mep"), (lista.Painel, lista.Texto, lista.Icone));
+            Assert.Equal(23, lista.Itens.Count);
+            Assert.Equal(new[] { "Conectar", "Ramal", "Conexões", "Sistema" }, lista.Itens.Select(i => i.Grupo).Distinct());
+            // O embutido já aponta para o comando final de cada item; o faixa.json da versão pode usar EmBreve.
+            Assert.All(lista.Itens, item => Assert.Equal(FaixaDef.PrefixoComando + "FerramentasMep." + item.Id, item.Comando));
         }
 
         [Fact]
@@ -270,6 +355,9 @@ namespace TrichesMEP.Hidro.Loader.Tests
             Assert.Equal(fallback.Paineis, instalada.Paineis);
             Assert.Equal(fallback.Botoes.Select(b => new { b.Id, b.Painel, b.Texto, b.Comando, b.Formato, b.Icone }),
                 instalada.Botoes.Select(b => new { b.Id, b.Painel, b.Texto, b.Comando, b.Formato, b.Icone }));
+            // Comando e dica dos itens ficam livres: as etapas seguintes trocam EmBreve pelo comando só no faixa.json.
+            Assert.Equal(fallback.Comandos().Select(b => new { b.Id, b.Painel, b.Texto, b.Grupo, b.Icone }),
+                instalada.Comandos().Select(b => new { b.Id, b.Painel, b.Texto, b.Grupo, b.Icone }));
         }
     }
 }

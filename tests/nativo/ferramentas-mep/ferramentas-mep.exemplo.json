@@ -1,0 +1,22 @@
+{
+  "modeloBase": "tracado-interativo\\Hidro-Tracado-Interativo-QA.rvt",
+  "vistaId": 0,
+  "tuboReferencia": 0,
+  "ignorarJanelas": "Monitor$",
+  "referencia": {
+    "aba": "<aba do plugin de referencia>",
+    "logs": "%APPDATA%\\<pasta dos logs do plugin de referencia>",
+    "logArquivo": "<prefixo>-{data}.log",
+    "janelas": "<regex do titulo das janelas do plugin de referencia>",
+    "prompts": {
+      "inicio": "<regex da linha de inicio; {cmd} vira a classe>",
+      "fim": "<regex da linha de fim; {cmd} vira a classe>",
+      "fixo": "<regex do pedido do elemento fixo>",
+      "movel": "<regex do pedido do elemento movel>"
+    },
+    "comandos": {
+      "conectar": "<classe curta do comando>",
+      "cotoveloCima": "<classe curta do comando>"
+    }
+  }
+}

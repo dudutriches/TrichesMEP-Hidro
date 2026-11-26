@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Autodesk.Revit.UI;
 
 namespace TrichesMEP.Hidro.Loader
@@ -14,7 +15,7 @@ namespace TrichesMEP.Hidro.Loader
         /// <summary>Definição usada na criação da aba; null antes do OnStartup.</summary>
         public static FaixaDef Definicao { get; private set; }
 
-        /// <summary>Comando (tipo na versão) do botão com este Id, segundo o faixa.json lido na inicialização.</summary>
+        /// <summary>Comando (tipo na versão) do botão ou item de lista com este Id, segundo o faixa.json lido na inicialização.</summary>
         public static string Comando(string id)
         {
             return (Definicao ?? FaixaDef.Padrao()).ComandoDe(id);
@@ -33,7 +34,7 @@ namespace TrichesMEP.Hidro.Loader
                 Faixa.Criar(application, def, pastaIcones);
                 EspacamentoFaixa.Aplicar(def);
                 _imagensFaixa = new ImagensFaixa(Autodesk.Windows.ComponentManager.Ribbon, def);
-                RegistroLoader.Info("Aba " + def.Aba + " criada com " + def.Botoes.Count + " botões; ícones de "
+                RegistroLoader.Info("Aba " + def.Aba + " criada com " + def.Botoes.Count + " botões e " + def.Comandos().Count() + " comandos; ícones de "
                     + (pastaIcones ?? "(nenhuma pasta)") + ".");
             }
             catch (Exception ex)
