@@ -1,5 +1,5 @@
 # Prepara tamanhos nativos do Revit a partir das ilustracoes originais, preservando transparencia.
-param([string]$PastaIcones = '', [switch]$ComporDeclividade)
+param([string]$PastaIcones = '', [switch]$ComporDeclividade, [switch]$SomenteAmpliados)
 $ErrorActionPreference = 'Stop'
 if (-not $PastaIcones) { $PastaIcones = Join-Path (Split-Path $PSScriptRoot -Parent) 'src\TrichesMEP.Hidro\Icons' }
 Add-Type -AssemblyName System.Drawing
@@ -50,10 +50,23 @@ if ($ComporDeclividade) {
         }
     } finally { $sinal.Dispose() }
 }
-foreach ($nome in (Get-ChildItem -LiteralPath (Join-Path $PastaIcones 'originais') -Filter *.png).BaseName) {
-    $origem = New-Object Drawing.Bitmap((Join-Path $PastaIcones "originais\$nome.png"))
+$faixa = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\src\TrichesMEP.Hidro\faixa.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$menu = $faixa.botoes | Where-Object id -eq 'FerramentasMep'
+$tracado = ($faixa.botoes | Where-Object id -eq 'TracarRamal').icone
+$ventilacao = ($faixa.botoes | Where-Object id -eq 'VentilarRamal').icone
+$ampliados = @($menu.icone, $tracado, $ventilacao) + @($menu.itens.icone)
+$nomes = @(Get-ChildItem -LiteralPath (Join-Path $PastaIcones 'originais') -Filter *.png | ForEach-Object BaseName)
+if ($nomes -contains 'tracar-ramal') { $nomes += $tracado }
+if ($SomenteAmpliados) { $nomes = $nomes | Where-Object { $ampliados -contains $_ } }
+$verticais = @('cotovelo-cima','cotovelo-baixo')
+# Quadro de referencia do par. As duas matrizes registram a entrada nas mesmas
+# coordenadas, inclusive quando apenas uma vista e refeita.
+$limitesVerticais = [Drawing.Rectangle]::FromLTRB(132,66,1078,1543)
+foreach ($nome in $nomes) {
+    $fonte = if ($nome -eq $tracado) { 'tracar-ramal' } else { $nome }
+    $origem = New-Object Drawing.Bitmap((Join-Path $PastaIcones "originais\$fonte.png"))
     try {
-        $limites = [HidroIconeLimites]::Visiveis($origem)
+        $limites = if ($verticais -contains $nome) { $limitesVerticais } else { [HidroIconeLimites]::Visiveis($origem) }
         foreach ($tamanho in 16,32,128) {
             $saida = Join-Path $PastaIcones "${nome}_$tamanho.png"
             if ($tamanho -eq 16) {
@@ -70,10 +83,12 @@ foreach ($nome in (Get-ChildItem -LiteralPath (Join-Path $PastaIcones 'originais
                 $g.Clear([Drawing.Color]::Transparent)
                 $g.InterpolationMode = [Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
                 $g.CompositingQuality = [Drawing.Drawing2D.CompositingQuality]::HighQuality
-                # Reduz a arte em 10% dentro do mesmo canvas, sem deformar ou acumular reducoes.
-                # Cada execucao parte do original: a area util de 120 px no PNG de 128 passa a 108 px.
                 $margem = [Math]::Max(1, $tamanho / 32)
-                $escala = 0.9 * ($tamanho - 2 * $margem) / [Math]::Max($limites.Width, $limites.Height)
+                $util = 0.9 * ($tamanho - 2 * $margem)
+                if ($ampliados -contains $nome) {
+                    $util = $tamanho - 2 * [Math]::Max(1, $tamanho / 64)
+                }
+                $escala = $util / [Math]::Max($limites.Width, $limites.Height)
                 $largura = [single]($limites.Width * $escala)
                 $altura = [single]($limites.Height * $escala)
                 $destino = New-Object Drawing.RectangleF([single](($tamanho-$largura)/2),[single](($tamanho-$altura)/2),$largura,$altura)

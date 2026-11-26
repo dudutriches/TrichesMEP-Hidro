@@ -4,7 +4,7 @@ Ilustrações próprias geradas para esta interface em 13/11/2026 a partir da re
 
 `originais/` mantém os PNGs transparentes completos. `tools/preparar-icones.ps1` produz apenas os tamanhos de distribuição: 16/32 px na faixa e 128 px na dica expandida. O pacote inclui somente esses derivados.
 
-O preparo elimina as margens quase transparentes da exportação (alfa até 8/255) e centraliza a ilustração sem deformá-la. A arte ocupa 90% da área útil, que desconta 1 px de margem nos ícones da faixa e 4 px na dica expandida. Os originais permanecem intactos. O Revit ajusta imagens grandes ao espaço nativo de 32 px; aumentar o arquivo sozinho não amplia esse espaço.
+O preparo elimina as margens quase transparentes da exportação (alfa até 8/255) e centraliza a ilustração sem deformá-la. As ferramentas MEP, Ventilar Ramal e a variante `tracar-ramal-faixa` usam até 14, 30 e 124 px, respectivamente, nos três tamanhos. Os demais desenhos usam 90% da área útil anterior. Use `tools/preparar-icones.ps1 -SomenteAmpliados` para regenerar as artes da faixa de modelagem.
 
 ## Ferramentas MEP
 
@@ -17,6 +17,8 @@ Os giros de 45°, 90° e 180° compartilham [a peça e a seta](originais/bases/g
 Tê, Alinhar ramal e Aparar ramal usam a mesma ilustração nas duas versões de cada comando. A versão com declividade acrescenta o [sinal de porcentagem](originais/bases/porcentagem.png) no canto inferior esquerdo. Depois de revisar uma das três artes de base, execute `tools/preparar-icones.ps1 -ComporDeclividade` para recompor essas variantes e gerar os tamanhos da faixa.
 
 Nos cotovelos para a esquerda e para a direita, a vista em planta e a entrada voltada para baixo dão a mesma referência para ler o sentido da curva.
+
+A boca frontal e o tubo cinza de entrada dos cotovelos verticais vêm do [original para cima](originais/cotovelo-cima.png). A [vista do corpo voltado para baixo](originais/bases/cotovelo-baixo-render.png) mostra o arco contínuo e a borda inferior da saída. A parede do tubo encobre a abertura na vista de cima. Execute `tools/compor-cotovelo-vertical.ps1` para registrar a vista no eixo da entrada fixa e compor a seta. Depois execute `tools/preparar-icones.ps1 -SomenteAmpliados`. Um enquadramento fixo para o par mantém a boca na mesma posição nas três resoluções.
 
 Os XAMLs em `originais/mep/` documentam as composições anteriores. O script `tools/desenhar-icones-mep.ps1` exporta essas referências para `artifacts/icones-mep-xaml/`.
 

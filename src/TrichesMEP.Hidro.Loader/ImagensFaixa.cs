@@ -1,25 +1,46 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Autodesk.Windows;
 using RibbonPanelControl = Autodesk.Private.Windows.RibbonPanelControl;
+using Path = System.Windows.Shapes.Path;
 
 namespace TrichesMEP.Hidro.Loader
 {
-    /// <summary>Amplia somente as imagens dos painéis próprios; mantém fontes, comandos e templates do Revit.</summary>
+    /// <summary>Aproveita a área dos botões da aba Hidro e acomoda a legenda e a seta do menu nativo.</summary>
     internal sealed class ImagensFaixa : IDisposable
     {
         private static readonly DependencyProperty[] Propriedades =
         { FrameworkElement.WidthProperty, FrameworkElement.HeightProperty, Image.StretchProperty, FrameworkElement.MarginProperty };
+        private static readonly int[] TamanhoPadrao = { 48 };
+        private static readonly int[] TamanhosModelagem = { 60, 59, 58, 57, 56, 54, 52, 48, 44, 40, 36 };
+        private const double EscalaIconesModelagem = 0.95;
+        private const double EspacoAntesDoMenuMep = 8;
+        private static readonly DependencyProperty[] PropriedadesRotulo =
+        { TextBlock.FontSizeProperty, FrameworkElement.MarginProperty, TextBlock.LineStackingStrategyProperty, TextBlock.LineHeightProperty, DockPanel.DockProperty };
+        private static readonly DependencyProperty[] PropriedadesSeta = { FrameworkElement.VerticalAlignmentProperty };
+        private static readonly DependencyProperty[] PropriedadesControle = { FrameworkElement.MarginProperty };
         private readonly RibbonControl _faixa;
         private readonly RibbonTab _aba;
         private readonly FaixaDef _def;
-        private readonly ConditionalWeakTable<Image, object[]> _originais = new ConditionalWeakTable<Image, object[]>();
+        private readonly RibbonSplitButton _menuMep;
+        private ListBox _listaMenuAberta;
+        private double _alturaMenuOriginal;
+        private double _larguraMenuOriginal;
+        private ItemsPanelTemplate _painelMenuOriginal;
+        private Popup _popupMenu;
+        private double _larguraPopupOriginal;
+        private readonly ConditionalWeakTable<FrameworkElement, object[]> _originais = new ConditionalWeakTable<FrameworkElement, object[]>();
         private DispatcherOperation _operacao;
         private bool _encerrada, _falhaRegistrada;
 
@@ -28,14 +49,168 @@ namespace TrichesMEP.Hidro.Loader
             _faixa = faixa ?? throw new ArgumentNullException(nameof(faixa));
             _def = def;
             _aba = faixa.Tabs.Single(t => t.Id == def.Aba || t.Title == def.Aba);
+            _menuMep = _aba.Panels.Where(p => p.Source != null).SelectMany(p => p.Source.Items).OfType<RibbonSplitButton>()
+                .FirstOrDefault(b => b.Id?.Split('%').Last() == "TrichesMEPHidro_FerramentasMep");
+            if (_menuMep != null)
+            {
+                _menuMep.DropDownOpened += MenuAberto;
+                _menuMep.DropDownClosed += MenuFechado;
+            }
             _aba.Activated += LayoutAlterado;
             _faixa.AutoHideModeChanged += LayoutAlterado;
             _faixa.Loaded += Carregada;
+            _faixa.SizeChanged += TamanhoAlterado;
             Agendar();
         }
 
         private void LayoutAlterado(object sender, EventArgs e) => Agendar();
         private void Carregada(object sender, RoutedEventArgs e) => Agendar();
+        private void TamanhoAlterado(object sender, SizeChangedEventArgs e) => Agendar();
+
+        private void MenuAberto(object sender, EventArgs e)
+        {
+            // O popup é medido depois da abertura. A ListBox nativa pode pedir mais altura que a janela
+            // recebida do Windows, sem perceber que as últimas linhas ficaram fora da área visível.
+            _faixa.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+            {
+                try
+                {
+                    if (_encerrada || _listaMenuAberta != null) return;
+                    foreach (PresentationSource fonte in PresentationSource.CurrentSources)
+                    {
+                        if (!fonte.Dispatcher.CheckAccess()) continue;
+                        if (!(fonte.RootVisual is FrameworkElement raiz) || !ReferenceEquals(raiz.DataContext, _menuMep)) continue;
+                        var lista = Descendentes(raiz).OfType<ListBox>().FirstOrDefault(l => l.Name == "PART_ListButtonList");
+                        if (lista == null || raiz.ActualHeight <= 0) continue;
+                        _alturaMenuOriginal = lista.MaxHeight;
+                        _larguraMenuOriginal = lista.MaxWidth;
+                        _painelMenuOriginal = lista.ItemsPanel;
+                        _listaMenuAberta = lista;
+                        _popupMenu = raiz.Parent as Popup;
+                        if (_popupMenu != null) _larguraPopupOriginal = _popupMenu.MaxWidth;
+                        double larguraDisponivel = Math.Min(_faixa.ActualWidth, LarguraUtilDoPopup(fonte));
+                        if (OrganizarMenu(lista, larguraDisponivel, raiz.ActualHeight, _popupMenu))
+                            lista.LayoutUpdated += ConferirLarguraDoMenu;
+                        break;
+                    }
+                }
+                catch (Exception ex) { RegistrarFalha(ex); }
+            }));
+        }
+
+        private void MenuFechado(object sender, EventArgs e)
+        {
+            if (_listaMenuAberta == null) return;
+            try
+            {
+                RestaurarUmaColuna(_listaMenuAberta);
+                _listaMenuAberta.SetCurrentValue(FrameworkElement.MaxHeightProperty, _alturaMenuOriginal);
+            }
+            catch (Exception ex) { RegistrarFalha(ex); }
+            finally { _listaMenuAberta = null; _painelMenuOriginal = null; _popupMenu = null; }
+        }
+
+        private void ConferirLarguraDoMenu(object sender, EventArgs e)
+        {
+            var lista = _listaMenuAberta;
+            if (lista == null || !lista.IsArrangeValid) return;
+            try
+            {
+                var painel = Descendentes(lista).OfType<ColunasMenuMep>().FirstOrDefault();
+                if (painel == null || !painel.IsArrangeValid) return;
+                var viewport = Ancestrais(painel).OfType<ScrollContentPresenter>().FirstOrDefault();
+                if (viewport == null || !viewport.IsArrangeValid || viewport.ActualWidth <= 0) return;
+                var area = Limites(painel, viewport);
+                if (area.Left < -0.5 || area.Right > viewport.ActualWidth + 0.5)
+                    RestaurarUmaColuna(lista, preservarFoco: true);
+            }
+            catch (Exception ex) { RegistrarFalha(ex); }
+        }
+
+        private void RestaurarUmaColuna(ListBox lista, bool preservarFoco = false)
+        {
+            lista.LayoutUpdated -= ConferirLarguraDoMenu;
+            var popup = _popupMenu;
+            var painel = _painelMenuOriginal;
+            int indiceFocado = -1;
+            if (preservarFoco && popup?.IsOpen == true && lista.IsKeyboardFocusWithin &&
+                Keyboard.FocusedElement is DependencyObject foco &&
+                ItemsControl.ContainerFromElement(lista, foco) is ListBoxItem linha)
+            {
+                int indice = lista.ItemContainerGenerator.IndexFromContainer(linha);
+                // O Revit fecha o popup se o item focado desaparecer durante a troca de painel.
+                if (indice >= 0 && ReferenceEquals(Keyboard.Focus(lista), lista)) indiceFocado = indice;
+            }
+            lista.SetCurrentValue(ItemsControl.ItemsPanelProperty, painel);
+            lista.SetCurrentValue(FrameworkElement.MaxWidthProperty, _larguraMenuOriginal);
+            if (popup != null) popup.SetCurrentValue(FrameworkElement.MaxWidthProperty, _larguraPopupOriginal);
+            if (indiceFocado < 0) return;
+            lista.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+            {
+                if (_encerrada || !popup.IsOpen || !ReferenceEquals(Keyboard.FocusedElement, lista) ||
+                    lista.ItemsPanel != painel || indiceFocado >= lista.Items.Count) return;
+                lista.ScrollIntoView(lista.Items[indiceFocado]);
+                lista.UpdateLayout();
+                if (popup.IsOpen && ReferenceEquals(Keyboard.FocusedElement, lista) &&
+                    lista.ItemContainerGenerator.ContainerFromIndex(indiceFocado) is ListBoxItem item) item.Focus();
+            }));
+        }
+
+        private static double LarguraUtilDoPopup(PresentationSource fonte)
+        {
+            if (!(fonte is HwndSource janela) || janela.CompositionTarget == null) return 0;
+            IntPtr monitor = MonitorFromWindow(janela.Handle, 2); // MONITOR_DEFAULTTONEAREST
+            var info = new InfoMonitor { Tamanho = Marshal.SizeOf<InfoMonitor>() };
+            if (monitor == IntPtr.Zero || !GetMonitorInfo(monitor, ref info)) return 0;
+            var largura = new Vector(info.AreaUtil.Direita - info.AreaUtil.Esquerda, 0);
+            return janela.CompositionTarget.TransformFromDevice.Transform(largura).X;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct RetanguloMonitor
+        {
+            internal int Esquerda, Topo, Direita, Base;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct InfoMonitor
+        {
+            internal int Tamanho;
+            internal RetanguloMonitor Monitor, AreaUtil;
+            internal uint Flags;
+        }
+
+        [DllImport("user32.dll", ExactSpelling = true)]
+        private static extern IntPtr MonitorFromWindow(IntPtr janela, uint flags);
+
+        [DllImport("user32.dll", EntryPoint = "GetMonitorInfoW", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool GetMonitorInfo(IntPtr monitor, ref InfoMonitor info);
+
+        internal static bool OrganizarMenu(ListBox lista, double larguraDisponivel, double alturaDisponivel, Popup popup)
+        {
+            if (lista.ActualHeight > alturaDisponivel)
+                lista.SetCurrentValue(FrameworkElement.MaxHeightProperty, alturaDisponivel);
+            double acumulada = 0;
+            var separacoes = new List<KeyValuePair<int,double>>();
+            for (int i = 0; i < lista.Items.Count; i++)
+            {
+                var linha = lista.ItemContainerGenerator.ContainerFromIndex(i) as ListBoxItem;
+                if (linha == null || linha.DesiredSize.Height <= 0) { separacoes.Clear(); break; }
+                acumulada += linha.DesiredSize.Height;
+                if (lista.Items[i] is RibbonSeparator) separacoes.Add(new KeyValuePair<int,double>(i + 1, acumulada));
+            }
+            // Quebra depois de um grupo inteiro. A segunda coluna deve caber na altura da primeira.
+            var primeira = separacoes.FirstOrDefault(p => p.Value >= acumulada / 2 && p.Value < acumulada);
+            double larguraDuasColunas = 2 * lista.ActualWidth + 8;
+            if (primeira.Key <= 0 || popup == null || larguraDuasColunas > larguraDisponivel) return false;
+            var painel = new FrameworkElementFactory(typeof(ColunasMenuMep));
+            painel.SetValue(ColunasMenuMep.InicioDaDireitaProperty, primeira.Key);
+            popup.SetCurrentValue(FrameworkElement.MaxWidthProperty, larguraDuasColunas);
+            lista.SetCurrentValue(FrameworkElement.MaxWidthProperty, larguraDuasColunas);
+            lista.SetCurrentValue(ItemsControl.ItemsPanelProperty, new ItemsPanelTemplate(painel));
+            return true;
+        }
 
         private void Agendar()
         {
@@ -55,19 +230,32 @@ namespace TrichesMEP.Hidro.Loader
             {
                 string[] ids = _def.Botoes.Where(b => b.Painel == painel.Panel.Source.Title && b.Formato != FaixaDef.FormatoPequeno)
                     .Select(b => "TrichesMEPHidro_" + b.Id).ToArray();
-                var botoes = painel.Panel.Source.Items.OfType<RibbonButton>()
+                var itens = painel.Panel.Source.Items;
+                int indiceMenu = itens.IndexOf(_menuMep);
+                bool menuDepoisDeVentilar = indiceMenu > 0 &&
+                    itens[indiceMenu - 1].Id?.Split('%').Last() == "TrichesMEPHidro_VentilarRamal";
+                var botoes = itens.OfType<RibbonButton>()
                     .Where(b => ids.Any(id => b.Id == id || (b.Id != null && b.Id.EndsWith("%" + id, StringComparison.Ordinal)))).ToArray();
                 foreach (var controle in Descendentes(painel).OfType<RibbonItemControl>())
                 {
                     var modelo = botoes.SingleOrDefault(b => ReferenceEquals(controle.DataContext, b) || ReferenceEquals(controle.Content, b));
                     if (modelo == null || modelo.LargeImage == null) continue;
+                    bool menuMep = ReferenceEquals(modelo, _menuMep);
+                    if (menuMep && menuDepoisDeVentilar)
+                    {
+                        var margem = (Thickness)Originais(controle, PropriedadesControle)[0];
+                        controle.SetCurrentValue(FrameworkElement.MarginProperty,
+                            new Thickness(margem.Left + EspacoAntesDoMenuMep, margem.Top, margem.Right, margem.Bottom));
+                    }
                     var imagens = Descendentes(controle).OfType<Image>()
                         .Where(i => i.Name == "mImage" && ReferenceEquals(i.Source, modelo.LargeImage)).ToArray();
                     if (imagens.Length != 1) { RegistrarFalha(); continue; }
                     var imagem = imagens[0];
                     var botao = Ancestrais(imagem).TakeWhile(p => !ReferenceEquals(p, controle)).OfType<FrameworkElement>()
-                        .FirstOrDefault(e => e.Name == "mButton");
-                    if (botao == null || !Ampliar(imagem, botao)) RegistrarFalha();
+                        .FirstOrDefault(e => e.Name == "mButton" || (modelo is RibbonSplitButton && e.Name == "mDropDownButton"));
+                    var id = modelo.Id.Split('%').Last();
+                    bool usarEspacoDaFaixa = EspacamentoFaixa.RamalCompacto(id) || menuMep;
+                    if (botao == null || !Ampliar(imagem, botao, usarEspacoDaFaixa)) RegistrarFalha();
                 }
             }
         }
@@ -76,22 +264,59 @@ namespace TrichesMEP.Hidro.Loader
             painel?.Panel?.Source != null && ReferenceEquals(painel.Tab, aba) && aba.Panels.Any(p => ReferenceEquals(p, painel.Panel)) &&
             def.Paineis.Contains(painel.Panel.Source.Title);
 
-        internal bool Ampliar(Image imagem, FrameworkElement botao)
+        internal bool Ampliar(Image imagem, FrameworkElement botao, bool usarEspacoDaFaixa)
         {
-            object[] anteriores = _originais.GetValue(imagem, i => Propriedades.Select(i.GetValue).ToArray());
             bool aplicada = false;
+            var rotulos = Descendentes(botao).OfType<FrameworkElement>()
+                .Where(e => (e is TextBlock || e is AccessText) && e.Visibility == Visibility.Visible &&
+                    e.ActualWidth > 0 && e.ActualHeight > 0).ToArray();
+            var compactos = rotulos.OfType<TextBlock>().Where(t => usarEspacoDaFaixa && t.Name == "mText").ToArray();
+            bool temMenu = usarEspacoDaFaixa && botao.Name == "mDropDownButton";
+            var seta = temMenu ? Descendentes(botao).OfType<Path>().FirstOrDefault(p => p.Name == "mArrow") : null;
             try
             {
-                imagem.SetCurrentValue(FrameworkElement.WidthProperty, 48.0);
-                imagem.SetCurrentValue(FrameworkElement.HeightProperty, 48.0);
+                Originais(imagem, Propriedades);
+                if (temMenu && seta == null) return false;
                 imagem.SetCurrentValue(Image.StretchProperty, Stretch.Uniform);
                 imagem.SetCurrentValue(FrameworkElement.MarginProperty, new Thickness(2, 0, 2, 0));
-                botao.UpdateLayout();
-                var rotulos = Descendentes(botao).OfType<FrameworkElement>()
-                    .Where(e => (e is TextBlock || e is AccessText) && e.Visibility == Visibility.Visible && e.ActualWidth > 0 && e.ActualHeight > 0).ToArray();
-                Rect figura = Limites(imagem, botao);
-                aplicada = Math.Abs(imagem.ActualWidth - 48) < 0.01 && Math.Abs(imagem.ActualHeight - 48) < 0.01 &&
-                    Dentro(figura, botao) && rotulos.Length > 0 && rotulos.All(r => Dentro(Limites(r, botao), botao) && figura.Bottom <= Limites(r, botao).Top + 0.5);
+                foreach (var t in compactos)
+                {
+                    var original = Originais(t, PropriedadesRotulo);
+                    t.SetCurrentValue(TextBlock.FontSizeProperty, Math.Min((double)original[0], 11.5));
+                    t.SetCurrentValue(FrameworkElement.MarginProperty, new Thickness(0));
+                    t.SetCurrentValue(TextBlock.LineStackingStrategyProperty, LineStackingStrategy.BlockLineHeight);
+                    t.SetCurrentValue(TextBlock.LineHeightProperty, 13.0);
+                    if (seta != null && VisualTreeHelper.GetParent(seta) is DockPanel painelTexto && painelTexto.Children.Contains(t))
+                    {
+                        // O template do Revit empilha texto e seta. Na mesma linha, ambos ficam dentro do botão do menu.
+                        t.SetCurrentValue(DockPanel.DockProperty, Dock.Left);
+                        Originais(seta, PropriedadesSeta);
+                        seta.SetCurrentValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+                    }
+                }
+                var larguras = compactos.ToDictionary(t => t, t => new FormattedText(t.Text ?? "", CultureInfo.CurrentUICulture,
+                    t.FlowDirection, new Typeface(t.FontFamily, t.FontStyle, t.FontWeight, t.FontStretch), t.FontSize,
+                    Brushes.Black, VisualTreeHelper.GetDpi(t).PixelsPerDip).WidthIncludingTrailingWhitespace);
+                foreach (double tamanho in usarEspacoDaFaixa ? TamanhosModelagem : TamanhoPadrao)
+                {
+                    imagem.SetCurrentValue(FrameworkElement.WidthProperty, tamanho);
+                    imagem.SetCurrentValue(FrameworkElement.HeightProperty, tamanho);
+                    botao.UpdateLayout();
+                    Rect figura = Limites(imagem, botao);
+                    aplicada = Math.Abs(imagem.ActualWidth - tamanho) < 0.01 && Math.Abs(imagem.ActualHeight - tamanho) < 0.01 &&
+                        Dentro(figura, botao) && rotulos.Length > 0 && rotulos.All(r => r.ActualWidth > 0 && r.ActualHeight > 0 &&
+                            Dentro(Limites(r, botao), botao) && figura.Bottom <= Limites(r, botao).Top + 0.5) &&
+                        larguras.All(r => r.Key.ActualWidth + 1 >= r.Value) && (seta == null || Dentro(Limites(seta, botao), botao));
+                    if (!aplicada) continue;
+                    if (usarEspacoDaFaixa)
+                    {
+                        // Reduz o tamanho que já cabia no botão, sem deixar um candidato maior ocupar a folga.
+                        imagem.SetCurrentValue(FrameworkElement.WidthProperty, tamanho * EscalaIconesModelagem);
+                        imagem.SetCurrentValue(FrameworkElement.HeightProperty, tamanho * EscalaIconesModelagem);
+                        botao.UpdateLayout();
+                    }
+                    break;
+                }
                 return aplicada;
             }
             catch (Exception ex) { RegistrarFalha(ex); return false; }
@@ -99,10 +324,21 @@ namespace TrichesMEP.Hidro.Loader
             {
                 if (!aplicada)
                 {
-                    for (int i = 0; i < Propriedades.Length; i++) imagem.SetCurrentValue(Propriedades[i], anteriores[i]);
+                    Restaurar(imagem, Propriedades);
+                    foreach (var t in compactos) Restaurar(t, PropriedadesRotulo);
+                    if (seta != null) Restaurar(seta, PropriedadesSeta);
                     botao.UpdateLayout();
                 }
             }
+        }
+
+        private object[] Originais(FrameworkElement elemento, DependencyProperty[] propriedades) =>
+            _originais.GetValue(elemento, original => propriedades.Select(original.GetValue).ToArray());
+
+        private void Restaurar(FrameworkElement elemento, DependencyProperty[] propriedades)
+        {
+            if (!_originais.TryGetValue(elemento, out var valores)) return;
+            for (int i = 0; i < propriedades.Length; i++) elemento.SetCurrentValue(propriedades[i], valores[i]);
         }
 
         private static Rect Limites(FrameworkElement elemento, FrameworkElement botao) =>
@@ -140,6 +376,13 @@ namespace TrichesMEP.Hidro.Loader
             _aba.Activated -= LayoutAlterado;
             _faixa.AutoHideModeChanged -= LayoutAlterado;
             _faixa.Loaded -= Carregada;
+            _faixa.SizeChanged -= TamanhoAlterado;
+            if (_menuMep != null)
+            {
+                _menuMep.DropDownOpened -= MenuAberto;
+                _menuMep.DropDownClosed -= MenuFechado;
+                MenuFechado(_menuMep, EventArgs.Empty);
+            }
             _operacao?.Abort();
             _operacao = null;
         }
