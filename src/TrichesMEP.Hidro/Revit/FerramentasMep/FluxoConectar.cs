@@ -7,11 +7,10 @@ using Autodesk.Revit.UI;
 using Autodesk.Revit.UI.Selection;
 using TrichesMEP.Hidro.Core.FerramentasMep;
 using TrichesMEP.Hidro.Core.Infra;
-using TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria;
 
 namespace TrichesMEP.Hidro.Revit.FerramentasMep
 {
-    /// <summary>Fluxos do Conectar (simples, alinhar e cadeias) e do Alinhar 3D. Recusas saem como InvalidOperationException,
+    /// <summary>Fluxos do Conectar (simples, alinhar e cadeias), do Alinhar 3D e do Desconectar (simples e tudo). Recusas saem como InvalidOperationException,
     /// que a <c>ExecucaoDeFerramenta</c> transforma em aviso; tudo que altera o modelo roda numa transação só.</summary>
     internal static class FluxoConectar
     {
@@ -36,7 +35,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             // O fixo nunca anda, mesmo pré-selecionado.
             var grupo = new HashSet<ElementId>(juntos.Select(e => e.Id)) { movel.Id };
             grupo.Remove(fixo.Id);
-            EmTransacao(d, nome, () =>
+            OperacoesMep.EmTransacao(d, nome, () =>
             {
                 if (alinhar) Girar(d, grupo, MovimentoMep.ParaOpor(par));
                 OperacoesMep.Mover(d, grupo, MovimentoMep.Translacao(par));
@@ -65,7 +64,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             Log.Info(nome + ": " + passos.Count + " de " + outros.Count + " elementos ligados; ordem " +
                 string.Join(", ", passos.Select(p => p.IdElemento)) + ".");
 
-            EmTransacao(d, nome, () =>
+            OperacoesMep.EmTransacao(d, nome, () =>
             {
                 foreach (var passo in passos)
                 {
@@ -76,6 +75,40 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                 }
             });
         }
+
+        /// <summary>Desliga o que liga um elemento ao outro; a geometria não muda.</summary>
+        internal static void Desconectar(UIDocument ui)
+        {
+            Element primeiro = SelecaoMep.Pedir(ui, "Escolha o primeiro elemento");
+            Element segundo = SelecaoMep.Pedir(ui, "Escolha o segundo elemento");
+            string recusa = ValidacaoDeEscolha.DoisElementos(primeiro.Id.IntegerValue, segundo.Id.IntegerValue);
+            if (recusa != null) throw new InvalidOperationException(recusa);
+            Desligar(ui.Document, "Desconectar", Ligacoes(primeiro, segundo).ToList(), "Os elementos não estão ligados entre si.");
+        }
+
+        /// <summary>Usa a pré-seleção com dois ou mais elementos, ou pede a seleção; desliga todas as ligações entre eles.</summary>
+        internal static void DesconectarTudo(UIDocument ui)
+        {
+            var selecionados = SelecaoMep.PreSelecao(ui);
+            if (selecionados.Count < 2) selecionados = SelecaoMep.PedirVarios(ui, "Selecione os elementos a desconectar e clique em Concluir");
+            if (selecionados.Count < 2) throw new InvalidOperationException("Selecione dois ou mais elementos para desconectar.");
+            var ligacoes = selecionados.SelectMany((a, i) => selecionados.Skip(i + 1).SelectMany(b => Ligacoes(a, b))).ToList();
+            Desligar(ui.Document, "Desconectar tudo", ligacoes, "Os elementos selecionados não estão ligados entre si.");
+        }
+
+        private static void Desligar(Document d, string nome, IReadOnlyList<(Connector A, Connector B)> ligacoes, string semLigacao)
+        {
+            if (ligacoes.Count == 0) throw new InvalidOperationException(semLigacao);
+            Log.Info(nome + ": " + ligacoes.Count + " ligações desfeitas.");
+            OperacoesMep.EmTransacao(d, nome, () => { foreach (var (a, b) in ligacoes) OperacoesMep.Desligar(a, b); });
+        }
+
+        /// <summary>Pares de pontas de <paramref name="a"/> e <paramref name="b"/> ligadas uma à outra.</summary>
+        private static IEnumerable<(Connector A, Connector B)> Ligacoes(Element a, Element b) =>
+            from ca in ConectoresRevit.Ler(a).Where(c => c.Ligado).Select(c => ConectoresRevit.DoRevit(a, c.Id))
+            from cb in ConectoresRevit.Ler(b).Where(c => c.Ligado).Select(c => ConectoresRevit.DoRevit(b, c.Id))
+            where ca.IsConnectedTo(cb)
+            select (ca, cb);
 
         private static string Texto(MotivoSemPar motivo) =>
             motivo == MotivoSemPar.MauAlinhamento ? "Os conectores não estão alinhados. Use Conectar e alinhar." :
@@ -92,20 +125,6 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
         {
             d.Regenerate();
             OperacoesMep.Ligar(d, ConectoresRevit.DoRevit(fixo, conectorFixo), ConectoresRevit.DoRevit(movel, conectorMovel));
-        }
-
-        private static void EmTransacao(Document d, string nome, Action corpo)
-        {
-            using (var tx = new Transaction(d, nome))
-            {
-                if (tx.Start() != TransactionStatus.Started) throw new InvalidOperationException("O Revit não abriu a transação.");
-                var falhas = new MontadorRamal.ErrosMontagem();
-                tx.SetFailureHandlingOptions(tx.GetFailureHandlingOptions().SetClearAfterRollback(true)
-                    .SetFailuresPreprocessor(falhas).SetForcedModalHandling(true));
-                corpo(); // uma exceção aqui sai sem Commit, e o Dispose reverte
-                if (tx.Commit() != TransactionStatus.Committed)
-                    throw new InvalidOperationException(falhas.Mensagem ?? "O Revit reverteu a operação.");
-            }
         }
 
         /// <summary>Restringe o pedido do fixo aos elementos da cadeia.</summary>

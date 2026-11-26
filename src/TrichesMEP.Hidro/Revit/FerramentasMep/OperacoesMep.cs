@@ -11,6 +11,21 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
     /// <summary>Operações das Ferramentas MEP sobre o modelo. Rodam dentro da transação do comando, que reverte tudo na falha.</summary>
     internal static class OperacoesMep
     {
+        /// <summary>Roda <paramref name="corpo"/> numa transação só: exceção ou falha do Revit revertem tudo.</summary>
+        internal static void EmTransacao(Document d, string nome, Action corpo)
+        {
+            using (var tx = new Transaction(d, nome))
+            {
+                if (tx.Start() != TransactionStatus.Started) throw new InvalidOperationException("O Revit não abriu a transação.");
+                var falhas = new MontadorRamal.ErrosMontagem();
+                tx.SetFailureHandlingOptions(tx.GetFailureHandlingOptions().SetClearAfterRollback(true)
+                    .SetFailuresPreprocessor(falhas).SetForcedModalHandling(true));
+                corpo(); // uma exceção aqui sai sem Commit, e o Dispose reverte
+                if (tx.Commit() != TransactionStatus.Committed)
+                    throw new InvalidOperationException(falhas.Mensagem ?? "O Revit reverteu a operação.");
+            }
+        }
+
         internal static void Mover(Document d, ICollection<ElementId> ids, Ponto vetorMm)
         {
             RecusarFixados(d, ids);

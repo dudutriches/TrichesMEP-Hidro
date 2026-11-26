@@ -1,0 +1,44 @@
+using System;
+using System.Globalization;
+using System.Linq;
+using Autodesk.Revit.DB;
+using Autodesk.Revit.UI;
+using Autodesk.Revit.UI.Selection;
+using TrichesMEP.Hidro.Core.FerramentasMep;
+using TrichesMEP.Hidro.Core.Infra;
+
+namespace TrichesMEP.Hidro.Revit.FerramentasMep
+{
+    /// <summary>Fluxo do Girar conexão: gira em torno da única ponta ligada, somando à posição atual.</summary>
+    internal static class FluxoGirar
+    {
+        /// <summary>Usa a conexão pré-selecionada, se houver uma só, ou pede uma. Positivo é anti-horário visto da ponta do
+        /// eixo, que é a direção do conector ligado.</summary>
+        internal static void Executar(UIDocument ui, double graus)
+        {
+            Document d = ui.Document;
+            var filtro = new FiltroConexao(d);
+            var pre = SelecaoMep.PreSelecao(ui).Where(filtro.AllowElement).ToList();
+            Element conexao = pre.Count == 1 ? pre[0]
+                : d.GetElement(ui.Selection.PickObject(ObjectType.Element, filtro, "Escolha a conexão a girar"));
+
+            EixoDeGiro eixo = GiroDeConexao.Eixo(ConectoresRevit.Ler(conexao));
+            if (eixo.Motivo != MotivoSemEixo.Nenhum) throw new InvalidOperationException(GiroDeConexao.Texto(eixo.Motivo));
+            string nome = "Girar " + graus.ToString("0.###", CultureInfo.InvariantCulture) + "°";
+            Log.Info(nome + ": conexão " + conexao.Id.IntegerValue + ".");
+            OperacoesMep.EmTransacao(d, nome, () => OperacoesMep.Girar(d, conexao.Id, eixo.OrigemMm, eixo.Direcao, graus * Math.PI / 180));
+        }
+
+        /// <summary>Conexões e acessórios: elementos com conector de tubulação que não são tubos.</summary>
+        private sealed class FiltroConexao : ISelectionFilter
+        {
+            private readonly FiltroMep _mep;
+
+            internal FiltroConexao(Document d) { _mep = new FiltroMep(d); }
+
+            public bool AllowElement(Element elemento) => !(elemento is MEPCurve) && _mep.AllowElement(elemento);
+
+            public bool AllowReference(Reference referencia, XYZ ponto) => false;
+        }
+    }
+}

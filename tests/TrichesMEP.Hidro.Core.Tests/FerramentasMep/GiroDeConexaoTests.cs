@@ -42,5 +42,26 @@ namespace TrichesMEP.Hidro.Core.Tests.FerramentasMep
             Assert.Equal("A conexão não está ligada a nenhum tubo, então não há eixo para girar.", GiroDeConexao.Texto(e.Motivo));
             Assert.Null(GiroDeConexao.Texto(MotivoSemEixo.Nenhum));
         }
+
+        [Theory]
+        [InlineData("90", 90)]
+        [InlineData("-45", -45)]
+        [InlineData("22,5", 22.5)]
+        [InlineData(" 360 ", 360)]
+        [InlineData("-360", -360)]
+        public void AnguloDentroDaFaixaELido(string texto, double esperado)
+        {
+            Assert.True(GiroDeConexao.TentarLerGraus(texto, out double graus));
+            Assert.Equal(esperado, graus, 9);
+        }
+
+        [Theory]
+        [InlineData("360,1")]
+        [InlineData("-400")]
+        [InlineData("")]
+        [InlineData(null)]
+        [InlineData("abc")]
+        [InlineData("NaN")]
+        public void AnguloForaDaFaixaOuInvalidoRecusa(string texto) => Assert.False(GiroDeConexao.TentarLerGraus(texto, out _));
     }
 }

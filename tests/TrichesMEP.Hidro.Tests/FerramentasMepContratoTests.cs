@@ -12,12 +12,6 @@ namespace TrichesMEP.Hidro.Tests
     {
         private const string Espaco = "TrichesMEP.Hidro.Comandos.FerramentasMep";
 
-        // Comandos da etapa 1 que chegam na Tarefa 7, que esvazia esta lista.
-        private static readonly string[] Pendentes =
-        {
-            "Desconectar", "DesconectarTudo", "GirarLivre", "Girar45", "Girar90", "Girar180"
-        };
-
         [Fact]
         public void CadaItemDaListaTemClasseDeComandoNoPlugin()
         {
@@ -27,7 +21,7 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Contains("EmBreve", classes);
 
             var plugin = Repositorio.Produto("TrichesMEP.Hidro");
-            string[] semClasse = classes.Except(Pendentes).Where(nome => !EhComando(plugin.GetType(Espaco + "." + nome, false))).ToArray();
+            string[] semClasse = classes.Where(nome => !EhComando(plugin.GetType(Espaco + "." + nome, false))).ToArray();
             Assert.True(semClasse.Length == 0, "faixa.json cita comandos de " + Espaco + " que não são classes públicas de comando, " +
                 "com construtor sem parâmetros, em TrichesMEP.Hidro.dll:\n" + string.Join("\n", semClasse));
         }

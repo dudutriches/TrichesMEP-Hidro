@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using TrichesMEP.Hidro.Core.Geometria;
 
@@ -29,6 +31,13 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
             if (ligados.Count > 1) return new EixoDeGiro(default, default, MotivoSemEixo.Travada);
             return new EixoDeGiro(ligados[0].OrigemMm, Vetor.Unitario(ligados[0].Direcao), MotivoSemEixo.Nenhum);
         }
+
+        public const double LimiteGraus = 360;
+
+        /// <summary>Ângulo digitado no Girar livre, com vírgula ou ponto; só vale de −360° a 360°.</summary>
+        public static bool TentarLerGraus(string texto, out double graus) =>
+            double.TryParse((texto ?? "").Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out graus)
+            && Math.Abs(graus) <= LimiteGraus;
 
         /// <summary>Texto do aviso; nulo quando há eixo.</summary>
         public static string Texto(MotivoSemEixo m)
