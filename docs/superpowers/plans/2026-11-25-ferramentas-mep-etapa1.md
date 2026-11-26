@@ -143,6 +143,7 @@ Regra de `Escolher`: avalia todos os pares; recusa conector ligado (`SemConector
 **Files:**
 - Modify: `src/TrichesMEP.Hidro.Loader/FaixaDef.cs`, `Faixa.cs`, `EspacamentoFaixa.cs`, `ImagensFaixa.cs`, `Proxies.cs`, `App.cs`, `faixa-padrao.json`
 - Modify: `src/TrichesMEP.Hidro/faixa.json`
+- Modify: `tools/empacotar.ps1` (aceita a lista `FerramentasMep`, valida o comando de cada item e confere e copia os ícones dos itens)
 - Test: `tests/TrichesMEP.Hidro.Loader.Tests/FaixaDefTests.cs`, `ProxiesTests.cs`
 
 **Interfaces:**
@@ -230,7 +231,7 @@ Desconectar: pedidos "Escolha o primeiro elemento" e "Escolha o segundo elemento
 
 Estilo do README dos ícones (tubo cinza, conexão azul em perspectiva, seta de fluxo); uma metáfora própria por ação.
 
-- [ ] **Step 1:** Desenhar, renderizar e rodar `tools/preparar-icones.ps1`.
+- [ ] **Step 1:** Desenhar, renderizar e rodar `tools/preparar-icones.ps1`. Até aqui o `tools/empacotar.ps1` recusa o pacote com `icone ausente`, porque já confere os ícones da lista e dos 23 itens.
 - [ ] **Step 2:** Montar uma prancha com os tamanhos 16, 32 e 128 px e mostrar ao usuário. Expected: aprovação antes do PR.
 - [ ] **Step 3: Commit** `feat(ferramentas-mep): icones da lista`
 
