@@ -1,0 +1,2456 @@
+{
+  "comentario": "Coordenadas em mm, relativas a origem de cada caso; z relativo a cota do tubo de referencia. Os comandos usam chaves neutras; a configuracao local liga cada chave ao comando do plugin de referencia e cada espera ao texto do log dele.",
+  "casos": [
+    {
+      "id": "C01",
+      "descricao": "Colineares, folga de 500 mm",
+      "tubos": [
+        {
+          "papel": "fixo",
+          "deMm": [
+            0,
+            0,
+            0
+          ],
+          "paraMm": [
+            1500,
+            0,
+            0
+          ]
+        },
+        {
+          "papel": "movel",
+          "deMm": [
+            2000,
+            0,
+            0
+          ],
+          "paraMm": [
+            3500,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C02",
+      "descricao": "Paralelos afastados 400 mm em planta",
+      "tubos": [
+        {
+          "papel": "fixo",
+          "deMm": [
+            0,
+            0,
+            0
+          ],
+          "paraMm": [
+            1500,
+            0,
+            0
+          ]
+        },
+        {
+          "papel": "movel",
+          "deMm": [
+            2000,
+            400,
+            0
+          ],
+          "paraMm": [
+            3500,
+            400,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C03",
+      "descricao": "Perpendiculares em L, sem tocar",
+      "tubos": [
+        {
+          "papel": "fixo",
+          "deMm": [
+            0,
+            0,
+            0
+          ],
+          "paraMm": [
+            1500,
+            0,
+            0
+          ]
+        },
+        {
+          "papel": "movel",
+          "deMm": [
+            2000,
+            500,
+            0
+          ],
+          "paraMm": [
+            2000,
+            2000,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C04",
+      "descricao": "Fixo com 1% de declividade, movel plano",
+      "tubos": [
+        {
+          "papel": "fixo",
+          "deMm": [
+            0,
+            0,
+            0
+          ],
+          "paraMm": [
+            1500,
+            0,
+            -15
+          ]
+        },
+        {
+          "papel": "movel",
+          "deMm": [
+            2000,
+            0,
+            0
+          ],
+          "paraMm": [
+            3500,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C05",
+      "descricao": "Tres colineares com folgas de 300 mm",
+      "tubos": [
+        {
+          "papel": "a",
+          "deMm": [
+            0,
+            0,
+            0
+          ],
+          "paraMm": [
+            1000,
+            0,
+            0
+          ]
+        },
+        {
+          "papel": "b",
+          "deMm": [
+            1300,
+            0,
+            0
+          ],
+          "paraMm": [
+            2300,
+            0,
+            0
+          ]
+        },
+        {
+          "papel": "c",
+          "deMm": [
+            2600,
+            0,
+            0
+          ],
+          "paraMm": [
+            3600,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C06",
+      "descricao": "Paralelos afastados 400 mm em planta",
+      "tubos": [
+        {
+          "papel": "fixo",
+          "deMm": [
+            0,
+            0,
+            0
+          ],
+          "paraMm": [
+            1500,
+            0,
+            0
+          ]
+        },
+        {
+          "papel": "movel",
+          "deMm": [
+            2000,
+            400,
+            0
+          ],
+          "paraMm": [
+            3500,
+            400,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C07",
+      "descricao": "Movel girado 15 graus em planta",
+      "tubos": [
+        {
+          "papel": "fixo",
+          "deMm": [
+            0,
+            0,
+            0
+          ],
+          "paraMm": [
+            1500,
+            0,
+            0
+          ]
+        },
+        {
+          "papel": "movel",
+          "deMm": [
+            2000,
+            300,
+            0
+          ],
+          "paraMm": [
+            3352,
+            662,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C08",
+      "descricao": "Dois tubos ligados por cotovelo",
+      "tubos": [
+        {
+          "papel": "a",
+          "deMm": [
+            0,
+            0,
+            0
+          ],
+          "paraMm": [
+            1500,
+            0,
+            0
+          ]
+        },
+        {
+          "papel": "b",
+          "deMm": [
+            1500,
+            0,
+            0
+          ],
+          "paraMm": [
+            1500,
+            1500,
+            0
+          ]
+        }
+      ],
+      "ligacoes": [
+        {
+          "tipo": "cotovelo",
+          "papel": "cotovelo",
+          "papeis": [
+            "a",
+            "b"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C09",
+      "descricao": "Te com tres tubos",
+      "tubos": [
+        {
+          "papel": "a",
+          "deMm": [
+            0,
+            0,
+            0
+          ],
+          "paraMm": [
+            1500,
+            0,
+            0
+          ]
+        },
+        {
+          "papel": "b",
+          "deMm": [
+            1500,
+            0,
+            0
+          ],
+          "paraMm": [
+            3000,
+            0,
+            0
+          ]
+        },
+        {
+          "papel": "ramal",
+          "deMm": [
+            1500,
+            0,
+            0
+          ],
+          "paraMm": [
+            1500,
+            1500,
+            0
+          ]
+        }
+      ],
+      "ligacoes": [
+        {
+          "tipo": "te",
+          "papel": "te",
+          "papeis": [
+            "a",
+            "b",
+            "ramal"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C10",
+      "descricao": "Principal e ramal solto a 600 mm",
+      "tubos": [
+        {
+          "papel": "principal",
+          "deMm": [
+            0,
+            0,
+            0
+          ],
+          "paraMm": [
+            3000,
+            0,
+            0
+          ]
+        },
+        {
+          "papel": "ramal",
+          "deMm": [
+            1500,
+            600,
+            0
+          ],
+          "paraMm": [
+            1500,
+            2000,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C11",
+      "descricao": "Principal e ramal solto a 600 mm",
+      "tubos": [
+        {
+          "papel": "principal",
+          "deMm": [
+            0,
+            0,
+            0
+          ],
+          "paraMm": [
+            3000,
+            0,
+            0
+          ]
+        },
+        {
+          "papel": "ramal",
+          "deMm": [
+            1500,
+            600,
+            0
+          ],
+          "paraMm": [
+            1500,
+            2000,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C12",
+      "descricao": "Ramal solto 200 mm acima do principal",
+      "tubos": [
+        {
+          "papel": "principal",
+          "deMm": [
+            0,
+            0,
+            0
+          ],
+          "paraMm": [
+            3000,
+            0,
+            0
+          ]
+        },
+        {
+          "papel": "ramal",
+          "deMm": [
+            1500,
+            600,
+            200
+          ],
+          "paraMm": [
+            1500,
+            2000,
+            200
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C13",
+      "descricao": "Ramal solto 200 mm acima do principal",
+      "tubos": [
+        {
+          "papel": "principal",
+          "deMm": [
+            0,
+            0,
+            0
+          ],
+          "paraMm": [
+            3000,
+            0,
+            0
+          ]
+        },
+        {
+          "papel": "ramal",
+          "deMm": [
+            1500,
+            600,
+            200
+          ],
+          "paraMm": [
+            1500,
+            2000,
+            200
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C14",
+      "descricao": "Ramal cruzando o principal",
+      "tubos": [
+        {
+          "papel": "principal",
+          "deMm": [
+            0,
+            0,
+            0
+          ],
+          "paraMm": [
+            3000,
+            0,
+            0
+          ]
+        },
+        {
+          "papel": "ramal",
+          "deMm": [
+            1500,
+            -500,
+            0
+          ],
+          "paraMm": [
+            1500,
+            1500,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C15",
+      "descricao": "Ramal parando a 400 mm do principal",
+      "tubos": [
+        {
+          "papel": "principal",
+          "deMm": [
+            0,
+            0,
+            0
+          ],
+          "paraMm": [
+            3000,
+            0,
+            0
+          ]
+        },
+        {
+          "papel": "ramal",
+          "deMm": [
+            1500,
+            400,
+            0
+          ],
+          "paraMm": [
+            1500,
+            1500,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C16",
+      "descricao": "Desalinhados 300 mm em planta e 200 mm em altura",
+      "tubos": [
+        {
+          "papel": "fixo",
+          "deMm": [
+            0,
+            0,
+            0
+          ],
+          "paraMm": [
+            1500,
+            0,
+            0
+          ]
+        },
+        {
+          "papel": "movel",
+          "deMm": [
+            2000,
+            300,
+            200
+          ],
+          "paraMm": [
+            3500,
+            300,
+            200
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C17",
+      "descricao": "Cotovelo entre dois tubos",
+      "tubos": [
+        {
+          "papel": "a",
+          "deMm": [
+            0,
+            0,
+            0
+          ],
+          "paraMm": [
+            1500,
+            0,
+            0
+          ]
+        },
+        {
+          "papel": "b",
+          "deMm": [
+            1500,
+            0,
+            0
+          ],
+          "paraMm": [
+            1500,
+            1500,
+            0
+          ]
+        }
+      ],
+      "ligacoes": [
+        {
+          "tipo": "cotovelo",
+          "papel": "cotovelo",
+          "papeis": [
+            "a",
+            "b"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C18",
+      "descricao": "Tubo com uma ponta livre",
+      "tubos": [
+        {
+          "papel": "tubo",
+          "deMm": [
+            0,
+            0,
+            0
+          ],
+          "paraMm": [
+            1500,
+            0,
+            0
+          ]
+        },
+        {
+          "papel": "apoio",
+          "deMm": [
+            1500,
+            0,
+            0
+          ],
+          "paraMm": [
+            1500,
+            -800,
+            0
+          ]
+        }
+      ],
+      "ligacoes": [
+        {
+          "tipo": "cotovelo",
+          "papel": "cotovelo",
+          "papeis": [
+            "tubo",
+            "apoio"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C19",
+      "descricao": "Tubo com uma ponta livre",
+      "tubos": [
+        {
+          "papel": "tubo",
+          "deMm": [
+            0,
+            0,
+            0
+          ],
+          "paraMm": [
+            1500,
+            0,
+            0
+          ]
+        },
+        {
+          "papel": "apoio",
+          "deMm": [
+            1500,
+            0,
+            0
+          ],
+          "paraMm": [
+            1500,
+            -800,
+            0
+          ]
+        }
+      ],
+      "ligacoes": [
+        {
+          "tipo": "cotovelo",
+          "papel": "cotovelo",
+          "papeis": [
+            "tubo",
+            "apoio"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C20",
+      "descricao": "Tubo com uma ponta livre",
+      "tubos": [
+        {
+          "papel": "tubo",
+          "deMm": [
+            0,
+            0,
+            0
+          ],
+          "paraMm": [
+            1500,
+            0,
+            0
+          ]
+        },
+        {
+          "papel": "apoio",
+          "deMm": [
+            1500,
+            0,
+            0
+          ],
+          "paraMm": [
+            1500,
+            -800,
+            0
+          ]
+        }
+      ],
+      "ligacoes": [
+        {
+          "tipo": "cotovelo",
+          "papel": "cotovelo",
+          "papeis": [
+            "tubo",
+            "apoio"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C21",
+      "descricao": "Tubo com uma ponta livre",
+      "tubos": [
+        {
+          "papel": "tubo",
+          "deMm": [
+            0,
+            0,
+            0
+          ],
+          "paraMm": [
+            1500,
+            0,
+            0
+          ]
+        },
+        {
+          "papel": "apoio",
+          "deMm": [
+            1500,
+            0,
+            0
+          ],
+          "paraMm": [
+            1500,
+            -800,
+            0
+          ]
+        }
+      ],
+      "ligacoes": [
+        {
+          "tipo": "cotovelo",
+          "papel": "cotovelo",
+          "papeis": [
+            "tubo",
+            "apoio"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C22",
+      "descricao": "Te ligado a um tubo so, duas bocas livres",
+      "tubos": [
+        {
+          "papel": "a",
+          "deMm": [
+            0,
+            0,
+            0
+          ],
+          "paraMm": [
+            1500,
+            0,
+            0
+          ]
+        },
+        {
+          "papel": "b",
+          "deMm": [
+            1500,
+            0,
+            0
+          ],
+          "paraMm": [
+            3000,
+            0,
+            0
+          ]
+        },
+        {
+          "papel": "ramal",
+          "deMm": [
+            1500,
+            0,
+            0
+          ],
+          "paraMm": [
+            1500,
+            1500,
+            0
+          ]
+        }
+      ],
+      "ligacoes": [
+        {
+          "tipo": "te",
+          "papel": "te",
+          "papeis": [
+            "a",
+            "b",
+            "ramal"
+          ]
+        }
+      ],
+      "apagar": [
+        "b",
+        "ramal"
+      ]
+    },
+    {
+      "id": "C23",
+      "descricao": "Rede com te e cotovelo",
+      "tubos": [
+        {
+          "papel": "a",
+          "deMm": [
+            0,
+            0,
+            0
+          ],
+          "paraMm": [
+            1500,
+            0,
+            0
+          ]
+        },
+        {
+          "papel": "b",
+          "deMm": [
+            1500,
+            0,
+            0
+          ],
+          "paraMm": [
+            3000,
+            0,
+            0
+          ]
+        },
+        {
+          "papel": "ramal",
+          "deMm": [
+            1500,
+            0,
+            0
+          ],
+          "paraMm": [
+            1500,
+            1500,
+            0
+          ]
+        },
+        {
+          "papel": "c",
+          "deMm": [
+            3000,
+            0,
+            0
+          ],
+          "paraMm": [
+            3000,
+            1200,
+            0
+          ]
+        }
+      ],
+      "ligacoes": [
+        {
+          "tipo": "te",
+          "papel": "te",
+          "papeis": [
+            "a",
+            "b",
+            "ramal"
+          ]
+        },
+        {
+          "tipo": "cotovelo",
+          "papel": "cotovelo",
+          "papeis": [
+            "b",
+            "c"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C24",
+      "descricao": "Cotovelo ligado a um tubo so",
+      "tubos": [
+        {
+          "papel": "a",
+          "deMm": [
+            0,
+            0,
+            0
+          ],
+          "paraMm": [
+            1500,
+            0,
+            0
+          ]
+        },
+        {
+          "papel": "b",
+          "deMm": [
+            1500,
+            0,
+            0
+          ],
+          "paraMm": [
+            1500,
+            1500,
+            0
+          ]
+        }
+      ],
+      "ligacoes": [
+        {
+          "tipo": "cotovelo",
+          "papel": "cotovelo",
+          "papeis": [
+            "a",
+            "b"
+          ]
+        }
+      ],
+      "apagar": [
+        "b"
+      ]
+    },
+    {
+      "id": "C25",
+      "descricao": "Cotovelo ligado a um tubo so",
+      "tubos": [
+        {
+          "papel": "a",
+          "deMm": [
+            0,
+            0,
+            0
+          ],
+          "paraMm": [
+            1500,
+            0,
+            0
+          ]
+        },
+        {
+          "papel": "b",
+          "deMm": [
+            1500,
+            0,
+            0
+          ],
+          "paraMm": [
+            1500,
+            1500,
+            0
+          ]
+        }
+      ],
+      "ligacoes": [
+        {
+          "tipo": "cotovelo",
+          "papel": "cotovelo",
+          "papeis": [
+            "a",
+            "b"
+          ]
+        }
+      ],
+      "apagar": [
+        "b"
+      ]
+    },
+    {
+      "id": "C26",
+      "descricao": "Cotovelo ligado a um tubo so",
+      "tubos": [
+        {
+          "papel": "a",
+          "deMm": [
+            0,
+            0,
+            0
+          ],
+          "paraMm": [
+            1500,
+            0,
+            0
+          ]
+        },
+        {
+          "papel": "b",
+          "deMm": [
+            1500,
+            0,
+            0
+          ],
+          "paraMm": [
+            1500,
+            1500,
+            0
+          ]
+        }
+      ],
+      "ligacoes": [
+        {
+          "tipo": "cotovelo",
+          "papel": "cotovelo",
+          "papeis": [
+            "a",
+            "b"
+          ]
+        }
+      ],
+      "apagar": [
+        "b"
+      ]
+    },
+    {
+      "id": "C27",
+      "descricao": "Principal com 1% e ramal solto a 600 mm",
+      "tubos": [
+        {
+          "papel": "principal",
+          "deMm": [
+            0,
+            0,
+            0
+          ],
+          "paraMm": [
+            3000,
+            0,
+            -30
+          ]
+        },
+        {
+          "papel": "ramal",
+          "deMm": [
+            1500,
+            600,
+            0
+          ],
+          "paraMm": [
+            1500,
+            2000,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C28",
+      "descricao": "Principal com 1% e ramal parando a 400 mm",
+      "tubos": [
+        {
+          "papel": "principal",
+          "deMm": [
+            0,
+            0,
+            0
+          ],
+          "paraMm": [
+            3000,
+            0,
+            -30
+          ]
+        },
+        {
+          "papel": "ramal",
+          "deMm": [
+            1500,
+            400,
+            0
+          ],
+          "paraMm": [
+            1500,
+            1500,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C29",
+      "descricao": "Principal com 1% e ramal plano 200 mm acima",
+      "tubos": [
+        {
+          "papel": "principal",
+          "deMm": [
+            0,
+            0,
+            0
+          ],
+          "paraMm": [
+            3000,
+            0,
+            -30
+          ]
+        },
+        {
+          "papel": "ramal",
+          "deMm": [
+            1500,
+            600,
+            200
+          ],
+          "paraMm": [
+            1500,
+            2000,
+            200
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C30",
+      "descricao": "Tres colineares com folgas de 300 mm",
+      "tubos": [
+        {
+          "papel": "a",
+          "deMm": [
+            0,
+            0,
+            0
+          ],
+          "paraMm": [
+            1000,
+            0,
+            0
+          ]
+        },
+        {
+          "papel": "b",
+          "deMm": [
+            1300,
+            0,
+            0
+          ],
+          "paraMm": [
+            2300,
+            0,
+            0
+          ]
+        },
+        {
+          "papel": "c",
+          "deMm": [
+            2600,
+            0,
+            0
+          ],
+          "paraMm": [
+            3600,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C31",
+      "descricao": "Te com tres tubos",
+      "tubos": [
+        {
+          "papel": "a",
+          "deMm": [
+            0,
+            0,
+            0
+          ],
+          "paraMm": [
+            1500,
+            0,
+            0
+          ]
+        },
+        {
+          "papel": "b",
+          "deMm": [
+            1500,
+            0,
+            0
+          ],
+          "paraMm": [
+            3000,
+            0,
+            0
+          ]
+        },
+        {
+          "papel": "ramal",
+          "deMm": [
+            1500,
+            0,
+            0
+          ],
+          "paraMm": [
+            1500,
+            1500,
+            0
+          ]
+        }
+      ],
+      "ligacoes": [
+        {
+          "tipo": "te",
+          "papel": "te",
+          "papeis": [
+            "a",
+            "b",
+            "ramal"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C32",
+      "descricao": "Tres colineares com folgas de 300 mm",
+      "tubos": [
+        {
+          "papel": "a",
+          "deMm": [
+            0,
+            0,
+            0
+          ],
+          "paraMm": [
+            1000,
+            0,
+            0
+          ]
+        },
+        {
+          "papel": "b",
+          "deMm": [
+            1300,
+            0,
+            0
+          ],
+          "paraMm": [
+            2300,
+            0,
+            0
+          ]
+        },
+        {
+          "papel": "c",
+          "deMm": [
+            2600,
+            0,
+            0
+          ],
+          "paraMm": [
+            3600,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C33",
+      "descricao": "Tres paralelos desalinhados (b a +300 mm, c a -200 mm)",
+      "tubos": [
+        {
+          "papel": "a",
+          "deMm": [
+            0,
+            0,
+            0
+          ],
+          "paraMm": [
+            1000,
+            0,
+            0
+          ]
+        },
+        {
+          "papel": "b",
+          "deMm": [
+            1300,
+            300,
+            0
+          ],
+          "paraMm": [
+            2300,
+            300,
+            0
+          ]
+        },
+        {
+          "papel": "c",
+          "deMm": [
+            2600,
+            -200,
+            0
+          ],
+          "paraMm": [
+            3600,
+            -200,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C40",
+      "descricao": "Esgoto: te com ramal perpendicular solto a 600 mm",
+      "tubos": [
+        {
+          "papel": "principal",
+          "deMm": [
+            0,
+            0,
+            0
+          ],
+          "paraMm": [
+            3000,
+            0,
+            0
+          ]
+        },
+        {
+          "papel": "ramal",
+          "deMm": [
+            1500,
+            600,
+            0
+          ],
+          "paraMm": [
+            1500,
+            2000,
+            0
+          ]
+        }
+      ],
+      "modelo": "esgoto"
+    },
+    {
+      "id": "C41",
+      "descricao": "Esgoto: te com ramal a 45 graus solto",
+      "tubos": [
+        {
+          "papel": "principal",
+          "deMm": [
+            0,
+            0,
+            0
+          ],
+          "paraMm": [
+            3000,
+            0,
+            0
+          ]
+        },
+        {
+          "papel": "ramal",
+          "deMm": [
+            1500,
+            600,
+            0
+          ],
+          "paraMm": [
+            2490,
+            1590,
+            0
+          ]
+        }
+      ],
+      "modelo": "esgoto"
+    },
+    {
+      "id": "C42",
+      "descricao": "Esgoto: principal com 1% e ramal plano solto",
+      "tubos": [
+        {
+          "papel": "principal",
+          "deMm": [
+            0,
+            0,
+            0
+          ],
+          "paraMm": [
+            3000,
+            0,
+            -30
+          ]
+        },
+        {
+          "papel": "ramal",
+          "deMm": [
+            1500,
+            600,
+            0
+          ],
+          "paraMm": [
+            1500,
+            2000,
+            0
+          ]
+        }
+      ],
+      "modelo": "esgoto"
+    },
+    {
+      "id": "C43",
+      "descricao": "Esgoto: ramal 200 mm acima com 2% (te sem declividade)",
+      "tubos": [
+        {
+          "papel": "principal",
+          "deMm": [
+            0,
+            0,
+            0
+          ],
+          "paraMm": [
+            3000,
+            0,
+            0
+          ]
+        },
+        {
+          "papel": "ramal",
+          "deMm": [
+            1500,
+            600,
+            200
+          ],
+          "paraMm": [
+            1500,
+            2000,
+            228
+          ]
+        }
+      ],
+      "modelo": "esgoto"
+    },
+    {
+      "id": "C44",
+      "descricao": "Esgoto: ramal 200 mm acima com 2%, parando a 400 mm (aparar)",
+      "tubos": [
+        {
+          "papel": "principal",
+          "deMm": [
+            0,
+            0,
+            0
+          ],
+          "paraMm": [
+            3000,
+            0,
+            0
+          ]
+        },
+        {
+          "papel": "ramal",
+          "deMm": [
+            1500,
+            400,
+            200
+          ],
+          "paraMm": [
+            1500,
+            1500,
+            222
+          ]
+        }
+      ],
+      "modelo": "esgoto"
+    },
+    {
+      "id": "C45",
+      "descricao": "Esgoto: ramal 200 mm acima com 2% (alinhar ramal)",
+      "tubos": [
+        {
+          "papel": "principal",
+          "deMm": [
+            0,
+            0,
+            0
+          ],
+          "paraMm": [
+            3000,
+            0,
+            0
+          ]
+        },
+        {
+          "papel": "ramal",
+          "deMm": [
+            1500,
+            600,
+            200
+          ],
+          "paraMm": [
+            1500,
+            2000,
+            228
+          ]
+        }
+      ],
+      "modelo": "esgoto"
+    },
+    {
+      "id": "C46",
+      "descricao": "Esgoto: principal vertical e ramal horizontal solto",
+      "tubos": [
+        {
+          "papel": "principal",
+          "deMm": [
+            0,
+            0,
+            -1000
+          ],
+          "paraMm": [
+            0,
+            0,
+            1000
+          ]
+        },
+        {
+          "papel": "ramal",
+          "deMm": [
+            600,
+            0,
+            0
+          ],
+          "paraMm": [
+            2000,
+            0,
+            0
+          ]
+        }
+      ],
+      "modelo": "esgoto"
+    },
+    {
+      "id": "C47",
+      "descricao": "Esgoto: cotovelo ligado a um tubo so (giro repetido)",
+      "tubos": [
+        {
+          "papel": "a",
+          "deMm": [
+            0,
+            0,
+            0
+          ],
+          "paraMm": [
+            1500,
+            0,
+            0
+          ]
+        },
+        {
+          "papel": "b",
+          "deMm": [
+            1500,
+            0,
+            0
+          ],
+          "paraMm": [
+            1500,
+            1500,
+            0
+          ]
+        }
+      ],
+      "ligacoes": [
+        {
+          "tipo": "cotovelo",
+          "papel": "cotovelo",
+          "papeis": [
+            "a",
+            "b"
+          ]
+        }
+      ],
+      "apagar": [
+        "b"
+      ],
+      "modelo": "esgoto"
+    },
+    {
+      "id": "C48",
+      "descricao": "Esgoto: aparelho e tubo solto",
+      "tubos": [
+        {
+          "papel": "tubo",
+          "deMm": [
+            800,
+            0,
+            0
+          ],
+          "paraMm": [
+            2300,
+            0,
+            0
+          ]
+        }
+      ],
+      "aparelhos": [
+        {
+          "papel": "aparelho",
+          "familia": "UnMEP_PH_AF_Peça Genérica de Parede",
+          "pontoMm": [
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "modelo": "esgoto"
+    },
+    {
+      "id": "C49",
+      "descricao": "Esgoto: aparelho sozinho",
+      "tubos": [
+        {
+          "papel": "apoio",
+          "deMm": [
+            3000,
+            3000,
+            0
+          ],
+          "paraMm": [
+            3500,
+            3000,
+            0
+          ]
+        }
+      ],
+      "aparelhos": [
+        {
+          "papel": "aparelho",
+          "familia": "UnMEP_PH_AF_Peça Genérica de Parede",
+          "pontoMm": [
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "modelo": "esgoto"
+    }
+  ],
+  "execucoes": [
+    {
+      "id": "E01",
+      "comando": "conectar",
+      "caso": "C01",
+      "passos": [
+        {
+          "espera": "fixo",
+          "clique": {
+            "papel": "fixo",
+            "t": 0.85
+          }
+        },
+        {
+          "espera": "movel",
+          "clique": {
+            "papel": "movel",
+            "t": 0.15
+          }
+        }
+      ]
+    },
+    {
+      "id": "E02",
+      "comando": "conectar",
+      "caso": "C02",
+      "passos": [
+        {
+          "espera": "fixo",
+          "clique": {
+            "papel": "fixo",
+            "t": 0.85
+          }
+        },
+        {
+          "espera": "movel",
+          "clique": {
+            "papel": "movel",
+            "t": 0.15
+          }
+        }
+      ]
+    },
+    {
+      "id": "E03",
+      "comando": "conectar",
+      "caso": "C03",
+      "passos": [
+        {
+          "espera": "fixo",
+          "clique": {
+            "papel": "fixo",
+            "t": 0.85
+          }
+        },
+        {
+          "espera": "movel",
+          "clique": {
+            "papel": "movel",
+            "t": 0.1
+          }
+        }
+      ]
+    },
+    {
+      "id": "E04",
+      "comando": "conectar",
+      "caso": "C04",
+      "passos": [
+        {
+          "espera": "fixo",
+          "clique": {
+            "papel": "fixo",
+            "t": 0.85
+          }
+        },
+        {
+          "espera": "movel",
+          "clique": {
+            "papel": "movel",
+            "t": 0.15
+          }
+        }
+      ]
+    },
+    {
+      "id": "E05",
+      "comando": "conectarCadeia",
+      "caso": "C05",
+      "preSelecao": [
+        "a",
+        "b",
+        "c"
+      ],
+      "passos": []
+    },
+    {
+      "id": "E06",
+      "comando": "conectarAlinhar",
+      "caso": "C06",
+      "passos": [
+        {
+          "espera": "fixo",
+          "clique": {
+            "papel": "fixo",
+            "t": 0.85
+          }
+        },
+        {
+          "espera": "movel",
+          "clique": {
+            "papel": "movel",
+            "t": 0.15
+          }
+        }
+      ]
+    },
+    {
+      "id": "E07",
+      "comando": "conectarAlinhar",
+      "caso": "C07",
+      "passos": [
+        {
+          "espera": "fixo",
+          "clique": {
+            "papel": "fixo",
+            "t": 0.85
+          }
+        },
+        {
+          "espera": "movel",
+          "clique": {
+            "papel": "movel",
+            "t": 0.15
+          }
+        }
+      ]
+    },
+    {
+      "id": "E08",
+      "comando": "desconectar",
+      "caso": "C08",
+      "passos": [
+        {
+          "espera": "pedido",
+          "clique": {
+            "papel": "a",
+            "t": 0.8
+          }
+        },
+        {
+          "espera": "pedido",
+          "clique": {
+            "papel": "cotovelo"
+          }
+        }
+      ]
+    },
+    {
+      "id": "E09",
+      "comando": "desconectarTudo",
+      "caso": "C09",
+      "preSelecao": [
+        "te"
+      ],
+      "passos": []
+    },
+    {
+      "id": "E10",
+      "comando": "te",
+      "caso": "C10",
+      "passos": [
+        {
+          "espera": "pedido",
+          "clique": {
+            "papel": "principal",
+            "t": 0.3
+          }
+        },
+        {
+          "espera": "pedido",
+          "clique": {
+            "papel": "ramal",
+            "t": 0.15
+          }
+        }
+      ]
+    },
+    {
+      "id": "E11",
+      "comando": "teDeclividade",
+      "caso": "C11",
+      "passos": [
+        {
+          "espera": "pedido",
+          "clique": {
+            "papel": "principal",
+            "t": 0.3
+          }
+        },
+        {
+          "espera": "pedido",
+          "clique": {
+            "papel": "ramal",
+            "t": 0.15
+          }
+        }
+      ]
+    },
+    {
+      "id": "E12",
+      "comando": "alinharRamal",
+      "caso": "C12",
+      "passos": [
+        {
+          "espera": "pedido",
+          "clique": {
+            "papel": "principal",
+            "t": 0.3
+          }
+        },
+        {
+          "espera": "pedido",
+          "clique": {
+            "papel": "ramal",
+            "t": 0.15
+          }
+        }
+      ]
+    },
+    {
+      "id": "E13",
+      "comando": "alinharRamalDeclividade",
+      "caso": "C13",
+      "passos": [
+        {
+          "espera": "pedido",
+          "clique": {
+            "papel": "principal",
+            "t": 0.3
+          }
+        },
+        {
+          "espera": "pedido",
+          "clique": {
+            "papel": "ramal",
+            "t": 0.15
+          }
+        }
+      ]
+    },
+    {
+      "id": "E14",
+      "comando": "apararRamal",
+      "caso": "C14",
+      "passos": [
+        {
+          "espera": "pedido",
+          "clique": {
+            "papel": "principal",
+            "t": 0.3
+          }
+        },
+        {
+          "espera": "pedido",
+          "clique": {
+            "papel": "ramal",
+            "t": 0.8
+          }
+        }
+      ]
+    },
+    {
+      "id": "E15",
+      "comando": "apararRamalDeclividade",
+      "caso": "C15",
+      "passos": [
+        {
+          "espera": "pedido",
+          "clique": {
+            "papel": "principal",
+            "t": 0.3
+          }
+        },
+        {
+          "espera": "pedido",
+          "clique": {
+            "papel": "ramal",
+            "t": 0.15
+          }
+        }
+      ]
+    },
+    {
+      "id": "E16",
+      "comando": "alinhar3d",
+      "caso": "C16",
+      "passos": [
+        {
+          "espera": "fixo",
+          "clique": {
+            "papel": "fixo",
+            "t": 0.85
+          }
+        },
+        {
+          "espera": "movel",
+          "clique": {
+            "papel": "movel",
+            "t": 0.15
+          }
+        }
+      ]
+    },
+    {
+      "id": "E17",
+      "comando": "girar90",
+      "caso": "C17",
+      "preSelecao": [
+        "cotovelo"
+      ],
+      "passos": []
+    },
+    {
+      "id": "E18",
+      "comando": "girar45",
+      "caso": "C17",
+      "preSelecao": [
+        "cotovelo"
+      ],
+      "passos": []
+    },
+    {
+      "id": "E19",
+      "comando": "girar180",
+      "caso": "C17",
+      "preSelecao": [
+        "cotovelo"
+      ],
+      "passos": []
+    },
+    {
+      "id": "E20",
+      "comando": "girar",
+      "caso": "C17",
+      "preSelecao": [
+        "cotovelo"
+      ],
+      "passos": [
+        {
+          "espera": "dialogo",
+          "tecla": 13
+        }
+      ]
+    },
+    {
+      "id": "E21",
+      "comando": "cotoveloCima",
+      "caso": "C18",
+      "preSelecao": [
+        "tubo"
+      ],
+      "passos": []
+    },
+    {
+      "id": "E22",
+      "comando": "cotoveloBaixo",
+      "caso": "C19",
+      "preSelecao": [
+        "tubo"
+      ],
+      "passos": []
+    },
+    {
+      "id": "E23",
+      "comando": "cotoveloEsquerda",
+      "caso": "C20",
+      "preSelecao": [
+        "tubo"
+      ],
+      "passos": []
+    },
+    {
+      "id": "E24",
+      "comando": "cotoveloDireita",
+      "caso": "C21",
+      "preSelecao": [
+        "tubo"
+      ],
+      "passos": []
+    },
+    {
+      "id": "E25",
+      "comando": "extensao",
+      "caso": "C22",
+      "preSelecao": [
+        "te"
+      ],
+      "passos": []
+    },
+    {
+      "id": "E26",
+      "comando": "apagarSistema",
+      "caso": "C23",
+      "preSelecao": [
+        "a"
+      ],
+      "explorar": true
+    },
+    {
+      "id": "E27",
+      "comando": "girar90",
+      "caso": "C24",
+      "preSelecao": [
+        "cotovelo"
+      ],
+      "passos": []
+    },
+    {
+      "id": "E28",
+      "comando": "girar45",
+      "caso": "C25",
+      "preSelecao": [
+        "cotovelo"
+      ],
+      "passos": []
+    },
+    {
+      "id": "E29",
+      "comando": "girar180",
+      "caso": "C26",
+      "preSelecao": [
+        "cotovelo"
+      ],
+      "passos": []
+    },
+    {
+      "id": "E30",
+      "comando": "teDeclividade",
+      "caso": "C27",
+      "passos": [
+        {
+          "espera": "pedido",
+          "clique": {
+            "papel": "principal",
+            "t": 0.3
+          }
+        },
+        {
+          "espera": "pedido",
+          "clique": {
+            "papel": "ramal",
+            "t": 0.15
+          }
+        }
+      ]
+    },
+    {
+      "id": "E31",
+      "comando": "apararRamalDeclividade",
+      "caso": "C28",
+      "passos": [
+        {
+          "espera": "pedido",
+          "clique": {
+            "papel": "principal",
+            "t": 0.3
+          }
+        },
+        {
+          "espera": "pedido",
+          "clique": {
+            "papel": "ramal",
+            "t": 0.15
+          }
+        }
+      ]
+    },
+    {
+      "id": "E32",
+      "comando": "alinharRamalDeclividade",
+      "caso": "C29",
+      "passos": [
+        {
+          "espera": "pedido",
+          "clique": {
+            "papel": "principal",
+            "t": 0.3
+          }
+        },
+        {
+          "espera": "pedido",
+          "clique": {
+            "papel": "ramal",
+            "t": 0.15
+          }
+        }
+      ]
+    },
+    {
+      "id": "E33",
+      "comando": "conectarCadeia",
+      "caso": "C30",
+      "timeout": 15,
+      "passos": [
+        {
+          "espera": "fixo",
+          "clique": {
+            "papel": "a",
+            "t": 0.85
+          }
+        },
+        {
+          "espera": "pedido",
+          "clique": {
+            "papel": "b",
+            "t": 0.15
+          }
+        },
+        {
+          "espera": "pedido",
+          "clique": {
+            "papel": "c",
+            "t": 0.15
+          }
+        }
+      ]
+    },
+    {
+      "id": "E34",
+      "comando": "desconectarTudo",
+      "caso": "C31",
+      "preSelecao": [
+        "a",
+        "b",
+        "ramal",
+        "te"
+      ],
+      "passos": []
+    },
+    {
+      "id": "E35",
+      "comando": "conectarCadeia",
+      "caso": "C32",
+      "preSelecao": [
+        "a",
+        "b",
+        "c"
+      ],
+      "passos": [
+        {
+          "espera": "fixo",
+          "clique": {
+            "papel": "a",
+            "t": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "E36",
+      "comando": "conectarAlinharCadeia",
+      "caso": "C33",
+      "preSelecao": [
+        "a",
+        "b",
+        "c"
+      ],
+      "passos": [
+        {
+          "espera": "fixo",
+          "clique": {
+            "papel": "a",
+            "t": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "E40",
+      "comando": "te",
+      "caso": "C40",
+      "passos": [
+        {
+          "espera": "pedido",
+          "clique": {
+            "papel": "principal",
+            "t": 0.3
+          }
+        },
+        {
+          "espera": "pedido",
+          "clique": {
+            "papel": "ramal",
+            "t": 0.15
+          }
+        }
+      ],
+      "modelo": "esgoto"
+    },
+    {
+      "id": "E41",
+      "comando": "te",
+      "caso": "C41",
+      "passos": [
+        {
+          "espera": "pedido",
+          "clique": {
+            "papel": "principal",
+            "t": 0.3
+          }
+        },
+        {
+          "espera": "pedido",
+          "clique": {
+            "papel": "ramal",
+            "t": 0.2
+          }
+        }
+      ],
+      "modelo": "esgoto"
+    },
+    {
+      "id": "E42",
+      "comando": "teDeclividade",
+      "caso": "C42",
+      "passos": [
+        {
+          "espera": "pedido",
+          "clique": {
+            "papel": "principal",
+            "t": 0.3
+          }
+        },
+        {
+          "espera": "pedido",
+          "clique": {
+            "papel": "ramal",
+            "t": 0.15
+          }
+        }
+      ],
+      "modelo": "esgoto"
+    },
+    {
+      "id": "E43",
+      "comando": "te",
+      "caso": "C43",
+      "passos": [
+        {
+          "espera": "pedido",
+          "clique": {
+            "papel": "principal",
+            "t": 0.3
+          }
+        },
+        {
+          "espera": "pedido",
+          "clique": {
+            "papel": "ramal",
+            "t": 0.15
+          }
+        }
+      ],
+      "modelo": "esgoto"
+    },
+    {
+      "id": "E44",
+      "comando": "apararRamal",
+      "caso": "C44",
+      "passos": [
+        {
+          "espera": "pedido",
+          "clique": {
+            "papel": "principal",
+            "t": 0.3
+          }
+        },
+        {
+          "espera": "pedido",
+          "clique": {
+            "papel": "ramal",
+            "t": 0.15
+          }
+        }
+      ],
+      "modelo": "esgoto"
+    },
+    {
+      "id": "E45",
+      "comando": "alinharRamal",
+      "caso": "C45",
+      "passos": [
+        {
+          "espera": "pedido",
+          "clique": {
+            "papel": "principal",
+            "t": 0.3
+          }
+        },
+        {
+          "espera": "pedido",
+          "clique": {
+            "papel": "ramal",
+            "t": 0.15
+          }
+        }
+      ],
+      "modelo": "esgoto"
+    },
+    {
+      "id": "E46",
+      "comando": "te",
+      "caso": "C46",
+      "passos": [
+        {
+          "espera": "pedido",
+          "clique": {
+            "papel": "principal",
+            "t": 0.5
+          }
+        },
+        {
+          "espera": "pedido",
+          "clique": {
+            "papel": "ramal",
+            "t": 0.15
+          }
+        }
+      ],
+      "modelo": "esgoto"
+    },
+    {
+      "id": "E47",
+      "comando": "girar90",
+      "caso": "C47",
+      "preSelecao": [
+        "cotovelo"
+      ],
+      "passos": [],
+      "modelo": "esgoto"
+    },
+    {
+      "id": "E48",
+      "comando": "girar90",
+      "caso": "C47",
+      "preSelecao": [
+        "cotovelo"
+      ],
+      "passos": [],
+      "modelo": "esgoto"
+    },
+    {
+      "id": "E49",
+      "comando": "conectar",
+      "caso": "C48",
+      "passos": [
+        {
+          "espera": "fixo",
+          "clique": {
+            "papel": "aparelho"
+          }
+        },
+        {
+          "espera": "movel",
+          "clique": {
+            "papel": "tubo",
+            "t": 0.15
+          }
+        }
+      ],
+      "modelo": "esgoto"
+    },
+    {
+      "id": "E50",
+      "comando": "extensao",
+      "caso": "C49",
+      "preSelecao": [
+        "aparelho"
+      ],
+      "passos": [],
+      "modelo": "esgoto"
+    }
+  ]
+}
