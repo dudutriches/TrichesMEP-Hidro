@@ -150,6 +150,290 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             }
         }
 
+        // Ramal DN 100 no rumo (0,8; 0,6), a 2% se nada for dito, tomada em (x, 0, 0) e espera DN 50 a 650 mm.
+        // A alça inclinada sobe 250 mm à esquerda do escoamento, o lado +1 que o tê inclinado prefere.
+        private static TrechoSanitario[] RamalComAlca(double x, int peca, bool inclinada, double dn = 50, double declividade = 2)
+        {
+            var tomada = new Ponto(x, 0, 0);
+            var curva = inclinada ? new Ponto(x - 150, 200, 250) : tomada;
+            var trechos = new List<TrechoSanitario> {
+                Trecho(new Ponto(x - 800, -600, 10 * declividade), tomada, 100, TipoTrechoSanitario.Esgoto, peca),
+                Trecho(tomada, new Ponto(x + 800, 600, -10 * declividade), 100, TipoTrechoSanitario.Esgoto, peca) };
+            if (inclinada) trechos.Add(Trecho(tomada, curva, dn, TipoTrechoSanitario.Ventilacao, peca));
+            trechos.Add(Trecho(curva, new Ponto(curva.X, curva.Y, 650), dn, TipoTrechoSanitario.Ventilacao, peca));
+            return trechos.ToArray();
+        }
+
+        private static double Planta(Ponto p, double x, double y) => Math.Sqrt(Math.Pow(p.X - x, 2) + Math.Pow(p.Y - y, 2));
+
+        private static double Comprimento(TrechoSanitario t) => Math.Sqrt(Math.Pow(t.FimMm.X - t.InicioMm.X, 2) +
+            Math.Pow(t.FimMm.Y - t.InicioMm.Y, 2) + Math.Pow(t.FimMm.Z - t.InicioMm.Z, 2));
+
+        // Tubos da ligação à coluna: começam acima da tomada (z = 0) e têm no máximo 45°, o trecho a 1% e a diagonal.
+        private static TrechoSanitario[] Ligacao(AlternativaSanitaria alternativa) => alternativa.Trechos.Where(t =>
+            t.Tipo == TipoTrechoSanitario.Ventilacao && t.InicioMm.Z > Medida.Epsilon && t.DeclividadePercentual <= 100 + 1e-6).ToArray();
+
+        // Afastamento em planta do primeiro tubo da alça, perpendicular ao ramal: positivo à esquerda do escoamento.
+        private static double Lado(AlternativaSanitaria alternativa, int peca)
+        {
+            var t = alternativa.Trechos.First(v => v.Tipo == TipoTrechoSanitario.Ventilacao && v.PecaId == peca);
+            return 0.8 * (t.FimMm.Y - t.InicioMm.Y) - 0.6 * (t.FimMm.X - t.InicioMm.X);
+        }
+
+        // Menor distância em planta entre o eixo vertical (x, y) de uma coluna e o trecho.
+        private static double AfastamentoEmPlanta(TrechoSanitario t, double x, double y)
+        {
+            double ux = t.FimMm.X - t.InicioMm.X, uy = t.FimMm.Y - t.InicioMm.Y, uu = ux * ux + uy * uy;
+            double s = uu == 0 ? 0 : Math.Max(0, Math.Min(1, ((x - t.InicioMm.X) * ux + (y - t.InicioMm.Y) * uy) / uu));
+            return Math.Sqrt(Math.Pow(t.InicioMm.X + s * ux - x, 2) + Math.Pow(t.InicioMm.Y + s * uy - y, 2));
+        }
+
+        private static IEnumerable<TrechoSanitario> Esgoto(AlternativaSanitaria alternativa) =>
+            alternativa.Trechos.Where(t => t.Tipo == TipoTrechoSanitario.Esgoto);
+
+        [Fact]
+        public void TeInclinadoSaiPeloLadoOpostoQuandoOLadoPreferidoEstaOcupado()
+        {
+            var vazio = Array.Empty<ColunaVentilacao>();
+            var livre = EncaminhamentoVentilacao.ProporComSaidas(Rede(RamalComAlca(0, 1, false)), 1000, vazio);
+            Assert.True(Lado(livre[1], 1) > 200);
+            // A descida de outra peça passa no prumo onde o tê inclinado faria a curva do lado +1.
+            var descida = Trecho(new Ponto(-150, 200, 900), new Ponto(-150, 200, 100), 100, TipoTrechoSanitario.Esgoto, 5);
+            var rede = Rede(RamalComAlca(0, 1, false).Concat(new[] { descida }).ToArray());
+            var alternativas = EncaminhamentoVentilacao.ProporComSaidas(rede, 1000, vazio);
+            Assert.Equal(new[] { SaidaDeVentilacao.PeloTopo, SaidaDeVentilacao.TeInclinadoComJoelho45 },
+                alternativas.Select(a => a.Trechos.First(t => t.Tipo == TipoTrechoSanitario.Ventilacao).SaidaVentilacao));
+            var te = alternativas[1];
+            Assert.True(Lado(te, 1) < -200);
+            Assert.Equal(Esgoto(rede), Esgoto(te));
+            var nos = TopologiaConexoesSanitarias.Analisar(te.Trechos).Nos;
+            Assert.Equal(90, Assert.Single(nos, n => n.Ventilacao).AnguloGraus, 7);
+            var curva = te.Trechos.Single(t => t.SaidaVentilacao == SaidaDeVentilacao.TeInclinadoComJoelho45).FimMm;
+            Assert.Equal(45, Assert.Single(nos, n => n.PontoMm.Equals(curva)).AnguloGraus, 7);
+        }
+
+        [Fact]
+        public void QuandoNenhumaSaidaPassaDevolveSoOTracadoEncaminhado()
+        {
+            // A alça original sai por junção a 45° voltada para montante e contorna um tubo de outra peça
+            // que cruza 400 mm acima da tomada. Esse tubo barra o topo e o tê inclinado dos dois lados.
+            var trechos = new[] {
+                Trecho(new Ponto(-800, -600, 20), new Ponto(0, 0, 0), 100, TipoTrechoSanitario.Esgoto, 1),
+                Trecho(new Ponto(0, 0, 0), new Ponto(800, 600, -20), 100, TipoTrechoSanitario.Esgoto, 1),
+                Trecho(new Ponto(0, 0, 0), new Ponto(-200, -150, 250), 50, TipoTrechoSanitario.Ventilacao, 1),
+                Trecho(new Ponto(-200, -150, 250), new Ponto(-200, -150, 650), 50, TipoTrechoSanitario.Ventilacao, 1) };
+            var colunas = new[] { new ColunaVentilacao(42, new Ponto(2100, 1700, -1200), 4700, 100) };
+            Assert.Equal(2, EncaminhamentoVentilacao.ProporComSaidas(Rede(trechos), 1000, colunas).Count);
+            var travessa = Trecho(new Ponto(300, -400, 400), new Ponto(-300, 400, 400), 100, TipoTrechoSanitario.Esgoto, 8);
+            var rede = Rede(trechos.Concat(new[] { travessa }).ToArray());
+            var encaminhada = EncaminhamentoVentilacao.Propor(rede, 1000, colunas);
+            Assert.Single(Entradas(rede, encaminhada, colunas[0]));
+            var unica = Assert.Single(EncaminhamentoVentilacao.ProporComSaidas(rede, 1000, colunas));
+            Assert.Equal(rede.Nome, unica.Nome);
+            Assert.Equal(encaminhada.Trechos.Select(t => (t.InicioMm, t.FimMm, t.Tipo, t.PecaId)),
+                unica.Trechos.Select(t => (t.InicioMm, t.FimMm, t.Tipo, t.PecaId)));
+            Assert.All(unica.Trechos, t => Assert.Equal(SaidaDeVentilacao.Original, t.SaidaVentilacao));
+        }
+
+        [Fact]
+        public void TomadasComFormasDiferentesConservamTambemOArranjoMistoOriginal()
+        {
+            // Peça 1 com alça inclinada e, 3 m ao lado, peça 2 com alça vertical.
+            var rede = Rede(RamalComAlca(0, 1, true).Concat(RamalComAlca(3000, 2, false)).ToArray());
+            var alternativas = EncaminhamentoVentilacao.ProporComSaidas(rede, 1000, Array.Empty<ColunaVentilacao>());
+            Assert.Equal(3, alternativas.Count);
+            var formas = new[] { SaidaDeVentilacao.PeloTopo, SaidaDeVentilacao.TeInclinadoComJoelho45 };
+            for (int i = 0; i < formas.Length; i++)
+                Assert.Equal(new int?[] { 1, 2 }, alternativas[i].Trechos.Where(t => t.SaidaVentilacao == formas[i])
+                    .Select(t => t.PecaId).OrderBy(id => id).ToArray());
+            Assert.Equal(rede.Nome, alternativas[2].Nome);
+            Assert.Equal(rede.Trechos, alternativas[2].Trechos);
+        }
+
+        [Fact]
+        public void EsgotoDaPropriaPecaAcimaDaTomadaDescartaASaidaPeloTopo()
+        {
+            var vazio = Array.Empty<ColunaVentilacao>();
+            Assert.Equal(2, EncaminhamentoVentilacao.ProporComSaidas(Rede(RamalComAlca(0, 1, true)), 1000, vazio).Count);
+            // Tubo do esgoto da mesma bacia 400 mm acima da tomada, ao longo do ramal: o topo o atravessaria.
+            var esgoto = Trecho(new Ponto(-400, -300, 400), new Ponto(400, 300, 400), 100, TipoTrechoSanitario.Esgoto, 1);
+            var rede = Rede(RamalComAlca(0, 1, true).Concat(new[] { esgoto }).ToArray());
+            var unica = Assert.Single(EncaminhamentoVentilacao.ProporComSaidas(rede, 1000, vazio));
+            Assert.Contains("inclinado", unica.Nome);
+            Assert.True(Lado(unica, 1) > 200);
+            Assert.Equal(Esgoto(rede), Esgoto(unica));
+        }
+
+        [Fact]
+        public void OutraColunaNoPrumoDaTomadaDescartaASaidaPeloTopo()
+        {
+            // Coluna DN 40 do modelo, pequena para receber a espera DN 50, que nasce 300 mm acima da tomada.
+            var coluna = new ColunaVentilacao(88, new Ponto(0, 0, 300), 4700, 40);
+            var rede = Rede(RamalComAlca(0, 1, true));
+            Assert.Equal(2, EncaminhamentoVentilacao.ProporComSaidas(rede, 1000, Array.Empty<ColunaVentilacao>()).Count);
+            var unica = Assert.Single(EncaminhamentoVentilacao.ProporComSaidas(rede, 1000, new[] { coluna }));
+            Assert.Contains("inclinado", unica.Nome);
+            Assert.True(Lado(unica, 1) > 200);
+        }
+
+        [Fact]
+        public void ColunaProximaNaoTiraOTeInclinadoDoLadoDaAlcaOriginal()
+        {
+            // A coluna fica 150 mm além da espera, do lado da alça: a ligação original é uma só diagonal de 45°.
+            var coluna = new ColunaVentilacao(43, new Ponto(-240, 320, -1200), 4700, 100);
+            var rede = Rede(RamalComAlca(0, 1, true));
+            var chegada = EncaminhamentoVentilacao.Propor(rede, 1000, new[] { coluna }).Trechos.Last().FimMm;
+            var alternativas = EncaminhamentoVentilacao.ProporComSaidas(rede, 1000, new[] { coluna });
+            // As duas saídas e nenhuma espelhada: o tê do lado da alça toma o lugar do traçado original.
+            Assert.Equal(new[] { SaidaDeVentilacao.PeloTopo, SaidaDeVentilacao.TeInclinadoComJoelho45 },
+                alternativas.Select(a => a.Trechos.First(t => t.Tipo == TipoTrechoSanitario.Ventilacao).SaidaVentilacao));
+            Assert.DoesNotContain(alternativas, a => Lado(a, 1) < -200);
+            Assert.True(Lado(alternativas[1], 1) > 200);
+            // Tê, tubo vertical até a inflexão em 1150 e a mesma diagonal única de 45°, que sobe 0,13 mm a mais.
+            var te = alternativas[1].Trechos.Where(t => t.Tipo == TipoTrechoSanitario.Ventilacao).ToArray();
+            Assert.Equal(3, te.Length);
+            Assert.Equal(1150, te[2].InicioMm.Z, 6);
+            Assert.Equal(100, te[2].DeclividadePercentual.Value, 6);
+            Assert.Equal((chegada.X, chegada.Y), (te[2].FimMm.X, te[2].FimMm.Y));
+            Assert.InRange(te[2].FimMm.Z - chegada.Z, 0, 1);
+        }
+
+        [Fact]
+        public void OriginalQueAtravessaAColunaReceptoraNaoVoltaParaALista()
+        {
+            // O roteador não ensaia a alça contra a própria coluna receptora: aqui o tubo a 45° da alça original passa a
+            // 48 mm do eixo dela. O tê do lado +1 cruzaria a coluna; o tê espelhado e o topo passam e substituem o original.
+            var coluna = new ColunaVentilacao(43, new Ponto(-30, 120, -1200), 4700, 100);
+            var rede = Rede(RamalComAlca(0, 1, true, 50, 2));
+            var alternativas = EncaminhamentoVentilacao.ProporComSaidas(rede, 1000, new[] { coluna });
+            Assert.DoesNotContain(alternativas, a => a.Nome == rede.Nome);
+            Assert.Contains(alternativas, a => a.Trechos.Any(t => t.SaidaVentilacao == SaidaDeVentilacao.TeInclinadoComJoelho45) && Lado(a, 1) < -200);
+            Assert.All(alternativas, a =>
+            {
+                var ar = a.Trechos.Where(t => t.Tipo == TipoTrechoSanitario.Ventilacao).ToArray();
+                Assert.All(ar.Take(ar.Length - 1), t => Assert.True(AfastamentoEmPlanta(t, -30, 120) >= 75 - Medida.Epsilon));
+            });
+        }
+
+        // Critérios do roteador para todas as opções: afastamento mínimo de max(2 DN, (DN + DN da coluna) / 2) entre o tubo
+        // que sobe e o eixo da coluna, inflexão e chegada nunca abaixo das escolhidas, inflexão 150 mm acima dos aparelhos,
+        // chegada 2 DN abaixo do topo da coluna, trecho a 1% e diagonal de 45°. Com a inflexão em 1150, o tê a 90° fica
+        // corrida·q (5 mm a 2%) e o topo q·1150 (23 mm a 2%) fora do tubo vertical original.
+        [Theory]
+        [InlineData(true, -70, 260, 1000, 50, 100, 2, false)]     // coluna 2 DN a jusante da espera: o tê ficaria a 95 mm
+        [InlineData(true, -269.4, 359.2, 1000, 50, 100, 2, true)] // pouco menos de 4 DN, do lado da alça: a chegada sobe 0,11 mm
+        [InlineData(true, -270, 360, 1000, 50, 100, 2, true)]     // 4 DN: trecho a 1% e as mesmas cotas
+        [InlineData(false, -90, 120, 1000, 50, 100, 2, true)]     // espera vertical, 3 DN à esquerda: o topo sobe a chegada 1,8 mm
+        [InlineData(false, 120, 90, 1000, 50, 100, 2, true)]      // 3 DN a jusante: o topo sobe a inflexão 23 mm
+        [InlineData(false, -78, 104, 1000, 50, 100, 2, true)]     // o topo sobe a chegada 2 mm; o tê do lado +1 cruzaria a coluna
+        [InlineData(false, 80, 60, 1500, 50, 100, 2, false)]      // inflexão em 1650: o topo, 33 mm mais perto, ficaria a 67 mm
+        [InlineData(false, -120, -90, 1000, 50, 100, 2, true)]    // 3 DN a montante: o topo se afasta 23 mm e a chegada sobe
+        [InlineData(false, -120, 160, 1000, 75, 100, 2, true)]    // DN 75 a 200 mm, menos de 4 DN: a chegada sobe 1,3 mm
+        [InlineData(false, 120, 90, 1000, 75, 100, 2, false)]     // DN 75 no mínimo de 150 mm a jusante: o topo ficaria a 127 mm
+        [InlineData(false, 120, 90, 1000, 50, 100, 1, true)]      // ramal a 1%: a inflexão sobe 11,6 mm
+        [InlineData(false, 120, 90, 1000, 50, 100, 3, true)]      // ramal a 3%: a inflexão sobe 35,6 mm
+        [InlineData(true, -66, 263, 1000, 50, 100, 3, false)]     // 3%: o tê, 7,5 mm mais perto da coluna a 105 mm, ficaria a 97,5
+        [InlineData(true, -240, 320, 1000, 50, 100, 1, true)]     // 1%, coluna 3 DN além da espera: a chegada sobe 0,03 mm
+        [InlineData(true, -240, 320, 1000, 50, 100, 3, true)]     // 3%: a chegada sobe 0,3 mm
+        [InlineData(false, -90, 120, 1000, 50, 50, 2, true)]      // coluna DN 50: a chegada sobe 1,8 mm
+        [InlineData(false, 80, 60, 1000, 50, 50, 2, false)]       // coluna DN 50 a 2 DN a jusante: o topo a 77 mm passa da folga de
+                                                                  // 50 mm, não do mínimo de 100 mm
+        public void DesvioCurtoSobeAInflexaoOuAChegadaComAsRegrasDoRoteador(bool inclinada, double x, double y, double aparelho,
+            double dn, double dnColuna, double declividade, bool variante)
+        {
+            var coluna = new ColunaVentilacao(43, new Ponto(x, y, -1200), 4700, dnColuna);
+            var rede = Rede(RamalComAlca(0, 1, inclinada, dn, declividade));
+            var roteada = EncaminhamentoVentilacao.Propor(rede, aparelho, new[] { coluna });
+            var inflexao = Ligacao(roteada)[0].InicioMm;
+            var chegada = roteada.Trechos.Last().FimMm;
+            double minimo = Math.Max(2 * dn, (dn + dnColuna) / 2), folga = (dn + dnColuna) / 2;
+            var alternativas = EncaminhamentoVentilacao.ProporComSaidas(rede, aparelho, new[] { coluna });
+            foreach (var alt in alternativas)
+            {
+                var ar = alt.Trechos.Where(t => t.Tipo == TipoTrechoSanitario.Ventilacao).ToArray();
+                var ligacao = Ligacao(alt);
+                var fim = ar.Last().FimMm;
+                Assert.All(ar, t => Assert.True(t.FimMm.Z > t.InicioMm.Z));
+                // Montável: nenhum tubo mais curto que o DN entre duas conexões.
+                Assert.All(ar, t => Assert.True(Comprimento(t) >= dn - Medida.Epsilon));
+                // Só o tubo que entra na coluna pode passar a menos de (DN + DN da coluna) / 2 do eixo dela.
+                Assert.All(ar.Take(ar.Length - 1), t => Assert.True(AfastamentoEmPlanta(t, x, y) >= folga - Medida.Epsilon));
+                Assert.True(Planta(ligacao[0].InicioMm, x, y) >= minimo - Medida.Epsilon);
+                Assert.True(ligacao[0].InicioMm.Z >= Math.Max(inflexao.Z, aparelho + 150) - Medida.Epsilon);
+                Assert.All(ligacao.Take(ligacao.Length - 1), t => Assert.Equal(1, t.DeclividadePercentual.Value, 6));
+                Assert.Equal(100, ligacao.Last().DeclividadePercentual.Value, 6);
+                Assert.Equal((x, y), (fim.X, fim.Y));
+                Assert.InRange(fim.Z, chegada.Z - Medida.Epsilon, coluna.TopoMm - 2 * dnColuna + Medida.Epsilon);
+            }
+            // A variante da forma da alça original e do mesmo lado.
+            var forma = inclinada ? SaidaDeVentilacao.TeInclinadoComJoelho45 : SaidaDeVentilacao.PeloTopo;
+            var mesmoLado = alternativas.Where(a => a.Trechos.Any(t => t.SaidaVentilacao == forma) && (!inclinada || Lado(a, 1) > 200)).ToArray();
+            if (!variante)
+            {
+                // Recusada essa variante, o traçado original continua entre as opções.
+                Assert.Empty(mesmoLado);
+                Assert.Contains(alternativas, a => a.Nome == rede.Nome);
+                return;
+            }
+            var saida = Ligacao(Assert.Single(mesmoLado));
+            var alto = saida[0].InicioMm;
+            // Coluna mais perto: a chegada fica e a inflexão sobe. Mais longe: a inflexão fica e a chegada sobe menos de 1 DN.
+            if (Planta(alto, x, y) < Planta(inflexao, x, y)) Assert.Equal(chegada.Z, saida.Last().FimMm.Z, 6);
+            else
+            {
+                Assert.Equal(inflexao.Z, alto.Z, 6);
+                Assert.InRange(saida.Last().FimMm.Z - chegada.Z, 0, dn);
+            }
+        }
+
+        [Theory]
+        [InlineData(null)]  // a coluna termina 2 DN acima da chegada do roteador: não sobra margem para subir a chegada
+        [InlineData(true)]  // outra tomada chega à mesma coluna 3 DN acima: não sobra espaçamento
+        [InlineData(false)] // a espera reta de outra peça chega 3 DN acima: não é tomada, mas a chegada dela conta
+        public void ChegadaQueSobeRespeitaAMargemEOEspacamentoDaColuna(bool? alcaNaSegunda)
+        {
+            // Coluna 150 mm além da espera inclinada: a diagonal do tê do lado da alça subiria a chegada em 0,13 mm.
+            bool duasEsperas = alcaNaSegunda.HasValue;
+            var coluna = new ColunaVentilacao(43, new Ponto(-240, 320, -1200), duasEsperas ? 4700 : 1500, 100);
+            var segunda = alcaNaSegunda == null ? Array.Empty<TrechoSanitario>()
+                : alcaNaSegunda.Value ? RamalComAlca(3000, 2, true) : new[] { Espera(2, 2850, 200, 650) };
+            var rede = Rede(RamalComAlca(0, 1, true).Concat(segunda).ToArray());
+            var encaminhada = EncaminhamentoVentilacao.Propor(rede, 1000, new[] { coluna });
+            Assert.Equal(duasEsperas ? new[] { 1300d, 1600d } : new[] { 1300d },
+                Entradas(rede, encaminhada, coluna).Select(t => t.FimMm.Z).OrderBy(z => z));
+            var alternativas = EncaminhamentoVentilacao.ProporComSaidas(rede, 1000, new[] { coluna });
+            Assert.DoesNotContain(alternativas, a => Lado(a, 1) > 200 &&
+                a.Trechos.Any(t => t.SaidaVentilacao == SaidaDeVentilacao.TeInclinadoComJoelho45));
+            Assert.Contains(alternativas, a => a.Nome == rede.Nome);
+            foreach (var alt in alternativas)
+            {
+                var cotas = alt.Trechos.Where(t => t.FimMm.X == coluna.BaseMm.X && t.FimMm.Y == coluna.BaseMm.Y)
+                    .Select(t => t.FimMm.Z).OrderBy(z => z).ToArray();
+                Assert.Equal(duasEsperas ? 2 : 1, cotas.Length);
+                Assert.True(cotas.Last() <= coluna.TopoMm - 2 * coluna.DnMm + Medida.Epsilon);
+                for (int i = 1; i < cotas.Length; i++) Assert.True(cotas[i] - cotas[i - 1] >= 3 * coluna.DnMm - Medida.Epsilon);
+            }
+        }
+
+        [Fact]
+        public void ColunaEmDoisTubosNoMesmoPrumoSoConfereAsChegadasDoTuboReceptor()
+        {
+            // A coluna da alça que alterna as saídas, partida em dois tubos como o add-in a lê (um por tubo vertical). O de
+            // baixo (41) termina em 1200, abaixo da faixa de encaixe, e o roteador liga a espera ao de cima (42) em 1500.
+            // O de baixo é só obstáculo: a chegada ao 42 não conta para a margem do topo do 41.
+            var colunas = new[] { new ColunaVentilacao(41, new Ponto(2100, 1700, -1200), 1200, 100),
+                new ColunaVentilacao(42, new Ponto(2100, 1700, 1300), 4700, 100) };
+            var rede = Rede(RamalComAlca(0, 1, true));
+            var chegada = Assert.Single(Entradas(rede, EncaminhamentoVentilacao.Propor(rede, 1000, colunas), colunas[1])).FimMm;
+            Assert.Equal(1500, chegada.Z, 6);
+            var alternativas = EncaminhamentoVentilacao.ProporComSaidas(rede, 1000, colunas);
+            // As duas saídas, com o tê do lado da alça no lugar do traçado original, e a mesma chegada ao tubo de cima.
+            Assert.Equal(new[] { SaidaDeVentilacao.PeloTopo, SaidaDeVentilacao.TeInclinadoComJoelho45 },
+                alternativas.Select(a => a.Trechos.First(t => t.Tipo == TipoTrechoSanitario.Ventilacao).SaidaVentilacao));
+            Assert.True(Lado(alternativas[1], 1) > 200);
+            Assert.All(alternativas, a => Assert.Equal(chegada, a.Trechos.Last(t => t.Tipo == TipoTrechoSanitario.Ventilacao).FimMm));
+        }
+
         private static TrechoSanitario[] Entradas(AlternativaSanitaria baseProjeto, AlternativaSanitaria proposta, ColunaVentilacao coluna) =>
             proposta.Trechos.Skip(baseProjeto.Trechos.Count).Where(t =>
                 t.FimMm.X == coluna.BaseMm.X && t.FimMm.Y == coluna.BaseMm.Y).ToArray();
