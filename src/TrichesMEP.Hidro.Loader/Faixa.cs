@@ -94,11 +94,7 @@ namespace TrichesMEP.Hidro.Loader
                 ? EnquadrarCotoveloNoMenu((BitmapSource)fonte)
                 : IconeGrande((BitmapSource)fonte, tamanhoGrande);
             if (grande != null) dados.LargeImage = grande;
-            if (ilustracao != null)
-            {
-                dados.LongDescription = botao.Dica;
-                dados.ToolTipImage = ilustracao;
-            }
+            if (ilustracao != null) dados.ToolTipImage = ilustracao;
         }
 
         // A boca dos dois cotovelos mantém a mesma origem horizontal. Só a posição vertical do desenho
