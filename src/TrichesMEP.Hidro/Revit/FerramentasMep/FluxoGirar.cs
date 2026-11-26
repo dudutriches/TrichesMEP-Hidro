@@ -21,7 +21,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             var filtro = new FiltroConexao(d);
             var pre = SelecaoMep.PreSelecao(ui).Where(filtro.AllowElement).ToList();
             Element conexao = pre.Count == 1 ? pre[0]
-                : d.GetElement(ui.Selection.PickObject(ObjectType.Element, filtro, "Escolha a conexão a girar"));
+                : SelecaoMep.Pedir(ui, filtro, "Escolha a conexão a girar");
 
             EixoDeGiro eixo = GiroDeConexao.Eixo(ConectoresRevit.Ler(conexao));
             if (eixo.Motivo != MotivoSemEixo.Nenhum) throw new InvalidOperationException(GiroDeConexao.Texto(eixo.Motivo));

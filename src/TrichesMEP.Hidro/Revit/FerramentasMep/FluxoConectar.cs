@@ -54,8 +54,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             if (selecionados.Count < 2) throw new InvalidOperationException("Selecione dois ou mais elementos para ligar em cadeia.");
             ui.Selection.SetElementIds(selecionados.Select(e => e.Id).ToList());
             var ids = new HashSet<int>(selecionados.Select(e => e.Id.IntegerValue));
-            Element fixo = d.GetElement(ui.Selection.PickObject(ObjectType.Element, new FiltroEntre(ids),
-                "Escolha, entre os selecionados, o elemento fixo"));
+            Element fixo = SelecaoMep.Pedir(ui, new FiltroEntre(ids), "Escolha, entre os selecionados, o elemento fixo");
 
             // Os já ligados ao fixo, direta ou indiretamente pela seleção, não se movem: entram na cadeia como fixos.
             var parados = new List<Element> { fixo };
