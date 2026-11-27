@@ -53,6 +53,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private int _restantesParaVerificar;
         private bool _rumoIndicado, _semMontagemCompleta, _unicaMontagem;
         private readonly List<string> _motivosDeRecusa = new List<string>();
+        private readonly List<int> _estudosParciais = new List<int>();
         private string _descricaoRumo;
         private bool _montando;
         private bool _perfilInterativo;
@@ -227,7 +228,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     estado.Add(vigas);
                 }
                 if (_restantesParaVerificar > 0) estado.Add("Verificando as próximas alternativas…");
-                if (_unicaMontagem) estado.Add("Esta é a única alternativa com montagem completa.");
+                if (_unicaMontagem) estado.Add("Esta é a única alternativa disponível para prévia.");
                 _situacao.Foreground = montagem.InterferenciasEstruturais.Count > 0 || montagem.ImpedimentosDosDestinos.Count > 0
                     ? System.Windows.Media.Brushes.DarkRed : System.Windows.SystemColors.ControlTextBrush;
                 _situacao.Text = string.Join(Environment.NewLine, estado);
@@ -280,6 +281,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private void IniciarBusca(int inicio, int quantidade)
         {
             _motivosDeRecusa.Clear();
+            _estudosParciais.Clear();
             _unicaMontagem = false;
             _proximaParaVerificar = inicio;
             _restantesParaVerificar = quantidade;
@@ -293,22 +295,32 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             var montagem = Montar(opcao);
             _proximaParaVerificar = (indice + 1) % Opcoes.Count;
             _restantesParaVerificar--;
-            if (!Impedida(opcao, montagem))
+            if (Impedida(opcao, montagem)) RegistrarRecusa(opcao, montagem);
+            else if (!_perfilInterativo || montagem.EstruturaConferida)
             {
                 _restantesParaVerificar = 0;
                 MostrarMontagem(indice, montagem);
                 return;
             }
-            if (_perfilInterativo)
+            else
             {
-                var motivos = montagem.ImpedimentosDosDestinos.Concat(montagem.InterferenciasEstruturais)
-                    .Concat(montagem.Pendencias).Distinct().ToList();
-                if (motivos.Count == 0)
-                    motivos.Add($"Encaixe conferido em {montagem.DestinosConferidos.Count} de {opcao.Rede.DestinosAtendidos.Count} chegadas.");
-                _motivosDeRecusa.AddRange(motivos.Select(m => $"{opcao.Nome} · {m}"));
+                _estudosParciais.Add(indice);
+                // Outra rota pode contornar uma falha geométrica local. O vínculo descarregado afeta todas as rotas da mesma seleção.
+                if (montagem.TemVinculoDescarregado) _restantesParaVerificar = 0;
             }
             if (_restantesParaVerificar == 0)
             {
+                foreach (int estudo in _estudosParciais)
+                {
+                    var alternativa = Opcoes[estudo];
+                    var parcial = estudo == indice ? montagem : Montar(alternativa);
+                    if (!Impedida(alternativa, parcial))
+                    {
+                        MostrarMontagem(estudo, parcial);
+                        return;
+                    }
+                    RegistrarRecusa(alternativa, parcial);
+                }
                 if (MontagemDesenhada != null) _unicaMontagem = true;
                 else
                 {
@@ -319,6 +331,17 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             AtualizarTexto();
             PosicionarBarra();
         }
+
+        private void RegistrarRecusa(ImplantacaoSanitaria opcao, MontagemVisualDaPrevia montagem)
+        {
+            if (!_perfilInterativo) return;
+            var motivos = montagem.ImpedimentosDosDestinos.Concat(montagem.InterferenciasEstruturais)
+                .Concat(montagem.Pendencias).Distinct().ToList();
+            if (motivos.Count == 0)
+                motivos.Add($"Encaixe conferido em {montagem.DestinosConferidos.Count} de {opcao.Rede.DestinosAtendidos.Count} chegadas.");
+            _motivosDeRecusa.AddRange(motivos.Select(m => $"{opcao.Nome} · {m}"));
+        }
+
         private PerfilTuboDaPrevia EscolherPerfil(TipoTrechoSanitario rede, double diametro, IReadOnlyList<PerfilTuboDaPrevia> candidatos)
         {
             var chave = (rede, diametro);
