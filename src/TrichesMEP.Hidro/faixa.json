@@ -146,6 +146,14 @@
           "dica": "Liga os lados indicados por um cotovelo e aplica a declividade do principal ao ramal."
         },
         {
+          "id": "RecalcularDeclividade",
+          "texto": "Recalcular Declividade",
+          "grupo": "Ramal",
+          "icone": "alinhar-ramal-declividade",
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.RecalcularDeclividade",
+          "dica": "Ajusta a declividade da linha principal a partir de uma ponta de saída fixa, preservando as ligações da seleção."
+        },
+        {
           "id": "Alinhar3D",
           "texto": "Alinhar 3D",
           "grupo": "Ramal",

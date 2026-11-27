@@ -129,6 +129,13 @@
           "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.ApararRamalDeclividade"
         },
         {
+          "id": "RecalcularDeclividade",
+          "texto": "Recalcular Declividade",
+          "grupo": "Ramal",
+          "icone": "alinhar-ramal-declividade",
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.RecalcularDeclividade"
+        },
+        {
           "id": "Alinhar3D",
           "texto": "Alinhar 3D",
           "grupo": "Ramal",
