@@ -17,8 +17,24 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             ContextoImplantacao contexto)
         {
             var cenarios = GeradorImplantacoes.Gerar(pecas, contexto);
-            var redes = Ventilar(doc, pecas.Select(p => p.Id), cenarios.Select(c => c.Rede).ToList());
-            return cenarios.SelectMany((c, i) => redes[i].Select(c.ComRede)).ToArray();
+            var reservas = cenarios.Where(c => c.ReservaDeMontagem != null).Select(c => c.ReservaDeMontagem).ToArray();
+            var redes = Ventilar(doc, pecas.Select(p => p.Id), cenarios.Concat(reservas).Select(c => c.Rede).ToList());
+            return CombinarCenariosVentilados(cenarios, reservas, redes);
+        }
+
+        internal static IReadOnlyList<ImplantacaoSanitaria> CombinarCenariosVentilados(
+            IReadOnlyList<ImplantacaoSanitaria> cenarios, IReadOnlyList<ImplantacaoSanitaria> reservas,
+            IReadOnlyList<IReadOnlyList<AlternativaSanitaria>> redes)
+        {
+            var redesDeReserva = reservas.Select((r, i) => (Cenario: r, Redes: redes[cenarios.Count + i]))
+                .ToDictionary(r => r.Cenario, r => r.Redes);
+            return cenarios.SelectMany((c, i) => redes[i].Select(rede =>
+            {
+                var principal = c.ComRede(rede);
+                if (c.ReservaDeMontagem == null) return principal;
+                var redeReserva = redesDeReserva[c.ReservaDeMontagem].FirstOrDefault(r => r.Nome == rede.Nome);
+                return redeReserva == null ? principal : principal.ComReservaDeMontagem(c.ReservaDeMontagem.ComRede(redeReserva));
+            })).ToArray();
         }
 
         private static IReadOnlyList<IReadOnlyList<AlternativaSanitaria>> Ventilar(Document doc, IEnumerable<int> ids,

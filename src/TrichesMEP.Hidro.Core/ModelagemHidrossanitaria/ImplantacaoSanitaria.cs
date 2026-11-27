@@ -109,6 +109,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         public IReadOnlyList<PecaSanitaria> Pecas { get; }
         public IReadOnlyList<PosicaoPecaImplantacao> Posicoes { get; }
         public IReadOnlyList<string> Pendencias { get; }
+        /// <summary>Outra geometria da mesma opção para ensaiar quando a primeira fica impedida ou parcial.</summary>
+        public ImplantacaoSanitaria ReservaDeMontagem { get; private set; }
         public bool Existente => !Posicoes.Any(p => p.Movida);
         public int JoelhosSaidaCaixas => PlanejadorSanitario.CustoDeRota(Rede.Trechos, Pecas).CurvasCaixa;
         public double ComprimentoEsgotoMm => ComprimentoDaRedeMm(TipoTrechoSanitario.Esgoto);
@@ -121,5 +123,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 nome += rede.Nome.Substring(Rede.Nome.Length);
             return new ImplantacaoSanitaria(nome, rede, Pecas, Posicoes, Pendencias);
         }
+
+        public ImplantacaoSanitaria ComReservaDeMontagem(ImplantacaoSanitaria reserva) =>
+            new ImplantacaoSanitaria(Nome, Rede, Pecas, Posicoes, Pendencias) { ReservaDeMontagem = reserva };
     }
 }

@@ -69,6 +69,35 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         }
 
         [Fact]
+        public void GuardaSegundoGiroDaCaixaNaMesmaOpcaoDeMontagem()
+        {
+            var vaso = Corpo(1, TipoPecaSanitaria.Bacia, P(0, 0), 225, 325);
+            vaso.Frente = P(0, 1);
+            var caixa = new GeometriaPecaImplantacao(2, TipoPecaSanitaria.CaixaSifonada, P(800, 800, -100))
+                { AmbienteId = "banheiro", RaioMm = 75 };
+            var pecas = Pecas(vaso, caixa);
+            pecas[0].DirecaoSaida = P(0, 0, -1);
+            pecas[1].DirecaoSaida = P(0, -1);
+            pecas[1].Entradas = new[] { new EntradaCaixaSanitaria(P(750, 800, -90), 40) { Direcao = P(-1, 0) } };
+            var contexto = new ContextoImplantacao
+                { Ambientes = new[] { Ambiente(Retangulo(0, 0, 2000, 1800)) }, Geometrias = new[] { vaso, caixa } };
+
+            var opcoes = GeradorImplantacoes.Gerar(pecas, contexto);
+            Assert.Equal(6, opcoes.Count);
+            var principal = Assert.Single(opcoes, o => o.Nome == "Caixa à direita da bacia · Ramal comum pelo lado A");
+            var reserva = principal.ReservaDeMontagem;
+            Assert.NotNull(reserva);
+            Assert.Equal(principal.Nome, reserva.Nome);
+            Assert.Equal(135, principal.Posicoes.Single(p => p.Id == 2).RotacaoGraus, 6);
+            Assert.Equal(90, reserva.Posicoes.Single(p => p.Id == 2).RotacaoGraus, 6);
+            var saidaDaCaixa = reserva.Pecas.Single(p => p.Id == 2);
+            Assert.Equal(1, saidaDaCaixa.DirecaoSaida.Value.X, 6);
+            Assert.Equal(0, saidaDaCaixa.DirecaoSaida.Value.Y, 6);
+            Assert.Contains(reserva.Rede.Trechos, t => t.PecaId == 2 && t.InicioMm.Equals(saidaDaCaixa.SaidaMm));
+            Assert.All(opcoes.Where(o => o.Existente), o => Assert.Null(o.ReservaDeMontagem));
+        }
+
+        [Fact]
         public void RaloLinearOcupaParedeOpostaDoHostComRotacaoDoCorpoDaSaidaEDaNormal()
         {
             var ambiente = Ambiente(Retangulo(1300, 1250, 1300, 1250));

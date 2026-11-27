@@ -11,7 +11,7 @@ Em planta ou em 3D ortográfico, indique a saída antes da primeira prévia.
 
 **Espaço** conserva o destino ou o rumo enquanto alterna os traçados. **Esc** durante a indicação devolve a seleção anterior. Para definir outro sentido, encerre a comparação e abra o comando novamente.
 
-A prévia percorre apenas as alternativas que o Revit conseguiu montar, com as chegadas indicadas encaixadas e sem interferência estrutural detectada. Se apenas uma passar, **Espaço** mantém o traçado na vista e a barra informa que ele é a única alternativa. Se todas forem recusadas, a vista fica sem traçado de prévia. A barra informa a causa e **Detalhes** permite consultar os motivos de cada alternativa.
+A prévia avança na ordem das alternativas e dá prioridade à primeira rota com montagem, chegadas e verificação de vigas confirmadas. Se a busca só encontrar rotas montadas com verificação estrutural parcial, exibe a primeira para estudo e mostra o motivo em **Detalhes**. Se apenas uma estiver disponível, **Espaço** mantém o traçado na vista. Quando todas forem recusadas, **Detalhes** mostra os motivos de cada alternativa.
 
 Com a prévia aberta, pressione **Espaço** para passar à próxima configuração. Observe a posição proposta das peças e por onde os ramais chegam a elas. Em planta, a prévia usa as linhas de representação que o Revit fornece para a família na vista, incluindo sua simbologia quando disponível. Em 3D, a posição proposta é representada com a geometria da instância selecionada. A ferramenta ensaia a montagem com tubos e conexões temporários, guarda o desenho e desfaz o ensaio. **Esc** encerra a comparação e remove os desenhos da vista.
 
@@ -23,7 +23,7 @@ Quando dois tubos chegam em linha, a prévia ensaia a ligação por luva. Se o e
 
 Se uma caixa sifonada já recebe contribuições de aparelhos fora da seleção, o aviso identifica a entrada ocupada. Quando o ramal existente pode ser seguido pelas conexões físicas, o aviso também identifica o tubo com o maior déficit de queda, seu DN e as declividades medida e adotada. Use o ID indicado para localizar o trecho no modelo.
 
-O comando verifica os sólidos dos tubos e das conexões de cada alternativa contra as vigas acessíveis no modelo e nos vínculos carregados. A barra informa o progresso enquanto o Revit procura a primeira configuração que monta sem impedimentos. **Detalhes → Pendências** identifica as interferências e as limitações da verificação. Uma viga pode interferir na bolsa de um joelho mesmo quando o eixo do tubo passa livre. A verificação de vigas cobre a geometria disponível durante o ensaio. Confira lajes, furos, suportes, isolamento e as folgas de execução no projeto.
+O comando verifica os sólidos dos tubos e das conexões de cada alternativa contra as vigas acessíveis no modelo e nos vínculos carregados. Uma limitação geométrica local permite tentar outra rota. Quando há um vínculo descarregado, o comando pode apresentar o estudo parcial assim que encontra uma rota montável, pois a mesma limitação permanece para a seleção. **Detalhes → Pendências** identifica as interferências e as limitações da verificação. Uma viga pode interferir na bolsa de um joelho mesmo quando o eixo do tubo passa livre. A verificação de vigas cobre a geometria disponível durante o ensaio. Confira lajes, furos, suportes, isolamento e as folgas de execução no projeto.
 
 ## Onde aparecem os joelhos e as conexões
 
@@ -62,6 +62,8 @@ Quando uma tomada possui uma bucha excêntrica, o Revit pode deslocar o tubo de 
 Em baterias com bacias de mesmo diâmetro, a posição e o eixo das saídas orientam a distribuição dos ramais. Quando o coletor pode atender a bateria em dois sentidos, a ferramenta compara os percursos antes de escolher a alternativa de cada lado.
 
 Ao estudar a caixa à direita ou à esquerda da bacia, o comando também pode girar o corpo em passos de 45°. Cada giro leva consigo o contorno e todos os conectores. O estudo confere a folga ao redor das peças, as cotas das entradas e os aparelhos encaminhados à caixa. Havendo uma alternativa sem giro na mesma posição e lado, o giro só é aceito se preservar essas ligações e evitar acréscimos de comprimento ou joelhos nos ramais de entrada e na rede completa. Caixas fixas ou com giro bloqueado por entrada ocupada conservam a orientação.
+
+Quando duas geometrias atendem ao mesmo lado e à mesma forma de alça, o One Click guarda a segunda como reserva da opção. Se o primeiro giro encontra um impedimento ou uma limitação estrutural local, a prévia ensaia a reserva antes de avançar para outra opção. A geometria aprovada é a que aparece na vista e em **Detalhes**.
 
 Quando uma alternativa acusa interferência com viga, compare as demais posições e confira o elemento indicado. A definição de furos e os desvios necessários dependem da compatibilização do projeto.
 

@@ -96,6 +96,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         internal IReadOnlyList<string> InterferenciasEstruturais { get; }
         internal IReadOnlyList<string> PendenciasEstruturais { get; }
         internal bool EstruturaConferida { get; }
+        internal bool TemVinculoDescarregado { get; }
         internal double? FolgaMinimaComprovadaMm { get; }
         internal int EmendasRetasConferidas { get; }
         internal MontagemVisualDaPrevia(IReadOnlyList<EixoTuboDaPrevia> tubos, IReadOnlyList<ConexaoVisualDaPrevia> conexoes,
@@ -110,6 +111,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             InterferenciasEstruturais = vigas.Interferencias.ToArray();
             PendenciasEstruturais = vigas.Pendencias.ToArray();
             EstruturaConferida = vigas.Concluida;
+            TemVinculoDescarregado = vigas.TemVinculoDescarregado;
             FolgaMinimaComprovadaMm = vigas.FolgaMm;
             EmendasRetasConferidas = emendasRetasConferidas;
         }

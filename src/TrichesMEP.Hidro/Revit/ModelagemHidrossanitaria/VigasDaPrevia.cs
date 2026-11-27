@@ -13,6 +13,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         internal readonly HashSet<string> Interferencias = new HashSet<string>();
         internal readonly HashSet<string> Pendencias = new HashSet<string>();
         internal bool Concluida { get; private set; }
+        internal bool TemVinculoDescarregado { get; private set; }
         internal double? FolgaMm { get; private set; }
 
         private sealed class Corpo : IDisposable
@@ -145,7 +146,12 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                         if (!Disponivel(link,fonte,fase,caminho,out bool secundaria)) continue;
                         var sub = link.GetLinkDocument();
                         string local = $"{caminho} / {link.Name} [{link.Id}]";
-                        if (sub == null) { Pendencias.Add($"Vínculo descarregado em {local}. A estrutura desse vínculo está pendente."); continue; }
+                        if (sub == null)
+                        {
+                            TemVinculoDescarregado = true;
+                            Pendencias.Add($"Vínculo descarregado em {local}. A estrutura desse vínculo está pendente.");
+                            continue;
+                        }
                         if (ancestrais.Contains(sub)) continue;
                         ElementId faseSub = null;
                         if (fase != null && fase != ElementId.InvalidElementId && tipo != null)
