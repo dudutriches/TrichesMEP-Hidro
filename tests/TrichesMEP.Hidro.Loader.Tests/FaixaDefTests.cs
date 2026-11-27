@@ -443,7 +443,7 @@ namespace TrichesMEP.Hidro.Loader.Tests
                 botao => Assert.Equal(FaixaDef.PrefixoComando + botao.Id, botao.Comando));
             var lista = faixa.Botoes.Single(b => b.Formato == FaixaDef.FormatoLista);
             Assert.Equal(("Modelagem", "Ferramentas\u00a0MEP", "ferramentas-mep"), (lista.Painel, lista.Texto, lista.Icone));
-            Assert.Equal(23, lista.Itens.Count);
+            Assert.Equal(24, lista.Itens.Count);
             Assert.Equal(new[] { "Conectar", "Ramal", "Conexões", "Sistema" }, lista.Itens.Select(i => i.Grupo).Distinct());
             // O embutido já aponta para o comando final de cada item; o faixa.json da versão pode usar EmBreve.
             Assert.All(lista.Itens, item => Assert.Equal(FaixaDef.PrefixoComando + "FerramentasMep." + item.Id, item.Comando));
@@ -488,6 +488,7 @@ namespace TrichesMEP.Hidro.Loader.Tests
         [InlineData("ApararRamalDeclividade")]
         [InlineData("AlinharRamal")]
         [InlineData("AlinharRamalDeclividade")]
+        [InlineData("RecalcularDeclividade")]
         [InlineData("ApagarSistema")]
         public void ComandosDeTubulacaoEstaoAtivosNaVersao(string id)
         {

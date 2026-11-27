@@ -1,2 +1,5 @@
 # O instalador compara o manifesto por bytes com o ja instalado (LF).
 tools/TrichesMEP.Hidro.addin text eol=lf
+
+# O gerador verifica o SHA-256 do script empacotado, incluindo as quebras de linha.
+tools/instalar.ps1 -text whitespace=cr-at-eol

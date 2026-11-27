@@ -287,15 +287,23 @@ namespace TrichesMEP.Hidro.Tests
                 var pixels = new byte[largura * altura * 4];
                 imagem.CopyPixels(pixels, largura * 4, 0);
 
-                // Pixels da peça: cinza iluminado, distinto do fundo claro, do branco e do azul dos marcadores.
+                // A cor premultiplicada das bordas semitransparentes pode parecer a da peça.
+                // A segunda imagem mantém layout e sobreposições e oculta apenas a malha 3D.
+                var vista = Assert.Single(((Grid)janela.Cena).Children.OfType<Viewport3D>());
+                vista.Visibility = Visibility.Hidden;
+                janela.Raiz.UpdateLayout();
+                var semPeca = new RenderTargetBitmap(largura, altura, 96, 96, PixelFormats.Pbgra32);
+                semPeca.Render(janela.Raiz);
+                var fundo = new byte[pixels.Length];
+                semPeca.CopyPixels(fundo, largura * 4, 0);
+
                 double somaX = 0, somaY = 0; int quantos = 0;
-                for (int y = (int)origem.Y; y < origem.Y + janela.Cena.ActualHeight; y++)
-                    for (int x = (int)origem.X; x < origem.X + janela.Cena.ActualWidth; x++)
+                for (int y = 0; y < altura; y++)
+                    for (int x = 0; x < largura; x++)
                     {
                         int i = (y * largura + x) * 4;
-                        byte b = pixels[i], g = pixels[i + 1], r = pixels[i + 2];
-                        // b - r limitado: a borda suavizada dos marcadores azuis também é acinzentada, mas bem mais azul.
-                        if (r < 60 || r > 215 || Math.Abs(r - g) > 20 || b < r || b - r > 30) continue;
+                        if (pixels[i] == fundo[i] && pixels[i + 1] == fundo[i + 1]
+                            && pixels[i + 2] == fundo[i + 2] && pixels[i + 3] == fundo[i + 3]) continue;
                         somaX += x - origem.X + 0.5; somaY += y - origem.Y + 0.5; quantos++;
                     }
                 Assert.True(quantos > 100, "A peça não foi desenhada: " + quantos + " pixels.");
