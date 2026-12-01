@@ -9,11 +9,11 @@ namespace TrichesMEP.Hidro.Janelas
     internal static class BotoesDasJanelas
     {
         internal static readonly Color Azul = Color.FromRgb(0x3D, 0x6B, 0xDB);
-        internal static readonly Style Primario = Estilo(Azul, Color.FromRgb(0x33, 0x59, 0xBF), Colors.White, Azul, FontWeights.SemiBold);
-        internal static readonly Style Secundario = Estilo(Colors.White, Color.FromRgb(0xEE, 0xF1, 0xF5),
+        internal static readonly Style Primario = Estilo(Azul, Color.FromRgb(0x33, 0x59, 0xBF), Color.FromRgb(0x29, 0x48, 0x9B), Colors.White, Azul, FontWeights.SemiBold);
+        internal static readonly Style Secundario = Estilo(Colors.White, Color.FromRgb(0xEE, 0xF1, 0xF5), Color.FromRgb(0xDF, 0xE5, 0xEC),
             Color.FromRgb(0x1F, 0x29, 0x37), Color.FromRgb(0xC2, 0xC8, 0xD1), FontWeights.Normal);
 
-        private static Style Estilo(Color fundo, Color sobre, Color texto, Color borda, FontWeight peso)
+        private static Style Estilo(Color fundo, Color sobre, Color pressionado, Color texto, Color borda, FontWeight peso)
         {
             var moldura = new FrameworkElementFactory(typeof(Border));
             moldura.SetValue(Border.CornerRadiusProperty, new CornerRadius(7));
@@ -40,12 +40,16 @@ namespace TrichesMEP.Hidro.Janelas
             var passando = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
             passando.Setters.Add(new Setter(Control.BackgroundProperty, Pincel(sobre)));
             estilo.Triggers.Add(passando);
+            var pressionando = new Trigger { Property = Button.IsPressedProperty, Value = true };
+            pressionando.Setters.Add(new Setter(Control.BackgroundProperty, Pincel(pressionado)));
+            estilo.Triggers.Add(pressionando);
             // O foco pelo teclado escurece o contorno, além do retângulo tracejado padrão.
             var focado = new Trigger { Property = UIElement.IsKeyboardFocusedProperty, Value = true };
             focado.Setters.Add(new Setter(Control.BorderBrushProperty, Pincel(Color.FromRgb(0x1B, 0x2F, 0x6B))));
             estilo.Triggers.Add(focado);
             var desabilitado = new Trigger { Property = UIElement.IsEnabledProperty, Value = false };
             desabilitado.Setters.Add(new Setter(UIElement.OpacityProperty, 0.45));
+            desabilitado.Setters.Add(new Setter(FrameworkElement.CursorProperty, Cursors.Arrow));
             estilo.Triggers.Add(desabilitado);
             estilo.Seal();
             return estilo;

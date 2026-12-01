@@ -60,7 +60,7 @@ namespace TrichesMEP.Hidro.Janelas
             });
             topo.Children.Add(new TextBlock
             {
-                Text = resultado.Componentes.Count + " elementos · Comprimento de tubos: "
+                Text = (resultado.Componentes.Count == 1 ? "1 elemento" : resultado.Componentes.Count + " elementos") + " · Comprimento de tubos: "
                     + resultado.ComprimentoTotalMm.ToString("N3", Cultura)
                     + " mm · Pontas abertas conhecidas: " + resultado.PontasAbertasConhecidas,
                 TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8)
@@ -242,7 +242,7 @@ namespace TrichesMEP.Hidro.Janelas
 
         static void Campo(Panel ficha, string rotulo, FrameworkElement editor)
         {
-            ficha.Children.Add(new TextBlock { Text = rotulo, Margin = new Thickness(0, 8, 0, 4) });
+            ficha.Children.Add(RotuloDeCampo.Para(editor, rotulo, new Thickness(0, 8, 0, 4)));
             ficha.Children.Add(editor);
         }
 
