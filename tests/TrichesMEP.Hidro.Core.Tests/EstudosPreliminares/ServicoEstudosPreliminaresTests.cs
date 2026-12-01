@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using Newtonsoft.Json.Linq;
 using TrichesMEP.Hidro.Core.Config;
 using TrichesMEP.Hidro.Core.EstudosPreliminares;
@@ -26,6 +27,86 @@ namespace TrichesMEP.Hidro.Core.Tests.EstudosPreliminares
         private static JObject Fonte(string id, bool carregado = true) => new JObject { ["id"] = id, ["carregado"] = carregado };
         private static JObject Coletar(JObject estudo, params JObject[] selecoes) =>
             new JObject { ["cmd"] = "coletar", ["estudo"] = estudo, ["selecoes"] = new JArray(selecoes) };
+
+        private static JObject Descrever(JObject estudo, string fonteId, bool? alterado = null)
+        {
+            var pedido = new JObject { ["cmd"] = "descrever", ["estudo"] = estudo, ["fonteId"] = fonteId, ["aba"] = "residuos" };
+            if (alterado.HasValue) pedido["alterado"] = alterado.Value;
+            return pedido;
+        }
+
+        [Fact]
+        public void DescreverFechaAJanelaPedeSoAOrigemEPreservaEstudoPreviaAbaEAlteracao()
+        {
+            var s = new ServicoEstudosPreliminares(Fontes(Fonte("host"), Fonte("vinculo")));
+            s.ReceberPrevia(new JObject { ["ambientes"] = new JArray(), ["fontes"] = new JArray() });
+            JObject estudo = EstudoMinimo();
+            estudo["nome"] = "Torre A";
+
+            ResultadoOperacao resultado = s.Executar(Descrever(estudo, "vinculo", alterado: false), null, null);
+
+            Assert.True(resultado.Ok, resultado.Mensagem);
+            Assert.True(s.Fechar);
+            Assert.Null(s.TomarPedidoDeColeta());
+            Assert.Equal("vinculo", s.TomarPedidoDeDescricao());
+            Assert.Null(s.TomarPedidoDeDescricao());
+            var dados = (JObject)s.Carregar()["dados"];
+            Assert.Equal("Torre A", (string)dados["estudo"]["nome"]);
+            Assert.Equal(JTokenType.Object, dados["previa"].Type);
+            Assert.Equal("residuos", (string)dados["aba"]);
+            Assert.False((bool)dados["alteracoesPendentes"]);
+            Assert.False(s.Fechar);
+        }
+
+        [Fact]
+        public void DescreverSemDizerSeHaAlteracaoConsideraQueHa()
+        {
+            var s = new ServicoEstudosPreliminares(Fontes(Fonte("host")));
+            Assert.True(s.Executar(Descrever(EstudoMinimo(), "host"), null, null).Ok);
+            Assert.True((bool)s.Carregar()["dados"]["alteracoesPendentes"]);
+        }
+
+        [Theory]
+        [InlineData("descarregado")]
+        [InlineData("inexistente")]
+        [InlineData("")]
+        public void DescreverRecusaOrigemQueNaoPodeSerLidaSemFecharAJanela(string fonteId)
+        {
+            var s = new ServicoEstudosPreliminares(Fontes(Fonte("host"), Fonte("descarregado", carregado: false)));
+            ResultadoOperacao resultado = s.Executar(Descrever(EstudoMinimo(), fonteId), null, null);
+            Assert.False(resultado.Ok);
+            Assert.False(s.Fechar);
+            Assert.Null(s.TomarPedidoDeDescricao());
+            Assert.Null(s.Estudo);
+        }
+
+        [Fact]
+        public void OrigemDescritaSubstituiAResumidaNasProximasCargas()
+        {
+            JObject resumida = Fonte("vinculo");
+            resumida["parametrosUnidade"] = JValue.CreateNull();
+            var s = new ServicoEstudosPreliminares(Fontes(Fonte("host"), resumida));
+            JObject descrita = Fonte("vinculo");
+            descrita["parametrosUnidade"] = new JArray("Apartamento");
+
+            s.ReceberDescricao(descrita);
+            descrita["parametrosUnidade"] = new JArray("alterada depois");
+
+            var fontes = (JArray)s.Carregar()["dados"]["fontes"];
+            Assert.Equal(new[] { "host", "vinculo" }, fontes.Select(f => (string)f["id"]));
+            Assert.Equal(new[] { "Apartamento" }, fontes[1]["parametrosUnidade"].Values<string>());
+        }
+
+        [Fact]
+        public void DescricaoDeOrigemDesconhecidaOuSemListaEhRecusada()
+        {
+            var s = new ServicoEstudosPreliminares(Fontes(Fonte("host")));
+            JObject outra = Fonte("outra");
+            outra["parametrosUnidade"] = new JArray();
+            Assert.Throws<ArgumentException>(() => s.ReceberDescricao(outra));
+            Assert.Throws<ArgumentException>(() => s.ReceberDescricao(Fonte("host")));
+            Assert.Throws<ArgumentException>(() => s.ReceberDescricao(null));
+        }
 
         [Fact]
         public void PrimeiraJanelaNaoTemEstudoEAPaginaComecaUmNovo()
@@ -56,7 +137,7 @@ namespace TrichesMEP.Hidro.Core.Tests.EstudosPreliminares
         [Fact]
         public void TodoComandoDeclaradoEhAtendido()
         {
-            Assert.Equal(new[] { "salvar", "abrir", "coletar", "fechar" }, ServicoEstudosPreliminares.Comandos);
+            Assert.Equal(new[] { "salvar", "abrir", "coletar", "descrever", "fechar" }, ServicoEstudosPreliminares.Comandos);
             foreach (string cmd in ServicoEstudosPreliminares.Comandos)
             {
                 ResultadoOperacao r = new ServicoEstudosPreliminares().Executar(new JObject { ["cmd"] = cmd }, _ => null, () => null);

@@ -45,6 +45,8 @@ namespace TrichesMEP.Hidro.Janelas
         private bool _paginaPronta;
         private bool _confirmandoFechamento;
         private bool _fechamentoAutorizado;
+        // Tempo desde a criação da janela, para o log de cada etapa da abertura.
+        private readonly System.Diagnostics.Stopwatch _relogio = System.Diagnostics.Stopwatch.StartNew();
 
         public JanelaWeb(string titulo, string paginaRelativa, double largura, double altura,
             RoteadorMensagens roteador, JObject cargaInicial)
@@ -224,10 +226,13 @@ namespace TrichesMEP.Hidro.Janelas
                 throw new InvalidOperationException(
                     "A pasta da versão ativa não foi informada pelo loader (" + Caminhos.ChavePastaVersao + ").");
             PrepararLoader(_pastaVersao);
+            Etapa("janela carregada");
 
             CoreWebView2Environment ambiente = await CoreWebView2Environment.CreateAsync(userDataFolder: _pastaPerfil);
+            Etapa("ambiente WebView2 criado");
             if (_fechada) return;
             await _web.EnsureCoreWebView2Async(ambiente);
+            Etapa("WebView2 pronto");
             if (_fechada) return;
 
             CoreWebView2 core = _web.CoreWebView2;
@@ -254,9 +259,12 @@ namespace TrichesMEP.Hidro.Janelas
             {
                 Log.Erro("Não foi possível limpar o cache do WebView2.", ex);
             }
+            Etapa("cache limpo");
             if (_fechada) return;
             core.Navigate(Origem + _paginaRelativa);
         }
+
+        private void Etapa(string nome) => Log.Info("Janela " + Title + ": " + nome + " em " + _relogio.ElapsedMilliseconds + " ms.");
 
         private void AoReceberMensagem(object sender, CoreWebView2WebMessageReceivedEventArgs e)
         {
@@ -275,6 +283,7 @@ namespace TrichesMEP.Hidro.Janelas
             {
                 if (EhPronto(json))
                 {
+                    Etapa("página pronta");
                     Enviar(_cargaInicial);
                     _paginaPronta = true;
                     return;

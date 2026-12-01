@@ -34,6 +34,16 @@ function desenharOpcoesDaOrigem(painel) {
   grade.replaceChildren();
   if (selecao) {
     for (const { chave, rotulo, lista } of ESCOLHAS_DA_ORIGEM) {
+      // null: o C# não montou a lista ao abrir, porque ela percorre a origem inteira; só sob pedido.
+      if (lista === 'parametrosUnidade' && fonte[lista] === null) {
+        const listar = el('button', 'Listar parâmetros de unidade', 'botao');
+        listar.type = 'button';
+        listar.setAttribute('aria-label', `Listar parâmetros de unidade · ${fonte.nome}`);
+        listar.addEventListener('click', () => sessao.descrever(fonte.id));
+        campo(grade, rotulo, listar);
+        grade.append(el('p', 'Opcional. A lista percorre todos os elementos da origem; num vínculo IFC grande pode levar alguns segundos, com a janela fechada.', 'ajuda'));
+        continue;
+      }
       const opcoes = [['', 'Escolher…'], ...(fonte[lista] ?? []).map(opcao => [valorDaOpcao(opcao), rotuloDaOpcao(opcao)])];
       campo(grade, rotulo, seletor(selecao[chave], opcoes, `${rotulo} · ${fonte.nome}`, valor => loja.escolherNaOrigem(chave, valor, painel)));
     }

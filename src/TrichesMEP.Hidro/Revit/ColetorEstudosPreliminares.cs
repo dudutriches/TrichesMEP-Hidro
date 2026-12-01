@@ -27,13 +27,26 @@ namespace TrichesMEP.Hidro.Revit
         public static bool Cancelamento(Exception ex) =>
             ex is Autodesk.Revit.Exceptions.OperationCanceledException || ex is OperationCanceledException;
 
+        /// <summary>
+        /// As origens para a janela abrir: sem "parametrosUnidade" (null), porque essa lista percorre todos os elementos
+        /// da origem e, num vínculo IFC grande, leva segundos. A página pede a lista de uma origem com <see cref="Descrever"/>.
+        /// </summary>
         public static JArray Fontes(Document doc)
         {
             var fontes = new JArray();
             if (doc == null || doc.IsFamilyDocument) return fontes;
-            fontes.Add(Fonte(doc));
-            foreach (RevitLinkInstance link in VinculosDiretos(doc)) fontes.Add(Fonte(link.GetLinkDocument(), link));
+            fontes.Add(Fonte(doc, listarParametros: false));
+            foreach (RevitLinkInstance link in VinculosDiretos(doc)) fontes.Add(Fonte(link.GetLinkDocument(), link, listarParametros: false));
             return fontes;
+        }
+
+        /// <summary>A origem com esse id descrita por inteiro, com "parametrosUnidade"; null se ela já não é o projeto nem um vínculo direto.</summary>
+        public static JObject Descrever(Document doc, string fonteId)
+        {
+            if (doc == null || doc.IsFamilyDocument) return null;
+            if (fonteId == Leitura.ProjetoAtual) return Fonte(doc);
+            RevitLinkInstance link = VinculosDiretos(doc).FirstOrDefault(l => l.UniqueId == fonteId);
+            return link == null ? null : Fonte(link.GetLinkDocument(), link);
         }
 
         /// <summary>Lê as origens escolhidas: <paramref name="selecoes"/> são as que ServicoEstudosPreliminares já conferiu e entregou.</summary>
@@ -122,7 +135,7 @@ namespace TrichesMEP.Hidro.Revit
                 .Where(l => !(doc.GetElement(l.GetTypeId()) is RevitLinkType tipo) || !tipo.IsNestedLink)
                 .OrderBy(l => l.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(l => l.Id.IntegerValue);
 
-        private static JObject Fonte(Document doc, RevitLinkInstance link = null)
+        private static JObject Fonte(Document doc, RevitLinkInstance link = null, bool listarParametros = true)
         {
             var fases = new JArray();
             var opcoes = new JArray { new JObject { ["id"] = Leitura.ModeloPrincipal, ["nome"] = "Modelo principal (sem alternativas)" } };
@@ -137,8 +150,14 @@ namespace TrichesMEP.Hidro.Revit
                 foreach (Phase fase in doc.Phases) fases.Add(new JObject { ["id"] = Id(fase.Id), ["nome"] = fase.Name });
                 foreach (DesignOption opcao in new FilteredElementCollector(doc).OfClass(typeof(DesignOption)).Cast<DesignOption>().OrderBy(o => o.Name))
                     opcoes.Add(new JObject { ["id"] = Id(opcao.Id), ["nome"] = opcao.Name });
+            }
+            if (doc != null && listarParametros)
+            {
+                var relogio = System.Diagnostics.Stopwatch.StartNew();
+                int lidos = 0;
                 LerCadaElemento(Candidatos(doc), elemento =>
                 {
+                    lidos++;
                     List<ParametroLido> parametros = Parametros(elemento).ToList();
                     Leitura.IdentidadeIfc dadosIfc = LerIfc(elemento, parametros);
                     ifc |= dadosIfc.Importado;
@@ -148,12 +167,16 @@ namespace TrichesMEP.Hidro.Revit
                         unidades.Add(parametro.Parametro.Definition.Name);
                 }, (elemento, ex) => Log.Erro("Estudos Preliminares: o elemento " + Id(elemento.Id) + " de " + doc.Title
                     + " não foi lido ao descrever a origem; seus parâmetros ficam fora da lista de parâmetros de unidade.", ex));
+                Log.Info("Estudos Preliminares: origem " + doc.Title + " descrita em " + relogio.ElapsedMilliseconds + " ms ("
+                    + lidos + " elementos candidatos).");
             }
             var fonte = new JObject
             {
                 ["id"] = link?.UniqueId ?? Leitura.ProjetoAtual, ["nome"] = link == null ? "Projeto atual — " + doc.Title : link.Name + " [" + Id(link.Id) + "]",
                 ["tipo"] = ifc ? Leitura.OrigemIfc : Leitura.OrigemRvt,
-                ["carregado"] = doc != null, ["fases"] = fases, ["opcoes"] = opcoes, ["parametrosUnidade"] = new JArray(unidades),
+                ["carregado"] = doc != null, ["fases"] = fases, ["opcoes"] = opcoes,
+                // null: lista ainda não montada (Fontes); vínculo descarregado não tem o que listar.
+                ["parametrosUnidade"] = listarParametros || doc == null ? new JArray(unidades) : (JToken)JValue.CreateNull(),
                 ["selecaoSugerida"] = SugerirSelecao(doc, link, tipo, fases),
                 ["instanciaId"] = link == null ? null : Id(link.Id), ["fonteCaminho"] = doc?.PathName ?? "", ["referenciaExterna"] = caminhoExterno
             };

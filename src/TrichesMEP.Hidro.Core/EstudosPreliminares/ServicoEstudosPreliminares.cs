@@ -34,13 +34,14 @@ namespace TrichesMEP.Hidro.Core.EstudosPreliminares
         public const string MemorialDeResiduos = "residuos";
 
         /// <summary>Os comandos da página que <see cref="Executar"/> atende.</summary>
-        public static readonly IReadOnlyList<string> Comandos = new[] { "salvar", "abrir", "coletar", "fechar" };
+        public static readonly IReadOnlyList<string> Comandos = new[] { "salvar", "abrir", "coletar", "descrever", "fechar" };
 
         private readonly JArray _fontes;
         private readonly string _versao;
         private JObject _estudo;
         private JObject _previa;
         private JArray _selecoesPedidas;
+        private string _descricaoPedida;
         private JToken _aba;
         private bool _alteracoesPendentes;
 
@@ -116,6 +117,18 @@ namespace TrichesMEP.Hidro.Core.EstudosPreliminares
                         _selecoesPedidas = selecoes;
                         Fechar = true;
                         return ResultadoOperacao.Sucesso("Leitura da arquitetura solicitada.");
+                    case "descrever":
+                        // Lista os parâmetros de unidade de uma origem: como a leitura, só com a janela fechada. A prévia fica.
+                        JObject estudo = ValidarDocumento(mensagem["estudo"]);
+                        string fonteId = mensagem["fonteId"]?.Type == JTokenType.String ? (string)mensagem["fonteId"] : null;
+                        if (!_fontes.OfType<JObject>().Any(f => (string)f["id"] == fonteId && (bool?)f["carregado"] == true))
+                            throw new ArgumentException("Escolha uma origem carregada para listar os parâmetros de unidade.");
+                        _estudo = estudo;
+                        _alteracoesPendentes = mensagem["alterado"]?.Type != JTokenType.Boolean || (bool)mensagem["alterado"];
+                        _aba = mensagem["aba"]?.DeepClone();
+                        _descricaoPedida = fonteId;
+                        Fechar = true;
+                        return ResultadoOperacao.Sucesso("Leitura dos parâmetros de unidade solicitada.");
                     case "fechar":
                         Fechar = true;
                         return ResultadoOperacao.Sucesso();
@@ -136,6 +149,26 @@ namespace TrichesMEP.Hidro.Core.EstudosPreliminares
             JArray pedido = _selecoesPedidas;
             _selecoesPedidas = null;
             return pedido;
+        }
+
+        /// <summary>A origem cujos parâmetros de unidade a página pediu antes de fechar, ou null. Entrega uma vez só.</summary>
+        public string TomarPedidoDeDescricao()
+        {
+            string pedido = _descricaoPedida;
+            _descricaoPedida = null;
+            return pedido;
+        }
+
+        /// <summary>
+        /// Troca a origem de mesmo id pela descrição completa, com "parametrosUnidade" lido. Ao abrir, as origens vêm sem
+        /// essa lista (null), porque montá-la percorre todos os elementos da origem.
+        /// </summary>
+        public void ReceberDescricao(JObject fonte)
+        {
+            int indice = fonte == null ? -1 : _fontes.OfType<JObject>().ToList().FindIndex(f => (string)f["id"] == (string)fonte["id"]);
+            if (indice < 0 || !(fonte["parametrosUnidade"] is JArray))
+                throw new ArgumentException("A descrição não corresponde a uma origem desta janela.");
+            _fontes[indice] = fonte.DeepClone();
         }
 
         public void ReceberPrevia(JObject previa)
