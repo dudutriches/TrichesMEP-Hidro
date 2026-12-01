@@ -24,13 +24,24 @@ namespace TrichesMEP.Hidro.Comandos
             Log.Configurar(Caminhos.Padrao().PastaLogs);
             try
             {
+                var relogio = System.Diagnostics.Stopwatch.StartNew();
                 if (!JanelaWeb.VerificarAmbiente()) return Result.Cancelled;
+                Log.Info("Estudos Preliminares: ambiente WebView2 conferido em " + relogio.ElapsedMilliseconds + " ms.");
                 Document documento = commandData.Application.ActiveUIDocument?.Document;
-                var servico = new ServicoEstudosPreliminares(ColetorEstudosPreliminares.Fontes(documento), VersaoPlugin.Texto());
+                relogio.Restart();
+                JArray fontes = ColetorEstudosPreliminares.Fontes(documento);
+                Log.Info("Estudos Preliminares: " + fontes.Count + " origens descritas em " + relogio.ElapsedMilliseconds + " ms.");
+                var servico = new ServicoEstudosPreliminares(fontes, VersaoPlugin.Texto());
                 var configuracao = new RepositorioPreferencias(Caminhos.Padrao());
                 while (true)
                 {
                     Mostrar(commandData.Application.MainWindowHandle, servico, configuracao);
+                    string descrever = servico.TomarPedidoDeDescricao();
+                    if (descrever != null)
+                    {
+                        Descrever(documento, descrever, servico);
+                        continue;
+                    }
                     JArray selecoes = servico.TomarPedidoDeColeta();
                     if (selecoes == null) return Result.Succeeded;
                     try
@@ -57,6 +68,32 @@ namespace TrichesMEP.Hidro.Comandos
                 Log.Erro("Erro nos Estudos Preliminares hidrossanitários.", ex);
                 Dialogos.Erro(Dialogos.TituloPadrao, "Não foi possível abrir os Estudos Preliminares: " + ex.Message);
                 return Result.Failed;
+            }
+        }
+
+        // Lista os parâmetros de unidade da origem pedida, com a janela fechada; qualquer falha volta como aviso e a janela reabre.
+        private static void Descrever(Document documento, string fonteId, ServicoEstudosPreliminares servico)
+        {
+            try
+            {
+                var relogio = System.Diagnostics.Stopwatch.StartNew();
+                JObject fonte = ColetorEstudosPreliminares.Descrever(documento, fonteId);
+                if (fonte == null)
+                {
+                    Dialogos.Aviso("A origem escolhida não é mais o projeto atual nem um vínculo direto. Escolha a origem novamente.");
+                    return;
+                }
+                servico.ReceberDescricao(fonte);
+                Log.Info("Estudos Preliminares: parâmetros de unidade de " + (string)fonte["nome"] + " listados em " + relogio.ElapsedMilliseconds + " ms.");
+            }
+            catch (Exception ex) when (ColetorEstudosPreliminares.Cancelamento(ex))
+            {
+                Log.Info("Lista de parâmetros de unidade cancelada pelo usuário.");
+            }
+            catch (Exception ex)
+            {
+                Log.Erro("Não foi possível listar os parâmetros de unidade para Estudos Preliminares.", ex);
+                Dialogos.Aviso(ex.Message + " O estudo foi preservado; escolha a origem e tente novamente.");
             }
         }
 

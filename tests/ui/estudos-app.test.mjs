@@ -30,6 +30,27 @@ test('inicia estudo vazio; coleta sem fonte produz mensagem e não envia coleta'
   assert.match($('mensagem').textContent, /origem/i);
   assert.equal(mensagens.filter(m => m.cmd === 'coletar').length, 0);
 });
+test('origem sem parâmetros listados oferece o botão, pede a descrição e volta com o seletor', () => {
+  const fonte = { id: 'ifc', nome: 'Arquitetura IFC', tipo: 'IFC', carregado: true, fases: [{ id: 'f', nome: 'Nova' }],
+    opcoes: [{ id: '-1', nome: 'Modelo principal' }], parametrosUnidade: null, selecaoSugerida: sugestao('f') };
+  loja.receberCarga({ estudo: novoEstudo(), fontes: [fonte] });
+  mudar($('origem-arquitetura'), fonte.id);
+  assert.equal(porRotulo('opcoes-origem', 'Parâmetro de unidade · Arquitetura IFC'), undefined);
+  assert.ok(porRotulo('opcoes-origem', 'Fase · Arquitetura IFC'));
+  const listar = porRotulo('opcoes-origem', 'Listar parâmetros de unidade · Arquitetura IFC');
+  const antes = mensagens.length;
+  disparar(listar, 'click');
+  assert.equal(mensagens.length, antes + 1);
+  const pedido = mensagens.at(-1);
+  assert.equal(pedido.cmd, 'descrever');
+  assert.equal(pedido.fonteId, 'ifc');
+  assert.equal(pedido.estudo.coleta.fonteSelecionadaId, 'ifc');
+  assert.equal(pedido.alterado, true);
+  loja.receberCarga({ estudo: pedido.estudo, fontes: [{ ...fonte, parametrosUnidade: ['Apartamento'] }], alteracoesPendentes: true });
+  assert.ok(porRotulo('opcoes-origem', 'Parâmetro de unidade · Arquitetura IFC'));
+  assert.equal(porRotulo('opcoes-origem', 'Listar parâmetros de unidade · Arquitetura IFC'), undefined);
+  assert.equal(loja.selecaoAtual().faseId, 'f');
+});
 test('leitura só habilita quando a origem escolhida está carregada', () => {
   const fonte = { id: 'rvt', nome: 'Arquitetura', carregado: true };
   loja.receberCarga({ estudo: novoEstudo(), fontes: [fonte] });
