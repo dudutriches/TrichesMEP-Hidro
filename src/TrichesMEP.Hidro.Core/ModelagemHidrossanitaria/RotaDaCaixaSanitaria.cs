@@ -335,6 +335,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     if(Comprimento(caixa.SaidaMm,tomadaC)>=2*dc-1e-6) yield break;
                     if(bracoCaixa.Count>2 && primeiroCaixa>=3.1*dc-1e-6)
                     {
+                        // Do vértice ao centro da junção cabem o joelho (16 mm), a porta lateral (98,8 mm) e 1 cm de tubo: 2,5 DN.
+                        if(segundoCaixa<2.5*dc-1e-6) yield break;
                         ateTomadaCaixa=2*dc;
                         tomadaC=Avancar(caixa.SaidaMm,c.X,c.Y,ateTomadaCaixa,declive);
                     }

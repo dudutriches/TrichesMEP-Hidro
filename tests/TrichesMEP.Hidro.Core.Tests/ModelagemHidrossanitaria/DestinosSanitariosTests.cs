@@ -341,6 +341,48 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             });
         }
 
+        // No Urbitá 14207648.14122226.14076887.2 com o coletor mais alto, a queda aproxima a junção da caixa e encurta o 2º trecho, do
+        // vértice do joelho de 45° ao centro da junção. Com o tê a 2 DN no 1º trecho, ele precisa comportar o joelho (16 mm), a porta
+        // lateral da junção 100×50 (98,8 mm) e 1 cm de tubo: 2,5 DN. Com o coletor 1,16 mm mais alto, o 2º trecho tem 125 mm e passa.
+        [Fact]
+        public void JuncaoAntecipadaComSegundoTrechoDe125MmPassa()
+        {
+            var caixa=new PecaSanitaria(1,TipoPecaSanitaria.CaixaSifonada,P(0,0),50){DirecaoSaida=P(0,-1)};
+            var bacia=new PecaSanitaria(2,TipoPecaSanitaria.Bacia,P(49.159889233,-365.082635283,389.568246008),100){DirecaoSaida=P(0,0,-1)};
+            var d=new DestinoSanitario(3,1,TipoTrechoSanitario.Esgoto,P(-703.421036511,-365.076252049,-12.435349953),P(.999950004,0,.0099995),100);
+            double H(TrechoSanitario t) => Math.Sqrt(Math.Pow(t.FimMm.X-t.InicioMm.X,2)+Math.Pow(t.FimMm.Y-t.InicioMm.Y,2));
+            var opcoes=PlanejadorSanitario.Gerar(new[]{caixa,bacia},new[]{d});
+            Assert.NotEmpty(opcoes);
+            Assert.All(opcoes,op=>
+            {
+                Assert.Null(PlanejadorSanitario.ConferirTomadas(op.Trechos));
+                var espera=op.Trechos.First(t=>t.Tipo==TipoTrechoSanitario.Ventilacao && t.PecaId==caixa.Id);
+                Assert.InRange(PlanejadorSanitario.AoLongoDoRamal(op.Trechos,caixa.Id,espera.InicioMm,out _).Value,100-1e-6,100.1);
+                var ramal=op.Trechos.Where(t=>t.Tipo==TipoTrechoSanitario.Esgoto && t.PecaId==caixa.Id).ToArray();
+                var ateTe=Assert.Single(ramal,t=>t.InicioMm.Equals(caixa.SaidaMm));
+                Assert.Equal(espera.InicioMm,ateTe.FimMm);
+                var aposTe=Assert.Single(ramal,t=>t.InicioMm.Equals(ateTe.FimMm));
+                var segundo=Assert.Single(ramal,t=>t.InicioMm.Equals(aposTe.FimMm));
+                Assert.InRange(H(ateTe)+H(aposTe),162.5-1e-6,162.5+1e-6);
+                Assert.InRange(H(segundo),125-1e-6,125+1e-6);
+                var rede=TopologiaConexoesSanitarias.Analisar(op.Trechos);
+                Assert.Empty(rede.Pendencias);
+                Assert.Equal(segundo.FimMm,Assert.Single(rede.Nos,n=>n.Tipo==TipoConexaoSanitaria.Juncao && !n.Ventilacao).PontoMm);
+            });
+        }
+
+        // Com o coletor 1,29 mm mais alto, só a junção com o 2º trecho de 112,5 mm tem queda, e o joelho e a porta lateral não cabem
+        // nele: a montagem no Revit falharia. A rota é descartada, e a mensagem cita também as rotas recusadas pela tomada.
+        [Fact]
+        public void JuncaoAntecipadaComSegundoTrechoMenorQue125MmEDescartada()
+        {
+            var caixa=new PecaSanitaria(1,TipoPecaSanitaria.CaixaSifonada,P(0,0),50){DirecaoSaida=P(0,-1)};
+            var bacia=new PecaSanitaria(2,TipoPecaSanitaria.Bacia,P(49.159889233,-365.082635283,389.568246008),100){DirecaoSaida=P(0,0,-1)};
+            var d=new DestinoSanitario(3,1,TipoTrechoSanitario.Esgoto,P(-703.421036511,-365.076252049,-12.305349953),P(.999950004,0,.0099995),100);
+            string msg=Assert.Throws<ArgumentException>(()=>PlanejadorSanitario.Gerar(new[]{caixa,bacia},new[]{d})).Message;
+            Assert.Contains("Também foram descartadas rotas pela distância da tomada de ventilação. Peça 1: a tomada de ventilação fica a",msg);
+        }
+
         // Com a bacia do Urbitá 14207648.14122226.14076887.2 50 mm deslocada em -X e em -Y, a junção que chega ao coletor tem o
         // 1º trecho de 100 mm e o 2º de 237,5 mm, que não dá 2,25 DN do joelho ao tê e 2,75 DN dele à junção: o tê ficaria a 125 mm
         // do centro da junção, e o lado curto do tê (27 mm) e a porta lateral (99 mm) já somam 126. As outras, com o tê depois do
