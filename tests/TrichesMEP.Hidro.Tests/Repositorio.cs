@@ -26,10 +26,12 @@ namespace TrichesMEP.Hidro.Tests
 
         private static string LocalizarRaiz()
         {
-            var pasta = new DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory);
+            // Pasta do assembly de teste, não do AppDomain: sem domínio próprio (xunit.runner.json) a base é o testhost.
+            var inicio = Path.GetDirectoryName(typeof(Repositorio).Assembly.Location);
+            var pasta = new DirectoryInfo(inicio);
             while (pasta != null && !File.Exists(Path.Combine(pasta.FullName, "TrichesMEP.Hidro.sln"))) pasta = pasta.Parent;
             return pasta?.FullName ?? throw new InvalidOperationException(
-                "TrichesMEP.Hidro.sln não encontrado acima de " + AppDomain.CurrentDomain.BaseDirectory);
+                "TrichesMEP.Hidro.sln não encontrado acima de " + inicio);
         }
     }
 }
