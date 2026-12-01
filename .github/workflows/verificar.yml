@@ -1,16 +1,26 @@
 name: Verificar Hidro
 
+# Valida o que roda sem o Revit. O Loader e o add-in referenciam RevitAPI/RevitAPIUI/AdWindows, que não podem ser
+# redistribuídos: a compilação deles e os testes TrichesMEP.Hidro.Loader.Tests e TrichesMEP.Hidro.Tests rodam só numa
+# estação com o Revit 2023 (docs/VALIDACAO.md), e os ensaios no Revit seguem docs/HOMOLOGACAO.md.
+
 on:
   push:
     branches: [main, 'feat/**']
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: verificar-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   core-e-interface:
     runs-on: windows-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -19,9 +29,29 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Compilar o Core e os testes do Core
+        run: dotnet build tests/TrichesMEP.Hidro.Core.Tests/TrichesMEP.Hidro.Core.Tests.csproj -c Release
       - name: Testes do Core
-        run: dotnet test tests/TrichesMEP.Hidro.Core.Tests/TrichesMEP.Hidro.Core.Tests.csproj -c Release
+        run: dotnet test tests/TrichesMEP.Hidro.Core.Tests/TrichesMEP.Hidro.Core.Tests.csproj -c Release --no-build
       - name: Testes da interface
         run: node --test "tests/ui/*.test.mjs"
+      - name: Scripts PowerShell (sintaxe 5.1 e ASCII)
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests/ferramentas/scripts.tests.ps1
       - name: Instalação isolada com arquivos simulados
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tests/ferramentas/instalar.tests.ps1
+      - name: Empacotamento simulado e instalação do pacote gerado
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests/ferramentas/empacotar.tests.ps1
+      - name: Escopo desta verificação
+        if: always()
+        shell: pwsh
+        run: |
+          @(
+            '### Coberto aqui (sem Revit)'
+            '- Compilação e testes do Core; testes da interface (node:test).'
+            '- Scripts PowerShell: sintaxe no 5.1 e ASCII nos de distribuição.'
+            '- instalar.ps1 e empacotar.ps1 com arquivos simulados.'
+            ''
+            '### Fora daqui (estação com Revit 2023)'
+            '- Compilação do Loader e do add-in; testes TrichesMEP.Hidro.Loader.Tests e TrichesMEP.Hidro.Tests.'
+            '- Ensaios nativos no Revit (docs/HOMOLOGACAO.md).'
+          ) | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8

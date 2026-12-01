@@ -1,5 +1,16 @@
 # Validação da separação
 
+## Estado atual
+
+As contagens de teste deste arquivo são retratos de cada data e revisão; não são atualizadas depois. A contagem atual é a que os comandos do [README](../README.md#desenvolvimento) imprimem; no GitHub, a do último run de [verificar.yml](../.github/workflows/verificar.yml). Cada seção datada abaixo vale para o commit ou pacote que ela cita, não para a `main` de hoje.
+
+| Situação | O quê |
+|---|---|
+| Comprovado a cada commit (CI, sem Revit) | Core; interface; sintaxe dos scripts no PowerShell 5.1; `instalar.ps1` e `empacotar.ps1` com arquivos simulados (recusas, travas, preservação da versão ativa) |
+| Comprovado só numa estação com o Revit 2023 instalado (sem abrir o Revit) | Compilação do Loader e do add-in; testes `TrichesMEP.Hidro.Loader.Tests` e `TrichesMEP.Hidro.Tests` |
+| Parcialmente comprovado | Comportamento dentro do Revit: só nos pacotes e cenários das seções datadas, cada um com seus recibos |
+| Pendente a cada pacote | A matriz de [HOMOLOGACAO.md](HOMOLOGACAO.md) para o pacote em questão; sem registro, o pacote não está homologado |
+
 Este registro trata da extração de TrichesMEP Hidro em 13/11/2026. Provas históricas do TrichesMEP não substituem testes da nova distribuição.
 
 A revisão visual posterior está em [ICONES.md](ICONES.md): botões de 104 DIP, imagens de 48 DIP, 48 testes do Loader aprovados e conferência nativa de troca de abas/recolhimento. O pacote R07 está preparado; a instalação permanente aguarda o fechamento do Revit por escolha do usuário.
@@ -239,3 +250,27 @@ Passaram 935 testes do Core, 105 do Loader e 107 da suíte do plugin. As três f
 Os ícones de Traçar Ramal, Ventilar Ramal e Ferramentas MEP receberam uma redução de 5% sobre o tamanho calculado. Na sessão do Revit 2023, os quadros passaram de 58 para 55 DIP após arredondamento. O intervalo entre as áreas clicáveis de Ventilar Ramal e Ferramentas MEP passou de 0 para 8 DIP. A bancada confirmou os rótulos e a seta do menu.
 
 Os 105 testes do Loader passaram. A atualização da R90 para a R91 passou em pasta isolada, com o mesmo conteúdo funcional e o Loader ensaiado, MVID `68622e73-f4e4-4440-b3dd-575dcb0f524b`. A instalação de conferência no Revit 2023 confirmou os 167 arquivos do manifesto. O SHA-256 do ZIP é `013f4451a24764dcb91925793e696a8a8a3a8cb51af55ea7872c204436909f8e`.
+
+## Instalador, empacotador e CI em 01/12/2026
+
+Base: `main` em `b1ae9c8`, mudanças sem commit na branch `chore/confiabilidade`. Nenhum pacote foi instalado na pasta do Revit e o Revit não foi aberto.
+
+- `dotnet test` deixou de falhar em 30 casos de `PecasSanitariasTests` (`ModuleLoadException`): o xunit rodava o add-in num AppDomain próprio, onde a API do Revit não carrega. `tests/TrichesMEP.Hidro.Tests/xunit.runner.json` desliga o AppDomain.
+- `instalar.ps1`: caminhos do manifesto com `/`, `:`, raiz, `..`, espaço, ponto no início ou no fim, nomes reservados (`NUL`, `COM1`...) e repetidos são recusados; extensões limitadas à lista também usada pelo `empacotar.ps1`. Loader e `.addin` gravados como `.novo` e trocados com `File.Replace`. A pasta da versão é conferida de novo depois de nomeada. Uma falha na troca de `current.txt` apaga a pasta nova e mantém a versão ativa. A limpeza apaga só arquivos do manifesto e recusa pastas com junctions.
+- `empacotar.ps1`: recusa gerar pacote com nome ou extensão que o instalador recusaria; só apaga `_build`, `loader` e a própria pasta temporária, filhas diretas da saída.
+- CI: acrescentados `scripts.tests.ps1`, `empacotar.tests.ps1` e o resumo do que fica fora do CI.
+
+Resultados nesta estação (Revit 2023 instalado, fechado):
+
+| Verificação | Resultado |
+|---|---|
+| `dotnet build` da solução | 0 erros; 4 avisos xUnit2031 já existentes |
+| Core / Loader / add-in | 936, 106 e 111 aprovados |
+| Interface | 149 aprovados |
+| `scripts.tests.ps1` | 31 scripts lidos, 39 verificações |
+| `instalar.tests.ps1` | 53 verificações (eram 17) |
+| `empacotar.tests.ps1` | 10 verificações |
+| `tests/nativo/testar-offline.ps1` | 0 falhas; 6 casos pulados por não haver Revit aberto |
+| Pacote real de desenvolvimento | 167 arquivos, instalado em pasta temporária |
+
+Não comprovado: o workflow alterado ainda não rodou no GitHub; instalação real com o Revit aberto (loader travado de verdade) e o instalador EXE (`testar-executavel.ps1`) não foram repetidos.

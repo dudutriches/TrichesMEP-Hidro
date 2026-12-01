@@ -38,15 +38,28 @@ As branches do repositório TrichesMEP foram preservadas. A origem dos módulos 
 
 ## Desenvolvimento
 
-Instale o SDK .NET 8 e Node.js. Para compilar o add-in e o Loader, instale também o Revit 2023 ou informe `-p:RevitDir=CAMINHO` com as referências licenciadas locais. As DLLs do Revit não são distribuídas neste repositório.
+| Requisito | Uso |
+|---|---|
+| Windows 10 ou 11 x64, Windows PowerShell 5.1 | Scripts de `tools` e `tests/ferramentas` |
+| SDK .NET 8 (`global.json`: 8.0.100 ou superior na mesma versão principal) | Compilação; os projetos geram .NET Framework 4.8 sem o Developer Pack |
+| Node.js 24 ou superior | Testes da interface (`node:test`) |
+| Revit 2023, ou `-p:RevitDir=CAMINHO` com as referências licenciadas locais | Compilar o add-in e o Loader e rodar os testes deles |
+| WebView2 Runtime (Evergreen) | Janelas de Estudos Preliminares no Revit |
+
+As DLLs do Revit não são distribuídas neste repositório. Se o `dotnet` do PATH não tiver o SDK 8, use o caminho dele (por exemplo `$env:PATH = "$env:LOCALAPPDATA\Microsoft\dotnet;$env:PATH"`).
 
 ```powershell
 dotnet build TrichesMEP.Hidro.sln -c Release
 dotnet test TrichesMEP.Hidro.sln -c Release --no-build
 node --test "tests/ui/*.test.mjs"
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/ferramentas/scripts.tests.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/ferramentas/instalar.tests.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/ferramentas/empacotar.tests.ps1
 ```
 
-O CI executa os testes do Core e da interface e o ensaio de instalação com arquivos simulados. A compilação completa, os testes do Loader e do add-in e os ensaios no Revit dependem do ambiente local. Os testes do add-in (`tests/TrichesMEP.Hidro.Tests`) conferem, sem o Revit aberto, o que o harness de [ensaios nativos](tests/nativo/LEIA-ME.md) alcança no produto pelo nome, que cada comando de `faixa.json` é uma classe de comando do add-in e que as constantes do Core com nomes de enums do Revit existem na API.
+O CI ([verificar.yml](.github/workflows/verificar.yml)) roda, sem Revit, o Core, a interface, a sintaxe dos scripts e os testes do instalador e do empacotador com arquivos simulados. A compilação do Loader e do add-in e os testes deles só rodam numa estação com o Revit 2023. Os ensaios dentro do Revit seguem a matriz de [docs/HOMOLOGACAO.md](docs/HOMOLOGACAO.md). O repositório é privado no plano gratuito do GitHub, que não oferece proteção de branch: o CI avisa a falha, mas não impede o merge.
+
+Os testes do add-in (`tests/TrichesMEP.Hidro.Tests`) conferem, sem o Revit aberto, o que o harness de [ensaios nativos](tests/nativo/LEIA-ME.md) alcança no produto pelo nome, que cada comando de `faixa.json` é uma classe de comando do add-in e que as constantes do Core com nomes de enums do Revit existem na API. Eles rodam no domínio padrão do processo (`xunit.runner.json`), onde a API do Revit carrega.
 
 ## Instalação e dados
 
@@ -65,3 +78,5 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/instalar.ps1 -Versao 0
 Substitua `AAAAMMDD` pela data da pasta gerada. `-DotNet` no empacotador aceita o caminho de um SDK local. Para ensaiar a instalação em uma pasta separada, use `-Addins CAMINHO_TEMPORARIO`.
 
 Com o Revit fechado, `-AtualizarLoader` permite atualizar o loader e migrar o manifesto `.addin` legado da R90 ou R91. Se o manifesto instalado tiver conteúdo personalizado, a instalação é interrompida antes de alterar o suplemento. A pasta de cada versão é imutável.
+
+O instalador recusa pacotes cujo `manifesto.sha256` tenha caminho fora do padrão (`..`, `/`, `:`, raiz, espaço, nome começando ou terminando com ponto, nomes reservados como `NUL`), caminho repetido, extensão fora da lista (`.css .dll .html .json .md .mjs .png .ttf .txt .webp .woff2`) ou arquivo não listado. O empacotador aplica a mesma lista. Loader e `.addin` são gravados como `<nome>.novo`, conferidos e trocados de uma vez. Se o Revit estiver com o loader aberto, a troca falha e nada muda. Uma falha antes da troca de `current.txt` apaga a pasta de versão criada na execução e deixa a versão ativa como estava; loader e `.addin` já trocados ficam, servem a qualquer versão e são citados na mensagem (o instalador EXE restaura também esses dois).

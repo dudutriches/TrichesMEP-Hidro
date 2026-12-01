@@ -33,9 +33,33 @@ $ArquivosDaVersao = @(
     'faixa.json'
 )
 
+# Mesma lista do instalar.ps1: um pacote com outro nome ou extensao seria recusado na instalacao.
+$ExtensoesPermitidas = @('.css', '.dll', '.html', '.json', '.md', '.mjs', '.png', '.ttf', '.txt', '.webp', '.woff2')
+
 function Falhar([string]$mensagem) {
     Write-Host "ERRO: $mensagem"
     exit 1
+}
+
+function MotivoDeRecusa([string]$caminho) {
+    if ($caminho -cnotmatch '^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9_-])?(\\[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9_-])?)*$') { return 'caminho proibido' }
+    foreach ($segmento in $caminho.Split('\')) {
+        if ($segmento -match '^(CON|PRN|AUX|NUL|COM\d|LPT\d)(\.|$)') { return 'caminho proibido' }
+    }
+    if ($ExtensoesPermitidas -notcontains [IO.Path]::GetExtension($caminho).ToLowerInvariant()) { return 'extensao nao permitida' }
+    return $null
+}
+
+# Apaga uma pasta gerada por este script: so filha direta de $Saida, com nome conhecido e sem redirecionamento.
+function RemoverGerada([string]$pasta) {
+    $item = Get-Item -LiteralPath $pasta -Force -ErrorAction SilentlyContinue
+    if ($null -eq $item) { return }
+    $nomeOk = $item.Name -ceq '_build' -or $item.Name -ceq 'loader' -or $item.Name -cmatch '^\.\d+\.\d+\.\d+_\d{8}(_r\d{2})?\.tmp$'
+    if (-not $item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or -not $nomeOk -or
+        -not [string]::Equals($item.Parent.FullName.TrimEnd('\'), $Saida.TrimEnd('\'), [StringComparison]::OrdinalIgnoreCase)) {
+        Falhar "pasta inesperada para apagar: $pasta"
+    }
+    Remove-Item -LiteralPath $item.FullName -Recurse -Force
 }
 
 function Hash([string]$arquivo) {
@@ -101,7 +125,7 @@ try {
         $dia = [datetime]::ParseExact($Data, 'yyyyMMdd', [Globalization.CultureInfo]::InvariantCulture)
         $revisao = if ($revisaoExplicita) { $RevisaoAssembly } else { ($dia - (New-Object DateTime 2020, 1, 1)).Days }
         $pastaBuild = Join-Path $Saida '_build'
-        if (Test-Path -LiteralPath $pastaBuild) { Remove-Item -LiteralPath $pastaBuild -Recurse -Force }
+        RemoverGerada $pastaBuild
         # Marca antes de compilar: uma compilacao interrompida tambem fica marcada.
         New-Item -ItemType Directory -Path $pastaBuild | Out-Null
         if ($Desenvolvimento) { [IO.File]::WriteAllText($marcaDesenvolvimento, 'compilado com -Desenvolvimento') }
@@ -170,7 +194,7 @@ try {
 
     # Monta numa pasta temporaria e so no fim lhe da o nome do pacote.
     $temp = Join-Path $Saida ".$nome.tmp"
-    if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Recurse -Force }
+    RemoverGerada $temp
     New-Item -ItemType Directory -Path $temp | Out-Null
     foreach ($arquivo in $ArquivosDaVersao) {
         Copy-Item -LiteralPath (Join-Path $buildVersao $arquivo) -Destination $temp
@@ -200,11 +224,15 @@ try {
     $base = $temp.TrimEnd('\') + '\'
     $relativos = @(Get-ChildItem -LiteralPath $temp -Recurse -File | ForEach-Object { $_.FullName.Substring($base.Length) })
     [Array]::Sort($relativos, [StringComparer]::Ordinal)
+    foreach ($relativo in $relativos) {
+        $motivo = MotivoDeRecusa $relativo
+        if ($motivo) { RemoverGerada $temp; Falhar "$motivo no pacote (o instalar.ps1 recusaria): $relativo" }
+    }
     $linhas = @(foreach ($relativo in $relativos) { '{0}  {1}' -f (Hash (Join-Path $temp $relativo)), $relativo })
     [IO.File]::WriteAllLines((Join-Path $temp 'manifesto.sha256'), [string[]]$linhas, (New-Object System.Text.UTF8Encoding($false)))
 
     $pastaLoader = Join-Path $Saida 'loader'
-    if (Test-Path -LiteralPath $pastaLoader) { Remove-Item -LiteralPath $pastaLoader -Recurse -Force }
+    RemoverGerada $pastaLoader
     New-Item -ItemType Directory -Path $pastaLoader | Out-Null
     Copy-Item -LiteralPath $loaderDll -Destination $pastaLoader
     Copy-Item -LiteralPath $manifestoAddin -Destination $pastaLoader
