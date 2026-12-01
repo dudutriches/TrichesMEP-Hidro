@@ -227,6 +227,16 @@ try {
         -not (Test-Path -LiteralPath "$current.tmp")) 'Nenhum arquivo temporario fica para tras'
     Conferir ((Estado (Join-Path $hidro "versoes\$versao")) -ceq $estadoAnterior) 'Versao anterior fica intacta'
 
+    # Release v0.2.0-r91: o mesmo manifesto com CRLF. Conhecido: -AtualizarLoader troca pelo do pacote.
+    $addinAtual = Join-Path $addins 'TrichesMEP.Hidro.addin'
+    $textoCrlf = [IO.File]::ReadAllText($manifestoHidro).Replace("`r`n", "`n").Replace("`n", "`r`n")
+    [IO.File]::WriteAllText($addinAtual, $textoCrlf)
+    Conferir ((Hash $addinAtual) -ceq 'a48f5b7e070a76aea7bfce273407ffb6632afb6b703b0666412c266d8f7f6c93') 'Copia CRLF reproduz o manifesto da release r91'
+    $crlf = '0.1.0_20261123'
+    NovoPacote $crlf
+    $resultado = Instalar $crlf -AtualizarLoader
+    Conferir ($resultado.Codigo -eq 0 -and (Hash $addinAtual) -ceq (Hash $addinEmpacotado)) 'Manifesto CRLF da r91 e trocado pelo do pacote' $resultado.Saida
+
     $personalizada = '0.1.0_20261116'
     NovoPacote $personalizada
     Copy-Item -LiteralPath $manifestoHidro -Destination $addinEmpacotado -Force

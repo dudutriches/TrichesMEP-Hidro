@@ -274,3 +274,5 @@ Resultados nesta estação (Revit 2023 instalado, fechado):
 | Pacote real de desenvolvimento | 167 arquivos, instalado em pasta temporária |
 
 Não comprovado: o workflow alterado ainda não rodou no GitHub; instalação real com o Revit aberto (loader travado de verdade) e o instalador EXE (`testar-executavel.ps1`) não foram repetidos.
+
+Depois do merge (`1126c0d`), o pacote `0.2.0_20261201_r94` (assembly `0.2.0.9401`, 167 arquivos) foi gerado sem `-Desenvolvimento` e instalado na estação do usuário com o Revit fechado, substituindo a r93 como versão ativa. A primeira tentativa foi recusada sem mudar nada: o `.addin` instalado pela release `v0.2.0-r91` tem CRLF (`a48f5b…`), e o instalador só conhecia a versão LF (`f5bb6d…`), que é a que todo pacote novo gera por causa do `eol=lf` do `.gitattributes`. `instalar.ps1` e `Instalacao.cs` passaram a aceitar os dois hashes; com isso a instalação trocou loader e `.addin` e manteve a r93. Abrir o Revit com a r94 (matriz de fumaça) fica com o usuário.

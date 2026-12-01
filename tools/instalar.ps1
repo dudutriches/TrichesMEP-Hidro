@@ -176,7 +176,12 @@ try {
     }
 
     # Loader e manifesto do Revit: decide tudo antes de mexer em qualquer arquivo.
-    $shaAddinLegadoR90R91 = 'f5bb6d81886d688d5e73f813c453d9c5c5974c12642a7ecef8c3f78cd3651bca'
+    # Mesmo manifesto em LF (pacotes R90/R91 e posteriores) e em CRLF (release v0.2.0-r91, gerada num checkout
+    # anterior ao eol=lf do .gitattributes). -AtualizarLoader troca qualquer um dos dois pelo do pacote.
+    $shaAddinsConhecidos = @(
+        'f5bb6d81886d688d5e73f813c453d9c5c5974c12642a7ecef8c3f78cd3651bca',
+        'a48f5b7e070a76aea7bfce273407ffb6632afb6b703b0666412c266d8f7f6c93'
+    )
     $pares = @(
         [pscustomobject]@{ Nome = 'TrichesMEP.Hidro.Loader.dll'; Origem = (Join-Path $Artefatos 'loader\TrichesMEP.Hidro.Loader.dll'); Destino = (Join-Path $raiz 'loader\TrichesMEP.Hidro.Loader.dll'); Acao = '' },
         [pscustomobject]@{ Nome = 'TrichesMEP.Hidro.addin'; Origem = (Join-Path $Artefatos 'loader\TrichesMEP.Hidro.addin'); Destino = (Join-Path $Addins 'TrichesMEP.Hidro.addin'); Acao = '' }
@@ -191,7 +196,7 @@ try {
         }
         $shaInstalado = Hash $par.Destino
         if ($shaInstalado -eq (Hash $par.Origem)) { $par.Acao = 'manter' }
-        elseif ($eManifesto -and $shaInstalado -ne $shaAddinLegadoR90R91) {
+        elseif ($eManifesto -and $shaAddinsConhecidos -notcontains $shaInstalado) {
             Falhar 'O manifesto TrichesMEP.Hidro.addin e a instalacao existente foram preservados. Consulte o suporte.'
         }
         elseif ($AtualizarLoader) { $par.Acao = 'atualizar' }
