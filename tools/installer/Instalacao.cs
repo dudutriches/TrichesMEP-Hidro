@@ -31,6 +31,9 @@ internal static class Instalacao
         "49006E5B6D80A6CBC65F91241E0B08D63995028B43C71A518668B5D34558158F";
     private const string ShaAddinLegado =
         "F5BB6D81886D688D5E73F813C453D9C5C5974C12642A7ECEF8C3F78CD3651BCA";
+    // O mesmo manifesto com CRLF, como saiu na release v0.2.0-r91.
+    private const string ShaAddinR91Crlf =
+        "A48F5B7E070A76AEA7BFCE273407FFB6632AFB6B703B0666412C266D8F7F6C93";
     private const string WebViewChave =
         @"SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}";
     private static readonly string AddinsDoUsuario = Path.Combine(
@@ -144,7 +147,7 @@ internal static class Instalacao
         if (File.Exists(instalado))
         {
             string sha = Hash(instalado);
-            if (sha == Hash(oficial) || sha == ShaAddinLegado) return;
+            if (sha == Hash(oficial) || sha == ShaAddinLegado || sha == ShaAddinR91Crlf) return;
         }
         throw new InvalidOperationException("O manifesto TrichesMEP.Hidro.addin instalado é diferente dos arquivos " +
             "originais conhecidos. O manifesto e a instalação existente foram preservados. Consulte o suporte.");
