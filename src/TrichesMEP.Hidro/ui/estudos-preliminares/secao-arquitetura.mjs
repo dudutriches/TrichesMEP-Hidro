@@ -27,6 +27,10 @@ function desenharSeletorDeOrigem(painel) {
 
 function desenharOpcoesDaOrigem(painel) {
   const grade = $('opcoes-origem'), fonte = loja.origemSelecionada(), selecao = loja.selecaoAtual();
+  $('btn-coletar').disabled = !selecao;
+  $('ajuda-leitura').textContent = selecao ? 'A leitura gera uma prévia para conferência.'
+    : estado.fontes.some(carregada) ? 'Escolha o modelo de arquitetura para iniciar a leitura.'
+    : 'Nenhum modelo de arquitetura está disponível para leitura.';
   grade.replaceChildren();
   if (selecao) {
     for (const { chave, rotulo, lista } of ESCOLHAS_DA_ORIGEM) {

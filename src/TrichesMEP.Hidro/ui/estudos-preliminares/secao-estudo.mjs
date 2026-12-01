@@ -29,9 +29,19 @@ function desenharTema() {
   $('btn-tema').textContent = estado.escuro ? 'Tema claro' : 'Tema escuro';
 }
 
-const podeDescartar = () => !estado.alterado || confirm('Este estudo tem alterações não salvas. Deseja descartá-las e continuar?');
+const mensagemDescarte = 'Este estudo tem alterações não salvas. Deseja descartá-las e continuar?';
+const podeDescartar = () => !estado.alterado || confirm(mensagemDescarte);
 
 export function iniciarEstudo() {
+  // No X e no Alt+F4, o campo pode ainda aguardar o evento change que um clique no botão já dispararia.
+  globalThis.mensagemAoFechar = () => {
+    const campo = document.activeElement;
+    if (campo?.matches('input, textarea')) {
+      campo.blur();
+      if (campo.isConnected) campo.focus({ preventScroll: true });
+    }
+    return estado.alterado ? mensagemDescarte : '';
+  };
   loja.observar([['estudo', 'nome'], ['estudo', 'identificacao']], desenharIdentificacao);
   loja.observar([['calculo'], ['aba']], desenharResultado);
   loja.observar([['tema']], desenharTema);
