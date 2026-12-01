@@ -30,6 +30,18 @@ test('inicia estudo vazio; coleta sem fonte produz mensagem e não envia coleta'
   assert.match($('mensagem').textContent, /origem/i);
   assert.equal(mensagens.filter(m => m.cmd === 'coletar').length, 0);
 });
+test('leitura só habilita quando a origem escolhida está carregada', () => {
+  const fonte = { id: 'rvt', nome: 'Arquitetura', carregado: true };
+  loja.receberCarga({ estudo: novoEstudo(), fontes: [fonte] });
+  assert.equal($('btn-coletar').disabled, true);
+  assert.match($('ajuda-leitura').textContent, /Escolha o modelo/);
+  mudar($('origem-arquitetura'), fonte.id);
+  assert.equal($('btn-coletar').disabled, false);
+  const estudo = loja.obterEstudo();
+  loja.receberCarga({ estudo, fontes: [{ ...fonte, carregado: false }] });
+  assert.equal($('btn-coletar').disabled, true);
+  assert.match($('ajuda-leitura').textContent, /Nenhum modelo/);
+});
 test('prévia permanece separada; aplicação explícita conserva dado lido e correção adotada', () => {
   const estudo = estudoLegado();
   const ambiente = { id:'a', origem:{projetoId:'p',fonteId:'f',elementoId:'1',elementoUniqueId:'u'}, lido:{nome:'Quarto',numero:'1',nivel:'Térreo',unidade:'101',area:{valorM2:12,valorOriginal:'12',unidadeOriginal:'m²'}}, adotado:{incluir:true},pendencias:[] };
@@ -230,6 +242,20 @@ test('abrir e fechar pedem confirmação para descartar alterações não salvas
   disparar($('btn-fechar'),'click');
   assert.equal(mensagens.at(-1).cmd,'fechar');
   delete globalThis.confirm;
+});
+test('fechamento nativo considera a edição que ainda está no campo e reconhece a gravação', () => {
+  loja.receberCarga({ estudo: novoEstudo(), fontes: [] });
+  assert.equal(globalThis.mensagemAoFechar(), '');
+  const nome = porRotulo('campos-identificacao', 'Nome do estudo');
+  nome.value = 'Novo estudo de água';
+  const anterior = doc.activeElement;
+  try {
+    doc.activeElement = { matches: () => true, blur: () => disparar(nome, 'change') };
+    assert.match(globalThis.mensagemAoFechar(), /alterações não salvas/);
+    assert.equal(loja.obterEstudo().nome, nome.value);
+  } finally { doc.activeElement = anterior; }
+  loja.estudoGravado(false);
+  assert.equal(globalThis.mensagemAoFechar(), '');
 });
 test('retorno da coleta mantém as alterações pendentes que o C# informa', () => {
   for (const previa of [{ ambientes: [], fontes: [], pendencias: [] }, null]) {

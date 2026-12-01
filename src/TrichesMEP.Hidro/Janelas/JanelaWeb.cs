@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
@@ -41,6 +42,9 @@ namespace TrichesMEP.Hidro.Janelas
         private bool _fechada;
         private bool _imprimindo;
         private bool _impressaoPreparada;
+        private bool _paginaPronta;
+        private bool _confirmandoFechamento;
+        private bool _fechamentoAutorizado;
 
         public JanelaWeb(string titulo, string paginaRelativa, double largura, double altura,
             RoteadorMensagens roteador, JObject cargaInicial)
@@ -75,7 +79,7 @@ namespace TrichesMEP.Hidro.Janelas
 
             SourceInitialized += (s, e) => AplicarTemaBarra(escuro);
             Loaded += AoCarregar;
-            Closing += (s, e) => { if (_imprimindo || _impressaoPreparada) e.Cancel = true; };
+            Closing += AoTentarFechar;
             Closed += AoFechar;
         }
 
@@ -272,12 +276,13 @@ namespace TrichesMEP.Hidro.Janelas
                 if (EhPronto(json))
                 {
                     Enviar(_cargaInicial);
+                    _paginaPronta = true;
                     return;
                 }
                 JObject resposta = await _roteador.DespacharAsync(json);
                 if (_fechada) return;
                 Enviar(resposta);
-                if (DeveFechar != null && DeveFechar()) Close();
+                if (DeveFechar?.Invoke() == true) FecharAutorizado();
             }
             catch (Exception ex)
             {
@@ -302,6 +307,42 @@ namespace TrichesMEP.Hidro.Janelas
             {
                 return false;
             }
+        }
+
+        private async void AoTentarFechar(object sender, CancelEventArgs e)
+        {
+            if (_imprimindo || _impressaoPreparada) { e.Cancel = true; return; }
+            if (!_paginaPronta || _fechamentoAutorizado) return;
+            e.Cancel = true;
+            if (_confirmandoFechamento) return;
+            _confirmandoFechamento = true;
+            try
+            {
+                await System.Windows.Threading.Dispatcher.Yield();
+                string mensagem;
+                try
+                {
+                    string resposta = await _web.CoreWebView2.ExecuteScriptAsync("window.mensagemAoFechar()");
+                    mensagem = JsonConvert.DeserializeObject<string>(resposta)
+                        ?? throw new InvalidOperationException("A página não informou o estado das alterações.");
+                }
+                catch (Exception ex)
+                {
+                    Log.Erro("Falha ao consultar a página antes do fechamento.", ex);
+                    mensagem = "A página não respondeu. Fechar e descartar as alterações não salvas?";
+                }
+                if (!_fechada && (mensagem.Length == 0 || MessageBox.Show(this, mensagem, Title,
+                    MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes))
+                    FecharAutorizado();
+            }
+            finally { _confirmandoFechamento = false; }
+        }
+
+        private void FecharAutorizado()
+        {
+            _fechamentoAutorizado = true;
+            try { Close(); }
+            finally { _fechamentoAutorizado = false; }
         }
 
         private void AoFechar(object sender, EventArgs e)
