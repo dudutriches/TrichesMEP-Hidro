@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using TrichesMEP.Hidro.Core.Geometria;
@@ -58,9 +59,10 @@ namespace TrichesMEP.Hidro.Janelas
             painel.Children.Add(new TextBlock { Text = $"Qual sistema e tipo de tubo usar para {rede} DN {diametro:0}?",
                 TextWrapping = TextWrapping.Wrap, FontSize = 16 });
             var lista = new ComboBox { ItemsSource = perfis, SelectedIndex = 0, Margin = new Thickness(0, 12, 0, 12) };
+            AutomationProperties.SetName(lista, "Sistema e tipo de tubo");
             painel.Children.Add(lista);
             var acoes = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-            var usar = new Button { Content = "Usar na prévia", IsDefault = true, Style = BotoesDasJanelas.Primario };
+            var usar = new Button { Content = "Usar na prévia", IsDefault = true, IsEnabled = perfis.Count > 0, Style = BotoesDasJanelas.Primario };
             usar.Click += (_, __) => janela.DialogResult = true;
             acoes.Children.Add(usar);
             acoes.Children.Add(new Button { Content = "Deixar pendente", IsCancel = true,
@@ -71,26 +73,39 @@ namespace TrichesMEP.Hidro.Janelas
 
         internal static int EscolherOpcao(IntPtr dono, string nome, string pergunta, string[] opcoes, string titulo = "One Click Modelling")
         {
-            var painel = new StackPanel { Margin = new Thickness(16) };
+            var painel = new DockPanel { Margin = new Thickness(16) };
             var janela = new Window
             {
-                Title = titulo, Width = 490, SizeToContent = SizeToContent.Height, Content = painel,
+                Title = titulo, Width = Math.Min(490, SystemParameters.WorkArea.Width), SizeToContent = SizeToContent.Height,
+                MaxHeight = Math.Min(620, SystemParameters.WorkArea.Height), Content = painel,
                 FontFamily = FonteDasJanelas.Familia,
                 ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false
             };
             new WindowInteropHelper(janela).Owner = dono;
-            painel.Children.Add(new TextBlock { Text = pergunta, FontSize = 18 });
-            painel.Children.Add(new TextBlock { Text = nome, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 12) });
+            var cancelar = new Button { Content = "Cancelar", IsCancel = true, Style = BotoesDasJanelas.Secundario,
+                HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 10, 0, 0),
+                TabIndex = opcoes.Length };
+            DockPanel.SetDock(cancelar, Dock.Bottom);
+            painel.Children.Add(cancelar);
+            var cabecalho = new TextBlock { Text = pergunta, FontSize = 18, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
+            DockPanel.SetDock(cabecalho, Dock.Top);
+            painel.Children.Add(cabecalho);
+            var lista = new StackPanel();
+            lista.Children.Add(new TextBlock { Text = nome, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 9) });
+            painel.Children.Add(new ScrollViewer { Content = lista, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false });
             int escolhido = -1;
             for (int i = 0; i < opcoes.Length; i++)
             {
                 int indice = i;
                 var botao = new Button { Content = new TextBlock { Text = opcoes[i], TextWrapping = TextWrapping.Wrap },
-                    Style = BotoesDasJanelas.Primario, Margin = new Thickness(0, 3, 0, 3) };
+                    Style = BotoesDasJanelas.Secundario, HorizontalContentAlignment = HorizontalAlignment.Left,
+                    Margin = new Thickness(0, 3, 0, 3), TabIndex = i };
+                AutomationProperties.SetName(botao, opcoes[i]);
                 botao.Click += (s, e) => { escolhido = indice; janela.DialogResult = true; };
-                painel.Children.Add(botao);
+                lista.Children.Add(botao);
+                if (i == 0) janela.ContentRendered += (_, __) => botao.Focus();
             }
-            painel.Children.Add(new Button { Content = "Cancelar", IsCancel = true, Style = BotoesDasJanelas.Secundario, Margin = new Thickness(0, 8, 0, 0) });
             janela.ShowDialog();
             return escolhido;
         }

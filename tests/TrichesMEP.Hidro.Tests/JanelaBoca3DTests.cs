@@ -159,7 +159,8 @@ namespace TrichesMEP.Hidro.Tests
                 Assert.Equal(-1, janela.Ler<int>("Escolhida")); // Fechar sem confirmar equivale a cancelar.
 
                 // A lista de saídas acompanha o marcador e também seleciona.
-                var linhas = janela.Raiz is Panel painel ? painel.Children.OfType<RadioButton>().ToArray() : new RadioButton[0];
+                var rolagem = ((Panel)janela.Raiz).Children.OfType<ScrollViewer>().Single();
+                var linhas = ((Panel)rolagem.Content).Children.OfType<RadioButton>().ToArray();
                 Assert.Equal(3, linhas.Length);
                 Assert.True(linhas[1].IsChecked);
                 linhas[2].IsChecked = true;

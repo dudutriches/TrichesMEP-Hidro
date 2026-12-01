@@ -50,15 +50,26 @@ namespace TrichesMEP.Hidro.Janelas
             var cabecalho = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
             var campo = new ComboBox { Name = "Alternativas", ItemsSource = alternativas, DisplayMemberPath = "Nome",
                 MinWidth = 175, VerticalContentAlignment = VerticalAlignment.Center };
-            var rotulo = new Label { Content = "_Configuração", Target = campo, VerticalAlignment = VerticalAlignment.Center };
+            var rotulo = RotuloDeCampo.Para(campo, "_Configuração");
+            rotulo.VerticalAlignment = VerticalAlignment.Center;
             DockPanel.SetDock(rotulo, Dock.Left);
-            cabecalho.Children.Add(rotulo);
-            cabecalho.Children.Add(campo);
+            if (alternativas.Count == 1)
+            {
+                var nome = Texto(alternativas[0].Nome);
+                nome.FontWeight = FontWeights.SemiBold;
+                nome.FontSize = 15;
+                cabecalho.Children.Add(nome);
+            }
+            else
+            {
+                cabecalho.Children.Add(rotulo);
+                cabecalho.Children.Add(campo);
+            }
             DockPanel.SetDock(cabecalho, Dock.Top);
             layout.Children.Add(cabecalho);
 
             var rodape = new DockPanel { Margin = new Thickness(0, 12, 0, 0) };
-            var fechar = new Button { Content = "Fechar", IsCancel = true, Padding = new Thickness(16, 4, 16, 4) };
+            var fechar = new Button { Content = "Fechar", IsCancel = true, Style = BotoesDasJanelas.Secundario };
             DockPanel.SetDock(fechar, Dock.Right);
             rodape.Children.Add(fechar);
             var resumo = Texto("");
@@ -74,14 +85,14 @@ namespace TrichesMEP.Hidro.Janelas
             var isometria = new EsquemaSanitario(true);
             var tabela = new ListView { HorizontalContentAlignment = HorizontalAlignment.Stretch };
             var grade = new GridView();
-            foreach (var coluna in new[] { ("Origem", "Origem"), ("Rede", "Rede"), ("DN (mm)", "Dn"),
-                ("UHC", "Uhc"), ("Inclinação", "Inclinacao"), ("Extensão (m)", "Comprimento"),
-                ("Z inicial (m)", "Inicial"), ("Z final (m)", "Final") })
-                grade.Columns.Add(new GridViewColumn { Header = coluna.Item1, DisplayMemberBinding = new Binding(coluna.Item2) });
+            foreach (var coluna in new[] { ("Origem", "Origem", 180), ("Rede", "Rede", 90), ("DN (mm)", "Dn", 75),
+                ("UHC", "Uhc", 55), ("Inclinação", "Inclinacao", 82), ("Extensão (m)", "Comprimento", 98),
+                ("Z inicial (m)", "Inicial", 90), ("Z final (m)", "Final", 90) })
+                grade.Columns.Add(new GridViewColumn { Header = coluna.Item1, DisplayMemberBinding = new Binding(coluna.Item2), Width = coluna.Item3 });
             tabela.View = grade;
             var verificacoes = new StackPanel { Margin = new Thickness(14) };
             var abaVerificacoes = new TabItem { Content = new ScrollViewer { Content = verificacoes,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto } };
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled } };
             abas.Items.Add(new TabItem { Header = "Planta", Content = Vista(planta) });
             abas.Items.Add(new TabItem { Header = "Isométrica", Content = Vista(isometria) });
             abas.Items.Add(new TabItem { Header = "Trechos", Content = tabela });
@@ -91,9 +102,11 @@ namespace TrichesMEP.Hidro.Janelas
                 var conexoes = montagem.Conexoes;
                 var lista = new ListView();
                 var colunas = new GridView();
-                foreach (var coluna in new[] { ("Família do projeto", "Familia"), ("Tipo", "Tipo"),
-                    ("Rede", "Rede"), ("DN das bocas (mm)", "Bocas"), ("Ângulo", "Angulo"), ("Quantidade", "Quantidade") })
-                    colunas.Columns.Add(new GridViewColumn { Header = coluna.Item1, DisplayMemberBinding = new Binding(coluna.Item2) });
+                foreach (var coluna in new[] {
+                    ("Família do projeto", "Familia", LarguraDaColuna(conexoes.Select(c => c.Familia), "Família do projeto", janela.FontSize)),
+                    ("Tipo", "Tipo", LarguraDaColuna(conexoes.Select(c => c.Tipo), "Tipo", janela.FontSize)),
+                    ("Rede", "Rede", 90d), ("DN das bocas (mm)", "Bocas", 140d), ("Ângulo", "Angulo", 70d), ("Quantidade", "Quantidade", 92d) })
+                    colunas.Columns.Add(new GridViewColumn { Header = coluna.Item1, DisplayMemberBinding = new Binding(coluna.Item2), Width = coluna.Item3 });
                 lista.View = colunas;
                 lista.ItemsSource = conexoes.GroupBy(c => new { c.Familia, c.Tipo, Rede = Rede(c.Sistema),
                     Bocas = string.Join(" × ", c.DiametrosMm.Select(d => F(d, "0.#"))),
@@ -128,13 +141,28 @@ namespace TrichesMEP.Hidro.Janelas
                 var pendencias = alternativa.Pendencias.Concat(pendenciasImplantacao).Distinct().ToList();
                 abaVerificacoes.Header = "Pendências (" + pendencias.Count + ")";
                 verificacoes.Children.Clear();
+                if (pendencias.Count == 0) verificacoes.Children.Add(Texto("Nenhuma pendência registrada nesta alternativa."));
                 foreach (var mensagem in pendencias)
                     verificacoes.Children.Add(Texto("•  " + mensagem));
-                resumo.Text = string.Format(Pt, "{0} peças   ·   {1} m de traçado   ·   {2} pendências de projeto",
-                    pecas.Count, F(alternativa.Trechos.Sum(Comprimento), "0.00"), pendencias.Count);
+                var quantidade = pendencias.Count == 1 ? "1 pendência de projeto" : $"{pendencias.Count} pendências de projeto";
+                resumo.Text = $"{pecas.Count} {(pecas.Count == 1 ? "peça" : "peças")}   ·   {F(alternativa.Trechos.Sum(Comprimento), "0.00")} m de traçado   ·   {quantidade}";
             };
             campo.SelectedIndex = 0;
             return janela;
+        }
+
+        private static double LarguraDaColuna(IEnumerable<string> valores, string titulo, double tamanho)
+        {
+            var texto = new TextBlock { FontFamily = FonteDasJanelas.Familia, FontSize = tamanho };
+            var livre = new Size(double.PositiveInfinity, double.PositiveInfinity);
+            double largura = 0;
+            foreach (var valor in valores.Concat(new[] { titulo }).Distinct())
+            {
+                texto.Text = valor;
+                texto.Measure(livre);
+                largura = Math.Max(largura, texto.DesiredSize.Width);
+            }
+            return Math.Ceiling(largura) + 24;
         }
 
         private static DockPanel Vista(EsquemaSanitario desenho)

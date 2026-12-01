@@ -97,11 +97,11 @@ namespace TrichesMEP.Hidro.Janelas
             // As arestas dão o contorno que o sombreado sozinho não mostra em peças claras e finas.
             sobreposicao.Children.Add(_contornos);
 
-            var painel = new StackPanel { Margin = new Thickness(16) };
+            var painel = new StackPanel();
             painel.Children.Add(new TextBlock { Text = pergunta, FontSize = 18, TextWrapping = TextWrapping.Wrap });
             painel.Children.Add(new TextBlock { Text = nome, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 10) });
             painel.Children.Add(new Border { BorderBrush = Brushes.Gainsboro, BorderThickness = new Thickness(1), Child = _cena });
-            painel.Children.Add(new TextBlock { Text = "Arraste para girar a peça e role para aproximar. Clique no número da saída que receberá o ramal.",
+            painel.Children.Add(new TextBlock { Text = "Arraste para girar e role para aproximar. Escolha a saída pelo número na peça ou pela lista.",
                 TextWrapping = TextWrapping.Wrap, Foreground = Brushes.DimGray, Margin = new Thickness(0, 6, 0, 8) });
 
             _setas = new Line[bocas.Count];
@@ -136,7 +136,13 @@ namespace TrichesMEP.Hidro.Janelas
             _usar.Click += (s, e) => { _confirmada = true; Close(); };
             acoes.Children.Add(_usar);
             acoes.Children.Add(new Button { Content = "Cancelar", IsCancel = true, Style = BotoesDasJanelas.Secundario, Margin = new Thickness(8, 0, 0, 0) });
-            painel.Children.Add(acoes);
+            var layout = new Grid { Margin = new Thickness(16) };
+            layout.RowDefinitions.Add(new RowDefinition());
+            layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            layout.Children.Add(new ScrollViewer { Content = painel, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false });
+            Grid.SetRow(acoes, 1);
+            layout.Children.Add(acoes);
 
             _cena.MouseLeftButtonDown += (s, e) => { _arrasto = e.GetPosition(_cena); _cena.CaptureMouse(); };
             _cena.MouseMove += (s, e) =>
@@ -152,9 +158,10 @@ namespace TrichesMEP.Hidro.Janelas
             _cena.SizeChanged += (s, e) => Atualizar();
 
             Title = "One Click Modelling";
-            Width = 560;
+            Width = Math.Min(560, SystemParameters.WorkArea.Width);
+            MaxHeight = SystemParameters.WorkArea.Height;
             SizeToContent = SizeToContent.Height;
-            Content = painel;
+            Content = layout;
             FontFamily = FonteDasJanelas.Familia;
             ResizeMode = ResizeMode.NoResize;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;

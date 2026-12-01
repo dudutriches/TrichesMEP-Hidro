@@ -1,5 +1,6 @@
 using System;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using TrichesMEP.Hidro.Core.FerramentasMep;
@@ -16,7 +17,7 @@ namespace TrichesMEP.Hidro.Janelas
         internal static bool Escolher(IntPtr dono, out double graus)
         {
             var painel = new StackPanel { Margin = new Thickness(18) };
-            var campo = new TextBox { Text = "90" };
+            var campo = new TextBox { Text = "90", Padding = new Thickness(6, 4, 6, 4) };
             painel.Children.Add(new TextBlock { Text = "Ângulo rápido" });
             var atalhos = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 10) };
             foreach (string atalho in new[] { "45", "90", "180" })
@@ -29,9 +30,10 @@ namespace TrichesMEP.Hidro.Janelas
             var antiHorario = new RadioButton { Content = "Sentido anti-horário", IsChecked = true };
             painel.Children.Add(antiHorario);
             painel.Children.Add(new RadioButton { Content = "Sentido horário", Margin = new Thickness(0, 6, 0, 0) });
-            painel.Children.Add(new Label { Content = "Ângulo (°)", Target = campo, Padding = new Thickness(0, 12, 0, 3) });
+            painel.Children.Add(RotuloDeCampo.Para(campo, "Ângulo (°)", new Thickness(0, 12, 0, 3)));
             painel.Children.Add(campo);
-            var erro = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
+            var erro = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0),
+                Visibility = Visibility.Collapsed };
             painel.Children.Add(erro);
 
             var acoes = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right,
@@ -47,6 +49,8 @@ namespace TrichesMEP.Hidro.Janelas
             {
                 girar.IsEnabled = GiroDeConexao.TentarLerGraus(campo.Text, out double _);
                 erro.Text = girar.IsEnabled ? "" : ForaDaFaixa;
+                erro.Visibility = girar.IsEnabled ? Visibility.Collapsed : Visibility.Visible;
+                AutomationProperties.SetHelpText(campo, erro.Text);
             };
             campo.Loaded += (_, __) => { campo.Focus(); campo.SelectAll(); };
 
