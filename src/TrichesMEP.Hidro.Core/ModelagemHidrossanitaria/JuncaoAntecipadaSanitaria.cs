@@ -7,6 +7,13 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 {
     public static partial class PlanejadorSanitario
     {
+        // Da última curva ao centro da junção com o DN 100 têm de caber o joelho UnMEP, a porta lateral e cerca de 1 cm de tubo: 11,5+99 mm
+        // no DN 40, 16+99 no 50 e 21,5+109 no 75. Com o joelho de 90° da queda vertical, 23+99, 31+99 e 45+109. No DN 100, os 2 DN já cobrem.
+        // No Revit, em 02/12/2026, 125 mm montou no DN 50 e 112,5 mm não.
+        // shortcut: faltam medir o joelho de 90° DN 75 (45 é interpolado) e a porta DN 40 (99 é a do 50); rever quando houver a medida.
+        private static double MinimoAteJuncao(int dn,bool quedaVertical=false) =>
+            dn==40 ? (quedaVertical ? 132 : 120) : dn==50 ? (quedaVertical ? 140 : 125) : dn==75 && quedaVertical ? 165 : 2*dn;
+
         // Depois de reunir a caixa e a bacia, o DN 100 pode seguir com menor queda que o DN 50.
         // Aproximar a junção da caixa permite aproveitar essa diferença sem mover o receptor.
         private static IEnumerable<(Ponto[] Braco,Ponto Tronco,Ponto? EixoBacia)> JuncoesAntecipadas(
@@ -66,9 +73,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                         Intersecao(inicio,fimDoBraco,bacia,eixoBacia),Intersecao(inicio,fimDoBraco,destino,chegada)}).ToArray();
                     foreach(double s in finais.Distinct())
                     {
-                        // Do vértice ao centro da junção cabem o joelho (16 mm), a porta lateral (98,8 mm) e 1 cm de tubo: 2,5 DN.
-                        // No Revit, em 02/12/2026, as duas peças somaram 114,8 mm: 125 mm montou e 112,5 mm não.
-                        if(dobra!=0 && (!Medida.Finito(s) || s<2.5*dc-1e-6)) continue;
+                        if(dobra!=0 && (!Medida.Finito(s) || s<MinimoAteJuncao(dc)-1e-6)) continue;
                         var juncao=Avancar(inicio,fimDoBraco.X,fimDoBraco.Y,s,qc);
                         if(!CabeColetor(juncao)) continue;
                         var braco=dobra==0 ? new[]{caixa,juncao} : new[]{caixa,inicio,juncao};

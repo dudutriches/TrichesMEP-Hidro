@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
@@ -343,7 +344,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
 
         // No Urbitá 14207648.14122226.14076887.2 com o coletor mais alto, a queda aproxima a junção da caixa e encurta o 2º trecho, do
         // vértice do joelho de 45° ao centro da junção. Com o tê a 2 DN no 1º trecho, ele precisa comportar o joelho (16 mm), a porta
-        // lateral da junção 100×50 (98,8 mm) e 1 cm de tubo: 2,5 DN. Com o coletor 1,16 mm mais alto, o 2º trecho tem 125 mm e passa.
+        // lateral da junção 100×50 (98,8 mm) e 1 cm de tubo: 125 mm. Com o coletor 1,16 mm mais alto, o 2º trecho tem 125 mm e passa.
         [Fact]
         public void JuncaoAntecipadaComSegundoTrechoDe125MmPassa()
         {
@@ -383,7 +384,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             Assert.Contains("Também foram descartadas rotas pela distância da tomada de ventilação. Peça 1: a tomada de ventilação fica a",msg);
         }
 
-        // Na 1ª volta da junção antecipada, com o tê centrado no 1º trecho, vale o mesmo mínimo de 2,5 DN no 2º trecho. No Revit, em
+        // Na 1ª volta da junção antecipada, com o tê centrado no 1º trecho, vale o mesmo mínimo de 125 mm no 2º trecho. No Revit, em
         // 02/12/2026, o joelho de 45° DN 50 e a porta lateral da junção 100×50 somaram 114,8 mm. No Urbitá 14207422.14127454.14078043.3
         // a opção com o 2º trecho de 112,5 mm falhou no joelho e sai; fica a de 225 mm. No 14207648.14122226.14076881.0 o 2º trecho
         // de 125 mm montou com 10,2 mm de tubo e fica. No 14207462.14127007.14078043.2, sem a única rota (112,5 mm), a 2ª volta põe
@@ -407,6 +408,63 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             Assert.All(segundos,s=>Assert.True(s>=125-1e-6,"2º trecho de "+s+" mm"));
             Assert.Contains(segundos,s=>Math.Abs(s-segundoQueFica)<1e-6);
         }
+
+        private static IReadOnlyList<AlternativaSanitaria> CaixaNaOrigem(int dn,double grausCaixa,double bx,double by,double bz,
+            double dx,double dy,double dz,double grausDestino)
+        {
+            double Rad(double graus) => graus*Math.PI/180;
+            return PlanejadorSanitario.Gerar(new[]
+            {
+                new PecaSanitaria(1,TipoPecaSanitaria.CaixaSifonada,P(0,0),dn){DirecaoSaida=P(Math.Cos(Rad(grausCaixa)),Math.Sin(Rad(grausCaixa)))},
+                new PecaSanitaria(2,TipoPecaSanitaria.Bacia,P(bx,by,bz),100){DirecaoSaida=P(0,0,-1)}
+            },new[]{new DestinoSanitario(3,0,TipoTrechoSanitario.Esgoto,P(dx,dy,dz),
+                P(Math.Cos(Rad(grausDestino))*.99995,Math.Sin(Rad(grausDestino))*.99995,.0099995),100)});
+        }
+
+        // Da última curva, em planta ou na queda, ao centro da junção com o DN 100 têm de caber o joelho, a porta lateral e cerca de 1 cm de
+        // tubo. As medidas são das peças UnMEP, menos o joelho de 90° do DN 75 (estimado) e a porta do DN 40 (a do 50). Com 2 DN no DN 50,
+        // o planejador escolhia rotas que não montam. Com 2,5 DN no DN 75, recusava rotas que cabem. As geometrias vêm de uma varredura
+        // aleatória. O 1º número é o trecho livre esperado em uma das opções, e o comentário dá o de antes.
+        [Theory]
+        [InlineData(179.65,50,180,-498.219,-509.51,312.222,-684.764,176.926,-30.243,270)] // 108,9: um joelho
+        [InlineData(158,50,0,506.547,319.497,319.652,144.416,-471.601,-23.725,0)] // 108,0: caminho de curvas de 45°
+        [InlineData(125,50,0,-505.48,-296.986,323.759,355.965,657.866,-270.229,225)] // 122,0: queda em diagonal
+        [InlineData(125,50,0,-130.966,721.302,326.841,-3.018,-581.832,-155.535,90)] // 123,1: queda em diagonal, a única rota
+        [InlineData(230.6,50,270,-456.608,730.696,347.388,581.545,55.329,-257.049,180)] // 108,8: a diagonal não cabe, e a queda vertical sim
+        [InlineData(140,50,90,480.866,132.742,405.885,-196.775,700.991,-416.766,270)] // 139,2: queda vertical
+        [InlineData(140,50,270,396.178,709.404,417.815,-73.162,-489.9,-247.192,45)] // 133,4: queda vertical, a única rota
+        [InlineData(140,50,90,-504.86,-675.393,373.831,-11.401,432.805,-344.865,315)] // 135,7: queda vertical no braço reto
+        [InlineData(166.25,75,0,-284.035,715.775,362.333,1409.143,-117.53,-304.975,180)] // 166,2: um joelho, que 2,5 DN recusaria
+        [InlineData(150.1,75,45,727.763,704.229,392.385,-260.134,559.454,-22.334,0)] // 150,1: curvas de 45°, que 2,5 DN recusaria
+        [InlineData(150,75,315,-443.076,584.045,420.91,-830.288,1074.867,-35.148,45)] // nenhuma rota: 2,5 DN na junção antecipada
+        [InlineData(165,75,180,-609.09,-100.414,330.796,-179.348,831.274,-437.166,270)] // 160,3: queda vertical
+        [InlineData(120,40,0,241.866,-20.202,418.309,-769.313,887.403,-23.88,0)] // 110,0: junção antecipada
+        [InlineData(132,40,135,535.629,-84.856,430.474,58.8,446.408,-360.873,270)] // 121,6: queda vertical
+        public void UltimoTrechoDoRamalDaCaixaComportaOJoelhoEAPortaLateral(double livreEsperado,int dn,double grausCaixa,
+            double bx,double by,double bz,double dx,double dy,double dz,double grausDestino)
+        {
+            var livres=new List<double>();
+            Assert.All(CaixaNaOrigem(dn,grausCaixa,bx,by,bz,dx,dy,dz,grausDestino),op=>
+            {
+                var rede=TopologiaConexoesSanitarias.Analisar(op.Trechos);
+                Assert.Empty(rede.Pendencias);
+                double AoLongo(Ponto p) => PlanejadorSanitario.AoLongoDoRamal(op.Trechos,1,p,out _) ?? 0;
+                var curva=rede.Nos.Where(n=>n.Tipo==TipoConexaoSanitaria.Joelho).OrderBy(n=>AoLongo(n.PontoMm)).Last();
+                if(AoLongo(curva.PontoMm)==0) return; // Reto da caixa até a junção, sem curva antes dela.
+                double livre=AoLongo(op.Trechos.Last(t=>t.Tipo==TipoTrechoSanitario.Esgoto && t.PecaId==1).FimMm)-AoLongo(curva.PontoMm);
+                double joelho=curva.AnguloGraus<60 ? (dn==40 ? 11.5 : dn==50 ? 16 : 21.5) : dn==40 ? 23.4 : dn==50 ? 30.9 : 44.7;
+                double tubo=livre-joelho-(dn==75 ? 109.4 : 98.9);
+                Assert.True(tubo>9.5,$"{op.Nome}: {tubo:0.##} mm de tubo em {livre:0.##} mm livres depois da curva de {curva.AnguloGraus:0.#}°");
+                livres.Add(livre);
+            });
+            Assert.True(livres.Any(l=>Math.Abs(l-livreEsperado)<.2),$"Esperado {livreEsperado}; trechos livres: {string.Join(" / ",livres.Select(l=>l.ToString("0.##")))}");
+        }
+
+        // A única rota tem 225,2 mm para a queda vertical: com 140 até a junção, sobrariam 85 antes da queda, abaixo dos 2 DN.
+        // Antes, ela saía com 112,6 mm até a junção, 17 a menos que as peças.
+        [Fact]
+        public void QuedaVerticalSemDoisDnAntesDelaERecusada() =>
+            Assert.Throws<ArgumentException>(()=>CaixaNaOrigem(50,315,513.195,885.773,367.872,265.256,-374.216,-386.527,90));
 
         // Com a bacia do Urbitá 14207648.14122226.14076887.2 50 mm deslocada em -X e em -Y, a junção que chega ao coletor tem o
         // 1º trecho de 100 mm e o 2º de 237,5 mm, que não dá 2,25 DN do joelho ao tê e 2,75 DN dele à junção: o tê ficaria a 125 mm
