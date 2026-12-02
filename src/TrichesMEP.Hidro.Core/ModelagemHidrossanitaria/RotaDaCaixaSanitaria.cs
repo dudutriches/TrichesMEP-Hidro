@@ -335,6 +335,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     if(Comprimento(caixa.SaidaMm,tomadaC)>=2*dc-1e-6) yield break;
                     if(bracoCaixa.Count>2 && primeiroCaixa>=3.1*dc-1e-6)
                     {
+                        // O 2º trecho já tem 2,5 DN: JuncoesAntecipadas não gera braço mais curto.
                         ateTomadaCaixa=2*dc;
                         tomadaC=Avancar(caixa.SaidaMm,c.X,c.Y,ateTomadaCaixa,declive);
                     }

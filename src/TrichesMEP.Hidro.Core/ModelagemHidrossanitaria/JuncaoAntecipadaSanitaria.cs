@@ -66,7 +66,9 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                         Intersecao(inicio,fimDoBraco,bacia,eixoBacia),Intersecao(inicio,fimDoBraco,destino,chegada)}).ToArray();
                     foreach(double s in finais.Distinct())
                     {
-                        if(dobra!=0 && (!Medida.Finito(s) || s<2*dc)) continue;
+                        // Do vértice ao centro da junção cabem o joelho (16 mm), a porta lateral (98,8 mm) e 1 cm de tubo: 2,5 DN.
+                        // No Revit, em 02/12/2026, as duas peças somaram 114,8 mm: 125 mm montou e 112,5 mm não.
+                        if(dobra!=0 && (!Medida.Finito(s) || s<2.5*dc-1e-6)) continue;
                         var juncao=Avancar(inicio,fimDoBraco.X,fimDoBraco.Y,s,qc);
                         if(!CabeColetor(juncao)) continue;
                         var braco=dobra==0 ? new[]{caixa,juncao} : new[]{caixa,inicio,juncao};
