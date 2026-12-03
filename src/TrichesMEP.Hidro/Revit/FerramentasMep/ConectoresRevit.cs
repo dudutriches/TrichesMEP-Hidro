@@ -10,9 +10,11 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
     internal static class ConectoresRevit
     {
         /// <summary>Pontas (End) de tubulação de um MEPCurve ou de uma família MEP; vazio quando o elemento não tem.</summary>
-        internal static IReadOnlyList<ConectorMep> Ler(Element e) => Pontas(e).Select(c => new ConectorMep(c.Id, c.Origin.EmMm(),
+        internal static IReadOnlyList<ConectorMep> Ler(Element e) => Pontas(e).Select(c => Representar(c, c.Id)).ToList();
+
+        internal static ConectorMep Representar(Connector c, int id) => new ConectorMep(id, c.Origin.EmMm(),
             c.CoordinateSystem.BasisZ.SemUnidade(), c.Shape == ConnectorProfileType.Round ? MontadorRamal.DnMm(c) : 0,
-            c.IsConnected, c.Domain.ToString(), c.Shape.ToString())).ToList();
+            c.IsConnected, c.Domain.ToString(), c.Shape.ToString());
 
         internal static Connector DoRevit(Element e, int id) => Gerente(e)?.Lookup(id);
 

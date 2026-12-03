@@ -1,3 +1,4 @@
+using System.Linq;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI.Selection;
 
@@ -7,11 +8,13 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
     internal sealed class FiltroMep : ISelectionFilter
     {
         private readonly Document _documento;
+        private readonly bool _incluirAdaptativas;
 
-        internal FiltroMep(Document documento) { _documento = documento; }
+        internal FiltroMep(Document documento, bool incluirAdaptativas = false)
+        { _documento = documento; _incluirAdaptativas = incluirAdaptativas; }
 
         public bool AllowElement(Element elemento) => elemento != null && elemento.Document.Equals(_documento)
-            && ConectoresRevit.Ler(elemento).Count > 0;
+            && (ConectoresRevit.Pontas(elemento).Any() || (_incluirAdaptativas && MangueiraAdaptativa.Identificar(elemento) != null));
 
         public bool AllowReference(Reference referencia, XYZ ponto) => false;
     }

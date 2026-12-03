@@ -42,6 +42,28 @@ namespace TrichesMEP.Hidro.Core.Tests.FerramentasMep
         }
 
         [Fact]
+        public void AlinharMangueiraEscolheABocaLivreDoReguladorEAExtremidadeProxima()
+        {
+            // Coordenadas relativas à saída do regulador de segundo estágio. A entrada liga à rede existente.
+            var regulador = new[]
+            {
+                new ConectorMep(1, new Ponto(0, 0, -148.309), new Ponto(0, 0, -1), 20, true, "Piping", "Round"),
+                new ConectorMep(2, new Ponto(0, 0, 0), new Ponto(0, 0, 1), 20, false, "Piping", "Round"),
+            };
+            var mangueira = new[]
+            {
+                new ConectorMep(1, new Ponto(27.864, -4.466, -6.873), new Ponto(-1, 0, 0), 20, false, "Piping", "Round"),
+                new ConectorMep(2, new Ponto(427.864, -4.505, -6.873), new Ponto(1, 0, 0), 20, false, "Piping", "Round"),
+            };
+            var par = EscolhaDePar.Escolher(regulador, mangueira, 5, exigirOpostos: false).Par;
+            Assert.Equal(2, par.Fixo.Id);
+            Assert.Equal(1, par.Movel.Id);
+            Assert.Equal(29.045, par.DistanciaMm, 3);
+            Assert.Equal(Math.PI / 2, Math.Abs(MovimentoMep.ParaOpor(par).Radianos), 8);
+            Assert.Equal(MotivoSemPar.MauAlinhamento, EscolhaDePar.Escolher(regulador, mangueira, 5, exigirOpostos: true).Motivo);
+        }
+
+        [Fact]
         public void PontasDistantesLigadasNaoEscondemOMauAlinhamento()
         {
             var r = EscolhaDePar.Escolher(Tubo(0, 0, 1500, 0, ligadoNoInicio: true),

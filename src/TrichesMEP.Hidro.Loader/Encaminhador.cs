@@ -43,6 +43,7 @@ namespace TrichesMEP.Hidro.Loader
             try
             {
                 var assembly = Versao.Carregar();
+                App.SincronizarServico(assembly, dados.Application.ActiveAddInId);
                 AppDomain.CurrentDomain.SetData(ChavePastaVersao, Versao.PastaCarregada);
                 RegistroLoader.Info("Executando " + tipoComando + " da versão " + Versao.NomeCarregado + ".");
                 var tipo = assembly.GetType(tipoComando, false);

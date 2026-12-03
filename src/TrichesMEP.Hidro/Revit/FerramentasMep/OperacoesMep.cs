@@ -12,12 +12,12 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
     internal static class OperacoesMep
     {
         /// <summary>Roda <paramref name="corpo"/> numa transação só: exceção ou falha do Revit revertem tudo.</summary>
-        internal static void EmTransacao(Document d, string nome, Action corpo)
+        internal static void EmTransacao(Document d, string nome, Action corpo, MontadorRamal.ErrosMontagem falhas = null)
         {
             using (var tx = new Transaction(d, nome))
             {
                 if (tx.Start() != TransactionStatus.Started) throw new InvalidOperationException("O Revit não abriu a transação.");
-                var falhas = new MontadorRamal.ErrosMontagem();
+                falhas = falhas ?? new MontadorRamal.ErrosMontagem();
                 tx.SetFailureHandlingOptions(tx.GetFailureHandlingOptions().SetClearAfterRollback(true)
                     .SetFailuresPreprocessor(falhas).SetForcedModalHandling(true));
                 corpo(); // uma exceção aqui sai sem Commit, e o Dispose reverte
@@ -55,18 +55,59 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
 
         /// <summary>Mesmo DN liga direto; DN diferente insere a redução pela regra do tipo. Falta de tubo ou de regra vira
         /// recusa, para o comando avisar e reverter.</summary>
-        internal static void Ligar(Document d, Connector a, Connector b)
+        internal static ElementId Ligar(Document d, Connector a, Connector b)
         {
-            if (Math.Abs(MontadorRamal.DnMm(a) - MontadorRamal.DnMm(b)) <= TracadoRamal.ToleranciaDeDnMm) { a.ConnectTo(b); return; }
+            double dnA = MontadorRamal.DnMm(a), dnB = MontadorRamal.DnMm(b);
+            if (Math.Abs(dnA - dnB) <= TracadoRamal.ToleranciaDeDnMm)
+            {
+                if (!a.IsConnectedTo(b)) a.ConnectTo(b);
+                return ElementId.InvalidElementId;
+            }
             // O Revit exige que o primeiro conector da redução seja de um tubo.
             if (!(a.Owner is MEPCurve)) (a, b) = (b, a);
-            if (!(a.Owner is MEPCurve)) throw new InvalidOperationException("Para inserir a redução, um dos elementos precisa ser um tubo.");
-            try { d.Create.NewTransitionFitting(a, b); }
+            if (!(a.Owner is MEPCurve)) throw new InvalidOperationException(
+                $"As portas dos acessórios medem {dnA:0.##} e {dnB:0.##} mm. Confira as bitolas nominais das famílias ou selecione um adaptador compatível.");
+            try { return d.Create.NewTransitionFitting(a, b).Id; }
             catch (Autodesk.Revit.Exceptions.ApplicationException ex) when (ex is Autodesk.Revit.Exceptions.InvalidOperationException
                 || ex is Autodesk.Revit.Exceptions.ArgumentException)
             {
                 throw new InvalidOperationException("O tipo do tubo não tem regra de redução para ligar esses diâmetros.");
             }
+        }
+
+        internal static void ConferirLigacao(Document d, Element fixo, int portaFixa, Element movel, int portaMovel,
+            ElementId reducao, bool exigirDiretaAlinhada)
+        {
+            Connector a = ConectoresRevit.DoRevit(fixo, portaFixa);
+            Connector b = ConectoresRevit.DoRevit(movel, portaMovel);
+            if (a != null && b != null && a.IsConnected && b.IsConnected)
+            {
+                if (exigirDiretaAlinhada)
+                {
+                    if (a.IsConnectedTo(b) && a.Origin.DistanceTo(b.Origin) <= 0.1 / 304.8 &&
+                        a.CoordinateSystem.BasisZ.AngleTo(b.CoordinateSystem.BasisZ.Negate()) <= 1e-5) return;
+                }
+                else if (reducao != ElementId.InvalidElementId)
+                {
+                    if (Atravessa(d.GetElement(reducao), a, b)) return;
+                }
+                else
+                {
+                    if (a.IsConnectedTo(b)) return;
+                    // ConnectTo pode criar automaticamente uma conexão entre as pontas que antes estavam livres.
+                    foreach (Connector vizinha in a.AllRefs)
+                        if (vizinha.ConnectorType == ConnectorType.End &&
+                            vizinha.Owner.Category?.Id.IntegerValue == (int)BuiltInCategory.OST_PipeFitting &&
+                            Atravessa(vizinha.Owner, a, b)) return;
+                }
+            }
+            throw new InvalidOperationException("O Revit não confirmou a ligação física das duas portas. A operação foi revertida.");
+        }
+
+        private static bool Atravessa(Element peca, Connector a, Connector b)
+        {
+            var pontas = ConectoresRevit.Pontas(peca).ToList();
+            return pontas.Any(x => x.IsConnectedTo(a)) && pontas.Any(x => x.IsConnectedTo(b));
         }
 
         internal static void Desligar(Connector a, Connector b)
