@@ -32,9 +32,9 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
         }
 
         /// <summary>A seleção atual, sem os elementos que o filtro recusa.</summary>
-        internal static IReadOnlyList<Element> PreSelecao(UIDocument ui)
+        internal static IReadOnlyList<Element> PreSelecao(UIDocument ui, ISelectionFilter filtro = null)
         {
-            var filtro = new FiltroMep(ui.Document);
+            filtro = filtro ?? new FiltroMep(ui.Document);
             return ui.Selection.GetElementIds().Select(ui.Document.GetElement).Where(filtro.AllowElement).ToList();
         }
     }

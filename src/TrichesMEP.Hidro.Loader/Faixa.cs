@@ -93,7 +93,8 @@ namespace TrichesMEP.Hidro.Loader
             var grande = tamanhoGrande == TamanhoCotoveloVerticalMenu
                 ? EnquadrarCotoveloNoMenu((BitmapSource)fonte)
                 : IconeGrande((BitmapSource)fonte, tamanhoGrande);
-            if (grande != null) dados.LargeImage = grande;
+            if (grande != null) dados.LargeImage = IconesDeModelagem.EhAlvo(botao.Id)
+                ? IconesDeModelagem.Reduzir(grande, tamanhoGrande) : grande;
             if (ilustracao != null) dados.ToolTipImage = ilustracao;
         }
 

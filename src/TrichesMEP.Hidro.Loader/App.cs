@@ -1,5 +1,7 @@
 using System;
 using System.Linq;
+using System.Reflection;
+using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
 
 namespace TrichesMEP.Hidro.Loader
@@ -11,6 +13,8 @@ namespace TrichesMEP.Hidro.Loader
     /// </summary>
     public sealed class App : IExternalApplication
     {
+        private const string Encerramento = "TrichesMEP.Hidro.Mangueiras.Encerrar";
+        private static Assembly _versaoDoServico;
         private ImagensFaixa _imagensFaixa;
         /// <summary>Definição usada na criação da aba; null antes do OnStartup.</summary>
         public static FaixaDef Definicao { get; private set; }
@@ -41,11 +45,36 @@ namespace TrichesMEP.Hidro.Loader
             {
                 RegistroLoader.Erro("Falha ao criar a aba TrichesMEP Hidro.", ex);
             }
+            try { SincronizarServico(Encaminhador.Versao.Carregar(), application.ActiveAddInId); }
+            catch (Exception ex) { RegistroLoader.Erro("Falha ao carregar a versão para inicializar a medição das mangueiras.", ex); }
             return Result.Succeeded;
+        }
+
+        internal static void SincronizarServico(Assembly versao, AddInId dono)
+        {
+            if (ReferenceEquals(versao, _versaoDoServico)) return;
+            try
+            {
+                var servico = versao.GetType("TrichesMEP.Hidro.Revit.FerramentasMep.ServicoMangueiras", false);
+                var iniciar = servico?.GetMethod("Iniciar", new[] { typeof(AddInId) });
+                if (iniciar == null) EncerrarServico();
+                else iniciar.Invoke(null, new object[] { dono });
+                _versaoDoServico = versao;
+            }
+            catch (Exception ex) { RegistroLoader.Erro("Falha ao ativar a medição das mangueiras na versão selecionada.", ex); }
+        }
+
+        private static void EncerrarServico()
+        {
+            var encerrar = AppDomain.CurrentDomain.GetData(Encerramento) as Action;
+            encerrar?.Invoke();
+            _versaoDoServico = null;
         }
 
         public Result OnShutdown(UIControlledApplication application)
         {
+            try { EncerrarServico(); }
+            catch (Exception ex) { RegistroLoader.Erro("Falha ao encerrar a medição das mangueiras.", ex); }
             _imagensFaixa?.Dispose();
             _imagensFaixa = null;
             return Result.Succeeded;

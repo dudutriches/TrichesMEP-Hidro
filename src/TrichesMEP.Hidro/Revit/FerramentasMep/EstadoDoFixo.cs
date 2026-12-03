@@ -1,0 +1,49 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Autodesk.Revit.DB;
+
+namespace TrichesMEP.Hidro.Revit.FerramentasMep
+{
+    /// <summary>Conferência após o processamento de restrições e falhas do Revit no Commit.</summary>
+    internal sealed class EstadoDoFixo
+    {
+        private readonly Element _fixo;
+        private readonly Dictionary<int, Transform> _bocas = new Dictionary<int, Transform>();
+        private readonly Dictionary<(int Local, ElementId Dono, int Porta), Transform> _vizinhos =
+            new Dictionary<(int, ElementId, int), Transform>();
+
+        internal EstadoDoFixo(Element fixo)
+        {
+            _fixo = fixo;
+            foreach (var boca in ConectoresRevit.Pontas(fixo))
+            {
+                _bocas.Add(boca.Id, boca.CoordinateSystem);
+                foreach (Connector vizinha in boca.AllRefs)
+                {
+                    if (vizinha.Owner.Id == fixo.Id || vizinha.Owner is MEPSystem || vizinha.ConnectorType == ConnectorType.Logical ||
+                        vizinha.Domain != Domain.DomainPiping || !boca.IsConnectedTo(vizinha)) continue;
+                    _vizinhos[(boca.Id, vizinha.Owner.Id, vizinha.Id)] = vizinha.CoordinateSystem;
+                }
+            }
+        }
+
+        internal void Conferir()
+        {
+            if (!_fixo.IsValidObject || _bocas.Any(p => !MesmoQuadro(ConectoresRevit.DoRevit(_fixo, p.Key), p.Value)))
+                throw new InvalidOperationException("O movimento alteraria a posição ou a orientação do elemento fixo.");
+            foreach (var p in _vizinhos)
+            {
+                Connector boca = ConectoresRevit.DoRevit(_fixo, p.Key.Local);
+                Connector vizinha = ConectoresRevit.DoRevit(_fixo.Document.GetElement(p.Key.Dono), p.Key.Porta);
+                if (!MesmoQuadro(vizinha, p.Value) || !boca.IsConnectedTo(vizinha))
+                    throw new InvalidOperationException("O movimento alteraria uma ligação existente do elemento fixo.");
+            }
+        }
+
+        private static bool MesmoQuadro(Connector c, Transform antes) => c != null &&
+            c.Origin.DistanceTo(antes.Origin) <= 0.01 / 304.8 &&
+            c.CoordinateSystem.BasisZ.AngleTo(antes.BasisZ) <= 1e-5 &&
+            c.CoordinateSystem.BasisX.AngleTo(antes.BasisX) <= 1e-5;
+    }
+}
