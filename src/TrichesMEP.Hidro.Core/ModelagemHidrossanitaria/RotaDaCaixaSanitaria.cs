@@ -298,7 +298,9 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             foreach(double reserva in new[]{2d*dc,3d*dc})
             {
                 // Com o 1º trecho de pelo menos 4 DN, a tomada da caixa (mín(3 DN; metade dele)) fica a pelo menos 2 DN da boca (NBR 8160).
-                var braco=LigacaoCaixaSanitaria.CaminhoDe45(caixa.SaidaMm,Centro(fim),c,eixoDaPorta,dc,reserva,minimoInicial:4*dc);
+                // Na reserva de 3 DN, o último trecho recebe o que faltar para o mínimo até a junção: só falta no DN 40 (120 mm para 172).
+                var braco=LigacaoCaixaSanitaria.CaminhoDe45(caixa.SaidaMm,Centro(fim),c,eixoDaPorta,dc,reserva,minimoInicial:4*dc,
+                    minimoFinal:reserva>2*dc ? MinimoAteJuncao(dc) : 0);
                 if(braco!=null && braco.Count>=4 && RotaRamal.Horizontal(braco[braco.Count-2],braco.Last())>=MinimoAteJuncao(dc)-1e-6)
                     foreach(var rede in Montar(braco,fim)) yield return rede;
             }

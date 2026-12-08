@@ -7,12 +7,13 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 {
     public static partial class PlanejadorSanitario
     {
-        // Da última curva ao centro da junção com o DN 100 têm de caber o joelho UnMEP, a porta lateral e cerca de 1 cm de tubo: 11,5+99 mm
-        // no DN 40, 16+99 no 50 e 21,5+109 no 75. Com o joelho de 90° da queda vertical, 23+99, 31+99 e 45+109. No DN 100, os 2 DN já cobrem.
-        // No Revit, em 02/12/2026, 125 mm montou no DN 50 e 112,5 mm não.
-        // shortcut: faltam medir o joelho de 90° DN 75 (45 é interpolado) e a porta DN 40 (99 é a do 50); rever quando houver a medida.
+        // Da última curva ao centro da junção com o DN 100 têm de caber o joelho UnMEP, a porta lateral e 1 cm de tubo: 16+99 mm no DN 50 e
+        // 21,5+109 no 75. Com o joelho de 90° da queda vertical, 31+99 e 45+109. No DN 100, os 2 DN já cobrem.
+        // O DN 40 entra pela junção 100×50 com a bucha 50×40 de 51,3 mm, porque o Urbitá não tem exemplar de junção 100×40 a 45° para copiar:
+        // 11,5+51,3+98,9 e, na queda vertical, 23,4+51,3+98,9. No Revit, em 02/12/2026, 125 mm montou no DN 50 e 112,5 mm não.
+        // shortcut: o joelho de 90° DN 75 (45 mm) é interpolado e o conjunto do DN 40 não foi montado no Revit; rever quando houver a medida.
         private static double MinimoAteJuncao(int dn,bool quedaVertical=false) =>
-            dn==40 ? (quedaVertical ? 132 : 120) : dn==50 ? (quedaVertical ? 140 : 125) : dn==75 && quedaVertical ? 165 : 2*dn;
+            dn==40 ? (quedaVertical ? 184 : 172) : dn==50 ? (quedaVertical ? 140 : 125) : dn==75 && quedaVertical ? 165 : 2*dn;
 
         // Depois de reunir a caixa e a bacia, o DN 100 pode seguir com menor queda que o DN 50.
         // Aproximar a junção da caixa permite aproveitar essa diferença sem mover o receptor.

@@ -421,10 +421,10 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
                 P(Math.Cos(Rad(grausDestino))*.99995,Math.Sin(Rad(grausDestino))*.99995,.0099995),100)});
         }
 
-        // Da última curva, em planta ou na queda, ao centro da junção com o DN 100 têm de caber o joelho, a porta lateral e cerca de 1 cm de
-        // tubo. As medidas são das peças UnMEP, menos o joelho de 90° do DN 75 (estimado) e a porta do DN 40 (a do 50). Com 2 DN no DN 50,
-        // o planejador escolhia rotas que não montam. Com 2,5 DN no DN 75, recusava rotas que cabem. As geometrias vêm de uma varredura
-        // aleatória. O 1º número é o trecho livre esperado em uma das opções, e o comentário dá o de antes.
+        // Da última curva, em planta ou na queda, ao centro da junção com o DN 100 têm de caber o joelho, a porta lateral e 1 cm de tubo.
+        // As medidas são das peças UnMEP, menos o joelho de 90° do DN 75 (estimado). O DN 40 entra pela junção 100×50 com a bucha 50×40
+        // de 51,3 mm. Com 2 DN no DN 50, o planejador escolhia rotas que não montam. Com 2,5 DN no DN 75, recusava rotas que cabem. As
+        // geometrias vêm de uma varredura aleatória. O 1º número é o trecho livre esperado em uma das opções, e o comentário dá o de antes.
         [Theory]
         [InlineData(179.65,50,180,-498.219,-509.51,312.222,-684.764,176.926,-30.243,270)] // 108,9: um joelho
         [InlineData(158,50,0,506.547,319.497,319.652,144.416,-471.601,-23.725,0)] // 108,0: caminho de curvas de 45°
@@ -438,8 +438,10 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         [InlineData(150.1,75,45,727.763,704.229,392.385,-260.134,559.454,-22.334,0)] // 150,1: curvas de 45°, que 2,5 DN recusaria
         [InlineData(150,75,315,-443.076,584.045,420.91,-830.288,1074.867,-35.148,45)] // nenhuma rota: 2,5 DN na junção antecipada
         [InlineData(165,75,180,-609.09,-100.414,330.796,-179.348,831.274,-437.166,270)] // 160,3: queda vertical
-        [InlineData(120,40,0,241.866,-20.202,418.309,-769.313,887.403,-23.88,0)] // 110,0: junção antecipada
-        [InlineData(132,40,135,535.629,-84.856,430.474,58.8,446.408,-360.873,270)] // 121,6: queda vertical
+        [InlineData(180,40,0,241.866,-20.202,418.309,-769.313,887.403,-23.88,0)] // 110,0: junção antecipada
+        [InlineData(172.1,40,0,-286.436,-654.594,428.681,951.138,-548.422,-43.515,225)] // 120,1: curvas de 45°, a única rota
+        [InlineData(172,40,90,556.541,772.563,418.682,-534.708,495.161,-180.325,0)] // 152,2: queda em diagonal
+        [InlineData(184,40,225,827.251,547.537,384.75,-531.665,74.82,-508.633,0)] // 132,9: queda vertical
         public void UltimoTrechoDoRamalDaCaixaComportaOJoelhoEAPortaLateral(double livreEsperado,int dn,double grausCaixa,
             double bx,double by,double bz,double dx,double dy,double dz,double grausDestino)
         {
@@ -453,8 +455,8 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
                 if(AoLongo(curva.PontoMm)==0) return; // Reto da caixa até a junção, sem curva antes dela.
                 double livre=AoLongo(op.Trechos.Last(t=>t.Tipo==TipoTrechoSanitario.Esgoto && t.PecaId==1).FimMm)-AoLongo(curva.PontoMm);
                 double joelho=curva.AnguloGraus<60 ? (dn==40 ? 11.5 : dn==50 ? 16 : 21.5) : dn==40 ? 23.4 : dn==50 ? 30.9 : 44.7;
-                double tubo=livre-joelho-(dn==75 ? 109.4 : 98.9);
-                Assert.True(tubo>9.5,$"{op.Nome}: {tubo:0.##} mm de tubo em {livre:0.##} mm livres depois da curva de {curva.AnguloGraus:0.#}°");
+                double tubo=livre-joelho-(dn==75 ? 109.4 : dn==40 ? 98.9+51.3 : 98.9);
+                Assert.True(tubo>9.9,$"{op.Nome}: {tubo:0.##} mm de tubo em {livre:0.##} mm livres depois da curva de {curva.AnguloGraus:0.#}°");
                 livres.Add(livre);
             });
             Assert.True(livres.Any(l=>Math.Abs(l-livreEsperado)<.2),$"Esperado {livreEsperado}; trechos livres: {string.Join(" / ",livres.Select(l=>l.ToString("0.##")))}");
