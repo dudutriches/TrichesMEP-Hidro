@@ -422,7 +422,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         }
 
         // Da última curva, em planta ou na queda, ao centro da junção com o DN 100 têm de caber o joelho, a porta lateral e 1 cm de tubo.
-        // As medidas são das peças UnMEP, menos o joelho de 90° do DN 75 (estimado). O DN 40 entra pela junção 100×50 com a bucha 50×40
+        // As medidas são das peças UnMEP, montadas no Revit em 02 e 08/12/2026. O DN 40 entra pela junção 100×50 com a bucha 50×40
         // de 51,3 mm. Com 2 DN no DN 50, o planejador escolhia rotas que não montam. Com 2,5 DN no DN 75, recusava rotas que cabem. As
         // geometrias vêm de uma varredura aleatória. O 1º número é o trecho livre esperado em uma das opções, e o comentário dá o de antes.
         [Theory]
@@ -454,7 +454,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
                 var curva=rede.Nos.Where(n=>n.Tipo==TipoConexaoSanitaria.Joelho).OrderBy(n=>AoLongo(n.PontoMm)).Last();
                 if(AoLongo(curva.PontoMm)==0) return; // Reto da caixa até a junção, sem curva antes dela.
                 double livre=AoLongo(op.Trechos.Last(t=>t.Tipo==TipoTrechoSanitario.Esgoto && t.PecaId==1).FimMm)-AoLongo(curva.PontoMm);
-                double joelho=curva.AnguloGraus<60 ? (dn==40 ? 11.5 : dn==50 ? 16 : 21.5) : dn==40 ? 23.4 : dn==50 ? 30.9 : 44.7;
+                double joelho=curva.AnguloGraus<60 ? (dn==40 ? 11.5 : dn==50 ? 16 : 21.5) : dn==40 ? 23.4 : dn==50 ? 30.9 : 43.6;
                 double tubo=livre-joelho-(dn==75 ? 109.4 : dn==40 ? 98.9+51.3 : 98.9);
                 Assert.True(tubo>9.9,$"{op.Nome}: {tubo:0.##} mm de tubo em {livre:0.##} mm livres depois da curva de {curva.AnguloGraus:0.#}°");
                 livres.Add(livre);
