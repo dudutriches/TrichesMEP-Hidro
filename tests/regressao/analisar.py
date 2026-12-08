@@ -39,8 +39,10 @@ for arq in sorted(glob.glob(os.path.join(pasta_base, "*.tsv"))):
     nome = os.path.basename(arq)[: -len(".tsv")]
     outro = os.path.join(pasta_novo, nome + ".tsv")
     if not os.path.exists(outro):
-        continue
+        sys.exit("falta " + outro)
     grupos.setdefault(re.sub(r"-s\d+$", "", nome), []).append((arq, outro))
+if not grupos:
+    sys.exit("nenhum .tsv em " + pasta_base)
 
 for g, pares in grupos.items():
     c = collections.Counter()

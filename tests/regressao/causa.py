@@ -73,6 +73,8 @@ grupos = collections.OrderedDict()
 for arq in sorted(glob.glob(os.path.join(pastas[base], "causa", "*.tsv"))):
     nome = os.path.basename(arq)[: -len(".tsv")]
     grupos.setdefault(re.sub(r"-s\d+$", "", nome), []).append(nome)
+if not grupos:
+    sys.exit("nenhum .tsv em " + os.path.join(pastas[base], "causa"))
 
 total = collections.Counter()
 explicacoes = collections.Counter()

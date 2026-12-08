@@ -2,7 +2,7 @@
 
 Este instrumento mede dois Cores com as mesmas redes e compara as saídas linha a linha. A base é a referência (por padrão, `origin/main`). O novo é o Core deste worktree. Uma mudança que não devia alterar o planejador precisa dar 0 diferenças. Uma mudança de regra precisa mostrar só as diferenças que ela explica.
 
-Nada aqui fala com o Revit. O script grava só em `.local` do worktree.
+Nada aqui fala com o Revit. O script grava em `.local` do worktree; a pasta de `-Novo` (por padrão, este worktree) é compilada no próprio `bin` e `obj`.
 
 ## Uso
 
@@ -19,7 +19,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests\regressao\regressao.ps
 | `-Causa` | desligado | Depois das seções, roda o `Causa.exe` nos grupos da varredura e chama o `causa.py`. |
 | `-DotNet` | o `dotnet.exe` do perfil do usuário, se existir; senão, `dotnet` | O SDK que compila o Core. |
 
-O script sai com o código 0 só quando nenhuma linha difere, nenhum arquivo falta e nada falha. Erro de build, erro de compilação das redes, processo com código diferente de zero e arquivo de saída ausente ou vazio são falha.
+O script sai com o código 0 só quando nenhuma linha difere, nenhum arquivo falta e nada falha. Erro de build, erro de compilação das redes, processo com código diferente de zero, processo que passa de 20 minutos, arquivo de saída ausente ou vazio e arquivo sem nenhuma linha com rota num dos lados são falha.
 
 Os dois Cores são medidos com as redes deste worktree. Se elas não compilarem contra a base, o script para e avisa: a base precisa ter o `RetratoAlternativaSanitaria`. Quando uma mudança altera de propósito a API que as redes leem, a base é medida com o instrumento da própria base.
 
@@ -30,7 +30,7 @@ Os dois Cores são medidos com as redes deste worktree. Se elas não compilarem 
 3. **Tomadas** (`ConferirTomadasExecutivas.cs`): mede as tomadas de ventilação dos mesmos casos e modos. Informa, de cada lado, os casos com rota, as opções fora da regra e as opções com joelho antes do tê da caixa.
 4. **Varredura** (`Comparar.cs`): 7.363 geometrias de caixa, bacia e destino. São as 163 de `casos/lista163.txt` em DN 50 e os sorteios de 400 amostras: DN 50 com as sementes 701 a 705, DN 40 e DN 75 com 701 e 702, cada um com os fundos 40 e 500.
 
-As seções 2 e 3 só rodam com os casos de cliente. As contagens informativas não entram na soma.
+As seções 2 e 3 só rodam com os casos de cliente. As contagens não entram na soma. Só a de linhas com rota (`comRota`) vale como piso, em todo arquivo de toda seção: com zero num dos lados, a rede não mediu nada, e a rodada falha mesmo sem linha diferente. Tem rota a linha com `"ok":true` nos layouts, a linha sem recusa nos executivos e nas tomadas e a linha `COM` na varredura.
 
 A comparação é ordinal, com o BOM tirado dos dois lados. Uma linha que existe só de um lado conta como diferente. Para cada linha diferente, o script mostra a chave do caso e um resumo de cada lado.
 
@@ -38,18 +38,20 @@ A comparação é ordinal, com o BOM tirado dos dois lados. Uma linha que existe
 
 Os casos de cliente são dado de cliente e nunca entram no git, em PR, em recibo nem em mensagem de commit. Eles ficam numa pasta fora de todos os worktrees. O script a acha sozinho ou a recebe por `-CasosDeCliente`. A pasta tem `regressao13.json`, `banheiros-executivos.json`, `casos16.json` e, opcional, `banheiros-executivos-niveis.json`. Os nomes dos arquivos são neutros de propósito.
 
+A saída do console mostra a chave dos casos de cliente (ids de elemento do modelo) e resumos tirados deles: ela não vai para PR, commit nem issue. No PR vai só o `recibo.json`.
+
 ## Recibo
 
-Cada rodada grava `.local\regressao\<data-hora>\recibo.json`, ao lado das saídas de `base` e de `novo`. O recibo vai no corpo do PR. Ele tem:
+Cada rodada grava `.local\regressao\<data-hora>\recibo.json`, ao lado das saídas de `base` e de `novo`. O recibo vai no corpo do PR. O recibo só sai quando a medição roda. Erro antes de medir para o script com código 1 e sem recibo; a compilação contra a base deixa só `<rodada>asein`. Ele tem:
 
 - a data, o modo (`todos` ou `gerados`) e as seções que rodaram;
 - a origem, o commit e o sha256 do Core de cada lado;
-- o commit do instrumento e o sha256 de cada fonte compilada;
+- o commit do instrumento e o sha256 de cada fonte compilada, calculado com quebra de linha LF, como no blob do git;
 - o nome e o sha256 de cada caso;
-- em cada seção, os arquivos, as linhas, as diferentes, os arquivos que faltam e as contagens informativas;
+- em cada seção, os arquivos, as linhas, as diferentes, os arquivos que faltam e as contagens de cada lado;
 - o total e o código de saída.
 
-O recibo não tem caminho absoluto nem linha de caso. O sha256 do Core identifica só o binário medido, porque a DLL guarda o caminho do PDB. Quem identifica a fonte é o commit.
+O recibo não tem caminho absoluto nem linha de caso. O sha256 do Core identifica só o binário medido (a DLL guarda o caminho do PDB). A fonte só fica identificada na origem por ref (commit exato) e na origem worktree (HEAD e modificado). Com `.dll`, o campo commit é a ProductVersion: o HEAD de quando a DLL foi compilada, sem marca de mudança sem commit. Na origem pasta, ele é nulo. O recibo do PR sai de `-Base <ref>` com o worktree limpo.
 
 ## Controle negativo
 

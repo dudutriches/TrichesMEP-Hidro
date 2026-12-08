@@ -2,8 +2,10 @@
 # Uso: powershell -NoProfile -ExecutionPolicy Bypass -File tests\regressao\regressao.ps1
 #          [-Base <ref git | .dll>] [-Novo <pasta de worktree | .dll>] [-CasosDeCliente <pasta>] [-SoGerados] [-Causa]
 #          [-DotNet <dotnet.exe>]
-# Grava so em <worktree>\.local (rodada em .local\regressao\<data-hora>, com recibo.json). Nao fala com o Revit.
-# Sai com 0 so quando nenhuma linha difere, nenhum arquivo falta e nada falha. O README.md desta pasta explica.
+# Grava em <worktree>\.local (rodada em .local\regressao\<data-hora>, com recibo.json); a pasta de -Novo (por padrao,
+# este worktree) e compilada no proprio bin/obj. Nao fala com o Revit.
+# Sai com 0 so quando nenhuma linha difere, nenhum arquivo falta, todo arquivo tem linha com rota nos dois lados e
+# nada falha. O README.md desta pasta explica.
 param(
     [string]$Base = 'origin/main',
     [string]$Novo,
@@ -133,7 +135,8 @@ else {
 $rodada = Join-Path $area ('regressao\' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
 $bin = @{}
 $fontes = $null
-foreach ($lado in 'base', 'novo') {
+# O novo compila primeiro: um erro das proprias redes aparece com a mensagem original, sem a frase da base.
+foreach ($lado in 'novo', 'base') {
     $lados[$lado].sha256 = Get-Sha256 $lados[$lado].dll
     Write-Host "$lado`: $($lados[$lado].origem) $($lados[$lado].commit) sha256 $($lados[$lado].sha256)"
     $bin[$lado] = Join-Path $rodada "$lado\bin"
@@ -152,12 +155,14 @@ function New-Tarefas([string]$secao, [string]$arquivo, [string]$exe, [string[]]$
         $pasta = Join-Path $rodada "$lado\$secao"
         [void](New-Item -ItemType Directory -Force -Path $pasta)
         [pscustomobject]@{ Lado = $lado; Secao = $secao; Arquivo = $arquivo; Exe = (Join-Path $bin[$lado] $exe)
-            Argumentos = $argumentos; Saida = (Join-Path $pasta $arquivo); Processo = $null; Handle = $null }
+            Argumentos = $argumentos; Saida = (Join-Path $pasta $arquivo); Processo = $null; Handle = $null
+            Inicio = $null; ForaDoPrazo = $false }
     }
 }
 
+$prazoEmMinutos = 20
 function Invoke-Tarefas($lista) {
-    $limite = [Math]::Min(12, [Environment]::ProcessorCount)
+    $limite =[Math]::Min(12, [Environment]::ProcessorCount)
     $fila = New-Object System.Collections.Queue
     foreach ($t in $lista) { $fila.Enqueue($t) }
     $ativos = @()
@@ -169,16 +174,25 @@ function Invoke-Tarefas($lista) {
                 -NoNewWindow -PassThru -RedirectStandardOutput $t.Saida -RedirectStandardError ($t.Saida + '.err')
             # Sem guardar o handle antes de esperar, o PowerShell 5.1 devolve ExitCode nulo.
             $t.Handle = $t.Processo.Handle
+            $t.Inicio = Get-Date
             $ativos += $t
         }
         Start-Sleep -Milliseconds 200
         $ativos = @($ativos | Where-Object { -not $_.Processo.HasExited })
+        # A rodada inteira leva minutos: uma rede que passa do prazo travou, e sem isto o script nunca terminaria.
+        foreach ($t in $ativos) {
+            if (-not $t.ForaDoPrazo -and ((Get-Date) - $t.Inicio).TotalMinutes -gt $prazoEmMinutos) {
+                $t.ForaDoPrazo = $true
+                try { $t.Processo.Kill() } catch { }
+            }
+        }
     }
     foreach ($t in $lista) {
         $t.Processo.WaitForExit()
         $codigo = $t.Processo.ExitCode
         $erro = $t.Saida + '.err'
-        if ($null -eq $codigo -or $codigo -ne 0) {
+        if ($t.ForaDoPrazo) { Add-Falha "$($t.Lado)/$($t.Secao)/$($t.Arquivo): estourou o prazo de $prazoEmMinutos minutos." }
+        elseif ($null -eq $codigo -or $codigo -ne 0) {
             Add-Falha "$($t.Lado)/$($t.Secao)/$($t.Arquivo): o processo saiu com o codigo $codigo."
             Get-Content -LiteralPath $erro -Encoding UTF8 -TotalCount 3 | ForEach-Object { Write-Host "      $_" }
         }
@@ -257,8 +271,11 @@ $descricoes = @{
     }
 }
 
-# Contagens informativas de um lado: nao entram na soma, ajudam a ler o que mudou.
+# Contagens de um lado: nao entram na soma e ajudam a ler o que mudou. So o comRota vale como piso: com zero, a
+# rede nao mediu nada, e as linhas iguais dos dois lados nao provam nada.
 function Get-Contagens([string]$secao, [string]$arquivo, $linhas) {
+    if ($secao -eq 'layouts') { return [ordered]@{ comRota = @($linhas | Where-Object { $_.Contains('"ok":true') }).Count } }
+    if ($secao -eq 'varredura') { return [ordered]@{ comRota = @($linhas | Where-Object { $_.Split("`t")[1] -ceq 'COM' }).Count } }
     $objetos = @($linhas | ForEach-Object { Get-Objeto $_ })
     $comRota = @($objetos | Where-Object { $_ -and -not $_.recusa })
     $c = [ordered]@{ comRota = $comRota.Count }
@@ -295,14 +312,11 @@ function Compare-Secao([string]$secao) {
                     if (-not [string]::Equals($x, $y, [StringComparison]::Ordinal)) { $i }
                 })
             $item.diferentes = $diferentes.Count
-            if ($secao -in 'executivos', 'tomadas') {
-                $item.contagens = [ordered]@{ base = (Get-Contagens $secao $arquivo $a); novo = (Get-Contagens $secao $arquivo $b) }
-            }
+            $item.contagens = [ordered]@{ base = (Get-Contagens $secao $arquivo $a); novo = (Get-Contagens $secao $arquivo $b) }
             Write-Host "== $secao/$arquivo`: $($b.Count) linhas; diferentes: $($diferentes.Count)"
-            if ($item.contagens) {
-                foreach ($lado in 'base', 'novo') {
-                    Write-Host "   $lado`: $((@($item.contagens[$lado].GetEnumerator()) | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ', ')"
-                }
+            foreach ($lado in 'base', 'novo') {
+                Write-Host "   $lado`: $((@($item.contagens[$lado].GetEnumerator()) | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ', ')"
+                if ($item.contagens[$lado].comRota -eq 0) { Add-Falha "$lado/$secao/$arquivo`: nenhuma linha com rota." }
             }
             foreach ($i in ($diferentes | Select-Object -First 20)) {
                 $textos = foreach ($linhas in $a, $b) {
@@ -339,13 +353,17 @@ if ($Causa) {
     $python = Get-Command python -ErrorAction SilentlyContinue
     if (-not $python) { Add-Falha 'causa: python nao encontrado no PATH.' }
     else {
+        $errCausa = Join-Path $rodada 'causa.err'
         $explicacao = Start-Process -FilePath $python.Source -NoNewWindow -PassThru -RedirectStandardOutput (Join-Path $rodada 'causa.txt') `
-            -RedirectStandardError (Join-Path $rodada 'causa.err') -ArgumentList @('-I', '-X', 'utf8',
+            -RedirectStandardError $errCausa -ArgumentList @('-I', '-X', 'utf8',
             (Get-Aspas (Join-Path $PSScriptRoot 'causa.py')), (Get-Aspas "$rodada\base"), (Get-Aspas "$rodada\novo"), (Get-Aspas $rodada))
         $handle = $explicacao.Handle
         $explicacao.WaitForExit()
         if ($explicacao.ExitCode -ne 0) { Add-Falha "causa: causa.py saiu com o codigo $($explicacao.ExitCode) (veja causa.err na rodada)." }
-        else { Write-Host "Causa: $rodada\causa.txt e explicacao.tsv" }
+        else {
+            if ((Get-Item -LiteralPath $errCausa).Length -eq 0) { Remove-Item -LiteralPath $errCausa }
+            Write-Host "Causa: $rodada\causa.txt e explicacao.tsv"
+        }
     }
 }
 
