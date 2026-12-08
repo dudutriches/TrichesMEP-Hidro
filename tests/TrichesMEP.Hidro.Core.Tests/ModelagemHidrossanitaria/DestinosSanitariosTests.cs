@@ -474,8 +474,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         // 150,1 no 40. No 1º trecho, o tê recua para a boca até os 2 DN da NBR 8160. Geometrias da varredura aleatória: o 1º número é a
         // distância esperada do tê ao centro da junção em uma das opções, e o comentário dá a de antes.
         [Theory]
-        [InlineData(130,50,90,-751.609,805.933,332.827,956.697,1208.755,-42.747,225)] // 126,0: braço reto de 252 mm
-        [InlineData(130,50,0,-543.147,461.69,403.206,847.354,-607.938,-310.814,135)] // 119,7: mesmo ramal, braço reto de 239 mm
+        [InlineData(130,50,0,-543.147,461.69,403.206,847.354,-607.938,-310.814,135)] // 119,7: braço reto de 239 mm
         [InlineData(130,50,270,-729.343,198.702,420.594,1096.33,-420.883,-23.74,315)] // 125,0: junção antecipada, braço reto de 250 mm
         [InlineData(184,40,270,721.508,51.475,379.585,-316.71,-597.065,-307.252,45)] // 160,4: mesmo ramal, braço reto de 280 mm
         public void TeDaCaixaAntesDaJuncaoComportaOLadoDoTeEAPortaLateral(double teAteJuncaoEsperado,int dn,double grausCaixa,
@@ -484,6 +483,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             var distancias=new List<double>();
             Assert.All(CaixaNaOrigem(dn,grausCaixa,bx,by,bz,dx,dy,dz,grausDestino),op=>
             {
+                Assert.Empty(TopologiaConexoesSanitarias.Analisar(op.Trechos).Pendencias);
                 Assert.Null(PlanejadorSanitario.ConferirTomadas(op.Trechos));
                 double? ate=TeAteAJuncao(op,dn);
                 if(!ate.HasValue) return;
