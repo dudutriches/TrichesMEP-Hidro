@@ -42,7 +42,7 @@ A saída do console mostra a chave dos casos de cliente (ids de elemento do mode
 
 ## Recibo
 
-Cada rodada grava `.local\regressao\<data-hora>\recibo.json`, ao lado das saídas de `base` e de `novo`. O recibo vai no corpo do PR. O recibo só sai quando a medição roda. Erro antes de medir para o script com código 1 e sem recibo; a compilação contra a base deixa só `<rodada>asein`. Ele tem:
+Cada rodada grava `.local\regressao\<data-hora>\recibo.json`, ao lado das saídas de `base` e de `novo`. O recibo vai no corpo do PR. O recibo só sai quando a medição roda. Erro antes de medir para o script com código 1 e sem recibo; a compilação contra a base deixa só `<rodada>\base\bin`. Ele tem:
 
 - a data, o modo (`todos` ou `gerados`) e as seções que rodaram;
 - a origem, o commit e o sha256 do Core de cada lado;
@@ -59,7 +59,8 @@ Uma rede que nunca acusa diferença não prova nada. Antes de confiar numa mudan
 
 - um erro de compilação no Core: o script para antes de medir, com código diferente de zero;
 - uma mudança de valor numa regra do planejador: código diferente de zero, com diferença nas seções que a regra alcança. Uma seção que fica sem diferença pede uma mutação própria;
-- uma exceção nova na entrada do planejador: os processos falham, e o código sai diferente de zero.
+- uma saída com código diferente de zero na entrada do planejador (`Environment.Exit(3)`): os processos falham, e o código sai diferente de zero. Não use exceção não tratada: o Windows abre o relatório de erros, grava fora do worktree e pode prender o processo até o prazo;
+- uma `ArgumentException` na entrada do planejador: as redes a tratam como recusa, o novo fica sem linha com rota e o piso reprova a rodada.
 
 A cópia com o defeito fica na `.local` e entra por `-Novo <pasta>`.
 

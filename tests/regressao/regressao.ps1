@@ -19,7 +19,8 @@ $ErrorActionPreference = 'Stop'
 $wt = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..')).ProviderPath
 $area = Join-Path $wt '.local'
 
-# Nada pode gravar fora do worktree: o build, o NuGet e o csc usam estas pastas so neste processo.
+# O build, o csc e os caches http e de plugins do NuGet usam estas pastas so neste processo. O restore le o cache
+# global de pacotes (%USERPROFILE%\.nuget\packages) e so grava nele quando falta um pacote.
 $env:TEMP = Join-Path $area 'tmp-build'
 $env:TMP = $env:TEMP
 $env:NUGET_HTTP_CACHE_PATH = Join-Path $area 'nuget-http'
