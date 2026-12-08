@@ -351,6 +351,20 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                             rumoDaTomada.X,rumoDaTomada.Y,ateTomadaCaixa,declive);
                     }
                 }
+                // Com o tê como último nó antes da junção e a caixa na porta lateral, até o centro dela tem de caber o mínimo das peças. No 1º
+                // trecho, o tê recua para a boca sem passar dos 2 DN da NBR 8160. Depois do joelho, ele já está no mínimo até o joelho, e a rota sai.
+                // O tê que já está a menos de 2 DN da boca fica onde está: ConferirTomadas recusa a rota e dá a distância na mensagem.
+                if(!quedaNoBraco && !eixoDaBacia.HasValue && trechoDaTomada==bracoCaixa.Count-1 &&
+                    (trechoDaTomada>1 || Comprimento(caixa.SaidaMm,tomadaC)>=2*dc-1e-6))
+                {
+                    double falta=MinimoDoTeAteJuncao(dc)-RotaRamal.Horizontal(bracoCaixa[trechoDaTomada-1],bracoCaixa.Last())+ateTomadaCaixa;
+                    if(falta>1e-6)
+                    {
+                        if(trechoDaTomada>1 || ateTomadaCaixa-falta<2*dc-1e-6) yield break;
+                        ateTomadaCaixa-=falta;
+                        tomadaC=Avancar(caixa.SaidaMm,c.X,c.Y,ateTomadaCaixa,declive);
+                    }
+                }
                 double excesso=caixa.SaidaMm.Z-l*declive/100-cotaJuncao;
                 int trechoDeQueda=0;
                 // A queda deixa pelo menos 2 DN de cada lado. No último trecho, o que vem depois dela tem de dar o mínimo até a junção.

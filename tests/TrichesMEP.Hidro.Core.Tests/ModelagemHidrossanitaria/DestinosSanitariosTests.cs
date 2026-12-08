@@ -468,6 +468,82 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         public void QuedaVerticalSemDoisDnAntesDelaERecusada() =>
             Assert.Throws<ArgumentException>(()=>CaixaNaOrigem(50,315,513.195,885.773,367.872,265.256,-374.216,-386.527,90));
 
+        // Com o tê de ventilação da caixa como último nó antes da junção com o DN 100, entre os dois têm de caber o lado do tê, a porta
+        // lateral e 1 cm de tubo. Peças UnMEP montadas no Revit em 08/12/2026: o Te_Juncao da tomada (ventilação DN 40) tem 23 mm do centro
+        // a cada porta do ramal no DN 40, 21,2 no 50 e 33,4 no 75; a porta lateral tem 98,9 mm no DN 50, 109,4 no 75 e, com a bucha 50×40,
+        // 150,1 no 40. No 1º trecho, o tê recua para a boca até os 2 DN da NBR 8160. Geometrias da varredura aleatória: o 1º número é a
+        // distância esperada do tê ao centro da junção em uma das opções, e o comentário dá a de antes.
+        [Theory]
+        [InlineData(130,50,90,-751.609,805.933,332.827,956.697,1208.755,-42.747,225)] // 126,0: braço reto de 252 mm
+        [InlineData(130,50,0,-543.147,461.69,403.206,847.354,-607.938,-310.814,135)] // 119,7: mesmo ramal, braço reto de 239 mm
+        [InlineData(130,50,270,-729.343,198.702,420.594,1096.33,-420.883,-23.74,315)] // 125,0: junção antecipada, braço reto de 250 mm
+        [InlineData(184,40,270,721.508,51.475,379.585,-316.71,-597.065,-307.252,45)] // 160,4: mesmo ramal, braço reto de 280 mm
+        public void TeDaCaixaAntesDaJuncaoComportaOLadoDoTeEAPortaLateral(double teAteJuncaoEsperado,int dn,double grausCaixa,
+            double bx,double by,double bz,double dx,double dy,double dz,double grausDestino)
+        {
+            var distancias=new List<double>();
+            Assert.All(CaixaNaOrigem(dn,grausCaixa,bx,by,bz,dx,dy,dz,grausDestino),op=>
+            {
+                Assert.Null(PlanejadorSanitario.ConferirTomadas(op.Trechos));
+                double? ate=TeAteAJuncao(op,dn);
+                if(!ate.HasValue) return;
+                AssertTuboAteAJuncao(op,dn,ate.Value);
+                distancias.Add(ate.Value);
+            });
+            Assert.True(distancias.Any(x=>Math.Abs(x-teAteJuncaoEsperado)<.2),
+                $"Esperado {teAteJuncaoEsperado}; do tê à junção: {string.Join(" / ",distancias.Select(x=>x.ToString("0.##")))}");
+        }
+
+        // No DN 40, o tê depois do joelho ficava a 2,75 DN (110 a 130 mm) do centro da junção, e não cabem o lado do tê, a bucha e a porta
+        // lateral. Essas junções com a caixa na lateral saem; fica a caixa em linha, em que a redução é o último nó.
+        [Fact]
+        public void TeDepoisDoJoelhoNoDn40SemOMinimoAteAJuncaoEDescartado()
+        {
+            var opcoes=CaixaNaOrigem(40,225,-276.996,342.329,446.021,-1080.057,901.936,-22.703,270);
+            Assert.NotEmpty(opcoes);
+            Assert.All(opcoes,op=>
+            {
+                double? ate=TeAteAJuncao(op,40);
+                if(ate.HasValue) AssertTuboAteAJuncao(op,40,ate.Value);
+            });
+        }
+
+        // No DN 75, a junção antecipada com braço reto de 4 DN (300 mm) punha o tê a 2 DN da boca e a 150 mm da junção: 7,2 mm de tubo entre
+        // o tê (33,4 mm) e a porta lateral (109,4). O tê não recua sem sair dos 2 DN, e essa era a única rota.
+        [Fact]
+        public void TeA150MmDaJuncaoNoDn75SemComoRecuarERecusado() =>
+            Assert.Throws<ArgumentException>(()=>CaixaNaOrigem(75,0,-513.965,-144.068,376.865,1130.984,1192.621,-21.522,270));
+
+        // O tê a menos de 2 DN da boca chega a ConferirTomadas, que recusa a rota pela distância da tomada. O mínimo até a junção não a
+        // corta antes, e a mensagem final continua a dar essa distância. Sem rota nas duas geometrias, de uma varredura aleatória.
+        [Theory]
+        [InlineData(50,315,465.487,-573.02,404.631,-1084.009,1580.071,-24.918,180)]
+        [InlineData(50,180,565.044,649.838,384.194,1150.449,599.866,-24.424,45)]
+        public void TeAMenosDeDoisDnDaBocaContinuaNaMensagemDeRecusa(int dn,double grausCaixa,double bx,double by,double bz,
+            double dx,double dy,double dz,double grausDestino)
+        {
+            var erro=Assert.Throws<ArgumentException>(()=>CaixaNaOrigem(dn,grausCaixa,bx,by,bz,dx,dy,dz,grausDestino));
+            Assert.Contains("Peça 1: a tomada de ventilação fica a 50,01 mm da saída",erro.Message);
+        }
+
+        // Ao longo do ramal da caixa (peça 1), do tê de ventilação ao centro da junção, quando o tê é o último nó antes dela: sem curva
+        // depois dele e com a caixa na porta lateral (o último trecho no DN da caixa, sem redução). Null nos outros casos.
+        private static double? TeAteAJuncao(AlternativaSanitaria op,int dn)
+        {
+            double AoLongo(Ponto p) => PlanejadorSanitario.AoLongoDoRamal(op.Trechos,1,p,out _) ?? double.NaN;
+            double te=AoLongo(op.Trechos.First(t=>t.Tipo==TipoTrechoSanitario.Ventilacao && t.PecaId==1).InicioMm);
+            var ultimo=op.Trechos.Last(t=>t.Tipo==TipoTrechoSanitario.Esgoto && t.PecaId==1);
+            if(Math.Abs(ultimo.DnMm-dn)>.5 || TopologiaConexoesSanitarias.Analisar(op.Trechos).Nos.Any(n=>
+                n.Tipo==TipoConexaoSanitaria.Joelho && AoLongo(n.PontoMm)>te+1e-6)) return null;
+            return AoLongo(ultimo.FimMm)-te;
+        }
+
+        private static void AssertTuboAteAJuncao(AlternativaSanitaria op,int dn,double ateJuncao)
+        {
+            double tubo=ateJuncao-(dn==40 ? 23+150.1 : dn==50 ? 21.16+98.85 : 33.415+109.35);
+            Assert.True(tubo>9.9,$"{op.Nome}: {tubo:0.##} mm de tubo em {ateJuncao:0.##} mm do tê ao centro da junção");
+        }
+
         // Com a bacia do Urbitá 14207648.14122226.14076887.2 50 mm deslocada em -X e em -Y, a junção que chega ao coletor tem o
         // 1º trecho de 100 mm e o 2º de 237,5 mm, que não dá 2,25 DN do joelho ao tê e 2,75 DN dele à junção: o tê ficaria a 125 mm
         // do centro da junção, e o lado curto do tê (27 mm) e a porta lateral (99 mm) já somam 126. As outras, com o tê depois do
