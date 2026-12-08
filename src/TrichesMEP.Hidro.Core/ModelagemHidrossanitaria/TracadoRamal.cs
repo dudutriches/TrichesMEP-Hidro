@@ -53,7 +53,10 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 
         /// <summary>Maior quebra, em graus, que a luva aceita entre dois tubos. Medido no Revit 2023: une a 0,802°
         /// (ponta plana e ramal a 1,4 %) e recusa a 0,917° (1,6 %). O limite fica logo acima do valor que uniu.
-        /// A captura, a origem e a mensagem leem este valor; a montagem confere os conectores reais com limite próprio (ver MontadorRamal.Ligados).</summary>
+        /// A captura, a origem e a mensagem leem este valor; a montagem confere os conectores reais com limite próprio (ver MontadorRamal.Ligados).
+        /// No One Click é a única quebra em linha entre tubos: a chegada ao conector (passante da última junção e boca com
+        /// caimento de tubo), a redução da caixa, o tê da tomada na interferência e a topologia (emenda reta, redução e
+        /// passante da junção) usam este valor.</summary>
         public const double LimiteDeAlinhamentoGraus = 0.81;
 
         public static readonly double CossenoDeAlinhamento = Math.Cos(LimiteDeAlinhamentoGraus * Math.PI / 180);

@@ -579,6 +579,8 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
 
         // Caixa de costas para o coletor: o caminho de curvas de 45° até a junção começava com 2 ou 3 DN e punha a tomada a
         // 50 ou 75 mm da boca. Com o 1º trecho de 4 DN ela vai a 100 mm e o esgoto cresce uns 30 mm, em vez de 2,9 m.
+        // Essa rota, de 3,69 m, quebrava 1,19° no nó da junção, acima do que a luva monta, e a topologia deixava o nó sem arranjo.
+        // Com a tolerância única, a rota que monta mede 5,22 m.
         [Fact]
         public void CaixaComCurvasDe45AteAJuncaoGanhaPrimeiroTrechoDe4Dn()
         {
@@ -586,10 +588,11 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             var caixa=new PecaSanitaria(1,TipoPecaSanitaria.CaixaSifonada,P(300,-700,0),50){DirecaoSaida=P(-.707106781,.707106781)};
             var alvo=new DestinoSanitario(3,0,TipoTrechoSanitario.Esgoto,P(2600,0,-80),P(-.99995,0,.0099995),100);
             var op=Assert.Single(PlanejadorSanitario.Gerar(new[]{bacia,caixa},new[]{alvo}),o=>o.Nome=="Ramal comum pelo lado B");
+            Assert.Empty(TopologiaConexoesSanitarias.Analisar(op.Trechos).Pendencias);
             var tomada=op.Trechos.First(t=>t.Tipo==TipoTrechoSanitario.Ventilacao && t.PecaId==caixa.Id).InicioMm;
             Assert.InRange(PlanejadorSanitario.AoLongoDoRamal(op.Trechos,caixa.Id,tomada,out _).Value,100,100.1);
             Assert.InRange(op.Trechos.Where(t=>t.Tipo==TipoTrechoSanitario.Esgoto).Sum(t=>Math.Sqrt(Math.Pow(t.FimMm.X-t.InicioMm.X,2)+
-                Math.Pow(t.FimMm.Y-t.InicioMm.Y,2)+Math.Pow(t.FimMm.Z-t.InicioMm.Z,2))),3600,3800);
+                Math.Pow(t.FimMm.Y-t.InicioMm.Y,2)+Math.Pow(t.FimMm.Z-t.InicioMm.Z,2))),5150,5300);
         }
 
         [Fact]
@@ -598,6 +601,145 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             var msg=Assert.Throws<ArgumentException>(()=>PlanejadorSanitario.Gerar(Banheiro(),new[]{Coletor(-3870)})).Message;
             Assert.Contains("14130791, boca 0",msg);
             Assert.Contains("linha reta a 1%",msg);
+        }
+
+        // Urbitá 50-C1, lado A (Revit, 08/12/2026): o coletor DN 100 chegava ao nó a 1% e saía a 2,825% até a boca a 1%.
+        // A quebra de 1,045° passava na chegada (até 1,25°), mas a topologia só via o nó em linha até 1° e a luva DN 100
+        // da boca não montou. Com uma só tolerância, nenhuma opção sai com pendência de montagem por essa quebra.
+        [Fact]
+        public void ChegadaAoConectorSoQuebraADeclividadeAteOQueALuvaMonta()
+        {
+            var d=new DestinoSanitario(14352478,0,TipoTrechoSanitario.Esgoto,P(-48138.236,82205.857,-4027.469),P(.99995,0,.0099995),100);
+            var opcoes=PlanejadorSanitario.Gerar(Banheiro(),new[]{d});
+            Assert.NotEmpty(opcoes);
+            Assert.All(opcoes,op=>
+            {
+                Assert.Empty(TopologiaConexoesSanitarias.Analisar(op.Trechos).Pendencias);
+                Assert.InRange(QuebraNaBoca(op,d),0,TracadoRamal.LimiteDeAlinhamentoGraus);
+            });
+        }
+
+        // Quebra, em graus, entre o último trecho e o eixo do destino.
+        private static double QuebraNaBoca(AlternativaSanitaria op, DestinoSanitario d)
+        {
+            var ultimo=Assert.Single(op.Trechos,t=>t.Tipo==d.Rede && t.FimMm.Equals(d.PontoMm));
+            double dx=ultimo.FimMm.X-ultimo.InicioMm.X, dy=ultimo.FimMm.Y-ultimo.InicioMm.Y, dz=ultimo.FimMm.Z-ultimo.InicioMm.Z;
+            var n=d.DirecaoExterna;
+            double cosseno=-(dx*n.X+dy*n.Y+dz*n.Z)/Math.Sqrt((dx*dx+dy*dy+dz*dz)*(n.X*n.X+n.Y*n.Y+n.Z*n.Z));
+            return Math.Acos(Math.Min(1,cosseno))*180/Math.PI;
+        }
+
+        // Varredura 801, dn75-f40: o tronco da bacia chegava à junção 0,139° fora do eixo em planta, e a saída descia 0,808°
+        // mais que ele. A chegada só media a declividade; o passante quebrava 0,82° e a topologia deixava o nó sem arranjo.
+        [Fact]
+        public void PassanteDaUltimaJuncaoSomaODesvioEmPlantaDoTronco()
+        {
+            var caixa=new PecaSanitaria(1,TipoPecaSanitaria.CaixaSifonada,P(0,0),75){DirecaoSaida=P(-1,0)};
+            var bacia=new PecaSanitaria(2,TipoPecaSanitaria.Bacia,P(-565.9,199.843,441.125),100){DirecaoSaida=P(0,0,-1)};
+            var alvo=new DestinoSanitario(3,0,TipoTrechoSanitario.Esgoto,P(-591.287,-792.396,-54.595),P(0,.99995,.0099995),100);
+            var opcoes=PlanejadorSanitario.Gerar(new[]{caixa,bacia},new[]{alvo});
+            Assert.NotEmpty(opcoes);
+            Assert.All(opcoes,op=>Assert.Empty(TopologiaConexoesSanitarias.Analisar(op.Trechos).Pendencias));
+        }
+
+        // Bacia sobre o coletor com a boca do destino a 2,8%: o tronco já desce na declividade da boca e segue em linha até ela.
+        // Medir a chegada contra o mínimo de 1% recusava a rota com o destino 60 mm abaixo da caixa. Boca com caimento de tubo
+        // fica no limite da luva.
+        [Fact]
+        public void BocaInclinadaRecebeOTroncoNaMesmaDeclividade()
+        {
+            double h=Math.Sqrt(.5), s=.028, m=Math.Sqrt(1+s*s);
+            var caixa=new PecaSanitaria(1,TipoPecaSanitaria.CaixaSifonada,P(0,0),50){DirecaoSaida=P(h,-h)};
+            var bacia=new PecaSanitaria(2,TipoPecaSanitaria.Bacia,P(239.678,-90.468,328.302),100){DirecaoSaida=P(0,0,-1)};
+            foreach(double z in new[]{-40d,-50,-60})
+            {
+                var alvo=new DestinoSanitario(3,1,TipoTrechoSanitario.Esgoto,P(1240.177,-90.611,z),P(-1/m,0,s/m),100);
+                var opcoes=PlanejadorSanitario.Gerar(new[]{bacia,caixa},new[]{alvo});
+                Assert.NotEmpty(opcoes);
+                Assert.All(opcoes,op=>
+                {
+                    Assert.Empty(TopologiaConexoesSanitarias.Analisar(op.Trechos).Pendencias);
+                    Assert.InRange(QuebraNaBoca(op,alvo),0,TracadoRamal.LimiteDeAlinhamentoGraus);
+                });
+            }
+        }
+
+        // Tanque e máquina num coletor DN 50 até um tubo DN 100 a 1%: o caimento de tubo da boca segue o mínimo do DN do destino.
+        // Com o mínimo do coletor (2%), a boca a 1% passava por família, e a chegada a 2,5% quebrava 0,86° nela, acima do que a luva monta.
+        [Fact]
+        public void BocaDeTuboSegueOMinimoDoDnDoDestino()
+        {
+            var tanque=new PecaSanitaria(2,TipoPecaSanitaria.Tanque,P(0,8000,600),50){DirecaoSaida=P(0,-1)};
+            var lavadora=new PecaSanitaria(3,TipoPecaSanitaria.MaquinaLavarRoupa,P(700,8000,700),50){DirecaoSaida=P(0,-1)};
+            var pecas=new[]{tanque,lavadora};
+            var t=PlanejadorSanitario.Gerar(pecas)[0].Trechos.Last(s=>s.Tipo==TipoTrechoSanitario.Servico && !s.PecaId.HasValue);
+            double hx=t.FimMm.X-t.InicioMm.X, hy=t.FimMm.Y-t.InicioMm.Y, h=Math.Sqrt(hx*hx+hy*hy);
+            var alvo=new DestinoSanitario(10,0,TipoTrechoSanitario.Servico,P(t.FimMm.X+1000*hx/h,t.FimMm.Y+1000*hy/h,t.FimMm.Z-28),
+                P(-.99995*hx/h,-.99995*hy/h,.0099995),100);
+            var opcoes=PlanejadorSanitario.Gerar(pecas,new[]{alvo});
+            Assert.NotEmpty(opcoes);
+            Assert.All(opcoes,op=>Assert.InRange(QuebraNaBoca(op,alvo),0,TracadoRamal.LimiteDeAlinhamentoGraus));
+        }
+
+        // Caixa e tanque, cada um com o seu destino. Sozinho na rede de serviço, o braço do tanque vira num joelho antes da
+        // chegada: não há passante. O joelho fica com o encaixe da base (1,25° contra o mínimo), não com o limite da luva.
+        private static (PecaSanitaria[] Pecas,DestinoSanitario Esgoto) TanqueSozinhoNaRedeDeServico() => (new[]{
+            new PecaSanitaria(1,TipoPecaSanitaria.CaixaSifonada,P(0,0),50){DirecaoSaida=P(1,0)},
+            new PecaSanitaria(2,TipoPecaSanitaria.Tanque,P(6000,3000,600),50){DirecaoSaida=P(0,-1)}},
+            new DestinoSanitario(3,0,TipoTrechoSanitario.Esgoto,P(2000,0,-120),P(-.99995,0,.0099995),100));
+
+        // Tubo DN 100 a 4%, 2 m à frente e 70 mm abaixo do tanque: a chegada desce a 3,47%, 0,84° além do mínimo de 2%.
+        [Fact]
+        public void ChegadaQueParteDeJoelhoNaoSegueOLimiteDaLuva()
+        {
+            var (pecas,esgoto)=TanqueSozinhoNaRedeDeServico();
+            double s=.04, m=Math.Sqrt(1+s*s);
+            var servico=new DestinoSanitario(4,0,TipoTrechoSanitario.Servico,P(6000,1000,530),P(0,1/m,s/m),100);
+            var opcoes=PlanejadorSanitario.Gerar(pecas,new[]{esgoto,servico});
+            Assert.NotEmpty(opcoes);
+            Assert.All(opcoes,op=>
+            {
+                Assert.Empty(TopologiaConexoesSanitarias.Analisar(op.Trechos).Pendencias);
+                Assert.InRange(QuebraNaBoca(op,servico),0,TracadoRamal.LimiteDeAlinhamentoGraus);
+            });
+        }
+
+        // Boca diagonal: a chegada encontra o trecho de 45° num joelho, e não numa luva. A 3,81%, ela fica 1,04° além do mínimo.
+        [Fact]
+        public void BocaDiagonalRecebeAChegadaNumJoelhoComOEncaixeDaBase()
+        {
+            var (pecas,esgoto)=TanqueSozinhoNaRedeDeServico();
+            double r=Math.Sqrt(.5);
+            var servico=new DestinoSanitario(4,0,TipoTrechoSanitario.Servico,P(6400,2000,600-1000*.05-450*r),P(0,r,r),100);
+            var opcoes=PlanejadorSanitario.Gerar(pecas,new[]{esgoto,servico});
+            Assert.NotEmpty(opcoes);
+            Assert.All(opcoes,op=>Assert.Empty(TopologiaConexoesSanitarias.Analisar(op.Trechos).Pendencias));
+        }
+
+        // Bacia sobre o coletor: a redução excêntrica da caixa só quebra até o limite com que a topologia vê o nó em linha.
+        // Com o destino 18 mm abaixo da caixa, a redução quebrava 0,83°, acima do limite único: a topologia a leria como joelho.
+        [Fact]
+        public void BaciaSobreColetorSoDeixaNosEmLinhaQueATopologiaReconhece()
+        {
+            double h=Math.Sqrt(.5);
+            var caixa=new PecaSanitaria(1,TipoPecaSanitaria.CaixaSifonada,P(0,0),50){DirecaoSaida=P(h,-h)};
+            var bacia=new PecaSanitaria(2,TipoPecaSanitaria.Bacia,P(239.678,-90.468,328.302),100){DirecaoSaida=P(0,0,-1)};
+            int comRota=0;
+            for(double z=-18;z>=-64;z-=2)
+            {
+                var alvo=new DestinoSanitario(3,1,TipoTrechoSanitario.Esgoto,P(1240.177,-90.611,z),P(-.99995,-.00008077,.0099995),100);
+                AlternativaSanitaria[] opcoes;
+                try { opcoes=PlanejadorSanitario.Gerar(new[]{bacia,caixa},new[]{alvo}).ToArray(); }
+                catch(ArgumentException) { continue; }
+                comRota++;
+                foreach(var op in opcoes)
+                {
+                    var topo=TopologiaConexoesSanitarias.Analisar(op.Trechos);
+                    Assert.Empty(topo.Pendencias);
+                    Assert.DoesNotContain(topo.Nos,n=>n.Tipo==TipoConexaoSanitaria.Joelho && n.AnguloGraus<3);
+                }
+            }
+            Assert.True(comRota>=10,$"só {comRota} cotas com rota");
         }
 
         [Fact]

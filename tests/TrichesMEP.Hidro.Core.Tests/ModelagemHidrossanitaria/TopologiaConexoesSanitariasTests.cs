@@ -50,6 +50,41 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             Assert.Equal(dn, no.Portas[1].DnMm);
         }
 
+        // O nó em linha usa a mesma tolerância da chegada ao conector: a quebra que a luva monta no Revit.
+        [Theory]
+        [InlineData(-0.01, true)]
+        [InlineData(0.01, false)]
+        public void QuebraDeDeclividadeNaEmendaRetaSegueOLimiteDaLuva(double margem, bool reta)
+        {
+            double r = (TracadoRamal.LimiteDeAlinhamentoGraus + margem) * Math.PI / 180;
+            var rede = TopologiaConexoesSanitarias.Analisar(new[]
+            {
+                T(P(0,0),P(1000*Math.Cos(r),0,-1000*Math.Sin(r)),100), T(P(-1000,0),P(0,0),100)
+            });
+            Assert.Empty(rede.Pendencias);
+            Assert.Equal(reta ? 1 : 0, rede.EmendasRetas.Count);
+            Assert.Equal(reta ? 0 : 1, rede.Nos.Count);
+        }
+
+        [Theory]
+        [InlineData(-0.01, true)]
+        [InlineData(0.01, false)]
+        public void QuebraDeDeclividadeNoPassanteDaJuncaoSegueOLimiteDaLuva(double margem, bool juncao)
+        {
+            double r = (TracadoRamal.LimiteDeAlinhamentoGraus + margem) * Math.PI / 180;
+            var rede = TopologiaConexoesSanitarias.Analisar(new[]
+            {
+                T(P(-100,-100),P(0,0),50,8), T(P(-200,0),P(0,0),100,null),
+                T(P(0,0),P(200*Math.Cos(r),0,-200*Math.Sin(r)),100,null)
+            });
+            if (juncao)
+            {
+                Assert.Empty(rede.Pendencias);
+                Assert.Equal(TipoConexaoSanitaria.Juncao, Assert.Single(rede.Nos).Tipo);
+            }
+            else Assert.Contains("sem arranjo inequívoco", Assert.Single(rede.Pendencias));
+        }
+
         [Theory]
         [InlineData(-100, 45, TipoConexaoSanitaria.Juncao)]
         [InlineData(0, 90, TipoConexaoSanitaria.Te)]

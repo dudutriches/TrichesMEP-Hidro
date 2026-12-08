@@ -171,19 +171,19 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             public string Motivo => _altura ?? _geometria;
             public void Geometria(DestinoSanitario d, string motivo) =>
                 _geometria = $"Destino {d.ElementoId}, boca {d.ConectorId} ({d.Rede}): {motivo}";
-            private readonly Dictionary<(Ponto Inicio,Ponto Fim,double Reserva,bool Contornar,bool Diagonal),
+            private readonly Dictionary<(Ponto Inicio,Ponto Fim,Ponto? Tronco,double Reserva,bool Contornar,bool Diagonal),
                 (List<TrechoSanitario> Caminho,bool TentarVertical)> _chegadas = new Dictionary<
-                    (Ponto,Ponto,double,bool,bool),(List<TrechoSanitario>,bool)>();
+                    (Ponto,Ponto,Ponto?,double,bool,bool),(List<TrechoSanitario>,bool)>();
 
             // A busca de junção antecipada troca a bacia e as tomadas em torno de um mesmo tronco.
             // A memória pertence a esta tentativa, com um destino, uma carga e um DN constantes.
-            public List<TrechoSanitario> Chegada(TrechoSanitario trecho,DestinoSanitario d,bool diagonal,
+            public List<TrechoSanitario> Chegada(TrechoSanitario trecho,Ponto? tronco,DestinoSanitario d,bool diagonal,
                 bool contornar,double reserva,out bool tentarVertical)
             {
-                var chave=(trecho.InicioMm,trecho.FimMm,reserva,contornar,diagonal);
+                var chave=(trecho.InicioMm,trecho.FimMm,tronco,reserva,contornar,diagonal);
                 if(!_chegadas.TryGetValue(chave,out var guardada))
                 {
-                    var caminho=ChegadaAoConector(trecho,d,this,diagonal,contornar,out tentarVertical,true,reserva);
+                    var caminho=ChegadaAoConector(trecho,tronco,d,this,diagonal,contornar,out tentarVertical,true,reserva);
                     _chegadas.Add(chave,(caminho,tentarVertical));
                     return caminho;
                 }
@@ -241,6 +241,13 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 recusas.Geometria(d,$"o coletor DN {terminal.DnMm:0} não pode descarregar em DN {d.DnMm:0}.");
                 return false;
             }
+            // O tronco que segue pela última junção: o passante quebra entre ele e a saída, com o desvio em planta.
+            // Um ramo de 45° não é tronco.
+            var saida=TopologiaConexoesSanitarias.Sub(terminal.FimMm,terminal.InicioMm);
+            var tronco=trechos.Where(t=>t.Tipo==d.Rede && Comprimento(t.FimMm,terminal.InicioMm)<=Medida.Epsilon)
+                .Select(t=>TopologiaConexoesSanitarias.Sub(t.FimMm,t.InicioMm))
+                .Where(v=>Cosseno(v,saida)>=Math.Cos(Math.PI/18))
+                .OrderByDescending(v=>Cosseno(v,saida)).Cast<Ponto?>().FirstOrDefault();
             trechos.RemoveAt(i);
             if (InterferenciaSanitaria.TemChoque(trechos)) return false;
             foreach (bool contornar in new[]{false,true})
@@ -251,8 +258,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             }
             return false;
             List<TrechoSanitario> Chegada(bool diagonal,bool contornar,out bool tentarVertical) => compacto ?
-                recusas.Chegada(terminal,d,diagonal,contornar,reservaInicial,out tentarVertical) :
-                ChegadaAoConector(terminal,d,recusas,diagonal,contornar,out tentarVertical,false,0,reservaFinal);
+                recusas.Chegada(terminal,tronco,d,diagonal,contornar,reservaInicial,out tentarVertical) :
+                ChegadaAoConector(terminal,tronco,d,recusas,diagonal,contornar,out tentarVertical,false,0,reservaFinal);
 
             bool Encaixa(List<TrechoSanitario> novos)
             {
@@ -266,7 +273,10 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             }
         }
 
-        private static List<TrechoSanitario> ChegadaAoConector(TrechoSanitario terminal, DestinoSanitario d,
+        private static double Cosseno(Ponto a, Ponto b) =>
+            TopologiaConexoesSanitarias.Dot(a,b)/Math.Sqrt(TopologiaConexoesSanitarias.Dot(a,a)*TopologiaConexoesSanitarias.Dot(b,b));
+
+        private static List<TrechoSanitario> ChegadaAoConector(TrechoSanitario terminal, Ponto? tronco, DestinoSanitario d,
             RecusasDeChegada recusas, bool preferirDiagonal,bool contornar, out bool tentarVertical,bool compacto,double reservaInicial,double reservaFinal=0)
         {
             tentarVertical=false;
@@ -323,12 +333,23 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             {
                 double uniforme=queda/comprimento;
                 double nominalFinal = diagonal ? minimo : n.Z/Math.Sqrt(n.X*n.X+n.Y*n.Y);
+                // O passante da última junção fica em linha até a quebra que a luva monta, o limite da topologia, medida entre o
+                // tronco que chega e a saída, com o desvio em planta. Sem tronco não há passante: a saída parte de um joelho, de
+                // um ramo ou de uma peça, com o encaixe de 1,25° contra a declividade mínima.
+                var chega = tronco ?? new Ponto(u.X,u.Y,-minimo);
+                double cossenoMinimo = tronco.HasValue ? TracadoRamal.CossenoDeAlinhamento : Math.Cos(Math.PI/144);
+                bool SaiDoNo(double i) => Cosseno(chega,new Ponto(u.X,u.Y,-i)) >= cossenoMinimo;
+                // Na boca, a família liga direto com ajuste de declividade: aceita o ramal a 2% numa boca plana (1,15°).
+                // A boca diagonal recebe a chegada num joelho de 45°, com o mesmo encaixe.
+                // shortcut: o destino não diz se é tubo; a boca com caimento de tubo (desde o mínimo) fica no limite da luva,
+                // e um tubo de destino mais plano ainda passa até 1,25°. Separar quando o destino disser.
+                double naBoca = !diagonal && nominalFinal >= DeclividadeRamal.MinimoUsual(d.DnMm)/100-1e-6 ?
+                    TracadoRamal.LimiteDeAlinhamentoGraus*Math.PI/180 : Math.PI/144;
                 // Pequenas diferenças se acomodam no encaixe. Saltos maiores exigem uma queda
                 // vertical com dois joelhos e devem respeitar espaço e cotas reais do conector.
-                if (Math.Abs(Math.Atan(uniforme)-Math.Atan(minimo)) <= Math.PI/144 &&
-                    Math.Abs(Math.Atan(uniforme)-Math.Atan(nominalFinal)) <= Math.PI/144)
+                if (SaiDoNo(uniforme) && Math.Abs(Math.Atan(uniforme)-Math.Atan(nominalFinal)) <= naBoca)
                 { declive=uniforme; sobra=0; }
-                else if (Math.Abs(Math.Atan(minimo)-Math.Atan(nominalFinal)) > Math.PI/144)
+                else if (!SaiDoNo(minimo) || Math.Abs(Math.Atan(minimo)-Math.Atan(nominalFinal)) > naBoca)
                 { recusas.Geometria(d,"a diferença de cota e a inclinação da boca não acomodam os encaixes."); return null; }
                 if (sobra > 1e-6)
                 {
