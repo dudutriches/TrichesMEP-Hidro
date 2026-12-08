@@ -283,7 +283,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 foreach(double fim in estacoes.Distinct())
                 {
                     double inicial=a0+da*fim, final=b0+dbeta*fim;
-                    if(fim<=Medida.Epsilon || inicial<4*dc || final<2*dc) continue;
+                    if(fim<=Medida.Epsilon || inicial<4*dc || final<MinimoAteJuncao(dc)-1e-6) continue;
                     var curva=Avancar(caixa.SaidaMm,c.X,c.Y,inicial,0);
                     foreach(var rede in Montar(new[]{caixa.SaidaMm,curva,Centro(fim)},fim)) yield return rede;
                 }
@@ -298,8 +298,10 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             foreach(double reserva in new[]{2d*dc,3d*dc})
             {
                 // Com o 1º trecho de pelo menos 4 DN, a tomada da caixa (mín(3 DN; metade dele)) fica a pelo menos 2 DN da boca (NBR 8160).
-                var braco=LigacaoCaixaSanitaria.CaminhoDe45(caixa.SaidaMm,Centro(fim),c,eixoDaPorta,dc,reserva,minimoInicial:4*dc);
-                if(braco!=null && braco.Count>=4)
+                // Na reserva de 3 DN, o último trecho recebe o que faltar para o mínimo até a junção: só falta no DN 40 (120 mm para 172).
+                var braco=LigacaoCaixaSanitaria.CaminhoDe45(caixa.SaidaMm,Centro(fim),c,eixoDaPorta,dc,reserva,minimoInicial:4*dc,
+                    minimoFinal:reserva>2*dc ? MinimoAteJuncao(dc) : 0);
+                if(braco!=null && braco.Count>=4 && RotaRamal.Horizontal(braco[braco.Count-2],braco.Last())>=MinimoAteJuncao(dc)-1e-6)
                     foreach(var rede in Montar(braco,fim)) yield return rede;
             }
 
@@ -335,7 +337,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     if(Comprimento(caixa.SaidaMm,tomadaC)>=2*dc-1e-6) yield break;
                     if(bracoCaixa.Count>2 && primeiroCaixa>=3.1*dc-1e-6)
                     {
-                        // O 2º trecho já tem 2,5 DN: JuncoesAntecipadas não gera braço mais curto.
+                        // O 2º trecho já comporta o joelho e a porta lateral: JuncoesAntecipadas não gera braço mais curto.
                         ateTomadaCaixa=2*dc;
                         tomadaC=Avancar(caixa.SaidaMm,c.X,c.Y,ateTomadaCaixa,declive);
                     }
@@ -349,12 +351,28 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                             rumoDaTomada.X,rumoDaTomada.Y,ateTomadaCaixa,declive);
                     }
                 }
+                // Com o tê como último nó antes da junção e a caixa na porta lateral, até o centro dela tem de caber o mínimo das peças. No 1º
+                // trecho, o tê recua para a boca sem passar dos 2 DN da NBR 8160. Depois do joelho, ele já está no mínimo até o joelho, e a rota sai.
+                // O tê que já está a menos de 2 DN da boca fica onde está: ConferirTomadas recusa a rota e dá a distância na mensagem.
+                if(!quedaNoBraco && !eixoDaBacia.HasValue && trechoDaTomada==bracoCaixa.Count-1 &&
+                    (trechoDaTomada>1 || Comprimento(caixa.SaidaMm,tomadaC)>=2*dc-1e-6))
+                {
+                    double falta=MinimoDoTeAteJuncao(dc)-RotaRamal.Horizontal(bracoCaixa[trechoDaTomada-1],bracoCaixa.Last())+ateTomadaCaixa;
+                    if(falta>1e-6)
+                    {
+                        if(trechoDaTomada>1 || ateTomadaCaixa-falta<2*dc-1e-6) yield break;
+                        ateTomadaCaixa-=falta;
+                        tomadaC=Avancar(caixa.SaidaMm,c.X,c.Y,ateTomadaCaixa,declive);
+                    }
+                }
                 double excesso=caixa.SaidaMm.Z-l*declive/100-cotaJuncao;
                 int trechoDeQueda=0;
+                // A queda deixa pelo menos 2 DN de cada lado. No último trecho, o que vem depois dela tem de dar o mínimo até a junção.
+                double DepoisDaQueda(int i,bool vertical) => i<bracoCaixa.Count-1 ? 2*dc : MinimoAteJuncao(dc,vertical);
                 // A queda fica no ramal já ventilado, depois do tê.
                 if(quedaNoBraco && excesso>=2*dc)
                     trechoDeQueda=Enumerable.Range(trechoDaTomada,bracoCaixa.Count-trechoDaTomada).FirstOrDefault(i=>
-                        RotaRamal.Horizontal(bracoCaixa[i-1],bracoCaixa[i]) >= 4*dc+(i==trechoDaTomada ? ateTomadaCaixa : 0));
+                        RotaRamal.Horizontal(bracoCaixa[i-1],bracoCaixa[i]) >= 2*dc+DepoisDaQueda(i,true)+(i==trechoDaTomada ? ateTomadaCaixa : 0));
                 if(quedaNoBraco && trechoDeQueda==0) yield break;
                 var centro=bracoCaixa.Last();
                 var j=new Ponto(centro.X,centro.Y,trechoDeQueda>0 ? cotaJuncao : caixa.SaidaMm.Z-l*declive/100);
@@ -435,8 +453,10 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                                 double ateFim=RotaRamal.Horizontal(anterior,baseReta);
                                 double uxReta=(baseReta.X-anterior.X)/ateFim, uyReta=(baseReta.Y-anterior.Y)/ateFim;
                                 double diagonal=excesso/(1-declive/100);
-                                if(ateFim < diagonal+4*dc) diagonal=0;
-                                var alto=Avancar(anterior,uxReta,uyReta,(ateFim-diagonal)/2,declive);
+                                if(ateFim < diagonal+2*dc+DepoisDaQueda(i,false)) diagonal=0;
+                                // A queda fica no meio do trecho, ou antes do meio quando falta tubo depois dela.
+                                double antes=Math.Min((ateFim-diagonal)/2,ateFim-diagonal-DepoisDaQueda(i,diagonal==0));
+                                var alto=Avancar(anterior,uxReta,uyReta,antes,declive);
                                 var baixo=diagonal>0 ? Avancar(alto,uxReta,uyReta,diagonal,100) :
                                     new Ponto(alto.X,alto.Y,alto.Z-excesso);
                                 Tubo(anterior,alto,dc,cargaCaixa,caixa.Id);
