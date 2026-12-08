@@ -13,7 +13,6 @@ Copy-Item -LiteralPath $origem -Destination $dll
 $exe=Join-Path $dir.FullName 'CompararBanheiros.exe'
 $csc=Join-Path $env:windir 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 $compilador=@('/nologo','/codepage:65001',"/r:$dll",'/r:System.Web.Extensions.dll',"/out:$exe")
-if($DestinoFixo){$compilador+='/define:DESTINO_REAL'}
 & $csc @compilador (Join-Path $PSScriptRoot 'CompararBanheiros.cs')
 if($LASTEXITCODE){throw 'Falha de compilação do ensaio de percursos.'}
 $modos=if($DestinoFixo){'livre','fixo'}else{'livre'}

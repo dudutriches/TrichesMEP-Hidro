@@ -8,7 +8,7 @@ Para formar a referência, siga as conexões físicas da caixa e da bacia até c
 & .\comparar.ps1 -Core $dllCore -Casos $arquivoDeCaso -Saida $pastaDeEvidencias -DestinoFixo
 ```
 
-Para comparar uma revisão anterior à implementação do destino fixo, omita `-DestinoFixo`. O arquivo `livre.jsonl` inclui a distância entre a extremidade proposta pelo gerador e a extremidade executiva. O arquivo `fixo.jsonl` exige que a alternativa chegue ao único destino informado com erro máximo de 0,01 mm. A ordem das opções é a do comando para aparelhos fixos. A contagem de joelhos considera as mudanças de direção entre dois segmentos sanitários do próprio ramal da caixa.
+Sem `-DestinoFixo`, o ensaio roda só o modo livre. O `CompararBanheiros.cs` lê o Core pelo `RetratoAlternativaSanitaria` e só compila contra um Core que o tenha. A regressão sem Revit de `tests/regressao` compila este mesmo arquivo e o roda nos dois modos, contra a base e o Core novo ([README](../../../regressao/README.md)). O arquivo `livre.jsonl` inclui a distância entre a extremidade proposta pelo gerador e a extremidade executiva. O arquivo `fixo.jsonl` exige que a alternativa chegue ao único destino informado com erro máximo de 0,01 mm. A ordem das opções é a do comando para aparelhos fixos. A contagem de joelhos considera as mudanças de direção entre dois segmentos sanitários do próprio ramal da caixa.
 
 Este ensaio mede eixos e topologia no Core. A verificação das bolsas, das famílias de conexão e da estrutura vinculada é feita dentro do Revit, no ensaio de montagem.
 

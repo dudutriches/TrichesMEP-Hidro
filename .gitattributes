@@ -3,3 +3,6 @@ tools/TrichesMEP.Hidro.addin text eol=lf
 
 # O gerador verifica o SHA-256 do script empacotado, incluindo as quebras de linha.
 tools/instalar.ps1 -text whitespace=cr-at-eol
+
+# O recibo da regressao grava o sha256 de cada caso: os bytes nao podem mudar com a quebra de linha do checkout.
+tests/regressao/casos/* -text
