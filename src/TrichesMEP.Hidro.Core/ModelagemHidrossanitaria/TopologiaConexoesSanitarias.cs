@@ -49,7 +49,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
     public sealed class TopologiaConexoesSanitarias
     {
         private const double ToleranciaMm = Medida.Epsilon;
-        private const double RetaGraus = 1.0; // acomodação entre declividades nominais de 1 e 2%.
+        // Eixos sobrepostos e ângulo da derivação. A quebra em linha usa TracadoRamal.LimiteDeAlinhamentoGraus.
+        private const double RetaGraus = 1.0;
         private readonly List<SegmentoConexaoSanitaria> _segmentos = new List<SegmentoConexaoSanitaria>();
         private readonly List<NoConexaoSanitaria> _nos = new List<NoConexaoSanitaria>();
         private readonly List<(PortaConexaoSanitaria Montante,PortaConexaoSanitaria Jusante)> _emendasRetas =
@@ -171,7 +172,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 { _pendencias.Add("Encontro de duas pontas com sentidos de escoamento incompatíveis."); return; }
                 double giro = 180 - Angulo(montante.Direcao, jusante.Direcao);
                 if (giro >= 180 - RetaGraus) { _pendencias.Add("Duas portas coincidem com eixos sobrepostos."); return; }
-                bool reta = giro <= RetaGraus;
+                bool reta = giro <= TracadoRamal.LimiteDeAlinhamentoGraus;
                 if (reta && Math.Abs(montante.DnMm - jusante.DnMm) <= ToleranciaMm)
                 {
                     _emendasRetas.Add((montante,jusante));
@@ -186,7 +187,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 foreach (var montante in g.Where(a => !a.NoInicio))
                 foreach (var jusante in g.Where(a => a.NoInicio && a.Tipo == montante.Tipo))
                 {
-                    if (180 - Angulo(montante.Direcao, jusante.Direcao) > RetaGraus) continue;
+                    if (180 - Angulo(montante.Direcao, jusante.Direcao) > TracadoRamal.LimiteDeAlinhamentoGraus) continue;
                     var ramo = g.Single(r => r != montante && r != jusante);
                     bool vent = ramo.Tipo == TipoTrechoSanitario.Ventilacao && montante.Tipo != ramo.Tipo;
                     if (ramo.NoInicio != vent) continue;

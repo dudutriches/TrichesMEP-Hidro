@@ -50,7 +50,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 if (t.Tipo==coletor.Tipo && t.PecaId==vent.PecaId && t.FimMm.Equals(coletor.InicioMm))
                 {
                     var montante=Diferenca(t.FimMm,t.InicioMm);
-                    if (Produto(eixo,montante)>0.9999*Math.Sqrt(Produto(eixo,eixo)*Produto(montante,montante))) return true;
+                    if (Produto(eixo,montante)>=TracadoRamal.CossenoDeAlinhamento*Math.Sqrt(Produto(eixo,eixo)*Produto(montante,montante))) return true;
                 }
             return false;
         }

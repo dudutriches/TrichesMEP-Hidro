@@ -221,7 +221,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 // fica mais curto quando o Revit apara a tomada e a redução.
                 double q=Math.Max((qb+.01)/100,quedaFinal);
                 double qCaixa=100*(caixa.SaidaMm.Z-destino.PontoMm.Z-(reta-braco)*q)/(inicial+braco);
-                if(qCaixa<qc || Math.Abs(Math.Atan(qCaixa/100)-Math.Atan(q))>Math.PI/144) yield break;
+                if(qCaixa<qc || Math.Abs(Math.Atan(qCaixa/100)-Math.Atan(q))>TracadoRamal.LimiteDeAlinhamentoGraus*Math.PI/180) yield break;
                 var curva=Avancar(caixa.SaidaMm,c.X,c.Y,inicial,qCaixa);
                 var reducao=Avancar(curva,u.X,u.Y,braco,qCaixa);
                 double inclinada=Math.Tan(Math.PI/4+Math.Atan(q));
@@ -318,6 +318,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 double cotaJuncao=eixoDaJuncao.HasValue ? bracoCaixa.Last().Z :
                     destino.PontoMm.Z+fim*quedaFinal+(eixoDeAproximacao.HasValue ? 2*destino.DnMm : 0);
                 double pretendida=(caixa.SaidaMm.Z-cotaJuncao)/l, declive=qc;
+                // O braço sai uniforme: a quebra fica na boca da caixa, não entre tubos, e não segue o limite da luva.
                 if(pretendida>=qc/100 && Math.Atan(pretendida)-Math.Atan(qc/100)<=Math.PI/144)
                     declive=100*pretendida;
                 double primeiroCaixa=RotaRamal.Horizontal(bracoCaixa[0],bracoCaixa[1]);
