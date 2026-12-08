@@ -511,6 +511,17 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                         InflexaoDaVentilacao.ConferirConjuntos(doc,ids);
                     }
                 }
+                // A saída da alça confere os corpos do tê e da cadeia da boca de ar só depois de montar tudo (SaidasDeVentilacaoDaPrevia).
+                // A mesma conferência aqui, com o mesmo conjunto e a mesma ordem (menos o joelho de 45° da alça inclinada, que ainda não
+                // existe), faz a busca seguir para a próxima tentativa: no Urbitá #20, pelo topo, ficava o Te_Juncao com redução excêntrica
+                // (194,3 mm³) no lugar do Te 100×50, que passa.
+                if (inflexaoAjustada==null)
+                    foreach (var ar in no.Portas.Where(p=>topologia.Segmentos[p.IndiceSegmento].Trecho.SaidaVentilacao!=SaidaDeVentilacao.Original))
+                    {
+                        var conjunto=new List<int>();
+                        SaidasDeVentilacaoDaPrevia.ChegarAoTe(Ponta(tubos[ar.IndiceSegmento],ponto),conjunto);
+                        InflexaoDaVentilacao.ConferirConjuntos(doc,conjunto);
+                    }
             }
             return ids;
         }

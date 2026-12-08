@@ -11,7 +11,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
     internal static class SaidasDeVentilacaoDaPrevia
     {
         // A conexão pode ter uma luva ou uma redução entre o primeiro tubo de ar e a lateral do tê.
-        private static Connector ChegarAoTe(Connector inicio, List<int> conjunto)
+        internal static Connector ChegarAoTe(Connector inicio, List<int> conjunto)
         {
             var atual = inicio;
             while (true)
