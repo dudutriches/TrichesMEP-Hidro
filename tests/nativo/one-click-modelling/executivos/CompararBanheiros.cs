@@ -45,22 +45,19 @@ public static class CompararBanheiros
         {
             Geometrias = pecas.Select(p => new GeometriaPecaImplantacao(p.Id, p.Tipo, p.SaidaMm) { Fixa = true }).ToList()
         };
-#if DESTINO_REAL
         if (fixarDestino)
             contexto.Destinos = new[] { new DestinoSanitario(caso.destino.id, caso.destino.entidadePorta,
                 TipoTrechoSanitario.Esgoto, caso.destino.Ponto, caso.destino.Direcao, caso.destino.dn) };
-#else
-        if (fixarDestino) throw new InvalidOperationException("A revisão comparada não fornece ligação a destino fixo.");
-#endif
         try
         {
             var opcoes = GeradorImplantacoes.Gerar(pecas, contexto).Select(op =>
             {
-                var topologia = TopologiaConexoesSanitarias.Analisar(op.Rede.Trechos);
-                var ramal = op.Rede.Trechos.Where(t => t.Tipo == TipoTrechoSanitario.Esgoto && t.PecaId == caixa.Id).ToList();
-                int joelhos = topologia.Nos.Count(n => n.Tipo == TipoConexaoSanitaria.Joelho &&
-                    n.Portas.Count(p => ramal.Contains(topologia.Segmentos[p.IndiceSegmento].Trecho)) == 2);
-                var esgoto = op.Rede.Trechos.Where(t => t.Tipo == TipoTrechoSanitario.Esgoto).ToArray();
+                var retrato = new RetratoAlternativaSanitaria(op.Rede, op.Pecas);
+                var ramal = retrato.Trechos.Where(t => t.Trecho.Tipo == TipoTrechoSanitario.Esgoto && t.PecaDona == caixa.Id)
+                    .Select(t => t.Trecho).ToList();
+                int joelhos = retrato.Nos.Count(n => n.Tipo == TipoConexaoSanitaria.Joelho &&
+                    n.Portas.Count(p => ramal.Contains(retrato.Segmentos[p.IndiceSegmento].Trecho)) == 2);
+                var esgoto = retrato.Trechos.Select(t => t.Trecho).Where(t => t.Tipo == TipoTrechoSanitario.Esgoto).ToArray();
                 var pontas = esgoto.Where(t => !esgoto.Any(s => Distancia(t.FimMm, s.InicioMm) < .01)).ToList();
                 if (pontas.Count == 0) throw new InvalidDataException("A alternativa não contém extremo a jusante.");
                 double afastamento = pontas.Min(t => Distancia(t.FimMm, caso.destino.Ponto));
