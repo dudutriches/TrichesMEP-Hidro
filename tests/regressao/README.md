@@ -42,7 +42,7 @@ A saída do console mostra a chave dos casos de cliente (ids de elemento do mode
 
 ## Recibo
 
-Cada rodada grava `.local\regressao\<data-hora>\recibo.json`, ao lado das saídas de `base` e de `novo`. O recibo vai no corpo do PR. O recibo só sai quando a medição roda. Erro antes de medir para o script com código 1 e sem recibo; a compilação contra a base deixa só `<rodada>\base\bin`. Ele tem:
+Cada rodada grava `.local\regressao\<data-hora>\recibo.json`, ao lado das saídas de `base` e de `novo`. O recibo vai no corpo do PR. O recibo só sai quando a medição roda. Erro antes de medir para o script com código 1 e sem recibo; a compilação que falha contra a base deixa só `<rodada>\novo\bin` e `<rodada>\base\bin`. Ele tem:
 
 - a data, o modo (`todos` ou `gerados`) e as seções que rodaram;
 - a origem, o commit e o sha256 do Core de cada lado;
