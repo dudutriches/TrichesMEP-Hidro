@@ -98,7 +98,7 @@ A luva do Revit só une tubos quase alinhados. Medido no Revit 2023 com o tipo S
 
 ## Limites
 
-Os limites abaixo descrevem o pacote r53 ensaiado no Revit. O fluxo com derivação no corpo está descrito em [Em desenvolvimento após o r53](#em-desenvolvimento-após-o-r53).
+Os limites abaixo descrevem o pacote r53 ensaiado no Revit. O fluxo com derivação no corpo está descrito em [No pacote r54 de desenvolvimento](#no-pacote-r54-de-desenvolvimento).
 
 - A origem é uma ponta livre, circular e aproximadamente horizontal de tubo sanitário reto, alinhada com a declividade pedida dentro da tolerância da luva.
 - O destino capturável é só ponta livre de tubo reto. Não conecta aparelhos, junções em tubo existente, reduções ou ventilação; não verifica colisões.

@@ -1,0 +1,25 @@
+# Ferramentas MEP
+
+Na aba **TrichesMEP Hidro**, abra **Ferramentas MEP** no painel **Modelagem**.
+
+## Conexão e movimento
+
+- **Conectar** desloca o elemento móvel até o fixo pelo par de conectores livres mais próximo, com sentidos opostos dentro da tolerância angular do projeto. **Conectar e Alinhar** também gira o móvel para alinhar as bocas. Nos dois comandos, escolha o fixo primeiro, depois o móvel.
+- **Conectar em Cadeia** e **Conectar e Alinhar em Cadeia** ligam os elementos selecionados um a um. Indique qual elemento fica fixo. Na versão com alinhamento, cada móvel também gira para alinhar as bocas.
+- **Alinhar 3D** desloca o elemento móvel até as bocas coincidirem nos três eixos e as mantém desconectadas.
+- **Desconectar** desfaz as ligações entre dois elementos. **Desconectar Tudo** desfaz as ligações entre os elementos selecionados. Ambos preservam as posições.
+- **Girar 45°**, **Girar 90°**, **Girar 180°** e **Girar Conexão…** giram em torno da ponta ligada da conexão. **Girar Conexão…** permite escolher o ângulo.
+- Quando um comando precisa mover um elemento fixado (*Pinned*), ele recusa o movimento e exibe um aviso.
+
+## Tubos e ramais
+
+- **Cotovelo para Cima**, **Cotovelo para Baixo**, **Cotovelo para a Esquerda** e **Cotovelo para a Direita** criam um cotovelo de 90° e 500 mm de tubo reto na saída. Se as duas pontas estiverem livres, clique perto da que deseja usar. Em tubo inclinado, a saída para cima ou para baixo mantém os 90° com o tubo. Em prumada, use esquerda ou direita conforme a orientação da vista.
+- **Extensão de Tubo** cria 500 mm de tubo no eixo de cada boca de tubulação livre, com o diâmetro da boca.
+- **Tê** liga o ramal ao principal por uma derivação. **Aparar Ramal** apara ou prolonga os lados escolhidos e os liga por um cotovelo. **Alinhar Ramal** ajusta a altura do ramal pela interseção dos eixos e mantém os tubos desconectados. Nas variantes **com Declividade**, o principal fornece a inclinação do ramal.
+- **Recalcular Declividade** ajusta a inclinação da linha principal a partir de uma ponta de saída fixa e preserva as ligações da seleção.
+
+## Sistemas de tubulação
+
+**Apagar Sistema** remove os sistemas aos quais as peças selecionadas pertencem. Os tubos, as conexões e as ligações físicas ficam no modelo. Ao terminar, o comando informa quantos sistemas removeu.
+
+Consulte os [resultados de bancada](VALIDACAO.md) e o [registro dos ícones da faixa](ICONES.md).
