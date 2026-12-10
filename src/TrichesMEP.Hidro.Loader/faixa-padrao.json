@@ -102,7 +102,7 @@
         },
         {
           "id": "ComandoJuncaoOrtogonal45",
-          "texto": "Junção ortogonal a 45°",
+          "texto": "Junção Ortogonal a 45°",
           "grupo": "Ramal",
           "icone": "juncao-ortogonal-45",
           "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.ComandoJuncaoOrtogonal45",
@@ -110,7 +110,7 @@
         },
         {
           "id": "CriarInspecao",
-          "texto": "Criar inspeção",
+          "texto": "Criar Inspeção",
           "grupo": "Ramal",
           "icone": "criar-inspecao",
           "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.CriarInspecao",

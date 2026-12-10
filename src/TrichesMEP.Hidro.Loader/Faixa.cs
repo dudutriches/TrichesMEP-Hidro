@@ -13,8 +13,8 @@ namespace TrichesMEP.Hidro.Loader
     public static class Faixa
     {
         private const int TamanhoImagemGrande = 32;
-        private const int TamanhoImagemMenuMep = 40;
-        private const int TamanhoCotoveloVerticalMenu = 52;
+        private const double TamanhoImagemMenuMep = 40 * IconesDeModelagem.AmpliacaoFerramentasMep;
+        private const double TamanhoCotoveloVerticalMenu = 52 * IconesDeModelagem.AmpliacaoFerramentasMep;
 
         public static void Criar(UIControlledApplication app, FaixaDef def, string pastaIcones)
         {
@@ -57,7 +57,7 @@ namespace TrichesMEP.Hidro.Loader
                 {
                     if (anterior != null && item.Grupo != anterior) lista.AddSeparator();
                     anterior = item.Grupo;
-                    int tamanho = TamanhoImagemNaLista(grupo[0].Id, item.Id);
+                    double tamanho = TamanhoImagemNaLista(grupo[0].Id, item.Id);
                     lista.AddPushButton(Dados(item, caminhoLoader, pastaIcones, tamanho));
                 }
                 return;
@@ -68,13 +68,13 @@ namespace TrichesMEP.Hidro.Loader
             else painel.AddStackedItems(dados[0], dados[1], dados[2]);
         }
 
-        internal static int TamanhoImagemNaLista(string lista, string item)
+        internal static double TamanhoImagemNaLista(string lista, string item)
         {
             if (lista != "FerramentasMep") return TamanhoImagemGrande;
             return item == "CotoveloCima" || item == "CotoveloBaixo" ? TamanhoCotoveloVerticalMenu : TamanhoImagemMenuMep;
         }
 
-        static PushButtonData Dados(BotaoDef botao, string caminhoLoader, string pastaIcones, int tamanhoGrande = TamanhoImagemGrande)
+        static PushButtonData Dados(BotaoDef botao, string caminhoLoader, string pastaIcones, double tamanhoGrande = TamanhoImagemGrande)
         {
             var dados = new PushButtonData("TrichesMEPHidro_" + botao.Id, botao.Texto, caminhoLoader, "TrichesMEP.Hidro.Loader.Cmd_" + botao.Id);
             Imagens(dados, botao, pastaIcones, tamanhoGrande);
@@ -82,7 +82,7 @@ namespace TrichesMEP.Hidro.Loader
         }
 
         /// <summary>O popup usa a dimensão lógica de LargeImage. A dica e o ícone de acesso rápido mantêm os arquivos originais.</summary>
-        static void Imagens(ButtonData dados, BotaoDef botao, string pastaIcones, int tamanhoGrande = TamanhoImagemGrande)
+        static void Imagens(ButtonData dados, BotaoDef botao, string pastaIcones, double tamanhoGrande = TamanhoImagemGrande)
         {
             if (!string.IsNullOrEmpty(botao.Dica)) dados.ToolTip = botao.Dica;
             var pequeno = Icone(pastaIcones, botao.Icone, 16);
@@ -94,7 +94,7 @@ namespace TrichesMEP.Hidro.Loader
                 ? EnquadrarCotoveloNoMenu((BitmapSource)fonte)
                 : IconeGrande((BitmapSource)fonte, tamanhoGrande);
             if (grande != null) dados.LargeImage = IconesDeModelagem.EhAlvo(botao.Id)
-                ? IconesDeModelagem.Reduzir(grande, tamanhoGrande) : grande;
+                ? IconesDeModelagem.Enquadrar(botao.Id, grande, tamanhoGrande) : grande;
             if (ilustracao != null) dados.ToolTipImage = ilustracao;
         }
 
@@ -127,8 +127,8 @@ namespace TrichesMEP.Hidro.Loader
             for (int y = Math.Max(0, origemY); y < Math.Min(altura, origemY + lado); y++)
                 Array.Copy(pixels, y * largura + origemX, quadro, (y - origemY) * lado, lado);
 
-            // A arte de 128 px conserva a escala óptica de 52 DIP. Os PNGs menores e as artes que
-            // chegam às bordas cabem na linha de 40 DIP sem cortar pixels nem alongar a peça.
+            // A arte de 128 px conserva a escala óptica de 57,2 DIP. Os PNGs menores e as artes que
+            // chegam às bordas cabem na linha de 44 DIP sem cortar pixels nem alongar a peça.
             double dpi = lado * 96.0 / TamanhoImagemMenuMep;
             if (largura >= 128) dpi = Math.Max(dpi, largura * 96.0 / TamanhoCotoveloVerticalMenu);
             var resultado = BitmapSource.Create(lado, lado, dpi, dpi, PixelFormats.Bgra32, null, quadro, lado * 4);
@@ -136,7 +136,7 @@ namespace TrichesMEP.Hidro.Loader
             return resultado;
         }
 
-        static BitmapSource IconeGrande(BitmapSource imagem, int tamanhoDip)
+        static BitmapSource IconeGrande(BitmapSource imagem, double tamanhoDip)
         {
             if (imagem == null) return null;
             // Ajusta apenas a escala lógica. Todos os pixels e o canal alfa da arte são preservados.

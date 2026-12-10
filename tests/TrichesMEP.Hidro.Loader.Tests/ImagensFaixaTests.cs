@@ -24,8 +24,11 @@ namespace TrichesMEP.Hidro.Loader.Tests
         private static readonly Type Tipo = typeof(FaixaDef).Assembly.GetType("TrichesMEP.Hidro.Loader.ImagensFaixa", true);
         private const BindingFlags Interno = BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
 
-        [Fact]
-        public void TresIconesReduzemDezPorCentoComMesmoQuadroNativo() => Sta(() =>
+        [Theory]
+        [InlineData("FerramentasMep", 1)]
+        [InlineData("TracarRamal", 10)]
+        [InlineData("VentilarRamal", 10)]
+        public void EnquadraArteNoMesmoBotaoSemAcumularEscala(string id, int margemEsperada) => Sta(() =>
         {
             var tipo = typeof(Faixa).Assembly.GetType("TrichesMEP.Hidro.Loader.IconesDeModelagem", true);
             var alvo = tipo.GetMethod("EhAlvo", Interno);
@@ -34,22 +37,24 @@ namespace TrichesMEP.Hidro.Loader.Tests
                 .Concat(botoes.SelectMany(b => b.Itens ?? new System.Collections.Generic.List<BotaoDef>()))
                 .Where(b => (bool)alvo.Invoke(null, new object[] { b.Id })).Select(b => b.Id));
 
-            var pixels = Enumerable.Repeat(unchecked((int)0xffcc7711), 100 * 100).ToArray();
-            var fonte = BitmapSource.Create(100, 100, 96, 96, PixelFormats.Bgra32, null, pixels, 400);
-            var reduzir = tipo.GetMethod("Reduzir", Interno);
+            const int lado = 200;
+            var pixels = Enumerable.Repeat(unchecked((int)0xffcc7711), lado * lado).ToArray();
+            var fonte = BitmapSource.Create(lado, lado, 96, 96, PixelFormats.Bgra32, null, pixels, lado * 4);
+            var enquadrar = tipo.GetMethod("Enquadrar", Interno);
             for (int tentativa = 0; tentativa < 2; tentativa++)
             {
-                var imagem = (BitmapSource)reduzir.Invoke(null, new object[] { fonte, 32.0 });
+                var imagem = (BitmapSource)enquadrar.Invoke(null, new object[] { id, fonte, 32.0 });
                 Assert.Equal(32, imagem.Width, 4);
                 Assert.Equal(32, imagem.Height, 4);
                 var saida = new int[pixels.Length];
-                imagem.CopyPixels(saida, 400, 0);
-                for (int y = 0; y < 100; y++)
-                    for (int x = 0; x < 100; x++)
-                        Assert.Equal(x >= 5 && x < 95 && y >= 5 && y < 95, ((uint)saida[y * 100 + x] >> 24) >= 128);
+                imagem.CopyPixels(saida, lado * 4, 0);
+                for (int y = 0; y < lado; y++)
+                    for (int x = 0; x < lado; x++)
+                        Assert.Equal(x >= margemEsperada && x < lado - margemEsperada &&
+                            y >= margemEsperada && y < lado - margemEsperada, ((uint)saida[y * lado + x] >> 24) >= 128);
             }
             var dica = new int[pixels.Length];
-            fonte.CopyPixels(dica, 400, 0);
+            fonte.CopyPixels(dica, lado * 4, 0);
             Assert.Equal(pixels, dica);
         });
 
