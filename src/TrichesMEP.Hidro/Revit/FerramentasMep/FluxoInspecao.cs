@@ -19,20 +19,65 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
 
         internal static void Executar(UIDocument ui)
         {
-            var coluna = (Pipe)SelecaoMep.Pedir(ui, new FiltroDeTubos(), "Escolha a coluna vertical de esgoto");
-            var (coletor, clique) = FluxoRamal.Pedir(ui, "Clique perto da ponta de saída do coletor que deve permanecer",
-                coluna.Id, escolherLado: true);
-            var eixo = Eixo(coletor);
-            double diferenca = clique.DistanceTo(eixo.GetEndPoint(0)) - clique.DistanceTo(eixo.GetEndPoint(1));
-            if (Math.Abs(diferenca) <= Tolerancia)
-                throw new InvalidOperationException("Clique mais perto da ponta de saída do coletor.");
-            int mantida = diferenca < 0 ? 0 : 1;
-            double minimo = MinimoMm(ui.Document);
+            var primeiro = FluxoRamal.Pedir(ui, "Selecione a coluna ou o coletor da inspeção", null, escolherLado: false);
+            var segundo = FluxoRamal.Pedir(ui, "Selecione o outro tubo da inspeção", primeiro.Tubo.Id, escolherLado: false);
+            AplicarSelecao(primeiro.Tubo, primeiro.Ponto, segundo.Tubo, segundo.Ponto, (minimo, substituir) =>
+            {
+                if (!JanelaInspecao.Escolher(ui.Application.MainWindowHandle, minimo, substituir, out double comprimento))
+                    throw new OperationCanceledException();
+                return comprimento;
+            });
+        }
+
+        internal static void AplicarSelecao(Pipe primeiro, XYZ cliquePrimeiro, Pipe segundo, XYZ cliqueSegundo,
+            Func<double, bool, double> escolherComprimento)
+        {
+            bool Vertical(Pipe tubo)
+            {
+                var linha = Eixo(tubo);
+                return PlanoInspecao.EhColuna(linha.GetEndPoint(0).EmMm(), linha.GetEndPoint(1).EmMm());
+            }
+
+            bool primeiraColuna = Vertical(primeiro);
+            if (primeiraColuna == Vertical(segundo))
+                throw new InvalidOperationException("Selecione uma coluna vertical e um coletor horizontal ou com declividade.");
+            var coluna = primeiraColuna ? primeiro : segundo;
+            var coletor = primeiraColuna ? segundo : primeiro;
+            int mantida = SaidaColetor(coluna, coletor, primeiraColuna ? cliqueSegundo : cliquePrimeiro);
+            double minimo = MinimoMm(coluna.Document);
             var plano = Planejar(coluna, coletor, mantida, 2 * minimo);
-            var existente = JoelhoExistente(coluna, coletor, plano, mantida);
-            if (!JanelaInspecao.Escolher(ui.Application.MainWindowHandle, minimo, existente != null, out double comprimento))
-                throw new OperationCanceledException();
-            Aplicar(coluna, coletor, mantida, comprimento);
+            bool substituir = JoelhoExistente(coluna, coletor, plano, mantida) != null;
+            Aplicar(coluna, coletor, mantida, escolherComprimento(minimo, substituir));
+        }
+
+        private static int SaidaColetor(Pipe coluna, Pipe coletor, XYZ clique)
+        {
+            var eixo = Eixo(coletor);
+            XYZ a = eixo.GetEndPoint(0), b = eixo.GetEndPoint(1);
+            if (Math.Abs(a.Z - b.Z) * Mm > Medida.Epsilon) return a.Z < b.Z ? 0 : 1;
+
+            var pontaA = ConexoesDaPrevia.Ponta(coletor, a);
+            var pontaB = ConexoesDaPrevia.Ponta(coletor, b);
+            var prumada = Eixo(coluna);
+            XYZ v0 = prumada.GetEndPoint(0), v1 = prumada.GetEndPoint(1);
+            XYZ pe = v0.Z < v1.Z ? v0 : v1;
+            var baseColuna = ConexoesDaPrevia.Ponta(coluna, pe);
+            // No coletor nivelado, uma ligação existente indica o lado a preservar.
+            // O joelho que já une o par, quando presente, fica no lado a substituir.
+            var vizinhosDoPe = baseColuna.AllRefs.Cast<Connector>()
+                .Where(c => c.ConnectorType == ConnectorType.End && baseColuna.IsConnectedTo(c))
+                .Select(c => c.Owner.Id).ToList();
+            bool LigaAoPe(Connector ponta) => ponta.AllRefs.Cast<Connector>().Any(c => c.ConnectorType == ConnectorType.End &&
+                ponta.IsConnectedTo(c) && vizinhosDoPe.Contains(c.Owner.Id));
+            if (LigaAoPe(pontaA)) return 1;
+            if (LigaAoPe(pontaB)) return 0;
+            if (pontaA.IsConnected != pontaB.IsConnected) return pontaA.IsConnected ? 0 : 1;
+
+            double diferenca = pe.DistanceTo(a) - pe.DistanceTo(b);
+            if (Math.Abs(diferenca) > Tolerancia) return diferenca > 0 ? 0 : 1;
+            diferenca = clique.DistanceTo(a) - clique.DistanceTo(b);
+            if (Math.Abs(diferenca) > Tolerancia) return diferenca < 0 ? 0 : 1;
+            throw new InvalidOperationException("As pontas do coletor nivelado são equidistantes. Clique no lado que deseja manter.");
         }
 
         internal static void Aplicar(Pipe coluna, Pipe coletor, int indiceMantidoColetor, double comprimentoInspecaoMm)
@@ -47,7 +92,21 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             if (ajustes.FittingAngleUsage == FittingAngleUsage.UseSpecificAngles && !ajustes.GetSpecificFittingAngleStatus(45))
                 throw new InvalidOperationException("Habilite 45° nas configurações de tubulação do projeto.");
 
-            OperacoesMep.EmTransacao(doc, "Criar inspeção no pé da coluna", () =>
+            var sistemaColuna = TipoDeSistema(coluna);
+            var sistemaColetor = TipoDeSistema(coletor);
+            using (var grupo = new TransactionGroup(doc, "Criar inspeção no pé da coluna"))
+            {
+                if (grupo.Start() != TransactionStatus.Started)
+                    throw new InvalidOperationException("O Revit não iniciou a montagem da inspeção.");
+                Action conferir = null;
+                OperacoesMep.EmTransacao(doc, "Montar junção, joelho e tampão", () => conferir = Montar());
+                // A atribuição dos sistemas pode mudar ao confirmar a transação. O grupo permite desfazer a montagem inteira.
+                conferir();
+                if (grupo.Assimilate() != TransactionStatus.Committed)
+                    throw new InvalidOperationException("O Revit não confirmou a inspeção.");
+            }
+
+            Action Montar()
             {
                 var medidas = MedirEncaixes(coluna, coletor, direcoes);
                 var plano = Planejar(coluna, coletor, indiceMantidoColetor, medidas.DistanciaMm);
@@ -74,14 +133,24 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                 foreach (var novo in new Element[] { acesso, diagonal, joelho, tampa })
                     OperacoesMep.AplicarFaseDaVista(doc, novo);
                 doc.Regenerate();
-                ConexoesDaPrevia.ConferirLigacoes(joelho, new[] { coluna, diagonal });
-                ConexoesDaPrevia.ConferirLigacoes(tampa, new[] { acesso });
-                ConexoesDaPrevia.ConferirAnguloDoJoelho(joelho, 45, PlanoInspecao.ToleranciaAngularGraus);
-                if (Math.Abs(Eixo(acesso).Length * Mm - comprimentoInspecaoMm) > 0.5)
-                    throw new InvalidOperationException("O encaixe do tampão alterou o comprimento A.");
-                tronco.Conferir();
-                prumada.Conferir();
-            });
+                return () =>
+                {
+                    var atualColuna = TipoDeSistema(coluna);
+                    var atualColetor = TipoDeSistema(coletor);
+                    bool DaMontagem(ElementId id) => id == sistemaColuna || id == sistemaColetor;
+                    if (!DaMontagem(atualColuna) || !DaMontagem(atualColetor) || !DaMontagem(TipoDeSistema(diagonal)) ||
+                        TipoDeSistema(acesso) != atualColetor)
+                        throw new InvalidOperationException("O Revit não conciliou os tipos de sistema da montagem com o coletor.");
+                    tronco.Conferir(conferirSistema: false);
+                    prumada.Conferir(conferirSistema: false);
+                    ConexoesDaPrevia.ConferirLigacoes(juncao, new[] { coletor, acesso, diagonal });
+                    ConexoesDaPrevia.ConferirLigacoes(joelho, new[] { coluna, diagonal });
+                    ConexoesDaPrevia.ConferirLigacoes(tampa, new[] { acesso });
+                    ConexoesDaPrevia.ConferirAnguloDoJoelho(joelho, 45, PlanoInspecao.ToleranciaAngularGraus);
+                    if (Math.Abs(Eixo(acesso).Length * Mm - comprimentoInspecaoMm) > 0.5)
+                        throw new InvalidOperationException("O encaixe do tampão alterou o comprimento A.");
+                };
+            }
         }
 
         private static double MinimoMm(Document doc) => Math.Max(2.54, doc.Application.ShortCurveTolerance * Mm);
@@ -91,7 +160,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             throw new InvalidOperationException("Escolha dois trechos retos de tubulação.");
 
         private static TrechoParaEncaixe ParaEncaixe(Pipe tubo, int mantida, XYZ vertice) =>
-            new TrechoParaEncaixe(tubo, mantida, Eixo(tubo).GetEndPoint(mantida), vertice);
+            new TrechoParaEncaixe(tubo, mantida, Eixo(tubo).GetEndPoint(mantida), vertice, protegerSistemasVizinhos: true);
 
         private static PlanoInspecao Planejar(Pipe coluna, Pipe coletor, int mantida, double distanciaMm)
         {
@@ -100,9 +169,6 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             if (new[] { coluna, coletor }.Any(p => p.IsPlaceholder || p.Pinned || p.GroupId != ElementId.InvalidElementId ||
                 p.ReferenceLevel == null))
                 throw new InvalidOperationException("Escolha tubos físicos com nível de referência, editáveis e fora de grupos.");
-            var sistema = MontadorRamal.Sistema(coluna);
-            if (sistema?.SystemClassification != MEPSystemClassification.Sanitary || MontadorRamal.Sistema(coletor)?.Id != sistema.Id)
-                throw new InvalidOperationException("A coluna e o coletor precisam ter o mesmo tipo de sistema de esgoto sanitário.");
             if (coluna.Diameter > coletor.Diameter + Tolerancia)
                 throw new InvalidOperationException("O DN do coletor deve comportar o DN da coluna.");
             var v = Eixo(coluna);
@@ -178,9 +244,12 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             }
         }
 
+        private static ElementId TipoDeSistema(Pipe tubo) => MontadorRamal.Sistema(tubo)?.Id ?? tubo.MEPSystem?.GetTypeId() ??
+            throw new InvalidOperationException("O Revit precisa de um tipo de sistema de tubulação para criar os trechos da inspeção.");
+
         private static Pipe Tubo(Pipe referencia, XYZ inicio, XYZ fim)
         {
-            var tubo = Pipe.Create(referencia.Document, MontadorRamal.Sistema(referencia).Id, referencia.GetTypeId(),
+            var tubo = Pipe.Create(referencia.Document, TipoDeSistema(referencia), referencia.GetTypeId(),
                 referencia.ReferenceLevel.Id, inicio, fim);
             if (!tubo.get_Parameter(BuiltInParameter.RBS_PIPE_DIAMETER_PARAM).Set(referencia.Diameter))
                 throw new InvalidOperationException("O tipo de tubo recusou o DN da montagem.");

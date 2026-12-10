@@ -43,7 +43,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                     if (!(conexao?.MEPModel is MechanicalFitting reducao) || reducao.PartType != PartType.Transition)
                         throw new InvalidOperationException("O encaixe entre a junção e a coluna exige uma redução compatível.");
                 }
-                foreach (var trecho in trechos) trecho.Conferir();
+                foreach (var trecho in trechos) trecho.Conferir(conferirSistema: false);
             }
 
             FamilyInstance MontarPelaRegraAtual() => MontadorRamal.PrincipalDividida.MontarEntreTrechos(

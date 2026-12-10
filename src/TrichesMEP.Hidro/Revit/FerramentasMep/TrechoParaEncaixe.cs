@@ -25,7 +25,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
         private readonly double _dn;
         private readonly LigacoesProtegidasDoTubo _ligacoes;
 
-        internal TrechoParaEncaixe(Pipe tubo, int indiceMantido, XYZ pontaMantida, XYZ encontro)
+        internal TrechoParaEncaixe(Pipe tubo, int indiceMantido, XYZ pontaMantida, XYZ encontro, bool protegerSistemasVizinhos = false)
         {
             _tubo = tubo;
             _local = tubo.Location as LocationCurve;
@@ -46,7 +46,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                 throw new InvalidOperationException("A ponta do tubo que receberia a conexão já está ligada.");
             if (mantida.IsConnected && mantida.Origin.DistanceTo(pontaMantida) > ToleranciaPes)
                 throw new InvalidOperationException("O alinhamento deslocaria uma ponta já ligada do tubo.");
-            _ligacoes = new LigacoesProtegidasDoTubo(tubo, _idBoca);
+            _ligacoes = new LigacoesProtegidasDoTubo(tubo, _idBoca, protegerSistemasVizinhos);
         }
 
         internal Connector Boca => ConectoresRevit.DoRevit(_tubo, _idBoca)
@@ -61,7 +61,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                 _local.Curve = Line.CreateBound(inicio, fim);
         }
 
-        internal void Conferir()
+        internal void Conferir(bool conferirSistema = true)
         {
             var mantida = ConectoresRevit.DoRevit(_tubo, _idMantido);
             var boca = Boca;
@@ -70,7 +70,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             if (mantida == null || mantida.Origin.DistanceTo(_pontaMantida) > ToleranciaPes || !boca.IsConnected ||
                 recuo.CrossProduct(eixo).GetLength() > ToleranciaPes || recuo.DotProduct(eixo) < -ToleranciaPes ||
                 (boca.Origin - mantida.Origin).DotProduct(eixo) <= _tubo.Document.Application.ShortCurveTolerance ||
-                _tubo.GetTypeId() != _tipo || MontadorRamal.Sistema(_tubo)?.Id != _sistema ||
+                _tubo.GetTypeId() != _tipo || (conferirSistema && MontadorRamal.Sistema(_tubo)?.Id != _sistema) ||
                 Math.Abs(_tubo.Diameter - _dn) * Medida.MmPorPe > TracadoRamal.ToleranciaDeDnMm)
                 throw new InvalidOperationException("O encaixe alterou a ponta mantida, o eixo, o tipo, o sistema ou o DN do tubo.");
 

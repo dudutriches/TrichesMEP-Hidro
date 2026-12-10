@@ -9,7 +9,7 @@ using Autodesk.Revit.DB.Mechanical;
 using Autodesk.Revit.DB.Plumbing;
 using Autodesk.Revit.UI;
 
-public static class TaskCommand
+public static partial class TaskCommand
 {
     const double Mm = 304.8;
 
@@ -33,9 +33,13 @@ public static class TaskCommand
             }
         }
         var tipos = new Dictionary<string, object>();
-        var doc = app.Application.OpenDocumentFile(arquivo);
+        var opcoes = new OpenOptions();
+        using (var info = BasicFileInfo.Extract(arquivo))
+            if (info.IsWorkshared) opcoes.DetachFromCentralOption = DetachFromCentralOption.DetachAndPreserveWorksets;
+        var doc = app.Application.OpenDocumentFile(caminho, opcoes);
         try
         {
+            if (File.Exists(Path.Combine(root, "pares.json"))) return TestarSelecao(app, doc, root);
             var amostra = new FilteredElementCollector(doc).OfClass(typeof(Pipe)).Cast<Pipe>()
                 .Where(p => Sistema(p) != null && Sistema(p).SystemClassification == MEPSystemClassification.Sanitary)
                 .GroupBy(p => p.GetTypeId().IntegerValue).OrderByDescending(g => g.Count()).First().First();
@@ -103,7 +107,7 @@ public static class TaskCommand
     }
 
     static Dictionary<string, object> Caso(Document doc, MethodInfo aplicar, string nome, PipeType tipo,
-        PipingSystemType sistema, Level nivel)
+        PipingSystemType sistema, Level nivel, Action<Pipe, Pipe, XYZ, double> selecionar = null)
     {
         var resultado = new Dictionary<string, object> { { "caso", nome }, { "aprovado", false } };
         using (var grupo = new TransactionGroup(doc, "QA " + nome))
@@ -202,7 +206,11 @@ public static class TaskCommand
                 var regrasAntes = RegrasDoTipo(tipo);
                 Exception recusa = null;
                 double comprimentoMm = joelhoExistente ? 200 : (inverso ? 450 : 300);
-                try { aplicar.Invoke(null, new object[] { coluna, coletor, inverso ? 0 : 1, comprimentoMm }); }
+                try
+                {
+                    if (selecionar == null) aplicar.Invoke(null, new object[] { coluna, coletor, inverso ? 0 : 1, comprimentoMm });
+                    else selecionar(coluna, coletor, origem, comprimentoMm);
+                }
                 catch (TargetInvocationException e) { recusa = e.InnerException ?? e; }
                 coluna = (Pipe)doc.GetElement(idColuna);
                 coletor = (Pipe)doc.GetElement(idColetor);

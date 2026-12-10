@@ -10,12 +10,14 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
     {
         private readonly Pipe _tubo;
         private readonly int? _bocaDeEncaixe;
-        private readonly Dictionary<(int Local, int Dono, int Porta), (XYZ Origem, XYZ Normal, XYZ EixoX)> _antes;
+        private readonly bool _protegerSistemas;
+        private readonly Dictionary<(int Local, int Dono, int Porta), (XYZ Origem, XYZ Normal, XYZ EixoX, ElementId Sistema)> _antes;
 
-        internal LigacoesProtegidasDoTubo(Pipe tubo, int? bocaDeEncaixe = null)
+        internal LigacoesProtegidasDoTubo(Pipe tubo, int? bocaDeEncaixe = null, bool protegerSistemas = false)
         {
             _tubo = tubo;
             _bocaDeEncaixe = bocaDeEncaixe;
+            _protegerSistemas = protegerSistemas;
             _antes = Ler();
         }
 
@@ -29,12 +31,14 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                 if (!depois.TryGetValue(par.Key, out var atual) || atual.Origem.DistanceTo(par.Value.Origem) > toleranciaPes ||
                     atual.Normal.AngleTo(par.Value.Normal) > 1e-4 || atual.EixoX.AngleTo(par.Value.EixoX) > 1e-4)
                     throw new InvalidOperationException("A operação alteraria a ligação, a posição ou a orientação de um conector vizinho.");
+                if (par.Value.Sistema != null && atual.Sistema != par.Value.Sistema)
+                    throw new InvalidOperationException("A união dos tubos alteraria o tipo de sistema de uma rede vizinha.");
             }
         }
 
-        private Dictionary<(int, int, int), (XYZ Origem, XYZ Normal, XYZ EixoX)> Ler()
+        private Dictionary<(int, int, int), (XYZ Origem, XYZ Normal, XYZ EixoX, ElementId Sistema)> Ler()
         {
-            var ligacoes = new Dictionary<(int, int, int), (XYZ, XYZ, XYZ)>();
+            var ligacoes = new Dictionary<(int, int, int), (XYZ, XYZ, XYZ, ElementId)>();
             foreach (Connector local in _tubo.ConnectorManager.Connectors)
             {
                 if (local.Id == _bocaDeEncaixe || local.ConnectorType == ConnectorType.Logical || local.Domain != Domain.DomainPiping) continue;
@@ -43,7 +47,8 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                     if (outra.Owner.Id == _tubo.Id || outra.Owner is MEPSystem || outra.ConnectorType == ConnectorType.Logical ||
                         outra.Domain != Domain.DomainPiping || !local.IsConnectedTo(outra)) continue;
                     Transform quadro = outra.CoordinateSystem;
-                    ligacoes.Add((local.Id, outra.Owner.Id.IntegerValue, outra.Id), (quadro.Origin, quadro.BasisZ, quadro.BasisX));
+                    var sistema = _protegerSistemas ? outra.MEPSystem?.GetTypeId() : null;
+                    ligacoes.Add((local.Id, outra.Owner.Id.IntegerValue, outra.Id), (quadro.Origin, quadro.BasisZ, quadro.BasisX, sistema));
                 }
             }
             return ligacoes;
