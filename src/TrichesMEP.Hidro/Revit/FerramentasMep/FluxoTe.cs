@@ -86,7 +86,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             return false;
         }
 
-        private static void PreservarRede(Document doc, ElementId principalId, ElementId redeOriginal,
+        internal static void PreservarRede(Document doc, ElementId principalId, ElementId redeOriginal,
             MontadorRamal.PrincipalDividida divisao, DocumentacaoDasTomadas documentos, string titulo)
         {
             const string falha = "O Revit não manteve as duas metades na rede original da principal. O Tê foi desfeito.";

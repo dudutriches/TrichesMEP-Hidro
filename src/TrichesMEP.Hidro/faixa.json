@@ -114,6 +114,14 @@
           "dica": "Liga o ramal ao principal com um tê ou junção e aplica a declividade do principal ao ramal."
         },
         {
+          "id": "ComandoJuncaoOrtogonal45",
+          "texto": "Junção ortogonal a 45°",
+          "grupo": "Ramal",
+          "icone": "te",
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.ComandoJuncaoOrtogonal45",
+          "dica": "Clique no coletor e depois no ramal perpendicular em planta. A junção a 45° e o joelho ligam os tubos e preservam suas inclinações."
+        },
+        {
           "id": "CriarInspecao",
           "texto": "Criar inspeção",
           "grupo": "Ramal",

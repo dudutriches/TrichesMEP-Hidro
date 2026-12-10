@@ -138,12 +138,21 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             internal FamilyInstance Ligar(Pipe ramo, bool manterHospedeiroDasTomadas = false)
             {
                 ElementId ramoId = ramo.Id;
+                Dividir(manterHospedeiroDasTomadas);
+                return LigarAsTresPontas(ramoId, !manterHospedeiroDasTomadas);
+            }
+
+            internal void Dividir(bool manterHospedeiroDasTomadas)
+            {
                 _outraId = manterHospedeiroDasTomadas ? DividirMantendoHospedeiro() : PlumbingUtils.BreakCurve(_doc, _principalId, _centro);
                 if (_outraId == ElementId.InvalidElementId) throw new InvalidOperationException("O Revit não dividiu o tubo principal.");
                 _doc.Regenerate();
                 ReporLigacoesDoCorte(manterHospedeiroDasTomadas);
-                return LigarAsTresPontas(ramoId, !manterHospedeiroDasTomadas);
             }
+
+            // A montagem composta cria a junção entre as duas pontas do corte e conserva
+            // este registro anterior ao corte para a conferência das tomadas e da passagem.
+            internal void RegistrarJuncao(FamilyInstance juncao) => _juncaoId = juncao.Id;
 
             // O prolongamento para inspeção já fornece a segunda boca da passagem.
             // As tentativas de roteamento e a conferência das ligações são as mesmas do tubo dividido.

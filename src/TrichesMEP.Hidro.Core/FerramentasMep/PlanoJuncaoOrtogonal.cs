@@ -1,0 +1,116 @@
+using System;
+using TrichesMEP.Hidro.Core.Geometria;
+using static TrichesMEP.Hidro.Core.FerramentasMep.Vetor;
+
+namespace TrichesMEP.Hidro.Core.FerramentasMep
+{
+    public sealed class PlanoJuncaoOrtogonal
+    {
+        private const double ToleranciaDaBocaMm = 0.5;
+        private static Ponto EmPlanta(Ponto p) => new Ponto(p.X, p.Y, 0);
+        private static double ProdutoVetorialXY(Ponto a, Ponto b) => a.X * b.Y - a.Y * b.X;
+
+        public Ponto CentroJuncao { get; }
+        public Ponto BocaNoRamal { get; }
+        public Ponto DirecaoJusantePrincipal { get; }
+        public Ponto DirecaoRamal { get; }
+        public Ponto DirecaoBraco { get; }
+        public int IndiceMantidoRamal { get; }
+        public double DesnivelNoCruzamentoMm { get; }
+        public double ComprimentoDiagonalMm { get; }
+
+        private PlanoJuncaoOrtogonal(Ponto centro, Ponto boca, Ponto jusante, Ponto ramal, Ponto braco,
+            int indiceMantido, double desnivel, double comprimentoDiagonal)
+        {
+            CentroJuncao = centro;
+            BocaNoRamal = boca;
+            DirecaoJusantePrincipal = jusante;
+            DirecaoRamal = ramal;
+            DirecaoBraco = braco;
+            IndiceMantidoRamal = indiceMantido;
+            DesnivelNoCruzamentoMm = desnivel;
+            ComprimentoDiagonalMm = comprimentoDiagonal;
+        }
+
+        /// <summary>Eixos e deslocamento da boca em mm. Sem a medida das peças, fornece os rumos para a sondagem.</summary>
+        public static PlanoJuncaoOrtogonal Calcular(Ponto p0, Ponto p1, Ponto r0, Ponto r1, Ponto cliqueP,
+            Ponto cliqueR, bool elevada, Ponto? deslocamentoBocaMm, double minimoMm, bool permitirTrechoInclinado = false)
+        {
+            if (!Medida.Finito(p0) || !Medida.Finito(p1) || !Medida.Finito(r0) || !Medida.Finito(r1) ||
+                !Medida.Finito(cliqueP) || !Medida.Finito(cliqueR) || !Medida.Finito(minimoMm) || minimoMm < 0 ||
+                (deslocamentoBocaMm.HasValue && !Medida.Finito(deslocamentoBocaMm.Value)))
+                throw new ArgumentException("Coordenada ou comprimento inválido para a junção ortogonal.");
+
+            Ponto principal = Subtrair(p1, p0), ramal = Subtrair(r1, r0);
+            double compP = Norma(principal), compR = Norma(ramal);
+            if (Norma(EmPlanta(principal)) <= Medida.Epsilon || Norma(EmPlanta(ramal)) <= Medida.Epsilon ||
+                Math.Min(compP, compR) <= minimoMm)
+                throw new InvalidOperationException("Escolha dois tubos retos com comprimento e projeção em planta.");
+            Ponto u = Unitario(principal), v = Unitario(ramal);
+            double desvio = Math.Abs(Produto(Unitario(EmPlanta(u)), Unitario(EmPlanta(v))));
+            if (desvio > Math.Sin(PlanoInspecao.ToleranciaAngularGraus * Math.PI / 180) + 1e-10)
+                throw new InvalidOperationException("Os eixos dos dois tubos precisam ser perpendiculares em planta.");
+
+            // Estações em 3D onde os eixos se cruzam em XY. Cada eixo mantém sua própria cota e seu sentido.
+            double det = ProdutoVetorialXY(u, v);
+            Ponto entre = Subtrair(r0, p0);
+            double estacaoP = ProdutoVetorialXY(entre, v) / det;
+            double estacaoR = ProdutoVetorialXY(entre, u) / det;
+            Ponto cruzamentoP = Somar(p0, Escalar(u, estacaoP));
+            Ponto cruzamentoR = Somar(r0, Escalar(v, estacaoR));
+            double desnivel = cruzamentoR.Z - cruzamentoP.Z;
+
+            bool jusanteEmP1 = Math.Abs(principal.Z) > Medida.Epsilon
+                ? principal.Z < 0
+                : ClicouDepois(cliqueP, cruzamentoP, u, "No coletor nivelado, clique no lado da saída.");
+            Ponto jusante = jusanteEmP1 ? u : Escalar(u, -1);
+            bool manterR1 = estacaoR <= Medida.Epsilon || (estacaoR < compR - Medida.Epsilon &&
+                ClicouDepois(cliqueR, cruzamentoR, v, "Clique no lado do ramal que deseja manter."));
+            Ponto rumoRamal = manterR1 ? v : Escalar(v, -1);
+            Ponto braco = elevada
+                ? Unitario(Subtrair(new Ponto(0, 0, 1), Unitario(EmPlanta(jusante))))
+                : Unitario(Subtrair(rumoRamal, jusante));
+
+            Ponto centro = cruzamentoP, boca = cruzamentoR;
+            double comprimentoDiagonal = 0;
+            if (deslocamentoBocaMm.HasValue)
+            {
+                // Transladar a reta de cálculo pela medida entre a junção e a boca do joelho.
+                // O cruzamento dessa reta com o ramal determina onde cortar o coletor original.
+                Ponto deslocamento = deslocamentoBocaMm.Value;
+                if (permitirTrechoInclinado && elevada)
+                {
+                    // A normal comum elimina as duas estações desconhecidas nos eixos dos tubos.
+                    // O que resta nesse sentido deve ser vencido pelo trecho reto entre as duas peças.
+                    Ponto normal = Vetorial(u, v);
+                    double avanco = Produto(braco, normal);
+                    if (Math.Abs(avanco) <= 1e-8)
+                        throw new InvalidOperationException("O trecho inclinado não consegue vencer o desnível entre os tubos.");
+                    comprimentoDiagonal = Produto(Subtrair(entre, deslocamento), normal) / avanco;
+                    if (comprimentoDiagonal <= minimoMm)
+                        throw new InvalidOperationException("Não há espaço para um trecho inclinado entre as duas conexões.");
+                    deslocamento = Somar(deslocamento, Escalar(braco, comprimentoDiagonal));
+                }
+                Ponto restante = Subtrair(entre, deslocamento);
+                double corte = ProdutoVetorialXY(restante, v) / det;
+                double encaixe = ProdutoVetorialXY(restante, u) / det;
+                centro = Somar(p0, Escalar(u, corte));
+                boca = Somar(r0, Escalar(v, encaixe));
+                if (Math.Min(corte, compP - corte) <= minimoMm)
+                    throw new InvalidOperationException("Falta comprimento no coletor para inserir a junção entre as pontas.");
+                if ((manterR1 ? compR - encaixe : encaixe) <= minimoMm)
+                    throw new InvalidOperationException("O joelho ultrapassaria o lado do ramal que deve ser mantido.");
+                if (Math.Abs(boca.Z - (centro.Z + deslocamento.Z)) > ToleranciaDaBocaMm + 1e-8)
+                    throw new InvalidOperationException("As bocas não coincidem nas cotas dos tubos com estas peças.");
+            }
+            return new PlanoJuncaoOrtogonal(centro, boca, jusante, rumoRamal, braco, manterR1 ? 1 : 0, desnivel, comprimentoDiagonal);
+        }
+
+        private static bool ClicouDepois(Ponto clique, Ponto cruzamento, Ponto direcao, string aviso)
+        {
+            double lado = Produto(Subtrair(clique, cruzamento), direcao);
+            if (Math.Abs(lado) <= Medida.Epsilon) throw new InvalidOperationException(aviso);
+            return lado > 0;
+        }
+    }
+}

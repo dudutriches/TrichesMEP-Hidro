@@ -250,18 +250,18 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             return tubo;
         }
 
-        internal static FamilyInstance Joelho(Pipe coluna, Pipe diagonal, XYZ vertice)
+        internal static FamilyInstance Joelho(Pipe coluna, Pipe diagonal, XYZ vertice, double anguloGraus = 45)
         {
             var doc = coluna.Document;
             FamilyInstance joelho;
             try { joelho = doc.Create.NewElbowFitting(ConexoesDaPrevia.Ponta(coluna, vertice), ConexoesDaPrevia.Ponta(diagonal, vertice)); }
             catch (Autodesk.Revit.Exceptions.InvalidOperationException ex)
-            { throw new InvalidOperationException("A regra de cotovelos da coluna não conseguiu inserir um joelho de 45° para este DN.", ex); }
+            { throw new InvalidOperationException($"A regra de cotovelos do tubo não conseguiu inserir um joelho de {anguloGraus:0.#}° para este DN.", ex); }
             doc.Regenerate();
             if (!(joelho?.MEPModel is MechanicalFitting f) || f.PartType != PartType.Elbow)
-                throw new InvalidOperationException("O tipo da coluna precisa de um joelho de 45° compatível.");
+                throw new InvalidOperationException($"O tipo do tubo precisa de um joelho de {anguloGraus:0.#}° compatível.");
             ConexoesDaPrevia.ConferirLigacoes(joelho, new[] { coluna, diagonal });
-            ConexoesDaPrevia.ConferirAnguloDoJoelho(joelho, 45, PlanoInspecao.ToleranciaAngularGraus);
+            ConexoesDaPrevia.ConferirAnguloDoJoelho(joelho, anguloGraus, PlanoInspecao.ToleranciaAngularGraus);
             return joelho;
         }
 
