@@ -444,7 +444,8 @@ namespace TrichesMEP.Hidro.Loader.Tests
             var lista = faixa.Botoes.Single(b => b.Formato == FaixaDef.FormatoLista);
             Assert.Equal(("Modelagem", "Ferramentas\u00a0MEP", "ferramentas-mep"), (lista.Painel, lista.Texto, lista.Icone));
             Assert.Equal(26, lista.Itens.Count);
-            Assert.Equal("Ramal", lista.Itens.Single(i => i.Id == "ComandoJuncaoOrtogonal45").Grupo);
+            var juncao = lista.Itens.Single(i => i.Id == "ComandoJuncaoOrtogonal45");
+            Assert.Equal(("Ramal", "juncao-ortogonal-45"), (juncao.Grupo, juncao.Icone));
             Assert.Equal(new[] { "Conectar", "Ramal", "Conexões", "Sistema" }, lista.Itens.Select(i => i.Grupo).Distinct());
             // O embutido já aponta para o comando final de cada item; o faixa.json da versão pode usar EmBreve.
             Assert.All(lista.Itens, item => Assert.Equal(FaixaDef.PrefixoComando + "FerramentasMep." + item.Id, item.Comando));
