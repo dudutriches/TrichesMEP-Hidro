@@ -5,6 +5,7 @@ param(
     [Parameter(Mandatory)][string]$Evidencia,
     [string]$PastaBuild,
     [int[]]$Pares,
+    [double[]]$ComprimentosComInterferencia = @(),
     [switch]$SomenteCatalogo,
     [string]$PastaRevit = (Join-Path $env:ProgramFiles 'Autodesk/Revit 2023')
 )
@@ -26,8 +27,9 @@ if (!$SomenteCatalogo) {
 }
 $copia = Join-Path $pasta 'Inspecao-QA.rvt'
 if ($Pares) {
-    if ($Pares.Count -ne 4) { throw 'Informe os IDs da coluna e do coletor de cada um dos dois sistemas.' }
-    @{ pares = $Pares; fonte = (Resolve-Path -LiteralPath $ModeloBase).Path } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $pasta 'pares.json') -Encoding utf8
+    if ($Pares.Count -notin 4,6) { throw 'Informe dois pares coluna/coletor e, opcionalmente, o par da montagem manual de referência.' }
+    @{ pares = $Pares; fonte = (Resolve-Path -LiteralPath $ModeloBase).Path; comprimentosComInterferencia = $ComprimentosComInterferencia } |
+        ConvertTo-Json | Set-Content -LiteralPath (Join-Path $pasta 'pares.json') -Encoding utf8
 }
 Copy-Item -LiteralPath $ModeloBase -Destination $copia
 $resposta = @(& (Join-Path $Ponte 'send.ps1') -Dll $sonda -Root $pasta -TimeoutSeconds 300)

@@ -7,6 +7,7 @@ using Autodesk.Revit.DB.Plumbing;
 using Autodesk.Revit.UI;
 using TrichesMEP.Hidro.Core.FerramentasMep;
 using TrichesMEP.Hidro.Core.Geometria;
+using TrichesMEP.Hidro.Core.Infra;
 using TrichesMEP.Hidro.Janelas;
 using TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria;
 
@@ -47,7 +48,9 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             double minimo = MinimoMm(coluna.Document);
             var plano = Planejar(coluna, coletor, mantida, 2 * minimo);
             bool substituir = JoelhoExistente(coluna, coletor, plano, mantida) != null;
-            Aplicar(coluna, coletor, mantida, escolherComprimento(minimo, substituir));
+            double comprimentoMm = escolherComprimento(minimo, substituir);
+            Log.Info(FormattableString.Invariant($"Criar inspeção: coluna {coluna.Id.IntegerValue}, coletor {coletor.Id.IntegerValue}, A={comprimentoMm:R} mm."));
+            Aplicar(coluna, coletor, mantida, comprimentoMm);
         }
 
         private static int SaidaColetor(Pipe coluna, Pipe coletor, XYZ clique)
@@ -108,9 +111,10 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
 
             Action Montar()
             {
-                var medidas = MedirEncaixes(coluna, coletor, direcoes);
-                var plano = Planejar(coluna, coletor, indiceMantidoColetor, medidas.DistanciaMm);
+                double distancia = MedirEncaixes(coluna, coletor, direcoes);
+                var plano = Planejar(coluna, coletor, indiceMantidoColetor, distancia);
                 XYZ centro = plano.CentroJuncao.EmPes(), vertice = plano.VerticeJoelho.EmPes();
+                XYZ subida = (Eixo(coluna).GetEndPoint(plano.IndiceMantidoColuna) - vertice).Normalize();
                 if (existente != null)
                 {
                     RemoverJoelho(existente);
@@ -121,16 +125,14 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                 tronco.Ajustar();
                 prumada.Ajustar();
                 XYZ rumo = plano.DirecaoInspecao.EmPes().Normalize();
-                var diagonal = Tubo(coluna, vertice, centro);
                 var acesso = Tubo(coletor, centro, centro + rumo * (comprimentoInspecaoMm / Mm + FolgaDeEnsaio(coletor)));
                 doc.Regenerate();
-                var juncao = JuncaoDaInspecao.Montar(coletor, acesso, diagonal, centro, vertice);
-                var joelho = Joelho(coluna, diagonal, vertice);
-                var tampa = Tampar(acesso, rumo, comprimentoInspecaoMm / Mm + medidas.RecuoTampao);
-                var pecasJuncao = ConexoesDaPrevia.ConferirLigacoes(juncao, new[] { coletor, acesso, diagonal });
-                foreach (int id in pecasJuncao)
+                var encaixe = EncaixeDiretoDaInspecao.Preparar(coluna, coletor, acesso, centro, vertice, subida);
+                encaixe.Ligar(coluna, plano.IndiceMantidoColuna);
+                var tampa = Tampar(acesso, rumo, comprimentoInspecaoMm / Mm);
+                foreach (int id in encaixe.Conferir(coluna, coletor, acesso))
                     OperacoesMep.AplicarFaseDaVista(doc, doc.GetElement(new ElementId(id)));
-                foreach (var novo in new Element[] { acesso, diagonal, joelho, tampa })
+                foreach (var novo in new Element[] { acesso, tampa })
                     OperacoesMep.AplicarFaseDaVista(doc, novo);
                 doc.Regenerate();
                 return () =>
@@ -138,15 +140,14 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                     var atualColuna = TipoDeSistema(coluna);
                     var atualColetor = TipoDeSistema(coletor);
                     bool DaMontagem(ElementId id) => id == sistemaColuna || id == sistemaColetor;
-                    if (!DaMontagem(atualColuna) || !DaMontagem(atualColetor) || !DaMontagem(TipoDeSistema(diagonal)) ||
-                        TipoDeSistema(acesso) != atualColetor)
+                    if (!DaMontagem(atualColuna) || !DaMontagem(atualColetor) || TipoDeSistema(acesso) != atualColetor)
                         throw new InvalidOperationException("O Revit não conciliou os tipos de sistema da montagem com o coletor.");
                     tronco.Conferir(conferirSistema: false);
                     prumada.Conferir(conferirSistema: false);
-                    ConexoesDaPrevia.ConferirLigacoes(juncao, new[] { coletor, acesso, diagonal });
-                    ConexoesDaPrevia.ConferirLigacoes(joelho, new[] { coluna, diagonal });
+                    encaixe.Conferir(coluna, coletor, acesso);
                     ConexoesDaPrevia.ConferirLigacoes(tampa, new[] { acesso });
-                    ConexoesDaPrevia.ConferirAnguloDoJoelho(joelho, 45, PlanoInspecao.ToleranciaAngularGraus);
+                    if (ReducaoExcentricaDaCaixa.HaSobreposicaoComprovada(tampa, encaixe.Juncao))
+                        throw new InvalidOperationException($"Com A de {comprimentoInspecaoMm:G} mm, o corpo do tampão se sobrepõe ao da junção. Aumente o comprimento A.");
                     if (Math.Abs(Eixo(acesso).Length * Mm - comprimentoInspecaoMm) > 0.5)
                         throw new InvalidOperationException("O encaixe do tampão alterou o comprimento A.");
                 };
@@ -154,7 +155,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
         }
 
         private static double MinimoMm(Document doc) => Math.Max(2.54, doc.Application.ShortCurveTolerance * Mm);
-        private static double FolgaDeEnsaio(Pipe tubo) => Math.Max(500 / Mm, 12 * tubo.Diameter);
+        internal static double FolgaDeEnsaio(Pipe tubo) => Math.Max(500 / Mm, 12 * tubo.Diameter);
 
         private static Line Eixo(Pipe tubo) => (tubo.Location as LocationCurve)?.Curve as Line ??
             throw new InvalidOperationException("Escolha dois trechos retos de tubulação.");
@@ -215,7 +216,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
 
         // As bolsas de cada família ocupam comprimentos diferentes. Medir a montagem em tubos
         // provisórios permite aproximar as duas peças sem encurtar a coluna por um valor fixo.
-        private static (double DistanciaMm, double RecuoTampao) MedirEncaixes(Pipe coluna, Pipe coletor, PlanoInspecao plano)
+        private static double MedirEncaixes(Pipe coluna, Pipe coletor, PlanoInspecao plano)
         {
             var doc = coluna.Document;
             using (var sonda = new SubTransaction(doc))
@@ -224,30 +225,23 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                 double livre = FolgaDeEnsaio(coletor);
                 XYZ rumo = plano.DirecaoInspecao.EmPes().Normalize();
                 XYZ braco = (plano.VerticeJoelho.EmPes() - plano.CentroJuncao.EmPes()).Normalize();
-                XYZ centro = plano.CentroJuncao.EmPes() + 2 * livre * XYZ.BasisZ;
+                XYZ subida = (Eixo(coluna).GetEndPoint(plano.IndiceMantidoColuna) - plano.VerticeJoelho.EmPes()).Normalize();
+                XYZ centro = plano.CentroJuncao.EmPes() + 4 * livre * subida.CrossProduct(braco).Normalize();
                 XYZ vertice = centro + livre * braco;
                 var saida = Tubo(coletor, centro, centro - livre * rumo);
                 var acesso = Tubo(coletor, centro, centro + livre * rumo);
-                var diagonal = Tubo(coluna, vertice, centro);
-                var alto = Tubo(coluna, vertice + livre * XYZ.BasisZ, vertice);
                 doc.Regenerate();
-                JuncaoDaInspecao.Montar(saida, acesso, diagonal, centro, vertice);
-                Joelho(alto, diagonal, vertice);
-                double bolsas = (livre - Eixo(diagonal).Length) * Mm;
-                // O tampão pode aparar o tubo até a bolsa. O valor A se refere ao tubo já montado.
-                double antes = Eixo(acesso).Length;
-                ColocarTampao(acesso, ConectoresRevit.Pontas(acesso).Single(c => !c.IsConnected).Origin);
-                double recuoTampao = antes - Eixo(acesso).Length;
+                double distancia = EncaixeDiretoDaInspecao.Preparar(coluna, saida, acesso, centro, vertice, subida).DistanciaMm;
                 if (sonda.RollBack() != TransactionStatus.RolledBack)
                     throw new InvalidOperationException("O Revit não desfez a montagem de medição.");
-                return (bolsas + Math.Max(2 * MinimoMm(doc), coluna.Diameter * Mm / 4), recuoTampao);
+                return distancia;
             }
         }
 
         private static ElementId TipoDeSistema(Pipe tubo) => MontadorRamal.Sistema(tubo)?.Id ?? tubo.MEPSystem?.GetTypeId() ??
             throw new InvalidOperationException("O Revit precisa de um tipo de sistema de tubulação para criar os trechos da inspeção.");
 
-        private static Pipe Tubo(Pipe referencia, XYZ inicio, XYZ fim)
+        internal static Pipe Tubo(Pipe referencia, XYZ inicio, XYZ fim)
         {
             var tubo = Pipe.Create(referencia.Document, TipoDeSistema(referencia), referencia.GetTypeId(),
                 referencia.ReferenceLevel.Id, inicio, fim);
@@ -256,7 +250,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             return tubo;
         }
 
-        private static FamilyInstance Joelho(Pipe coluna, Pipe diagonal, XYZ vertice)
+        internal static FamilyInstance Joelho(Pipe coluna, Pipe diagonal, XYZ vertice)
         {
             var doc = coluna.Document;
             FamilyInstance joelho;
@@ -274,26 +268,43 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
         private static FamilyInstance Tampar(Pipe acesso, XYZ rumo, double comprimento)
         {
             var doc = acesso.Document;
-            var ligada = ConectoresRevit.Pontas(acesso).Single(c => c.IsConnected);
-            XYZ inicio = ligada.Origin, fim = inicio + comprimento * rumo;
+            var portas = ConectoresRevit.Pontas(acesso).ToArray();
+            XYZ inicio = portas.Single(c => c.IsConnected).Origin;
+            int pontaLivre = portas.Single(c => !c.IsConnected).Id;
+            XYZ fim = inicio + comprimento * rumo;
             var local = (LocationCurve)acesso.Location;
-            local.Curve = local.Curve.GetEndPoint(0).DistanceTo(inicio) < Tolerancia
-                ? Line.CreateBound(inicio, fim) : Line.CreateBound(fim, inicio);
+            bool inicioNaJuncao = local.Curve.GetEndPoint(0).DistanceTo(inicio) < Tolerancia;
+            var tampa = ColocarTampao(acesso, pontaLivre);
+            Connector BocaTampa() => ConexoesDaPrevia.PortasFisicas(tampa).Single();
+            Connector BocaTubo() => ConectoresRevit.DoRevit(acesso, pontaLivre);
+
+            // Certas famílias alongam o tubo quando o Revit insere o tampão. Usamos a boca física
+            // da peça já dimensionada para obter A, inclusive quando A é menor que esse alongamento.
+            BocaTubo().DisconnectFrom(BocaTampa());
             doc.Regenerate();
-            var ponta = ConexoesDaPrevia.Ponta(acesso, fim);
-            if (ponta.IsConnected || ponta.Origin.DistanceTo(fim) > Tolerancia || !ConexoesDaPrevia.Ponta(acesso, inicio).IsConnected)
-                throw new InvalidOperationException("A extensão de inspeção perdeu o encaixe na boca reta da junção.");
-            return ColocarTampao(acesso, fim);
+            local.Curve = inicioNaJuncao ? Line.CreateBound(inicio, fim) : Line.CreateBound(fim, inicio);
+            XYZ deslocamento = fim - BocaTampa().Origin;
+            if (!deslocamento.IsZeroLength()) ElementTransformUtils.MoveElement(doc, tampa.Id, deslocamento);
+            doc.Regenerate();
+            if (BocaTubo().Origin.DistanceTo(fim) > Tolerancia || BocaTampa().Origin.DistanceTo(fim) > Tolerancia)
+                throw new InvalidOperationException("O tubo ou o tampão não alcançou a posição indicada pelo comprimento A.");
+            BocaTubo().ConnectTo(BocaTampa());
+            doc.Regenerate();
+            var naJuncao = ConexoesDaPrevia.Ponta(acesso, inicio);
+            if (!naJuncao.IsConnected || naJuncao.Origin.DistanceTo(inicio) > Tolerancia ||
+                !BocaTubo().IsConnectedTo(BocaTampa()) || BocaTampa().Origin.DistanceTo(fim) > Tolerancia)
+                throw new InvalidOperationException("O Revit não manteve a extensão ligada à junção e ao tampão no comprimento A.");
+            return tampa;
         }
 
-        private static FamilyInstance ColocarTampao(Pipe acesso, XYZ fim)
+        private static FamilyInstance ColocarTampao(Pipe acesso, int idPonta)
         {
             var doc = acesso.Document;
             try { PlumbingUtils.PlaceCapOnOpenEnds(doc, acesso.Id, acesso.GetTypeId()); }
             catch (Autodesk.Revit.Exceptions.InvalidOperationException ex)
             { throw new InvalidOperationException("Configure um tampão compatível com o DN nas preferências de roteamento do coletor.", ex); }
             doc.Regenerate();
-            var ponta = ConexoesDaPrevia.Ponta(acesso, fim);
+            var ponta = ConectoresRevit.DoRevit(acesso, idPonta);
             var tampa = ponta.AllRefs.Cast<Connector>().FirstOrDefault(c => c.ConnectorType == ConnectorType.End &&
                 c.Owner is FamilyInstance && ponta.IsConnectedTo(c))?.Owner as FamilyInstance;
             if (!(tampa?.MEPModel is MechanicalFitting f) || (f.PartType != PartType.Cap && f.PartType != PartType.EndCap) ||

@@ -177,20 +177,37 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 
         internal static void ConferirCorpos(FamilyInstance principal, IEnumerable<FamilyInstance> outras)
         {
+            var colisao = ProcurarIntersecao(principal, outras, exigirSeparacao: true);
+            if (colisao.HasValue)
+                throw new InvalidOperationException($"Os conjuntos {principal.Symbol.FamilyName} e {colisao.Value.Familia.Symbol.FamilyName} interceptam-se em {colisao.Value.Volume * Math.Pow(304.8, 3):0.##} mm³.");
+        }
+
+        internal static bool HaSobreposicaoComprovada(FamilyInstance primeira, FamilyInstance segunda) =>
+            ProcurarIntersecao(primeira, new[] { segunda }, exigirSeparacao: false).HasValue;
+
+        private static (FamilyInstance Familia, double Volume)? ProcurarIntersecao(FamilyInstance principal,
+            IEnumerable<FamilyInstance> outras, bool exigirSeparacao)
+        {
             using (var op = new Options { DetailLevel=ViewDetailLevel.Fine })
             {
+                Solid ParaModelo(Tuple<Solid, Transform> s)
+                {
+                    try { return Math.Abs(s.Item1.Volume) > 1e-10 ? SolidUtils.CreateTransformed(s.Item1, s.Item2) : null; }
+                    catch (Autodesk.Revit.Exceptions.InvalidOperationException) when (!exigirSeparacao) { return null; }
+                    catch (Autodesk.Revit.Exceptions.ArgumentException) when (!exigirSeparacao) { return null; }
+                }
                 Solid[] Corpos(FamilyInstance f) => ComSubcomponentes(f).SelectMany(c => CorpoImplantacao.Solidos(c.get_Geometry(op),Transform.Identity))
-                    .Where(s => Math.Abs(s.Item1.Volume)>1e-10).Select(s => SolidUtils.CreateTransformed(s.Item1,s.Item2)).ToArray();
+                    .Select(ParaModelo).Where(s => s != null).ToArray();
                 var um = Corpos(principal);
                 try
                 {
-                    if (um.Length==0) throw new InvalidOperationException("Família sem sólido para conferir o encaixe.");
+                    if (exigirSeparacao && um.Length==0) throw new InvalidOperationException("Família sem sólido para conferir o encaixe.");
                     foreach (var outra in outras)
                     {
                         var dois=Corpos(outra);
                         try
                         {
-                            if (dois.Length==0) throw new InvalidOperationException("Família adjacente sem sólido para conferir o encaixe.");
+                            if (exigirSeparacao && dois.Length==0) throw new InvalidOperationException("Família adjacente sem sólido para conferir o encaixe.");
                             foreach (var a in um) foreach (var b in dois)
                             {
                                 double volume;
@@ -199,18 +216,19 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                                     using (var comum = BooleanOperationsUtils.ExecuteBooleanOperation(a,b,BooleanOperationsType.Intersect))
                                         volume = Math.Abs(comum.Volume);
                                 }
-                                catch (Autodesk.Revit.Exceptions.InvalidOperationException) when (CaixasSeparadas(a,b,principal,outra))
+                                catch (Autodesk.Revit.Exceptions.InvalidOperationException) when (!exigirSeparacao || CaixasSeparadas(a,b,principal,outra))
                                 { continue; }
                                 catch (Autodesk.Revit.Exceptions.InvalidOperationException)
                                 { throw new InvalidOperationException($"O Revit não conseguiu comprovar a separação dos sólidos de {principal.Symbol.FamilyName} e {outra.Symbol.FamilyName}."); }
                                 if (volume>1e-9)
-                                    throw new InvalidOperationException($"Os conjuntos {principal.Symbol.FamilyName} e {outra.Symbol.FamilyName} interceptam-se em {volume*Math.Pow(304.8,3):0.##} mm³.");
+                                    return (outra, volume);
                             }
                         }
                         finally { foreach (var s in dois) s.Dispose(); }
                     }
                 }
                 finally { foreach (var s in um) s.Dispose(); }
+                return null;
             }
         }
 
