@@ -9,6 +9,7 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
     {
         public const double ToleranciaAngularGraus = 1.2;
         private const double ToleranciaLateralMm = 0.5;
+        private const double FolgaNumericaMm = 1e-8;
 
         private PlanoInspecao(int indiceMantidoColuna, Ponto verticeJoelho, Ponto centroJuncao, Ponto direcaoInspecao)
         {
@@ -30,7 +31,7 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
             double lateral = Math.Sqrt(delta.X * delta.X + delta.Y * delta.Y);
             // Até meio milímetro de deriva entre pontas. Nos trechos curtos, usa também o
             // limite de 1° da identificação de prumadas para distinguir uma coluna de um desvio.
-            return lateral <= ToleranciaLateralMm && lateral <= Math.Abs(delta.Z) * Math.Tan(Math.PI / 180);
+            return lateral <= Math.Min(ToleranciaLateralMm, Math.Abs(delta.Z) * Math.Tan(Math.PI / 180)) + FolgaNumericaMm;
         }
 
         public static PlanoInspecao Calcular(Ponto coluna0, Ponto coluna1, Ponto coletor0, Ponto coletor1,
@@ -67,7 +68,7 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
                 throw new InvalidOperationException("A coluna e o coletor não podem ter eixos paralelos.");
             Ponto naColuna = Somar(baseColuna, Escalar(subida, Produto(Vetorial(entreEixos, jusante), normal) / normalQuadrada));
             Ponto noColetor = Somar(livre, Escalar(jusante, Produto(Vetorial(entreEixos, subida), normal) / normalQuadrada));
-            if (Norma(Subtrair(naColuna, noColetor)) > ToleranciaLateralMm)
+            if (Norma(Subtrair(naColuna, noColetor)) > ToleranciaLateralMm + FolgaNumericaMm)
                 throw new InvalidOperationException("A coluna e o coletor precisam estar no mesmo plano vertical.");
             if (Produto(Subtrair(topo, noColetor), subida) <= minimo)
                 throw new InvalidOperationException("Falta comprimento na coluna para o encaixe.");

@@ -115,8 +115,17 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                 var plano = Planejar(coluna, coletor, indiceMantidoColetor, distancia);
                 XYZ centro = plano.CentroJuncao.EmPes(), vertice = plano.VerticeJoelho.EmPes();
                 XYZ subida = (Eixo(coluna).GetEndPoint(plano.IndiceMantidoColuna) - vertice).Normalize();
+                var selecoes = new Dictionary<ElementId, HashSet<ElementId>>();
                 if (existente != null)
                 {
+                    foreach (SelectionFilterElement filtro in new FilteredElementCollector(doc).OfClass(typeof(SelectionFilterElement)))
+                    {
+                        var membros = new HashSet<ElementId>(filtro.GetElementIds());
+                        if (!membros.Remove(existente.Id)) continue;
+                        selecoes.Add(filtro.Id, membros);
+                        // Mantém a seleção com um membro válido durante a troca do seu único elemento.
+                        if (membros.Count == 0) filtro.SetElementIds(new[] { coluna.Id });
+                    }
                     RemoverJoelho(existente);
                     doc.Regenerate();
                 }
@@ -130,6 +139,12 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                 var encaixe = EncaixeDiretoDaInspecao.Preparar(coluna, coletor, acesso, centro, vertice, subida);
                 encaixe.Ligar(coluna, plano.IndiceMantidoColuna);
                 var tampa = Tampar(acesso, rumo, comprimentoInspecaoMm / Mm);
+                foreach (var selecao in selecoes)
+                {
+                    selecao.Value.Add(encaixe.Joelho.Id);
+                    var filtro = (SelectionFilterElement)doc.GetElement(selecao.Key);
+                    filtro.SetElementIds(selecao.Value);
+                }
                 foreach (int id in encaixe.Conferir(coluna, coletor, acesso))
                     OperacoesMep.AplicarFaseDaVista(doc, doc.GetElement(new ElementId(id)));
                 foreach (var novo in new Element[] { acesso, tampa })
@@ -137,6 +152,10 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                 doc.Regenerate();
                 return () =>
                 {
+                    foreach (var selecao in selecoes)
+                        if (!(doc.GetElement(selecao.Key) is SelectionFilterElement filtro) ||
+                            !selecao.Value.SetEquals(filtro.GetElementIds()))
+                            throw new InvalidOperationException("A substituição do joelho alterou os membros de uma seleção salva.");
                     var atualColuna = TipoDeSistema(coluna);
                     var atualColetor = TipoDeSistema(coletor);
                     bool DaMontagem(ElementId id) => id == sistemaColuna || id == sistemaColetor;

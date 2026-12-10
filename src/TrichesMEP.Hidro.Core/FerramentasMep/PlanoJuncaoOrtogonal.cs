@@ -37,18 +37,27 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
         /// <summary>Eixos e deslocamento da boca em mm. Sem a medida das peças, fornece os rumos para a sondagem.</summary>
         public static PlanoJuncaoOrtogonal Calcular(Ponto p0, Ponto p1, Ponto r0, Ponto r1, Ponto cliqueP,
             Ponto cliqueR, bool elevada, Ponto? deslocamentoBocaMm, double minimoMm, bool permitirTrechoInclinado = false) =>
+            CalcularPorSelecao(p0, p1, r0, r1, cliqueP, cliqueR, elevada, deslocamentoBocaMm, minimoMm, permitirTrechoInclinado);
+
+        public static PlanoJuncaoOrtogonal CalcularPorSelecao(Ponto p0, Ponto p1, Ponto r0, Ponto r1, Ponto? cliqueP,
+            Ponto? cliqueR, bool elevada, Ponto? deslocamentoBocaMm, double minimoMm, bool permitirTrechoInclinado = false) =>
             Planejar(p0, p1, r0, r1, cliqueP, cliqueR, elevada, deslocamentoBocaMm, minimoMm, permitirTrechoInclinado, false);
 
         /// <summary>Para o encaixe direto, mede quanto subir a chegada se as bocas estiverem em cotas distintas.</summary>
         public static PlanoJuncaoOrtogonal ProporElevacao(Ponto p0, Ponto p1, Ponto r0, Ponto r1, Ponto cliqueP,
             Ponto cliqueR, bool elevada, Ponto deslocamentoBocaMm, double minimoMm) =>
+            ProporElevacaoPorSelecao(p0, p1, r0, r1, cliqueP, cliqueR, elevada, deslocamentoBocaMm, minimoMm);
+
+        public static PlanoJuncaoOrtogonal ProporElevacaoPorSelecao(Ponto p0, Ponto p1, Ponto r0, Ponto r1, Ponto? cliqueP,
+            Ponto? cliqueR, bool elevada, Ponto deslocamentoBocaMm, double minimoMm) =>
             Planejar(p0, p1, r0, r1, cliqueP, cliqueR, elevada, deslocamentoBocaMm, minimoMm, false, true);
 
-        private static PlanoJuncaoOrtogonal Planejar(Ponto p0, Ponto p1, Ponto r0, Ponto r1, Ponto cliqueP,
-            Ponto cliqueR, bool elevada, Ponto? deslocamentoBocaMm, double minimoMm, bool permitirTrechoInclinado, bool permitirElevarRamal)
+        private static PlanoJuncaoOrtogonal Planejar(Ponto p0, Ponto p1, Ponto r0, Ponto r1, Ponto? cliqueP,
+            Ponto? cliqueR, bool elevada, Ponto? deslocamentoBocaMm, double minimoMm, bool permitirTrechoInclinado, bool permitirElevarRamal)
         {
             if (!Medida.Finito(p0) || !Medida.Finito(p1) || !Medida.Finito(r0) || !Medida.Finito(r1) ||
-                !Medida.Finito(cliqueP) || !Medida.Finito(cliqueR) || !Medida.Finito(minimoMm) || minimoMm < 0 ||
+                (cliqueP.HasValue && !Medida.Finito(cliqueP.Value)) || (cliqueR.HasValue && !Medida.Finito(cliqueR.Value)) ||
+                !Medida.Finito(minimoMm) || minimoMm < 0 ||
                 (deslocamentoBocaMm.HasValue && !Medida.Finito(deslocamentoBocaMm.Value)))
                 throw new ArgumentException("Coordenada ou comprimento inválido para a junção ortogonal.");
 
@@ -125,9 +134,11 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
             return new PlanoJuncaoOrtogonal(centro, boca, jusante, rumoRamal, braco, manterR1 ? 1 : 0, desnivel, comprimentoDiagonal, elevacaoRamal);
         }
 
-        private static bool ClicouDepois(Ponto clique, Ponto cruzamento, Ponto direcao, string aviso)
+        private static bool ClicouDepois(Ponto? clique, Ponto cruzamento, Ponto direcao, string aviso)
         {
-            double lado = Produto(Subtrair(clique, cruzamento), direcao);
+            if (!clique.HasValue)
+                throw new InvalidOperationException("As pontas se sobrepõem nesta vista. Mude para uma vista que mostre as duas pontas. " + aviso);
+            double lado = Produto(Subtrair(clique.Value, cruzamento), direcao);
             if (Math.Abs(lado) <= Medida.Epsilon) throw new InvalidOperationException(aviso);
             return lado > 0;
         }

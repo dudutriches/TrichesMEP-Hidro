@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Plumbing;
+using TrichesMEP.Hidro.Core.FerramentasMep;
 using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria;
 
@@ -57,8 +58,10 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                 {
                     if (tubo.IsPlaceholder || !((tubo.Location as LocationCurve)?.Curve is Line linha))
                         throw new InvalidOperationException("A elevação exige tubos físicos retos no trecho de chegada.");
-                    // Pequenas imprecisões do modelo são comuns em prumadas traçadas à mão.
-                    if (elemento.Id != _ramal && linha.Direction.CrossProduct(XYZ.BasisZ).GetLength() <= 1e-4)
+                    // Em prumadas longas, a deriva absoluta pode exceder 0,5 mm mesmo com o eixo praticamente vertical.
+                    bool prumada = PlanoInspecao.EhColuna(linha.GetEndPoint(0).EmMm(), linha.GetEndPoint(1).EmMm())
+                        || linha.Direction.CrossProduct(XYZ.BasisZ).GetLength() <= 1e-4;
+                    if (elemento.Id != _ramal && prumada)
                     {
                         _prumada = tubo.Id;
                         _portaMovel = entrada.Porta;

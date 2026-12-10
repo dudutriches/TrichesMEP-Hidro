@@ -73,6 +73,30 @@ namespace TrichesMEP.Hidro.Core.Tests.FerramentasMep
             Perto(new Ponto(0, Math.Sign(y), 0), plano.DirecaoRamal);
         }
 
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void PedeOutraVistaQuandoOCliqueIndistinguivelDefineOLado(bool coletorNivelado)
+        {
+            var p0 = coletorNivelado ? new Ponto(-1000, 0, 0) : Principal(-1000);
+            var p1 = coletorNivelado ? new Ponto(1000, 0, 0) : Principal(1000);
+            var erro = Assert.Throws<InvalidOperationException>(() => PlanoJuncaoOrtogonal.CalcularPorSelecao(p0, p1,
+                Ramal(-1000, 0), Ramal(3000, 0), null, null, false, null, 2.54));
+            Assert.Contains("vista", erro.Message);
+            Assert.Contains(coletorNivelado ? "coletor" : "ramal", erro.Message);
+        }
+
+        [Theory]
+        [InlineData(100, 1000, 1)]
+        [InlineData(-1000, -100, 0)]
+        public void DecliveECruzamentoExternoDeterminamOsLadosMesmoSemClique(double y0, double y1, int mantido)
+        {
+            var plano = PlanoJuncaoOrtogonal.CalcularPorSelecao(Principal(-1000), Principal(1000), Ramal(y0, 0),
+                Ramal(y1, 0), null, null, false, null, 2.54);
+            Assert.Equal(mantido, plano.IndiceMantidoRamal);
+            Perto(Unitario(Subtrair(Principal(1000), Principal(-1000))), plano.DirecaoJusantePrincipal);
+        }
+
         [Fact]
         public void RecusaEixosParalelosOuVerticaisECliqueAmbiguo()
         {

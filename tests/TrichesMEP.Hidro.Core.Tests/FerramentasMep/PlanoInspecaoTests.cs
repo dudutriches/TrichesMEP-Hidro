@@ -97,6 +97,32 @@ namespace TrichesMEP.Hidro.Core.Tests.FerramentasMep
         }
 
         [Theory]
+        [InlineData(45)]
+        [InlineData(117)]
+        [InlineData(161)]
+        public void MantemOLimiteDeMeioMilimetroComRotacaoETranslacao(double graus)
+        {
+            double angulo = graus * Math.PI / 180;
+            var eixo = P(Math.Cos(angulo), Math.Sin(angulo));
+            var normal = P(-eixo.Y, eixo.X);
+            var baseColuna = P(135000, 87000, 6000);
+            var topo = Somar(baseColuna, P(0, 0, 3000));
+            foreach (double distancia in new[] { 0.5, 0.5001 })
+            {
+                var desvio = Escalar(normal, distancia);
+                var topoInclinado = Somar(topo, desvio);
+                bool aceito = distancia == 0.5;
+                Assert.Equal(aceito, PlanoInspecao.EhColuna(baseColuna, topoInclinado));
+                Assert.Equal(aceito, PlanoInspecao.EhColuna(topoInclinado, baseColuna));
+                var inicio = Somar(baseColuna, desvio);
+                var fim = Somar(inicio, Escalar(eixo, 2000));
+                PlanoInspecao Calcular() => PlanoInspecao.Calcular(baseColuna, topo, inicio, fim, 1, 200, 3);
+                if (aceito) Assert.NotNull(Calcular());
+                else Assert.Throws<InvalidOperationException>(() => Calcular());
+            }
+        }
+
+        [Theory]
         [InlineData(0.020, 3000, true)]
         [InlineData(0.501, 3000, false)]
         [InlineData(0.4, 5, false)]

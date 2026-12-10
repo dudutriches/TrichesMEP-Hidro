@@ -19,6 +19,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 ### Corrigido
 
+- A Junção Ortogonal confere o encaixe antes de propor uma subida e preserva o topo de prumadas com até 0,5 mm de desvio lateral. Criar Inspeção mantém o novo joelho nas seleções salvas em que estava o anterior.
 - No One Click Modelling, a verificação dos comprimentos mínimos do ramal da caixa considera a geometria das peças até a junção. As verificações de interferência do tê da alça e de quebra de declividade também foram ajustadas.
 
 ## [0.2.0-r96] - 2026-12-01

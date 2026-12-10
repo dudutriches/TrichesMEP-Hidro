@@ -42,14 +42,14 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             var sistemaP = MontadorRamal.Sistema(principal).Id;
             var sistemaR = MontadorRamal.Sistema(ramal).Id;
             double minimo = Math.Max(2.54, doc.Application.ShortCurveTolerance * Mm);
-            var cliqueP = cliquePrincipal.EmMm();
-            var cliqueR = cliqueRamal.EmMm();
+            var cliqueP = cliquePrincipal?.EmMm();
+            var cliqueR = cliqueRamal?.EmMm();
             PlanoJuncaoOrtogonal Calcular(bool elevada, Ponto? medida = null, bool prolongar = false, bool admitirSubida = false) =>
                 admitirSubida
-                    ? PlanoJuncaoOrtogonal.ProporElevacao(p0, p1, r0, r1, cliqueP, cliqueR, elevada, medida.Value, minimo)
-                    : PlanoJuncaoOrtogonal.Calcular(p0, p1, r0, r1, cliqueP, cliqueR, elevada, medida, minimo, prolongar);
+                    ? PlanoJuncaoOrtogonal.ProporElevacaoPorSelecao(p0, p1, r0, r1, cliqueP, cliqueR, elevada, medida.Value, minimo)
+                    : PlanoJuncaoOrtogonal.CalcularPorSelecao(p0, p1, r0, r1, cliqueP, cliqueR, elevada, medida, minimo, prolongar);
             var planta = Calcular(false);
-            Log.Info(FormattableString.Invariant($"Junção ortogonal a 45°: coletor {idP.IntegerValue} clique ({cliqueP.X:R},{cliqueP.Y:R},{cliqueP.Z:R}) mm, ramal {idR.IntegerValue} clique ({cliqueR.X:R},{cliqueR.Y:R},{cliqueR.Z:R}) mm, desnível ramal−coletor no cruzamento {planta.DesnivelNoCruzamentoMm:R} mm."));
+            Log.Info(FormattableString.Invariant($"Junção ortogonal a 45°: coletor {idP.IntegerValue} clique {FormatarClique(cliqueP)}, ramal {idR.IntegerValue} clique {FormatarClique(cliqueR)}, desnível ramal−coletor no cruzamento {planta.DesnivelNoCruzamentoMm:R} mm."));
             var pontaOriginalMantida = eixoR.GetEndPoint(planta.IndiceMantidoRamal);
             var ponta = ConexoesDaPrevia.Ponta(ramal, eixoR.GetEndPoint(1 - planta.IndiceMantidoRamal));
             if (ponta.IsConnected) throw new InvalidOperationException("A ponta do ramal voltada à junção precisa estar livre.");
@@ -59,13 +59,10 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             using (var grupo = new TransactionGroup(doc, Titulo))
             {
                 if (grupo.Start() != TransactionStatus.Started) throw new InvalidOperationException("O Revit não iniciou a junção ortogonal.");
-                PlanoJuncaoOrtogonal plano = null;
-                bool usarElevada = false;
+                var candidatos = new List<(PlanoJuncaoOrtogonal Plano, bool Elevada)>();
+                var erros = new List<string>();
                 OperacoesMep.EmTransacao(doc, "Medir as bocas da junção e do joelho", () =>
                 {
-                    var erros = new List<string>();
-                    PlanoJuncaoOrtogonal proposta = null;
-                    bool propostaElevada = false;
                     bool preferirElevada = planta.DesnivelNoCruzamentoMm > 0.5;
                     foreach (bool elevada in new[] { preferirElevada, !preferirElevada })
                     {
@@ -76,57 +73,67 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                             {
                                 var deslocamento = Medir((Pipe)doc.GetElement(idP), (Pipe)doc.GetElement(idR), rumo, elevada, prolongar);
                                 var candidato = Calcular(elevada, deslocamento, prolongar, confirmarElevacao != null && !prolongar);
-                                if (candidato.ElevacaoRamalMm == 0)
-                                {
-                                    plano = candidato;
-                                    usarElevada = elevada;
-                                    return;
-                                }
-                                // Guardar a menor subida medida, enquanto ainda restam tentativas
-                                // nas cotas originais, inclusive com tubo entre as duas peças.
-                                if (proposta == null || candidato.ElevacaoRamalMm < proposta.ElevacaoRamalMm)
-                                {
-                                    proposta = candidato;
-                                    propostaElevada = elevada;
-                                }
+                                candidatos.Add((candidato, elevada));
                             }
-                            catch (InvalidOperationException ex)
+                            catch (Exception ex) when (FalhaDeEncaixe(ex))
                             {
                                 erros.Add(ex.Message);
                             }
                         }
                     }
-                    if (proposta != null)
-                    {
-                        plano = proposta;
-                        usarElevada = propostaElevada;
-                        return;
-                    }
-                    throw new InvalidOperationException("A junção e o joelho não alcançam o ramal nos eixos existentes. " +
-                        string.Join(" ", erros.Distinct()));
                 });
 
-                ElevacaoDaChegada chegada = null;
-                if (plano.ElevacaoRamalMm > 0)
+                // OrderBy é estável: nas cotas originais, preserva a preferência entre os modos.
+                // A medição em tubos de ensaio só estima a montagem. Testar o corte, as peças e
+                // as ligações reais impede pedir autorização para uma subida que não cabe.
+                foreach (var candidato in candidatos.OrderBy(c => c.Plano.ElevacaoRamalMm))
                 {
-                    chegada = ElevacaoDaChegada.Preparar((Pipe)doc.GetElement(idR), (Pipe)doc.GetElement(idP),
-                        plano.IndiceMantidoRamal, plano.ElevacaoRamalMm);
-                    if (!confirmarElevacao(plano.ElevacaoRamalMm, chegada.Alcance)) throw new OperationCanceledException();
+                    var plano = candidato.Plano;
+                    bool pedirSubida = plano.ElevacaoRamalMm > 0;
+                    string alcance;
+                    using (var ensaio = new TransactionGroup(doc, Titulo))
+                    {
+                        if (ensaio.Start() != TransactionStatus.Started) throw new InvalidOperationException("O Revit não iniciou o ensaio de encaixe.");
+                        try { alcance = Montar(plano, candidato.Elevada); }
+                        catch (Exception ex) when (FalhaDeEncaixe(ex))
+                        {
+                            Reverter(ensaio);
+                            erros.Add(ex.Message);
+                            continue;
+                        }
+                        if (pedirSubida) Reverter(ensaio);
+                        else if (ensaio.Assimilate() != TransactionStatus.Committed)
+                            throw new InvalidOperationException("O Revit não confirmou o encaixe.");
+                    }
+                    if (pedirSubida)
+                    {
+                        if (!confirmarElevacao(plano.ElevacaoRamalMm, alcance)) throw new OperationCanceledException();
+                        Montar(plano, candidato.Elevada);
+                    }
+                    if (grupo.Assimilate() != TransactionStatus.Committed)
+                        throw new InvalidOperationException("O Revit não confirmou a junção ortogonal.");
+                    string montagem = !candidato.Elevada ? "em planta" : plano.ComprimentoDiagonalMm == 0 ? "elevada direta" : "elevada com trecho inclinado";
+                    Log.Info(FormattableString.Invariant($"Junção ortogonal a 45° {montagem}, coletor {idP.IntegerValue}, ramal {idR.IntegerValue}, trecho entre peças {plano.ComprimentoDiagonalMm:0.###} mm, elevação do ramal {plano.ElevacaoRamalMm / 10.0:R} cm."));
+                    return;
                 }
+                throw new InvalidOperationException("A junção e o joelho não alcançam o ramal nos eixos existentes. " +
+                    string.Join(" ", erros.Distinct()));
+            }
+
+            string Montar(PlanoJuncaoOrtogonal plano, bool usarElevada)
+            {
+                var chegada = plano.ElevacaoRamalMm == 0 ? null : ElevacaoDaChegada.Preparar(
+                    (Pipe)doc.GetElement(idR), (Pipe)doc.GetElement(idP), plano.IndiceMantidoRamal, plano.ElevacaoRamalMm);
                 XYZ fixo = pontaOriginalMantida + XYZ.BasisZ * (plano.ElevacaoRamalMm / Mm);
                 XYZ centro = plano.CentroJuncao.EmPes(), braco = plano.DirecaoBraco.EmPes().Normalize();
                 var divisao = new MontadorRamal.PrincipalDividida((Pipe)doc.GetElement(idP), centro,
                     centro + braco, 45, PlanoInspecao.ToleranciaAngularGraus);
                 var documentos = new DocumentacaoDasTomadas(doc, divisao.Tomadas);
-                if (!Montar(false) && !Montar(true))
+                if (!MontarDivisao(false) && !MontarDivisao(true))
                     throw new InvalidOperationException("A divisão do coletor alteraria uma tomada ou sua documentação.");
-                if (grupo.Assimilate() != TransactionStatus.Committed)
-                    throw new InvalidOperationException("O Revit não confirmou a junção ortogonal.");
+                return chegada?.Alcance;
 
-                string montagem = !usarElevada ? "em planta" : plano.ComprimentoDiagonalMm == 0 ? "elevada direta" : "elevada com trecho inclinado";
-                Log.Info(FormattableString.Invariant($"Junção ortogonal a 45° {montagem}, coletor {idP.IntegerValue}, ramal {idR.IntegerValue}, trecho entre peças {plano.ComprimentoDiagonalMm:0.###} mm, elevação do ramal {plano.ElevacaoRamalMm / 10.0:R} cm."));
-
-                bool Montar(bool manterHospedeiro)
+                bool MontarDivisao(bool manterHospedeiro)
                 {
                     using (var tentativa = new TransactionGroup(doc, Titulo))
                     {
@@ -186,6 +193,13 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                 }
             }
         }
+
+        private static string FormatarClique(Ponto? clique) => clique is Ponto p
+            ? FormattableString.Invariant($"({p.X:R},{p.Y:R},{p.Z:R}) mm")
+            : "sem direção na vista";
+
+        private static bool FalhaDeEncaixe(Exception ex) => ex is InvalidOperationException ||
+            ex is Autodesk.Revit.Exceptions.InvalidOperationException || ex is Autodesk.Revit.Exceptions.ArgumentException;
 
         private static Ponto Medir(Pipe principal, Pipe ramal, PlanoJuncaoOrtogonal plano, bool elevada, bool prolongar)
         {
