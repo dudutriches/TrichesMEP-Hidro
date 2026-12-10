@@ -124,7 +124,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                     throw new InvalidOperationException("O Revit não confirmou a junção ortogonal.");
 
                 string montagem = !usarElevada ? "em planta" : plano.ComprimentoDiagonalMm == 0 ? "elevada direta" : "elevada com trecho inclinado";
-                Log.Info(FormattableString.Invariant($"Junção ortogonal a 45° {montagem}, coletor {idP.IntegerValue}, ramal {idR.IntegerValue}, trecho entre peças {plano.ComprimentoDiagonalMm:0.###} mm, elevação do ramal {plano.ElevacaoRamalMm:R} mm."));
+                Log.Info(FormattableString.Invariant($"Junção ortogonal a 45° {montagem}, coletor {idP.IntegerValue}, ramal {idR.IntegerValue}, trecho entre peças {plano.ComprimentoDiagonalMm:0.###} mm, elevação do ramal {plano.ElevacaoRamalMm / 10.0:R} cm."));
 
                 bool Montar(bool manterHospedeiro)
                 {

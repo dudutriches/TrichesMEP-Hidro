@@ -30,8 +30,9 @@ namespace TrichesMEP.Hidro.Comandos.FerramentasMep
 
         private static bool ConfirmarElevacao(int idColetor, int idRamal, double subidaMm, string alcance)
         {
-            string medida = subidaMm.ToString("0.###", CultureInfo.GetCultureInfo("pt-BR")) + " mm";
-            string proposta = FormattableString.Invariant($"coletor {idColetor}, ramal {idRamal}, subida {subidaMm:R} mm");
+            double subidaCm = subidaMm / 10.0;
+            string medida = subidaCm.ToString("0.####", CultureInfo.GetCultureInfo("pt-BR")) + " cm";
+            string proposta = FormattableString.Invariant($"coletor {idColetor}, ramal {idRamal}, subida {subidaCm:R} cm");
             Log.Info($"pedido: {Titulo}, {proposta}. {alcance}");
             using (var dialogo = new TaskDialog("Junção Ortogonal a 45°")
             {
