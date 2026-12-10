@@ -15,6 +15,7 @@ Na aba **TrichesMEP Hidro**, abra **Ferramentas MEP** no painel **Modelagem**.
 
 - **Cotovelo para Cima**, **Cotovelo para Baixo**, **Cotovelo para a Esquerda** e **Cotovelo para a Direita** criam um cotovelo de 90° e 500 mm de tubo reto na saída. Se as duas pontas estiverem livres, clique perto da que deseja usar. Em tubo inclinado, a saída para cima ou para baixo mantém os 90° com o tubo. Em prumada, use esquerda ou direita conforme a orientação da vista.
 - **Extensão de Tubo** cria 500 mm de tubo no eixo de cada boca de tubulação livre, com o diâmetro da boca.
+- **Criar inspeção** conecta o pé de uma coluna de esgoto ao coletor com uma junção e um joelho de 45°. Selecione a coluna vertical e clique perto da ponta de saída do coletor que deve permanecer. Informe o comprimento **A** em milímetros, medido entre a boca reta da junção e o encaixe do tampão. A ferramenta usa as famílias das preferências de roteamento e também permite substituir um joelho que já ligue os dois tubos.
 - **Tê** liga o ramal ao principal por uma derivação. **Aparar Ramal** apara ou prolonga os lados escolhidos e os liga por um cotovelo. **Alinhar Ramal** ajusta a altura do ramal pela interseção dos eixos e mantém os tubos desconectados. Nas variantes **com Declividade**, o principal fornece a inclinação do ramal.
 - **Recalcular Declividade** ajusta a inclinação da linha principal a partir de uma ponta de saída fixa e preserva as ligações da seleção.
 

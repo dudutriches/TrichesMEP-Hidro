@@ -101,6 +101,14 @@
           "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.TeDeclividade"
         },
         {
+          "id": "CriarInspecao",
+          "texto": "Criar inspeção",
+          "grupo": "Ramal",
+          "icone": "criar-inspecao",
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.CriarInspecao",
+          "dica": "Ligue o pé da coluna de esgoto ao coletor com uma junção, um joelho de 45° e um ponto de inspeção."
+        },
+        {
           "id": "AlinharRamal",
           "texto": "Alinhar Ramal",
           "grupo": "Ramal",

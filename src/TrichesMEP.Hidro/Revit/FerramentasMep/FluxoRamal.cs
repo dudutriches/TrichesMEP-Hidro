@@ -61,7 +61,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             return comDeclividade ? nome + " com declividade" : nome;
         }
 
-        private static (Pipe Tubo, XYZ Ponto) Pedir(UIDocument ui, string pedido, ElementId excluir, bool escolherLado)
+        internal static (Pipe Tubo, XYZ Ponto) Pedir(UIDocument ui, string pedido, ElementId excluir, bool escolherLado)
         {
             Log.Info("pedido: " + pedido);
             var referencia = ui.Selection.PickObject(ObjectType.PointOnElement, new FiltroDeTrecho(excluir), pedido);

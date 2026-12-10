@@ -6,6 +6,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 ### Adicionado
 
+- Comando **Criar inspeção** para inserir a junção, o joelho de 45° e o tampão no pé da coluna de esgoto.
 - Verificação local de compilação, testes e scripts PowerShell em `tools/verificar.ps1`.
 - Suporte a conectar, alinhar e medir mangueiras Haenke nas Ferramentas MEP.
 - Instrumento de regressão para comparar resultados do Core entre duas revisões sem abrir o Revit. [Roteiro de regressão](tests/regressao/README.md)
