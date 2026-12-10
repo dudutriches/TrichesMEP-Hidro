@@ -16,12 +16,18 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
         private const double Tolerancia = 0.5 / Mm;
         private const double Angulo = PlanoInspecao.ToleranciaAngularGraus * Math.PI / 180;
         private const string NomeParametro = "Ligação em Conexão";
+        private const string NomeInversao = "Inverter Sentido da Luva";
         private readonly ElementId _donoDaSaida;
+        private readonly double _anguloJoelho;
+        private readonly bool _inverterLuva, _ligacaoDireta;
+        private Pipe _tuboEntrePecas;
+        private double _comprimentoEntrePecas;
         private readonly int _portaDaSaida, _portaInferior, _portaSuperior;
         private readonly XYZ _subida, _braco;
 
         private EncaixeDiretoDaInspecao(FamilyInstance juncao, FamilyInstance joelho,
-            (ElementId Dono, int Porta) saida, int inferior, int superior, XYZ subida, XYZ braco)
+            (ElementId Dono, int Porta) saida, int inferior, int superior, XYZ subida, XYZ braco,
+            double anguloJoelho, bool inverterLuva, bool ligacaoDireta)
         {
             Juncao = juncao;
             Joelho = joelho;
@@ -31,6 +37,9 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             _portaSuperior = superior;
             _subida = subida;
             _braco = braco;
+            _anguloJoelho = anguloJoelho;
+            _inverterLuva = inverterLuva;
+            _ligacaoDireta = ligacaoDireta;
         }
 
         internal FamilyInstance Juncao { get; }
@@ -38,12 +47,16 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
         internal double DistanciaMm { get; private set; }
         private Document Doc => Juncao.Document;
         private Connector BocaDaJuncao => ConectoresRevit.DoRevit(Doc.GetElement(_donoDaSaida), _portaDaSaida);
+        internal XYZ DeslocamentoBoca(XYZ centro) => BocaDaJuncao.Origin - centro + (Superior.Origin - Inferior.Origin);
+        internal Connector PortaDoRamo => _tuboEntrePecas == null ? Inferior : ConexoesDaPrevia.Ponta(_tuboEntrePecas, BocaDaJuncao.Origin);
+        internal Pipe TuboEntrePecas => _tuboEntrePecas;
         private Connector Inferior => ConectoresRevit.DoRevit(Joelho, _portaInferior);
         private Connector Superior => ConectoresRevit.DoRevit(Joelho, _portaSuperior);
 
         // O Revit escolhe as famílias e os DNs com trechos longos, mesmo quando as duas bolsas
         // ocupam todo o intervalo entre os vértices. Cada gabarito é desconectado e retirado.
-        internal static EncaixeDiretoDaInspecao Preparar(Pipe coluna, Pipe coletor, Pipe acesso, XYZ centro, XYZ vertice, XYZ subida)
+        internal static EncaixeDiretoDaInspecao Preparar(Pipe coluna, Pipe coletor, Pipe acesso, XYZ centro, XYZ vertice, XYZ subida,
+            double anguloJoelho = 45, bool inverterLuva = false, bool ligacaoDireta = true)
         {
             var doc = coletor.Document;
             double folga = FluxoInspecao.FolgaDeEnsaio(coletor);
@@ -70,27 +83,36 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             doc.Regenerate();
             var propriosAlto = Dependentes(alto);
             var propriosBaixo = Dependentes(baixo);
-            var joelho = FluxoInspecao.Joelho(alto, baixo, origem);
+            // Na montagem elevada a boca 1 da família Joelho 45_90 recebe o espigão da junção.
+            // A ordem dos conectores de NewElbowFitting define em qual lado nasce essa boca.
+            var joelho = inverterLuva ? FluxoInspecao.Joelho(baixo, alto, origem, anguloJoelho)
+                : FluxoInspecao.Joelho(alto, baixo, origem, anguloJoelho);
             var inferior = Liberar(baixo, propriosBaixo);
             var superior = Liberar(alto, propriosAlto);
             if (inferior.Dono != joelho.Id || superior.Dono != joelho.Id || inferior.Porta == superior.Porta)
                 throw new InvalidOperationException("O joelho precisa oferecer duas portas próprias no DN da coluna.");
-            var parametro = joelho.LookupParameter(NomeParametro);
-            if (parametro != null)
-            {
-                if (parametro.StorageType != StorageType.Integer || !parametro.Definition.GetDataType().Equals(SpecTypeId.Boolean.YesNo) ||
-                    (parametro.AsInteger() != 1 && (parametro.IsReadOnly || !parametro.Set(1))))
-                    throw new InvalidOperationException("O joelho não permite ativar Ligação em Conexão na instância.");
-                doc.Regenerate();
-            }
-            var encaixe = new EncaixeDiretoDaInspecao(juncao, joelho, saida, inferior.Porta, superior.Porta, subida, braco);
+            ConfigurarInstancia(joelho, NomeParametro, ligacaoDireta);
+            if (inverterLuva) ConfigurarInstancia(joelho, NomeInversao, true);
+            doc.Regenerate();
+            var encaixe = new EncaixeDiretoDaInspecao(juncao, joelho, saida, inferior.Porta, superior.Porta,
+                subida, braco, anguloJoelho, inverterLuva, ligacaoDireta);
             encaixe.ConferirOrientacao();
             // Para a distância procurada, ao sobrepor as portas inferiores a porta superior
             // fica exatamente no eixo da coluna. Só a projeção perpendicular à coluna define o recuo.
             XYZ transversal = (braco - braco.DotProduct(subida) * subida).Normalize();
-            XYZ entreBolsas = encaixe.BocaDaJuncao.Origin - centro + (encaixe.Superior.Origin - encaixe.Inferior.Origin);
+            XYZ entreBolsas = encaixe.DeslocamentoBoca(centro);
             encaixe.DistanciaMm = Mm * entreBolsas.DotProduct(transversal) / braco.DotProduct(transversal);
             return encaixe;
+        }
+
+        private static void ConfigurarInstancia(FamilyInstance peca, string nome, bool ativo)
+        {
+            var parametro = peca.LookupParameter(nome);
+            if (parametro == null) return;
+            int valor = ativo ? 1 : 0;
+            if (parametro.StorageType != StorageType.Integer || !parametro.Definition.GetDataType().Equals(SpecTypeId.Boolean.YesNo) ||
+                (parametro.AsInteger() != valor && (parametro.IsReadOnly || !parametro.Set(valor))))
+                throw new InvalidOperationException($"O joelho não permite configurar {nome} na instância.");
         }
 
         private static HashSet<ElementId> Dependentes(Pipe gabarito) =>
@@ -131,14 +153,24 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             a.ConnectTo(b);
         }
 
-        internal void Ligar(Pipe coluna, int mantida)
+        internal void Ligar(Pipe coluna, int mantida, XYZ bocaNoEixo = null, double comprimentoEntrePecas = 0)
         {
-            ElementTransformUtils.MoveElement(Doc, Joelho.Id, BocaDaJuncao.Origin - Inferior.Origin);
+            XYZ origem = BocaDaJuncao.Origin, destino = origem + comprimentoEntrePecas * _braco;
+            ElementTransformUtils.MoveElement(Doc, Joelho.Id, destino - Inferior.Origin);
             Doc.Regenerate();
-            Encostar(Inferior, BocaDaJuncao);
+            if (_ligacaoDireta)
+                Encostar(Inferior, BocaDaJuncao);
+            else
+            {
+                _comprimentoEntrePecas = comprimentoEntrePecas;
+                _tuboEntrePecas = FluxoInspecao.Tubo(coluna, origem, destino);
+                Doc.Regenerate();
+                Encostar(ConexoesDaPrevia.Ponta(_tuboEntrePecas, origem), BocaDaJuncao);
+                Encostar(ConexoesDaPrevia.Ponta(_tuboEntrePecas, destino), Inferior);
+            }
             Doc.Regenerate();
             var local = (LocationCurve)coluna.Location;
-            XYZ topo = local.Curve.GetEndPoint(mantida), bolsa = Superior.Origin;
+            XYZ topo = local.Curve.GetEndPoint(mantida), bolsa = bocaNoEixo ?? Superior.Origin;
             XYZ restante = topo - bolsa;
             if (restante.DotProduct(_subida) <= Doc.Application.ShortCurveTolerance ||
                 restante.CrossProduct(_subida).GetLength() > Tolerancia)
@@ -152,11 +184,23 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
         internal IReadOnlyList<int> Conferir(Pipe coluna, Pipe coletor, Pipe acesso)
         {
             ConferirOrientacao();
-            if (!Inferior.IsConnectedTo(BocaDaJuncao) || !BocaDaJuncao.IsConnectedTo(Inferior) ||
-                !LigadaA(Superior, coluna.Id) || (Joelho.LookupParameter(NomeParametro) is Parameter p && p.AsInteger() != 1))
+            bool Unidas(Connector a, Connector b) => a.IsConnectedTo(b) && b.IsConnectedTo(a) &&
+                a.Origin.DistanceTo(b.Origin) <= Tolerancia && a.CoordinateSystem.BasisZ.AngleTo(-b.CoordinateSystem.BasisZ) <= Angulo &&
+                Math.Abs(a.Radius - b.Radius) * 2 <= Tolerancia;
+            bool entrePecas = _ligacaoDireta
+                ? Unidas(Inferior, BocaDaJuncao)
+                : _tuboEntrePecas != null && Unidas(Inferior, ConexoesDaPrevia.Ponta(_tuboEntrePecas, Inferior.Origin)) &&
+                    Unidas(BocaDaJuncao, PortaDoRamo) &&
+                    (Inferior.Origin - BocaDaJuncao.Origin).DistanceTo(_comprimentoEntrePecas * _braco) <= Tolerancia;
+            if (!entrePecas || !Unidas(Superior, ConexoesDaPrevia.Ponta(coluna, Superior.Origin)) ||
+                (Joelho.LookupParameter(NomeParametro) is Parameter p && p.AsInteger() != (_ligacaoDireta ? 1 : 0)) ||
+                (_inverterLuva && Joelho.LookupParameter(NomeInversao) is Parameter luva && luva.AsInteger() != 1))
                 throw new InvalidOperationException("O Revit não manteve o encaixe direto entre a coluna, o joelho e a junção.");
-            ConexoesDaPrevia.ConferirAnguloDoJoelho(Joelho, 45, PlanoInspecao.ToleranciaAngularGraus);
-            var pecas = ConexoesDaPrevia.ConferirLigacoes(Juncao, new[] { coluna, coletor, acesso });
+            ConexoesDaPrevia.ConferirAnguloDoJoelho(Joelho, _anguloJoelho, PlanoInspecao.ToleranciaAngularGraus);
+            var pecas = _ligacaoDireta
+                ? ConexoesDaPrevia.ConferirLigacoes(Juncao, new[] { coluna, coletor, acesso })
+                : ConexoesDaPrevia.ConferirLigacoes(Juncao, new[] { _tuboEntrePecas, coletor, acesso })
+                    .Concat(ConexoesDaPrevia.ConferirLigacoes(Joelho, new[] { _tuboEntrePecas, coluna })).ToList();
             var esperadas = new HashSet<int> { Juncao.Id.IntegerValue, Joelho.Id.IntegerValue, _donoDaSaida.IntegerValue };
             if (!esperadas.SetEquals(pecas))
                 throw new InvalidOperationException("O encaixe introduziu peças além do joelho, da junção e da redução prevista.");

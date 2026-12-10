@@ -124,6 +124,15 @@ namespace TrichesMEP.Hidro.Loader
     }
 
     [Transaction(TransactionMode.Manual)]
+    public sealed class Cmd_ComandoJuncaoOrtogonal45 : IExternalCommand
+    {
+        public Result Execute(ExternalCommandData commandData, ref string message, ElementSet elements)
+        {
+            return Encaminhador.Executar(App.Comando("ComandoJuncaoOrtogonal45"), commandData, ref message, elements);
+        }
+    }
+
+    [Transaction(TransactionMode.Manual)]
     public sealed class Cmd_CriarInspecao : IExternalCommand
     {
         public Result Execute(ExternalCommandData commandData, ref string message, ElementSet elements)

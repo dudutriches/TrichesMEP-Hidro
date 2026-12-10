@@ -1,0 +1,190 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Autodesk.Revit.DB;
+using Autodesk.Revit.DB.Plumbing;
+using TrichesMEP.Hidro.Core.FerramentasMep;
+using TrichesMEP.Hidro.Core.Geometria;
+using TrichesMEP.Hidro.Core.Infra;
+using TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria;
+
+namespace TrichesMEP.Hidro.Revit.FerramentasMep
+{
+    internal static class FluxoJuncaoOrtogonal
+    {
+        private const string Titulo = "Junção ortogonal a 45°";
+        private const double Mm = Medida.MmPorPe;
+
+        internal static void Aplicar(Pipe principal, XYZ cliquePrincipal, Pipe ramal, XYZ cliqueRamal)
+        {
+            var doc = principal.Document;
+            if (!doc.Equals(ramal.Document) || principal.Id == ramal.Id)
+                throw new InvalidOperationException("Selecione dois tubos diferentes do mesmo modelo.");
+            if (new[] { principal, ramal }.Any(p => p.IsPlaceholder || p.Pinned || p.GroupId != ElementId.InvalidElementId ||
+                p.ReferenceLevel == null || MontadorRamal.Sistema(p) == null))
+                throw new InvalidOperationException("Selecione tubos físicos editáveis, com nível e sistema de tubulação.");
+            if (ramal.Diameter > principal.Diameter + 0.5 / Mm)
+                throw new InvalidOperationException("O DN do coletor deve comportar o DN do ramal.");
+
+            Line eixoP = Eixo(principal), eixoR = Eixo(ramal);
+            XYZ direcaoOriginalP = eixoP.Direction, direcaoOriginalR = eixoR.Direction;
+            var p0 = eixoP.GetEndPoint(0).EmMm();
+            var p1 = eixoP.GetEndPoint(1).EmMm();
+            var r0 = eixoR.GetEndPoint(0).EmMm();
+            var r1 = eixoR.GetEndPoint(1).EmMm();
+            var idP = principal.Id;
+            var idR = ramal.Id;
+            var redePrincipal = principal.MEPSystem?.Id;
+            var sistemaP = MontadorRamal.Sistema(principal).Id;
+            var sistemaR = MontadorRamal.Sistema(ramal).Id;
+            double minimo = Math.Max(2.54, doc.Application.ShortCurveTolerance * Mm);
+            PlanoJuncaoOrtogonal Calcular(bool elevada, Ponto? medida = null, bool prolongar = false) =>
+                PlanoJuncaoOrtogonal.Calcular(p0, p1, r0, r1, cliquePrincipal.EmMm(), cliqueRamal.EmMm(), elevada, medida, minimo, prolongar);
+            var planta = Calcular(false);
+            var fixo = eixoR.GetEndPoint(planta.IndiceMantidoRamal);
+            var ponta = ConexoesDaPrevia.Ponta(ramal, eixoR.GetEndPoint(1 - planta.IndiceMantidoRamal));
+            if (ponta.IsConnected) throw new InvalidOperationException("A ponta do ramal voltada à junção precisa estar livre.");
+
+            // A medição usa as regras e os DNs do projeto. Toda sondagem roda dentro de uma
+            // subtransação revertida antes de dividir o coletor ou alterar o ramal existente.
+            using (var grupo = new TransactionGroup(doc, Titulo))
+            {
+                if (grupo.Start() != TransactionStatus.Started) throw new InvalidOperationException("O Revit não iniciou a junção ortogonal.");
+                PlanoJuncaoOrtogonal plano = null;
+                bool usarElevada = false;
+                OperacoesMep.EmTransacao(doc, "Medir as bocas da junção e do joelho", () =>
+                {
+                    var erros = new List<string>();
+                    bool preferirElevada = planta.DesnivelNoCruzamentoMm > 0.5;
+                    foreach (bool elevada in new[] { preferirElevada, !preferirElevada })
+                    {
+                        var rumo = elevada ? Calcular(true) : planta;
+                        foreach (bool prolongar in elevada ? new[] { false, true } : new[] { false })
+                        {
+                            try
+                            {
+                                var deslocamento = Medir((Pipe)doc.GetElement(idP), (Pipe)doc.GetElement(idR), rumo, elevada, prolongar);
+                                plano = Calcular(elevada, deslocamento, prolongar);
+                                usarElevada = elevada;
+                                return;
+                            }
+                            catch (InvalidOperationException ex)
+                            {
+                                erros.Add(ex.Message);
+                            }
+                        }
+                    }
+                    throw new InvalidOperationException("A junção e o joelho não alcançam o ramal nos eixos existentes. " +
+                        string.Join(" ", erros.Distinct()));
+                });
+
+                XYZ centro = plano.CentroJuncao.EmPes(), braco = plano.DirecaoBraco.EmPes().Normalize();
+                var divisao = new MontadorRamal.PrincipalDividida((Pipe)doc.GetElement(idP), centro,
+                    centro + braco, 45, PlanoInspecao.ToleranciaAngularGraus);
+                var documentos = new DocumentacaoDasTomadas(doc, divisao.Tomadas);
+                if (!Montar(false) && !Montar(true))
+                    throw new InvalidOperationException("A divisão do coletor alteraria uma tomada ou sua documentação.");
+                if (grupo.Assimilate() != TransactionStatus.Committed)
+                    throw new InvalidOperationException("O Revit não confirmou a junção ortogonal.");
+
+                string montagem = !usarElevada ? "em planta" : plano.ComprimentoDiagonalMm == 0 ? "elevada direta" : "elevada com trecho inclinado";
+                Log.Info(FormattableString.Invariant($"Junção ortogonal a 45° {montagem}, coletor {idP.IntegerValue}, ramal {idR.IntegerValue}, trecho entre peças {plano.ComprimentoDiagonalMm:0.###} mm."));
+
+                bool Montar(bool manterHospedeiro)
+                {
+                    using (var tentativa = new TransactionGroup(doc, Titulo))
+                    {
+                        if (tentativa.Start() != TransactionStatus.Started) throw new InvalidOperationException("O Revit não iniciou a divisão.");
+                        var tuboP = (Pipe)doc.GetElement(idP);
+                        var tuboR = (Pipe)doc.GetElement(idR);
+                        var trecho = new TrechoParaEncaixe(tuboR, plano.IndiceMantidoRamal, fixo, plano.BocaNoRamal.EmPes(), true);
+                        EncaixeDiretoDaInspecao encaixe = null;
+                        try
+                        {
+                            OperacoesMep.EmTransacao(doc, "Unir o ramal ao coletor", () =>
+                            {
+                                divisao.Dividir(manterHospedeiro);
+                                // Reproduzir a ordem das portas da sondagem independentemente da orientação original da linha.
+                                XYZ jusante = plano.DirecaoJusantePrincipal.EmPes().Normalize();
+                                bool primeiraAJusante = (Eixo(tuboP).Evaluate(0.5, true) - centro).DotProduct(jusante) > 0;
+                                encaixe = Preparar(tuboR, primeiraAJusante ? tuboP : divisao.NovaMetade,
+                                    primeiraAJusante ? divisao.NovaMetade : tuboP, centro, plano, usarElevada, plano.ComprimentoDiagonalMm > 0);
+                                divisao.RegistrarJuncao(encaixe.Juncao);
+                                encaixe.Ligar(tuboR, plano.IndiceMantidoRamal, plano.BocaNoRamal.EmPes(), plano.ComprimentoDiagonalMm / Mm);
+                                foreach (int id in encaixe.Conferir(tuboR, tuboP, divisao.NovaMetade))
+                                    OperacoesMep.AplicarFaseDaVista(doc, doc.GetElement(new ElementId(id)));
+                                if (encaixe.TuboEntrePecas != null) OperacoesMep.AplicarFaseDaVista(doc, encaixe.TuboEntrePecas);
+                                doc.Regenerate();
+                            });
+                        }
+                        catch (MontadorRamal.TomadaPerdidaNoCorte) when (!manterHospedeiro)
+                        {
+                            return Reverter(tentativa);
+                        }
+                        if (!documentos.Preservada(doc)) return Reverter(tentativa);
+                        if (redePrincipal != null) FluxoTe.PreservarRede(doc, idP, redePrincipal, divisao, documentos, Titulo);
+                        divisao.Conferir(encaixe.PortaDoRamo);
+                        // O Revit pode atribuir o sistema do coletor ao ramal quando os tipos são
+                        // conciliáveis. Os vizinhos existentes continuam protegidos pelo trecho.
+                        var atualR = MontadorRamal.Sistema(tuboR)?.Id;
+                        if (atualR != sistemaR && atualR != sistemaP)
+                            throw new InvalidOperationException("A união atribuiu ao ramal um sistema alheio aos tubos selecionados.");
+                        trecho.Conferir(conferirSistema: false);
+                        encaixe.Conferir(tuboR, tuboP, divisao.NovaMetade);
+                        ConferirDirecao(tuboP, direcaoOriginalP);
+                        ConferirDirecao(divisao.NovaMetade, direcaoOriginalP);
+                        ConferirDirecao(tuboR, direcaoOriginalR);
+                        if (tentativa.Assimilate() != TransactionStatus.Committed) throw new InvalidOperationException("O Revit não confirmou o encaixe.");
+                        return true;
+                    }
+                }
+            }
+        }
+
+        private static Ponto Medir(Pipe principal, Pipe ramal, PlanoJuncaoOrtogonal plano, bool elevada, bool prolongar)
+        {
+            var doc = principal.Document;
+            using (var sonda = new SubTransaction(doc))
+            {
+                if (sonda.Start() != TransactionStatus.Started) throw new InvalidOperationException("O Revit não iniciou a medição das peças.");
+                double folga = FluxoInspecao.FolgaDeEnsaio(principal);
+                XYZ centro = plano.CentroJuncao.EmPes() + XYZ.BasisZ * (5 * folga);
+                XYZ jusante = plano.DirecaoJusantePrincipal.EmPes().Normalize();
+                var saida = FluxoInspecao.Tubo(principal, centro, centro + folga * jusante);
+                var entrada = FluxoInspecao.Tubo(principal, centro - folga * jusante, centro);
+                doc.Regenerate();
+                var encaixe = Preparar(ramal, saida, entrada, centro, plano, elevada, prolongar);
+                var medida = encaixe.DeslocamentoBoca(centro).EmMm();
+                if (sonda.RollBack() != TransactionStatus.RolledBack) throw new InvalidOperationException("O Revit não desfez a medição das peças.");
+                return medida;
+            }
+        }
+
+        private static EncaixeDiretoDaInspecao Preparar(Pipe ramal, Pipe saida, Pipe entrada, XYZ centro,
+            PlanoJuncaoOrtogonal plano, bool elevada, bool prolongar)
+        {
+            XYZ braco = plano.DirecaoBraco.EmPes().Normalize();
+            XYZ rumoRamal = plano.DirecaoRamal.EmPes().Normalize();
+            return EncaixeDiretoDaInspecao.Preparar(ramal, saida, entrada, centro, centro + braco, rumoRamal,
+                elevada ? 90 : 45, inverterLuva: elevada, ligacaoDireta: !prolongar);
+        }
+
+        private static bool Reverter(TransactionGroup tentativa)
+        {
+            if (tentativa.RollBack() != TransactionStatus.RolledBack)
+                throw new InvalidOperationException("O Revit não conseguiu reverter a tentativa de corte.");
+            return false;
+        }
+
+        private static Line Eixo(Pipe tubo) => (tubo.Location as LocationCurve)?.Curve as Line ??
+            throw new InvalidOperationException("Selecione dois trechos retos de tubulação.");
+
+        private static void ConferirDirecao(Pipe tubo, XYZ direcaoAntes)
+        {
+            // Comparar em 3D inclusive em trechos curtos, nos quais uma pequena mudança de cota alteraria a inclinação.
+            var agora = Eixo(tubo).Direction;
+            if (Math.Min(agora.AngleTo(direcaoAntes), agora.AngleTo(-direcaoAntes)) > 1e-6)
+                throw new InvalidOperationException("A montagem alteraria a direção ou a inclinação de um tubo existente.");
+        }
+    }
+}
