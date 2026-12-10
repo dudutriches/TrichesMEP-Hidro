@@ -43,6 +43,8 @@ jobs:
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tests/ferramentas/instalar.tests.ps1
       - name: Empacotamento simulado e instalação do pacote gerado
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tests/ferramentas/empacotar.tests.ps1
+      - name: Proteção dos arquivos do ensaio de inspeção
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests/ferramentas/inspecao-runner.tests.ps1
       - name: Escopo desta verificação
         if: always()
         shell: pwsh

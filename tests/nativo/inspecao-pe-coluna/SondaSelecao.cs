@@ -63,14 +63,12 @@ public static partial class TaskCommand
                 testes.Add(TestarPar(copia,coluna,coletor,Sistema(coluna).Id != Sistema(coletor).Id,invertida,aplicar));
             if (tubos.Length == 6)
             {
-                var alturas = BocasMontagem(tubos[4],tubos[5]);
-                var juncao = VizinhoOposto(tubos[5],Extremo(tubos[5],false));
-                var acesso = Vizinhos(juncao).OfType<Pipe>().Single(p=>p.Id != tubos[5].Id);
-                double aMedido = ((LocationCurve)acesso.Location).Curve.Length * Mm;
-                resultado["AObservadoAposAjusteManualMm"] = aMedido;
-                foreach (double comprimento in new[]{2.6,50.0,150.0,200.0,aMedido}.Distinct())
-                    testes.Add(TestarPar(copia,tubos[4],tubos[5],false,false,aplicar,comprimento,alturas,
-                        (cfg.comprimentosComInterferencia ?? new double[0]).Contains(comprimento)));
+                try { ConferirReferencia(copia,tubos[4],tubos[5],cfg,aplicar,resultado,testes); }
+                catch (InvalidOperationException ex) {
+                    testes.Add(new Dictionary<string,object> {
+                        { "aprovado", false }, { "caso", "referência manual" }, { "falha", ex.Message }
+                    });
+                }
             }
             if (aplicar != null)
             {
@@ -78,20 +76,29 @@ public static partial class TaskCommand
                 var sistema = (PipingSystemType)copia.GetElement(Sistema(tubos[0]).Id);
                 var nivel = (Level)copia.GetElement(tubos[0].ReferenceLevel.Id);
                 foreach (var invertida in new[] { false, true })
+                foreach (var extremosInvertidos in new[] { false, true })
                 {
                     int substituicoes = 0;
+                    bool ladoCorreto = false;
                     var caso = Caso(copia, null, "joelho existente", tipo, sistema, nivel, (coluna, coletor, pe, a) => {
+                        var comum = EntradaComJoelho(coluna,coletor);
+                        var entrada = EntradaColetor(coluna,coletor);
+                        var outra = OutraPonta(coletor,entrada);
+                        ladoCorreto = comum != null && comum.Origin.DistanceTo(entrada)*Mm < 0.1 &&
+                            entrada.DistanceTo(pe) < outra.DistanceTo(pe);
                         Func<double,bool,double> escolher = (minimo,substituir) => {
                             if (substituir) ++substituicoes;
                             return a;
                         };
-                        var args = invertida ? new object[] { coletor,pe,coluna,pe,escolher } : new object[] { coluna,pe,coletor,pe,escolher };
+                        var args = invertida ? new object[] { coletor,entrada,coluna,pe,escolher } : new object[] { coluna,pe,coletor,entrada,escolher };
                         aplicar.Invoke(null,args);
-                    });
+                    }, extremosInvertidos);
+                    caso["extremosColetorInvertidos"] = extremosInvertidos;
+                    caso["ladoDoJoelhoIdentificado"] = ladoCorreto;
                     caso["caso"] = "coletor nivelado com joelho existente";
                     caso["primeiro"] = invertida ? "coletor" : "coluna";
                     caso["substituicaoIdentificada"] = substituicoes == 1;
-                    caso["aprovado"] = (bool)caso["aprovado"] && substituicoes == 1;
+                    caso["aprovado"] = (bool)caso["aprovado"] && substituicoes == 1 && ladoCorreto;
                     testes.Add(caso);
                 }
             }
@@ -107,6 +114,44 @@ public static partial class TaskCommand
         return json.Serialize(resultado);
     }
 
+    static void ConferirReferencia(Document copia, Pipe coluna, Pipe coletor, ConfiguracaoPares cfg, MethodInfo aplicar,
+        Dictionary<string,object> resultado, List<Dictionary<string,object>> testes)
+    {
+        // Uma referência manual deve ter o caminho físico coluna -> joelho -> junção -> coletor,
+        // além da saída da junção ligada ao tampão por um tubo. Um joelho simples não mede essas bocas.
+        const string motivo = "O par de referência precisa conectar a coluna ao coletor por joelho, junção e acesso com tampão.";
+        var joelho = Ligados(Portas(coluna).OrderBy(p => p.Origin.Z).First()).OfType<FamilyInstance>().SingleOrDefault();
+        var mecanico = joelho == null ? null : joelho.MEPModel as MechanicalFitting;
+        if (mecanico == null || mecanico.PartType != PartType.Elbow) throw new InvalidOperationException(motivo);
+        var juncao = JuncaoDoColetor(joelho,coletor);
+        if (juncao == null) throw new InvalidOperationException(motivo);
+        var acesso = Vizinhos(juncao).OfType<Pipe>().SingleOrDefault(p => p.Id != coletor.Id);
+        if (acesso == null || !Vizinhos(acesso).OfType<FamilyInstance>().Any(f => {
+            var m = f.MEPModel as MechanicalFitting;
+            return m != null && (m.PartType == PartType.Cap || m.PartType == PartType.EndCap);
+        })) throw new InvalidOperationException(motivo);
+        var entrada = Portas(coletor).Single(p => Liga(p,juncao)).Origin;
+        var alturas = BocasMontagem(coluna,coletor,OutraPonta(coletor,entrada));
+        double aMedido = ((LocationCurve)acesso.Location).Curve.Length * Mm;
+        resultado["AObservadoAposAjusteManualMm"] = aMedido;
+        foreach (double comprimento in new[]{2.6,50.0,150.0,200.0,aMedido}.Distinct())
+            testes.Add(TestarPar(copia,coluna,coletor,false,false,aplicar,comprimento,alturas,
+                (cfg.comprimentosComInterferencia ?? new double[0]).Contains(comprimento)));
+        if (aplicar != null)
+        {
+            // Uma única boca deliberadamente afastada precisa reprovar uma montagem que passa nas demais medidas.
+            var deslocado = (XYZ[])alturas.Clone();
+            deslocado[1] += XYZ.BasisX * (2 / Mm);
+            var controle = TestarPar(copia,coluna,coletor,false,false,aplicar,aMedido,deslocado);
+            bool reprovouPelaReferencia = controle.ContainsKey("posicoesManuaisAte05Mm") &&
+                !(bool)controle["posicoesManuaisAte05Mm"] && !(bool)controle["aprovado"] &&
+                (bool)controle["montagemValida"] && (bool)controle["sistemasPreservados"] &&
+                (bool)controle["extremosEVizinhosPreservados"];
+            resultado["controleBocaDeslocada"] = controle;
+            if (!reprovouPelaReferencia) throw new InvalidOperationException("A sonda não detectou a boca de referência deslocada.");
+        }
+    }
+
     static Dictionary<string, object> TestarPar(Document copia, Pipe colunaFonte, Pipe coletorFonte,
         bool misto, bool invertida, MethodInfo aplicar, double comprimentoMm = 200, XYZ[] alvoManual = null, bool colisaoEsperada = false)
     {
@@ -120,12 +165,14 @@ public static partial class TaskCommand
                 var deslocamento = XYZ.Zero;
                 var cDisco = copia.GetElement(colunaFonte.Id) as Pipe;
                 var hDisco = copia.GetElement(coletorFonte.Id) as Pipe;
+                var entradaFonte = EntradaColetor(colunaFonte,coletorFonte);
+                var saidaFonte = OutraPonta(coletorFonte,entradaFonte);
                 bool mesmosExtremos = cDisco != null && hDisco != null && cDisco.UniqueId == colunaFonte.UniqueId &&
                     hDisco.UniqueId == coletorFonte.UniqueId && Extremo(cDisco,true).DistanceTo(Extremo(colunaFonte,true))*Mm < 0.1 &&
-                    Extremo(hDisco,false).DistanceTo(Extremo(coletorFonte,false))*Mm < 0.1;
-                bool joelhoGravado = mesmosExtremos && JoelhoComum(cDisco,hDisco);
+                    Portas(hDisco).Any(p => p.Origin.DistanceTo(saidaFonte)*Mm < 0.1);
+                bool joelhoGravado = mesmosExtremos && EntradaComJoelho(cDisco,hDisco) != null;
                 if (!misto && (joelhoGravado || (IgualAoVivo(colunaFonte,cDisco) && IgualAoVivo(coletorFonte,hDisco) &&
-                    VizinhosNaPonta(cDisco,Extremo(cDisco,false)).Length == 0 && VizinhosNaPonta(hDisco,Extremo(hDisco,true)).Length == 0)))
+                    VizinhosNaPonta(cDisco,Extremo(cDisco,false)).Length == 0 && VizinhosNaPonta(hDisco,entradaFonte).Length == 0)))
                 {
                     coluna = cDisco;
                     coletor = hDisco;
@@ -138,28 +185,28 @@ public static partial class TaskCommand
                     if (misto)
                     {
                         var pe = Extremo(colunaFonte,false);
-                        var livre = Extremo(coletorFonte,true);
-                        var eixo = livre - Extremo(coletorFonte,false);
+                        var livre = entradaFonte;
+                        var eixo = livre - saidaFonte;
                         var normal = new XYZ(-eixo.Y,eixo.X,0).Normalize();
                         moverColuna += normal * (livre-pe).DotProduct(normal);
                     }
                     using (var t = new Transaction(copia,"Copiar tubos e vizinhos da sessão"))
                     {
                         t.Start();
-                        coluna = CopiarTubo(copia, colunaFonte, moverColuna, true);
-                        coletor = CopiarTubo(copia, coletorFonte, mover, false);
+                        coluna = CopiarTubo(copia, colunaFonte, moverColuna, Extremo(colunaFonte,true));
+                        coletor = CopiarTubo(copia, coletorFonte, mover, saidaFonte);
                         if (t.Commit() != TransactionStatus.Committed) throw new InvalidOperationException("Falha ao copiar os tubos.");
                     }
                     r["origem"] = misto ? "cópia das duas redes em plano comum" : "cópia dos tubos e vizinhos da sessão, transladados juntos";
                     deslocamento = mover;
                 }
                 var peColuna = Extremo(coluna,false);
-                var pontaLivre = Extremo(coletor,true);
+                var extremoColetor = saidaFonte + deslocamento;
+                var pontaLivre = OutraPonta(coletor, extremoColetor);
                 var extremoColuna = Extremo(coluna,true);
-                var extremoColetor = Extremo(coletor,false);
                 var colAntes = VizinhosNaPonta(coluna,extremoColuna);
                 var colHAntes = VizinhosNaPonta(coletor,extremoColetor);
-                if (colAntes.Length == 0 || colHAntes.Length == 0 || (!JoelhoComum(coluna,coletor) &&
+                if (colAntes.Length == 0 || colHAntes.Length == 0 || (EntradaComJoelho(coluna,coletor) == null &&
                     (VizinhosNaPonta(coluna,peColuna).Length != 0 || VizinhosNaPonta(coletor,pontaLivre).Length != 0)))
                     throw new InvalidOperationException("A cópia não conservou as pontas livres e os vizinhos externos da fonte.");
                 var cSistema = Sistema(coluna); var hSistema = Sistema(coletor);
@@ -199,17 +246,23 @@ public static partial class TaskCommand
                     colHAntes.SequenceEqual(VizinhosNaPonta(coletor,extremoColetor));
                 r["extremosEVizinhosPreservados"] = vizinhos;
                 bool montagem = Medir(r,coluna,coletor,extremoColuna,extremoColetor,pontaLivre,comprimentoMm,false);
-                bool sistemasPreservados = Sistema(coluna).Id == cSistema.Id && Sistema(coletor).Id == hSistema.Id &&
-                    (string)r["sistemaInspecao"] == hSistema.Name;
+                r["montagemValida"] = montagem;
+                var originais = new[] { cSistema.Id, hSistema.Id };
+                var sistemaFinalColetor = Sistema(coletor).Id;
+                bool sistemasPreservados = originais.Contains(Sistema(coluna).Id) && originais.Contains(sistemaFinalColetor) &&
+                    (int)r["idSistemaInspecao"] == sistemaFinalColetor.IntegerValue;
                 r["sistemasPreservados"] = sistemasPreservados;
+                bool posicoesConferem = true;
                 if (alvoManual != null)
                 {
-                    var pontos = BocasMontagem(coluna,coletor);
+                    var pontos = BocasMontagem(coluna,coletor,extremoColetor);
                     var desvios = pontos.Select((p,i)=>(p-deslocamento).DistanceTo(alvoManual[i])*Mm).ToArray();
                     r["deltaBocaJoelhoColunaMm"] = desvios[0]; r["deltaBocaJoelhoJuncaoMm"] = desvios[1];
-                    r["deltaBocaJuncaoColetorMm"] = desvios[2]; r["posicoesManuaisAte05Mm"] = desvios.All(d=>d < 0.5);
+                    r["deltaBocaJuncaoColetorMm"] = desvios[2];
+                    posicoesConferem = desvios.All(d => d <= 0.5);
+                    r["posicoesManuaisAte05Mm"] = posicoesConferem;
                 }
-                r["aprovado"] = !colisaoEsperada && pedidos == 1 && vizinhos && montagem && sistemasPreservados;
+                r["aprovado"] = !colisaoEsperada && pedidos == 1 && vizinhos && montagem && sistemasPreservados && posicoesConferem;
             }
             catch (Exception e) { r["falha"] = e.Message; }
             finally { g.RollBack(); }
@@ -224,20 +277,56 @@ public static partial class TaskCommand
         return Math.Abs((pe-a).DotProduct(new XYZ(-rumo.Y,rumo.X,0)))*Mm;
     }
 
-    static XYZ[] BocasMontagem(Pipe coluna, Pipe coletor)
+    static XYZ[] BocasMontagem(Pipe coluna, Pipe coletor, XYZ saida)
     {
         var joelho = VizinhoOposto(coluna,Extremo(coluna,true));
-        var juncao = VizinhoOposto(coletor,Extremo(coletor,false));
+        var juncao = VizinhoOposto(coletor,saida);
         return new[] { Portas(joelho).Single(p=>Liga(p,coluna)).Origin,Portas(joelho).Single(p=>!Liga(p,coluna)).Origin,
             Portas(juncao).Single(p=>Liga(p,coletor)).Origin };
     }
 
-    static bool JoelhoComum(Pipe coluna, Pipe coletor)
+    static Connector EntradaComJoelho(Pipe coluna, Pipe coletor)
     {
         var pe = Portas(coluna).OrderBy(p=>p.Origin.Z).First();
-        var entrada = Portas(coletor).OrderByDescending(p=>p.Origin.Z).First();
-        var f = Ligados(pe).OfType<FamilyInstance>().SingleOrDefault();
-        return f != null && ((MechanicalFitting)f.MEPModel).PartType == PartType.Elbow && Liga(entrada,f);
+        var joelho = Ligados(pe).OfType<FamilyInstance>().SingleOrDefault();
+        if (joelho == null || ((MechanicalFitting)joelho.MEPModel).PartType != PartType.Elbow) return null;
+        return Portas(coletor).SingleOrDefault(p => Liga(p,joelho));
+    }
+
+    static XYZ EntradaColetor(Pipe coluna, Pipe coletor)
+    {
+        var comum = EntradaComJoelho(coluna,coletor);
+        if (comum != null) return comum.Origin;
+        var portas = Portas(coletor);
+        var livres = portas.Where(p => !p.IsConnected).ToArray();
+        if (livres.Length == 1) return livres[0].Origin;
+
+        // Na montagem manual ambas as pontas podem estar ocupadas. Siga o joelho até a junção de referência.
+        var pe = Extremo(coluna,false);
+        var joelho = Ligados(Portas(coluna).OrderBy(p=>p.Origin.Z).First()).OfType<FamilyInstance>().SingleOrDefault();
+        if (joelho != null)
+        {
+            var juncao = JuncaoDoColetor(joelho,coletor);
+            if (juncao != null) return portas.Single(p=>Liga(p,juncao)).Origin;
+        }
+        // Para tubos sem ligação identificável, o clique simulado fica na extremidade de montante;
+        // em coletores nivelados usa a ponta mais próxima ao pé da coluna.
+        return Math.Abs(portas[0].Origin.Z-portas[1].Origin.Z)*Mm < 0.001
+            ? portas.OrderBy(p=>p.Origin.DistanceTo(pe)).First().Origin
+            : portas.OrderByDescending(p=>p.Origin.Z).First().Origin;
+    }
+
+    static FamilyInstance JuncaoDoColetor(FamilyInstance joelho, Pipe coletor)
+    {
+        var vizinhos = Vizinhos(joelho).OfType<FamilyInstance>().ToArray();
+        var ligados = vizinhos.Concat(vizinhos.Where(f => ((MechanicalFitting)f.MEPModel).PartType == PartType.Transition)
+            .SelectMany(Vizinhos).OfType<FamilyInstance>());
+        return ligados.SingleOrDefault(f => Portas(f).Length == 3 && Vizinhos(f).Any(e => e.Id == coletor.Id));
+    }
+
+    static XYZ OutraPonta(Pipe tubo, XYZ conhecida)
+    {
+        return Portas(tubo).Single(p => p.Origin.DistanceTo(conhecida)*Mm > 0.2).Origin;
     }
 
     static bool IgualAoVivo(Pipe vivo, Pipe gravado)
@@ -259,9 +348,9 @@ public static partial class TaskCommand
             .Select(o => o.Owner.Id.IntegerValue + "/" + o.Id).OrderBy(s=>s).ToArray();
     }
 
-    static Pipe CopiarTubo(Document copia, Pipe fonte, XYZ mover, bool preservarTopo)
+    static Pipe CopiarTubo(Document copia, Pipe fonte, XYZ mover, XYZ pontaPreservada)
     {
-        var protegida = Portas(fonte).OrderBy(p=>p.Origin.DistanceTo(Extremo(fonte,preservarTopo))).First();
+        var protegida = Portas(fonte).Single(p=>p.Origin.DistanceTo(pontaPreservada)*Mm < 0.2);
         var ids = new[] {fonte.Id}.Concat(Ligados(protegida).Select(e=>e.Id)).Distinct().ToArray();
         using (var op = new CopyPasteOptions())
         {
@@ -274,6 +363,7 @@ public static partial class TaskCommand
 
     static bool ExtremosIguais(Pipe fonte,Pipe copia,XYZ mover)
     {
-        return new[]{false,true}.All(alto=>(Extremo(fonte,alto)+mover).DistanceTo(Extremo(copia,alto))*Mm < 0.2);
+        var portasCopia = Portas(copia);
+        return Portas(fonte).All(p => portasCopia.Any(c => (p.Origin+mover).DistanceTo(c.Origin)*Mm < 0.2));
     }
 }
