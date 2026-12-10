@@ -86,7 +86,10 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             }
 
             internal PrincipalDividida(Pipe principal, XYZ centro, XYZ pontaMantida, double anguloGraus, double toleranciaGraus)
-                : this(principal, centro, pontaMantida, false)
+                : this(principal, centro, pontaMantida, anguloGraus, toleranciaGraus, null) { }
+
+            private PrincipalDividida(Pipe principal, XYZ centro, XYZ pontaMantida, double anguloGraus, double toleranciaGraus, Pipe continuacao)
+                : this(principal, centro, pontaMantida, false, continuacao)
             {
                 _sinalizarPerdaDeTomada = true;
                 _angulo = anguloGraus * Math.PI / 180;
@@ -95,13 +98,14 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 _anguloDoToco = Math.Acos(Math.Min(1, Math.Abs(_braco.DotProduct(_eixo))));
             }
 
-            private PrincipalDividida(Pipe principal, XYZ centro, XYZ adjacente, bool usarFolgaDoTracado)
+            private PrincipalDividida(Pipe principal, XYZ centro, XYZ adjacente, bool usarFolgaDoTracado, Pipe continuacao = null)
             {
                 _doc = principal.Document;
                 _principalId = principal.Id;
                 Connector[] extremidades = Pontas(principal);
-                _inicio = extremidades[0].Origin;
-                _fim = extremidades[1].Origin;
+                _inicio = continuacao == null ? extremidades[0].Origin : extremidades.OrderByDescending(c => c.Origin.DistanceTo(centro)).First().Origin;
+                _fim = continuacao == null ? extremidades[1].Origin : Pontas(continuacao).OrderByDescending(c => c.Origin.DistanceTo(centro)).First().Origin;
+                _outraId = continuacao?.Id;
                 _eixo = (_fim - _inicio).Normalize();
                 _dnMm = DnMm(extremidades[0]);
                 _tipoId = principal.GetTypeId();
@@ -121,7 +125,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 double sobra = Math.Min(distancia, _inicio.DistanceTo(_fim) - distancia);
                 if (sobra < minimo - 1e-9)
                     throw new InvalidOperationException($"Restam {Centimetros(sobra * Medida.MmPorPe, "0.####")} até a extremidade e a junção requer {Centimetros(minimo * Medida.MmPorPe, "0.####")}.");
-                _vizinhos = LerVizinhos(principal).ToArray();
+                _vizinhos = continuacao == null ? LerVizinhos(principal).ToArray() : LerVizinhos(principal).Concat(LerVizinhos(continuacao)).ToArray();
                 if (_vizinhos.Any(v => v.TipoLocal != ConnectorType.End &&
                     Math.Abs((v.PosicaoLocal - _centro).DotProduct(_eixo)) <= ToleranciaPes))
                     throw new InvalidOperationException("Já existe uma tomada no ponto de divisão da principal. Escolha outro ponto.");
@@ -138,6 +142,20 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 if (_outraId == ElementId.InvalidElementId) throw new InvalidOperationException("O Revit não dividiu o tubo principal.");
                 _doc.Regenerate();
                 ReporLigacoesDoCorte(manterHospedeiroDasTomadas);
+                return LigarAsTresPontas(ramoId, !manterHospedeiroDasTomadas);
+            }
+
+            // O prolongamento para inspeção já fornece a segunda boca da passagem.
+            // As tentativas de roteamento e a conferência das ligações são as mesmas do tubo dividido.
+            internal static FamilyInstance MontarEntreTrechos(Pipe principal, Pipe continuacao, Pipe ramo, XYZ centro,
+                XYZ adjacente, double anguloGraus, double toleranciaGraus, Action<FamilyInstance> conferir)
+            {
+                var passagem = new PrincipalDividida(principal, centro, adjacente, anguloGraus, toleranciaGraus, continuacao);
+                return passagem.LigarAsTresPontas(ramo.Id, true, conferir);
+            }
+
+            private FamilyInstance LigarAsTresPontas(ElementId ramoId, bool estacoesDefinitivas, Action<FamilyInstance> conferir = null)
+            {
                 var recusas = new List<string>();
                 double dnRamo = DnMm(Pontas(Tubo(ramoId))[0]);
                 var diametrosDoToco = new List<double?> { null, dnRamo };
@@ -166,10 +184,11 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                                 _doc.Regenerate();
                                 if (provisoria) AjustarBraco(tuboDoBraco.Id, ramoId, dependentesDoToco);
                                 Pipe ramal = Tubo(ramoId);
-                                Conferir(Ponta(ramal, _centro), estacoesDefinitivas: !manterHospedeiroDasTomadas);
+                                Conferir(Ponta(ramal, _centro), estacoesDefinitivas);
                                 double desvio = Pontas(ramal).Max(c => DistanciaDoEixo(c.Origin, _centro, _braco));
                                 if (desvio > ToleranciaPes)
                                     throw new InvalidOperationException($"A peça afastou o ramal {Centimetros(desvio * Medida.MmPorPe, "0.####")} do eixo da prévia.");
+                                conferir?.Invoke(Juncao);
                                 if (tentativa.Commit() != TransactionStatus.Committed)
                                     throw new InvalidOperationException("O Revit recusou a junção.");
                                 return Juncao;

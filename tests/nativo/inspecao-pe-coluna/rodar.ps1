@@ -1,0 +1,33 @@
+param(
+    [Parameter(Mandatory)][string]$ModeloBase,
+    [Parameter(Mandatory)][string]$PastaQa,
+    [Parameter(Mandatory)][string]$Ponte,
+    [Parameter(Mandatory)][string]$Evidencia,
+    [string]$PastaBuild,
+    [switch]$SomenteCatalogo,
+    [string]$PastaRevit = (Join-Path $env:ProgramFiles 'Autodesk/Revit 2023')
+)
+# PastaQa deve estar em uma base permitida da Ponte. A cópia é aberta em segundo plano e fechada sem salvar.
+$ErrorActionPreference = 'Stop'
+$id = [Guid]::NewGuid().ToString('N')
+$pasta = (New-Item -ItemType Directory -Path (Join-Path $PastaQa "inspecao-$id")).FullName
+$fonte = Join-Path $PSScriptRoot 'Sonda.cs'
+$sonda = Join-Path $pasta "SondaInspecao_$id.dll"
+$csc = Join-Path $env:windir 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+& $csc /nologo /target:library /platform:x64 /codepage:65001 "/out:$sonda" "/r:$PastaRevit/RevitAPI.dll" "/r:$PastaRevit/RevitAPIUI.dll" /r:System.Web.Extensions.dll $fonte
+if ($LASTEXITCODE) { throw 'Falha na compilação da sonda.' }
+if (!$SomenteCatalogo) {
+    if (!$PastaBuild) { throw 'Informe a pasta de build do Hidro.' }
+    foreach ($nome in 'TrichesMEP.Hidro.Core.dll','TrichesMEP.Hidro.dll') {
+        Copy-Item -LiteralPath (Join-Path $PastaBuild $nome) -Destination $pasta
+    }
+}
+$copia = Join-Path $pasta 'Inspecao-QA.rvt'
+Copy-Item -LiteralPath $ModeloBase -Destination $copia
+$resposta = @(& (Join-Path $Ponte 'send.ps1') -Dll $sonda -Root $pasta -TimeoutSeconds 300)
+$resultado = $resposta | Where-Object { $_ -like 'result=*' } | Select-Object -Last 1
+if ($resposta -notcontains 'status=complete' -or !$resultado) { throw ($resposta -join [Environment]::NewLine) }
+$json = $resultado.Substring(7)
+$json | Set-Content -LiteralPath $Evidencia -Encoding utf8
+Remove-Item -LiteralPath $copia
+if (!($json | ConvertFrom-Json).aprovado) { throw "Ensaio reprovado. Consulte $Evidencia." }

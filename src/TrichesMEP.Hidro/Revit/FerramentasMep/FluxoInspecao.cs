@@ -1,0 +1,236 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Autodesk.Revit.DB;
+using Autodesk.Revit.DB.Mechanical;
+using Autodesk.Revit.DB.Plumbing;
+using Autodesk.Revit.UI;
+using TrichesMEP.Hidro.Core.FerramentasMep;
+using TrichesMEP.Hidro.Core.Geometria;
+using TrichesMEP.Hidro.Janelas;
+using TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria;
+
+namespace TrichesMEP.Hidro.Revit.FerramentasMep
+{
+    internal static class FluxoInspecao
+    {
+        private const double Mm = Medida.MmPorPe;
+        private const double Tolerancia = 0.5 / Mm;
+
+        internal static void Executar(UIDocument ui)
+        {
+            var coluna = (Pipe)SelecaoMep.Pedir(ui, new FiltroDeTubos(), "Escolha a coluna vertical de esgoto");
+            var (coletor, clique) = FluxoRamal.Pedir(ui, "Clique perto da ponta de saída do coletor que deve permanecer",
+                coluna.Id, escolherLado: true);
+            var eixo = Eixo(coletor);
+            double diferenca = clique.DistanceTo(eixo.GetEndPoint(0)) - clique.DistanceTo(eixo.GetEndPoint(1));
+            if (Math.Abs(diferenca) <= Tolerancia)
+                throw new InvalidOperationException("Clique mais perto da ponta de saída do coletor.");
+            int mantida = diferenca < 0 ? 0 : 1;
+            double minimo = MinimoMm(ui.Document);
+            var plano = Planejar(coluna, coletor, mantida, 2 * minimo);
+            var existente = JoelhoExistente(coluna, coletor, plano, mantida);
+            if (!JanelaInspecao.Escolher(ui.Application.MainWindowHandle, minimo, existente != null, out double comprimento))
+                throw new OperationCanceledException();
+            Aplicar(coluna, coletor, mantida, comprimento);
+        }
+
+        internal static void Aplicar(Pipe coluna, Pipe coletor, int indiceMantidoColetor, double comprimentoInspecaoMm)
+        {
+            var doc = coluna.Document;
+            double minimo = MinimoMm(doc);
+            if (!Medida.Positivo(comprimentoInspecaoMm) || comprimentoInspecaoMm <= minimo)
+                throw new InvalidOperationException("O comprimento A é insuficiente para criar o tubo de inspeção.");
+            var direcoes = Planejar(coluna, coletor, indiceMantidoColetor, 2 * minimo);
+            var existente = JoelhoExistente(coluna, coletor, direcoes, indiceMantidoColetor);
+            var ajustes = PipeSettings.GetPipeSettings(doc);
+            if (ajustes.FittingAngleUsage == FittingAngleUsage.UseSpecificAngles && !ajustes.GetSpecificFittingAngleStatus(45))
+                throw new InvalidOperationException("Habilite 45° nas configurações de tubulação do projeto.");
+
+            OperacoesMep.EmTransacao(doc, "Criar inspeção no pé da coluna", () =>
+            {
+                var medidas = MedirEncaixes(coluna, coletor, direcoes);
+                var plano = Planejar(coluna, coletor, indiceMantidoColetor, medidas.DistanciaMm);
+                XYZ centro = plano.CentroJuncao.EmPes(), vertice = plano.VerticeJoelho.EmPes();
+                if (existente != null)
+                {
+                    RemoverJoelho(existente);
+                    doc.Regenerate();
+                }
+                var tronco = ParaEncaixe(coletor, indiceMantidoColetor, centro);
+                var prumada = ParaEncaixe(coluna, plano.IndiceMantidoColuna, vertice);
+                tronco.Ajustar();
+                prumada.Ajustar();
+                XYZ rumo = plano.DirecaoInspecao.EmPes().Normalize();
+                var diagonal = Tubo(coluna, vertice, centro);
+                var acesso = Tubo(coletor, centro, centro + rumo * (comprimentoInspecaoMm / Mm + FolgaDeEnsaio(coletor)));
+                doc.Regenerate();
+                var juncao = JuncaoDaInspecao.Montar(coletor, acesso, diagonal, centro, vertice);
+                var joelho = Joelho(coluna, diagonal, vertice);
+                var tampa = Tampar(acesso, rumo, comprimentoInspecaoMm / Mm + medidas.RecuoTampao);
+                var pecasJuncao = ConexoesDaPrevia.ConferirLigacoes(juncao, new[] { coletor, acesso, diagonal });
+                foreach (int id in pecasJuncao)
+                    OperacoesMep.AplicarFaseDaVista(doc, doc.GetElement(new ElementId(id)));
+                foreach (var novo in new Element[] { acesso, diagonal, joelho, tampa })
+                    OperacoesMep.AplicarFaseDaVista(doc, novo);
+                doc.Regenerate();
+                ConexoesDaPrevia.ConferirLigacoes(joelho, new[] { coluna, diagonal });
+                ConexoesDaPrevia.ConferirLigacoes(tampa, new[] { acesso });
+                ConexoesDaPrevia.ConferirAnguloDoJoelho(joelho, 45, PlanoInspecao.ToleranciaAngularGraus);
+                if (Math.Abs(Eixo(acesso).Length * Mm - comprimentoInspecaoMm) > 0.5)
+                    throw new InvalidOperationException("O encaixe do tampão alterou o comprimento A.");
+                tronco.Conferir();
+                prumada.Conferir();
+            });
+        }
+
+        private static double MinimoMm(Document doc) => Math.Max(2.54, doc.Application.ShortCurveTolerance * Mm);
+        private static double FolgaDeEnsaio(Pipe tubo) => Math.Max(500 / Mm, 12 * tubo.Diameter);
+
+        private static Line Eixo(Pipe tubo) => (tubo.Location as LocationCurve)?.Curve as Line ??
+            throw new InvalidOperationException("Escolha dois trechos retos de tubulação.");
+
+        private static TrechoParaEncaixe ParaEncaixe(Pipe tubo, int mantida, XYZ vertice) =>
+            new TrechoParaEncaixe(tubo, mantida, Eixo(tubo).GetEndPoint(mantida), vertice);
+
+        private static PlanoInspecao Planejar(Pipe coluna, Pipe coletor, int mantida, double distanciaMm)
+        {
+            if (!coluna.Document.Equals(coletor.Document) || coluna.Id == coletor.Id)
+                throw new InvalidOperationException("Escolha dois tubos diferentes do mesmo modelo.");
+            if (new[] { coluna, coletor }.Any(p => p.IsPlaceholder || p.Pinned || p.GroupId != ElementId.InvalidElementId ||
+                p.ReferenceLevel == null))
+                throw new InvalidOperationException("Escolha tubos físicos com nível de referência, editáveis e fora de grupos.");
+            var sistema = MontadorRamal.Sistema(coluna);
+            if (sistema?.SystemClassification != MEPSystemClassification.Sanitary || MontadorRamal.Sistema(coletor)?.Id != sistema.Id)
+                throw new InvalidOperationException("A coluna e o coletor precisam ter o mesmo tipo de sistema de esgoto sanitário.");
+            if (coluna.Diameter > coletor.Diameter + Tolerancia)
+                throw new InvalidOperationException("O DN do coletor deve comportar o DN da coluna.");
+            var v = Eixo(coluna);
+            var h = Eixo(coletor);
+            return PlanoInspecao.Calcular(v.GetEndPoint(0).EmMm(), v.GetEndPoint(1).EmMm(), h.GetEndPoint(0).EmMm(),
+                h.GetEndPoint(1).EmMm(), mantida, distanciaMm, MinimoMm(coluna.Document));
+        }
+
+        private static FamilyInstance JoelhoExistente(Pipe coluna, Pipe coletor, PlanoInspecao plano, int mantida)
+        {
+            var pe = ConexoesDaPrevia.Ponta(coluna, Eixo(coluna).GetEndPoint(1 - plano.IndiceMantidoColuna));
+            var entrada = ConexoesDaPrevia.Ponta(coletor, Eixo(coletor).GetEndPoint(1 - mantida));
+            if (!pe.IsConnected && !entrada.IsConnected) return null;
+            var vizinho = pe.AllRefs.Cast<Connector>().FirstOrDefault(c => c.ConnectorType == ConnectorType.End &&
+                c.Owner is FamilyInstance && pe.IsConnectedTo(c))?.Owner as FamilyInstance;
+            if (vizinho?.MEPModel is MechanicalFitting f && f.PartType == PartType.Elbow &&
+                !vizinho.Pinned && vizinho.GroupId == ElementId.InvalidElementId)
+            {
+                var portas = ConexoesDaPrevia.PortasFisicas(vizinho).ToArray();
+                if (portas.Length == 2 && portas.Any(c => c.IsConnectedTo(entrada))) return vizinho;
+            }
+            throw new InvalidOperationException("Escolha pontas livres ou dois tubos ligados entre si por um único joelho editável.");
+        }
+
+        private static void RemoverJoelho(FamilyInstance joelho)
+        {
+            // Famílias de catálogo podem conter anéis e luvas aninhados com suas próprias linhas de centro.
+            var doc = joelho.Document;
+            var proprios = new HashSet<ElementId>();
+            using (var linhas = new ElementCategoryFilter(BuiltInCategory.OST_PipeFittingCenterLine))
+            {
+                void Incluir(FamilyInstance peca)
+                {
+                    if (!proprios.Add(peca.Id)) return;
+                    proprios.UnionWith(peca.GetDependentElements(linhas));
+                    foreach (var id in peca.GetSubComponentIds())
+                        if (doc.GetElement(id) is FamilyInstance filha) Incluir(filha);
+                }
+                Incluir(joelho);
+            }
+            if (doc.Delete(joelho.Id).Any(id => !proprios.Contains(id)))
+                throw new InvalidOperationException("A substituição do joelho removeria elementos externos à peça, como etiquetas.");
+        }
+
+        // As bolsas de cada família ocupam comprimentos diferentes. Medir a montagem em tubos
+        // provisórios permite aproximar as duas peças sem encurtar a coluna por um valor fixo.
+        private static (double DistanciaMm, double RecuoTampao) MedirEncaixes(Pipe coluna, Pipe coletor, PlanoInspecao plano)
+        {
+            var doc = coluna.Document;
+            using (var sonda = new SubTransaction(doc))
+            {
+                if (sonda.Start() != TransactionStatus.Started) throw new InvalidOperationException("O Revit não iniciou a medição das bolsas.");
+                double livre = FolgaDeEnsaio(coletor);
+                XYZ rumo = plano.DirecaoInspecao.EmPes().Normalize();
+                XYZ braco = (plano.VerticeJoelho.EmPes() - plano.CentroJuncao.EmPes()).Normalize();
+                XYZ centro = plano.CentroJuncao.EmPes() + 2 * livre * XYZ.BasisZ;
+                XYZ vertice = centro + livre * braco;
+                var saida = Tubo(coletor, centro, centro - livre * rumo);
+                var acesso = Tubo(coletor, centro, centro + livre * rumo);
+                var diagonal = Tubo(coluna, vertice, centro);
+                var alto = Tubo(coluna, vertice + livre * XYZ.BasisZ, vertice);
+                doc.Regenerate();
+                JuncaoDaInspecao.Montar(saida, acesso, diagonal, centro, vertice);
+                Joelho(alto, diagonal, vertice);
+                double bolsas = (livre - Eixo(diagonal).Length) * Mm;
+                // O tampão pode aparar o tubo até a bolsa. O valor A se refere ao tubo já montado.
+                double antes = Eixo(acesso).Length;
+                ColocarTampao(acesso, ConectoresRevit.Pontas(acesso).Single(c => !c.IsConnected).Origin);
+                double recuoTampao = antes - Eixo(acesso).Length;
+                if (sonda.RollBack() != TransactionStatus.RolledBack)
+                    throw new InvalidOperationException("O Revit não desfez a montagem de medição.");
+                return (bolsas + Math.Max(2 * MinimoMm(doc), coluna.Diameter * Mm / 4), recuoTampao);
+            }
+        }
+
+        private static Pipe Tubo(Pipe referencia, XYZ inicio, XYZ fim)
+        {
+            var tubo = Pipe.Create(referencia.Document, MontadorRamal.Sistema(referencia).Id, referencia.GetTypeId(),
+                referencia.ReferenceLevel.Id, inicio, fim);
+            if (!tubo.get_Parameter(BuiltInParameter.RBS_PIPE_DIAMETER_PARAM).Set(referencia.Diameter))
+                throw new InvalidOperationException("O tipo de tubo recusou o DN da montagem.");
+            return tubo;
+        }
+
+        private static FamilyInstance Joelho(Pipe coluna, Pipe diagonal, XYZ vertice)
+        {
+            var doc = coluna.Document;
+            FamilyInstance joelho;
+            try { joelho = doc.Create.NewElbowFitting(ConexoesDaPrevia.Ponta(coluna, vertice), ConexoesDaPrevia.Ponta(diagonal, vertice)); }
+            catch (Autodesk.Revit.Exceptions.InvalidOperationException ex)
+            { throw new InvalidOperationException("A regra de cotovelos da coluna não conseguiu inserir um joelho de 45° para este DN.", ex); }
+            doc.Regenerate();
+            if (!(joelho?.MEPModel is MechanicalFitting f) || f.PartType != PartType.Elbow)
+                throw new InvalidOperationException("O tipo da coluna precisa de um joelho de 45° compatível.");
+            ConexoesDaPrevia.ConferirLigacoes(joelho, new[] { coluna, diagonal });
+            ConexoesDaPrevia.ConferirAnguloDoJoelho(joelho, 45, PlanoInspecao.ToleranciaAngularGraus);
+            return joelho;
+        }
+
+        private static FamilyInstance Tampar(Pipe acesso, XYZ rumo, double comprimento)
+        {
+            var doc = acesso.Document;
+            var ligada = ConectoresRevit.Pontas(acesso).Single(c => c.IsConnected);
+            XYZ inicio = ligada.Origin, fim = inicio + comprimento * rumo;
+            var local = (LocationCurve)acesso.Location;
+            local.Curve = local.Curve.GetEndPoint(0).DistanceTo(inicio) < Tolerancia
+                ? Line.CreateBound(inicio, fim) : Line.CreateBound(fim, inicio);
+            doc.Regenerate();
+            var ponta = ConexoesDaPrevia.Ponta(acesso, fim);
+            if (ponta.IsConnected || ponta.Origin.DistanceTo(fim) > Tolerancia || !ConexoesDaPrevia.Ponta(acesso, inicio).IsConnected)
+                throw new InvalidOperationException("A extensão de inspeção perdeu o encaixe na boca reta da junção.");
+            return ColocarTampao(acesso, fim);
+        }
+
+        private static FamilyInstance ColocarTampao(Pipe acesso, XYZ fim)
+        {
+            var doc = acesso.Document;
+            try { PlumbingUtils.PlaceCapOnOpenEnds(doc, acesso.Id, acesso.GetTypeId()); }
+            catch (Autodesk.Revit.Exceptions.InvalidOperationException ex)
+            { throw new InvalidOperationException("Configure um tampão compatível com o DN nas preferências de roteamento do coletor.", ex); }
+            doc.Regenerate();
+            var ponta = ConexoesDaPrevia.Ponta(acesso, fim);
+            var tampa = ponta.AllRefs.Cast<Connector>().FirstOrDefault(c => c.ConnectorType == ConnectorType.End &&
+                c.Owner is FamilyInstance && ponta.IsConnectedTo(c))?.Owner as FamilyInstance;
+            if (!(tampa?.MEPModel is MechanicalFitting f) || (f.PartType != PartType.Cap && f.PartType != PartType.EndCap) ||
+                ConexoesDaPrevia.PortasFisicas(tampa).Count() != 1)
+                throw new InvalidOperationException("A regra de tampões do coletor não produziu um tampão de uma boca para a inspeção.");
+            return tampa;
+        }
+    }
+}
