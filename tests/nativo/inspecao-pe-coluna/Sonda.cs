@@ -9,7 +9,7 @@ using Autodesk.Revit.DB.Mechanical;
 using Autodesk.Revit.DB.Plumbing;
 using Autodesk.Revit.UI;
 
-public static class TaskCommand
+public static partial class TaskCommand
 {
     const double Mm = 304.8;
 
@@ -33,9 +33,13 @@ public static class TaskCommand
             }
         }
         var tipos = new Dictionary<string, object>();
-        var doc = app.Application.OpenDocumentFile(arquivo);
+        var opcoes = new OpenOptions();
+        using (var info = BasicFileInfo.Extract(arquivo))
+            if (info.IsWorkshared) opcoes.DetachFromCentralOption = DetachFromCentralOption.DetachAndPreserveWorksets;
+        var doc = app.Application.OpenDocumentFile(caminho, opcoes);
         try
         {
+            if (File.Exists(Path.Combine(root, "pares.json"))) return TestarSelecao(app, doc, root);
             var amostra = new FilteredElementCollector(doc).OfClass(typeof(Pipe)).Cast<Pipe>()
                 .Where(p => Sistema(p) != null && Sistema(p).SystemClassification == MEPSystemClassification.Sanitary)
                 .GroupBy(p => p.GetTypeId().IntegerValue).OrderByDescending(g => g.Count()).First().First();
@@ -103,7 +107,7 @@ public static class TaskCommand
     }
 
     static Dictionary<string, object> Caso(Document doc, MethodInfo aplicar, string nome, PipeType tipo,
-        PipingSystemType sistema, Level nivel)
+        PipingSystemType sistema, Level nivel, Action<Pipe, Pipe, XYZ, double> selecionar = null)
     {
         var resultado = new Dictionary<string, object> { { "caso", nome }, { "aprovado", false } };
         using (var grupo = new TransactionGroup(doc, "QA " + nome))
@@ -202,7 +206,11 @@ public static class TaskCommand
                 var regrasAntes = RegrasDoTipo(tipo);
                 Exception recusa = null;
                 double comprimentoMm = joelhoExistente ? 200 : (inverso ? 450 : 300);
-                try { aplicar.Invoke(null, new object[] { coluna, coletor, inverso ? 0 : 1, comprimentoMm }); }
+                try
+                {
+                    if (selecionar == null) aplicar.Invoke(null, new object[] { coluna, coletor, inverso ? 0 : 1, comprimentoMm });
+                    else selecionar(coluna, coletor, origem, comprimentoMm);
+                }
                 catch (TargetInvocationException e) { recusa = e.InnerException ?? e; }
                 coluna = (Pipe)doc.GetElement(idColuna);
                 coletor = (Pipe)doc.GetElement(idColetor);
@@ -240,10 +248,10 @@ public static class TaskCommand
     }
 
     static bool Medir(Dictionary<string, object> resultado, Pipe coluna, Pipe coletor, XYZ topo, XYZ saida, XYZ origem,
-        double comprimentoMm)
+        double comprimentoMm, bool extremidadesLivres = true)
     {
-        var juncao = Vizinhos(coletor).OfType<FamilyInstance>().Single();
-        var joelho = Vizinhos(coluna).OfType<FamilyInstance>().Single();
+        var juncao = VizinhoOposto(coletor, saida);
+        var joelho = VizinhoOposto(coluna, topo);
         var portasJuncao = Portas(juncao);
         var portasJoelho = Portas(joelho);
         bool ligadas = portasJuncao.Length == 3 && portasJuncao.All(p => p.IsConnected) &&
@@ -253,17 +261,20 @@ public static class TaskCommand
             p => p.CoordinateSystem.BasisZ.AngleTo(bocaColetor.CoordinateSystem.BasisZ)).First();
         var bocaRamal = portasJuncao.Single(p => p.Id != bocaInspecao.Id && p.Id != bocaColetor.Id);
         var lado = Ligados(bocaRamal).Single();
-        var anterior = (Element)juncao;
-        var visitados = new HashSet<int>();
-        while (lado.Id != joelho.Id && visitados.Add(lado.Id.IntegerValue))
+        bool reducao = false;
+        if (lado.Id != joelho.Id && lado is FamilyInstance && coluna.Diameter < coletor.Diameter)
         {
-            var f = lado as FamilyInstance;
-            if (!(lado is Pipe) && (f == null || ((MechanicalFitting)f.MEPModel).PartType != PartType.Transition)) break;
-            var proximo = Vizinhos(lado).Single(v => v.Id != anterior.Id);
-            anterior = lado;
-            lado = proximo;
+            var f = (FamilyInstance)lado;
+            reducao = ((MechanicalFitting)f.MEPModel).PartType == PartType.Transition && Vizinhos(f).Any(p=>p.Id == joelho.Id);
         }
-        bool ramalConectado = lado.Id == joelho.Id;
+        var parametro = joelho.GetParameters("Ligação em Conexão").SingleOrDefault(p=>p.StorageType==StorageType.Integer);
+        bool ajustado = parametro == null || parametro.AsInteger() == 1;
+        bool ramalConectado = lado.Id == joelho.Id || reducao;
+        resultado["contatoJoelhoJuncao"] = lado.Id == joelho.Id;
+        resultado["comReducao"] = reducao;
+        resultado["ligacaoEmConexaoJoelho"] = parametro == null ? null : (object)parametro.AsInteger();
+        var juntaFlag = juncao.GetParameters("Ligação em Conexão").SingleOrDefault(p=>p.StorageType==StorageType.Integer);
+        resultado["ligacaoEmConexaoJuncao"] = juntaFlag == null ? null : (object)juntaFlag.AsInteger();
         var extensao = (Pipe)Ligados(bocaInspecao).Single();
         var tampao = Vizinhos(extensao).OfType<FamilyInstance>().Single(p => p.Id != juncao.Id);
         var portasTampao = Portas(tampao);
@@ -276,8 +287,8 @@ public static class TaskCommand
         double erroColetor = 1 - Math.Abs(eixo.Direction.DotProduct(rumoOriginal));
         double erroInspecao = 1 - Math.Abs(eixoInspecao.Direction.DotProduct(rumoOriginal));
         double medido = eixoInspecao.Length * Mm;
-        bool extremos = Portas(coluna).Any(c => !c.IsConnected && c.Origin.DistanceTo(topo) < 0.1/Mm) &&
-            Portas(coletor).Any(c => !c.IsConnected && c.Origin.DistanceTo(saida) < 0.1/Mm);
+        bool extremos = Portas(coluna).Any(c => (!extremidadesLivres || !c.IsConnected) && c.Origin.DistanceTo(topo) < 0.1/Mm) &&
+            Portas(coletor).Any(c => (!extremidadesLivres || !c.IsConnected) && c.Origin.DistanceTo(saida) < 0.1/Mm);
         bool fechamento = portasTampao.Length == 1 && Liga(portasTampao[0], extensao) &&
             (tipoTampao == PartType.Cap || tipoTampao == PartType.EndCap);
         resultado["juncao"] = juncao.Symbol.FamilyName;
@@ -289,12 +300,18 @@ public static class TaskCommand
         resultado["dnColunaMm"] = coluna.Diameter * Mm;
         resultado["dnColetorMm"] = coletor.Diameter * Mm;
         resultado["dnInspecaoMm"] = extensao.Diameter * Mm;
+        resultado["sistemaInspecao"] = Sistema(extensao).Name;
         resultado["extremidadesPreservadas"] = extremos;
         resultado["todasAsPecasLigadas"] = ligadas && ramalConectado && fechamento;
         resultado["inclinacaoColetorPct"] = eixo.Direction.Z / Math.Sqrt(1 - eixo.Direction.Z * eixo.Direction.Z) * 100;
-        return ligadas && ramalConectado && fechamento && extremos && erroColetor < 1e-8 && erroInspecao < 1e-6 &&
+        return ajustado && ligadas && ramalConectado && fechamento && extremos && erroColetor < 1e-8 && erroInspecao < 1e-6 &&
             Math.Abs(extensao.Diameter - coletor.Diameter) * Mm < 0.1 && Math.Abs(medido - comprimentoMm) < 0.5 &&
             Math.Abs(anguloJoelho - 45) < 2 && Math.Abs(anguloJuncao - 45) < 2;
+    }
+
+    static FamilyInstance VizinhoOposto(Pipe tubo, XYZ pontaPreservada)
+    {
+        return Ligados(Portas(tubo).OrderByDescending(c=>c.Origin.DistanceTo(pontaPreservada)).First()).OfType<FamilyInstance>().Single();
     }
 
     static void AdicionarRegra(PipeType destino, PipeType origem, string sufixo)

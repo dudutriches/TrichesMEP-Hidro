@@ -151,10 +151,12 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 XYZ adjacente, double anguloGraus, double toleranciaGraus, Action<FamilyInstance> conferir)
             {
                 var passagem = new PrincipalDividida(principal, centro, adjacente, anguloGraus, toleranciaGraus, continuacao);
-                return passagem.LigarAsTresPontas(ramo.Id, true, conferir);
+                // A inspeção confere os tipos da passagem inteira depois que o Revit confirma a união das redes.
+                return passagem.LigarAsTresPontas(ramo.Id, true, conferir, conferirSistema: false);
             }
 
-            private FamilyInstance LigarAsTresPontas(ElementId ramoId, bool estacoesDefinitivas, Action<FamilyInstance> conferir = null)
+            private FamilyInstance LigarAsTresPontas(ElementId ramoId, bool estacoesDefinitivas, Action<FamilyInstance> conferir = null,
+                bool conferirSistema = true)
             {
                 var recusas = new List<string>();
                 double dnRamo = DnMm(Pontas(Tubo(ramoId))[0]);
@@ -184,7 +186,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                                 _doc.Regenerate();
                                 if (provisoria) AjustarBraco(tuboDoBraco.Id, ramoId, dependentesDoToco);
                                 Pipe ramal = Tubo(ramoId);
-                                Conferir(Ponta(ramal, _centro), estacoesDefinitivas);
+                                Conferir(Ponta(ramal, _centro), estacoesDefinitivas, conferirSistema);
                                 double desvio = Pontas(ramal).Max(c => DistanciaDoEixo(c.Origin, _centro, _braco));
                                 if (desvio > ToleranciaPes)
                                     throw new InvalidOperationException($"A peça afastou o ramal {Centimetros(desvio * Medida.MmPorPe, "0.####")} do eixo da prévia.");
@@ -343,7 +345,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 _doc.Regenerate();
             }
 
-            internal void Conferir(Connector ramo, bool estacoesDefinitivas = true)
+            internal void Conferir(Connector ramo, bool estacoesDefinitivas = true, bool conferirSistema = true)
             {
                 Pipe[] metades = { Tubo(_principalId), Tubo(_outraId) };
                 if (metades.Any(t => t == null || t.GetTypeId() != _tipoId || t.ReferenceLevel?.Id != _nivelId ||
@@ -356,7 +358,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     int sistema = SistemaId(metade);
                     // Na união dirigida, o Revit pode atribuir o sistema à metade só no commit.
                     // A chamada após confirmar a transação exige sempre o tipo original.
-                    if (sistema != _sistemaId && !(_confirmarSistemaAposUniao && _doc.IsModifiable && sistema == -1))
+                    if (conferirSistema && sistema != _sistemaId && !(_confirmarSistemaAposUniao && _doc.IsModifiable && sistema == -1))
                         throw new InvalidOperationException($"A metade {metade.Id} recebeu o tipo de sistema {sistema}. Era esperado {_sistemaId}.");
                 }
                 Connector[] portas = Portas(Juncao);

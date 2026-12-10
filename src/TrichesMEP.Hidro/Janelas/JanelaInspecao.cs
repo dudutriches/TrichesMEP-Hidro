@@ -15,7 +15,7 @@ namespace TrichesMEP.Hidro.Janelas
         {
             const string medida = "Medido ao longo do tubo, da boca reta da junção até o encaixe do tampão.";
             var painel = new StackPanel { Margin = new Thickness(18) };
-            var campo = new TextBox { Text = "200", Padding = new Thickness(6, 4, 6, 4) };
+            var campo = new TextBox { Text = "150", Padding = new Thickness(6, 4, 6, 4) };
             painel.Children.Add(RotuloDeCampo.Para(campo, "Comprimento A (mm)", new Thickness(0, 0, 0, 4)));
             painel.Children.Add(campo);
             painel.Children.Add(new TextBlock { Text = medida, TextWrapping = TextWrapping.Wrap,

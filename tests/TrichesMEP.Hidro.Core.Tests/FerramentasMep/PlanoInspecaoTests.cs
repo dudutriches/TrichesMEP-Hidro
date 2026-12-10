@@ -56,6 +56,61 @@ namespace TrichesMEP.Hidro.Core.Tests.FerramentasMep
         }
 
         [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void SondaCurtaEMontagemConservamABissetrizComDesvioDeUmDecimoDeMilimetro(bool inverter)
+        {
+            Ponto pe = P(0, 0, 500), topo = P(0.012, 0.016, 3500);
+            Ponto livre = P(0, 0.102), mantida = P(2500, 0.102, -50);
+            Ponto jusante = Unitario(Subtrair(mantida, livre));
+            PlanoInspecao Calcular(double vao) => PlanoInspecao.Calcular(inverter ? topo : pe, inverter ? pe : topo,
+                inverter ? mantida : livre, inverter ? livre : mantida, inverter ? 0 : 1, vao, 2.54);
+            Ponto DirecaoDaDiagonal(PlanoInspecao plano) => Unitario(Subtrair(plano.CentroJuncao, plano.VerticeJoelho));
+            Ponto Medir(double vao)
+            {
+                var plano = Calcular(vao);
+                Assert.Equal(inverter ? 0 : 1, plano.IndiceMantidoColuna);
+                Perto(Escalar(jusante, -1), plano.DirecaoInspecao);
+                Assert.Equal(vao, Norma(Subtrair(plano.CentroJuncao, plano.VerticeJoelho)), 8);
+                // O coletor continua na reta original, e o tubo da coluna parte do mesmo topo fixo.
+                Perto(P(0, 0), Vetorial(jusante, Subtrair(plano.CentroJuncao, mantida)));
+                Ponto descidaReal = Unitario(Subtrair(plano.VerticeJoelho, topo));
+                Ponto diagonal = DirecaoDaDiagonal(plano);
+                Assert.Equal(Produto(diagonal, descidaReal), Produto(diagonal, jusante), 9);
+                double desvioColuna = Norma(Vetorial(Subtrair(plano.VerticeJoelho, pe), Unitario(Subtrair(topo, pe))));
+                Assert.InRange(desvioColuna, 0, 0.5);
+                return diagonal;
+            }
+            Perto(Medir(5.08), Medir(250));
+        }
+
+        [Theory]
+        [InlineData(0.4999, true)]
+        [InlineData(0.5000, true)]
+        [InlineData(0.5001, false)]
+        public void LimitaOAfastamentoEntreOsDoisEixosAmeioMilimetro(double afastamento, bool aceito)
+        {
+            PlanoInspecao Calcular() => PlanoInspecao.Calcular(P(0, 0), P(0, 0, 2000),
+                P(0, afastamento), P(1000, afastamento), 1, 200, 3);
+            if (aceito) Assert.NotNull(Calcular());
+            else Assert.Throws<InvalidOperationException>(() => Calcular());
+        }
+
+        [Theory]
+        [InlineData(0.020, 3000, true)]
+        [InlineData(0.501, 3000, false)]
+        [InlineData(0.4, 5, false)]
+        [InlineData(0, 0, false)]
+        [InlineData(100, 0, false)]
+        [InlineData(double.NaN, 3000, false)]
+        public void ClassificaColunaPelaDerivaEmQualquerOrdem(double x, double z, bool coluna)
+        {
+            Ponto inicio = P(0, 0), fim = P(x, 0, z);
+            Assert.Equal(coluna, PlanoInspecao.EhColuna(inicio, fim));
+            Assert.Equal(coluna, PlanoInspecao.EhColuna(fim, inicio));
+        }
+
+        [Theory]
         [InlineData(15, 0, 1000, 0)]  // coluna inclinada
         [InlineData(0, 20, 1000, 0)]  // eixos fora do mesmo plano
         [InlineData(0, 0, 1000, 10)]  // subida para jusante
