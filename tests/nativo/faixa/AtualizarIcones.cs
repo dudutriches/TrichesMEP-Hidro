@@ -16,8 +16,8 @@ public static class TaskCommand
         const string prefixo = "TrichesMEPHidro_";
         var botoes = app.GetRibbonPanels("TrichesMEP Hidro").SelectMany(p => p.GetItems()).OfType<RibbonButton>()
             .Where(b => b.Name.StartsWith(prefixo, StringComparison.Ordinal)).ToDictionary(b => b.Name.Substring(prefixo.Length));
-        string[] esperados = { "TracarRamal", "VentilarRamal", "FerramentasMep", "EstudosPreliminares", "OneClickModelling" };
-        if (!esperados.All(botoes.ContainsKey)) throw new InvalidOperationException("Os cinco botões esperados não estão na aba Hidro.");
+        string[] esperados = { "TracarRamal", "VentilarRamal", "FerramentasMep", "CriarJuncoes", "EstudosPreliminares", "OneClickModelling" };
+        if (!esperados.All(botoes.ContainsKey)) throw new InvalidOperationException("Faltam botões esperados na aba Hidro.");
         var originais = botoes.ToDictionary(par => par.Key, par => par.Value.LargeImage);
         var antes = botoes.ToDictionary(par => par.Key, par => new Estado(par.Value));
         var novas = new Dictionary<string, BitmapSource>();
@@ -41,7 +41,7 @@ public static class TaskCommand
                     atual.Pequena.Hash != anterior.Pequena.Hash || atual.Grande.LarguraDip != anterior.Grande.LarguraDip ||
                     atual.Grande.AlturaDip != anterior.Grande.AlturaDip || (!alvo && atual.Grande.Hash != anterior.Grande.Hash))
                     throw new InvalidOperationException("A faixa divergiu das dimensões ou da apresentação inicial de " + par.Key);
-                double escala = par.Key == "FerramentasMep" ? 0.99 : 0.90;
+                double escala = par.Key == "FerramentasMep" || par.Key == "CriarJuncoes" ? 0.99 : 0.90;
                 if (alvo && (Math.Abs(atual.Grande.LarguraVisivelPx - escala * anterior.Dica.LarguraVisivelPx) > 2 ||
                     Math.Abs(atual.Grande.AlturaVisivelPx - escala * anterior.Dica.AlturaVisivelPx) > 2 ||
                     atual.Grande.Hash != new Medida(novas[par.Key]).Hash))

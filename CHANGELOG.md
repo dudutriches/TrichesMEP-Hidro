@@ -13,6 +13,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 ### Alterado
 
+- Novo menu **Criar Junções** ao lado de **Ferramentas MEP**, com **Criar Inspeção** e **Junção Ortogonal a 45°**.
 - A Junção Ortogonal a 45° permite elevar o trecho de chegada para encaixá-lo no subcoletor, com confirmação da subida em centímetros e preservação das inclinações.
 - README reorganizado com guias próprios para as Ferramentas MEP e a instalação.
 - Node.js 24 definido no `.nvmrc`, em linha com o CI.

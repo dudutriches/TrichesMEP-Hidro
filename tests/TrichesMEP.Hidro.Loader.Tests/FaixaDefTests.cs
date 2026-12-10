@@ -295,10 +295,11 @@ namespace TrichesMEP.Hidro.Loader.Tests
         }
 
         [Fact]
-        public void ItensDoMenuMepCrescemDezPorCentoPreservandoAEscalaDosCotovelosVerticais()
+        public void ItensDosMenusMepEJuncoesMantemOAcrescimoDeDezPorCento()
         {
             var medir = typeof(Faixa).GetMethod("TamanhoImagemNaLista", BindingFlags.NonPublic | BindingFlags.Static);
-            var menu = FaixaDef.Padrao().Botoes.Single(b => b.Id == "FerramentasMep");
+            var menus = FaixaDef.Padrao().Botoes.Where(b => b.Id == "FerramentasMep" || b.Id == "CriarJuncoes");
+            foreach (var menu in menus)
             foreach (var item in menu.Itens)
             {
                 double tamanhoAnterior = item.Id == "CotoveloCima" || item.Id == "CotoveloBaixo" ? 52.0 : 40.0;
@@ -439,19 +440,29 @@ namespace TrichesMEP.Hidro.Loader.Tests
             var faixa = FaixaDef.Padrao();
             Assert.Equal("TrichesMEP Hidro", faixa.Aba);
             var ids = faixa.Botoes.Select(b => b.Id).ToArray();
-            Assert.Equal(new[] { "EstudosPreliminares", "TracarRamal", "OneClickModelling", "VentilarRamal", "FerramentasMep" }, ids);
+            Assert.Equal(new[] { "EstudosPreliminares", "TracarRamal", "OneClickModelling", "VentilarRamal", "FerramentasMep", "CriarJuncoes" }, ids);
             Assert.Equal(new[] { "Estudos Preliminares", "Modelagem" }, faixa.Paineis);
             Assert.All(faixa.Botoes.Where(b => b.Formato != FaixaDef.FormatoLista),
                 botao => Assert.Equal(FaixaDef.PrefixoComando + botao.Id, botao.Comando));
-            var lista = faixa.Botoes.Single(b => b.Formato == FaixaDef.FormatoLista);
-            Assert.Equal(("Modelagem", "Ferramentas\u00a0MEP", "ferramentas-mep"), (lista.Painel, lista.Texto, lista.Icone));
-            Assert.Equal(26, lista.Itens.Count);
-            var juncao = lista.Itens.Single(i => i.Id == "ComandoJuncaoOrtogonal45");
-            Assert.Equal(("Junção Ortogonal a 45°", "Ramal", "juncao-ortogonal-45"), (juncao.Texto, juncao.Grupo, juncao.Icone));
-            Assert.Equal("Criar Inspeção", lista.Itens.Single(i => i.Id == "CriarInspecao").Texto);
-            Assert.Equal(new[] { "Conectar", "Ramal", "Conexões", "Sistema" }, lista.Itens.Select(i => i.Grupo).Distinct());
-            // O embutido já aponta para o comando final de cada item; o faixa.json da versão pode usar EmBreve.
-            Assert.All(lista.Itens, item => Assert.Equal(FaixaDef.PrefixoComando + "FerramentasMep." + item.Id, item.Comando));
+            var ferramentas = faixa.Botoes.Single(b => b.Id == "FerramentasMep");
+            var juncoes = faixa.Botoes.Single(b => b.Id == "CriarJuncoes");
+            Assert.All(new[] { ferramentas, juncoes }, b =>
+            {
+                Assert.Equal("Modelagem", b.Painel);
+                Assert.Equal(FaixaDef.FormatoLista, b.Formato);
+            });
+            Assert.Equal(("Ferramentas\u00a0MEP", "ferramentas-mep"), (ferramentas.Texto, ferramentas.Icone));
+            Assert.Equal(24, ferramentas.Itens.Count);
+            Assert.Equal(new[] { "Conectar", "Ramal", "Conexões", "Sistema" }, ferramentas.Itens.Select(i => i.Grupo).Distinct());
+
+            Assert.Equal(("Criar Junções", "juncao-ortogonal-45"), (juncoes.Texto.Replace('\u00a0', ' '), juncoes.Icone));
+            Assert.Equal(new[] { ("CriarInspecao", "Criar Inspeção", "criar-inspecao"),
+                ("ComandoJuncaoOrtogonal45", "Junção Ortogonal a 45°", "juncao-ortogonal-45") },
+                juncoes.Itens.Select(i => (i.Id, i.Texto, i.Icone)));
+            Assert.All(juncoes.Itens, item => Assert.Equal("Junções", item.Grupo));
+            Assert.Empty(ferramentas.Itens.Select(i => i.Id).Intersect(juncoes.Itens.Select(i => i.Id)));
+            Assert.All(ferramentas.Itens.Concat(juncoes.Itens),
+                item => Assert.Equal(FaixaDef.PrefixoComando + "FerramentasMep." + item.Id, item.Comando));
         }
 
         [Fact]
@@ -476,6 +487,11 @@ namespace TrichesMEP.Hidro.Loader.Tests
             Assert.Equal(fallback.Paineis, instalada.Paineis);
             Assert.Equal(fallback.Botoes.Select(b => new { b.Id, b.Painel, b.Texto, b.Comando, b.Formato, b.Icone }),
                 instalada.Botoes.Select(b => new { b.Id, b.Painel, b.Texto, b.Comando, b.Formato, b.Icone }));
+            foreach (var lista in fallback.Botoes.Where(b => b.Formato == FaixaDef.FormatoLista))
+            {
+                var daVersao = instalada.Botoes.Single(b => b.Id == lista.Id);
+                Assert.Equal(lista.Itens.Select(i => i.Id), daVersao.Itens.Select(i => i.Id));
+            }
             // Comando e dica dos itens ficam livres: as etapas seguintes trocam EmBreve pelo comando só no faixa.json.
             Assert.Equal(fallback.Comandos().Select(b => new { b.Id, b.Painel, b.Texto, b.Grupo, b.Icone }),
                 instalada.Comandos().Select(b => new { b.Id, b.Painel, b.Texto, b.Grupo, b.Icone }));

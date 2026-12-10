@@ -70,7 +70,7 @@ namespace TrichesMEP.Hidro.Loader
 
         internal static double TamanhoImagemNaLista(string lista, string item)
         {
-            if (lista != "FerramentasMep") return TamanhoImagemGrande;
+            if (!IconesDeModelagem.EhMenuDeModelagem(lista)) return TamanhoImagemGrande;
             return item == "CotoveloCima" || item == "CotoveloBaixo" ? TamanhoCotoveloVerticalMenu : TamanhoImagemMenuMep;
         }
 

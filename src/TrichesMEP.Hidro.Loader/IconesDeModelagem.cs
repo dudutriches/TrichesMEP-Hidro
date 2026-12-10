@@ -9,16 +9,18 @@ namespace TrichesMEP.Hidro.Loader
     {
         internal const double AmpliacaoFerramentasMep = 1.10;
 
+        internal static bool EhMenuDeModelagem(string id) => id == "FerramentasMep" || id == "CriarJuncoes";
+
         internal static bool EhAlvo(string id)
         {
-            return id == "TracarRamal" || id == "VentilarRamal" || id == "FerramentasMep";
+            return id == "TracarRamal" || id == "VentilarRamal" || EhMenuDeModelagem(id);
         }
 
         // Mantém a dimensão lógica do quadro independentemente do template da faixa e do DPI do monitor.
         // A fonte sempre vem da arte original; a imagem já enquadrada nunca é usada como entrada.
         internal static BitmapSource Enquadrar(string id, BitmapSource original, double ladoDip)
         {
-            double escala = id == "FerramentasMep" ? 0.90 * AmpliacaoFerramentasMep : 0.90;
+            double escala = EhMenuDeModelagem(id) ? 0.90 * AmpliacaoFerramentasMep : 0.90;
             double dpi = Math.Max(original.PixelWidth, original.PixelHeight) * 96.0 / ladoDip;
             double largura = original.PixelWidth * 96.0 / dpi;
             double altura = original.PixelHeight * 96.0 / dpi;

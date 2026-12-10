@@ -26,6 +26,7 @@ namespace TrichesMEP.Hidro.Loader.Tests
 
         [Theory]
         [InlineData("FerramentasMep", 1)]
+        [InlineData("CriarJuncoes", 1)]
         [InlineData("TracarRamal", 10)]
         [InlineData("VentilarRamal", 10)]
         public void EnquadraArteNoMesmoBotaoSemAcumularEscala(string id, int margemEsperada) => Sta(() =>
@@ -33,7 +34,7 @@ namespace TrichesMEP.Hidro.Loader.Tests
             var tipo = typeof(Faixa).Assembly.GetType("TrichesMEP.Hidro.Loader.IconesDeModelagem", true);
             var alvo = tipo.GetMethod("EhAlvo", Interno);
             var botoes = FaixaDef.Padrao().Botoes;
-            Assert.Equal(new[] { "TracarRamal", "VentilarRamal", "FerramentasMep" }, botoes
+            Assert.Equal(new[] { "TracarRamal", "VentilarRamal", "FerramentasMep", "CriarJuncoes" }, botoes
                 .Concat(botoes.SelectMany(b => b.Itens ?? new System.Collections.Generic.List<BotaoDef>()))
                 .Where(b => (bool)alvo.Invoke(null, new object[] { b.Id })).Select(b => b.Id));
 
@@ -238,8 +239,10 @@ namespace TrichesMEP.Hidro.Loader.Tests
             }
         });
 
-        [Fact]
-        public void ListaMantemSetaNativaAoLadoDoNomeERestauraODockQuandoFaltaEspaco() => Sta(() =>
+        [Theory]
+        [InlineData("FerramentasMep")]
+        [InlineData("CriarJuncoes")]
+        public void ListaMantemSetaNativaAoLadoDoNomeERestauraODockQuandoFaltaEspaco(string id) => Sta(() =>
         {
             using (var contexto = new Contexto())
             {
@@ -250,7 +253,7 @@ namespace TrichesMEP.Hidro.Loader.Tests
                 var rotulo = (TextBlock)pilha.Children[1];
                 pilha.Children.Remove(rotulo);
                 rotulo.ClearValue(FrameworkElement.HeightProperty);
-                rotulo.Text = "Ferramentas\u00a0MEP";
+                rotulo.Text = FaixaDef.Padrao().Botoes.Single(b => b.Id == id).Texto;
                 DockPanel.SetDock(rotulo, Dock.Top);
                 var linha = new DockPanel();
                 var seta = new System.Windows.Shapes.Path
@@ -292,7 +295,8 @@ namespace TrichesMEP.Hidro.Loader.Tests
             Assert.Equal(esperados, (int)aplicar.Invoke(null, new object[] { aba, def }));
             foreach (var botao in aba.Panels.SelectMany(p => p.Source.Items).OfType<RibbonButton>())
             {
-                double esperada = botao.Id.EndsWith("_FerramentasMep") ? 116 : 80;
+                bool menu = botao.Id.EndsWith("_FerramentasMep") || botao.Id.EndsWith("_CriarJuncoes");
+                double esperada = menu ? 116 : 80;
                 Assert.Equal(esperada, botao.Width);
                 Assert.Equal(esperada, botao.MinWidth);
             }

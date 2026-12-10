@@ -114,22 +114,6 @@
           "dica": "Liga o ramal ao principal com um tê ou junção e aplica a declividade do principal ao ramal."
         },
         {
-          "id": "ComandoJuncaoOrtogonal45",
-          "texto": "Junção Ortogonal a 45°",
-          "grupo": "Ramal",
-          "icone": "juncao-ortogonal-45",
-          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.ComandoJuncaoOrtogonal45",
-          "dica": "Selecione o subcoletor e depois o tubo de chegada perpendicular em planta. A ferramenta mantém as inclinações e pede confirmação quando o encaixe exige subir a chegada."
-        },
-        {
-          "id": "CriarInspecao",
-          "texto": "Criar Inspeção",
-          "grupo": "Ramal",
-          "icone": "criar-inspecao",
-          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.CriarInspecao",
-          "dica": "Ligue o pé da coluna de esgoto ao coletor com uma junção, um joelho de 45° e um ponto de inspeção."
-        },
-        {
           "id": "AlinharRamal",
           "texto": "Alinhar Ramal",
           "grupo": "Ramal",
@@ -256,6 +240,32 @@
           "icone": "apagar-sistema",
           "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.ApagarSistema",
           "dica": "Remove os sistemas de tubulação das peças selecionadas e preserva os tubos e suas ligações físicas."
+        }
+      ]
+    },
+    {
+      "id": "CriarJuncoes",
+      "painel": "Modelagem",
+      "texto": "Criar\u00a0Junções",
+      "formato": "lista",
+      "icone": "juncao-ortogonal-45",
+      "dica": "Crie uma inspeção no pé da coluna ou ligue dois tubos perpendiculares com uma junção e um joelho.",
+      "itens": [
+        {
+          "id": "CriarInspecao",
+          "texto": "Criar Inspeção",
+          "grupo": "Junções",
+          "icone": "criar-inspecao",
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.CriarInspecao",
+          "dica": "Ligue o pé da coluna de esgoto ao coletor com uma junção, um joelho de 45° e um ponto de inspeção."
+        },
+        {
+          "id": "ComandoJuncaoOrtogonal45",
+          "texto": "Junção Ortogonal a 45°",
+          "grupo": "Junções",
+          "icone": "juncao-ortogonal-45",
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.ComandoJuncaoOrtogonal45",
+          "dica": "Selecione o subcoletor e depois o tubo de chegada perpendicular em planta. A ferramenta mantém as inclinações e pede confirmação quando o encaixe exige subir a chegada."
         }
       ]
     }
