@@ -6,6 +6,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 ### Adicionado
 
+- Comando **Criar Inspeção Horizontal** para ligar dois tubos ortogonais no mesmo nível com junção, joelho de 45° e acesso com tampão. O prolongamento começa em 15 cm.
 - Comando **Criar Inspeção** para encaixar o joelho de 45° na saída oblíqua da junção e tampar o prolongamento da saída reta no pé da coluna. O prolongamento inicia em 150 mm e pode ser alterado a cada montagem. Aceita os tubos em qualquer ordem, tipos de sistema diferentes e até 0,5 mm de afastamento lateral entre os eixos.
 - Verificação local de compilação, testes e scripts PowerShell em `tools/verificar.ps1`.
 - Suporte a conectar, alinhar e medir mangueiras Haenke nas Ferramentas MEP.

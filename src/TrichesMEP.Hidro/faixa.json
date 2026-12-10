@@ -249,15 +249,23 @@
       "texto": "Criar\u00a0Junções",
       "formato": "lista",
       "icone": "juncao-ortogonal-45",
-      "dica": "Crie uma inspeção no pé da coluna ou ligue dois tubos perpendiculares com uma junção e um joelho.",
+      "dica": "Crie uma inspeção vertical ou horizontal, ou ligue um ramal perpendicular ao subcoletor.",
       "itens": [
         {
           "id": "CriarInspecao",
-          "texto": "Criar Inspeção",
+          "texto": "Criar Inspeção Vertical",
           "grupo": "Junções",
           "icone": "criar-inspecao",
           "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.CriarInspecao",
           "dica": "Ligue o pé da coluna de esgoto ao coletor com uma junção, um joelho de 45° e um ponto de inspeção."
+        },
+        {
+          "id": "CriarInspecaoHorizontal",
+          "texto": "Criar Inspeção Horizontal",
+          "grupo": "Junções",
+          "icone": "criar-inspecao-horizontal",
+          "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.CriarInspecaoHorizontal",
+          "dica": "Ligue o ramal ao coletor no mesmo nível com uma junção e um joelho de 45°. O prolongamento reto recebe o tampão de inspeção."
         },
         {
           "id": "ComandoJuncaoOrtogonal45",

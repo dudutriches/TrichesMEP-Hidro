@@ -142,6 +142,15 @@ namespace TrichesMEP.Hidro.Loader
     }
 
     [Transaction(TransactionMode.Manual)]
+    public sealed class Cmd_CriarInspecaoHorizontal : IExternalCommand
+    {
+        public Result Execute(ExternalCommandData commandData, ref string message, ElementSet elements)
+        {
+            return Encaminhador.Executar(App.Comando("CriarInspecaoHorizontal"), commandData, ref message, elements);
+        }
+    }
+
+    [Transaction(TransactionMode.Manual)]
     public sealed class Cmd_AlinharRamal : IExternalCommand
     {
         public Result Execute(ExternalCommandData commandData, ref string message, ElementSet elements)

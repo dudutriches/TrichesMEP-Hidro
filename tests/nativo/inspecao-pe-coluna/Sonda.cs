@@ -103,9 +103,12 @@ public static partial class TaskCommand
             var inventario = Elementos(doc);
             var nivel = amostra.ReferenceLevel;
             var sistema = Sistema(amostra);
-            foreach (string nome in new[] { "coletor a 1%", "coletor em sentido inverso", "joelho existente",
-                "coluna fixada", "sem regra de tampão", "tê ortogonal antes de junção", "coluna DN 75 em coletor DN 100" })
-                casos.Add(Caso(doc, aplicar, nome, tipo, sistema, nivel));
+            if (File.Exists(Path.Combine(root, "horizontal.txt")))
+                casos.AddRange(CasosHorizontais(doc, fluxo, tipo, sistema, nivel));
+            else
+                foreach (string nome in new[] { "coletor a 1%", "coletor em sentido inverso", "joelho existente",
+                    "coluna fixada", "sem regra de tampão", "tê ortogonal antes de junção", "coluna DN 75 em coletor DN 100" })
+                    casos.Add(Caso(doc, aplicar, nome, tipo, sistema, nivel));
             r["casos"] = casos;
             r["restaurado"] = inventario.SetEquals(Elementos(doc));
             r["aprovado"] = (bool)r["restaurado"] && casos.All(c => (bool)c["aprovado"]);

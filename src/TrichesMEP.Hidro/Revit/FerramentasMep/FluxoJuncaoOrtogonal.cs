@@ -183,9 +183,9 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                             throw new InvalidOperationException("A união atribuiu ao ramal um sistema alheio aos tubos selecionados.");
                         trecho.Conferir(conferirSistema: false);
                         encaixe.Conferir(tuboR, tuboP, divisao.NovaMetade);
-                        ConferirDirecao(tuboP, direcaoOriginalP);
-                        ConferirDirecao(divisao.NovaMetade, direcaoOriginalP);
-                        ConferirDirecao(tuboR, direcaoOriginalR);
+                        TrechoParaEncaixe.ConferirDirecao(tuboP, direcaoOriginalP);
+                        TrechoParaEncaixe.ConferirDirecao(divisao.NovaMetade, direcaoOriginalP);
+                        TrechoParaEncaixe.ConferirDirecao(tuboR, direcaoOriginalR);
                         chegada?.Conferir();
                         if (tentativa.Assimilate() != TransactionStatus.Committed) throw new InvalidOperationException("O Revit não confirmou o encaixe.");
                         return true;
@@ -238,13 +238,5 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
 
         private static Line Eixo(Pipe tubo) => (tubo.Location as LocationCurve)?.Curve as Line ??
             throw new InvalidOperationException("Selecione dois trechos retos de tubulação.");
-
-        private static void ConferirDirecao(Pipe tubo, XYZ direcaoAntes)
-        {
-            // Comparar em 3D inclusive em trechos curtos, nos quais uma pequena mudança de cota alteraria a inclinação.
-            var agora = Eixo(tubo).Direction;
-            if (Math.Min(agora.AngleTo(direcaoAntes), agora.AngleTo(-direcaoAntes)) > 1e-6)
-                throw new InvalidOperationException("A montagem alteraria a direção ou a inclinação de um tubo existente.");
-        }
     }
 }

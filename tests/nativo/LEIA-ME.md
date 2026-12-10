@@ -100,7 +100,7 @@ Com a vista em foco, pressione **Espaço** e consulte `estado` após o redesenho
 
 As chamadas usam a mesma sonda e guardam os recibos em `$qa/vista-*/recibos`. A ação `compilar` prepara a sonda sem chamar o Revit. Ao interromper a sequência, retome com a mesma `PastaQa` e finalize com `fechar`.
 
-## Junção ortogonal e inspeção de pé de coluna
+## Junção ortogonal e inspeções vertical e horizontal
 
 Em uma sessão do Revit 2023 com a Ponte ativa, use um RVT de bancada cujas preferências de roteamento incluam a junção, o joelho e o tampão do ensaio. Execute a partir de `tests/nativo`. Os scripts abrem uma cópia temporária do RVT. Informe uma pasta de execução aceita pela Ponte e um caminho de recibo JSON para cada bancada.
 
@@ -108,6 +108,7 @@ Em uma sessão do Revit 2023 com a Ponte ativa, use um RVT de bancada cujas pref
 $parametros = @{ ModeloBase = $rvt; PastaBuild = $build; PastaQa = $qa; Ponte = $ponte }
 & ./juncao-ortogonal/rodar.ps1 @parametros -TuboReferencia $idTubo -Evidencia (Join-Path $qa 'ortogonal.json')
 & ./inspecao-pe-coluna/rodar.ps1 @parametros -Evidencia (Join-Path $qa 'inspecao.json')
+& ./inspecao-pe-coluna/rodar.ps1 @parametros -Horizontal -Evidencia (Join-Path $qa 'inspecao-horizontal.json')
 ```
 
 Na junção ortogonal, o tubo de referência fornece tipo, sistema e nível para os casos DN 100. Ao mudar de catálogo, ajuste a altura e os comprimentos de ensaio indicados no script. Para comparar a inspeção com uma montagem manual, mantenha o modelo de referência aberto e informe em `-Pares` os IDs da coluna e do coletor de cada uma das duas redes de teste, seguidos dos dois IDs da montagem manual.

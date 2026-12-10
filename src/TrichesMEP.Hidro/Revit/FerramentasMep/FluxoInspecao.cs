@@ -45,12 +45,38 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             var coluna = primeiraColuna ? primeiro : segundo;
             var coletor = primeiraColuna ? segundo : primeiro;
             int mantida = SaidaColetor(coluna, coletor, primeiraColuna ? cliqueSegundo : cliquePrimeiro);
-            double minimo = MinimoMm(coluna.Document);
-            var plano = Planejar(coluna, coletor, mantida, 2 * minimo);
-            bool substituir = JoelhoExistente(coluna, coletor, plano, mantida) != null;
-            double comprimentoMm = escolherComprimento(minimo, substituir);
-            Log.Info(FormattableString.Invariant($"Criar inspeção: coluna {coluna.Id.IntegerValue}, coletor {coletor.Id.IntegerValue}, A={comprimentoMm:R} mm."));
-            Aplicar(coluna, coletor, mantida, comprimentoMm);
+            AplicarNoPeDaColuna(coluna, coletor, mantida, escolherComprimento);
+        }
+
+        internal static void AplicarSelecaoHorizontal(Pipe coletor, XYZ cliqueColetor, Pipe ramal, XYZ cliqueRamal,
+            Func<double, bool, double> escolherComprimento)
+        {
+            ValidarTubos(ramal, coletor);
+            double minimo = MinimoMm(coletor.Document);
+            var eixoP = Eixo(coletor);
+            var eixoR = Eixo(ramal);
+            var p0 = eixoP.GetEndPoint(0).EmMm();
+            var p1 = eixoP.GetEndPoint(1).EmMm();
+            var r0 = eixoR.GetEndPoint(0).EmMm();
+            var r1 = eixoR.GetEndPoint(1).EmMm();
+            PlanoJuncaoOrtogonal PlanejarHorizontal(Ponto? medidaMm) =>
+                PlanoJuncaoOrtogonal.CalcularInspecaoHorizontal(p0, p1, r0, r1, cliqueColetor?.EmMm(),
+                    cliqueRamal?.EmMm(), medidaMm, minimo);
+
+            var direcoes = PlanejarHorizontal(null);
+            XYZ rumoAcesso = -direcoes.DirecaoJusantePrincipal.EmPes().Normalize();
+            XYZ rumoRamal = direcoes.DirecaoRamal.EmPes().Normalize();
+            XYZ braco = direcoes.DirecaoBraco.EmPes().Normalize();
+            PosicaoDeEncaixe Posicionar()
+            {
+                var medida = MedirEncaixes(ramal, coletor, direcoes.CentroJuncao.EmPes(), rumoAcesso, braco, rumoRamal);
+                var final = PlanejarHorizontal(medida.DeslocamentoBocaMm);
+                var centro = final.CentroJuncao.EmPes();
+                return new PosicaoDeEncaixe(centro, centro + braco, rumoAcesso, rumoRamal, final.BocaNoRamal.EmPes());
+            }
+
+            Criar(ramal, coletor, direcoes.IndiceMantidoRamal, direcoes.IndiceMantidoPrincipal, escolherComprimento,
+                "Criar inspeção horizontal", Posicionar);
         }
 
         private static int SaidaColetor(Pipe coluna, Pipe coletor, XYZ clique)
@@ -83,21 +109,70 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             throw new InvalidOperationException("As pontas do coletor nivelado são equidistantes. Clique no lado que deseja manter.");
         }
 
-        internal static void Aplicar(Pipe coluna, Pipe coletor, int indiceMantidoColetor, double comprimentoInspecaoMm)
+        internal static void Aplicar(Pipe coluna, Pipe coletor, int indiceMantidoColetor, double comprimentoInspecaoMm) =>
+            AplicarNoPeDaColuna(coluna, coletor, indiceMantidoColetor, (minimo, substituir) => comprimentoInspecaoMm);
+
+        private static void AplicarNoPeDaColuna(Pipe coluna, Pipe coletor, int indiceMantidoColetor,
+            Func<double, bool, double> escolherComprimento)
         {
-            var doc = coluna.Document;
+            ValidarTubos(coluna, coletor);
+            double minimo = MinimoMm(coluna.Document);
+            var direcoes = Planejar(coluna, coletor, indiceMantidoColetor, 2 * minimo);
+            PosicaoDeEncaixe Posicionar()
+            {
+                XYZ centro = direcoes.CentroJuncao.EmPes();
+                XYZ vertice = direcoes.VerticeJoelho.EmPes();
+                XYZ rumoAcesso = direcoes.DirecaoInspecao.EmPes().Normalize();
+                XYZ braco = (vertice - centro).Normalize();
+                XYZ topo = Eixo(coluna).GetEndPoint(direcoes.IndiceMantidoColuna);
+                var medida = MedirEncaixes(coluna, coletor, centro, rumoAcesso, braco, (topo - vertice).Normalize());
+                var plano = Planejar(coluna, coletor, indiceMantidoColetor, medida.DistanciaMm);
+                vertice = plano.VerticeJoelho.EmPes();
+                return new PosicaoDeEncaixe(plano.CentroJuncao.EmPes(), vertice, rumoAcesso, (topo - vertice).Normalize());
+            }
+
+            Criar(coluna, coletor, direcoes.IndiceMantidoColuna, indiceMantidoColetor, escolherComprimento,
+                "Criar inspeção no pé da coluna", Posicionar);
+        }
+
+        // Na montagem horizontal, a boca medida fica no eixo original do ramal.
+        // No pé da coluna, o encaixe usa a boca física do joelho já posicionado.
+        private sealed class PosicaoDeEncaixe
+        {
+            internal PosicaoDeEncaixe(XYZ centro, XYZ vertice, XYZ rumoAcesso, XYZ rumoChegada, XYZ bocaNoEixo = null)
+            {
+                Centro = centro;
+                VerticeJoelho = vertice;
+                RumoAcesso = rumoAcesso;
+                RumoChegada = rumoChegada;
+                BocaNoEixo = bocaNoEixo;
+            }
+
+            internal XYZ Centro { get; }
+            internal XYZ VerticeJoelho { get; }
+            internal XYZ RumoAcesso { get; }
+            internal XYZ RumoChegada { get; }
+            internal XYZ BocaNoEixo { get; }
+        }
+
+        private static void Criar(Pipe chegada, Pipe coletor, int indiceMantidoChegada, int indiceMantidoColetor,
+            Func<double, bool, double> escolherComprimento, string titulo, Func<PosicaoDeEncaixe> posicionar)
+        {
+            var doc = coletor.Document;
             double minimo = MinimoMm(doc);
+            var existente = JoelhoExistente(chegada, coletor, indiceMantidoChegada, indiceMantidoColetor);
+            double comprimentoInspecaoMm = escolherComprimento(minimo, existente != null);
             if (!Medida.Positivo(comprimentoInspecaoMm) || comprimentoInspecaoMm <= minimo)
                 throw new InvalidOperationException("O comprimento A é insuficiente para criar o tubo de inspeção.");
-            var direcoes = Planejar(coluna, coletor, indiceMantidoColetor, 2 * minimo);
-            var existente = JoelhoExistente(coluna, coletor, direcoes, indiceMantidoColetor);
+            Log.Info(FormattableString.Invariant($"{titulo}: chegada {chegada.Id.IntegerValue}, coletor {coletor.Id.IntegerValue}, A={comprimentoInspecaoMm:R} mm."));
             var ajustes = PipeSettings.GetPipeSettings(doc);
             if (ajustes.FittingAngleUsage == FittingAngleUsage.UseSpecificAngles && !ajustes.GetSpecificFittingAngleStatus(45))
                 throw new InvalidOperationException("Habilite 45° nas configurações de tubulação do projeto.");
 
-            var sistemaColuna = TipoDeSistema(coluna);
+            var sistemaChegada = TipoDeSistema(chegada);
+            XYZ direcaoChegada = Eixo(chegada).Direction, direcaoColetor = Eixo(coletor).Direction;
             var sistemaColetor = TipoDeSistema(coletor);
-            using (var grupo = new TransactionGroup(doc, "Criar inspeção no pé da coluna"))
+            using (var grupo = new TransactionGroup(doc, titulo))
             {
                 if (grupo.Start() != TransactionStatus.Started)
                     throw new InvalidOperationException("O Revit não iniciou a montagem da inspeção.");
@@ -111,10 +186,8 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
 
             Action Montar()
             {
-                double distancia = MedirEncaixes(coluna, coletor, direcoes);
-                var plano = Planejar(coluna, coletor, indiceMantidoColetor, distancia);
-                XYZ centro = plano.CentroJuncao.EmPes(), vertice = plano.VerticeJoelho.EmPes();
-                XYZ subida = (Eixo(coluna).GetEndPoint(plano.IndiceMantidoColuna) - vertice).Normalize();
+                var posicao = posicionar();
+                XYZ centro = posicao.Centro, rumo = posicao.RumoAcesso;
                 var selecoes = new Dictionary<ElementId, HashSet<ElementId>>();
                 if (existente != null)
                 {
@@ -124,20 +197,19 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                         if (!membros.Remove(existente.Id)) continue;
                         selecoes.Add(filtro.Id, membros);
                         // Mantém a seleção com um membro válido durante a troca do seu único elemento.
-                        if (membros.Count == 0) filtro.SetElementIds(new[] { coluna.Id });
+                        if (membros.Count == 0) filtro.SetElementIds(new[] { chegada.Id });
                     }
                     RemoverJoelho(existente);
                     doc.Regenerate();
                 }
                 var tronco = ParaEncaixe(coletor, indiceMantidoColetor, centro);
-                var prumada = ParaEncaixe(coluna, plano.IndiceMantidoColuna, vertice);
+                var trechoChegada = ParaEncaixe(chegada, indiceMantidoChegada, posicao.BocaNoEixo ?? posicao.VerticeJoelho);
                 tronco.Ajustar();
-                prumada.Ajustar();
-                XYZ rumo = plano.DirecaoInspecao.EmPes().Normalize();
+                trechoChegada.Ajustar();
                 var acesso = Tubo(coletor, centro, centro + rumo * (comprimentoInspecaoMm / Mm + FolgaDeEnsaio(coletor)));
                 doc.Regenerate();
-                var encaixe = EncaixeDiretoDaInspecao.Preparar(coluna, coletor, acesso, centro, vertice, subida);
-                encaixe.Ligar(coluna, plano.IndiceMantidoColuna);
+                var encaixe = EncaixeDiretoDaInspecao.Preparar(chegada, coletor, acesso, centro, posicao.VerticeJoelho, posicao.RumoChegada);
+                encaixe.Ligar(chegada, indiceMantidoChegada, posicao.BocaNoEixo);
                 var tampa = Tampar(acesso, rumo, comprimentoInspecaoMm / Mm);
                 foreach (var selecao in selecoes)
                 {
@@ -145,7 +217,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                     var filtro = (SelectionFilterElement)doc.GetElement(selecao.Key);
                     filtro.SetElementIds(selecao.Value);
                 }
-                foreach (int id in encaixe.Conferir(coluna, coletor, acesso))
+                foreach (int id in encaixe.Conferir(chegada, coletor, acesso))
                     OperacoesMep.AplicarFaseDaVista(doc, doc.GetElement(new ElementId(id)));
                 foreach (var novo in new Element[] { acesso, tampa })
                     OperacoesMep.AplicarFaseDaVista(doc, novo);
@@ -156,14 +228,19 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                         if (!(doc.GetElement(selecao.Key) is SelectionFilterElement filtro) ||
                             !selecao.Value.SetEquals(filtro.GetElementIds()))
                             throw new InvalidOperationException("A substituição do joelho alterou os membros de uma seleção salva.");
-                    var atualColuna = TipoDeSistema(coluna);
+                    var atualChegada = TipoDeSistema(chegada);
                     var atualColetor = TipoDeSistema(coletor);
-                    bool DaMontagem(ElementId id) => id == sistemaColuna || id == sistemaColetor;
-                    if (!DaMontagem(atualColuna) || !DaMontagem(atualColetor) || TipoDeSistema(acesso) != atualColetor)
+                    bool DaMontagem(ElementId id) => id == sistemaChegada || id == sistemaColetor;
+                    if (!DaMontagem(atualChegada) || !DaMontagem(atualColetor) || TipoDeSistema(acesso) != atualColetor)
                         throw new InvalidOperationException("O Revit não conciliou os tipos de sistema da montagem com o coletor.");
                     tronco.Conferir(conferirSistema: false);
-                    prumada.Conferir(conferirSistema: false);
-                    encaixe.Conferir(coluna, coletor, acesso);
+                    trechoChegada.Conferir(conferirSistema: false);
+                    if (posicao.BocaNoEixo != null)
+                    {
+                        TrechoParaEncaixe.ConferirDirecao(chegada, direcaoChegada);
+                        TrechoParaEncaixe.ConferirDirecao(coletor, direcaoColetor);
+                    }
+                    encaixe.Conferir(chegada, coletor, acesso);
                     ConexoesDaPrevia.ConferirLigacoes(tampa, new[] { acesso });
                     if (ReducaoExcentricaDaCaixa.HaSobreposicaoComprovada(tampa, encaixe.Juncao))
                         throw new InvalidOperationException($"Com A de {comprimentoInspecaoMm:G} mm, o corpo do tampão se sobrepõe ao da junção. Aumente o comprimento A.");
@@ -182,25 +259,29 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
         private static TrechoParaEncaixe ParaEncaixe(Pipe tubo, int mantida, XYZ vertice) =>
             new TrechoParaEncaixe(tubo, mantida, Eixo(tubo).GetEndPoint(mantida), vertice, protegerSistemasVizinhos: true);
 
-        private static PlanoInspecao Planejar(Pipe coluna, Pipe coletor, int mantida, double distanciaMm)
+        private static void ValidarTubos(Pipe chegada, Pipe coletor)
         {
-            if (!coluna.Document.Equals(coletor.Document) || coluna.Id == coletor.Id)
+            if (!chegada.Document.Equals(coletor.Document) || chegada.Id == coletor.Id)
                 throw new InvalidOperationException("Escolha dois tubos diferentes do mesmo modelo.");
-            if (new[] { coluna, coletor }.Any(p => p.IsPlaceholder || p.Pinned || p.GroupId != ElementId.InvalidElementId ||
+            if (new[] { chegada, coletor }.Any(p => p.IsPlaceholder || p.Pinned || p.GroupId != ElementId.InvalidElementId ||
                 p.ReferenceLevel == null))
                 throw new InvalidOperationException("Escolha tubos físicos com nível de referência, editáveis e fora de grupos.");
-            if (coluna.Diameter > coletor.Diameter + Tolerancia)
-                throw new InvalidOperationException("O DN do coletor deve comportar o DN da coluna.");
+            if (chegada.Diameter > coletor.Diameter + Tolerancia)
+                throw new InvalidOperationException("O DN do coletor deve comportar o DN do tubo de chegada.");
+        }
+
+        private static PlanoInspecao Planejar(Pipe coluna, Pipe coletor, int mantida, double distanciaMm)
+        {
             var v = Eixo(coluna);
             var h = Eixo(coletor);
             return PlanoInspecao.Calcular(v.GetEndPoint(0).EmMm(), v.GetEndPoint(1).EmMm(), h.GetEndPoint(0).EmMm(),
                 h.GetEndPoint(1).EmMm(), mantida, distanciaMm, MinimoMm(coluna.Document));
         }
 
-        private static FamilyInstance JoelhoExistente(Pipe coluna, Pipe coletor, PlanoInspecao plano, int mantida)
+        private static FamilyInstance JoelhoExistente(Pipe chegada, Pipe coletor, int mantidaChegada, int mantidaColetor)
         {
-            var pe = ConexoesDaPrevia.Ponta(coluna, Eixo(coluna).GetEndPoint(1 - plano.IndiceMantidoColuna));
-            var entrada = ConexoesDaPrevia.Ponta(coletor, Eixo(coletor).GetEndPoint(1 - mantida));
+            var pe = ConexoesDaPrevia.Ponta(chegada, Eixo(chegada).GetEndPoint(1 - mantidaChegada));
+            var entrada = ConexoesDaPrevia.Ponta(coletor, Eixo(coletor).GetEndPoint(1 - mantidaColetor));
             if (!pe.IsConnected && !entrada.IsConnected) return null;
             var vizinho = pe.AllRefs.Cast<Connector>().FirstOrDefault(c => c.ConnectorType == ConnectorType.End &&
                 c.Owner is FamilyInstance && pe.IsConnectedTo(c))?.Owner as FamilyInstance;
@@ -233,27 +314,25 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                 throw new InvalidOperationException("A substituição do joelho removeria elementos externos à peça, como etiquetas.");
         }
 
-        // As bolsas de cada família ocupam comprimentos diferentes. Medir a montagem em tubos
-        // provisórios permite aproximar as duas peças sem encurtar a coluna por um valor fixo.
-        private static double MedirEncaixes(Pipe coluna, Pipe coletor, PlanoInspecao plano)
+        // O catálogo determina o recuo das bolsas. A medição ocorre em tubos provisórios fora da montagem.
+        private static (double DistanciaMm, Ponto DeslocamentoBocaMm) MedirEncaixes(Pipe chegada, Pipe coletor,
+            XYZ centroPlanejado, XYZ rumoAcesso, XYZ braco, XYZ rumoChegada)
         {
-            var doc = coluna.Document;
+            var doc = chegada.Document;
             using (var sonda = new SubTransaction(doc))
             {
                 if (sonda.Start() != TransactionStatus.Started) throw new InvalidOperationException("O Revit não iniciou a medição das bolsas.");
                 double livre = FolgaDeEnsaio(coletor);
-                XYZ rumo = plano.DirecaoInspecao.EmPes().Normalize();
-                XYZ braco = (plano.VerticeJoelho.EmPes() - plano.CentroJuncao.EmPes()).Normalize();
-                XYZ subida = (Eixo(coluna).GetEndPoint(plano.IndiceMantidoColuna) - plano.VerticeJoelho.EmPes()).Normalize();
-                XYZ centro = plano.CentroJuncao.EmPes() + 4 * livre * subida.CrossProduct(braco).Normalize();
+                XYZ centro = centroPlanejado + 4 * livre * rumoChegada.CrossProduct(braco).Normalize();
                 XYZ vertice = centro + livre * braco;
-                var saida = Tubo(coletor, centro, centro - livre * rumo);
-                var acesso = Tubo(coletor, centro, centro + livre * rumo);
+                var saida = Tubo(coletor, centro, centro - livre * rumoAcesso);
+                var acesso = Tubo(coletor, centro, centro + livre * rumoAcesso);
                 doc.Regenerate();
-                double distancia = EncaixeDiretoDaInspecao.Preparar(coluna, saida, acesso, centro, vertice, subida).DistanciaMm;
+                var encaixe = EncaixeDiretoDaInspecao.Preparar(chegada, saida, acesso, centro, vertice, rumoChegada);
+                var medida = (encaixe.DistanciaMm, encaixe.DeslocamentoBoca(centro).EmMm());
                 if (sonda.RollBack() != TransactionStatus.RolledBack)
                     throw new InvalidOperationException("O Revit não desfez a montagem de medição.");
-                return distancia;
+                return medida;
             }
         }
 

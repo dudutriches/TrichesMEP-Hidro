@@ -9,7 +9,7 @@ Plugin independente para projeto hidrossanitário no **Revit 2023**, extraído d
 - **Diagnóstico de redes** lê a rede conectada aos tubos selecionados e gera um relatório com premissas revisáveis, sem alterar o modelo. O botão saiu da faixa na R86. [Registro da alteração](docs/VALIDACAO.md#faixa-compacta-sem-diagnóstico-na-r86)
 - **Traçar Ramal** oferece prévia no cursor, alternativas a 45°, destino ajustável e continuação pela última ponta. O comando herda o DN, usa a declividade informada e pede confirmação antes de criar o ramal. [Uso e limites](docs/TRACADO-INTERATIVO.md)
 - **Ferramentas MEP** reúne os comandos de conexão, ajuste e edição de tubulações no painel **Modelagem**. [Comandos e condições de uso](docs/FERRAMENTAS-MEP.md)
-- **Criar Junções** abre as opções **Criar Inspeção** e **Junção Ortogonal a 45°** ao lado de **Ferramentas MEP**. [Como usar os dois comandos](docs/FERRAMENTAS-MEP.md#criar-junções)
+- **Criar Junções** reúne **Criar Inspeção Vertical**, **Criar Inspeção Horizontal** e **Junção Ortogonal a 45°** ao lado de **Ferramentas MEP**. [Como usar os comandos](docs/FERRAMENTAS-MEP.md#criar-junções)
 
 ## Estrutura do repositório
 

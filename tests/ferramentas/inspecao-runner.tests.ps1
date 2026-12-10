@@ -47,6 +47,7 @@ try {
     }
     [IO.File]::WriteAllText((Join-Path $pastaRunner 'Sonda.cs'), 'public class Sonda {}')
     [IO.File]::WriteAllText((Join-Path $pastaRunner 'SondaSelecao.cs'), 'public class SondaSelecao {}')
+    [IO.File]::WriteAllText((Join-Path $pastaRunner 'SondaHorizontal.cs'), 'public class SondaHorizontal {}')
     $ponte = @'
 param($Dll, $Root, $TimeoutSeconds, [switch]$AsJson)
 if (!$AsJson -or !(Test-Path -LiteralPath (Join-Path $Root 'Inspecao-QA.rvt'))) { throw 'Entrada invalida.' }

@@ -9,6 +9,6 @@ namespace TrichesMEP.Hidro.Comandos.FerramentasMep
     public sealed class CriarInspecao : IExternalCommand
     {
         public Result Execute(ExternalCommandData commandData, ref string message, ElementSet elements) =>
-            ExecucaoDeFerramenta.Executar(commandData, "Criar inspeção", FluxoInspecao.Executar);
+            ExecucaoDeFerramenta.Executar(commandData, "Criar Inspeção Vertical", FluxoInspecao.Executar);
     }
 }

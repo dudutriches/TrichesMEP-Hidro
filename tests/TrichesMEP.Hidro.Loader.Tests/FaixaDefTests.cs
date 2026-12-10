@@ -456,7 +456,8 @@ namespace TrichesMEP.Hidro.Loader.Tests
             Assert.Equal(new[] { "Conectar", "Ramal", "Conexões", "Sistema" }, ferramentas.Itens.Select(i => i.Grupo).Distinct());
 
             Assert.Equal(("Criar Junções", "juncao-ortogonal-45"), (juncoes.Texto.Replace('\u00a0', ' '), juncoes.Icone));
-            Assert.Equal(new[] { ("CriarInspecao", "Criar Inspeção", "criar-inspecao"),
+            Assert.Equal(new[] { ("CriarInspecao", "Criar Inspeção Vertical", "criar-inspecao"),
+                ("CriarInspecaoHorizontal", "Criar Inspeção Horizontal", "criar-inspecao-horizontal"),
                 ("ComandoJuncaoOrtogonal45", "Junção Ortogonal a 45°", "juncao-ortogonal-45") },
                 juncoes.Itens.Select(i => (i.Id, i.Texto, i.Icone)));
             Assert.All(juncoes.Itens, item => Assert.Equal("Junções", item.Grupo));
@@ -507,6 +508,7 @@ namespace TrichesMEP.Hidro.Loader.Tests
         [InlineData("TeDeclividade")]
         [InlineData("ComandoJuncaoOrtogonal45")]
         [InlineData("CriarInspecao")]
+        [InlineData("CriarInspecaoHorizontal")]
         [InlineData("ApararRamal")]
         [InlineData("ApararRamalDeclividade")]
         [InlineData("AlinharRamal")]
