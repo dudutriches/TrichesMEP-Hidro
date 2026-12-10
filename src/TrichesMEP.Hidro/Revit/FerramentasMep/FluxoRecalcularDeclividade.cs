@@ -14,14 +14,13 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
         private const double ToleranciaPes = 0.5 / Medida.MmPorPe;
         private const double ToleranciaAngular = 1e-4;
         private readonly Document _documento;
-        private readonly Dictionary<ElementId, Estado> _antes;
+        private readonly Dictionary<ElementId, EstadoDeTrechoMep> _antes;
         private readonly (ElementId Elemento, int Porta) _referencia;
         private readonly XYZ _saida;
         private readonly XYZ _eixo;
         private readonly double _anguloAtual;
 
-        internal static bool Permite(Element elemento) => elemento is Pipe || (elemento is FamilyInstance
-            && elemento.Category?.Id.IntegerValue == (int)BuiltInCategory.OST_PipeFitting);
+        internal static bool Permite(Element elemento) => EstadoDeTrechoMep.TuboOuConexao(elemento);
 
         internal FluxoRecalcularDeclividade(Document documento, ICollection<ElementId> ids, ElementId tuboReferencia, int portaFixa)
         {
@@ -55,7 +54,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                     throw new InvalidOperationException("A seleção contém uma prumada. Girar a rede tiraria esse tubo da vertical.");
             }
 
-            _antes = elementos.ToDictionary(par => par.Key, par => new Estado(par.Value));
+            _antes = elementos.ToDictionary(par => par.Key, par => new EstadoDeTrechoMep(par.Value));
             var pendentes = new Queue<ElementId>();
             var visitados = new HashSet<ElementId> { tuboReferencia };
             pendentes.Enqueue(tuboReferencia);
@@ -156,7 +155,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                 var elemento = _documento.GetElement(par.Key);
                 if (elemento == null) throw new InvalidOperationException(mensagem);
                 var antes = par.Value;
-                var atual = new Estado(elemento);
+                var atual = new EstadoDeTrechoMep(elemento);
                 if (antes.Tipo != atual.Tipo || antes.Rede != atual.Rede || antes.TipoDeSistema != atual.TipoDeSistema
                     || antes.Diametro != atual.Diametro || antes.Portas.Count != atual.Portas.Count)
                     throw new InvalidOperationException(mensagem);
@@ -167,52 +166,6 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                         || giro.OfPoint(original.Origem).DistanceTo(depois.Origem) > ToleranciaPes
                         || giro.OfVector(original.Normal).AngleTo(depois.Normal) > ToleranciaAngular)
                         throw new InvalidOperationException(mensagem);
-                }
-            }
-        }
-
-        private sealed class Estado
-        {
-            internal readonly ElementId Tipo, Rede, TipoDeSistema;
-            internal readonly double Diametro;
-            internal readonly bool Tubo;
-            internal readonly Dictionary<int, Porta> Portas;
-
-            internal Estado(Element elemento)
-            {
-                Tipo = elemento.GetTypeId();
-                var tubo = elemento as Pipe;
-                Tubo = tubo != null;
-                Rede = tubo?.MEPSystem?.Id;
-                TipoDeSistema = tubo == null ? null : MontadorRamal.Sistema(tubo)?.Id;
-                Diametro = tubo?.Diameter ?? 0;
-                var gerente = tubo?.ConnectorManager ?? (elemento as FamilyInstance)?.MEPModel?.ConnectorManager;
-                Portas = gerente?.Connectors.Cast<Connector>().Where(Fisica).ToDictionary(c => c.Id, c => new Porta(c));
-                if (Portas == null || Portas.Count == 0)
-                    throw new InvalidOperationException("A seleção contém uma peça sem conectores físicos de tubulação.");
-            }
-        }
-
-        private static bool Fisica(Connector c) => c.Domain == Domain.DomainPiping && c.ConnectorType != ConnectorType.Logical;
-
-        private sealed class Porta
-        {
-            internal readonly XYZ Origem, Normal;
-            internal readonly bool Ponta;
-            internal readonly HashSet<(ElementId Elemento, int Porta)> Ligacoes;
-
-            internal Porta(Connector conector)
-            {
-                Origem = conector.Origin;
-                Normal = conector.CoordinateSystem.BasisZ;
-                Ponta = conector.ConnectorType == ConnectorType.End;
-                Ligacoes = new HashSet<(ElementId, int)>();
-                foreach (Connector vizinha in conector.AllRefs)
-                {
-                    if (!Fisica(vizinha) || vizinha.Owner.Id == conector.Owner.Id || vizinha.Owner is MEPSystem
-                        || !conector.IsConnectedTo(vizinha)) continue;
-                    if (!vizinha.IsConnectedTo(conector)) throw new InvalidOperationException("Há uma ligação de tubulação sem reciprocidade.");
-                    Ligacoes.Add((vizinha.Owner.Id, vizinha.Id));
                 }
             }
         }

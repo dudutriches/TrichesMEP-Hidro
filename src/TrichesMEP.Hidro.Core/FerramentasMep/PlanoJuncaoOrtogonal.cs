@@ -18,9 +18,10 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
         public int IndiceMantidoRamal { get; }
         public double DesnivelNoCruzamentoMm { get; }
         public double ComprimentoDiagonalMm { get; }
+        public double ElevacaoRamalMm { get; }
 
         private PlanoJuncaoOrtogonal(Ponto centro, Ponto boca, Ponto jusante, Ponto ramal, Ponto braco,
-            int indiceMantido, double desnivel, double comprimentoDiagonal)
+            int indiceMantido, double desnivel, double comprimentoDiagonal, double elevacaoRamal)
         {
             CentroJuncao = centro;
             BocaNoRamal = boca;
@@ -30,11 +31,21 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
             IndiceMantidoRamal = indiceMantido;
             DesnivelNoCruzamentoMm = desnivel;
             ComprimentoDiagonalMm = comprimentoDiagonal;
+            ElevacaoRamalMm = elevacaoRamal;
         }
 
         /// <summary>Eixos e deslocamento da boca em mm. Sem a medida das peças, fornece os rumos para a sondagem.</summary>
         public static PlanoJuncaoOrtogonal Calcular(Ponto p0, Ponto p1, Ponto r0, Ponto r1, Ponto cliqueP,
-            Ponto cliqueR, bool elevada, Ponto? deslocamentoBocaMm, double minimoMm, bool permitirTrechoInclinado = false)
+            Ponto cliqueR, bool elevada, Ponto? deslocamentoBocaMm, double minimoMm, bool permitirTrechoInclinado = false) =>
+            Planejar(p0, p1, r0, r1, cliqueP, cliqueR, elevada, deslocamentoBocaMm, minimoMm, permitirTrechoInclinado, false);
+
+        /// <summary>Para o encaixe direto, mede quanto subir a chegada se as bocas estiverem em cotas distintas.</summary>
+        public static PlanoJuncaoOrtogonal ProporElevacao(Ponto p0, Ponto p1, Ponto r0, Ponto r1, Ponto cliqueP,
+            Ponto cliqueR, bool elevada, Ponto deslocamentoBocaMm, double minimoMm) =>
+            Planejar(p0, p1, r0, r1, cliqueP, cliqueR, elevada, deslocamentoBocaMm, minimoMm, false, true);
+
+        private static PlanoJuncaoOrtogonal Planejar(Ponto p0, Ponto p1, Ponto r0, Ponto r1, Ponto cliqueP,
+            Ponto cliqueR, bool elevada, Ponto? deslocamentoBocaMm, double minimoMm, bool permitirTrechoInclinado, bool permitirElevarRamal)
         {
             if (!Medida.Finito(p0) || !Medida.Finito(p1) || !Medida.Finito(r0) || !Medida.Finito(r1) ||
                 !Medida.Finito(cliqueP) || !Medida.Finito(cliqueR) || !Medida.Finito(minimoMm) || minimoMm < 0 ||
@@ -72,7 +83,7 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
                 : Unitario(Subtrair(rumoRamal, jusante));
 
             Ponto centro = cruzamentoP, boca = cruzamentoR;
-            double comprimentoDiagonal = 0;
+            double comprimentoDiagonal = 0, elevacaoRamal = 0;
             if (deslocamentoBocaMm.HasValue)
             {
                 // Transladar a reta de cálculo pela medida entre a junção e a boca do joelho.
@@ -100,10 +111,18 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
                     throw new InvalidOperationException("Falta comprimento no coletor para inserir a junção entre as pontas.");
                 if ((manterR1 ? compR - encaixe : encaixe) <= minimoMm)
                     throw new InvalidOperationException("O joelho ultrapassaria o lado do ramal que deve ser mantido.");
-                if (Math.Abs(boca.Z - (centro.Z + deslocamento.Z)) > ToleranciaDaBocaMm + 1e-8)
-                    throw new InvalidOperationException("As bocas não coincidem nas cotas dos tubos com estas peças.");
+                // As coordenadas XY já coincidem. A diferença assinada entre as duas bocas nesta
+                // estação incorpora o recuo das bolsas e a declividade de cada tubo.
+                double faltaSubir = centro.Z + deslocamento.Z - boca.Z;
+                if (Math.Abs(faltaSubir) > ToleranciaDaBocaMm + 1e-8)
+                {
+                    if (!permitirElevarRamal || faltaSubir <= 0)
+                        throw new InvalidOperationException("As bocas não coincidem nas cotas dos tubos com estas peças.");
+                    elevacaoRamal = faltaSubir;
+                    boca = new Ponto(boca.X, boca.Y, boca.Z + elevacaoRamal);
+                }
             }
-            return new PlanoJuncaoOrtogonal(centro, boca, jusante, rumoRamal, braco, manterR1 ? 1 : 0, desnivel, comprimentoDiagonal);
+            return new PlanoJuncaoOrtogonal(centro, boca, jusante, rumoRamal, braco, manterR1 ? 1 : 0, desnivel, comprimentoDiagonal, elevacaoRamal);
         }
 
         private static bool ClicouDepois(Ponto clique, Ponto cruzamento, Ponto direcao, string aviso)

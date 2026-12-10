@@ -88,6 +88,37 @@ namespace TrichesMEP.Hidro.Core.Tests.FerramentasMep
             Recusar(new Ponto(230, 450, 0), new Ponto(230, 1000, 0), new Ponto(230, 0, 0));
         }
 
+        [Theory]
+        [InlineData(5, false)]
+        [InlineData(80.375, true)]
+        [InlineData(2200, false)]
+        public void SubidaCorrespondeAsBocasMedidasNasEstacoesDosDoisTubos(double subir, bool inverter)
+        {
+            Ponto p0 = Principal(-1000), p1 = Principal(1000), r0 = Ramal(150, 40), r1 = Ramal(900, 40);
+            Ponto centro = Principal(140), bocaOriginal = Ramal(55, 40);
+            Ponto bocaFinal = Somar(bocaOriginal, new Ponto(0, 0, subir));
+            Ponto medida = Subtrair(bocaFinal, centro);
+            var plano = PlanoJuncaoOrtogonal.ProporElevacao(inverter ? p1 : p0, inverter ? p0 : p1,
+                inverter ? r1 : r0, inverter ? r0 : r1, p0, r1, true, medida, 2.54);
+            Perto(centro, plano.CentroJuncao);
+            Perto(bocaFinal, plano.BocaNoRamal);
+            Assert.Equal(subir, plano.ElevacaoRamalMm, 7);
+            Assert.Equal(40, plano.DesnivelNoCruzamentoMm, 7);
+            Perto(Unitario(Subtrair(r1, r0)), plano.DirecaoRamal);
+            Assert.Equal(inverter ? 0 : 1, plano.IndiceMantidoRamal);
+        }
+
+        [Fact]
+        public void NaoPropoeDescidaNemElevacaoDesnecessaria()
+        {
+            Ponto medida = Subtrair(Ramal(60, 30), Principal(140));
+            PlanoJuncaoOrtogonal Medir(double cota) => PlanoJuncaoOrtogonal.ProporElevacao(Principal(-1000), Principal(1000),
+                Ramal(150, cota), Ramal(900, cota), Principal(300), Ramal(600, cota), true, medida, 2.54);
+            Assert.Throws<InvalidOperationException>(() => Medir(31));
+            Assert.Equal(0, Medir(30).ElevacaoRamalMm);
+            Assert.Equal(0, Medir(29.8).ElevacaoRamalMm);
+        }
+
         [Fact]
         public void RecusaDesnivelIncompativelECortesQueUltrapassamOsTubos()
         {

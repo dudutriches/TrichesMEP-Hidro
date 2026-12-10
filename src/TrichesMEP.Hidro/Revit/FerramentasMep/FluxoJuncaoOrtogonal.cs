@@ -15,7 +15,11 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
         private const string Titulo = "Junção ortogonal a 45°";
         private const double Mm = Medida.MmPorPe;
 
-        internal static void Aplicar(Pipe principal, XYZ cliquePrincipal, Pipe ramal, XYZ cliqueRamal)
+        internal static void Aplicar(Pipe principal, XYZ cliquePrincipal, Pipe ramal, XYZ cliqueRamal) =>
+            AplicarComElevacao(principal, cliquePrincipal, ramal, cliqueRamal, null);
+
+        internal static void AplicarComElevacao(Pipe principal, XYZ cliquePrincipal, Pipe ramal, XYZ cliqueRamal,
+            Func<double, string, bool> confirmarElevacao)
         {
             var doc = principal.Document;
             if (!doc.Equals(ramal.Document) || principal.Id == ramal.Id)
@@ -38,10 +42,15 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             var sistemaP = MontadorRamal.Sistema(principal).Id;
             var sistemaR = MontadorRamal.Sistema(ramal).Id;
             double minimo = Math.Max(2.54, doc.Application.ShortCurveTolerance * Mm);
-            PlanoJuncaoOrtogonal Calcular(bool elevada, Ponto? medida = null, bool prolongar = false) =>
-                PlanoJuncaoOrtogonal.Calcular(p0, p1, r0, r1, cliquePrincipal.EmMm(), cliqueRamal.EmMm(), elevada, medida, minimo, prolongar);
+            var cliqueP = cliquePrincipal.EmMm();
+            var cliqueR = cliqueRamal.EmMm();
+            PlanoJuncaoOrtogonal Calcular(bool elevada, Ponto? medida = null, bool prolongar = false, bool admitirSubida = false) =>
+                admitirSubida
+                    ? PlanoJuncaoOrtogonal.ProporElevacao(p0, p1, r0, r1, cliqueP, cliqueR, elevada, medida.Value, minimo)
+                    : PlanoJuncaoOrtogonal.Calcular(p0, p1, r0, r1, cliqueP, cliqueR, elevada, medida, minimo, prolongar);
             var planta = Calcular(false);
-            var fixo = eixoR.GetEndPoint(planta.IndiceMantidoRamal);
+            Log.Info(FormattableString.Invariant($"Junção ortogonal a 45°: coletor {idP.IntegerValue} clique ({cliqueP.X:R},{cliqueP.Y:R},{cliqueP.Z:R}) mm, ramal {idR.IntegerValue} clique ({cliqueR.X:R},{cliqueR.Y:R},{cliqueR.Z:R}) mm, desnível ramal−coletor no cruzamento {planta.DesnivelNoCruzamentoMm:R} mm."));
+            var pontaOriginalMantida = eixoR.GetEndPoint(planta.IndiceMantidoRamal);
             var ponta = ConexoesDaPrevia.Ponta(ramal, eixoR.GetEndPoint(1 - planta.IndiceMantidoRamal));
             if (ponta.IsConnected) throw new InvalidOperationException("A ponta do ramal voltada à junção precisa estar livre.");
 
@@ -55,6 +64,8 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                 OperacoesMep.EmTransacao(doc, "Medir as bocas da junção e do joelho", () =>
                 {
                     var erros = new List<string>();
+                    PlanoJuncaoOrtogonal proposta = null;
+                    bool propostaElevada = false;
                     bool preferirElevada = planta.DesnivelNoCruzamentoMm > 0.5;
                     foreach (bool elevada in new[] { preferirElevada, !preferirElevada })
                     {
@@ -64,9 +75,20 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                             try
                             {
                                 var deslocamento = Medir((Pipe)doc.GetElement(idP), (Pipe)doc.GetElement(idR), rumo, elevada, prolongar);
-                                plano = Calcular(elevada, deslocamento, prolongar);
-                                usarElevada = elevada;
-                                return;
+                                var candidato = Calcular(elevada, deslocamento, prolongar, confirmarElevacao != null && !prolongar);
+                                if (candidato.ElevacaoRamalMm == 0)
+                                {
+                                    plano = candidato;
+                                    usarElevada = elevada;
+                                    return;
+                                }
+                                // Guardar a menor subida medida, enquanto ainda restam tentativas
+                                // nas cotas originais, inclusive com tubo entre as duas peças.
+                                if (proposta == null || candidato.ElevacaoRamalMm < proposta.ElevacaoRamalMm)
+                                {
+                                    proposta = candidato;
+                                    propostaElevada = elevada;
+                                }
                             }
                             catch (InvalidOperationException ex)
                             {
@@ -74,10 +96,24 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                             }
                         }
                     }
+                    if (proposta != null)
+                    {
+                        plano = proposta;
+                        usarElevada = propostaElevada;
+                        return;
+                    }
                     throw new InvalidOperationException("A junção e o joelho não alcançam o ramal nos eixos existentes. " +
                         string.Join(" ", erros.Distinct()));
                 });
 
+                ElevacaoDaChegada chegada = null;
+                if (plano.ElevacaoRamalMm > 0)
+                {
+                    chegada = ElevacaoDaChegada.Preparar((Pipe)doc.GetElement(idR), (Pipe)doc.GetElement(idP),
+                        plano.IndiceMantidoRamal, plano.ElevacaoRamalMm);
+                    if (!confirmarElevacao(plano.ElevacaoRamalMm, chegada.Alcance)) throw new OperationCanceledException();
+                }
+                XYZ fixo = pontaOriginalMantida + XYZ.BasisZ * (plano.ElevacaoRamalMm / Mm);
                 XYZ centro = plano.CentroJuncao.EmPes(), braco = plano.DirecaoBraco.EmPes().Normalize();
                 var divisao = new MontadorRamal.PrincipalDividida((Pipe)doc.GetElement(idP), centro,
                     centro + braco, 45, PlanoInspecao.ToleranciaAngularGraus);
@@ -88,7 +124,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                     throw new InvalidOperationException("O Revit não confirmou a junção ortogonal.");
 
                 string montagem = !usarElevada ? "em planta" : plano.ComprimentoDiagonalMm == 0 ? "elevada direta" : "elevada com trecho inclinado";
-                Log.Info(FormattableString.Invariant($"Junção ortogonal a 45° {montagem}, coletor {idP.IntegerValue}, ramal {idR.IntegerValue}, trecho entre peças {plano.ComprimentoDiagonalMm:0.###} mm."));
+                Log.Info(FormattableString.Invariant($"Junção ortogonal a 45° {montagem}, coletor {idP.IntegerValue}, ramal {idR.IntegerValue}, trecho entre peças {plano.ComprimentoDiagonalMm:0.###} mm, elevação do ramal {plano.ElevacaoRamalMm:R} mm."));
 
                 bool Montar(bool manterHospedeiro)
                 {
@@ -97,12 +133,21 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                         if (tentativa.Start() != TransactionStatus.Started) throw new InvalidOperationException("O Revit não iniciou a divisão.");
                         var tuboP = (Pipe)doc.GetElement(idP);
                         var tuboR = (Pipe)doc.GetElement(idR);
-                        var trecho = new TrechoParaEncaixe(tuboR, plano.IndiceMantidoRamal, fixo, plano.BocaNoRamal.EmPes(), true);
+                        TrechoParaEncaixe trecho = null;
                         EncaixeDiretoDaInspecao encaixe = null;
                         try
                         {
                             OperacoesMep.EmTransacao(doc, "Unir o ramal ao coletor", () =>
                             {
+                                if (chegada != null)
+                                {
+                                    chegada.Elevar();
+                                    doc.Regenerate();
+                                    tuboR = (Pipe)doc.GetElement(idR);
+                                    if (Eixo(tuboR).GetEndPoint(plano.IndiceMantidoRamal).DistanceTo(fixo) > 1e-6)
+                                        throw new InvalidOperationException("O ramal não alcançou a elevação autorizada na sua ponta mantida.");
+                                }
+                                trecho = new TrechoParaEncaixe(tuboR, plano.IndiceMantidoRamal, fixo, plano.BocaNoRamal.EmPes(), true);
                                 divisao.Dividir(manterHospedeiro);
                                 // Reproduzir a ordem das portas da sondagem independentemente da orientação original da linha.
                                 XYZ jusante = plano.DirecaoJusantePrincipal.EmPes().Normalize();
@@ -134,6 +179,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                         ConferirDirecao(tuboP, direcaoOriginalP);
                         ConferirDirecao(divisao.NovaMetade, direcaoOriginalP);
                         ConferirDirecao(tuboR, direcaoOriginalR);
+                        chegada?.Conferir();
                         if (tentativa.Assimilate() != TransactionStatus.Committed) throw new InvalidOperationException("O Revit não confirmou o encaixe.");
                         return true;
                     }
