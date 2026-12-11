@@ -152,24 +152,28 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     foreach (var sub in ComSubcomponentes(componente)) yield return sub;
         }
 
-        static bool CaixasSeparadas(Solid a, Solid b, FamilyInstance primeira, FamilyInstance segunda)
+        static bool CaixasSeparadas(Tuple<Solid, Transform> a, Tuple<Solid, Transform> b)
         {
-            XYZ[] Cantos(BoundingBoxXYZ caixa)
+            XYZ[] Cantos(BoundingBoxXYZ caixa, Transform eixos) =>
+                (from x in new[] { caixa.Min.X, caixa.Max.X } from y in new[] { caixa.Min.Y, caixa.Max.Y }
+                 from z in new[] { caixa.Min.Z, caixa.Max.Z } select eixos.OfPoint(new XYZ(x, y, z))).ToArray();
+            using (var caixaA = a.Item1.GetBoundingBox())
+            using (var caixaB = b.Item1.GetBoundingBox())
             {
-                return (from x in new[]{caixa.Min.X,caixa.Max.X} from y in new[]{caixa.Min.Y,caixa.Max.Y}
-                    from z in new[]{caixa.Min.Z,caixa.Max.Z} select caixa.Transform.OfPoint(new XYZ(x,y,z))).ToArray();
-            }
-            using (var caixaA = a.GetBoundingBox()) using (var caixaB = b.GetBoundingBox())
-            {
-                var aa = Cantos(caixaA); var bb = Cantos(caixaB);
-                var eixos = ConexoesDaPrevia.PortasFisicas(primeira).Concat(ConexoesDaPrevia.PortasFisicas(segunda))
-                    .Select(p => p.CoordinateSystem.BasisZ).Concat(new[]{XYZ.BasisX,XYZ.BasisY,XYZ.BasisZ,
-                        caixaA.Transform.BasisX,caixaA.Transform.BasisY,caixaA.Transform.BasisZ,
-                        caixaB.Transform.BasisX,caixaB.Transform.BasisY,caixaB.Transform.BasisZ});
-                foreach (var eixo in eixos)
+                var ta = a.Item2.Multiply(caixaA.Transform);
+                var tb = b.Item2.Multiply(caixaB.Transform);
+                var aa = Cantos(caixaA, ta);
+                var bb = Cantos(caixaB, tb);
+                var u = new[] { ta.BasisX, ta.BasisY, ta.BasisZ };
+                var v = new[] { tb.BasisX, tb.BasisY, tb.BasisZ };
+                // Três normais de cada caixa e os nove produtos vetoriais entre suas arestas.
+                foreach (var direcao in u.Concat(v).Concat(from x in u from y in v select x.CrossProduct(y)))
                 {
-                    var pa = aa.Select(eixo.DotProduct).ToArray(); var pb = bb.Select(eixo.DotProduct).ToArray();
-                    if (pa.Max()+1e-7 < pb.Min() || pb.Max()+1e-7 < pa.Min()) return true;
+                    if (direcao.GetLength() < 1e-9) continue;
+                    var eixo = direcao.Normalize();
+                    var pa = aa.Select(eixo.DotProduct).ToArray();
+                    var pb = bb.Select(eixo.DotProduct).ToArray();
+                    if (pa.Max() + 1e-7 < pb.Min() || pb.Max() + 1e-7 < pa.Min()) return true;
                 }
                 return false;
             }
@@ -177,57 +181,78 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 
         internal static void ConferirCorpos(FamilyInstance principal, IEnumerable<FamilyInstance> outras)
         {
-            var colisao = ProcurarIntersecao(principal, outras, exigirSeparacao: true);
+            var colisao = ProcurarIntersecao(principal, outras, "O Revit não conseguiu comprovar a separação dos sólidos das famílias.");
             if (colisao.HasValue)
                 throw new InvalidOperationException($"Os conjuntos {principal.Symbol.FamilyName} e {colisao.Value.Familia.Symbol.FamilyName} interceptam-se em {colisao.Value.Volume * Math.Pow(304.8, 3):0.##} mm³.");
         }
 
         internal static bool HaSobreposicaoComprovada(FamilyInstance primeira, FamilyInstance segunda) =>
-            ProcurarIntersecao(primeira, new[] { segunda }, exigirSeparacao: false).HasValue;
+            ProcurarIntersecao(primeira, new[] { segunda },
+                "O Revit não conseguiu verificar a separação entre o tampão e a junção. Confira a geometria das famílias ou aumente o comprimento A.").HasValue;
 
         private static (FamilyInstance Familia, double Volume)? ProcurarIntersecao(FamilyInstance principal,
-            IEnumerable<FamilyInstance> outras, bool exigirSeparacao)
+            IEnumerable<FamilyInstance> outras, string mensagemInconclusiva)
         {
-            using (var op = new Options { DetailLevel=ViewDetailLevel.Fine })
+            bool inconclusivo = false;
+            bool FalhaGeometrica(Exception e) => e is Autodesk.Revit.Exceptions.InvalidOperationException ||
+                e is Autodesk.Revit.Exceptions.ArgumentException;
+            using (var op = new Options { DetailLevel = ViewDetailLevel.Fine })
             {
-                Solid ParaModelo(Tuple<Solid, Transform> s)
+                List<(Tuple<Solid, Transform> Original, Solid Modelo)> Corpos(FamilyInstance familia)
                 {
-                    try { return Math.Abs(s.Item1.Volume) > 1e-10 ? SolidUtils.CreateTransformed(s.Item1, s.Item2) : null; }
-                    catch (Autodesk.Revit.Exceptions.InvalidOperationException) when (!exigirSeparacao) { return null; }
-                    catch (Autodesk.Revit.Exceptions.ArgumentException) when (!exigirSeparacao) { return null; }
+                    var corpos = new List<(Tuple<Solid, Transform>, Solid)>();
+                    foreach (var componente in ComSubcomponentes(familia))
+                    {
+                        try
+                        {
+                            foreach (var s in CorpoImplantacao.Solidos(componente.get_Geometry(op), Transform.Identity))
+                            {
+                                try
+                                {
+                                    if (Math.Abs(s.Item1.Volume) > 1e-10)
+                                        corpos.Add((s, SolidUtils.CreateTransformed(s.Item1, s.Item2)));
+                                }
+                                catch (Exception e) when (FalhaGeometrica(e)) { corpos.Add((s, null)); }
+                            }
+                        }
+                        catch (Exception e) when (FalhaGeometrica(e)) { inconclusivo = true; }
+                    }
+                    return corpos;
                 }
-                Solid[] Corpos(FamilyInstance f) => ComSubcomponentes(f).SelectMany(c => CorpoImplantacao.Solidos(c.get_Geometry(op),Transform.Identity))
-                    .Select(ParaModelo).Where(s => s != null).ToArray();
+
                 var um = Corpos(principal);
                 try
                 {
-                    if (exigirSeparacao && um.Length==0) throw new InvalidOperationException("Família sem sólido para conferir o encaixe.");
                     foreach (var outra in outras)
                     {
-                        var dois=Corpos(outra);
+                        var dois = Corpos(outra);
                         try
                         {
-                            if (exigirSeparacao && dois.Length==0) throw new InvalidOperationException("Família adjacente sem sólido para conferir o encaixe.");
+                            if (um.Count == 0 || dois.Count == 0) inconclusivo = true;
                             foreach (var a in um) foreach (var b in dois)
                             {
-                                double volume;
                                 try
                                 {
-                                    using (var comum = BooleanOperationsUtils.ExecuteBooleanOperation(a,b,BooleanOperationsType.Intersect))
-                                        volume = Math.Abs(comum.Volume);
+                                    if (CaixasSeparadas(a.Original, b.Original)) continue;
                                 }
-                                catch (Autodesk.Revit.Exceptions.InvalidOperationException) when (!exigirSeparacao || CaixasSeparadas(a,b,principal,outra))
-                                { continue; }
-                                catch (Autodesk.Revit.Exceptions.InvalidOperationException)
-                                { throw new InvalidOperationException($"O Revit não conseguiu comprovar a separação dos sólidos de {principal.Symbol.FamilyName} e {outra.Symbol.FamilyName}."); }
-                                if (volume>1e-9)
-                                    return (outra, volume);
+                                catch (Exception e) when (FalhaGeometrica(e)) { /* A interseção ainda pode resolver o par. */ }
+                                if (a.Modelo == null || b.Modelo == null) { inconclusivo = true; continue; }
+                                try
+                                {
+                                    using (var comum = BooleanOperationsUtils.ExecuteBooleanOperation(a.Modelo, b.Modelo, BooleanOperationsType.Intersect))
+                                    {
+                                        double volume = Math.Abs(comum.Volume);
+                                        if (volume > 1e-9) return (outra, volume);
+                                    }
+                                }
+                                catch (Exception e) when (FalhaGeometrica(e)) { inconclusivo = true; }
                             }
                         }
-                        finally { foreach (var s in dois) s.Dispose(); }
+                        finally { foreach (var s in dois) s.Modelo?.Dispose(); }
                     }
                 }
-                finally { foreach (var s in um) s.Dispose(); }
+                finally { foreach (var s in um) s.Modelo?.Dispose(); }
+                if (inconclusivo) throw new InvalidOperationException(mensagemInconclusiva);
                 return null;
             }
         }

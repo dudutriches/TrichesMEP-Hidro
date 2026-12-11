@@ -6,19 +6,19 @@ using Xunit;
 
 namespace TrichesMEP.Hidro.Tests
 {
-    /// <summary>Cada item da lista Ferramentas MEP abre um comando pelo nome escrito em faixa.json: o Loader cria a classe
+    /// <summary>Os itens de Ferramentas MEP e Criar Junções abrem comandos pelo nome escrito em faixa.json: o Loader cria a classe
     /// por esse nome em TrichesMEP.Hidro.dll, e um nome sem classe só falharia ao clicar no item, dentro do Revit.</summary>
     public sealed class FerramentasMepContratoTests
     {
         private const string Espaco = "TrichesMEP.Hidro.Comandos.FerramentasMep";
 
         [Fact]
-        public void CadaItemDaListaTemClasseDeComandoNoPlugin()
+        public void CadaItemDasListasTemClasseDeComandoNoPlugin()
         {
             string faixa = File.ReadAllText(Path.Combine(Repositorio.Raiz, "src", "TrichesMEP.Hidro", "faixa.json"));
             string[] classes = Regex.Matches(faixa, @"""comando""\s*:\s*""" + Regex.Escape(Espaco) + @"\.([^""]+)""")
                 .Cast<Match>().Select(m => m.Groups[1].Value).Distinct().ToArray();
-            Assert.Equal(26, classes.Length);
+            Assert.Equal(27, classes.Length);
             Assert.DoesNotContain("EmBreve", classes);
 
             var plugin = Repositorio.Produto("TrichesMEP.Hidro");

@@ -63,6 +63,17 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
 
         internal static (Pipe Tubo, XYZ Ponto) Pedir(UIDocument ui, string pedido, ElementId excluir, bool escolherLado)
         {
+            var selecao = PedirPonto(ui, pedido, excluir);
+            if (selecao.Ponto != null) return selecao;
+            if (escolherLado)
+                throw new InvalidOperationException("As pontas se sobrepõem nesta vista. Escolha o lado do tubo em um corte ou em 3D.");
+            var eixo = ((LocationCurve)selecao.Tubo.Location).Curve;
+            return (selecao.Tubo, eixo.Evaluate(0.5, true));
+        }
+
+        // Ponto nulo indica que a projeção da vista não permite distinguir os lados do tubo.
+        internal static (Pipe Tubo, XYZ Ponto) PedirPonto(UIDocument ui, string pedido, ElementId excluir)
+        {
             Log.Info("pedido: " + pedido);
             var referencia = ui.Selection.PickObject(ObjectType.PointOnElement, new FiltroDeTrecho(excluir), pedido);
             var tubo = (Pipe)ui.Document.GetElement(referencia);
@@ -77,11 +88,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             XYZ projetado = d - normal * d.DotProduct(normal);
             double escala = projetado.DotProduct(projetado);
             if (escala < d.DotProduct(d) * 1e-12)
-            {
-                if (escolherLado)
-                    throw new InvalidOperationException("As pontas se sobrepõem nesta vista. Escolha o lado do tubo em um corte ou em 3D.");
-                return (tubo, a + 0.5 * d);
-            }
+                return (tubo, null);
             double t = (clique - a).DotProduct(projetado) / escala;
             return (tubo, a + d * Math.Max(0, Math.Min(1, t)));
         }

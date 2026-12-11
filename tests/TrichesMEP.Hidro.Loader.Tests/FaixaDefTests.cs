@@ -263,12 +263,12 @@ namespace TrichesMEP.Hidro.Loader.Tests
         [InlineData("relatorio", 128, 32)]
         [InlineData("tracar-ramal", 128, 32)]
         [InlineData("estudos-preliminares", 32, 32)]
-        [InlineData("cotovelo-esquerda", 128, 40)]
-        [InlineData("cotovelo-cima", 128, 52)]
-        [InlineData("cotovelo-baixo", 128, 52)]
-        [InlineData("cotovelo-baixo", 32, 52)]
-        [InlineData("cotovelo-baixo", 16, 52)]
-        public void IconeGrandeMantemOsPixelsOriginaisNaDimensaoDaFaixaOuDoMenu(string nome, int tamanho, int tamanhoDip)
+        [InlineData("cotovelo-esquerda", 128, 44)]
+        [InlineData("cotovelo-cima", 128, 57.2)]
+        [InlineData("cotovelo-baixo", 128, 57.2)]
+        [InlineData("cotovelo-baixo", 32, 57.2)]
+        [InlineData("cotovelo-baixo", 16, 57.2)]
+        public void IconeGrandeMantemOsPixelsOriginaisNaDimensaoDaFaixaOuDoMenu(string nome, int tamanho, double tamanhoDip)
         {
             string pasta = Path.Combine(Repositorio.Raiz(), "src", "TrichesMEP.Hidro", "Icons");
             var original = (BitmapSource)Faixa.Icone(pasta, nome, tamanho);
@@ -295,16 +295,18 @@ namespace TrichesMEP.Hidro.Loader.Tests
         }
 
         [Fact]
-        public void ApenasOsDoisCotovelosVerticaisRecebemAEscalaMaiorNoMenuMep()
+        public void ItensDosMenusMepEJuncoesMantemOAcrescimoDeDezPorCento()
         {
             var medir = typeof(Faixa).GetMethod("TamanhoImagemNaLista", BindingFlags.NonPublic | BindingFlags.Static);
-            var menu = FaixaDef.Padrao().Botoes.Single(b => b.Id == "FerramentasMep");
+            var menus = FaixaDef.Padrao().Botoes.Where(b => b.Id == "FerramentasMep" || b.Id == "CriarJuncoes");
+            foreach (var menu in menus)
             foreach (var item in menu.Itens)
             {
-                int esperado = item.Id == "CotoveloCima" || item.Id == "CotoveloBaixo" ? 52 : 40;
-                Assert.Equal(esperado, (int)medir.Invoke(null, new object[] { menu.Id, item.Id }));
+                double tamanhoAnterior = item.Id == "CotoveloCima" || item.Id == "CotoveloBaixo" ? 52.0 : 40.0;
+                double tamanhoAtual = (double)medir.Invoke(null, new object[] { menu.Id, item.Id });
+                Assert.Equal(1.1, tamanhoAtual / tamanhoAnterior, 12);
             }
-            Assert.Equal(32, (int)medir.Invoke(null, new object[] { "OutraLista", "CotoveloCima" }));
+            Assert.Equal(32.0, (double)medir.Invoke(null, new object[] { "OutraLista", "CotoveloCima" }));
         }
 
         [Theory]
@@ -323,7 +325,8 @@ namespace TrichesMEP.Hidro.Loader.Tests
             int margem = (int)Math.Round(lado * 15.0 / 128);
             Assert.Equal(lado - 2 * margem, recorte.PixelWidth);
             Assert.Equal(recorte.PixelWidth, recorte.PixelHeight);
-            Assert.InRange(recorte.Width, 39.8, 40.001);
+            double larguraAnterior = lado >= 128 ? Math.Min(40.0, 52.0 * recorte.PixelWidth / lado) : 40.0;
+            Assert.Equal(1.1, recorte.Width / larguraAnterior, 6);
             Assert.Equal(recorte.Width, recorte.Height);
             Assert.True(recorte.IsFrozen);
 
@@ -344,7 +347,7 @@ namespace TrichesMEP.Hidro.Loader.Tests
                 int x = i % lado - margem, y = i / lado + deslocamentoY;
                 Assert.Equal(antes[i], depois[y * recorte.PixelWidth + x]);
             }
-            if (lado == 128) Assert.Equal(128 * 96.0 / 52, recorte.DpiX, 3);
+            if (lado == 128) Assert.Equal(128 * 96.0 / 57.2, recorte.DpiX, 3);
         }
 
         [Fact]
@@ -356,8 +359,8 @@ namespace TrichesMEP.Hidro.Loader.Tests
             borda[borda.Length - 1] = unchecked((int)0xFF00FF00);
             var antiga = BitmapSource.Create(128, 128, 96, 96, PixelFormats.Bgra32, null, borda, 128 * 4);
             var menu = (BitmapSource)metodo.Invoke(null, new object[] { antiga });
-            Assert.Equal(40.0, menu.Width, 3);
-            Assert.Equal(40.0, menu.Height, 3);
+            Assert.Equal(44.0, menu.Width, 3);
+            Assert.Equal(44.0, menu.Height, 3);
             var pixels = new int[borda.Length];
             menu.CopyPixels(pixels, 128 * 4, 0);
             Assert.Equal(borda, pixels);
@@ -437,18 +440,30 @@ namespace TrichesMEP.Hidro.Loader.Tests
             var faixa = FaixaDef.Padrao();
             Assert.Equal("TrichesMEP Hidro", faixa.Aba);
             var ids = faixa.Botoes.Select(b => b.Id).ToArray();
-            Assert.Equal(new[] { "EstudosPreliminares", "TracarRamal", "OneClickModelling", "VentilarRamal", "FerramentasMep" }, ids);
+            Assert.Equal(new[] { "EstudosPreliminares", "TracarRamal", "OneClickModelling", "VentilarRamal", "FerramentasMep", "CriarJuncoes" }, ids);
             Assert.Equal(new[] { "Estudos Preliminares", "Modelagem" }, faixa.Paineis);
             Assert.All(faixa.Botoes.Where(b => b.Formato != FaixaDef.FormatoLista),
                 botao => Assert.Equal(FaixaDef.PrefixoComando + botao.Id, botao.Comando));
-            var lista = faixa.Botoes.Single(b => b.Formato == FaixaDef.FormatoLista);
-            Assert.Equal(("Modelagem", "Ferramentas\u00a0MEP", "ferramentas-mep"), (lista.Painel, lista.Texto, lista.Icone));
-            Assert.Equal(26, lista.Itens.Count);
-            var juncao = lista.Itens.Single(i => i.Id == "ComandoJuncaoOrtogonal45");
-            Assert.Equal(("Ramal", "juncao-ortogonal-45"), (juncao.Grupo, juncao.Icone));
-            Assert.Equal(new[] { "Conectar", "Ramal", "Conexões", "Sistema" }, lista.Itens.Select(i => i.Grupo).Distinct());
-            // O embutido já aponta para o comando final de cada item; o faixa.json da versão pode usar EmBreve.
-            Assert.All(lista.Itens, item => Assert.Equal(FaixaDef.PrefixoComando + "FerramentasMep." + item.Id, item.Comando));
+            var ferramentas = faixa.Botoes.Single(b => b.Id == "FerramentasMep");
+            var juncoes = faixa.Botoes.Single(b => b.Id == "CriarJuncoes");
+            Assert.All(new[] { ferramentas, juncoes }, b =>
+            {
+                Assert.Equal("Modelagem", b.Painel);
+                Assert.Equal(FaixaDef.FormatoLista, b.Formato);
+            });
+            Assert.Equal(("Ferramentas\u00a0MEP", "ferramentas-mep"), (ferramentas.Texto, ferramentas.Icone));
+            Assert.Equal(24, ferramentas.Itens.Count);
+            Assert.Equal(new[] { "Conectar", "Ramal", "Conexões", "Sistema" }, ferramentas.Itens.Select(i => i.Grupo).Distinct());
+
+            Assert.Equal(("Criar Junções", "juncao-ortogonal-45"), (juncoes.Texto.Replace('\u00a0', ' '), juncoes.Icone));
+            Assert.Equal(new[] { ("CriarInspecao", "Criar Inspeção Vertical", "criar-inspecao"),
+                ("CriarInspecaoHorizontal", "Criar Inspeção Horizontal", "criar-inspecao-horizontal"),
+                ("ComandoJuncaoOrtogonal45", "Junção Ortogonal a 45°", "juncao-ortogonal-45") },
+                juncoes.Itens.Select(i => (i.Id, i.Texto, i.Icone)));
+            Assert.All(juncoes.Itens, item => Assert.Equal("Junções", item.Grupo));
+            Assert.Empty(ferramentas.Itens.Select(i => i.Id).Intersect(juncoes.Itens.Select(i => i.Id)));
+            Assert.All(ferramentas.Itens.Concat(juncoes.Itens),
+                item => Assert.Equal(FaixaDef.PrefixoComando + "FerramentasMep." + item.Id, item.Comando));
         }
 
         [Fact]
@@ -473,6 +488,11 @@ namespace TrichesMEP.Hidro.Loader.Tests
             Assert.Equal(fallback.Paineis, instalada.Paineis);
             Assert.Equal(fallback.Botoes.Select(b => new { b.Id, b.Painel, b.Texto, b.Comando, b.Formato, b.Icone }),
                 instalada.Botoes.Select(b => new { b.Id, b.Painel, b.Texto, b.Comando, b.Formato, b.Icone }));
+            foreach (var lista in fallback.Botoes.Where(b => b.Formato == FaixaDef.FormatoLista))
+            {
+                var daVersao = instalada.Botoes.Single(b => b.Id == lista.Id);
+                Assert.Equal(lista.Itens.Select(i => i.Id), daVersao.Itens.Select(i => i.Id));
+            }
             // Comando e dica dos itens ficam livres: as etapas seguintes trocam EmBreve pelo comando só no faixa.json.
             Assert.Equal(fallback.Comandos().Select(b => new { b.Id, b.Painel, b.Texto, b.Grupo, b.Icone }),
                 instalada.Comandos().Select(b => new { b.Id, b.Painel, b.Texto, b.Grupo, b.Icone }));
@@ -488,6 +508,7 @@ namespace TrichesMEP.Hidro.Loader.Tests
         [InlineData("TeDeclividade")]
         [InlineData("ComandoJuncaoOrtogonal45")]
         [InlineData("CriarInspecao")]
+        [InlineData("CriarInspecaoHorizontal")]
         [InlineData("ApararRamal")]
         [InlineData("ApararRamalDeclividade")]
         [InlineData("AlinharRamal")]

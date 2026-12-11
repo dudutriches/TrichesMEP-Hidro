@@ -51,10 +51,10 @@ if ($ComporDeclividade) {
     } finally { $sinal.Dispose() }
 }
 $faixa = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\src\TrichesMEP.Hidro\faixa.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-$menu = $faixa.botoes | Where-Object id -eq 'FerramentasMep'
+$menus = @($faixa.botoes | Where-Object { $_.formato -eq 'lista' -and $_.painel -eq 'Modelagem' })
 $tracado = ($faixa.botoes | Where-Object id -eq 'TracarRamal').icone
 $ventilacao = ($faixa.botoes | Where-Object id -eq 'VentilarRamal').icone
-$ampliados = @($menu.icone, $tracado, $ventilacao) + @($menu.itens.icone)
+$ampliados = @($tracado, $ventilacao) + @($menus.icone) + @($menus.itens.icone)
 $nomes = @(Get-ChildItem -LiteralPath (Join-Path $PastaIcones 'originais') -Filter *.png | ForEach-Object BaseName)
 if ($nomes -contains 'tracar-ramal') { $nomes += $tracado }
 if ($SomenteAmpliados) { $nomes = $nomes | Where-Object { $ampliados -contains $_ } }

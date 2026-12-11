@@ -16,8 +16,8 @@ public static class TaskCommand
         const string prefixo = "TrichesMEPHidro_";
         var botoes = app.GetRibbonPanels("TrichesMEP Hidro").SelectMany(p => p.GetItems()).OfType<RibbonButton>()
             .Where(b => b.Name.StartsWith(prefixo, StringComparison.Ordinal)).ToDictionary(b => b.Name.Substring(prefixo.Length));
-        string[] esperados = { "TracarRamal", "VentilarRamal", "FerramentasMep", "EstudosPreliminares", "OneClickModelling" };
-        if (!esperados.All(botoes.ContainsKey)) throw new InvalidOperationException("Os cinco botões esperados não estão na aba Hidro.");
+        string[] esperados = { "TracarRamal", "VentilarRamal", "FerramentasMep", "CriarJuncoes", "EstudosPreliminares", "OneClickModelling" };
+        if (!esperados.All(botoes.ContainsKey)) throw new InvalidOperationException("Faltam botões esperados na aba Hidro.");
         var originais = botoes.ToDictionary(par => par.Key, par => par.Value.LargeImage);
         var antes = botoes.ToDictionary(par => par.Key, par => new Estado(par.Value));
         var novas = new Dictionary<string, BitmapSource>();
@@ -26,7 +26,7 @@ public static class TaskCommand
             // A dica conserva a arte-matriz, inclusive depois de várias aplicações na mesma sessão.
             var matriz = par.Value.ToolTipImage as BitmapSource;
             if (matriz == null) throw new InvalidOperationException("Arte original indisponível: " + par.Key);
-            novas.Add(par.Key, IconesDeModelagem.Reduzir(matriz, Math.Max(originais[par.Key].Width, originais[par.Key].Height)));
+            novas.Add(par.Key, IconesDeModelagem.Enquadrar(par.Key, matriz, Math.Max(originais[par.Key].Width, originais[par.Key].Height)));
         }
         var recibo = new List<object>();
         try
@@ -41,11 +41,12 @@ public static class TaskCommand
                     atual.Pequena.Hash != anterior.Pequena.Hash || atual.Grande.LarguraDip != anterior.Grande.LarguraDip ||
                     atual.Grande.AlturaDip != anterior.Grande.AlturaDip || (!alvo && atual.Grande.Hash != anterior.Grande.Hash))
                     throw new InvalidOperationException("A faixa divergiu das dimensões ou da apresentação inicial de " + par.Key);
-                if (alvo && (Math.Abs(atual.Grande.LarguraVisivelPx - 0.90 * anterior.Dica.LarguraVisivelPx) > 2 ||
-                    Math.Abs(atual.Grande.AlturaVisivelPx - 0.90 * anterior.Dica.AlturaVisivelPx) > 2 ||
+                double escala = par.Key == "FerramentasMep" || par.Key == "CriarJuncoes" ? 0.99 : 0.90;
+                if (alvo && (Math.Abs(atual.Grande.LarguraVisivelPx - escala * anterior.Dica.LarguraVisivelPx) > 2 ||
+                    Math.Abs(atual.Grande.AlturaVisivelPx - escala * anterior.Dica.AlturaVisivelPx) > 2 ||
                     atual.Grande.Hash != new Medida(novas[par.Key]).Hash))
                     throw new InvalidOperationException("Escala inesperada na imagem do botão " + par.Key);
-                recibo.Add(new { id = par.Key, alvo = alvo, antes = anterior, depois = atual });
+                recibo.Add(new { id = par.Key, alvo = alvo, escalaLinear = alvo ? escala : 1.0, antes = anterior, depois = atual });
             }
         }
         catch
@@ -53,7 +54,7 @@ public static class TaskCommand
             foreach (var id in novas.Keys) botoes[id].LargeImage = originais[id];
             throw;
         }
-        return new JavaScriptSerializer().Serialize(new { escalaLinear = 0.90, botoes = recibo });
+        return new JavaScriptSerializer().Serialize(new { botoes = recibo });
     }
 
     public sealed class Estado

@@ -4,7 +4,7 @@ using Autodesk.Windows;
 
 namespace TrichesMEP.Hidro.Loader
 {
-    /// <summary>Largura dos botões grandes da própria aba, incluindo a seta de abertura da lista MEP.</summary>
+    /// <summary>Largura dos botões grandes da própria aba, incluindo a seta de abertura dos menus.</summary>
     internal static class EspacamentoFaixa
     {
         internal const double LarguraGrande = 80;
@@ -41,14 +41,12 @@ namespace TrichesMEP.Hidro.Loader
             foreach (var painel in aba.Panels)
             {
                 if (painel?.Source == null || !def.Paineis.Contains(painel.Source.Title)) continue;
-                var nomes = def.Botoes.Where(b => b.Painel == painel.Source.Title && b.Formato != FaixaDef.FormatoPequeno)
-                    .Select(b => "TrichesMEPHidro_" + b.Id).ToArray();
+                var larguras = def.Botoes.Where(b => b.Painel == painel.Source.Title && b.Formato != FaixaDef.FormatoPequeno)
+                    .ToDictionary(b => "TrichesMEPHidro_" + b.Id, b => b.Formato == FaixaDef.FormatoLista ? LarguraMenuMep : LarguraGrande);
                 foreach (var botao in painel.Source.Items.OfType<RibbonButton>())
                 {
                     // O Revit prefixa os IDs nativos com o caminho da aba/painel, separado por '%'.
-                    if (botao.Id == null || !nomes.Any(n => botao.Id == n || botao.Id.EndsWith("%" + n, StringComparison.Ordinal))) continue;
-                    string id = botao.Id.Split('%').Last();
-                    double largura = id == "TrichesMEPHidro_FerramentasMep" ? LarguraMenuMep : LarguraGrande;
+                    if (botao.Id == null || !larguras.TryGetValue(botao.Id.Split('%').Last(), out var largura)) continue;
                     botao.Width = largura;
                     botao.MinWidth = largura;
                     aplicados++;

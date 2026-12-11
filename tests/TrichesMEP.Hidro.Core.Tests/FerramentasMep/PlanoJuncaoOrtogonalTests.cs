@@ -73,6 +73,30 @@ namespace TrichesMEP.Hidro.Core.Tests.FerramentasMep
             Perto(new Ponto(0, Math.Sign(y), 0), plano.DirecaoRamal);
         }
 
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void PedeOutraVistaQuandoOCliqueIndistinguivelDefineOLado(bool coletorNivelado)
+        {
+            var p0 = coletorNivelado ? new Ponto(-1000, 0, 0) : Principal(-1000);
+            var p1 = coletorNivelado ? new Ponto(1000, 0, 0) : Principal(1000);
+            var erro = Assert.Throws<InvalidOperationException>(() => PlanoJuncaoOrtogonal.CalcularPorSelecao(p0, p1,
+                Ramal(-1000, 0), Ramal(3000, 0), null, null, false, null, 2.54));
+            Assert.Contains("vista", erro.Message);
+            Assert.Contains(coletorNivelado ? "coletor" : "ramal", erro.Message);
+        }
+
+        [Theory]
+        [InlineData(100, 1000, 1)]
+        [InlineData(-1000, -100, 0)]
+        public void DecliveECruzamentoExternoDeterminamOsLadosMesmoSemClique(double y0, double y1, int mantido)
+        {
+            var plano = PlanoJuncaoOrtogonal.CalcularPorSelecao(Principal(-1000), Principal(1000), Ramal(y0, 0),
+                Ramal(y1, 0), null, null, false, null, 2.54);
+            Assert.Equal(mantido, plano.IndiceMantidoRamal);
+            Perto(Unitario(Subtrair(Principal(1000), Principal(-1000))), plano.DirecaoJusantePrincipal);
+        }
+
         [Fact]
         public void RecusaEixosParalelosOuVerticaisECliqueAmbiguo()
         {
@@ -86,6 +110,37 @@ namespace TrichesMEP.Hidro.Core.Tests.FerramentasMep
             Recusar(new Ponto(0, 150, 0), new Ponto(800, 150, 0), fim);
             Recusar(new Ponto(100, 0, 0), new Ponto(100, 0, 400), fim);
             Recusar(new Ponto(230, 450, 0), new Ponto(230, 1000, 0), new Ponto(230, 0, 0));
+        }
+
+        [Theory]
+        [InlineData(5, false)]
+        [InlineData(80.375, true)]
+        [InlineData(2200, false)]
+        public void SubidaCorrespondeAsBocasMedidasNasEstacoesDosDoisTubos(double subir, bool inverter)
+        {
+            Ponto p0 = Principal(-1000), p1 = Principal(1000), r0 = Ramal(150, 40), r1 = Ramal(900, 40);
+            Ponto centro = Principal(140), bocaOriginal = Ramal(55, 40);
+            Ponto bocaFinal = Somar(bocaOriginal, new Ponto(0, 0, subir));
+            Ponto medida = Subtrair(bocaFinal, centro);
+            var plano = PlanoJuncaoOrtogonal.ProporElevacao(inverter ? p1 : p0, inverter ? p0 : p1,
+                inverter ? r1 : r0, inverter ? r0 : r1, p0, r1, true, medida, 2.54);
+            Perto(centro, plano.CentroJuncao);
+            Perto(bocaFinal, plano.BocaNoRamal);
+            Assert.Equal(subir, plano.ElevacaoRamalMm, 7);
+            Assert.Equal(40, plano.DesnivelNoCruzamentoMm, 7);
+            Perto(Unitario(Subtrair(r1, r0)), plano.DirecaoRamal);
+            Assert.Equal(inverter ? 0 : 1, plano.IndiceMantidoRamal);
+        }
+
+        [Fact]
+        public void NaoPropoeDescidaNemElevacaoDesnecessaria()
+        {
+            Ponto medida = Subtrair(Ramal(60, 30), Principal(140));
+            PlanoJuncaoOrtogonal Medir(double cota) => PlanoJuncaoOrtogonal.ProporElevacao(Principal(-1000), Principal(1000),
+                Ramal(150, cota), Ramal(900, cota), Principal(300), Ramal(600, cota), true, medida, 2.54);
+            Assert.Throws<InvalidOperationException>(() => Medir(31));
+            Assert.Equal(0, Medir(30).ElevacaoRamalMm);
+            Assert.Equal(0, Medir(29.8).ElevacaoRamalMm);
         }
 
         [Fact]

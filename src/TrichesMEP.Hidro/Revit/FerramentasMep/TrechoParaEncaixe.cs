@@ -61,6 +61,16 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                 _local.Curve = Line.CreateBound(inicio, fim);
         }
 
+        internal static void ConferirDirecao(Pipe tubo, XYZ direcaoAntes)
+        {
+            // Comparar em 3D inclusive em trechos curtos, nos quais uma pequena mudança de cota alteraria a inclinação.
+            if (!((tubo.Location as LocationCurve)?.Curve is Line linha))
+                throw new InvalidOperationException("A montagem alteraria o eixo reto de um tubo existente.");
+            var agora = linha.Direction;
+            if (Math.Min(agora.AngleTo(direcaoAntes), agora.AngleTo(-direcaoAntes)) > 1e-6)
+                throw new InvalidOperationException("A montagem alteraria a direção ou a inclinação de um tubo existente.");
+        }
+
         internal void Conferir(bool conferirSistema = true)
         {
             var mantida = ConectoresRevit.DoRevit(_tubo, _idMantido);

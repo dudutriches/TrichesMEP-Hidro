@@ -6,18 +6,22 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 ### Adicionado
 
-- Comando **Criar inspeção** para encaixar o joelho de 45° na saída oblíqua da junção e tampar o prolongamento da saída reta no pé da coluna. O prolongamento inicia em 150 mm e pode ser alterado a cada montagem. Aceita os tubos em qualquer ordem, tipos de sistema diferentes e até 0,5 mm de afastamento lateral entre os eixos.
+- Comando **Criar Inspeção Horizontal** para ligar dois tubos ortogonais no mesmo nível com junção, joelho de 45° e acesso com tampão. O prolongamento começa em 15 cm.
+- Comando **Criar Inspeção** para encaixar o joelho de 45° na saída oblíqua da junção e tampar o prolongamento da saída reta no pé da coluna. O prolongamento inicia em 150 mm e pode ser alterado a cada montagem. Aceita os tubos em qualquer ordem, tipos de sistema diferentes e até 0,5 mm de afastamento lateral entre os eixos.
 - Verificação local de compilação, testes e scripts PowerShell em `tools/verificar.ps1`.
 - Suporte a conectar, alinhar e medir mangueiras Haenke nas Ferramentas MEP.
 - Instrumento de regressão para comparar resultados do Core entre duas revisões sem abrir o Revit. [Roteiro de regressão](tests/regressao/README.md)
 
 ### Alterado
 
+- Novo menu **Criar Junções** ao lado de **Ferramentas MEP**, com **Criar Inspeção** e **Junção Ortogonal a 45°**.
+- A Junção Ortogonal a 45° permite elevar o trecho de chegada para encaixá-lo no subcoletor, com confirmação da subida em centímetros e preservação das inclinações.
 - README reorganizado com guias próprios para as Ferramentas MEP e a instalação.
 - Node.js 24 definido no `.nvmrc`, em linha com o CI.
 
 ### Corrigido
 
+- A Junção Ortogonal confere o encaixe antes de propor uma subida e preserva o topo de prumadas com até 0,5 mm de desvio lateral. Criar Inspeção mantém o novo joelho nas seleções salvas em que estava o anterior.
 - No One Click Modelling, a verificação dos comprimentos mínimos do ramal da caixa considera a geometria das peças até a junção. As verificações de interferência do tê da alça e de quebra de declividade também foram ajustadas.
 
 ## [0.2.0-r96] - 2026-12-01

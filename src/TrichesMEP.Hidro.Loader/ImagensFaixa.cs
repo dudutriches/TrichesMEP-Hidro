@@ -254,7 +254,7 @@ namespace TrichesMEP.Hidro.Loader
                     var botao = Ancestrais(imagem).TakeWhile(p => !ReferenceEquals(p, controle)).OfType<FrameworkElement>()
                         .FirstOrDefault(e => e.Name == "mButton" || (modelo is RibbonSplitButton && e.Name == "mDropDownButton"));
                     var id = modelo.Id.Split('%').Last();
-                    bool usarEspacoDaFaixa = EspacamentoFaixa.RamalCompacto(id) || menuMep;
+                    bool usarEspacoDaFaixa = EspacamentoFaixa.RamalCompacto(id) || modelo is RibbonSplitButton;
                     if (botao == null || !Ampliar(imagem, botao, usarEspacoDaFaixa)) RegistrarFalha();
                 }
             }

@@ -40,6 +40,8 @@ $etapas = @(
        Argumentos = $opcoesPowerShell + 'tests/ferramentas/instalar.tests.ps1' }
     @{ Nome = 'Teste de empacotamento'; Comando = $powershell
        Argumentos = $opcoesPowerShell + 'tests/ferramentas/empacotar.tests.ps1' }
+    @{ Nome = 'Protecao dos arquivos do ensaio de inspecao'; Comando = $powershell
+       Argumentos = $opcoesPowerShell + 'tests/ferramentas/inspecao-runner.tests.ps1' }
 )
 
 foreach ($etapa in $etapas) {

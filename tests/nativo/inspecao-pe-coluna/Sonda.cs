@@ -36,9 +36,12 @@ public static partial class TaskCommand
         var opcoes = new OpenOptions();
         using (var info = BasicFileInfo.Extract(arquivo))
             if (info.IsWorkshared) opcoes.DetachFromCentralOption = DetachFromCentralOption.DetachAndPreserveWorksets;
-        var doc = app.Application.OpenDocumentFile(caminho, opcoes);
+        var marcador = Path.Combine(root, "modelo-em-uso");
+        File.WriteAllText(marcador, arquivo);
+        Document doc = null;
         try
         {
+            doc = app.Application.OpenDocumentFile(caminho, opcoes);
             if (File.Exists(Path.Combine(root, "pares.json"))) return TestarSelecao(app, doc, root);
             var amostra = new FilteredElementCollector(doc).OfClass(typeof(Pipe)).Cast<Pipe>()
                 .Where(p => Sistema(p) != null && Sistema(p).SystemClassification == MEPSystemClassification.Sanitary)
@@ -58,7 +61,11 @@ public static partial class TaskCommand
                 ExecutarCasos(doc, root, amostra, tipo, r);
             return new JavaScriptSerializer().Serialize(r);
         }
-        finally { doc.Close(false); }
+        finally
+        {
+            if (doc != null && !doc.Close(false)) throw new InvalidOperationException("O Revit manteve aberta a cópia " + arquivo);
+            File.Delete(marcador);
+        }
     }
 
     static PipingSystemType Sistema(Pipe p)
@@ -96,9 +103,12 @@ public static partial class TaskCommand
             var inventario = Elementos(doc);
             var nivel = amostra.ReferenceLevel;
             var sistema = Sistema(amostra);
-            foreach (string nome in new[] { "coletor a 1%", "coletor em sentido inverso", "joelho existente",
-                "coluna fixada", "sem regra de tampão", "tê ortogonal antes de junção", "coluna DN 75 em coletor DN 100" })
-                casos.Add(Caso(doc, aplicar, nome, tipo, sistema, nivel));
+            if (File.Exists(Path.Combine(root, "horizontal.txt")))
+                casos.AddRange(CasosHorizontais(doc, fluxo, tipo, sistema, nivel));
+            else
+                foreach (string nome in new[] { "coletor a 1%", "coletor em sentido inverso", "joelho existente",
+                    "coluna fixada", "sem regra de tampão", "tê ortogonal antes de junção", "coluna DN 75 em coletor DN 100" })
+                    casos.Add(Caso(doc, aplicar, nome, tipo, sistema, nivel));
             r["casos"] = casos;
             r["restaurado"] = inventario.SetEquals(Elementos(doc));
             r["aprovado"] = (bool)r["restaurado"] && casos.All(c => (bool)c["aprovado"]);
@@ -107,7 +117,8 @@ public static partial class TaskCommand
     }
 
     static Dictionary<string, object> Caso(Document doc, MethodInfo aplicar, string nome, PipeType tipo,
-        PipingSystemType sistema, Level nivel, Action<Pipe, Pipe, XYZ, double> selecionar = null)
+        PipingSystemType sistema, Level nivel, Action<Pipe, Pipe, XYZ, double> selecionar = null,
+        bool inverterExtremosColetor = false)
     {
         var resultado = new Dictionary<string, object> { { "caso", nome }, { "aprovado", false } };
         using (var grupo = new TransactionGroup(doc, "QA " + nome))
@@ -118,11 +129,12 @@ public static partial class TaskCommand
                 bool fixada = nome == "coluna fixada", semTampao = nome == "sem regra de tampão";
                 bool teeAntes = nome == "tê ortogonal antes de junção", reducao = nome == "coluna DN 75 em coletor DN 100";
                 bool inverso = nome == "coletor em sentido inverso";
+                bool inicioNaSaida = inverso ^ inverterExtremosColetor;
                 var origem = new XYZ(500, 500, nivel.Elevation + 1000 / Mm);
                 var topo = origem + XYZ.BasisZ * (3000 / Mm);
                 bool joelhoExistente = nome == "joelho existente";
                 var saida = origem + new XYZ(inverso ? -4000 : 4000, 0, joelhoExistente ? 0 : -40) / Mm;
-                ElementId idJoelhoAntes = null;
+                ElementId idJoelhoAntes = null, selecaoComColuna = null, selecaoSoJoelho = null;
                 PipeType tipoOriginal = tipo;
                 Pipe coluna, coletor;
                 using (var t = new Transaction(doc, "Tubos para inspeção"))
@@ -144,7 +156,7 @@ public static partial class TaskCommand
                             m.RemoveRule(RoutingPreferenceRuleGroupType.Caps, 0);
                     }
                     coluna = NovoTubo(doc, sistema, tipo, nivel, topo, origem, reducao ? 75 : 100);
-                    coletor = NovoTubo(doc, sistema, tipo, nivel, inverso ? saida : origem, inverso ? origem : saida);
+                    coletor = NovoTubo(doc, sistema, tipo, nivel, inicioNaSaida ? saida : origem, inicioNaSaida ? origem : saida);
                     if (fixada) coluna.Pinned = true;
                     if (joelhoExistente)
                     {
@@ -152,6 +164,13 @@ public static partial class TaskCommand
                         var bocaColuna = Portas(coluna).OrderBy(c => c.Origin.DistanceTo(origem)).First();
                         var bocaColetor = Portas(coletor).OrderBy(c => c.Origin.DistanceTo(origem)).First();
                         idJoelhoAntes = doc.Create.NewElbowFitting(bocaColuna, bocaColetor).Id;
+                        string sufixo = Guid.NewGuid().ToString("N");
+                        var mista = SelectionFilterElement.Create(doc, "QA joelho e coluna " + sufixo);
+                        var unitaria = SelectionFilterElement.Create(doc, "QA somente joelho " + sufixo);
+                        mista.SetElementIds(new[] { coluna.Id, idJoelhoAntes });
+                        unitaria.SetElementIds(new[] { idJoelhoAntes });
+                        selecaoComColuna = mista.Id;
+                        selecaoSoJoelho = unitaria.Id;
                     }
                     if (t.Commit() != TransactionStatus.Committed) throw new InvalidOperationException("Criação dos tubos de QA recusada.");
                 }
@@ -197,6 +216,8 @@ public static partial class TaskCommand
                         var excluidos = doc.Delete(idJoelhoAntes).ToArray();
                         medir.RollBack();
                         componentesOriginais = new HashSet<int>(excluidos.Select(id => id.IntegerValue));
+                        componentesOriginais.Remove(selecaoComColuna.IntegerValue);
+                        componentesOriginais.Remove(selecaoSoJoelho.IntegerValue);
                     }
                     coluna = (Pipe)doc.GetElement(idColuna);
                     coletor = (Pipe)doc.GetElement(idColetor);
@@ -208,7 +229,7 @@ public static partial class TaskCommand
                 double comprimentoMm = joelhoExistente ? 200 : (inverso ? 450 : 300);
                 try
                 {
-                    if (selecionar == null) aplicar.Invoke(null, new object[] { coluna, coletor, inverso ? 0 : 1, comprimentoMm });
+                    if (selecionar == null) aplicar.Invoke(null, new object[] { coluna, coletor, inicioNaSaida ? 0 : 1, comprimentoMm });
                     else selecionar(coluna, coletor, origem, comprimentoMm);
                 }
                 catch (TargetInvocationException e) { recusa = e.InnerException ?? e; }
@@ -236,7 +257,14 @@ public static partial class TaskCommand
                     {
                         bool soJoelho = componentesOriginais.SetEquals(antes.Except(Elementos(doc)));
                         resultado["removidoApenasJoelhoOriginal"] = soJoelho;
-                        passou = passou && soJoelho;
+                        var novo = VizinhoOposto(coluna, topo).Id;
+                        var filtroMisto = doc.GetElement(selecaoComColuna) as SelectionFilterElement;
+                        var filtroUnitario = doc.GetElement(selecaoSoJoelho) as SelectionFilterElement;
+                        bool mista = filtroMisto != null && new HashSet<ElementId>(filtroMisto.GetElementIds()).SetEquals(new[] { coluna.Id, novo });
+                        bool unitaria = filtroUnitario != null && new HashSet<ElementId>(filtroUnitario.GetElementIds()).SetEquals(new[] { novo });
+                        resultado["selecaoComColunaMigrada"] = mista;
+                        resultado["selecaoUnitariaMigrada"] = unitaria;
+                        passou = passou && soJoelho && mista && unitaria;
                     }
                     resultado["aprovado"] = passou && regrasIguais;
                 }
@@ -301,6 +329,7 @@ public static partial class TaskCommand
         resultado["dnColetorMm"] = coletor.Diameter * Mm;
         resultado["dnInspecaoMm"] = extensao.Diameter * Mm;
         resultado["sistemaInspecao"] = Sistema(extensao).Name;
+        resultado["idSistemaInspecao"] = Sistema(extensao).Id.IntegerValue;
         resultado["extremidadesPreservadas"] = extremos;
         resultado["todasAsPecasLigadas"] = ligadas && ramalConectado && fechamento;
         resultado["inclinacaoColetorPct"] = eixo.Direction.Z / Math.Sqrt(1 - eixo.Direction.Z * eixo.Direction.Z) * 100;
