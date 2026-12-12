@@ -265,7 +265,7 @@
           "grupo": "Junções",
           "icone": "criar-inspecao-horizontal",
           "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.CriarInspecaoHorizontal",
-          "dica": "Ligue o ramal ao coletor no mesmo nível com uma junção e um joelho de 45°. O prolongamento reto recebe o tampão de inspeção."
+          "dica": "Selecione primeiro a saída do coletor e depois o ramal perpendicular. Se for preciso subir o ramal para encaixar a junção e o joelho de 45°, confirme a medida antes de criar a inspeção com tampão."
         },
         {
           "id": "ComandoJuncaoOrtogonal45",

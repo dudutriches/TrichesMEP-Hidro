@@ -85,6 +85,61 @@ namespace TrichesMEP.Hidro.Core.Tests.FerramentasMep
         }
 
         [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void PropoeSubidaPelasBocasMedidasMesmoComOsDoisEixosTerminandoAntesDoEncontro(bool inverter)
+        {
+            // Caso observado no journal: os eixos têm quedas de 1% e 0,71925% e desnível de 7,934 mm.
+            Ponto Coletor(double x) => P(x, 0, -x * 0.01);
+            Ponto Ramal(double y) => P(0, y, -7.934 + y * 0.0071925);
+            Ponto p0 = Coletor(2700), p1 = Coletor(5200), r0 = Ramal(580), r1 = Ramal(3200);
+            PlanoJuncaoOrtogonal Propor(Ponto? medida) => PlanoJuncaoOrtogonal.ProporElevacaoInspecaoHorizontal(
+                inverter ? p1 : p0, inverter ? p0 : p1, inverter ? r1 : r0, inverter ? r0 : r1,
+                null, null, medida, 2.54);
+
+            var inicial = Propor(null);
+            Assert.Equal(-7.934, inicial.DesnivelNoCruzamentoMm, 6);
+            Assert.Equal(0, inicial.ElevacaoRamalMm);
+            // O encaixe do catálogo acrescenta 0,8 mm ao desnível dos eixos.
+            var alvo = Somar(Ramal(72), P(0, 0, 8.734));
+            var final = Propor(Subtrair(alvo, Coletor(140)));
+            Assert.Equal(8.734, final.ElevacaoRamalMm, 6);
+            Perto(Coletor(140), final.CentroJuncao);
+            Perto(alvo, final.BocaNoRamal);
+            Assert.Equal(inverter ? 0 : 1, final.IndiceMantidoPrincipal);
+            Assert.Equal(inverter ? 0 : 1, final.IndiceMantidoRamal);
+            Perto(inicial.DirecaoRamal, final.DirecaoRamal);
+            Perto(inicial.DirecaoJusantePrincipal, final.DirecaoJusantePrincipal);
+        }
+
+        [Theory]
+        [InlineData(-7.934, 7.934)]
+        [InlineData(-0.5001, 0.5001)]
+        [InlineData(-0.5, 0)]
+        [InlineData(0.5, 0)]
+        [InlineData(0, 0)]
+        public void SoPropoeSubidaForaDaToleranciaEPreservaOsLadosEscolhidos(double desnivel, double esperado)
+        {
+            var plano = PlanoJuncaoOrtogonal.ProporElevacaoInspecaoHorizontal(
+                P(-1100, 0), P(1100, 0), P(0, -900, desnivel), P(0, 900, desnivel),
+                P(-800, 0), P(0, 550, desnivel), P(140, 72), 2.54);
+            Assert.Equal(esperado, plano.ElevacaoRamalMm, 7);
+            Assert.Equal(0, plano.IndiceMantidoPrincipal);
+            Assert.Equal(1, plano.IndiceMantidoRamal);
+            Perto(P(-140, 0), plano.CentroJuncao);
+            Perto(P(0, 72, desnivel + esperado), plano.BocaNoRamal);
+        }
+
+        [Fact]
+        public void NaoRebaixaORamalNemMoveOColetorQuandoARelacaoSeInverte()
+        {
+            var erro = Assert.Throws<InvalidOperationException>(() =>
+                PlanoJuncaoOrtogonal.ProporElevacaoInspecaoHorizontal(P(0, 0), P(1100, 0),
+                    P(0, 0, 7.934), P(0, 900, 7.934), null, null, P(-140, 72), 2.54));
+            Assert.Contains("baixar", erro.Message);
+        }
+
+        [Theory]
         [InlineData(-100, 90, 0, 100, 1000)] // centro coincidente com a ponta fixa do coletor
         [InlineData(-100, 98, 0, 1000, 100)] // sobra no ramal menor que o mínimo
         [InlineData(-150, 140, 0.501, 1000, 1000)] // boca da peça sairia da cota original do ramal

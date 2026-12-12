@@ -7,7 +7,7 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
     public sealed class PlanoJuncaoOrtogonal
     {
         private const double ToleranciaDaBocaMm = 0.5;
-        private enum Operacao { Juncao, PropostaDeElevacao, InspecaoHorizontal }
+        private enum Operacao { Juncao, PropostaDeElevacao, InspecaoHorizontal, InspecaoComElevacao }
         private static Ponto EmPlanta(Ponto p) => new Ponto(p.X, p.Y, 0);
         private static double ProdutoVetorialXY(Ponto a, Ponto b) => a.X * b.Y - a.Y * b.X;
 
@@ -60,6 +60,11 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
             Ponto? cliqueP, Ponto? cliqueR, Ponto? deslocamentoBocaMm, double minimoMm) =>
             Planejar(p0, p1, r0, r1, cliqueP, cliqueR, false, deslocamentoBocaMm, minimoMm, false, Operacao.InspecaoHorizontal);
 
+        /// <summary>Sem as peças, determina apenas as direções. Com as bocas medidas, calcula a subida do ramal.</summary>
+        public static PlanoJuncaoOrtogonal ProporElevacaoInspecaoHorizontal(Ponto p0, Ponto p1, Ponto r0, Ponto r1,
+            Ponto? cliqueP, Ponto? cliqueR, Ponto? deslocamentoBocaMm, double minimoMm) =>
+            Planejar(p0, p1, r0, r1, cliqueP, cliqueR, false, deslocamentoBocaMm, minimoMm, false, Operacao.InspecaoComElevacao);
+
         private static PlanoJuncaoOrtogonal Planejar(Ponto p0, Ponto p1, Ponto r0, Ponto r1, Ponto? cliqueP,
             Ponto? cliqueR, bool elevada, Ponto? deslocamentoBocaMm, double minimoMm, bool permitirTrechoInclinado, Operacao operacao)
         {
@@ -75,7 +80,7 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
             if (plantaP <= Medida.Epsilon || plantaR <= Medida.Epsilon ||
                 Math.Min(compP, compR) <= minimoMm)
                 throw new InvalidOperationException("Escolha dois tubos retos com comprimento e projeção em planta.");
-            bool inspecao = operacao == Operacao.InspecaoHorizontal;
+            bool inspecao = operacao == Operacao.InspecaoHorizontal || operacao == Operacao.InspecaoComElevacao;
             if (inspecao && (plantaP <= Math.Abs(principal.Z) || plantaR <= Math.Abs(ramal.Z)))
                 throw new InvalidOperationException("Para a inspeção horizontal, selecione dois tubos cujo avanço em planta seja maior que o desnível.");
             Ponto u = Unitario(principal), v = Unitario(ramal);
@@ -92,7 +97,7 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
             Ponto cruzamentoR = Somar(r0, Escalar(v, estacaoR));
             double desnivel = cruzamentoR.Z - cruzamentoP.Z;
 
-            if (inspecao && Math.Abs(desnivel) > ToleranciaDaBocaMm + 1e-8)
+            if (operacao == Operacao.InspecaoHorizontal && Math.Abs(desnivel) > ToleranciaDaBocaMm + 1e-8)
                 throw new InvalidOperationException("Para a inspeção horizontal, os eixos devem chegar à mesma cota no cruzamento em planta.");
 
             bool jusanteEmP1;
@@ -147,7 +152,10 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
                 double faltaSubir = centro.Z + deslocamento.Z - boca.Z;
                 if (Math.Abs(faltaSubir) > ToleranciaDaBocaMm + 1e-8)
                 {
-                    if (operacao != Operacao.PropostaDeElevacao || faltaSubir <= 0)
+                    if (operacao == Operacao.InspecaoComElevacao && faltaSubir < 0)
+                        throw new InvalidOperationException(
+                            $"O encaixe exigiria baixar o ramal em {-faltaSubir / 10:0.####} cm. Confira a cota dos tubos e selecione primeiro o coletor.");
+                    if ((operacao != Operacao.PropostaDeElevacao && operacao != Operacao.InspecaoComElevacao) || faltaSubir <= 0)
                         throw new InvalidOperationException("As bocas não coincidem nas cotas dos tubos com estas peças.");
                     elevacaoRamal = faltaSubir;
                     boca = new Ponto(boca.X, boca.Y, boca.Z + elevacaoRamal);

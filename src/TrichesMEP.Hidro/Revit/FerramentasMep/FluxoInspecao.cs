@@ -49,7 +49,11 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
         }
 
         internal static void AplicarSelecaoHorizontal(Pipe coletor, XYZ cliqueColetor, Pipe ramal, XYZ cliqueRamal,
-            Func<double, bool, double> escolherComprimento)
+            Func<double, bool, double> escolherComprimento) =>
+            AplicarSelecaoHorizontalComElevacao(coletor, cliqueColetor, ramal, cliqueRamal, escolherComprimento, null);
+
+        internal static void AplicarSelecaoHorizontalComElevacao(Pipe coletor, XYZ cliqueColetor, Pipe ramal, XYZ cliqueRamal,
+            Func<double, bool, double> escolherComprimento, Func<double, string, bool> confirmarElevacao)
         {
             ValidarTubos(ramal, coletor);
             double minimo = MinimoMm(coletor.Document);
@@ -59,11 +63,14 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             var p1 = eixoP.GetEndPoint(1).EmMm();
             var r0 = eixoR.GetEndPoint(0).EmMm();
             var r1 = eixoR.GetEndPoint(1).EmMm();
-            PlanoJuncaoOrtogonal PlanejarHorizontal(Ponto? medidaMm) =>
-                PlanoJuncaoOrtogonal.CalcularInspecaoHorizontal(p0, p1, r0, r1, cliqueColetor?.EmMm(),
-                    cliqueRamal?.EmMm(), medidaMm, minimo);
+            var cliqueP = cliqueColetor?.EmMm();
+            var cliqueR = cliqueRamal?.EmMm();
+            PlanoJuncaoOrtogonal PlanejarHorizontal(Ponto? medidaMm) => confirmarElevacao == null
+                ? PlanoJuncaoOrtogonal.CalcularInspecaoHorizontal(p0, p1, r0, r1, cliqueP, cliqueR, medidaMm, minimo)
+                : PlanoJuncaoOrtogonal.ProporElevacaoInspecaoHorizontal(p0, p1, r0, r1, cliqueP, cliqueR, medidaMm, minimo);
 
             var direcoes = PlanejarHorizontal(null);
+            Log.Info(FormattableString.Invariant($"Inspeção horizontal: coletor {coletor.Id.IntegerValue}, ramal {ramal.Id.IntegerValue}, desnível ramal−coletor no cruzamento {direcoes.DesnivelNoCruzamentoMm:R} mm."));
             XYZ rumoAcesso = -direcoes.DirecaoJusantePrincipal.EmPes().Normalize();
             XYZ rumoRamal = direcoes.DirecaoRamal.EmPes().Normalize();
             XYZ braco = direcoes.DirecaoBraco.EmPes().Normalize();
@@ -72,11 +79,12 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                 var medida = MedirEncaixes(ramal, coletor, direcoes.CentroJuncao.EmPes(), rumoAcesso, braco, rumoRamal);
                 var final = PlanejarHorizontal(medida.DeslocamentoBocaMm);
                 var centro = final.CentroJuncao.EmPes();
-                return new PosicaoDeEncaixe(centro, centro + braco, rumoAcesso, rumoRamal, final.BocaNoRamal.EmPes());
+                return new PosicaoDeEncaixe(centro, centro + braco, rumoAcesso, rumoRamal, final.BocaNoRamal.EmPes(),
+                    final.ElevacaoRamalMm);
             }
 
             Criar(ramal, coletor, direcoes.IndiceMantidoRamal, direcoes.IndiceMantidoPrincipal, escolherComprimento,
-                "Criar inspeção horizontal", Posicionar);
+                "Criar inspeção horizontal", Posicionar, confirmarElevacao);
         }
 
         private static int SaidaColetor(Pipe coluna, Pipe coletor, XYZ clique)
@@ -139,13 +147,15 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
         // No pé da coluna, o encaixe usa a boca física do joelho já posicionado.
         private sealed class PosicaoDeEncaixe
         {
-            internal PosicaoDeEncaixe(XYZ centro, XYZ vertice, XYZ rumoAcesso, XYZ rumoChegada, XYZ bocaNoEixo = null)
+            internal PosicaoDeEncaixe(XYZ centro, XYZ vertice, XYZ rumoAcesso, XYZ rumoChegada, XYZ bocaNoEixo = null,
+                double elevacaoRamalMm = 0)
             {
                 Centro = centro;
                 VerticeJoelho = vertice;
                 RumoAcesso = rumoAcesso;
                 RumoChegada = rumoChegada;
                 BocaNoEixo = bocaNoEixo;
+                ElevacaoRamalMm = elevacaoRamalMm;
             }
 
             internal XYZ Centro { get; }
@@ -153,10 +163,12 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             internal XYZ RumoAcesso { get; }
             internal XYZ RumoChegada { get; }
             internal XYZ BocaNoEixo { get; }
+            internal double ElevacaoRamalMm { get; }
         }
 
         private static void Criar(Pipe chegada, Pipe coletor, int indiceMantidoChegada, int indiceMantidoColetor,
-            Func<double, bool, double> escolherComprimento, string titulo, Func<PosicaoDeEncaixe> posicionar)
+            Func<double, bool, double> escolherComprimento, string titulo, Func<PosicaoDeEncaixe> posicionar,
+            Func<double, string, bool> confirmarElevacao = null)
         {
             var doc = coletor.Document;
             double minimo = MinimoMm(doc);
@@ -172,21 +184,49 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             var sistemaChegada = TipoDeSistema(chegada);
             XYZ direcaoChegada = Eixo(chegada).Direction, direcaoColetor = Eixo(coletor).Direction;
             var sistemaColetor = TipoDeSistema(coletor);
-            using (var grupo = new TransactionGroup(doc, titulo))
+            var idChegada = chegada.Id;
+            var idColetor = coletor.Id;
+            var idJoelho = existente?.Id;
+            var pontaMantida = Eixo(chegada).GetEndPoint(indiceMantidoChegada);
+            PosicaoDeEncaixe posicao = null;
+            string alcance = null;
+
+            // A montagem completa testa as ligações e o tampão. Se precisar subir o ramal,
+            // desfazemos inclusive a troca do joelho antes de oferecer a alteração ao usuário.
+            ExecutarMontagem(autorizada: false);
+            if (posicao.ElevacaoRamalMm == 0) return;
+            if (confirmarElevacao == null || !confirmarElevacao(posicao.ElevacaoRamalMm, alcance))
+                throw new OperationCanceledException();
+
+            // Referências a peças removidas no ensaio podem ter sido invalidadas pelo Revit.
+            chegada = (Pipe)doc.GetElement(idChegada);
+            coletor = (Pipe)doc.GetElement(idColetor);
+            if (idJoelho != null) existente = (FamilyInstance)doc.GetElement(idJoelho);
+            ExecutarMontagem(autorizada: true);
+            Log.Info(FormattableString.Invariant($"{titulo}: coletor {idColetor.IntegerValue}, ramal {idChegada.IntegerValue}, subida aplicada {posicao.ElevacaoRamalMm:R} mm."));
+
+            void ExecutarMontagem(bool autorizada)
             {
+                using var grupo = new TransactionGroup(doc, titulo);
                 if (grupo.Start() != TransactionStatus.Started)
                     throw new InvalidOperationException("O Revit não iniciou a montagem da inspeção.");
                 Action conferir = null;
                 OperacoesMep.EmTransacao(doc, "Montar junção, joelho e tampão", () => conferir = Montar());
                 // A atribuição dos sistemas pode mudar ao confirmar a transação. O grupo permite desfazer a montagem inteira.
                 conferir();
+                if (!autorizada && posicao.ElevacaoRamalMm > 0)
+                {
+                    if (grupo.RollBack() != TransactionStatus.RolledBack)
+                        throw new InvalidOperationException("O Revit não conseguiu desfazer o ensaio da inspeção horizontal.");
+                    return;
+                }
                 if (grupo.Assimilate() != TransactionStatus.Committed)
                     throw new InvalidOperationException("O Revit não confirmou a inspeção.");
             }
 
             Action Montar()
             {
-                var posicao = posicionar();
+                posicao ??= posicionar();
                 XYZ centro = posicao.Centro, rumo = posicao.RumoAcesso;
                 var selecoes = new Dictionary<ElementId, HashSet<ElementId>>();
                 if (existente != null)
@@ -201,6 +241,16 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                     }
                     RemoverJoelho(existente);
                     doc.Regenerate();
+                }
+                ElevacaoDaChegada elevacao = null;
+                if (posicao.ElevacaoRamalMm > 0)
+                {
+                    elevacao = ElevacaoDaChegada.Preparar(chegada, coletor, indiceMantidoChegada, posicao.ElevacaoRamalMm);
+                    alcance = elevacao.Alcance;
+                    elevacao.Elevar();
+                    var prevista = pontaMantida + XYZ.BasisZ * (posicao.ElevacaoRamalMm / Mm);
+                    if (Eixo(chegada).GetEndPoint(indiceMantidoChegada).DistanceTo(prevista) > 1e-6)
+                        throw new InvalidOperationException("O ramal não atingiu a elevação calculada na ponta mantida.");
                 }
                 var tronco = ParaEncaixe(coletor, indiceMantidoColetor, centro);
                 var trechoChegada = ParaEncaixe(chegada, indiceMantidoChegada, posicao.BocaNoEixo ?? posicao.VerticeJoelho);
@@ -235,6 +285,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                         throw new InvalidOperationException("O Revit não conciliou os tipos de sistema da montagem com o coletor.");
                     tronco.Conferir(conferirSistema: false);
                     trechoChegada.Conferir(conferirSistema: false);
+                    elevacao?.Conferir();
                     if (posicao.BocaNoEixo != null)
                     {
                         TrechoParaEncaixe.ConferirDirecao(chegada, direcaoChegada);

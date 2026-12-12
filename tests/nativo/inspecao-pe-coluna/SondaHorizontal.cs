@@ -9,6 +9,10 @@ public static partial class TaskCommand
 {
     delegate void AplicarHorizontal(Pipe coletor, XYZ cliqueColetor, Pipe ramal, XYZ cliqueRamal,
         Func<double, bool, double> escolherComprimento);
+    delegate void AplicarHorizontalComElevacao(Pipe coletor, XYZ cliqueColetor, Pipe ramal, XYZ cliqueRamal,
+        Func<double, bool, double> escolherComprimento, Func<double, string, bool> confirmarElevacao);
+
+    enum Subida { SemConfirmacao, Aceitar, Recusar, PrumadaFixada, PrumadaMovel, EmNivel, RamalAcima }
 
     static IEnumerable<Dictionary<string, object>> CasosHorizontais(Document doc, Type fluxo, PipeType tipo,
         PipingSystemType sistema, Level nivel)
@@ -33,6 +37,126 @@ public static partial class TaskCommand
         yield return CasoHorizontal(doc, tipo, sistema, nivel, aplicar, "tampão interfere na junção", 2.6);
         yield return CasoHorizontal(doc, tipo, sistema, nivel, aplicar, "cancelar antes de substituir joelho", 150,
             existente: true, cancelar: true);
+
+        var novo = fluxo.GetMethod("AplicarSelecaoHorizontalComElevacao", BindingFlags.NonPublic | BindingFlags.Static);
+        if (novo == null) throw new MissingMethodException(fluxo.FullName, "AplicarSelecaoHorizontalComElevacao");
+        var elevar = (AplicarHorizontalComElevacao)Delegate.CreateDelegate(typeof(AplicarHorizontalComElevacao), novo);
+        foreach (Subida caso in Enum.GetValues(typeof(Subida)))
+            yield return CasoSubida(doc, tipo, sistema, nivel, elevar, caso);
+    }
+
+    static Dictionary<string, object> CasoSubida(Document doc, PipeType tipo, PipingSystemType sistema, Level nivel,
+        AplicarHorizontalComElevacao aplicar, Subida caso)
+    {
+        // Reprodução do encontro do journal. O desnível dos eixos não é a medida de encaixe das peças.
+        bool emNivel = caso == Subida.EmNivel;
+        double desnivel = emNivel ? 0 : caso == Subida.RamalAcima ? 7.934 : -7.934;
+        var r = new Dictionary<string, object> { { "caso", "Elevação horizontal: " + caso },
+            { "desnivelNoCruzamentoMm", desnivel }, { "aprovado", false } };
+        using (var grupo = new TransactionGroup(doc, "QA elevação da inspeção horizontal"))
+        {
+            grupo.Start();
+            try
+            {
+                var centro = new XYZ(500, 500, nivel.Elevation + 1000 / Mm);
+                var chegada = centro + desnivel / Mm * XYZ.BasisZ;
+                var saida = centro + new XYZ(3000, 0, emNivel ? 0 : -30) / Mm;
+                var ponta = chegada + new XYZ(0, 2500, emNivel ? 0 : 2500 * 0.0071925) / Mm;
+                Pipe coletor, ramal;
+                ElementId idPrumada = null, idCurva = null;
+                var topo = ponta + 3000 / Mm * XYZ.BasisZ;
+                using (var t = new Transaction(doc, "Tubos de ensaio da elevação"))
+                {
+                    t.Start();
+                    coletor = NovoTubo(doc, sistema, tipo, nivel, centro, saida);
+                    ramal = NovoTubo(doc, sistema, tipo, nivel, ponta, chegada);
+                    if (caso == Subida.PrumadaFixada || caso == Subida.PrumadaMovel)
+                    {
+                        var prumada = NovoTubo(doc, sistema, tipo, nivel, ponta, topo);
+                        doc.Regenerate();
+                        idCurva = doc.Create.NewElbowFitting(Portas(ramal).OrderBy(p => p.Origin.DistanceTo(ponta)).First(),
+                            Portas(prumada).OrderBy(p => p.Origin.DistanceTo(ponta)).First()).Id;
+                        doc.Regenerate();
+                        if (caso == Subida.PrumadaFixada) prumada.Pinned = true;
+                        idPrumada = prumada.Id;
+                    }
+                    if (t.Commit() != TransactionStatus.Committed) throw new InvalidOperationException("Falha ao preparar a chegada.");
+                }
+
+                var idC = coletor.Id;
+                var idR = ramal.Id;
+                var ids = idPrumada == null ? new[] { idC, idR } : new[] { idC, idR, idPrumada };
+                var mantida = Portas(ramal).OrderBy(p => p.Origin.DistanceTo(ponta)).First().Origin;
+                var direcao = ((Line)((LocationCurve)ramal.Location).Curve).Direction;
+                Func<string[]> bocas = () => Extremidades(ids.Select(id => (Pipe)doc.GetElement(id)).ToArray());
+                var antes = Elementos(doc);
+                var originais = bocas();
+                Func<bool> intacto = () => !doc.IsModifiable && antes.SetEquals(Elementos(doc)) &&
+                    originais.SequenceEqual(bocas()) && (idPrumada == null ||
+                        doc.GetElement(idPrumada).Pinned == (caso == Subida.PrumadaFixada));
+                int ofertas = 0, pedidos = 0;
+                double subida = 0;
+                bool intactoAoPerguntar = true;
+                Func<double, string, bool> confirmar = (mm, alcance) =>
+                {
+                    ofertas++;
+                    subida = mm;
+                    r["alcance"] = alcance;
+                    intactoAoPerguntar &= intacto() && !string.IsNullOrWhiteSpace(alcance);
+                    return caso != Subida.Recusar;
+                };
+                Exception falha = null;
+                try
+                {
+                    aplicar(coletor, saida, ramal, ponta, (minimo, substituir) => { pedidos++; return 150; },
+                        caso == Subida.SemConfirmacao ? null : confirmar);
+                }
+                catch (Exception ex) { falha = ex; }
+                r["pedidos"] = pedidos;
+                r["ofertas"] = ofertas;
+                r["subidaPropostaMm"] = subida;
+                r["intactoAoPerguntar"] = intactoAoPerguntar;
+                bool devePerguntar = caso == Subida.Aceitar || caso == Subida.Recusar || caso == Subida.PrumadaMovel;
+                bool proposta = intactoAoPerguntar && (devePerguntar
+                    ? ofertas == 1 && subida > 0 && !double.IsInfinity(subida) : ofertas == 0);
+                if (falha != null)
+                {
+                    r["recusa"] = falha.Message;
+                    bool restaurado = intacto();
+                    r["intactoNaRecusa"] = restaurado;
+                    bool esperada = caso == Subida.Recusar ? falha is OperationCanceledException :
+                        falha is InvalidOperationException && (caso == Subida.SemConfirmacao ||
+                        caso == Subida.RamalAcima && falha.Message.Contains("baixar") ||
+                        caso == Subida.PrumadaFixada && falha.Message.IndexOf("fixad", StringComparison.OrdinalIgnoreCase) >= 0);
+                    r["aprovado"] = proposta && esperada && restaurado;
+                    return r;
+                }
+
+                coletor = (Pipe)doc.GetElement(idC);
+                ramal = (Pipe)doc.GetElement(idR);
+                XYZ prevista = mantida + subida / Mm * XYZ.BasisZ;
+                XYZ final = Portas(ramal).OrderBy(p => p.Origin.DistanceTo(prevista)).First().Origin;
+                var eixo = (Line)((LocationCurve)ramal.Location).Curve;
+                double erroRamal = eixo.Direction.CrossProduct(direcao).GetLength();
+                r["subidaExecutadaMm"] = (final.Z - mantida.Z) * Mm;
+                r["erroAngularRamalSeno"] = erroRamal;
+                bool montagem = Medir(r, ramal, coletor, prevista, saida, centro, 150, idPrumada == null);
+                if (idPrumada != null)
+                {
+                    var prumada = (Pipe)doc.GetElement(idPrumada);
+                    var vizinhos = Vizinhos(doc.GetElement(idCurva)).Select(p => p.Id).ToArray();
+                    bool preservada = Portas(prumada).Any(p => p.Origin.DistanceTo(topo) * Mm < 0.05) &&
+                        vizinhos.Length == 2 && vizinhos.Contains(idR) && vizinhos.Contains(idPrumada);
+                    r["prumadaPreservada"] = preservada;
+                    montagem &= preservada;
+                }
+                r["aprovado"] = (caso == Subida.Aceitar || caso == Subida.PrumadaMovel || emNivel) && proposta && pedidos == 1 &&
+                    montagem && erroRamal < 1e-6 && final.DistanceTo(prevista) * Mm < 0.05;
+            }
+            catch (Exception ex) { r["falhaDoEnsaio"] = ex.ToString(); }
+            finally { if (grupo.RollBack() != TransactionStatus.RolledBack) throw new InvalidOperationException("Falha ao restaurar o ensaio de elevação."); }
+        }
+        return r;
     }
 
     static Dictionary<string, object> CasoHorizontal(Document doc, PipeType tipo, PipingSystemType sistema, Level nivel,
