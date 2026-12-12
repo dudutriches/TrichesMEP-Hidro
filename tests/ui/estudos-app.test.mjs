@@ -452,6 +452,21 @@ test('limpar população de resíduos atualiza contagens antes da próxima ediç
   assert.deepEqual(loja.obterEstudo().residuos.unidades,{u1:1,u2:4,u3:0,u4:0});
 });
 
+test('abas exibem a imagem correspondente e distribuem Resíduos em WebP compacto', () => {
+  loja.receberCarga({estudo:novoEstudo(),fontes:[],aba:'agua'});
+  const origem = () => $('imagem-estudo').getAttribute('src');
+  assert.equal(origem(), './estudos-preliminares.png');
+  disparar($('aba-residuos'),'click');
+  assert.equal(origem(), './residuos-preliminares.webp');
+  const pasta = new URL(`${ui}/`, import.meta.url);
+  const imagem = readFileSync(new URL(origem(), pasta));
+  assert.equal(imagem.toString('ascii', 8, 12), 'WEBP');
+  assert.ok(imagem.length < 150000);
+  assert.ok(!readdirSync(pasta).includes('residuos-preliminares.png'));
+  disparar($('aba-agua'),'click');
+  assert.equal(origem(), './estudos-preliminares.png');
+});
+
 test('abas preservam valores e resultado existente, filtram resumo e navegação sem recalcular', () => {
   const estudo=estudoLegado();
   estudo.populacao.parcelas=[{id:'a',criterio:'multifam',quantidade:3,repeticoes:1,origemIds:[]}];

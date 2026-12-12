@@ -7,7 +7,7 @@ const { estado, ABAS } = loja;
 // Etapas do menu (links nav-<id>) que só existem em uma das abas. Arquitetura vem antes e Resumo depois, nas duas.
 export const ETAPAS = { agua: ['populacao', 'consumo', 'reservatorios'], residuos: ['residuos'] };
 const TITULO = { agua: 'População e reservatórios', residuos: 'Resíduos sólidos' };
-const IMAGEM = { agua: './estudos-preliminares.png', residuos: './residuos-preliminares.png' };
+const IMAGEM = { agua: './estudos-preliminares.png', residuos: './residuos-preliminares.webp' };
 
 function desenharAbas() {
   const { aba } = estado;
