@@ -3,11 +3,8 @@
   <!-- Loader fixo: só Revit e .NET Framework. Não referencia o Core nem Newtonsoft.Json (o Revit 2023 traz a
        Newtonsoft 12.0.0.0 com redirecionamento próprio); faixa.json é lido com JavaScriptSerializer. -->
   <PropertyGroup>
-    <TargetFramework>net48</TargetFramework>
     <AssemblyName>TrichesMEP.Hidro.Loader</AssemblyName>
     <RootNamespace>TrichesMEP.Hidro.Loader</RootNamespace>
-    <RevitDir Condition="'$(RevitDir)' == ''">C:\Program Files\Autodesk\Revit 2023\</RevitDir>
-    <PastaRevit>$([MSBuild]::EnsureTrailingSlash('$(RevitDir)'))</PastaRevit>
   </PropertyGroup>
 
   <ItemGroup>
