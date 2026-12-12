@@ -18,7 +18,7 @@ Plugin independente para projeto hidrossanitário no **Revit 2023**, extraído d
 | [`src/`](src/) | Add-in do Revit, Core de cálculo e geometria, Loader e interface de Estudos. |
 | [`tests/`](tests/) | Testes .NET, JavaScript e PowerShell, além dos ensaios nativos. |
 | [`tools/`](tools/) | Verificação local, geração de ícones, empacotamento e instalação. |
-| [`docs/`](docs/) | Guias de uso, instalação e homologação, com evidências de validação. |
+| [`docs/`](docs/README.md) | Guias de uso, instalação e homologação, com evidências de validação. |
 | [`licencas/`](licencas/) | Licenças incluídas no pacote. |
 | [`.github/`](.github/) | Verificação no GitHub Actions, formulários de colaboração e configuração do Dependabot. |
 

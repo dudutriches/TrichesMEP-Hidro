@@ -6,6 +6,9 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 ### Adicionado
 
+- Formulários para relatar falhas e sugerir melhorias. Se os testes do Core falharem no GitHub Actions, o relatório TRX fica disponível por sete dias quando gerado.
+- Análise do código da interface com ESLint e TypeScript. [Como verificar a interface](CONTRIBUTING.md#verificar-a-interface)
+
 - Comando **Criar Inspeção Horizontal** para ligar dois tubos ortogonais com junção, joelho de 45° e acesso com tampão. O prolongamento começa em 15 cm. Quando o encaixe exige subir o ramal, a ferramenta testa a montagem e pede confirmação da altura em centímetros.
 - Comando **Criar Inspeção** para encaixar o joelho de 45° na saída oblíqua da junção e tampar o prolongamento da saída reta no pé da coluna. O prolongamento inicia em 150 mm e pode ser alterado a cada montagem. Aceita os tubos em qualquer ordem, tipos de sistema diferentes e até 0,5 mm de afastamento lateral entre os eixos.
 - Verificação local de compilação, testes e scripts PowerShell em `tools/verificar.ps1`.
@@ -13,6 +16,9 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 - Instrumento de regressão para comparar resultados do Core entre duas revisões sem abrir o Revit. [Roteiro de regressão](tests/regressao/README.md)
 
 ### Alterado
+
+- A imagem de Resíduos sólidos passou para WebP. O arquivo distribuído ficou 1.059.283 bytes menor e manteve a transparência.
+- O One Click Modelling registra a primeira falha da dica visual por execução. As janelas registram falhas de carregamento da fonte e usam a fonte do sistema.
 
 - Novo menu **Criar Junções** ao lado de **Ferramentas MEP**, com **Criar Inspeção** e **Junção Ortogonal a 45°**.
 - A Junção Ortogonal a 45° permite elevar o trecho de chegada para encaixá-lo no subcoletor, com confirmação da subida em centímetros e preservação das inclinações.
