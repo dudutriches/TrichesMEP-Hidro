@@ -61,9 +61,12 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                         ponta.CoordinateSystem.BasisZ.AngleTo(alvo.CoordinateSystem.BasisZ.Negate()) <= 1e-5)
                         return tentativa.Assimilate() == TransactionStatus.Committed;
                 }
-                catch (InvalidOperationException) { } // a transação própria já reverteu a solução que o host rejeitou
-                catch (Autodesk.Revit.Exceptions.InvalidOperationException) { }
-                if (tentativa.GetStatus() == TransactionStatus.Started) tentativa.RollBack();
+                catch (Exception ex) when (ex is InvalidOperationException || ex is Autodesk.Revit.Exceptions.InvalidOperationException)
+                {
+                    // A hospedagem atual recusou a orientação. Reverter antes de tentar outro plano.
+                }
+                if (tentativa.GetStatus() == TransactionStatus.Started && tentativa.RollBack() != TransactionStatus.RolledBack)
+                    throw new InvalidOperationException("O Revit não reverteu a tentativa de orientar a mangueira.");
                 return false;
             }
         }
@@ -169,9 +172,12 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                         if (_peca.Host?.Id == plano.Id && tentativa.Commit() == TransactionStatus.Committed) return _peca;
                     }
                 }
-                catch (Autodesk.Revit.Exceptions.ArgumentException) { }
-                catch (Autodesk.Revit.Exceptions.InvalidOperationException) { }
-                if (tentativa.GetStatus() == TransactionStatus.Started) tentativa.RollBack();
+                catch (Exception ex) when (ex is Autodesk.Revit.Exceptions.ArgumentException || ex is Autodesk.Revit.Exceptions.InvalidOperationException)
+                {
+                    // A instância não aceita a troca de plano. O chamador ainda pode substituí-la.
+                }
+                if (tentativa.GetStatus() == TransactionStatus.Started && tentativa.RollBack() != TransactionStatus.RolledBack)
+                    throw new InvalidOperationException("O Revit não reverteu a tentativa de trocar o plano da mangueira.");
             }
             return null;
         }

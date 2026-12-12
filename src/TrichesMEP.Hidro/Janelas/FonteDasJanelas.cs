@@ -22,7 +22,10 @@ namespace TrichesMEP.Hidro.Janelas
                 if (Directory.Exists(pasta))
                     return new FontFamily(new Uri(pasta + Path.DirectorySeparatorChar), "./#" + Nome + ", Segoe UI");
             }
-            catch (Exception) { }
+            catch (Exception ex)
+            {
+                Log.Erro("Falha ao carregar a fonte das janelas. Usando Segoe UI.", ex);
+            }
             // Sem a pasta de fontes, as janelas continuam legíveis com a fonte do sistema.
             return new FontFamily("Segoe UI");
         }

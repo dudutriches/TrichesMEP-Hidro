@@ -45,6 +45,7 @@ namespace TrichesMEP.Hidro.Comandos
 
             var selecaoAnterior = ui.Selection.GetElementIds().ToList();
             DicaTracadoRamal guia = null;
+            bool falhaDoGuiaRegistrada = false;
             // O tutorial é só um cartão sobre a vista: se ele falhar, o comando segue pela barra de status do Revit.
             void Passo(string texto)
             {
@@ -54,7 +55,12 @@ namespace TrichesMEP.Hidro.Comandos
                     if (guia == null) guia =new DicaTracadoRamal(app.MainWindowHandle);
                     guia.MostrarNoTopo(texto, SessaoTracadoRamal.AreaDaVista(ui, ui.ActiveGraphicalView.Id));
                 }
-                catch (Exception) { }
+                catch (Exception ex)
+                {
+                    if (falhaDoGuiaRegistrada) return;
+                    falhaDoGuiaRegistrada = true;
+                    Log.Erro("One Click Modelling: falha na dica da vista. A orientação continua na barra de status.", ex);
+                }
             }
             try { return SelecionarEIniciar(app, ui, selecaoAnterior, Passo); }
             catch
