@@ -194,7 +194,6 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                             problemas.Add($"{trecho.Tipo} DN {trecho.DnMm:0}: {falha}");
                         }
                     var curvasDeVentilacao = new HashSet<int>();
-                    Pipe[] Adjacentes(NoConexaoSanitaria no) => no.Portas.Select(p => tubos[p.IndiceSegmento]).ToArray();
                     void Registrar(NoConexaoSanitaria no,List<int> ids)
                     {
                         var rede = topologia.Segmentos[no.Portas[0].IndiceSegmento].Trecho.Tipo;
@@ -288,7 +287,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                                     for (int k=iNo; k<fimDoLote; k++)
                                     {
                                         var atual = nos[k];
-                                        conexoes.Add(MontarConexao(doc,topologia,atual,Adjacentes(atual),null,tubos,out _));
+                                        conexoes.Add(MontarConexao(doc,topologia,atual,Adjacentes(atual, tubos),null,tubos,out _));
                                     }
                                 });
                                 if (falha == null)
@@ -299,129 +298,14 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                                 }
                             }
                         }
-                        var adjacentes = Adjacentes(no);
-                        string local = $"{no.Tipo} DN {string.Join("/", no.Portas.Select(p => p.DnMm.ToString("0")))} a {no.AnguloGraus:0.#}°";
-                        if (adjacentes.Any(t => t == null)) { problemas.Add(local + " sem ensaio por falta de tubo compatível."); continue; }
-                        List<int> ids = null;
-                        string ultimaFalha = null;
-                        string falhaExemplar = null;
-                        var tentativas = no.Portas.Count==3 ? JuncaoTemporaria.Tentativas(doc,no,adjacentes) : new[] { new TentativaJuncao() };
-                        foreach (var tentativa in tentativas)
-                        {
-                            List<int> criadas=null;
-                            int? inflexao=null;
-                            ultimaFalha = Transacao(doc,"Ensaiar conexão de roteamento",
-                                () => criadas = MontarConexao(doc,topologia,no,adjacentes,tentativa,tubos,out inflexao));
-                            if (tentativa.UsarExemplar) falhaExemplar=ultimaFalha;
-                            if (ultimaFalha == null)
-                            {
-                                ids=criadas;
-                                if(inflexao.HasValue) inflexoesAjustadas[inflexao.Value]=criadas;
-                                break;
-                            }
-                        }
-                        if (ids == null)
-                        {
-                            problemas.Add(local + " sem encaixe nas preferências e folgas do projeto. " + ultimaFalha +
-                                (falhaExemplar != null && falhaExemplar!=ultimaFalha ? " Ensaio com exemplar: " + falhaExemplar : ""));
-                            continue;
-                        }
-                        Registrar(no,ids);
+                        var ids = EnsaiarConexaoIndividual(doc, topologia, no, tubos, inflexoesAjustadas, problemas);
+                        if (ids != null) Registrar(no, ids);
                     }
-                    if (topologia.EmendasRetas.Count>0)
-                    {
-                        var conexoesDasEmendas=new List<(int Id,TipoTrechoSanitario Tipo,int? Peca)>();
-                        string falha=Transacao(doc,"Ensaiar emendas retas",()=>
-                        {
-                            foreach (var emenda in topologia.EmendasRetas)
-                            {
-                                var a=emenda.Montante; var b=emenda.Jusante;
-                                var id=EmendasRetasDaPrevia.Ensaiar(doc,topologia,tubos,a,b,true);
-                                if (id.HasValue)
-                                {
-                                    var entrada=topologia.Segmentos[a.IndiceSegmento].Trecho;
-                                    var saida=topologia.Segmentos[b.IndiceSegmento].Trecho;
-                                    conexoesDasEmendas.Add((id.Value,entrada.Tipo,entrada.PecaId==saida.PecaId ? entrada.PecaId : null));
-                                }
-                            }
-                        });
-                        if (falha!=null) problemas.Add("Emenda sem montagem física. "+falha);
-                        else foreach(var emenda in conexoesDasEmendas)
-                            if(!familias.ContainsKey(emenda.Id)) familias.Add(emenda.Id,(emenda.Tipo,emenda.Peca));
-                    }
-                    foreach (var d in opcao.Rede.DestinosAtendidos)
-                    {
-                        string local = DerivacaoNaPrumada.Consultar(d,out _) ? $"{d.Rede} · nova derivação na prumada {d.ElementoId}, Z {d.PontoMm.Z:0} mm" :
-                            $"{d.Rede} · destino {d.ElementoId}, boca {d.ConectorId}";
-                        var ponto = d.PontoMm.EmPes();
-                        var finais = Enumerable.Range(0,tubos.Length).Where(i => topologia.Segmentos[i].Trecho.Tipo == d.Rede &&
-                            topologia.Segmentos[i].Trecho.FimMm.EmPes().DistanceTo(ponto) < 0.5/304.8).ToArray();
-                        if (finais.Length == 1 && cobertosPelaCurva.Contains(finais[0]))
-                        { destinos.Add(local + " · joelho ligado à boca do tubo"); continue; }
-                        if (finais.Length != 1 || tubos[finais[0]] == null)
-                        { impedimentos.Add(local + ": falta o tubo para ensaiar a chegada."); continue; }
-                        int fim = finais[0];
-                        FamilyInstance luva = null;
-                        double aparoMm = 0;
-                        string erro = Transacao(doc,"Ensaiar chegada ao destino",() =>
-                        {
-                            luva = DestinosDeDescarga.Ligar(doc,tubos[fim],d,out aparoMm);
-                            ConferirDeclividade(tubos[fim],topologia.Segmentos[fim]);
-                        });
-                        if (erro != null)
-                        {
-                            var grupoDestino = doc.GetElement(new ElementId(d.ElementoId))?.GroupId;
-                            if (grupoDestino != null && grupoDestino != ElementId.InvalidElementId &&
-                                (erro.IndexOf("grupo",StringComparison.OrdinalIgnoreCase) >= 0 ||
-                                 erro.IndexOf("group",StringComparison.OrdinalIgnoreCase) >= 0))
-                                erro = $"O Revit impediu a ligação no grupo {grupoDestino.IntegerValue}. {erro}";
-                            impedimentos.Add(local + ": " + erro);
-                        }
-                        else
-                        {
-                            if (luva != null) familias[luva.Id.IntegerValue] = (d.Rede,topologia.Segmentos[fim].Trecho.PecaId);
-                            destinos.Add(aparoMm > 0 ? $"{local} · aparo no tubo receptor para a luva: {aparoMm:0.#} mm" : local);
-                        }
-                    }
-                    // Um encaixe posterior pode reajustar um tubo que já havia sido conferido no nó anterior.
-                    for (int i=0;i<tubos.Length;i++)
-                    {
-                        if (tubos[i]==null) continue;
-                        try { ConferirDeclividade(tubos[i],topologia.Segmentos[i]); }
-                        catch (InvalidOperationException e)
-                        {
-                            string problema = "Declividade após a montagem completa. "+e.Message;
-                            if (!problemas.Contains(problema)) problemas.Add(problema);
-                        }
-                    }
-                    foreach (var emenda in topologia.EmendasRetas)
-                    {
-                        try
-                        {
-                            EmendasRetasDaPrevia.Ensaiar(doc,topologia,tubos,emenda.Montante,emenda.Jusante,false);
-                            emendasConferidas++;
-                        }
-                        catch (Exception e) when (e is InvalidOperationException || e is Autodesk.Revit.Exceptions.ApplicationException)
-                        { problemas.Add("Emenda após a montagem completa. "+e.Message); }
-                    }
-                    foreach (var joelho in angulosEsperados)
-                    {
-                        var familia = (FamilyInstance)doc.GetElement(new ElementId(joelho.Key));
-                        try { ConferirAnguloDoJoelho(familia,joelho.Value); }
-                        catch (InvalidOperationException e) { problemas.Add("Ângulo após a montagem completa. "+e.Message); }
-                    }
-                    foreach (var par in inflexoesAjustadas)
-                    {
-                        try { InflexaoDaVentilacao.ConferirCorpos(doc,tubos[par.Key],topologia.Segmentos[par.Key],par.Value); }
-                        catch(Exception e) when(e is InvalidOperationException || e is Autodesk.Revit.Exceptions.ApplicationException)
-                        { problemas.Add("Inflexão de ventilação após a montagem completa. "+e.Message); }
-                    }
-                    if (conferirReducaoFinal != null)
-                    {
-                        try { conferirReducaoFinal(); }
-                        catch (Exception e) when (e is InvalidOperationException || e is Autodesk.Revit.Exceptions.ApplicationException)
-                        { problemas.Add("Sólidos após a montagem completa. "+e.Message); }
-                    }
+                    if (topologia.EmendasRetas.Count > 0)
+                        EnsaiarEmendasRetas(doc, topologia, tubos, familias, problemas);
+                    EnsaiarDestinos(doc, opcao, topologia, tubos, cobertosPelaCurva, familias, destinos, impedimentos);
+                    emendasConferidas = ConferirMontagemCompleta(doc, topologia, tubos, angulosEsperados,
+                        inflexoesAjustadas, conferirReducaoFinal, problemas);
                     if (problemas.Count == 0 && impedimentos.Count == 0)
                         for (int i = 0; i < tubos.Length; i++)
                         {
@@ -433,19 +317,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     var elementos = tubos.Where(t => t != null).Cast<Element>().Concat(familias.Keys.Select(i => doc.GetElement(new ElementId(i))));
                     vigas.Conferir(doc,elementos,opcao.Pecas.Select(p => p.Id),vista,problemas.Count == 0 && impedimentos.Count == 0);
                     if (familias.Count > 0)
-                    {
-                        var copia = CopiaFechada(doc,vista);
-                        if (copia == null) notas.Add("Conexões desenhadas pelo corpo físico: o Revit não duplicou a vista para a captura.");
-                        IReadOnlyDictionary<int,GeometriaVisualFamilia> geometrias = copia == null
-                            ? new Dictionary<int,GeometriaVisualFamilia>() : GeometriaVisualFamilia.Capturar(doc,copia,familias.Keys);
-                        foreach (var item in familias)
-                        {
-                            var f = (FamilyInstance)doc.GetElement(new ElementId(item.Key));
-                            if (!geometrias.TryGetValue(item.Key,out var g)) g = GeometriaVisualFamilia.CorpoFisicoDaConexao(f);
-                            if (g != null) visuais.Add(new ConexaoVisualDaPrevia(f,item.Value.Rede,item.Value.Origem,g,catalogo.Nivel.Id));
-                            else problemas.Add($"{f.Symbol.FamilyName} · {f.Symbol.Name} sem representação disponível nesta vista ou no corpo físico.");
-                        }
-                    }
+                        CapturarFamilias(doc, vista, catalogo, familias, visuais, notas, problemas);
                     problemas.AddRange(catalogo.Pendencias);
                     notas.AddRange(catalogo.Notas);
                     return Resultado();
@@ -455,6 +327,168 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     if (grupo.RollBack() != TransactionStatus.RolledBack)
                         throw new InvalidOperationException("O Revit não confirmou a reversão do ensaio de conexões.");
                 }
+            }
+        }
+
+        private static Pipe[] Adjacentes(NoConexaoSanitaria no, Pipe[] tubos) =>
+            no.Portas.Select(p => tubos[p.IndiceSegmento]).ToArray();
+
+        private static List<int> EnsaiarConexaoIndividual(Document doc, TopologiaConexoesSanitarias topologia,
+            NoConexaoSanitaria no, Pipe[] tubos, Dictionary<int, List<int>> inflexoesAjustadas, List<string> problemas)
+        {
+            var adjacentes = Adjacentes(no, tubos);
+            string local = $"{no.Tipo} DN {string.Join("/", no.Portas.Select(p => p.DnMm.ToString("0")))} a {no.AnguloGraus:0.#}°";
+            if (adjacentes.Any(t => t == null)) { problemas.Add(local + " sem ensaio por falta de tubo compatível."); return null; }
+            List<int> ids = null;
+            string ultimaFalha = null;
+            string falhaExemplar = null;
+            var tentativas = no.Portas.Count==3 ? JuncaoTemporaria.Tentativas(doc,no,adjacentes) : new[] { new TentativaJuncao() };
+            foreach (var tentativa in tentativas)
+            {
+                List<int> criadas=null;
+                int? inflexao=null;
+                ultimaFalha = Transacao(doc,"Ensaiar conexão de roteamento",
+                    () => criadas = MontarConexao(doc,topologia,no,adjacentes,tentativa,tubos,out inflexao));
+                if (tentativa.UsarExemplar) falhaExemplar=ultimaFalha;
+                if (ultimaFalha == null)
+                {
+                    ids=criadas;
+                    if(inflexao.HasValue) inflexoesAjustadas[inflexao.Value]=criadas;
+                    break;
+                }
+            }
+            if (ids == null)
+            {
+                problemas.Add(local + " sem encaixe nas preferências e folgas do projeto. " + ultimaFalha +
+                    (falhaExemplar != null && falhaExemplar!=ultimaFalha ? " Ensaio com exemplar: " + falhaExemplar : ""));
+            }
+            return ids;
+        }
+
+        private static void EnsaiarEmendasRetas(Document doc, TopologiaConexoesSanitarias topologia, Pipe[] tubos,
+            Dictionary<int, (TipoTrechoSanitario Rede, int? Origem)> familias, List<string> problemas)
+        {
+            var conexoesDasEmendas=new List<(int Id,TipoTrechoSanitario Tipo,int? Peca)>();
+            string falha=Transacao(doc,"Ensaiar emendas retas",()=>
+            {
+                foreach (var emenda in topologia.EmendasRetas)
+                {
+                    var a=emenda.Montante; var b=emenda.Jusante;
+                    var id=EmendasRetasDaPrevia.Ensaiar(doc,topologia,tubos,a,b,true);
+                    if (id.HasValue)
+                    {
+                        var entrada=topologia.Segmentos[a.IndiceSegmento].Trecho;
+                        var saida=topologia.Segmentos[b.IndiceSegmento].Trecho;
+                        conexoesDasEmendas.Add((id.Value,entrada.Tipo,entrada.PecaId==saida.PecaId ? entrada.PecaId : null));
+                    }
+                }
+            });
+            if (falha!=null) problemas.Add("Emenda sem montagem física. "+falha);
+            else foreach(var emenda in conexoesDasEmendas)
+                if(!familias.ContainsKey(emenda.Id)) familias.Add(emenda.Id,(emenda.Tipo,emenda.Peca));
+        }
+
+        private static void EnsaiarDestinos(Document doc, ImplantacaoSanitaria opcao, TopologiaConexoesSanitarias topologia,
+            Pipe[] tubos, HashSet<int> cobertosPelaCurva, Dictionary<int, (TipoTrechoSanitario Rede, int? Origem)> familias,
+            List<string> destinos, List<string> impedimentos)
+        {
+            foreach (var d in opcao.Rede.DestinosAtendidos)
+            {
+                string local = DerivacaoNaPrumada.Consultar(d,out _) ? $"{d.Rede} · nova derivação na prumada {d.ElementoId}, Z {d.PontoMm.Z:0} mm" :
+                    $"{d.Rede} · destino {d.ElementoId}, boca {d.ConectorId}";
+                var ponto = d.PontoMm.EmPes();
+                var finais = Enumerable.Range(0,tubos.Length).Where(i => topologia.Segmentos[i].Trecho.Tipo == d.Rede &&
+                    topologia.Segmentos[i].Trecho.FimMm.EmPes().DistanceTo(ponto) < 0.5/304.8).ToArray();
+                if (finais.Length == 1 && cobertosPelaCurva.Contains(finais[0]))
+                { destinos.Add(local + " · joelho ligado à boca do tubo"); continue; }
+                if (finais.Length != 1 || tubos[finais[0]] == null)
+                { impedimentos.Add(local + ": falta o tubo para ensaiar a chegada."); continue; }
+                int fim = finais[0];
+                FamilyInstance luva = null;
+                double aparoMm = 0;
+                string erro = Transacao(doc,"Ensaiar chegada ao destino",() =>
+                {
+                    luva = DestinosDeDescarga.Ligar(doc,tubos[fim],d,out aparoMm);
+                    ConferirDeclividade(tubos[fim],topologia.Segmentos[fim]);
+                });
+                if (erro != null)
+                {
+                    var grupoDestino = doc.GetElement(new ElementId(d.ElementoId))?.GroupId;
+                    if (grupoDestino != null && grupoDestino != ElementId.InvalidElementId &&
+                        (erro.IndexOf("grupo",StringComparison.OrdinalIgnoreCase) >= 0 ||
+                         erro.IndexOf("group",StringComparison.OrdinalIgnoreCase) >= 0))
+                        erro = $"O Revit impediu a ligação no grupo {grupoDestino.IntegerValue}. {erro}";
+                    impedimentos.Add(local + ": " + erro);
+                }
+                else
+                {
+                    if (luva != null) familias[luva.Id.IntegerValue] = (d.Rede,topologia.Segmentos[fim].Trecho.PecaId);
+                    destinos.Add(aparoMm > 0 ? $"{local} · aparo no tubo receptor para a luva: {aparoMm:0.#} mm" : local);
+                }
+            }
+        }
+
+        private static int ConferirMontagemCompleta(Document doc, TopologiaConexoesSanitarias topologia, Pipe[] tubos,
+            Dictionary<int, double> angulosEsperados, Dictionary<int, List<int>> inflexoesAjustadas,
+            Action conferirReducaoFinal, List<string> problemas)
+        {
+            // Um encaixe posterior pode reajustar um tubo que já havia sido conferido no nó anterior.
+            for (int i=0;i<tubos.Length;i++)
+            {
+                if (tubos[i]==null) continue;
+                try { ConferirDeclividade(tubos[i],topologia.Segmentos[i]); }
+                catch (InvalidOperationException e)
+                {
+                    string problema = "Declividade após a montagem completa. "+e.Message;
+                    if (!problemas.Contains(problema)) problemas.Add(problema);
+                }
+            }
+            int emendasConferidas = 0;
+            foreach (var emenda in topologia.EmendasRetas)
+            {
+                try
+                {
+                    EmendasRetasDaPrevia.Ensaiar(doc,topologia,tubos,emenda.Montante,emenda.Jusante,false);
+                    emendasConferidas++;
+                }
+                catch (Exception e) when (e is InvalidOperationException || e is Autodesk.Revit.Exceptions.ApplicationException)
+                { problemas.Add("Emenda após a montagem completa. "+e.Message); }
+            }
+            foreach (var joelho in angulosEsperados)
+            {
+                var familia = (FamilyInstance)doc.GetElement(new ElementId(joelho.Key));
+                try { ConferirAnguloDoJoelho(familia,joelho.Value); }
+                catch (InvalidOperationException e) { problemas.Add("Ângulo após a montagem completa. "+e.Message); }
+            }
+            foreach (var par in inflexoesAjustadas)
+            {
+                try { InflexaoDaVentilacao.ConferirCorpos(doc,tubos[par.Key],topologia.Segmentos[par.Key],par.Value); }
+                catch(Exception e) when(e is InvalidOperationException || e is Autodesk.Revit.Exceptions.ApplicationException)
+                { problemas.Add("Inflexão de ventilação após a montagem completa. "+e.Message); }
+            }
+            if (conferirReducaoFinal != null)
+            {
+                try { conferirReducaoFinal(); }
+                catch (Exception e) when (e is InvalidOperationException || e is Autodesk.Revit.Exceptions.ApplicationException)
+                { problemas.Add("Sólidos após a montagem completa. "+e.Message); }
+            }
+            return emendasConferidas;
+        }
+
+        private static void CapturarFamilias(Document doc, View vista, TiposDeTuboDaPrevia catalogo,
+            Dictionary<int, (TipoTrechoSanitario Rede, int? Origem)> familias,
+            List<ConexaoVisualDaPrevia> visuais, List<string> notas, List<string> problemas)
+        {
+            var copia = CopiaFechada(doc,vista);
+            if (copia == null) notas.Add("Conexões desenhadas pelo corpo físico: o Revit não duplicou a vista para a captura.");
+            IReadOnlyDictionary<int,GeometriaVisualFamilia> geometrias = copia == null
+                ? new Dictionary<int,GeometriaVisualFamilia>() : GeometriaVisualFamilia.Capturar(doc,copia,familias.Keys);
+            foreach (var item in familias)
+            {
+                var f = (FamilyInstance)doc.GetElement(new ElementId(item.Key));
+                if (!geometrias.TryGetValue(item.Key,out var g)) g = GeometriaVisualFamilia.CorpoFisicoDaConexao(f);
+                if (g != null) visuais.Add(new ConexaoVisualDaPrevia(f,item.Value.Rede,item.Value.Origem,g,catalogo.Nivel.Id));
+                else problemas.Add($"{f.Symbol.FamilyName} · {f.Symbol.Name} sem representação disponível nesta vista ou no corpo físico.");
             }
         }
 
