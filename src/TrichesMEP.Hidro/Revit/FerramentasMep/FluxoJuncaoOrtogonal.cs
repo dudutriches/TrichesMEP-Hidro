@@ -21,15 +21,8 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
         internal static void AplicarComElevacao(Pipe principal, XYZ cliquePrincipal, Pipe ramal, XYZ cliqueRamal,
             Func<double, string, bool> confirmarElevacao)
         {
+            ValidarTubos(principal, ramal);
             var doc = principal.Document;
-            if (!doc.Equals(ramal.Document) || principal.Id == ramal.Id)
-                throw new InvalidOperationException("Selecione dois tubos diferentes do mesmo modelo.");
-            if (new[] { principal, ramal }.Any(p => p.IsPlaceholder || p.Pinned || p.GroupId != ElementId.InvalidElementId ||
-                p.ReferenceLevel == null || MontadorRamal.Sistema(p) == null))
-                throw new InvalidOperationException("Selecione tubos físicos editáveis, com nível e sistema de tubulação.");
-            if (ramal.Diameter > principal.Diameter + 0.5 / Mm)
-                throw new InvalidOperationException("O DN do coletor deve comportar o DN do ramal.");
-
             Line eixoP = Eixo(principal), eixoR = Eixo(ramal);
             XYZ direcaoOriginalP = eixoP.Direction, direcaoOriginalR = eixoR.Direction;
             var p0 = eixoP.GetEndPoint(0).EmMm();
@@ -89,27 +82,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                 foreach (var candidato in candidatos.OrderBy(c => c.Plano.ElevacaoRamalMm))
                 {
                     var plano = candidato.Plano;
-                    bool pedirSubida = plano.ElevacaoRamalMm > 0;
-                    string alcance;
-                    using (var ensaio = new TransactionGroup(doc, Titulo))
-                    {
-                        if (ensaio.Start() != TransactionStatus.Started) throw new InvalidOperationException("O Revit não iniciou o ensaio de encaixe.");
-                        try { alcance = Montar(plano, candidato.Elevada); }
-                        catch (Exception ex) when (FalhaDeEncaixe(ex))
-                        {
-                            Reverter(ensaio);
-                            erros.Add(ex.Message);
-                            continue;
-                        }
-                        if (pedirSubida) Reverter(ensaio);
-                        else if (ensaio.Assimilate() != TransactionStatus.Committed)
-                            throw new InvalidOperationException("O Revit não confirmou o encaixe.");
-                    }
-                    if (pedirSubida)
-                    {
-                        if (!confirmarElevacao(plano.ElevacaoRamalMm, alcance)) throw new OperationCanceledException();
-                        Montar(plano, candidato.Elevada);
-                    }
+                    if (!TentarEncaixe(doc, plano, candidato.Elevada, Montar, confirmarElevacao, erros)) continue;
                     if (grupo.Assimilate() != TransactionStatus.Committed)
                         throw new InvalidOperationException("O Revit não confirmou a junção ortogonal.");
                     string montagem = !candidato.Elevada ? "em planta" : plano.ComprimentoDiagonalMm == 0 ? "elevada direta" : "elevada com trecho inclinado";
@@ -192,6 +165,48 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                     }
                 }
             }
+        }
+
+        private static void ValidarTubos(Pipe principal, Pipe ramal)
+        {
+            if (!principal.Document.Equals(ramal.Document) || principal.Id == ramal.Id)
+                throw new InvalidOperationException("Selecione dois tubos diferentes do mesmo modelo.");
+            if (new[] { principal, ramal }.Any(p => p.IsPlaceholder || p.Pinned || p.GroupId != ElementId.InvalidElementId ||
+                p.ReferenceLevel == null || MontadorRamal.Sistema(p) == null))
+                throw new InvalidOperationException("Selecione tubos físicos editáveis, com nível e sistema de tubulação.");
+            if (ramal.Diameter > principal.Diameter + 0.5 / Mm)
+                throw new InvalidOperationException("O DN do coletor deve comportar o DN do ramal.");
+        }
+
+        private static bool TentarEncaixe(Document doc, PlanoJuncaoOrtogonal plano, bool elevada,
+            Func<PlanoJuncaoOrtogonal, bool, string> montar, Func<double, string, bool> confirmarElevacao,
+            ICollection<string> erros)
+        {
+            bool pedirSubida = plano.ElevacaoRamalMm > 0;
+            string alcance;
+            using (var ensaio = new TransactionGroup(doc, Titulo))
+            {
+                if (ensaio.Start() != TransactionStatus.Started)
+                    throw new InvalidOperationException("O Revit não iniciou o ensaio de encaixe.");
+                try { alcance = montar(plano, elevada); }
+                catch (Exception ex) when (FalhaDeEncaixe(ex))
+                {
+                    Reverter(ensaio);
+                    erros.Add(ex.Message);
+                    return false;
+                }
+                if (pedirSubida) Reverter(ensaio);
+                else if (ensaio.Assimilate() != TransactionStatus.Committed)
+                    throw new InvalidOperationException("O Revit não confirmou o encaixe.");
+            }
+
+            // A confirmação ocorre com o ensaio desfeito. Cancelar encerra a operação inteira.
+            if (pedirSubida)
+            {
+                if (!confirmarElevacao(plano.ElevacaoRamalMm, alcance)) throw new OperationCanceledException();
+                montar(plano, elevada);
+            }
+            return true;
         }
 
         private static string FormatarClique(Ponto? clique) => clique is Ponto p
