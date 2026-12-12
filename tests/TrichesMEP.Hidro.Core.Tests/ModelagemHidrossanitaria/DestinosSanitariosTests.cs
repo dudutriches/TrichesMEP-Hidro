@@ -179,6 +179,23 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
 
         [Theory]
         [InlineData(-3914.635)]
+        [InlineData(-4500)]
+        public void InverterBaciaECaixaMantemAOrdemDasAlternativasEDosTrechos(double cota)
+        {
+            var pecas = Banheiro();
+            var destinos = new[] { Coletor(cota) };
+            var diretas = PlanejadorSanitario.Gerar(pecas, destinos);
+            var inversas = PlanejadorSanitario.Gerar(pecas.Reverse().ToArray(), destinos);
+
+            Assert.NotEmpty(diretas);
+            Assert.Equal(diretas.Select(a => a.Nome), inversas.Select(a => a.Nome));
+            for (int i = 0; i < diretas.Count; i++)
+                Assert.Equal(diretas[i].Trechos.Select(t => (t.Tipo, t.PecaId, t.DnMm, t.InicioMm, t.FimMm)),
+                    inversas[i].Trechos.Select(t => (t.Tipo, t.PecaId, t.DnMm, t.InicioMm, t.FimMm)));
+        }
+
+        [Theory]
+        [InlineData(-3914.635)]
         [InlineData(-3955.384)]
         [InlineData(-4100)]
         [InlineData(-4500)]
