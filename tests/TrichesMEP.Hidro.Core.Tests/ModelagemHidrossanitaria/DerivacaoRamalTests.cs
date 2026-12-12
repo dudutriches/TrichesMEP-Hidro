@@ -85,7 +85,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             var saida = new SaidaRamal(new Ponto(-800 * ox - 600 * cx, -800 * oy - 600 * cy, 1000 + 1400 * s),
                 ox, oy, 7, 50, 2, 100);
             var c = CapturaPrincipalRamal.Avaliar(saida, d);
-            var a = Assert.Single(c.Alternativas.Where(r => r.Rota.PontosMm.Count == 3 && c.AnguloNominal(r) == 45));
+            var a = Assert.Single(c.Alternativas, r => r.Rota.PontosMm.Count == 3 && c.AnguloNominal(r) == 45);
             var p = a.Rota.PontosMm;
             Assert.Equal(45, ApoioRamal.AnguloGraus(p[0], p[1], p[2]), 7);
             Assert.Equal(45, ApoioRamal.AnguloGraus(p[1], p[2], new Ponto(100, 0, p[2].Z - 1)), 7);

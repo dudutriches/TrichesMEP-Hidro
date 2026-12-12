@@ -29,7 +29,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             var corpo = Apontar(true);
             Assert.Null(corpo.Captura);
             Assert.Equal(15, corpo.Principal.Derivacao.TuboId);
-            var reta = Assert.Single(corpo.Alternativas.Where(a => a.EhReta));
+            var reta = Assert.Single(corpo.Alternativas, a => a.EhReta);
             Assert.Contains("90°", corpo.AvisoPara(reta, null));
             var livre = Apontar(false, ponta);
             Assert.Null(livre.Principal);

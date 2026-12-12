@@ -26,7 +26,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         {
             var tubo = Tubo(0, falta);
             var plano = ReaproveitamentoRamal.Avaliar(tubo, _principal, 2);
-            var reta = Assert.Single(plano.Alternativas.Where(a => a.EhReta));
+            var reta = Assert.Single(plano.Alternativas, a => a.EhReta);
             Assert.Null(plano.Recusa);
             Assert.Equal(tubo.FixaMm.X, reta.Rota.PontosMm[0].X);
             Assert.Equal(tubo.FixaMm.Z, reta.Rota.PontosMm[0].Z);
@@ -64,7 +64,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             var desviado = new UltimoTrechoRamal(50, 1, fixa, new Ponto(fixa.X + 900, fixa.Y, fixa.Z - 18),
                 new Ponto(1, 0, -.02), 50, 7, 100);
             var plano = ReaproveitamentoRamal.Avaliar(desviado, _principal, 2);
-            var reta = Assert.Single(plano.Alternativas.Where(a => a.EhReta));
+            var reta = Assert.Single(plano.Alternativas, a => a.EhReta);
             Assert.Equal(4, reta.Rota.DeclividadePercentual, 6);
             Assert.Equal(fixa.X, reta.Rota.PontosMm[0].X);
             Assert.Equal(fixa.Z, reta.Rota.PontosMm[0].Z);
