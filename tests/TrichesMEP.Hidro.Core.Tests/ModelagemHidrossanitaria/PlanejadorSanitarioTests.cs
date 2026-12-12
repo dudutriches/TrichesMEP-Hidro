@@ -70,7 +70,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             caixa.DirecaoSaida = new Ponto(0, -1, 0);
             var pecas = new[] { bacia, caixa };
             var rotas = PlanejadorSanitario.Gerar(pecas);
-            Assert.Equal(2, rotas.Count);
+            Assert.Equal(new[] { "Ramal comum pelo lado A", "Ramal comum pelo lado B" }, rotas.Select(r => r.Nome));
             Assert.NotEqual(rotas[0].Trechos.Last().FimMm, rotas[1].Trechos.Last().FimMm);
             foreach (var a in rotas)
             {
@@ -101,6 +101,24 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
                 Assert.Equal(8, comuns.Last().Uhc);
                 Assert.Equal(100, comuns.Last().DnMm);
             }
+        }
+
+        [Fact]
+        public void ValidaACaixaAntesDeInformarODeficitMinimoAteODestino()
+        {
+            var bacia = Peca(1, TipoPecaSanitaria.Bacia, 100, 200, 500, 100);
+            var caixa = Peca(2, TipoPecaSanitaria.CaixaSifonada, 0, 0, 0, 50);
+            var destino = new DestinoSanitario(3, 1, TipoTrechoSanitario.Esgoto,
+                new Ponto(1000, 0, -7), new Ponto(-1, 0, 0), 100);
+            string Recusa() => Assert.Throws<ArgumentException>(() =>
+                PlanejadorSanitario.Gerar(new[] { bacia, caixa }, new[] { destino })).Message;
+
+            caixa.DiametroCorpoMm = 0;
+            Assert.Equal("Caixa 2: diâmetro de corpo inválido.", Recusa());
+            caixa.DiametroCorpoMm = 150;
+            var aviso = Recusa();
+            Assert.Contains("Destino 3, boca 1 (Esgoto)", aviso);
+            Assert.Contains("Déficit mínimo aproximado de 3 mm.", aviso);
         }
 
         [Fact]

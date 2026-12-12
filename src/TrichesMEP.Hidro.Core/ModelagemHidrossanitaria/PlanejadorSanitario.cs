@@ -25,89 +25,9 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         internal static IReadOnlyList<AlternativaSanitaria> GerarComRumoResolvido(IReadOnlyList<PecaSanitaria> pecas,
             IReadOnlyList<DestinoSanitario> destinos,Ponto? rumo)
         {
-            if (pecas == null || pecas.Count < 2) throw new ArgumentException("Selecione ao menos duas peças sanitárias.");
-            if (pecas.Any(p => p == null) || pecas.Select(p => p.Id).Distinct().Count() != pecas.Count)
-                throw new ArgumentException("A seleção contém peças ausentes ou repetidas.");
-            foreach (var p in pecas)
-            {
-                if (!Medida.Finito(p.SaidaMm) || !Medida.Positivo(p.DnMm) ||
-                    (p.UhcInformada.HasValue && !Medida.Positivo(p.UhcInformada.Value)))
-                    throw new ArgumentException($"Peça {p.Id}: confira coordenadas, diâmetro e contribuição.");
-                if (p.Tipo == TipoPecaSanitaria.Desconhecido || !Enum.IsDefined(typeof(TipoPecaSanitaria), p.Tipo))
-                    throw new ArgumentException($"Peça {p.Id}: classifique o aparelho e o tipo de efluente.");
-                if (p.DirecaoSaida.HasValue && (!EixoUnitario(p.DirecaoSaida.Value) || p.DirecaoSaida.Value.Z > 0.015))
-                    throw new ArgumentException($"Peça {p.Id}: a direção informada não permite iniciar o ramal por gravidade.");
-                if (p.Tipo == TipoPecaSanitaria.CaixaSifonada && (p.Entradas == null ||
-                    p.Entradas.Any(e => e == null || !Medida.Finito(e.PontoMm) || !Medida.Positivo(e.DnMm) ||
-                        (e.Direcao.HasValue && !EixoUnitario(e.Direcao.Value))) ||
-                    p.Entradas.GroupBy(e => e.PontoMm).Any(g => g.Count() > 1)))
-                    throw new ArgumentException($"Caixa {p.Id}: confira os conectores de entrada disponíveis.");
-                if (p.Tipo == TipoPecaSanitaria.CaixaSifonada)
-                {
-                    if (p.DiametroCorpoMm.HasValue && !Medida.Positivo(p.DiametroCorpoMm.Value))
-                        throw new ArgumentException($"Caixa {p.Id}: diâmetro de corpo inválido.");
-                    if (p.FechoHidricoMm.HasValue && (!Medida.Finito(p.FechoHidricoMm.Value) || p.FechoHidricoMm.Value + 1e-7 < 50))
-                        throw new ArgumentException($"Caixa {p.Id}: o fecho hídrico informado deve ter pelo menos 50 mm.");
-                }
-            }
-            var pendencias = new List<string>
-            {
-                "Definir no modelo as cotas e os pontos reais de ligação a jusante. As extremidades desenhadas são propostas.",
-                "Ligar as esperas de ventilação a uma rede ventilada dimensionada. Conferir altura de transbordamento, inspeção, interferências, espaço e famílias de conexões."
-            };
-            if (pecas.Any(p => !p.UhcInformada.HasValue && (p.Tipo == TipoPecaSanitaria.Lavatorio || p.Tipo == TipoPecaSanitaria.Chuveiro)))
-                pendencias.Add("Sem carga informada, o estudo considera lavatório de uso geral (2 UHC) e chuveiro coletivo (4 UHC). Confirmar o uso.");
-            if (pecas.Any(p => !p.UhcInformada.HasValue && (p.Tipo == TipoPecaSanitaria.RaloSeco ||
-                p.Tipo == TipoPecaSanitaria.RaloSifonado || p.Tipo == TipoPecaSanitaria.CaixaSifonada)))
-                pendencias.Add("Contribuição própria estimada em 2 UHC por ralo ou caixa para lavagem de piso. Confirmar o uso e as contribuições existentes.");
-            if (pecas.Any(p => Rede(p) == TipoTrechoSanitario.Gordura))
-                pendencias.Add("Encaminhar o ramal de cozinha à caixa de gordura apropriada. Confirmar capacidade e ventilação do destino.");
-            if (pecas.Any(p => Rede(p) == TipoTrechoSanitario.Servico))
-                pendencias.Add("O ramal de serviço segue independente. Conferir prumada, desconector e proteção contra retorno de espuma.");
-            if (pecas.Any(p => p.Tipo == TipoPecaSanitaria.MaquinaLavarLouca || p.Tipo == TipoPecaSanitaria.MaquinaLavarRoupa))
-                pendencias.Add("Conferir com o fabricante a descarga e o dimensionamento da ligação de cada máquina.");
-            if (pecas.Count(p => p.Tipo == TipoPecaSanitaria.Bacia) > 1)
-                pendencias.Add("Bacias em bateria: confirmar a posição do tubo de queda, a conexão das esperas de circuito e suplementares à coluna e o DN do circuito pelo comprimento total (tabela 2).");
-
-            var ligacoes = LigarEntradas(pecas);
-            var baseTrechos = new List<TrechoSanitario>();
-            var cargas = pecas.ToDictionary(p => p, Carga);
-            foreach (var ligacao in ligacoes)
-            {
-                var fonte = ligacao.Fonte;
-                cargas[ligacao.Caixa] += cargas[fonte];
-                baseTrechos.AddRange(ligacao.Trechos);
-            }
-            if (ligacoes.Count > 0)
-                pendencias.Add("Ligações às caixas usam as cotas das entradas identificadas no modelo. Conferir alinhamento das bocas e espaço para curvas nas famílias.");
-            if (ligacoes.Any(l => string.IsNullOrWhiteSpace(l.Caixa.UnidadeAutonoma) || string.IsNullOrWhiteSpace(l.Fonte.UnidadeAutonoma)))
-                pendencias.Add("Confirmar que as peças encaminhadas às caixas pertencem à mesma unidade autônoma. Falta identificação na seleção.");
-            foreach (var caixa in pecas.Where(p => p.Tipo == TipoPecaSanitaria.CaixaSifonada))
-            {
-                double carga = cargas[caixa];
-                if (carga > 15 || DnRamal(carga, 40) > caixa.DnMm + TracadoRamal.ToleranciaDeDnMm)
-                    throw new ArgumentException($"Caixa {caixa.Id}: a contribuição de {carga:0.##} UHC excede a capacidade prevista da caixa ou da sua saída.");
-                int corpo = CorpoMinimo(carga);
-                if (caixa.DiametroCorpoMm.HasValue && caixa.DiametroCorpoMm.Value + 1e-7 < corpo)
-                    throw new ArgumentException($"Caixa {caixa.Id}: o corpo informado tem {caixa.DiametroCorpoMm:0.##} mm e a contribuição de {carga:0.##} UHC exige DN {corpo}.");
-                if (!caixa.DiametroCorpoMm.HasValue)
-                    pendencias.Add($"Caixa {caixa.Id}: verificar corpo mínimo DN {corpo} para {carga:0.##} UHC. A família não informou o diâmetro do corpo.");
-                if (!caixa.FechoHidricoMm.HasValue)
-                    pendencias.Add($"Caixa {caixa.Id}: verificar fecho hídrico de pelo menos 50 mm. A família não informou sua altura.");
-            }
-            var encaminhadas = new HashSet<PecaSanitaria>(ligacoes.Select(l => l.Fonte));
-            // O ID identifica a peça no modelo. A referência geométrica da bateria vem das bocas.
-            var saidas = pecas.Where(p => !encaminhadas.Contains(p))
-                .OrderBy(p => p.Tipo).ThenByDescending(p => DnRamal(cargas[p], Diametro(p)))
-                .ThenBy(p => p.SaidaMm.Z).ThenBy(p => p.SaidaMm.X).ThenBy(p => p.SaidaMm.Y).ToArray();
-            if (saidas.Any(p => p.Tipo == TipoPecaSanitaria.Lavatorio || p.Tipo == TipoPecaSanitaria.PiaCozinha))
-                pendencias.Add("Conferir sifão próprio nos lavatórios e pias encaminhados diretamente ao ramal.");
-            if (saidas.Any(p => p.Tipo == TipoPecaSanitaria.MictorioValvula || p.Tipo == TipoPecaSanitaria.MictorioCaixa || p.Tipo == TipoPecaSanitaria.MictorioAutomatico))
-                pendencias.Add("Conferir o desconector do mictório e o tipo de descarga indicado. O ramal individual segue ao esgoto primário.");
-            if (pecas.Any(p => Diametro(p) > p.DnMm + TracadoRamal.ToleranciaDeDnMm))
-                pendencias.Add("Há ramais com DN maior que a boca do aparelho. Conferir adaptadores na família e no catálogo.");
-            if (saidas.Any(p => !p.DirecaoSaida.HasValue))
-                pendencias.Add("Há saídas sem direção informada. Conferir a orientação das primeiras conexões.");
+            ValidarPecas(pecas);
+            var pendencias = PendenciasIniciais(pecas);
+            var (saidas, cargas, baseTrechos) = PrepararSaidas(pecas, pendencias);
 
             var alternativas = new List<AlternativaSanitaria>();
             var recusas = new List<string>();
@@ -123,35 +43,15 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             var sanitarios = grupos.FirstOrDefault(g => g.Key == TipoTrechoSanitario.Esgoto);
             var caixaNoPar=saidas.Length==2 && saidas.Any(p=>p.Tipo==TipoPecaSanitaria.Bacia) ?
                 saidas.FirstOrDefault(p=>p.Tipo==TipoPecaSanitaria.CaixaSifonada) : null;
-            if(caixaNoPar!=null && alvos.Count==1 && alvos[0].DnMm>=100)
-            {
-                var d=alvos[0];
-                // O coletor DN 100 tem o menor declive desta rede. A reta em planta fornece um
-                // limite inferior mesmo que toda a rota, incluindo o ramal da caixa, fosse DN 100.
-                double falta=RotaRamal.Horizontal(caixaNoPar.SaidaMm,d.PontoMm)*DeclividadeRamal.MinimoUsual(100)/100
-                    -(caixaNoPar.SaidaMm.Z-d.PontoMm.Z);
-                if(falta>0.01)
-                    throw new ArgumentException($"Nenhuma das rotas avaliadas chegou a todos os destinos selecionados. "+
-                        $"Destino {d.ElementoId}, boca {d.ConectorId} ({d.Rede}): falta queda mesmo em linha reta a 1%. "+
-                        $"Déficit mínimo aproximado de {falta:0.##} mm.");
-            }
+            bool parComDestino = caixaNoPar != null && alvos.Count == 1;
+            if (parComDestino && alvos[0].DnMm >= 100)
+                ConferirQuedaMinimaDaCaixa(caixaNoPar, alvos[0]);
+
             var referencias = sanitarios == null ? new[] { 0d } : EixosDaBateria(sanitarios.ToArray());
             bool orientar=rumo.HasValue && grupos.Any(g=>alvos.All(d=>d.Rede!=g.Key));
-            IEnumerable<(int Lado,bool Antecipar,bool Compactar,bool TeAposJoelho)> Lados()
-            {
-                yield return (1,false,false,false); yield return (-1,false,false,false);
-                // O tê da caixa só vai para depois do joelho quando nenhuma rota com ele no 1º trecho passou.
-                foreach(bool joelho in new[]{false,true})
-                if(alternativas.Count==0 && caixaNoPar!=null && alvos.Count==1)
-                {
-                    yield return (1,true,false,joelho); yield return (-1,true,false,joelho);
-                    if(alternativas.Count==0)
-                    { yield return (1,true,true,joelho); yield return (-1,true,true,joelho); }
-                }
-            }
             // Fora das tentativas: a junção antecipada não lança e o motivo do destino tem precedência no lançamento.
             string recusaDaTomada=null;
-            foreach (var tentativa in Lados())
+            foreach (var tentativa in LadosDeTentativa(alternativas, parComDestino))
             {
                 int lado=tentativa.Lado;
                 string nome = "Ramal comum pelo lado " + (lado == 1 ? "A" : "B");
@@ -217,7 +117,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                         if(orientar && !TentarOrientarSaida(candidata,grupos[0].Key,rumo.Value)) return;
                         if (alvos.Count == 0 ? InterferenciaSanitaria.TemChoque(candidata) :
                             !LigarDestino(candidata, alvos[0], recusasDestino)) return;
-                        var custo=CustoParaEscolha(candidata,saidas,orientar || caixaNoPar!=null && alvos.Count==1,orientar ? alvos : null);
+                        var custo=CustoParaEscolha(candidata,saidas,orientar || parComDestino,orientar ? alvos : null);
                         if (melhor==null || custo.CompareTo(custoMelhor)<0) { melhor=candidata; custoMelhor=custo; }
                     }
                     if(orientar)
@@ -279,11 +179,140 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             if (alternativas.Count == 0) throw new ArgumentException(ComRecusaDaTomada(
                 (alvos.Count>0 ? "Nenhuma das rotas avaliadas chegou a todos os destinos selecionados. " : "")+
                 string.Join(" ",recusas.OrderBy(r=>deficits[r]))+
-                (caixaNoPar!=null && alvos.Count==1 ? MargemDaCaixa(caixaNoPar,alvos[0]) : ""),recusaDaTomada));
-            if (caixaNoPar != null && alvos.Count == 1 && alternativas.Count == 2)
+                (parComDestino ? MargemDaCaixa(caixaNoPar,alvos[0]) : ""),recusaDaTomada));
+            if (parComDestino && alternativas.Count == 2)
                 TestarAproximacaoMaisLonga(alternativas, saidas, alvos[0], pendencias);
             pendencias.AddRange(recusas);
             return alternativas.AsReadOnly();
+        }
+
+        private static void ValidarPecas(IReadOnlyList<PecaSanitaria> pecas)
+        {
+            if (pecas == null || pecas.Count < 2) throw new ArgumentException("Selecione ao menos duas peças sanitárias.");
+            if (pecas.Any(p => p == null) || pecas.Select(p => p.Id).Distinct().Count() != pecas.Count)
+                throw new ArgumentException("A seleção contém peças ausentes ou repetidas.");
+            foreach (var p in pecas)
+            {
+                if (!Medida.Finito(p.SaidaMm) || !Medida.Positivo(p.DnMm) ||
+                    (p.UhcInformada.HasValue && !Medida.Positivo(p.UhcInformada.Value)))
+                    throw new ArgumentException($"Peça {p.Id}: confira coordenadas, diâmetro e contribuição.");
+                if (p.Tipo == TipoPecaSanitaria.Desconhecido || !Enum.IsDefined(typeof(TipoPecaSanitaria), p.Tipo))
+                    throw new ArgumentException($"Peça {p.Id}: classifique o aparelho e o tipo de efluente.");
+                if (p.DirecaoSaida.HasValue && (!EixoUnitario(p.DirecaoSaida.Value) || p.DirecaoSaida.Value.Z > 0.015))
+                    throw new ArgumentException($"Peça {p.Id}: a direção informada não permite iniciar o ramal por gravidade.");
+                if (p.Tipo == TipoPecaSanitaria.CaixaSifonada && (p.Entradas == null ||
+                    p.Entradas.Any(e => e == null || !Medida.Finito(e.PontoMm) || !Medida.Positivo(e.DnMm) ||
+                        (e.Direcao.HasValue && !EixoUnitario(e.Direcao.Value))) ||
+                    p.Entradas.GroupBy(e => e.PontoMm).Any(g => g.Count() > 1)))
+                    throw new ArgumentException($"Caixa {p.Id}: confira os conectores de entrada disponíveis.");
+                if (p.Tipo == TipoPecaSanitaria.CaixaSifonada)
+                {
+                    if (p.DiametroCorpoMm.HasValue && !Medida.Positivo(p.DiametroCorpoMm.Value))
+                        throw new ArgumentException($"Caixa {p.Id}: diâmetro de corpo inválido.");
+                    if (p.FechoHidricoMm.HasValue && (!Medida.Finito(p.FechoHidricoMm.Value) || p.FechoHidricoMm.Value + 1e-7 < 50))
+                        throw new ArgumentException($"Caixa {p.Id}: o fecho hídrico informado deve ter pelo menos 50 mm.");
+                }
+            }
+        }
+
+        private static List<string> PendenciasIniciais(IReadOnlyList<PecaSanitaria> pecas)
+        {
+            var pendencias = new List<string>
+            {
+                "Definir no modelo as cotas e os pontos reais de ligação a jusante. As extremidades desenhadas são propostas.",
+                "Ligar as esperas de ventilação a uma rede ventilada dimensionada. Conferir altura de transbordamento, inspeção, interferências, espaço e famílias de conexões."
+            };
+            if (pecas.Any(p => !p.UhcInformada.HasValue && (p.Tipo == TipoPecaSanitaria.Lavatorio || p.Tipo == TipoPecaSanitaria.Chuveiro)))
+                pendencias.Add("Sem carga informada, o estudo considera lavatório de uso geral (2 UHC) e chuveiro coletivo (4 UHC). Confirmar o uso.");
+            if (pecas.Any(p => !p.UhcInformada.HasValue && (p.Tipo == TipoPecaSanitaria.RaloSeco ||
+                p.Tipo == TipoPecaSanitaria.RaloSifonado || p.Tipo == TipoPecaSanitaria.CaixaSifonada)))
+                pendencias.Add("Contribuição própria estimada em 2 UHC por ralo ou caixa para lavagem de piso. Confirmar o uso e as contribuições existentes.");
+            if (pecas.Any(p => Rede(p) == TipoTrechoSanitario.Gordura))
+                pendencias.Add("Encaminhar o ramal de cozinha à caixa de gordura apropriada. Confirmar capacidade e ventilação do destino.");
+            if (pecas.Any(p => Rede(p) == TipoTrechoSanitario.Servico))
+                pendencias.Add("O ramal de serviço segue independente. Conferir prumada, desconector e proteção contra retorno de espuma.");
+            if (pecas.Any(p => p.Tipo == TipoPecaSanitaria.MaquinaLavarLouca || p.Tipo == TipoPecaSanitaria.MaquinaLavarRoupa))
+                pendencias.Add("Conferir com o fabricante a descarga e o dimensionamento da ligação de cada máquina.");
+            if (pecas.Count(p => p.Tipo == TipoPecaSanitaria.Bacia) > 1)
+                pendencias.Add("Bacias em bateria: confirmar a posição do tubo de queda, a conexão das esperas de circuito e suplementares à coluna e o DN do circuito pelo comprimento total (tabela 2).");
+            return pendencias;
+        }
+
+        private static (PecaSanitaria[] Saidas, Dictionary<PecaSanitaria, double> Cargas, List<TrechoSanitario> Trechos)
+            PrepararSaidas(IReadOnlyList<PecaSanitaria> pecas, List<string> pendencias)
+        {
+            var ligacoes = LigarEntradas(pecas);
+            var baseTrechos = new List<TrechoSanitario>();
+            var cargas = pecas.ToDictionary(p => p, Carga);
+            foreach (var ligacao in ligacoes)
+            {
+                var fonte = ligacao.Fonte;
+                cargas[ligacao.Caixa] += cargas[fonte];
+                baseTrechos.AddRange(ligacao.Trechos);
+            }
+            if (ligacoes.Count > 0)
+                pendencias.Add("Ligações às caixas usam as cotas das entradas identificadas no modelo. Conferir alinhamento das bocas e espaço para curvas nas famílias.");
+            if (ligacoes.Any(l => string.IsNullOrWhiteSpace(l.Caixa.UnidadeAutonoma) || string.IsNullOrWhiteSpace(l.Fonte.UnidadeAutonoma)))
+                pendencias.Add("Confirmar que as peças encaminhadas às caixas pertencem à mesma unidade autônoma. Falta identificação na seleção.");
+            foreach (var caixa in pecas.Where(p => p.Tipo == TipoPecaSanitaria.CaixaSifonada))
+            {
+                double carga = cargas[caixa];
+                if (carga > 15 || DnRamal(carga, 40) > caixa.DnMm + TracadoRamal.ToleranciaDeDnMm)
+                    throw new ArgumentException($"Caixa {caixa.Id}: a contribuição de {carga:0.##} UHC excede a capacidade prevista da caixa ou da sua saída.");
+                int corpo = CorpoMinimo(carga);
+                if (caixa.DiametroCorpoMm.HasValue && caixa.DiametroCorpoMm.Value + 1e-7 < corpo)
+                    throw new ArgumentException($"Caixa {caixa.Id}: o corpo informado tem {caixa.DiametroCorpoMm:0.##} mm e a contribuição de {carga:0.##} UHC exige DN {corpo}.");
+                if (!caixa.DiametroCorpoMm.HasValue)
+                    pendencias.Add($"Caixa {caixa.Id}: verificar corpo mínimo DN {corpo} para {carga:0.##} UHC. A família não informou o diâmetro do corpo.");
+                if (!caixa.FechoHidricoMm.HasValue)
+                    pendencias.Add($"Caixa {caixa.Id}: verificar fecho hídrico de pelo menos 50 mm. A família não informou sua altura.");
+            }
+            var encaminhadas = new HashSet<PecaSanitaria>(ligacoes.Select(l => l.Fonte));
+            // O ID identifica a peça no modelo. A referência geométrica da bateria vem das bocas.
+            var saidas = pecas.Where(p => !encaminhadas.Contains(p))
+                .OrderBy(p => p.Tipo).ThenByDescending(p => DnRamal(cargas[p], Diametro(p)))
+                .ThenBy(p => p.SaidaMm.Z).ThenBy(p => p.SaidaMm.X).ThenBy(p => p.SaidaMm.Y).ToArray();
+            if (saidas.Any(p => p.Tipo == TipoPecaSanitaria.Lavatorio || p.Tipo == TipoPecaSanitaria.PiaCozinha))
+                pendencias.Add("Conferir sifão próprio nos lavatórios e pias encaminhados diretamente ao ramal.");
+            if (saidas.Any(p => p.Tipo == TipoPecaSanitaria.MictorioValvula || p.Tipo == TipoPecaSanitaria.MictorioCaixa || p.Tipo == TipoPecaSanitaria.MictorioAutomatico))
+                pendencias.Add("Conferir o desconector do mictório e o tipo de descarga indicado. O ramal individual segue ao esgoto primário.");
+            if (pecas.Any(p => Diametro(p) > p.DnMm + TracadoRamal.ToleranciaDeDnMm))
+                pendencias.Add("Há ramais com DN maior que a boca do aparelho. Conferir adaptadores na família e no catálogo.");
+            if (saidas.Any(p => !p.DirecaoSaida.HasValue))
+                pendencias.Add("Há saídas sem direção informada. Conferir a orientação das primeiras conexões.");
+            return (saidas, cargas, baseTrechos);
+        }
+
+        private static void ConferirQuedaMinimaDaCaixa(PecaSanitaria caixa, DestinoSanitario destino)
+        {
+            // O coletor DN 100 tem o menor declive desta rede. A reta em planta fornece um
+            // limite inferior mesmo que toda a rota, incluindo o ramal da caixa, fosse DN 100.
+            double falta=RotaRamal.Horizontal(caixa.SaidaMm,destino.PontoMm)*DeclividadeRamal.MinimoUsual(100)/100
+                -(caixa.SaidaMm.Z-destino.PontoMm.Z);
+            if(falta>0.01)
+                throw new ArgumentException($"Nenhuma das rotas avaliadas chegou a todos os destinos selecionados. "+
+                    $"Destino {destino.ElementoId}, boca {destino.ConectorId} ({destino.Rede}): falta queda mesmo em linha reta a 1%. "+
+                    $"Déficit mínimo aproximado de {falta:0.##} mm.");
+        }
+
+        // A lista recebe as rotas aprovadas entre as tentativas. Consultar a contagem só ao retomar o iterador.
+        private static IEnumerable<(int Lado, bool Antecipar, bool Compactar, bool TeAposJoelho)> LadosDeTentativa(
+            IReadOnlyList<AlternativaSanitaria> alternativas, bool parComDestino)
+        {
+            yield return (1, false, false, false);
+            yield return (-1, false, false, false);
+            if (!parComDestino) yield break;
+
+            // O tê só passa para depois do joelho se nenhuma rota com ele no primeiro trecho passou.
+            foreach (bool joelho in new[] { false, true })
+            {
+                if (alternativas.Count != 0) yield break;
+                yield return (1, true, false, joelho);
+                yield return (-1, true, false, joelho);
+                if (alternativas.Count != 0) yield break;
+                yield return (1, true, true, joelho);
+                yield return (-1, true, true, joelho);
+            }
         }
 
         private static bool EixoUnitario(Ponto v) => Medida.Finito(v) && Math.Abs(v.X * v.X + v.Y * v.Y + v.Z * v.Z - 1) < 0.001;
