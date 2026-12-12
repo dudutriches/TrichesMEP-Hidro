@@ -1,3 +1,4 @@
+#nullable enable
 using System;
 using System.Globalization;
 using System.IO;
@@ -24,12 +25,14 @@ namespace TrichesMEP.Hidro.Core.Infra
         /// Sem pasta: "TrichesMEP Hidro (desenvolvimento)"; nome de pasta fora do padrão: o nome como está.
         /// O commit (7 primeiros caracteres depois do "+") entra só quando existe.
         /// </summary>
-        public static string Montar(string pastaVersao, string versaoInformativa)
+        public static string Montar(string? pastaVersao, string? versaoInformativa)
         {
-            string nome = string.IsNullOrWhiteSpace(pastaVersao) ? "" : Path.GetFileName(pastaVersao.TrimEnd('\\', '/'));
+            string nome = pastaVersao == null || string.IsNullOrWhiteSpace(pastaVersao)
+                ? "" : Path.GetFileName(pastaVersao.TrimEnd('\\', '/'));
             string texto = "TrichesMEP Hidro " + (nome.Length == 0 ? "(desenvolvimento)" : NumeroEData(nome));
 
-            int mais = versaoInformativa?.IndexOf('+') ?? -1;
+            if (versaoInformativa == null) return texto;
+            int mais = versaoInformativa.IndexOf('+');
             string commit = mais < 0 ? "" : versaoInformativa.Substring(mais + 1);
             if (commit.Length > 7) commit = commit.Substring(0, 7);
             return commit.Length == 0 ? texto : texto + " · " + commit;

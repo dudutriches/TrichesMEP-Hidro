@@ -1,3 +1,4 @@
+#nullable enable
 using System;
 using System.IO;
 
@@ -30,6 +31,6 @@ namespace TrichesMEP.Hidro.Core.Infra
         public string PastaWebView2 { get; }
 
         /// <summary>Pasta informada pelo loader antes de executar o comando.</summary>
-        public static string PastaVersao => AppDomain.CurrentDomain.GetData(ChavePastaVersao) as string;
+        public static string? PastaVersao => AppDomain.CurrentDomain.GetData(ChavePastaVersao) as string;
     }
 }

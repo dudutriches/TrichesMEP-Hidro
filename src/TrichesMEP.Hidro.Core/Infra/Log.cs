@@ -1,3 +1,4 @@
+#nullable enable
 using System;
 using System.Globalization;
 using System.IO;
@@ -13,18 +14,21 @@ namespace TrichesMEP.Hidro.Core.Infra
     {
         private static readonly object Trava = new object();
         private static readonly UTF8Encoding Utf8SemBom = new UTF8Encoding(false);
-        private static volatile string _pasta;
+        private static volatile string? _pasta;
 
-        public static void Configurar(string pastaLogs)
+        public static void Configurar(string? pastaLogs)
         {
             lock (Trava)
             {
-                _pasta = string.IsNullOrWhiteSpace(pastaLogs) ? null : pastaLogs;
-                if (_pasta == null)
+                if (pastaLogs == null || string.IsNullOrWhiteSpace(pastaLogs))
+                {
+                    _pasta = null;
                     return;
+                }
+                _pasta = pastaLogs;
                 try
                 {
-                    Directory.CreateDirectory(_pasta);
+                    Directory.CreateDirectory(pastaLogs);
                 }
                 catch (Exception)
                 {
@@ -34,13 +38,13 @@ namespace TrichesMEP.Hidro.Core.Infra
         }
 
         /// <summary>Arquivo do dia corrente; null quando o log não foi configurado ou a pasta configurada é inválida.</summary>
-        public static string ArquivoDeHoje => ArquivoDe(_pasta, DateTime.Now);
+        public static string? ArquivoDeHoje => ArquivoDe(_pasta, DateTime.Now);
 
         public static void Info(string mensagem) => Escrever("INFO", mensagem, null);
 
-        public static void Erro(string mensagem, Exception ex = null) => Escrever("ERRO", mensagem, ex);
+        public static void Erro(string mensagem, Exception? ex = null) => Escrever("ERRO", mensagem, ex);
 
-        private static string ArquivoDe(string pasta, DateTime momento)
+        private static string? ArquivoDe(string? pasta, DateTime momento)
         {
             if (pasta == null)
                 return null;
@@ -55,15 +59,16 @@ namespace TrichesMEP.Hidro.Core.Infra
             }
         }
 
-        private static void Escrever(string nivel, string mensagem, Exception ex)
+        private static void Escrever(string nivel, string mensagem, Exception? ex)
         {
             lock (Trava)
             {
                 try
                 {
                     DateTime agora = DateTime.Now;
-                    string pasta = _pasta;
-                    string arquivo = ArquivoDe(pasta, agora);
+                    string? pasta = _pasta;
+                    if (pasta == null) return;
+                    string? arquivo = ArquivoDe(pasta, agora);
                     if (arquivo == null)
                         return;
 
