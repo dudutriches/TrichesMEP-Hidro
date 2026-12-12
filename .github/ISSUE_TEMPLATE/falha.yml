@@ -1,0 +1,62 @@
+name: Relatar uma falha
+description: Descreva o que aconteceu no TrichesMEP Hidro e como reproduzir a falha.
+title: "[Falha] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use um exemplo sem dados de clientes. Remova nomes de pessoas e projetos, caminhos locais e identificadores do modelo. Não anexe arquivos RVT, logs ou journals completos.
+  - type: input
+    id: versao
+    attributes:
+      label: Versão do Hidro carregada na sessão
+      description: 'Veja a linha “Executando” no log da tentativa em `%APPDATA%\TrichesMEP.Hidro\logs`. Se o comando não abriu, informe a versão da linha “Aba TrichesMEP Hidro criada” ou escreva “não identificada”.'
+      placeholder: 0.2.1_20261212_r13
+    validations:
+      required: true
+  - type: input
+    id: revit
+    attributes:
+      label: Versão e build do Revit
+      description: Consulte Ajuda → Sobre o Autodesk Revit.
+      placeholder: Revit 2023.0.1, build 20220429_1500
+    validations:
+      required: true
+  - type: input
+    id: comando
+    attributes:
+      label: Nome exato do comando e caminho na faixa
+      placeholder: Modelagem → Criar Junções → Criar Inspeção Horizontal
+    validations:
+      required: true
+  - type: textarea
+    id: passos
+    attributes:
+      label: Como reproduzir
+      description: Informe o tipo de vista, a sequência de cliques e em que etapa ocorreu a falha.
+      placeholder: |
+        1. Abrir a vista…
+        2. Selecionar…
+        3. Confirmar…
+    validations:
+      required: true
+  - type: textarea
+    id: resultado
+    attributes:
+      label: Resultado esperado e resultado observado
+      description: Inclua o texto do aviso e diga se houve alguma alteração no modelo.
+    validations:
+      required: true
+  - type: textarea
+    id: inspecao
+    attributes:
+      label: Dados da inspeção, quando aplicável
+      description: Informe a ordem dos tubos, os diâmetros, as declividades, o desnível no cruzamento e a altura proposta. Indique se escolheu elevar o ramal, manter a cota ou cancelar, ou se a pergunta não apareceu.
+  - type: textarea
+    id: evidencia
+    attributes:
+      label: Horário da tentativa e trecho anonimizado do log ou journal
+      description: 'Cole apenas as linhas relevantes do log do Hidro ou do journal em `%LOCALAPPDATA%\Autodesk\Revit\Autodesk Revit 2023\Journals`. Se não houver registro, descreva o último passo visível.'
+      render: text
+    validations:
+      required: true

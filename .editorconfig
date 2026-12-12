@@ -1,0 +1,26 @@
+root = true
+
+[*]
+indent_style = space
+indent_size = 4
+end_of_line = crlf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{cs,csproj,props,targets,mjs,js,css,html,json,yml,yaml,md}]
+charset = utf-8
+
+[*.{csproj,props,targets,mjs,js,css,html,json,yml,yaml}]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+
+# O instalador e os recibos de regressão dependem dos bytes exatos desses arquivos.
+[{tools/TrichesMEP.Hidro.addin,tools/instalar.ps1,tests/regressao/casos/*}]
+charset = unset
+indent_style = unset
+indent_size = unset
+end_of_line = unset
+insert_final_newline = unset
+trim_trailing_whitespace = unset

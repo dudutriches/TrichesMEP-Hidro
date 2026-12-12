@@ -20,9 +20,9 @@ Plugin independente para projeto hidrossanitário no **Revit 2023**, extraído d
 | [`tools/`](tools/) | Verificação local, geração de ícones, empacotamento e instalação. |
 | [`docs/`](docs/) | Guias de uso, instalação e homologação, com evidências de validação. |
 | [`licencas/`](licencas/) | Licenças incluídas no pacote. |
-| [`.github/`](.github/) | Fluxo de verificação do GitHub Actions. |
+| [`.github/`](.github/) | Verificação no GitHub Actions, formulários de colaboração e configuração do Dependabot. |
 
-A `main` é a base estável. Abra branches `feat/*` para funcionalidades e `fix/*` para correções, com integração por pull request. A extração preservou as branches do TrichesMEP original. O Hidro funciona de forma independente de Furações e SPDA. [Origem e separação](docs/ORIGEM.md) · [Histórico de mudanças](CHANGELOG.md)
+A `main` é a base estável. Consulte o [guia de contribuição](CONTRIBUTING.md) para relatar falhas e preparar pull requests. O Hidro funciona de forma independente de Furações e SPDA. [Origem e separação](docs/ORIGEM.md) · [Histórico de mudanças](CHANGELOG.md)
 
 ## Desenvolvimento
 
@@ -46,7 +46,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\verificar.ps1
 
 Se o SDK 8 estiver fora do PATH, passe `-DotNet 'C:\caminho\dotnet.exe'`. Se as referências licenciadas estiverem fora da pasta padrão do Revit 2023, defina `$env:RevitDir = 'C:\caminho\do\Revit 2023'` antes de rodar a verificação completa.
 
-O CI compila e testa o Core, compila as redes de regressão, executa os testes da interface e verifica os scripts, a instalação e o empacotamento com arquivos simulados. [Fluxo de CI](.github/workflows/verificar.yml)
+O [fluxo de CI](.github/workflows/verificar.yml) compila e testa o Core, compila as redes de regressão e executa os testes da interface. Também verifica os scripts e a proteção dos arquivos de ensaio, além de simular o empacotamento e a instalação.
 
 O modo completo também compila e testa o Loader e o add-in. Os testes do add-in rodam fora do Revit e verificam os nomes usados pelo harness nativo, os comandos de `faixa.json` e os enums da API referenciados pelo Core. O `xunit.runner.json` mantém os testes no domínio padrão do processo, onde a API do Revit carrega. [Ensaios nativos](tests/nativo/LEIA-ME.md)
 

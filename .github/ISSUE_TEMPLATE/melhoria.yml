@@ -1,0 +1,22 @@
+name: Sugerir uma melhoria
+description: Descreva uma necessidade do projeto hidrossanitário e o resultado que espera.
+title: "[Melhoria] "
+body:
+  - type: textarea
+    id: necessidade
+    attributes:
+      label: Que problema você precisa resolver?
+      description: Descreva como trabalha hoje, sem incluir dados de clientes.
+    validations:
+      required: true
+  - type: input
+    id: comando
+    attributes:
+      label: Em que comando ou painel a melhoria seria útil?
+  - type: textarea
+    id: resultado
+    attributes:
+      label: Como podemos verificar se a melhoria funcionou?
+      description: Dê um exemplo com as entradas, o resultado esperado e as condições que devem ser preservadas.
+    validations:
+      required: true
