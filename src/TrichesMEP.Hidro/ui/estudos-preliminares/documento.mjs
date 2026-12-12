@@ -66,7 +66,9 @@ function valoresDaAusencia() {
   const padrao = novoEstudo();
   for (const chave of ['tipo', 'schema', 'referencia']) delete padrao[chave];
   delete padrao.populacao.modo;
-  padrao.residuos.unidades = {};
+  /** @type {{ unidades: Partial<ReturnType<typeof contagemZerada>> }} */
+  const residuos = padrao.residuos;
+  residuos.unidades = {};
   return padrao;
 }
 

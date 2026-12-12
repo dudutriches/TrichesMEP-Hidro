@@ -1,6 +1,20 @@
 // Tabelas e dimensões da referência congelada; não certificam vigência normativa.
 export const referencia = Object.freeze({ arquivo:'recalque-potavel_49.html', sha256:'FA254900C768E06D7499E555F09B2BAA9099F22BF726DF0206A97B0BA5297BA1', tabelasVersao:'recalque-49' });
 
+/**
+ * @typedef {object} CriterioDeConsumo
+ * @property {string} label
+ * @property {number | null} perCap
+ * @property {number | null} perBed
+ * @property {string} capUnit
+ * @property {string} popLabel
+ * @property {string} baseLabel
+ * @property {string} popTermo
+ * @property {string | null} fonte
+ * @property {boolean} [dorm]
+ * @property {string} [nota]
+ */
+/** @type {Record<string, CriterioDeConsumo>} */
 const TIPO_EDIF={
   multifam:   {label:'Residência multifamiliar', perCap:200, perBed:2, capUnit:'L/hab·dia', popLabel:'Pessoas / dormitório', baseLabel:'dormitórios', popTermo:'habitantes', fonte:'OT 04 · Vigilância Sanitária', dorm:true},
   unifam:     {label:'Residência unifamiliar', perCap:200, perBed:2, capUnit:'L/hab·dia', popLabel:'Pessoas / dormitório', baseLabel:'dormitórios', popTermo:'habitantes', fonte:'OT 04 · Vigilância Sanitária', dorm:true},

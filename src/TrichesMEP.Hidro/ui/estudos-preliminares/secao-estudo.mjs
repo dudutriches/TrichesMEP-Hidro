@@ -35,8 +35,9 @@ const podeDescartar = () => !estado.alterado || confirm(mensagemDescarte);
 export function iniciarEstudo() {
   // No X e no Alt+F4, o campo pode ainda aguardar o evento change que um clique no botão já dispararia.
   globalThis.mensagemAoFechar = () => {
-    const campo = document.activeElement;
-    if (campo?.matches('input, textarea')) {
+    const ativo = document.activeElement;
+    if (ativo?.matches('input, textarea')) {
+      const campo = /** @type {HTMLInputElement | HTMLTextAreaElement} */ (ativo);
       campo.blur();
       if (campo.isConnected) campo.focus({ preventScroll: true });
     }

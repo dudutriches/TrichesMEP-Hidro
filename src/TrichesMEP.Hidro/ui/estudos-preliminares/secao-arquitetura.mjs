@@ -27,7 +27,7 @@ function desenharSeletorDeOrigem(painel) {
 
 function desenharOpcoesDaOrigem(painel) {
   const grade = $('opcoes-origem'), fonte = loja.origemSelecionada(), selecao = loja.selecaoAtual();
-  $('btn-coletar').disabled = !selecao;
+  /** @type {HTMLButtonElement} */ ($('btn-coletar')).disabled = !selecao;
   $('ajuda-leitura').textContent = selecao ? 'A leitura gera uma prévia para conferência.'
     : estado.fontes.some(carregada) ? 'Escolha o modelo de arquitetura para iniciar a leitura.'
     : 'Nenhum modelo de arquitetura está disponível para leitura.';
@@ -60,7 +60,7 @@ function desenharOpcoesDaOrigem(painel) {
 function desenharPrevia() {
   const { previa } = estado;
   $('previa').hidden = !previa;
-  $('btn-aplicar-previa').disabled = !previa;
+  /** @type {HTMLButtonElement} */ ($('btn-aplicar-previa')).disabled = !previa;
   if (!previa) { $('previa').textContent = ''; return; }
   const { novos, alterados, retirados } = compararComPrevia(estado.estudo, previa);
   $('previa').textContent = `Prévia: ${previa.ambientes?.length ?? 0} ambientes, ${previa.fontes?.length ?? 0} origens. ${novos} novos, ${alterados} alterados, ${retirados} retirados. Aplicar pode substituir os dados destas origens; os demais permanecem. ${(previa.pendencias ?? []).map(mensagemDaPendencia).join(' · ')}`;
@@ -124,7 +124,7 @@ function lerModelo() {
   if (!selecao) return loja.avisar('Selecione uma origem carregada para ler os ambientes.');
   if (!selecao.faseId || !selecao.opcaoId) {
     loja.avisar(`Escolha a fase e a opção de projeto de ${fonte.nome} na revisão dos dados antes da leitura.`);
-    $('detalhes-leitura-modelo').open = true;
+    /** @type {HTMLDetailsElement} */ ($('detalhes-leitura-modelo')).open = true;
     return;
   }
   sessao.coletar(selecao);
@@ -138,6 +138,9 @@ export function iniciarArquitetura() {
   loja.observar([[...coleta, 'avisos'], [...coleta, 'fontesDesatualizadas'], [...coleta, 'fontes'], [...coleta, 'justificativaLeitura'], [...coleta, 'leituraParcialConfirmada']], desenharAvisosDaLeitura);
   loja.observar([['estudo', 'ambientes']], desenharAmbientes);
   $('btn-coletar').addEventListener('click', lerModelo);
-  $('btn-aplicar-previa').addEventListener('click', () => loja.aplicarPreviaAtual($('substituir-correcoes').checked));
+  $('btn-aplicar-previa').addEventListener('click', () => {
+    const substituir = /** @type {HTMLInputElement} */ ($('substituir-correcoes'));
+    return loja.aplicarPreviaAtual(substituir.checked);
+  });
   $('btn-consolidar').addEventListener('click', loja.consolidar);
 }

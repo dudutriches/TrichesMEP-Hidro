@@ -367,8 +367,12 @@ function residuosDe(entrada) {
     if (!tipo) erro(pendencias, 'residuos.comercial.tipo', 'Selecione um tipo comercial disponível.');
     else if (tipo.special) erro(pendencias, 'residuos.comercial.tipo', `${tipo.label}: dimensione por quartos/leitos pelo método residencial e adote explicitamente a população; não se aplica n×A×f×K.`);
     else {
-      const v = { vidro: numero(comercial.vidroL, 'residuos.comercial.vidroL', pendencias) }, memorias = {};
-      for (const [fracao, k] of [['seco', tipo.K1], ['rejeito', tipo.K2], ['organico', tipo.K3]]) {
+      const v = { vidro: numero(comercial.vidroL, 'residuos.comercial.vidroL', pendencias) };
+      /** @type {Record<string, ReturnType<typeof memoria>>} */
+      const memorias = {};
+      /** @type {['seco' | 'rejeito' | 'organico', number][]} */
+      const coeficientes = [['seco', tipo.K1], ['rejeito', tipo.K2], ['organico', tipo.K3]];
+      for (const [fracao, k] of coeficientes) {
         const f = comercial.frequencias[fracao];
         if (!Number.isSafeInteger(f) || !Object.hasOwn(fatoresComerciais, f)) erro(pendencias, `residuos.comercial.frequencias.${fracao}`, 'Frequência comercial não suportada.');
         v[fracao] = tipo.n * areaM2 * fatoresComerciais[f] * k;

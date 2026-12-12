@@ -97,7 +97,7 @@ function desenharPopulacaoRegistrada(painel) {
 
 function criarParcela(criterio, descricao) {
   loja.adicionarParcela(criterio, descricao);
-  $('detalhes-populacao').open = true;
+  /** @type {HTMLDetailsElement} */ ($('detalhes-populacao')).open = true;
 }
 
 export function iniciarPopulacao() {

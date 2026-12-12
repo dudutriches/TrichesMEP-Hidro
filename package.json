@@ -1,0 +1,15 @@
+{
+  "name": "trichesmep-hidro-ui",
+  "private": true,
+  "scripts": {
+    "test:ui": "node --test \"tests/ui/*.test.mjs\"",
+    "lint:ui": "eslint \"src/TrichesMEP.Hidro/ui/**/*.mjs\" \"tests/ui/**/*.mjs\"",
+    "typecheck:ui": "tsc -p jsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.17.0",
+    "globals": "17.15.0",
+    "typescript": "5.9.3"
+  }
+}

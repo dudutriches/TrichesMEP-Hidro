@@ -79,7 +79,13 @@ jobs:
       - name: Redes de regressão compilam contra o Core
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tests/regressao/compilar.ps1 -Core src/TrichesMEP.Hidro.Core/bin/Release/net48/TrichesMEP.Hidro.Core.dll -Saida "${{ runner.temp }}\regressao"
       - name: Testes da interface
-        run: node --test "tests/ui/*.test.mjs"
+        run: npm run test:ui
+      - name: Instalar as ferramentas de análise da interface
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verificar o JavaScript da interface e dos testes
+        run: npm run lint:ui
+      - name: Verificar os tipos da interface
+        run: npm run typecheck:ui
       - name: Scripts PowerShell (sintaxe 5.1 e ASCII)
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tests/ferramentas/scripts.tests.ps1
       - name: Instalação isolada com arquivos simulados
@@ -94,7 +100,7 @@ jobs:
         run: |
           @(
             '### Coberto aqui (sem Revit)'
-            '- Compilação e testes do Core; testes da interface (node:test).'
+            '- Compilação e testes do Core, testes da interface, ESLint e análise de tipos.'
             '- Redes de regressão (tests/regressao): as cinco compilam contra o Core. Um renome ou uma assinatura nova que as quebre reprova aqui.'
             '- Scripts PowerShell: sintaxe no 5.1 e ASCII nos de distribuição.'
             '- instalar.ps1 e empacotar.ps1 com arquivos simulados.'

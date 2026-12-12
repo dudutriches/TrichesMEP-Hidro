@@ -8,6 +8,10 @@ export function memoria(textos, ...valores) {
   return { textos: [...textos], valores };
 }
 
+/**
+ * @param {ReturnType<typeof memoria> | null} frase
+ * @param {{ numero?: (valor: number) => string, teto?: string }} [notacao]
+ */
 export function escreverMemoria(frase, { numero = String, teto = 'ceil' } = {}) {
   if (!frase) return '';
   return frase.valores.reduce((texto, valor, i) =>

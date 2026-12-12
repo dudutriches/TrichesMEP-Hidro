@@ -12,6 +12,10 @@ Parta da `main` e abra um pull request com um objetivo por vez. Use `feat/*` par
 - Preserve os bytes dos arquivos protegidos em [`.gitattributes`](.gitattributes), inclusive as quebras de linha e o fim do arquivo. Confira com `git diff` se o editor alterou o manifesto, o instalador ou as entradas da regressão.
 - Revise as atualizações semanais do Dependabot antes de integrar. Ao atualizar o WebView2, confira a versão no [empacotador](tools/empacotar.ps1) e no [teste do pacote](tests/ferramentas/empacotar.tests.ps1). Valide a DLL nativa x64 no pacote gerado.
 
+## Verificar a interface
+
+Use o Node.js indicado em `.nvmrc`. Na raiz, execute `npm ci --ignore-scripts`, depois `npm run lint:ui`, `npm run typecheck:ui` e `npm run test:ui`. O ESLint cobre a interface e os testes. O TypeScript confere os módulos da interface sem gerar código. Os testes com `node:test` também funcionam sem instalar as ferramentas de análise.
+
 ## Registrar as verificações
 
 Execute [a verificação local](README.md#desenvolvimento) com `-SemRevit` e rode `git diff --check`. No pull request, registre os resultados e indique os testes que não pôde executar.

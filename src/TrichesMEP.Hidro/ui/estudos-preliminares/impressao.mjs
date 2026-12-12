@@ -8,6 +8,7 @@ import { $ } from './dom.mjs';
 /**
  * O memorial de um pedido do C#: { estudo, memorial: 'integrado' | 'residuos', emitidoUtc }. É calculado do estudo
  * recebido, que o C# conferiu, e nunca do que a página tem calculado na tela.
+ * @param {{ estudo?: object, memorial?: 'integrado' | 'residuos', emitidoUtc?: string }} [pedido]
  */
 export function gerarMemorial({ estudo, memorial, emitidoUtc } = {}) {
   if (!estudo || typeof estudo !== 'object') throw new Error('Estudo não informado para emissão.');

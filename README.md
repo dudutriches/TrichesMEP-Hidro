@@ -37,7 +37,7 @@ A `main` é a base estável. Consulte o [guia de contribuição](CONTRIBUTING.md
 Na raiz do repositório, use o [verificador local](tools/verificar.ps1) antes de integrar alterações.
 
 ```powershell
-# Mesma cobertura do CI, sem as referências do Revit
+# Verificações locais sem as referências do Revit
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\verificar.ps1 -SemRevit
 
 # Solução completa, com as referências locais do Revit 2023
@@ -46,7 +46,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\verificar.ps1
 
 Se o SDK 8 estiver fora do PATH, passe `-DotNet 'C:\caminho\dotnet.exe'`. Se as referências licenciadas estiverem fora da pasta padrão do Revit 2023, defina `$env:RevitDir = 'C:\caminho\do\Revit 2023'` antes de rodar a verificação completa.
 
-O [fluxo de CI](.github/workflows/verificar.yml) compila e testa o Core, compila as redes de regressão e executa os testes da interface. Também verifica os scripts e a proteção dos arquivos de ensaio, além de simular o empacotamento e a instalação.
+O [fluxo de CI](.github/workflows/verificar.yml) compila e testa o Core, compila as redes de regressão e executa os testes da interface. Também verifica os scripts e a proteção dos arquivos de ensaio, além de simular o empacotamento e a instalação. O [ESLint e a análise de tipos](CONTRIBUTING.md#verificar-a-interface) rodam no CI e podem ser executados à parte na estação de desenvolvimento.
 
 O modo completo também compila e testa o Loader e o add-in. Os testes do add-in rodam fora do Revit e verificam os nomes usados pelo harness nativo, os comandos de `faixa.json` e os enums da API referenciados pelo Core. O `xunit.runner.json` mantém os testes no domínio padrão do processo, onde a API do Revit carrega. [Ensaios nativos](tests/nativo/LEIA-ME.md)
 

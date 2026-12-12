@@ -24,6 +24,10 @@ export const MENSAGENS_NUMERO = {
   positivo: 'Use um valor maior que zero.',
 };
 
+/**
+ * @param {unknown} texto
+ * @param {{ minimo?: number, positivo?: boolean }} [opcoes]
+ */
 export function validarNumero(texto, { minimo, positivo = false } = {}) {
   if (texto === null || texto === undefined || String(texto).trim() === '') {
     return { valor: NaN, erro: MENSAGENS_NUMERO.vazio };
