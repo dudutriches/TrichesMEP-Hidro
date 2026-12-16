@@ -42,6 +42,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             }
             catch (Exception ex) when (FalhaDeMontagem(ex))
             {
+                // A recusa só leva a mensagem: o tipo e a pilha ficam no log.
+                Log.Info("Conectar Prumada: falha convertida em recusa. " + ex);
                 throw new RecusaVentilacao(ex.Message);
             }
         }
@@ -106,6 +108,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 throw new RecusaVentilacao("Não há pavimento acima da ponta para medir a altura.");
             string piso = Math.Abs(pisoMm - zReferencia) < 0.001 ? tubo.ReferenceLevel.Name
                 : (pavimentos.Length > 0 ? pavimentos : niveis).OrderBy(l => Math.Abs(l.ProjectElevation * Mm - pisoMm)).First().Name;
+            // O nível que limita a altura por cima, para a recusa dizer de onde vem o limite.
+            string nivelSeguinte = !seguinteMm.HasValue ? null : (pavimentos.Length > 0 ? pavimentos : niveis)
+                .OrderBy(l => Math.Abs(l.ProjectElevation * Mm - seguinteMm.Value)).First().Name;
             double zPedidoMm = pisoMm + alturaMm;
 
             // 4. Espera: a junção dela tem de estar entre dois tubos da prumada, o coletor e o acesso das conferências.
@@ -213,9 +218,17 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                                     {
                                         double limiteMm = Math.Min(lida.ZTopoMm, seguinteMm ?? double.PositiveInfinity) - 2 * lida.DnMm;
                                         throw new RecusaVentilacao($"Não há altura livre na prumada entre {Metros(alturaMm)} m e o limite de " +
-                                            $"{Metros(limiteMm - pisoMm)} m acima de {piso}.");
+                                            $"{Metros(limiteMm - pisoMm)} m acima de {piso}." +
+                                            (seguinteMm <= lida.ZTopoMm ? $" O limite vem do nível {nivelSeguinte}." : ""));
                                     }
                                     ConferirPrumadaEditavel(trecho);
+                                    // A leitura segue coaxiais de qualquer sistema; o sistema, o molde da medição e o DN
+                                    // vêm do trecho clicado.
+                                    var sistemaDoTrecho = MontadorRamal.Sistema(trecho);
+                                    if (sistemaDoTrecho == null || !MontadorVentilacaoRamal.EhDeVentilacao(sistemaDoTrecho) ||
+                                        trecho.GetTypeId() != idTipoDaPrumada || Math.Abs(trecho.Diameter * Mm - lida.DnMm) > 0.5)
+                                        throw new RecusaVentilacao("Na altura da junção, a prumada não é de ventilação ou muda de " +
+                                            "tipo ou DN em relação ao trecho clicado.");
                                     idTrecho = trecho.Id;
                                     redeDoTrecho = trecho.MEPSystem?.Id;
                                     zMm = z.Value;
@@ -406,8 +419,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         }
 
         // Mede, em peças provisórias, onde fica o topo da subida em relação ao centro da junção (ou à boca da espera).
-        // shortcut: o molde é o trecho clicado; prumada com trechos de tipos diferentes pode medir outra junção e a
-        // ligação da subida recusa. Medir no trecho do corte se aparecer.
+        // shortcut: o molde é o trecho clicado; o corte num trecho de outro tipo, DN ou sistema é recusado na
+        // conferência do trecho. Medir no trecho do corte se for preciso ligar numa prumada que muda de tipo.
         private static (XYZ Centro, XYZ Topo, bool Direta) Medir(Pipe tubo, Pipe molde, FamilyInstance juncaoDaEspera,
             int bocaDaEspera, bool ligacaoDireta)
         {

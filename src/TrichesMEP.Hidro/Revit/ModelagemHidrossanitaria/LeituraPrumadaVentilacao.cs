@@ -73,10 +73,19 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 else
                 {
                     double z = axiais.Average(c => c.Origin.Z) * Mm;
+                    // Centro da boca lateral: a cota em que o eixo dela encontra o eixo da prumada. Num Y de braço para
+                    // baixo a média das axiais fica abaixo do centro; num tê a 90° dá a cota da própria boca.
+                    double Centro(Connector lateral)
+                    {
+                        XYZ o = lateral.Origin, b = lateral.CoordinateSystem.BasisZ, q = origem + (o.Z - origem.Z) * porZ;
+                        double bh = Math.Sqrt(b.X * b.X + b.Y * b.Y);
+                        double distH = Math.Sqrt(Math.Pow(o.X - q.X, 2) + Math.Pow(o.Y - q.Y, 2));
+                        return bh < 1e-6 ? z : (o.Z - distH / bh * b.Z) * Mm;
+                    }
                     var laterais = bocas.Except(axiais).ToArray();
                     if (laterais.Length == 0) lida.Pecas.Add(new PecaNaPrumada(e.Id.IntegerValue, z, null, false, 0, -1));
                     foreach (var lateral in laterais)
-                        lida.Pecas.Add(new PecaNaPrumada(e.Id.IntegerValue, z, lateral.CoordinateSystem.BasisZ.SemUnidade(),
+                        lida.Pecas.Add(new PecaNaPrumada(e.Id.IntegerValue, Centro(lateral), lateral.CoordinateSystem.BasisZ.SemUnidade(),
                             !lateral.IsConnected, MontadorRamal.DnMm(lateral), lateral.Id));
                 }
                 foreach (var axial in axiais)

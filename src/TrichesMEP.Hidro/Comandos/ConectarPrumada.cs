@@ -72,7 +72,7 @@ namespace TrichesMEP.Hidro.Comandos
                                 catch (RecusaVentilacao outra)
                                 {
                                     Log.Info("Conectar Prumada: o outro L foi recusado: " + outra.Message);
-                                    string motivo = outra.Message;
+                                    string motivo = "O outro L foi recusado: " + outra.Message;
                                     try { atual = Montar(atual.Forma); }
                                     catch (RecusaVentilacao ex)
                                     {
@@ -80,8 +80,7 @@ namespace TrichesMEP.Hidro.Comandos
                                         Log.Info("Conectar Prumada: o L anterior não remontou: " + ex.Message);
                                         Reverter(ref grupo);
                                         atual = null;
-                                        motivo = "O outro L foi recusado: " + outra.Message + Environment.NewLine +
-                                            "A ligação não pôde ser remontada e foi desfeita: " + ex.Message;
+                                        motivo += Environment.NewLine + "A ligação não pôde ser remontada e foi desfeita: " + ex.Message;
                                     }
                                     Dialogos.Aviso(motivo);
                                 }
