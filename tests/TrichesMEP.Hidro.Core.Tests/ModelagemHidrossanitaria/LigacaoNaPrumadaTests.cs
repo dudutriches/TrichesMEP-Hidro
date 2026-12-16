@@ -29,7 +29,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         }
 
         [Theory]
-        [InlineData("0,29")] [InlineData("3,01")] [InlineData("")] [InlineData("abc")] [InlineData("1,2,0")]
+        [InlineData("0,29")] [InlineData("3,01")] [InlineData("")] [InlineData("abc")] [InlineData("1,2,0")] [InlineData("NaN")]
         public void RecusaAlturaForaDaFaixaOuInvalida(string texto) =>
             Assert.False(LigacaoNaPrumada.LerAltura(texto, out _));
 
@@ -127,6 +127,10 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         [Fact] public void AvisaEsperaAbaixoComACota() => Assert.Contains("0,90 m", Aviso(Peca(900, B)));
         [Fact] public void AvisaBocaLivreQueNaoServe() => Assert.Contains("1,60 m", Aviso(Peca(1600, new Ponto(1, 0, 0))));
         [Fact] public void SemNadaLivreNaoAvisa() => Assert.Null(Aviso());
+
+        [Fact] public void AvisoTruncaACotaDaEspera() => Assert.Contains("0,89 m", Aviso(Peca(895.1, B)));
+        [Fact] public void AvisoNaoTruncaParaBaixoPorPontoFlutuante() => Assert.Contains("0,90 m", Aviso(Peca(899.9999999, B)));
+        [Fact] public void EsperaAbaixoDoMinimoNaoGeraFrase() => Assert.Null(Aviso(Peca(250, B)));
 
         [Fact]
         public void AvisoListaAsBocasQueNaoServemEmOrdemEIgnoraAUsada()

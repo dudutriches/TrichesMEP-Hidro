@@ -38,7 +38,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             alturaMm = 0;
             if (!double.TryParse((texto ?? "").Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var m)) return false;
             var mm = m * 1000;
-            if (mm < AlturaMinimaMm - FolgaMm || mm > AlturaMaximaMm + FolgaMm) return false;
+            if (!(mm >= AlturaMinimaMm - FolgaMm && mm <= AlturaMaximaMm + FolgaMm)) return false; // o !() recusa NaN
             alturaMm = mm;
             return true;
         }
@@ -120,8 +120,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             return true;
         }
 
-        private static string Metros(double zMm, double zPisoMm) =>
-            ((zMm - zPisoMm) / 1000).ToString("0.00", CultureInfo.InvariantCulture).Replace('.', ',');
+        private static string Metros(double cm) =>
+            (cm / 100).ToString("0.00", CultureInfo.InvariantCulture).Replace('.', ',');
 
         /// <summary>Avisa de espera que serve abaixo da altura pedida e de bocas livres que não servem; null se nada a avisar.</summary>
         public static string Aviso(IEnumerable<PecaNaPrumada> pecas, double zPisoMm, double zPedidoMm, double? zSeguinteMm,
@@ -130,13 +130,15 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             var doPavimento = pecas.Where(p => !ReferenceEquals(p, usada) && NoPavimento(p, zPisoMm, zSeguinteMm)).ToList();
             var frases = new List<string>();
             var abaixo = doPavimento.Where(p => ServeDeEspera(p, dnVentMm) && p.ZMm < zPedidoMm - 0.5).OrderByDescending(p => p.ZMm).FirstOrDefault();
-            if (abaixo != null)
+            // Trunca para o centímetro de baixo: a cota informada nunca passa da espera, então Espera acerta.
+            var cmAbaixo = abaixo == null ? 0 : Math.Floor((abaixo.ZMm - zPisoMm) / 10 + FolgaMm);
+            if (abaixo != null && cmAbaixo * 10 >= AlturaMinimaMm)
             {
-                var h = Metros(abaixo.ZMm, zPisoMm);
+                var h = Metros(cmAbaixo);
                 frases.Add($"Há uma espera livre na prumada a {h} m, abaixo da altura pedida. Para usá-la, informe {h} m.");
             }
             var alturas = doPavimento.Where(p => p.Boca.HasValue && p.BocaLivre && !ServeDeEspera(p, dnVentMm))
-                                     .OrderBy(p => p.ZMm).Select(p => Metros(p.ZMm, zPisoMm) + " m").ToList();
+                                     .OrderBy(p => p.ZMm).Select(p => Metros(Math.Round((p.ZMm - zPisoMm) / 10)) + " m").ToList();
             if (alturas.Count > 0)
             {
                 var lista = alturas.Count == 1 ? alturas[0] : string.Join(", ", alturas.Take(alturas.Count - 1)) + " e " + alturas.Last();
