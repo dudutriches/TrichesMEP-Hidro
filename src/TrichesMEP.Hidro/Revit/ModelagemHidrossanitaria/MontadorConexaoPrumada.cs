@@ -47,8 +47,10 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         }
 
         // As recusas do Core e as falhas de encaixe já trazem o motivo para o usuário. Erro de programação sobe como veio.
-        private static bool FalhaDeMontagem(Exception ex) => ex is InvalidOperationException || ex is ArgumentException ||
-            ex is Autodesk.Revit.Exceptions.InvalidOperationException || ex is Autodesk.Revit.Exceptions.ArgumentException;
+        private static bool FalhaDeMontagem(Exception ex) =>
+            !(ex is ArgumentNullException) && !(ex is Autodesk.Revit.Exceptions.ArgumentNullException) &&
+            (ex is InvalidOperationException || ex is ArgumentException ||
+             ex is Autodesk.Revit.Exceptions.InvalidOperationException || ex is Autodesk.Revit.Exceptions.ArgumentException);
 
         private static string Metros(double mm) => (mm / 1000).ToString("0.00", CultureInfo.InvariantCulture).Replace('.', ',');
 
@@ -149,6 +151,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                         EncaixeDiretoDaInspecao encaixe = null;
                         Pipe subida = null, coletor = null, acesso = null;
                         FamilyInstance joelhoDoPe = null;
+                        ElementId idTrecho = null, redeDoTrecho = null;
                         var cantos = new List<FamilyInstance>();
                         var novos = new List<ElementId>();
                         int quantas = 0, indice = 0;
@@ -213,6 +216,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                                             $"{Metros(limiteMm - pisoMm)} m acima de {piso}.");
                                     }
                                     ConferirPrumadaEditavel(trecho);
+                                    idTrecho = trecho.Id;
+                                    redeDoTrecho = trecho.MEPSystem?.Id;
                                     zMm = z.Value;
                                     var eixo = ((LocationCurve)trecho.Location).Curve;
                                     XYZ a = eixo.GetEndPoint(0), b = eixo.GetEndPoint(1);
@@ -320,6 +325,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                                 Reverter(grupo);
                                 return null;
                             }
+                            // A metade nova pode sair numa rede independente no commit: volta para a rede do trecho cortado.
+                            if (redeDoTrecho != null) FluxoTe.PreservarRede(doc, idTrecho, redeDoTrecho, divisao, documentos, Titulo);
                             // Prumada de outro sistema de ventilação liga mesmo assim, sem a conferência de sistema mantido.
                             divisao.Conferir(encaixe.PortaDoRamo, conferirSistema: idSistemaTubo == idSistemaPrumada);
                         }
