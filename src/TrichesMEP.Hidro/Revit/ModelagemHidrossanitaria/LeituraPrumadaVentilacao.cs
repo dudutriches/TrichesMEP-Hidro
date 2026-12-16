@@ -84,9 +84,12 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     }
                     var laterais = bocas.Except(axiais).ToArray();
                     if (laterais.Length == 0) lida.Pecas.Add(new PecaNaPrumada(e.Id.IntegerValue, z, null, false, 0, -1));
+                    // Boca livre entre tubos de outro sistema (um tubo de queda coaxial) conta como ocupada: não serve de espera.
+                    bool deVentilacao = axiais.SelectMany(Vizinhas).Select(c => c.Owner).OfType<Pipe>().All(t =>
+                        MontadorRamal.Sistema(t) is PipingSystemType sistema && MontadorVentilacaoRamal.EhDeVentilacao(sistema));
                     foreach (var lateral in laterais)
                         lida.Pecas.Add(new PecaNaPrumada(e.Id.IntegerValue, Centro(lateral), lateral.CoordinateSystem.BasisZ.SemUnidade(),
-                            !lateral.IsConnected, MontadorRamal.DnMm(lateral), lateral.Id));
+                            deVentilacao && !lateral.IsConnected, MontadorRamal.DnMm(lateral), lateral.Id));
                 }
                 foreach (var axial in axiais)
                     foreach (var viz in Vizinhas(axial))
