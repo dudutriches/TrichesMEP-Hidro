@@ -39,6 +39,7 @@ Os testes automáticos (CI e estação com o Revit, em [VALIDACAO.md](VALIDACAO.
 | R4 | Ventilar Ramal | [tests/nativo/ventilar-ramal](../tests/nativo/ventilar-ramal) |
 | R5 | Estudos Preliminares | Projeto ativo e vínculo RVT carregado e descarregado; exportar e reabrir JSON; JSON de versão anterior; memorial PDF |
 | R6 | Bancada de esgoto | [tests/nativo/BANCADA-ESGOTO-A.md](../tests/nativo/BANCADA-ESGOTO-A.md) |
+| R7 | Conectar Prumada | [tests/nativo/conectar-prumada](../tests/nativo/conectar-prumada) |
 
 ### Instalação
 
