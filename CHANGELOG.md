@@ -21,6 +21,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 - README reorganizado com guias próprios para as Ferramentas MEP e a instalação.
 - Node.js 24 definido no `.nvmrc`, em linha com o CI.
 - **Ventilar Ramal** passou a ser um item da lista **Ventilação**. Os atalhos de teclado e a barra de acesso rápido que apontavam para o botão antigo precisam ser refeitos.
+- Os ícones dos seis botões principais da aba ficaram 5% menores. A largura dos botões e os itens dentro das listas mantêm o tamanho.
 
 ### Corrigido
 

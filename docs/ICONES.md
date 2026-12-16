@@ -1,5 +1,14 @@
 # Ícones e botões do Hidro
 
+## Botões principais 5% menores
+
+Os ícones dos seis botões principais da aba ficam 5% menores que o tamanho que cabe no botão. O fator é `EscalaBotoesPrincipais`, em `ImagensFaixa.cs`.
+
+- **Estudos e One Click Modelling:** a imagem ampliada passa de 48 para 45,6 DIP. Quando nem 48 DIP cabem, o Revit mantém o tamanho nativo, como antes.
+- **Traçar Ramal e as listas Ventilação, Ferramentas MEP e Criar Junções:** esta redução soma-se à de 5% que esses botões já tinham. Com o encaixe de 58 DIP do Revit 2023, a imagem passa de cerca de 55 para 52 DIP.
+
+A largura dos botões continua em 80 DIP, e a das listas em 116 DIP. Os itens dentro das listas continuam com 44 DIP, e os cotovelos verticais com 57,2 DIP. A largura ficou porque, com 5% a menos nas listas, o rótulo "Ferramentas MEP" (de 88 a 95 DIP, conforme a fonte) e a seta ficariam no limite dos 110 DIP. Ainda não conferido no Revit.
+
 ## Ícone do Conectar Prumada
 
 O item Conectar Prumada da lista Ventilação tem desenho próprio: a prumada com a boca aberta, a junção de 45°, o joelho de 45° encaixado e a ventilação descendo paralela, como na imagem de referência do usuário. A arte não veio do ImageGen. O script `tools/desenhar-conectar-prumada.ps1` desenha a cena em 3D e tira as cores das rampas medidas no [Tê aprovado](../src/TrichesMEP.Hidro/Icons/originais/te.png). No fim, ele imprime os percentis de cor da arte, para comparar com os do Tê. Para regenerar, rode o script e depois `tools/preparar-icones.ps1 -SomenteAmpliados`.

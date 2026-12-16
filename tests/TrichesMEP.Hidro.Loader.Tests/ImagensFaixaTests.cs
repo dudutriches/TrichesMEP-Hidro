@@ -60,7 +60,7 @@ namespace TrichesMEP.Hidro.Loader.Tests
         });
 
         [Fact]
-        public void AmpliaImagemPara48PreservandoFonteTextoEBindings() => Sta(() =>
+        public void AmpliaImagemPara48MenosCincoPorCentoPreservandoFonteTextoEBindings() => Sta(() =>
         {
             using (var contexto = new Contexto())
             {
@@ -70,8 +70,8 @@ namespace TrichesMEP.Hidro.Loader.Tests
                 var rotulo = (TextBlock)((StackPanel)botao.Child).Children[1];
                 var binding = BindingOperations.GetBindingExpression(imagem, FrameworkElement.WidthProperty);
                 Assert.True(Ampliar(contexto, imagem, botao));
-                Assert.Equal(48, imagem.ActualWidth);
-                Assert.Equal(48, imagem.ActualHeight);
+                Assert.Equal(48 * 0.95, imagem.ActualWidth, 3);
+                Assert.Equal(48 * 0.95, imagem.ActualHeight, 3);
                 Assert.Equal(Stretch.Uniform, imagem.Stretch);
                 Assert.Equal(new Thickness(2, 0, 2, 0), imagem.Margin);
                 Assert.Same(fonte, imagem.Source);
@@ -153,7 +153,7 @@ namespace TrichesMEP.Hidro.Loader.Tests
         });
 
         [Fact]
-        public void IconeDeModelagemFicaCincoPorCentoMenorComRotuloInteiro() => Sta(() =>
+        public void IconeDeModelagemSomaAsDuasReducoesDeCincoPorCentoComRotuloInteiro() => Sta(() =>
         {
             using (var contexto = new Contexto())
             {
@@ -164,14 +164,14 @@ namespace TrichesMEP.Hidro.Loader.Tests
                 rotulo.Margin = new Thickness(2, 1, 2, 4);
                 Organizar(botao);
                 Assert.True(Ampliar(contexto, imagem, botao, true));
-                Assert.InRange(imagem.ActualHeight, 57 * 0.95, 59 * 0.95);
+                Assert.InRange(imagem.ActualHeight, 57 * 0.95 * 0.95, 59 * 0.95 * 0.95);
                 Assert.Equal(imagem.ActualWidth, imagem.ActualHeight, 2);
                 Assert.Equal(11.5, rotulo.FontSize);
                 Assert.Equal(13, rotulo.LineHeight);
                 botao.Height = 62;
                 Organizar(botao);
                 Assert.True(Ampliar(contexto, imagem, botao, true));
-                Assert.InRange(imagem.ActualHeight, 44 * 0.95, 48 * 0.95);
+                Assert.InRange(imagem.ActualHeight, 44 * 0.95 * 0.95, 48 * 0.95 * 0.95);
                 botao.Height = 40;
                 Organizar(botao);
                 Assert.False(Ampliar(contexto, imagem, botao, true));
