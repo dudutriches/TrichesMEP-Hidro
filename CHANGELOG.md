@@ -12,6 +12,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 - Suporte a conectar, alinhar e medir mangueiras Haenke nas Ferramentas MEP.
 - Instrumento de regressão para comparar resultados do Core entre duas revisões sem abrir o Revit. [Roteiro de regressão](tests/regressao/README.md)
 - Comando **Conectar Prumada** na lista **Ventilação**, para ligar a ponta livre de um tubo de ventilação à prumada com um L a 1%, joelho e junção de 45° na altura informada.
+- Ícone próprio do **Conectar Prumada**: prumada, junção e joelho de 45° e ventilação descendo paralela, no material do Tê das Ferramentas MEP.
 
 ### Alterado
 

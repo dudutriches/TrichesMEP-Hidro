@@ -465,7 +465,7 @@ namespace TrichesMEP.Hidro.Loader.Tests
             var ventilacao = faixa.Botoes.Single(b => b.Id == "Ventilacao");
             Assert.Equal(("Modelagem", FaixaDef.FormatoLista, "Ventilação", "ventilar-ramal"),
                 (ventilacao.Painel, ventilacao.Formato, ventilacao.Texto, ventilacao.Icone));
-            Assert.Equal(new[] { ("VentilarRamal", "Ventilar Ramal", "ventilar-ramal"), ("ConectarPrumada", "Conectar Prumada", "ventilar-ramal") },
+            Assert.Equal(new[] { ("VentilarRamal", "Ventilar Ramal", "ventilar-ramal"), ("ConectarPrumada", "Conectar Prumada", "conectar-prumada") },
                 ventilacao.Itens.Select(i => (i.Id, i.Texto, i.Icone)));
             Assert.All(ventilacao.Itens, i => { Assert.Equal("Ventilação", i.Grupo); Assert.Equal(FaixaDef.PrefixoComando + i.Id, i.Comando); });
             Assert.All(ferramentas.Itens.Concat(juncoes.Itens),
