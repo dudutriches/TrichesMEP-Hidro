@@ -9,11 +9,11 @@ namespace TrichesMEP.Hidro.Loader
     {
         internal const double AmpliacaoFerramentasMep = 1.10;
 
-        internal static bool EhMenuDeModelagem(string id) => id == "FerramentasMep" || id == "CriarJuncoes";
+        internal static bool EhMenuDeModelagem(string id) => id == "FerramentasMep" || id == "CriarJuncoes" || id == "Ventilacao";
 
         internal static bool EhAlvo(string id)
         {
-            return id == "TracarRamal" || id == "VentilarRamal" || EhMenuDeModelagem(id);
+            return id == "TracarRamal" || EhMenuDeModelagem(id);
         }
 
         // Mantém a dimensão lógica do quadro independentemente do template da faixa e do DPI do monitor.

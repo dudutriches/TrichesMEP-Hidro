@@ -28,13 +28,13 @@ namespace TrichesMEP.Hidro.Loader.Tests
         [InlineData("FerramentasMep", 1)]
         [InlineData("CriarJuncoes", 1)]
         [InlineData("TracarRamal", 10)]
-        [InlineData("VentilarRamal", 10)]
+        [InlineData("Ventilacao", 1)]
         public void EnquadraArteNoMesmoBotaoSemAcumularEscala(string id, int margemEsperada) => Sta(() =>
         {
             var tipo = typeof(Faixa).Assembly.GetType("TrichesMEP.Hidro.Loader.IconesDeModelagem", true);
             var alvo = tipo.GetMethod("EhAlvo", Interno);
             var botoes = FaixaDef.Padrao().Botoes;
-            Assert.Equal(new[] { "TracarRamal", "VentilarRamal", "FerramentasMep", "CriarJuncoes" }, botoes
+            Assert.Equal(new[] { "TracarRamal", "Ventilacao", "FerramentasMep", "CriarJuncoes" }, botoes
                 .Concat(botoes.SelectMany(b => b.Itens ?? new System.Collections.Generic.List<BotaoDef>()))
                 .Where(b => (bool)alvo.Invoke(null, new object[] { b.Id })).Select(b => b.Id));
 
@@ -242,6 +242,7 @@ namespace TrichesMEP.Hidro.Loader.Tests
         [Theory]
         [InlineData("FerramentasMep")]
         [InlineData("CriarJuncoes")]
+        [InlineData("Ventilacao")]
         public void ListaMantemSetaNativaAoLadoDoNomeERestauraODockQuandoFaltaEspaco(string id) => Sta(() =>
         {
             using (var contexto = new Contexto())
@@ -295,12 +296,12 @@ namespace TrichesMEP.Hidro.Loader.Tests
             Assert.Equal(esperados, (int)aplicar.Invoke(null, new object[] { aba, def }));
             foreach (var botao in aba.Panels.SelectMany(p => p.Source.Items).OfType<RibbonButton>())
             {
-                bool menu = botao.Id.EndsWith("_FerramentasMep") || botao.Id.EndsWith("_CriarJuncoes");
+                bool menu = botao.Id.EndsWith("_FerramentasMep") || botao.Id.EndsWith("_CriarJuncoes") || botao.Id.EndsWith("_Ventilacao");
                 double esperada = menu ? 116 : 80;
                 Assert.Equal(esperada, botao.Width);
                 Assert.Equal(esperada, botao.MinWidth);
             }
-            Assert.Equal("Ventilar\u00a0Ramal", def.Botoes.Find(b => b.Id == "VentilarRamal").Texto);
+            Assert.Equal("Ventilação", def.Botoes.Find(b => b.Id == "Ventilacao").Texto);
         });
 
         private static Border CriarBotao(out Image imagem, out Border origem)

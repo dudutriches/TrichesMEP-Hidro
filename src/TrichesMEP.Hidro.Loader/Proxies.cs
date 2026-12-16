@@ -50,6 +50,15 @@ namespace TrichesMEP.Hidro.Loader
         }
     }
 
+    [Transaction(TransactionMode.Manual)]
+    public sealed class Cmd_ConectarPrumada : IExternalCommand
+    {
+        public Result Execute(ExternalCommandData commandData, ref string message, ElementSet elements)
+        {
+            return Encaminhador.Executar(App.Comando("ConectarPrumada"), commandData, ref message, elements);
+        }
+    }
+
     // Itens da lista Ferramentas MEP: todos têm proxy, para instalar o loader uma vez só.
     [Transaction(TransactionMode.Manual)]
     public sealed class Cmd_ConectarElementos : IExternalCommand

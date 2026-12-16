@@ -168,7 +168,8 @@ try {
             'EstudosPreliminares|DiagnosticoRede|TracarRamal|OneClickModelling|VentilarRamal',
             'EstudosPreliminares|DiagnosticoRede|TracarRamal|OneClickModelling|VentilarRamal|FerramentasMep',
             'EstudosPreliminares|TracarRamal|OneClickModelling|VentilarRamal|FerramentasMep',
-            'EstudosPreliminares|TracarRamal|OneClickModelling|VentilarRamal|FerramentasMep|CriarJuncoes')) {
+            'EstudosPreliminares|TracarRamal|OneClickModelling|VentilarRamal|FerramentasMep|CriarJuncoes',
+            'EstudosPreliminares|TracarRamal|OneClickModelling|Ventilacao|FerramentasMep|CriarJuncoes')) {
         Falhar 'faixa.json deve conter apenas os comandos hidrossanitarios previstos'
     }
     # A lista nao tem comando; os itens dela tem comando proprio ou o EmBreve, e icone.
@@ -177,7 +178,9 @@ try {
         if ($botao.formato -ceq 'lista') {
             if ($botao.comando) { Falhar "lista com comando: $($botao.id)" }
             foreach ($item in $botao.itens) {
-                if ($item.comando -cne "TrichesMEP.Hidro.Comandos.FerramentasMep.$($item.id)" -and
+                if ($botao.id -ceq 'Ventilacao') {
+                    if ($item.comando -cne "TrichesMEP.Hidro.Comandos.$($item.id)") { Falhar "comando invalido: $($item.comando)" }
+                } elseif ($item.comando -cne "TrichesMEP.Hidro.Comandos.FerramentasMep.$($item.id)" -and
                     $item.comando -cne 'TrichesMEP.Hidro.Comandos.FerramentasMep.EmBreve') { Falhar "comando invalido: $($item.comando)" }
                 $itens += $item
             }

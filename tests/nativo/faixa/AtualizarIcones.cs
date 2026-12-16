@@ -16,7 +16,7 @@ public static class TaskCommand
         const string prefixo = "TrichesMEPHidro_";
         var botoes = app.GetRibbonPanels("TrichesMEP Hidro").SelectMany(p => p.GetItems()).OfType<RibbonButton>()
             .Where(b => b.Name.StartsWith(prefixo, StringComparison.Ordinal)).ToDictionary(b => b.Name.Substring(prefixo.Length));
-        string[] esperados = { "TracarRamal", "VentilarRamal", "FerramentasMep", "CriarJuncoes", "EstudosPreliminares", "OneClickModelling" };
+        string[] esperados = { "TracarRamal", "Ventilacao", "FerramentasMep", "CriarJuncoes", "EstudosPreliminares", "OneClickModelling" };
         if (!esperados.All(botoes.ContainsKey)) throw new InvalidOperationException("Faltam botões esperados na aba Hidro.");
         var originais = botoes.ToDictionary(par => par.Key, par => par.Value.LargeImage);
         var antes = botoes.ToDictionary(par => par.Key, par => new Estado(par.Value));

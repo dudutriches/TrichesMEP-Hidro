@@ -11,7 +11,7 @@ namespace TrichesMEP.Hidro.Loader
         internal const double LarguraMenuMep = 116;
 
         internal static bool RamalCompacto(string id) =>
-            id == "TrichesMEPHidro_TracarRamal" || id == "TrichesMEPHidro_VentilarRamal";
+            id == "TrichesMEPHidro_TracarRamal";
 
         internal static void Aplicar(FaixaDef def)
         {
