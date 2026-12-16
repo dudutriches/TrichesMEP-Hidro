@@ -125,12 +125,21 @@ namespace TrichesMEP.Hidro.Comandos
             }
             catch (Exception ex)
             {
+                bool desfeito = false;
                 try
                 {
-                    if (grupo != null && grupo.GetStatus() == TransactionStatus.Started) grupo.RollBack();
+                    desfeito = grupo == null || grupo.GetStatus() != TransactionStatus.Started ||
+                        grupo.RollBack() == TransactionStatus.RolledBack;
                 }
                 catch (Exception falha) { Log.Erro("Conectar Prumada: o grupo da ligação não foi desfeito.", falha); }
                 Log.Erro("Conectar Prumada: o comando falhou.", ex);
+                // Result.Failed em TransactionMode.Manual desfaz o comando inteiro, com as ligações já assimiladas.
+                if (desfeito)
+                {
+                    Dialogos.Erro(null, "O Conectar Prumada falhou e foi encerrado. As ligações já montadas ficam no modelo." +
+                        Environment.NewLine + ex.Message);
+                    return Result.Succeeded;
+                }
                 message = "Conectar Prumada: " + ex.Message;
                 return Result.Failed;
             }
