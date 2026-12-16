@@ -82,7 +82,10 @@ internal static class Bancada
             _sanit = Sistemas(MEPSystemClassification.Sanitary).First();
             _tipo = TipoDeEsgoto();
             var niveis = new FilteredElementCollector(_doc).OfClass(typeof(Level)).Cast<Level>().OrderBy(l => l.Elevation).ToArray();
-            _nivel = niveis.First();
+            // O montador mede do pavimento (LEVEL_IS_BUILDING_STORY), ou de qualquer nível se nenhum estiver marcado.
+            var pavimentos = niveis.Where(l => l.get_Parameter(BuiltInParameter.LEVEL_IS_BUILDING_STORY) != null &&
+                l.get_Parameter(BuiltInParameter.LEVEL_IS_BUILDING_STORY).AsInteger() == 1).OrderBy(l => l.ProjectElevation).ToArray();
+            _nivel = pavimentos.Length > 0 ? pavimentos.First() : niveis.OrderBy(l => l.ProjectElevation).First();
             _planta = new FilteredElementCollector(_doc).OfClass(typeof(ViewPlan)).Cast<ViewPlan>().First(v => !v.IsTemplate);
             r["tipo"] = _tipo.Name; r["juncoes"] = Regras(_tipo);
             r["niveis"] = niveis.Select(l => (object)new Dictionary<string, object> {
@@ -391,8 +394,10 @@ internal static class Bancada
         if (t.ContainsKey("desfeitoIgual")) Ver(caso, "o RollBack devolve o modelo e a prumada", (bool)t["desfeitoIgual"]);
         var antes = (Dictionary<string, object>)t["redesAntes"]; var depois = (Dictionary<string, object>)t["redesDepois"];
         var redesAntes = (int[])antes["prumada"]; var redesDepois = (int[])depois["prumada"];
-        Ver(caso, "prumada na mesma rede depois da fusão (antes " + string.Join(",", redesAntes) + "; depois " + string.Join(",", redesDepois) + ")",
-            redesAntes.Length > 0 && redesDepois.All(x => x == redesAntes[0]));
+        if (redesAntes.Length > 0 && redesAntes[0] != -1)
+            Ver(caso, "prumada na mesma rede depois da fusão (antes " + string.Join(",", redesAntes) + "; depois " + string.Join(",", redesDepois) + ")",
+                redesDepois.All(x => x == redesAntes[0]));
+        else Info(caso, "prumada sem rede antes: PreservarRede não foi exercitado neste caso (depois: " + string.Join(",", redesDepois) + ")");
     }
 
     static bool Dns(Dictionary<string, object> t)
@@ -467,6 +472,8 @@ internal static class Bancada
                 rec["montou"] = true;
                 rec["formaUsada"] = Campo(r, "Forma"); rec["quantasFormas"] = Campo(r, "QuantasFormas");
                 rec["alturaMm"] = Math.Round((double)Campo(r, "AlturaMm"), 2); rec["piso"] = Campo(r, "Piso");
+                if ((string)Campo(r, "Piso") != _nivel.Name)
+                    Ver(caso, "o montador mediu do piso " + Campo(r, "Piso") + "; a sonda esperava " + _nivel.Name, false);
                 rec["subiu"] = Campo(r, "Subiu"); rec["naEspera"] = Campo(r, "NaEspera"); rec["aviso"] = Campo(r, "Aviso");
                 try { MedirNovos(rec, antes, c); rec["regrasIguais"] = regras0.SequenceEqual(Regras(tipoPrumada)); }
                 catch (Exception e) { rec["erroDeMedicao"] = e.ToString(); }
