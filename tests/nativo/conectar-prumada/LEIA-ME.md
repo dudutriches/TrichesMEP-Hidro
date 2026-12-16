@@ -34,6 +34,7 @@ Ensaio no Revit 2023 do montador do Conectar Prumada (`MontadorConexaoPrumada.Mo
 | `reto-2pc` | como `reto-3d`, tubo a 2% | joelho do pé com 88,85° ± 0,5° |
 | `tomada-no-corpo` | tomada (`NewTakeoffFitting`) a 2,0 m, pedido de 1,85 m | a leitura inclui a tomada; a junção fica a 3 DN ou mais dela. Se o tipo não aceitar tomada, `naoTestado` |
 | `l1-espelho` | a = 1000, b = -500, forma 0, planta | como `l1-planta`, com a junção do outro lado (+v); mesmos ângulos e cotas |
+| `nivel-auxiliar` | como `l1-planta`, com um pavimento criado 50 mm acima do piso | monta com a junção a 1,20 m, sem recusa por falta de altura (o nível abaixo da altura pedida não é teto). Se o Revit recusar criar o nível, `naoTestado` |
 
 Toda montagem confere ainda a cota da junção medida no modelo (o ponto em que o eixo do braço encontra o eixo da prumada, a até 1 mm da altura informada) e o aclive de 0,999% ou mais em cada horizontal novo e no tubo esticado.
 

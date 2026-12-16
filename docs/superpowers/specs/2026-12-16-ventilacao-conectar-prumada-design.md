@@ -132,6 +132,8 @@ Em planta, os dois L:
   - se a ponta já estiver acima da altura pedida, medida nesse nível, o tubo está referenciado ao nível de baixo, no forro. Aí vale o pavimento mais próximo acima da ponta;
   - só entram os níveis marcados como pavimento da edificação (Building Story). Se nenhum nível tiver essa marca, todos entram.
 
+  - o nível seguinte, que limita a altura da junção, é o primeiro pavimento estritamente acima de piso + altura pedida; um nível na altura pedida ou abaixo dela não é teto (decidido com a usuária em 16/12).
+
   Nos casos comuns, isso dá o mesmo que "o mais próximo". Em modelos com níveis de setores sobrepostos, evita pegar o nível de outro setor. É a ordem que `PrumadaDeDescarga` já usa: primeiro o nível do elemento, depois o pavimento mais próximo.
 - **Altura:** a do centro da junção, onde os eixos se cruzam, medida a partir do piso.
 - **Outra ventilação na mesma prumada:**

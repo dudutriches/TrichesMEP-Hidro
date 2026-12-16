@@ -43,7 +43,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             return true;
         }
 
-        /// <summary>Piso é o nível de referência; se a ponta está na altura pedida ou acima, vale o pavimento de cima.</summary>
+        /// <summary>Piso é o nível de referência; se a ponta está na altura pedida ou acima, vale o pavimento de cima; o teto é o 1º nível acima de piso + altura.</summary>
         public static bool Piso(double zReferenciaMm, IReadOnlyCollection<double> niveisMm, IReadOnlyCollection<double> pavimentosMm,
             double zPontaMm, double alturaMm, out double pisoMm, out double? seguinteMm)
         {
@@ -57,7 +57,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 piso = acima.Min();
             }
             pisoMm = piso;
-            var seguintes = lista.Where(n => n > piso + 1).ToList();
+            var seguintes = lista.Where(n => n > piso + alturaMm).ToList();
             if (seguintes.Count > 0) seguinteMm = seguintes.Min();
             return true;
         }

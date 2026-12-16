@@ -390,6 +390,26 @@ internal static class Bancada
                     Ver(caso, "as contagens são as de l1-planta (" + Referencia["l1"] + ")", Num(t, "variacao") == Referencia["l1"]);
             }
         });
+
+        // 18. Um pavimento 50 mm acima do piso, abaixo da altura pedida, não é teto (decisão de 16/12).
+        Caso(casos, "nivel-auxiliar", "como l1-planta com um pavimento 50 mm acima do piso: monta, junção a 1,20 m, não recusa", caso => {
+            try
+            {
+                Tx(delegate {
+                    // Level.Create usa a cota de Elevation; ProjectElevation difere pelo ponto-base do projeto.
+                    double deltaProjeto = _nivel.ProjectElevation - _nivel.Elevation;
+                    var aux = Level.Create(_doc, _nivel.ProjectElevation + 50 / Mm - deltaProjeto);
+                    aux.get_Parameter(BuiltInParameter.LEVEL_IS_BUILDING_STORY).Set(1);
+                    Info(caso, "nível auxiliar \"" + aux.Name + "\" a " + Math.Round(aux.ProjectElevation * Mm, 1) + " mm (ProjectElevation)");
+                });
+            }
+            catch (Exception e) { caso["naoTestado"] = "criar o nível auxiliar: " + e.Message; return; }
+            var cn = ViaVentilar(0, ProximoY());
+            Prumada(cn, 1000, 500, 100, _tipo, _vent, 0);
+            var t = Tentar(caso, "forma0", cn, 0, 1200, _planta, false);
+            ChecarMontagem(caso, t, 1200, 2, 89.43);
+            if (Montou(t)) ChecarL1(caso, t, -1);
+        });
     }
 
     // ------------------------------------------------------------------ verificações

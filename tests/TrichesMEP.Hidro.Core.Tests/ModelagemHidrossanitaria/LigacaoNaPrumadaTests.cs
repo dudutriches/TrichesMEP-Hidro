@@ -40,6 +40,25 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             Assert.Equal(0, piso); Assert.Equal(3000, seg);
         }
 
+        [Theory]
+        [InlineData(50, 3000)]   // nível auxiliar abaixo da altura pedida não é teto
+        [InlineData(1200, 3000)] // nível na altura pedida também não
+        [InlineData(1250, 1250)] // logo acima da altura pedida é teto
+        public void SoNivelEstritamenteAcimaDaAlturaEhTeto(double nivel, double esperado)
+        {
+            var lista = new[] { 0.0, nivel, 3000 };
+            Assert.True(LigacaoNaPrumada.Piso(0, lista, lista, -600, 1200, out var piso, out var seg));
+            Assert.Equal(0, piso); Assert.Equal(esperado, seg);
+        }
+
+        [Fact]
+        public void PontaAltaIgnoraNivelAuxiliarDoPavimentoDeCima()
+        {
+            var lista = new[] { 0.0, 3000, 3050, 6000 };
+            Assert.True(LigacaoNaPrumada.Piso(0, lista, lista, 2700, 1200, out var piso, out var seg));
+            Assert.Equal(3000, piso); Assert.Equal(6000, seg);
+        }
+
         [Fact]
         public void PontaAcimaDaAlturaUsaOPavimentoDeCima()
         {
