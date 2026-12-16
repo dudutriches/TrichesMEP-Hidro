@@ -70,6 +70,34 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         }
 
         [Fact]
+        public void PrumadaADireitaEspelhaOsDoisL()
+        {
+            var rotas = Rotas(Direcao, Eixo(1000, -500));
+            Assert.Equal(2, rotas.Count);
+            Assert.Equal(FormaRota.SegueEVira, rotas[0].Forma);
+            Assert.True(rotas[0].EsticaOTubo);
+            Assert.False(rotas[0].ComLuva);
+            Vertices(rotas[0], new Ponto(0, 0, 0), new Ponto(1000, 0, 10), new Ponto(1000, -419, 14.19));
+            Igual(new Ponto(0, 1, 0), rotas[0].Lado);
+            Assert.Equal(FormaRota.ViraESegue, rotas[1].Forma);
+            Vertices(rotas[1], new Ponto(0, 0, 0), new Ponto(0, -500, 5), new Ponto(919, -500, 14.19));
+            Igual(new Ponto(-1, 0, 0), rotas[1].Lado);
+        }
+
+        [Fact]
+        public void TuboA1PorCentoComRuidoEsticaSemLuva()
+        {
+            var rota = Rotas(new Ponto(1, 0, 0.01 - 1e-8), Eixo(1000, 500))[0];
+            Assert.Equal(FormaRota.SegueEVira, rota.Forma);
+            Assert.True(rota.EsticaOTubo);
+            Assert.False(rota.ComLuva);
+        }
+
+        [Fact]
+        public void PontaNiveladaComRuidoNaoEhRecusada() =>
+            Assert.True(Rotas(new Ponto(1, 0, -1e-8), Eixo(1000, 500))[0].ComLuva);
+
+        [Fact]
         public void RetoQuandoODesvioCabeNoRecuo()
         {
             var rota = Assert.Single(Rotas(Direcao, Eixo(1000, 30)));

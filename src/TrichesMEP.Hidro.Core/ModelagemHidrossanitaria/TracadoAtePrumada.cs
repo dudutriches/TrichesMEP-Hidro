@@ -32,6 +32,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
     {
         public const double AclivePercentual = 1;
         private const double Aclive = AclivePercentual/100, FolgaMm = 1e-6;
+        // Ruído de ponto flutuante na direção do tubo não recusa uma ponta nivelada nem põe luva num tubo a 1%.
+        private const double FolgaDeInclinacao = 1e-6;
 
         // shortcut: 3 DN entre vértices; medir nas peças se o ensaio recusar um L que cabe.
         public static double MinimoEntreJoelhosMm(double dnVentMm) => 3 * dnVentMm;
@@ -82,7 +84,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             double m = Math.Sqrt(h*h + direcaoTubo.Z*direcaoTubo.Z);
             if (m == 0 || h/m < 1e-6)
                 throw new ArgumentException("O tubo de ventilação está na vertical: clique no trecho horizontal.");
-            if (direcaoTubo.Z/m < -1e-9)
+            if (direcaoTubo.Z/m < -FolgaDeInclinacao)
                 throw new ArgumentException("A ponta livre está abaixo da outra ponta: a ventilação desceria até a prumada.");
             u = new Ponto(direcaoTubo.X/h, direcaoTubo.Y/h, 0);
             v = new Ponto(-u.Y, u.X, 0);   // Z × u: à esquerda
@@ -103,7 +105,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             if (forma == FormaRota.ViraESegue) vertices.Add(Mais(ponta, v, Planta(ponta, pe, v)));
             vertices.Add(pe);
 
-            bool estica = comecaNoTubo && inclinacao >= Aclive - 1e-9;
+            bool estica = comecaNoTubo && inclinacao >= Aclive - FolgaDeInclinacao;
             double minimo = MinimoEntreJoelhosMm(dnVentMm) - FolgaMm, livre = (dnPrumadaMm + dnVentMm)/2 - FolgaMm;
             double z = ponta.Z;
             for (int i = 1; i < vertices.Count; i++)
