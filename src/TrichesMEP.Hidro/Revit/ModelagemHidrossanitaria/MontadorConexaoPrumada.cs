@@ -339,7 +339,10 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                                 return null;
                             }
                             // A metade nova pode sair numa rede independente no commit: volta para a rede do trecho cortado.
-                            if (redeDoTrecho != null) FluxoTe.PreservarRede(doc, idTrecho, redeDoTrecho, divisao, documentos, Titulo);
+                            // Com o mesmo tipo de sistema o Revit funde a rede da prumada com a do ramal e o id que fica pode ser o do ramal (sonda de 16/12).
+                            if (redeDoTrecho != null)
+                                FluxoTe.PreservarRede(doc, idTrecho, idSistemaTubo == idSistemaPrumada
+                                    ? ((Pipe)doc.GetElement(idTrecho)).MEPSystem?.Id ?? redeDoTrecho : redeDoTrecho, divisao, documentos, Titulo);
                             // Prumada de outro sistema de ventilação liga mesmo assim, sem a conferência de sistema mantido.
                             divisao.Conferir(encaixe.PortaDoRamo, conferirSistema: idSistemaTubo == idSistemaPrumada);
                         }
