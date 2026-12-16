@@ -76,11 +76,12 @@ namespace TrichesMEP.Hidro.Comandos
                                     try { atual = Montar(atual.Forma); }
                                     catch (RecusaVentilacao ex)
                                     {
-                                        // Nem o L de antes monta mais: a ligação é esquecida, e o motivo é o dela.
+                                        // Nem o L de antes monta mais: a ligação é esquecida, e o aviso diz por quê.
                                         Log.Info("Conectar Prumada: o L anterior não remontou: " + ex.Message);
                                         Reverter(ref grupo);
                                         atual = null;
-                                        motivo = ex.Message;
+                                        motivo = "O outro L foi recusado: " + outra.Message + Environment.NewLine +
+                                            "A ligação não pôde ser remontada e foi desfeita: " + ex.Message;
                                     }
                                     Dialogos.Aviso(motivo);
                                 }
