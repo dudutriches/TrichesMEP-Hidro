@@ -35,6 +35,8 @@ jobs:
         run: dotnet test tests/TrichesMEP.Hidro.Core.Tests/TrichesMEP.Hidro.Core.Tests.csproj -c Release --no-build
       - name: Redes de regressão compilam contra o Core
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tests/regressao/compilar.ps1 -Core src/TrichesMEP.Hidro.Core/bin/Release/net48/TrichesMEP.Hidro.Core.dll -Saida "${{ runner.temp }}\regressao"
+      - name: Verificar tipos dos Estudos Preliminares
+        run: npx --yes --package=typescript@5.9.3 tsc -p tsconfig.json
       - name: Testes da interface
         run: node --test "tests/ui/*.test.mjs"
       - name: Scripts PowerShell (sintaxe 5.1 e ASCII)
@@ -51,7 +53,7 @@ jobs:
         run: |
           @(
             '### Coberto aqui (sem Revit)'
-            '- Compilação e testes do Core; testes da interface (node:test).'
+            '- Compilação e testes do Core; tipos dos Estudos Preliminares (tsc estrito); testes da interface (node:test).'
             '- Redes de regressão (tests/regressao): as cinco compilam contra o Core. Um renome ou uma assinatura nova que as quebre reprova aqui.'
             '- Scripts PowerShell: sintaxe no 5.1 e ASCII nos de distribuição.'
             '- instalar.ps1 e empacotar.ps1 com arquivos simulados.'

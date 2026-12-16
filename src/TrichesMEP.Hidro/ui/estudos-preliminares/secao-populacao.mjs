@@ -1,3 +1,4 @@
+// @ts-check
 // Seção População: a base do cálculo (modelo, manual ou parcelas guardadas), o que ela dá e as parcelas.
 import { formatarNumero } from '../comum/numeros.mjs';
 import { ocupacoes, CRITERIO_PERSONALIZADO } from './catalogo.mjs';
@@ -9,11 +10,14 @@ import * as loja from './loja.mjs';
 import { $, el, campo, seletor, entradaDeTexto, tabela, celula, botao } from './dom.mjs';
 import { numero, numerico, coeficientes } from './campos.mjs';
 
+/** @import { Parcela } from './documento.mjs' */
 const { estado } = loja;
 // O rótulo do botão btn-usar-parcelas, como está no index.html, citado nas mensagens.
 const USAR_PARCELAS = '“Calcular pelas parcelas preservadas”';
+/** @type {import('./dom.mjs').Opcao[]} */
 const BASES = [['', 'Escolher modo…', { desabilitada: true }], ['modelo', 'Calcular a partir do modelo'], ['manual', 'Informar população manualmente']];
 
+/** @param {loja.Painel} painel */
 function desenharBase(painel) {
   const { modo } = estado.estudo.populacao, host = $('modo-populacao'), manual = $('entrada-populacao-manual');
   // Trocar a base refaz este painel e os que dependem dela (consumo e resíduos).
@@ -39,6 +43,10 @@ function desenharResumo() {
   const peloModelo = estudo.populacao.modo === 'modelo', fonteId = estudo.coleta.fonteSelecionadaId;
   const estimativa = peloModelo ? estimarPopulacaoDoModelo(estudo, previa) : null, usada = calcularPopulacaoEstudo(estudo);
   const indisponivel = peloModelo && fonteId && !loja.origemCarregada(fonteId);
+  /**
+   * @param {string} rotulo
+   * @param {number | null} valor
+   */
   const calculado = (rotulo, valor) => {
     const grupo = el('div', undefined, 'campo-calculado'), saida = el('input');
     saida.readOnly = true;
@@ -50,11 +58,11 @@ function desenharResumo() {
   };
   host.replaceChildren();
   pendentes.replaceChildren();
-  if (peloModelo) calculado('População reconhecida no modelo (pessoas)', indisponivel ? null : estimativa.pessoasAgua);
+  if (estimativa) calculado('População reconhecida no modelo (pessoas)', indisponivel ? null : estimativa.pessoasAgua);
   calculado('População usada no cálculo (pessoas)', indisponivel ? null : usada.pessoasAgua);
   if (indisponivel) pendentes.append(el('p', 'A origem selecionada está indisponível ou descarregada. Escolha uma origem carregada e releia o modelo. Os dados anteriores permanecem guardados.', 'aviso aviso-atencao'));
-  if (peloModelo) pendentes.append(el('p', `${estimativa.reconhecidos} de ${estimativa.totalAmbientes} ambientes reconhecidos. ${estimativa.parcial ? 'Prévia parcial. ' : ''}${estimativa.revisaoPendente ? 'Revisão pendente.' : ''}`, 'ajuda'));
-  const { pendencias } = peloModelo ? estimativa : usada;
+  if (estimativa) pendentes.append(el('p', `${estimativa.reconhecidos} de ${estimativa.totalAmbientes} ambientes reconhecidos. ${estimativa.parcial ? 'Prévia parcial. ' : ''}${estimativa.revisaoPendente ? 'Revisão pendente.' : ''}`, 'ajuda'));
+  const { pendencias } = estimativa ?? usada;
   if (!pendencias.length) return;
   const lista = el('ul', undefined, 'pendencias-populacao');
   for (const pendencia of pendencias.slice(0, 5)) lista.append(el('li', pendencia.mensagem));
@@ -62,6 +70,7 @@ function desenharResumo() {
   pendentes.append(lista);
 }
 
+/** @param {loja.Painel} painel */
 function desenharParcelas(painel) {
   const host = $('parcelas'), { parcelas } = estado.estudo.populacao;
   host.replaceChildren();
@@ -71,7 +80,9 @@ function desenharParcelas(painel) {
   }
   const corpo = tabela(host, ['Descrição / origem', 'Critério', 'Quantidade', 'Repetições', 'Ação']);
   parcelas.forEach((parcela, indice) => {
-    const caminho = ['populacao', 'parcelas', indice], gravar = chave => valor => loja.gravar([...caminho, chave], valor, painel);
+    const caminho = ['populacao', 'parcelas', indice];
+    /** @type {<K extends 'descricao' | 'quantidade' | 'repeticoes' | 'perBed' | 'perCap'>(chave: K) => (valor: Parcela[K]) => void} */
+    const gravar = chave => valor => loja.gravar([...caminho, chave], valor, painel);
     const linha = el('tr'), descricao = entradaDeTexto(parcela.descricao, 'Descrição da parcela', gravar('descricao'));
     descricao.className = 'descricao';
     celula(linha, descricao, el('small', parcelaImportada(parcela) ? `${parcela.origemIds.length} ambiente(s) consolidado(s)` : 'Parcela manual'));
@@ -88,6 +99,7 @@ function desenharParcelas(painel) {
   });
 }
 
+/** @param {loja.Painel} painel */
 function desenharPopulacaoRegistrada(painel) {
   const host = $('campos-populacao');
   host.replaceChildren();
@@ -95,6 +107,10 @@ function desenharPopulacaoRegistrada(painel) {
   host.append(el('p', 'O consumo é calculado pelas parcelas e complementos. A população de água registrada acima não altera esses cálculos.', 'ajuda'));
 }
 
+/**
+ * @param {string} [criterio]
+ * @param {string} [descricao]
+ */
 function criarParcela(criterio, descricao) {
   loja.adicionarParcela(criterio, descricao);
   $('detalhes-populacao').open = true;

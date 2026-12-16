@@ -1,6 +1,11 @@
+// @ts-check
 import { imagensTanques } from './reservatorios-assets/mapa.mjs';
 
 // As fotos de catálogo podem representar uma família, e não cada capacidade individual.
+/**
+ * @param {string | undefined} marca
+ * @param {number | string | null | undefined} volume
+ */
 export function criarFiguraTanque(marca, volume) {
   const figura = document.createElement('figure');
   const capacidade = Number(volume);

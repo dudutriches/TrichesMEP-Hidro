@@ -101,6 +101,17 @@ test('item de lista que não é objeto: origem e parcela viram vazias, tanque fi
   assert.deepEqual(estudo.reservatorios.adotados, { inf: [null, tanque], sup: [5], unico: null });
 });
 
+test('pendência ou aviso que não é texto nem objeto sai da lista', () => {
+  const pendencia = { campo: 'c', mensagem: 'm' };
+  const estudo = completarEstudo({
+    coleta: { avisos: [null, 'AVISO', 3, { mensagem: 'm' }], pendencias: [null, pendencia, false] },
+    ambientes: [{ id: 'x', pendencias: [null, 'P', [1]] }],
+  });
+  assert.deepEqual(estudo.coleta.avisos, ['AVISO', { mensagem: 'm' }]);
+  assert.deepEqual(estudo.coleta.pendencias, [pendencia]);
+  assert.deepEqual(estudo.ambientes[0].pendencias, ['P']);
+});
+
 test('o que não tem a forma esperada vira o valor da ausência', () => {
   const estudo = completarEstudo({ ambientes: 'nenhum', coleta: null, populacao: { parcelas: {} }, reservatorios: [] });
   assert.deepEqual(estudo.ambientes, []);

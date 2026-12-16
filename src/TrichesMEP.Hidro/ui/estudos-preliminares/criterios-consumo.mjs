@@ -1,3 +1,4 @@
+// @ts-check
 import { ocupacoes, CRITERIO_PERSONALIZADO } from './catalogo.mjs';
 import { formatarNumero } from '../comum/numeros.mjs';
 import { el } from './dom.mjs';
@@ -6,7 +7,11 @@ import { semAcentos } from './rotulos.mjs';
 // O critério personalizado não tem coeficientes para consultar: fica só no formulário das parcelas.
 const criterios = ocupacoes.filter(regra => regra.id !== CRITERIO_PERSONALIZADO);
 
-/** Tabela de consulta dos critérios da referência. Consultar ou filtrar não altera nada; só "Usar critério" chama `usar(regra)`. */
+/**
+ * Tabela de consulta dos critérios da referência. Consultar ou filtrar não altera nada; só "Usar critério" chama `usar(regra)`.
+ * @param {HTMLElement} host
+ * @param {(regra: import('./catalogo.mjs').Ocupacao) => void} usar
+ */
 export function renderizarCriterios(host, usar) {
   const campo = el('label', undefined, 'entrada');
   const busca = el('input');

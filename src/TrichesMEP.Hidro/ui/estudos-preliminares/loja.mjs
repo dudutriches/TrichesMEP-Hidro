@@ -1,3 +1,4 @@
+// @ts-check
 // Estado da página e tudo o que o muda. Só este módulo escreve em `estado`; os painéis leem e declaram o que mostram
 // em observar(), e são redesenhados quando aquilo muda. O resultado calculado mora aqui, ao lado do estudo, e deixa
 // de valer a qualquer mudança no estudo.
@@ -7,17 +8,22 @@ import * as arquitetura from './arquitetura.mjs';
 import { calcularEstudo, calcularConsumo, populacaoDeResiduosPelasUnidades } from './calculos.mjs';
 import { carregada, selecaoDaOrigem, ESCOLHAS_DA_ORIGEM } from './origens.mjs';
 
-export const ABAS = ['agua', 'residuos'];
+/** @import { Adocao, Estudo, EstudoCompleto, Previa } from './documento.mjs' */
+/** @import { Origem, Selecao } from './origens.mjs' */
+
+export const ABAS = /** @type {const} */ (['agua', 'residuos']);
+/** @typedef {(typeof ABAS)[number]} Aba */
 
 export const estado = {
   estudo: novoEstudo(),
-  previa: null,          // leitura do modelo ainda não aplicada
-  fontes: [],            // origens que o C# oferece nesta janela
-  selecoes: new Map(),   // fase, opção e parâmetro escolhidos em cada origem
-  calculo: null,         // resultado do último "Calcular estudo"
+  previa: /** @type {Carga['previa']} */ (null),
+  fontes: /** @type {Origem[]} */ ([]),
+  selecoes: /** @type {Map<string, Selecao>} */ (new Map()),
+  calculo: /** @type {ReturnType<typeof calcularEstudo> | null} */ (null),
   calculoAtual: false,   // o estudo não mudou desde esse cálculo
+  fluxosAtuais: false,   // desde esse cálculo só mudaram contentores adotados: os fluxos de resíduos ainda valem
   alterado: false,       // há alteração que ainda não foi gravada
-  aba: ABAS[0],
+  aba: /** @type {Aba} */ (ABAS[0]),
   escuro: true,
   versao: '',
   mensagem: '',
@@ -25,19 +31,28 @@ export const estado = {
 
 // ---------- Painéis ----------
 
+/**
+ * @typedef {readonly (string | number)[]} Caminho
+ * @typedef {{ mostra: readonly Caminho[], desenhar: (painel: Painel) => void }} Painel
+ */
+/** @type {Painel[]} */
 const paineis = [];
+/** @param {Caminho} curto @param {Caminho} longo */
 const prefixo = (curto, longo) => curto.every((parte, i) => longo[i] === parte);
 
 /**
  * Registra um painel. `mostra` lista os caminhos do estado de que o desenho depende, por exemplo
  * ['estudo', 'populacao', 'modo'] ou ['previa']; `desenhar(painel)` roda quando muda qualquer coisa nesses caminhos.
  * O painel recebido identifica, nas edições, de onde elas vieram.
+ * @param {Painel['mostra']} mostra
+ * @param {Painel['desenhar']} desenhar
  */
 export function observar(mostra, desenhar) {
   paineis.push({ mostra, desenhar });
 }
 
 // `de` é o painel cujo controle fez a mudança: ele já mostra o valor novo e não é redesenhado, para o foco não se perder.
+/** @param {Caminho} caminho @param {Painel | null} [de] */
 function mudou(caminho, de = null) {
   for (const painel of paineis)
     if (painel !== de && painel.mostra.some(m => prefixo(m, caminho) || prefixo(caminho, m))) painel.desenhar(painel);
@@ -45,29 +60,49 @@ function mudou(caminho, de = null) {
 
 export const redesenharTudo = () => mudou([]);
 
+/** @param {Caminho} caminho @param {Painel | null} [de] */
 function estudoMudou(caminho, de) {
   estado.alterado = true;
-  const valia = estado.calculoAtual;
+  const valia = estado.calculoAtual, fluxosValiam = estado.fluxosAtuais;
   estado.calculoAtual = false;
+  // Adotar contentor não muda os fluxos de resíduos: dá para adotar em várias frações antes de calcular de novo.
+  if (!prefixo(['estudo', 'residuos', 'adotados'], caminho)) estado.fluxosAtuais = false;
   mudou(caminho, de);
-  if (valia) mudou(['calculo', 'atual'], de);
+  if (valia || fluxosValiam !== estado.fluxosAtuais) mudou(['calculo', 'atual'], de);
 }
 
 // ---------- Leitura ----------
 
-export const ler = caminho => caminho.reduce((valor, chave) => valor[chave], estado.estudo);
-/** O estudo como segue para o C#. */
+/**
+ * Os campos da tela percorrem objetos e listas com o mesmo caminho. Só o controle
+ * que pediu a leitura sabe se o valor final é número, texto ou marcação.
+ * @param {Caminho} caminho
+ * @returns {unknown}
+ */
+export function ler(caminho) {
+  /** @type {unknown} */
+  let valor = estado.estudo;
+  for (const chave of caminho) valor = /** @type {Record<string, unknown>} */ (valor)[chave];
+  return valor;
+}
+/** @returns {EstudoCompleto} O estudo como segue para o C#. */
 export const obterEstudo = () => JSON.parse(JSON.stringify(estado.estudo));
+/** @param {string | null | undefined} id */
 export const origemCarregada = id => estado.fontes.find(f => f.id === id && carregada(f));
 export const origemSelecionada = () => origemCarregada(estado.estudo.coleta.fonteSelecionadaId);
-export const selecaoAtual = () => estado.selecoes.get(origemSelecionada()?.id);
+export function selecaoAtual() {
+  const origem = origemSelecionada();
+  return origem && estado.selecoes.get(origem.id);
+}
 
 // ---------- O que chega do C# ----------
 
-// As seleções de leituras anteriores voltam dentro das origens do estudo e da prévia.
-function restaurarSelecoes() {
+// As seleções de leituras anteriores voltam dentro das origens do estudo e da prévia. As da última leitura pedida vêm
+// na carga e valem sobre as do estudo: se a leitura não terminou, a escolha não se perde; se terminou, vale a da prévia.
+/** @param {Selecao[]} [pedidas] */
+function restaurarSelecoes(pedidas = []) {
   estado.selecoes = new Map();
-  for (const lida of [...estado.estudo.coleta.fontes, ...(estado.previa?.fontes ?? [])]) {
+  for (const lida of [...estado.estudo.coleta.fontes, ...pedidas.map(selecao => ({ id: selecao.fonteId, selecao })), ...(estado.previa?.fontes ?? [])]) {
     const fonte = origemCarregada(lida.id);
     if (fonte && lida.selecao?.fonteId === fonte.id) estado.selecoes.set(fonte.id, selecaoDaOrigem(fonte, lida.selecao));
   }
@@ -75,34 +110,51 @@ function restaurarSelecoes() {
   if (selecionada && !estado.selecoes.has(selecionada.id)) estado.selecoes.set(selecionada.id, selecaoDaOrigem(selecionada));
 }
 
-function receberEstudo(documento, alteracoesPendentes) {
+/** @param {Estudo | null} documento @param {boolean} alteracoesPendentes @param {Selecao[]} [pedidas] */
+function receberEstudo(documento, alteracoesPendentes, pedidas) {
   estado.estudo = documento ? completarEstudo(documento) : novoEstudo();
   estado.alterado = alteracoesPendentes === true;
   estado.calculo = null;
-  estado.calculoAtual = false;
+  estado.calculoAtual = estado.fluxosAtuais = false;
   estado.mensagem = '';
-  restaurarSelecoes();
+  restaurarSelecoes(pedidas);
 }
 
-/** Carga da janela: o estudo em andamento (null na primeira abertura), as origens do modelo e a prévia de uma leitura. */
+/**
+ * @typedef {object} Carga
+ * @property {Estudo | null} estudo Nulo na primeira abertura.
+ * @property {Origem[]} fontes
+ * @property {Previa | null} previa
+ * @property {boolean} alteracoesPendentes
+ * @property {Aba | null} aba
+ * @property {{ IsDarkTheme: boolean }} preferencias
+ * @property {string} versao
+ * @property {Selecao[] | null} [selecoes] As da última leitura pedida: voltam mesmo quando ela não termina.
+ */
+
+/** @param {Carga} dados */
 export function receberCarga(dados) {
   estado.previa = dados.previa ? copiar(dados.previa) : null;
   estado.fontes = copiar(dados.fontes ?? []);
-  if (ABAS.includes(dados.aba)) estado.aba = dados.aba;
+  if (dados.aba != null && ABAS.includes(dados.aba)) estado.aba = dados.aba;
   if (typeof dados.preferencias?.IsDarkTheme === 'boolean') estado.escuro = dados.preferencias.IsDarkTheme;
   estado.versao = dados.versao ?? '';
-  receberEstudo(dados.estudo, dados.alteracoesPendentes);
+  receberEstudo(dados.estudo, dados.alteracoesPendentes, dados.selecoes ?? []);
   redesenharTudo();
 }
 
-/** Estudo aberto de um arquivo: substitui o da página e descarta a prévia, que era de outro estudo. */
+/**
+ * Estudo aberto de um arquivo: substitui o da página e descarta a prévia, que era de outro estudo.
+ * @param {Estudo} documento
+ * @param {boolean} alteracoesPendentes
+ */
 export function receberEstudoAberto(documento, alteracoesPendentes) {
   estado.previa = null;
   receberEstudo(documento, alteracoesPendentes);
   redesenharTudo();
 }
 
-/** O C# gravou o estudo como estava na página: nada muda na tela além de não haver mais o que gravar. */
+/** @param {boolean} alteracoesPendentes O C# gravou o estudo como estava na página. */
 export function estudoGravado(alteracoesPendentes) {
   estado.alterado = alteracoesPendentes === true;
 }
@@ -114,6 +166,7 @@ export function avisar(texto = '') {
   mudou(['mensagem']);
 }
 
+/** @param {Aba} aba */
 export function escolherAba(aba) {
   estado.aba = ABAS.includes(aba) ? aba : ABAS[0];
   mudou(['aba']);
@@ -127,16 +180,29 @@ export function alternarTema() {
 
 // ---------- Edição do estudo ----------
 
-/** Aplica `fn` ao estudo. `caminho` é a parte do estudo que `fn` altera; `de`, o painel do controle que pediu. */
+/**
+ * @param {Caminho} caminho Parte do estudo alterada.
+ * @param {(estudo: EstudoCompleto) => void} fn
+ * @param {Painel | null} [de] Painel do controle que pediu a edição.
+ */
 export function editar(caminho, fn, de = null) {
   fn(estado.estudo);
   estudoMudou(['estudo', ...caminho], de);
 }
 
+/**
+ * @param {Caminho} caminho
+ * @param {string | boolean | number | null | undefined} valor
+ * @param {Painel | null} [de]
+ */
 export function gravar(caminho, valor, de = null) {
-  editar(caminho, () => { ler(caminho.slice(0, -1))[caminho.at(-1)] = valor; }, de);
+  editar(caminho, () => {
+    const objeto = /** @type {Record<string, unknown>} */ (ler(caminho.slice(0, -1)));
+    objeto[caminho[caminho.length - 1]] = valor;
+  }, de);
 }
 
+/** @param {string} id @param {Painel} [de] */
 export function escolherOrigem(id, de) {
   estado.estudo.coleta.fonteSelecionadaId = id || null;
   const fonte = origemCarregada(id);
@@ -145,22 +211,42 @@ export function escolherOrigem(id, de) {
 }
 
 // A seleção só segue com o pedido de leitura, mas mudá-la conta como alteração do estudo, como sempre contou.
+/**
+ * @param {(typeof ESCOLHAS_DA_ORIGEM)[number]['chave']} chave
+ * @param {string} valor
+ * @param {Painel} [de]
+ */
 export function escolherNaOrigem(chave, valor, de) {
-  const selecao = selecaoAtual(), { definidaPor } = ESCOLHAS_DA_ORIGEM.find(escolha => escolha.chave === chave);
+  const selecao = selecaoAtual();
+  if (!selecao) return;
+  const definidaPor = ESCOLHAS_DA_ORIGEM.find(escolha => escolha.chave === chave)?.definidaPor;
   selecao[chave] = valor || null;
   if (definidaPor) selecao[definidaPor] = 'manual';
   estudoMudou(['selecoes'], de);
 }
 
+/**
+ * @template {keyof Adocao} K
+ * @param {number} indice
+ * @param {K} chave
+ * @param {Adocao[K]} valor
+ * @param {Painel} [de]
+ */
 export const editarAdocao = (indice, chave, valor, de) =>
   editar(['ambientes', indice], estudo => arquitetura.editarAdocao(estudo, indice, chave, valor), de);
 
-/** Confirmações da coleta (origens distintas, leitura parcial conferida): mudá-las pede nova consolidação. */
+/**
+ * Mudar uma confirmação pede nova consolidação.
+ * @param {'ocorrenciasDistintasConfirmadas' | 'leituraParcialConfirmada'} chave
+ * @param {boolean} valor
+ * @param {Painel} [de]
+ */
 export const confirmarNaColeta = (chave, valor, de) => editar(['coleta', chave], estudo => {
   estudo.coleta[chave] = valor;
   arquitetura.exigirReconsolidacao(estudo);
 }, de);
 
+/** @param {string} justificativa */
 export const justificarLeitura = justificativa =>
   editar(['coleta', 'justificativaLeitura'], estudo => arquitetura.justificarLeitura(estudo, justificativa));
 
@@ -178,6 +264,7 @@ export function calcularPelasParcelasGuardadas() {
 
 // ---------- Ações que trocam o estudo ou adotam um valor calculado ----------
 
+/** @param {EstudoCompleto} estudo @param {string} mensagem */
 function trocarEstudo(estudo, mensagem) {
   estado.estudo = estudo;
   estado.mensagem = mensagem;
@@ -204,7 +291,7 @@ export function consolidar() {
 
 export function recalcular() {
   estado.calculo = calcularEstudo(estado.estudo);
-  estado.calculoAtual = true;
+  estado.calculoAtual = estado.fluxosAtuais = true;
   mudou(['calculo']);
   avisar(estado.calculo.completo ? 'Cálculo atualizado. Confira os valores e critérios antes de emitir.'
     : 'Cálculo preliminar: resolva as pendências listadas no resumo.');
@@ -214,7 +301,7 @@ export function recalcular() {
 /** Adota o consumo estimado, arredondado ao litro. Só por pedido do usuário: calcular nunca adota. */
 export function aplicarConsumoEstimado() {
   const { estimadoLdia } = calcularConsumo(estado.estudo);
-  if (!Number.isFinite(estimadoLdia)) return avisar('Complete as parcelas de consumo antes de aplicar o estimado.');
+  if (estimadoLdia == null || !Number.isFinite(estimadoLdia)) return avisar('Complete as parcelas de consumo antes de aplicar o estimado.');
   gravar(['consumo', 'adotadoLdia'], Math.round(estimadoLdia));
   avisar('Consumo estimado aplicado ao consumo adotado.');
 }

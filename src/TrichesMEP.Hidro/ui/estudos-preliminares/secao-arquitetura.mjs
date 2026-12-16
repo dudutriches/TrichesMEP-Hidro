@@ -1,3 +1,4 @@
+// @ts-check
 // Seção Arquitetura e a revisão dos dados do modelo: escolha da origem, leitura, prévia, avisos e ambientes.
 import { ocupacoes, CRITERIO_PERSONALIZADO, CRITERIO_RESIDENCIAL } from './catalogo.mjs';
 import { mensagemDaPendencia } from './documento.mjs';
@@ -9,14 +10,24 @@ import * as sessao from './sessao.mjs';
 import { $, el, campo, confirmacao, seletor, caixa, entradaDeTexto, tabela, celula } from './dom.mjs';
 import { numero, coeficientes } from './campos.mjs';
 
+/** @import { Adocao, Ambiente } from './documento.mjs' */
+/** @import { Opcao } from './dom.mjs' */
+
 const { estado } = loja;
+/** @type {[NonNullable<Adocao['uso']>, string][]} */
 const USOS = [['', 'Classificar…'], ['dormitorio', 'Dormitório'], ['areaComum', 'Área comum'], ['loja', 'Loja complementar'], ['ocupacao', 'Outra ocupação'], ['ignorar', 'Ignorar']];
+/** @type {Opcao[]} */
 const CRITERIOS_DE_DORMITORIO = ocupacoes.filter(o => o.dorm).map(o => [o.id, o.label]);
 
+/** @param {loja.Painel} painel */
 function desenharSeletorDeOrigem(painel) {
   const atual = estado.estudo.coleta.fonteSelecionadaId ?? '';
-  const opcoes = [['', 'Escolher projeto ou vínculo…'],
-    ...estado.fontes.map(f => [f.id, `${f.nome}${carregada(f) ? '' : ' · Descarregado'}`, { desabilitada: !carregada(f) }])];
+  /** @type {Opcao[]} */
+  const opcoes = [['', 'Escolher projeto ou vínculo…']];
+  for (const fonte of estado.fontes) {
+    const disponivel = carregada(fonte);
+    opcoes.push([fonte.id, `${fonte.nome}${disponivel ? '' : ' · Descarregado'}`, { desabilitada: !disponivel }]);
+  }
   // A origem escolhida antes pode ter saído do projeto: continua mostrada, mas não pode ser escolhida de novo.
   if (atual && !estado.fontes.some(f => f.id === atual)) opcoes.push([atual, 'Origem indisponível — selecione novamente', { desabilitada: true }]);
   const lista = seletor(atual, opcoes, 'Modelo de arquitetura', id => loja.escolherOrigem(id, painel));
@@ -25,6 +36,7 @@ function desenharSeletorDeOrigem(painel) {
   campo($('fontes'), 'Modelo de arquitetura', lista);
 }
 
+/** @param {loja.Painel} painel */
 function desenharOpcoesDaOrigem(painel) {
   const grade = $('opcoes-origem'), fonte = loja.origemSelecionada(), selecao = loja.selecaoAtual();
   $('btn-coletar').disabled = !selecao;
@@ -32,7 +44,7 @@ function desenharOpcoesDaOrigem(painel) {
     : estado.fontes.some(carregada) ? 'Escolha o modelo de arquitetura para iniciar a leitura.'
     : 'Nenhum modelo de arquitetura está disponível para leitura.';
   grade.replaceChildren();
-  if (selecao) {
+  if (selecao && fonte) {
     for (const { chave, rotulo, lista } of ESCOLHAS_DA_ORIGEM) {
       // null: o C# não montou a lista ao abrir, porque ela percorre a origem inteira; só sob pedido.
       if (lista === 'parametrosUnidade' && fonte[lista] === null) {
@@ -44,7 +56,9 @@ function desenharOpcoesDaOrigem(painel) {
         grade.append(el('p', 'Opcional. A lista percorre todos os elementos da origem; num vínculo IFC grande pode levar alguns segundos, com a janela fechada.', 'ajuda'));
         continue;
       }
-      const opcoes = [['', 'Escolher…'], ...(fonte[lista] ?? []).map(opcao => [valorDaOpcao(opcao), rotuloDaOpcao(opcao)])];
+      /** @type {Opcao[]} */
+      const opcoes = [['', 'Escolher…']];
+      for (const opcao of fonte[lista] ?? []) opcoes.push([valorDaOpcao(opcao), rotuloDaOpcao(opcao)]);
       campo(grade, rotulo, seletor(selecao[chave], opcoes, `${rotulo} · ${fonte.nome}`, valor => loja.escolherNaOrigem(chave, valor, painel)));
     }
     if (selecao.faseDefinidaPor) grade.append(el('p', `Fase: ${selecao.faseDefinidaPor}. Confira essa seleção antes de usar a população.`, 'ajuda'));
@@ -66,6 +80,7 @@ function desenharPrevia() {
   $('previa').textContent = `Prévia: ${previa.ambientes?.length ?? 0} ambientes, ${previa.fontes?.length ?? 0} origens. ${novos} novos, ${alterados} alterados, ${retirados} retirados. Aplicar pode substituir os dados destas origens; os demais permanecem. ${(previa.pendencias ?? []).map(mensagemDaPendencia).join(' · ')}`;
 }
 
+/** @param {loja.Painel} painel */
 function desenharAvisosDaLeitura(painel) {
   const host = $('avisos-leitura'), { coleta } = estado.estudo;
   host.replaceChildren();
@@ -84,12 +99,17 @@ function desenharAvisosDaLeitura(painel) {
   host.append(bloco);
 }
 
+/**
+ * @param {loja.Painel} painel
+ * @param {Ambiente} ambiente
+ * @param {number} indice
+ */
 function linhaDoAmbiente(painel, ambiente, indice) {
   const { adotado, lido, origem } = ambiente, nome = nomeDaLinha(ambiente), linha = el('tr');
   const revisado = caixa(adotado.revisado, `Revisado · ${nome}`, valor => loja.gravar(['ambientes', indice, 'adotado', 'revisado'], valor, painel));
   // Editar o adotado retira a confirmação da linha. Uso e critério decidem quais campos a linha tem: a tabela é refeita.
+  /** @type {<K extends keyof Adocao>(chave: K) => (valor: Adocao[K]) => void} */
   const editar = chave => valor => { revisado.checked = false; loja.editarAdocao(indice, chave, valor, painel); };
-  const reclassificar = chave => valor => loja.editarAdocao(indice, chave, valor);
   celula(linha, caixa(adotado.incluir, `Incluir ${nome}`, editar('incluir')));
   const identidade = celula(linha, el('strong', `${nome} ${lido.numero ?? ''}`),
     el('small', `${lido.nivel ?? 'Nível não informado'} · ${lido.unidade ?? 'Unidade não lida'}`),
@@ -97,9 +117,12 @@ function linhaDoAmbiente(painel, ambiente, indice) {
     el('small', `Propriedade: ${lido.area?.propriedade ?? 'não identificada'}`),
     el('small', `Origem ${origem.fonteId ?? ''} · elemento ${origem.elementoId ?? ''}`));
   if (ambiente.pendencias.length) identidade.append(el('small', ambiente.pendencias.map(mensagemDaPendencia).join(' · ')));
-  const uso = celula(linha, seletor(adotado.uso, USOS, `Uso adotado · ${nome}`, reclassificar('uso')));
+  const uso = celula(linha, seletor(adotado.uso, USOS, `Uso adotado · ${nome}`, valor => {
+    const escolhido = USOS.find(([id]) => id === valor);
+    if (escolhido) loja.editarAdocao(indice, 'uso', escolhido[0]);
+  }));
   if (adotado.uso === 'ocupacao' || adotado.uso === 'dormitorio')
-    uso.append(seletor(adotado.criterio ?? CRITERIO_RESIDENCIAL, adotado.uso === 'dormitorio' ? CRITERIOS_DE_DORMITORIO : OPCOES_DE_CRITERIO, `Critério · ${nome}`, reclassificar('criterio')));
+    uso.append(seletor(adotado.criterio ?? CRITERIO_RESIDENCIAL, adotado.uso === 'dormitorio' ? CRITERIOS_DE_DORMITORIO : OPCOES_DE_CRITERIO, `Critério · ${nome}`, valor => loja.editarAdocao(indice, 'criterio', valor)));
   if (adotado.uso === 'ocupacao') uso.append(numero(adotado.quantidade, `Quantidade · ${nome}`, editar('quantidade')));
   if (adotado.criterio === CRITERIO_PERSONALIZADO) uso.append(...coeficientes(adotado, editar, ` · ${nome}`));
   celula(linha, numero(adotado.areaM2, `Área adotada · ${nome}`, editar('areaM2')));
@@ -108,6 +131,7 @@ function linhaDoAmbiente(painel, ambiente, indice) {
   return linha;
 }
 
+/** @param {loja.Painel} painel */
 function desenharAmbientes(painel) {
   const host = $('ambientes'), { ambientes } = estado.estudo;
   host.replaceChildren();
@@ -121,7 +145,7 @@ function desenharAmbientes(painel) {
 
 function lerModelo() {
   const fonte = loja.origemSelecionada(), selecao = loja.selecaoAtual();
-  if (!selecao) return loja.avisar('Selecione uma origem carregada para ler os ambientes.');
+  if (!selecao || !fonte) return loja.avisar('Selecione uma origem carregada para ler os ambientes.');
   if (!selecao.faseId || !selecao.opcaoId) {
     loja.avisar(`Escolha a fase e a opção de projeto de ${fonte.nome} na revisão dos dados antes da leitura.`);
     $('detalhes-leitura-modelo').open = true;

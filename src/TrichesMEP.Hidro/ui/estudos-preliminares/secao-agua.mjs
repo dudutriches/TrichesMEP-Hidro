@@ -1,3 +1,4 @@
+// @ts-check
 // Seções Consumo diário e Reservatórios.
 import { formatarNumero } from '../comum/numeros.mjs';
 import { catalogoTanques, MARCA_PERSONALIZADA } from './catalogo.mjs';
@@ -8,16 +9,24 @@ import * as loja from './loja.mjs';
 import { $, el, campo, seletor, botao } from './dom.mjs';
 import { numerico, escolhido } from './campos.mjs';
 
+/** @import { Opcao } from './dom.mjs' */
+/** @import { Consumo, Reservatorios } from './documento.mjs' */
+
 const { estado } = loja;
+/** @type {[keyof Consumo['complementos'], string][]} */
 const COMPLEMENTOS = [['areasComunsM2', 'Áreas comuns manuais (m²)'], ['lojasM2', 'Lojas complementares manuais (m²)'],
   ['lojasDivisor', 'Área por pessoa nas lojas (m²/pessoa)'], ['zeladores', 'Zeladoria (pessoas)'],
   ['zeladoriaLdiaPorPessoa', 'Consumo zeladoria (L/pessoa·dia, opcional)'], ['lavanderiaMaquinas', 'Lavanderia (máquinas)'],
   ['lavanderiaLmaquina', 'Lavanderia (L/máquina·dia)']];
+/** @type {[keyof Reservatorios, string][]} */
 const RESERVA = [['dias', 'Autonomia (dias)'], ['inferiorPercentual', 'Parcela inferior (%)'], ['rtiL', 'RTI informada (L)']];
+/** @type {[Reservatorios['configuracao'], string][]} */
 const CONFIGURACOES = [['dividido', 'Inferior + superior'], ['unico', 'Reservatório único']];
 // A tela oferece as marcas do catálogo e o tanque personalizado; as cisternas da referência só entram por arquivo.
+/** @type {[string, string][]} */
 const MARCAS = [...Object.keys(catalogoTanques), MARCA_PERSONALIZADA].map(marca => [marca, marca]);
 
+/** @param {loja.Painel} painel */
 function desenharConsumo(painel) {
   const host = $('campos-consumo'), { estudo } = estado, guardadas = estudo.consumo.complementosModelo;
   host.replaceChildren();
@@ -28,6 +37,7 @@ function desenharConsumo(painel) {
     host.append(el('p', `Consolidados da arquitetura: áreas comuns ${formatarNumero(guardadas.areasComunsM2)} m²; lojas ${formatarNumero(guardadas.lojasM2)} m².`, 'ajuda'));
 }
 
+/** @param {loja.Painel} painel */
 function desenharReserva(painel) {
   const host = $('campos-reservatorios');
   host.replaceChildren();
@@ -35,14 +45,17 @@ function desenharReserva(painel) {
   escolhido(painel, host, 'Configuração', ['reservatorios', 'configuracao'], CONFIGURACOES, { nome: 'Configuração dos reservatórios' });
 }
 
+/** @param {loja.Painel} painel */
 function desenharTanques(painel) {
   const host = $('tanques'), { configuracao } = estado.estudo.reservatorios;
   host.replaceChildren();
   for (const grupo of GRUPOS_DA_CONFIGURACAO[configuracao === 'unico' ? 'unico' : 'dividido']) {
     const titulo = nomeDoReservatorio[grupo], caminho = ['reservatorios', 'adotados', grupo];
     host.append(el('h3', `${titulo} · capacidade adotada`));
-    (loja.ler(caminho) ?? []).forEach((tanque, indice) => {
-      const remover = botao('Remover tanque', () => loja.editar(caminho, () => { loja.ler(caminho).splice(indice, 1); }));
+    estado.estudo.reservatorios.adotados[grupo]?.forEach((tanque, indice) => {
+      const remover = botao('Remover tanque', () => loja.editar(caminho, estudo => {
+        estudo.reservatorios.adotados[grupo]?.splice(indice, 1);
+      }));
       // Algo na lista que não é tanque veio do arquivo: o cálculo já o aponta como pendência; aqui ele só pode sair.
       if (!ehObjeto(tanque)) {
         const aviso = el('div', undefined, 'grade-campos');
@@ -53,17 +66,26 @@ function desenharTanques(painel) {
       const item = [...caminho, indice], foto = el('div'), linha = el('div', undefined, 'grade-campos');
       foto.append(criarFiguraTanque(tanque.marca, tanque.tamanhoL));
       // A marca decide como o volume é informado (lista do catálogo ou número digitado): trocá-la refaz o painel.
-      campo(linha, 'Marca', seletor(tanque.marca, MARCAS, `Marca ${titulo}`, marca => loja.editar(item, () => {
-        Object.assign(loja.ler(item), { marca, tamanhoL: null });
+      campo(linha, 'Marca', seletor(tanque.marca, MARCAS, `Marca ${titulo}`, marca => loja.editar(item, estudo => {
+        const atual = estudo.reservatorios.adotados[grupo]?.[indice];
+        if (atual) {
+          atual.marca = marca;
+          atual.tamanhoL = null;
+        }
       })));
       if (tanque.marca === MARCA_PERSONALIZADA) numerico(painel, linha, 'Volume nominal (L)', [...item, 'tamanhoL']);
-      else campo(linha, 'Volume de catálogo (L)', seletor(tanque.tamanhoL, [['', 'Escolher…'], ...(catalogoTanques[tanque.marca] ?? []).map(v => [v, `${v} L`])],
-        `Volume ${titulo}`, texto => {
+      else {
+        /** @type {Opcao[]} */
+        const volumes = [['', 'Escolher…']];
+        // A marca vem do arquivo: "constructor" ou "__proto__" não são marcas do catálogo.
+        for (const volume of Object.hasOwn(catalogoTanques, tanque.marca) ? catalogoTanques[tanque.marca] : []) volumes.push([volume, `${volume} L`]);
+        campo(linha, 'Volume de catálogo (L)', seletor(tanque.tamanhoL, volumes, `Volume ${titulo}`, texto => {
           // Só a foto é trocada: o seletor continua o mesmo, com o foco onde estava.
           const volume = texto ? Number(texto) : null;
           loja.gravar([...item, 'tamanhoL'], volume, painel);
           foto.replaceChildren(criarFiguraTanque(tanque.marca, volume));
         }));
+      }
       numerico(painel, linha, 'Quantidade', [...item, 'quantidade']);
       numerico(painel, linha, 'Volume útil por tanque (L, opcional)', [...item, 'utilL']);
       linha.append(remover);

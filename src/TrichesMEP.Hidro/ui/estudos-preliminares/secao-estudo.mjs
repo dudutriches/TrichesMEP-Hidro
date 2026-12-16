@@ -1,3 +1,4 @@
+// @ts-check
 // O que vale para o estudo inteiro: identificação, mensagens, tema, resumo calculado e os comandos do cabeçalho.
 import { referencia } from './catalogo.mjs';
 import { MEMORIAL_INTEGRADO, MEMORIAL_DE_RESIDUOS } from './memorial.mjs';
@@ -8,9 +9,11 @@ import { $, el } from './dom.mjs';
 import { textual } from './campos.mjs';
 
 const { estado } = loja;
+/** @type {[keyof import('./documento.mjs').Identificacao, string][]} */
 const IDENTIFICACAO = [['obra', 'Obra'], ['cliente', 'Cliente'], ['responsavel', 'Responsável técnico'], ['registro', 'Registro profissional'],
   ['art', 'ART'], ['endereco', 'Endereço'], ['revisao', 'Revisão']];
 
+/** @param {loja.Painel} painel */
 function desenharIdentificacao(painel) {
   const host = $('campos-identificacao');
   host.replaceChildren();
@@ -20,7 +23,7 @@ function desenharIdentificacao(painel) {
 
 // O resumo só aparece enquanto vale para o estudo como está; qualquer mudança pede novo cálculo.
 function desenharResultado() {
-  if (estado.calculoAtual) $('painel-resultado').innerHTML = renderizarResultado(estado.calculo, estado.aba);
+  if (estado.calculoAtual && estado.calculo) $('painel-resultado').innerHTML = renderizarResultado(estado.calculo, estado.aba);
   else $('painel-resultado').replaceChildren(el('p', 'Premissas alteradas. Calcule novamente para atualizar o resumo.', 'vazio'));
 }
 
@@ -32,16 +35,19 @@ function desenharTema() {
 const mensagemDescarte = 'Este estudo tem alterações não salvas. Deseja descartá-las e continuar?';
 const podeDescartar = () => !estado.alterado || confirm(mensagemDescarte);
 
+// No X e no Alt+F4, o campo pode ainda aguardar o evento change que um clique no botão já dispararia.
+function mensagemAoFechar() {
+  const campo = document.activeElement;
+  if (campo?.matches('input, textarea')) {
+    const entrada = /** @type {HTMLInputElement | HTMLTextAreaElement} */ (campo);
+    entrada.blur();
+    if (entrada.isConnected) entrada.focus({ preventScroll: true });
+  }
+  return estado.alterado ? mensagemDescarte : '';
+}
+
 export function iniciarEstudo() {
-  // No X e no Alt+F4, o campo pode ainda aguardar o evento change que um clique no botão já dispararia.
-  globalThis.mensagemAoFechar = () => {
-    const campo = document.activeElement;
-    if (campo?.matches('input, textarea')) {
-      campo.blur();
-      if (campo.isConnected) campo.focus({ preventScroll: true });
-    }
-    return estado.alterado ? mensagemDescarte : '';
-  };
+  Object.assign(globalThis, { mensagemAoFechar });
   loja.observar([['estudo', 'nome'], ['estudo', 'identificacao']], desenharIdentificacao);
   loja.observar([['calculo'], ['aba']], desenharResultado);
   loja.observar([['tema']], desenharTema);

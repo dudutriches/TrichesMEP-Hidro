@@ -1,4 +1,6 @@
+// @ts-check
 // Correspondencias explicitas do Recalque 49; veja proveniencia.json.
+/** @type {Record<string, Record<number, string>>} */
 const mapa = {
   "Fortlev": {
     "500": "fortlev-t500.webp",

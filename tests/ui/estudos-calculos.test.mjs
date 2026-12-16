@@ -112,6 +112,38 @@ test('entrada inválida e estouro não produzem totais definitivos', () => {
   assert.equal(motor.calcularPopulacao([]).ok, false);
 });
 
+test('opcional apagado (null) vale como não informado: útil igual ao nominal e zeladoria pelo per capita residencial', () => {
+  const s = estudo();
+  s.reservatorios.adotados.inf = [{ marca: 'Fortlev', tamanhoL: 5000, quantidade: 2, utilL: null }];
+  s.consumo.complementos = { zeladores: 1, zeladoriaLdiaPorPessoa: null };
+  const r = motor.calcularEstudo(s);
+  assert.equal(r.reservatorios.grupos.find(g => g.id === 'inf').adotadoL, 10000);
+  assert.equal(r.consumo.complementos.find(p => p.id === 'zeladoria').consumoLdia, 200);
+  assert.deepEqual(r.pendencias.filter(p => /utilL|zeladoria/.test(p.campo)), []);
+});
+
+test('complemento com entrada pendente fica sem conta e sem memória, sem pendência em cascata', () => {
+  const s = estudo(); s.consumo.complementos = { lojasM2: 30, lojasDivisor: 0, zeladores: null };
+  const r = motor.calcularEstudo(s);
+  const lojas = r.consumo.complementos.find(p => p.id === 'lojas'), zeladoria = r.consumo.complementos.find(p => p.id === 'zeladoria');
+  assert.deepEqual([lojas.consumoLdia, lojas.memoria, zeladoria.consumoLdia, zeladoria.memoria], [null, null, null, null]);
+  assert.deepEqual(r.pendencias.filter(p => p.campo.startsWith('consumo.')).map(p => p.campo), ['consumo.lojasDivisor', 'consumo.zeladores']);
+});
+
+test('todo critério do catálogo, menos o personalizado, traz os dois coeficientes', () => {
+  // Sem coeficiente, a parcela vira pendência no cálculo; aqui o catálogo é conferido antes de chegar à tela.
+  for (const regra of catalogo.ocupacoes.filter(o => o.id !== catalogo.CRITERIO_PERSONALIZADO))
+    assert.ok(Number.isFinite(regra.perBed) && Number.isFinite(regra.perCap), regra.id);
+});
+
+test('marca com nome de membro de Object vinda do arquivo vira pendência, sem derrubar o cálculo', () => {
+  for (const marca of ['constructor', '__proto__', 'toString']) {
+    const s = estudo(); s.reservatorios.adotados.inf = [{ marca, tamanhoL: 5000, quantidade: 2 }];
+    let r; assert.doesNotThrow(() => { r = motor.calcularEstudo(s); }, marca);
+    assert.ok(r.pendencias.some(p => p.campo === 'reservatorios.adotados.inf.0.marca'), marca);
+  }
+});
+
 test('reserva insuficiente usa volume útil e registra déficit', () => {
   const s = estudo(); s.reservatorios.adotados.inf = { marca: 'Fortlev', tamanhoL: 5000, quantidade: 2, utilL: 4500 };
   const r = motor.calcularEstudo(s);

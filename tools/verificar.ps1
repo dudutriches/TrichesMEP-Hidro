@@ -32,6 +32,8 @@ $etapas = @(
        Argumentos = $opcoesPowerShell + @('tests/regressao/compilar.ps1',
            '-Core', 'src/TrichesMEP.Hidro.Core/bin/Release/net48/TrichesMEP.Hidro.Core.dll',
            '-Saida', '.local/verificacao/regressao') }
+    @{ Nome = 'Tipos dos Estudos Preliminares'; Comando = 'npx.cmd'
+       Argumentos = @('--yes', '--package=typescript@5.9.3', 'tsc', '-p', 'tsconfig.json') }
     @{ Nome = 'Testes da interface'; Comando = 'node.exe'
        Argumentos = @('--test', 'tests/ui/*.test.mjs') }
     @{ Nome = 'Checagem dos scripts PowerShell'; Comando = $powershell

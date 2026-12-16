@@ -206,6 +206,20 @@ test('fase do contexto é registrada; vínculo ambíguo pede revisão em Popula�
   assert.match($('mensagem').textContent,/fase.*revisão/);
 });
 
+test('leitura que não volta devolve a fase escolhida; a que volta mostra a da prévia', () => {
+  const fontes=[{id:'host',nome:'Projeto atual',carregado:true,fases:[{id:'1',nome:'Existente'},{id:'2',nome:'Nova'}],opcoes:[{id:'-1',nome:'Principal'}],selecaoSugerida:sugestao('1')}];
+  const estudo=estudoLegado();estudo.coleta.fonteSelecionadaId='host';
+  const pedida={fonteId:'host',faseId:'2',opcaoId:'-1',parametroUnidade:null,faseDefinidaPor:'manual'};
+  // Leitura cancelada: a janela volta sem prévia, só com as seleções pedidas.
+  loja.receberCarga({estudo,fontes,previa:null,selecoes:[pedida]});
+  assert.equal(porRotulo('opcoes-origem','Fase · Projeto atual').value,'2');
+  assert.match($('opcoes-origem').textContent,/Fase: manual/);
+  // Leitura concluída: vale a seleção que a prévia registrou.
+  const previa={ambientes:[],fontes:[{id:'host',selecao:{...pedida,faseId:'1'}}],pendencias:[]};
+  loja.receberCarga({estudo,fontes,previa,selecoes:[pedida]});
+  assert.equal(porRotulo('opcoes-origem','Fase · Projeto atual').value,'1');
+});
+
 test('impressão síncrona bloqueia controles e limpeza restaura snapshot', () => {
   const e=estudoLegado();
   assert.equal(globalThis.prepararImpressaoRelatorio,impressao.prepararImpressaoRelatorio);
@@ -564,6 +578,22 @@ test('aplicar prévia também não desliga o painel de contentores do estudo', (
   assert.equal(loja.obterEstudo().residuos.adotados['residencial:vidro'].quantidade,3);
 });
 
+test('adotar contentor pede o fluxo do cálculo atual e um contentor com tamanho', () => {
+  const estudo=estudoComResiduos();
+  estudo.residuos.comercial={...estudo.residuos.comercial,ativo:true,areaM2:100,vidroL:0};
+  loja.receberCarga({estudo,fontes:[]});
+  loja.recalcular();
+  const adocao=chave=>porRotulo('contentores-adotados',`Adoção manual ${chave}`);
+  assert.equal(adocao('comercial:vidro').disabled,true,'Fração sem volume não tem contentor a adotar');
+  marcar(adocao('residencial:rejeito'),true);
+  assert.ok(!adocao('residencial:seco').disabled,'Adotar numa fração não vence os fluxos das outras');
+  mudar(porRotulo('campos-residuos','Testada do depósito (m)'),'20');
+  assert.equal(adocao('residencial:seco').disabled,true,'Estudo editado: a sugestão é de um cálculo vencido');
+  assert.ok(!adocao('residencial:rejeito').disabled,'Desmarcar continua possível');
+  loja.recalcular();
+  assert.ok(!adocao('residencial:seco').disabled);
+});
+
 test('cada memória de resíduos aparece uma vez no painel de resultado', () => {
   const estudo=estudoComResiduos();
   estudo.residuos.comercial={...estudo.residuos.comercial,ativo:true,areaM2:100,vidroL:10};
@@ -716,6 +746,24 @@ test('campo editado não é refeito; só o que muda a forma do painel o redesenh
   assert.match($('mensagem').textContent,/Quantidade da parcela: informe um número válido/);
   assert.equal(porRotulo('parcelas','Quantidade da parcela').getAttribute('aria-invalid'),'true');
   assert.equal(loja.obterEstudo().populacao.parcelas[0].quantidade,null);
+});
+
+test('campo numérico recusa ponto de milhar: "15.000" não vira 15', () => {
+  loja.receberCarga({estudo:estudoLegado(),fontes:[]});
+  mudar(porRotulo('campos-consumo','Consumo adotado (L/dia)'),'15.000');
+  assert.equal(porRotulo('campos-consumo','Consumo adotado (L/dia)').getAttribute('aria-invalid'),'true');
+  assert.match($('mensagem').textContent,/Consumo adotado \(L\/dia\): informe um número válido/);
+  assert.equal(loja.obterEstudo().consumo.adotadoLdia,null);
+  mudar(porRotulo('campos-consumo','Consumo adotado (L/dia)'),'1.5');
+  assert.equal(loja.obterEstudo().consumo.adotadoLdia,1.5,'Ponto decimal que não parece milhar continua aceito');
+});
+
+test('marca de tanque com nome de membro de Object não derruba a carga do estudo', () => {
+  for (const marca of ['constructor','__proto__','toString']) {
+    const estudo=estudoLegado(); estudo.reservatorios.adotados.inf=[{marca,tamanhoL:5000,quantidade:1}];
+    assert.doesNotThrow(()=>loja.receberCarga({estudo,fontes:[]}),marca);
+    assert.equal(encontrarTodos($('tanques'),e=>e.textContent==='Remover tanque').length,1,marca);
+  }
 });
 
 test('todo id que os módulos procuram existe no index.html, e nenhum sobra', async () => {

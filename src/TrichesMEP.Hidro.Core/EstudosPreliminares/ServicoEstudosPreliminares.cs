@@ -42,6 +42,8 @@ namespace TrichesMEP.Hidro.Core.EstudosPreliminares
         private JObject _previa;
         private JArray _selecoesPedidas;
         private string _descricaoPedida;
+        // As da última leitura pedida voltam na carga: se ela não termina (cancelada ou com erro), a página não perde a escolha.
+        private JArray _selecoesDaUltimaLeitura;
         private JToken _aba;
         private bool _alteracoesPendentes;
 
@@ -73,7 +75,8 @@ namespace TrichesMEP.Hidro.Core.EstudosPreliminares
                     ["previa"] = _previa?.DeepClone() ?? JValue.CreateNull(),
                     ["versao"] = _versao ?? "",
                     // A aba em que a página estava ao pedir a leitura volta como veio; só ela conhece as abas.
-                    ["aba"] = _aba?.DeepClone() ?? JValue.CreateNull()
+                    ["aba"] = _aba?.DeepClone() ?? JValue.CreateNull(),
+                    ["selecoes"] = _selecoesDaUltimaLeitura?.DeepClone() ?? JValue.CreateNull()
                 }
             };
         }
@@ -105,6 +108,8 @@ namespace TrichesMEP.Hidro.Core.EstudosPreliminares
                         _estudo = lido;
                         _alteracoesPendentes = false;
                         _previa = null;
+                        // Eram do estudo anterior, como a prévia: a reabertura do descrever não as aplica ao aberto.
+                        _selecoesDaUltimaLeitura = null;
                         return ResultadoOperacao.Sucesso("Estudo aberto. Confira novamente a arquitetura e recalcule os resultados.",
                             new JObject { ["estudo"] = Estudo, ["alteracoesPendentes"] = false });
                     case "coletar":
@@ -115,6 +120,7 @@ namespace TrichesMEP.Hidro.Core.EstudosPreliminares
                         _previa = null;
                         _aba = mensagem["aba"]?.DeepClone();
                         _selecoesPedidas = selecoes;
+                        _selecoesDaUltimaLeitura = (JArray)selecoes.DeepClone();
                         Fechar = true;
                         return ResultadoOperacao.Sucesso("Leitura da arquitetura solicitada.");
                     case "descrever":

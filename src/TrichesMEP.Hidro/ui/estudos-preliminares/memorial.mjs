@@ -1,32 +1,54 @@
+// @ts-check
 // Memorial em papel (A4, impresso em PDF pelo C#): escreve em HTML um estudo e o resultado calculado para ele.
 // Não calcula nada. O estilo é o de memorial.css; as classes mem-* e os atributos data-* fazem parte do documento.
+import { recorteDoResultado } from './calculos.mjs';
 import { referencia, pessoasPorUnidade, criteriosDoDeposito } from './catalogo.mjs';
 import { calculaPelasParcelas, parcelaImportada, mensagemDaPendencia, localDaAssinatura, FAIXAS_DE_UNIDADE } from './documento.mjs';
 import { escapar as e, n, tabela, quadroDePendencias, descreverTanque, descreverContentores, escreverRecuo } from './escrita.mjs';
 import { escreverMemoria } from './memoria.mjs';
 import { nomeDaFracao, nomeDoGrupoDeResiduos, nomeDoReservatorio } from './rotulos.mjs';
 
+/** @import { EstudoCompleto, FonteLida, Identificacao, Unidades } from './documento.mjs' */
+/** @import { ResultadoEstudo, TanqueCalculado, ContentorCalculado } from './calculos.mjs' */
+/** @import { DadosDeposito } from './escrita.mjs' */
+/** @import { Memoria } from './memoria.mjs' */
+/** @typedef {ResultadoEstudo['reservatorios']['grupos'][number]} GrupoCalculado */
+
 // No memorial as memórias saem em português: vírgula decimal, ponto de milhar e o arredondamento por extenso. Só
 // muda de notação o número que o cálculo escreve como decimal simples; os demais (1e-7, Infinity) ficam como estão.
 const NOTACAO = {
+  /** @param {number} valor */
   numero: valor => /^-?\d+(?:\.\d+)?$/.test(String(valor)) ? valor.toLocaleString('pt-BR', { maximumFractionDigits: 12 }) : String(valor),
   teto: 'arredondar para cima ',
 };
+/** @param {Memoria | null} frase */
 const escreverConta = frase => escreverMemoria(frase, NOTACAO);
 /** Os dois memoriais que se emitem: o integrado (água e resíduos) e o só de resíduos. O C# os aceita pelos mesmos nomes. */
 export const MEMORIAL_INTEGRADO = 'integrado', MEMORIAL_DE_RESIDUOS = 'residuos';
+/** @typedef {typeof MEMORIAL_INTEGRADO | typeof MEMORIAL_DE_RESIDUOS} Memorial */
 /** Quantas alternativas de catálogo cada grupo de reservatórios mostra. */
 const ALTERNATIVAS_POR_GRUPO = 3;
 const SEM_DATA = 'Data não informada';
+/**
+ * @param {string | undefined} emissao
+ * @param {Intl.DateTimeFormatOptions} partes
+ */
 const dataPorExtenso = (emissao, partes) => {
+  if (emissao === undefined) return SEM_DATA;
   const data = new Date(emissao);
   return Number.isFinite(data.valueOf()) ? data.toLocaleDateString('pt-BR', { ...partes, timeZone: 'UTC' }) : SEM_DATA;
 };
+/** @param {EstudoCompleto} estudo */
 const nomeDoEstudo = estudo => estudo.nome || 'Estudo sem nome';
 
+/**
+ * @param {EstudoCompleto} estudo
+ * @param {ResultadoEstudo} resultado
+ */
 function proveniencia(estudo, resultado) {
   const { coleta } = estudo, modo = estudo.populacao.modo, porParcelas = calculaPelasParcelas(estudo);
   const fonteAtiva = modo === 'modelo' ? coleta.fonteSelecionadaId : resultado.residuos?.fonteModeloId;
+  /** @param {FonteLida[]} fontes */
   const quadroDeOrigens = fontes => tabela(['Origem', 'Formato', 'Identificação da instância'], fontes.map(f => [e(f.nome), e(f.tipo), e(f.id)]));
   const ambientes = estudo.ambientes.filter(a => porParcelas || a.origem.fonteId === fonteAtiva);
   const incluidos = ambientes.filter(a => a.adotado.incluir).length;
@@ -56,7 +78,11 @@ function proveniencia(estudo, resultado) {
       <p>${e(coleta.justificativaLeitura)}. Conferência manual: ${coleta.leituraParcialConfirmada ? 'Confirmada' : 'Não confirmada'}.</p>` : ''}`;
 }
 
-// `unidades` são as que o cálculo usou, que podem vir da origem selecionada e não do que está guardado no estudo.
+/**
+ * @param {EstudoCompleto} estudo
+ * @param {Unidades} unidades Contagem usada no cálculo, que pode vir da origem selecionada.
+ * @param {boolean} somenteResiduos
+ */
 function premissas(estudo, unidades, somenteResiduos) {
   const r = estudo.residuos, reserva = estudo.reservatorios;
   return `${somenteResiduos ? '' : `<p>Reserva de consumo = consumo adotado × ${n(reserva.dias)} dias.
@@ -73,27 +99,49 @@ function premissas(estudo, unidades, somenteResiduos) {
       dimensionamento ${r.comercial.combinar ? 'combinado' : 'separado'}.</p>`;
 }
 
+/**
+ * @param {number} numero
+ * @param {string} titulo
+ * @param {string} conteudo
+ */
 function capitulo(numero, titulo, conteudo, classe = '') {
   return `<section class="mem-secao${classe ? ` ${classe}` : ''}"><h2 class="mem-capitulo"><span>${numero}</span>${e(titulo)}</h2>${conteudo}</section>`;
 }
 
+/**
+ * @param {string} numero
+ * @param {string} titulo
+ * @param {string} conteudo
+ */
 function subsecao(numero, titulo, conteudo) {
   return `<div class="mem-bloco"><h3><span class="mem-subnumero">${numero}</span>${e(titulo)}</h3>${conteudo}</div>`;
 }
 
-// A equação, os símbolos e o cálculo são fragmentos escritos aqui; só as legendas são escapadas.
+/**
+ * A equação, os símbolos e o cálculo são fragmentos escritos aqui. Só as legendas são escapadas.
+ * @param {string} equacao
+ * @param {[string, string][]} variaveis
+ * @param {string} calculo
+ */
 function formula(equacao, variaveis, calculo) {
   return `<div class="mem-formula"><p class="mem-equacao">${equacao}</p>
     <dl class="mem-variaveis">${variaveis.map(([simbolo, descricao]) => `<div><dt>${simbolo}</dt><dd>${e(descricao)}</dd></div>`).join('')}</dl>
     <div class="mem-calculo">${calculo}</div></div>`;
 }
 
+/** @param {Memoria | null} frase */
 function conta(frase) {
   return `<div class="mem-calculo"><p>${e(escreverConta(frase) || 'Cálculo pendente: confira os dados e as premissas.')}</p></div>`;
 }
 
+/**
+ * @param {EstudoCompleto} estudo
+ * @param {boolean} somenteResiduos
+ * @param {string | undefined} emissao
+ */
 function capa(estudo, somenteResiduos, emissao) {
   const id = estudo.identificacao;
+  /** @type {(rotulo: string, valor: string, classe?: string) => string} */
   const campo = (rotulo, valor, classe = '') => valor ? `<div class="mem-capa-campo"><div class="mem-capa-rotulo">${e(rotulo)}</div><div class="mem-capa-valor${classe ? ` ${classe}` : ''}">${e(valor)}</div></div>` : '';
   return `<div class="mem-capa">
     <svg class="mem-capa-fundo" viewBox="0 0 210 297" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><polygon points="0,0 210,0 210,50 0,78" fill="#353B6E"/><polygon points="0,78 210,50 210,297 0,297" fill="#EBEDF1"/></svg>
@@ -106,6 +154,10 @@ function capa(estudo, somenteResiduos, emissao) {
     </div>`;
 }
 
+/**
+ * @param {ResultadoEstudo} resultado
+ * @param {number} numero
+ */
 function populacaoDocumento(resultado, numero) {
   const parcelas = resultado.populacao.parcelas ?? [];
   const linhas = parcelas.map(p => [e(p.descricao || 'Parcela sem descrição'),
@@ -120,6 +172,10 @@ function populacaoDocumento(resultado, numero) {
     + parcelas.map(p => `<p class="mem-parcela">${e(p.descricao || 'Parcela sem descrição')}</p>${conta(p.memoria)}`).join(''));
 }
 
+/**
+ * @param {ResultadoEstudo} resultado
+ * @param {number} numero
+ */
 function consumoDocumento(resultado, numero) {
   const consumo = resultado.consumo;
   const nomes = { areasComuns: 'Áreas comuns', lojas: 'Lojas complementares', zeladoria: 'Zeladoria', lavanderia: 'Lavanderia' };
@@ -134,8 +190,15 @@ function consumoDocumento(resultado, numero) {
       <p>O consumo adotado é informado ou aplicado explicitamente pelo responsável. A estimativa não substitui esse valor automaticamente.</p>`);
 }
 
+/**
+ * @param {ResultadoEstudo} resultado
+ * @param {number} numero
+ */
 function reservatoriosDocumento(resultado, numero) {
-  const r = resultado.reservatorios, nomeDe = g => nomeDoReservatorio[g.id] ?? g.id;
+  const r = resultado.reservatorios;
+  /** @param {GrupoCalculado} g */
+  const nomeDe = g => nomeDoReservatorio[g.id] ?? g.id;
+  /** @type {(g: GrupoCalculado, c: TanqueCalculado, titulo: string, adotada?: boolean) => string} */
   const card = (g, c, titulo, adotada = false) => `<article class="mem-reservatorio-card${adotada ? ' mem-adotada' : ''}">
     <h4>${e(titulo)} · ${e(nomeDe(g))}</h4><p class="mem-valor">${descreverTanque(c)}</p>
     <p>Volume útil desta configuração: <strong>${n(c.totalL)} L</strong>${adotada ? '.' : ` · Sobra / déficit: <strong>${n(c.sobraL)} L</strong>.`}</p></article>`;
@@ -146,7 +209,7 @@ function reservatoriosDocumento(resultado, numero) {
     ${g.atende ? 'Capacidade suficiente para o volume calculado' : 'Insuficiente / não adotado'}.</p></div></div>`).join('') || '<p>Dados de reservação pendentes.</p>';
   const alternativas = r.grupos.map(g => {
     const todas = g.configuracoes, marcas = [...new Set(todas.map(c => c.marca))];
-    const primeiras = marcas.map(marca => todas.find(c => c.marca === marca));
+    const primeiras = marcas.map(marca => todas.find(c => c.marca === marca)).filter(c => c !== undefined);
     const exibidas = [...new Set([...primeiras, ...todas])].slice(0, ALTERNATIVAS_POR_GRUPO);
     return `<div class="mem-alternativas-grupo"><h4>${e(nomeDe(g))}</h4><p class="mem-nota">${n(exibidas.length)} de ${n(todas.length)} alternativas de catálogo.
       Uma por marca primeiro, na ordem do catálogo; seleção de apresentação, sem alterar a adoção.
@@ -169,20 +232,27 @@ function reservatoriosDocumento(resultado, numero) {
     + subsecao(`${numero}.4`, 'Alternativas de catálogo', alternativas);
 }
 
+/** @param {DadosDeposito} deposito */
 function croquiDocumento(deposito) {
   const fileiras = deposito.layout?.fileiras ?? [], { folgaLateralCm, folgaEntreFileirasCm } = criteriosDoDeposito;
-  if (!fileiras.length || !(deposito.larguraM > 0) || !(deposito.profundidadeM > 0))
+  const { larguraM = 0, profundidadeM = 0, profundidadeFileirasM, manobraM } = deposito;
+  if (!fileiras.length || !(larguraM > 0) || !(profundidadeM > 0) || profundidadeFileirasM == null || manobraM == null)
     return '<p>Defina população, contentores e testada para organizar o depósito.</p>';
-  const largura = deposito.larguraM * 100, profundidade = deposito.profundidadeM * 100;
-  const profFileiras = deposito.profundidadeFileirasM * 100, manobra = deposito.manobraM * 100;
+  const largura = larguraM * 100, profundidade = profundidadeM * 100;
+  const profFileiras = profundidadeFileirasM * 100, manobra = manobraM * 100;
   const k = Math.min(300 / largura, 190 / profundidade), x0 = 86, y0 = 36;
   const W = largura * k, H = profundidade * k, Hc = profFileiras * k;
   const usados = [...new Map(fileiras.flat().map(c => [c.tamanhoL, c])).values()];
   const cw = Math.max(x0 + W + 18, 430), ch = y0 + H + 28 + Math.max(70, usados.length * 14);
+  /** @param {number} valor */
   const v = valor => Number(valor.toFixed(3));
+  /** @type {(x1: number, y1: number, x2: number, y2: number, extra?: string) => string} */
   const linha = (x1, y1, x2, y2, extra = '') => `<line x1="${v(x1)}" y1="${v(y1)}" x2="${v(x2)}" y2="${v(y2)}" stroke="#189048" stroke-width="0.8" ${extra}/>`;
+  /** @type {(x: number, y: number, valor: string, extra?: string) => string} */
   const texto = (x, y, valor, extra = '') => `<text x="${v(x)}" y="${v(y)}" fill="#5F7A90" ${extra}>${e(valor)}</text>`;
+  /** @type {(x: number, y: number, dx: number, dy: number) => string} */
   const seta = (x, y, dx, dy) => `<path d="M ${v(x)} ${v(y)} l ${v(dx * 6 - dy * 3)} ${v(dy * 6 + dx * 3)} l ${v(dy * 6)} ${v(-dx * 6)} Z" fill="#189048"/>`;
+  /** @type {(x: number, y: number, w: number, h: number, classe?: string) => string} */
   const contentor = (x, y, w, h, classe = '') => {
     const m = Math.min(w, h), p = m * 0.14;
     return `<g${classe ? ` class="${classe}"` : ''}><rect x="${v(x)}" y="${v(y)}" width="${v(w)}" height="${v(h)}" rx="${v(m * 0.1)}" fill="#EAF6EE" stroke="#189048" stroke-width="1.2"/>
@@ -209,6 +279,7 @@ function croquiDocumento(deposito) {
   svg += linha(x0, 18, x0 + W, 18) + seta(x0, 18, 1, 0) + seta(x0 + W, 18, -1, 0)
     + linha(x0, 12, x0, y0 - 3) + linha(x0 + W, 12, x0 + W, y0 - 3)
     + texto(x0 + W / 2, 11, `${n(largura)} cm`, 'font-weight="700"');
+  /** @type {(x: number, ya: number, yb: number, valor: number) => string} */
   const cota = (x, ya, yb, valor) => linha(x, ya, x, yb) + seta(x, ya, 0, 1) + seta(x, yb, 0, -1)
     + texto(x - 6, (ya + yb) / 2, `${n(valor)} cm`, `font-weight="700" transform="rotate(-90 ${v(x - 6)} ${v((ya + yb) / 2)})"`);
   svg += cota(x0 - 20, y0, y0 + Hc, profFileiras) + cota(x0 - 20, y0 + Hc, y0 + H, manobra)
@@ -230,9 +301,17 @@ function croquiDocumento(deposito) {
   return `${svg}${texto(cw / 2, ch - 3, 'PLANTA ESQUEMÁTICA DO DEPÓSITO · medidas em centímetros', 'font-size="8"')}</svg>`;
 }
 
+/**
+ * @param {ResultadoEstudo} resultado
+ * @param {Unidades} unidades
+ * @param {number} numero
+ */
 function residuosDocumento(resultado, unidades, numero) {
-  const r = resultado.residuos, fluxos = r.fluxos ?? [], deposito = r.deposito ?? {};
+  const r = resultado.residuos, fluxos = r.fluxos ?? [];
+  /** @type {DadosDeposito} */
+  const deposito = r.deposito ?? {};
   const cores = { rejeito: '#9aa3ab', seco: '#5b9bd5', vidro: '#4caf72', organico: '#a9744f' };
+  /** @type {(a: ContentorCalculado, b: ContentorCalculado | null) => boolean} */
   const mesmaConfiguracao = (a, b) => a?.pev === b?.pev && a?.tamanhoL === b?.tamanhoL && a?.quantidade === b?.quantidade;
   const cards = fluxos.map(f => {
     const adotado = f.adotado, alternativas = f.alternativas.filter(c => !mesmaConfiguracao(c, adotado));
@@ -272,23 +351,32 @@ function residuosDocumento(resultado, unidades, numero) {
       <div class="mem-croqui">${croquiDocumento(deposito)}</div><p class="mem-nota">Croqui em escala esquemática, com cotas do arranjo calculado; conferir a implantação arquitetônica.</p>`);
 }
 
+/** @param {DadosDeposito} deposito */
 const quadroDoDeposito = deposito => tabela(['Testada (m)', 'Comprimento mínimo (m)', 'Largura (m)', 'Profundidade (m)', 'Área (m²)', 'Área de piso (m²)'], [[
   n(deposito.testadaM), n(deposito.comprimentoMinimoM), n(deposito.larguraM), n(deposito.profundidadeM), n(deposito.areaM2), n(deposito.areaPisoM2),
 ]]);
 
-function resumoDocumento(resultado, somenteResiduos) {
-  const r = resultado.residuos, d = r.deposito ?? {};
-  const situacao = `<p class="mem-situacao${resultado.completo ? ' mem-situacao-ok' : ''}">${resultado.completo
+/**
+ * @param {ResultadoEstudo} resultado
+ * @param {boolean} somenteResiduos
+ * @param {boolean} completo Situação do próprio memorial: no de resíduos, só a dos resíduos.
+ */
+function resumoDocumento(resultado, somenteResiduos, completo) {
+  const r = resultado.residuos;
+  /** @type {DadosDeposito} */
+  const d = r.deposito ?? {};
+  const situacao = `<p class="mem-situacao${completo ? ' mem-situacao-ok' : ''}">${completo
     ? 'Cálculo atualizado — confira critérios e premissas' : 'PRELIMINAR — existem pendências ou capacidade insuficiente'}</p>`;
   if (somenteResiduos) {
     // A coluna "Critério" dos fluxos já é HTML (a descrição dos contentores); as demais células são texto.
+    /** @type {(rotulo: string, valor: string, criterio: string, estado: string) => string[]} */
     const texto = (rotulo, valor, criterio, estado) => [e(rotulo), `<strong>${e(valor)}</strong>`, e(criterio), e(estado)];
     const linhas = [
       texto('População de resíduos', `${n(r.populacao)} pessoas`, 'População residencial adotada no estudo', Number.isFinite(r.populacao) ? 'Valor de cálculo' : 'Dados pendentes'),
       ...(r.fluxos ?? []).map(f => [e(`${nomeDaFracao[f.fracao]} · ${nomeDoGrupoDeResiduos[f.grupo] ?? f.grupo}`), `<strong>${e(`${n(f.volumeL)} L`)}</strong>`,
         f.adotado?.pev ? 'Encaminhamento a PEV de vidro' : `${descreverContentores(f.adotado).replace(/<br>/g, ' ')}${f.adotado ? `; capacidade ${n(f.adotado.totalL)} L` : ''}`,
         e(f.adotado?.pev ? 'Destinação a confirmar' : f.volumeL === 0 ? 'Sem geração nesta parcela'
-          : f.adotado?.totalL >= f.volumeL ? 'Capacidade suficiente para o volume calculado' : 'Insuficiente / não adotado')]),
+          : f.adotado?.totalL != null && f.adotado.totalL >= f.volumeL ? 'Capacidade suficiente para o volume calculado' : 'Insuficiente / não adotado')]),
       texto('Contentores', `${n(r.totais?.quantidade)} unidades · ${n(r.totais?.capacidadeL)} L`, 'Soma das adoções; PEV contabilizado separadamente', r.ok ? 'Totais calculados' : 'Existem pendências de resíduos'),
       texto('Área de piso', `${n(r.totais?.areaPisoM2)} m²`, 'Soma das bases dos contentores', 'Não inclui circulação'),
       texto('Área do depósito', `${n(d.areaM2)} m²`, `${n(d.larguraM)} m × ${n(d.profundidadeM)} m; fileiras + manobra`,
@@ -311,8 +399,13 @@ function resumoDocumento(resultado, somenteResiduos) {
   return situacao + tabela(null, linhas.map(([rotulo, valor, contexto]) => [e(rotulo), `<strong>${e(valor)}</strong>`, e(contexto)]), 'mem-resumo-tabela');
 }
 
+/**
+ * @param {EstudoCompleto} estudo
+ * @param {string | undefined} emissao
+ */
 function identificacaoDocumento(estudo, emissao) {
   const id = estudo.identificacao;
+  /** @type {(titulo: string, campos: [string, string | undefined][]) => string} */
   const quadro = (titulo, campos) => `<div class="mem-identificacao-quadro"><h3>${e(titulo)}</h3><dl>${campos.map(([rotulo, valor]) =>
     `<dt>${e(rotulo)}</dt><dd>${e(valor || 'Não informado')}</dd>`).join('')}</dl></div>`;
   return `<div class="mem-identificacao">${quadro('Obra', [['Estudo', nomeDoEstudo(estudo)], ['Empreendimento', id.obra],
@@ -321,6 +414,10 @@ function identificacaoDocumento(estudo, emissao) {
     ${quadro('Responsável técnico', [['Nome', id.responsavel], ['Registro profissional', id.registro], ['ART', id.art]])}</div>`;
 }
 
+/**
+ * @param {Identificacao} id
+ * @param {string | undefined} emissao
+ */
 function assinaturasDocumento(id, emissao) {
   const local = localDaAssinatura(id);
   return `<div class="mem-local-data">${local ? `${e(local)}, ` : ''}${e(dataPorExtenso(emissao, { day: 'numeric', month: 'long', year: 'numeric' }))}.</div>
@@ -332,9 +429,12 @@ function assinaturasDocumento(id, emissao) {
 /**
  * HTML do memorial `memorial` (MEMORIAL_INTEGRADO ou MEMORIAL_DE_RESIDUOS) de um estudo completo e do resultado
  * calculado para ele. `emitidoUtc` é a data de emissão que o C# carimbou.
+ * @param {{ estudo: EstudoCompleto, resultado: ResultadoEstudo, memorial?: Memorial, emitidoUtc?: string }} dados
  */
 export function escreverMemorial({ estudo, resultado, memorial, emitidoUtc }) {
   const id = estudo.identificacao, somenteResiduos = memorial === MEMORIAL_DE_RESIDUOS;
+  // O memorial de resíduos responde só pelas pendências dos resíduos e pelas comuns (coleta e ambientes).
+  const { completo, pendencias } = somenteResiduos ? recorteDoResultado(resultado, 'residuos') : resultado;
   const titulo = somenteResiduos ? 'Memorial de Resíduos sólidos' : 'Memorial integrado hidrossanitário';
   const criterios = [...new Map((resultado.populacao.parcelas ?? []).map(p => {
     const c = p.criterioAdotado, linha = [e(c.nome), e(c.base), n(p.perCap), e(c.unidadeDoConsumo), e(c.fonte)];
@@ -342,10 +442,11 @@ export function escreverMemorial({ estudo, resultado, memorial, emitidoUtc }) {
   })).values()];
   const unidades = resultado.residuos.unidades ?? {};
   let numero = 0;
+  /** @type {(titulo: string, conteudo: (numero: number) => string, classe?: string) => string} */
   const adicionar = (tituloSecao, conteudo, classe) => capitulo(++numero, tituloSecao, conteudo(numero), classe);
   const dados = identificacaoDocumento(estudo, emitidoUtc);
   const conteudo = adicionar('Dados do estudo', () => `<p class="mem-titulo-documento">${titulo}</p>${dados}
-      ${resultado.completo ? '' : '<p class="preliminar">PRELIMINAR — dados pendentes, não revisados ou capacidade insuficiente.</p>'}${quadroDePendencias(resultado.pendencias)}`)
+      ${completo ? '' : '<p class="preliminar">PRELIMINAR — dados pendentes, não revisados ou capacidade insuficiente.</p>'}${quadroDePendencias(pendencias)}`)
     + adicionar('Origem e revisão', () => proveniencia(estudo, resultado))
     + adicionar('Premissas e critérios adotados', () => premissas(estudo, unidades, somenteResiduos))
     + (somenteResiduos ? '' : adicionar('Estimativa populacional', nSecao => populacaoDocumento(resultado, nSecao))
@@ -355,7 +456,7 @@ export function escreverMemorial({ estudo, resultado, memorial, emitidoUtc }) {
     + adicionar('Proveniência dos critérios', () => `<p>${e(referencia.arquivo)} · ${e(referencia.tabelasVersao)}<br>SHA-256: <span class="mem-hash">${e(referencia.sha256)}</span></p>
       ${somenteResiduos ? '' : tabela(['Critério', 'Base', 'Coeficiente', 'Unidade', 'Fonte'], criterios)}
       <p>Critérios reproduzidos do Recalque Potável 49, com premissas e ajustes descritos neste estudo. Não constituem declaração de conformidade normativa.</p>`)
-    + adicionar('Resumo', () => resumoDocumento(resultado, somenteResiduos), 'mem-resumo-final')
+    + adicionar('Resumo', () => resumoDocumento(resultado, somenteResiduos, completo), 'mem-resumo-final')
     + assinaturasDocumento(id, emitidoUtc);
   return `<article class="memorial${somenteResiduos ? ' memorial-residuos' : ''}" data-memorial="${somenteResiduos ? MEMORIAL_DE_RESIDUOS : MEMORIAL_INTEGRADO}">
     ${capa(estudo, somenteResiduos, emitidoUtc)}<div class="mem-corpo"><table class="mem-documento">

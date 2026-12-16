@@ -1,6 +1,23 @@
+// @ts-check
 // Tabelas e dimensões da referência congelada; não certificam vigência normativa.
 export const referencia = Object.freeze({ arquivo:'recalque-potavel_49.html', sha256:'FA254900C768E06D7499E555F09B2BAA9099F22BF726DF0206A97B0BA5297BA1', tabelasVersao:'recalque-49' });
 
+/**
+ * @typedef {object} Criterio
+ * @property {string} label
+ * @property {number | null} perCap
+ * @property {number | null} perBed
+ * @property {string} capUnit
+ * @property {string} popLabel
+ * @property {string} baseLabel
+ * @property {string} popTermo
+ * @property {string | null} fonte
+ * @property {boolean} [dorm]
+ * @property {string} [nota]
+ * @typedef {Readonly<Criterio & { id: string }>} Ocupacao
+ */
+
+/** @type {Record<string, Criterio>} */
 const TIPO_EDIF={
   multifam:   {label:'Residência multifamiliar', perCap:200, perBed:2, capUnit:'L/hab·dia', popLabel:'Pessoas / dormitório', baseLabel:'dormitórios', popTermo:'habitantes', fonte:'OT 04 · Vigilância Sanitária', dorm:true},
   unifam:     {label:'Residência unifamiliar', perCap:200, perBed:2, capUnit:'L/hab·dia', popLabel:'Pessoas / dormitório', baseLabel:'dormitórios', popTermo:'habitantes', fonte:'OT 04 · Vigilância Sanitária', dorm:true},
@@ -137,6 +154,7 @@ const RZ_TAB2=[
 ];
 
 
+/** @type {readonly Ocupacao[]} */
 export const ocupacoes = Object.freeze(Object.entries(TIPO_EDIF).map(([id, valor]) => Object.freeze({id, ...valor})));
 /** Critério cujos coeficientes são informados pelo responsável. */
 export const CRITERIO_PERSONALIZADO = 'custom';
@@ -145,6 +163,12 @@ export const CRITERIO_RESIDENCIAL = 'multifam';
 export const catalogoTanques = Object.freeze(Object.fromEntries(Object.entries(TANKS).map(([marca, valores]) => [marca, Object.freeze(valores)])));
 /** Marca de quem adota um tanque fora do catálogo: o volume é digitado e não é conferido. */
 export const MARCA_PERSONALIZADA = 'Personalizado';
+/**
+ * @typedef {{ a: number, linha: string, db?: number, dt?: number, dh?: number, c?: number,
+ *   l?: number, p?: number, boca?: number, mat?: string, obs?: string }} DimensoesTanque
+ * Nem todo volume do catálogo tem dimensões: o tipo obriga quem lê a conferir.
+ * @type {Readonly<Record<string, Partial<Record<number, DimensoesTanque>>>>}
+ */
 export const dimensoesTanques = Object.freeze({
  'Fortlev': FORTLEV_DIM, 'Acqualimp': ACQUA_DIM, 'Bakof Tec': BAKOF_DIM,
  'Fortlev · Tanque Slim': SLIM_DIM, 'Fortlev · Cisterna': CIST_FTL_DIM,
@@ -154,12 +178,21 @@ export const dimensoesTanques = Object.freeze({
 // O id de cada tipo é a posição na tabela e fica gravado nos estudos (`residuos.comercial.tipo`): não reordenar.
 export const tiposComerciais = Object.freeze(RZ_TAB2.map((v,id) => Object.freeze({id,label:v.t,classe:v.cl,n:v.n,K1:v.K1,K2:v.K2,K3:v.K3,special:!!v.special})));
 // Litros por pessoa conforme as coletas por semana de cada fração; as chaves são as frequências admitidas.
+/** @type {Readonly<Record<'seco' | 'rejeito' | 'organico', Record<number, number>>>} */
 export const indicadoresResiduos = Object.freeze({ seco:{1:13,2:6.5,3:4.3,6:2.2}, rejeito:{2:8.7,3:5.8,6:2.9}, organico:{2:1.9} });
 // O vidro não depende de frequência: o responsável adota um dos dois indicadores, em L/pessoa.
 export const indicadoresVidro = Object.freeze([4, 2]);
+/** @type {Readonly<Record<number, number>>} */
 export const fatoresComerciais = Object.freeze({1:6,2:3,3:2,6:1});
+/**
+ * @typedef {{ larguraCm: number, profundidadeCm: number, alturaCm: number }} DimensoesContentor
+ * @type {Readonly<Record<number, DimensoesContentor>>}
+ */
 export const contentores = Object.freeze({120:{larguraCm:48,profundidadeCm:55,alturaCm:93},240:{larguraCm:58,profundidadeCm:76,alturaCm:110},660:{larguraCm:127,profundidadeCm:77,alturaCm:119},1000:{larguraCm:140,profundidadeCm:106,alturaCm:127}});
-/** Uma unidade residencial conta uma pessoa a mais que os seus dormitórios. */
+/**
+ * Uma unidade residencial conta uma pessoa a mais que os seus dormitórios.
+ * @param {number} dormitorios
+ */
 export const pessoasPorUnidade = dormitorios => dormitorios + 1;
 // Depósito de resíduos: acima de `volumeComRecuoL` de dimensionamento pede recuo para o caminhão; o arranjo não passa
 // de `profundidadeMaximaCm` e guarda as folgas entre contentores e entre fileiras.

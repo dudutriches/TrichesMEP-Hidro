@@ -1,10 +1,27 @@
+// @ts-check
 // Peças de DOM das telas: elementos, controles de formulário e tabelas. Os controles só avisam que mudaram;
 // quem os cria decide o que fazer com o valor.
 import { lerNumero, formatarNumero } from '../comum/numeros.mjs';
 import { numeroNaoNegativo } from './documento.mjs';
 
-export const $ = id => document.getElementById(id);
+// Os testes da página conferem os IDs do index.html. Alguns controles têm propriedades específicas de sua tag.
+/** @overload @param {`btn-${string}`} id @returns {HTMLButtonElement} */
+/** @overload @param {`detalhes-${string}`} id @returns {HTMLDetailsElement} */
+/** @overload @param {'substituir-correcoes'} id @returns {HTMLInputElement} */
+/** @overload @param {string} id @returns {HTMLElement} */
+/** @param {string} id */
+export function $(id) {
+  const elemento = document.getElementById(id);
+  if (!elemento) throw new Error(`Elemento ausente nos Estudos Preliminares: #${id}.`);
+  return elemento;
+}
 
+/**
+ * @template {keyof HTMLElementTagNameMap} Tag
+ * @param {Tag} tag
+ * @param {string | null} [texto]
+ * @param {string} [classe]
+ */
 export function el(tag, texto, classe) {
   const no = document.createElement(tag);
   if (texto !== undefined) no.textContent = texto;
@@ -12,15 +29,26 @@ export function el(tag, texto, classe) {
   return no;
 }
 
+/**
+ * @param {unknown} valor
+ * @param {string} nome
+ * @param {(texto: string) => void} mudar
+ * @param {'input' | 'textarea'} [tag]
+ */
 export function entradaDeTexto(valor, nome, mudar, tag = 'input') {
   const entrada = el(tag);
-  entrada.value = valor ?? '';
+  entrada.value = String(valor ?? '');
   entrada.setAttribute('aria-label', nome);
   entrada.addEventListener('change', () => mudar(entrada.value));
   return entrada;
 }
 
-/** Campo numérico. O que não for número sem sinal marca o campo e chega como `mudar(null, false)`: vazio não é zero. */
+/**
+ * Campo numérico. O que não for número sem sinal marca o campo e chega como `mudar(null, false)`: vazio não é zero.
+ * @param {unknown} valor
+ * @param {string} nome
+ * @param {(valor: number | null, valido: boolean) => void} mudar
+ */
 export function entradaDeNumero(valor, nome, mudar) {
   const entrada = el('input');
   entrada.value = valor === null || valor === undefined ? '' : formatarNumero(valor);
@@ -34,7 +62,14 @@ export function entradaDeNumero(valor, nome, mudar) {
   return entrada;
 }
 
-/** Lista de escolha. Cada opção é [valor, rótulo] ou [valor, rótulo, { desabilitada }]. */
+/** @typedef {[valor: string | number, rotulo: string, controle?: { desabilitada: boolean }]} Opcao */
+
+/**
+ * @param {unknown} valor
+ * @param {readonly Opcao[]} opcoes
+ * @param {string} nome
+ * @param {(valor: string) => void} mudar
+ */
 export function seletor(valor, opcoes, nome, mudar) {
   const lista = el('select');
   lista.setAttribute('aria-label', nome);
@@ -49,6 +84,11 @@ export function seletor(valor, opcoes, nome, mudar) {
   return lista;
 }
 
+/**
+ * @param {unknown} valor
+ * @param {string} nome
+ * @param {(marcado: boolean) => void} mudar
+ */
 export function caixa(valor, nome, mudar) {
   const marca = el('input');
   marca.type = 'checkbox';
@@ -58,7 +98,13 @@ export function caixa(valor, nome, mudar) {
   return marca;
 }
 
-/** Rótulo em cima, controle embaixo. */
+/**
+ * Rótulo em cima, controle embaixo.
+ * @template {HTMLElement} Controle
+ * @param {HTMLElement} host
+ * @param {string} nome
+ * @param {Controle} controle
+ */
 export function campo(host, nome, controle) {
   const rotulo = el('label', undefined, 'entrada');
   rotulo.append(el('span', nome), controle);
@@ -66,7 +112,12 @@ export function campo(host, nome, controle) {
   return controle;
 }
 
-/** Caixa de marcar com o texto ao lado. */
+/**
+ * Caixa de marcar com o texto ao lado.
+ * @param {HTMLElement} host
+ * @param {string} nome
+ * @param {HTMLInputElement} marca
+ */
 export function confirmacao(host, nome, marca) {
   const rotulo = el('label', undefined, 'confirmacao');
   rotulo.append(marca, el('span', nome));
@@ -74,6 +125,10 @@ export function confirmacao(host, nome, marca) {
   return marca;
 }
 
+/**
+ * @param {HTMLElement} host
+ * @param {string[]} cabecalhos
+ */
 export function tabela(host, cabecalhos) {
   const quadro = el('table'), cabeca = el('thead'), linha = el('tr'), corpo = el('tbody');
   for (const titulo of cabecalhos) {
@@ -87,6 +142,10 @@ export function tabela(host, cabecalhos) {
   return corpo;
 }
 
+/**
+ * @param {HTMLTableRowElement} linha
+ * @param {...Node} nos
+ */
 export function celula(linha, ...nos) {
   const td = el('td');
   td.append(...nos);
@@ -94,6 +153,10 @@ export function celula(linha, ...nos) {
   return td;
 }
 
+/**
+ * @param {string} rotulo
+ * @param {() => void} aoClicar
+ */
 export function botao(rotulo, aoClicar) {
   const b = el('button', rotulo, 'botao');
   b.type = 'button';
