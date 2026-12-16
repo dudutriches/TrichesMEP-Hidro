@@ -42,7 +42,7 @@ Não objetivos:
 Seria falha, mesmo funcionando:
 
 - Deixar a prumada cortada, peças soltas ou preferências de roteamento alteradas depois de um erro, uma recusa ou uma troca de L.
-- Mudar o tipo, o sistema, o DN ou o eixo da prumada.
+- Mudar o tipo, o DN ou o eixo da prumada. O sistema só pode mudar no caso de sistemas diferentes, descrito em "Regras".
 - Mudar o tipo, o sistema ou o DN do tubo clicado. Esticá-lo na própria direção é permitido.
 - Fazer um horizontal que desça em direção à prumada, ou uma subida fora da vertical.
 - Pôr a junção abaixo da altura pedida. A altura só sobe.
@@ -140,12 +140,15 @@ Em planta, os dois L:
   - se a altura pedida não atende, a junção sobe até a menor altura que atende, e o plugin diz qual usou. Nunca desce;
   - *escolha minha, depois da revisão:* a subida nova não pode cair num lado da prumada já ocupado por outra ligação do mesmo pavimento, onde a subida, o joelho e o braço da outra junção já estão. O plugin começa pelo L que chega a um lado livre. Se nenhum L chegar a um lado livre, recusa. Enter só troca para um L que chegue a um lado livre.
 - **Peças:** vêm das preferências de roteamento. Os tubos novos têm o tipo, o sistema, o DN e o nível de referência do tubo clicado. A junção vem do tipo da prumada.
+- **Sistemas diferentes (decidido com o usuário em 16/12):** se a prumada for de outro sistema que não o do tubo clicado, o plugin liga mesmo assim.
+  - Os tubos novos ficam com o sistema do tubo clicado.
+  - O que o Revit faz ao unir os dois sistemas é conferido no ensaio e registrado.
+  - Nesse caso, a conferência de "sistema mantido" da prumada não vale.
 - **Ponta:** é a ponta sem conexão do tubo clicado. Se as duas estiverem livres, vale a mais próxima do clique (*escolha minha*).
 - **Recusas**, sempre com o motivo:
   - nenhum dos L cabe;
   - não há altura livre entre a pedida e o limite de cima, que é 2 DN abaixo do topo da prumada ou do nível seguinte, o que vier antes;
   - DN da prumada menor que o da ventilação;
-  - sistema da prumada diferente do sistema do tubo clicado (*escolha minha*: ligar os dois mudaria o sistema da prumada);
   - tubo ou prumada fixados ou em grupo;
   - ponta livre abaixo da outra ponta, porque a ventilação desceria;
   - peça que não vem das preferências de roteamento.
@@ -263,6 +266,7 @@ Regras:
   - junção e joelho encaixados com a subida paralela, e o ângulo do joelho do pé;
   - um modelo cujo joelho tenha "Ligação em Conexão". A cópia do Urbitá usada em 25/11 não tinha esse parâmetro, e o encaixe direto não foi testado lá. Testar também uma família sem ele, com o tubo curto entre as peças;
   - segunda ventilação chegando pelo mesmo lado: começa pelo L do lado livre, ou recusa;
+  - prumada de outro sistema de ventilação: liga, e o recibo registra o sistema de cada lado antes e depois;
   - espera livre que serve (liga sem cortar), espera abaixo da altura pedida (aviso com a cota) e espera do outro lado, sem L que chegue (recusa);
   - Ctrl+Z depois de sair.
 - A prumada pode ser criada na transação desfeita da sonda, como na sonda das alças em 02/12.
