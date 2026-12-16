@@ -195,13 +195,22 @@ internal static class Bancada
             var t1 = Tentar(caso, "primeira", cn, 0, 1200, _planta, true);
             Ver(caso, "a primeira monta", Montou(t1));
             if (!Montou(t1)) return;
-            var c2 = ViaVentilar(cn.Ox + 1500 * cn.V.X, cn.Oy + 1500 * cn.V.Y);
+            // A 2ª ponta chega pelo mesmo lado da 1ª (b = 2000 > 0, mesma geometria): o LadoLivre tem de desviar ou recusar.
+            var c2 = ViaVentilar(cn.Ox - 1500 * cn.V.X, cn.Oy - 1500 * cn.V.Y);
             c2.Prumada = cn.Prumada; c2.Eixo = cn.Eixo;
             var t2 = Tentar(caso, "segunda", c2, 0, 1200, _planta, false);
+            var j1 = Dic(t1, "juncaoUsada"); var j2 = Dic(t2, "juncaoUsada");
+            Info(caso, "lado da 1a junção (u,v) = (" + Num(j1, "ladoU") + ", " + Num(j1, "ladoV") + ")");
             if (Montou(t2))
             {
+                Info(caso, "lado da 2a junção (u,v) = (" + Num(j2, "ladoU") + ", " + Num(j2, "ladoV") + ")");
+                var s1 = (double[])t1["subidaXYMm"]; var s2 = (double[])t2["subidaXYMm"];
+                double dist = Math.Round(Math.Sqrt((s1[0] - s2[0]) * (s1[0] - s2[0]) + (s1[1] - s2[1]) * (s1[1] - s2[1])), 1);
+                caso["distanciaEntreSubidasMm"] = dist; caso["ladoPrimeira"] = j1; caso["ladoSegunda"] = j2;
                 Ver(caso, "a segunda monta a " + Num(t2, "alturaMm") + " mm, a 3 DN da primeira", Math.Abs(Num(t2, "alturaMm") - 1500) <= 1);
                 Ver(caso, "a prumada fica em três trechos", Num(t2, "nTrechos") == 3);
+                Ver(caso, "a 2a ligação vai para um lado livre (lados " + Num(j1, "ladoU") + "," + Num(j1, "ladoV") + " e " + Num(j2, "ladoU") + "," + Num(j2, "ladoV") +
+                    "; subidas a " + dist + " mm)", j2 != null && (Math.Abs(Num(j1, "ladoU") - Num(j2, "ladoU")) > 0.15 || Math.Abs(Num(j1, "ladoV") - Num(j2, "ladoV")) > 0.15));
             }
             else Ver(caso, "a segunda recusa pelos lados: " + Texto(t2, "recusa"), Texto(t2, "recusa").Contains("Os lados da prumada"));
         });
@@ -342,7 +351,7 @@ internal static class Bancada
             Prumada(cn, 1000, 500, 100, _tipo, _vent, 0);
             try
             {
-                double z = _nivel.Elevation + 2000 / Mm;
+                double z = _nivel.ProjectElevation + 2000 / Mm;
                 var fim = new XYZ(cn.Eixo.X, cn.Eixo.Y, z);
                 var ramo = Tubo(_vent, _tipo, 50, fim + 600 / Mm * cn.V, fim);
                 var porta = Ponta(ramo, fim);
@@ -532,7 +541,8 @@ internal static class Bancada
             if (!vertical && Portas(p).Any(x => Vizinhos(x).OfType<FamilyInstance>().Any(f => juncoes.Any(j => j.Id.IntegerValue == f.Id.IntegerValue))))
                 t["entreAsPecas"] = true;
             tubos.Add(t);
-            if (vertical && !noEixo) { subida = p; t["recuoDoEixoMm"] = Math.Round(DesvioXY(p, c.Eixo), 1); rec["prumoSubidaGraus"] = t["prumoGraus"]; }
+            if (vertical && !noEixo) { subida = p; t["recuoDoEixoMm"] = Math.Round(DesvioXY(p, c.Eixo), 1); rec["prumoSubidaGraus"] = t["prumoGraus"];
+                var q = ((LocationCurve)p.Location).Curve.GetEndPoint(0); rec["subidaXYMm"] = new[] { Math.Round(q.X * Mm, 1), Math.Round(q.Y * Mm, 1) }; }
         }
         rec["pecasNovas"] = pecas; rec["tubosNovos"] = tubos; rec["portasLivresNovas"] = livres;
         rec["tuboEntrePecas"] = tubos.OfType<Dictionary<string, object>>().Any(t => t.ContainsKey("entreAsPecas"));
@@ -549,7 +559,7 @@ internal static class Bancada
 
     static double ProximoY() { _y += 14000; return _y; }
 
-    static XYZ P(double xMm, double yMm, double zMm) { return new XYZ(X0 + xMm / Mm, yMm / Mm, _nivel.Elevation + zMm / Mm); }
+    static XYZ P(double xMm, double yMm, double zMm) { return new XYZ(X0 + xMm / Mm, yMm / Mm, _nivel.ProjectElevation + zMm / Mm); }
 
     // Ramal de esgoto DN 100 com a ventilação feita pelo Ventilar Ramal; a ponta é a livre do tubo final.
     static Cena ViaVentilar(double oxMm, double oyMm)
@@ -587,7 +597,7 @@ internal static class Bancada
     {
         var xy = c.Ponta + (aMm * c.U + bMm * c.V) / Mm;
         c.Eixo = new XYZ(xy.X, xy.Y, 0);
-        Func<double, XYZ> pt = z => new XYZ(xy.X, xy.Y, _nivel.Elevation + z / Mm);
+        Func<double, XYZ> pt = z => new XYZ(xy.X, xy.Y, _nivel.ProjectElevation + z / Mm);
         Pipe baixo;
         if (luvaMm <= 0) baixo = Tubo(sistema, tipo, dnMm, pt(-500), pt(3000));
         else
@@ -647,8 +657,8 @@ internal static class Bancada
     // Tubos verticais no eixo da prumada (a até 1 mm), de baixo para cima.
     static List<Pipe> Trechos(Cena c)
     {
-        var min = new XYZ(c.Eixo.X - 20 / Mm, c.Eixo.Y - 20 / Mm, _nivel.Elevation - 2000 / Mm);
-        var max = new XYZ(c.Eixo.X + 20 / Mm, c.Eixo.Y + 20 / Mm, _nivel.Elevation + 6000 / Mm);
+        var min = new XYZ(c.Eixo.X - 20 / Mm, c.Eixo.Y - 20 / Mm, _nivel.ProjectElevation - 2000 / Mm);
+        var max = new XYZ(c.Eixo.X + 20 / Mm, c.Eixo.Y + 20 / Mm, _nivel.ProjectElevation + 6000 / Mm);
         return new FilteredElementCollector(_doc).OfClass(typeof(Pipe)).WherePasses(new BoundingBoxIntersectsFilter(new Outline(min, max)))
             .Cast<Pipe>().Where(p => { var l = p.Location as LocationCurve; var ln = l == null ? null : l.Curve as Line;
                 return ln != null && Math.Abs(ln.Direction.Z) >= 0.99 && DesvioXY(p, c.Eixo) <= 1; })
@@ -665,7 +675,7 @@ internal static class Bancada
     {
         var l = ((LocationCurve)p.Location).Curve;
         double z0 = Math.Min(l.GetEndPoint(0).Z, l.GetEndPoint(1).Z), z1 = Math.Max(l.GetEndPoint(0).Z, l.GetEndPoint(1).Z);
-        return Math.Round((z0 - _nivel.Elevation) * Mm, 1) + ".." + Math.Round((z1 - _nivel.Elevation) * Mm, 1) + " DN" +
+        return Math.Round((z0 - _nivel.ProjectElevation) * Mm, 1) + ".." + Math.Round((z1 - _nivel.ProjectElevation) * Mm, 1) + " DN" +
             Math.Round(p.Diameter * Mm, 1) + " " + _doc.GetElement(p.GetTypeId()).Name;
     }
 
@@ -713,7 +723,7 @@ internal static class Bancada
         foreach (var peca in (IEnumerable)Campo(lida, "Pecas"))
         {
             var t = peca.GetType(); var d = new Dictionary<string, object>();
-            d["zMm"] = Math.Round((double)t.GetProperty("ZMm").GetValue(peca, null) - _nivel.Elevation * Mm, 1);
+            d["zMm"] = Math.Round((double)t.GetProperty("ZMm").GetValue(peca, null) - _nivel.ProjectElevation * Mm, 1);
             var boca = t.GetProperty("Boca").GetValue(peca, null);
             if (boca != null)
             {
@@ -734,7 +744,7 @@ internal static class Bancada
         d["familia"] = f.Symbol.FamilyName; d["tipo"] = f.Symbol.Name; d["partType"] = mf == null ? "?" : mf.PartType.ToString();
         var ps = Portas(f); d["nPortas"] = ps.Length;
         var axiais = ps.Where(Axial).ToArray();
-        if (axiais.Length > 0) d["cotaMm"] = Math.Round((axiais.Average(p => p.Origin.Z) - _nivel.Elevation) * Mm, 1);
+        if (axiais.Length > 0) d["cotaMm"] = Math.Round((axiais.Average(p => p.Origin.Z) - _nivel.ProjectElevation) * Mm, 1);
         if (ps.Length == 2) d["angulo"] = Angulo(f);
         var laterais = new List<object>();
         foreach (var p in ps.Where(x => !Axial(x)))
