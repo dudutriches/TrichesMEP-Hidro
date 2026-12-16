@@ -56,7 +56,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
         // O Revit escolhe as famílias e os DNs com trechos longos, mesmo quando as duas bolsas
         // ocupam todo o intervalo entre os vértices. Cada gabarito é desconectado e retirado.
         internal static EncaixeDiretoDaInspecao Preparar(Pipe coluna, Pipe coletor, Pipe acesso, XYZ centro, XYZ vertice, XYZ subida,
-            double anguloJoelho = 45, bool inverterLuva = false, bool ligacaoDireta = true)
+            double anguloJoelho = 45, bool inverterLuva = false, bool ligacaoDireta = true, bool aceitarReducao = true)
         {
             var doc = coletor.Document;
             double folga = FluxoInspecao.FolgaDeEnsaio(coletor);
@@ -68,13 +68,36 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             var saida = Liberar(lateral, propriosLateral);
             if (saida.Dono != juncao.Id)
             {
+                if (!aceitarReducao)
+                    throw new InvalidOperationException("A junção das preferências de roteamento não tem braço no DN da ventilação: o encaixe exigiria redução.");
                 var reducao = doc.GetElement(saida.Dono) as FamilyInstance;
                 if (!(reducao?.MEPModel is MechanicalFitting f) || f.PartType != PartType.Transition ||
                     coluna.Diameter >= coletor.Diameter - Tolerancia ||
                     !ConexoesDaPrevia.PortasFisicas(reducao).Any(c => LigadaA(c, juncao.Id)))
                     throw new InvalidOperationException("O braço da junção requer uma redução legítima para o DN da coluna.");
             }
+            return ComJoelho(coluna, juncao, saida, centro, vertice, braco, subida, folga, anguloJoelho, inverterLuva, ligacaoDireta);
+        }
 
+        // Liga numa junção que já está na prumada, pela boca livre do braço: só o joelho é novo.
+        internal static EncaixeDiretoDaInspecao NaEspera(Pipe coluna, FamilyInstance juncao, Connector boca, XYZ subida, bool ligacaoDireta)
+        {
+            if (boca.Owner.Id != juncao.Id)
+                throw new InvalidOperationException("A boca da espera não pertence à junção indicada.");
+            if (boca.IsConnected)
+                throw new InvalidOperationException("A boca da espera já está ocupada.");
+            if (Math.Abs(2 * boca.Radius - coluna.Diameter) > Tolerancia)
+                throw new InvalidOperationException("A boca da espera não tem o DN da ventilação.");
+            double folga = FluxoInspecao.FolgaDeEnsaio(coluna);
+            XYZ braco = boca.CoordinateSystem.BasisZ;
+            return ComJoelho(coluna, juncao, (juncao.Id, boca.Id), boca.Origin, boca.Origin + folga * braco, braco, subida, folga,
+                45, false, ligacaoDireta);
+        }
+
+        private static EncaixeDiretoDaInspecao ComJoelho(Pipe coluna, FamilyInstance juncao, (ElementId Dono, int Porta) saida,
+            XYZ centro, XYZ vertice, XYZ braco, XYZ subida, double folga, double anguloJoelho, bool inverterLuva, bool ligacaoDireta)
+        {
+            var doc = coluna.Document;
             // O joelho nasce em dois tubos provisórios fora do plano dos tubos selecionados.
             // Assim a mudança na bolsa ocorre com as duas portas livres, sem inverter a coluna.
             XYZ origem = vertice + 2 * folga * subida.CrossProduct(braco).Normalize();
