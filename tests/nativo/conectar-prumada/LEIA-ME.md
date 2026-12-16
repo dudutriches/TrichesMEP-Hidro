@@ -28,17 +28,17 @@ Ensaio no Revit 2023 do montador do Conectar Prumada (`MontadorConexaoPrumada.Mo
 | `espera-abaixo` | braço livre a 0,90 m e pedido de 1,20 m | aviso com "0,90 m"; corte a 1,20 m |
 | `espera-sem-L` | b = 0 e espera voltada para +u | recusa "Nenhum L chega à espera" |
 | `outro-sistema` | prumada num segundo sistema de ventilação, duplicado | liga; sistemas antes e depois no recibo |
-| `recusas:*` | `prumada-dn40`, `ponta-descendo`, `nada-cabe` (b = 100), `dn40-sem-y40` (tipo sem junções) e `ponta-alta` (ponta a +0,25 m, altura de 0,30 m) | o motivo da tabela da Task 4; modelo, prumada e regras iguais às de antes |
+| `recusas:*` | `prumada-dn40`, `ponta-descendo`, `nada-cabe` (prumada 30 mm atrás da ponta e 600 mm ao lado: |a| < 75 mm, nenhuma forma cabe), `dn40-sem-y40` (tipo sem junções) e `ponta-alta` (ponta a +1,10 m, altura de 1,20 m; há um pavimento 0,36 m acima do nível de ensaio, que a 0,25 m daria a recusa de altura livre) | o motivo da tabela da Task 4; modelo, prumada e regras iguais às de antes |
 | `diagonal` | tubo a 30° do eixo X, a = 1000, b = 500, forma 0 | monta como `l1-planta`; sem a recusa "deslocaria o eixo" |
 | `luva-na-ponta` | tubo desenhado a 0% | luva entre o tubo e o trecho a 1%, quebra de até 0,573°; família e ângulo no recibo |
 | `reto-2pc` | como `reto-3d`, tubo a 2% | joelho do pé com 88,85° ± 0,5° |
 | `tomada-no-corpo` | tomada (`NewTakeoffFitting`) a 2,0 m, pedido de 1,85 m | a leitura inclui a tomada; a junção fica a 3 DN ou mais dela. Se o tipo não aceitar tomada, `naoTestado` |
 | `l1-espelho` | a = 1000, b = -500, forma 0, planta | como `l1-planta`, com a junção do outro lado (+v); mesmos ângulos e cotas |
-| `nivel-auxiliar` | como `l1-planta`, com um pavimento criado 50 mm acima do piso | monta com a junção a 1,20 m, sem recusa por falta de altura (o nível abaixo da altura pedida não é teto). Se o Revit recusar criar o nível, `naoTestado` |
+| `nivel-auxiliar` | como `l1-planta`, com um pavimento criado 50 mm acima do piso | monta com a junção a 1,20 m, sem recusa por falta de altura (o nível abaixo da altura pedida não é teto). Se o Revit recusar criar o nível, ou ele não nascer a 50 mm (±1 mm) de `ProjectElevation` acima do de ensaio, `naoTestado` com as duas cotas |
 
 Toda montagem confere ainda a cota da junção medida no modelo (o ponto em que o eixo do braço encontra o eixo da prumada, a até 1 mm da altura informada) e o aclive de 0,999% ou mais em cada horizontal novo e no tubo esticado.
 
-Em todos, o recibo traz o id da rede (`MEPSystem`) da prumada e do tubo antes e depois (`redesAntes` e `redesDepois`): mostra se o Revit troca a rede da prumada na fusão, caso em que `FluxoTe.PreservarRede` recusa.
+Em todos, o recibo traz o id da rede (`MEPSystem`) da prumada e do tubo antes e depois (`redesAntes` e `redesDepois`): mostra o que o Revit faz com as redes na ligação. Com o mesmo tipo de sistema ele funde as duas redes e o id que fica pode ser o do ramal: a sonda exige as metades da prumada e o tubo numa só rede e grava num INFO qual id ficou (o da prumada, o do tubo ou um novo); o produto passa ao `FluxoTe.PreservarRede` a rede da metade mantida depois do commit. Com tipos diferentes não há fusão: as metades ficam na rede original e o tubo na dele.
 
 ## Recibo
 

@@ -144,6 +144,15 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         [Fact]
         public void NadaCabeDevolveListaVazia() => Assert.Empty(Rotas(Direcao, Eixo(1000, 100)));
 
+        // Prumada ao lado da ponta (|a| menor que o vão livre de 75 mm): nenhuma forma cabe, qualquer que seja o recuo da subida.
+        [Theory]
+        [InlineData(81)]
+        [InlineData(110)]
+        [InlineData(300)]
+        [InlineData(700)]
+        public void PrumadaAoLadoDaPontaNaoTemRota(double recuo) =>
+            Assert.Empty(TracadoAtePrumada.Rotas(P, Direcao, Eixo(-30, 600), recuo, DnPrumada, DnVent));
+
         [Fact]
         public void PontaDescendoEhRecusada()
         {

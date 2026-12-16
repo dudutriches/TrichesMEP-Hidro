@@ -304,8 +304,9 @@ internal static class Bancada
         });
         Caso(casos, "recusas:nada-cabe", "recusa \"Nenhum L cabe entre a ponta e a prumada\"", caso => {
             var cn = ViaVentilar(0, ProximoY());
-            Prumada(cn, 1000, 100, 100, _tipo, _vent, 0);
-            ChecarRecusa(caso, Tentar(caso, "b-100", cn, 0, 1200, _planta, false), "Nenhum L cabe");
+            // Prumada 30 mm atrás da ponta e 600 mm ao lado: |a| < 75 mm (vão livre DN100/DN50) recusa as três formas, qualquer que seja o recuo da subida.
+            Prumada(cn, -30, 600, 100, _tipo, _vent, 0);
+            ChecarRecusa(caso, Tentar(caso, "a-30-b600", cn, 0, 1200, _planta, false), "Nenhum L cabe");
         });
         Caso(casos, "recusas:dn40-sem-y40", "recusa citando a VENT-L01 (Ø50)", caso => {
             var cn = Direto(40, ProximoY(), -600, 0, 1);
@@ -313,9 +314,9 @@ internal static class Bancada
             ChecarRecusa(caso, Tentar(caso, "dn40-sem-y", cn, 0, 1200, _planta, false), "VENT-L01");
         });
         Caso(casos, "recusas:ponta-alta", "recusa \"A ponta está alta demais\"", caso => {
-            var cn = Direto(50, ProximoY(), 250, 0, 1);
+            var cn = Direto(50, ProximoY(), 1100, 0, 1);
             Prumada(cn, 1000, 500, 100, _tipo, _vent, 0);
-            ChecarRecusa(caso, Tentar(caso, "ponta-a-0,25", cn, 0, 300, _planta, false), "alta demais");
+            ChecarRecusa(caso, Tentar(caso, "ponta-a-1,10", cn, 0, 1200, _planta, false), "alta demais");
         });
 
         // 13. Tubo a 30° do eixo X: o deslocamento do encaixe direto não pode recusar.
@@ -396,9 +397,12 @@ internal static class Bancada
             try
             {
                 Tx(delegate {
-                    // Level.Create usa a cota de Elevation; ProjectElevation difere pelo ponto-base do projeto.
-                    double deltaProjeto = _nivel.ProjectElevation - _nivel.Elevation;
-                    var aux = Level.Create(_doc, _nivel.ProjectElevation + 50 / Mm - deltaProjeto);
+                    // Level.Create recebe a cota no referencial do ProjectElevation (r1: somar o ponto-base errou em 1062 m).
+                    var aux = Level.Create(_doc, _nivel.ProjectElevation + 50 / Mm);
+                    double subiuMm = (aux.ProjectElevation - _nivel.ProjectElevation) * Mm;
+                    if (Math.Abs(subiuMm - 50) > 1)
+                        throw new Exception("o nível auxiliar nasceu a " + Math.Round(aux.ProjectElevation * Mm, 1) + " mm e o de ensaio está a " +
+                            Math.Round(_nivel.ProjectElevation * Mm, 1) + " mm (ProjectElevation), " + Math.Round(subiuMm, 1) + " mm de diferença em vez de 50");
                     aux.get_Parameter(BuiltInParameter.LEVEL_IS_BUILDING_STORY).Set(1);
                     Info(caso, "nível auxiliar \"" + aux.Name + "\" a " + Math.Round(aux.ProjectElevation * Mm, 1) + " mm (ProjectElevation)");
                 });
@@ -439,8 +443,23 @@ internal static class Bancada
         var antes = (Dictionary<string, object>)t["redesAntes"]; var depois = (Dictionary<string, object>)t["redesDepois"];
         var redesAntes = (int[])antes["prumada"]; var redesDepois = (int[])depois["prumada"];
         if (redesAntes.Length > 0 && redesAntes[0] != -1)
-            Ver(caso, "prumada na mesma rede depois da fusão (antes " + string.Join(",", redesAntes) + "; depois " + string.Join(",", redesDepois) + ")",
-                redesDepois.All(x => x == redesAntes[0]));
+        {
+            string desc = "antes: prumada " + string.Join(",", redesAntes) + ", tubo " + antes["tubo"] + "; depois: prumada " + string.Join(",", redesDepois) + ", tubo " + depois["tubo"];
+            if ((string)antes["sistemaPrumada"] == (string)antes["sistemaTubo"])
+            {
+                // Mesmo tipo de sistema: o Revit funde as redes; as metades e o tubo ficam todos numa só (sonda de 16/12).
+                bool fundida = redesDepois.Length > 0 && redesDepois[0] != -1 && redesDepois.All(x => x == redesDepois[0]) && (int)depois["tubo"] == redesDepois[0];
+                Ver(caso, "mesmo sistema: as metades da prumada e o tubo ficam numa só rede (" + desc + ")", fundida);
+                if (fundida)
+                    Info(caso, "rede que ficou depois da fusão: " + (redesDepois[0] == redesAntes[0] ? "a da prumada" :
+                        redesDepois[0] == (int)antes["tubo"] ? "a do tubo" : "uma nova") + " (" + redesDepois[0] + ")");
+            }
+            else
+            {
+                Ver(caso, "sistemas diferentes: as metades da prumada ficam na rede original (" + desc + ")", redesDepois.All(x => x == redesAntes[0]));
+                Ver(caso, "sistemas diferentes: o tubo fica na rede dele", (int)depois["tubo"] == (int)antes["tubo"]);
+            }
+        }
         else Info(caso, "prumada sem rede antes: PreservarRede não foi exercitado neste caso (depois: " + string.Join(",", redesDepois) + ")");
     }
 
@@ -510,6 +529,7 @@ internal static class Bancada
         ((List<object>)caso["tentativas"]).Add(rec);
         var antes = Ids(_doc);
         var assin0 = Assinatura(c);
+        var pontasAntes = PontasLivres(c);
         var tipoPrumada = (PipeType)_doc.GetElement(c.Prumada.GetTypeId());
         var regras0 = Regras(tipoPrumada);
         rec["pecasAntes"] = Leitura(c.Prumada);
@@ -530,7 +550,7 @@ internal static class Bancada
                 if ((string)Campo(r, "Piso") != _nivel.Name)
                     Ver(caso, "o montador mediu do piso " + Campo(r, "Piso") + "; a sonda esperava " + _nivel.Name, false);
                 rec["subiu"] = Campo(r, "Subiu"); rec["naEspera"] = Campo(r, "NaEspera"); rec["aviso"] = Campo(r, "Aviso");
-                try { MedirNovos(rec, antes, c); rec["regrasIguais"] = regras0.SequenceEqual(Regras(tipoPrumada)); }
+                try { MedirNovos(rec, antes, c, pontasAntes); rec["regrasIguais"] = regras0.SequenceEqual(Regras(tipoPrumada)); }
                 catch (Exception e) { rec["erroDeMedicao"] = e.ToString(); }
             }
             catch (Exception e)
@@ -546,7 +566,7 @@ internal static class Bancada
     }
 
     // Tudo o que a montagem criou e o que mudou na prumada, medido no modelo e não pelo retorno do montador.
-    static void MedirNovos(Dictionary<string, object> rec, HashSet<int> antes, Cena c)
+    static void MedirNovos(Dictionary<string, object> rec, HashSet<int> antes, Cena c, List<XYZ> pontasAntes)
     {
         rec["variacao"] = Ids(_doc).Count - antes.Count;
         var novos = Ids(_doc).Where(i => !antes.Contains(i)).Select(i => _doc.GetElement(new ElementId(i))).Where(e => e != null).ToList();
@@ -583,7 +603,7 @@ internal static class Bancada
         Pipe subida = null; int livres = 0;
         foreach (var f in novos.OfType<FamilyInstance>())
         {
-            var d = Peca(f, c); pecas.Add(d); livres += Portas(f).Count(p => !p.IsConnected);
+            var d = Peca(f, c); pecas.Add(d); livres += Portas(f).Count(p => LivreNova(p, pontasAntes));
             if (Portas(f).Length == 2 && Math.Abs(Num(d, "angulo")) < 5)
             {
                 rec["luva"] = d;
@@ -593,7 +613,7 @@ internal static class Bancada
         foreach (var p in novos.OfType<Pipe>())
         {
             var linha = ((LocationCurve)p.Location).Curve as Line; if (linha == null) continue;
-            livres += Portas(p).Count(x => !x.IsConnected);
+            livres += Portas(p).Count(x => LivreNova(x, pontasAntes));
             var dir = linha.Direction; double h = Math.Sqrt(dir.X * dir.X + dir.Y * dir.Y);
             bool vertical = Math.Abs(dir.Z) >= 0.9; bool noEixo = DesvioXY(p, c.Eixo) <= 1;
             var t = new Dictionary<string, object>();
@@ -740,6 +760,17 @@ internal static class Bancada
     // ------------------------------------------------------------------ leituras do modelo
 
     // Tubos verticais no eixo da prumada (a até 1 mm), de baixo para cima.
+    // Pontas livres dos trechos da prumada antes da montagem: no corte a metade de baixo vira o elemento novo e leva a sua.
+    static List<XYZ> PontasLivres(Cena c)
+    {
+        return Trechos(c).SelectMany(p => Portas(p)).Where(x => !x.IsConnected).Select(x => x.Origin).ToList();
+    }
+
+    static bool LivreNova(Connector porta, List<XYZ> pontasAntes)
+    {
+        return !porta.IsConnected && !pontasAntes.Any(q => q.DistanceTo(porta.Origin) * Mm <= 1);
+    }
+
     static List<Pipe> Trechos(Cena c)
     {
         var min = new XYZ(c.Eixo.X - 20 / Mm, c.Eixo.Y - 20 / Mm, _nivel.ProjectElevation - 2000 / Mm);
