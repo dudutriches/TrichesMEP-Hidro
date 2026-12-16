@@ -97,12 +97,13 @@ export function selecaoAtual() {
 
 // ---------- O que chega do C# ----------
 
-// As seleções de leituras anteriores voltam dentro das origens do estudo e da prévia. As da última leitura pedida vêm
-// na carga e valem sobre as do estudo: se a leitura não terminou, a escolha não se perde; se terminou, vale a da prévia.
+// As seleções de leituras anteriores voltam dentro das origens do estudo e da prévia. As que a página tinha ao fechar
+// (leitura que não terminou ou lista de parâmetros pedida) vêm na carga e valem sobre essas: são a última escolha.
+// Quando a leitura termina, o C# as troca pela prévia.
 /** @param {Selecao[]} [pedidas] */
 function restaurarSelecoes(pedidas = []) {
   estado.selecoes = new Map();
-  for (const lida of [...estado.estudo.coleta.fontes, ...pedidas.map(selecao => ({ id: selecao.fonteId, selecao })), ...(estado.previa?.fontes ?? [])]) {
+  for (const lida of [...estado.estudo.coleta.fontes, ...(estado.previa?.fontes ?? []), ...pedidas.map(selecao => ({ id: selecao.fonteId, selecao }))]) {
     const fonte = origemCarregada(lida.id);
     if (fonte && lida.selecao?.fonteId === fonte.id) estado.selecoes.set(fonte.id, selecaoDaOrigem(fonte, lida.selecao));
   }
@@ -129,7 +130,7 @@ function receberEstudo(documento, alteracoesPendentes, pedidas) {
  * @property {Aba | null} aba
  * @property {{ IsDarkTheme: boolean }} preferencias
  * @property {string} versao
- * @property {Selecao[] | null} [selecoes] As da última leitura pedida: voltam mesmo quando ela não termina.
+ * @property {Selecao[] | null} [selecoes] As que a página tinha ao fechar, até uma prévia nova valer por elas.
  */
 
 /** @param {Carga} dados */

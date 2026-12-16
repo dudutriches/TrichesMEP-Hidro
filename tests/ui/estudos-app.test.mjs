@@ -51,6 +51,22 @@ test('origem sem parâmetros listados oferece o botão, pede a descrição e vol
   assert.equal(porRotulo('opcoes-origem', 'Listar parâmetros de unidade · Arquitetura IFC'), undefined);
   assert.equal(loja.selecaoAtual().faseId, 'f');
 });
+test('lista de parâmetros de unidade devolve a seleção da página, acima da prévia anterior', () => {
+  const fonte = { id: 'ifc', nome: 'Arquitetura IFC', tipo: 'IFC', carregado: true, fases: [{ id: 'f', nome: 'Nova' }, { id: 'g', nome: 'Existente' }],
+    opcoes: [{ id: '-1', nome: 'Modelo principal' }], parametrosUnidade: null, selecaoSugerida: sugestao('f') };
+  // A prévia pendente leu a fase sugerida; depois disso a fase foi trocada na página.
+  const previa = { ambientes: [], fontes: [{ id: 'ifc', selecao: { fonteId: 'ifc', faseId: 'f', opcaoId: '-1', parametroUnidade: null } }], pendencias: [] };
+  loja.receberCarga({ estudo: novoEstudo(), fontes: [fonte], previa });
+  mudar($('origem-arquitetura'), fonte.id);
+  mudar(porRotulo('opcoes-origem', 'Fase · Arquitetura IFC'), 'g');
+  disparar(porRotulo('opcoes-origem', 'Listar parâmetros de unidade · Arquitetura IFC'), 'click');
+  const pedido = mensagens.at(-1);
+  assert.equal(pedido.cmd, 'descrever');
+  assert.deepEqual(pedido.selecoes?.map(s => [s.fonteId, s.faseId]), [['ifc', 'g']]);
+  // O C# reabre a janela com a prévia de antes e devolve as seleções que a página mandou.
+  loja.receberCarga({ estudo: pedido.estudo, fontes: [{ ...fonte, parametrosUnidade: ['Apartamento'] }], previa, alteracoesPendentes: true, selecoes: pedido.selecoes });
+  assert.equal(porRotulo('opcoes-origem', 'Fase · Arquitetura IFC').value, 'g');
+});
 test('leitura só habilita quando a origem escolhida está carregada', () => {
   const fonte = { id: 'rvt', nome: 'Arquitetura', carregado: true };
   loja.receberCarga({ estudo: novoEstudo(), fontes: [fonte] });
@@ -214,9 +230,9 @@ test('leitura que não volta devolve a fase escolhida; a que volta mostra a da p
   loja.receberCarga({estudo,fontes,previa:null,selecoes:[pedida]});
   assert.equal(porRotulo('opcoes-origem','Fase · Projeto atual').value,'2');
   assert.match($('opcoes-origem').textContent,/Fase: manual/);
-  // Leitura concluída: vale a seleção que a prévia registrou.
+  // Leitura concluída: o C# troca as seleções pedidas pela prévia, e vale a que ela registrou.
   const previa={ambientes:[],fontes:[{id:'host',selecao:{...pedida,faseId:'1'}}],pendencias:[]};
-  loja.receberCarga({estudo,fontes,previa,selecoes:[pedida]});
+  loja.receberCarga({estudo,fontes,previa,selecoes:null});
   assert.equal(porRotulo('opcoes-origem','Fase · Projeto atual').value,'1');
 });
 

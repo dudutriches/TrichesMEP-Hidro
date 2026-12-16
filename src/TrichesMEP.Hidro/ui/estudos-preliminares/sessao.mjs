@@ -15,7 +15,7 @@ import * as loja from './loja.mjs';
  *   | ['salvar', { estudo: Estudo }]
  *   | ['tema', { escuro: boolean }]
  *   | ['coletar', { estudo: Estudo, selecoes: [Selecao], aba: loja.Aba }]
- *   | ['descrever', { estudo: Estudo, fonteId: string, aba: loja.Aba, alterado: boolean }]
+ *   | ['descrever', { estudo: Estudo, fonteId: string, aba: loja.Aba, alterado: boolean, selecoes: Selecao[] }]
  *   | ['exportarPdf', { estudo: Estudo, memorial: Memorial }]} Pedido
  */
 
@@ -34,9 +34,11 @@ export const gravarTema = escuro => enviar('tema', { escuro });
 export const coletar = selecao => enviar('coletar', { estudo: loja.obterEstudo(), selecoes: [selecao], aba: loja.estado.aba });
 /**
  * Pede a lista de parâmetros de unidade da origem: como na leitura, a janela fecha, o C# percorre a origem e a reabre.
+ * As seleções da página vão junto e voltam na carga.
  * @param {string} fonteId
  */
-export const descrever = fonteId => enviar('descrever', { estudo: loja.obterEstudo(), fonteId, aba: loja.estado.aba, alterado: loja.estado.alterado });
+export const descrever = fonteId => enviar('descrever', { estudo: loja.obterEstudo(), fonteId, aba: loja.estado.aba,
+  alterado: loja.estado.alterado, selecoes: [...loja.estado.selecoes.values()] });
 /** @param {Memorial} memorial O C# devolve o estudo conferido a prepararImpressaoRelatorio. */
 export const exportarPdf = memorial => enviar('exportarPdf', { estudo: loja.obterEstudo(), memorial });
 
