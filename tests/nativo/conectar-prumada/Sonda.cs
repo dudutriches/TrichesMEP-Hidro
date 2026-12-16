@@ -71,8 +71,9 @@ internal static class Bancada
 
         _doc = app.Application.OpenDocumentFile(modelo);
         var casos = new List<object>();
+        var naoTestados = new List<string>();
         var r = new Dictionary<string, object>();
-        r["modelo"] = modelo; r["casos"] = casos;
+        r["modelo"] = modelo; r["naoTestados"] = naoTestados; r["casos"] = casos;
         bool restaurado = false;
         try
         {
@@ -117,7 +118,10 @@ internal static class Bancada
         }
         finally { r["fechado"] = _doc.Close(false); }
         r["restaurado"] = restaurado;
-        r["falhas"] = casos.Cast<Dictionary<string, object>>().Where(c => !(bool)c["ok"]).Select(c => (string)c["nome"]).ToList();
+        // Não testado não é falha: sai na lista do topo, e o "ok" do caso diz "naoTestado" em vez de true.
+        naoTestados.AddRange(casos.Cast<Dictionary<string, object>>().Where(c => c.ContainsKey("naoTestado"))
+            .Select(c => c["nome"] + ": " + c["naoTestado"]));
+        r["falhas"] = casos.Cast<Dictionary<string, object>>().Where(c => false.Equals(c["ok"])).Select(c => (string)c["nome"]).ToList();
         return r;
     }
 
@@ -134,8 +138,7 @@ internal static class Bancada
             if (Montou(t))
             {
                 Referencia["l1"] = (int)Num(t, "variacao");
-                Ver(caso, "duas formas, a 0 é SegueEVira (formas=" + Num(t, "quantasFormas") + ")", Num(t, "quantasFormas") == 2 && Num(t, "formaUsada") == 0);
-                ChecarLado(caso, t, 0, -1, "SegueEVira");
+                ChecarL1(caso, t, -1);
             }
         });
 
@@ -191,7 +194,7 @@ internal static class Bancada
             }
         });
 
-        // 6. l1-planta mantido; uma segunda ponta, do outro lado em v, chega à mesma prumada.
+        // 6. l1-planta mantido; uma segunda ponta chega à mesma prumada pelo mesmo lado da 1ª.
         Caso(casos, "segunda-mesma-prumada", "junção a 1,50 m num lado livre, ou a recusa dos lados", caso => {
             var cn = ViaVentilar(0, ProximoY());
             Prumada(cn, 1000, 500, 100, _tipo, _vent, 0);
@@ -235,15 +238,15 @@ internal static class Bancada
             Ver(caso, "a montagem inicial a 1,40 m funciona", Montou(t0));
             if (!Montou(t0)) return;
             Esperar(cn, true);
-            var exata = Tentar(caso, "espera-a-1,40", cn, 0, 1400, _planta, false);
-            Info(caso, exata.ContainsKey("naEspera") ? "pedido de 1,40 m exato: naEspera=" + exata["naEspera"] + ", altura " + Num(exata, "alturaMm") :
-                "pedido de 1,40 m exato recusado: " + Texto(exata, "recusa"));
-            var t = Tentar(caso, "espera-a-1,30", cn, 0, 1300, _planta, false);
-            ChecarMontagem(caso, t, 1400, 2, 89.43);
-            if (Montou(t))
+            // O pedido na cota exata da espera e o pedido abaixo dela ligam na espera, sem corte novo.
+            foreach (var pedido in new[] { 1400.0, 1300.0 })
             {
-                Ver(caso, "usa a espera", (bool)t["naEspera"]);
-                Ver(caso, "nenhum corte novo", Num(t, "nTrechosAntes") == Num(t, "nTrechos") && SequenciaIgual(t, "trechosAntes", "trechos"));
+                string metros = (pedido / 1000).ToString("0.00").Replace('.', ','), rotulo = "pedido de " + metros + " m";
+                var t = Tentar(caso, "espera-a-" + metros, cn, 0, pedido, _planta, false);
+                ChecarMontagem(caso, t, 1400, 2, 89.43);
+                if (!Montou(t)) continue;
+                Ver(caso, rotulo + ": usa a espera", (bool)t["naEspera"]);
+                Ver(caso, rotulo + ": nenhum corte novo", Num(t, "nTrechosAntes") == Num(t, "nTrechos") && SequenciaIgual(t, "trechosAntes", "trechos"));
             }
         });
 
@@ -373,6 +376,20 @@ internal static class Bancada
             else Ver(caso, "montou ou recusou por falta de altura: " + Texto(t, "recusa"), false);
             if (!Montou(t)) Ver(caso, "o modelo ficou como estava", t.ContainsKey("intacto") && (bool)t["intacto"]);
         });
+
+        // 17. O espelho de l1-planta: a prumada do outro lado do tubo (b = -500).
+        Caso(casos, "l1-espelho", "como l1-planta, com a junção do outro lado: SegueEVira, lado +v, mesmos ângulos e cotas", caso => {
+            var cn = ViaVentilar(0, ProximoY());
+            Prumada(cn, 1000, -500, 100, _tipo, _vent, 0);
+            var t = Tentar(caso, "forma0", cn, 0, 1200, _planta, false);
+            ChecarMontagem(caso, t, 1200, 2, 89.43);
+            if (Montou(t))
+            {
+                ChecarL1(caso, t, 1);
+                if (Referencia.ContainsKey("l1"))
+                    Ver(caso, "as contagens são as de l1-planta (" + Referencia["l1"] + ")", Num(t, "variacao") == Referencia["l1"]);
+            }
+        });
     }
 
     // ------------------------------------------------------------------ verificações
@@ -383,7 +400,14 @@ internal static class Bancada
         if (t.ContainsKey("erroDeMedicao")) { Ver(caso, "a medição do modelo falhou: " + Texto(t, "erroDeMedicao"), false); return; }
         Ver(caso, "altura informada " + Num(t, "alturaMm") + " mm (esperada " + Math.Round(altura, 1) + ")", Math.Abs(Num(t, "alturaMm") - altura) <= 1);
         var j = Dic(t, "juncaoUsada");
-        Ver(caso, "cota da junção medida no modelo " + Num(j, "cotaMm") + " mm, acima do nível de ensaio", j != null && Math.Abs(Num(j, "cotaMm") - altura) <= 20);
+        Ver(caso, "cota da junção medida no modelo " + Num(j, "cotaMm") + " mm, acima do nível de ensaio", j != null && Math.Abs(Num(j, "cotaMm") - altura) <= 1);
+        var horizontais = ((List<object>)t["tubosNovos"]).Cast<Dictionary<string, object>>().Where(x => x.ContainsKey("aclivePct")).ToList();
+        Ver(caso, "aclive de 0,999% ou mais, em direção à subida, em cada horizontal novo (" + horizontais.Count + ": " +
+            string.Join("; ", horizontais.Select(x => Num(x, "aclivePct") + "%")) + ")", horizontais.All(x => Num(x, "aclivePct") >= 0.999));
+        var clicado = Dic(t, "tuboClicado");
+        if (clicado == null) Ver(caso, "o tubo clicado foi medido", false);
+        else if ((bool)clicado["esticado"])
+            Ver(caso, "aclive de 0,999% ou mais no tubo esticado (" + Num(clicado, "aclivePct") + "%)", Num(clicado, "aclivePct") >= 0.999);
         Ver(caso, "joelho de 45° no topo da subida (" + Num(t, "anguloTopo") + "°)", Math.Abs(Num(t, "anguloTopo") - 45) <= 1.2);
         Ver(caso, "joelho do pé (" + Num(t, "anguloPe") + "°, esperado " + Math.Round(grausDoPe, 3) + "°)", Math.Abs(Num(t, "anguloPe") - grausDoPe) <= 0.5);
         Ver(caso, "subida no prumo (" + Num(t, "prumoSubidaGraus") + "°)", Num(t, "prumoSubidaGraus") >= 0 && Num(t, "prumoSubidaGraus") <= 0.5);
@@ -398,6 +422,16 @@ internal static class Bancada
             Ver(caso, "prumada na mesma rede depois da fusão (antes " + string.Join(",", redesAntes) + "; depois " + string.Join(",", redesDepois) + ")",
                 redesDepois.All(x => x == redesAntes[0]));
         else Info(caso, "prumada sem rede antes: PreservarRede não foi exercitado neste caso (depois: " + string.Join(",", redesDepois) + ")");
+    }
+
+    // O caso principal e o espelho dele: duas formas, e a 0 é o SegueEVira, que estica o tubo clicado, sem luva.
+    static void ChecarL1(Dictionary<string, object> caso, Dictionary<string, object> t, double ladoV)
+    {
+        Ver(caso, "duas formas, a 0 é SegueEVira (formas=" + Num(t, "quantasFormas") + ")", Num(t, "quantasFormas") == 2 && Num(t, "formaUsada") == 0);
+        ChecarLado(caso, t, 0, ladoV, "SegueEVira");
+        Ver(caso, "não há luva na ponta", !t.ContainsKey("luva"));
+        var clicado = Dic(t, "tuboClicado");
+        Ver(caso, "o tubo clicado foi esticado (" + Num(clicado, "mm") + " mm)", clicado != null && (bool)clicado["esticado"]);
     }
 
     static bool Dns(Dictionary<string, object> t)
@@ -442,8 +476,9 @@ internal static class Bancada
         }
         bool restaurado = Ids(_doc).SetEquals(ids);
         c["restaurado"] = restaurado;
-        c["ok"] = restaurado && !c.ContainsKey("erro") && !ver.Any(v => v.StartsWith("FALHA")) &&
+        bool ok = restaurado && !c.ContainsKey("erro") && !ver.Any(v => v.StartsWith("FALHA")) &&
             (ver.Any(v => v.StartsWith("OK")) || c.ContainsKey("naoTestado"));
+        c["ok"] = ok && c.ContainsKey("naoTestado") ? (object)"naoTestado" : ok;
     }
 
     // Monta num grupo próprio, mede e desfaz (ou mantém, se pedido). Uma recusa vai para o recibo com o estado do modelo.
@@ -517,13 +552,14 @@ internal static class Bancada
             lista.Add(d);
             if (usada == null) continue;
             var lado = (Dictionary<string, object>)((List<object>)d["laterais"])[Array.IndexOf(laterais, usada)];
-            foreach (var k in new[] { "ladoU", "ladoV", "abaixoDaHorizontalGraus", "dnMm" }) if (lado.ContainsKey(k)) d[k] = lado[k];
+            foreach (var k in new[] { "ladoU", "ladoV", "abaixoDaHorizontalGraus", "dnMm", "cotaMm" }) if (lado.ContainsKey(k)) d[k] = lado[k];
             rec["juncaoUsada"] = d;
         }
         rec["juncoesDaPrumada"] = lista;
 
         // Peças e tubos novos.
         var pecas = new List<object>(); var tubos = new List<object>();
+        var horizontais = new List<object[]>();
         Pipe subida = null; int livres = 0;
         foreach (var f in novos.OfType<FamilyInstance>())
         {
@@ -547,10 +583,32 @@ internal static class Bancada
             else t["declividadePct"] = Math.Round(dir.Z / h * 100, 3);
             if (!vertical && Portas(p).Any(x => Vizinhos(x).OfType<FamilyInstance>().Any(f => juncoes.Any(j => j.Id.IntegerValue == f.Id.IntegerValue))))
                 t["entreAsPecas"] = true;
+            else if (!vertical) horizontais.Add(new object[] { t, linha.GetEndPoint(0), linha.GetEndPoint(1) });
             tubos.Add(t);
             if (vertical && !noEixo) { subida = p; t["recuoDoEixoMm"] = Math.Round(DesvioXY(p, c.Eixo), 1); rec["prumoSubidaGraus"] = t["prumoGraus"];
                 var q = ((LocationCurve)p.Location).Curve.GetEndPoint(0); rec["subidaXYMm"] = new[] { Math.Round(q.X * Mm, 1), Math.Round(q.Y * Mm, 1) }; }
         }
+        // Aclive de cada horizontal novo no sentido da subida: num L, toda perna chega mais perto do pé.
+        if (subida != null)
+        {
+            var pe = ((LocationCurve)subida.Location).Curve.GetEndPoint(0);
+            Func<XYZ, double> doPe = q => Math.Sqrt((q.X - pe.X) * (q.X - pe.X) + (q.Y - pe.Y) * (q.Y - pe.Y));
+            foreach (var h in horizontais)
+            {
+                XYZ a = (XYZ)h[1], b = (XYZ)h[2];
+                if (doPe(a) < doPe(b)) { var x = a; a = b; b = x; }
+                ((Dictionary<string, object>)h[0])["aclivePct"] = Math.Round((b.Z - a.Z) / Math.Sqrt((b.X - a.X) * (b.X - a.X) + (b.Y - a.Y) * (b.Y - a.Y)) * 100, 4);
+            }
+        }
+        // O tubo clicado, da ponta presa para a livre: esticado se ficou mais comprido que o original.
+        var eixoDoTubo = ((LocationCurve)c.Tubo.Location).Curve;
+        XYZ p0 = eixoDoTubo.GetEndPoint(0), p1 = eixoDoTubo.GetEndPoint(1);
+        if (p0.DistanceTo(c.Presa) > p1.DistanceTo(c.Presa)) { var x = p0; p0 = p1; p1 = x; }
+        var clicado = new Dictionary<string, object>();
+        clicado["mm"] = Math.Round(p0.DistanceTo(p1) * Mm, 1);
+        clicado["esticado"] = p0.DistanceTo(p1) > c.Presa.DistanceTo(c.Ponta) + 1 / Mm;
+        clicado["aclivePct"] = Math.Round((p1.Z - p0.Z) / Math.Sqrt((p1.X - p0.X) * (p1.X - p0.X) + (p1.Y - p0.Y) * (p1.Y - p0.Y)) * 100, 4);
+        rec["tuboClicado"] = clicado;
         rec["pecasNovas"] = pecas; rec["tubosNovos"] = tubos; rec["portasLivresNovas"] = livres;
         rec["tuboEntrePecas"] = tubos.OfType<Dictionary<string, object>>().Any(t => t.ContainsKey("entreAsPecas"));
         if (subida != null)
@@ -764,6 +822,14 @@ internal static class Bancada
                 l["ladoU"] = Math.Round((b.X * c.U.X + b.Y * c.U.Y) / h, 3); l["ladoV"] = Math.Round((b.X * c.V.X + b.Y * c.V.Y) / h, 3);
             }
             l["abaixoDaHorizontalGraus"] = Math.Round(Math.Asin(Math.Max(-1, Math.Min(1, -b.Z))) * 180 / Math.PI, 2);
+            // Na peça da prumada, a cota é a do ponto em que o eixo da boca encontra o eixo da prumada (o centro do Y),
+            // como em LeituraPrumadaVentilacao; a média das axiais fica abaixo dele quando o braço desce.
+            if (axiais.Length == 2 && h > 1e-6)
+            {
+                var o = p.Origin; double distH = Math.Sqrt((o.X - c.Eixo.X) * (o.X - c.Eixo.X) + (o.Y - c.Eixo.Y) * (o.Y - c.Eixo.Y));
+                l["cotaMm"] = Math.Round((o.Z - distH / h * b.Z - _nivel.ProjectElevation) * Mm, 1);
+                if (laterais.Count == 0) d["cotaMm"] = l["cotaMm"];
+            }
             laterais.Add(l);
         }
         d["laterais"] = laterais;

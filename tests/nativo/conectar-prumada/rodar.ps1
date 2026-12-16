@@ -6,7 +6,7 @@ param(
     [Parameter(Mandatory)][string]$Fonte,
     [Parameter(Mandatory)][string]$Evidencia,
     [string]$PastaRevit=(Join-Path $env:ProgramFiles 'Autodesk/Revit 2023'),
-    [int]$TimeoutSeconds=300
+    [int]$TimeoutSeconds=900
 )
 # Sonda do Conectar Prumada: copia o modelo base para uma pasta nova (a sonda abre só essa cópia e fecha sem salvar),
 # grava os binários com o MVID, compila Sonda.cs e envia pela Ponte. O recibo vai para $Evidencia.

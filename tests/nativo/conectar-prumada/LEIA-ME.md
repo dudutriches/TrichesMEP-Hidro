@@ -17,14 +17,14 @@ Ensaio no Revit 2023 do montador do Conectar Prumada (`MontadorConexaoPrumada.Mo
 
 | Caso | Montagem | Esperado |
 |---|---|---|
-| `l1-planta` | a = 1000, b = 500, forma 0, planta | SegueEVira; junção a 1,20 m; topo 45°; pé 89,43°; subida no prumo; prumada em dois trechos, no mesmo eixo e DN |
+| `l1-planta` | a = 1000, b = 500, forma 0, planta | SegueEVira; junção a 1,20 m; topo 45°; pé 89,43°; subida no prumo; prumada em dois trechos, no mesmo eixo e DN; tubo clicado esticado, sem luva |
 | `l2-planta` | a = 1000, b = 500, forma 1 | ViraESegue |
 | `troca-de-l` | forma 0, desfazer, forma 1, desfazer, forma 0, desfazer | contagens de `l1-planta`; prumada inteira depois de cada RollBack |
 | `reto-3d` | a = 1000, b = 30, vista 3D ortográfica | Reto, a única forma |
 | `u-atras` | a = -600, b = 400 | ViraESegue, lado +u |
-| `segunda-mesma-prumada` | `l1-planta` mantido e uma segunda ponta chegando do outro lado em v | junção a 1,50 m num lado livre, ou a recusa dos lados |
+| `segunda-mesma-prumada` | `l1-planta` mantido e uma segunda ponta chegando pelo mesmo lado da 1ª (b = 2000) | junção a 1,50 m num lado livre, ou a recusa dos lados |
 | `luva-perto` | prumada com luva a 1,25 m | junção a 1,55 m |
-| `espera-serve` | monta a 1,40 m e apaga o joelho, a subida e os horizontais | NaEspera, nenhum corte novo (pedido de 1,30 m; o de 1,40 m exato entra como INFO) |
+| `espera-serve` | monta a 1,40 m e apaga o joelho, a subida e os horizontais | NaEspera, nenhum corte novo, no pedido de 1,40 m exato e no de 1,30 m |
 | `espera-abaixo` | braço livre a 0,90 m e pedido de 1,20 m | aviso com "0,90 m"; corte a 1,20 m |
 | `espera-sem-L` | b = 0 e espera voltada para +u | recusa "Nenhum L chega à espera" |
 | `outro-sistema` | prumada num segundo sistema de ventilação, duplicado | liga; sistemas antes e depois no recibo |
@@ -33,18 +33,21 @@ Ensaio no Revit 2023 do montador do Conectar Prumada (`MontadorConexaoPrumada.Mo
 | `luva-na-ponta` | tubo desenhado a 0% | luva entre o tubo e o trecho a 1%, quebra de até 0,573°; família e ângulo no recibo |
 | `reto-2pc` | como `reto-3d`, tubo a 2% | joelho do pé com 88,85° ± 0,5° |
 | `tomada-no-corpo` | tomada (`NewTakeoffFitting`) a 2,0 m, pedido de 1,85 m | a leitura inclui a tomada; a junção fica a 3 DN ou mais dela. Se o tipo não aceitar tomada, `naoTestado` |
+| `l1-espelho` | a = 1000, b = -500, forma 0, planta | como `l1-planta`, com a junção do outro lado (+v); mesmos ângulos e cotas |
+
+Toda montagem confere ainda a cota da junção medida no modelo (o ponto em que o eixo do braço encontra o eixo da prumada, a até 1 mm da altura informada) e o aclive de 0,999% ou mais em cada horizontal novo e no tubo esticado.
 
 Em todos, o recibo traz o id da rede (`MEPSystem`) da prumada e do tubo antes e depois (`redesAntes` e `redesDepois`): mostra se o Revit troca a rede da prumada na fusão, caso em que `FluxoTe.PreservarRede` recusa.
 
 ## Recibo
 
-JSON em `result`, com `casos[]`. Cada caso tem `nome`, `esperado`, `verificacoes` (`OK:`, `FALHA:` e `INFO:`), `ok`, `restaurado`, `naoTestado` (quando for o caso), `erro` (se o caso parou) e `tentativas[]`. Cada tentativa traz:
+JSON em `result`, com `naoTestados[]` (nome e motivo dos casos que não rodaram) e `casos[]`. Cada caso tem `nome`, `esperado`, `verificacoes` (`OK:`, `FALHA:` e `INFO:`), `ok` (`true`, `false` ou `"naoTestado"`), `restaurado`, `naoTestado` (quando for o caso), `erro` (se o caso parou) e `tentativas[]`. `falhas[]` lista só os casos com `ok` falso. Cada tentativa traz:
 
 - a recusa (tipo e texto) ou o `ConexaoMontada` (`formaUsada`, `quantasFormas`, `alturaMm`, `piso`, `subiu`, `naEspera`, `aviso`);
 - `variacao` da contagem de elementos e, depois de uma recusa, `intacto`; depois do desfazer, `desfeitoIgual`;
 - `trechosAntes` e `trechos` da prumada (cotas acima do nível de ensaio, DN e tipo), `desvioEixoMm` e `dnTrechosMm`;
 - `juncaoUsada` e `juncoesDaPrumada` (família, tipo, cota, lado em u e v, inclinação do braço, boca livre);
-- `anguloPe`, `anguloTopo`, `prumoSubidaGraus`, `pecasNovas`, `tubosNovos`, `luva` e `ligacaoEmConexao` (instância e tipo);
+- `anguloPe`, `anguloTopo`, `prumoSubidaGraus`, `pecasNovas`, `tubosNovos` (com `aclivePct` nos horizontais), `tuboClicado` (`mm`, `esticado`, `aclivePct`), `luva` e `ligacaoEmConexao` (instância e tipo);
 - `tuboEntrePecas`, `portasLivresNovas`, `regrasIguais` e `pecasAntes` (a leitura da prumada);
 - `redesAntes` e `redesDepois`.
 
