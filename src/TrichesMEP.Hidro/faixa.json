@@ -33,13 +33,20 @@
       "icone": "tracar-ramal"
     },
     {
-      "id": "VentilarRamal",
+      "id": "Ventilacao",
       "painel": "Modelagem",
-      "texto": "Ventilar\u00a0Ramal",
-      "formato": "grande",
-      "comando": "TrichesMEP.Hidro.Comandos.VentilarRamal",
-      "dica": "Em planta ou em 3D ortográfica, clique no tubo de esgoto para inserir o tê girado, o joelho de 45° e 15 cm de tubo em aclive de 1%. Enter inverte o lado da última ventilação. Clique em outro tubo para continuar ou pressione Esc para encerrar.",
-      "icone": "ventilar-ramal"
+      "texto": "Ventilação",
+      "formato": "lista",
+      "icone": "ventilar-ramal",
+      "dica": "Ventile um ramal de esgoto ou ligue a ventilação à prumada.",
+      "itens": [
+        { "id": "VentilarRamal", "texto": "Ventilar Ramal", "grupo": "Ventilação", "icone": "ventilar-ramal",
+          "comando": "TrichesMEP.Hidro.Comandos.VentilarRamal",
+          "dica": "Em planta ou em 3D ortográfica, clique no tubo de esgoto para inserir o tê girado, o joelho de 45° e 15 cm de tubo em aclive de 1%. Enter inverte o lado da última ventilação. Clique em outro tubo para continuar ou pressione Esc para encerrar." },
+        { "id": "ConectarPrumada", "texto": "Conectar Prumada", "grupo": "Ventilação", "icone": "ventilar-ramal",
+          "comando": "TrichesMEP.Hidro.Comandos.ConectarPrumada",
+          "dica": "Em planta ou em 3D ortográfica, informe a altura da junção e clique no tubo de ventilação e na prumada: o L sobe a 1% até o lado da prumada e liga com joelho e junção de 45°. Enter troca o L. Esc encerra." }
+      ]
     },
     {
       "id": "FerramentasMep",

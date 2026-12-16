@@ -30,12 +30,17 @@
       "icone": "tracar-ramal"
     },
     {
-      "id": "VentilarRamal",
+      "id": "Ventilacao",
       "painel": "Modelagem",
-      "texto": "Ventilar\u00a0Ramal",
-      "formato": "grande",
-      "comando": "TrichesMEP.Hidro.Comandos.VentilarRamal",
-      "icone": "ventilar-ramal"
+      "texto": "Ventilação",
+      "formato": "lista",
+      "icone": "ventilar-ramal",
+      "itens": [
+        { "id": "VentilarRamal", "texto": "Ventilar Ramal", "grupo": "Ventilação", "icone": "ventilar-ramal",
+          "comando": "TrichesMEP.Hidro.Comandos.VentilarRamal" },
+        { "id": "ConectarPrumada", "texto": "Conectar Prumada", "grupo": "Ventilação", "icone": "ventilar-ramal",
+          "comando": "TrichesMEP.Hidro.Comandos.ConectarPrumada" }
+      ]
     },
     {
       "id": "FerramentasMep",

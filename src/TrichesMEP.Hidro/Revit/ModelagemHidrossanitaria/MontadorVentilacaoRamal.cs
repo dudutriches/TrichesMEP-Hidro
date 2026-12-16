@@ -134,7 +134,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             new FilteredElementCollector(doc).OfClass(typeof(PipingSystemType)).Cast<PipingSystemType>()
                 .Where(EhDeVentilacao).OrderBy(s => s.Name).ToArray();
 
-        private static bool EhDeVentilacao(PipingSystemType s) => s.SystemClassification == MEPSystemClassification.Vent ||
+        internal static bool EhDeVentilacao(PipingSystemType s) => s.SystemClassification == MEPSystemClassification.Vent ||
             ColetorPecasSanitarias.TextoComparavel(s.Name).Split(' ', '-', '_', '.').Any(p => p == "ventilacao" || p == "ventilation");
 
         // Tenta o tê que o Revit escolhe. Se vier outra peça (uma junção Y), promove cada regra seguinte da lista, uma por vez,

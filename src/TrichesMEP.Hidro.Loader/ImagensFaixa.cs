@@ -232,8 +232,8 @@ namespace TrichesMEP.Hidro.Loader
                     .Select(b => "TrichesMEPHidro_" + b.Id).ToArray();
                 var itens = painel.Panel.Source.Items;
                 int indiceMenu = itens.IndexOf(_menuMep);
-                bool menuDepoisDeVentilar = indiceMenu > 0 &&
-                    itens[indiceMenu - 1].Id?.Split('%').Last() == "TrichesMEPHidro_VentilarRamal";
+                bool menuDepoisDaVentilacao = indiceMenu > 0 &&
+                    itens[indiceMenu - 1].Id?.Split('%').Last() == "TrichesMEPHidro_Ventilacao";
                 var botoes = itens.OfType<RibbonButton>()
                     .Where(b => ids.Any(id => b.Id == id || (b.Id != null && b.Id.EndsWith("%" + id, StringComparison.Ordinal)))).ToArray();
                 foreach (var controle in Descendentes(painel).OfType<RibbonItemControl>())
@@ -241,7 +241,7 @@ namespace TrichesMEP.Hidro.Loader
                     var modelo = botoes.SingleOrDefault(b => ReferenceEquals(controle.DataContext, b) || ReferenceEquals(controle.Content, b));
                     if (modelo == null || modelo.LargeImage == null) continue;
                     bool menuMep = ReferenceEquals(modelo, _menuMep);
-                    if (menuMep && menuDepoisDeVentilar)
+                    if (menuMep && menuDepoisDaVentilacao)
                     {
                         var margem = (Thickness)Originais(controle, PropriedadesControle)[0];
                         controle.SetCurrentValue(FrameworkElement.MarginProperty,

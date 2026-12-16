@@ -4,7 +4,7 @@ Ilustrações próprias geradas para esta interface em 13/11/2026 a partir da re
 
 `originais/` mantém os PNGs transparentes completos. `tools/preparar-icones.ps1` produz apenas os tamanhos de distribuição: 16/32 px na faixa e 128 px na dica expandida. O pacote inclui somente esses derivados.
 
-O preparo elimina as margens quase transparentes da exportação (alfa até 8/255) e centraliza a ilustração sem deformá-la. As ferramentas MEP, Ventilar Ramal e a variante `tracar-ramal-faixa` usam até 14, 30 e 124 px, respectivamente, nos três tamanhos. Os demais desenhos usam 90% da área útil anterior. Use `tools/preparar-icones.ps1 -SomenteAmpliados` para regenerar as artes da faixa de modelagem.
+O preparo elimina as margens quase transparentes da exportação (alfa até 8/255) e centraliza a ilustração sem deformá-la. As ferramentas MEP, a lista Ventilação e a variante `tracar-ramal-faixa` usam até 14, 30 e 124 px, respectivamente, nos três tamanhos. Os demais desenhos usam 90% da área útil anterior. Use `tools/preparar-icones.ps1 -SomenteAmpliados` para regenerar as artes da faixa de modelagem.
 
 ## Ferramentas MEP
 
