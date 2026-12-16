@@ -1,12 +1,12 @@
 # Arte do item Conectar Prumada
 
-Pedido de arte para o item Conectar Prumada da lista Ventilação. A arte ainda não foi gerada; o item usa o ícone `ventilar-ramal` até lá.
+Pedido de arte para gerar no ImageGen uma versão do item Conectar Prumada da lista Ventilação. A arte em uso foi desenhada por `tools/desenhar-conectar-prumada.ps1`; uma versão do ImageGen, se aprovada, substitui `originais/conectar-prumada.png`.
 
 Notas:
 - A referência de geometria é a imagem do usuário, fora do git, em `.local/icone-conectar-prumada/referencia-do-usuario.png`.
 - A referência de material é o [Tê aprovado](te.png).
 - Depois de gerada, a arte vai para `originais/conectar-prumada.png`.
-- Em seguida, rodar `tools/preparar-icones.ps1 -SomenteAmpliados` e trocar o `icone` do item nas duas faixas.
+- Em seguida, rodar `tools/preparar-icones.ps1 -SomenteAmpliados`. As duas faixas já apontam o `icone` para `conectar-prumada`.
 
 ## Prompt
 

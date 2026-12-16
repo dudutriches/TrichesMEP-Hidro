@@ -25,6 +25,8 @@ namespace TrichesMEP.Hidro.Loader
         private static readonly int[] TamanhoPadrao = { 48 };
         private static readonly int[] TamanhosModelagem = { 60, 59, 58, 57, 56, 54, 52, 48, 44, 40, 36 };
         private const double EscalaIconesModelagem = 0.95;
+        // Todos os botões principais da aba ficam 5% menores; os itens das listas não passam por aqui.
+        private const double EscalaBotoesPrincipais = 0.95;
         private const double EspacoAntesDoMenuMep = 8;
         private static readonly DependencyProperty[] PropriedadesRotulo =
         { TextBlock.FontSizeProperty, FrameworkElement.MarginProperty, TextBlock.LineStackingStrategyProperty, TextBlock.LineHeightProperty, DockPanel.DockProperty };
@@ -308,13 +310,11 @@ namespace TrichesMEP.Hidro.Loader
                             Dentro(Limites(r, botao), botao) && figura.Bottom <= Limites(r, botao).Top + 0.5) &&
                         larguras.All(r => r.Key.ActualWidth + 1 >= r.Value) && (seta == null || Dentro(Limites(seta, botao), botao));
                     if (!aplicada) continue;
-                    if (usarEspacoDaFaixa)
-                    {
-                        // Reduz o tamanho que já cabia no botão, sem deixar um candidato maior ocupar a folga.
-                        imagem.SetCurrentValue(FrameworkElement.WidthProperty, tamanho * EscalaIconesModelagem);
-                        imagem.SetCurrentValue(FrameworkElement.HeightProperty, tamanho * EscalaIconesModelagem);
-                        botao.UpdateLayout();
-                    }
+                    // Reduz o tamanho que já cabia no botão, sem deixar um candidato maior ocupar a folga.
+                    double reduzido = tamanho * EscalaBotoesPrincipais * (usarEspacoDaFaixa ? EscalaIconesModelagem : 1);
+                    imagem.SetCurrentValue(FrameworkElement.WidthProperty, reduzido);
+                    imagem.SetCurrentValue(FrameworkElement.HeightProperty, reduzido);
+                    botao.UpdateLayout();
                     break;
                 }
                 return aplicada;

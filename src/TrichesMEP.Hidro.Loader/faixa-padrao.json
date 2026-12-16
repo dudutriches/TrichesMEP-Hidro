@@ -38,7 +38,7 @@
       "itens": [
         { "id": "VentilarRamal", "texto": "Ventilar Ramal", "grupo": "Ventilação", "icone": "ventilar-ramal",
           "comando": "TrichesMEP.Hidro.Comandos.VentilarRamal" },
-        { "id": "ConectarPrumada", "texto": "Conectar Prumada", "grupo": "Ventilação", "icone": "ventilar-ramal",
+        { "id": "ConectarPrumada", "texto": "Conectar Prumada", "grupo": "Ventilação", "icone": "conectar-prumada",
           "comando": "TrichesMEP.Hidro.Comandos.ConectarPrumada" }
       ]
     },

@@ -25,3 +25,7 @@ Os XAMLs em `originais/mep/` documentam as composições anteriores. O script `t
 A [prancha de Ferramentas MEP](../../../docs/ferramentas-mep-icones.png) apresenta os 24 ícones nos três tamanhos, na ordem do menu.
 
 A janela de Estudos usa imagens próprias em `ui/estudos-preliminares/`, porque o domínio local do WebView só expõe a pasta `ui/`. Este preparo não as altera.
+
+## Lista Ventilação
+
+A lista e o item Ventilar Ramal usam `ventilar-ramal`. A arte do Conectar Prumada (`originais/conectar-prumada.png`) não veio do ImageGen: `tools/desenhar-conectar-prumada.ps1` monta a cena em 3D e usa as rampas de cor medidas no Tê aprovado. Depois de mudar o script, rode-o e execute `tools/preparar-icones.ps1 -SomenteAmpliados`.

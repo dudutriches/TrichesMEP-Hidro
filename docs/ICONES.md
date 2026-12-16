@@ -1,5 +1,18 @@
 # Ícones e botões do Hidro
 
+## Botões principais 5% menores
+
+Os ícones dos seis botões principais da aba ficam 5% menores que o tamanho que cabe no botão. O fator é `EscalaBotoesPrincipais`, em `ImagensFaixa.cs`.
+
+- **Estudos e One Click Modelling:** a imagem ampliada passa de 48 para 45,6 DIP. Quando nem 48 DIP cabem, o Revit mantém o tamanho nativo, como antes.
+- **Traçar Ramal e as listas Ventilação, Ferramentas MEP e Criar Junções:** esta redução soma-se à de 5% que esses botões já tinham. Com o encaixe de 58 DIP do Revit 2023, a imagem passa de cerca de 55 para 52 DIP.
+
+A largura dos botões continua em 80 DIP, e a das listas em 116 DIP. Os itens dentro das listas continuam com 44 DIP, e os cotovelos verticais com 57,2 DIP. A largura ficou porque, com 5% a menos nas listas, o rótulo "Ferramentas MEP" (de 88 a 95 DIP, conforme a fonte) e a seta ficariam no limite dos 110 DIP. Ainda não conferido no Revit.
+
+## Ícone do Conectar Prumada
+
+O item Conectar Prumada da lista Ventilação tem desenho próprio: a prumada com a boca aberta, a junção de 45°, o joelho de 45° encaixado e a ventilação descendo paralela, como na imagem de referência do usuário. A arte não veio do ImageGen. O script `tools/desenhar-conectar-prumada.ps1` desenha a cena em 3D e tira as cores das rampas medidas no [Tê aprovado](../src/TrichesMEP.Hidro/Icons/originais/te.png). No fim, ele imprime os percentis de cor da arte, para comparar com os do Tê. Para regenerar, rode o script e depois `tools/preparar-icones.ps1 -SomenteAmpliados`.
+
 ## Espaçamento das linhas na R89
 
 Os comandos de Ferramentas MEP usam o mesmo passo de 48 DIP dentro de cada grupo. No menu, os desenhos de Cotovelo para Cima e Cotovelo para Baixo foram centralizados verticalmente em quadros de 40 × 40 DIP. A escala da arte de 128 px conserva a largura visível de 32 DIP alcançada na R88.
@@ -24,7 +37,7 @@ A faixa ativa e a definição de reserva têm dois painéis, Estudos Preliminare
 
 Traçar Ramal e Ventilar Ramal ocupam 80 DIP de largura cada um. Ferramentas MEP ocupa 116 DIP, com espaço para o indicador de abertura ao lado do rótulo. Os três exibem imagens de 58 × 58 DIP na faixa do Revit 2023. Ventilar Ramal usa o original com menos margem transparente e o rótulo em uma linha. O desenho visível cresceu de 24 × 21 para 49 × 43 DIP.
 
-Ventilar Ramal deixou de ser um botão grande: no lugar dele está a lista Ventilação, com os itens Ventilar Ramal e Conectar Prumada. A lista ocupa 116 DIP de largura, como Ferramentas MEP, e tem o enquadramento dos menus de modelagem. A lista e os dois itens usam o desenho do Ventilar Ramal.
+Ventilar Ramal deixou de ser um botão grande: no lugar dele está a lista Ventilação, com os itens Ventilar Ramal e Conectar Prumada. A lista ocupa 116 DIP de largura, como Ferramentas MEP, e tem o enquadramento dos menus de modelagem. A lista e o item Ventilar Ramal usam o desenho do Ventilar Ramal; o Conectar Prumada tem o desenho próprio descrito no início desta página.
 
 No cotovelo para baixo, a parede do tubo encobre a abertura na vista de cima. A borda curva obedece à mesma perspectiva do cotovelo para cima, e os dois ícones têm a entrada no mesmo ponto. A [prancha do menu](ferramentas-mep-icones.png) mostra as três resoluções.
 
