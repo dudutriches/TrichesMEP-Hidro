@@ -2,7 +2,7 @@
 
 O ensaio rodou no Revit 2023 (23.0.10.18) pela Ponte Claude, com a sonda `tests/nativo/conectar-prumada/Sonda.cs` e o executor `rodar.ps1`.
 
-- **Modelo:** cópia nova de `qa-hidro-20261120/leitura-urbita/Urbita-base.rvt`, aberta em segundo plano e fechada sem salvar. O projeto que a usuária tinha aberto no mesmo Revit não foi tocado.
+- **Modelo:** cópia nova de `qa-hidro-20261120/leitura-urbita/Urbita-base.rvt`, aberta em segundo plano e fechada sem salvar. O projeto que já estava aberto no mesmo Revit não foi tocado.
 - **Isolamento:** cada caso roda dentro de um `TransactionGroup`, que é desfeito no fim.
 - **Restauração:** confirmada nas duas rodadas (`restaurado=true`, 26974 → 26974 elementos).
 - **Recibos:** `.local/ensaios-revit/conectar-prumada/20261216-r1.json` e `20261216-r2.json`, numa pasta ignorada pelo git.
@@ -13,7 +13,7 @@ O ensaio rodou no Revit 2023 (23.0.10.18) pela Ponte Claude, com a sonda `tests/
 - **Junções, nesta ordem:** `SN_Te_Juncao`, `SN_Te`, `SN_Juncao`, `SN_Te de Inspecao`, `SN_Juncao Invertida`, `SN_Juncao Dupla`.
 - **Junção usada:** `SN_Te_Juncao`, com o braço 45° para baixo.
 - **Joelhos:** `SN_Joelho 45_90`. O de 45° tem "Ligação em Conexão" na instância, e não no tipo.
-- **Sistema de ventilação:** um só, `1.4_Esg. Ventilação`. O caso `outro-sistema` cria uma cópia dele, a `QA-2`.
+- **Sistemas de ventilação:** um só da classe Vent, o `1.4_Esg. Ventilação`, que a sonda usou. O caso `outro-sistema` cria uma cópia dele, a `QA-2`. Pelo nome, o plugin também aceita o `UnMEP Aqua - Bypass/Ventilação/Barrilete` e o `UnMEP Slope - Ventilação`, mas a sonda não os usou.
 - **Níveis perto do de ensaio:**
 
   | Nível | Posição |
@@ -81,6 +81,8 @@ A r1 também mostrou cinco calibragens da sonda, corrigidas em `accf177`:
 - **Tomada no corpo da prumada:** o tipo do Urbitá não tem preferência de tomada.
 
 ## Fica para o ensaio interativo (Task 8)
+
+Feito em 16/12 com a r14: [conectar-prumada-r14-20261216.md](conectar-prumada-r14-20261216.md).
 
 - Pelo botão, com o pacote instalado:
   - clique, Enter, Esc e a mudança de vista;

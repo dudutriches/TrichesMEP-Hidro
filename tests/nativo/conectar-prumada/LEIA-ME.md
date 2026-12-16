@@ -65,3 +65,22 @@ powershell -NoProfile -File tests\nativo\conectar-prumada\rodar.ps1 -PastaBuild 
 O `rodar.ps1` copia o modelo para uma pasta nova em `-PastaQa`, grava os binários com o MVID, compila `Sonda.cs` com o `csc` do .NET Framework 4 (C# 5: sem `$"..."`, `?.`, `nameof` nem membros com `=>`) e envia pela Ponte. Rode na cópia do Urbitá (o joelho dele não tem "Ligação em Conexão") e num modelo cujo joelho tenha o parâmetro; sem esse modelo, registre "não testado".
 
 Para só compilar, sem enviar nada ao Revit, chame o `csc.exe` com as mesmas referências da linha do `rodar.ps1`.
+
+## Preparo do ensaio interativo
+
+`Preparar.cs` monta, numa cópia salva, os cenários do ensaio pelo botão (Task 8). Como a sonda, ele só vai ao Revit com a autorização do usuário.
+
+- O mesmo `rodar.ps1`, com `-Fonte tests\nativo\conectar-prumada\Preparar.cs` e `-PastaBuild` numa pasta com os binários do produto (a da rodada da sonda serve), cria a cópia numa pasta nova e envia o preparo.
+- O preparo abre a cópia em segundo plano e monta, com commit, longe do prédio (x = 150 m):
+
+  | Cenário | O que tem | Para quê |
+  |---|---|---|
+  | `S1-dois-L` | ramal DN 100 com a ventilação do Ventilar Ramal; prumada a a = 1000, b = 500 da ponta | Enter de ida e de volta |
+  | `S2-um-L` | o mesmo, com a prumada a a = -600, b = 400 | Enter com um só L dá o aviso |
+  | `S3-dois-L` | como o S1 | Esc entre os cliques; Esc depois de uma ligação |
+  | `S4-troca-de-vista` | como o S1 | mudar de vista encerra com o aviso |
+  | `V1-ventilar-ramal` | ramal DN 100 livre, a 1% | Ventilar Ramal pela lista |
+  | `I1-criar-inspecao` | coluna DN 100 descendo até o início de um coletor DN 100 a 1% | regressão da Criar Inspeção Vertical |
+
+- Cria a planta `QA Conectar Prumada - planta` (1:50, nível de detalhe fino, faixa de -1,0 m a +3,5 m do nível, recorte nos cenários) e a 3D `QA Conectar Prumada - 3D`, com caixa de corte. As duas ficam sem modelo de vista e sem filtros, e a planta é a vista inicial.
+- Salva a cópia, fecha e a abre na tela (`OpenAndActivateDocument`). O recibo traz os ids, a ponta e o eixo da prumada de cada cenário, em mm a partir do canto dos cenários e do nível de ensaio.
