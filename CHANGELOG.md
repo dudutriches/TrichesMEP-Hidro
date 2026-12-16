@@ -11,6 +11,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 - Verificação local de compilação, testes e scripts PowerShell em `tools/verificar.ps1`.
 - Suporte a conectar, alinhar e medir mangueiras Haenke nas Ferramentas MEP.
 - Instrumento de regressão para comparar resultados do Core entre duas revisões sem abrir o Revit. [Roteiro de regressão](tests/regressao/README.md)
+- Comando **Conectar Prumada** na lista **Ventilação**, para ligar a ponta livre de um tubo de ventilação à prumada com um L a 1%, joelho e junção de 45° na altura informada.
 
 ### Alterado
 
@@ -18,6 +19,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 - A Junção Ortogonal a 45° permite elevar o trecho de chegada para encaixá-lo no subcoletor, com confirmação da subida em centímetros e preservação das inclinações.
 - README reorganizado com guias próprios para as Ferramentas MEP e a instalação.
 - Node.js 24 definido no `.nvmrc`, em linha com o CI.
+- **Ventilar Ramal** passou a ser um item da lista **Ventilação**. Os atalhos de teclado e a barra de acesso rápido que apontavam para o botão antigo precisam ser refeitos.
 
 ### Corrigido
 

@@ -24,6 +24,8 @@ A faixa ativa e a definição de reserva têm dois painéis, Estudos Preliminare
 
 Traçar Ramal e Ventilar Ramal ocupam 80 DIP de largura cada um. Ferramentas MEP ocupa 116 DIP, com espaço para o indicador de abertura ao lado do rótulo. Os três exibem imagens de 58 × 58 DIP na faixa do Revit 2023. Ventilar Ramal usa o original com menos margem transparente e o rótulo em uma linha. O desenho visível cresceu de 24 × 21 para 49 × 43 DIP.
 
+Ventilar Ramal deixou de ser um botão grande: no lugar dele está a lista Ventilação, com os itens Ventilar Ramal e Conectar Prumada. A lista ocupa 116 DIP de largura, como Ferramentas MEP, e tem o enquadramento dos menus de modelagem. A lista e os dois itens usam o desenho do Ventilar Ramal.
+
 No cotovelo para baixo, a parede do tubo encobre a abertura na vista de cima. A borda curva obedece à mesma perspectiva do cotovelo para cima, e os dois ícones têm a entrada no mesmo ponto. A [prancha do menu](ferramentas-mep-icones.png) mostra as três resoluções.
 
 ## Faixa de modelagem da R84
