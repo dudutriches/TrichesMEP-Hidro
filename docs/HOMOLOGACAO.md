@@ -13,7 +13,7 @@ Os testes automáticos (CI e estação com o Revit, em [VALIDACAO.md](VALIDACAO.
 
 | Nível | Quando | Escopo |
 |---|---|---|
-| Fumaça | Todo pacote, antes de entregar | F1 a F6 |
+| Fumaça | Todo pacote, antes de entregar | F1 a F7 |
 | Regressão | Pacote que muda uma área | Fumaça + os cenários R da área |
 | Completo | Release pública (EXE) | Fumaça + todos os R + I1 a I3 |
 | Destrutivo | Só em estação de teste, com backup da pasta `Addins` | D1 a D3 |
@@ -28,6 +28,7 @@ Os testes automáticos (CI e estação com o Revit, em [VALIDACAO.md](VALIDACAO.
 | F4 | One Click Modelling: selecionar aparelhos, ver a prévia, sair com Esc | Prévia aparece; nenhum elemento criado |
 | F5 | Ferramentas MEP → Extensão num tubo da cópia, depois Desfazer | Extensão criada; Desfazer volta às contagens iniciais |
 | F6 | Clicar num botão com `current.txt` apontando para uma versão inexistente (estação de teste) | Diálogo "Versão ativa não encontrada"; nenhuma exceção chega ao Revit |
+| F7 | Com o Revit aberto na versão anterior, instalar o pacote (loader igual ao instalado) e clicar num botão; numa cópia com mangueira Haenke TFINOXG, mover uma ponta | O log tem `Executando <comando> da versão <nova>` e nenhum `[ERRO] [loader]`; o `Comprimento instalado` da mangueira acompanha a ponta |
 
 ### Regressão por área
 
