@@ -13,6 +13,11 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 - O menu **Ferramentas MEP** abre em 3 colunas quando há espaço: Conectar, Ramal, e Conexões com Sistema. Em telas estreitas, volta a 2 colunas e depois a 1. A mudança está no Loader, então a instalação precisa atualizá-lo (`-AtualizarLoader`, com o Revit fechado).
 - Os itens do menu **Ferramentas MEP** passaram a ter o mesmo peso visual. Os desenhos compactos, como Girar, Cotovelos, Extensão e Apagar Sistema, encolheram até a tinta do Tê, com 81% a 98% do tamanho anterior.
 
+### Corrigido
+
+- Nos memoriais integrado e de resíduos dos **Estudos Preliminares**, as cotas de profundidade do croqui do depósito não se sobrepõem mais em depósitos largos. O rótulo que não cabe no trecho sai para fora, no prolongamento da linha de cota. Em trecho curto, as setas também saem, e entre dois trechos curtos a emenda vira um ponto. Antes, a partir de uns 10 m de largura, as linhas de extensão cortavam o rótulo da manobra. A partir de uns 14 m, ele se misturava com o das fileiras. Acima de uns 27 m, as setas da manobra também se cruzavam.
+- Nos mesmos memoriais, o nome **ESPAÇO DE MANOBRA** do croqui não encosta mais na parede do depósito. Quando não cabe na faixa de manobra, ele sai para baixo do depósito, ligado à faixa por uma linha de chamada. Antes, a partir de uns 28 m de largura, o Ç encostava na parede; a partir de uns 41 m, a tracejada e a parede cortavam o nome.
+
 ## [1.0.1] - 2026-12-16
 
 Primeira versão com o mesmo número no pacote, no instalador e na tag. As releases 1.0.0 R91 a R96 usaram as tags `v0.2.0-r91` a `v0.2.0-r96`.
