@@ -58,4 +58,6 @@ export function limparImpressaoRelatorio() {
 
 export function iniciarImpressao() {
   Object.assign(globalThis, { prepararImpressaoRelatorio, limparImpressaoRelatorio });
+  // A tela não usa a Hanken: pedida só na impressão, com disco lento ela passava da espera do PrintToPdf e o PDF saía sem o texto.
+  globalThis.document?.fonts?.load('1em "Hanken Grotesk"').catch(() => {});
 }
