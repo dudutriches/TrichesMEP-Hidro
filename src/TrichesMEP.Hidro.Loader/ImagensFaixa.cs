@@ -202,14 +202,30 @@ namespace TrichesMEP.Hidro.Loader
                 acumulada += linha.DesiredSize.Height;
                 if (lista.Items[i] is RibbonSeparator) separacoes.Add(new KeyValuePair<int,double>(i + 1, acumulada));
             }
-            // Quebra depois de um grupo inteiro. A segunda coluna deve caber na altura da primeira.
-            var primeira = separacoes.FirstOrDefault(p => p.Value >= acumulada / 2 && p.Value < acumulada);
-            double larguraDuasColunas = 2 * lista.ActualWidth + 8;
-            if (primeira.Key <= 0 || popup == null || larguraDuasColunas > larguraDisponivel) return false;
+            if (popup == null) return false;
+            // Três colunas com grupos inteiros, na ordem do menu: vale a divisão cuja coluna mais alta é a menor.
+            int[] quebras = null;
+            double maisAlta = double.MaxValue;
+            for (int a = 0; a < separacoes.Count; a++)
+                for (int b = a + 1; b < separacoes.Count && separacoes[b].Value < acumulada; b++)
+                {
+                    double alta = Math.Max(separacoes[a].Value,
+                        Math.Max(separacoes[b].Value - separacoes[a].Value, acumulada - separacoes[b].Value));
+                    if (alta < maisAlta) { maisAlta = alta; quebras = new[] { separacoes[a].Key, separacoes[b].Key }; }
+                }
+            double largura = 3 * lista.ActualWidth + 2 * 8;
+            if (quebras == null || largura > larguraDisponivel)
+            {
+                // Quebra depois de um grupo inteiro. A segunda coluna deve caber na altura da primeira.
+                var primeira = separacoes.FirstOrDefault(p => p.Value >= acumulada / 2 && p.Value < acumulada);
+                largura = 2 * lista.ActualWidth + 8;
+                if (primeira.Key <= 0 || largura > larguraDisponivel) return false;
+                quebras = new[] { primeira.Key };
+            }
             var painel = new FrameworkElementFactory(typeof(ColunasMenuMep));
-            painel.SetValue(ColunasMenuMep.InicioDaDireitaProperty, primeira.Key);
-            popup.SetCurrentValue(FrameworkElement.MaxWidthProperty, larguraDuasColunas);
-            lista.SetCurrentValue(FrameworkElement.MaxWidthProperty, larguraDuasColunas);
+            painel.SetValue(ColunasMenuMep.QuebrasProperty, quebras);
+            popup.SetCurrentValue(FrameworkElement.MaxWidthProperty, largura);
+            lista.SetCurrentValue(FrameworkElement.MaxWidthProperty, largura);
             lista.SetCurrentValue(ItemsControl.ItemsPanelProperty, new ItemsPanelTemplate(painel));
             return true;
         }
