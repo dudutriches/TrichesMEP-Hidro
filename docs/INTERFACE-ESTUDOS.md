@@ -5,7 +5,7 @@ Refinamento solicitado a partir do aplicativo local Recalque, referência `recal
 ## Direção aplicada
 
 - Seções com superfície própria e cabeçalho delimitado; títulos de 23 px e números de 16 px em selo de 36 px.
-- Hanken Grotesk e Bricolage Grotesque reutilizadas dos arquivos locais já distribuídos com os memoriais.
+- Bricolage Grotesque em todo o texto da janela desde 17/12/2026 (antes, só no título; o corpo era Hanken Grotesk), reutilizada do arquivo local já distribuído com os memoriais. Nos memoriais, o texto segue em Hanken Grotesk, e a Bricolage fica no título da capa, nos títulos dos grupos de reservatórios e nos volumes das frações de resíduos, a 600 e 700.
 - Campos de 15 px, controles com altura mínima de 38 px, intervalo de 12 × 14 px entre campos, valores de resumo de 28 px e unidades menores.
 - Navegação lateral com seção atual; abaixo de 850 px, navegação horizontal. Identificação retrátil, recolhida inicialmente; o atalho de navegação a expande sem apagar os campos.
 - Azul para água e verde para resíduos. Temas escuro e claro; foco de teclado visível.
@@ -16,7 +16,7 @@ O espaço nativo de `LargeImage` do Revit permanece em 32 px. O preparo remove m
 
 ## Limites da alteração
 
-O esquema do estudo, os coeficientes, o motor de cálculo, a coleta e o conteúdo dos memoriais não foram modificados neste refinamento. `estudos-impressao.css` conserva as regras anteriores completas e é carregado somente em `print`, antes de `memorial.css`. A capa e a logo dos memoriais permanecem intactas.
+O esquema do estudo, os coeficientes, o motor de cálculo, a coleta e o conteúdo dos memoriais não foram modificados neste refinamento. `estudos-impressao.css` conserva as regras anteriores completas e é carregado somente em `print`; desde 17/12/2026, pelo `@import` no topo de `memorial.css`, antes das regras do memorial. A capa e a logo dos memoriais permanecem intactas.
 
 ## Consulta de consumo e imagens
 

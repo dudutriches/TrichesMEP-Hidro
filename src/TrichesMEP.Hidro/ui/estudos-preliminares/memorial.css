@@ -1,3 +1,5 @@
+/* Folha de impressão da página, só em print e antes das regras do memorial. Não volta para um <link media="print"> no HTML: o detector do impeccable lê esse link como tela. */
+@import url('./estudos-impressao.css') print;
 @import url('./memorial-assets/font.css');
 
 /* Documento em papel. Os estilos da janela e dos outros relatórios não são alterados. */
@@ -82,7 +84,7 @@
 .memorial .mem-variaveis dt { flex: 0 0 auto; font-style: italic; color: var(--mem-destaque); }
 .memorial .mem-variaveis dd { margin: 0; }
 .memorial .mem-variaveis dd::before { content: '— '; }
-.memorial .mem-calculo { max-width: 86%; margin: 8px auto 10px; padding: 10px 16px; border-left: 3px solid var(--mem-acento); border-radius: 6px; background: var(--mem-claro); font-size: 10.5pt; line-height: 1.8; color: #1a1a1a; text-align: center; break-inside: avoid; }
+.memorial .mem-calculo { max-width: 86%; margin: 8px auto 10px; padding: 10px 16px; border: 1px solid var(--mem-tabela-borda); border-radius: 6px; background: var(--mem-claro); font-size: 10.5pt; line-height: 1.8; color: #1a1a1a; text-align: center; break-inside: avoid; }
 .memorial .mem-calculo p { margin: 0; }
 .memorial .mem-calculo strong { color: var(--mem-destaque); font-weight: 800; }
 .memorial .tabela-rolagem { margin: 6px 0 10px; border: 1px solid var(--mem-tabela-borda); border-radius: 8px; overflow: visible; width: 100%; }
@@ -122,13 +124,13 @@
 .memorial .mem-alternativa-ou { display: flex; align-items: center; gap: 12px; margin: 2px 0 6px; color: #3d4a5c; font-size: 9pt; font-weight: 800; letter-spacing: .2em; text-align: center; break-after: avoid; }
 .memorial .mem-alternativa-ou::before, .memorial .mem-alternativa-ou::after { content: ''; flex: 1; border-top: 1px dashed #dfe5ec; }
 .memorial .mem-alternativas-grupo, .memorial .mem-adocao-grupo { break-inside: avoid; }
-.memorial .mem-fracao-card { min-width: 0; padding: 14px 15px; border: 1px solid #c6e4d2; border-left: 4px solid #189048; border-radius: 12px; background: #eaf6ee; text-align: left; break-inside: avoid; }
+.memorial .mem-fracao-card { min-width: 0; padding: 14px 15px; border: 1px solid #c6e4d2; border-radius: 12px; background: #eaf6ee; text-align: left; break-inside: avoid; }
 .memorial .mem-fracao-marcador { flex: 0 0 11px; width: 11px; height: 11px; border-radius: 3px; }
 .memorial .mem-fracao-card p { margin: 8px 0 0; font-size: 9.375pt; line-height: 1.5; color: #1a1a1a; }
 .memorial .mem-fracao-card .mem-valor { margin: 6px 0 2px; font-family: 'Bricolage Grotesque', sans-serif; font-size: 18pt; line-height: 1.2; font-weight: 600; color: #189048; }
 .memorial .mem-fracao-card .mem-valor small { font-family: 'Hanken Grotesk', sans-serif; font-size: 9pt; font-weight: 400; color: #4e8664; }
 .memorial .mem-fracao-card strong { color: #189048; }
-.memorial .mem-fracao-card.mem-pev { border-left-color: #b26a00; }
+.memorial .mem-fracao-card.mem-pev { border-color: #b26a00; }
 .memorial .mem-fracao-card.mem-pev .mem-valor, .memorial .mem-fracao-card.mem-pev strong { color: #b26a00; }
 .memorial .mem-fracao-memoria { margin: 4px 0 0; font-size: 8.625pt; line-height: 1.5; color: #4e8664; }
 .memorial .mem-fracao-alternativas, .memorial .mem-fracao-card .mem-nota { margin-top: 3px; font-size: 8.25pt; line-height: 1.5; color: #4e8664; }
