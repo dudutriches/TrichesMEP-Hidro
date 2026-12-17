@@ -169,6 +169,8 @@
   .tabela-rolagem > .vazio { margin: 0; padding: 18px; background: var(--campo); }
   table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
   th { background: var(--lateral); color: var(--texto-secundario); font-weight: 650; white-space: nowrap; }
+  /* Respiro lateral menor no resumo e, até 1050 px, cabeçalhos que quebram linha: com 12 px e nowrap, as tabelas do depósito e dos reservatórios estouravam o painel. */
+  #painel-resultado th, #painel-resultado td { padding-left: 8px; padding-right: 8px; }
   th, td { padding: 12px; border-bottom: 1px solid var(--borda); vertical-align: top; }
   tr:last-child td { border-bottom: 0; }
   td input, td select { padding: 8px; min-width: 90px; font-size: 14px; }
@@ -229,6 +231,7 @@
   .estrutura { padding: 0 20px 28px; grid-template-columns: 210px minmax(0, 1fr); gap: 18px; }
   .secao { padding: 20px; }
   .titulo-secao { margin: -20px -20px 20px; padding: 16px 20px; }
+  #painel-resultado th { white-space: normal; }
 }
 @media screen and (max-width: 850px) {
   html { scroll-padding-top: 0; }

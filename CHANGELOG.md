@@ -13,11 +13,11 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 - O menu **Ferramentas MEP** abre em 3 colunas quando há espaço: Conectar, Ramal, e Conexões com Sistema. Em telas estreitas, volta a 2 colunas e depois a 1. A mudança está no Loader, então a instalação precisa atualizá-lo (`-AtualizarLoader`, com o Revit fechado).
 - Os itens do menu **Ferramentas MEP** passaram a ter o mesmo peso visual. Os desenhos compactos, como Girar, Cotovelos, Extensão e Apagar Sistema, encolheram até a tinta do Tê, com 81% a 98% do tamanho anterior.
 - No memorial em PDF dos **Estudos Preliminares**, os quadros de cálculo e os cartões de fração trocaram a barra lateral colorida por um contorno fino. O cartão do PEV fica com contorno âmbar.
-- A janela dos **Estudos Preliminares** usa a Bricolage Grotesque em todo o texto, como as janelas WPF do plugin. Antes, só o título usava; o restante era Hanken Grotesk. O memorial em PDF continua em Hanken Grotesk.
+- A janela dos **Estudos Preliminares** usa a Bricolage Grotesque em todo o texto, como as janelas WPF do plugin. Antes, só o título usava; o restante era Hanken Grotesk. O texto do memorial em PDF continua em Hanken Grotesk. No resumo, as colunas ficaram mais justas e, com a janela estreita, os cabeçalhos quebram linha: as tabelas cabem no painel sem rolagem lateral. Com o menu estreito, a aba **Reservatórios** quebra em duas linhas, como a de **Resíduos sólidos**.
 
 ### Corrigido
 
-- Em **Estudos Preliminares**, botão desabilitado, como **Coletar** antes da leitura, não muda mais de cor sob o mouse. As notas pequenas das tabelas de ambientes, parcelas e critérios passaram de cerca de 10,8 px para 12 px.
+- Em **Estudos Preliminares**, botão desabilitado, como **Ler modelo selecionado** antes da escolha do modelo de arquitetura, não muda mais de cor sob o mouse. As notas pequenas das tabelas de ambientes, parcelas e critérios passaram de cerca de 10,8 px para 12 px.
 
 ## [1.0.1] - 2026-12-16
 
