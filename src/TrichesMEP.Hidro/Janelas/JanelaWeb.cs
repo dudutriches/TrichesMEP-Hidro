@@ -15,13 +15,14 @@ using TrichesMEP.Hidro.Core.Servicos;
 namespace TrichesMEP.Hidro.Janelas
 {
     /// <summary>
-    /// Janela WPF com WebView2 que mostra uma página de ui\ (servida em https://trichesmep-hidro.local/) e troca
+    /// Janela WPF com WebView2 que mostra uma página de ui\ (servida em https://trichesmep-hidro.localhost/) e troca
     /// mensagens JSON com o C#: "pronto" recebe a carga inicial; os demais comandos vão ao RoteadorMensagens
     /// e a resposta volta à página. DeveFechar é consultado depois de cada resposta.
     /// </summary>
     public sealed class JanelaWeb : Window
     {
-        public const string Host = "trichesmep-hidro.local";
+        // Com .local, cada abertura esperava ~1,3 s na navegação (log de 17/12); .localhost não espera.
+        public const string Host = "trichesmep-hidro.localhost";
         private const string Origem = "https://" + Host + "/";
 
         // Atributos do DWM para a barra de título (Windows 10 20H1 ou mais novo; cores só no Windows 11).
