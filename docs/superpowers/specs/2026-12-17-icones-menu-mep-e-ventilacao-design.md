@@ -1,6 +1,6 @@
 # Ícones: peso igual no menu Ferramentas MEP e desenho próprio da Ventilação
 
-Desenho curto aprovado pelo usuário em 17/12/2026 ("aprovo, mas qualquer coisa faz o menu em 3 colunas").
+Desenho curto aprovado pelo usuário em 17/12/2026 ("aprovo, mas qualquer coisa faz o menu em 3 colunas"). Ao escolher a execução, o usuário pediu também o menu em 3 colunas ("pode executar de forma nativa, e faça 3 colunas").
 
 ## Intenção
 
@@ -11,9 +11,10 @@ Desenho curto aprovado pelo usuário em 17/12/2026 ("aprovo, mas qualquer coisa 
 
 - Objetivo: os itens do menu Ferramentas MEP com o mesmo peso visual.
 - Objetivo: um ícone próprio para o botão Ventilação, no estilo dos ícones do Hidro.
+- Objetivo: o menu Ferramentas MEP em 3 colunas.
 - Fora do escopo:
   - as listas Ventilação e Criar Junções;
-  - o quadro de 44 DIP, a altura das linhas, o número de colunas e o código do Loader;
+  - o quadro de 44 DIP e a altura das linhas;
   - os PNGs de 16 e 32 px dos itens do menu, porque o menu usa só a arte de 128 px.
 
 ## Abordagens
@@ -22,7 +23,7 @@ Desenho curto aprovado pelo usuário em 17/12/2026 ("aprovo, mas qualquer coisa 
 2. **Aumentar os desenhos pequenos.** Exigiria um quadro de cerca de 56 DIP e linhas mais altas, e o menu cresceria uns 25%.
 3. **Mesma bitola de tubo em todos os desenhos.** Exigiria recompor quase todas as artes.
 
-Plano B do usuário: se faltar espaço, o menu passa a 3 colunas. A abordagem 1 não muda a altura do menu, então o plano B não entra agora.
+O usuário tinha deixado as 3 colunas como plano B e, ao escolher a execução, pediu que entrassem já.
 
 ## Desenho
 
@@ -54,6 +55,12 @@ Plano B do usuário: se faltar espaço, o menu passa a 3 colunas. A abordagem 1 
 - **Onde o fator é aplicado:** `tools/preparar-icones.ps1`, numa tabela, só no tamanho de 128 px.
 - **Dica expandida:** ela mostra a mesma arte de 128 px, então o desenho também fica menor ali.
 
+### Menu em 3 colunas
+
+- **Divisão:** as colunas guardam grupos inteiros, na ordem do menu. Entre as divisões possíveis nos separadores, vale a que deixa a coluna mais alta com a menor altura. Hoje isso dá Conectar | Ramal | Conexões e Sistema: a coluna mais alta tem 10 linhas, contra 14 nas 2 colunas de hoje. A regra é escolha do construtor, não do usuário.
+- **Falta de espaço:** se as 3 colunas não couberem na largura útil do monitor, o menu volta às 2 colunas de hoje, pela regra atual. Se nem 2 couberem, volta a 1 coluna com rolagem, como já acontece.
+- **Código:** muda o Loader, no painel `ColunasMenuMep` (uma lista de quebras no lugar da quebra única) e no `OrganizarMenu` de `ImagensFaixa.cs`. A instalação precisa atualizar o Loader.
+
 ### Ícone da Ventilação
 
 - **Peça:** o terminal da foto, com corpo cilíndrico, 4 aletas em disco com folga entre elas e o chapéu cônico no topo.
@@ -73,6 +80,6 @@ Plano B do usuário: se faltar espaço, o menu passa a 3 colunas. A abordagem 1 
 
 ## Verificação
 
-- Testes do Loader e `tools/verificar.ps1`.
+- Testes do Loader, inclusive a divisão em 3 colunas e a volta a 2 quando não cabem, e `tools/verificar.ps1`.
 - Prancha antes e depois do menu, e prévia do botão para o usuário.
 - No Revit, só com pacote novo e a pedido do usuário.

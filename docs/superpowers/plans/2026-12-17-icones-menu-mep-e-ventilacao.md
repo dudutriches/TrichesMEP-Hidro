@@ -2,11 +2,12 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** dar o mesmo peso visual aos itens do menu Ferramentas MEP e um ícone próprio ao botão Ventilação.
+**Goal:** dar o mesmo peso visual aos itens do menu Ferramentas MEP, abrir esse menu em 3 colunas e dar um ícone próprio ao botão Ventilação.
 
 **Architecture:**
 - Os ícones da faixa saem de artes em `src/TrichesMEP.Hidro/Icons/originais/`, e `tools/preparar-icones.ps1` gera os tamanhos de 16, 32 e 128 px.
-- O peso igual é uma tabela de fatores aplicada só ao tamanho de 128 px. O Loader não muda.
+- O peso igual é uma tabela de fatores aplicada só ao tamanho de 128 px.
+- As 3 colunas mudam o Loader: o painel `ColunasMenuMep` passa a receber uma lista de quebras, e o `OrganizarMenu` de `ImagensFaixa.cs` escolhe 3, 2 ou 1 coluna.
 - O ícone novo sai do traçador 3D que já desenha o Conectar Prumada. O script é renomeado e passa a desenhar uma de duas cenas.
 
 **Tech Stack:**
@@ -37,7 +38,10 @@
 
 - **O que muda:**
   - Só a arte de 128 px dos itens do menu Ferramentas MEP. Os PNGs de 16 e 32 px ficam como estão.
-  - Nenhum código C# do Loader muda. Em `faixa-padrao.json` muda só o ícone do botão Ventilação.
+  - No código C# do Loader, mudam só `ColunasMenuMep.cs` e o `OrganizarMenu` de `ImagensFaixa.cs`. Em `faixa-padrao.json` muda só o ícone do botão Ventilação.
+- **3 colunas:**
+  - As colunas guardam grupos inteiros, na ordem do menu, e vale a divisão que deixa a coluna mais alta com a menor altura. Hoje isso dá Conectar | Ramal | Conexões e Sistema.
+  - Elas exigem 3 × a largura da lista + 2 × 8 DIP de largura útil. Sem isso, o menu usa as 2 colunas da regra atual; sem espaço nem para 2, usa 1 coluna.
 - **Ícone `ventilacao`:**
   - Terminal de ventilação com corpo cilíndrico, 4 aletas em disco com folga entre elas e chapéu cônico. Se 4 ficarem ilegíveis a 52 DIP, usar 3 e avisar o usuário.
   - PVC azul do Tê (as rampas `Azul` e `Cinza` do script), sobre um tubo cinza curto, com ondas verdes de ar saindo entre as aletas.
@@ -58,7 +62,7 @@
 2. **Arquivos regenerados.** O preparo regenera todos os ícones ampliados. Fora os 128 px da tabela e os arquivos `ventilacao_*`, nenhum PNG pode mudar: conferir com `git status`.
 3. **Conectar Prumada depois da renomeação.** A arte tem de sair igual à atual. Comparar os pixels antes de desenhar a cena nova.
 4. **Ventilação a 52 DIP e a 16 px.** As aletas têm de ler como anéis separados na faixa, e o ícone pequeno tem de ser reconhecível. Conferir numa prancha, ao lado dos ícones de Ferramentas MEP e Criar Junções.
-5. **As duas definições da faixa.** `faixa.json` (da versão) e `faixa-padrao.json` (embutido no Loader) têm de apontar o mesmo ícone para a Ventilação. Os testes conferem as duas.
+5. **Menu em tela estreita.** Quando as 3 colunas não cabem, o menu volta a 2 e depois a 1, e o foco do teclado continua no item. `ConferirLarguraDoMenu` e `RestaurarUmaColuna` continuam valendo para qualquer número de colunas.
 
 ---
 
@@ -116,7 +120,90 @@ O limite é de 640 DIP², ou seja, o alvo de 600 com folga para as bordas suaviz
 
 - [ ] **Step 7: Commit** os arquivos da Task 1, com mensagem em português.
 
-### Task 2: Ícone próprio do botão Ventilação
+### Task 2: Menu Ferramentas MEP em 3 colunas
+
+**Files:**
+- Modify: `src/TrichesMEP.Hidro.Loader/ColunasMenuMep.cs` e `src/TrichesMEP.Hidro.Loader/ImagensFaixa.cs` (`OrganizarMenu`)
+- Test: `tests/TrichesMEP.Hidro.Loader.Tests/ImagensFaixaTests.cs`
+- Docs: `docs/ICONES.md`, `CHANGELOG.md`
+
+**Interfaces:**
+- Produces: `ColunasMenuMep.QuebrasProperty`, do tipo `int[]` e com padrão `new int[0]`. Cada número é o índice do primeiro item de uma coluna nova. Ela substitui `InicioDaDireitaProperty`.
+
+- [ ] **Step 1: Write the failing tests** em `ImagensFaixaTests`.
+  - Em `MenuEmDuasColunasPreservaAlturasDeItensESeparadores`, troque `InicioDaDireitaProperty` e o valor `3` por `QuebrasProperty` e `new[] { 3 }`. O resto do teste fica igual.
+  - Acrescente:
+
+```csharp
+[Fact]
+public void MenuEmTresColunasPreservaAlturasDeItensESeparadores() => Sta(() =>
+{
+    var tipo = typeof(FaixaDef).Assembly.GetType("TrichesMEP.Hidro.Loader.ColunasMenuMep", true);
+    var painel = (Panel)Activator.CreateInstance(tipo);
+    painel.SetValue((DependencyProperty)tipo.GetField("QuebrasProperty", Interno).GetValue(null), new[] { 3, 5 });
+    var linhas = new[] {
+        new Border { Width = 180, Height = 48 }, new Border { Width = 196, Height = 48 }, new Border { Height = 5 },
+        new Border { Width = 213, Height = 48 }, new Border { Height = 5 },
+        new Border { Width = 150, Height = 48 }, new Border { Width = 170, Height = 48 }, new Border { Width = 160, Height = 48 }
+    };
+    foreach (var linha in linhas) painel.Children.Add(linha);
+    painel.Measure(new Size(1920, 1080));
+    painel.Arrange(new Rect(painel.DesiredSize));
+    Assert.Equal(144, painel.ActualHeight);
+    Assert.Equal(196 + 8 + 213 + 8 + 170, painel.DesiredSize.Width);
+    Assert.Equal(new Point(0, 96), linhas[2].TranslatePoint(new Point(), painel));
+    Assert.Equal(new Point(204, 0), linhas[3].TranslatePoint(new Point(), painel));
+    Assert.Equal(new Point(425, 0), linhas[5].TranslatePoint(new Point(), painel));
+    Assert.Equal(new Point(425, 96), linhas[7].TranslatePoint(new Point(), painel));
+});
+
+[Theory]
+[InlineData(616.0, new[] { 3, 7 })]
+[InlineData(615.0, new[] { 7 })]
+public void MenuUsaTresColunasQuandoCabemEDuasQuandoNao(double largura, int[] esperadas) => Sta(() =>
+{
+    var lista = new ListBox { Width = 200, Height = 700, MaxWidth = 400 };
+    var popup = new Popup { MaxWidth = 400 };
+    foreach (int linhas in new[] { 2, 3, 3, 1 })
+    {
+        if (lista.Items.Count > 0) lista.Items.Add(new RibbonSeparator());
+        for (int i = 0; i < linhas; i++) lista.Items.Add(new Border { Width = 180, Height = 48 });
+    }
+    Organizar(lista);
+    var organizar = Tipo.GetMethod("OrganizarMenu", Interno);
+    Assert.True((bool)organizar.Invoke(null, new object[] { lista, largura, 2000.0, popup }));
+    var painel = lista.ItemsPanel.LoadContent();
+    Assert.Equal(esperadas, (int[])painel.GetValue((DependencyProperty)painel.GetType().GetField("QuebrasProperty", Interno).GetValue(null)));
+    double esperada = (esperadas.Length + 1) * 200 + esperadas.Length * 8;
+    Assert.Equal(esperada, lista.MaxWidth);
+    Assert.Equal(esperada, popup.MaxWidth);
+});
+```
+
+Os grupos de 2, 3, 3 e 1 linhas reproduzem em miniatura Conectar, Ramal, Conexões e Sistema. Com 616 DIP, as 3 colunas cabem exatamente (3 × 200 + 2 × 8). Com 615, o menu cai nas 2 colunas da regra atual, que quebra depois do primeiro grupo que passa da metade da altura.
+
+- [ ] **Step 2: Run the tests to verify they fail.** Rode `dotnet test tests/TrichesMEP.Hidro.Loader.Tests -c Release --filter "FullyQualifiedName~MenuEm|FullyQualifiedName~MenuUsaTresColunas"`. O esperado é falhar porque `QuebrasProperty` não existe.
+
+- [ ] **Step 3: Implement `QuebrasProperty` in `ColunasMenuMep`.**
+  - A coluna de cada item é a quantidade de quebras menores ou iguais ao índice dele.
+  - `MeasureOverride` guarda a largura máxima de cada coluna e soma as alturas. A largura total é a soma das larguras mais `Intervalo` entre as colunas; a altura é a da coluna mais alta.
+  - `ArrangeOverride` volta `y` a 0 e avança `x` com a largura da coluna anterior mais `Intervalo` a cada coluna nova.
+
+- [ ] **Step 4: Implement the choice in `OrganizarMenu`.**
+  - Mantenha o laço que mede as linhas e junta os separadores.
+  - Para 3 colunas, teste cada par de separadores que deixe a última coluna com itens. Fique com o par cuja coluna mais alta é a menor, e exija `3 * lista.ActualWidth + 2 * 8 <= larguraDisponivel`.
+  - Sem 3 colunas, use a regra atual de 2 colunas com `new[] { primeira.Key }`. Sem espaço nem para 2, retorne `false`.
+  - Use a mesma largura em `popup.MaxWidth` e em `lista.MaxWidth`.
+
+- [ ] **Step 5: Run the Loader tests.** Rode `dotnet test tests/TrichesMEP.Hidro.Loader.Tests -c Release`. Todos têm de passar, inclusive `MenuVoltaAUmaColunaSeOPopupForMaisEstreitoQueAFaixa`.
+
+- [ ] **Step 6: Update the docs.**
+  - Em `docs/ICONES.md`, crie a seção "Menu Ferramentas MEP em 3 colunas" no topo, com a divisão e a volta a 2 ou 1 coluna. O histórico da R87 fica como está.
+  - No `CHANGELOG.md`, acrescente uma linha em "Alterado", avisando que a instalação atualiza o Loader.
+
+- [ ] **Step 7: Commit** os arquivos da Task 2, com mensagem em português.
+
+### Task 3: Ícone próprio do botão Ventilação
 
 **Files:**
 - Rename: `tools/desenhar-conectar-prumada.ps1` para `tools/desenhar-icones-3d.ps1`, com `git mv`
@@ -174,12 +261,12 @@ O limite é de 640 DIP², ou seja, o alvo de 600 com folga para as bordas suaviz
   - No `conectar-prumada.prompt.md`, atualize o comando.
   - No `CHANGELOG.md`, acrescente uma linha em "Adicionado".
 
-- [ ] **Step 9: Commit** os arquivos da Task 2, com mensagem em português.
+- [ ] **Step 9: Commit** os arquivos da Task 3, com mensagem em português.
 
-### Task 3: Verificação final e prévia para o usuário
+### Task 4: Verificação final e prévia para o usuário
 
 - [ ] **Step 1: Run the full check.** Rode `powershell -NoProfile -ExecutionPolicy Bypass -File tools\verificar.ps1 -DotNet "$env:LOCALAPPDATA\Microsoft\dotnet\dotnet.exe"`. Todas as etapas têm de passar.
 - [ ] **Step 2: Send the previews.**
   - Mande ao usuário a prancha antes e depois do menu, a 44 DIP, e a prévia do botão Ventilação.
   - Copie as duas para `.local/icones-ventilacao-mep/`, que fica fora do git.
-- [ ] **Step 3: Stop and wait.** Não faça push, PR, pacote nem instalação sem pedido. O plano B das 3 colunas só entra se o usuário pedir.
+- [ ] **Step 3: Stop and wait.** Não faça push, PR, pacote nem instalação sem pedido. Lembre ao usuário que a instalação desta mudança atualiza o Loader, com `-AtualizarLoader` e o Revit fechado.
