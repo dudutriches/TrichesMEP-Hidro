@@ -419,6 +419,24 @@ namespace TrichesMEP.Hidro.Loader.Tests
         }
 
         [Fact]
+        public void DesenhosDoMenuMepNaoPassamDaTintaDoTe()
+        {
+            string raiz = Path.Combine(Repositorio.Raiz(), "src", "TrichesMEP.Hidro");
+            var menu = FaixaDef.Ler(Path.Combine(raiz, "faixa.json")).Botoes.Single(b => b.Id == "FerramentasMep");
+            // As versões com % levam também a tinta do sinal: seguem o fator da peça base, medida aqui.
+            foreach (var item in menu.Itens.Where(i => !i.Icone.EndsWith("-declividade")))
+            {
+                var arte = new FormatConvertedBitmap((BitmapSource)Faixa.Icone(Path.Combine(raiz, "Icons"), item.Icone, 128),
+                    PixelFormats.Bgra32, null, 0);
+                var pixels = new int[128 * 128];
+                arte.CopyPixels(pixels, 128 * 4, 0);
+                double quadro = item.Id == "CotoveloCima" || item.Id == "CotoveloBaixo" ? 57.2 : 44;
+                double area = pixels.Count(p => ((uint)p >> 24) > 40) * (quadro / 128) * (quadro / 128);
+                Assert.True(area <= 640, item.Icone + ": " + area.ToString("F0") + " DIP²");
+            }
+        }
+
+        [Fact]
         public void LargurasDosBotoesGrandesComportamTextoNaFonteDaFaixa()
         {
             var espaco = typeof(FaixaDef).Assembly.GetType("TrichesMEP.Hidro.Loader.EspacamentoFaixa", true);

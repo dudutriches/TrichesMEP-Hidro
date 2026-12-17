@@ -1,5 +1,35 @@
 # Ícones e botões do Hidro
 
+## Peso igual no menu Ferramentas MEP
+
+Os desenhos compactos do menu Ferramentas MEP foram encolhidos até a quantidade de tinta do Tê, para que todos os itens tenham o mesmo peso visual.
+
+**O problema.** O preparo encaixava o lado maior de cada desenho em 42,6 dos 44 DIP do quadro. Com isso, os desenhos largos e baixos, como Conectar, Tê e Aparar Ramal, pareciam menores. Os compactos, como Girar, Cotovelos, Extensão e Apagar Sistema, chegavam ao dobro de tinta: de 436 a 917 DIP².
+
+**A regra.** O fator de cada ícone é min(1, √(600 / área de tinta)).
+- A área conta os pixels com alfa acima de 40 na arte de 128 px. Ela é medida em DIP² no quadro do menu, que tem 44 DIP, ou 57,2 DIP nos cotovelos verticais.
+- Alguns ícones usam o fator de outro: as versões com % usam o da peça base, e os giros de 45°, 90° e 180° compartilham um só fator. O mesmo vale para o par de cotovelos verticais.
+- Os fatores ficam na tabela `$fatorMenuMep` de `tools/preparar-icones.ps1`.
+- Só a arte de 128 px recebe o fator, porque é a única que o menu usa. Os PNGs de 16 e 32 px não mudam.
+
+| Ícones | Fator |
+|---|---|
+| girar-45, girar-90, girar-180 | 0,830 |
+| girar-livre | 0,855 |
+| apagar-sistema | 0,809 |
+| extensao | 0,851 |
+| cotovelo-cima, cotovelo-baixo | 0,889 |
+| cotovelo-esquerda | 0,893 |
+| cotovelo-direita | 0,888 |
+| alinhar-3-d | 0,950 |
+| desconectar-tudo | 0,957 |
+| te, te-declividade | 0,978 |
+
+**O resultado.**
+- Depois do preparo, cada item tem entre 436 e 624 DIP² de tinta. A conta não inclui o sinal de % das versões com declividade.
+- O teste `DesenhosDoMenuMepNaoPassamDaTintaDoTe` falha se algum item passar de 640 DIP².
+- A dica expandida mostra a mesma arte de 128 px, então o desenho nela também ficou menor.
+
 ## Botões principais 5% menores
 
 Os ícones dos seis botões principais da aba ficam 5% menores que o tamanho que cabe no botão. O fator é `EscalaBotoesPrincipais`, em `ImagensFaixa.cs`.

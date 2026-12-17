@@ -22,7 +22,9 @@ A boca frontal e o tubo cinza de entrada dos cotovelos verticais vêm do [origin
 
 Os XAMLs em `originais/mep/` documentam as composições anteriores. O script `tools/desenhar-icones-mep.ps1` exporta essas referências para `artifacts/icones-mep-xaml/`.
 
-A [prancha de Ferramentas MEP](../../../docs/ferramentas-mep-icones.png) apresenta os 24 ícones nos três tamanhos, na ordem do menu.
+A [prancha de Ferramentas MEP](../../../docs/ferramentas-mep-icones.png) apresenta os 24 ícones nos três tamanhos, na ordem do menu. Ela é anterior ao ajuste de peso de 17/12/2026: hoje, 14 desenhos estão menores na arte de 128 px do que na prancha.
+
+Os desenhos compactos do menu encolhem na arte de 128 px conforme a tabela `$fatorMenuMep` de `tools/preparar-icones.ps1`. Assim, todos ficam com a mesma tinta do Tê. Ao trocar ou acrescentar uma arte do menu, meça a tinta de novo e ajuste a tabela. O teste `DesenhosDoMenuMepNaoPassamDaTintaDoTe` falha se um desenho passar de 640 DIP². A regra completa está em [ICONES.md](../../../docs/ICONES.md).
 
 A janela de Estudos usa imagens próprias em `ui/estudos-preliminares/`, porque o domínio local do WebView só expõe a pasta `ui/`. Este preparo não as altera.
 
