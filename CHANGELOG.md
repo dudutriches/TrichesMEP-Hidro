@@ -15,6 +15,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 ### Corrigido
 
+- O menu **Ferramentas MEP** abre direto em colunas. Antes, a lista nativa do Revit, em 1 coluna, aparecia por uns 67 ms e só então virava 3 colunas. A mudança está no Loader, então a instalação precisa atualizá-lo (`-AtualizarLoader`, com o Revit fechado).
 - Os desenhos do painel **Modelagem** ficaram com o mesmo vão entre si. A lista **Ventilação** estava colada no One Click e longe de **Ferramentas MEP**. Ela ganhou largura própria e uma margem de 8 DIP antes dela, e saiu a margem extra antes de Ferramentas MEP. A mudança está no Loader, então a instalação precisa atualizá-lo (`-AtualizarLoader`, com o Revit fechado).
 
 ## [1.0.1] - 2026-12-16
