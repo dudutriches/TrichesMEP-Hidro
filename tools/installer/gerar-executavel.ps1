@@ -3,7 +3,7 @@
 Compila o instalador x64 do TRICHESMEP Hidro para Revit 2023.
 .DESCRIPTION
 Versao identifica a pasta imutavel do ZIP. VersaoPublica e RevisaoPublica definem o nome
-do EXE e seus metadados PE. A revisao publica usa o numero do ZIP quando omitida.
+do EXE e seus metadados PE. Quando omitidas, valem o numero e a revisao do pacote.
 A saida padrao fica em artifacts/instaladores/gerados, em uma pasta nova por compilacao.
 Para um pacote de distribuicao, use um certificado de assinatura ja provisionado no
 armazenamento My. SemAssinaturaParaEnsaio so produz um binario para ensaio.
@@ -15,7 +15,7 @@ param(
     [Parameter(Mandatory=$true)][string]$WebView2,
     [string]$ShaWebView2 = '45769D66809A9652050F8A91AB5329881B65CC4123FE7C733841DEEFBEF91BF6',
     [Parameter(Mandatory=$true)][Alias('VersaoPacote')][string]$Versao,
-    [string]$VersaoPublica = '1.0.0',
+    [string]$VersaoPublica,
     [ValidateRange(1, 65534)][int]$RevisaoPublica,
     [Alias('PastaSaida')][string]$Saida,
     [Alias('Thumbprint')][string]$ThumbprintCertificado,
@@ -92,9 +92,10 @@ function AssinarExecutavel([string]$arquivo, [string]$ferramenta, [string]$impre
     return $assinatura
 }
 
-if ($Versao -notmatch '^\d+\.\d+\.\d+_\d{8}_r(?<revisao>0[1-9]|[1-9]\d)$') {
-    throw 'Versao invalida. Use, por exemplo, 0.2.0_20261126_r91.'
+if ($Versao -notmatch '^(?<numero>\d+\.\d+\.\d+)_\d{8}_r(?<revisao>0[1-9]|[1-9]\d)$') {
+    throw 'Versao invalida. Use, por exemplo, 1.0.1_20261216_r01.'
 }
+if (!$PSBoundParameters.ContainsKey('VersaoPublica')) { $VersaoPublica = $Matches.numero }
 if (!$PSBoundParameters.ContainsKey('RevisaoPublica')) { $RevisaoPublica = [int]$Matches.revisao }
 $numeroPublico = $null
 if ($VersaoPublica -notmatch '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$' -or
