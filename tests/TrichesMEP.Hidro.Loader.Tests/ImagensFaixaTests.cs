@@ -395,7 +395,8 @@ namespace TrichesMEP.Hidro.Loader.Tests
             Assert.Equal(esperados, (int)aplicar.Invoke(null, new object[] { aba, def }));
             foreach (var botao in aba.Panels.SelectMany(p => p.Source.Items).OfType<RibbonButton>())
             {
-                bool menu = botao.Id.EndsWith("_FerramentasMep") || botao.Id.EndsWith("_CriarJuncoes") || botao.Id.EndsWith("_Ventilacao");
+                // A lista Ventilação tem rótulo curto e fica com a largura dos botões grandes.
+                bool menu = botao.Id.EndsWith("_FerramentasMep") || botao.Id.EndsWith("_CriarJuncoes");
                 double esperada = menu ? 116 : 80;
                 Assert.Equal(esperada, botao.Width);
                 Assert.Equal(esperada, botao.MinWidth);

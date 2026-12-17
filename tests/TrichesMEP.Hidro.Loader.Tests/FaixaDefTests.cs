@@ -437,6 +437,24 @@ namespace TrichesMEP.Hidro.Loader.Tests
         }
 
         [Fact]
+        public void DesenhoDaVentilacaoNaoPesaMaisQueOsVizinhosNaFaixa()
+        {
+            string raiz = Path.Combine(Repositorio.Raiz(), "src", "TrichesMEP.Hidro");
+            var botoes = FaixaDef.Ler(Path.Combine(raiz, "faixa.json")).Botoes;
+            // Traçar Ramal e as listas da Modelagem mostram a arte de 128 px no mesmo quadro: a tinta se compara em pixels.
+            int Tinta(string id)
+            {
+                var arte = new FormatConvertedBitmap((BitmapSource)Faixa.Icone(Path.Combine(raiz, "Icons"),
+                    botoes.Single(b => b.Id == id).Icone, 128), PixelFormats.Bgra32, null, 0);
+                var pixels = new int[128 * 128];
+                arte.CopyPixels(pixels, 128 * 4, 0);
+                return pixels.Count(p => ((uint)p >> 24) > 40);
+            }
+            int maior = new[] { "TracarRamal", "FerramentasMep", "CriarJuncoes" }.Max(Tinta);
+            Assert.True(Tinta("Ventilacao") <= maior, "Ventilação: " + Tinta("Ventilacao") + " px; vizinhos até " + maior + " px");
+        }
+
+        [Fact]
         public void LargurasDosBotoesGrandesComportamTextoNaFonteDaFaixa()
         {
             var espaco = typeof(FaixaDef).Assembly.GetType("TrichesMEP.Hidro.Loader.EspacamentoFaixa", true);

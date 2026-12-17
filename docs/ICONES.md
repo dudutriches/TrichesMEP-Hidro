@@ -1,5 +1,17 @@
 # Ícones e botões do Hidro
 
+## Ventilação na faixa: largura e peso
+
+Na conferência da r03 no Revit, o usuário achou o ícone da Ventilação grande demais. Ele também viu um vão entre Ventilação e Ferramentas MEP.
+
+- **O vão.** O Revit alinha à esquerda o conteúdo das listas, e toda lista tinha 116 DIP de largura. Essa medida foi pensada para o rótulo longo de Ferramentas MEP. A Ventilação ocupa 60 DIP, então sobravam 56 DIP à direita dela. Somavam-se 8 DIP de margem antes de Ferramentas MEP, criada para o antigo botão Ventilar Ramal. A automação de interface do Windows mediu 64 DIP vazios nesse ponto, contra 20 DIP entre Ferramentas MEP e Criar Junções.
+- **A correção do vão.** A Ventilação passa a ter 80 DIP, como os botões grandes, e a margem de 8 DIP sai de `ImagensFaixa.cs`. O vão fica com 20 DIP, igual ao que separa Ferramentas MEP de Criar Junções. Essas duas listas continuam com 116 DIP.
+- **O peso.** Como a dos vizinhos, a arte de 128 px da Ventilação ocupava o quadro inteiro. Só que o terminal é um cilindro alto e cheio, e somava 1.663 DIP² de tinta no quadro de 52 DIP. Os vizinhos de mesmo quadro somam 926 (Traçar Ramal), 1.069 (Ferramentas MEP) e 803 DIP² (Criar Junções).
+- **A correção do peso.** O fator 0,746 leva a tinta à mediana dos vizinhos: √(926 / 1.663). Fica em `$fatorFaixa`, de `tools/preparar-icones.ps1`, e vale só para a arte de 128 px. Depois do preparo, a Ventilação tem 937 DIP², e o desenho visível passa de 38 × 51 para 29 × 38 DIP. A dica expandida usa a mesma arte e também mostra o desenho menor.
+- **O teste.** `DesenhoDaVentilacaoNaoPesaMaisQueOsVizinhosNaFaixa` falha se a Ventilação tiver mais tinta que o vizinho mais pesado.
+
+A largura está no Loader, então a instalação precisa de `tools\instalar.ps1 -AtualizarLoader`, com o Revit fechado.
+
 ## Ícone da lista Ventilação
 
 A lista Ventilação tem desenho próprio: um terminal de ventilação azul sobre um toco de tubo cinza, inspirado na foto de referência do usuário. Antes, a lista usava o mesmo desenho do item Ventilar Ramal, que continua com `ventilar-ramal`.
