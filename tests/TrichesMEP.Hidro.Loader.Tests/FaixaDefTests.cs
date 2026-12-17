@@ -419,6 +419,24 @@ namespace TrichesMEP.Hidro.Loader.Tests
         }
 
         [Fact]
+        public void DesenhosDoMenuMepNaoPassamDaTintaDoTe()
+        {
+            string raiz = Path.Combine(Repositorio.Raiz(), "src", "TrichesMEP.Hidro");
+            var menu = FaixaDef.Ler(Path.Combine(raiz, "faixa.json")).Botoes.Single(b => b.Id == "FerramentasMep");
+            // As versões com % levam também a tinta do sinal: seguem o fator da peça base, medida aqui.
+            foreach (var item in menu.Itens.Where(i => !i.Icone.EndsWith("-declividade")))
+            {
+                var arte = new FormatConvertedBitmap((BitmapSource)Faixa.Icone(Path.Combine(raiz, "Icons"), item.Icone, 128),
+                    PixelFormats.Bgra32, null, 0);
+                var pixels = new int[128 * 128];
+                arte.CopyPixels(pixels, 128 * 4, 0);
+                double quadro = item.Id == "CotoveloCima" || item.Id == "CotoveloBaixo" ? 57.2 : 44;
+                double area = pixels.Count(p => ((uint)p >> 24) > 40) * (quadro / 128) * (quadro / 128);
+                Assert.True(area <= 640, item.Icone + ": " + area.ToString("F0") + " DIP²");
+            }
+        }
+
+        [Fact]
         public void LargurasDosBotoesGrandesComportamTextoNaFonteDaFaixa()
         {
             var espaco = typeof(FaixaDef).Assembly.GetType("TrichesMEP.Hidro.Loader.EspacamentoFaixa", true);
@@ -463,7 +481,7 @@ namespace TrichesMEP.Hidro.Loader.Tests
             Assert.All(juncoes.Itens, item => Assert.Equal("Junções", item.Grupo));
             Assert.Empty(ferramentas.Itens.Select(i => i.Id).Intersect(juncoes.Itens.Select(i => i.Id)));
             var ventilacao = faixa.Botoes.Single(b => b.Id == "Ventilacao");
-            Assert.Equal(("Modelagem", FaixaDef.FormatoLista, "Ventilação", "ventilar-ramal"),
+            Assert.Equal(("Modelagem", FaixaDef.FormatoLista, "Ventilação", "ventilacao"),
                 (ventilacao.Painel, ventilacao.Formato, ventilacao.Texto, ventilacao.Icone));
             Assert.Equal(new[] { ("VentilarRamal", "Ventilar Ramal", "ventilar-ramal"), ("ConectarPrumada", "Conectar Prumada", "conectar-prumada") },
                 ventilacao.Itens.Select(i => (i.Id, i.Texto, i.Icone)));
@@ -477,6 +495,7 @@ namespace TrichesMEP.Hidro.Loader.Tests
         {
             var def = FaixaDef.Ler(Path.Combine(Repositorio.Raiz(), "src", "TrichesMEP.Hidro", "faixa.json"));
             var lista = def.Botoes.Single(b => b.Id == "Ventilacao");
+            Assert.Equal("ventilacao", lista.Icone);
             Assert.False(string.IsNullOrWhiteSpace(lista.Dica));
             Assert.All(lista.Itens, i => Assert.False(string.IsNullOrWhiteSpace(i.Dica)));
             Assert.Equal("Em planta ou em 3D ortográfica, clique no tubo de esgoto para inserir o tê girado, o joelho de 45° e 15 cm de tubo em aclive de 1%. Enter inverte o lado da última ventilação. Clique em outro tubo para continuar ou pressione Esc para encerrar.",

@@ -37,7 +37,7 @@
       "painel": "Modelagem",
       "texto": "Ventilação",
       "formato": "lista",
-      "icone": "ventilar-ramal",
+      "icone": "ventilacao",
       "dica": "Ventile um ramal de esgoto ou ligue a ventilação à prumada.",
       "itens": [
         { "id": "VentilarRamal", "texto": "Ventilar Ramal", "grupo": "Ventilação", "icone": "ventilar-ramal",

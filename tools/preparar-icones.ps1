@@ -57,6 +57,14 @@ $ampliados = @($tracado) + @($menus.icone) + @($menus.itens.icone)
 $nomes = @(Get-ChildItem -LiteralPath (Join-Path $PastaIcones 'originais') -Filter *.png | ForEach-Object BaseName)
 if ($nomes -contains 'tracar-ramal') { $nomes += $tracado }
 if ($SomenteAmpliados) { $nomes = $nomes | Where-Object { $ampliados -contains $_ } }
+# Peso igual no menu Ferramentas MEP: so a arte de 128 px, a que o menu usa, encolhe por
+# min(1, sqrt(600 / area de tinta em DIP2 no quadro do menu)), medida em 17/12/2026. Familias usam o fator da base.
+$fatorMenuMep = @{
+    'girar-45' = 0.830; 'girar-90' = 0.830; 'girar-180' = 0.830; 'girar-livre' = 0.855
+    'apagar-sistema' = 0.809; 'extensao' = 0.851
+    'cotovelo-cima' = 0.889; 'cotovelo-baixo' = 0.889; 'cotovelo-esquerda' = 0.893; 'cotovelo-direita' = 0.888
+    'alinhar-3-d' = 0.950; 'desconectar-tudo' = 0.957; 'te' = 0.978; 'te-declividade' = 0.978
+}
 $verticais = @('cotovelo-cima','cotovelo-baixo')
 # Quadro de referencia do par. As duas matrizes registram a entrada nas mesmas
 # coordenadas, inclusive quando apenas uma vista e refeita.
@@ -87,6 +95,7 @@ foreach ($nome in $nomes) {
                 if ($ampliados -contains $nome) {
                     $util = $tamanho - 2 * [Math]::Max(1, $tamanho / 64)
                 }
+                if ($tamanho -eq 128 -and $fatorMenuMep.ContainsKey($nome)) { $util *= $fatorMenuMep[$nome] }
                 $escala = $util / [Math]::Max($limites.Width, $limites.Height)
                 $largura = [single]($limites.Width * $escala)
                 $altura = [single]($limites.Height * $escala)

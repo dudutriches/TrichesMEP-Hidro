@@ -1,5 +1,55 @@
 # Ícones e botões do Hidro
 
+## Ícone da lista Ventilação
+
+A lista Ventilação tem desenho próprio: um terminal de ventilação azul sobre um toco de tubo cinza, inspirado na foto de referência do usuário. Antes, a lista usava o mesmo desenho do item Ventilar Ramal, que continua com `ventilar-ramal`.
+
+- **Peça:** corpo cilíndrico, 4 aletas em disco, nervuras verticais e chapéu cônico. O núcleo escuro aparece nas frestas e separa as aletas.
+- **Vista:** frontal, sem ondas de ar, como o usuário pediu. A câmera fica a 8° de elevação, o ângulo da foto, e deixa ver um fio do topo das aletas.
+- **Script:** `tools/desenhar-icones-3d.ps1 -Icone ventilacao` desenha a cena com o traçador e as rampas de cor do Conectar Prumada. Depois, rode `tools/preparar-icones.ps1 -SomenteAmpliados`.
+- **Leitura:** a 52 DIP na faixa, as 4 aletas aparecem separadas a 200% e a 100% de escala. A 16 px, fica o vulto listrado do terminal.
+
+## Menu Ferramentas MEP em 3 colunas
+
+O menu Ferramentas MEP abre em 3 colunas quando há espaço. Conectar fica na primeira coluna, Ramal na segunda, e Conexões e Sistema na terceira. A coluna mais alta tem 10 comandos, contra 14 nas duas colunas da R87.
+
+- **A divisão.** As colunas guardam grupos inteiros, na ordem do menu. Entre as divisões possíveis nos separadores, `OrganizarMenu`, em `ImagensFaixa.cs`, escolhe a que deixa a coluna mais alta com a menor altura. Um grupo novo entra nessa conta sem mudança no código.
+- **Falta de espaço.** As 3 colunas exigem 3 vezes a largura da lista em uma coluna, mais 2 intervalos de 8 DIP. Essa largura tem de caber na faixa e na área útil do monitor. Sem ela, o menu usa as 2 colunas da R87. Sem espaço nem para 2, usa 1 coluna com rolagem.
+- **Depois de montado.** Se as 3 colunas ainda passarem da tela, o menu tenta as 2 colunas da R87; se elas também passarem, volta a 1 coluna. Nas duas trocas, o foco do teclado fica no comando.
+- **O painel.** `ColunasMenuMep` recebe a lista de quebras em `QuebrasProperty`. Cada número é o índice do primeiro item de uma coluna nova. Nas 3 colunas, `ReservaProperty` e `LarguraReservaProperty` guardam as quebras e a largura das 2 colunas usadas nessa volta.
+
+A mudança está no Loader, então a instalação precisa de `tools\instalar.ps1 -AtualizarLoader`, com o Revit fechado.
+
+## Peso igual no menu Ferramentas MEP
+
+Os desenhos compactos do menu Ferramentas MEP foram encolhidos até a quantidade de tinta do Tê, para que todos os itens tenham o mesmo peso visual.
+
+**O problema.** O preparo encaixava o lado maior de cada desenho em 42,6 dos 44 DIP do quadro. Com isso, os desenhos largos e baixos, como Conectar, Tê e Aparar Ramal, pareciam menores. Os compactos, como Girar, Cotovelos, Extensão e Apagar Sistema, chegavam ao dobro de tinta: de 436 a 917 DIP².
+
+**A regra.** O fator de cada ícone é min(1, √(600 / área de tinta)).
+- A área conta os pixels com alfa acima de 40 na arte de 128 px. Ela é medida em DIP² no quadro do menu, que tem 44 DIP, ou 57,2 DIP nos cotovelos verticais.
+- Alguns ícones usam o fator de outro: as versões com % usam o da peça base, e os giros de 45°, 90° e 180° compartilham um só fator. O mesmo vale para o par de cotovelos verticais.
+- Os fatores ficam na tabela `$fatorMenuMep` de `tools/preparar-icones.ps1`.
+- Só a arte de 128 px recebe o fator, porque é a única que o menu usa. Os PNGs de 16 e 32 px não mudam.
+
+| Ícones | Fator |
+|---|---|
+| girar-45, girar-90, girar-180 | 0,830 |
+| girar-livre | 0,855 |
+| apagar-sistema | 0,809 |
+| extensao | 0,851 |
+| cotovelo-cima, cotovelo-baixo | 0,889 |
+| cotovelo-esquerda | 0,893 |
+| cotovelo-direita | 0,888 |
+| alinhar-3-d | 0,950 |
+| desconectar-tudo | 0,957 |
+| te, te-declividade | 0,978 |
+
+**O resultado.**
+- Depois do preparo, cada item tem entre 436 e 624 DIP² de tinta. A conta não inclui o sinal de % das versões com declividade.
+- O teste `DesenhosDoMenuMepNaoPassamDaTintaDoTe` falha se algum item passar de 640 DIP².
+- A dica expandida mostra a mesma arte de 128 px, então o desenho nela também ficou menor.
+
 ## Botões principais 5% menores
 
 Os ícones dos seis botões principais da aba ficam 5% menores que o tamanho que cabe no botão. O fator é `EscalaBotoesPrincipais`, em `ImagensFaixa.cs`.
@@ -11,7 +61,7 @@ A largura dos botões continua em 80 DIP, e a das listas em 116 DIP. Os itens de
 
 ## Ícone do Conectar Prumada
 
-O item Conectar Prumada da lista Ventilação tem desenho próprio: a prumada com a boca aberta, a junção de 45°, o joelho de 45° encaixado e a ventilação descendo paralela, como na imagem de referência do usuário. A arte não veio do ImageGen. O script `tools/desenhar-conectar-prumada.ps1` desenha a cena em 3D e tira as cores das rampas medidas no [Tê aprovado](../src/TrichesMEP.Hidro/Icons/originais/te.png). No fim, ele imprime os percentis de cor da arte, para comparar com os do Tê. Para regenerar, rode o script e depois `tools/preparar-icones.ps1 -SomenteAmpliados`.
+O item Conectar Prumada da lista Ventilação tem desenho próprio: a prumada com a boca aberta, a junção de 45°, o joelho de 45° encaixado e a ventilação descendo paralela, como na imagem de referência do usuário. A arte não veio do ImageGen. O script `tools/desenhar-icones-3d.ps1 -Icone conectar-prumada` desenha a cena em 3D e tira as cores das rampas medidas no [Tê aprovado](../src/TrichesMEP.Hidro/Icons/originais/te.png). No fim, ele imprime os percentis de cor da arte, para comparar com os do Tê. Para regenerar, rode o script e depois `tools/preparar-icones.ps1 -SomenteAmpliados`.
 
 ## Espaçamento das linhas na R89
 
@@ -37,7 +87,7 @@ A faixa ativa e a definição de reserva têm dois painéis, Estudos Preliminare
 
 Traçar Ramal e Ventilar Ramal ocupam 80 DIP de largura cada um. Ferramentas MEP ocupa 116 DIP, com espaço para o indicador de abertura ao lado do rótulo. Os três exibem imagens de 58 × 58 DIP na faixa do Revit 2023. Ventilar Ramal usa o original com menos margem transparente e o rótulo em uma linha. O desenho visível cresceu de 24 × 21 para 49 × 43 DIP.
 
-Ventilar Ramal deixou de ser um botão grande: no lugar dele está a lista Ventilação, com os itens Ventilar Ramal e Conectar Prumada. A lista ocupa 116 DIP de largura, como Ferramentas MEP, e tem o enquadramento dos menus de modelagem. A lista e o item Ventilar Ramal usam o desenho do Ventilar Ramal; o Conectar Prumada tem o desenho próprio descrito no início desta página.
+Ventilar Ramal deixou de ser um botão grande: no lugar dele está a lista Ventilação, com os itens Ventilar Ramal e Conectar Prumada. A lista ocupa 116 DIP de largura, como Ferramentas MEP, e tem o enquadramento dos menus de modelagem. O item Ventilar Ramal usa o desenho do Ventilar Ramal. A lista e o Conectar Prumada têm desenhos próprios, descritos no início desta página.
 
 No cotovelo para baixo, a parede do tubo encobre a abertura na vista de cima. A borda curva obedece à mesma perspectiva do cotovelo para cima, e os dois ícones têm a entrada no mesmo ponto. A [prancha do menu](ferramentas-mep-icones.png) mostra as três resoluções.
 

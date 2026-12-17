@@ -34,7 +34,7 @@
       "painel": "Modelagem",
       "texto": "Ventilação",
       "formato": "lista",
-      "icone": "ventilar-ramal",
+      "icone": "ventilacao",
       "itens": [
         { "id": "VentilarRamal", "texto": "Ventilar Ramal", "grupo": "Ventilação", "icone": "ventilar-ramal",
           "comando": "TrichesMEP.Hidro.Comandos.VentilarRamal" },

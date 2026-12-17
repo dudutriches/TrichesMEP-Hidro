@@ -22,10 +22,12 @@ A boca frontal e o tubo cinza de entrada dos cotovelos verticais vêm do [origin
 
 Os XAMLs em `originais/mep/` documentam as composições anteriores. O script `tools/desenhar-icones-mep.ps1` exporta essas referências para `artifacts/icones-mep-xaml/`.
 
-A [prancha de Ferramentas MEP](../../../docs/ferramentas-mep-icones.png) apresenta os 24 ícones nos três tamanhos, na ordem do menu.
+A [prancha de Ferramentas MEP](../../../docs/ferramentas-mep-icones.png) apresenta os 24 ícones nos três tamanhos, na ordem do menu. Ela é anterior ao ajuste de peso de 17/12/2026: hoje, 14 desenhos estão menores na arte de 128 px do que na prancha.
+
+Os desenhos compactos do menu encolhem na arte de 128 px conforme a tabela `$fatorMenuMep` de `tools/preparar-icones.ps1`. Assim, todos ficam com a mesma tinta do Tê. Ao trocar ou acrescentar uma arte do menu, meça a tinta de novo e ajuste a tabela. O teste `DesenhosDoMenuMepNaoPassamDaTintaDoTe` falha se um desenho passar de 640 DIP². A regra completa está em [ICONES.md](../../../docs/ICONES.md).
 
 A janela de Estudos usa imagens próprias em `ui/estudos-preliminares/`, porque o domínio local do WebView só expõe a pasta `ui/`. Este preparo não as altera.
 
 ## Lista Ventilação
 
-A lista e o item Ventilar Ramal usam `ventilar-ramal`. A arte do Conectar Prumada (`originais/conectar-prumada.png`) não veio do ImageGen: `tools/desenhar-conectar-prumada.ps1` monta a cena em 3D e usa as rampas de cor medidas no Tê aprovado. Depois de mudar o script, rode-o e execute `tools/preparar-icones.ps1 -SomenteAmpliados`.
+O item Ventilar Ramal usa `ventilar-ramal`. As artes da lista (`originais/ventilacao.png`, o terminal de ventilação em vista frontal) e do Conectar Prumada (`originais/conectar-prumada.png`) não vieram do ImageGen. O script `tools/desenhar-icones-3d.ps1 -Icone <ventilacao|conectar-prumada>` monta a cena em 3D e usa as rampas de cor medidas no Tê aprovado. Depois de mudar o script, rode-o para o ícone alterado e execute `tools/preparar-icones.ps1 -SomenteAmpliados`.
