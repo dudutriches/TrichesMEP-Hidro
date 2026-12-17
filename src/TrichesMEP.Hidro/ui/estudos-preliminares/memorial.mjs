@@ -240,10 +240,19 @@ function croquiDocumento(deposito) {
     return '<p>Defina população, contentores e testada para organizar o depósito.</p>';
   const largura = larguraM * 100, profundidade = profundidadeM * 100;
   const profFileiras = profundidadeFileirasM * 100, manobra = manobraM * 100;
-  const k = Math.min(300 / largura, 190 / profundidade), x0 = 86, y0 = 36;
+  const k = Math.min(300 / largura, 190 / profundidade), x0 = 86;
   const W = largura * k, H = profundidade * k, Hc = profFileiras * k;
+  /** @param {number} valor */
+  const rotulo = valor => `${n(valor)} cm`;
+  // Rótulo que não cabe no trecho sai para fora, no prolongamento da linha de cota (NBR 10126); 6 por caractere cobre o negrito 10 com folga.
+  /** @type {(trecho: number, valor: number) => number} */
+  const avanco = (trecho, valor) => trecho >= rotulo(valor).length * 6 + 4 ? 0 : (trecho < 14 ? 8 : 3) + rotulo(valor).length * 6;
+  const y0 = Math.max(36, 2 + avanco(Hc, profFileiras));
+  // O nome da faixa de manobra (corpo 9, com o Ç) pede 13 de faixa. Na faixa fina, ele sai para baixo do depósito, com linha de chamada
+  // terminada em ponto dentro da faixa (NBR 10126), e a legenda e os detalhes dos contentores descem uma linha para lhe dar lugar.
+  const Hm = manobra * k, nomeCabe = Hm >= 13, yAbaixo = y0 + H + (nomeCabe ? 0 : 14);
   const usados = [...new Map(fileiras.flat().map(c => [c.tamanhoL, c])).values()];
-  const cw = Math.max(x0 + W + 18, 430), ch = y0 + H + 28 + Math.max(70, usados.length * 14);
+  const cw = Math.max(x0 + W + 18, 430), ch = yAbaixo + 28 + Math.max(70, usados.length * 14);
   /** @param {number} valor */
   const v = valor => Number(valor.toFixed(3));
   /** @type {(x1: number, y1: number, x2: number, y2: number, extra?: string) => string} */
@@ -260,11 +269,15 @@ function croquiDocumento(deposito) {
       ${linha(x + p, y + p, x + w / 2, y + h * 0.6)}${linha(x + w - p, y + p, x + w / 2, y + h * 0.6)}
       ${linha(x + w * 0.35, y + h * 0.6, x + w * 0.65, y + h * 0.6)}</g>`;
   };
+  // shortcut: com a faixa abaixo de 5 no desenho (mais de ~45 a ~64 m de largura, conforme a manobra), o ponto não cabe e a chamada fica sem ele.
+  const yFaixa = y0 + Hc + Hm / 2, xNome = x0 + W / 2;
+  const nomeDaFaixa = texto(xNome, nomeCabe ? yFaixa + 3 : y0 + H + 12, 'ESPAÇO DE MANOBRA', 'font-size="9" font-weight="700"')
+    + (nomeCabe ? '' : linha(xNome, yFaixa, xNome, y0 + H + 4) + (Hm >= 5 ? `<circle cx="${v(xNome)}" cy="${v(yFaixa)}" r="1.5" fill="#189048"/>` : ''));
   let svg = `<svg class="mem-croqui-svg" viewBox="0 0 ${v(cw)} ${v(ch)}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Planta esquemática dimensionada do depósito" font-family="Hanken Grotesk,sans-serif" font-size="10" text-anchor="middle" data-largura-cm="${largura}" data-profundidade-cm="${profundidade}">
     <title>Depósito calculado — planta esquemática, medidas em centímetros</title>
     <rect x="${x0}" y="${y0}" width="${v(W)}" height="${v(H)}" fill="#fff" stroke="#5F7A90" stroke-width="1.5"/>
     ${linha(x0, y0 + Hc, x0 + W, y0 + Hc, 'stroke-dasharray="5 4"')}
-    ${texto(x0 + W / 2, y0 + Hc + manobra * k / 2 + 3, 'ESPAÇO DE MANOBRA', 'font-size="9" font-weight="700"')}`;
+    ${nomeDaFaixa}`;
   let y = y0;
   for (const fileira of fileiras) {
     let x = x0;
@@ -279,20 +292,29 @@ function croquiDocumento(deposito) {
   svg += linha(x0, 18, x0 + W, 18) + seta(x0, 18, 1, 0) + seta(x0 + W, 18, -1, 0)
     + linha(x0, 12, x0, y0 - 3) + linha(x0 + W, 12, x0 + W, y0 - 3)
     + texto(x0 + W / 2, 11, `${n(largura)} cm`, 'font-weight="700"');
-  /** @type {(x: number, ya: number, yb: number, valor: number) => string} */
-  const cota = (x, ya, yb, valor) => linha(x, ya, x, yb) + seta(x, ya, 0, 1) + seta(x, yb, 0, -1)
-    + texto(x - 6, (ya + yb) / 2, `${n(valor)} cm`, `font-weight="700" transform="rotate(-90 ${v(x - 6)} ${v((ya + yb) / 2)})"`);
-  svg += cota(x0 - 20, y0, y0 + Hc, profFileiras) + cota(x0 - 20, y0 + Hc, y0 + H, manobra)
-    + cota(x0 - 48, y0, y0 + H, profundidade);
+  /** @type {(x: number, ya: number, yb: number, valor: number, lado: number, setas?: [boolean, boolean]) => string} */
+  const cota = (x, ya, yb, valor, lado, [setaA, setaB] = [true, true]) => {
+    const curta = yb - ya < 14, fora = avanco(yb - ya, valor), meio = rotulo(valor).length * 3;
+    const yt = !fora ? (ya + yb) / 2 : lado < 0 ? ya - fora + meio : yb + fora - meio;
+    return linha(x, ya - Math.max(curta ? 6 : 0, lado < 0 ? fora : 0), x, yb + Math.max(curta ? 6 : 0, lado > 0 ? fora : 0))
+      + (setaA ? seta(x, ya, 0, curta ? -1 : 1) : '') + (setaB ? seta(x, yb, 0, curta ? 1 : -1) : '')
+      + texto(x - 6, yt, rotulo(valor), `font-weight="700" transform="rotate(-90 ${v(x - 6)} ${v(yt)})"`);
+  };
+  // Dois trechos curtos em cadeia: a emenda leva ponto no lugar das setas (NBR 10126), que de fora entrariam no trecho vizinho.
+  // shortcut: com a manobra abaixo de 1,5 no desenho (mais de ~150 m de largura), o ponto encosta nas setas; nessa escala o desenho já não se lê.
+  const emenda = Hc < 14 && H - Hc < 14;
+  svg += cota(x0 - 20, y0, y0 + Hc, profFileiras, -1, [true, !emenda]) + cota(x0 - 20, y0 + Hc, y0 + H, manobra, 1, [!emenda, true])
+    + (emenda ? `<circle cx="${v(x0 - 20)}" cy="${v(y0 + Hc)}" r="1.5" fill="#189048"/>` : '')
+    + cota(x0 - 48, y0, y0 + H, profundidade, 1);
   for (const yc of [y0, y0 + Hc, y0 + H]) svg += linha(x0 - 53, yc, x0 + 2, yc, 'opacity="0.4"');
   usados.forEach((c, i) => {
     const quantidade = fileiras.flat().filter(item => item.tamanhoL === c.tamanhoL).length;
-    svg += texto(x0, y0 + H + 24 + i * 14, `${n(c.tamanhoL)} L × ${n(quantidade)} un.`, 'text-anchor="start" font-size="9" font-weight="700"');
+    svg += texto(x0, yAbaixo + 24 + i * 14, `${n(c.tamanhoL)} L × ${n(quantidade)} un.`, 'text-anchor="start" font-size="9" font-weight="700"');
   });
   const kd = Math.min(0.45, (cw - x0 - 168 - 26 * (usados.length - 1)) / usados.reduce((s, c) => s + c.larguraCm, 0));
   let dx = x0 + 160;
   for (const c of usados) {
-    const w = c.larguraCm * kd, h = c.profundidadeCm * kd, dy = y0 + H + 24;
+    const w = c.larguraCm * kd, h = c.profundidadeCm * kd, dy = yAbaixo + 24;
     svg += contentor(dx, dy, w, h) + texto(dx + w / 2, dy - 5, `${n(c.larguraCm)} cm`, 'font-size="8"')
       + texto(dx + w / 2, dy + h + 13, `${n(c.tamanhoL)} L`, 'font-size="8"')
       + texto(dx - 5, dy + h / 2, `${n(c.profundidadeCm)} cm`, `font-size="8" transform="rotate(-90 ${v(dx - 5)} ${v(dy + h / 2)})"`);

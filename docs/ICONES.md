@@ -1,5 +1,27 @@
 # Ícones e botões do Hidro
 
+## Vão igual entre os desenhos da Modelagem
+
+Na conferência da r04 no Revit, o usuário pediu para padronizar o espaço entre Ventilação, Ferramentas MEP e Criar Junções.
+
+- **A medição.** A automação de interface do Windows deu o quadro de cada ícone, e a tinta veio dos PNGs (alfa acima de 40). De Traçar Ramal a Criar Junções, os vãos entre os desenhos eram de 55, 47, 59 e 55 DIP. O conteúdo da Ventilação, alinhado à esquerda, ficava colado no One Click, 8 DIP à esquerda do ponto de equilíbrio. Os rótulos ficavam a 22,5, 14,5, 22 e 23,5 DIP uns dos outros.
+- **A regra.** O vão entre os desenhos é o mesmo em toda a Modelagem: o de Traçar Ramal a One Click, 55 DIP. O passo entre os centros não serve de regra. O desenho da Ventilação é estreito, e passos iguais abririam 66 DIP depois dela.
+- **A correção.** Em `EspacamentoFaixa.cs`, a Ventilação ganha 8 DIP de margem antes dela (`EspacoAntesDaVentilacao`) e passa a 77 DIP de largura (`LarguraVentilacao`). `AfastarDoBotaoAnterior`, em `ImagensFaixa.cs`, aplica a margem sempre a partir da original. Os vãos esperados são de 55, 55, 56 e 55 DIP, e os rótulos ficam a 22,5, 22,5, 19 e 23,5 DIP. Ferramentas MEP e Criar Junções andam 5 DIP para a direita, e o painel fica 5 DIP mais largo.
+- **Os testes.** `BotaoCompactoTemLarguraCorrespondenteAoComandoNaFaixa` confere as larguras, e `VentilacaoGanhaOitoDipAntesSemAcumularAoReaplicar` confere a margem.
+- **Ao mudar um ícone ou um rótulo da Modelagem**, meça de novo no Revit. Os dois valores dependem da tinta dos desenhos e da largura dos rótulos.
+
+## Ventilação na faixa: largura e peso
+
+Na conferência da r03 no Revit, o usuário achou o ícone da Ventilação grande demais. Ele também viu um vão entre Ventilação e Ferramentas MEP.
+
+- **O vão.** O Revit alinha à esquerda o conteúdo das listas, e toda lista tinha 116 DIP de largura. Essa medida foi pensada para o rótulo longo de Ferramentas MEP. A Ventilação ocupa 60 DIP, então sobravam 56 DIP à direita dela. Somavam-se 8 DIP de margem antes de Ferramentas MEP, criada para o antigo botão Ventilar Ramal. A automação de interface do Windows mediu 64 DIP vazios nesse ponto, contra 20 DIP entre Ferramentas MEP e Criar Junções.
+- **A correção do vão.** A Ventilação passa a ter 80 DIP, como os botões grandes, e a margem de 8 DIP sai de `ImagensFaixa.cs`. O vão fica com 20 DIP, igual ao que separa Ferramentas MEP de Criar Junções. Essas duas listas continuam com 116 DIP. Depois da r04, a Ventilação passou a 77 DIP, com 8 DIP de margem antes dela (seção anterior).
+- **O peso.** Como a dos vizinhos, a arte de 128 px da Ventilação ocupava o quadro inteiro. Só que o terminal é um cilindro alto e cheio, e somava 1.663 DIP² de tinta no quadro de 52 DIP. Os vizinhos de mesmo quadro somam 926 (Traçar Ramal), 1.069 (Ferramentas MEP) e 803 DIP² (Criar Junções).
+- **A correção do peso.** O fator 0,746 leva a tinta à mediana dos vizinhos: √(926 / 1.663). Fica em `$fatorFaixa`, de `tools/preparar-icones.ps1`, e vale só para a arte de 128 px. Depois do preparo, a Ventilação tem 937 DIP², e o desenho visível passa de 38 × 51 para 29 × 38 DIP. A dica expandida usa a mesma arte e também mostra o desenho menor.
+- **O teste.** `DesenhoDaVentilacaoNaoPesaMaisQueOsVizinhosNaFaixa` falha se a Ventilação tiver mais tinta que o vizinho mais pesado.
+
+A largura está no Loader, então a instalação precisa de `tools\instalar.ps1 -AtualizarLoader`, com o Revit fechado.
+
 ## Ícone da lista Ventilação
 
 A lista Ventilação tem desenho próprio: um terminal de ventilação azul sobre um toco de tubo cinza, inspirado na foto de referência do usuário. Antes, a lista usava o mesmo desenho do item Ventilar Ramal, que continua com `ventilar-ramal`.
@@ -16,6 +38,7 @@ O menu Ferramentas MEP abre em 3 colunas quando há espaço. Conectar fica na pr
 - **A divisão.** As colunas guardam grupos inteiros, na ordem do menu. Entre as divisões possíveis nos separadores, `OrganizarMenu`, em `ImagensFaixa.cs`, escolhe a que deixa a coluna mais alta com a menor altura. Um grupo novo entra nessa conta sem mudança no código.
 - **Falta de espaço.** As 3 colunas exigem 3 vezes a largura da lista em uma coluna, mais 2 intervalos de 8 DIP. Essa largura tem de caber na faixa e na área útil do monitor. Sem ela, o menu usa as 2 colunas da R87. Sem espaço nem para 2, usa 1 coluna com rolagem.
 - **Depois de montado.** Se as 3 colunas ainda passarem da tela, o menu tenta as 2 colunas da R87; se elas também passarem, volta a 1 coluna. Nas duas trocas, o foco do teclado fica no comando.
+- **Antes do primeiro quadro.** Até a r05, as colunas eram montadas em prioridade `Loaded`, depois de o Revit desenhar o popup. Numa gravação da tela, a lista nativa, em 1 coluna, ficou visível por uns 67 ms antes das 3 colunas. Agora `MenuAberto` espera o `CompositionTarget.Rendering`. Antes do quadro, o Loader força o layout do popup, monta as colunas e refaz o layout, e o primeiro quadro já sai em colunas. Se o popup não aparecer em 30 quadros, o menu fica com a lista nativa.
 - **O painel.** `ColunasMenuMep` recebe a lista de quebras em `QuebrasProperty`. Cada número é o índice do primeiro item de uma coluna nova. Nas 3 colunas, `ReservaProperty` e `LarguraReservaProperty` guardam as quebras e a largura das 2 colunas usadas nessa volta.
 
 A mudança está no Loader, então a instalação precisa de `tools\instalar.ps1 -AtualizarLoader`, com o Revit fechado.

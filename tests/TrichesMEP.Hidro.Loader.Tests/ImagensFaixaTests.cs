@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -338,6 +339,44 @@ namespace TrichesMEP.Hidro.Loader.Tests
             }
         });
 
+        // Na r05, o Revit desenhou a lista nativa por uns 67 ms antes das 3 colunas: a troca tem de entrar no primeiro quadro.
+        [Fact]
+        public void MenuAbertoGanhaColunasAntesDoPrimeiroQuadro() => Sta(() =>
+        {
+            using (var contexto = new Contexto())
+            using (var fonte = new HwndSource(new HwndSourceParameters("menu") { WindowStyle = unchecked((int)0x80000000) }))
+            {
+                var antesDoQuadro = Tipo.GetMethod("AntesDoQuadro", Interno);
+                Assert.NotNull(antesDoQuadro);
+                var menu = new RibbonSplitButton { Id = "TrichesMEPHidro_FerramentasMep" };
+                Tipo.GetField("_menuMep", Interno).SetValue(contexto.Instancia, menu);
+                contexto.Faixa.Measure(new Size(1920, 160));
+                contexto.Faixa.Arrange(new Rect(0, 0, 1920, 160));
+                Tipo.GetMethod("MenuAberto", Interno).Invoke(contexto.Instancia, new object[] { menu, EventArgs.Empty });
+                // Sem o popup neste quadro, nada muda; o quadro seguinte tenta de novo.
+                antesDoQuadro.Invoke(contexto.Instancia, new object[] { null, EventArgs.Empty });
+
+                var lista = new ListBox { Name = "PART_ListButtonList", MaxWidth = 400 };
+                foreach (int linhas in new[] { 2, 3, 3, 1 })
+                {
+                    if (lista.Items.Count > 0) lista.Items.Add(new RibbonSeparator());
+                    for (int i = 0; i < linhas; i++) lista.Items.Add(new Border { Width = 180, Height = 48 });
+                }
+                var raiz = new Border { Child = lista, DataContext = menu };
+                var popup = new Popup { MaxWidth = 400, Child = raiz };
+                fonte.SizeToContent = SizeToContent.WidthAndHeight;
+                fonte.RootVisual = raiz;
+                antesDoQuadro.Invoke(contexto.Instancia, new object[] { null, EventArgs.Empty });
+
+                // Sem processar o dispatcher: o layout já tem as 3 colunas quando o quadro for desenhado.
+                var topos = new[] { 0, 3, 7 }.Select(i => (FrameworkElement)lista.ItemContainerGenerator.ContainerFromIndex(i)).ToArray();
+                Assert.All(topos, item => Assert.True(item != null && item.IsArrangeValid));
+                var pontos = topos.Select(item => item.TranslatePoint(new Point(), lista)).ToArray();
+                Assert.All(pontos, p => Assert.Equal(pontos[0].Y, p.Y));
+                Assert.True(pontos[0].X < pontos[1].X && pontos[1].X < pontos[2].X);
+            }
+        });
+
         [Theory]
         [InlineData("FerramentasMep")]
         [InlineData("CriarJuncoes")]
@@ -395,12 +434,33 @@ namespace TrichesMEP.Hidro.Loader.Tests
             Assert.Equal(esperados, (int)aplicar.Invoke(null, new object[] { aba, def }));
             foreach (var botao in aba.Panels.SelectMany(p => p.Source.Items).OfType<RibbonButton>())
             {
-                bool menu = botao.Id.EndsWith("_FerramentasMep") || botao.Id.EndsWith("_CriarJuncoes") || botao.Id.EndsWith("_Ventilacao");
-                double esperada = menu ? 116 : 80;
+                // A lista Ventilação tem rótulo curto: com os 8 DIP de margem antes dela, os desenhos da Modelagem ficam com o mesmo vão.
+                bool menu = botao.Id.EndsWith("_FerramentasMep") || botao.Id.EndsWith("_CriarJuncoes");
+                double esperada = menu ? 116 : botao.Id.EndsWith("_Ventilacao") ? 77 : 80;
                 Assert.Equal(esperada, botao.Width);
                 Assert.Equal(esperada, botao.MinWidth);
             }
             Assert.Equal("Ventilação", def.Botoes.Find(b => b.Id == "Ventilacao").Texto);
+        });
+
+        [Fact]
+        public void VentilacaoGanhaOitoDipAntesSemAcumularAoReaplicar() => Sta(() =>
+        {
+            using (var contexto = new Contexto())
+            {
+                var afastar = Tipo.GetMethod("AfastarDoBotaoAnterior", Interno);
+                Assert.NotNull(afastar);
+                var ventilacao = new Border { Margin = new Thickness(1, 2, 3, 4) };
+                var outro = new Border { Margin = new Thickness(1, 2, 3, 4) };
+                // A faixa reaplica a cada troca de aba ou de tamanho; a margem parte sempre da original.
+                for (int vez = 0; vez < 2; vez++)
+                {
+                    afastar.Invoke(contexto.Instancia, new object[] { ventilacao, "TrichesMEPHidro_Ventilacao" });
+                    afastar.Invoke(contexto.Instancia, new object[] { outro, "TrichesMEPHidro_FerramentasMep" });
+                }
+                Assert.Equal(new Thickness(9, 2, 3, 4), ventilacao.Margin);
+                Assert.Equal(new Thickness(1, 2, 3, 4), outro.Margin);
+            }
         });
 
         private static Border CriarBotao(out Image imagem, out Border origem)

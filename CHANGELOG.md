@@ -6,7 +6,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 ### Adicionado
 
-- A lista **Ventilação** ganhou ícone próprio: um terminal de ventilação em vista frontal, com aletas e chapéu cônico. Antes, ela repetia o ícone do item Ventilar Ramal.
+- A lista **Ventilação** ganhou ícone próprio: um terminal de ventilação em vista frontal, com aletas e chapéu cônico. Antes, ela repetia o ícone do item Ventilar Ramal. O desenho tem o mesmo peso visual dos botões vizinhos.
 
 ### Alterado
 
@@ -17,6 +17,10 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 ### Corrigido
 
+- O menu **Ferramentas MEP** abre direto em colunas. Antes, a lista nativa do Revit, em 1 coluna, aparecia por uns 67 ms e só então virava 3 colunas. A mudança está no Loader, então a instalação precisa atualizá-lo (`-AtualizarLoader`, com o Revit fechado).
+- Os desenhos do painel **Modelagem** ficaram com o mesmo vão entre si. A lista **Ventilação** estava colada no One Click e longe de **Ferramentas MEP**. Ela ganhou largura própria e uma margem de 8 DIP antes dela, e saiu a margem extra antes de Ferramentas MEP. A mudança está no Loader, então a instalação precisa atualizá-lo (`-AtualizarLoader`, com o Revit fechado).
+- Nos memoriais integrado e de resíduos dos **Estudos Preliminares**, as cotas de profundidade do croqui do depósito não se sobrepõem mais em depósitos largos. O rótulo que não cabe no trecho sai para fora, no prolongamento da linha de cota. Em trecho curto, as setas também saem, e entre dois trechos curtos a emenda vira um ponto. Antes, a partir de uns 10 m de largura, as linhas de extensão cortavam o rótulo da manobra. A partir de uns 14 m, ele se misturava com o das fileiras. Acima de uns 27 m, as setas da manobra também se cruzavam.
+- Nos mesmos memoriais, o nome **ESPAÇO DE MANOBRA** do croqui não encosta mais na parede do depósito. Quando não cabe na faixa de manobra, ele sai para baixo do depósito, ligado à faixa por uma linha de chamada. Antes, a partir de uns 28 m de largura, o Ç encostava na parede; a partir de uns 41 m, a tracejada e a parede cortavam o nome.
 - Em **Estudos Preliminares**, botão desabilitado, como **Ler modelo selecionado** antes da escolha do modelo de arquitetura, não muda mais de cor sob o mouse. As notas pequenas das tabelas de ambientes, parcelas e critérios passaram de cerca de 10,8 px para 12 px.
 
 ## [1.0.1] - 2026-12-16

@@ -9,6 +9,9 @@ namespace TrichesMEP.Hidro.Loader
     {
         internal const double LarguraGrande = 80;
         internal const double LarguraMenuMep = 116;
+        // Medidos no Revit em 17/12/2026: com eles, os desenhos da Modelagem ficam a 55 DIP uns dos outros.
+        internal const double LarguraVentilacao = 77;
+        internal const double EspacoAntesDaVentilacao = 8;
 
         internal static bool RamalCompacto(string id) =>
             id == "TrichesMEPHidro_TracarRamal";
@@ -41,8 +44,10 @@ namespace TrichesMEP.Hidro.Loader
             foreach (var painel in aba.Panels)
             {
                 if (painel?.Source == null || !def.Paineis.Contains(painel.Source.Title)) continue;
+                // O Revit alinha o conteúdo das listas à esquerda. Com 116 DIP, a Ventilação, de rótulo curto, abria um vão antes do Ferramentas MEP.
                 var larguras = def.Botoes.Where(b => b.Painel == painel.Source.Title && b.Formato != FaixaDef.FormatoPequeno)
-                    .ToDictionary(b => "TrichesMEPHidro_" + b.Id, b => b.Formato == FaixaDef.FormatoLista ? LarguraMenuMep : LarguraGrande);
+                    .ToDictionary(b => "TrichesMEPHidro_" + b.Id,
+                        b => b.Id == "Ventilacao" ? LarguraVentilacao : b.Formato == FaixaDef.FormatoLista ? LarguraMenuMep : LarguraGrande);
                 foreach (var botao in painel.Source.Items.OfType<RibbonButton>())
                 {
                     // O Revit prefixa os IDs nativos com o caminho da aba/painel, separado por '%'.
