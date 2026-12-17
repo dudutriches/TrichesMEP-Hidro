@@ -4,6 +4,10 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 ## [Não lançado]
 
+## [1.0.1] - 2026-12-16
+
+Primeira versão com o mesmo número no pacote, no instalador e na tag. As releases 1.0.0 R91 a R96 usaram as tags `v0.2.0-r91` a `v0.2.0-r96`.
+
 ### Adicionado
 
 - Comando **Criar Inspeção Horizontal** para ligar dois tubos ortogonais no mesmo nível com junção, joelho de 45° e acesso com tampão. O prolongamento começa em 15 cm.
@@ -22,11 +26,13 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 - Node.js 24 definido no `.nvmrc`, em linha com o CI.
 - **Ventilar Ramal** passou a ser um item da lista **Ventilação**. Os atalhos de teclado e a barra de acesso rápido que apontavam para o botão antigo precisam ser refeitos.
 - Os ícones dos seis botões principais da aba ficaram 5% menores. A largura dos botões e os itens dentro das listas mantêm o tamanho.
+- A interface de Estudos Preliminares passa pela checagem estrita do TypeScript (JSDoc com `checkJs`) no CI e no `tools/verificar.ps1`.
 
 ### Corrigido
 
 - A Junção Ortogonal confere o encaixe antes de propor uma subida e preserva o topo de prumadas com até 0,5 mm de desvio lateral. Criar Inspeção mantém o novo joelho nas seleções salvas em que estava o anterior.
 - No One Click Modelling, a verificação dos comprimentos mínimos do ramal da caixa considera a geometria das peças até a junção. As verificações de interferência do tê da alça e de quebra de declividade também foram ajustadas.
+- Estudos Preliminares recusa número com ponto de milhar e mantém a fase e a opção escolhidas quando a leitura é cancelada ou falha e ao listar parâmetros de unidade. O critério do catálogo sem coeficiente vira pendência em vez de sumir do total, e o estudo salvo sem a contagem de unidades de resíduos adota a do modelo.
 
 ## [0.2.0-r96] - 2026-12-01
 
@@ -79,7 +85,8 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 - Diagnóstico de redes com leitura das redes conectadas aos tubos selecionados e geração de relatório.
 - Protótipo de Traçar Ramal reto e a 45°, mantido em uma branch própria na entrega inicial. [Entrega da separação](docs/ENTREGA.md)
 
-[Não lançado]: https://github.com/dudutriches/TrichesMEP-Hidro/compare/v0.2.0-r96...main
+[Não lançado]: https://github.com/dudutriches/TrichesMEP-Hidro/compare/v1.0.1...main
+[1.0.1]: https://github.com/dudutriches/TrichesMEP-Hidro/releases/tag/v1.0.1
 [0.2.0-r96]: https://github.com/dudutriches/TrichesMEP-Hidro/releases/tag/v0.2.0-r96
 [0.2.0-r95]: https://github.com/dudutriches/TrichesMEP-Hidro/releases/tag/v0.2.0-r95
 [0.2.0-r94]: https://github.com/dudutriches/TrichesMEP-Hidro/releases/tag/v0.2.0-r94
