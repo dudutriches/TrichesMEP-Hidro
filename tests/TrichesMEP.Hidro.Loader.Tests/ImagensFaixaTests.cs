@@ -285,6 +285,59 @@ namespace TrichesMEP.Hidro.Loader.Tests
             }
         });
 
+        // Depois de montadas, 3 colunas de 180 DIP não cabem em nenhuma das listas; 2 colunas cabem só na de 420.
+        [Theory]
+        [InlineData(420.0, true)]
+        [InlineData(300.0, false)]
+        public void MenuEmTresColunasQueNaoCabeTentaDuasAntesDeUma(double largura, bool ficaEmDuas) => Sta(() =>
+        {
+            using (var contexto = new Contexto())
+            {
+                var lista = new ListBox { Width = largura, Height = 700, MaxWidth = 500 };
+                var popup = new Popup { MaxWidth = 500 };
+                foreach (int linhas in new[] { 2, 3, 3, 1 })
+                {
+                    if (lista.Items.Count > 0) lista.Items.Add(new RibbonSeparator());
+                    for (int i = 0; i < linhas; i++) lista.Items.Add(new Border { Width = 180, Height = 48 });
+                }
+                Organizar(lista);
+                var painelOriginal = lista.ItemsPanel;
+                Assert.True((bool)Tipo.GetMethod("OrganizarMenu", Interno).Invoke(null, new object[] { lista, 2000.0, 2000.0, popup }));
+                int[] Quebras()
+                {
+                    var painel = lista.ItemsPanel.LoadContent();
+                    return (int[])painel.GetValue((DependencyProperty)painel.GetType().GetField("QuebrasProperty", Interno).GetValue(null));
+                }
+                Assert.Equal(new[] { 3, 7 }, Quebras());
+
+                void Estado(string campo, object valor) => Tipo.GetField(campo, Interno).SetValue(contexto.Instancia, valor);
+                Estado("_listaMenuAberta", lista);
+                Estado("_painelMenuOriginal", painelOriginal);
+                Estado("_larguraMenuOriginal", 500.0);
+                Estado("_popupMenu", popup);
+                Estado("_larguraPopupOriginal", 500.0);
+                var conferir = Tipo.GetMethod("ConferirLarguraDoMenu", Interno);
+                Organizar(lista);
+                conferir.Invoke(contexto.Instancia, new object[] { lista, EventArgs.Empty });
+
+                Assert.NotSame(painelOriginal, lista.ItemsPanel);
+                Assert.Equal(new[] { 7 }, Quebras());
+                Assert.Equal(2 * largura + 8, lista.MaxWidth);
+                Assert.Equal(2 * largura + 8, popup.MaxWidth);
+
+                Organizar(lista);
+                conferir.Invoke(contexto.Instancia, new object[] { lista, EventArgs.Empty });
+                if (ficaEmDuas)
+                    Assert.Equal(new[] { 7 }, Quebras());
+                else
+                {
+                    Assert.Same(painelOriginal, lista.ItemsPanel);
+                    Assert.Equal(500, lista.MaxWidth);
+                    Assert.Equal(500, popup.MaxWidth);
+                }
+            }
+        });
+
         [Theory]
         [InlineData("FerramentasMep")]
         [InlineData("CriarJuncoes")]

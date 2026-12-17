@@ -123,8 +123,12 @@ namespace TrichesMEP.Hidro.Loader
                 var viewport = Ancestrais(painel).OfType<ScrollContentPresenter>().FirstOrDefault();
                 if (viewport == null || !viewport.IsArrangeValid || viewport.ActualWidth <= 0) return;
                 var area = Limites(painel, viewport);
-                if (area.Left < -0.5 || area.Right > viewport.ActualWidth + 0.5)
-                    RestaurarUmaColuna(lista, preservarFoco: true);
+                if (area.Left >= -0.5 && area.Right <= viewport.ActualWidth + 0.5) return;
+                // Três colunas que não couberam tentam as duas da regra anterior antes de voltar a uma.
+                var reserva = (int[])painel.GetValue(ColunasMenuMep.ReservaProperty);
+                if (reserva.Length == 0) { RestaurarUmaColuna(lista, preservarFoco: true); return; }
+                double largura = (double)painel.GetValue(ColunasMenuMep.LarguraReservaProperty);
+                TrocarPainel(lista, ColunasMenuMep.Modelo(reserva, new int[0], 0), largura, largura, preservarFoco: true);
             }
             catch (Exception ex) { RegistrarFalha(ex); }
         }
@@ -132,8 +136,12 @@ namespace TrichesMEP.Hidro.Loader
         private void RestaurarUmaColuna(ListBox lista, bool preservarFoco = false)
         {
             lista.LayoutUpdated -= ConferirLarguraDoMenu;
+            TrocarPainel(lista, _painelMenuOriginal, _larguraMenuOriginal, _larguraPopupOriginal, preservarFoco);
+        }
+
+        private void TrocarPainel(ListBox lista, ItemsPanelTemplate painel, double larguraLista, double larguraPopup, bool preservarFoco)
+        {
             var popup = _popupMenu;
-            var painel = _painelMenuOriginal;
             int indiceFocado = -1;
             if (preservarFoco && popup?.IsOpen == true && lista.IsKeyboardFocusWithin &&
                 Keyboard.FocusedElement is DependencyObject foco &&
@@ -144,8 +152,8 @@ namespace TrichesMEP.Hidro.Loader
                 if (indice >= 0 && ReferenceEquals(Keyboard.Focus(lista), lista)) indiceFocado = indice;
             }
             lista.SetCurrentValue(ItemsControl.ItemsPanelProperty, painel);
-            lista.SetCurrentValue(FrameworkElement.MaxWidthProperty, _larguraMenuOriginal);
-            if (popup != null) popup.SetCurrentValue(FrameworkElement.MaxWidthProperty, _larguraPopupOriginal);
+            lista.SetCurrentValue(FrameworkElement.MaxWidthProperty, larguraLista);
+            if (popup != null) popup.SetCurrentValue(FrameworkElement.MaxWidthProperty, larguraPopup);
             if (indiceFocado < 0) return;
             lista.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
             {
@@ -203,6 +211,10 @@ namespace TrichesMEP.Hidro.Loader
                 if (lista.Items[i] is RibbonSeparator) separacoes.Add(new KeyValuePair<int,double>(i + 1, acumulada));
             }
             if (popup == null) return false;
+            // Quebra depois de um grupo inteiro. A segunda coluna deve caber na altura da primeira.
+            var primeira = separacoes.FirstOrDefault(p => p.Value >= acumulada / 2 && p.Value < acumulada);
+            double larguraDuas = 2 * lista.ActualWidth + 8;
+            int[] duas = primeira.Key > 0 && larguraDuas <= larguraDisponivel ? new[] { primeira.Key } : new int[0];
             // Três colunas com grupos inteiros, na ordem do menu: vale a divisão cuja coluna mais alta é a menor.
             int[] quebras = null;
             double maisAlta = double.MaxValue;
@@ -214,19 +226,15 @@ namespace TrichesMEP.Hidro.Loader
                     if (alta < maisAlta) { maisAlta = alta; quebras = new[] { separacoes[a].Key, separacoes[b].Key }; }
                 }
             double largura = 3 * lista.ActualWidth + 2 * 8;
+            int[] reserva = duas;
             if (quebras == null || largura > larguraDisponivel)
             {
-                // Quebra depois de um grupo inteiro. A segunda coluna deve caber na altura da primeira.
-                var primeira = separacoes.FirstOrDefault(p => p.Value >= acumulada / 2 && p.Value < acumulada);
-                largura = 2 * lista.ActualWidth + 8;
-                if (primeira.Key <= 0 || largura > larguraDisponivel) return false;
-                quebras = new[] { primeira.Key };
+                if (duas.Length == 0) return false;
+                quebras = duas; largura = larguraDuas; reserva = new int[0];
             }
-            var painel = new FrameworkElementFactory(typeof(ColunasMenuMep));
-            painel.SetValue(ColunasMenuMep.QuebrasProperty, quebras);
             popup.SetCurrentValue(FrameworkElement.MaxWidthProperty, largura);
             lista.SetCurrentValue(FrameworkElement.MaxWidthProperty, largura);
-            lista.SetCurrentValue(ItemsControl.ItemsPanelProperty, new ItemsPanelTemplate(painel));
+            lista.SetCurrentValue(ItemsControl.ItemsPanelProperty, ColunasMenuMep.Modelo(quebras, reserva, larguraDuas));
             return true;
         }
 

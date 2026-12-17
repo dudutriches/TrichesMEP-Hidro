@@ -11,10 +11,24 @@ namespace TrichesMEP.Hidro.Loader
         // Índice do primeiro item de cada coluna nova; sem quebras, uma coluna.
         internal static readonly DependencyProperty QuebrasProperty = DependencyProperty.Register(
             "Quebras", typeof(int[]), typeof(ColunasMenuMep), new FrameworkPropertyMetadata(new int[0], FrameworkPropertyMetadataOptions.AffectsMeasure));
+        // Quebras e largura das 2 colunas a tentar se estas não couberem depois de montadas; sem reserva, volta a 1 coluna.
+        internal static readonly DependencyProperty ReservaProperty = DependencyProperty.Register(
+            "Reserva", typeof(int[]), typeof(ColunasMenuMep), new FrameworkPropertyMetadata(new int[0]));
+        internal static readonly DependencyProperty LarguraReservaProperty = DependencyProperty.Register(
+            "LarguraReserva", typeof(double), typeof(ColunasMenuMep), new FrameworkPropertyMetadata(0.0));
         private const double Intervalo = 8;
         private double[] _larguras = new double[0];
 
         public ColunasMenuMep() { }
+
+        internal static ItemsPanelTemplate Modelo(int[] quebras, int[] reserva, double larguraReserva)
+        {
+            var painel = new FrameworkElementFactory(typeof(ColunasMenuMep));
+            painel.SetValue(QuebrasProperty, quebras);
+            painel.SetValue(ReservaProperty, reserva);
+            painel.SetValue(LarguraReservaProperty, larguraReserva);
+            return new ItemsPanelTemplate(painel);
+        }
 
         private int Coluna(int indice) => ((int[])GetValue(QuebrasProperty)).Count(q => indice >= q);
 

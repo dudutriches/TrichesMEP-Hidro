@@ -15,8 +15,8 @@ O menu Ferramentas MEP abre em 3 colunas quando há espaço. Conectar fica na pr
 
 - **A divisão.** As colunas guardam grupos inteiros, na ordem do menu. Entre as divisões possíveis nos separadores, `OrganizarMenu`, em `ImagensFaixa.cs`, escolhe a que deixa a coluna mais alta com a menor altura. Um grupo novo entra nessa conta sem mudança no código.
 - **Falta de espaço.** As 3 colunas exigem 3 vezes a largura da lista em uma coluna, mais 2 intervalos de 8 DIP. Essa largura tem de caber na faixa e na área útil do monitor. Sem ela, o menu usa as 2 colunas da R87. Sem espaço nem para 2, usa 1 coluna com rolagem.
-- **Depois de montado.** Se o menu ainda passar da tela, ele volta a 1 coluna e mantém o foco do teclado no comando.
-- **O painel.** `ColunasMenuMep` recebe a lista de quebras em `QuebrasProperty`. Cada número é o índice do primeiro item de uma coluna nova.
+- **Depois de montado.** Se as 3 colunas ainda passarem da tela, o menu tenta as 2 colunas da R87; se elas também passarem, volta a 1 coluna. Nas duas trocas, o foco do teclado fica no comando.
+- **O painel.** `ColunasMenuMep` recebe a lista de quebras em `QuebrasProperty`. Cada número é o índice do primeiro item de uma coluna nova. Nas 3 colunas, `ReservaProperty` e `LarguraReservaProperty` guardam as quebras e a largura das 2 colunas usadas nessa volta.
 
 A mudança está no Loader, então a instalação precisa de `tools\instalar.ps1 -AtualizarLoader`, com o Revit fechado.
 
