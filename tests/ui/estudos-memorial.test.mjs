@@ -223,6 +223,83 @@ test('croqui SVG usa pegadas, fileiras e cotas do layout calculado', () => {
   assert.ok(!vazio.includes('class="mem-croqui-svg"'));
 });
 
+test('croqui do depósito: cotas na escala única, e nenhum texto encosta em outro, nas setas, nas linhas de extensão nem nas paredes, do pequeno ao muito largo', () => {
+  // Caixa da tinta do texto: 0,61 em por caractere, 0,75 em acima da base e 0,05 abaixo, ou 0,25 com descendente; na Hanken 700 medida,
+  // o texto mais largo do croqui é ESPAÇO DE MANOBRA (0,609 em por caractere), e o Ç desce 0,21 em.
+  const atributo = (tag, nome) => tag.match(new RegExp(`\\s${nome}="([^"]*)"`))?.[1];
+  const caixaDoTexto = ([, tag, valor]) => {
+    const x = Number(atributo(tag, 'x')), y = Number(atributo(tag, 'y')), fonte = Number(atributo(tag, 'font-size') ?? 10);
+    const comprimento = valor.length * 0.61 * fonte, inicio = atributo(tag, 'text-anchor') === 'start' ? 0 : -comprimento / 2;
+    const desce = (/[çÇgjpqy,]/.test(valor) ? 0.25 : 0.05) * fonte;
+    return atributo(tag, 'transform')?.startsWith('rotate(-90')
+      ? { nome: valor, x1: x - 0.75 * fonte, x2: x + desce, y1: y - inicio - comprimento, y2: y - inicio }
+      : { nome: valor, x1: x + inicio, x2: x + inicio + comprimento, y1: y - 0.75 * fonte, y2: y + desce };
+  };
+  const caixaDaSeta = ([, d]) => {
+    const [x, y, ax, ay, bx, by] = d.match(/-?[\d.]+/g).map(Number), xs = [x, x + ax, x + ax + bx], ys = [y, y + ay, y + ay + by];
+    return { nome: `seta ${d}`, x1: Math.min(...xs), x2: Math.max(...xs), y1: Math.min(...ys), y2: Math.max(...ys) };
+  };
+  const cruzam = (a, b) => a.x1 < b.x2 && b.x1 < a.x2 && a.y1 < b.y2 && b.y1 < a.y2;
+  const perto = (real, esperado, oque) => assert.ok(Math.abs(real - esperado) < 0.01, `${oque}: ${real} ≠ ${esperado}`);
+  const cm = metros => `${(metros * 100).toLocaleString('pt-BR')} cm`;
+  // Formas do depósito (fileiras/manobra, em cm): 146/76 com 5 e 30 pessoas; 197/106 até 146 m de largura com rejeito 6x;
+  // 167/76 com seco 6x, em que o "76 cm" sai para fora; 227/106, a mais funda, na região Norte.
+  const casos = [
+    ...[5, 30, 120, 300, 450].map(populacao => ({ populacao })),
+    ...[600, 900, 1200, 1540, 3000].flatMap(populacao => [true, false].map(coletaSeletivaVidro => ({ populacao, coletaSeletivaVidro }))),
+    { populacao: 450, frequencias: { seco: 6, rejeito: 2, organico: 2 } },
+    { populacao: 800, regiaoNorte: true },
+    { populacao: 5000, frequencias: { seco: 1, rejeito: 6, organico: 2 } },
+  ];
+  for (const entrada of casos) {
+    const estudo = estudoComVolumes(), caso = JSON.stringify(entrada);
+    Object.assign(estudo.residuos, entrada);
+    const d = calcularEstudo(estudo).residuos.deposito;
+    const svg = gerarMemorial({ estudo, memorial: 'residuos' }).match(/<svg class="mem-croqui-svg"[\s\S]*?<\/svg>/)?.[0] ?? '';
+    const [largura, altura] = (svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/) ?? []).slice(1).map(Number);
+    assert.ok(largura > 0, `${caso}: croqui ausente`);
+    const cotas = [...svg.matchAll(/<text [^>]*font-weight="700" transform="rotate\(-90[^>]*>([^<]*)</g)].map(m => m[1]).sort();
+    assert.deepEqual(cotas, [d.profundidadeFileirasM, d.manobraM, d.profundidadeM].map(cm).sort(), `${caso}: cotas verticais`);
+    // Escala única: contorno e linhas de extensão no mesmo k da largura.
+    const [, xd, y0, W, H] = (svg.match(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)" fill="#fff"/) ?? []).map(Number);
+    const k = W / (d.larguraM * 100);
+    perto(H, d.profundidadeM * 100 * k, `${caso}: altura do depósito`);
+    const textos = [...svg.matchAll(/<text\b([^>]*)>([^<]*)<\/text>/g)].map(caixaDoTexto);
+    const setas = [...new Map([...svg.matchAll(/<path d="([^"]+)" fill="#189048"\/>/g)].map(m => [m[1], caixaDaSeta(m)])).values()];
+    const pontos = [...svg.matchAll(/<circle cx="([\d.-]+)" cy="([\d.-]+)" r="([\d.]+)" fill="#189048"\/>/g)]
+      .map(m => m.slice(1).map(Number)).map(([x, y, r]) => ({ nome: `ponto em y=${y}`, x1: x - r, x2: x + r, y1: y - r, y2: y + r }));
+    const extensoes = [...svg.matchAll(/<line x1="([\d.-]+)" y1="([\d.-]+)" x2="([\d.-]+)" y2="[\d.-]+"[^>]*opacity="0.4"/g)]
+      .map(([, x1, y, x2]) => ({ nome: `linha de extensão em y=${y}`, y: Number(y), x1: Number(x1), x2: Number(x2), y1: Number(y) - 0.4, y2: Number(y) + 0.4 }));
+    [y0, y0 + d.profundidadeFileirasM * 100 * k, y0 + H].forEach((esperado, i) => perto(extensoes[i]?.y, esperado, `${caso}: linha de extensão ${i + 1}`));
+    const marcas = [...setas, ...pontos];
+    textos.forEach((t, i) => {
+      assert.ok(t.x1 >= 0 && t.x2 <= largura && t.y1 >= 0 && t.y2 <= altura, `${caso}: "${t.nome}" sai do desenho`);
+      for (const outro of [...textos.slice(i + 1), ...marcas, ...extensoes]) assert.ok(!cruzam(t, outro), `${caso}: "${t.nome}" encosta em "${outro.nome}"`);
+    });
+    marcas.forEach((s, i) => marcas.slice(i + 1).forEach(o => assert.ok(!cruzam(s, o), `${caso}: ${s.nome} cruza ${o.nome}`)));
+    // O nome da faixa de manobra e os pontos não cruzam paredes (traço 1,5), tracejada (0,8) nem contentores.
+    const yHc = y0 + d.profundidadeFileirasM * 100 * k;
+    const tracos = [
+      { nome: 'parede de cima', x1: xd, x2: xd + W, y1: y0 - 0.75, y2: y0 + 0.75 },
+      { nome: 'parede de baixo', x1: xd, x2: xd + W, y1: y0 + H - 0.75, y2: y0 + H + 0.75 },
+      { nome: 'parede da esquerda', x1: xd - 0.75, x2: xd + 0.75, y1: y0, y2: y0 + H },
+      { nome: 'parede da direita', x1: xd + W - 0.75, x2: xd + W + 0.75, y1: y0, y2: y0 + H },
+      { nome: 'tracejada', x1: xd, x2: xd + W, y1: yHc - 0.4, y2: yHc + 0.4 },
+      ...[...svg.matchAll(/<g class="mem-croqui-contentor"><rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/g)]
+        .map(m => m.slice(1).map(Number)).map(([x, y, w, h], i) => ({ nome: `contentor ${i + 1}`, x1: x, x2: x + w, y1: y, y2: y + h })),
+    ];
+    const nomeDaFaixa = textos.find(t => t.nome === 'ESPAÇO DE MANOBRA');
+    assert.ok(nomeDaFaixa, `${caso}: nome da faixa de manobra ausente`);
+    for (const alvo of [nomeDaFaixa, ...pontos]) for (const traco of tracos) assert.ok(!cruzam(alvo, traco), `${caso}: ${alvo.nome} cruza ${traco.nome}`);
+    // Fora da faixa, o nome fica abaixo do depósito, e uma linha de chamada vai dele até dentro da faixa.
+    const naFaixa = nomeDaFaixa.y1 > yHc && nomeDaFaixa.y2 < y0 + H;
+    const chamada = [...svg.matchAll(/<line x1="([\d.]+)" y1="([\d.]+)" x2="\1" y2="([\d.]+)" stroke="#189048" stroke-width="0.8" \/>/g)]
+      .map(m => m.slice(1).map(Number))
+      .some(([x, topo, base]) => x > nomeDaFaixa.x1 && x < nomeDaFaixa.x2 && topo > yHc && topo < y0 + H && base > y0 + H && base <= nomeDaFaixa.y1);
+    assert.ok(naFaixa || (nomeDaFaixa.y1 > y0 + H && chamada), `${caso}: nome da faixa de manobra fora dela, sem linha de chamada`);
+  }
+});
+
 test('resumos distinguem integrado 3 colunas e resíduos 4 colunas com critérios e situações por grandeza', () => {
   const estudo = estudoComVolumes();
   for (const [memorial, colunas] of [['integrado', 3], ['residuos', 4]]) {
