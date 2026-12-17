@@ -30,6 +30,7 @@ namespace TrichesMEP.Hidro.Loader
         private static readonly DependencyProperty[] PropriedadesRotulo =
         { TextBlock.FontSizeProperty, FrameworkElement.MarginProperty, TextBlock.LineStackingStrategyProperty, TextBlock.LineHeightProperty, DockPanel.DockProperty };
         private static readonly DependencyProperty[] PropriedadesSeta = { FrameworkElement.VerticalAlignmentProperty };
+        private static readonly DependencyProperty[] PropriedadesControle = { FrameworkElement.MarginProperty };
         private readonly RibbonControl _faixa;
         private readonly RibbonTab _aba;
         private readonly FaixaDef _def;
@@ -260,17 +261,27 @@ namespace TrichesMEP.Hidro.Loader
                 {
                     var modelo = botoes.SingleOrDefault(b => ReferenceEquals(controle.DataContext, b) || ReferenceEquals(controle.Content, b));
                     if (modelo == null || modelo.LargeImage == null) continue;
+                    var id = modelo.Id.Split('%').Last();
+                    AfastarDoBotaoAnterior(controle, id);
                     var imagens = Descendentes(controle).OfType<Image>()
                         .Where(i => i.Name == "mImage" && ReferenceEquals(i.Source, modelo.LargeImage)).ToArray();
                     if (imagens.Length != 1) { RegistrarFalha(); continue; }
                     var imagem = imagens[0];
                     var botao = Ancestrais(imagem).TakeWhile(p => !ReferenceEquals(p, controle)).OfType<FrameworkElement>()
                         .FirstOrDefault(e => e.Name == "mButton" || (modelo is RibbonSplitButton && e.Name == "mDropDownButton"));
-                    var id = modelo.Id.Split('%').Last();
                     bool usarEspacoDaFaixa = EspacamentoFaixa.RamalCompacto(id) || modelo is RibbonSplitButton;
                     if (botao == null || !Ampliar(imagem, botao, usarEspacoDaFaixa)) RegistrarFalha();
                 }
             }
+        }
+
+        // O conteúdo da lista Ventilação fica à esquerda, colado no One Click; a margem iguala o vão entre os desenhos.
+        internal void AfastarDoBotaoAnterior(FrameworkElement controle, string id)
+        {
+            if (id != "TrichesMEPHidro_Ventilacao") return;
+            var margem = (Thickness)Originais(controle, PropriedadesControle)[0];
+            controle.SetCurrentValue(FrameworkElement.MarginProperty,
+                new Thickness(margem.Left + EspacamentoFaixa.EspacoAntesDaVentilacao, margem.Top, margem.Right, margem.Bottom));
         }
 
         internal static bool PainelProprio(RibbonPanelControl painel, RibbonTab aba, FaixaDef def) =>

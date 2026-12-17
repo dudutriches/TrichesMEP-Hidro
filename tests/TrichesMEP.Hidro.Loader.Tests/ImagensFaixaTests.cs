@@ -395,13 +395,33 @@ namespace TrichesMEP.Hidro.Loader.Tests
             Assert.Equal(esperados, (int)aplicar.Invoke(null, new object[] { aba, def }));
             foreach (var botao in aba.Panels.SelectMany(p => p.Source.Items).OfType<RibbonButton>())
             {
-                // A lista Ventilação tem rótulo curto e fica com a largura dos botões grandes.
+                // A lista Ventilação tem rótulo curto: com os 8 DIP de margem antes dela, os desenhos da Modelagem ficam com o mesmo vão.
                 bool menu = botao.Id.EndsWith("_FerramentasMep") || botao.Id.EndsWith("_CriarJuncoes");
-                double esperada = menu ? 116 : 80;
+                double esperada = menu ? 116 : botao.Id.EndsWith("_Ventilacao") ? 77 : 80;
                 Assert.Equal(esperada, botao.Width);
                 Assert.Equal(esperada, botao.MinWidth);
             }
             Assert.Equal("Ventilação", def.Botoes.Find(b => b.Id == "Ventilacao").Texto);
+        });
+
+        [Fact]
+        public void VentilacaoGanhaOitoDipAntesSemAcumularAoReaplicar() => Sta(() =>
+        {
+            using (var contexto = new Contexto())
+            {
+                var afastar = Tipo.GetMethod("AfastarDoBotaoAnterior", Interno);
+                Assert.NotNull(afastar);
+                var ventilacao = new Border { Margin = new Thickness(1, 2, 3, 4) };
+                var outro = new Border { Margin = new Thickness(1, 2, 3, 4) };
+                // A faixa reaplica a cada troca de aba ou de tamanho; a margem parte sempre da original.
+                for (int vez = 0; vez < 2; vez++)
+                {
+                    afastar.Invoke(contexto.Instancia, new object[] { ventilacao, "TrichesMEPHidro_Ventilacao" });
+                    afastar.Invoke(contexto.Instancia, new object[] { outro, "TrichesMEPHidro_FerramentasMep" });
+                }
+                Assert.Equal(new Thickness(9, 2, 3, 4), ventilacao.Margin);
+                Assert.Equal(new Thickness(1, 2, 3, 4), outro.Margin);
+            }
         });
 
         private static Border CriarBotao(out Image imagem, out Border origem)
