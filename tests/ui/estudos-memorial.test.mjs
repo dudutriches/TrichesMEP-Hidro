@@ -117,7 +117,8 @@ test('ambos os memoriais omitem quadro e dados individuais dos ambientes sem alt
     assert.ok(!html.includes('mem-tabela-ambientes'));
     assert.match(html, /Arquitetura vinculada/);
     assert.match(html, /Arquitetura revalidada: Sim/);
-    assert.match(html, /PRELIMINAR/); // Pendências de cálculo continuam presentes.
+    // As pendências de água continuam; o memorial de resíduos, completo neste estudo, não as herda.
+    if (memorial === 'integrado') assert.match(html, /PRELIMINAR/);
     const manual = gerarMemorial({ estudo: estudoLegado(), memorial });
     assert.ok(!manual.includes('Identificação da instância'));
     assert.match(manual, /preenchido manualmente/);
@@ -355,6 +356,15 @@ test('memorial não apresenta zeros parciais como unidades adotadas quando a lei
   assert.match(texto, /Unidades residenciais adotadas: 1 dormitório Não informado; 2 dormitórios Não informado/);
   assert.match(texto, /P unidades = 2 × Não informado/);
   assert.ok(!texto.includes('= 0 pessoas'));
+});
+
+test('memorial de resíduos não herda pendências nem PRELIMINAR do estudo de água', () => {
+  const estudo = estudoLegado(); estudo.residuos.populacao = 30; estudo.residuos.testadaM = 12; // Água sem parcelas nem consumo adotado.
+  const residuos = textoDocumento(gerarMemorial({ estudo, memorial: 'residuos' }));
+  assert.ok(!residuos.includes('PRELIMINAR'));
+  assert.ok(!residuos.includes('Aplique explicitamente o consumo estimado'));
+  assert.match(residuos, /Cálculo atualizado/);
+  assert.match(textoDocumento(gerarMemorial({ estudo, memorial: 'integrado' })), /PRELIMINAR/);
 });
 
 test('resultado por aba separa blocos e pendências, mantendo aviso do estudo integrado incompleto', () => {

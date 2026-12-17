@@ -42,6 +42,9 @@ namespace TrichesMEP.Hidro.Core.EstudosPreliminares
         private JObject _previa;
         private JArray _selecoesPedidas;
         private string _descricaoPedida;
+        // As que a página tinha ao fechar (leitura ou lista de parâmetros pedida) voltam na carga até uma prévia nova valer
+        // por elas: se a leitura não termina, ou na volta da lista, a página não perde a escolha.
+        private JArray _selecoesDaPagina;
         private JToken _aba;
         private bool _alteracoesPendentes;
 
@@ -73,7 +76,8 @@ namespace TrichesMEP.Hidro.Core.EstudosPreliminares
                     ["previa"] = _previa?.DeepClone() ?? JValue.CreateNull(),
                     ["versao"] = _versao ?? "",
                     // A aba em que a página estava ao pedir a leitura volta como veio; só ela conhece as abas.
-                    ["aba"] = _aba?.DeepClone() ?? JValue.CreateNull()
+                    ["aba"] = _aba?.DeepClone() ?? JValue.CreateNull(),
+                    ["selecoes"] = _selecoesDaPagina?.DeepClone() ?? JValue.CreateNull()
                 }
             };
         }
@@ -105,6 +109,8 @@ namespace TrichesMEP.Hidro.Core.EstudosPreliminares
                         _estudo = lido;
                         _alteracoesPendentes = false;
                         _previa = null;
+                        // Eram do estudo anterior, como a prévia: a reabertura do descrever não as aplica ao aberto.
+                        _selecoesDaPagina = null;
                         return ResultadoOperacao.Sucesso("Estudo aberto. Confira novamente a arquitetura e recalcule os resultados.",
                             new JObject { ["estudo"] = Estudo, ["alteracoesPendentes"] = false });
                     case "coletar":
@@ -115,6 +121,7 @@ namespace TrichesMEP.Hidro.Core.EstudosPreliminares
                         _previa = null;
                         _aba = mensagem["aba"]?.DeepClone();
                         _selecoesPedidas = selecoes;
+                        _selecoesDaPagina = (JArray)selecoes.DeepClone();
                         Fechar = true;
                         return ResultadoOperacao.Sucesso("Leitura da arquitetura solicitada.");
                     case "descrever":
@@ -123,9 +130,12 @@ namespace TrichesMEP.Hidro.Core.EstudosPreliminares
                         string fonteId = mensagem["fonteId"]?.Type == JTokenType.String ? (string)mensagem["fonteId"] : null;
                         if (!_fontes.OfType<JObject>().Any(f => (string)f["id"] == fonteId && (bool?)f["carregado"] == true))
                             throw new ArgumentException("Escolha uma origem carregada para listar os parâmetros de unidade.");
+                        // As seleções da página voltam com a janela; sem elas (página antiga), ficam as que havia.
+                        JArray daPagina = mensagem["selecoes"] is JArray enviadas && enviadas.Count > 0 ? ValidarSelecoes(enviadas) : _selecoesDaPagina;
                         _estudo = estudo;
                         _alteracoesPendentes = mensagem["alterado"]?.Type != JTokenType.Boolean || (bool)mensagem["alterado"];
                         _aba = mensagem["aba"]?.DeepClone();
+                        _selecoesDaPagina = daPagina;
                         _descricaoPedida = fonteId;
                         Fechar = true;
                         return ResultadoOperacao.Sucesso("Leitura dos parâmetros de unidade solicitada.");
@@ -176,6 +186,8 @@ namespace TrichesMEP.Hidro.Core.EstudosPreliminares
             if (!(previa?["ambientes"] is JArray) || !(previa["fontes"] is JArray))
                 throw new ArgumentException("A leitura não devolveu ambientes e fontes válidos.");
             _previa = (JObject)previa.DeepClone();
+            // A leitura terminou: vale a seleção que a prévia registrou, não a pedida.
+            _selecoesDaPagina = null;
         }
 
         /// <summary>O pedido que a página recebe em window.prepararImpressaoRelatorio para montar o memorial.</summary>

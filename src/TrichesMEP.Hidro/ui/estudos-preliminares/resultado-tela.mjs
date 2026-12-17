@@ -1,16 +1,29 @@
+// @ts-check
 // Painel de resultado da janela: o resumo de um dos dois estudos (água ou resíduos) depois de "Calcular estudo".
 import { recorteDoResultado } from './calculos.mjs';
 import { escapar as e, n, tabela, quadroDePendencias, descreverTanque, descreverContentores, escreverRecuo } from './escrita.mjs';
 import { escreverMemoria } from './memoria.mjs';
 import { nomeDaFracao, nomeDoGrupoDeResiduos, nomeDoReservatorio } from './rotulos.mjs';
 
+/** @import { ResultadoEstudo } from './calculos.mjs' */
+/** @import { Memoria } from './memoria.mjs' */
+/** @import { DadosDeposito } from './escrita.mjs' */
+/** @import { Aba } from './loja.mjs' */
+
 // Na tela a memória sai com os números como o cálculo os tem.
+/** @param {Memoria | null} frase */
 const paragrafo = frase => `<p class="memorias">${e(escreverMemoria(frase))}</p>`;
 
+/**
+ * @param {string} rotulo
+ * @param {number | null} valor
+ * @param {string} unidade
+ */
 function resumo(rotulo, valor, unidade) {
   return `<div class="resumo-valor"><span>${e(rotulo)}</span><strong>${n(valor)} <small>${e(unidade)}</small></strong></div>`;
 }
 
+/** @param {ResultadoEstudo} resultado */
 function agua(resultado) {
   const parcelas = resultado.populacao?.parcelas ?? [], grupos = resultado.reservatorios?.grupos ?? [];
   const linhasDaPopulacao = parcelas.map(p => [e(p.descricao ?? p.criterioAdotado.nome), n(p.pessoasAgua), n(p.consumoLdia), paragrafo(p.memoria)]);
@@ -31,8 +44,11 @@ function agua(resultado) {
     ${alternativas}`;
 }
 
+/** @param {ResultadoEstudo['residuos']} resultado */
 function residuos(resultado) {
-  const deposito = resultado.deposito ?? {}, fluxos = resultado.fluxos ?? [];
+  /** @type {DadosDeposito} */
+  const deposito = resultado.deposito ?? {};
+  const fluxos = resultado.fluxos ?? [];
   const linhas = fluxos.map(f => [
     e(nomeDoGrupoDeResiduos[f.grupo] ?? f.grupo), e(nomeDaFracao[f.fracao] ?? f.fracao), n(f.volumeL),
     descreverContentores(f.adotado), f.alternativas.map(descreverContentores).join('<br>'),
@@ -55,7 +71,11 @@ function residuos(resultado) {
     <div class="croqui">${croqui}</div>${parcelasDaSoma.map(paragrafo).join('')}`;
 }
 
-/** HTML do resumo do estudo `qual` ('agua' ou 'residuos'). O outro estudo só aparece no aviso de que ainda tem pendências. */
+/**
+ * A outra aba só aparece no aviso de que ainda tem pendências.
+ * @param {ResultadoEstudo} resultado
+ * @param {Aba} qual
+ */
 export function renderizarResultado(resultado, qual) {
   const { pendencias, completo } = recorteDoResultado(resultado, qual);
   const resumos = qual === 'residuos' ? resumo('População de resíduos', resultado.residuos?.populacao, 'pessoas') : `

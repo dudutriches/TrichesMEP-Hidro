@@ -342,6 +342,62 @@ namespace TrichesMEP.Hidro.Core.Tests.EstudosPreliminares
         }
 
         [Fact]
+        public void LeituraSemPreviaDevolveNaCargaAsSelecoesPedidas()
+        {
+            var s = new ServicoEstudosPreliminares(Fontes(Fonte("v1")));
+            Assert.Equal(JTokenType.Null, s.Carregar()["dados"]["selecoes"]?.Type);
+            var selecao = new JObject { ["fonteId"] = "v1", ["faseId"] = "f2", ["opcaoId"] = "-1", ["faseDefinidaPor"] = "manual" };
+            Assert.True(s.Executar(Coletar(EstudoMinimo(), selecao), null, null).Ok);
+            Assert.NotNull(s.TomarPedidoDeColeta());
+            // Leitura cancelada: nenhuma prévia chega, e a fase escolhida volta com a janela.
+            var dados = (JObject)s.Carregar()["dados"];
+            Assert.Equal(JTokenType.Null, dados["previa"].Type);
+            Assert.True(JToken.DeepEquals(new JArray(selecao), dados["selecoes"]));
+        }
+
+        [Fact]
+        public void AbrirOutroEstudoDescartaAsSelecoesDaUltimaLeitura()
+        {
+            string path = Arquivo("aberto.json");
+            var s = new ServicoEstudosPreliminares(Fontes(Fonte("v1")));
+            Assert.True(s.Executar(new JObject { ["cmd"] = "salvar", ["estudo"] = EstudoMinimo() }, _ => path, null).Ok);
+            var selecao = new JObject { ["fonteId"] = "v1", ["faseId"] = "f2", ["opcaoId"] = "-1", ["faseDefinidaPor"] = "manual" };
+            Assert.True(s.Executar(Coletar(EstudoMinimo(), selecao), null, null).Ok);
+            Assert.NotNull(s.TomarPedidoDeColeta());
+            s.Carregar();
+            // Eram do estudo anterior, como a prévia: a reabertura do descrever não as aplica ao estudo aberto.
+            Assert.True(s.Executar(new JObject { ["cmd"] = "abrir" }, null, () => path).Ok);
+            Assert.True(s.Executar(Descrever(s.Estudo, "v1"), null, null).Ok);
+            Assert.Equal("v1", s.TomarPedidoDeDescricao());
+            Assert.Equal(JTokenType.Null, s.Carregar()["dados"]["selecoes"].Type);
+        }
+
+        [Fact]
+        public void DescreverDevolveNaCargaAsSelecoesDaPagina()
+        {
+            var s = new ServicoEstudosPreliminares(Fontes(Fonte("v1")));
+            var selecao = new JObject { ["fonteId"] = "v1", ["faseId"] = "f2", ["opcaoId"] = "-1", ["faseDefinidaPor"] = "manual" };
+            JObject pedido = Descrever(EstudoMinimo(), "v1");
+            pedido["selecoes"] = new JArray(selecao);
+            Assert.True(s.Executar(pedido, null, null).Ok);
+            Assert.Equal("v1", s.TomarPedidoDeDescricao());
+            s.ReceberDescricao(new JObject { ["id"] = "v1", ["carregado"] = true, ["parametrosUnidade"] = new JArray("Apartamento") });
+            // A fase trocada na página antes de pedir a lista volta com a janela.
+            Assert.True(JToken.DeepEquals(new JArray(selecao), s.Carregar()["dados"]["selecoes"]));
+        }
+
+        [Fact]
+        public void PreviaDaLeituraTomaOLugarDasSelecoesPedidas()
+        {
+            var s = new ServicoEstudosPreliminares(Fontes(Fonte("v1")));
+            Assert.True(s.Executar(Coletar(EstudoMinimo(), new JObject { ["fonteId"] = "v1", ["faseId"] = "f2" }), null, null).Ok);
+            Assert.NotNull(s.TomarPedidoDeColeta());
+            s.ReceberPrevia(new JObject { ["ambientes"] = new JArray(), ["fontes"] = new JArray() });
+            // A leitura terminou: vale a seleção da prévia, e a pedida não volta acima dela.
+            Assert.Equal(JTokenType.Null, s.Carregar()["dados"]["selecoes"].Type);
+        }
+
+        [Fact]
         public void ArquivoDeOutraFuncionalidadeNaoSubstituiEstudoAtual()
         {
             string path = Arquivo("outro.json");

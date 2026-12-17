@@ -1,3 +1,4 @@
+// @ts-check
 // As duas abas da janela (Reservatórios e Resíduos sólidos): o painel visível, as etapas do menu e a cor da página.
 // O index.html já nasce com a aba de água marcada, para a página não piscar antes de o script rodar.
 import * as loja from './loja.mjs';

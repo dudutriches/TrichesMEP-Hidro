@@ -159,6 +159,26 @@ test('reconsolidação preserva contagem manual de unidades e atualiza somente o
   assert.equal(b.residuos.unidades.u2, 10);
 });
 
+test('consolidar estudo sem contagem de unidades no arquivo segue o modelo, sem marcar edição', () => {
+  const a = novoEstudo(); delete a.residuos.unidades;
+  a.ambientes = [ambiente('a', 'v1', '101', 2)];
+  const b = consolidarAmbientes(a);
+  assert.equal(b.residuos.unidadesEditadas, false);
+  assert.equal(b.residuos.unidades.u2, 1);
+});
+
+test('releitura tira os avisos das origens relidas e mantém os das outras', () => {
+  const mensagens = estudo => estudo.coleta.avisos.map(p => typeof p === 'string' ? p : p.mensagem);
+  let a = aplicarPrevia(novoEstudo(), { ...previa([ambiente('a', 'v1')]), pendencias: ['AVISO_V1'] });
+  a = aplicarPrevia(a, { ...previa([ambiente('b', 'v2')], 'v2'), pendencias: ['AVISO_V2'] });
+  a = aplicarPrevia(a, previa([ambiente('a', 'v1')]));
+  assert.deepEqual(mensagens(a), ['AVISO_V2']);
+  // Aviso gravado antes do registro de origem conta como de todas as origens do estudo.
+  const legado = aplicarPrevia(novoEstudo(), previa([ambiente('a', 'v1')]));
+  legado.coleta.avisos = ['AVISO_ANTIGO'];
+  assert.deepEqual(mensagens(aplicarPrevia(legado, previa([ambiente('a', 'v1')]))), []);
+});
+
 test('recoletar uma origem não revalida outras origens antigas preservadas', () => {
   const a = novoEstudo(); a.ambientes = [ambiente('a', 'v1'), ambiente('b', 'v2')];
   a.coleta.fontes = [{ id: 'v1' }, { id: 'v2' }];

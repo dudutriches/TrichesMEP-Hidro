@@ -46,7 +46,9 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\verificar.ps1
 
 Se o SDK 8 estiver fora do PATH, passe `-DotNet 'C:\caminho\dotnet.exe'`. Se as referências licenciadas estiverem fora da pasta padrão do Revit 2023, defina `$env:RevitDir = 'C:\caminho\do\Revit 2023'` antes de rodar a verificação completa.
 
-O CI compila e testa o Core, compila as redes de regressão, executa os testes da interface e verifica os scripts, a instalação e o empacotamento com arquivos simulados. [Fluxo de CI](.github/workflows/verificar.yml)
+O verificador e o CI conferem em modo estrito, com o TypeScript 5.9.3 pelo `npx`, o JavaScript dos Estudos Preliminares, incluindo cálculos, telas, memoriais e mensagens com o Revit. O [tsconfig.json](tsconfig.json) inclui todos os módulos `.mjs` da pasta e suas dependências. Use JSDoc e `// @ts-check` nos novos módulos. O TypeScript roda no desenvolvimento e no CI, sem gerar arquivos para o plugin; a primeira execução baixa o pacote.
+
+O CI compila e testa o Core, compila as redes de regressão, verifica os tipos dos Estudos Preliminares, executa os testes da interface e verifica os scripts, a instalação e o empacotamento com arquivos simulados. [Fluxo de CI](.github/workflows/verificar.yml)
 
 O modo completo também compila e testa o Loader e o add-in. Os testes do add-in rodam fora do Revit e verificam os nomes usados pelo harness nativo, os comandos de `faixa.json` e os enums da API referenciados pelo Core. O `xunit.runner.json` mantém os testes no domínio padrão do processo, onde a API do Revit carrega. [Ensaios nativos](tests/nativo/LEIA-ME.md)
 

@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "strict": true,
+    "noEmit": true,
+    "module": "NodeNext",
+    "target": "ES2022",
+    "types": []
+  },
+  "include": [
+    "src/TrichesMEP.Hidro/ui/estudos-preliminares/**/*.mjs"
+  ]
+}

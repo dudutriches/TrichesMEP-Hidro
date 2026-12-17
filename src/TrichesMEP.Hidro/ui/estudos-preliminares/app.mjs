@@ -1,3 +1,4 @@
+// @ts-check
 // Entrada da página de Estudos Preliminares: liga cada seção ao estado (loja.mjs) e, por último, avisa o C#.
 import { redesenharTudo } from './loja.mjs';
 import { iniciarAbas } from './abas.mjs';
