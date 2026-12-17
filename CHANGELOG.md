@@ -15,7 +15,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 ### Corrigido
 
-- Sumiu o vão entre as listas **Ventilação** e **Ferramentas MEP** na faixa. A Ventilação passou a ter a largura dos botões grandes, e saiu a margem extra antes de Ferramentas MEP. A mudança está no Loader, então a instalação precisa atualizá-lo (`-AtualizarLoader`, com o Revit fechado).
+- Os desenhos do painel **Modelagem** ficaram com o mesmo vão entre si. A lista **Ventilação** estava colada no One Click e longe de **Ferramentas MEP**. Ela ganhou largura própria e uma margem de 8 DIP antes dela, e saiu a margem extra antes de Ferramentas MEP. A mudança está no Loader, então a instalação precisa atualizá-lo (`-AtualizarLoader`, com o Revit fechado).
 
 ## [1.0.1] - 2026-12-16
 
