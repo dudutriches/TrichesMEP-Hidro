@@ -481,7 +481,7 @@ namespace TrichesMEP.Hidro.Loader.Tests
             Assert.All(juncoes.Itens, item => Assert.Equal("Junções", item.Grupo));
             Assert.Empty(ferramentas.Itens.Select(i => i.Id).Intersect(juncoes.Itens.Select(i => i.Id)));
             var ventilacao = faixa.Botoes.Single(b => b.Id == "Ventilacao");
-            Assert.Equal(("Modelagem", FaixaDef.FormatoLista, "Ventilação", "ventilar-ramal"),
+            Assert.Equal(("Modelagem", FaixaDef.FormatoLista, "Ventilação", "ventilacao"),
                 (ventilacao.Painel, ventilacao.Formato, ventilacao.Texto, ventilacao.Icone));
             Assert.Equal(new[] { ("VentilarRamal", "Ventilar Ramal", "ventilar-ramal"), ("ConectarPrumada", "Conectar Prumada", "conectar-prumada") },
                 ventilacao.Itens.Select(i => (i.Id, i.Texto, i.Icone)));
@@ -495,6 +495,7 @@ namespace TrichesMEP.Hidro.Loader.Tests
         {
             var def = FaixaDef.Ler(Path.Combine(Repositorio.Raiz(), "src", "TrichesMEP.Hidro", "faixa.json"));
             var lista = def.Botoes.Single(b => b.Id == "Ventilacao");
+            Assert.Equal("ventilacao", lista.Icone);
             Assert.False(string.IsNullOrWhiteSpace(lista.Dica));
             Assert.All(lista.Itens, i => Assert.False(string.IsNullOrWhiteSpace(i.Dica)));
             Assert.Equal("Em planta ou em 3D ortográfica, clique no tubo de esgoto para inserir o tê girado, o joelho de 45° e 15 cm de tubo em aclive de 1%. Enter inverte o lado da última ventilação. Clique em outro tubo para continuar ou pressione Esc para encerrar.",

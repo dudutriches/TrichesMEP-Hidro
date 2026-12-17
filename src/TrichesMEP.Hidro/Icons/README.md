@@ -30,4 +30,4 @@ A janela de Estudos usa imagens próprias em `ui/estudos-preliminares/`, porque 
 
 ## Lista Ventilação
 
-A lista e o item Ventilar Ramal usam `ventilar-ramal`. A arte do Conectar Prumada (`originais/conectar-prumada.png`) não veio do ImageGen: `tools/desenhar-conectar-prumada.ps1` monta a cena em 3D e usa as rampas de cor medidas no Tê aprovado. Depois de mudar o script, rode-o e execute `tools/preparar-icones.ps1 -SomenteAmpliados`.
+O item Ventilar Ramal usa `ventilar-ramal`. As artes da lista (`originais/ventilacao.png`, o terminal de ventilação em vista frontal) e do Conectar Prumada (`originais/conectar-prumada.png`) não vieram do ImageGen. O script `tools/desenhar-icones-3d.ps1 -Icone <ventilacao|conectar-prumada>` monta a cena em 3D e usa as rampas de cor medidas no Tê aprovado. Depois de mudar o script, rode-o para o ícone alterado e execute `tools/preparar-icones.ps1 -SomenteAmpliados`.

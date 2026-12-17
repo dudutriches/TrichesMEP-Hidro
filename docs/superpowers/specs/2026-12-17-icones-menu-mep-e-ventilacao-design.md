@@ -1,6 +1,6 @@
 # Ícones: peso igual no menu Ferramentas MEP e desenho próprio da Ventilação
 
-Desenho curto aprovado pelo usuário em 17/12/2026 ("aprovo, mas qualquer coisa faz o menu em 3 colunas"). Ao escolher a execução, o usuário pediu também o menu em 3 colunas ("pode executar de forma nativa, e faça 3 colunas").
+Desenho curto aprovado pelo usuário em 17/12/2026 ("aprovo, mas qualquer coisa faz o menu em 3 colunas"). Ao escolher a execução, o usuário pediu também o menu em 3 colunas ("pode executar de forma nativa, e faça 3 colunas"). Ao ver o primeiro rascunho do ícone da Ventilação, visto de cima e com ondas, pediu "bota vista frontal e sem os traços verdes".
 
 ## Intenção
 
@@ -65,7 +65,7 @@ O usuário tinha deixado as 3 colunas como plano B e, ao escolher a execução, 
 
 - **Peça:** o terminal da foto, com corpo cilíndrico, 4 aletas em disco com folga entre elas e o chapéu cônico no topo.
 - **Material:** PVC azul do Tê, encaixado num tubo cinza curto que sobe.
-- **Ar:** ondas verdes saindo entre as aletas, como no Ventilar Ramal.
+- **Vista:** frontal, como a foto, sem ondas de ar (pedido do usuário no primeiro rascunho). A câmera fica a 8° de elevação, o ângulo medido na foto, e não a 28°, como no Conectar Prumada.
 - **Traçador:**
   - O desenho sai do mesmo traçador 3D do Conectar Prumada.
   - O script passa a se chamar `tools/desenhar-icones-3d.ps1` e recebe o nome do ícone (`conectar-prumada` ou `ventilacao`).
@@ -75,7 +75,7 @@ O usuário tinha deixado as 3 colunas como plano B e, ao escolher a execução, 
 
 ## Escolhas deixadas ao construtor
 
-- As proporções do terminal, o número de ondas e o enquadramento, conferidos a 52 DIP na faixa e a 16 px.
+- As proporções do terminal e o enquadramento, conferidos a 52 DIP na faixa e a 16 px.
 - Se 4 aletas ficarem ilegíveis a 52 DIP, usar 3 e avisar o usuário.
 
 ## Verificação

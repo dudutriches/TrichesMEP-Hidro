@@ -1,5 +1,14 @@
 # Ícones e botões do Hidro
 
+## Ícone da lista Ventilação
+
+A lista Ventilação tem desenho próprio: um terminal de ventilação azul sobre um toco de tubo cinza, inspirado na foto de referência do usuário. Antes, a lista usava o mesmo desenho do item Ventilar Ramal, que continua com `ventilar-ramal`.
+
+- **Peça:** corpo cilíndrico, 4 aletas em disco, nervuras verticais e chapéu cônico. O núcleo escuro aparece nas frestas e separa as aletas.
+- **Vista:** frontal, sem ondas de ar, como o usuário pediu. A câmera fica a 8° de elevação, o ângulo da foto, e deixa ver um fio do topo das aletas.
+- **Script:** `tools/desenhar-icones-3d.ps1 -Icone ventilacao` desenha a cena com o traçador e as rampas de cor do Conectar Prumada. Depois, rode `tools/preparar-icones.ps1 -SomenteAmpliados`.
+- **Leitura:** a 52 DIP na faixa, as 4 aletas aparecem separadas a 200% e a 100% de escala. A 16 px, fica o vulto listrado do terminal.
+
 ## Menu Ferramentas MEP em 3 colunas
 
 O menu Ferramentas MEP abre em 3 colunas quando há espaço. Conectar fica na primeira coluna, Ramal na segunda, e Conexões e Sistema na terceira. A coluna mais alta tem 10 comandos, contra 14 nas duas colunas da R87.
@@ -52,7 +61,7 @@ A largura dos botões continua em 80 DIP, e a das listas em 116 DIP. Os itens de
 
 ## Ícone do Conectar Prumada
 
-O item Conectar Prumada da lista Ventilação tem desenho próprio: a prumada com a boca aberta, a junção de 45°, o joelho de 45° encaixado e a ventilação descendo paralela, como na imagem de referência do usuário. A arte não veio do ImageGen. O script `tools/desenhar-conectar-prumada.ps1` desenha a cena em 3D e tira as cores das rampas medidas no [Tê aprovado](../src/TrichesMEP.Hidro/Icons/originais/te.png). No fim, ele imprime os percentis de cor da arte, para comparar com os do Tê. Para regenerar, rode o script e depois `tools/preparar-icones.ps1 -SomenteAmpliados`.
+O item Conectar Prumada da lista Ventilação tem desenho próprio: a prumada com a boca aberta, a junção de 45°, o joelho de 45° encaixado e a ventilação descendo paralela, como na imagem de referência do usuário. A arte não veio do ImageGen. O script `tools/desenhar-icones-3d.ps1 -Icone conectar-prumada` desenha a cena em 3D e tira as cores das rampas medidas no [Tê aprovado](../src/TrichesMEP.Hidro/Icons/originais/te.png). No fim, ele imprime os percentis de cor da arte, para comparar com os do Tê. Para regenerar, rode o script e depois `tools/preparar-icones.ps1 -SomenteAmpliados`.
 
 ## Espaçamento das linhas na R89
 
@@ -78,7 +87,7 @@ A faixa ativa e a definição de reserva têm dois painéis, Estudos Preliminare
 
 Traçar Ramal e Ventilar Ramal ocupam 80 DIP de largura cada um. Ferramentas MEP ocupa 116 DIP, com espaço para o indicador de abertura ao lado do rótulo. Os três exibem imagens de 58 × 58 DIP na faixa do Revit 2023. Ventilar Ramal usa o original com menos margem transparente e o rótulo em uma linha. O desenho visível cresceu de 24 × 21 para 49 × 43 DIP.
 
-Ventilar Ramal deixou de ser um botão grande: no lugar dele está a lista Ventilação, com os itens Ventilar Ramal e Conectar Prumada. A lista ocupa 116 DIP de largura, como Ferramentas MEP, e tem o enquadramento dos menus de modelagem. A lista e o item Ventilar Ramal usam o desenho do Ventilar Ramal; o Conectar Prumada tem o desenho próprio descrito no início desta página.
+Ventilar Ramal deixou de ser um botão grande: no lugar dele está a lista Ventilação, com os itens Ventilar Ramal e Conectar Prumada. A lista ocupa 116 DIP de largura, como Ferramentas MEP, e tem o enquadramento dos menus de modelagem. O item Ventilar Ramal usa o desenho do Ventilar Ramal. A lista e o Conectar Prumada têm desenhos próprios, descritos no início desta página.
 
 No cotovelo para baixo, a parede do tubo encobre a abertura na vista de cima. A borda curva obedece à mesma perspectiva do cotovelo para cima, e os dois ícones têm a entrada no mesmo ponto. A [prancha do menu](ferramentas-mep-icones.png) mostra as três resoluções.
 

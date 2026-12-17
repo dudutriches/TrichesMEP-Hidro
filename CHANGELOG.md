@@ -4,6 +4,10 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 ## [Não lançado]
 
+### Adicionado
+
+- A lista **Ventilação** ganhou ícone próprio: um terminal de ventilação em vista frontal, com aletas e chapéu cônico. Antes, ela repetia o ícone do item Ventilar Ramal.
+
 ### Alterado
 
 - O menu **Ferramentas MEP** abre em 3 colunas quando há espaço: Conectar, Ramal, e Conexões com Sistema. Em telas estreitas, volta a 2 colunas e depois a 1. A mudança está no Loader, então a instalação precisa atualizá-lo (`-AtualizarLoader`, com o Revit fechado).

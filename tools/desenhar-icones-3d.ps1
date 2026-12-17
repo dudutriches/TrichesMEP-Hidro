@@ -1,12 +1,18 @@
-# Desenha a arte do item Conectar Prumada (lista Ventilacao) por ray marching de SDF: prumada com a boca
-# aberta, juncao de 45 graus, joelho de 45 graus encaixado e a ventilacao descendo paralela, como na imagem
-# de referencia do usuario. A cor sai das rampas medidas no Te aprovado (Icons/originais/te.png); no fim o
-# script imprime os mesmos percentis, para comparar com os do Te.
-# Uso: powershell -NoProfile -ExecutionPolicy Bypass -File tools\desenhar-conectar-prumada.ps1
+# Desenha artes 3D de icones da lista Ventilacao por ray marching de SDF, nas imagens de referencia do usuario:
+# - conectar-prumada: prumada com a boca aberta, juncao de 45 graus, joelho de 45 graus encaixado e a
+#   ventilacao descendo paralela;
+# - ventilacao: terminal de ventilacao (corpo, 4 aletas, nervuras e chapeu conico) sobre um toco de tubo,
+#   em vista frontal, como a foto (pedido do usuario em 17/12/2026: vista frontal e sem ondas).
+# A cor sai das rampas medidas no Te aprovado (Icons/originais/te.png); no fim o script imprime os mesmos
+# percentis, para comparar com os do Te.
+# Uso: powershell -NoProfile -ExecutionPolicy Bypass -File tools\desenhar-icones-3d.ps1 -Icone ventilacao
 # Depois: tools\preparar-icones.ps1 -SomenteAmpliados
-param([string]$Saida = '')
+param(
+    [Parameter(Mandatory = $true)][ValidateSet('conectar-prumada', 'ventilacao')][string]$Icone,
+    [string]$Saida = ''
+)
 $ErrorActionPreference = 'Stop'
-if (-not $Saida) { $Saida = Join-Path (Split-Path $PSScriptRoot -Parent) 'src\TrichesMEP.Hidro\Icons\originais\conectar-prumada.png' }
+if (-not $Saida) { $Saida = Join-Path (Split-Path $PSScriptRoot -Parent) "src\TrichesMEP.Hidro\Icons\originais\$Icone.png" }
 Add-Type -AssemblyName System.Drawing
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
 using System;
@@ -16,7 +22,7 @@ using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 
-public static class ConectarPrumadaArte {
+public static class ArteIcone3d {
     public struct V3 {
         public double X, Y, Z;
         public V3(double x, double y, double z) { X = x; Y = y; Z = z; }
@@ -36,9 +42,17 @@ public static class ConectarPrumadaArte {
     const double RTubo = 1.0, RInterno = 0.84, RCorpo = 1.12, RBolsa = 1.21, LBolsa = 0.42;
     const double RVent = 0.52, RCorpoVent = 0.62, RBolsaVent = 0.70;
     const double CorpoAbaixo = 2.6, CorpoAcima = 1.05, TopoAcima = 1.1, Base = -1.8;
+    // Terminal de ventilacao, em raios do tubo cinza, com z = 0 na base do corpo. As aletas vao da de baixo
+    // (VAletaBaixo, assentada no corpo) a de cima (VAletaCima); o nucleo escuro aparece nas frestas.
+    // A camera fica a VElevacao graus, o angulo da foto de referencia.
+    const double VElevacao = 8, VCorpo = 1.18, VAlturaCorpo = 1.05, VTuboAbaixo = 0.5;
+    const double VAletaBaixo = 1.30, VAletaCima = 1.22, VEspessura = 0.14, VPasso = 0.32;
+    const double VNucleo = 0.85, VNervura = 1.12, VLarguraNervura = 0.15, FaseNervuras = -60;
+    const double VChapeu = 1.26, VAba = 0.10, VApice = 0.40;
+    const int VAletas = 4, VNervuras = 6;
     // Pesos da luz; a soma vira a posicao na rampa de cor. Direcoes na base da camera (direita, cima, para a camera).
     const double Ambiente = 0.18, Ceu = 0.12, Chave = 0.75, Enchimento = 0.10, Borda = 0.12;
-    const double Brilho = 0.6, Expoente = 28, Interior = 0.72, Contorno = 0.25;
+    const double Brilho = 0.6, Expoente = 28, Interior = 0.72, Contorno = 0.25, Escuro = 0.55;
     const double ChaveX = -0.6, ChaveY = 0.35, ChaveZ = 0.72;
     const double EnchX = 0.75, EnchY = -0.10, EnchZ = 0.65;
     const double BordaX = 0.35, BordaY = 0.55, BordaZ = -0.75;
@@ -53,6 +67,7 @@ public static class ConectarPrumadaArte {
 
     static double ts, zE;
     static V3 dirRamal, p0, centroJoelho, meioFaixa;
+    static bool ventilacao;
 
     static void Preparar() {
         double s2 = Math.Sqrt(2);
@@ -103,8 +118,52 @@ public static class ConectarPrumadaArte {
         return Math.Min((p - e0).Len(), (p - e1).Len()) - r;
     }
 
-    // Material: 0 tubo cinza, 1 conexao azul, 2 parede interna do tubo.
+    // Material: 0 tubo cinza, 1 conexao azul, 2 parede interna do tubo, 3 nucleo escuro do terminal.
     static double Cena(V3 p, out int mat) {
+        return ventilacao ? CenaVentilacao(p, out mat) : CenaPrumada(p, out mat);
+    }
+
+    static double CenaVentilacao(V3 p, out int mat) {
+        double tubo = Cilindro(p, new V3(0, 0, -VTuboAbaixo), new V3(0, 0, 0.2), RTubo, 0.035);
+        double azul = Cilindro(p, new V3(0, 0, 0), new V3(0, 0, VAlturaCorpo), VCorpo, 0.05);
+        for (int k = 0; k < VAletas; k++) {
+            double z0 = VAlturaCorpo + k * VPasso, r = VAletaBaixo + (VAletaCima - VAletaBaixo) * k / (VAletas - 1);
+            azul = Math.Min(azul, Cilindro(p, new V3(0, 0, z0), new V3(0, 0, z0 + VEspessura), r, 0.04));
+        }
+        double zC = VAlturaCorpo + VAletas * VPasso;
+        azul = Math.Min(azul, Math.Min(Chapeu(p, zC), Nervuras(p, VAlturaCorpo, zC + 0.02)));
+        double nucleo = Cilindro(p, new V3(0, 0, VAlturaCorpo - 0.05), new V3(0, 0, zC + 0.05), VNucleo, 0.02);
+        double d = Math.Min(azul, nucleo);
+        if (tubo < d) { mat = 0; return tubo; }
+        mat = nucleo < azul ? 3 : 1;
+        return d;
+    }
+
+    // Chapeu: aba vertical de VAba e cone ate o apice, com a quina de cima arredondada.
+    static double Chapeu(V3 p, double zC) {
+        const double rr = 0.035;
+        double rho = Math.Sqrt(p.X * p.X + p.Y * p.Y), zA = zC + VAba, l = Math.Sqrt(VApice * VApice + VChapeu * VChapeu);
+        double lado = rho - VChapeu + rr, cone = ((rho - VChapeu) * VApice + (p.Z - zA) * VChapeu) / l + rr;
+        double ox = Math.Max(lado, 0), oy = Math.Max(cone, 0);
+        double borda = Math.Sqrt(ox * ox + oy * oy) + Math.Min(Math.Max(lado, cone), 0) - rr;
+        return Math.Max(borda, zC - p.Z);
+    }
+
+    // Nervuras verticais entre as aletas; a primeira fica de frente para a camera (azimute 30 graus).
+    static double Nervuras(V3 p, double z0, double z1) {
+        const double rr = 0.03;
+        double passo = 2 * Math.PI / VNervuras, fase = FaseNervuras * Math.PI / 180;
+        double a = fase + Math.Round((Math.Atan2(p.Y, p.X) - fase) / passo) * passo;
+        double radial = p.X * Math.Cos(a) + p.Y * Math.Sin(a), lateral = -p.X * Math.Sin(a) + p.Y * Math.Cos(a);
+        double r0 = VNucleo - 0.05;
+        double qx = Math.Abs(radial - 0.5 * (r0 + VNervura)) - (0.5 * (VNervura - r0) - rr);
+        double qy = Math.Abs(lateral) - (0.5 * VLarguraNervura - rr);
+        double qz = Math.Abs(p.Z - 0.5 * (z0 + z1)) - (0.5 * (z1 - z0) - rr);
+        double ox = Math.Max(qx, 0), oy = Math.Max(qy, 0), oz = Math.Max(qz, 0);
+        return Math.Sqrt(ox * ox + oy * oy + oz * oz) + Math.Min(Math.Max(qx, Math.Max(qy, qz)), 0) - rr;
+    }
+
+    static double CenaPrumada(V3 p, out int mat) {
         bool interno;
         double zCorpo0 = Hj - CorpoAbaixo, zCorpo1 = Hj + CorpoAcima;
         double topo = TuboOco(p, RInterno, RTubo, zCorpo1 - 0.3, zCorpo1 + TopoAcima, 0.035, out interno);
@@ -189,11 +248,12 @@ public static class ConectarPrumadaArte {
                  + Enchimento * Math.Max(0, n.Dot(lf)) + Borda * Math.Max(0, n.Dot(lb));
         s += Brilho * Math.Pow(Math.Max(0, n.Dot(meio)), Expoente) * sh;
         s += Faixa * Math.Pow(Math.Max(0, n.Dot(meioFaixa)), FaixaExp) * ao;
-        if (mat != 1) s += ExtraCinza * ao;
+        if (mat == 0 || mat == 2) s += ExtraCinza * ao;
         // Escurece a borda da silhueta, como o contorno discreto das artes aprovadas.
         s *= 1 - Contorno * (1 - Clamp(n.Dot(paraCamera) / 0.35, 0, 1));
         if (mat == 2) s *= Interior;
-        return Rampa(mat == 1 ? Azul : Cinza, s);
+        if (mat == 3) s *= Escuro;
+        return Rampa(mat == 1 || mat == 3 ? Azul : Cinza, s);
     }
 
     // Percentis de luminancia dos pixels azuis e cinza opacos, no mesmo criterio usado para medir o te.png.
@@ -220,14 +280,17 @@ public static class ConectarPrumadaArte {
         return s;
     }
 
-    public static Bitmap Desenhar(int tamanho, int amostras, int margem) {
+    public static Bitmap Desenhar(string icone, int tamanho, int amostras, int margem) {
         Preparar();
-        double el = Elevacao * Math.PI / 180, az = Azimute * Math.PI / 180;
+        ventilacao = icone == "ventilacao";
+        double el = (ventilacao ? VElevacao : Elevacao) * Math.PI / 180, az = Azimute * Math.PI / 180;
         V3 paraCamera = new V3(Math.Cos(el) * Math.Sin(az), -Math.Cos(el) * Math.Cos(az), Math.Sin(el));
         V3 frente = -paraCamera;
         V3 direita = V3.Cross(frente, new V3(0, 0, 1)).Norm();
         V3 cima = V3.Cross(direita, frente).Norm();
-        V3 centro = new V3(D / 2, 0, (Base + Hj + CorpoAcima + TopoAcima) / 2);
+        V3 centro = ventilacao
+            ? new V3(0, 0, 0.5 * (-VTuboAbaixo + VAlturaCorpo + VAletas * VPasso + VAba + VApice))
+            : new V3(D / 2, 0, (Base + Hj + CorpoAcima + TopoAcima) / 2);
 
         // Passe grosseiro para enquadrar a figura com a margem pedida.
         double meia = 7, umin = 1e9, umax = -1e9, vmin = 1e9, vmax = -1e9; int n = 240;
@@ -283,6 +346,6 @@ public static class ConectarPrumadaArte {
 }
 '@
 # 1254 px como as artes do ImageGen; 3 x 3 amostras por pixel na borda transparente; 40 px de margem.
-$bmp = [ConectarPrumadaArte]::Desenhar(1254, 3, 40)
-try { $bmp.Save($Saida, [Drawing.Imaging.ImageFormat]::Png); [ConectarPrumadaArte]::Medir($bmp) } finally { $bmp.Dispose() }
+$bmp = [ArteIcone3d]::Desenhar($Icone, 1254, 3, 40)
+try { $bmp.Save($Saida, [Drawing.Imaging.ImageFormat]::Png); [ArteIcone3d]::Medir($bmp) } finally { $bmp.Dispose() }
 "ok: $Saida"
