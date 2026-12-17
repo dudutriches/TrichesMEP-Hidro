@@ -43,6 +43,7 @@ namespace TrichesMEP.Hidro.Loader
         private double _larguraPopupOriginal;
         private readonly ConditionalWeakTable<FrameworkElement, object[]> _originais = new ConditionalWeakTable<FrameworkElement, object[]>();
         private DispatcherOperation _operacao;
+        private int _quadrosSemMenu;
         private bool _encerrada, _falhaRegistrada;
 
         internal ImagensFaixa(RibbonControl faixa, FaixaDef def)
@@ -70,37 +71,58 @@ namespace TrichesMEP.Hidro.Loader
 
         private void MenuAberto(object sender, EventArgs e)
         {
-            // O popup é medido depois da abertura. A ListBox nativa pode pedir mais altura que a janela
-            // recebida do Windows, sem perceber que as últimas linhas ficaram fora da área visível.
-            _faixa.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+            // O Revit desenha o popup no quadro seguinte à abertura. Organizado depois dele, o menu mostrava a lista nativa antes das colunas.
+            _quadrosSemMenu = 0;
+            CompositionTarget.Rendering -= AntesDoQuadro;
+            CompositionTarget.Rendering += AntesDoQuadro;
+        }
+
+        private void AntesDoQuadro(object sender, EventArgs e)
+        {
+            try
             {
-                try
+                // Sem o popup em 30 quadros, desiste: o menu fica com a lista nativa.
+                if (OrganizarMenuAberto() || ++_quadrosSemMenu >= 30) PararDeEsperarQuadro();
+            }
+            catch (Exception ex) { PararDeEsperarQuadro(); RegistrarFalha(ex); }
+        }
+
+        private void PararDeEsperarQuadro() => CompositionTarget.Rendering -= AntesDoQuadro;
+
+        // Falso enquanto o popup do menu ainda não existe.
+        private bool OrganizarMenuAberto()
+        {
+            if (_encerrada || _listaMenuAberta != null) return true;
+            foreach (PresentationSource fonte in PresentationSource.CurrentSources)
+            {
+                if (!fonte.Dispatcher.CheckAccess()) continue;
+                if (!(fonte.RootVisual is FrameworkElement raiz) || !ReferenceEquals(raiz.DataContext, _menuMep)) continue;
+                // O popup é medido depois da abertura. A ListBox nativa pode pedir mais altura que a janela
+                // recebida do Windows, sem perceber que as últimas linhas ficaram fora da área visível.
+                raiz.UpdateLayout();
+                var lista = Descendentes(raiz).OfType<ListBox>().FirstOrDefault(l => l.Name == "PART_ListButtonList");
+                if (lista == null || raiz.ActualHeight <= 0) continue;
+                _alturaMenuOriginal = lista.MaxHeight;
+                _larguraMenuOriginal = lista.MaxWidth;
+                _painelMenuOriginal = lista.ItemsPanel;
+                _listaMenuAberta = lista;
+                _popupMenu = raiz.Parent as Popup;
+                if (_popupMenu != null) _larguraPopupOriginal = _popupMenu.MaxWidth;
+                double larguraDisponivel = Math.Min(_faixa.ActualWidth, LarguraUtilDoPopup(fonte));
+                if (OrganizarMenu(lista, larguraDisponivel, raiz.ActualHeight, _popupMenu))
                 {
-                    if (_encerrada || _listaMenuAberta != null) return;
-                    foreach (PresentationSource fonte in PresentationSource.CurrentSources)
-                    {
-                        if (!fonte.Dispatcher.CheckAccess()) continue;
-                        if (!(fonte.RootVisual is FrameworkElement raiz) || !ReferenceEquals(raiz.DataContext, _menuMep)) continue;
-                        var lista = Descendentes(raiz).OfType<ListBox>().FirstOrDefault(l => l.Name == "PART_ListButtonList");
-                        if (lista == null || raiz.ActualHeight <= 0) continue;
-                        _alturaMenuOriginal = lista.MaxHeight;
-                        _larguraMenuOriginal = lista.MaxWidth;
-                        _painelMenuOriginal = lista.ItemsPanel;
-                        _listaMenuAberta = lista;
-                        _popupMenu = raiz.Parent as Popup;
-                        if (_popupMenu != null) _larguraPopupOriginal = _popupMenu.MaxWidth;
-                        double larguraDisponivel = Math.Min(_faixa.ActualWidth, LarguraUtilDoPopup(fonte));
-                        if (OrganizarMenu(lista, larguraDisponivel, raiz.ActualHeight, _popupMenu))
-                            lista.LayoutUpdated += ConferirLarguraDoMenu;
-                        break;
-                    }
+                    lista.LayoutUpdated += ConferirLarguraDoMenu;
+                    // As colunas entram no layout deste quadro, e não no seguinte.
+                    raiz.UpdateLayout();
                 }
-                catch (Exception ex) { RegistrarFalha(ex); }
-            }));
+                return true;
+            }
+            return false;
         }
 
         private void MenuFechado(object sender, EventArgs e)
         {
+            PararDeEsperarQuadro();
             if (_listaMenuAberta == null) return;
             try
             {
