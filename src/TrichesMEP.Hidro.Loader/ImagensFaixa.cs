@@ -27,11 +27,9 @@ namespace TrichesMEP.Hidro.Loader
         private const double EscalaIconesModelagem = 0.95;
         // Todos os botões principais da aba ficam 5% menores; os itens das listas não passam por aqui.
         private const double EscalaBotoesPrincipais = 0.95;
-        private const double EspacoAntesDoMenuMep = 8;
         private static readonly DependencyProperty[] PropriedadesRotulo =
         { TextBlock.FontSizeProperty, FrameworkElement.MarginProperty, TextBlock.LineStackingStrategyProperty, TextBlock.LineHeightProperty, DockPanel.DockProperty };
         private static readonly DependencyProperty[] PropriedadesSeta = { FrameworkElement.VerticalAlignmentProperty };
-        private static readonly DependencyProperty[] PropriedadesControle = { FrameworkElement.MarginProperty };
         private readonly RibbonControl _faixa;
         private readonly RibbonTab _aba;
         private readonly FaixaDef _def;
@@ -256,23 +254,12 @@ namespace TrichesMEP.Hidro.Loader
             {
                 string[] ids = _def.Botoes.Where(b => b.Painel == painel.Panel.Source.Title && b.Formato != FaixaDef.FormatoPequeno)
                     .Select(b => "TrichesMEPHidro_" + b.Id).ToArray();
-                var itens = painel.Panel.Source.Items;
-                int indiceMenu = itens.IndexOf(_menuMep);
-                bool menuDepoisDaVentilacao = indiceMenu > 0 &&
-                    itens[indiceMenu - 1].Id?.Split('%').Last() == "TrichesMEPHidro_Ventilacao";
-                var botoes = itens.OfType<RibbonButton>()
+                var botoes = painel.Panel.Source.Items.OfType<RibbonButton>()
                     .Where(b => ids.Any(id => b.Id == id || (b.Id != null && b.Id.EndsWith("%" + id, StringComparison.Ordinal)))).ToArray();
                 foreach (var controle in Descendentes(painel).OfType<RibbonItemControl>())
                 {
                     var modelo = botoes.SingleOrDefault(b => ReferenceEquals(controle.DataContext, b) || ReferenceEquals(controle.Content, b));
                     if (modelo == null || modelo.LargeImage == null) continue;
-                    bool menuMep = ReferenceEquals(modelo, _menuMep);
-                    if (menuMep && menuDepoisDaVentilacao)
-                    {
-                        var margem = (Thickness)Originais(controle, PropriedadesControle)[0];
-                        controle.SetCurrentValue(FrameworkElement.MarginProperty,
-                            new Thickness(margem.Left + EspacoAntesDoMenuMep, margem.Top, margem.Right, margem.Bottom));
-                    }
                     var imagens = Descendentes(controle).OfType<Image>()
                         .Where(i => i.Name == "mImage" && ReferenceEquals(i.Source, modelo.LargeImage)).ToArray();
                     if (imagens.Length != 1) { RegistrarFalha(); continue; }

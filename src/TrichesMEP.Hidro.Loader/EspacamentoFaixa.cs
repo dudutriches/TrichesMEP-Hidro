@@ -41,8 +41,10 @@ namespace TrichesMEP.Hidro.Loader
             foreach (var painel in aba.Panels)
             {
                 if (painel?.Source == null || !def.Paineis.Contains(painel.Source.Title)) continue;
+                // O Revit alinha o conteúdo das listas à esquerda. Com 116 DIP, a Ventilação, de rótulo curto, abria um vão antes do Ferramentas MEP.
                 var larguras = def.Botoes.Where(b => b.Painel == painel.Source.Title && b.Formato != FaixaDef.FormatoPequeno)
-                    .ToDictionary(b => "TrichesMEPHidro_" + b.Id, b => b.Formato == FaixaDef.FormatoLista ? LarguraMenuMep : LarguraGrande);
+                    .ToDictionary(b => "TrichesMEPHidro_" + b.Id,
+                        b => b.Formato == FaixaDef.FormatoLista && b.Id != "Ventilacao" ? LarguraMenuMep : LarguraGrande);
                 foreach (var botao in painel.Source.Items.OfType<RibbonButton>())
                 {
                     // O Revit prefixa os IDs nativos com o caminho da aba/painel, separado por '%'.

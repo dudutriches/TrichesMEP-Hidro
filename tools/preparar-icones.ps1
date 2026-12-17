@@ -65,6 +65,9 @@ $fatorMenuMep = @{
     'cotovelo-cima' = 0.889; 'cotovelo-baixo' = 0.889; 'cotovelo-esquerda' = 0.893; 'cotovelo-direita' = 0.888
     'alinhar-3-d' = 0.950; 'desconectar-tudo' = 0.957; 'te' = 0.978; 'te-declividade' = 0.978
 }
+# Peso igual na faixa: a arte de 128 px da lista Ventilacao encolhe ate a tinta mediana dos vizinhos de mesmo
+# quadro (Tracar Ramal, Ferramentas MEP e Criar Juncoes): sqrt(926 / 1663 DIP2), medida em 17/12/2026.
+$fatorFaixa = @{ 'ventilacao' = 0.746 }
 $verticais = @('cotovelo-cima','cotovelo-baixo')
 # Quadro de referencia do par. As duas matrizes registram a entrada nas mesmas
 # coordenadas, inclusive quando apenas uma vista e refeita.
@@ -96,6 +99,7 @@ foreach ($nome in $nomes) {
                     $util = $tamanho - 2 * [Math]::Max(1, $tamanho / 64)
                 }
                 if ($tamanho -eq 128 -and $fatorMenuMep.ContainsKey($nome)) { $util *= $fatorMenuMep[$nome] }
+                if ($tamanho -eq 128 -and $fatorFaixa.ContainsKey($nome)) { $util *= $fatorFaixa[$nome] }
                 $escala = $util / [Math]::Max($limites.Width, $limites.Height)
                 $largura = [single]($limites.Width * $escala)
                 $altura = [single]($limites.Height * $escala)
