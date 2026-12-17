@@ -12,6 +12,11 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 - O menu **Ferramentas MEP** abre em 3 colunas quando há espaço: Conectar, Ramal, e Conexões com Sistema. Em telas estreitas, volta a 2 colunas e depois a 1. A mudança está no Loader, então a instalação precisa atualizá-lo (`-AtualizarLoader`, com o Revit fechado).
 - Os itens do menu **Ferramentas MEP** passaram a ter o mesmo peso visual. Os desenhos compactos, como Girar, Cotovelos, Extensão e Apagar Sistema, encolheram até a tinta do Tê, com 81% a 98% do tamanho anterior.
+- No memorial em PDF dos **Estudos Preliminares**, os quadros de cálculo e os cartões de fração trocaram a barra lateral colorida por um contorno fino. O cartão do PEV fica com contorno âmbar.
+
+### Corrigido
+
+- Em **Estudos Preliminares**, botão desabilitado, como **Coletar** antes da leitura, não muda mais de cor sob o mouse. As notas pequenas das tabelas de ambientes, parcelas e critérios passaram de cerca de 10,8 px para 12 px.
 
 ## [1.0.1] - 2026-12-16
 

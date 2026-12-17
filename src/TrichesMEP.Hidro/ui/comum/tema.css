@@ -303,10 +303,10 @@ button, input, select { font: inherit; color: inherit; }
   background: var(--cartao);
   cursor: pointer;
 }
-.botao:hover { background: var(--realce); }
+.botao:hover:not(:disabled) { background: var(--realce); }
 .botao:disabled { opacity: 0.5; cursor: default; }
 .botao-primario { background: var(--azul); border-color: var(--azul); color: #FFFFFF; font-weight: 600; }
-.botao-primario:hover { background: #2F6FD6; }
+.botao-primario:hover:not(:disabled) { background: #2F6FD6; }
 .botao-secundario { background: transparent; border: 1px solid var(--borda); color: var(--texto); }
 .botao-link { border: 0; background: transparent; color: var(--azul); padding: 4px 0; }
 .botao-link:hover { background: transparent; text-decoration: underline; }
