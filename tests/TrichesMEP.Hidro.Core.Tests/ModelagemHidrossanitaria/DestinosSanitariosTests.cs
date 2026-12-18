@@ -27,15 +27,6 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         // Queda que a porta lateral devolve ao centro da junção, porta × (2% − 1% × cos 45°): 1,28 mm no DN 50 e 1,41 no 75. Nos testes
         // de limite medidos antes dela, o coletor sobe esse tanto para o limite continuar no mesmo lugar.
         private const double Credito50=98.9*(2-.70710678)/100, Credito75=109.4*(2-.70710678)/100;
-        // Declividade do trecho até a face da porta lateral, quando ele entra por ela: da face ao centro, a peça desce a 1% × cos 45°.
-        private static double? AteAFace(TrechoSanitario t)
-        {
-            if(!t.EntradaLateralPelaPeca) return t.DeclividadePercentual;
-            double porta=t.DnMm<45 ? 150.1 : t.DnMm<60 ? 98.9 : 109.4;
-            double h=Math.Sqrt(Math.Pow(t.FimMm.X-t.InicioMm.X,2)+Math.Pow(t.FimMm.Y-t.InicioMm.Y,2));
-            return 100*(t.InicioMm.Z-t.FimMm.Z-.01*Math.Sqrt(.5)*porta)/(h-porta);
-        }
-
         // Entre o trecho marcado (eixo até o centro) e o anterior, a quebra fica no limite da luva: com a marca a junção não gira, e o
         // add-in orienta as peças pelas portas.
         private static void AssertQuebraAntesDaPortaNoLimite(AlternativaSanitaria op)
@@ -70,6 +61,9 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         [Fact]
         public void PortaLateralDoDn40UsaABuchaEAPorta() => AssertPortaLateralComCredito(40,150.1);
 
+        [Fact]
+        public void PortaLateralDoDn75LevaAInclinacaoDaPeca() => AssertPortaLateralComCredito(75,109.4);
+
         // Montagem original do escritório no #39: tronco DN 100 reto no eixo da bacia e um só joelho de 45° a 28,5 mm do tubo.
         private static bool EhReta39(IEnumerable<TrechoSanitario> trechos)
         {
@@ -88,6 +82,14 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             var reta=ops.FirstOrDefault(o=>EhReta39(o.Trechos));
             Assert.NotNull(reta);
             Assert.Null(PlanejadorSanitario.ConferirTomadas(reta.Trechos));
+        }
+
+        // A original inteira numa só opção: tronco reto, um joelho a 28,5 mm e a bacia ventilada pelo tê da caixa.
+        [Fact]
+        public void Urbita39TemAOriginalCompletaNumaOpcao()
+        {
+            var ops=PlanejadorSanitario.Gerar(new[]{Bacia39(),Caixa39()},new[]{Destino39()});
+            Assert.Contains(ops,o=>EhReta39(o.Trechos) && PelaCaixa(o.Nome));
         }
 
         [Fact]
@@ -198,6 +200,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         [InlineData("não chega à junção","Peça 2: o ramal da bacia não chega à junção com o ramal ventilado da peça 1.")]
         [InlineData("sem VentilaPecaId","Peça 2: a bacia não tem tomada de ventilação própria nem é ventilada pelo tê de outra peça (NBR 8160, 4.3.16).")]
         [InlineData("sem VentilaPecaId, com circuito",null)]
+        [InlineData("VentilaPecaId só no 2º trecho","Peça 2: a bacia não tem tomada de ventilação própria nem é ventilada pelo tê de outra peça (NBR 8160, 4.3.16).")]
         public void ConferirTomadasDaBaciaVentiladaPelaCaixa(string caso,string motivo)
         {
             double v=300, l1=250, l2=250, a=100;
@@ -206,7 +209,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             double x=l1+l2, z=-v;
             int dnVent=caso=="ventilação DN 40" ? 40 : 50;
             double uhc=caso=="ventilação DN 50 com 18 UHC" ? 18 : 8;
-            int? ventila=caso.StartsWith("sem VentilaPecaId",StringComparison.Ordinal) ? (int?)null : 2;
+            int? ventila=caso.StartsWith("sem VentilaPecaId",StringComparison.Ordinal) || caso=="VentilaPecaId só no 2º trecho" ? (int?)null : 2;
             var juncao=P(x,0,z);
             var rede=new List<TrechoSanitario>{ Trecho(P(0,0,0),P(0,0,-v),100,TipoTrechoSanitario.Esgoto,2) };
             if(l1>0) rede.Add(Trecho(P(0,0,-v),P(l1,0,-v),100,TipoTrechoSanitario.Esgoto,2));
@@ -215,7 +218,8 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             rede.Add(Trecho(P(x,300-a,z),juncao,50,TipoTrechoSanitario.Esgoto,1));
             rede.Add(Trecho(juncao,P(x+600,0,z),100,TipoTrechoSanitario.Esgoto,null));
             rede.Add(Trecho(P(x,300-a,z),P(x+250,300-a,z+250),dnVent,TipoTrechoSanitario.Ventilacao,1,uhc,ventila));
-            rede.Add(Trecho(P(x+250,300-a,z+250),P(x+250,300-a,z+650),dnVent,TipoTrechoSanitario.Ventilacao,1,uhc));
+            rede.Add(Trecho(P(x+250,300-a,z+250),P(x+250,300-a,z+650),dnVent,TipoTrechoSanitario.Ventilacao,1,uhc,
+                caso=="VentilaPecaId só no 2º trecho" ? 2 : (int?)null));
             if(caso=="tomada própria")
                 rede.Add(Trecho(P(l1,0,-v),P(l1,250,-v+250),50,TipoTrechoSanitario.Ventilacao,2));
             if(caso=="outra boca DN 100")
@@ -234,9 +238,9 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             foreach(var t in op.Trechos.Where(t=>t.EntradaLateralPelaPeca))
             {
                 Assert.Equal(dn,t.DnMm,3);
+                Assert.Equal(porta,t.PortaLateralMm,3);
                 // Da face ao centro, 1% × cos 45°; até a face, a mesma declividade do trecho anterior, de pelo menos 2%.
-                double H(TrechoSanitario a) => Math.Sqrt(Math.Pow(a.FimMm.X-a.InicioMm.X,2)+Math.Pow(a.FimMm.Y-a.InicioMm.Y,2));
-                double ateAFace=100*(t.InicioMm.Z-t.FimMm.Z-.01*Math.Sqrt(.5)*porta)/(H(t)-porta);
+                double ateAFace=t.DeclividadeAteAFace.Value;
                 var anterior=Assert.Single(op.Trechos,a=>a.Tipo==TipoTrechoSanitario.Esgoto && a.PecaId==t.PecaId && a.FimMm.Equals(t.InicioMm));
                 Assert.True(ateAFace>=2-1e-6,$"{op.Nome}: {ateAFace:0.###}% até a face");
                 Assert.InRange(ateAFace,anterior.DeclividadePercentual.Value-.01,anterior.DeclividadePercentual.Value+.01);
@@ -277,7 +281,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             Assert.All(esgoto.Where(t=>t.DnMm==100),t=>Assert.InRange(Math.Abs(t.FimMm.Y-t.InicioMm.Y),0,.5));
             Assert.Contains(esgoto,t=>t.PecaId==bacia.Id && t.DeclividadePercentual>95 && t.DeclividadePercentual<110);
             Assert.All(esgoto.Where(t=>t.DeclividadePercentual.HasValue),
-                t=>Assert.True(AteAFace(t)>=DeclividadeRamal.MinimoUsual(t.DnMm)-1e-6));
+                t=>Assert.True(t.DeclividadeAteAFace>=DeclividadeRamal.MinimoUsual(t.DnMm)-1e-6));
             Assert.Equal(2,melhor.Rede.Trechos.Where(t=>t.Tipo==TipoTrechoSanitario.Ventilacao).Select(t=>t.PecaId).Distinct().Count());
             Assert.All(melhor.Rede.Trechos.Where(t=>t.Tipo==TipoTrechoSanitario.Ventilacao && t.PecaId==caixa.Id),
                 t=>Assert.Equal(50,t.DnMm));
@@ -325,7 +329,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             Assert.InRange(Math.Abs(ultimo.InicioMm.Y-ultimo.FimMm.Y),28.529,28.531);
             Assert.Equal(0,melhor.JoelhosSaidaCaixas);
             Assert.All(melhor.Rede.Trechos.Where(t=>t.Tipo==d.Rede && t.DeclividadePercentual.HasValue),
-                t=>Assert.True(AteAFace(t)>=DeclividadeRamal.MinimoUsual(t.DnMm)-1e-6));
+                t=>Assert.True(t.DeclividadeAteAFace>=DeclividadeRamal.MinimoUsual(t.DnMm)-1e-6));
         }
 
         [Fact]
@@ -408,7 +412,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
                     Assert.True(dx*c+dy*s < 0.01 && -dx*s+dy*c < 0.01);
                     Assert.True(t.InicioMm.Z > t.FimMm.Z);
                     if (t.DeclividadePercentual.HasValue)
-                        Assert.True(AteAFace(t)>=DeclividadeRamal.MinimoUsual(t.DnMm)-1e-6);
+                        Assert.True(t.DeclividadeAteAFace>=DeclividadeRamal.MinimoUsual(t.DnMm)-1e-6);
                 });
                 double Horizontal2(TrechoSanitario t) => Math.Pow(t.FimMm.X-t.InicioMm.X,2) + Math.Pow(t.FimMm.Y-t.InicioMm.Y,2);
                 var comprimento = trechos.Sum(t => Math.Sqrt(Horizontal2(t) + Math.Pow(t.FimMm.Z-t.InicioMm.Z,2)));
@@ -442,7 +446,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
                 {
                     Assert.True(t.InicioMm.Z>t.FimMm.Z);
                     if(t.DeclividadePercentual.HasValue)
-                        Assert.True(AteAFace(t)>=DeclividadeRamal.MinimoUsual(t.DnMm)-1e-6);
+                        Assert.True(t.DeclividadeAteAFace>=DeclividadeRamal.MinimoUsual(t.DnMm)-1e-6);
                 });
                 Assert.Same(d,Assert.Single(EncaminhamentoVentilacao.Propor(op,null,Array.Empty<ColunaVentilacao>()).DestinosAtendidos));
             }
@@ -477,7 +481,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
                 {
                     Assert.True(t.InicioMm.Z>t.FimMm.Z);
                     if(t.DeclividadePercentual.HasValue)
-                        Assert.True(AteAFace(t)>=DeclividadeRamal.MinimoUsual(t.DnMm)-1e-6);
+                        Assert.True(t.DeclividadeAteAFace>=DeclividadeRamal.MinimoUsual(t.DnMm)-1e-6);
                 });
             }
         }
@@ -538,7 +542,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
                 Assert.InRange(H(ateTe),112.5-1e-6,112.5+1e-6);
                 Assert.True(H(aposTe)>=137.5-1e-6);
                 Assert.InRange(Cos(ateTe,espera),-1e-6,1e-6);
-                Assert.All(ramal,t=>Assert.True(t.InicioMm.Z>t.FimMm.Z && AteAFace(t)>=DeclividadeRamal.MinimoUsual(t.DnMm)-1e-6));
+                Assert.All(ramal,t=>Assert.True(t.InicioMm.Z>t.FimMm.Z && t.DeclividadeAteAFace>=DeclividadeRamal.MinimoUsual(t.DnMm)-1e-6));
                 var rede=TopologiaConexoesSanitarias.Analisar(op.Trechos);
                 Assert.Empty(rede.Pendencias);
                 Assert.Single(rede.Nos,n=>n.Tipo==TipoConexaoSanitaria.Juncao && !n.Ventilacao);
@@ -579,7 +583,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
                 Assert.InRange(H(aposTe),55-1e-6,100);
                 Assert.InRange(Cos(aposTe,depoisDoJoelho),Math.Sqrt(.5)-1e-6,Math.Sqrt(.5)+1e-6);
                 Assert.InRange(Cos(ateTe,espera),-1e-6,1e-6);
-                Assert.All(ramal,t=>Assert.True(t.InicioMm.Z>t.FimMm.Z && AteAFace(t)>=DeclividadeRamal.MinimoUsual(t.DnMm)-1e-6));
+                Assert.All(ramal,t=>Assert.True(t.InicioMm.Z>t.FimMm.Z && t.DeclividadeAteAFace>=DeclividadeRamal.MinimoUsual(t.DnMm)-1e-6));
                 var rede=TopologiaConexoesSanitarias.Analisar(op.Trechos);
                 Assert.Empty(rede.Pendencias);
                 Assert.Single(rede.Nos,n=>n.Tipo==TipoConexaoSanitaria.Juncao && !n.Ventilacao);

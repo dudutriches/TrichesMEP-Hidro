@@ -312,7 +312,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                             int? inflexao=null;
                             ultimaFalha = Transacao(doc,"Ensaiar conexão de roteamento",
                                 () => criadas = MontarConexao(doc,topologia,no,adjacentes,tentativa,tubos,out inflexao));
-                            if (tentativa.UsarExemplar) falhaExemplar=ultimaFalha;
+                            if (tentativa.UsarExemplar && falhaExemplar == null) falhaExemplar=ultimaFalha;
                             if (ultimaFalha == null)
                             {
                                 ids=criadas;

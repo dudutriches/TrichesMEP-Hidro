@@ -331,8 +331,9 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 // O braço sai uniforme: a quebra fica na boca da caixa, não entre tubos, e não segue o limite da luva.
                 bool Uniforme(double q) => q>=qc/100 && Math.Atan(q)-Math.Atan(qc/100)<=Math.PI/144;
                 double porta=eixoDaBacia.HasValue ? 0 : PortaLateralDaJuncao(dc);
-                // Se só o braço inteiro até o centro sai uniforme, fica como antes: sem crédito, a junção gira até a declividade dele.
-                if(!Uniforme(Pretendida(porta)) && Uniforme(Pretendida(0))) porta=0;
+                // Se o braço inteiro até o centro sai uniforme, fica como antes: sem crédito, a junção gira até a declividade dele. O crédito
+                // pede a junção copiada do exemplar já lançado (sem ele, o NewTeeFitting deixa o DN 50 a cerca de 1,5%).
+                if(Uniforme(Pretendida(0))) porta=0;
                 double declive=Uniforme(Pretendida(porta)) ? 100*Pretendida(porta) : qc;
                 double primeiroCaixa=RotaRamal.Horizontal(bracoCaixa[0],bracoCaixa[1]);
                 double ateTomadaCaixa=Math.Min(3*dc,primeiroCaixa/2);
@@ -380,6 +381,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 // O eixo do último trecho, até o centro, desce menos que o anterior. Se essa quebra passar do que a luva monta, fica sem
                 // crédito: a junção gira até a declividade do braço, como antes.
                 double marcado=RotaRamal.Horizontal(trechoDaTomada==bracoCaixa.Count-1 ? tomadaC : bracoCaixa[bracoCaixa.Count-2],bracoCaixa.Last());
+                // A porta tem de caber no trecho marcado: senão, não há tubo até a face dela.
+                if(marcado<=porta) porta=0;
                 if(porta>0 && Math.Atan(declive/100)-Math.Atan(declive/100-CreditoDaPortaLateral(porta,declive,qb)/marcado) >
                     TracadoRamal.LimiteDeAlinhamentoGraus*Math.PI/180)
                 {
@@ -504,7 +507,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                             else
                             {
                                 Tubo(anterior,ponto,dc,cargaCaixa,caixa.Id);
-                                trechos.Last().EntradaLateralPelaPeca=i==bracoCaixa.Count-1 && credito>0;
+                                if(i==bracoCaixa.Count-1 && credito>0) trechos.Last().PortaLateralMm=porta;
                             }
                             anterior=ponto;
                         }
@@ -515,6 +518,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                             var rede=new List<TrechoSanitario>(trechos);
                             if(!baciaPelaCaixa) Ventilar(tomadaB,-vb*uy,vb*ux,cargaBacia<=17?50:75,cargaBacia,bacia.Id,rede);
                             Ventilar(tomadaC,-vc*rumoDaTomada.Y,vc*rumoDaTomada.X,dnVentCaixa,baciaPelaCaixa ? cargaBacia+cargaCaixa : cargaCaixa,caixa.Id,rede);
+                            // Ventilar acrescenta exatamente 2 trechos (da tomada ao cotovelo e dele à espera): a marca vai no 1º.
                             if(baciaPelaCaixa) rede[rede.Count-2].VentilaPecaId=bacia.Id;
                             yield return rede;
                         }

@@ -110,7 +110,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 {
                     var sub = cortes.Count == 2 ? t : new TrechoSanitario(cortes[j-1].Ponto, cortes[j].Ponto, t.DnMm, t.Uhc, t.Tipo, t.PecaId)
                         { ReducaoExcentricaMedida=j==1 && t.ReducaoExcentricaMedida, JuncaoMedida=t.JuncaoMedida,
-                          EntradaLateralPelaPeca=j==cortes.Count-1 && t.EntradaLateralPelaPeca };
+                          PortaLateralMm=j==cortes.Count-1 ? t.PortaLateralMm : 0 };
                     int indice = rede._segmentos.Count;
                     rede._segmentos.Add(new SegmentoConexaoSanitaria(i, sub));
                     Porta(sub.InicioMm, new PortaConexaoSanitaria(indice, true, sub));

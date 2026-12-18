@@ -41,7 +41,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 !trechos.Any(o => o.PecaId == t.PecaId && o.Tipo != TipoTrechoSanitario.Ventilacao && Perto(o.FimMm, t.InicioMm)))
                 .Select(t => t.PecaId.Value).Distinct().ToArray();
             // Só o trecho que sai do tê: ComEixo leva a marca a todos os trechos da alça refeita (SaidasDaAlca).
-            foreach (var v in ar.Where(v => v.VentilaPecaId.HasValue && !ar.Any(o => o.PecaId == v.PecaId && Perto(o.FimMm, v.InicioMm))))
+            bool SaiDoTe(TrechoSanitario v) => !ar.Any(o => o.PecaId == v.PecaId && Perto(o.FimMm, v.InicioMm));
+            foreach (var v in ar.Where(v => v.VentilaPecaId.HasValue && SaiDoTe(v)))
             {
                 int bacia = v.VentilaPecaId.Value;
                 if (ar.Any(o => o.PecaId == bacia))
@@ -81,7 +82,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             // A bacia sem tomada própria só passa pela regra acima, não por omissão. Rede sem tomada individual ou com ventilação de
             // circuito (sem peça) fica de fora.
             if (ar.Length > 0 && !trechos.Any(t => t.Tipo == TipoTrechoSanitario.Ventilacao && !t.PecaId.HasValue))
-                foreach (int bacia in bacias.Where(b => !ar.Any(v => v.PecaId == b || v.VentilaPecaId == b)))
+                foreach (int bacia in bacias.Where(b => !ar.Any(v => v.PecaId == b || (v.VentilaPecaId == b && SaiDoTe(v)))))
                     return $"Peça {bacia}: a bacia não tem tomada de ventilação própria nem é ventilada pelo tê de outra peça (NBR 8160, 4.3.16).";
             return null;
         }
