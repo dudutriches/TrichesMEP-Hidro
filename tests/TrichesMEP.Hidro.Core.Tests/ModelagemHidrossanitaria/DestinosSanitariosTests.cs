@@ -69,6 +69,36 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         [Fact]
         public void PortaLateralDoDn40UsaABuchaEAPorta() => AssertPortaLateralComCredito(40,150.1);
 
+        // Montagem original do escritório no #39: tronco DN 100 reto no eixo da bacia e um só joelho de 45° a 28,5 mm do tubo.
+        private static bool EhReta39(IEnumerable<TrechoSanitario> trechos)
+        {
+            var esgoto=trechos.Where(t=>t.Tipo==TipoTrechoSanitario.Esgoto && !t.PecaId.HasValue).ToList();
+            var ultimo=esgoto.Where(t=>t.FimMm.Equals(Destino39().PontoMm)).ToList();
+            if(ultimo.Count!=1) return false;
+            var antes=esgoto.Where(t=>t.FimMm.Equals(ultimo[0].InicioMm)).ToList();
+            return antes.Count==1 && Math.Abs(Math.Sqrt(Math.Pow(ultimo[0].FimMm.X-ultimo[0].InicioMm.X,2)+Math.Pow(ultimo[0].FimMm.Y-ultimo[0].InicioMm.Y,2))-28.5)<.1 &&
+                Math.Abs(antes[0].InicioMm.Y-antes[0].FimMm.Y)<.01 && Math.Abs(antes[0].FimMm.Y-(-365.083))<1;
+        }
+
+        [Fact]
+        public void Urbita39PropoeOTroncoRetoComUmJoelhoNoTubo()
+        {
+            var ops=PlanejadorSanitario.Gerar(new[]{Bacia39(),Caixa39()},new[]{Destino39()});
+            var reta=ops.FirstOrDefault(o=>EhReta39(o.Trechos));
+            Assert.NotNull(reta);
+            Assert.Null(PlanejadorSanitario.ConferirTomadas(reta.Trechos));
+        }
+
+        [Fact]
+        public void Urbita39RetaVemAntesDoVNaImplantacaoAtual()
+        {
+            var atuais=GeradorImplantacoes.Gerar(new[]{Bacia39(),Caixa39()},new ContextoImplantacao{Destinos=new[]{Destino39()}})
+                .Where(o=>o.Nome.StartsWith("Implantação atual",StringComparison.Ordinal)).ToArray();
+            Assert.NotEmpty(atuais);
+            Assert.True(EhReta39(atuais[0].Rede.Trechos),
+                "Implantação atual: "+string.Join(" | ",atuais.Select(o=>o.Nome+(EhReta39(o.Rede.Trechos) ? " [reta]" : ""))));
+        }
+
         private static void AssertPortaLateralComCredito(int dn,double porta)
         {
             var ops=PlanejadorSanitario.Gerar(new[]{Bacia39(),Caixa39(dn)},new[]{Destino39()});
@@ -253,14 +283,14 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
                 });
                 double Horizontal2(TrechoSanitario t) => Math.Pow(t.FimMm.X-t.InicioMm.X,2) + Math.Pow(t.FimMm.Y-t.InicioMm.Y,2);
                 var comprimento = trechos.Sum(t => Math.Sqrt(Horizontal2(t) + Math.Pow(t.FimMm.Z-t.InicioMm.Z,2)));
-                Assert.InRange(comprimento, 8600, 9000);
+                Assert.InRange(comprimento, 8300, 9000);
                 var topo = TopologiaConexoesSanitarias.Analisar(trechos);
                 Assert.Empty(topo.Pendencias);
                 Assert.Equal(4, topo.Nos.Count(n => n.Tipo == TipoConexaoSanitaria.Joelho));
                 return Math.Sqrt(Horizontal2(terminal));
             }).ToArray();
-            Assert.InRange(comprimentosFinais[0], 199, 201);
-            Assert.InRange(comprimentosFinais[1], 799, 801);
+            Assert.InRange(comprimentosFinais[0], 124, 126);
+            Assert.InRange(comprimentosFinais[1], 199, 201);
         }
 
         [Theory]
@@ -585,13 +615,11 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         }
 
         // No DN 40, o tê depois do joelho ficava a 2,75 DN (110 a 130 mm) do centro da junção, e não cabem o lado do tê, a bucha e a porta
-        // lateral. Essas junções com a caixa na lateral saem. Com o crédito da porta, na cota de antes (−22,703) a 1ª volta já acha a
-        // lateral com o tê no 1º trecho e a volta do tê depois do joelho não roda; com o coletor 1,95 mm mais alto ela volta a rodar, e
-        // o tê depois do joelho que fica tem o mínimo até a junção.
+        // lateral. Essas junções com a caixa na lateral saem, e o tê depois do joelho que fica tem o mínimo até a junção.
         [Fact]
         public void TeDepoisDoJoelhoNoDn40SemOMinimoAteAJuncaoEDescartado()
         {
-            var opcoes=CaixaNaOrigem(40,225,-276.996,342.329,446.021,-1080.057,901.936,-20.75,270);
+            var opcoes=CaixaNaOrigem(40,225,-276.996,342.329,446.021,-1080.057,901.936,-22.703,270);
             var teDepoisDoJoelho=opcoes.Where(op=>
             {
                 var te=op.Trechos.First(t=>t.Tipo==TipoTrechoSanitario.Ventilacao && t.PecaId==1).InicioMm;
@@ -651,23 +679,24 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             Assert.Contains("Também foram descartadas rotas pela distância da tomada de ventilação. Peça 1: a tomada de ventilação fica a",msg);
         }
 
-        // Com rota que já passa com o tê no 1º trecho (4 DN, tomada a 2 DN da boca), a escolha fica a mesma, embora a junção com
-        // o 1º trecho curto e o tê depois do joelho dê um ramal mais curto. Urbitá 14207785.14123914.14076930.2.
+        // Com rota que já passa com o tê no 1º trecho (4 DN, tomada a 2 DN da boca), a junção com o 1º trecho curto e o tê depois do
+        // joelho também sai, e a ordem das alternativas escolhe esta, com o ramal mais curto. Urbitá 14207785.14123914.14076930.2.
         [Fact]
-        public void TeDaCaixaSoVaiParaDepoisDoJoelhoQuandoNenhumaRotaOTemNoPrimeiroTrecho()
+        public void TeDaCaixaDepoisDoJoelhoCompeteComOTeNoPrimeiroTrecho()
         {
             var caixa=new PecaSanitaria(1,TipoPecaSanitaria.CaixaSifonada,P(0,0),50){DirecaoSaida=P(0,-1)};
             var bacia=new PecaSanitaria(2,TipoPecaSanitaria.Bacia,P(49.301971779,-364.123451988,371.531055865),100){DirecaoSaida=P(0,0,-1)};
             var d=new DestinoSanitario(3,1,TipoTrechoSanitario.Esgoto,P(-952.884673798,1653.656700652,-33.770962993+Credito50),P(0,-.999950004,.0099995),100);
+            Ponto Espera(AlternativaSanitaria op) => op.Trechos.First(t=>t.Tipo==TipoTrechoSanitario.Ventilacao && t.PecaId==caixa.Id).InicioMm;
+            bool TeNoPrimeiroTrecho(AlternativaSanitaria op) =>
+                Assert.Single(op.Trechos,t=>t.InicioMm.Equals(caixa.SaidaMm)).FimMm.Equals(Espera(op));
             var opcoes=PlanejadorSanitario.Gerar(new[]{caixa,bacia},new[]{d});
-            Assert.Equal(new[]{"Ramal comum pelo lado B (caixa na lateral)","Ramal comum pelo lado B (caixa na lateral, bolsas aproximadas)"},
-                opcoes.Select(o=>o.Nome));
-            Assert.All(opcoes,op=>
-            {
-                var espera=op.Trechos.First(t=>t.Tipo==TipoTrechoSanitario.Ventilacao && t.PecaId==caixa.Id);
-                Assert.Equal(espera.InicioMm,Assert.Single(op.Trechos,t=>t.InicioMm.Equals(caixa.SaidaMm)).FimMm);
-                Assert.InRange(PlanejadorSanitario.AoLongoDoRamal(op.Trechos,caixa.Id,espera.InicioMm,out _).Value,100,100.1);
-            });
+            Assert.Contains(opcoes,op=>TeNoPrimeiroTrecho(op));
+            Assert.All(opcoes.Where(op=>TeNoPrimeiroTrecho(op)),op=>
+                Assert.InRange(PlanejadorSanitario.AoLongoDoRamal(op.Trechos,caixa.Id,Espera(op),out _).Value,100,100.1));
+            var melhor=GeradorImplantacoes.Gerar(new[]{caixa,bacia},new ContextoImplantacao{Destinos=new[]{d}})[0].Rede;
+            Assert.False(TeNoPrimeiroTrecho(melhor));
+            AssertTuboAteAJuncao(melhor,50,Assert.NotNull(TeAteAJuncao(melhor,50)));
         }
 
         // Caixa de costas para o coletor: o caminho de curvas de 45° até a junção começava com 2 ou 3 DN e punha a tomada a

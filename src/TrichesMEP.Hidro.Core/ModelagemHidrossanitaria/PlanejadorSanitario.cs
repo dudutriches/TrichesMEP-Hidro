@@ -140,13 +140,13 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             IEnumerable<(int Lado,bool Antecipar,bool Compactar,bool TeAposJoelho)> Lados()
             {
                 yield return (1,false,false,false); yield return (-1,false,false,false);
-                // O tê da caixa só vai para depois do joelho quando nenhuma rota com ele no 1º trecho passou.
+                // A junção antecipada, a compacta e o tê depois do joelho rodam mesmo com rota achada: a reta do
+                // Urbitá #39 só sai na compacta, e a escolha fica com a ordem das alternativas.
                 foreach(bool joelho in new[]{false,true})
-                if(alternativas.Count==0 && caixaNoPar!=null && alvos.Count==1)
+                if(caixaNoPar!=null && alvos.Count==1)
                 {
                     yield return (1,true,false,joelho); yield return (-1,true,false,joelho);
-                    if(alternativas.Count==0)
-                    { yield return (1,true,true,joelho); yield return (-1,true,true,joelho); }
+                    yield return (1,true,true,joelho); yield return (-1,true,true,joelho);
                 }
             }
             // Fora das tentativas: a junção antecipada não lança e o motivo do destino tem precedência no lançamento.
