@@ -41,7 +41,9 @@ namespace TrichesMEP.Hidro.Comandos
             UIDocument ui = app.ActiveUIDocument;
             if (ui == null || ui.Document.IsFamilyDocument)
                 throw new ArgumentException("Abra um projeto para selecionar as peças.");
-            SessaoImplantacao.Atual?.Dispose();
+            // Antes de ler a seleção: fechar o One Click aberto devolve a ela as peças do anterior.
+            SessaoImplantacao.EncerrarSeAtiva(devolverSelecao: true);
+            SessaoTracadoRamal.EncerrarSeAtiva();
 
             var selecaoAnterior = ui.Selection.GetElementIds().ToList();
             DicaTracadoRamal guia = null;

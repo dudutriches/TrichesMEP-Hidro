@@ -19,6 +19,16 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
     {
         internal static SessaoImplantacao Atual { get; private set; }
         internal static bool Ensaiando(Document doc) => Atual?._montando == true && Atual._doc.Equals(doc);
+
+        /// <summary>Fecha a sessão aberta antes de outro comando: o hook dela tomaria o Esc da seleção do outro comando.
+        /// Sem devolver a seleção, o outro comando não recebe as peças do One Click como pré-seleção (o Apagar Sistema
+        /// apagaria os sistemas delas sem pedir clique).</summary>
+        internal static void EncerrarSeAtiva(bool devolverSelecao)
+        {
+            if (Atual == null) return;
+            if (!devolverSelecao) Atual._selecaoAnterior = null;
+            Atual.Dispose();
+        }
         internal IReadOnlyList<ImplantacaoSanitaria> Opcoes { get; private set; }
         internal int Indice { get; private set; }
         internal ImplantacaoSanitaria Selecionada => _opcaoDesenhada ?? Opcoes[Indice];
@@ -82,7 +92,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private static void Abrir(UIApplication app, IReadOnlyList<ImplantacaoSanitaria> opcoes,
             IReadOnlyDictionary<int, GeometriaVisualFamilia> familias, bool perfilInterativo, List<ElementId> selecaoAnterior, bool rumoIndicado = false, string descricaoRumo = null)
         {
-            Atual?.Dispose();
+            EncerrarSeAtiva(devolverSelecao: true);
+            SessaoTracadoRamal.EncerrarSeAtiva();
             if (opcoes == null || opcoes.Count == 0) throw new ArgumentException("Não foi encontrada uma interligação para as peças selecionadas.");
             var s = new SessaoImplantacao(app, opcoes) { _perfilInterativo = perfilInterativo, _rumoIndicado = rumoIndicado, _descricaoRumo = descricaoRumo };
             try

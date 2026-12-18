@@ -10,6 +10,7 @@ using TrichesMEP.Hidro.Core.Diagnostico;
 using TrichesMEP.Hidro.Core.Infra;
 using TrichesMEP.Hidro.Janelas;
 using TrichesMEP.Hidro.Revit;
+using TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria;
 
 namespace TrichesMEP.Hidro.Comandos
 {
@@ -29,6 +30,9 @@ namespace TrichesMEP.Hidro.Comandos
                     Dialogos.Aviso("Abra um projeto e selecione um ou mais tubos rígidos para iniciar o diagnóstico.");
                     return Result.Cancelled;
                 }
+                // O hook de uma sessão aberta tomaria o Esc da seleção abaixo.
+                SessaoImplantacao.EncerrarSeAtiva(devolverSelecao: false);
+                SessaoTracadoRamal.EncerrarSeAtiva();
 
                 // GetReferences preserva também vínculos/subelementos da pré-seleção.
                 var referencias = ui.Selection.GetReferences();

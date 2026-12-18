@@ -80,6 +80,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             _atual._barra?.Activate(); return true;
         }
 
+        /// <summary>Fecha o traçado aberto antes de outro comando: o hook dele tomaria o Esc da seleção do outro comando.</summary>
+        internal static void EncerrarSeAtiva() => _atual?.Dispose();
+
         /// <summary>Confere, antes de o comando pedir tubo e declividade, se o traçado pode abrir na vista ativa.</summary>
         internal static void ExigirPlanta(UIApplication app)
         {
@@ -110,6 +113,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             double? diametroRamalMm, bool contraEscoamento)
         {
             if (_atual != null) throw new InvalidOperationException("Encerre o traçado interativo já aberto.");
+            SessaoImplantacao.EncerrarSeAtiva(devolverSelecao: false);
             var sessao = new SessaoTracadoRamal(app, declividade, contraEscoamento); _atual = sessao;
             try
             {

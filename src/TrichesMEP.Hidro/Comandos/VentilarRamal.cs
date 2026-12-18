@@ -33,6 +33,9 @@ namespace TrichesMEP.Hidro.Comandos
                     Dialogos.Aviso("Use o Ventilar Ramal em planta ou em vista 3D ortográfica.");
                     return Result.Cancelled;
                 }
+                // O hook de uma sessão aberta tomaria o Esc em que o EnterNaSelecao transforma o Enter.
+                SessaoImplantacao.EncerrarSeAtiva(devolverSelecao: false);
+                SessaoTracadoRamal.EncerrarSeAtiva();
                 // Com mais de um sistema de ventilação no projeto, o usuário escolhe um, que vale até o Esc.
                 var sistemas = MontadorVentilacaoRamal.SistemasDeVentilacao(ui.Document);
                 if (sistemas.Length == 0)
