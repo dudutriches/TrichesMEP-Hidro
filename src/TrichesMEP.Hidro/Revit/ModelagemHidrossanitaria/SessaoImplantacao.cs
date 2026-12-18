@@ -264,7 +264,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 if (montagem == null)
                 {
                     _montando = true;
-                    try { montagem = ConexoesDaPrevia.CapturarComEscolha(_doc, _ui.ActiveGraphicalView, opcao, EscolherPerfil); }
+                    // Na busca interativa a alternativa recusada nunca é desenhada; o diagnóstico mostra Opcoes[0] mesmo recusada.
+                    try { montagem = ConexoesDaPrevia.CapturarComEscolha(_doc, _ui.ActiveGraphicalView, opcao, EscolherPerfil,
+                        capturarVisuaisSeImpedida: !_perfilInterativo); }
                     finally { _montando = false; }
                     if (_perfis.Count == 0 && !Impedida(opcao, montagem)) cena?.GuardarMontagem(opcao, montagem);
                 }
@@ -273,9 +275,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             return montagem;
         }
 
-        private static bool Impedida(ImplantacaoSanitaria opcao, MontagemVisualDaPrevia m) =>
-            m.InterferenciasEstruturais.Count > 0 || m.ImpedimentosDosDestinos.Count > 0 || m.Pendencias.Count > 0 ||
-            m.DestinosConferidos.Count < opcao.Rede.DestinosAtendidos.Count;
+        private static bool Impedida(ImplantacaoSanitaria opcao, MontagemVisualDaPrevia m) => m.Impedida(opcao);
 
         private void MostrarMontagem(int indice, MontagemVisualDaPrevia montagem, ImplantacaoSanitaria opcao = null)
         {
