@@ -51,9 +51,12 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         public SaidaDeVentilacao SaidaVentilacao { get; internal set; }
         public bool ReducaoExcentricaMedida { get; internal set; }
         public PlanoDaJuncaoLateral JuncaoMedida { get; internal set; }
+        // Chega pela porta lateral da junção com a queda dela (tronco × cos 45°), não a do trecho até o centro.
+        public bool EntradaLateralPelaPeca { get; internal set; }
         public TrechoSanitario ComEixo(Ponto inicio, Ponto fim) =>
             new TrechoSanitario(inicio,fim,DnMm,Uhc,Tipo,PecaId)
-            { ReducaoExcentricaMedida=ReducaoExcentricaMedida, JuncaoMedida=JuncaoMedida, SaidaVentilacao=SaidaVentilacao };
+            { ReducaoExcentricaMedida=ReducaoExcentricaMedida, JuncaoMedida=JuncaoMedida, SaidaVentilacao=SaidaVentilacao,
+              EntradaLateralPelaPeca=EntradaLateralPelaPeca };
         public double? DeclividadePercentual
         {
             get

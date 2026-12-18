@@ -319,10 +319,14 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 var montante=eixoDaJuncao.HasValue ? new Ponto(-rumoBacia.X,-rumoBacia.Y,0) : n;
                 double cotaJuncao=eixoDaJuncao.HasValue ? bracoCaixa.Last().Z :
                     destino.PontoMm.Z+fim*quedaFinal+(eixoDeAproximacao.HasValue ? 2*destino.DnMm : 0);
-                double pretendida=(caixa.SaidaMm.Z-cotaJuncao)/l, declive=qc;
+                // Na porta lateral, a queda da peça já está na conta: o braço a declive vai só até a face dela.
+                double Pretendida(double p) => (caixa.SaidaMm.Z-cotaJuncao-p*qb*Math.Sqrt(.5)/100)/(l-p);
                 // O braço sai uniforme: a quebra fica na boca da caixa, não entre tubos, e não segue o limite da luva.
-                if(pretendida>=qc/100 && Math.Atan(pretendida)-Math.Atan(qc/100)<=Math.PI/144)
-                    declive=100*pretendida;
+                bool Uniforme(double q) => q>=qc/100 && Math.Atan(q)-Math.Atan(qc/100)<=Math.PI/144;
+                double porta=eixoDaBacia.HasValue ? 0 : PortaLateralDaJuncao(dc);
+                // Se só o braço inteiro até o centro sai uniforme, fica como antes: sem crédito, a junção gira até a declividade dele.
+                if(!Uniforme(Pretendida(porta)) && Uniforme(Pretendida(0))) porta=0;
+                double declive=Uniforme(Pretendida(porta)) ? 100*Pretendida(porta) : qc;
                 double primeiroCaixa=RotaRamal.Horizontal(bracoCaixa[0],bracoCaixa[1]);
                 double ateTomadaCaixa=Math.Min(3*dc,primeiroCaixa/2);
                 var tomadaC=Avancar(caixa.SaidaMm,c.X,c.Y,ateTomadaCaixa,declive);
@@ -376,7 +380,9 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                         RotaRamal.Horizontal(bracoCaixa[i-1],bracoCaixa[i]) >= 2*dc+DepoisDaQueda(i,true)+(i==trechoDaTomada ? ateTomadaCaixa : 0));
                 if(quedaNoBraco && trechoDeQueda==0) yield break;
                 var centro=bracoCaixa.Last();
-                var j=new Ponto(centro.X,centro.Y,trechoDeQueda>0 ? cotaJuncao : caixa.SaidaMm.Z-l*declive/100);
+                // Com a caixa na porta lateral, o ramal a declive vai só até a face da porta; dela ao centro, a queda é a da peça.
+                double credito=trechoDeQueda==0 ? CreditoDaPortaLateral(porta,declive,qb) : 0;
+                var j=new Ponto(centro.X,centro.Y,trechoDeQueda>0 ? cotaJuncao : caixa.SaidaMm.Z-l*declive/100+credito);
                 var pes=new List<Ponto>{bacia.SaidaMm};
                 if(eixoDaJuncao.HasValue)
                     foreach(double distancia in new[]{3d*db,3.5*db,4d*db,4.5*db,5d*db,5.5*db,6d*db})
@@ -475,7 +481,11 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                                 Tubo(anterior,transicao,dc,cargaCaixa,caixa.Id);
                                 Tubo(transicao,ponto,db,cargaCaixa,caixa.Id);
                             }
-                            else Tubo(anterior,ponto,dc,cargaCaixa,caixa.Id);
+                            else
+                            {
+                                Tubo(anterior,ponto,dc,cargaCaixa,caixa.Id);
+                                trechos.Last().EntradaLateralPelaPeca=i==bracoCaixa.Count-1 && credito>0;
+                            }
                             anterior=ponto;
                         }
                         if(!anterior.Equals(j)) continue;
