@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 using Xunit;
@@ -132,17 +133,78 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             Assert.DoesNotContain(ops,o=>o.Nome.Contains("bacia ventilada pela caixa"));
         }
 
-        // Bacia (16) e caixa (2) passam de 17 UHC: a ventilação que serve as duas vai a DN 75 (tabela 8). A caixa DN 50 não aceita 12 UHC.
+        // Bacia (6) e caixa DN 75 (12) passam de 17 UHC: a ventilação que serve as duas vai a DN 75 (tabela 8).
         [Fact]
         public void BaciaVentiladaPelaCaixaAcimaDe17UhcUsaDn75()
         {
-            var bacia=Bacia39(); bacia.UhcInformada=16;
-            var ops=PlanejadorSanitario.Gerar(new[]{bacia,Caixa39()},new[]{Destino39()});
-            foreach(var o in ops.Where(o=>o.Nome.Contains("bacia ventilada pela caixa")))
+            var caixa=Caixa39(75); caixa.UhcInformada=12;
+            var semTe=PlanejadorSanitario.Gerar(new[]{Bacia39(),caixa},new[]{Destino39()}).Where(o=>PelaCaixa(o.Nome)).ToArray();
+            Assert.NotEmpty(semTe);
+            foreach(var o in semTe)
             {
                 var ar=o.Trechos.First(t=>t.Tipo==TipoTrechoSanitario.Ventilacao && t.PecaId==14122226);
                 Assert.Equal(75,ar.DnMm,3);
+                Assert.Null(PlanejadorSanitario.ConferirTomadas(o.Trechos));
             }
+        }
+
+        // Acima de 17 UHC a ventilação vai a DN 75, maior que o ramal DN 50 da caixa: esse tê não existe no catálogo, só a com tê.
+        [Fact]
+        public void CaixaDn50AcimaDe17UhcNaoVentilaABacia()
+        {
+            var bacia=Bacia39(); bacia.UhcInformada=16;
+            var ops=PlanejadorSanitario.Gerar(new[]{bacia,Caixa39()},new[]{Destino39()});
+            Assert.NotEmpty(ops);
+            Assert.DoesNotContain(ops,o=>PelaCaixa(o.Nome));
+        }
+
+        // Rede montada à mão: bacia 2 (DN 100) desce v, segue l1 com a peça e l2 no ramal comum até a junção; a caixa 1 (DN 50) chega
+        // à junção com 300 mm de ramal e o tê a "a" da boca. Percurso da bacia ao tê: v + l1 + l2 + 300 − a.
+        private static TrechoSanitario Trecho(Ponto a,Ponto b,double dn,TipoTrechoSanitario tipo,int? peca,double uhc=8,int? ventila=null)
+        {
+            var t=(TrechoSanitario)Activator.CreateInstance(typeof(TrechoSanitario),BindingFlags.NonPublic|BindingFlags.Instance,null,
+                new object[]{a,b,dn,uhc,tipo,peca},null);
+            if(ventila.HasValue) typeof(TrechoSanitario).GetProperty(nameof(TrechoSanitario.VentilaPecaId)).SetValue(t,ventila);
+            return t;
+        }
+
+        [Theory]
+        [InlineData("aceita",null)]
+        [InlineData("percurso 2401","Peça 2: a tomada de ventilação fica a 2401 mm da saída")]
+        [InlineData("percurso 199","Peça 2: a tomada de ventilação fica a 199 mm da saída")]
+        [InlineData("ventilação DN 40","Peça 2: a ventilação DN 40 da peça 1 serve a bacia com 8 UHC. A tabela 8 da NBR 8160 pede DN 50.")]
+        [InlineData("ventilação DN 50 com 18 UHC","Peça 2: a ventilação DN 50 da peça 1 serve a bacia com 18 UHC. A tabela 8 da NBR 8160 pede DN 75.")]
+        [InlineData("tomada própria","Peça 2: a bacia ventilada pelo tê da peça 1 não pode ter tomada própria.")]
+        [InlineData("outra boca DN 100","Peça 2: só uma bacia no ramal pode ser ventilada pelo tê de outra peça (NBR 8160, 4.3.19).")]
+        [InlineData("não chega à junção","Peça 2: o ramal da bacia não chega à junção com o ramal ventilado da peça 1.")]
+        [InlineData("sem VentilaPecaId","Peça 2: a bacia não tem tomada de ventilação própria nem é ventilada pelo tê de outra peça (NBR 8160, 4.3.16).")]
+        [InlineData("sem VentilaPecaId, com circuito",null)]
+        public void ConferirTomadasDaBaciaVentiladaPelaCaixa(string caso,string motivo)
+        {
+            double v=300, l1=250, l2=250, a=100;
+            if(caso=="percurso 2401") l2=1651;
+            if(caso=="percurso 199") { v=100; l1=0; l2=89; a=290; }
+            double x=l1+l2, z=-v;
+            int dnVent=caso=="ventilação DN 40" ? 40 : 50;
+            double uhc=caso=="ventilação DN 50 com 18 UHC" ? 18 : 8;
+            int? ventila=caso.StartsWith("sem VentilaPecaId",StringComparison.Ordinal) ? (int?)null : 2;
+            var juncao=P(x,0,z);
+            var rede=new List<TrechoSanitario>{ Trecho(P(0,0,0),P(0,0,-v),100,TipoTrechoSanitario.Esgoto,2) };
+            if(l1>0) rede.Add(Trecho(P(0,0,-v),P(l1,0,-v),100,TipoTrechoSanitario.Esgoto,2));
+            rede.Add(Trecho(P(l1,0,-v),caso=="não chega à junção" ? P(x-10,0,z) : juncao,100,TipoTrechoSanitario.Esgoto,null));
+            rede.Add(Trecho(P(x,300,z),P(x,300-a,z),50,TipoTrechoSanitario.Esgoto,1));
+            rede.Add(Trecho(P(x,300-a,z),juncao,50,TipoTrechoSanitario.Esgoto,1));
+            rede.Add(Trecho(juncao,P(x+600,0,z),100,TipoTrechoSanitario.Esgoto,null));
+            rede.Add(Trecho(P(x,300-a,z),P(x+250,300-a,z+250),dnVent,TipoTrechoSanitario.Ventilacao,1,uhc,ventila));
+            rede.Add(Trecho(P(x+250,300-a,z+250),P(x+250,300-a,z+650),dnVent,TipoTrechoSanitario.Ventilacao,1,uhc));
+            if(caso=="tomada própria")
+                rede.Add(Trecho(P(l1,0,-v),P(l1,250,-v+250),50,TipoTrechoSanitario.Ventilacao,2));
+            if(caso=="outra boca DN 100")
+                rede.Add(Trecho(P(x+300,300,z),P(x+300,0,z),100,TipoTrechoSanitario.Esgoto,3));
+            if(caso.EndsWith("com circuito",StringComparison.Ordinal))
+                rede.Add(Trecho(P(x+300,0,z),P(x+300,0,z+400),100,TipoTrechoSanitario.Ventilacao,null));
+            var recusa=PlanejadorSanitario.ConferirTomadas(rede);
+            if(motivo==null) Assert.Null(recusa); else Assert.StartsWith(motivo,recusa);
         }
 
         private static void AssertPortaLateralComCredito(int dn,double porta)
@@ -913,6 +975,20 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
                 }
             }
             Assert.True(comRota>=10,$"só {comRota} cotas com rota");
+        }
+
+        // Na cota de antes, só a bacia ventilada pela caixa chega: junção junto da caixa, com bolsas a menos.
+        [Fact]
+        public void ChegadaExecutivaAltaSoChegaComABaciaVentiladaPelaCaixa()
+        {
+            var pecas=Banheiro();
+            var ops=PlanejadorSanitario.Gerar(pecas,new[]{Coletor(-3902+Credito50)});
+            Assert.NotEmpty(ops);
+            Assert.All(ops,o=>
+            {
+                Assert.True(PelaCaixa(o.Nome),o.Nome);
+                Assert.True(new RetratoAlternativaSanitaria(o,pecas).DeficitBolsasMm>0,o.Nome);
+            });
         }
 
         // 2 mm acima da cota de antes: nela, a bacia ventilada pela caixa chega, com a junção junto da caixa e 85 mm de bolsas a menos.

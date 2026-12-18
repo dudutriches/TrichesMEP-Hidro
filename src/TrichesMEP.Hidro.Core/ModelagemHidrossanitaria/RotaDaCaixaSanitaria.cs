@@ -318,6 +318,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             {
                 // Servindo também a bacia, o ramal de ventilação da caixa vai a DN 50, ou 75 acima de 17 UHC (tabela 8).
                 int dnVentCaixa=baciaPelaCaixa ? (cargaBacia+cargaCaixa<=17 ? 50 : 75) : cargaCaixa<=12 ? 40 : cargaCaixa<=18 ? 50 : 75;
+                // A derivação do tê não passa do DN do ramal da caixa: o catálogo UnMEP não tem tê com ela maior.
+                if(baciaPelaCaixa && dnVentCaixa>dc) yield break;
                 double l=Enumerable.Range(1,bracoCaixa.Count-1).Sum(i=>RotaRamal.Horizontal(bracoCaixa[i-1],bracoCaixa[i]));
                 var tronco=eixoDaJuncao ?? u;
                 var rumoBacia=eixoDaBacia ?? tronco;

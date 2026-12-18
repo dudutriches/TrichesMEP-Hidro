@@ -35,14 +35,18 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     $"Peça {v.PecaId}: a tomada de ventilação não está no ramal de descarga da peça.";
                 if (motivo != null) return motivo;
             }
+            // Só a bacia sai em DN 100 (tabela 3): a boca é o 1º trecho do ramal da peça.
+            // shortcut: ralo ou caixa DN 100 conta como bacia (recusa à toa); trocar quando ConferirTomadas souber o tipo da peça.
+            var bacias = trechos.Where(t => t.Tipo != TipoTrechoSanitario.Ventilacao && t.PecaId.HasValue && t.DnMm >= 100 - TracadoRamal.ToleranciaDeDnMm &&
+                !trechos.Any(o => o.PecaId == t.PecaId && o.Tipo != TipoTrechoSanitario.Ventilacao && Perto(o.FimMm, t.InicioMm)))
+                .Select(t => t.PecaId.Value).Distinct().ToArray();
             foreach (var v in ar.Where(v => v.VentilaPecaId.HasValue))
             {
                 int bacia = v.VentilaPecaId.Value;
                 if (ar.Any(o => o.PecaId == bacia))
                     return $"Peça {bacia}: a bacia ventilada pelo tê da peça {v.PecaId} não pode ter tomada própria.";
-                // Só a bacia sai em DN 100 (tabela 3): outra boca assim é outra bacia, e com bacias em bateria vale a 4.3.19.
-                if (trechos.Any(t => t.Tipo != TipoTrechoSanitario.Ventilacao && t.PecaId.HasValue && t.PecaId != bacia &&
-                    t.DnMm >= 100 - TracadoRamal.ToleranciaDeDnMm && !trechos.Any(o => o.PecaId == t.PecaId && o.Tipo != TipoTrechoSanitario.Ventilacao && Perto(o.FimMm, t.InicioMm))))
+                // Com bacias em bateria vale a 4.3.19.
+                if (bacias.Any(b => b != bacia))
                     return $"Peça {bacia}: só uma bacia no ramal pode ser ventilada pelo tê de outra peça (NBR 8160, 4.3.19).";
                 int dnMinimo = v.Uhc > 17 ? 75 : 50;
                 if (v.DnMm < dnMinimo - TracadoRamal.ToleranciaDeDnMm)
@@ -73,6 +77,11 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 var motivo = ConferirTomada(bacia, dnBacia, ateJuncao.Value + ramalPeca.Value - ateTe.Value);
                 if (motivo != null) return motivo;
             }
+            // A bacia sem tomada própria só passa pela regra acima, não por omissão. Rede sem tomada individual ou com ventilação de
+            // circuito (sem peça) fica de fora.
+            if (ar.Length > 0 && !trechos.Any(t => t.Tipo == TipoTrechoSanitario.Ventilacao && !t.PecaId.HasValue))
+                foreach (int bacia in bacias.Where(b => !ar.Any(v => v.PecaId == b || v.VentilaPecaId == b)))
+                    return $"Peça {bacia}: a bacia não tem tomada de ventilação própria nem é ventilada pelo tê de outra peça (NBR 8160, 4.3.16).";
             return null;
         }
 
