@@ -122,6 +122,25 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             }
         }
 
+        // A rede sem tê da bacia tem uma só tomada: as saídas da alça e a ligação à coluna só mexem na da caixa, e a rede
+        // resultante continua a passar em ConferirTomadas.
+        [Fact]
+        public void BaciaVentiladaPelaCaixaGeraAlcaSoDaCaixa()
+        {
+            var semTe=PlanejadorSanitario.Gerar(new[]{Bacia39(),Caixa39()},new[]{Destino39()}).First(o=>PelaCaixa(o.Nome));
+            foreach(var colunas in new[]{Array.Empty<ColunaVentilacao>(),new[]{new ColunaVentilacao(42,P(400,400,-2500),2000,100)}})
+            {
+                var alternativas=EncaminhamentoVentilacao.ProporComSaidas(semTe,-1350,colunas);
+                Assert.Contains(alternativas,a=>a.Nome.Contains("Alça"));
+                foreach(var alt in alternativas)
+                {
+                    Assert.All(alt.Trechos.Where(t=>t.Tipo==TipoTrechoSanitario.Ventilacao),t=>Assert.Equal(14122226,t.PecaId));
+                    Assert.Single(TopologiaConexoesSanitarias.Analisar(alt.Trechos).Nos,n=>n.Ventilacao);
+                    Assert.Null(PlanejadorSanitario.ConferirTomadas(alt.Trechos));
+                }
+            }
+        }
+
         // Pelo tubo, da saída da bacia ao tê da caixa passa dos 2.400 mm da tabela 1 (DN 100): só a variante com tê.
         [Fact]
         public void BaciaLongeNaoVentilaPelaCaixa()

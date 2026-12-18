@@ -40,7 +40,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             var bacias = trechos.Where(t => t.Tipo != TipoTrechoSanitario.Ventilacao && t.PecaId.HasValue && t.DnMm >= 100 - TracadoRamal.ToleranciaDeDnMm &&
                 !trechos.Any(o => o.PecaId == t.PecaId && o.Tipo != TipoTrechoSanitario.Ventilacao && Perto(o.FimMm, t.InicioMm)))
                 .Select(t => t.PecaId.Value).Distinct().ToArray();
-            foreach (var v in ar.Where(v => v.VentilaPecaId.HasValue))
+            // Só o trecho que sai do tê: ComEixo leva a marca a todos os trechos da alça refeita (SaidasDaAlca).
+            foreach (var v in ar.Where(v => v.VentilaPecaId.HasValue && !ar.Any(o => o.PecaId == v.PecaId && Perto(o.FimMm, v.InicioMm))))
             {
                 int bacia = v.VentilaPecaId.Value;
                 if (ar.Any(o => o.PecaId == bacia))
