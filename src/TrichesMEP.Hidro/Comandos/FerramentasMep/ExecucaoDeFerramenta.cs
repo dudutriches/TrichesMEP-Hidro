@@ -2,6 +2,7 @@ using System;
 using Autodesk.Revit.UI;
 using TrichesMEP.Hidro.Core.Infra;
 using TrichesMEP.Hidro.Janelas;
+using TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria;
 
 namespace TrichesMEP.Hidro.Comandos.FerramentasMep
 {
@@ -22,6 +23,9 @@ namespace TrichesMEP.Hidro.Comandos.FerramentasMep
                     Dialogos.Aviso("Abra um projeto para usar esta ferramenta.");
                     return resultado = Result.Cancelled;
                 }
+                // O hook de uma sessão aberta tomaria o Esc da seleção da ferramenta.
+                SessaoImplantacao.EncerrarSeAtiva(devolverSelecao: false);
+                SessaoTracadoRamal.EncerrarSeAtiva();
                 corpo(ui);
                 return resultado = Result.Succeeded;
             }

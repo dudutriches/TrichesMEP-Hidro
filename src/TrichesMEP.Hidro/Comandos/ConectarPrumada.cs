@@ -37,6 +37,9 @@ namespace TrichesMEP.Hidro.Comandos
                     Dialogos.Aviso("Use o Conectar Prumada em planta ou em vista 3D ortográfica.");
                     return Result.Cancelled;
                 }
+                // O hook de uma sessão aberta tomaria o Esc em que o EnterNaSelecao transforma o Enter.
+                SessaoImplantacao.EncerrarSeAtiva(devolverSelecao: false);
+                SessaoTracadoRamal.EncerrarSeAtiva();
                 if (!JanelaAlturaJuncao.Escolher(aplicacao.MainWindowHandle, out double alturaMm)) return Result.Cancelled;
                 Document doc = ui.Document;
                 ConexaoMontada atual = null;

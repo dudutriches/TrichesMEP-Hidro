@@ -25,6 +25,8 @@ namespace TrichesMEP.Hidro.Comandos
                 UIApplication aplicacao = commandData.Application;
                 if (SessaoTracadoRamal.MostrarSeAtiva()) return Result.Succeeded;
                 SessaoTracadoRamal.ExigirPlanta(aplicacao);
+                // O hook do One Click aberto tomaria o Esc da seleção abaixo.
+                SessaoImplantacao.EncerrarSeAtiva(devolverSelecao: false);
                 UIDocument ui = aplicacao.ActiveUIDocument;
                 if (!JanelaDeclividadeRamal.Escolher(aplicacao.MainWindowHandle, out OpcoesTracadoRamal opcoes))
                     return Result.Cancelled;
