@@ -47,6 +47,10 @@ test('todo comando que a página envia tem quem o atenda no C#', () => {
   assert.deepEqual([...enviados].sort(), [...doServico, ...doComando, 'pronto'].sort());
 });
 
+test('a página é servida num host .localhost: o .local atrasa cada abertura da janela', () => {
+  assert.match(constante(janela, 'Host'), /\.localhost$/);
+});
+
 test('memoriais, tipo de origem, natureza da área e tema têm os mesmos nomes nos dois lados', () => {
   assert.equal(MEMORIAL_INTEGRADO, constante(servico, 'MemorialIntegrado'));
   assert.equal(MEMORIAL_DE_RESIDUOS, constante(servico, 'MemorialDeResiduos'));
