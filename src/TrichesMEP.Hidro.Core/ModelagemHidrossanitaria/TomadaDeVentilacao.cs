@@ -23,7 +23,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 $"No ramal DN {Diametros[i]}, a NBR 8160 pede pelo menos {2 * Diametros[i]} mm (2 DN), e o máximo adotado é {DistanciaVentilada[i]} mm (tabela 1).";
         }
 
-        /// <summary>Confere cada tomada individual da rede. A tomada de circuito, sem peça, fica fora desta regra.</summary>
+        /// <summary>Confere cada tomada individual da rede e a bacia sem tomada própria ventilada pelo tê de outra peça. A tomada de
+        /// circuito, sem peça, fica fora desta regra.</summary>
         public static string ConferirTomadas(IReadOnlyList<TrechoSanitario> trechos)
         {
             var ar = trechos.Where(t => t.Tipo == TipoTrechoSanitario.Ventilacao && t.PecaId.HasValue).ToArray();
@@ -32,6 +33,44 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 var aoLongo = AoLongoDoRamal(trechos, v.PecaId.Value, v.InicioMm, out double dn);
                 string motivo = aoLongo.HasValue ? ConferirTomada(v.PecaId.Value, dn, aoLongo.Value) :
                     $"Peça {v.PecaId}: a tomada de ventilação não está no ramal de descarga da peça.";
+                if (motivo != null) return motivo;
+            }
+            foreach (var v in ar.Where(v => v.VentilaPecaId.HasValue))
+            {
+                int bacia = v.VentilaPecaId.Value;
+                if (ar.Any(o => o.PecaId == bacia))
+                    return $"Peça {bacia}: a bacia ventilada pelo tê da peça {v.PecaId} não pode ter tomada própria.";
+                // Só a bacia sai em DN 100 (tabela 3): outra boca assim é outra bacia, e com bacias em bateria vale a 4.3.19.
+                if (trechos.Any(t => t.Tipo != TipoTrechoSanitario.Ventilacao && t.PecaId.HasValue && t.PecaId != bacia &&
+                    t.DnMm >= 100 - TracadoRamal.ToleranciaDeDnMm && !trechos.Any(o => o.PecaId == t.PecaId && o.Tipo != TipoTrechoSanitario.Ventilacao && Perto(o.FimMm, t.InicioMm))))
+                    return $"Peça {bacia}: só uma bacia no ramal pode ser ventilada pelo tê de outra peça (NBR 8160, 4.3.19).";
+                int dnMinimo = v.Uhc > 17 ? 75 : 50;
+                if (v.DnMm < dnMinimo - TracadoRamal.ToleranciaDeDnMm)
+                    return $"Peça {bacia}: a ventilação DN {v.DnMm.ToString("0.#", CultureInfo.GetCultureInfo("pt-BR"))} da peça {v.PecaId} serve a bacia com " +
+                        $"{v.Uhc.ToString("0.#", CultureInfo.GetCultureInfo("pt-BR"))} UHC. A tabela 8 da NBR 8160 pede DN {dnMinimo}.";
+                // Pelo tubo, da saída da bacia até a junção (o trecho que chega nela é do ramal comum) e, dela, subindo o ramal da
+                // peça até o tê (CK-C01).
+                Ponto? Fim(int id)
+                {
+                    var ramal = trechos.Where(t => t.Tipo != TipoTrechoSanitario.Ventilacao && t.PecaId == id).ToArray();
+                    return ramal.Where(t => !ramal.Any(o => Perto(o.InicioMm, t.FimMm))).Select(t => (Ponto?)t.FimMm).FirstOrDefault();
+                }
+                Ponto? fimBacia = Fim(bacia), juncao = Fim(v.PecaId.Value);
+                double dnBacia = 0;
+                var ateTe = AoLongoDoRamal(trechos, v.PecaId.Value, v.InicioMm, out _);
+                var ateJuncao = fimBacia.HasValue ? AoLongoDoRamal(trechos, bacia, fimBacia.Value, out dnBacia) : null;
+                var ramalPeca = juncao.HasValue ? AoLongoDoRamal(trechos, v.PecaId.Value, juncao.Value, out _) : null;
+                var ponto = fimBacia;
+                for (int passos = 0; ateJuncao.HasValue && juncao.HasValue && !Perto(ponto.Value, juncao.Value); passos++)
+                {
+                    var comum = trechos.FirstOrDefault(t => t.Tipo != TipoTrechoSanitario.Ventilacao && !t.PecaId.HasValue && Perto(t.InicioMm, ponto.Value));
+                    if (comum == null || passos == trechos.Count) { ateJuncao = null; break; }
+                    ateJuncao += Comprimento(comum.InicioMm, comum.FimMm);
+                    ponto = comum.FimMm;
+                }
+                if (!ateTe.HasValue || !ateJuncao.HasValue || !ramalPeca.HasValue)
+                    return $"Peça {bacia}: o ramal da bacia não chega à junção com o ramal ventilado da peça {v.PecaId}.";
+                var motivo = ConferirTomada(bacia, dnBacia, ateJuncao.Value + ramalPeca.Value - ateTe.Value);
                 if (motivo != null) return motivo;
             }
             return null;
