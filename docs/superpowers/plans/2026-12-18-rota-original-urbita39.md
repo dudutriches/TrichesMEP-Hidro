@@ -18,7 +18,7 @@
 
 ## Global Constraints
 
-- Branch `fix/rota-original-urbita39`, worktree `C:\Users\dudu_\Desktop\Plugins\TrichesMEP-Hidro-rota-original`.
+- Branch `fix/rota-original-urbita39`, worktree `TrichesMEP-Hidro-rota-original`.
   Nada de push nem PR sem pedido do usuário.
 - SDK: `$env:LOCALAPPDATA\Microsoft\dotnet\dotnet.exe`. Build: `dotnet build TrichesMEP.Hidro.sln -c Release`.
 - Declividades: DN ≤ 75 a 2%, DN 100 a 1% (`DeclividadeRamal.MinimoUsual`). Nenhum tubo abaixo disso.
