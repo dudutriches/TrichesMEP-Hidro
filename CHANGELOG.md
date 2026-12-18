@@ -15,6 +15,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 - No memorial em PDF dos **Estudos Preliminares**, os quadros de cálculo e os cartões de fração trocaram a barra lateral colorida por um contorno fino. O cartão do PEV fica com contorno âmbar.
 - A janela dos **Estudos Preliminares** usa a Bricolage Grotesque em todo o texto, como as janelas WPF do plugin. Antes, só o título usava; o restante era Hanken Grotesk. O texto do memorial em PDF continua em Hanken Grotesk. No resumo, as colunas ficaram mais justas e, com a janela estreita, os cabeçalhos quebram linha: as tabelas cabem no painel sem rolagem lateral. Com o menu estreito, a aba **Reservatórios** quebra em duas linhas, como a de **Resíduos sólidos**.
 - A janela dos **Estudos Preliminares** abre mais rápido, também quando reabre depois de ler o modelo. Antes, cada abertura esperava uns 1,3 s para carregar a página, por causa do endereço `.local` em que ela era servida. Agora o endereço é `trichesmep-hidro.localhost`.
+- O **One Click** encontra a primeira alternativa mais rápido quando outras são recusadas. A alternativa já recusada pela montagem, pelas vigas ou pelos destinos não copia mais a vista nem exporta as conexões, o que custava cerca de 1,5 s por alternativa. Na lista de motivos da recusa, a falta de representação de uma conexão na vista não aparece mais para essas alternativas, porque o desenho delas não é feito.
 
 ### Corrigido
 

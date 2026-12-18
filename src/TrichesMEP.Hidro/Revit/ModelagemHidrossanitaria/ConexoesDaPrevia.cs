@@ -115,6 +115,13 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             FolgaMinimaComprovadaMm = vigas.FolgaMm;
             EmendasRetasConferidas = emendasRetasConferidas;
         }
+
+        internal bool Impedida(ImplantacaoSanitaria opcao) => Impede(InterferenciasEstruturais.Count, ImpedimentosDosDestinos.Count,
+            Pendencias.Count, DestinosConferidos.Count, opcao.Rede.DestinosAtendidos.Count);
+
+        /// <summary>A regra da alternativa recusada, numa só função: a captura a usa antes de existir a montagem.</summary>
+        internal static bool Impede(int interferencias, int impedimentos, int pendencias, int destinosConferidos, int destinosAtendidos) =>
+            interferencias > 0 || impedimentos > 0 || pendencias > 0 || destinosConferidos < destinosAtendidos;
     }
 
     internal static class ConexoesDaPrevia
@@ -123,7 +130,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             => CapturarComEscolha(doc,vista,opcao,null);
 
         internal static MontagemVisualDaPrevia CapturarComEscolha(Document doc, View vista, ImplantacaoSanitaria opcao,
-            Func<TipoTrechoSanitario,double,IReadOnlyList<PerfilTuboDaPrevia>,PerfilTuboDaPrevia> escolher)
+            Func<TipoTrechoSanitario,double,IReadOnlyList<PerfilTuboDaPrevia>,PerfilTuboDaPrevia> escolher,
+            bool capturarVisuaisSeImpedida = true)
         {
             var topologia = TopologiaConexoesSanitarias.Analisar(opcao.Rede.Trechos);
             var problemas = topologia.Pendencias.ToList();
@@ -432,7 +440,10 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                         }
                     var elementos = tubos.Where(t => t != null).Cast<Element>().Concat(familias.Keys.Select(i => doc.GetElement(new ElementId(i))));
                     vigas.Conferir(doc,elementos,opcao.Pecas.Select(p => p.Id),vista,problemas.Count == 0 && impedimentos.Count == 0);
-                    if (familias.Count > 0)
+                    // Alternativa já recusada não é desenhada na busca interativa: poupa a cópia da vista e a exportação (~1,5 s no Revit).
+                    bool jaImpedida = MontagemVisualDaPrevia.Impede(vigas.Interferencias.Count, impedimentos.Count,
+                        problemas.Count + catalogo.Pendencias.Count, destinos.Count, opcao.Rede.DestinosAtendidos.Count);
+                    if (familias.Count > 0 && (capturarVisuaisSeImpedida || !jaImpedida))
                     {
                         var copia = CopiaFechada(doc,vista);
                         if (copia == null) notas.Add("Conexões desenhadas pelo corpo físico: o Revit não duplicou a vista para a captura.");
