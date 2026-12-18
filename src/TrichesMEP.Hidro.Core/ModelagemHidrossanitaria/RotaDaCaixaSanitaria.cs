@@ -370,6 +370,17 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                         tomadaC=Avancar(caixa.SaidaMm,c.X,c.Y,ateTomadaCaixa,declive);
                     }
                 }
+                // O eixo do último trecho, até o centro, desce menos que o anterior. Se essa quebra passar do que a luva monta, fica sem
+                // crédito: a junção gira até a declividade do braço, como antes.
+                double marcado=RotaRamal.Horizontal(trechoDaTomada==bracoCaixa.Count-1 ? tomadaC : bracoCaixa[bracoCaixa.Count-2],bracoCaixa.Last());
+                if(porta>0 && Math.Atan(declive/100)-Math.Atan(declive/100-CreditoDaPortaLateral(porta,declive,qb)/marcado) >
+                    TracadoRamal.LimiteDeAlinhamentoGraus*Math.PI/180)
+                {
+                    double comCredito=declive;
+                    porta=0;
+                    declive=Uniforme(Pretendida(0)) ? 100*Pretendida(0) : qc;
+                    tomadaC=new Ponto(tomadaC.X,tomadaC.Y,caixa.SaidaMm.Z-(caixa.SaidaMm.Z-tomadaC.Z)*declive/comCredito);
+                }
                 double excesso=caixa.SaidaMm.Z-l*declive/100-cotaJuncao;
                 int trechoDeQueda=0;
                 // A queda deixa pelo menos 2 DN de cada lado. No último trecho, o que vem depois dela tem de dar o mínimo até a junção.

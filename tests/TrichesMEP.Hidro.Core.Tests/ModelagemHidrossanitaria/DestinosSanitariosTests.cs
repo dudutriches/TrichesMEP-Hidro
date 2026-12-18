@@ -35,6 +35,31 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             return 100*(t.InicioMm.Z-t.FimMm.Z-.01*Math.Sqrt(.5)*porta)/(h-porta);
         }
 
+        // Entre o trecho marcado (eixo até o centro) e o anterior, a quebra fica no limite da luva: com a marca a junção não gira, e o
+        // add-in orienta as peças pelas portas.
+        private static void AssertQuebraAntesDaPortaNoLimite(AlternativaSanitaria op)
+        {
+            double Inclinacao(TrechoSanitario t) =>
+                Math.Atan((t.InicioMm.Z-t.FimMm.Z)/Math.Sqrt(Math.Pow(t.FimMm.X-t.InicioMm.X,2)+Math.Pow(t.FimMm.Y-t.InicioMm.Y,2)))*180/Math.PI;
+            foreach(var t in op.Trechos.Where(t=>t.EntradaLateralPelaPeca))
+            {
+                var anterior=Assert.Single(op.Trechos,a=>a.Tipo==TipoTrechoSanitario.Esgoto && a.PecaId==t.PecaId && a.FimMm.Equals(t.InicioMm));
+                double quebra=Inclinacao(anterior)-Inclinacao(t);
+                Assert.True(quebra<=TracadoRamal.LimiteDeAlinhamentoGraus+1e-6,$"{op.Nome}: quebra de {quebra:0.###}° antes da porta lateral");
+            }
+        }
+
+        // Caixa DN 40 com curvas de 45° até a junção (linha 172,1 de UltimoTrecho...): o braço sai a mais de 2%, e com o crédito o eixo de
+        // 172 mm até o centro quebraria 1,73° no joelho. A rota fica sem crédito e sem marca, e a junção gira como antes.
+        [Fact]
+        public void QuebraAcimaDaLuvaAntesDaPortaLateralFicaSemCredito()
+        {
+            var opcoes=CaixaNaOrigem(40,0,-286.436,-654.594,428.681,951.138,-548.422,-43.515,225);
+            Assert.NotEmpty(opcoes);
+            Assert.All(opcoes,op=>Assert.DoesNotContain(op.Trechos,t=>t.EntradaLateralPelaPeca));
+            Assert.Contains(opcoes,op=>op.Trechos.Any(t=>t.PecaId==1 && t.Tipo==TipoTrechoSanitario.Esgoto && t.DeclividadePercentual>2.1));
+        }
+
         // A porta lateral da junção UnMEP segue o tronco: no DN 100 a 1%, ela desce a 1% × cos 45°, não aos 2% do DN 50. Até a face
         // da porta, o ramal da caixa segue a 2%; a porta devolve a diferença ao centro da junção.
         [Fact]
@@ -52,9 +77,13 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             foreach(var t in op.Trechos.Where(t=>t.EntradaLateralPelaPeca))
             {
                 Assert.Equal(dn,t.DnMm,3);
-                double h=Math.Sqrt(Math.Pow(t.FimMm.X-t.InicioMm.X,2)+Math.Pow(t.FimMm.Y-t.InicioMm.Y,2));
-                double esperado=.02*(h-porta)+.01*Math.Sqrt(.5)*porta;
-                Assert.InRange(t.InicioMm.Z-t.FimMm.Z,esperado-.01,esperado+.01);
+                // Da face ao centro, 1% × cos 45°; até a face, a mesma declividade do trecho anterior, de pelo menos 2%.
+                double H(TrechoSanitario a) => Math.Sqrt(Math.Pow(a.FimMm.X-a.InicioMm.X,2)+Math.Pow(a.FimMm.Y-a.InicioMm.Y,2));
+                double ateAFace=100*(t.InicioMm.Z-t.FimMm.Z-.01*Math.Sqrt(.5)*porta)/(H(t)-porta);
+                var anterior=Assert.Single(op.Trechos,a=>a.Tipo==TipoTrechoSanitario.Esgoto && a.PecaId==t.PecaId && a.FimMm.Equals(t.InicioMm));
+                Assert.True(ateAFace>=2-1e-6,$"{op.Nome}: {ateAFace:0.###}% até a face");
+                Assert.InRange(ateAFace,anterior.DeclividadePercentual.Value-.01,anterior.DeclividadePercentual.Value+.01);
+                AssertQuebraAntesDaPortaNoLimite(op);
                 var no=TopologiaConexoesSanitarias.Analisar(op.Trechos).Nos.Single(n=>n.PontoMm.Equals(t.FimMm));
                 var lateral=no.Portas.Single(p=>p.EntradaLateralPelaPeca);
                 double inclinacao=lateral.Direcao.Z/Math.Sqrt(lateral.Direcao.X*lateral.Direcao.X+lateral.Direcao.Y*lateral.Direcao.Y);
@@ -298,7 +327,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         // (0,4 de um 1º trecho de 100 mm), abaixo dos 2 DN = 100 mm da NBR 8160. Com o 1º trecho maior falta queda e espaço.
         // Com o tê depois do joelho também não há rota, nem com ele a 2 DN no 1º trecho: no ERC-10962403 o 1º trecho com joelho
         // tem no máximo 3 DN (sobrariam 7 mm de tubo até o joelho), e no ERC-10964058 as junções com o 1º trecho de 162,5 a
-        // 187,5 mm batem no ramal da bacia ou ficam sem 1 mm de queda.
+        // 187,5 mm batem no ramal da bacia ou ficam sem 1 mm de queda. As cotas sobem Credito50, a queda que a porta lateral devolve.
         [Theory]
         [InlineData(308.281994,-234.75,300.378467,0,1,644.143543,739.843794,-13.374354+Credito50,-.707071428,-.707071428,.009999500)]
         [InlineData(298.468007,66.602707,469.908057,0,1,621.036360,634.084292,-13.134416+Credito50,-.707071344,-.707071344,.010011445)]
@@ -401,7 +430,8 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
 
         // No Urbitá 14207648.14122226.14076887.2 com o coletor mais alto, a queda aproxima a junção da caixa e encurta o 2º trecho, do
         // vértice do joelho de 45° ao centro da junção. Com o tê a 2 DN no 1º trecho, ele precisa comportar o joelho (16 mm), a porta
-        // lateral da junção 100×50 (98,8 mm) e 1 cm de tubo: 125 mm. Com o coletor 1,16 mm mais alto, o 2º trecho tem 125 mm e passa.
+        // lateral da junção 100×50 (98,9 mm) e 1 cm de tubo: 125 mm. Com o coletor 1,16 mm (mais Credito50) acima de −13,595, o 2º
+        // trecho tem 125 mm e passa.
         [Fact]
         public void JuncaoAntecipadaComSegundoTrechoDe125MmPassa()
         {
@@ -429,8 +459,9 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             });
         }
 
-        // Com o coletor 1,29 mm mais alto, só a junção com o 2º trecho de 112,5 mm tem queda, e o joelho e a porta lateral não cabem
-        // nele: a montagem no Revit falharia. A rota é descartada, e a mensagem cita também as rotas recusadas pela tomada.
+        // Com o coletor 1,29 mm (mais Credito50) acima de −13,595, só a junção com o 2º trecho de 112,5 mm tem queda, e o joelho e a
+        // porta lateral não cabem nele: a montagem no Revit falharia. A rota é descartada, e a mensagem cita também
+        // as rotas recusadas pela tomada.
         [Fact]
         public void JuncaoAntecipadaComSegundoTrechoMenorQue125MmEDescartada()
         {
@@ -507,6 +538,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             {
                 var rede=TopologiaConexoesSanitarias.Analisar(op.Trechos);
                 Assert.Empty(rede.Pendencias);
+                AssertQuebraAntesDaPortaNoLimite(op);
                 double AoLongo(Ponto p) => PlanejadorSanitario.AoLongoDoRamal(op.Trechos,1,p,out _) ?? 0;
                 var curva=rede.Nos.Where(n=>n.Tipo==TipoConexaoSanitaria.Joelho).OrderBy(n=>AoLongo(n.PontoMm)).Last();
                 if(AoLongo(curva.PontoMm)==0) return; // Reto da caixa até a junção, sem curva antes dela.
@@ -542,6 +574,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             {
                 Assert.Empty(TopologiaConexoesSanitarias.Analisar(op.Trechos).Pendencias);
                 Assert.Null(PlanejadorSanitario.ConferirTomadas(op.Trechos));
+                AssertQuebraAntesDaPortaNoLimite(op);
                 double? ate=TeAteAJuncao(op,dn);
                 if(!ate.HasValue) return;
                 AssertTuboAteAJuncao(op,dn,ate.Value);
@@ -552,17 +585,20 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         }
 
         // No DN 40, o tê depois do joelho ficava a 2,75 DN (110 a 130 mm) do centro da junção, e não cabem o lado do tê, a bucha e a porta
-        // lateral. Essas junções com a caixa na lateral saem; fica a caixa em linha, em que a redução é o último nó.
+        // lateral. Essas junções com a caixa na lateral saem. Com o crédito da porta, na cota de antes (−22,703) a 1ª volta já acha a
+        // lateral com o tê no 1º trecho e a volta do tê depois do joelho não roda; com o coletor 1,95 mm mais alto ela volta a rodar, e
+        // o tê depois do joelho que fica tem o mínimo até a junção.
         [Fact]
         public void TeDepoisDoJoelhoNoDn40SemOMinimoAteAJuncaoEDescartado()
         {
-            var opcoes=CaixaNaOrigem(40,225,-276.996,342.329,446.021,-1080.057,901.936,-22.703,270);
-            Assert.NotEmpty(opcoes);
-            Assert.All(opcoes,op=>
+            var opcoes=CaixaNaOrigem(40,225,-276.996,342.329,446.021,-1080.057,901.936,-20.75,270);
+            var teDepoisDoJoelho=opcoes.Where(op=>
             {
-                double? ate=TeAteAJuncao(op,40);
-                if(ate.HasValue) AssertTuboAteAJuncao(op,40,ate.Value);
-            });
+                var te=op.Trechos.First(t=>t.Tipo==TipoTrechoSanitario.Ventilacao && t.PecaId==1).InicioMm;
+                return !op.Trechos.Any(t=>t.InicioMm.Equals(P(0,0)) && t.FimMm.Equals(te));
+            }).ToArray();
+            Assert.NotEmpty(teDepoisDoJoelho);
+            Assert.All(teDepoisDoJoelho,op=>AssertTuboAteAJuncao(op,40,Assert.NotNull(TeAteAJuncao(op,40))));
         }
 
         // No DN 75, a junção antecipada com braço reto de 4 DN (300 mm) punha o tê a 2 DN da boca e a 150 mm da junção: 7,2 mm de tubo entre
