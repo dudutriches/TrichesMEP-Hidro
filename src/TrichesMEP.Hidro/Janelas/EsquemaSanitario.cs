@@ -68,7 +68,7 @@ namespace TrichesMEP.Hidro.Janelas
                 var cor = Cor(t.Tipo);
                 var direcao = b - a;
                 var dica = JanelaOneClickModelling.Rede(t.Tipo) + " · DN " + JanelaOneClickModelling.F(t.DnMm, "0.#")
-                    + (t.DeclividadePercentual.HasValue ? " · " + JanelaOneClickModelling.F(Math.Abs(t.DeclividadePercentual.Value), "0.##") + "%" : " · Vertical");
+                    + (t.DeclividadeAteAFace.HasValue ? " · " + JanelaOneClickModelling.F(Math.Abs(t.DeclividadeAteAFace.Value), "0.##") + "%" : " · Vertical");
                 if (direcao.Length < 1)
                 {
                     Marcar(b, cor, Brushes.White, 8, dica);

@@ -51,9 +51,29 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         public SaidaDeVentilacao SaidaVentilacao { get; internal set; }
         public bool ReducaoExcentricaMedida { get; internal set; }
         public PlanoDaJuncaoLateral JuncaoMedida { get; internal set; }
+        // Chega pela porta lateral da junção com a queda dela (tronco × cos 45°), não a do trecho até o centro.
+        public bool EntradaLateralPelaPeca => PortaLateralMm > 0;
+        // Da face da porta lateral ao centro da junção (PlanejadorSanitario.PortaLateralDaJuncao); 0 fora da porta lateral.
+        public double PortaLateralMm { get; internal set; }
+        // No 1º trecho da ventilação da caixa: a bacia sem tê próprio que ele também ventila (NBR 8160, tabela 8).
+        public int? VentilaPecaId { get; internal set; }
         public TrechoSanitario ComEixo(Ponto inicio, Ponto fim) =>
             new TrechoSanitario(inicio,fim,DnMm,Uhc,Tipo,PecaId)
-            { ReducaoExcentricaMedida=ReducaoExcentricaMedida, JuncaoMedida=JuncaoMedida, SaidaVentilacao=SaidaVentilacao };
+            { ReducaoExcentricaMedida=ReducaoExcentricaMedida, JuncaoMedida=JuncaoMedida, SaidaVentilacao=SaidaVentilacao,
+              PortaLateralMm=PortaLateralMm, VentilaPecaId=VentilaPecaId };
+        // A declividade que o projeto pede: até a face da porta lateral, quando o trecho entra por ela. Da face ao centro, a peça desce
+        // com o tronco DN 100 × cos 45°, como em PlanejadorSanitario.CreditoDaPortaLateral.
+        public double? DeclividadeAteAFace
+        {
+            get
+            {
+                if (!EntradaLateralPelaPeca) return DeclividadePercentual;
+                double horizontal = RotaRamal.Horizontal(InicioMm, FimMm);
+                if (horizontal <= PortaLateralMm + Medida.Epsilon) return DeclividadePercentual;
+                return 100 * (InicioMm.Z - FimMm.Z - DeclividadeRamal.MinimoUsual(100) / 100 * Math.Sqrt(.5) * PortaLateralMm)
+                    / (horizontal - PortaLateralMm);
+            }
+        }
         public double? DeclividadePercentual
         {
             get

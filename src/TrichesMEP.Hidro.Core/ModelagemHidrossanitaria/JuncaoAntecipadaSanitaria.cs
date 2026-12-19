@@ -18,8 +18,17 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         // Do tê de ventilação da caixa ao centro da junção têm de caber o lado do Te_Juncao UnMEP, a porta lateral e 1 cm de tubo. No Revit, em
         // 08/12/2026, com a ventilação DN 40, o tê mediu 21,2 mm do centro a cada porta do ramal no DN 50, 33,4 no 75 e 23 no 40: 21,2+98,9,
         // 33,4+109,4 e 23+150,1 (com a bucha 50×40). No DN 100, os 2 DN já cobrem.
-        // shortcut: o tê só foi medido com a ventilação DN 40; com a de DN 50 ou 75 (caixa DN 75 com mais de 12 UHC) é outra peça, medir no Revit.
-        private static double MinimoDoTeAteJuncao(int dn) => dn==40 ? 184 : dn==50 ? 130 : dn==75 ? 153 : 2*dn;
+        // shortcut: 140 mm no DN 50 e 165 mm no DN 75, sem medida do tê com ventilação DN 50/75; medir no Revit.
+        // No DN 40, os 184 mm de hoje já passam dos dois.
+        private static double MinimoDoTeAteJuncao(int dn,int dnVentilacao) =>
+            dn==40 ? 184 : dn==50 ? (dnVentilacao>40 ? 140 : 130) : dn==75 ? (dnVentilacao>40 ? 165 : 153) : 2*dn;
+
+        // Porta lateral (com a bucha no DN 40) até o centro da junção 100×DN: as medidas acima. Ela desce com o tronco × cos 45°.
+        private static double PortaLateralDaJuncao(int dnCaixa) => dnCaixa==40 ? 150.1 : dnCaixa==50 ? 98.9 : dnCaixa==75 ? 109.4 : 0;
+
+        // Queda que a porta devolve ao centro da junção, frente ao ramal da caixa a q% até ele.
+        private static double CreditoDaPortaLateral(double porta,double qCaixa,double qTronco) =>
+            porta*(qCaixa-qTronco*Math.Sqrt(.5))/100;
 
         // Depois de reunir a caixa e a bacia, o DN 100 pode seguir com menor queda que o DN 50.
         // Aproximar a junção da caixa permite aproveitar essa diferença sem mover o receptor.
@@ -82,6 +91,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     {
                         if(dobra!=0 && (!Medida.Finito(s) || s<MinimoAteJuncao(dc)-1e-6)) continue;
                         var juncao=Avancar(inicio,fimDoBraco.X,fimDoBraco.Y,s,qc);
+                        if(!caixaEmLinha) juncao=new Ponto(juncao.X,juncao.Y,juncao.Z+CreditoDaPortaLateral(PortaLateralDaJuncao(dc),qc,qb));
                         if(!CabeColetor(juncao)) continue;
                         var braco=dobra==0 ? new[]{caixa,juncao} : new[]{caixa,inicio,juncao};
                         yield return (braco,tronco,caixaEmLinha ? (Ponto?)eixoBacia : null);

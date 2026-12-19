@@ -134,7 +134,7 @@ namespace TrichesMEP.Hidro.Janelas
                 {
                     Origem = t.PecaId.HasValue ? NomePeca(porId[t.PecaId.Value]) : "Ramal comum", Rede = Rede(t.Tipo),
                     Dn = F(t.DnMm, "0.#"), Uhc = F(t.Uhc, "0.#"),
-                    Inclinacao = t.DeclividadePercentual.HasValue ? F(Math.Abs(t.DeclividadePercentual.Value), "0.##") + "%" : "Vertical",
+                    Inclinacao = t.DeclividadeAteAFace.HasValue ? F(Math.Abs(t.DeclividadeAteAFace.Value), "0.##") + "%" : "Vertical",
                     Comprimento = F(Comprimento(t), "0.00"), Inicial = F(t.InicioMm.Z / 1000, "0.000"),
                     Final = F(t.FimMm.Z / 1000, "0.000")
                 }).ToArray();

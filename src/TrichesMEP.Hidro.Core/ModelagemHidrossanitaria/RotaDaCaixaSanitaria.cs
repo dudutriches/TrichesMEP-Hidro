@@ -198,8 +198,10 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     foreach(var rede in RamalLateralMedido(bacia,caixa,cargaBacia,cargaCaixa,db,dc,qb,qc,lado,destino)) yield return rede;
                     foreach(var rede in BaciaSobreOColetor()) yield return rede;
                 }
+                // A bacia sem tê próprio, ventilada pelo tê da caixa, é opção ao lado da com tê (decisão do usuário de 18/12).
                 foreach(var alternativa in JuncoesAntecipadas(bacia.SaidaMm,caixa.SaidaMm,c,u,destino.PontoMm,db,dc,qb,qc,lado,compacto,destino.RecuoCurva45Mm))
-                    foreach(var rede in Tracar(alternativa.Braco,2*db,false,alternativa.Tronco,alternativa.EixoBacia))
+                foreach(bool baciaPelaCaixa in new[]{false,true})
+                    foreach(var rede in Tracar(alternativa.Braco,2*db,false,alternativa.Tronco,alternativa.EixoBacia,baciaPelaCaixa))
                         yield return rede;
                 yield break;
             }
@@ -311,18 +313,28 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     foreach(var rede in Tracar(bracoCaixa,fim,quedaNoBraco)) yield return rede;
             }
 
-            IEnumerable<List<TrechoSanitario>> Tracar(IReadOnlyList<Ponto> bracoCaixa,double fim,bool quedaNoBraco,Ponto? eixoDaJuncao=null,Ponto? eixoDaBacia=null)
+            IEnumerable<List<TrechoSanitario>> Tracar(IReadOnlyList<Ponto> bracoCaixa,double fim,bool quedaNoBraco,Ponto? eixoDaJuncao=null,Ponto? eixoDaBacia=null,
+                bool baciaPelaCaixa=false)
             {
+                // Servindo também a bacia, o ramal de ventilação da caixa vai a DN 50, ou 75 acima de 17 UHC (tabela 8).
+                int dnVentCaixa=baciaPelaCaixa ? (cargaBacia+cargaCaixa<=17 ? 50 : 75) : cargaCaixa<=12 ? 40 : cargaCaixa<=18 ? 50 : 75;
+                // A derivação do tê não passa do DN do ramal da caixa: o catálogo UnMEP não tem tê com ela maior.
+                if(baciaPelaCaixa && dnVentCaixa>dc) yield break;
                 double l=Enumerable.Range(1,bracoCaixa.Count-1).Sum(i=>RotaRamal.Horizontal(bracoCaixa[i-1],bracoCaixa[i]));
                 var tronco=eixoDaJuncao ?? u;
                 var rumoBacia=eixoDaBacia ?? tronco;
                 var montante=eixoDaJuncao.HasValue ? new Ponto(-rumoBacia.X,-rumoBacia.Y,0) : n;
                 double cotaJuncao=eixoDaJuncao.HasValue ? bracoCaixa.Last().Z :
                     destino.PontoMm.Z+fim*quedaFinal+(eixoDeAproximacao.HasValue ? 2*destino.DnMm : 0);
-                double pretendida=(caixa.SaidaMm.Z-cotaJuncao)/l, declive=qc;
+                // Na porta lateral, a queda da peça já está na conta: o braço a declive vai só até a face dela.
+                double Pretendida(double p) => (caixa.SaidaMm.Z-cotaJuncao-p*qb*Math.Sqrt(.5)/100)/(l-p);
                 // O braço sai uniforme: a quebra fica na boca da caixa, não entre tubos, e não segue o limite da luva.
-                if(pretendida>=qc/100 && Math.Atan(pretendida)-Math.Atan(qc/100)<=Math.PI/144)
-                    declive=100*pretendida;
+                bool Uniforme(double q) => q>=qc/100 && Math.Atan(q)-Math.Atan(qc/100)<=Math.PI/144;
+                double porta=eixoDaBacia.HasValue ? 0 : PortaLateralDaJuncao(dc);
+                // Se o braço inteiro até o centro sai uniforme, fica como antes: sem crédito, a junção gira até a declividade dele. O crédito
+                // pede a junção copiada do exemplar já lançado (sem ele, o NewTeeFitting deixa o DN 50 a cerca de 1,5%).
+                if(Uniforme(Pretendida(0))) porta=0;
+                double declive=Uniforme(Pretendida(porta)) ? 100*Pretendida(porta) : qc;
                 double primeiroCaixa=RotaRamal.Horizontal(bracoCaixa[0],bracoCaixa[1]);
                 double ateTomadaCaixa=Math.Min(3*dc,primeiroCaixa/2);
                 var tomadaC=Avancar(caixa.SaidaMm,c.X,c.Y,ateTomadaCaixa,declive);
@@ -358,13 +370,26 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 if(!quedaNoBraco && !eixoDaBacia.HasValue && trechoDaTomada==bracoCaixa.Count-1 &&
                     (trechoDaTomada>1 || Comprimento(caixa.SaidaMm,tomadaC)>=2*dc-1e-6))
                 {
-                    double falta=MinimoDoTeAteJuncao(dc)-RotaRamal.Horizontal(bracoCaixa[trechoDaTomada-1],bracoCaixa.Last())+ateTomadaCaixa;
+                    double falta=MinimoDoTeAteJuncao(dc,dnVentCaixa)-RotaRamal.Horizontal(bracoCaixa[trechoDaTomada-1],bracoCaixa.Last())+ateTomadaCaixa;
                     if(falta>1e-6)
                     {
                         if(trechoDaTomada>1 || ateTomadaCaixa-falta<2*dc-1e-6) yield break;
                         ateTomadaCaixa-=falta;
                         tomadaC=Avancar(caixa.SaidaMm,c.X,c.Y,ateTomadaCaixa,declive);
                     }
+                }
+                // O eixo do último trecho, até o centro, desce menos que o anterior. Se essa quebra passar do que a luva monta, fica sem
+                // crédito: a junção gira até a declividade do braço, como antes.
+                double marcado=RotaRamal.Horizontal(trechoDaTomada==bracoCaixa.Count-1 ? tomadaC : bracoCaixa[bracoCaixa.Count-2],bracoCaixa.Last());
+                // A porta tem de caber no trecho marcado: senão, não há tubo até a face dela.
+                if(marcado<=porta) porta=0;
+                if(porta>0 && Math.Atan(declive/100)-Math.Atan(declive/100-CreditoDaPortaLateral(porta,declive,qb)/marcado) >
+                    TracadoRamal.LimiteDeAlinhamentoGraus*Math.PI/180)
+                {
+                    double comCredito=declive;
+                    porta=0;
+                    declive=Uniforme(Pretendida(0)) ? 100*Pretendida(0) : qc;
+                    tomadaC=new Ponto(tomadaC.X,tomadaC.Y,caixa.SaidaMm.Z-(caixa.SaidaMm.Z-tomadaC.Z)*declive/comCredito);
                 }
                 double excesso=caixa.SaidaMm.Z-l*declive/100-cotaJuncao;
                 int trechoDeQueda=0;
@@ -376,7 +401,9 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                         RotaRamal.Horizontal(bracoCaixa[i-1],bracoCaixa[i]) >= 2*dc+DepoisDaQueda(i,true)+(i==trechoDaTomada ? ateTomadaCaixa : 0));
                 if(quedaNoBraco && trechoDeQueda==0) yield break;
                 var centro=bracoCaixa.Last();
-                var j=new Ponto(centro.X,centro.Y,trechoDeQueda>0 ? cotaJuncao : caixa.SaidaMm.Z-l*declive/100);
+                // Com a caixa na porta lateral, o ramal a declive vai só até a face da porta; dela ao centro, a queda é a da peça.
+                double credito=trechoDeQueda==0 ? CreditoDaPortaLateral(porta,declive,qb) : 0;
+                var j=new Ponto(centro.X,centro.Y,trechoDeQueda>0 ? cotaJuncao : caixa.SaidaMm.Z-l*declive/100+credito);
                 var pes=new List<Ponto>{bacia.SaidaMm};
                 if(eixoDaJuncao.HasValue)
                     foreach(double distancia in new[]{3d*db,3.5*db,4d*db,4.5*db,5d*db,5.5*db,6d*db})
@@ -400,7 +427,9 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                         double primeiro=RotaRamal.Horizontal(inicio,planta[1]);
                         bool bracoReto=planta.Count==2;
                         double ateVent=Math.Min(3*db,!eixoDaJuncao.HasValue && bracoReto && primeiro<3*db ? db : primeiro/2);
-                        if(eixoDaJuncao.HasValue)
+                        // Sem tê na perna, não há reserva para ele: a distância ao tê da caixa fica para ConferirTomadas.
+                        if(baciaPelaCaixa) ateVent=0;
+                        else if(eixoDaJuncao.HasValue)
                         {
                             ateVent=Math.Min(ateVent,1.4*db);
                             if(Math.Min(ateVent,primeiro-ateVent)<1.4*db-1e-6) continue;
@@ -428,8 +457,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                             Tubo(baixo,inicio,db,cargaBacia,bacia.Id);
                         }
                         else Tubo(bacia.SaidaMm,inicio,db,cargaBacia,bacia.Id);
-                        Tubo(inicio,tomadaB,db,cargaBacia,bacia.Id);
-                        var anterior=tomadaB;
+                        if(!baciaPelaCaixa) Tubo(inicio,tomadaB,db,cargaBacia,bacia.Id);
+                        var anterior=baciaPelaCaixa ? inicio : tomadaB;
                         for (int i=1;i<planta.Count;i++)
                         {
                             z-=RotaRamal.Horizontal(planta[i-1],planta[i])*qb/100;
@@ -475,16 +504,22 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                                 Tubo(anterior,transicao,dc,cargaCaixa,caixa.Id);
                                 Tubo(transicao,ponto,db,cargaCaixa,caixa.Id);
                             }
-                            else Tubo(anterior,ponto,dc,cargaCaixa,caixa.Id);
+                            else
+                            {
+                                Tubo(anterior,ponto,dc,cargaCaixa,caixa.Id);
+                                if(i==bracoCaixa.Count-1 && credito>0) trechos.Last().PortaLateralMm=porta;
+                            }
                             anterior=ponto;
                         }
                         if(!anterior.Equals(j)) continue;
                         Tubo(j,Avancar(j,tronco.X,tronco.Y,fim,qb),db,cargaBacia+cargaCaixa,null);
-                        foreach(int vb in new[]{1,-1}) foreach(int vc in new[]{1,-1})
+                        foreach(int vb in baciaPelaCaixa ? new[]{0} : new[]{1,-1}) foreach(int vc in new[]{1,-1})
                         {
                             var rede=new List<TrechoSanitario>(trechos);
-                            Ventilar(tomadaB,-vb*uy,vb*ux,cargaBacia<=17?50:75,cargaBacia,bacia.Id,rede);
-                            Ventilar(tomadaC,-vc*rumoDaTomada.Y,vc*rumoDaTomada.X,cargaCaixa<=12?40:cargaCaixa<=18?50:75,cargaCaixa,caixa.Id,rede);
+                            if(!baciaPelaCaixa) Ventilar(tomadaB,-vb*uy,vb*ux,cargaBacia<=17?50:75,cargaBacia,bacia.Id,rede);
+                            Ventilar(tomadaC,-vc*rumoDaTomada.Y,vc*rumoDaTomada.X,dnVentCaixa,baciaPelaCaixa ? cargaBacia+cargaCaixa : cargaCaixa,caixa.Id,rede);
+                            // Ventilar acrescenta exatamente 2 trechos (da tomada ao cotovelo e dele à espera): a marca vai no 1º.
+                            if(baciaPelaCaixa) rede[rede.Count-2].VentilaPecaId=bacia.Id;
                             yield return rede;
                         }
                     }

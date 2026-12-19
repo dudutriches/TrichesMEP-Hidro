@@ -23,6 +23,10 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             bool diferente = tubos.Any(t => Math.Abs(t.Diameter-tubos[0].Diameter)*304.8 > 0.5);
             var tipo = (PipeType)doc.GetElement(tubos[inverter ? 1 : 0].GetTypeId());
             var rp = tipo.RoutingPreferenceManager;
+            // A porta marcada já traz a Direcao no plano do tronco (q_tronco·cos 45°): o exemplar a segue e o tubo aparado fica
+            // a 2%. O NewTeeFitting gira a peça pelo eixo do tubo (abaixo de 2% com o crédito) e ConferirDeclividade o recusaria.
+            bool pelaPeca = no.Portas.Any(p => p.EntradaLateralPelaPeca);
+            if (pelaPeca) yield return new TentativaJuncao { UsarExemplar=true };
             var regras = new List<int> { -1 };
             // O primeiro ensaio usa a configuração intacta. Nos demais só são elegíveis famílias
             // já listadas como junções deste PipeType e com função de tê/junção simples.
@@ -41,7 +45,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             {
                 yield return new TentativaJuncao { Regra=r, Inverter=inverter };
                 yield return new TentativaJuncao { Regra=r, Inverter=!inverter };
-                if (r==-1) yield return new TentativaJuncao { UsarExemplar=true };
+                if (r==-1 && !pelaPeca) yield return new TentativaJuncao { UsarExemplar=true };
                 if (r==-1 && diferente) yield return new TentativaJuncao { UsarExemplar=true, Reduzir=true };
                 if (diferente)
                 {

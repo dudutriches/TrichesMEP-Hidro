@@ -140,13 +140,13 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             IEnumerable<(int Lado,bool Antecipar,bool Compactar,bool TeAposJoelho)> Lados()
             {
                 yield return (1,false,false,false); yield return (-1,false,false,false);
-                // O tê da caixa só vai para depois do joelho quando nenhuma rota com ele no 1º trecho passou.
+                // A junção antecipada, a compacta e o tê depois do joelho rodam mesmo com rota achada: a reta do
+                // Urbitá #39 só sai na compacta, e a escolha fica com a ordem das alternativas.
                 foreach(bool joelho in new[]{false,true})
-                if(alternativas.Count==0 && caixaNoPar!=null && alvos.Count==1)
+                if(caixaNoPar!=null && alvos.Count==1)
                 {
                     yield return (1,true,false,joelho); yield return (-1,true,false,joelho);
-                    if(alternativas.Count==0)
-                    { yield return (1,true,true,joelho); yield return (-1,true,true,joelho); }
+                    yield return (1,true,true,joelho); yield return (-1,true,true,joelho);
                 }
             }
             // Fora das tentativas: a junção antecipada não lança e o motivo do destino tem precedência no lançamento.
@@ -166,8 +166,9 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     }
                     List<TrechoSanitario> melhor = null;
                     (int JuncoesInvertidas,int,double,int,double) custoMelhor=default;
-                    var reservas=new Dictionary<(bool CaixaEmLinha,int Reserva),List<TrechoSanitario>>();
-                    var custosReservas=new Dictionary<(bool,int),(double Folga,int Desvios,int Caixas,int Total,double Comprimento)>();
+                    // A bacia ventilada pela caixa tem chave e nome próprios: fica como opção ao lado da com tê.
+                    var reservas=new Dictionary<(bool CaixaEmLinha,int Reserva,bool BaciaPelaCaixa),List<TrechoSanitario>>();
+                    var custosReservas=new Dictionary<(bool,int,bool),(double Folga,int Desvios,int Caixas,int Total,double Comprimento)>();
                     string ultimaRecusa=null;
                     void Avaliar(List<TrechoSanitario> candidata)
                     {
@@ -183,8 +184,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                                     InterferenciaSanitaria.TemChoque(candidata)) return;
                                 var custoMedido=CustoDeRota(candidata,saidas);
                                 var ordem=(0d,custoMedido.Desvios,custoMedido.CurvasCaixa,custoMedido.CurvasTotais,custoMedido.Comprimento);
-                                if(!custosReservas.TryGetValue((false,-1),out var previa) || ordem.CompareTo(previa)<0)
-                                { reservas[(false,-1)]=candidata; custosReservas[(false,-1)]=ordem; }
+                                if(!custosReservas.TryGetValue((false,-1,false),out var previa) || ordem.CompareTo(previa)<0)
+                                { reservas[(false,-1,false)]=candidata; custosReservas[(false,-1,false)]=ordem; }
                                 return;
                             }
                             var caixa=caixaNoPar;
@@ -202,7 +203,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                             falta=Math.Round(falta,1);
                             foreach(int reserva in new[]{200,125})
                             {
-                                var chave=(emLinha,reserva);
+                                var chave=(emLinha,reserva,candidata.Any(t=>t.VentilaPecaId.HasValue));
                                 bool temAnterior=custosReservas.TryGetValue(chave,out var anterior);
                                 if(temAnterior && falta>anterior.Folga) continue;
                                 var completa=new List<TrechoSanitario>(candidata);
@@ -255,13 +256,14 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     if(tentativa.Antecipar && reservas.Count>0)
                     {
                         recusas.RemoveAll(r=>r.StartsWith(nome+" — ",StringComparison.Ordinal));
-                        foreach(var entrada in reservas.OrderBy(e=>e.Key.CaixaEmLinha).ThenByDescending(e=>e.Key.Reserva))
+                        foreach(var entrada in reservas.OrderBy(e=>e.Key.CaixaEmLinha).ThenByDescending(e=>e.Key.Reserva).ThenBy(e=>e.Key.BaciaPelaCaixa))
                         {
-                            if(entrada.Key.Reserva==125 && reservas.TryGetValue((entrada.Key.CaixaEmLinha,200),out var longa) &&
+                            if(entrada.Key.Reserva==125 && reservas.TryGetValue((entrada.Key.CaixaEmLinha,200,entrada.Key.BaciaPelaCaixa),out var longa) &&
                                 longa.Select(t=>t.FimMm).SequenceEqual(entrada.Value.Select(t=>t.FimMm))) continue;
                             string montante=entrada.Key.Reserva==-1 ? "junção do catálogo" : entrada.Key.CaixaEmLinha ? "caixa em linha" : "caixa na lateral";
                             string folga=entrada.Key.Reserva==125 ? ", bolsas aproximadas" : "";
-                            alternativas.Add(new AlternativaSanitaria(nome+" ("+montante+folga+")",entrada.Value,pendencias)
+                            string bacia=entrada.Key.BaciaPelaCaixa ? ", bacia ventilada pela caixa" : "";
+                            alternativas.Add(new AlternativaSanitaria(nome+" ("+montante+folga+bacia+")",entrada.Value,pendencias)
                             { DestinosAtendidos=alvos, DeficitBolsasMm=custosReservas[entrada.Key].Folga, ReducaoNaJuncao=entrada.Key.CaixaEmLinha });
                         }
                     }

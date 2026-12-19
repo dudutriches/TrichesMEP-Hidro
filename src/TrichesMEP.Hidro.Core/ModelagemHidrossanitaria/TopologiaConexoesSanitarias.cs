@@ -19,14 +19,22 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         internal PortaConexaoSanitaria(int indice, bool inicio, TrechoSanitario t)
         {
             IndiceSegmento = indice; NoInicio = inicio; DnMm = t.DnMm;
-            Tipo = t.Tipo; PecaId = t.PecaId;
+            Tipo = t.Tipo; PecaId = t.PecaId; EntradaLateralPelaPeca = !inicio && t.EntradaLateralPelaPeca;
             var vetor = inicio ? TopologiaConexoesSanitarias.Sub(t.FimMm, t.InicioMm) : TopologiaConexoesSanitarias.Sub(t.InicioMm, t.FimMm);
             double mod = Math.Sqrt(TopologiaConexoesSanitarias.Dot(vetor, vetor));
             Direcao = new Ponto(vetor.X / mod, vetor.Y / mod, vetor.Z / mod);
         }
+        // A porta lateral sobe a partir do centro com a inclinação da peça, não com a do trecho que chega a ele.
+        internal void Inclinar(double declividadeTronco)
+        {
+            double h = Math.Sqrt(Direcao.X * Direcao.X + Direcao.Y * Direcao.Y), z = declividadeTronco / 100 * Math.Sqrt(.5);
+            double mod = Math.Sqrt(1 + z * z);
+            Direcao = new Ponto(Direcao.X / h / mod, Direcao.Y / h / mod, z / mod);
+        }
         public int IndiceSegmento { get; }
         public bool NoInicio { get; }
-        public Ponto Direcao { get; }
+        public Ponto Direcao { get; private set; }
+        public bool EntradaLateralPelaPeca { get; }
         public double DnMm { get; }
         internal TipoTrechoSanitario Tipo { get; }
         internal int? PecaId { get; }
@@ -101,14 +109,20 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 for (int j = 1; j < cortes.Count; j++)
                 {
                     var sub = cortes.Count == 2 ? t : new TrechoSanitario(cortes[j-1].Ponto, cortes[j].Ponto, t.DnMm, t.Uhc, t.Tipo, t.PecaId)
-                        { ReducaoExcentricaMedida=j==1 && t.ReducaoExcentricaMedida, JuncaoMedida=t.JuncaoMedida };
+                        { ReducaoExcentricaMedida=j==1 && t.ReducaoExcentricaMedida, JuncaoMedida=t.JuncaoMedida,
+                          PortaLateralMm=j==cortes.Count-1 ? t.PortaLateralMm : 0 };
                     int indice = rede._segmentos.Count;
                     rede._segmentos.Add(new SegmentoConexaoSanitaria(i, sub));
                     Porta(sub.InicioMm, new PortaConexaoSanitaria(indice, true, sub));
                     Porta(sub.FimMm, new PortaConexaoSanitaria(indice, false, sub));
                 }
             }
-            foreach (var n in pontos.Where(n => n.Portas.Count > 1)) rede.Classificar(n.Ponto, n.Portas, tomadas);
+            foreach (var n in pontos.Where(n => n.Portas.Count > 1))
+            {
+                double tronco = DeclividadeRamal.MinimoUsual(n.Portas.Max(p => p.DnMm));
+                foreach (var porta in n.Portas.Where(p => p.EntradaLateralPelaPeca)) porta.Inclinar(tronco);
+                rede.Classificar(n.Ponto, n.Portas, tomadas);
+            }
             return rede;
         }
 
