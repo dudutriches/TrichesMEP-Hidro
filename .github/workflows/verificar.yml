@@ -9,6 +9,8 @@ on:
     branches: [main, 'feat/**']
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: '17 10 1 * *'
 
 permissions:
   contents: read
@@ -23,43 +25,74 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Obter o Core da base do pull request
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: .local/referencia
+          sparse-checkout: src/TrichesMEP.Hidro.Core
+          persist-credentials: false
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Compilar o Core e os testes do Core
-        run: dotnet build tests/TrichesMEP.Hidro.Core.Tests/TrichesMEP.Hidro.Core.Tests.csproj -c Release
-      - name: Testes do Core
-        run: dotnet test tests/TrichesMEP.Hidro.Core.Tests/TrichesMEP.Hidro.Core.Tests.csproj -c Release --no-build
-      - name: Redes de regressão compilam contra o Core
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests/regressao/compilar.ps1 -Core src/TrichesMEP.Hidro.Core/bin/Release/net48/TrichesMEP.Hidro.Core.dll -Saida "${{ runner.temp }}\regressao"
-      - name: Verificar tipos dos Estudos Preliminares
-        run: npx --yes --package=typescript@5.9.3 tsc -p tsconfig.json
-      - name: Testes da interface
-        run: node --test "tests/ui/*.test.mjs"
-      - name: Scripts PowerShell (sintaxe 5.1 e ASCII)
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests/ferramentas/scripts.tests.ps1
-      - name: Instalação isolada com arquivos simulados
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests/ferramentas/instalar.tests.ps1
-      - name: Empacotamento simulado e instalação do pacote gerado
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests/ferramentas/empacotar.tests.ps1
-      - name: Proteção dos arquivos do ensaio de inspeção
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests/ferramentas/inspecao-runner.tests.ps1
-      - name: Escopo desta verificação
+      - name: Compilar a referência de desempenho
+        if: github.event_name == 'pull_request'
+        run: dotnet build .local/referencia/src/TrichesMEP.Hidro.Core/TrichesMEP.Hidro.Core.csproj -c Release
+      - name: Verificar o Hidro sem Revit
+        shell: powershell
+        run: |
+          $opcoes = @{ SemRevit = $true }
+          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') {
+            $opcoes.CoreReferencia = '.local/referencia/src/TrichesMEP.Hidro.Core/bin/Release/net48/TrichesMEP.Hidro.Core.dll'
+          }
+          & ./tools/verificar.ps1 @opcoes
+          exit $LASTEXITCODE
+      - name: Guardar medições e revisão de arquitetura
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qualidade-hidro
+          include-hidden-files: true
+          path: |
+            .local/arquitetura/resumo.md
+            .local/arquitetura/medidas.tsv
+            .local/desempenho/roteamento.json
+      - name: Relatório de qualidade e escopo desta verificação
         if: always()
         shell: pwsh
         run: |
           @(
-            '### Coberto aqui (sem Revit)'
-            '- Compilação e testes do Core; tipos dos Estudos Preliminares (tsc estrito); testes da interface (node:test).'
-            '- Redes de regressão (tests/regressao): as cinco compilam contra o Core. Um renome ou uma assinatura nova que as quebre reprova aqui.'
-            '- Scripts PowerShell: sintaxe no 5.1 e ASCII nos de distribuição.'
+            if (Test-Path .local/arquitetura/resumo.md) {
+              Get-Content .local/arquitetura/resumo.md
+            }
+            if (Test-Path .local/desempenho/roteamento.json) {
+              $r = Get-Content .local/desempenho/roteamento.json -Raw | ConvertFrom-Json
+              "### Roteamento ($($r.estado))"
+              if ($r.atual) {
+                foreach ($caso in 'livre', 'coletor') {
+                  $m = $r.atual.$caso
+                  $linha = "- $caso — mediana $($m.medianaMs) ms e p95 $($m.p95Ms) ms"
+                  if ($r.base) { $linha += " (base $($r.base.$caso.medianaMs) ms)" }
+                  $linha
+                }
+              }
+              ''
+            }
+            '### Escopo previsto sem Revit'
+            '- Arquitetura dos três projetos, API pública do Core e desempenho do roteamento.'
+            '- Compilação e testes do Core, tipos dos Estudos Preliminares e testes da interface.'
+            '- Compilação das cinco redes de regressão contra o Core.'
+            '- Sintaxe dos scripts em PowerShell 5.1 e codificação ASCII nos de distribuição.'
             '- instalar.ps1 e empacotar.ps1 com arquivos simulados.'
             ''
             '### Fora daqui (estação com Revit 2023)'
-            '- Compilação do Loader e do add-in; testes TrichesMEP.Hidro.Loader.Tests e TrichesMEP.Hidro.Tests.'
+            '- Compilação, API pública e testes do Loader e do add-in.'
             '- Ensaios nativos no Revit (docs/HOMOLOGACAO.md).'
-            '- Regressão sem Revit (tests/regressao/regressao.ps1): roda na estação, e o recibo vai no PR.'
+            '- Execução da regressão sem Revit na estação com recibo no PR.'
           ) | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8

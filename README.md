@@ -37,7 +37,7 @@ A `main` é a base estável. Abra branches `feat/*` para funcionalidades e `fix/
 Na raiz do repositório, use o [verificador local](tools/verificar.ps1) antes de integrar alterações.
 
 ```powershell
-# Mesma cobertura do CI, sem as referências do Revit
+# Verificação sem as referências do Revit
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\verificar.ps1 -SemRevit
 
 # Solução completa, com as referências locais do Revit 2023
@@ -48,9 +48,15 @@ Se o SDK 8 estiver fora do PATH, passe `-DotNet 'C:\caminho\dotnet.exe'`. Se as 
 
 O verificador e o CI conferem em modo estrito, com o TypeScript 5.9.3 pelo `npx`, o JavaScript dos Estudos Preliminares, incluindo cálculos, telas, memoriais e mensagens com o Revit. O [tsconfig.json](tsconfig.json) inclui todos os módulos `.mjs` da pasta e suas dependências. Use JSDoc e `// @ts-check` nos novos módulos. O TypeScript roda no desenvolvimento e no CI, sem gerar arquivos para o plugin; a primeira execução baixa o pacote.
 
-O CI compila e testa o Core, compila as redes de regressão, verifica os tipos dos Estudos Preliminares, executa os testes da interface e verifica os scripts, a instalação e o empacotamento com arquivos simulados. [Fluxo de CI](.github/workflows/verificar.yml)
+O [CI](.github/workflows/verificar.yml) usa esse mesmo verificador. Ele compila e testa o Core, compila as redes de regressão, executa os testes da interface e verifica os scripts, a instalação e o empacotamento com arquivos simulados. Também executa três verificações de manutenção.
 
-O modo completo também compila e testa o Loader e o add-in. Os testes do add-in rodam fora do Revit e verificam os nomes usados pelo harness nativo, os comandos de `faixa.json` e os enums da API referenciados pelo Core. O `xunit.runner.json` mantém os testes no domínio padrão do processo, onde a API do Revit carrega. [Ensaios nativos](tests/nativo/LEIA-ME.md)
+- A [revisão de arquitetura](tests/arquitetura/README.md) examina os três projetos, mede a complexidade e sinaliza dependências indevidas. O GitHub também agenda uma revisão para o dia 1 de cada mês.
+- O [contrato da API](tests/api-publica/README.md) detecta alterações nas assinaturas do Core. A verificação local completa inclui o Loader e o add-in.
+- O [ensaio de roteamento](tests/desempenho/README.md) mede dois cenários do One Click. Em pull requests, compara com o Core da revisão de destino. Para repetir localmente, passe `-CoreReferencia 'C:\caminho\TrichesMEP.Hidro.Core.dll'` ao verificador. Sem a referência, ele registra os tempos.
+
+O modo completo também compila e testa o Loader e o add-in. Os testes do add-in rodam fora do Revit e verificam os nomes usados pelo harness nativo, os comandos de `faixa.json` e os enums da API referenciados pelo Core. O `xunit.runner.json` mantém os testes no domínio padrão do processo, onde a API do Revit carrega.
+
+O verificador completo compila a sonda de integração. Para executar os [cinco casos dentro do Revit 2023](tests/nativo/LEIA-ME.md#integração-das-ferramentas-mep-sem-modelo-de-bancada), use a PonteRevit com o Revit na tela inicial e sem projeto aberto. O ensaio cria um documento em memória e o fecha sem salvar.
 
 Execute também a comparação de regressão na estação quando a mudança afetar as redes. Para os ensaios dentro do Revit, siga a matriz de homologação. [Redes de regressão](tests/regressao/README.md) · [Homologação](docs/HOMOLOGACAO.md)
 
