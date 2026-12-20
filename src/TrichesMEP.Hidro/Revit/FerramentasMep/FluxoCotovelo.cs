@@ -75,10 +75,10 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
         private static void Montar(Pipe tubo, int idPonta, XYZ direcao)
         {
             var doc = tubo.Document;
-            var sistema = MontadorRamal.Sistema(tubo) ?? throw new InvalidOperationException("O tubo não tem tipo de sistema de tubulação.");
+            var sistema = LeituraDeTubo.Sistema(tubo) ?? throw new InvalidOperationException("O tubo não tem tipo de sistema de tubulação.");
             var nivel = tubo.ReferenceLevel ?? throw new InvalidOperationException("O tubo não tem nível de referência.");
             var entrada = ConectoresRevit.DoRevit(tubo, idPonta);
-            var oposta = MontadorRamal.Pontas(tubo).Single(c => c.Id != idPonta);
+            var oposta = LeituraDeTubo.Pontas(tubo).Single(c => c.Id != idPonta);
             int idOposta = oposta.Id;
             XYZ vertice = entrada.Origin, pontaOposta = oposta.Origin, eixo = (vertice - pontaOposta).Normalize();
             var vizinhos = Vizinhos(oposta);
@@ -101,16 +101,16 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             doc.Regenerate();
 
             var local = (LocationCurve)novo.Location;
-            var ligado = MontadorRamal.Pontas(novo).Single(c => c.IsConnected);
+            var ligado = LeituraDeTubo.Pontas(novo).Single(c => c.IsConnected);
             XYZ inicio = ligado.Origin, fim = inicio + direcao * comprimento;
             bool inicioPrimeiro = local.Curve.GetEndPoint(0).DistanceTo(inicio) <= ToleranciaPes;
             local.Curve = inicioPrimeiro ? Line.CreateBound(inicio, fim) : Line.CreateBound(fim, inicio);
             doc.Regenerate();
 
-            var pontas = MontadorRamal.Pontas(novo);
+            var pontas = LeituraDeTubo.Pontas(novo);
             if (!pontas.Any(c => c.IsConnected && c.Origin.DistanceTo(inicio) <= ToleranciaPes)
                 || !pontas.Any(c => !c.IsConnected && c.Origin.DistanceTo(fim) <= ToleranciaPes)
-                || Math.Abs(novo.Diameter - dn) > ToleranciaPes || MontadorRamal.Sistema(novo)?.Id != sistema.Id)
+                || Math.Abs(novo.Diameter - dn) > ToleranciaPes || LeituraDeTubo.Sistema(novo)?.Id != sistema.Id)
                 throw new InvalidOperationException("A extensão não manteve a boca de saída, o comprimento ou as propriedades do tubo.");
             ConexoesDaPrevia.ConferirAnguloDoJoelho(joelho, 90);
             ConexoesDaPrevia.ConferirLigacoes(joelho, new[] { tubo, novo });

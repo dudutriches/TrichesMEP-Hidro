@@ -3,13 +3,14 @@ using System.Collections.Generic;
 using System.Linq;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Plumbing;
+using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 
 namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 {
     internal static class PrumadaDeDescarga
     {
-        private const double Mm = 304.8;
+        private const double Mm = Medida.MmPorPe;
         // Um eixo a até 1° da vertical continua sendo identificado como a passagem da coluna.
         private static readonly double VerticalZ = Math.Cos(Math.PI/180);
         internal static bool Vertical(Pipe tubo) => (tubo.Location as LocationCurve)?.Curve is Line linha &&
@@ -28,7 +29,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         internal static DestinoSanitario Resolver(Document doc,Pipe coluna,XYZ clique,IReadOnlyList<PecaSanitaria> pecas,
             Func<string,string[],int> escolher)
         {
-            var sistema = MontadorRamal.Sistema(coluna);
+            var sistema = LeituraDeTubo.Sistema(coluna);
             var rede = sistema == null ? null : TiposDeTuboDaPrevia.RedeDoSistema(sistema.SystemClassification,sistema.Name);
             if (!rede.HasValue || rede == TipoTrechoSanitario.Ventilacao)
                 throw new ArgumentException($"A coluna {coluna.Id} precisa pertencer ao sistema de descarga das peças.");
@@ -72,7 +73,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     c.CoordinateSystem.BasisZ.Z < -0.0001 || !MesmoSistema(c) ||
                     c.Owner is FamilyInstance && c.AssignedFlowDirection == FlowDirectionType.Out) return;
                 var ponto = c.Origin.EmMm();
-                double dn = MontadorRamal.DnMm(c);
+                double dn = Unidades.DnMm(c);
                 // Tubos pendurados na laje podem referenciar o próprio pavimento ou o inferior.
                 // Quando o nível declarado diverge, apenas a faixa em torno do pavimento é inequívoca.
                 var cotaInferior = LimiteDoPavimento(c.Owner,c.Origin,dn);

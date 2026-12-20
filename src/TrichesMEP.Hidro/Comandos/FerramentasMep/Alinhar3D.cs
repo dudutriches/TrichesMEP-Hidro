@@ -10,6 +10,6 @@ namespace TrichesMEP.Hidro.Comandos.FerramentasMep
     public sealed class Alinhar3D : IExternalCommand
     {
         public Result Execute(ExternalCommandData commandData, ref string message, ElementSet elements) =>
-            ExecucaoDeFerramenta.Executar(commandData, "Alinhar 3D", ui => FluxoConectar.Executar(ui, alinhar: false, ligar: false));
+            ExecucaoDeFerramenta.Conexao(commandData, OperacaoDeConexao.Alinhar3D);
     }
 }

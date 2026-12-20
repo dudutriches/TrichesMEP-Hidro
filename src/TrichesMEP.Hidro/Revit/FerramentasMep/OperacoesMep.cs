@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Autodesk.Revit.DB;
+using TrichesMEP.Hidro.Core.FerramentasMep;
 using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
-using TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria;
 
 namespace TrichesMEP.Hidro.Revit.FerramentasMep
 {
@@ -12,18 +12,27 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
     internal static class OperacoesMep
     {
         /// <summary>Roda <paramref name="corpo"/> numa transação só: exceção ou falha do Revit revertem tudo.</summary>
-        internal static void EmTransacao(Document d, string nome, Action corpo, MontadorRamal.ErrosMontagem falhas = null)
+        internal static void EmTransacao(Document d, string nome, Action corpo, ErrosMontagem falhas = null)
         {
             using (var tx = new Transaction(d, nome))
             {
                 if (tx.Start() != TransactionStatus.Started) throw new InvalidOperationException("O Revit não abriu a transação.");
-                falhas = falhas ?? new MontadorRamal.ErrosMontagem();
-                tx.SetFailureHandlingOptions(tx.GetFailureHandlingOptions().SetClearAfterRollback(true)
-                    .SetFailuresPreprocessor(falhas).SetForcedModalHandling(true));
+                falhas = falhas ?? new ErrosMontagem();
+                falhas.Configurar(tx);
                 corpo(); // uma exceção aqui sai sem Commit, e o Dispose reverte
                 if (tx.Commit() != TransactionStatus.Committed)
                     throw new InvalidOperationException(falhas.Mensagem ?? "O Revit reverteu a operação.");
             }
+        }
+
+        internal static void Posicionar(Document d, ICollection<ElementId> grupo, ParDeConectores par, bool alinhar)
+        {
+            if (alinhar)
+            {
+                var giro = MovimentoMep.ParaOpor(par);
+                if (Math.Abs(giro.Radianos) > 1e-9) Girar(d, grupo, giro.PivoMm, giro.Eixo, giro.Radianos);
+            }
+            Mover(d, grupo, MovimentoMep.Translacao(par));
         }
 
         internal static void Mover(Document d, ICollection<ElementId> ids, Ponto vetorMm)
@@ -57,7 +66,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
         /// recusa, para o comando avisar e reverter.</summary>
         internal static ElementId Ligar(Document d, Connector a, Connector b)
         {
-            double dnA = MontadorRamal.DnMm(a), dnB = MontadorRamal.DnMm(b);
+            double dnA = Unidades.DnMm(a), dnB = Unidades.DnMm(b);
             if (Math.Abs(dnA - dnB) <= TracadoRamal.ToleranciaDeDnMm)
             {
                 if (!a.IsConnectedTo(b)) a.ConnectTo(b);
@@ -84,8 +93,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             {
                 if (exigirDiretaAlinhada)
                 {
-                    if (a.IsConnectedTo(b) && a.Origin.DistanceTo(b.Origin) <= 0.1 / 304.8 &&
-                        a.CoordinateSystem.BasisZ.AngleTo(b.CoordinateSystem.BasisZ.Negate()) <= 1e-5) return;
+                    if (a.IsConnectedTo(b) && ConectoresRevit.AlinhadosParaLigacao(a, b)) return;
                 }
                 else if (reducao != ElementId.InvalidElementId)
                 {

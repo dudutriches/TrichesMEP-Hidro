@@ -2,14 +2,17 @@ using System;
 using System.Globalization;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Plumbing;
+using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.Infra;
 
 namespace TrichesMEP.Hidro.Revit.FerramentasMep
 {
-    /// <summary>Tolerância angular para dois conectores contarem como opostos no Conectar.</summary>
+    /// <summary>Tolerâncias de montagem e de escolha do par de conectores.</summary>
     internal static class ToleranciaMep
     {
         internal const double PadraoGraus = 5;
+        internal const double PosicaoPes = 0.1 / Medida.MmPorPe;
+        internal const double OrientacaoRad = 1e-5;
 
         /// <summary>Lê PipeSettings.ConnectorTolerance ("Tolerância do conector" em Configurações mecânicas > Tubulação,
         /// 5° de fábrica): na API do Revit 2023 é a única tolerância angular de conexão da tubulação gravada no projeto

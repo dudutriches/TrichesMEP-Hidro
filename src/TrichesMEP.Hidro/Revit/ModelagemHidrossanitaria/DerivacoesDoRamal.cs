@@ -26,12 +26,12 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private static TrechoPrincipalRamal LerPrincipal(Pipe tubo)
         {
             if (!TuboDeOrigem(tubo)) return null;
-            Connector[] pontas = Pontas(tubo);
+            Connector[] pontas = LeituraDeTubo.Pontas(tubo);
             if (pontas.Length != 2 || pontas.Any(c => c.Shape != ConnectorProfileType.Round)) return null;
             XYZ eixo = (pontas[1].Origin - pontas[0].Origin).Normalize();
             if (Math.Sqrt(eixo.X * eixo.X + eixo.Y * eixo.Y) < TracadoRamal.HorizontalMinimo) return null;
             return new TrechoPrincipalRamal(tubo.Id.IntegerValue, pontas[0].Origin.EmMm(), pontas[1].Origin.EmMm(),
-                DnMm(pontas[0]), SistemaId(tubo));
+                Unidades.DnMm(pontas[0]), SistemaId(tubo));
         }
 
         internal sealed class PrincipalDividida
@@ -102,12 +102,12 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             {
                 _doc = principal.Document;
                 _principalId = principal.Id;
-                Connector[] extremidades = Pontas(principal);
+                Connector[] extremidades = LeituraDeTubo.Pontas(principal);
                 _inicio = continuacao == null ? extremidades[0].Origin : extremidades.OrderByDescending(c => c.Origin.DistanceTo(centro)).First().Origin;
-                _fim = continuacao == null ? extremidades[1].Origin : Pontas(continuacao).OrderByDescending(c => c.Origin.DistanceTo(centro)).First().Origin;
+                _fim = continuacao == null ? extremidades[1].Origin : LeituraDeTubo.Pontas(continuacao).OrderByDescending(c => c.Origin.DistanceTo(centro)).First().Origin;
                 _outraId = continuacao?.Id;
                 _eixo = (_fim - _inicio).Normalize();
-                _dnMm = DnMm(extremidades[0]);
+                _dnMm = Unidades.DnMm(extremidades[0]);
                 _tipoId = principal.GetTypeId();
                 _nivelId = principal.ReferenceLevel.Id;
                 _sistemaId = SistemaId(principal);
@@ -168,7 +168,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 bool conferirSistema = true)
             {
                 var recusas = new List<string>();
-                double dnRamo = DnMm(Pontas(Tubo(ramoId))[0]);
+                double dnRamo = Unidades.DnMm(LeituraDeTubo.Pontas(Tubo(ramoId))[0]);
                 var diametrosDoToco = new List<double?> { null, dnRamo };
                 if (Math.Abs(dnRamo - _dnMm) > TracadoRamal.ToleranciaDeDnMm) diametrosDoToco.Add(_dnMm);
                 // A ordem das duas bocas principais determina para qual lado abre a junção de algumas famílias.
@@ -196,7 +196,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                                 if (provisoria) AjustarBraco(tuboDoBraco.Id, ramoId, dependentesDoToco);
                                 Pipe ramal = Tubo(ramoId);
                                 Conferir(Ponta(ramal, _centro), estacoesDefinitivas, conferirSistema);
-                                double desvio = Pontas(ramal).Max(c => DistanciaDoEixo(c.Origin, _centro, _braco));
+                                double desvio = LeituraDeTubo.Pontas(ramal).Max(c => DistanciaDoEixo(c.Origin, _centro, _braco));
                                 if (desvio > ToleranciaPes)
                                     throw new InvalidOperationException($"A peça afastou o ramal {Centimetros(desvio * Medida.MmPorPe, "0.####")} do eixo da prévia.");
                                 conferir?.Invoke(Juncao);
@@ -349,7 +349,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 _doc.Regenerate();
                 boca = Juncao.MEPModel.ConnectorManager.Lookup(idBoca);
                 Connector ponta = Ponta(Tubo(ramoId), boca.Origin);
-                if (Math.Abs(DnMm(ponta) - DnMm(boca)) <= TracadoRamal.ToleranciaDeDnMm) ponta.ConnectTo(boca);
+                if (Math.Abs(Unidades.DnMm(ponta) - Unidades.DnMm(boca)) <= TracadoRamal.ToleranciaDeDnMm) ponta.ConnectTo(boca);
                 else _doc.Create.NewTransitionFitting(ponta, boca);
                 _doc.Regenerate();
             }
@@ -358,8 +358,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             {
                 Pipe[] metades = { Tubo(_principalId), Tubo(_outraId) };
                 if (metades.Any(t => t == null || t.GetTypeId() != _tipoId || t.ReferenceLevel?.Id != _nivelId ||
-                    Pontas(t).Length != 2 || Pontas(t).Any(c =>
-                        c.Shape != ConnectorProfileType.Round || Math.Abs(DnMm(c) - _dnMm) > TracadoRamal.ToleranciaDeDnMm ||
+                    LeituraDeTubo.Pontas(t).Length != 2 || LeituraDeTubo.Pontas(t).Any(c =>
+                        c.Shape != ConnectorProfileType.Round || Math.Abs(Unidades.DnMm(c) - _dnMm) > TracadoRamal.ToleranciaDeDnMm ||
                         DistanciaDoEixo(c.Origin, _inicio, _eixo) > ToleranciaPes)))
                     throw new InvalidOperationException("A divisão alterou o tipo, DN, nível ou eixo da principal.");
                 foreach (var metade in metades)
@@ -377,17 +377,17 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 var extremos = new List<XYZ>();
                 foreach (Pipe metade in metades)
                 {
-                    Connector[] ligadas = Pontas(metade).Where(c => portas.Any(p => Ligados(p, c))).ToArray();
+                    Connector[] ligadas = LeituraDeTubo.Pontas(metade).Where(c => portas.Any(p => Ligados(p, c))).ToArray();
                     if (ligadas.Length != 1) throw new InvalidOperationException("A junção não ficou ligada às duas metades da principal.");
                     Connector interna = ligadas[0];
-                    Connector externa = Pontas(metade).Single(c => c.Id != interna.Id);
-                    if (Math.Abs(DnMm(interna) - _dnMm) > TracadoRamal.ToleranciaDeDnMm ||
+                    Connector externa = LeituraDeTubo.Pontas(metade).Single(c => c.Id != interna.Id);
+                    if (Math.Abs(Unidades.DnMm(interna) - _dnMm) > TracadoRamal.ToleranciaDeDnMm ||
                         (interna.Origin - externa.Origin).DotProduct(_centro - externa.Origin) <= 0 ||
                         (_centro - interna.Origin).DotProduct(interna.Origin - externa.Origin) < -ToleranciaPes * interna.Origin.DistanceTo(externa.Origin))
                         throw new InvalidOperationException("Uma metade da principal ultrapassou o centro da junção.");
                     extremos.Add(externa.Origin);
                     Connector naPeca = portas.Single(p => Ligados(p, interna));
-                    if (Math.Abs(DnMm(naPeca) - _dnMm) > TracadoRamal.ToleranciaDeDnMm)
+                    if (Math.Abs(Unidades.DnMm(naPeca) - _dnMm) > TracadoRamal.ToleranciaDeDnMm)
                         throw new InvalidOperationException("A junção alterou o DN da principal.");
                     principais.Add(naPeca.Id);
                 }
@@ -415,16 +415,16 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             private bool BracoLigado(Connector braco, Connector ramo)
             {
                 _reducaoId = null;
-                if (Ligados(braco, ramo)) return Math.Abs(DnMm(braco) - DnMm(ramo)) <= TracadoRamal.ToleranciaDeDnMm;
+                if (Ligados(braco, ramo)) return Math.Abs(Unidades.DnMm(braco) - Unidades.DnMm(ramo)) <= TracadoRamal.ToleranciaDeDnMm;
                 // NewTeeFitting pode acrescentar uma redução que não aparece no seu valor de retorno.
-                if (DnMm(braco) <= DnMm(ramo) + TracadoRamal.ToleranciaDeDnMm) return false;
+                if (Unidades.DnMm(braco) <= Unidades.DnMm(ramo) + TracadoRamal.ToleranciaDeDnMm) return false;
                 foreach (Connector r in braco.AllRefs)
                 {
                     if (r.Owner is FamilyInstance && r.ConnectorType == ConnectorType.End && Ligados(braco, r) &&
-                        Math.Abs(DnMm(braco) - DnMm(r)) <= TracadoRamal.ToleranciaDeDnMm &&
+                        Math.Abs(Unidades.DnMm(braco) - Unidades.DnMm(r)) <= TracadoRamal.ToleranciaDeDnMm &&
                         Portas((FamilyInstance)r.Owner) is Connector[] bocas && bocas.Length == 2 &&
                         bocas.Any(c => c.Id != r.Id && Ligados(c, ramo) &&
-                            Math.Abs(DnMm(c) - DnMm(ramo)) <= TracadoRamal.ToleranciaDeDnMm))
+                            Math.Abs(Unidades.DnMm(c) - Unidades.DnMm(ramo)) <= TracadoRamal.ToleranciaDeDnMm))
                     {
                         _reducaoId = r.Owner.Id;
                         return true;

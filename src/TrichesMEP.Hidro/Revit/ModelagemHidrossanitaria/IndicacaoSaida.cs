@@ -1,13 +1,12 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Runtime.InteropServices;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
 using Autodesk.Revit.UI.Selection;
-using TrichesMEP.Hidro.Core.Infra;
+using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 using Cancelada = Autodesk.Revit.Exceptions.OperationCanceledException;
+using static TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria.JanelaNativa;
 
 namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 {
@@ -27,8 +26,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             var vista=ui.ActiveGraphicalView;
             if(!(vista is ViewPlan) && !(vista is View3D v3 && !v3.IsPerspective))
                 throw new ArgumentException("Indique a saída em planta ou em vista 3D ortográfica.");
-            var janela=ui.GetOpenUIViews().First(v=>v.ViewId==vista.Id);
-            var area=SessaoTracadoRamal.AreaDaVista(ui,vista.Id);
+            var janela = JanelaDaVista.Obter(ui, vista.Id);
+            var area = JanelaDaVista.Area(janela);
             using(var clique=new CliqueNaVista(ui.Application.MainWindowHandle,area))
             {
                 Reference referencia;
@@ -38,10 +37,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 }
                 catch(Cancelada) when(clique.Livre && ui.ActiveGraphicalView?.Id==vista.Id)
                 {
-                    var ret=janela.GetWindowRectangle();
-                    var cantos=janela.GetZoomCorners();
-                    var camera=new QuadroCursorRamal(ret.Left,ret.Top,ret.Right,ret.Bottom,cantos[0].EmMm(),cantos[1].EmMm(),
-                        vista.RightDirection.SemUnidade(),vista.UpDirection.SemUnidade());
+                    var camera = JanelaDaVista.CapturarCamera(janela, vista);
                     if(!camera.TentarProjetar(clique.X,clique.Y,out var tela) ||
                         !ProjecaoCursorRamal.TentarNoNivel(tela,vista.ViewDirection.SemUnidade(),centro.EmMm(),out var noNivel))
                         throw new ArgumentException("Incline a vista para enxergar o piso ou indique o rumo em planta.");
@@ -56,7 +52,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 if(elemento.Location is LocationCurve lc && lc.Curve is Line eixo)
                 {
                     var a=eixo.GetEndPoint(0); var b=eixo.GetEndPoint(1);
-                    return ProjecaoCursorRamal.PontoNoEixoEmPlanta(ponto.EmMm(),centro.Z*304.8,a.EmMm(),b.EmMm()).EmPes();
+                    return ProjecaoCursorRamal.PontoNoEixoEmPlanta(ponto.EmMm(),centro.Z*Medida.MmPorPe,a.EmMm(),b.EmMm()).EmPes();
                 }
                 if(elemento.Location is LocationPoint loc) return new XYZ(ponto.X,ponto.Y,loc.Point.Z);
                 var caixa=elemento.get_BoundingBox(vista);
@@ -69,8 +65,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         // mouse: se o seletor permaneceu aberto após processá-la, devolver o pixel ao comando.
         private sealed class CliqueNaVista : IDisposable
         {
-            private const uint EsquerdoDown=0x201,EsquerdoUp=0x202,KeyDown=0x100,KeyUp=0x101;
-            private static readonly List<CliqueNaVista> Retidos=new List<CliqueNaVista>();
+            private const uint EsquerdoDown=0x201,EsquerdoUp=0x202;
             private readonly IntPtr _dono,_vista;
             private readonly AreaViewportRamal _area;
             private readonly Hook _callback;
@@ -83,16 +78,10 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 
             public CliqueNaVista(IntPtr dono,AreaViewportRamal area)
             {
-                _dono=dono; _area=area; _vista=EntradaViewportRamal.LocalizarVista(dono,area);
-                if(_vista==IntPtr.Zero)
-                {
-                    var ponto=new Pixel { X=(area.Esquerda+area.Direita)/2,Y=(area.Topo+area.Base)/2 };
-                    for(var j=WindowFromPoint(ponto);j!=IntPtr.Zero && GetWindowThreadProcessId(j,out _)==GetCurrentThreadId();j=GetParent(j))
-                        if(JanelaNativa.Area(j,out var encontrada) && area.MesmaArea(encontrada)) { _vista=j; break; }
-                }
+                _dono=dono; _area=area; _vista=VistaDaSelecao(dono, area);
                 if(_vista==IntPtr.Zero) throw new InvalidOperationException("A janela gráfica do Revit não está disponível para a indicação.");
                 _callback=Observar;
-                _hook=SetWindowsHookEx(3,_callback,IntPtr.Zero,GetCurrentThreadId());
+                _hook=ObservarMensagens(_callback);
                 if(_hook==IntPtr.Zero) throw new InvalidOperationException("Não foi possível iniciar a indicação na janela do Revit.");
             }
             private IntPtr Observar(int codigo,IntPtr retirada,IntPtr endereco)
@@ -108,21 +97,19 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                         naVista=sobCursor==_vista || IsChild(_vista,sobCursor);
                     }
                     if(m.Tipo==0x113 && m.Janela==IntPtr.Zero && _timer!=UIntPtr.Zero &&
-                        unchecked((ulong)m.Tecla.ToInt64())==_timer.ToUInt64())
+                        unchecked((ulong)m.WParam.ToInt64())==_timer.ToUInt64())
                     {
                         Desarmar();
                         var frente=GetForegroundWindow();
-                        if((frente==_dono || frente==GetAncestor(_vista,2)) && GetKeyState(27)>=0)
+                        if((frente==_dono || frente==GetAncestor(_vista,2)) && GetKeyState(Esc)>=0)
                         {
                             // Apenas esta mensagem do temporizador encerra a seleção no vazio.
                             // Um Esc recebido do teclado (ou de automação) continua cancelando.
-                            Livre=true; m.Janela=_alvo; m.Tipo=KeyDown; m.Tecla=new IntPtr(27);
-                            m.Parametro=new IntPtr(0x10001);
-                            Marshal.StructureToPtr(m,endereco,false);
-                            PostMessage(_alvo,KeyUp,new IntPtr(27),new IntPtr(unchecked((int)0xc0010001)));
+                            Livre=true;
+                            m.ConverterEmEsc(endereco, _alvo);
                         }
                     }
-                    else if(m.Tipo==KeyDown && m.Tecla.ToInt64()==27) { Livre=false; Desarmar(); }
+                    else if(m.Tipo==KeyDown && m.WParam.ToInt64()==Esc) { Livre=false; Desarmar(); }
                     else if(m.Tipo==EsquerdoDown)
                     {
                         Desarmar(); Livre=false; _pressionado=naVista && _area.Contem(m.Pos.X,m.Pos.Y);
@@ -148,29 +135,10 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             public void Dispose()
             {
                 _ativo=false; Desarmar();
-                if(_hook==IntPtr.Zero) return;
-                if(UnhookWindowsHookEx(_hook)) _hook=IntPtr.Zero;
-                else Retidos.Add(this);
+                RemoverOuReter(ref _hook, _callback);
             }
-            [StructLayout(LayoutKind.Sequential)] private struct Pixel { public int X,Y; }
-            [StructLayout(LayoutKind.Sequential)] private struct Mensagem {
-                public IntPtr Janela; public uint Tipo; public IntPtr Tecla,Parametro; public uint Tempo; public Pixel Pos; public uint Privado;
-            }
-            private delegate IntPtr Hook(int codigo,IntPtr removida,IntPtr endereco);
-            [DllImport("user32.dll")] private static extern IntPtr SetWindowsHookEx(int tipo,Hook callback,IntPtr modulo,uint thread);
-            [DllImport("user32.dll")] private static extern bool UnhookWindowsHookEx(IntPtr hook);
-            [DllImport("user32.dll")] private static extern IntPtr CallNextHookEx(IntPtr hook,int codigo,IntPtr removida,IntPtr endereco);
             [DllImport("user32.dll")] private static extern UIntPtr SetTimer(IntPtr janela,UIntPtr id,uint duracao,IntPtr callback);
             [DllImport("user32.dll")] private static extern bool KillTimer(IntPtr janela,UIntPtr id);
-            [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr janela,uint msg,IntPtr wParam,IntPtr lParam);
-            [DllImport("user32.dll")] private static extern short GetKeyState(int tecla);
-            [DllImport("user32.dll")] private static extern bool IsChild(IntPtr pai,IntPtr janela);
-            [DllImport("user32.dll")] private static extern IntPtr WindowFromPoint(Pixel pos);
-            [DllImport("user32.dll")] private static extern IntPtr GetParent(IntPtr janela);
-            [DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr janela,uint tipo);
-            [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
-            [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr janela,out uint processo);
-            [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
         }
     }
 }

@@ -4,6 +4,7 @@ using System.Linq;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Mechanical;
 using Autodesk.Revit.DB.Plumbing;
+using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 
 namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
@@ -26,14 +27,14 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 
         internal static PipingSystemType Sistema(Connector c)
         {
-            if (c.Owner is Pipe p) return MontadorRamal.Sistema(p);
+            if (c.Owner is Pipe p) return LeituraDeTubo.Sistema(p);
             var doc = c.Owner.Document;
             var id = c.MEPSystem?.GetTypeId() ?? c.Owner.get_Parameter(BuiltInParameter.RBS_PIPING_SYSTEM_TYPE_PARAM)?.AsElementId();
             if (id != null && doc.GetElement(id) is PipingSystemType sistema) return sistema;
             // Em uma junção com boca livre, o sistema pode estar informado só nos tubos de passagem.
             var tipos = Portas(c.Owner).Connectors.Cast<Connector>().Where(PortaRedonda)
                 .SelectMany(b => b.AllRefs.Cast<Connector>().Where(r => r.Owner is Pipe && r.ConnectorType == ConnectorType.End && b.IsConnectedTo(r)))
-                .Select(r => MontadorRamal.Sistema((Pipe)r.Owner)).Where(s => s != null)
+                .Select(r => LeituraDeTubo.Sistema((Pipe)r.Owner)).Where(s => s != null)
                 .GroupBy(s => s.Id.IntegerValue).ToArray();
             return tipos.Length == 1 ? tipos[0].First() : null;
         }
@@ -80,14 +81,14 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     var eixo = c.CoordinateSystem.BasisZ.Normalize();
                     if (eixo.Z < -0.0001 || (e is FamilyInstance && c.AssignedFlowDirection == FlowDirectionType.Out)) continue;
                     var ponto = c.Origin.EmMm();
-                    double dn = MontadorRamal.DnMm(c);
+                    double dn = Unidades.DnMm(c);
                     candidatos.Add(new DestinoSanitario(e.Id.IntegerValue,c.Id,rede.Value,ponto,eixo.SemUnidade(),dn));
                     rotulos.Add($"{s.Name} · boca {c.Id} · DN {dn:0} · X {ponto.X:0}, Y {ponto.Y:0}, Z {ponto.Z:0} mm");
                 }
                 // Uma boca livre explicitamente selecionada mantém o fluxo original. Se o tubo
                 // vertical só tiver bocas ocupadas, seguir a passagem até a espera do pavimento.
                 if (candidatos.Count == 0 && e is Pipe coluna && PrumadaDeDescarga.Vertical(coluna) &&
-                    MontadorRamal.Sistema(coluna)?.SystemClassification == MEPSystemClassification.Sanitary)
+                    LeituraDeTubo.Sistema(coluna)?.SystemClassification == MEPSystemClassification.Sanitary)
                 {
                     var destinoDaColuna = PrumadaDeDescarga.Resolver(doc,coluna,null,pecas,escolher);
                     candidatos.Add(destinoDaColuna);
@@ -125,11 +126,11 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             var alvo = portas?.Lookup(destino.ConectorId);
             var ponto = destino.PontoMm.EmPes();
             var chegada = ConexoesDaPrevia.Ponta(ramal,ponto);
-            const double toleranciaPes = 0.5/304.8;
+            const double toleranciaPes = 0.5/Medida.MmPorPe;
             if (alvo == null || !PortaRedonda(alvo) || alvo.IsConnected || chegada.IsConnected ||
                 alvo.Origin.DistanceTo(ponto) > toleranciaPes || chegada.Origin.DistanceTo(ponto) > toleranciaPes ||
-                Math.Abs(MontadorRamal.DnMm(alvo)-MontadorRamal.DnMm(chegada)) > 0.5 ||
-                Sistema(alvo)?.Id != MontadorRamal.Sistema(ramal)?.Id ||
+                Math.Abs(Unidades.DnMm(alvo)-Unidades.DnMm(chegada)) > 0.5 ||
+                Sistema(alvo)?.Id != LeituraDeTubo.Sistema(ramal)?.Id ||
                 alvo.CoordinateSystem.BasisZ.AngleTo(-chegada.CoordinateSystem.BasisZ) > Math.PI/90)
                 throw new InvalidOperationException("A boca, o sistema, o DN ou o eixo da chegada diverge do destino.");
             var demais = portas.Connectors.Cast<Connector>().Where(PortaRedonda).Where(c => c.Id != alvo.Id)
@@ -169,7 +170,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             {
                 var bocas = ConexoesDaPrevia.PortasFisicas(luva).ToArray();
                 bool Ligada(Connector b,Connector c) => b.IsConnectedTo(c) && b.Origin.DistanceTo(c.Origin) <= toleranciaPes &&
-                    Math.Abs(MontadorRamal.DnMm(b)-MontadorRamal.DnMm(c)) <= 0.5;
+                    Math.Abs(Unidades.DnMm(b)-Unidades.DnMm(c)) <= 0.5;
                 if (bocas.Length == 2 && bocas.Any(b => Ligada(b,chegada)) && bocas.Any(b => Ligada(b,alvo)))
                 {
                     if (dono is Pipe)
@@ -177,10 +178,10 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                         double aparo = (origem-alvo.Origin).DotProduct(eixo);
                         double comprimentoLuva = Math.Abs((bocas[0].Origin-bocas[1].Origin).DotProduct(eixo));
                         if (aparo < -toleranciaPes)
-                            throw new InvalidOperationException($"A luva exigiria prolongar o tubo receptor em {-aparo*304.8:0.#} mm.");
+                            throw new InvalidOperationException($"A luva exigiria prolongar o tubo receptor em {-aparo*Medida.MmPorPe:0.#} mm.");
                         if (aparo > comprimentoLuva+toleranciaPes)
-                            throw new InvalidOperationException($"O aparo de {aparo*304.8:0.#} mm excede os {comprimentoLuva*304.8:0.#} mm entre as bocas da luva.");
-                        if (aparo > toleranciaPes) aparoMm = aparo*304.8;
+                            throw new InvalidOperationException($"O aparo de {aparo*Medida.MmPorPe:0.#} mm excede os {comprimentoLuva*Medida.MmPorPe:0.#} mm entre as bocas da luva.");
+                        if (aparo > toleranciaPes) aparoMm = aparo*Medida.MmPorPe;
                     }
                     return luva;
                 }

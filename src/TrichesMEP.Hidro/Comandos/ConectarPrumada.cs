@@ -50,7 +50,7 @@ namespace TrichesMEP.Hidro.Comandos
                     vista, (Pipe)doc.GetElement(idPrumada), alturaMm, forma);
                 try
                 {
-                    using (var teclas = new EnterNaSelecao(aplicacao.MainWindowHandle, SessaoTracadoRamal.AreaDaVista(ui, vista.Id)))
+                    using (var teclas = new EnterNaSelecao(aplicacao.MainWindowHandle, JanelaDaVista.Area(ui, vista.Id)))
                         while (true)
                         {
                             string instrucao = InstrucaoDoTubo;
@@ -190,7 +190,7 @@ namespace TrichesMEP.Hidro.Comandos
             private readonly bool _vertical;
             internal FiltroDeVentilacao(bool vertical) { _vertical = vertical; }
             public bool AllowElement(Element elemento) => elemento is Pipe tubo && PrumadaDeDescarga.Vertical(tubo) == _vertical &&
-                MontadorRamal.Sistema(tubo) is PipingSystemType sistema && MontadorVentilacaoRamal.EhDeVentilacao(sistema);
+                LeituraDeTubo.Sistema(tubo) is PipingSystemType sistema && MontadorVentilacaoRamal.EhDeVentilacao(sistema);
             public bool AllowReference(Reference referencia, XYZ ponto) => false;
         }
     }

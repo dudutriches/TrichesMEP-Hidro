@@ -7,6 +7,10 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
 {
     internal static class DadosDaMangueira
     {
+        internal const string Referencia = "Referência Haenke";
+        internal const string Femea = "Fêmea giratória";
+        internal const string Macho = "Macho fixo";
+
         // Tipo, nível, elevação e plano são determinados pela nova hospedagem.
         private static readonly HashSet<BuiltInParameter> Colocacao = new HashSet<BuiltInParameter>
         {

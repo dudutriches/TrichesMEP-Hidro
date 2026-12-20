@@ -4,6 +4,7 @@ using System.Linq;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Mechanical;
 using Autodesk.Revit.DB.Plumbing;
+using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 
 namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
@@ -32,7 +33,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         {
             var vizinhas = porta.AllRefs.Cast<Connector>().Where(c => c.Owner.Id != porta.Owner.Id &&
                 c.ConnectorType == ConnectorType.End && c.Domain == Domain.DomainPiping &&
-                porta.IsConnectedTo(c) && c.IsConnectedTo(porta) && c.Origin.DistanceTo(porta.Origin)*304.8 <= .5).ToArray();
+                porta.IsConnectedTo(c) && c.IsConnectedTo(porta) && c.Origin.DistanceTo(porta.Origin)*Medida.MmPorPe <= .5).ToArray();
             if (vizinhas.Length != 1)
                 throw new InvalidOperationException("Uma das bocas da alça de ventilação ficou sem encaixe físico recíproco.");
             return vizinhas[0];

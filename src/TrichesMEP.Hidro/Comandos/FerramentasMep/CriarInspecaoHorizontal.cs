@@ -15,8 +15,8 @@ namespace TrichesMEP.Hidro.Comandos.FerramentasMep
 
         private static void Executar(UIDocument ui)
         {
-            var coletor = FluxoRamal.PedirPonto(ui, "Selecione o coletor, no lado da saída que deseja manter.", null);
-            var ramal = FluxoRamal.PedirPonto(ui, "Selecione o ramal perpendicular, no lado que deseja manter.", coletor.Tubo.Id);
+            var coletor = SelecaoMep.PedirPontoNoTrecho(ui, "Selecione o coletor, no lado da saída que deseja manter.", null);
+            var ramal = SelecaoMep.PedirPontoNoTrecho(ui, "Selecione o ramal perpendicular, no lado que deseja manter.", coletor.Tubo.Id);
             FluxoInspecao.AplicarSelecaoHorizontal(coletor.Tubo, coletor.Ponto, ramal.Tubo, ramal.Ponto, (minimo, substituir) =>
             {
                 if (!JanelaInspecao.EscolherHorizontal(ui.Application.MainWindowHandle, minimo, substituir, out double comprimento))

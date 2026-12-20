@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Plumbing;
+using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 
 namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
@@ -20,7 +21,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         internal static IEnumerable<TentativaJuncao> Tentativas(Document doc, NoConexaoSanitaria no, Pipe[] tubos)
         {
             bool inverter = tubos[1].Diameter > tubos[0].Diameter;
-            bool diferente = tubos.Any(t => Math.Abs(t.Diameter-tubos[0].Diameter)*304.8 > 0.5);
+            bool diferente = tubos.Any(t => Math.Abs(t.Diameter-tubos[0].Diameter)*Medida.MmPorPe > 0.5);
             var tipo = (PipeType)doc.GetElement(tubos[inverter ? 1 : 0].GetTypeId());
             var rp = tipo.RoutingPreferenceManager;
             // A porta marcada já traz a Direcao no plano do tronco (q_tronco·cos 45°): o exemplar a segue e o tubo aparado fica
@@ -76,9 +77,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             if (tentativa.Reduzir)
                 for (int i=0;i<tubos.Length;i++)
                 {
-                    if (Math.Abs(tubos[i].Diameter-dn)*304.8<0.5) continue;
+                    if (Math.Abs(tubos[i].Diameter-dn)*Medida.MmPorPe<0.5) continue;
                     var eixo=((LocationCurve)tubos[i].Location).Curve;
-                    trabalho[i]=Pipe.Create(doc,MontadorRamal.Sistema(tubos[i]).Id,tubos[i].GetTypeId(),
+                    trabalho[i]=Pipe.Create(doc,LeituraDeTubo.Sistema(tubos[i]).Id,tubos[i].GetTypeId(),
                         tubos[i].ReferenceLevel.Id,eixo.GetEndPoint(0),eixo.GetEndPoint(1));
                     trabalho[i].get_Parameter(BuiltInParameter.RBS_PIPE_DIAMETER_PARAM).Set(dn);
                 }

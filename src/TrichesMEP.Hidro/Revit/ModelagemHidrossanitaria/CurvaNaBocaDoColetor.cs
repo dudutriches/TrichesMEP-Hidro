@@ -4,6 +4,7 @@ using System.Linq;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Mechanical;
 using Autodesk.Revit.DB.Plumbing;
+using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 
 namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
@@ -30,7 +31,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                         if (!(f.MEPModel is MechanicalFitting mf) || mf.PartType != PartType.Elbow) continue;
                         var p = ConexoesDaPrevia.PortasFisicas(f).ToArray();
                         if (p.Length != 2 || p.Any(b => !DestinosDeDescarga.PortaRedonda(b) ||
-                            Math.Abs(b.Radius*2-receptor.Diameter)*304.8 > 0.5)) continue;
+                            Math.Abs(b.Radius*2-receptor.Diameter)*Medida.MmPorPe > 0.5)) continue;
                         var u = p[0].CoordinateSystem.BasisZ.Normalize();
                         var v = p[1].CoordinateSystem.BasisZ.Normalize();
                         if (Math.Abs(u.AngleTo(v)*180/Math.PI-135) > 0.5) continue;
@@ -38,9 +39,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                         double distancia = (p[1].Origin-p[0].Origin).CrossProduct(v).DotProduct(n)/n.DotProduct(n);
                         var centro = p[0].Origin+u*distancia;
                         var segunda = p[1].Origin-centro;
-                        if (distancia >= 0 || segunda.DotProduct(v) <= 0 || segunda.CrossProduct(v).GetLength()*304.8 > .5) continue;
+                        if (distancia >= 0 || segunda.DotProduct(v) <= 0 || segunda.CrossProduct(v).GetLength()*Medida.MmPorPe > .5) continue;
                         // Uma dimensão única só representa um joelho com recuos iguais em ambas as bocas.
-                        if (Math.Abs(segunda.GetLength()+distancia)*304.8 <= .5) return -distancia*304.8;
+                        if (Math.Abs(segunda.GetLength()+distancia)*Medida.MmPorPe <= .5) return -distancia*Medida.MmPorPe;
                     }
                 }
             }
@@ -59,9 +60,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     foreach (var p in no.Portas.Where(p => p.NoInicio))
                     {
                         var t = topologia.Segmentos[p.IndiceSegmento].Trecho;
-                        if (t.Tipo != d.Rede || t.FimMm.EmPes().DistanceTo(d.PontoMm.EmPes())*304.8>.5) continue;
+                        if (t.Tipo != d.Rede || t.FimMm.EmPes().DistanceTo(d.PontoMm.EmPes())*Medida.MmPorPe>.5) continue;
                         var eixo = t.FimMm.EmPes()-t.InicioMm.EmPes();
-                        if (Math.Abs(eixo.GetLength()*304.8-d.RecuoCurva45Mm.Value)>.5) continue;
+                        if (Math.Abs(eixo.GetLength()*Medida.MmPorPe-d.RecuoCurva45Mm.Value)>.5) continue;
                         int montante = no.Portas.Single(o => o.IndiceSegmento!=p.IndiceSegmento).IndiceSegmento;
                         terminais[no] = (d,p.IndiceSegmento,montante,receptor);
                     }
@@ -72,17 +73,17 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 
         internal static FamilyInstance Ligar(Document doc, Pipe montante, Pipe receptor, DestinoSanitario destino, XYZ vertice)
         {
-            const double tolerancia = 0.5/304.8;
+            const double tolerancia = 0.5/Medida.MmPorPe;
             var alvo = receptor.ConnectorManager.Lookup(destino.ConectorId);
-            var sistema = MontadorRamal.Sistema(receptor);
+            var sistema = LeituraDeTubo.Sistema(receptor);
             var normal = destino.DirecaoExterna;
             if (alvo == null || !DestinosDeDescarga.PortaRedonda(alvo) || sistema == null ||
                 TiposDeTuboDaPrevia.RedeDoSistema(sistema.SystemClassification,sistema.Name)!=destino.Rede ||
-                Math.Abs(MontadorRamal.DnMm(alvo)-destino.DnMm)>.5 ||
+                Math.Abs(Unidades.DnMm(alvo)-destino.DnMm)>.5 ||
                 alvo.CoordinateSystem.BasisZ.AngleTo(new XYZ(normal.X,normal.Y,normal.Z))>.001)
                 throw new InvalidOperationException("A boca escolhida mudou desde o planejamento.");
             var entrada = ConexoesDaPrevia.Ponta(montante,vertice);
-            var demais = MontadorRamal.Pontas(receptor).Single(p => p.Id != alvo.Id);
+            var demais = LeituraDeTubo.Pontas(receptor).Single(p => p.Id != alvo.Id);
             var pontoFixo = demais.Origin;
             int idFixo = demais.Id;
             var externos = demais.AllRefs.Cast<Connector>().Where(c => c.Owner.Id != receptor.Id && c.ConnectorType == ConnectorType.End &&
@@ -90,8 +91,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             var origem = destino.PontoMm.EmPes();
             var eixo = alvo.CoordinateSystem.BasisZ;
             if (alvo.IsConnected || entrada.IsConnected || alvo.Origin.DistanceTo(origem)>tolerancia ||
-                Math.Abs(MontadorRamal.DnMm(alvo)-MontadorRamal.DnMm(entrada))>.5 ||
-                sistema.Id != MontadorRamal.Sistema(montante)?.Id)
+                Math.Abs(Unidades.DnMm(alvo)-Unidades.DnMm(entrada))>.5 ||
+                sistema.Id != LeituraDeTubo.Sistema(montante)?.Id)
                 throw new InvalidOperationException("As bocas do joelho terminal não estão disponíveis para o encaixe.");
             var curva = doc.Create.NewElbowFitting(entrada,alvo);
             doc.Regenerate();
@@ -101,8 +102,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             var fixo = receptor.ConnectorManager.Lookup(idFixo);
             var novasLigacoes = fixo.AllRefs.Cast<Connector>().Where(c => c.Owner.Id!=receptor.Id && c.ConnectorType==ConnectorType.End &&
                 fixo.IsConnectedTo(c) && c.IsConnectedTo(fixo)).ToArray();
-            var antes = (origem-pontoFixo)*304.8;
-            var depois = (alvo.Origin-fixo.Origin)*304.8;
+            var antes = (origem-pontoFixo)*Medida.MmPorPe;
+            var depois = (alvo.Origin-fixo.Origin)*Medida.MmPorPe;
             double projecao = Math.Sqrt(antes.X*antes.X+antes.Y*antes.Y);
             double projecaoFinal = Math.Sqrt(depois.X*depois.X+depois.Y*depois.Y);
             if (alvo.Origin.DistanceTo(origem)>tolerancia || fixo.Origin.DistanceTo(pontoFixo)>tolerancia ||
@@ -113,7 +114,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             entrada = ConexoesDaPrevia.Ponta(montante,vertice);
             bool Ligada(Connector p,Connector q) => p.IsConnectedTo(q) && q.IsConnectedTo(p) &&
                 p.Origin.DistanceTo(q.Origin)<=tolerancia && p.CoordinateSystem.BasisZ.AngleTo(-q.CoordinateSystem.BasisZ)<Math.PI/90 &&
-                Math.Abs(MontadorRamal.DnMm(p)-MontadorRamal.DnMm(q))<=.5;
+                Math.Abs(Unidades.DnMm(p)-Unidades.DnMm(q))<=.5;
             if (bocas.Length!=2 || !bocas.Any(p => Ligada(p,alvo)) || !bocas.Any(p => Ligada(p,entrada)))
                 throw new InvalidOperationException("As duas bocas do joelho precisam estar ligadas aos tubos.");
             double angulo = 180-bocas[0].CoordinateSystem.BasisZ.AngleTo(bocas[1].CoordinateSystem.BasisZ)*180/Math.PI;

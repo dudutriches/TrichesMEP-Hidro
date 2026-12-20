@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Plumbing;
-using TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria;
 
 namespace TrichesMEP.Hidro.Revit.FerramentasMep
 {
@@ -24,7 +23,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             var tubo = elemento as Pipe;
             Tubo = tubo != null;
             Rede = tubo?.MEPSystem?.Id;
-            TipoDeSistema = tubo == null ? null : MontadorRamal.Sistema(tubo)?.Id;
+            TipoDeSistema = tubo == null ? null : LeituraDeTubo.Sistema(tubo)?.Id;
             Diametro = tubo?.Diameter ?? 0;
             var gerente = tubo?.ConnectorManager ?? (elemento as FamilyInstance)?.MEPModel?.ConnectorManager;
             Portas = gerente?.Connectors.Cast<Connector>().Where(Fisica).ToDictionary(c => c.Id, c => new Porta(c));

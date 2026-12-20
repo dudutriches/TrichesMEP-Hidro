@@ -81,7 +81,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     var situacao = tubo.GetPhaseStatus(fase);
                     if (situacao != ElementOnPhaseStatus.New && situacao != ElementOnPhaseStatus.Existing) continue;
                 }
-                var sistema = MontadorRamal.Sistema(tubo);
+                var sistema = LeituraDeTubo.Sistema(tubo);
                 var classe = sistema?.SystemClassification;
                 if (classe != MEPSystemClassification.Sanitary && classe != MEPSystemClassification.Vent)
                 { if (sistema != null) _usadosEmOutrasRedes.Add(tubo.GetTypeId().IntegerValue); continue; }

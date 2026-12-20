@@ -49,7 +49,7 @@ namespace TrichesMEP.Hidro.Comandos
                 if (escolhido < 0) return Result.Cancelled;
                 var sistemaVent = sistemas[escolhido].Id;
                 VentilacaoMontada atual = null;
-                using (var teclas = new EnterNaSelecao(aplicacao.MainWindowHandle, SessaoTracadoRamal.AreaDaVista(ui, vista.Id)))
+                using (var teclas = new EnterNaSelecao(aplicacao.MainWindowHandle, JanelaDaVista.Area(ui, vista.Id)))
                     while (true)
                     {
                         Reference escolha;
@@ -94,7 +94,7 @@ namespace TrichesMEP.Hidro.Comandos
         private sealed class FiltroDeEsgoto : ISelectionFilter
         {
             public bool AllowElement(Element elemento) => elemento is Pipe tubo &&
-                MontadorRamal.Sistema(tubo)?.SystemClassification == MEPSystemClassification.Sanitary;
+                LeituraDeTubo.Sistema(tubo)?.SystemClassification == MEPSystemClassification.Sanitary;
             public bool AllowReference(Reference referencia, XYZ ponto) => false;
         }
     }

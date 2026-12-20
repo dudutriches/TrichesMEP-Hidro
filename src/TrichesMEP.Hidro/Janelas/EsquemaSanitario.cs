@@ -67,8 +67,8 @@ namespace TrichesMEP.Hidro.Janelas
                 Point a = Tela(t.InicioMm), b = Tela(t.FimMm);
                 var cor = Cor(t.Tipo);
                 var direcao = b - a;
-                var dica = JanelaOneClickModelling.Rede(t.Tipo) + " · DN " + JanelaOneClickModelling.F(t.DnMm, "0.#")
-                    + (t.DeclividadeAteAFace.HasValue ? " · " + JanelaOneClickModelling.F(Math.Abs(t.DeclividadeAteAFace.Value), "0.##") + "%" : " · Vertical");
+                var dica = RotulosSanitarios.Rede(t.Tipo) + " · DN " + RotulosSanitarios.Formatar(t.DnMm, "0.#")
+                    + (t.DeclividadeAteAFace.HasValue ? " · " + RotulosSanitarios.Formatar(Math.Abs(t.DeclividadeAteAFace.Value), "0.##") + "%" : " · Vertical");
                 if (direcao.Length < 1)
                 {
                     Marcar(b, cor, Brushes.White, 8, dica);
@@ -89,7 +89,7 @@ namespace TrichesMEP.Hidro.Janelas
             foreach (var peca in pecas)
             {
                 Point p = Tela(peca.SaidaMm);
-                var dica = JanelaOneClickModelling.NomePeca(peca);
+                var dica = RotulosSanitarios.NomePeca(peca);
                 Marcar(p, Brushes.Black, Brushes.White, 8, dica);
                 var rotulo = new TextBlock { Text = dica, FontSize = 11, ToolTip = dica,
                     Foreground = Brushes.Black, Background = Brushes.White };

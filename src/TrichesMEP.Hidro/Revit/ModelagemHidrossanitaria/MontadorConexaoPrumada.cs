@@ -66,32 +66,10 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             double alturaMm, int forma)
         {
             // 1. Conferências de entrada.
-            var sistemaTubo = MontadorRamal.Sistema(tubo);
-            if (!((tubo.Location as LocationCurve)?.Curve is Line) || tubo.IsPlaceholder || sistemaTubo == null ||
-                !MontadorVentilacaoRamal.EhDeVentilacao(sistemaTubo) || PrumadaDeDescarga.Vertical(tubo))
-                throw new RecusaVentilacao("Clique num tubo reto de ventilação.");
-            if (tubo.Pinned) throw new RecusaVentilacao("O tubo de ventilação está fixado. Desafixe para ligar.");
-            if (tubo.GroupId != ElementId.InvalidElementId) throw new RecusaVentilacao("O tubo de ventilação está dentro de um grupo.");
-            if (tubo.ReferenceLevel == null) throw new RecusaVentilacao("O tubo de ventilação não tem nível de referência.");
-            var sistemaPrumada = MontadorRamal.Sistema(prumada);
-            if (!PrumadaDeDescarga.Vertical(prumada) || prumada.IsPlaceholder || sistemaPrumada == null ||
-                !MontadorVentilacaoRamal.EhDeVentilacao(sistemaPrumada))
-                throw new RecusaVentilacao("Clique numa prumada vertical de ventilação.");
-            ConferirPrumadaEditavel(prumada);
-            var ajustes = PipeSettings.GetPipeSettings(doc);
-            if (ajustes.FittingAngleUsage == FittingAngleUsage.UseSpecificAngles && !ajustes.GetSpecificFittingAngleStatus(45))
-                throw new RecusaVentilacao("Habilite 45° nas configurações de tubulação do projeto.");
+            var (sistemaTubo, sistemaPrumada) = ConferirEntrada(doc, tubo, prumada);
 
             // 2. Ponta: a livre; com as duas livres, a mais perto do clique (em planta, só X e Y).
-            var pontas = MontadorRamal.Pontas(tubo);
-            var livres = pontas.Where(c => !c.IsConnected).ToArray();
-            if (pontas.Length != 2 || livres.Length == 0)
-                throw new RecusaVentilacao("As duas pontas do tubo já estão ligadas: clique num tubo com ponta livre.");
-            double DoClique(XYZ p) => clique == null ? 0 : vista is ViewPlan
-                ? Math.Sqrt(Math.Pow(p.X - clique.X, 2) + Math.Pow(p.Y - clique.Y, 2)) : p.DistanceTo(clique);
-            var livre = livres.OrderBy(c => DoClique(c.Origin)).First();
-            int idPonta = livre.Id;
-            XYZ ponta = livre.Origin, presa = pontas.First(c => c.Id != idPonta).Origin;
+            var (idPonta, ponta, presa) = EscolherPonta(tubo, clique, vista);
             Ponto pontaMm = ponta.EmMm(), direcao = (ponta - presa).SemUnidade();
 
             // 3. Prumada e piso.
@@ -99,38 +77,13 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             double dnVent = tubo.Diameter * Mm;
             if (lida.DnMm < dnVent - 0.5)
                 throw new RecusaVentilacao($"A prumada (DN {lida.DnMm:0}) é menor que a ventilação (DN {dnVent:0}).");
-            var niveis = new FilteredElementCollector(doc).OfClass(typeof(Level)).Cast<Level>().ToArray();
-            var pavimentos = niveis.Where(l => l.get_Parameter(BuiltInParameter.LEVEL_IS_BUILDING_STORY)?.AsInteger() == 1).ToArray();
-            double[] Cotas(Level[] lista) => lista.Select(l => l.ProjectElevation * Mm).ToArray();
-            double zReferencia = tubo.ReferenceLevel.ProjectElevation * Mm;
-            if (!LigacaoNaPrumada.Piso(zReferencia, Cotas(niveis), Cotas(pavimentos), pontaMm.Z, alturaMm,
-                out double pisoMm, out double? seguinteMm))
-                throw new RecusaVentilacao("Não há pavimento acima da ponta para medir a altura.");
-            string piso = Math.Abs(pisoMm - zReferencia) < 0.001 ? tubo.ReferenceLevel.Name
-                : (pavimentos.Length > 0 ? pavimentos : niveis).OrderBy(l => Math.Abs(l.ProjectElevation * Mm - pisoMm)).First().Name;
-            // O nível que limita a altura por cima, para a recusa dizer de onde vem o limite.
-            string nivelSeguinte = !seguinteMm.HasValue ? null : (pavimentos.Length > 0 ? pavimentos : niveis)
-                .OrderBy(l => Math.Abs(l.ProjectElevation * Mm - seguinteMm.Value)).First().Name;
+            var niveis = IdentificarPiso(doc, tubo, pontaMm, alturaMm);
+            var (pisoMm, seguinteMm, piso, _) = niveis;
             double zPedidoMm = pisoMm + alturaMm;
 
             // 4. Espera: a junção dela tem de estar entre dois tubos da prumada, o coletor e o acesso das conferências.
             var espera = LigacaoNaPrumada.Espera(lida.Pecas, zPedidoMm, seguinteMm, lida.ZTopoMm, lida.DnMm, dnVent);
-            ElementId idJuncaoDaEspera = null, idAcimaDaEspera = null, idAbaixoDaEspera = null;
-            if (espera != null)
-            {
-                idJuncaoDaEspera = new ElementId(espera.ElementoId);
-                Pipe TrechoLigado(Connector boca) => boca.AllRefs.Cast<Connector>()
-                    .Where(r => r.ConnectorType == ConnectorType.End && r.Owner is Pipe && boca.IsConnectedTo(r))
-                    .Select(r => (Pipe)r.Owner).FirstOrDefault(t => lida.Trechos.Any(p => p.Id == t.Id));
-                var axiais = doc.GetElement(idJuncaoDaEspera) is FamilyInstance juncao
-                    ? ConexoesDaPrevia.PortasFisicas(juncao).Where(LeituraPrumadaVentilacao.Axial).ToArray() : new Connector[0];
-                var acima = axiais.Where(c => c.CoordinateSystem.BasisZ.Z > 0).Select(TrechoLigado).ToArray();
-                var abaixo = axiais.Where(c => c.CoordinateSystem.BasisZ.Z < 0).Select(TrechoLigado).ToArray();
-                if (acima.Length != 1 || abaixo.Length != 1 || acima[0] == null || abaixo[0] == null)
-                    throw new RecusaVentilacao($"A espera livre a {Metros(espera.ZMm - pisoMm)} m não está entre dois tubos da prumada.");
-                idAcimaDaEspera = acima[0].Id;
-                idAbaixoDaEspera = abaixo[0].Id;
-            }
+            var (idJuncaoDaEspera, idAcimaDaEspera, idAbaixoDaEspera) = TrechosDaEspera(doc, lida, espera, pisoMm);
 
             ElementId idTubo = tubo.Id, idPrumada = prumada.Id, idTipoDaPrumada = prumada.GetTypeId();
             ElementId idSistemaTubo = sistemaTubo.Id, idSistemaPrumada = sistemaPrumada.Id;
@@ -151,16 +104,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     try
                     {
                         var t = (Pipe)doc.GetElement(idTubo);
-                        MontadorRamal.PrincipalDividida divisao = null;
-                        DocumentacaoDasTomadas documentos = null;
-                        EncaixeDiretoDaInspecao encaixe = null;
-                        Pipe subida = null, coletor = null, acesso = null;
-                        FamilyInstance joelhoDoPe = null;
-                        ElementId idTrecho = null, redeDoTrecho = null;
-                        var cantos = new List<FamilyInstance>();
-                        var novos = new List<ElementId>();
+                        var montagem = new Montagem(doc, t);
                         int quantas = 0, indice = 0;
-                        double zMm = 0, grausDoPe = 90;
+                        double zMm = 0;
                         try
                         {
                             OperacoesMep.EmTransacao(doc, "Ligar a ventilação na prumada", () =>
@@ -172,69 +118,24 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                                 // editável no joelho, entra um tubo de 2 DN entre as peças.
                                 // shortcut: parâmetro só de tipo também cai no tubo entre peças; duplicar o tipo como o
                                 // Ventilar Ramal se o ensaio pedir.
-                                var medida = Medir(t, molde, juncaoDaEspera, espera?.ConectorId ?? -1, true);
-                                bool direto = medida.Direta;
-                                if (!direto) medida = Medir(t, molde, juncaoDaEspera, espera?.ConectorId ?? -1, false);
-                                double dMm = Math.Sqrt(Math.Pow(medida.Topo.X - medida.Centro.X, 2) +
-                                    Math.Pow(medida.Topo.Y - medida.Centro.Y, 2)) * Mm;
-                                double queda = medida.Centro.Z - medida.Topo.Z;
+                                var (topoMedido, dMm, queda, direto) = MedirEncaixe(t, molde, juncaoDaEspera, espera);
 
                                 // 6. Rotas.
-                                IReadOnlyList<RotaAtePrumada> rotas;
-                                if (espera == null)
-                                {
-                                    // shortcut: o eixo vem do meio do trecho clicado; numa prumada fora do prumo (até 1°) a
-                                    // subida pode não fechar no joelho e a ligação é recusada. Ler o eixo na cota se aparecer.
-                                    rotas = TracadoAtePrumada.Rotas(pontaMm, direcao, lida.EixoMm, dMm, lida.DnMm, dnVent);
-                                    if (rotas.Count == 0)
-                                        throw new RecusaVentilacao("Nenhum L cabe entre a ponta e a prumada: afaste ou aproxime a ponta.");
-                                    rotas = rotas.Where(r => LigacaoNaPrumada.LadoLivre(r.Lado, lida.Pecas, pisoMm, seguinteMm)).ToList();
-                                    if (rotas.Count == 0)
-                                        throw new RecusaVentilacao("Os lados da prumada que os L alcançam já têm outra ligação neste pavimento.");
-                                }
-                                else
-                                {
-                                    rotas = TracadoAtePrumada.RotasAteOPe(pontaMm, direcao, lida.EixoMm, medida.Topo.EmMm(), lida.DnMm, dnVent);
-                                    if (rotas.Count == 0)
-                                        throw new RecusaVentilacao($"Nenhum L chega à espera livre a {Metros(espera.ZMm - pisoMm)} m sem passar pela prumada.");
-                                }
+                                var rotas = TracarRotas(pontaMm, direcao, lida, dnVent, espera,
+                                    topoMedido, dMm, pisoMm, seguinteMm);
                                 quantas = rotas.Count;
                                 indice = (forma % quantas + quantas) % quantas;
                                 var rota = rotas[indice];
                                 XYZ lado = new XYZ(rota.Lado.X, rota.Lado.Y, 0), pe = rota.PeMm.EmPes();
 
                                 // 7. Altura: o corte cai no trecho que contém a cota; na espera, o topo medido já é o real.
-                                XYZ centro = null, topo = medida.Topo;
+                                XYZ centro = null, topo = topoMedido;
                                 Pipe trecho = null;
                                 zMm = espera?.ZMm ?? 0;
                                 if (espera == null)
                                 {
-                                    double? z = LigacaoNaPrumada.Altura(zPedidoMm, seguinteMm, lida.ZBaseMm, lida.ZTopoMm, lida.DnMm, lida.Pecas);
-                                    if (z.HasValue)
-                                        trecho = idsDosTrechos.Select(id => (Pipe)doc.GetElement(id)).FirstOrDefault(p =>
-                                            MontadorRamal.Pontas(p).Min(c => c.Origin.Z) * Mm <= z.Value &&
-                                            MontadorRamal.Pontas(p).Max(c => c.Origin.Z) * Mm >= z.Value);
-                                    if (trecho == null)
-                                    {
-                                        double limiteMm = Math.Min(lida.ZTopoMm, seguinteMm ?? double.PositiveInfinity) - 2 * lida.DnMm;
-                                        throw new RecusaVentilacao($"Não há altura livre na prumada entre {Metros(alturaMm)} m e o limite de " +
-                                            $"{Metros(limiteMm - pisoMm)} m acima de {piso}." +
-                                            (seguinteMm <= lida.ZTopoMm ? $" O limite vem do nível {nivelSeguinte}." : ""));
-                                    }
-                                    ConferirPrumadaEditavel(trecho);
-                                    // A leitura segue coaxiais de qualquer sistema; o sistema, o molde da medição e o DN
-                                    // vêm do trecho clicado.
-                                    var sistemaDoTrecho = MontadorRamal.Sistema(trecho);
-                                    if (sistemaDoTrecho == null || !MontadorVentilacaoRamal.EhDeVentilacao(sistemaDoTrecho) ||
-                                        trecho.GetTypeId() != idTipoDaPrumada || Math.Abs(trecho.Diameter * Mm - lida.DnMm) > 0.5)
-                                        throw new RecusaVentilacao("Na altura da junção, a prumada não é de ventilação ou muda de " +
-                                            "tipo ou DN em relação ao trecho clicado.");
-                                    idTrecho = trecho.Id;
-                                    redeDoTrecho = trecho.MEPSystem?.Id;
-                                    zMm = z.Value;
-                                    var eixo = ((LocationCurve)trecho.Location).Curve;
-                                    XYZ a = eixo.GetEndPoint(0), b = eixo.GetEndPoint(1);
-                                    centro = a + (zMm / Mm - a.Z) / (b.Z - a.Z) * (b - a);
+                                    (trecho, centro, zMm) = montagem.LocalizarCorte(lida, idsDosTrechos, idTipoDaPrumada,
+                                        niveis, alturaMm, zPedidoMm);
                                     topo = centro + dMm / Mm * lado - queda * XYZ.BasisZ;
                                 }
 
@@ -244,84 +145,16 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 
                                 // 9. Junção: corta a prumada, com o braço para baixo e para o lado da subida, ou usa a espera.
                                 if (espera == null)
-                                {
-                                    XYZ braco = Meio * lado - Meio * XYZ.BasisZ;
-                                    divisao = new MontadorRamal.PrincipalDividida(trecho, centro, centro + braco, 45,
-                                        PlanoInspecao.ToleranciaAngularGraus);
-                                    documentos = new DocumentacaoDasTomadas(doc, divisao.Tomadas);
-                                    divisao.Dividir(manterHospedeiro);
-                                    // O coletor é a metade de cima, a jusante do ar: a mesma ordem das portas da medição.
-                                    bool trechoEmCima = ((LocationCurve)trecho.Location).Curve.Evaluate(0.5, true).Z > centro.Z;
-                                    coletor = trechoEmCima ? trecho : divisao.NovaMetade;
-                                    acesso = trechoEmCima ? divisao.NovaMetade : trecho;
-                                    encaixe = EncaixeDiretoDaInspecao.Preparar(t, coletor, acesso, centro, centro + braco, -XYZ.BasisZ,
-                                        45, false, direto, aceitarReducao: false);
-                                    divisao.RegistrarJuncao(encaixe.Juncao);
-                                }
+                                    montagem.CriarJuncao(trecho, centro, lado, manterHospedeiro, direto);
                                 else
-                                {
-                                    coletor = (Pipe)doc.GetElement(idAcimaDaEspera);
-                                    acesso = (Pipe)doc.GetElement(idAbaixoDaEspera);
-                                    encaixe = EncaixeDiretoDaInspecao.NaEspera(t, juncaoDaEspera,
-                                        ConectoresRevit.DoRevit(juncaoDaEspera, espera.ConectorId), -XYZ.BasisZ, direto);
-                                }
+                                    montagem.UsarEspera(juncaoDaEspera, espera, idAcimaDaEspera, idAbaixoDaEspera, direto);
 
                                 // 10. Subida, do pé até a bolsa do joelho de 45°.
-                                subida = FluxoInspecao.Tubo(t, pe, topo);
-                                doc.Regenerate();
-                                encaixe.Ligar(subida, 0, null, direto ? 0 : 2 * t.Diameter);
+                                montagem.MontarSubida(pe, topo, direto);
 
                                 // 11. Horizontais: o 1º trecho é o tubo esticado, um tubo novo com luva ou um tubo novo com joelho.
-                                var vertices = rota.VerticesMm.Select(p => p.EmPes()).ToArray();
-                                Pipe Novo(XYZ de, XYZ ate)
-                                {
-                                    var novo = FluxoInspecao.Tubo(t, de, ate);
-                                    doc.Regenerate();
-                                    novos.Add(novo.Id);
-                                    return novo;
-                                }
-                                Pipe anterior = t;
-                                if (rota.EsticaOTubo)
-                                {
-                                    var local = (LocationCurve)t.Location;
-                                    bool pontaNoFim = local.Curve.GetEndPoint(1).DistanceTo(ponta) < local.Curve.GetEndPoint(0).DistanceTo(ponta);
-                                    local.Curve = pontaNoFim ? Line.CreateBound(presa, vertices[1]) : Line.CreateBound(vertices[1], presa);
-                                    doc.Regenerate();
-                                }
-                                else
-                                {
-                                    anterior = Novo(vertices[0], vertices[1]);
-                                    if (rota.ComLuva)
-                                    {
-                                        var luva = doc.Create.NewUnionFitting(ConexoesDaPrevia.Ponta(t, vertices[0]),
-                                            ConexoesDaPrevia.Ponta(anterior, vertices[0])) ??
-                                            throw new InvalidOperationException("O tipo do tubo de ventilação não montou a luva na ponta.");
-                                        doc.Regenerate();
-                                        novos.Add(luva.Id);
-                                    }
-                                    else cantos.Add(FluxoInspecao.Joelho(t, anterior, vertices[0], 90));
-                                }
-                                for (int i = 2; i < vertices.Length; i++)
-                                {
-                                    var seguinte = Novo(vertices[i - 1], vertices[i]);
-                                    cantos.Add(FluxoInspecao.Joelho(anterior, seguinte, vertices[i - 1], 90));
-                                    anterior = seguinte;
-                                }
-                                // O pé fecha 90° menos a inclinação do último trecho: 89,43° a 1%, menos no tubo esticado mais inclinado.
-                                Ponto penultimo = rota.VerticesMm[rota.VerticesMm.Count - 2];
-                                grausDoPe = 90 - Math.Atan2(rota.PeMm.Z - penultimo.Z, Math.Sqrt(Math.Pow(rota.PeMm.X - penultimo.X, 2) +
-                                    Math.Pow(rota.PeMm.Y - penultimo.Y, 2))) * 180 / Math.PI;
-                                joelhoDoPe = FluxoInspecao.Joelho(anterior, subida, pe, grausDoPe);
-
-                                novos.Add(subida.Id);
-                                novos.AddRange(cantos.Select(c => c.Id));
-                                novos.Add(joelhoDoPe.Id);
-                                // Na espera, a junção já era do modelo: fica na fase dela.
-                                novos.AddRange(encaixe.Conferir(subida, coletor, acesso).Where(id => id != espera?.ElementoId)
-                                    .Select(id => new ElementId(id)));
-                                if (encaixe.TuboEntrePecas != null) novos.Add(encaixe.TuboEntrePecas.Id);
-                                foreach (var id in novos) OperacoesMep.AplicarFaseDaVista(doc, doc.GetElement(id));
-                                doc.Regenerate();
+                                montagem.MontarHorizontais(rota, ponta, presa, pe);
+                                montagem.AplicarFase(espera);
                             });
                         }
                         catch (MontadorRamal.TomadaPerdidaNoCorte) when (!manterHospedeiro)
@@ -331,35 +164,12 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                         }
 
                         // 12. Conferências depois do commit, quando o Revit já conciliou sistemas e tomadas.
-                        if (divisao != null)
+                        if (!montagem.ConferirPrumada(lida, idsDosTrechos, idPrumada, idSistemaTubo, idSistemaPrumada))
                         {
-                            if (!documentos.Preservada(doc))
-                            {
-                                Reverter(grupo);
-                                return null;
-                            }
-                            // A metade nova pode sair numa rede independente no commit: volta para a rede do trecho cortado.
-                            // Com o mesmo tipo de sistema o Revit funde a rede da prumada com a do ramal e o id que fica pode ser o do ramal (sonda de 16/12).
-                            if (redeDoTrecho != null)
-                                FluxoTe.PreservarRede(doc, idTrecho, idSistemaTubo == idSistemaPrumada
-                                    ? ((Pipe)doc.GetElement(idTrecho)).MEPSystem?.Id ?? redeDoTrecho : redeDoTrecho, divisao, documentos, Titulo);
-                            // Prumada de outro sistema de ventilação liga mesmo assim, sem a conferência de sistema mantido.
-                            divisao.Conferir(encaixe.PortaDoRamo, conferirSistema: idSistemaTubo == idSistemaPrumada);
+                            Reverter(grupo);
+                            return null;
                         }
-                        else if (!MesmaPrumada(lida, idsDosTrechos, LeituraPrumadaVentilacao.Ler((Pipe)doc.GetElement(idPrumada))))
-                            throw new InvalidOperationException("A ligação na espera alterou os trechos ou as peças da prumada.");
-                        encaixe.Conferir(subida, coletor, acesso);
-                        var sistemaAtual = MontadorRamal.Sistema(t)?.Id;
-                        if (sistemaAtual != idSistemaTubo && sistemaAtual != idSistemaPrumada)
-                            throw new InvalidOperationException("A ligação atribuiu ao tubo de ventilação um sistema alheio ao dele e ao da prumada.");
-                        ConexoesDaPrevia.ConferirAnguloDoJoelho(joelhoDoPe, grausDoPe, 0.5);
-                        foreach (var canto in cantos) ConexoesDaPrevia.ConferirAnguloDoJoelho(canto, 90, 0.5);
-                        var eixoDaSubida = ((LocationCurve)subida.Location).Curve as Line;
-                        if (eixoDaSubida == null || Math.Abs(eixoDaSubida.Direction.Z) < Math.Cos(0.5 * Math.PI / 180))
-                            throw new InvalidOperationException("A subida ao lado da prumada saiu do prumo.");
-                        if (ConectoresRevit.DoRevit(t, idPonta)?.IsConnected != true || novos.Any(id =>
-                            !(doc.GetElement(id) is Element peca) || ConectoresRevit.Pontas(peca).Any(c => !c.IsConnected)))
-                            throw new InvalidOperationException("A montagem deixou uma ponta solta entre o tubo de ventilação e a prumada.");
+                        montagem.ConferirLigacao(idPonta, idSistemaTubo, idSistemaPrumada);
                         if (!regrasAntes.SequenceEqual(RegrasDeJuncao(doc, idTipoDaPrumada)))
                             throw new InvalidOperationException("A montagem mudou a ordem das junções nas preferências de roteamento da prumada.");
                         if (grupo.Assimilate() != TransactionStatus.Committed)
@@ -379,6 +189,293 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                         throw;
                     }
                 }
+            }
+        }
+
+        private static (PipingSystemType Tubo, PipingSystemType Prumada) ConferirEntrada(Document doc, Pipe tubo, Pipe prumada)
+        {
+            var sistemaTubo = LeituraDeTubo.Sistema(tubo);
+            if (!((tubo.Location as LocationCurve)?.Curve is Line) || tubo.IsPlaceholder || sistemaTubo == null ||
+                !MontadorVentilacaoRamal.EhDeVentilacao(sistemaTubo) || PrumadaDeDescarga.Vertical(tubo))
+                throw new RecusaVentilacao("Clique num tubo reto de ventilação.");
+            if (tubo.Pinned) throw new RecusaVentilacao("O tubo de ventilação está fixado. Desafixe para ligar.");
+            if (tubo.GroupId != ElementId.InvalidElementId) throw new RecusaVentilacao("O tubo de ventilação está dentro de um grupo.");
+            if (tubo.ReferenceLevel == null) throw new RecusaVentilacao("O tubo de ventilação não tem nível de referência.");
+            var sistemaPrumada = LeituraDeTubo.Sistema(prumada);
+            if (!PrumadaDeDescarga.Vertical(prumada) || prumada.IsPlaceholder || sistemaPrumada == null ||
+                !MontadorVentilacaoRamal.EhDeVentilacao(sistemaPrumada))
+                throw new RecusaVentilacao("Clique numa prumada vertical de ventilação.");
+            ConferirPrumadaEditavel(prumada);
+            var ajustes = PipeSettings.GetPipeSettings(doc);
+            if (ajustes.FittingAngleUsage == FittingAngleUsage.UseSpecificAngles && !ajustes.GetSpecificFittingAngleStatus(45))
+                throw new RecusaVentilacao("Habilite 45° nas configurações de tubulação do projeto.");
+            return (sistemaTubo, sistemaPrumada);
+        }
+
+        private static (int Id, XYZ Livre, XYZ Presa) EscolherPonta(Pipe tubo, XYZ clique, View vista)
+        {
+            var pontas = LeituraDeTubo.Pontas(tubo);
+            var livres = pontas.Where(c => !c.IsConnected).ToArray();
+            if (pontas.Length != 2 || livres.Length == 0)
+                throw new RecusaVentilacao("As duas pontas do tubo já estão ligadas: clique num tubo com ponta livre.");
+            double DoClique(XYZ p) => clique == null ? 0 : vista is ViewPlan
+                ? Math.Sqrt(Math.Pow(p.X - clique.X, 2) + Math.Pow(p.Y - clique.Y, 2)) : p.DistanceTo(clique);
+            var livre = livres.OrderBy(c => DoClique(c.Origin)).First();
+            int idPonta = livre.Id;
+            XYZ ponta = livre.Origin, presa = pontas.First(c => c.Id != idPonta).Origin;
+            return (idPonta, ponta, presa);
+        }
+
+        private static (double PisoMm, double? SeguinteMm, string Piso, string NivelSeguinte) IdentificarPiso(
+            Document doc, Pipe tubo, Ponto pontaMm, double alturaMm)
+        {
+            var niveis = new FilteredElementCollector(doc).OfClass(typeof(Level)).Cast<Level>().ToArray();
+            var pavimentos = niveis.Where(l => l.get_Parameter(BuiltInParameter.LEVEL_IS_BUILDING_STORY)?.AsInteger() == 1).ToArray();
+            double[] Cotas(Level[] lista) => lista.Select(l => l.ProjectElevation * Mm).ToArray();
+            double zReferencia = tubo.ReferenceLevel.ProjectElevation * Mm;
+            if (!LigacaoNaPrumada.Piso(zReferencia, Cotas(niveis), Cotas(pavimentos), pontaMm.Z, alturaMm,
+                out double pisoMm, out double? seguinteMm))
+                throw new RecusaVentilacao("Não há pavimento acima da ponta para medir a altura.");
+            string piso = Math.Abs(pisoMm - zReferencia) < 0.001 ? tubo.ReferenceLevel.Name
+                : (pavimentos.Length > 0 ? pavimentos : niveis).OrderBy(l => Math.Abs(l.ProjectElevation * Mm - pisoMm)).First().Name;
+            // O nível que limita a altura por cima, para a recusa dizer de onde vem o limite.
+            string nivelSeguinte = !seguinteMm.HasValue ? null : (pavimentos.Length > 0 ? pavimentos : niveis)
+                .OrderBy(l => Math.Abs(l.ProjectElevation * Mm - seguinteMm.Value)).First().Name;
+            return (pisoMm, seguinteMm, piso, nivelSeguinte);
+        }
+
+        private static (ElementId Juncao, ElementId Acima, ElementId Abaixo) TrechosDaEspera(
+            Document doc, PrumadaLida lida, PecaNaPrumada espera, double pisoMm)
+        {
+            if (espera == null) return (null, null, null);
+            var idJuncaoDaEspera = new ElementId(espera.ElementoId);
+            Pipe TrechoLigado(Connector boca) => boca.AllRefs.Cast<Connector>()
+                .Where(r => r.ConnectorType == ConnectorType.End && r.Owner is Pipe && boca.IsConnectedTo(r))
+                .Select(r => (Pipe)r.Owner).FirstOrDefault(t => lida.Trechos.Any(p => p.Id == t.Id));
+            var axiais = doc.GetElement(idJuncaoDaEspera) is FamilyInstance juncao
+                ? ConexoesDaPrevia.PortasFisicas(juncao).Where(LeituraPrumadaVentilacao.Axial).ToArray() : new Connector[0];
+            var acima = axiais.Where(c => c.CoordinateSystem.BasisZ.Z > 0).Select(TrechoLigado).ToArray();
+            var abaixo = axiais.Where(c => c.CoordinateSystem.BasisZ.Z < 0).Select(TrechoLigado).ToArray();
+            if (acima.Length != 1 || abaixo.Length != 1 || acima[0] == null || abaixo[0] == null)
+                throw new RecusaVentilacao($"A espera livre a {Metros(espera.ZMm - pisoMm)} m não está entre dois tubos da prumada.");
+            return (idJuncaoDaEspera, acima[0].Id, abaixo[0].Id);
+        }
+
+        private static (XYZ Topo, double AfastamentoMm, double Queda, bool Direto) MedirEncaixe(
+            Pipe tubo, Pipe molde, FamilyInstance juncaoDaEspera, PecaNaPrumada espera)
+        {
+            var medida = Medir(tubo, molde, juncaoDaEspera, espera?.ConectorId ?? -1, true);
+            bool direto = medida.Direta;
+            if (!direto) medida = Medir(tubo, molde, juncaoDaEspera, espera?.ConectorId ?? -1, false);
+            double dMm = Math.Sqrt(Math.Pow(medida.Topo.X - medida.Centro.X, 2) +
+                Math.Pow(medida.Topo.Y - medida.Centro.Y, 2)) * Mm;
+            double queda = medida.Centro.Z - medida.Topo.Z;
+            return (medida.Topo, dMm, queda, direto);
+        }
+
+        private static IReadOnlyList<RotaAtePrumada> TracarRotas(Ponto pontaMm, Ponto direcao, PrumadaLida lida,
+            double dnVent, PecaNaPrumada espera, XYZ topo, double dMm, double pisoMm, double? seguinteMm)
+        {
+            IReadOnlyList<RotaAtePrumada> rotas;
+            if (espera == null)
+            {
+                // shortcut: o eixo vem do meio do trecho clicado; numa prumada fora do prumo (até 1°) a
+                // subida pode não fechar no joelho e a ligação é recusada. Ler o eixo na cota se aparecer.
+                rotas = TracadoAtePrumada.Rotas(pontaMm, direcao, lida.EixoMm, dMm, lida.DnMm, dnVent);
+                if (rotas.Count == 0)
+                    throw new RecusaVentilacao("Nenhum L cabe entre a ponta e a prumada: afaste ou aproxime a ponta.");
+                rotas = rotas.Where(r => LigacaoNaPrumada.LadoLivre(r.Lado, lida.Pecas, pisoMm, seguinteMm)).ToList();
+                if (rotas.Count == 0)
+                    throw new RecusaVentilacao("Os lados da prumada que os L alcançam já têm outra ligação neste pavimento.");
+            }
+            else
+            {
+                rotas = TracadoAtePrumada.RotasAteOPe(pontaMm, direcao, lida.EixoMm, topo.EmMm(), lida.DnMm, dnVent);
+                if (rotas.Count == 0)
+                    throw new RecusaVentilacao($"Nenhum L chega à espera livre a {Metros(espera.ZMm - pisoMm)} m sem passar pela prumada.");
+            }
+            return rotas;
+        }
+
+        // Cada tentativa guarda as peças que precisam ser conferidas após o commit. Depois de um rollback,
+        // a nova tentativa relê o tubo e monta seu próprio conjunto de peças.
+        private sealed class Montagem
+        {
+            private readonly Document _doc;
+            private readonly Pipe _tubo;
+            private MontadorRamal.PrincipalDividida _divisao;
+            private DocumentacaoDasTomadas _documentos;
+            private EncaixeDiretoDaInspecao _encaixe;
+            private Pipe _subida, _coletor, _acesso;
+            private FamilyInstance _joelhoDoPe;
+            private ElementId _idTrecho, _redeDoTrecho;
+            private readonly List<FamilyInstance> _cantos = new List<FamilyInstance>();
+            private readonly List<ElementId> _novos = new List<ElementId>();
+            private double _grausDoPe = 90;
+
+            internal Montagem(Document doc, Pipe tubo)
+            {
+                _doc = doc;
+                _tubo = tubo;
+            }
+
+            internal (Pipe Trecho, XYZ Centro, double ZMm) LocalizarCorte(PrumadaLida lida, List<ElementId> idsDosTrechos,
+                ElementId idTipoDaPrumada, (double PisoMm, double? SeguinteMm, string Piso, string NivelSeguinte) niveis,
+                double alturaMm, double zPedidoMm)
+            {
+                var (pisoMm, seguinteMm, piso, nivelSeguinte) = niveis;
+                Pipe trecho = null;
+                double? z = LigacaoNaPrumada.Altura(zPedidoMm, seguinteMm, lida.ZBaseMm, lida.ZTopoMm, lida.DnMm, lida.Pecas);
+                if (z.HasValue)
+                    trecho = idsDosTrechos.Select(id => (Pipe)_doc.GetElement(id)).FirstOrDefault(p =>
+                        LeituraDeTubo.Pontas(p).Min(c => c.Origin.Z) * Mm <= z.Value &&
+                        LeituraDeTubo.Pontas(p).Max(c => c.Origin.Z) * Mm >= z.Value);
+                if (trecho == null)
+                {
+                    double limiteMm = Math.Min(lida.ZTopoMm, seguinteMm ?? double.PositiveInfinity) - 2 * lida.DnMm;
+                    throw new RecusaVentilacao($"Não há altura livre na prumada entre {Metros(alturaMm)} m e o limite de " +
+                        $"{Metros(limiteMm - pisoMm)} m acima de {piso}." +
+                        (seguinteMm <= lida.ZTopoMm ? $" O limite vem do nível {nivelSeguinte}." : ""));
+                }
+                ConferirPrumadaEditavel(trecho);
+                // A leitura segue coaxiais de qualquer sistema; o sistema, o molde da medição e o DN
+                // vêm do trecho clicado.
+                var sistemaDoTrecho = LeituraDeTubo.Sistema(trecho);
+                if (sistemaDoTrecho == null || !MontadorVentilacaoRamal.EhDeVentilacao(sistemaDoTrecho) ||
+                    trecho.GetTypeId() != idTipoDaPrumada || Math.Abs(trecho.Diameter * Mm - lida.DnMm) > 0.5)
+                    throw new RecusaVentilacao("Na altura da junção, a prumada não é de ventilação ou muda de " +
+                        "tipo ou DN em relação ao trecho clicado.");
+                _idTrecho = trecho.Id;
+                _redeDoTrecho = trecho.MEPSystem?.Id;
+                double zMm = z.Value;
+                var eixo = ((LocationCurve)trecho.Location).Curve;
+                XYZ a = eixo.GetEndPoint(0), b = eixo.GetEndPoint(1);
+                XYZ centro = a + (zMm / Mm - a.Z) / (b.Z - a.Z) * (b - a);
+                return (trecho, centro, zMm);
+            }
+
+            internal void CriarJuncao(Pipe trecho, XYZ centro, XYZ lado, bool manterHospedeiro, bool direto)
+            {
+                XYZ braco = Meio * lado - Meio * XYZ.BasisZ;
+                _divisao = new MontadorRamal.PrincipalDividida(trecho, centro, centro + braco, 45,
+                    PlanoInspecao.ToleranciaAngularGraus);
+                _documentos = new DocumentacaoDasTomadas(_doc, _divisao.Tomadas);
+                _divisao.Dividir(manterHospedeiro);
+                // O coletor é a metade de cima, a jusante do ar: a mesma ordem das portas da medição.
+                bool trechoEmCima = ((LocationCurve)trecho.Location).Curve.Evaluate(0.5, true).Z > centro.Z;
+                _coletor = trechoEmCima ? trecho : _divisao.NovaMetade;
+                _acesso = trechoEmCima ? _divisao.NovaMetade : trecho;
+                _encaixe = EncaixeDiretoDaInspecao.Preparar(_tubo, _coletor, _acesso, centro, centro + braco, -XYZ.BasisZ,
+                    45, false, direto, aceitarReducao: false);
+                _divisao.RegistrarJuncao(_encaixe.Juncao);
+            }
+
+            internal void UsarEspera(FamilyInstance juncaoDaEspera, PecaNaPrumada espera,
+                ElementId idAcimaDaEspera, ElementId idAbaixoDaEspera, bool direto)
+            {
+                _coletor = (Pipe)_doc.GetElement(idAcimaDaEspera);
+                _acesso = (Pipe)_doc.GetElement(idAbaixoDaEspera);
+                _encaixe = EncaixeDiretoDaInspecao.NaEspera(_tubo, juncaoDaEspera,
+                    ConectoresRevit.DoRevit(juncaoDaEspera, espera.ConectorId), -XYZ.BasisZ, direto);
+            }
+
+            internal void MontarSubida(XYZ pe, XYZ topo, bool direto)
+            {
+                _subida = FluxoInspecao.Tubo(_tubo, pe, topo);
+                _doc.Regenerate();
+                _encaixe.Ligar(_subida, 0, null, direto ? 0 : 2 * _tubo.Diameter);
+            }
+
+            internal void MontarHorizontais(RotaAtePrumada rota, XYZ ponta, XYZ presa, XYZ pe)
+            {
+                var vertices = rota.VerticesMm.Select(p => p.EmPes()).ToArray();
+                Pipe Novo(XYZ de, XYZ ate)
+                {
+                    var novo = FluxoInspecao.Tubo(_tubo, de, ate);
+                    _doc.Regenerate();
+                    _novos.Add(novo.Id);
+                    return novo;
+                }
+                Pipe anterior = _tubo;
+                if (rota.EsticaOTubo)
+                {
+                    var local = (LocationCurve)_tubo.Location;
+                    bool pontaNoFim = local.Curve.GetEndPoint(1).DistanceTo(ponta) < local.Curve.GetEndPoint(0).DistanceTo(ponta);
+                    local.Curve = pontaNoFim ? Line.CreateBound(presa, vertices[1]) : Line.CreateBound(vertices[1], presa);
+                    _doc.Regenerate();
+                }
+                else
+                {
+                    anterior = Novo(vertices[0], vertices[1]);
+                    if (rota.ComLuva)
+                    {
+                        var luva = _doc.Create.NewUnionFitting(ConexoesDaPrevia.Ponta(_tubo, vertices[0]),
+                            ConexoesDaPrevia.Ponta(anterior, vertices[0])) ??
+                            throw new InvalidOperationException("O tipo do tubo de ventilação não montou a luva na ponta.");
+                        _doc.Regenerate();
+                        _novos.Add(luva.Id);
+                    }
+                    else _cantos.Add(FluxoInspecao.Joelho(_tubo, anterior, vertices[0], 90));
+                }
+                for (int i = 2; i < vertices.Length; i++)
+                {
+                    var seguinte = Novo(vertices[i - 1], vertices[i]);
+                    _cantos.Add(FluxoInspecao.Joelho(anterior, seguinte, vertices[i - 1], 90));
+                    anterior = seguinte;
+                }
+                // O pé fecha 90° menos a inclinação do último trecho: 89,43° a 1%, menos no tubo esticado mais inclinado.
+                Ponto penultimo = rota.VerticesMm[rota.VerticesMm.Count - 2];
+                _grausDoPe = 90 - Math.Atan2(rota.PeMm.Z - penultimo.Z, Math.Sqrt(Math.Pow(rota.PeMm.X - penultimo.X, 2) +
+                    Math.Pow(rota.PeMm.Y - penultimo.Y, 2))) * 180 / Math.PI;
+                _joelhoDoPe = FluxoInspecao.Joelho(anterior, _subida, pe, _grausDoPe);
+            }
+
+            internal void AplicarFase(PecaNaPrumada espera)
+            {
+                _novos.Add(_subida.Id);
+                _novos.AddRange(_cantos.Select(c => c.Id));
+                _novos.Add(_joelhoDoPe.Id);
+                // Na espera, a junção já era do modelo: fica na fase dela.
+                _novos.AddRange(_encaixe.Conferir(_subida, _coletor, _acesso).Where(id => id != espera?.ElementoId)
+                    .Select(id => new ElementId(id)));
+                if (_encaixe.TuboEntrePecas != null) _novos.Add(_encaixe.TuboEntrePecas.Id);
+                foreach (var id in _novos) OperacoesMep.AplicarFaseDaVista(_doc, _doc.GetElement(id));
+                _doc.Regenerate();
+            }
+
+            internal bool ConferirPrumada(PrumadaLida lida, List<ElementId> idsDosTrechos, ElementId idPrumada,
+                ElementId idSistemaTubo, ElementId idSistemaPrumada)
+            {
+                if (_divisao != null)
+                {
+                    if (!_documentos.Preservada(_doc)) return false;
+                    // A metade nova pode sair numa rede independente no commit: volta para a rede do trecho cortado.
+                    // Com o mesmo tipo de sistema o Revit funde a rede da prumada com a do ramal e o id que fica pode ser o do ramal (sonda de 16/12).
+                    if (_redeDoTrecho != null)
+                        FluxoTe.PreservarRede(_doc, _idTrecho, idSistemaTubo == idSistemaPrumada
+                            ? ((Pipe)_doc.GetElement(_idTrecho)).MEPSystem?.Id ?? _redeDoTrecho : _redeDoTrecho, _divisao, _documentos, Titulo);
+                    // Prumada de outro sistema de ventilação liga mesmo assim, sem a conferência de sistema mantido.
+                    _divisao.Conferir(_encaixe.PortaDoRamo, conferirSistema: idSistemaTubo == idSistemaPrumada);
+                }
+                else if (!MesmaPrumada(lida, idsDosTrechos, LeituraPrumadaVentilacao.Ler((Pipe)_doc.GetElement(idPrumada))))
+                    throw new InvalidOperationException("A ligação na espera alterou os trechos ou as peças da prumada.");
+                return true;
+            }
+
+            internal void ConferirLigacao(int idPonta, ElementId idSistemaTubo, ElementId idSistemaPrumada)
+            {
+                _encaixe.Conferir(_subida, _coletor, _acesso);
+                var sistemaAtual = LeituraDeTubo.Sistema(_tubo)?.Id;
+                if (sistemaAtual != idSistemaTubo && sistemaAtual != idSistemaPrumada)
+                    throw new InvalidOperationException("A ligação atribuiu ao tubo de ventilação um sistema alheio ao dele e ao da prumada.");
+                ConexoesDaPrevia.ConferirAnguloDoJoelho(_joelhoDoPe, _grausDoPe, 0.5);
+                foreach (var canto in _cantos) ConexoesDaPrevia.ConferirAnguloDoJoelho(canto, 90, 0.5);
+                var eixoDaSubida = ((LocationCurve)_subida.Location).Curve as Line;
+                if (eixoDaSubida == null || Math.Abs(eixoDaSubida.Direction.Z) < Math.Cos(0.5 * Math.PI / 180))
+                    throw new InvalidOperationException("A subida ao lado da prumada saiu do prumo.");
+                if (ConectoresRevit.DoRevit(_tubo, idPonta)?.IsConnected != true || _novos.Any(id =>
+                    !(_doc.GetElement(id) is Element peca) || ConectoresRevit.Pontas(peca).Any(c => !c.IsConnected)))
+                    throw new InvalidOperationException("A montagem deixou uma ponta solta entre o tubo de ventilação e a prumada.");
             }
         }
 

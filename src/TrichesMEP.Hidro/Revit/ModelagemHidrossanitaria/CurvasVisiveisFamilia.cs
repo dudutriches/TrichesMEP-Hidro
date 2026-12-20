@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Autodesk.Revit.DB;
+using TrichesMEP.Hidro.Core.Geometria;
 
 namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 {
@@ -9,9 +10,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
     // de pontos que ele entrega na saída visível podem autorizar um trecho na prévia.
     internal sealed class CurvasVisiveisFamilia
     {
-        private const double Desvio = 0.10 / 304.8; // flecha máxima das subdivisões, em pés
-        private const double Tolerancia = 0.22 / 304.8; // associação tridimensional da extremidade
-        private const double Celula = 75 / 304.8;
+        private const double Desvio = 0.10 / Medida.MmPorPe; // flecha máxima das subdivisões, em pés
+        private const double Tolerancia = 0.22 / Medida.MmPorPe; // associação tridimensional da extremidade
+        private const double Celula = 75 / Medida.MmPorPe;
         private readonly XYZ _horizontal, _vertical, _normal;
         private readonly Dictionary<string,Tracado> _tracados = new Dictionary<string,Tracado>();
         private readonly List<(XYZ Centro, double Raio, Tracado Curva)> _circulosDaVista = new List<(XYZ,double,Tracado)>();

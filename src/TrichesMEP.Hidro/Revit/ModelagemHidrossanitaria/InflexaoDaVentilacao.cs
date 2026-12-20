@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Plumbing;
+using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 
 namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
@@ -44,13 +45,13 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             double h=Math.Sqrt(Math.Pow(encontro.X-baixo.X,2)+Math.Pow(encontro.Y-baixo.Y,2));
             var vertice=new XYZ(encontro.X,encontro.Y,baixo.Z+h/Math.Tan(curva.AnguloGraus*Math.PI/180));
             if (h<doc.Application.ShortCurveTolerance || teto.Z-vertice.Z<=doc.Application.ShortCurveTolerance) return false;
-            var fixos=adjacentes.Where(p=>p.Id!=diagonal.Id).ToDictionary(p=>p,p=>MontadorRamal.Pontas(p).ToDictionary(c=>c.Id,c=>c.Origin));
+            var fixos=adjacentes.Where(p=>p.Id!=diagonal.Id).ToDictionary(p=>p,p=>LeituraDeTubo.Pontas(p).ToDictionary(c=>c.Id,c=>c.Origin));
             ((LocationCurve)diagonal.Location).Curve=Line.CreateBound(baixo,vertice);
             ((LocationCurve)vertical.Location).Curve=Line.CreateBound(vertice,teto);
             doc.Regenerate();
             origem=ConexoesDaPrevia.Ponta(diagonal,baixo);
             bolsa=((FamilyInstance)doc.GetElement(familia)).MEPModel.ConnectorManager.Lookup(porta);
-            const double tolerancia=.01/304.8;
+            const double tolerancia=.01/Medida.MmPorPe;
             if (bolsa==null || !origem.IsConnectedTo(bolsa) || !bolsa.IsConnectedTo(origem))
                 throw new InvalidOperationException("A correção da inflexão abriu a ligação com a tomada de ventilação.");
             double articulacao=origem.CoordinateSystem.BasisZ.AngleTo(-bolsa.CoordinateSystem.BasisZ)*180/Math.PI;
@@ -58,9 +59,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 throw new InvalidOperationException($"A correção da inflexão exigiria {articulacao:0.#}° de articulação na bolsa da tomada de ventilação.");
             var deslocamentos=new[]{bolsa.Origin.DistanceTo(baixo),origem.Origin.DistanceTo(baixo),Diagonal().Fim.DistanceTo(vertice),
                 Vertical().Inicio.DistanceTo(vertice),Vertical().Fim.DistanceTo(teto)}
-                .Concat(fixos.SelectMany(par=>MontadorRamal.Pontas(par.Key).Select(c=>c.Origin.DistanceTo(par.Value[c.Id]))));
+                .Concat(fixos.SelectMany(par=>LeituraDeTubo.Pontas(par.Key).Select(c=>c.Origin.DistanceTo(par.Value[c.Id]))));
             double maior=deslocamentos.Max();
-            if(maior>tolerancia) throw new InvalidOperationException($"A correção da inflexão deslocou uma extremidade em {maior*304.8:0.###} mm.");
+            if(maior>tolerancia) throw new InvalidOperationException($"A correção da inflexão deslocou uma extremidade em {maior*Medida.MmPorPe:0.###} mm.");
             ConexoesDaPrevia.ConferirDeclividade(diagonal,s1);
             ConexoesDaPrevia.ConferirDeclividade(vertical,s2);
             return true;

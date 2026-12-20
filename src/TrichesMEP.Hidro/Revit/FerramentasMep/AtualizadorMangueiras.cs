@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using Autodesk.Revit.DB;
+using TrichesMEP.Hidro.Core.Geometria;
 
 namespace TrichesMEP.Hidro.Revit.FerramentasMep
 {
@@ -63,7 +64,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
         {
             return fi?.Category?.Id.IntegerValue == (int)BuiltInCategory.OST_GenericModel &&
                 fi.Symbol.Family.FamilyPlacementType == FamilyPlacementType.Adaptive &&
-                fi.Symbol.LookupParameter("Referência Haenke")?.AsString()?.StartsWith("TFINOXG-3/4x", StringComparison.Ordinal) == true &&
+                fi.Symbol.LookupParameter(DadosDaMangueira.Referencia)?.AsString()?.StartsWith("TFINOXG-3/4x", StringComparison.Ordinal) == true &&
                 fi.Symbol.LookupParameter("Método de medição")?.AsString() == "Eixo da trança + projeção dos terminais";
         }
 
@@ -82,7 +83,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                 using (var eixo = HermiteSpline.Create(pontos, false))
                 {
                     double total = eixo.Length + projecao.AsDouble();
-                    if (Math.Abs(total - medida.AsDouble()) > 0.00001 / 304.8 && !medida.Set(total))
+                    if (Math.Abs(total - medida.AsDouble()) > 0.00001 / Medida.MmPorPe && !medida.Set(total))
                         throw new InvalidOperationException("O Revit recusou o comprimento instalado da mangueira " + fi.Id + ".");
                 }
             }

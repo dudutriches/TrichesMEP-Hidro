@@ -4,14 +4,13 @@ using System.Linq;
 using Autodesk.Revit.DB;
 using TrichesMEP.Hidro.Core.FerramentasMep;
 using TrichesMEP.Hidro.Core.Infra;
-using TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria;
 
 namespace TrichesMEP.Hidro.Revit.FerramentasMep
 {
     /// <summary>Os pontos pertencem ao corpo adaptativo; cada conector pertence ao seu próprio terminal compartilhado.</summary>
     internal sealed class MangueiraAdaptativa
     {
-        private const double ToleranciaPosicao = 0.1 / 304.8;
+        private const int QuantidadeDeApoios = 5;
         private readonly ElementId _clicado;
         internal FamilyInstance Corpo { get; }
         private MangueiraAdaptativa(FamilyInstance corpo, ElementId clicado) { Corpo = corpo; _clicado = clicado; }
@@ -22,8 +21,8 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             var corpo = fi.SuperComponent as FamilyInstance ?? fi;
             if (corpo.Category?.Id.IntegerValue != (int)BuiltInCategory.OST_GenericModel ||
                 corpo.Symbol.Family.FamilyPlacementType != FamilyPlacementType.Adaptive ||
-                string.IsNullOrEmpty(corpo.Symbol.LookupParameter("Referência Haenke")?.AsString()) ||
-                AdaptiveComponentInstanceUtils.GetInstancePlacementPointElementRefIds(corpo).Count != 5) return null;
+                string.IsNullOrEmpty(corpo.Symbol.LookupParameter(DadosDaMangueira.Referencia)?.AsString()) ||
+                AdaptiveComponentInstanceUtils.GetInstancePlacementPointElementRefIds(corpo).Count != QuantidadeDeApoios) return null;
             return new MangueiraAdaptativa(corpo, fi.Id);
         }
 
@@ -48,8 +47,8 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
 
         internal static int LadoDaPorta(string descricao, string tipo)
         {
-            if (descricao == "Fêmea giratória") return 0;
-            if (descricao == "Macho fixo") return 1;
+            if (descricao == DadosDaMangueira.Femea) return 0;
+            if (descricao == DadosDaMangueira.Macho) return 1;
             // Os terminais compartilhados da primeira versão guardavam o lado no nome do tipo.
             if (descricao != "Boca de gás Haenke") return -1;
             if (tipo?.StartsWith("Fêmea ", StringComparison.OrdinalIgnoreCase) == true) return 0;
@@ -69,16 +68,15 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             grupo.ExceptWith(AdaptiveComponentInstanceUtils.GetInstancePlacementPointElementRefIds(Corpo));
         }
 
-        internal static ElementId Conectar(Document d, Element fixo, MangueiraAdaptativa fixa, Element movel,
+        internal static void Conectar(Document d, Element fixo, MangueiraAdaptativa fixa, Element movel,
             MangueiraAdaptativa movida, ICollection<ElementId> acompanhantes)
         {
             ElementId idFixo = fixa?.Corpo.Id ?? fixo.Id, idMovel = movida?.Corpo.Id ?? movel.Id;
             if (idFixo == idMovel) throw new InvalidOperationException("Escolha dois elementos diferentes.");
             if (fixa != null && movida == null && ConectoresRevit.Pontas(movel).Any(c => c.IsConnected))
                 throw new InvalidOperationException("O elemento móvel já está ligado à rede. Escolha-o como fixo e selecione a mangueira como móvel.");
-            var escolha = EscolhaDePar.Escolher(fixa?.ParaEscolha() ?? ConectoresRevit.Ler(fixo),
-                movida?.ParaEscolha() ?? ConectoresRevit.Ler(movel), ToleranciaMep.Graus(d), exigirOpostos: false);
-            var par = escolha.Par ?? throw new InvalidOperationException(FluxoConectar.Texto(escolha.Motivo));
+            var par = ConectoresRevit.EscolherPar(d, fixa?.ParaEscolha() ?? ConectoresRevit.Ler(fixo),
+                movida?.ParaEscolha() ?? ConectoresRevit.Ler(movel), exigirOpostos: false);
             var a = Atual(fixo, fixa, par.Fixo.Id);
             var b = Atual(movel, movida, par.Movel.Id);
             Log.Info($"Conectar e alinhar: par {a.Owner.Id}/{a.Id} e {b.Owner.Id}/{b.Id}; corpo adaptativo {movida?.Corpo.Id ?? fixa.Corpo.Id}.");
@@ -110,11 +108,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                         AdaptiveComponentInstanceUtils.MoveAdaptiveComponentInstance(movida.Corpo, deslocamento, false);
                     }
                     if (grupo.Count > 0 && !deslocamento.IsIdentity)
-                    {
-                        var giro = MovimentoMep.ParaOpor(par);
-                        if (Math.Abs(giro.Radianos) > 1e-9) OperacoesMep.Girar(d, grupo, giro.PivoMm, giro.Eixo, giro.Radianos);
-                        OperacoesMep.Mover(d, grupo, MovimentoMep.Translacao(par));
-                    }
+                        OperacoesMep.Posicionar(d, grupo, par, alinhar: true);
                     d.Regenerate();
                     esperados?.Conferir();
                     reducao = OperacoesMep.Ligar(d, Atual(fixo, fixa, par.Fixo.Id), Atual(movel, movida, par.Movel.Id));
@@ -130,7 +124,6 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                 OperacoesMep.ConferirLigacao(d, a.Owner, a.Id, b.Owner, b.Id, reducao, exigirDiretaAlinhada: reducao == ElementId.InvalidElementId);
                 if (operacao.Assimilate() != TransactionStatus.Committed) throw new InvalidOperationException("O Revit reverteu a ligação da mangueira.");
             }
-            return idMovel;
         }
 
         private static Transform Transformacao(ParDeConectores par)
@@ -147,11 +140,11 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
 
         internal void SincronizarFixacaoDasPontas()
         {
-            var referencia = Corpo.Symbol.LookupParameter("Referência Haenke")?.AsString();
+            var referencia = Corpo.Symbol.LookupParameter(DadosDaMangueira.Referencia)?.AsString();
             if (referencia?.StartsWith("TFINOXG-", StringComparison.OrdinalIgnoreCase) != true) return;
             var portas = Portas();
             var apoios = Apoios();
-            FixacaoDasPontas.Sincronizar(Corpo, apoios[0], portas[0].IsConnected, apoios[4], portas[1].IsConnected);
+            FixacaoDasPontas.Sincronizar(Corpo, apoios[0], portas[0].IsConnected, apoios[QuantidadeDeApoios - 1], portas[1].IsConnected);
         }
 
         private FormaEsperada Retrato(Transform t) => new FormaEsperada(this, t);
@@ -174,9 +167,9 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             {
                 var apoios = _familia.Apoios();
                 var portas = _familia.Portas();
-                if (apoios.Length != 5 || apoios.Where((p, i) => p.Position.DistanceTo(_apoios[i]) > ToleranciaPosicao).Any() ||
-                    portas.Where((c, i) => c.Origin.DistanceTo(_centros[i]) > ToleranciaPosicao ||
-                        c.CoordinateSystem.BasisZ.AngleTo(_direcoes[i]) > 1e-5).Any())
+                if (apoios.Length != QuantidadeDeApoios || apoios.Where((p, i) => p.Position.DistanceTo(_apoios[i]) > ToleranciaMep.PosicaoPes).Any() ||
+                    portas.Where((c, i) => c.Origin.DistanceTo(_centros[i]) > ToleranciaMep.PosicaoPes ||
+                        c.CoordinateSystem.BasisZ.AngleTo(_direcoes[i]) > ToleranciaMep.OrientacaoRad).Any())
                     throw new InvalidOperationException("A hospedagem ou a geometria dos cinco pontos impediu posicionar a mangueira conservando sua forma e seus bocais.");
             }
         }

@@ -449,9 +449,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private static double LerDn(Connector c)
         {
             if (c.Shape != ConnectorProfileType.Round || !c.Origin.Finito() ||
-                !c.CoordinateSystem.BasisZ.Finito() || !Medida.Positivo(MontadorRamal.DnMm(c)))
+                !c.CoordinateSystem.BasisZ.Finito() || !Medida.Positivo(Unidades.DnMm(c)))
                 throw new ArgumentException("A porta sanitária precisa de seção circular, diâmetro e eixo válidos.");
-            return MontadorRamal.DnMm(c);
+            return Unidades.DnMm(c);
         }
     }
 

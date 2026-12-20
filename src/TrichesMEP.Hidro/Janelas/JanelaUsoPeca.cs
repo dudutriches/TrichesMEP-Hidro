@@ -5,7 +5,6 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Interop;
-using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.Infra;
 using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 using TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria;
@@ -26,12 +25,9 @@ namespace TrichesMEP.Hidro.Janelas
             JanelaBoca3D janela;
             try
             {
-                var vertices = new List<Ponto>();
-                var triangulos = new List<int>();
-                var arestas = new List<IReadOnlyList<Ponto>>();
-                MalhaDaPeca.Ler(opcoes[0].Peca, vertices, triangulos, arestas);
-                janela = new JanelaBoca3D(nome, pergunta, vertices, triangulos, arestas, opcoes.Select(b => new MarcaBoca(
-                    b.Conector.Origin.EmMm(), b.Conector.CoordinateSystem.BasisZ.SemUnidade(), b.Resumo)).ToArray());
+                var malha = new MalhaDaPeca(opcoes[0].Peca);
+                var bocas = opcoes.Select(b => new MarcaBoca(b.PosicaoNoModeloMm, b.DirecaoNoModelo, b.Resumo)).ToArray();
+                janela = new JanelaBoca3D(nome, pergunta, malha.Vertices, malha.Triangulos, malha.Arestas, bocas);
                 new WindowInteropHelper(janela).Owner = dono;
             }
             catch (Exception ex)
