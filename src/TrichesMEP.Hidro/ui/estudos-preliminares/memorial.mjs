@@ -4,7 +4,7 @@
 import { recorteDoResultado } from './calculos.mjs';
 import { referencia, pessoasPorUnidade, criteriosDoDeposito } from './catalogo.mjs';
 import { calculaPelasParcelas, parcelaImportada, mensagemDaPendencia, localDaAssinatura, FAIXAS_DE_UNIDADE } from './documento.mjs';
-import { escapar as e, n, tabela, quadroDePendencias, descreverTanque, descreverContentores, escreverRecuo } from './escrita.mjs';
+import { escapar as e, n, tabela, quadroDePendencias, descreverTanque, descreverContentores, escreverRecuo, quadroDoDeposito } from './escrita.mjs';
 import { escreverMemoria } from './memoria.mjs';
 import { nomeDaFracao, nomeDoGrupoDeResiduos, nomeDoReservatorio } from './rotulos.mjs';
 
@@ -372,11 +372,6 @@ function residuosDocumento(resultado, unidades, numero) {
       + `<p>Manobra: ${n(deposito.manobraM)} m. Recuo para caminhão: ${e(escreverRecuo(deposito))}. Área de piso corresponde à base dos contentores; a área do depósito inclui a organização calculada.</p>
       <div class="mem-croqui">${croquiDocumento(deposito)}</div><p class="mem-nota">Croqui em escala esquemática, com cotas do arranjo calculado; conferir a implantação arquitetônica.</p>`);
 }
-
-/** @param {DadosDeposito} deposito */
-const quadroDoDeposito = deposito => tabela(['Testada (m)', 'Comprimento mínimo (m)', 'Largura (m)', 'Profundidade (m)', 'Área (m²)', 'Área de piso (m²)'], [[
-  n(deposito.testadaM), n(deposito.comprimentoMinimoM), n(deposito.larguraM), n(deposito.profundidadeM), n(deposito.areaM2), n(deposito.areaPisoM2),
-]]);
 
 /**
  * @param {ResultadoEstudo} resultado

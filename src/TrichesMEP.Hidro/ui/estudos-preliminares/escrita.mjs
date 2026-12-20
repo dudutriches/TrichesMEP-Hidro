@@ -59,3 +59,8 @@ export function descreverContentores(adotado) {
 
 /** @param {DadosDeposito} deposito O recuo para caminhão só existe depois do cálculo. */
 export const escreverRecuo = deposito => typeof deposito.recuoCaminhao === 'boolean' ? (deposito.recuoCaminhao ? 'Sim' : 'Não') : 'Não informado';
+
+/** @param {DadosDeposito} deposito */
+export const quadroDoDeposito = deposito => tabela(['Testada (m)', 'Comprimento mínimo (m)', 'Largura (m)', 'Profundidade (m)', 'Área (m²)', 'Área de piso (m²)'], [[
+  n(deposito.testadaM), n(deposito.comprimentoMinimoM), n(deposito.larguraM), n(deposito.profundidadeM), n(deposito.areaM2), n(deposito.areaPisoM2),
+]]);

@@ -9,6 +9,7 @@ using System.Windows.Media;
 using Microsoft.Web.WebView2.Core;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using TrichesMEP.Hidro.Core.Config;
 using TrichesMEP.Hidro.Core.Infra;
 using TrichesMEP.Hidro.Core.Servicos;
 
@@ -53,12 +54,13 @@ namespace TrichesMEP.Hidro.Janelas
             RoteadorMensagens roteador, JObject cargaInicial)
         {
             _roteador = roteador ?? throw new ArgumentNullException(nameof(roteador));
+            _roteador.Registrar("pronto", _ => ResultadoOperacao.Sucesso());
             _cargaInicial = cargaInicial ?? new JObject();
             _paginaRelativa = (paginaRelativa ?? "").Replace('\\', '/').TrimStart('/');
             // Lida agora: se o usuário trocar de versão com a janela abrindo, ela continua com os arquivos da sua versão.
             _pastaVersao = Caminhos.PastaVersao;
             _pastaPerfil = Caminhos.Padrao().PastaWebView2;
-            bool escuro = (bool?)_cargaInicial.SelectToken("dados.preferencias.IsDarkTheme") ?? true;
+            bool escuro = (bool?)_cargaInicial.SelectToken("dados.preferencias." + RepositorioPreferencias.ChaveDoTemaEscuro) ?? true;
 
             // Cabe na área de trabalho (notebook 1366x768 a 125 %: ~580 DIP de altura); o tamanho pedido vale quando couber.
             largura = Math.Min(largura, SystemParameters.WorkArea.Width);
@@ -89,70 +91,96 @@ namespace TrichesMEP.Hidro.Janelas
         /// <summary>Consultado depois de cada resposta à página; true fecha a janela.</summary>
         public Func<bool> DeveFechar { get; set; }
 
-        /// <summary>Memorial A4 retrato com margens definidas pelo CSS. O padrão mantém os relatórios em paisagem.</summary>
+        /// <summary>Os relatórios usam paisagem por padrão. O memorial sempre usa A4 retrato.</summary>
         public bool ImprimirPdfEmRetrato { get; set; }
 
-        /// <summary>Congela exclusivamente o recorte recebido; não consulta o estado vivo dos filtros da página.</summary>
+        public async Task ImprimirMemorialAsync(JObject conteudo, string caminho)
+        {
+            await PrepararImpressaoAsync(conteudo);
+            try
+            {
+                if (!await ImprimirAsync(caminho, retrato: true, fundoBranco: true))
+                    throw new IOException("A impressão do memorial não foi concluída.");
+            }
+            finally { await LimparImpressaoAsync(); }
+        }
+
+        private CoreWebView2 IniciarImpressao(bool preparar)
+        {
+            if (_fechada || _web.CoreWebView2 == null)
+                throw new InvalidOperationException("A página do relatório ainda não está pronta.");
+            if (_imprimindo || (preparar && _impressaoPreparada))
+                throw new InvalidOperationException("Uma exportação PDF já está em andamento.");
+            _imprimindo = true;
+            return _web.CoreWebView2;
+        }
+
+        /// <summary>Congela exclusivamente o recorte recebido, sem consultar os filtros da página.</summary>
         public async Task PrepararImpressaoAsync(JObject conteudo)
         {
-            if (_fechada || _web.CoreWebView2 == null) throw new InvalidOperationException("A página do relatório ainda não está pronta.");
-            if (_imprimindo || _impressaoPreparada) throw new InvalidOperationException("Uma exportação PDF já está em andamento.");
-            _impressaoPreparada = true;
+            var core = IniciarImpressao(preparar: true);
             try
             {
                 string script = "window.prepararImpressaoRelatorio(" + conteudo.ToString(Formatting.None) + ")";
-                string resultado = await _web.CoreWebView2.ExecuteScriptAsync(script);
-                if (resultado != "true") throw new InvalidOperationException("A página não preparou o recorte solicitado para impressão.");
+                if (await core.ExecuteScriptAsync(script) != "true")
+                    throw new InvalidOperationException("A página não preparou o recorte solicitado para impressão.");
+                _impressaoPreparada = true;
             }
             catch
             {
-                await LimparImpressaoAsync();
+                await RestaurarPaginaAsync();
                 throw;
-            }
-        }
-
-        /// <summary>Restaura a página somente depois de terminar a API de impressão.</summary>
-        public async Task LimparImpressaoAsync()
-        {
-            try
-            {
-                if (!_fechada && _web.CoreWebView2 != null)
-                    await _web.CoreWebView2.ExecuteScriptAsync("window.limparImpressaoRelatorio()");
-            }
-            finally { _impressaoPreparada = false; }
-        }
-
-        /// <summary>Imprime o HTML local já preparado; mantém a janela viva até a conclusão do WebView.</summary>
-        public async Task<bool> ImprimirPdfAsync(string caminho)
-        {
-            if (_fechada || _web.CoreWebView2 == null) throw new InvalidOperationException("A página do relatório ainda não está pronta.");
-            if (_imprimindo) throw new InvalidOperationException("Uma exportação PDF já está em andamento.");
-            _imprimindo = true;
-            try
-            {
-                var ajustes = _web.CoreWebView2.Environment.CreatePrintSettings();
-                ajustes.Orientation = ImprimirPdfEmRetrato
-                    ? CoreWebView2PrintOrientation.Portrait : CoreWebView2PrintOrientation.Landscape;
-                ajustes.ShouldPrintBackgrounds = true;
-                ajustes.ShouldPrintHeaderAndFooter = false;
-                ajustes.PageWidth = ImprimirPdfEmRetrato ? 210d / 25.4d : 8.27;
-                ajustes.PageHeight = ImprimirPdfEmRetrato ? 297d / 25.4d : 11.69;
-                ajustes.MarginTop = ajustes.MarginBottom = ajustes.MarginLeft = ajustes.MarginRight = ImprimirPdfEmRetrato ? 0 : 0.35;
-                return await _web.CoreWebView2.PrintToPdfAsync(caminho, ajustes);
             }
             finally { _imprimindo = false; }
         }
 
-        /// <summary>Memorial hidrossanitário em papel branco, preservando o fundo da janela depois da impressão ou de falha.</summary>
-        public async Task<bool> ImprimirPdfFundoBrancoAsync(string caminho)
+        public async Task LimparImpressaoAsync()
         {
-            System.Drawing.Color anterior = _web.DefaultBackgroundColor;
+            if (_imprimindo) throw new InvalidOperationException("Uma exportação PDF já está em andamento.");
+            _imprimindo = true;
+            try { await RestaurarPaginaAsync(); }
+            finally
+            {
+                _impressaoPreparada = false;
+                _imprimindo = false;
+            }
+        }
+
+        private async Task RestaurarPaginaAsync()
+        {
+            if (!_fechada && _web.CoreWebView2 != null)
+                await _web.CoreWebView2.ExecuteScriptAsync("window.limparImpressaoRelatorio()");
+        }
+
+        public Task<bool> ImprimirPdfAsync(string caminho)
+            => ImprimirAsync(caminho, ImprimirPdfEmRetrato, fundoBranco: false);
+
+        public Task<bool> ImprimirPdfFundoBrancoAsync(string caminho)
+            => ImprimirAsync(caminho, ImprimirPdfEmRetrato, fundoBranco: true);
+
+        private async Task<bool> ImprimirAsync(string caminho, bool retrato, bool fundoBranco)
+        {
+            var core = IniciarImpressao(preparar: false);
             try
             {
-                _web.DefaultBackgroundColor = System.Drawing.Color.White;
-                return await ImprimirPdfAsync(caminho);
+                var ajustes = core.Environment.CreatePrintSettings();
+                ajustes.Orientation = retrato ? CoreWebView2PrintOrientation.Portrait : CoreWebView2PrintOrientation.Landscape;
+                ajustes.ShouldPrintBackgrounds = true;
+                ajustes.ShouldPrintHeaderAndFooter = false;
+                ajustes.PageWidth = retrato ? 210d / 25.4d : 8.27;
+                ajustes.PageHeight = retrato ? 297d / 25.4d : 11.69;
+                ajustes.MarginTop = ajustes.MarginBottom = ajustes.MarginLeft = ajustes.MarginRight = retrato ? 0 : 0.35;
+                if (!fundoBranco) return await core.PrintToPdfAsync(caminho, ajustes);
+
+                var anterior = _web.DefaultBackgroundColor;
+                try
+                {
+                    _web.DefaultBackgroundColor = System.Drawing.Color.White;
+                    return await core.PrintToPdfAsync(caminho, ajustes);
+                }
+                finally { if (!_fechada) _web.DefaultBackgroundColor = anterior; }
             }
-            finally { if (!_fechada) _web.DefaultBackgroundColor = anterior; }
+            finally { _imprimindo = false; }
         }
 
         /// <summary>
@@ -282,15 +310,15 @@ namespace TrichesMEP.Hidro.Janelas
             if (_fechada) return;
             try
             {
-                if (EhPronto(json))
+                JObject resposta = await _roteador.DespacharAsync(json);
+                if (_fechada) return;
+                if ((string)resposta["cmd"] == "pronto" && (bool)resposta["ok"])
                 {
                     Etapa("página pronta");
                     Enviar(_cargaInicial);
                     _paginaPronta = true;
                     return;
                 }
-                JObject resposta = await _roteador.DespacharAsync(json);
-                if (_fechada) return;
                 Enviar(resposta);
                 if (DeveFechar?.Invoke() == true) FecharAutorizado();
             }
@@ -303,20 +331,6 @@ namespace TrichesMEP.Hidro.Janelas
         private void Enviar(JObject mensagem)
         {
             _web.CoreWebView2?.PostWebMessageAsJson(mensagem.ToString(Formatting.None));
-        }
-
-        private static bool EhPronto(string json)
-        {
-            if (string.IsNullOrEmpty(json)) return false;
-            try
-            {
-                JToken cmd = JObject.Parse(json)["cmd"];
-                return cmd != null && cmd.Type == JTokenType.String && (string)cmd == "pronto";
-            }
-            catch (JsonException)
-            {
-                return false;
-            }
         }
 
         private async void AoTentarFechar(object sender, CancelEventArgs e)

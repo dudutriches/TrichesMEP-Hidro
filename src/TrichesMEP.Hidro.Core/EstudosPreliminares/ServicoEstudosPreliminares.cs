@@ -116,28 +116,21 @@ namespace TrichesMEP.Hidro.Core.EstudosPreliminares
                     case "coletar":
                         JObject atual = ValidarDocumento(mensagem["estudo"]);
                         JArray selecoes = ValidarSelecoes(mensagem["selecoes"]);
-                        _estudo = atual;
-                        _alteracoesPendentes = true;
+                        GuardarPagina(atual, mensagem["aba"], (JArray)selecoes.DeepClone(), alterado: true);
                         _previa = null;
-                        _aba = mensagem["aba"]?.DeepClone();
                         _selecoesPedidas = selecoes;
-                        _selecoesDaPagina = (JArray)selecoes.DeepClone();
-                        Fechar = true;
                         return ResultadoOperacao.Sucesso("Leitura da arquitetura solicitada.");
                     case "descrever":
                         // Lista os parâmetros de unidade de uma origem: como a leitura, só com a janela fechada. A prévia fica.
                         JObject estudo = ValidarDocumento(mensagem["estudo"]);
                         string fonteId = mensagem["fonteId"]?.Type == JTokenType.String ? (string)mensagem["fonteId"] : null;
-                        if (!_fontes.OfType<JObject>().Any(f => (string)f["id"] == fonteId && (bool?)f["carregado"] == true))
+                        if (!Origens(fonteId).Any(f => (bool?)f["carregado"] == true))
                             throw new ArgumentException("Escolha uma origem carregada para listar os parâmetros de unidade.");
                         // As seleções da página voltam com a janela; sem elas (página antiga), ficam as que havia.
                         JArray daPagina = mensagem["selecoes"] is JArray enviadas && enviadas.Count > 0 ? ValidarSelecoes(enviadas) : _selecoesDaPagina;
-                        _estudo = estudo;
-                        _alteracoesPendentes = mensagem["alterado"]?.Type != JTokenType.Boolean || (bool)mensagem["alterado"];
-                        _aba = mensagem["aba"]?.DeepClone();
-                        _selecoesDaPagina = daPagina;
+                        bool alterado = mensagem["alterado"]?.Type != JTokenType.Boolean || (bool)mensagem["alterado"];
+                        GuardarPagina(estudo, mensagem["aba"], daPagina, alterado);
                         _descricaoPedida = fonteId;
-                        Fechar = true;
                         return ResultadoOperacao.Sucesso("Leitura dos parâmetros de unidade solicitada.");
                     case "fechar":
                         Fechar = true;
@@ -151,6 +144,16 @@ namespace TrichesMEP.Hidro.Core.EstudosPreliminares
             {
                 return ResultadoOperacao.Falha(ex.Message);
             }
+        }
+
+        // Validar todo o pedido antes de trocar o estudo que volta à janela em caso de cancelamento.
+        private void GuardarPagina(JObject estudo, JToken aba, JArray selecoes, bool alterado)
+        {
+            _estudo = estudo;
+            _aba = aba?.DeepClone();
+            _selecoesDaPagina = selecoes;
+            _alteracoesPendentes = alterado;
+            Fechar = true;
         }
 
         /// <summary>As seleções da leitura que a página pediu antes de fechar, ou null. Entrega uma vez só.</summary>
@@ -227,6 +230,8 @@ namespace TrichesMEP.Hidro.Core.EstudosPreliminares
                 .Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal));
         }
 
+        private IEnumerable<JObject> Origens(string id) => _fontes.OfType<JObject>().Where(f => (string)f["id"] == id);
+
         private JArray ValidarSelecoes(JToken token)
         {
             if (!(token is JArray lista) || lista.Count == 0)
@@ -239,8 +244,7 @@ namespace TrichesMEP.Hidro.Core.EstudosPreliminares
                 if (!(item is JObject selecao) || selecao["fonteId"]?.Type != JTokenType.String)
                     throw new ArgumentException("Seleção de origem inválida.");
                 string id = (string)selecao["fonteId"];
-                JObject fonte = _fontes.OfType<JObject>().FirstOrDefault(f => (string)f["id"] == id);
-                if (string.IsNullOrWhiteSpace(id) || !ids.Add(id) || fonte == null || (bool?)fonte["carregado"] != true)
+                if (string.IsNullOrWhiteSpace(id) || !ids.Add(id) || (bool?)Origens(id).FirstOrDefault()?["carregado"] != true)
                     throw new ArgumentException("Escolha origens carregadas e disponíveis, sem repetição.");
                 foreach (string campo in new[] { "faseId", "opcaoId", "parametroUnidade" })
                     if (selecao[campo] != null && selecao[campo].Type != JTokenType.Null && selecao[campo].Type != JTokenType.String)
