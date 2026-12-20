@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using TrichesMEP.Hidro.Core.Geometria;
+using static TrichesMEP.Hidro.Core.Geometria.Medida;
 
 namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 {
@@ -20,8 +21,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         {
             IndiceSegmento = indice; NoInicio = inicio; DnMm = t.DnMm;
             Tipo = t.Tipo; PecaId = t.PecaId; EntradaLateralPelaPeca = !inicio && t.EntradaLateralPelaPeca;
-            var vetor = inicio ? TopologiaConexoesSanitarias.Sub(t.FimMm, t.InicioMm) : TopologiaConexoesSanitarias.Sub(t.InicioMm, t.FimMm);
-            double mod = Math.Sqrt(TopologiaConexoesSanitarias.Dot(vetor, vetor));
+            var vetor = inicio ? Diferenca(t.FimMm, t.InicioMm) : Diferenca(t.InicioMm, t.FimMm);
+            double mod = Math.Sqrt(ProdutoEscalar(vetor, vetor));
             Direcao = new Ponto(vetor.X / mod, vetor.Y / mod, vetor.Z / mod);
         }
         // A porta lateral sobe a partir do centro com a inclinação da peça, não com a do trecho que chega a ele.
@@ -129,8 +130,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         private static void Cortar(TrechoSanitario t, Ponto ponta, List<(double Estacao, Ponto Ponto)> cortes)
         {
             if (cortes.Any(c => Coincide(c.Ponto, ponta))) return;
-            var eixo = Sub(t.FimMm, t.InicioMm);
-            double estacao = Dot(Sub(ponta, t.InicioMm), eixo) / Dot(eixo, eixo);
+            var eixo = Diferenca(t.FimMm, t.InicioMm);
+            double estacao = ProdutoEscalar(Diferenca(ponta, t.InicioMm), eixo) / ProdutoEscalar(eixo, eixo);
             if (estacao <= 0 || estacao >= 1) return;
             var proj = new Ponto(t.InicioMm.X + estacao * eixo.X, t.InicioMm.Y + estacao * eixo.Y, t.InicioMm.Z + estacao * eixo.Z);
             if (Coincide(proj, ponta)) cortes.Add((estacao, proj));
@@ -216,9 +217,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             _pendencias.Add($"Nó com {g.Count} portas sem arranjo inequívoco de conexão sanitária.");
         }
 
-        internal static Ponto Sub(Ponto a, Ponto b) => new Ponto(a.X-b.X, a.Y-b.Y, a.Z-b.Z);
-        internal static double Dot(Ponto a, Ponto b) => a.X*b.X + a.Y*b.Y + a.Z*b.Z;
-        private static double Angulo(Ponto a, Ponto b) => Math.Acos(Math.Max(-1, Math.Min(1, Dot(a,b)))) * 180 / Math.PI;
-        private static bool Coincide(Ponto a, Ponto b) { var delta = Sub(a,b); return Dot(delta,delta) <= ToleranciaMm*ToleranciaMm; }
+        private static double Angulo(Ponto a, Ponto b) => Math.Acos(Math.Max(-1, Math.Min(1, ProdutoEscalar(a,b)))) * 180 / Math.PI;
+        private static bool Coincide(Ponto a, Ponto b) { var delta = Diferenca(a,b); return ProdutoEscalar(delta,delta) <= ToleranciaMm*ToleranciaMm; }
     }
 }

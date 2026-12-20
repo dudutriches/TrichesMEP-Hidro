@@ -41,7 +41,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 double det=Cruz(vetor,eixo);
                 return Math.Abs(det)<1e-6 ? double.NaN : Cruz(new Ponto(ponto.X-origem.X,ponto.Y-origem.Y,0),eixo)/det;
             }
-            bool Cabe(Ponto p) => p.Z-destino.Z >= RotaRamal.Horizontal(p,destino)*qb/100-1e-6;
+            bool Cabe(Ponto p) => p.Z-destino.Z >= Medida.Horizontal(p,destino)*qb/100-1e-6;
             if(!Cabe(Avancar(caixa,saida.X,saida.Y,2*dc,qc))) yield break;
             foreach(int dobra in new[]{0,1,-1})
             foreach(bool caixaEmLinha in new[]{false,true})
@@ -54,10 +54,10 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 // Se houver uma curva, cada extremo do coletor reserva ao menos 1,25 DN.
                 // A reta entre as extremidades internas desses dois trechos limita o percurso
                 // por baixo, antes de gerar os pés de bacia e as quatro orientações das tomadas.
-                double reserva=1.25*db, azimute=Math.Atan2(tronco.Y,tronco.X);
+                double reserva=LigacaoCaixaSanitaria.ReservaCompactaEmDn * db, azimute=Math.Atan2(tronco.Y,tronco.X);
                 double passos=Math.Round((Math.Atan2(chegada.Y,chegada.X)-azimute)/(Math.PI/4));
                 double ultimo=azimute+passos*Math.PI/4;
-                double reservaFinal=compacto ? Math.Min(.25*db,recuoCurva ?? reserva) : reserva;
+                double reservaFinal=compacto ? ReservaNaBocaMm(db, recuoCurva) : reserva;
                 var antesDoDestino=Avancar(destino,-Math.Cos(ultimo),-Math.Sin(ultimo),reservaFinal,0);
                 bool CabeColetor(Ponto j)
                 {
@@ -65,7 +65,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     if(Math.Abs(dx*tronco.Y-dy*tronco.X)<.011 && dx*tronco.X+dy*tronco.Y>0 &&
                         tronco.X*chegada.X+tronco.Y*chegada.Y>=Math.Cos(Math.PI/720)) return Cabe(j);
                     var depoisDaJuncao=Avancar(j,tronco.X,tronco.Y,reserva,0);
-                    double percurso=reserva+reservaFinal+RotaRamal.Horizontal(depoisDaJuncao,antesDoDestino);
+                    double percurso=reserva+reservaFinal+Medida.Horizontal(depoisDaJuncao,antesDoDestino);
                     return j.Z-destino.Z>=percurso*qb/100-1e-6;
                 }
                 var iniciais=Enumerable.Range(8,27).Select(i=>i*dc/4d).ToList();

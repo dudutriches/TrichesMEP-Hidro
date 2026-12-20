@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using TrichesMEP.Hidro.Core.Geometria;
 
 namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 {
@@ -57,7 +58,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     {
                         Fonte = p, Caixa = caixa, Entrada = entrada, Trechos = trechos,
                         Curvas = TopologiaConexoesSanitarias.Analisar(trechos).Nos.Count(n => n.Tipo == TipoConexaoSanitaria.Joelho),
-                        Extensao = trechos.Sum(t => Comprimento(t.InicioMm, t.FimMm))
+                        Extensao = trechos.Sum(t => Medida.Comprimento(t.InicioMm, t.FimMm))
                     });
                 }
                 candidatas[p] = opcoes.OrderBy(l => l.Curvas).ThenBy(l => l.Extensao).ThenBy(l => l.Entrada.PontoMm.X)
@@ -65,11 +66,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             }
 
             var obrigatorios = aparelhos.Where(p => PrecisaDeCaixa(p) || reservadas.ContainsKey(p.Id)).ToList();
-            // Faixas de UHC do corpo e da saída, limitadas a 15 UHC por caixa.
-            var capacidades = caixas.ToDictionary(c => c, c => new[] { 3, 6, 10, 15 }
-                .Where(carga => DnRamal(carga, 40) <= c.DnMm + TracadoRamal.ToleranciaDeDnMm &&
-                    (!c.DiametroCorpoMm.HasValue || c.DiametroCorpoMm.Value + 1e-7 >= CorpoMinimo(carga)))
-                .DefaultIfEmpty(0).Max());
+            var capacidades = caixas.ToDictionary(c => c, CapacidadeDaCaixa);
             var choques = new Dictionary<(Ligacao, Ligacao), bool>();
             bool Compativeis(Ligacao a, Ligacao b)
             {

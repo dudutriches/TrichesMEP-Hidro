@@ -7,9 +7,9 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
     public static class Vetor
     {
         public static Ponto Somar(Ponto a, Ponto b) => new Ponto(a.X + b.X, a.Y + b.Y, a.Z + b.Z);
-        public static Ponto Subtrair(Ponto a, Ponto b) => new Ponto(a.X - b.X, a.Y - b.Y, a.Z - b.Z);
+        public static Ponto Subtrair(Ponto a, Ponto b) => Medida.Diferenca(a, b);
         public static Ponto Escalar(Ponto v, double k) => new Ponto(v.X * k, v.Y * k, v.Z * k);
-        public static double Produto(Ponto a, Ponto b) => a.X * b.X + a.Y * b.Y + a.Z * b.Z;
+        public static double Produto(Ponto a, Ponto b) => Medida.ProdutoEscalar(a, b);
         public static Ponto Vetorial(Ponto a, Ponto b) => new Ponto(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X);
         public static double Norma(Ponto v) => Math.Sqrt(Produto(v, v));
 

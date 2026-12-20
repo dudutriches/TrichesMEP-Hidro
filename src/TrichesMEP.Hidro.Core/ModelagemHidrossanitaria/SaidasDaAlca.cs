@@ -30,9 +30,9 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 var primeiro = baseLocal.Trechos[topologia.Segmentos[no.Portas[2].IndiceSegmento].IndiceOrigem];
                 var alca = Seguir(primeiro.InicioMm, primeiro.PecaId, esperas);
                 if (alca.Count == 0 || alca.Count > 2 || alca.Any(t => t.FimMm.Z <= t.InicioMm.Z)) continue;
-                bool vertical = RotaRamal.Horizontal(primeiro.InicioMm, primeiro.FimMm) < Medida.Epsilon;
+                bool vertical = Medida.Horizontal(primeiro.InicioMm, primeiro.FimMm) < Medida.Epsilon;
                 if (alca.Count == 1 ? !vertical : vertical ||
-                    RotaRamal.Horizontal(alca[1].InicioMm, alca[1].FimMm) >= Medida.Epsilon) continue;
+                    Medida.Horizontal(alca[1].InicioMm, alca[1].FimMm) >= Medida.Epsilon) continue;
                 var ligacao = Seguir(alca.Last().FimMm, primeiro.PecaId, prolongamentos);
                 // Uma boca explícita na própria espera já tem posição e direção prescritas pelo modelo.
                 if (baseLocal.DestinosAtendidos.Any(d => d.Rede == TipoTrechoSanitario.Ventilacao &&
@@ -149,13 +149,13 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 saida.Add(t);
                 cursor=fim;
             }
-            var primeiroAlto = tomada.Ligacao.FirstOrDefault(t => RotaRamal.Horizontal(t.InicioMm,t.FimMm) > Medida.Epsilon);
+            var primeiroAlto = tomada.Ligacao.FirstOrDefault(t => Medida.Horizontal(t.InicioMm,t.FimMm) > Medida.Epsilon);
             double z = primeiroAlto?.InicioMm.Z ?? tomada.Alca.Last().FimMm.Z;
             // Pelo topo, a normal superior da seção real de um tubo com declividade avança q por mm de subida.
             double avanco = q;
             if (forma != SaidaDeVentilacao.PeloTopo)
             {
-                double corrida = RotaRamal.Horizontal(inicio,original.FimMm);
+                double corrida = Medida.Horizontal(inicio,original.FimMm);
                 if (corrida < Medida.Epsilon) corrida=Math.Min(250,(z-inicio.Z)/2);
                 if (corrida < original.DnMm || z-inicio.Z-corrida < original.DnMm) return null;
                 // Projeção horizontal unitária perpendicular ao tronco em 3D para uma subida a 45°.
@@ -173,14 +173,14 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             }
             if (primeiroAlto == null) return null;
             var alvo = tomada.Ligacao.Last().FimMm;
-            double distancia = RotaRamal.Horizontal(Alto(z),alvo);
+            double distancia = Medida.Horizontal(Alto(z),alvo);
             if (alvo.Z-z > distancia+Medida.Epsilon)
             {
                 // Coluna mais perto: a inflexão sobe (a NBR 8160, 4.3.16, só a limita por baixo) até a diagonal de 45° chegar
                 // à mesma cota. Pelo topo o tubo avança ao subir: t é a raiz menor de (H - t)² = |w - t·avanco·eixo|².
                 double wx=alvo.X-pe.X, wy=alvo.Y-pe.Y, H=alvo.Z-pe.Z, a=1-avanco*avanco, b=H-avanco*(wx*x+wy*y);
                 z = pe.Z+(b-Math.Sqrt(Math.Max(0,b*b-a*(H*H-wx*wx-wy*wy))))/a;
-                distancia = RotaRamal.Horizontal(Alto(z),alvo);
+                distancia = Medida.Horizontal(Alto(z),alvo);
             }
             Tubo(Alto(z));
             // A coluna receptora fica fora do ensaio de choque em Propor: a alça não pode encostar nela, e o tubo vertical

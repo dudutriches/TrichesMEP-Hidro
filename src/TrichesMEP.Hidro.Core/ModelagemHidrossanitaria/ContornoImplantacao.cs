@@ -49,8 +49,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 Math.Max(a.Y, b.Y) < Math.Min(c.Y, d.Y) - Tolerancia || Math.Max(c.Y, d.Y) < Math.Min(a.Y, b.Y) - Tolerancia) return false;
             var ab = Vetor(a, b); var cd = Vetor(c, d);
             if (Cross(ab, Vetor(a, c)) * Cross(ab, Vetor(a, d)) < 0 && Cross(cd, Vetor(c, a)) * Cross(cd, Vetor(c, b)) < 0) return true;
-            return RotaRamal.Horizontal(a, Projetar(a, c, d)) <= Tolerancia || RotaRamal.Horizontal(b, Projetar(b, c, d)) <= Tolerancia ||
-                RotaRamal.Horizontal(c, Projetar(c, a, b)) <= Tolerancia || RotaRamal.Horizontal(d, Projetar(d, a, b)) <= Tolerancia;
+            return Medida.Horizontal(a, Projetar(a, c, d)) <= Tolerancia || Medida.Horizontal(b, Projetar(b, c, d)) <= Tolerancia ||
+                Medida.Horizontal(c, Projetar(c, a, b)) <= Tolerancia || Medida.Horizontal(d, Projetar(d, a, b)) <= Tolerancia;
         }
         private static bool BordasSeTocam(IReadOnlyList<Ponto> a, IReadOnlyList<Ponto> b)
         {

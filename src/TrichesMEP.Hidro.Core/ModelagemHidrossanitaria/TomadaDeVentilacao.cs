@@ -15,12 +15,13 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         public static string ConferirTomada(int pecaId, double dnRamalMm, double aoLongoMm)
         {
             var br = CultureInfo.GetCultureInfo("pt-BR");
-            int i = Array.FindIndex(Diametros, d => Math.Abs(d - dnRamalMm) <= TracadoRamal.ToleranciaDeDnMm);
-            if (i < 0)
+            var limites = LimitesDaTomada(dnRamalMm);
+            if (!limites.HasValue)
                 return $"Peça {pecaId}: o ramal DN {dnRamalMm.ToString("0.#", br)} não consta da tabela 1 da NBR 8160 para conferir a tomada de ventilação.";
-            if (aoLongoMm >= 2 * Diametros[i] - 1e-6 && aoLongoMm <= DistanciaVentilada[i] + 1e-6) return null;
+            var (dn, distanciaMaxima) = limites.Value;
+            if (aoLongoMm >= 2 * dn - 1e-6 && aoLongoMm <= distanciaMaxima + 1e-6) return null;
             return $"Peça {pecaId}: a tomada de ventilação fica a {aoLongoMm.ToString("0.##", br)} mm da saída, ao longo do tubo. " +
-                $"No ramal DN {Diametros[i]}, a NBR 8160 pede pelo menos {2 * Diametros[i]} mm (2 DN), e o máximo adotado é {DistanciaVentilada[i]} mm (tabela 1).";
+                $"No ramal DN {dn}, a NBR 8160 pede pelo menos {2 * dn} mm (2 DN), e o máximo adotado é {distanciaMaxima} mm (tabela 1).";
         }
 
         /// <summary>Confere cada tomada individual da rede e a bacia sem tomada própria ventilada pelo tê de outra peça. A tomada de
@@ -28,7 +29,9 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         public static string ConferirTomadas(IReadOnlyList<TrechoSanitario> trechos)
         {
             var ar = trechos.Where(t => t.Tipo == TipoTrechoSanitario.Ventilacao && t.PecaId.HasValue).ToArray();
-            foreach (var v in ar.Where(v => !ar.Any(o => o.PecaId == v.PecaId && Perto(o.FimMm, v.InicioMm))))
+            // Só o trecho que sai do tê: ComEixo leva a marca a todos os trechos da alça refeita (SaidasDaAlca).
+            var tomadas = ar.Where(v => !ar.Any(o => o.PecaId == v.PecaId && Perto(o.FimMm, v.InicioMm))).ToArray();
+            foreach (var v in tomadas)
             {
                 var aoLongo = AoLongoDoRamal(trechos, v.PecaId.Value, v.InicioMm, out double dn);
                 string motivo = aoLongo.HasValue ? ConferirTomada(v.PecaId.Value, dn, aoLongo.Value) :
@@ -40,9 +43,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             var bacias = trechos.Where(t => t.Tipo != TipoTrechoSanitario.Ventilacao && t.PecaId.HasValue && t.DnMm >= 100 - TracadoRamal.ToleranciaDeDnMm &&
                 !trechos.Any(o => o.PecaId == t.PecaId && o.Tipo != TipoTrechoSanitario.Ventilacao && Perto(o.FimMm, t.InicioMm)))
                 .Select(t => t.PecaId.Value).Distinct().ToArray();
-            // Só o trecho que sai do tê: ComEixo leva a marca a todos os trechos da alça refeita (SaidasDaAlca).
-            bool SaiDoTe(TrechoSanitario v) => !ar.Any(o => o.PecaId == v.PecaId && Perto(o.FimMm, v.InicioMm));
-            foreach (var v in ar.Where(v => v.VentilaPecaId.HasValue && SaiDoTe(v)))
+            foreach (var v in tomadas.Where(v => v.VentilaPecaId.HasValue))
             {
                 int bacia = v.VentilaPecaId.Value;
                 if (ar.Any(o => o.PecaId == bacia))
@@ -50,7 +51,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 // Com bacias em bateria vale a 4.3.19.
                 if (bacias.Any(b => b != bacia))
                     return $"Peça {bacia}: só uma bacia no ramal pode ser ventilada pelo tê de outra peça (NBR 8160, 4.3.19).";
-                int dnMinimo = v.Uhc > 17 ? 75 : 50;
+                int dnMinimo = DnVentilacao(v.Uhc, comBacia: true);
                 if (v.DnMm < dnMinimo - TracadoRamal.ToleranciaDeDnMm)
                     return $"Peça {bacia}: a ventilação DN {v.DnMm.ToString("0.#", CultureInfo.GetCultureInfo("pt-BR"))} da peça {v.PecaId} serve a bacia com " +
                         $"{v.Uhc.ToString("0.#", CultureInfo.GetCultureInfo("pt-BR"))} UHC. A tabela 8 da NBR 8160 pede DN {dnMinimo}.";
@@ -71,7 +72,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 {
                     var comum = trechos.FirstOrDefault(t => t.Tipo != TipoTrechoSanitario.Ventilacao && !t.PecaId.HasValue && Perto(t.InicioMm, ponto.Value));
                     if (comum == null || passos == trechos.Count) { ateJuncao = null; break; }
-                    ateJuncao += Comprimento(comum.InicioMm, comum.FimMm);
+                    ateJuncao += Medida.Comprimento(comum.InicioMm, comum.FimMm);
                     ponto = comum.FimMm;
                 }
                 if (!ateTe.HasValue || !ateJuncao.HasValue || !ramalPeca.HasValue)
@@ -82,7 +83,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             // A bacia sem tomada própria só passa pela regra acima, não por omissão. Rede sem tomada individual ou com ventilação de
             // circuito (sem peça) fica de fora.
             if (ar.Length > 0 && !trechos.Any(t => t.Tipo == TipoTrechoSanitario.Ventilacao && !t.PecaId.HasValue))
-                foreach (int bacia in bacias.Where(b => !ar.Any(v => v.PecaId == b || (v.VentilaPecaId == b && SaiDoTe(v)))))
+                foreach (int bacia in bacias.Where(b => !ar.Any(v => v.PecaId == b) && !tomadas.Any(v => v.VentilaPecaId == b)))
                     return $"Peça {bacia}: a bacia não tem tomada de ventilação própria nem é ventilada pelo tê de outra peça (NBR 8160, 4.3.16).";
             return null;
         }
@@ -99,7 +100,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             while (atual != null && vistos.Add(atual))
             {
                 Ponto a = atual.InicioMm, b = atual.FimMm;
-                double comprimento = Comprimento(a, b);
+                double comprimento = Medida.Comprimento(a, b);
                 double estacao = Math.Max(0, Math.Min(1, ((ponto.X - a.X) * (b.X - a.X) + (ponto.Y - a.Y) * (b.Y - a.Y) +
                     (ponto.Z - a.Z) * (b.Z - a.Z)) / (comprimento * comprimento)));
                 if (Perto(new Ponto(a.X + (b.X - a.X) * estacao, a.Y + (b.Y - a.Y) * estacao, a.Z + (b.Z - a.Z) * estacao), ponto))
@@ -116,6 +117,6 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             recusa == null || mensagem.Contains(recusa) ? mensagem :
                 $"{mensagem} Também foram descartadas rotas pela distância da tomada de ventilação. {recusa}";
 
-        private static bool Perto(Ponto a, Ponto b) => Comprimento(a, b) <= Medida.Epsilon;
+        private static bool Perto(Ponto a, Ponto b) => Medida.Comprimento(a, b) <= Medida.Epsilon;
     }
 }

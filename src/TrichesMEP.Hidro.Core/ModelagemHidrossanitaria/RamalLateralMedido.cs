@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using TrichesMEP.Hidro.Core.Geometria;
+using static TrichesMEP.Hidro.Core.Geometria.Medida;
 
 namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 {
@@ -40,20 +41,18 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 !(perfil.CossenoLateral>.69 && perfil.CossenoLateral<.73) ||
                 !Medida.Finito(perfil.FaceLateral) || !Medida.Positivo(perfil.ComprimentoTomada) ||
                 !Medida.Positivo(perfil.ComprimentoTronco) || !caixa.DirecaoSaida.HasValue || lado!=1 ||
-                dc<(cargaBacia<=17?50:75) || dc<(cargaCaixa<=12?40:cargaCaixa<=18?50:75)) yield break;
+                dc < DnVentilacao(cargaBacia, comBacia: true) || dc < DnVentilacao(cargaCaixa, comBacia: false)) yield break;
             var O=destino.PontoMm;var C=caixa.SaidaMm;var W=bacia.SaidaMm;var z=new Ponto(0,0,1);
-            Ponto V(Ponto a,Ponto b)=>new Ponto(a.X-b.X,a.Y-b.Y,a.Z-b.Z);
             Ponto A(Ponto a,Ponto b,double l)=>new Ponto(a.X+b.X*l,a.Y+b.Y*l,a.Z+b.Z*l);
-            double Dot(Ponto a,Ponto b)=>a.X*b.X+a.Y*b.Y+a.Z*b.Z;
             Ponto Cruz(Ponto a,Ponto b)=>new Ponto(a.Y*b.Z-a.Z*b.Y,a.Z*b.X-a.X*b.Z,a.X*b.Y-a.Y*b.X);
-            Ponto U(Ponto a)=>A(default,a,1/Math.Sqrt(Dot(a,a)));
+            Ponto U(Ponto a)=>A(default,a,1/Math.Sqrt(ProdutoEscalar(a,a)));
             Ponto H(Ponto a)=>U(new Ponto(a.X,a.Y,0));
             var D=destino.DirecaoExterna;
             if(Math.Abs(D.Z)>.12 || D.Z+1e-7<qb/Math.Sqrt(10000+qb*qb)) yield break;
             var X=H(D);var Y=Cruz(z,X);var saida=H(caixa.DirecaoSaida.Value);
             // A caixa sai paralela ao coletor. A mudança de alinhamento é feita no DN maior.
-            if (Dot(saida,X)>-Math.Cos(Math.PI/180)) yield break;
-            int sinal=Math.Sign(Dot(V(C,O),Y));if(sinal==0)yield break;
+            if (ProdutoEscalar(saida,X)>-Math.Cos(Math.PI/180)) yield break;
+            int sinal=Math.Sign(ProdutoEscalar(Diferenca(C,O),Y));if(sinal==0)yield break;
             var M=U(A(H(A(X,Y,sinal)),z,(qb+.01)/100));
             double cos=perfil.CossenoLateral,seno=Math.Sqrt(1-cos*cos),recuo=destino.RecuoCurva45Mm.Value;
             double centroX=perfil.FaceLateral.X-perfil.FaceLateral.Y*cos/seno;
@@ -63,29 +62,29 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             foreach(double inclin in new[]{1.5,1.25,1,.75,.5,.4,.35,.25,0,-.25,-.5,-.75,-1})
             {
                 var desejado=U(A(A(default,saida,-1),z,inclin/100));
-                var radial=U(A(desejado,M,-Dot(desejado,M)));
+                var radial=U(A(desejado,M,-ProdutoEscalar(desejado,M)));
                 var normal=U(A(A(default,M,cos),radial,seno));
                 var rel=A(A(A(default,M,perfil.FaceLateral.X),radial,perfil.FaceLateral.Y),Cruz(M,radial),perfil.FaceLateral.Z);
                 var e0=A(A(O,D,recuo),M,recuo);
-                var delta=V(A(C,saida,perfil.ComprimentoTomada+sobra*dc),A(e0,rel,1));
+                var delta=Diferenca(A(C,saida,perfil.ComprimentoTomada+sobra*dc),A(e0,rel,1));
                 double det=Cruz(D,M).Z, s=Cruz(delta,M).Z/det,t=Cruz(D,delta).Z/det;
                 if(s<.4*db || t<.5*db)continue;
                 var cot=A(O,D,s+recuo);var outY=A(A(cot,M,recuo),M,t);
-                var lat=A(outY,rel,1);var cxAteFace=V(C,lat);
-                double incl=100*cxAteFace.Z/RotaRamal.Horizontal(C,lat);
-                double desvio=Math.Acos(Math.Max(-1,Math.Min(1,Dot(U(cxAteFace),normal))))*180/Math.PI;
+                var lat=A(outY,rel,1);var cxAteFace=Diferenca(C,lat);
+                double incl=100*cxAteFace.Z/Medida.Horizontal(C,lat);
+                double desvio=Math.Acos(Math.Max(-1,Math.Min(1,ProdutoEscalar(U(cxAteFace),normal))))*180/Math.PI;
                 if(incl<qc+.002 || desvio>1.2 || lat.Z-dc/2<outY.Z-db/2)continue;
                 var J=A(outY,M,centroX);var inY=A(outY,M,perfil.ComprimentoTronco);
                 var F=A(inY,M,.85*db);var Bxy=new Ponto(F.X,F.Y,0);
-                double h=RotaRamal.Horizontal(W,Bxy), espaco=W.Z-F.Z-h;
+                double h=Medida.Horizontal(W,Bxy), espaco=W.Z-F.Z-h;
                 if(h<perfil.ComprimentoTronco/Math.Sqrt(2)+.6*db || espaco<1.35*db)continue;
                 double inferior=Math.Min(1.22*db,espaco-.46*db);
                 var B=A(F,z,inferior);var T=new Ponto(W.X,W.Y,B.Z+h);
                 // A tomada da caixa fica no meio do tubo até a face da junção, ou a 2 DN da boca (NBR 8160) quando o meio fica
                 // mais perto, desde que o corpo do tê ainda caiba antes da face. A da bacia segue no meio da perna a 45°.
-                double ateFace=Comprimento(C,lat),ateVC=Math.Max(ateFace/2,2*dc);
+                double ateFace=Medida.Comprimento(C,lat),ateVC=Math.Max(ateFace/2,2*dc);
                 if(ateVC>ateFace-perfil.ComprimentoTomada/2)continue;
-                var VC=A(C,V(lat,C),ateVC/ateFace);var VW=A(B,V(T,B),.5);
+                var VC=A(C,Diferenca(lat,C),ateVC/ateFace);var VW=A(B,Diferenca(T,B),.5);
                 var plano=new PlanoDaJuncaoLateral{Centro=J,Saida=outY,FaceLateral=lat,NormalLateral=normal,
                     IdCaixa=caixa.Id,IdBacia=bacia.Id,DesvioGraus=desvio};
                 var rede=new List<TrechoSanitario>();

@@ -17,7 +17,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             double t=((c.X-a.X)*vy-(c.Y-a.Y)*vx)/det;
             if (t<=0) return null;
             var cruzamento=alvo.Trecho.Projetar(a.X+t*ux,a.Y+t*uy,0);
-            return cruzamento!=null && RotaRamal.Horizontal(cruzamento.PontoMm,alvo.PontoMm)<=raio ? cruzamento : null;
+            return cruzamento!=null && Medida.Horizontal(cruzamento.PontoMm,alvo.PontoMm)<=raio ? cruzamento : null;
         }
 
         public static DerivacaoRamal Encontrar(IReadOnlyList<Ponto> rota, Ponto inicioDoDesenho, Ponto cursor,
@@ -53,10 +53,10 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 {
                     if (candidata == null) return;
                     Ponto p = candidata.PontoMm;
-                    if (ponta.HasValue && RotaRamal.Horizontal(ponta.Value, p) > largura) return;
-                    if (RotaRamal.Horizontal(inicioDoDesenho, p) <= largura &&
-                        RotaRamal.Horizontal(cursor, p) > largura) return;
-                    double dist = RotaRamal.Horizontal(cursor, p);
+                    if (ponta.HasValue && Medida.Horizontal(ponta.Value, p) > largura) return;
+                    if (Medida.Horizontal(inicioDoDesenho, p) <= largura &&
+                        Medida.Horizontal(cursor, p) > largura) return;
+                    double dist = Medida.Horizontal(cursor, p);
                     if (dist < menor) { melhor = candidata; menor = dist; }
                 }
             }

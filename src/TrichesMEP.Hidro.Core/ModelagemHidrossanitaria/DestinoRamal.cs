@@ -72,7 +72,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             string soRetoPorque, double? declividadeOrigem, DerivacaoRamal origemLateral = null, double anguloOrigem = 45)
         {
             CapturaRamal captura = capturar && pontas != null ? CapturaRamal.NoCursor(saida, pontas, pontoMm.X, pontoMm.Y, raioMm) : null;
-            double raioPrincipal = captura == null ? raioMm : Math.Min(raioMm, RotaRamal.Horizontal(pontoMm, captura.Ponta.PosicaoMm) - Medida.Epsilon);
+            double raioPrincipal = captura == null ? raioMm : Math.Min(raioMm, Medida.Horizontal(pontoMm, captura.Ponta.PosicaoMm) - Medida.Epsilon);
             var principal = capturar && (captura == null || captura.Recusa != null) && raioPrincipal >= 0 ? CapturaPrincipalRamal.NoCursor(saida, principais,
                 pontoMm.X, pontoMm.Y, raioPrincipal, declividadeOrigem, origemLateral, anguloOrigem) : null;
             if (captura != null && principal != null)
@@ -80,7 +80,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 // Na ponta ou sobre o próprio tubo, a recusa da extremidade continua visível.
                 var proprio = principais.FirstOrDefault(t => t.TuboId == captura.Ponta.TuboId)?.Projetar(pontoMm.X, pontoMm.Y, 0);
                 if (principal.Derivacao.TuboId == captura.Ponta.TuboId || (proprio != null &&
-                    RotaRamal.Horizontal(pontoMm, proprio.PontoMm) <= RotaRamal.Horizontal(pontoMm, principal.Derivacao.PontoMm) + Medida.Epsilon))
+                    Medida.Horizontal(pontoMm, proprio.PontoMm) <= Medida.Horizontal(pontoMm, principal.Derivacao.PontoMm) + Medida.Epsilon))
                     principal = null;
                 else if (principal.Alternativas.Any(a => soRetoPorque == null || a.EhReta))
                     captura = null;

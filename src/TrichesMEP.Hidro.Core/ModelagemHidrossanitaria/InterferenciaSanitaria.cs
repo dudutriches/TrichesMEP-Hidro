@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using TrichesMEP.Hidro.Core.Geometria;
+using static TrichesMEP.Hidro.Core.Geometria.Medida;
 
 namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 {
@@ -50,7 +51,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 if (t.Tipo==coletor.Tipo && t.PecaId==vent.PecaId && t.FimMm.Equals(coletor.InicioMm))
                 {
                     var montante=Diferenca(t.FimMm,t.InicioMm);
-                    if (Produto(eixo,montante)>=TracadoRamal.CossenoDeAlinhamento*Math.Sqrt(Produto(eixo,eixo)*Produto(montante,montante))) return true;
+                    if (ProdutoEscalar(eixo,montante)>=TracadoRamal.CossenoDeAlinhamento*Math.Sqrt(ProdutoEscalar(eixo,eixo)*ProdutoEscalar(montante,montante))) return true;
                 }
             return false;
         }
@@ -66,7 +67,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             bool bi = b.InicioMm.Equals(comum);
             var u = Diferenca(ai ? a.FimMm : a.InicioMm, comum);
             var v = Diferenca(bi ? b.FimMm : b.InicioMm, comum);
-            if (Produto(u, v) >= 0.99999 * Math.Sqrt(Produto(u, u) * Produto(v, v))) return false;
+            if (ProdutoEscalar(u, v) >= 0.99999 * Math.Sqrt(ProdutoEscalar(u, u) * ProdutoEscalar(v, v))) return false;
             if (a.Tipo == b.Tipo)
             {
                 if (a.PecaId == b.PecaId) return ai != bi;
@@ -85,18 +86,16 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         private static double DistanciaQuadrada(TrechoSanitario a, TrechoSanitario b)
         {
             Ponto u = Diferenca(a.FimMm, a.InicioMm), v = Diferenca(b.FimMm, b.InicioMm), w = Diferenca(a.InicioMm, b.InicioMm);
-            double uu = Produto(u, u), vv = Produto(v, v), uv = Produto(u, v), uw = Produto(u, w), vw = Produto(v, w);
+            double uu = ProdutoEscalar(u, u), vv = ProdutoEscalar(v, v), uv = ProdutoEscalar(u, v), uw = ProdutoEscalar(u, w), vw = ProdutoEscalar(v, w);
             double det = uu * vv - uv * uv;
             double s = det > 1e-12 * uu * vv ? Limitar((uv * vw - vv * uw) / det) : 0;
             double t = (uv * s + vw) / vv;
             if (t < 0) { t = 0; s = Limitar(-uw / uu); }
             if (t > 1) { t = 1; s = Limitar((uv - uw) / uu); }
             var delta = new Ponto(w.X + u.X * s - v.X * t, w.Y + u.Y * s - v.Y * t, w.Z + u.Z * s - v.Z * t);
-            return Produto(delta, delta);
+            return ProdutoEscalar(delta, delta);
         }
 
-        private static Ponto Diferenca(Ponto a, Ponto b) => new Ponto(a.X - b.X, a.Y - b.Y, a.Z - b.Z);
-        private static double Produto(Ponto a, Ponto b) => a.X * b.X + a.Y * b.Y + a.Z * b.Z;
         private static double Limitar(double n) => Math.Max(0, Math.Min(1, n));
     }
 }

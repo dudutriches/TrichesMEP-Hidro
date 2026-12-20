@@ -15,14 +15,14 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         public Ponto FimMm { get; }
         public double DiametroMm { get; }
         public int SistemaId { get; }
-        public double DeclividadePercentual => 100 * Math.Abs(FimMm.Z - InicioMm.Z) / RotaRamal.Horizontal(InicioMm, FimMm);
+        public double DeclividadePercentual => 100 * Math.Abs(FimMm.Z - InicioMm.Z) / Medida.Horizontal(InicioMm, FimMm);
 
         public DerivacaoRamal Projetar(double xMm, double yMm, double margemMm)
         {
             if (!Medida.Finito(InicioMm) || !Medida.Finito(FimMm) || !Medida.Finito(xMm) || !Medida.Finito(yMm) ||
                 !Medida.Finito(margemMm) || margemMm < 0 || !Medida.Positivo(DiametroMm)) return null;
             double dx = FimMm.X - InicioMm.X, dy = FimMm.Y - InicioMm.Y, dz = FimMm.Z - InicioMm.Z;
-            double horizontal = RotaRamal.Horizontal(InicioMm, FimMm);
+            double horizontal = Medida.Horizontal(InicioMm, FimMm);
             if (!Medida.Positivo(horizontal) || horizontal / Math.Sqrt(horizontal * horizontal + dz * dz) < TracadoRamal.HorizontalMinimo) return null;
             double t = ((xMm - InicioMm.X) * dx + (yMm - InicioMm.Y) * dy) / (horizontal * horizontal);
             if (!Medida.Finito(t) || t < 0 || t > 1 || Math.Min(t, 1 - t) * horizontal < margemMm) return null;
@@ -58,7 +58,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             if (!Medida.Positivo(percentual) || (graus != 45 && graus != 90) || Trecho.DeclividadePercentual < 0.1) return false;
             Ponto a = Trecho.InicioMm, b = Trecho.FimMm;
             if (a.Z < b.Z) { a = Trecho.FimMm; b = Trecho.InicioMm; }
-            double horizontal = RotaRamal.Horizontal(a, b), ux = (b.X - a.X) / horizontal, uy = (b.Y - a.Y) / horizontal;
+            double horizontal = Medida.Horizontal(a, b), ux = (b.X - a.X) / horizontal, uy = (b.Y - a.Y) / horizontal;
             double s = percentual / 100, t = (a.Z - b.Z) / horizontal;
             double fatorRamal = Math.Sqrt(1 + s * s), fatorPrincipal = Math.Sqrt(1 + t * t);
             double cosPeca = graus == 90 ? 0 : Math.Sqrt(0.5), sinPeca = graus == 90 ? 1 : Math.Sqrt(0.5);

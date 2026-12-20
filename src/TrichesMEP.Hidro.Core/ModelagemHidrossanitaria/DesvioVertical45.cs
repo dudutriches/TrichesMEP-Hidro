@@ -10,7 +10,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         internal static AlternativaRamal Calcular(UltimoTrechoRamal tubo, DerivacaoRamal principal, double percentual)
         {
             Ponto a = tubo.FixaMm, d = principal.PontoMm;
-            double abscissa = RotaRamal.Horizontal(a, d), s = percentual / 100;
+            double abscissa = Medida.Horizontal(a, d), s = percentual / 100;
             if (!Medida.Positivo(abscissa) || !Medida.Positivo(s) || s >= 1) return null;
             double ux = (d.X - a.X) / abscissa, uy = (d.Y - a.Y) / abscissa;
             var sentido = new Ponto(ux, uy, -s);

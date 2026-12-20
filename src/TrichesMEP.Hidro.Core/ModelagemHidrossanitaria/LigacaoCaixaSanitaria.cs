@@ -7,6 +7,9 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 {
     internal static class LigacaoCaixaSanitaria
     {
+        internal const double ReservaNormalEmDn = 2;
+        internal const double ReservaCompactaEmDn = 1.25;
+
         // Usa as normais externas das bocas. A chegada permanece do lado externo da face de entrada.
         internal static List<Ponto> Calcular(PecaSanitaria fonte, EntradaCaixaSanitaria entrada, int dn)
         {
@@ -39,7 +42,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 var planta = candidata.Pontos;
                 if (planta == null || (eixoFinal.HasValue && planta.Any(p => Projecao(fim, p, eixoFinal.Value) < -Medida.Epsilon))) continue;
                 double comprimento = 0;
-                for (int j = 1; j < planta.Count; j++) comprimento += RotaRamal.Horizontal(planta[j - 1], planta[j]);
+                for (int j = 1; j < planta.Count; j++) comprimento += Medida.Horizontal(planta[j - 1], planta[j]);
                 double declive = DeclividadeRamal.MinimoUsual(dn) / 100;
                 double excesso = saida.Z - fim.Z - comprimento * declive;
                 if (excesso < -1e-7 || (vertical && excesso < 2 * dn) || (candidata.QuedaObrigatoria && excesso < 3 * dn)) continue;
@@ -55,7 +58,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 {
                     if (j > 0)
                     {
-                        z -= RotaRamal.Horizontal(planta[j - 1], planta[j]) * declive;
+                        z -= Medida.Horizontal(planta[j - 1], planta[j]) * declive;
                         rota.Add(j == planta.Count - 1 ? fim : new Ponto(planta[j].X, planta[j].Y, z));
                     }
                     if (j == indiceDescida)
@@ -82,7 +85,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         internal static List<Ponto> CaminhoDe45(Ponto inicio, Ponto fim, Ponto? saida, Ponto? entrada, int dn,
             double reservaMm=0, int ladoDoDesvio=0,bool resguardarFace=true,bool compacto=false,double minimoInicial=0,double minimoFinal=0)
         {
-            double dx = fim.X - inicio.X, dy = fim.Y - inicio.Y, minimo = Math.Max((compacto ? 1.25 : 2)*dn,reservaMm);
+            double dx = fim.X - inicio.X, dy = fim.Y - inicio.Y, minimo = Math.Max((compacto ? ReservaCompactaEmDn : ReservaNormalEmDn)*dn,reservaMm);
             double extraInicial=Math.Max(0,minimoInicial-minimo);
             double extraFinal=Math.Max(0,minimoFinal-minimo);
             if (Math.Sqrt(dx*dx + dy*dy) < minimo) return null;

@@ -167,7 +167,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     .OrderBy(g => g.Id).Select(g => propostas.TryGetValue(g.Id, out var p) ? p : originais[g.Id]).ToArray();
                 var mudancas = poses.Where(p => p.Movida).ToDictionary(p => p.Id);
                 if (cenarios.Any(c => c.Count == mudancas.Count && mudancas.All(m => c.TryGetValue(m.Key, out var p) &&
-                    RotaRamal.Horizontal(p.CentroPropostoMm, m.Value.CentroPropostoMm) < 1 && Math.Abs(p.RotacaoGraus - m.Value.RotacaoGraus) < 0.1))) return;
+                    Medida.Horizontal(p.CentroPropostoMm, m.Value.CentroPropostoMm) < 1 && Math.Abs(p.RotacaoGraus - m.Value.RotacaoGraus) < 0.1))) return;
                 var projetadas = pecas.Select(p => propostas.TryGetValue(p.Id, out var posicao) ? posicao.Transformar(p) : p).ToArray();
                 IReadOnlyList<AlternativaSanitaria> redes;
                 try { redes = PlanejadorSanitario.GerarComRumoResolvido(projetadas, contexto.Destinos, rumo); }
@@ -208,10 +208,10 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         {
             var locais = geometrias.Where(g => g.AmbienteId == p.AmbienteId && g.Tipo == tipo).ToArray();
             var escolhidas = locais.Where(g => selecionadas.Contains(g.Id) || g.Selecionada).ToArray();
-            var candidatas = (escolhidas.Length == 0 ? locais : escolhidas).OrderBy(g => RotaRamal.Horizontal(p.CentroMm, g.CentroMm)).ThenBy(g => g.Id).ToArray();
+            var candidatas = (escolhidas.Length == 0 ? locais : escolhidas).OrderBy(g => Medida.Horizontal(p.CentroMm, g.CentroMm)).ThenBy(g => g.Id).ToArray();
             if (candidatas.Length == 0) throw new ArgumentException($"Peça {p.Id}: falta {nome} no mesmo ambiente.");
-            if (candidatas.Length > 1 && Math.Abs(RotaRamal.Horizontal(p.CentroMm, candidatas[0].CentroMm) -
-                RotaRamal.Horizontal(p.CentroMm, candidatas[1].CentroMm)) <= 1)
+            if (candidatas.Length > 1 && Math.Abs(Medida.Horizontal(p.CentroMm, candidatas[0].CentroMm) -
+                Medida.Horizontal(p.CentroMm, candidatas[1].CentroMm)) <= 1)
                 throw new ArgumentException($"Peça {p.Id}: há duas referências de {nome} à mesma distância.");
             return candidatas[0];
         }
@@ -227,13 +227,13 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             var eixo = Unitario(g.EixoLongitudinal);
             if (!eixo.HasValue) throw new ArgumentException($"Ralo {g.Id}: falta o eixo longitudinal da família.");
             var paredes = (ambiente.Paredes ?? Array.Empty<ParedeImplantacao>()).Where(w => w != null &&
-                Medida.Finito(w.InicioMm) && Medida.Finito(w.FimMm) && RotaRamal.Horizontal(w.InicioMm, w.FimMm) > 1).ToArray();
+                Medida.Finito(w.InicioMm) && Medida.Finito(w.FimMm) && Medida.Horizontal(w.InicioMm, w.FimMm) > 1).ToArray();
             var frente = Unitario(chuveiro.Frente);
             if (!chuveiro.ParedeHospedeiraId.HasValue && !frente.HasValue)
                 throw new ArgumentException($"Chuveiro {chuveiro.Id}: falta parede hospedeira ou orientação para identificar a parede de referência.");
             var candidatas = paredes.Where(w => !chuveiro.ParedeHospedeiraId.HasValue || w.Id == chuveiro.ParedeHospedeiraId)
                 .Select(w => new { Parede = w, Pe = Projetar(chuveiro.CentroMm, w.InicioMm, w.FimMm) })
-                .OrderBy(w => RotaRamal.Horizontal(w.Pe, chuveiro.CentroMm));
+                .OrderBy(w => Medida.Horizontal(w.Pe, chuveiro.CentroMm));
             ParedeImplantacao host = null;
             Ponto origem = default, normal = default;
             foreach (var candidata in candidatas)
@@ -244,13 +244,13 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 if (!Contem(ambiente, Somar(candidata.Pe, n, 2))) n = new Ponto(-n.X, -n.Y, 0);
                 if (!Contem(ambiente, Somar(candidata.Pe, n, 2))) continue;
                 if (!chuveiro.ParedeHospedeiraId.HasValue &&
-                    (RotaRamal.Horizontal(candidata.Pe, chuveiro.CentroMm) > 350 || Dot(n, frente.Value) < 0.9)) continue;
+                    (Medida.Horizontal(candidata.Pe, chuveiro.CentroMm) > 350 || Dot(n, frente.Value) < 0.9)) continue;
                 host = w; normal = n; origem = Somar(candidata.Pe, n, 2); break;
             }
             if (host == null) throw new ArgumentException($"Chuveiro {chuveiro.Id}: nenhuma parede física de referência reconhecida no perímetro.");
             var oposto = PrimeiraFronteira(ambiente, origem, normal);
             if (!oposto.HasValue) throw new ArgumentException("O perímetro não determina uma parede em frente ao chuveiro.");
-            foreach (var w in paredes.Where(w => w.Id != host.Id && RotaRamal.Horizontal(oposto.Value, Projetar(oposto.Value, w.InicioMm, w.FimMm)) < 2))
+            foreach (var w in paredes.Where(w => w.Id != host.Id && Medida.Horizontal(oposto.Value, Projetar(oposto.Value, w.InicioMm, w.FimMm)) < 2))
             {
                 var u = Unitario(Vetor(w.InicioMm, w.FimMm)).Value;
                 if (Math.Abs(Dot(u, normal)) > 0.71) continue;
