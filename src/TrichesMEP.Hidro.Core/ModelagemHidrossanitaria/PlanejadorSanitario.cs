@@ -8,10 +8,6 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
     /// <summary>Traçados preliminares dos eixos, em mm, a partir das bocas lidas nas peças selecionadas.</summary>
     public static partial class PlanejadorSanitario
     {
-        private static readonly int[] Diametros = { 40, 50, 75, 100 };
-        private static readonly int[] CapacidadeRamal = { 3, 6, 20, 160 }; // NBR 8160:1999, tabela 5.
-        private static readonly int[] DistanciaVentilada = { 1000, 1200, 1800, 2400 }; // Tabela 1, mm.
-
         public static IReadOnlyList<AlternativaSanitaria> Gerar(IReadOnlyList<PecaSanitaria> pecas)
             => Gerar(pecas, null);
 
@@ -52,7 +48,6 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             }
             var pendencias = new List<string>
             {
-                "Definir no modelo as cotas e os pontos reais de ligação a jusante. As extremidades desenhadas são propostas.",
                 "Ligar as esperas de ventilação a uma rede ventilada dimensionada. Conferir altura de transbordamento, inspeção, interferências, espaço e famílias de conexões."
             };
             if (pecas.Any(p => !p.UhcInformada.HasValue && (p.Tipo == TipoPecaSanitaria.Lavatorio || p.Tipo == TipoPecaSanitaria.Chuveiro)))
@@ -85,7 +80,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             foreach (var caixa in pecas.Where(p => p.Tipo == TipoPecaSanitaria.CaixaSifonada))
             {
                 double carga = cargas[caixa];
-                if (carga > 15 || DnRamal(carga, 40) > caixa.DnMm + TracadoRamal.ToleranciaDeDnMm)
+                if (carga > MaximoUhcDaCaixa || DnRamal(carga, 40) > caixa.DnMm + TracadoRamal.ToleranciaDeDnMm)
                     throw new ArgumentException($"Caixa {caixa.Id}: a contribuição de {carga:0.##} UHC excede a capacidade prevista da caixa ou da sua saída.");
                 int corpo = CorpoMinimo(carga);
                 if (caixa.DiametroCorpoMm.HasValue && caixa.DiametroCorpoMm.Value + 1e-7 < corpo)
@@ -110,25 +105,26 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 pendencias.Add("Há saídas sem direção informada. Conferir a orientação das primeiras conexões.");
 
             var alternativas = new List<AlternativaSanitaria>();
-            var recusas = new List<string>();
-            var deficits = new Dictionary<string,double>();
+            var recusas = new List<(int Lado, string Mensagem, double Deficit)>();
             var grupos = saidas.GroupBy(Rede).ToArray();
             var alvos = DestinoSanitario.Validar(destinos, grupos.Select(g => g.Key));
-            if (alvos.Count > 0)
+            if (alvos.Count == 0)
+                pendencias.Insert(0, "Definir no modelo as cotas e os pontos reais de ligação a jusante. As extremidades desenhadas são propostas.");
+            else
             {
-                pendencias.RemoveAt(0);
                 foreach (var rede in grupos.Where(g => alvos.All(d => d.Rede != g.Key)))
                     pendencias.Add($"O destino de {rede.Key} ainda é proposto.");
             }
             var sanitarios = grupos.FirstOrDefault(g => g.Key == TipoTrechoSanitario.Esgoto);
             var caixaNoPar=saidas.Length==2 && saidas.Any(p=>p.Tipo==TipoPecaSanitaria.Bacia) ?
                 saidas.FirstOrDefault(p=>p.Tipo==TipoPecaSanitaria.CaixaSifonada) : null;
-            if(caixaNoPar!=null && alvos.Count==1 && alvos[0].DnMm>=100)
+            bool parComDestino = caixaNoPar != null && alvos.Count == 1;
+            if (parComDestino && alvos[0].DnMm >= 100)
             {
                 var d=alvos[0];
                 // O coletor DN 100 tem o menor declive desta rede. A reta em planta fornece um
                 // limite inferior mesmo que toda a rota, incluindo o ramal da caixa, fosse DN 100.
-                double falta=RotaRamal.Horizontal(caixaNoPar.SaidaMm,d.PontoMm)*DeclividadeRamal.MinimoUsual(100)/100
+                double falta=Medida.Horizontal(caixaNoPar.SaidaMm,d.PontoMm)*DeclividadeRamal.MinimoUsual(100)/100
                     -(caixaNoPar.SaidaMm.Z-d.PontoMm.Z);
                 if(falta>0.01)
                     throw new ArgumentException($"Nenhuma das rotas avaliadas chegou a todos os destinos selecionados. "+
@@ -142,8 +138,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 yield return (1,false,false,false); yield return (-1,false,false,false);
                 // A junção antecipada, a compacta e o tê depois do joelho rodam mesmo com rota achada: a reta do
                 // Urbitá #39 só sai na compacta, e a escolha fica com a ordem das alternativas.
+                if (!parComDestino) yield break;
                 foreach(bool joelho in new[]{false,true})
-                if(caixaNoPar!=null && alvos.Count==1)
                 {
                     yield return (1,true,false,joelho); yield return (-1,true,false,joelho);
                     yield return (1,true,true,joelho); yield return (-1,true,true,joelho);
@@ -166,81 +162,42 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     }
                     List<TrechoSanitario> melhor = null;
                     (int JuncoesInvertidas,int,double,int,double) custoMelhor=default;
-                    // A bacia ventilada pela caixa tem chave e nome próprios: fica como opção ao lado da com tê.
-                    var reservas=new Dictionary<(bool CaixaEmLinha,int Reserva,bool BaciaPelaCaixa),List<TrechoSanitario>>();
-                    var custosReservas=new Dictionary<(bool,int,bool),(double Folga,int Desvios,int Caixas,int Total,double Comprimento)>();
+                    var reservas = tentativa.Antecipar ? new ReservasDaJuncao() : null;
                     string ultimaRecusa=null;
                     void Avaliar(List<TrechoSanitario> candidata)
                     {
                         if (candidata.Any(t=>!Medida.Finito(t.InicioMm) || !Medida.Finito(t.FimMm) ||
-                            t.InicioMm.Equals(t.FimMm) || !Medida.Finito(Comprimento(t.InicioMm,t.FimMm)))) return;
+                            t.InicioMm.Equals(t.FimMm) || !Medida.Finito(Medida.Comprimento(t.InicioMm,t.FimMm)))) return;
                         var foraDaNorma=ConferirTomadas(candidata);
                         if(foraDaNorma!=null) { ultimaRecusa=recusaDaTomada=foraDaNorma; return; }
-                        if(tentativa.Antecipar)
+                        if (reservas != null)
                         {
-                            if(candidata.Any(t=>t.JuncaoMedida!=null))
-                            {
-                                if(!candidata.Any(t=>t.Tipo==alvos[0].Rede && t.FimMm.Equals(alvos[0].PontoMm)) ||
-                                    InterferenciaSanitaria.TemChoque(candidata)) return;
-                                var custoMedido=CustoDeRota(candidata,saidas);
-                                var ordem=(0d,custoMedido.Desvios,custoMedido.CurvasCaixa,custoMedido.CurvasTotais,custoMedido.Comprimento);
-                                if(!custosReservas.TryGetValue((false,-1,false),out var previa) || ordem.CompareTo(previa)<0)
-                                { reservas[(false,-1,false)]=candidata; custosReservas[(false,-1,false)]=ordem; }
-                                return;
-                            }
-                            var caixa=caixaNoPar;
-                            bool emLinha=candidata.Any(t=>t.PecaId==caixa.Id && t.Tipo==TipoTrechoSanitario.Esgoto && t.DnMm>caixa.DnMm+1);
-                            var j=candidata.Last(t=>t.Tipo==TipoTrechoSanitario.Esgoto && !t.PecaId.HasValue).InicioMm;
-                            var braco=candidata.First(t=>t.Tipo==TipoTrechoSanitario.Esgoto && t.FimMm.Equals(j) && t.PecaId!=caixa.Id);
-                            // O tê de ventilação e a junção compartilham a perna da bacia. Seus
-                            // corpos podem consumir mais de dois diâmetros mesmo com a caixa na lateral.
-                            double falta=Math.Max(0,2.1*braco.DnMm-Comprimento(braco.InicioMm,j));
-                            if(!emLinha)
-                            {
-                                var lateral=candidata.First(t=>t.PecaId==caixa.Id && t.FimMm.Equals(j));
-                                falta+=Math.Max(0,2.75*lateral.DnMm-Comprimento(lateral.InicioMm,j));
-                            }
-                            falta=Math.Round(falta,1);
-                            foreach(int reserva in new[]{200,125})
-                            {
-                                var chave=(emLinha,reserva,candidata.Any(t=>t.VentilaPecaId.HasValue));
-                                bool temAnterior=custosReservas.TryGetValue(chave,out var anterior);
-                                if(temAnterior && falta>anterior.Folga) continue;
-                                var completa=new List<TrechoSanitario>(candidata);
-                                if(!LigarDestino(completa,alvos[0],recusasDestino,true,reserva)) continue;
-                                var c=CustoDeRota(completa,saidas);
-                                var ordem=(falta,c.Desvios,c.CurvasCaixa,c.CurvasTotais,c.Comprimento);
-                                if(!temAnterior || ordem.CompareTo(anterior)<0)
-                                { reservas[chave]=completa; custosReservas[chave]=ordem; }
-                            }
+                            reservas.Avaliar(candidata, caixaNoPar, saidas, alvos[0], recusasDestino);
                             return;
                         }
                         if(orientar && !TentarOrientarSaida(candidata,grupos[0].Key,rumo.Value)) return;
                         if (alvos.Count == 0 ? InterferenciaSanitaria.TemChoque(candidata) :
                             !LigarDestino(candidata, alvos[0], recusasDestino)) return;
-                        var custo=CustoParaEscolha(candidata,saidas,orientar || caixaNoPar!=null && alvos.Count==1,orientar ? alvos : null);
+                        var custo=CustoParaEscolha(candidata,saidas,orientar || parComDestino,orientar ? alvos : null);
                         if (melhor==null || custo.CompareTo(custoMelhor)<0) { melhor=candidata; custoMelhor=custo; }
                     }
-                    if(orientar)
-                        foreach(double eixoDeSaida in EixosParaSaida(rumo.Value))
-                        foreach(bool compacto in new[]{true,false})
-                        {
-                            var direta=new List<TrechoSanitario>(baseTrechos);
-                            try { TracarGrupo(saidas,cargas,lado,0,grupos[0].Key,direta,compacto,eixoDeSaida,true,true); }
-                            catch(ArgumentException e) { ultimaRecusa=e.Message; continue; }
+                    if (orientar)
+                        foreach (var direta in SaidasOrientadas(saidas, cargas, baseTrechos, grupos[0].Key, lado,
+                            rumo.Value, SaidaDireta, motivo => ultimaRecusa = motivo))
                             Avaliar(direta);
+                    if (!tentativa.Antecipar)
+                        foreach (var (referencia, compacto, giro) in VariantesDaBateria(referencias))
+                        {
+                            var trechos = new List<TrechoSanitario>(baseTrechos);
+                            try
+                            {
+                                foreach (var grupo in grupos)
+                                    TracarGrupo(grupo.ToArray(), cargas, lado, giro, grupo.Key, trechos, compacto,
+                                        grupo.Key == TipoTrechoSanitario.Esgoto ? referencia : null, emPlanta: orientar);
+                            }
+                            catch (ArgumentException e) { ultimaRecusa = e.Message; continue; }
+                            Avaliar(trechos);
                         }
-                    if(!tentativa.Antecipar)
-                    foreach (double? referencia in referencias)
-                    foreach (bool compacto in new[]{true,false})
-                    foreach (int giro in new[] { 0, 45, -45, 90, -90, 135, -135, 180 })
-                    {
-                        var trechos=new List<TrechoSanitario>(baseTrechos);
-                        try { foreach (var grupo in grupos) TracarGrupo(grupo.ToArray(), cargas, lado, giro, grupo.Key,
-                            trechos, compacto, grupo.Key == TipoTrechoSanitario.Esgoto ? referencia : null, emPlanta:orientar); }
-                        catch(ArgumentException e) { ultimaRecusa=e.Message; continue; }
-                        Avaliar(trechos);
-                    }
                     if (sanitarios!=null)
                         foreach(var compacta in RotasDaCaixa(sanitarios.ToArray(),cargas,lado,alvos.FirstOrDefault(d=>d.Rede==TipoTrechoSanitario.Esgoto),tentativa.Antecipar,tentativa.Compactar,tentativa.TeAposJoelho))
                         {
@@ -251,44 +208,37 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                             Avaliar(completa);
                         }
                     if(orientar && (melhor==null || custoMelhor.JuncoesInvertidas>0))
-                        foreach(var candidata in VariarSaidaDasPecas(saidas,cargas,baseTrechos,grupos[0].Key,lado,rumo.Value))
+                        foreach (var candidata in SaidasOrientadas(saidas, cargas, baseTrechos, grupos[0].Key, lado,
+                            rumo.Value, SaidasProlongadas))
                             Avaliar(candidata);
-                    if(tentativa.Antecipar && reservas.Count>0)
+                    if (reservas != null)
                     {
-                        recusas.RemoveAll(r=>r.StartsWith(nome+" — ",StringComparison.Ordinal));
-                        foreach(var entrada in reservas.OrderBy(e=>e.Key.CaixaEmLinha).ThenByDescending(e=>e.Key.Reserva).ThenBy(e=>e.Key.BaciaPelaCaixa))
+                        if (reservas.TemAlternativas)
                         {
-                            if(entrada.Key.Reserva==125 && reservas.TryGetValue((entrada.Key.CaixaEmLinha,200,entrada.Key.BaciaPelaCaixa),out var longa) &&
-                                longa.Select(t=>t.FimMm).SequenceEqual(entrada.Value.Select(t=>t.FimMm))) continue;
-                            string montante=entrada.Key.Reserva==-1 ? "junção do catálogo" : entrada.Key.CaixaEmLinha ? "caixa em linha" : "caixa na lateral";
-                            string folga=entrada.Key.Reserva==125 ? ", bolsas aproximadas" : "";
-                            string bacia=entrada.Key.BaciaPelaCaixa ? ", bacia ventilada pela caixa" : "";
-                            alternativas.Add(new AlternativaSanitaria(nome+" ("+montante+folga+bacia+")",entrada.Value,pendencias)
-                            { DestinosAtendidos=alvos, DeficitBolsasMm=custosReservas[entrada.Key].Folga, ReducaoNaJuncao=entrada.Key.CaixaEmLinha });
+                            recusas.RemoveAll(r => r.Lado == lado);
+                            alternativas.AddRange(reservas.Alternativas(nome, alvos, pendencias));
                         }
+                        continue;
                     }
-                    if(tentativa.Antecipar) continue;
                     if (melhor == null) throw new ArgumentException(recusasDestino.Motivo ?? ultimaRecusa ?? "As tubulações propostas interferem entre si.");
                     alternativas.Add(new AlternativaSanitaria(nome, melhor, pendencias) { DestinosAtendidos = alvos });
                 }
                 catch (ArgumentException e)
                 {
-                    string mensagem=nome+" — "+e.Message;
-                    recusas.Add(mensagem);
-                    deficits[mensagem]=recusasDestino.MenorDeficit;
+                    recusas.Add((lado, nome + " — " + e.Message, recusasDestino.MenorDeficit));
                 }
             }
             if (alternativas.Count == 0) throw new ArgumentException(ComRecusaDaTomada(
                 (alvos.Count>0 ? "Nenhuma das rotas avaliadas chegou a todos os destinos selecionados. " : "")+
-                string.Join(" ",recusas.OrderBy(r=>deficits[r]))+
-                (caixaNoPar!=null && alvos.Count==1 ? MargemDaCaixa(caixaNoPar,alvos[0]) : ""),recusaDaTomada));
-            if (caixaNoPar != null && alvos.Count == 1 && alternativas.Count == 2)
+                string.Join(" ",recusas.OrderBy(r => r.Deficit).Select(r => r.Mensagem))+
+                (parComDestino ? MargemDaCaixa(caixaNoPar,alvos[0]) : ""),recusaDaTomada));
+            if (parComDestino && alternativas.Count == 2)
                 TestarAproximacaoMaisLonga(alternativas, saidas, alvos[0], pendencias);
-            pendencias.AddRange(recusas);
+            pendencias.AddRange(recusas.Select(r => r.Mensagem));
             return alternativas.AsReadOnly();
         }
 
-        private static bool EixoUnitario(Ponto v) => Medida.Finito(v) && Math.Abs(v.X * v.X + v.Y * v.Y + v.Z * v.Z - 1) < 0.001;
+        private static bool EixoUnitario(Ponto v) => Medida.Finito(v) && Math.Abs(Medida.ProdutoEscalar(v, v) - 1) < 0.001;
 
         private static string MargemDaCaixa(PecaSanitaria caixa,DestinoSanitario d)
         {
@@ -310,64 +260,6 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             string margem=saldo<0 ? $"faltam pelo menos {numero} mm" : $"sobram no máximo {numero} mm";
             return $" Reservando 100 mm iniciais de DN 50 a 2% na saída da caixa e idealizando o restante como DN 100 a 1% nos rumos de 45°, {margem} de queda nos eixos. O encaixe físico depende das cotas das faces das conexões.";
         }
-
-        private static double Carga(PecaSanitaria p)
-        {
-            double minimo;
-            switch (p.Tipo) // Tabela 3; estimativas de lavagem de piso são discriminadas na prévia.
-            {
-                case TipoPecaSanitaria.MictorioValvula:
-                case TipoPecaSanitaria.Bacia: minimo = 6; break;
-                case TipoPecaSanitaria.MictorioCaixa: minimo = 5; break;
-                case TipoPecaSanitaria.MictorioAutomatico:
-                case TipoPecaSanitaria.MaquinaLavarLouca: minimo = 2; break;
-                case TipoPecaSanitaria.PiaCozinha:
-                case TipoPecaSanitaria.Tanque:
-                case TipoPecaSanitaria.MaquinaLavarRoupa: minimo = 3; break;
-                case TipoPecaSanitaria.Chuveiro: minimo = p.UhcInformada.HasValue ? 2 : 4; break;
-                case TipoPecaSanitaria.Lavatorio: minimo = p.UhcInformada.HasValue ? 1 : 2; break;
-                default: return p.UhcInformada ?? 2;
-            }
-            return Math.Max(minimo, p.UhcInformada.GetValueOrDefault());
-        }
-
-        /// <summary>DN calculado na reunião de todas as descargas da rede, em mm. Sem descarga retorna null.</summary>
-        public static double? DiametroColetorMinimo(IReadOnlyList<PecaSanitaria> pecas,TipoTrechoSanitario rede)
-        {
-            if(pecas==null || pecas.Any(p=>p==null)) throw new ArgumentException("Seleção de aparelhos inválida.");
-            var fontes=pecas.Where(p=>Rede(p)==rede).ToArray();
-            if(fontes.Length==0) return null;
-            // Entradas de uma caixa contribuem com suas UHC uma vez; seu DN individual termina na caixa.
-            var ligadas=new HashSet<PecaSanitaria>(LigarEntradas(fontes).Select(l=>l.Fonte));
-            return DnRamal(fontes.Sum(Carga),fontes.Where(p=>!ligadas.Contains(p)).Max(Diametro));
-        }
-
-        public static TipoTrechoSanitario Rede(PecaSanitaria p)
-        {
-            if (p.Tipo == TipoPecaSanitaria.PiaCozinha || p.Tipo == TipoPecaSanitaria.MaquinaLavarLouca) return TipoTrechoSanitario.Gordura;
-            if (p.Tipo == TipoPecaSanitaria.Tanque || p.Tipo == TipoPecaSanitaria.MaquinaLavarRoupa) return TipoTrechoSanitario.Servico;
-            return TipoTrechoSanitario.Esgoto;
-        }
-
-        private static int Diametro(PecaSanitaria p)
-        {
-            int minimo = p.Tipo == TipoPecaSanitaria.Bacia ? 100 : p.Tipo == TipoPecaSanitaria.MictorioValvula ? 75 :
-                Rede(p) == TipoTrechoSanitario.Gordura || p.Tipo == TipoPecaSanitaria.MaquinaLavarRoupa || p.Tipo == TipoPecaSanitaria.MictorioCaixa ? 50 : 40;
-            return DnRamal(0, Math.Max(minimo, p.DnMm));
-        }
-
-        private static int DnRamal(double carga, double minimo)
-        {
-            for (int i = 0; i < Diametros.Length; i++)
-                if (carga <= CapacidadeRamal[i] && Diametros[i] + TracadoRamal.ToleranciaDeDnMm >= minimo) return Diametros[i];
-            throw new ArgumentException("A contribuição ou o diâmetro excede o intervalo de ramais previsto na tabela 5 da NBR 8160.");
-        }
-
-        private static bool PrecisaDeCaixa(PecaSanitaria p) =>
-            p.Tipo == TipoPecaSanitaria.Chuveiro || p.Tipo == TipoPecaSanitaria.RaloSeco;
-
-        // ABNT NBR 8160:1999, 5.1.1.2. O DN do corpo é independente do DN da saída.
-        private static int CorpoMinimo(double carga) => carga <= 6 ? 100 : carga <= 10 ? 125 : 150;
 
         private sealed class Braco
         {
@@ -436,7 +328,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 {
                     var a = pecas[i].SaidaMm;
                     var b = pecas[j].SaidaMm;
-                    double d = RotaRamal.Horizontal(a, b);
+                    double d = Medida.Horizontal(a, b);
                     if (d <= maior + Medida.Epsilon) continue;
                     maior = d;
                     rumo = Math.Atan2(b.Y - a.Y, b.X - a.X);
@@ -449,7 +341,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 
         private static void TracarGrupo(PecaSanitaria[] grupo, Dictionary<PecaSanitaria, double> cargas,
             int lado, int giro, TipoTrechoSanitario tipo, List<TrechoSanitario> trechos,bool compacto=false,
-            double? referencia=null,bool fixarEixo=false,bool emPlanta=false,int reservaEmDn=2)
+            double? referencia=null,bool fixarEixo=false,bool emPlanta=false,int reservaEmDn=ReservaPadraoEmDn)
         {
             var origem = grupo[0].SaidaMm;
             double eixo = referencia.GetValueOrDefault();
@@ -472,7 +364,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             double rumoBase = eixo + giro * Math.PI / 180;
             Braco[] reserva = null;
             (double Ux, double Uy, double Vx, double Vy, double Linha) eixoReserva = default;
-            foreach (int ajuste in fixarEixo ? new[]{0} : new[] { 0, 45, -45, 90, -90, 135, -135, 180 })
+            foreach (int ajuste in fixarEixo ? SemGiro : GirosDaBateria)
             {
                 double rumo = rumoBase + ajuste * Math.PI / 180;
                 ux = Math.Cos(rumo); uy = Math.Sin(rumo); vx = -uy * lado; vy = ux * lado;
@@ -548,8 +440,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 double ateTomada = 3 * b.Dn;
                 double sobra = Sobra(b);
                 if (b.Peca.DirecaoSaida?.Z < -0.999999 && sobra > 1e-6 &&
-                    Comprimento(ramal[0],ramal[1]) + sobra + ateTomada * Math.Sqrt(1 + declive*declive / 10000) <=
-                    DistanciaVentilada[Array.IndexOf(Diametros,b.Dn)])
+                    Medida.Comprimento(ramal[0],ramal[1]) + sobra + ateTomada * Math.Sqrt(1 + declive*declive / 10000) <=
+                    DistanciaVentilada(b.Dn))
                 {
                     var a = ramal[1];
                     ramal[1] = new Ponto(a.X, a.Y, a.Z - sobra);
@@ -568,9 +460,9 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 
                 bool comBacia = b.Peca.Tipo == TipoPecaSanitaria.Bacia;
                 double uhc = cargas[b.Peca];
-                if (uhc > (comBacia ? 60 : 36))
+                if (uhc > (comBacia ? MaximoUhcComBacia : MaximoUhcSemBacia))
                     throw new ArgumentException($"Peça {b.Peca.Id}: ramal de ventilação fora da faixa da tabela 8.");
-                int dnVent = comBacia ? (uhc <= 17 ? 50 : 75) : (uhc <= 12 ? 40 : uhc <= 18 ? 50 : 75);
+                int dnVent = DnVentilacao(uhc, comBacia);
                 Ventilar(tomada, -dy, dx, dnVent, uhc, b.Peca.Id, trechos);
 
                 carga += uhc;
@@ -588,19 +480,15 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             }
         }
 
-        private static void Ventilar(Ponto tomada, double ux, double uy, int dn, double uhc, int? id,
+        private static TrechoSanitario Ventilar(Ponto tomada, double ux, double uy, int dn, double uhc, int? id,
             List<TrechoSanitario> trechos)
         {
             var cotovelo = Avancar(tomada, ux, uy, 250, -100);
             var espera = new Ponto(cotovelo.X, cotovelo.Y, cotovelo.Z + 400);
-            trechos.Add(new TrechoSanitario(tomada, cotovelo, dn, uhc, TipoTrechoSanitario.Ventilacao, id));
+            var saidaDoTe = new TrechoSanitario(tomada, cotovelo, dn, uhc, TipoTrechoSanitario.Ventilacao, id);
+            trechos.Add(saidaDoTe);
             trechos.Add(new TrechoSanitario(cotovelo, espera, dn, uhc, TipoTrechoSanitario.Ventilacao, id));
-        }
-
-        internal static double Comprimento(Ponto a, Ponto b)
-        {
-            double horizontal = RotaRamal.Horizontal(a, b), dz = b.Z - a.Z;
-            return Math.Sqrt(horizontal * horizontal + dz * dz);
+            return saidaDoTe;
         }
     }
 }

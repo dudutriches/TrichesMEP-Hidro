@@ -55,6 +55,17 @@ export function identidadesRepetidas(linhasQueContam) {
   return { todas, depoisDaPrimeira };
 }
 
+/**
+ * A estimativa e os cálculos pela origem descartam todas as representações repetidas,
+ * inclusive quando só uma delas é do uso que está sendo calculado.
+ * @param {Ambiente[]} ambientes
+ * @param {string} fonteId
+ */
+export function ambientesDaOrigem(ambientes, fonteId) {
+  const linhas = ambientes.filter(linha => linha.origem.fonteId === fonteId && linhaConta(linha));
+  return { linhas, repetidas: identidadesRepetidas(linhas).todas };
+}
+
 /** @param {Iterable<[string, number]>} dormitoriosPorUnidade Fora das faixas, a adoção é manual. */
 export function contarUnidades(dormitoriosPorUnidade) {
   const unidades = contagemZerada(), foraDaFaixa = [];

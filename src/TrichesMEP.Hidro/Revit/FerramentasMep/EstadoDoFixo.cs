@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Autodesk.Revit.DB;
+using TrichesMEP.Hidro.Core.Geometria;
 
 namespace TrichesMEP.Hidro.Revit.FerramentasMep
 {
@@ -42,8 +43,8 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
         }
 
         private static bool MesmoQuadro(Connector c, Transform antes) => c != null &&
-            c.Origin.DistanceTo(antes.Origin) <= 0.01 / 304.8 &&
-            c.CoordinateSystem.BasisZ.AngleTo(antes.BasisZ) <= 1e-5 &&
-            c.CoordinateSystem.BasisX.AngleTo(antes.BasisX) <= 1e-5;
+            c.Origin.DistanceTo(antes.Origin) <= 0.01 / Medida.MmPorPe &&
+            c.CoordinateSystem.BasisZ.AngleTo(antes.BasisZ) <= ToleranciaMep.OrientacaoRad &&
+            c.CoordinateSystem.BasisX.AngleTo(antes.BasisX) <= ToleranciaMep.OrientacaoRad;
     }
 }

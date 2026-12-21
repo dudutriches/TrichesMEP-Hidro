@@ -91,9 +91,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             {
                 Connector braco = portas[i], uma = portas[(i+1)%3], outra = portas[(i+2)%3];
                 if (uma.CoordinateSystem.BasisZ.DotProduct(outra.CoordinateSystem.BasisZ) > -Math.Cos(Math.PI/180)) continue;
-                if (Math.Abs(MontadorRamal.DnMm(uma)-dnPrincipal) > TracadoRamal.ToleranciaDeDnMm ||
-                    Math.Abs(MontadorRamal.DnMm(outra)-dnPrincipal) > TracadoRamal.ToleranciaDeDnMm ||
-                    Math.Abs(MontadorRamal.DnMm(braco)-dnRamo) > TracadoRamal.ToleranciaDeDnMm ||
+                if (Math.Abs(Unidades.DnMm(uma)-dnPrincipal) > TracadoRamal.ToleranciaDeDnMm ||
+                    Math.Abs(Unidades.DnMm(outra)-dnPrincipal) > TracadoRamal.ToleranciaDeDnMm ||
+                    Math.Abs(Unidades.DnMm(braco)-dnRamo) > TracadoRamal.ToleranciaDeDnMm ||
                     uma.CoordinateSystem.BasisZ.DotProduct(outra.CoordinateSystem.BasisZ) > -0.99999) continue;
                 XYZ u = (outra.Origin - uma.Origin).Normalize(), v = braco.CoordinateSystem.BasisZ;
                 if (angulo == 90 ? u.Z < 0 : v.DotProduct(u) < 0) u = -u;

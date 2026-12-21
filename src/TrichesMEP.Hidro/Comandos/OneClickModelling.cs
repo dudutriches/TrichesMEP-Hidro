@@ -4,9 +4,11 @@ using Autodesk.Revit.Attributes;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
 using Autodesk.Revit.UI.Selection;
+using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.Infra;
 using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 using TrichesMEP.Hidro.Janelas;
+using TrichesMEP.Hidro.Revit;
 using TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria;
 
 namespace TrichesMEP.Hidro.Comandos
@@ -54,7 +56,7 @@ namespace TrichesMEP.Hidro.Comandos
                 {
                     if (texto == null) { guia?.Ocultar(); return; }
                     if (guia == null) guia =new DicaTracadoRamal(app.MainWindowHandle);
-                    guia.MostrarNoTopo(texto, SessaoTracadoRamal.AreaDaVista(ui, ui.ActiveGraphicalView.Id));
+                    guia.MostrarNoTopo(texto, JanelaDaVista.Area(ui, ui.ActiveGraphicalView.Id));
                 }
                 catch (Exception) { }
             }
@@ -110,7 +112,7 @@ namespace TrichesMEP.Hidro.Comandos
                     else
                     {
                         var rumo = new XYZ(ponto.X - centro.X, ponto.Y - centro.Y, 0);
-                        if (rumo.GetLength() < 1.0 / 304.8)
+                        if (rumo.GetLength() < 1.0 / Medida.MmPorPe)
                         { aviso = "Clique mais longe do centro das peças para definir o sentido."; continue; }
                         var indicado = rumo.Normalize().SemUnidade();
                         var efetivo = PlanejadorSanitario.RumoDeMontagem(selecao.Descargas, indicado, out bool gradesDiferentes);

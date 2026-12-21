@@ -19,7 +19,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             if (segmentos == null || retas == null || retas.Count < 4) return null;
             var elegiveis = new HashSet<ParedeImplantacao>(retas);
             var eixos = new List<Ponto>();
-            foreach (var w in retas.OrderByDescending(w => RotaRamal.Horizontal(w.InicioMm, w.FimMm)))
+            foreach (var w in retas.OrderByDescending(w => Medida.Horizontal(w.InicioMm, w.FimMm)))
             {
                 var d = Unitario(Vetor(w.InicioMm, w.FimMm));
                 if (!d.HasValue || eixos.Any(x => Math.Abs(Cross(x, d.Value)) < 1e-5 || Math.Abs(Dot(x, d.Value)) < 1e-5)) continue;
@@ -89,7 +89,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         private static bool Cobre(ParedeImplantacao lado, IReadOnlyCollection<ParedeImplantacao> retas)
         {
             var u = Unitario(Vetor(lado.InicioMm, lado.FimMm)).Value;
-            double comprimento = RotaRamal.Horizontal(lado.InicioMm, lado.FimMm), coberto = 0;
+            double comprimento = Medida.Horizontal(lado.InicioMm, lado.FimMm), coberto = 0;
             var faixas = retas.Where(w => w.Id == lado.Id).Select(w => new[] { Vetor(lado.InicioMm, w.InicioMm), Vetor(lado.InicioMm, w.FimMm) })
                 .Where(par => Math.Abs(Cross(u, par[0])) <= Tol && Math.Abs(Cross(u, par[1])) <= Tol)
                 .Select(par => new[] { Dot(u, par[0]), Dot(u, par[1]) }).OrderBy(par => par.Min());

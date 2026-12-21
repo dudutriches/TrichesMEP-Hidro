@@ -29,14 +29,14 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
     /// joelho de 45° e 150 mm de tubo em aclive de 1% (geometria em <see cref="SaidaVentilacaoRamal"/>).</summary>
     internal static class MontadorVentilacaoRamal
     {
-        private const double Mm = 304.8;
+        private const double Mm = Medida.MmPorPe;
         private const RoutingPreferenceRuleGroupType Juncoes = RoutingPreferenceRuleGroupType.Junctions;
 
         internal static VentilacaoMontada Montar(Document doc, Pipe ramal, XYZ pontoClicado, View vista, ElementId sistemaVent) =>
             Executar(doc, "Ventilar ramal", () =>
             {
                 var linha = (ramal.Location as LocationCurve)?.Curve as Line ?? throw new RecusaVentilacao("O tubo escolhido não é reto.");
-                var sistemaRamal = MontadorRamal.Sistema(ramal);
+                var sistemaRamal = LeituraDeTubo.Sistema(ramal);
                 if (sistemaRamal?.SystemClassification != MEPSystemClassification.Sanitary)
                     throw new RecusaVentilacao("Escolha um tubo de esgoto (sistema sanitário).");
                 if (ramal.Pinned) throw new RecusaVentilacao("O tubo está fixado. Desafixe para ventilar.");
@@ -190,7 +190,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             var perfil = MontagemLateralMedida.Perfil(te, true);
             var ligada = perfil?.Lateral;
             if (ligada == null || !ligada.AllRefs.Cast<Connector>().Any(r => r.Owner.Id == sonda.Id && ligada.IsConnectedTo(r)) ||
-                Math.Abs(MontadorRamal.DnMm(ligada) - v.DnVentilacaoMm) > .5) return null;
+                Math.Abs(Unidades.DnMm(ligada) - v.DnVentilacaoMm) > .5) return null;
             int id = ligada.Id;
             ligada.DisconnectFrom(ConexoesDaPrevia.Ponta(sonda, ligada.Origin));
             doc.Delete(sonda.Id);
@@ -291,7 +291,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             foreach (var tubo in new[] { ramal, outro })
             {
                 var linha = ((LocationCurve)tubo.Location).Curve;
-                if (tubo.GetTypeId() != tipo || MontadorRamal.Sistema(tubo)?.Id != sistema ||
+                if (tubo.GetTypeId() != tipo || LeituraDeTubo.Sistema(tubo)?.Id != sistema ||
                     Math.Abs(tubo.Diameter * Mm - dnMm) > .5 ||
                     Enumerable.Range(0, 2).Any(i => (linha.GetEndPoint(i) - origem).CrossProduct(eixo).GetLength() * Mm > .5))
                     throw new RecusaVentilacao("O tê mudou o sistema, o tipo, o DN ou o eixo do ramal.");

@@ -30,7 +30,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             PontosMm = Array.AsReadOnly(pontosMm);
             DiametroMm = diametroMm;
             DeclividadePercentual = declividadePercentual;
-            for (int i = 1; i < pontosMm.Length; i++) ComprimentoHorizontalMm += Horizontal(pontosMm[i - 1], pontosMm[i]);
+            for (int i = 1; i < pontosMm.Length; i++) ComprimentoHorizontalMm += Medida.Horizontal(pontosMm[i - 1], pontosMm[i]);
             QuedaMm = pontosMm[0].Z - pontosMm[pontosMm.Length - 1].Z;
         }
 
@@ -41,8 +41,6 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         public double ComprimentoHorizontalMm { get; }
         /// <summary>Do primeiro ao último ponto.</summary>
         public double QuedaMm { get; }
-
-        internal static double Horizontal(Ponto a, Ponto b) => Math.Sqrt((b.X - a.X) * (b.X - a.X) + (b.Y - a.Y) * (b.Y - a.Y));
     }
 
     public static class TracadoRamal
@@ -171,7 +169,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             }
             pontos[n - 1] = new Ponto(pontos[n - 1].X, pontos[n - 1].Y, cotaDestinoMm);
             for (int i = 1; i < n; i++)
-                if (AbaixoDoMinimo(RotaRamal.Horizontal(pontos[i - 1], pontos[i]), comprimentoMinimoMm) || !(pontos[i].Z < pontos[i - 1].Z))
+                if (AbaixoDoMinimo(Medida.Horizontal(pontos[i - 1], pontos[i]), comprimentoMinimoMm) || !(pontos[i].Z < pontos[i - 1].Z))
                     return null;
             return new AlternativaRamal(alternativa.Id, alternativa.Nome, new RotaRamal(pontos, rota.DiametroMm, rota.DeclividadePercentual));
         }
@@ -186,7 +184,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             double acumulado = 0;
             for (int i = 1; i < pontos.Length; i++)
             {
-                double horizontal = RotaRamal.Horizontal(pontos[i - 1], pontos[i]);
+                double horizontal = Medida.Horizontal(pontos[i - 1], pontos[i]);
                 if (AbaixoDoMinimo(horizontal, minimo)) return;
                 acumulado += horizontal;
                 double z = i == pontos.Length - 1 ? destino.Z : origem.Z - acumulado * referencia.DeclividadePercentual / 100;

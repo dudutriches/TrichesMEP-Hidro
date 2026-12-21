@@ -18,8 +18,8 @@ namespace TrichesMEP.Hidro.Comandos.FerramentasMep
 
         internal static void Executar(UIDocument ui)
         {
-            var principal = FluxoRamal.PedirPonto(ui, "Selecione o coletor. Se estiver nivelado, clique no lado da saída.", null);
-            var ramal = FluxoRamal.PedirPonto(ui, "Selecione o ramal, no lado que deseja manter.", principal.Tubo.Id);
+            var principal = SelecaoMep.PedirPontoNoTrecho(ui, "Selecione o coletor. Se estiver nivelado, clique no lado da saída.", null);
+            var ramal = SelecaoMep.PedirPontoNoTrecho(ui, "Selecione o ramal, no lado que deseja manter.", principal.Tubo.Id);
             int idColetor = principal.Tubo.Id.IntegerValue;
             int idRamal = ramal.Tubo.Id.IntegerValue;
             FluxoJuncaoOrtogonal.AplicarComElevacao(principal.Tubo, principal.Ponto, ramal.Tubo, ramal.Ponto,

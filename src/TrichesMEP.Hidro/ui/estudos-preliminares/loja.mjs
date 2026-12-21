@@ -3,7 +3,7 @@
 // em observar(), e são redesenhados quando aquilo muda. O resultado calculado mora aqui, ao lado do estudo, e deixa
 // de valer a qualquer mudança no estudo.
 import { CRITERIO_RESIDENCIAL } from './catalogo.mjs';
-import { novoEstudo, completarEstudo, copiar, novaParcela, calculaPelasParcelas } from './documento.mjs';
+import { novoEstudo, completarEstudo, copiar, novaParcela, calculaPelasParcelas, SECOES_DO_ESTUDO as ABAS } from './documento.mjs';
 import * as arquitetura from './arquitetura.mjs';
 import { calcularEstudo, calcularConsumo, populacaoDeResiduosPelasUnidades } from './calculos.mjs';
 import { carregada, selecaoDaOrigem, ESCOLHAS_DA_ORIGEM } from './origens.mjs';
@@ -11,7 +11,7 @@ import { carregada, selecaoDaOrigem, ESCOLHAS_DA_ORIGEM } from './origens.mjs';
 /** @import { Adocao, Estudo, EstudoCompleto, Previa } from './documento.mjs' */
 /** @import { Origem, Selecao } from './origens.mjs' */
 
-export const ABAS = /** @type {const} */ (['agua', 'residuos']);
+export { ABAS };
 /** @typedef {(typeof ABAS)[number]} Aba */
 
 export const estado = {

@@ -34,7 +34,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             if (trechos == null || !Medida.Finito(raioMm) || raioMm < 0) return null;
             Ponto cursor = new Ponto(xMm, yMm, 0);
             var perto = trechos.Select(t => t.Projetar(xMm, yMm, 0)).Where(d => d != null)
-                .Select(d => new { Corte = d, Distancia = RotaRamal.Horizontal(cursor, d.PontoMm) })
+                .Select(d => new { Corte = d, Distancia = Medida.Horizontal(cursor, d.PontoMm) })
                 .Where(p => p.Distancia <= raioMm).OrderBy(p => p.Distancia).ToArray();
             if (perto.Length == 0) return null;
             // Em planta, tubos em cotas diferentes podem coincidir. No empate, prevalece o que admite a ligação.
@@ -62,8 +62,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             if (Derivacao.Trecho.DeclividadePercentual < 0.1) return "O tubo tem menos de 0,1% de queda e não define o sentido da junção.";
             Ponto alvo = Derivacao.PontoMm;
             double margem = Math.Max(2 * Derivacao.DiametroMm, saida.ComprimentoMinimoMm);
-            if (Math.Min(RotaRamal.Horizontal(Derivacao.Trecho.InicioMm, alvo),
-                RotaRamal.Horizontal(Derivacao.Trecho.FimMm, alvo)) + Medida.Epsilon < margem)
+            if (Math.Min(Medida.Horizontal(Derivacao.Trecho.InicioMm, alvo),
+                Medida.Horizontal(Derivacao.Trecho.FimMm, alvo)) + Medida.Epsilon < margem)
                 return $"Aproxime o cursor do meio do tubo. A conexão precisa de {Centimetros(margem)} livres até cada extremidade.";
 
             double origem = declividadeOrigem ?? saida.DeclividadePercentual;
@@ -164,7 +164,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             double dx = alvo.X - o.X, dy = alvo.Y - o.Y;
             var rotas = new List<AlternativaRamal>();
             if (!Derivacao.DirecaoDoBraco(percentual, graus, dx, dy, out Ponto eixo, out _)) return rotas;
-            double direto = RotaRamal.Horizontal(o, alvo);
+            double direto = Medida.Horizontal(o, alvo);
             if (direto + Medida.Epsilon < saida.ComprimentoMinimoMm) return rotas;
             var fim = new Ponto(alvo.X, alvo.Y, o.Z - direto * percentual / 100);
             rotas.Add(new AlternativaRamal(AlternativaRamal.Reta, "Ramal reto",
@@ -178,11 +178,11 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             {
                 if (a.EhReta) continue;
                 var pontos = a.Rota.PontosMm.Reverse().ToArray();
-                if (RotaRamal.Horizontal(pontos[0], o) > Medida.Epsilon) continue;
+                if (Medida.Horizontal(pontos[0], o) > Medida.Epsilon) continue;
                 pontos[0] = o;
                 for (int i = 1; i < pontos.Length; i++)
                 {
-                    double z = pontos[i - 1].Z - RotaRamal.Horizontal(pontos[i - 1], pontos[i]) * percentual / 100;
+                    double z = pontos[i - 1].Z - Medida.Horizontal(pontos[i - 1], pontos[i]) * percentual / 100;
                     pontos[i] = new Ponto(pontos[i].X, pontos[i].Y, z);
                 }
                 rotas.Add(new AlternativaRamal(a.Id, pontos.Length == 3 ? "Uma curva de 45°" : "Desvio com duas curvas de 45°",
@@ -198,7 +198,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             double h = Math.Sqrt(saida.DirecaoX * saida.DirecaoX + saida.DirecaoY * saida.DirecaoY);
             if (!Medida.Positivo(h)) return false;
             var eixoOrigem = new Ponto(saida.DirecaoX / h, saida.DirecaoY / h, -origem / 100);
-            Ponto primeiro = Vetor(pontos[0], pontos[1]);
+            Ponto primeiro = Medida.Diferenca(pontos[1], pontos[0]);
             if (origemLateral == null)
             {
                 if (Cosseno(primeiro, eixoOrigem) < TracadoRamal.CossenoDeAlinhamento - 1e-12) return false;
@@ -209,17 +209,16 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     out Ponto esperado, out _) || Cosseno(primeiro, esperado) < Math.Cos(ToleranciaAngularGraus * Math.PI / 180))
                     return false;
             }
-            Ponto ultimo = Vetor(pontos[pontos.Count - 2], pontos[pontos.Count - 1]);
+            Ponto ultimo = Medida.Diferenca(pontos[pontos.Count - 1], pontos[pontos.Count - 2]);
             Ponto a = Derivacao.Trecho.InicioMm, b = Derivacao.Trecho.FimMm;
-            Ponto jusante = a.Z >= b.Z ? Vetor(a, b) : Vetor(b, a);
+            Ponto jusante = a.Z >= b.Z ? Medida.Diferenca(b, a) : Medida.Diferenca(a, b);
             double cos = Cosseno(jusante, ultimo);
             double angulo = Math.Acos(Math.Max(-1, Math.Min(1, cos))) * 180 / Math.PI;
             return Math.Abs(angulo - graus) <= ToleranciaAngularGraus;
         }
 
-        private static Ponto Vetor(Ponto a, Ponto b) => new Ponto(b.X - a.X, b.Y - a.Y, b.Z - a.Z);
-        private static double Cosseno(Ponto a, Ponto b) => (a.X * b.X + a.Y * b.Y + a.Z * b.Z) /
-            (Math.Sqrt(a.X * a.X + a.Y * a.Y + a.Z * a.Z) * Math.Sqrt(b.X * b.X + b.Y * b.Y + b.Z * b.Z));
+        private static double Cosseno(Ponto a, Ponto b) => Medida.ProdutoEscalar(a, b) /
+            (Math.Sqrt(Medida.ProdutoEscalar(a, a)) * Math.Sqrt(Medida.ProdutoEscalar(b, b)));
 
         private void Registrar(AlternativaRamal a, double graus, SaidaRamal saida)
         {

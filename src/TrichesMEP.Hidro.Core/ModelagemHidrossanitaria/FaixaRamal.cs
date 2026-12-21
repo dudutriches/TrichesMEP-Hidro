@@ -49,7 +49,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             var alcance = new double[eixo.Count];
             for (int i = 1; i < eixo.Count - 1; i++)
             {
-                double antes = Distancia(eixo[i - 1], eixo[i]), depois = Distancia(eixo[i], eixo[i + 1]);
+                double antes = Medida.Horizontal(eixo[i - 1], eixo[i]), depois = Medida.Horizontal(eixo[i], eixo[i + 1]);
                 double cosseno = ((eixo[i].X - eixo[i - 1].X) * (eixo[i + 1].X - eixo[i].X)
                     + (eixo[i].Y - eixo[i - 1].Y) * (eixo[i + 1].Y - eixo[i].Y)) / (antes * depois);
                 double angulo = Math.Acos(Math.Max(-1, Math.Min(1, cosseno)));
@@ -60,19 +60,16 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             for (int i = 0; i < eixo.Count - 1; i++)
             {
                 Ponto inicio = Avancar(eixo[i], eixo[i + 1], alcance[i]), fim = Avancar(eixo[i + 1], eixo[i], alcance[i + 1]);
-                if (Distancia(inicio, fim) > 1e-9) pecas.Add((false, Contorno(new[] { inicio, fim }, largura)));
+                if (Medida.Horizontal(inicio, fim) > 1e-9) pecas.Add((false, Contorno(new[] { inicio, fim }, largura)));
                 if (alcance[i + 1] > 0)
                     pecas.Add((true, Contorno(new[] { fim, eixo[i + 1], Avancar(eixo[i + 1], eixo[i + 2], alcance[i + 1]) }, largura)));
             }
             return pecas;
         }
 
-        private static double Distancia(Ponto a, Ponto b) =>
-            Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
-
         private static Ponto Avancar(Ponto de, Ponto para, double distancia)
         {
-            double fracao = distancia / Distancia(de, para);
+            double fracao = distancia / Medida.Horizontal(de, para);
             return new Ponto(de.X + (para.X - de.X) * fracao, de.Y + (para.Y - de.Y) * fracao, de.Z);
         }
     }

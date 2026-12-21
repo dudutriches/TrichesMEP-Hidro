@@ -25,7 +25,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             if (!doc.Equals(ramal.Document) || principal.Id == ramal.Id)
                 throw new InvalidOperationException("Selecione dois tubos diferentes do mesmo modelo.");
             if (new[] { principal, ramal }.Any(p => p.IsPlaceholder || p.Pinned || p.GroupId != ElementId.InvalidElementId ||
-                p.ReferenceLevel == null || MontadorRamal.Sistema(p) == null))
+                p.ReferenceLevel == null || LeituraDeTubo.Sistema(p) == null))
                 throw new InvalidOperationException("Selecione tubos físicos editáveis, com nível e sistema de tubulação.");
             if (ramal.Diameter > principal.Diameter + 0.5 / Mm)
                 throw new InvalidOperationException("O DN do coletor deve comportar o DN do ramal.");
@@ -39,8 +39,8 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             var idP = principal.Id;
             var idR = ramal.Id;
             var redePrincipal = principal.MEPSystem?.Id;
-            var sistemaP = MontadorRamal.Sistema(principal).Id;
-            var sistemaR = MontadorRamal.Sistema(ramal).Id;
+            var sistemaP = LeituraDeTubo.Sistema(principal).Id;
+            var sistemaR = LeituraDeTubo.Sistema(ramal).Id;
             double minimo = Math.Max(2.54, doc.Application.ShortCurveTolerance * Mm);
             var cliqueP = cliquePrincipal?.EmMm();
             var cliqueR = cliqueRamal?.EmMm();
@@ -178,7 +178,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                         divisao.Conferir(encaixe.PortaDoRamo);
                         // O Revit pode atribuir o sistema do coletor ao ramal quando os tipos são
                         // conciliáveis. Os vizinhos existentes continuam protegidos pelo trecho.
-                        var atualR = MontadorRamal.Sistema(tuboR)?.Id;
+                        var atualR = LeituraDeTubo.Sistema(tuboR)?.Id;
                         if (atualR != sistemaR && atualR != sistemaP)
                             throw new InvalidOperationException("A união atribuiu ao ramal um sistema alheio aos tubos selecionados.");
                         trecho.Conferir(conferirSistema: false);

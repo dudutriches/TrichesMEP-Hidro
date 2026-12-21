@@ -1,8 +1,8 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Autodesk.Revit.DB;
 using TrichesMEP.Hidro.Core.FerramentasMep;
-using TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria;
 
 namespace TrichesMEP.Hidro.Revit.FerramentasMep
 {
@@ -13,8 +13,24 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
         internal static IReadOnlyList<ConectorMep> Ler(Element e) => Pontas(e).Select(c => Representar(c, c.Id)).ToList();
 
         internal static ConectorMep Representar(Connector c, int id) => new ConectorMep(id, c.Origin.EmMm(),
-            c.CoordinateSystem.BasisZ.SemUnidade(), c.Shape == ConnectorProfileType.Round ? MontadorRamal.DnMm(c) : 0,
+            c.CoordinateSystem.BasisZ.SemUnidade(), c.Shape == ConnectorProfileType.Round ? Unidades.DnMm(c) : 0,
             c.IsConnected, c.Domain.ToString(), c.Shape.ToString());
+
+        internal static ParDeConectores EscolherPar(Document documento, IReadOnlyList<ConectorMep> fixos,
+            IReadOnlyList<ConectorMep> moveis, bool exigirOpostos)
+        {
+            var escolha = EscolhaDePar.Escolher(fixos, moveis, ToleranciaMep.Graus(documento), exigirOpostos);
+            return escolha.Par ?? throw new InvalidOperationException(Texto(escolha.Motivo));
+        }
+
+        private static string Texto(MotivoSemPar motivo) =>
+            motivo == MotivoSemPar.MauAlinhamento ? "Os conectores não estão alinhados. Use Conectar e alinhar." :
+            motivo == MotivoSemPar.DominioOuFormaDiferente ? "Os elementos têm conectores de tipos diferentes." :
+            "Não há conectores livres para ligar.";
+
+        internal static bool AlinhadosParaLigacao(Connector a, Connector b) =>
+            a.Origin.DistanceTo(b.Origin) <= ToleranciaMep.PosicaoPes &&
+            a.CoordinateSystem.BasisZ.AngleTo(b.CoordinateSystem.BasisZ.Negate()) <= ToleranciaMep.OrientacaoRad;
 
         internal static Connector DoRevit(Element e, int id) => Gerente(e)?.Lookup(id);
 

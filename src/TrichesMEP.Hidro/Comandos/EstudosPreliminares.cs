@@ -133,7 +133,6 @@ namespace TrichesMEP.Hidro.Comandos
                 MinWidth = Math.Min(780, largura),
                 MinHeight = Math.Min(520, altura),
                 DeveFechar = () => servico.Fechar,
-                ImprimirPdfEmRetrato = true,
                 ShowInTaskbar = false
             };
             if (dono != IntPtr.Zero) new WindowInteropHelper(janela).Owner = dono;
@@ -168,15 +167,8 @@ namespace TrichesMEP.Hidro.Comandos
             string destino = Dialogos.EscolherSalvar(ServicoEstudosPreliminares.NomeDoPdf((JObject)payload["estudo"], memorial),
                 "Exportar memorial de Estudos Preliminares", ".pdf", "PDF (*.pdf)|*.pdf");
             if (destino == null) return ResultadoOperacao.Sucesso("Exportação cancelada.");
-            await ArquivoExportado.GravarAsync(destino, File.Exists(destino), async temporario =>
-            {
-                try
-                {
-                    await janela.PrepararImpressaoAsync(payload);
-                    if (!await janela.ImprimirPdfFundoBrancoAsync(temporario)) throw new IOException("A impressão do memorial não foi concluída.");
-                }
-                finally { await janela.LimparImpressaoAsync(); }
-            });
+            await ArquivoExportado.GravarAsync(destino, File.Exists(destino),
+                temporario => janela.ImprimirMemorialAsync(payload, temporario));
             return ResultadoOperacao.Sucesso("Memorial exportado: " + destino);
         }
     }

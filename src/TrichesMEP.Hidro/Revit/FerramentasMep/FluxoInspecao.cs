@@ -20,8 +20,8 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
 
         internal static void Executar(UIDocument ui)
         {
-            var primeiro = FluxoRamal.Pedir(ui, "Selecione a coluna ou o coletor da inspeção", null, escolherLado: false);
-            var segundo = FluxoRamal.Pedir(ui, "Selecione o outro tubo da inspeção", primeiro.Tubo.Id, escolherLado: false);
+            var primeiro = SelecaoMep.PedirTrecho(ui, "Selecione a coluna ou o coletor da inspeção", null, escolherLado: false);
+            var segundo = SelecaoMep.PedirTrecho(ui, "Selecione o outro tubo da inspeção", primeiro.Tubo.Id, escolherLado: false);
             AplicarSelecao(primeiro.Tubo, primeiro.Ponto, segundo.Tubo, segundo.Ponto, (minimo, substituir) =>
             {
                 if (!JanelaInspecao.Escolher(ui.Application.MainWindowHandle, minimo, substituir, out double comprimento))
@@ -336,7 +336,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             }
         }
 
-        private static ElementId TipoDeSistema(Pipe tubo) => MontadorRamal.Sistema(tubo)?.Id ?? tubo.MEPSystem?.GetTypeId() ??
+        private static ElementId TipoDeSistema(Pipe tubo) => LeituraDeTubo.Sistema(tubo)?.Id ?? tubo.MEPSystem?.GetTypeId() ??
             throw new InvalidOperationException("O Revit precisa de um tipo de sistema de tubulação para criar os trechos da inspeção.");
 
         internal static Pipe Tubo(Pipe referencia, XYZ inicio, XYZ fim)

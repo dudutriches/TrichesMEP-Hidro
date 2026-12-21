@@ -9,6 +9,6 @@ namespace TrichesMEP.Hidro.Comandos.FerramentasMep
     public sealed class Te : IExternalCommand
     {
         public Result Execute(ExternalCommandData commandData, ref string message, ElementSet elements) =>
-            FluxoRamal.Executar(commandData, OperacaoDeRamal.Te, comDeclividade: false);
+            ExecucaoDeFerramenta.Ramal(commandData, OperacaoDeRamal.Te, comDeclividade: false);
     }
 }

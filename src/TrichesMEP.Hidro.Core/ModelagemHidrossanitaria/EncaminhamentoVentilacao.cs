@@ -131,9 +131,9 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             double inicioMinimo = Math.Max(espera.FimMm.Z, topo + 150);
             double perna = 2 * espera.DnMm;
             foreach (var coluna in colunas.Where(c => c.DnMm + TracadoRamal.ToleranciaDeDnMm >= espera.DnMm)
-                .OrderBy(c => RotaRamal.Horizontal(espera.FimMm, c.BaseMm)).ThenBy(c => c.Id))
+                .OrderBy(c => Medida.Horizontal(espera.FimMm, c.BaseMm)).ThenBy(c => c.Id))
             {
-                double distancia = RotaRamal.Horizontal(espera.FimMm, coluna.BaseMm);
+                double distancia = Medida.Horizontal(espera.FimMm, coluna.BaseMm);
                 double minimo = AfastamentoMinimo(espera.DnMm, coluna.DnMm);
                 if (distancia < minimo - Medida.Epsilon || distancia > AlcanceMm + Medida.Epsilon) continue;
                 // Num desvio curto, uma diagonal única evita um trecho sem espaço entre bolsas.

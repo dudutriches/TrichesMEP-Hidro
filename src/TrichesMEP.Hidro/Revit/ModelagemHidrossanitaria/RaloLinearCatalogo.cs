@@ -26,6 +26,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         /// <summary>O ralo selecionado; a boca pode pertencer a um componente dentro dele.</summary>
         internal FamilyInstance Peca { get; }
         internal Connector Conector { get; }
+        internal Ponto PosicaoNoModeloMm => Conector.Origin.EmMm();
+        internal Ponto DirecaoNoModelo => Conector.CoordinateSystem.BasisZ.SemUnidade();
         public int IdConector { get; }
         public int IdElemento { get; }
         public double DnMm { get; }
@@ -88,7 +90,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 if (!ClasseDeBocaElegivel(classe, c.PipeSystemType, outraRede, entrada)) continue;
                 if (c.Shape != ConnectorProfileType.Round || !c.Origin.Finito() ||
                     !c.CoordinateSystem.BasisZ.Finito() || c.CoordinateSystem.BasisZ.Z > 0.015) continue;
-                double dn = MontadorRamal.DnMm(c);
+                double dn = Unidades.DnMm(c);
                 if (Medida.Positivo(dn)) bocas.Add(new BocaRaloCatalogo(instancia, c, paraLocal, dn, classe == PipeSystemType.UndefinedSystemType));
             }
             if (bocas.Count == 0)

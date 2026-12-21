@@ -6,14 +6,28 @@ As contagens de teste deste arquivo são retratos de cada data e revisão; não 
 
 | Situação | O quê |
 |---|---|
-| Comprovado a cada commit (CI, sem Revit) | Core; interface; sintaxe dos scripts no PowerShell 5.1; `instalar.ps1` e `empacotar.ps1` com arquivos simulados (recusas, travas, preservação da versão ativa) |
-| Comprovado só numa estação com o Revit 2023 instalado (sem abrir o Revit) | Compilação do Loader e do add-in; testes `TrichesMEP.Hidro.Loader.Tests` e `TrichesMEP.Hidro.Tests` |
+| Verificações do CI sem Revit | Core, API pública do Core, interface, arquitetura dos três projetos, medição do roteamento, sintaxe dos scripts no PowerShell 5.1, instalação e empacotamento com arquivos simulados |
+| Estação com o Revit 2023 instalado, sem abrir o Revit | Compilação e API pública do Loader e do add-in, testes `TrichesMEP.Hidro.Loader.Tests` e `TrichesMEP.Hidro.Tests`, compilação da sonda de integração |
+| [Integração em projeto temporário](../tests/nativo/LEIA-ME.md#integração-das-ferramentas-mep-sem-modelo-de-bancada) | A PonteRevit executa a criação de três tubos, a conexão, o alinhamento, a restauração após exceção e a reversão do grupo de transações. Exige recibo da execução com o Revit aberto. |
 | Parcialmente comprovado | Comportamento dentro do Revit: só nos pacotes e cenários das seções datadas, cada um com seus recibos |
 | Pendente a cada pacote | A matriz de [HOMOLOGACAO.md](HOMOLOGACAO.md) para o pacote em questão; sem registro, o pacote não está homologado |
 
 Este registro trata da extração de TrichesMEP Hidro em 13/11/2026. Provas históricas do TrichesMEP não substituem testes da nova distribuição.
 
 A revisão visual posterior está em [ICONES.md](ICONES.md): botões de 104 DIP, imagens de 48 DIP, 48 testes do Loader aprovados e conferência nativa de troca de abas/recolhimento. O pacote R07 está preparado; a instalação permanente aguarda o fechamento do Revit por escolha do usuário.
+
+## Verificação de 20/12/2026 na branch `refactor/desembaracar-hidro`
+
+O build local posterior a `cc7a2b8` passou nos cinco casos de [integração em projeto temporário](../tests/nativo/LEIA-ME.md#integração-das-ferramentas-mep-sem-modelo-de-bancada) no Revit 2023, build `23.0.10.18`. O ensaio começou sem documento ativo. Conferiu os três tubos, a posição do elemento fixo, o alinhamento com preservação da primeira ligação, a recuperação após exceção e o inventário final. O projeto fechou sem salvar. A pasta temporária da sonda foi removida após a confirmação.
+
+O recibo local `934b9aaccb904eb7b8e4587a4110165e` identificou os mesmos binários da compilação pelo MVID.
+
+| Componente | MVID |
+|---|---|
+| Hidro | `94a767bb-6629-416e-8e38-00f27c606827` |
+| Core | `5d0c5498-bdde-42a3-9bef-e6ba72347dd7` |
+
+O WebView2 imprimiu quatro PDFs A4 a partir de uma página de teste isolada. A API anterior preservou paisagem por padrão e aceitou retrato. O memorial usou retrato mesmo com a preferência em paisagem. O ensaio conferiu restauração do fundo, bloqueio de impressão simultânea e nova exportação após a recusa de um recorte. A conferência visual do memorial completo em projeto real continua na homologação do pacote.
 
 ## Pendências funcionais preservadas
 

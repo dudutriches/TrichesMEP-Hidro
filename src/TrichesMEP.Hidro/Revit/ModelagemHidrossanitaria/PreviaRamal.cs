@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.DirectContext3D;
-using Autodesk.Revit.DB.ExternalService;
 using Autodesk.Revit.UI;
 using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.Infra;
@@ -11,14 +10,12 @@ using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 
 namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 {
-    internal sealed class PreviaRamal : IDirectContext3DServer, IDisposable
+    internal sealed class PreviaRamal : ServidorDaPrevia
     {
         private readonly Guid _id = Guid.NewGuid();
         private readonly UIDocument _ui;
         private readonly Document _documento;
         private readonly ElementId _vistaId;
-        private readonly MultiServerService _servico;
-        private readonly bool _porDocumento;
         private readonly double? _cotaGrafica;
         private readonly object _sincronia = new object();
         private volatile Quadro _quadro;
@@ -74,30 +71,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             ViewPlan vista = PlantaDePiso(ui.ActiveGraphicalView)
                 ?? throw new InvalidOperationException("Abra uma planta de piso para conferir a prévia do ramal.");
             _vistaId = vista.Id;
-            _cotaGrafica = vista.GenLevel?.ProjectElevation;
-            using (var faixa = vista.GetViewRange())
-            {
-                const PlanViewPlane plano = PlanViewPlane.CutPlane;
-                if (_documento.GetElement(faixa.GetLevelId(plano)) is Level nivel)
-                    _cotaGrafica = nivel.ProjectElevation + faixa.GetOffset(plano);
-            }
-
-            _servico = ExternalServiceRegistry.GetService(GetServiceId()) as MultiServerService
-                ?? throw new InvalidOperationException("Prévia gráfica indisponível no Revit.");
-            var ativosLocais = _servico.GetActiveServerIds(_documento).ToList();
-            _porDocumento = ativosLocais.Count > 0;
-            var ativos = _porDocumento ? ativosLocais : _servico.GetActiveServerIds().ToList();
-            try
-            {
-                _servico.AddServer(this);
-                ativos.Add(_id);
-                DefinirServidoresAtivos(ativos);
-            }
-            catch
-            {
-                Dispose();
-                throw;
-            }
+            _cotaGrafica = CotaDoCorte(vista);
+            Ativar(_documento);
         }
 
         /// <summary>A vista como planta de piso, a única em que o traçado trabalha; nulo se não for.</summary>
@@ -308,38 +283,12 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 throw new InvalidOperationException("A prévia do ramal não apareceu na planta. Confira o enquadramento e tente novamente.");
         }
 
-        public void Dispose()
+        public override void Dispose()
         {
             if (_descartada) return;
             _descartada = true;
             InvalidarQuadro();
-            try
-            {
-                // Retira apenas este servidor da lista atual para preservar outros add-ins.
-                if (_documento.IsValidObject)
-                {
-                    var locais = _servico.GetActiveServerIds(_documento).ToList();
-                    if (locais.Remove(_id)) _servico.SetActiveServers(locais, _documento);
-                }
-            }
-            catch (Exception ex) { Log.Erro("Traçar Ramal: falha ao desativar a prévia.", ex); }
-            try
-            {
-                var ativos = _servico.GetActiveServerIds().ToList();
-                if (ativos.Remove(_id)) _servico.SetActiveServers(ativos);
-            }
-            catch (Exception ex) { Log.Erro("Traçar Ramal: falha ao desativar a prévia global.", ex); }
-            try
-            {
-                if (_servico.IsRegisteredServerId(_id))
-                    _servico.RemoveServer(_id);
-            }
-            catch (Exception ex) { Log.Erro("Traçar Ramal: falha ao remover a prévia.", ex); }
-            try
-            {
-                if (_documento.IsValidObject) Redesenhar();
-            }
-            catch (Exception ex) { Log.Erro("Traçar Ramal: falha ao atualizar a planta após a prévia.", ex); }
+            Desativar(_documento, "Traçar Ramal", Redesenhar);
         }
 
         private static XYZ NaPlanta(XYZ ponto, XYZ origem) => new XYZ(ponto.X - origem.X, ponto.Y - origem.Y, 0);
@@ -355,14 +304,6 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             saida = giro < 0 ? -lado : lado;
         }
 
-        private void DefinirServidoresAtivos(IList<Guid> ativos)
-        {
-            if (_porDocumento)
-                _servico.SetActiveServers(ativos, _documento);
-            else
-                _servico.SetActiveServers(ativos);
-        }
-
         private bool VistaValida(View vista) => _documento.IsValidObject && vista != null && vista.IsValidObject
             && vista.Document.Equals(_documento) && vista.Id == _vistaId;
 
@@ -373,16 +314,16 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 && (falha == null || !ReferenceEquals(falha.Quadro, quadro)) && VistaValida(vista);
         }
 
-        public bool CanExecute(View vista) => PodeDesenhar(vista, _quadro);
+        public override bool CanExecute(View vista) => PodeDesenhar(vista, _quadro);
 
-        public Outline GetBoundingBox(View vista)
+        public override Outline GetBoundingBox(View vista)
         {
             Quadro quadro = _quadro;
             return _descartada || !_documento.IsValidObject || quadro == null || (vista != null && !PodeDesenhar(vista, quadro))
                 ? null : new Outline(quadro.Minimo, quadro.Maximo);
         }
 
-        public void RenderScene(View vista, DisplayStyle displayStyle)
+        public override void RenderScene(View vista, DisplayStyle displayStyle)
         {
             // Um frame usa somente o snapshot capturado, mesmo se o cursor publicar outro durante o desenho.
             Quadro quadro = _quadro;
@@ -397,8 +338,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 for (int primeiro = 0; primeiro < quadro.Linhas.Length; primeiro += 16000)
                 {
                     int quantidade = Math.Min(16000, quadro.Linhas.Length - primeiro);
-                    Enviar(quadro.Transformacao, PrimitiveType.LineList, quantidade * 2, quantidade,
-                        IndexLine.GetSizeInShortInts(),
+                    LoteDaPrevia.EnviarVertices(quadro.Transformacao, faces: false, quantidade * 2,
                         vertices =>
                         {
                             for (int i = primeiro; i < primeiro + quantidade; i++)
@@ -409,11 +349,6 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                                 vertices.AddVertex(new VertexPositionColored(linha.Inicio, cor));
                                 vertices.AddVertex(new VertexPositionColored(linha.Fim, cor));
                             }
-                        },
-                        buffer =>
-                        {
-                            using (var indices = buffer.GetIndexStreamLine())
-                                for (int i = 0; i < quantidade; i++) indices.AddLine(new IndexLine(i * 2, i * 2 + 1));
                         });
                 }
                 lock (_sincronia)
@@ -445,43 +380,15 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 for (int primeiro = 0; primeiro < quadro.Faces.Length; primeiro += 30000)
                 {
                     int quantidade = Math.Min(30000, quadro.Faces.Length - primeiro);
-                    Enviar(quadro.Transformacao, PrimitiveType.TriangleList, quantidade, quantidade / 3, IndexTriangle.GetSizeInShortInts(),
+                    LoteDaPrevia.EnviarVertices(quadro.Transformacao, faces: true, quantidade,
                         vertices =>
                         {
                             for (int i = primeiro; i < primeiro + quantidade; i++) vertices.AddVertex(new VertexPositionColored(quadro.Faces[i], material));
-                        }, buffer =>
-                        {
-                            using (var indices = buffer.GetIndexStreamTriangle())
-                                for (int i = 0; i < quantidade; i += 3) indices.AddTriangle(new IndexTriangle(i, i + 1, i + 2));
                         });
                 }
                 if (quadro.Tubos.Length == 0) return;
                 using (var tubo = new ColorWithTransparency(quadro.Cor.Red, quadro.Cor.Green, quadro.Cor.Blue, 165))
-                    Enviar(quadro.Transformacao, PrimitiveType.TriangleList, quadro.Tubos.Sum(p => p.Length),
-                        quadro.Tubos.Sum(p => p.Length - 2), IndexTriangle.GetSizeInShortInts(),
-                        vertices =>
-                        {
-                            foreach (var contorno in quadro.Tubos)
-                                foreach (XYZ ponto in contorno)
-                                    vertices.AddVertex(new VertexPositionColored(ponto, tubo));
-                        },
-                        buffer =>
-                        {
-                            using (var indices = buffer.GetIndexStreamTriangle())
-                            {
-                                int primeiro = 0;
-                                foreach (var contorno in quadro.Tubos)
-                                {
-                                    for (int i = primeiro; i + 3 < primeiro + contorno.Length; i += 2)
-                                    {
-                                        // Sentido anti-horário visto de cima: a face fica voltada para quem olha a planta.
-                                        indices.AddTriangle(new IndexTriangle(i, i + 1, i + 2));
-                                        indices.AddTriangle(new IndexTriangle(i + 1, i + 3, i + 2));
-                                    }
-                                    primeiro += contorno.Length;
-                                }
-                            }
-                        });
+                    LoteDaPrevia.EnviarFaixas(quadro.Transformacao, quadro.Tubos, tubo);
             }
             catch (Exception ex)
             {
@@ -490,46 +397,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             }
         }
 
-        internal static void Enviar(Transform transformacao, PrimitiveType tipo, int vertices, int primitivas, int inteirosPorPrimitiva,
-            Action<VertexStreamPositionColored> preencherVertices, Action<IndexBuffer> preencherIndices)
-        {
-            const VertexFormatBits atributos = VertexFormatBits.PositionColored;
-            int tamanhoVertices = vertices * VertexPositionColored.GetSizeInFloats();
-            int tamanhoIndices = primitivas * inteirosPorPrimitiva;
-            using (var bufferVertices = new VertexBuffer(tamanhoVertices))
-            using (var bufferIndices = new IndexBuffer(tamanhoIndices))
-            using (var formato = new VertexFormat(atributos))
-            using (var efeito = new EffectInstance(atributos))
-            {
-                bufferVertices.Map(tamanhoVertices);
-                try
-                {
-                    using (var fluxo = bufferVertices.GetVertexStreamPositionColored()) preencherVertices(fluxo);
-                }
-                finally { bufferVertices.Unmap(); }
-
-                bufferIndices.Map(tamanhoIndices);
-                try { preencherIndices(bufferIndices); }
-                finally { bufferIndices.Unmap(); }
-
-                DrawContext.SetWorldTransform(transformacao);
-                try
-                {
-                    DrawContext.FlushBuffer(bufferVertices, vertices, bufferIndices, tamanhoIndices, formato, efeito, tipo, 0, primitivas);
-                }
-                // Desfeita depois do envio: senão a transformação do quadro valeria para o resto da cena.
-                finally { DrawContext.SetWorldTransform(Transform.Identity); }
-            }
-        }
-
-        public Guid GetServerId() => _id;
-        public ExternalServiceId GetServiceId() => ExternalServices.BuiltInExternalServices.DirectContext3DService;
-        public string GetVendorId() => "TRIC";
-        public string GetName() => "TrichesMEP Hidro: prévia de ramal";
-        public string GetDescription() => "Eixo e diâmetro propostos para o ramal, projetados em planta.";
-        public string GetApplicationId() => string.Empty;
-        public string GetSourceId() => string.Empty;
-        public bool UsesHandles() => false;
-        public bool UseInTransparentPass(View vista) => true;
+        public override Guid GetServerId() => _id;
+        public override string GetName() => "TrichesMEP Hidro: prévia de ramal";
+        public override string GetDescription() => "Eixo e diâmetro propostos para o ramal, projetados em planta.";
     }
 }

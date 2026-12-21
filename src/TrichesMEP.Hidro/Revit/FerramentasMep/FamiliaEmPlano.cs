@@ -5,14 +5,12 @@ using Autodesk.Revit.DB;
 using TrichesMEP.Hidro.Core.FerramentasMep;
 using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
-using TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria;
 
 namespace TrichesMEP.Hidro.Revit.FerramentasMep
 {
     /// <summary>Coloca o acessório Haenke em um plano que contém a direção e o centro da porta de destino.</summary>
     internal sealed class FamiliaEmPlano
     {
-        private const string Referencia = "Referência Haenke";
         private readonly FamilyInstance _peca;
         private Document Doc => _peca.Document;
 
@@ -21,9 +19,9 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
         internal static FamiliaEmPlano Identificar(Element e)
         {
             if (!(e is FamilyInstance fi) || fi.Category?.Id.IntegerValue != (int)BuiltInCategory.OST_PipeAccessory ||
-                string.IsNullOrWhiteSpace(fi.Symbol.LookupParameter(Referencia)?.AsString())) return null;
+                string.IsNullOrWhiteSpace(fi.Symbol.LookupParameter(DadosDaMangueira.Referencia)?.AsString())) return null;
             var nomes = ConectoresRevit.Pontas(fi).Select(c => c.Description).ToArray();
-            return nomes.Length == 2 && nomes.Contains("Fêmea giratória") && nomes.Contains("Macho fixo") ? new FamiliaEmPlano(fi) : null;
+            return nomes.Length == 2 && nomes.Contains(DadosDaMangueira.Femea) && nomes.Contains(DadosDaMangueira.Macho) ? new FamiliaEmPlano(fi) : null;
         }
 
         internal bool PrecisaDePlano(Connector destino, int idPorta)
@@ -31,16 +29,16 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             var origem = ConectoresRevit.DoRevit(_peca, idPorta);
             XYZ normal = _peca.GetTransform().BasisZ.Normalize();
             return Math.Abs(normal.DotProduct(destino.CoordinateSystem.BasisZ)) > 1e-6 ||
-                Math.Abs(normal.DotProduct(destino.Origin - origem.Origin)) > 0.1 / 304.8 ||
+                Math.Abs(normal.DotProduct(destino.Origin - origem.Origin)) > ToleranciaMep.PosicaoPes ||
                 (_peca.Symbol.Family.FamilyPlacementType != FamilyPlacementType.WorkPlaneBased && !(destino.Owner is MEPCurve) &&
-                    Math.Abs(MontadorRamal.DnMm(origem) - MontadorRamal.DnMm(destino)) > TracadoRamal.ToleranciaDeDnMm);
+                    Math.Abs(Unidades.DnMm(origem) - Unidades.DnMm(destino)) > TracadoRamal.ToleranciaDeDnMm);
         }
 
         internal bool TentarPosicionarNoProprioHost(Element fixo, ParDeConectores par, ICollection<ElementId> grupo)
         {
             var origem = ConectoresRevit.DoRevit(_peca, par.Movel.Id);
             var destino = ConectoresRevit.DoRevit(fixo, par.Fixo.Id);
-            if (!(fixo is MEPCurve) && Math.Abs(MontadorRamal.DnMm(origem) - MontadorRamal.DnMm(destino)) > TracadoRamal.ToleranciaDeDnMm)
+            if (!(fixo is MEPCurve) && Math.Abs(Unidades.DnMm(origem) - Unidades.DnMm(destino)) > TracadoRamal.ToleranciaDeDnMm)
                 return false;
             if (_peca.Pinned) throw new InvalidOperationException("A mangueira está fixada. Desafixe-a para mudar sua orientação.");
             using (var tentativa = new TransactionGroup(Doc, "Verificar a orientação da mangueira na hospedagem atual"))
@@ -48,17 +46,11 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                 tentativa.Start();
                 try
                 {
-                    OperacoesMep.EmTransacao(Doc, "Posicionar a mangueira na hospedagem atual", () =>
-                    {
-                        var giro = MovimentoMep.ParaOpor(par);
-                        if (Math.Abs(giro.Radianos) > 1e-9)
-                            OperacoesMep.Girar(Doc, grupo, giro.PivoMm, giro.Eixo, giro.Radianos);
-                        OperacoesMep.Mover(Doc, grupo, MovimentoMep.Translacao(par));
-                    });
+                    OperacoesMep.EmTransacao(Doc, "Posicionar a mangueira na hospedagem atual",
+                        () => OperacoesMep.Posicionar(Doc, grupo, par, alinhar: true));
                     Connector ponta = ConectoresRevit.DoRevit(_peca, par.Movel.Id);
                     Connector alvo = ConectoresRevit.DoRevit(fixo, par.Fixo.Id);
-                    if (ponta.Origin.DistanceTo(alvo.Origin) <= 0.1 / 304.8 &&
-                        ponta.CoordinateSystem.BasisZ.AngleTo(alvo.CoordinateSystem.BasisZ.Negate()) <= 1e-5)
+                    if (ConectoresRevit.AlinhadosParaLigacao(ponta, alvo))
                         return tentativa.Assimilate() == TransactionStatus.Committed;
                 }
                 catch (InvalidOperationException) { } // a transação própria já reverteu a solução que o host rejeitou
@@ -68,7 +60,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             }
         }
 
-        internal Connector Recolocar(Connector destino, int porta, MontadorRamal.ErrosMontagem falhas)
+        internal Connector Recolocar(Connector destino, int porta, ErrosMontagem falhas)
         {
             if (_peca.Pinned || _peca.GroupId != ElementId.InvalidElementId || _peca.AssemblyInstanceId != ElementId.InvalidElementId ||
                 _peca.DesignOption != null || _peca.Mirrored || ConectoresRevit.Pontas(_peca).Any(c => c.IsConnected))
@@ -79,7 +71,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             XYZ direcao = destino.CoordinateSystem.BasisZ.Normalize();
             string boca = ConectoresRevit.DoRevit(_peca, porta).Description;
             // O plano vertical contém a direção horizontal da boca e a vertical do projeto.
-            var pontas = ConectoresRevit.Pontas(_peca).OrderBy(c => c.Description == "Fêmea giratória" ? 0 : 1).ToArray();
+            var pontas = ConectoresRevit.Pontas(_peca).OrderBy(c => c.Description == DadosDaMangueira.Femea ? 0 : 1).ToArray();
             Ponto azimute = HorizontalDoPlano(direcao.SemUnidade(), (pontas[1].Origin - pontas[0].Origin).EmMm());
             XYZ horizontal = new XYZ(azimute.X, azimute.Y, 0);
             var vista = new FilteredElementCollector(Doc).OfClass(typeof(ViewPlan)).Cast<ViewPlan>().FirstOrDefault(v => !v.IsTemplate)
@@ -99,7 +91,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             }
 
             Connector ponta = Porta(instalada, boca);
-            double dnNovo = MontadorRamal.DnMm(ponta), dnFixo = MontadorRamal.DnMm(destino);
+            double dnNovo = Unidades.DnMm(ponta), dnFixo = Unidades.DnMm(destino);
             if (!(destino.Owner is MEPCurve) && Math.Abs(dnNovo - dnFixo) > TracadoRamal.ToleranciaDeDnMm)
                 throw new InvalidOperationException($"A mangueira para plano tem boca de {dnNovo:0.##} mm e o acessório fixo tem {dnFixo:0.##} mm. Confira a bitola de projeto ou use um adaptador compatível.");
 
@@ -115,7 +107,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             if (deslocamento.GetLength() > 1e-9) ElementTransformUtils.MoveElement(Doc, instalada.Id, deslocamento);
             Doc.Regenerate();
             ponta = Porta(instalada, boca);
-            if (ponta.Origin.DistanceTo(centro) > 0.1 / 304.8 || ponta.CoordinateSystem.BasisZ.AngleTo(alvo) > 1e-5)
+            if (ponta.Origin.DistanceTo(centro) > ToleranciaMep.PosicaoPes || ponta.CoordinateSystem.BasisZ.AngleTo(alvo) > ToleranciaMep.OrientacaoRad)
                 throw new InvalidOperationException("A hospedagem da mangueira impediu alinhar e coincidir as portas.");
 
             if (substituida)
@@ -145,10 +137,10 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
         {
             var atual = _peca.Symbol;
             if (atual.Family.FamilyPlacementType == FamilyPlacementType.WorkPlaneBased) return atual;
-            string referencia = atual.LookupParameter(Referencia).AsString();
+            string referencia = atual.LookupParameter(DadosDaMangueira.Referencia).AsString();
             var tipos = new FilteredElementCollector(Doc).OfClass(typeof(FamilySymbol)).OfCategory(BuiltInCategory.OST_PipeAccessory)
                 .Cast<FamilySymbol>().Where(s => s.Family.FamilyPlacementType == FamilyPlacementType.WorkPlaneBased &&
-                    string.Equals(s.LookupParameter(Referencia)?.AsString(), referencia, StringComparison.OrdinalIgnoreCase)).Take(2).ToList();
+                    string.Equals(s.LookupParameter(DadosDaMangueira.Referencia)?.AsString(), referencia, StringComparison.OrdinalIgnoreCase)).Take(2).ToList();
             if (tipos.Count != 1)
                 throw new InvalidOperationException($"A mangueira exige um tipo baseado em plano de trabalho para a referência {referencia}. Foram encontrados {tipos.Count} tipos compatíveis.");
             return tipos[0];

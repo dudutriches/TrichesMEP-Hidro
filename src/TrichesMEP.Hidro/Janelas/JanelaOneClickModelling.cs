@@ -1,39 +1,28 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Interop;
 using System.Windows.Media;
-using UIApplication = Autodesk.Revit.UI.UIApplication;
 using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 using TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria;
+using static TrichesMEP.Hidro.Janelas.RotulosSanitarios;
 
 namespace TrichesMEP.Hidro.Janelas
 {
     internal static class JanelaOneClickModelling
     {
-        private static readonly CultureInfo Pt = CultureInfo.GetCultureInfo("pt-BR");
-
-        internal static void Mostrar(UIApplication app, IReadOnlyList<PecaSanitaria> pecas,
-            IReadOnlyList<AlternativaSanitaria> alternativas)
-        {
-            var janela = Criar(pecas, alternativas);
-            new WindowInteropHelper(janela).Owner = app.MainWindowHandle;
-            janela.ShowDialog();
-        }
-
         internal static Window Criar(IReadOnlyList<PecaSanitaria> pecas, IReadOnlyList<AlternativaSanitaria> alternativas)
             => Montar(pecas, alternativas, Array.Empty<string>());
 
-        internal static void MostrarImplantacao(UIApplication app, ImplantacaoSanitaria proposta, MontagemVisualDaPrevia montagem)
+        internal static void MostrarImplantacao(IntPtr dono, ImplantacaoSanitaria proposta, MontagemVisualDaPrevia montagem)
         {
             var janela = Montar(proposta.Pecas, new[] { proposta.Rede },
-                proposta.Pendencias.Concat(SessaoImplantacao.PendenciasDaMontagem(montagem)).Distinct().ToArray(), montagem);
+                proposta.Pendencias.Concat(montagem.TodosOsAvisos).Distinct().ToArray(), montagem);
             janela.Title = proposta.Nome + " · One Click Modelling";
-            new WindowInteropHelper(janela).Owner = app.MainWindowHandle;
+            new WindowInteropHelper(janela).Owner = dono;
             janela.ShowDialog();
         }
 
@@ -109,8 +98,8 @@ namespace TrichesMEP.Hidro.Janelas
                     colunas.Columns.Add(new GridViewColumn { Header = coluna.Item1, DisplayMemberBinding = new Binding(coluna.Item2), Width = coluna.Item3 });
                 lista.View = colunas;
                 lista.ItemsSource = conexoes.GroupBy(c => new { c.Familia, c.Tipo, Rede = Rede(c.Sistema),
-                    Bocas = string.Join(" × ", c.DiametrosMm.Select(d => F(d, "0.#"))),
-                    Angulo = c.AnguloGraus.HasValue ? F(c.AnguloGraus.Value, "0.#") + "°" : "—" })
+                    Bocas = string.Join(" × ", c.DiametrosMm.Select(d => Formatar(d, "0.#"))),
+                    Angulo = c.AnguloGraus.HasValue ? Formatar(c.AnguloGraus.Value, "0.#") + "°" : "—" })
                     .Select(g => new { g.Key.Familia, g.Key.Tipo, g.Key.Rede, g.Key.Bocas, g.Key.Angulo, Quantidade = g.Count() })
                     .OrderBy(c => c.Familia).ToArray();
                 var painelConexoes = new DockPanel();
@@ -133,10 +122,10 @@ namespace TrichesMEP.Hidro.Janelas
                 tabela.ItemsSource = alternativa.Trechos.Select(t => new
                 {
                     Origem = t.PecaId.HasValue ? NomePeca(porId[t.PecaId.Value]) : "Ramal comum", Rede = Rede(t.Tipo),
-                    Dn = F(t.DnMm, "0.#"), Uhc = F(t.Uhc, "0.#"),
-                    Inclinacao = t.DeclividadeAteAFace.HasValue ? F(Math.Abs(t.DeclividadeAteAFace.Value), "0.##") + "%" : "Vertical",
-                    Comprimento = F(Comprimento(t), "0.00"), Inicial = F(t.InicioMm.Z / 1000, "0.000"),
-                    Final = F(t.FimMm.Z / 1000, "0.000")
+                    Dn = Formatar(t.DnMm, "0.#"), Uhc = Formatar(t.Uhc, "0.#"),
+                    Inclinacao = t.DeclividadeAteAFace.HasValue ? Formatar(Math.Abs(t.DeclividadeAteAFace.Value), "0.##") + "%" : "Vertical",
+                    Comprimento = Formatar(Comprimento(t), "0.00"), Inicial = Formatar(t.InicioMm.Z / 1000, "0.000"),
+                    Final = Formatar(t.FimMm.Z / 1000, "0.000")
                 }).ToArray();
                 var pendencias = alternativa.Pendencias.Concat(pendenciasImplantacao).Distinct().ToList();
                 abaVerificacoes.Header = "Pendências (" + pendencias.Count + ")";
@@ -145,7 +134,7 @@ namespace TrichesMEP.Hidro.Janelas
                 foreach (var mensagem in pendencias)
                     verificacoes.Children.Add(Texto("•  " + mensagem));
                 var quantidade = pendencias.Count == 1 ? "1 pendência de projeto" : $"{pendencias.Count} pendências de projeto";
-                resumo.Text = $"{pecas.Count} {(pecas.Count == 1 ? "peça" : "peças")}   ·   {F(alternativa.Trechos.Sum(Comprimento), "0.00")} m de traçado   ·   {quantidade}";
+                resumo.Text = $"{pecas.Count} {(pecas.Count == 1 ? "peça" : "peças")}   ·   {Formatar(alternativa.Trechos.Sum(Comprimento), "0.00")} m de traçado   ·   {quantidade}";
             };
             campo.SelectedIndex = 0;
             return janela;
@@ -184,34 +173,6 @@ namespace TrichesMEP.Hidro.Janelas
             return painel;
         }
 
-        internal static string Rede(TipoTrechoSanitario tipo)
-        {
-            if (tipo == TipoTrechoSanitario.Ventilacao) return "Ventilação";
-            if (tipo == TipoTrechoSanitario.Gordura) return "Gordura";
-            if (tipo == TipoTrechoSanitario.Servico) return "Serviço";
-            return tipo == TipoTrechoSanitario.Esgoto ? "Esgoto" : tipo.ToString();
-        }
-
-        internal static string NomePeca(PecaSanitaria peca)
-        {
-            string nome;
-            switch (peca.Tipo)
-            {
-                case TipoPecaSanitaria.Lavatorio: nome = "Lavatório"; break;
-                case TipoPecaSanitaria.CaixaSifonada: nome = "Caixa sifonada"; break;
-                case TipoPecaSanitaria.RaloSeco: nome = "Ralo seco"; break;
-                case TipoPecaSanitaria.RaloSifonado: nome = "Ralo sifonado"; break;
-                case TipoPecaSanitaria.PiaCozinha: nome = "Pia de cozinha"; break;
-                case TipoPecaSanitaria.MaquinaLavarLouca: nome = "Lava-louças"; break;
-                case TipoPecaSanitaria.MaquinaLavarRoupa: nome = "Lava-roupas"; break;
-                case TipoPecaSanitaria.MictorioValvula:
-                case TipoPecaSanitaria.MictorioCaixa:
-                case TipoPecaSanitaria.MictorioAutomatico: nome = "Mictório"; break;
-                default: nome = peca.Tipo.ToString(); break;
-            }
-            return nome + " · " + peca.Id;
-        }
-
         private static double Comprimento(TrechoSanitario trecho)
         {
             var a = trecho.InicioMm;
@@ -220,7 +181,6 @@ namespace TrichesMEP.Hidro.Janelas
             return Math.Sqrt(dx * dx + dy * dy + dz * dz) / 1000;
         }
 
-        internal static string F(double valor, string formato) => valor.ToString(formato, Pt);
         private static TextBlock Texto(string texto) => new TextBlock { Text = texto,
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 5) };
     }

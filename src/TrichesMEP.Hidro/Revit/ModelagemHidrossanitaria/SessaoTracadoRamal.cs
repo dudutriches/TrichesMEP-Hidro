@@ -91,16 +91,13 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             if (planta == null || ui.Document.IsFamilyDocument || ui.Document.IsReadOnly)
                 throw new InvalidOperationException("Abra uma planta de piso de um projeto editável.");
             // Com a aba da vista destacada, a janela dela não fica dentro da principal e a entrada do traçado não a alcança.
-            if (EntradaViewportRamal.LocalizarVista(app.MainWindowHandle, AreaDaVista(ui, planta.Id)) == IntPtr.Zero)
+            if (JanelaNativa.LocalizarVista(app.MainWindowHandle, JanelaDaVista.Area(ui, planta.Id)) == IntPtr.Zero)
                 throw new InvalidOperationException("Não foi possível identificar a planta dentro da janela principal do Revit. " +
                     "Se a aba da vista está destacada, encaixe-a de volta e chame o comando de novo.");
         }
 
         internal static void Iniciar(UIApplication app, ElementId tuboId, int conectorId, double declividade) =>
             IniciarOrientado(app, tuboId, conectorId, declividade, false);
-
-        internal static void IniciarDerivacao(UIApplication app, DerivacaoRamal origem, double declividade) =>
-            IniciarDerivacaoOrientada(app, origem, declividade, origem.DiametroMm, false);
 
         internal static void IniciarOrientado(UIApplication app, ElementId tuboId, int conectorId, double declividade,
             bool contraEscoamento) => Abrir(app, tuboId, conectorId, declividade, null, null, contraEscoamento);
@@ -124,7 +121,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 if (origem == null && !contraEscoamento) sessao.EnsaiarCurvaReal(tuboId, porta.Value, sessao._saida);
                 else sessao.EnsaiarEmTuboProvisorio();
                 sessao._barra = new BarraTracadoRamal(app.MainWindowHandle, sessao.PedirPelaBarra);
-                AreaViewportRamal area = AreaDaVista(sessao._ui, sessao._vistaId);
+                AreaViewportRamal area = JanelaDaVista.Area(sessao._ui, sessao._vistaId);
                 sessao._cartao = new DicaTracadoRamal(app.MainWindowHandle);
                 sessao._faixa = new DicaTracadoRamal(app.MainWindowHandle);
                 sessao.AtualizarBarra(); sessao._barra.Show(); sessao._barra.Posicionar(area);
@@ -184,7 +181,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private void LerCandidatos(Pipe tubo)
         {
             _tuboId = tubo.Id;
-            _cor = MontadorRamal.Sistema(tubo)?.LineColor;
+            _cor = LeituraDeTubo.Sistema(tubo)?.LineColor;
             _nivelMm = MontadorRamal.NivelMm(tubo);
             _pontas = MontadorRamal.PontasLivres(_doc, _vistaId, tubo.Id);
             _principais = MontadorRamal.TrechosPrincipais(_doc, _vistaId, tubo.Id);
@@ -300,19 +297,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             // Sem como ler, a sessão encerra como se o contexto tivesse mudado; o log guarda a causa.
             catch (Exception ex) { Log.Erro("Traçar Ramal: não foi possível ler a vista ou o documento ativos.", ex); return false; }
         }
-        private static UIView VistaUi(UIDocument ui, ElementId vistaId) => ui.GetOpenUIViews().First(v => v.ViewId == vistaId);
-        internal static AreaViewportRamal AreaDaVista(UIDocument ui, ElementId vistaId)
-        {
-            var r = VistaUi(ui, vistaId).GetWindowRectangle();
-            return new AreaViewportRamal { Esquerda = r.Left, Topo = r.Top, Direita = r.Right, Base = r.Bottom };
-        }
-        private QuadroCursorRamal CapturarCamera()
-        {
-            var vistaUi = VistaUi(_ui, _vistaId); var r = vistaUi.GetWindowRectangle(); var cantos = vistaUi.GetZoomCorners();
-            View vista = _ui.ActiveGraphicalView;
-            return new QuadroCursorRamal(r.Left, r.Top, r.Right, r.Bottom,
-                cantos[0].EmMm(), cantos[1].EmMm(), vista.RightDirection.SemUnidade(), vista.UpDirection.SemUnidade());
-        }
+
+        private QuadroCursorRamal CapturarCamera() =>
+            JanelaDaVista.CapturarCamera(JanelaDaVista.Obter(_ui, _vistaId), _ui.ActiveGraphicalView);
 
         /// <param name="forcar">Nenhuma chamada da sessão o liga; o harness nativo o informa por posição.</param>
         private bool AtualizarDestino(int x, int y, bool forcar = false)
@@ -527,7 +514,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 if (DateTime.UtcNow - _ultimaArea >= ConferenciaDaArea)
                 {
                     _ultimaArea = DateTime.UtcNow;
-                    AreaViewportRamal area = AreaDaVista(_ui, _vistaId);
+                    AreaViewportRamal area = JanelaDaVista.Area(_ui, _vistaId);
                     bool mudou = !area.MesmaArea(_entrada.Area);
                     _entrada.AtualizarArea(area);
                     if (mudou) { _barra.Posicionar(area); AtualizarBarra(); }

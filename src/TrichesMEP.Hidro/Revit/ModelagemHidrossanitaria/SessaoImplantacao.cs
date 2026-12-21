@@ -103,7 +103,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 s._previa = new PreviaImplantacao(app, s.Selecionada, familias);
                 s._evento = ExternalEvent.Create(s);
                 s.MontarBarra();
-                var area = SessaoTracadoRamal.AreaDaVista(s._ui, s._vista);
+                var area = JanelaDaVista.Area(s._ui, s._vista);
                 var handle = new WindowInteropHelper(s._barra).Handle;
                 s._entrada = new EntradaViewportRamal(app.MainWindowHandle, handle, area, (acao, x, y) => s.Pedir(acao), true);
                 Atual = s;
@@ -161,7 +161,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private void PosicionarBarra()
         {
             _barra.UpdateLayout();
-            var area = SessaoTracadoRamal.AreaDaVista(_ui, _vista);
+            var area = JanelaDaVista.Area(_ui, _vista);
             var handle = new WindowInteropHelper(_barra).Handle;
             if (JanelaNativa.Area(handle, out var barra))
                 JanelaNativa.MoverSemAtivar(handle, area.Esquerda + 12, Math.Max(area.Topo, area.Base - (barra.Base - barra.Topo) - 12));
@@ -191,7 +191,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             }
             _detalhes.IsEnabled = true;
             int avisos = Selecionada.Pendencias.Concat(Selecionada.Rede.Pendencias)
-                .Concat(montagem == null ? Array.Empty<string>() : PendenciasDaMontagem(montagem)).Distinct().Count();
+                .Concat(montagem?.TodosOsAvisos ?? Array.Empty<string>()).Distinct().Count();
             if (montagem != null)
             {
                 _resumoConexoes.Text = (ConexoesDesenhadas == 1 ? "1 conexão na vista" : ConexoesDesenhadas + " conexões na vista") +
@@ -250,9 +250,6 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             _detalhes.Content = avisos == 0 ? "Detalhes" : "Detalhes · " + avisos + " pend.";
         }
 
-        internal static IEnumerable<string> PendenciasDaMontagem(MontagemVisualDaPrevia m) =>
-            m.Pendencias.Concat(m.ImpedimentosDosDestinos).Concat(m.InterferenciasEstruturais).Concat(m.PendenciasEstruturais);
-
         private static string NomeRede(TipoTrechoSanitario tipo) => tipo == TipoTrechoSanitario.Servico ? "Serviço" : tipo.ToString();
         private MontagemVisualDaPrevia Montar(ImplantacaoSanitaria opcao)
         {
@@ -268,14 +265,12 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     try { montagem = ConexoesDaPrevia.CapturarComEscolha(_doc, _ui.ActiveGraphicalView, opcao, EscolherPerfil,
                         capturarVisuaisSeImpedida: !_perfilInterativo); }
                     finally { _montando = false; }
-                    if (_perfis.Count == 0 && !Impedida(opcao, montagem)) cena?.GuardarMontagem(opcao, montagem);
+                    if (_perfis.Count == 0 && !montagem.Impedida(opcao)) cena?.GuardarMontagem(opcao, montagem);
                 }
                 _montagens.Add(opcao, montagem);
             }
             return montagem;
         }
-
-        private static bool Impedida(ImplantacaoSanitaria opcao, MontagemVisualDaPrevia m) => m.Impedida(opcao);
 
         private void MostrarMontagem(int indice, MontagemVisualDaPrevia montagem, ImplantacaoSanitaria opcao = null)
         {
@@ -310,7 +305,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             var principal = Opcoes[indice];
             var opcao = _testandoReserva ? principal.ReservaDeMontagem : principal;
             var montagem = Montar(opcao);
-            bool impedida = Impedida(opcao, montagem);
+            bool impedida = montagem.Impedida(opcao);
             if (impedida) RegistrarRecusa(opcao, montagem, _testandoReserva);
             else if (!_perfilInterativo || montagem.EstruturaConferida)
             {
@@ -335,7 +330,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 foreach (var estudo in _estudosParciais)
                 {
                     var parcial = ReferenceEquals(estudo.Opcao, opcao) ? montagem : Montar(estudo.Opcao);
-                    if (!Impedida(estudo.Opcao, parcial))
+                    if (!parcial.Impedida(estudo.Opcao))
                     {
                         MostrarMontagem(estudo.Indice, parcial, estudo.Opcao);
                         return;
@@ -401,7 +396,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             if (_descartada) return;
             try
             {
-                var area = SessaoTracadoRamal.AreaDaVista(_ui, _vista);
+                var area = JanelaDaVista.Area(_ui, _vista);
                 if (!_entrada.Area.MesmaArea(area)) _entrada.AtualizarArea(area);
                 _entrada.HabilitarSeDisponivel();
                 if (_restantesParaVerificar > 0)
@@ -457,7 +452,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                                 aviso.Show();
                             }
                         }
-                        else JanelaOneClickModelling.MostrarImplantacao(app, Selecionada, MontagemDesenhada);
+                        else JanelaOneClickModelling.MostrarImplantacao(app.MainWindowHandle, Selecionada, MontagemDesenhada);
                     }
                     finally { _emDetalhes = false; if (!_descartada) { _barra.Show(); _entrada.FocarVista(); _entrada.HabilitarSeDisponivel(); } }
                 }

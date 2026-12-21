@@ -68,7 +68,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     foreach (var tomada in tubo.ConnectorManager.Connectors.Cast<Connector>().Where(c => c.ConnectorType == ConnectorType.Curve))
                         foreach (var viz in Vizinhas(tomada))
                             lida.Pecas.Add(new PecaNaPrumada(viz.Owner.Id.IntegerValue, tomada.Origin.Z * Mm,
-                                (-viz.CoordinateSystem.BasisZ).SemUnidade(), false, MontadorRamal.DnMm(viz), viz.Id));
+                                (-viz.CoordinateSystem.BasisZ).SemUnidade(), false, Unidades.DnMm(viz), viz.Id));
                 }
                 else
                 {
@@ -86,10 +86,10 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     if (laterais.Length == 0) lida.Pecas.Add(new PecaNaPrumada(e.Id.IntegerValue, z, null, false, 0, -1));
                     // Boca livre entre tubos de outro sistema (um tubo de queda coaxial) conta como ocupada: não serve de espera.
                     bool deVentilacao = axiais.SelectMany(Vizinhas).Select(c => c.Owner).OfType<Pipe>().All(t =>
-                        MontadorRamal.Sistema(t) is PipingSystemType sistema && MontadorVentilacaoRamal.EhDeVentilacao(sistema));
+                        LeituraDeTubo.Sistema(t) is PipingSystemType sistema && MontadorVentilacaoRamal.EhDeVentilacao(sistema));
                     foreach (var lateral in laterais)
                         lida.Pecas.Add(new PecaNaPrumada(e.Id.IntegerValue, Centro(lateral), lateral.CoordinateSystem.BasisZ.SemUnidade(),
-                            deVentilacao && !lateral.IsConnected, MontadorRamal.DnMm(lateral), lateral.Id));
+                            deVentilacao && !lateral.IsConnected, Unidades.DnMm(lateral), lateral.Id));
                 }
                 foreach (var axial in axiais)
                     foreach (var viz in Vizinhas(axial))
@@ -102,10 +102,10 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                             lida.Pecas.Add(new PecaNaPrumada(dono.Id.IntegerValue, axial.Origin.Z * Mm, null, false, 0, -1));
                     }
             }
-            double Base(Pipe t) => MontadorRamal.Pontas(t).Min(c => c.Origin.Z);
+            double Base(Pipe t) => LeituraDeTubo.Pontas(t).Min(c => c.Origin.Z);
             lida.Trechos = lida.Trechos.OrderBy(Base).ToList();
             lida.ZBaseMm = lida.Trechos.Min(Base) * Mm;
-            lida.ZTopoMm = lida.Trechos.Max(t => MontadorRamal.Pontas(t).Max(c => c.Origin.Z)) * Mm;
+            lida.ZTopoMm = lida.Trechos.Max(t => LeituraDeTubo.Pontas(t).Max(c => c.Origin.Z)) * Mm;
             return lida;
         }
     }

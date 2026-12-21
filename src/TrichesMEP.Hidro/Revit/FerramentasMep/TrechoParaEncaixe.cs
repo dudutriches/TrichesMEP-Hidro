@@ -37,7 +37,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             _pontaMantida = pontaMantida;
             _encontro = encontro;
             _tipo = tubo.GetTypeId();
-            _sistema = MontadorRamal.Sistema(tubo)?.Id;
+            _sistema = LeituraDeTubo.Sistema(tubo)?.Id;
             _dn = tubo.Diameter;
             var mantida = ConexoesDaPrevia.Ponta(tubo, linha.GetEndPoint(indiceMantido));
             _idMantido = mantida.Id;
@@ -80,7 +80,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             if (mantida == null || mantida.Origin.DistanceTo(_pontaMantida) > ToleranciaPes || !boca.IsConnected ||
                 recuo.CrossProduct(eixo).GetLength() > ToleranciaPes || recuo.DotProduct(eixo) < -ToleranciaPes ||
                 (boca.Origin - mantida.Origin).DotProduct(eixo) <= _tubo.Document.Application.ShortCurveTolerance ||
-                _tubo.GetTypeId() != _tipo || (conferirSistema && MontadorRamal.Sistema(_tubo)?.Id != _sistema) ||
+                _tubo.GetTypeId() != _tipo || (conferirSistema && LeituraDeTubo.Sistema(_tubo)?.Id != _sistema) ||
                 Math.Abs(_tubo.Diameter - _dn) * Medida.MmPorPe > TracadoRamal.ToleranciaDeDnMm)
                 throw new InvalidOperationException("O encaixe alterou a ponta mantida, o eixo, o tipo, o sistema ou o DN do tubo.");
 

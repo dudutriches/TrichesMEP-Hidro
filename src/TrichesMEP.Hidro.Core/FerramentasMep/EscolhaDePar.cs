@@ -13,6 +13,15 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
             Fixo = fixo; Movel = movel; DistanciaMm = distanciaMm; Alinhamento = alinhamento;
         }
 
+        public static ParDeConectores Medir(ConectorMep fixo, ConectorMep movel) =>
+            new ParDeConectores(fixo, movel, Distancia(fixo, movel), ProdutoDasDirecoes(fixo, movel));
+
+        internal static double Distancia(ConectorMep fixo, ConectorMep movel) =>
+            Vetor.Norma(Vetor.Subtrair(movel.OrigemMm, fixo.OrigemMm));
+
+        internal static double ProdutoDasDirecoes(ConectorMep fixo, ConectorMep movel) =>
+            Vetor.Produto(Vetor.Unitario(fixo.Direcao), Vetor.Unitario(movel.Direcao));
+
         public ConectorMep Fixo { get; }
         public ConectorMep Movel { get; }
         public double DistanciaMm { get; }
@@ -49,14 +58,14 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
             foreach (var f in fixos ?? Array.Empty<ConectorMep>())
             foreach (var m in moveis ?? Array.Empty<ConectorMep>())
             {
-                double alinhamento = Vetor.Produto(Vetor.Unitario(f.Direcao), Vetor.Unitario(m.Direcao));
+                double alinhamento = ParDeConectores.ProdutoDasDirecoes(f, m);
                 MotivoSemPar motivo =
                     f.Ligado || m.Ligado ? MotivoSemPar.SemConectorLivre :
                     f.Dominio != m.Dominio || f.Forma != m.Forma ? MotivoSemPar.DominioOuFormaDiferente :
                     exigirOpostos && Math.Acos(Math.Max(-1, Math.Min(1, -alinhamento))) * 180 / Math.PI > toleranciaGraus
                         ? MotivoSemPar.MauAlinhamento : MotivoSemPar.Nenhum;
                 if (motivo != MotivoSemPar.Nenhum) { recusas[motivo]++; continue; }
-                double distancia = Vetor.Norma(Vetor.Subtrair(m.OrigemMm, f.OrigemMm));
+                double distancia = ParDeConectores.Distancia(f, m);
                 if (melhor == null || distancia < melhor.DistanciaMm) melhor = new ParDeConectores(f, m, distancia, alinhamento);
             }
             if (melhor != null) return new ResultadoDoPar(melhor, MotivoSemPar.Nenhum, recusas);

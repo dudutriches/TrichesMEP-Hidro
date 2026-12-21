@@ -23,7 +23,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 
         public static Ponto RumoDeMontagem(IReadOnlyList<PecaSanitaria> pecas, Ponto indicado, out bool gradesDiferentes)
         {
-            var rumo = NormalizarRumo(indicado).Value;
+            var rumo = NormalizarRumo(indicado);
             if (pecas == null || pecas.Any(p => p == null))
                 throw new ArgumentException("Seleção de aparelhos inválida.");
             var ligadas = new HashSet<int>(pecas.Where(p => p.Tipo == TipoPecaSanitaria.CaixaSifonada)
@@ -54,10 +54,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             return new Ponto(Math.Cos(melhor.Angulo), Math.Sin(melhor.Angulo), 0);
         }
 
-        private static Ponto? NormalizarRumo(Ponto? valor)
+        private static Ponto NormalizarRumo(Ponto v)
         {
-            if(!valor.HasValue) return null;
-            var v=valor.Value;
             double escala=Math.Max(Math.Abs(v.X),Math.Abs(v.Y));
             if(!Medida.Finito(v) || escala==0 || Math.Abs(v.Z)>1e-9*escala)
                 throw new ArgumentException("O rumo de saída exige uma direção horizontal diferente de zero.");
@@ -65,23 +63,46 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             return new Ponto(x/modulo,y/modulo,0);
         }
 
-        private static IEnumerable<double> EixosParaSaida(Ponto rumo)
+        private static readonly int[] GirosDaBateria = { 0, 45, -45, 90, -90, 135, -135, 180 };
+        private static readonly int[] SemGiro = { 0 };
+        private static readonly bool[] ModosCompactos = { true, false };
+
+        private static IEnumerable<(double Eixo, bool Compacto, int Giro)> VariantesDaBateria(double[] eixos)
         {
-            double eixo=Math.Atan2(rumo.Y,rumo.X);
-            foreach(int passos in new[]{0,1,-1,2,-2}) yield return eixo+passos*Math.PI/4;
+            foreach (double eixo in eixos)
+            foreach (bool compacto in ModosCompactos)
+            foreach (int giro in GirosDaBateria)
+                yield return (eixo, compacto, giro);
         }
 
+        private const int ReservaPadraoEmDn = 2;
+        private static readonly int[] SaidaDireta = { ReservaPadraoEmDn };
         // Prolongar a saída horizontal antes de girar permite separar as junções das peças próximas.
-        private static IEnumerable<List<TrechoSanitario>> VariarSaidaDasPecas(PecaSanitaria[] pecas,
-            Dictionary<PecaSanitaria,double> cargas,List<TrechoSanitario> fixas,TipoTrechoSanitario rede,int lado,Ponto rumo)
+        private static readonly int[] SaidasProlongadas = { 4, 6, 8 };
+        private static readonly int[] PassosDeSaida = { 0, 1, -1, 2, -2 };
+
+        private static IEnumerable<List<TrechoSanitario>> SaidasOrientadas(PecaSanitaria[] pecas,
+            Dictionary<PecaSanitaria, double> cargas, List<TrechoSanitario> fixas, TipoTrechoSanitario rede,
+            int lado, Ponto rumo, int[] reservasEmDn, Action<string> recusar = null)
         {
-            foreach(int reserva in new[]{4,6,8})
-            foreach(double eixo in EixosParaSaida(rumo))
-            foreach(bool compacto in new[]{true,false})
+            double baseAngular = Math.Atan2(rumo.Y, rumo.X);
+            foreach (int reserva in reservasEmDn)
+            foreach (int passos in PassosDeSaida)
+            foreach (bool compacto in ModosCompactos)
             {
-                var trechos=new List<TrechoSanitario>(fixas);
-                try { TracarGrupo(pecas,cargas,lado,0,rede,trechos,compacto,eixo,true,true,reserva); }
-                catch(ArgumentException) { continue; }
+                var trechos = new List<TrechoSanitario>(fixas);
+                double eixo = baseAngular + passos * Math.PI / 4;
+                try
+                {
+                    TracarGrupo(pecas, cargas, lado, 0, rede, trechos, compacto, eixo,
+                        fixarEixo: true, emPlanta: true, reservaEmDn: reserva);
+                }
+                catch (ArgumentException e)
+                {
+                    // As variações prolongadas são opcionais. Sua recusa não substitui o motivo da busca principal.
+                    recusar?.Invoke(e.Message);
+                    continue;
+                }
                 yield return trechos;
             }
         }
@@ -138,7 +159,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             double drenagem=0,ventilacao=0;
             foreach(var t in trechos)
             {
-                double comprimento=Comprimento(t.InicioMm,t.FimMm);
+                double comprimento=Medida.Comprimento(t.InicioMm,t.FimMm);
                 if(t.Tipo==TipoTrechoSanitario.Ventilacao) ventilacao+=comprimento;
                 else drenagem+=comprimento;
             }

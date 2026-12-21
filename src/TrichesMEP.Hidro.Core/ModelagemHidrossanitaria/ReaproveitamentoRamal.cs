@@ -65,7 +65,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             var saida = new SaidaRamal(Tubo.FixaMm, eixo.X, eixo.Y, Tubo.SistemaId, Tubo.DiametroMm, pedida, Tubo.ComprimentoMinimoMm);
             double original = -100 * eixo.Z / h;
             _captura = CapturaPrincipalRamal.Avaliar(saida, Destino, original);
-            double horizontal = RotaRamal.Horizontal(Tubo.FixaMm, Destino.PontoMm);
+            double horizontal = Medida.Horizontal(Tubo.FixaMm, Destino.PontoMm);
             if (!Medida.Positivo(horizontal)) return _captura.Recusa ?? "Falta comprimento entre a ponta fixa e a principal.";
             double queda = Tubo.FixaMm.Z - Destino.PontoMm.Z;
             DeclividadeNecessariaPercentual = 100 * queda / horizontal;
@@ -82,8 +82,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             }
             if (Alternativas.Count > 0) return null;
             if (Destino.Trecho.DeclividadePercentual < 0.1 ||
-                Math.Min(RotaRamal.Horizontal(Destino.Trecho.InicioMm, Destino.PontoMm),
-                    RotaRamal.Horizontal(Destino.Trecho.FimMm, Destino.PontoMm)) + Medida.Epsilon <
+                Math.Min(Medida.Horizontal(Destino.Trecho.InicioMm, Destino.PontoMm),
+                    Medida.Horizontal(Destino.Trecho.FimMm, Destino.PontoMm)) + Medida.Epsilon <
                     Math.Max(2 * Destino.DiametroMm, Tubo.ComprimentoMinimoMm)) return _captura.Recusa;
             double tolerancia = TracadoRamal.LimiteDeAlinhamentoGraus * Math.PI / 180;
             double maximo = Tubo.VizinhoId == -1 ? teto : Math.Min(teto, 100 * Math.Tan(Math.Atan(original / 100) + tolerancia));
@@ -109,13 +109,13 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             var p = alternativa.Rota.PontosMm;
             if (alternativa.Id == IdDesvioVertical)
             {
-                double h = RotaRamal.Horizontal(p[1], p[2]), queda = p[1].Z - p[2].Z;
+                double h = Medida.Horizontal(p[1], p[2]), queda = p[1].Z - p[2].Z;
                 string montante = Tubo.VizinhoId == -1 ? $"A ponta de montante do tubo {Tubo.TuboId} fica no lugar."
                     : $"A ligação de montante do tubo {Tubo.TuboId} é preservada.";
                 return $"{montante} A diagonal mede {Centimetros(Math.Sqrt(h * h + queda * queda))} entre eixos " +
                     $"e vence {Centimetros(queda)} de desnível. Entrada e saída a {Numero(alternativa.Rota.DeclividadePercentual)}%.";
             }
-            double diferenca = RotaRamal.Horizontal(p[0], p[1]) - RotaRamal.Horizontal(Tubo.FixaMm, Tubo.LivreMm);
+            double diferenca = Medida.Horizontal(p[0], p[1]) - Medida.Horizontal(Tubo.FixaMm, Tubo.LivreMm);
             string ajuste = Math.Abs(diferenca) < 1 ? "mantém o comprimento em planta" :
                 (diferenca > 0 ? "prolonga" : "encurta") + $" {Centimetros(Math.Abs(diferenca))} até o eixo da conexão";
             return $"Reaproveita o tubo {Tubo.TuboId}, {ajuste}, com a ponta de montante fixa. " + _captura.AvisoPara(alternativa);

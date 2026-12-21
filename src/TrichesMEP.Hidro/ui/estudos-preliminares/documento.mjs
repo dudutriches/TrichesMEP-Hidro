@@ -4,7 +4,7 @@
 // ausente do formato. Ficam ausentes as que têm significado próprio (valoresDaAusencia) e as dos itens que o
 // responsável cria; nessas, quem lê decide (tanque adotado sem `utilL` usa a capacidade nominal, em calculos.mjs).
 // A página calcula e não guarda o resultado aqui: `resultado` é reservada pelo formato e o C# a grava sempre como null.
-import { referencia } from './catalogo.mjs';
+import { referencia, indicadoresResiduos } from './catalogo.mjs';
 
 /** @import { Selecao } from './origens.mjs' */
 
@@ -122,6 +122,11 @@ export const ehObjeto = valor => valor !== null && typeof valor === 'object' && 
 export const textoOuObjeto = valor => typeof valor === 'string' || ehObjeto(valor);
 /** @param {unknown} n @returns {n is number} */
 export const numeroNaoNegativo = n => typeof n === 'number' && Number.isFinite(n) && n >= 0;
+
+export const SECOES_DO_ESTUDO = /** @type {const} */ (['agua', 'residuos']);
+/** @typedef {(typeof SECOES_DO_ESTUDO)[number]} SecaoDoEstudo */
+
+export const FRACOES_COM_COLETA = /** @type {(keyof typeof indicadoresResiduos)[]} */ (Object.keys(indicadoresResiduos));
 
 /** Unidades residenciais de um a quatro dormitórios, na ordem em que o estudo as guarda. */
 export const FAIXAS_DE_UNIDADE = /** @type {const} */ (['u1', 'u2', 'u3', 'u4']);

@@ -1,0 +1,197 @@
+TrichesMEP.Hidro.Comandos.ConectarPrumada implements Autodesk.Revit.UI.IExternalCommand
+TrichesMEP.Hidro.Comandos.ConectarPrumada method public .ctor()
+TrichesMEP.Hidro.Comandos.ConectarPrumada method public final virtual Autodesk.Revit.UI.Result Execute(Autodesk.Revit.UI.ExternalCommandData commandData, System.String& message, Autodesk.Revit.DB.ElementSet elements)
+TrichesMEP.Hidro.Comandos.ConectarPrumada type sealed extends System.Object
+TrichesMEP.Hidro.Comandos.DiagnosticoRede implements Autodesk.Revit.UI.IExternalCommand
+TrichesMEP.Hidro.Comandos.DiagnosticoRede method public .ctor()
+TrichesMEP.Hidro.Comandos.DiagnosticoRede method public final virtual Autodesk.Revit.UI.Result Execute(Autodesk.Revit.UI.ExternalCommandData commandData, System.String& message, Autodesk.Revit.DB.ElementSet elements)
+TrichesMEP.Hidro.Comandos.DiagnosticoRede type sealed extends System.Object
+TrichesMEP.Hidro.Comandos.EstudosPreliminares implements Autodesk.Revit.UI.IExternalCommand
+TrichesMEP.Hidro.Comandos.EstudosPreliminares method public .ctor()
+TrichesMEP.Hidro.Comandos.EstudosPreliminares method public final virtual Autodesk.Revit.UI.Result Execute(Autodesk.Revit.UI.ExternalCommandData commandData, System.String& message, Autodesk.Revit.DB.ElementSet elements)
+TrichesMEP.Hidro.Comandos.EstudosPreliminares type sealed extends System.Object
+TrichesMEP.Hidro.Comandos.FerramentasMep.Alinhar3D implements Autodesk.Revit.UI.IExternalCommand
+TrichesMEP.Hidro.Comandos.FerramentasMep.Alinhar3D method public .ctor()
+TrichesMEP.Hidro.Comandos.FerramentasMep.Alinhar3D method public final virtual Autodesk.Revit.UI.Result Execute(Autodesk.Revit.UI.ExternalCommandData commandData, System.String& message, Autodesk.Revit.DB.ElementSet elements)
+TrichesMEP.Hidro.Comandos.FerramentasMep.Alinhar3D type sealed extends System.Object
+TrichesMEP.Hidro.Comandos.FerramentasMep.AlinharRamal implements Autodesk.Revit.UI.IExternalCommand
+TrichesMEP.Hidro.Comandos.FerramentasMep.AlinharRamal method public .ctor()
+TrichesMEP.Hidro.Comandos.FerramentasMep.AlinharRamal method public final virtual Autodesk.Revit.UI.Result Execute(Autodesk.Revit.UI.ExternalCommandData commandData, System.String& message, Autodesk.Revit.DB.ElementSet elements)
+TrichesMEP.Hidro.Comandos.FerramentasMep.AlinharRamal type sealed extends System.Object
+TrichesMEP.Hidro.Comandos.FerramentasMep.AlinharRamalDeclividade implements Autodesk.Revit.UI.IExternalCommand
+TrichesMEP.Hidro.Comandos.FerramentasMep.AlinharRamalDeclividade method public .ctor()
+TrichesMEP.Hidro.Comandos.FerramentasMep.AlinharRamalDeclividade method public final virtual Autodesk.Revit.UI.Result Execute(Autodesk.Revit.UI.ExternalCommandData commandData, System.String& message, Autodesk.Revit.DB.ElementSet elements)
+TrichesMEP.Hidro.Comandos.FerramentasMep.AlinharRamalDeclividade type sealed extends System.Object
+TrichesMEP.Hidro.Comandos.FerramentasMep.ApagarSistema implements Autodesk.Revit.UI.IExternalCommand
+TrichesMEP.Hidro.Comandos.FerramentasMep.ApagarSistema method public .ctor()
+TrichesMEP.Hidro.Comandos.FerramentasMep.ApagarSistema method public final virtual Autodesk.Revit.UI.Result Execute(Autodesk.Revit.UI.ExternalCommandData dados, System.String& message, Autodesk.Revit.DB.ElementSet elements)
+TrichesMEP.Hidro.Comandos.FerramentasMep.ApagarSistema type sealed extends System.Object
+TrichesMEP.Hidro.Comandos.FerramentasMep.ApararRamal implements Autodesk.Revit.UI.IExternalCommand
+TrichesMEP.Hidro.Comandos.FerramentasMep.ApararRamal method public .ctor()
+TrichesMEP.Hidro.Comandos.FerramentasMep.ApararRamal method public final virtual Autodesk.Revit.UI.Result Execute(Autodesk.Revit.UI.ExternalCommandData commandData, System.String& message, Autodesk.Revit.DB.ElementSet elements)
+TrichesMEP.Hidro.Comandos.FerramentasMep.ApararRamal type sealed extends System.Object
+TrichesMEP.Hidro.Comandos.FerramentasMep.ApararRamalDeclividade implements Autodesk.Revit.UI.IExternalCommand
+TrichesMEP.Hidro.Comandos.FerramentasMep.ApararRamalDeclividade method public .ctor()
+TrichesMEP.Hidro.Comandos.FerramentasMep.ApararRamalDeclividade method public final virtual Autodesk.Revit.UI.Result Execute(Autodesk.Revit.UI.ExternalCommandData commandData, System.String& message, Autodesk.Revit.DB.ElementSet elements)
+TrichesMEP.Hidro.Comandos.FerramentasMep.ApararRamalDeclividade type sealed extends System.Object
+TrichesMEP.Hidro.Comandos.FerramentasMep.ComandoJuncaoOrtogonal45 implements Autodesk.Revit.UI.IExternalCommand
+TrichesMEP.Hidro.Comandos.FerramentasMep.ComandoJuncaoOrtogonal45 method public .ctor()
+TrichesMEP.Hidro.Comandos.FerramentasMep.ComandoJuncaoOrtogonal45 method public final virtual Autodesk.Revit.UI.Result Execute(Autodesk.Revit.UI.ExternalCommandData commandData, System.String& message, Autodesk.Revit.DB.ElementSet elements)
+TrichesMEP.Hidro.Comandos.FerramentasMep.ComandoJuncaoOrtogonal45 type sealed extends System.Object
+TrichesMEP.Hidro.Comandos.FerramentasMep.ConectarAlinhar implements Autodesk.Revit.UI.IExternalCommand
+TrichesMEP.Hidro.Comandos.FerramentasMep.ConectarAlinhar method public .ctor()
+TrichesMEP.Hidro.Comandos.FerramentasMep.ConectarAlinhar method public final virtual Autodesk.Revit.UI.Result Execute(Autodesk.Revit.UI.ExternalCommandData commandData, System.String& message, Autodesk.Revit.DB.ElementSet elements)
+TrichesMEP.Hidro.Comandos.FerramentasMep.ConectarAlinhar type sealed extends System.Object
+TrichesMEP.Hidro.Comandos.FerramentasMep.ConectarAlinharCadeia implements Autodesk.Revit.UI.IExternalCommand
+TrichesMEP.Hidro.Comandos.FerramentasMep.ConectarAlinharCadeia method public .ctor()
+TrichesMEP.Hidro.Comandos.FerramentasMep.ConectarAlinharCadeia method public final virtual Autodesk.Revit.UI.Result Execute(Autodesk.Revit.UI.ExternalCommandData commandData, System.String& message, Autodesk.Revit.DB.ElementSet elements)
+TrichesMEP.Hidro.Comandos.FerramentasMep.ConectarAlinharCadeia type sealed extends System.Object
+TrichesMEP.Hidro.Comandos.FerramentasMep.ConectarCadeia implements Autodesk.Revit.UI.IExternalCommand
+TrichesMEP.Hidro.Comandos.FerramentasMep.ConectarCadeia method public .ctor()
+TrichesMEP.Hidro.Comandos.FerramentasMep.ConectarCadeia method public final virtual Autodesk.Revit.UI.Result Execute(Autodesk.Revit.UI.ExternalCommandData commandData, System.String& message, Autodesk.Revit.DB.ElementSet elements)
+TrichesMEP.Hidro.Comandos.FerramentasMep.ConectarCadeia type sealed extends System.Object
+TrichesMEP.Hidro.Comandos.FerramentasMep.ConectarElementos implements Autodesk.Revit.UI.IExternalCommand
+TrichesMEP.Hidro.Comandos.FerramentasMep.ConectarElementos method public .ctor()
+TrichesMEP.Hidro.Comandos.FerramentasMep.ConectarElementos method public final virtual Autodesk.Revit.UI.Result Execute(Autodesk.Revit.UI.ExternalCommandData commandData, System.String& message, Autodesk.Revit.DB.ElementSet elements)
+TrichesMEP.Hidro.Comandos.FerramentasMep.ConectarElementos type sealed extends System.Object
+TrichesMEP.Hidro.Comandos.FerramentasMep.CotoveloBaixo implements Autodesk.Revit.UI.IExternalCommand
+TrichesMEP.Hidro.Comandos.FerramentasMep.CotoveloBaixo method public .ctor()
+TrichesMEP.Hidro.Comandos.FerramentasMep.CotoveloBaixo method public final virtual Autodesk.Revit.UI.Result Execute(Autodesk.Revit.UI.ExternalCommandData commandData, System.String& message, Autodesk.Revit.DB.ElementSet elements)
+TrichesMEP.Hidro.Comandos.FerramentasMep.CotoveloBaixo type sealed extends System.Object
+TrichesMEP.Hidro.Comandos.FerramentasMep.CotoveloCima implements Autodesk.Revit.UI.IExternalCommand
+TrichesMEP.Hidro.Comandos.FerramentasMep.CotoveloCima method public .ctor()
+TrichesMEP.Hidro.Comandos.FerramentasMep.CotoveloCima method public final virtual Autodesk.Revit.UI.Result Execute(Autodesk.Revit.UI.ExternalCommandData commandData, System.String& message, Autodesk.Revit.DB.ElementSet elements)
+TrichesMEP.Hidro.Comandos.FerramentasMep.CotoveloCima type sealed extends System.Object
+TrichesMEP.Hidro.Comandos.FerramentasMep.CotoveloDireita implements Autodesk.Revit.UI.IExternalCommand
+TrichesMEP.Hidro.Comandos.FerramentasMep.CotoveloDireita method public .ctor()
+TrichesMEP.Hidro.Comandos.FerramentasMep.CotoveloDireita method public final virtual Autodesk.Revit.UI.Result Execute(Autodesk.Revit.UI.ExternalCommandData commandData, System.String& message, Autodesk.Revit.DB.ElementSet elements)
+TrichesMEP.Hidro.Comandos.FerramentasMep.CotoveloDireita type sealed extends System.Object
+TrichesMEP.Hidro.Comandos.FerramentasMep.CotoveloEsquerda implements Autodesk.Revit.UI.IExternalCommand
+TrichesMEP.Hidro.Comandos.FerramentasMep.CotoveloEsquerda method public .ctor()
+TrichesMEP.Hidro.Comandos.FerramentasMep.CotoveloEsquerda method public final virtual Autodesk.Revit.UI.Result Execute(Autodesk.Revit.UI.ExternalCommandData commandData, System.String& message, Autodesk.Revit.DB.ElementSet elements)
+TrichesMEP.Hidro.Comandos.FerramentasMep.CotoveloEsquerda type sealed extends System.Object
+TrichesMEP.Hidro.Comandos.FerramentasMep.CriarInspecao implements Autodesk.Revit.UI.IExternalCommand
+TrichesMEP.Hidro.Comandos.FerramentasMep.CriarInspecao method public .ctor()
+TrichesMEP.Hidro.Comandos.FerramentasMep.CriarInspecao method public final virtual Autodesk.Revit.UI.Result Execute(Autodesk.Revit.UI.ExternalCommandData commandData, System.String& message, Autodesk.Revit.DB.ElementSet elements)
+TrichesMEP.Hidro.Comandos.FerramentasMep.CriarInspecao type sealed extends System.Object
+TrichesMEP.Hidro.Comandos.FerramentasMep.CriarInspecaoHorizontal implements Autodesk.Revit.UI.IExternalCommand
+TrichesMEP.Hidro.Comandos.FerramentasMep.CriarInspecaoHorizontal method public .ctor()
+TrichesMEP.Hidro.Comandos.FerramentasMep.CriarInspecaoHorizontal method public final virtual Autodesk.Revit.UI.Result Execute(Autodesk.Revit.UI.ExternalCommandData commandData, System.String& message, Autodesk.Revit.DB.ElementSet elements)
+TrichesMEP.Hidro.Comandos.FerramentasMep.CriarInspecaoHorizontal type sealed extends System.Object
+TrichesMEP.Hidro.Comandos.FerramentasMep.Desconectar implements Autodesk.Revit.UI.IExternalCommand
+TrichesMEP.Hidro.Comandos.FerramentasMep.Desconectar method public .ctor()
+TrichesMEP.Hidro.Comandos.FerramentasMep.Desconectar method public final virtual Autodesk.Revit.UI.Result Execute(Autodesk.Revit.UI.ExternalCommandData commandData, System.String& message, Autodesk.Revit.DB.ElementSet elements)
+TrichesMEP.Hidro.Comandos.FerramentasMep.Desconectar type sealed extends System.Object
+TrichesMEP.Hidro.Comandos.FerramentasMep.DesconectarTudo implements Autodesk.Revit.UI.IExternalCommand
+TrichesMEP.Hidro.Comandos.FerramentasMep.DesconectarTudo method public .ctor()
+TrichesMEP.Hidro.Comandos.FerramentasMep.DesconectarTudo method public final virtual Autodesk.Revit.UI.Result Execute(Autodesk.Revit.UI.ExternalCommandData commandData, System.String& message, Autodesk.Revit.DB.ElementSet elements)
+TrichesMEP.Hidro.Comandos.FerramentasMep.DesconectarTudo type sealed extends System.Object
+TrichesMEP.Hidro.Comandos.FerramentasMep.EmBreve implements Autodesk.Revit.UI.IExternalCommand
+TrichesMEP.Hidro.Comandos.FerramentasMep.EmBreve method public .ctor()
+TrichesMEP.Hidro.Comandos.FerramentasMep.EmBreve method public final virtual Autodesk.Revit.UI.Result Execute(Autodesk.Revit.UI.ExternalCommandData commandData, System.String& message, Autodesk.Revit.DB.ElementSet elements)
+TrichesMEP.Hidro.Comandos.FerramentasMep.EmBreve type sealed extends System.Object
+TrichesMEP.Hidro.Comandos.FerramentasMep.Extensao implements Autodesk.Revit.UI.IExternalCommand
+TrichesMEP.Hidro.Comandos.FerramentasMep.Extensao method public .ctor()
+TrichesMEP.Hidro.Comandos.FerramentasMep.Extensao method public final virtual Autodesk.Revit.UI.Result Execute(Autodesk.Revit.UI.ExternalCommandData commandData, System.String& message, Autodesk.Revit.DB.ElementSet elements)
+TrichesMEP.Hidro.Comandos.FerramentasMep.Extensao type sealed extends System.Object
+TrichesMEP.Hidro.Comandos.FerramentasMep.Girar180 implements Autodesk.Revit.UI.IExternalCommand
+TrichesMEP.Hidro.Comandos.FerramentasMep.Girar180 method public .ctor()
+TrichesMEP.Hidro.Comandos.FerramentasMep.Girar180 method public final virtual Autodesk.Revit.UI.Result Execute(Autodesk.Revit.UI.ExternalCommandData commandData, System.String& message, Autodesk.Revit.DB.ElementSet elements)
+TrichesMEP.Hidro.Comandos.FerramentasMep.Girar180 type sealed extends System.Object
+TrichesMEP.Hidro.Comandos.FerramentasMep.Girar45 implements Autodesk.Revit.UI.IExternalCommand
+TrichesMEP.Hidro.Comandos.FerramentasMep.Girar45 method public .ctor()
+TrichesMEP.Hidro.Comandos.FerramentasMep.Girar45 method public final virtual Autodesk.Revit.UI.Result Execute(Autodesk.Revit.UI.ExternalCommandData commandData, System.String& message, Autodesk.Revit.DB.ElementSet elements)
+TrichesMEP.Hidro.Comandos.FerramentasMep.Girar45 type sealed extends System.Object
+TrichesMEP.Hidro.Comandos.FerramentasMep.Girar90 implements Autodesk.Revit.UI.IExternalCommand
+TrichesMEP.Hidro.Comandos.FerramentasMep.Girar90 method public .ctor()
+TrichesMEP.Hidro.Comandos.FerramentasMep.Girar90 method public final virtual Autodesk.Revit.UI.Result Execute(Autodesk.Revit.UI.ExternalCommandData commandData, System.String& message, Autodesk.Revit.DB.ElementSet elements)
+TrichesMEP.Hidro.Comandos.FerramentasMep.Girar90 type sealed extends System.Object
+TrichesMEP.Hidro.Comandos.FerramentasMep.GirarLivre implements Autodesk.Revit.UI.IExternalCommand
+TrichesMEP.Hidro.Comandos.FerramentasMep.GirarLivre method public .ctor()
+TrichesMEP.Hidro.Comandos.FerramentasMep.GirarLivre method public final virtual Autodesk.Revit.UI.Result Execute(Autodesk.Revit.UI.ExternalCommandData commandData, System.String& message, Autodesk.Revit.DB.ElementSet elements)
+TrichesMEP.Hidro.Comandos.FerramentasMep.GirarLivre type sealed extends System.Object
+TrichesMEP.Hidro.Comandos.FerramentasMep.RecalcularDeclividade implements Autodesk.Revit.UI.IExternalCommand
+TrichesMEP.Hidro.Comandos.FerramentasMep.RecalcularDeclividade method public .ctor()
+TrichesMEP.Hidro.Comandos.FerramentasMep.RecalcularDeclividade method public final virtual Autodesk.Revit.UI.Result Execute(Autodesk.Revit.UI.ExternalCommandData dados, System.String& mensagem, Autodesk.Revit.DB.ElementSet elementos)
+TrichesMEP.Hidro.Comandos.FerramentasMep.RecalcularDeclividade type sealed extends System.Object
+TrichesMEP.Hidro.Comandos.FerramentasMep.Te implements Autodesk.Revit.UI.IExternalCommand
+TrichesMEP.Hidro.Comandos.FerramentasMep.Te method public .ctor()
+TrichesMEP.Hidro.Comandos.FerramentasMep.Te method public final virtual Autodesk.Revit.UI.Result Execute(Autodesk.Revit.UI.ExternalCommandData commandData, System.String& message, Autodesk.Revit.DB.ElementSet elements)
+TrichesMEP.Hidro.Comandos.FerramentasMep.Te type sealed extends System.Object
+TrichesMEP.Hidro.Comandos.FerramentasMep.TeDeclividade implements Autodesk.Revit.UI.IExternalCommand
+TrichesMEP.Hidro.Comandos.FerramentasMep.TeDeclividade method public .ctor()
+TrichesMEP.Hidro.Comandos.FerramentasMep.TeDeclividade method public final virtual Autodesk.Revit.UI.Result Execute(Autodesk.Revit.UI.ExternalCommandData commandData, System.String& message, Autodesk.Revit.DB.ElementSet elements)
+TrichesMEP.Hidro.Comandos.FerramentasMep.TeDeclividade type sealed extends System.Object
+TrichesMEP.Hidro.Comandos.OneClickModelling implements Autodesk.Revit.UI.IExternalCommand
+TrichesMEP.Hidro.Comandos.OneClickModelling method public .ctor()
+TrichesMEP.Hidro.Comandos.OneClickModelling method public final virtual Autodesk.Revit.UI.Result Execute(Autodesk.Revit.UI.ExternalCommandData commandData, System.String& message, Autodesk.Revit.DB.ElementSet elements)
+TrichesMEP.Hidro.Comandos.OneClickModelling method public static Autodesk.Revit.UI.Result Executar(Autodesk.Revit.UI.UIApplication app)
+TrichesMEP.Hidro.Comandos.OneClickModelling type sealed extends System.Object
+TrichesMEP.Hidro.Comandos.TracarRamal implements Autodesk.Revit.UI.IExternalCommand
+TrichesMEP.Hidro.Comandos.TracarRamal method public .ctor()
+TrichesMEP.Hidro.Comandos.TracarRamal method public final virtual Autodesk.Revit.UI.Result Execute(Autodesk.Revit.UI.ExternalCommandData commandData, System.String& message, Autodesk.Revit.DB.ElementSet elements)
+TrichesMEP.Hidro.Comandos.TracarRamal type sealed extends System.Object
+TrichesMEP.Hidro.Comandos.VentilarRamal implements Autodesk.Revit.UI.IExternalCommand
+TrichesMEP.Hidro.Comandos.VentilarRamal method public .ctor()
+TrichesMEP.Hidro.Comandos.VentilarRamal method public final virtual Autodesk.Revit.UI.Result Execute(Autodesk.Revit.UI.ExternalCommandData commandData, System.String& message, Autodesk.Revit.DB.ElementSet elements)
+TrichesMEP.Hidro.Comandos.VentilarRamal type sealed extends System.Object
+TrichesMEP.Hidro.Janelas.Dialogos field public static System.String LinkWebView2 = "https://developer.microsoft.com/microsoft-edge/webview2/"
+TrichesMEP.Hidro.Janelas.Dialogos field public static System.String TituloPadrao = "TrichesMEP Hidro"
+TrichesMEP.Hidro.Janelas.Dialogos method public static System.Boolean Perguntar(System.String texto)
+TrichesMEP.Hidro.Janelas.Dialogos method public static System.String EscolherSalvar(System.String nomeSugerido, System.String titulo, System.String extensao, System.String filtro)
+TrichesMEP.Hidro.Janelas.Dialogos method public static System.Void Aviso(System.String texto, System.Boolean ignorarEsc = False)
+TrichesMEP.Hidro.Janelas.Dialogos method public static System.Void Erro(System.String titulo, System.String mensagem)
+TrichesMEP.Hidro.Janelas.Dialogos method public static System.Void WebView2Ausente()
+TrichesMEP.Hidro.Janelas.Dialogos type abstract sealed extends System.Object
+TrichesMEP.Hidro.Janelas.JanelaWeb field public static System.String Host = "trichesmep-hidro.localhost"
+TrichesMEP.Hidro.Janelas.JanelaWeb implements System.ComponentModel.ISupportInitialize
+TrichesMEP.Hidro.Janelas.JanelaWeb implements System.Windows.IFrameworkInputElement
+TrichesMEP.Hidro.Janelas.JanelaWeb implements System.Windows.IInputElement
+TrichesMEP.Hidro.Janelas.JanelaWeb implements System.Windows.Markup.IAddChild
+TrichesMEP.Hidro.Janelas.JanelaWeb implements System.Windows.Markup.IQueryAmbient
+TrichesMEP.Hidro.Janelas.JanelaWeb implements System.Windows.Media.Animation.IAnimatable
+TrichesMEP.Hidro.Janelas.JanelaWeb method public .ctor(System.String titulo, System.String paginaRelativa, System.Double largura, System.Double altura, TrichesMEP.Hidro.Core.Servicos.RoteadorMensagens roteador, Newtonsoft.Json.Linq.JObject cargaInicial)
+TrichesMEP.Hidro.Janelas.JanelaWeb method public System.Threading.Tasks.Task ImprimirMemorialAsync(Newtonsoft.Json.Linq.JObject conteudo, System.String caminho)
+TrichesMEP.Hidro.Janelas.JanelaWeb method public System.Threading.Tasks.Task LimparImpressaoAsync()
+TrichesMEP.Hidro.Janelas.JanelaWeb method public System.Threading.Tasks.Task PrepararImpressaoAsync(Newtonsoft.Json.Linq.JObject conteudo)
+TrichesMEP.Hidro.Janelas.JanelaWeb method public System.Threading.Tasks.Task`1[System.Boolean] ImprimirPdfAsync(System.String caminho)
+TrichesMEP.Hidro.Janelas.JanelaWeb method public System.Threading.Tasks.Task`1[System.Boolean] ImprimirPdfFundoBrancoAsync(System.String caminho)
+TrichesMEP.Hidro.Janelas.JanelaWeb method public System.Void AplicarTemaBarra(System.Boolean escuro)
+TrichesMEP.Hidro.Janelas.JanelaWeb method public special System.Boolean get_ImprimirPdfEmRetrato()
+TrichesMEP.Hidro.Janelas.JanelaWeb method public special System.Func`1[System.Boolean] get_DeveFechar()
+TrichesMEP.Hidro.Janelas.JanelaWeb method public special System.Void set_DeveFechar(System.Func`1[System.Boolean] value)
+TrichesMEP.Hidro.Janelas.JanelaWeb method public special System.Void set_ImprimirPdfEmRetrato(System.Boolean value)
+TrichesMEP.Hidro.Janelas.JanelaWeb method public static System.Boolean VerificarAmbiente()
+TrichesMEP.Hidro.Janelas.JanelaWeb type sealed extends System.Windows.Window
+TrichesMEP.Hidro.Janelas.ProgressoOperacao implements System.IDisposable
+TrichesMEP.Hidro.Janelas.ProgressoOperacao method public .ctor(System.String titulo)
+TrichesMEP.Hidro.Janelas.ProgressoOperacao method public System.Void Informar(System.String mensagem)
+TrichesMEP.Hidro.Janelas.ProgressoOperacao method public final virtual System.Void Dispose()
+TrichesMEP.Hidro.Janelas.ProgressoOperacao method public special System.Threading.CancellationToken get_Token()
+TrichesMEP.Hidro.Janelas.ProgressoOperacao type sealed extends System.Object
+TrichesMEP.Hidro.Revit.ColetorEstudosPreliminares method public static Newtonsoft.Json.Linq.JArray Fontes(Autodesk.Revit.DB.Document doc)
+TrichesMEP.Hidro.Revit.ColetorEstudosPreliminares method public static Newtonsoft.Json.Linq.JObject Coletar(Autodesk.Revit.DB.Document doc, Newtonsoft.Json.Linq.JArray selecoes)
+TrichesMEP.Hidro.Revit.ColetorEstudosPreliminares method public static Newtonsoft.Json.Linq.JObject Descrever(Autodesk.Revit.DB.Document doc, System.String fonteId)
+TrichesMEP.Hidro.Revit.ColetorEstudosPreliminares method public static System.Boolean Cancelamento(System.Exception ex)
+TrichesMEP.Hidro.Revit.ColetorEstudosPreliminares type abstract sealed extends System.Object
+TrichesMEP.Hidro.Revit.ColetorRede method public static TrichesMEP.Hidro.Core.Diagnostico.ComponenteRede Ler(Autodesk.Revit.DB.Document doc, System.Int32 id)
+TrichesMEP.Hidro.Revit.ColetorRede type abstract sealed extends System.Object
+TrichesMEP.Hidro.Revit.FerramentasMep.ServicoMangueiras method public static System.Void Iniciar(Autodesk.Revit.DB.AddInId dono)
+TrichesMEP.Hidro.Revit.FerramentasMep.ServicoMangueiras type abstract sealed extends System.Object
+TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria.BocaRaloCatalogo method public special System.Boolean get_ClasseIndefinida()
+TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria.BocaRaloCatalogo method public special System.Double get_DnMm()
+TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria.BocaRaloCatalogo method public special System.Int32 get_IdConector()
+TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria.BocaRaloCatalogo method public special System.Int32 get_IdElemento()
+TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria.BocaRaloCatalogo method public special System.String get_Descricao()
+TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria.BocaRaloCatalogo method public special System.String get_Resumo()
+TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria.BocaRaloCatalogo method public special TrichesMEP.Hidro.Core.Geometria.Ponto get_DirecaoLocal()
+TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria.BocaRaloCatalogo method public special TrichesMEP.Hidro.Core.Geometria.Ponto get_PosicaoLocalMm()
+TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria.BocaRaloCatalogo type sealed extends System.Object
+TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria.ColetorPecasSanitarias method public static System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.PecaSanitaria] Ler(Autodesk.Revit.DB.Document doc, System.Collections.Generic.IEnumerable`1[Autodesk.Revit.DB.ElementId] selecionados)
+TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria.ColetorPecasSanitarias method public static TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria.SelecaoImplantacao LerSelecao(Autodesk.Revit.DB.Document doc, System.Collections.Generic.IEnumerable`1[Autodesk.Revit.DB.ElementId] selecionados, System.Func`3[System.String,TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TipoPecaSanitaria[],TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TipoPecaSanitaria] confirmar = null)
+TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria.ColetorPecasSanitarias method public static TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria.SelecaoImplantacao LerSelecaoComBocas(Autodesk.Revit.DB.Document doc, System.Collections.Generic.IEnumerable`1[Autodesk.Revit.DB.ElementId] selecionados, System.Func`3[System.String,TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TipoPecaSanitaria[],TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TipoPecaSanitaria] confirmar, System.Func`3[System.String,TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria.BocaRaloCatalogo[],System.Int32] escolherBoca)
+TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria.ColetorPecasSanitarias type abstract sealed extends System.Object
+TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria.SelecaoImplantacao method public special System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.PecaSanitaria] get_Descargas()
+TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria.SelecaoImplantacao method public special TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.ContextoImplantacao get_Contexto()
+TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria.SelecaoImplantacao type sealed extends System.Object
+assembly TrichesMEP.Hidro

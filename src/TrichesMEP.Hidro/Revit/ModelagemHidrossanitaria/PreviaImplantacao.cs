@@ -4,14 +4,14 @@ using System.Linq;
 using System.Threading;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.DirectContext3D;
-using Autodesk.Revit.DB.ExternalService;
 using Autodesk.Revit.UI;
+using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.Infra;
 using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 
 namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 {
-    internal sealed class PreviaImplantacao : IDirectContext3DServer, IDisposable
+    internal sealed class PreviaImplantacao : ServidorDaPrevia
     {
         internal const int Transparencia = 150;
         private const int TonsDeLuz = 8;
@@ -20,7 +20,6 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private readonly Document _doc;
         private readonly ElementId _vista;
         private readonly double? _cotaPlanta;
-        private readonly MultiServerService _servico;
         private IReadOnlyDictionary<int, GeometriaVisualFamilia> _familias;
         private readonly int[] _selecaoNaAbertura;
         internal AparelhosDaUltimaPrevia Cena { get; private set; }
@@ -62,26 +61,10 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             if (!(vista is ViewPlan || vista is View3D || vista is ViewSection) || vista.IsTemplate)
                 throw new ArgumentException("Abra uma planta, um corte ou uma vista 3D para comparar as implantações.");
             _vista = vista.Id;
-            if (vista is ViewPlan planta)
-            {
-                _cotaPlanta = planta.GenLevel?.ProjectElevation ?? 0;
-                using (var faixa = planta.GetViewRange())
-                    if (_doc.GetElement(faixa.GetLevelId(PlanViewPlane.CutPlane)) is Level nivel)
-                        _cotaPlanta = nivel.ProjectElevation + faixa.GetOffset(PlanViewPlane.CutPlane);
-            }
+            if (vista is ViewPlan planta) _cotaPlanta = CotaDoCorte(planta) ?? 0;
             if (familias == null) _selecaoNaAbertura = _ui.Selection.GetElementIds().Select(id=>id.IntegerValue).ToArray();
             AtualizarFamilias(app,primeira,familias);
-            _servico = (MultiServerService)ExternalServiceRegistry.GetService(GetServiceId());
-            _servico.AddServer(this);
-            try
-            {
-                var ativos = _servico.GetActiveServerIds(_doc).ToList();
-                bool local = ativos.Count > 0;
-                if (!local) ativos = _servico.GetActiveServerIds().ToList();
-                ativos.Add(_id);
-                if (local) _servico.SetActiveServers(ativos, _doc); else _servico.SetActiveServers(ativos);
-            }
-            catch { Dispose(); throw; }
+            Ativar(_doc);
         }
 
         internal bool RevalidarCena(UIApplication app,ImplantacaoSanitaria opcao)
@@ -155,7 +138,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             void DesenharTubo(TrechoSanitario t, XYZ inicio, XYZ fim)
             {
                 XYZ a = Local(inicio), b = Local(fim);
-                double raio = t.DnMm / (2 * 304.8);
+                double raio = t.DnMm / (2 * Medida.MmPorPe);
                 Tinta tinta = CorDoSistema(t.Tipo);
                 if (_cotaPlanta.HasValue)
                 {
@@ -201,15 +184,14 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             if (RevisaoDesenhada != q.Revisao) _ui.UpdateAllOpenViews();
         }
 
-        public bool CanExecute(View vista) => _quadro != null && vista != null && vista.Id == _vista && vista.Document.Equals(_doc);
-        public Outline GetBoundingBox(View vista) { var q = _quadro; return q == null ? null : new Outline(q.Min, q.Max); }
-        public void RenderScene(View vista, DisplayStyle estilo)
+        public override bool CanExecute(View vista) => _quadro != null && vista != null && vista.Id == _vista && vista.Document.Equals(_doc);
+        public override Outline GetBoundingBox(View vista) { var q = _quadro; return q == null ? null : new Outline(q.Min, q.Max); }
+        public override void RenderScene(View vista, DisplayStyle estilo)
         {
             var q = _quadro;
             if (q == null || q.Erro != null || !CanExecute(vista) || !DrawContext.IsAvailable() || DrawContext.IsInterrupted()) return;
             bool faces = DrawContext.IsTransparentPass();
             var pontos = faces ? q.Faces : q.Arestas;
-            int largura = faces ? 3 : 2;
             var cores = Paleta(faces, faces && q.LuzPorTriangulo.Count > 0);
             try
             {
@@ -218,8 +200,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 {
                     if (DrawContext.IsInterrupted() || !ReferenceEquals(q, _quadro)) return;
                     int quantidade = Math.Min(12000, pontos.Count - inicio);
-                    PreviaRamal.Enviar(q.Transformacao, faces ? PrimitiveType.TriangleList : PrimitiveType.LineList,
-                        quantidade, quantidade / largura, faces ? IndexTriangle.GetSizeInShortInts() : IndexLine.GetSizeInShortInts(),
+                    LoteDaPrevia.EnviarVertices(q.Transformacao, faces, quantidade,
                         vertices =>
                         {
                             for (int j = inicio; j < inicio + quantidade; j++)
@@ -229,14 +210,6 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                                     cor = Cores.Length + (cor - (int)Tinta.Peca) * TonsDeLuz + q.LuzPorTriangulo[j / 3];
                                 vertices.AddVertex(new VertexPositionColored(pontos[j].Ponto, cores[cor]));
                             }
-                        }, indices =>
-                        {
-                            if (faces)
-                                using (var s = indices.GetIndexStreamTriangle())
-                                    for (int i = 0; i < quantidade; i += 3) s.AddTriangle(new IndexTriangle(i, i + 1, i + 2));
-                            if (!faces)
-                                using (var s = indices.GetIndexStreamLine())
-                                    for (int i = 0; i < quantidade; i += 2) s.AddLine(new IndexLine(i, i + 1));
                         });
                 }
                 if (faces && ReferenceEquals(q, _quadro))
@@ -270,27 +243,14 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     }
             return cores.ToArray();
         }
-        public void Dispose()
+        public override void Dispose()
         {
             _quadro = null;
-            void Limpar(Action acao) { try { acao(); } catch (Exception e) { Log.Erro("One Click Modelling: remoção da prévia.", e); } }
-            if (_doc.IsValidObject) Limpar(() =>
-            {
-                var lista = _servico.GetActiveServerIds(_doc).ToList();
-                if (lista.Remove(_id)) _servico.SetActiveServers(lista, _doc);
-            });
-            Limpar(() => { var lista = _servico.GetActiveServerIds().ToList(); if (lista.Remove(_id)) _servico.SetActiveServers(lista); });
-            Limpar(() => { if (_servico.IsRegisteredServerId(_id)) _servico.RemoveServer(_id); });
-            if (_doc.IsValidObject) Limpar(() => _ui.UpdateAllOpenViews());
+            Desativar(_doc, "One Click Modelling", () => _ui.UpdateAllOpenViews());
         }
-        public Guid GetServerId() => _id;
-        public ExternalServiceId GetServiceId() => ExternalServices.BuiltInExternalServices.DirectContext3DService;
-        public string GetVendorId() => "TRIC";
-        public string GetName() => "TrichesMEP Hidro · One Click Modelling";
-        public string GetDescription() => "Implantação das peças e interligações propostas";
-        public string GetApplicationId() => string.Empty;
-        public string GetSourceId() => string.Empty;
-        public bool UsesHandles() => false;
-        public bool UseInTransparentPass(View vista) => true;
+
+        public override Guid GetServerId() => _id;
+        public override string GetName() => "TrichesMEP Hidro · One Click Modelling";
+        public override string GetDescription() => "Implantação das peças e interligações propostas";
     }
 }

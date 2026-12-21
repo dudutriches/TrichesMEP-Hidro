@@ -3,6 +3,8 @@
 [CmdletBinding()]
 param(
     [switch]$SemRevit,
+    [ValidateNotNullOrEmpty()][string]$CoreReferencia,
+    [ValidateNotNullOrEmpty()][string]$ContratosBase,
     [ValidateNotNullOrEmpty()][string]$DotNet = 'dotnet'
 )
 
@@ -18,14 +20,33 @@ if (Test-Path -LiteralPath $DotNet -PathType Leaf) {
 
 $projeto = 'TrichesMEP.Hidro.sln'
 $escopo = 'da solucao'
+$api = $opcoesPowerShell + 'tests/api-publica/verificar.ps1'
+$desempenho = $opcoesPowerShell + 'tests/desempenho/medir.ps1'
+if ($CoreReferencia) {
+    $desempenho += @('-Base', (Resolve-Path -LiteralPath $CoreReferencia).ProviderPath)
+}
+if ($ContratosBase) {
+    $api += @('-ContratosBase', (Resolve-Path -LiteralPath $ContratosBase).ProviderPath)
+}
 if ($SemRevit) {
     $projeto = 'tests/TrichesMEP.Hidro.Core.Tests/TrichesMEP.Hidro.Core.Tests.csproj'
     $escopo = 'do Core'
+    $api += '-SemRevit'
 }
 
 $etapas = @(
+    @{ Nome = 'Arquitetura e complexidade'; Comando = $DotNet
+       Argumentos = @('run', '--project', 'tests/arquitetura', '-c', 'Release') }
     @{ Nome = "Compilacao $escopo"; Comando = $DotNet
        Argumentos = @('build', $projeto, '-c', 'Release') }
+    @{ Nome = 'Autoteste do contrato de API'; Comando = $powershell
+       Argumentos = $opcoesPowerShell + 'tests/api-publica/verificar.tests.ps1' }
+    @{ Nome = "API publica $escopo"; Comando = $powershell
+       Argumentos = $api }
+    @{ Nome = 'Autoteste da comparacao de desempenho'; Comando = $powershell
+       Argumentos = $opcoesPowerShell + 'tests/desempenho/medir.tests.ps1' }
+    @{ Nome = 'Desempenho do roteamento'; Comando = $powershell
+       Argumentos = $desempenho }
     @{ Nome = "Testes $escopo"; Comando = $DotNet
        Argumentos = @('test', $projeto, '-c', 'Release', '--no-build') }
     @{ Nome = 'Compilacao das redes de regressao'; Comando = $powershell
@@ -44,7 +65,15 @@ $etapas = @(
        Argumentos = $opcoesPowerShell + 'tests/ferramentas/empacotar.tests.ps1' }
     @{ Nome = 'Protecao dos arquivos do ensaio de inspecao'; Comando = $powershell
        Argumentos = $opcoesPowerShell + 'tests/ferramentas/inspecao-runner.tests.ps1' }
+    @{ Nome = 'Protecao dos arquivos da sonda de integracao'; Comando = $powershell
+       Argumentos = $opcoesPowerShell + 'tests/nativo/integracao/limpeza.tests.ps1' }
 )
+
+if (!$SemRevit) {
+    $sonda = $opcoesPowerShell + @('tests/nativo/integracao/testar.ps1', '-SomenteCompilar')
+    if ($env:RevitDir) { $sonda += @('-PastaRevit', (Resolve-Path -LiteralPath $env:RevitDir).ProviderPath) }
+    $etapas += @{ Nome = 'Compilacao da sonda de integracao'; Comando = $powershell; Argumentos = $sonda }
+}
 
 foreach ($etapa in $etapas) {
     $etapa.Estado = 'NAO EXECUTADA'

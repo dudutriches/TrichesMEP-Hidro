@@ -74,7 +74,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         public Ponto CentroPropostoMm { get; }
         public double RotacaoGraus { get; }
         public IReadOnlyList<Ponto> ContornoPropostoMm { get; }
-        public bool Movida => RotaRamal.Horizontal(CentroOriginalMm, CentroPropostoMm) > 1 || Math.Abs(RotacaoGraus) > 0.1;
+        public bool Movida => Medida.Horizontal(CentroOriginalMm, CentroPropostoMm) > 1 || Math.Abs(RotacaoGraus) > 0.1;
         internal Ponto Girar(Ponto p)
         {
             double rad = RotacaoGraus * Math.PI / 180, c = Math.Cos(rad), s = Math.Sin(rad);
@@ -115,7 +115,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         public int JoelhosSaidaCaixas => PlanejadorSanitario.CustoDeRota(Rede.Trechos, Pecas).CurvasCaixa;
         public double ComprimentoEsgotoMm => ComprimentoDaRedeMm(TipoTrechoSanitario.Esgoto);
         public double ComprimentoDaRedeMm(TipoTrechoSanitario tipo) => Rede.Trechos.Where(t => t.Tipo == tipo)
-            .Sum(t => PlanejadorSanitario.Comprimento(t.InicioMm, t.FimMm));
+            .Sum(t => Medida.Comprimento(t.InicioMm, t.FimMm));
         public ImplantacaoSanitaria ComRede(AlternativaSanitaria rede)
         {
             string nome = Nome;

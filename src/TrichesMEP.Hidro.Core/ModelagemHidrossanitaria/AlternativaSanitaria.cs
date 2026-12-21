@@ -68,7 +68,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             get
             {
                 if (!EntradaLateralPelaPeca) return DeclividadePercentual;
-                double horizontal = RotaRamal.Horizontal(InicioMm, FimMm);
+                double horizontal = Medida.Horizontal(InicioMm, FimMm);
                 if (horizontal <= PortaLateralMm + Medida.Epsilon) return DeclividadePercentual;
                 return 100 * (InicioMm.Z - FimMm.Z - DeclividadeRamal.MinimoUsual(100) / 100 * Math.Sqrt(.5) * PortaLateralMm)
                     / (horizontal - PortaLateralMm);
@@ -78,7 +78,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         {
             get
             {
-                double horizontal = RotaRamal.Horizontal(InicioMm, FimMm);
+                double horizontal = Medida.Horizontal(InicioMm, FimMm);
                 return horizontal <= Medida.Epsilon ? (double?)null : 100 * Math.Abs(FimMm.Z - InicioMm.Z) / horizontal;
             }
         }

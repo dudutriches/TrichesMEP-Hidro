@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Plumbing;
+using TrichesMEP.Hidro.Core.Geometria;
 
 namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 {
@@ -72,11 +73,11 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             {
                 foreach (var e in montados)
                 {
-                    var nome = e is Pipe p ? $"Tubo DN {p.Diameter * 304.8:0}" : $"Conexão {((FamilyInstance)e).Symbol.FamilyName}";
+                    var nome = e is Pipe p ? $"Tubo DN {p.Diameter * Medida.MmPorPe:0}" : $"Conexão {((FamilyInstance)e).Symbol.FamilyName}";
                     corpos.AddRange(LerCorpos(e,Transform.Identity,nome,opcoes));
                 }
                 if (corpos.Count == 0) { Pendencias.Add("Sem geometria montada para conferir as vigas."); return; }
-                var delta = new XYZ(1,1,1)*(AlcanceMm/304.8);
+                var delta = new XYZ(1,1,1)*(AlcanceMm/Medida.MmPorPe);
                 var min = Minimo(corpos.Select(c => c.Min).ToArray())-delta;
                 var max = Maximo(corpos.Select(c => c.Max).ToArray())+delta;
                 var opcoesPecas = pecas.Select(i => doc.GetElement(new ElementId(i))?.DesignOption).Where(o => o != null)
@@ -127,7 +128,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                         using (v)
                         foreach (var c in corpos)
                         {
-                            double dist = Separacao(c,v)*304.8;
+                            double dist = Separacao(c,v)*Medida.MmPorPe;
                             folga = Math.Min(folga,dist);
                             if (dist > 0) continue;
                             try

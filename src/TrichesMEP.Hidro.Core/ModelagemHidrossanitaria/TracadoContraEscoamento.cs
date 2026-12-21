@@ -88,7 +88,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         private void AjustarDaPontaAlta(DerivacaoRamal principal, double declividade, double dn, double minimo, string soRetoPorque)
         {
             Ponto eixo = PontaApontada.Direcao;
-            double h = RotaRamal.Horizontal(default, eixo);
+            double h = Medida.Horizontal(default, eixo);
             if (!(h >= TracadoRamal.HorizontalMinimo)) return;
             var afluente = new SaidaRamal(PontaApontada.PosicaoMm, eixo.X, eixo.Y, PontaApontada.SistemaId, dn, declividade, minimo);
             var chegada = CapturaPrincipalRamal.Avaliar(afluente, principal, -100 * eixo.Z / h);
@@ -104,7 +104,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             SemRota = null;
             var rota = rotas[0].Rota;
             Ponto anterior = rota.PontosMm[rota.PontosMm.Count - 2], centro = principal.PontoMm;
-            double comprimento = RotaRamal.Horizontal(anterior, centro);
+            double comprimento = Medida.Horizontal(anterior, centro);
             SaidaNoDesenho = new SaidaRamal(centro, (anterior.X - centro.X) / comprimento,
                 (anterior.Y - centro.Y) / comprimento, principal.SistemaId, dn, rota.DeclividadePercentual, minimo);
         }

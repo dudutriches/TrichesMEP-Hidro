@@ -105,10 +105,9 @@ namespace TrichesMEP.Hidro.Revit
                 LerCadaElemento(Candidatos(arquitetura), elemento =>
                 {
                     if (!NaOpcao(elemento, opcao) || !NaFase(elemento, fase)) return;
-                    List<ParametroLido> parametros = Parametros(elemento).ToList();
-                    Leitura.IdentidadeIfc ifc = LerIfc(elemento, parametros, origemIfc);
-                    if (!(elemento is Room) && !ifc.EspacoCandidato) return;
-                    linhas.Add(Ambiente(doc, id, elemento, parametros, ifc, parametroUnidade, fase));
+                    var candidato = LerCandidato(elemento, origemIfc);
+                    if (candidato.Ambiente)
+                        linhas.Add(Ambiente(doc, id, elemento, candidato.Parametros, candidato.Ifc, parametroUnidade, fase));
                 }, (elemento, ex) => pendencias.Add(nomeFonte + ", elemento " + Id(elemento.Id) + ": leitura incompleta: " + ex.Message));
                 Leitura.ConciliarRepresentacoes(linhas, pendencias, nomeFonte);
                 foreach (JObject linha in linhas) ambientes.Add(linha);
@@ -158,11 +157,10 @@ namespace TrichesMEP.Hidro.Revit
                 LerCadaElemento(Candidatos(doc), elemento =>
                 {
                     lidos++;
-                    List<ParametroLido> parametros = Parametros(elemento).ToList();
-                    Leitura.IdentidadeIfc dadosIfc = LerIfc(elemento, parametros);
-                    ifc |= dadosIfc.Importado;
-                    if (!(elemento is Room) && !dadosIfc.EspacoCandidato) return;
-                    foreach (ParametroLido parametro in parametros.Where(p => p.Parametro.HasValue
+                    var candidato = LerCandidato(elemento);
+                    ifc |= candidato.Ifc.Importado;
+                    if (!candidato.Ambiente) return;
+                    foreach (ParametroLido parametro in candidato.Parametros.Where(p => p.Parametro.HasValue
                         && (p.Parametro.StorageType == StorageType.String || p.Parametro.StorageType == StorageType.Integer)))
                         unidades.Add(parametro.Parametro.Definition.Name);
                 }, (elemento, ex) => Log.Erro("Estudos Preliminares: o elemento " + Id(elemento.Id) + " de " + doc.Title
@@ -317,8 +315,10 @@ namespace TrichesMEP.Hidro.Revit
             return area;
         }
 
-        private static Leitura.IdentidadeIfc LerIfc(Element elemento, List<ParametroLido> parametros, bool origemIfc = false)
+        private static (List<ParametroLido> Parametros, Leitura.IdentidadeIfc Ifc, bool Ambiente) LerCandidato(
+            Element elemento, bool origemIfc = false)
         {
+            List<ParametroLido> parametros = Parametros(elemento).ToList();
             var classes = parametros.Where(p => CamposClasse.Contains(Leitura.UltimoNome(p.Parametro.Definition.Name))
                     || p.Parametro.Id.IntegerValue == (int)BuiltInParameter.IFC_EXPORT_ELEMENT_AS
                     || p.Parametro.Id.IntegerValue == (int)BuiltInParameter.IFC_EXPORT_ELEMENT_TYPE_AS)
@@ -331,7 +331,8 @@ namespace TrichesMEP.Hidro.Revit
                 || (Guid.TryParse(forma.ApplicationId, out Guid aplicacao) && aplicacao == ImportadorIfcDoRevit));
             if (guids.Count == 0 && criadoPeloImportador) guids.Add(forma.ApplicationDataId ?? "");
             bool importado = criadoPeloImportador || PorNome(parametros, "ifcentity", "ifctype").Any(p => Leitura.CitaClasseIfc(Texto(p.Parametro)));
-            return Leitura.Identificar(classes, guids, importado, origemIfc);
+            var ifc = Leitura.Identificar(classes, guids, importado, origemIfc);
+            return (parametros, ifc, elemento is Room || ifc.EspacoCandidato);
         }
 
         private static IEnumerable<ParametroLido> Parametros(Element elemento)

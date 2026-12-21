@@ -1,7 +1,7 @@
 // @ts-check
 // Seção Resíduos sólidos: população e unidades residenciais, coleta, uso comercial e adoção manual de contentores.
 import { indicadoresResiduos, indicadoresVidro, fatoresComerciais, tiposComerciais } from './catalogo.mjs';
-import { modoEscolhido, FAIXAS_DE_UNIDADE } from './documento.mjs';
+import { modoEscolhido, FAIXAS_DE_UNIDADE, FRACOES_COM_COLETA } from './documento.mjs';
 import { unidadesPelaArquitetura } from './calculos.mjs';
 import { nomeDaFracao, nomeDoGrupoDeResiduos } from './rotulos.mjs';
 import * as loja from './loja.mjs';
@@ -9,7 +9,6 @@ import { $, el, campo, confirmacao, caixa, botao } from './dom.mjs';
 import { numero, numerico, textual, booleano, escolhido } from './campos.mjs';
 
 const { estado } = loja;
-const FRACOES_COM_COLETA = /** @type {(keyof typeof indicadoresResiduos)[]} */ (Object.keys(indicadoresResiduos));
 /**
  * @param {Readonly<Record<number, number>>} tabela
  * @returns {[string, string][]}

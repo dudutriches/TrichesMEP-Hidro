@@ -1,4 +1,36 @@
-# Ensaios nativos do Traçar Ramal
+# Ensaios nativos do TrichesMEP Hidro
+
+## Integração das ferramentas MEP sem modelo de bancada
+
+O ensaio em `integracao` usa a API do Revit 2023. Ele cria um projeto métrico em memória, desenha três tubos e exercita as operações **Conectar** e **Conectar e alinhar** do Hidro. Confere as posições, as extremidades livres e as ligações físicas pela API. Depois exclui o tubo central e provoca uma exceção para verificar se o Hidro restaura a rede. Ao final, reverte o grupo de transações, compara o inventário de instâncias e fecha o projeto sem salvar.
+
+Na raiz do repositório, gere o build Release e execute o script. A opção `-SomenteCompilar` usa as DLLs do Revit instalado e o compilador do .NET Framework, sem chamar a Ponte.
+
+```powershell
+dotnet build .\src\TrichesMEP.Hidro\TrichesMEP.Hidro.csproj -c Release
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\nativo\integracao\testar.ps1 -SomenteCompilar
+```
+
+Para executar os testes, deixe o Revit 2023 ocioso, na tela inicial, com a PonteRevit ativa e sem documento aberto. Informe a pasta de `send.ps1` autorizada pela Ponte a executar DLLs em subpastas.
+
+```powershell
+$ponte = 'C:\caminho\PonteRevit'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\nativo\integracao\testar.ps1 -Ponte $ponte
+```
+
+O script incorpora `TrichesMEP.Hidro.dll` e `TrichesMEP.Hidro.Core.dll` de `src\TrichesMEP.Hidro\bin\Release\net48` em uma sonda nova a cada execução. Use `-PastaBuild` para outro diretório e `-PastaRevit` para uma instalação fora do local padrão. A sonda roda em `hidro-<id>` sob a pasta da Ponte. A instalação do Hidro permanece intacta.
+
+O script falha se a Ponte recusar o pedido, o ensaio lançar uma exceção ou o recibo não confirmar os cinco casos. O recibo fica em `.local\ensaios-revit\integracao\<id>\recibo.json` e inclui, em caso de sucesso, a versão do Revit e os identificadores de compilação (MVID) do Hidro e do Core. Se o prazo expirar durante o ensaio, consulte o pedido com `& "$ponte\send.ps1" -Status <id-do-pedido> -AsJson` antes de repetir.
+
+Após a confirmação de sucesso, `integracao/enviar.ps1` confere o identificador da sonda, os caminhos e o SHA-256 da cópia. Remove apenas a DLL que enviou e a pasta dessa execução se estiver vazia. Arquivos vizinhos, pastas de outros ensaios, a DLL local e o recibo permanecem intactos. Uma falha, um recibo divergente, um prazo expirado ou alterações na cópia ou na pasta interrompem a limpeza.
+
+O verificador inclui 11 casos com uma Ponte simulada. Para conferir a limpeza isoladamente no Windows PowerShell 5.1, sem abrir o Revit, execute
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\nativo\integracao\limpeza.tests.ps1
+```
+
+## Traçar Ramal
 
 Harness que exercita o Traçar Ramal dentro do Revit 2023: lê o estado da sessão interativa, envia mouse e teclado reais e confere o modelo antes e depois. Não roda no CI. Depende de um Revit aberto, da Ponte (add-in local que executa DLLs de comando no Revit) e de uma cópia própria de um modelo de ensaio.
 

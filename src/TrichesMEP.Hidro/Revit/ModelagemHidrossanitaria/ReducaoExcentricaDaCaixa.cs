@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Plumbing;
+using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 
 namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
@@ -11,7 +12,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
     {
         static Pipe Auxiliar(Document doc, Pipe modelo, XYZ inicio, XYZ fim)
         {
-            var sistema = MontadorRamal.Sistema(modelo);
+            var sistema = LeituraDeTubo.Sistema(modelo);
             var t = Pipe.Create(doc,sistema.Id,modelo.GetTypeId(),modelo.ReferenceLevel.Id,inicio,fim);
             t.get_Parameter(BuiltInParameter.RBS_PIPE_DIAMETER_PARAM).Set(modelo.Diameter);
             return t;
@@ -85,7 +86,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         }
         static void Ligar(Connector tubo, Connector bolsa)
         {
-            if (tubo.Origin.DistanceTo(bolsa.Origin)*304.8>.5 || Math.Abs(MontadorRamal.DnMm(tubo)-MontadorRamal.DnMm(bolsa))>.5 ||
+            if (tubo.Origin.DistanceTo(bolsa.Origin)*Medida.MmPorPe>.5 || Math.Abs(Unidades.DnMm(tubo)-Unidades.DnMm(bolsa))>.5 ||
                 tubo.CoordinateSystem.BasisZ.AngleTo(-bolsa.CoordinateSystem.BasisZ)>Math.PI/90)
                 throw new InvalidOperationException("A bolsa da redução excêntrica não está alinhada ao tubo.");
             tubo.ConnectTo(bolsa);
@@ -104,7 +105,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         {
             var eixos = reais.Select((t,i) =>
             {
-                var pontas = MontadorRamal.Pontas(t).OrderBy(b => b.Origin.DistanceTo(ponto)).ToArray();
+                var pontas = LeituraDeTubo.Pontas(t).OrderBy(b => b.Origin.DistanceTo(ponto)).ToArray();
                 var a = i==0 ? pontas[1].Origin : ponto;
                 var b = i==0 ? ponto : pontas[1].Origin;
                 return trechos[i].ComEixo(a.EmMm(),b.EmMm());
@@ -183,7 +184,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         {
             var colisao = ProcurarIntersecao(principal, outras, "O Revit não conseguiu comprovar a separação dos sólidos das famílias.");
             if (colisao.HasValue)
-                throw new InvalidOperationException($"Os conjuntos {principal.Symbol.FamilyName} e {colisao.Value.Familia.Symbol.FamilyName} interceptam-se em {colisao.Value.Volume * Math.Pow(304.8, 3):0.##} mm³.");
+                throw new InvalidOperationException($"Os conjuntos {principal.Symbol.FamilyName} e {colisao.Value.Familia.Symbol.FamilyName} interceptam-se em {colisao.Value.Volume * Math.Pow(Medida.MmPorPe, 3):0.##} mm³.");
         }
 
         internal static bool HaSobreposicaoComprovada(FamilyInstance primeira, FamilyInstance segunda) =>
@@ -294,15 +295,15 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             var red = Corpo(doc,tubos[menor],tubos[maior],vertice,horizontal);
             var bolsas = ConexoesDaPrevia.PortasFisicas(red).OrderBy(b => b.Radius).ToArray();
             if (bolsas.Length!=2 || bolsas.Any(b => !DestinosDeDescarga.PortaRedonda(b)) ||
-                Math.Abs(bolsas[0].Radius*2-tubos[menor].Diameter)*304.8>.5 ||
-                Math.Abs(bolsas[1].Radius*2-tubos[maior].Diameter)*304.8>.5)
+                Math.Abs(bolsas[0].Radius*2-tubos[menor].Diameter)*Medida.MmPorPe>.5 ||
+                Math.Abs(bolsas[1].Radius*2-tubos[maior].Diameter)*Medida.MmPorPe>.5)
                 throw new InvalidOperationException("A redução copiada não preservou as duas bolsas do catálogo.");
             int idMenor = bolsas[0].Id, idMaior = bolsas[1].Id;
             Connector Boca(int id) => PosicionarConexaoDaPrevia.Porta(red,id);
             PosicionarConexaoDaPrevia.Alinhar(doc,red,idMaior,jusante);
             var entre = Boca(idMenor).Origin-Boca(idMaior).Origin;
             var excentricidade = entre-jusante*entre.DotProduct(jusante);
-            if (excentricidade.GetLength()*304.8<.5) throw new InvalidOperationException("A redução disponível é concêntrica.");
+            if (excentricidade.GetLength()*Medida.MmPorPe<.5) throw new InvalidOperationException("A redução disponível é concêntrica.");
             double giro = giroGraus*Math.PI/180;
             PosicionarConexaoDaPrevia.GirarAoRedorDaBoca(doc,red,idMaior,excentricidade,lateral*Math.Cos(giro)-XYZ.BasisZ*Math.Sin(giro));
             double comprimentoCorpo = -entre.DotProduct(jusante);
@@ -310,7 +311,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             PosicionarConexaoDaPrevia.LevarBoca(doc,red,idMaior,vertice+jusante*(fracaoComprimento*comprimentoCorpo));
             var faceMenor = Boca(idMenor).Origin;
             var faceMaior = Boca(idMaior).Origin;
-            double quedaFundo = (faceMenor.Z-Boca(idMenor).Radius-faceMaior.Z+Boca(idMaior).Radius)*304.8;
+            double quedaFundo = (faceMenor.Z-Boca(idMenor).Radius-faceMaior.Z+Boca(idMaior).Radius)*Medida.MmPorPe;
             if (quedaFundo < 0)
                 throw new InvalidOperationException("A geratriz inferior da redução excêntrica subiria no sentido do escoamento.");
             var inicial = pequeno.FimMm.EmPes()-fonte;
@@ -331,7 +332,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             // 2 DN (NBR 8160) e o máximo adotado da tabela 1 na posição real do tê, ao longo dos tubos montados: boca da caixa,
             // joelho e nó.
             var foraDaNorma = PlanejadorSanitario.ConferirTomada(pequeno.PecaId.GetValueOrDefault(),pequeno.DnMm,
-                (fonte.DistanceTo(k)+k.DistanceTo(tomada))*304.8);
+                (fonte.DistanceTo(k)+k.DistanceTo(tomada))*Medida.MmPorPe);
             if (foraDaNorma!=null) throw new InvalidOperationException(foraDaNorma);
             Mover(tubos[primeiro],fonte,k);
             Mover(tubos[meio],k,tomada);

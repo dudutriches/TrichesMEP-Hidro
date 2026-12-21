@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Plumbing;
+using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 
 namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
@@ -60,14 +61,14 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 var adiante = Bocas(dono).Where(p => p.Id != entrada.Id).ToArray();
                 if (dono is Pipe tubo)
                 {
-                    var sistema = MontadorRamal.Sistema(tubo);
+                    var sistema = LeituraDeTubo.Sistema(tubo);
                     if (adiante.Length != 1 || sistema == null ||
                         TiposDeTuboDaPrevia.RedeDoSistema(sistema.SystemClassification,sistema.Name) != TipoTrechoSanitario.Esgoto) break;
                     if ((tubo.Location as LocationCurve)?.Curve is Line)
                     {
-                        var delta = (entrada.Origin - adiante[0].Origin) * 304.8;
+                        var delta = (entrada.Origin - adiante[0].Origin) * Medida.MmPorPe;
                         double horizontal = Math.Sqrt(delta.X * delta.X + delta.Y * delta.Y);
-                        double dn = tubo.Diameter * 304.8, minimo = DeclividadeRamal.MinimoUsual(dn);
+                        double dn = tubo.Diameter * Medida.MmPorPe, minimo = DeclividadeRamal.MinimoUsual(dn);
                         double falta = horizontal * minimo / 100 - delta.Z;
                         if (horizontal > 0.001 && falta > 0.001 && falta > maiorDeficit)
                         {
@@ -80,7 +81,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 if (adiante.Length != 2 || !Conexao(dono)) break;
                 var vizinhos = adiante.Select(PrimeiroTubo).ToArray();
                 if (vizinhos.Any(p => p == null)) break;
-                var sistemas = vizinhos.Select(MontadorRamal.Sistema).ToArray();
+                var sistemas = vizinhos.Select(LeituraDeTubo.Sistema).ToArray();
                 int vent = Array.FindIndex(sistemas,s => s != null &&
                     (NomeDeVentilacaoComClasseSanitaria(s) ||
                     TiposDeTuboDaPrevia.RedeDoSistema(s.SystemClassification,s.Name) == TipoTrechoSanitario.Ventilacao));
@@ -104,21 +105,21 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 if (!visitados.Add(e.Id.IntegerValue)) continue;
                 if (e is Pipe tubo)
                 {
-                    if (MontadorRamal.Sistema(tubo)?.Id != sistema.Id) continue;
+                    if (LeituraDeTubo.Sistema(tubo)?.Id != sistema.Id) continue;
                 }
                 else if (!Conexao(e)) continue;
                 var portas = Bocas(e);
                 var pares = portas.Select(Par).ToArray();
                 if (Conexao(e) && portas.Length == 3)
                 {
-                    if (pares.Any(p => p?.Owner is Pipe t && MontadorRamal.Sistema(t)?.Id != sistema.Id)) continue;
+                    if (pares.Any(p => p?.Owner is Pipe t && LeituraDeTubo.Sistema(t)?.Id != sistema.Id)) continue;
                     // Um joelho ou um pequeno tubo vertical aberto não comprovam uma coluna.
                     if (portas.Any(p => p.CoordinateSystem.BasisZ.Z < -.9998))
                     {
                         int cima = Array.FindIndex(portas, p => p.CoordinateSystem.BasisZ.Z > .9998);
-                        if (cima >= 0 && pares[cima]?.Owner is Pipe subida && MontadorRamal.Sistema(subida)?.Id == sistema.Id &&
+                        if (cima >= 0 && pares[cima]?.Owner is Pipe subida && LeituraDeTubo.Sistema(subida)?.Id == sistema.Id &&
                             (subida.Location as LocationCurve)?.Curve is Line reta && Math.Abs(reta.Direction.Z) > .9998)
-                            return $"A tomada {tomada.Id} tem percurso físico até a coluna {subida.Id}, DN {subida.Diameter * 304.8:0}. O sistema “{sistema.Name}” está classificado como esgoto no Revit. Confira sua classificação antes de ligar a nova ventilação.";
+                            return $"A tomada {tomada.Id} tem percurso físico até a coluna {subida.Id}, DN {subida.Diameter * Medida.MmPorPe:0}. O sistema “{sistema.Name}” está classificado como esgoto no Revit. Confira sua classificação antes de ligar a nova ventilação.";
                     }
                 }
                 if (e is Pipe && portas.Any(p => !p.IsConnected)) espera = e;

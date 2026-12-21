@@ -1,14 +1,14 @@
 // @ts-check
 // Painel de resultado da janela: o resumo de um dos dois estudos (água ou resíduos) depois de "Calcular estudo".
 import { recorteDoResultado } from './calculos.mjs';
-import { escapar as e, n, tabela, quadroDePendencias, descreverTanque, descreverContentores, escreverRecuo } from './escrita.mjs';
+import { escapar as e, n, tabela, quadroDePendencias, descreverTanque, descreverContentores, escreverRecuo, quadroDoDeposito } from './escrita.mjs';
 import { escreverMemoria } from './memoria.mjs';
 import { nomeDaFracao, nomeDoGrupoDeResiduos, nomeDoReservatorio } from './rotulos.mjs';
 
 /** @import { ResultadoEstudo } from './calculos.mjs' */
 /** @import { Memoria } from './memoria.mjs' */
 /** @import { DadosDeposito } from './escrita.mjs' */
-/** @import { Aba } from './loja.mjs' */
+/** @import { SecaoDoEstudo } from './documento.mjs' */
 
 // Na tela a memória sai com os números como o cálculo os tem.
 /** @param {Memoria | null} frase */
@@ -63,10 +63,7 @@ function residuos(resultado) {
     ${tabela(['Grupo', 'Fração', 'Volume (L)', 'Contentores adotados', 'Alternativas'], linhas)}
     ${fluxos.map(f => paragrafo(f.memoria)).join('')}
     <h3>Depósito · organização preliminar</h3>
-    ${tabela(['Testada (m)', 'Comprimento mínimo (m)', 'Largura (m)', 'Profundidade (m)', 'Área (m²)', 'Área de piso (m²)'], [[
-      n(deposito.testadaM), n(deposito.comprimentoMinimoM), n(deposito.larguraM),
-      n(deposito.profundidadeM), n(deposito.areaM2), n(deposito.areaPisoM2),
-    ]])}
+    ${quadroDoDeposito(deposito)}
     <p class="ajuda">Manobra: ${n(deposito.manobraM)} m. Recuo para caminhão: ${e(escreverRecuo(deposito))}. Croqui esquemático, sem escala.</p>
     <div class="croqui">${croqui}</div>${parcelasDaSoma.map(paragrafo).join('')}`;
 }
@@ -74,7 +71,7 @@ function residuos(resultado) {
 /**
  * A outra aba só aparece no aviso de que ainda tem pendências.
  * @param {ResultadoEstudo} resultado
- * @param {Aba} qual
+ * @param {SecaoDoEstudo} qual
  */
 export function renderizarResultado(resultado, qual) {
   const { pendencias, completo } = recorteDoResultado(resultado, qual);

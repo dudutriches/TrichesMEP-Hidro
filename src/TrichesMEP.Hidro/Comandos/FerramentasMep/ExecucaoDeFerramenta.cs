@@ -2,6 +2,7 @@ using System;
 using Autodesk.Revit.UI;
 using TrichesMEP.Hidro.Core.Infra;
 using TrichesMEP.Hidro.Janelas;
+using TrichesMEP.Hidro.Revit.FerramentasMep;
 using TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria;
 
 namespace TrichesMEP.Hidro.Comandos.FerramentasMep
@@ -10,6 +11,12 @@ namespace TrichesMEP.Hidro.Comandos.FerramentasMep
     /// bancada de testes; não mude o formato delas.</summary>
     internal static class ExecucaoDeFerramenta
     {
+        internal static Result Ramal(ExternalCommandData dados, OperacaoDeRamal operacao, bool comDeclividade) =>
+            Executar(dados, FluxoRamal.Titulo(operacao, comDeclividade), ui => FluxoRamal.Executar(ui, operacao, comDeclividade));
+
+        internal static Result Conexao(ExternalCommandData dados, OperacaoDeConexao operacao) =>
+            Executar(dados, FluxoConectar.Titulo(operacao), ui => FluxoConectar.Executar(ui, operacao));
+
         internal static Result Executar(ExternalCommandData dados, string titulo, Action<UIDocument> corpo)
         {
             Log.Configurar(Caminhos.Padrao().PastaLogs);

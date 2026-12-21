@@ -71,7 +71,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             {
                 foreach (var tubo in coletor.OfClass(typeof(Pipe)).WherePasses(filtro).Cast<Pipe>())
                 {
-                    var sistema = MontadorRamal.Sistema(tubo);
+                    var sistema = LeituraDeTubo.Sistema(tubo);
                     if (sistema == null) continue;
                     bool classeVent = sistema.SystemClassification == MEPSystemClassification.Vent;
                     if (!classeVent)

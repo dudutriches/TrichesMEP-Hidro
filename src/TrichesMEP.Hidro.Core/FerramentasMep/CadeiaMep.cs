@@ -43,34 +43,34 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
         public static IReadOnlyList<PassoDaCadeia> Planejar(IReadOnlyList<ElementoMep> fixos, IReadOnlyList<ElementoMep> outros,
             double toleranciaGraus, bool alinhar)
         {
-            var cadeia = fixos.SelectMany(f => f.Conectores).ToList();
-            var donos = fixos.SelectMany(f => f.Conectores.Select(_ => f.Id)).ToList(); // donos[i] é o elemento de cadeia[i]
+            var cadeia = fixos.SelectMany(f => f.Conectores.Select(c => (Dono: f.Id, Conector: c))).ToList();
             var soltos = outros.ToList();
             var passos = new List<PassoDaCadeia>();
             while (soltos.Count > 0)
             {
+                var conectores = cadeia.Select(p => p.Conector).ToList();
                 ElementoMep escolhido = null;
                 ParDeConectores melhor = null;
                 foreach (var el in soltos)
                 {
-                    var par = EscolhaDePar.Escolher(cadeia, el.Conectores, toleranciaGraus, exigirOpostos: !alinhar).Par;
+                    var par = EscolhaDePar.Escolher(conectores, el.Conectores, toleranciaGraus, exigirOpostos: !alinhar).Par;
                     if (par != null && (melhor == null || par.DistanciaMm < melhor.DistanciaMm)) { melhor = par; escolhido = el; }
                 }
                 if (melhor == null) break;
 
                 var rotacao = alinhar ? MovimentoMep.ParaOpor(melhor) : null;
                 var translacao = MovimentoMep.Translacao(melhor);
-                var indiceFixo = cadeia.IndexOf(melhor.Fixo);
-                passos.Add(new PassoDaCadeia(escolhido.Id, donos[indiceFixo], melhor, rotacao, translacao));
+                int indiceFixo = conectores.IndexOf(melhor.Fixo);
+                int donoFixo = cadeia[indiceFixo].Dono;
+                passos.Add(new PassoDaCadeia(escolhido.Id, donoFixo, melhor, rotacao, translacao));
 
-                cadeia[indiceFixo] = Ligado(melhor.Fixo);
+                cadeia[indiceFixo] = (donoFixo, Ligado(melhor.Fixo));
                 foreach (var c in escolhido.Conectores)
                 {
                     var origem = rotacao?.AplicarEmPonto(c.OrigemMm) ?? c.OrigemMm;
                     var direcao = rotacao == null ? c.Direcao : Vetor.Girar(c.Direcao, rotacao.Eixo, rotacao.Radianos);
-                    cadeia.Add(new ConectorMep(c.Id, Vetor.Somar(origem, translacao), direcao, c.DnMm,
-                        c.Ligado || c == melhor.Movel, c.Dominio, c.Forma));
-                    donos.Add(escolhido.Id);
+                    cadeia.Add((escolhido.Id, new ConectorMep(c.Id, Vetor.Somar(origem, translacao), direcao, c.DnMm,
+                        c.Ligado || c == melhor.Movel, c.Dominio, c.Forma)));
                 }
                 soltos.Remove(escolhido);
             }

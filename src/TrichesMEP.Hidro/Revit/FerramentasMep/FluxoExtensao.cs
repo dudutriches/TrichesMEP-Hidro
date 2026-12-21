@@ -46,7 +46,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                 if (!(doc.GetElement(nivel) is Level)) throw new InvalidOperationException("Não foi possível identificar o nível da boca.");
                 return (p.Dono, p.Id, perfil.Tipo, perfil.Sistema, Nivel: nivel, Inicio: boca.Origin,
                     Avanco: boca.CoordinateSystem.BasisZ.Normalize() * (ComprimentosMep.ExtensaoMm / Medida.MmPorPe),
-                    Dn: MontadorRamal.DnMm(boca));
+                    Dn: Unidades.DnMm(boca));
             }).ToList();
             var preferenciasNovas = new Dictionary<MEPSystemClassification, ElementId>();
             OperacoesMep.EmTransacao(doc, "Extensão de tubo", () =>
@@ -98,7 +98,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                     var p = planos[i];
                     Pipe novo = criados[i];
                     var encaixe = ConferirEncaixe(ConectoresRevit.DoRevit(p.Dono, p.Id), novo, p.Inicio, p.Avanco);
-                    PipingSystemType sistema = MontadorRamal.Sistema(novo);
+                    PipingSystemType sistema = LeituraDeTubo.Sistema(novo);
                     if (encaixe.Fim.Origin.DistanceTo(encaixe.Inicio.Origin + p.Avanco) > ToleranciaPes ||
                         Math.Abs(novo.Diameter * Medida.MmPorPe - p.Dn) > TracadoRamal.ToleranciaDeDnMm ||
                         novo.GetTypeId() != p.Tipo || novo.ReferenceLevel?.Id != p.Nivel || (p.Sistema != null && sistema?.Id != p.Sistema))
@@ -149,7 +149,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             Dictionary<MEPSystemClassification, ElementId> memoria, Lazy<Pipe[]> catalogo, IntPtr janela)
         {
             Element dono = boca.Owner;
-            if (dono is Pipe tubo) return (tubo.GetTypeId(), MontadorRamal.Sistema(tubo)?.Id);
+            if (dono is Pipe tubo) return (tubo.GetTypeId(), LeituraDeTubo.Sistema(tubo)?.Id);
 
             Document doc = dono.Document;
             PipingSystemType sistema = boca.MEPSystem == null ? null : doc.GetElement(boca.MEPSystem.GetTypeId()) as PipingSystemType;
@@ -160,7 +160,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
 
             bool Compativel(Pipe p)
             {
-                PipingSystemType tipoSistema = MontadorRamal.Sistema(p);
+                PipingSystemType tipoSistema = LeituraDeTubo.Sistema(p);
                 if (sistema != null) return tipoSistema?.Id == sistema.Id;
                 return !classe.HasValue || tipoSistema?.SystemClassification == classe.Value;
             }
@@ -169,18 +169,18 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             var vizinhos = ConectoresRevit.Pontas(dono).Where(c => c.IsConnected).SelectMany(c => c.AllRefs.Cast<Connector>()
                     .Where(r => r.ConnectorType == ConnectorType.End && r.Owner is Pipe && c.IsConnectedTo(r)))
                 .Select(r => (Pipe)r.Owner).Where(Compativel).OrderBy(p => p.Id.IntegerValue)
-                .GroupBy(p => (p.GetTypeId(), MontadorRamal.Sistema(p)?.Id)).Select(g => g.First()).ToArray();
+                .GroupBy(p => (p.GetTypeId(), LeituraDeTubo.Sistema(p)?.Id)).Select(g => g.First()).ToArray();
             if (vizinhos.Length > 0)
             {
                 int indice = 0;
                 if (vizinhos.Length > 1)
                 {
-                    var opcoes = vizinhos.Select(p => $"Tubo {p.Id} · {p.Name} · {MontadorRamal.Sistema(p)?.Name}").ToArray();
+                    var opcoes = vizinhos.Select(p => $"Tubo {p.Id} · {p.Name} · {LeituraDeTubo.Sistema(p)?.Name}").ToArray();
                     indice = JanelaUsoPeca.EscolherOpcao(janela, $"Elemento {dono.Id} · boca {boca.Id}",
                         "Qual tubo ligado fornece o tipo da extensão?", opcoes, "Extensão de tubo");
                     if (indice < 0) throw new OperationCanceledException();
                 }
-                return (vizinhos[indice].GetTypeId(), MontadorRamal.Sistema(vizinhos[indice])?.Id);
+                return (vizinhos[indice].GetTypeId(), LeituraDeTubo.Sistema(vizinhos[indice])?.Id);
             }
 
             if (classe.HasValue && memoria.TryGetValue(classe.Value, out var ultimo) && doc.GetElement(ultimo) is PipeType)

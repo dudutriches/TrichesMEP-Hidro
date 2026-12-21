@@ -4,6 +4,7 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Plumbing;
+using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 
 namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
@@ -12,7 +13,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
     // dentro do ensaio que cria a junção; as coordenadas são medidas na família do catálogo.
     internal sealed class DerivacaoNaPrumada
     {
-        private const double Mm = 304.8;
+        private const double Mm = Medida.MmPorPe;
         private readonly int _segmentoId;
         private readonly XYZ _centro, _direcao;
         private readonly double _dn;
@@ -23,7 +24,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private DerivacaoNaPrumada(Pipe coluna,XYZ centro,XYZ direcao,double dn)
         {
             _segmentoId=coluna.Id.IntegerValue; _centro=centro; _direcao=direcao; _dn=dn;
-            _sistema=MontadorRamal.Sistema(coluna).Id; _tipo=coluna.GetTypeId(); _nivel=coluna.ReferenceLevel.Id;
+            _sistema=LeituraDeTubo.Sistema(coluna).Id; _tipo=coluna.GetTypeId(); _nivel=coluna.ReferenceLevel.Id;
         }
 
         internal static bool Consultar(DestinoSanitario destino,out DerivacaoNaPrumada indicacao) =>
@@ -92,7 +93,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         {
             var coluna=doc.GetElement(new ElementId(_segmentoId)) as Pipe;
             if(coluna==null || coluna.Pinned || coluna.GroupId!=ElementId.InvalidElementId ||
-                coluna.GetTypeId()!=_tipo || MontadorRamal.Sistema(coluna)?.Id!=_sistema || coluna.ReferenceLevel?.Id!=_nivel)
+                coluna.GetTypeId()!=_tipo || LeituraDeTubo.Sistema(coluna)?.Id!=_sistema || coluna.ReferenceLevel?.Id!=_nivel)
                 throw new InvalidOperationException("O segmento da prumada mudou desde a indicação.");
             var pontas=coluna.ConnectorManager.Connectors.Cast<Connector>().Where(DestinosDeDescarga.PortaRedonda).Select(c=>
                 new{c.Origin, ligacoes=c.AllRefs.Cast<Connector>().Where(v=>v.ConnectorType==ConnectorType.End && v.Owner.Id!=coluna.Id && c.IsConnectedTo(v))
@@ -112,23 +113,23 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             var bocas=ConexoesDaPrevia.PortasFisicas(junta).ToArray();
             if(bocas.Length!=3)throw new InvalidOperationException("A família da regra não produziu três bocas.");
             var ligada=bocas.SingleOrDefault(c=>c.AllRefs.Cast<Connector>().Any(v=>v.Owner.Id==sonda.Id && c.IsConnectedTo(v)));
-            if(ligada==null || Math.Abs(MontadorRamal.DnMm(ligada)-_dn)>.5)throw new InvalidOperationException("O catálogo não ofereceu derivação direta no DN do ramal.");
+            if(ligada==null || Math.Abs(Unidades.DnMm(ligada)-_dn)>.5)throw new InvalidOperationException("O catálogo não ofereceu derivação direta no DN do ramal.");
             int id=ligada.Id;
             ligada.DisconnectFrom(ConexoesDaPrevia.Ponta(sonda,ligada.Origin));
             doc.Delete(sonda.Id);doc.Regenerate();
             lateral=junta.MEPModel.ConnectorManager.Lookup(id);
-            if(lateral==null || lateral.IsConnected || Math.Abs(MontadorRamal.DnMm(lateral)-_dn)>.5)throw new InvalidOperationException("O Revit não conservou a boca da derivação no DN requerido.");
+            if(lateral==null || lateral.IsConnected || Math.Abs(Unidades.DnMm(lateral)-_dn)>.5)throw new InvalidOperationException("O Revit não conservou a boca da derivação no DN requerido.");
             void Conferir()
             {
                 foreach(var tubo in new[]{coluna,outro})
                 {
                     var linha=((LocationCurve)tubo.Location).Curve;
-                    if(tubo.GetTypeId()!=_tipo || MontadorRamal.Sistema(tubo)?.Id!=_sistema || Math.Abs(tubo.Diameter-dnColuna)*Mm>.5 ||
+                    if(tubo.GetTypeId()!=_tipo || LeituraDeTubo.Sistema(tubo)?.Id!=_sistema || Math.Abs(tubo.Diameter-dnColuna)*Mm>.5 ||
                         Enumerable.Range(0,2).Any(i=>(linha.GetEndPoint(i)-pontas[0].Origin).CrossProduct(eixoOriginal).GetLength()*Mm>.5))
                         throw new InvalidOperationException("A junção mudou o sistema, o perfil, o DN ou o eixo da prumada.");
                     var interno=ConexoesDaPrevia.Ponta(tubo,_centro);
                     var refJunta=interno.AllRefs.Cast<Connector>().SingleOrDefault(v=>v.Owner.Id==junta.Id && interno.IsConnectedTo(v));
-                    if(refJunta==null || refJunta.Origin.DistanceTo(interno.Origin)*Mm>.5 || Math.Abs(MontadorRamal.DnMm(refJunta)-tubo.Diameter*Mm)>.5)
+                    if(refJunta==null || refJunta.Origin.DistanceTo(interno.Origin)*Mm>.5 || Math.Abs(Unidades.DnMm(refJunta)-tubo.Diameter*Mm)>.5)
                         throw new InvalidOperationException("A família não manteve a passagem contínua da prumada.");
                 }
                 var externas=new[]{coluna,outro}.SelectMany(t=>t.ConnectorManager.Connectors.Cast<Connector>().Where(DestinosDeDescarga.PortaRedonda)).ToArray();
@@ -150,8 +151,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             var junta=Criar(doc,out var porta,out var conferirColuna);
             var alvo=destino.PontoMm.EmPes();
             var chegada=ConexoesDaPrevia.Ponta(ramal,alvo);
-            if(MontadorRamal.Sistema(ramal)?.Id!=_sistema || chegada.IsConnected ||
-                Math.Abs(MontadorRamal.DnMm(chegada)-_dn)>.5 || chegada.Origin.DistanceTo(alvo)*Mm>.5 ||
+            if(LeituraDeTubo.Sistema(ramal)?.Id!=_sistema || chegada.IsConnected ||
+                Math.Abs(Unidades.DnMm(chegada)-_dn)>.5 || chegada.Origin.DistanceTo(alvo)*Mm>.5 ||
                 porta.Origin.DistanceTo(alvo)*Mm>.5 || porta.CoordinateSystem.BasisZ.AngleTo(destino.DirecaoExterna.EmPes().Normalize())>.001 ||
                 porta.CoordinateSystem.BasisZ.AngleTo(-chegada.CoordinateSystem.BasisZ)>Math.PI/90)
                 throw new InvalidOperationException("A derivação real e o ramal divergiram das bocas ensaiadas.");

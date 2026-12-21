@@ -19,7 +19,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                 throw new InvalidOperationException("O tê precisa de tubos editáveis. Confira se estão fixados ou em um grupo.");
             if (!((principal.Location as LocationCurve)?.Curve is Line eixo) || !((ramal.Location as LocationCurve)?.Curve is Line lateral))
                 throw new InvalidOperationException("Escolha dois trechos retos de tubulação.");
-            if (principal.ReferenceLevel == null || MontadorRamal.Sistema(principal) == null)
+            if (principal.ReferenceLevel == null || LeituraDeTubo.Sistema(principal) == null)
                 throw new InvalidOperationException("A tubulação principal precisa ter nível e tipo de sistema definidos.");
 
             var doc = principal.Document;

@@ -10,6 +10,6 @@ namespace TrichesMEP.Hidro.Comandos.FerramentasMep
     public sealed class ConectarElementos : IExternalCommand
     {
         public Result Execute(ExternalCommandData commandData, ref string message, ElementSet elements) =>
-            ExecucaoDeFerramenta.Executar(commandData, "Conectar", ui => FluxoConectar.Executar(ui, alinhar: false, ligar: true));
+            ExecucaoDeFerramenta.Conexao(commandData, OperacaoDeConexao.Conectar);
     }
 }

@@ -211,8 +211,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 {
                     if (tx.Start() != TransactionStatus.Started) throw new InvalidOperationException(NaoIniciou);
                     var falhas = new ErrosMontagem();
-                    tx.SetFailureHandlingOptions(tx.GetFailureHandlingOptions().SetClearAfterRollback(true)
-                        .SetFailuresPreprocessor(falhas).SetForcedModalHandling(true));
+                    falhas.Configurar(tx);
                     try
                     {
                         operacao();
