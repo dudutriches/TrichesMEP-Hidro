@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -45,6 +46,42 @@ namespace TrichesMEP.Hidro.Tests
         public void LoaderEServicoDasMangueirasUsamAMesmaChaveDoEncerrar()
         {
             Assert.Equal(ChaveDoEncerrar("TrichesMEP.Hidro.Loader", "TrichesMEP.Hidro.Loader.App"), ChaveDoEncerrar("TrichesMEP.Hidro", Servico));
+        }
+
+        [Fact]
+        public void SondaDeIntegracaoEncontraOsMembrosQueChamaPorReflexao()
+        {
+            const string mep = "TrichesMEP.Hidro.Revit.FerramentasMep.";
+            const BindingFlags estatico = BindingFlags.NonPublic | BindingFlags.Static;
+            Assembly plugin = Repositorio.Produto("TrichesMEP.Hidro");
+            Assembly core = Repositorio.Produto("TrichesMEP.Hidro.Core");
+            Assembly revit = Repositorio.Produto("RevitAPI");
+            Type elemento = revit.GetType("Autodesk.Revit.DB.Element", true);
+            Type elementId = revit.GetType("Autodesk.Revit.DB.ElementId", true);
+            Type documento = revit.GetType("Autodesk.Revit.DB.Document", true);
+            Type erros = plugin.GetType("TrichesMEP.Hidro.Revit.ErrosMontagem", true);
+
+            MethodInfo ler = plugin.GetType(mep + "ConectoresRevit", true).GetMethod("Ler", estatico);
+            Assert.NotNull(ler);
+            Assert.Equal(new[] { elemento }, ler.GetParameters().Select(p => p.ParameterType).ToArray());
+            Assert.True(ler.ReturnType.IsGenericType);
+            Assert.Equal(core, ler.ReturnType.GetGenericArguments().Single().Assembly);
+
+            MethodInfo transacao = plugin.GetType(mep + "OperacoesMep", true).GetMethod("EmTransacao", estatico);
+            Assert.NotNull(transacao);
+            Assert.Equal(new[] { documento, typeof(string), typeof(Action), erros },
+                transacao.GetParameters().Select(p => p.ParameterType).ToArray());
+
+            MethodInfo conectar = plugin.GetType(mep + "FluxoConectar", true).GetMethod("ExecutarElementos", estatico);
+            Assert.NotNull(conectar);
+            Assert.Equal(elementId, conectar.ReturnType);
+            Type operacao = plugin.GetType(mep + "OperacaoDeConexao", true);
+            Type acompanhantes = typeof(ICollection<>).MakeGenericType(elementId);
+            Assert.Equal(new[] { documento, elemento, elemento, acompanhantes, operacao },
+                conectar.GetParameters().Select(p => p.ParameterType).ToArray());
+            Assert.True(operacao.IsEnum);
+            Assert.True(Enum.IsDefined(operacao, "Conectar"));
+            Assert.True(Enum.IsDefined(operacao, "ConectarAlinhar"));
         }
 
         private static bool EhComando(Type tipo) => tipo != null && tipo.IsPublic && !tipo.IsAbstract

@@ -36,29 +36,29 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             var juntos = SelecaoMep.PreSelecao(ui, filtro);
             Element fixo = SelecaoMep.Pedir(ui, filtro, "Escolha o elemento fixo");
             Element movel = SelecaoMep.Pedir(ui, filtro, "Escolha o elemento que vai se mover");
-            var acompanhantes = juntos.Select(e => e.Id).ToList();
-            if (operacao == OperacaoDeConexao.ConectarAlinhar)
-            {
-                var movida = MangueiraAdaptativa.Identificar(movel);
-                var fixa = MangueiraAdaptativa.Identificar(fixo);
-                if (fixa != null || movida != null)
-                {
-                    MangueiraAdaptativa.Conectar(d, fixo, fixa, movel, movida, acompanhantes);
-                    return;
-                }
-            }
             ElementId original = movel.Id;
-            ElementId final = ExecutarElementos(d, fixo, movel, acompanhantes, operacao);
+            ElementId final = ExecutarElementos(d, fixo, movel, juntos.Select(e => e.Id).ToList(), operacao);
             if (final != original)
                 Dialogos.Aviso($"Mangueira conectada em um novo plano. A instância {original.IntegerValue} foi substituída pela {final.IntegerValue}.");
         }
 
-        private static ElementId ExecutarElementos(Document d, Element fixo, Element movel,
+        internal static ElementId ExecutarElementos(Document d, Element fixo, Element movel,
             ICollection<ElementId> acompanhantes, OperacaoDeConexao operacao)
         {
             string nome = Titulo(operacao);
+            ElementId idMovel = movel.Id;
             bool alinhar = operacao == OperacaoDeConexao.ConectarAlinhar;
             bool ligar = operacao != OperacaoDeConexao.Alinhar3D;
+            if (alinhar)
+            {
+                var fixa = MangueiraAdaptativa.Identificar(fixo);
+                var movida = MangueiraAdaptativa.Identificar(movel);
+                if (fixa != null || movida != null)
+                {
+                    MangueiraAdaptativa.Conectar(d, fixo, fixa, movel, movida, acompanhantes);
+                    return idMovel;
+                }
+            }
             string recusa = ValidacaoDeEscolha.DoisElementos(fixo.Id.IntegerValue, movel.Id.IntegerValue);
             if (recusa != null) throw new InvalidOperationException(recusa);
 
@@ -68,7 +68,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                 ", distância " + par.DistanciaMm.ToString("0.#", CultureInfo.InvariantCulture) + " mm.");
 
             // O fixo nunca anda, mesmo pré-selecionado.
-            var grupo = new HashSet<ElementId>(acompanhantes) { movel.Id };
+            var grupo = new HashSet<ElementId>(acompanhantes ?? Array.Empty<ElementId>()) { movel.Id };
             grupo.Remove(fixo.Id);
             var fixoAntes = new EstadoDoFixo(fixo);
             FamiliaEmPlano mangueira = alinhar ? FamiliaEmPlano.Identificar(movel) : null;
@@ -77,7 +77,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                 throw new InvalidOperationException("O elemento móvel já está ligado à rede. Escolha-o como fixo e selecione a mangueira como móvel.");
 
             int idPorta = par.Movel.Id;
-            ElementId idMovel = movel.Id, reducao = ElementId.InvalidElementId;
+            ElementId reducao = ElementId.InvalidElementId;
             using (var transacoes = new TransactionGroup(d, nome))
             {
                 if (transacoes.Start() != TransactionStatus.Started) throw new InvalidOperationException("O Revit não iniciou a operação.");
