@@ -18,7 +18,7 @@ dotnet build src\TrichesMEP.Hidro.Core\TrichesMEP.Hidro.Core.csproj -c Release
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\desempenho\medir.ps1
 ```
 
-Para detectar regressões, informe em `-Base` a DLL Release de uma revisão de referência compilada com a mesma configuração. O exemplo usa uma cópia dessa DLL em `.local\base`. O script mede as duas versões em processos x64 separados na mesma máquina, primeiro a referência e em seguida a versão atual. Evite outras tarefas intensivas durante a medição.
+Para detectar regressões, informe em `-Base` a DLL Release de uma revisão de referência compilada com a mesma configuração. O exemplo usa uma cópia dessa DLL em `.local\base`. Se os hashes SHA-256 forem diferentes, o script mede as versões em processos x64 separados na mesma máquina, primeiro a referência e em seguida a versão atual. Se forem iguais, mede apenas a versão atual. Evite outras tarefas intensivas durante a medição.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\desempenho\medir.ps1 -Base .local\base\TrichesMEP.Hidro.Core.dll
@@ -32,6 +32,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\desempenho\medir.p
 | `-Repeticoes` | 21 amostras por cenário e versão, após quatro chamadas de aquecimento. |
 | `-LimitePercentual` | 35% de aumento da mediana. |
 | `-MargemMs` | 2 ms de aumento da mediana. |
+| `-Informativo` | Desligado. Disponível em `medir.ps1` para diagnóstico local. Mantém os alertas de regressão no JSON e no console e devolve código 0 nesse caso. Erros de execução continuam reprovando a rodada. |
 
 ## Interpretar o resultado
 
@@ -44,12 +45,16 @@ O JSON inclui data UTC, parâmetros, SHA-256 das DLLs, estatísticas e contagens
 | `estado` | Saída | Significado |
 |---|---|---|
 | `medido` | 0 | Medição concluída sem referência. |
+| `identico` | 0 | Os hashes coincidem. O campo `atual` contém a única medição. Os campos `base` e `comparacao` são nulos. |
 | `aprovado` | 0 | Comparação dentro da tolerância. |
-| `regressao` | 1 | O campo `comparacao` identifica os casos reprovados. |
+| `regressao` | 1 por padrão, 0 com `-Informativo` | O campo `comparacao` identifica os casos reprovados. |
 | `erro` | 1 | Rodada incompleta. Veja a falha no console. |
 
-O script executa `metricas.tests.ps1` antes de medir. Para conferir isoladamente a mediana, o p95, a rejeição de amostras inválidas e os limites de regressão, rode o comando abaixo.
+## Verificar o ensaio
+
+O script executa `metricas.tests.ps1` antes de medir. Esse teste confere a mediana, o p95, a rejeição de amostras inválidas e os limites de regressão. Para testar também o JSON e os códigos de saída, `medir.tests.ps1` usa DLLs de exemplo em uma pasta temporária. Ele compara uma cópia idêntica e simula uma piora de 10 para 14 ms no coletor nos modos padrão e informativo. O Core fica intacto.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\desempenho\metricas.tests.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\desempenho\medir.tests.ps1
 ```

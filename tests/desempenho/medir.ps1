@@ -4,7 +4,8 @@ param(
     [string]$Saida = (Join-Path $PSScriptRoot '..\..\.local\desempenho\roteamento.json'),
     [ValidateRange(5, 1001)][int]$Repeticoes = 21,
     [ValidateRange(0, 1000000)][double]$LimitePercentual = 35,
-    [ValidateRange(0, 1000000)][double]$MargemMs = 2
+    [ValidateRange(0, 1000000)][double]$MargemMs = 2,
+    [switch]$Informativo
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -50,15 +51,23 @@ $resultado = [ordered]@{
     comparacao = $null
 }
 if ($Base) {
-    $resultado.base = Invoke-EnsaioRoteamento $Base 'base'
-    $resultado.comparacao = [ordered]@{}
-    $resultado.estado = 'aprovado'
+    $hashBase = (Get-FileHash -LiteralPath $Base -Algorithm SHA256).Hash
+    $hashCore = (Get-FileHash -LiteralPath $Core -Algorithm SHA256).Hash
+    if ($hashBase -eq $hashCore) {
+        $resultado.estado = 'identico'
+        Write-Host 'Core identico a referencia. Somente o atual sera medido.'
+    }
+    else {
+        $resultado.base = Invoke-EnsaioRoteamento $Base 'base'
+        $resultado.comparacao = [ordered]@{}
+        $resultado.estado = 'aprovado'
+    }
 }
 $resultado.atual = Invoke-EnsaioRoteamento $Core 'atual'
 foreach ($nome in 'livre', 'coletor') {
     $atual = $resultado.atual.$nome
     $linha = "$nome - mediana $($atual.medianaMs) ms, p95 $($atual.p95Ms) ms"
-    if ($Base) {
+    if ($resultado.base) {
         $anterior = $resultado.base.$nome
         $delta = Compare-TempoRoteamento $anterior.medianaMs $atual.medianaMs $LimitePercentual $MargemMs
         $resultado.comparacao[$nome] = $delta
@@ -71,5 +80,5 @@ foreach ($nome in 'livre', 'coletor') {
     Write-Host $linha
 }
 [IO.File]::WriteAllText($arquivo, ($resultado | ConvertTo-Json -Depth 5))
-if ($resultado.estado -eq 'regressao') { exit 1 }
+if ($resultado.estado -eq 'regressao' -and -not $Informativo) { exit 1 }
 exit 0
