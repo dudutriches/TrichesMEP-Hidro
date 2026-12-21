@@ -67,8 +67,8 @@ O suplemento usa `%APPDATA%\Autodesk\Revit\Addins\2023\TrichesMEP.Hidro`. As con
 Para gerar um pacote de distribuição, use um checkout limpo de um commit da `origin/main`. No exemplo, substitua a versão e a data pelos valores da pasta gerada. Após a homologação, feche o Revit para instalar.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\empacotar.ps1 -Versao 1.0.1
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\instalar.ps1 -Versao 1.0.1_AAAAMMDD
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\empacotar.ps1 -Versao 1.0.2
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\instalar.ps1 -Versao 1.0.2_AAAAMMDD
 ```
 
 [Empacotamento, instalação de teste e reversão](docs/INSTALACAO.md).
