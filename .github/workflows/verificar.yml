@@ -6,7 +6,7 @@ name: Verificar Hidro
 
 on:
   push:
-    branches: [main, 'feat/**']
+    branches: [main, 'feat/**', 'fix/**', 'refactor/**']
   pull_request:
   workflow_dispatch:
   schedule:
@@ -27,13 +27,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Obter o Core da base do pull request
+      - name: Obter o Core e os contratos da base do pull request
         if: github.event_name == 'pull_request'
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           path: .local/referencia
-          sparse-checkout: src/TrichesMEP.Hidro.Core
+          sparse-checkout: |
+            src/TrichesMEP.Hidro.Core
+            tests/api-publica/referencia
           persist-credentials: false
       - uses: actions/setup-dotnet@v4
         with:
@@ -50,6 +52,10 @@ jobs:
           $opcoes = @{ SemRevit = $true }
           if ($env:GITHUB_EVENT_NAME -eq 'pull_request') {
             $opcoes.CoreReferencia = '.local/referencia/src/TrichesMEP.Hidro.Core/bin/Release/net48/TrichesMEP.Hidro.Core.dll'
+            $contratos = '.local/referencia/tests/api-publica/referencia'
+            if (Test-Path -LiteralPath $contratos -PathType Container) {
+              $opcoes.ContratosBase = $contratos
+            }
           }
           & ./tools/verificar.ps1 @opcoes
           exit $LASTEXITCODE
@@ -74,11 +80,19 @@ jobs:
             if (Test-Path .local/desempenho/roteamento.json) {
               $r = Get-Content .local/desempenho/roteamento.json -Raw | ConvertFrom-Json
               "### Roteamento ($($r.estado))"
+              if ($r.estado -eq 'identico') {
+                'A DLL do Core é idêntica à da base. Apenas a versão atual foi medida.'
+              }
+              if ($r.estado -eq 'regressao') {
+                "**Regressão acima de $($r.limitePercentual)% e $($r.margemMs) ms.**"
+              }
               if ($r.atual) {
                 foreach ($caso in 'livre', 'coletor') {
                   $m = $r.atual.$caso
                   $linha = "- $caso — mediana $($m.medianaMs) ms e p95 $($m.p95Ms) ms"
-                  if ($r.base) { $linha += " (base $($r.base.$caso.medianaMs) ms)" }
+                  if ($r.base) {
+                    $linha += " (base $($r.base.$caso.medianaMs) ms, variação $($r.comparacao.$caso.variacaoPercentual)%)"
+                  }
                   $linha
                 }
               }

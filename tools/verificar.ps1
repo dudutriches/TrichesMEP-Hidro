@@ -4,6 +4,7 @@
 param(
     [switch]$SemRevit,
     [ValidateNotNullOrEmpty()][string]$CoreReferencia,
+    [ValidateNotNullOrEmpty()][string]$ContratosBase,
     [ValidateNotNullOrEmpty()][string]$DotNet = 'dotnet'
 )
 
@@ -24,6 +25,9 @@ $desempenho = $opcoesPowerShell + 'tests/desempenho/medir.ps1'
 if ($CoreReferencia) {
     $desempenho += @('-Base', (Resolve-Path -LiteralPath $CoreReferencia).ProviderPath)
 }
+if ($ContratosBase) {
+    $api += @('-ContratosBase', (Resolve-Path -LiteralPath $ContratosBase).ProviderPath)
+}
 if ($SemRevit) {
     $projeto = 'tests/TrichesMEP.Hidro.Core.Tests/TrichesMEP.Hidro.Core.Tests.csproj'
     $escopo = 'do Core'
@@ -39,6 +43,8 @@ $etapas = @(
        Argumentos = $opcoesPowerShell + 'tests/api-publica/verificar.tests.ps1' }
     @{ Nome = "API publica $escopo"; Comando = $powershell
        Argumentos = $api }
+    @{ Nome = 'Autoteste da comparacao de desempenho'; Comando = $powershell
+       Argumentos = $opcoesPowerShell + 'tests/desempenho/medir.tests.ps1' }
     @{ Nome = 'Desempenho do roteamento'; Comando = $powershell
        Argumentos = $desempenho }
     @{ Nome = "Testes $escopo"; Comando = $DotNet
@@ -59,6 +65,8 @@ $etapas = @(
        Argumentos = $opcoesPowerShell + 'tests/ferramentas/empacotar.tests.ps1' }
     @{ Nome = 'Protecao dos arquivos do ensaio de inspecao'; Comando = $powershell
        Argumentos = $opcoesPowerShell + 'tests/ferramentas/inspecao-runner.tests.ps1' }
+    @{ Nome = 'Protecao dos arquivos da sonda de integracao'; Comando = $powershell
+       Argumentos = $opcoesPowerShell + 'tests/nativo/integracao/limpeza.tests.ps1' }
 )
 
 if (!$SemRevit) {

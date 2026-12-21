@@ -18,10 +18,8 @@ foreach ($script in $scripts) {
     foreach ($erro in @($erros)) { $falhas.Add("$($script.FullName):$($erro.Extent.StartLineNumber): $($erro.Message)") }
 }
 
-$distribuicao = @(Get-Item -LiteralPath (Join-Path $repo 'tools\empacotar.ps1'), (Join-Path $repo 'tools\instalar.ps1')) +
-    @(Get-ChildItem -LiteralPath (Join-Path $repo 'tools\installer') -File -Filter '*.ps1') +
-    @(Get-ChildItem -LiteralPath (Join-Path $repo 'tests\ferramentas') -File -Filter '*.ps1') +
-    @(Get-ChildItem -LiteralPath (Join-Path $repo 'tests\regressao') -File -Filter '*.ps1')
+$distribuicao = @(Get-Item -LiteralPath (Join-Path $repo 'tools\empacotar.ps1'), (Join-Path $repo 'tools\instalar.ps1'), (Join-Path $repo 'tools\verificar.ps1')) +
+    @(Get-ChildItem -LiteralPath (Join-Path $repo 'tools\installer'), (Join-Path $repo 'tests\api-publica'), (Join-Path $repo 'tests\desempenho'), (Join-Path $repo 'tests\ferramentas'), (Join-Path $repo 'tests\nativo\integracao'), (Join-Path $repo 'tests\regressao') -File -Filter '*.ps1')
 foreach ($script in $distribuicao) {
     $total++
     $bytes = [IO.File]::ReadAllBytes($script.FullName)

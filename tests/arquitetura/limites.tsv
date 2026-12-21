@@ -10,7 +10,7 @@ src/TrichesMEP.Hidro.Core/ModelagemHidrossanitaria/JuncaoAntecipadaSanitaria.cs#
 src/TrichesMEP.Hidro.Core/ModelagemHidrossanitaria/LigacaoCaixaSanitaria.cs#LigacaoCaixaSanitaria.Calcular(PecaSanitaria,EntradaCaixaSanitaria,int)	32	60
 src/TrichesMEP.Hidro.Core/ModelagemHidrossanitaria/LigacaoCaixaSanitaria.cs#LigacaoCaixaSanitaria.CaminhoDe45(Ponto,Ponto,Ponto?,Ponto?,int,double,int,bool,bool,double,double)	36	81
 src/TrichesMEP.Hidro.Core/ModelagemHidrossanitaria/PlanejadorSanitario.cs#PlanejadorSanitario.GerarComRumoResolvido(IReadOnlyList<PecaSanitaria>,IReadOnlyList<DestinoSanitario>,Ponto?)	114	219
-src/TrichesMEP.Hidro.Core/ModelagemHidrossanitaria/PlanejadorSanitario.cs#PlanejadorSanitario.TracarGrupo(PecaSanitaria[],Dictionary<PecaSanitaria, double>,int,int,TipoTrechoSanitario,List<TrechoSanitario>,bool,double?,bool,bool,int)	36	140
+src/TrichesMEP.Hidro.Core/ModelagemHidrossanitaria/PlanejadorSanitario.cs#PlanejadorSanitario.TracarGrupo(PecaSanitaria[],Dictionary<PecaSanitaria,double>,int,int,TipoTrechoSanitario,List<TrechoSanitario>,bool,double?,bool,bool,int)	36	140
 src/TrichesMEP.Hidro.Core/ModelagemHidrossanitaria/ProjecaoCursorRamal.cs#ProjecaoCursorRamal.TentarProjetar(double,double,double,double,double,double,Ponto,Ponto,Ponto,Ponto,Ponto)	28	29
 src/TrichesMEP.Hidro.Core/ModelagemHidrossanitaria/RamalLateralMedido.cs#PlanejadorSanitario.RamalLateralMedido(PecaSanitaria,PecaSanitaria,double,double,int,int,double,double,int,DestinoSanitario)	32	71
 src/TrichesMEP.Hidro.Core/ModelagemHidrossanitaria/ReaproveitamentoRamal.cs#ReaproveitamentoRamal.Calcular(double)	27	54
@@ -20,7 +20,7 @@ src/TrichesMEP.Hidro.Core/ModelagemHidrossanitaria/SaidasDaAlca.cs#SaidasDaAlca.
 src/TrichesMEP.Hidro.Core/ModelagemHidrossanitaria/TextoTracadoRamal.cs#TextoTracadoRamal.Painel(EstadoTracadoRamal,double,string,bool,int?,string,bool,bool,bool,double?)	32	53
 src/TrichesMEP.Hidro.Core/ModelagemHidrossanitaria/TomadaDeVentilacao.cs#PlanejadorSanitario.ConferirTomadas(IReadOnlyList<TrechoSanitario>)	33	61
 src/TrichesMEP.Hidro.Loader/ImagensFaixa.cs#ImagensFaixa.Ampliar(Image,FrameworkElement,bool)	31	65
-src/TrichesMEP.Hidro/Revit/FerramentasMep/FluxoJuncaoOrtogonal.cs#FluxoJuncaoOrtogonal.AplicarComElevacao(Pipe,XYZ,Pipe,XYZ,Func<double, string, bool>)	43	175
+src/TrichesMEP.Hidro/Revit/FerramentasMep/FluxoJuncaoOrtogonal.cs#FluxoJuncaoOrtogonal.AplicarComElevacao(Pipe,XYZ,Pipe,XYZ,Func<double,string,bool>)	43	175
 src/TrichesMEP.Hidro/Revit/ModelagemHidrossanitaria/ColetorLayoutSanitario.cs#ColetorLayoutSanitario.EncontrarAmbiente(FamilyInstance,Fonte,Ponto)	27	63
 src/TrichesMEP.Hidro/Revit/ModelagemHidrossanitaria/CurvaNaBocaDoColetor.cs#CurvaNaBocaDoColetor.Ligar(Document,Pipe,Pipe,DestinoSanitario,XYZ)	35	50
 src/TrichesMEP.Hidro/Revit/ModelagemHidrossanitaria/DerivacaoNaPrumada.cs#DerivacaoNaPrumada.Criar(Document,Connector,Action)	33	56

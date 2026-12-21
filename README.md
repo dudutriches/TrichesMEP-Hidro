@@ -51,8 +51,8 @@ O verificador e o CI conferem em modo estrito, com o TypeScript 5.9.3 pelo `npx`
 O [CI](.github/workflows/verificar.yml) usa esse mesmo verificador. Ele compila e testa o Core, compila as redes de regressão, executa os testes da interface e verifica os scripts, a instalação e o empacotamento com arquivos simulados. Também executa três verificações de manutenção.
 
 - A [revisão de arquitetura](tests/arquitetura/README.md) examina os três projetos, mede a complexidade e sinaliza dependências indevidas. O GitHub também agenda uma revisão para o dia 1 de cada mês.
-- O [contrato da API](tests/api-publica/README.md) detecta alterações nas assinaturas do Core. A verificação local completa inclui o Loader e o add-in.
-- O [ensaio de roteamento](tests/desempenho/README.md) mede dois cenários do One Click. Em pull requests, compara com o Core da revisão de destino. Para repetir localmente, passe `-CoreReferencia 'C:\caminho\TrichesMEP.Hidro.Core.dll'` ao verificador. Sem a referência, ele registra os tempos.
+- O [contrato da API](tests/api-publica/README.md) verifica as assinaturas do Core. A verificação local completa inclui as DLLs do Loader e do add-in. Nos pull requests, o CI também detecta remoções nos três contratos já publicados na branch de destino.
+- O [ensaio de roteamento](tests/desempenho/README.md) mede dois cenários do One Click. Nos pull requests, reprova aumentos da mediana que superem 35% e 2 ms ao mesmo tempo em relação ao Core de destino. Quando as DLLs são idênticas, mede uma só vez. Para comparar localmente, passe `-CoreReferencia 'C:\caminho\TrichesMEP.Hidro.Core.dll'` ao verificador. Sem a referência, ele registra os tempos.
 
 O modo completo também compila e testa o Loader e o add-in. Os testes do add-in rodam fora do Revit e verificam os nomes usados pelo harness nativo, os comandos de `faixa.json` e os enums da API referenciados pelo Core. O `xunit.runner.json` mantém os testes no domínio padrão do processo, onde a API do Revit carrega.
 

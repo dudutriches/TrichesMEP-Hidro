@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -84,13 +85,14 @@ void Analisar(string projeto, string arquivo)
         };
         if (nome == null || m.Body == null && m.ExpressionBody == null) continue;
         var tipo = string.Join(".", m.Ancestors().OfType<TypeDeclarationSyntax>().Reverse().Select(t => t.Identifier.Text));
-        var parametros = string.Join(",", m.ParameterList.Parameters.Select(p => p.Type?.ToString()));
+        var parametros = string.Join(",", m.ParameterList.Parameters.Select(p => NormalizarTipo(p.Type?.ToString() ?? "")));
         var chave = $"{arquivo}#{tipo}.{nome}({parametros})";
         var linhas = m.GetLocation().GetLineSpan().EndLinePosition.Line + 2 - Linha(m);
         metodos.Add(new(chave, Linha(m), m.DescendantNodes().Count(Decisao), linhas));
     }
 }
 
+static string NormalizarTipo(string texto) => Regex.Replace(Regex.Replace(texto, @"\s+", " ").Trim(), @" ?([^\w]) ?", "$1");
 static bool Prefixo(string nome, string prefixo) => nome == prefixo || nome.StartsWith(prefixo + ".", StringComparison.Ordinal);
 static bool Proibido(string projeto, string nome) => projeto switch
 {
