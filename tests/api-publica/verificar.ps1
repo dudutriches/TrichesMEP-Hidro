@@ -1,9 +1,10 @@
 #Requires -Version 5.1
-[CmdletBinding()]
+[CmdletBinding(DefaultParameterSetName='Comparar')]
 param(
     [switch]$SemRevit,
     [string]$RevitDir = $env:RevitDir,
-    [ValidateNotNullOrEmpty()][string]$GerarEm
+    [Parameter(ParameterSetName='Comparar')][ValidateNotNullOrEmpty()][string]$ContratosBase,
+    [Parameter(ParameterSetName='Gerar')][ValidateNotNullOrEmpty()][string]$GerarEm
 )
 
 $ErrorActionPreference = 'Stop'
@@ -24,6 +25,20 @@ if ($GerarEm) {
 }
 Add-Type -Path (Join-Path $PSScriptRoot 'ContratoPublico.cs')
 $falhas = 0
+if ($ContratosBase) {
+    # Conferir os contratos dos tres projetos mesmo no CI sem as DLLs do Revit.
+    $arquivos = @(Get-ChildItem -LiteralPath $ContratosBase -File -Filter '*.txt')
+    if (!$arquivos.Count) { throw "Nenhum contrato encontrado em $ContratosBase." }
+    foreach ($anterior in $arquivos) {
+        $arquivo = Join-Path $PSScriptRoot "referencia\$($anterior.Name)"
+        $linhas = [Collections.Generic.HashSet[string]]::new([IO.File]::ReadAllLines($arquivo), [StringComparer]::Ordinal)
+        foreach ($linha in [IO.File]::ReadAllLines($anterior.FullName)) {
+            if ($linhas.Contains($linha)) { continue }
+            Write-Host "Removida da referencia $($anterior.Name) - $linha"
+            $falhas++
+        }
+    }
+}
 foreach ($nome in $projetos) {
     $dll = Join-Path $raiz "src\$nome\bin\Release\net48\$nome.dll"
     if (!(Test-Path -LiteralPath $dll -PathType Leaf)) { throw "Compile em Release antes de verificar $dll." }

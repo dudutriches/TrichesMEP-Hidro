@@ -1,9 +1,16 @@
 # Compatibilidade da API pública
 
 O verificador compara as DLLs de `Release/net48` com os contratos em `referencia/`.
-A referência preserva as 1.448 entradas do commit `16ede27` e inclui duas
-adições revisadas, `ParDeConectores.Medir` e `JanelaWeb.ImprimirMemorialAsync`.
-Os métodos de impressão usados por versões anteriores continuam no contrato.
+A referência preserva as 1.448 entradas do commit `16ede27` e inclui duas adições,
+`ParDeConectores.Medir` e `JanelaWeb.ImprimirMemorialAsync`. As 1.450 linhas
+incluem três cabeçalhos de assembly, os quatro métodos de impressão anteriores
+e os dois acessores de `ImprimirPdfEmRetrato`.
+
+Em pull requests, se a revisão de destino já tiver contratos, o CI passa a pasta
+de referências dessa revisão em `-ContratosBase`. Remover uma assinatura da DLL
+e do arquivo de referência na mesma alteração reprova a verificação. A comparação
+dos arquivos inclui o Loader e o add-in mesmo com `-SemRevit`. A conferência
+dessas duas DLLs continua na estação com o Revit 2023 instalado.
 
 ## Executar
 
@@ -52,8 +59,8 @@ teste. Os ensaios funcionais e a execução no Revit continuam necessários.
 1. Compile e rode a comparação normal. Se uma remoção for acidental, restaure a assinatura.
 2. Para registrar APIs novas ou aprovar uma mudança planejada, gere uma proposta em
    uma **pasta nova**. O modo de geração substitui a comparação nessa execução.
-3. Revise o diff de cada contrato. Registre a migração dos consumidores em caso de
-   quebra intencional. Copie somente os arquivos aprovados e rode a comparação de novo.
+3. Revise o diff de cada contrato. Mantenha as assinaturas anteriores durante
+   a migração dos consumidores. Copie somente os arquivos aprovados e rode a comparação de novo.
 
 Exemplo para promover apenas o contrato do Core após a revisão
 
@@ -73,7 +80,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/api-publica/verifi
 
 O ensaio abaixo compila três versões de uma DLL mínima em uma pasta temporária.
 Ele confirma a aceitação de uma sobrecarga e a rejeição de sete quebras, inclusive
-a perda de um setter público. Pode rodar sem Revit e sem os binários do plugin.
+a perda de um setter público. Também simula a redução simultânea da DLL e do
+contrato. Pode rodar sem Revit e sem os binários do plugin.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/api-publica/verificar.tests.ps1

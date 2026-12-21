@@ -66,7 +66,16 @@ public class Leitor {
         '- Leitor method public System.Void Somar(System.Int32& valor)',
         '- Leitor method protected System.Void Fechar()'
     )
-    Write-Host 'OK - contrato gerado, adicao aceita e quebras de API identificadas.'
+    # A DLL e o contrato foram reduzidos juntos. A base do PR ainda precisa detectar a quebra.
+    $contratos = Join-Path $raiz 'base'
+    Copy-Item -LiteralPath "$teste\referencia" -Destination $contratos -Recurse
+    Testar-Contrato 0 @() @('-GerarEm', "$teste\proposta")
+    Copy-Item -LiteralPath "$teste\proposta\TrichesMEP.Hidro.Core.txt" -Destination "$teste\referencia"
+    Testar-Contrato 0 @()
+    Testar-Contrato 1 @(
+        'Removida da referencia TrichesMEP.Hidro.Core.txt - Leitor method public special System.Void set_Retrato(System.Boolean value)'
+    ) @('-ContratosBase', $contratos)
+    Write-Host 'OK - adicao aceita e quebras detectadas inclusive com alteracao simultanea do contrato.'
 }
 finally {
     $pasta = Get-Item -LiteralPath $raiz
