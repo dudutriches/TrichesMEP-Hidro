@@ -127,6 +127,14 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Contains("NoEixo(eixo, paraOObservador > 0 ? 1 : 0)", selecao);
         }
 
+        [Fact]
+        public void FolgaDaPontaNaoPassaDeUmQuartoDoTuboCurto()
+        {
+            // Com a folga inteira, de 2 mm, o clique mudava de lado em tubo com menos de 4 mm e saía da curva com menos de 2 mm.
+            string selecao = File.ReadAllText(Path.Combine(Repositorio.Raiz, "src", "TrichesMEP.Hidro", "Revit", "FerramentasMep", "SelecaoMep.cs"));
+            Assert.Contains("Math.Min(0.25, 2 * TracadoRamal.ToleranciaDeLigacaoMm / Medida.MmPorPe / eixo.Length)", selecao);
+        }
+
         private static bool EhComando(Type tipo) => tipo != null && tipo.IsPublic && !tipo.IsAbstract
             && tipo.GetConstructor(Type.EmptyTypes) != null
             && tipo.GetInterfaces().Any(i => i.FullName == "Autodesk.Revit.UI.IExternalCommand");
