@@ -10,15 +10,15 @@ namespace TrichesMEP.Hidro.Core.Tests.FerramentasMep
     {
         private static int _proximoId;
 
-        // Os dois conectores de ponta de um tubo horizontal em z = 0, direção para fora, DN 100.
+        // Os dois conectores de ponta de um tubo horizontal em z = 0, direção para fora.
         private static IReadOnlyList<ConectorMep> Tubo(double x0, double y0, double x1, double y1, bool ligadoNoFim = false,
-            string dominio = "Piping", bool ligadoNoInicio = false)
+            string dominio = "Piping", bool ligadoNoInicio = false, double dn = 100)
         {
             double dx = x1 - x0, dy = y1 - y0, n = Math.Sqrt(dx * dx + dy * dy);
             return new[]
             {
-                new ConectorMep(++_proximoId, new Ponto(x0, y0, 0), new Ponto(-dx / n, -dy / n, 0), 100, ligadoNoInicio, dominio, "Round"),
-                new ConectorMep(++_proximoId, new Ponto(x1, y1, 0), new Ponto(dx / n, dy / n, 0), 100, ligadoNoFim, dominio, "Round"),
+                new ConectorMep(++_proximoId, new Ponto(x0, y0, 0), new Ponto(-dx / n, -dy / n, 0), dn, ligadoNoInicio, dominio, "Round"),
+                new ConectorMep(++_proximoId, new Ponto(x1, y1, 0), new Ponto(dx / n, dy / n, 0), dn, ligadoNoFim, dominio, "Round"),
             };
         }
 
@@ -88,6 +88,52 @@ namespace TrichesMEP.Hidro.Core.Tests.FerramentasMep
         {
             Assert.Null(EscolhaDePar.Escolher(Tubo(0, 0, 1500, 0), Tubo(2000, 300, 3352, 662), 10, true).Par);
             Assert.NotNull(EscolhaDePar.Escolher(Tubo(0, 0, 1500, 0), Tubo(2000, 300, 3352, 662), 10, false).Par);
+        }
+
+        [Fact]
+        public void ConectarUsaOLimiteFixoDoPluginDeReferencia() // C88 a C91
+        {
+            double limite = EscolhaDePar.ToleranciaDoConectarGraus;
+            Assert.Equal(18.195, limite, 3); // acos(0,95)
+            var fixo = Tubo(0, 0, 1500, 0);
+            var oito = EscolhaDePar.Escolher(fixo, Tubo(2000, 300, 3386, 495), limite, true);
+            var doze = EscolhaDePar.Escolher(fixo, Tubo(2000, 300, 3369, 591), limite, true);
+            var dezessete = EscolhaDePar.Escolher(fixo, Tubo(2000, 300, 3339, 709), limite, true);
+            var vinte = EscolhaDePar.Escolher(fixo, Tubo(2000, 300, 3316, 779), limite, true);
+            Assert.NotNull(oito.Par);
+            Assert.NotNull(doze.Par);
+            Assert.NotNull(dezessete.Par);
+            Assert.Null(vinte.Par);
+            Assert.Equal(MotivoSemPar.MauAlinhamento, vinte.Motivo);
+            // Com a tolerância de 10° do modelo da bancada, os 12° não ligavam.
+            Assert.Null(EscolhaDePar.Escolher(fixo, Tubo(2000, 300, 3369, 591), 10, true).Par);
+        }
+
+        [Fact]
+        public void DnDiferenteSoValeComAsBocasAlinhadas() // C62 e C79
+        {
+            double limite = EscolhaDePar.ToleranciaDoConectarGraus;
+            var fixo = Tubo(0, 0, 1500, 0);
+            Assert.NotNull(EscolhaDePar.Escolher(fixo, Tubo(2000, 0, 3500, 0, dn: 75), limite, true).Par);
+            // Desvio de 1% (0,57°) cabe no limite da luva; o de 2% (1,15°) não.
+            Assert.NotNull(EscolhaDePar.Escolher(fixo, Tubo(2000, 0, 3500, 15, dn: 75), limite, true).Par);
+            Assert.Null(EscolhaDePar.Escolher(fixo, Tubo(2000, 0, 3500, 30, dn: 75), limite, true).Par);
+            var doze = Tubo(2000, 300, 3369, 591, dn: 75);
+            Assert.Equal(MotivoSemPar.MauAlinhamento, EscolhaDePar.Escolher(fixo, doze, limite, true).Motivo);
+            Assert.NotNull(EscolhaDePar.Escolher(fixo, doze, limite, false).Par); // Conectar e Alinhar gira antes
+
+            // Redução solta a 3°, com a boca DN 75 virada para o fixo: recusa, em vez de levar a boca DN 100 à outra ponta.
+            var reducao = new[]
+            {
+                new ConectorMep(1, new Ponto(2000, 0, 0), new Ponto(-0.99863, -0.05234, 0), 75, false, "Piping", "Round"),
+                new ConectorMep(2, new Ponto(2060, 3, 0), new Ponto(0.99863, 0.05234, 0), 100, false, "Piping", "Round"),
+            };
+            Assert.Equal(MotivoSemPar.MauAlinhamento, EscolhaDePar.Escolher(fixo, reducao, limite, true).Motivo);
+
+            // Na cadeia, só o desviado fica de fora.
+            var passos = CadeiaMep.Planejar(new ElementoMep(1, fixo),
+                new[] { new ElementoMep(2, Tubo(1600, 0, 3100, 0)), new ElementoMep(3, doze) }, limite, alinhar: false);
+            Assert.Equal(2, Assert.Single(passos).IdElemento);
         }
 
         [Fact]

@@ -84,6 +84,31 @@ namespace TrichesMEP.Hidro.Tests
             Assert.True(Enum.IsDefined(operacao, "ConectarAlinhar"));
         }
 
+        [Fact]
+        public void SoOConectarAsCadeiasEOAlinhar3DLevamOErroDoRevitAoDialogoNativo()
+        {
+            // Os outros usos de ErrosMontagem / OperacoesMep.EmTransacao seguem revertendo sozinhos.
+            string pasta = Path.Combine(Repositorio.Raiz, "src", "TrichesMEP.Hidro");
+            string[] usos = Directory.EnumerateFiles(pasta, "*.cs", SearchOption.AllDirectories)
+                .Where(f => !f.Contains("\\bin\\") && !f.Contains("\\obj\\"))
+                .SelectMany(arquivo => Regex.Matches(File.ReadAllText(arquivo), @"new\s+ErrosMontagem\(([^)]+)\)").Cast<Match>()
+                    .Select(m => Path.GetFileName(arquivo) + ": " + m.Groups[1].Value.Trim()))
+                .ToArray();
+            Assert.Equal(new[] { "FluxoConectar.cs: dialogoDoRevit: mangueira == null", "FluxoConectar.cs: dialogoDoRevit: true" }, usos);
+            Assert.Contains("ErrosMontagem(bool dialogoDoRevit = false)", File.ReadAllText(Path.Combine(pasta, "Revit", "ErrosMontagem.cs")));
+        }
+
+        [Fact]
+        public void ApararNaoGiraORamalETeEndireitaAteOAnguloDaPeca()
+        {
+            // O Core aceita girar ou não; quem escolhe é a camada Revit, que só a bancada exercita (E97 a E111).
+            string pasta = Path.Combine(Repositorio.Raiz, "src", "TrichesMEP.Hidro", "Revit", "FerramentasMep");
+            Assert.DoesNotContain("anguloAlvoGraus", File.ReadAllText(Path.Combine(pasta, "FluxoApararRamal.cs")));
+            string te = File.ReadAllText(Path.Combine(pasta, "FluxoTe.cs"));
+            Assert.Contains("alvo, temTomada ? tolerancia : 0)", te);
+            Assert.Contains("giroMaximoGraus: tolerancia)", te);
+        }
+
         private static bool EhComando(Type tipo) => tipo != null && tipo.IsPublic && !tipo.IsAbstract
             && tipo.GetConstructor(Type.EmptyTypes) != null
             && tipo.GetInterfaces().Any(i => i.FullName == "Autodesk.Revit.UI.IExternalCommand");

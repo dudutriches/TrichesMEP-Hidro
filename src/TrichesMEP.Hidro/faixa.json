@@ -110,7 +110,7 @@
           "grupo": "Ramal",
           "icone": "te",
           "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.Te",
-          "dica": "Remove o trecho descartado do ramal e cria um tê ou uma junção no tubo principal."
+          "dica": "Remove o trecho descartado do ramal e cria um tê ou uma junção no tubo principal. O ramal é endireitado em planta até o ângulo da peça. Se o ramal tiver uma ponta já ligada, fica o lado dela, mesmo com o clique do outro lado, e a peça ligada anda junto."
         },
         {
           "id": "TeDeclividade",
@@ -118,7 +118,7 @@
           "grupo": "Ramal",
           "icone": "te-declividade",
           "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.TeDeclividade",
-          "dica": "Liga o ramal ao principal com um tê ou junção e aplica a declividade do principal ao ramal."
+          "dica": "Liga o ramal ao principal com um tê ou junção e aplica a declividade do principal ao ramal, endireitado em planta até o ângulo da peça. Se o ramal tiver uma ponta já ligada, fica o lado dela, mesmo com o clique do outro lado, e a peça ligada anda junto."
         },
         {
           "id": "AlinharRamal",
@@ -126,7 +126,7 @@
           "grupo": "Ramal",
           "icone": "alinhar-ramal",
           "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.AlinharRamal",
-          "dica": "Ajusta a altura do ramal pela interseção dos eixos e preserva sua declividade."
+          "dica": "Desloca o ramal até o eixo dele encontrar o do principal, sem ligar, e preserva sua declividade. O ramal anda pela menor distância entre os eixos: quase só na vertical com os dois tubos quase nivelados, também na horizontal quando um deles é inclinado ou vertical. Uma ponta já ligada leva junto a peça ligada a ela."
         },
         {
           "id": "AlinharRamalDeclividade",
@@ -134,7 +134,7 @@
           "grupo": "Ramal",
           "icone": "alinhar-ramal-declividade",
           "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.AlinharRamalDeclividade",
-          "dica": "Ajusta a altura e a declividade do ramal tomando o principal como referência."
+          "dica": "Aplica a declividade do principal ao ramal e o desloca até o eixo dele encontrar o do principal, sem ligar. O ramal anda pela menor distância entre os eixos: quase só na vertical com o principal nivelado, também na horizontal com o principal inclinado. Uma ponta já ligada leva junto a peça ligada a ela."
         },
         {
           "id": "ApararRamal",
@@ -142,7 +142,7 @@
           "grupo": "Ramal",
           "icone": "aparar-ramal",
           "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.ApararRamal",
-          "dica": "Apara ou prolonga os dois tubos e liga os lados indicados por um cotovelo."
+          "dica": "Apara ou prolonga os dois tubos e liga os lados indicados por um cotovelo, no ângulo que o ramal já tem. Se o ramal tiver uma ponta já ligada, fica o lado dela, mesmo com o clique do outro lado, e a peça ligada anda junto."
         },
         {
           "id": "ApararRamalDeclividade",
@@ -150,7 +150,7 @@
           "grupo": "Ramal",
           "icone": "aparar-ramal-declividade",
           "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.ApararRamalDeclividade",
-          "dica": "Liga os lados indicados por um cotovelo e aplica a declividade do principal ao ramal."
+          "dica": "Liga os lados indicados por um cotovelo, no ângulo que o ramal já tem em planta, e aplica a declividade do principal ao ramal. Se o ramal tiver uma ponta já ligada, fica o lado dela, mesmo com o clique do outro lado, e a peça ligada anda junto."
         },
         {
           "id": "RecalcularDeclividade",
@@ -166,7 +166,7 @@
           "grupo": "Ramal",
           "icone": "alinhar-3-d",
           "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.Alinhar3D",
-          "dica": "Escolha o elemento fixo e depois o móvel. O móvel se desloca até as bocas coincidirem nos três eixos, mantendo-as desconectadas. Os demais elementos pré-selecionados acompanham o movimento."
+          "dica": "Escolha o elemento fixo e depois o móvel. O móvel gira para alinhar as bocas e se desloca até elas coincidirem nos três eixos, mantendo-as desconectadas. Os demais elementos pré-selecionados acompanham o movimento."
         },
         {
           "id": "GirarLivre",

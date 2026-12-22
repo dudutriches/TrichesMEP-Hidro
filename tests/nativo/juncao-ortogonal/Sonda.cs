@@ -79,6 +79,7 @@ public static class TaskCommand
                 casos.Add(Ensaiar(amostra, aplicar, "prumada com desvio de 0,26 mm em 3,069 m", 1200, -5, 5, alturaPrumada: 3069, desvioPrumada: 0.26));
                 casos.Add(Ensaiar(amostra, aplicar, "prumada com desvio de 0,45 mm em 3,069 m", 1200, -5, 5, alturaPrumada: 3069, desvioPrumada: 0.45));
                 casos.Add(Ensaiar(amostra, aplicar, "prumada com desvio de 0,6 mm em 9 m", 1200, -5, 5, alturaPrumada: 9000, desvioPrumada: 0.6));
+                casos.Add(Ensaiar(amostra, aplicar, "rede do ramal mais antiga e maior", 1200, -5, 5, alturaPrumada: 3069, ramalAntes: true));
                 bool restaurada = antes.SequenceEqual(Inventario(doc));
                 return json.Serialize(new { mvid = hidro.ManifestModule.ModuleVersionId, mvidCore = core.ManifestModule.ModuleVersionId,
                     aprovado = restaurada && casos.All(c => (bool)c["aprovado"]), copiaRestaurada = restaurada, casos = casos });
@@ -97,7 +98,7 @@ public static class TaskCommand
 
     private static Dictionary<string, object> Ensaiar(Pipe amostra, Aplicar aplicar, string nome, double fimColetor,
         double z, double subidaEsperada, bool cancelar = false, string recusa = null, bool cliqueNulo = false,
-        double alturaPrumada = 0, double desvioPrumada = 0)
+        double alturaPrumada = 0, double desvioPrumada = 0, bool ramalAntes = false)
     {
         var r = new Dictionary<string, object> { { "nome", nome }, { "aprovado", false } };
         var doc = amostra.Document;
@@ -106,7 +107,7 @@ public static class TaskCommand
             grupo.Start();
             try
             {
-                Pipe principal, ramal, prumada = null, superior = null;
+                Pipe principal = null, ramal, prumada = null, superior = null;
                 FamilyInstance joelhoBase = null, joelhoTopo = null;
                 bool comPrumada = alturaPrumada > 0;
                 var basePrumada = P(1200, 0, z);
@@ -116,9 +117,9 @@ public static class TaskCommand
                 using (var tx = new Transaction(doc, "Preparar tubos e conexões de QA"))
                 {
                     tx.Start();
-                    principal = Tubo(amostra, P(0, -1200, 0), P(0, fimColetor, 0));
+                    if (!ramalAntes) principal = Tubo(amostra, P(0, -1200, 0), P(0, fimColetor, 0));
                     ramal = Tubo(amostra, P(20, 0, z), basePrumada);
-                    vigiar.AddRange(new Element[] { principal, ramal });
+                    vigiar.Add(ramal);
                     if (comPrumada)
                     {
                         prumada = Tubo(amostra, basePrumada, topoPrumada);
@@ -131,6 +132,17 @@ public static class TaskCommand
                     }
                     if (tx.Commit() != TransactionStatus.Committed) throw new InvalidOperationException("A cena de QA não foi criada.");
                 }
+                // Coletor num commit depois do ramal: a rede do ramal fica a mais antiga.
+                if (ramalAntes)
+                    using (var tx = new Transaction(doc, "Preparar coletor de QA"))
+                    {
+                        tx.Start();
+                        principal = Tubo(amostra, P(0, -1200, 0), P(0, fimColetor, 0));
+                        if (tx.Commit() != TransactionStatus.Committed) throw new InvalidOperationException("O coletor de QA não foi criado.");
+                    }
+                vigiar.Insert(0, principal);
+                int redeColetorAntes = Rede(principal), redeRamalAntes = Rede(ramal);
+                r["redesAntes"] = "coletor " + redeColetorAntes + ", ramal " + redeRamalAntes;
                 var ids = vigiar.Select(e => e.Id).ToArray();
                 var inventario = Inventario(doc);
                 string estado = Estado(doc, ids);
@@ -184,6 +196,14 @@ public static class TaskCommand
                 r["folgaMm"] = folga;
                 r["erroExtremoMantidoMm"] = erroFixo;
                 correto &= folga < 0.05 && erroFixo < 0.05 && !cancelar && recusa == null;
+                // Mesmo tipo de sistema: metades, ramal e tubos novos acabam numa só rede (sonda do Conectar Prumada de 16/12).
+                var redes = new FilteredElementCollector(doc).OfClass(typeof(Pipe)).Cast<Pipe>()
+                    .Where(t => ids.Contains(t.Id) || Array.BinarySearch(inventario, t.Id.IntegerValue) < 0)
+                    .Select(t => Rede(t)).Distinct().ToArray();
+                r["redes"] = string.Join(",", redes);
+                if (redes.Length == 1)
+                    r["redeQueFicou"] = redes[0] == redeColetorAntes ? "a do coletor" : redes[0] == redeRamalAntes ? "a do ramal" : "uma nova";
+                if (redeColetorAntes != -1) correto &= redes.Length == 1 && redes[0] != -1;
                 if (comPrumada)
                 {
                     var baseAtual = Ponta(prumada, basePrumada);
@@ -228,6 +248,11 @@ public static class TaskCommand
     private static int[] Inventario(Document doc)
     {
         return new FilteredElementCollector(doc).WhereElementIsNotElementType().ToElementIds().Select(id => id.IntegerValue).OrderBy(id => id).ToArray();
+    }
+
+    private static int Rede(Pipe tubo)
+    {
+        return tubo.MEPSystem == null ? -1 : tubo.MEPSystem.Id.IntegerValue;
     }
 
     private static string Estado(Document doc, ElementId[] ids)

@@ -5,14 +5,24 @@ namespace TrichesMEP.Hidro.Revit
 {
     internal sealed class ErrosMontagem : IFailuresPreprocessor
     {
+        private readonly bool _dialogoDoRevit;
+
+        internal ErrosMontagem(bool dialogoDoRevit = false)
+        {
+            _dialogoDoRevit = dialogoDoRevit;
+        }
+
         internal string Mensagem { get; private set; }
         internal ElementId PlanoDeColocacao { get; set; }
 
         internal void Configurar(Transaction tx)
         {
             using (var opcoes = tx.GetFailureHandlingOptions())
-                tx.SetFailureHandlingOptions(opcoes.SetClearAfterRollback(true)
-                    .SetFailuresPreprocessor(this).SetForcedModalHandling(true));
+            {
+                var configuradas = opcoes.SetClearAfterRollback(true).SetForcedModalHandling(true);
+                // Sem preprocessador, o erro segue sem resolução automática para o diálogo modal do Revit.
+                tx.SetFailureHandlingOptions(_dialogoDoRevit ? configuradas : configuradas.SetFailuresPreprocessor(this));
+            }
         }
 
         public FailureProcessingResult PreprocessFailures(FailuresAccessor accessor)

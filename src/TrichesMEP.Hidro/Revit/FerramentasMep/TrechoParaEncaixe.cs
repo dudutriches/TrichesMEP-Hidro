@@ -24,8 +24,10 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
         private readonly ElementId _sistema;
         private readonly double _dn;
         private readonly LigacoesProtegidasDoTubo _ligacoes;
+        private readonly XYZ _translacao;
 
-        internal TrechoParaEncaixe(Pipe tubo, int indiceMantido, XYZ pontaMantida, XYZ encontro, bool protegerSistemasVizinhos = false)
+        internal TrechoParaEncaixe(Pipe tubo, int indiceMantido, XYZ pontaMantida, XYZ encontro, bool protegerSistemasVizinhos = false,
+            bool levarPontaLigada = false, double giroMaximoGraus = 1)
         {
             _tubo = tubo;
             _local = tubo.Location as LocationCurve;
@@ -44,9 +46,19 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             _idBoca = ConectoresRevit.Pontas(tubo).Single(c => c.Id != _idMantido).Id;
             if (Boca.IsConnected)
                 throw new InvalidOperationException("A ponta do tubo que receberia a conexão já está ligada.");
-            if (mantida.IsConnected && mantida.Origin.DistanceTo(pontaMantida) > ToleranciaPes)
+            if (mantida.IsConnected && !levarPontaLigada && mantida.Origin.DistanceTo(pontaMantida) > ToleranciaPes)
                 throw new InvalidOperationException("O alinhamento deslocaria uma ponta já ligada do tubo.");
-            _ligacoes = new LigacoesProtegidasDoTubo(tubo, _idBoca, protegerSistemasVizinhos);
+            // Como no plugin de referência, o tubo translada até a ponta mantida e o Revit leva junto a peça ligada nela.
+            bool acompanhar = levarPontaLigada && mantida.IsConnected;
+            // A declividade só inclina a peça ligada. O giro em planta, que só o Tê pede, vai até a tolerância da junção: além dela, arrastaria a rede.
+            // Medido como desvio lateral no espaço: no ramal quase nivelado é o próprio giro; na prumada fora do prumo é quase zero.
+            XYZ eixo = linha.Direction;
+            if (acompanhar && Math.Abs(eixo.CrossProduct((encontro - pontaMantida).Normalize()).Z) >
+                Math.Sin(giroMaximoGraus * Math.PI / 180) * new XYZ(eixo.X, eixo.Y, 0).GetLength() + 1e-9)
+                throw new InvalidOperationException("Para chegar ao ângulo da conexão, o ramal giraria em planta e arrastaria a peça já ligada a ele. " +
+                    "Desconecte essa ponta ou acerte o ângulo do ramal antes.");
+            if (acompanhar && !mantida.Origin.IsAlmostEqualTo(pontaMantida)) _translacao = pontaMantida - mantida.Origin;
+            _ligacoes = new LigacoesProtegidasDoTubo(tubo, _idBoca, protegerSistemasVizinhos, acompanhar);
         }
 
         internal Connector Boca => ConectoresRevit.DoRevit(_tubo, _idBoca)
@@ -54,6 +66,11 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
 
         internal void Ajustar()
         {
+            if (_translacao != null)
+            {
+                ElementTransformUtils.MoveElement(_tubo.Document, _tubo.Id, _translacao);
+                _tubo.Document.Regenerate();
+            }
             XYZ inicio = _indiceMantido == 0 ? _pontaMantida : _encontro;
             XYZ fim = _indiceMantido == 0 ? _encontro : _pontaMantida;
             Curve atual = _local.Curve;

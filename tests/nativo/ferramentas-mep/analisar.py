@@ -3,7 +3,8 @@ Uso: python -I analisar.py <pasta dos recibos> <saida.md> [--comparar]
 Para cada execucao (meta.json, antes.json, depois.json, log.txt): criados, apagados, alterados e o log condensado.
 Recibos do Hidro ficam em pastas <execucao>-proprio-<data>. Com --comparar, cada execucao com recibo dos dois alvos
 ganha a comparacao: deslocamentos dos elementos do caso (tolerancia de 1 mm), pecas criadas por categoria e tipo
-de peca, ligacoes entre os papeis e geometria dos tubos criados por cotovelos e extensao."""
+de peca (sistemas de tubulacao contados a parte), ligacoes entre os papeis, dialogos do Revit e geometria dos tubos
+criados por cotovelos e extensao."""
 import glob
 import json
 import math
@@ -41,6 +42,8 @@ def resumo(e):
         s += ' %s -> %s, %.0f mm' % (fmt(e['deMm']), fmt(e['paraMm']), e.get('comprimentoMm', 0))
     if e.get('declividade'):
         s += ', decl. %.4f' % e['declividade']
+    if e.get('redeId') is not None:
+        s += ', rede %d' % e['redeId']
     if e.get('pontoMm'):
         s += ' em %s' % fmt(e['pontoMm'])
     if e.get('angulosGraus'):
@@ -57,7 +60,7 @@ def alteracoes(a, d):
     for k in ('deMm', 'paraMm', 'pontoMm'):
         if k in a and k in d and max(abs(x) for x in delta(a[k], d[k])) > 0.5:
             out.append('%s %s -> %s (delta %s)' % (k[:-2], fmt(a[k]), fmt(d[k]), fmt(delta(a[k], d[k]))))
-    for k in ('dnMm', 'declividade', 'tipo', 'familia', 'sistemaTipo', 'rotacaoGraus'):
+    for k in ('dnMm', 'declividade', 'tipo', 'familia', 'sistemaTipo', 'rotacaoGraus', 'redeId'):
         if a.get(k) != d.get(k):
             out.append('%s %s -> %s' % (k, a.get(k), d.get(k)))
     if a.get('angulosGraus') != d.get('angulosGraus'):
@@ -299,8 +302,10 @@ def comparar(dref, dpro, tol=1.0):
             if max(abs(m1[i] - m2[i]) for i in range(3)) > tol:
                 desloc_ok = False
                 achados.append('%s %s: referencia moveu %s, proprio moveu %s' % (x, k, fmt(m1), fmt(m2)))
-    cr = sorted(peca(e) for e in R[2]['elementos'] if e['id'] > R[0]['maiorIdAntes'])
-    cp = sorted(peca(e) for e in P[2]['elementos'] if e['id'] > P[0]['maiorIdAntes'])
+    # Sistema de tubulacao e o elemento sem categoria que nasce com ele nao sao pecas; os sistemas contam a parte.
+    novos = [[e for e in m[2]['elementos'] if e['id'] > m[0]['maiorIdAntes']] for m in (R, P)]
+    cr, cp = [sorted(peca(e) for e in n if e.get('categoria') and e.get('classe') != 'PipingSystem') for n in novos]
+    sr, sp = [len([e for e in n if e.get('classe') == 'PipingSystem']) for n in novos]
     if cr != cp:
         achados.append('pecas criadas: referencia %s, proprio %s' % (cr or 'nenhuma', cp or 'nenhuma'))
     tr, tp = topologia(R[2]), topologia(P[2])
@@ -308,6 +313,11 @@ def comparar(dref, dpro, tol=1.0):
         achados.append('ligacoes so na referencia %s; so no proprio %s' % (sorted(tr - tp) or 'nenhuma', sorted(tp - tr) or 'nenhuma'))
     jr = len([j for j in R[0].get('janelas') or [] if j])
     jp = len([j for j in P[0].get('janelas') or [] if j])
+    # Dialogo do Revit: classe padrao do Windows e titulo do produto; o aviso de cada plugin tem titulo proprio.
+    nativos = lambda m: len([j for j in m.get('janelas') or [] if j and j.get('classe') == '#32770'
+                             and (j.get('titulo') or '').startswith('Autodesk Revit')])
+    if nativos(R[0]) != nativos(P[0]):
+        achados.append('dialogos do Revit: referencia %d, proprio %d' % (nativos(R[0]), nativos(P[0])))
     ok = lambda b: 'ok' if b else 'DIFERE'
     geometria = '—'
     if P[0]['comando'] in COMANDOS_DE_SAIDA:
@@ -318,9 +328,10 @@ def comparar(dref, dpro, tol=1.0):
             achados.append('resultados diferentes ao executar o comando')
         elif situacao(P[0], P[3]) not in ('Succeeded', 'Cancelled'):
             achados.append('a execução não comprovou o resultado esperado')
-    linha = '| %s | %s | %s | %s (%d jan.) | %s (%d jan.) | %s | %s | %s | %s | **%s** |' % (
+    sistemas = '' if sr == sp else ' (sistemas: referencia %d, proprio %d)' % (sr, sp)
+    linha = '| %s | %s | %s | %s (%d jan.) | %s (%d jan.) | %s | %s%s | %s | %s | **%s** |' % (
         P[0]['execucao'], P[0]['comando'], P[0]['caso'], situacao(R[0], R[3]), jr, situacao(P[0], P[3]), jp,
-        ok(desloc_ok), ok(cr == cp), ok(tr == tp), geometria, 'diferente' if achados else 'igual')
+        ok(desloc_ok), ok(cr == cp), sistemas, ok(tr == tp), geometria, 'diferente' if achados else 'igual')
     return linha, achados
 
 

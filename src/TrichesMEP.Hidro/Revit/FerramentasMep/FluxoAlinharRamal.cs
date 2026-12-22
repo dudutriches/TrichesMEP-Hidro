@@ -3,6 +3,7 @@ using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Plumbing;
 using TrichesMEP.Hidro.Core.FerramentasMep;
 using TrichesMEP.Hidro.Core.Geometria;
+using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 
 namespace TrichesMEP.Hidro.Revit.FerramentasMep
 {
@@ -22,7 +23,8 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             if (ramal.Pinned) throw new InvalidOperationException("O ramal está fixado. Desafixe-o antes de alinhar.");
 
             var ligacoesPrincipal = new LigacoesProtegidasDoTubo(principal);
-            var ligacoesRamal = new LigacoesProtegidasDoTubo(ramal);
+            // Como no plugin de referência, a ponta já ligada anda com o ramal e o Revit leva o vizinho junto.
+            var ligacoesRamal = new LigacoesProtegidasDoTubo(ramal, acompanhar: true);
             local.Curve = Line.CreateBound(inicio, fim);
             ramal.Document.Regenerate();
             Curve ramalFinal = local.Curve, principalFinal = ((LocationCurve)principal.Location).Curve;
@@ -30,7 +32,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                 principalFinal.GetEndPoint(0).DistanceTo(p0) > tolerancia || principalFinal.GetEndPoint(1).DistanceTo(p1) > tolerancia)
                 throw new InvalidOperationException("As restrições do modelo impediram o alinhamento do ramal mantendo o principal no lugar.");
             ligacoesPrincipal.Conferir(tolerancia);
-            ligacoesRamal.Conferir(tolerancia);
+            ligacoesRamal.Conferir(TracadoRamal.ToleranciaDeLigacaoMm / Medida.MmPorPe);
         }
     }
 }

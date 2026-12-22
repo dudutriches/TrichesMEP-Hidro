@@ -1,6 +1,6 @@
 # Ferramentas MEP: design
 
-Data: 25/11/2026. Branch: `feat/ferramentas-mep`. Plugin: TrichesMEP Hidro, Revit 2023.
+Data: 25/11/2026. Branch: `feat/ferramentas-mep`. Plugin: TrichesMEP Hidro, Revit 2023. Emendado em 18/12/2026 com o uso real comparado com o plugin de referência: Antiobjetivos, Comportamento (par do Conectar, Tê, Alinhar ramal e Alinhar 3D) e Escolhas. Corrigido em 22/12/2026 com a bancada dos dois plugins: Tê, Aparar ramal, Medido no modelo de esgoto e Escolhas.
 
 ## Intenção
 
@@ -24,8 +24,8 @@ O comportamento foi medido como caixa-preta na bancada `tests/nativo/ferramentas
 ## Antiobjetivos
 
 - Copiar código, ícones, textos de interface ou nomes do plugin de referência. Os textos das janelas e mensagens são próprios.
-- Alterar elementos fora dos selecionados ou já ligados a eles.
-- Deixar o modelo meio alterado: cada comando é uma transação; falha reverte tudo e explica o motivo.
+- Alterar elementos fora dos selecionados ou já ligados a eles. Emenda de 18/12/2026: quando o Tê, o Aparar ramal ou o Alinhar ramal transladam um ramal com uma ponta já ligada, podem mudar a peça ligada ao ramal e o que o Revit arrasta com ela para manter as ligações, como o tubo seguinte. Pode mudar também o que a solução escolhida pelo usuário no diálogo do Revit alterar.
+- Deixar o modelo meio alterado: cada comando é uma transação; falha reverte tudo e explica o motivo. Emenda de 18/12/2026: no Conectar, no Conectar e alinhar, nas cadeias e no Alinhar 3D, um erro do Revit abre o diálogo dele. A solução escolhida ali é aplicada; Cancelar reverte tudo e avisa "O Revit reverteu a operação."
 
 ## Restrições
 
@@ -51,7 +51,7 @@ Regras medidas no plugin de referência. "Não medido" indica o que a bancada n�
 ### Escolha do par de conectores (Conectar, Conectar e alinhar, cadeias, Alinhar 3D)
 
 - Candidatos: todos os pares (conector do fixo × conector do móvel). Recusa conector já ligado e conectores de domínio ou forma diferentes.
-- Conectar exige sentidos opostos: o produto escalar das direções deve ficar perto de −1, dentro da tolerância angular do projeto (o plugin leu 5° num projeto e 10° no modelo de exemplo). Par fora disso: "mau alinhamento".
+- Conectar e Conectar em cadeia exigem sentidos opostos: o produto escalar das direções deve ficar abaixo de −0,95 (até cerca de 18,19° de desvio), limite fixo, o mesmo em qualquer projeto. Os 5° e 10° que o plugin leu (num projeto e no modelo de exemplo) eram a tolerância dos cotovelos e do Tê; nos logs dele de 24/11 a 18/12, o Conectar mostra o limite fixo, também no modelo de 10° (correção de 18/12/2026). Par fora disso: "mau alinhamento".
 - Entre os válidos, vence o de menor distância. O log registra também o segundo melhor e a diferença.
 - Conectar e alinhar, Alinhar 3D e a cadeia com alinhamento não exigem sentidos opostos.
 
@@ -81,24 +81,25 @@ Regras medidas no plugin de referência. "Não medido" indica o que a bancada n�
 ### Tê e Tê com declividade
 
 - Pede o principal e depois o ramal, clicando na parte do ramal a manter.
-- Mede o ângulo do ramal com o principal e escolhe a peça (tê a 90°, junção a 45°) pela configuração de junção do projeto; endireita o ramal em planta só quando o ângulo está fora da tolerância (ver "Medido no modelo de esgoto").
+- Mede o ângulo do ramal com o principal, escolhe a peça (tê a 90°, junção a 45°) pela configuração de junção do projeto e recusa o ângulo fora das faixas dela (E78, a 75°). Dentro das faixas, endireita sempre o ramal em planta até o ângulo da peça, mesmo com desvio menor que a tolerância do conector (correção de 22/12/2026, medida a 85° no modelo padrão e a 88° no de esgoto); com o principal vertical, não há o que endireitar (E46). O giro é em torno da ponta já ligada ou, com as duas livres, da mais perto do principal, qualquer que seja o clique ou a ordem do desenho (E105 a E111 e E116).
 - Ponto da junção: interseção do eixo do ramal com o eixo do principal. Divide o principal nesse ponto, insere o tê e leva a ponta do ramal até o tê.
-- Com declividade: o ramal recebe a declividade do principal (1% medido), com a ponta do lado do tê na cota do principal naquele ponto. Sem declividade: o ramal mantém a sua e desce ou sobe inteiro até a cota do principal.
+- Com declividade: o ramal recebe a declividade do principal (1% medido), com a ponta do lado do tê na cota do principal naquele ponto. Sem declividade: o ramal mantém a sua e anda inteiro pela menor distância entre os eixos (a perpendicular comum) até o eixo dele encontrar o do principal; com os dois nivelados, só desce ou sobe (correção de 18/12/2026: o log do plugin de 25/11 registra no Tê a perpendicular comum como direção do movimento, no mesmo passo de alinhamento do Aparar).
 
 ### Aparar ramal e Aparar ramal com declividade
 
 - Pede o principal e o ramal, cada um clicado na parte a manter.
-- Apara ou estende os dois até a interseção dos eixos e liga com cotovelo, mantendo as partes clicadas (ramal cruzando ou parando antes do principal).
+- Apara ou estende os dois até a interseção dos eixos e liga com cotovelo, mantendo as partes clicadas (ramal cruzando ou parando antes do principal). O ramal não gira em planta: o cotovelo toma o ângulo que ele já tem (correção de 22/12/2026, medida a 85° e a 60° no modelo padrão, com a ponta distante livre ou ligada, e a 88°, 60° e 45° no de esgoto, com as pontas livres; o Hidro levava sempre a 90°). Com o clique na parte do principal que fecha a curva, o Revit não cria o cotovelo, e o plugin desfaz e avisa (E114 e E115).
 - Com declividade: o ramal recebe a declividade do principal.
 
 ### Alinhar ramal e Alinhar ramal com declividade
 
-- Pede o principal e depois o ramal. Leva o ramal à cota do principal, sem ligar.
+- Pede o principal e depois o ramal. Desloca o ramal inteiro pela menor distância entre os eixos (a perpendicular comum, com o principal tratado como reta ilimitada) até o eixo dele encontrar o do principal, sem ligar. Com os dois tubos quase nivelados, o movimento é quase todo vertical; com um deles inclinado ou vertical, também anda na horizontal (correção de 18/12/2026: no uso real, com a prumada como principal, o ramal andou de lado 3,2 mm em 04/12 e 7,9 mm em 18/12).
 - Com declividade: a ponta perto do principal fica na cota dele e o ramal sobe com a declividade do principal.
 
 ### Alinhar 3D
 
-- Pede o fixo e depois o móvel. Translada o móvel nos três eixos até o conector escolhido coincidir com o do fixo, sem ligar.
+- Pede o fixo e depois o móvel. Como no Conectar e alinhar, gira o móvel até a direção do conector escolhido ficar oposta à do conector fixo e o translada nos três eixos até os dois coincidirem, sem ligar. Com as bocas já opostas (E16), só translada.
+- Uso real de 03/12, 04/12 e 18/12/2026 (correção de 18/12/2026; o E16 não precisou de giro): o giro foi de 90° nos três, e o Revit reverteu a transação nos três. Em 18/12, com a ponta distante do móvel ligada a um joelho, o Revit abriu o diálogo dele e o usuário cancelou.
 
 ### Girar conexão (45°, 90°, 180° e livre)
 
@@ -125,7 +126,7 @@ Regras medidas no plugin de referência. "Não medido" indica o que a bancada n�
 
 Rodada de 25/11/2026 numa cópia QA de projeto real com conteúdo UnMEP (tipo "PVC Esgoto Série Normal", regras de junção Tê-Junção, Tê, Junção, Junção Invertida e Junção Dupla):
 
-- **Tê: escolha da peça.** O plugin mede o ângulo do ramal com o principal em planta (em 3D quando um dos dois é vertical) e escolhe a peça pela configuração de junção do projeto: tolerância de 5° e junção em Y habilitada a 45°. Perto de 90° usa tê; perto de 45°, junção 45°. Quando o ângulo já está dentro da tolerância do alvo, não endireita o ramal. Com o ramal a 45°, o plugin de referência escolheu a junção e falhou com aviso: a versão própria cria a junção pelo caminho do toco provisório de `DerivacoesDoRamal`.
+- **Tê: escolha da peça.** O plugin mede o ângulo do ramal com o principal em planta (em 3D quando um dos dois é vertical) e escolhe a peça pela configuração de junção do projeto: tolerância de 5° e junção em Y habilitada a 45°. Perto de 90° usa tê; perto de 45°, junção 45°. Em 25/11 só havia ramais a 90° e a 45° exatos, sem o que endireitar; a bancada de 22/12 mostrou que ele endireita também dentro da tolerância. Com o ramal a 45°, o plugin de referência escolheu a junção e falhou com aviso: a versão própria cria a junção pelo caminho do toco provisório de `DerivacoesDoRamal`.
 - **Ramal em outra cota ou inclinado, versões sem declividade (Tê, Aparar, Alinhar ramal).** O ramal mantém a própria declividade e se desloca até a ponta da junção ficar na cota do principal. O Aparar troca a âncora quando a interseção fica atrás da ponta clicada, para manter a direção original do tubo.
 - **Principal vertical.** O Tê funciona: sem endireitamento em planta, o tê fica na cota do ramal e o principal é dividido ali.
 - **Giro repetido.** Soma o ângulo (0° → 90° → 180° com dois cliques de 90°).
@@ -163,13 +164,24 @@ Uma branch, um PR por etapa:
 - Só tubulação nesta entrega. Elementos aceitos: qualquer elemento com conector de tubulação (tubos, conexões, acessórios, aparelhos) no Conectar, no Desconectar e na Extensão; conexões e acessórios no Girar.
 - Todas as proxies `Cmd_` e os itens da lista entram no Loader já na etapa 1, para instalar o Loader uma vez só; comandos das etapas seguintes aparecem como "em breve" até chegarem.
 - Valores fixos de 500 mm e 90° em cotovelos e extensão até existir a barra de opções.
-- Tolerância angular: a mesma configuração do projeto que o plugin de referência lê; quem constrói identifica qual (o valor mudou de 5° para 10° entre dois projetos). Sem essa leitura, 5°.
-- Diâmetros diferentes no Conectar (não medido): insere redução pela regra do tipo.
+- Tolerância angular (emenda de 18/12/2026): o Conectar e o Conectar em cadeia usam o limite fixo do plugin de referência, produto escalar até −0,95 (cerca de 18,19°), em qualquer projeto. O Tê lê a tolerância do conector no projeto, `PipeSettings.ConnectorTolerance` (sem essa leitura, 5°): ela escolhe a peça, limita o giro do ramal ligado e mantém como está o ramal com tomada no corpo. Desde 22/12/2026, não decide mais se o ramal de pontas livres é endireitado.
+- Diâmetros diferentes no Conectar: insere redução pela regra do tipo. Na bancada de 22/12 (E79), a referência ligou direto, sem redução, as bocas de DN 100 e DN 75 a 12°; o Hidro recusa. A redução é peça reta: no Conectar e no Conectar em cadeia, se o par mais próximo tiver DN diferente, ele só vale com até 0,81° de desvio, o limite que a luva já tem no Traçar Ramal; acima disso, "mau alinhamento", sem procurar outra boca (emenda de 21/12/2026).
 - Aparelho como fixo no Conectar (inconclusivo): aceito, com as mesmas regras de par.
 - Tipo padrão da Extensão sem tubo ligado: o último tipo usado na sessão; na primeira vez, o tipo do tubo de referência do sistema da boca.
 - Cotovelo esquerda/direita numa ponta vertical (não medido): usa as direções direita e cima da vista ativa.
 - Sentido do Girar (não medido): anti-horário e horário valem na tela da vista ativa; o eixo do conector ligado é virado para quem olha. Com a vista paralela ao eixo, valem vistos da ponta do conector ligado.
 - Nomes, textos e ícones próprios em português; os ícones passam pela aprovação visual do usuário antes do PR da etapa 1.
+- Ramal com uma ponta já ligada (emenda de 18/12/2026): o Tê e o Aparar ramal, com e sem declividade, fazem dessa ponta a âncora, mesmo com o clique do outro lado; o ramal translada inteiro, e o Revit leva junto a peça ligada. É o que o Aparar do plugin de referência fez no uso real de 18/12 e o que o Aparar, o Tê e o Alinhar ramal dele fizeram na bancada de 22/12 (E81 a E85). O Alinhar ramal também move inteiro o ramal com uma ponta ligada, como o plugin de referência em 04/12 e 18/12. A regra da âncora fica na camada Revit (`FluxoRamal.Aplicar`), não no Core, e a prova é a bancada, não um teste do Core. A peça ligada ao ramal é conferida pela ligação e pela posição em relação a ele: numa ponta, em relação ao conector; numa tomada do corpo, pela distância até a ponta mantida, porque antes do commit o conector de curva pode andar com o comprimento do tubo. A orientação da peça não é conferida, porque ela pode inclinar com a declividade. No principal, a conferência continua completa. Os três recusam o ramal com as duas pontas ligadas, como a referência na bancada de 22/12 no Aparar (E71) e no Alinhar ramal (E74), onde movê-lo arrastaria a rede dos dois lados; no Tê, esse caso não foi medido. O Tê e o Aparar ramal recusam também a boca ocupada (a ponta que receberia a conexão já ligada). O Tê recusa também, antes de mover, o ramal ligado que giraria em torno dessa ponta mais que a tolerância do conector do projeto para chegar ao ângulo da conexão (medido no espaço; no ramal quase nivelado, é o giro em planta). Dentro dela, gira como a referência a 85° (E106): o joelho ligado não se move, e o desvio passa para a ligação entre ele e o ramal. A 75°, a referência recusa pelo ângulo, fora das faixas da junção (E78).
+- Tê fora da tolerância (medido em 22/12/2026, E78): a referência recusa o ramal cujo ângulo está fora das faixas da junção. O Hidro endireita o ramal de pontas livres e recusa só o ligado.
+- Tê com o ramal cruzando o principal (medido em 22/12/2026, E108): a referência mantém a ponta mais perto do clique, que pode ser a da parte não clicada. O Hidro mantém a parte clicada, como o comando pede.
+- Tê com tomada no corpo do ramal (não medido, porque os modelos da bancada não têm família de tomada): dentro da tolerância, o Hidro não endireita o ramal, porque o giro tiraria a tomada do lugar; além dela, o comando recusa. Com as duas pontas livres, o Tê e o Aparar ramal continuam recusando o ramal com tomada que precise sair do lugar, como na 1.0.2.
+- Aparar com curva fechada (medido em 22/12/2026, E114 e E115): com o ramal a 60° no modelo padrão e a 45° no de esgoto, manter a parte do principal que fecha a curva pede um cotovelo de 120° ou de 135°. O Revit não o monta, e a referência desiste. O Hidro também desfaz e pede para clicar na outra parte ou acertar o ângulo.
+- Aparar com declividade e ponta ligada (medido em 22/12/2026, E72 e E73): na referência, o resultado depende da ordem em que o ramal foi desenhado. Quando ele começa na ponta ligada, o joelho desce 29 mm e o caimento sai invertido. No Hidro, os dois casos dão o resultado do E72.
+- Tê com declividade e ramal endireitado (medido em 22/12/2026, E111): na referência, o ramal fica com 1,0253% de caimento; no Hidro, com o 1% do principal. A cota da ponta distante difere 0,36 mm.
+- Peça ligada que não pode andar (medido em 22/12/2026, E75): na referência, com o tubo seguinte fixado, o Revit abriu o diálogo e, mesmo com Cancelar, ficou um cotovelo 8 mm fora do eixo do principal, com uma redução no meio. O Hidro desfaz tudo e avisa.
+- Rede no Tê, no Tê com declividade e na Junção ortogonal a 45° (emenda de 18/12/2026): vale a regra do Conectar Prumada (`73ec89a`), agora num lugar só, `FluxoTe.PreservarRede`. Com o mesmo tipo de sistema no principal e no ramal, o Revit funde as redes, e o id que fica pode ser o da rede do ramal: vale a rede que a metade mantida tem depois da ligação, e a outra metade tem de acabar nela. A bancada de 22/12 (E95, ramal criado antes do principal) mostrou o caso: a referência montou o Tê, a metade mantida do principal ficou com a rede do ramal e a outra, com uma rede nova; a versão 1.0.2 recusou, e a corrigida monta com as duas metades na rede do ramal. Com tipos diferentes, continua a rede original do principal. O plugin de referência não confere a rede: na bancada de 25/11, deixou um sistema extra de 2 elementos em 6 dos 7 Tês concluídos.
+- Giro do Alinhar 3D (emenda de 18/12/2026): gira o móvel como o Conectar e alinhar, igual ao plugin de referência, mesmo com o giro dele revertido pelo Revit nos 3 usos reais; com as pontas livres, o giro concluiu na bancada de 22/12 (E86 e E76). Com as bocas já opostas, só translada.
+- Diálogo do Revit (emenda de 18/12/2026): no Conectar, no Conectar e alinhar, nas cadeias e no Alinhar 3D, um erro do Revit no commit abre o diálogo nativo, como no plugin de referência. A solução escolhida ali, como Desconectar, é aplicada. As conferências do fixo e da ligação nova depois do commit continuam onde já existiam e podem reverter essa solução; as cadeias não têm conferência. Cancelar reverte tudo e avisa "O Revit reverteu a operação." No Conectar e alinhar com uma mangueira Haenke como móvel, ou com a adaptativa como fixo, e nos outros comandos, o erro continua revertendo sozinho, com o texto do Revit no aviso.
 
 ## Para quem constrói
 

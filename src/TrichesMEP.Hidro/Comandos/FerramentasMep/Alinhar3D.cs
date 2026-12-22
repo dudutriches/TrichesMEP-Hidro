@@ -5,7 +5,7 @@ using TrichesMEP.Hidro.Revit.FerramentasMep;
 
 namespace TrichesMEP.Hidro.Comandos.FerramentasMep
 {
-    /// <summary>Leva o conector do elemento móvel até o do fixo, nos três eixos, sem ligar.</summary>
+    /// <summary>Gira o elemento móvel até o conector dele ficar de frente para o do fixo e leva até o fixo, sem ligar.</summary>
     [Transaction(TransactionMode.Manual)]
     public sealed class Alinhar3D : IExternalCommand
     {

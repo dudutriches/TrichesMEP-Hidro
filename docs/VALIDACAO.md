@@ -16,6 +16,48 @@ Este registro trata da extração de TrichesMEP Hidro em 13/11/2026. Provas hist
 
 A revisão visual posterior está em [ICONES.md](ICONES.md): botões de 104 DIP, imagens de 48 DIP, 48 testes do Loader aprovados e conferência nativa de troca de abas/recolhimento. O pacote R07 está preparado; a instalação permanente aguarda o fechamento do Revit por escolha do usuário.
 
+## Ferramentas MEP comparadas com o plugin de referência, em 22/12/2026
+
+Branch `fix/ferramentas-mep-como-referencia`, sobre a `main` em `b4324cd`. A [bancada das Ferramentas MEP](../tests/nativo/ferramentas-mep/LEIA-ME.md) rodou no Revit 2023, build `23.0.10.18`, em duas cópias descartáveis: modelo padrão e modelo de esgoto. No mesmo dia passaram a referência, o Hidro 1.0.2 (`1.0.2_20261221_r01`) e o Hidro com as correções (`1.0.2_20261222_r05`); o Hidro sempre começou em cópias sem casos montados. Os pacotes foram trocados com o Revit aberto, e o log do Hidro registrou a versão em cada comando.
+
+A tela do computador estava bloqueada: nos dois plugins, os cliques foram por mensagem à janela da vista (`entrada: mensagem` no `meta.json`), não pelo mouse. Nas execuções E01 a E49, menos o E10, a referência é a rodada de 25/11/2026, feita com o mouse.
+
+O comparador confere posição e diâmetro dos tubos, peças criadas e alteradas, ligações e diálogos do Revit, com tolerância de 1 mm. A tabela conta as execuções com o mesmo resultado da referência, inclusive as que os dois recusam.
+
+| Ferramenta | Execuções | Hidro 1.0.2 | Com as correções |
+|---|---|---|---|
+| Aparar Ramal | E71 a E73, E75, E77, E80, E81, E84, E97 a E100, E102 a E104, E114, E115, E121 | 3 de 15 | 16 de 18 (diferem E73, E75) |
+| Tê | E78, E83, E85, E95, E105 a E111, E116, E123, E124 | 1 de 9 | 13 de 14 (diferem E108) |
+| Alinhar Ramal | E74, E82, E101, E122, E125 | 2 de 3 | 5 de 5 |
+| Alinhar 3D | E76, E86, E87 | 0 de 3 | 3 de 3 |
+| Conectar | E79, E88 a E91, E96 | 2 de 6 | 5 de 6 (diferem E79) |
+| Conectar e Alinhar, também em cadeia | E92 a E94 | 0 de 3 | 3 de 3 |
+| Casos de novembro | E01 a E07, E10 a E16, E30 a E33, E35, E36, E40 a E46, E49 | 1 de 1 | 27 de 28 (diferem E41) |
+| **Total** | 77 | 9 de 40 | 72 de 77 |
+
+A 1.0.2 não passou por E01 a E07, E11 a E16, E30 a E33, E35, E36, E40 a E46, E49, E110, E111, E114 a E116, E121 a E125. As de novembro foram conferidas nas [etapas de 26/11](#ferramentas-mep-etapa-1-em-26112026); as outras entraram depois da rodada dela.
+
+Diferenças que ficaram, por escolha registrada no [design](superpowers/specs/2026-11-25-ferramentas-mep-design.md#escolhas-minhas-para-o-usuário-conferir):
+
+| Execução | Referência | Hidro com as correções |
+|---|---|---|
+| E41, Tê com ramal a 45° | desiste | monta a junção a 45° |
+| E73, Aparar com Declividade e ramal desenhado a partir da ponta ligada | o joelho desce 29 mm e o caimento sai invertido | repete o resultado do E72, sem inverter |
+| E75, Aparar com o tubo seguinte fixado | deixa um cotovelo 8 mm fora do eixo do principal, com uma redução no meio | desfaz tudo e avisa |
+| E79, Conectar a 12° com DN 100 e DN 75 | liga as bocas direto, sem redução | recusa |
+| E108, Tê com o ramal cruzando o principal | mantém a ponta mais perto do clique, mesmo a da outra parte | mantém a parte clicada |
+
+O ramal com tomada no corpo não foi medido: nenhum dos dois modelos tem família de tomada. Nos casos em que o Revit abre o diálogo dele (E87 e E92 a E94), os dois plugins mostraram o mesmo diálogo, com **Cancelar** e com **Desconectar**, conferido no journal.
+
+Só no Hidro:
+
+- **Junção Ortogonal a 45°** no modelo de esgoto: montou com o coletor criado antes do ramal (E112) e com o ramal criado antes (E113). No E113, a rede que ficou foi a do ramal, nas duas metades do coletor.
+- **Conectar:** recusou o tubo fixado (E60), ligou a cadeia de três tubos ao lado de uma parede (E61) e montou com redução os colineares de DN 100 e DN 75 (E62).
+
+As 16 etapas do `tools/verificar.ps1` passaram com o código final: 1429 testes, nenhuma falha. A [integração em projeto temporário](../tests/nativo/LEIA-ME.md#integração-das-ferramentas-mep-sem-modelo-de-bancada) passou nos cinco casos com um build da mesma manhã, anterior aos últimos ajustes no Tê, no Aparar, no Alinhar Ramal e na seleção, que ela não exercita. O pacote ensaiado tem MVID `85ea1070-c18f-4e62-a52d-cd9ee6a44b5c` no Hidro e `effbde51-bc0d-4d63-912e-81b5c6651787` no Core. Depois dele só mudaram textos, inclusive quatro dicas da faixa.
+
+Não coberto: clique com o mouse, projeto real, a sonda própria da Junção Ortogonal e o Tê com as duas pontas do ramal ligadas. **Desconectar**, **Girar**, os quatro **Cotovelos**, **Extensão de Tubo** e **Apagar Sistema** não mudaram e não foram repetidos.
+
 ## Verificação de 20/12/2026 na branch `refactor/desembaracar-hidro`
 
 O build local posterior a `cc7a2b8` passou nos cinco casos de [integração em projeto temporário](../tests/nativo/LEIA-ME.md#integração-das-ferramentas-mep-sem-modelo-de-bancada) no Revit 2023, build `23.0.10.18`. O ensaio começou sem documento ativo. Conferiu os três tubos, a posição do elemento fixo, o alinhamento com preservação da primeira ligação, a recuperação após exceção e o inventário final. O projeto fechou sem salvar. A pasta temporária da sonda foi removida após a confirmação.

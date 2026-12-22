@@ -36,5 +36,5 @@ foreach ($nome in 'TrichesMEP.Hidro.Core.dll','TrichesMEP.Hidro.dll') {
 } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $pasta 'config.json') -Encoding utf8
 $copia = Join-Path $pasta 'Topologia-QA.rvt'
 $recibo = Executar-SondaEmCopia -ModeloBase $ModeloBase -Copia $copia -Ponte $Ponte -Sonda $sonda -Destino $destino
-$recibo.casos | Select-Object nome, aprovado, ofertaMm, subidaTopoMm, erro
+$recibo.casos | Select-Object nome, aprovado, ofertaMm, subidaTopoMm, redeQueFicou, erro
 if (!$recibo.aprovado) { throw "Ensaio de topologia reprovado. Consulte $($destino.Caminho)." }

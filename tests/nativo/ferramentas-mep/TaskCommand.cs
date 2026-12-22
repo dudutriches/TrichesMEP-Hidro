@@ -49,7 +49,7 @@ public static class TaskCommand
                 if (ativa) r["vista"] = Vista(ui, null);
             }
             else if (modo == "referencia") r["referencia"] = Referencia(app, QaCommon.Text(pedido["aba"]));
-            else if (modo == "encerrar") r["encerrar"] = Encerrar(app);
+            else if (modo == "encerrar" || modo == "descartar") r[modo] = Encerrar(app, modo == "encerrar");
             else if (modo == "inventario")
             {
                 QaCommon.Require(qa != null, "Copia QA fechada (modo abrir).");
@@ -162,6 +162,10 @@ public static class TaskCommand
         if (qa == null) r["vinculos"] = DescarregarVinculos(PathQa);
         UIDocument aberto = qa != null && app.ActiveUIDocument != null && app.ActiveUIDocument.Document.Equals(qa)
             ? app.ActiveUIDocument : app.OpenAndActivateDocument(PathQa);
+        // Os descartes ja estao gravados; abertos, so ocupariam a memoria do Revit a cada rodada.
+        string descartes = Path.Combine(Raiz, "descartes") + "\\";
+        foreach (Document d in app.Application.Documents.Cast<Document>().Where(x => !x.IsLinked && !x.IsModified
+            && x.PathName.StartsWith(descartes, StringComparison.OrdinalIgnoreCase)).ToList()) d.Close(false);
         int vistaId = Convert.ToInt32(pedido["vistaId"]);
         View v = aberto.Document.GetElement(new ElementId(vistaId)) as View;
         QaCommon.Require(v != null && !v.IsTemplate, "Vista da bancada ausente na copia: " + vistaId);
@@ -193,7 +197,8 @@ public static class TaskCommand
 
     // Sai do Revit pelo comando Sair, so com documentos da bancada abertos. Os alterados vao antes para uma copia em
     // <raiz>\descartes (a copia QA no disco fica como estava): a saida nao pergunta nada e nenhuma alteracao se perde.
-    private static object Encerrar(UIApplication app)
+    // Sem sair (modo descartar), a copia QA fica livre para abrir de novo, sem casos, na mesma sessao do Revit.
+    private static object Encerrar(UIApplication app, bool fecharRevit)
     {
         List<Document> docs = app.Application.Documents.Cast<Document>().Where(d => !d.IsLinked).ToList();
         string[] alheios = docs.Where(d => !DaBancada(d)).Select(d => d.Title).ToArray();
@@ -207,6 +212,7 @@ public static class TaskCommand
             d.SaveAs(copia, new SaveAsOptions { OverwriteExistingFile = false, MaximumBackups = 1 });
             salvos.Add(copia);
         }
+        if (!fecharRevit) return new { salvos, documentos = docs.Count };
         RevitCommandId sair = RevitCommandId.LookupPostableCommandId(PostableCommand.ExitRevit);
         QaCommon.Require(app.CanPostCommand(sair), "O comando Sair nao pode ser postado agora.");
         app.PostCommand(sair);

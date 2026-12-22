@@ -1,11 +1,12 @@
 param(
-    [Parameter(Mandatory = $true)][ValidateSet('estado', 'preparar', 'fecharOutros', 'referencia', 'inventario', 'montar', 'layout', 'rodar', 'encerrar')][string]$Acao,
+    [Parameter(Mandatory = $true)][ValidateSet('estado', 'preparar', 'fecharOutros', 'referencia', 'inventario', 'montar', 'layout', 'rodar', 'descartar', 'encerrar')][string]$Acao,
     [ValidatePattern('^[a-z0-9-]*$')][string]$Modelo = '',   # copia QA de outro modelo (secao modelos da configuracao local)
     [string]$Revisao = '',              # DLL da bancada (R1, R2...); vazio = a ultima compilada
     [string[]]$Execucoes = @(),         # ids de casos.json (E01,E02...); vazio = todas
     [int]$Processo = 0,                 # PID do Revit; sem ele, o unico Revit aberto
     [ValidateSet('referencia', 'proprio')][string]$Alvo = 'referencia',   # plugin observado: o de referencia ou o Hidro
-    [switch]$PermitirOutrosSalvos       # aceita outros documentos abertos, desde que salvos
+    [switch]$PermitirOutrosSalvos,      # aceita outros documentos abertos, desde que salvos
+    [switch]$PorMensagem                # cliques por mensagem para a janela da vista: serve com a tela bloqueada
 )
 # Bancada automatica das ferramentas MEP do plugin de referencia, numa copia QA propria (veja LEIA-ME.md).
 #   preparar    copia o modelo base para a copia QA, se faltar, e abre a copia na vista de ensaio
@@ -42,7 +43,7 @@ if ($Alvo -eq 'proprio') {
             te = 'Cmd_Te|T.'; teDeclividade = 'Cmd_TeDeclividade|T. com declividade'
             alinharRamal = 'Cmd_AlinharRamal|Alinhar ramal'; alinharRamalDeclividade = 'Cmd_AlinharRamalDeclividade|Alinhar ramal com declividade'
             apararRamal = 'Cmd_ApararRamal|Aparar ramal'; apararRamalDeclividade = 'Cmd_ApararRamalDeclividade|Aparar ramal com declividade'
-            apagarSistema = 'Cmd_ApagarSistema|Apagar sistema' }
+            apagarSistema = 'Cmd_ApagarSistema|Apagar sistema'; juncaoOrtogonal = 'Cmd_ComandoJuncaoOrtogonal45|Jun..o ortogonal a 45.' }
     }
 }
 $ArqComandos = $(if ($Alvo -eq 'proprio') { 'comandos-proprio.json' } else { 'comandos.json' })
@@ -74,7 +75,8 @@ public static class JanelasQa
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
-    [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(PONTO p);
+    [DllImport("user32.dll")] static extern bool ScreenToClient(IntPtr h, ref PONTO p);
+    [DllImport("user32.dll")] static extern IntPtr ChildWindowFromPointEx(IntPtr h, PONTO p, uint pular);
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
     static string Texto(IntPtr h) { var s = new StringBuilder(1024); GetWindowText(h, s, 1024); return s.ToString(); }
     static string Classe(IntPtr h) { var s = new StringBuilder(256); GetClassName(h, s, 256); return s.ToString(); }
@@ -100,14 +102,46 @@ public static class JanelasQa
         return PostMessage(w, 0x100, new IntPtr(vk), new IntPtr(1)) && PostMessage(w, 0x101, new IntPtr(vk), new IntPtr(unchecked((int)0xC0000001)));
     }
     public static bool Fechar(long h) { return PostMessage(new IntPtr(h), 0x10, IntPtr.Zero, IntPtr.Zero); }
-    // Tecla por mensagem para a janela sob o ponto (a vista do Revit), sem teclado global.
-    public static bool TeclaNoPonto(int x, int y, int vk)
+    // Clique por mensagem (BM_CLICK) no botao filho com o texto pedido, sem o & do atalho; falso se nao houver.
+    public static bool Clicar(long h, string texto)
+    {
+        IntPtr botao = IntPtr.Zero;
+        EnumChildWindows(new IntPtr(h), delegate (IntPtr c, IntPtr l)
+        {
+            if (Classe(c) == "Button" && Texto(c).Replace("&", "") == texto) { botao = c; return false; }
+            return true;
+        }, IntPtr.Zero);
+        return botao != IntPtr.Zero && PostMessage(botao, 0xF5, IntPtr.Zero, IntPtr.Zero);
+    }
+    // Janela mais interna da principal do Revit no ponto de tela (a vista), que passa a ser o ponto na area cliente dela.
+    // Nao usa WindowFromPoint: com a tela bloqueada, ele acha a janela do bloqueio.
+    static IntPtr NoPonto(long principal, ref PONTO p)
     {
         SetProcessDPIAware();
+        IntPtr h = new IntPtr(principal);
+        while (true)
+        {
+            PONTO c = p;
+            ScreenToClient(h, ref c);
+            IntPtr filha = ChildWindowFromPointEx(h, c, 5); // pula as invisiveis e as transparentes
+            if (filha == IntPtr.Zero || filha == h) { p = c; return h; }
+            h = filha;
+        }
+    }
+    // Tecla por mensagem para a vista do Revit, sem teclado global.
+    public static bool TeclaNoPonto(long principal, int x, int y, int vk)
+    {
         var p = new PONTO();
         p.X = x; p.Y = y;
-        IntPtr w = WindowFromPoint(p);
-        return w != IntPtr.Zero && Tecla(w.ToInt64(), vk);
+        return Tecla(NoPonto(principal, ref p).ToInt64(), vk);
+    }
+    // Mouse por mensagem para a vista do Revit: 0x200 move, 0x201 e 0x202 descem e soltam o botao esquerdo.
+    public static bool MouseNoPonto(long principal, int x, int y, uint mensagem)
+    {
+        var p = new PONTO();
+        p.X = x; p.Y = y;
+        IntPtr h = NoPonto(principal, ref p);
+        return PostMessage(h, mensagem, new IntPtr(mensagem == 0x201 ? 1 : 0), new IntPtr((p.Y << 16) | (p.X & 0xFFFF)));
     }
 }
 '@
@@ -170,19 +204,25 @@ function Padrao([string]$chave, [string]$curto) {
     $c = $(if ($Alvo -eq 'proprio') { $curto } else { [regex]::Escape($curto) })
     return $p.Replace('{cmd}', $c)
 }
-# Janelas extras do Revit (dialogos do plugin ou do Revit): registra cada uma; dialogo padrao do Windows leva Enter.
+# Janelas extras do Revit (dialogos do plugin ou do Revit): registra cada uma; dialogo padrao do Windows leva Enter,
+# ou, com "janela" na execucao, clique no botao com esse texto (Esc, se nao houver esse botao).
 function Tratar-Janelas($lista) {
-    $principal = (Get-Process -Id $RevitPid).MainWindowHandle.ToInt64()
+    $principal = Principal
     foreach ($j in [JanelasQa]::Extras($RevitPid, $principal)) {
         if ($j[2] -match [string]$Cfg.ignorarJanelas) { continue }
         if (-not ($lista | Where-Object { $_.handle -eq $j[0] })) {
             [void]$lista.Add([pscustomobject]@{ handle = $j[0]; classe = $j[1]; titulo = $j[2]; textos = $j[3]; quando = (Get-Date).ToString('HH:mm:ss.fff'); acao = '' })
-            if ($j[1] -eq '#32770') { [void][JanelasQa]::Tecla([long]$j[0], 13); ($lista | Where-Object { $_.handle -eq $j[0] }).acao = 'enter' }
+            if ($j[1] -eq '#32770') {
+                $resposta = 'enter'
+                if ($script:JanelaBotao) { $resposta = $(if ([JanelasQa]::Clicar([long]$j[0], $script:JanelaBotao)) { $script:JanelaBotao } else { 'esc' }) }
+                if ($resposta -in 'enter', 'esc') { [void][JanelasQa]::Tecla([long]$j[0], $(if ($resposta -eq 'esc') { 27 } else { 13 })) }
+                ($lista | Where-Object { $_.handle -eq $j[0] }).acao = $resposta
+            }
         }
     }
 }
 function Fechar-Janelas($lista) {
-    $principal = (Get-Process -Id $RevitPid).MainWindowHandle.ToInt64()
+    $principal = Principal
     foreach ($j in [JanelasQa]::Extras($RevitPid, $principal)) {
         if ($j[2] -match [string]$Cfg.ignorarJanelas) { continue }
         if ($j[2] -match [string]$Perfil.janelas -or $j[1] -eq '#32770') {
@@ -193,11 +233,11 @@ function Fechar-Janelas($lista) {
     }
 }
 # Procura o padrao no log a partir da ultima linha achada ($script:PosLog), para que o segundo pedido de selecao
-# nao case com o primeiro. Com $acordar, move o mouse sobre a vista a cada 5 s: sem entrada, o Revit demora a
+# nao case com o primeiro. Com $acordar, move o mouse sobre a vista em 1 s e a cada 5 s: sem entrada, o Revit demora a
 # executar o comando postado.
 function Esperar($arq, [long]$inicio, [string]$padrao, [int]$segundos, $janelas, $acordar = $null) {
     $limite = (Get-Date).AddSeconds($segundos)
-    $proximo = (Get-Date).AddSeconds(5)
+    $proximo = (Get-Date).AddSeconds(1)
     while ((Get-Date) -lt $limite) {
         $texto = Ler-Desde $arq $inicio
         if ($texto.Length -gt $script:PosLog) {
@@ -214,10 +254,22 @@ function Esperar($arq, [long]$inicio, [string]$padrao, [int]$segundos, $janelas,
     return $false
 }
 
-# ---------- entrada real
+# ---------- entrada real ou por mensagem
 
+function Principal { return (Get-Process -Id $RevitPid).MainWindowHandle.ToInt64() }
 function NomeRecibo([string]$execucao, [string]$sufixo) { return ('fmep-' + $execucao.ToLowerInvariant() + '-' + $sufixo + '-' + (Get-Date -Format 'yyyyMMddHHmmssfff')) }
+# Com -PorMensagem, os mesmos passos vao por mensagem para a janela da vista, sem foco, cursor nem recibo de entrada.
 function Entrar([string]$passos, [string]$recibo) {
+    if ($PorMensagem) {
+        foreach ($passo in $passos -split ';') {
+            $p = $passo.Trim() -split ' '
+            if ($p[0] -eq 'espera') { Start-Sleep -Milliseconds ([int]$p[1]) }
+            elseif ($p[0] -eq 'move') { $x = [int]$p[1]; $y = [int]$p[2]; [void][JanelasQa]::MouseNoPonto((Principal), $x, $y, 0x200) }
+            elseif ($p[0] -eq 'clique') { foreach ($m in 0x201, 0x202) { [void][JanelasQa]::MouseNoPonto((Principal), $x, $y, $m) } }
+            elseif ($p[0] -ne 'frente') { throw "Entrada abortada: passo sem versao por mensagem: $passo" }
+        }
+        return
+    }
     $s = @(& $Entrada -Passos $passos -Processo $RevitPid -Recibo $recibo)
     if ($s | Where-Object { $_ -match 'ABORTADO|SOLTURA RECUSADA' }) { throw ('Entrada abortada: ' + ($s -join ' | ')) }
 }
@@ -274,6 +326,7 @@ function Rodar($ex, $mapa, $layout) {
     $janelas = New-Object Collections.ArrayList
     $t0 = Get-Date
     $script:PosLog = 0
+    $script:JanelaBotao = [string]$ex.janela
     $l = Ponte @{ modo = 'lancar'; vistaId = $v; comando = [string]$cmd.id }
     # Esc antes do inicio ficaria na fila e cancelaria o comando, ou apagaria a pre-selecao: sem inicio, a bancada para.
     $iniciou = Esperar $arq $ini (Padrao 'inicio' $cmd.curto) 90 $janelas @($cx, $cy)
@@ -301,11 +354,14 @@ function Rodar($ex, $mapa, $layout) {
     $limite = 25
     if ($ex.explorar) { $limite = 12 }
     if ($ex.timeout) { $limite = [int]$ex.timeout }
-    $terminou = Esperar $arq $ini $fim $limite $janelas
-    $cancelado = $false
+    # Depois do ultimo passo, janela do plugin e o aviso final: fecha em 3 s, sem gastar o prazo.
+    $terminou = Esperar $arq $ini $fim 3 $janelas
+    $cancelado = -not $terminou -and -not $ex.explorar -and @($janelas | Where-Object { $_.titulo -match [string]$Perfil.janelas }).Count -gt 0
+    if ($cancelado) { Fechar-Janelas $janelas }
+    if (-not $terminou) { $terminou = Esperar $arq $ini $fim $limite $janelas }
     if (-not $terminou) {
         $cancelado = $true
-        for ($k = 0; $k -lt 3 -and -not $terminou; $k++) { [void][JanelasQa]::TeclaNoPonto($cx, $cy, 27); $terminou = Esperar $arq $ini $fim 3 $janelas }
+        for ($k = 0; $k -lt 3 -and -not $terminou; $k++) { [void][JanelasQa]::TeclaNoPonto((Principal), $cx, $cy, 27); $terminou = Esperar $arq $ini $fim 3 $janelas }
         if (-not $terminou) { Fechar-Janelas $janelas; $terminou = Esperar $arq $ini $fim 6 $janelas }
     }
     Start-Sleep -Milliseconds 700
@@ -315,7 +371,7 @@ function Rodar($ex, $mapa, $layout) {
     [IO.File]::WriteAllText((Join-Path $dir 'log.txt'), (Ler-Desde $arq $ini), $utf8)
     $meta = [ordered]@{ execucao = $ex.id; alvo = $Alvo; comando = $ex.comando; classe = $cmd.curto; texto = $cmd.texto; caso = $ex.caso
         descricao = ($Def.casos | Where-Object { $_.id -eq $ex.caso }).descricao; inicio = $t0.ToString('o'); fim = (Get-Date).ToString('o')
-        iniciou = $iniciou; terminou = $terminou; canceladoPelaBancada = $cancelado; passos = $feitos; janelas = @($janelas)
+        entrada = $(if ($PorMensagem) { 'mensagem' } else { 'real' }); iniciou = $iniciou; terminou = $terminou; canceladoPelaBancada = $cancelado; passos = $feitos; janelas = @($janelas)
         preSelecao = @($ex.preSelecao); selecaoNoLancamento = @($l.selecao); maiorIdAntes = [int]$l.maiorId; pixels = @($vista.pixels) }
     [IO.File]::WriteAllText((Join-Path $dir 'meta.json'), ($meta | ConvertTo-Json -Depth 8), $utf8)
     "{0} {1,-24} {2} iniciou={3} terminou={4} cancelado={5} janelas={6}" -f $ex.id, $ex.comando, $ex.caso, $iniciou, $terminou, $cancelado, $janelas.Count
@@ -328,12 +384,12 @@ if ($Acao -eq 'estado') {
     $r.documentos | ForEach-Object { '{0} | modificado={1} | bancada={2}' -f $_.titulo, $_.modificado, $_.bancada }
     'qaAberta={0} qaAtiva={1} vista={2}' -f $r.qaAberta, $r.qaAtiva, $r.vista.nome
 }
-elseif ($Acao -eq 'encerrar') {
-    # Sai do Revit pelo comando Sair; recusa com documento fora da bancada. Os alterados vao antes para
-    # <execucao>\ferramentas-mep\descartes, para a saida nao perguntar nada.
-    $r = (Ponte @{ modo = 'encerrar' } 300).encerrar
+elseif ($Acao -in 'encerrar', 'descartar') {
+    # Os dois recusam com documento fora da bancada e gravam os alterados em <execucao>\ferramentas-mep\descartes.
+    # encerrar sai do Revit pelo comando Sair, sem perguntas; descartar fica, para preparar reabrir a copia sem casos.
+    $r = (Ponte @{ modo = $Acao } 300).$Acao
     @($r.salvos) | Where-Object { $_ } | ForEach-Object { "salvo em descartes: $_" }
-    'Sair postado; documentos abertos: ' + $r.documentos
+    $(if ($Acao -eq 'encerrar') { 'Sair postado; ' }) + 'documentos abertos: ' + $r.documentos
 }
 elseif ($Acao -eq 'fecharOutros') {
     # Com alteracoes nao salvas, o documento vai para uma copia nova ao lado do original antes de fechar.

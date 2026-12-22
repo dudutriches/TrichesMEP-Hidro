@@ -5,7 +5,9 @@ using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Plumbing;
 using Autodesk.Revit.UI;
 using Autodesk.Revit.UI.Selection;
+using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.Infra;
+using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 
 namespace TrichesMEP.Hidro.Revit.FerramentasMep
 {
@@ -75,7 +77,9 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             if (escala < d.DotProduct(d) * 1e-12)
                 return (tubo, null);
             double t = (clique - a).DotProduct(projetado) / escala;
-            return (tubo, a + d * Math.Max(0, Math.Min(1, t)));
+            // Nunca na ponta exata: para o Tê, clique na ponta quer dizer ponta já ligada (FluxoRamal.Aplicar).
+            double folga = 2 * TracadoRamal.ToleranciaDeLigacaoMm / Medida.MmPorPe / d.GetLength();
+            return (tubo, a + d * Math.Max(folga, Math.Min(1 - folga, t)));
         }
 
         private sealed class FiltroDeTrecho : ISelectionFilter

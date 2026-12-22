@@ -1,8 +1,9 @@
 # Compatibilidade da API pública
 
 O verificador compara as DLLs de `Release/net48` com os contratos em `referencia/`.
-A referência preserva as 1.448 entradas do commit `16ede27` e inclui duas adições,
-`ParDeConectores.Medir` e `JanelaWeb.ImprimirMemorialAsync`. As 1.450 linhas
+A referência preserva as 1.448 entradas do commit `16ede27` e inclui três adições,
+`ParDeConectores.Medir`, `JanelaWeb.ImprimirMemorialAsync` e
+`EscolhaDePar.ToleranciaDoConectarGraus`. As 1.451 linhas
 incluem três cabeçalhos de assembly, os quatro métodos de impressão anteriores
 e os dois acessores de `ImprimirPdfEmRetrato`.
 

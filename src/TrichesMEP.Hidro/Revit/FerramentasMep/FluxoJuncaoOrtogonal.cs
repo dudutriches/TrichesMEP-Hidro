@@ -174,7 +174,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                             return Reverter(tentativa);
                         }
                         if (!documentos.Preservada(doc)) return Reverter(tentativa);
-                        if (redePrincipal != null) FluxoTe.PreservarRede(doc, idP, redePrincipal, divisao, documentos, Titulo);
+                        if (redePrincipal != null) FluxoTe.PreservarRede(doc, idP, redePrincipal, sistemaR == sistemaP, divisao, documentos, Titulo);
                         divisao.Conferir(encaixe.PortaDoRamo);
                         // O Revit pode atribuir o sistema do coletor ao ramal quando os tipos são
                         // conciliáveis. Os vizinhos existentes continuam protegidos pelo trecho.
