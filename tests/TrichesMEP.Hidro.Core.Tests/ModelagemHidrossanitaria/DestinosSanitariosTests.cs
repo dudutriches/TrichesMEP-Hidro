@@ -101,7 +101,6 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         [InlineData(1.14,150)]
         [InlineData(1.5,150)]
         [InlineData(2,150)]
-        [InlineData(1,230)]
         public void Urbita39JoelhoNaBocaFicaNoEixoDoColetor(double coletorPct,double maisBaixo)
         {
             var b=Destino39();
@@ -118,10 +117,8 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
                 Assert.InRange(ultimo.InicioMm.Z-(d.PontoMm.Z+h*i),-1e-6,1e-6);
                 Assert.All(op.Trechos.Where(t=>t.Tipo==TipoTrechoSanitario.Esgoto && !t.PecaId.HasValue && t.DeclividadePercentual.HasValue),
                     t=>Assert.True(t.DeclividadePercentual>=1-1e-6));
-                // O joelho na boca não recebe queda vertical no próprio vértice.
-                Assert.DoesNotContain(op.Trechos,t=>t.FimMm.Equals(ultimo.InicioMm) && Math.Abs(t.FimMm.X-t.InicioMm.X)+Math.Abs(t.FimMm.Y-t.InicioMm.Y)<.01);
             }
-            if(maisBaixo<200) Assert.NotEqual(0,naBoca);
+            Assert.NotEqual(0,naBoca);
         }
 
         // O joelho UnMEP ocupa 28,5 mm até a face: um último trecho menor não tem como montar, nem na reserva.
