@@ -24,7 +24,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             new PecaSanitaria(14207648,TipoPecaSanitaria.Bacia,P(49.160,-365.083,-1750),100){DirecaoSaida=P(0,0,-1)};
         private static DestinoSanitario Destino39() =>
             new DestinoSanitario(14076881,0,TipoTrechoSanitario.Esgoto,P(-752.136,-344.898,-2153.734),P(.7070714,-.7070714,.0099995),100){RecuoCurva45Mm=28.5};
-        // Queda que a porta lateral devolve ao centro da junção, porta × (2% − 1% × cos 45°): 1,28 mm no DN 50 e 1,41 no 75. Nos testes
+        // Queda que a porta lateral devolve ao centro da junção, porta × (2% − 1% × cos 45°): 1,27 mm no DN 50 e 1,41 no 75. Nos testes
         // de limite medidos antes dela, o coletor sobe esse tanto para o limite continuar no mesmo lugar.
         private const double Credito50=98.3*(2-.70710678)/100, Credito75=108.8*(2-.70710678)/100;
         // Entre o trecho marcado (eixo até o centro) e o anterior, a quebra fica no limite da luva: com a marca a junção não gira, e o
@@ -57,7 +57,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         [Fact]
         public void PortaLateralDaJuncaoLevaAInclinacaoDaPecaNoUrbita39() => AssertPortaLateralComCredito(50,98.3);
 
-        // O DN 40 entra pela bucha 50×40 e pela porta do DN 50: 150,1 mm com a inclinação da peça.
+        // O DN 40 entra pela bucha 50×40 e pela porta do DN 50: 149,6 mm com a inclinação da peça.
         [Fact]
         public void PortaLateralDoDn40UsaABuchaEAPorta() => AssertPortaLateralComCredito(40,149.6);
 
@@ -94,21 +94,34 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
 
         // No Revit (22/12/2026), o joelho a 28,5 mm da boca foi recusado com o vértice 0,04 mm fora do eixo do coletor: o ramal chegava
         // a 1,14% e o coletor está a 1%. O vértice tem de ficar no eixo do coletor.
-        [Fact]
-        public void Urbita39JoelhoNaBocaFicaNoEixoDoColetor()
+        // Com a boca mais baixa, a sobra vai para uma queda; com o coletor mais inclinado, o vértice sobe com ele.
+        [Theory]
+        [InlineData(1,0)]
+        [InlineData(1,6.95)]
+        [InlineData(1.14,150)]
+        [InlineData(1.5,150)]
+        [InlineData(2,150)]
+        [InlineData(1,230)]
+        public void Urbita39JoelhoNaBocaFicaNoEixoDoColetor(double coletorPct,double maisBaixo)
         {
-            var d=Destino39();
-            double inclinacao=d.DirecaoExterna.Z/Math.Sqrt(d.DirecaoExterna.X*d.DirecaoExterna.X+d.DirecaoExterna.Y*d.DirecaoExterna.Y);
-            var retas=PlanejadorSanitario.Gerar(new[]{Bacia39(),Caixa39()},new[]{d}).Where(o=>EhReta39(o.Trechos)).ToArray();
-            Assert.NotEmpty(retas);
-            foreach(var op in retas)
+            var b=Destino39();
+            double i=coletorPct/100, norma=Math.Sqrt(1+i*i), lado=Math.Sqrt(.5)/norma;
+            var d=new DestinoSanitario(b.ElementoId,b.ConectorId,b.Rede,P(b.PontoMm.X,b.PontoMm.Y,b.PontoMm.Z-maisBaixo),
+                P(lado,-lado,i/norma),b.DnMm){RecuoCurva45Mm=28.5};
+            int naBoca=0;
+            foreach(var op in PlanejadorSanitario.Gerar(new[]{Bacia39(),Caixa39()},new[]{d}))
             {
                 var ultimo=op.Trechos.Single(t=>t.FimMm.Equals(d.PontoMm));
                 double h=Math.Sqrt(Math.Pow(ultimo.FimMm.X-ultimo.InicioMm.X,2)+Math.Pow(ultimo.FimMm.Y-ultimo.InicioMm.Y,2));
-                Assert.InRange(ultimo.InicioMm.Z-(d.PontoMm.Z+h*inclinacao),-1e-6,1e-6);
-                Assert.All(op.Trechos.Where(t=>t.Tipo==TipoTrechoSanitario.Esgoto && !t.PecaId.HasValue && t!=ultimo),
+                if(Math.Abs(h-28.5)>.5) continue;
+                naBoca++;
+                Assert.InRange(ultimo.InicioMm.Z-(d.PontoMm.Z+h*i),-1e-6,1e-6);
+                Assert.All(op.Trechos.Where(t=>t.Tipo==TipoTrechoSanitario.Esgoto && !t.PecaId.HasValue && t.DeclividadePercentual.HasValue),
                     t=>Assert.True(t.DeclividadePercentual>=1-1e-6));
+                // O joelho na boca não recebe queda vertical no próprio vértice.
+                Assert.DoesNotContain(op.Trechos,t=>t.FimMm.Equals(ultimo.InicioMm) && Math.Abs(t.FimMm.X-t.InicioMm.X)+Math.Abs(t.FimMm.Y-t.InicioMm.Y)<.01);
             }
+            if(maisBaixo<200) Assert.NotEqual(0,naBoca);
         }
 
         // O joelho UnMEP ocupa 28,5 mm até a face: um último trecho menor não tem como montar, nem na reserva.

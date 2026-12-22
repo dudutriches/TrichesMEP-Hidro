@@ -270,19 +270,21 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         private static double Cosseno(Ponto a, Ponto b) =>
             ProdutoEscalar(a,b)/Math.Sqrt(ProdutoEscalar(a,a)*ProdutoEscalar(b,b));
 
-        // Encostado na boca, o joelho não tem tubo que acomode a diferença de inclinação: o vértice fica no eixo do receptor, e a queda
-        // restante vai para os trechos anteriores. Devolve a declividade deles, ou null quando o último trecho não é esse joelho.
-        private static double? DecliveComJoelhoNaBoca(List<Ponto> planta,DestinoSanitario d,int dn,double queda,double comprimento,
-            double minimo,Func<double,bool> saiDoNo)
+        // Comprimento em planta e queda que os trechos dividem até a boca, e a menor queda vertical que cabe neles. O joelho encostado na
+        // boca não tem tubo que acomode a diferença de inclinação: o vértice fica no eixo do receptor, só o que vem antes divide a queda, e
+        // com um só vértice a queda vertical cairia dentro dele.
+        // shortcut: a boca mais plana que a declividade mínima segue com a queda uniforme; rever quando o Revit medir esse encaixe.
+        private static (double Comprimento,double Queda,double MenorQuedaVertical) AntesDaBoca(List<Ponto> planta,DestinoSanitario d,int dn,
+            double minimo,double queda)
         {
             var n=d.DirecaoExterna;
+            double comprimento=Enumerable.Range(1,planta.Count-1).Sum(i=>Medida.Horizontal(planta[i-1],planta[i]));
             double ultimo=Medida.Horizontal(planta[planta.Count-2],planta[planta.Count-1]);
             double daBoca=n.Z/Math.Sqrt(n.X*n.X+n.Y*n.Y);
-            // A boca diagonal e a redução têm outra chegada; a boca mais plana que o mínimo não serve de eixo para o último trecho.
-            if (planta.Count<3 || !d.RecuoCurva45Mm.HasValue || n.Z>0.1 || Math.Abs(d.DnMm-dn)>TracadoRamal.ToleranciaDeDnMm ||
-                daBoca<minimo-1e-6 || Math.Abs(ultimo-d.RecuoCurva45Mm.Value)>ToleranciaDoJoelhoNaBocaMm) return null;
-            double antes=(queda-ultimo*daBoca)/(comprimento-ultimo);
-            return antes>=minimo-1e-9 && saiDoNo(antes) ? antes : (double?)null;
+            bool joelhoNaBoca=planta.Count>2 && d.RecuoCurva45Mm.HasValue && Math.Abs(ultimo-d.RecuoCurva45Mm.Value)<=ToleranciaDoJoelhoNaBocaMm &&
+                daBoca>=minimo-1e-6 && n.Z<=0.1 && Math.Abs(d.DnMm-dn)<=TracadoRamal.ToleranciaDeDnMm;
+            return !joelhoNaBoca ? (comprimento,queda,2*dn) :
+                (comprimento-ultimo,queda-ultimo*daBoca,planta.Count==3 ? double.PositiveInfinity : 2*dn);
         }
 
         private static List<TrechoSanitario> ChegadaAoConector(TrechoSanitario terminal, Ponto? tronco, DestinoSanitario d,
@@ -327,8 +329,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             }
             if (planta == null)
             { recusas.Geometria(d,"sem espaço para aproximar os eixos das duas bocas com curvas de 45°."); return null; }
-            double comprimento = Enumerable.Range(1,planta.Count-1).Sum(i => Medida.Horizontal(planta[i-1],planta[i]));
-            double queda = a.Z-b.Z, sobra = queda-comprimento*minimo;
+            var (comprimento,queda,menorQuedaVertical) = AntesDaBoca(planta,d,dn,minimo,a.Z-b.Z);
+            double sobra = queda-comprimento*minimo;
             if (sobra < -1e-6) { recusas.Altura(d,-sobra); return null; }
             var pontos=new List<Ponto>{a};
             double declive = minimo;
@@ -357,7 +359,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 // Pequenas diferenças se acomodam no encaixe. Saltos maiores exigem uma queda
                 // vertical com dois joelhos e devem respeitar espaço e cotas reais do conector.
                 if (SaiDoNo(uniforme) && Math.Abs(Math.Atan(uniforme)-Math.Atan(nominalFinal)) <= naBoca)
-                { declive=DecliveComJoelhoNaBoca(planta,d,dn,queda,comprimento,minimo,SaiDoNo) ?? uniforme; sobra=0; }
+                { declive=uniforme; sobra=0; }
                 else if (!SaiDoNo(minimo) || Math.Abs(Math.Atan(minimo)-Math.Atan(nominalFinal)) > naBoca)
                 { recusas.Geometria(d,"a diferença de cota e a inclinação da boca não acomodam os encaixes."); return null; }
                 if (sobra > 1e-6)
@@ -371,7 +373,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     tentarVertical=trechoDiagonal>0 && sobra>=2*dn;
                     if (trechoDiagonal<=0)
                     {
-                        if (sobra < 2*dn) { recusas.Geometria(d,"falta espaço para acomodar a diferença de cota com curvas."); return null; }
+                        if (sobra < menorQuedaVertical) { recusas.Geometria(d,"falta espaço para acomodar a diferença de cota com curvas."); return null; }
                         if (planta.Count==2)
                         {
                             if (comprimento < 4*dn) { recusas.Geometria(d,"falta comprimento para as curvas da queda vertical."); return null; }
