@@ -110,7 +110,7 @@
           "grupo": "Ramal",
           "icone": "te",
           "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.Te",
-          "dica": "Remove o trecho descartado do ramal e cria um tê ou uma junção no tubo principal. O ramal é endireitado em planta até o ângulo da peça. Se o ramal tiver uma ponta já ligada, fica o lado dela, mesmo com o clique do outro lado, e a peça ligada anda junto."
+          "dica": "Remove o trecho descartado do ramal e cria um tê ou uma junção no tubo principal. O ramal é endireitado em planta até o ângulo da peça. Se o ramal tiver uma ponta já ligada, fica o lado dela, mesmo com o clique do outro lado, e a peça ligada anda junto. Em planta, do ramal vertical cortado fica a parte de cima."
         },
         {
           "id": "TeDeclividade",

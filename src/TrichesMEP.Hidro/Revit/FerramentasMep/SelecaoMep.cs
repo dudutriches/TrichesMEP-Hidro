@@ -83,7 +83,8 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
         // Nunca na ponta exata: para o Tê, clique na ponta quer dizer ponta já ligada (FluxoRamal.Aplicar).
         private static XYZ NoEixo(Curve eixo, double t)
         {
-            double folga = 2 * TracadoRamal.ToleranciaDeLigacaoMm / Medida.MmPorPe / eixo.Length;
+            // Em tubo curto, no máximo 1/4 dele: a folga inteira mudaria o lado abaixo de 4 mm e sairia da curva abaixo de 2 mm.
+            double folga = Math.Min(0.25, 2 * TracadoRamal.ToleranciaDeLigacaoMm / Medida.MmPorPe / eixo.Length);
             return eixo.Evaluate(Math.Max(folga, Math.Min(1 - folga, t)), true);
         }
 
