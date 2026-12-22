@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 
 namespace TrichesMEP.Hidro.Core.FerramentasMep
 {
@@ -36,7 +37,8 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
             Par = par; Motivo = motivo; Recusas = recusas;
         }
 
-        /// <summary>Nulo quando nenhum par passou; <see cref="Motivo"/> diz a recusa mais frequente.</summary>
+        /// <summary>Nulo quando nenhum par passou, e <see cref="Motivo"/> diz a recusa mais frequente, ou quando o par mais próximo
+        /// pede uma redução desalinhada.</summary>
         public ParDeConectores Par { get; }
         public MotivoSemPar Motivo { get; }
         /// <summary>Quantos pares cada motivo recusou; todo motivo de recusa tem entrada, mesmo zero.</summary>
@@ -45,8 +47,13 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
 
     public static class EscolhaDePar
     {
+        /// <summary>Tolerância do Conectar e do Conectar em cadeia, fixa como no plugin de referência: o par vale com o produto
+        /// escalar das direções até −0,95 (cerca de 18,19°), em qualquer projeto.</summary>
+        public static readonly double ToleranciaDoConectarGraus = Math.Acos(0.95) * 180 / Math.PI;
+
         /// <summary>Avalia todos os pares fixo × móvel e fica com o válido de menor distância entre origens.
-        /// Com <paramref name="exigirOpostos"/>, o par só vale se o fixo apontar para o oposto do móvel dentro da tolerância.</summary>
+        /// Com <paramref name="exigirOpostos"/>, o par só vale se o fixo apontar para o oposto do móvel dentro da tolerância.
+        /// Se o par escolhido tem DN diferente, entra uma redução, peça reta: ele só vale com o desvio que a luva aceita.</summary>
         public static ResultadoDoPar Escolher(IReadOnlyList<ConectorMep> fixos, IReadOnlyList<ConectorMep> moveis,
             double toleranciaGraus, bool exigirOpostos)
         {
@@ -67,6 +74,13 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
                 if (motivo != MotivoSemPar.Nenhum) { recusas[motivo]++; continue; }
                 double distancia = ParDeConectores.Distancia(f, m);
                 if (melhor == null || distancia < melhor.DistanciaMm) melhor = new ParDeConectores(f, m, distancia, alinhamento);
+            }
+            // Recusar só depois da escolha: par a par, o móvel iria para outra boca, mais longe, sem aviso.
+            if (melhor != null && exigirOpostos && Math.Abs(melhor.Fixo.DnMm - melhor.Movel.DnMm) > TracadoRamal.ToleranciaDeDnMm
+                && -melhor.Alinhamento < TracadoRamal.CossenoDeAlinhamento)
+            {
+                recusas[MotivoSemPar.MauAlinhamento]++;
+                return new ResultadoDoPar(null, MotivoSemPar.MauAlinhamento, recusas);
             }
             if (melhor != null) return new ResultadoDoPar(melhor, MotivoSemPar.Nenhum, recusas);
             // Falta conector livre só quando nenhum par livre × livre existe; senão o motivo vem desses pares

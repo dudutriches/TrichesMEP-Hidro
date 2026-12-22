@@ -30,8 +30,11 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             double medido = EncontroDeRamais.AnguloAgudo(p0, p1, r0, r1);
             double tolerancia = ToleranciaMep.Graus(doc);
             double alvo = AnguloDeJuncao(principal, ramal, medido, tolerancia);
+            // Como no plugin de referência, o ramal é endireitado até o ângulo da peça mesmo dentro da tolerância.
+            // Com tomada no corpo dele, o giro a tiraria do lugar: dentro da tolerância, o ramal fica como está.
+            bool temTomada = ramal.ConnectorManager.Connectors.Cast<Connector>().Any(c => c.ConnectorType == ConnectorType.Curve);
             var plano = EncontroDeRamais.Calcular(p0, p1, r0, r1, cliquePrincipal.EmMm(), cliqueRamal.EmMm(),
-                comDeclividade, alvo, tolerancia);
+                comDeclividade, alvo, temTomada ? tolerancia : 0);
             XYZ centro = plano.Encontro.EmPes(), mantida = plano.PontaMantidaRamal.EmPes();
 
             // Capturar as ligações dos dois tubos antes da primeira alteração. A divisão verifica as
@@ -40,6 +43,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             var documentos = new DocumentacaoDasTomadas(doc, divisao.Tomadas);
             ElementId principalId = principal.Id, redeOriginal = principal.MEPSystem?.Id;
             ElementId ramalId = ramal.Id;
+            bool mesmoSistema = LeituraDeTubo.Sistema(ramal)?.Id == LeituraDeTubo.Sistema(principal).Id;
             if (TentarMontagem(false) || TentarMontagem(true)) return;
             throw new InvalidOperationException("O Revit substituiria uma tomada ou alteraria sua documentação. O Tê foi desfeito.");
 
@@ -51,7 +55,8 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                         throw new InvalidOperationException("O Revit não iniciou a montagem do Tê.");
                     // Após reverter uma tentativa, o Revit pode invalidar referências da API.
                     var lateralAtual = (Pipe)doc.GetElement(ramalId);
-                    var trecho = new TrechoParaEncaixe(lateralAtual, plano.IndiceMantidoRamal, mantida, centro);
+                    var trecho = new TrechoParaEncaixe(lateralAtual, plano.IndiceMantidoRamal, mantida, centro,
+                        levarPontaLigada: true, giroMaximoGraus: tolerancia);
                     try
                     {
                         OperacoesMep.EmTransacao(doc, titulo, () =>
@@ -69,7 +74,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                     }
                     if (!documentos.Preservada(doc)) return ReverterTentativa(grupo);
                     if (redeOriginal != null)
-                        PreservarRede(doc, principalId, redeOriginal, divisao, documentos, titulo);
+                        PreservarRede(doc, principalId, redeOriginal, mesmoSistema, divisao, documentos, titulo);
                     divisao.Conferir(trecho.Boca);
                     trecho.Conferir();
                     if (grupo.Assimilate() != TransactionStatus.Committed)
@@ -86,13 +91,15 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             return false;
         }
 
-        internal static void PreservarRede(Document doc, ElementId principalId, ElementId redeOriginal,
+        internal static void PreservarRede(Document doc, ElementId principalId, ElementId redeOriginal, bool mesmoSistema,
             MontadorRamal.PrincipalDividida divisao, DocumentacaoDasTomadas documentos, string titulo)
         {
             const string falha = "O Revit não manteve as duas metades na rede original da principal. O Tê foi desfeito.";
-            if (((Pipe)doc.GetElement(principalId)).MEPSystem?.Id != redeOriginal)
+            // Mesmo tipo de sistema: o Revit funde as redes e o id que fica pode ser o do ramal (sonda de 16/12); vale a rede da metade mantida.
+            var rede = mesmoSistema ? ((Pipe)doc.GetElement(principalId)).MEPSystem?.Id ?? redeOriginal : redeOriginal;
+            if (((Pipe)doc.GetElement(principalId)).MEPSystem?.Id != rede)
                 throw new InvalidOperationException(falha);
-            if (divisao.NovaMetade.MEPSystem?.Id == redeOriginal) return;
+            if (divisao.NovaMetade.MEPSystem?.Id == rede) return;
 
             // A cópia que mantém a tomada hospedada pode receber uma rede independente no commit.
             // Religamos as mesmas duas bocas após o Revit processar a desconexão. O grupo mantém um único Desfazer.
@@ -110,7 +117,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                     throw new InvalidOperationException(falha);
                 entrada.ConnectTo(atual);
             });
-            if (divisao.NovaMetade.MEPSystem?.Id != redeOriginal || ((Pipe)doc.GetElement(principalId)).MEPSystem?.Id != redeOriginal)
+            if (divisao.NovaMetade.MEPSystem?.Id != rede || ((Pipe)doc.GetElement(principalId)).MEPSystem?.Id != rede)
                 throw new InvalidOperationException(falha);
             if (!documentos.Preservada(doc))
                 throw new InvalidOperationException("A religação alterou a documentação da tomada. O Tê foi desfeito.");

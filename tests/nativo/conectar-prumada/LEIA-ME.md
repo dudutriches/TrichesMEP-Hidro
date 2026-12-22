@@ -38,7 +38,7 @@ Ensaio no Revit 2023 do montador do Conectar Prumada (`MontadorConexaoPrumada.Mo
 
 Toda montagem confere ainda a cota da junção medida no modelo (o ponto em que o eixo do braço encontra o eixo da prumada, a até 1 mm da altura informada) e o aclive de 0,999% ou mais em cada horizontal novo e no tubo esticado.
 
-Em todos, o recibo traz o id da rede (`MEPSystem`) da prumada e do tubo antes e depois (`redesAntes` e `redesDepois`): mostra o que o Revit faz com as redes na ligação. Com o mesmo tipo de sistema ele funde as duas redes e o id que fica pode ser o do ramal: a sonda exige as metades da prumada e o tubo numa só rede e grava num INFO qual id ficou (o da prumada, o do tubo ou um novo); o produto passa ao `FluxoTe.PreservarRede` a rede da metade mantida depois do commit. Com tipos diferentes não há fusão: as metades ficam na rede original e o tubo na dele.
+Em todos, o recibo traz o id da rede (`MEPSystem`) da prumada e do tubo antes e depois (`redesAntes` e `redesDepois`): mostra o que o Revit faz com as redes na ligação. Com o mesmo tipo de sistema ele funde as duas redes e o id que fica pode ser o do ramal: a sonda exige as metades da prumada e o tubo numa só rede e grava num INFO qual id ficou (o da prumada, o do tubo ou um novo); o `FluxoTe.PreservarRede` usa, com o mesmo tipo de sistema, a rede da metade mantida depois do commit (a mesma regra vale no Tê e na Junção Ortogonal a 45°). Com tipos diferentes não há fusão: as metades ficam na rede original e o tubo na dele.
 
 ## Recibo
 

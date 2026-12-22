@@ -1,5 +1,6 @@
 using System;
 using TrichesMEP.Hidro.Core.Geometria;
+using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 using static TrichesMEP.Hidro.Core.FerramentasMep.Vetor;
 
 namespace TrichesMEP.Hidro.Core.FerramentasMep
@@ -77,8 +78,11 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
                 double sentidoLongitudinal = Produto(v, eixo) < 0 ? -1 : 1;
                 Ponto giro = Somar(Escalar(eixo, sentidoLongitudinal * Math.Cos(angulo)),
                     Escalar(lateral, Math.Sign(Produto(v, lateral)) * Math.Sin(angulo)));
-                // Girar em torno da ponta mantida preserva a posição em planta do trecho escolhido.
-                if (ladoRamal == 1) ramal0 = new Ponto(ramal1.X - giro.X * comprimentoXY, ramal1.Y - giro.Y * comprimentoXY, ramal0.Z);
+                // Como no plugin de referência, gira em torno da ponta já ligada, que chega como clique nela mesma,
+                // ou, com as duas livres, da mais perto do principal.
+                bool cliqueNaPonta = Norma(Planta(Subtrair(cliqueRamal, ladoRamal == 0 ? ramal0 : ramal1))) <= TracadoRamal.ToleranciaDeLigacaoMm;
+                int pivo = cliqueNaPonta ? ladoRamal : 1 - ExtremoDistante(antes.NoRamal, Norma(Subtrair(ramal1, ramal0)));
+                if (pivo == 1) ramal0 = new Ponto(ramal1.X - giro.X * comprimentoXY, ramal1.Y - giro.Y * comprimentoXY, ramal0.Z);
                 else ramal1 = new Ponto(ramal0.X + giro.X * comprimentoXY, ramal0.Y + giro.Y * comprimentoXY, ramal1.Z);
             }
 
@@ -99,7 +103,8 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
         {
             Ponto normal = Vetorial(u, v), delta = Subtrair(r, p);
             double quadrado = Produto(normal, normal);
-            if (quadrado < EpsilonDirecao * EpsilonDirecao)
+            // Duas prumadas pouco fora do prumo não são paralelas, mas só se encontrariam a quilômetros.
+            if (quadrado < EpsilonDirecao * EpsilonDirecao || (Vertical(u) && Vertical(v)))
                 throw new InvalidOperationException("Os tubos são paralelos e não definem um encontro.");
             return (Produto(Vetorial(delta, v), normal) / quadrado, Produto(Vetorial(delta, u), normal) / quadrado);
         }
@@ -117,7 +122,6 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
 
         private static int ExtremoDistante(double encontro, double comprimento) => encontro < comprimento / 2 ? 1 : 0;
         private static Ponto Planta(Ponto p) => new Ponto(p.X, p.Y, 0);
-        private static bool Vertical(Ponto direcao) => Norma(Planta(direcao)) < EpsilonDirecao;
 
         private static Ponto Direcao(Ponto a, Ponto b)
         {

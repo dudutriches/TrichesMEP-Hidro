@@ -84,6 +84,49 @@ namespace TrichesMEP.Hidro.Tests
             Assert.True(Enum.IsDefined(operacao, "ConectarAlinhar"));
         }
 
+        [Fact]
+        public void SoOConectarAsCadeiasEOAlinhar3DLevamOErroDoRevitAoDialogoNativo()
+        {
+            // Os outros usos de ErrosMontagem / OperacoesMep.EmTransacao seguem revertendo sozinhos.
+            string pasta = Path.Combine(Repositorio.Raiz, "src", "TrichesMEP.Hidro");
+            string[] usos = Directory.EnumerateFiles(pasta, "*.cs", SearchOption.AllDirectories)
+                .Where(f => !f.Contains("\\bin\\") && !f.Contains("\\obj\\"))
+                .SelectMany(arquivo => Regex.Matches(File.ReadAllText(arquivo), @"new\s+ErrosMontagem\(([^)]+)\)").Cast<Match>()
+                    .Select(m => Path.GetFileName(arquivo) + ": " + m.Groups[1].Value.Trim()))
+                .ToArray();
+            Assert.Equal(new[] { "FluxoConectar.cs: dialogoDoRevit: mangueira == null", "FluxoConectar.cs: dialogoDoRevit: true" }, usos);
+            Assert.Contains("ErrosMontagem(bool dialogoDoRevit = false)", File.ReadAllText(Path.Combine(pasta, "Revit", "ErrosMontagem.cs")));
+        }
+
+        [Fact]
+        public void ApararNaoGiraORamalETeEndireitaAteOAnguloDaPeca()
+        {
+            // O Core aceita girar ou não; quem escolhe é a camada Revit, que só a bancada exercita (E97 a E111).
+            string pasta = Path.Combine(Repositorio.Raiz, "src", "TrichesMEP.Hidro", "Revit", "FerramentasMep");
+            Assert.DoesNotContain("anguloAlvoGraus", File.ReadAllText(Path.Combine(pasta, "FluxoApararRamal.cs")));
+            string te = File.ReadAllText(Path.Combine(pasta, "FluxoTe.cs"));
+            Assert.Contains("alvo, temTomada ? tolerancia : 0)", te);
+            Assert.Contains("giroMaximoGraus: tolerancia)", te);
+        }
+
+        [Fact]
+        public void ApararDaAoCotoveloABocaDoRamalAntesDaPrincipal()
+        {
+            // No plano horizontal o Revit normaliza a peça. No vertical, a ordem das bocas decide de que lado nascem a bolsa e a luva da família.
+            string aparar = File.ReadAllText(Path.Combine(Repositorio.Raiz, "src", "TrichesMEP.Hidro", "Revit", "FerramentasMep", "FluxoApararRamal.cs"));
+            Assert.Contains("NewElbowFitting(derivado.Boca, tronco.Boca)", aparar);
+        }
+
+        [Fact]
+        public void TuboVistoDeTopoMantemAParteVoltadaParaQuemOlha()
+        {
+            // O Core recebe o ponto já escolhido, e a escolha em planta só a bancada exercita (E140 a E149 e E157).
+            string selecao = File.ReadAllText(Path.Combine(Repositorio.Raiz, "src", "TrichesMEP.Hidro", "Revit", "FerramentasMep", "SelecaoMep.cs"));
+            Assert.Contains("projetado.GetLength() <= d.GetLength() * Math.Sin(Math.PI / 180)", selecao);
+            Assert.Contains("(eixo.GetEndPoint(1) - eixo.GetEndPoint(0)).DotProduct(ui.ActiveView.ViewDirection)", selecao);
+            Assert.Contains("NoEixo(eixo, paraOObservador > 0 ? 1 : 0)", selecao);
+        }
+
         private static bool EhComando(Type tipo) => tipo != null && tipo.IsPublic && !tipo.IsAbstract
             && tipo.GetConstructor(Type.EmptyTypes) != null
             && tipo.GetInterfaces().Any(i => i.FullName == "Autodesk.Revit.UI.IExternalCommand");

@@ -7,7 +7,8 @@ using TrichesMEP.Hidro.Core.Infra;
 
 namespace TrichesMEP.Hidro.Revit.FerramentasMep
 {
-    /// <summary>Tolerâncias de montagem e de escolha do par de conectores.</summary>
+    /// <summary>Tolerâncias de montagem e a tolerância angular do projeto (usada no Tê). O Conectar e o Conectar em cadeia
+    /// usam o limite fixo EscolhaDePar.ToleranciaDoConectarGraus, como o plugin de referência.</summary>
     internal static class ToleranciaMep
     {
         internal const double PadraoGraus = 5;

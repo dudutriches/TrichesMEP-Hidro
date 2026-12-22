@@ -1,6 +1,7 @@
 {
   "modeloBase": "tracado-interativo\\Hidro-Tracado-Interativo-QA.rvt",
   "vistaId": 0,
+  "vista3dId": 0,
   "tuboReferencia": 0,
   "ignorarJanelas": "Monitor$",
   "referencia": {

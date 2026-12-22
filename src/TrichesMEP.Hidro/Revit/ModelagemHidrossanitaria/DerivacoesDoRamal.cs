@@ -123,8 +123,10 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 if (!Perto(_centro, centro))
                     throw new InvalidOperationException($"O centro calculado está {Centimetros(_centro.DistanceTo(centro) * Medida.MmPorPe, "0.####")} fora do eixo da principal.");
                 double sobra = Math.Min(distancia, _inicio.DistanceTo(_fim) - distancia);
+                if (sobra < -ToleranciaPes)
+                    throw new InvalidOperationException($"O encontro com a principal cai {Centimetros(-sobra * Medida.MmPorPe, "0.####")} além da extremidade dela. A junção precisa ficar no meio do tubo.");
                 if (sobra < minimo - 1e-9)
-                    throw new InvalidOperationException($"Restam {Centimetros(sobra * Medida.MmPorPe, "0.####")} até a extremidade e a junção requer {Centimetros(minimo * Medida.MmPorPe, "0.####")}.");
+                    throw new InvalidOperationException($"Restam {Centimetros(Math.Max(0, sobra) * Medida.MmPorPe, "0.####")} até a extremidade e a junção requer {Centimetros(minimo * Medida.MmPorPe, "0.####")}.");
                 _vizinhos = continuacao == null ? LerVizinhos(principal).ToArray() : LerVizinhos(principal).Concat(LerVizinhos(continuacao)).ToArray();
                 if (_vizinhos.Any(v => v.TipoLocal != ConnectorType.End &&
                     Math.Abs((v.PosicaoLocal - _centro).DotProduct(_eixo)) <= ToleranciaPes))

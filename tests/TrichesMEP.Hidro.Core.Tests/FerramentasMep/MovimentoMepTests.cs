@@ -78,5 +78,23 @@ namespace TrichesMEP.Hidro.Core.Tests.FerramentasMep
             Assert.Equal(1, Vetor.Norma(vertical.Eixo), 9);
             Assert.Equal(Math.PI, vertical.Radianos, 9);
         }
+
+        [Fact]
+        public void RamalNaBocaDeBaixoDaPrumadaGiraNoventaGrausEmY() // uso real de 18/12, Alinhar 3D
+        {
+            // Par do plugin de referência em 18/12: boca livre da prumada para baixo, a do ramal para −X, 214,4 mm entre elas.
+            var par = Par(Tubo3d(0, 0, 1500, 0, 0, 0), Tubo3d(185.4, 7.9, -107.3, 1685.4, 7.9, -107.3), 5, false);
+            Assert.Equal(214.4, par.DistanciaMm, 1);
+            Assert.Equal(0, par.Alinhamento, 9);
+            var r = MovimentoMep.ParaOpor(par);
+            AssertPonto(0, 1, 0, r.Eixo);
+            Assert.Equal(Math.PI / 2, r.Radianos, 9);
+            AssertPonto(185.4, 7.9, -107.3, r.PivoMm);
+            AssertPonto(0, 0, 1, Vetor.Girar(par.Movel.Direcao, r.Eixo, r.Radianos));
+            var translacao = MovimentoMep.Translacao(par);
+            AssertPonto(-185.4, -7.9, 107.3, translacao);
+            // A ponta distante desce 1500 mm abaixo da boca da prumada. No uso real ela estava ligada a um joelho.
+            AssertPonto(0, 0, -1500, Vetor.Somar(r.AplicarEmPonto(new Ponto(1685.4, 7.9, -107.3)), translacao));
+        }
     }
 }

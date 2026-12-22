@@ -40,7 +40,7 @@ Em corte transversal ao ramal:
 
 - **Ajuste de 25/11:** o pedido original era "tê rotacionado + joelho 45º". Por isso o joelho fica em 45° e o 1% sai do giro do tê.
 
-- **Ajuste de 25/11, depois do primeiro uso:** o joelho encaixa **direto na boca do tê**, sem tubo entre eles, com "Ligação em Conexão" e "Inverter Sentido da Luva" em Sim. Era o que o usuário fazia à mão, com o Ascent. *Escolha minha:* esses parâmetros são de tipo, então a ferramenta duplica uma vez por projeto o tipo do joelho como `<tipo> - Ligação em Conexão` e não mexe nos outros joelhos. Família sem os dois parâmetros mantém o tubo curto entre o tê e o joelho.
+- **Ajuste de 25/11, depois do primeiro uso:** o joelho encaixa **direto na boca do tê**, sem tubo entre eles, com "Ligação em Conexão" e "Inverter Sentido da Luva" em Sim. Era o que o usuário fazia à mão, com o plugin de referência. *Escolha minha:* esses parâmetros são de tipo, então a ferramenta duplica uma vez por projeto o tipo do joelho como `<tipo> - Ligação em Conexão` e não mexe nos outros joelhos. Família sem os dois parâmetros mantém o tubo curto entre o tê e o joelho.
 
 ## Uso (decidido com o usuário)
 

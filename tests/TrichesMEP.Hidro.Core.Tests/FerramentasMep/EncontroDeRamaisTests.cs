@@ -38,6 +38,18 @@ namespace TrichesMEP.Hidro.Core.Tests.FerramentasMep
         }
 
         [Fact]
+        public void UsoRealDe18De12AlinhaNaPrumadaSoDeslocandoDeLado()
+        {
+            // Uso real de 18/12 (mm desde a ponta inferior da prumada): o plugin de referência moveu 7,931 mm em -Y, sem girar; a ponta 0 era a ligada.
+            var plano = EncontroDeRamais.Calcular(P(0, 0, 520), P(0, 0, 0), P(281.073, 7.931, -107.25), P(185.424, 7.931, -107.25),
+                P(0, 0, 260), P(233, 7.931, -107.25), false, somenteAlinhar: true);
+            Perto(P(281.073, 0, -107.25), plano.Ramal0);
+            Perto(P(185.424, 0, -107.25), plano.Ramal1);
+            Perto(P(0, 0, -107.25), plano.Encontro);
+            Assert.Equal(0, plano.IndiceMantidoRamal);
+        }
+
+        [Fact]
         public void E44ProlongaRamalInclinadoMantendoExtremoOriginalMesmoComCliquePertoDaBoca()
         {
             var plano = EncontroDeRamais.Calcular(P(0, 0), P(3000, 0), P(1500, 400, 200), P(1500, 1500, 222),
@@ -60,6 +72,18 @@ namespace TrichesMEP.Hidro.Core.Tests.FerramentasMep
             Perto(P(0, 0), plano.Encontro);
         }
 
+        [Theory]
+        [InlineData(false, 1269.091, 0, 2135, 1500, 0)]
+        [InlineData(true, 1268.929, -12.689, 2134.919, 1500.14, 4.632)]
+        public void E98EE100ApararMantemRamalA60GrausEmPlanta(bool comDeclividade, double xEncontro, double zEncontro, double x, double y, double z)
+        {
+            // Bancada de 22/12: o plugin de referência não girou o ramal e montou o cotovelo a 60°.
+            var plano = EncontroDeRamais.Calcular(P(0, 0), P(3000, 0, comDeclividade ? -30 : 0), P(1500, 400), P(2135, 1500),
+                P(900, 0), P(2135, 1500), comDeclividade, exigirLadoPrincipal: true);
+            Perto(P(xEncontro, 0, zEncontro), plano.Encontro);
+            Perto(P(x, y, z), plano.PontaMantidaRamal);
+        }
+
         [Fact]
         public void E46CruzaPrumadaNaCotaDoRamalSemGirarEmPlanta()
         {
@@ -67,6 +91,29 @@ namespace TrichesMEP.Hidro.Core.Tests.FerramentasMep
                 P(0, 0, 50), P(800, 0), false, 90, 5);
             Perto(P(0, 0), plano.Encontro);
             Perto(P(2000, 0), plano.PontaMantidaRamal);
+        }
+
+        [Theory]
+        [InlineData(0.01, 0)] // o desvio aponta para o ramal: era recusado como paralelo em planta
+        [InlineData(0.005, 0.0087)] // a 60° do ramal: o Tê o girava 30°
+        public void PrumadaPoucoForaDoPrumoNaoTemDirecaoEmPlanta(double dx, double dy)
+        {
+            Ponto p0 = P(0, 0, -1000), p1 = P(dx, dy, 1000), r0 = P(400, 0), r1 = P(1500, 0);
+            Assert.Equal(90, EncontroDeRamais.AnguloAgudo(p0, p1, r0, r1), 2);
+            var te = EncontroDeRamais.Calcular(p0, p1, r0, r1, P(0, 0, 500), P(560, 0), false, 90);
+            Perto(r0, te.Ramal0);
+            Perto(r1, te.Ramal1);
+            var aparar = EncontroDeRamais.Calcular(p0, p1, r0, r1, P(0, 0, 500), P(560, 0), false, exigirLadoPrincipal: true);
+            Perto(P(0, 0), aparar.Encontro);
+            Assert.Equal(1, aparar.IndiceMantidoPrincipal);
+        }
+
+        [Fact]
+        public void RecusaDuasPrumadasPoucoForaDoPrumo()
+        {
+            // Sem serem paralelas, só se encontrariam a quilômetros dali.
+            Assert.Throws<InvalidOperationException>(() => EncontroDeRamais.Calcular(P(0, 0), P(0.01, 0, 1000),
+                P(100, 0), P(100, 0.01, 1000), P(0, 0, 500), P(100, 0, 500), false));
         }
 
         [Theory]
@@ -81,6 +128,22 @@ namespace TrichesMEP.Hidro.Core.Tests.FerramentasMep
             var plano = EncontroDeRamais.Calcular(P(0, 0), P(3000, 0), de, para, P(2500, 0), para, false, alvo, 5);
             Assert.Equal(esperado, EncontroDeRamais.AnguloAgudo(P(0, 0), P(3000, 0), plano.Ramal0, plano.Ramal1), 8);
             Perto(para, plano.PontaMantidaRamal);
+        }
+
+        [Theory]
+        [InlineData(1500, 400, 1596, 1500, 0.15, 1500, 1504.181)] // E105
+        [InlineData(1500, 400, 1596, 1500, 0.85, 1500, 1504.181)] // E107
+        [InlineData(1596, 1500, 1500, 400, 0.85, 1500, 1504.181)] // E109
+        [InlineData(1500, 400, 1590.893, 1441.481, 1, 1590.893, 1441.481)] // E106, com a ponta distante ligada
+        [InlineData(1456.5, -498, 1630.5, 1494, 0.4, 1456.5, 1501.584)] // E108, mantida a parte clicada
+        public void TeEndireitaEmTornoDaPontaLigadaOuDaMaisPertoDoPrincipal(double x0, double y0, double x1, double y1, double t,
+            double xEsperado, double yMantida)
+        {
+            // Bancada de 22/12: a 85°, dentro da tolerância do projeto, o plugin de referência endireitou o ramal até 90°.
+            var plano = EncontroDeRamais.Calcular(P(0, 0), P(3000, 0), P(x0, y0), P(x1, y1),
+                P(900, 0), P(x0 + t * (x1 - x0), y0 + t * (y1 - y0)), false, 90);
+            Perto(P(xEsperado, 0), plano.Encontro);
+            Perto(P(xEsperado, yMantida), plano.PontaMantidaRamal);
         }
 
         [Fact]
@@ -102,6 +165,18 @@ namespace TrichesMEP.Hidro.Core.Tests.FerramentasMep
         {
             Assert.Throws<InvalidOperationException>(() => EncontroDeRamais.Calcular(P(-1500, 0), P(1500, 0),
                 P(0, 300), P(0, 1500), P(0, 0), P(0, 400), false, exigirLadoPrincipal: true));
+        }
+
+        [Fact]
+        public void D1PontaLigadaDistanteAndaPelaPerpendicularComumAtePrumada()
+        {
+            // Uso real de 18/12: com a ponta distante ligada no lugar do clique, o plugin de referência transladou o ramal 7,931 mm em -Y.
+            var plano = EncontroDeRamais.Calcular(P(0, 0, -1000), P(0, 0, 1000), P(600, 7.931), P(2000, 7.931),
+                P(0, 0, 500), P(2000, 7.931), false, exigirLadoPrincipal: true);
+            Assert.Equal(1, plano.IndiceMantidoPrincipal);
+            Assert.Equal(1, plano.IndiceMantidoRamal);
+            Perto(P(0, 0), plano.Encontro);
+            Perto(P(2000, 0), plano.PontaMantidaRamal);
         }
     }
 }

@@ -25,8 +25,8 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             _ => throw new ArgumentOutOfRangeException(nameof(operacao))
         };
 
-        /// <summary>Fixo e móvel pedidos um a um. Os pré-selecionados acompanham o móvel. Alinhar 3D só leva
-        /// o conector do móvel até o do fixo.</summary>
+        /// <summary>Fixo e móvel pedidos um a um. Os pré-selecionados acompanham o móvel. Alinhar 3D gira e leva
+        /// o conector do móvel até o do fixo, sem ligar.</summary>
         internal static void Executar(UIDocument ui, OperacaoDeConexao operacao)
         {
             // Um Revit já aberto pode estar com o loader anterior, que só carrega a nova versão ao clicar.
@@ -47,9 +47,10 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
         {
             string nome = Titulo(operacao);
             ElementId idMovel = movel.Id;
-            bool alinhar = operacao == OperacaoDeConexao.ConectarAlinhar;
+            bool conectarAlinhar = operacao == OperacaoDeConexao.ConectarAlinhar;
+            bool alinhar = operacao != OperacaoDeConexao.Conectar;
             bool ligar = operacao != OperacaoDeConexao.Alinhar3D;
-            if (alinhar)
+            if (conectarAlinhar)
             {
                 var fixa = MangueiraAdaptativa.Identificar(fixo);
                 var movida = MangueiraAdaptativa.Identificar(movel);
@@ -62,7 +63,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             string recusa = ValidacaoDeEscolha.DoisElementos(fixo.Id.IntegerValue, movel.Id.IntegerValue);
             if (recusa != null) throw new InvalidOperationException(recusa);
 
-            var par = ConectoresRevit.EscolherPar(d, ConectoresRevit.Ler(fixo), ConectoresRevit.Ler(movel),
+            var par = ConectoresRevit.EscolherPar(ConectoresRevit.Ler(fixo), ConectoresRevit.Ler(movel),
                 exigirOpostos: operacao == OperacaoDeConexao.Conectar);
             Log.Info(nome + ": par " + fixo.Id.IntegerValue + "/" + par.Fixo.Id + " e " + movel.Id.IntegerValue + "/" + par.Movel.Id +
                 ", distância " + par.DistanciaMm.ToString("0.#", CultureInfo.InvariantCulture) + " mm.");
@@ -71,8 +72,8 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             var grupo = new HashSet<ElementId>(acompanhantes ?? Array.Empty<ElementId>()) { movel.Id };
             grupo.Remove(fixo.Id);
             var fixoAntes = new EstadoDoFixo(fixo);
-            FamiliaEmPlano mangueira = alinhar ? FamiliaEmPlano.Identificar(movel) : null;
-            if (alinhar && FamiliaEmPlano.Identificar(fixo) != null &&
+            FamiliaEmPlano mangueira = conectarAlinhar ? FamiliaEmPlano.Identificar(movel) : null;
+            if (conectarAlinhar && FamiliaEmPlano.Identificar(fixo) != null &&
                 ConectoresRevit.Pontas(movel).Any(c => c.IsConnected))
                 throw new InvalidOperationException("O elemento móvel já está ligado à rede. Escolha-o como fixo e selecione a mangueira como móvel.");
 
@@ -89,7 +90,8 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                         throw new InvalidOperationException("A mangueira já tem uma ponta ligada. A mudança de plano alteraria essa ligação.");
                     posicionada = mangueira.TentarPosicionarNoProprioHost(fixo, par, grupo);
                 }
-                var falhas = new ErrosMontagem();
+                // Erro do Revit vai ao diálogo nativo, salvo na mangueira em plano, que depende da reversão silenciosa e do PlanoDeColocacao.
+                var falhas = new ErrosMontagem(dialogoDoRevit: mangueira == null);
                 OperacoesMep.EmTransacao(d, nome, () =>
                 {
                     Connector destino = ConectoresRevit.DoRevit(fixo, par.Fixo.Id);
@@ -136,7 +138,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             var outros = selecionados.Where(e => !parados.Any(p => p.Id == e.Id))
                 .Select(e => new ElementoMep(e.Id.IntegerValue, ConectoresRevit.Ler(e))).ToList();
             var passos = CadeiaMep.Planejar(parados.Select(e => new ElementoMep(e.Id.IntegerValue, ConectoresRevit.Ler(e))).ToList(), outros,
-                ToleranciaMep.Graus(d), alinhar);
+                EscolhaDePar.ToleranciaDoConectarGraus, alinhar);
             if (passos.Count == 0) throw new InvalidOperationException("Nenhum elemento tem par de conectores livre para ligar à cadeia.");
             Log.Info(nome + ": " + passos.Count + " de " + outros.Count + " elementos ligados; ordem " +
                 string.Join(", ", passos.Select(p => p.IdElemento)) + ".");
@@ -155,7 +157,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                     OperacoesMep.Posicionar(d, new[] { movel.Id }, par, alinhar);
                     Ligar(d, donoFixo, passo.Par.Fixo.Id, movel, passo.Par.Movel.Id);
                 }
-            });
+            }, new ErrosMontagem(dialogoDoRevit: true));
         }
 
         /// <summary>Desliga o que liga um elemento ao outro; a geometria não muda.</summary>

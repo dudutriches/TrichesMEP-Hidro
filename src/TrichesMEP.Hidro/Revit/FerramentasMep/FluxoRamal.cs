@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Plumbing;
 using Autodesk.Revit.UI;
@@ -31,6 +32,12 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                 (operacao != OperacaoDeRamal.Alinhar && principal.GroupId != ElementId.InvalidElementId))
                 throw new InvalidOperationException("O tubo que precisa ser alterado pertence a um grupo.");
             string titulo = Titulo(operacao, comDeclividade);
+            // Como no plugin de referência, a única ponta já ligada do ramal prevalece sobre o clique na escolha da parte a manter.
+            var ligadas = ConectoresRevit.Pontas(ramal).Where(c => c.IsConnected).ToList();
+            if (operacao != OperacaoDeRamal.Alinhar && ligadas.Count == 1) cliqueRamal = ligadas[0].Origin;
+            // O Tê e o Aparar já recusam pela boca ocupada; o Alinhar não tem boca e arrastaria a rede dos dois lados.
+            if (operacao == OperacaoDeRamal.Alinhar && ligadas.Count > 1)
+                throw new InvalidOperationException("O ramal está com as duas pontas ligadas. Desconecte uma delas antes de alinhar.");
             if (operacao == OperacaoDeRamal.Te)
             {
                 FluxoTe.Aplicar(principal, cliquePrincipal, ramal, cliqueRamal, comDeclividade, titulo);

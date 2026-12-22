@@ -75,7 +75,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             if (idFixo == idMovel) throw new InvalidOperationException("Escolha dois elementos diferentes.");
             if (fixa != null && movida == null && ConectoresRevit.Pontas(movel).Any(c => c.IsConnected))
                 throw new InvalidOperationException("O elemento móvel já está ligado à rede. Escolha-o como fixo e selecione a mangueira como móvel.");
-            var par = ConectoresRevit.EscolherPar(d, fixa?.ParaEscolha() ?? ConectoresRevit.Ler(fixo),
+            var par = ConectoresRevit.EscolherPar(fixa?.ParaEscolha() ?? ConectoresRevit.Ler(fixo),
                 movida?.ParaEscolha() ?? ConectoresRevit.Ler(movel), exigirOpostos: false);
             var a = Atual(fixo, fixa, par.Fixo.Id);
             var b = Atual(movel, movida, par.Movel.Id);

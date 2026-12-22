@@ -16,10 +16,9 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             c.CoordinateSystem.BasisZ.SemUnidade(), c.Shape == ConnectorProfileType.Round ? Unidades.DnMm(c) : 0,
             c.IsConnected, c.Domain.ToString(), c.Shape.ToString());
 
-        internal static ParDeConectores EscolherPar(Document documento, IReadOnlyList<ConectorMep> fixos,
-            IReadOnlyList<ConectorMep> moveis, bool exigirOpostos)
+        internal static ParDeConectores EscolherPar(IReadOnlyList<ConectorMep> fixos, IReadOnlyList<ConectorMep> moveis, bool exigirOpostos)
         {
-            var escolha = EscolhaDePar.Escolher(fixos, moveis, ToleranciaMep.Graus(documento), exigirOpostos);
+            var escolha = EscolhaDePar.Escolher(fixos, moveis, EscolhaDePar.ToleranciaDoConectarGraus, exigirOpostos);
             return escolha.Par ?? throw new InvalidOperationException(Texto(escolha.Motivo));
         }
 

@@ -20,6 +20,9 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
             return n > 1e-12 ? Escalar(v, 1 / n) : new Ponto(0, 0, 0);
         }
 
+        /// <summary>Até 1° do prumo ainda é prumada, como em PrumadaDeDescarga: em planta, a direção dela é só o desvio do desenho.</summary>
+        internal static bool Vertical(Ponto unitario) => Norma(new Ponto(unitario.X, unitario.Y, 0)) <= Math.Sin(Math.PI / 180);
+
         /// <summary>Rotação de Rodrigues em torno de um eixo unitário, no sentido anti-horário visto da ponta do eixo.</summary>
         public static Ponto Girar(Ponto v, Ponto eixoUnitario, double radianos)
         {
