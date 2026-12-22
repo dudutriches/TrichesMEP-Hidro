@@ -94,6 +94,29 @@ namespace TrichesMEP.Hidro.Core.Tests.FerramentasMep
         }
 
         [Theory]
+        [InlineData(0.01, 0)] // o desvio aponta para o ramal: era recusado como paralelo em planta
+        [InlineData(0.005, 0.0087)] // a 60° do ramal: o Tê o girava 30°
+        public void PrumadaPoucoForaDoPrumoNaoTemDirecaoEmPlanta(double dx, double dy)
+        {
+            Ponto p0 = P(0, 0, -1000), p1 = P(dx, dy, 1000), r0 = P(400, 0), r1 = P(1500, 0);
+            Assert.Equal(90, EncontroDeRamais.AnguloAgudo(p0, p1, r0, r1), 2);
+            var te = EncontroDeRamais.Calcular(p0, p1, r0, r1, P(0, 0, 500), P(560, 0), false, 90);
+            Perto(r0, te.Ramal0);
+            Perto(r1, te.Ramal1);
+            var aparar = EncontroDeRamais.Calcular(p0, p1, r0, r1, P(0, 0, 500), P(560, 0), false, exigirLadoPrincipal: true);
+            Perto(P(0, 0), aparar.Encontro);
+            Assert.Equal(1, aparar.IndiceMantidoPrincipal);
+        }
+
+        [Fact]
+        public void RecusaDuasPrumadasPoucoForaDoPrumo()
+        {
+            // Sem serem paralelas, só se encontrariam a quilômetros dali.
+            Assert.Throws<InvalidOperationException>(() => EncontroDeRamais.Calcular(P(0, 0), P(0.01, 0, 1000),
+                P(100, 0), P(100, 0.01, 1000), P(0, 0, 500), P(100, 0, 500), false));
+        }
+
+        [Theory]
         [InlineData(42,45,42)]
         [InlineData(55,45,45)]
         [InlineData(82,90,90)]

@@ -6,7 +6,8 @@ param(
     [int]$Processo = 0,                 # PID do Revit; sem ele, o unico Revit aberto
     [ValidateSet('referencia', 'proprio')][string]$Alvo = 'referencia',   # plugin observado: o de referencia ou o Hidro
     [switch]$PermitirOutrosSalvos,      # aceita outros documentos abertos, desde que salvos
-    [switch]$PorMensagem                # cliques por mensagem para a janela da vista: serve com a tela bloqueada
+    [switch]$PorMensagem,               # cliques por mensagem para a janela da vista: serve com a tela bloqueada
+    [switch]$Vista3d                    # vista 3D ortografica (vista3dId) no lugar da planta: escolher o lado de um tubo vertical
 )
 # Bancada automatica das ferramentas MEP do plugin de referencia, numa copia QA propria (veja LEIA-ME.md).
 #   preparar    copia o modelo base para a copia QA, se faltar, e abre a copia na vista de ensaio
@@ -49,7 +50,8 @@ if ($Alvo -eq 'proprio') {
 $ArqComandos = $(if ($Alvo -eq 'proprio') { 'comandos-proprio.json' } else { 'comandos.json' })
 $Mod = $Cfg
 if ($Modelo) { $Mod = $Cfg.modelos.$Modelo; if (-not $Mod) { throw "Configuracao sem modelos.$Modelo." } }
-$VistaId = [int]$Mod.vistaId
+$VistaId = [int]$(if ($Vista3d) { $Mod.vista3dId } else { $Mod.vistaId })
+if ($Vista3d -and -not $VistaId) { throw 'Configuracao sem vista3dId (veja -Acao inventario, sem -Vista3d).' }
 $TuboRef = [int]$Mod.tuboReferencia
 $Base = [string]$Mod.modeloBase
 $Def = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'casos.json') -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -285,10 +287,10 @@ function Pontos-Do-Caso($caso) {
     }
     return $lista
 }
-function Retangulo($caso) {
+function Retangulo($caso, $margem) {
     $pts = Pontos-Do-Caso $caso
     $xs = $pts | ForEach-Object { [double]$_[0] }; $ys = $pts | ForEach-Object { [double]$_[1] }
-    $m = 1200
+    $m = $(if ($margem) { [double]$margem } else { 1200 })
     return @((($xs | Measure-Object -Minimum).Minimum - $m), (($ys | Measure-Object -Minimum).Minimum - $m),
         (($xs | Measure-Object -Maximum).Maximum + $m), (($ys | Measure-Object -Maximum).Maximum + $m))
 }
@@ -305,7 +307,7 @@ function Rodar($ex, $mapa, $layout) {
     $caso = $layout.casos.($ex.caso)
     if (-not $caso) { throw "Caso $($ex.caso) nao montado (rode -Acao montar)." }
     $est = Ponte @{ modo = 'estado' }
-    if (-not $est.qaAtiva) { throw 'A copia QA da bancada nao esta ativa (rode -Acao preparar).' }
+    if (-not $est.qaAtiva -or [int]$est.vista.id -ne $VistaId) { throw 'A copia QA da bancada nao esta ativa na vista pedida (rode -Acao preparar, com o mesmo -Vista3d).' }
     Conferir-Documentos $est
     $v = $VistaId
     $dir = Join-Path $Recibos ($ex.id + $(if ($Alvo -eq 'proprio') { '-proprio' }) + '-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
@@ -314,10 +316,14 @@ function Rodar($ex, $mapa, $layout) {
     $antesTxt = PonteTexto @{ modo = 'retrato'; vistaId = $v; caso = $ex.caso } 120
     [IO.File]::WriteAllText((Join-Path $dir 'antes.json'), $antesTxt, $utf8)
     $antes = ($antesTxt | ConvertFrom-Json).retrato
-    [void](Ponte @{ modo = 'enquadrar'; vistaId = $v; retanguloMm = (Retangulo $caso); zMm = [double]$layout.zReferenciaMm })
+    [void](Ponte @{ modo = 'enquadrar'; vistaId = $v; retanguloMm = (Retangulo $caso $ex.margemMm); pontosMm = @(Pontos-Do-Caso $caso); zMm = [double]$layout.zReferenciaMm })
     $cliques = @(@($ex.passos) | Where-Object { $_ -and $_.clique })
     $pontos = @($cliques | ForEach-Object { , (Ponto $caso $_.clique) })
     $vista = (Ponte @{ modo = 'pixels'; vistaId = $v; pontosMm = $pontos }).vista
+    # Minimizada, a janela vai para perto de -32000: o clique se perde, e a execucao acaba como se o comando tivesse recusado.
+    if ([int]$vista.ret[0] -lt -10000) { throw 'Revit minimizado: restaure a janela e repita.' }
+    $esperados = @($cliques | ForEach-Object { [int]$caso.($_.clique.papel).id }) -join ','
+    if ($Vista3d -and (@($vista.naFrente) -join ',') -ne $esperados) { throw ('Tubo encoberto na vista 3D: na frente ' + (@($vista.naFrente) -join ',') + '; esperado ' + $esperados) }
     $cx = [int](([double]$vista.ret[0] + [double]$vista.ret[2]) / 2); $cy = [int](([double]$vista.ret[1] + [double]$vista.ret[3]) / 2)
     if ($ex.preSelecao) { [void](Ponte @{ modo = 'selecionar'; vistaId = $v; ids = @($ex.preSelecao | ForEach-Object { [int]$caso.$_.id }) }) }
     else { [void](Ponte @{ modo = 'limparSelecao'; vistaId = $v }) }
@@ -371,7 +377,7 @@ function Rodar($ex, $mapa, $layout) {
     [IO.File]::WriteAllText((Join-Path $dir 'log.txt'), (Ler-Desde $arq $ini), $utf8)
     $meta = [ordered]@{ execucao = $ex.id; alvo = $Alvo; comando = $ex.comando; classe = $cmd.curto; texto = $cmd.texto; caso = $ex.caso
         descricao = ($Def.casos | Where-Object { $_.id -eq $ex.caso }).descricao; inicio = $t0.ToString('o'); fim = (Get-Date).ToString('o')
-        entrada = $(if ($PorMensagem) { 'mensagem' } else { 'real' }); iniciou = $iniciou; terminou = $terminou; canceladoPelaBancada = $cancelado; passos = $feitos; janelas = @($janelas)
+        entrada = $(if ($PorMensagem) { 'mensagem' } else { 'real' }); vista = $vista.tipo; iniciou = $iniciou; terminou = $terminou; canceladoPelaBancada = $cancelado; passos = $feitos; janelas = @($janelas)
         preSelecao = @($ex.preSelecao); selecaoNoLancamento = @($l.selecao); maiorIdAntes = [int]$l.maiorId; pixels = @($vista.pixels) }
     [IO.File]::WriteAllText((Join-Path $dir 'meta.json'), ($meta | ConvertTo-Json -Depth 8), $utf8)
     "{0} {1,-24} {2} iniciou={3} terminou={4} cancelado={5} janelas={6}" -f $ex.id, $ex.comando, $ex.caso, $iniciou, $terminou, $cancelado, $janelas.Count
@@ -429,11 +435,12 @@ elseif ($Acao -eq 'referencia') {
 elseif ($Acao -eq 'inventario') {
     $i = (Ponte @{ modo = 'inventario' } 300).inventario
     'plantas: ' + ((@($i.plantas) | Select-Object -First 15 | ForEach-Object { '{0}={1} ({2})' -f $_.id, $_.nome, $_.nivel }) -join '; ')
+    'vistas 3D: ' + ((@($i.vistas3d) | Select-Object -First 15 | ForEach-Object { '{0}={1} (corte {2})' -f $_.id, $_.nome, $_.corte }) -join '; ')
     @($i.tipos) | Where-Object { $_.tubos -gt 0 } | ForEach-Object { 'tipo {0} "{1}" juncao={2} [{3}] tubos={4} amostra={5}' -f $_.id, $_.nome, $_.juncao, (@($_.juncoes) -join ' / '), $_.tubos, $_.amostra }
     'aparelhos: ' + ((@($i.aparelhos) | Select-Object -First 25) -join '; ')
 }
 elseif ($Acao -eq 'montar') {
-    $pm = @{ modo = 'montar'; vistaId = $VistaId; tuboReferencia = $TuboRef }; if ($Modelo) { $pm.origemGlobal = $true }
+    $pm = @{ modo = 'montar'; vistaId = $VistaId; tuboReferencia = $TuboRef }; if ($Modelo -or $Vista3d) { $pm.origemGlobal = $true }
     $pm.casos = @($Def.casos | Where-Object { [string]$_.modelo -eq $Modelo })
     $texto = PonteTexto $pm 300
     $lay = ($texto | ConvertFrom-Json).layout
@@ -451,14 +458,15 @@ elseif ($Acao -eq 'layout') {
 elseif ($Acao -eq 'rodar') {
     $mapa = Get-Content -LiteralPath (Join-Path $Saida $ArqComandos) -Raw -Encoding UTF8 | ConvertFrom-Json
     $layout = Get-Content -LiteralPath $ArqLayout -Raw -Encoding UTF8 | ConvertFrom-Json
-    # Sem lista: as execucoes do alvo (as marcadas "alvo": "proprio" so rodam no Hidro) cujo comando o alvo tem.
+    # Sem lista: as execucoes do alvo (as marcadas "alvo": "proprio" so rodam no Hidro) cujo comando o alvo tem; em 3D, so as marcadas "vista": "3d".
     $lista = @($Def.execucoes | Where-Object { [string]$_.modelo -eq $Modelo -and
         ([string]$_.alvo -eq '' -or [string]$_.alvo -eq $Alvo) -and
-        $(if ($Execucoes.Count) { $Execucoes -contains $_.id } else { $mapa.($_.comando).id }) })
+        ([string]$_.vista -eq '' -or [string]$_.vista -eq $(if ($Vista3d) { '3d' } else { 'planta' })) -and
+        $(if ($Execucoes.Count) { $Execucoes -contains $_.id } else { $mapa.($_.comando).id -and (-not $Vista3d -or $_.vista) }) })
     $ausentes = @($Execucoes | Where-Object { $_ -notin $lista.id })
-    if ($ausentes.Count) { throw ('Execucao ausente para o modelo e alvo selecionados: ' + ($ausentes -join ', ')) }
+    if ($ausentes.Count) { throw ('Execucao ausente para o modelo, o alvo e a vista selecionados: ' + ($ausentes -join ', ')) }
     foreach ($ex in $lista) {
         try { Rodar $ex $mapa $layout }
-        catch { "{0} FALHOU: {1}" -f $ex.id, $_.Exception.Message; if ($_.Exception.Message -match 'Ponte sem resultado|Entrada abortada|nao esta ativa|Feche os outros|nao salvas|nao iniciou') { 'Bancada interrompida.'; break } }
+        catch { "{0} FALHOU: {1}" -f $ex.id, $_.Exception.Message; if ($_.Exception.Message -match 'Ponte sem resultado|Entrada abortada|nao esta ativa|Feche os outros|nao salvas|nao iniciou|minimizado') { 'Bancada interrompida.'; break } }
     }
 }

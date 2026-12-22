@@ -142,7 +142,7 @@
           "grupo": "Ramal",
           "icone": "aparar-ramal",
           "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.ApararRamal",
-          "dica": "Apara ou prolonga os dois tubos e liga os lados indicados por um cotovelo, no ângulo que o ramal já tem. Se o ramal tiver uma ponta já ligada, fica o lado dela, mesmo com o clique do outro lado, e a peça ligada anda junto."
+          "dica": "Apara ou prolonga os dois tubos e liga os lados indicados por um cotovelo, no ângulo que o ramal já tem. Se o ramal tiver uma ponta já ligada, fica o lado dela, mesmo com o clique do outro lado, e a peça ligada anda junto. Em planta, do tubo vertical cortado fica a parte de cima."
         },
         {
           "id": "ApararRamalDeclividade",

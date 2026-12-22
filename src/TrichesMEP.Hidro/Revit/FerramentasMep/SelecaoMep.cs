@@ -52,10 +52,11 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
         {
             var selecao = PedirPontoNoTrecho(ui, pedido, excluir);
             if (selecao.Ponto != null) return selecao;
-            if (escolherLado)
-                throw new InvalidOperationException("As pontas se sobrepõem nesta vista. Escolha o lado do tubo em um corte ou em 3D.");
             var eixo = ((LocationCurve)selecao.Tubo.Location).Curve;
-            return (selecao.Tubo, eixo.Evaluate(0.5, true));
+            if (!escolherLado) return (selecao.Tubo, eixo.Evaluate(0.5, true));
+            // Visto de topo, fica a parte voltada para o observador: em planta, a de cima, como no plugin de referência.
+            double paraOObservador = (eixo.GetEndPoint(1) - eixo.GetEndPoint(0)).DotProduct(ui.ActiveView.ViewDirection);
+            return (selecao.Tubo, NoEixo(eixo, paraOObservador > 0 ? 1 : 0));
         }
 
         // Ponto nulo indica que a projeção da vista não permite distinguir os lados do tubo.
@@ -73,13 +74,17 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             XYZ normal = raio.Normalize();
             // Na planta o Z do GlobalPoint pode ser o da vista. Usamos a projeção ao longo do raio de seleção.
             XYZ projetado = d - normal * d.DotProduct(normal);
-            double escala = projetado.DotProduct(projetado);
-            if (escala < d.DotProduct(d) * 1e-12)
+            // Até 1° da direção da vista, a folga de Vetor.Vertical: num tubo visto de topo, o lado em que o clique cai é acaso.
+            if (projetado.GetLength() <= d.GetLength() * Math.Sin(Math.PI / 180))
                 return (tubo, null);
-            double t = (clique - a).DotProduct(projetado) / escala;
-            // Nunca na ponta exata: para o Tê, clique na ponta quer dizer ponta já ligada (FluxoRamal.Aplicar).
-            double folga = 2 * TracadoRamal.ToleranciaDeLigacaoMm / Medida.MmPorPe / d.GetLength();
-            return (tubo, a + d * Math.Max(folga, Math.Min(1 - folga, t)));
+            return (tubo, NoEixo(eixo, (clique - a).DotProduct(projetado) / projetado.DotProduct(projetado)));
+        }
+
+        // Nunca na ponta exata: para o Tê, clique na ponta quer dizer ponta já ligada (FluxoRamal.Aplicar).
+        private static XYZ NoEixo(Curve eixo, double t)
+        {
+            double folga = 2 * TracadoRamal.ToleranciaDeLigacaoMm / Medida.MmPorPe / eixo.Length;
+            return eixo.Evaluate(Math.Max(folga, Math.Min(1 - folga, t)), true);
         }
 
         private sealed class FiltroDeTrecho : ISelectionFilter

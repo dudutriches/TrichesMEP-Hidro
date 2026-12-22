@@ -27,7 +27,7 @@ Os nomes do plugin de referência (aba da faixa, classes dos comandos, pasta e t
 - `bancada.ps1` recusa rodar com outro documento aberto; com `-PermitirOutrosSalvos`, aceita outros documentos só se estiverem salvos.
 - Os cliques vão pelo `entrada.ps1`, que confere que a janela da frente e a janela sob o cursor são do Revit. Esc nunca vai pelo teclado global: segue por mensagem para a janela da vista. Diálogo padrão do Windows recebe por mensagem Enter ou, quando a execução tem `janela`, o clique no botão com esse texto, como `"Cancelar"` ou `"Desconectar"` (Esc, se não houver esse botão). As janelas do próprio plugin que sobram recebem WM_CLOSE 3 s depois do último passo ou no fim do prazo.
 - Durante `rodar`, o mouse e o teclado ficam com a bancada: não use o computador.
-- Com `-PorMensagem`, os cliques vão por mensagem só para a janela da vista do Revit, sem mover o cursor nem trocar a janela da frente. Serve com a tela bloqueada, quando o `entrada.ps1` aborta por não achar o Revit na frente. O `meta.json` grava `entrada`: `real` ou `mensagem`.
+- Com `-PorMensagem`, os cliques vão por mensagem só para a janela da vista do Revit, sem mover o cursor nem trocar a janela da frente. Serve com a tela bloqueada, quando o `entrada.ps1` aborta por não achar o Revit na frente. A janela do Revit pode ficar atrás das outras, mas não minimizada: a bancada para com "Revit minimizado". O `meta.json` grava `entrada`: `real` ou `mensagem`.
 
 ## Uso
 
@@ -50,7 +50,7 @@ Execuções com `"explorar": true` não têm passos conhecidos: a bancada posta 
 
 Depois de mapear os comandos de cada alvo, execute E21–E25 no modelo padrão e E50 com `-Modelo esgoto`. O comparador mede a posição da boca ligada em relação ao caso original e o vetor até a ponta livre, com tolerância de 1 mm. Ele confere também o comprimento e o DN de cada tubo novo, inclusive quando um tê dá origem a duas extensões.
 
-E67 e E70 partem de tubos idênticos com ambas as pontas livres. Os cliques perto de extremos opostos devem produzir saídas para lados opostos. E68 exercita a esquerda numa prumada com uma única boca livre. E69 pede um cotovelo para cima numa prumada cuja ponta já está voltada para cima e permite conferir a recusa e a integridade do modelo. Rode cada alvo numa cópia QA com o caso no estado inicial.
+E67 e E70 partem de tubos idênticos com ambas as pontas livres. Os cliques perto de extremos opostos devem produzir saídas para lados opostos. E68 exercita a esquerda numa prumada com uma única boca livre. E69 pede um cotovelo para cima numa prumada cuja ponta já está voltada para cima e permite conferir a recusa e a integridade do modelo. Na referência, a saída do E68 foi para −Y, para baixo na vista; no Hidro, vai para a esquerda da vista. O E155 repete o E68 com a prumada 0,5 mm fora do prumo, na direção X: nos dois alvos, a saída fica a 90° do desvio em planta. A verificação da ponta só confere que ela é horizontal; o lado aparece na comparação. Rode cada alvo numa cópia QA com o caso no estado inicial.
 
 ### Tê, Aparar ramal e Alinhar ramal
 
@@ -89,18 +89,25 @@ Antes, compile uma revisão nova da DLL, porque as revisões até a R9 não grav
 - E87, E92 e E94: Alinhar 3D, Conectar e alinhar e a cadeia com pré-seleção, com o móvel ligado a joelho e tubo seguinte, como nos casos em que o Revit abriu o diálogo dele no uso real. Com `"janela": "Cancelar"`, a bancada aciona por mensagem o botão Cancelar do diálogo, como no uso real, ou manda Esc se não houver esse botão; o `meta.json` grava a ação usada (o texto do botão ou `esc`). O E93 repete o E92 com o botão Desconectar: a ligação nova fica e o joelho se solta do móvel. O Enter nesse diálogo aciona o Cancelar. O comparador acusa `dialogos do Revit: referencia N, proprio M` quando o número de diálogos do Revit muda entre os alvos.
 - E112 e E113, só no Hidro e no modelo de esgoto: Junção ortogonal a 45° com o coletor criado antes do ramal e, no E113, o ramal criado antes, para a rede dele ser a mais antiga. No E113, a montagem deve ficar e as duas metades do coletor devem acabar na mesma rede.
 - E95: Tê com o ramal criado antes do principal, para a rede do ramal ser a mais antiga; o E10, com o principal criado antes, é o controle. O comparador tira os sistemas de tubulação das peças criadas e mostra ao lado o número de sistemas novos de cada alvo, quando ele muda: o Tê da referência costuma deixar um sistema extra.
+- E128 a E132, E134, E136 e E137: Aparar e Tê com um tubo vertical, na vista 3D (`"vista": "3d"` na execução). No E128 (Aparar, modelo de esgoto), a prumada tem a ponta livre 100 mm acima do ramal, que está 8 mm fora do plano e com a ponta distante ligada. No E131, o Tê recebe o mesmo ramal, com a prumada inteira. O E129 (Aparar) e o E130 (Tê), também no esgoto, têm o principal horizontal e o ramal vertical. O E132 (Aparar, modelo padrão) tem a prumada desenhada para cima e o ramal solto. O E136 tem a prumada abaixo do ramal, e o E137, o ramal com 2% de caimento, que os dois alvos recusam porque o Revit não monta o cotovelo. Com os dois tubos em planta, o Revit põe a peça sempre do mesmo lado; no plano vertical, a ordem em que o comando entrega as bocas decide de que lado ficam a bolsa e a luva da família. Por isso o comparador confere também a porta de cada peça e a direção dela (`porta N (x, y, z)`).
+- E133 a E135, no modelo de esgoto: principal DN 100 e ramal DN 50, no Aparar em planta (E133), no Aparar com a prumada (E134, na vista 3D) e no Tê (E135). Medem o DN da peça e o lado em que entra a redução, que nesse modelo é excêntrica. O E150 e o E151 repetem o Aparar no modelo padrão, onde ela é concêntrica, com DN 100 e DN 75: no primeiro, o principal é o maior; no segundo, o ramal.
+- E138 e E139: Cotovelo para cima e para baixo no modelo de esgoto, com a peça de PVC, que tem bolsa e luva. São o E21 e o E22 do modelo padrão.
+- E140 a E149, no modelo de esgoto: Aparar e Tê em planta com um tubo vertical (`"vista": "planta"`), em que as duas partes dele caem no mesmo ponto da vista. O E140, o E141 e o E142 repetem em planta o E128, o E129 e o E130; o E148 tem a prumada abaixo do ramal. Nesses quatro, o encontro cai fora do tubo vertical, que fica inteiro. No E143 e no E144, o ramal encontra a prumada no meio, desenhada para baixo e para cima; no E145 (Aparar) e no E146 (Tê), o ramal vertical cruza o principal; no E149, o plano de corte da vista passa pela prumada, mais perto da ponta de baixo. Deve ficar a parte de cima. No E147, a ponta de baixo da prumada já está ligada: a referência mantém a parte de cima e deixa solto o joelho de baixo; o Hidro recusa.
+- E153, E154, E157 e E159 a E161, no modelo de esgoto e em planta: o tubo vertical 0,5 mm fora do prumo. No E153 (Aparar) e no E161 (Alinhar ramal), o desvio aponta na direção do ramal; até o pacote `r08`, o Hidro recusava os tubos como paralelos em planta. No E154 (Tê), o desvio fica a 80° do ramal, que o Hidro girava 10°; ele deve continuar na direção em que foi desenhado. No E157 (Aparar), o clique cai do lado do eixo que levaria à parte de baixo, e deve ficar a de cima. Ele roda com a vista ampliada (`"margemMm": 120` em volta dos tubos, no lugar de 1200), porque de longe o `r08` também mantinha a de cima. No E159 (Aparar) e no E160 (Tê), o vertical é o ramal; o Hidro recusava o Tê.
+
+O campo `esperado` diz como a execução tem de terminar nos dois alvos; no E133, no E134 e no E147, em que o Hidro recusa de propósito, ele vale para a referência, e a diferença aparece no resumo. Sem ele, dois alvos que recusam sem mexer em nada contam como iguais, o que serve para os casos de recusa e não para os que medem a peça montada.
 
 Rode E87, E92, E93 e E94 por último, cada um numa chamada `-Execucoes` própria: a bancada segue a ordem do `casos.json`, não a da lista, e um diálogo que não fecha interrompe a chamada.
 
 ```powershell
 $alvo = 'referencia'                            # 'proprio' nas rodadas do Hidro
-$ex = 'E10,E71,E72,E73,E74,E75,E76,E77,E78,E79,E80,E81,E82,E83,E84,E85,E86,E88,E89,E90,E91,E95,E97,E98,E99,E100,E101,E105,E106,E107,E108,E109,E111,E114,E116,E124,E125'
+$ex = 'E10,E71,E72,E73,E74,E75,E76,E77,E78,E79,E80,E81,E82,E83,E84,E85,E86,E88,E89,E90,E91,E95,E97,E98,E99,E100,E101,E105,E106,E107,E108,E109,E111,E114,E116,E124,E125,E150,E151,E68,E155'
 if ($alvo -eq 'proprio') { $ex += ',E62' }        # só existe para o Hidro
 & .\bancada.ps1 -Acao estado
 & .\bancada.ps1 -Acao preparar -Modelo esgoto
 & .\bancada.ps1 -Acao referencia -Alvo $alvo
 & .\bancada.ps1 -Acao montar -Modelo esgoto
-& .\bancada.ps1 -Acao rodar -Alvo $alvo -Modelo esgoto -Execucoes E96,E102,E103,E104,E110,E115,E121,E122,E123    # no Hidro, mais E112,E113
+& .\bancada.ps1 -Acao rodar -Alvo $alvo -Modelo esgoto -Execucoes E96,E102,E103,E104,E110,E115,E121,E122,E123,E133,E135,E138,E139,E140,E141,E142,E143,E144,E145,E146,E147,E148,E149,E153,E154,E157,E159,E160,E161    # no Hidro, mais E112,E113
 & .\bancada.ps1 -Acao preparar
 & .\bancada.ps1 -Acao montar
 & .\bancada.ps1 -Acao rodar -Alvo $alvo -Execucoes $ex
@@ -108,10 +115,22 @@ if ($alvo -eq 'proprio') { $ex += ',E62' }        # só existe para o Hidro
 & .\bancada.ps1 -Acao rodar -Alvo $alvo -Execucoes E92
 & .\bancada.ps1 -Acao rodar -Alvo $alvo -Execucoes E93
 & .\bancada.ps1 -Acao rodar -Alvo $alvo -Execucoes E94
+& .\bancada.ps1 -Acao descartar
+```
+
+Os casos com `"vista": "3d"` rodam numa vista 3D ortográfica, em que o clique mostra qual parte do tubo vertical manter. O `vista3dId` da configuração local dá a vista em cada modelo; `-Acao inventario` lista as que existem. Com `-Vista3d`, a bancada desliga a caixa de corte dessa vista ao montar os casos e só clica se o tubo pedido for o primeiro na frente do ponto. Comece por uma cópia sem casos:
+
+```powershell
+& .\bancada.ps1 -Acao preparar -Modelo esgoto -Vista3d
+& .\bancada.ps1 -Acao montar -Modelo esgoto -Vista3d
+& .\bancada.ps1 -Acao rodar -Alvo $alvo -Modelo esgoto -Vista3d -Execucoes E128,E129,E130,E131,E134,E136,E137
+& .\bancada.ps1 -Acao preparar -Vista3d
+& .\bancada.ps1 -Acao montar -Vista3d
+& .\bancada.ps1 -Acao rodar -Alvo $alvo -Vista3d -Execucoes E132
 & .\bancada.ps1 -Acao descartar                  # na última sessão, encerrar
 ```
 
-Rode o bloco três vezes, com as cópias QA sem casos no começo de cada uma (o `preparar` só cria a cópia que falta; se a da pasta já tiver casos salvos, mova-a antes): referência; Hidro antes, com o pacote atual e `$alvo = 'proprio'`; Hidro depois, com o pacote dos ajustes e `$alvo = 'proprio'`. Com `descartar` no fim de cada rodada, as três cabem na mesma sessão do Revit: o Loader lê o `current.txt` a cada clique, então o pacote dos ajustes pode ser instalado com o Revit aberto, desde que a versão do assembly seja outra. Confira no log do Hidro a versão de cada rodada. Gere o `<antes.md>` assim que terminar a rodada do Hidro antes, porque o `analisar.py` usa o recibo mais recente de cada execução e alvo:
+Rode os dois blocos três vezes, com as cópias QA sem casos no começo de cada uma (o `preparar` só cria a cópia que falta; se a da pasta já tiver casos salvos, mova-a antes): referência; Hidro antes, com o pacote atual e `$alvo = 'proprio'`; Hidro depois, com o pacote dos ajustes e `$alvo = 'proprio'`. Com `descartar` no fim de cada rodada, as três cabem na mesma sessão do Revit: o Loader lê o `current.txt` a cada clique, então o pacote dos ajustes pode ser instalado com o Revit aberto, desde que a versão do assembly seja outra. Confira no log do Hidro a versão de cada rodada. Gere o `<antes.md>` assim que terminar a rodada do Hidro antes, porque o `analisar.py` usa o recibo completo mais recente de cada execução e alvo:
 
 ```powershell
 python -I analisar.py <.local>\ensaios-revit\ferramentas-mep\recibos <antes.md> --comparar    # depois da rodada do Hidro antes

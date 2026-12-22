@@ -32,8 +32,10 @@ O comparador confere posição e diâmetro dos tubos, peças criadas e alteradas
 | Alinhar 3D | E76, E86, E87 | 0 de 3 | 3 de 3 |
 | Conectar | E79, E88 a E91, E96 | 2 de 6 | 5 de 6 (diferem E79) |
 | Conectar e Alinhar, também em cadeia | E92 a E94 | 0 de 3 | 3 de 3 |
-| Casos de novembro | E01 a E07, E10 a E16, E30 a E33, E35, E36, E40 a E46, E49 | 1 de 1 | 27 de 28 (diferem E41) |
-| **Total** | 77 | 9 de 40 | 72 de 77 |
+| Casos de novembro | E01 a E04, E06, E07, E10 a E16, E30 a E32, E35, E36, E40 a E46 | 1 de 1 | 24 de 25 (diferem E41) |
+| **Total** | 74 | 9 de 40 | 69 de 74 |
+
+E05, E33 e E49 também rodaram, mas não contam: a bancada cancelou os dois plugins, por falta de passo (E05 e E33) ou porque o clique no aparelho não pegou (E49).
 
 A 1.0.2 não passou por E01 a E07, E11 a E16, E30 a E33, E35, E36, E40 a E46, E49, E110, E111, E114 a E116, E121 a E125. As de novembro foram conferidas nas [etapas de 26/11](#ferramentas-mep-etapa-1-em-26112026); as outras entraram depois da rodada dela.
 
@@ -54,9 +56,64 @@ Só no Hidro:
 - **Junção Ortogonal a 45°** no modelo de esgoto: montou com o coletor criado antes do ramal (E112) e com o ramal criado antes (E113). No E113, a rede que ficou foi a do ramal, nas duas metades do coletor.
 - **Conectar:** recusou o tubo fixado (E60), ligou a cadeia de três tubos ao lado de uma parede (E61) e montou com redução os colineares de DN 100 e DN 75 (E62).
 
-As 16 etapas do `tools/verificar.ps1` passaram com o código final: 1429 testes, nenhuma falha. A [integração em projeto temporário](../tests/nativo/LEIA-ME.md#integração-das-ferramentas-mep-sem-modelo-de-bancada) passou nos cinco casos com um build da mesma manhã, anterior aos últimos ajustes no Tê, no Aparar, no Alinhar Ramal e na seleção, que ela não exercita. O pacote ensaiado tem MVID `85ea1070-c18f-4e62-a52d-cd9ee6a44b5c` no Hidro e `effbde51-bc0d-4d63-912e-81b5c6651787` no Core. Depois dele só mudaram textos, inclusive quatro dicas da faixa.
+A [integração em projeto temporário](../tests/nativo/LEIA-ME.md#integração-das-ferramentas-mep-sem-modelo-de-bancada) passou nos cinco casos com um build da mesma manhã, anterior aos últimos ajustes no Tê, no Aparar, no Alinhar Ramal e na seleção, que ela não exercita. O pacote ensaiado tem MVID `85ea1070-c18f-4e62-a52d-cd9ee6a44b5c` no Hidro e `effbde51-bc0d-4d63-912e-81b5c6651787` no Core. Depois dele mudaram textos e o que a próxima seção descreve.
 
-Não coberto: clique com o mouse, projeto real, a sonda própria da Junção Ortogonal e o Tê com as duas pontas do ramal ligadas. **Desconectar**, **Girar**, os quatro **Cotovelos**, **Extensão de Tubo** e **Apagar Sistema** não mudaram e não foram repetidos.
+### Projeto real e tubo vertical
+
+Ainda em 22/12/2026, os dois plugins rodaram na cópia de um projeto real, com os cliques também por mensagem. Cada execução partiu da cópia recém-aberta, fechada depois sem salvar. Foram comparados os dois tubos, o que está ligado a eles até a quarta ligação (ao todo, 9 elementos no par de esgoto e 10 no de aço) e os tubos e peças que o comando criou.
+
+O primeiro par é o dos dois tubos em que a 1.0.2 tinha recusado o **Aparar Ramal** no uso: uma prumada DN 75 de esgoto e um ramal com a ponta distante ligada, 7,9 mm fora do plano dela. O segundo é de aço rosqueado, com diâmetros diferentes: um tubo vertical DN 25 e um horizontal DN 20, os dois com uma ponta ligada; três peças que cobriam o par foram escondidas na vista da cópia.
+
+| Par | Comando, na vista 3D | Referência | Hidro `r08` |
+|---|---|---|---|
+| Esgoto | Aparar Ramal, com dois cliques diferentes | leva o ramal 7,9 mm e monta o joelho | igual |
+| Esgoto | Alinhar Ramal | leva o ramal 7,9 mm | igual |
+| Esgoto | Alinhar 3D e Conectar e Alinhar | abrem o diálogo do Revit; com **Cancelar**, nada muda | igual |
+| Esgoto | Tê, Conectar, e Tê, Aparar e Alinhar Ramal com Declividade | recusam | igual |
+| Aço | Aparar Ramal, com cada tubo no papel de principal | monta o joelho DN 20 com a luva de redução | igual |
+| Aço | Tê | monta o tê DN 25 com saída DN 20 | igual |
+
+"Igual" é diferença de 0,000 mm.
+
+Em planta, o mesmo clique do primeiro par no Aparar Ramal pegou outra prumada, a de cima, que fica no mesmo ponto da vista e já estava ligada embaixo. A referência desceu 746 mm a ponta dela, por cima das peças existentes, e a ligou ao joelho novo; a junção em que ela estava ficou com a boca solta. O Hidro recusou e mandou clicar em um corte ou em 3D, como no E147.
+
+Com o `r05`, o joelho do Aparar ficava no lugar certo, mas virado: a luva e o anel saíam no ramal, não na prumada. A bancada não mostrava isso, porque só tinha tubos na horizontal nesse comando e o comparador não olhava as portas da peça. O comparador passou a conferir a porta e a direção de cada boca, e entraram as execuções E128 a E151, com tubo vertical e com diâmetros diferentes:
+
+| Execução | Referência | Hidro `r05` | Hidro `r08` |
+|---|---|---|---|
+| E128, E129, E132 e E136, Aparar em 3D com um tubo vertical | monta | monta com o joelho virado | igual |
+| E130 e E131, Tê em 3D com um tubo vertical | monta | igual | igual |
+| E140 e E141, Aparar, e E142, Tê, em planta com um tubo vertical | monta | recusa o clique | igual |
+| E143 a E146, E148 e E149, em planta, com o tubo vertical cortado (no E148, prolongado) | monta e, do tubo cortado, mantém a parte de cima | não rodou | igual |
+| E147, em planta, com a ponta de baixo da prumada já ligada | mantém a parte de cima e deixa solto o joelho de baixo | não rodou | recusa |
+| E137, Aparar com o ramal a 2% | recusa | recusa | recusa |
+| E133 e E134, Aparar com principal DN 100 e ramal DN 50 | monta com redução, e a ponta do principal sai 25 mm do eixo | recusa | recusa |
+| E150 e E151, Aparar com DN 100 e DN 75 no modelo padrão, de redução concêntrica | monta com redução | não rodou | igual |
+| E135, Tê com principal DN 100 e ramal DN 50 | monta | igual | igual |
+| E138 e E139, Cotovelo para Cima e para Baixo no esgoto | monta | igual | igual |
+
+Das 24 execuções novas, 21 têm o mesmo resultado nos dois plugins; diferem E133, E134 e E147.
+
+Com o `r08` foram repetidas também as 53 execuções de Aparar Ramal, Tê e Alinhar Ramal da primeira tabela, com o mesmo resultado: 49 iguais, e diferentes só E41, E73, E75 e E108. A Junção Ortogonal (E112 e E113) repetiu o que tinha montado com o `r05`, e os quatro Cotovelos (E21 a E24) saíram iguais aos da referência. O pacote tem MVID `eaaa8f01-58be-4de2-a58e-2276b63f29f7` no Hidro e `0c13e877-a7a8-4f3e-92a5-fd4842c24516` no Core.
+
+Até aqui, os tubos verticais da bancada estavam no prumo exato. A revisão final do código apontou que um desvio de centésimos de milímetro já os tirava da regra. Mais oito execuções, em planta, mediram isso com o tubo vertical 0,5 mm fora do prumo; o E68, no prumo exato, é o controle do E155:
+
+| Execução | Referência | Hidro `r08` | Hidro `r09` |
+|---|---|---|---|
+| E153, Aparar, com o desvio na direção do ramal | monta | recusa os tubos como paralelos | igual |
+| E154, Tê, com o desvio a 80° do ramal | monta sem girar o ramal | gira o ramal 10°, e a ponta distante anda 261 mm | igual |
+| E157, Aparar, com a vista ampliada e o clique a 30 mm do eixo | mantém a parte de cima | mantém a de baixo | igual |
+| E159, Aparar, com o ramal vertical | monta | igual | igual |
+| E160, Tê, com o ramal vertical | monta | recusa | igual |
+| E161, Alinhar Ramal, com o desvio na direção do ramal | alinha | recusa os tubos como paralelos | igual |
+| E155, Cotovelo para a Esquerda | sai a 90° do desvio em planta | igual | igual |
+| E68, Cotovelo para a Esquerda no prumo exato | vira para −Y, para baixo na vista | vira para a esquerda da vista | vira para a esquerda da vista |
+
+O E68 fica diferente por escolha registrada no design. O `r09` repetiu também E46 e E140 a E149, em planta, com o mesmo resultado do `r08`. As outras execuções e o projeto real não foram repetidos com ele: ali, cada tubo está no prumo exato ou a mais de 1° dele, e o cálculo é o mesmo. O pacote tem MVID `bf5bc637-8e1c-4a6b-a456-ef45c3e8ad76` no Hidro e `9d654f92-4550-4c72-a68e-7c8cdaf75a43` no Core.
+
+As 16 etapas do `tools/verificar.ps1` passaram com o código final: 1434 testes, nenhuma falha.
+
+Não coberto: clique com o mouse, outros tubos do projeto real, a sonda própria da Junção Ortogonal e o Tê com as duas pontas do ramal ligadas. **Conectar**, **Conectar e Alinhar** e **Alinhar 3D** não mudaram do `r05` para o `r09` e, na bancada, não foram repetidos. **Desconectar**, **Girar**, **Extensão de Tubo** e **Apagar Sistema** não mudaram e não foram repetidos.
 
 ## Verificação de 20/12/2026 na branch `refactor/desembaracar-hidro`
 
@@ -184,7 +241,7 @@ A [bancada das ferramentas MEP](../tests/nativo/ferramentas-mep/LEIA-ME.md) rodo
 | Conectar | E01–E04 | iguais: colineares; paralelos afastados (−500, −400, 0); fixo com 1% de declividade (−500, 0, −15); o L recusado com aviso |
 | Conectar e alinhar | E06, E07 | iguais: paralelos afastados e móvel girado 15° em planta |
 | Cadeias | E05, E33, E35, E36 | iguais; −300 e −600 mm em C32; E05 e E33 cancelados nos dois por falta de passos na bancada |
-| Desconectar e Desconectar tudo | E08, E09, E34 | iguais |
+| Desconectar e Desconectar tudo | E08, E09, E34 | E08 e E34 iguais; no E09, a bancada cancelou os dois, por falta de passo |
 | Alinhar 3D | E16 | igual: translada sem ligar |
 | Girar | E17–E20, E27–E29, E47, E48 | iguais: 45°, 90° e 180° somando; recusa com as duas pontas ligadas; joelho de esgoto |
 | Conectar no esgoto | E49 | inconclusivo: nos dois plugins o clique no aparelho não virou o elemento fixo |

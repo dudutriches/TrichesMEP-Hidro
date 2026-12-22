@@ -109,6 +109,24 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Contains("giroMaximoGraus: tolerancia)", te);
         }
 
+        [Fact]
+        public void ApararDaAoCotoveloABocaDoRamalAntesDaPrincipal()
+        {
+            // No plano horizontal o Revit normaliza a peça. No vertical, a ordem das bocas decide de que lado nascem a bolsa e a luva da família.
+            string aparar = File.ReadAllText(Path.Combine(Repositorio.Raiz, "src", "TrichesMEP.Hidro", "Revit", "FerramentasMep", "FluxoApararRamal.cs"));
+            Assert.Contains("NewElbowFitting(derivado.Boca, tronco.Boca)", aparar);
+        }
+
+        [Fact]
+        public void TuboVistoDeTopoMantemAParteVoltadaParaQuemOlha()
+        {
+            // O Core recebe o ponto já escolhido, e a escolha em planta só a bancada exercita (E140 a E149 e E157).
+            string selecao = File.ReadAllText(Path.Combine(Repositorio.Raiz, "src", "TrichesMEP.Hidro", "Revit", "FerramentasMep", "SelecaoMep.cs"));
+            Assert.Contains("projetado.GetLength() <= d.GetLength() * Math.Sin(Math.PI / 180)", selecao);
+            Assert.Contains("(eixo.GetEndPoint(1) - eixo.GetEndPoint(0)).DotProduct(ui.ActiveView.ViewDirection)", selecao);
+            Assert.Contains("NoEixo(eixo, paraOObservador > 0 ? 1 : 0)", selecao);
+        }
+
         private static bool EhComando(Type tipo) => tipo != null && tipo.IsPublic && !tipo.IsAbstract
             && tipo.GetConstructor(Type.EmptyTypes) != null
             && tipo.GetInterfaces().Any(i => i.FullName == "Autodesk.Revit.UI.IExternalCommand");

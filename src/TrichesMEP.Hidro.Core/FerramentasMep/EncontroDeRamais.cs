@@ -103,7 +103,8 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
         {
             Ponto normal = Vetorial(u, v), delta = Subtrair(r, p);
             double quadrado = Produto(normal, normal);
-            if (quadrado < EpsilonDirecao * EpsilonDirecao)
+            // Duas prumadas pouco fora do prumo não são paralelas, mas só se encontrariam a quilômetros.
+            if (quadrado < EpsilonDirecao * EpsilonDirecao || (Vertical(u) && Vertical(v)))
                 throw new InvalidOperationException("Os tubos são paralelos e não definem um encontro.");
             return (Produto(Vetorial(delta, v), normal) / quadrado, Produto(Vetorial(delta, u), normal) / quadrado);
         }
@@ -121,7 +122,6 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
 
         private static int ExtremoDistante(double encontro, double comprimento) => encontro < comprimento / 2 ? 1 : 0;
         private static Ponto Planta(Ponto p) => new Ponto(p.X, p.Y, 0);
-        private static bool Vertical(Ponto direcao) => Norma(Planta(direcao)) < EpsilonDirecao;
 
         private static Ponto Direcao(Ponto a, Ponto b)
         {

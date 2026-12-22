@@ -133,6 +133,8 @@ public static class TaskCommand
         var plantas = new FilteredElementCollector(doc).OfClass(typeof(ViewPlan)).Cast<ViewPlan>()
             .Where(v => !v.IsTemplate && v.ViewType == ViewType.FloorPlan)
             .Select(v => new { id = v.Id.IntegerValue, nome = v.Name, nivel = v.GenLevel == null ? null : v.GenLevel.Name }).ToArray();
+        var vistas3d = new FilteredElementCollector(doc).OfClass(typeof(View3D)).Cast<View3D>().Where(v => !v.IsTemplate && !v.IsPerspective)
+            .Select(v => new { id = v.Id.IntegerValue, nome = v.Name, corte = v.IsSectionBoxActive }).ToArray();
         var tubos = new FilteredElementCollector(doc).OfClass(typeof(Pipe)).Cast<Pipe>().ToList();
         var tipos = new FilteredElementCollector(doc).OfClass(typeof(PipeType)).Cast<PipeType>().Select(t =>
         {
@@ -149,7 +151,7 @@ public static class TaskCommand
         }).ToArray();
         var aparelhos = new FilteredElementCollector(doc).OfClass(typeof(FamilySymbol)).OfCategory(BuiltInCategory.OST_PlumbingFixtures)
             .Cast<FamilySymbol>().Select(s => s.FamilyName + " : " + s.Name).Distinct().OrderBy(x => x).ToArray();
-        return new { plantas, tipos, aparelhos };
+        return new { plantas, vistas3d, tipos, aparelhos };
     }
 
     // Abre (ou ativa) somente a copia QA da bancada e a vista de ensaio. Copia ainda fechada: vinculos descarregados
@@ -262,14 +264,36 @@ public static class TaskCommand
                 return new[] { (int)Math.Round(ret.Left + rel.DotProduct(dir) / largura * (ret.Right - ret.Left)),
                     (int)Math.Round(ret.Bottom - rel.DotProduct(cima) / altura * (ret.Bottom - ret.Top)) };
             }).ToArray();
+        var v3 = v as View3D;
+        if (pontosMm != null && v3 != null)
+        {
+            // Em 3D outro elemento pode ficar na frente do ponto do clique: o script confere antes de lancar o comando.
+            var raio = new ReferenceIntersector(v3) { FindReferencesInRevitLinks = false, TargetType = FindReferenceTarget.Element };
+            d["naFrente"] = pontosMm.Select(item =>
+            {
+                ReferenceWithContext achado = raio.FindNearest(Mm3(item) + 3000 * v.ViewDirection, v.ViewDirection.Negate());
+                return achado == null ? -1 : achado.GetReference().ElementId.IntegerValue;
+            }).ToArray();
+        }
         return d;
     }
 
     private static void Enquadrar(UIDocument ui, Dictionary<string, object> pedido)
     {
+        UIView v = ui.GetOpenUIViews().Single(x => x.ViewId == ui.ActiveView.Id);
+        var v3 = ui.ActiveView as View3D;
+        if (v3 != null)
+        {
+            // Em 3D os pontos do caso sao projetados no plano da vista; o retangulo so descreve a planta.
+            QaCommon.Require(!v3.IsPerspective, "A vista 3D da bancada precisa ser ortografica.");
+            List<XYZ> pts = QaCommon.Array(pedido["pontosMm"]).Select(Mm3).ToList();
+            XYZ o = pts.Aggregate(XYZ.Zero, (s, p) => s + p) / pts.Count, dir = v3.RightDirection, cima = v3.UpDirection;
+            double h = Pe(600) + pts.Max(p => Math.Max(Math.Abs((p - o).DotProduct(dir)), Math.Abs((p - o).DotProduct(cima))));
+            v.ZoomAndCenterRectangle(o - h * (dir + cima), o + h * (dir + cima));
+            return;
+        }
         object[] a = QaCommon.Array(pedido["retanguloMm"]);
         double z = pedido.ContainsKey("zMm") ? Pe(pedido["zMm"]) : 0;
-        UIView v = ui.GetOpenUIViews().Single(x => x.ViewId == ui.ActiveView.Id);
         v.ZoomAndCenterRectangle(new XYZ(Pe(a[0]), Pe(a[1]), z), new XYZ(Pe(a[2]), Pe(a[3]), z));
     }
 
@@ -367,6 +391,7 @@ public static class TaskCommand
             t.SetFailureHandlingOptions(f);
             t.Start();
             if (vista.CropBoxActive) vista.CropBoxActive = false;
+            if (vista is View3D && ((View3D)vista).IsSectionBoxActive) ((View3D)vista).IsSectionBoxActive = false;
             for (int i = 0; i < casos.Length; i++)
             {
                 var caso = QaCommon.Object(casos[i]);

@@ -140,13 +140,22 @@ def peca(e):
 def topologia(retrato):
     ids = {e['id']: e for e in retrato['elementos']}
     rot = {i: e.get('papel') or 'novo ' + peca(e) for i, e in ids.items()}
-    return {tuple(sorted((rot[e['id']], rot[r['dono']])))
+
+    def boca(e, porta):
+        # Na peça contam a porta e a direção dela: as mesmas ligações com outra porta em cada lado são uma peça virada.
+        # A grade só translada os casos, então a direção se compara entre sessões. O + 0.0 tira o zero negativo.
+        if not e.get('parte'):
+            return rot[e['id']]
+        d = next((x['direcao'] for x in e['conectores'] if x['id'] == porta), None)
+        return '%s porta %s %s' % (rot[e['id']], porta, tuple(round(x, 1) + 0.0 for x in d) if d else '')
+
+    return {tuple(sorted((boca(e, c['id']), boca(ids[r['dono']], r['porta']))))
             for e in retrato['elementos'] for c in e.get('conectores', []) for r in c.get('refs', []) if r['dono'] in ids}
 
 
 COMANDOS_DE_SAIDA = {'cotoveloCima', 'cotoveloBaixo', 'cotoveloEsquerda', 'cotoveloDireita', 'extensao'}
-CASOS_DE_PONTA = {e['id']: e for e in carregar(os.path.join(os.path.dirname(__file__), 'casos.json'))['execucoes']
-                  if 'verificarPonta' in e}
+EXECUCOES = {e['id']: e for e in carregar(os.path.join(os.path.dirname(__file__), 'casos.json'))['execucoes']}
+CASOS_DE_PONTA = {i: e for i, e in EXECUCOES.items() if 'verificarPonta' in e}
 
 
 def tubos_de_saida(meta, retrato, base, tol):
@@ -318,6 +327,18 @@ def comparar(dref, dpro, tol=1.0):
                              and (j.get('titulo') or '').startswith('Autodesk Revit')])
     if nativos(R[0]) != nativos(P[0]):
         achados.append('dialogos do Revit: referencia %d, proprio %d' % (nativos(R[0]), nativos(P[0])))
+    # Recibo antigo não tem o campo: então não há o que comparar.
+    vistas = [x[0].get('vista') for x in (R, P)]
+    if all(vistas) and vistas[0] != vistas[1]:
+        achados.append('vistas diferentes: referência %s, Hidro %s' % tuple(vistas))
+    # Sem isto, dois alvos que recusam sem mexer em nada contariam como iguais num caso que mede a montagem.
+    esperado = EXECUCOES.get(P[0]['execucao'], {}).get('esperado')
+    for nome, situ in (('referência', situacao(R[0], R[3])), ('Hidro', situacao(P[0], P[3]))):
+        if esperado and situ != esperado:
+            achados.append('%s: esperado %s, terminou %s' % (nome, esperado, situ))
+    # Clique perdido ou passo que faltou nos dois, sem recusa: ninguém agiu, e nada foi medido.
+    if situacao(R[0], R[3]) == situacao(P[0], P[3]) == 'cancelado pela bancada':
+        achados.append('a bancada cancelou os dois: nada foi medido')
     ok = lambda b: 'ok' if b else 'DIFERE'
     geometria = '—'
     if P[0]['comando'] in COMANDOS_DE_SAIDA:
@@ -383,12 +404,13 @@ def bloco(d):
 def main():
     pasta, saida = [a for a in sys.argv[1:] if not a.startswith('--')][:2]
     tabela, blocos = [], []
-    # Uma execucao repetida conta pelo recibo mais recente de cada alvo (o nome da pasta termina na data e hora).
+    # Uma execução repetida conta pelo recibo completo mais recente de cada alvo (o nome da pasta termina na data e hora).
+    # O meta.json é gravado por último: sem ele, a execução foi interrompida, e a pasta só conta se não houver outra.
     ultimos = {}
-    for d in sorted(glob.glob(os.path.join(pasta, 'E*-*'))):
+    for d in sorted(glob.glob(os.path.join(pasta, 'E*-*')), key=lambda d: (os.path.exists(os.path.join(d, 'meta.json')), d)):
         ultimos[(os.path.basename(d).split('-')[0], alvo_da_pasta(d))] = d
     comparacao = []
-    for ex in sorted({k[0] for k in ultimos}) if '--comparar' in sys.argv else []:
+    for ex in sorted({k[0] for k in ultimos if k[0] in EXECUCOES}) if '--comparar' in sys.argv else []:
         if (ex, 'referencia') in ultimos and (ex, 'proprio') in ultimos:
             try:
                 comparacao.append((ex,) + comparar(ultimos[(ex, 'referencia')], ultimos[(ex, 'proprio')]))

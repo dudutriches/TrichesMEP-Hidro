@@ -12,7 +12,7 @@
 
 **Fonte:** relatório `.local/ensaios-revit/ferramentas-mep/comparacao-uso-real-20261218.md` do clone principal (fora do git). Design: `docs/superpowers/specs/2026-11-25-ferramentas-mep-design.md`, com a emenda de 18/12.
 
-**Fora deste plano:** D5, D6, D11, D12 e os itens de gravidade baixa do relatório.
+**Fora deste plano:** D5, D11, D12 e os itens de gravidade baixa do relatório. O D6 (Aparar em planta com a prumada) ficou fora por falta de medida e entrou em 22/12, depois dela (decisão 13).
 
 **Tech Stack:** C# (net48, Revit 2023 API), xUnit, PowerShell e Python da bancada. Compilar e testar com o SDK em `..\TrichesMEP-Hidro\.local\toolchains\dotnet-8.0.428\dotnet.exe` (`tools/verificar.ps1 -DotNet ...`). Adaptado em 21/12/2026 sobre `main` (`v1.0.2`, `b4324cd`).
 
@@ -42,6 +42,9 @@
    - `TrechoParaEncaixe` recebe `giroMaximoGraus`, a tolerância do conector do projeto, no lugar do 1° fixo.
    - A assinatura pública de `EncontroDeRamais.Calcular` não muda.
 11. **Alinhar com as duas pontas ligadas (bancada de 22/12).** A referência recusa (E74), como a 1.0.2; `FluxoRamal.Aplicar` também recusa.
+12. **Ordem das bocas no Aparar (projeto real de 22/12).** `NewElbowFitting` recebe a boca do ramal e depois a do principal. Com os dois tubos na horizontal, o Revit normaliza a peça, e a bancada não mostrava diferença; com a prumada, o joelho saía virado.
+13. **Tubo vertical em planta (D6, bancada de 22/12).** Quando a vista mostra o tubo de topo, `SelecaoMep.PedirTrecho` devolve um ponto junto da ponta voltada para quem olha. A escolha do lado no Core não muda. Fica a parte de cima, como na referência (E143 a E146 e E149). Com a ponta de baixo já ligada (E147), continua a recusa da boca ocupada.
+14. **Prumada fora do prumo (revisão final de 22/12).** `Vetor.Vertical` trata como prumada o tubo a até 1° do prumo, como `PrumadaDeDescarga`, no Tê, no Aparar e no Alinhar Ramal; `SelecaoMep` usa a mesma folga para o tubo visto de topo. O limite antigo, de 1e-8, só aceitava o prumo exato, e a direção do desvio entrava na conta do ângulo em planta. Medido no Revit: a referência não segue o desvio nesses comandos (E153, E154, E157 e E159 a E161). Os Cotovelos ficam como estavam: no E155, a referência também sai a 90° do desvio.
 
 ## Tarefas
 
@@ -103,15 +106,18 @@ As tarefas 1 a 4 mexem em código e rodam em sequência, cada uma compilando e r
   - C88–C91 e C96: Conectar a 8°, 12°, 17° e 20° e, no esgoto, a 12°. C79: a 12°, com DN 100 e DN 75.
   - C92–C94: Conectar e Alinhar e a cadeia com o diálogo do Revit. C95: Tê com a rede do ramal mais antiga.
 - [x] Casos acrescentados em 22/12, para seguir as diferenças que a bancada mostrou: C97–C104 (Aparar e Alinhar Ramal com o ramal fora de 90°), C105–C111 e C116 (Tê dentro da tolerância: pivô, clique, ordem do desenho, esgoto e declividade), C112 e C113 (Junção Ortogonal a 45° e a rede mais antiga), C114 e C115 (Aparar com curva fechada), C121–C123 (ponta ligada com as peças de PVC) e C124 e C125 (ponta ligada com declividade no Tê e no Alinhar Ramal). A tomada no corpo do ramal ficou sem medida: nenhum dos dois modelos tem família de tomada.
+- [x] Casos acrescentados depois do projeto real, também em 22/12: C128–C132 e C136 (tubo vertical numa vista 3D), C140–C149 (tubo vertical em planta), C133–C135, C150 e C151 (diâmetros diferentes), C137 (ramal a 2%), C138 e C139 (Cotovelos com as peças de PVC) e C153–C155, C157 e C159–C161 (tubo vertical 0,5 mm fora do prumo). `-Vista3d` escolhe a vista 3D da configuração local.
 - [x] `bancada.ps1`: campo `janela` por execução, com o texto do botão, como `"Cancelar"` ou `"Desconectar"`: clica nesse botão do diálogo do Revit e, sem ele, manda Esc. Sem o campo, continua o Enter. Em 22/12 entraram `-PorMensagem`, para a tela bloqueada, e `descartar`, para repetir a rodada sem fechar o Revit.
-- [x] `analisar.py`: acusa quando só um alvo mostrou o diálogo do Revit e mostra a troca de `redeId` em "Alterados".
+- [x] `analisar.py`: acusa quando só um alvo mostrou o diálogo do Revit e mostra a troca de `redeId` em "Alterados". Desde o projeto real, compara também a porta e a direção de cada boca, que acusam a peça virada no mesmo lugar, e o campo `esperado` do caso.
 - [x] LEIA-ME: roteiro com uma DLL nova, as execuções com diálogo por último e cada uma numa chamada própria, a conferência do journal e a do `redeId`.
 
 ### Tarefa 7: verificação
 
 - [x] Revisão adversarial do diff.
 - [x] As 16 etapas do `tools/verificar.ps1 -DotNet "..\TrichesMEP-Hidro\.local\toolchains\dotnet-8.0.428\dotnet.exe" -ContratosBase "..\TrichesMEP-Hidro\tests\api-publica\referencia"` aprovadas em 21/12/2026, rodadas em paralelo: 1421 testes, nenhuma falha.
-- [x] As mesmas 16 etapas com o código final de 22/12/2026: 1429 testes, nenhuma falha.
+- [x] As mesmas 16 etapas com o código de 22/12/2026: 1429 testes antes do projeto real e 1434 com o código final, nenhuma falha.
 - [x] Bancada no Revit em 22/12, com a autorização do usuário: referência, Hidro antes e Hidro depois. A Junção Ortogonal entrou na própria bancada (E112 e E113), nas mesmas cópias; a sonda própria dela não rodou.
 - [x] Correções do que a bancada mostrou: decisões 9 a 11.
+- [x] Projeto real em 22/12, com a autorização do usuário, numa cópia descartável: os mesmos cliques nos dois plugins, nos dois tubos em que a 1.0.2 tinha recusado o Aparar e num par de aço rosqueado, DN 25 e DN 20. Correções: decisões 12 e 13.
+- [x] Revisão final do código, dos textos e da bancada: decisão 14 e as contagens da `docs/VALIDACAO.md`.
 - [x] `docs/VALIDACAO.md` com o resultado. Diferença que a bancada mostrar vira Escolha no design ou correção.

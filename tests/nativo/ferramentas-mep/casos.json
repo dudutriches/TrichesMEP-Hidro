@@ -2352,6 +2352,279 @@
       "ligacoes": [
         { "tipo": "cotovelo", "papel": "joelho", "papeis": ["ramal", "seguinte"] }
       ]
+    },
+    {
+      "id": "C128", "modelo": "esgoto",
+      "descricao": "Esgoto: prumada desenhada para baixo, com a ponta livre 100 mm acima do ramal; ramal 8 mm fora do plano, ponta distante ligada a joelho e tubo seguinte (aparar)",
+      "tubos": [
+        { "papel": "principal", "deMm": [0, 0, 1000], "paraMm": [0, 0, 100] },
+        { "papel": "ramal", "deMm": [400, 8, 0], "paraMm": [1500, 8, 0] },
+        { "papel": "seguinte", "deMm": [1500, 8, 0], "paraMm": [1500, 1500, 0] }
+      ],
+      "ligacoes": [
+        { "tipo": "cotovelo", "papel": "joelho", "papeis": ["ramal", "seguinte"] }
+      ]
+    },
+    {
+      "id": "C129", "modelo": "esgoto",
+      "descricao": "Esgoto: principal horizontal e ramal vertical solto 400 mm acima dele (aparar)",
+      "tubos": [
+        { "papel": "principal", "deMm": [0, 0, 0], "paraMm": [3000, 0, 0] },
+        { "papel": "ramal", "deMm": [1500, 0, 400], "paraMm": [1500, 0, 1000] }
+      ]
+    },
+    {
+      "id": "C130", "modelo": "esgoto",
+      "descricao": "Esgoto: principal horizontal e ramal vertical solto 400 mm acima dele (tê)",
+      "tubos": [
+        { "papel": "principal", "deMm": [0, 0, 0], "paraMm": [3000, 0, 0] },
+        { "papel": "ramal", "deMm": [1500, 0, 400], "paraMm": [1500, 0, 1000] }
+      ]
+    },
+    {
+      "id": "C131", "modelo": "esgoto",
+      "descricao": "Esgoto: prumada desenhada para baixo; ramal 8 mm fora do plano, ponta distante ligada a joelho e tubo seguinte (tê)",
+      "tubos": [
+        { "papel": "principal", "deMm": [0, 0, 1000], "paraMm": [0, 0, -1000] },
+        { "papel": "ramal", "deMm": [400, 8, 0], "paraMm": [1500, 8, 0] },
+        { "papel": "seguinte", "deMm": [1500, 8, 0], "paraMm": [1500, 1500, 0] }
+      ],
+      "ligacoes": [
+        { "tipo": "cotovelo", "papel": "joelho", "papeis": ["ramal", "seguinte"] }
+      ]
+    },
+    {
+      "id": "C132",
+      "descricao": "Prumada desenhada para cima, com a ponta livre 100 mm acima do ramal solto, no mesmo plano (aparar)",
+      "tubos": [
+        { "papel": "principal", "deMm": [0, 0, 100], "paraMm": [0, 0, 1000] },
+        { "papel": "ramal", "deMm": [400, 0, 0], "paraMm": [1500, 0, 0] }
+      ]
+    },
+    {
+      "id": "C133", "modelo": "esgoto",
+      "descricao": "Esgoto: principal DN 100 e ramal perpendicular DN 50 parando a 400 mm, no mesmo plano (aparar)",
+      "tubos": [
+        { "papel": "principal", "deMm": [0, 0, 0], "paraMm": [3000, 0, 0], "dnMm": 100 },
+        { "papel": "ramal", "deMm": [1500, 400, 0], "paraMm": [1500, 1500, 0], "dnMm": 50 }
+      ]
+    },
+    {
+      "id": "C134", "modelo": "esgoto",
+      "descricao": "Esgoto: prumada DN 100 com a ponta livre 100 mm acima do ramal DN 50 solto, no mesmo plano (aparar)",
+      "tubos": [
+        { "papel": "principal", "deMm": [0, 0, 1000], "paraMm": [0, 0, 100], "dnMm": 100 },
+        { "papel": "ramal", "deMm": [400, 0, 0], "paraMm": [1500, 0, 0], "dnMm": 50 }
+      ]
+    },
+    {
+      "id": "C135", "modelo": "esgoto",
+      "descricao": "Esgoto: principal DN 100 e ramal perpendicular DN 50 parando a 400 mm, no mesmo plano (tê)",
+      "tubos": [
+        { "papel": "principal", "deMm": [0, 0, 0], "paraMm": [3000, 0, 0], "dnMm": 100 },
+        { "papel": "ramal", "deMm": [1500, 400, 0], "paraMm": [1500, 1500, 0], "dnMm": 50 }
+      ]
+    },
+    {
+      "id": "C136", "modelo": "esgoto",
+      "descricao": "Esgoto: prumada abaixo do ramal, com a ponta livre 100 mm abaixo do eixo dele, ramal solto (aparar)",
+      "tubos": [
+        { "papel": "principal", "deMm": [0, 0, -1000], "paraMm": [0, 0, -100] },
+        { "papel": "ramal", "deMm": [400, 0, 0], "paraMm": [1500, 0, 0] }
+      ]
+    },
+    {
+      "id": "C137", "modelo": "esgoto",
+      "descricao": "Esgoto: prumada com a ponta livre 100 mm acima do ramal solto, que tem 2% de caimento para ela (aparar)",
+      "tubos": [
+        { "papel": "principal", "deMm": [0, 0, 1000], "paraMm": [0, 0, 100] },
+        { "papel": "ramal", "deMm": [400, 0, 0], "paraMm": [1500, 0, 22] }
+      ]
+    },
+    {
+      "id": "C138", "modelo": "esgoto",
+      "descricao": "Esgoto: tubo horizontal com a outra ponta ligada a um joelho (cotovelo para cima)",
+      "tubos": [
+        { "papel": "tubo", "deMm": [0, 0, 0], "paraMm": [1500, 0, 0] },
+        { "papel": "apoio", "deMm": [1500, 0, 0], "paraMm": [1500, -800, 0] }
+      ],
+      "ligacoes": [
+        { "tipo": "cotovelo", "papel": "base", "papeis": ["tubo", "apoio"] }
+      ]
+    },
+    {
+      "id": "C139", "modelo": "esgoto",
+      "descricao": "Esgoto: tubo horizontal com a outra ponta ligada a um joelho (cotovelo para baixo)",
+      "tubos": [
+        { "papel": "tubo", "deMm": [0, 0, 0], "paraMm": [1500, 0, 0] },
+        { "papel": "apoio", "deMm": [1500, 0, 0], "paraMm": [1500, -800, 0] }
+      ],
+      "ligacoes": [
+        { "tipo": "cotovelo", "papel": "base", "papeis": ["tubo", "apoio"] }
+      ]
+    },
+    {
+      "id": "C140", "modelo": "esgoto",
+      "descricao": "Esgoto: prumada desenhada para baixo, com a ponta livre 100 mm acima do ramal; ramal 8 mm fora do plano, ponta distante ligada a joelho e tubo seguinte (aparar), em planta",
+      "tubos": [
+        { "papel": "principal", "deMm": [0, 0, 1000], "paraMm": [0, 0, 100] },
+        { "papel": "ramal", "deMm": [400, 8, 0], "paraMm": [1500, 8, 0] },
+        { "papel": "seguinte", "deMm": [1500, 8, 0], "paraMm": [1500, 1500, 0] }
+      ],
+      "ligacoes": [
+        { "tipo": "cotovelo", "papel": "joelho", "papeis": ["ramal", "seguinte"] }
+      ]
+    },
+    {
+      "id": "C141", "modelo": "esgoto",
+      "descricao": "Esgoto: principal horizontal e ramal vertical solto 400 mm acima dele (aparar), em planta",
+      "tubos": [
+        { "papel": "principal", "deMm": [0, 0, 0], "paraMm": [3000, 0, 0] },
+        { "papel": "ramal", "deMm": [1500, 0, 400], "paraMm": [1500, 0, 1000] }
+      ]
+    },
+    {
+      "id": "C142", "modelo": "esgoto",
+      "descricao": "Esgoto: principal horizontal e ramal vertical solto 400 mm acima dele (tê), em planta",
+      "tubos": [
+        { "papel": "principal", "deMm": [0, 0, 0], "paraMm": [3000, 0, 0] },
+        { "papel": "ramal", "deMm": [1500, 0, 400], "paraMm": [1500, 0, 1000] }
+      ]
+    },
+    {
+      "id": "C143", "modelo": "esgoto",
+      "descricao": "Esgoto: prumada inteira desenhada para baixo, que passa pela cota do ramal solto (aparar), em planta",
+      "tubos": [
+        { "papel": "principal", "deMm": [0, 0, 1000], "paraMm": [0, 0, -1000] },
+        { "papel": "ramal", "deMm": [400, 0, 0], "paraMm": [1500, 0, 0] }
+      ]
+    },
+    {
+      "id": "C144", "modelo": "esgoto",
+      "descricao": "Esgoto: prumada inteira desenhada para cima, que passa pela cota do ramal solto (aparar), em planta",
+      "tubos": [
+        { "papel": "principal", "deMm": [0, 0, -1000], "paraMm": [0, 0, 1000] },
+        { "papel": "ramal", "deMm": [400, 0, 0], "paraMm": [1500, 0, 0] }
+      ]
+    },
+    {
+      "id": "C145", "modelo": "esgoto",
+      "descricao": "Esgoto: principal horizontal e ramal vertical que passa pela cota dele (aparar), em planta",
+      "tubos": [
+        { "papel": "principal", "deMm": [0, 0, 0], "paraMm": [3000, 0, 0] },
+        { "papel": "ramal", "deMm": [1500, 0, -600], "paraMm": [1500, 0, 1000] }
+      ]
+    },
+    {
+      "id": "C146", "modelo": "esgoto",
+      "descricao": "Esgoto: principal horizontal e ramal vertical que passa pela cota dele (tê), em planta",
+      "tubos": [
+        { "papel": "principal", "deMm": [0, 0, 0], "paraMm": [3000, 0, 0] },
+        { "papel": "ramal", "deMm": [1500, 0, -600], "paraMm": [1500, 0, 1000] }
+      ]
+    },
+    {
+      "id": "C147", "modelo": "esgoto",
+      "descricao": "Esgoto: prumada inteira que passa pela cota do ramal solto, com a ponta de baixo ligada a joelho e tubo seguinte (aparar), em planta",
+      "tubos": [
+        { "papel": "principal", "deMm": [0, 0, 1000], "paraMm": [0, 0, -1000] },
+        { "papel": "ramal", "deMm": [400, 0, 0], "paraMm": [1500, 0, 0] },
+        { "papel": "seguinte", "deMm": [0, 0, -1000], "paraMm": [0, -1500, -1000] }
+      ],
+      "ligacoes": [
+        { "tipo": "cotovelo", "papel": "joelho", "papeis": ["principal", "seguinte"] }
+      ]
+    },
+    {
+      "id": "C148", "modelo": "esgoto",
+      "descricao": "Esgoto: prumada abaixo do ramal, com a ponta livre 100 mm abaixo do eixo dele, ramal solto (aparar), em planta",
+      "tubos": [
+        { "papel": "principal", "deMm": [0, 0, -1000], "paraMm": [0, 0, -100] },
+        { "papel": "ramal", "deMm": [400, 0, 0], "paraMm": [1500, 0, 0] }
+      ]
+    },
+    {
+      "id": "C149", "modelo": "esgoto",
+      "descricao": "Esgoto: prumada que atravessa o plano de corte da planta, com o corte mais perto da ponta de baixo, ramal solto (aparar), em planta",
+      "tubos": [
+        { "papel": "principal", "deMm": [0, 0, 8500], "paraMm": [0, 0, 2500] },
+        { "papel": "ramal", "deMm": [400, 0, 3000], "paraMm": [1500, 0, 3000] }
+      ]
+    },
+    {
+      "id": "C150",
+      "descricao": "Principal DN 100 e ramal perpendicular DN 75 parando a 400 mm, no mesmo plano (aparar)",
+      "tubos": [
+        { "papel": "principal", "deMm": [0, 0, 0], "paraMm": [3000, 0, 0], "dnMm": 100 },
+        { "papel": "ramal", "deMm": [1500, 400, 0], "paraMm": [1500, 1500, 0], "dnMm": 75 }
+      ]
+    },
+    {
+      "id": "C151",
+      "descricao": "Principal DN 75 e ramal perpendicular DN 100 parando a 400 mm, no mesmo plano (aparar)",
+      "tubos": [
+        { "papel": "principal", "deMm": [0, 0, 0], "paraMm": [3000, 0, 0], "dnMm": 75 },
+        { "papel": "ramal", "deMm": [1500, 400, 0], "paraMm": [1500, 1500, 0], "dnMm": 100 }
+      ]
+    },
+    {
+      "id": "C153", "modelo": "esgoto",
+      "descricao": "Esgoto: prumada 0,5 mm fora do prumo, na direção do ramal solto, que passa pela cota dele (aparar), em planta",
+      "tubos": [
+        { "papel": "principal", "deMm": [0, 0, -1000], "paraMm": [0.5, 0, 1000] },
+        { "papel": "ramal", "deMm": [400, 0, 0], "paraMm": [1500, 0, 0] }
+      ]
+    },
+    {
+      "id": "C154", "modelo": "esgoto",
+      "descricao": "Esgoto: prumada 0,5 mm fora do prumo, a 80° do ramal solto em planta (tê), em planta",
+      "tubos": [
+        { "papel": "principal", "deMm": [0, 0, -1000], "paraMm": [0.087, 0.492, 1000] },
+        { "papel": "ramal", "deMm": [400, 0, 0], "paraMm": [1500, 0, 0] }
+      ]
+    },
+    {
+      "id": "C155",
+      "descricao": "Prumada 0,5 mm fora do prumo, com a ponta superior livre, cotovelo lateral na vista de ensaio",
+      "tubos": [
+        { "papel": "tubo", "deMm": [0, 0, 0], "paraMm": [0.5, 0, 1500] },
+        { "papel": "apoio", "deMm": [-1000, 0, 0], "paraMm": [0, 0, 0] }
+      ],
+      "ligacoes": [
+        { "tipo": "cotovelo", "papel": "base", "papeis": ["tubo", "apoio"] }
+      ]
+    },
+    {
+      "id": "C157", "modelo": "esgoto",
+      "descricao": "Esgoto: prumada 0,5 mm fora do prumo, para o lado, que passa pela cota do ramal solto (aparar), clique a -30 mm do eixo, em planta",
+      "tubos": [
+        { "papel": "principal", "deMm": [0, 0, -1000], "paraMm": [0, 0.5, 1000] },
+        { "papel": "ramal", "deMm": [150, 0.25, 0], "paraMm": [500, 0.25, 0] }
+      ]
+    },
+    {
+      "id": "C159", "modelo": "esgoto",
+      "descricao": "Esgoto: principal horizontal e ramal vertical 0,5 mm fora do prumo que passa pela cota dele (aparar), em planta",
+      "tubos": [
+        { "papel": "principal", "deMm": [0, 0, 0], "paraMm": [3000, 0, 0] },
+        { "papel": "ramal", "deMm": [1500, 0, -600], "paraMm": [1500.35, 0.35, 1000] }
+      ]
+    },
+    {
+      "id": "C160", "modelo": "esgoto",
+      "descricao": "Esgoto: principal horizontal e ramal vertical 0,5 mm fora do prumo que passa pela cota dele (tê), em planta",
+      "tubos": [
+        { "papel": "principal", "deMm": [0, 0, 0], "paraMm": [3000, 0, 0] },
+        { "papel": "ramal", "deMm": [1500, 0, -600], "paraMm": [1500.35, 0.35, 1000] }
+      ]
+    },
+    {
+      "id": "C161", "modelo": "esgoto",
+      "descricao": "Esgoto: prumada 0,5 mm fora do prumo, na direção do ramal solto, que passa a 300 mm dela (alinhar), em planta",
+      "tubos": [
+        { "papel": "principal", "deMm": [0, 0, -1000], "paraMm": [0.5, 0, 1000] },
+        { "papel": "ramal", "deMm": [400, 300, 0], "paraMm": [1500, 300, 0] }
+      ]
     }
   ],
   "execucoes": [
@@ -3423,6 +3696,130 @@
     {
       "id": "E125", "comando": "alinharRamalDeclividade", "caso": "C125",
       "passos": [{ "espera": "pedido", "clique": { "papel": "principal", "t": 0.3 } }, { "espera": "pedido", "clique": { "papel": "ramal", "t": 0.15 } }]
+    },
+    {
+      "id": "E128", "comando": "apararRamal", "caso": "C128", "vista": "3d", "esperado": "Succeeded", "modelo": "esgoto",
+      "passos": [{ "espera": "pedido", "clique": { "papel": "principal", "t": 0.5 } }, { "espera": "pedido", "clique": { "papel": "ramal", "t": 0.15 } }]
+    },
+    {
+      "id": "E129", "comando": "apararRamal", "caso": "C129", "vista": "3d", "esperado": "Succeeded", "modelo": "esgoto",
+      "passos": [{ "espera": "pedido", "clique": { "papel": "principal", "t": 0.3 } }, { "espera": "pedido", "clique": { "papel": "ramal", "t": 0.5 } }]
+    },
+    {
+      "id": "E130", "comando": "te", "caso": "C130", "vista": "3d", "esperado": "Succeeded", "modelo": "esgoto",
+      "passos": [{ "espera": "pedido", "clique": { "papel": "principal", "t": 0.3 } }, { "espera": "pedido", "clique": { "papel": "ramal", "t": 0.5 } }]
+    },
+    {
+      "id": "E131", "comando": "te", "caso": "C131", "vista": "3d", "esperado": "Succeeded", "modelo": "esgoto",
+      "passos": [{ "espera": "pedido", "clique": { "papel": "principal", "t": 0.5 } }, { "espera": "pedido", "clique": { "papel": "ramal", "t": 0.15 } }]
+    },
+    {
+      "id": "E132", "comando": "apararRamal", "caso": "C132", "vista": "3d", "esperado": "Succeeded",
+      "passos": [{ "espera": "pedido", "clique": { "papel": "principal", "t": 0.5 } }, { "espera": "pedido", "clique": { "papel": "ramal", "t": 0.15 } }]
+    },
+    {
+      "id": "E133", "comando": "apararRamal", "caso": "C133", "esperado": "Succeeded", "modelo": "esgoto",
+      "passos": [{ "espera": "pedido", "clique": { "papel": "principal", "t": 0.3 } }, { "espera": "pedido", "clique": { "papel": "ramal", "t": 0.15 } }]
+    },
+    {
+      "id": "E134", "comando": "apararRamal", "caso": "C134", "vista": "3d", "esperado": "Succeeded", "modelo": "esgoto",
+      "passos": [{ "espera": "pedido", "clique": { "papel": "principal", "t": 0.5 } }, { "espera": "pedido", "clique": { "papel": "ramal", "t": 0.15 } }]
+    },
+    {
+      "id": "E135", "comando": "te", "caso": "C135", "esperado": "Succeeded", "modelo": "esgoto",
+      "passos": [{ "espera": "pedido", "clique": { "papel": "principal", "t": 0.3 } }, { "espera": "pedido", "clique": { "papel": "ramal", "t": 0.15 } }]
+    },
+    {
+      "id": "E136", "comando": "apararRamal", "caso": "C136", "vista": "3d", "esperado": "Succeeded", "modelo": "esgoto",
+      "passos": [{ "espera": "pedido", "clique": { "papel": "principal", "t": 0.5 } }, { "espera": "pedido", "clique": { "papel": "ramal", "t": 0.15 } }]
+    },
+    {
+      "id": "E137", "comando": "apararRamal", "caso": "C137", "vista": "3d", "modelo": "esgoto",
+      "passos": [{ "espera": "pedido", "clique": { "papel": "principal", "t": 0.5 } }, { "espera": "pedido", "clique": { "papel": "ramal", "t": 0.15 } }]
+    },
+    {
+      "id": "E138", "comando": "cotoveloCima", "caso": "C138", "esperado": "Succeeded", "modelo": "esgoto",
+      "preSelecao": ["tubo"], "passos": []
+    },
+    {
+      "id": "E139", "comando": "cotoveloBaixo", "caso": "C139", "esperado": "Succeeded", "modelo": "esgoto",
+      "preSelecao": ["tubo"], "passos": []
+    },
+    {
+      "id": "E140", "comando": "apararRamal", "caso": "C140", "vista": "planta", "esperado": "Succeeded", "modelo": "esgoto",
+      "passos": [{ "espera": "pedido", "clique": { "papel": "principal", "t": 0.5 } }, { "espera": "pedido", "clique": { "papel": "ramal", "t": 0.15 } }]
+    },
+    {
+      "id": "E141", "comando": "apararRamal", "caso": "C141", "vista": "planta", "esperado": "Succeeded", "modelo": "esgoto",
+      "passos": [{ "espera": "pedido", "clique": { "papel": "principal", "t": 0.3 } }, { "espera": "pedido", "clique": { "papel": "ramal", "t": 0.5 } }]
+    },
+    {
+      "id": "E142", "comando": "te", "caso": "C142", "vista": "planta", "esperado": "Succeeded", "modelo": "esgoto",
+      "passos": [{ "espera": "pedido", "clique": { "papel": "principal", "t": 0.3 } }, { "espera": "pedido", "clique": { "papel": "ramal", "t": 0.5 } }]
+    },
+    {
+      "id": "E143", "comando": "apararRamal", "caso": "C143", "vista": "planta", "esperado": "Succeeded", "modelo": "esgoto",
+      "passos": [{ "espera": "pedido", "clique": { "papel": "principal", "t": 0.5 } }, { "espera": "pedido", "clique": { "papel": "ramal", "t": 0.15 } }]
+    },
+    {
+      "id": "E144", "comando": "apararRamal", "caso": "C144", "vista": "planta", "esperado": "Succeeded", "modelo": "esgoto",
+      "passos": [{ "espera": "pedido", "clique": { "papel": "principal", "t": 0.5 } }, { "espera": "pedido", "clique": { "papel": "ramal", "t": 0.15 } }]
+    },
+    {
+      "id": "E145", "comando": "apararRamal", "caso": "C145", "vista": "planta", "esperado": "Succeeded", "modelo": "esgoto",
+      "passos": [{ "espera": "pedido", "clique": { "papel": "principal", "t": 0.3 } }, { "espera": "pedido", "clique": { "papel": "ramal", "t": 0.5 } }]
+    },
+    {
+      "id": "E146", "comando": "te", "caso": "C146", "vista": "planta", "esperado": "Succeeded", "modelo": "esgoto",
+      "passos": [{ "espera": "pedido", "clique": { "papel": "principal", "t": 0.3 } }, { "espera": "pedido", "clique": { "papel": "ramal", "t": 0.5 } }]
+    },
+    {
+      "id": "E147", "comando": "apararRamal", "caso": "C147", "vista": "planta", "esperado": "Succeeded", "modelo": "esgoto",
+      "passos": [{ "espera": "pedido", "clique": { "papel": "principal", "t": 0.5 } }, { "espera": "pedido", "clique": { "papel": "ramal", "t": 0.15 } }]
+    },
+    {
+      "id": "E148", "comando": "apararRamal", "caso": "C148", "vista": "planta", "esperado": "Succeeded", "modelo": "esgoto",
+      "passos": [{ "espera": "pedido", "clique": { "papel": "principal", "t": 0.5 } }, { "espera": "pedido", "clique": { "papel": "ramal", "t": 0.15 } }]
+    },
+    {
+      "id": "E149", "comando": "apararRamal", "caso": "C149", "vista": "planta", "esperado": "Succeeded", "modelo": "esgoto",
+      "passos": [{ "espera": "pedido", "clique": { "papel": "principal", "t": 0.5 } }, { "espera": "pedido", "clique": { "papel": "ramal", "t": 0.15 } }]
+    },
+    {
+      "id": "E150", "comando": "apararRamal", "caso": "C150", "esperado": "Succeeded",
+      "passos": [{ "espera": "pedido", "clique": { "papel": "principal", "t": 0.3 } }, { "espera": "pedido", "clique": { "papel": "ramal", "t": 0.15 } }]
+    },
+    {
+      "id": "E151", "comando": "apararRamal", "caso": "C151", "esperado": "Succeeded",
+      "passos": [{ "espera": "pedido", "clique": { "papel": "principal", "t": 0.3 } }, { "espera": "pedido", "clique": { "papel": "ramal", "t": 0.15 } }]
+    },
+    {
+      "id": "E153", "comando": "apararRamal", "caso": "C153", "vista": "planta", "esperado": "Succeeded", "modelo": "esgoto",
+      "passos": [{ "espera": "pedido", "clique": { "papel": "principal", "t": 0.5 } }, { "espera": "pedido", "clique": { "papel": "ramal", "t": 0.15 } }]
+    },
+    {
+      "id": "E154", "comando": "te", "caso": "C154", "vista": "planta", "esperado": "Succeeded", "modelo": "esgoto",
+      "passos": [{ "espera": "pedido", "clique": { "papel": "principal", "t": 0.5 } }, { "espera": "pedido", "clique": { "papel": "ramal", "t": 0.15 } }]
+    },
+    {
+      "id": "E155", "comando": "cotoveloEsquerda", "caso": "C155", "esperado": "Succeeded", "preSelecao": ["tubo"],
+      "passos": [], "verificarPonta": "livre"
+    },
+    {
+      "id": "E157", "comando": "apararRamal", "caso": "C157", "vista": "planta", "esperado": "Succeeded", "modelo": "esgoto", "margemMm": 120,
+      "passos": [{ "espera": "pedido", "clique": { "papel": "principal", "t": -60 } }, { "espera": "pedido", "clique": { "papel": "ramal", "t": 0.15 } }]
+    },
+    {
+      "id": "E159", "comando": "apararRamal", "caso": "C159", "vista": "planta", "esperado": "Succeeded", "modelo": "esgoto",
+      "passos": [{ "espera": "pedido", "clique": { "papel": "principal", "t": 0.3 } }, { "espera": "pedido", "clique": { "papel": "ramal", "t": 0.5 } }]
+    },
+    {
+      "id": "E160", "comando": "te", "caso": "C160", "vista": "planta", "esperado": "Succeeded", "modelo": "esgoto",
+      "passos": [{ "espera": "pedido", "clique": { "papel": "principal", "t": 0.3 } }, { "espera": "pedido", "clique": { "papel": "ramal", "t": 0.5 } }]
+    },
+    {
+      "id": "E161", "comando": "alinharRamal", "caso": "C161", "vista": "planta", "esperado": "Succeeded", "modelo": "esgoto",
+      "passos": [{ "espera": "pedido", "clique": { "papel": "principal", "t": 0.5 } }, { "espera": "pedido", "clique": { "papel": "ramal", "t": 0.15 } }]
     }
   ]
 }
