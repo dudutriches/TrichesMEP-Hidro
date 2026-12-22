@@ -9,8 +9,12 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
     {
         private static double ReservaLateralMm(double dn) => 2.75 * dn;
 
+        // Folga da montagem para o joelho encostado na boca (CurvaNaBocaDoColetor, no add-in).
+        private const double ToleranciaDoJoelhoNaBocaMm = 0.5;
+
+        // Com o joelho medido, o último trecho tem de comportar o recuo dele: menor que isso, não monta.
         private static double ReservaNaBocaMm(int dn, double? recuoCurva) =>
-            Math.Min(0.25 * dn, recuoCurva ?? dn);
+            recuoCurva - ToleranciaDoJoelhoNaBocaMm ?? 0.25 * dn;
 
         private sealed class ReservasDaJuncao
         {

@@ -270,6 +270,21 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         private static double Cosseno(Ponto a, Ponto b) =>
             ProdutoEscalar(a,b)/Math.Sqrt(ProdutoEscalar(a,a)*ProdutoEscalar(b,b));
 
+        // Encostado na boca, o joelho não tem tubo que acomode a diferença de inclinação: o vértice fica no eixo do receptor, e a queda
+        // restante vai para os trechos anteriores. Devolve a declividade deles, ou null quando o último trecho não é esse joelho.
+        private static double? DecliveComJoelhoNaBoca(List<Ponto> planta,DestinoSanitario d,int dn,double queda,double comprimento,
+            double minimo,Func<double,bool> saiDoNo)
+        {
+            var n=d.DirecaoExterna;
+            double ultimo=Medida.Horizontal(planta[planta.Count-2],planta[planta.Count-1]);
+            double daBoca=n.Z/Math.Sqrt(n.X*n.X+n.Y*n.Y);
+            // A boca diagonal e a redução têm outra chegada; a boca mais plana que o mínimo não serve de eixo para o último trecho.
+            if (planta.Count<3 || !d.RecuoCurva45Mm.HasValue || n.Z>0.1 || Math.Abs(d.DnMm-dn)>TracadoRamal.ToleranciaDeDnMm ||
+                daBoca<minimo-1e-6 || Math.Abs(ultimo-d.RecuoCurva45Mm.Value)>ToleranciaDoJoelhoNaBocaMm) return null;
+            double antes=(queda-ultimo*daBoca)/(comprimento-ultimo);
+            return antes>=minimo-1e-9 && saiDoNo(antes) ? antes : (double?)null;
+        }
+
         private static List<TrechoSanitario> ChegadaAoConector(TrechoSanitario terminal, Ponto? tronco, DestinoSanitario d,
             RecusasDeChegada recusas, bool preferirDiagonal,bool contornar, out bool tentarVertical,bool compacto,double reservaInicial,double reservaFinal=0)
         {
@@ -342,7 +357,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 // Pequenas diferenças se acomodam no encaixe. Saltos maiores exigem uma queda
                 // vertical com dois joelhos e devem respeitar espaço e cotas reais do conector.
                 if (SaiDoNo(uniforme) && Math.Abs(Math.Atan(uniforme)-Math.Atan(nominalFinal)) <= naBoca)
-                { declive=uniforme; sobra=0; }
+                { declive=DecliveComJoelhoNaBoca(planta,d,dn,queda,comprimento,minimo,SaiDoNo) ?? uniforme; sobra=0; }
                 else if (!SaiDoNo(minimo) || Math.Abs(Math.Atan(minimo)-Math.Atan(nominalFinal)) > naBoca)
                 { recusas.Geometria(d,"a diferença de cota e a inclinação da boca não acomodam os encaixes."); return null; }
                 if (sobra > 1e-6)

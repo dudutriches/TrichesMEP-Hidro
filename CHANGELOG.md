@@ -4,6 +4,11 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 ## [Não lançado]
 
+### Corrigido
+
+- No **One Click Modelling**, o ramal que termina num joelho de 45° encostado na boca do coletor chega agora no eixo do tubo existente, e a diferença de queda fica nos trechos anteriores. Antes, o ramal chegava com outra inclinação, o joelho era recusado na montagem e a opção de tronco reto, igual à montagem original do escritório, não aparecia.
+- As alternativas do **One Click Modelling** não terminam mais num trecho menor que o joelho de 45° da família, que nunca montava, e o ramal da caixa sifonada tem uma pequena folga de queda até a junção, para não ficar abaixo da declividade mínima depois do encaixe.
+
 ## [1.0.3] - 2026-12-22
 
 ### Alterado
