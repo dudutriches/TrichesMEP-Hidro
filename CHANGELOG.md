@@ -4,6 +4,8 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 ## [Não lançado]
 
+## [1.0.3] - 2026-12-22
+
 ### Alterado
 
 - O **Tê** e o **Aparar Ramal**, com e sem declividade, aceitam ramal com uma ponta já ligada. Essa ponta fica como âncora, mesmo com o clique do outro lado, e o ramal anda inteiro até o eixo do principal, levando junto a peça ligada a ela. Antes, o comando recusava o ramal quando a ponta ligada precisava sair do lugar ou ficava do lado não clicado. Continuam recusados o ramal com as duas pontas ligadas, o ramal cuja ponta ligada é a que receberia a conexão e, no **Tê**, o ramal ligado que está fora do ângulo da conexão por mais que a tolerância do conector do projeto: endireitá-lo arrastaria a peça ligada.
@@ -129,7 +131,8 @@ Primeira versão com o mesmo número no pacote, no instalador e na tag. As relea
 - Diagnóstico de redes com leitura das redes conectadas aos tubos selecionados e geração de relatório.
 - Protótipo de Traçar Ramal reto e a 45°, mantido em uma branch própria na entrega inicial. [Entrega da separação](docs/ENTREGA.md)
 
-[Não lançado]: https://github.com/dudutriches/TrichesMEP-Hidro/compare/v1.0.2...main
+[Não lançado]: https://github.com/dudutriches/TrichesMEP-Hidro/compare/v1.0.3...main
+[1.0.3]: https://github.com/dudutriches/TrichesMEP-Hidro/releases/tag/v1.0.3
 [1.0.2]: https://github.com/dudutriches/TrichesMEP-Hidro/releases/tag/v1.0.2
 [1.0.1]: https://github.com/dudutriches/TrichesMEP-Hidro/releases/tag/v1.0.1
 [0.2.0-r96]: https://github.com/dudutriches/TrichesMEP-Hidro/releases/tag/v0.2.0-r96
