@@ -109,7 +109,10 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             if (alvo.Origin.DistanceTo(origem)>tolerancia || fixo.Origin.DistanceTo(pontoFixo)>tolerancia ||
                 alvo.CoordinateSystem.BasisZ.AngleTo(eixo)>.001 || (projecao>.001 && depois.Z+.001 < antes.Z/projecao*projecaoFinal) ||
                 novasLigacoes.Length!=externos.Length || externos.Any(par => !novasLigacoes.Any(c => c.Owner.Id==par.Item1 && c.Id==par.Item2)))
-                throw new InvalidOperationException("O joelho deslocaria a boca ou alteraria o tubo receptor.");
+                throw new InvalidOperationException("O joelho deslocaria a boca ou alteraria o tubo receptor: " +
+                    $"boca {alvo.Origin.DistanceTo(origem)*Medida.MmPorPe:0.###} mm, outra ponta {fixo.Origin.DistanceTo(pontoFixo)*Medida.MmPorPe:0.###} mm, " +
+                    $"eixo {alvo.CoordinateSystem.BasisZ.AngleTo(eixo)*180/Math.PI:0.###}°, queda de {antes.Z:0.####} para {depois.Z:0.####} mm, " +
+                    $"ligações {novasLigacoes.Length} de {externos.Length}.");
             var bocas = ConexoesDaPrevia.PortasFisicas(curva).ToArray();
             entrada = ConexoesDaPrevia.Ponta(montante,vertice);
             bool Ligada(Connector p,Connector q) => p.IsConnectedTo(q) && q.IsConnectedTo(p) &&

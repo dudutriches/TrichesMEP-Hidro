@@ -270,6 +270,21 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         private static double Cosseno(Ponto a, Ponto b) =>
             ProdutoEscalar(a,b)/Math.Sqrt(ProdutoEscalar(a,a)*ProdutoEscalar(b,b));
 
+        // Comprimento em planta e queda que os trechos dividem até a boca. O joelho encostado na boca não tem tubo que acomode a diferença
+        // de inclinação: o vértice fica no eixo do receptor, e só o que vem antes divide a queda.
+        // shortcut: a boca mais plana que a declividade mínima segue com a queda uniforme; rever quando o Revit medir esse encaixe.
+        private static (double Comprimento,double Queda) AntesDaBoca(List<Ponto> planta,DestinoSanitario d,int dn,
+            double minimo,double queda)
+        {
+            var n=d.DirecaoExterna;
+            double comprimento=Enumerable.Range(1,planta.Count-1).Sum(i=>Medida.Horizontal(planta[i-1],planta[i]));
+            double ultimo=Medida.Horizontal(planta[planta.Count-2],planta[planta.Count-1]);
+            double daBoca=n.Z/Math.Sqrt(n.X*n.X+n.Y*n.Y);
+            bool joelhoNaBoca=planta.Count>2 && d.RecuoCurva45Mm.HasValue && Math.Abs(ultimo-d.RecuoCurva45Mm.Value)<=ToleranciaDoJoelhoNaBocaMm &&
+                daBoca>=minimo-1e-6 && n.Z<=0.1 && Math.Abs(d.DnMm-dn)<=TracadoRamal.ToleranciaDeDnMm;
+            return joelhoNaBoca ? (comprimento-ultimo,queda-ultimo*daBoca) : (comprimento,queda);
+        }
+
         private static List<TrechoSanitario> ChegadaAoConector(TrechoSanitario terminal, Ponto? tronco, DestinoSanitario d,
             RecusasDeChegada recusas, bool preferirDiagonal,bool contornar, out bool tentarVertical,bool compacto,double reservaInicial,double reservaFinal=0)
         {
@@ -312,8 +327,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             }
             if (planta == null)
             { recusas.Geometria(d,"sem espaço para aproximar os eixos das duas bocas com curvas de 45°."); return null; }
-            double comprimento = Enumerable.Range(1,planta.Count-1).Sum(i => Medida.Horizontal(planta[i-1],planta[i]));
-            double queda = a.Z-b.Z, sobra = queda-comprimento*minimo;
+            var (comprimento,queda) = AntesDaBoca(planta,d,dn,minimo,a.Z-b.Z);
+            double sobra = queda-comprimento*minimo;
             if (sobra < -1e-6) { recusas.Altura(d,-sobra); return null; }
             var pontos=new List<Ponto>{a};
             double declive = minimo;
