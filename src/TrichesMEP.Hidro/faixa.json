@@ -206,7 +206,7 @@
           "grupo": "Conexões",
           "icone": "cotovelo-cima",
           "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.CotoveloCima",
-          "dica": "Cria um cotovelo para cima e 500 mm de tubo reto a partir da saída."
+          "dica": "Cria um cotovelo para cima e 500 mm de tubo reto a partir da saída. Com vários tubos já selecionados, cria um em cada, na única ponta livre."
         },
         {
           "id": "CotoveloBaixo",
@@ -214,7 +214,7 @@
           "grupo": "Conexões",
           "icone": "cotovelo-baixo",
           "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.CotoveloBaixo",
-          "dica": "Cria um cotovelo para baixo e 500 mm de tubo reto a partir da saída."
+          "dica": "Cria um cotovelo para baixo e 500 mm de tubo reto a partir da saída. Com vários tubos já selecionados, cria um em cada, na única ponta livre."
         },
         {
           "id": "CotoveloEsquerda",
@@ -222,7 +222,7 @@
           "grupo": "Conexões",
           "icone": "cotovelo-esquerda",
           "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.CotoveloEsquerda",
-          "dica": "Cria um cotovelo para a esquerda e 500 mm de tubo reto a partir da saída."
+          "dica": "Cria um cotovelo para a esquerda e 500 mm de tubo reto a partir da saída. Com vários tubos já selecionados, cria um em cada, na única ponta livre."
         },
         {
           "id": "CotoveloDireita",
@@ -230,7 +230,7 @@
           "grupo": "Conexões",
           "icone": "cotovelo-direita",
           "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.CotoveloDireita",
-          "dica": "Cria um cotovelo para a direita e 500 mm de tubo reto a partir da saída."
+          "dica": "Cria um cotovelo para a direita e 500 mm de tubo reto a partir da saída. Com vários tubos já selecionados, cria um em cada, na única ponta livre."
         },
         {
           "id": "Extensao",
@@ -238,7 +238,7 @@
           "grupo": "Conexões",
           "icone": "extensao",
           "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.Extensao",
-          "dica": "Estende 500 mm a partir de cada boca de tubulação livre, no sentido e no diâmetro da boca."
+          "dica": "Estende 500 mm a partir de cada boca de tubulação livre, no sentido e no diâmetro da boca. Escolha um ou mais elementos e clique em Concluir, ou selecione antes."
         },
         {
           "id": "ApagarSistema",

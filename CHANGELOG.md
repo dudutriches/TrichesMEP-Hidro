@@ -12,9 +12,13 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 ### Alterado
 
 - A **Junção Ortogonal a 45°** também oferece descer o tubo de chegada quando ele está um pouco acima do encaixe, e propõe o menor ajuste que monta, para cima ou para baixo. A declividade não muda, e a montagem que cabe sem mover o tubo continua com a preferência. Antes, só propunha subir: numa altura entre o nível do subcoletor e a montagem elevada, o tubo subia mais do que o necessário ou o comando recusava.
+- Os quatro **Cotovelos** aceitam vários tubos selecionados antes do comando e criam todos de uma vez, desde que cada tubo tenha uma só ponta livre. Se algum não tiver ponta livre ou tiver as duas, o comando diz qual é e não cria nenhum. Antes, com mais de um tubo selecionado, o comando ignorava a seleção e pedia um tubo.
+- A **Extensão de Tubo** sem seleção prévia aceita um ou mais elementos, até **Concluir**. Antes, sem seleção, prolongava um elemento por vez.
+- **Conectar**, **Conectar e Alinhar** e **Alinhar 3D** dizem se falta conector livre no elemento fixo, no móvel ou nos dois. Antes, o aviso era o mesmo nos três casos.
 
 ### Corrigido
 
+- **Girar 45°**, **Girar 90°**, **Girar 180°** e **Girar Conexão…** deixam selecionada a conexão clicada, e os cliques seguintes no botão somam o ângulo, como a dica promete. Antes, sem seleção prévia, cada giro pedia a conexão de novo.
 - Na **Criar Inspeção Horizontal** com ajuste de cota, o lado mantido do ramal inclinado é sempre o do clique. Antes, com o cruzamento no meio do ramal e o clique a poucos milímetros dele, subir ou descer o ramal podia trocar o lado depois da confirmação.
 - A **Criar Inspeção Horizontal** recusa a ponta já ocupada por outra peça antes de perguntar se deve subir ou descer o ramal. Antes, perguntava e só depois recusava.
 
