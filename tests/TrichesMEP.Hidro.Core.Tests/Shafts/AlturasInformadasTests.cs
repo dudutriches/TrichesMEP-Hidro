@@ -1,3 +1,4 @@
+using System;
 using TrichesMEP.Hidro.Core.Shafts;
 using Xunit;
 
@@ -19,7 +20,19 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [InlineData("NaN", null)]
         public void LeMetrosComVirgulaOuPonto(string texto, double? esperadoMm)
         {
-            Assert.Equal(esperadoMm, AlturasInformadas.TentarLerMetros(texto, out double mm) ? mm : (double?)null);
+            Assert.Equal(esperadoMm.HasValue, AlturasInformadas.TentarLerMetros(texto, out double mm));
+            Assert.Equal(esperadoMm ?? 0, mm); // a recusa não devolve o número lido
+        }
+
+        [Theory]
+        [InlineData(double.NaN)]
+        [InlineData(-1.0)]
+        [InlineData(260.0)] // centímetros
+        [InlineData(260000.0)] // "260" lido em metros
+        public void RecusaAlturaForaDaFaixa(double alturaMm)
+        {
+            Assert.Throws<ArgumentException>(() => new AlturasInformadas(alturaMm, null, false));
+            Assert.Throws<ArgumentException>(() => new AlturasInformadas(null, alturaMm, false));
         }
     }
 }

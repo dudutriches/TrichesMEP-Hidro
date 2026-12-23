@@ -1,3 +1,4 @@
+using System;
 using System.Globalization;
 
 namespace TrichesMEP.Hidro.Core.Shafts
@@ -11,6 +12,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         public AlturasInformadas(double? peDireitoMm, double? alturaAteALajeMm, bool emTodoOPavimento)
         {
+            if (!Aceita(peDireitoMm) || !Aceita(alturaAteALajeMm))
+                throw new ArgumentException($"A altura informada precisa ficar entre {MinimoMm} e {MaximoMm} mm.");
             PeDireitoMm = peDireitoMm; AlturaAteALajeMm = alturaAteALajeMm; EmTodoOPavimento = emTodoOPavimento;
         }
 
@@ -25,7 +28,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
             bool numero = double.TryParse((texto ?? "").Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture,
                 out double metros);
             mm = metros * 1000;
-            return numero && mm >= MinimoMm && mm <= MaximoMm;
+            if (numero && Aceita(mm)) return true;
+            mm = 0;
+            return false;
         }
+
+        // NaN não passa em nenhuma das comparações.
+        private static bool Aceita(double? mm) => mm == null || (mm >= MinimoMm && mm <= MaximoMm);
     }
 }
