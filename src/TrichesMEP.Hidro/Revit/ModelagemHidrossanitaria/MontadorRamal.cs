@@ -65,7 +65,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             if (Math.Abs(DistanciaXY(pontas[1]) - DistanciaXY(pontas[0])) <= ToleranciaPes)
                 throw new OrigemRecusada("Clique mais perto da ponta desejada para definir a saída.");
             if (!PontaDeSaida(pontas[0]))
-                throw new OrigemRecusada("Escolha uma ponta livre, circular e com direção definida em planta.");
+                throw new OrigemRecusada("Escolha uma ponta livre, circular e com direção definida em planta. Para uma derivação, clique no corpo do tubo a pelo menos dois diâmetros da extremidade.");
             return pontas[0];
         }
 

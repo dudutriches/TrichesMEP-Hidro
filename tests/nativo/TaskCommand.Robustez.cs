@@ -401,15 +401,16 @@ public static class TaskCommand
                     {
                         QaCommon.Require((bool)tipo.GetMethod("AtualizarDestino", I).Invoke(atual, new object[] { xy[0], xy[1], false }), "Primeiro ponto sem rota.");
                         QaCommon.Require(Captura(atual) == null, "Use destino livre para o controle continuar apos montar.");
-                        MensagemPolitica(atual, 0x201, 0, xy[0], xy[1], mensagens);
-                        MensagemPolitica(atual, 0x202, 0, xy[0], xy[1], mensagens);
+                        // Botao direito: fixa sem criar. O esquerdo em ponto livre cria o trecho.
+                        MensagemPolitica(atual, 0x204, 0, xy[0], xy[1], mensagens);
+                        MensagemPolitica(atual, 0x205, 0, xy[0], xy[1], mensagens);
                         string primeiro = QaCommon.Json.Serialize(Pt(F(atual, "_destinoPedido")));
-                        QaCommon.Require(Pendente(atual) == "FixarDestino" && F(atual, "_destinoPedido") != null, "Primeira pressao nao ficou pendente.");
+                        QaCommon.Require(Pendente(atual) == "FixarPontoLivre" && F(atual, "_destinoPedido") != null, "Primeira pressao nao ficou pendente.");
                         r["antesSegundaPressao"] = Detalhe(atual);
-                        MensagemPolitica(atual, 0x201, 0, xy[2], xy[3], mensagens);
-                        MensagemPolitica(atual, 0x202, 0, xy[2], xy[3], mensagens);
+                        MensagemPolitica(atual, 0x204, 0, xy[2], xy[3], mensagens);
+                        MensagemPolitica(atual, 0x205, 0, xy[2], xy[3], mensagens);
                         r["depoisSegundaPressao"] = Detalhe(atual);
-                        QaCommon.Require(Pendente(atual) == "FixarDestino" && !(bool)P(estado, "Fixado") &&
+                        QaCommon.Require(Pendente(atual) == "FixarPontoLivre" && !(bool)P(estado, "Fixado") &&
                             QaCommon.Json.Serialize(Pt(F(atual, "_destinoPedido"))) == primeiro, "Segunda pressao substituiu o pedido pendente.");
                         processar.Invoke(atual, null);
                         r["processado"] = Detalhe(atual); r["depois"] = Contagem(qa);
@@ -534,12 +535,12 @@ public static class TaskCommand
                     else
                     {
                         QaCommon.Require(xy[0] != xy[2] || xy[1] != xy[3], "Os dois pedidos precisam de pixels diferentes.");
-                        pedirAcao("FixarDestino", xy[0], xy[1]);
+                        pedirAcao("FixarPontoLivre", xy[0], xy[1]);
                         string primeiro = QaCommon.Json.Serialize(Pt(F(atual, "_destinoPedido")));
-                        QaCommon.Require(Pendente(atual) == "FixarDestino" && F(atual, "_destinoPedido") != null,
+                        QaCommon.Require(Pendente(atual) == "FixarPontoLivre" && F(atual, "_destinoPedido") != null,
                             "Primeiro pedido nao ficou pendente.");
-                        pedirAcao("FixarDestino", xy[2], xy[3]);
-                        QaCommon.Require(Pendente(atual) == "FixarDestino" &&
+                        pedirAcao("FixarPontoLivre", xy[2], xy[3]);
+                        QaCommon.Require(Pendente(atual) == "FixarPontoLivre" &&
                             QaCommon.Json.Serialize(Pt(F(atual, "_destinoPedido"))) == primeiro, "Segundo pedido sobrescreveu o primeiro pendente.");
                         r["pendentePreservado"] = Detalhe(atual);
                         processar.Invoke(atual, null);

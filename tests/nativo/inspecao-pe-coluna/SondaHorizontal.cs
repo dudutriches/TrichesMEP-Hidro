@@ -9,6 +9,8 @@ public static partial class TaskCommand
 {
     delegate void AplicarHorizontal(Pipe coletor, XYZ cliqueColetor, Pipe ramal, XYZ cliqueRamal,
         Func<double, bool, double> escolherComprimento);
+    delegate void AplicarHorizontalComAjuste(Pipe coletor, XYZ cliqueColetor, Pipe ramal, XYZ cliqueRamal,
+        Func<double, bool, double> escolherComprimento, Func<double, string, bool> confirmarAjuste);
 
     static IEnumerable<Dictionary<string, object>> CasosHorizontais(Document doc, Type fluxo, PipeType tipo,
         PipingSystemType sistema, Level nivel)
@@ -33,12 +35,21 @@ public static partial class TaskCommand
         yield return CasoHorizontal(doc, tipo, sistema, nivel, aplicar, "tampão interfere na junção", 2.6);
         yield return CasoHorizontal(doc, tipo, sistema, nivel, aplicar, "cancelar antes de substituir joelho", 150,
             existente: true, cancelar: true);
+
+        var metodoAjuste = fluxo.GetMethod("AplicarSelecaoHorizontalComAjuste", BindingFlags.NonPublic | BindingFlags.Static);
+        if (metodoAjuste == null) throw new MissingMethodException(fluxo.FullName, "AplicarSelecaoHorizontalComAjuste");
+        var ajustar = (AplicarHorizontalComAjuste)Delegate.CreateDelegate(typeof(AplicarHorizontalComAjuste), metodoAjuste);
+        yield return CasoHorizontal(doc, tipo, sistema, nivel, aplicar, "ramal nivelado desce 0,79 mm até o coletor a 1%", 150,
+            decliveColetor: 0.01, desnivel: 0.794, ajustar: ajustar);
+        yield return CasoHorizontal(doc, tipo, sistema, nivel, aplicar, "ramal desce 120 mm", 150, desnivel: 120, ajustar: ajustar);
+        yield return CasoHorizontal(doc, tipo, sistema, nivel, aplicar, "ramal sobe 120 mm", 150, desnivel: -120, ajustar: ajustar);
     }
 
     static Dictionary<string, object> CasoHorizontal(Document doc, PipeType tipo, PipingSystemType sistema, Level nivel,
         AplicarHorizontal aplicar, string nome, double a, bool inverter = false, bool cruzamento = false,
         bool existente = false, bool misto = false, double decliveColetor = 0, double decliveRamal = 0,
-        double desnivel = 0, bool cancelar = false, bool prumada = false, bool bloquearPonta = false)
+        double desnivel = 0, bool cancelar = false, bool prumada = false, bool bloquearPonta = false,
+        AplicarHorizontalComAjuste ajustar = null)
     {
         var r = new Dictionary<string, object> { { "caso", nome }, { "aprovado", false } };
         using (var grupo = new TransactionGroup(doc, "QA inspeção horizontal"))
@@ -91,20 +102,30 @@ public static partial class TaskCommand
                 Exception falha = null;
                 try
                 {
-                    aplicar(coletor, farC, ramal, farR, (minimo, substituir) =>
+                    Func<double, bool, double> escolher = (minimo, substituir) =>
                     {
                         pedidos++;
                         substituicao = substituir;
                         if (cancelar) throw new OperationCanceledException();
                         return a;
-                    });
+                    };
+                    if (ajustar == null) aplicar(coletor, farC, ramal, farR, escolher);
+                    else
+                    {
+                        ajustar(coletor, farC, ramal, farR, escolher, (ajuste, alcance) =>
+                        {
+                            r["ajusteMm"] = ajuste;
+                            return Math.Abs(ajuste + desnivel) < 0.01;
+                        });
+                        farR -= desnivel / Mm * XYZ.BasisZ;
+                    }
                 }
                 catch (Exception ex) { falha = ex; }
                 r["pedidos"] = pedidos;
                 r["substituirJoelho"] = substituicao;
                 coletor = (Pipe)doc.GetElement(idC);
                 ramal = (Pipe)doc.GetElement(idR);
-                bool recusar = cancelar || desnivel > 0 || a < 3 || prumada || bloquearPonta;
+                bool recusar = cancelar || (desnivel > 0 && ajustar == null) || a < 3 || prumada || bloquearPonta;
                 if (falha != null)
                 {
                     r["recusa"] = falha.Message;

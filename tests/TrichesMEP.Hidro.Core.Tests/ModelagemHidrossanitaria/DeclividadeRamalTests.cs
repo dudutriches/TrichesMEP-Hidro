@@ -31,6 +31,14 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         }
 
         [Theory]
+        [InlineData(0, 100, true)] // nivelado: a luva aceita 1%
+        [InlineData(0, 75, false)] // 2% passaria do limite de alinhamento da luva
+        [InlineData(0.01, 100, false)] // ponta alta: o caminho é traçar contra o escoamento
+        [InlineData(-0.01, 100, false)] // já tem queda para manter
+        public void SoPedeInclinacaoNaPontaNiveladaQueAceitaOMinimoUsual(double z, double dn, bool pode) =>
+            Assert.Equal(pode, DeclividadeRamal.PodeInformarNaPonta(new Ponto(1, 0, z), dn));
+
+        [Theory]
         [InlineData(40, 2)]
         [InlineData(75, 2)]
         [InlineData(100, 1)]

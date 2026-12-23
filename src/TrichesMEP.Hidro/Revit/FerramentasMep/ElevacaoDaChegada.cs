@@ -9,7 +9,7 @@ using TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria;
 
 namespace TrichesMEP.Hidro.Revit.FerramentasMep
 {
-    /// <summary>Sobe a chegada até a primeira prumada ou ponta livre, mantendo as ligações a montante.</summary>
+    /// <summary>Sobe ou desce (subida negativa) a chegada até a primeira prumada ou ponta livre, mantendo as ligações a montante.</summary>
     internal sealed class ElevacaoDaChegada
     {
         private const double ToleranciaPes = 0.5 / Medida.MmPorPe;
@@ -46,12 +46,12 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             {
                 var elemento = _doc.GetElement(entrada.Elemento);
                 if (elemento.Id == principal || _antes.ContainsKey(elemento.Id))
-                    throw new InvalidOperationException("A chegada já retorna à rede selecionada. A subida deslocaria o subcoletor ou fecharia um circuito.");
+                    throw new InvalidOperationException("A chegada já retorna à rede selecionada. A " + Sentido + " deslocaria o subcoletor ou fecharia um circuito.");
                 if (!EstadoDeTrechoMep.TuboOuConexao(elemento) || elemento.Pinned || elemento.GroupId != ElementId.InvalidElementId)
-                    throw new InvalidOperationException("A subida alcançaria um aparelho, elemento fixado ou grupo antes da prumada.");
+                    throw new InvalidOperationException("A " + Sentido + " alcançaria um aparelho, elemento fixado ou grupo antes da prumada.");
                 var estado = new EstadoDeTrechoMep(elemento);
                 if (estado.Portas.Count > 2 || estado.Portas.Values.Any(p => !p.Ponta || p.Ligacoes.Count > 1))
-                    throw new InvalidOperationException("A chegada tem uma derivação antes da prumada. Subir esse trecho também moveria outro ramal.");
+                    throw new InvalidOperationException("A chegada tem uma derivação antes da prumada. Mover esse trecho também deslocaria outro ramal.");
                 _antes.Add(elemento.Id, estado);
 
                 if (elemento is Pipe tubo)
@@ -68,11 +68,11 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                         var fixa = estado.Portas.Single(p => p.Key != _portaMovel).Value;
                         XYZ vao = fixa.Origem - estado.Portas[_portaMovel].Origem;
                         if ((vao - _subida).DotProduct(vao.Normalize()) <= _doc.Application.ShortCurveTolerance)
-                            throw new InvalidOperationException("A subida necessária ultrapassa o comprimento disponível da prumada.");
+                            throw new InvalidOperationException("A " + Sentido + " necessária ultrapassa o comprimento disponível da prumada.");
                         foreach (var vizinha in fixa.Ligacoes)
                         {
                             if (_antes.ContainsKey(vizinha.Elemento))
-                                throw new InvalidOperationException("A prumada retorna ao trecho de chegada. A subida moveria sua outra extremidade.");
+                                throw new InvalidOperationException("A prumada retorna ao trecho de chegada. A " + Sentido + " moveria sua outra extremidade.");
                             _antes.Add(vizinha.Elemento, new EstadoDeTrechoMep(_doc.GetElement(vizinha.Elemento)));
                         }
                         return;
@@ -85,6 +85,8 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             }
         }
 
+        private string Sentido => _subida.Z < 0 ? "descida" : "subida";
+
         internal string Alcance
         {
             get
@@ -92,8 +94,8 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                 int tubos = _moveis.Count(id => _antes[id].Tubo), pecas = _moveis.Count - tubos;
                 string trecho = tubos == 1 ? "1 tubo" : tubos + " tubos";
                 if (pecas > 0) trecho += pecas == 1 ? " e 1 conexão" : " e " + pecas + " conexões";
-                return "O trecho que sobe contém " + trecho + "." + (_prumada == null ? "" :
-                    " Uma ponta da prumada acompanha a subida. A outra permanece na cota atual.");
+                return "O trecho que " + (_subida.Z < 0 ? "desce" : "sobe") + " contém " + trecho + "." + (_prumada == null ? "" :
+                    " Uma ponta da prumada acompanha a " + Sentido + ". A outra permanece na cota atual.");
             }
         }
 

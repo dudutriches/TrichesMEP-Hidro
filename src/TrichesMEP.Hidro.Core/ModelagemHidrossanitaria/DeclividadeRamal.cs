@@ -8,6 +8,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
     /// <summary>Declividade que o usuário informa para o ramal, em %.</summary>
     public static class DeclividadeRamal
     {
+        private const double NiveladoPercentual = 0.1;
+
         /// <summary>Queda longitudinal no sentido da saída, em porcentagem. Positiva quando o tubo desce.</summary>
         internal static double QuedaPercentual(double eixoZ, double horizontal) => -eixoZ / horizontal * 100;
 
@@ -30,6 +32,11 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             }
             return false;
         }
+
+        /// <summary>A ponta nivelada não tem queda para manter, mas aceita uma informada enquanto a luva alinhar os dois tubos.</summary>
+        public static bool PodeInformarNaPonta(Ponto eixo, double diametroMm) =>
+            Math.Abs(QuedaPercentual(eixo.Z, Math.Sqrt(eixo.X * eixo.X + eixo.Y * eixo.Y))) < NiveladoPercentual &&
+            TracadoRamal.SaidaAlinhada(eixo.X, eixo.Y, eixo.Z, MinimoUsual(diametroMm), out _);
 
         /// <summary>Mínimo usual do ramal de esgoto (NBR 8160): 2 % até DN 75 e 1 % a partir de DN 100.</summary>
         public static double MinimoUsual(double diametroMm) => diametroMm <= 75 + TracadoRamal.ToleranciaDeDnMm ? 2 : 1;

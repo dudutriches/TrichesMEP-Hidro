@@ -1,5 +1,6 @@
 using System;
 using TrichesMEP.Hidro.Core.Geometria;
+using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 using static TrichesMEP.Hidro.Core.FerramentasMep.Vetor;
 
 namespace TrichesMEP.Hidro.Core.FerramentasMep
@@ -7,7 +8,8 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
     public sealed class PlanoJuncaoOrtogonal
     {
         private const double ToleranciaDaBocaMm = 0.5;
-        private enum Operacao { Juncao, PropostaDeElevacao, InspecaoHorizontal }
+        // As duas últimas são da inspeção. Só InspecaoHorizontal exige os eixos na mesma cota.
+        private enum Operacao { Juncao, PropostaDeElevacao, InspecaoHorizontal, MedidaDaInspecao }
         private static Ponto EmPlanta(Ponto p) => new Ponto(p.X, p.Y, 0);
         private static double ProdutoVetorialXY(Ponto a, Ponto b) => a.X * b.Y - a.Y * b.X;
 
@@ -60,6 +62,11 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
             Ponto? cliqueP, Ponto? cliqueR, Ponto? deslocamentoBocaMm, double minimoMm) =>
             Planejar(p0, p1, r0, r1, cliqueP, cliqueR, false, deslocamentoBocaMm, minimoMm, false, Operacao.InspecaoHorizontal);
 
+        /// <summary>Os rumos e o desnível no cruzamento, sem exigir a mesma cota: o que o ajuste do ramal precisa vencer.</summary>
+        public static PlanoJuncaoOrtogonal MedirInspecaoHorizontal(Ponto p0, Ponto p1, Ponto r0, Ponto r1,
+            Ponto? cliqueP, Ponto? cliqueR, double minimoMm) =>
+            Planejar(p0, p1, r0, r1, cliqueP, cliqueR, false, null, minimoMm, false, Operacao.MedidaDaInspecao);
+
         private static PlanoJuncaoOrtogonal Planejar(Ponto p0, Ponto p1, Ponto r0, Ponto r1, Ponto? cliqueP,
             Ponto? cliqueR, bool elevada, Ponto? deslocamentoBocaMm, double minimoMm, bool permitirTrechoInclinado, Operacao operacao)
         {
@@ -75,7 +82,7 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
             if (plantaP <= Medida.Epsilon || plantaR <= Medida.Epsilon ||
                 Math.Min(compP, compR) <= minimoMm)
                 throw new InvalidOperationException("Escolha dois tubos retos com comprimento e projeção em planta.");
-            bool inspecao = operacao == Operacao.InspecaoHorizontal;
+            bool inspecao = operacao >= Operacao.InspecaoHorizontal;
             if (inspecao && (plantaP <= Math.Abs(principal.Z) || plantaR <= Math.Abs(ramal.Z)))
                 throw new InvalidOperationException("Para a inspeção horizontal, selecione dois tubos cujo avanço em planta seja maior que o desnível.");
             Ponto u = Unitario(principal), v = Unitario(ramal);
@@ -92,8 +99,9 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
             Ponto cruzamentoR = Somar(r0, Escalar(v, estacaoR));
             double desnivel = cruzamentoR.Z - cruzamentoP.Z;
 
-            if (inspecao && Math.Abs(desnivel) > ToleranciaDaBocaMm + 1e-8)
-                throw new InvalidOperationException("Para a inspeção horizontal, os eixos devem chegar à mesma cota no cruzamento em planta.");
+            if (operacao == Operacao.InspecaoHorizontal && Math.Abs(desnivel) > ToleranciaDaBocaMm + 1e-8)
+                throw new InvalidOperationException("Para a inspeção horizontal, os eixos devem chegar à mesma cota no cruzamento em planta. " +
+                    $"A diferença é de {TextoTracadoRamal.Centimetros(Math.Abs(desnivel))}.");
 
             bool jusanteEmP1;
             if (inspecao)

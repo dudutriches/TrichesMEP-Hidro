@@ -81,7 +81,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         /// <summary>Só anuncia o que a entrada faz em cada estado (ver EntradaTracadoRamal.Processar e
         /// EstadoTracadoRamal.Interpretar).</summary>
         /// <param name="liga">Há uma ponta livre capturada no destino atual, móvel ou fixado.
-        /// Só muda a ação anunciada com o destino fixado; durante a montagem, prevalece o aviso de ocupação.</param>
+        /// Muda a ação anunciada para o clique; durante a montagem, prevalece o aviso de ocupação.</param>
         public static string Atalhos(EstadoTracadoRamal estado, bool ocupada, bool liga, bool haPrincipais = false)
         {
             if (ocupada) return Montando;
@@ -92,9 +92,12 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             string troca = estado.PodeAlternar ? $"Espaço troca a rota ({estado.Indice + 1}/{estado.Quantidade})  ·  " : "";
             return estado.Fixado
                 ? (liga ? "Clique ou Enter liga e encerra" : "Clique ou Enter cria e segue") + "  ·  " + troca + "Esc encerra"
-                : "Clique fixa o destino  ·  " + (haPrincipais ? "Botão direito fixa um ponto livre" : "Botão direito fixa sem prender em ponta")
+                : (liga ? "Clique fixa a ligação  ·  " : "Clique cria e segue  ·  ") + (haPrincipais ? "Botão direito fixa um ponto livre" : "Botão direito fixa sem prender em ponta")
                   + "  ·  " + troca + "Esc encerra";
         }
+
+        private static string ConviteAoClique(bool liga) =>
+            liga ? "Clique na planta para fixar a ligação" : "Clique na planta para criar o trecho e seguir";
 
         /// <param name="nivelMm">Cota do nível de referência do tubo de origem: a cota final é mostrada a partir dele.</param>
         /// <param name="tuboCapturado">Tubo cuja ponta livre vai receber o ramal, quando há captura válida.</param>
@@ -105,19 +108,20 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         {
             AlternativaRamal opcao = estado.Atual;
             // Botão cinza sem explicação parecia travado: cada dica diz o que falta para ele valer.
-            string fixarPrimeiro = estado.Fixado ? null : "Clique na planta para fixar o destino primeiro.";
+            string convite = ConviteAoClique(tuboCapturado.HasValue);
+            string fixarPrimeiro = estado.Fixado ? null : "Fixe o destino primeiro: botão direito num ponto livre ou clique numa ligação.";
             bool impedimento = opcao == null && !string.IsNullOrWhiteSpace(mensagem);
             var painel = new PainelTracadoRamal
             {
                 EstadoCurto = ocupada ? "Montando o ramal" : impedimento ? "Revise o destino"
                     : estado.Fixado ? (naPrincipal ? "Principal fixada" : "Destino fixado") : "Prévia livre",
                 Instrucao = ocupada ? null : impedimento ? (estado.Fixado ? "Clique em Ajustar destino para rever o encaixe." : "Mova o cursor para rever o encaixe.")
-                    : !estado.Fixado ? "Clique na planta para fixar o destino."
+                    : !estado.Fixado ? convite + "."
                     : tuboCapturado.HasValue ? "Clique de novo ou pressione Enter para ligar." : "Clique de novo ou pressione Enter para criar o trecho.",
                 Fixado = estado.Fixado,
                 TemImpedimento = impedimento,
                 Titulo = ocupada ? Montando : estado.Fixado && naPrincipal ? "Principal fixada · clique de novo ou Enter para ligar"
-                    : estado.Fixado ? "Destino fixado · clique de novo ou Enter para criar" : "Clique na planta para fixar o destino",
+                    : estado.Fixado ? "Destino fixado · clique de novo ou Enter para criar" : convite,
                 Detalhe = mensagem,
                 UltimoResultado = resultado,
                 Rodape = resultado == null ? Rodape : resultado + "\n" + Rodape,

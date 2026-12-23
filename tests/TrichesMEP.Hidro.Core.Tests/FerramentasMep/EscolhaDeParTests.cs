@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using TrichesMEP.Hidro.Core.FerramentasMep;
 using TrichesMEP.Hidro.Core.Geometria;
 using Xunit;
@@ -39,6 +40,30 @@ namespace TrichesMEP.Hidro.Core.Tests.FerramentasMep
             var r = EscolhaDePar.Escolher(Tubo(0, 0, 1500, 0), Tubo(2000, 500, 2000, 2000), 10, true);
             Assert.Null(r.Par);
             Assert.Equal(MotivoSemPar.MauAlinhamento, r.Motivo);
+        }
+
+        [Fact]
+        public void DesalinhamentoViraPerguntaComOGiroDoMovel()
+        {
+            var fixo = Tubo(0, 0, 1500, 0);
+            var emL = Tubo(2000, 500, 2000, 2000);
+            Assert.Equal("Os conectores não estão alinhados. Girar o elemento móvel em 90° para alinhar e conectar?",
+                EscolhaDePar.PerguntaDeGiro(fixo, emL));
+            // DN diferente com 12°, que a redução não aceita.
+            Assert.Contains("em 12° para", EscolhaDePar.PerguntaDeGiro(fixo, Tubo(2000, 300, 3369, 591, dn: 75)));
+
+            var ligada = new[] { emL[0], new ConectorMep(9, emL[1].OrigemMm, emL[1].Direcao, emL[1].DnMm, true, emL[1].Dominio, emL[1].Forma) };
+            Assert.EndsWith("Ele já está ligado a outras peças, e o giro pode deslocá-las.", EscolhaDePar.PerguntaDeGiro(fixo, ligada));
+        }
+
+        [Fact]
+        public void SoODesalinhamentoViraPergunta()
+        {
+            var fixo = Tubo(0, 0, 1500, 0);
+            Assert.Null(EscolhaDePar.PerguntaDeGiro(fixo, Tubo(2000, 0, 3500, 0)));
+            var semBocaLivre = Tubo(2000, 500, 2000, 2000)
+                .Select(c => new ConectorMep(c.Id, c.OrigemMm, c.Direcao, c.DnMm, true, c.Dominio, c.Forma)).ToArray();
+            Assert.Null(EscolhaDePar.PerguntaDeGiro(fixo, semBocaLivre));
         }
 
         [Fact]

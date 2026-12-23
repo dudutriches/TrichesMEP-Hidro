@@ -4,6 +4,17 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 ## [Não lançado]
 
+### Alterado
+
+- O **Conectar** com bocas desalinhadas mostra o ângulo e oferece girar o elemento móvel para alinhar e conectar, com os mesmos dois elementos. Antes, o comando recusava e pedia para usar o **Conectar e Alinhar**, com os cliques de novo.
+- No **Traçar Ramal**, um clique em ponto livre cria o trecho e a prévia seguinte já sai da ponta nova. O botão direito fixa o destino sem criar, para conferir antes. A ligação a outro tubo continua com dois cliques. Antes, todo trecho pedia um clique para fixar e outro para criar.
+- A **Criar Inspeção Horizontal** oferece subir ou descer o ramal quando os eixos dos dois tubos se cruzam em cotas diferentes, e mostra a medida e o trecho que acompanha o ajuste. A declividade do ramal não muda, e o ajuste para na primeira prumada ou ponta livre. Antes, acima de 0,5 mm o comando recusava sem dizer a diferença.
+- No **Traçar Ramal** com **Manter inclinação do tubo selecionado**, a ponta de um tubo horizontal abre o campo de inclinação, e a ponta alta de um tubo com queda oferece desenhar contra o escoamento. Antes, o comando recusava as duas. O tubo horizontal até DN 75 continua recusado, porque a luva não aceita a quebra até os 2% usuais.
+
+### Corrigido
+
+- O **Traçar Ramal** trata como ponta o clique a menos de dois diâmetros da extremidade, onde a derivação não cabe. Antes, entre um e dois diâmetros, como de 10 a 20 cm num DN 100, o clique era sempre recusado.
+
 ## [1.0.3] - 2026-12-22
 
 ### Alterado

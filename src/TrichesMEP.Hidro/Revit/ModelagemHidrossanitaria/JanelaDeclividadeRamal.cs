@@ -94,7 +94,14 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         }
 
         /// <summary>O DN só fica conhecido após a seleção. A entrada manual abaixo do usual pode ser revista aqui.</summary>
-        internal static double? ConfirmarAbaixoDoUsual(IntPtr dono, double dnMm, double informada)
+        internal static double? ConfirmarAbaixoDoUsual(IntPtr dono, double dnMm, double informada) =>
+            Informar(dono, dnMm, informada, DeclividadeRamal.AbaixoDoUsual(informada, dnMm));
+
+        /// <summary>A ponta nivelada não tem inclinação para manter: sugere a usual do DN.</summary>
+        internal static double? InformarNaPontaNivelada(IntPtr dono, double dnMm) =>
+            Informar(dono, dnMm, DeclividadeRamal.MinimoUsual(dnMm), "O tubo é horizontal. Informe a inclinação do ramal.");
+
+        private static double? Informar(IntPtr dono, double dnMm, double informada, string mensagem)
         {
             var painel = new StackPanel { Margin = new Thickness(18) };
             var campo = Campo();
@@ -102,7 +109,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             painel.Children.Add(RotuloDeCampo.Para(campo, $"Inclinação para DN {Numero(dnMm)} (%)", new Thickness(0, 0, 0, 3)));
             painel.Children.Add(campo);
             var aviso = MensagemDoCampo(painel);
-            Informar(campo, aviso, DeclividadeRamal.AbaixoDoUsual(informada, dnMm));
+            Informar(campo, aviso, mensagem);
             campo.Loaded += (_, __) => { campo.Focus(); campo.SelectAll(); };
             double? avisado = informada;
             campo.TextChanged += (_, __) =>
