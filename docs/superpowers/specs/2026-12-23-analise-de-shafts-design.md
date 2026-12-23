@@ -90,7 +90,7 @@ Fechar a janela ou apertar Esc nela encerra a sessão e apaga a prévia. O model
 
 - **Fontes:** modelo atual e vínculos RVT/IFC carregados. Cada fonte tem um papel na janela: **ARQ**, **EST**, **ARQ e EST** ou **Ignorar**. A ferramenta sugere o papel pelas categorias que encontra, e o usuário confirma. Duas revisões da mesma disciplina exigem ignorar uma. Vínculos aninhados seguem a regra de `VigasDaPrevia` (sobreposição não entra).
 - **O papel decide a leitura.** [chamada do Claude] Laje, viga, pilar e parede estrutural vêm só da EST. Piso acabado, forro, pilar arquitetônico, parede leve, porta, janela e escada vêm só da ARQ. Em "ARQ e EST", piso e parede contam como estruturais quando o parâmetro Estrutural do Revit ou o tipo IFC diz isso; sem essa informação, geram pendência.
-- **Categorias:** vigas, pilares estruturais e arquitetônicos, paredes, pisos, forros, portas, janelas e escadas. Modelo genérico da EST é classificado pelo tipo IFC; sem tipo legível, vira obstáculo e gera pendência.
+- **Categorias:** vigas, pilares estruturais e arquitetônicos, paredes, pisos, forros, portas, janelas e escadas. Parede cortina conta como janela, nunca como apoio. [chamada do Claude] Modelo genérico da EST é classificado pelo tipo IFC; sem tipo legível, vira obstáculo e gera pendência.
 - **Fase:** a da vista, com a regra de `VigasDaPrevia`. **Opção de projeto:** modelo principal e opções primárias; elemento de opção secundária fica fora, com aviso. O trecho comum sai para um leitor compartilhado; o One Click continua com o mesmo resultado.
 - **Níveis:** o analisado é o da vista. Os de cima e de baixo são os níveis de pavimento vizinhos. A janela mostra os três e deixa corrigir.
 - **Geometria:** cada elemento vira um prisma: contorno com furos em planta, fundo e topo. Elemento inclinado usa a envoltória conservadora e gera aviso. Elemento ilegível gera pendência com id e fonte.
@@ -102,16 +102,16 @@ As medidas valem por região, porque a laje e o forro mudam dentro do pavimento.
 | Medida | Leitura | Se faltar |
 |---|---|---|
 | Piso acabado | Topo do piso da ARQ; sob parede, o mais próximo até 30 cm | Cota do nível, com aviso |
-| Fundo da laje | Face inferior da laje da EST acima | Em abertura, a laje mais próxima até 1 m; depois disso, usuário informa a altura do piso acabado até a laje |
+| Fundo da laje | Face inferior da laje da EST acima | Em abertura, a laje mais próxima até 1 m; depois disso, o tubo só passa se o usuário informar a altura do piso acabado até a laje |
 | Altura sob viga | Fundo da viga − piso acabado | Não se aplica |
 | Forro | Faces do forro modelado; sob parede, o mais próximo até 30 cm | Usuário informa o pé-direito |
 | Entreforro | Fundo da laje − topo do forro | Calculado com o informado |
 | Pé-direito | Fundo do forro − piso acabado | Usuário informa |
 
-- Cada valor aparece como **lido** ou **informado**. Se variar, a janela mostra mínimo e máximo; o cálculo usa o valor de cada ponto.
+- Cada valor aparece como **lido** ou **informado**. Se variar, a janela mostra mínimo e máximo de uma amostra a cada 50 cm; o cálculo usa o valor de cada ponto.
 - O valor informado preenche só os pontos sem leitura. A opção "Usar em todo o pavimento" troca também os lidos, para corrigir um modelo errado.
 - Se faltar forro em qualquer parte do pavimento, a janela mostra a altura livre até a laje e só libera **Analisar** com o pé-direito informado. O topo do forro passa a ser piso + pé-direito + 5 cm de espessura e fixação. [chamada do Claude]
-- Sem nenhuma laje lida no teto, a análise pede a altura do piso acabado até a laje, e todos os resultados ficam "não conferido". [chamada do Claude]
+- Sem nenhuma laje lida no teto, a análise pede a altura do piso acabado até a laje, e todos os resultados ficam "não conferido". O contorno do prédio passa a vir dos pisos e forros da ARQ, para a rota não sair dele. [chamada do Claude]
 - O pavimento de baixo usa as mesmas regras quando há destino.
 
 ## Cálculo
@@ -138,13 +138,13 @@ Sugestão editável, com os tubos em fila: largura = soma dos diâmetros externo
 4. Percorrer os locais na ordem da lista e tirar os que ficam a menos de 500 mm de um já mantido na mesma face. A lista mostra até 20.
 5. Local que coincide com shaft "Sugerido" continua na lista, marcado "já inserido: SH-01", e não pode ser inserido de novo. Shaft "Descartado" é ignorado.
 
-**Meu ponto** encosta na face mais próxima até 300 mm. Mais longe, fica onde foi clicado com o aviso "Solto no ambiente: pede aval da ARQ". Ele passa pelas mesmas verificações e, se reprovado, continua na lista com o motivo.
+**Meu ponto** encosta na face mais próxima até 300 mm da borda do shaft; além da ponta da face, os 300 mm contam do clique. Mais longe, fica onde foi clicado com o aviso "Solto no ambiente: pede aval da ARQ". Ele passa pelas mesmas verificações e, se reprovado, continua na lista com o motivo.
 
 ### Rota
 
 - Grade de 100 mm com passos retos e a 45°, portada do roteador do estudo. O menor caminho não garante o menor número de curvas; a rota é estudo, não traçado executivo.
 - Pilar, parede estrutural, área sem tubo e escada modelada bloqueiam. Parede da ARQ no entreforro não bloqueia, mas é contada como travessia.
-- A rota fica sob o edifício: dentro do contorno externo da laje do teto, com a mesma tolerância entre painéis. [chamada do Claude]
+- A rota fica sob o edifício: dentro do contorno externo da laje do teto, com a mesma tolerância entre painéis, e a até 100 m das prumadas. [chamada do Claude]
 - Área sem shaft e sem tubo vale nos dois trechos, porque escada e elevador atravessam pavimentos. Área sem shaft vale só no pavimento analisado.
 - **Prumada em célula bloqueada**, por estar junto a pilar ou parede: a rota começa na célula livre mais próxima, até 500 mm, com aviso. Se não houver, a análise para antes de calcular e nomeia a prumada.
 - Todo obstáculo cresce o raio externo do tubo mais 30 mm de folga.

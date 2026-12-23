@@ -30,6 +30,7 @@
 | Espessura e fixação do forro informado | 50 mm |
 | Folga entre tubos e nas bordas do shaft | 50 mm |
 | Célula da grade | 100 mm |
+| Alcance da grade em volta das prumadas | 100 m |
 | Passo dos candidatos na face | 250 mm |
 | Recuo na frente de porta e janela | 600 mm |
 | Distância mínima entre locais da mesma face | 500 mm |
@@ -168,7 +169,7 @@ Regras que a assinatura não mostra, com `h` = nível acima − nível:
 
 - `Da` recusa `Laje` e `Viga` com `ArgumentException`: elas têm listas próprias.
 - Todas as listas saem na mesma ordem para qualquer ordem de entrada: referência (ordinal), fundo, topo e primeiro vértice.
-- `SobOTeto` é verdadeiro dentro do contorno externo de uma laje do teto ou a menos de 50 mm de uma laje ou viga do teto, porque a EST pode modelar a laje em painéis entre vigas. Sem laje do teto lida, é sempre verdadeiro. `SobreOPiso` repete a regra com o piso.
+- `SobOTeto` é verdadeiro dentro do contorno externo de uma laje do teto ou a menos de 50 mm de uma laje ou viga do teto, porque a EST pode modelar a laje em painéis entre vigas. Sem laje do teto lida, vale o que a ARQ mostra do prédio: um piso acabado ou forro no ponto ou a até 300 mm dele, porque os dois param na face da parede. Sem nenhum deles, é sempre verdadeiro. `SobreOPiso` repete a regra com a laje do piso e, sem ela, com o piso acabado.
 - As classes copiam as listas recebidas. `ArgumentException` em contorno ou furo inválido, altura não finita, `topo <= fundo` ou `nível acima <= nível`.
 
 `PredioFicticio` monta o prédio dos testes: 10 × 8 m, nível 0, nível acima 3150, laje do teto 3000–3150, laje do piso −150–0, forro 2500–2550, piso acabado com topo 0 e pilar `P1` de 300 × 300 centrado em (5000, 4000). Tem um método por variação (`ComVigas`, `SemForro`…), cada um devolvendo um `PavimentoLido` novo. Cada tarefa acrescenta só as variações que usa.
@@ -205,6 +206,7 @@ Regras que a assinatura não mostra, com `h` = nível acima − nível:
 | `MuretaNaoEhApoio` | parede leve 0–1100 | está em `Da(ParedeLeve)`, não em `Apoios` |
 | `NaoClassificadoNoTetoConta` | não classificado 2700–3100 | está em `EstruturaNoTeto` |
 | `VaoEntrePaineisFicaSobOTeto` | dois painéis de laje com viga de 200 mm entre eles; ponto na viga; ponto a 60 mm da fachada, por fora | verdadeiro; falso |
+| `SemLajeOPredioEhOPisoEOForro` | planta em L sem laje lida, com piso e forro nas duas alas; ponto a 300 mm do piso; ponto no canto vazio | verdadeiro; falso; o mesmo em `SobreOPiso` só com o piso |
 | `OrdemDaEntradaNaoMudaAsListas` | elementos embaralhados | mesmas listas |
 | `RecusaEntradaInvalida` | contorno de 2 pontos, topo abaixo do fundo, `Da(Laje)` | `ArgumentException` em cada um |
 | `MudarAListaRecebidaNaoMudaARegiao` | altera a lista depois de construir | `Contorno` igual ao original |
@@ -258,7 +260,9 @@ Regras que a assinatura não mostra:
 - **Vários no mesmo ponto:** topo do forro usa o mais alto; pé-direito usa o fundo do mais baixo; fundo da laje usa a mais baixa; piso acabado usa o topo mais alto.
 - **Vizinho lido:** forro e piso acabado param na face da parede. Sem nenhum no ponto, vale o mais próximo até 300 mm, com origem `Lida`. Para a laje, em abertura, o limite é 1000 mm.
 - **Piso acabado sem leitura:** vale a cota do nível, origem `Lida`, com um aviso para o pavimento.
-- **Amostra** das faixas e de `FaltaPeDireito`: um ponto a cada 500 mm sobre as lajes do teto, fora de pilar e de parede estrutural. Sem laje lida, a envoltória de `Elementos`.
+- **Amostra:** centros de uma malha com origem múltipla do passo, sobre as lajes do teto ou, sem laje lida, sobre os pisos e forros; sempre fora de pilar e de parede estrutural. As faixas usam 500 mm. `FaltaPeDireito` usa os 100 mm da grade de rotas: assim, toda célula que ficaria sem forro pede o pé-direito. Com o pé-direito informado, a segunda varredura não acontece.
+- **Elemento longe do prédio:** a malha percorre a caixa de cada laje, piso ou forro, e não a envoltória de todos. Um objeto perdido a quilômetros não pode travar a leitura.
+- **Forro acima da laje:** quando o menor entreforro não é positivo, sai o aviso "Em parte do pavimento, o forro fica acima do fundo da laje: confira as alturas."
 - **Origem de uma faixa:** `Informada` se alguma amostra usou valor informado.
 
 - [ ] **Step 1: testes que falham**, com estes casos e valores:
@@ -277,6 +281,10 @@ Regras que a assinatura não mostra:
 | `AlturaSobVigaMostraAFaixa` | vigas com fundo 2600 e 2800 | 2600–2800 |
 | `SemLajeUsaAAlturaInformada` | sem laje do teto; 2900 informado; depois, nada informado | 2900 `Informada`; `FaltaAlturaAteALaje` verdadeiro |
 | `SemPisoAcabadoAdotaONivel` | `SemPiso()` | 0 e um aviso |
+| `FaixaEstreitaSemForroPedePeDireito` | faixa sem forro de 710 mm, de fachada a fachada, começando em 1000, 1050 e 1450 | `FaltaPeDireito` |
+| `SemLajeAAmostraFicaSobrePisoEForro` | planta em L sem laje lida, com piso e forro nas duas alas | `FaltaPeDireito` falso; nenhum aviso; pé-direito 2500–2500 |
+| `ElementoLongeDoPredioNaoTravaALeitura` | sem laje lida, com um forro de 100 mm a 3 km em x e y | mesmas faixas; lê em menos de 2 s |
+| `ForroAcimaDaLajeAvisa` | forro só em x < 5000 e 3000 informado | um aviso, que fala do forro acima da laje |
 | `LeMetrosComVirgulaOuPonto` | "2,60", "2.60", "260", "", "-1", "NaN" | 2600, 2600, e quatro recusas |
 
 - [ ] **Step 2:** rodar o filtro. Esperado: falha de compilação.
@@ -348,8 +356,8 @@ public sealed class Rota   // construtor público com todos os campos
 public sealed class GradeDeRotas
 {
     internal const double FolgaDeObstaculoMm = 30;
-    public GradeDeRotas(PavimentoLido pavimento, AlturasDoPavimento alturas,
-        IReadOnlyList<RegiaoEmPlanta> areasSemTubo, double diametroExternoMm, double descidaDaCurvaMm);
+    public GradeDeRotas(PavimentoLido pavimento, AlturasDoPavimento alturas, IReadOnlyList<RegiaoEmPlanta> areasSemTubo,
+        IReadOnlyList<Ponto> prumadas, double diametroExternoMm, double descidaDaCurvaMm);   // prumadas: centro da área coberta
 }
 public sealed class BuscaDeRotas
 {
@@ -368,7 +376,7 @@ public sealed class ResultadoDaBusca { public SituacaoDaBusca Situacao { get; } 
 - Eixo mínimo = `TopoDoForro(centro, alcance) + alcance`.
 - Eixo máximo = `FundoDaLaje(centro, alcance) − alcance`, reduzido por cada obstáculo que cobre a célula (`Cobre(centro, alcance)`) e tem o topo acima do topo do forro: `fundo − alcance`. Os obstáculos são os de `EstruturaNoTeto`.
 - Bloqueia a célula: eixo máximo menor que o mínimo; laje ou forro `Ausente`; área sem tubo ou escada modelada que cubra a célula com o mesmo alcance; centro fora de `SobOTeto`.
-- A grade cobre as lajes e vigas do teto; sem laje lida, a envoltória de `Elementos`. A origem é múltipla de 100 mm, para a posição das células não depender dos elementos.
+- A grade cobre as lajes e vigas do teto ou, sem laje lida, os pisos e forros, sempre até 100 m das prumadas. Um elemento perdido longe do prédio não a aumenta, e a 1% uma rota de 100 m já pediria 1 m de queda. As células são as mesmas da amostra de `FaltaPeDireito`: mesmo passo e origem múltipla de 100 mm, para a posição delas não depender dos elementos.
 
 **Busca.** Cada chegada a uma célula guarda célula, chegada anterior, distância, eixo e sobra. Uma chegada mais longa só fica se chegar mais alta:
 
@@ -413,6 +421,8 @@ A distância é um inteiro em centésimos de milímetro, para o empate ser exato
 | `PrumadaNoCentroDoShaftTemRotaCurta` | mesmo ponto | `ComRota`; comprimento ≤ 100 |
 | `RotaNaoSaiDoEdificio` | laje em L, pontos nas duas pontas | nenhum ponto da rota fora da laje; comprimento maior que a reta |
 | `LajeEmPaineisNaoBloqueia` | painéis com viga 2800 entre eles | `ComRota` |
+| `SemLajeARotaFicaSobPisoOuForro` | planta em L sem laje lida, com pé-direito e altura até a laje informados; pontos nas duas pontas | nenhum ponto da rota no canto vazio, além de 300 mm do piso |
+| `ElementoLongeNaoAumentaAGrade` | laje solta a 5 km | mesma rota que sem ela, em menos de 2 s |
 | `PrumadaEncostadaNoPilarSaiDaCelulaLivre` | prumada a 60 mm da face | `PartidaDeslocada`; `ComRota` |
 | `PrumadaPresaNaoTemPartida` | prumada no centro de um pilar de 2 × 2 m | `TemPartida` falso |
 | `RotaDoDestinoParteDoShaft` | destino em x > 9000 | primeiro ponto no shaft, eixo que nunca sobe |
@@ -484,7 +494,7 @@ public sealed class GeradorDeCandidatos
 
 **Faces.** Vêm do contorno externo dos `Apoios` do pavimento. Vértice repetido ou alinhado não divide a face. O shaft fica do lado de fora, com a largura ao longo da face.
 
-**Meu ponto.** Mede a distância do retângulo, centrado no clique e alinhado à face, até a face. A mais próxima até 300 mm vale, e o retângulo encosta nela por fora, também quando o clique cai dentro do apoio. Ao longo da face, o retângulo fica centrado no clique e desliza para caber; em face mais curta que o shaft, o centro só não passa das pontas da face.
+**Meu ponto.** Vale a face mais próxima até 300 mm, medidos na perpendicular a partir da borda do retângulo centrado no clique e, ao longo da face, a partir do próprio clique. Assim, um shaft comprido clicado além da ponta de um pilar não é puxado para ele. O retângulo encosta na face por fora, também quando o clique cai dentro do apoio. Ao longo da face, o retângulo fica centrado no clique e desliza para caber; em face mais curta que o shaft, o centro só não passa das pontas da face.
 
 **Motivos**, na ordem do enum; vale o primeiro. Encostar não é sobrepor: o retângulo das conferências é recuado 1 mm. Contra viga do piso e estrutura de baixo, o recuo é de 20 mm, que é a borda do shaft (50) menos a folga do tubo (30): um avanço menor não impede a descida.
 
@@ -515,6 +525,7 @@ Avisos: "Abertura existente na laje" quando algum dos nove pontos cai em furo; "
 | `CliquePertoEncostaNaFace` | clique cujo retângulo fica a 200 mm da face | `Apoio` preenchido; retângulo encostado |
 | `CliqueDentroDoPilarFicaPorFora` | clique no centro do pilar | retângulo fora do pilar, encostado |
 | `CliqueLongeFicaSolto` | a 800 mm | `Apoio` nulo; aviso "Solto no ambiente: pede aval da ARQ" |
+| `CliqueAlemDaPontaDaFaceFicaSolto` | shaft de 1170 mm, clique a 100 mm do plano da face e 500 mm além da ponta do pilar | `Apoio` nulo |
 
 Mais um teste por motivo geométrico, nomeado `Descarta<Motivo>`, com o motivo e a referência, e estes de contraste: `AberturaExistenteSoAvisa`, `LajeEmPaineisNaoDescarta`, `ParedeLeveAbaixoSoAvisa`, `PortaA700NaoDescarta`, `AoLadoDaPortaNaoDescarta`, `PilarRenteAParedeNaoObstrui`, `ApoioEmLObstrui`, `VigaDoPisoAte20mmNaoDescarta`, `AprovadoObstrui`, `SugeridoMarcaJaInserido`, `DescartadoEhIgnorado`, `EscadaContaComoAreaSemShaft` (do pavimento e do de baixo), `MuretaNaoGeraLocal`, `SemPavimentoAbaixoNaoFalha`.
 
@@ -584,13 +595,14 @@ Regras que a assinatura não mostra:
 - Grade reaproveitada entre prumadas do mesmo `DiametroNoShaftMm`. O trecho 2 usa o maior diâmetro e a maior declividade entre as prumadas com rota.
 - `Ordenar`: viáveis antes dos reprovados; faixa de 500 mm de comprimento, maior sobra, menor comprimento, x e y do centro.
 - Percorrer os locais achados já em ordem e tirar os que têm o centro a menos de 500 mm do de um já mantido no mesmo apoio e na mesma face; manter até 20. Pontos do usuário ficam sempre na lista, fora dos dois cortes, inclusive reprovados. Local tirado por vizinhança ou pelo limite não é descarte.
+- `MotivoParaNaoAnalisar` também recusa quando o maior entreforro não é positivo: o forro ficou acima da laje em todo o pavimento, e o texto pede para conferir as alturas.
 - Cada leitura vazia da estrutura do pavimento analisado (laje do teto, viga do teto, laje do piso e viga do piso) gera uma pendência com o que deixou de ser conferido.
 
 - [ ] **Step 1: testes que falham**
 
 | Teste | Esperado |
 |---|---|
-| `SemPrumadaComRotaNaoAnalisa`, `SemPeDireitoNaoAnalisa`, `SemLajeNemAlturaInformadaNaoAnalisa`, `DestinoSemPavimentoDeBaixoNaoAnalisa` | `MotivoParaNaoAnalisar` diz o que fazer, e `Executar` recusa com o mesmo texto |
+| `SemPrumadaComRotaNaoAnalisa`, `SemPeDireitoNaoAnalisa`, `SemLajeNemAlturaInformadaNaoAnalisa`, `ForroAcimaDaLajeNaoAnalisa`, `DestinoSemPavimentoDeBaixoNaoAnalisa` | `MotivoParaNaoAnalisar` diz o que fazer, e `Executar` recusa com o mesmo texto |
 | `PrumadaPresaENomeada` | `MotivoParaNaoAnalisar` nulo; `Executar` recusa citando o nome da prumada |
 | `SomaOsTrechosDeTodasAsPrumadas` | comprimento = soma dos trechos 1 + trecho 2 |
 | `Trecho2UsaOMaiorDnEAMaiorDeclividade` | grupo DN 100 a 1% e DN 150 a 2%: trecho 2 com DN 150 a 2% |
@@ -615,7 +627,7 @@ O teste de desempenho falha acima de 10 s; a meta nesta máquina é 3 s, porque 
 - [ ] **Step 2:** rodar o filtro. Esperado: falha de compilação.
 - [ ] **Step 3:** implementar.
 - [ ] **Step 4:** rodar o filtro. Esperado: tudo passa.
-- [ ] **Step 5: estudo de referência.** `EstudoDeReferenciaTests` lê `.local/shafts/referencia.json`, já criado, com o esquema descrito em `.local/shafts/LEIA-ME.md`. Um atributo derivado de `FactAttribute` preenche `Skip` quando o arquivo não existe. O código do teste não cita nomes, pontos nem cotas do estudo. Asserções: nenhum local marcado `mantido` cai por viga; o marcado `reprovado` termina em `SemQueda` ou `SemRota`. Se uma falhar, parar e levar ao usuário a diferença entre o estudo e o cálculo, sem ajustar constante para passar.
+- [ ] **Step 5: estudo de referência.** `EstudoDeReferenciaTests` lê `.local/shafts/referencia.json`, já criado, com o esquema descrito em `.local/shafts/LEIA-ME.md`. Um atributo derivado de `FactAttribute` preenche `Skip` quando o arquivo não existe. O código do teste não cita nomes, pontos nem cotas do estudo. Asserções: nenhum local marcado `mantido` cai por viga; o marcado `reprovado` não é aprovado pela análise, e a busca do trecho 2 (`BuscaDeRotas.DoDestino` e `Ate` no retângulo do ponto) dá `SemQueda` ou `SemRota`. A segunda conferência existe porque um motivo geométrico vem antes da rota e esconderia a queda. Se uma falhar, parar e levar ao usuário a diferença entre o estudo e o cálculo, sem ajustar constante para passar.
 - [ ] **Step 6:** `tools/verificar.ps1` completo. Esperado: todas as etapas APROVADA. A API nova entra em `tests/api-publica/referencia/` só na Tarefa 11, porque ainda muda nos PRs 2 e 3; acréscimo não reprova a comparação.
 - [ ] **Step 7:** commit `feat(shafts): análise e ordem dos locais`.
 
@@ -657,7 +669,7 @@ internal static class ColetorDoPavimento
 - [ ] **Step 1:** extrair `LeituraDeVinculos` e fazer `VigasDaPrevia` usá-la. O One Click passa em `opcaoAtivaNoModelo` a regra de hoje (a opção das peças escolhidas); Analisar Shafts passa `IsPrimary`. `EmOpcaoSecundaria` se propaga aos vínculos filhos, e os textos de pendência não mudam.
 - [ ] **Step 2:** compilar a solução e rodar Core, Loader e add-in. Esperado: mesmos resultados de antes. Esses testes não exercitam `VigasDaPrevia` com vínculo; com autorização, rodar numa cópia descartável o mesmo One Click antes e depois da troca e comparar interferências, pendências e folga. Sem autorização, registrar "não testado".
 - [ ] **Step 3:** implementar `PrismaDoElemento`: contorno e furos da face horizontal inferior quando ela é plana; senão, envoltória em planta com fundo mínimo, topo máximo e aviso.
-- [ ] **Step 4:** implementar coletor e papéis conforme "Leitura do modelo" da spec: modelo genérico classificado pelo tipo IFC, sem tipo vira `NaoClassificado` com pendência, elemento ilegível vira pendência com id e fonte, vínculo descarregado vira pendência, opção secundária fica fora com aviso.
+- [ ] **Step 4:** implementar coletor e papéis conforme "Leitura do modelo" da spec: modelo genérico classificado pelo tipo IFC, sem tipo vira `NaoClassificado` com pendência, elemento ilegível vira pendência com id e fonte, vínculo descarregado vira pendência, opção secundária fica fora com aviso. Parede cortina, seus painéis e suas portas entram como `PortaOuJanela`, nunca como apoio: sem isso, o melhor local fica na frente do vidro. Cada prisma tem referência própria, também quando um elemento gera mais de um. Nível sem laje nem piso próprios, como marca de acabamento no meio do pavimento, não conta em `Pavimentos`.
 - [ ] **Step 5:** escrever a sonda de leitura, que cria um documento em memória e o fecha sem salvar, com os casos `lajes-em-dois-niveis`, `viga-inclinada`, `furo-na-laje`, `forro-parcial`, `vinculo-girado` e `vinculo-descarregado`. Cada um compara cotas com tolerância de 1 mm.
 - [ ] **Step 6:** pedir autorização e rodar a sonda. Esperado: seis casos aprovados. Sem autorização, registrar "não testado" no LEIA-ME.
 - [ ] **Step 7:** commit `feat(shafts): leitura do pavimento e dos vínculos`.
