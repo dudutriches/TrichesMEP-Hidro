@@ -90,7 +90,7 @@ Fechar a janela ou apertar Esc nela encerra a sessão e apaga a prévia. O model
 
 - **Fontes:** modelo atual e vínculos RVT/IFC carregados. Cada fonte tem um papel na janela: **ARQ**, **EST**, **ARQ e EST** ou **Ignorar**. A ferramenta sugere o papel pelas categorias que encontra, e o usuário confirma. Duas revisões da mesma disciplina exigem ignorar uma. Vínculos aninhados seguem a regra de `VigasDaPrevia` (sobreposição não entra).
 - **O papel decide a leitura.** [chamada do Claude] Laje, viga, pilar e parede estrutural vêm só da EST. Piso acabado, forro, pilar arquitetônico, parede leve, porta, janela e escada vêm só da ARQ. Em "ARQ e EST", piso e parede contam como estruturais quando o parâmetro Estrutural do Revit ou o tipo IFC diz isso; sem essa informação, geram pendência.
-- **Categorias:** vigas, pilares estruturais e arquitetônicos, paredes, pisos, forros, portas, janelas e escadas. Modelo genérico da EST é classificado pelo tipo IFC; sem tipo legível, vira obstáculo que bloqueia e gera pendência.
+- **Categorias:** vigas, pilares estruturais e arquitetônicos, paredes, pisos, forros, portas, janelas e escadas. Modelo genérico da EST é classificado pelo tipo IFC; sem tipo legível, vira obstáculo e gera pendência.
 - **Fase:** a da vista, com a regra de `VigasDaPrevia`. **Opção de projeto:** modelo principal e opções primárias; elemento de opção secundária fica fora, com aviso. O trecho comum sai para um leitor compartilhado; o One Click continua com o mesmo resultado.
 - **Níveis:** o analisado é o da vista. Os de cima e de baixo são os níveis de pavimento vizinhos. A janela mostra os três e deixa corrigir.
 - **Geometria:** cada elemento vira um prisma: contorno com furos em planta, fundo e topo. Elemento inclinado usa a envoltória conservadora e gera aviso. Elemento ilegível gera pendência com id e fonte.
@@ -101,16 +101,17 @@ As medidas valem por região, porque a laje e o forro mudam dentro do pavimento.
 
 | Medida | Leitura | Se faltar |
 |---|---|---|
-| Piso acabado | Topo do piso da ARQ | Cota do nível, com aviso |
-| Fundo da laje | Face inferior da laje da EST acima | Em abertura, a laje mais próxima até 1 m; depois disso, usuário informa |
-| Altura sob viga | Fundo da viga | Não se aplica |
-| Forro | Faces do forro modelado | Usuário informa o pé-direito |
+| Piso acabado | Topo do piso da ARQ; sob parede, o mais próximo até 30 cm | Cota do nível, com aviso |
+| Fundo da laje | Face inferior da laje da EST acima | Em abertura, a laje mais próxima até 1 m; depois disso, usuário informa a altura do piso acabado até a laje |
+| Altura sob viga | Fundo da viga − piso acabado | Não se aplica |
+| Forro | Faces do forro modelado; sob parede, o mais próximo até 30 cm | Usuário informa o pé-direito |
 | Entreforro | Fundo da laje − topo do forro | Calculado com o informado |
 | Pé-direito | Fundo do forro − piso acabado | Usuário informa |
 
 - Cada valor aparece como **lido** ou **informado**. Se variar, a janela mostra mínimo e máximo; o cálculo usa o valor de cada ponto.
 - O valor informado preenche só os pontos sem leitura. A opção "Usar em todo o pavimento" troca também os lidos, para corrigir um modelo errado.
 - Se faltar forro em qualquer parte do pavimento, a janela mostra a altura livre até a laje e só libera **Analisar** com o pé-direito informado. O topo do forro passa a ser piso + pé-direito + 5 cm de espessura e fixação. [chamada do Claude]
+- Sem nenhuma laje lida no teto, a análise pede a altura do piso acabado até a laje, e todos os resultados ficam "não conferido". [chamada do Claude]
 - O pavimento de baixo usa as mesmas regras quando há destino.
 
 ## Cálculo
@@ -123,15 +124,15 @@ Sugestão editável, com os tubos em fila: largura = soma dos diâmetros externo
 
 ### Candidatos
 
-1. Tomar cada face vertical de parede ou pilar do pavimento analisado com comprimento para o shaft.
+1. Tomar cada face vertical de parede ou pilar do pavimento analisado com comprimento para o shaft. O apoio vai do piso ao teto: mureta e pilar que nasce numa viga não contam. [chamada do Claude]
 2. Encostar o retângulo na face, nos dois cantos e a cada 250 mm.
 3. Descartar com o primeiro motivo que valer:
-   - fora do contorno externo da laje do pavimento (dentro de uma abertura vale, com o aviso "abertura existente");
-   - em área sem shaft, ou sobre escada modelada;
+   - fora do contorno externo da laje do pavimento (dentro de uma abertura vale, com o aviso "abertura existente"); viga entre painéis de laje e vão de até 5 cm entre eles contam como dentro;
+   - em área sem shaft, ou sobre escada modelada, do pavimento ou do de baixo;
    - sobre parede, pilar ou shaft "Aprovado";
    - na frente de porta ou janela, até 600 mm da face;
    - sobre viga da laje do pavimento, que impediria a descida;
-   - sobre pilar ou parede estrutural do pavimento de baixo (parede leve de baixo só gera aviso);
+   - sobre pilar ou parede estrutural do pavimento de baixo (parede leve de baixo só gera aviso). Viga do piso e estrutura de baixo podem avançar até 20 mm sob o shaft: os tubos ficam a 50 mm da borda e mantêm os 30 mm de folga; [chamada do Claude]
    - sem rota;
    - sem queda suficiente.
 4. Percorrer os locais na ordem da lista e tirar os que ficam a menos de 500 mm de um já mantido na mesma face. A lista mostra até 20.
@@ -142,13 +143,15 @@ Sugestão editável, com os tubos em fila: largura = soma dos diâmetros externo
 ### Rota
 
 - Grade de 100 mm com passos retos e a 45°, portada do roteador do estudo. O menor caminho não garante o menor número de curvas; a rota é estudo, não traçado executivo.
-- Pilar, parede estrutural e área sem tubo bloqueiam. Parede da ARQ no entreforro não bloqueia, mas é contada como travessia.
+- Pilar, parede estrutural, área sem tubo e escada modelada bloqueiam. Parede da ARQ no entreforro não bloqueia, mas é contada como travessia.
+- A rota fica sob o edifício: dentro do contorno externo da laje do teto, com a mesma tolerância entre painéis. [chamada do Claude]
 - Área sem shaft e sem tubo vale nos dois trechos, porque escada e elevador atravessam pavimentos. Área sem shaft vale só no pavimento analisado.
 - **Prumada em célula bloqueada**, por estar junto a pilar ou parede: a rota começa na célula livre mais próxima, até 500 mm, com aviso. Se não houver, a análise para antes de calcular e nomeia a prumada.
 - Todo obstáculo cresce o raio externo do tubo mais 30 mm de folga.
-- A viga limita a altura do tubo. Ela só bloqueia quando não sobra altura entre o fundo dela e o forro.
+- A viga limita a altura do tubo. Ela só bloqueia quando não sobra altura entre o fundo dela e o forro. Pilar, parede estrutural ou elemento não classificado que não desce até o forro segue a mesma regra e entra na contagem de vigas. [chamada do Claude]
+- Na partida, a viga só limita o eixo quando encosta no tubo, porque a prumada já desce ao lado dela. [chamada do Claude]
 - Trecho 1: uma rota de cada prumada ao shaft. Trecho 2: uma rota do shaft ao destino, com o maior DN e a maior declividade do grupo.
-- **Altura livre** de um ponto é a distância entre o eixo mais alto e o mais baixo permitidos ali. Viga, laje rebaixada e forro alto a reduzem. Para não ficar preso ao caminho curto e apertado, a busca se repete para cada altura livre distinta (arredondada a 10 mm), bloqueando os pontos mais apertados. Vale a rota viável mais curta; no empate, a de maior sobra. A busca não esgota todas as combinações; por isso, o descarte diz "nenhuma rota com queda encontrada".
+- Para não ficar preso ao caminho curto e apertado, a busca guarda em cada ponto mais de uma chegada: a mais curta e as mais longas que chegam pelo menos 10 mm mais altas. Vale a rota viável mais curta; entre rotas com até 20 cm de diferença, que a grade não distingue, vale a de maior sobra. A grade e o ganho mínimo não esgotam todas as combinações; por isso, o descarte diz "nenhuma rota com queda encontrada". [chamada do Claude]
 
 ### Queda
 
@@ -203,10 +206,10 @@ O Core recebe um retrato do pavimento e devolve o resultado. O add-in lê, mostr
 
 | Camada | Peça | Responsabilidade |
 |---|---|---|
-| `Core/Shafts` | `Prisma`, `PavimentoLido` | Retrato imutável do modelo |
+| `Core/Shafts` | `RegiaoEmPlanta`, `Prisma`, `PavimentoLido` | Retrato imutável do modelo |
 | | `AlturasDoPavimento` | Alturas por ponto, com origem lida ou informada |
 | | `GeradorDeCandidatos` | Retângulos nas faces e motivos de descarte |
-| | `GradeDeRotas` | Obstáculos e menor caminho |
+| | `GradeDeRotas`, `BuscaDeRotas` | Obstáculos e menor caminho |
 | | `PerfilDaRota` | Eixo, vigas e sobra de queda |
 | | `AnaliseDeShafts` | Junta as etapas, ordena e reúne pendências |
 | `Revit/Shafts` | `ColetorDoPavimento` | Modelo e vínculos → `PavimentoLido` |

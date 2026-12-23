@@ -36,6 +36,11 @@
 | Encosto de Meu ponto | 300 mm |
 | Busca de célula livre para a prumada | 500 mm |
 | Laje mais próxima em abertura | 1000 mm |
+| Forro ou piso acabado mais próximo, sob parede | 300 mm |
+| Vão entre painéis de laje que conta como dentro | 50 mm |
+| Recuo de contato: encostar não é sobrepor | 1 mm |
+| Ganho mínimo de altura para guardar uma chegada mais longa | 10 mm |
+| Diferença de comprimento que a grade não distingue | 200 mm |
 | Faixa de comprimento na ordem | 500 mm |
 | Sobra que gera aviso | menor que 20 mm |
 | DN mínimo do desvio | 100 |
@@ -61,8 +66,8 @@
 ## Decisões deste plano
 
 1. **Diâmetro externo:** o lido do tubo. Para ponto clicado, ou quando o desvio sobe para DN 100, usa DN + 10 mm. É conservador e coincide com o exemplo da spec.
-2. **Elementos do teto:** entram lajes e vigas com o topo entre 2/3 do pé-direito estrutural e 500 mm acima do nível superior. Isso separa o teto de vigas de escada e do piso.
-3. **Ponto da rota no shaft:** a célula livre mais próxima do centro, dentro do retângulo.
+2. **Elementos do teto e do piso:** a tabela da Tarefa 1 separa os dois pela altura. O teto exclui viga de escada e inclui viga invertida ou de transição, que passa do nível de cima.
+3. **Ponto da rota no shaft:** entre as células livres do retângulo com rota até 200 mm mais longa que a mais curta, a de maior sobra; no empate, a mais próxima do centro. Assim, uma viga encostada no shaft não rebaixa a medida quando o tubo chega ao lado dela.
 4. **Cor, janela e atalhos:** padrão das janelas de sessão do Hidro (`FonteDasJanelas`, `BotoesDasJanelas`).
 5. **Entrega em três PRs:** Core (Tarefas 1–6), leitura e família (7–8), sessão, inserção e faixa (9–11). O botão só aparece no último.
 
@@ -78,11 +83,11 @@
 
 ```text
 src/TrichesMEP.Hidro.Core/Shafts/
-  Prisma.cs  PavimentoLido.cs            retrato do modelo
+  RegiaoEmPlanta.cs  Prisma.cs  PavimentoLido.cs            retrato do modelo
   AlturasInformadas.cs  AlturasDoPavimento.cs
-  PerfilDaRota.cs  GradeDeRotas.cs  BuscaDeRotas.cs
+  PerfilDaRota.cs  Rota.cs  GradeDeRotas.cs  BuscaDeRotas.cs  FilaDeChegadas.cs
   PrumadaDeEntrada.cs  DimensoesDoShaft.cs
-  LocalDeShaft.cs  GeradorDeCandidatos.cs
+  LocalDeShaft.cs  VerificacaoDoLocal.cs  GeradorDeCandidatos.cs
   PedidoDeAnalise.cs  ResultadoDaAnalise.cs  AnaliseDeShafts.cs
 src/TrichesMEP.Hidro/Revit/LeituraDeVinculos.cs
 src/TrichesMEP.Hidro/Revit/Shafts/
@@ -101,48 +106,79 @@ tests/TrichesMEP.Hidro.Core.Tests/Shafts/   um arquivo por classe + PredioFictic
 ### Task 1: Retrato do pavimento
 
 **Files:**
-- Create: `src/TrichesMEP.Hidro.Core/Shafts/Prisma.cs`, `PavimentoLido.cs`
-- Modify: `src/TrichesMEP.Hidro.Core/ModelagemHidrossanitaria/ContornoImplantacao.cs` (`Interior` passa de `private` a `internal`)
-- Test: `tests/TrichesMEP.Hidro.Core.Tests/Shafts/PrismaTests.cs`, `PredioFicticio.cs`
+- Create: `src/TrichesMEP.Hidro.Core/Shafts/RegiaoEmPlanta.cs`, `Prisma.cs`, `PavimentoLido.cs`
+- Modify: `src/TrichesMEP.Hidro.Core/ModelagemHidrossanitaria/ContornoImplantacao.cs` (`Interior` e `BordasSeTocam` passam de `private` a `internal`; nada mais muda)
+- Test: `tests/TrichesMEP.Hidro.Core.Tests/Shafts/RegiaoEmPlantaTests.cs`, `PavimentoLidoTests.cs`, `PredioFicticio.cs`
 
 **Interfaces:**
-- Consumes: `ContornoImplantacao.Interior`, `Projetar` e `Sobrepoe`.
+- Consumes: `ContornoImplantacao.Valido`, `Interior`, `BordasSeTocam`, `Projetar` e `Sobrepoe`.
 - Produces:
 
 ```csharp
+/// <summary>Contorno externo com furos, em planta.</summary>
+public sealed class RegiaoEmPlanta
+{
+    public RegiaoEmPlanta(IReadOnlyList<Ponto> contorno, IReadOnlyList<IReadOnlyList<Ponto>> furos = null);
+    public IReadOnlyList<Ponto> Contorno { get; }
+    public IReadOnlyList<IReadOnlyList<Ponto>> Furos { get; }
+    public bool Contem(Ponto ponto);                      // dentro do contorno e fora dos furos
+    public bool ContemNoContorno(Ponto ponto);            // ignora os furos
+    public double DistanciaMm(Ponto ponto);               // 0 se Contem; senão, até a borda mais próxima
+    public bool Cobre(Ponto ponto, double alcanceMm);     // Contem ou DistanciaMm < alcanceMm; rejeita antes pela caixa envolvente
+    public bool Sobrepoe(IReadOnlyList<Ponto> poligono);  // encostar conta; dentro de um furo, não; aceita segmento de 2 pontos
+}
+
 public enum CategoriaDoPrisma { Laje, Viga, Pilar, ParedeEstrutural, ParedeLeve, Piso, Forro, PortaOuJanela, Escada, NaoClassificado }
 
 public sealed class Prisma
 {
-    public Prisma(string referencia, CategoriaDoPrisma categoria, IReadOnlyList<Ponto> contorno,
-        IReadOnlyList<IReadOnlyList<Ponto>> furos, double fundoMm, double topoMm);
-    public bool Contem(Ponto ponto);              // dentro do contorno e fora dos furos
-    public bool ContemNoContorno(Ponto ponto);    // ignora furos
-    public double DistanciaMm(Ponto ponto);       // 0 se Contem
-    public bool Sobrepoe(IReadOnlyList<Ponto> poligono);
+    public Prisma(string referencia, CategoriaDoPrisma categoria, RegiaoEmPlanta regiao, double fundoMm, double topoMm);
+    // um getter por parâmetro: Referencia, Categoria, Regiao, FundoMm, TopoMm
 }
 
 public sealed class PavimentoLido
 {
     public PavimentoLido(double nivelMm, double nivelAcimaMm, IReadOnlyList<Prisma> elementos);
-    public IReadOnlyList<Prisma> LajesDoTeto { get; }   // decisão 2
-    public IReadOnlyList<Prisma> VigasDoTeto { get; }   // decisão 2
-    public IReadOnlyList<Prisma> LajesDoPiso { get; }   // topo a até 500 mm do nível
+    public double NivelMm { get; }
+    public double NivelAcimaMm { get; }
+    public IReadOnlyList<Prisma> Elementos { get; }
+    public IReadOnlyList<Prisma> LajesDoTeto { get; }
+    public IReadOnlyList<Prisma> VigasDoTeto { get; }
+    public IReadOnlyList<Prisma> LajesDoPiso { get; }
     public IReadOnlyList<Prisma> VigasDoPiso { get; }
+    public IReadOnlyList<Prisma> EstruturaNoTeto { get; } // o que o tubo pode encontrar no entreforro
+    public IReadOnlyList<Prisma> Apoios { get; }          // pilares e paredes do piso ao teto
     public IReadOnlyList<Prisma> Da(params CategoriaDoPrisma[] categorias);
+    public bool SobOTeto(Ponto ponto);                    // o ponto está sob o edifício
+    public bool SobreOPiso(Ponto ponto);                  // o ponto está sobre a laje do pavimento
 }
 ```
 
-`Da` só devolve pilar, parede, porta, janela, escada e não classificado que ocupem algo entre o nível + 100 mm e o nível acima − 500 mm. Assim, o pilar que termina no piso conta só no pavimento de baixo.
+Regras que a assinatura não mostra, com `h` = nível acima − nível:
 
-`PredioFicticio` monta o prédio dos testes: 10 × 8 m, nível 0, nível acima 3150, laje do teto 3000–3150, laje do piso −150–0, forro 2500–2550, piso acabado com topo 0 e pilar `P1` de 300 × 300 centrado em (5000, 4000). Tem um método por variação (`ComViga`, `SemForro`, `ComParedeLeve`…), cada um devolvendo um `PavimentoLido` novo.
+| Lista | Entra o elemento que |
+|---|---|
+| `LajesDoTeto`, `VigasDoTeto` | tem o topo a partir de nível + 2/3 de `h` e o fundo abaixo de nível acima + 500 |
+| `LajesDoPiso`, `VigasDoPiso` | tem o topo a partir de nível − 500 e o fundo abaixo de nível + 500 |
+| `EstruturaNoTeto` | é viga, pilar, parede estrutural ou não classificado e ocupa algo entre nível + 100 e nível acima |
+| `Apoios` | é pilar ou parede, com o fundo abaixo de nível + 500 e o topo a partir de nível + 2/3 de `h` |
+| `Da`: pilar, paredes, porta ou janela, escada, não classificado | ocupa algo entre nível + 100 e nível acima − 500 |
+| `Da`: forro | ocupa algo entre nível + 100 e nível acima |
+| `Da`: piso | tem o topo a até 500 do nível |
+
+- `Da` recusa `Laje` e `Viga` com `ArgumentException`: elas têm listas próprias.
+- Todas as listas saem na mesma ordem para qualquer ordem de entrada: referência (ordinal), fundo, topo e primeiro vértice.
+- `SobOTeto` é verdadeiro dentro do contorno externo de uma laje do teto ou a até 50 mm de uma laje ou viga do teto, porque a EST pode modelar a laje em painéis entre vigas. Sem laje do teto lida, é sempre verdadeiro. `SobreOPiso` repete a regra com o piso.
+- As classes copiam as listas recebidas. `ArgumentException` em contorno ou furo inválido, altura não finita, `topo <= fundo` ou `nível acima <= nível`.
+
+`PredioFicticio` monta o prédio dos testes: 10 × 8 m, nível 0, nível acima 3150, laje do teto 3000–3150, laje do piso −150–0, forro 2500–2550, piso acabado com topo 0 e pilar `P1` de 300 × 300 centrado em (5000, 4000). Tem um método por variação (`ComVigas`, `SemForro`…), cada um devolvendo um `PavimentoLido` novo. Cada tarefa acrescenta só as variações que usa.
 
 - [ ] **Step 1: testes que falham**
 
 ```csharp
-[Fact] public void FuroFicaForaDoPrismaMasDentroDoContorno()
+[Fact] public void FuroFicaForaDaRegiaoMasDentroDoContorno()
 {
-    Prisma laje = PredioFicticio.LajeComFuro();              // furo de (1000,1000) a (2000,2000)
+    RegiaoEmPlanta laje = PredioFicticio.LajeComFuro().Regiao;   // furo de (1000,1000) a (2000,2000)
     var noFuro = new Ponto(1500, 1500, 0);
     Assert.False(laje.Contem(noFuro));
     Assert.True(laje.ContemNoContorno(noFuro));
@@ -155,21 +191,35 @@ public sealed class PavimentoLido
     Assert.Equal(2800, Assert.Single(p.VigasDoTeto).FundoMm);
     Assert.Equal(-500, Assert.Single(p.VigasDoPiso).FundoMm);
 }
-[Fact] public void PilarQueTerminaNoPisoNaoContaNoAnalisado()   // pilar de -3000 a 0: Da(Pilar) vazio
-[Fact] public void RecusaContornoDegeneradoEAlturaInvertida()   // ArgumentException nos dois
 ```
 
-- [ ] **Step 2:** rodar o filtro `Core.Tests.Shafts`. Esperado: não compila, falta `Prisma`.
-- [ ] **Step 3:** implementar as duas classes com as assinaturas acima.
+| Teste | Situação | Esperado |
+|---|---|---|
+| `CobreContaSoAbaixoDoAlcance` | ponto a 85 mm da borda, por fora | `Cobre(85)` falso; `Cobre(86)` verdadeiro |
+| `PoligonoDentroDoFuroNaoSobrepoe` | quadrado de 200 no meio do furo; depois, cruzando a borda | falso; verdadeiro |
+| `SegmentoQueAtravessaSobrepoe` | segmento de 2 pontos cruzando uma parede de 90 mm; outro ao lado | verdadeiro; falso |
+| `VigaDeTransicaoContaNoTeto` | viga 1650–3900, que passa do nível de cima | está em `VigasDoTeto` |
+| `VigaInvertidaContaNoPiso` | viga −150–800 | está em `VigasDoPiso` |
+| `PilarQueTerminaNoPisoNaoContaNoAnalisado` | pilar −3000–0 | `Da(Pilar)` e `Apoios` sem ele |
+| `PilarQueNasceNaVigaNaoEhApoio` | pilar 2800–6000 | está em `EstruturaNoTeto`; `Da(Pilar)` e `Apoios` sem ele |
+| `MuretaNaoEhApoio` | parede leve 0–1100 | está em `Da(ParedeLeve)`, não em `Apoios` |
+| `NaoClassificadoNoTetoConta` | não classificado 2700–3100 | está em `EstruturaNoTeto` |
+| `VaoEntrePaineisFicaSobOTeto` | dois painéis de laje com viga de 200 mm entre eles; ponto na viga; ponto a 60 mm da fachada, por fora | verdadeiro; falso |
+| `OrdemDaEntradaNaoMudaAsListas` | elementos embaralhados | mesmas listas |
+| `RecusaEntradaInvalida` | contorno de 2 pontos, topo abaixo do fundo, `Da(Laje)` | `ArgumentException` em cada um |
+| `MudarAListaRecebidaNaoMudaARegiao` | altera a lista depois de construir | `Contorno` igual ao original |
+
+- [ ] **Step 2:** rodar o filtro `Core.Tests.Shafts`. Esperado: não compila, falta `RegiaoEmPlanta`.
+- [ ] **Step 3:** implementar as três classes com as assinaturas acima.
 - [ ] **Step 4:** rodar o filtro. Esperado: tudo passa.
 - [ ] **Step 5:** suíte inteira e commit `feat(shafts): retrato do pavimento`.
 
 ### Task 2: Alturas do pavimento
 
-**Files:** Create `AlturasInformadas.cs`, `AlturasDoPavimento.cs`; Test `AlturasDoPavimentoTests.cs`
+**Files:** Create `AlturasInformadas.cs`, `AlturasDoPavimento.cs`; Test `AlturasInformadasTests.cs`, `AlturasDoPavimentoTests.cs`
 
 **Interfaces:**
-- Consumes: `PavimentoLido`, `Prisma`.
+- Consumes: `PavimentoLido`, `Prisma`, `RegiaoEmPlanta`.
 - Produces:
 
 ```csharp
@@ -180,42 +230,57 @@ public sealed class FaixaDeAltura { public double MinimoMm { get; } public doubl
 public sealed class AlturasInformadas
 {
     public static readonly AlturasInformadas Nenhuma;
-    public AlturasInformadas(double? peDireitoMm, double? fundoDaLajeMm, bool emTodoOPavimento);
+    // As duas alturas são medidas a partir do piso acabado; nulo = não informada.
+    public AlturasInformadas(double? peDireitoMm, double? alturaAteALajeMm, bool emTodoOPavimento);
     public static bool TentarLerMetros(string texto, out double mm);   // aceita de 0,50 a 20,00 m
 }
 
 public sealed class AlturasDoPavimento
 {
     public AlturasDoPavimento(PavimentoLido pavimento, AlturasInformadas informadas);
+    // Cotas absolutas. O alcance inclui a laje ou o forro vizinho que ficaria a menos dele do ponto.
     public MedidaDeAltura PisoAcabado(Ponto ponto);
-    public MedidaDeAltura FundoDaLaje(Ponto ponto);
-    public MedidaDeAltura TopoDoForro(Ponto ponto);
-    public double? FundoDaViga(Ponto ponto);        // a viga mais baixa no ponto
-    public FaixaDeAltura Entreforro { get; }        // sobre a área das lajes do teto; nulo sem leitura
+    public MedidaDeAltura FundoDaLaje(Ponto ponto, double alcanceMm = 0);   // a mais baixa
+    public MedidaDeAltura TopoDoForro(Ponto ponto, double alcanceMm = 0);   // o mais alto
+    // Alturas a partir do piso acabado, exceto o entreforro. Nulas quando não há o que medir.
+    public FaixaDeAltura Entreforro { get; }
     public FaixaDeAltura PeDireito { get; }
+    public FaixaDeAltura AlturaSobViga { get; }          // uma medida por viga do teto
     public FaixaDeAltura AlturaLivreAteALaje { get; }
-    public bool FaltaPeDireito { get; }             // algum ponto sem forro lido nem informado
-    public IReadOnlyList<string> Avisos { get; }    // ex.: piso acabado adotado na cota do nível
+    public bool FaltaPeDireito { get; }                  // alguma amostra sem forro lido nem informado
+    public bool FaltaAlturaAteALaje { get; }             // nenhuma laje do teto lida e altura não informada
+    public IReadOnlyList<string> Avisos { get; }         // ex.: piso acabado adotado na cota do nível
 }
 ```
 
-`FaltaPeDireito` e as faixas olham a área das lajes do teto. As faixas são amostradas a cada 500 mm.
+Regras que a assinatura não mostra:
+- **Informado:** fundo da laje = piso acabado + altura até a laje; topo do forro = piso acabado + pé-direito + 50. `emTodoOPavimento` faz cada valor informado vencer o lido.
+- **Vários no mesmo ponto:** topo do forro usa o mais alto; pé-direito usa o fundo do mais baixo; fundo da laje usa a mais baixa; piso acabado usa o topo mais alto.
+- **Vizinho lido:** forro e piso acabado param na face da parede. Sem nenhum no ponto, vale o mais próximo até 300 mm, com origem `Lida`. Para a laje, em abertura, o limite é 1000 mm.
+- **Piso acabado sem leitura:** vale a cota do nível, origem `Lida`, com um aviso para o pavimento.
+- **Amostra** das faixas e de `FaltaPeDireito`: um ponto a cada 500 mm sobre as lajes do teto, fora de pilar e de parede estrutural. Sem laje lida, a envoltória de `Elementos`.
+- **Origem de uma faixa:** `Informada` se alguma amostra usou valor informado.
 
 - [ ] **Step 1: testes que falham**, com estes casos e valores:
 
 | Teste | Entrada | Esperado |
 |---|---|---|
-| `LeEntreforroEPeDireito` | prédio padrão | entreforro 450, pé-direito 2500, `Lida` |
-| `SemForroPedePeDireito` | `SemForro()` | `FaltaPeDireito`; altura livre 3000 |
-| `InformadoPreencheSoOQueFalta` | forro só em x < 5000; pé-direito 2600 | topo 2550 `Lida` em x 2000; 2650 `Informada` em x 8000 |
+| `LeEntreforroEPeDireito` | prédio padrão | entreforro 450, pé-direito 2500, altura até a laje 3000, `Lida` |
+| `SemForroPedePeDireito` | `SemForro()` | `FaltaPeDireito`; altura livre 3000; `PeDireito` e `Entreforro` nulos |
+| `InformadoPreencheSoOQueFalta` | forro só em x < 5000; pé-direito 2600 | topo 2550 `Lida` em x 2000; 2650 `Informada` em x 8000; faixa de pé-direito 2500–2600 `Informada` |
 | `InformadoVenceEmTodoOPavimento` | forro inteiro; 2600 com `emTodoOPavimento` | topo 2650 `Informada` |
+| `SobParedeUsaOForroVizinho` | dois forros separados por 150 mm, com parede leve no vão | 2550 `Lida` no meio do vão; `FaltaPeDireito` falso |
+| `ForrosSobrepostosSeparamRotaEPeDireito` | forros 2500–2550 e 2300–2350 no mesmo ponto | topo 2550; pé-direito mínimo 2300 |
 | `NaAberturaUsaALajeProxima` | ponto a 500 mm da borda do furo | fundo da laje 3000 `Lida` |
 | `LongeDaLajeFicaAusente` | furo de 3 × 3 m, ponto a 1500 mm da borda | `Ausente` |
+| `AlcanceEnxergaODegrauDaLaje` | fundo 2800 em x > 4000; ponto em x 3950 | 3000 com alcance 0; 2800 com alcance 85 |
+| `AlturaSobVigaMostraAFaixa` | vigas com fundo 2600 e 2800 | 2600–2800 |
+| `SemLajeUsaAAlturaInformada` | sem laje do teto; 2900 informado; depois, nada informado | 2900 `Informada`; `FaltaAlturaAteALaje` verdadeiro |
 | `SemPisoAcabadoAdotaONivel` | `SemPiso()` | 0 e um aviso |
-| `LeMetrosComVirgulaOuPonto` | "2,60", "2.60", "260", "", "-1" | 2600, 2600, e três recusas |
+| `LeMetrosComVirgulaOuPonto` | "2,60", "2.60", "260", "", "-1", "NaN" | 2600, 2600, e quatro recusas |
 
 - [ ] **Step 2:** rodar o filtro. Esperado: falha de compilação.
-- [ ] **Step 3:** implementar. Em ponto com mais de uma laje do teto vale o menor fundo.
+- [ ] **Step 3:** implementar.
 - [ ] **Step 4:** rodar o filtro. Esperado: tudo passa.
 - [ ] **Step 5:** suíte inteira e commit `feat(shafts): entreforro e pé-direito por região`.
 
@@ -230,12 +295,16 @@ public sealed class AlturasDoPavimento
 public readonly struct PontoDoPerfil
 {
     public PontoDoPerfil(double distanciaMm, double eixoMaximoMm, double eixoMinimoMm);
+    // um getter por parâmetro
 }
 public sealed class PerfilDaRota
 {
     public static PerfilDaRota Calcular(IReadOnlyList<PontoDoPerfil> pontos, double eixoNaPartidaMm, double declividadePercentual);
+    public IReadOnlyList<double> EixosMm { get; }   // um por ponto
     public double SobraMm { get; }
     public double EixoFinalMm { get; }
+    // A regra da queda, num lugar só: a Tarefa 4 usa este passo na busca.
+    internal static double Avancar(double eixoMm, double passoMm, double declividadePercentual, double eixoMaximoMm);
 }
 ```
 
@@ -246,93 +315,121 @@ Limites comuns: partida 2865, máximo 2915, mínimo 2635, 1%, pontos a cada 100 
 | Teste | Mudança | Sobra | Eixo final |
 |---|---|---|---|
 | `RotaSemViga` | nenhuma | 150 | 2785 |
-| `VigaRebaixaOEixo` | máximo 2715 em 3000 | 30 | 2665 |
-| `DepoisDaVigaNaoVoltaASubir` | máximo 2715 em 3000 e 2915 depois | 30 | 2665 |
+| `VigaRebaixaOEixo` | máximo 2715 só em 3000 | 30 | 2665 |
 | `ForroAltoNoMeioLimitaASobra` | mínimo 2800 em 4000 | 25 | 2785 |
 | `SemAlturaDaSobraNegativa` | máximo 2640 em 6000 | −15 | 2620 |
 
+Mais dois: `DepoisDaVigaNaoVoltaASubir` (no caso da viga, nenhum valor de `EixosMm` é maior que o anterior, e todos são no máximo 2715 a partir de 3000) e `RecusaEntradaInvalida` (`ArgumentException` em lista nula, vazia ou com distância que diminui, e em declividade que não seja positiva).
+
 - [ ] **Step 2:** rodar o filtro. Esperado: falha de compilação.
-- [ ] **Step 3:** implementar numa passada: `eixo = min(eixo − Δd × i, eixoMaximo)`; `sobra = min(sobra, eixo − eixoMinimo)`.
+- [ ] **Step 3:** implementar numa passada: `eixo = min(eixo − Δd × i, eixoMaximo)`; `sobra = min(sobra, eixo − eixoMinimo)`. O primeiro ponto também passa pelo limite máximo.
 - [ ] **Step 4:** rodar o filtro. Esperado: tudo passa.
 - [ ] **Step 5:** suíte inteira e commit `feat(shafts): sobra de queda ao longo da rota`.
 
 ### Task 4: Grade e busca de rotas
 
-**Files:** Create `GradeDeRotas.cs`, `BuscaDeRotas.cs`; Test `BuscaDeRotasTests.cs`
+**Files:** Create `Rota.cs` (`Rota`, `SituacaoDaBusca`, `ResultadoDaBusca`), `GradeDeRotas.cs`, `BuscaDeRotas.cs`, `FilaDeChegadas.cs`; Test `BuscaDeRotasTests.cs`
 
-Base: `.local/shafts/Rota.cs` (fora do git). Portar só o Dijkstra de 8 vizinhos, sem cortar quina de obstáculo. A penalidade por faixa e os números do estudo não vêm.
+Referência: `.local/shafts/Rota.cs` (fora do git) tem o Dijkstra de 8 vizinhos do estudo, sem cortar quina de obstáculo. A penalidade por faixa e os números do estudo não vêm.
 
 **Interfaces:**
-- Consumes: `PavimentoLido`, `AlturasDoPavimento`, `PerfilDaRota`.
+- Consumes: `PavimentoLido`, `AlturasDoPavimento`, `RegiaoEmPlanta`, `PerfilDaRota`.
 - Produces:
 
 ```csharp
-public sealed class Rota
+public sealed class Rota   // construtor público com todos os campos
 {
-    public IReadOnlyList<Ponto> Pontos { get; }           // Z = eixo do tubo; colineares removidos
-    public double ComprimentoMm { get; }
+    public IReadOnlyList<Ponto> Pontos { get; }           // Z = eixo do tubo; sem os pontos alinhados em planta e na mesma queda
+    public double ComprimentoMm { get; }                  // em planta
     public double SobraMm { get; }
-    public IReadOnlyList<string> Vigas { get; }           // referências, sem repetir
+    public IReadOnlyList<string> Vigas { get; }           // estrutura sob a qual a rota passa, na ordem, sem repetir
     public IReadOnlyList<string> ParedesAtravessadas { get; }
 }
 public sealed class GradeDeRotas
 {
+    internal const double FolgaDeObstaculoMm = 30;
     public GradeDeRotas(PavimentoLido pavimento, AlturasDoPavimento alturas,
-        IReadOnlyList<IReadOnlyList<Ponto>> areasSemTubo, double diametroExternoMm, double descidaDaCurvaMm);
-    public Ponto? CelulaLivreProxima(Ponto ponto, double alcanceMm);
-    public Ponto? CelulaLivreDentro(IReadOnlyList<Ponto> poligono);   // a mais próxima do centro
+        IReadOnlyList<RegiaoEmPlanta> areasSemTubo, double diametroExternoMm, double descidaDaCurvaMm);
 }
 public sealed class BuscaDeRotas
 {
-    // Calcula os campos uma vez; Ate consulta cada local.
+    // Percorre a grade uma vez; Ate consulta cada local.
     public static BuscaDeRotas DaPrumada(GradeDeRotas grade, Ponto prumada, double declividadePercentual, CancellationToken cancelar);
-    public static BuscaDeRotas DoDestino(GradeDeRotas grade, IReadOnlyList<IReadOnlyList<Ponto>> destinos, double declividadePercentual, CancellationToken cancelar);
+    public static BuscaDeRotas DoDestino(GradeDeRotas grade, IReadOnlyList<RegiaoEmPlanta> destinos, double declividadePercentual, CancellationToken cancelar);
     public bool TemPartida { get; }
     public bool PartidaDeslocada { get; }
     public ResultadoDaBusca Ate(IReadOnlyList<Ponto> retanguloDoShaft);
 }
 public enum SituacaoDaBusca { ComRota, SemRota, SemQueda }
-public sealed class ResultadoDaBusca { public SituacaoDaBusca Situacao { get; } public Rota Rota { get; } }
+public sealed class ResultadoDaBusca { public SituacaoDaBusca Situacao { get; } public Rota Rota { get; } }   // Rota nula sem rota
 ```
 
-Regras que a assinatura não mostra:
-- Uma célula é bloqueada por pilar, parede estrutural, não classificado, área sem tubo ou altura livre negativa. O obstáculo cresce `diâmetro/2 + 30`.
-- Viga cobre a célula quando a distância até ela é menor que `diâmetro/2 + 30`.
-- Laje, forro ou piso ausente no ponto bloqueia a célula. A análise já terá pedido o valor.
-- Um campo por altura livre distinta, arredondada para baixo a 10 mm. O campo `h` bloqueia células com altura livre menor que `h`.
-- `DoDestino` busca do destino para fora e devolve a rota invertida: o perfil parte do shaft.
-- Partida = `fundo da laje − diâmetro/2 − descidaDaCurvaMm` no início da rota.
-- `CelulaLivreDentro` nula vale `SemRota`.
+**Limites de cada célula de 100 mm**, com `alcance = diâmetro/2 + 30`, medidos no centro da célula:
+- Eixo mínimo = `TopoDoForro(centro, alcance) + alcance`.
+- Eixo máximo = `FundoDaLaje(centro, alcance) − alcance`, reduzido por cada obstáculo que cobre a célula (`Cobre(centro, alcance)`) e tem o topo acima do topo do forro: `fundo − alcance`. Os obstáculos são os de `EstruturaNoTeto`.
+- Bloqueia a célula: eixo máximo menor que o mínimo; laje ou forro `Ausente`; área sem tubo ou escada modelada que cubra a célula com o mesmo alcance; centro fora de `SobOTeto`.
+- A grade cobre as lajes e vigas do teto; sem laje lida, a envoltória de `Elementos`. A origem é múltipla de 100 mm, para a posição das células não depender dos elementos.
 
-- [ ] **Step 1: testes que falham**, com DN 100 e externo 110 e descida de 80:
+**Busca.** Cada chegada a uma célula guarda célula, chegada anterior, distância, eixo e sobra. Uma chegada mais longa só fica se chegar mais alta:
+
+```text
+fila por distância crescente, eixo decrescente, sobra decrescente e célula crescente
+ao tirar uma chegada:
+    se eixo <= melhorEixo[célula] + 10: descarta          // melhorEixo começa em −∞
+    guarda; melhorEixo[célula] = eixo
+    para cada vizinha livre v, sem cortar quina de célula bloqueada:
+        e = Avancar(eixo, passo, declividade, eixoMaximo[v])
+        se e >= eixoMinimo[v]: enfileira com sobra = min(sobra, e − eixoMinimo[v])
+```
+
+A distância é um inteiro em centésimos de milímetro, para o empate ser exato. A fila é um heap binário: `SortedSet` é lento para esse volume.
+
+- **`DaPrumada`** parte da célula da prumada ou, se ela for bloqueada, da livre mais próxima até 500 mm (`PartidaDeslocada`). Sem nenhuma, `TemPartida` é falso. A distância inicial é a da prumada ao centro dessa célula, e o primeiro ponto da rota é a prumada. Eixo inicial = `FundoDaLaje(centro) − diâmetro/2 − descidaDaCurva`. Na partida, uma viga só limita o eixo quando está a menos de `diâmetro/2` do ponto de partida (a prumada, ou o centro da célula quando deslocada), porque a prumada já desce ao lado dela; fora disso, também não conta em `Vigas`.
+- **`DoDestino`** roda a mesma busca de trás para a frente, a partir de todas as células livres dos destinos, com os limites trocados de sinal (máximo = `−eixoMinimo`, mínimo = `−eixoMaximo`, partida em `−eixoMinimo`). Assim, `−eixo` de uma chegada é o menor eixo com que o tubo pode sair dali. No shaft, com o eixo de saída `s` (mesma regra da partida, limitado pelo eixo máximo da célula), a chegada é viável se `−eixo <= s`, e a sobra é `min(s + eixo, sobra)`. A rota sai na ordem do escoamento, do shaft ao destino.
+- **`Ate`** olha as chegadas viáveis de todas as células livres com o centro no retângulo. Descarta as mais de 200 mm mais longas que a mais curta; das outras, vale a de maior sobra, em degraus de 10 mm; no empate, a célula mais próxima do centro e depois a mais curta. `SemRota`: nenhuma célula livre do retângulo se liga à partida, mesmo sem olhar a queda. `SemQueda`: liga, mas nenhuma chegada é viável.
+- A sobra final sai de `PerfilDaRota.Calcular` sobre a rota escolhida e tem de ser igual à da busca.
+- `Vigas`: obstáculo com altura que cobre uma célula da rota e tem o fundo abaixo do fundo da laje ali. `ParedesAtravessadas`: parede leve com o topo acima do topo do forro, cruzada pelo segmento entre duas células seguidas; uma parede de 90 mm cabe entre dois centros.
+
+- [ ] **Step 1: testes que falham**, com DN 100 e externo 110, descida de 80 e 1%:
 
 | Teste | Situação | Esperado |
 |---|---|---|
 | `RotaRetaMedeOComprimento` | (1000,1000) → (7000,1000) | 6000 ± 100; sobra 170 ± 1 |
 | `DiagonalUsaPassosDe45` | (1000,1000) → (3000,3000) | 2828 ± 142 |
-| `ContornaOPilar` | pilar entre os pontos | nenhum ponto a menos de 85 mm do pilar |
+| `ContornaOPilar` | pilar entre os pontos | nenhum vértice a menos de 85 mm do pilar; nenhum ponto da linha a menos de 68 mm |
 | `VigaAltaEhContadaEAtravessada` | viga 2800 no caminho | 1 viga; `ComRota` |
 | `DesviaDaVigaQueNaoDeixaQueda` | viga 2725 no caminho curto, 2900 no longo | rota pela 2900 |
 | `VigaRenteAoForroBloqueia` | viga 2600 de fachada a fachada | `SemRota` |
 | `SemQuedaEhDiferenteDeSemRota` | viga 2725 de fachada a fachada, 4 m de rota depois dela | `SemQueda` |
 | `LajeRebaixadaLimitaOEixo` | laje com fundo 2800 em x > 4000 | eixo ≤ 2715 a partir dali |
-| `ParedeLeveEhTravessia` | parede leve no caminho | 1 parede, sem desvio |
+| `PilarQueNasceNaVigaDeixaPassarPorBaixo` | pilar 2800–6000 no caminho, de fachada a fachada | `ComRota`; referência em `Vigas` |
+| `ParedeLeveEhTravessia` | parede leve até a laje | 1 parede, sem desvio |
+| `ParedeFinaEntreCelulasEhContada` | parede de 90 mm entre dois centros de célula | 1 parede |
+| `ParedeQueParaNoForroNaoEhTravessia` | parede com topo 2550 | nenhuma |
+| `EscadaModeladaBloqueia` | escada no caminho curto | a rota desvia |
+| `PrumadaAoLadoDeVigaNaoPerdeAltura` | prumada a 70 mm de viga 2725, shaft a 3 m, do lado oposto | sobra 200 ± 2; nenhuma viga |
+| `VigaSobreAPrumadaRebaixaAPartida` | prumada no meio de viga 2800 | primeiro eixo 2715; 1 viga |
+| `RotaParalelaSaiDebaixoDaViga` | prumada e shaft de 210 × 210 encostado, os dois ao longo da mesma viga 2800, a 6 m | nenhuma viga; sobra 170 ± 5 |
+| `PrumadaNoCentroDoShaftTemRotaCurta` | mesmo ponto | `ComRota`; comprimento ≤ 100 |
+| `RotaNaoSaiDoEdificio` | laje em L, pontos nas duas pontas | nenhum ponto da rota fora da laje; comprimento maior que a reta |
+| `LajeEmPaineisNaoBloqueia` | painéis com viga 2800 entre eles | `ComRota` |
 | `PrumadaEncostadaNoPilarSaiDaCelulaLivre` | prumada a 60 mm da face | `PartidaDeslocada`; `ComRota` |
-| `PrumadaPresaNaoTemPartida` | prumada no centro de bloco de 2 × 2 m | `TemPartida` falso |
-| `RotaDoDestinoParteDoShaft` | destino em x > 9000 | primeiro ponto no shaft, eixo decrescente |
+| `PrumadaPresaNaoTemPartida` | prumada no centro de um pilar de 2 × 2 m | `TemPartida` falso |
+| `RotaDoDestinoParteDoShaft` | destino em x > 9000 | primeiro ponto no shaft, eixo que nunca sobe |
+| `IdaEVoltaDaoAMesmaMedida` | mesma viga no meio, `DaPrumada` de A a B e `DoDestino` de B até A | comprimentos a até 300 mm e sobras a até 5 mm |
 | `CancelamentoInterrompe` | token já cancelado | `OperationCanceledException` |
 
 - [ ] **Step 2:** rodar o filtro. Esperado: falha de compilação.
-- [ ] **Step 3:** implementar. Na escolha final: rota viável mais curta; no empate, maior sobra.
+- [ ] **Step 3:** implementar.
 - [ ] **Step 4:** rodar o filtro. Esperado: tudo passa.
 - [ ] **Step 5:** suíte inteira e commit `feat(shafts): rotas no entreforro`.
 
 ### Task 5: Prumadas, tamanho e candidatos
 
-**Files:** Create `PrumadaDeEntrada.cs`, `DimensoesDoShaft.cs`, `LocalDeShaft.cs`, `GeradorDeCandidatos.cs`; Test `DimensoesDoShaftTests.cs`, `GeradorDeCandidatosTests.cs`
+**Files:** Create `PrumadaDeEntrada.cs`, `DimensoesDoShaft.cs`, `LocalDeShaft.cs`, `VerificacaoDoLocal.cs` (com `MotivoDeDescarte`, `SituacaoDoShaft` e `ShaftExistente`), `GeradorDeCandidatos.cs`; Test `DimensoesDoShaftTests.cs`, `GeradorDeCandidatosTests.cs`
 
 **Interfaces:**
-- Consumes: `PavimentoLido`, `Prisma`, `DeclividadeRamal.MinimoUsual`.
+- Consumes: `PavimentoLido`, `Prisma`, `RegiaoEmPlanta`, `DeclividadeRamal.MinimoUsual`, `GradeDeRotas.FolgaDeObstaculoMm`.
 - Produces:
 
 ```csharp
@@ -350,14 +447,14 @@ public sealed class DimensoesDoShaft
     public DimensoesDoShaft(double larguraMm, double profundidadeMm);
     public static DimensoesDoShaft Sugerir(IReadOnlyList<PrumadaDeEntrada> prumadas);
 }
-public sealed class LocalDeShaft
+public sealed class LocalDeShaft   // construtor público com todos os campos, menos Retangulo
 {
     public Ponto Centro { get; }
-    public Ponto Direcao { get; }                // unitário ao longo da face
+    public Ponto Direcao { get; }                // unitário ao longo da largura; a frente do shaft olha para (Direcao.Y, −Direcao.X)
     public DimensoesDoShaft Dimensoes { get; }
     public IReadOnlyList<Ponto> Retangulo { get; }
-    public string Apoio { get; }                 // nulo quando solto
-    public int Face { get; }                     // índice da face no contorno do apoio
+    public string Apoio { get; }                 // referência do pilar ou parede; nulo quando solto
+    public int Face { get; }                     // índice da face no contorno do apoio; −1 quando solto
     public bool DoUsuario { get; }
 }
 public enum MotivoDeDescarte { Nenhum, ForaDaLaje, AreaSemShaft, Obstruido, PortaOuJanela, VigaDoPiso, EstruturaAbaixo, SemRota, SemQueda }
@@ -366,17 +463,17 @@ public sealed class ShaftExistente
 {
     public ShaftExistente(string codigo, SituacaoDoShaft situacao, IReadOnlyList<Ponto> retangulo);
 }
-public sealed class VerificacaoDoLocal
+public sealed class VerificacaoDoLocal   // construtor público com todos os campos
 {
     public MotivoDeDescarte Motivo { get; }
-    public string Referencia { get; }            // elemento que causou o descarte
+    public string Referencia { get; }            // o que causou o descarte: elemento, código do shaft, prumada ou "destino"
     public string JaInserido { get; }            // código do shaft sugerido no mesmo lugar
     public IReadOnlyList<string> Avisos { get; }
 }
 public sealed class GeradorDeCandidatos
 {
     public GeradorDeCandidatos(PavimentoLido analisado, PavimentoLido abaixo,
-        IReadOnlyList<IReadOnlyList<Ponto>> areasSemShaft, IReadOnlyList<ShaftExistente> existentes);
+        IReadOnlyList<RegiaoEmPlanta> areasSemShaft, IReadOnlyList<ShaftExistente> existentes);
     public IReadOnlyList<LocalDeShaft> Gerar(DimensoesDoShaft dimensoes);
     public LocalDeShaft DoUsuario(Ponto clique, DimensoesDoShaft dimensoes);
     public VerificacaoDoLocal Verificar(LocalDeShaft local);   // só os motivos geométricos
@@ -384,6 +481,23 @@ public sealed class GeradorDeCandidatos
 ```
 
 `abaixo` nulo significa que não há pavimento inferior. `areasSemShaft` recebe os dois tipos de área da spec.
+
+**Faces.** Vêm do contorno externo dos `Apoios` do pavimento. Vértice repetido ou alinhado não divide a face. O shaft fica do lado de fora, com a largura ao longo da face.
+
+**Meu ponto.** Mede a distância do retângulo, centrado no clique e alinhado à face, até a face. A mais próxima até 300 mm vale, e o retângulo encosta nela por fora, também quando o clique cai dentro do apoio. Ao longo da face, o retângulo fica centrado no clique e desliza para caber; em face mais curta que o shaft, o centro só não passa das pontas da face.
+
+**Motivos**, na ordem do enum; vale o primeiro. Encostar não é sobrepor: o retângulo das conferências é recuado 1 mm. Contra viga do piso e estrutura de baixo, o recuo é de 20 mm, que é a borda do shaft (50) menos a folga do tubo (30): um avanço menor não impede a descida.
+
+| Motivo | Regra |
+|---|---|
+| `ForaDaLaje` | algum dos cantos, meios de lado ou centro não está em `SobreOPiso` |
+| `AreaSemShaft` | sobrepõe área sem shaft ou escada modelada, do pavimento ou do de baixo |
+| `Obstruido` | sobrepõe pilar, parede leve ou estrutural, não classificado ou shaft `Aprovado`. O próprio apoio também é conferido: numa parede em L, o outro braço obstrui |
+| `PortaOuJanela` | sobrepõe o retângulo do vão estendido 600 mm para os dois lados, só na perpendicular ao lado maior |
+| `VigaDoPiso` | sobrepõe viga de `VigasDoPiso` |
+| `EstruturaAbaixo` | sobrepõe pilar, parede estrutural ou não classificado do pavimento de baixo |
+
+Avisos: "Abertura existente na laje" quando algum dos nove pontos cai em furo; "Parede no pavimento de baixo: \<referência\>" para parede leve; "Solto no ambiente: pede aval da ARQ" sem apoio. Shaft `Sugerido` que sobrepõe o local preenche `JaInserido`; `Descartado` é ignorado.
 
 - [ ] **Step 1: testes que falham**
 
@@ -393,22 +507,25 @@ public sealed class GeradorDeCandidatos
 | `Dn75UsaODesvioDe100` | uma DN 75, externo 75 | 210 × 210 |
 | `VentilacaoOcupaEspacoSemRota` | DN 100 + ventilação DN 75, externo 75 | 335 × 210; `TemRota` falso |
 | `DeclividadeNaoFicaAbaixoDoMinimo` | 0,5% informado, DN 100 | 1 |
-| `EncostaNasQuatroFacesDoPilar` | pilar 300, shaft 210 × 210 | 8 locais, um em cada canto de cada face |
+| `EncostaNasQuatroFacesDoPilar` | pilar 300, shaft 210 × 210 | 8 locais, um em cada canto de cada face, todos por fora |
+| `SentidoDoContornoNaoMudaOLado` | mesmo pilar com o contorno invertido | mesmos retângulos |
+| `VerticeAlinhadoNaoDivideAFace` | parede 2000 com vértice extra em 1000, shaft 1200 | gera locais |
 | `FaceCurtaNaoGeraLocal` | pilar 300, shaft 530 | nenhum |
 | `FaceLongaAndaDe250Em250` | parede 2000, shaft 530 | inícios 0, 250, 500, 750, 1000, 1250 e 1470 |
-| `CliquePertoEncostaNaFace` | clique cujo retângulo fica a 200 mm da face | `Apoio` preenchido |
+| `CliquePertoEncostaNaFace` | clique cujo retângulo fica a 200 mm da face | `Apoio` preenchido; retângulo encostado |
+| `CliqueDentroDoPilarFicaPorFora` | clique no centro do pilar | retângulo fora do pilar, encostado |
 | `CliqueLongeFicaSolto` | a 800 mm | `Apoio` nulo; aviso "Solto no ambiente: pede aval da ARQ" |
 
-Mais um teste por motivo geométrico, nomeado `Descarta<Motivo>`, e estes de contraste: `AberturaExistenteSoAvisa`, `ParedeLeveAbaixoSoAvisa`, `PortaA700NaoDescarta`, `AprovadoObstrui`, `SugeridoMarcaJaInserido`, `DescartadoEhIgnorado`, `EscadaContaComoAreaSemShaft`, `SemPavimentoAbaixoNaoFalha`.
+Mais um teste por motivo geométrico, nomeado `Descarta<Motivo>`, com o motivo e a referência, e estes de contraste: `AberturaExistenteSoAvisa`, `LajeEmPaineisNaoDescarta`, `ParedeLeveAbaixoSoAvisa`, `PortaA700NaoDescarta`, `AoLadoDaPortaNaoDescarta`, `PilarRenteAParedeNaoObstrui`, `ApoioEmLObstrui`, `VigaDoPisoAte20mmNaoDescarta`, `AprovadoObstrui`, `SugeridoMarcaJaInserido`, `DescartadoEhIgnorado`, `EscadaContaComoAreaSemShaft` (do pavimento e do de baixo), `MuretaNaoGeraLocal`, `SemPavimentoAbaixoNaoFalha`.
 
 - [ ] **Step 2:** rodar o filtro. Esperado: falha de compilação.
-- [ ] **Step 3:** implementar. Os motivos seguem a ordem do enum; vale o primeiro. O elemento de apoio não conta como obstrução do próprio local.
+- [ ] **Step 3:** implementar.
 - [ ] **Step 4:** rodar o filtro. Esperado: tudo passa.
 - [ ] **Step 5:** suíte inteira e commit `feat(shafts): candidatos junto a pilar e parede`.
 
 ### Task 6: Análise completa
 
-**Files:** Create `PedidoDeAnalise.cs`, `ResultadoDaAnalise.cs`, `AnaliseDeShafts.cs`; Test `AnaliseDeShaftsTests.cs`, `EstudoDeReferenciaTests.cs`; Modify `tests/api-publica/referencia/` (acréscimos do Core) e a contagem no README dela
+**Files:** Create `PedidoDeAnalise.cs`, `ResultadoDaAnalise.cs` (com `LocalAnalisado`), `AnaliseDeShafts.cs`; Test `AnaliseDeShaftsTests.cs`, `EstudoDeReferenciaTests.cs`
 
 **Interfaces:**
 - Consumes: tudo das Tarefas 1–5.
@@ -424,64 +541,82 @@ public sealed class PedidoDeAnalise   // construtor com todos os campos; proprie
     public IReadOnlyList<PrumadaDeEntrada> Prumadas { get; }
     public DimensoesDoShaft Dimensoes { get; }
     public double DescidaDaCurvaMm { get; }                       // padrão AnaliseDeShafts.DescidaPadraoMm
-    public IReadOnlyList<IReadOnlyList<Ponto>> AreasSemShaft { get; }
-    public IReadOnlyList<IReadOnlyList<Ponto>> AreasSemTubo { get; }
-    public IReadOnlyList<IReadOnlyList<Ponto>> Destinos { get; }  // vazio: sem trecho 2
+    public IReadOnlyList<RegiaoEmPlanta> AreasSemShaft { get; }
+    public IReadOnlyList<RegiaoEmPlanta> AreasSemTubo { get; }
+    public IReadOnlyList<RegiaoEmPlanta> Destinos { get; }        // vazio: sem trecho 2
     public IReadOnlyList<ShaftExistente> Existentes { get; }
     public IReadOnlyList<Ponto> PontosDoUsuario { get; }
     public IReadOnlyList<string> PendenciasDaLeitura { get; }
 }
-public sealed class LocalAnalisado
+public sealed class LocalAnalisado   // construtor público com os cinco primeiros campos
 {
     public LocalDeShaft Local { get; }
-    public VerificacaoDoLocal Verificacao { get; }
-    public IReadOnlyList<Rota> Trecho1 { get; }
-    public Rota Trecho2 { get; }                                   // nulo sem destino
-    public double ComprimentoMm { get; }
-    public double SobraMm { get; }                                 // a menor entre os trechos
-    public IReadOnlyList<string> Vigas { get; }
+    public VerificacaoDoLocal Verificacao { get; }                 // inclui SemRota e SemQueda
+    public IReadOnlyList<Rota> Trecho1 { get; }                    // vazio quando reprovado
+    public Rota Trecho2 { get; }                                   // nulo sem destino ou quando reprovado
+    public IReadOnlyList<string> Avisos { get; }                   // os da verificação e os da análise
+    public double? ComprimentoMm { get; }                          // nulo quando reprovado
+    public double? SobraMm { get; }                                // a menor entre os trechos; nulo quando reprovado
+    public IReadOnlyList<string> Vigas { get; }                    // de todos os trechos, sem repetir
     public IReadOnlyList<string> Travessias { get; }
-    public IReadOnlyList<string> Avisos { get; }
 }
-public sealed class ResultadoDaAnalise
+public sealed class ResultadoDaAnalise   // construtor público com todos os campos
 {
     public IReadOnlyList<LocalAnalisado> Locais { get; }
     public IReadOnlyList<LocalAnalisado> Descartados { get; }
     public IReadOnlyList<string> Pendencias { get; }
+    public IReadOnlyList<string> Avisos { get; }                   // da análise inteira: ventilação, partida deslocada, piso na cota do nível
     public bool Conferido { get; }                                 // Pendencias vazia
 }
 public static class AnaliseDeShafts
 {
     public const double DescidaPadraoMm = 80;
-    public static string MotivoParaNaoAnalisar(PedidoDeAnalise pedido);   // nulo quando pode
+    public static string MotivoParaNaoAnalisar(PedidoDeAnalise pedido);   // checagens rápidas; nulo quando pode
     public static ResultadoDaAnalise Executar(PedidoDeAnalise pedido, IProgress<double> progresso, CancellationToken cancelar);
+    public static IReadOnlyList<LocalAnalisado> Ordenar(IEnumerable<LocalAnalisado> locais);
 }
 ```
+
+Regras que a assinatura não mostra:
+- `Executar` recusa com `InvalidOperationException` e o texto para o usuário quando `MotivoParaNaoAnalisar` não é nulo ou quando uma prumada não tem célula de partida; nesse caso, cita o nome dela.
+- Geometria primeiro; só os locais que passam vão às rotas. As áreas sem tubo valem nos dois trechos e também contam como área sem shaft.
+- Uma busca por vez na memória: para cada prumada com rota, busca, consulta os locais que restam e solta a busca. O local que falha sai das prumadas seguintes, com `Referencia` = nome da prumada, ou "destino" no trecho 2.
+- Grade reaproveitada entre prumadas do mesmo `DiametroNoShaftMm`. O trecho 2 usa o maior diâmetro e a maior declividade entre as prumadas com rota.
+- `Ordenar`: viáveis antes dos reprovados; faixa de 500 mm de comprimento, maior sobra, menor comprimento, x e y do centro.
+- Percorrer os locais achados já em ordem e tirar os que têm o centro a menos de 500 mm do de um já mantido no mesmo apoio e na mesma face; manter até 20. Pontos do usuário ficam sempre na lista, fora dos dois cortes, inclusive reprovados. Local tirado por vizinhança ou pelo limite não é descarte.
+- Cada leitura vazia da estrutura do pavimento analisado (laje do teto, viga do teto, laje do piso e viga do piso) gera uma pendência com o que deixou de ser conferido.
 
 - [ ] **Step 1: testes que falham**
 
 | Teste | Esperado |
 |---|---|
-| `SemPrumadaComRotaNaoAnalisa`, `SemPeDireitoNaoAnalisa`, `DestinoSemPavimentoDeBaixoNaoAnalisa`, `PrumadaPresaENomeada` | `MotivoParaNaoAnalisar` diz o que fazer; o último cita o nome da prumada |
+| `SemPrumadaComRotaNaoAnalisa`, `SemPeDireitoNaoAnalisa`, `SemLajeNemAlturaInformadaNaoAnalisa`, `DestinoSemPavimentoDeBaixoNaoAnalisa` | `MotivoParaNaoAnalisar` diz o que fazer, e `Executar` recusa com o mesmo texto |
+| `PrumadaPresaENomeada` | `MotivoParaNaoAnalisar` nulo; `Executar` recusa citando o nome da prumada |
 | `SomaOsTrechosDeTodasAsPrumadas` | comprimento = soma dos trechos 1 + trecho 2 |
 | `Trecho2UsaOMaiorDnEAMaiorDeclividade` | grupo DN 100 a 1% e DN 150 a 2%: trecho 2 com DN 150 a 2% |
 | `OrdenaPorFaixaDepoisSobra` | 10,1 m com sobra 40 mm fica depois de 10,4 m com 90 mm e antes de 10,6 m com 200 mm |
 | `MesmaEntradaMesmoResultado` | duas execuções e prismas embaralhados dão a mesma lista |
 | `RemoveVizinhosDaMesmaFace` | nenhum par a menos de 500 mm na mesma face; no máximo 20 locais achados |
-| `PontoDoUsuarioReprovadoFicaNaLista` | está em `Locais`, com o motivo, depois dos viáveis |
+| `PontoDoUsuarioReprovadoFicaNaLista` | está em `Locais`, com o motivo e sem medidas, depois dos viáveis |
+| `PontoDoUsuarioNaoSaiPorVizinhanca` | ponto a 100 mm de um local achado: os dois ficam |
 | `SobraPequenaAvisa` | sobra 15 mm gera aviso; 20 mm não |
 | `SemEstruturaLidaNaoEhConferido` | sem viga ou sem laje na EST: `Conferido` falso |
+| `SemLajeUsaAAlturaInformada` | sem laje do teto, com 2900 informado: há locais, `Conferido` falso |
 | `PendenciaDaLeituraMarcaOResultado` | `Conferido` falso e texto preservado |
 | `DestinoInalcancavelDizQueEDestino` | `SemRota`, com `Referencia` "destino" |
+| `ValeODestinoMaisProximo` | dois destinos, um dentro de área sem tubo: rota até o outro |
 | `AreaSemTuboValeNoPavimentoDeBaixo` | trecho 2 desvia da área; área só sem shaft não o afeta |
 | `VentilacaoAvisaQueNaoFoiTracada` | aviso presente, comprimento sem ela |
-| `PavimentoGrandeEmAteDezSegundos` | 30 × 30 m, 12 prumadas, 6 alturas de viga |
+| `PartidaDeslocadaAvisa` | aviso com o nome da prumada |
+| `PavimentoGrandeEmAteDezSegundos` | 30 × 30 m, 12 prumadas, 6 alturas de viga, com destino |
+
+O teste de desempenho falha acima de 10 s; a meta nesta máquina é 3 s, porque o CI é mais lento.
 
 - [ ] **Step 2:** rodar o filtro. Esperado: falha de compilação.
-- [ ] **Step 3:** implementar. Verificar a geometria antes de buscar rota; reaproveitar a grade entre prumadas do mesmo diâmetro; percorrer os locais já em ordem e tirar os vizinhos; pontos do usuário não entram no corte de 500 mm nem no limite de 20.
+- [ ] **Step 3:** implementar.
 - [ ] **Step 4:** rodar o filtro. Esperado: tudo passa.
-- [ ] **Step 5: estudo de referência.** `EstudoDeReferenciaTests` lê `.local/shafts/`. Um atributo derivado de `FactAttribute` preenche `Skip` quando a pasta não existe. Os pontos, cotas e nomes ficam num JSON em `.local/shafts/referencia.json`, criado a partir dos scripts do estudo; o código do teste não os cita. Asserções: nenhum shaft marcado `mantido` cai por viga; o marcado `reprovado` termina em `SemQueda` ou `SemRota`. Se uma falhar, parar e levar ao usuário a diferença entre o estudo e o cálculo, sem ajustar constante para passar.
-- [ ] **Step 6:** `tools/verificar.ps1` completo. Esperado: todas as etapas APROVADA.
+- [ ] **Step 5: estudo de referência.** `EstudoDeReferenciaTests` lê `.local/shafts/referencia.json`, já criado, com o esquema descrito em `.local/shafts/LEIA-ME.md`. Um atributo derivado de `FactAttribute` preenche `Skip` quando o arquivo não existe. O código do teste não cita nomes, pontos nem cotas do estudo. Asserções: nenhum local marcado `mantido` cai por viga; o marcado `reprovado` termina em `SemQueda` ou `SemRota`. Se uma falhar, parar e levar ao usuário a diferença entre o estudo e o cálculo, sem ajustar constante para passar.
+- [ ] **Step 6:** `tools/verificar.ps1` completo. Esperado: todas as etapas APROVADA. A API nova entra em `tests/api-publica/referencia/` só na Tarefa 11, porque ainda muda nos PRs 2 e 3; acréscimo não reprova a comparação.
 - [ ] **Step 7:** commit `feat(shafts): análise e ordem dos locais`.
 
 **Portão do usuário:** mostrar os números do estudo de referência antes de seguir.
@@ -643,7 +778,7 @@ internal static class InsercaoDeShafts
 ### Task 11: Faixa, documentação e homologação
 
 **Files:**
-- Modify: `src/TrichesMEP.Hidro/faixa.json`, `src/TrichesMEP.Hidro.Loader/faixa-padrao.json`, `Proxies.cs`, `tools/empacotar.ps1`, `tests/TrichesMEP.Hidro.Loader.Tests/FaixaDefTests.cs`, `README.md`, `CHANGELOG.md`, `docs/HOMOLOGACAO.md`
+- Modify: `src/TrichesMEP.Hidro/faixa.json`, `src/TrichesMEP.Hidro.Loader/faixa-padrao.json`, `Proxies.cs`, `tools/empacotar.ps1`, `tests/TrichesMEP.Hidro.Loader.Tests/FaixaDefTests.cs`, `tests/api-publica/referencia/` (acréscimos do Core e a contagem no README dela), `README.md`, `CHANGELOG.md`, `docs/HOMOLOGACAO.md`
 - Create: `docs/ANALISAR-SHAFTS.md`, `src/TrichesMEP.Hidro/Icons/analisar-shafts_{16,32,128}.png`
 
 - [ ] **Step 1: testes que falham.** `FaixaDefTests` espera `EstudosPreliminares, AnalisarShafts, TracarRamal, OneClickModelling, Ventilacao, FerramentasMep, CriarJuncoes`.
