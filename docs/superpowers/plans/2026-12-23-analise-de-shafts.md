@@ -37,7 +37,7 @@
 | Busca de célula livre para a prumada | 500 mm |
 | Laje mais próxima em abertura | 1000 mm |
 | Forro ou piso acabado mais próximo, sob parede | 300 mm |
-| Vão entre painéis de laje que conta como dentro | 50 mm |
+| Faixa junto à borda de laje ou viga que conta como dentro | menos de 50 mm |
 | Recuo de contato: encostar não é sobrepor | 1 mm |
 | Ganho mínimo de altura para guardar uma chegada mais longa | 10 mm |
 | Diferença de comprimento que a grade não distingue | 200 mm |
@@ -168,7 +168,7 @@ Regras que a assinatura não mostra, com `h` = nível acima − nível:
 
 - `Da` recusa `Laje` e `Viga` com `ArgumentException`: elas têm listas próprias.
 - Todas as listas saem na mesma ordem para qualquer ordem de entrada: referência (ordinal), fundo, topo e primeiro vértice.
-- `SobOTeto` é verdadeiro dentro do contorno externo de uma laje do teto ou a até 50 mm de uma laje ou viga do teto, porque a EST pode modelar a laje em painéis entre vigas. Sem laje do teto lida, é sempre verdadeiro. `SobreOPiso` repete a regra com o piso.
+- `SobOTeto` é verdadeiro dentro do contorno externo de uma laje do teto ou a menos de 50 mm de uma laje ou viga do teto, porque a EST pode modelar a laje em painéis entre vigas. Sem laje do teto lida, é sempre verdadeiro. `SobreOPiso` repete a regra com o piso.
 - As classes copiam as listas recebidas. `ArgumentException` em contorno ou furo inválido, altura não finita, `topo <= fundo` ou `nível acima <= nível`.
 
 `PredioFicticio` monta o prédio dos testes: 10 × 8 m, nível 0, nível acima 3150, laje do teto 3000–3150, laje do piso −150–0, forro 2500–2550, piso acabado com topo 0 e pilar `P1` de 300 × 300 centrado em (5000, 4000). Tem um método por variação (`ComVigas`, `SemForro`…), cada um devolvendo um `PavimentoLido` novo. Cada tarefa acrescenta só as variações que usa.

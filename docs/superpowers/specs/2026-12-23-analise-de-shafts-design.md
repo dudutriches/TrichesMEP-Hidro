@@ -127,7 +127,7 @@ Sugestão editável, com os tubos em fila: largura = soma dos diâmetros externo
 1. Tomar cada face vertical de parede ou pilar do pavimento analisado com comprimento para o shaft. O apoio vai do piso ao teto: mureta e pilar que nasce numa viga não contam. [chamada do Claude]
 2. Encostar o retângulo na face, nos dois cantos e a cada 250 mm.
 3. Descartar com o primeiro motivo que valer:
-   - fora do contorno externo da laje do pavimento (dentro de uma abertura vale, com o aviso "abertura existente"); viga entre painéis de laje e vão de até 5 cm entre eles contam como dentro;
+   - fora do contorno externo da laje do pavimento (dentro de uma abertura vale, com o aviso "abertura existente"); viga entre painéis de laje e a faixa de menos de 5 cm junto à borda de cada painel contam como dentro;
    - em área sem shaft, ou sobre escada modelada, do pavimento ou do de baixo;
    - sobre parede, pilar ou shaft "Aprovado";
    - na frente de porta ou janela, até 600 mm da face;
