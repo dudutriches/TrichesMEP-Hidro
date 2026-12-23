@@ -280,7 +280,7 @@
           "grupo": "Junções",
           "icone": "juncao-ortogonal-45",
           "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.ComandoJuncaoOrtogonal45",
-          "dica": "Selecione o subcoletor e depois o tubo de chegada perpendicular em planta. A ferramenta mantém as inclinações e pede confirmação quando o encaixe exige subir a chegada."
+          "dica": "Selecione o subcoletor e depois o tubo de chegada perpendicular em planta. A ferramenta mantém as inclinações e pede confirmação quando o encaixe exige subir ou descer a chegada."
         }
       ]
     }

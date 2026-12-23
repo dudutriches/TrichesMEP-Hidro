@@ -116,7 +116,10 @@ namespace TrichesMEP.Hidro.Core.Tests.FerramentasMep
         [InlineData(5, false)]
         [InlineData(80.375, true)]
         [InlineData(2200, false)]
-        public void SubidaCorrespondeAsBocasMedidasNasEstacoesDosDoisTubos(double subir, bool inverter)
+        [InlineData(-0.51, false)]
+        [InlineData(-5, true)]
+        [InlineData(-80.375, false)]
+        public void AjusteCorrespondeAsBocasMedidasNasEstacoesDosDoisTubos(double subir, bool inverter)
         {
             Ponto p0 = Principal(-1000), p1 = Principal(1000), r0 = Ramal(150, 40), r1 = Ramal(900, 40);
             Ponto centro = Principal(140), bocaOriginal = Ramal(55, 40);
@@ -133,14 +136,18 @@ namespace TrichesMEP.Hidro.Core.Tests.FerramentasMep
         }
 
         [Fact]
-        public void NaoPropoeDescidaNemElevacaoDesnecessaria()
+        public void PropoeDescidaMasNaoAjusteDentroDaToleranciaDaBoca()
         {
             Ponto medida = Subtrair(Ramal(60, 30), Principal(140));
             PlanoJuncaoOrtogonal Medir(double cota) => PlanoJuncaoOrtogonal.ProporElevacao(Principal(-1000), Principal(1000),
                 Ramal(150, cota), Ramal(900, cota), Principal(300), Ramal(600, cota), true, medida, 2.54);
-            Assert.Throws<InvalidOperationException>(() => Medir(31));
+            Assert.Equal(-1, Medir(31).ElevacaoRamalMm, 7);
+            Assert.Equal(0, Medir(30.4).ElevacaoRamalMm);
             Assert.Equal(0, Medir(30).ElevacaoRamalMm);
             Assert.Equal(0, Medir(29.8).ElevacaoRamalMm);
+            // Sem quem confirme o ajuste, o ramal acima da boca continua recusado.
+            Assert.Throws<InvalidOperationException>(() => PlanoJuncaoOrtogonal.Calcular(Principal(-1000), Principal(1000),
+                Ramal(150, 31), Ramal(900, 31), Principal(300), Ramal(600, 31), true, medida, 2.54));
         }
 
         [Fact]

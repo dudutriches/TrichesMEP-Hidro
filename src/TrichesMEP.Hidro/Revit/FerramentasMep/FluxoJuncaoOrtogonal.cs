@@ -44,8 +44,8 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             double minimo = Math.Max(2.54, doc.Application.ShortCurveTolerance * Mm);
             var cliqueP = cliquePrincipal?.EmMm();
             var cliqueR = cliqueRamal?.EmMm();
-            PlanoJuncaoOrtogonal Calcular(bool elevada, Ponto? medida = null, bool prolongar = false, bool admitirSubida = false) =>
-                admitirSubida
+            PlanoJuncaoOrtogonal Calcular(bool elevada, Ponto? medida = null, bool prolongar = false, bool admitirAjuste = false) =>
+                admitirAjuste
                     ? PlanoJuncaoOrtogonal.ProporElevacaoPorSelecao(p0, p1, r0, r1, cliqueP, cliqueR, elevada, medida.Value, minimo)
                     : PlanoJuncaoOrtogonal.CalcularPorSelecao(p0, p1, r0, r1, cliqueP, cliqueR, elevada, medida, minimo, prolongar);
             var planta = Calcular(false);
@@ -83,13 +83,13 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                     }
                 });
 
-                // OrderBy é estável: nas cotas originais, preserva a preferência entre os modos.
-                // A medição em tubos de ensaio só estima a montagem. Testar o corte, as peças e
-                // as ligações reais impede pedir autorização para uma subida que não cabe.
-                foreach (var candidato in candidatos.OrderBy(c => c.Plano.ElevacaoRamalMm))
+                // O menor ajuste vence, subindo ou descendo. OrderBy é estável: nas cotas originais, preserva a preferência
+                // entre os modos. A medição em tubos de ensaio só estima a montagem. Testar o corte, as peças e
+                // as ligações reais impede pedir autorização para um ajuste que não cabe.
+                foreach (var candidato in candidatos.OrderBy(c => Math.Abs(c.Plano.ElevacaoRamalMm)))
                 {
                     var plano = candidato.Plano;
-                    bool pedirSubida = plano.ElevacaoRamalMm > 0;
+                    bool pedirAjuste = plano.ElevacaoRamalMm != 0;
                     string alcance;
                     using (var ensaio = new TransactionGroup(doc, Titulo))
                     {
@@ -101,11 +101,11 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                             erros.Add(ex.Message);
                             continue;
                         }
-                        if (pedirSubida) Reverter(ensaio);
+                        if (pedirAjuste) Reverter(ensaio);
                         else if (ensaio.Assimilate() != TransactionStatus.Committed)
                             throw new InvalidOperationException("O Revit não confirmou o encaixe.");
                     }
-                    if (pedirSubida)
+                    if (pedirAjuste)
                     {
                         if (!confirmarElevacao(plano.ElevacaoRamalMm, alcance)) throw new OperationCanceledException();
                         Montar(plano, candidato.Elevada);
@@ -152,7 +152,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                                     doc.Regenerate();
                                     tuboR = (Pipe)doc.GetElement(idR);
                                     if (Eixo(tuboR).GetEndPoint(plano.IndiceMantidoRamal).DistanceTo(fixo) > 1e-6)
-                                        throw new InvalidOperationException("O ramal não alcançou a elevação autorizada na sua ponta mantida.");
+                                        throw new InvalidOperationException("O ramal não alcançou a cota autorizada na sua ponta mantida.");
                                 }
                                 trecho = new TrechoParaEncaixe(tuboR, plano.IndiceMantidoRamal, fixo, plano.BocaNoRamal.EmPes(), true);
                                 divisao.Dividir(manterHospedeiro);
