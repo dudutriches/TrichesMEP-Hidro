@@ -1,6 +1,6 @@
 Método	Decisões	Linhas
 src/TrichesMEP.Hidro.Core/Diagnostico/DiagnosticoPortas.cs#AnalisadorPortas.Analisar(ResultadoDiagnostico)	41	63
-src/TrichesMEP.Hidro.Core/FerramentasMep/PlanoJuncaoOrtogonal.cs#PlanoJuncaoOrtogonal.Planejar(Ponto,Ponto,Ponto,Ponto,Ponto?,Ponto?,bool,Ponto?,double,bool,Operacao)	42	96
+src/TrichesMEP.Hidro.Core/FerramentasMep/PlanoJuncaoOrtogonal.cs#PlanoJuncaoOrtogonal.Planejar(Ponto,Ponto,Ponto,Ponto,Ponto?,Ponto?,bool,Ponto?,double,bool,Operacao)	41	96
 src/TrichesMEP.Hidro.Core/ModelagemHidrossanitaria/DestinoSanitario.cs#PlanejadorSanitario.ChegadaAoConector(TrechoSanitario,Ponto?,DestinoSanitario,RecusasDeChegada,bool,bool,bool,bool,double,double)	55	141
 src/TrichesMEP.Hidro.Core/ModelagemHidrossanitaria/DestinoSanitario.cs#PlanejadorSanitario.CombinarRedesComDestino(IEnumerable<IGrouping<TipoTrechoSanitario,PecaSanitaria>>,PecaSanitaria[],Dictionary<PecaSanitaria,double>,List<TrechoSanitario>,IReadOnlyList<DestinoSanitario>,int,Ponto?)	42	107
 src/TrichesMEP.Hidro.Core/ModelagemHidrossanitaria/EntradasDaCaixaSanitaria.cs#PlanejadorSanitario.LigarEntradas(IReadOnlyList<PecaSanitaria>)	37	123

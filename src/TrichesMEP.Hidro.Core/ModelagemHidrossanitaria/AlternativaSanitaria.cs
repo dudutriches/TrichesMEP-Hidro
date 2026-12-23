@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using TrichesMEP.Hidro.Core.Geometria;
 
 namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
@@ -90,9 +91,30 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         { Nome = nome; Trechos = trechos.AsReadOnly(); Pendencias = pendencias.AsReadOnly(); }
         internal double DeficitBolsasMm { get; set; }
         internal bool ReducaoNaJuncao { get; set; }
+        internal bool DesenhoDoProjetista { get; set; }
+        // O desenho do projetista vem antes das outras rotas quando cabe na queda, e depois delas quando não cabe.
+        internal int GrupoDeEscolha => DestinoSemQueda != null ? 2 : DesenhoDoProjetista ? 0 : 1;
+        // Ordem de escolha antes dos custos.
+        internal (double, double, bool) Preferencia => (QuedaFaltanteMm, DeficitBolsasMm, ReducaoNaJuncao);
         public string Nome { get; }
         public IReadOnlyList<TrechoSanitario> Trechos { get; }
         public IReadOnlyList<string> Pendencias { get; }
         public IReadOnlyList<DestinoSanitario> DestinosAtendidos { get; internal set; } = Array.Empty<DestinoSanitario>();
+        /// <summary>O destino a que o traçado, na declividade mínima, chega abaixo da boca. Ele não conta como atendido.</summary>
+        public DestinoSanitario DestinoSemQueda { get; internal set; }
+        public double QuedaFaltanteMm { get; internal set; }
+        public IReadOnlyList<DestinoSanitario> DestinosSelecionados =>
+            DestinoSemQueda == null ? DestinosAtendidos : new[] { DestinoSemQueda };
+        public string AvisoDeQueda => DestinoSemQueda == null ? null :
+            $"Faltam {(Math.Ceiling(QuedaFaltanteMm * 10 - 1e-6) / 10).ToString("0.0", CultureInfo.GetCultureInfo("pt-BR"))} mm de queda até a boca do coletor. " +
+            "Baixe o coletor ou suba a saída da caixa nessa medida.";
+
+        // As etapas da ventilação trocam os trechos e as pendências; o resto da opção acompanha.
+        internal AlternativaSanitaria ComTrechos(string nome, List<TrechoSanitario> trechos, List<string> pendencias) =>
+            new AlternativaSanitaria(nome, trechos, pendencias)
+            {
+                DestinosAtendidos = DestinosAtendidos, DestinoSemQueda = DestinoSemQueda, QuedaFaltanteMm = QuedaFaltanteMm,
+                DesenhoDoProjetista = DesenhoDoProjetista
+            };
     }
 }

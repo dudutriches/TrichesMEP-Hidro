@@ -71,12 +71,14 @@ public static class TaskCommand
                 var casos = new List<Dictionary<string, object>>();
                 casos.Add(Ensaiar(amostra, aplicar, "preservar cota", cfg.FimCompridoMm, 0, 0));
                 casos.Add(Ensaiar(amostra, aplicar, "menor subida viável", cfg.FimCompridoMm, -5, 5));
+                casos.Add(Ensaiar(amostra, aplicar, "menor descida viável", cfg.FimCompridoMm, 5, -5));
                 casos.Add(Ensaiar(amostra, aplicar, "segunda montagem após falha da menor subida", cfg.FimCurtoMm, -5, cfg.AlturaElevadaMm + 5));
                 casos.Add(Ensaiar(amostra, aplicar, "segunda montagem após falha na cota atual", cfg.FimCurtoMm, 0, cfg.AlturaElevadaMm));
                 casos.Add(Ensaiar(amostra, aplicar, "cancelar segunda montagem", cfg.FimCurtoMm, -5, cfg.AlturaElevadaMm + 5, cancelar: true));
                 casos.Add(Ensaiar(amostra, aplicar, "nenhuma montagem cabe", -1100, -5, 0, recusa: "comprimento"));
                 casos.Add(Ensaiar(amostra, aplicar, "coletor nivelado com clique ambíguo", cfg.FimCompridoMm, 0, 0, recusa: "saída", cliqueNulo: true));
                 casos.Add(Ensaiar(amostra, aplicar, "prumada com desvio de 0,26 mm em 3,069 m", 1200, -5, 5, alturaPrumada: 3069, desvioPrumada: 0.26));
+                casos.Add(Ensaiar(amostra, aplicar, "prumada acompanha a descida", 1200, 5, -5, alturaPrumada: 3069));
                 casos.Add(Ensaiar(amostra, aplicar, "prumada com desvio de 0,45 mm em 3,069 m", 1200, -5, 5, alturaPrumada: 3069, desvioPrumada: 0.45));
                 casos.Add(Ensaiar(amostra, aplicar, "prumada com desvio de 0,6 mm em 9 m", 1200, -5, 5, alturaPrumada: 9000, desvioPrumada: 0.6));
                 casos.Add(Ensaiar(amostra, aplicar, "rede do ramal mais antiga e maior", 1200, -5, 5, alturaPrumada: 3069, ramalAntes: true));
@@ -174,7 +176,7 @@ public static class TaskCommand
                 r["ofertaMm"] = oferta;
                 r["integroAoPerguntar"] = integroAoPerguntar;
                 r["alcance"] = alcance;
-                bool correto = integroAoPerguntar && ofertas == (subidaEsperada > 0 ? 1 : 0) && Math.Abs(oferta - subidaEsperada) < 0.05;
+                bool correto = integroAoPerguntar && ofertas == (subidaEsperada != 0 ? 1 : 0) && Math.Abs(oferta - subidaEsperada) < 0.05;
                 if (cliqueNulo)
                 {
                     r["eventosDeAlteracao"] = alteracoesDoDocumento;

@@ -49,7 +49,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             if (!Medida.Finito(topoAparelhosMm))
             {
                 pendencias.Add("A cota de pelo menos um aparelho está indisponível. Defina a altura de transbordamento antes de ligar a ventilação à coluna.");
-                return new AlternativaSanitaria(alternativa.Nome, trechos, pendencias) { DestinosAtendidos = alternativa.DestinosAtendidos };
+                return alternativa.ComTrechos(alternativa.Nome, trechos, pendencias);
             }
             var ventilacao = trechos.Where(t => t.Tipo == TipoTrechoSanitario.Ventilacao).ToArray();
             var origens = new HashSet<Ponto>(ventilacao.Select(t => t.InicioMm));
@@ -107,7 +107,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 if (!string.IsNullOrWhiteSpace(sistemasComClasseSanitaria))
                     pendencias.Add($"Na região pesquisada há tubo vertical em sistema de nome {sistemasComClasseSanitaria}, classificado como esgoto no Revit. Confira a classificação e o percurso conectado antes de usar esse tubo para a ventilação.");
             }
-            return new AlternativaSanitaria(alternativa.Nome, trechos, pendencias) { DestinosAtendidos = alternativa.DestinosAtendidos };
+            return alternativa.ComTrechos(alternativa.Nome, trechos, pendencias);
         }
 
         private readonly struct Opcao

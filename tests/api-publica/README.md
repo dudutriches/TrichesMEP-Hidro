@@ -1,10 +1,11 @@
 # Compatibilidade da API pública
 
 O verificador compara as DLLs de `Release/net48` com os contratos em `referencia/`.
-A referência preserva as 1.448 entradas do commit `16ede27` e inclui seis adições,
+A referência preserva as 1.448 entradas do commit `16ede27` e inclui dez adições,
 `ParDeConectores.Medir`, `JanelaWeb.ImprimirMemorialAsync`,
 `EscolhaDePar.ToleranciaDoConectarGraus`, `EscolhaDePar.PerguntaDeGiro`,
-`PlanoJuncaoOrtogonal.MedirInspecaoHorizontal` e `DeclividadeRamal.PodeInformarNaPonta`. As 1.454 linhas
+`PlanoJuncaoOrtogonal.MedirInspecaoHorizontal`, `DeclividadeRamal.PodeInformarNaPonta` e quatro de
+`AlternativaSanitaria` sobre a queda que falta. As 1.458 linhas
 incluem três cabeçalhos de assembly, os quatro métodos de impressão anteriores
 e os dois acessores de `ImprimirPdfEmRetrato`.
 

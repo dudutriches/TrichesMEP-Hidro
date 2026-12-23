@@ -32,11 +32,11 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 
         private static bool MesmaMontagem(ImplantacaoSanitaria a, ImplantacaoSanitaria b) =>
             a.Posicoes.Count == b.Posicoes.Count && a.Rede.Trechos.Count == b.Rede.Trechos.Count &&
-            a.Rede.DestinosAtendidos.Count == b.Rede.DestinosAtendidos.Count &&
+            a.Rede.QuedaFaltanteMm == b.Rede.QuedaFaltanteMm && a.Rede.DestinosSelecionados.Count == b.Rede.DestinosSelecionados.Count &&
             a.Pecas.Select(p => p.Id).SequenceEqual(b.Pecas.Select(p => p.Id)) &&
             a.Posicoes.Zip(b.Posicoes,(p,q) => p.Id == q.Id && p.CentroOriginalMm.Equals(q.CentroOriginalMm) &&
                 p.CentroPropostoMm.Equals(q.CentroPropostoMm) && p.RotacaoGraus == q.RotacaoGraus).All(iguais => iguais) &&
-            a.Rede.DestinosAtendidos.Zip(b.Rede.DestinosAtendidos,(p,q) => p.ElementoId == q.ElementoId && p.ConectorId == q.ConectorId &&
+            a.Rede.DestinosSelecionados.Zip(b.Rede.DestinosSelecionados,(p,q) => p.ElementoId == q.ElementoId && p.ConectorId == q.ConectorId &&
                 p.Rede == q.Rede && p.PontoMm.Equals(q.PontoMm) && p.DirecaoExterna.Equals(q.DirecaoExterna) && p.DnMm == q.DnMm).All(iguais => iguais) &&
             a.Rede.Trechos.Zip(b.Rede.Trechos,(p,q) => p.Tipo == q.Tipo && p.PecaId == q.PecaId && p.InicioMm.Equals(q.InicioMm) &&
                 p.FimMm.Equals(q.FimMm) && p.DnMm == q.DnMm && p.Uhc == q.Uhc &&

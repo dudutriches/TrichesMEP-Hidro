@@ -71,6 +71,8 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                 var medicao = PlanoJuncaoOrtogonal.MedirInspecaoHorizontal(p0, p1, r0, r1, cliqueColetor?.EmMm(), cliqueRamal?.EmMm(), minimo);
                 if (Math.Abs(medicao.DesnivelNoCruzamentoMm) > Tolerancia * Mm + 1e-8)
                 {
+                    // Uma ponta ocupada por outra peça é recusada antes da pergunta, não depois da resposta.
+                    JoelhoExistente(ramal, coletor, medicao.IndiceMantidoRamal, medicao.IndiceMantidoPrincipal);
                     ajusteMm = -medicao.DesnivelNoCruzamentoMm;
                     string alcance = ElevacaoDaChegada.Preparar(ramal, coletor, medicao.IndiceMantidoRamal, ajusteMm).Alcance;
                     if (!confirmarAjuste(ajusteMm, alcance)) throw new OperationCanceledException();

@@ -19,13 +19,15 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
         internal static ParDeConectores EscolherPar(IReadOnlyList<ConectorMep> fixos, IReadOnlyList<ConectorMep> moveis, bool exigirOpostos)
         {
             var escolha = EscolhaDePar.Escolher(fixos, moveis, EscolhaDePar.ToleranciaDoConectarGraus, exigirOpostos);
-            return escolha.Par ?? throw new InvalidOperationException(Texto(escolha.Motivo));
+            return escolha.Par ?? throw new InvalidOperationException(Texto(escolha.Motivo, fixos, moveis));
         }
 
-        private static string Texto(MotivoSemPar motivo) =>
+        private static string Texto(MotivoSemPar motivo, IReadOnlyList<ConectorMep> fixos, IReadOnlyList<ConectorMep> moveis) =>
             motivo == MotivoSemPar.MauAlinhamento ? "Os conectores não estão alinhados. Use Conectar e alinhar." :
             motivo == MotivoSemPar.DominioOuFormaDiferente ? "Os elementos têm conectores de tipos diferentes." :
-            "Não há conectores livres para ligar.";
+            fixos.Any(c => !c.Ligado) ? "O elemento móvel não tem conector livre para ligar." :
+            moveis.Any(c => !c.Ligado) ? "O elemento fixo não tem conector livre para ligar." :
+            "Nenhum dos dois elementos tem conector livre para ligar.";
 
         internal static bool AlinhadosParaLigacao(Connector a, Connector b) =>
             a.Origin.DistanceTo(b.Origin) <= ToleranciaMep.PosicaoPes &&

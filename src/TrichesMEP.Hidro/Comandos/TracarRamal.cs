@@ -76,7 +76,7 @@ namespace TrichesMEP.Hidro.Comandos
                     !DeclividadeRamal.TentarManter(contra ? paraDentro : paraFora, out _, out _);
                 double? queda;
                 if (semQueda && DeclividadeRamal.PodeInformarNaPonta(paraFora, trecho.DiametroMm))
-                    queda = JanelaDeclividadeRamal.InformarNaPontaNivelada(app.MainWindowHandle, trecho.DiametroMm);
+                    queda = JanelaDeclividadeRamal.InformarNaPontaNivelada(app.MainWindowHandle, trecho.DiametroMm, contra ? paraDentro : paraFora);
                 else
                 {
                     if (semQueda && !contra && DeclividadeRamal.TentarManter(paraDentro, out _, out _))

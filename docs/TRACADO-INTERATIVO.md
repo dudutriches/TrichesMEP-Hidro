@@ -94,7 +94,7 @@ A captura é só visual: escolhe a ponta livre mais próxima do cursor (12 px l�
 
 A ligação física pertence à montagem: luva entre o último tubo e a ponta, conferência dos conectores reais antes e depois do commit (reobtidos por IDs) e reversão da montagem inteira em qualquer divergência. A ligação só é declarada depois dessa conferência. Em toda montagem, com ligação ou sem, o ângulo de cada curva criada também é lido pelos conectores da peça: fora de 45°, com folga de 0,005°, a montagem inteira é revertida e o motivo diz o ângulo lido.
 
-A luva do Revit só une tubos quase alinhados. Medido no Revit 2023 com o tipo Standard, DN 100: une a 0,80° e recusa a 0,92°. O limite adotado é 0,81° e vale também para a ponta de origem: uma ponta que sobe no sentido do ramal, ou plana com declividade de 1,6% ou mais, é recusada ao abrir a sessão, com as duas inclinações na mensagem.
+A luva do Revit só une tubos quase alinhados. Medido no Revit 2023 com o tipo Standard, DN 100: une a 0,80° e recusa a 0,92°. O limite adotado é 0,81° e vale também para a ponta de origem: uma ponta que sobe no sentido do ramal, ou plana com declividade de 1,6% ou mais, é recusada ao abrir a sessão, com as duas inclinações na mensagem. Quando a inclinação é informada na janela da ponta horizontal, a mesma conferência ocorre nela, e o valor pode ser corrigido sem escolher o tubo de novo.
 
 ## Limites
 

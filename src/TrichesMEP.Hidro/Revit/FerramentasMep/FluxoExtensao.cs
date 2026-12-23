@@ -27,7 +27,8 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             Document doc = ui.Document;
             var selecao = SelecaoMep.PreSelecao(ui);
             if (selecao.Count == 0)
-                selecao = new[] { SelecaoMep.Pedir(ui, "Escolha o elemento a prolongar") };
+                selecao = SelecaoMep.PedirVarios(ui, new FiltroMep(doc), "Escolha os elementos a prolongar e clique em Concluir");
+            if (selecao.Count == 0) throw new InvalidOperationException("Escolha pelo menos um elemento para prolongar.");
 
             var livres = selecao.SelectMany(e => ConectoresRevit.Pontas(e).Where(b => !b.IsConnected)
                 .OrderBy(b => b.Id).Select(b => (Dono: e, Id: b.Id))).ToList();

@@ -21,20 +21,34 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
         {
             Document doc = ui.Document;
             var pre = ui.Selection.GetElementIds().Select(doc.GetElement).OfType<Pipe>().ToList();
-            var tubo = pre.Count == 1 ? pre[0] : (Pipe)SelecaoMep.Pedir(ui, new FiltroDeTubos(), "Escolha o tubo para o cotovelo");
+            if (pre.Count == 0) pre.Add((Pipe)SelecaoMep.Pedir(ui, new FiltroDeTubos(), "Escolha o tubo para o cotovelo"));
+            // Todos os tubos são conferidos antes da transação: uma recusa não deixa parte dos cotovelos.
+            var planos = pre.Select(tubo => Planejar(ui, tubo, sentido, varios: pre.Count > 1)).ToList();
+            OperacoesMep.EmTransacao(doc, "Criar cotovelo de 90°", () =>
+            {
+                foreach (var plano in planos) Montar(plano.Tubo, plano.Ponta, plano.Saida);
+            });
+        }
+
+        private static (Pipe Tubo, int Ponta, XYZ Saida) Planejar(UIDocument ui, Pipe tubo, SentidoCotovelo sentido, bool varios)
+        {
+            string qual = varios ? $"O tubo {tubo.Id}" : "O tubo";
             if (!(tubo.Location is LocationCurve local) || !(local.Curve is Line))
                 throw new InvalidOperationException("Escolha um trecho reto de tubulação.");
             if (tubo.Pinned)
-                throw new InvalidOperationException("O tubo está fixado. Desafixe e tente de novo.");
+                throw new InvalidOperationException(qual + " está fixado. Desafixe e tente de novo.");
 
             var livres = ConectoresRevit.Ler(tubo).Where(c => !c.Ligado).ToArray();
-            if (livres.Length == 0) throw new InvalidOperationException("O tubo não tem ponta livre para receber o cotovelo.");
+            if (livres.Length == 0) throw new InvalidOperationException(qual + " não tem ponta livre para receber o cotovelo.");
+            if (varios && livres.Length > 1)
+                throw new InvalidOperationException(qual + " tem as duas pontas livres. Com vários tubos selecionados, cada um precisa ter " +
+                    "uma só ponta livre. Selecione só esse tubo para escolher a ponta.");
             var vista = ui.ActiveView;
             int id = livres.Length == 1 ? livres[0].Id : PedirPonta(ui, tubo, livres, vista);
             var boca = livres.Single(c => c.Id == id);
             var saida = CotoveloMep.Direcao(boca.Direcao, sentido, vista.RightDirection.SemUnidade(), vista.UpDirection.SemUnidade());
             ConferirRegra(tubo);
-            OperacoesMep.EmTransacao(doc, "Criar cotovelo de 90°", () => Montar(tubo, id, new XYZ(saida.X, saida.Y, saida.Z)));
+            return (tubo, id, new XYZ(saida.X, saida.Y, saida.Z));
         }
 
         private static int PedirPonta(UIDocument ui, Pipe tubo, ConectorMep[] livres, View vista)

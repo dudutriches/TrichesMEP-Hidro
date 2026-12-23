@@ -48,7 +48,7 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
             Ponto? cliqueR, bool elevada, Ponto? deslocamentoBocaMm, double minimoMm, bool permitirTrechoInclinado = false) =>
             Planejar(p0, p1, r0, r1, cliqueP, cliqueR, elevada, deslocamentoBocaMm, minimoMm, permitirTrechoInclinado, Operacao.Juncao);
 
-        /// <summary>Para o encaixe direto, mede quanto subir a chegada se as bocas estiverem em cotas distintas.</summary>
+        /// <summary>Para o encaixe direto, mede quanto subir (positivo) ou descer a chegada se as bocas estiverem em cotas distintas.</summary>
         public static PlanoJuncaoOrtogonal ProporElevacao(Ponto p0, Ponto p1, Ponto r0, Ponto r1, Ponto cliqueP,
             Ponto cliqueR, bool elevada, Ponto deslocamentoBocaMm, double minimoMm) =>
             ProporElevacaoPorSelecao(p0, p1, r0, r1, cliqueP, cliqueR, elevada, deslocamentoBocaMm, minimoMm);
@@ -155,7 +155,7 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
                 double faltaSubir = centro.Z + deslocamento.Z - boca.Z;
                 if (Math.Abs(faltaSubir) > ToleranciaDaBocaMm + 1e-8)
                 {
-                    if (operacao != Operacao.PropostaDeElevacao || faltaSubir <= 0)
+                    if (operacao != Operacao.PropostaDeElevacao)
                         throw new InvalidOperationException("As bocas não coincidem nas cotas dos tubos com estas peças.");
                     elevacaoRamal = faltaSubir;
                     boca = new Ponto(boca.X, boca.Y, boca.Z + elevacaoRamal);
@@ -177,7 +177,9 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
         {
             if (!clique.HasValue)
                 throw new InvalidOperationException("As pontas se sobrepõem nesta vista. Mude para uma vista que mostre as duas pontas. " + aviso);
-            double lado = Produto(Subtrair(clique.Value, cruzamento), direcao);
+            // Estação medida em planta: o ajuste de cota desloca o eixo inclinado, mas não o clique, e em 3D trocaria o lado.
+            Ponto planta = EmPlanta(direcao);
+            double lado = Produto(Subtrair(clique.Value, cruzamento), planta) / Produto(planta, planta);
             if (Math.Abs(lado) <= Medida.Epsilon) throw new InvalidOperationException(aviso);
             return lado > 0;
         }

@@ -30,6 +30,8 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             string nome = "Girar " + graus.ToString("0.###", CultureInfo.InvariantCulture) + "°";
             Log.Info(nome + ": conexão " + conexao.Id.IntegerValue + ".");
             OperacoesMep.EmTransacao(d, nome, () => OperacoesMep.Girar(d, conexao.Id, eixo.OrigemMm, direcao, graus * Math.PI / 180));
+            // Selecionada, a conexão recebe o próximo giro sem outro clique nela.
+            if (pre.Count == 0) ui.Selection.SetElementIds(new[] { conexao.Id });
         }
 
         /// <summary>Conexões e acessórios de tubulação com conector de tubulação; aparelhos e equipamentos ficam de fora.</summary>

@@ -110,11 +110,10 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                         if (cotas[i]-cotas[i-1] < EncaminhamentoVentilacao.EspacamentoEntreChegadas(coluna.DnMm)-Medida.Epsilon) return null;
                 }
                 var nome = forma == SaidaDeVentilacao.PeloTopo ? "Alça pelo topo" : "Alça com tê inclinado + joelho de 45°";
-                return new AlternativaSanitaria(encaminhada.Nome + " · " + nome, trechos, encaminhada.Pendencias.ToList())
-                {
-                    DestinosAtendidos=encaminhada.DestinosAtendidos, DeficitBolsasMm=baseLocal.DeficitBolsasMm,
-                    ReducaoNaJuncao=baseLocal.ReducaoNaJuncao
-                };
+                var variante = encaminhada.ComTrechos(encaminhada.Nome + " · " + nome, trechos, encaminhada.Pendencias.ToList());
+                variante.DeficitBolsasMm = baseLocal.DeficitBolsasMm;
+                variante.ReducaoNaJuncao = baseLocal.ReducaoNaJuncao;
+                return variante;
             }
         }
 

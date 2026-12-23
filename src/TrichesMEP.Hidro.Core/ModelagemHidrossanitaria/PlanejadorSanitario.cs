@@ -119,18 +119,9 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             var caixaNoPar=saidas.Length==2 && saidas.Any(p=>p.Tipo==TipoPecaSanitaria.Bacia) ?
                 saidas.FirstOrDefault(p=>p.Tipo==TipoPecaSanitaria.CaixaSifonada) : null;
             bool parComDestino = caixaNoPar != null && alvos.Count == 1;
-            if (parComDestino && alvos[0].DnMm >= 100)
-            {
-                var d=alvos[0];
-                // O coletor DN 100 tem o menor declive desta rede. A reta em planta fornece um
-                // limite inferior mesmo que toda a rota, incluindo o ramal da caixa, fosse DN 100.
-                double falta=Medida.Horizontal(caixaNoPar.SaidaMm,d.PontoMm)*DeclividadeRamal.MinimoUsual(100)/100
-                    -(caixaNoPar.SaidaMm.Z-d.PontoMm.Z);
-                if(falta>0.01)
-                    throw new ArgumentException($"Nenhuma das rotas avaliadas chegou a todos os destinos selecionados. "+
-                        $"Destino {d.ElementoId}, boca {d.ConectorId} ({d.Rede}): falta queda mesmo em linha reta a 1%. "+
-                        $"Déficit mínimo aproximado de {falta:0.##} mm.");
-            }
+            var desenho = parComDestino ? DesenhoDoProjetista(saidas, cargas, baseTrechos, alvos[0]) : null;
+            if (parComDestino && SemQuedaEmLinhaReta(caixaNoPar, alvos[0]) is string semReta)
+                return SoODesenho(desenho, alvos, pendencias, semReta);
             var referencias = sanitarios == null ? new[] { 0d } : EixosDaBateria(sanitarios.ToArray());
             bool orientar=rumo.HasValue && grupos.Any(g=>alvos.All(d=>d.Rede!=g.Key));
             IEnumerable<(int Lado,bool Antecipar,bool Compactar,bool TeAposJoelho)> Lados()
@@ -228,14 +219,27 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     recusas.Add((lado, nome + " — " + e.Message, recusasDestino.MenorDeficit));
                 }
             }
-            if (alternativas.Count == 0) throw new ArgumentException(ComRecusaDaTomada(
+            if (alternativas.Count == 0) return SoODesenho(desenho, alvos, pendencias, ComRecusaDaTomada(
                 (alvos.Count>0 ? "Nenhuma das rotas avaliadas chegou a todos os destinos selecionados. " : "")+
                 string.Join(" ",recusas.OrderBy(r => r.Deficit).Select(r => r.Mensagem))+
                 (parComDestino ? MargemDaCaixa(caixaNoPar,alvos[0]) : ""),recusaDaTomada));
             if (parComDestino && alternativas.Count == 2)
                 TestarAproximacaoMaisLonga(alternativas, saidas, alvos[0], pendencias);
             pendencias.AddRange(recusas.Select(r => r.Mensagem));
+            AcrescentarDesenho(alternativas, desenho, alvos.FirstOrDefault(), pendencias);
             return alternativas.AsReadOnly();
+        }
+
+        private static string SemQuedaEmLinhaReta(PecaSanitaria caixa, DestinoSanitario d)
+        {
+            if (d.DnMm < 100) return null;
+            // O coletor DN 100 tem o menor declive desta rede. A reta em planta fornece um
+            // limite inferior mesmo que toda a rota, incluindo o ramal da caixa, fosse DN 100.
+            double falta=Medida.Horizontal(caixa.SaidaMm,d.PontoMm)*DeclividadeRamal.MinimoUsual(100)/100
+                -(caixa.SaidaMm.Z-d.PontoMm.Z);
+            return falta<=0.01 ? null : $"Nenhuma das rotas avaliadas chegou a todos os destinos selecionados. "+
+                $"Destino {d.ElementoId}, boca {d.ConectorId} ({d.Rede}): falta queda mesmo em linha reta a 1%. "+
+                $"Déficit mínimo aproximado de {falta:0.##} mm.";
         }
 
         private static bool EixoUnitario(Ponto v) => Medida.Finito(v) && Math.Abs(Medida.ProdutoEscalar(v, v) - 1) < 0.001;
