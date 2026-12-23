@@ -130,7 +130,7 @@ try {
         New-Item -ItemType Directory -Path $pastaBuild | Out-Null
         if ($Desenvolvimento) { [IO.File]::WriteAllText($marcaDesenvolvimento, 'compilado com -Desenvolvimento') }
         # Aceita um SDK local explicito sem depender de outro plugin ou de instalador auxiliar.
-        & $DotNet build (Join-Path $Raiz 'src\TrichesMEP.Hidro\TrichesMEP.Hidro.csproj') -c Release -o $buildVersao '-p:UseSharedCompilation=false' "-p:Version=$Versao" "-p:AssemblyVersion=$Versao.$revisao" "-p:FileVersion=$Versao.$revisao" | Out-Host
+        & $DotNet build (Join-Path $Raiz 'src\TrichesMEP.Hidro\TrichesMEP.Hidro.csproj') -c Release -o $buildVersao '-p:UseSharedCompilation=false' '-p:DebugType=none' "-p:Version=$Versao" "-p:AssemblyVersion=$Versao.$revisao" "-p:FileVersion=$Versao.$revisao" | Out-Host
         if ($LASTEXITCODE -ne 0) { Falhar 'dotnet build de src\TrichesMEP.Hidro falhou' }
         # O loader sai sem numero de versao, sem PDB (que guarda caminho e commit) e sem o hash
         # do commit na versao informativa: o mesmo codigo gera os mesmos bytes, e o instalar.ps1
