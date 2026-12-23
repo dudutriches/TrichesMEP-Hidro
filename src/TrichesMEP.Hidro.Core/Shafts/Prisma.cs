@@ -1,0 +1,24 @@
+using System;
+using TrichesMEP.Hidro.Core.Geometria;
+
+namespace TrichesMEP.Hidro.Core.Shafts
+{
+    public enum CategoriaDoPrisma { Laje, Viga, Pilar, ParedeEstrutural, ParedeLeve, Piso, Forro, PortaOuJanela, Escada, NaoClassificado }
+
+    /// <summary>Elemento lido do modelo: uma região em planta, do fundo ao topo, em cotas absolutas.</summary>
+    public sealed class Prisma
+    {
+        public Prisma(string referencia, CategoriaDoPrisma categoria, RegiaoEmPlanta regiao, double fundoMm, double topoMm)
+        {
+            if (!Medida.Finito(fundoMm) || !Medida.Finito(topoMm) || topoMm <= fundoMm)
+                throw new ArgumentException("O topo do elemento precisa ficar acima do fundo, em cotas finitas.");
+            Referencia = referencia; Categoria = categoria; Regiao = regiao; FundoMm = fundoMm; TopoMm = topoMm;
+        }
+
+        public string Referencia { get; }
+        public CategoriaDoPrisma Categoria { get; }
+        public RegiaoEmPlanta Regiao { get; }
+        public double FundoMm { get; }
+        public double TopoMm { get; }
+    }
+}

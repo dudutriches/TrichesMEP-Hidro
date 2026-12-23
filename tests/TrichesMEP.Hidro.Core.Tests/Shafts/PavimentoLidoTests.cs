@@ -1,0 +1,206 @@
+using System;
+using System.Linq;
+using TrichesMEP.Hidro.Core.Geometria;
+using TrichesMEP.Hidro.Core.Shafts;
+using Xunit;
+
+namespace TrichesMEP.Hidro.Core.Tests.Shafts
+{
+    public sealed class PavimentoLidoTests
+    {
+        // Só este elemento, num pavimento fora da cota zero: os limites contam a partir do nível.
+        private static PavimentoLido SoCom(CategoriaDoPrisma categoria, double fundoMm, double topoMm)
+        {
+            const double nivelMm = 6300;
+            return new PavimentoLido(nivelMm, nivelMm + 3150,
+                new[] { PredioFicticio.Bloco("X1", categoria, 0, 0, 300, 300, nivelMm + fundoMm, nivelMm + topoMm) });
+        }
+
+        [Fact]
+        public void SeparaTetoPisoEEscada()
+        {
+            // viga do teto 2800-3150, viga do piso -500-0, viga de escada 1650-1850
+            PavimentoLido p = PredioFicticio.ComVigas((2800, 3150), (-500, 0), (1650, 1850));
+            Assert.Equal(2800, Assert.Single(p.VigasDoTeto).FundoMm);
+            Assert.Equal(-500, Assert.Single(p.VigasDoPiso).FundoMm);
+            Assert.Equal(3000, Assert.Single(p.LajesDoTeto).FundoMm);
+            Assert.Equal(-150, Assert.Single(p.LajesDoPiso).FundoMm);
+        }
+
+        [Fact]
+        public void VigaDeTransicaoContaNoTeto()
+        {
+            Assert.Equal(1650, Assert.Single(PredioFicticio.ComVigas((1650, 3900)).VigasDoTeto).FundoMm);
+        }
+
+        [Fact]
+        public void VigaInvertidaContaNoPiso()
+        {
+            Assert.Equal(-150, Assert.Single(PredioFicticio.ComVigas((-150, 800)).VigasDoPiso).FundoMm);
+        }
+
+        [Fact]
+        public void PilarQueTerminaNoPisoNaoContaNoAnalisado()
+        {
+            PavimentoLido p = PredioFicticio.ComElemento(CategoriaDoPrisma.Pilar, -3000, 0);
+            Assert.Equal("P1", Assert.Single(p.Da(CategoriaDoPrisma.Pilar)).Referencia);
+            Assert.Equal("P1", Assert.Single(p.Apoios).Referencia);
+        }
+
+        [Fact]
+        public void PilarQueNasceNaVigaNaoEhApoio()
+        {
+            PavimentoLido p = PredioFicticio.ComElemento(CategoriaDoPrisma.Pilar, 2800, 6000);
+            Assert.Contains(p.EstruturaNoTeto, e => e.Referencia == "X1");
+            Assert.Equal("P1", Assert.Single(p.Da(CategoriaDoPrisma.Pilar)).Referencia);
+            Assert.Equal("P1", Assert.Single(p.Apoios).Referencia);
+        }
+
+        [Fact]
+        public void MuretaNaoEhApoio()
+        {
+            PavimentoLido p = PredioFicticio.ComElemento(CategoriaDoPrisma.ParedeLeve, 0, 1100);
+            Assert.Equal("X1", Assert.Single(p.Da(CategoriaDoPrisma.ParedeLeve)).Referencia);
+            Assert.Equal("P1", Assert.Single(p.Apoios).Referencia);
+        }
+
+        [Fact]
+        public void NaoClassificadoNoTetoConta()
+        {
+            PavimentoLido p = PredioFicticio.ComElemento(CategoriaDoPrisma.NaoClassificado, 2700, 3100);
+            Assert.Contains(p.EstruturaNoTeto, e => e.Referencia == "X1");
+        }
+
+        [Theory]
+        [InlineData(1650, 2100, true, false)] // o teto começa a 2/3 de 3150
+        [InlineData(1650, 2099, false, false)]
+        [InlineData(3649, 3900, true, false)]
+        [InlineData(3650, 3900, false, false)]
+        [InlineData(-900, -500, false, true)]
+        [InlineData(-900, -501, false, false)]
+        [InlineData(499, 800, false, true)]
+        [InlineData(500, 800, false, false)]
+        public void LimitesDoTetoEDoPiso(double fundoMm, double topoMm, bool noTeto, bool noPiso)
+        {
+            PavimentoLido p = SoCom(CategoriaDoPrisma.Viga, fundoMm, topoMm);
+            Assert.Equal(noTeto, p.VigasDoTeto.Any());
+            Assert.Equal(noPiso, p.VigasDoPiso.Any());
+        }
+
+        [Theory]
+        [InlineData(CategoriaDoPrisma.Pilar, 0, 3000, true, true)]
+        [InlineData(CategoriaDoPrisma.ParedeEstrutural, 0, 3000, true, true)]
+        [InlineData(CategoriaDoPrisma.ParedeLeve, 0, 3000, false, true)]
+        [InlineData(CategoriaDoPrisma.Viga, 0, 3000, true, false)]
+        [InlineData(CategoriaDoPrisma.NaoClassificado, 0, 3000, true, false)]
+        [InlineData(CategoriaDoPrisma.Escada, 0, 3000, false, false)]
+        [InlineData(CategoriaDoPrisma.Pilar, -3000, 100, false, false)]
+        [InlineData(CategoriaDoPrisma.Pilar, -3000, 101, true, false)]
+        [InlineData(CategoriaDoPrisma.Pilar, 3149, 6000, true, false)]
+        [InlineData(CategoriaDoPrisma.Pilar, 3150, 6000, false, false)]
+        [InlineData(CategoriaDoPrisma.Pilar, 499, 2100, true, true)]
+        [InlineData(CategoriaDoPrisma.Pilar, 500, 2100, true, false)]
+        [InlineData(CategoriaDoPrisma.Pilar, 0, 2099, true, false)]
+        public void EstruturaEApoioDependemDaCategoriaEDaAltura(CategoriaDoPrisma categoria, double fundoMm, double topoMm,
+            bool estrutura, bool apoio)
+        {
+            PavimentoLido p = SoCom(categoria, fundoMm, topoMm);
+            Assert.Equal(estrutura, p.EstruturaNoTeto.Any());
+            Assert.Equal(apoio, p.Apoios.Any());
+        }
+
+        [Theory]
+        [InlineData(CategoriaDoPrisma.Pilar, -3000, 100, false)]
+        [InlineData(CategoriaDoPrisma.Pilar, -3000, 101, true)]
+        [InlineData(CategoriaDoPrisma.Pilar, 2649, 6000, true)]
+        [InlineData(CategoriaDoPrisma.Pilar, 2650, 6000, false)]
+        [InlineData(CategoriaDoPrisma.Forro, 3149, 3200, true)]
+        [InlineData(CategoriaDoPrisma.Forro, 3150, 3200, false)]
+        [InlineData(CategoriaDoPrisma.Piso, -600, -500, true)]
+        [InlineData(CategoriaDoPrisma.Piso, -600, -501, false)]
+        [InlineData(CategoriaDoPrisma.Piso, 400, 500, true)]
+        [InlineData(CategoriaDoPrisma.Piso, 400, 501, false)]
+        public void AlturaDoPavimentoDependeDaCategoria(CategoriaDoPrisma categoria, double fundoMm, double topoMm, bool conta)
+        {
+            Assert.Equal(conta, SoCom(categoria, fundoMm, topoMm).Da(categoria).Any());
+        }
+
+        [Fact]
+        public void VaoEntrePaineisFicaSobOTeto()
+        {
+            PavimentoLido p = PredioFicticio.LajeEmPaineis();
+            Assert.True(p.SobOTeto(new Ponto(5000, 1000, 0))); // na viga, a 100 mm dos dois painéis
+            Assert.True(p.SobOTeto(new Ponto(-40, 1000, 0)));
+            Assert.False(p.SobOTeto(new Ponto(-60, 1000, 0)));
+        }
+
+        [Fact]
+        public void SobreOPisoRepeteARegraDoTeto()
+        {
+            // O teto de um pavimento é o piso do pavimento de cima.
+            var p = new PavimentoLido(3150, 6300, PredioFicticio.LajeEmPaineis().Elementos);
+            Assert.True(p.SobreOPiso(new Ponto(5000, 1000, 0)));
+            Assert.True(p.SobreOPiso(new Ponto(-40, 1000, 0)));
+            Assert.False(p.SobreOPiso(new Ponto(-60, 1000, 0)));
+        }
+
+        [Fact]
+        public void AberturaNaLajeContinuaSobOTeto()
+        {
+            var p = new PavimentoLido(0, 3150, new[] { PredioFicticio.LajeComFuro() });
+            Assert.True(p.SobOTeto(new Ponto(1500, 1500, 0)));
+            Assert.False(p.SobOTeto(new Ponto(-1500, 1500, 0)));
+        }
+
+        [Fact]
+        public void SemLajeLidaNenhumPontoFicaFora()
+        {
+            var longe = new Ponto(20000, 4000, 0);
+            var p = new PavimentoLido(0, 3150, PredioFicticio.ComVigas((2800, 3150), (-500, 0)).Elementos
+                .Where(e => e.Categoria == CategoriaDoPrisma.Viga).ToList());
+            Assert.True(p.SobOTeto(longe));
+            Assert.True(p.SobreOPiso(longe));
+        }
+
+        [Fact]
+        public void OrdemDaEntradaNaoMudaAsListas()
+        {
+            Prisma Viga(double x, double y, double fundoMm, double topoMm) =>
+                PredioFicticio.Bloco("B", CategoriaDoPrisma.Viga, x, y, x + 200, y + 1000, fundoMm, topoMm);
+            Prisma[] emOrdem =
+            {
+                Viga(9000, 7000, 2700, 3150),
+                Viga(8000, 6000, 2800, 3100),
+                Viga(0, 5000, 2800, 3150),
+                Viga(1000, 0, 2800, 3150),
+                Viga(1000, 2000, 2800, 3150),
+                PredioFicticio.Bloco("a", CategoriaDoPrisma.Pilar, 0, 0, 300, 300, 0, 3000), // ordinal: "B" antes de "a"
+            };
+            foreach (var entrada in new[] { emOrdem, emOrdem.Reverse().ToArray() })
+            {
+                var p = new PavimentoLido(0, 3150, entrada);
+                Assert.Equal(emOrdem, p.Elementos);
+                Assert.Equal(emOrdem.Take(5), p.VigasDoTeto);
+                Assert.Equal(emOrdem, p.EstruturaNoTeto);
+            }
+        }
+
+        [Fact]
+        public void RecusaEntradaInvalida()
+        {
+            Ponto[] quadrado = PredioFicticio.Retangulo(0, 0, 1000, 1000), segmento = quadrado.Take(2).ToArray();
+            var regiao = new RegiaoEmPlanta(quadrado);
+            Assert.Throws<ArgumentException>(() => new RegiaoEmPlanta(segmento));
+            Assert.Throws<ArgumentException>(() => new RegiaoEmPlanta(quadrado, new[] { segmento }));
+            Assert.Throws<ArgumentException>(() => new Prisma("P1", CategoriaDoPrisma.Pilar, regiao, 3000, 2999));
+            Assert.Throws<ArgumentException>(() => new Prisma("P1", CategoriaDoPrisma.Pilar, regiao, 3000, 3000));
+            Assert.Throws<ArgumentException>(() => new Prisma("P1", CategoriaDoPrisma.Pilar, regiao, double.NaN, 3000));
+            Assert.Throws<ArgumentException>(() => new Prisma("P1", CategoriaDoPrisma.Pilar, regiao, 0, double.PositiveInfinity));
+            Assert.Throws<ArgumentException>(() => new PavimentoLido(3150, 3150, new Prisma[0]));
+            Assert.Throws<ArgumentException>(() => new PavimentoLido(double.NegativeInfinity, 3150, new Prisma[0]));
+            Assert.Throws<ArgumentException>(() => new PavimentoLido(0, double.NaN, new Prisma[0]));
+            Assert.Throws<ArgumentException>(() => PredioFicticio.Padrao().Da(CategoriaDoPrisma.Laje));
+            Assert.Throws<ArgumentException>(() => PredioFicticio.Padrao().Da(CategoriaDoPrisma.Pilar, CategoriaDoPrisma.Viga));
+        }
+    }
+}

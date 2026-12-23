@@ -31,7 +31,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             double n = Dot(ab, ab), f = n <= 0 ? 0 : Math.Max(0, Math.Min(1, Dot(Vetor(a, p), ab) / n));
             return Somar(a, ab, f);
         }
-        private static bool Interior(Ponto p, IReadOnlyList<Ponto> poligono)
+        internal static bool Interior(Ponto p, IReadOnlyList<Ponto> poligono)
         {
             bool dentro = false;
             for (int i = 0, j = poligono.Count - 1; i < poligono.Count; j = i++)
@@ -52,7 +52,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             return Medida.Horizontal(a, Projetar(a, c, d)) <= Tolerancia || Medida.Horizontal(b, Projetar(b, c, d)) <= Tolerancia ||
                 Medida.Horizontal(c, Projetar(c, a, b)) <= Tolerancia || Medida.Horizontal(d, Projetar(d, a, b)) <= Tolerancia;
         }
-        private static bool BordasSeTocam(IReadOnlyList<Ponto> a, IReadOnlyList<Ponto> b)
+        internal static bool BordasSeTocam(IReadOnlyList<Ponto> a, IReadOnlyList<Ponto> b)
         {
             for (int i = 0; i < a.Count; i++)
                 for (int j = 0; j < b.Count; j++)
