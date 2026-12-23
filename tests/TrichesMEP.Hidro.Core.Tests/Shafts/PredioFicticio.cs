@@ -10,6 +10,14 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
     {
         internal static PavimentoLido Padrao() => Pavimento(Elementos());
 
+        internal static PavimentoLido SemForro() => Sem("F1");
+        internal static PavimentoLido SemPiso() => Sem("A1");
+        internal static PavimentoLido SemLajeDoTeto() => Sem("L1");
+
+        /// <summary>O prédio padrão com estes elementos, cada um no lugar do que tiver a mesma referência.</summary>
+        internal static PavimentoLido Com(params Prisma[] elementos) =>
+            Pavimento(Elementos().Where(e => elementos.All(novo => novo.Referencia != e.Referencia)).Concat(elementos));
+
         /// <summary>Uma viga de fachada a fachada para cada par de fundo e topo.</summary>
         internal static PavimentoLido ComVigas(params (double FundoMm, double TopoMm)[] vigas) =>
             Pavimento(Elementos().Concat(vigas.Select((v, i) =>
@@ -20,16 +28,14 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Pavimento(Elementos().Append(Bloco("X1", categoria, 7000, 4000, 7300, 4300, fundoMm, topoMm)));
 
         /// <summary>Laje do teto em dois painéis, com uma viga de 200 mm no vão entre eles.</summary>
-        internal static PavimentoLido LajeEmPaineis() =>
-            Pavimento(Elementos().Where(e => e.Referencia != "L1").Concat(new[]
-            {
-                Bloco("L1", CategoriaDoPrisma.Laje, 0, 0, 4900, 8000, 3000, 3150),
-                Bloco("L2", CategoriaDoPrisma.Laje, 5100, 0, 10000, 8000, 3000, 3150),
-                Bloco("V1", CategoriaDoPrisma.Viga, 4900, 0, 5100, 8000, 2800, 3150),
-            }));
+        internal static PavimentoLido LajeEmPaineis() => Com(
+            Bloco("L1", CategoriaDoPrisma.Laje, 0, 0, 4900, 8000, 3000, 3150),
+            Bloco("L2", CategoriaDoPrisma.Laje, 5100, 0, 10000, 8000, 3000, 3150),
+            Bloco("V1", CategoriaDoPrisma.Viga, 4900, 0, 5100, 8000, 2800, 3150));
 
-        internal static Prisma LajeComFuro() => new Prisma("L1", CategoriaDoPrisma.Laje,
-            new RegiaoEmPlanta(Retangulo(0, 0, 10000, 8000), new[] { Retangulo(1000, 1000, 2000, 2000) }), 3000, 3150);
+        /// <summary>Laje do teto com um furo quadrado, a partir de (1000, 1000).</summary>
+        internal static Prisma LajeComFuro(double ladoMm = 1000) => new Prisma("L1", CategoriaDoPrisma.Laje,
+            new RegiaoEmPlanta(Retangulo(0, 0, 10000, 8000), new[] { Retangulo(1000, 1000, 1000 + ladoMm, 1000 + ladoMm) }), 3000, 3150);
 
         internal static Prisma Bloco(string referencia, CategoriaDoPrisma categoria, double x0, double y0, double x1, double y1,
             double fundoMm, double topoMm) =>
@@ -37,6 +43,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
         internal static Ponto[] Retangulo(double x0, double y0, double x1, double y1) =>
             new[] { new Ponto(x0, y0, 0), new Ponto(x1, y0, 0), new Ponto(x1, y1, 0), new Ponto(x0, y1, 0) };
+
+        private static PavimentoLido Sem(string referencia) => Pavimento(Elementos().Where(e => e.Referencia != referencia));
 
         private static PavimentoLido Pavimento(IEnumerable<Prisma> elementos) => new PavimentoLido(0, 3150, elementos.ToList());
 
