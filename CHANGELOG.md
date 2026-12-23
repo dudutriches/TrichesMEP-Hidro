@@ -4,6 +4,8 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 ## [Não lançado]
 
+## [1.0.4] - 2026-12-23
+
 ### Alterado
 
 - O **Conectar** com bocas desalinhadas mostra o ângulo e oferece girar o elemento móvel para alinhar e conectar, com os mesmos dois elementos. Antes, o comando recusava e pedia para usar o **Conectar e Alinhar**, com os cliques de novo.
@@ -144,7 +146,8 @@ Primeira versão com o mesmo número no pacote, no instalador e na tag. As relea
 - Diagnóstico de redes com leitura das redes conectadas aos tubos selecionados e geração de relatório.
 - Protótipo de Traçar Ramal reto e a 45°, mantido em uma branch própria na entrega inicial. [Entrega da separação](docs/ENTREGA.md)
 
-[Não lançado]: https://github.com/dudutriches/TrichesMEP-Hidro/compare/v1.0.3...main
+[Não lançado]: https://github.com/dudutriches/TrichesMEP-Hidro/compare/v1.0.4...main
+[1.0.4]: https://github.com/dudutriches/TrichesMEP-Hidro/releases/tag/v1.0.4
 [1.0.3]: https://github.com/dudutriches/TrichesMEP-Hidro/releases/tag/v1.0.3
 [1.0.2]: https://github.com/dudutriches/TrichesMEP-Hidro/releases/tag/v1.0.2
 [1.0.1]: https://github.com/dudutriches/TrichesMEP-Hidro/releases/tag/v1.0.1
