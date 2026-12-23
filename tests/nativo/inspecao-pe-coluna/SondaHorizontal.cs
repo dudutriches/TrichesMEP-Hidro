@@ -43,13 +43,17 @@ public static partial class TaskCommand
             decliveColetor: 0.01, desnivel: 0.794, ajustar: ajustar);
         yield return CasoHorizontal(doc, tipo, sistema, nivel, aplicar, "ramal desce 120 mm", 150, desnivel: 120, ajustar: ajustar);
         yield return CasoHorizontal(doc, tipo, sistema, nivel, aplicar, "ramal sobe 120 mm", 150, desnivel: -120, ajustar: ajustar);
+        yield return CasoHorizontal(doc, tipo, sistema, nivel, aplicar, "ramal a 2% sobe 120 mm com clique a 1 mm do cruzamento", 150,
+            cruzamento: true, decliveRamal: 0.02, desnivel: -120, ajustar: ajustar, cliqueMm: 1);
+        yield return CasoHorizontal(doc, tipo, sistema, nivel, aplicar, "ponta ocupada em outra cota recusa sem perguntar o ajuste", 150,
+            bloquearPonta: true, desnivel: 120, ajustar: ajustar);
     }
 
     static Dictionary<string, object> CasoHorizontal(Document doc, PipeType tipo, PipingSystemType sistema, Level nivel,
         AplicarHorizontal aplicar, string nome, double a, bool inverter = false, bool cruzamento = false,
         bool existente = false, bool misto = false, double decliveColetor = 0, double decliveRamal = 0,
         double desnivel = 0, bool cancelar = false, bool prumada = false, bool bloquearPonta = false,
-        AplicarHorizontalComAjuste ajustar = null)
+        AplicarHorizontalComAjuste ajustar = null, double cliqueMm = 0)
     {
         var r = new Dictionary<string, object> { { "caso", nome }, { "aprovado", false } };
         using (var grupo = new TransactionGroup(doc, "QA inspeção horizontal"))
@@ -112,7 +116,8 @@ public static partial class TaskCommand
                     if (ajustar == null) aplicar(coletor, farC, ramal, farR, escolher);
                     else
                     {
-                        ajustar(coletor, farC, ramal, farR, escolher, (ajuste, alcance) =>
+                        var cliqueR = cliqueMm == 0 ? farR : origemR + cliqueMm / Mm * eixoR.Normalize();
+                        ajustar(coletor, farC, ramal, cliqueR, escolher, (ajuste, alcance) =>
                         {
                             r["ajusteMm"] = ajuste;
                             return Math.Abs(ajuste + desnivel) < 0.01;
@@ -139,7 +144,7 @@ public static partial class TaskCommand
                     }
                     r["intactoNaRecusa"] = intacto;
                     bool motivo = cancelar ? falha is OperationCanceledException && pedidos == 1 && substituicao :
-                        falha is InvalidOperationException && (prumada || bloquearPonta ? pedidos == 0 : desnivel > 0
+                        falha is InvalidOperationException && (prumada || bloquearPonta ? pedidos == 0 && !r.ContainsKey("ajusteMm") : desnivel > 0
                             ? new[] { "nível", "eixo", "afastamento", "cota", "altur", "plano" }.Any(p => falha.Message.IndexOf(p, StringComparison.OrdinalIgnoreCase) >= 0)
                             : falha.Message.IndexOf("tamp", StringComparison.OrdinalIgnoreCase) >= 0);
                     r["aprovado"] = recusar && motivo && intacto;

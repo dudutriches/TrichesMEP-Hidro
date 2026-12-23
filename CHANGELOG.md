@@ -9,6 +9,11 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 - O **One Click Modelling** inclui a opção **Junção na boca do coletor** para uma bacia e uma caixa sifonada DN 50 num coletor DN 100: a caixa entra a 45° numa junção no eixo do coletor, só com curvas de 45°, e o tê da caixa ventila também a bacia. Quando a queda permite, ela é a primeira opção de cada posição.
 - Quando falta queda para esse traçado, em até 50 mm, o **One Click Modelling** o desenha com os 2% do DN 50 e informa quantos milímetros baixar o coletor ou subir a saída da caixa. Antes, só mostrava as outras rotas ou, sem nenhuma, a recusa.
 
+### Corrigido
+
+- Na **Criar Inspeção Horizontal** com ajuste de cota, o lado mantido do ramal inclinado é sempre o do clique. Antes, com o cruzamento no meio do ramal e o clique a poucos milímetros dele, subir ou descer o ramal podia trocar o lado depois da confirmação.
+- A **Criar Inspeção Horizontal** recusa a ponta já ocupada por outra peça antes de perguntar se deve subir ou descer o ramal. Antes, perguntava e só depois recusava.
+
 ## [1.0.4] - 2026-12-23
 
 ### Alterado

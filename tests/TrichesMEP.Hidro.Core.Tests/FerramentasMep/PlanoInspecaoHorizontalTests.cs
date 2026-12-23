@@ -101,6 +101,25 @@ namespace TrichesMEP.Hidro.Core.Tests.FerramentasMep
             Assert.Equal(0, Calcular(-medida.DesnivelNoCruzamentoMm).DesnivelNoCruzamentoMm, 6);
         }
 
+        [Theory]
+        [InlineData(-120, 1, 1)]
+        [InlineData(120, -1, 0)]
+        [InlineData(-120, -1, 0)]
+        [InlineData(120, 1, 1)]
+        public void OAjusteDeCotaNaoTrocaOLadoMantidoDoRamalInclinado(double desnivel, double yClique, int mantido)
+        {
+            // O clique fica no eixo de antes do ajuste, a 1 mm do cruzamento: 120 mm a 2% valem 2,4 mm ao longo do ramal.
+            Ponto Ramal(double y, double cota) => P(0, y, cota + 0.02 * y);
+            Ponto p0 = P(-1000, 0), p1 = P(2000, 0), cliqueP = P(500, 0), cliqueR = Ramal(yClique, desnivel);
+            var medida = PlanoJuncaoOrtogonal.MedirInspecaoHorizontal(p0, p1, Ramal(-1000, desnivel), Ramal(800, desnivel),
+                cliqueP, cliqueR, 2.54);
+            var ajustado = PlanoJuncaoOrtogonal.CalcularInspecaoHorizontal(p0, p1, Ramal(-1000, 0), Ramal(800, 0),
+                cliqueP, cliqueR, null, 2.54);
+            Assert.Equal(desnivel, medida.DesnivelNoCruzamentoMm, 9);
+            Assert.Equal(mantido, medida.IndiceMantidoRamal);
+            Assert.Equal(mantido, ajustado.IndiceMantidoRamal);
+        }
+
         [Fact]
         public void MedirMantemAsOutrasRecusasDaInspecao() =>
             Assert.Throws<InvalidOperationException>(() => PlanoJuncaoOrtogonal.MedirInspecaoHorizontal(

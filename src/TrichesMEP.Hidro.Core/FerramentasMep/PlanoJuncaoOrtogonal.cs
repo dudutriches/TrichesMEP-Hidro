@@ -177,7 +177,9 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
         {
             if (!clique.HasValue)
                 throw new InvalidOperationException("As pontas se sobrepõem nesta vista. Mude para uma vista que mostre as duas pontas. " + aviso);
-            double lado = Produto(Subtrair(clique.Value, cruzamento), direcao);
+            // Estação medida em planta: o ajuste de cota desloca o eixo inclinado, mas não o clique, e em 3D trocaria o lado.
+            Ponto planta = EmPlanta(direcao);
+            double lado = Produto(Subtrair(clique.Value, cruzamento), planta) / Produto(planta, planta);
             if (Math.Abs(lado) <= Medida.Epsilon) throw new InvalidOperationException(aviso);
             return lado > 0;
         }
