@@ -24,9 +24,9 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             new PecaSanitaria(14207648,TipoPecaSanitaria.Bacia,P(49.160,-365.083,-1750),100){DirecaoSaida=P(0,0,-1)};
         private static DestinoSanitario Destino39() =>
             new DestinoSanitario(14076881,0,TipoTrechoSanitario.Esgoto,P(-752.136,-344.898,-2153.734),P(.7070714,-.7070714,.0099995),100){RecuoCurva45Mm=28.5};
-        // Queda que a porta lateral devolve ao centro da junção, porta × (2% − 1% × cos 45°): 1,28 mm no DN 50 e 1,41 no 75. Nos testes
+        // Queda que a porta lateral devolve ao centro da junção, porta × (2% − 1% × cos 45°): 1,27 mm no DN 50 e 1,41 no 75. Nos testes
         // de limite medidos antes dela, o coletor sobe esse tanto para o limite continuar no mesmo lugar.
-        private const double Credito50=98.9*(2-.70710678)/100, Credito75=109.4*(2-.70710678)/100;
+        private const double Credito50=98.3*(2-.70710678)/100, Credito75=108.8*(2-.70710678)/100;
         // Entre o trecho marcado (eixo até o centro) e o anterior, a quebra fica no limite da luva: com a marca a junção não gira, e o
         // add-in orienta as peças pelas portas.
         private static void AssertQuebraAntesDaPortaNoLimite(AlternativaSanitaria op)
@@ -55,14 +55,14 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         // A porta lateral da junção UnMEP segue o tronco: no DN 100 a 1%, ela desce a 1% × cos 45°, não aos 2% do DN 50. Até a face
         // da porta, o ramal da caixa segue a 2%; a porta devolve a diferença ao centro da junção.
         [Fact]
-        public void PortaLateralDaJuncaoLevaAInclinacaoDaPecaNoUrbita39() => AssertPortaLateralComCredito(50,98.9);
+        public void PortaLateralDaJuncaoLevaAInclinacaoDaPecaNoUrbita39() => AssertPortaLateralComCredito(50,98.3);
 
-        // O DN 40 entra pela bucha 50×40 e pela porta do DN 50: 150,1 mm com a inclinação da peça.
+        // O DN 40 entra pela bucha 50×40 e pela porta do DN 50: 149,6 mm com a inclinação da peça.
         [Fact]
-        public void PortaLateralDoDn40UsaABuchaEAPorta() => AssertPortaLateralComCredito(40,150.1);
+        public void PortaLateralDoDn40UsaABuchaEAPorta() => AssertPortaLateralComCredito(40,149.6);
 
         [Fact]
-        public void PortaLateralDoDn75LevaAInclinacaoDaPeca() => AssertPortaLateralComCredito(75,109.4);
+        public void PortaLateralDoDn75LevaAInclinacaoDaPeca() => AssertPortaLateralComCredito(75,108.8);
 
         // Montagem original do escritório no #39: tronco DN 100 reto no eixo da bacia e um só joelho de 45° a 28,5 mm do tubo.
         private static bool EhReta39(IEnumerable<TrechoSanitario> trechos)
@@ -90,6 +90,66 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         {
             var ops=PlanejadorSanitario.Gerar(new[]{Bacia39(),Caixa39()},new[]{Destino39()});
             Assert.Contains(ops,o=>EhReta39(o.Trechos) && PelaCaixa(o.Nome));
+        }
+
+        // No Revit (22/12/2026), o joelho a 28,5 mm da boca foi recusado com o vértice 0,04 mm fora do eixo do coletor: o ramal chegava
+        // a 1,14% e o coletor está a 1%. O vértice tem de ficar no eixo do coletor.
+        // Com a boca mais baixa, a sobra vai para uma queda; com o coletor mais inclinado, o vértice sobe com ele.
+        [Theory]
+        [InlineData(1,0)]
+        [InlineData(1,6.95)]
+        [InlineData(1.14,150)]
+        [InlineData(1.5,150)]
+        [InlineData(2,150)]
+        public void Urbita39JoelhoNaBocaFicaNoEixoDoColetor(double coletorPct,double maisBaixo)
+        {
+            var b=Destino39();
+            double i=coletorPct/100, norma=Math.Sqrt(1+i*i), lado=Math.Sqrt(.5)/norma;
+            var d=new DestinoSanitario(b.ElementoId,b.ConectorId,b.Rede,P(b.PontoMm.X,b.PontoMm.Y,b.PontoMm.Z-maisBaixo),
+                P(lado,-lado,i/norma),b.DnMm){RecuoCurva45Mm=28.5};
+            int naBoca=0;
+            foreach(var op in PlanejadorSanitario.Gerar(new[]{Bacia39(),Caixa39()},new[]{d}))
+            {
+                var ultimo=op.Trechos.Single(t=>t.FimMm.Equals(d.PontoMm));
+                double h=Math.Sqrt(Math.Pow(ultimo.FimMm.X-ultimo.InicioMm.X,2)+Math.Pow(ultimo.FimMm.Y-ultimo.InicioMm.Y,2));
+                if(Math.Abs(h-28.5)>.5) continue;
+                naBoca++;
+                Assert.InRange(ultimo.InicioMm.Z-(d.PontoMm.Z+h*i),-1e-6,1e-6);
+                Assert.All(op.Trechos.Where(t=>t.Tipo==TipoTrechoSanitario.Esgoto && !t.PecaId.HasValue && t.DeclividadePercentual.HasValue),
+                    t=>Assert.True(t.DeclividadePercentual>=1-1e-6));
+            }
+            Assert.NotEqual(0,naBoca);
+        }
+
+        // O joelho UnMEP ocupa 28,5 mm até a face: um último trecho menor não tem como montar, nem na reserva.
+        [Fact]
+        public void Urbita39NaoTemUltimoTrechoMenorQueOJoelhoNemNaReserva()
+        {
+            var d=Destino39();
+            var ops=GeradorImplantacoes.Gerar(new[]{Bacia39(),Caixa39()},new ContextoImplantacao{Destinos=new[]{d}});
+            Assert.NotEmpty(ops);
+            foreach(var op in ops.SelectMany(o=>new[]{o,o.ReservaDeMontagem}).Where(o=>o!=null))
+            {
+                var ultimo=op.Rede.Trechos.Single(t=>t.FimMm.Equals(d.PontoMm));
+                double h=Math.Sqrt(Math.Pow(ultimo.FimMm.X-ultimo.InicioMm.X,2)+Math.Pow(ultimo.FimMm.Y-ultimo.InicioMm.Y,2));
+                Assert.True(h>=28.5-.5,$"{op.Nome}: {h:0.###} mm");
+            }
+        }
+
+        // Peças medidas no Revit em 22/12/2026: a porta lateral 100×50 tem 98,85 mm e a tolerância da montagem é de 0,001 mm.
+        // O tubo aparado na face real tem de ficar acima dos 2% sem depender dela.
+        [Fact]
+        public void Urbita39RamalDaCaixaTemFolgaDeQuedaAteAFaceReal()
+        {
+            var marcados=PlanejadorSanitario.Gerar(new[]{Bacia39(),Caixa39()},new[]{Destino39()}).SelectMany(o=>o.Trechos)
+                .Where(t=>t.EntradaLateralPelaPeca).ToArray();
+            Assert.NotEmpty(marcados);
+            foreach(var t in marcados)
+            {
+                double h=Math.Sqrt(Math.Pow(t.FimMm.X-t.InicioMm.X,2)+Math.Pow(t.FimMm.Y-t.InicioMm.Y,2))-98.85;
+                double queda=t.InicioMm.Z-t.FimMm.Z-98.85*.01*Math.Sqrt(.5);
+                Assert.True(queda-.02*h>=.004,$"folga de {queda-.02*h:0.#####} mm");
+            }
         }
 
         [Fact]
