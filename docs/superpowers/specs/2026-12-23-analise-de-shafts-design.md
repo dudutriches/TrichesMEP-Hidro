@@ -1,0 +1,269 @@
+# Analisar Shafts — desenho
+
+23/12/2026, branch `feat/analise-de-shafts`, a partir da `main` `6ba45b9`. Projeto médio.
+
+Origem de cada decisão: **[usuario]**, **[chamada do Claude]**, **[NBR]** ou **[pendente]**.
+
+## Pedido e por quê
+
+- Ferramenta nova que analisa locais para shafts, a partir do aprendizado de um estudo real do escritório. [usuario]
+- O estudo mediu rotas e colisões com scripts, mas os candidatos, as cotas e o núcleo do prédio foram digitados à mão. A ferramenta procura os locais e lê as alturas.
+- Resultado esperado: chegar cedo a uma proposta de shaft que possa ser defendida diante da arquitetura (ARQ) e da estrutura (EST). [chamada do Claude]
+
+## Objetivos
+
+1. Achar locais encostados em parede ou pilar no pavimento de transição. [usuario]
+2. Ler entreforro e pé-direito dos pavimentos e mostrar a origem de cada medida. [usuario]
+3. Medir rota, vigas no caminho e sobra de queda, e explicar cada descarte.
+4. Comparar, na mesma lista, os locais achados com pontos clicados pelo usuário.
+5. Inserir nos locais escolhidos uma família de shaft sugerido, como as de furação do TrichesMEP. [usuario]
+
+## Não objetivos da primeira versão
+
+- Modelar tubos, conexões, caixas ou furos de laje.
+- Otimizar vários pavimentos ou vários shafts numa rodada. Uma análise leva as prumadas escolhidas a **um** shaft; outro grupo pede outra análise.
+- Detectar conflito com outras redes ou entre os tubos do próprio grupo.
+- Ler paredes, forro ou uso de ambientes em DWG.
+- Reconhecer sozinha antecâmara, vaga, circulação ou elevador.
+- Redes pluviais e de água.
+- Dimensionar prumadas ou verificar a ventilação do desvio.
+
+## Seria falha, mesmo funcionando
+
+- Dizer "sem viga no caminho" com vínculo descarregado ou geometria não lida.
+- Inventar cota de forro ou esconder que ela foi informada.
+- Sugerir shaft solto no ambiente como se fosse opção normal.
+- Mover ou apagar um shaft já inserido.
+- O comando Laje ou o Detalhar do TrichesMEP tratar uma sugestão como furo.
+- Travar o Revit durante o cálculo.
+
+## Abordagens consideradas
+
+- **A. Direto na planta, com pontos do usuário na mesma lista (seguida).** Mantém ARQ, DWG e EST visíveis e usa a base de prévia do plugin. O usuário recebeu a recomendação e autorizou a escrita com ela.
+- **B. Janela com mapa.** Melhor para comparar muitas opções, mas exige redesenhar a planta e perde o DWG.
+- **C. Só conferir um ponto.** Menor, mas não procura locais. Entra dentro da A.
+
+Para marcar o resultado, a hachura do estudo original dá lugar à família. [usuario]
+
+## Uso
+
+O comando roda numa planta de piso do **pavimento analisado**: onde o shaft fica. As prumadas chegam pela laje de cima, correm no entreforro desse pavimento até o shaft e descem para o pavimento de baixo, onde seguem até o destino.
+
+```text
+ pavimento de cima      │ prumada
+ ═══════════════════════╪═══════════ laje de cima
+   entreforro           └────trecho 1────┐
+ - - - - - - - - - - - - - - forro - - - │ - -
+   pavimento analisado                 ┌─┴─┐ shaft
+ ══════════════════════════════════════╪═══╪══ laje do pavimento
+   entreforro de baixo     destino ◄───┘ trecho 2
+```
+
+1. **Analisar Shafts** abre uma janela ao lado da planta. Ela não bloqueia o Revit.
+2. **Prumadas:** o usuário seleciona tubos verticais ou clica em pontos de chegada, com DN e rede.
+3. **Áreas:** o usuário escolhe regiões preenchidas já desenhadas na vista e dá um papel a cada uma:
+   - *Sem shaft*: vaga, circulação. O tubo pode passar.
+   - *Sem shaft e sem tubo*: escada, antecâmara, elevador.
+   - *Destino*: aonde o trecho 2 chega. É opcional.
+4. **Alturas:** a janela mostra o que leu e pede o que faltou.
+5. **Analisar:** a lista mostra os locais em ordem e, à parte, os descartados. Selecionar uma linha desenha o shaft e as rotas na planta.
+6. **Meu ponto:** um clique na planta entra na mesma lista.
+7. **Inserir marcados:** cria as famílias dos locais marcados.
+
+```text
+┌ Analisar Shafts ─ Pavimento 2 ───────────────────────────┐
+│ Prumadas 3   Sem shaft 2   Sem tubo 1   Destino 1        │
+│ Entreforro 0,45 m (lido)   Pé-direito 2,60 m (informado) │
+│ Shaft 0,55 × 0,25 m                          [Analisar]  │
+│ ─────────────────────────────────────────────────────── │
+│ ☑ Pilar 1234, face norte   12,4 m   0 vigas  sobra 15 cm │
+│ ☐ Meu ponto                16,8 m   1 viga   sobra  3 cm │
+│ ▸ Descartados (41)                                       │
+│ ⚠ Vínculo "EST" descarregado: vigas não conferidas       │
+│                                     [Inserir marcados]   │
+└──────────────────────────────────────────────────────────┘
+```
+
+Fechar a janela ou apertar Esc nela encerra a sessão e apaga a prévia. O modelo só muda em **Inserir marcados**.
+
+## Leitura do modelo
+
+- **Fontes:** modelo atual e vínculos RVT/IFC carregados. Cada fonte tem um papel na janela: **ARQ**, **EST**, **ARQ e EST** ou **Ignorar**. A ferramenta sugere o papel pelas categorias que encontra, e o usuário confirma. Duas revisões da mesma disciplina exigem ignorar uma. Vínculos aninhados seguem a regra de `VigasDaPrevia` (sobreposição não entra).
+- **O papel decide a leitura.** [chamada do Claude] Laje, viga, pilar e parede estrutural vêm só da EST. Piso acabado, forro, pilar arquitetônico, parede leve, porta, janela e escada vêm só da ARQ. Em "ARQ e EST", piso e parede contam como estruturais quando o parâmetro Estrutural do Revit ou o tipo IFC diz isso; sem essa informação, geram pendência.
+- **Categorias:** vigas, pilares estruturais e arquitetônicos, paredes, pisos, forros, portas, janelas e escadas. Modelo genérico da EST é classificado pelo tipo IFC; sem tipo legível, vira obstáculo que bloqueia e gera pendência.
+- **Fase:** a da vista, com a regra de `VigasDaPrevia`. **Opção de projeto:** modelo principal e opções primárias; elemento de opção secundária fica fora, com aviso. O trecho comum sai para um leitor compartilhado; o One Click continua com o mesmo resultado.
+- **Níveis:** o analisado é o da vista. Os de cima e de baixo são os níveis de pavimento vizinhos. A janela mostra os três e deixa corrigir.
+- **Geometria:** cada elemento vira um prisma: contorno com furos em planta, fundo e topo. Elemento inclinado usa a envoltória conservadora e gera aviso. Elemento ilegível gera pendência com id e fonte.
+
+### Alturas
+
+As medidas valem por região, porque a laje e o forro mudam dentro do pavimento.
+
+| Medida | Leitura | Se faltar |
+|---|---|---|
+| Piso acabado | Topo do piso da ARQ | Cota do nível, com aviso |
+| Fundo da laje | Face inferior da laje da EST acima | Em abertura, a laje mais próxima até 1 m; depois disso, usuário informa |
+| Altura sob viga | Fundo da viga | Não se aplica |
+| Forro | Faces do forro modelado | Usuário informa o pé-direito |
+| Entreforro | Fundo da laje − topo do forro | Calculado com o informado |
+| Pé-direito | Fundo do forro − piso acabado | Usuário informa |
+
+- Cada valor aparece como **lido** ou **informado**. Se variar, a janela mostra mínimo e máximo; o cálculo usa o valor de cada ponto.
+- O valor informado preenche só os pontos sem leitura. A opção "Usar em todo o pavimento" troca também os lidos, para corrigir um modelo errado.
+- Se faltar forro em qualquer parte do pavimento, a janela mostra a altura livre até a laje e só libera **Analisar** com o pé-direito informado. O topo do forro passa a ser piso + pé-direito + 5 cm de espessura e fixação. [chamada do Claude]
+- O pavimento de baixo usa as mesmas regras quando há destino.
+
+## Cálculo
+
+Tudo no Core, em milímetros, sem Revit.
+
+### Tamanho do shaft
+
+Sugestão editável, com os tubos em fila: largura = soma dos diâmetros externos + 50 mm entre tubos e nas pontas; profundidade = maior diâmetro externo + 100 mm. Vale o DN do desvio (abaixo), porque a descida não pode ser menor que ele. A largura acompanha a face. Prumada de ventilação só ocupa espaço no shaft: não tem rota, não soma comprimento e não descarta locais. A janela avisa que ela não foi traçada. [chamada do Claude]
+
+### Candidatos
+
+1. Tomar cada face vertical de parede ou pilar do pavimento analisado com comprimento para o shaft.
+2. Encostar o retângulo na face, nos dois cantos e a cada 250 mm.
+3. Descartar com o primeiro motivo que valer:
+   - fora do contorno externo da laje do pavimento (dentro de uma abertura vale, com o aviso "abertura existente");
+   - em área sem shaft, ou sobre escada modelada;
+   - sobre parede, pilar ou shaft "Aprovado";
+   - na frente de porta ou janela, até 600 mm da face;
+   - sobre viga da laje do pavimento, que impediria a descida;
+   - sobre pilar ou parede estrutural do pavimento de baixo (parede leve de baixo só gera aviso);
+   - sem rota;
+   - sem queda suficiente.
+4. Percorrer os locais na ordem da lista e tirar os que ficam a menos de 500 mm de um já mantido na mesma face. A lista mostra até 20.
+5. Local que coincide com shaft "Sugerido" continua na lista, marcado "já inserido: SH-01", e não pode ser inserido de novo. Shaft "Descartado" é ignorado.
+
+**Meu ponto** encosta na face mais próxima até 300 mm. Mais longe, fica onde foi clicado com o aviso "Solto no ambiente: pede aval da ARQ". Ele passa pelas mesmas verificações e, se reprovado, continua na lista com o motivo.
+
+### Rota
+
+- Grade de 100 mm com passos retos e a 45°, portada do roteador do estudo. O menor caminho não garante o menor número de curvas; a rota é estudo, não traçado executivo.
+- Pilar, parede estrutural e área sem tubo bloqueiam. Parede da ARQ no entreforro não bloqueia, mas é contada como travessia.
+- Área sem shaft e sem tubo vale nos dois trechos, porque escada e elevador atravessam pavimentos. Área sem shaft vale só no pavimento analisado.
+- **Prumada em célula bloqueada**, por estar junto a pilar ou parede: a rota começa na célula livre mais próxima, até 500 mm, com aviso. Se não houver, a análise para antes de calcular e nomeia a prumada.
+- Todo obstáculo cresce o raio externo do tubo mais 30 mm de folga.
+- A viga limita a altura do tubo. Ela só bloqueia quando não sobra altura entre o fundo dela e o forro.
+- Trecho 1: uma rota de cada prumada ao shaft. Trecho 2: uma rota do shaft ao destino, com o maior DN e a maior declividade do grupo.
+- **Altura livre** de um ponto é a distância entre o eixo mais alto e o mais baixo permitidos ali. Viga, laje rebaixada e forro alto a reduzem. Para não ficar preso ao caminho curto e apertado, a busca se repete para cada altura livre distinta (arredondada a 10 mm), bloqueando os pontos mais apertados. Vale a rota viável mais curta; no empate, a de maior sobra. A busca não esgota todas as combinações; por isso, o descarte diz "nenhuma rota com queda encontrada".
+
+### Queda
+
+- **DN do desvio:** no mínimo 100 para esgoto, gordura e serviço. [NBR 8160, 5.1.3.2]
+- **Declividade:** `DeclividadeRamal.MinimoUsual`, editável para cima.
+- **Eixo na partida:** fundo da laje − (raio externo + 80 mm para a curva). Editável. O trecho 2 parte da laje do pavimento analisado com a mesma regra. [chamada do Claude]
+- **Eixo mais baixo permitido:** topo do forro + raio externo + 30 mm.
+- **Perfil:** o eixo desce com a declividade e nunca volta a subir. Sob laje ou viga, fica no máximo em fundo do elemento − raio externo − 30 mm.
+- **Sobra de queda:** menor distância, ao longo da rota, entre o eixo e o eixo mais baixo permitido. Abaixo de zero, o local é descartado; de 0 a 20 mm, recebe aviso.
+
+Exemplo que vira teste, com DN 100 (externo 110), laje a 3,000 m, topo do forro a 2,550 m e 1%:
+
+| Caso | Eixo no fim | Mínimo | Sobra |
+|---|---|---|---|
+| Rota de 8 m sem viga | 2,865 − 0,080 = 2,785 | 2,635 | 150 mm |
+| Viga com fundo a 2,800 no metro 3 | 2,715 − 0,050 = 2,665 | 2,635 | 30 mm |
+
+### Ordem da lista
+
+Comprimento total (soma do trecho 1 de cada prumada + trecho 2) em faixas fixas de 0,5 m: 0–0,5; 0,5–1,0; e assim por diante. Na mesma faixa, vence a maior sobra; depois, o menor comprimento e a posição (x, y). Não há nota composta: o usuário vê comprimento, vigas, travessias e sobra, e pode ordenar por qualquer coluna. [chamada do Claude]
+
+### Pendências
+
+Vínculo descarregado, elemento ilegível ou nenhuma viga ou laje lida da EST não impede a análise, mas todos os resultados ficam **"não conferido"**, com o motivo. A marca acompanha a família inserida.
+
+## Família `Shaft_Sugerido_TrichesMEP`
+
+- O nome não tem espaço porque o empacotador recusa espaço em nome de arquivo, e o Revit usa o nome do arquivo.
+- Nome próprio, porque o TrichesMEP reconhece as famílias de furação pelo nome. Com a mesma família, a sugestão viraria furo manual, e os tubos que ela cobre ficariam sem furo automático.
+- Modelo genérico, sem hospedeiro. Volume retangular translúcido verde (RGB 0, 150, 70), com contorno e diagonais em planta. Vai do piso acabado ao fundo da laje.
+- Parâmetros de instância compartilhados, com GUID próprio:
+
+| Parâmetro | Conteúdo |
+|---|---|
+| Largura, Profundidade, Altura | Medidas do shaft |
+| Código | `SH-01`, próximo número livre no projeto |
+| Prumadas atendidas | Redes, DNs e ids |
+| Comprimento da rota | Total em metros |
+| Vigas no caminho | Quantidade e ids |
+| Sobra de queda | Em milímetros |
+| Situação | Sugerido, Aprovado ou Descartado |
+| Observações | Avisos e pendências da análise |
+
+- Construída e verificada com a skill `revit-families`.
+- Carregada da pasta da versão só quando falta no projeto. Família já carregada nunca é substituída, como em `FamiliasFuracao` do TrichesMEP.
+- **Inserir marcados** usa um `TransactionGroup` com carga e inserção: um Ctrl+Z desfaz tudo. Se uma inserção falhar, nada fica.
+- Nova análise nunca altera instância existente. O usuário muda a Situação nas propriedades.
+
+## Arquitetura
+
+O Core recebe um retrato do pavimento e devolve o resultado. O add-in lê, mostra e grava.
+
+| Camada | Peça | Responsabilidade |
+|---|---|---|
+| `Core/Shafts` | `Prisma`, `PavimentoLido` | Retrato imutável do modelo |
+| | `AlturasDoPavimento` | Alturas por ponto, com origem lida ou informada |
+| | `GeradorDeCandidatos` | Retângulos nas faces e motivos de descarte |
+| | `GradeDeRotas` | Obstáculos e menor caminho |
+| | `PerfilDaRota` | Eixo, vigas e sobra de queda |
+| | `AnaliseDeShafts` | Junta as etapas, ordena e reúne pendências |
+| `Revit/Shafts` | `ColetorDoPavimento` | Modelo e vínculos → `PavimentoLido` |
+| | `SessaoShafts` | Janela, seleções e `ExternalEvent` |
+| | `PreviaShafts` | Desenho sobre a planta, derivado de `ServidorDaPrevia` |
+| | `InsercaoDeShafts` | Carga e criação da família |
+| `Janelas` | `JanelaShafts` | WPF em código, como as outras janelas de sessão |
+| `Comandos` | `AnalisarShafts` | Comando fino |
+
+- A coleta roda na thread do Revit; o cálculo roda fora dela, sobre o retrato, com progresso e cancelamento.
+- Se o modelo mudar depois da análise, exceto pelas inserções da própria ferramenta, a janela avisa que o resultado está desatualizado e pede nova análise antes de inserir.
+- Abrir outro comando do Hidro ou fechar o documento encerra a sessão. Os comandos que já encerram as sessões atuais passam a encerrar esta; o de Estudos Preliminares, que hoje não encerra nenhuma, ganha a chamada.
+
+### Código limpo [usuario]
+
+- Uma responsabilidade por classe e nomes que dizem a unidade (`ComprimentoMm`, `SobraMm`).
+- Tipos do Core imutáveis; nenhum estado estático gravável.
+- Cada constante desta especificação aparece uma vez, com nome.
+- Reusar `Medida`, `Ponto`, `DeclividadeRamal`, `Dialogos` e `ServidorDaPrevia` antes de criar equivalentes.
+- Sem opção, interface ou camada para uso futuro.
+- Limite do repositório: 140 linhas e 25 decisões por método, sem linha nova em `limites.tsv`.
+
+## Faixa, pacote e instalação
+
+- Botão grande **Analisar Shafts**, id `AnalisarShafts`, no painel Estudos Preliminares, depois de Estudos. Ícone próprio `analisar-shafts`; a arte está **[pendente]** e a release espera por ela.
+- Mudam juntos: `faixa.json`, `faixa-padrao.json`, `Proxies.cs`, `FaixaDefTests` e a sequência de ids do `tools/empacotar.ps1`.
+- O pacote ganha a pasta `familias/`, conferida por SHA-256. `empacotar.ps1` e `instalar.ps1` recusam `.rfa` hoje e mudam juntos, só para essa pasta. O `.gitignore` recusa `.rfa` e ganha exceção só para `familias/`.
+- O proxy novo exige instalar com o Revit fechado e `-AtualizarLoader`.
+- Atualizar README, CHANGELOG, `docs/HOMOLOGACAO.md` e um guia curto da ferramenta.
+
+## Testes e aceite
+
+**Core, no CI**, com um prédio fictício:
+
+- os dois casos de queda da tabela;
+- cada motivo de descarte;
+- desvio por rota mais longa quando a viga curta não deixa altura;
+- lajes e forros de alturas diferentes na mesma rota;
+- medida lida, informada e ausente;
+- ponto solto, ponto reprovado e empate na ordem;
+- pendência que marca todos os resultados como não conferidos;
+- prumada em célula bloqueada, abertura na laje e forro só em parte do pavimento;
+- nenhuma estrutura lida;
+- mesma entrada, mesmo resultado.
+
+**Estudo de referência, só local:** o roteador, os scripts e a leitura estrutural estão em `.local/shafts/` do worktree `TrichesMEP-Hidro-shafts`, fora do git, e o teste é pulado quando ela não existe. Aceite: os shafts mantidos no estudo não são descartados por viga e o arranjo com altura insuficiente é reprovado, com as alturas informadas.
+
+**Desempenho:** pavimento de 30 × 30 m, 12 prumadas e 6 alturas de viga em até 10 s de cálculo, com a janela respondendo.
+
+**Revit:** roteiro em `docs/HOMOLOGACAO.md`, só em cópia descartável e com autorização por ensaio. Cobre vínculo RVT e IFC, vínculo descarregado, projeto sem forro, inserção, Ctrl+Z e nova análise. Conferir também que o comando Laje do TrichesMEP ignora a família.
+
+O repositório é público: código, testes e documentos não citam cliente nem projeto.
+
+## Fica para depois
+
+Ler ambientes da ARQ, sugerir vários shafts juntos, encadear pavimentos, conferir outras redes, redes pluviais e levar um shaft aprovado à furação.
+
+## A cargo de quem implementa
+
+Estruturas internas da grade, forma de cancelar o cálculo, disposição fina da janela, textos de aviso e divisão em PRs.
