@@ -484,8 +484,12 @@ TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.AlternativaRamal method public sp
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.AlternativaRamal type sealed extends System.Object
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.AlternativaSanitaria method public special System.Collections.Generic.IReadOnlyList`1[System.String] get_Pendencias()
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.AlternativaSanitaria method public special System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.DestinoSanitario] get_DestinosAtendidos()
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.AlternativaSanitaria method public special System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.DestinoSanitario] get_DestinosSelecionados()
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.AlternativaSanitaria method public special System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TrechoSanitario] get_Trechos()
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.AlternativaSanitaria method public special System.Double get_QuedaFaltanteMm()
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.AlternativaSanitaria method public special System.String get_AvisoDeQueda()
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.AlternativaSanitaria method public special System.String get_Nome()
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.AlternativaSanitaria method public special TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.DestinoSanitario get_DestinoSemQueda()
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.AlternativaSanitaria type sealed extends System.Object
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.AmbienteImplantacao method public .ctor(System.String id, System.Collections.Generic.IReadOnlyList`1[System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Geometria.Ponto]] contornosMm, System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.ParedeImplantacao] paredes)
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.AmbienteImplantacao method public special System.Boolean get_BoxConfirmado()

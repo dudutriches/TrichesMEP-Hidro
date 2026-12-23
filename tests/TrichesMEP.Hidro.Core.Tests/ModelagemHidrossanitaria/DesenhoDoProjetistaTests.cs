@@ -52,7 +52,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             Assert.Equal(1, opcao.Trechos.Count(t => t.VentilaPecaId == 2));
         }
 
-        // Com queda de sobra, a quebra entre os tubos não passa do que a luva monta: o último trecho fica sem a marca da porta lateral.
+        // Com queda de sobra, o ramal desce por igual até o centro: não há quebra entre os tubos nem a marca da porta lateral.
         [Fact]
         public void ComQuedaDeSobraNaoQuebraOTuboAntesDaJuncao()
         {
@@ -62,6 +62,21 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             var caixa = opcao.Trechos.Where(t => t.Tipo == TipoTrechoSanitario.Esgoto && t.PecaId == 1).ToList();
             Assert.DoesNotContain(caixa, t => t.EntradaLateralPelaPeca);
             Assert.All(caixa, t => Assert.Equal(caixa[0].DeclividadePercentual.Value, t.DeclividadePercentual.Value, 6));
+        }
+
+        // Bacia longe da junção: o tê desce no ramal da caixa até caber nos 2.400 mm que a bacia admite.
+        [Fact]
+        public void OTeRespeitaADistanciaDaBacia()
+        {
+            double d = 1500 * Math.Sqrt(.5), queda = (1500 - 98.3) * .02 + 98.3 * .01 * Math.Sqrt(.5) + .625 + .01;
+            var caixa = new PecaSanitaria(1, TipoPecaSanitaria.CaixaSifonada, new Ponto(-62.5 - d, d, 0), 50)
+                { DirecaoSaida = new Ponto(Math.Sqrt(.5), -Math.Sqrt(.5), 0) };
+            var bacia = new PecaSanitaria(2, TipoPecaSanitaria.Bacia, new Ponto(-1362.5, 0, 280), 100) { DirecaoSaida = new Ponto(0, 0, -1) };
+            var destino = Banheiro(queda).Destino;
+            var opcao = Desenho(PlanejadorSanitario.Gerar(new[] { bacia, caixa }, new[] { destino }));
+            ConferirRede(opcao, destino.PontoMm);
+            var te = opcao.Trechos.Single(t => t.VentilaPecaId == 2).InicioMm;
+            Assert.True(Horizontal(caixa.SaidaMm, te) > 700);
         }
 
         [Fact]

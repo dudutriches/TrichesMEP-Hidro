@@ -352,6 +352,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 .Concat(montagem.Pendencias).Distinct().ToList();
             if (motivos.Count == 0)
                 motivos.Add($"Encaixe conferido em {montagem.DestinosConferidos.Count} de {opcao.Rede.DestinosAtendidos.Count} chegadas.");
+            if (opcao.Rede.AvisoDeQueda != null) motivos.Insert(0, opcao.Rede.AvisoDeQueda);
             var nome = reserva ? opcao.Nome + " · giro de reserva" : opcao.Nome;
             _motivosDeRecusa.AddRange(motivos.Select(m => $"{nome} · {m}"));
         }

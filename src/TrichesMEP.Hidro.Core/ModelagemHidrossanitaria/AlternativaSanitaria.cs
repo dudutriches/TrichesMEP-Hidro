@@ -92,8 +92,10 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         internal double DeficitBolsasMm { get; set; }
         internal bool ReducaoNaJuncao { get; set; }
         internal bool DesenhoDoProjetista { get; set; }
-        // Ordem de escolha antes dos custos. O traçado sem queda suficiente vem por último e o desenho do projetista, primeiro.
-        internal (double, int, double, bool) Preferencia => (QuedaFaltanteMm, DesenhoDoProjetista ? 0 : 1, DeficitBolsasMm, ReducaoNaJuncao);
+        // O desenho do projetista vem antes das outras rotas quando cabe na queda, e depois delas quando não cabe.
+        internal int GrupoDeEscolha => DestinoSemQueda != null ? 2 : DesenhoDoProjetista ? 0 : 1;
+        // Ordem de escolha antes dos custos.
+        internal (double, double, bool) Preferencia => (QuedaFaltanteMm, DeficitBolsasMm, ReducaoNaJuncao);
         public string Nome { get; }
         public IReadOnlyList<TrechoSanitario> Trechos { get; }
         public IReadOnlyList<string> Pendencias { get; }

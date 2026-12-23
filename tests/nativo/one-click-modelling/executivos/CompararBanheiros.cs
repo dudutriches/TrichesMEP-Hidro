@@ -61,7 +61,7 @@ public static class CompararBanheiros
                 var pontas = esgoto.Where(t => !esgoto.Any(s => Distancia(t.FimMm, s.InicioMm) < .01)).ToList();
                 if (pontas.Count == 0) throw new InvalidDataException("A alternativa não contém extremo a jusante.");
                 double afastamento = pontas.Min(t => Distancia(t.FimMm, caso.destino.Ponto));
-                if (fixarDestino && (afastamento > .01 || pontas.Count != 1))
+                if (fixarDestino && op.Rede.AvisoDeQueda == null && (afastamento > .01 || pontas.Count != 1))
                     throw new InvalidDataException("O eixo não termina exclusivamente na boca executiva.");
                 return new { op.Nome, joelhosCaixa = joelhos,
                     eixoCaixaMm = ramal.Sum(t => Distancia(t.InicioMm,t.FimMm)), distanciaDestinoMm = afastamento };

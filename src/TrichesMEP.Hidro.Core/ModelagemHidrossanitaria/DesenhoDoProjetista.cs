@@ -16,6 +16,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         private const double EntreJoelhosDaCaixaMm = 100, JoelhoAteOTeMm = 54, QuedaDaBaciaMm = 200;
         // Acima disto o desenho deixa de ser um acerto de cota: segue só a recusa. As redes executadas medidas pediam até 21 mm.
         private const double QuedaFaltanteMaximaMm = 50;
+        // Com mais queda do que isto, as outras rotas já põem uma descida no ramal da caixa.
         private const double DeclividadeMaximaDaCaixa = 5;
         private const double AcomodacaoDoRumoGraus = 0.5;
 
@@ -41,8 +42,10 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 double rumo = quadro.Rumo(caixa.DirecaoSaida.Value);
                 foreach (var rumos in RumosDaCaixa(rumo))
                 foreach (var rumosDaBacia in RumosDaBacia)
+                // A alça sai para o lado oposto ao da bacia e, se ali não houver passagem, para o lado dela.
+                foreach (int ladoDaAlca in new[] { 1, -1 })
                 {
-                    var rede = Desenhar(quadro, caixa, bacia, cargas[caixa], cargas[bacia], d, rumos, rumosDaBacia);
+                    var rede = Desenhar(quadro, caixa, bacia, cargas[caixa], cargas[bacia], d, rumos, rumosDaBacia, ladoDaAlca);
                     if (rede.HasValue) candidatas.Add((rede.Value.Falta, rumos.Length + rumosDaBacia.Length, rede.Value.Comprimento, rede.Value.Trechos));
                 }
             }
@@ -104,7 +107,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         private static bool MesmoRumo(double a, double b) => Math.Abs(Math.IEEERemainder(a - b, 360)) < 1;
 
         private static (double Falta, double Comprimento, List<TrechoSanitario> Trechos)? Desenhar(QuadroDaBoca quadro, PecaSanitaria caixa,
-            PecaSanitaria bacia, double cargaCaixa, double cargaBacia, DestinoSanitario d, double[] rumos, int[] rumosDaBacia)
+            PecaSanitaria bacia, double cargaCaixa, double cargaBacia, DestinoSanitario d, double[] rumos, int[] rumosDaBacia, int ladoDaAlca)
         {
             const int dc = 50, db = 100;
             const double qc = 2, qb = 1;
@@ -117,32 +120,33 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             var planta = Encaixar(quadro.Ida(caixa.SaidaMm), juncao, rumos, minimos);
             var plantaDaBacia = Encaixar(quadro.Ida(bacia.SaidaMm), juncao, rumosDaBacia.Select(r => (double)r).ToArray(), minimosDaBacia);
             if (planta == null || plantaDaBacia == null) return null;
-            var tomada = LugarDoTe(planta, dc);
-            if (!tomada.HasValue) return null;
 
             // A caixa desce o mesmo tanto em todo o ramal até a face da porta lateral; dela ao centro, a queda é a da junção.
             double porta = PortaLateralDaJuncao(dc), comprimento = Extensao(planta), ateAFace = comprimento - porta;
             double cotaDaJuncao = d.PontoMm.Z + CentroAteABocaMm * qb / 100;
             double q = 100 * (caixa.SaidaMm.Z - cotaDaJuncao - porta * qb / 100 * Math.Sqrt(.5)) / ateAFace;
-            double falta = q >= qc - 1e-9 ? 0 : (qc - q) * ateAFace / 100;
+            double falta = Math.Max(0, (qc - q) * ateAFace / 100);
+            if (falta < 1e-6) falta = 0;
+            // Quando a queda dá os 2% até o centro, a junção gira e o ramal desce por igual, sem contar com a queda da porta.
+            double ateOCentro = 100 * (caixa.SaidaMm.Z - cotaDaJuncao) / comprimento;
+            if (ateOCentro >= qc) { porta = 0; q = ateOCentro; }
             if (q > DeclividadeMaximaDaCaixa || falta > QuedaFaltanteMaximaMm) return null;
             q = Math.Max(q, qc);
-            // Com queda de sobra, o eixo do último tubo quebraria mais do que a luva monta: a junção gira e o ramal desce por igual até o centro.
+            cotaDaJuncao -= falta;
+
+            double z = cotaDaJuncao + Extensao(plantaDaBacia) * qb / 100;
+            if (bacia.SaidaMm.Z - z < QuedaDaBaciaMm) return null;
+            var tomada = LugarDoTe(planta, dc, bacia.SaidaMm.Z - z + Extensao(plantaDaBacia));
+            if (!tomada.HasValue) return null;
+            // Entre os dois casos, o eixo do último tubo pode quebrar mais do que a luva monta.
             double marcado = Medida.Horizontal(planta[n - 1], planta[n]) - (tomada.Value.Trecho == n ? tomada.Value.AteOTeMm : 0);
             if (Math.Atan(q / 100) - Math.Atan(q / 100 - CreditoDaPortaLateral(porta, q, qb) / marcado) > TracadoRamal.LimiteDeAlinhamentoGraus * Math.PI / 180)
-            {
-                porta = 0;
-                q = 100 * (caixa.SaidaMm.Z - cotaDaJuncao) / comprimento;
-                if (q < qc) return null;
-            }
-            cotaDaJuncao -= falta;
+                return null;
 
             var trechos = new List<TrechoSanitario>();
             void Tubo(Ponto a, Ponto b, int dn, double carga, int? id) =>
                 trechos.Add(new TrechoSanitario(a, b, dn, carga, TipoTrechoSanitario.Esgoto, id));
             var centro = quadro.Volta(juncao, cotaDaJuncao);
-            double z = cotaDaJuncao + Extensao(plantaDaBacia) * qb / 100;
-            if (bacia.SaidaMm.Z - z < QuedaDaBaciaMm) return null;
             var anterior = new Ponto(bacia.SaidaMm.X, bacia.SaidaMm.Y, z);
             Tubo(bacia.SaidaMm, anterior, db, cargaBacia, bacia.Id);
             for (int i = 1; i <= m; i++)
@@ -174,23 +178,24 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             }
             trechos.Last().PortaLateralMm = porta;
             Tubo(centro, new Ponto(d.PontoMm.X, d.PontoMm.Y, d.PontoMm.Z - falta), db, cargaBacia + cargaCaixa, null);
-            // A alça sai para o lado oposto ao da bacia.
             var u = Medida.Diferenca(quadro.Volta(planta[trechoDoTe], 0), quadro.Volta(planta[trechoDoTe - 1], 0));
             double ux = -u.Y / Medida.Horizontal(default, u), uy = u.X / Medida.Horizontal(default, u);
             if (ux * (bacia.SaidaMm.X - te.X) + uy * (bacia.SaidaMm.Y - te.Y) > 0) { ux = -ux; uy = -uy; }
-            Ventilar(te, ux, uy, 50, cargaBacia + cargaCaixa, caixa.Id, trechos).VentilaPecaId = bacia.Id;
+            Ventilar(te, ux * ladoDaAlca, uy * ladoDaAlca, 50, cargaBacia + cargaCaixa, caixa.Id, trechos).VentilaPecaId = bacia.Id;
             return (falta, comprimento + Extensao(plantaDaBacia), trechos);
         }
 
         // O tê vai no meio do espaço livre do trecho mais folgado: a 2 DN da boca, até a distância da tabela 1, longe dos joelhos e da junção.
-        private static (int Trecho, double AteOTeMm)? LugarDoTe(List<Ponto> planta, int dn)
+        // Pelo tubo, da bacia à junção e dela ao tê, vale a distância do DN 100.
+        private static (int Trecho, double AteOTeMm)? LugarDoTe(List<Ponto> planta, int dn, double daBaciaAJuncao)
         {
             (int, double)? melhor = null;
             double maiorFolga = -1e-6, percorrido = 0;
+            double primeiro = Math.Max(2 * dn, Extensao(planta) + daBaciaAJuncao - DistanciaVentilada(100) + 1);
             for (int i = 1; i < planta.Count; i++)
             {
                 double reta = Medida.Horizontal(planta[i - 1], planta[i]);
-                double de = Math.Max(i == 1 ? 0 : JoelhoAteOTeMm, 2 * dn - percorrido);
+                double de = Math.Max(i == 1 ? 0 : JoelhoAteOTeMm, primeiro - percorrido);
                 double ate = Math.Min(reta - (i == planta.Count - 1 ? MinimoDoTeAteJuncao(dn, 50) : JoelhoAteOTeMm),
                     DistanciaVentilada(dn) - 1 - percorrido);
                 if (ate - de > maiorFolga) { maiorFolga = ate - de; melhor = (i, (de + ate) / 2); }
