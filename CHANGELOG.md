@@ -15,6 +15,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 - Os quatro **Cotovelos** aceitam vários tubos selecionados antes do comando e criam todos de uma vez, desde que cada tubo tenha uma só ponta livre. Se algum não tiver ponta livre ou tiver as duas, o comando diz qual é e não cria nenhum. Antes, com mais de um tubo selecionado, o comando ignorava a seleção e pedia um tubo.
 - A **Extensão de Tubo** sem seleção prévia aceita um ou mais elementos, até **Concluir**. Antes, sem seleção, prolongava um elemento por vez.
 - **Conectar**, **Conectar e Alinhar** e **Alinhar 3D** dizem se falta conector livre no elemento fixo, no móvel ou nos dois. Antes, o aviso era o mesmo nos três casos.
+- No **Traçar Ramal**, a janela que pede a inclinação na ponta de um tubo horizontal confere se a luva aceita o valor e mostra o motivo no próprio campo, para corrigir ali. Antes, a janela fechava, o comando recusava e o tubo precisava ser escolhido de novo.
 
 ### Corrigido
 

@@ -5,6 +5,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
+using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 using TrichesMEP.Hidro.Janelas;
 using static TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TextoTracadoRamal;
@@ -97,11 +98,14 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         internal static double? ConfirmarAbaixoDoUsual(IntPtr dono, double dnMm, double informada) =>
             Informar(dono, dnMm, informada, DeclividadeRamal.AbaixoDoUsual(informada, dnMm));
 
-        /// <summary>A ponta nivelada não tem inclinação para manter: sugere a usual do DN.</summary>
-        internal static double? InformarNaPontaNivelada(IntPtr dono, double dnMm) =>
-            Informar(dono, dnMm, DeclividadeRamal.MinimoUsual(dnMm), "O tubo é horizontal. Informe a inclinação do ramal.");
+        /// <summary>A ponta nivelada não tem inclinação para manter: sugere a usual do DN. O valor que a luva não alinha com
+        /// o eixo da saída é recusado aqui, com o tubo ainda escolhido.</summary>
+        internal static double? InformarNaPontaNivelada(IntPtr dono, double dnMm, Ponto eixoDaSaida) =>
+            Informar(dono, dnMm, DeclividadeRamal.MinimoUsual(dnMm), "O tubo é horizontal. Informe a inclinação do ramal.",
+                valor => TracadoRamal.SaidaAlinhada(eixoDaSaida.X, eixoDaSaida.Y, eixoDaSaida.Z, valor, out double queda)
+                    ? null : SaidaDesalinhada(queda, valor));
 
-        private static double? Informar(IntPtr dono, double dnMm, double informada, string mensagem)
+        private static double? Informar(IntPtr dono, double dnMm, double informada, string mensagem, Func<double, string> recusar = null)
         {
             var painel = new StackPanel { Margin = new Thickness(18) };
             var campo = Campo();
@@ -124,6 +128,11 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 {
                     avisado = null;
                     Informar(campo, aviso, "Informe um número maior que zero.");
+                    campo.Focus();
+                }
+                else if (recusar?.Invoke(valor) is string recusa)
+                {
+                    Informar(campo, aviso, recusa);
                     campo.Focus();
                 }
                 else if (valor < DeclividadeRamal.MinimoUsual(dnMm) && valor != avisado)
