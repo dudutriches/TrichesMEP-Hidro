@@ -33,6 +33,20 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Bloco("L2", CategoriaDoPrisma.Laje, 5100, 0, 10000, 8000, 3000, 3150),
             Bloco("V1", CategoriaDoPrisma.Viga, 4900, 0, 5100, 8000, 2800, 3150));
 
+        /// <summary>Planta em L sem laje lida: piso e forro até y = 3000 e, daí em diante, só até x = 4000. No canto vazio há
+        /// apenas o piso do pavimento de baixo.</summary>
+        internal static PavimentoLido EmLSemLaje() => Pavimento(new[]
+        {
+            new Prisma("A1", CategoriaDoPrisma.Piso, new RegiaoEmPlanta(new[]
+            {
+                new Ponto(0, 0, 0), new Ponto(10000, 0, 0), new Ponto(10000, 3000, 0),
+                new Ponto(4000, 3000, 0), new Ponto(4000, 8000, 0), new Ponto(0, 8000, 0),
+            }), -50, 0),
+            Bloco("A0", CategoriaDoPrisma.Piso, 4000, 3000, 10000, 8000, -3200, -3150),
+            Bloco("F1", CategoriaDoPrisma.Forro, 0, 0, 10000, 3000, 2500, 2550),
+            Bloco("F2", CategoriaDoPrisma.Forro, 0, 3000, 4000, 8000, 2500, 2550),
+        });
+
         /// <summary>Laje do teto com um furo quadrado, a partir de (1000, 1000).</summary>
         internal static Prisma LajeComFuro(double ladoMm = 1000) => new Prisma("L1", CategoriaDoPrisma.Laje,
             new RegiaoEmPlanta(Retangulo(0, 0, 10000, 8000), new[] { Retangulo(1000, 1000, 1000 + ladoMm, 1000 + ladoMm) }), 3000, 3150);

@@ -45,7 +45,18 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public bool Cobre(Ponto ponto, double alcanceMm) =>
             ponto.X >= _minimo.X - alcanceMm && ponto.X <= _maximo.X + alcanceMm &&
             ponto.Y >= _minimo.Y - alcanceMm && ponto.Y <= _maximo.Y + alcanceMm &&
-            (Contem(ponto) || DistanciaMm(ponto) < alcanceMm);
+            (alcanceMm > 0 ? DistanciaMm(ponto) < alcanceMm : Contem(ponto)); // a distância já é zero dentro da região
+
+        /// <summary>Centros, dentro da região, das células de uma malha com origem múltipla do passo.</summary>
+        internal IEnumerable<Ponto> CentrosDaMalha(double passoMm)
+        {
+            for (double x = (Math.Floor(_minimo.X / passoMm) + 0.5) * passoMm; x < _maximo.X; x += passoMm)
+                for (double y = (Math.Floor(_minimo.Y / passoMm) + 0.5) * passoMm; y < _maximo.Y; y += passoMm)
+                {
+                    var centro = new Ponto(x, y, 0);
+                    if (Contem(centro)) yield return centro;
+                }
+        }
 
         /// <summary>Encostar conta; um polígono inteiro dentro de um furo, não. Aceita também um segmento, com dois pontos.</summary>
         public bool Sobrepoe(IReadOnlyList<Ponto> poligono) =>

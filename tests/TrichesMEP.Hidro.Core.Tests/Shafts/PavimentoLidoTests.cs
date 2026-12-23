@@ -153,7 +153,30 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
-        public void SemLajeLidaNenhumPontoFicaFora()
+        public void SemLajeOPredioEhOPisoEOForro()
+        {
+            // O piso e o forro param em x = 4000.
+            Ponto naParede = new Ponto(4300, 6000, 0), alem = new Ponto(4301, 6000, 0), noCantoVazio = new Ponto(8000, 6000, 0);
+            PavimentoLido emL = PredioFicticio.EmLSemLaje();
+            var soPiso = new PavimentoLido(0, 3150, emL.Da(CategoriaDoPrisma.Piso));
+            var soForro = new PavimentoLido(0, 3150, emL.Da(CategoriaDoPrisma.Forro));
+            foreach (PavimentoLido p in new[] { emL, soPiso, soForro })
+            {
+                Assert.True(p.SobOTeto(naParede));
+                Assert.False(p.SobOTeto(alem));
+                Assert.False(p.SobOTeto(noCantoVazio));
+            }
+            foreach (PavimentoLido p in new[] { emL, soPiso })
+            {
+                Assert.True(p.SobreOPiso(naParede));
+                Assert.False(p.SobreOPiso(alem));
+                Assert.False(p.SobreOPiso(noCantoVazio));
+            }
+            Assert.True(soForro.SobreOPiso(noCantoVazio)); // o forro não diz onde há piso
+        }
+
+        [Fact]
+        public void SemLajePisoNemForroNenhumPontoFicaFora()
         {
             var longe = new Ponto(20000, 4000, 0);
             var p = new PavimentoLido(0, 3150, PredioFicticio.ComVigas((2800, 3150), (-500, 0)).Elementos

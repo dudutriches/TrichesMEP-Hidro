@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Threading.Tasks;
 using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.Shafts;
 using Xunit;
@@ -68,7 +69,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             AssertFaixa(3000, 3000, OrigemDaMedida.Lida, a.AlturaLivreAteALaje);
             Assert.Null(a.PeDireito);
             Assert.Null(a.Entreforro);
-            Assert.Null(Informar(PredioFicticio.SemForro(), alturaAteALajeMm: 2900).Entreforro);
+            AlturasDoPavimento soLaje = Informar(PredioFicticio.SemForro(), alturaAteALajeMm: 2900);
+            Assert.True(soLaje.FaltaPeDireito);
+            Assert.Null(soLaje.Entreforro);
         }
 
         [Fact]
@@ -226,12 +229,40 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
         [Theory]
         [InlineData(1000)]
-        [InlineData(1250)]
-        [InlineData(1500)]
-        public void VaoNoForroPedePeDireitoEmQualquerPosicao(double inicioMm)
+        [InlineData(1050)]
+        [InlineData(1450)]
+        public void FaixaEstreitaSemForroPedePeDireito(double inicioMm)
         {
-            // Sobram 600 × 600 mm a mais de 300 mm do forro.
-            Assert.True(Ler(PredioFicticio.Com(ForroComVao(inicioMm, 1200))).FaltaPeDireito);
+            // Sobram 110 mm a mais de 300 mm do forro. Em qualquer posição, cabe neles o centro de uma célula de 100 mm.
+            Prisma antes = Forro("F1", 0, inicioMm, 2500), depois = Forro("F2", inicioMm + 710, 10000, 2500);
+            Assert.True(Ler(PredioFicticio.Com(antes, depois)).FaltaPeDireito);
+        }
+
+        [Theory]
+        [InlineData(1045, true)] // em volta do centro (1350, 1350)
+        [InlineData(1095, false)] // entre quatro centros
+        public void FaltaPeDireitoOlhaOsCentrosDasCelulasDaGrade(double inicioMm, bool falta)
+        {
+            // Sobram 10 × 10 mm a mais de 300 mm do forro.
+            Assert.Equal(falta, Ler(PredioFicticio.Com(ForroComVao(inicioMm, 610))).FaltaPeDireito);
+        }
+
+        [Fact]
+        public void AMalhaNaoParteDoCantoDaLaje()
+        {
+            // O centro (11050, 1050) é o único nesta laje de 50 mm, sem forro. A partir do canto dela, não haveria nenhum.
+            Prisma solta = PredioFicticio.Bloco("L2", CategoriaDoPrisma.Laje, 11030, 1030, 11080, 1080, 3000, 3150);
+            Assert.True(Ler(PredioFicticio.Com(solta)).FaltaPeDireito);
+        }
+
+        [Theory]
+        [InlineData(1245, 2300)] // no ponto (1250, 1250) da amostra
+        [InlineData(1345, 2500)] // entre os pontos dela
+        public void FaixasVemDeUmaAmostraACada500Mm(double inicioMm, double peDireitoMinimoMm)
+        {
+            double fimMm = inicioMm + 10;
+            Prisma rebaixo = PredioFicticio.Bloco("F2", CategoriaDoPrisma.Forro, inicioMm, inicioMm, fimMm, fimMm, 2300, 2350);
+            AssertFaixa(peDireitoMinimoMm, 2500, OrigemDaMedida.Lida, Ler(PredioFicticio.Com(rebaixo)).PeDireito);
         }
 
         [Theory]
@@ -246,17 +277,64 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void AoLadoDoPilarOForroFazFalta()
+        {
+            // O pilar enche o vão, menos uma faixa que tem os centros em x = 2650.
+            Prisma pilar = PredioFicticio.Bloco("X1", CategoriaDoPrisma.Pilar, 1000, 1000, 2600, 3000, 0, 3000);
+            Assert.True(Ler(PredioFicticio.Com(ForroComVao(1000, 2000), pilar)).FaltaPeDireito);
+        }
+
+        [Fact]
         public void AberturaDaLajeDispensaOForro()
         {
             Assert.False(Ler(PredioFicticio.Com(ForroComVao(1000, 3000), PredioFicticio.LajeComFuro(3000))).FaltaPeDireito);
         }
 
         [Fact]
-        public void SemLajeLidaAsAmostrasCobremTodosOsElementos()
+        public void SemLajeAAmostraFicaSobrePisoEForro()
         {
-            PavimentoLido comLaje = PredioFicticio.Com(Forro("F1", 0, 5000, 2500));
-            var semLaje = new PavimentoLido(0, 3150, comLaje.Elementos.Where(e => e.Categoria != CategoriaDoPrisma.Laje).ToList());
-            Assert.True(Ler(semLaje).FaltaPeDireito);
+            AlturasDoPavimento lidas = Ler(PredioFicticio.EmLSemLaje());
+            Assert.False(lidas.FaltaPeDireito);
+            Assert.Empty(lidas.Avisos);
+            AssertFaixa(2500, 2500, OrigemDaMedida.Lida, lidas.PeDireito);
+            // No canto vazio, o forro informado daria 250.
+            AssertFaixa(350, 350, OrigemDaMedida.Informada, Informar(PredioFicticio.EmLSemLaje(), 2600, 2900).Entreforro);
+        }
+
+        [Fact]
+        public void SemLajePisoSemForroEForroSemPisoEntramNaAmostra()
+        {
+            AlturasDoPavimento a = Ler(new PavimentoLido(0, 3150, new[]
+            {
+                PredioFicticio.Bloco("A1", CategoriaDoPrisma.Piso, 0, 0, 5000, 8000, -50, 0), Forro("F1", 5000, 10000, 2500),
+            }));
+            Assert.True(a.FaltaPeDireito);
+            Assert.Single(a.Avisos);
+        }
+
+        [Fact]
+        public async Task ElementoLongeDoPredioNaoTravaALeitura()
+        {
+            // 100 mm de forro a 3 km do prédio em x e y.
+            Prisma perdido = PredioFicticio.Bloco("F9", CategoriaDoPrisma.Forro, 3000000, 3000000, 3000100, 3000100, 2500, 2550);
+            var pavimento = new PavimentoLido(0, 3150, PredioFicticio.EmLSemLaje().Elementos.Append(perdido).ToList());
+            Task<AlturasDoPavimento> leitura = Task.Run(() => Informar(pavimento, alturaAteALajeMm: 2900));
+            Assert.Same(leitura, await Task.WhenAny(leitura, Task.Delay(2000)));
+            AlturasDoPavimento a = await leitura;
+            AssertFaixa(350, 350, OrigemDaMedida.Informada, a.Entreforro);
+            AssertFaixa(2500, 2500, OrigemDaMedida.Lida, a.PeDireito);
+            AssertFaixa(2900, 2900, OrigemDaMedida.Informada, a.AlturaLivreAteALaje);
+        }
+
+        [Fact]
+        public void ForroAcimaDaLajeAvisa()
+        {
+            PavimentoLido forroParcial = PredioFicticio.Com(Forro("F1", 0, 5000, 2500));
+            // 3000 é a altura até a laje, digitada no lugar do pé-direito. Com 2950, o forro encosta nela.
+            foreach (double peDireitoMm in new[] { 3000.0, 2950.0 })
+                Assert.Equal("Em parte do pavimento, o forro fica acima do fundo da laje: confira as alturas.",
+                    Assert.Single(Informar(forroParcial, peDireitoMm).Avisos));
+            Assert.Empty(Informar(forroParcial, 2949).Avisos);
         }
 
         [Fact]

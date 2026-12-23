@@ -48,10 +48,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
     /// <summary>Alturas em cada ponto do pavimento, porque a laje, o forro e o piso mudam dentro dele.</summary>
     public sealed class AlturasDoPavimento
     {
+        internal const double CelulaDaGradeMm = 100; // a grade de rotas usa as mesmas células
         private const double PassoDaAmostraMm = 500;
         private const double EspessuraDoForroInformadoMm = 50; // com a fixação
         private const double LajeProximaMm = 1000; // em abertura
-        private const double ForroOuPisoProximoMm = 300; // os dois param na face da parede
 
         private readonly PavimentoLido _pavimento;
         private readonly AlturasInformadas _informadas;
@@ -63,17 +63,22 @@ namespace TrichesMEP.Hidro.Core.Shafts
             _forros = pavimento.Da(CategoriaDoPrisma.Forro);
             _pisos = pavimento.Da(CategoriaDoPrisma.Piso);
 
-            var amostras = Amostrar(pavimento).ToList();
+            var amostras = Amostrar(PassoDaAmostraMm).ToList();
             Entreforro = FaixaDeAltura.De(amostras.Select(p => MedidaDeAltura.Entre(TopoDoForro(p), FundoDaLaje(p))));
             PeDireito = FaixaDeAltura.De(amostras.Select(p => MedidaDeAltura.Entre(PisoAcabado(p), FundoDoForro(p))));
             AlturaLivreAteALaje = FaixaDeAltura.De(amostras.Select(p => MedidaDeAltura.Entre(PisoAcabado(p), FundoDaLaje(p))));
             AlturaSobViga = FaixaDeAltura.De(pavimento.VigasDoTeto.Select(v =>
                 MedidaDeAltura.Entre(PisoAcabado(Centro(v.Regiao)), new MedidaDeAltura(v.FundoMm, OrigemDaMedida.Lida))));
-            FaltaPeDireito = amostras.Any(p => TopoDoForro(p).Origem == OrigemDaMedida.Ausente);
+            // Em cada célula da grade, porque a rota não passa na que fica sem forro. O pé-direito informado cobre todas.
+            FaltaPeDireito = informadas.PeDireitoMm == null &&
+                Amostrar(CelulaDaGradeMm).Any(p => TopoDoForro(p).Origem == OrigemDaMedida.Ausente);
             FaltaAlturaAteALaje = pavimento.LajesDoTeto.Count == 0 && informadas.AlturaAteALajeMm == null;
-            bool faltaPiso = amostras.Any(p => PisoLido(p) == null);
-            Avisos = Array.AsReadOnly(faltaPiso
-                ? new[] { "Onde não há piso acabado lido, as alturas partem da cota do nível." } : Array.Empty<string>());
+            var avisos = new List<string>();
+            if (amostras.Any(p => PisoLido(p) == null))
+                avisos.Add("Onde não há piso acabado lido, as alturas partem da cota do nível.");
+            if (Entreforro?.MinimoMm <= 0)
+                avisos.Add("Em parte do pavimento, o forro fica acima do fundo da laje: confira as alturas.");
+            Avisos = avisos.AsReadOnly();
         }
 
         /// <summary>Do topo do forro ao fundo da laje. As outras faixas partem do piso acabado, e todas são nulas quando não há
@@ -100,13 +105,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>Cota do forro mais alto sobre o ponto ou a menos de <paramref name="alcanceMm"/> dele.</summary>
         public MedidaDeAltura TopoDoForro(Ponto ponto, double alcanceMm = 0) =>
             LidaOuInformada(ponto, _informadas.PeDireitoMm + EspessuraDoForroInformadoMm,
-                () => NoPonto(_forros, ponto, alcanceMm, ForroOuPisoProximoMm).Max(f => (double?)f.TopoMm));
+                () => NoPonto(_forros, ponto, alcanceMm, PavimentoLido.ForroOuPisoProximoMm).Max(f => (double?)f.TopoMm));
 
         private MedidaDeAltura FundoDoForro(Ponto ponto) =>
             LidaOuInformada(ponto, _informadas.PeDireitoMm,
-                () => NoPonto(_forros, ponto, 0, ForroOuPisoProximoMm).Min(f => (double?)f.FundoMm));
+                () => NoPonto(_forros, ponto, 0, PavimentoLido.ForroOuPisoProximoMm).Min(f => (double?)f.FundoMm));
 
-        private double? PisoLido(Ponto ponto) => NoPonto(_pisos, ponto, 0, ForroOuPisoProximoMm).Max(p => (double?)p.TopoMm);
+        private double? PisoLido(Ponto ponto) =>
+            NoPonto(_pisos, ponto, 0, PavimentoLido.ForroOuPisoProximoMm).Max(p => (double?)p.TopoMm);
 
         private MedidaDeAltura LidaOuInformada(Ponto ponto, double? alturaInformadaMm, Func<double?> lerCotaMm)
         {
@@ -126,21 +132,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return vizinhos.TakeWhile(v => v.DistanciaMm <= vizinhos[0].DistanciaMm + Medida.Epsilon).Select(v => v.Elemento);
         }
 
-        // Sobre as lajes do teto ou, sem laje lida, em toda a área lida. Dentro da estrutura não há forro para medir.
-        private static IEnumerable<Ponto> Amostrar(PavimentoLido pavimento)
+        // Sobre as lajes do teto ou, sem laje lida, sobre os pisos e forros. Dentro da estrutura não há forro para medir.
+        // Percorre um elemento por vez, porque a envoltória de todos iria até um objeto perdido longe do prédio. Onde dois se
+        // sobrepõem, o ponto se repete, e isso não muda nenhuma medida.
+        private IEnumerable<Ponto> Amostrar(double passoMm)
         {
-            var lajes = pavimento.LajesDoTeto;
-            var estrutura = pavimento.Da(CategoriaDoPrisma.Pilar, CategoriaDoPrisma.ParedeEstrutural);
-            var vertices = (lajes.Count > 0 ? lajes : pavimento.Elementos).SelectMany(e => e.Regiao.Contorno).ToList();
-            if (vertices.Count == 0) yield break;
-            double x1 = vertices.Max(v => v.X), y0 = vertices.Min(v => v.Y), y1 = vertices.Max(v => v.Y);
-            for (double x = vertices.Min(v => v.X) + PassoDaAmostraMm / 2; x < x1; x += PassoDaAmostraMm)
-                for (double y = y0 + PassoDaAmostraMm / 2; y < y1; y += PassoDaAmostraMm)
-                {
-                    var ponto = new Ponto(x, y, 0);
-                    if ((lajes.Count == 0 || lajes.Any(l => l.Regiao.Contem(ponto))) && !estrutura.Any(e => e.Regiao.Contem(ponto)))
-                        yield return ponto;
-                }
+            var estrutura = _pavimento.Da(CategoriaDoPrisma.Pilar, CategoriaDoPrisma.ParedeEstrutural);
+            return (_pavimento.LajesDoTeto.Count > 0 ? _pavimento.LajesDoTeto : _pisos.Concat(_forros))
+                .SelectMany(e => e.Regiao.CentrosDaMalha(passoMm)).Where(p => !estrutura.Any(e => e.Regiao.Cobre(p, 0)));
         }
 
         private static Ponto Centro(RegiaoEmPlanta regiao) =>
