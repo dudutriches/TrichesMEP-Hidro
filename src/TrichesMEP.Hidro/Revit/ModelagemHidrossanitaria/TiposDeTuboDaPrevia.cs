@@ -57,7 +57,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             _tipos=new FilteredElementCollector(doc).OfClass(typeof(PipeType)).Cast<PipeType>().ToArray();
             _sistemas=new FilteredElementCollector(doc).OfClass(typeof(PipingSystemType)).Cast<PipingSystemType>()
                 .Where(s => RedeDoSistema(s.SystemClassification, s.Name).HasValue).ToArray();
-            foreach (var d in opcao.Rede.DestinosAtendidos)
+            foreach (var d in opcao.Rede.DestinosSelecionados)
             {
                 var c = DestinosDeDescarga.Portas(doc.GetElement(new ElementId(d.ElementoId)))?.Lookup(d.ConectorId);
                 var s = c == null ? null : DestinosDeDescarga.Sistema(c);

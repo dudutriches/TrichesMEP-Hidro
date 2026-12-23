@@ -190,8 +190,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 return;
             }
             _detalhes.IsEnabled = true;
-            int avisos = Selecionada.Pendencias.Concat(Selecionada.Rede.Pendencias)
-                .Concat(montagem?.TodosOsAvisos ?? Array.Empty<string>()).Distinct().Count();
+            int avisos = Selecionada.Pendencias.Concat(Selecionada.Rede.Pendencias).Concat(montagem.TodosOsAvisos).Distinct().Count();
             if (montagem != null)
             {
                 _resumoConexoes.Text = (ConexoesDesenhadas == 1 ? "1 conexão na vista" : ConexoesDesenhadas + " conexões na vista") +
@@ -217,36 +216,34 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 .Select(t => t.Tipo).Distinct().OrderBy(rede => rede).ToArray();
             var medidas = redes.Select(rede => NomeRede(rede) + $" {Selecionada.ComprimentoDaRedeMm(rede) / 1000:0.00} m");
             _indicadores.Text = "Eixos · " + string.Join(" · ", medidas);
-            if (montagem != null && montagem.Pendencias.Count > 0 &&
+            if (montagem.Pendencias.Count > 0 &&
                 Selecionada.Pecas.Any(p => p.Tipo == TipoPecaSanitaria.CaixaSifonada))
                 _indicadores.Text += Environment.NewLine + $"Joelhos previstos na saída das caixas · {Selecionada.JoelhosSaidaCaixas}";
 
-            if (montagem != null)
+            var destinos = Selecionada.Rede.DestinosAtendidos;
+            var livres = redes.Where(rede => !Selecionada.Rede.DestinosSelecionados.Any(d => d.Rede == rede)).Select(NomeRede).ToArray();
+            var estado = new List<string>();
+            if (Selecionada.Rede.AvisoDeQueda != null) estado.Add(Selecionada.Rede.AvisoDeQueda);
+            if (montagem.InterferenciasEstruturais.Count > 0)
+                estado.Add("Traçado bloqueado · " + montagem.InterferenciasEstruturais[0]);
+            if (montagem.ImpedimentosDosDestinos.Count > 0)
+                estado.Add("Chegada pendente · " + montagem.ImpedimentosDosDestinos[0]);
+            if (destinos.Count > 0)
+                estado.Add($"Chegadas com encaixe conferido · {montagem.DestinosConferidos.Count}/{destinos.Count}");
+            if (_semMontagemCompleta) estado.Add("Nenhuma alternativa passou em todas as verificações de montagem.");
+            if (livres.Length > 0) estado.Add((_descricaoRumo ?? (_rumoIndicado ? "Saída no rumo indicado" : "Sem destino selecionado")) + " · " + string.Join(", ", livres));
+            if (montagem.InterferenciasEstruturais.Count == 0)
             {
-                var destinos = Selecionada.Rede.DestinosAtendidos;
-                var livres = redes.Where(rede => !destinos.Any(d => d.Rede == rede)).Select(NomeRede).ToArray();
-                var estado = new List<string>();
-                if (montagem.InterferenciasEstruturais.Count > 0)
-                    estado.Add("Traçado bloqueado · " + montagem.InterferenciasEstruturais[0]);
-                if (montagem.ImpedimentosDosDestinos.Count > 0)
-                    estado.Add("Chegada pendente · " + montagem.ImpedimentosDosDestinos[0]);
-                if (destinos.Count > 0)
-                    estado.Add($"Chegadas com encaixe conferido · {montagem.DestinosConferidos.Count}/{destinos.Count}");
-                if (_semMontagemCompleta) estado.Add("Nenhuma alternativa passou em todas as verificações de montagem.");
-                if (livres.Length > 0) estado.Add((_descricaoRumo ?? (_rumoIndicado ? "Saída no rumo indicado" : "Sem destino selecionado")) + " · " + string.Join(", ", livres));
-                if (montagem.InterferenciasEstruturais.Count == 0)
-                {
-                    string vigas = montagem.EstruturaConferida ? "Vigas verificadas · sem interseção" : "Vigas · verificação parcial";
-                    if (montagem.EstruturaConferida && montagem.FolgaMinimaComprovadaMm >= 1)
-                        vigas += $" · folga ≥ {Math.Floor(montagem.FolgaMinimaComprovadaMm.Value):0} mm";
-                    estado.Add(vigas);
-                }
-                if (_restantesParaVerificar > 0) estado.Add("Verificando as próximas alternativas…");
-                if (_unicaMontagem) estado.Add("Esta é a única alternativa disponível para prévia.");
-                _situacao.Foreground = montagem.InterferenciasEstruturais.Count > 0 || montagem.ImpedimentosDosDestinos.Count > 0
-                    ? System.Windows.Media.Brushes.DarkRed : System.Windows.SystemColors.ControlTextBrush;
-                _situacao.Text = string.Join(Environment.NewLine, estado);
+                string vigas = montagem.EstruturaConferida ? "Vigas verificadas · sem interseção" : "Vigas · verificação parcial";
+                if (montagem.EstruturaConferida && montagem.FolgaMinimaComprovadaMm >= 1)
+                    vigas += $" · folga ≥ {Math.Floor(montagem.FolgaMinimaComprovadaMm.Value):0} mm";
+                estado.Add(vigas);
             }
+            if (_restantesParaVerificar > 0) estado.Add("Verificando as próximas alternativas…");
+            if (_unicaMontagem) estado.Add("Esta é a única alternativa disponível para prévia.");
+            _situacao.Foreground = Selecionada.Rede.AvisoDeQueda != null || montagem.InterferenciasEstruturais.Count > 0 || montagem.ImpedimentosDosDestinos.Count > 0
+                ? System.Windows.Media.Brushes.DarkRed : System.Windows.SystemColors.ControlTextBrush;
+            _situacao.Text = string.Join(Environment.NewLine, estado);
             _detalhes.Content = avisos == 0 ? "Detalhes" : "Detalhes · " + avisos + " pend.";
         }
 

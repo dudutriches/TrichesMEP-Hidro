@@ -77,7 +77,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private void AtualizarFamilias(UIApplication app,ImplantacaoSanitaria opcao,IReadOnlyDictionary<int,GeometriaVisualFamilia> fornecidas)
         {
             _familias = fornecidas ?? AparelhosDaUltimaPrevia.CapturarNaSessao(app,_ui.ActiveGraphicalView,opcao.Posicoes.Select(p=>p.Id),
-                opcao.Rede.DestinosAtendidos.Select(d=>d.ElementoId),_selecaoNaAbertura);
+                opcao.Rede.DestinosSelecionados.Select(d=>d.ElementoId),_selecaoNaAbertura);
             Cena = fornecidas == null ? AparelhosDaUltimaPrevia.DaCaptura(_familias) : null;
             var invisiveis = opcao.Pecas.Select(p=>p.Id).Where(id=>!_familias.TryGetValue(id,out var f) || f.Arestas.Count+f.Faces.Count==0)
                 .Select(id=>_doc.GetElement(new ElementId(id)) is FamilyInstance fi ? fi.Symbol.FamilyName+" ("+id+")" : id.ToString()).ToArray();

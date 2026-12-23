@@ -24,6 +24,8 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             new PecaSanitaria(14207648,TipoPecaSanitaria.Bacia,P(49.160,-365.083,-1750),100){DirecaoSaida=P(0,0,-1)};
         private static DestinoSanitario Destino39() =>
             new DestinoSanitario(14076881,0,TipoTrechoSanitario.Esgoto,P(-752.136,-344.898,-2153.734),P(.7070714,-.7070714,.0099995),100){RecuoCurva45Mm=28.5};
+        // As rotas que chegam à boca. O desenho do projetista sem queda suficiente tem os testes dele, em DesenhoDoProjetistaTests.
+        private static AlternativaSanitaria[] QueChegam(IEnumerable<AlternativaSanitaria> opcoes) => opcoes.Where(o=>o.AvisoDeQueda==null).ToArray();
         // Queda que a porta lateral devolve ao centro da junção, porta × (2% − 1% × cos 45°): 1,27 mm no DN 50 e 1,41 no 75. Nos testes
         // de limite medidos antes dela, o coletor sobe esse tanto para o limite continuar no mesmo lugar.
         private const double Credito50=98.3*(2-.70710678)/100, Credito75=108.8*(2-.70710678)/100;
@@ -108,7 +110,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             var d=new DestinoSanitario(b.ElementoId,b.ConectorId,b.Rede,P(b.PontoMm.X,b.PontoMm.Y,b.PontoMm.Z-maisBaixo),
                 P(lado,-lado,i/norma),b.DnMm){RecuoCurva45Mm=28.5};
             int naBoca=0;
-            foreach(var op in PlanejadorSanitario.Gerar(new[]{Bacia39(),Caixa39()},new[]{d}))
+            foreach(var op in QueChegam(PlanejadorSanitario.Gerar(new[]{Bacia39(),Caixa39()},new[]{d})))
             {
                 var ultimo=op.Trechos.Single(t=>t.FimMm.Equals(d.PontoMm));
                 double h=Math.Sqrt(Math.Pow(ultimo.FimMm.X-ultimo.InicioMm.X,2)+Math.Pow(ultimo.FimMm.Y-ultimo.InicioMm.Y,2));
@@ -128,7 +130,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             var d=Destino39();
             var ops=GeradorImplantacoes.Gerar(new[]{Bacia39(),Caixa39()},new ContextoImplantacao{Destinos=new[]{d}});
             Assert.NotEmpty(ops);
-            foreach(var op in ops.SelectMany(o=>new[]{o,o.ReservaDeMontagem}).Where(o=>o!=null))
+            foreach(var op in ops.SelectMany(o=>new[]{o,o.ReservaDeMontagem}).Where(o=>o!=null && o.Rede.AvisoDeQueda==null))
             {
                 var ultimo=op.Rede.Trechos.Single(t=>t.FimMm.Equals(d.PontoMm));
                 double h=Math.Sqrt(Math.Pow(ultimo.FimMm.X-ultimo.InicioMm.X,2)+Math.Pow(ultimo.FimMm.Y-ultimo.InicioMm.Y,2));
@@ -367,7 +369,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
                 P(-.99995,-.00008077,.0099995),100);
             if(!cabe)
             {
-                Assert.Throws<ArgumentException>(()=>PlanejadorSanitario.Gerar(new[]{bacia,caixa},new[]{alvo}));
+                Assert.Empty(QueChegam(PlanejadorSanitario.Gerar(new[]{bacia,caixa},new[]{alvo})));
                 return;
             }
             var op=Assert.Single(PlanejadorSanitario.Gerar(new[]{bacia,caixa},new[]{alvo}),o=>o.Trechos.Any(t=>t.ReducaoExcentricaMedida));
@@ -426,7 +428,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             var pecas=new[]{bacia,caixa};
             if(!cabe)
             {
-                Assert.Throws<ArgumentException>(()=>PlanejadorSanitario.Gerar(pecas,new[]{d}));
+                Assert.Empty(QueChegam(PlanejadorSanitario.Gerar(pecas,new[]{d})));
                 return;
             }
             var op=PlanejadorSanitario.Gerar(pecas,new[]{d})[0];
@@ -521,7 +523,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             var caixa=new PecaSanitaria(1,TipoPecaSanitaria.CaixaSifonada,P(0,0),50){DirecaoSaida=P(cx,cy)};
             var bacia=new PecaSanitaria(2,TipoPecaSanitaria.Bacia,P(bx,by,bz),100){DirecaoSaida=P(0,0,-1)};
             var d=new DestinoSanitario(3,1,TipoTrechoSanitario.Esgoto,P(dx,dy,dz),P(nx,ny,nz),100);
-            var opcoes=PlanejadorSanitario.Gerar(new[]{caixa,bacia},new[]{d});
+            var opcoes=QueChegam(PlanejadorSanitario.Gerar(new[]{caixa,bacia},new[]{d}));
             Assert.NotEmpty(opcoes);
             // A junção antecipada se reconhece pelo nome, que diz a montante da junção.
             Assert.Contains(opcoes,o=>new[]{"(caixa na lateral","(caixa em linha","(junção do catálogo"}.Any(o.Nome.Contains));
@@ -560,7 +562,9 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             var caixa=new PecaSanitaria(1,TipoPecaSanitaria.CaixaSifonada,P(0,0),50){DirecaoSaida=P(cx,cy)};
             var bacia=new PecaSanitaria(2,TipoPecaSanitaria.Bacia,P(bx,by,bz),100){DirecaoSaida=P(0,0,-1)};
             var d=new DestinoSanitario(3,1,TipoTrechoSanitario.Esgoto,P(dx,dy,dz),P(nx,ny,nz),100);
-            string msg=Assert.Throws<ArgumentException>(()=>PlanejadorSanitario.Gerar(new[]{caixa,bacia},new[]{d})).Message;
+            var opcao=Assert.Single(PlanejadorSanitario.Gerar(new[]{caixa,bacia},new[]{d}));
+            Assert.NotNull(opcao.AvisoDeQueda);
+            string msg=string.Join(" ",opcao.Pendencias);
             // A queda que falta nas outras rotas não explica tudo: a mensagem diz que a regra da tomada também descartou rotas
             // e cita a última recusa avaliada, que pode ser de outra junção.
             Assert.Contains("Também foram descartadas rotas pela distância da tomada de ventilação. Peça 1: a tomada de ventilação fica a",msg);

@@ -123,7 +123,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             // para o ensaio das peças físicas na mesma opção, na ordem de mérito já calculada.
             var idsCaixas=new HashSet<int>(caixas.Select(g=>g.Id));
             var escolhidos=result.Select(c=>new { Cenario=c,Custo=PlanejadorSanitario.CustoDeRota(c.Rede.Trechos,c.Pecas),
-                Drenagem=contexto.DirecaoSaidaPreferida.HasValue || c.Rede.DestinosAtendidos.Count>0 ?
+                Drenagem=contexto.DirecaoSaidaPreferida.HasValue || c.Rede.DestinosSelecionados.Count>0 ?
                     PlanejadorSanitario.CustoParaEscolha(c.Rede.Trechos,c.Pecas,true,
                         contexto.DirecaoSaidaPreferida.HasValue ? c.Rede.DestinosAtendidos : null) : default,
                 Giro=c.Posicoes.Where(p=>idsCaixas.Contains(p.Id)).Sum(p=>Math.Abs(p.RotacaoGraus)) }).GroupBy(a=>a.Cenario.Nome)
@@ -138,17 +138,17 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                         var propostas=PlanejadorSanitario.RamaisDeEntrada(a.Cenario);
                         return entradas.Count==propostas.Count && entradas.All(e=>propostas.TryGetValue(e.Key,out var p) &&
                             p.Curvas<=e.Value.Curvas && p.Comprimento<=e.Value.Comprimento+0.1);
-                    }).OrderBy(a=>a.Cenario.Rede.DeficitBolsasMm).ThenBy(a=>a.Cenario.Rede.ReducaoNaJuncao)
+                    }).OrderBy(a=>a.Cenario.Rede.Preferencia)
                         .ThenBy(a=>a.Drenagem).ThenBy(a=>a.Custo).ThenBy(a=>a.Giro).Take(2).ToArray();
                     var melhor = montagens[0];
                     return new { melhor.Cenario, melhor.Custo, melhor.Drenagem, melhor.Giro,
                         Reserva = montagens.Length > 1 ? montagens[1].Cenario : null };
                 }).ToArray();
             var porPosicao = escolhidos.GroupBy(a=>a.Cenario.Nome.Substring(0,a.Cenario.Nome.LastIndexOf(" · ",StringComparison.Ordinal)))
-                .Select(g=>g.OrderBy(a=>a.Cenario.Rede.DeficitBolsasMm).ThenBy(a=>a.Cenario.Rede.ReducaoNaJuncao).ThenBy(a=>a.Drenagem).ThenBy(a=>a.Custo).ThenBy(a=>a.Giro).ToArray()).ToArray();
+                .Select(g=>g.OrderBy(a=>a.Cenario.Rede.Preferencia).ThenBy(a=>a.Drenagem).ThenBy(a=>a.Custo).ThenBy(a=>a.Giro).ToArray()).ToArray();
             var ordenados = Enumerable.Range(0, porPosicao.Max(g => g.Length))
                 .SelectMany(i => porPosicao.Where(g => i < g.Length).Select(g => g[i])
-                    .OrderBy(a=>a.Cenario.Rede.DeficitBolsasMm).ThenBy(a=>a.Cenario.Rede.ReducaoNaJuncao).ThenBy(a=>a.Drenagem).ThenBy(a=>a.Custo).ThenBy(a=>a.Giro));
+                    .OrderBy(a=>a.Cenario.Rede.Preferencia).ThenBy(a=>a.Drenagem).ThenBy(a=>a.Custo).ThenBy(a=>a.Giro)).OrderBy(a=>a.Cenario.Rede.QuedaFaltanteMm>0);
             ImplantacaoSanitaria ComAvisos(ImplantacaoSanitaria c) => new ImplantacaoSanitaria(c.Nome, c.Rede,
                 c.Pecas, c.Posicoes, comuns.Concat(c.Pendencias).Distinct().ToArray());
             return ordenados.Select(a => a.Reserva == null ? ComAvisos(a.Cenario) :
