@@ -84,6 +84,28 @@ namespace TrichesMEP.Hidro.Core.Tests.FerramentasMep
             else Assert.Throws<InvalidOperationException>(() => Calcular());
         }
 
+        [Fact]
+        public void MedeODesnivelQueOAjusteDoRamalPrecisaVencer()
+        {
+            // Tubos do journal de 22/12/2026: ramal nivelado e coletor a 1%, com 0,79 mm entre os eixos no cruzamento.
+            Ponto p0 = P(0, 151.7, -1.517), p1 = P(0, 406.2, -4.062), r0 = P(-519.3, 0, 0.794), r1 = P(-151.2, 0, 0.794);
+            PlanoJuncaoOrtogonal Calcular(double ajuste) => PlanoJuncaoOrtogonal.CalcularInspecaoHorizontal(p0, p1,
+                Somar(r0, P(0, 0, ajuste)), Somar(r1, P(0, 0, ajuste)), p1, r0, null, 2.54);
+            var erro = Assert.Throws<InvalidOperationException>(() => Calcular(0));
+            Assert.Contains("0,08 cm", erro.Message);
+
+            var medida = PlanoJuncaoOrtogonal.MedirInspecaoHorizontal(p0, p1, r0, r1, p1, r0, 2.54);
+            Assert.Equal(0.794, medida.DesnivelNoCruzamentoMm, 6);
+            Assert.Equal(1, medida.IndiceMantidoPrincipal);
+            Assert.Equal(0, medida.IndiceMantidoRamal);
+            Assert.Equal(0, Calcular(-medida.DesnivelNoCruzamentoMm).DesnivelNoCruzamentoMm, 6);
+        }
+
+        [Fact]
+        public void MedirMantemAsOutrasRecusasDaInspecao() =>
+            Assert.Throws<InvalidOperationException>(() => PlanoJuncaoOrtogonal.MedirInspecaoHorizontal(
+                P(0, 0), P(1200, 0), P(0, 0, 80), P(0, 2, 3000), null, null, 2.54));
+
         [Theory]
         [InlineData(-100, 90, 0, 100, 1000)] // centro coincidente com a ponta fixa do coletor
         [InlineData(-100, 98, 0, 1000, 100)] // sobra no ramal menor que o mínimo

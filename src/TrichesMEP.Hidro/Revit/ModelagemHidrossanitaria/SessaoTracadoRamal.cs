@@ -543,26 +543,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             try
             {
                 if ((acao == AcaoTracadoRamal.FixarDestino || acao == AcaoTracadoRamal.FixarPontoLivre) && !_estado.Fixado)
-                {
-                    // Congela coordenadas do modelo correspondentes ao clique, nunca pixels da tela.
-                    var atual = CapturarCamera();
-                    if (_destinoPedido.HasValue && _cameraPedido.MesmoEnquadramento(atual))
-                    {
-                        AplicarDestino(_destinoPedido.Value, acao == AcaoTracadoRamal.FixarDestino);
-                        if (_estado.Fixar())
-                            Log.Info($"Traçar Ramal: destino fixado, rota {_estado.Atual.Id}" +
-                                (NaPrincipal ? $", derivação na principal {TuboCapturado}." :
-                                 TuboCapturado.HasValue ? $", presa à ponta do tubo {TuboCapturado}." : ", ponto livre."));
-                    }
-                    else
-                    {
-                        _camera = atual;
-                        // Reavalia já no enquadramento novo: a prévia mostra o que o próximo clique fará e o aviso
-                        // fica até o cursor se mover.
-                        if (_cursor.HasValue) { _escalaCursor = atual.UnidadesPorPixel; AplicarDestino(_cursor.Value); }
-                        _erro = "A vista mudou durante o clique. Confira a prévia e clique novamente.";
-                    }
-                }
+                    acao = FixarNoClique(acao);
                 else if (acao == AcaoTracadoRamal.Alternar && _estado.PodeAlternar)
                 {
                     // O motivo de uma montagem recusada era da rota anterior: a nova volta ao aviso do destino.
@@ -575,7 +556,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     // Recalcular também ao voltar ao mesmo pixel, para a prévia coincidir com o próximo clique.
                     _estado.Ajustar(); _cursor = null; _erro = null;
                 }
-                else if (acao == AcaoTracadoRamal.Confirmar && _estado.PodeConfirmar)
+                if (acao == AcaoTracadoRamal.Confirmar && _estado.PodeConfirmar)
                 {
                     _previa.ExigirDisponivel();
                     var rota = _estado.Atual.Rota;
@@ -616,6 +597,29 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 // Habilita já: Esc ou clique enfileirados durante a montagem não podem esperar o próximo Idling.
                 if (!_descartada) { AtualizarBarra(); _entrada.FocarVista(); _entrada.HabilitarSeDisponivel(); }
             }
+        }
+
+        /// <summary>Em ponto livre, o clique esquerdo fixa e já confirma, para o traçado seguir de clique em clique.
+        /// A ligação a outro tubo, que encerra a sessão, e o botão direito esperam a confirmação.</summary>
+        private AcaoTracadoRamal FixarNoClique(AcaoTracadoRamal acao)
+        {
+            // Congela coordenadas do modelo correspondentes ao clique, nunca pixels da tela.
+            var atual = CapturarCamera();
+            if (!_destinoPedido.HasValue || !_cameraPedido.MesmoEnquadramento(atual))
+            {
+                _camera = atual;
+                // Reavalia já no enquadramento novo: a prévia mostra o que o próximo clique fará e o aviso
+                // fica até o cursor se mover.
+                if (_cursor.HasValue) { _escalaCursor = atual.UnidadesPorPixel; AplicarDestino(_cursor.Value); }
+                _erro = "A vista mudou durante o clique. Confira a prévia e clique novamente.";
+                return AcaoTracadoRamal.Nenhuma;
+            }
+            AplicarDestino(_destinoPedido.Value, acao == AcaoTracadoRamal.FixarDestino);
+            if (!_estado.Fixar()) return AcaoTracadoRamal.Nenhuma;
+            Log.Info($"Traçar Ramal: destino fixado, rota {_estado.Atual.Id}" +
+                (NaPrincipal ? $", derivação na principal {TuboCapturado}." :
+                 TuboCapturado.HasValue ? $", presa à ponta do tubo {TuboCapturado}." : ", ponto livre."));
+            return TuboCapturado.HasValue ? AcaoTracadoRamal.Nenhuma : _estado.Interpretar(acao);
         }
 
         private void Invalidar(string motivo) { _invalidada = true; _motivoInvalidacao = motivo; _entrada?.Suspender(); }

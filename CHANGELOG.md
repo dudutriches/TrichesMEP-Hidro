@@ -4,8 +4,16 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 ## [Não lançado]
 
+### Alterado
+
+- O **Conectar** com bocas desalinhadas mostra o ângulo e oferece girar o elemento móvel para alinhar e conectar, com os mesmos dois elementos. Antes, o comando recusava e pedia para usar o **Conectar e Alinhar**, com os cliques de novo.
+- No **Traçar Ramal**, um clique em ponto livre cria o trecho e a prévia seguinte já sai da ponta nova. O botão direito fixa o destino sem criar, para conferir antes. A ligação a outro tubo continua com dois cliques. Antes, todo trecho pedia um clique para fixar e outro para criar.
+- A **Criar Inspeção Horizontal** oferece subir ou descer o ramal quando os eixos dos dois tubos se cruzam em cotas diferentes, e mostra a medida e o trecho que acompanha o ajuste. A declividade do ramal não muda, e o ajuste para na primeira prumada ou ponta livre. Antes, acima de 0,5 mm o comando recusava sem dizer a diferença.
+- No **Traçar Ramal** com **Manter inclinação do tubo selecionado**, a ponta de um tubo horizontal abre o campo de inclinação, e a ponta alta de um tubo com queda oferece desenhar contra o escoamento. Antes, o comando recusava as duas. O tubo horizontal até DN 75 continua recusado, porque a luva não aceita a quebra até os 2% usuais.
+
 ### Corrigido
 
+- O **Traçar Ramal** trata como ponta o clique a menos de dois diâmetros da extremidade, onde a derivação não cabe. Antes, entre um e dois diâmetros, como de 10 a 20 cm num DN 100, o clique era sempre recusado.
 - No **One Click Modelling**, o ramal que termina num joelho de 45° encostado na boca de um coletor com a declividade mínima ou mais chega agora no eixo do tubo existente, e a diferença de queda fica nos trechos anteriores. Antes, o ramal chegava com outra inclinação, o joelho era recusado na montagem e a opção de tronco reto, igual à montagem original do escritório, não aparecia.
 - Quando o modelo já tem o joelho de 45° do tipo de tubo, as alternativas do **One Click Modelling** com joelho antes da boca não terminam mais num trecho menor que ele, que nunca montava. O ramal da caixa sifonada tem uma pequena folga de queda até a junção, para não ficar abaixo da declividade mínima depois do encaixe.
 

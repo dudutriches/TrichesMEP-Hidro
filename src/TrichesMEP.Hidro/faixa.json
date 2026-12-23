@@ -20,7 +20,7 @@
       "texto": "Traçar Ramal",
       "formato": "grande",
       "comando": "TrichesMEP.Hidro.Comandos.TracarRamal",
-      "dica": "Mantenha a inclinação do tubo ou informe outra. Clique na ponta para prolongar o tubo ou no corpo para abrir uma derivação. Clique para fixar o destino da prévia e pressione Enter para criar o ramal.",
+      "dica": "Mantenha a inclinação do tubo ou informe outra. Clique na ponta para prolongar o tubo ou no corpo para abrir uma derivação. Cada clique na planta cria um trecho e segue da ponta nova. Para ligar a outro tubo, clique nele e clique de novo. Esc encerra.",
       "icone": "tracar-ramal-faixa"
     },
     {
@@ -62,7 +62,7 @@
           "grupo": "Conectar",
           "icone": "conectar-elementos",
           "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.ConectarElementos",
-          "dica": "Escolha o elemento fixo e depois o móvel. O móvel se desloca até conectar as duas bocas. Os demais elementos pré-selecionados acompanham o movimento."
+          "dica": "Escolha o elemento fixo e depois o móvel. O móvel se desloca até conectar as duas bocas. Se elas estiverem desalinhadas, o comando oferece girar o móvel. Os demais elementos pré-selecionados acompanham o movimento."
         },
         {
           "id": "ConectarCadeia",

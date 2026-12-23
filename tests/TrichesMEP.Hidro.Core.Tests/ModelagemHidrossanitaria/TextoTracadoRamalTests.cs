@@ -34,7 +34,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
                 var estado = Com(3000, 500);
                 var painel = TextoTracadoRamal.Painel(estado, 1000, null, false, null, "Trecho criado.");
                 Assert.Equal("Prévia livre", painel.EstadoCurto);
-                Assert.Equal("Clique na planta para fixar o destino.", painel.Instrucao);
+                Assert.Equal("Clique na planta para criar o trecho e seguir.", painel.Instrucao);
                 Assert.Equal("Desvio a 45° no final", painel.NomeRota);
                 Assert.Equal("1 de 3", painel.OpcaoRota);
                 Assert.Equal("DN 100", painel.Diametro);
@@ -90,10 +90,10 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         }
 
         [Theory]
-        [InlineData(false, false, false, "Clique fixa o destino  ·  Botão direito fixa sem prender em ponta  ·  Esc encerra")]
-        [InlineData(false, true, false, "Clique fixa o destino  ·  Botão direito fixa sem prender em ponta  ·  Esc encerra")]
-        [InlineData(false, false, true, "Clique fixa o destino  ·  Botão direito fixa sem prender em ponta  ·  Espaço troca a rota (1/3)  ·  Esc encerra")]
-        [InlineData(false, true, true, "Clique fixa o destino  ·  Botão direito fixa sem prender em ponta  ·  Espaço troca a rota (1/3)  ·  Esc encerra")]
+        [InlineData(false, false, false, "Clique cria e segue  ·  Botão direito fixa sem prender em ponta  ·  Esc encerra")]
+        [InlineData(false, true, false, "Clique fixa a ligação  ·  Botão direito fixa sem prender em ponta  ·  Esc encerra")]
+        [InlineData(false, false, true, "Clique cria e segue  ·  Botão direito fixa sem prender em ponta  ·  Espaço troca a rota (1/3)  ·  Esc encerra")]
+        [InlineData(false, true, true, "Clique fixa a ligação  ·  Botão direito fixa sem prender em ponta  ·  Espaço troca a rota (1/3)  ·  Esc encerra")]
         [InlineData(true, false, false, "Clique ou Enter cria e segue  ·  Esc encerra")]
         [InlineData(true, true, false, "Clique ou Enter liga e encerra  ·  Esc encerra")]
         [InlineData(true, false, true, "Clique ou Enter cria e segue  ·  Espaço troca a rota (1/3)  ·  Esc encerra")]
@@ -120,11 +120,11 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         {
             var estado = Com(-500, 0);
             PainelTracadoRamal painel = TextoTracadoRamal.Painel(estado, 0, null, false, null, null);
-            Assert.Equal("Clique na planta para fixar o destino", painel.Titulo);
+            Assert.Equal("Clique na planta para criar o trecho e seguir", painel.Titulo);
             Assert.Equal("Indique um destino à frente da ponta selecionada.", painel.Dados);
             Assert.False(painel.PodeAlternar || painel.PodeAjustar || painel.PodeConfirmar);
             Assert.Null(painel.DicaAlternar);
-            Assert.Equal("Clique na planta para fixar o destino primeiro.", painel.DicaAjustar);
+            Assert.Equal("Fixe o destino primeiro: botão direito num ponto livre ou clique numa ligação.", painel.DicaAjustar);
             Assert.Equal(painel.DicaAjustar, painel.DicaConfirmar);
             Assert.Equal("Motivo.", TextoTracadoRamal.Painel(estado, 0, "Motivo.", false, null, null).Dados);
             Assert.StartsWith("Encerrar mantém os trechos já confirmados.", painel.Rodape);
@@ -153,12 +153,12 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             if (fixado) Assert.True(estado.Fixar());
             PainelTracadoRamal painel = TextoTracadoRamal.Painel(estado, 0, null, ocupada, liga ? 123 : (int?)null, null);
             Assert.Equal(ocupada ? "Montando o ramal…" : fixado ? "Destino fixado · clique de novo ou Enter para criar"
-                : "Clique na planta para fixar o destino", painel.Titulo);
+                : "Clique na planta para criar o trecho e seguir", painel.Titulo);
             Assert.Equal(!ocupada, painel.PodeAlternar);
             Assert.Equal(fixado && !ocupada, painel.PodeAjustar);
             Assert.Equal(fixado && !ocupada, painel.PodeConfirmar);
             Assert.Null(painel.DicaAlternar);
-            Assert.Equal(fixado ? null : "Clique na planta para fixar o destino primeiro.", painel.DicaAjustar);
+            Assert.Equal(fixado ? null : "Fixe o destino primeiro: botão direito num ponto livre ou clique numa ligação.", painel.DicaAjustar);
             Assert.Equal(liga ? "Liga os dois tubos e encerra: não sobra ponta livre para continuar." : painel.DicaAjustar, painel.DicaConfirmar);
         }
 

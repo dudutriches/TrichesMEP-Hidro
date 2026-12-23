@@ -51,6 +51,17 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
         /// escalar das direções até −0,95 (cerca de 18,19°), em qualquer projeto.</summary>
         public static readonly double ToleranciaDoConectarGraus = Math.Acos(0.95) * 180 / Math.PI;
 
+        /// <summary>Pergunta do Conectar quando só o desalinhamento impede a ligação; nula quando há par ou o motivo é outro.
+        /// O ângulo é o giro que o Conectar e Alinhar aplicaria ao móvel.</summary>
+        public static string PerguntaDeGiro(IReadOnlyList<ConectorMep> fixos, IReadOnlyList<ConectorMep> moveis)
+        {
+            if (Escolher(fixos, moveis, ToleranciaDoConectarGraus, exigirOpostos: true).Motivo != MotivoSemPar.MauAlinhamento) return null;
+            var par = Escolher(fixos, moveis, ToleranciaDoConectarGraus, exigirOpostos: false).Par;
+            double graus = Math.Abs(MovimentoMep.ParaOpor(par).Radianos) * 180 / Math.PI;
+            return $"Os conectores não estão alinhados. Girar o elemento móvel em {TextoTracadoRamal.Numero(graus, "0.#")}° para alinhar e conectar?" +
+                (moveis.Any(m => m.Ligado) ? "\n\nEle já está ligado a outras peças, e o giro pode deslocá-las." : "");
+        }
+
         /// <summary>Avalia todos os pares fixo × móvel e fica com o válido de menor distância entre origens.
         /// Com <paramref name="exigirOpostos"/>, o par só vale se o fixo apontar para o oposto do móvel dentro da tolerância.
         /// Se o par escolhido tem DN diferente, entra uma redução, peça reta: ele só vale com o desvio que a luva aceita.</summary>

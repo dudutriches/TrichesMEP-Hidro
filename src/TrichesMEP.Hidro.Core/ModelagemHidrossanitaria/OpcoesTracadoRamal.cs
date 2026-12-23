@@ -32,7 +32,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             if (corpo) return dn > dnPrincipal + TracadoRamal.ToleranciaDeDnMm
                 ? $"O ramal DN {Numero(dn)} precisa de uma principal com DN igual ou maior. O tubo escolhido é DN {Numero(dnPrincipal)}." : null;
             return System.Math.Abs(dn - dnPrincipal) > TracadoRamal.ToleranciaDeDnMm
-                ? $"A ponta é DN {Numero(dnPrincipal)}. Para ligar um ramal DN {Numero(dn)} por derivação, selecione o corpo do tubo." : null;
+                ? $"A ponta é DN {Numero(dnPrincipal)}. Para ligar um ramal DN {Numero(dn)} por derivação, selecione o corpo do tubo, a pelo menos dois diâmetros da extremidade." : null;
         }
     }
 }

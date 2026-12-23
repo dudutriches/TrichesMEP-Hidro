@@ -49,7 +49,13 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
         }
 
         internal static void AplicarSelecaoHorizontal(Pipe coletor, XYZ cliqueColetor, Pipe ramal, XYZ cliqueRamal,
-            Func<double, bool, double> escolherComprimento)
+            Func<double, bool, double> escolherComprimento) =>
+            AplicarSelecaoHorizontalComAjuste(coletor, cliqueColetor, ramal, cliqueRamal, escolherComprimento, null);
+
+        /// <summary>Com <paramref name="confirmarAjuste"/>, o ramal em outra cota sobe (positivo) ou desce até o eixo do
+        /// coletor, depois da confirmação. Sem ele, a diferença de cota é recusada.</summary>
+        internal static void AplicarSelecaoHorizontalComAjuste(Pipe coletor, XYZ cliqueColetor, Pipe ramal, XYZ cliqueRamal,
+            Func<double, bool, double> escolherComprimento, Func<double, string, bool> confirmarAjuste)
         {
             ValidarTubos(ramal, coletor);
             double minimo = MinimoMm(coletor.Document);
@@ -59,6 +65,19 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             var p1 = eixoP.GetEndPoint(1).EmMm();
             var r0 = eixoR.GetEndPoint(0).EmMm();
             var r1 = eixoR.GetEndPoint(1).EmMm();
+            double ajusteMm = 0;
+            if (confirmarAjuste != null)
+            {
+                var medicao = PlanoJuncaoOrtogonal.MedirInspecaoHorizontal(p0, p1, r0, r1, cliqueColetor?.EmMm(), cliqueRamal?.EmMm(), minimo);
+                if (Math.Abs(medicao.DesnivelNoCruzamentoMm) > Tolerancia * Mm + 1e-8)
+                {
+                    ajusteMm = -medicao.DesnivelNoCruzamentoMm;
+                    string alcance = ElevacaoDaChegada.Preparar(ramal, coletor, medicao.IndiceMantidoRamal, ajusteMm).Alcance;
+                    if (!confirmarAjuste(ajusteMm, alcance)) throw new OperationCanceledException();
+                    r0 = new Ponto(r0.X, r0.Y, r0.Z + ajusteMm);
+                    r1 = new Ponto(r1.X, r1.Y, r1.Z + ajusteMm);
+                }
+            }
             PlanoJuncaoOrtogonal PlanejarHorizontal(Ponto? medidaMm) =>
                 PlanoJuncaoOrtogonal.CalcularInspecaoHorizontal(p0, p1, r0, r1, cliqueColetor?.EmMm(),
                     cliqueRamal?.EmMm(), medidaMm, minimo);
@@ -76,7 +95,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             }
 
             Criar(ramal, coletor, direcoes.IndiceMantidoRamal, direcoes.IndiceMantidoPrincipal, escolherComprimento,
-                "Criar inspeção horizontal", Posicionar);
+                "Criar inspeção horizontal", Posicionar, ajusteMm);
         }
 
         private static int SaidaColetor(Pipe coluna, Pipe coletor, XYZ clique)
@@ -156,7 +175,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
         }
 
         private static void Criar(Pipe chegada, Pipe coletor, int indiceMantidoChegada, int indiceMantidoColetor,
-            Func<double, bool, double> escolherComprimento, string titulo, Func<PosicaoDeEncaixe> posicionar)
+            Func<double, bool, double> escolherComprimento, string titulo, Func<PosicaoDeEncaixe> posicionar, double ajusteMm = 0)
         {
             var doc = coletor.Document;
             double minimo = MinimoMm(doc);
@@ -164,7 +183,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             double comprimentoInspecaoMm = escolherComprimento(minimo, existente != null);
             if (!Medida.Positivo(comprimentoInspecaoMm) || comprimentoInspecaoMm <= minimo)
                 throw new InvalidOperationException("O comprimento A é insuficiente para criar o tubo de inspeção.");
-            Log.Info(FormattableString.Invariant($"{titulo}: chegada {chegada.Id.IntegerValue}, coletor {coletor.Id.IntegerValue}, A={comprimentoInspecaoMm:R} mm."));
+            Log.Info(FormattableString.Invariant($"{titulo}: chegada {chegada.Id.IntegerValue}, coletor {coletor.Id.IntegerValue}, A={comprimentoInspecaoMm:R} mm, ajuste de cota {ajusteMm:R} mm."));
             var ajustes = PipeSettings.GetPipeSettings(doc);
             if (ajustes.FittingAngleUsage == FittingAngleUsage.UseSpecificAngles && !ajustes.GetSpecificFittingAngleStatus(45))
                 throw new InvalidOperationException("Habilite 45° nas configurações de tubulação do projeto.");
@@ -202,6 +221,13 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                     RemoverJoelho(existente);
                     doc.Regenerate();
                 }
+                // Depois de retirar o joelho: ligado a ele, o ramal arrastaria o coletor.
+                ElevacaoDaChegada ajuste = null;
+                if (ajusteMm != 0)
+                {
+                    ajuste = ElevacaoDaChegada.Preparar(chegada, coletor, indiceMantidoChegada, ajusteMm);
+                    ajuste.Elevar();
+                }
                 var tronco = ParaEncaixe(coletor, indiceMantidoColetor, centro);
                 var trechoChegada = ParaEncaixe(chegada, indiceMantidoChegada, posicao.BocaNoEixo ?? posicao.VerticeJoelho);
                 tronco.Ajustar();
@@ -235,6 +261,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                         throw new InvalidOperationException("O Revit não conciliou os tipos de sistema da montagem com o coletor.");
                     tronco.Conferir(conferirSistema: false);
                     trechoChegada.Conferir(conferirSistema: false);
+                    ajuste?.Conferir();
                     if (posicao.BocaNoEixo != null)
                     {
                         TrechoParaEncaixe.ConferirDirecao(chegada, direcaoChegada);

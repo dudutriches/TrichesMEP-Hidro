@@ -36,6 +36,17 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             var juntos = SelecaoMep.PreSelecao(ui, filtro);
             Element fixo = SelecaoMep.Pedir(ui, filtro, "Escolha o elemento fixo");
             Element movel = SelecaoMep.Pedir(ui, filtro, "Escolha o elemento que vai se mover");
+            // O mesmo elemento nos dois cliques segue para a recusa de ExecutarElementos.
+            string giro = operacao == OperacaoDeConexao.Conectar && fixo.Id != movel.Id
+                ? EscolhaDePar.PerguntaDeGiro(ConectoresRevit.Ler(fixo), ConectoresRevit.Ler(movel)) : null;
+            if (giro != null)
+            {
+                Log.Info("Conectar: conectores desalinhados; oferecido Conectar e alinhar.");
+                bool aceito = Dialogos.Perguntar(giro);
+                Log.Info("Conectar: giro " + (aceito ? "aceito." : "recusado pelo usuário."));
+                if (!aceito) throw new OperationCanceledException();
+                operacao = OperacaoDeConexao.ConectarAlinhar;
+            }
             ElementId original = movel.Id;
             ElementId final = ExecutarElementos(d, fixo, movel, juntos.Select(e => e.Id).ToList(), operacao);
             if (final != original)
