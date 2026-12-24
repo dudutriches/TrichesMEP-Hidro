@@ -1,5 +1,16 @@
 # Ícones e botões do Hidro
 
+## Ícone do Analisar Shafts
+
+O botão Analisar Shafts tem desenho próprio: um piso cinza e, sobre ele, o shaft no verde da família `Shaft_Sugerido_TrichesMEP`, aberto na frente, com dois tubos dentro, o de esgoto e o de ventilação, cada um com uma luva azul.
+
+- **Script:** `tools/desenhar-icones-3d.ps1 -Icone analisar-shafts` desenha a cena com o traçador, a câmera e as rampas de azul e de cinza do Conectar Prumada. O verde tem rampa própria, em torno da cor da família (RGB 0, 150, 70). Para gerar os três tamanhos, siga o [README dos ícones](../src/TrichesMEP.Hidro/Icons/README.md).
+- **Peso:** a arte de 128 px tem 977 DIP² de tinta no quadro de 45,6 DIP. Estudos, ao lado, tem 938 no mesmo quadro. A diferença equivale a 2% no tamanho do desenho, e o preparo não precisa de fator.
+- **Tamanho na faixa:** o nome do botão pede duas linhas, porque numa só não cabe nos 80 DIP de largura. Com elas, a imagem de 48 DIP não cabe na altura do botão e deve aparecer a 32 DIP, como a do One Click Modelling. Nesse quadro, a tinta cai para 481 DIP². Ainda não conferido no Revit.
+- **Leitura:** a 32 px, os dois tubos, as luvas e as paredes aparecem separados. A 16 px, ficam os dois tubos entre as paredes verdes.
+
+O botão exige o Loader novo, então a instalação precisa de `tools\instalar.ps1 -AtualizarLoader`, com o Revit fechado.
+
 ## Vão igual entre os desenhos da Modelagem
 
 Na conferência da r04 no Revit, o usuário pediu para padronizar o espaço entre Ventilação, Ferramentas MEP e Criar Junções.

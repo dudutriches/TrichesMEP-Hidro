@@ -31,3 +31,11 @@ A janela de Estudos usa imagens próprias em `ui/estudos-preliminares/`, porque 
 ## Lista Ventilação
 
 O item Ventilar Ramal usa `ventilar-ramal`. As artes da lista (`originais/ventilacao.png`, o terminal de ventilação em vista frontal) e do Conectar Prumada (`originais/conectar-prumada.png`) não vieram do ImageGen. O script `tools/desenhar-icones-3d.ps1 -Icone <ventilacao|conectar-prumada>` monta a cena em 3D e usa as rampas de cor medidas no Tê aprovado. Depois de mudar o script, rode-o para o ícone alterado e execute `tools/preparar-icones.ps1 -SomenteAmpliados`.
+
+## Analisar Shafts
+
+A arte `originais/analisar-shafts.png` também vem de `tools/desenhar-icones-3d.ps1`, com `-Icone analisar-shafts`. O filtro `-SomenteAmpliados` não a inclui, porque prepara só Traçar Ramal e as listas da Modelagem. Sem o filtro, o preparo regrava todos os ícones da pasta. Para gerar só os três tamanhos dela:
+
+1. Copie o original para a subpasta `originais\` de uma pasta temporária.
+2. Execute `tools/preparar-icones.ps1 -PastaIcones <pasta temporária>`.
+3. Copie os três `analisar-shafts_*.png` de volta para esta pasta.

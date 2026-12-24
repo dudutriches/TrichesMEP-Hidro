@@ -1,14 +1,16 @@
-# Desenha artes 3D de icones da lista Ventilacao por ray marching de SDF, nas imagens de referencia do usuario:
+# Desenha artes 3D de icones da faixa por ray marching de SDF:
 # - conectar-prumada: prumada com a boca aberta, juncao de 45 graus, joelho de 45 graus encaixado e a
-#   ventilacao descendo paralela;
+#   ventilacao descendo paralela, como na imagem de referencia do usuario;
 # - ventilacao: terminal de ventilacao (corpo, 4 aletas, nervuras e chapeu conico) sobre um toco de tubo,
-#   em vista frontal, como a foto (pedido do usuario em 17/12/2026: vista frontal e sem ondas).
-# A cor sai das rampas medidas no Te aprovado (Icons/originais/te.png); no fim o script imprime os mesmos
-# percentis, para comparar com os do Te.
+#   em vista frontal, como a foto do usuario (pedido dele em 17/12/2026: vista frontal e sem ondas);
+# - analisar-shafts: piso cinza e, sobre ele, o shaft no verde da familia Shaft_Sugerido_TrichesMEP, aberto na
+#   frente, com dois tubos dentro, o de esgoto e o de ventilacao, cada um com uma luva azul.
+# O azul e o cinza saem das rampas medidas no Te aprovado (Icons/originais/te.png); no fim o script imprime os
+# mesmos percentis, para comparar com os do Te.
 # Uso: powershell -NoProfile -ExecutionPolicy Bypass -File tools\desenhar-icones-3d.ps1 -Icone ventilacao
-# Depois: tools\preparar-icones.ps1 -SomenteAmpliados
+# Depois: tools\preparar-icones.ps1 -SomenteAmpliados. Esse filtro deixa o analisar-shafts de fora: veja Icons/README.md.
 param(
-    [Parameter(Mandatory = $true)][ValidateSet('conectar-prumada', 'ventilacao')][string]$Icone,
+    [Parameter(Mandatory = $true)][ValidateSet('conectar-prumada', 'ventilacao', 'analisar-shafts')][string]$Icone,
     [string]$Saida = ''
 )
 $ErrorActionPreference = 'Stop'
@@ -50,6 +52,11 @@ public static class ArteIcone3d {
     const double VNucleo = 0.85, VNervura = 1.12, VLarguraNervura = 0.15, FaseNervuras = -60;
     const double VChapeu = 1.26, VAba = 0.10, VApice = 0.40;
     const int VAletas = 4, VNervuras = 6;
+    // Shaft, na mesma unidade da prumada, com z = 0 no topo do piso: paredes verdes no fundo e nos lados, frente
+    // aberta. O piso passa SBorda das paredes, em planta, e os tubos sobem STuboAcima delas.
+    const double SMeiaLargura = 2.45, SMeiaProfundidade = 1.10, SAltura = 3.9, SBorda = 0.50;
+    const double SEspessuraPiso = 0.42, SEspessuraParede = 0.32, SEspessuraLuva = 0.13;
+    const double SRaioEsgoto = 0.74, SEsgotoX = -1.05, SRaioVent = 0.48, SVentX = 0.95, STuboAcima = 0.95;
     // Pesos da luz; a soma vira a posicao na rampa de cor. Direcoes na base da camera (direita, cima, para a camera).
     const double Ambiente = 0.18, Ceu = 0.12, Chave = 0.75, Enchimento = 0.10, Borda = 0.12;
     const double Brilho = 0.6, Expoente = 28, Interior = 0.72, Contorno = 0.25, Escuro = 0.55;
@@ -57,17 +64,20 @@ public static class ArteIcone3d {
     const double EnchX = 0.75, EnchY = -0.10, EnchZ = 0.65;
     const double BordaX = 0.35, BordaY = 0.55, BordaZ = -0.75;
     // Luz de faixa horizontal, so para o brilho: tubos em pe so pegam brilho de uma luz baixa.
-    const double Faixa = 0.36, FaixaExp = 24, FaixaX = -0.75, FaixaZ = 0.66, ExtraCinza = 0.05;
+    const double Faixa = 0.36, FaixaExp = 24, FaixaX = -0.75, FaixaZ = 0.66, ExtraCinza = 0.05, ExtraVerde = 0.16;
 
     // Rampas medidas no te.png (percentis 2, 10, 25, 50, 75, 90 e 98 da luminancia), mais as pontas.
     static readonly double[,] Azul = { {0.00,1,45,112}, {0.18,1,61,142}, {0.32,1,70,165}, {0.48,1,86,195}, {0.64,9,113,229},
         {0.80,41,138,249}, {0.90,94,167,251}, {1.00,143,192,252}, {1.25,205,228,254} };
     static readonly double[,] Cinza = { {0.00,52,56,64}, {0.18,68,72,81}, {0.32,109,113,123}, {0.48,155,158,169}, {0.64,187,191,202},
         {0.80,210,213,224}, {0.90,226,229,240}, {1.00,241,243,250}, {1.25,252,252,254} };
+    // Verde da familia Shaft_Sugerido_TrichesMEP (RGB 0, 150, 70) no meio da rampa, nas posicoes de luz das outras duas.
+    static readonly double[,] Verde = { {0.00,0,72,34}, {0.18,0,94,44}, {0.32,0,112,52}, {0.48,0,132,62}, {0.64,6,152,72},
+        {0.80,40,180,100}, {0.90,94,208,142}, {1.00,146,228,180}, {1.25,210,247,224} };
 
     static double ts, zE;
     static V3 dirRamal, p0, centroJoelho, meioFaixa;
-    static bool ventilacao;
+    static bool ventilacao, shaft;
 
     static void Preparar() {
         double s2 = Math.Sqrt(2);
@@ -118,9 +128,42 @@ public static class ArteIcone3d {
         return Math.Min((p - e0).Len(), (p - e1).Len()) - r;
     }
 
-    // Material: 0 tubo cinza, 1 conexao azul, 2 parede interna do tubo, 3 nucleo escuro do terminal.
+    // Caixa centrada em c, de meias medidas m, com as arestas arredondadas em rr.
+    static double Caixa(V3 p, V3 c, V3 m, double rr) {
+        double qx = Math.Abs(p.X - c.X) - (m.X - rr), qy = Math.Abs(p.Y - c.Y) - (m.Y - rr), qz = Math.Abs(p.Z - c.Z) - (m.Z - rr);
+        double ox = Math.Max(qx, 0), oy = Math.Max(qy, 0), oz = Math.Max(qz, 0);
+        return Math.Sqrt(ox * ox + oy * oy + oz * oz) + Math.Min(Math.Max(qx, Math.Max(qy, qz)), 0) - rr;
+    }
+
+    // Material: 0 tubo ou piso cinza, 1 conexao azul, 2 parede interna do tubo, 3 nucleo escuro do terminal, 4 shaft verde.
     static double Cena(V3 p, out int mat) {
-        return ventilacao ? CenaVentilacao(p, out mat) : CenaPrumada(p, out mat);
+        return shaft ? CenaShaft(p, out mat) : ventilacao ? CenaVentilacao(p, out mat) : CenaPrumada(p, out mat);
+    }
+
+    static double CenaShaft(V3 p, out int mat) {
+        const double meioPiso = SEspessuraPiso / 2, meiaParede = SEspessuraParede / 2, meiaAltura = SAltura / 2;
+        double piso = Caixa(p, new V3(0, 0, -meioPiso), new V3(SMeiaLargura + SBorda, SMeiaProfundidade + SBorda, meioPiso), 0.06);
+        double fundo = Caixa(p, new V3(0, SMeiaProfundidade - meiaParede, meiaAltura),
+                             new V3(SMeiaLargura, meiaParede, meiaAltura), 0.05);
+        // Os dois lados sao um so, espelhado em x = 0.
+        double lado = Caixa(new V3(Math.Abs(p.X), p.Y, p.Z), new V3(SMeiaLargura - meiaParede, 0, meiaAltura),
+                            new V3(meiaParede, SMeiaProfundidade, meiaAltura), 0.05);
+        double verde = Math.Min(fundo, lado);
+
+        bool dentroDoEsgoto, dentroDaVent;
+        const double topo = SAltura + STuboAcima;
+        double esgoto = TuboOco(p - new V3(SEsgotoX, 0, 0), SRaioEsgoto - 0.15, SRaioEsgoto, 0, topo, 0.035, out dentroDoEsgoto);
+        double vent = TuboOco(p - new V3(SVentX, 0, 0), SRaioVent - 0.12, SRaioVent, 0, topo, 0.03, out dentroDaVent);
+        double azul = Math.Min(Luva(p, SEsgotoX, SRaioEsgoto, 1.35, 0.55), Luva(p, SVentX, SRaioVent, 2.55, 0.42));
+
+        double d = Math.Min(Math.Min(piso, verde), Math.Min(azul, Math.Min(esgoto, vent)));
+        bool interno = (d == esgoto && dentroDoEsgoto) || (d == vent && dentroDaVent);
+        mat = d == azul ? 1 : d == verde ? 4 : interno ? 2 : 0;
+        return d;
+    }
+
+    static double Luva(V3 p, double x, double raioDoTubo, double z, double meiaAltura) {
+        return Cilindro(p, new V3(x, 0, z - meiaAltura), new V3(x, 0, z + meiaAltura), raioDoTubo + SEspessuraLuva, 0.05);
     }
 
     static double CenaVentilacao(V3 p, out int mat) {
@@ -151,16 +194,12 @@ public static class ArteIcone3d {
 
     // Nervuras verticais entre as aletas; a primeira fica de frente para a camera (azimute 30 graus).
     static double Nervuras(V3 p, double z0, double z1) {
-        const double rr = 0.03;
         double passo = 2 * Math.PI / VNervuras, fase = FaseNervuras * Math.PI / 180;
         double a = fase + Math.Round((Math.Atan2(p.Y, p.X) - fase) / passo) * passo;
         double radial = p.X * Math.Cos(a) + p.Y * Math.Sin(a), lateral = -p.X * Math.Sin(a) + p.Y * Math.Cos(a);
         double r0 = VNucleo - 0.05;
-        double qx = Math.Abs(radial - 0.5 * (r0 + VNervura)) - (0.5 * (VNervura - r0) - rr);
-        double qy = Math.Abs(lateral) - (0.5 * VLarguraNervura - rr);
-        double qz = Math.Abs(p.Z - 0.5 * (z0 + z1)) - (0.5 * (z1 - z0) - rr);
-        double ox = Math.Max(qx, 0), oy = Math.Max(qy, 0), oz = Math.Max(qz, 0);
-        return Math.Sqrt(ox * ox + oy * oy + oz * oz) + Math.Min(Math.Max(qx, Math.Max(qy, qz)), 0) - rr;
+        return Caixa(new V3(radial, lateral, p.Z), new V3(0.5 * (r0 + VNervura), 0, 0.5 * (z0 + z1)),
+                     new V3(0.5 * (VNervura - r0), 0.5 * VLarguraNervura, 0.5 * (z1 - z0)), 0.03);
     }
 
     static double CenaPrumada(V3 p, out int mat) {
@@ -249,11 +288,12 @@ public static class ArteIcone3d {
         s += Brilho * Math.Pow(Math.Max(0, n.Dot(meio)), Expoente) * sh;
         s += Faixa * Math.Pow(Math.Max(0, n.Dot(meioFaixa)), FaixaExp) * ao;
         if (mat == 0 || mat == 2) s += ExtraCinza * ao;
+        if (mat == 4) s += ExtraVerde;
         // Escurece a borda da silhueta, como o contorno discreto das artes aprovadas.
         s *= 1 - Contorno * (1 - Clamp(n.Dot(paraCamera) / 0.35, 0, 1));
         if (mat == 2) s *= Interior;
         if (mat == 3) s *= Escuro;
-        return Rampa(mat == 1 || mat == 3 ? Azul : Cinza, s);
+        return Rampa(mat == 4 ? Verde : mat == 1 || mat == 3 ? Azul : Cinza, s);
     }
 
     // Percentis de luminancia dos pixels azuis e cinza opacos, no mesmo criterio usado para medir o te.png.
@@ -283,13 +323,14 @@ public static class ArteIcone3d {
     public static Bitmap Desenhar(string icone, int tamanho, int amostras, int margem) {
         Preparar();
         ventilacao = icone == "ventilacao";
+        shaft = icone == "analisar-shafts";
         double el = (ventilacao ? VElevacao : Elevacao) * Math.PI / 180, az = Azimute * Math.PI / 180;
         V3 paraCamera = new V3(Math.Cos(el) * Math.Sin(az), -Math.Cos(el) * Math.Cos(az), Math.Sin(el));
         V3 frente = -paraCamera;
         V3 direita = V3.Cross(frente, new V3(0, 0, 1)).Norm();
         V3 cima = V3.Cross(direita, frente).Norm();
-        V3 centro = ventilacao
-            ? new V3(0, 0, 0.5 * (-VTuboAbaixo + VAlturaCorpo + VAletas * VPasso + VAba + VApice))
+        V3 centro = shaft ? new V3(0, 0, 0.5 * (SAltura + STuboAcima - SEspessuraPiso))
+            : ventilacao ? new V3(0, 0, 0.5 * (-VTuboAbaixo + VAlturaCorpo + VAletas * VPasso + VAba + VApice))
             : new V3(D / 2, 0, (Base + Hj + CorpoAcima + TopoAcima) / 2);
 
         // Passe grosseiro para enquadrar a figura com a margem pedida.

@@ -260,6 +260,7 @@ namespace TrichesMEP.Hidro.Loader.Tests
 
         [Theory]
         [InlineData("estudos-preliminares", 128, 32)]
+        [InlineData("analisar-shafts", 128, 32)]
         [InlineData("relatorio", 128, 32)]
         [InlineData("tracar-ramal", 128, 32)]
         [InlineData("estudos-preliminares", 32, 32)]
