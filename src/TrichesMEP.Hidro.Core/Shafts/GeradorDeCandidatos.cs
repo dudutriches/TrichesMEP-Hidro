@@ -73,7 +73,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
             // Em face mais curta que o shaft, o centro só não passa das pontas dela.
             double comprimentoMm = maisProxima.Face.ComprimentoMm;
-            double margemMm = comprimentoMm >= dimensoes.LarguraMm ? dimensoes.LarguraMm / 2 : 0;
+            double margemMm = comprimentoMm >= dimensoes.LarguraMm - Medida.Epsilon ? dimensoes.LarguraMm / 2 : 0;
             double centroNaFaceMm = Math.Max(margemMm, Math.Min(comprimentoMm - margemMm, maisProxima.Posicao.AoLongoMm));
             return maisProxima.Face.Local(centroNaFaceMm, dimensoes, doUsuario: true);
         }

@@ -207,6 +207,32 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal("5150 3940 5360 4150", Caixa(Gerador().DoUsuario(new Ponto(5200, 4140, 0), Lado210)));
         }
 
+        [Theory]
+        [InlineData(0)]
+        [InlineData(17)]
+        [InlineData(30)]
+        [InlineData(45)]
+        [InlineData(73)]
+        public void CliqueEmFaceDoTamanhoDoShaftFicaRenteNoPilarGirado(double giroGraus)
+        {
+            // girada, a face de 300 mm mede uma fração a menos: continua a ser do tamanho do shaft
+            double cos = Math.Cos(giroGraus * Math.PI / 180), sen = Math.Sin(giroGraus * Math.PI / 180);
+            Ponto Girado(double x, double y) =>
+                new Ponto(CentroDoPilar.X + x * cos - y * sen, CentroDoPilar.Y + x * sen + y * cos, 0);
+            GeradorDeCandidatos gerador = GeradorCom(Contorno("P1", CategoriaDoPrisma.Pilar,
+                Girado(-150, -150), Girado(150, -150), Girado(150, 150), Girado(-150, 150)));
+            var daLarguraDaFace = new DimensoesDoShaft(300, 210);
+
+            // a 40 mm do início da face sul e 60 mm para fora dela
+            LocalDeShaft local = gerador.DoUsuario(Girado(-110, -210), daLarguraDaFace);
+
+            LocalDeShaft gerado = gerador.Gerar(daLarguraDaFace).Single(l => l.Face == local.Face);
+            Assert.Equal(gerado.Centro.X, local.Centro.X, 6);
+            Assert.Equal(gerado.Centro.Y, local.Centro.Y, 6);
+            Assert.Equal(255, (local.Centro.X - CentroDoPilar.X) * sen - (local.Centro.Y - CentroDoPilar.Y) * cos, 6);
+            AssertLivre(gerador.Verificar(local));
+        }
+
         [Fact]
         public void CliqueDentroDoPilarFicaPorFora()
         {
