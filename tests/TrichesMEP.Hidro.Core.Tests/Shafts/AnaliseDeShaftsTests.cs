@@ -34,6 +34,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             PredioFicticio.Bloco("V1", CategoriaDoPrisma.Viga, 9700, 0, 9900, 8000, 2950, 3150),
             PredioFicticio.Bloco("V0", CategoriaDoPrisma.Viga, 9700, 0, 9900, 8000, -500, 0));
 
+        private static PavimentoLido Sem(PavimentoLido predio, string referencia) => new PavimentoLido(predio.NivelMm,
+            predio.NivelAcimaMm, predio.Elementos.Where(e => e.Referencia != referencia).ToList());
+
         private static Prisma ParedeAoNorte() => PredioFicticio.Bloco("W1", CategoriaDoPrisma.ParedeLeve, 2000, 6000, 8000, 6150, 0, 3000);
 
         private static Prisma Forro(double topoMm) =>
@@ -144,15 +147,13 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Fact]
         public void DestinoSemPeDireitoEmbaixoNaoAnalisa()
         {
-            var semForro = new PavimentoLido(-AlturaDoPavimentoMm, 0, Abaixo().Elementos.Where(e => e.Referencia != "F1").ToList());
-            AssertRecusa("pé-direito", Pedido(abaixo: semForro, destinos: new[] { FachadaLeste }));
+            AssertRecusa("pé-direito", Pedido(abaixo: Sem(Abaixo(), "F1"), destinos: new[] { FachadaLeste }));
         }
 
         [Fact]
         public void PavimentoDeBaixoSemDestinoNaoPrecisaDeAlturas()
         {
-            var semForro = new PavimentoLido(-AlturaDoPavimentoMm, 0, Abaixo().Elementos.Where(e => e.Referencia != "F1").ToList());
-            Assert.Null(AnaliseDeShafts.MotivoParaNaoAnalisar(Pedido(abaixo: semForro)));
+            Assert.Null(AnaliseDeShafts.MotivoParaNaoAnalisar(Pedido(abaixo: Sem(Abaixo(), "F1"))));
         }
 
         [Fact]
@@ -391,29 +392,60 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Contains("Solto no ambiente: pede aval da ARQ", local.Avisos);
         }
 
-        [Fact]
-        public void ComAEstruturaLidaEhConferido()
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ComAEstruturaLidaEhConferido(bool comDestino)
         {
-            ResultadoDaAnalise resultado = Analisar(Pedido(ComEstruturaCompleta()));
+            ResultadoDaAnalise resultado = Analisar(comDestino
+                ? Pedido(ComEstruturaCompleta(), Abaixo(ComEstruturaCompleta()), destinos: new[] { DestinoNoMeio })
+                : Pedido(ComEstruturaCompleta()));
             Assert.True(resultado.Conferido);
             Assert.Empty(resultado.Pendencias);
+            Assert.DoesNotContain(resultado.Avisos, a => a.Contains("viga"));
             Assert.NotEmpty(resultado.Locais);
         }
 
         [Theory]
-        [InlineData("V1", "viga do teto")]
-        [InlineData("V0", "viga do piso")]
+        [InlineData("L1", "laje do teto")]
         [InlineData("L0", "laje do piso")]
-        public void SemEstruturaLidaNaoEhConferido(string faltando, string oQueFalta)
+        public void SemLajeLidaNaoEhConferido(string faltando, string oQueFalta)
         {
-            PavimentoLido completo = ComEstruturaCompleta();
-            var predio = new PavimentoLido(completo.NivelMm, completo.NivelAcimaMm,
-                completo.Elementos.Where(e => e.Referencia != faltando).ToList());
-
-            ResultadoDaAnalise resultado = Analisar(Pedido(predio));
+            ResultadoDaAnalise resultado = Analisar(Pedido(Sem(ComEstruturaCompleta(), faltando),
+                alturas: Informadas(alturaAteALajeMm: 3000)));
 
             Assert.False(resultado.Conferido);
             Assert.Contains(oQueFalta, Assert.Single(resultado.Pendencias));
+        }
+
+        /// <summary>Prédio de laje plana não tem viga, e a análise não sabe se ela faltou na leitura.</summary>
+        [Theory]
+        [InlineData("V1", "Nenhuma viga do teto lida: as rotas não foram conferidas contra vigas.")]
+        [InlineData("V0", "Nenhuma viga do piso lida: a descida do shaft não foi conferida contra vigas.")]
+        public void SemVigaLidaSoAvisa(string faltando, string aviso)
+        {
+            ResultadoDaAnalise resultado = Analisar(Pedido(Sem(ComEstruturaCompleta(), faltando)));
+
+            Assert.True(resultado.Conferido);
+            Assert.Contains(aviso + " Se o prédio tem vigas, confira o vínculo da estrutura.", resultado.Avisos);
+            Assert.Single(resultado.Avisos, a => a.Contains("viga"));
+        }
+
+        [Fact]
+        public void ComDestinoAEstruturaEntreOsPavimentosEhLidaPelosDoisLados()
+        {
+            // O analisado está completo; no de baixo faltam a laje e a viga do teto, que são o piso do analisado.
+            PavimentoLido completo = ComEstruturaCompleta();
+            ResultadoDaAnalise resultado = Analisar(Pedido(completo, Abaixo(Sem(Sem(completo, "L1"), "V1")),
+                alturasDoAbaixo: Informadas(alturaAteALajeMm: 3000), destinos: new[] { DestinoNoMeio }));
+
+            Assert.Equal(new[]
+            {
+                "Nenhuma laje do piso lida: a borda e as aberturas da laje sob o shaft não foram conferidas, e a rota até o " +
+                    "destino não foi conferida contra ela.",
+            }, resultado.Pendencias);
+            Assert.Contains("Nenhuma viga do piso lida: a descida do shaft e a rota até o destino não foram conferidas contra " +
+                "vigas. Se o prédio tem vigas, confira o vínculo da estrutura.", resultado.Avisos);
         }
 
         [Fact]
@@ -558,7 +590,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             // A 20 mm da face oeste do pilar: a célula da prumada é bloqueada.
             ResultadoDaAnalise resultado = Analisar(Pedido(prumadas: new[] { Prumada("TQ-7", 4830, 4000) }));
 
-            Assert.Contains("TQ-7", Assert.Single(resultado.Avisos));
+            Assert.Single(resultado.Avisos, a => a.Contains("TQ-7"));
             Assert.NotEmpty(resultado.Locais);
         }
 

@@ -95,7 +95,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
             IReadOnlyList<LocalAnalisado> ordenados = Ordenar(locais.Select(l => l.Fechar()));
             return new ResultadoDaAnalise(ManterNaLista(ordenados), ordenados.Where(l => !l.Viavel && !l.Local.DoUsuario).ToList(),
-                pedido.PendenciasDaLeitura.Concat(PendenciasDaEstrutura(pedido.Analisado)).ToList(), avisos);
+                pedido.PendenciasDaLeitura.Concat(PendenciasDaEstrutura(pedido)).ToList(), avisos);
         }
 
         /// <summary>Viáveis antes dos reprovados; depois a faixa de comprimento, a maior sobra, o menor comprimento e a posição.
@@ -185,6 +185,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (entreforro != null) avisos.Add(entreforro);
             if (alturasDoAbaixo != null && EntreforroBaixo(alturasDoAbaixo, Abaixo, tuboDoTrecho2, pedido.DescidaDaCurvaMm) is string doAbaixo)
                 avisos.Add(doAbaixo);
+            avisos.AddRange(AvisosDasVigas(pedido));
             return avisos;
         }
 
@@ -208,16 +209,28 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 $"{Numero(tubo.DeclividadePercentual * 10)} mm por metro de rota.";
         }
 
-        private static IEnumerable<string> PendenciasDaEstrutura(PavimentoLido analisado)
+        // A laje e as vigas entre os dois pavimentos são o piso de um e o teto do outro: com destino, faltam quando um dos
+        // lados não as leu.
+        private static IEnumerable<string> PendenciasDaEstrutura(PedidoDeAnalise pedido)
         {
-            if (analisado.LajesDoTeto.Count == 0)
+            bool comDestino = pedido.Destinos.Count > 0;
+            if (pedido.Analisado.LajesDoTeto.Count == 0)
                 yield return "Nenhuma laje do teto lida: o fundo da laje e o contorno do prédio não foram conferidos.";
-            if (analisado.VigasDoTeto.Count == 0)
-                yield return "Nenhuma viga do teto lida: as rotas não foram conferidas contra vigas.";
-            if (analisado.LajesDoPiso.Count == 0)
-                yield return "Nenhuma laje do piso lida: a borda e as aberturas da laje sob o shaft não foram conferidas.";
-            if (analisado.VigasDoPiso.Count == 0)
-                yield return "Nenhuma viga do piso lida: a descida do shaft não foi conferida contra vigas.";
+            if (pedido.Analisado.LajesDoPiso.Count == 0 || (comDestino && pedido.Abaixo.LajesDoTeto.Count == 0))
+                yield return "Nenhuma laje do piso lida: a borda e as aberturas da laje sob o shaft não foram conferidas" +
+                    (comDestino ? ", e a rota até o destino não foi conferida contra ela." : ".");
+        }
+
+        // Aviso, e não pendência: prédio de laje plana não tem viga, e daqui não dá para saber se ela faltou na leitura.
+        private static IEnumerable<string> AvisosDasVigas(PedidoDeAnalise pedido)
+        {
+            const string seHaVigas = " contra vigas. Se o prédio tem vigas, confira o vínculo da estrutura.";
+            bool comDestino = pedido.Destinos.Count > 0;
+            if (pedido.Analisado.VigasDoTeto.Count == 0)
+                yield return "Nenhuma viga do teto lida: as rotas não foram conferidas" + seHaVigas;
+            if (pedido.Analisado.VigasDoPiso.Count == 0 || (comDestino && pedido.Abaixo.VigasDoTeto.Count == 0))
+                yield return "Nenhuma viga do piso lida: " + (comDestino
+                    ? "a descida do shaft e a rota até o destino não foram conferidas" : "a descida do shaft não foi conferida") + seHaVigas;
         }
 
         // Percorre em ordem: do achado sai o que está no lugar de um já mantido, em qualquer apoio, o vizinho de um já
