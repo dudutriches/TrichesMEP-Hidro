@@ -270,6 +270,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [InlineData(0, new double[] { 0, 3000, 6000 })] // calçada e patamar saem
         [InlineData(7500, new double[] { 0, 3000, 6000, 7500 })] // sem piso, e a exatos 1,5 m do vizinho
         [InlineData(-520, new double[] { -520, 3000, 6000 })] // o da vista fica no lugar do vizinho, mesmo com menos área
+        [InlineData(1440, new double[] { 1440, 3000, 6000 })] // a calçada perdeu para o térreo e não volta quando a vista o tira
         public void PavimentosSaoOsNiveisComPisoEODaVista(double daVistaMm, double[] esperados)
         {
             AssertPavimentos(esperados, Niveis, Pisos, daVistaMm);

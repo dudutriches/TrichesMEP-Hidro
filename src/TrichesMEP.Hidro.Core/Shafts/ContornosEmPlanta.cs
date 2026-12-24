@@ -13,8 +13,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
         // Mais curta que isto, a aresta não diz para onde o elemento está virado.
         private const double ArestaMinimaMm = 50;
 
-        /// <summary>Laço dentro de outro é furo dele, e laço dentro do furo é outra região, em qualquer ordem e sentido. O laço
-        /// sem área, que o Revit também entrega, sai: um furo assim derrubaria a laje inteira.</summary>
+        /// <summary>Os laços de uma face só: os de duas faces, como a de cima e a de baixo da laje, se anulam. Laço dentro de
+        /// outro é furo dele, e laço dentro do furo é outra região, em qualquer ordem e sentido. O laço sem área, que o Revit
+        /// também entrega, sai: um furo assim derrubaria a laje inteira.</summary>
         public static IReadOnlyList<RegiaoEmPlanta> Separar(IEnumerable<IReadOnlyList<Ponto>> lacos)
         {
             var externos = new List<(RegiaoEmPlanta Contorno, List<RegiaoEmPlanta> Furos)>();
@@ -52,7 +53,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <param name="paredes">As paredes na altura do elemento.</param>
         public static RegiaoEmPlanta Vao(IReadOnlyList<IReadOnlyList<Ponto>> partes, IEnumerable<RegiaoEmPlanta> paredes)
         {
-            var naParede = paredes.Select(parede => VaoNaParede.Medir(partes, parede)).Where(vao => vao.Regiao != null)
+            var naParede = paredes.SelectMany(parede => VaoNaParede.Medir(partes, parede)).Where(vao => vao.Regiao != null)
                 .OrderByDescending(vao => Medida.SemRuido(vao.SomaDasPartesMm)).FirstOrDefault();
             return naParede.Regiao ?? MenorRetangulo(partes);
         }

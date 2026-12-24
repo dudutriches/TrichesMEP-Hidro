@@ -158,10 +158,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 .Select(areas => (NivelMm: areas.Key, AreaM2: Medida.SemRuido(areas.Sum())))
                 .Where(nivel => nivel.AreaM2 >= AreaMinimaDoPavimentoM2);
 
-            // O da vista entra antes de todos, e os outros, do maior para o menor. Perto demais de um que já ficou, o nível sai.
-            var pavimentos = new List<double> { daVistaMm };
+            // Entre os que têm piso, do maior para o menor: perto demais de um que já ficou, o nível sai. Só então o da vista
+            // toma o lugar dos que ficaram perto dele: quem perdeu para um vizinho que ela tira não volta.
+            var pavimentos = new List<double>();
             foreach (var (nivelMm, _) in comPiso.OrderByDescending(nivel => nivel.AreaM2).ThenBy(nivel => nivel.NivelMm))
                 if (pavimentos.All(ficouMm => DistanciaMm(ficouMm, nivelMm) >= EntrePavimentosMm)) pavimentos.Add(nivelMm);
+            pavimentos.RemoveAll(ficouMm => DistanciaMm(ficouMm, daVistaMm) < EntrePavimentosMm);
+            pavimentos.Add(daVistaMm);
             return pavimentos.OrderBy(nivelMm => nivelMm).ToList().AsReadOnly();
         }
 

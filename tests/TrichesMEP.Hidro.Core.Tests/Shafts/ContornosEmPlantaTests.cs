@@ -247,20 +247,51 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private static readonly Ponto[] Batente = Retangulo(1000, 0, 1800, 150), BatenteFino = Retangulo(1000, 40, 1800, 110);
         private static readonly Ponto[] ParedeAEsquerda = Retangulo(0, 0, 1000, 150);
         private static readonly Ponto[] ParedeADireita = Retangulo(1800, 0, 5000, 150);
+        private static readonly Ponto[] Folha = Retangulo(1000, 150, 1040, 950);
+        private static readonly Ponto[][] ComGuarnicao =
+            { Folha, Batente, Retangulo(940, -15, 1860, 0), Retangulo(940, 150, 1860, 165) };
 
         private static void AssertVao(Ponto[] esperado, Ponto[][] partes, params Ponto[][] paredes)
         {
             AssertContorno(esperado, ContornosEmPlanta.Vao(partes, paredes.Select(parede => new RegiaoEmPlanta(parede))));
         }
 
+        private static void AssertVaoEmQualquerGiro(Ponto[] esperado, Ponto[][] partes, params Ponto[][] paredes)
+        {
+            Assert.All(Giros, graus => AssertVao(Girado(esperado, graus), partes.Select(parte => Girado(parte, graus)).ToArray(),
+                paredes.Select(parede => Girado(parede, graus)).ToArray()));
+        }
+
         [Fact]
         public void FolhaAbertaEGuarnicaoFicamForaDoVao()
         {
-            Ponto[] folha = Retangulo(1000, 150, 1040, 950);
-            Ponto[] guarnicaoDeUmLado = Retangulo(940, -15, 1860, 0), guarnicaoDoOutro = Retangulo(940, 150, 1860, 165);
-            Assert.All(Giros, graus => AssertVao(Girado(Batente, graus),
-                new[] { folha, Batente, guarnicaoDeUmLado, guarnicaoDoOutro }.Select(parte => Girado(parte, graus)).ToArray(),
-                Girado(ParedeAEsquerda, graus), Girado(ParedeADireita, graus)));
+            AssertVaoEmQualquerGiro(Batente, ComGuarnicao, ParedeAEsquerda, ParedeADireita);
+        }
+
+        [Theory]
+        [InlineData(100)] // o maior lado do pedaço é a espessura da parede
+        [InlineData(150)] // quadrado: o giro do prédio escolheria o lado
+        public void PedacoDeParedeMaisCurtoQueAEspessuraTambemLevaOVao(double pedacoMm)
+        {
+            Ponto[] aEsquerda = Retangulo(1000 - pedacoMm, 0, 1000, 150), aDireita = Retangulo(1800, 0, 1800 + pedacoMm, 150);
+            // em peças, a guarnição do canto cai no pedaço lido pelo outro lado
+            Ponto[][] comGuarnicaoEmPecas =
+            {
+                Folha, Batente, Retangulo(940, -15, 1000, 0), Retangulo(1800, -15, 1860, 0), Retangulo(940, 150, 1000, 165),
+                Retangulo(1800, 150, 1860, 165),
+            };
+            AssertVaoEmQualquerGiro(Batente, ComGuarnicao, aEsquerda, aDireita);
+            AssertVaoEmQualquerGiro(Batente, comGuarnicaoEmPecas, aEsquerda, aDireita);
+        }
+
+        [Theory]
+        [InlineData(250)]
+        [InlineData(200)] // quadrado, como acima
+        public void PedacoDaParedeDoCantoNaoLevaAPortaDaOutra(double ateAPortaVizinhaMm)
+        {
+            // as paredes do corredor, de 200, acabam na porta vizinha: lidas de lado, pegam o batente e a guarnição desta
+            AssertVaoEmQualquerGiro(Batente, ComGuarnicao, Retangulo(700, 0, 900, ateAPortaVizinhaMm),
+                Retangulo(900, 0, 1000, 150), Retangulo(1800, 0, 1900, 150), Retangulo(1900, 0, 2100, ateAPortaVizinhaMm));
         }
 
         [Fact]

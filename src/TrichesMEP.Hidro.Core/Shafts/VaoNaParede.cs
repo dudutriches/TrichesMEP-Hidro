@@ -15,16 +15,25 @@ namespace TrichesMEP.Hidro.Core.Shafts
         // A parede cortada acaba onde a porta começa.
         private const double EncostoMm = 50;
 
-        /// <summary>O vão e quanto do elemento a parede pega, na soma das extensões das partes. Região nula quando ela não é a
-        /// parede do elemento.</summary>
-        internal static (RegiaoEmPlanta Regiao, double SomaDasPartesMm) Medir(IReadOnlyList<IReadOnlyList<Ponto>> partes,
-            RegiaoEmPlanta parede)
+        /// <summary>O vão e quanto do elemento a parede pega, na soma das extensões das partes, com a parede lida nas duas
+        /// direções. Região nula quando ela não é a parede do elemento.</summary>
+        internal static IEnumerable<(RegiaoEmPlanta Regiao, double SomaDasPartesMm)> Medir(
+            IReadOnlyList<IReadOnlyList<Ponto>> partes, RegiaoEmPlanta parede)
         {
-            Ponto direcao = DirecaoDoMaiorLado(parede.Contorno), perpendicular = Perpendicular(direcao);
+            // O pedaço entre a porta e o canto pode ser mais curto que a espessura, e aí o maior lado não é o comprimento.
+            Ponto maiorLado = DirecaoDoMaiorLado(parede.Contorno);
+            return new[] { maiorLado, Perpendicular(maiorLado) }.Select(direcao => MedirNaDirecao(partes, parede, direcao));
+        }
+
+        private static (RegiaoEmPlanta Regiao, double SomaDasPartesMm) MedirNaDirecao(
+            IReadOnlyList<IReadOnlyList<Ponto>> partes, RegiaoEmPlanta parede, Ponto direcao)
+        {
+            Ponto perpendicular = Perpendicular(direcao);
             var daParede = Extensao(parede.Contorno, direcao);
             var espessura = Extensao(parede.Contorno, perpendicular);
+            double espessuraMm = TamanhoMm(espessura);
             // Em L, em U ou em curva, a largura do contorno não é a espessura.
-            if (Medida.SemRuido(TamanhoMm(espessura)) > EspessuraMaximaMm) return default;
+            if (Medida.SemRuido(espessuraMm) > EspessuraMaximaMm) return default;
 
             bool NaEspessura(IReadOnlyList<Ponto> parte)
             {
@@ -32,12 +41,18 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 double meioMm = (deMm + ateMm) / 2;
                 return meioMm >= espessura.DeMm - Medida.Epsilon && meioMm <= espessura.AteMm + Medida.Epsilon;
             }
-            var naParede = partes.Where(NaEspessura).Select(parte => Extensao(parte, direcao)).ToList();
+            List<IReadOnlyList<Ponto>> naParede = partes.Where(NaEspessura).ToList();
             if (naParede.Count == 0) return default;
-            var doVao = (DeMm: naParede.Min(parte => parte.DeMm), AteMm: naParede.Max(parte => parte.AteMm));
+            var doVao = Extensao(naParede.SelectMany(parte => parte).ToList(), direcao);
             double folgaMm = Math.Max(doVao.DeMm - daParede.AteMm, daParede.DeMm - doVao.AteMm);
             if (Medida.SemRuido(folgaMm) > EncostoMm) return default;
-            return (Retangulo(direcao, doVao, espessura), naParede.Sum(TamanhoMm));
+
+            // Mais grosso do que comprido, o pedaço pode ser da parede do canto, que lida de lado pega o batente e a guarnição da
+            // porta da outra. Por isso, nele cada parte só conta na proporção da espessura que enche.
+            bool deLado = Medida.SemRuido(espessuraMm) >= Medida.SemRuido(TamanhoMm(daParede));
+            double ContaMm(IReadOnlyList<Ponto> parte) => TamanhoMm(Extensao(parte, direcao)) *
+                (deLado ? TamanhoMm(Extensao(parte, perpendicular)) / espessuraMm : 1);
+            return (Retangulo(direcao, doVao, espessura), naParede.Sum(ContaMm));
         }
 
         private static Ponto DirecaoDoMaiorLado(IReadOnlyList<Ponto> contorno)
