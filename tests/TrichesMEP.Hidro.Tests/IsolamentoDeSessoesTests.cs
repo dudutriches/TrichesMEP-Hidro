@@ -18,7 +18,7 @@ namespace TrichesMEP.Hidro.Tests
         [InlineData(@"Revit\ModelagemHidrossanitaria\SessaoImplantacao.cs",
             "EncerrarSeAtiva(devolverSelecao: true)", Tracado, Shafts, "new SessaoImplantacao(app, opcoes)")]
         [InlineData(@"Revit\ModelagemHidrossanitaria\SessaoTracadoRamal.cs", Implantacao, Shafts, "new SessaoTracadoRamal(app,")]
-        [InlineData(@"Revit\Shafts\SessaoShafts.cs", Implantacao, Tracado, "new SessaoShafts(")]
+        [InlineData(@"Revit\Shafts\SessaoShafts.cs", "EncerrarSeAtiva();", Implantacao, Tracado, "new SessaoShafts(")]
         [InlineData(@"Comandos\OneClickModelling.cs",
             "SessaoImplantacao.EncerrarSeAtiva(devolverSelecao: true)", Tracado, Shafts,
             "Selection.GetElementIds()", "PickObjects(")]

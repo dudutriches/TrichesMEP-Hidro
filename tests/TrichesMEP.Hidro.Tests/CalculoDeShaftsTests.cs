@@ -29,6 +29,8 @@ namespace TrichesMEP.Hidro.Tests
         {
             Assert.True(ensaio.Iniciar(Aceito()));
             Assert.Equal(FaseDaAnalise.Calculando, ensaio.Estado.Fase);
+            Assert.Contains("Calculando…", ensaio.Textos);
+            Assert.True(ensaio.CancelarLigado);
             ensaio.EsperarAVolta();
 
             var (resultado, thread) = Assert.Single(ensaio.Guardados);
@@ -83,6 +85,7 @@ namespace TrichesMEP.Hidro.Tests
             {
                 ensaio.Chamar("Cancelar");
                 Assert.Equal(FaseDaAnalise.Cancelando, ensaio.Estado.Fase);
+                Assert.Contains("Cancelando…", ensaio.Textos);
                 ensaio.Chamar("Cancelar"); // o segundo clique, ou o segundo Esc
             });
             ensaio.EsperarAVolta();
@@ -122,6 +125,24 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Equal(antes, ensaio.Textos);
             Assert.Empty(ensaio.Progresso);
             Assert.Empty(ensaio.Guardados);
+        });
+
+        [Fact]
+        public void EncerrarCortaOCalculoEmCurso() => NaJanela(ensaio =>
+        {
+            ensaio.IniciarEPararNoPrimeiroAviso(Aceito(), () => ensaio.Chamar("Encerrar"));
+            ensaio.EsperarOCalculoSair();
+
+            Assert.InRange(ensaio.VindasDoCalculo, 1, 2); // o aviso em que parou e a volta; sem o corte, viriam os outros
+        });
+
+        [Fact]
+        public void FalhaAoGuardarNaoSobePelaJanela() => NaJanela(ensaio =>
+        {
+            ensaio.Chamar("Iniciar", Aceito(), new Action<ResultadoDaAnalise>(_ => throw new InvalidOperationException()));
+            ensaio.EsperarAVolta(); // sem o try da volta, a exceção sairia por aqui
+
+            Assert.Equal(FaseDaAnalise.ComResultado, ensaio.Estado.Fase);
         });
 
         [Fact]
@@ -175,6 +196,7 @@ namespace TrichesMEP.Hidro.Tests
             internal readonly List<(ResultadoDaAnalise Resultado, Thread Thread)> Guardados =
                 new List<(ResultadoDaAnalise, Thread)>();
             internal readonly List<double> Progresso = new List<double>();
+            internal int VindasDoCalculo; // o que ele mandou à fila da janela, em IniciarEPararNoPrimeiroAviso
 
             internal Ensaio()
             {
@@ -201,6 +223,7 @@ namespace TrichesMEP.Hidro.Tests
                 Dispatcher.CurrentDispatcher.Hooks.OperationPosted += (_, __) =>
                 {
                     if (Thread.CurrentThread == daJanela) return;
+                    Interlocked.Increment(ref VindasDoCalculo);
                     parou.Set();
                     segue.Wait(Limite);
                 };
@@ -239,10 +262,20 @@ namespace TrichesMEP.Hidro.Tests
                 public void Report(double fracao) => Avisos++;
             }
 
-            internal void EsperarAVolta()
+            internal void EsperarAVolta() =>
+                Esperar(() => Estado.Fase != FaseDaAnalise.Calculando && Estado.Fase != FaseDaAnalise.Cancelando);
+
+            /// <summary>Depois de Encerrar, a volta não mostra mais nada: só solta o corte.</summary>
+            internal void EsperarOCalculoSair()
+            {
+                FieldInfo corte = _calculo.GetType().GetField("_corte", Membros);
+                Esperar(() => corte.GetValue(_calculo) == null);
+            }
+
+            private void Esperar(Func<bool> voltou)
             {
                 var relogio = Stopwatch.StartNew();
-                while (Estado.Fase == FaseDaAnalise.Calculando || Estado.Fase == FaseDaAnalise.Cancelando)
+                while (!voltou())
                 {
                     Assert.True(relogio.Elapsed < Limite, "O cálculo não voltou.");
                     AtenderAFila();
@@ -254,6 +287,7 @@ namespace TrichesMEP.Hidro.Tests
 
             internal IReadOnlyList<string> Textos =>
                 Dentro<TextBlock>().Where(t => t.Visibility == Visibility.Visible).Select(t => t.Text).ToList();
+            internal bool CancelarLigado => Dentro<Button>().Single(b => Equals(b.Content, "Cancelar")).IsEnabled;
             internal int LinhasNaLista => Dentro<DataGrid>().Single(t => AutomationProperties.GetName(t) == "Locais").Items.Count;
 
             private IEnumerable<T> Dentro<T>() where T : class => Dentro((DependencyObject)_janela.Content).OfType<T>();
