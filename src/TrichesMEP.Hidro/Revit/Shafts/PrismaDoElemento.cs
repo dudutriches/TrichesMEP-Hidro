@@ -97,10 +97,10 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         }
 
         // O último ponto de cada curva é o primeiro da seguinte.
-        private static List<Ponto> Laco(CurveLoop laco, Transform paraHost) => laco.Select(curva => curva.Tessellate())
+        internal static List<Ponto> Laco(CurveLoop laco, Transform paraHost) => laco.Select(curva => curva.Tessellate())
             .SelectMany(pontos => pontos.Take(pontos.Count - 1)).Select(p => paraHost.OfPoint(p).EmMm()).ToList();
 
-        private static IReadOnlyList<Ponto> EmPlanta(List<Ponto> laco) => laco.Select(p => new Ponto(p.X, p.Y, 0)).ToList();
+        internal static IReadOnlyList<Ponto> EmPlanta(List<Ponto> laco) => laco.Select(p => new Ponto(p.X, p.Y, 0)).ToList();
 
         /// <summary>O outro desce mais e já ocupa o lugar do bloco, como a mesa de baixo do perfil I sob a de cima e a parede sob
         /// a verga da janela. No rebaixo da laje, a borda também coincide, mas o outro tem ali um furo.</summary>

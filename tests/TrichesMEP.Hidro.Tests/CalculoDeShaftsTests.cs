@@ -1,0 +1,264 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Reflection;
+using System.Threading;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Threading;
+using TrichesMEP.Hidro.Core.Geometria;
+using TrichesMEP.Hidro.Core.Shafts;
+using Xunit;
+using static TrichesMEP.Hidro.Tests.ThreadSta;
+
+namespace TrichesMEP.Hidro.Tests
+{
+    /// <summary>O cálculo fora da thread da janela e a volta dele, com a janela de verdade: em que thread chega, em que ordem
+    /// mexe no estado e na lista, e o que sobra dele para quem cancela, fecha ou pede outro.</summary>
+    [Collection(ThreadSta.UmaPorVez)]
+    public sealed class CalculoDeShaftsTests
+    {
+        private const string TextoDaRecusa =
+            "Indique ao menos uma prumada de esgoto, gordura ou serviço. A de ventilação só ocupa espaço no shaft.";
+        private static readonly TimeSpan Limite = TimeSpan.FromSeconds(30);
+
+        [Fact]
+        public void OResultadoVoltaNaThreadDaJanela() => NaJanela(ensaio =>
+        {
+            Assert.True(ensaio.Iniciar(Aceito()));
+            Assert.Equal(FaseDaAnalise.Calculando, ensaio.Estado.Fase);
+            ensaio.EsperarAVolta();
+
+            var (resultado, thread) = Assert.Single(ensaio.Guardados);
+            Assert.Same(Thread.CurrentThread, thread);
+            Assert.Equal(FaseDaAnalise.ComResultado, ensaio.Estado.Fase);
+            Assert.Single(resultado.Locais);
+            Assert.Equal(1, ensaio.LinhasNaLista); // zero, se a lista for mostrada antes de o estado mudar
+            Assert.Contains("3,00 m (lido)", ensaio.Textos);
+            Assert.Equal(1, ensaio.Progresso.Max());
+        });
+
+        [Fact]
+        public void MudancaNoMeioDoCalculoMostraOResultadoJaDesatualizado() => NaJanela(ensaio =>
+        {
+            ensaio.Iniciar(Aceito());
+            ensaio.Estado.Mudou();
+            ensaio.EsperarAVolta();
+
+            Assert.Equal(FaseDaAnalise.Desatualizada, ensaio.Estado.Fase);
+            Assert.Equal(1, ensaio.LinhasNaLista);
+        });
+
+        [Fact]
+        public void ARecusaVoltaComOTextoESaiNoCalculoSeguinte() => NaJanela(ensaio =>
+        {
+            ensaio.Iniciar(Recusado());
+            ensaio.EsperarAVolta();
+            Assert.Equal(FaseDaAnalise.SemResultado, ensaio.Estado.Fase);
+            Assert.Contains(TextoDaRecusa, ensaio.Textos);
+            Assert.Empty(ensaio.Guardados);
+
+            ensaio.Iniciar(Aceito());
+            ensaio.EsperarAVolta();
+            Assert.DoesNotContain(TextoDaRecusa, ensaio.Textos);
+        });
+
+        [Fact]
+        public void OutraFalhaMandaLerOLog() => NaJanela(ensaio =>
+        {
+            ensaio.Iniciar(null);
+            ensaio.EsperarAVolta();
+
+            Assert.Equal(FaseDaAnalise.SemResultado, ensaio.Estado.Fase);
+            Assert.Contains("O cálculo falhou. Os detalhes estão no log.", ensaio.Textos);
+        });
+
+        [Fact]
+        public void CancelarCortaOCalculoEVoltaSemTexto() => NaJanela(ensaio =>
+        {
+            IReadOnlyList<string> antes = ensaio.Textos;
+            ensaio.IniciarEPararNoPrimeiroAviso(Aceito(), () =>
+            {
+                ensaio.Chamar("Cancelar");
+                Assert.Equal(FaseDaAnalise.Cancelando, ensaio.Estado.Fase);
+                ensaio.Chamar("Cancelar"); // o segundo clique, ou o segundo Esc
+            });
+            ensaio.EsperarAVolta();
+
+            Assert.True(ensaio.Progresso.Max() < 1); // sem o corte, o cálculo iria até o fim
+            Assert.Equal(FaseDaAnalise.SemResultado, ensaio.Estado.Fase);
+            Assert.Equal(antes, ensaio.Textos);
+            Assert.Empty(ensaio.Guardados);
+        });
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void CancelarComAVoltaJaACaminhoTambemNaoDeixaNada(bool aceito) => NaJanela(ensaio =>
+        {
+            IReadOnlyList<string> antes = ensaio.Textos;
+            ensaio.IniciarEEsperarAVoltaEntrarNaFila(aceito ? Aceito() : Recusado());
+            ensaio.Chamar("Cancelar");
+            ensaio.EsperarAVolta();
+
+            Assert.Equal(FaseDaAnalise.SemResultado, ensaio.Estado.Fase);
+            Assert.Equal(antes, ensaio.Textos);
+            Assert.Empty(ensaio.Guardados);
+        });
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void AVoltaDepoisDeEncerradaNaoChamaNinguem(bool aceito) => NaJanela(ensaio =>
+        {
+            ensaio.IniciarEEsperarAVoltaEntrarNaFila(aceito ? Aceito() : Recusado());
+            IReadOnlyList<string> antes = ensaio.Textos;
+            ensaio.Chamar("Encerrar");
+            ensaio.AtenderAFila();
+
+            Assert.Equal(FaseDaAnalise.Calculando, ensaio.Estado.Fase); // quem encerra o estado é a sessão
+            Assert.Equal(antes, ensaio.Textos);
+            Assert.Empty(ensaio.Progresso);
+            Assert.Empty(ensaio.Guardados);
+        });
+
+        [Fact]
+        public void SegundoCalculoNaoComecaEnquantoOPrimeiroRoda() => NaJanela(ensaio =>
+        {
+            Assert.True(ensaio.Iniciar(Aceito()));
+            Assert.False(ensaio.Iniciar(Recusado()));
+            ensaio.EsperarAVolta();
+            ensaio.AtenderAFila();
+
+            Assert.Single(ensaio.Guardados);
+            Assert.DoesNotContain(TextoDaRecusa, ensaio.Textos);
+            Assert.True(ensaio.Iniciar(Aceito()));
+            ensaio.EsperarAVolta();
+            Assert.Equal(2, ensaio.Guardados.Count);
+        });
+
+        private static PedidoDeAnalise Aceito() => Pedido(RedeDaPrumada.Esgoto);
+        private static PedidoDeAnalise Recusado() => Pedido(RedeDaPrumada.Ventilacao);
+
+        /// <summary>Um pavimento de 10 × 8 m, sem pilar nem parede. O único local é o ponto do usuário, que fica sempre na
+        /// lista.</summary>
+        private static PedidoDeAnalise Pedido(RedeDaPrumada rede)
+        {
+            var contorno = new RegiaoEmPlanta(new[]
+                { new Ponto(0, 0, 0), new Ponto(10000, 0, 0), new Ponto(10000, 8000, 0), new Ponto(0, 8000, 0) });
+            var pavimento = new PavimentoLido(0, 3000, new[]
+            {
+                new Prisma("Piso 1", CategoriaDoPrisma.Piso, contorno, -50, 0),
+                new Prisma("Forro 1", CategoriaDoPrisma.Forro, contorno, 2500, 2550),
+                new Prisma("Laje 1", CategoriaDoPrisma.Laje, contorno, 3000, 3150),
+            });
+            var nenhuma = new RegiaoEmPlanta[0];
+            return new PedidoDeAnalise(pavimento, null, AlturasInformadas.Nenhuma, AlturasInformadas.Nenhuma,
+                new[] { new PrumadaDeEntrada("Prumada 1", rede, new Ponto(3000, 3000, 0), 100, null, null) },
+                new DimensoesDoShaft(210, 210), AnaliseDeShafts.DescidaPadraoMm, nenhuma, nenhuma, nenhuma, new ShaftExistente[0],
+                new[] { new Ponto(6000, 4000, 0) }, new string[0]);
+        }
+
+        private static void NaJanela(Action<Ensaio> corpo) => EmSta(() => corpo(new Ensaio()));
+
+        /// <summary>A janela não aparece: os textos e a tabela são lidos da árvore dela.</summary>
+        private sealed class Ensaio
+        {
+            private const BindingFlags Membros = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+            private static readonly Assembly Produto = Repositorio.Produto("TrichesMEP.Hidro");
+
+            private readonly Window _janela;
+            private readonly object _calculo;
+            internal readonly EstadoDeShafts Estado = new EstadoDeShafts();
+            internal readonly List<(ResultadoDaAnalise Resultado, Thread Thread)> Guardados =
+                new List<(ResultadoDaAnalise, Thread)>();
+            internal readonly List<double> Progresso = new List<double>();
+
+            internal Ensaio()
+            {
+                _janela = (Window)Criar("TrichesMEP.Hidro.Janelas.JanelaShafts", IntPtr.Zero, Estado);
+                _calculo = Criar("TrichesMEP.Hidro.Revit.Shafts.CalculoDeShafts", _janela, Estado);
+                Dentro<ProgressBar>().Single().ValueChanged += (_, e) => Progresso.Add(e.NewValue);
+            }
+
+            private static object Criar(string tipo, params object[] args) =>
+                Activator.CreateInstance(Produto.GetType(tipo, true), Membros, null, args, null);
+
+            internal object Chamar(string metodo, params object[] args) =>
+                _calculo.GetType().GetMethod(metodo, Membros).Invoke(_calculo, args);
+
+            internal bool Iniciar(PedidoDeAnalise pedido) => (bool)Chamar("Iniciar", pedido,
+                new Action<ResultadoDaAnalise>(resultado => Guardados.Add((resultado, Thread.CurrentThread))));
+
+            /// <summary>O cálculo espera no primeiro aviso de progresso e só segue depois do que se faz ali.</summary>
+            internal void IniciarEPararNoPrimeiroAviso(PedidoDeAnalise pedido, Action ali)
+            {
+                Thread daJanela = Thread.CurrentThread;
+                var parou = new ManualResetEventSlim();
+                var segue = new ManualResetEventSlim();
+                Dispatcher.CurrentDispatcher.Hooks.OperationPosted += (_, __) =>
+                {
+                    if (Thread.CurrentThread == daJanela) return;
+                    parou.Set();
+                    segue.Wait(Limite);
+                };
+                Iniciar(pedido);
+                Assert.True(parou.Wait(Limite), "O cálculo não avançou.");
+                ali();
+                segue.Set();
+            }
+
+            /// <summary>O cálculo já terminou, e a janela ainda não atendeu nada do que ele mandou.</summary>
+            internal void IniciarEEsperarAVoltaEntrarNaFila(PedidoDeAnalise pedido)
+            {
+                Thread daJanela = Thread.CurrentThread;
+                using (var naFila = new CountdownEvent(Avisos(pedido) + 1))
+                {
+                    DispatcherHookEventHandler contar = (_, __) => { if (Thread.CurrentThread != daJanela) naFila.Signal(); };
+                    Dispatcher.CurrentDispatcher.Hooks.OperationPosted += contar;
+                    Iniciar(pedido);
+                    bool chegou = naFila.Wait(Limite);
+                    Dispatcher.CurrentDispatcher.Hooks.OperationPosted -= contar;
+                    Assert.True(chegou, "O cálculo não terminou.");
+                }
+            }
+
+            private static int Avisos(PedidoDeAnalise pedido)
+            {
+                var contador = new Contador();
+                try { AnaliseDeShafts.Executar(pedido, contador, CancellationToken.None); }
+                catch (InvalidOperationException) { } // a recusa
+                return contador.Avisos;
+            }
+
+            private sealed class Contador : IProgress<double>
+            {
+                internal int Avisos;
+                public void Report(double fracao) => Avisos++;
+            }
+
+            internal void EsperarAVolta()
+            {
+                var relogio = Stopwatch.StartNew();
+                while (Estado.Fase == FaseDaAnalise.Calculando || Estado.Fase == FaseDaAnalise.Cancelando)
+                {
+                    Assert.True(relogio.Elapsed < Limite, "O cálculo não voltou.");
+                    AtenderAFila();
+                    Thread.Sleep(1);
+                }
+            }
+
+            internal void AtenderAFila() => Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+
+            internal IReadOnlyList<string> Textos =>
+                Dentro<TextBlock>().Where(t => t.Visibility == Visibility.Visible).Select(t => t.Text).ToList();
+            internal int LinhasNaLista => Dentro<DataGrid>().Single(t => AutomationProperties.GetName(t) == "Locais").Items.Count;
+
+            private IEnumerable<T> Dentro<T>() where T : class => Dentro((DependencyObject)_janela.Content).OfType<T>();
+            private static IEnumerable<DependencyObject> Dentro(DependencyObject raiz) => LogicalTreeHelper.GetChildren(raiz)
+                .OfType<DependencyObject>().SelectMany(filho => Dentro(filho).Prepend(filho));
+        }
+    }
+}

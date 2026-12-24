@@ -92,6 +92,7 @@ namespace TrichesMEP.Hidro.Janelas
 
         /// <summary>Nulas sem o nível de cima e com algum campo inválido.</summary>
         internal EscolhasDoUsuario Escolhas => _ajustes.Escolhas;
+        internal string MotivoParaNaoAnalisar => _ajustes.MotivoParaNaoAnalisar; // nulo quando dá para analisar
         /// <summary>Na ordem da análise.</summary>
         internal IReadOnlyList<LocalAnalisado> Marcados => _lista.Marcados;
 

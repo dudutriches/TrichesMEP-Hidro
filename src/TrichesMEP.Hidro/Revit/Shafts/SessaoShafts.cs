@@ -1,0 +1,249 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Windows.Threading;
+using Autodesk.Revit.DB;
+using Autodesk.Revit.DB.Events;
+using Autodesk.Revit.UI;
+using Autodesk.Revit.UI.Events;
+using TrichesMEP.Hidro.Core.Infra;
+using TrichesMEP.Hidro.Core.Shafts;
+using TrichesMEP.Hidro.Janelas;
+using TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria;
+
+namespace TrichesMEP.Hidro.Revit.Shafts
+{
+    /// <summary>A janela do Analisar Shafts, ao lado da planta e sem bloquear o Revit. Ela só enfileira o que o usuário pede: o
+    /// que toca o Revit roda no Execute do evento, quando nenhum comando está ativo. Uma sessão por vez.</summary>
+    internal sealed class SessaoShafts : IDisposable
+    {
+        // Criados uma vez e nunca liberados: liberar o evento dentro do Execute derrubava o Revit.
+        private static readonly Tratador _tratador = new Tratador();
+        private static ExternalEvent _evento;
+        private static SessaoShafts _atual;
+
+        private readonly UIApplication _app;
+        private readonly Document _doc;
+        private readonly EstadoDeShafts _estado = new EstadoDeShafts();
+        private readonly JanelaShafts _janela;
+        private readonly EscolhaNaVista _escolha;
+        private readonly PedidoDaSessao _pedidos;
+        private readonly CalculoDeShafts _calculo;
+        private readonly DispatcherTimer _espera = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        private readonly Queue<AcaoDaJanelaShafts> _fila = new Queue<AcaoDaJanelaShafts>();
+        private PreviaShafts _previa;
+        private LocalAnalisado _local; // o da linha escolhida na janela
+        private bool _previaPendente, _instruindo, _fechando, _descartada;
+        // A que a lista mostra. A inserção usa o pedido e o nível dela, e não o que a janela tem agora.
+        private (PedidoDeAnalise Pedido, ResultadoDaAnalise Resultado, ElementId Analisado, ElementId Abaixo) _analise;
+
+        private SessaoShafts(UIApplication app, UIDocument ui, ViewPlan planta)
+        {
+            _app = app; _doc = ui.Document;
+            _janela = new JanelaShafts(app.MainWindowHandle, _estado);
+            _escolha = new EscolhaNaVista(ui, _janela);
+            _pedidos = new PedidoDaSessao(_doc, planta.Id, _janela, _escolha);
+            _calculo = new CalculoDeShafts(_janela, _estado);
+            _espera.Tick += (_, __) => { _espera.Stop(); Instruir("Termine o comando ativo no Revit."); };
+            _janela.Pedido += Pedir;
+            _janela.Selecionado += Selecionar;
+        }
+
+        internal static void Iniciar(UIApplication app)
+        {
+            UIDocument ui = app.ActiveUIDocument;
+            ViewPlan planta = PreviaRamal.PlantaDePiso(ui?.ActiveGraphicalView);
+            if (planta == null || ui.Document.IsFamilyDocument || ui.Document.IsReadOnly)
+                throw new InvalidOperationException("Abra uma planta de piso de um projeto editável e tente de novo.");
+            EncerrarSeAtiva();
+            SessaoImplantacao.EncerrarSeAtiva(devolverSelecao: false);
+            SessaoTracadoRamal.EncerrarSeAtiva();
+            _evento = _evento ?? ExternalEvent.Create(_tratador);
+            var sessao = new SessaoShafts(app, ui, planta);
+            _atual = sessao;
+            try { sessao.Abrir(ui); }
+            catch { sessao.Dispose(); throw; }
+        }
+
+        /// <summary>Falso sem sessão no documento ativo. Com o Fechar já pedido, a próxima abre no lugar dela.</summary>
+        internal static bool MostrarSeAtiva()
+        {
+            if (_atual == null || _atual._fechando || !_atual.ContextoAtual()) return false;
+            _atual._janela.Show();
+            _atual._janela.Activate();
+            return true;
+        }
+
+        internal static void EncerrarSeAtiva() => _atual?.Encerrar("outro comando do Hidro");
+
+        private void Abrir(UIDocument ui)
+        {
+            var relogio = Stopwatch.StartNew();
+            _app.ViewActivated += VistaAtivada;
+            _app.Application.DocumentChanged += DocumentoAlterado;
+            _app.Application.DocumentClosing += DocumentoFechando;
+            _pedidos.Abrir();
+            _previa = new PreviaShafts(ui);
+            _janela.Show();
+            Log.Info($"Analisar Shafts: aberto em {relogio.ElapsedMilliseconds} ms.");
+        }
+
+        private bool ContextoAtual() => _doc.IsValidObject && _app.ActiveUIDocument?.Document.Equals(_doc) == true;
+
+        // Na thread da janela, sem tocar no Revit.
+        private void Pedir(AcaoDaJanelaShafts acao)
+        {
+            if (_fechando || _descartada) return;
+            if (acao == AcaoDaJanelaShafts.CancelarCalculo) { _calculo.Cancelar(); return; }
+            if (acao == AcaoDaJanelaShafts.Fechar) { _fechando = true; _calculo.Cancelar(); }
+            else if (!_fila.Contains(acao)) _fila.Enqueue(acao);
+            Acordar();
+        }
+
+        private void Selecionar(LocalAnalisado local)
+        {
+            if (_fechando || _descartada) return;
+            _local = local;
+            _previaPendente = true;
+            if (local == null) _evento.Raise(); // para só apagar, não vale pedir ao usuário que termine o comando
+            else Acordar();
+        }
+
+        private void Acordar()
+        {
+            if (_evento.Raise() is ExternalEventRequest.Accepted or ExternalEventRequest.Pending) _espera.Start();
+            else Dizer("O Revit não aceitou o pedido. Tente de novo.");
+        }
+
+        private void Dizer(string texto) { _instruindo = false; _janela.MostrarMensagem(texto); }
+
+        // Some quando o Revit atende. A recusa e as pendências ficam.
+        private void Instruir(string texto) { Dizer(texto); _instruindo = true; }
+
+        private void Atender()
+        {
+            _espera.Stop();
+            if (_instruindo) Dizer(null);
+            if (_fechando) { Encerrar("fechado pelo usuário"); return; }
+            if (!ContextoAtual()) { Encerrar("o documento da sessão não é o ativo"); return; }
+            while (!_descartada && _fila.Count > 0)
+            {
+                AcaoDaJanelaShafts acao = _fila.Dequeue();
+                if (!Tentar(() => Fazer(acao))) _fila.Clear(); // o resto foi pedido antes de a recusa aparecer
+            }
+            if (!_descartada && _previaPendente) Tentar(MostrarPrevia);
+        }
+
+        /// <summary>Falso na recusa, na falha e na leitura cancelada.</summary>
+        private bool Tentar(Action acao)
+        {
+            string texto = null;
+            try { acao(); return true; }
+            catch (OperationCanceledException) { Log.Info("Analisar Shafts: leitura cancelada."); }
+            catch (InvalidOperationException recusa)
+            {
+                Log.Info("Analisar Shafts: recusado: " + recusa.Message);
+                texto = recusa.Message;
+            }
+            catch (Exception ex)
+            {
+                Log.Erro("Analisar Shafts: a ação falhou.", ex);
+                texto = "A ação falhou, e o modelo não foi alterado. Os detalhes estão no log.";
+            }
+            if (!_descartada) Dizer(texto);
+            return false;
+        }
+
+        private void Fazer(AcaoDaJanelaShafts acao)
+        {
+            if (!_estado.PodeAnalisar) return; // pedida antes de o cálculo em curso começar
+            switch (acao)
+            {
+                case AcaoDaJanelaShafts.LerAlturas: _pedidos.Ler(); break;
+                case AcaoDaJanelaShafts.Analisar: Analisar(); break;
+                case AcaoDaJanelaShafts.MeuPonto: if (Escolher(acao)) Analisar(); break;
+                case AcaoDaJanelaShafts.Inserir: throw new InvalidOperationException("Esta versão ainda não insere os shafts.");
+                default: Escolher(acao); break;
+            }
+        }
+
+        private bool Escolher(AcaoDaJanelaShafts acao)
+        {
+            // Trocar de documento no meio da escolha encerra a sessão.
+            if (!_escolha.Fazer(acao) || _descartada) return false;
+            _estado.Mudou();
+            _pedidos.MostrarEscolhas();
+            return true;
+        }
+
+        private void Analisar()
+        {
+            var (pedido, analisado, abaixo) = _pedidos.Montar();
+            if (pedido == null) return; // a janela já diz o que falta
+            _calculo.Iniciar(pedido, resultado => _analise = (pedido, resultado, analisado, abaixo));
+        }
+
+        private void MostrarPrevia()
+        {
+            _previaPendente = false;
+            var nivel = PreviaRamal.PlantaDePiso(_app.ActiveUIDocument.ActiveGraphicalView)?.GenLevel;
+            bool naPlanta = nivel != null && (Equals(nivel.Id, _analise.Analisado) || Equals(nivel.Id, _analise.Abaixo));
+            if (_local != null && naPlanta) { _previa.Mostrar(_local); return; }
+            _previa.Ocultar();
+            if (_local != null) Instruir("Volte à planta para ver o local.");
+        }
+
+        private void VistaAtivada(object sender, ViewActivatedEventArgs e) => Proteger(() =>
+        {
+            if (e.Status != RevitAPIEventStatus.Succeeded) return;
+            if (!ContextoAtual()) { Encerrar("outro documento ativado"); return; }
+            _calculo.Cancelar();
+            if (_local == null) return;
+            // O Execute apaga a prévia da vista de antes e, na planta de um dos níveis, a desenha na nova.
+            _previaPendente = true;
+            _evento.Raise();
+        });
+
+        private void DocumentoAlterado(object sender, DocumentChangedEventArgs e) => Proteger(() =>
+        {
+            if (!e.GetDocument().Equals(_doc)) return;
+            _estado.Mudou();
+            _pedidos.Esquecer(); // também mostra o estado
+        });
+
+        private void DocumentoFechando(object sender, DocumentClosingEventArgs e) =>
+            Proteger(() => { if (e.Document.Equals(_doc)) Encerrar("documento fechado"); });
+
+        // Uma exceção que saísse daqui subiria para o Revit.
+        private static void Proteger(Action acao, string falha = "falha num evento do Revit")
+        {
+            try { acao(); }
+            catch (Exception ex) { Log.Erro($"Analisar Shafts: {falha}.", ex); }
+        }
+
+        public void Dispose() => Encerrar("a abertura falhou");
+
+        private void Encerrar(string motivo)
+        {
+            if (_descartada) return;
+            _descartada = true;
+            _estado.Encerrar();
+            void Limpar(Action acao) => Proteger(acao, "falha ao encerrar a sessão");
+            Limpar(_espera.Stop);
+            Limpar(_calculo.Encerrar);
+            Limpar(() => _app.ViewActivated -= VistaAtivada);
+            Limpar(() => _app.Application.DocumentChanged -= DocumentoAlterado);
+            Limpar(() => _app.Application.DocumentClosing -= DocumentoFechando);
+            Limpar(() => _previa?.Dispose());
+            Limpar(_janela.Encerrar);
+            if (ReferenceEquals(_atual, this)) _atual = null;
+            Log.Info($"Analisar Shafts: encerrado: {motivo}.");
+        }
+
+        private sealed class Tratador : IExternalEventHandler
+        {
+            public string GetName() => "TrichesMEP Hidro: Analisar Shafts";
+            public void Execute(UIApplication app) => Proteger(() => _atual?.Atender(), "falha ao atender a janela");
+        }
+    }
+}
