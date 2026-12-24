@@ -649,8 +649,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [InlineData(CategoriaDoPrisma.Forro, false)]
         public void SemArquiteturaLidaSoAvisa(CategoriaDoPrisma? daArquitetura, bool avisa)
         {
-            // Laje, viga, pilar e parede estrutural vêm da estrutura.
-            List<Prisma> lidos = Sem(Sem(ComEstruturaCompleta(), "F1"), "A1").Elementos
+            // Laje, viga, pilar e parede estrutural vêm da estrutura. O piso acabado fica, e não conta.
+            List<Prisma> lidos = Sem(ComEstruturaCompleta(), "F1").Elementos
                 .Append(PredioFicticio.Bloco("W1", CategoriaDoPrisma.ParedeEstrutural, 2000, 6000, 8000, 6150, 0, 3000)).ToList();
             if (daArquitetura.HasValue) lidos.Add(PredioFicticio.Bloco("X1", daArquitetura.Value, 2000, 1000, 3000, 1150, 2500, 2550));
 

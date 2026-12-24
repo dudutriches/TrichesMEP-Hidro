@@ -669,6 +669,20 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal("3300 2390 3510 2600", Caixa(local));
         }
 
+        [Fact]
+        public void MeuPontoEncostaNoChanfroDeDoisDecimos()
+        {
+            // o mesmo canto, com 0,2 mm em cada lado do chanfro: é face de verdade, e o clique sai a 45°
+            GeradorDeCandidatos gerador = GeradorCom(Contorno("P1", CategoriaDoPrisma.Pilar,
+                new Ponto(3000, 2000, 0), new Ponto(3300, 2000, 0), new Ponto(3300.08, 2300, 0), new Ponto(3300, 2599.8, 0),
+                new Ponto(3299.8, 2600, 0), new Ponto(3000, 2600, 0)));
+            LocalDeShaft local = gerador.DoUsuario(new Ponto(3450, 2700, 0), Lado210);
+            Assert.Equal(-0.7071, local.Direcao.X, 4);
+            Assert.Equal(0.7071, local.Direcao.Y, 4);
+            Assert.Equal(3374.2, local.Centro.X, 1);
+            Assert.Equal(2674.0, local.Centro.Y, 1);
+        }
+
         [Theory]
         [InlineData(2620, 530, "2550 2150 3080 2360")]
         [InlineData(2700, 530, "2550 2150 3080 2360")]
