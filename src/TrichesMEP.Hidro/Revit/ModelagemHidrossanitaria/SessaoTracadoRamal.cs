@@ -11,6 +11,7 @@ using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.Infra;
 using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 using TrichesMEP.Hidro.Janelas;
+using TrichesMEP.Hidro.Revit.Shafts;
 
 namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 {
@@ -111,6 +112,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         {
             if (_atual != null) throw new InvalidOperationException("Encerre o traçado interativo já aberto.");
             SessaoImplantacao.EncerrarSeAtiva(devolverSelecao: false);
+            SessaoShafts.EncerrarSeAtiva();
             var sessao = new SessaoTracadoRamal(app, declividade, contraEscoamento); _atual = sessao;
             try
             {

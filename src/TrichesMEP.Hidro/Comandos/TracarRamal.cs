@@ -10,6 +10,7 @@ using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 using TrichesMEP.Hidro.Janelas;
 using TrichesMEP.Hidro.Revit;
 using TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria;
+using TrichesMEP.Hidro.Revit.Shafts;
 
 namespace TrichesMEP.Hidro.Comandos
 {
@@ -26,6 +27,7 @@ namespace TrichesMEP.Hidro.Comandos
                 SessaoTracadoRamal.ExigirPlanta(aplicacao);
                 // O hook do One Click aberto tomaria o Esc da seleção abaixo.
                 SessaoImplantacao.EncerrarSeAtiva(devolverSelecao: false);
+                SessaoShafts.EncerrarSeAtiva();
                 UIDocument ui = aplicacao.ActiveUIDocument;
                 if (!JanelaDeclividadeRamal.Escolher(aplicacao.MainWindowHandle, out OpcoesTracadoRamal opcoes))
                     return Result.Cancelled;

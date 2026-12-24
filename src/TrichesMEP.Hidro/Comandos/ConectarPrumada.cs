@@ -9,6 +9,7 @@ using TrichesMEP.Hidro.Core.Infra;
 using TrichesMEP.Hidro.Janelas;
 using TrichesMEP.Hidro.Revit;
 using TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria;
+using TrichesMEP.Hidro.Revit.Shafts;
 
 namespace TrichesMEP.Hidro.Comandos
 {
@@ -40,6 +41,7 @@ namespace TrichesMEP.Hidro.Comandos
                 // O hook de uma sessão aberta tomaria o Esc em que o EnterNaSelecao transforma o Enter.
                 SessaoImplantacao.EncerrarSeAtiva(devolverSelecao: false);
                 SessaoTracadoRamal.EncerrarSeAtiva();
+                SessaoShafts.EncerrarSeAtiva();
                 if (!JanelaAlturaJuncao.Escolher(aplicacao.MainWindowHandle, out double alturaMm)) return Result.Cancelled;
                 Document doc = ui.Document;
                 ConexaoMontada atual = null;

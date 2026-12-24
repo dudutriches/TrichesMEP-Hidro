@@ -10,6 +10,7 @@ using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 using TrichesMEP.Hidro.Janelas;
 using TrichesMEP.Hidro.Revit;
 using TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria;
+using TrichesMEP.Hidro.Revit.Shafts;
 
 namespace TrichesMEP.Hidro.Comandos
 {
@@ -46,6 +47,7 @@ namespace TrichesMEP.Hidro.Comandos
             // Antes de ler a seleção: fechar o One Click aberto devolve a ela as peças do anterior.
             SessaoImplantacao.EncerrarSeAtiva(devolverSelecao: true);
             SessaoTracadoRamal.EncerrarSeAtiva();
+            SessaoShafts.EncerrarSeAtiva();
 
             var selecaoAnterior = ui.Selection.GetElementIds().ToList();
             DicaTracadoRamal guia = null;

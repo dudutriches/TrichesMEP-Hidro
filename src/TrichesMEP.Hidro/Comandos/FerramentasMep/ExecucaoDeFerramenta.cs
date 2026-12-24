@@ -4,6 +4,7 @@ using TrichesMEP.Hidro.Core.Infra;
 using TrichesMEP.Hidro.Janelas;
 using TrichesMEP.Hidro.Revit.FerramentasMep;
 using TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria;
+using TrichesMEP.Hidro.Revit.Shafts;
 
 namespace TrichesMEP.Hidro.Comandos.FerramentasMep
 {
@@ -33,6 +34,7 @@ namespace TrichesMEP.Hidro.Comandos.FerramentasMep
                 // O hook de uma sessão aberta tomaria o Esc da seleção da ferramenta.
                 SessaoImplantacao.EncerrarSeAtiva(devolverSelecao: false);
                 SessaoTracadoRamal.EncerrarSeAtiva();
+                SessaoShafts.EncerrarSeAtiva();
                 corpo(ui);
                 return resultado = Result.Succeeded;
             }

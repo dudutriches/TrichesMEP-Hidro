@@ -11,6 +11,7 @@ using TrichesMEP.Hidro.Core.Infra;
 using TrichesMEP.Hidro.Janelas;
 using TrichesMEP.Hidro.Revit;
 using TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria;
+using TrichesMEP.Hidro.Revit.Shafts;
 
 namespace TrichesMEP.Hidro.Comandos
 {
@@ -33,6 +34,7 @@ namespace TrichesMEP.Hidro.Comandos
                 // O hook de uma sessão aberta tomaria o Esc da seleção abaixo.
                 SessaoImplantacao.EncerrarSeAtiva(devolverSelecao: false);
                 SessaoTracadoRamal.EncerrarSeAtiva();
+                SessaoShafts.EncerrarSeAtiva();
 
                 // GetReferences preserva também vínculos/subelementos da pré-seleção.
                 var referencias = ui.Selection.GetReferences();
