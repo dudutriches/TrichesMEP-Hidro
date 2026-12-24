@@ -132,7 +132,7 @@ Sugestão editável, com os tubos em fila: largura = soma dos diâmetros externo
    - sobre parede, pilar ou shaft "Aprovado";
    - na frente de porta ou janela, até 600 mm da face;
    - sobre viga da laje do pavimento, que impediria a descida;
-   - sobre pilar ou parede estrutural do pavimento de baixo (parede leve de baixo só gera aviso). Viga do piso e estrutura de baixo podem avançar sob o shaft até os tubos, em fila e centrados, guardarem os 30 mm de folga. A conta é uma na largura e outra na profundidade. São 20 mm no tamanho sugerido, em que os tubos ficam a 50 mm da borda; mais num shaft maior e menos num mais justo; [chamada do Claude]
+   - sobre pilar ou parede estrutural do pavimento de baixo (parede leve de baixo só gera aviso). Viga do piso e estrutura de baixo podem avançar sob o shaft até os tubos, em fila e centrados, guardarem os 30 mm de folga. A conta é uma na largura e outra na profundidade. São 20 mm no tamanho sugerido, em que os tubos ficam a 50 mm da borda; mais num shaft maior e menos num mais justo. [chamada do Claude] Sem destino, o local sem pilar nem parede embaixo, a até 100 mm da borda do shaft, só recebe aviso, porque a prumada desceria solta; [usuario]
    - sem rota;
    - sem queda suficiente.
 4. Percorrer os locais na ordem da lista e manter um por face, sem que um se sobreponha a outro. No canto de duas paredes, uma fica com ele, e a outra, com o próximo lugar livre. O local achado no lugar de um Meu ponto não repete a linha dele. A lista mostra até 20. [usuario]

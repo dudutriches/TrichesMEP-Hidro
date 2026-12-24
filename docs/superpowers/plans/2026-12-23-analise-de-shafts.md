@@ -36,6 +36,7 @@
 | Recuo na frente de porta e janela | 600 mm |
 | Sugestões por face de apoio na lista | 1 |
 | Encosto de Meu ponto | 300 mm |
+| Apoio do pavimento de baixo, da borda do shaft sem destino | até 100 mm |
 | Busca de célula livre para a prumada | 500 mm |
 | Laje mais próxima em abertura | 1000 mm |
 | Forro ou piso acabado mais próximo, sob parede | 300 mm |
@@ -515,7 +516,7 @@ public sealed class VerificacaoDoLocal   // construtor público com todos os cam
 }
 public sealed class GeradorDeCandidatos
 {
-    public GeradorDeCandidatos(PavimentoLido analisado, PavimentoLido abaixo,
+    public GeradorDeCandidatos(PavimentoLido analisado, PavimentoLido abaixo, bool comDestino,
         IReadOnlyList<RegiaoEmPlanta> areasSemShaft, IReadOnlyList<ShaftExistente> existentes, IReadOnlyList<PrumadaDeEntrada> prumadas);
     public IReadOnlyList<LocalDeShaft> Gerar(DimensoesDoShaft dimensoes);
     public LocalDeShaft DoUsuario(Ponto clique, DimensoesDoShaft dimensoes);
@@ -560,7 +561,7 @@ Fica o primeiro lugar que não sobrepõe parede, pilar, não classificado nem sh
 | `VigaDoPiso` | sobrepõe viga de `VigasDoPiso` |
 | `EstruturaAbaixo` | sobrepõe pilar, parede estrutural ou não classificado do pavimento de baixo |
 
-Avisos: "Abertura existente na laje" quando algum dos nove pontos cai em furo; "Parede no pavimento de baixo: \<referência\>" para parede leve; "Solto no ambiente: pede aval da ARQ" sem apoio. Shaft `Sugerido` preenche `JaInserido` só quando o retângulo dele coincide com o do local (`LocalDeShaft.Coincide`: cada canto de um a menos de 0,9 mm de um canto do outro). O que só sobrepõe deixa o local livre, com o aviso "Sobrepõe o shaft sugerido \<código\>". `Descartado` é ignorado.
+Avisos: "Abertura existente na laje" quando algum dos nove pontos cai em furo; "Parede no pavimento de baixo: \<referência\>" para parede leve; "Solto no ambiente: pede aval da ARQ" sem apoio; "Sem pilar nem parede embaixo: a prumada fica solta no pavimento de baixo." quando nenhum dos `Apoios` do pavimento de baixo fica a até 100 mm da borda do shaft, medidos em cada direção; a parede fina conta. Este aviso só sai sem destino, quando a prumada continua descendo, e com o pavimento de baixo lido. Ele não muda a ordem da lista. Shaft `Sugerido` preenche `JaInserido` só quando o retângulo dele coincide com o do local (`LocalDeShaft.Coincide`: cada canto de um a menos de 0,9 mm de um canto do outro). O que só sobrepõe deixa o local livre, com o aviso "Sobrepõe o shaft sugerido \<código\>". `Descartado` é ignorado.
 
 - [ ] **Step 1: testes que falham**
 
@@ -603,7 +604,7 @@ Avisos: "Abertura existente na laje" quando algum dos nove pontos cai em furo; "
 | `CliqueSobreVigaDoPisoNaoDesliza` | W1 e viga do piso em x 2000 a 2200, clique (2100, 2210), shaft 530 | caixa 1835 2150 2365 2360, `VigaDoPiso` |
 | `CliqueNaoAtravessaParede` | parede em U com 150 mm entre os braços, clique entre eles, em (3000, 2215); shaft 530 | caixa 2735 2150 3265 2360, `Obstruido` pela própria parede, embora o lado de fora esteja livre |
 
-Mais um teste por motivo geométrico, nomeado `Descarta<Motivo>`, com o motivo e a referência, e estes de contraste: `LadoDeForaDaFachadaEhForaDaLaje` (laje do piso maior que a do teto, parede na borda da laje do teto: os locais de fora caem, os de dentro ficam), `AberturaExistenteSoAvisa`, `LajeEmPaineisNaoDescarta`, `LajeDoPisoMenorQueADoTetoDeixaForaDaLaje` (o local fora da laje do piso cai), `ReentranciaMaisEstreitaQueOShaftEhForaDaLaje` (os quatro cantos sobre a laje e o meio de um lado fora dela), `ParedeLeveAbaixoSoAvisa`, `ParedeLeveAbaixoAte20mmNaoAvisa` (a que entra 15 mm sob o shaft não avisa; 25 mm avisa), `PortaA601NaoDescarta` (a 599 mm cai, a 601 mm passa), `AoLadoDaPortaNaoDescarta` (os testes de porta, com ela ao longo de X e de Y), `PilarRenteAParedeNaoObstrui`, `ApoioEmUObstrui` (150 mm entre os braços: os locais das faces internas caem, com a referência da própria parede), `VigaDoPisoAte20mmNaoDescarta` e `EstruturaAbaixoAte20mmNaoDescarta` (20 mm não descarta, 21 descarta), `ShaftJustoNaoToleraVigaDoPiso` (profundidade 130 com tubo de 110: viga que avança 15 mm descarta), `VigaDoPisoSobAParedePedeShaftMaisFundo` (W1 e viga do piso ao longo dela, que passa `v` mm de cada face; um tubo de 110 e shaft 210 × P; nos locais da face norte, v 25 e P 210 dão `VigaDoPiso`; v 25 e P 300, livre; v 65 e P 300, livre; v 66 e P 300, `VigaDoPiso`), `CadaDirecaoTemOSeuAvanco` (local solto em (2000, 2000), um tubo de 110 e shaft 400 × 130; viga que entra pela largura: 115 livre e 116 `VigaDoPiso`; pela profundidade: 0 livre e 5 `VigaDoPiso`), `AprovadoObstrui`, `SugeridoMarcaJaInserido` (shaft sugerido no mesmo lugar do local), `SugeridoQueSoSobrepoeAvisa` (shaft sugerido que só sobrepõe: `JaInserido` nulo, livre, com o aviso), `DescartadoEhIgnorado`, `EscadaContaComoAreaSemShaft` (do pavimento e do de baixo), `MuretaNaoGeraLocal`, `SemPavimentoAbaixoNaoFalha`, `ValeOPrimeiroMotivoNaOrdem` (um par vizinho de motivos por caso, de `ForaDaLaje` a `EstruturaAbaixo`: com as duas causas no local, vale o primeiro).
+Mais um teste por motivo geométrico, nomeado `Descarta<Motivo>`, com o motivo e a referência, e estes de contraste: `LadoDeForaDaFachadaEhForaDaLaje` (laje do piso maior que a do teto, parede na borda da laje do teto: os locais de fora caem, os de dentro ficam), `AberturaExistenteSoAvisa`, `LajeEmPaineisNaoDescarta`, `LajeDoPisoMenorQueADoTetoDeixaForaDaLaje` (o local fora da laje do piso cai), `ReentranciaMaisEstreitaQueOShaftEhForaDaLaje` (os quatro cantos sobre a laje e o meio de um lado fora dela), `ParedeLeveAbaixoSoAvisa`, `ParedeLeveAbaixoAte20mmNaoAvisa` (a que entra 15 mm sob o shaft não avisa; 25 mm avisa), `SemApoioAte100mmEmbaixoSoAvisa` (pilar P1 só no pavimento de baixo e shaft solto de 210 × 210: com a borda a 100 mm dele não avisa, a 101 mm avisa; com destino ou sem pavimento de baixo, não avisa), `ParedeFinaEmbaixoContaComoApoio` (parede leve de 45 mm a 100 mm da borda), `PortaA601NaoDescarta` (a 599 mm cai, a 601 mm passa), `AoLadoDaPortaNaoDescarta` (os testes de porta, com ela ao longo de X e de Y), `PilarRenteAParedeNaoObstrui`, `ApoioEmUObstrui` (150 mm entre os braços: os locais das faces internas caem, com a referência da própria parede), `VigaDoPisoAte20mmNaoDescarta` e `EstruturaAbaixoAte20mmNaoDescarta` (20 mm não descarta, 21 descarta), `ShaftJustoNaoToleraVigaDoPiso` (profundidade 130 com tubo de 110: viga que avança 15 mm descarta), `VigaDoPisoSobAParedePedeShaftMaisFundo` (W1 e viga do piso ao longo dela, que passa `v` mm de cada face; um tubo de 110 e shaft 210 × P; nos locais da face norte, v 25 e P 210 dão `VigaDoPiso`; v 25 e P 300, livre; v 65 e P 300, livre; v 66 e P 300, `VigaDoPiso`), `CadaDirecaoTemOSeuAvanco` (local solto em (2000, 2000), um tubo de 110 e shaft 400 × 130; viga que entra pela largura: 115 livre e 116 `VigaDoPiso`; pela profundidade: 0 livre e 5 `VigaDoPiso`), `AprovadoObstrui`, `SugeridoMarcaJaInserido` (shaft sugerido no mesmo lugar do local), `SugeridoQueSoSobrepoeAvisa` (shaft sugerido que só sobrepõe: `JaInserido` nulo, livre, com o aviso), `DescartadoEhIgnorado`, `EscadaContaComoAreaSemShaft` (do pavimento e do de baixo), `MuretaNaoGeraLocal`, `SemPavimentoAbaixoNaoFalha`, `ValeOPrimeiroMotivoNaOrdem` (um par vizinho de motivos por caso, de `ForaDaLaje` a `EstruturaAbaixo`: com as duas causas no local, vale o primeiro).
 
 - [ ] **Step 2:** rodar o filtro. Esperado: falha de compilação.
 - [ ] **Step 3:** implementar.
@@ -739,6 +740,7 @@ Regras que a assinatura não mostra:
 | `PontoDoUsuarioReprovadoFicaNaLista` | está em `Locais`, com o motivo e sem medidas, depois dos viáveis |
 | `PontoDoUsuarioNaoSaiPorVizinhanca`, `PontoDoUsuarioNaoTiraOLocalVizinho` | ponto que se sobrepõe a um local achado na mesma face, depois e antes dele na lista: os dois ficam |
 | `SobraPequenaAvisa` | sobra 15 mm gera aviso; 19,97 mm avisa "só 19,9 mm"; 20 mm não; 0 mm avisa e não pede rebaixo |
+| `SemApoioEmbaixoAvisaSemMudarALista` | pavimento de baixo sem o pilar: a mesma lista de sem pavimento de baixo, com o aviso em cada local; com destino, nenhum aviso |
 | `ComAEstruturaLidaEhConferido` | sem e com destino: `Conferido` verdadeiro, sem pendência e sem aviso de viga |
 | `SemLajeLidaNaoEhConferido` | sem a laje do teto ou sem a do piso: `Conferido` falso, com uma pendência que diz qual faltou |
 | `SemVigaLidaSoAvisa` | sem a viga do teto ou sem a do piso: `Conferido` verdadeiro, com o aviso inteiro e só ele sobre viga |

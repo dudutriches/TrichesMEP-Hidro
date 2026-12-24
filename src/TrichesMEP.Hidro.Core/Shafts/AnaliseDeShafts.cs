@@ -86,7 +86,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
             List<string> avisos = AvisosDoPedido(pedido, alturas, alturasDoAbaixo, comRota, tuboDoTrecho2, redes);
             // A geometria vem primeiro: só o local que passa nela vai às rotas.
-            var gerador = new GeradorDeCandidatos(pedido.Analisado, pedido.Abaixo,
+            var gerador = new GeradorDeCandidatos(pedido.Analisado, pedido.Abaixo, comDestino,
                 pedido.AreasSemShaft.Concat(pedido.AreasSemTubo).ToList(), pedido.Existentes, pedido.Prumadas);
             IReadOnlyList<LocalDeShaft> achados = gerador.Gerar(pedido.Dimensoes);
             if (achados.Count == 0)

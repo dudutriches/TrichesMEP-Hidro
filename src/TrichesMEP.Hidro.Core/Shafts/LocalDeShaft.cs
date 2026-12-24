@@ -48,7 +48,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal bool Sobrepoe(IReadOnlyList<Ponto> retangulo) => ContornoImplantacao.Sobrepoe(retangulo,
             Recuado(GeradorDeCandidatos.RecuoDeContatoMm, GeradorDeCandidatos.RecuoDeContatoMm));
 
-        /// <summary>O retângulo com as bordas recuadas para dentro: as duas das pontas da largura e as duas da profundidade.</summary>
+        /// <summary>O retângulo com as bordas recuadas para dentro: as duas das pontas da largura e as duas da profundidade. A
+        /// medida negativa alarga.</summary>
         internal Ponto[] Recuado(double naLarguraMm, double naProfundidadeMm)
         {
             double meiaLarguraMm = Dimensoes.LarguraMm / 2 - naLarguraMm;

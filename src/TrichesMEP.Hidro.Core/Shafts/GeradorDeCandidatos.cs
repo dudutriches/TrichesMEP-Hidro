@@ -12,6 +12,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
     {
         private const double PassoNaFaceMm = 250;
         private const double EncostoDoUsuarioMm = 300;
+        private const double ApoioEmbaixoMm = 100; // em cada direção, a partir da borda do shaft
         internal const double RecuoDeContatoMm = 1; // encostar não é sobrepor
         // Mais perto que isto, duas posições são uma só: nenhuma delas bate no que limita a outra.
         internal const double MesmaPosicaoMm = RecuoDeContatoMm - Tolerancia;
@@ -22,14 +23,17 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private readonly IReadOnlyList<PrumadaDeEntrada> _prumadas;
         private readonly IReadOnlyList<FaceDeApoio> _faces;
         private readonly IReadOnlyList<Prisma> _paredesLevesAbaixo;
+        private readonly IReadOnlyList<Prisma> _apoiosAbaixo; // nulo com destino ou sem pavimento de baixo: não avisa
         // Na ordem de MotivoDeDescarte: vale o primeiro que o local sobrepõe. O que só impede a descida dos tubos pode avançar
         // sob o shaft; os outros impedem o shaft inteiro, até a borda.
         private readonly IReadOnlyList<(MotivoDeDescarte Motivo, string Referencia, RegiaoEmPlanta Regiao, bool SoNaDescida)>
             _impedimentos;
 
         /// <param name="abaixo">Nulo quando não há pavimento inferior.</param>
-        public GeradorDeCandidatos(PavimentoLido analisado, PavimentoLido abaixo, IReadOnlyList<RegiaoEmPlanta> areasSemShaft,
-            IReadOnlyList<ShaftExistente> existentes, IReadOnlyList<PrumadaDeEntrada> prumadas)
+        /// <param name="comDestino">Sem destino, a prumada continua descendo no pavimento de baixo, e o local sem apoio ali
+        /// recebe aviso.</param>
+        public GeradorDeCandidatos(PavimentoLido analisado, PavimentoLido abaixo, bool comDestino,
+            IReadOnlyList<RegiaoEmPlanta> areasSemShaft, IReadOnlyList<ShaftExistente> existentes, IReadOnlyList<PrumadaDeEntrada> prumadas)
         {
             if (prumadas == null || prumadas.Count == 0)
                 throw new ArgumentException("O shaft precisa de ao menos uma prumada.", nameof(prumadas));
@@ -37,6 +41,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             _sugeridos = existentes.Where(s => s.Situacao == SituacaoDoShaft.Sugerido).ToList();
             _faces = analisado.Apoios.SelectMany(FaceDeApoio.De).ToList();
             _paredesLevesAbaixo = DoPavimento(abaixo, CategoriaDoPrisma.ParedeLeve);
+            _apoiosAbaixo = comDestino ? null : abaixo?.Apoios;
 
             var escadas = analisado.Da(CategoriaDoPrisma.Escada).Concat(DoPavimento(abaixo, CategoriaDoPrisma.Escada));
             var obstaculos = analisado.Da(CategoriaDoPrisma.Pilar, CategoriaDoPrisma.ParedeEstrutural, CategoriaDoPrisma.ParedeLeve,
@@ -95,6 +100,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
             avisos.AddRange(_paredesLevesAbaixo.Where(p => p.Regiao.Sobrepoe(descida))
                 .Select(p => "Parede no pavimento de baixo: " + p.Referencia));
             if (local.Apoio == null) avisos.Add("Solto no ambiente: pede aval da ARQ");
+            Ponto[] alcanceEmbaixo = local.Recuado(-ApoioEmbaixoMm, -ApoioEmbaixoMm);
+            if (_apoiosAbaixo != null && !_apoiosAbaixo.Any(a => a.Regiao.Sobrepoe(alcanceEmbaixo)))
+                avisos.Add("Sem pilar nem parede embaixo: a prumada fica solta no pavimento de baixo.");
             // Já inserido é só o que está no mesmo lugar: o que apenas sobrepõe continua livre para ser escolhido.
             string jaInserido = null;
             foreach (ShaftExistente sugerido in _sugeridos)

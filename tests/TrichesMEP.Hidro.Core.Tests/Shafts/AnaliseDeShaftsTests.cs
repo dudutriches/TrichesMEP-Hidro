@@ -782,6 +782,19 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Contains(local.Avisos, a => a.StartsWith("Sobra de queda de só 15 mm:"));
         }
 
+        [Fact]
+        public void SemApoioEmbaixoAvisaSemMudarALista()
+        {
+            const string aviso = GeradorDeCandidatosTests.SemApoioEmbaixo;
+            PavimentoLido semPilar = Abaixo(PredioFicticio.Sem("P1"));
+            ResultadoDaAnalise semDestino = Analisar(Pedido(abaixo: semPilar));
+            ResultadoDaAnalise comDestino = Analisar(Pedido(abaixo: semPilar, destinos: new[] { DestinoNoMeio }));
+
+            Assert.All(semDestino.Locais, l => Assert.Equal(new[] { aviso }, l.Avisos));
+            Assert.All(comDestino.Locais, l => Assert.DoesNotContain(aviso, l.Avisos));
+            Assert.Equal(Retrato(Analisar(Pedido()).Locais), Retrato(semDestino.Locais));
+        }
+
         [Theory]
         [InlineData(false)]
         [InlineData(true)]

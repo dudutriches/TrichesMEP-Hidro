@@ -10,6 +10,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
     public sealed class GeradorDeCandidatosTests
     {
         private const string Solto = "Solto no ambiente: pede aval da ARQ";
+        internal const string SemApoioEmbaixo = "Sem pilar nem parede embaixo: a prumada fica solta no pavimento de baixo.";
 
         private static readonly DimensoesDoShaft Lado210 = new DimensoesDoShaft(210, 210);
         private static readonly DimensoesDoShaft Fila530 = new DimensoesDoShaft(530, 210);
@@ -25,8 +26,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         };
 
         private static GeradorDeCandidatos Gerador(PavimentoLido analisado = null, PavimentoLido abaixo = null,
-            IReadOnlyList<RegiaoEmPlanta> areasSemShaft = null, IReadOnlyList<ShaftExistente> existentes = null) =>
-            new GeradorDeCandidatos(analisado ?? PredioFicticio.Padrao(), abaixo, areasSemShaft ?? new RegiaoEmPlanta[0],
+            IReadOnlyList<RegiaoEmPlanta> areasSemShaft = null, IReadOnlyList<ShaftExistente> existentes = null,
+            bool comDestino = false) =>
+            new GeradorDeCandidatos(analisado ?? PredioFicticio.Padrao(), abaixo, comDestino, areasSemShaft ?? new RegiaoEmPlanta[0],
                 existentes ?? new ShaftExistente[0],
                 new[] { new PrumadaDeEntrada("TQ-1", RedeDaPrumada.Esgoto, new Ponto(8000, 6000, 0), 100, 110, null) });
 
@@ -752,7 +754,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         public void SemPrumadaNaoHaGerador()
         {
             ArgumentException erro = Assert.Throws<ArgumentException>(() => new GeradorDeCandidatos(PredioFicticio.Padrao(), null,
-                new RegiaoEmPlanta[0], new ShaftExistente[0], new PrumadaDeEntrada[0]));
+                comDestino: false, new RegiaoEmPlanta[0], new ShaftExistente[0], new PrumadaDeEntrada[0]));
             Assert.Equal("prumadas", erro.ParamName);
         }
 
@@ -1123,6 +1125,31 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         {
             Prisma parede = Bloco("W9", CategoriaDoPrisma.ParedeLeve, 2105 - avancoMm, 0, 2300, 8000, -3150, -150);
             Assert.Equal(avisa, NoAmbienteDe(Gerador(abaixo: Abaixo(parede))).Avisos.Contains("Parede no pavimento de baixo: W9"));
+        }
+
+        [Theory]
+        [InlineData(5355, false, true, false)] // borda a 100 mm do pilar
+        [InlineData(5356, false, true, true)]
+        [InlineData(5356, true, true, false)] // com destino, a prumada não continua descendo ali
+        [InlineData(5356, false, false, false)] // sem pavimento de baixo lido, não se sabe
+        public void SemApoioAte100mmEmbaixoSoAvisa(double x, bool comDestino, bool comPavimentoDeBaixo, bool avisa)
+        {
+            // o pilar só existe no pavimento de baixo, e vai até x = 5150
+            PavimentoLido abaixo = comPavimentoDeBaixo
+                ? Abaixo(Bloco("P1", CategoriaDoPrisma.Pilar, 4850, 3850, 5150, 4150, -3150, -150)) : null;
+            GeradorDeCandidatos gerador = Gerador(PredioFicticio.Sem("P1"), abaixo, comDestino: comDestino);
+
+            VerificacaoDoLocal verificacao = gerador.Verificar(gerador.DoUsuario(new Ponto(x, 4000, 0), Lado210));
+
+            AssertLivre(verificacao);
+            Assert.Equal(avisa ? new[] { Solto, SemApoioEmbaixo } : new[] { Solto }, verificacao.Avisos);
+        }
+
+        [Fact]
+        public void ParedeFinaEmbaixoContaComoApoio()
+        {
+            Prisma fina = Bloco("W9", CategoriaDoPrisma.ParedeLeve, 2205, 0, 2250, 8000, -3150, -150);
+            Assert.DoesNotContain(SemApoioEmbaixo, NoAmbienteDe(Gerador(abaixo: Abaixo(fina))).Avisos);
         }
 
         [Theory]
