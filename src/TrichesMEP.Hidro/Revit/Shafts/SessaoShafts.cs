@@ -45,8 +45,8 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             _pedidos = new PedidoDaSessao(_doc, planta.Id, _janela, _escolha);
             _calculo = new CalculoDeShafts(_janela, _estado);
             _espera.Tick += (_, __) => { _espera.Stop(); Instruir("Termine o comando ativo no Revit."); };
-            _janela.Pedido += Pedir;
-            _janela.Selecionado += Selecionar;
+            _janela.Pedido += acao => Proteger(() => Pedir(acao));
+            _janela.Selecionado += local => Proteger(() => Selecionar(local));
         }
 
         internal static void Iniciar(UIApplication app)
@@ -215,7 +215,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             Proteger(() => { if (e.Document.Equals(_doc)) Encerrar("documento fechado"); });
 
         // Uma exceção que saísse daqui subiria para o Revit.
-        private static void Proteger(Action acao, string falha = "falha num evento do Revit")
+        private static void Proteger(Action acao, string falha = "falha num evento do Revit ou da janela")
         {
             try { acao(); }
             catch (Exception ex) { Log.Erro($"Analisar Shafts: {falha}.", ex); }
