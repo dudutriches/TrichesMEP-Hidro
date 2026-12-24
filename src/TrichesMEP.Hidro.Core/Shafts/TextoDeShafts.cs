@@ -10,8 +10,6 @@ namespace TrichesMEP.Hidro.Core.Shafts
     public static class TextoDeShafts
     {
         private const string EntrePartes = "   ", NenhumServiu = "Nenhum local serviu.";
-        // A referência que AnaliseDeShafts dá ao local que não alcança o destino.
-        private const string Destino = "destino";
         // A partir do leste, em sentido anti-horário, a cada 45°.
         private static readonly string[] Faces = { "leste", "nordeste", "norte", "noroeste", "oeste", "sudoeste", "sul", "sudeste" };
 
@@ -99,21 +97,23 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             string referencia = local.Verificacao.Referencia;
             // O código do shaft aprovado pode estar vazio na família.
-            bool semReferencia = string.IsNullOrEmpty(referencia), noDestino = referencia == Destino;
+            bool semReferencia = string.IsNullOrEmpty(referencia), noDestino = referencia == AnaliseDeShafts.Destino;
             return local.Verificacao.Motivo switch
             {
                 MotivoDeDescarte.ForaDaLaje => "Fora do contorno da laje do pavimento ou da laje do teto.",
                 MotivoDeDescarte.AreaSemShaft => semReferencia
                     ? "Em área sem shaft, marcada na planta ou vaga do modelo." : $"Sobre {referencia}.",
                 MotivoDeDescarte.Obstruido => $"Ocupado por {(semReferencia ? "um shaft aprovado" : referencia)}.",
-                MotivoDeDescarte.PortaOuJanela => $"Na frente de {referencia}, a menos de 60 cm.",
+                MotivoDeDescarte.PortaOuJanela =>
+                    $"Na frente de {referencia}, a menos de {Centimetros(GeradorDeCandidatos.FrenteDoVaoMm)}.",
                 MotivoDeDescarte.VigaDoPiso =>
                     $"{referencia}, na laje do pavimento, impede a descida. Um shaft maior aceita mais avanço da viga.",
                 MotivoDeDescarte.EstruturaAbaixo => $"{referencia}, no pavimento de baixo, impede a descida.",
                 MotivoDeDescarte.SemRota => noDestino
                     ? "Nenhuma rota do shaft até o destino." : $"Nenhuma rota de {referencia} até o shaft.",
                 MotivoDeDescarte.SemQueda => noDestino ? "Nenhuma rota com queda encontrada até o destino."
-                    : $"Nenhuma rota com queda encontrada para {referencia}, nem com o forro 30 cm mais baixo.",
+                    : $"Nenhuma rota com queda encontrada para {referencia}, nem com o forro " +
+                        $"{Centimetros(AnaliseDeShafts.RebaixoMaximoDoForroMm)} mais baixo.",
                 _ => null,
             };
         }

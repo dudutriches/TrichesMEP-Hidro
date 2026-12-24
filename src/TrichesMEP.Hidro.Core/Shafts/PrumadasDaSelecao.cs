@@ -30,7 +30,6 @@ namespace TrichesMEP.Hidro.Core.Shafts
     /// <summary>Junta os tubos escolhidos em prumadas: o mesmo tubo de queda costuma vir em pedaços.</summary>
     public static class PrumadasDaSelecao
     {
-        private const double DoDnAoExternoMm = 10; // sem o externo lido, a mesma estimativa de PrumadaDeEntrada
         private const double FaltaQueAvisaMm = 100; // do topo da prumada ao nível de cima
 
         /// <summary>As prumadas saem na ordem da primeira escolha, e a ordem dos pedaços não muda nenhuma delas. Avisa sobre a
@@ -47,7 +46,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 TuboDaSelecao maisAlto = pedacos.OrderByDescending(t => t.TopoMm).ThenBy(t => t.Id).First();
                 // Entre os de mesmo DN, o maior externo lido.
                 var (dnMm, diametroExternoMm) = pedacos.Max(t => (t.DnMm, t.DiametroExternoMm));
-                string nome = $"{DaRede(maisAlto.Rede)} {pedacos.Min(t => t.Id)}";
+                string nome = $"{TextoDeShafts.DaRede(maisAlto.Rede)} {pedacos.Min(t => t.Id)}";
                 prumadas.Add(new PrumadaDeEntrada(nome, maisAlto.Rede, maisAlto.NoNivelDeCima, dnMm, diametroExternoMm,
                     declividadePercentual));
                 // A conversão de pés traz ruído: 100 mm exatos não avisam.
@@ -78,13 +77,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private static bool MesmaPrumada(TuboDaSelecao a, TuboDaSelecao b) => a.Rede == b.Rede &&
             Medida.Horizontal(a.NoNivelDeCima, b.NoNivelDeCima) < Math.Min(DiametroExternoMm(a), DiametroExternoMm(b)) / 2;
 
-        private static double DiametroExternoMm(TuboDaSelecao tubo) => tubo.DiametroExternoMm ?? tubo.DnMm + DoDnAoExternoMm;
-
-        private static string DaRede(RedeDaPrumada rede) => rede switch
-        {
-            RedeDaPrumada.Servico => "Serviço",
-            RedeDaPrumada.Ventilacao => "Ventilação",
-            _ => rede.ToString() // Esgoto e Gordura
-        };
+        private static double DiametroExternoMm(TuboDaSelecao tubo) =>
+            tubo.DiametroExternoMm ?? tubo.DnMm + PrumadaDeEntrada.DoDnAoExternoMm;
     }
 }

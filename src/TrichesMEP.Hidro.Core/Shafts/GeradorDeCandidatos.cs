@@ -17,7 +17,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal const double RecuoDeContatoMm = 1; // encostar não é sobrepor
         // Mais perto que isto, duas posições são uma só: nenhuma delas bate no que limita a outra.
         internal const double MesmaPosicaoMm = RecuoDeContatoMm - Tolerancia;
-        private const double FrenteDoVaoMm = 600;
+        internal const double FrenteDoVaoMm = 600;
 
         private readonly PavimentoLido _analisado;
         private readonly IReadOnlyList<ShaftExistente> _sugeridos;
