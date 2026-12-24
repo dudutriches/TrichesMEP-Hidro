@@ -19,13 +19,15 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private static readonly Ponto NoAmbiente = new Ponto(4000, 1000, 0);
         private static readonly Ponto[] FachadaLeste = PredioFicticio.Retangulo(9000, 0, 10000, 8000);
         private static readonly Ponto[] DestinoNoMeio = PredioFicticio.Retangulo(8000, 3000, 9000, 4000);
+        private static readonly Ponto[] SemTuboNoMeio = PredioFicticio.Retangulo(4000, 1000, 6000, 3000);
 
         private static PrumadaDeEntrada Prumada(string nome, double x, double y, double dnMm = 100, double? declividadePercentual = null,
             RedeDaPrumada rede = RedeDaPrumada.Esgoto) => new PrumadaDeEntrada(nome, rede, new Ponto(x, y, 0), dnMm, null, declividadePercentual);
 
-        private static PavimentoLido Abaixo() => new PavimentoLido(-AlturaDoPavimentoMm, 0, PredioFicticio.Padrao().Elementos
-            .Select(e => new Prisma(e.Referencia, e.Categoria, e.Regiao, e.FundoMm - AlturaDoPavimentoMm, e.TopoMm - AlturaDoPavimentoMm))
-            .ToList());
+        /// <summary>O prédio padrão, ou o recebido, um pavimento abaixo.</summary>
+        private static PavimentoLido Abaixo(PavimentoLido predio = null) => new PavimentoLido(-AlturaDoPavimentoMm, 0,
+            (predio ?? PredioFicticio.Padrao()).Elementos.Select(e => new Prisma(e.Referencia, e.Categoria, e.Regiao,
+                e.FundoMm - AlturaDoPavimentoMm, e.TopoMm - AlturaDoPavimentoMm)).ToList());
 
         /// <summary>O prédio com viga no teto e no piso, junto à fachada leste: nenhuma leitura da estrutura fica vazia.</summary>
         private static PavimentoLido ComEstruturaCompleta() => PredioFicticio.Com(
@@ -156,10 +158,25 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Fact]
         public void PrumadaPresaENomeada()
         {
-            string texto = RecusaSoAoExecutar(Pedido(prumadas: new[] { Prumada("TQ-7", 5000, 2000) },
-                semTubo: new[] { PredioFicticio.Retangulo(4000, 1000, 6000, 3000) }));
+            string texto = RecusaSoAoExecutar(Pedido(prumadas: new[] { Prumada("TQ-7", 5000, 2000) }, semTubo: new[] { SemTuboNoMeio }));
             Assert.Contains("TQ-7", texto);
             Assert.Contains("presa", texto);
+        }
+
+        [Fact]
+        public void PrumadasPresasSaemJuntasAntesDasRotas()
+        {
+            var avancos = new Avancos();
+            PedidoDeAnalise pedido = Pedido(semTubo: new[] { SemTuboNoMeio },
+                prumadas: new[] { Prumada("TQ-9", 5000, 2000), Prumada("A", 1000, 4000), Prumada("TQ-7", 5500, 2500) });
+
+            string texto = Assert.Throws<InvalidOperationException>(
+                () => AnaliseDeShafts.Executar(pedido, avancos, CancellationToken.None)).Message;
+
+            Assert.Equal("Prumada presa, sem espaço livre para o tubo por perto: TQ-9, TQ-7. Confira ali a laje, o forro, pilar, " +
+                "parede estrutural, escada e área sem tubo.", texto);
+            // Das cinco etapas, só a grade foi feita: faltaram o gerador e as três buscas.
+            Assert.Equal(new[] { 1.0 / 5 }, avancos.Fracoes);
         }
 
         [Theory]
@@ -170,8 +187,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             string texto = RecusaSoAoExecutar(Pedido(PredioFicticio.Com(Forro(topoDoForroMm)),
                 prumadas: new[] { Prumada("TQ-7", 1000, 4000, dnMm) }));
 
-            Assert.Contains("TQ-7", texto);
-            Assert.Contains(entreforro, texto);
+            Assert.StartsWith("Prumada sem por onde sair: TQ-7. O maior entreforro do pavimento analisado tem " + entreforro, texto);
             Assert.Contains(naSaida, texto);
             Assert.Contains("10 mm por metro", texto);
             Assert.DoesNotContain("presa", texto);
@@ -444,7 +460,16 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         {
             string texto = RecusaSoAoExecutar(Pedido(abaixo: Abaixo(), destinos: new[] { DestinoNoMeio },
                 semTubo: new[] { PredioFicticio.Retangulo(7500, 2500, 9500, 4500) }, usuario: new[] { NoAmbiente }));
-            Assert.Contains("destino", texto);
+            Assert.Equal("Nenhum destino tem espaço livre para o tubo no pavimento de baixo. Aumente a área do destino ou mude-a " +
+                "de lugar.", texto);
+        }
+
+        [Fact]
+        public void DestinoSemEntreforroRecusaComOsNumeros()
+        {
+            string texto = RecusaSoAoExecutar(Pedido(abaixo: Abaixo(PredioFicticio.Com(Forro(2850))), destinos: new[] { DestinoNoMeio }));
+            Assert.Equal("O tubo não cabe em nenhum destino. O maior entreforro do pavimento de baixo tem 150 mm. O tubo de 110 mm " +
+                "precisa de 220 mm na saída e de mais 10 mm por metro de rota.", texto);
         }
 
         [Fact]
@@ -505,10 +530,22 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             var naPrumada = new Ponto(1000, 4000, 0);
             ResultadoDaAnalise resultado = Analisar(Pedido(PredioFicticio.Com(Forro(2830)), usuario: new[] { naPrumada }));
 
-            Assert.Contains(resultado.Avisos, a => a.Contains("170 mm") && a.Contains("220 mm") && a.Contains("10 mm por metro"));
+            Assert.Contains("O maior entreforro do pavimento analisado tem 170 mm. O tubo de 110 mm precisa de 220 mm na saída e de " +
+                "mais 10 mm por metro de rota.", resultado.Avisos);
             Assert.DoesNotContain(resultado.Locais, l => l.Viavel);
             Assert.Equal(MotivoDeDescarte.SemQueda, DoUsuario(resultado).Verificacao.Motivo);
             Assert.Equal("A", DoUsuario(resultado).Verificacao.Referencia);
+        }
+
+        [Fact]
+        public void EntreforroBaixoNoPavimentoDeBaixoAvisa()
+        {
+            ResultadoDaAnalise resultado = Analisar(Pedido(abaixo: Abaixo(PredioFicticio.Com(Forro(2830))),
+                destinos: new[] { DestinoNoMeio }));
+
+            Assert.Contains("O maior entreforro do pavimento de baixo tem 170 mm. O tubo de 110 mm precisa de 220 mm na saída e de " +
+                "mais 10 mm por metro de rota.", resultado.Avisos);
+            Assert.DoesNotContain(resultado.Avisos, a => a.Contains("pavimento analisado"));
         }
 
         [Fact]
@@ -538,7 +575,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
             Assert.Equal(avancos.Fracoes.OrderBy(f => f), avancos.Fracoes);
             Assert.Equal(1, avancos.Fracoes.Last(), 6);
-            Assert.True(avancos.Fracoes.Count > 1);
+            Assert.Equal(5, avancos.Fracoes.Count); // duas grades, o gerador e duas buscas
         }
 
         [Fact]
@@ -547,6 +584,17 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             var cancelado = new CancellationTokenSource();
             cancelado.Cancel();
             Assert.Throws<OperationCanceledException>(() => AnaliseDeShafts.Executar(Pedido(), null, cancelado.Token));
+        }
+
+        [Fact]
+        public void CancelamentoVenceARecusa()
+        {
+            var cancelado = new CancellationToken(true);
+            PedidoDeAnalise comPrumadaPresa = Pedido(prumadas: new[] { Prumada("TQ-7", 5000, 2000) }, semTubo: new[] { SemTuboNoMeio });
+            PedidoDeAnalise semPrumadaComRota = Pedido(prumadas: new[] { Prumada("V", 1000, 4000, 75, rede: RedeDaPrumada.Ventilacao) });
+
+            Assert.Throws<OperationCanceledException>(() => AnaliseDeShafts.Executar(comPrumadaPresa, null, cancelado));
+            Assert.Throws<OperationCanceledException>(() => AnaliseDeShafts.Executar(semPrumadaComRota, null, cancelado));
         }
 
         /// <summary>Pavimento de 30 × 30 m com seis vigas de fachada a fachada, cada uma com um fundo, 16 pilares e 12 paredes.

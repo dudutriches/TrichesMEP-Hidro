@@ -71,6 +71,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
         // A busca que parte do destino anda de trás para a frente: o tubo sai do local consultado e escoa até a partida.
         private bool ContraOEscoamento => !_prumada.HasValue;
 
+        /// <summary>Falso para a prumada presa: nem a célula dela nem outra a até 500 mm é livre.</summary>
+        internal static bool PrumadaTemPartida(GradeDeRotas grade, Ponto prumada) =>
+            grade.LivreJuntoA(prumada, PartidaProximaMm) != GradeDeRotas.Fora;
+
+        internal static bool DestinoTemPartida(GradeDeRotas grade, IReadOnlyList<RegiaoEmPlanta> destinos) =>
+            destinos.Any(d => grade.LivresNa(d).Count > 0);
+
         public static BuscaDeRotas DaPrumada(GradeDeRotas grade, Ponto prumada, double declividadePercentual, CancellationToken cancelar)
         {
             if (!Medida.Finito(prumada))
