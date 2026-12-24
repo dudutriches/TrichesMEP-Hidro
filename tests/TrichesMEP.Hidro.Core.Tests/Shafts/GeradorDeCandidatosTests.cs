@@ -759,9 +759,20 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Fact]
         public void SugeridoMarcaJaInserido()
         {
-            VerificacaoDoLocal verificacao = NoAmbienteDe(Gerador(existentes: new[] { Existente("SH-02", SituacaoDoShaft.Sugerido) }));
+            var noLugar = new ShaftExistente("SH-02", SituacaoDoShaft.Sugerido, PredioFicticio.Retangulo(1895, 1895, 2105, 2105));
+            VerificacaoDoLocal verificacao = NoAmbienteDe(Gerador(existentes: new[] { noLugar }));
             AssertLivre(verificacao);
             Assert.Equal("SH-02", verificacao.JaInserido);
+            Assert.Equal(new[] { Solto }, verificacao.Avisos);
+        }
+
+        [Fact]
+        public void SugeridoQueSoSobrepoeAvisa()
+        {
+            VerificacaoDoLocal verificacao = NoAmbienteDe(Gerador(existentes: new[] { Existente("SH-02", SituacaoDoShaft.Sugerido) }));
+            AssertLivre(verificacao);
+            Assert.Null(verificacao.JaInserido);
+            Assert.Equal(new[] { Solto, "Sobrepõe o shaft sugerido SH-02" }, verificacao.Avisos);
         }
 
         [Fact]

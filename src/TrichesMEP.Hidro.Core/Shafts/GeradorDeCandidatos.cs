@@ -18,7 +18,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private const double FrenteDoVaoMm = 600;
 
         private readonly PavimentoLido _analisado;
-        private readonly IReadOnlyList<ShaftExistente> _existentes;
+        private readonly IReadOnlyList<ShaftExistente> _sugeridos;
         private readonly IReadOnlyList<PrumadaDeEntrada> _prumadas;
         private readonly IReadOnlyList<FaceDeApoio> _faces;
         private readonly IReadOnlyList<Prisma> _paredesLevesAbaixo;
@@ -31,7 +31,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             if (prumadas == null || prumadas.Count == 0)
                 throw new ArgumentException("O shaft precisa de ao menos uma prumada.", nameof(prumadas));
-            _analisado = analisado; _existentes = existentes; _prumadas = prumadas;
+            _analisado = analisado; _prumadas = prumadas;
+            _sugeridos = existentes.Where(s => s.Situacao == SituacaoDoShaft.Sugerido).ToList();
             _faces = analisado.Apoios.SelectMany(FaceDeApoio.De).ToList();
             _paredesLevesAbaixo = DoPavimento(abaixo, CategoriaDoPrisma.ParedeLeve);
 
@@ -92,8 +93,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
             avisos.AddRange(_paredesLevesAbaixo.Where(p => p.Regiao.Sobrepoe(descida))
                 .Select(p => "Parede no pavimento de baixo: " + p.Referencia));
             if (local.Apoio == null) avisos.Add("Solto no ambiente: pede aval da ARQ");
-            string jaInserido = _existentes.FirstOrDefault(s => s.Situacao == SituacaoDoShaft.Sugerido &&
-                Sobrepoe(s.Retangulo, contato))?.Codigo;
+            // Já inserido é só o que está no mesmo lugar: o que apenas sobrepõe continua livre para ser escolhido.
+            string jaInserido = _sugeridos.FirstOrDefault(s => local.Coincide(s.Retangulo))?.Codigo;
+            avisos.AddRange(_sugeridos.Where(s => !local.Coincide(s.Retangulo) && Sobrepoe(s.Retangulo, contato))
+                .Select(s => "Sobrepõe o shaft sugerido " + s.Codigo));
 
             // Do lado de fora da fachada não há entreforro.
             if (!pontos.All(p => _analisado.SobreOPiso(p) && _analisado.SobOTeto(p)))

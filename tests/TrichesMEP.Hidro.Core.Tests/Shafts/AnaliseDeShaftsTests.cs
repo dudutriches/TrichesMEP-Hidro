@@ -318,6 +318,24 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void SoOLugarDoShaftInseridoSaiMarcado()
+        {
+            // Cinco prumadas pedem um shaft de 850 × 210: na parede de 6 m, o vizinho da mesma face ainda sobrepõe o inserido.
+            PrumadaDeEntrada[] prumadas = Enumerable.Range(1, 5).Select(i => Prumada("TQ-" + i, 1000, 800 + 200 * i)).ToArray();
+            PedidoDeAnalise Com(params ShaftExistente[] existentes) =>
+                Pedido(PredioFicticio.Com(ParedeAoNorte()), prumadas: prumadas, existentes: existentes);
+            LocalDeShaft primeiro = Analisar(Com()).Locais[0].Local;
+
+            ResultadoDaAnalise resultado = Analisar(Com(new ShaftExistente("SH-01", SituacaoDoShaft.Sugerido, primeiro.Retangulo)));
+
+            LocalAnalisado marcado = Assert.Single(resultado.Locais, l => l.Verificacao.JaInserido != null);
+            Assert.Equal("SH-01", marcado.Verificacao.JaInserido);
+            Assert.Equal(primeiro.Centro, marcado.Local.Centro);
+            Assert.Contains(resultado.Locais, l => l != marcado && l.Local.Face == primeiro.Face && Viavel(l) &&
+                l.Avisos.Contains("Sobrepõe o shaft sugerido SH-01"));
+        }
+
+        [Fact]
         public void PontoDoUsuarioNaoSaiPorVizinhanca()
         {
             // O clique encosta na face oeste do pilar, a 50 mm de um local achado nela.

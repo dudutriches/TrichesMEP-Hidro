@@ -39,7 +39,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>O que causou o descarte: elemento, código do shaft, prumada ou "destino". Nulo quando não há um só
         /// causador, como fora da laje ou em área marcada pelo usuário.</summary>
         public string Referencia { get; }
-        /// <summary>Código do shaft sugerido que já ocupa o lugar.</summary>
+        /// <summary>Código do shaft sugerido que está neste mesmo lugar. O que só sobrepõe o local vira aviso.</summary>
         public string JaInserido { get; }
         public IReadOnlyList<string> Avisos { get; }
     }
