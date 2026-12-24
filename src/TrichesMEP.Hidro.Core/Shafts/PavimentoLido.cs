@@ -19,7 +19,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private const double FracaoDoTeto = 2.0 / 3;
         private const double VaoEntrePaineisMm = 50;
 
-        private readonly IReadOnlyList<Prisma> _pisos, _pisosEForros;
+        private readonly IReadOnlyList<Prisma> _coberturaDoPiso;
 
         public PavimentoLido(double nivelMm, double nivelAcimaMm, IReadOnlyList<Prisma> elementos)
         {
@@ -36,9 +36,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 CategoriaDoPrisma.ParedeEstrutural, CategoriaDoPrisma.NaoClassificado);
             Apoios = Filtrar(e => ChegaAoPiso(e) && ChegaAoTeto(e), CategoriaDoPrisma.Pilar,
                 CategoriaDoPrisma.ParedeEstrutural, CategoriaDoPrisma.ParedeLeve);
-            _pisos = Da(CategoriaDoPrisma.Piso);
-            _pisosEForros = Da(CategoriaDoPrisma.Piso, CategoriaDoPrisma.Forro);
-            CoberturaDoTeto = LajesDoTeto.Count == 0 ? _pisosEForros : LajesDoTeto.Concat(VigasDoTeto).ToList().AsReadOnly();
+            CoberturaDoTeto = Cobertura(LajesDoTeto, VigasDoTeto, Da(CategoriaDoPrisma.Piso, CategoriaDoPrisma.Forro));
+            _coberturaDoPiso = Cobertura(LajesDoPiso, VigasDoPiso, Da(CategoriaDoPrisma.Piso));
         }
 
         public double NivelMm { get; }
@@ -66,19 +65,21 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         /// <summary>O ponto está sob o edifício. Sem laje do teto lida, o edifício é onde há piso acabado ou forro; sem nenhum
         /// deles, vale para qualquer ponto.</summary>
-        public bool SobOTeto(Ponto ponto) => NoEdificio(ponto, LajesDoTeto, VigasDoTeto, _pisosEForros);
+        public bool SobOTeto(Ponto ponto) => NoEdificio(ponto, LajesDoTeto, CoberturaDoTeto);
 
         /// <summary>O ponto está sobre a laje do pavimento. Sem laje do piso lida, vale o piso acabado; sem ele, qualquer
         /// ponto.</summary>
-        public bool SobreOPiso(Ponto ponto) => NoEdificio(ponto, LajesDoPiso, VigasDoPiso, _pisos);
+        public bool SobreOPiso(Ponto ponto) => NoEdificio(ponto, LajesDoPiso, _coberturaDoPiso);
+
+        // O que delimita o edifício: as lajes e as vigas ou, sem laje lida, os acabamentos.
+        private static IReadOnlyList<Prisma> Cobertura(IReadOnlyList<Prisma> lajes, IReadOnlyList<Prisma> vigas,
+            IReadOnlyList<Prisma> acabamentos) => lajes.Count == 0 ? acabamentos : lajes.Concat(vigas).ToList().AsReadOnly();
 
         // A abertura fica dentro do edifício. A viga e o vão estreito também, porque a laje pode vir em painéis entre vigas.
-        private static bool NoEdificio(Ponto ponto, IReadOnlyList<Prisma> lajes, IReadOnlyList<Prisma> vigas,
-            IReadOnlyList<Prisma> acabamentos) =>
+        private static bool NoEdificio(Ponto ponto, IReadOnlyList<Prisma> lajes, IReadOnlyList<Prisma> cobertura) =>
             lajes.Count == 0
-                ? acabamentos.Count == 0 || acabamentos.Any(e => e.Regiao.Cobre(ponto, ForroOuPisoProximoMm + Medida.Epsilon))
-                : lajes.Any(l => l.Regiao.ContemNoContorno(ponto)) ||
-                    lajes.Concat(vigas).Any(e => e.Regiao.Cobre(ponto, VaoEntrePaineisMm));
+                ? cobertura.Count == 0 || cobertura.Any(e => e.Regiao.Cobre(ponto, ForroOuPisoProximoMm + Medida.Epsilon))
+                : lajes.Any(l => l.Regiao.ContemNoContorno(ponto)) || cobertura.Any(e => e.Regiao.Cobre(ponto, VaoEntrePaineisMm));
 
         private IReadOnlyList<Prisma> Filtrar(Func<Prisma, bool> naAltura, params CategoriaDoPrisma[] categorias) =>
             Elementos.Where(e => categorias.Contains(e.Categoria) && naAltura(e)).ToList().AsReadOnly();
