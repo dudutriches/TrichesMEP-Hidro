@@ -136,6 +136,17 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             AssertSemRota(SituacaoDaBusca.SemQueda, busca.Ate(Shaft(B)));
         }
 
+        [Theory]
+        [InlineData(2780, 1050)] // zero já na partida, com o eixo em 2865
+        [InlineData(2779, 1150)] // zero na célula seguinte, 1 mm abaixo
+        public void SobraZeroEhRota(double topoDoForroMm, double xDoShaftMm)
+        {
+            BuscaDeRotas busca = Buscar(PredioFicticio.Com(
+                Bloco("F1", CategoriaDoPrisma.Forro, 0, 0, 10000, 8000, topoDoForroMm - 50, topoDoForroMm)), Em(1050, 1050));
+            Assert.Equal(0, RotaDe(busca.Ate(Celula(xDoShaftMm))).SobraMm, 6);
+            AssertSemRota(SituacaoDaBusca.SemQueda, busca.Ate(Celula(xDoShaftMm + LadoDaCelulaMm)));
+        }
+
         [Fact]
         public void LajeRebaixadaLimitaOEixo()
         {
@@ -147,6 +158,16 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal(2865, rota.Pontos[0].Z, 3);
             Assert.All(rota.Pontos.Where(p => p.X >= 4000), p => Assert.True(p.Z <= 2715.001));
             Assert.InRange(rota.SobraMm, 45, 55); // de 2715 em x = 3950, mais 3 m a 1%, até 2635
+        }
+
+        [Fact]
+        public void LajeRebaixadaLimitaOTuboAntesDaBordaDela()
+        {
+            // O centro em x = 3950 fica a 50 mm da laje rebaixada: 2715 já nele e, daí em diante, 3,1 m a 1%, até 2635.
+            PavimentoLido pavimento = PredioFicticio.Com(
+                Bloco("L1", CategoriaDoPrisma.Laje, 0, 0, 4000, 8000, 3000, 3150),
+                Bloco("L2", CategoriaDoPrisma.Laje, 4000, 0, 10000, 8000, 2800, 3150));
+            Assert.Equal(49, RotaDe(Buscar(pavimento, Em(1050, 1050)).Ate(Celula(7050))).SobraMm, 3);
         }
 
         [Fact]
@@ -479,7 +500,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
         [Theory]
         [InlineData(2864, SituacaoDaBusca.ComRota)] // o desvio chega 11,4 mm mais alto
-        [InlineData(2866, SituacaoDaBusca.SemQueda)] // 9,4 mm: a chegada mais longa não é guardada
+        [InlineData(2865.361, SituacaoDaBusca.SemQueda)] // 10 mm exatos: a chegada mais longa não é guardada
+        [InlineData(2866, SituacaoDaBusca.SemQueda)] // 9,4 mm
         public void ChegadaMaisLongaSoFicaComMaisDe10mmDeGanho(double fundoDaVigaMm, SituacaoDaBusca esperada)
         {
             // No shaft, o eixo do desvio estaria em 2749,4, e o do caminho reto, 126 mm abaixo do fundo da viga. Sobre o forro

@@ -6,6 +6,7 @@ using Xunit;
 
 namespace TrichesMEP.Hidro.Core.Tests.Shafts
 {
+    [Collection(EstudoDeReferenciaTests.ForaDoTesteDeDesempenho)]
     public sealed class AlturasDoPavimentoTests
     {
         private static AlturasDoPavimento Ler(PavimentoLido pavimento) => new AlturasDoPavimento(pavimento, AlturasInformadas.Nenhuma);
@@ -110,6 +111,23 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
             AssertMedida(2650, OrigemDaMedida.Informada, a.TopoDoForro(Em(8000)));
             AssertMedida(2800, OrigemDaMedida.Lida, a.FundoDaLaje(Em(8000)));
+        }
+
+        [Fact]
+        public void OpcaoDaLajeNaoTrocaOPeDireitoLido()
+        {
+            AssertFaixa(2500, 2500, OrigemDaMedida.Lida,
+                Informar(PredioFicticio.Padrao(), peDireitoMm: 2600, lajeEmTodoOPavimento: true).PeDireito);
+            AssertFaixa(2600, 2600, OrigemDaMedida.Informada,
+                Informar(PredioFicticio.Padrao(), peDireitoMm: 2600, peDireitoEmTodoOPavimento: true).PeDireito);
+        }
+
+        [Fact]
+        public void OpcaoMarcadaSemValorNaoApagaALeitura()
+        {
+            AlturasDoPavimento a = Informar(PredioFicticio.Padrao(), peDireitoEmTodoOPavimento: true, lajeEmTodoOPavimento: true);
+            AssertMedida(2550, OrigemDaMedida.Lida, a.TopoDoForro(Em(2000)));
+            AssertMedida(3000, OrigemDaMedida.Lida, a.FundoDaLaje(Em(2000)));
         }
 
         [Fact]

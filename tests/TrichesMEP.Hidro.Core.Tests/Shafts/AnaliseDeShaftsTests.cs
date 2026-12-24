@@ -20,10 +20,12 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private static readonly Ponto NoAmbiente = new Ponto(4000, 1000, 0);
         private static readonly Ponto[] FachadaLeste = PredioFicticio.Retangulo(9000, 0, 10000, 8000);
         private static readonly Ponto[] DestinoNoMeio = PredioFicticio.Retangulo(8000, 3000, 9000, 4000);
+        private static readonly Ponto NoDestinoDoMeio = new Ponto(8550, 3550, 0); // no centro de uma célula: o trecho 2 tem 0 mm
         private static readonly Ponto[] SemTuboNoMeio = PredioFicticio.Retangulo(4000, 1000, 6000, 3000);
 
         private static PrumadaDeEntrada Prumada(string nome, double x, double y, double dnMm = 100, double? declividadePercentual = null,
-            RedeDaPrumada rede = RedeDaPrumada.Esgoto) => new PrumadaDeEntrada(nome, rede, new Ponto(x, y, 0), dnMm, null, declividadePercentual);
+            RedeDaPrumada rede = RedeDaPrumada.Esgoto, double? externoMm = null) =>
+            new PrumadaDeEntrada(nome, rede, new Ponto(x, y, 0), dnMm, externoMm, declividadePercentual);
 
         /// <summary>O prédio padrão, ou o recebido, um pavimento abaixo.</summary>
         private static PavimentoLido Abaixo(PavimentoLido predio = null) => new PavimentoLido(-AlturaDoPavimentoMm, 0,
@@ -144,6 +146,23 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
             if (recusa) AssertRecusa("O mínimo, com eles encostados, é 220 × 110 mm.", pedido);
             else Assert.Null(AnaliseDeShafts.MotivoParaNaoAnalisar(pedido));
+        }
+
+        [Theory]
+        [InlineData(363.2, false)]
+        [InlineData(363.1, true)]
+        public void ShaftNoMinimoExatoAnalisa(double larguraMm, bool recusa)
+        {
+            // 101,6 + 160 + 101,6: em ponto flutuante, a soma passa de 363,2.
+            PedidoDeAnalise pedido = Pedido(prumadas: new[]
+            {
+                Prumada("A", 1000, 3000, externoMm: 101.6), Prumada("B", 1000, 4000, dnMm: 150, externoMm: 160),
+                Prumada("C", 1000, 5000, externoMm: 101.6),
+            }, dimensoes: new DimensoesDoShaft(larguraMm, 160), usuario: new[] { NoAmbiente });
+
+            if (recusa)
+                AssertRecusa("Os tubos não cabem no shaft de 363,1 × 160 mm. O mínimo, com eles encostados, é 363,2 × 160 mm.", pedido);
+            else Assert.Equal(3, ViavelDoUsuario(pedido).Trecho1.Count);
         }
 
         [Theory]
@@ -300,6 +319,25 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void SaidaDoShaftNoTrecho2ContaADescidaDaCurva()
+        {
+            // Entre a laje e o forro de baixo há 200 mm. Com os 80 da descida, o tubo de 110 fica a 10 mm do forro, menos que a
+            // folga de 30. Sem a descida, só com a folga da laje, ficaria a 60.
+            VerificacaoDoLocal verificacao = DoUsuario(Analisar(Pedido(abaixo: Abaixo(PredioFicticio.Com(Forro(2800))),
+                destinos: new[] { DestinoNoMeio }, usuario: new[] { NoDestinoDoMeio }))).Verificacao;
+
+            Assert.Equal(MotivoDeDescarte.SemQueda, verificacao.Motivo);
+            Assert.Equal("destino", verificacao.Referencia);
+        }
+
+        [Theory]
+        [InlineData(0, 2915)] // laje em 3000, menos os 55 mm do raio e os 30 da folga
+        [InlineData(30, 2915)]
+        [InlineData(80, 2865)]
+        public void ASaidaDaPrumadaGuardaAFolgaDaLaje(double descidaDaCurvaMm, double eixoMm) => Assert.Equal(eixoMm,
+            ViavelDoUsuario(Pedido(descidaDaCurvaMm: descidaDaCurvaMm, usuario: new[] { NoAmbiente })).Trecho1[0].Pontos[0].Z, 6);
+
+        [Fact]
         public void VigasETravessiasDaLinhaVemDosDoisTrechosSemRepetir()
         {
             // As duas prumadas atravessam a parede W1 e passam sob a viga V1; embaixo, o trecho 2 passa sob a V2.
@@ -373,6 +411,18 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void PilarComCantoQuaseRepetidoAnalisa()
+        {
+            ResultadoDaAnalise Com(Prisma pilar) => Analisar(Pedido(PredioFicticio.Com(pilar)));
+            ResultadoDaAnalise doLimpo = Com(PredioFicticio.Bloco("P1", CategoriaDoPrisma.Pilar, 0, 0, 300, 600, 0, 3000)),
+                doSujo = Com(GeradorDeCandidatosTests.PilarComCantoQuaseRepetido());
+
+            Assert.NotEmpty(doLimpo.Locais);
+            Assert.Equal(Caixas(doLimpo), Caixas(doSujo));
+            Assert.Equal(doLimpo.Descartados.Count, doSujo.Descartados.Count);
+        }
+
+        [Fact]
         public void RemoveVizinhosDaMesmaFace()
         {
             List<LocalAnalisado> achados = Achados(Analisar(Pedido(PredioFicticio.Com(ParedeAoNorte()),
@@ -395,6 +445,20 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 4850, 3850, 4850 + comprimentoDoPilarMm, 4150, 0, 3000));
 
             Assert.Equal(naFaceNorte, Achados(Analisar(Pedido(predio))).Count(l => l.Local.Centro.Y > 4150));
+        }
+
+        [Fact]
+        public void VizinhosNaMesmaFaceDeOutroApoioFicam()
+        {
+            // Dois pilares iguais a 50 mm um do outro: as faces sul têm o mesmo índice, e os locais delas ficam a menos de 500 mm.
+            LocalDeShaft[] aoSul = Achados(Analisar(Pedido(PredioFicticio.Com(
+                PredioFicticio.Bloco("P1", CategoriaDoPrisma.Pilar, 4000, 4000, 4300, 4300, 0, 3000),
+                PredioFicticio.Bloco("P2", CategoriaDoPrisma.Pilar, 4350, 4000, 4650, 4300, 0, 3000)))))
+                .Select(l => l.Local).Where(l => l.Centro.Y < 4000).OrderBy(l => l.Centro.X).ToArray();
+
+            Assert.Equal(new[] { "P1", "P2" }, aoSul.Select(l => l.Apoio));
+            Assert.Equal(aoSul[0].Face, aoSul[1].Face);
+            Assert.True(aoSul[1].Centro.X - aoSul[0].Centro.X < 500);
         }
 
         [Fact]
@@ -511,6 +575,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Theory]
         [InlineData(2715, 15, "só 15 mm")]
         [InlineData(2710.03, 19.97, "só 19,9 mm")] // truncada: quem lê 20 mm não entende o aviso
+        [InlineData(2710.3, 19.7, "só 19,7 mm")] // a conta dá 19,69999...: truncada com o ruído, sairia 19,6
         [InlineData(2710, 20, null)]
         public void SobraPequenaAvisa(double peDireitoMm, double sobraMm, string noAviso)
         {
@@ -524,6 +589,18 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             if (noAviso == null) Assert.Null(aviso);
             else Assert.StartsWith($"Sobra de queda de {noAviso}:", aviso);
             Assert.Contains("Solto no ambiente: pede aval da ARQ", local.Avisos);
+        }
+
+        [Fact]
+        public void SobraPequenaSoNoTrecho2Avisa()
+        {
+            // O forro de baixo fica a 235 mm da laje: menos os 80 da descida, os 110 do tubo e os 30 da folga, sobram 15.
+            LocalAnalisado local = ViavelDoUsuario(Pedido(abaixo: Abaixo(PredioFicticio.Com(Forro(2765))),
+                destinos: new[] { DestinoNoMeio }, usuario: new[] { NoDestinoDoMeio }));
+
+            Assert.True(local.Trecho1[0].SobraMm > 50);
+            Assert.Equal(15, local.SobraMm.Value, 6);
+            Assert.Contains(local.Avisos, a => a.StartsWith("Sobra de queda de só 15 mm:"));
         }
 
         [Theory]
@@ -565,6 +642,26 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Single(resultado.Avisos, a => a.Contains("viga"));
         }
 
+        [Theory]
+        [InlineData(null, true)]
+        [InlineData(CategoriaDoPrisma.ParedeLeve, false)]
+        [InlineData(CategoriaDoPrisma.PortaOuJanela, false)]
+        [InlineData(CategoriaDoPrisma.Forro, false)]
+        public void SemArquiteturaLidaSoAvisa(CategoriaDoPrisma? daArquitetura, bool avisa)
+        {
+            // Laje, viga, pilar e parede estrutural vêm da estrutura.
+            List<Prisma> lidos = Sem(Sem(ComEstruturaCompleta(), "F1"), "A1").Elementos
+                .Append(PredioFicticio.Bloco("W1", CategoriaDoPrisma.ParedeEstrutural, 2000, 6000, 8000, 6150, 0, 3000)).ToList();
+            if (daArquitetura.HasValue) lidos.Add(PredioFicticio.Bloco("X1", daArquitetura.Value, 2000, 1000, 3000, 1150, 2500, 2550));
+
+            ResultadoDaAnalise resultado = Analisar(Pedido(new PavimentoLido(0, AlturaDoPavimentoMm, lidos),
+                alturas: Informadas(peDireitoMm: 2500)));
+
+            Assert.True(resultado.Conferido);
+            Assert.Equal(avisa, resultado.Avisos.Contains("Nenhuma parede, porta nem forro da arquitetura foi lido: os locais e as " +
+                "rotas não foram conferidos contra eles. Se o prédio tem arquitetura, confira o vínculo dela."));
+        }
+
         [Fact]
         public void ComDestinoAEstruturaEntreOsPavimentosEhLidaPelosDoisLados()
         {
@@ -580,6 +677,16 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             }, resultado.Pendencias);
             Assert.Contains("Nenhuma viga do piso lida: a descida do shaft e a rota até o destino não foram conferidas contra " +
                 "vigas. Se o prédio tem vigas, confira o vínculo da estrutura.", resultado.Avisos);
+        }
+
+        [Fact]
+        public void SemDestinoOPavimentoDeBaixoNaoGeraPendenciaNemAviso()
+        {
+            PavimentoLido completo = ComEstruturaCompleta();
+            ResultadoDaAnalise resultado = Analisar(Pedido(completo, Abaixo(Sem(Sem(completo, "L1"), "V1"))));
+
+            Assert.Empty(resultado.Pendencias);
+            Assert.DoesNotContain(resultado.Avisos, a => a.Contains("viga"));
         }
 
         [Fact]
@@ -726,6 +833,18 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void AvisoDoPavimentoDeBaixoUsaOTuboDoTrecho2()
+        {
+            // O maior diâmetro é de uma prumada, e a maior declividade, da outra.
+            ResultadoDaAnalise resultado = Analisar(Pedido(abaixo: Abaixo(PredioFicticio.Com(Forro(2750))),
+                destinos: new[] { DestinoNoMeio }, prumadas: new[]
+                    { Prumada("A", 1000, 4000, declividadePercentual: 3), Prumada("B", 1000, 6000, dnMm: 150, declividadePercentual: 2) }));
+
+            Assert.Contains("O maior entreforro do pavimento de baixo tem 250 mm. O tubo de 160 mm precisa de 270 mm na saída e de " +
+                "mais 30 mm por metro de rota.", resultado.Avisos);
+        }
+
+        [Fact]
         public void EntreforroQueBastaNaSaidaNaoAvisa() =>
             Assert.DoesNotContain(Analisar(Pedido(PredioFicticio.Com(Forro(2780)))).Avisos, a => a.Contains("entreforro"));
 
@@ -761,6 +880,11 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Contains("Desvio e descida calculados em DN 100, o menor permitido para o desvio: TG-1, TS-2.", resultado.Avisos);
             Assert.DoesNotContain(Analisar(Pedido()).Avisos, a => a.Contains("Desvio"));
         }
+
+        [Fact]
+        public void UmaPrumadaSoComDesvioMaiorAvisa() =>
+            Assert.Contains("Desvio e descida calculados em DN 100, o menor permitido para o desvio: TG-1.",
+                Analisar(Pedido(prumadas: new[] { Prumada("TG-1", 1000, 4000, 75, rede: RedeDaPrumada.Gordura) })).Avisos);
 
         [Theory]
         [InlineData(RedeDaPrumada.Gordura, true, true)]
@@ -798,7 +922,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         {
             ResultadoDaAnalise resultado = Analisar(Pedido(abaixo: Sem(Abaixo(), "A1"), destinos: new[] { DestinoNoMeio }));
 
-            Assert.Contains("Pavimento de baixo: " + SemPisoAcabado, resultado.Avisos);
+            Assert.Contains("No pavimento de baixo: " + SemPisoAcabado, resultado.Avisos);
             Assert.DoesNotContain(SemPisoAcabado, resultado.Avisos);
         }
 
@@ -830,6 +954,20 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
             Assert.Throws<OperationCanceledException>(() => AnaliseDeShafts.Executar(comPrumadaPresa, null, cancelado));
             Assert.Throws<OperationCanceledException>(() => AnaliseDeShafts.Executar(semPrumadaComRota, null, cancelado));
+        }
+
+        [Theory]
+        [InlineData(false, 1)] // prumada presa: uma grade
+        [InlineData(true, 2)] // destino sem espaço: duas grades
+        public void CancelamentoNaUltimaGradeVenceARecusa(bool peloDestino, int grades)
+        {
+            PedidoDeAnalise pedido = peloDestino
+                ? Pedido(abaixo: Abaixo(), destinos: new[] { DestinoNoMeio },
+                    semTubo: new[] { PredioFicticio.Retangulo(7500, 2500, 9500, 4500) })
+                : Pedido(prumadas: new[] { Prumada("TQ-7", 5000, 2000) }, semTubo: new[] { SemTuboNoMeio });
+            var cancelar = new CancellationTokenSource();
+            Assert.Throws<OperationCanceledException>(
+                () => AnaliseDeShafts.Executar(pedido, new CancelaNoRelato(grades, cancelar), cancelar.Token));
         }
 
         /// <summary>Pavimento de 30 × 30 m com seis vigas de fachada a fachada, cada uma com um fundo, 16 pilares e 12 paredes.
@@ -874,6 +1012,15 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         {
             public List<double> Fracoes { get; } = new List<double>();
             public void Report(double fracao) => Fracoes.Add(fracao);
+        }
+
+        /// <summary>Pede o cancelamento num relato do progresso, contado a partir de 1.</summary>
+        private sealed class CancelaNoRelato : IProgress<double>
+        {
+            private readonly CancellationTokenSource _cancelar;
+            private int _faltam;
+            public CancelaNoRelato(int relato, CancellationTokenSource cancelar) { _faltam = relato; _cancelar = cancelar; }
+            public void Report(double fracao) { if (--_faltam == 0) _cancelar.Cancel(); }
         }
     }
 }

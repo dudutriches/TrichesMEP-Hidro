@@ -28,7 +28,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal static IEnumerable<FaceDeApoio> De(Prisma apoio)
         {
             List<Ponto> cantos = Cantos(apoio.Regiao.Contorno);
-            return cantos.Select((canto, i) => new FaceDeApoio(apoio.Referencia, i, canto, cantos[(i + 1) % cantos.Count]));
+            // Dois cantos quase no mesmo ponto não fazem uma face: ela não teria direção.
+            return Enumerable.Range(0, cantos.Count).Select(i => (Indice: i, Inicio: cantos[i], Fim: cantos[(i + 1) % cantos.Count]))
+                .Where(f => Medida.Horizontal(f.Inicio, f.Fim) > Tolerancia)
+                .Select(f => new FaceDeApoio(apoio.Referencia, f.Indice, f.Inicio, f.Fim));
         }
 
         /// <summary>O contorno em sentido anti-horário, sem vértice repetido ou alinhado: nenhum deles divide um lado.</summary>

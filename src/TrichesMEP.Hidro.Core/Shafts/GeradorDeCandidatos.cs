@@ -172,7 +172,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private (double NaLarguraMm, double NaProfundidadeMm) AvancoAceitoMm(DimensoesDoShaft dimensoes)
         {
             double Aceito(double doTuboABordaMm) => Math.Max(0, doTuboABordaMm - GradeDeRotas.FolgaDeObstaculoMm);
-            var (naLarguraMm, naProfundidadeMm) = dimensoes.DoTuboAsBordasMm(_prumadas);
+            var (naLarguraMm, naProfundidadeMm) = dimensoes.DoTuboABordaPorDirecaoMm(_prumadas);
             return (Aceito(naLarguraMm), Aceito(naProfundidadeMm));
         }
 

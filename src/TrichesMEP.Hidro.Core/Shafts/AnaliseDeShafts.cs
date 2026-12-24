@@ -41,7 +41,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             List<double> diametrosMm = comRota.Select(p => p.DiametroExternoDoDesvioMm).Distinct().ToList();
             // O trecho 2 leva o esgoto de todas as prumadas num tubo só.
             var tuboDoTrecho2 = (DiametroMm: diametrosMm.Max(), DeclividadePercentual: comRota.Max(p => p.DeclividadePercentual));
-            bool comDestino = alturasDoAbaixo != null;
+            bool comDestino = TemDestino(pedido);
             // As grades, o gerador e as buscas.
             int etapas = diametrosMm.Count + 1 + comRota.Count + (comDestino ? 2 : 0), feitas = 0;
             void Avancar()
@@ -62,6 +62,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var grades = new Dictionary<double, GradeDeRotas>();
             foreach (double diametroMm in diametrosMm) grades[diametroMm] = Grade(pedido.Analisado, alturas, diametroMm);
             GradeDeRotas gradeDoAbaixo = comDestino ? Grade(pedido.Abaixo, alturasDoAbaixo, tuboDoTrecho2.DiametroMm) : null;
+            // O cancelamento pedido durante a última grade também vence as recusas.
+            cancelar.ThrowIfCancellationRequested();
             Recusar(MotivoDasPresas(alturas, pedido.DescidaDaCurvaMm, comRota
                 .Where(p => !BuscaDeRotas.PrumadaTemPartida(grades[p.DiametroExternoDoDesvioMm], p.Ponto)).ToList()));
             if (comDestino && !BuscaDeRotas.DestinoTemPartida(gradeDoAbaixo, pedido.Destinos))
@@ -111,6 +113,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             .ThenBy(l => Medida.SemRuido(l.ComprimentoMm ?? 0))
             .ThenBy(l => Medida.SemRuido(l.Local.Centro.X)).ThenBy(l => Medida.SemRuido(l.Local.Centro.Y)).ToList().AsReadOnly();
 
+        private static bool TemDestino(PedidoDeAnalise pedido) => pedido.Destinos.Count > 0;
+
         // O que não depende das alturas, que custam para medir.
         private static string MotivoDoPedido(PedidoDeAnalise pedido)
         {
@@ -122,14 +126,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 return $"Declividade acima de {Numero(DeclividadeMaximaPercentual)}%, o máximo da NBR 8160 (4.2.5.2): {Nomes(ingremes)}.";
             if (!Medida.Finito(pedido.DescidaDaCurvaMm) || pedido.DescidaDaCurvaMm < 0)
                 return "A descida da curva precisa ser de zero ou mais milímetros.";
-            if (pedido.Dimensoes.DoTuboABordaMm(pedido.Prumadas) < 0)
+            // A soma dos diâmetros traz o ruído da conta: o shaft exatamente no mínimo passa.
+            if (pedido.Dimensoes.DoTuboABordaMm(pedido.Prumadas) < -Medida.Epsilon)
                 return $"Os tubos não cabem no shaft de {Numero(pedido.Dimensoes.LarguraMm)} × {Numero(pedido.Dimensoes.ProfundidadeMm)} mm. " +
                     $"O mínimo, com eles encostados, é {Numero(pedido.Prumadas.Sum(p => p.DiametroExternoDoDesvioMm))} × " +
                     $"{Numero(pedido.Prumadas.Max(p => p.DiametroExternoDoDesvioMm))} mm.";
-            if (pedido.Destinos.Count > 0 && pedido.Abaixo == null)
+            if (TemDestino(pedido) && pedido.Abaixo == null)
                 return $"O destino fica no {PavimentoDeBaixo}, que não foi lido. Indique o nível de baixo ou tire o destino.";
             return SemContorno(pedido.Analisado, PavimentoAnalisado) ??
-                (pedido.Destinos.Count > 0 ? SemContorno(pedido.Abaixo, PavimentoDeBaixo) : null);
+                (TemDestino(pedido) ? SemContorno(pedido.Abaixo, PavimentoDeBaixo) : null);
         }
 
         private static string SemContorno(PavimentoLido pavimento, string nome) => pavimento.CoberturaDoTeto.Count > 0 ? null :
@@ -141,7 +146,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         // Nulas sem destino: o pavimento de baixo só tem rota no trecho 2.
         private static AlturasDoPavimento MedirAlturasDoAbaixo(PedidoDeAnalise pedido) =>
-            pedido.Destinos.Count > 0 ? new AlturasDoPavimento(pedido.Abaixo, pedido.AlturasDoAbaixo) : null;
+            TemDestino(pedido) ? new AlturasDoPavimento(pedido.Abaixo, pedido.AlturasDoAbaixo) : null;
 
         private static string MotivoDasAlturas(AlturasDoPavimento analisado, AlturasDoPavimento abaixo) =>
             MotivoDasAlturasDoPavimento(analisado, PavimentoAnalisado) ??
@@ -183,13 +188,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private static List<string> AvisosDoPedido(PedidoDeAnalise pedido, AlturasDoPavimento alturas, AlturasDoPavimento alturasDoAbaixo,
             IReadOnlyList<PrumadaDeEntrada> comRota, (double DiametroMm, double DeclividadePercentual) tuboDoTrecho2)
         {
-            bool comDestino = alturasDoAbaixo != null;
+            bool comDestino = TemDestino(pedido);
             var avisos = new List<string>(alturas.Avisos);
-            if (comDestino)
-            {
-                string prefixo = char.ToUpperInvariant(PavimentoDeBaixo[0]) + PavimentoDeBaixo.Substring(1) + ": ";
-                avisos.AddRange(alturasDoAbaixo.Avisos.Select(a => prefixo + a));
-            }
+            if (comDestino) avisos.AddRange(alturasDoAbaixo.Avisos.Select(aviso => $"No {PavimentoDeBaixo}: {aviso}"));
             List<PrumadaDeEntrada> ventilacao = pedido.Prumadas.Where(p => !p.TemRota).ToList();
             if (ventilacao.Count > 0)
                 avisos.Add($"A ventilação não foi traçada e só ocupa espaço no shaft: {Nomes(ventilacao)}.");
@@ -210,6 +211,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 avisos.Add("Nenhuma área sem tubo foi marcada: a rota pode passar por elevador, antecâmara e o duto dela. Só a " +
                     "escada modelada bloqueia sozinha.");
             avisos.AddRange(AvisosDasVigas(pedido));
+            // A parede estrutural não conta: ela vem da estrutura.
+            if (pedido.Analisado.Da(CategoriaDoPrisma.ParedeLeve, CategoriaDoPrisma.PortaOuJanela, CategoriaDoPrisma.Forro).Count == 0)
+                avisos.Add("Nenhuma parede, porta nem forro da arquitetura foi lido: os locais e as rotas não foram conferidos contra " +
+                    "eles. Se o prédio tem arquitetura, confira o vínculo dela.");
             return avisos;
         }
 
@@ -237,7 +242,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         // lados não as leu.
         private static IEnumerable<string> PendenciasDaEstrutura(PedidoDeAnalise pedido)
         {
-            bool comDestino = pedido.Destinos.Count > 0;
+            bool comDestino = TemDestino(pedido);
             if (pedido.Analisado.LajesDoTeto.Count == 0)
                 yield return "Nenhuma laje do teto lida: o fundo da laje e o contorno do prédio não foram conferidos.";
             if (pedido.Analisado.LajesDoPiso.Count == 0 || (comDestino && pedido.Abaixo.LajesDoTeto.Count == 0))
@@ -249,7 +254,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private static IEnumerable<string> AvisosDasVigas(PedidoDeAnalise pedido)
         {
             const string seHaVigas = " contra vigas. Se o prédio tem vigas, confira o vínculo da estrutura.";
-            bool comDestino = pedido.Destinos.Count > 0;
+            bool comDestino = TemDestino(pedido);
             if (pedido.Analisado.VigasDoTeto.Count == 0)
                 yield return "Nenhuma viga do teto lida: as rotas não foram conferidas" + seHaVigas;
             if (pedido.Analisado.VigasDoPiso.Count == 0 || (comDestino && pedido.Abaixo.VigasDoTeto.Count == 0))

@@ -55,16 +55,31 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private static Prisma PilarNaW1(string referencia, double x0) => Bloco(referencia, CategoriaDoPrisma.Pilar, x0, 2150, x0 + 300, 2350);
         private static Prisma VigaDoPisoSobAW1() => Bloco("V9", CategoriaDoPrisma.Viga, 2000, 0, 2200, 8000, -600, 0);
 
+        /// <summary>Pilar de 300 × 600 em (0, 0). No fim da volta, o canto (300, 600) fica a um bilionésimo de milímetro do canto
+        /// de partida.</summary>
+        internal static Prisma PilarComCantoQuaseRepetido() => Contorno("P1", CategoriaDoPrisma.Pilar,
+            new Ponto(0, 0, 0), new Ponto(300, 0, 0), new Ponto(300.08, 300, 0), new Ponto(300, 600, 0), new Ponto(299.91, 600, 0),
+            new Ponto(300 + 1e-9, 600 + 1e-9, 0), new Ponto(0, 600, 0));
+
         private static LocalDeShaft[] NaFaceNorteDaW1(GeradorDeCandidatos gerador, DimensoesDoShaft dimensoes) =>
             NoApoio(gerador.Gerar(dimensoes), "W1").Where(l => l.Centro.Y > 2150).OrderBy(BordaOeste).ToArray();
 
         private static double BordaOeste(LocalDeShaft local) => Math.Round(local.Retangulo.Min(p => p.X), 3);
+
+        /// <summary>As posições na face norte da W1 com uma viga do piso ao longo da parede, de x = 2000 a 3000, que passa da
+        /// face. Com um tubo de 110, o shaft de 530 × 210 aceita 180 mm dela na largura e 20 mm na profundidade.</summary>
+        private static double[] BordasComVigaAoLongoDaW1(double passaDaFaceMm) => NaFaceNorteDaW1(GeradorCom(W1(),
+            Bloco("V9", CategoriaDoPrisma.Viga, 2000, 2000, 3000, 2150 + passaDaFaceMm, -600, 0)), Fila530).Select(BordaOeste).ToArray();
 
         /// <summary>Viga do piso que avança sob o local do ambiente, a partir da borda leste dele.</summary>
         private static Prisma VigaDoPiso(double avancoMm) => Bloco("V9", CategoriaDoPrisma.Viga, 2105 - avancoMm, 0, 2300, 8000, -600, 0);
 
         private static ShaftExistente Existente(string codigo, SituacaoDoShaft situacao) =>
             new ShaftExistente(codigo, situacao, PredioFicticio.Retangulo(2050, 2050, 2400, 2400));
+
+        /// <summary>Shaft no lugar do local do ambiente ou a esta distância dele, ao longo de X.</summary>
+        private static ShaftExistente NoMesmoLugar(string codigo, SituacaoDoShaft situacao, double deslocadoMm = 0) =>
+            new ShaftExistente(codigo, situacao, PredioFicticio.Retangulo(1895 + deslocadoMm, 1895, 2105 + deslocadoMm, 2105));
 
         /// <summary>Confere o local solto em (2000, 2000). Ele é montado à mão para não encostar no elemento do teste.</summary>
         private static VerificacaoDoLocal NoAmbienteDe(GeradorDeCandidatos gerador, DimensoesDoShaft dimensoes = null) =>
@@ -153,6 +168,18 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 "2000 1790 3200 2000", "2000 2150 3200 2360", "2050 2150 3250 2360", "2250 1790 3450 2000", "2300 2150 3500 2360",
                 "2500 1790 3700 2000", "2550 2150 3750 2360", "2750 1790 3950 2000", "2800 1790 4000 2000", "2800 2150 4000 2360",
             }, Caixas(NoApoio(gerador.Gerar(new DimensoesDoShaft(1200, 210)), "W1")));
+        }
+
+        [Fact]
+        public void VerticeQuaseAlinhadoEInicioNoMeioDoLadoNaoDividemAFace()
+        {
+            // o contorno começa no meio do lado sul, e o vértice do meio do lado norte sai 0,05 mm da linha
+            GeradorDeCandidatos gerador = GeradorCom(Contorno("W1", CategoriaDoPrisma.ParedeLeve,
+                new Ponto(3000, 2000, 0), new Ponto(4000, 2000, 0), new Ponto(4000, 2150, 0), new Ponto(3000, 2150.05, 0),
+                new Ponto(2000, 2150, 0), new Ponto(2000, 2000, 0)));
+            // o shaft do comprimento da parede só cabe na face inteira
+            Assert.Equal(new[] { "2000 1790 4000 2000", "2000 2150 4000 2360" },
+                Caixas(NoApoio(gerador.Gerar(new DimensoesDoShaft(2000, 210)), "W1")));
         }
 
         [Fact]
@@ -300,6 +327,17 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal(new[] { MotivoDeDescarte.Nenhum, MotivoDeDescarte.AreaSemShaft }, locais.Select(g => g.Key).OrderBy(m => m));
         }
 
+        [Fact]
+        public void RenteAosDoisFurosDaArea()
+        {
+            // a área cobre a face norte da W1 inteira, menos nos furos, de 1500 a 2600 e de 3000 a 4100
+            var area = new RegiaoEmPlanta(PredioFicticio.Retangulo(0, 1900, 5000, 3000),
+                new[] { PredioFicticio.Retangulo(1500, 2150, 2600, 2600), PredioFicticio.Retangulo(3000, 2150, 4100, 2600) });
+            GeradorDeCandidatos gerador = Gerador(PredioFicticio.Com(W1()), areasSemShaft: new[] { area });
+            Assert.Equal(new double[] { 1500, 2070, 3000, 3570 }, NaFaceNorteDaW1(gerador, Fila530)
+                .Where(l => gerador.Verificar(l).Motivo == MotivoDeDescarte.Nenhum).Select(BordaOeste));
+        }
+
         [Theory]
         [InlineData(false)]
         [InlineData(true)]
@@ -356,6 +394,21 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Contains(2000 + 180 - 530, locais.Select(BordaOeste));
             Assert.Contains(2200 - 180, locais.Select(BordaOeste));
             Assert.All(locais, l => AssertLivre(gerador.Verificar(l)));
+        }
+
+        [Fact]
+        public void VigaDoPisoQuePassa15mmDaFaceNaoDaPosicaoRente()
+        {
+            // as posições são as de uma viga que nem chega à face
+            Assert.Equal(BordasComVigaAoLongoDaW1(-10), BordasComVigaAoLongoDaW1(15));
+        }
+
+        [Fact]
+        public void VigaDoPisoQuePassa25mmDaFaceDaPosicaoRente()
+        {
+            double[] bordas = BordasComVigaAoLongoDaW1(25);
+            Assert.Contains(2000 + 180 - 530, bordas);
+            Assert.Contains(3000 - 180, bordas);
         }
 
         [Fact]
@@ -594,6 +647,28 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.NotEmpty(gerador.Gerar(Lado210));
         }
 
+        [Fact]
+        public void CantoQuaseRepetidoNaoDerrubaOGerador()
+        {
+            string[] Locais(Prisma pilar) => GeradorCom(pilar).Gerar(Lado210).Select(l => $"{l.Face}: {Caixa(l)}").ToArray();
+            string[] doPilarLimpo = Locais(Bloco("P1", CategoriaDoPrisma.Pilar, 0, 0, 300, 600));
+            Assert.Equal(10, doPilarLimpo.Length);
+            Assert.Equal(doPilarLimpo, Locais(PilarComCantoQuaseRepetido()));
+        }
+
+        [Fact]
+        public void MeuPontoNaoEncostaEmFaceDeMenosDeUmDecimo()
+        {
+            // o canto nordeste tem um chanfro de 0,07 mm, que a barriga de 0,08 mm da face leste não deixa sair do contorno
+            GeradorDeCandidatos gerador = GeradorCom(Contorno("P1", CategoriaDoPrisma.Pilar,
+                new Ponto(3000, 2000, 0), new Ponto(3300, 2000, 0), new Ponto(3300.08, 2300, 0), new Ponto(3300, 2599.95, 0),
+                new Ponto(3299.95, 2600, 0), new Ponto(3000, 2600, 0)));
+            LocalDeShaft local = gerador.DoUsuario(new Ponto(3450, 2700, 0), Lado210);
+            Assert.Equal(0, local.Direcao.X, 6); // paralelo à face leste, e não a 45°
+            Assert.Equal(1, local.Direcao.Y, 6);
+            Assert.Equal("3300 2390 3510 2600", Caixa(local));
+        }
+
         [Theory]
         [InlineData(2620, 530, "2550 2150 3080 2360")]
         [InlineData(2700, 530, "2550 2150 3080 2360")]
@@ -778,6 +853,13 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void EscadaQueEntra10mmDescarta()
+        {
+            AssertDescarte(MotivoDeDescarte.AreaSemShaft, "E1",
+                NoAmbienteDe(GeradorCom(Bloco("E1", CategoriaDoPrisma.Escada, 2095, 1000, 3000, 3000))));
+        }
+
+        [Fact]
         public void DescartaObstruido()
         {
             AssertDescarte(MotivoDeDescarte.Obstruido, "W2",
@@ -819,12 +901,62 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void AprovadoQueEntra10mmDescarta()
+        {
+            var aprovado = new ShaftExistente("SH-01", SituacaoDoShaft.Aprovado, PredioFicticio.Retangulo(2095, 1000, 3000, 3000));
+            AssertDescarte(MotivoDeDescarte.Obstruido, "SH-01", NoAmbienteDe(Gerador(existentes: new[] { aprovado })));
+        }
+
+        [Fact]
+        public void AprovadoNaoEhTratadoComoSugerido()
+        {
+            VerificacaoDoLocal verificacao = NoAmbienteDe(Gerador(existentes: new[] { NoMesmoLugar("SH-01", SituacaoDoShaft.Aprovado) }));
+            AssertDescarte(MotivoDeDescarte.Obstruido, "SH-01", verificacao);
+            Assert.Null(verificacao.JaInserido);
+            Assert.Equal(new[] { Solto }, NoAmbienteDe(Gerador(existentes: new[] { Existente("SH-01", SituacaoDoShaft.Aprovado) })).Avisos);
+        }
+
+        [Fact]
         public void SugeridoMarcaJaInserido()
         {
-            var noLugar = new ShaftExistente("SH-02", SituacaoDoShaft.Sugerido, PredioFicticio.Retangulo(1895, 1895, 2105, 2105));
-            VerificacaoDoLocal verificacao = NoAmbienteDe(Gerador(existentes: new[] { noLugar }));
+            VerificacaoDoLocal verificacao = NoAmbienteDe(Gerador(existentes: new[] { NoMesmoLugar("SH-02", SituacaoDoShaft.Sugerido) }));
             AssertLivre(verificacao);
             Assert.Equal("SH-02", verificacao.JaInserido);
+            Assert.Equal(new[] { Solto }, verificacao.Avisos);
+        }
+
+        [Theory]
+        [InlineData(0.5, true)]
+        [InlineData(2, false)]
+        public void SugeridoAMenosDe1mmDoLocalEhOMesmoLugar(double deslocadoMm, bool mesmoLugar)
+        {
+            VerificacaoDoLocal verificacao =
+                NoAmbienteDe(Gerador(existentes: new[] { NoMesmoLugar("SH-02", SituacaoDoShaft.Sugerido, deslocadoMm) }));
+            AssertLivre(verificacao);
+            Assert.Equal(mesmoLugar ? "SH-02" : null, verificacao.JaInserido);
+            Assert.Equal(mesmoLugar ? new[] { Solto } : new[] { Solto, "Sobrepõe o shaft sugerido SH-02" }, verificacao.Avisos);
+        }
+
+        [Fact]
+        public void SugeridoComUmCantoAMaisNaoEhOMesmoLugar()
+        {
+            var sugerido = new ShaftExistente("SH-02", SituacaoDoShaft.Sugerido, new[]
+            {
+                new Ponto(1895, 1895, 0), new Ponto(2105, 1895, 0), new Ponto(2105, 2105, 0), new Ponto(2000, 2400, 0),
+                new Ponto(1895, 2105, 0),
+            });
+            VerificacaoDoLocal verificacao = NoAmbienteDe(Gerador(existentes: new[] { sugerido }));
+            Assert.Null(verificacao.JaInserido);
+            Assert.Equal(new[] { Solto, "Sobrepõe o shaft sugerido SH-02" }, verificacao.Avisos);
+        }
+
+        [Fact]
+        public void DeDoisSugeridosNoMesmoLugarValeOPrimeiroDaLista()
+        {
+            // com os códigos fora de ordem: vale a ordem da lista recebida, e não a do código
+            VerificacaoDoLocal verificacao = NoAmbienteDe(Gerador(existentes: new[]
+                { NoMesmoLugar("SH-07", SituacaoDoShaft.Sugerido), NoMesmoLugar("SH-02", SituacaoDoShaft.Sugerido) }));
+            Assert.Equal("SH-07", verificacao.JaInserido);
             Assert.Equal(new[] { Solto }, verificacao.Avisos);
         }
 
@@ -835,6 +967,15 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             AssertLivre(verificacao);
             Assert.Null(verificacao.JaInserido);
             Assert.Equal(new[] { Solto, "Sobrepõe o shaft sugerido SH-02" }, verificacao.Avisos);
+        }
+
+        [Fact]
+        public void SugeridoLongeNaoAvisa()
+        {
+            var longe = new ShaftExistente("SH-09", SituacaoDoShaft.Sugerido, PredioFicticio.Retangulo(7000, 7000, 7210, 7210));
+            VerificacaoDoLocal verificacao = NoAmbienteDe(Gerador(existentes: new[] { longe }));
+            Assert.Null(verificacao.JaInserido);
+            Assert.Equal(new[] { Solto }, verificacao.Avisos);
         }
 
         [Fact]

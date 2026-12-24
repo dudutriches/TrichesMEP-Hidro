@@ -27,12 +27,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>A menor distância de um tubo à borda, com os tubos em fila e centrados; negativa quando não cabem.</summary>
         public double DoTuboABordaMm(IReadOnlyList<PrumadaDeEntrada> prumadas)
         {
-            var (naLarguraMm, naProfundidadeMm) = DoTuboAsBordasMm(prumadas);
+            var (naLarguraMm, naProfundidadeMm) = DoTuboABordaPorDirecaoMm(prumadas);
             return Math.Min(naLarguraMm, naProfundidadeMm);
         }
 
         /// <summary>A distância de um tubo à borda em cada direção, com os tubos em fila e centrados.</summary>
-        internal (double NaLarguraMm, double NaProfundidadeMm) DoTuboAsBordasMm(IReadOnlyList<PrumadaDeEntrada> prumadas) =>
+        internal (double NaLarguraMm, double NaProfundidadeMm) DoTuboABordaPorDirecaoMm(IReadOnlyList<PrumadaDeEntrada> prumadas) =>
             ((LarguraMm - SomaDosDiametrosMm(prumadas)) / (prumadas.Count + 1), (ProfundidadeMm - MaiorDiametroMm(prumadas)) / 2);
 
         private static double SomaDosDiametrosMm(IReadOnlyList<PrumadaDeEntrada> prumadas) => prumadas.Sum(p => p.DiametroExternoDoDesvioMm);

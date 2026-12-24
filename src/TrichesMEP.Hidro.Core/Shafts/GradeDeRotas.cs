@@ -162,7 +162,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal PartidaDoTubo PartidaEm(int celula, Ponto referencia, Ponto origem)
         {
             var vigas = VigasNaPartida(celula, referencia).Where(v => DeixaAltura(v, celula)).ToList();
-            double eixoMm = vigas.Select(v => v.FundoMm - _alcanceMm).Append(FundoDaLajeMm(celula) - _raioMm - _descidaDaCurvaMm).Min();
+            // Com a descida menor que a folga, vale a folga: a laje também é obstáculo.
+            double sobLajeMm = FundoDaLajeMm(celula) - _raioMm - Math.Max(_descidaDaCurvaMm, FolgaDeObstaculoMm);
+            double eixoMm = vigas.Select(v => v.FundoMm - _alcanceMm).Append(sobLajeMm).Min();
             var paredes = Cruzadas(_paredesLeves.Where(p => p.TopoMm > TopoDoForroMm(celula)), origem, celula);
             return new PartidaDoTubo(eixoMm, Referencias(vigas).ToList(), Referencias(paredes).ToList());
         }
