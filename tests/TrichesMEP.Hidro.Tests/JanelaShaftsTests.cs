@@ -1,0 +1,1044 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using TrichesMEP.Hidro.Core.Geometria;
+using TrichesMEP.Hidro.Core.Shafts;
+using Xunit;
+using static TrichesMEP.Hidro.Tests.ThreadSta;
+
+namespace TrichesMEP.Hidro.Tests
+{
+    /// <summary>A janela do Analisar Shafts fora do Revit, sem exibi-la: o que ela diz, o que deixa ligado, o que pede à sessão e
+    /// o nome que cada controle dá ao leitor de tela.</summary>
+    [Collection(ThreadSta.UmaPorVez)]
+    public sealed class JanelaShaftsTests
+    {
+        private const BindingFlags Membros = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        private const int Abaixo = 10, Analisado = 20, Acima = 30;
+        private const int MenorAltura = 425; // 1366 × 768 em 150%, sem a barra de tarefas nem a de título
+
+        private static readonly (int Id, string Nome)[] Niveis =
+            { (Abaixo, "Pavimento 1"), (Analisado, "Pavimento 2"), (Acima, "Pavimento 3"), (40, "Cobertura") };
+        private static readonly (string Id, string Nome, PapelDaFonte Sugerido)[] Fontes =
+            { ("a", "Arquitetura", PapelDaFonte.Arq), ("e", "Estrutura", PapelDaFonte.Est) };
+        private static readonly PrumadaDeEntrada[] Prumadas = { Prumada("Esgoto 501", RedeDaPrumada.Esgoto) };
+
+        private static PrumadaDeEntrada Prumada(string nome, RedeDaPrumada rede) =>
+            new PrumadaDeEntrada(nome, rede, new Ponto(0, 0, 0), 100, null, null);
+
+        /// <summary>Um pavimento de 10 × 8 m com pé-direito de 2,50 m e entreforro de 0,45 m.</summary>
+        private static AlturasDoPavimento Alturas(bool comForro = true, bool comLaje = true, bool comPiso = true)
+        {
+            Prisma Placa(string nome, CategoriaDoPrisma categoria, double fundoMm, double topoMm) => new Prisma(nome, categoria,
+                new RegiaoEmPlanta(new[] { new Ponto(0, 0, 0), new Ponto(10000, 0, 0), new Ponto(10000, 8000, 0), new Ponto(0, 8000, 0) }),
+                fundoMm, topoMm);
+            var elementos = new List<Prisma>();
+            if (comPiso) elementos.Add(Placa("Piso 1", CategoriaDoPrisma.Piso, -50, 0));
+            if (comLaje) elementos.Add(Placa("Laje 1", CategoriaDoPrisma.Laje, 3000, 3150));
+            if (comForro) elementos.Add(Placa("Forro 1", CategoriaDoPrisma.Forro, 2500, 2550));
+            return new AlturasDoPavimento(new PavimentoLido(0, 3000, elementos), AlturasInformadas.Nenhuma);
+        }
+
+        /// <summary>Sem direção, na face norte.</summary>
+        private static LocalDeShaft Lugar(string apoio, double direcaoX = -1, double direcaoY = 0, bool doUsuario = false) =>
+            new LocalDeShaft(new Ponto(0, 0, 0), new Ponto(direcaoX, direcaoY, 0), new DimensoesDoShaft(210, 210), apoio,
+                apoio == null ? -1 : 0, doUsuario);
+
+        private static LocalAnalisado Analisar(LocalDeShaft lugar, VerificacaoDoLocal verificacao, params Rota[] rotas) =>
+            new LocalAnalisado(lugar, verificacao, rotas, null, verificacao.Avisos);
+
+        private static LocalAnalisado Viavel(string apoio, double metros = 12.4, double sobraMm = 150, int vigas = 0, int paredes = 0,
+            string jaInserido = null, params string[] avisos) => Viavel(Lugar(apoio), metros, sobraMm, vigas, paredes, jaInserido, avisos);
+        private static LocalAnalisado Viavel(LocalDeShaft lugar, double metros, double sobraMm, int vigas, int paredes,
+            string jaInserido = null, params string[] avisos) => Analisar(lugar,
+                new VerificacaoDoLocal(MotivoDeDescarte.Nenhum, null, jaInserido, avisos),
+                new Rota(new Ponto[0], metros * 1000, sobraMm, Enumerable.Range(1, vigas).Select(i => $"Viga {i}").ToArray(),
+                    Enumerable.Range(1, paredes).Select(i => $"Parede {i}").ToArray()));
+
+        private static LocalAnalisado Reprovado(string apoio, MotivoDeDescarte motivo = MotivoDeDescarte.PortaOuJanela,
+            string referencia = "Porta 221") => Analisar(Lugar(apoio), new VerificacaoDoLocal(motivo, referencia, null, new string[0]));
+
+        private static ResultadoDaAnalise Resultado(IReadOnlyList<LocalAnalisado> locais, IReadOnlyList<LocalAnalisado> descartados = null,
+            string pendencia = null, string aviso = null)
+        {
+            string[] Lista(string texto) => texto == null ? new string[0] : new[] { texto };
+            return new ResultadoDaAnalise(locais, descartados ?? new LocalAnalisado[0], Lista(pendencia), Lista(aviso), Alturas(),
+                null);
+        }
+
+        private static void NaJanela(Action<Janela> ensaio) => EmSta(() => { using (var janela = new Janela()) ensaio(janela); });
+
+        /// <summary>Aberta como a sessão a abre, com uma prumada escolhida. O conteúdo fica numa janela do Windows que nunca
+        /// aparece: assim ele tem teclado, medida e visibilidade de verdade.</summary>
+        private sealed class Janela : IDisposable
+        {
+            private static readonly Assembly Produto = Repositorio.Produto("TrichesMEP.Hidro");
+            internal const int SemMoldura = unchecked((int)0x80000000); // WS_POPUP sem WS_VISIBLE
+            internal const int Largura = 484; // a da janela, sem as bordas
+
+            private readonly HwndSource _tela;
+            internal readonly Window Alvo;
+            internal readonly EstadoDeShafts Estado = new EstadoDeShafts();
+            internal readonly List<string> Pedidos = new List<string>();
+            internal readonly List<LocalAnalisado> Selecionados = new List<LocalAnalisado>();
+
+            internal static Window Criar(IntPtr dono, EstadoDeShafts estado) => (Window)Activator.CreateInstance(
+                Produto.GetType("TrichesMEP.Hidro.Janelas.JanelaShafts", true), Membros, null, new object[] { dono, estado }, null);
+
+            internal Janela(int altura = 860, bool aberta = true)
+            {
+                Alvo = Criar(IntPtr.Zero, Estado);
+                Type acao = Produto.GetType("TrichesMEP.Hidro.Janelas.AcaoDaJanelaShafts", true);
+                Ouvir("Pedido", (Delegate)GetType().GetMethod(nameof(Anotar), Membros).MakeGenericMethod(acao).Invoke(this, null));
+                Ouvir("Selecionado", new Action<LocalAnalisado>(Selecionados.Add));
+                Raiz.Width = Largura - Raiz.Margin.Left - Raiz.Margin.Right;
+                Raiz.Height = altura - Raiz.Margin.Top - Raiz.Margin.Bottom;
+                _tela = new HwndSource(new HwndSourceParameters("Ensaio") { WindowStyle = SemMoldura })
+                    { SizeToContent = SizeToContent.WidthAndHeight, RootVisual = Raiz };
+                if (aberta)
+                {
+                    Chamar("MostrarNiveis", Niveis, Analisado, (int?)Acima, (int?)Abaixo);
+                    Chamar("MostrarFontes", new object[] { Fontes });
+                    Chamar("MostrarPrumadas", new object[] { Prumadas });
+                }
+                Atualizar();
+            }
+
+            private Delegate Anotar<T>() => new Action<T>(acao => Pedidos.Add(acao.ToString()));
+            private void Ouvir(string evento, Delegate tratador) =>
+                Alvo.GetType().GetEvent(evento, Membros).GetAddMethod(true).Invoke(Alvo, new object[] { tratador });
+
+            public void Dispose() => _tela.Dispose();
+
+            internal FrameworkElement Raiz => (FrameworkElement)Alvo.Content;
+            internal IReadOnlyList<LocalAnalisado> Marcados => (IReadOnlyList<LocalAnalisado>)Ler(Alvo, "Marcados");
+            internal object Escolhas => Ler(Alvo, "Escolhas");
+            internal T Escolha<T>(string propriedade) => (T)Ler(Escolhas, propriedade);
+            internal static object Ler(object de, string propriedade) => de.GetType().GetProperty(propriedade, Membros).GetValue(de);
+
+            internal void Chamar(string metodo, params object[] args)
+            {
+                Alvo.GetType().GetMethod(metodo, Membros).Invoke(Alvo, args);
+                Atualizar();
+            }
+
+            internal void Atualizar()
+            {
+                Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                Raiz.UpdateLayout();
+            }
+
+            /// <summary>Na ordem em que a sessão faz a volta do cálculo.</summary>
+            internal void Mostrar(ResultadoDaAnalise resultado)
+            {
+                Estado.Iniciar();
+                Estado.Terminar(true);
+                Chamar("MostrarResultado", resultado);
+                Chamar("MostrarEstado");
+            }
+
+            /// <summary>Na ordem da tela, também os escondidos, que só existem na árvore lógica.</summary>
+            internal static IReadOnlyList<T> Todos<T>(DependencyObject raiz)
+            {
+                var achados = new List<DependencyObject>();
+                var vistos = new HashSet<DependencyObject>();
+                void Percorrer(DependencyObject de)
+                {
+                    if (!vistos.Add(de)) return;
+                    achados.Add(de);
+                    foreach (DependencyObject filho in LogicalTreeHelper.GetChildren(de).OfType<DependencyObject>()) Percorrer(filho);
+                    if (!(de is Visual)) return;
+                    for (int i = 0; i < VisualTreeHelper.GetChildrenCount(de); i++) Percorrer(VisualTreeHelper.GetChild(de, i));
+                }
+                Percorrer(raiz);
+                return achados.OfType<T>().ToList();
+            }
+
+            /// <summary>O que o leitor de tela lê.</summary>
+            internal static string NomeDe(UIElement controle) => UIElementAutomationPeer.CreatePeerForElement(controle).GetName();
+            internal T Controle<T>(string nome) where T : UIElement => Todos<T>(Raiz).Single(c => NomeDe(c) == nome);
+            internal Button Botao(string nome) => Controle<Button>(nome);
+            internal Button Inserir => Todos<Button>(Raiz).Single(b => $"{b.Content}".StartsWith("Inserir marcados"));
+            internal string Texto => string.Join("\n", Todos<TextBlock>(Raiz).Where(t => t.IsVisible).Select(t => t.Text));
+
+            internal void Clicar(string botao) => Clicar(Botao(botao));
+            internal void Clicar(ButtonBase botao)
+            {
+                Assert.True(botao.IsEnabled, NomeDe(botao) + " está desligado.");
+                typeof(ButtonBase).GetMethod("OnClick", Membros).Invoke(botao, null);
+                Atualizar();
+            }
+            internal void Digitar(string campo, string texto) { Controle<TextBox>(campo).Text = texto; Atualizar(); }
+            internal void Escolher(string lista, string opcao)
+            {
+                var combo = Controle<ComboBox>(lista);
+                combo.SelectedItem = combo.Items.Cast<object>().Single(i => i.ToString() == opcao);
+                Atualizar();
+            }
+            internal string[] Opcoes(string lista) => Controle<ComboBox>(lista).Items.Cast<object>().Select(i => i.ToString()).ToArray();
+            internal void Tecla(UIElement onde, Key tecla)
+            {
+                onde.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, _tela, 0, tecla) { RoutedEvent = Keyboard.KeyDownEvent });
+                Atualizar();
+            }
+
+            /// <summary>Um passo da roda para baixo: como no Windows, o que trata a prévia do evento fica com ele.</summary>
+            internal void Rodar(UIElement onde)
+            {
+                var passo = new MouseWheelEventArgs(Mouse.PrimaryDevice, 0, -Mouse.MouseWheelDeltaForOneLine)
+                    { RoutedEvent = Mouse.PreviewMouseWheelEvent };
+                onde.RaiseEvent(passo);
+                if (!passo.Handled) { passo.RoutedEvent = Mouse.MouseWheelEvent; onde.RaiseEvent(passo); }
+                Atualizar();
+            }
+
+            internal DataGrid Lista => Controle<DataGrid>("Locais");
+            internal static DataGridRow[] Linhas(DataGrid tabela) => Enumerable.Range(0, tabela.Items.Count)
+                .Select(i => (DataGridRow)tabela.ItemContainerGenerator.ContainerFromIndex(i)).Where(l => l != null).ToArray();
+            /// <summary>Os textos das células de cada linha, na ordem da tela.</summary>
+            internal string[][] Celulas(DataGrid tabela) => Linhas(tabela).Select(linha => Todos<DataGridCell>(linha)
+                .Select(celula => string.Concat(Todos<TextBlock>(celula).Select(t => t.Text))).ToArray()).ToArray();
+            internal string[] NomesNaLista => Celulas(Lista).Select(c => c[1].Split(',')[0]).ToArray();
+            internal CheckBox Caixa(int linha) => Todos<CheckBox>(Linhas(Lista)[linha]).Single();
+            internal void Selecionar(DataGrid tabela, int linha) { tabela.SelectedIndex = linha; Atualizar(); }
+            internal void ClicarNoCabecalho(string titulo) =>
+                Clicar(Todos<DataGridColumnHeader>(Lista).Single(c => NomeDe(c).Replace('\n', ' ') == titulo));
+
+            internal UIElement Foco => (UIElement)Keyboard.FocusedElement;
+            internal void Focar(UIElement controle) { Keyboard.Focus(controle); Atualizar(); Assert.Same(controle, Foco); }
+            internal void Tab(FocusNavigationDirection sentido) { Foco.MoveFocus(new TraversalRequest(sentido)); Atualizar(); }
+            internal Rect Area(FrameworkElement de) => de.TransformToAncestor(Raiz).TransformBounds(new Rect(de.RenderSize));
+        }
+
+        [Fact]
+        public void AoAbrirAnalisarDizOQueFalta() => EmSta(() =>
+        {
+            using (var janela = new Janela(aberta: false))
+            {
+                Assert.False(janela.Botao("Analisar").IsEnabled);
+                Assert.Contains("Escolha o nível de cima.", janela.Texto);
+                janela.Chamar("MostrarNiveis", Niveis, Analisado, (int?)Acima, (int?)Abaixo);
+                Assert.False(janela.Botao("Analisar").IsEnabled);
+                Assert.Contains("Indique ao menos uma prumada de esgoto, gordura ou serviço.", janela.Texto);
+                janela.Chamar("MostrarPrumadas", new object[] { new[] { Prumada("Ventilação 7", RedeDaPrumada.Ventilacao) } });
+                Assert.False(janela.Botao("Analisar").IsEnabled); // a ventilação não tem rota
+                janela.Chamar("MostrarPrumadas", new object[] { Prumadas });
+                Assert.True(janela.Botao("Analisar").IsEnabled); // sem leitura, quem lê e avisa é a sessão
+            }
+        });
+
+        [Fact]
+        public void SemNivelDeCimaAnalisarFicaDesligado() => NaJanela(janela =>
+        {
+            janela.Escolher("Nível analisado", "Cobertura");
+            Assert.Empty(janela.Opcoes("De cima"));
+            Assert.False(janela.Botao("Analisar").IsEnabled);
+            Assert.False(janela.Botao("Meu ponto").IsEnabled);
+            Assert.False(janela.Botao("Ler alturas").IsEnabled);
+            Assert.Contains("Escolha o nível de cima.", janela.Texto);
+            Assert.Null(janela.Escolhas);
+        });
+
+        [Fact]
+        public void SemPeDireitoAnalisarFicaDesligado() => NaJanela(janela =>
+        {
+            janela.Chamar("MostrarAlturas", Alturas(comForro: false), null);
+            Assert.False(janela.Botao("Analisar").IsEnabled);
+            Assert.False(janela.Botao("Meu ponto").IsEnabled);
+            Assert.Contains("Informe o pé-direito do pavimento analisado.", janela.Texto);
+            janela.Digitar("Pé-direito do pavimento analisado", "2,60");
+            Assert.True(janela.Botao("Analisar").IsEnabled);
+            Assert.True(janela.Botao("Meu ponto").IsEnabled);
+            Assert.DoesNotContain("Informe", janela.Texto);
+        });
+
+        [Fact]
+        public void SemAlturaAteALajeAnalisarFicaDesligado() => NaJanela(janela =>
+        {
+            janela.Chamar("MostrarAlturas", Alturas(comLaje: false), null);
+            Assert.False(janela.Botao("Analisar").IsEnabled);
+            Assert.Contains("Informe a altura até a laje do pavimento analisado.", janela.Texto);
+            janela.Digitar("Altura até a laje do pavimento analisado", "3");
+            Assert.True(janela.Botao("Analisar").IsEnabled);
+        });
+
+        [Fact]
+        public void OPavimentoDeBaixoSoContaComDestino() => NaJanela(janela =>
+        {
+            janela.Chamar("MostrarAlturas", Alturas(), Alturas(comForro: false));
+            Assert.True(janela.Botao("Analisar").IsEnabled);
+            Assert.DoesNotContain("pavimento de baixo", janela.Texto);
+            janela.Digitar("Pé-direito do pavimento de baixo", "abc"); // escondido, não trava nada
+            Assert.NotNull(janela.Escolhas);
+            janela.Digitar("Pé-direito do pavimento de baixo", "2,40");
+            Assert.Null(PeDireitoMm(janela.Escolha<AlturasInformadas>("AlturasDoAbaixo")));
+
+            janela.Digitar("Pé-direito do pavimento de baixo", "");
+            janela.Chamar("MostrarAreas", 0, 0, 1, 0);
+            Assert.False(janela.Botao("Analisar").IsEnabled);
+            Assert.Contains("Informe o pé-direito do pavimento de baixo.", janela.Texto);
+            janela.Digitar("Pé-direito do pavimento de baixo", "2,40");
+            Assert.True(janela.Botao("Analisar").IsEnabled);
+            Assert.Equal(2400, PeDireitoMm(janela.Escolha<AlturasInformadas>("AlturasDoAbaixo")));
+        });
+
+        private static double? PeDireitoMm(AlturasInformadas alturas) => (double?)Janela.Ler(alturas, "PeDireitoMm");
+
+        [Fact]
+        public void AsAlturasLidasTrocamDeLugarComOBotaoDeLer() => NaJanela(janela =>
+        {
+            Assert.Contains("Alturas ainda não lidas", janela.Texto);
+            janela.Clicar("Ler alturas");
+            Assert.Equal(new[] { "LerAlturas" }, janela.Pedidos);
+            janela.Chamar("MostrarAlturas", Alturas(), null);
+            Assert.DoesNotContain("Alturas ainda não lidas", janela.Texto);
+            Assert.False(janela.Botao("Ler alturas").IsVisible);
+            Assert.Contains("0,45 m (lido)", janela.Texto); // entreforro
+            Assert.Contains("2,50 m (lido)", janela.Texto); // pé-direito
+            Assert.Contains("3,00 m (lido)", janela.Texto); // altura livre até a laje
+            Assert.Contains("não lido", janela.Texto); // sem viga
+            AlturasDoPavimento comAviso = Alturas(comPiso: false);
+            Assert.DoesNotContain(Assert.Single(comAviso.Avisos), janela.Texto);
+            janela.Chamar("MostrarAlturas", comAviso, null);
+            Assert.Contains(comAviso.Avisos[0], janela.Texto);
+        });
+
+        [Theory]
+        [InlineData("Nível analisado", "Pavimento 3")]
+        [InlineData("De cima", "Cobertura")]
+        [InlineData("De baixo", "Nenhum")]
+        [InlineData("Estrutura", "ARQ e EST")]
+        public void TrocarNivelOuPapelApagaAsAlturas(string lista, string opcao) => NaJanela(janela =>
+        {
+            janela.Chamar("MostrarAlturas", Alturas(comForro: false), null);
+            janela.Escolher(lista, opcao);
+            Assert.Contains("Alturas ainda não lidas", janela.Texto);
+            Assert.True(janela.Botao("Analisar").IsEnabled); // a falta era da outra leitura
+        });
+
+        [Fact]
+        public void CadaNivelSoOfereceOsDoSeuLado() => NaJanela(janela =>
+        {
+            (int, int, int?) Escolhidos() =>
+                (janela.Escolha<int>("Analisado"), janela.Escolha<int>("Acima"), janela.Escolha<int?>("Abaixo"));
+            Assert.Equal(new[] { "Pavimento 3", "Cobertura" }, janela.Opcoes("De cima"));
+            Assert.Equal(new[] { "Nenhum", "Pavimento 1" }, janela.Opcoes("De baixo"));
+            Assert.Equal((Analisado, Acima, Abaixo), Escolhidos());
+            janela.Escolher("De baixo", "Nenhum");
+            Assert.Null(janela.Escolha<int?>("Abaixo"));
+
+            janela.Escolher("Nível analisado", "Pavimento 3");
+            Assert.Equal(new[] { "Cobertura" }, janela.Opcoes("De cima"));
+            Assert.Equal((Acima, 40, Analisado), Escolhidos());
+        });
+
+        [Fact]
+        public void OPapelEscolhidoResisteAMostrarFontesDeNovo() => NaJanela(janela =>
+        {
+            Assert.Contains("Duas revisões da mesma disciplina: deixe uma em Ignorar.", janela.Texto);
+            janela.Escolher("Estrutura", "Ignorar");
+            janela.Chamar("MostrarFontes", new object[] { new[]
+                { ("a", "Arquitetura", PapelDaFonte.ArqEEst), ("e", "Estrutura (descarregado)", PapelDaFonte.Est) } });
+            var papeis = janela.Escolha<IReadOnlyDictionary<string, PapelDaFonte>>("Papeis");
+            Assert.Equal(PapelDaFonte.Ignorar, papeis["e"]);
+            Assert.Equal(PapelDaFonte.ArqEEst, papeis["a"]); // sem correção, vale a sugestão nova
+            Assert.Equal("Ignorar", janela.Controle<ComboBox>("Estrutura (descarregado)").SelectedItem.ToString());
+        });
+
+        [Fact]
+        public void CampoVazioValeOPadraoEscritoAoLado() => NaJanela(janela =>
+        {
+            Assert.Contains("Sugerido: 0,21 × 0,21 m", janela.Texto);
+            Assert.Contains("Vazio: a mínima de cada DN. Abaixo da mínima do DN, vale a mínima.", janela.Texto);
+            Assert.Contains("Vazio: 80 mm", janela.Texto);
+            var dimensoes = janela.Escolha<DimensoesDoShaft>("Dimensoes");
+            Assert.Equal((210.0, 210.0), (dimensoes.LarguraMm, dimensoes.ProfundidadeMm));
+            Assert.Equal(80, janela.Escolha<double>("DescidaDaCurvaMm"));
+            Assert.Null(janela.Escolha<double?>("DeclividadePercentual"));
+            Assert.Equal(RedeDaPrumada.Esgoto, janela.Escolha<RedeDaPrumada>("RedeDoPonto"));
+            Assert.Equal(100, janela.Escolha<double>("DnDoPontoMm"));
+
+            janela.Digitar("Largura (m)", "0,6"); // a profundidade continua a sugerida
+            dimensoes = janela.Escolha<DimensoesDoShaft>("Dimensoes");
+            Assert.Equal((600.0, 210.0), (dimensoes.LarguraMm, dimensoes.ProfundidadeMm));
+            janela.Chamar("MostrarPrumadas", new object[] { new PrumadaDeEntrada[0] });
+            Assert.DoesNotContain("Sugerido:", janela.Texto);
+            Assert.Null(janela.Escolha<DimensoesDoShaft>("Dimensoes"));
+        });
+
+        [Fact]
+        public void OQueSeDigitaChegaNasEscolhas() => NaJanela(janela =>
+        {
+            janela.Digitar("Pé-direito do pavimento analisado", "2.60");
+            janela.Digitar("Altura até a laje do pavimento analisado", "3,05");
+            janela.Controle<CheckBox>("Usar em todo o pavimento: Altura até a laje do pavimento analisado").IsChecked = true;
+            janela.Digitar("Declividade (%)", "1,5");
+            janela.Digitar("Descida da curva (mm)", "0");
+            janela.Digitar("DN do ponto (mm)", "75");
+            janela.Escolher("Rede do ponto", "Gordura");
+            var alturas = janela.Escolha<AlturasInformadas>("AlturasDoAnalisado");
+            Assert.Equal(2600, PeDireitoMm(alturas));
+            Assert.Equal(3050.0, Janela.Ler(alturas, "AlturaAteALajeMm"));
+            Assert.Equal(false, Janela.Ler(alturas, "PeDireitoEmTodoOPavimento"));
+            Assert.Equal(true, Janela.Ler(alturas, "LajeEmTodoOPavimento"));
+            Assert.Equal(1.5, janela.Escolha<double?>("DeclividadePercentual"));
+            Assert.Equal(0, janela.Escolha<double>("DescidaDaCurvaMm"));
+            Assert.Equal(RedeDaPrumada.Gordura, janela.Escolha<RedeDaPrumada>("RedeDoPonto"));
+            Assert.Equal(75, janela.Escolha<double>("DnDoPontoMm"));
+        });
+
+        [Theory]
+        [InlineData("DN do ponto (mm)", "0")]
+        [InlineData("Pé-direito do pavimento analisado", "260")] // centímetros
+        [InlineData("Altura até a laje do pavimento analisado", "três")]
+        [InlineData("Largura (m)", "-1")]
+        [InlineData("Profundidade (m)", "0,2 m")]
+        [InlineData("Declividade (%)", "1,5%")]
+        [InlineData("Descida da curva (mm)", "oitenta")]
+        public void CampoInvalidoDaEscolhasNulasEDizOQueDigitar(string campo, string texto) => NaJanela(janela =>
+        {
+            janela.Digitar(campo, texto);
+            Assert.Null(janela.Escolhas);
+            Assert.False(janela.Botao("Analisar").IsEnabled);
+            Assert.False(janela.Botao("Ler alturas").IsEnabled);
+            Assert.Contains($"Corrija o campo {campo}.", janela.Texto);
+            string ajuda = AutomationProperties.GetHelpText(janela.Controle<TextBox>(campo));
+            Assert.StartsWith("Digite", ajuda);
+            Assert.Contains(ajuda, janela.Texto); // o mesmo, junto do campo
+
+            janela.Digitar(campo, " ");
+            Assert.NotNull(janela.Escolhas);
+            Assert.True(janela.Botao("Analisar").IsEnabled);
+            Assert.DoesNotContain(ajuda, janela.Texto);
+        });
+
+        [Fact]
+        public void CadaGrupoMostraAQuantidadeEOLimparLigaComAlgumaCoisa() => NaJanela(janela =>
+        {
+            Assert.Contains("Prumadas: 1", janela.Texto);
+            Assert.Contains("Esgoto 501", janela.Texto);
+            Assert.False(janela.Botao("Limpar: Sem shaft").IsEnabled);
+            janela.Chamar("MostrarAreas", 0, 3, 0, 12);
+            Assert.Contains("Sem shaft: 0, mais 12 vagas do modelo", janela.Texto);
+            Assert.False(janela.Botao("Limpar: Sem shaft").IsEnabled); // a vaga vem do modelo: não há o que limpar
+            Assert.Contains("Sem shaft e sem tubo: 3", janela.Texto);
+            Assert.Contains("Destino, opcional: 0", janela.Texto);
+            janela.Chamar("MostrarAreas", 2, 3, 1, 1);
+            Assert.Contains("Sem shaft: 2, mais 1 vaga do modelo", janela.Texto);
+            Assert.False(janela.Botao("Limpar pontos (0)").IsEnabled);
+            janela.Chamar("MostrarPontos", 2);
+            foreach (string botao in new[] { "Selecionar tubos: Prumadas", "Clicar ponto: Prumadas", "Limpar: Prumadas",
+                "Escolher: Sem shaft", "Limpar: Sem shaft", "Escolher: Sem shaft e sem tubo", "Limpar: Sem shaft e sem tubo",
+                "Escolher: Destino, opcional", "Limpar: Destino, opcional", "Analisar", "Meu ponto", "Limpar pontos (2)" })
+                janela.Clicar(botao);
+            Assert.Equal(new[] { "SelecionarPrumadas", "AdicionarPonto", "LimparPrumadas", "SelecionarSemShaft", "LimparSemShaft",
+                "SelecionarSemTubo", "LimparSemTubo", "SelecionarDestino", "LimparDestino", "Analisar", "MeuPonto", "LimparPontos" },
+                janela.Pedidos);
+        });
+
+        [Fact]
+        public void ALinhaMostraONumeroDeCadaColuna() => NaJanela(janela =>
+        {
+            janela.Mostrar(Resultado(new[]
+                { Viavel("Pilar 1", 12.36, 150.4, 2, 1), Viavel("Pilar 2", 8, 19.97, avisos: new[] { "a", "b" }) }));
+            Assert.Equal(new[] { "", "Pilar 1, face norte", "12,4", "2", "1", "15", "" }, janela.Celulas(janela.Lista)[0]);
+            Assert.Equal(new[] { "", "Pilar 2, face norte", "8,0", "0", "0", "1,9", "2 avisos" }, janela.Celulas(janela.Lista)[1]);
+            Assert.Contains("2 locais na lista.", janela.Texto);
+            Assert.Contains("Um local por face. Para outro trecho da mesma parede, use Meu ponto.", janela.Texto);
+        });
+
+        [Fact]
+        public void NaoConferidoApareceEmCadaLinha() => NaJanela(janela =>
+        {
+            janela.Mostrar(Resultado(new[] { Viavel("Pilar 1"), Viavel("Pilar 2", sobraMm: -135.8), Reprovado("Pilar 3") }, null,
+                "Nenhuma laje foi lida no teto."));
+            Assert.All(janela.Celulas(janela.Lista), celulas => Assert.Contains("não conferido", celulas[6]));
+            Assert.Contains("Resultado não conferido", janela.Texto);
+            Assert.Contains("Nenhuma laje foi lida no teto.", janela.Texto);
+            janela.Mostrar(Resultado(new[] { Viavel("Pilar 1") }));
+            Assert.DoesNotContain("não conferido", janela.Texto);
+        });
+
+        [Fact]
+        public void ReprovadoEJaInseridoNaoPodemSerMarcados() => NaJanela(janela =>
+        {
+            janela.Mostrar(Resultado(new[] { Viavel("Pilar 1"), Reprovado("Pilar 2"), Viavel("Pilar 3", jaInserido: "SH-01"),
+                Viavel("Pilar 4", jaInserido: "") }));
+            Assert.Equal(new[] { true, false, false, false }, Enumerable.Range(0, 4).Select(i => janela.Caixa(i).IsEnabled));
+            for (int i = 0; i < 4; i++)
+            {
+                janela.Selecionar(janela.Lista, i);
+                janela.Tecla(Janela.Linhas(janela.Lista)[i], Key.Space);
+            }
+            Assert.Equal(new bool?[] { true, false, false, false }, Enumerable.Range(0, 4).Select(i => janela.Caixa(i).IsChecked));
+            Assert.Equal("Pilar 1", Assert.Single(janela.Marcados).Local.Apoio);
+            Assert.Equal(new[] { "Na frente de Porta 221, a menos de 60 cm.", "já inserido: SH-01", "já inserido" },
+                janela.Celulas(janela.Lista).Skip(1).Select(c => c[6]));
+        });
+
+        [Fact]
+        public void OQuePedeForroMaisBaixoPodeSerMarcado() => NaJanela(janela =>
+        {
+            janela.Mostrar(Resultado(new[] { Viavel("Pilar 1", sobraMm: -135.8) }));
+            Assert.Equal(new[] { "-13,6", "forro mais baixo" }, janela.Celulas(janela.Lista)[0].Skip(5));
+            janela.Clicar(janela.Caixa(0));
+            Assert.Single(janela.Marcados);
+            Assert.True(janela.Inserir.IsEnabled);
+        });
+
+        [Fact]
+        public void InserirLigaComAlgumaMarcaEDizQuantas() => NaJanela(janela =>
+        {
+            janela.Mostrar(Resultado(new[] { Viavel("Pilar 1"), Viavel("Pilar 2") }));
+            Assert.False(janela.Inserir.IsEnabled);
+            Assert.Equal("Inserir marcados (0)", janela.Inserir.Content);
+            janela.Clicar(janela.Caixa(0));
+            Assert.Contains("2 locais na lista, 1 marcado.", janela.Texto); // o leitor de tela lê: a marca não muda o foco
+            janela.Clicar(janela.Caixa(1));
+            Assert.Contains("2 locais na lista, 2 marcados.", janela.Texto);
+            Assert.Equal("Inserir marcados (2)", janela.Inserir.Content);
+            janela.Clicar(janela.Inserir);
+            Assert.Equal(new[] { "Inserir" }, janela.Pedidos);
+            janela.Clicar(janela.Caixa(0));
+            Assert.Equal("Inserir marcados (1)", janela.Inserir.Content);
+
+            janela.Mostrar(Resultado(new[] { Viavel("Pilar 1"), Viavel("Pilar 2") })); // o resultado novo começa sem marca
+            Assert.Empty(janela.Marcados);
+            Assert.False(janela.Inserir.IsEnabled);
+        });
+
+        [Fact]
+        public void MarcadosSaemNaOrdemDaAnalise() => NaJanela(janela =>
+        {
+            janela.Mostrar(Resultado(new[] { Viavel("Pilar 1", 9), Viavel("Pilar 2", 7), Viavel("Pilar 3", 8) }));
+            janela.ClicarNoCabecalho("Rota (m)");
+            Assert.Equal(new[] { "Pilar 2", "Pilar 3", "Pilar 1" }, janela.NomesNaLista);
+            foreach (int linha in new[] { 0, 1, 2 }) janela.Clicar(janela.Caixa(linha));
+            Assert.Equal(new[] { "Pilar 1", "Pilar 2", "Pilar 3" }, janela.Marcados.Select(l => l.Local.Apoio));
+        });
+
+        [Theory]
+        [InlineData("Rota (m)")]
+        [InlineData("Vigas")]
+        [InlineData("Paredes")]
+        [InlineData("Sobra (cm)")]
+        public void OSemNumeroFicaNoFimNosDoisSentidos(string coluna) => NaJanela(janela =>
+        {
+            // Como texto, "10" viria antes de "9".
+            janela.Mostrar(Resultado(new[] { Reprovado("Pilar 1"), Viavel("Pilar 2", 10, 100, 10, 10), Viavel("Pilar 3", 9, 90, 9, 9),
+                Reprovado("Pilar 4") }));
+            janela.ClicarNoCabecalho(coluna);
+            Assert.Equal(new[] { "Pilar 3", "Pilar 2", "Pilar 1", "Pilar 4" }, janela.NomesNaLista);
+            janela.ClicarNoCabecalho(coluna);
+            Assert.Equal(new[] { "Pilar 2", "Pilar 3", "Pilar 1", "Pilar 4" }, janela.NomesNaLista);
+        });
+
+        [Fact]
+        public void OrdenarPorFazOMesmoQueOCabecalho() => NaJanela(janela =>
+        {
+            janela.Mostrar(Resultado(new[] { Viavel("Pilar 1", 9), Viavel("Pilar 2", 7), Viavel("Pilar 3", 8, avisos: "a") }));
+            Assert.Equal(new[] { "Ordem da análise", "Marcado", "Local", "Rota (m)", "Vigas", "Paredes", "Sobra (cm)", "Situação" },
+                janela.Opcoes("Ordenar por"));
+            janela.Escolher("Ordenar por", "Rota (m)");
+            Assert.Equal(new[] { "Pilar 2", "Pilar 3", "Pilar 1" }, janela.NomesNaLista);
+            janela.Clicar(janela.Controle<CheckBox>("Decrescente"));
+            Assert.Equal(new[] { "Pilar 1", "Pilar 3", "Pilar 2" }, janela.NomesNaLista);
+            janela.ClicarNoCabecalho("Situação"); // o que não tem nada a dizer vai para o fim
+            Assert.Equal(new[] { "Pilar 3", "Pilar 1", "Pilar 2" }, janela.NomesNaLista);
+            Assert.Equal("Situação", janela.Controle<ComboBox>("Ordenar por").SelectedItem.ToString());
+            Assert.False(janela.Controle<CheckBox>("Decrescente").IsChecked);
+            janela.Escolher("Ordenar por", "Ordem da análise");
+            Assert.Equal(new[] { "Pilar 1", "Pilar 2", "Pilar 3" }, janela.NomesNaLista);
+            Assert.False(janela.Controle<CheckBox>("Decrescente").IsEnabled);
+
+            janela.Clicar(janela.Caixa(2));
+            janela.ClicarNoCabecalho("Marcado");
+            Assert.Equal(new[] { "Pilar 3", "Pilar 1", "Pilar 2" }, janela.NomesNaLista);
+            Assert.Equal("Marcado", janela.Controle<ComboBox>("Ordenar por").SelectedItem.ToString());
+        });
+
+        [Fact]
+        public void ListaVaziaMostraOMotivoMaisFrequente() => NaJanela(janela =>
+        {
+            janela.Mostrar(Resultado(new LocalAnalisado[0], new[] { Reprovado("Pilar 1"), Reprovado("Pilar 2", referencia: "Porta 9"),
+                Reprovado("Pilar 3", MotivoDeDescarte.ForaDaLaje, null) }));
+            Assert.Contains("Nenhum local serviu. Motivo mais comum: na frente de porta ou janela (2 de 3).", janela.Texto);
+            Assert.False(janela.Lista.IsVisible);
+            Assert.False(janela.Inserir.IsEnabled);
+        });
+
+        [Fact]
+        public void DesatualizadoDesligaInserir() => NaJanela(janela =>
+        {
+            const string aviso = "O modelo ou uma escolha mudou. Analise de novo antes de inserir.";
+            janela.Mostrar(Resultado(new[] { Viavel("Pilar 1") }));
+            janela.Clicar(janela.Caixa(0));
+            Assert.DoesNotContain(aviso, janela.Texto);
+            janela.Estado.Mudou();
+            janela.Chamar("MostrarEstado");
+            Assert.False(janela.Inserir.IsEnabled);
+            Assert.True(janela.Botao("Analisar").IsEnabled);
+            Assert.Contains(aviso, janela.Texto);
+            Assert.Equal(new[] { "Pilar 1" }, janela.NomesNaLista);
+        });
+
+        [Fact]
+        public void SoAMudancaDoUsuarioDesatualiza() => NaJanela(janela =>
+        {
+            void Conferir(Action mudar, FaseDaAnalise esperada)
+            {
+                janela.Mostrar(Resultado(new[] { Viavel("Pilar 1") }));
+                mudar();
+                Assert.Equal(esperada, janela.Estado.Fase);
+            }
+            foreach (Action mostrar in new Action[]
+            {
+                () => janela.Chamar("MostrarNiveis", Niveis, Acima, (int?)40, (int?)Analisado),
+                () => janela.Chamar("MostrarNiveis", Niveis, Analisado, (int?)Acima, (int?)Abaixo),
+                () => janela.Chamar("MostrarFontes", new object[] { Fontes }),
+                () => janela.Chamar("MostrarPrumadas", new object[] { Prumadas }),
+                () => janela.Chamar("MostrarAreas", 1, 1, 1, 1),
+                () => janela.Chamar("MostrarPontos", 1),
+                () => janela.Chamar("MostrarAlturas", Alturas(), Alturas()),
+                () => janela.Chamar("MostrarMensagem", "texto"),
+                () => janela.Clicar(janela.Caixa(0)),
+                () => janela.Escolher("Ordenar por", "Vigas"),
+            }) Conferir(mostrar, FaseDaAnalise.ComResultado);
+            foreach (Action mudar in new Action[]
+            {
+                () => janela.Escolher("De baixo", "Nenhum"),
+                () => janela.Escolher("Arquitetura", "Ignorar"),
+                () => janela.Escolher("Rede do ponto", "Serviço"),
+                () => janela.Digitar("Descida da curva (mm)", "90"),
+                () => janela.Digitar("Pé-direito do pavimento analisado", "2,60"),
+                () => janela.Clicar(janela.Controle<CheckBox>("Usar em todo o pavimento: Pé-direito do pavimento analisado")),
+            })
+            {
+                Conferir(mudar, FaseDaAnalise.Desatualizada);
+                Assert.Contains("Analise de novo antes de inserir.", janela.Texto);
+            }
+        });
+
+        [Fact]
+        public void DuranteOCalculoSoCancelarEFecharFicamLigados() => NaJanela(janela =>
+        {
+            string[] Ligados() => Janela.Todos<Control>(janela.Raiz).Where(c => c.IsVisible && c.IsEnabled && c.Focusable &&
+                (c is Button || c is TextBox || c is ComboBox || c is CheckBox || c is DataGrid)).Select(Janela.NomeDe).ToArray();
+            janela.Mostrar(Resultado(new[] { Viavel("Pilar 1") }));
+            janela.Selecionar(janela.Lista, 0);
+            janela.Estado.Iniciar();
+            janela.Chamar("MostrarEstado");
+            janela.Chamar("MostrarProgresso", 0.4);
+            Assert.Equal(new[] { "Cancelar", "Fechar" }, Ligados());
+            Assert.Contains("Calculando…", janela.Texto);
+            Assert.Equal(0.4, janela.Controle<ProgressBar>("Progresso do cálculo").Value);
+            Assert.True(janela.Controle<ProgressBar>("Progresso do cálculo").IsVisible);
+            Assert.Null(janela.Selecionados.Last()); // a lista antiga saiu, e o desenho dela também
+
+            janela.Clicar("Cancelar");
+            Assert.Equal(new[] { "CancelarCalculo" }, janela.Pedidos);
+            janela.Estado.Cancelar();
+            janela.Chamar("MostrarEstado");
+            Assert.Equal(new[] { "Fechar" }, Ligados());
+            Assert.Contains("Cancelando…", janela.Texto);
+
+            janela.Estado.Terminar(false);
+            janela.Chamar("MostrarEstado");
+            Assert.True(janela.Botao("Analisar").IsEnabled);
+            Assert.False(janela.Botao("Cancelar").IsEnabled);
+            Assert.DoesNotContain("Cancelando…", janela.Texto);
+            Assert.False(janela.Controle<ProgressBar>("Progresso do cálculo").IsVisible);
+        });
+
+        [Fact]
+        public void SoUmBotaoEAzulODoProximoPasso() => NaJanela(janela =>
+        {
+            string[] Azuis() => Janela.Todos<Button>(janela.Raiz)
+                .Where(b => ((SolidColorBrush)b.Background).Color == Color.FromRgb(0x3D, 0x6B, 0xDB))
+                .Select(b => $"{b.Content}".Split(' ')[0]).ToArray();
+            Assert.Equal(new[] { "Analisar" }, Azuis());
+            janela.Mostrar(Resultado(new[] { Viavel("Pilar 1") }));
+            Assert.Equal(new[] { "Inserir" }, Azuis());
+            janela.Estado.Mudou();
+            janela.Chamar("MostrarEstado");
+            Assert.Equal(new[] { "Analisar" }, Azuis());
+            janela.Mostrar(Resultado(new[] { Reprovado("Pilar 1") })); // nada para marcar
+            Assert.Equal(new[] { "Analisar" }, Azuis());
+        });
+
+        [Fact]
+        public void AMensagemFicaAteSerTrocadaOuLimpa() => NaJanela(janela =>
+        {
+            janela.Chamar("MostrarMensagem", "Termine o comando ativo no Revit.");
+            Assert.Contains("Termine o comando ativo no Revit.", janela.Texto);
+            janela.Chamar("MostrarMensagem", new object[] { null });
+            Assert.DoesNotContain("Termine o comando ativo no Revit.", janela.Texto);
+        });
+
+        [Fact]
+        public void SelecionarUmaLinhaMostraODetalheEAvisaASessao() => NaJanela(janela =>
+        {
+            LocalAnalisado viavel = Viavel("Pilar 1", vigas: 2, paredes: 1, avisos: "Confira o forro."), reprovado = Reprovado("Pilar 9");
+            janela.Mostrar(Resultado(new[] { viavel, Viavel("Pilar 2") }, new[] { reprovado }));
+            Assert.DoesNotContain("Confira o forro.", janela.Texto);
+            janela.Selecionar(janela.Lista, 0);
+            Assert.Contains("Confira o forro.", janela.Texto);
+            Assert.Contains("Vigas: Viga 1, Viga 2", janela.Texto);
+            Assert.Contains("Paredes atravessadas: Parede 1", janela.Texto);
+            janela.Escolher("Ordenar por", "Sobra (cm)"); // a mesma linha continua escolhida
+            Assert.Equal(new[] { viavel }, janela.Selecionados);
+
+            janela.Controle<Expander>("Descartados (1)").IsExpanded = true;
+            janela.Atualizar();
+            janela.Selecionar(janela.Controle<DataGrid>("Descartados"), 0);
+            Assert.Equal(new[] { viavel, reprovado }, janela.Selecionados); // sem nulo no meio
+            Assert.Null(janela.Lista.SelectedItem);
+            Assert.DoesNotContain("Confira o forro.", janela.Texto);
+            janela.Selecionar(janela.Lista, 0);
+            Assert.Null(janela.Controle<DataGrid>("Descartados").SelectedItem);
+            janela.Selecionar(janela.Lista, -1);
+            Assert.Equal(new[] { viavel, reprovado, viavel, null }, janela.Selecionados);
+        });
+
+        [Fact]
+        public void PendenciasEAvisosFicamSeparados() => NaJanela(janela =>
+        {
+            janela.Mostrar(Resultado(new[] { Viavel("Pilar 1") }, null, "Elemento 7 ilegível.", "Nenhuma viga foi lida."));
+            int pendencias = janela.Texto.IndexOf("Resultado não conferido", StringComparison.Ordinal);
+            int avisos = janela.Texto.IndexOf("Avisos da análise", StringComparison.Ordinal);
+            Assert.InRange(janela.Texto.IndexOf("Elemento 7 ilegível.", StringComparison.Ordinal), pendencias, avisos);
+            Assert.True(janela.Texto.IndexOf("Nenhuma viga foi lida.", StringComparison.Ordinal) > avisos);
+            Assert.Contains("O comprimento não inclui ventilação do desvio, inspeção nem dimensionamento do tubo.", janela.Texto);
+        });
+
+        [Fact]
+        public void MilDescartadosAparecemEmMenosDeMeioSegundo() => NaJanela(janela =>
+        {
+            var grupo = Janela.Todos<Expander>(janela.Raiz).Single();
+            void Abrir(int descartados)
+            {
+                janela.Mostrar(Resultado(new[] { Viavel("Pilar 1") },
+                    Enumerable.Range(1, descartados).Select(i => Reprovado($"Pilar {i}")).ToArray()));
+                Assert.Equal($"Descartados ({descartados})", grupo.Header);
+                Assert.False(grupo.IsExpanded);
+                grupo.IsExpanded = true;
+                janela.Atualizar();
+            }
+            Abrir(2); // a primeira tabela paga também a carga do WPF
+            grupo.IsExpanded = false;
+            var relogio = Stopwatch.StartNew();
+            Abrir(1138);
+            Assert.InRange(relogio.ElapsedMilliseconds, 0, 500);
+            var tabela = janela.Controle<DataGrid>("Descartados");
+            Assert.Equal(1138, tabela.Items.Count);
+            Assert.InRange(Janela.Linhas(tabela).Length, 2, 40); // só as visíveis
+            Assert.Equal(new[] { "Pilar 1, face norte", "Na frente de Porta 221, a menos de 60 cm." }, janela.Celulas(tabela)[0]);
+        });
+
+        [Fact]
+        public void EscNaJanelaPedeParaFecharEmQualquerLugar() => NaJanela(janela =>
+        {
+            janela.Mostrar(Resultado(new[] { Viavel("Pilar 1") }));
+            foreach (UIElement onde in new UIElement[] { janela.Raiz, janela.Controle<TextBox>("Largura (m)"),
+                janela.Controle<ComboBox>("De cima"), Janela.Todos<DataGridCell>(janela.Lista).First() })
+            {
+                janela.Pedidos.Clear();
+                janela.Tecla(onde, Key.Escape);
+                Assert.Equal(new[] { "Fechar" }, janela.Pedidos);
+                Assert.Equal(Visibility.Hidden, janela.Alvo.Visibility);
+            }
+        });
+
+        [Fact]
+        public void EscComCalculoEmCursoPedeSoOCancelamento() => NaJanela(janela =>
+        {
+            janela.Estado.Iniciar();
+            janela.Chamar("MostrarEstado");
+            Visibility antes = janela.Alvo.Visibility;
+            janela.Tecla(janela.Raiz, Key.Escape);
+            Assert.Equal(new[] { "CancelarCalculo" }, janela.Pedidos);
+            Assert.Equal(antes, janela.Alvo.Visibility);
+            janela.Estado.Cancelar(); // o segundo fecha, sem esperar a volta
+            janela.Tecla(janela.Raiz, Key.Escape);
+            Assert.Equal(new[] { "CancelarCalculo", "Fechar" }, janela.Pedidos);
+        });
+
+        [Fact]
+        public void EscComListaSuspensaAbertaEDaLista() => NaJanela(janela =>
+        {
+            var lista = janela.Controle<ComboBox>("De cima");
+            lista.Template = new ControlTemplate(typeof(ComboBox)); // sem o pop-up, que apareceria na tela
+            lista.IsDropDownOpen = true;
+            Assert.True(lista.IsDropDownOpen);
+            janela.Tecla(lista, Key.Escape);
+            Assert.False(lista.IsDropDownOpen);
+            Assert.Empty(janela.Pedidos);
+            janela.Tecla(lista, Key.Escape);
+            Assert.Equal(new[] { "Fechar" }, janela.Pedidos);
+        });
+
+        [Fact]
+        public void OXNaoFechaSozinho() => NaJanela(janela =>
+        {
+            bool fechou = false;
+            janela.Alvo.Closed += (_, __) => fechou = true;
+            janela.Alvo.Close();
+            janela.Clicar("Fechar");
+            Assert.Equal(new[] { "Fechar", "Fechar" }, janela.Pedidos);
+            Assert.Equal(Visibility.Hidden, janela.Alvo.Visibility);
+            Assert.False(fechou);
+            janela.Chamar("Encerrar");
+            Assert.True(fechou);
+            Assert.Equal(2, janela.Pedidos.Count);
+        });
+
+        [Fact]
+        public void OTabPassaPorTudoNaOrdemDaTela() => NaJanela(janela =>
+        {
+            janela.Chamar("MostrarAreas", 1, 1, 1, 0);
+            janela.Chamar("MostrarPontos", 1);
+            janela.Mostrar(Resultado(new[] { Viavel("Pilar 1"), Viavel("Pilar 2") }, new[] { Reprovado("Pilar 3"), Reprovado("Pilar 4") }));
+            Janela.Todos<Expander>(janela.Raiz).Single().IsExpanded = true;
+            janela.Escolher("Ordenar por", "Local");
+            janela.Clicar(janela.Caixa(0));
+            janela.Selecionar(janela.Lista, 1);
+
+            var ordem = new[] { "Nível analisado", "De cima", "De baixo", "Arquitetura", "Estrutura",
+                "Selecionar tubos: Prumadas", "Clicar ponto: Prumadas", "Limpar: Prumadas", "Rede do ponto", "DN do ponto (mm)",
+                "Escolher: Sem shaft", "Limpar: Sem shaft", "Escolher: Sem shaft e sem tubo", "Limpar: Sem shaft e sem tubo",
+                "Escolher: Destino, opcional", "Limpar: Destino, opcional", "Ler alturas",
+                "Pé-direito do pavimento analisado", "Usar em todo o pavimento: Pé-direito do pavimento analisado",
+                "Altura até a laje do pavimento analisado", "Usar em todo o pavimento: Altura até a laje do pavimento analisado",
+                "Pé-direito do pavimento de baixo", "Usar em todo o pavimento: Pé-direito do pavimento de baixo",
+                "Altura até a laje do pavimento de baixo", "Usar em todo o pavimento: Altura até a laje do pavimento de baixo",
+                "Largura (m)", "Profundidade (m)", "Declividade (%)", "Descida da curva (mm)",
+                "Analisar", "Meu ponto", "Limpar pontos (1)", "Ordenar por", "Decrescente",
+                "Pilar 2, face norte", // a tabela é uma parada só, na linha escolhida
+                "Detalhes do resultado", "Descartados (2)", "Pilar 3, face norte", "Inserir marcados (1)", "Fechar" };
+            string[] Percorrer(FocusNavigationDirection sentido) => ordem.Select(_ =>
+            {
+                string nome = Janela.NomeDe(janela.Foco);
+                janela.Tab(sentido);
+                return nome;
+            }).ToArray();
+            janela.Focar(janela.Controle<ComboBox>("Nível analisado"));
+            Assert.Equal(ordem, Percorrer(FocusNavigationDirection.Next));
+            janela.Focar(janela.Botao("Fechar"));
+            Assert.Equal(ordem.Reverse(), Percorrer(FocusNavigationDirection.Previous));
+        });
+
+        [Fact]
+        public void NoTecladoAsSetasAndamNaTabelaEOEspacoMarca() => NaJanela(janela =>
+        {
+            janela.Mostrar(Resultado(new[] { Viavel("Pilar 1"), Viavel("Pilar 2") }));
+            janela.Focar(janela.Controle<ComboBox>("Ordenar por"));
+            janela.Tab(FocusNavigationDirection.Next);
+            janela.Tecla(janela.Foco, Key.Space); // na linha do foco, mesmo sem nenhuma escolhida
+            Assert.Equal(new[] { "Pilar 1" }, janela.Marcados.Select(l => l.Local.Apoio));
+            janela.Tecla(janela.Foco, Key.Down);
+            Assert.Equal("Pilar 2", Assert.Single(janela.Selecionados).Local.Apoio);
+            janela.Tecla(janela.Foco, Key.Space);
+            Assert.Equal(new[] { "Pilar 1", "Pilar 2" }, janela.Marcados.Select(l => l.Local.Apoio));
+        });
+
+        [Fact]
+        public void OFocoDoBotaoQueDesligaVaiParaOProximoPasso() => NaJanela(janela =>
+        {
+            janela.Focar(janela.Botao("Limpar: Prumadas"));
+            janela.Chamar("MostrarPrumadas", new object[] { new PrumadaDeEntrada[0] });
+            Assert.Same(janela.Botao("Clicar ponto: Prumadas"), janela.Foco);
+            janela.Chamar("MostrarPrumadas", new object[] { Prumadas });
+            janela.Focar(janela.Botao("Ler alturas"));
+            janela.Chamar("MostrarAlturas", Alturas(), null);
+            Assert.Same(janela.Controle<TextBox>("Pé-direito do pavimento analisado"), janela.Foco);
+
+            janela.Focar(janela.Botao("Analisar"));
+            janela.Estado.Iniciar();
+            janela.Chamar("MostrarEstado");
+            Assert.Same(janela.Botao("Cancelar"), janela.Foco);
+            janela.Estado.Terminar(false);
+            janela.Chamar("MostrarEstado");
+            Assert.Same(janela.Botao("Analisar"), janela.Foco);
+        });
+
+        [Fact]
+        public void ARodaDoMouseRolaOsAjustesSemTrocarAOpcao() => EmSta(() =>
+        {
+            using (var janela = new Janela(MenorAltura)) // baixa: sobra o que rolar em cada passo
+            {
+                var nivel = janela.Controle<ComboBox>("Nível analisado");
+                ScrollViewer rolagem = Janela.Todos<ScrollViewer>(janela.Raiz).First();
+                janela.Focar(nivel); // como fica depois de escolher
+                janela.Rodar(nivel);
+                Assert.Equal("Pavimento 2", nivel.SelectedItem.ToString());
+                double antes = rolagem.VerticalOffset;
+                Assert.True(antes > 0);
+
+                Assert.True(Mouse.Capture(nivel)); // aberta, a lista prende o mouse, e a roda é dela
+                janela.Rodar(nivel);
+                Assert.Equal(antes, rolagem.VerticalOffset);
+                Mouse.Capture(null);
+                janela.Rodar(nivel);
+                Assert.True(rolagem.VerticalOffset > antes);
+            }
+        });
+
+        [Fact]
+        public void NaMenorTelaAnalisarAListaEInserirFicamAVista() => EmSta(() =>
+        {
+            using (var janela = new Janela(MenorAltura))
+            {
+                janela.Chamar("MostrarAreas", 1, 1, 1, 1);
+                janela.Mostrar(Resultado(Enumerable.Range(1, 8).Select(i => Viavel($"Pilar {i}")).ToArray(), new[] { Reprovado("Pilar 9") },
+                    "Texto"));
+                foreach (FrameworkElement bloco in new FrameworkElement[]
+                    { janela.Botao("Analisar"), janela.Lista, janela.Inserir, janela.Botao("Fechar") })
+                    Assert.InRange(janela.Area(bloco).Bottom, 1, janela.Raiz.ActualHeight);
+                Assert.True(janela.Area(Janela.Linhas(janela.Lista)[2]).Bottom <= janela.Area(janela.Lista).Bottom,
+                    "Menos de três linhas à vista.");
+            }
+        });
+
+        [Theory]
+        [InlineData(2000, 1500)]
+        [InlineData(700, 300)] // mais baixo que a janela: o que fica à vista é a barra de título
+        public void AbreNoCantoDireitoDoRevit(int largura, int altura) => EmSta(() =>
+        {
+            using (var revit = new HwndSource(new HwndSourceParameters("Revit", largura, altura) { WindowStyle = Janela.SemMoldura,
+                PositionX = 100, PositionY = 50 }))
+            {
+                Window janela = Janela.Criar(revit.Handle, new EstadoDeShafts());
+                IntPtr tela = new WindowInteropHelper(janela).EnsureHandle();
+                Assert.True(GetWindowRect(tela, out Retangulo area));
+                Assert.Equal(100 + largura, area.Direita);
+                Assert.Equal(Math.Max(50, 50 + altura - (area.Base - area.Topo)), area.Topo);
+                janela.GetType().GetMethod("Encerrar", Membros).Invoke(janela, null);
+            }
+        });
+
+        private struct Retangulo { public int Esquerda, Topo, Direita, Base; }
+
+        [DllImport("user32.dll")]
+        private static extern bool GetWindowRect(IntPtr janela, out Retangulo area);
+
+        // Ferramenta de inspeção, não verifica nada: com HIDRO_RETRATO_SHAFTS (pasta de saída), grava a janela em PNG, com dados
+        // fictícios, para conferência visual.
+        [Fact]
+        public void RetrataAJanela()
+        {
+            string pasta = Environment.GetEnvironmentVariable("HIDRO_RETRATO_SHAFTS");
+            if (string.IsNullOrEmpty(pasta)) return;
+            void Retratar(string nome, Action<Janela> preparar, int altura = 860, double escala = 1) => EmSta(() =>
+            {
+                using (var janela = new Janela(altura))
+                {
+                    janela.Chamar("MostrarFontes", new object[] { new[] { ("p", "Projeto aberto", PapelDaFonte.Ignorar),
+                        ("a", "Arquitetura", PapelDaFonte.Arq), ("e", "Estrutura", PapelDaFonte.Est),
+                        ("r", "Estrutura, revisão anterior (descarregado)", PapelDaFonte.Ignorar) } });
+                    preparar(janela);
+                    var imagem = new RenderTargetBitmap((int)(Janela.Largura * escala), (int)(altura * escala), 96 * escala, 96 * escala,
+                        PixelFormats.Pbgra32);
+                    var fundo = new DrawingVisual();
+                    using (DrawingContext desenho = fundo.RenderOpen())
+                        desenho.DrawRectangle(Brushes.White, null, new Rect(0, 0, Janela.Largura, altura));
+                    imagem.Render(fundo);
+                    imagem.Render(janela.Raiz);
+                    var png = new PngBitmapEncoder();
+                    png.Frames.Add(BitmapFrame.Create(imagem));
+                    using (FileStream arquivo = File.Create(Path.Combine(pasta, nome + ".png"))) png.Save(arquivo);
+                }
+            });
+            void Escolher(Janela janela)
+            {
+                janela.Chamar("MostrarPrumadas", new object[] { new[] { Prumada("Esgoto 501", RedeDaPrumada.Esgoto),
+                    Prumada("Gordura 502", RedeDaPrumada.Gordura), Prumada("Ventilação 503", RedeDaPrumada.Ventilacao) } });
+                janela.Chamar("MostrarAreas", 2, 1, 1, 12);
+                janela.Chamar("MostrarPontos", 2);
+                janela.Chamar("MostrarAlturas", Alturas(), Alturas());
+            }
+            void ComResultado(Janela janela)
+            {
+                Escolher(janela);
+                janela.Mostrar(Resultado(new[]
+                {
+                    Viavel(Lugar("Pilar 1234"), 12.4, 150, 0, 1), Viavel(Lugar("Pilar 1234", 0, 1), 12.9, 142, 0, 1),
+                    Viavel(Lugar("Parede 22105", 1, 1), 14.1, 85, 1, 2),
+                    Viavel(Lugar("Pilar 1240", 1, 0), 15, 19.97, 1, 2, null, "A sobra é de 19 mm: confira na obra antes de aprovar."),
+                    Viavel(Lugar("Parede 22150, parte 2", -1, 1), 16.8, 30, 2, 3),
+                    Viavel(Lugar("Pilar 1251", 0, -1), 17.3, -135.8, 2, 1, null,
+                        "O forro precisa baixar 136 mm na rota.", "Passa sob duas vigas.", "Atravessa parede de vedação."),
+                    Viavel(Lugar("Pilar 1234", 0, -1, true), 13.2, 121, 0, 1, "SH-01"),
+                    Analisar(Lugar(null, doUsuario: true),
+                        new VerificacaoDoLocal(MotivoDeDescarte.PortaOuJanela, "Porta 221", null, new string[0])),
+                }, Enumerable.Range(1, 41).Select(i => Reprovado($"Parede {22000 + i}")).ToArray()));
+                janela.Clicar(janela.Caixa(0));
+                janela.Selecionar(janela.Lista, 5);
+            }
+            void Rolar(Janela janela, string campo) { janela.Controle<TextBox>(campo).BringIntoView(); janela.Atualizar(); }
+            Retratar("1-ao-abrir", janela => janela.Chamar("MostrarPrumadas", new object[] { new PrumadaDeEntrada[0] }));
+            Retratar("2-pe-direito-faltando", janela =>
+            {
+                Escolher(janela);
+                janela.Chamar("MostrarAlturas", Alturas(comForro: false), Alturas());
+                Rolar(janela, "Altura até a laje do pavimento de baixo");
+            });
+            Retratar("3-calculando", janela =>
+            {
+                Escolher(janela);
+                janela.Estado.Iniciar();
+                janela.Chamar("MostrarEstado");
+                janela.Chamar("MostrarProgresso", 0.6);
+            });
+            Retratar("4-com-resultado", ComResultado);
+            Retratar("5-desatualizada", janela => { ComResultado(janela); janela.Digitar("Descida da curva (mm)", "100"); });
+            Retratar("6-lista-vazia", janela =>
+            {
+                Escolher(janela);
+                janela.Mostrar(Resultado(new LocalAnalisado[0], Enumerable.Range(1, 60).Select(i => Reprovado($"Parede {22000 + i}",
+                    i <= 41 ? MotivoDeDescarte.PortaOuJanela : MotivoDeDescarte.SemQueda, i <= 41 ? "Porta 221" : "Esgoto 501")).ToArray(),
+                    "Nenhuma laje foi lida no pavimento de baixo."));
+                Janela.Todos<Expander>(janela.Raiz).Single().IsExpanded = true;
+                janela.Atualizar();
+            });
+            Retratar("7-altura-640", ComResultado, 601);
+            Retratar("8-altura-1000", ComResultado, 961);
+            Retratar("9-escala-150", ComResultado, 601, 1.5);
+            Retratar("10-menor-tela", ComResultado, MenorAltura, 1.5);
+            Retratar("11-campo-invalido", janela =>
+            {
+                Escolher(janela);
+                janela.Digitar("Largura (m)", "0,5 m");
+                janela.Digitar("Pé-direito do pavimento de baixo", "260");
+                Rolar(janela, "Descida da curva (mm)");
+            });
+        }
+
+        [Fact]
+        public void CadaControleTemNomeParaOLeitorDeTela() => NaJanela(janela =>
+        {
+            janela.Mostrar(Resultado(new[] { Viavel("Pilar 1"), Viavel("Pilar 2", 7, jaInserido: "SH-01") },
+                new[] { Reprovado("Pilar 3") }));
+            Assert.DoesNotContain(Janela.Todos<Control>(janela.Raiz).Where(c => c.IsVisible && c.IsTabStop && c.Focusable &&
+                (c is ButtonBase || c is TextBox || c is ComboBox || c is DataGrid || c is ScrollViewer || c is ProgressBar)),
+                c => string.IsNullOrWhiteSpace(Janela.NomeDe(c)));
+            Assert.Equal("Marcar Pilar 1, face norte", Janela.NomeDe(janela.Caixa(0)));
+            Assert.Equal(new[] { "Pilar 1, face norte   12,4 m   0 vigas   sobra 15 cm",
+                "Pilar 2, face norte   7,0 m   0 vigas   sobra 15 cm   já inserido: SH-01" }, UIElementAutomationPeer
+                .CreatePeerForElement(janela.Lista).GetChildren().OfType<DataGridItemAutomationPeer>().Select(l => l.GetName()));
+        });
+    }
+}

@@ -1,0 +1,247 @@
+using System;
+using System.Collections.Generic;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using TrichesMEP.Hidro.Core.Shafts;
+using TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria;
+
+namespace TrichesMEP.Hidro.Janelas
+{
+    internal enum AcaoDaJanelaShafts
+    {
+        SelecionarPrumadas, AdicionarPonto, LimparPrumadas,
+        SelecionarSemShaft, LimparSemShaft, SelecionarSemTubo, LimparSemTubo, SelecionarDestino, LimparDestino,
+        LerAlturas, Analisar, CancelarCalculo, MeuPonto, LimparPontos, Inserir, Fechar
+    }
+
+    /// <summary>A janela do Analisar Shafts, ao lado da planta e sem bloquear o Revit. Não chama o Revit: mostra o que recebe,
+    /// valida o que o usuário digita e pede o resto à sessão. O que fica ligado sai de <see cref="EstadoDeShafts"/>.</summary>
+    internal sealed class JanelaShafts : Window
+    {
+        private const double AlturaDeTresLinhas = 155;
+
+        private readonly EstadoDeShafts _estado;
+        private readonly AjustesDaJanela _ajustes;
+        private readonly BarraDaAnalise _barra;
+        private readonly ListaDeLocais _lista;
+        private readonly DetalhesDoResultado _detalhes;
+        private readonly ScrollViewer _rolagemDosDetalhes;
+        private readonly RowDefinition _alturaDaLista = new RowDefinition(), _alturaDosDetalhes = new RowDefinition();
+        private readonly Button _inserir;
+        private ResultadoDaAnalise _resultado;
+        private LocalAnalisado _selecionado;
+        private int _pontos;
+        private bool _encerrando;
+
+        internal JanelaShafts(IntPtr dono, EstadoDeShafts estado)
+        {
+            _estado = estado;
+            Width = 500; MinWidth = 460;
+            Height = Math.Min(900, SystemParameters.WorkArea.Height); MinHeight = 420;
+            WindowStyle = WindowStyle.ToolWindow; // redimensiona sem os botões de minimizar e maximizar
+            ShowInTaskbar = false;
+            UseLayoutRounding = true;
+            FontFamily = FonteDasJanelas.Familia;
+            FontSize = 13;
+
+            _ajustes = new AjustesDaJanela(Pedir, AoMudar);
+            _barra = new BarraDaAnalise(Pedir);
+            _lista = new ListaDeLocais(MostrarEstado, () =>
+            {
+                if (_lista.Selecionado != null) _detalhes.TirarSelecao();
+                AoSelecionar();
+            });
+            _detalhes = new DetalhesDoResultado(() =>
+            {
+                if (_detalhes.Selecionado != null) _lista.TirarSelecao();
+                AoSelecionar();
+            });
+            _rolagemDosDetalhes = Rolagem(new ScrollViewer { IsTabStop = true }, _detalhes); // no teclado, rola com o foco nela
+            AutomationProperties.SetName(_rolagemDosDetalhes, "Detalhes do resultado");
+            _inserir = new Button { Margin = new Thickness(0, 0, 8, 0) };
+            _inserir.Click += (_, __) => Pedir(AcaoDaJanelaShafts.Inserir);
+            Content = Montar();
+            MostrarEstado();
+
+            if (dono != IntPtr.Zero) new WindowInteropHelper(this).Owner = dono;
+            SourceInitialized += (_, __) => EncostarADireita(new WindowInteropHelper(this).Handle, dono);
+            Closing += (_, e) =>
+            {
+                if (_encerrando) return;
+                e.Cancel = true;
+                Hide();
+                Pedir(AcaoDaJanelaShafts.Fechar);
+            };
+            // KeyDown, e não PreviewKeyDown: a lista suspensa aberta fica com o Esc dela.
+            KeyDown += (_, e) =>
+            {
+                if (e.Key != Key.Escape) return;
+                e.Handled = true;
+                if (_estado.Fase == FaseDaAnalise.Calculando) Pedir(AcaoDaJanelaShafts.CancelarCalculo);
+                else Close();
+            };
+        }
+
+        internal event Action<AcaoDaJanelaShafts> Pedido;
+        /// <summary>O local da linha escolhida, na lista ou nos descartados. Nulo: nenhuma linha.</summary>
+        internal event Action<LocalAnalisado> Selecionado;
+
+        /// <summary>Nulas sem o nível de cima e com algum campo inválido.</summary>
+        internal EscolhasDoUsuario Escolhas => _ajustes.Escolhas;
+        /// <summary>Na ordem da análise.</summary>
+        internal IReadOnlyList<LocalAnalisado> Marcados => _lista.Marcados;
+
+        /// <param name="niveis">Em ordem de cota.</param>
+        internal void MostrarNiveis(IReadOnlyList<(int Id, string Nome)> niveis, int analisado, int? acima, int? abaixo) =>
+            Atualizar(() => _ajustes.MostrarNiveis(niveis, analisado, acima, abaixo));
+
+        internal void MostrarFontes(IReadOnlyList<(string Id, string Nome, PapelDaFonte Sugerido)> fontes) =>
+            Atualizar(() => _ajustes.MostrarFontes(fontes));
+
+        internal void MostrarPrumadas(IReadOnlyList<PrumadaDeEntrada> prumadas) => Atualizar(() => _ajustes.MostrarPrumadas(prumadas));
+
+        /// <param name="vagas">As lidas do modelo.</param>
+        internal void MostrarAreas(int semShaft, int semTubo, int destinos, int vagas) =>
+            Atualizar(() => _ajustes.MostrarAreas(semShaft, semTubo, destinos, vagas));
+
+        internal void MostrarPontos(int pontos) => Atualizar(() => _pontos = pontos);
+
+        /// <summary>Nulas sem leitura.</summary>
+        internal void MostrarAlturas(AlturasDoPavimento analisado, AlturasDoPavimento abaixo) =>
+            Atualizar(() => _ajustes.MostrarAlturas(analisado, abaixo));
+
+        /// <summary>Depois de o estado receber a volta do cálculo: fora de um resultado, a lista fica vazia.</summary>
+        internal void MostrarResultado(ResultadoDaAnalise resultado) => Atualizar(() => TrocarResultado(resultado));
+
+        /// <param name="texto">Recusa, falha ou instrução. Nulo limpa.</param>
+        internal void MostrarMensagem(string texto) => _barra.Dizer(texto);
+
+        /// <param name="fracao">De 0 a 1.</param>
+        internal void MostrarProgresso(double fracao) => _barra.Avancar(fracao);
+
+        /// <summary>Depois de cada mudança do estado.</summary>
+        internal void MostrarEstado()
+        {
+            bool comResultado = _estado.Fase == FaseDaAnalise.ComResultado || _estado.Fase == FaseDaAnalise.Desatualizada;
+            if (!comResultado && _resultado != null) TrocarResultado(null);
+            int marcados = Marcados.Count;
+            // Um botão azul só, o do próximo passo.
+            bool faltaInserir = _estado.PodeInserir && _lista.TemOQueMarcar;
+
+            _ajustes.IsEnabled = _estado.PodeAnalisar;
+            _ajustes.LigarLeitura();
+            _barra.Mostrar(_estado, _ajustes.MotivoParaNaoAnalisar, Situacao(marcados), _pontos, !faltaInserir);
+            _inserir.Content = $"Inserir marcados ({marcados})";
+            _inserir.IsEnabled = _estado.PodeInserir && marcados > 0;
+            _inserir.Style = faltaInserir ? BotoesDasJanelas.Primario : BotoesDasJanelas.Secundario;
+
+            bool comLinhas = _lista.Quantidade > 0;
+            _alturaDaLista.Height = comLinhas ? new GridLength(3, GridUnitType.Star) : GridLength.Auto;
+            _alturaDaLista.MinHeight = comLinhas ? AlturaDeTresLinhas : 0;
+            _alturaDosDetalhes.Height = comResultado ? new GridLength(2, GridUnitType.Star) : GridLength.Auto;
+            _rolagemDosDetalhes.Visibility = comResultado ? Visibility.Visible : Visibility.Collapsed;
+            string nivel = _ajustes.NivelAnalisado;
+            Title = nivel == null ? "Analisar Shafts" : "Analisar Shafts · " + nivel;
+        }
+
+        /// <summary>Só ele fecha de verdade: o X, o Esc e o Fechar escondem a janela e pedem à sessão.</summary>
+        internal void Encerrar() { _encerrando = true; Close(); }
+
+        private void Pedir(AcaoDaJanelaShafts acao) => Pedido?.Invoke(acao);
+
+        private void AoMudar() { _estado.Mudou(); MostrarEstado(); }
+
+        private void Atualizar(Action mostrar) { mostrar(); MostrarEstado(); }
+
+        private void TrocarResultado(ResultadoDaAnalise resultado)
+        {
+            _resultado = resultado;
+            _lista.Mostrar(resultado);
+            _detalhes.Mostrar(resultado);
+        }
+
+        // Uma linha por vez: escolher numa tabela tira a escolha da outra, e a troca chega à sessão uma vez só.
+        private void AoSelecionar()
+        {
+            LocalAnalisado local = _lista.Selecionado ?? _detalhes.Selecionado;
+            if (local == _selecionado) return;
+            _selecionado = local;
+            _detalhes.Detalhar(local);
+            Selecionado?.Invoke(local);
+        }
+
+        private string Situacao(int marcados) => _estado.Fase switch
+        {
+            FaseDaAnalise.Calculando => "Calculando…",
+            FaseDaAnalise.Cancelando => "Cancelando…",
+            FaseDaAnalise.Desatualizada => "O modelo ou uma escolha mudou. Analise de novo antes de inserir.",
+            // As marcas também: quem marca com o Espaço só ouve o que muda aqui.
+            FaseDaAnalise.ComResultado when _lista.Quantidade > 0 =>
+                $"{_lista.Quantidade} {(_lista.Quantidade == 1 ? "local" : "locais")} na lista" +
+                (marcados == 0 ? "" : marcados == 1 ? ", 1 marcado" : $", {marcados} marcados") +
+                (_resultado.Conferido ? "." : ". Resultado não conferido: veja as pendências."),
+            _ => null, // a lista vazia já diz por quê
+        };
+
+        private static ScrollViewer Rolagem(ScrollViewer rolagem, FrameworkElement conteudo)
+        {
+            conteudo.Margin = new Thickness(0, 0, 10, 8); // longe da barra de rolagem
+            rolagem.Content = conteudo;
+            rolagem.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+            return rolagem;
+        }
+
+        // Sobre uma lista suspensa com foco, a roda do WPF troca a opção: o nível mudaria sem o usuário ver.
+        private sealed class RolagemDosAjustes : ScrollViewer
+        {
+            protected override void OnPreviewMouseWheel(MouseWheelEventArgs e)
+            {
+                if (Mouse.Captured == null) OnMouseWheel(e); // com a lista aberta, a roda é dela
+            }
+        }
+
+        private Grid Montar()
+        {
+            var fechar = new Button { Content = "Fechar", Style = BotoesDasJanelas.Secundario };
+            fechar.Click += (_, __) => Close();
+            var botoes = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right,
+                Margin = new Thickness(0, 8, 0, 0) };
+            botoes.Children.Add(_inserir);
+            botoes.Children.Add(fechar);
+            var rodape = new StackPanel();
+            rodape.Children.Add(BlocoDeTexto.Nota("O comprimento não inclui ventilação do desvio, inspeção nem dimensionamento do tubo."));
+            rodape.Children.Add(botoes);
+
+            var grade = new Grid { Margin = new Thickness(16, 12, 16, 12) };
+            foreach (var (bloco, altura) in new (UIElement, RowDefinition)[]
+            {
+                (Rolagem(new RolagemDosAjustes { Focusable = false }, _ajustes),
+                    new RowDefinition { Height = new GridLength(2, GridUnitType.Star) }),
+                (Separado(_barra), new RowDefinition { Height = GridLength.Auto }),
+                (_lista, _alturaDaLista), (_rolagemDosDetalhes, _alturaDosDetalhes),
+                (Separado(rodape), new RowDefinition { Height = GridLength.Auto }),
+            })
+            {
+                Grid.SetRow(bloco, grade.RowDefinitions.Count);
+                grade.RowDefinitions.Add(altura);
+                grade.Children.Add(bloco);
+            }
+            return grade;
+        }
+
+        // A linha mostra onde termina o que rola.
+        private static Border Separado(UIElement bloco) => new Border { Child = bloco, BorderBrush = SystemColors.ControlLightBrush,
+            BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(0, 10, 0, 0) };
+
+        // Na tela em que o Revit está. Se não couber, o que fica à vista é a barra de título.
+        private static void EncostarADireita(IntPtr janela, IntPtr dono)
+        {
+            if (!JanelaNativa.Area(dono, out AreaViewportRamal revit) || !JanelaNativa.Area(janela, out AreaViewportRamal area)) return;
+            JanelaNativa.MoverSemAtivar(janela, revit.Direita - (area.Direita - area.Esquerda),
+                Math.Max(revit.Topo, revit.Base - (area.Base - area.Topo)));
+        }
+    }
+}

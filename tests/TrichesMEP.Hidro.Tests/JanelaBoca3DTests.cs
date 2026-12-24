@@ -2,21 +2,20 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
-using System.Runtime.ExceptionServices;
-using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using System.Windows.Threading;
 using TrichesMEP.Hidro.Core.Geometria;
 using Xunit;
+using static TrichesMEP.Hidro.Tests.ThreadSta;
 
 namespace TrichesMEP.Hidro.Tests
 {
     /// <summary>Monta a janela da prévia 3D fora do Revit, sem exibi-la: mede o layout, simula o clique e desenha
     /// a cena em memória para conferir que a peça aparece onde os marcadores são posicionados.</summary>
+    [Collection(ThreadSta.UmaPorVez)]
     public sealed class JanelaBoca3DTests
     {
         private const BindingFlags Membros = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
@@ -51,21 +50,6 @@ namespace TrichesMEP.Hidro.Tests
                 var marca = Chamar<UIElement>("Marca", i);
                 return new Point(Canvas.GetLeft(marca) + 14, Canvas.GetTop(marca) + 14);
             }
-        }
-
-        private static void EmSta(Action corpo)
-        {
-            Exception erro = null;
-            var thread = new Thread(() =>
-            {
-                try { corpo(); }
-                catch (Exception ex) { erro = ex; }
-                finally { Dispatcher.CurrentDispatcher.InvokeShutdown(); }
-            });
-            thread.SetApartmentState(ApartmentState.STA);
-            thread.Start();
-            thread.Join();
-            if (erro != null) ExceptionDispatchInfo.Capture(erro is TargetInvocationException t && t.InnerException != null ? t.InnerException : erro).Throw();
         }
 
         private static (List<Ponto>, List<int>) CuboDeEnsaio(double lado)
