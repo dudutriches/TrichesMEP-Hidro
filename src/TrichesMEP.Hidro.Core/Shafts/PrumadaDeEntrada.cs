@@ -22,7 +22,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 throw new ArgumentException("A prumada precisa de ponto finito e de DN, diâmetro externo e declividade positivos.");
             Nome = nome; Rede = rede; Ponto = ponto; DnMm = dnMm;
             DnDoDesvioMm = TemRota ? Math.Max(dnMm, DnMinimoDoDesvioMm) : dnMm;
-            DiametroNoShaftMm = diametroExternoMm.HasValue && DnDoDesvioMm <= dnMm
+            DiametroExternoDoDesvioMm = diametroExternoMm.HasValue && DnDoDesvioMm <= dnMm
                 ? diametroExternoMm.Value : DnDoDesvioMm + DoDnAoExternoMm;
             DeclividadePercentual = Math.Max(declividadePercentual ?? 0, DeclividadeRamal.MinimoUsual(DnDoDesvioMm));
         }
@@ -35,7 +35,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public bool TemRota => Rede != RedeDaPrumada.Ventilacao;
         /// <summary>O desvio nunca é menor que DN 100; a descida no shaft segue o DN dele.</summary>
         public double DnDoDesvioMm { get; }
-        public double DiametroNoShaftMm { get; }
+        /// <summary>Do tubo do desvio, que é também o que desce no shaft.</summary>
+        public double DiametroExternoDoDesvioMm { get; }
         public double DeclividadePercentual { get; }
     }
 }

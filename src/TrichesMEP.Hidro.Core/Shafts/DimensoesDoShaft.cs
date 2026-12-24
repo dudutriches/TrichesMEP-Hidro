@@ -35,10 +35,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal (double NaLarguraMm, double NaProfundidadeMm) DoTuboAsBordasMm(IReadOnlyList<PrumadaDeEntrada> prumadas) =>
             ((LarguraMm - SomaDosDiametrosMm(prumadas)) / (prumadas.Count + 1), (ProfundidadeMm - MaiorDiametroMm(prumadas)) / 2);
 
-        private static double SomaDosDiametrosMm(IReadOnlyList<PrumadaDeEntrada> prumadas) => prumadas.Sum(p => p.DiametroNoShaftMm);
+        private static double SomaDosDiametrosMm(IReadOnlyList<PrumadaDeEntrada> prumadas) => prumadas.Sum(p => p.DiametroExternoDoDesvioMm);
 
         private static double MaiorDiametroMm(IReadOnlyList<PrumadaDeEntrada> prumadas) => prumadas.Count > 0
-            ? prumadas.Max(p => p.DiametroNoShaftMm)
+            ? prumadas.Max(p => p.DiametroExternoDoDesvioMm)
             : throw new ArgumentException("O shaft precisa de ao menos uma prumada.", nameof(prumadas));
     }
 }

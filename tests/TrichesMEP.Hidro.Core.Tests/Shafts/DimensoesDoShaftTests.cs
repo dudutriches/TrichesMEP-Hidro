@@ -30,15 +30,15 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         {
             PrumadaDeEntrada prumada = Prumada(75, 75);
             Assert.Equal(100, prumada.DnDoDesvioMm);
-            Assert.Equal(110, prumada.DiametroNoShaftMm);
+            Assert.Equal(110, prumada.DiametroExternoDoDesvioMm);
             AssertTamanho(210, 210, prumada);
         }
 
         [Fact]
         public void SemExternoLidoEstimaPeloDn()
         {
-            Assert.Equal(160, Prumada(150, null).DiametroNoShaftMm);
-            Assert.Equal(114, Prumada(100, 114).DiametroNoShaftMm);
+            Assert.Equal(160, Prumada(150, null).DiametroExternoDoDesvioMm);
+            Assert.Equal(114, Prumada(100, 114).DiametroExternoDoDesvioMm);
         }
 
         [Theory]

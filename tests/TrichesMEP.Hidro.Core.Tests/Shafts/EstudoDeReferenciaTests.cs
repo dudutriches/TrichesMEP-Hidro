@@ -69,7 +69,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             // Um motivo geométrico vem antes da rota e esconderia a queda: o trecho 2 é conferido à parte.
             List<PrumadaDeEntrada> comRota = pedido.Prumadas.Where(p => p.TemRota).ToList();
             var grade = new GradeDeRotas(pedido.Abaixo, new AlturasDoPavimento(pedido.Abaixo, pedido.AlturasDoAbaixo), pedido.AreasSemTubo,
-                comRota.Select(p => p.Ponto).ToList(), comRota.Max(p => p.DiametroNoShaftMm), pedido.DescidaDaCurvaMm);
+                comRota.Select(p => p.Ponto).ToList(), comRota.Max(p => p.DiametroExternoDoDesvioMm), pedido.DescidaDaCurvaMm);
             SituacaoDaBusca trecho2 = BuscaDeRotas.DoDestino(grade, pedido.Destinos, comRota.Max(p => p.DeclividadePercentual),
                 CancellationToken.None).Ate(local.Local.Retangulo).Situacao;
             return ($"{linha}; trecho 2 à parte: {trecho2}", !viavel && trecho2 != SituacaoDaBusca.ComRota);

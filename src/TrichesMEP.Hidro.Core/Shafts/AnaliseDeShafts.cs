@@ -55,9 +55,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var grades = new Dictionary<double, GradeDeRotas>();
             foreach (PrumadaDeEntrada prumada in comRota)
             {
-                if (!grades.TryGetValue(prumada.DiametroNoShaftMm, out GradeDeRotas grade))
-                    grades[prumada.DiametroNoShaftMm] = grade = new GradeDeRotas(pedido.Analisado, alturas, pedido.AreasSemTubo, pontos,
-                        prumada.DiametroNoShaftMm, pedido.DescidaDaCurvaMm);
+                if (!grades.TryGetValue(prumada.DiametroExternoDoDesvioMm, out GradeDeRotas grade))
+                    grades[prumada.DiametroExternoDoDesvioMm] = grade = new GradeDeRotas(pedido.Analisado, alturas, pedido.AreasSemTubo, pontos,
+                        prumada.DiametroExternoDoDesvioMm, pedido.DescidaDaCurvaMm);
                 BuscaDeRotas busca = BuscaDeRotas.DaPrumada(grade, prumada.Ponto, prumada.DeclividadePercentual, cancelar);
                 if (!busca.TemPartida)
                     // Com o entreforro baixo, o defeito é do pavimento, e conferir o ponto da prumada não resolve.
@@ -75,7 +75,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (alturasDoAbaixo != null)
             {
                 var grade = new GradeDeRotas(pedido.Abaixo, alturasDoAbaixo, pedido.AreasSemTubo, pontos,
-                    comRota.Max(p => p.DiametroNoShaftMm), pedido.DescidaDaCurvaMm);
+                    comRota.Max(p => p.DiametroExternoDoDesvioMm), pedido.DescidaDaCurvaMm);
                 BuscaDeRotas busca = BuscaDeRotas.DoDestino(grade, pedido.Destinos, comRota.Max(p => p.DeclividadePercentual), cancelar);
                 if (!busca.TemPartida)
                     throw new InvalidOperationException("Nenhum destino tem espaço livre para o tubo no pavimento de baixo. " +
@@ -107,8 +107,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 return "A descida da curva precisa ser de zero ou mais milímetros.";
             if (pedido.Dimensoes.DoTuboABordaMm(pedido.Prumadas) < 0)
                 return $"Os tubos não cabem no shaft de {Numero(pedido.Dimensoes.LarguraMm)} × {Numero(pedido.Dimensoes.ProfundidadeMm)} mm. " +
-                    $"O mínimo, com eles encostados, é {Numero(pedido.Prumadas.Sum(p => p.DiametroNoShaftMm))} × " +
-                    $"{Numero(pedido.Prumadas.Max(p => p.DiametroNoShaftMm))} mm.";
+                    $"O mínimo, com eles encostados, é {Numero(pedido.Prumadas.Sum(p => p.DiametroExternoDoDesvioMm))} × " +
+                    $"{Numero(pedido.Prumadas.Max(p => p.DiametroExternoDoDesvioMm))} mm.";
             if (pedido.Destinos.Count > 0 && pedido.Abaixo == null)
                 return "O destino fica no pavimento de baixo, que não foi lido. Indique o nível de baixo ou tire o destino.";
             return SemContorno(pedido.Analisado, "pavimento analisado") ??
@@ -155,7 +155,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 avisos.Add($"A ventilação não foi traçada e só ocupa espaço no shaft: {string.Join(", ", ventilacao)}.");
 
             // É aviso, e não recusa, porque o maior entreforro vem de uma amostra do pavimento.
-            string entreforro = EntreforroBaixo(alturas, comRota.OrderByDescending(p => p.DiametroNoShaftMm)
+            string entreforro = EntreforroBaixo(alturas, comRota.OrderByDescending(p => p.DiametroExternoDoDesvioMm)
                 .ThenByDescending(p => p.DeclividadePercentual).First(), pedido.DescidaDaCurvaMm);
             if (entreforro != null) avisos.Add(entreforro);
             return avisos;
@@ -165,10 +165,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// entreforro do pavimento basta na saída.</summary>
         private static string EntreforroBaixo(AlturasDoPavimento alturas, PrumadaDeEntrada prumada, double descidaDaCurvaMm)
         {
-            double naSaidaMm = prumada.DiametroNoShaftMm + descidaDaCurvaMm + GradeDeRotas.FolgaDeObstaculoMm;
+            double naSaidaMm = prumada.DiametroExternoDoDesvioMm + descidaDaCurvaMm + GradeDeRotas.FolgaDeObstaculoMm;
             return alturas.Entreforro.MaximoMm >= naSaidaMm ? null :
                 $"O maior entreforro do pavimento tem {Numero(alturas.Entreforro.MaximoMm)} mm. O tubo de " +
-                $"{Numero(prumada.DiametroNoShaftMm)} mm precisa de {Numero(naSaidaMm)} mm na saída da prumada e de mais " +
+                $"{Numero(prumada.DiametroExternoDoDesvioMm)} mm precisa de {Numero(naSaidaMm)} mm na saída da prumada e de mais " +
                 $"{Numero(prumada.DeclividadePercentual * 10)} mm por metro de rota.";
         }
 
