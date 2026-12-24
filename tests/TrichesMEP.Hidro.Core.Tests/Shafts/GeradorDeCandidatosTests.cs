@@ -10,6 +10,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
     public sealed class GeradorDeCandidatosTests
     {
         private const string Solto = "Solto no ambiente: pede aval da ARQ";
+        private const string SobreParedeFina = "Sobre parede fina: W8";
         internal const string SemApoioEmbaixo = "Sem pilar nem parede embaixo: a prumada fica solta no pavimento de baixo.";
 
         private static readonly DimensoesDoShaft Lado210 = new DimensoesDoShaft(210, 210);
@@ -54,6 +55,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         // Paredes em T: a W2 chega de topo na face norte da W1.
         internal static Prisma W1() => Bloco("W1", CategoriaDoPrisma.ParedeLeve, 500, 2000, 4500, 2150);
         internal static Prisma W2() => Bloco("W2", CategoriaDoPrisma.ParedeLeve, 2400, 2150, 2550, 5000);
+        /// <summary>Parede fina ao longo da W1, a 125 mm dela: um shaft de 200 mm de profundidade não cabe entre as duas.</summary>
+        private static Prisma FinaAoLadoDaW1() => Bloco("W8", CategoriaDoPrisma.ParedeLeve, 500, 1830, 4500, 1875);
         private static Prisma PilarNaW1(string referencia, double x0) => Bloco(referencia, CategoriaDoPrisma.Pilar, x0, 2150, x0 + 300, 2350);
         private static Prisma VigaDoPisoSobAW1() => Bloco("V9", CategoriaDoPrisma.Viga, 2000, 0, 2200, 8000, -600, 0);
 
@@ -359,7 +362,6 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal(new double[] { 500, 720, 970, 1220, 1470, 1720, 1970, 2220, 2470, 2720, 3150, 3470, 3720, 3970 },
                 locais.Select(BordaOeste));
             Assert.All(locais.Where(l => BordaOeste(l) != 2720), l => AssertLivre(gerador.Verificar(l)));
-            if (comoAreaSemShaft) return; // a área não desloca Meu ponto
 
             LocalDeShaft doClique = gerador.DoUsuario(new Ponto(3300, 2250, 0), Fila530);
             Assert.Equal("3150 2150 3680 2360", Caixa(doClique));
@@ -411,6 +413,47 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             double[] bordas = BordasComVigaAoLongoDaW1(25);
             Assert.Contains(2000 + 180 - 530, bordas);
             Assert.Contains(3000 - 180, bordas);
+        }
+
+        [Theory]
+        [InlineData(CategoriaDoPrisma.ParedeLeve, 60, 3000, true)]
+        [InlineData(CategoriaDoPrisma.ParedeLeve, 61, 3000, false)]
+        [InlineData(CategoriaDoPrisma.ParedeLeve, 60, 1100, true)] // a que não chega ao teto também só avisa
+        [InlineData(CategoriaDoPrisma.ParedeEstrutural, 45, 3000, false)]
+        public void ParedeLeveDeAte60mmSoAvisaENaoGeraLocal(CategoriaDoPrisma categoria, double espessuraMm, double topoMm, bool fina)
+        {
+            // a parede entra 10 mm no local do ambiente
+            GeradorDeCandidatos gerador = GeradorCom(Bloco("W8", categoria, 2095, 500, 2095 + espessuraMm, 5000, 0, topoMm));
+            VerificacaoDoLocal verificacao = NoAmbienteDe(gerador);
+            if (fina) AssertLivre(verificacao); else AssertDescarte(MotivoDeDescarte.Obstruido, "W8", verificacao);
+            Assert.Equal(fina ? new[] { Solto, SobreParedeFina } : new[] { Solto }, verificacao.Avisos);
+            Assert.Equal(fina, !NoApoio(gerador.Gerar(Lado210), "W8").Any());
+        }
+
+        [Fact]
+        public void EspessuraDaParedeContaNaPerpendicularAoLadoMaisLongo()
+        {
+            MotivoDeDescarte Sobre(params Ponto[] contorno) =>
+                NoAmbienteDe(GeradorCom(Contorno("W8", CategoriaDoPrisma.ParedeLeve, contorno))).Motivo;
+            double cos = Math.Cos(Math.PI / 6), sen = Math.Sin(Math.PI / 6);
+            Ponto Girado(double x, double y) => new Ponto(2000 + x * cos - y * sen, 2000 + x * sen + y * cos, 0);
+
+            // 60 mm, girada 30°
+            Assert.Equal(MotivoDeDescarte.Nenhum, Sobre(Girado(-1500, -30), Girado(1500, -30), Girado(1500, 30), Girado(-1500, 30)));
+            // 100 × 60 mm, com um vértice no meio de cada lado de 100: os pedaços de 50 não fazem o de 60 passar por maior
+            Assert.Equal(MotivoDeDescarte.Nenhum, Sobre(new Ponto(1950, 1970, 0), new Ponto(2000, 1970, 0), new Ponto(2050, 1970, 0),
+                new Ponto(2050, 2030, 0), new Ponto(2000, 2030, 0), new Ponto(1950, 2030, 0)));
+            // em L, com braços de 45 mm: conta como grossa
+            Assert.Equal(MotivoDeDescarte.Obstruido, Sobre(new Ponto(2000, 2000, 0), new Ponto(3000, 2000, 0), new Ponto(3000, 2045, 0),
+                new Ponto(2045, 2045, 0), new Ponto(2045, 3000, 0), new Ponto(2000, 3000, 0)));
+        }
+
+        [Fact]
+        public void ParedeFinaNaoDaPosicaoRente()
+        {
+            // a W8 chega de topo na face norte da W1
+            double[] Bordas(params Prisma[] paredes) => NaFaceNorteDaW1(GeradorCom(paredes), Fila530).Select(BordaOeste).ToArray();
+            Assert.Equal(Bordas(W1()), Bordas(W1(), Bloco("W8", CategoriaDoPrisma.ParedeLeve, 2400, 2150, 2445, 5000)));
         }
 
         [Fact]
@@ -740,6 +783,54 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             LocalDeShaft deFora = gerador.DoUsuario(new Ponto(3000, 1950, 0), Fila530);
             Assert.Equal("2735 1790 3265 2000", Caixa(deFora));
             AssertLivre(gerador.Verificar(deFora));
+        }
+
+        [Theory]
+        [InlineData(false, 2600, 5000, "2070 2150 2600 2360")] // rente à área, ainda sobre o clique
+        [InlineData(true, 2600, 5000, "2070 2150 2600 2360")]
+        [InlineData(false, 2440, 2550, "2550 2150 3080 2360")] // a área cobre o clique: vale o lugar mais próximo fora dela
+        public void MeuPontoPulaOLugarEmAreaSemShaft(bool comoEscada, double x0, double x1, string caixa)
+        {
+            GeradorDeCandidatos gerador = comoEscada
+                ? GeradorCom(W1(), Bloco("E1", CategoriaDoPrisma.Escada, x0, 2150, x1, 3000))
+                : Gerador(PredioFicticio.Com(W1()), areasSemShaft: new[] { new RegiaoEmPlanta(PredioFicticio.Retangulo(x0, 2150, x1, 3000)) });
+            LocalDeShaft local = gerador.DoUsuario(new Ponto(2500, 2250, 0), Fila530);
+            Assert.Equal(caixa, Caixa(local));
+            AssertLivre(gerador.Verificar(local));
+        }
+
+        [Theory]
+        [InlineData(1890, "W1", "2250 1800 2750 2000")] // entre as duas paredes: sobre a fina, e não do outro lado dela
+        [InlineData(1830, "W8", "2250 1630 2750 1830")] // na face sul da fina: a borda do shaft também cobre o clique
+        public void MeuPontoTentaAntesOsLugaresQueCobremOClique(double y, string apoio, string caixa)
+        {
+            GeradorDeCandidatos gerador = GeradorCom(W1(), FinaAoLadoDaW1());
+            LocalDeShaft local = gerador.DoUsuario(new Ponto(2500, y, 0), new DimensoesDoShaft(500, 200));
+            Assert.Equal(apoio, local.Apoio);
+            Assert.Equal(caixa, Caixa(local));
+            AssertLivre(gerador.Verificar(local));
+            Assert.Equal(apoio == "W1" ? new[] { SobreParedeFina } : new string[0], gerador.Verificar(local).Avisos);
+        }
+
+        [Fact]
+        public void SemLugarForaDaAreaMeuPontoFicaNoPrimeiroSemObstaculo()
+        {
+            var area = new RegiaoEmPlanta(PredioFicticio.Retangulo(0, 0, 5000, 3000));
+            GeradorDeCandidatos gerador = Gerador(PredioFicticio.Com(W1(), FinaAoLadoDaW1()), areasSemShaft: new[] { area });
+            LocalDeShaft local = gerador.DoUsuario(new Ponto(2500, 1890, 0), new DimensoesDoShaft(500, 200));
+            Assert.Equal("2250 1630 2750 1830", Caixa(local)); // o que cobre o clique só tem a vez fora da área
+            AssertDescarte(MotivoDeDescarte.AreaSemShaft, null, gerador.Verificar(local));
+        }
+
+        [Fact]
+        public void ParedeFinaNaoEscondeOClique()
+        {
+            // junto à ponta da W1, o shaft desliza para caber, e a parede fina passa entre o clique e o centro dele
+            GeradorDeCandidatos gerador = GeradorCom(W1(), Bloco("W8", CategoriaDoPrisma.ParedeLeve, 650, 2150, 695, 5000));
+            LocalDeShaft local = gerador.DoUsuario(new Ponto(560, 2200, 0), Fila530);
+            Assert.Equal("500 2150 1030 2360", Caixa(local));
+            AssertLivre(gerador.Verificar(local));
+            Assert.Equal(new[] { SobreParedeFina }, gerador.Verificar(local).Avisos);
         }
 
         [Fact]
