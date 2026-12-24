@@ -57,14 +57,13 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             PedidoDeAnalise pedido = arranjo.Pedido;
             ResultadoDaAnalise resultado = AnaliseDeShafts.Executar(pedido, null, CancellationToken.None);
             LocalAnalisado local = resultado.Locais.Single(l => l.Local.DoUsuario);
-            bool viavel = local.Verificacao.Motivo == MotivoDeDescarte.Nenhum;
-            string medidas = viavel
+            string medidas = local.Viavel
                 ? FormattableString.Invariant($"{local.ComprimentoMm / 1000:0.00} m, sobra {local.SobraMm:0} mm, ") +
                     $"{local.Vigas.Count} viga(s), {local.Travessias.Count} travessia(s)"
                 : $"{local.Verificacao.Motivo} {local.Verificacao.Referencia}";
             string linha = $"{arranjo.Nome} ({(arranjo.Mantido ? "mantido" : "reprovado")}): {medidas}; " +
                 $"{resultado.Locais.Count - 1} local(is) achado(s), {resultado.Descartados.Count} descartado(s)";
-            if (arranjo.Mantido) return (linha, viavel);
+            if (arranjo.Mantido) return (linha, local.Viavel);
 
             // Um motivo geométrico vem antes da rota e esconderia a queda: o trecho 2 é conferido à parte.
             List<PrumadaDeEntrada> comRota = pedido.Prumadas.Where(p => p.TemRota).ToList();
@@ -72,7 +71,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 comRota.Select(p => p.Ponto).ToList(), comRota.Max(p => p.DiametroExternoDoDesvioMm), pedido.DescidaDaCurvaMm);
             SituacaoDaBusca trecho2 = BuscaDeRotas.DoDestino(grade, pedido.Destinos, comRota.Max(p => p.DeclividadePercentual),
                 CancellationToken.None).Ate(local.Local.Retangulo).Situacao;
-            return ($"{linha}; trecho 2 à parte: {trecho2}", !viavel && trecho2 != SituacaoDaBusca.ComRota);
+            return ($"{linha}; trecho 2 à parte: {trecho2}", !local.Viavel && trecho2 != SituacaoDaBusca.ComRota);
         }
 
         private static IEnumerable<(string Nome, bool Mantido, PedidoDeAnalise Pedido)> Arranjos(string arquivo, JObject estudo)
@@ -82,7 +81,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             foreach (JToken arranjo in estudo["arranjos"])
             {
                 PrumadaDeEntrada[] prumadas = arranjo["prumadas"].Select(p => new PrumadaDeEntrada((string)p["nome"],
-                    Enum<RedeDaPrumada>(p["rede"]), Em(p["ponto"]), (double)p["dnMm"], (double?)p["externoMm"],
+                    Ler<RedeDaPrumada>(p["rede"]), Em(p["ponto"]), (double)p["dnMm"], (double?)p["externoMm"],
                     (double)estudo["declividadePercentual"])).ToArray();
                 JToken dimensoes = arranjo["dimensoes"], destino = arranjo["destino"];
                 var pedido = new PedidoDeAnalise(analisado, abaixo, Alturas(estudo["analisado"]), Alturas(estudo["abaixo"]), prumadas,
@@ -97,7 +96,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
         private static PavimentoLido Pavimento(JToken pavimento) => new PavimentoLido((double)pavimento["nivelMm"],
             (double)pavimento["nivelAcimaMm"], pavimento["elementos"].Select(e => new Prisma((string)e["referencia"],
-                Enum<CategoriaDoPrisma>(e["categoria"]), new RegiaoEmPlanta(Contorno(e["contorno"]), e["furos"]?.Select(Contorno).ToList()),
+                Ler<CategoriaDoPrisma>(e["categoria"]), new RegiaoEmPlanta(Contorno(e["contorno"]), e["furos"]?.Select(Contorno).ToList()),
                 (double)e["fundoMm"], (double)e["topoMm"])).ToList());
 
         private static AlturasInformadas Alturas(JToken pavimento)
@@ -110,6 +109,6 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private static RegiaoEmPlanta Regiao(JToken contorno) => new RegiaoEmPlanta(Contorno(contorno));
         private static IReadOnlyList<Ponto> Contorno(JToken contorno) => contorno.Select(Em).ToList();
         private static Ponto Em(JToken ponto) => new Ponto((double)ponto[0], (double)ponto[1], 0);
-        private static T Enum<T>(JToken nome) where T : struct => (T)System.Enum.Parse(typeof(T), (string)nome);
+        private static T Ler<T>(JToken nome) where T : struct => (T)Enum.Parse(typeof(T), (string)nome);
     }
 }

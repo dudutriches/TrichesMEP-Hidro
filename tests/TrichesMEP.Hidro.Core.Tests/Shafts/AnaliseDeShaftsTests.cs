@@ -70,14 +70,12 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
         private static ResultadoDaAnalise Analisar(PedidoDeAnalise pedido) => AnaliseDeShafts.Executar(pedido, null, CancellationToken.None);
 
-        private static bool Viavel(LocalAnalisado local) => local.Verificacao.Motivo == MotivoDeDescarte.Nenhum;
-
         private static LocalAnalisado DoUsuario(ResultadoDaAnalise resultado) => resultado.Locais.Single(l => l.Local.DoUsuario);
 
         private static LocalAnalisado ViavelDoUsuario(PedidoDeAnalise pedido)
         {
             LocalAnalisado local = DoUsuario(Analisar(pedido));
-            Assert.Equal(MotivoDeDescarte.Nenhum, local.Verificacao.Motivo);
+            Assert.True(local.Viavel, $"{local.Verificacao.Motivo} {local.Verificacao.Referencia}");
             return local;
         }
 
@@ -284,7 +282,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Null(doUsuario.SobraMm);
             Assert.Empty(doUsuario.Trecho1);
             Assert.Null(doUsuario.Trecho2);
-            Assert.All(Achados(resultado), l => Assert.True(Viavel(l)));
+            Assert.All(Achados(resultado), l => Assert.True(l.Viavel));
             Assert.NotEmpty(Achados(resultado));
             Assert.DoesNotContain(resultado.Descartados, l => l.Local.DoUsuario);
         }
@@ -300,7 +298,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 Assert.Equal(MotivoDeDescarte.AreaSemShaft, l.Verificacao.Motivo);
                 Assert.Null(l.ComprimentoMm);
             });
-            Assert.All(resultado.Locais, l => Assert.True(Viavel(l)));
+            Assert.All(resultado.Locais, l => Assert.True(l.Viavel));
         }
 
         [Fact]
@@ -335,7 +333,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             LocalAnalisado marcado = Assert.Single(resultado.Locais, l => l.Verificacao.JaInserido != null);
             Assert.Equal("SH-01", marcado.Verificacao.JaInserido);
             Assert.Equal(primeiro.Centro, marcado.Local.Centro);
-            Assert.Contains(resultado.Locais, l => l != marcado && l.Local.Face == primeiro.Face && Viavel(l) &&
+            Assert.Contains(resultado.Locais, l => l != marcado && l.Local.Face == primeiro.Face && l.Viavel &&
                 l.Avisos.Contains("Sobrepõe o shaft sugerido SH-01"));
         }
 
@@ -346,7 +344,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             ResultadoDaAnalise resultado = Analisar(Pedido(usuario: new[] { new Ponto(4645, 3995, 0) }));
 
             LocalAnalisado doUsuario = DoUsuario(resultado);
-            Assert.True(Viavel(doUsuario));
+            Assert.True(doUsuario.Viavel);
             Assert.Contains(Achados(resultado), l => l.Local.Apoio == doUsuario.Local.Apoio && l.Local.Face == doUsuario.Local.Face &&
                 Math.Abs(l.Local.Centro.Y - doUsuario.Local.Centro.Y) <= 100 && Math.Abs(l.Local.Centro.X - doUsuario.Local.Centro.X) < 1);
         }
@@ -498,7 +496,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             ResultadoDaAnalise resultado = Analisar(Pedido(PredioFicticio.Com(Forro(2830)), usuario: new[] { naPrumada }));
 
             Assert.Contains(resultado.Avisos, a => a.Contains("170 mm") && a.Contains("220 mm") && a.Contains("10 mm por metro"));
-            Assert.DoesNotContain(resultado.Locais, Viavel);
+            Assert.DoesNotContain(resultado.Locais, l => l.Viavel);
             Assert.Equal(MotivoDeDescarte.SemQueda, DoUsuario(resultado).Verificacao.Motivo);
             Assert.Equal("A", DoUsuario(resultado).Verificacao.Referencia);
         }

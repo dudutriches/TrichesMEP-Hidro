@@ -37,8 +37,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>De todos os trechos, sem repetir.</summary>
         public IReadOnlyList<string> Vigas { get; }
         public IReadOnlyList<string> Travessias { get; }
-
-        internal bool Viavel => Verificacao.Motivo == MotivoDeDescarte.Nenhum;
+        /// <summary>Passou na geometria e tem todas as rotas com queda.</summary>
+        public bool Viavel => Verificacao.Motivo == MotivoDeDescarte.Nenhum;
     }
 
     public sealed class ResultadoDaAnalise
