@@ -25,8 +25,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal const double FolgaDeObstaculoMm = 30;
         internal const int Fora = -1, Direcoes = 8;
 
-        private const int DirecoesRetas = 4, PassoRetoCentesimos = 10000, PassoDiagonalCentesimos = 14142;
+        private const int DirecoesRetas = 4;
         private const double LadoMm = AlturasDoPavimento.CelulaDaGradeMm;
+        private static readonly int PassoRetoCentesimos = Chegada.Centesimos(LadoMm),
+            PassoDiagonalCentesimos = Chegada.Centesimos(LadoMm * Math.Sqrt(2));
         // A 1%, uma rota de 100 m já pediria 1 m de queda.
         private const double AlcanceDasPrumadasMm = 100000;
         // Mais que a diagonal da célula: toda parede cruzada por um passo fica a menos disto do centro de chegada.
@@ -47,8 +49,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public GradeDeRotas(PavimentoLido pavimento, AlturasDoPavimento alturas, IReadOnlyList<RegiaoEmPlanta> areasSemTubo,
             IReadOnlyList<Ponto> prumadas, double diametroExternoMm, double descidaDaCurvaMm)
         {
-            if (prumadas.Count == 0 || !Medida.Positivo(diametroExternoMm) || !Medida.Finito(descidaDaCurvaMm))
-                throw new ArgumentException("A grade precisa de uma prumada, de um diâmetro positivo e de uma descida da curva finita.");
+            // Com a descida negativa, o tubo sairia acima da laje.
+            if (prumadas.Count == 0 || !Medida.Positivo(diametroExternoMm) || !Medida.Finito(descidaDaCurvaMm) || descidaDaCurvaMm < 0)
+                throw new ArgumentException(
+                    "A grade precisa de uma prumada, de um diâmetro positivo e de uma descida da curva que não seja negativa.");
             _pavimento = pavimento; _alturas = alturas; _descidaDaCurvaMm = descidaDaCurvaMm;
             _raioMm = diametroExternoMm / 2; _alcanceMm = _raioMm + FolgaDeObstaculoMm;
             _paredesLeves = pavimento.Da(CategoriaDoPrisma.ParedeLeve);
@@ -84,7 +88,6 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         internal static int PassoCentesimos(int direcao) => direcao < DirecoesRetas ? PassoRetoCentesimos : PassoDiagonalCentesimos;
 
-        internal bool Livre(int celula) => _livre[celula];
         internal double EixoMinimoMm(int celula) => _eixoMinimoMm[celula];
         internal double EixoMaximoMm(int celula) => _eixoMaximoMm[celula];
 
@@ -101,6 +104,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
             for (int linha = Limitar(Math.Ceiling((minimo.Y - _origemYMm) / LadoMm - 0.5), 1, _linhas); linha <= ultimaLinha; linha++)
                 for (int coluna = primeiraColuna; coluna <= ultimaColuna; coluna++)
                     yield return linha * _colunas + coluna;
+        }
+
+        /// <summary>Células livres de uma região, como o retângulo do shaft ou um destino: as que têm o centro nela ou na borda
+        /// dela. Sem nenhuma, as que ficam a até uma célula: junto a pilar, a faixa livre de um shaft estreito pode cair entre
+        /// dois centros.</summary>
+        internal IReadOnlyList<int> LivresNa(RegiaoEmPlanta regiao)
+        {
+            List<int> dentro = LivresAte(regiao, Medida.Epsilon);
+            return dentro.Count > 0 ? dentro : LivresAte(regiao, LadoMm);
         }
 
         /// <summary>A célula do ponto, ou <see cref="Fora"/>.</summary>
@@ -155,10 +167,18 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return new PartidaDoTubo(eixoMm, Referencias(vigas).ToList(), Referencias(paredes).ToList());
         }
 
+        /// <summary>Eixo com que o tubo sai do shaft na busca contra o escoamento: a curva desce da laje, e a estrutura da célula
+        /// limita como em qualquer outra.</summary>
+        internal double SaidaNoShaftMm(int celula) =>
+            Math.Min(FundoDaLajeMm(celula) - _raioMm - _descidaDaCurvaMm, _eixoMaximoMm[celula]);
+
         /// <summary>Falso quando a estrutura a menos de meio diâmetro do ponto não deixa altura sobre o forro da célula. No
         /// centro de uma célula livre, sempre cabe.</summary>
         internal bool PartidaCabeEm(int celula, Ponto ponto) =>
             VigasNaPartida(celula, ponto).All(v => DeixaAltura(v, celula));
+
+        private List<int> LivresAte(RegiaoEmPlanta regiao, double distanciaMm) => NaCaixa(regiao.Contorno, distanciaMm)
+            .Where(c => _livre[c] && regiao.DistanciaMm(Centro(c)) <= distanciaMm).ToList();
 
         private void Avaliar(int celula, IReadOnlyList<RegiaoEmPlanta> semTubo)
         {

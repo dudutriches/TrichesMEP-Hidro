@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using TrichesMEP.Hidro.Core.Geometria;
 
 namespace TrichesMEP.Hidro.Core.Shafts
@@ -9,8 +10,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public Rota(IReadOnlyList<Ponto> pontos, double comprimentoMm, double sobraMm, IReadOnlyList<string> vigas,
             IReadOnlyList<string> paredesAtravessadas)
         {
-            Pontos = pontos; ComprimentoMm = comprimentoMm; SobraMm = sobraMm; Vigas = vigas;
-            ParedesAtravessadas = paredesAtravessadas;
+            Pontos = pontos.ToList().AsReadOnly(); ComprimentoMm = comprimentoMm; SobraMm = sobraMm;
+            Vigas = vigas.ToList().AsReadOnly(); ParedesAtravessadas = paredesAtravessadas.ToList().AsReadOnly();
         }
 
         /// <summary>Vértices com a cota do eixo do tubo em Z, sem os pontos alinhados em planta e na mesma queda.</summary>

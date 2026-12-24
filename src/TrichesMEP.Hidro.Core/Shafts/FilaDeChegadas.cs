@@ -6,6 +6,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
     /// empate entre rotas ser exato.</summary>
     internal readonly struct Chegada
     {
+        private const double CentesimosPorMm = 100;
+
         public Chegada(int celula, int anterior, int distanciaCentesimos, double eixoMm, double sobraMm)
         {
             Celula = celula; Anterior = anterior; DistanciaCentesimos = distanciaCentesimos; EixoMm = eixoMm; SobraMm = sobraMm;
@@ -17,6 +19,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public int DistanciaCentesimos { get; }
         public double EixoMm { get; }
         public double SobraMm { get; }
+
+        public static int Centesimos(double mm) => (int)Math.Round(mm * CentesimosPorMm);
+        public static double Mm(int centesimos) => centesimos / CentesimosPorMm;
     }
 
     /// <summary>Fila da busca de rotas: sai primeiro a chegada mais curta, depois a de eixo mais alto, a de maior sobra, a de
