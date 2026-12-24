@@ -705,7 +705,7 @@ Regras que a assinatura não mostra:
 | `PrumadaComRotaFicaComElaQuandoOForroTeriaDeBaixar` | duas prumadas: uma contorna a viga, e a outra falha por 5 mm sob uma laje rebaixada: 14.978 mm e 5 mm; se o forro mais baixo valesse para as duas, seriam 160 mm |
 | `OForroBaixaNoMaximo300mm` | a 5%, um local pede 300 mm e outro, uma célula adiante, sai `SemQueda` |
 | `RebaixoArredondaParaCima` | faltam 4,4 mm: pede 5; faltam 5 mm exatos, com o ruído da conta: pede 5 |
-| `ComOForroMaisBaixoContaOQueFicaAcimaDele` | parede com o topo entre o forro mais baixo e o de hoje: a leve conta como travessia; a estrutural fecha a segunda busca, e o motivo é o da primeira, `SemQueda` |
+| `ComOForroMaisBaixoContaOQueFicaAcimaDele` | parede com o topo entre o forro mais baixo e o de hoje: a leve conta como travessia, também na partida, entre a prumada e o centro da célula; a estrutural fecha a segunda busca, e o motivo é o da primeira, `SemQueda` |
 | `OForroDeBaixoNaoBaixa` | os dois forros a 170 mm da laje: `SemQueda`, com `Referencia` "destino" e sem o aviso de rebaixo |
 | `CancelamentoVenceARecusa` | token já cancelado, com prumada presa e com pedido sem prumada com rota: `OperationCanceledException` nos dois |
 | `ProgressoVaiAteOFim` | com destino e uma prumada: cinco etapas em ordem crescente (duas grades, o gerador e duas buscas), e a última dá 1; as mesmas cinco quando a prumada precisa da segunda busca |
@@ -717,12 +717,12 @@ Regras que a assinatura não mostra:
 | `PilarSoNoPavimentoDeBaixoDescartaOLocalSobreEle` | pilar só no pavimento de baixo: o local sobre ele sai `EstruturaAbaixo`, com a referência |
 | `PavimentoDeBaixoSemForroUsaOPeDireitoInformadoParaEle` | pavimento de baixo sem forro lido, com o pé-direito dele informado: analisa com destino |
 | `OrdenaPorFaixaDepoisSobra` | 10,1 m com sobra 40 mm fica depois de 10,4 m com 90 mm e antes de 10,6 m com 200 mm |
-| `OQuePedeRebaixoFicaEntreOsViaveisEOsReprovados` | 9 m com sobra 5 mm vem antes de 1,4 m que pede 10 mm; este, antes de 1,1 m que pede 20 e de 1,6 m que pede 5; o reprovado fica por último |
+| `OQuePedeRebaixoFicaEntreOsViaveisEOsReprovados` | 9 m com sobra 5 mm e 9,5 m com sobra zero vêm antes de 1,4 m que pede 10 mm; este, antes de 1,1 m que pede 20 e de 1,6 m que pede 5; o reprovado fica por último |
 | `NoEmpateValeOMenorComprimentoDepoisAPosicao` | mesma faixa e mesma sobra: 1200 antes de 1400; no empate completo, menor X e depois menor Y |
 | `MesmaEntradaMesmoResultado` | duas execuções e prismas embaralhados dão a mesma lista |
 | `FicaUmLocalPorFace` | pilar e parede de 6 m, com 58 locais viáveis: seis linhas, uma por face |
 | `LocalQueSobrepoeOutroDaListaSai` | shaft 300 × 210 e dois pilares de 300 mm: num vão de 300 entre eles fica um local; num de 420 ficam dois, encostados |
-| `PontoDoUsuarioNaoContaNoLimiteDaLista` | 24 faces livres e um ponto do usuário que não coincide com nenhum achado: 20 achados, e `Locais` tem 21 |
+| `PontoDoUsuarioNaoContaNoLimiteDaLista` | 24 faces livres e um ponto do usuário que não coincide com nenhum achado, no meio dos outros ou no fim da lista: 20 achados, e `Locais` tem 21 |
 | `CantoDeDuasParedesDaUmaLinha` | W1, W2, shaft 210 × 210 e prumada em (1000, 1000), sem ponto do usuário: as caixas `2550 2150 2760 2360` e `2190 2150 2400 2360` aparecem uma vez cada; oito locais, um por face |
 | `FaceComOCantoOcupadoFicaComAProximaLivre` | o mesmo, com a prumada em (2655, 2255), dentro do canto: as duas primeiras caixas são `2550 2150 2760 2360`, da W1, e `2550 2400 2760 2610`, da W2 |
 | `AchadoNoLugarDeMeuPontoNaoRepete` | o mesmo, com Meu ponto no canto: a caixa `2550 2150 2760 2360` aparece uma vez, e é o ponto do usuário; as caixas da lista são as mesmas de sem o clique |

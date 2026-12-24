@@ -347,10 +347,13 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         public void ComOForroMaisBaixoContaOQueFicaAcimaDele()
         {
             // A parede para em 2700, abaixo do forro de hoje e acima dele 300 mm mais baixo.
-            LocalAnalisado AtrasDa(CategoriaDoPrisma parede) => DoUsuario(Analisar(Pedido(PredioFicticio.Com(Forro(2830),
-                PredioFicticio.Bloco("W1", parede, 2000, 0, 2150, 8000, 0, 2700)), usuario: new[] { NoAmbiente })));
+            LocalAnalisado AtrasDa(CategoriaDoPrisma parede, double oesteMm = 2000, double lesteMm = 2150) => DoUsuario(Analisar(Pedido(
+                PredioFicticio.Com(Forro(2830), PredioFicticio.Bloco("W1", parede, oesteMm, 0, lesteMm, 8000, 0, 2700)),
+                usuario: new[] { NoAmbiente })));
 
             Assert.Equal(new[] { "W1" }, AtrasDa(CategoriaDoPrisma.ParedeLeve).Travessias);
+            // Na partida também: a parede fica entre a prumada, em x 1000, e o centro da célula de onde a rota sai, em x 1050.
+            Assert.Equal(new[] { "W1" }, AtrasDa(CategoriaDoPrisma.ParedeLeve, 1010, 1040).Travessias);
             // A estrutural fecha a segunda busca, e o motivo continua o da primeira.
             Assert.Equal(MotivoDeDescarte.SemQueda, AtrasDa(CategoriaDoPrisma.ParedeEstrutural).Verificacao.Motivo);
         }
@@ -477,13 +480,14 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Fact]
         public void OQuePedeRebaixoFicaEntreOsViaveisEOsReprovados()
         {
+            // Sobra zero passa com o forro de hoje e fica com os viáveis.
             // Entre os que pedem rebaixo, a ordem é a mesma: a faixa de comprimento e, nela, o menor rebaixo.
-            LocalAnalisado longo = ComRota(9000, 5), menorRebaixo = ComRota(1400, -10), maiorRebaixo = ComRota(1100, -20),
-                outraFaixa = ComRota(1600, -5), reprovado = new LocalAnalisado(longo.Local,
+            LocalAnalisado longo = ComRota(9000, 5), semSobra = ComRota(9500, 0), menorRebaixo = ComRota(1400, -10),
+                maiorRebaixo = ComRota(1100, -20), outraFaixa = ComRota(1600, -5), reprovado = new LocalAnalisado(longo.Local,
                     new VerificacaoDoLocal(MotivoDeDescarte.SemQueda, "A", null, new string[0]), new Rota[0], null, new string[0]);
 
-            Assert.Equal(new[] { longo, menorRebaixo, maiorRebaixo, outraFaixa, reprovado },
-                AnaliseDeShafts.Ordenar(new[] { reprovado, outraFaixa, maiorRebaixo, menorRebaixo, longo }));
+            Assert.Equal(new[] { longo, semSobra, menorRebaixo, maiorRebaixo, outraFaixa, reprovado },
+                AnaliseDeShafts.Ordenar(new[] { reprovado, outraFaixa, maiorRebaixo, semSobra, menorRebaixo, longo }));
         }
 
         [Fact]
@@ -569,13 +573,16 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal(noVao, achados.Count(l => l.Local.Centro.X > 4300 && l.Local.Centro.X < doOutroMm));
         }
 
-        [Fact]
-        public void PontoDoUsuarioNaoContaNoLimiteDaLista()
+        [Theory]
+        [InlineData(4000, 1000, false)] // entre os achados
+        [InlineData(9700, 300, true)] // depois dos 20 achados
+        public void PontoDoUsuarioNaoContaNoLimiteDaLista(double x, double y, bool noFim)
         {
-            ResultadoDaAnalise resultado = Analisar(Pedido(ComVinteEQuatroFaces(), usuario: new[] { NoAmbiente }));
+            ResultadoDaAnalise resultado = Analisar(Pedido(ComVinteEQuatroFaces(), usuario: new[] { new Ponto(x, y, 0) }));
 
             Assert.Equal(20, Achados(resultado).Count());
             Assert.Equal(21, resultado.Locais.Count);
+            Assert.Equal(noFim, resultado.Locais.Last().Local.DoUsuario);
         }
 
         [Fact]
