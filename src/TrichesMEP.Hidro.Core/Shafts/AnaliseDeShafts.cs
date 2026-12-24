@@ -85,7 +85,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             }
 
             IReadOnlyList<LocalAnalisado> ordenados = Ordenar(locais.Select(l => l.Fechar()));
-            return new ResultadoDaAnalise(DaLista(ordenados), ordenados.Where(l => !l.Viavel && !l.Local.DoUsuario).ToList(),
+            return new ResultadoDaAnalise(ManterNaLista(ordenados), ordenados.Where(l => !l.Viavel && !l.Local.DoUsuario).ToList(),
                 pedido.PendenciasDaLeitura.Concat(PendenciasDaEstrutura(pedido.Analisado)).ToList(), avisos);
         }
 
@@ -184,20 +184,23 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 yield return "Nenhuma viga do piso lida: a descida do shaft não foi conferida contra vigas.";
         }
 
-        // Percorre em ordem: do achado sai o vizinho de um já mantido na mesma face e o que passa do limite. O ponto do
-        // usuário fica sempre, mesmo reprovado.
-        private static List<LocalAnalisado> DaLista(IReadOnlyList<LocalAnalisado> ordenados)
+        // Percorre em ordem: do achado sai o que está no lugar de um já mantido, em qualquer apoio, o vizinho de um já
+        // mantido na mesma face e o que passa do limite. O ponto do usuário fica sempre, mesmo reprovado.
+        private static List<LocalAnalisado> ManterNaLista(IReadOnlyList<LocalAnalisado> ordenados)
         {
+            List<LocalDeShaft> viaveisDoUsuario = ordenados.Where(l => l.Viavel && l.Local.DoUsuario).Select(l => l.Local).ToList();
             var lista = new List<LocalAnalisado>();
             var achados = new List<LocalDeShaft>();
             foreach (LocalAnalisado analisado in ordenados)
             {
                 LocalDeShaft local = analisado.Local;
                 if (local.DoUsuario) { lista.Add(analisado); continue; }
-                if (!analisado.Viavel || achados.Count == LocaisNaLista || achados.Any(a => a.Apoio == local.Apoio &&
-                    a.Face == local.Face && Medida.Horizontal(a.Centro, local.Centro) < EntreLocaisDaFaceMm - Medida.Epsilon)) continue;
+                if (!analisado.Viavel || achados.Count == LocaisNaLista || achados.Any(a => a.Coincide(local.Retangulo) ||
+                    (a.Apoio == local.Apoio && a.Face == local.Face &&
+                        Medida.Horizontal(a.Centro, local.Centro) < EntreLocaisDaFaceMm - Medida.Epsilon))) continue;
                 achados.Add(local);
-                lista.Add(analisado);
+                // No lugar de um ponto do usuário, o achado conta no limite e tira os vizinhos, mas a linha é a do ponto.
+                if (!viaveisDoUsuario.Any(u => u.Coincide(local.Retangulo))) lista.Add(analisado);
             }
             return lista;
         }

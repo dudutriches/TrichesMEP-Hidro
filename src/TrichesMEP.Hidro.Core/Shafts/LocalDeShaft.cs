@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using TrichesMEP.Hidro.Core.Geometria;
 using static TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.ContornoImplantacao;
 
@@ -33,6 +34,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         /// <summary>À direita de quem segue a direção: o lado de fora de um contorno anti-horário.</summary>
         internal static Ponto Frente(Ponto direcao) => new Ponto(direcao.Y, -direcao.X, 0);
+
+        /// <summary>O mesmo lugar, em qualquer apoio: cada canto de um retângulo tem um canto do outro na mesma posição.</summary>
+        internal bool Coincide(IReadOnlyList<Ponto> retangulo)
+        {
+            bool TemCantoEm(IReadOnlyList<Ponto> cantos, Ponto posicao) =>
+                cantos.Any(c => Medida.Horizontal(c, posicao) < GeradorDeCandidatos.MesmaPosicaoMm);
+            return Retangulo.All(c => TemCantoEm(retangulo, c)) && retangulo.All(c => TemCantoEm(Retangulo, c));
+        }
 
         /// <summary>O retângulo com as bordas recuadas para dentro: as duas das pontas da largura e as duas da profundidade.</summary>
         internal Ponto[] Recuado(double naLarguraMm, double naProfundidadeMm)

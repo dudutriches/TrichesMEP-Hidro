@@ -50,8 +50,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             : Bloco("J1", CategoriaDoPrisma.PortaOuJanela, x0, y0, x1, y1, 0, 2100);
 
         // Paredes em T: a W2 chega de topo na face norte da W1.
-        private static Prisma W1() => Bloco("W1", CategoriaDoPrisma.ParedeLeve, 500, 2000, 4500, 2150);
-        private static Prisma W2() => Bloco("W2", CategoriaDoPrisma.ParedeLeve, 2400, 2150, 2550, 5000);
+        internal static Prisma W1() => Bloco("W1", CategoriaDoPrisma.ParedeLeve, 500, 2000, 4500, 2150);
+        internal static Prisma W2() => Bloco("W2", CategoriaDoPrisma.ParedeLeve, 2400, 2150, 2550, 5000);
         private static Prisma PilarNaW1(string referencia, double x0) => Bloco(referencia, CategoriaDoPrisma.Pilar, x0, 2150, x0 + 300, 2350);
         private static Prisma VigaDoPisoSobAW1() => Bloco("V9", CategoriaDoPrisma.Viga, 2000, 0, 2200, 8000, -600, 0);
 
@@ -79,7 +79,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private static void AssertLivre(VerificacaoDoLocal verificacao) => AssertDescarte(MotivoDeDescarte.Nenhum, null, verificacao);
 
         /// <summary>"x0 y0 x1 y1" da caixa do retângulo, em milímetros inteiros.</summary>
-        private static string Caixa(LocalDeShaft local)
+        internal static string Caixa(LocalDeShaft local)
         {
             IReadOnlyList<Ponto> r = local.Retangulo;
             return FormattableString.Invariant($"{r.Min(p => p.X):0} {r.Min(p => p.Y):0} {r.Max(p => p.X):0} {r.Max(p => p.Y):0}");

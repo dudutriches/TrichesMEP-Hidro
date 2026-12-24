@@ -52,6 +52,15 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 pendencias ?? new string[0]);
         }
 
+        /// <summary>A prumada em (1000, 1000) e as paredes em T dos testes do gerador: no canto delas, o mesmo retângulo de
+        /// 210 × 210 encosta nas duas.</summary>
+        private static PedidoDeAnalise NoCantoDasParedes(params Ponto[] usuario) => Pedido(
+            PredioFicticio.Com(GeradorDeCandidatosTests.W1(), GeradorDeCandidatosTests.W2()),
+            prumadas: new[] { Prumada("A", 1000, 1000) }, usuario: usuario);
+
+        private static string[] Caixas(ResultadoDaAnalise resultado) =>
+            resultado.Locais.Select(l => GeradorDeCandidatosTests.Caixa(l.Local)).ToArray();
+
         private static RegiaoEmPlanta[] Regioes(Ponto[][] contornos) =>
             (contornos ?? new Ponto[0][]).Select(c => new RegiaoEmPlanta(c)).ToArray();
 
@@ -235,6 +244,27 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.All(achados, a => Assert.All(
                 achados.Where(b => b != a && b.Local.Apoio == a.Local.Apoio && b.Local.Face == a.Local.Face),
                 b => Assert.True(Math.Abs(a.Local.Centro.X - b.Local.Centro.X) + Math.Abs(a.Local.Centro.Y - b.Local.Centro.Y) > 499.999)));
+        }
+
+        [Fact]
+        public void CantoDeDuasParedesDaUmaLinha()
+        {
+            string[] caixas = Caixas(Analisar(NoCantoDasParedes()));
+
+            Assert.Single(caixas, c => c == "2550 2150 2760 2360");
+            Assert.Single(caixas, c => c == "2190 2150 2400 2360");
+            Assert.Equal(20, caixas.Length);
+        }
+
+        [Fact]
+        public void AchadoNoLugarDeMeuPontoNaoRepete()
+        {
+            ResultadoDaAnalise resultado = Analisar(NoCantoDasParedes(new Ponto(2655, 2255, 0)));
+
+            LocalAnalisado noCanto = Assert.Single(resultado.Locais, l => GeradorDeCandidatosTests.Caixa(l.Local) == "2550 2150 2760 2360");
+            Assert.True(noCanto.Local.DoUsuario);
+            // O achado que cedeu a linha continua a contar no limite e a tirar os vizinhos: a lista é a mesma de sem o clique.
+            Assert.Equal(Caixas(Analisar(NoCantoDasParedes())).OrderBy(c => c), Caixas(resultado).OrderBy(c => c));
         }
 
         [Fact]
