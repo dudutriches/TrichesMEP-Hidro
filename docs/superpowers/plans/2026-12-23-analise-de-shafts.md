@@ -88,7 +88,7 @@ src/TrichesMEP.Hidro.Core/Shafts/
   AlturasInformadas.cs  AlturasDoPavimento.cs
   PerfilDaRota.cs  Rota.cs  GradeDeRotas.cs  BuscaDeRotas.cs  FilaDeChegadas.cs
   PrumadaDeEntrada.cs  DimensoesDoShaft.cs
-  LocalDeShaft.cs  VerificacaoDoLocal.cs  GeradorDeCandidatos.cs
+  LocalDeShaft.cs  VerificacaoDoLocal.cs  FaceDeApoio.cs  GeradorDeCandidatos.cs
   PedidoDeAnalise.cs  ResultadoDaAnalise.cs  AnaliseDeShafts.cs
 src/TrichesMEP.Hidro/Revit/LeituraDeVinculos.cs
 src/TrichesMEP.Hidro/Revit/Shafts/
@@ -449,7 +449,7 @@ A distância é um inteiro em centésimos de milímetro, para o empate ser exato
 
 ### Task 5: Prumadas, tamanho e candidatos
 
-**Files:** Create `PrumadaDeEntrada.cs`, `DimensoesDoShaft.cs`, `LocalDeShaft.cs`, `VerificacaoDoLocal.cs` (com `MotivoDeDescarte`, `SituacaoDoShaft` e `ShaftExistente`), `GeradorDeCandidatos.cs`; Test `DimensoesDoShaftTests.cs`, `GeradorDeCandidatosTests.cs`
+**Files:** Create `PrumadaDeEntrada.cs`, `DimensoesDoShaft.cs`, `LocalDeShaft.cs`, `VerificacaoDoLocal.cs` (com `MotivoDeDescarte`, `SituacaoDoShaft` e `ShaftExistente`), `FaceDeApoio.cs` (interno: a geometria de uma face), `GeradorDeCandidatos.cs`; Modify `Geometria/Medida.cs`; Test `DimensoesDoShaftTests.cs`, `GeradorDeCandidatosTests.cs`
 
 **Interfaces:**
 - Consumes: `PavimentoLido`, `Prisma`, `RegiaoEmPlanta`, `DeclividadeRamal.MinimoUsual`, `GradeDeRotas.FolgaDeObstaculoMm`.
@@ -502,22 +502,30 @@ public sealed class GeradorDeCandidatos
     public LocalDeShaft DoUsuario(Ponto clique, DimensoesDoShaft dimensoes);
     public VerificacaoDoLocal Verificar(LocalDeShaft local);   // só os motivos geométricos
 }
+// em Medida: arredonda à sexta casa; a Tarefa 6 usa a mesma
+internal static double SemRuido(double valor);
 ```
 
 `abaixo` nulo significa que não há pavimento inferior. `areasSemShaft` recebe os dois tipos de área da spec. O construtor recusa lista de prumadas vazia; `ShaftExistente` recusa retângulo inválido e cita o código do shaft; `LocalDeShaft` zera o Z do centro.
 
-**Faces.** Vêm do contorno externo dos `Apoios` do pavimento. Vértice repetido ou alinhado não divide a face. O shaft fica do lado de fora, com a largura ao longo da face. Cada face é a de um elemento: parede partida em dois não soma comprimento.
+**Faces.** Vêm do contorno externo dos `Apoios` do pavimento. Vértice repetido ou alinhado não divide a face: sai um por vez, a partir do vértice mais distante do primeiro, que é sempre um canto. Assim, um arco de muitas cordas curtas perde lados, mas não some. O shaft fica do lado de fora, com a largura ao longo da face. Cada face é a de um elemento: parede partida em dois não soma comprimento.
 
 **Posições na face.** Só em face com comprimento para o shaft:
 - as duas pontas;
-- rente a cada impedimento que entra na faixa do shaft, de um lado e do outro, quando cabe na face. A faixa é a frente da face na profundidade do shaft, com o recuo que `Verificar` usa contra aquele impedimento;
+- rente a cada impedimento que entra na faixa do shaft, de um lado e do outro, quando cabe na face;
 - os múltiplos de 250 mm a partir do início da face que ficam a pelo menos 250 mm de toda posição rente.
+
+A faixa tem duas medidas:
+- ao longo da face, vai de 1 mm antes a 1 mm depois das pontas. A ponta em que a parede vizinha encosta conta como rente, e nenhum múltiplo de 250 fica colado nela. A posição que cai até 1 mm fora da face vale a ponta;
+- na profundidade, é tudo o que `Verificar` conta como encostado naquele impedimento: do recuo à profundidade menos o recuo, com a tolerância de `ContornoImplantacao` a mais de cada lado.
+
+Duas posições a menos de 0,9 mm uma da outra (o recuo de contato menos a tolerância) são uma só, porque nenhuma das duas bate no que limita a outra. Fica a ponta; entre duas rentes, a mais próxima do início da face.
 
 Rente é a borda do shaft no limite do impedimento, que conta inteiro dentro da faixa, do primeiro ao último ponto. Ela encosta em área, escada, parede, pilar, shaft aprovado e frente de porta; em viga do piso e estrutura de baixo, avança o que `Verificar` aceita (20 mm no tamanho sugerido). Assim, todo vão livre em que o shaft cabe tem um local encostado em cada lado.
 
-**Meu ponto.** As faces a até 300 mm são tentadas da mais próxima à mais distante. A distância é medida na perpendicular a partir da borda do retângulo centrado no clique e, ao longo da face, a partir do próprio clique; no empate, vem antes a de plano mais próximo. Assim, um shaft comprido clicado além da ponta de um pilar não é puxado para ele. O retângulo encosta na face por fora, também quando o clique cai dentro do apoio. Em cada face, primeiro vem o retângulo centrado no clique, que desliza para caber (em face mais curta que o shaft, o centro só não passa das pontas dela); depois, as posições na face, da mais próxima do clique à mais distante, enquanto o clique estiver a até 300 mm da borda do shaft ao longo da face.
+**Meu ponto.** As faces a até 300 mm são tentadas da mais próxima à mais distante. A distância é medida na perpendicular a partir da borda do retângulo centrado no clique e, ao longo da face, a partir do próprio clique; no empate, vem antes a de plano mais próximo e, no canto exato, aquela em que cabe mais do shaft. As distâncias são comparadas com `Medida.SemRuido`: o ruído da conta não escolhe a face. Assim, um shaft comprido clicado além da ponta de um pilar não é puxado para ele. O retângulo encosta na face por fora, também quando o clique cai dentro do apoio. Em cada face, primeiro vem o retângulo centrado no clique, que desliza para caber (em face mais curta que o shaft, o centro só não passa das pontas dela); depois, as posições na face, da mais próxima do clique à mais distante, enquanto o clique estiver a até 300 mm da borda do shaft ao longo da face.
 
-Fica o primeiro lugar que não sai `Obstruido` e está à vista do clique: o segmento do clique ao centro do shaft não toca parede, pilar, não classificado nem shaft aprovado, sem contar os que estão a menos de 1 mm do clique. Sem nenhum, fica o primeiro lugar tentado, com o motivo. Só esses obstáculos deslocam o ponto: sobre viga, em área ou na frente de porta, ele fica onde foi clicado e `Verificar` diz por quê.
+Fica o primeiro lugar que não sobrepõe parede, pilar, não classificado nem shaft aprovado, mesmo quando `Verificar` daria antes outro motivo, e que está à vista do clique: o segmento do clique ao centro do shaft não toca parede, pilar, não classificado nem shaft aprovado, sem contar os que estão a menos de 1 mm do clique. Sem nenhum, fica o primeiro lugar tentado, com o motivo. Só esses obstáculos deslocam o ponto: sobre viga, em área ou na frente de porta, ele fica onde foi clicado e `Verificar` diz por quê.
 
 **Motivos**, na ordem do enum; vale o primeiro. Encostar não é sobrepor: o retângulo das conferências é recuado 1 mm. Contra viga do piso e estrutura de baixo, o recuo é `DoTuboABordaMm`, até 50 mm, menos a folga do tubo (30), e nunca menor que 1 mm: um avanço até esse recuo, inclusive, não impede a descida. No tamanho sugerido, são 20 mm; num shaft digitado mais justo, o avanço aceito diminui junto. `DoTuboABordaMm` é o menor valor entre `(largura − soma dos diâmetros) / (tubos + 1)` e `(profundidade − maior diâmetro) / 2`.
 
@@ -547,6 +555,10 @@ Avisos: "Abertura existente na laje" quando algum dos nove pontos cai em furo; "
 | `FaceCurtaNaoGeraLocal` | pilar 300, shaft 530 | nenhum |
 | `FaceLongaAndaDe250Em250` | parede 2000, shaft 530 | inícios 0, 250, 500, 750, 1000, 1250 e 1470 |
 | `RenteAParedeVizinha` | parede leve W1 (x 500 a 4500, y 2000 a 2150) e W2 de topo nela (x 2400 a 2550, y 2150 a 5000), shaft 530 | bordas oeste dos locais da face norte de W1: 500, 720, 970, 1220, 1470, 1870, 2220, 2550, 2970, 3220, 3470, 3720 e 3970; só 2220 cai, `Obstruido` por W2 |
+| `RenteAParedeNaPontaDaFace` | W1 e parede leve W4 encostada na ponta oeste dela (x 350 a 500, y 2000 a 5000), shaft 530 | bordas oeste da face norte de W1: 500 e, de 250 em 250, de 970 a 3970; não há 720 |
+| `RenteAParedeQuaseParalela` | W1 e W2 em cunha, de contorno (2400, 2150), (4400, 2150), (4400, 2255), shaft 530 | bordas oeste livres: 500, 720, 970, 1220, 1470 e 1887,14; de 2220 em diante, `Obstruido` por W2 |
+| `RenteAPilarQuaseEmbutido` | W1 e pilar que sai 0,95 mm dela (x 2000 a 2300, y 2000 a 2150,95), shaft 530 | bordas oeste 1470 e 2300 livres; 1720 e 1970 caem, `Obstruido` pelo pilar |
+| `BordasQuaseIguaisDaoUmaPosicaoSo` | W1, W2 e outra parede igual a W2, 0,5 mm a leste, shaft 530 | os locais de `RenteAParedeVizinha`, com 1870,5 e 2550,5 no lugar de 1870 e 2550 |
 | `RenteAParedeInclinada` | W1 e uma parede a 45°, de contorno (2400, 2150), (2600, 2150), (3600, 3150), (3400, 3150), shaft 530 | os locais livres vizinhos dela vão de 1871 a 2401 e de 2809 a 3339 |
 | `NichoEntrePilaresTemLocal` | W1 e dois pilares nela (x 1230 a 1530 e 2130 a 2430, y 2150 a 2350), shaft 530 no vão de 600 | no vão, bordas oeste 1530 e 1600, livres |
 | `RenteAVigaDoPiso` | W1 e viga do piso em x 2000 a 2200, shaft 530 | bordas oeste 1490 e 2180; nenhum local da face norte cai |
@@ -555,6 +567,9 @@ Avisos: "Abertura existente na laje" quando algum dos nove pontos cai em furo; "
 | `CliqueLongeFicaSolto` | a 800 mm | `Apoio` nulo; aviso "Solto no ambiente: pede aval da ARQ" |
 | `CliqueAlemDaPontaDaFaceFicaSolto` | shaft de 1170 mm, clique a 100 mm do plano da face e 500 mm além da ponta do pilar | `Apoio` nulo |
 | `CliqueNoCantoEncostaNasDuasParedes` | W1 e W2 em T: clique (2620, 2210) com largura 210 e com 1170; clique (2480, 2210), sobre W2, com 210 | caixas 2550 2150 2760 2360, 2550 2150 3720 2360 e 2550 2150 2760 2360, no apoio W1 e livres |
+| `CliqueNoCantoExatoUsaAFaceEmQueCabe` | clique (4500, 2150), canto de W1; shaft 1170; contorno de W1 começando em cada canto, nos dois sentidos | caixa 3330 2150 4500 2360, livre |
+| `CliqueAlemDaPontaUsaAFaceDoSeuLado` | parede de 1500 × 90 (x 0 a 1500, y 0 a 90) e não classificado que tapa o topo dela (x 1600 a 1900, y −300 a 390), girados 0, 17, 45, 73 e 200 graus; cliques (1550, 20) e (1550, 70); shaft 210 | centros (1395, −105) e (1395, 195), livres |
+| `ContornoDeMuitosLadosNaoFalha` | vão redondo de 360 lados e raio 150 no eixo de W1, em x 2500; pilar igual, com clique a 50 mm dele | o local da face norte de W1 com borda oeste 2220 sai `PortaOuJanela`; o clique encosta no pilar, livre |
 | `CliqueLivreNaoDesliza` | W1 e W2 em T, clique (2690, 2210), shaft 210 | caixa 2585 2150 2795 2360: sobram 35 mm até W2 e o ponto fica |
 | `CliqueJuntoAPilarSalienteUsaAParede` | W1 e pilar nela (x 1230 a 1530, y 2150 a 2350); clique (1590, 2250), mais perto da lateral de 200 mm do pilar; shaft 530 | apoio W1, caixa 1530 2150 2060 2360, livre |
 | `CliqueSobreVigaDoPisoNaoDesliza` | W1 e viga do piso em x 2000 a 2200, clique (2100, 2210), shaft 530 | caixa 1835 2150 2365 2360, `VigaDoPiso` |
@@ -626,8 +641,8 @@ Regras que a assinatura não mostra:
 - Geometria primeiro; só os locais que passam vão às rotas. As áreas sem tubo valem nos dois trechos e também contam como área sem shaft.
 - Uma busca por vez na memória: para cada prumada com rota, busca, consulta os locais que restam e solta a busca. O local que falha sai das prumadas seguintes, com `Referencia` = nome da prumada, ou "destino" no trecho 2.
 - Grade reaproveitada entre prumadas do mesmo `DiametroNoShaftMm`. O trecho 2 usa o maior diâmetro e a maior declividade entre as prumadas com rota.
-- `Ordenar`: viáveis antes dos reprovados; faixa de 500 mm de comprimento, maior sobra, menor comprimento, x e y do centro.
-- Percorrer os locais achados já em ordem e tirar os que têm o centro a menos de 500 mm do de um já mantido no mesmo apoio e na mesma face; manter até 20. Pontos do usuário ficam sempre na lista, fora dos dois cortes, inclusive reprovados. Local tirado por vizinhança ou pelo limite não é descarte.
+- `Ordenar`: viáveis antes dos reprovados; faixa de 500 mm de comprimento, maior sobra, menor comprimento, x e y do centro. Compara os números arredondados à sexta casa: locais simétricos têm a mesma sobra a menos de um ruído de 1e-12, e o ruído não pode decidir a ordem nem a faixa (`Medida.SemRuido`).
+- Percorrer os locais achados já em ordem e tirar os que têm o centro a menos de 500 mm do de um já mantido no mesmo apoio e na mesma face; manter até 20. Pontos do usuário ficam sempre na lista, fora dos dois cortes, inclusive reprovados. `Descartados` só tem locais achados. Local tirado por vizinhança ou pelo limite não é descarte.
 - `MotivoParaNaoAnalisar` também recusa quando o maior entreforro não é positivo: o forro ficou acima da laje em todo o pavimento, e o texto pede para conferir as alturas.
 - Recusa ainda quando não há laje do teto, piso nem forro lidos, porque falta o contorno do prédio, e quando os tubos não cabem no shaft informado (`DoTuboABordaMm` negativo); o texto diz o tamanho mínimo. Descida da curva negativa ou não finita também é recusada. Com destino, as alturas e o contorno do pavimento de baixo passam pelas mesmas recusas.
 - Quando o maior entreforro do pavimento analisado é menor que `DiametroNoShaftMm + DescidaDaCurvaMm + 30` da prumada com rota mais grossa, sai um aviso da análise com os três números: o entreforro que há, o que o tubo precisa na saída da prumada e a queda por metro de rota. É aviso, e não recusa, porque a faixa vem de uma amostra.
