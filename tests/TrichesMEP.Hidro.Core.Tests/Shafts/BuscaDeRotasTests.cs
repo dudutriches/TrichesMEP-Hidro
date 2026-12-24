@@ -250,7 +250,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         {
             PavimentoLido pavimento = PredioFicticio.EmLSemLaje();
             RegiaoEmPlanta piso = RegiaoDe(pavimento, "A1");
-            Rota rota = RotaDe(Buscar(pavimento, Em(9000), new AlturasInformadas(2500, 3000, false)).Ate(Shaft(Em(1000, 7000))));
+            var informadas = new AlturasInformadas(2500, 3000, peDireitoEmTodoOPavimento: false, lajeEmTodoOPavimento: false);
+            Rota rota = RotaDe(Buscar(pavimento, Em(9000), informadas).Ate(Shaft(Em(1000, 7000))));
             Assert.All(Linha(rota), p => Assert.True(piso.DistanciaMm(p) <= 300.001));
         }
 

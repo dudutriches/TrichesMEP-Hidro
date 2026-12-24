@@ -11,8 +11,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private static AlturasDoPavimento Ler(PavimentoLido pavimento) => new AlturasDoPavimento(pavimento, AlturasInformadas.Nenhuma);
 
         private static AlturasDoPavimento Informar(PavimentoLido pavimento, double? peDireitoMm = null, double? alturaAteALajeMm = null,
-            bool emTodoOPavimento = false) =>
-            new AlturasDoPavimento(pavimento, new AlturasInformadas(peDireitoMm, alturaAteALajeMm, emTodoOPavimento));
+            bool peDireitoEmTodoOPavimento = false, bool lajeEmTodoOPavimento = false) => new AlturasDoPavimento(pavimento,
+            new AlturasInformadas(peDireitoMm, alturaAteALajeMm, peDireitoEmTodoOPavimento, lajeEmTodoOPavimento));
 
         private static Ponto Em(double x, double y = 1000) => new Ponto(x, y, 0);
 
@@ -89,13 +89,27 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Fact]
         public void InformadoVenceEmTodoOPavimento()
         {
-            AlturasDoPavimento soPeDireito = Informar(PredioFicticio.Padrao(), peDireitoMm: 2600, emTodoOPavimento: true);
+            AlturasDoPavimento soPeDireito = Informar(PredioFicticio.Padrao(), peDireitoMm: 2600, peDireitoEmTodoOPavimento: true);
             AssertMedida(2650, OrigemDaMedida.Informada, soPeDireito.TopoDoForro(Em(2000)));
             AssertMedida(3000, OrigemDaMedida.Lida, soPeDireito.FundoDaLaje(Em(2000)));
 
-            AlturasDoPavimento soLaje = Informar(PredioFicticio.Padrao(), alturaAteALajeMm: 2900, emTodoOPavimento: true);
+            AlturasDoPavimento soLaje = Informar(PredioFicticio.Padrao(), alturaAteALajeMm: 2900, lajeEmTodoOPavimento: true);
             AssertMedida(2550, OrigemDaMedida.Lida, soLaje.TopoDoForro(Em(2000)));
             AssertMedida(2900, OrigemDaMedida.Informada, soLaje.FundoDaLaje(Em(2000)));
+        }
+
+        [Fact]
+        public void PeDireitoEmTodoOPavimentoNaoTrocaALajeLida()
+        {
+            PavimentoLido comRebaixo = PredioFicticio.Com(
+                PredioFicticio.Bloco("L1", CategoriaDoPrisma.Laje, 0, 0, 5000, 8000, 3000, 3150),
+                PredioFicticio.Bloco("L2", CategoriaDoPrisma.Laje, 5000, 0, 10000, 8000, 2800, 3150));
+
+            AlturasDoPavimento a = Informar(comRebaixo, peDireitoMm: 2600, alturaAteALajeMm: 3000,
+                peDireitoEmTodoOPavimento: true);
+
+            AssertMedida(2650, OrigemDaMedida.Informada, a.TopoDoForro(Em(8000)));
+            AssertMedida(2800, OrigemDaMedida.Lida, a.FundoDaLaje(Em(8000)));
         }
 
         [Fact]
@@ -221,7 +235,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             AssertFaixa(3000, 3020, OrigemDaMedida.Lida, lidas.AlturaLivreAteALaje);
             AssertFaixa(2818, 2818, OrigemDaMedida.Lida, lidas.AlturaSobViga); // o meio da viga fica sobre o box
 
-            AlturasDoPavimento informadas = Informar(ComPisoRebaixado(), 2600, 2900, emTodoOPavimento: true);
+            AlturasDoPavimento informadas = Informar(ComPisoRebaixado(), 2600, 2900, peDireitoEmTodoOPavimento: true,
+                lajeEmTodoOPavimento: true);
             AssertMedida(8930, OrigemDaMedida.Informada, informadas.TopoDoForro(Em(4000)));
             AssertMedida(8950, OrigemDaMedida.Informada, informadas.TopoDoForro(Em(8000)));
             AssertMedida(9180, OrigemDaMedida.Informada, informadas.FundoDaLaje(Em(4000)));

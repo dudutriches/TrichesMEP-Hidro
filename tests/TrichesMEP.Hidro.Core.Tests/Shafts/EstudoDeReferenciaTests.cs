@@ -100,8 +100,12 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 Enum<CategoriaDoPrisma>(e["categoria"]), new RegiaoEmPlanta(Contorno(e["contorno"]), e["furos"]?.Select(Contorno).ToList()),
                 (double)e["fundoMm"], (double)e["topoMm"])).ToList());
 
-        private static AlturasInformadas Alturas(JToken pavimento) => new AlturasInformadas((double?)pavimento["peDireitoMm"],
-            (double?)pavimento["alturaAteALajeMm"], (bool?)pavimento["emTodoOPavimento"] ?? false);
+        private static AlturasInformadas Alturas(JToken pavimento)
+        {
+            bool emTodoOPavimento = (bool?)pavimento["emTodoOPavimento"] ?? false;
+            return new AlturasInformadas((double?)pavimento["peDireitoMm"], (double?)pavimento["alturaAteALajeMm"],
+                peDireitoEmTodoOPavimento: emTodoOPavimento, lajeEmTodoOPavimento: emTodoOPavimento);
+        }
 
         private static RegiaoEmPlanta Regiao(JToken contorno) => new RegiaoEmPlanta(Contorno(contorno));
         private static IReadOnlyList<Ponto> Contorno(JToken contorno) => contorno.Select(Em).ToList();

@@ -100,24 +100,24 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         /// <summary>Cota da laje mais baixa sobre o ponto ou a menos de <paramref name="alcanceMm"/> dele.</summary>
         public MedidaDeAltura FundoDaLaje(Ponto ponto, double alcanceMm = 0) =>
-            LidaOuInformada(ponto, _informadas.AlturaAteALajeMm,
+            LidaOuInformada(ponto, _informadas.AlturaAteALajeMm, _informadas.LajeEmTodoOPavimento,
                 () => NoPonto(_pavimento.LajesDoTeto, ponto, alcanceMm, LajeProximaMm).Min(l => (double?)l.FundoMm));
 
         /// <summary>Cota do forro mais alto sobre o ponto ou a menos de <paramref name="alcanceMm"/> dele.</summary>
         public MedidaDeAltura TopoDoForro(Ponto ponto, double alcanceMm = 0) =>
-            LidaOuInformada(ponto, _informadas.PeDireitoMm + EspessuraDoForroInformadoMm,
+            LidaOuInformada(ponto, _informadas.PeDireitoMm + EspessuraDoForroInformadoMm, _informadas.PeDireitoEmTodoOPavimento,
                 () => NoPonto(_forros, ponto, alcanceMm, PavimentoLido.ForroOuPisoProximoMm).Max(f => (double?)f.TopoMm));
 
         private MedidaDeAltura FundoDoForro(Ponto ponto) =>
-            LidaOuInformada(ponto, _informadas.PeDireitoMm,
+            LidaOuInformada(ponto, _informadas.PeDireitoMm, _informadas.PeDireitoEmTodoOPavimento,
                 () => NoPonto(_forros, ponto, 0, PavimentoLido.ForroOuPisoProximoMm).Min(f => (double?)f.FundoMm));
 
         private double? PisoLido(Ponto ponto) =>
             NoPonto(_pisos, ponto, 0, PavimentoLido.ForroOuPisoProximoMm).Max(p => (double?)p.TopoMm);
 
-        private MedidaDeAltura LidaOuInformada(Ponto ponto, double? alturaInformadaMm, Func<double?> lerCotaMm)
+        private MedidaDeAltura LidaOuInformada(Ponto ponto, double? alturaInformadaMm, bool emTodoOPavimento, Func<double?> lerCotaMm)
         {
-            double? cotaLidaMm = _informadas.EmTodoOPavimento && alturaInformadaMm.HasValue ? null : lerCotaMm();
+            double? cotaLidaMm = emTodoOPavimento && alturaInformadaMm.HasValue ? null : lerCotaMm();
             if (cotaLidaMm.HasValue) return new MedidaDeAltura(cotaLidaMm.Value, OrigemDaMedida.Lida);
             if (alturaInformadaMm == null) return default;
             return new MedidaDeAltura(PisoAcabado(ponto).ValorMm + alturaInformadaMm.Value, OrigemDaMedida.Informada);

@@ -31,8 +31,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [InlineData(260000.0)] // "260" lido em metros
         public void RecusaAlturaForaDaFaixa(double alturaMm)
         {
-            Assert.Throws<ArgumentException>(() => new AlturasInformadas(alturaMm, null, false));
-            Assert.Throws<ArgumentException>(() => new AlturasInformadas(null, alturaMm, false));
+            Assert.Throws<ArgumentException>(() => new AlturasInformadas(alturaMm, null, false, false));
+            Assert.Throws<ArgumentException>(() => new AlturasInformadas(null, alturaMm, false, false));
         }
     }
 }

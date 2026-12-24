@@ -6,21 +6,25 @@ namespace TrichesMEP.Hidro.Core.Shafts
     /// <summary>Alturas que o usuário digita, medidas a partir do piso acabado. Nulo é não informada.</summary>
     public sealed class AlturasInformadas
     {
-        public static readonly AlturasInformadas Nenhuma = new AlturasInformadas(null, null, false);
+        public static readonly AlturasInformadas Nenhuma = new AlturasInformadas(null, null, false, false);
 
         private const double MinimoMm = 500, MaximoMm = 20000;
 
-        public AlturasInformadas(double? peDireitoMm, double? alturaAteALajeMm, bool emTodoOPavimento)
+        public AlturasInformadas(double? peDireitoMm, double? alturaAteALajeMm, bool peDireitoEmTodoOPavimento,
+            bool lajeEmTodoOPavimento)
         {
             if (!Aceita(peDireitoMm) || !Aceita(alturaAteALajeMm))
                 throw new ArgumentException($"A altura informada precisa ficar entre {MinimoMm} e {MaximoMm} mm.");
-            PeDireitoMm = peDireitoMm; AlturaAteALajeMm = alturaAteALajeMm; EmTodoOPavimento = emTodoOPavimento;
+            PeDireitoMm = peDireitoMm; AlturaAteALajeMm = alturaAteALajeMm;
+            PeDireitoEmTodoOPavimento = peDireitoEmTodoOPavimento; LajeEmTodoOPavimento = lajeEmTodoOPavimento;
         }
 
         internal double? PeDireitoMm { get; }
         internal double? AlturaAteALajeMm { get; }
-        /// <summary>O valor informado troca também o lido, para corrigir um modelo errado.</summary>
-        internal bool EmTodoOPavimento { get; }
+        /// <summary>O pé-direito informado troca também o lido, para corrigir um forro modelado errado.</summary>
+        internal bool PeDireitoEmTodoOPavimento { get; }
+        /// <summary>O mesmo para a altura até a laje. Uma opção não troca a leitura da outra altura.</summary>
+        internal bool LajeEmTodoOPavimento { get; }
 
         /// <summary>Lê uma altura em metros, com vírgula ou ponto. Só aceita de 0,50 a 20,00 m, para recusar centímetros.</summary>
         public static bool TentarLerMetros(string texto, out double mm)

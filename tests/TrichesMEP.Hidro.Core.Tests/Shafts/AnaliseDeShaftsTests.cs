@@ -61,6 +61,10 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private static string[] Caixas(ResultadoDaAnalise resultado) =>
             resultado.Locais.Select(l => GeradorDeCandidatosTests.Caixa(l.Local)).ToArray();
 
+        private static AlturasInformadas Informadas(double? peDireitoMm = null, double? alturaAteALajeMm = null,
+            bool peDireitoEmTodoOPavimento = false) =>
+            new AlturasInformadas(peDireitoMm, alturaAteALajeMm, peDireitoEmTodoOPavimento, lajeEmTodoOPavimento: false);
+
         private static RegiaoEmPlanta[] Regioes(Ponto[][] contornos) =>
             (contornos ?? new Ponto[0][]).Select(c => new RegiaoEmPlanta(c)).ToArray();
 
@@ -114,7 +118,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
         [Fact]
         public void ForroAcimaDaLajeNaoAnalisa() => AssertRecusa("acima",
-            Pedido(alturas: new AlturasInformadas(3100, null, emTodoOPavimento: true)));
+            Pedido(alturas: Informadas(peDireitoMm: 3100, peDireitoEmTodoOPavimento: true)));
 
         [Fact]
         public void SemContornoNaoAnalisa()
@@ -354,7 +358,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         {
             // A prumada e o clique no centro de uma célula: a rota tem comprimento zero.
             var noCentroDaCelula = new Ponto(1050, 1050, 0);
-            LocalAnalisado local = ViavelDoUsuario(Pedido(PredioFicticio.SemForro(), alturas: new AlturasInformadas(peDireitoMm, null, false),
+            LocalAnalisado local = ViavelDoUsuario(Pedido(PredioFicticio.SemForro(), alturas: Informadas(peDireitoMm),
                 prumadas: new[] { Prumada("A", noCentroDaCelula.X, noCentroDaCelula.Y) }, usuario: new[] { noCentroDaCelula }));
 
             Assert.Equal(sobraMm, local.SobraMm.Value, 6);
@@ -391,7 +395,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Fact]
         public void SemLajeUsaAAlturaInformada()
         {
-            ResultadoDaAnalise resultado = Analisar(Pedido(PredioFicticio.SemLajeDoTeto(), alturas: new AlturasInformadas(null, 2900, false)));
+            ResultadoDaAnalise resultado = Analisar(Pedido(PredioFicticio.SemLajeDoTeto(), alturas: Informadas(alturaAteALajeMm: 2900)));
 
             // Dois locais viáveis em cada face do pilar, a 90 mm um do outro: fica um por face.
             Assert.Equal(4, resultado.Locais.Count);
