@@ -105,7 +105,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private static LocalAnalisado ComRota(double comprimentoMm, double sobraMm, double x = 0, double y = 0) => new LocalAnalisado(
             new LocalDeShaft(new Ponto(x, y, 0), new Ponto(1, 0, 0), new DimensoesDoShaft(210, 210), null, -1, doUsuario: false),
             new VerificacaoDoLocal(MotivoDeDescarte.Nenhum, null, null, new string[0]),
-            new[] { new Rota(new Ponto[0], comprimentoMm, sobraMm, new string[0], new string[0]) }, null, new string[0]);
+            new[] { new Rota(new Ponto[0], comprimentoMm, sobraMm, new string[0], new string[0]) }, null, new string[0], redes: 1);
 
         private static string[] Retrato(IEnumerable<LocalAnalisado> locais) => locais.Select(l => FormattableString.Invariant(
             $"{l.Local.Apoio} {l.Local.Face} {l.Local.Centro.X:R} {l.Local.Centro.Y:R} {l.Verificacao.Motivo} {l.ComprimentoMm:R} {l.SobraMm:R}"))
@@ -484,7 +484,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             // Entre os que pedem rebaixo, a ordem é a mesma: a faixa de comprimento e, nela, o menor rebaixo.
             LocalAnalisado longo = ComRota(9000, 5), semSobra = ComRota(9500, 0), menorRebaixo = ComRota(1400, -10),
                 maiorRebaixo = ComRota(1100, -20), outraFaixa = ComRota(1600, -5), reprovado = new LocalAnalisado(longo.Local,
-                    new VerificacaoDoLocal(MotivoDeDescarte.SemQueda, "A", null, new string[0]), new Rota[0], null, new string[0]);
+                    new VerificacaoDoLocal(MotivoDeDescarte.SemQueda, "A", null, new string[0]), new Rota[0], null, new string[0],
+                    redes: 1);
 
             Assert.Equal(new[] { longo, semSobra, menorRebaixo, maiorRebaixo, outraFaixa, reprovado },
                 AnaliseDeShafts.Ordenar(new[] { reprovado, outraFaixa, maiorRebaixo, semSobra, menorRebaixo, longo }));
@@ -654,7 +655,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         {
             LocalAnalisado viavel = ComRota(1000, 100);
             Assert.Throws<ArgumentException>(() => new LocalAnalisado(viavel.Local,
-                new VerificacaoDoLocal(MotivoDeDescarte.SemQueda, "A", null, new string[0]), viavel.Trecho1, null, new string[0]));
+                new VerificacaoDoLocal(MotivoDeDescarte.SemQueda, "A", null, new string[0]), viavel.Trecho1, null, new string[0],
+                redes: 1));
         }
 
         [Theory]

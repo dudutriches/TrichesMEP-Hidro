@@ -1,0 +1,47 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using TrichesMEP.Hidro.Core.Geometria;
+
+namespace TrichesMEP.Hidro.Core.Shafts
+{
+    /// <summary>Um local marcado, com o que falta para ele entrar no modelo: o código, a base e a altura.</summary>
+    public sealed class ShaftAInserir
+    {
+        private const double ToleranciaMm = 1, ToleranciaDoEixo = 0.0001;
+
+        private ShaftAInserir(LocalAnalisado analisado, string codigo, AlturasDoPavimento alturas)
+        {
+            if (analisado.ComprimentoMm == null) throw new ArgumentException("O local reprovado não tem rota e não entra no modelo.");
+            LocalDeShaft local = analisado.Local;
+            MedidaDeAltura piso = alturas.PisoAcabado(local.Centro);
+            MedidaDeAltura altura = MedidaDeAltura.Entre(piso, alturas.FundoDaLaje(local.Centro));
+            if (altura.Origem == OrigemDaMedida.Ausente)
+                throw new InvalidOperationException("O shaft fica numa abertura a mais de 1 m da laje. Informe a altura até a laje e " +
+                    $"analise de novo. Local: {TextoDeShafts.DoLocal(local)}.");
+            Analisado = analisado; Codigo = codigo; AlturaMm = altura.ValorMm;
+            Base = new Ponto(local.Centro.X, local.Centro.Y, piso.ValorMm);
+        }
+
+        public LocalAnalisado Analisado { get; }
+        public string Codigo { get; }
+        /// <summary>O centro do retângulo, na cota do piso acabado.</summary>
+        public Ponto Base { get; }
+        /// <summary>Do piso acabado ao fundo da laje, no centro.</summary>
+        public double AlturaMm { get; }
+        /// <summary>Do eixo X do modelo até a direção do local, em sentido anti-horário.</summary>
+        public double GiroRadianos => Math.Atan2(Analisado.Local.Direcao.Y, Analisado.Local.Direcao.X);
+
+        /// <summary>Um por local, na mesma ordem. Um só sem laje por perto recusa todos, com <see cref="InvalidOperationException"/>
+        /// e o texto para o usuário.</summary>
+        /// <param name="codigosEmUso">Os do projeto inteiro, em qualquer situação.</param>
+        /// <param name="alturas">As que a análise mediu no pavimento dela.</param>
+        public static IReadOnlyList<ShaftAInserir> Preparar(IReadOnlyList<LocalAnalisado> locais, IEnumerable<string> codigosEmUso,
+            AlturasDoPavimento alturas) => locais.Zip(CodigoDeShaft.Proximos(codigosEmUso, locais.Count),
+                (local, codigo) => new ShaftAInserir(local, codigo, alturas)).ToList();
+
+        /// <summary>A família foi posta na base, a até 1 mm, e o eixo X dela segue a direção do local.</summary>
+        public bool FicouEm(Ponto origemMm, Ponto eixoX) => Medida.Comprimento(Base, origemMm) <= ToleranciaMm &&
+            Medida.Comprimento(Analisado.Local.Direcao, eixoX) <= ToleranciaDoEixo;
+    }
+}

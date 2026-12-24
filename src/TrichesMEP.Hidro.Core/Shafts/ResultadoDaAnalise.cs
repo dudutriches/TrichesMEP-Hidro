@@ -7,16 +7,18 @@ namespace TrichesMEP.Hidro.Core.Shafts
     /// <summary>Um local depois da análise: a conferência dele e, quando é viável, as rotas e as medidas da lista.</summary>
     public sealed class LocalAnalisado
     {
+        private readonly int _redes;
+
         /// <param name="trecho1">Uma rota por prumada. Vazio no local reprovado.</param>
         /// <param name="trecho2">Nulo sem destino e no local reprovado.</param>
         /// <param name="avisos">Os da verificação e os da análise.</param>
         /// <param name="redes">Quantas seguem até o destino, cada uma com um tubo no trecho 2.</param>
         public LocalAnalisado(LocalDeShaft local, VerificacaoDoLocal verificacao, IReadOnlyList<Rota> trecho1, Rota trecho2,
-            IReadOnlyList<string> avisos, int redes = 1)
+            IReadOnlyList<string> avisos, int redes)
         {
             if (verificacao.Motivo != MotivoDeDescarte.Nenhum && (trecho1.Count > 0 || trecho2 != null))
                 throw new ArgumentException("O local reprovado não tem rota.");
-            Local = local; Verificacao = verificacao; Trecho2 = trecho2;
+            Local = local; Verificacao = verificacao; Trecho2 = trecho2; _redes = redes;
             Trecho1 = trecho1.ToList().AsReadOnly(); Avisos = avisos.ToList().AsReadOnly();
             List<Rota> rotas = trecho2 == null ? Trecho1.ToList() : Trecho1.Append(trecho2).ToList();
             if (rotas.Count > 0) ComprimentoMm = Trecho1.Sum(r => r.ComprimentoMm) + redes * (trecho2?.ComprimentoMm ?? 0);
@@ -41,6 +43,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public IReadOnlyList<string> Travessias { get; }
         /// <summary>Passou na geometria e tem todas as rotas com queda, mesmo que o forro tenha de baixar.</summary>
         public bool Viavel => Verificacao.Motivo == MotivoDeDescarte.Nenhum;
+
+        internal LocalAnalisado ComoInserido(string codigo) => new LocalAnalisado(Local,
+            new VerificacaoDoLocal(Verificacao.Motivo, Verificacao.Referencia, codigo, Verificacao.Avisos),
+            Trecho1, Trecho2, Avisos, _redes);
     }
 
     public sealed class ResultadoDaAnalise
@@ -69,5 +75,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>Nulas sem destino.</summary>
         public AlturasDoPavimento AlturasDoAbaixo { get; }
         public bool Conferido => Pendencias.Count == 0;
+
+        /// <summary>O mesmo resultado, com os locais que acabaram de entrar no modelo marcados como já inseridos.</summary>
+        /// <param name="codigos">O código de cada inserido.</param>
+        public ResultadoDaAnalise ComInseridos(IReadOnlyDictionary<LocalAnalisado, string> codigos) => new ResultadoDaAnalise(
+            Locais.Select(l => codigos.TryGetValue(l, out string codigo) ? l.ComoInserido(codigo) : l).ToList(), Descartados,
+            Pendencias, Avisos, AlturasDoAnalisado, AlturasDoAbaixo);
     }
 }

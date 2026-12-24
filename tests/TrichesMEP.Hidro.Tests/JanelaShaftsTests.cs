@@ -59,7 +59,7 @@ namespace TrichesMEP.Hidro.Tests
                 apoio == null ? -1 : 0, doUsuario);
 
         private static LocalAnalisado Analisar(LocalDeShaft lugar, VerificacaoDoLocal verificacao, params Rota[] rotas) =>
-            new LocalAnalisado(lugar, verificacao, rotas, null, verificacao.Avisos);
+            new LocalAnalisado(lugar, verificacao, rotas, null, verificacao.Avisos, redes: 1);
 
         private static LocalAnalisado Viavel(string apoio, double metros = 12.4, double sobraMm = 150, int vigas = 0, int paredes = 0,
             string jaInserido = null, params string[] avisos) => Viavel(Lugar(apoio), metros, sobraMm, vigas, paredes, jaInserido, avisos);

@@ -52,6 +52,18 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public static double? SobraInteiraMm(LocalAnalisado local) =>
             local.SobraMm.HasValue ? Math.Floor(Medida.SemRuido(local.SobraMm.Value)) : (double?)null;
 
+        /// <summary>"Esgoto 1001, DN 100; Serviço 1002, DN 75". O nome da prumada já traz a rede e o id.</summary>
+        public static string DasPrumadas(IReadOnlyList<PrumadaDeEntrada> prumadas) =>
+            string.Join("; ", prumadas.Select(p => $"{p.Nome}, DN {Numero(p.DnMm)}"));
+
+        /// <summary>"2: Viga 11; Viga 12" ou "0".</summary>
+        public static string DasVigas(LocalAnalisado local) =>
+            local.Vigas.Count == 0 ? "0" : $"{local.Vigas.Count}: {string.Join("; ", local.Vigas)}";
+
+        /// <summary>Um texto por linha, sem repetir: o que não foi conferido, os avisos do local e os da análise.</summary>
+        public static string DasObservacoes(LocalAnalisado local, ResultadoDaAnalise resultado) => string.Join("\r\n",
+            resultado.Pendencias.Select(p => "Não conferido: " + p).Concat(local.Avisos).Concat(resultado.Avisos).Distinct());
+
         /// <summary>"12,4 m   0 vigas   sobra 15 cm" ou, no reprovado, o motivo. O já inserido termina com o código.</summary>
         public static string DaLinha(LocalAnalisado local)
         {

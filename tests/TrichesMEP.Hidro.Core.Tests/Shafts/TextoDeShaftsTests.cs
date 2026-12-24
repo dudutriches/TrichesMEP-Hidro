@@ -28,7 +28,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         private static LocalAnalisado Analisado(VerificacaoDoLocal verificacao, params Rota[] rotas) =>
-            new LocalAnalisado(Local(), verificacao, rotas, null, verificacao.Avisos);
+            new LocalAnalisado(Local(), verificacao, rotas, null, verificacao.Avisos, redes: 1);
 
         private static LocalAnalisado Viavel(double comprimentoMm = 12400, double sobraMm = 150, int vigas = 0,
             string jaInserido = null, int avisos = 0) => Analisado(
