@@ -335,11 +335,11 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Fact]
         public void RenteAVigaDoPiso()
         {
-            // a viga vai de 2000 a 2200 e o shaft avança 20 mm sobre ela
+            // a viga vai de 2000 a 2200; com um tubo de 110 no shaft de 530, ela avança (530 − 110) / 2 − 30 = 180 mm sob ele
             GeradorDeCandidatos gerador = GeradorCom(W1(), VigaDoPisoSobAW1());
             LocalDeShaft[] locais = NaFaceNorteDaW1(gerador, Fila530);
-            Assert.Contains(2000 + 20 - 530, locais.Select(BordaOeste));
-            Assert.Contains(2200 - 20, locais.Select(BordaOeste));
+            Assert.Contains(2000 + 180 - 530, locais.Select(BordaOeste));
+            Assert.Contains(2200 - 180, locais.Select(BordaOeste));
             Assert.All(locais, l => AssertLivre(gerador.Verificar(l)));
         }
 
@@ -802,6 +802,36 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             // profundidade 130 com tubo de 110: sobram 10 mm até a borda norte do local, em 2065
             GeradorDeCandidatos gerador = GeradorCom(Bloco("V9", CategoriaDoPrisma.Viga, 0, 2065 - avancoMm, 8000, 2300, -600, 0));
             Assert.Equal(esperado, NoAmbienteDe(gerador, new DimensoesDoShaft(210, 130)).Motivo);
+        }
+
+        [Theory]
+        [InlineData(25, 210, MotivoDeDescarte.VigaDoPiso)]
+        [InlineData(25, 300, MotivoDeDescarte.Nenhum)]
+        [InlineData(65, 300, MotivoDeDescarte.Nenhum)]
+        [InlineData(66, 300, MotivoDeDescarte.VigaDoPiso)]
+        public void VigaDoPisoSobAParedePedeShaftMaisFundo(double passaDaFaceMm, double profundidadeMm, MotivoDeDescarte esperado)
+        {
+            // a viga acompanha a W1 e passa das duas faces dela: o shaft de 300 aceita (300 − 110) / 2 − 30 = 65 mm
+            GeradorDeCandidatos gerador = GeradorCom(W1(),
+                Bloco("V9", CategoriaDoPrisma.Viga, 0, 2000 - passaDaFaceMm, 10000, 2150 + passaDaFaceMm, -600, 0));
+            LocalDeShaft[] locais = NaFaceNorteDaW1(gerador, new DimensoesDoShaft(210, profundidadeMm));
+            Assert.NotEmpty(locais);
+            Assert.All(locais, l => Assert.Equal(esperado, gerador.Verificar(l).Motivo));
+        }
+
+        [Theory]
+        [InlineData(true, 115, MotivoDeDescarte.Nenhum)]
+        [InlineData(true, 116, MotivoDeDescarte.VigaDoPiso)]
+        [InlineData(false, 0, MotivoDeDescarte.Nenhum)]
+        [InlineData(false, 5, MotivoDeDescarte.VigaDoPiso)]
+        public void CadaDirecaoTemOSeuAvanco(bool pelaLargura, double avancoMm, MotivoDeDescarte esperado)
+        {
+            // shaft de 400 × 130, de 1800 a 2200 e de 1935 a 2065: o tubo fica a 145 mm da borda na largura e a 10 mm na
+            // profundidade
+            Prisma viga = pelaLargura
+                ? Bloco("V9", CategoriaDoPrisma.Viga, 2200 - avancoMm, 0, 2400, 8000, -600, 0)
+                : Bloco("V9", CategoriaDoPrisma.Viga, 0, 2065 - avancoMm, 8000, 2300, -600, 0);
+            Assert.Equal(esperado, NoAmbienteDe(GeradorCom(viga), new DimensoesDoShaft(400, 130)).Motivo);
         }
 
         [Fact]

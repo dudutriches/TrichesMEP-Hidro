@@ -16,7 +16,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 ?? throw new ArgumentException("A direção do shaft precisa de comprimento em planta.", nameof(direcao));
             Dimensoes = dimensoes ?? throw new ArgumentNullException(nameof(dimensoes));
             Apoio = apoio; Face = face; DoUsuario = doUsuario;
-            Retangulo = Array.AsReadOnly(Recuado(0));
+            Retangulo = Array.AsReadOnly(Recuado(0, 0));
         }
 
         public Ponto Centro { get; }
@@ -34,10 +34,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>À direita de quem segue a direção: o lado de fora de um contorno anti-horário.</summary>
         internal static Ponto Frente(Ponto direcao) => new Ponto(direcao.Y, -direcao.X, 0);
 
-        /// <summary>O retângulo com as quatro bordas recuadas para dentro.</summary>
-        internal Ponto[] Recuado(double recuoMm)
+        /// <summary>O retângulo com as bordas recuadas para dentro: as duas das pontas da largura e as duas da profundidade.</summary>
+        internal Ponto[] Recuado(double naLarguraMm, double naProfundidadeMm)
         {
-            double meiaLarguraMm = Dimensoes.LarguraMm / 2 - recuoMm, meiaProfundidadeMm = Dimensoes.ProfundidadeMm / 2 - recuoMm;
+            double meiaLarguraMm = Dimensoes.LarguraMm / 2 - naLarguraMm, meiaProfundidadeMm = Dimensoes.ProfundidadeMm / 2 - naProfundidadeMm;
             Ponto Canto(double naLargura, double naProfundidade) => Somar(
                 Somar(Centro, Direcao, naLargura * meiaLarguraMm), Frente(Direcao), naProfundidade * meiaProfundidadeMm);
             return new[] { Canto(-1, -1), Canto(1, -1), Canto(1, 1), Canto(-1, 1) };

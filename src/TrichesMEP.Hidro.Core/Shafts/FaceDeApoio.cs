@@ -69,7 +69,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         /// <summary>De onde até onde, ao longo da face, a região ocupa a faixa do shaft. A região conta inteira, do primeiro ao
         /// último ponto na faixa. Nulo quando não entra nela.</summary>
-        /// <param name="avancoMm">Quanto a região pode avançar sob o shaft sem impedir.</param>
+        /// <param name="avancoMm">Quanto a região pode avançar sob o shaft, na profundidade, sem impedir.</param>
         internal (double DeMm, double AteMm)? ExtensaoNaFaixa(RegiaoEmPlanta regiao, double profundidadeMm, double avancoMm)
         {
             // Os quatro limites da faixa. Ao longo da face, ela passa das pontas: a parede que encosta numa ponta entra. Na

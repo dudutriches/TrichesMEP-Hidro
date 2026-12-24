@@ -68,7 +68,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             foreach (LocalDeShaft local in Tentativas(clique, dimensoes))
             {
                 primeiro = primeiro ?? local;
-                Ponto[] contato = local.Recuado(RecuoDeContatoMm);
+                Ponto[] contato = local.Recuado(RecuoDeContatoMm, RecuoDeContatoMm);
                 if (!obstaculos.Any(o => o.Sobrepoe(contato)) &&
                     !escondem.Any(o => o.Sobrepoe(new[] { clique, local.Centro }))) return local;
             }
@@ -78,8 +78,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>Só os motivos geométricos. As rotas e a queda são de quem analisa.</summary>
         public VerificacaoDoLocal Verificar(LocalDeShaft local)
         {
-            Ponto[] contato = local.Recuado(RecuoDeContatoMm);
-            Ponto[] descida = local.Recuado(RecuoDeContatoMm + AvancoAceitoMm(local.Dimensoes));
+            var avanco = AvancoAceitoMm(local.Dimensoes);
+            Ponto[] contato = local.Recuado(RecuoDeContatoMm, RecuoDeContatoMm);
+            Ponto[] descida = local.Recuado(RecuoDeContatoMm + avanco.NaLarguraMm, RecuoDeContatoMm + avanco.NaProfundidadeMm);
             Ponto[] pontos = NovePontos(contato);
 
             var avisos = new List<string>();
@@ -106,12 +107,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var inicios = new List<double>();
             if (sobraMm < -Medida.Epsilon) return inicios;
 
-            double avancoNaDescidaMm = AvancoAceitoMm(dimensoes);
+            var naDescida = AvancoAceitoMm(dimensoes);
             var rentes = new List<double>();
             foreach (var impedimento in _impedimentos)
             {
-                double avancoMm = SoImpedeADescida(impedimento.Motivo) ? avancoNaDescidaMm : 0;
-                var extensao = face.ExtensaoNaFaixa(impedimento.Regiao, dimensoes.ProfundidadeMm, avancoMm);
+                var (avancoMm, avancoNaProfundidadeMm) = SoImpedeADescida(impedimento.Motivo) ? naDescida : (0, 0);
+                var extensao = face.ExtensaoNaFaixa(impedimento.Regiao, dimensoes.ProfundidadeMm, avancoNaProfundidadeMm);
                 if (extensao == null) continue;
                 foreach (double inicioMm in new[] { extensao.Value.DeMm + avancoMm - larguraMm, extensao.Value.AteMm - avancoMm })
                     // A posição que cai fora da face, até o recuo de contato, vale a ponta.
@@ -153,10 +154,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
             }
         }
 
-        /// <summary>Quanto a viga do piso e a estrutura de baixo podem avançar sob o shaft. Até 50 mm, o tubo fica longe da
-        /// borda: o que avança até sobrar a folga do tubo não impede a descida.</summary>
-        private double AvancoAceitoMm(DimensoesDoShaft dimensoes) => Math.Max(0,
-            Math.Min(DimensoesDoShaft.FolgaDoTuboMm, dimensoes.DoTuboABordaMm(_prumadas)) - GradeDeRotas.FolgaDeObstaculoMm);
+        /// <summary>Quanto a viga do piso e a estrutura de baixo podem avançar sob o shaft, em cada direção: a distância do
+        /// tubo à borda menos os 30 mm que ele guarda do obstáculo. São 20 mm no tamanho sugerido, em que o tubo fica a 50 mm
+        /// da borda; mais num shaft maior e nada num justo.</summary>
+        private (double NaLarguraMm, double NaProfundidadeMm) AvancoAceitoMm(DimensoesDoShaft dimensoes)
+        {
+            var (naLarguraMm, naProfundidadeMm) = dimensoes.DoTuboAsBordasMm(_prumadas);
+            return (Math.Max(0, naLarguraMm - GradeDeRotas.FolgaDeObstaculoMm),
+                Math.Max(0, naProfundidadeMm - GradeDeRotas.FolgaDeObstaculoMm));
+        }
 
         // Os outros motivos impedem o shaft inteiro, até a borda.
         private static bool SoImpedeADescida(MotivoDeDescarte motivo) => motivo >= MotivoDeDescarte.VigaDoPiso;

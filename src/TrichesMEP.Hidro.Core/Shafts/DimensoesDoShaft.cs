@@ -8,7 +8,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
     /// <summary>Tamanho do shaft em planta. A largura acompanha a face do apoio.</summary>
     public sealed class DimensoesDoShaft
     {
-        internal const double FolgaDoTuboMm = 50; // entre os tubos e até as bordas
+        private const double FolgaDoTuboMm = 50; // entre os tubos e até as bordas
 
         public DimensoesDoShaft(double larguraMm, double profundidadeMm)
         {
@@ -25,8 +25,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
             SomaDosDiametrosMm(prumadas) + FolgaDoTuboMm * (prumadas.Count + 1), MaiorDiametroMm(prumadas) + 2 * FolgaDoTuboMm);
 
         /// <summary>A menor distância de um tubo à borda, com os tubos em fila e centrados; negativa quando não cabem.</summary>
-        public double DoTuboABordaMm(IReadOnlyList<PrumadaDeEntrada> prumadas) => Math.Min(
-            (LarguraMm - SomaDosDiametrosMm(prumadas)) / (prumadas.Count + 1), (ProfundidadeMm - MaiorDiametroMm(prumadas)) / 2);
+        public double DoTuboABordaMm(IReadOnlyList<PrumadaDeEntrada> prumadas)
+        {
+            var (naLarguraMm, naProfundidadeMm) = DoTuboAsBordasMm(prumadas);
+            return Math.Min(naLarguraMm, naProfundidadeMm);
+        }
+
+        /// <summary>A distância de um tubo à borda em cada direção, com os tubos em fila e centrados.</summary>
+        internal (double NaLarguraMm, double NaProfundidadeMm) DoTuboAsBordasMm(IReadOnlyList<PrumadaDeEntrada> prumadas) =>
+            ((LarguraMm - SomaDosDiametrosMm(prumadas)) / (prumadas.Count + 1), (ProfundidadeMm - MaiorDiametroMm(prumadas)) / 2);
 
         private static double SomaDosDiametrosMm(IReadOnlyList<PrumadaDeEntrada> prumadas) => prumadas.Sum(p => p.DiametroNoShaftMm);
 
