@@ -14,9 +14,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private const double EspessuraMaximaMm = 600;
         // A parede cortada acaba onde a porta começa.
         private const double EncostoMm = 50;
+        // Com menos do que isto na espessura da parede, a parte é a guarnição, o vidro ou a folha fina. A guarnição passa do
+        // batente dos dois lados: inteira na soma, levaria o vão para o acabamento ou para a parede vizinha em que ela cai.
+        private const double ParteFinaMm = 40;
 
-        /// <summary>O vão e quanto do elemento a parede pega, na soma das extensões das partes, com a parede lida nas duas
-        /// direções. Região nula quando ela não é a parede do elemento.</summary>
+        /// <summary>O vão e quanto do elemento a parede pega, com ela lida nas duas direções: a soma das extensões das partes ao
+        /// longo dela. A parte com menos de 40 mm na espessura conta só na proporção; no pedaço lido de lado, a que não enche a
+        /// espessura dele. Região nula quando ela não é a parede do elemento.</summary>
         internal static IEnumerable<(RegiaoEmPlanta Regiao, double SomaDasPartesMm)> Medir(
             IReadOnlyList<IReadOnlyList<Ponto>> partes, RegiaoEmPlanta parede)
         {
@@ -47,11 +51,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
             double folgaMm = Math.Max(doVao.DeMm - daParede.AteMm, daParede.DeMm - doVao.AteMm);
             if (Medida.SemRuido(folgaMm) > EncostoMm) return default;
 
-            // Mais grosso do que comprido, o pedaço pode ser da parede do canto, que lida de lado pega o batente e a guarnição da
-            // porta da outra. Por isso, nele cada parte só conta na proporção da espessura que enche.
+            // A parte fina conta só na proporção. O pedaço quadrado, ou mais grosso do que comprido, pode ser da parede do canto,
+            // que lida de lado pega o batente e a guarnição da porta da outra: nele, só conta inteira a que enche a espessura.
             bool deLado = Medida.SemRuido(espessuraMm) >= Medida.SemRuido(TamanhoMm(daParede));
+            double inteiraMm = deLado ? espessuraMm : ParteFinaMm;
             double ContaMm(IReadOnlyList<Ponto> parte) => TamanhoMm(Extensao(parte, direcao)) *
-                (deLado ? TamanhoMm(Extensao(parte, perpendicular)) / espessuraMm : 1);
+                Math.Min(1, TamanhoMm(Extensao(parte, perpendicular)) / inteiraMm);
             return (Retangulo(direcao, doVao, espessura), naParede.Sum(ContaMm));
         }
 

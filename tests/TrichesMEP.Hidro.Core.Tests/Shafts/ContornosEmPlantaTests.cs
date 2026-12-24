@@ -294,6 +294,30 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 Retangulo(900, 0, 1000, 150), Retangulo(1800, 0, 1900, 150), Retangulo(1900, 0, 2100, ateAPortaVizinhaMm));
         }
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AcabamentoComAGuarnicaoInteiraNaoLevaOVao(bool folhaAberta)
+        {
+            // a guarnição tem 920; na parede, o batente soma 800, e os dois montantes com a folha fechada, também
+            Ponto[][] fechadaSemTravessa =
+            {
+                Retangulo(1000, 0, 1040, 150), Retangulo(1760, 0, 1800, 150), Retangulo(1040, 110, 1760, 145),
+                Retangulo(940, -15, 1860, 0), Retangulo(940, 150, 1860, 165),
+            };
+            AssertVaoEmQualquerGiro(Batente, folhaAberta ? ComGuarnicao : fechadaSemTravessa,
+                Retangulo(0, 150, 1000, 170), Retangulo(1800, 150, 5000, 170), ParedeAEsquerda, ParedeADireita);
+        }
+
+        [Fact]
+        public void PedacoDaVizinhaQueComecaNaFaceNaoLevaOVao()
+        {
+            // as bonecas, de 140 e 100, são mais curtas que a espessura; a vizinha, de 90, acaba na porta dela, 60 adiante, e
+            // lida ao longo da porta pega a guarnição inteira
+            AssertVaoEmQualquerGiro(Batente, ComGuarnicao, Retangulo(860, 150, 950, 210), Retangulo(860, 0, 1000, 150),
+                Retangulo(1800, 0, 1900, 150));
+        }
+
         [Fact]
         public void VaoVaiDeUmaPontaAOutraDasPartesNaEspessuraDaParede()
         {
@@ -333,6 +357,25 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             {
                 parteDe700, Retangulo(1000, 0, 1400, 30), Retangulo(1000, 35, 1400, 65), Retangulo(1000, 70, 1400, 100),
             }, paredeDela, Retangulo(0, 0, 1000, 100));
+        }
+
+        [Theory]
+        [InlineData(40, true)]
+        [InlineData(39, false)] // conta 780
+        public void ParteComMenosDe40MmContaNaProporcao(double naEspessuraMm, bool contaInteira)
+        {
+            Ponto[] parteDe790 = Retangulo(1000, 200, 1790, 300), paredeDela = Retangulo(0, 200, 1000, 300);
+            AssertVao(contaInteira ? Batente : parteDe790, new[] { parteDe790, Retangulo(1000, 0, 1800, naEspessuraMm) },
+                paredeDela, ParedeAEsquerda);
+        }
+
+        [Fact]
+        public void JanelaSoDePartesFinasContinuaNaParedeDela()
+        {
+            // o quadro, em peças, e o vidro somam pouco, mas somam: a perpendicular, primeira da lista, só pega a peça do canto
+            Ponto[] vidro = Retangulo(1030, 122, 1770, 128), perpendicular = Retangulo(1750, 150, 1900, 4000);
+            Ponto[][] partes = { Retangulo(1000, 110, 1800, 140), Retangulo(1770, 110, 1800, 140), vidro };
+            AssertVaoEmQualquerGiro(Batente, partes, perpendicular, ParedeAEsquerda);
         }
 
         [Fact]
