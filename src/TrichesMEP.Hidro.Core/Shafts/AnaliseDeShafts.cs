@@ -22,7 +22,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         /// <summary>O que o usuário precisa fazer antes de analisar; nulo quando pode. Mede as alturas dos pavimentos.</summary>
         public static string MotivoParaNaoAnalisar(PedidoDeAnalise pedido) =>
-            MotivoDoPedido(pedido) ?? MotivoDasAlturas(AlturasDoAnalisado(pedido), AlturasDoAbaixo(pedido));
+            MotivoDoPedido(pedido) ?? MotivoDasAlturas(MedirAlturasDoAnalisado(pedido), MedirAlturasDoAbaixo(pedido));
 
         /// <summary>Recusa com <see cref="InvalidOperationException"/> e o texto para o usuário quando não pode analisar,
         /// quando uma prumada fica presa ou sem entreforro para sair e quando nenhum destino tem espaço para o tubo. As recusas
@@ -33,7 +33,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             cancelar.ThrowIfCancellationRequested();
             Recusar(MotivoDoPedido(pedido));
             // Uma por pavimento: sem pé-direito informado, medir as alturas custa perto de meio segundo.
-            AlturasDoPavimento alturas = AlturasDoAnalisado(pedido), alturasDoAbaixo = AlturasDoAbaixo(pedido);
+            AlturasDoPavimento alturas = MedirAlturasDoAnalisado(pedido), alturasDoAbaixo = MedirAlturasDoAbaixo(pedido);
             Recusar(MotivoDasAlturas(alturas, alturasDoAbaixo));
 
             List<PrumadaDeEntrada> comRota = pedido.Prumadas.Where(p => p.TemRota).ToList();
@@ -87,14 +87,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 if (busca.PartidaDeslocada)
                     avisos.Add($"A prumada {prumada.Nome} não tem espaço livre onde está: a rota dela parte a " +
                         $"{Numero(busca.DaPrumadaAPartidaMm, "0")} mm dali.");
-                foreach (LocalEmAnalise local in locais.Where(l => l.Viavel))
-                    if (local.Rotear(busca, prumada.Nome) is Rota rota) local.Trecho1.Add(rota);
+                foreach (LocalEmAnalise local in locais) local.RotearTrecho1(busca, prumada.Nome);
                 Avancar();
             }
             if (comDestino)
             {
                 BuscaDeRotas busca = BuscaDeRotas.DoDestino(gradeDoAbaixo, pedido.Destinos, tuboDoTrecho2.DeclividadePercentual, cancelar);
-                foreach (LocalEmAnalise local in locais.Where(l => l.Viavel)) local.Trecho2 = local.Rotear(busca, Destino);
+                foreach (LocalEmAnalise local in locais) local.RotearTrecho2(busca);
                 Avancar();
             }
 
@@ -136,17 +135,17 @@ namespace TrichesMEP.Hidro.Core.Shafts
             $"Nenhuma laje do teto, piso ou forro foi lido no {nome}: falta o contorno do prédio. Confira os vínculos e o papel " +
             "de cada um.";
 
-        private static AlturasDoPavimento AlturasDoAnalisado(PedidoDeAnalise pedido) =>
+        private static AlturasDoPavimento MedirAlturasDoAnalisado(PedidoDeAnalise pedido) =>
             new AlturasDoPavimento(pedido.Analisado, pedido.AlturasDoAnalisado);
 
         // Nulas sem destino: o pavimento de baixo só tem rota no trecho 2.
-        private static AlturasDoPavimento AlturasDoAbaixo(PedidoDeAnalise pedido) =>
+        private static AlturasDoPavimento MedirAlturasDoAbaixo(PedidoDeAnalise pedido) =>
             pedido.Destinos.Count > 0 ? new AlturasDoPavimento(pedido.Abaixo, pedido.AlturasDoAbaixo) : null;
 
         private static string MotivoDasAlturas(AlturasDoPavimento analisado, AlturasDoPavimento abaixo) =>
-            MotivoDasAlturas(analisado, Analisado) ?? (abaixo == null ? null : MotivoDasAlturas(abaixo, Abaixo));
+            MotivoDasAlturasDoPavimento(analisado, Analisado) ?? (abaixo == null ? null : MotivoDasAlturasDoPavimento(abaixo, Abaixo));
 
-        private static string MotivoDasAlturas(AlturasDoPavimento alturas, string nome)
+        private static string MotivoDasAlturasDoPavimento(AlturasDoPavimento alturas, string nome)
         {
             if (alturas.FaltaAlturaAteALaje)
                 return $"Nenhuma laje foi lida no teto do {nome}. Informe a altura do piso acabado até a laje.";
@@ -277,35 +276,41 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private sealed class LocalEmAnalise
         {
             private readonly LocalDeShaft _local;
+            private readonly List<Rota> _trecho1 = new List<Rota>();
             private VerificacaoDoLocal _verificacao;
+            private Rota _trecho2;
 
             public LocalEmAnalise(LocalDeShaft local, VerificacaoDoLocal verificacao) { _local = local; _verificacao = verificacao; }
 
-            public List<Rota> Trecho1 { get; } = new List<Rota>();
-            public Rota Trecho2 { get; set; }
-            public bool Viavel => _verificacao.Motivo == MotivoDeDescarte.Nenhum;
-
-            /// <summary>A rota da busca até o local. Sem ela, nula: o local fica reprovado, com a referência de quem falhou, e
-            /// perde as rotas que já tinha.</summary>
-            public Rota Rotear(BuscaDeRotas busca, string referencia)
+            public void RotearTrecho1(BuscaDeRotas daPrumada, string prumada)
             {
+                if (Rotear(daPrumada, prumada) is Rota rota) _trecho1.Add(rota);
+            }
+
+            public void RotearTrecho2(BuscaDeRotas doDestino) => _trecho2 = Rotear(doDestino, Destino);
+
+            public LocalAnalisado Fechar()
+            {
+                var avisos = new List<string>(_verificacao.Avisos);
+                double? sobraMm = _trecho1.Append(_trecho2).Min(r => r?.SobraMm);
+                // A sobra traz o ruído da conta: 20 mm exatos não avisam. O texto trunca, para 19,97 não aparecer como 20.
+                if (sobraMm < SobraQueAvisaMm - Medida.Epsilon)
+                    avisos.Add($"Sobra de queda de só {Numero(Math.Floor(Medida.SemRuido(sobraMm.Value * 10)) / 10, "0.#")} mm: " +
+                        "confira o forro e as vigas no caminho.");
+                return new LocalAnalisado(_local, _verificacao, _trecho1, _trecho2, avisos);
+            }
+
+            // O local já reprovado não é consultado. Sem rota, ele fica reprovado, com a referência de quem falhou, e perde
+            // as rotas que já tinha.
+            private Rota Rotear(BuscaDeRotas busca, string referencia)
+            {
+                if (_verificacao.Motivo != MotivoDeDescarte.Nenhum) return null;
                 ResultadoDaBusca resultado = busca.Ate(_local.Retangulo);
                 if (resultado.Situacao == SituacaoDaBusca.ComRota) return resultado.Rota;
                 _verificacao = new VerificacaoDoLocal(resultado.Situacao == SituacaoDaBusca.SemRota
                     ? MotivoDeDescarte.SemRota : MotivoDeDescarte.SemQueda, referencia, _verificacao.JaInserido, _verificacao.Avisos);
-                Trecho1.Clear();
+                _trecho1.Clear();
                 return null;
-            }
-
-            public LocalAnalisado Fechar()
-            {
-                var analisado = new LocalAnalisado(_local, _verificacao, Trecho1, Trecho2, _verificacao.Avisos);
-                // A sobra traz o ruído da conta: 20 mm exatos não avisam. O texto trunca, para 19,97 não aparecer como 20.
-                return analisado.SobraMm < SobraQueAvisaMm - Medida.Epsilon
-                    ? new LocalAnalisado(_local, _verificacao, Trecho1, Trecho2, _verificacao.Avisos.Append("Sobra de queda de só " +
-                        $"{Numero(Math.Floor(Medida.SemRuido(analisado.SobraMm.Value * 10)) / 10, "0.#")} mm: confira o forro e as " +
-                        "vigas no caminho.").ToList())
-                    : analisado;
             }
         }
     }
