@@ -63,7 +63,7 @@ O comando roda numa planta de piso do **pavimento analisado**: onde o shaft fica
 2. **Prumadas:** o usuário seleciona tubos verticais ou clica em pontos de chegada, com DN e rede.
 3. **Áreas:** o usuário escolhe regiões preenchidas já desenhadas na vista e dá um papel a cada uma:
    - *Sem shaft*: vaga, circulação. O tubo pode passar.
-   - *Sem shaft e sem tubo*: escada, antecâmara e o duto dela, e elevador. Sala e dormitório podem entrar, pelo ruído. [NBR 8160, 4.1.8]
+   - *Sem shaft e sem tubo*: escada, antecâmara e o duto dela, e elevador. Sala e dormitório podem entrar, pelo ruído. [NBR 8160, 4.1.8] Sem nenhuma área dessas marcada, a análise avisa: "Nenhuma área sem tubo foi marcada: a rota pode passar por elevador, antecâmara e o duto dela. Só a escada modelada bloqueia sozinha." [chamada do Claude]
    - *Destino*: aonde o trecho 2 chega. É opcional.
 4. **Alturas:** a janela mostra o que leu e pede o que faltou.
 5. **Analisar:** a lista mostra os locais em ordem e, à parte, os descartados. Selecionar uma linha desenha o shaft e as rotas na planta.
@@ -124,7 +124,7 @@ Sugestão editável, com os tubos em fila: largura = soma dos diâmetros externo
 
 ### Candidatos
 
-1. Tomar cada face vertical de parede ou pilar do pavimento analisado com comprimento para o shaft. O apoio vai do piso ao teto: mureta e pilar que nasce numa viga não contam. [chamada do Claude]
+1. Tomar cada face vertical de parede ou pilar do pavimento analisado com comprimento para o shaft. O apoio vai do piso ao teto: mureta e pilar que nasce numa viga não contam. Sem nenhuma face assim, a análise avisa, com a largura pedida: "Nenhum pilar ou parede tem face de 530 mm ou mais: diminua a largura do shaft ou use Meu ponto." [chamada do Claude]
 2. Encostar o retângulo na face: nas duas pontas, rente a cada obstáculo que corta a frente dela (parede, pilar, área sem shaft, frente de porta, viga do piso, estrutura de baixo), rente à borda de um furo da área e a cada 250 mm entre eles. Assim, no canto entre duas paredes o shaft fica encostado nas duas, e todo vão em que ele cabe tem um local. Cada face é a de um elemento: em parede partida em pedaços mais curtos que o shaft, use Meu ponto. [chamada do Claude]
 3. Descartar com o primeiro motivo que valer:
    - fora do contorno externo da laje do pavimento ou da laje do teto, como do lado de fora da fachada (dentro de uma abertura vale; na da laje do pavimento, que o shaft atravessa, com o aviso "abertura existente"); viga entre painéis de laje e a faixa de menos de 5 cm junto à borda de cada painel contam como dentro;
@@ -151,13 +151,13 @@ Sugestão editável, com os tubos em fila: largura = soma dos diâmetros externo
 - A viga limita a altura do tubo. Ela só bloqueia quando não sobra altura entre o fundo dela e o forro. Pilar, parede estrutural ou elemento não classificado que não desce até o forro segue a mesma regra e entra na contagem de vigas. [chamada do Claude]
 - Na partida, a viga só limita o eixo quando encosta no tubo, porque a prumada já desce ao lado dela. [chamada do Claude]
 - Trecho 1: uma rota de cada prumada ao shaft. Trecho 2: uma rota do shaft ao destino, com o maior DN e a maior declividade do grupo. Se as prumadas são de redes diferentes, a análise avisa que o trecho 2 foi medido com um tubo só.
-- Para não ficar preso ao caminho curto e apertado, a busca guarda em cada ponto mais de uma chegada: a mais curta e as mais longas que ganham pelo menos 10 mm de altura ou de sobra. Vale a rota viável mais curta; entre rotas com até 20 cm de diferença, que a grade não distingue, vale a de maior sobra. A grade e o ganho mínimo não esgotam todas as combinações; por isso, o descarte diz "nenhuma rota com queda encontrada". [chamada do Claude]
+- Para não ficar preso ao caminho curto e apertado, a busca guarda em cada ponto mais de uma chegada: a mais curta e as mais longas que ganham mais de 10 mm de altura ou de sobra. Vale a rota viável mais curta; entre rotas com até 20 cm de diferença, que a grade não distingue, vale a de maior sobra. A grade e o ganho mínimo não esgotam todas as combinações; por isso, o descarte diz "nenhuma rota com queda encontrada". [chamada do Claude]
 
 ### Queda
 
 - **DN do desvio:** no mínimo 100 para esgoto, gordura e serviço. [NBR 8160, 5.1.3.2 b e Tabela 7]
 - **Declividade:** `DeclividadeRamal.MinimoUsual`, editável para cima, até 5%. [NBR 8160, 4.2.5.2]
-- **Eixo na partida:** fundo da laje − (raio externo + 80 mm para a curva). Editável. O trecho 2 parte da laje do pavimento analisado com a mesma regra. [chamada do Claude]
+- **Eixo na partida:** fundo da laje − (raio externo + 80 mm para a curva). Os 80 mm são editáveis; abaixo de 30, valem os 30 mm de folga da laje. O trecho 2 parte da laje do pavimento analisado com a mesma regra. [chamada do Claude]
 - **Eixo mais baixo permitido:** topo do forro + raio externo + 30 mm.
 - **Perfil:** o eixo desce com a declividade e nunca volta a subir. Sob laje ou viga, fica no máximo em fundo do elemento − raio externo − 30 mm.
 - **Sobra de queda:** menor distância, ao longo da rota, entre o eixo e o eixo mais baixo permitido. Abaixo de zero, o local é descartado; de 0 a 20 mm, recebe aviso. Quando nem a saída da prumada cabe no maior entreforro do pavimento, a análise avisa quanto falta. O aviso vale também para o pavimento de baixo. [chamada do Claude]
@@ -175,7 +175,7 @@ Comprimento total (soma do trecho 1 de cada prumada + trecho 2) em faixas fixas 
 
 ### Pendências
 
-Vínculo descarregado, elemento ilegível, nenhuma fonte com papel EST ou nenhuma laje lida não impede a análise, mas todos os resultados ficam **"não conferido"**, com o motivo. A marca acompanha a família inserida. Sem nenhuma viga lida, a análise só avisa, porque prédio de laje plana não tem viga. [chamada do Claude: muda o texto aprovado]
+Vínculo descarregado, elemento ilegível, nenhuma fonte com papel EST ou nenhuma laje lida não impede a análise, mas todos os resultados ficam **"não conferido"**, com o motivo. A marca acompanha a família inserida. Sem nenhuma viga lida, a análise só avisa, porque prédio de laje plana não tem viga. [chamada do Claude: muda o texto aprovado] Sem parede leve, porta, janela nem forro lido no pavimento analisado, ela também só avisa: "Nenhuma parede, porta nem forro da arquitetura foi lido: os locais e as rotas não foram conferidos contra eles. Se o prédio tem arquitetura, confira o vínculo dela." [chamada do Claude]
 
 ## Família `Shaft_Sugerido_TrichesMEP`
 
@@ -265,7 +265,8 @@ O repositório é público: código, testes e documentos não citam cliente nem 
 
 ## Limites conhecidos
 
-- Laje intermediária, como a de mezanino, não entra em nenhuma lista, e o local sob ela sai sem aviso.
+- Laje intermediária, como a de mezanino, não é lida como laje do teto nem do piso, e o local sob ela sai sem aviso.
+- Parede e pilar curvos só dão local na lista quando a corda da leitura comporta o shaft. Nos outros, use Meu ponto, que encosta neles.
 - Sem laje lida, a rota pode passar até 300 mm fora do piso. Numa grade muito grande, o cálculo só cancela entre etapas.
 - A sobra pode variar centímetros entre rotas que a grade não distingue.
 - Os passos na face partem do início dela. Alas espelhadas recebem locais deslocados de até 125 mm.
