@@ -60,8 +60,10 @@ namespace TrichesMEP.Hidro.Tests
         public void BlocoQueSaiMaisDeUmMilimetroDoOutroFica()
         {
             Ponto[] mesa = Retangulo(0, 0, 5000, 100);
+            Ponto[] emL = { P(0, 0), P(5000, 0), P(5000, 1000), P(4000, 1000), P(4000, 100), P(0, 100) };
 
             Assert.False(Cobre(Bloco(14500, mesa), Bloco(14790, Retangulo(0, 0, 5001.5, 100))));
+            Assert.False(Cobre(Bloco(14500, emL), Bloco(14790, Retangulo(0, 0, 3000, 101.5)))); // dentro da caixa do L
             Assert.True(Cobre(Bloco(14500, mesa), Bloco(14790, Retangulo(-0.5, -0.5, 5000.5, 100.5))));
         }
 
