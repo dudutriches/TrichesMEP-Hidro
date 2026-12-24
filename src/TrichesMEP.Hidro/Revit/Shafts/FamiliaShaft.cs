@@ -13,6 +13,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
     internal static class FamiliaShaft
     {
         internal const string Nome = "Shaft_Sugerido_TrichesMEP";
+        internal const string Arquivo = @"familias\" + Nome + ".rfa";
 
         internal static readonly Guid
             Largura = new Guid("3ce945be-0bb1-48b5-b116-044abee57433"),
@@ -50,7 +51,8 @@ namespace TrichesMEP.Hidro.Revit.Shafts
 
         private static FamilySymbol Carregar(Document doc)
         {
-            string arquivo = Path.Combine(Caminhos.PastaVersao ?? "", "familias", Nome + ".rfa");
+            // Sem o Loader, vale a pasta da DLL. Carregada por bytes, como nas sondas, ela não tem pasta: grave ChavePastaVersao antes.
+            string arquivo = Path.Combine(Caminhos.PastaVersao ?? Path.GetDirectoryName(typeof(FamiliaShaft).Assembly.Location), Arquivo);
             if (!File.Exists(arquivo))
                 throw new InvalidOperationException($"O arquivo {arquivo} não foi encontrado. Reinstale o TrichesMEP Hidro e tente de novo.");
             if (!doc.LoadFamily(arquivo, out Family familia))
@@ -69,7 +71,8 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                 TextoDeShafts.SituacaoDe(Parametro(instancia, Situacao).AsString()), local.Retangulo);
         }
 
-        private static Parameter Parametro(FamilyInstance instancia, Guid guid) => instancia.get_Parameter(guid)
+        /// <summary>Leitura e gravação passam por aqui: a família alheia de mesmo nome cai sempre na mesma recusa.</summary>
+        internal static Parameter Parametro(FamilyInstance instancia, Guid guid) => instancia.get_Parameter(guid)
             ?? throw new InvalidOperationException($"A família {Nome} deste projeto não é a do TrichesMEP Hidro. Renomeie-a e tente de novo.");
     }
 }

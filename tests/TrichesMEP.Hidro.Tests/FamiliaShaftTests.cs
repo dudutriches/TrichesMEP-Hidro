@@ -19,8 +19,8 @@ namespace TrichesMEP.Hidro.Tests
         [Fact]
         public void ONomeEODoArquivoQueOEmpacotadorExige()
         {
-            var nome = (string)Campos().Single(c => c.Name == "Nome").GetRawConstantValue();
-            Assert.Contains($@"'familias\{nome}.rfa'", File.ReadAllText(Path.Combine(Repositorio.Raiz, "tools", "empacotar.ps1")));
+            var arquivo = (string)Campos().Single(c => c.Name == "Arquivo").GetRawConstantValue();
+            Assert.Contains($"'{arquivo}'", File.ReadAllText(Path.Combine(Repositorio.Raiz, "tools", "empacotar.ps1")));
         }
 
         private static FieldInfo[] Campos() => Repositorio.Produto("TrichesMEP.Hidro")
