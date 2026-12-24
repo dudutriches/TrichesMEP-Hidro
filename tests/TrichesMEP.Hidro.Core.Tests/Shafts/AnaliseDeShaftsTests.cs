@@ -912,6 +912,29 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Single(resultado.Avisos, aviso);
         }
 
+        /// <summary>O piso acabado e o fundo da laje num ponto do ambiente: dizem de que pavimento são as alturas.</summary>
+        private static (double PisoMm, double LajeMm, OrigemDaMedida DaLaje) NoPonto(AlturasDoPavimento alturas) =>
+            (alturas.PisoAcabado(NoAmbiente).ValorMm, alturas.FundoDaLaje(NoAmbiente).ValorMm, alturas.FundoDaLaje(NoAmbiente).Origem);
+
+        [Fact]
+        public void ResultadoTrazAsAlturasQueAAnaliseMediu()
+        {
+            PavimentoLido analisado = PredioFicticio.Com(
+                PredioFicticio.Bloco("A1", CategoriaDoPrisma.Piso, 0, 0, 10000, 8000, -50, 30),
+                PredioFicticio.Bloco("L1", CategoriaDoPrisma.Laje, 0, 0, 10000, 8000, 2980, 3150));
+            ResultadoDaAnalise semDestino = Analisar(Pedido(analisado, Abaixo()));
+            ResultadoDaAnalise comDestino = Analisar(Pedido(analisado, Abaixo(), destinos: new[] { DestinoNoMeio }));
+
+            Assert.Equal((30, 2980, OrigemDaMedida.Lida), NoPonto(semDestino.AlturasDoAnalisado));
+            Assert.Null(semDestino.AlturasDoAbaixo);
+            Assert.Equal((30, 2980, OrigemDaMedida.Lida), NoPonto(comDestino.AlturasDoAnalisado));
+            Assert.Equal((-3150, -150, OrigemDaMedida.Lida), NoPonto(comDestino.AlturasDoAbaixo));
+        }
+
+        [Fact]
+        public void AlturaInformadaSaiNoResultadoComAOrigem() => Assert.Equal((0, 2900, OrigemDaMedida.Informada),
+            NoPonto(Analisar(Pedido(PredioFicticio.SemLajeDoTeto(), alturas: Informadas(alturaAteALajeMm: 2900))).AlturasDoAnalisado));
+
         [Fact]
         public void DestinoInalcancavelDizQueEDestino()
         {

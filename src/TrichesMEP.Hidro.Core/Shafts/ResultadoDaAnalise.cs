@@ -46,10 +46,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
     public sealed class ResultadoDaAnalise
     {
         public ResultadoDaAnalise(IReadOnlyList<LocalAnalisado> locais, IReadOnlyList<LocalAnalisado> descartados,
-            IReadOnlyList<string> pendencias, IReadOnlyList<string> avisos)
+            IReadOnlyList<string> pendencias, IReadOnlyList<string> avisos, AlturasDoPavimento alturasDoAnalisado,
+            AlturasDoPavimento alturasDoAbaixo)
         {
             Locais = locais.ToList().AsReadOnly(); Descartados = descartados.ToList().AsReadOnly();
             Pendencias = pendencias.ToList().AsReadOnly(); Avisos = avisos.ToList().AsReadOnly();
+            AlturasDoAnalisado = alturasDoAnalisado; AlturasDoAbaixo = alturasDoAbaixo;
         }
 
         /// <summary>Na ordem da lista: os viáveis, um por face, sem sobreposição e até o limite, e todos os pontos do usuário,
@@ -62,6 +64,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public IReadOnlyList<string> Pendencias { get; }
         /// <summary>Da leitura e da análise inteira, e não de um local.</summary>
         public IReadOnlyList<string> Avisos { get; }
+        /// <summary>As que a análise mediu e usou. Medir de novo custaria até 1,5 s num pavimento grande.</summary>
+        public AlturasDoPavimento AlturasDoAnalisado { get; }
+        /// <summary>Nulas sem destino.</summary>
+        public AlturasDoPavimento AlturasDoAbaixo { get; }
         public bool Conferido => Pendencias.Count == 0;
     }
 }

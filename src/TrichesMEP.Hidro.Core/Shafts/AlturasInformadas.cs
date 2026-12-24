@@ -19,12 +19,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
             PeDireitoEmTodoOPavimento = peDireitoEmTodoOPavimento; LajeEmTodoOPavimento = lajeEmTodoOPavimento;
         }
 
-        internal double? PeDireitoMm { get; }
-        internal double? AlturaAteALajeMm { get; }
+        public double? PeDireitoMm { get; }
+        public double? AlturaAteALajeMm { get; }
         /// <summary>O pé-direito informado troca também o lido, para corrigir um forro modelado errado.</summary>
-        internal bool PeDireitoEmTodoOPavimento { get; }
+        public bool PeDireitoEmTodoOPavimento { get; }
         /// <summary>O mesmo para a altura até a laje. Uma opção não troca a leitura da outra altura.</summary>
-        internal bool LajeEmTodoOPavimento { get; }
+        public bool LajeEmTodoOPavimento { get; }
 
         /// <summary>Lê uma altura em metros, com vírgula ou ponto. Só aceita de 0,50 a 20,00 m, para recusar centímetros.</summary>
         public static bool TentarLerMetros(string texto, out double mm)

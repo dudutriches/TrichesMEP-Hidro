@@ -115,7 +115,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return new ResultadoDaAnalise(ManterNaLista(ordenados, pedido.Existentes),
                 ordenados.Where(l => !l.Viavel && !l.Local.DoUsuario).ToList(),
                 pedido.PendenciasDaLeitura.Concat(PendenciasDaEstrutura(pedido)).Distinct().ToList(),
-                pedido.AvisosDaLeitura.Concat(avisos).Distinct().ToList());
+                pedido.AvisosDaLeitura.Concat(avisos).Distinct().ToList(), alturas, alturasDoAbaixo);
         }
 
         // O local a que a prumada chega com o forro de hoje fica com essa rota. Só os outros passam pela segunda busca, com o

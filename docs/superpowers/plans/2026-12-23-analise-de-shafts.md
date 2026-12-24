@@ -237,6 +237,7 @@ public sealed class AlturasInformadas
     public static readonly AlturasInformadas Nenhuma;
     // As duas alturas são medidas a partir do piso acabado; nulo = não informada.
     public AlturasInformadas(double? peDireitoMm, double? alturaAteALajeMm, bool peDireitoEmTodoOPavimento, bool lajeEmTodoOPavimento);
+    // um getter público por parâmetro
     public static bool TentarLerMetros(string texto, out double mm);   // aceita de 0,50 a 20,00 m
 }
 
@@ -654,6 +655,8 @@ public sealed class ResultadoDaAnalise   // construtor público com todos os cam
     public IReadOnlyList<LocalAnalisado> Descartados { get; }
     public IReadOnlyList<string> Pendencias { get; }
     public IReadOnlyList<string> Avisos { get; }                   // da leitura e da análise inteira: ventilação, partida deslocada, viga não lida, piso na cota do nível
+    public AlturasDoPavimento AlturasDoAnalisado { get; }          // as que Executar mediu e usou, para a janela e a inserção
+    public AlturasDoPavimento AlturasDoAbaixo { get; }             // nulas sem destino
     public bool Conferido { get; }                                 // Pendencias vazia
 }
 public static class AnaliseDeShafts
@@ -744,6 +747,8 @@ Regras que a assinatura não mostra:
 | `PendenciaDaLeituraMarcaOResultado` | `Conferido` falso e texto preservado |
 | `AvisoDaLeituraNaoMarcaOResultado` | `Conferido` verdadeiro; o texto sai antes dos avisos da análise |
 | `TextoQueAsLeiturasDosDoisPavimentosRepetemSaiUmaVez` | uma pendência e um aviso repetidos: cada um sai uma vez |
+| `ResultadoTrazAsAlturasQueAAnaliseMediu` | piso acabado em 30 e laje em 2980 no analisado; as do pavimento de baixo, −3150 e −150, só com destino |
+| `AlturaInformadaSaiNoResultadoComAOrigem` | sem laje do teto, com 2900 informado: o fundo da laje sai 2900, `Informada` |
 | `DestinoInalcancavelDizQueEDestino` | destino livre, cercado por área sem tubo: `SemRota`, com `Referencia` "destino" |
 | `DestinoSemEspacoEhRecusado` | destino inteiro dentro de área sem tubo: `MotivoParaNaoAnalisar` nulo; `Executar` recusa com "Nenhum destino tem espaço livre para o tubo no pavimento de baixo. Aumente a área do destino ou mude-a de lugar." |
 | `DestinoSemEntreforroRecusaComOsNumeros` | entreforro de baixo de 150 mm: "O tubo não cabe em nenhum destino. O maior entreforro do pavimento de baixo tem 150 mm. O tubo de 110 mm precisa de 220 mm na saída e de mais 10 mm por metro de rota." |
