@@ -1,0 +1,341 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using TrichesMEP.Hidro.Core.Geometria;
+using TrichesMEP.Hidro.Core.Shafts;
+using Xunit;
+
+namespace TrichesMEP.Hidro.Core.Tests.Shafts
+{
+    public sealed class RegrasDaLeituraTests
+    {
+        private static readonly TipoLido[] TodosOsTipos = (TipoLido[])Enum.GetValues(typeof(TipoLido));
+        private static readonly TipoLido[] CorrigidosPelaClasse = { TipoLido.Generico, TipoLido.Viga, TipoLido.Parede };
+
+        /// <summary>Menos do que qualquer medida: só a sobra da conversão de pés.</summary>
+        private const double Ruido = 1e-7;
+
+        // Classe
+
+        [Theory]
+        [InlineData("IfcOpeningElement", "IfcSlabType", "IfcOpeningElement")]
+        [InlineData(null, "IfcSlabType", "IfcSlab")]
+        [InlineData("", "IfcSlabType", "IfcSlab")]
+        [InlineData("Exportar pelo tipo", "IfcDoorType", "IfcDoor")]
+        [InlineData("IfcWallType", null, "IfcWall")]
+        [InlineData("IfcSlab.FLOOR", null, "IfcSlab")]
+        [InlineData("IFCSLABTYPE", null, "IFCSLAB")]
+        [InlineData("", "", null)]
+        [InlineData(null, null, null)]
+        public void ClasseVemDaInstanciaESemElaDoTipo(string daInstancia, string doTipo, string esperada)
+        {
+            Assert.Equal(esperada, RegrasDaLeitura.Classe(daInstancia, doTipo));
+        }
+
+        // Tipo
+
+        [Theory]
+        [InlineData("IfcOpeningElement")]
+        [InlineData("IfcSpace")]
+        [InlineData("IfcDistributionPort")]
+        [InlineData("IfcDistributionFlowElement")]
+        [InlineData("IFCOPENINGELEMENT")]
+        [InlineData("IFCSPACE")]
+        [InlineData("IFCDISTRIBUTIONPORT")]
+        public void VazioAmbienteERedeSaemEmQualquerCategoria(string classe)
+        {
+            Assert.All(TodosOsTipos, daCategoria => Assert.Null(RegrasDaLeitura.Tipo(daCategoria, classe)));
+        }
+
+        [Theory]
+        [InlineData("IfcSlab", TipoLido.Piso)]
+        [InlineData("IfcBeam", TipoLido.Viga)]
+        [InlineData("IfcMember", TipoLido.Barra)]
+        [InlineData("IfcColumn", TipoLido.PilarEstrutural)]
+        [InlineData("IfcWall", TipoLido.Parede)]
+        [InlineData("IfcWallStandardCase", TipoLido.Parede)]
+        [InlineData("IfcDoor", TipoLido.Vao)]
+        [InlineData("IfcWindow", TipoLido.Vao)]
+        [InlineData("IfcPlate", TipoLido.Vao)]
+        [InlineData("IfcCurtainWall", TipoLido.Vao)]
+        [InlineData("IfcStairFlight", TipoLido.Escada)]
+        [InlineData("IFCSLAB", TipoLido.Piso)]
+        public void ClasseCorrigeGenericoVigaEParedeENasOutrasValeACategoria(string classe, TipoLido daClasse)
+        {
+            Assert.All(CorrigidosPelaClasse, daCategoria => Assert.Equal(daClasse, RegrasDaLeitura.Tipo(daCategoria, classe)));
+            Assert.All(TodosOsTipos.Except(CorrigidosPelaClasse).Except(new[] { TipoLido.Fundacao }),
+                daCategoria => Assert.Equal(daCategoria, RegrasDaLeitura.Tipo(daCategoria, classe)));
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("IfcBuildingElementProxy")]
+        [InlineData("IfcSpaceHeater")] // não é o ambiente
+        public void ClasseQueNaoDizOTipoDeixaACategoria(string classe)
+        {
+            Assert.All(TodosOsTipos.Except(new[] { TipoLido.Fundacao }),
+                daCategoria => Assert.Equal(daCategoria, RegrasDaLeitura.Tipo(daCategoria, classe)));
+        }
+
+        [Theory]
+        [InlineData("IfcSlab", TipoLido.Piso)]
+        [InlineData("IfcFooting", null)]
+        [InlineData("IfcBeam", null)]
+        [InlineData(null, null)]
+        public void FundacaoSoFicaComClasseDeLaje(string classe, TipoLido? esperado)
+        {
+            Assert.Equal(esperado, RegrasDaLeitura.Tipo(TipoLido.Fundacao, classe));
+        }
+
+        // Categorias
+
+        [Theory]
+        // tipo, Arq, Est e, em ArqEEst: sem dizer se é estrutural, estrutural e não estrutural
+        [InlineData(TipoLido.Piso, "Piso", "Laje", "Laje, Piso", "Laje, Piso", "Piso")]
+        [InlineData(TipoLido.Viga, "", "Viga", "Viga", "Viga", "Viga")]
+        [InlineData(TipoLido.Barra, "", "Viga", "", "", "")]
+        [InlineData(TipoLido.PilarEstrutural, "", "Pilar", "Pilar", "Pilar", "Pilar")]
+        [InlineData(TipoLido.PilarArquitetonico, "Pilar", "Pilar", "Pilar", "Pilar", "Pilar")]
+        [InlineData(TipoLido.Parede, "ParedeLeve", "ParedeEstrutural", "ParedeLeve", "ParedeEstrutural", "ParedeLeve")]
+        [InlineData(TipoLido.Vao, "PortaOuJanela", "", "PortaOuJanela", "PortaOuJanela", "PortaOuJanela")]
+        [InlineData(TipoLido.Forro, "Forro", "", "Forro", "Forro", "Forro")]
+        [InlineData(TipoLido.Escada, "Escada", "", "Escada", "Escada", "Escada")]
+        [InlineData(TipoLido.Rampa, "", "Laje", "Laje", "Laje", "Laje")]
+        [InlineData(TipoLido.Generico, "", "NaoClassificado", "", "", "")]
+        [InlineData(TipoLido.Fundacao, "", "", "", "", "")]
+        [InlineData(TipoLido.Vaga, "", "", "", "", "")]
+        public void CadaPapelLeASuaColunaDaTabela(TipoLido tipo, string daArq, string daEst, string semDizer, string estrutural,
+            string naoEstrutural)
+        {
+            string Lidas(PapelDaFonte papel, bool? valor) => string.Join(", ", RegrasDaLeitura.Categorias(papel, tipo, valor));
+            foreach (bool? valor in new bool?[] { null, true, false })
+            {
+                Assert.Equal(daArq, Lidas(PapelDaFonte.Arq, valor));
+                Assert.Equal(daEst, Lidas(PapelDaFonte.Est, valor));
+                Assert.Equal("", Lidas(PapelDaFonte.Ignorar, valor));
+            }
+            Assert.Equal(semDizer, Lidas(PapelDaFonte.ArqEEst, null));
+            Assert.Equal(estrutural, Lidas(PapelDaFonte.ArqEEst, true));
+            Assert.Equal(naoEstrutural, Lidas(PapelDaFonte.ArqEEst, false));
+        }
+
+        // Vaga
+
+        [Theory]
+        [InlineData("Vaga Garagem 25x50:Comum:1", true)]
+        [InlineData("VAGA:PCD:2", true)]
+        [InlineData("Garagem_vaga_dupla", true)]
+        [InlineData("PlacaVagaExclusiva-Vaga Idoso-2", true)] // sem os dois-pontos, quem separa a placa é o tamanho
+        [InlineData("PlacaVagaExclusiva:Vaga Idoso:2", false)]
+        [InlineData("Vagas:Comum:1", false)]
+        [InlineData("SemVaga:Comum:1", false)]
+        [InlineData("Vaga2:Comum:1", false)]
+        [InlineData("2vaga:Comum:1", false)]
+        [InlineData("", false)]
+        [InlineData(null, false)]
+        public void VagaEhAPalavraInteiraNoNomeDaFamilia(string nomeIfc, bool esperado)
+        {
+            Assert.Equal(esperado, RegrasDaLeitura.EhVaga(nomeIfc));
+        }
+
+        private const double NivelMm = 6300;
+
+        private static Ponto[] Parte(double x0, double y0, double x1, double y1, double acimaDoNivelMm) =>
+            PredioFicticio.Retangulo(x0, y0, x1, y1).Select(p => new Ponto(p.X, p.Y, NivelMm + acimaDoNivelMm)).ToArray();
+
+        [Fact]
+        public void VagaComCarroContaRecuada20MmDeCadaLado()
+        {
+            Ponto[][] partes =
+            {
+                Parte(0, 0, 100, 5000, 0), Parte(2400, 0, 2500, 5000, 0), Parte(100, 4900, 2400, 5000, 0),
+                Parte(400, 300, 2100, 4600, 0).Concat(Parte(400, 300, 2100, 4600, 1500)).ToArray(), // o carro, do piso a 1,5 m
+            };
+            ContornosEmPlantaTests.AssertContorno(PredioFicticio.Retangulo(20, 20, 2480, 4980),
+                RegrasDaLeitura.AreaDaVaga(partes, NivelMm));
+        }
+
+        [Theory]
+        [InlineData(300, 50, false)]
+        [InlineData(5000, 799, false)]
+        [InlineData(799, 5000, false)]
+        [InlineData(5000, 800 - Ruido, true)]
+        [InlineData(800, 5000, true)]
+        public void PlacaDeSinalizacaoNaoEhVaga(double larguraMm, double alturaMm, bool ehVaga)
+        {
+            Assert.Equal(ehVaga, RegrasDaLeitura.AreaDaVaga(new[] { Parte(0, 0, larguraMm, alturaMm, 0) }, NivelMm) != null);
+        }
+
+        [Theory]
+        [InlineData(3000, false)]
+        [InlineData(501, false)]
+        [InlineData(500 + Ruido, true)]
+        [InlineData(-500 - Ruido, true)]
+        [InlineData(-501, false)]
+        public void VagaDeOutroPavimentoNaoConta(double acimaDoNivelMm, bool conta)
+        {
+            // a base é o ponto mais baixo: o que a vaga tem por cima não a tira do pavimento
+            Ponto[][] partes = { Parte(0, 0, 2500, 5000, acimaDoNivelMm + 2000), Parte(0, 0, 2500, 5000, acimaDoNivelMm) };
+            Assert.Equal(conta, RegrasDaLeitura.AreaDaVaga(partes, NivelMm) != null);
+        }
+
+        [Fact]
+        public void VagaSemPontosNaoTemArea()
+        {
+            Assert.Null(RegrasDaLeitura.AreaDaVaga(new Ponto[0][], NivelMm));
+        }
+
+        // Papéis
+
+        private static IReadOnlyDictionary<TipoLido, int> Fonte(params (TipoLido Tipo, int Quantos)[] contagem) =>
+            contagem.ToDictionary(c => c.Tipo, c => c.Quantos);
+
+        private static readonly IReadOnlyDictionary<TipoLido, int> SoArquitetura = Fonte(
+            (TipoLido.Piso, 40), (TipoLido.Parede, 900), (TipoLido.Vao, 500), (TipoLido.Forro, 300),
+            (TipoLido.PilarArquitetonico, 12), (TipoLido.Generico, 4000));
+        private static readonly IReadOnlyDictionary<TipoLido, int> SoEstrutura = Fonte(
+            (TipoLido.Piso, 60), (TipoLido.Viga, 800), (TipoLido.PilarEstrutural, 350), (TipoLido.Parede, 20),
+            (TipoLido.Escada, 8), (TipoLido.Vao, 0), (TipoLido.Forro, 0));
+
+        private static void AssertPapeis(IReadOnlyDictionary<TipoLido, int>[] fontes, params PapelDaFonte[] esperados)
+        {
+            Assert.Equal(esperados, RegrasDaLeitura.Papeis(fontes));
+        }
+
+        [Fact]
+        public void ArquiteturaEEstruturaSeparadasTemCadaUmaOSeuPapel()
+        {
+            AssertPapeis(new[] { SoArquitetura, SoEstrutura }, PapelDaFonte.Arq, PapelDaFonte.Est);
+            AssertPapeis(new[] { SoEstrutura, SoArquitetura }, PapelDaFonte.Est, PapelDaFonte.Arq);
+        }
+
+        [Fact]
+        public void ArquivoComTudoEhDasDuas()
+        {
+            AssertPapeis(new[] { Fonte((TipoLido.Piso, 60), (TipoLido.Viga, 800), (TipoLido.Vao, 500)) }, PapelDaFonte.ArqEEst);
+            AssertPapeis(new[] { Fonte((TipoLido.PilarEstrutural, 350), (TipoLido.Forro, 300)) }, PapelDaFonte.ArqEEst);
+        }
+
+        [Fact]
+        public void ModeloHidraulicoEhIgnorado()
+        {
+            var hidraulico = Fonte((TipoLido.Generico, 700), (TipoLido.Barra, 5), (TipoLido.Piso, 0));
+            AssertPapeis(new[] { hidraulico, Fonte(), SoArquitetura },
+                PapelDaFonte.Ignorar, PapelDaFonte.Ignorar, PapelDaFonte.ArqEEst);
+        }
+
+        [Fact]
+        public void VinculoDescarregadoEhDasDuasAteOUsuarioIgnorar()
+        {
+            AssertPapeis(new[] { null, SoEstrutura, SoArquitetura }, PapelDaFonte.ArqEEst, PapelDaFonte.Est, PapelDaFonte.Arq);
+            // sozinho, ele não conta como a estrutura da outra fonte
+            AssertPapeis(new[] { SoArquitetura, null }, PapelDaFonte.ArqEEst, PapelDaFonte.ArqEEst);
+        }
+
+        [Theory]
+        [InlineData(TipoLido.Piso, PapelDaFonte.Arq)]
+        [InlineData(TipoLido.PilarArquitetonico, PapelDaFonte.Arq)]
+        [InlineData(TipoLido.Parede, PapelDaFonte.Arq)]
+        [InlineData(TipoLido.Vao, PapelDaFonte.Arq)]
+        [InlineData(TipoLido.Forro, PapelDaFonte.Arq)]
+        [InlineData(TipoLido.Escada, PapelDaFonte.Arq)]
+        [InlineData(TipoLido.Rampa, PapelDaFonte.Arq)]
+        [InlineData(TipoLido.Viga, PapelDaFonte.Est)]
+        [InlineData(TipoLido.PilarEstrutural, PapelDaFonte.Est)]
+        [InlineData(TipoLido.Fundacao, PapelDaFonte.Ignorar)]
+        [InlineData(TipoLido.Barra, PapelDaFonte.Ignorar)]
+        [InlineData(TipoLido.Vaga, PapelDaFonte.Ignorar)]
+        [InlineData(TipoLido.Generico, PapelDaFonte.Ignorar)]
+        public void UmElementoSoJaDaPapelAFonte(TipoLido tipo, PapelDaFonte esperado)
+        {
+            AssertPapeis(new[] { Fonte((tipo, 1)), SoEstrutura }, esperado, PapelDaFonte.Est);
+        }
+
+        // Pavimentos
+
+        private static void AssertPavimentos(double[] esperados, IEnumerable<double> niveisMm,
+            IEnumerable<(double TopoMm, double AreaM2)> pisos, double daVistaMm)
+        {
+            Assert.Equal(esperados, RegrasDaLeitura.Pavimentos(niveisMm, pisos.ToList(), daVistaMm));
+            // na outra ordem de leitura, e com cada nível repetido
+            Assert.Equal(esperados,
+                RegrasDaLeitura.Pavimentos(niveisMm.Reverse().Concat(niveisMm), pisos.Reverse().ToList(), daVistaMm));
+        }
+
+        private static readonly double[] Niveis = { 0, -520, 1440, 3000, 6000, 7500 };
+        private static readonly (double TopoMm, double AreaM2)[] Pisos =
+            { (0, 400), (-520, 66.8), (1440, 3), (3000, 380), (6000, 14.5) };
+
+        [Theory]
+        [InlineData(0, new double[] { 0, 3000, 6000 })] // calçada e patamar saem
+        [InlineData(7500, new double[] { 0, 3000, 6000, 7500 })] // sem piso, e a exatos 1,5 m do vizinho
+        [InlineData(-520, new double[] { -520, 3000, 6000 })] // o da vista fica no lugar do vizinho, mesmo com menos área
+        public void PavimentosSaoOsNiveisComPisoEODaVista(double daVistaMm, double[] esperados)
+        {
+            AssertPavimentos(esperados, Niveis, Pisos, daVistaMm);
+        }
+
+        // Um pavimento a 20 m da vista, só com estes pisos.
+        private static bool EhPavimento(double nivelMm, params (double TopoMm, double AreaM2)[] pisos) =>
+            RegrasDaLeitura.Pavimentos(new[] { nivelMm, nivelMm - 20000 }, pisos, nivelMm - 20000).Contains(nivelMm);
+
+        [Fact]
+        public void PavimentoTem10M2SomandoOsPisos()
+        {
+            Assert.True(EhPavimento(3000, (3000, 10)));
+            Assert.False(EhPavimento(3000, (3000, 9.99)));
+            Assert.True(EhPavimento(3000, (2950, 6), (3000, 4)));
+            Assert.True(EhPavimento(3000, Enumerable.Repeat((3000.0, 0.1), 100).ToArray())); // a soma dá 9,99999999999998
+        }
+
+        [Theory]
+        [InlineData(3500 + Ruido, true)]
+        [InlineData(2500 - Ruido, true)]
+        [InlineData(3501, false)]
+        [InlineData(2499, false)]
+        public void PisoContaParaONivelAAte500MmDoTopoDele(double topoMm, bool conta)
+        {
+            Assert.Equal(conta, EhPavimento(3000, (topoMm, 400)));
+        }
+
+        [Fact]
+        public void PisoContaSoParaONivelMaisProximo()
+        {
+            // o topo em 480 alcança os dois níveis, mais perto do de cima; se contasse nos dois, o de baixo passaria à frente
+            AssertPavimentos(new double[] { -9000, 900 }, new double[] { 0, 900 },
+                new (double, double)[] { (480, 60), (0, 50) }, -9000);
+            // à mesma distância dos dois, vale o de baixo, em qualquer ordem de leitura
+            AssertPavimentos(new double[] { -9000, 0 }, new double[] { 0, 900 }, new (double, double)[] { (450, 60) }, -9000);
+        }
+
+        [Theory]
+        [InlineData(1499, new double[] { -9000, 1499 })]
+        [InlineData(1500 - Ruido, new double[] { -9000, 0, 1500 - Ruido })]
+        public void DeDoisAMenosDe1500MmFicaODeMaiorArea(double deCimaMm, double[] esperados)
+        {
+            AssertPavimentos(esperados, new[] { 0, deCimaMm }, new[] { (0, 100), (deCimaMm, 100.5) }, -9000);
+        }
+
+        [Fact]
+        public void NoEmpateDeAreaFicaONivelDeBaixo()
+        {
+            AssertPavimentos(new double[] { -9000, 0 }, new double[] { 0, 1000 },
+                new (double, double)[] { (0, 100), (1000, 100) }, -9000);
+        }
+
+        [Fact]
+        public void NivelQueJaSaiuNaoTiraOVizinho()
+        {
+            // o do meio perde para o de baixo e não pode levar junto o de cima, a 2 m do que ficou
+            AssertPavimentos(new double[] { -9000, 0, 2000 }, new double[] { 0, 1000, 2000 },
+                new (double, double)[] { (2000, 100), (1000, 200), (0, 300) }, -9000);
+        }
+
+        [Fact]
+        public void SemPisoFicaSoONivelDaVista()
+        {
+            AssertPavimentos(new double[] { 3000 }, new double[] { 0, 3000 }, new (double, double)[0], 3000);
+            AssertPavimentos(new double[] { 3000 }, new double[0], new (double, double)[] { (3000, 400) }, 3000);
+        }
+    }
+}
