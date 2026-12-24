@@ -9,7 +9,8 @@ using Xunit;
 namespace TrichesMEP.Hidro.Core.Tests.Shafts
 {
     /// <summary>Um pavimento no nível 12000, com o piso acabado em 12030 e o fundo da laje em 14850. A laje tem um furo de 3 m,
-    /// de (1000, 1000) a (4000, 4000).</summary>
+    /// de (1000, 1000) a (4000, 4000). Numa faixa mais estreita que o shaft, de (1900, 5000) a (2100, 8000), o piso acabado sobe
+    /// a 12060.</summary>
     public sealed class ShaftAInserirTests
     {
         private static readonly string[] Nenhum = new string[0];
@@ -18,6 +19,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             new PavimentoLido(12000, 15000, new[]
             {
                 PredioFicticio.Bloco("Piso 1", CategoriaDoPrisma.Piso, 0, 0, 10000, 8000, 12000, 12030),
+                PredioFicticio.Bloco("Piso 2", CategoriaDoPrisma.Piso, 1900, 5000, 2100, 8000, 12030, 12060),
                 new Prisma("Laje 1", CategoriaDoPrisma.Laje, new RegiaoEmPlanta(PredioFicticio.Retangulo(0, 0, 10000, 8000),
                     new[] { PredioFicticio.Retangulo(1000, 1000, 4000, 4000) }), 14850, 15000),
             }), new AlturasInformadas(null, alturaAteALajeMm, false, false));
@@ -54,6 +56,15 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void OPisoAcabadoEhODoCentroDoLocal()
+        {
+            ShaftAInserir shaft = Preparar(Local(2000, 6000));
+
+            Assert.Equal(12060, shaft.Base.Z);
+            Assert.Equal(14850 - 12060, shaft.AlturaMm);
+        }
+
+        [Fact]
         public void UmSemLajePorPertoRecusaTodosEDizQual()
         {
             var recusa = Assert.Throws<InvalidOperationException>(() => ShaftAInserir.Preparar(
@@ -70,6 +81,13 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Fact]
         public void OReprovadoNaoEntra() => Assert.Throws<ArgumentException>(() =>
             Preparar(Analisado(Local(6000, 2000).Local, MotivoDeDescarte.SemRota)));
+
+        [Theory]
+        [InlineData("SH-01")]
+        [InlineData("")] // família com o código vazio
+        public void OJaInseridoNaoEntra(string codigo) => Assert.Throws<ArgumentException>(() => Preparar(new LocalAnalisado(
+            Local(6000, 2000).Local, new VerificacaoDoLocal(MotivoDeDescarte.Nenhum, null, codigo, Nenhum), Local(6000, 2000).Trecho1,
+            null, Nenhum, redes: 1)));
 
         [Theory]
         [InlineData(0)]

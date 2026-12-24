@@ -11,6 +11,9 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
     /// <summary>Operações das Ferramentas MEP sobre o modelo. Rodam dentro da transação do comando, que reverte tudo na falha.</summary>
     internal static class OperacoesMep
     {
+        /// <summary>Giro menor que isto não é aplicado.</summary>
+        internal const double GiroMinimoRadianos = 1e-9;
+
         /// <summary>Roda <paramref name="corpo"/> numa transação só: exceção ou falha do Revit revertem tudo. Quando
         /// <paramref name="falhas"/> é criado com <c>dialogoDoRevit</c>, o erro do Revit vai para o diálogo nativo, como no
         /// plugin de referência: a solução escolhida ali (por exemplo, Desconectar) é aplicada, e Cancelar reverte.</summary>
@@ -32,7 +35,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             if (alinhar)
             {
                 var giro = MovimentoMep.ParaOpor(par);
-                if (Math.Abs(giro.Radianos) > 1e-9) Girar(d, grupo, giro.PivoMm, giro.Eixo, giro.Radianos);
+                if (Math.Abs(giro.Radianos) > GiroMinimoRadianos) Girar(d, grupo, giro.PivoMm, giro.Eixo, giro.Radianos);
             }
             Mover(d, grupo, MovimentoMep.Translacao(par));
         }

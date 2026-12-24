@@ -12,7 +12,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         private ShaftAInserir(LocalAnalisado analisado, string codigo, AlturasDoPavimento alturas)
         {
-            if (analisado.ComprimentoMm == null) throw new ArgumentException("O local reprovado não tem rota e não entra no modelo.");
+            if (analisado.ComprimentoMm == null || analisado.Verificacao.JaInserido != null)
+                throw new ArgumentException("Só entra no modelo o local com rota e ainda não inserido.");
             LocalDeShaft local = analisado.Local;
             MedidaDeAltura piso = alturas.PisoAcabado(local.Centro);
             MedidaDeAltura altura = MedidaDeAltura.Entre(piso, alturas.FundoDaLaje(local.Centro));

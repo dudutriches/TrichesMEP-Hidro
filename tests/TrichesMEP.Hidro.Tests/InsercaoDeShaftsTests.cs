@@ -18,7 +18,7 @@ namespace TrichesMEP.Hidro.Tests
         {
             var esperados = new Dictionary<string, object>
             {
-                ["Largura"] = 530.0, ["Profundidade"] = 210.0, ["Altura"] = 2820.0, ["ComprimentoDaRota"] = 12400.0,
+                ["Largura"] = 530.0, ["Profundidade"] = 210.0, ["Altura"] = 2820.0, ["ComprimentoDaRota"] = 12400.0 + 5000,
                 ["SobraDeQueda"] = -136.0, ["Codigo"] = "SH-02", ["Prumadas"] = "Esgoto 1001, DN 100",
                 ["VigasNoCaminho"] = "1: Viga 11", ["Situacao"] = "Sugerido",
                 ["Observacoes"] = "Não conferido: Pendência.\r\nDo local.\r\nDa análise.",
@@ -35,7 +35,8 @@ namespace TrichesMEP.Hidro.Tests
             var local = new LocalAnalisado(
                 new LocalDeShaft(new Ponto(6000, 2000, 0), new Ponto(1, 0, 0), dimensoes, "Pilar 1", 0, doUsuario: false),
                 new VerificacaoDoLocal(MotivoDeDescarte.Nenhum, null, null, new string[0]),
-                new[] { new Rota(new Ponto[0], 12400, -135.8, new[] { "Viga 11" }, new string[0]) }, null, new[] { "Do local." }, redes: 1);
+                new[] { new Rota(new Ponto[0], 12400, -135.8, new[] { "Viga 11" }, new string[0]) },
+                new Rota(new Ponto[0], 5000, 90, new string[0], new string[0]), new[] { "Do local." }, redes: 1);
             var resultado = new ResultadoDaAnalise(new[] { local }, new LocalAnalisado[0], new[] { "Pendência." }, new[] { "Da análise." },
                 new AlturasDoPavimento(pavimento, AlturasInformadas.Nenhuma), null);
             ShaftAInserir shaft = ShaftAInserir.Preparar(resultado.Locais, new[] { "SH-01" }, resultado.AlturasDoAnalisado).Single();
