@@ -710,6 +710,28 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void LajeDoPisoMenorQueADoTetoDeixaForaDaLaje()
+        {
+            // a laje do teto cobre o prédio inteiro; a do piso começa em x = 3000
+            GeradorDeCandidatos gerador = GeradorCom(Bloco("L0", CategoriaDoPrisma.Laje, 3000, 0, 10000, 8000, -150, 0));
+            AssertDescarte(MotivoDeDescarte.ForaDaLaje, null, NoAmbienteDe(gerador));
+            AssertLivre(gerador.Verificar(gerador.DoUsuario(new Ponto(4000, 2000, 0), Lado210)));
+        }
+
+        [Fact]
+        public void ReentranciaMaisEstreitaQueOShaftEhForaDaLaje()
+        {
+            // recorte de 150 mm na laje do piso, do sul até y = 1960: os cantos e o centro do local ficam sobre a laje, e o
+            // meio do lado sul, dentro do recorte, a mais de 50 mm da borda dele
+            var laje = new Prisma("L0", CategoriaDoPrisma.Laje, new RegiaoEmPlanta(new[]
+            {
+                new Ponto(0, 0, 0), new Ponto(1925, 0, 0), new Ponto(1925, 1960, 0), new Ponto(2075, 1960, 0),
+                new Ponto(2075, 0, 0), new Ponto(10000, 0, 0), new Ponto(10000, 8000, 0), new Ponto(0, 8000, 0),
+            }), -150, 0);
+            AssertDescarte(MotivoDeDescarte.ForaDaLaje, null, NoAmbienteDe(GeradorCom(laje)));
+        }
+
+        [Fact]
         public void AberturaExistenteSoAvisa()
         {
             var lajeComFuro = new Prisma("L0", CategoriaDoPrisma.Laje, new RegiaoEmPlanta(PredioFicticio.Retangulo(0, 0, 10000, 8000),
@@ -828,17 +850,17 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [InlineData(true)]
         public void DescartaPortaOuJanela(bool aoLongoDeY)
         {
-            // a 500 mm, dos dois lados
-            AssertDescarte(MotivoDeDescarte.PortaOuJanela, "J1", NoAmbienteDe(GeradorCom(Porta(2605, aoLongoDeY))));
-            AssertDescarte(MotivoDeDescarte.PortaOuJanela, "J1", NoAmbienteDe(GeradorCom(Porta(1295, aoLongoDeY))));
+            // a 599 mm, dos dois lados
+            AssertDescarte(MotivoDeDescarte.PortaOuJanela, "J1", NoAmbienteDe(GeradorCom(Porta(2704, aoLongoDeY))));
+            AssertDescarte(MotivoDeDescarte.PortaOuJanela, "J1", NoAmbienteDe(GeradorCom(Porta(1196, aoLongoDeY))));
         }
 
         [Theory]
         [InlineData(false)]
         [InlineData(true)]
-        public void PortaA700NaoDescarta(bool aoLongoDeY)
+        public void PortaA601NaoDescarta(bool aoLongoDeY)
         {
-            AssertLivre(NoAmbienteDe(GeradorCom(Porta(2805, aoLongoDeY))));
+            AssertLivre(NoAmbienteDe(GeradorCom(Porta(2706, aoLongoDeY))));
         }
 
         [Theory]
@@ -939,13 +961,43 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal(new[] { "Parede no pavimento de baixo: W9", Solto }, verificacao.Avisos);
         }
 
-        [Fact]
-        public void ValeOPrimeiroMotivoNaOrdem()
+        [Theory]
+        [InlineData(15, false)]
+        [InlineData(25, true)]
+        public void ParedeLeveAbaixoAte20mmNaoAvisa(double avancoMm, bool avisa)
         {
-            GeradorDeCandidatos gerador = Gerador(
-                PredioFicticio.Com(Bloco("W2", CategoriaDoPrisma.ParedeLeve, 2050, 0, 2150, 8000), VigaDoPiso(100), Porta(2200)),
-                Abaixo(Bloco("P7", CategoriaDoPrisma.Pilar, 1900, 1900, 2100, 2100, -3150, -150)));
-            AssertDescarte(MotivoDeDescarte.Obstruido, "W2", NoAmbienteDe(gerador));
+            Prisma parede = Bloco("W9", CategoriaDoPrisma.ParedeLeve, 2105 - avancoMm, 0, 2300, 8000, -3150, -150);
+            Assert.Equal(avisa, NoAmbienteDe(Gerador(abaixo: Abaixo(parede))).Avisos.Contains("Parede no pavimento de baixo: W9"));
+        }
+
+        [Theory]
+        [InlineData(MotivoDeDescarte.ForaDaLaje, MotivoDeDescarte.AreaSemShaft)]
+        [InlineData(MotivoDeDescarte.AreaSemShaft, MotivoDeDescarte.Obstruido)]
+        [InlineData(MotivoDeDescarte.Obstruido, MotivoDeDescarte.PortaOuJanela)]
+        [InlineData(MotivoDeDescarte.PortaOuJanela, MotivoDeDescarte.VigaDoPiso)]
+        [InlineData(MotivoDeDescarte.VigaDoPiso, MotivoDeDescarte.EstruturaAbaixo)]
+        public void ValeOPrimeiroMotivoNaOrdem(MotivoDeDescarte primeiro, MotivoDeDescarte segundo)
+        {
+            // cada motivo com a sua causa sobre o local do ambiente
+            MotivoDeDescarte Com(params MotivoDeDescarte[] motivos)
+            {
+                var causas = new Dictionary<MotivoDeDescarte, Prisma>
+                {
+                    [MotivoDeDescarte.ForaDaLaje] = Bloco("L0", CategoriaDoPrisma.Laje, 3000, 0, 10000, 8000, -150, 0),
+                    [MotivoDeDescarte.Obstruido] = Bloco("W2", CategoriaDoPrisma.ParedeLeve, 2050, 0, 2150, 8000),
+                    [MotivoDeDescarte.PortaOuJanela] = Porta(2200),
+                    [MotivoDeDescarte.VigaDoPiso] = VigaDoPiso(100),
+                };
+                return NoAmbienteDe(Gerador(
+                    PredioFicticio.Com(motivos.Where(causas.ContainsKey).Select(m => causas[m]).ToArray()),
+                    motivos.Contains(MotivoDeDescarte.EstruturaAbaixo)
+                        ? Abaixo(Bloco("P7", CategoriaDoPrisma.Pilar, 1900, 1900, 2100, 2100, -3150, -150)) : null,
+                    motivos.Contains(MotivoDeDescarte.AreaSemShaft)
+                        ? new[] { new RegiaoEmPlanta(PredioFicticio.Retangulo(2100, 2100, 3000, 3000)) } : null)).Motivo;
+            }
+
+            Assert.Equal(segundo, Com(segundo));
+            Assert.Equal(primeiro, Com(primeiro, segundo));
         }
 
         [Fact]
