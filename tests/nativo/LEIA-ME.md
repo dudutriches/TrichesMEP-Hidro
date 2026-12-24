@@ -30,6 +30,10 @@ O verificador inclui 11 casos com uma Ponte simulada. Para conferir a limpeza is
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\nativo\integracao\limpeza.tests.ps1
 ```
 
+## Analisar Shafts
+
+A sonda de [shafts](shafts/LEIA-ME.md) confere a leitura do pavimento em projetos criados na hora, sem modelo de bancada. Só vai ao Revit com a autorização do usuário.
+
 ## Traçar Ramal
 
 Harness que exercita o Traçar Ramal dentro do Revit 2023: lê o estado da sessão interativa, envia mouse e teclado reais e confere o modelo antes e depois. Não roda no CI. Depende de um Revit aberto, da Ponte (add-in local que executa DLLs de comando no Revit) e de uma cópia própria de um modelo de ensaio.
