@@ -11,6 +11,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 {
     /// <summary>Tubo DN 100, com 110 mm por fora, descida de 80 mm na curva e 1% de declividade. No prédio fictício, o eixo
     /// parte de 2865 e não pode descer de 2635.</summary>
+    [Collection(EstudoDeReferenciaTests.ForaDoTesteDeDesempenho)]
     public sealed class BuscaDeRotasTests
     {
         private const double ExternoMm = 110, DescidaDaCurvaMm = 80, Declividade = 1, LadoDoShaftMm = 210, LadoDaCelulaMm = 100;
@@ -178,6 +179,18 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         {
             PavimentoLido pavimento = PredioFicticio.Com(Bloco("W1", CategoriaDoPrisma.ParedeLeve, 4000, 0, 4150, 8000, 0, 2550));
             Assert.Empty(RotaDe(Rotear(pavimento, A, B)).ParedesAtravessadas);
+        }
+
+        [Theory]
+        [InlineData(CategoriaDoPrisma.ParedeEstrutural)]
+        [InlineData(CategoriaDoPrisma.Pilar)]
+        [InlineData(CategoriaDoPrisma.NaoClassificado)]
+        public void EstruturaAbaixoDoForroNaoBloqueia(CategoriaDoPrisma categoria)
+        {
+            // Mureta de 1,10 m de fachada a fachada, entre a prumada e o shaft.
+            Rota rota = RotaDe(Rotear(PredioFicticio.Com(Bloco("M1", categoria, 3000, 0, 3200, 8000, 0, 1100)), A, B));
+            Assert.Empty(rota.Vigas);
+            Assert.Equal(RotaDe(Rotear(PredioFicticio.Padrao(), A, B)).ComprimentoMm, rota.ComprimentoMm);
         }
 
         [Fact]
@@ -356,6 +369,31 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             AssertSemRota(SituacaoDaBusca.SemRota, busca.Ate(Shaft(B)));
         }
 
+        [Theory]
+        [InlineData(5300, true)] // o centro livre mais próximo fica a 450 mm da prumada, em x = 5450
+        [InlineData(5400, false)] // a 550 mm
+        public void PrumadaParteDeAte500mm(double faceLesteDoPilarMm, bool temPartida)
+        {
+            PavimentoLido pavimento = PredioFicticio.Com(Bloco("P1", CategoriaDoPrisma.Pilar, 4000, 3000, faceLesteDoPilarMm, 5000, 0));
+            BuscaDeRotas busca = Buscar(pavimento, Em(5000, 4050));
+            Assert.Equal(temPartida, busca.TemPartida);
+            Assert.Equal(temPartida, busca.PartidaDeslocada);
+            Assert.Equal(temPartida ? 450 : 0, busca.DaPrumadaAPartidaMm);
+        }
+
+        [Theory]
+        [InlineData(100550, SituacaoDaBusca.SemQueda)] // a 99,5 m da prumada: a 1%, a queda não cabe no entreforro
+        [InlineData(101550, SituacaoDaBusca.SemRota)] // a 100,5 m: fora da grade
+        public void AGradeVaiAte100mDaPrumada(double xDoShaftMm, SituacaoDaBusca esperada)
+        {
+            var lajeEstreita = new PavimentoLido(0, 3150, new[]
+            {
+                Bloco("L1", CategoriaDoPrisma.Laje, 0, 0, 150000, 2000, 3000, 3150),
+                Bloco("F1", CategoriaDoPrisma.Forro, 0, 0, 150000, 2000, 2500, 2550),
+            });
+            AssertSemRota(esperada, Buscar(lajeEstreita, Em(1050, 1050)).Ate(Celula(xDoShaftMm)));
+        }
+
         [Fact]
         public void RotaDoDestinoParteDoShaft()
         {
@@ -427,6 +465,39 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 Assert.Equal(new[] { "V1" }, rota.Vigas);
             });
 
+        /// <summary>Da prumada, em (1050, 1050), ao shaft, em (7050, 1050), o caminho reto passa sob a viga V1, que rebaixa o
+        /// eixo, e o desvio contorna a ponta dela, em y = 5000, com 11,6 m. Os dois se juntam na única célula que a parede
+        /// deixa livre, e depois dela há um forro alto de fachada a fachada.</summary>
+        private static ResultadoDaBusca PelaVigaOuPeloDesvio(double fundoDaVigaMm, double topoDoForroNoDesvioMm,
+            double topoDoForroAltoMm) => Buscar(PredioFicticio.Com(
+                Bloco("V1", CategoriaDoPrisma.Viga, 3000, 0, 3200, 5000, fundoDaVigaMm, 3150),
+                Bloco("F2", CategoriaDoPrisma.Forro, 3000, 5000, 3200, 8000, topoDoForroNoDesvioMm - 50, topoDoForroNoDesvioMm),
+                Bloco("W1", CategoriaDoPrisma.ParedeEstrutural, 6000, 0, 6200, 915, 0),
+                Bloco("W2", CategoriaDoPrisma.ParedeEstrutural, 6000, 1185, 6200, 8000, 0),
+                Bloco("F3", CategoriaDoPrisma.Forro, 6500, 0, 6700, 8000, topoDoForroAltoMm - 50, topoDoForroAltoMm)),
+                Em(1050, 1050)).Ate(Celula(7050));
+
+        [Theory]
+        [InlineData(2864, SituacaoDaBusca.ComRota)] // o desvio chega 11,4 mm mais alto
+        [InlineData(2866, SituacaoDaBusca.SemQueda)] // 9,4 mm: a chegada mais longa não é guardada
+        public void ChegadaMaisLongaSoFicaComMaisDe10mmDeGanho(double fundoDaVigaMm, SituacaoDaBusca esperada)
+        {
+            // No shaft, o eixo do desvio estaria em 2749,4, e o do caminho reto, 126 mm abaixo do fundo da viga. Sobre o forro
+            // alto, o eixo não pode descer de 2748: só o desvio cabe.
+            Assert.Equal(esperada, PelaVigaOuPeloDesvio(fundoDaVigaMm, topoDoForroNoDesvioMm: 2550, topoDoForroAltoMm: 2663).Situacao);
+        }
+
+        [Fact]
+        public void ChegadaMaisLongaFicaSoPelaAltura()
+        {
+            // O forro do desvio, com o topo em 2672, deixa 55 mm de sobra, pouco mais que os 51 a 47 mm do caminho reto junto
+            // à passagem. O eixo do desvio é que chega 74 mm mais alto, e só ele cabe sobre o forro alto, que pede 2720.
+            Rota rota = RotaDe(PelaVigaOuPeloDesvio(fundoDaVigaMm: 2800, topoDoForroNoDesvioMm: 2672, topoDoForroAltoMm: 2635));
+            Assert.Empty(rota.Vigas);
+            Assert.InRange(rota.ComprimentoMm, 11600, 11700);
+            Assert.InRange(rota.SobraMm, 31, 32);
+        }
+
         [Fact]
         public void DesviaDoForroAltoNoCaminho()
         {
@@ -486,13 +557,16 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         public void VoltaSemQuedaEhSemQueda() => AssertSemRota(SituacaoDaBusca.SemQueda,
             BuscarDoDestino(PredioFicticio.ComVigas((2725, 3150)), Shaft(Em(7200))).Ate(Shaft(A)));
 
-        [Fact]
-        public void NoEmpateValeACelulaMaisProximaDoCentro()
+        [Theory]
+        [InlineData(850, 6450)] // sobras de 176, 175 e 174 mm, no mesmo degrau de 10 mm: vale a do centro
+        [InlineData(350, 6350)] // 171, 170 e 169 mm: a do centro fica um degrau abaixo das outras
+        public void NoEmpateValeACelulaMaisProximaDoCentro(double xDaPrumadaMm, double xDaChegadaMm)
         {
-            // Cinco células, de x = 6250 a 6650. As três primeiras ficam a até 200 mm da mais curta, com sobra de 178 a 176.
-            Rota rota = RotaDe(Buscar(PredioFicticio.Padrao(), Em(1050, 1050)).Ate(PredioFicticio.Retangulo(6200, 1000, 6700, 1100)));
-            Assert.Equal(6450, rota.Pontos[rota.Pontos.Count - 1].X);
-            Assert.Equal(5400, rota.ComprimentoMm, 3);
+            // Cinco células, de x = 6250 a 6650. As três primeiras ficam a até 200 mm da mais curta.
+            Rota rota = RotaDe(Buscar(PredioFicticio.Padrao(), Em(xDaPrumadaMm, 1050))
+                .Ate(PredioFicticio.Retangulo(6200, 1000, 6700, 1100)));
+            Assert.Equal(xDaChegadaMm, rota.Pontos[rota.Pontos.Count - 1].X);
+            Assert.Equal(xDaChegadaMm - xDaPrumadaMm, rota.ComprimentoMm, 3);
         }
 
         [Fact]
