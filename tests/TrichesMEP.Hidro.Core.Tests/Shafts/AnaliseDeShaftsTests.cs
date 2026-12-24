@@ -178,6 +178,16 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void SemDescidaDaCurvaOTuboAindaGuardaAFolgaDaLaje()
+        {
+            // Entreforro de 160 mm: o tubo de 110 pede 30 mm de folga em cima e 30 embaixo, mesmo sem descida.
+            string texto = RecusaSoAoExecutar(Pedido(PredioFicticio.Com(Forro(2840)), descidaDaCurvaMm: 0));
+
+            Assert.Contains("160 mm", texto);
+            Assert.Contains("170 mm", texto);
+        }
+
+        [Fact]
         public void SomaOsTrechosDeTodasAsPrumadas()
         {
             LocalAnalisado local = ViavelDoUsuario(Pedido(abaixo: Abaixo(),

@@ -165,7 +165,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// entreforro do pavimento basta na saída.</summary>
         private static string EntreforroBaixo(AlturasDoPavimento alturas, PrumadaDeEntrada prumada, double descidaDaCurvaMm)
         {
-            double naSaidaMm = prumada.DiametroExternoDoDesvioMm + descidaDaCurvaMm + GradeDeRotas.FolgaDeObstaculoMm;
+            // Acima do tubo, a descida da curva ou a folga que ele guarda da laje, a maior; abaixo, a folga do forro.
+            double naSaidaMm = prumada.DiametroExternoDoDesvioMm + Math.Max(descidaDaCurvaMm, GradeDeRotas.FolgaDeObstaculoMm) +
+                GradeDeRotas.FolgaDeObstaculoMm;
             return alturas.Entreforro.MaximoMm >= naSaidaMm ? null :
                 $"O maior entreforro do pavimento tem {Numero(alturas.Entreforro.MaximoMm)} mm. O tubo de " +
                 $"{Numero(prumada.DiametroExternoDoDesvioMm)} mm precisa de {Numero(naSaidaMm)} mm na saída da prumada e de mais " +
