@@ -39,6 +39,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public static (IReadOnlyList<PrumadaDeEntrada> Prumadas, IReadOnlyList<string> Avisos) Juntar(
             IReadOnlyList<TuboDaSelecao> tubos, double nivelDeCimaMm, double? declividadePercentual)
         {
+            if (!Medida.Finito(nivelDeCimaMm)) throw new ArgumentException("O nível de cima precisa ser finito.", nameof(nivelDeCimaMm));
             var prumadas = new List<PrumadaDeEntrada>();
             var avisos = new List<string>();
             foreach (List<TuboDaSelecao> pedacos in PorPrumada(tubos))

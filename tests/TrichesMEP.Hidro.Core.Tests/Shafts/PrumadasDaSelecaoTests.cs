@@ -20,8 +20,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         };
 
         private static TuboDaSelecao Tubo(int id, double x = 1000, double topoMm = NivelDeCimaMm, double dnMm = 100,
-            double? externoMm = 110, RedeDaPrumada rede = RedeDaPrumada.Esgoto) =>
-            new TuboDaSelecao(id, rede, new Ponto(x, 2000, 0), dnMm, externoMm, topoMm);
+            double? externoMm = 110, RedeDaPrumada rede = RedeDaPrumada.Esgoto, double y = 2000) =>
+            new TuboDaSelecao(id, rede, new Ponto(x, y, 0), dnMm, externoMm, topoMm);
 
         private static (IReadOnlyList<PrumadaDeEntrada> Prumadas, IReadOnlyList<string> Avisos) Juntar(params TuboDaSelecao[] tubos) =>
             PrumadasDaSelecao.Juntar(tubos, NivelDeCimaMm, null);
@@ -69,6 +69,11 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 Retrato(Assert.Single(Juntar(pedacos[primeiro], pedacos[segundo], pedacos[terceiro]).Prumadas)));
         }
 
+        /// <summary>A escolha começa pela ponta, e o 1 só entra no terceiro salto.</summary>
+        [Fact]
+        public void QuatroPedacosEmFilaSaoUmaPrumada() =>
+            Assert.Single(Juntar(Tubo(4, x: 1150), Tubo(1), Tubo(3, x: 1100), Tubo(2, x: 1050)).Prumadas);
+
         [Fact]
         public void RedesDiferentesNoMesmoEixoNaoSeJuntam() =>
             Assert.Equal(new[] { ("Esgoto 1", RedeDaPrumada.Esgoto), ("Ventilação 2", RedeDaPrumada.Ventilacao) },
@@ -85,6 +90,12 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [InlineData(37.4, 75, 1)]
         public void JuntaAMenosDeMetadeDoMenorDiametroExterno(double distanciaMm, double outroExternoMm, int prumadas) =>
             Assert.Equal(prumadas, Juntar(Tubo(1), Tubo(2, x: 1000 + distanciaMm, externoMm: outroExternoMm)).Prumadas.Count);
+
+        [Theory]
+        [InlineData(33, 44, 2)] // na diagonal, 55 mm
+        [InlineData(33, 43.9, 1)]
+        public void ADistanciaQueJuntaEhAEmPlanta(double dxMm, double dyMm, int prumadas) =>
+            Assert.Equal(prumadas, Juntar(Tubo(1), Tubo(2, x: 1000 + dxMm, y: 2000 + dyMm)).Prumadas.Count);
 
         [Theory]
         [InlineData(55, 2)]
@@ -112,6 +123,12 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
             Assert.Equal(esperados, Juntar(Tubo(1234, topoMm: 1500), Tubo(1240, topoMm: topoMm)).Avisos);
         }
+
+        [Theory]
+        [InlineData(5900, 0)]
+        [InlineData(5899.9, 1)]
+        public void OAvisoMedeAPartirDoNivelDeCimaInformado(double topoMm, int avisos) =>
+            Assert.Equal(avisos, PrumadasDaSelecao.Juntar(new[] { Tubo(1, topoMm: topoMm) }, 6000, null).Avisos.Count);
 
         [Fact]
         public void AOrdemDeSaidaEhADaPrimeiraEscolha() =>
@@ -147,5 +164,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [InlineData(1000, 100, 110, double.NaN)]
         public void TuboRecusaMedidaInvalida(double x, double dnMm, double externoMm, double topoMm) =>
             Assert.Throws<ArgumentException>(() => Tubo(1, x, topoMm, dnMm, externoMm));
+
+        [Fact]
+        public void NivelDeCimaInvalidoEhRecusado() =>
+            Assert.Throws<ArgumentException>(() => PrumadasDaSelecao.Juntar(new[] { Tubo(1) }, double.NaN, null));
     }
 }
