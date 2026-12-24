@@ -136,7 +136,7 @@ Sugestão editável, com os tubos em fila: largura = soma dos diâmetros externo
    - sem rota;
    - sem queda suficiente.
 4. Percorrer os locais na ordem da lista e manter um por face, sem que um se sobreponha a outro. No canto de duas paredes, uma fica com ele, e a outra, com o próximo lugar livre. O local achado no lugar de um Meu ponto não repete a linha dele. A lista mostra até 20. [usuario]
-5. Local que coincide com shaft "Sugerido" continua na lista, marcado "já inserido: SH-01", e não pode ser inserido de novo. O que só sobrepõe um sugerido recebe aviso e pode ser inserido. Os dois entram mesmo que a face já tenha um local, e não tiram dela o próximo lugar livre. Shaft "Descartado" é ignorado.
+5. Local que coincide com shaft "Sugerido" continua na lista, marcado "já inserido: SH-01", e não pode ser inserido de novo. O que só sobrepõe um sugerido recebe aviso e pode ser inserido. Os dois entram mesmo que a face já tenha um local, e não tiram dela o próximo lugar livre. O marcado entra antes dos outros: o vizinho que só sobrepõe o shaft não tira a linha dele. Shaft "Descartado" é ignorado.
 
 **Meu ponto** encosta na face mais próxima até 300 mm da borda do shaft; além da ponta da face, os 300 mm contam do clique. Se ali ele bater em outra parede, pilar ou shaft aprovado, vai para o lugar livre mais próximo, rente ao obstáculo ou na face seguinte ao alcance, sem atravessar parede: clicar perto de um canto põe o shaft no canto. [chamada do Claude] Mais longe, fica onde foi clicado, paralelo à face mais próxima, com o aviso "Solto no ambiente: pede aval da ARQ". Ele passa pelas mesmas verificações e, se reprovado, continua na lista com o motivo.
 

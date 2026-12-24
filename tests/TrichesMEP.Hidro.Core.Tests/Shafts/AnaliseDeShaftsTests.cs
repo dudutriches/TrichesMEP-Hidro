@@ -697,19 +697,30 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void LocalDoShaftInseridoFicaMesmoComVizinhoMaisBemColocado()
+        {
+            ResultadoDaAnalise resultado = AnalisarParedeDe6m(new ShaftExistente("SH-01", SituacaoDoShaft.Sugerido,
+                PredioFicticio.Retangulo(2500, 5790, 3350, 6000)));
+
+            // Os vizinhos que sobrepõem o marcado saem; a face dele ainda recebe o próximo lugar livre.
+            Assert.Equal(new[] { "2500 5790 3350 6000", "2000 6150 2850 6360", "3500 5790 4350 6000" }, Caixas(resultado));
+            Assert.Equal(new[] { "SH-01", null, null }, resultado.Locais.Select(l => l.Verificacao.JaInserido));
+        }
+
+        [Fact]
         public void ShaftDescartadoNaoPoeOutroLocalNaFace() =>
             Assert.Equal(2, AnalisarParedeDe6m(new ShaftExistente("SH-01", SituacaoDoShaft.Descartado,
                 PredioFicticio.Retangulo(3000, 5790, 3850, 6000))).Locais.Count);
 
-        [Fact]
-        public void LocalQueBateEmShaftInseridoContaNoLimiteDaLista()
+        [Theory]
+        [InlineData(1000, 5790, 0)] // no primeiro local da lista
+        [InlineData(7990, 6000, 19)] // numa face que, sem ele, o limite deixa de fora
+        public void LocalQueBateEmShaftInseridoContaNoLimiteDaLista(double oesteMm, double sulMm, int linha)
         {
-            LocalDeShaft primeiro = Analisar(Pedido(ComVinteEQuatroFaces())).Locais[0].Local;
+            ResultadoDaAnalise resultado = Analisar(Pedido(ComVinteEQuatroFaces(), existentes: new[] { new ShaftExistente("SH-01",
+                SituacaoDoShaft.Sugerido, PredioFicticio.Retangulo(oesteMm, sulMm, oesteMm + 210, sulMm + 210)) }));
 
-            ResultadoDaAnalise resultado = Analisar(Pedido(ComVinteEQuatroFaces(),
-                existentes: new[] { new ShaftExistente("SH-01", SituacaoDoShaft.Sugerido, primeiro.Retangulo) }));
-
-            Assert.Equal("SH-01", resultado.Locais[0].Verificacao.JaInserido);
+            Assert.Equal("SH-01", resultado.Locais[linha].Verificacao.JaInserido);
             Assert.Equal(20, resultado.Locais.Count);
         }
 

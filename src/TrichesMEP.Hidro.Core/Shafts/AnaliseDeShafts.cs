@@ -292,26 +292,27 @@ namespace TrichesMEP.Hidro.Core.Shafts
         }
 
         // Percorre em ordem: do achado sai o que se sobrepõe a um já mantido, o segundo de cada face e o que passa do limite.
-        // O ponto do usuário fica sempre, mesmo reprovado.
+        // O ponto do usuário fica sempre, mesmo reprovado. Os mantidos voltam na ordem da lista.
         private static List<LocalAnalisado> ManterNaLista(IReadOnlyList<LocalAnalisado> ordenados, IReadOnlyList<ShaftExistente> existentes)
         {
             List<LocalDeShaft> viaveisDoUsuario = ordenados.Where(l => l.Viavel && l.Local.DoUsuario).Select(l => l.Local).ToList();
             List<ShaftExistente> inseridos = existentes.Where(s => s.Situacao == SituacaoDoShaft.Sugerido).ToList();
-            var lista = new List<LocalAnalisado>();
+            var mantidos = new HashSet<LocalAnalisado>();
             var achados = new List<LocalDeShaft>();
             var ocupadas = new HashSet<(string Apoio, int Face)>();
-            foreach (LocalAnalisado analisado in ordenados)
+            // O que coincide com um shaft já inserido passa antes: nem o vizinho que só o sobrepõe nem o limite tiram a linha marcada.
+            foreach (LocalAnalisado analisado in ordenados.OrderBy(l => l.Verificacao.JaInserido == null))
             {
                 LocalDeShaft local = analisado.Local;
-                if (local.DoUsuario) { lista.Add(analisado); continue; }
+                if (local.DoUsuario) { mantidos.Add(analisado); continue; }
                 if (!analisado.Viavel || achados.Count == LocaisNaLista || achados.Any(a => a.Sobrepoe(local.Retangulo))) continue;
                 // O que bate num shaft já inserido entra mesmo com a face ocupada e não a ocupa.
                 if (!inseridos.Any(s => local.Sobrepoe(s.Retangulo)) && !ocupadas.Add((local.Apoio, local.Face))) continue;
                 achados.Add(local);
                 // No lugar de um ponto do usuário, o achado conta no limite e ocupa a face, mas a linha é a do ponto.
-                if (!viaveisDoUsuario.Any(u => u.Coincide(local.Retangulo))) lista.Add(analisado);
+                if (!viaveisDoUsuario.Any(u => u.Coincide(local.Retangulo))) mantidos.Add(analisado);
             }
-            return lista;
+            return ordenados.Where(mantidos.Contains).ToList();
         }
 
         /// <summary>Um local enquanto as buscas passam por ele.</summary>
