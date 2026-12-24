@@ -106,8 +106,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         }
 
         /// <summary>Os centros do shaft ao longo de uma face com comprimento para ele, do início ao fim: as duas pontas, rente
-        /// a cada impedimento que entra na faixa do shaft, de um lado e do outro, e os passos a um passo ou mais de toda
-        /// posição rente. Assim, todo vão livre em que o shaft cabe tem um local encostado em cada lado.</summary>
+        /// a cada impedimento que entra na faixa do shaft e a cada lado de furo dele, de um lado e do outro, e os passos a um
+        /// passo ou mais de toda posição rente. Assim, todo vão livre em que o shaft cabe tem um local encostado em cada lado.</summary>
         private List<double> CentrosNaFaceMm(FaceDeApoio face, DimensoesDoShaft dimensoes)
         {
             double larguraMm = dimensoes.LarguraMm, sobraMm = face.ComprimentoMm - larguraMm;
@@ -119,12 +119,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
             foreach (var impedimento in _impedimentos)
             {
                 var (avancoMm, avancoNaProfundidadeMm) = SoImpedeADescida(impedimento.Motivo) ? naDescida : (0, 0);
-                var extensao = face.ExtensaoNaFaixa(impedimento.Regiao, dimensoes.ProfundidadeMm, avancoNaProfundidadeMm);
-                if (extensao == null) continue;
-                foreach (double inicioMm in new[] { extensao.Value.DeMm + avancoMm - larguraMm, extensao.Value.AteMm - avancoMm })
-                    // A posição que cai fora da face, até o recuo de contato, vale a ponta.
-                    if (inicioMm >= -RecuoDeContatoMm && inicioMm <= sobraMm + RecuoDeContatoMm)
-                        rentes.Add(Math.Max(0, Math.Min(sobraMm, inicioMm)));
+                foreach (var (deMm, ateMm) in face.ExtensoesNaFaixa(impedimento.Regiao, dimensoes.ProfundidadeMm, avancoNaProfundidadeMm))
+                    foreach (double inicioMm in new[] { deMm + avancoMm - larguraMm, ateMm - avancoMm })
+                        // A posição que cai fora da face, até o recuo de contato, vale a ponta.
+                        if (inicioMm >= -RecuoDeContatoMm && inicioMm <= sobraMm + RecuoDeContatoMm)
+                            rentes.Add(Math.Max(0, Math.Min(sobraMm, inicioMm)));
             }
             var passos = new List<double>();
             for (double passoMm = PassoNaFaceMm; passoMm < sobraMm; passoMm += PassoNaFaceMm)

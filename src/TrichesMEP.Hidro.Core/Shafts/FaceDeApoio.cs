@@ -68,10 +68,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 aoLongoMm);
         }
 
-        /// <summary>De onde até onde, ao longo da face, a região ocupa a faixa do shaft. A região conta inteira, do primeiro ao
-        /// último ponto na faixa. Nulo quando não entra nela.</summary>
+        /// <summary>De onde até onde, ao longo da face, a região limita o shaft na faixa dele: primeiro a região inteira, do
+        /// primeiro ao último ponto na faixa, e depois cada lado de furo que entra nela, porque dentro do furo o shaft cabe.
+        /// Vazio quando a região não entra na faixa.</summary>
         /// <param name="avancoMm">Quanto a região pode avançar sob o shaft, na profundidade, sem impedir.</param>
-        internal (double DeMm, double AteMm)? ExtensaoNaFaixa(RegiaoEmPlanta regiao, double profundidadeMm, double avancoMm)
+        internal IEnumerable<(double DeMm, double AteMm)> ExtensoesNaFaixa(RegiaoEmPlanta regiao, double profundidadeMm, double avancoMm)
         {
             // Os quatro limites da faixa. Ao longo da face, ela passa das pontas: a parede que encosta numa ponta entra. Na
             // profundidade, é o que Verificar conta como encostado: o retângulo recuado, com a tolerância de Sobrepoe.
@@ -80,34 +81,44 @@ namespace TrichesMEP.Hidro.Core.Shafts
             double frenteMm = recuoMm + avancoMm - Tolerancia, fundoMm = profundidadeMm - frenteMm;
             // São faces × impedimentos: a caixa envolvente da região recusa aqui quase todos.
             Ponto[] faixa = { Em(inicioMm, frenteMm), Em(fimMm, frenteMm), Em(fimMm, fundoMm), Em(inicioMm, fundoMm) };
-            if (!regiao.Sobrepoe(faixa)) return null;
+            if (!regiao.Sobrepoe(faixa)) yield break;
+            IEnumerable<(double DeMm, double AteMm)> Recortes(IReadOnlyList<Ponto> borda) => borda
+                .Select((ponto, i) => RecorteNaFaixa(ponto, borda[(i + 1) % borda.Count], inicioMm, fimMm, frenteMm, fundoMm))
+                .Where(recorte => recorte.HasValue).Select(recorte => recorte.Value);
 
             double deMm = double.PositiveInfinity, ateMm = double.NegativeInfinity;
             // Sem lado da região por perto, a ponta da faixa ainda pode estar coberta por ela.
             if (regiao.ContemNoContorno(faixa[0]) || regiao.ContemNoContorno(faixa[3])) deMm = ateMm = inicioMm;
             if (regiao.ContemNoContorno(faixa[1]) || regiao.ContemNoContorno(faixa[2])) { deMm = Math.Min(deMm, fimMm); ateMm = fimMm; }
-            IReadOnlyList<Ponto> contorno = regiao.Contorno;
-            for (int i = 0; i < contorno.Count; i++)
+            foreach (var (doLadoMm, ateOLadoMm) in Recortes(regiao.Contorno))
             {
-                Ponto a = Vetor(_inicio, contorno[i]), b = Vetor(_inicio, contorno[(i + 1) % contorno.Count]);
-                double aoLongoDeAMm = Dot(a, _direcao), aoLongoDoLadoMm = Dot(b, _direcao) - aoLongoDeAMm;
-                double paraForaDeAMm = Dot(a, _paraFora), paraForaDoLadoMm = Dot(b, _paraFora) - paraForaDeAMm;
-                // Frações do lado em que ele entra e sai da faixa, na profundidade.
-                double entra = 0, sai = 1;
-                if (Math.Abs(paraForaDoLadoMm) > Medida.Epsilon)
-                {
-                    double naFrente = (frenteMm - paraForaDeAMm) / paraForaDoLadoMm, noFundo = (fundoMm - paraForaDeAMm) / paraForaDoLadoMm;
-                    entra = Math.Max(0, Math.Min(naFrente, noFundo)); sai = Math.Min(1, Math.Max(naFrente, noFundo));
-                }
-                else if (paraForaDeAMm < frenteMm || paraForaDeAMm > fundoMm) continue;
-                if (entra > sai) continue;
-
-                double umMm = aoLongoDeAMm + aoLongoDoLadoMm * entra, outroMm = aoLongoDeAMm + aoLongoDoLadoMm * sai;
-                // Só o trecho do lado dentro da faixa: o braço de um U além da ponta não ocupa o vão antes dela.
-                double doLadoMm = Math.Max(inicioMm, Math.Min(umMm, outroMm)), ateOLadoMm = Math.Min(fimMm, Math.Max(umMm, outroMm));
-                if (doLadoMm > ateOLadoMm) continue;
                 deMm = Math.Min(deMm, doLadoMm); ateMm = Math.Max(ateMm, ateOLadoMm);
             }
+            if (deMm <= ateMm) yield return (deMm, ateMm);
+            foreach (var doFuro in regiao.Furos.SelectMany(Recortes)) yield return doFuro;
+        }
+
+        /// <summary>De onde até onde, ao longo da face, o lado de <paramref name="de"/> a <paramref name="ate"/> fica dentro da
+        /// faixa. Nulo quando não entra nela.</summary>
+        private (double DeMm, double AteMm)? RecorteNaFaixa(Ponto de, Ponto ate, double inicioMm, double fimMm, double frenteMm,
+            double fundoMm)
+        {
+            Ponto a = Vetor(_inicio, de), b = Vetor(_inicio, ate);
+            double aoLongoDeAMm = Dot(a, _direcao), aoLongoDoLadoMm = Dot(b, _direcao) - aoLongoDeAMm;
+            double paraForaDeAMm = Dot(a, _paraFora), paraForaDoLadoMm = Dot(b, _paraFora) - paraForaDeAMm;
+            // Frações do lado em que ele entra e sai da faixa, na profundidade.
+            double entra = 0, sai = 1;
+            if (Math.Abs(paraForaDoLadoMm) > Medida.Epsilon)
+            {
+                double naFrente = (frenteMm - paraForaDeAMm) / paraForaDoLadoMm, noFundo = (fundoMm - paraForaDeAMm) / paraForaDoLadoMm;
+                entra = Math.Max(0, Math.Min(naFrente, noFundo)); sai = Math.Min(1, Math.Max(naFrente, noFundo));
+            }
+            else if (paraForaDeAMm < frenteMm || paraForaDeAMm > fundoMm) return null;
+            if (entra > sai) return null;
+
+            double umMm = aoLongoDeAMm + aoLongoDoLadoMm * entra, outroMm = aoLongoDeAMm + aoLongoDoLadoMm * sai;
+            // Só o trecho do lado dentro da faixa: o braço de um U além da ponta não ocupa o vão antes dela.
+            double deMm = Math.Max(inicioMm, Math.Min(umMm, outroMm)), ateMm = Math.Min(fimMm, Math.Max(umMm, outroMm));
             return deMm <= ateMm ? (deMm, ateMm) : ((double, double)?)null;
         }
 

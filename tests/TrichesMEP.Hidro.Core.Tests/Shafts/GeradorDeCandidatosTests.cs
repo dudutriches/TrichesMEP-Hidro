@@ -285,6 +285,18 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Contains(1220, locais.Select(BordaOeste)); // dentro da área não há posição rente que tire este passo
         }
 
+        [Fact]
+        public void RenteAoFuroDaArea()
+        {
+            // a área cobre a face norte da W1 inteira, menos no furo, de 1500 a 2600: nele o shaft cabe de 1500 a 2070
+            var area = new RegiaoEmPlanta(PredioFicticio.Retangulo(0, 1900, 5000, 3000),
+                new[] { PredioFicticio.Retangulo(1500, 2150, 2600, 2600) });
+            GeradorDeCandidatos gerador = Gerador(PredioFicticio.Com(W1()), areasSemShaft: new[] { area });
+            ILookup<MotivoDeDescarte, LocalDeShaft> locais = NaFaceNorteDaW1(gerador, Fila530).ToLookup(l => gerador.Verificar(l).Motivo);
+            Assert.Equal(new double[] { 1500, 2070 }, locais[MotivoDeDescarte.Nenhum].Select(BordaOeste));
+            Assert.Equal(new[] { MotivoDeDescarte.Nenhum, MotivoDeDescarte.AreaSemShaft }, locais.Select(g => g.Key).OrderBy(m => m));
+        }
+
         [Theory]
         [InlineData(false)]
         [InlineData(true)]
