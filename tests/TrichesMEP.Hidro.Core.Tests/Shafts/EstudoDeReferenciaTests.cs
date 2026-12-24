@@ -20,12 +20,19 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
     }
 
+    /// <summary>Os testes que medem tempo, e os que tomam todos os núcleos, rodam sem outras classes em paralelo: num executor
+    /// ocupado, o relógio passaria do limite sem defeito no código.</summary>
+    [CollectionDefinition(EstudoDeReferenciaTests.ForaDoTesteDeDesempenho, DisableParallelization = true)]
+    public sealed class ColecaoAnaliseDeShafts
+    {
+    }
+
     /// <summary>Compara a análise com os arranjos de um estudo feito à mão. O esquema dos arquivos está no LEIA-ME da pasta.</summary>
     [Collection(ForaDoTesteDeDesempenho)]
     public sealed class EstudoDeReferenciaTests
     {
-        /// <summary>Coleção que este teste divide com o de desempenho da análise: as análises em paralelo daqui tomam todos
-        /// os núcleos e não podem rodar junto com a medição.</summary>
+        /// <summary>Coleção que este teste divide com os que medem tempo: as análises em paralelo daqui tomam todos os
+        /// núcleos e não podem rodar junto com a medição.</summary>
         internal const string ForaDoTesteDeDesempenho = "Análise de shafts";
 
         private readonly ITestOutputHelper _saida;
@@ -65,13 +72,14 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 $"{resultado.Locais.Count - 1} local(is) achado(s), {resultado.Descartados.Count} descartado(s)";
             if (arranjo.Mantido) return (linha, local.Viavel);
 
-            // Um motivo geométrico vem antes da rota e esconderia a queda: o trecho 2 é conferido à parte.
+            // Um motivo geométrico vem antes da rota e esconderia a queda: o trecho 2 é conferido à parte. Só "sem queda"
+            // reprova: sem destino no arranjo, ou sem partida nele, a busca responde "sem rota", e o arranjo passaria em falso.
             List<PrumadaDeEntrada> comRota = pedido.Prumadas.Where(p => p.TemRota).ToList();
             var grade = new GradeDeRotas(pedido.Abaixo, new AlturasDoPavimento(pedido.Abaixo, pedido.AlturasDoAbaixo), pedido.AreasSemTubo,
                 comRota.Select(p => p.Ponto).ToList(), comRota.Max(p => p.DiametroExternoDoDesvioMm), pedido.DescidaDaCurvaMm);
             SituacaoDaBusca trecho2 = BuscaDeRotas.DoDestino(grade, pedido.Destinos, comRota.Max(p => p.DeclividadePercentual),
                 CancellationToken.None).Ate(local.Local.Retangulo).Situacao;
-            return ($"{linha}; trecho 2 à parte: {trecho2}", !local.Viavel && trecho2 != SituacaoDaBusca.ComRota);
+            return ($"{linha}; trecho 2 à parte: {trecho2}", !local.Viavel && trecho2 == SituacaoDaBusca.SemQueda);
         }
 
         private static IEnumerable<(string Nome, bool Mantido, PedidoDeAnalise Pedido)> Arranjos(string arquivo, JObject estudo)
@@ -84,11 +92,14 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                     Ler<RedeDaPrumada>(p["rede"]), Em(p["ponto"]), (double)p["dnMm"], (double?)p["externoMm"],
                     (double)estudo["declividadePercentual"])).ToArray();
                 JToken dimensoes = arranjo["dimensoes"], destino = arranjo["destino"];
-                var pedido = new PedidoDeAnalise(analisado, abaixo, Alturas(estudo["analisado"]), Alturas(estudo["abaixo"]), prumadas,
-                    dimensoes == null ? DimensoesDoShaft.Sugerir(prumadas) : new DimensoesDoShaft((double)dimensoes[0], (double)dimensoes[1]),
-                    AnaliseDeShafts.DescidaPadraoMm, new RegiaoEmPlanta[0], semTubo,
-                    destino == null ? new RegiaoEmPlanta[0] : new[] { Regiao(estudo["destinos"][(string)destino]) },
-                    new ShaftExistente[0], new[] { Em(arranjo["ponto"]) }, new string[0]);
+                var pedido = new PedidoDeAnalise(analisado: analisado, abaixo: abaixo,
+                    alturasDoAnalisado: Alturas(estudo["analisado"]), alturasDoAbaixo: Alturas(estudo["abaixo"]), prumadas: prumadas,
+                    dimensoes: dimensoes == null
+                        ? DimensoesDoShaft.Sugerir(prumadas) : new DimensoesDoShaft((double)dimensoes[0], (double)dimensoes[1]),
+                    descidaDaCurvaMm: AnaliseDeShafts.DescidaPadraoMm, areasSemShaft: new RegiaoEmPlanta[0], areasSemTubo: semTubo,
+                    destinos: destino == null ? new RegiaoEmPlanta[0] : new[] { Regiao(estudo["destinos"][(string)destino]) },
+                    existentes: new ShaftExistente[0], pontosDoUsuario: new[] { Em(arranjo["ponto"]) },
+                    pendenciasDaLeitura: new string[0]);
                 yield return ($"{Path.GetFileNameWithoutExtension(arquivo)} / {(string)arranjo["nome"]}",
                     (string)arranjo["situacao"] == "mantido", pedido);
             }
