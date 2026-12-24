@@ -18,7 +18,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private const double SobraQueAvisaMm = 20;
         private const double DeclividadeMaximaPercentual = 5; // NBR 8160, 4.2.5.2
         private const int LocaisNaLista = 20;
-        private const string Destino = "destino", Analisado = "pavimento analisado", Abaixo = "pavimento de baixo";
+        private const string Destino = "destino", PavimentoAnalisado = "pavimento analisado", PavimentoDeBaixo = "pavimento de baixo";
 
         /// <summary>O que o usuário precisa fazer antes de analisar; nulo quando pode. Mede as alturas dos pavimentos.</summary>
         public static string MotivoParaNaoAnalisar(PedidoDeAnalise pedido) =>
@@ -127,8 +127,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     $"O mínimo, com eles encostados, é {Numero(pedido.Prumadas.Sum(p => p.DiametroExternoDoDesvioMm))} × " +
                     $"{Numero(pedido.Prumadas.Max(p => p.DiametroExternoDoDesvioMm))} mm.";
             if (pedido.Destinos.Count > 0 && pedido.Abaixo == null)
-                return $"O destino fica no {Abaixo}, que não foi lido. Indique o nível de baixo ou tire o destino.";
-            return SemContorno(pedido.Analisado, Analisado) ?? (pedido.Destinos.Count > 0 ? SemContorno(pedido.Abaixo, Abaixo) : null);
+                return $"O destino fica no {PavimentoDeBaixo}, que não foi lido. Indique o nível de baixo ou tire o destino.";
+            return SemContorno(pedido.Analisado, PavimentoAnalisado) ??
+                (pedido.Destinos.Count > 0 ? SemContorno(pedido.Abaixo, PavimentoDeBaixo) : null);
         }
 
         private static string SemContorno(PavimentoLido pavimento, string nome) => pavimento.CoberturaDoTeto.Count > 0 ? null :
@@ -143,7 +144,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             pedido.Destinos.Count > 0 ? new AlturasDoPavimento(pedido.Abaixo, pedido.AlturasDoAbaixo) : null;
 
         private static string MotivoDasAlturas(AlturasDoPavimento analisado, AlturasDoPavimento abaixo) =>
-            MotivoDasAlturasDoPavimento(analisado, Analisado) ?? (abaixo == null ? null : MotivoDasAlturasDoPavimento(abaixo, Abaixo));
+            MotivoDasAlturasDoPavimento(analisado, PavimentoAnalisado) ??
+            (abaixo == null ? null : MotivoDasAlturasDoPavimento(abaixo, PavimentoDeBaixo));
 
         private static string MotivoDasAlturasDoPavimento(AlturasDoPavimento alturas, string nome)
         {
@@ -165,7 +167,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private static string MotivoDasPresas(AlturasDoPavimento alturas, double descidaDaCurvaMm, IReadOnlyList<PrumadaDeEntrada> presas)
         {
             if (presas.Count == 0) return null;
-            return EntreforroBaixo(alturas, Analisado, MaisGrosso(presas), descidaDaCurvaMm) is string entreforro
+            return EntreforroBaixo(alturas, PavimentoAnalisado, MaisGrosso(presas), descidaDaCurvaMm) is string entreforro
                 ? $"Prumada sem por onde sair: {Nomes(presas)}. {entreforro}"
                 : $"Prumada presa, sem espaço livre para o tubo por perto: {Nomes(presas)}. Confira ali a laje, o forro, pilar, " +
                   "parede estrutural, escada e área sem tubo.";
@@ -174,30 +176,34 @@ namespace TrichesMEP.Hidro.Core.Shafts
         // Aumentar a área do destino não resolve quando o tubo não cabe em lugar nenhum do pavimento.
         private static string MotivoDoDestinoSemEspaco(AlturasDoPavimento alturasDoAbaixo,
             (double DiametroMm, double DeclividadePercentual) tubo, double descidaDaCurvaMm) =>
-            EntreforroBaixo(alturasDoAbaixo, Abaixo, tubo, descidaDaCurvaMm) is string entreforro
+            EntreforroBaixo(alturasDoAbaixo, PavimentoDeBaixo, tubo, descidaDaCurvaMm) is string entreforro
                 ? "O tubo não cabe em nenhum destino. " + entreforro
-                : $"Nenhum destino tem espaço livre para o tubo no {Abaixo}. Aumente a área do destino ou mude-a de lugar.";
+                : $"Nenhum destino tem espaço livre para o tubo no {PavimentoDeBaixo}. Aumente a área do destino ou mude-a de lugar.";
 
         private static List<string> AvisosDoPedido(PedidoDeAnalise pedido, AlturasDoPavimento alturas, AlturasDoPavimento alturasDoAbaixo,
             IReadOnlyList<PrumadaDeEntrada> comRota, (double DiametroMm, double DeclividadePercentual) tuboDoTrecho2)
         {
+            bool comDestino = alturasDoAbaixo != null;
             var avisos = new List<string>(alturas.Avisos);
-            if (alturasDoAbaixo != null)
-                avisos.AddRange(alturasDoAbaixo.Avisos.Select(a => $"{char.ToUpperInvariant(Abaixo[0])}{Abaixo.Substring(1)}: {a}"));
+            if (comDestino)
+            {
+                string prefixo = char.ToUpperInvariant(PavimentoDeBaixo[0]) + PavimentoDeBaixo.Substring(1) + ": ";
+                avisos.AddRange(alturasDoAbaixo.Avisos.Select(a => prefixo + a));
+            }
             List<PrumadaDeEntrada> ventilacao = pedido.Prumadas.Where(p => !p.TemRota).ToList();
             if (ventilacao.Count > 0)
                 avisos.Add($"A ventilação não foi traçada e só ocupa espaço no shaft: {Nomes(ventilacao)}.");
 
             // É aviso, e não recusa, porque o maior entreforro vem de uma amostra do pavimento.
-            string entreforro = EntreforroBaixo(alturas, Analisado, MaisGrosso(comRota), pedido.DescidaDaCurvaMm);
-            if (entreforro != null) avisos.Add(entreforro);
-            if (alturasDoAbaixo != null && EntreforroBaixo(alturasDoAbaixo, Abaixo, tuboDoTrecho2, pedido.DescidaDaCurvaMm) is string doAbaixo)
+            if (EntreforroBaixo(alturas, PavimentoAnalisado, MaisGrosso(comRota), pedido.DescidaDaCurvaMm) is string doAnalisado)
+                avisos.Add(doAnalisado);
+            if (comDestino && EntreforroBaixo(alturasDoAbaixo, PavimentoDeBaixo, tuboDoTrecho2, pedido.DescidaDaCurvaMm) is string doAbaixo)
                 avisos.Add(doAbaixo);
             List<PrumadaDeEntrada> comDesvioMaior = comRota.Where(p => p.DnDoDesvioMm > p.DnMm).ToList();
             if (comDesvioMaior.Count > 0)
                 avisos.Add($"Desvio e descida calculados em DN {Numero(comDesvioMaior[0].DnDoDesvioMm)}, o menor permitido para o " +
                     $"desvio: {Nomes(comDesvioMaior)}.");
-            if (alturasDoAbaixo != null && comRota.Select(p => p.Rede).Distinct().Count() > 1)
+            if (comDestino && comRota.Select(p => p.Rede).Distinct().Count() > 1)
                 avisos.Add("As prumadas são de redes diferentes, e a rota até o destino foi medida com um tubo só. Com um tubo por " +
                     "rede, o comprimento e a largura no entreforro aumentam.");
             if (pedido.AreasSemTubo.Count == 0)
