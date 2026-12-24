@@ -133,13 +133,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return vizinhos.TakeWhile(v => v.DistanciaMm <= vizinhos[0].DistanciaMm + Medida.Epsilon).Select(v => v.Elemento);
         }
 
-        // Sobre as lajes e vigas do teto ou, sem laje lida, sobre os pisos e forros: é o que a grade de rotas cobre. Dentro de
-        // pilar e de parede estrutural não há forro para medir. Percorre um elemento por vez, porque a envoltória de todos iria
-        // até um objeto perdido longe do prédio. Onde dois se sobrepõem, o ponto se repete, e isso não muda nenhuma medida.
+        // Sobre as lajes do teto ou, sem laje lida, sobre os pisos e forros. Abertura e viga fora de laje não entram: elevador,
+        // escada e viga aparente não têm forro, e a janela pediria o pé-direito em quase todo prédio. Dentro de pilar e de
+        // parede estrutural não há forro para medir. Percorre um elemento por vez, porque a envoltória de todos iria até um
+        // objeto perdido longe do prédio. Onde dois se sobrepõem, o ponto se repete, e isso não muda nenhuma medida.
         private IEnumerable<Ponto> Amostrar(double passoMm)
         {
             var estrutura = _pavimento.Da(CategoriaDoPrisma.Pilar, CategoriaDoPrisma.ParedeEstrutural);
-            return (_pavimento.LajesDoTeto.Count > 0 ? _pavimento.LajesDoTeto.Concat(_pavimento.VigasDoTeto) : _pisos.Concat(_forros))
+            return (_pavimento.LajesDoTeto.Count > 0 ? _pavimento.LajesDoTeto : _pisos.Concat(_forros))
                 .SelectMany(e => e.Regiao.CentrosDaMalha(passoMm)).Where(p => !estrutura.Any(e => e.Regiao.Cobre(p, 0)));
         }
 

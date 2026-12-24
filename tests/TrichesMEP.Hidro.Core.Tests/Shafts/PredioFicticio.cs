@@ -27,13 +27,11 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         internal static PavimentoLido ComElemento(CategoriaDoPrisma categoria, double fundoMm, double topoMm) =>
             Pavimento(Elementos().Append(Bloco("X1", categoria, 7000, 4000, 7300, 4300, fundoMm, topoMm)));
 
-        /// <summary>Laje do teto em dois painéis, com uma viga de 200 mm no vão entre eles, e mais estes elementos.</summary>
-        internal static PavimentoLido LajeEmPaineis(params Prisma[] outros) => Com(new[]
-        {
+        /// <summary>Laje do teto em dois painéis, com uma viga de 200 mm no vão entre eles.</summary>
+        internal static PavimentoLido LajeEmPaineis() => Com(
             Bloco("L1", CategoriaDoPrisma.Laje, 0, 0, 4900, 8000, 3000, 3150),
             Bloco("L2", CategoriaDoPrisma.Laje, 5100, 0, 10000, 8000, 3000, 3150),
-            Bloco("V1", CategoriaDoPrisma.Viga, 4900, 0, 5100, 8000, 2800, 3150),
-        }.Concat(outros).ToArray());
+            Bloco("V1", CategoriaDoPrisma.Viga, 4900, 0, 5100, 8000, 2800, 3150));
 
         /// <summary>Planta em L sem laje lida: piso e forro até y = 3000 e, daí em diante, só até x = 4000. No canto vazio há
         /// apenas uma viga do teto e o piso do pavimento de baixo.</summary>

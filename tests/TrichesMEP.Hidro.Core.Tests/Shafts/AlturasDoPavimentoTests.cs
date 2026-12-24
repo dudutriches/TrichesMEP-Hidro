@@ -241,11 +241,22 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
-        public void FaixaSobVigaEntrePaineisPedePeDireito()
+        public void VigaNoFuroDoElevadorNaoPedePeDireito()
         {
-            // Os 110 mm a mais de 300 mm do forro ficam sobre a viga, fora dos dois painéis.
-            Prisma antes = Forro("F1", 0, 4645, 2500), depois = Forro("F2", 5355, 10000, 2500);
-            Assert.True(Ler(PredioFicticio.LajeEmPaineis(antes, depois)).FaltaPeDireito);
+            // Dois elevadores: a viga divisória fica fora da laje, onde não há forro nem piso para ler.
+            var furo = new[] { PredioFicticio.Retangulo(1000, 1000, 3400, 3200) };
+            Prisma ComFuro(string referencia, CategoriaDoPrisma categoria, double fundoMm, double topoMm) => new Prisma(referencia,
+                categoria, new RegiaoEmPlanta(PredioFicticio.Retangulo(0, 0, 10000, 8000), furo), fundoMm, topoMm);
+            PavimentoLido pavimento = PredioFicticio.Com(ComFuro("L1", CategoriaDoPrisma.Laje, 3000, 3150),
+                ComFuro("F1", CategoriaDoPrisma.Forro, 2500, 2550), ComFuro("A1", CategoriaDoPrisma.Piso, -50, 0),
+                PredioFicticio.Bloco("V1", CategoriaDoPrisma.Viga, 2100, 1000, 2300, 3200, 2800, 3150));
+
+            AlturasDoPavimento lidas = Ler(pavimento);
+            Assert.False(lidas.FaltaPeDireito);
+            Assert.Empty(lidas.Avisos);
+            AssertFaixa(450, 450, OrigemDaMedida.Lida, lidas.Entreforro);
+            // Sobre a viga, o forro informado daria 350.
+            AssertFaixa(450, 450, OrigemDaMedida.Lida, Informar(pavimento, peDireitoMm: 2600).Entreforro);
         }
 
         [Theory]
