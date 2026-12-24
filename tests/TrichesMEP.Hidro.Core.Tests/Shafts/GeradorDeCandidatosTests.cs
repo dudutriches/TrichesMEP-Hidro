@@ -1230,21 +1230,31 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Theory]
-        [InlineData(5355, false, true, false)] // borda a 100 mm do pilar
-        [InlineData(5356, false, true, true)]
-        [InlineData(5356, true, true, false)] // com destino, a prumada não continua descendo ali
-        [InlineData(5356, false, false, false)] // sem pavimento de baixo lido, não se sabe
-        public void SemApoioAte100mmEmbaixoSoAvisa(double x, bool comDestino, bool comPavimentoDeBaixo, bool avisa)
+        [InlineData(5355, 4000, false, true, false)] // borda a 100 mm do pilar, na largura
+        [InlineData(5356, 4000, false, true, true)]
+        [InlineData(5000, 4355, false, true, false)] // e na profundidade
+        [InlineData(5000, 4356, false, true, true)]
+        [InlineData(5356, 4000, true, true, false)] // com destino, a prumada não continua descendo ali
+        [InlineData(5356, 4000, false, false, false)] // sem pavimento de baixo lido, não se sabe
+        public void SemApoioAte100mmEmbaixoSoAvisa(double x, double y, bool comDestino, bool comPavimentoDeBaixo, bool avisa)
         {
-            // o pilar só existe no pavimento de baixo, e vai até x = 5150
+            // o pilar só existe no pavimento de baixo, e vai até x = 5150 e y = 4150
             PavimentoLido abaixo = comPavimentoDeBaixo
                 ? Abaixo(Bloco("P1", CategoriaDoPrisma.Pilar, 4850, 3850, 5150, 4150, -3150, -150)) : null;
             GeradorDeCandidatos gerador = Gerador(PredioFicticio.Sem("P1"), abaixo, comDestino: comDestino);
 
-            VerificacaoDoLocal verificacao = gerador.Verificar(gerador.DoUsuario(new Ponto(x, 4000, 0), Lado210));
+            VerificacaoDoLocal verificacao = gerador.Verificar(gerador.DoUsuario(new Ponto(x, y, 0), Lado210));
 
             AssertLivre(verificacao);
             Assert.Equal(avisa ? new[] { Solto, SemApoioEmbaixo } : new[] { Solto }, verificacao.Avisos);
+        }
+
+        [Fact]
+        public void ParedeBaixaEmbaixoNaoContaComoApoio()
+        {
+            // a parede para em 1150 mm, antes de 2/3 da altura do pavimento de baixo
+            Prisma baixa = Bloco("W9", CategoriaDoPrisma.ParedeLeve, 2205, 0, 2355, 8000, -3150, -2000);
+            Assert.Contains(SemApoioEmbaixo, NoAmbienteDe(Gerador(abaixo: Abaixo(baixa))).Avisos);
         }
 
         [Fact]
