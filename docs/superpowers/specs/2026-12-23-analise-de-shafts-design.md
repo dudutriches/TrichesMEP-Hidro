@@ -111,7 +111,7 @@ As medidas valem por região, porque a laje e o forro mudam dentro do pavimento.
 - Cada valor aparece como **lido** ou **informado**. Se variar, a janela mostra mínimo e máximo de uma amostra a cada 50 cm; o cálculo usa o valor de cada ponto.
 - O valor informado preenche só os pontos sem leitura. A opção "Usar em todo o pavimento" troca também os lidos, para corrigir um modelo errado.
 - Se faltar forro em qualquer parte do pavimento, a janela mostra a altura livre até a laje e só libera **Analisar** com o pé-direito informado. O topo do forro passa a ser piso + pé-direito + 5 cm de espessura e fixação. [chamada do Claude]
-- Sem nenhuma laje lida no teto, a análise pede a altura do piso acabado até a laje, e todos os resultados ficam "não conferido". O contorno do prédio passa a vir dos pisos e forros da ARQ, para a rota não sair dele. [chamada do Claude]
+- Sem nenhuma laje lida no teto, a análise pede a altura do piso acabado até a laje, e todos os resultados ficam "não conferido". O contorno do prédio passa a vir dos pisos e forros da ARQ, para a rota não sair dele. Sem laje, piso nem forro lidos, não há contorno, e a análise não roda. [chamada do Claude]
 - O pavimento de baixo usa as mesmas regras quando há destino.
 
 ## Cálculo
@@ -120,7 +120,7 @@ Tudo no Core, em milímetros, sem Revit.
 
 ### Tamanho do shaft
 
-Sugestão editável, com os tubos em fila: largura = soma dos diâmetros externos + 50 mm entre tubos e nas pontas; profundidade = maior diâmetro externo + 100 mm. Vale o DN do desvio (abaixo), porque a descida não pode ser menor que ele. A largura acompanha a face. Prumada de ventilação só ocupa espaço no shaft: não tem rota, não soma comprimento e não descarta locais. A janela avisa que ela não foi traçada. [chamada do Claude]
+Sugestão editável, com os tubos em fila: largura = soma dos diâmetros externos + 50 mm entre tubos e nas pontas; profundidade = maior diâmetro externo + 100 mm. Vale o DN do desvio (abaixo), porque a descida não pode ser menor que ele. A largura acompanha a face. Tamanho em que os tubos não cabem é recusado. Prumada de ventilação só ocupa espaço no shaft: não tem rota, não soma comprimento e não descarta locais. A janela avisa que ela não foi traçada. [chamada do Claude]
 
 ### Candidatos
 
@@ -132,7 +132,7 @@ Sugestão editável, com os tubos em fila: largura = soma dos diâmetros externo
    - sobre parede, pilar ou shaft "Aprovado";
    - na frente de porta ou janela, até 600 mm da face;
    - sobre viga da laje do pavimento, que impediria a descida;
-   - sobre pilar ou parede estrutural do pavimento de baixo (parede leve de baixo só gera aviso). Viga do piso e estrutura de baixo podem avançar até 20 mm sob o shaft: os tubos ficam a 50 mm da borda e mantêm os 30 mm de folga; [chamada do Claude]
+   - sobre pilar ou parede estrutural do pavimento de baixo (parede leve de baixo só gera aviso). Viga do piso e estrutura de baixo podem avançar até 20 mm sob o shaft: os tubos ficam a 50 mm da borda e mantêm os 30 mm de folga. Num shaft digitado mais justo, o avanço aceito diminui junto; [chamada do Claude]
    - sem rota;
    - sem queda suficiente.
 4. Percorrer os locais na ordem da lista e tirar os que ficam a menos de 500 mm de um já mantido na mesma face. A lista mostra até 20.
