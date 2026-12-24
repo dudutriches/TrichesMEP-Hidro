@@ -38,6 +38,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 CategoriaDoPrisma.ParedeEstrutural, CategoriaDoPrisma.ParedeLeve);
             _pisos = Da(CategoriaDoPrisma.Piso);
             _pisosEForros = Da(CategoriaDoPrisma.Piso, CategoriaDoPrisma.Forro);
+            CoberturaDoTeto = LajesDoTeto.Count == 0 ? _pisosEForros : LajesDoTeto.Concat(VigasDoTeto).ToList().AsReadOnly();
         }
 
         public double NivelMm { get; }
@@ -51,6 +52,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public IReadOnlyList<Prisma> EstruturaNoTeto { get; }
         /// <summary>Pilares e paredes que vão do piso ao teto.</summary>
         public IReadOnlyList<Prisma> Apoios { get; }
+        /// <summary>O que delimita o edifício em <see cref="SobOTeto"/>: as lajes e vigas do teto ou, sem laje lida, os pisos e
+        /// forros.</summary>
+        internal IReadOnlyList<Prisma> CoberturaDoTeto { get; }
 
         /// <summary>Elementos dessas categorias na altura do pavimento.</summary>
         public IReadOnlyList<Prisma> Da(params CategoriaDoPrisma[] categorias)

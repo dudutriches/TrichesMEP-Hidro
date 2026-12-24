@@ -1,0 +1,343 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Threading;
+using TrichesMEP.Hidro.Core.Geometria;
+using TrichesMEP.Hidro.Core.Shafts;
+using Xunit;
+
+namespace TrichesMEP.Hidro.Core.Tests.Shafts
+{
+    /// <summary>Tubo DN 100, com 110 mm por fora, descida de 80 mm na curva e 1% de declividade. No prédio fictício, o eixo
+    /// parte de 2865 e não pode descer de 2635.</summary>
+    public sealed class BuscaDeRotasTests
+    {
+        private const double ExternoMm = 110, DescidaDaCurvaMm = 80, Declividade = 1, LadoDoShaftMm = 210;
+
+        private static readonly Ponto A = Em(1000), B = Em(7000);
+
+        private static Ponto Em(double x, double y = 1000) => new Ponto(x, y, 0);
+
+        private static Ponto[] Shaft(Ponto centro) => PredioFicticio.Retangulo(centro.X - LadoDoShaftMm / 2,
+            centro.Y - LadoDoShaftMm / 2, centro.X + LadoDoShaftMm / 2, centro.Y + LadoDoShaftMm / 2);
+
+        private static Prisma Bloco(string referencia, CategoriaDoPrisma categoria, double x0, double y0, double x1, double y1,
+            double fundoMm, double topoMm = 3000) => PredioFicticio.Bloco(referencia, categoria, x0, y0, x1, y1, fundoMm, topoMm);
+
+        private static GradeDeRotas Grade(PavimentoLido pavimento, Ponto prumada, AlturasInformadas informadas = null) =>
+            new GradeDeRotas(pavimento, new AlturasDoPavimento(pavimento, informadas ?? AlturasInformadas.Nenhuma),
+                new RegiaoEmPlanta[0], new[] { prumada }, ExternoMm, DescidaDaCurvaMm);
+
+        private static BuscaDeRotas Buscar(PavimentoLido pavimento, Ponto prumada, AlturasInformadas informadas = null) =>
+            BuscaDeRotas.DaPrumada(Grade(pavimento, prumada, informadas), prumada, Declividade, CancellationToken.None);
+
+        private static ResultadoDaBusca Rotear(PavimentoLido pavimento, Ponto prumada, Ponto shaft) =>
+            Buscar(pavimento, prumada).Ate(Shaft(shaft));
+
+        private static Rota RotaDe(ResultadoDaBusca resultado)
+        {
+            Assert.Equal(SituacaoDaBusca.ComRota, resultado.Situacao);
+            return resultado.Rota;
+        }
+
+        private static void AssertSemRota(SituacaoDaBusca situacao, ResultadoDaBusca resultado)
+        {
+            Assert.Equal(situacao, resultado.Situacao);
+            Assert.Null(resultado.Rota);
+        }
+
+        private static RegiaoEmPlanta RegiaoDe(PavimentoLido pavimento, string referencia) =>
+            pavimento.Elementos.Single(e => e.Referencia == referencia).Regiao;
+
+        /// <summary>Os vértices da rota e um ponto a cada 10 mm entre eles.</summary>
+        private static IEnumerable<Ponto> Linha(Rota rota)
+        {
+            for (int i = 1; i < rota.Pontos.Count; i++)
+            {
+                Ponto de = rota.Pontos[i - 1], ate = rota.Pontos[i];
+                double trechoMm = Math.Sqrt(Math.Pow(ate.X - de.X, 2) + Math.Pow(ate.Y - de.Y, 2));
+                for (double mm = 0; mm < trechoMm; mm += 10)
+                    yield return new Ponto(de.X + (ate.X - de.X) * mm / trechoMm, de.Y + (ate.Y - de.Y) * mm / trechoMm, 0);
+            }
+            yield return rota.Pontos[rota.Pontos.Count - 1];
+        }
+
+        [Fact]
+        public void RotaRetaMedeOComprimento()
+        {
+            Rota rota = RotaDe(Rotear(PredioFicticio.Padrao(), A, B));
+            Assert.InRange(rota.ComprimentoMm, 5900, 6100);
+            Assert.InRange(rota.SobraMm, 169, 171);
+            Assert.Empty(rota.Vigas);
+            Assert.Empty(rota.ParedesAtravessadas);
+            Assert.Equal(A.X, rota.Pontos[0].X);
+            Assert.Equal(A.Y, rota.Pontos[0].Y);
+            Assert.Equal(2865, rota.Pontos[0].Z, 3);
+            Assert.InRange(rota.Pontos.Count, 2, 3); // sem os pontos alinhados
+        }
+
+        [Fact]
+        public void DiagonalUsaPassosDe45() =>
+            Assert.InRange(RotaDe(Rotear(PredioFicticio.Padrao(), A, Em(3000, 3000))).ComprimentoMm, 2828 - 142, 2828 + 142);
+
+        [Fact]
+        public void ContornaOPilar()
+        {
+            PavimentoLido pavimento = PredioFicticio.Padrao();
+            RegiaoEmPlanta pilar = RegiaoDe(pavimento, "P1");
+            Rota rota = RotaDe(Rotear(pavimento, Em(3000, 4000), Em(7000, 4000)));
+            Assert.All(rota.Pontos, p => Assert.True(pilar.DistanciaMm(new Ponto(p.X, p.Y, 0)) >= 85));
+            Assert.All(Linha(rota), p => Assert.True(pilar.DistanciaMm(p) >= 68));
+            Assert.True(rota.ComprimentoMm > 4000);
+        }
+
+        [Fact]
+        public void VigaAltaEhContadaEAtravessada()
+        {
+            Rota rota = RotaDe(Rotear(PredioFicticio.ComVigas((2800, 3150)), A, B));
+            Assert.Equal(new[] { "V1" }, rota.Vigas);
+            Assert.InRange(rota.ComprimentoMm, 5900, 6100);
+            Assert.All(rota.Pontos.Where(p => p.X > 3000), p => Assert.True(p.Z <= 2715.001));
+        }
+
+        [Fact]
+        public void DesviaDaVigaQueNaoDeixaQueda()
+        {
+            PavimentoLido pavimento = PredioFicticio.Com(
+                Bloco("V1", CategoriaDoPrisma.Viga, 3000, 0, 3200, 4000, 2725, 3150),
+                Bloco("V2", CategoriaDoPrisma.Viga, 3000, 4000, 3200, 8000, 2900, 3150));
+            Rota rota = RotaDe(Rotear(pavimento, A, B));
+            Assert.Equal(new[] { "V2" }, rota.Vigas);
+            Assert.True(rota.ComprimentoMm > 8000);
+        }
+
+        [Fact]
+        public void VigaRenteAoForroBloqueia() =>
+            AssertSemRota(SituacaoDaBusca.SemRota, Rotear(PredioFicticio.ComVigas((2600, 3150)), A, B));
+
+        [Fact]
+        public void SemQuedaEhDiferenteDeSemRota() =>
+            AssertSemRota(SituacaoDaBusca.SemQueda, Rotear(PredioFicticio.ComVigas((2725, 3150)), A, Em(7200)));
+
+        [Fact]
+        public void PartidaQueNaoCabeEhSemQueda()
+        {
+            BuscaDeRotas busca = Buscar(PredioFicticio.Com(Bloco("F1", CategoriaDoPrisma.Forro, 0, 0, 10000, 8000, 2740, 2790)), A);
+            Assert.True(busca.TemPartida);
+            AssertSemRota(SituacaoDaBusca.SemQueda, busca.Ate(Shaft(A)));
+            AssertSemRota(SituacaoDaBusca.SemQueda, busca.Ate(Shaft(B)));
+        }
+
+        [Fact]
+        public void LajeRebaixadaLimitaOEixo()
+        {
+            PavimentoLido pavimento = PredioFicticio.Com(
+                Bloco("L1", CategoriaDoPrisma.Laje, 0, 0, 4000, 8000, 3000, 3150),
+                Bloco("L2", CategoriaDoPrisma.Laje, 4000, 0, 10000, 8000, 2800, 3150));
+            Rota rota = RotaDe(Rotear(pavimento, A, B));
+            Assert.Empty(rota.Vigas);
+            Assert.Equal(2865, rota.Pontos[0].Z, 3);
+            Assert.All(rota.Pontos.Where(p => p.X >= 4000), p => Assert.True(p.Z <= 2715.001));
+            Assert.InRange(rota.SobraMm, 45, 55); // de 2715 em x = 3950, mais 3 m a 1%, até 2635
+        }
+
+        [Fact]
+        public void PilarQueNasceNaVigaDeixaPassarPorBaixo()
+        {
+            PavimentoLido pavimento = PredioFicticio.Com(Bloco("P2", CategoriaDoPrisma.Pilar, 3000, 0, 3200, 8000, 2800, 6000));
+            Assert.Equal(new[] { "P2" }, RotaDe(Rotear(pavimento, A, B)).Vigas);
+        }
+
+        [Fact]
+        public void ParedeLeveEhTravessia()
+        {
+            PavimentoLido pavimento = PredioFicticio.Com(Bloco("W1", CategoriaDoPrisma.ParedeLeve, 4000, 0, 4150, 8000, 0));
+            Rota rota = RotaDe(Rotear(pavimento, A, B));
+            Assert.Equal(new[] { "W1" }, rota.ParedesAtravessadas);
+            Assert.Empty(rota.Vigas);
+            Assert.InRange(rota.ComprimentoMm, 5900, 6100);
+        }
+
+        [Fact]
+        public void ParedeFinaEntreCelulasEhContada()
+        {
+            PavimentoLido pavimento = PredioFicticio.Com(Bloco("W1", CategoriaDoPrisma.ParedeLeve, 4005, 0, 4095, 8000, 0));
+            Assert.Equal(new[] { "W1" }, RotaDe(Rotear(pavimento, A, B)).ParedesAtravessadas);
+        }
+
+        [Fact]
+        public void ParedeQueParaNoForroNaoEhTravessia()
+        {
+            PavimentoLido pavimento = PredioFicticio.Com(Bloco("W1", CategoriaDoPrisma.ParedeLeve, 4000, 0, 4150, 8000, 0, 2550));
+            Assert.Empty(RotaDe(Rotear(pavimento, A, B)).ParedesAtravessadas);
+        }
+
+        [Fact]
+        public void EscadaModeladaBloqueia()
+        {
+            PavimentoLido pavimento = PredioFicticio.Com(Bloco("E1", CategoriaDoPrisma.Escada, 3000, 0, 3500, 4000, 0));
+            RegiaoEmPlanta escada = RegiaoDe(pavimento, "E1");
+            Rota rota = RotaDe(Rotear(pavimento, A, B));
+            Assert.All(Linha(rota), p => Assert.True(escada.DistanciaMm(p) >= 68));
+            Assert.True(rota.ComprimentoMm > 8000);
+        }
+
+        [Fact]
+        public void AreaSemTuboBloqueia()
+        {
+            PavimentoLido pavimento = PredioFicticio.Padrao();
+            var semTubo = new RegiaoEmPlanta(PredioFicticio.Retangulo(3000, 0, 3500, 4000));
+            var grade = new GradeDeRotas(pavimento, new AlturasDoPavimento(pavimento, AlturasInformadas.Nenhuma), new[] { semTubo },
+                new[] { A }, ExternoMm, DescidaDaCurvaMm);
+            Rota rota = RotaDe(BuscaDeRotas.DaPrumada(grade, A, Declividade, CancellationToken.None).Ate(Shaft(B)));
+            Assert.All(Linha(rota), p => Assert.True(semTubo.DistanciaMm(p) >= 68));
+        }
+
+        [Fact]
+        public void PrumadaAoLadoDeVigaNaoPerdeAltura()
+        {
+            Rota rota = RotaDe(Rotear(PredioFicticio.ComVigas((2725, 3150)), Em(3270), Em(6270)));
+            Assert.InRange(rota.SobraMm, 198, 202);
+            Assert.Empty(rota.Vigas);
+        }
+
+        [Fact]
+        public void VigaSobreAPrumadaRebaixaAPartida()
+        {
+            Rota rota = RotaDe(Rotear(PredioFicticio.ComVigas((2800, 3150)), Em(3100), B));
+            Assert.Equal(2715, rota.Pontos[0].Z, 3);
+            Assert.Equal(new[] { "V1" }, rota.Vigas);
+        }
+
+        [Fact]
+        public void RotaParalelaSaiDebaixoDaViga()
+        {
+            ResultadoDaBusca resultado = Buscar(PredioFicticio.ComVigas((2800, 3150)), Em(3270))
+                .Ate(PredioFicticio.Retangulo(3200, 6895, 3200 + LadoDoShaftMm, 6895 + LadoDoShaftMm));
+            Rota rota = RotaDe(resultado);
+            Assert.Empty(rota.Vigas);
+            Assert.InRange(rota.SobraMm, 165, 175);
+        }
+
+        [Fact]
+        public void PrumadaNoCentroDoShaftTemRotaCurta() =>
+            Assert.InRange(RotaDe(Rotear(PredioFicticio.Padrao(), A, A)).ComprimentoMm, 0, 100);
+
+        [Fact]
+        public void RotaNaoSaiDoEdificio()
+        {
+            var laje = new Prisma("L1", CategoriaDoPrisma.Laje, RegiaoDe(PredioFicticio.EmLSemLaje(), "A1"), 3000, 3150);
+            Ponto prumada = Em(9000), shaft = Em(1000, 7000);
+            Rota rota = RotaDe(Rotear(PredioFicticio.Com(laje), prumada, shaft));
+            Assert.All(Linha(rota), p => Assert.True(laje.Regiao.DistanciaMm(p) <= 0.001));
+            Assert.True(rota.ComprimentoMm > 10000 + 100); // a reta tem 10 m
+        }
+
+        [Fact]
+        public void LajeEmPaineisNaoBloqueia() =>
+            Assert.Equal(new[] { "V1" }, RotaDe(Rotear(PredioFicticio.LajeEmPaineis(), A, B)).Vigas);
+
+        [Fact]
+        public void SemLajeARotaFicaSobPisoOuForro()
+        {
+            PavimentoLido pavimento = PredioFicticio.EmLSemLaje();
+            RegiaoEmPlanta piso = RegiaoDe(pavimento, "A1");
+            Rota rota = RotaDe(Buscar(pavimento, Em(9000), new AlturasInformadas(2500, 3000, false)).Ate(Shaft(Em(1000, 7000))));
+            Assert.All(Linha(rota), p => Assert.True(piso.DistanciaMm(p) <= 300.001));
+        }
+
+        [Fact]
+        public void ElementoLongeNaoAumentaAGrade()
+        {
+            Rota perto = RotaDe(Rotear(PredioFicticio.Padrao(), A, B));
+            var relogio = Stopwatch.StartNew();
+            Rota comALonge = RotaDe(Rotear(PredioFicticio.Com(
+                Bloco("L9", CategoriaDoPrisma.Laje, 5000000, 5000000, 5001000, 5001000, 3000, 3150)), A, B));
+            Assert.True(relogio.Elapsed < TimeSpan.FromSeconds(2), $"Levou {relogio.Elapsed.TotalSeconds:0.0} s.");
+            Assert.Equal(perto.Pontos, comALonge.Pontos);
+            Assert.Equal(perto.SobraMm, comALonge.SobraMm);
+        }
+
+        [Fact]
+        public void PrumadaEncostadaNoPilarSaiDaCelulaLivre()
+        {
+            // O centro da célula da prumada, em x = 5250, fica a 50 mm da face do pilar.
+            PavimentoLido pavimento = PredioFicticio.Com(Bloco("P1", CategoriaDoPrisma.Pilar, 4900, 3850, 5200, 4150, 0));
+            BuscaDeRotas busca = Buscar(pavimento, Em(5260, 4050));
+            Assert.True(busca.TemPartida);
+            Assert.True(busca.PartidaDeslocada);
+            Rota rota = RotaDe(busca.Ate(Shaft(Em(8000, 4050))));
+            Assert.Equal(5260, rota.Pontos[0].X);
+            Assert.InRange(rota.ComprimentoMm, 2600, 2800);
+        }
+
+        [Fact]
+        public void PilarAoLadoDaPrumadaNaoRebaixaAPartida()
+        {
+            // A prumada fica a 40 mm do pilar, mas o centro da célula dela, em x = 5250, fica a 90 mm: a célula é livre.
+            PavimentoLido pavimento = PredioFicticio.Com(Bloco("P1", CategoriaDoPrisma.Pilar, 4900, 3850, 5160, 4150, 0));
+            BuscaDeRotas busca = Buscar(pavimento, Em(5200, 4050));
+            Assert.False(busca.PartidaDeslocada);
+            Rota rota = RotaDe(busca.Ate(Shaft(Em(8000, 4050))));
+            Assert.Equal(2865, rota.Pontos[0].Z, 3);
+            Assert.Empty(rota.Vigas);
+        }
+
+        [Fact]
+        public void PrumadaLivreNaoEhDeslocada()
+        {
+            BuscaDeRotas busca = Buscar(PredioFicticio.Padrao(), A);
+            Assert.True(busca.TemPartida);
+            Assert.False(busca.PartidaDeslocada);
+        }
+
+        [Fact]
+        public void PrumadaPresaNaoTemPartida()
+        {
+            PavimentoLido pavimento = PredioFicticio.Com(Bloco("P1", CategoriaDoPrisma.Pilar, 4000, 3000, 6000, 5000, 0));
+            BuscaDeRotas busca = Buscar(pavimento, Em(5000, 4000));
+            Assert.False(busca.TemPartida);
+            Assert.False(busca.PartidaDeslocada);
+            AssertSemRota(SituacaoDaBusca.SemRota, busca.Ate(Shaft(B)));
+        }
+
+        [Fact]
+        public void RotaDoDestinoParteDoShaft()
+        {
+            var destino = new RegiaoEmPlanta(PredioFicticio.Retangulo(9000, 0, 10000, 8000));
+            BuscaDeRotas busca = BuscaDeRotas.DoDestino(Grade(PredioFicticio.Padrao(), A), new[] { destino }, Declividade,
+                CancellationToken.None);
+            Assert.True(busca.TemPartida);
+            Assert.False(busca.PartidaDeslocada);
+            Rota rota = RotaDe(busca.Ate(Shaft(A)));
+            Ponto primeiro = rota.Pontos[0], ultimo = rota.Pontos[rota.Pontos.Count - 1];
+            Assert.InRange(primeiro.X, A.X - LadoDoShaftMm / 2, A.X + LadoDoShaftMm / 2);
+            Assert.InRange(primeiro.Y, A.Y - LadoDoShaftMm / 2, A.Y + LadoDoShaftMm / 2);
+            Assert.Equal(2865, primeiro.Z, 3);
+            Assert.True(ultimo.X > 9000);
+            Assert.InRange(rota.ComprimentoMm, 7900, 8100);
+            Assert.InRange(rota.SobraMm, 2865 - 2635 - 81, 2865 - 2635 - 79);
+            for (int i = 1; i < rota.Pontos.Count; i++) Assert.True(rota.Pontos[i].Z <= rota.Pontos[i - 1].Z);
+        }
+
+        [Fact]
+        public void IdaEVoltaDaoAMesmaMedida()
+        {
+            PavimentoLido pavimento = PredioFicticio.ComVigas((2800, 3150));
+            Rota ida = RotaDe(Rotear(pavimento, A, B));
+            Rota volta = RotaDe(BuscaDeRotas.DoDestino(Grade(pavimento, A), new[] { new RegiaoEmPlanta(Shaft(B)) }, Declividade,
+                CancellationToken.None).Ate(Shaft(A)));
+            Assert.InRange(volta.ComprimentoMm, ida.ComprimentoMm - 300, ida.ComprimentoMm + 300);
+            Assert.InRange(volta.SobraMm, ida.SobraMm - 5, ida.SobraMm + 5);
+            Assert.Equal(ida.Vigas, volta.Vigas);
+        }
+
+        [Fact]
+        public void CancelamentoInterrompe()
+        {
+            GradeDeRotas grade = Grade(PredioFicticio.Padrao(), A);
+            Assert.Throws<OperationCanceledException>(() => BuscaDeRotas.DaPrumada(grade, A, Declividade, new CancellationToken(true)));
+        }
+    }
+}
