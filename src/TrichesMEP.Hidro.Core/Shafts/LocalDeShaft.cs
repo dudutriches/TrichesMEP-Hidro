@@ -37,7 +37,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>O retângulo com as bordas recuadas para dentro: as duas das pontas da largura e as duas da profundidade.</summary>
         internal Ponto[] Recuado(double naLarguraMm, double naProfundidadeMm)
         {
-            double meiaLarguraMm = Dimensoes.LarguraMm / 2 - naLarguraMm, meiaProfundidadeMm = Dimensoes.ProfundidadeMm / 2 - naProfundidadeMm;
+            double meiaLarguraMm = Dimensoes.LarguraMm / 2 - naLarguraMm;
+            double meiaProfundidadeMm = Dimensoes.ProfundidadeMm / 2 - naProfundidadeMm;
             Ponto Canto(double naLargura, double naProfundidade) => Somar(
                 Somar(Centro, Direcao, naLargura * meiaLarguraMm), Frente(Direcao), naProfundidade * meiaProfundidadeMm);
             return new[] { Canto(-1, -1), Canto(1, -1), Canto(1, 1), Canto(-1, 1) };
