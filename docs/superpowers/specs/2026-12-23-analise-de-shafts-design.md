@@ -110,7 +110,7 @@ As medidas valem por região, porque a laje e o forro mudam dentro do pavimento.
 
 - Cada valor aparece como **lido** ou **informado**. Se variar, a janela mostra mínimo e máximo de uma amostra a cada 50 cm; o cálculo usa o valor de cada ponto.
 - O valor informado preenche só os pontos sem leitura. A opção "Usar em todo o pavimento" troca também os lidos, para corrigir um modelo errado.
-- Se faltar forro em qualquer parte do pavimento, a janela mostra a altura livre até a laje e só libera **Analisar** com o pé-direito informado. O topo do forro passa a ser piso + pé-direito + 5 cm de espessura e fixação. [chamada do Claude]
+- Se faltar forro sob a laje em qualquer parte do pavimento (abertura e viga fora de laje não contam, porque elevador, escada e viga aparente não têm forro), a janela mostra a altura livre até a laje e só libera **Analisar** com o pé-direito informado. O topo do forro passa a ser piso + pé-direito + 5 cm de espessura e fixação. [chamada do Claude]
 - Sem nenhuma laje lida no teto, a análise pede a altura do piso acabado até a laje, e todos os resultados ficam "não conferido". O contorno do prédio passa a vir dos pisos e forros da ARQ, para a rota não sair dele. Sem laje, piso nem forro lidos, não há contorno, e a análise não roda. [chamada do Claude]
 - O pavimento de baixo usa as mesmas regras quando há destino.
 
@@ -160,7 +160,7 @@ Sugestão editável, com os tubos em fila: largura = soma dos diâmetros externo
 - **Eixo na partida:** fundo da laje − (raio externo + 80 mm para a curva). Editável. O trecho 2 parte da laje do pavimento analisado com a mesma regra. [chamada do Claude]
 - **Eixo mais baixo permitido:** topo do forro + raio externo + 30 mm.
 - **Perfil:** o eixo desce com a declividade e nunca volta a subir. Sob laje ou viga, fica no máximo em fundo do elemento − raio externo − 30 mm.
-- **Sobra de queda:** menor distância, ao longo da rota, entre o eixo e o eixo mais baixo permitido. Abaixo de zero, o local é descartado; de 0 a 20 mm, recebe aviso.
+- **Sobra de queda:** menor distância, ao longo da rota, entre o eixo e o eixo mais baixo permitido. Abaixo de zero, o local é descartado; de 0 a 20 mm, recebe aviso. Quando nem a saída da prumada cabe no maior entreforro do pavimento, a análise avisa quanto falta. [chamada do Claude]
 
 Exemplo que vira teste, com DN 100 (externo 110), laje a 3,000 m, topo do forro a 2,550 m e 1%:
 

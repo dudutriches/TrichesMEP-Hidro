@@ -261,7 +261,7 @@ Regras que a assinatura não mostra:
 - **Vizinho lido:** forro e piso acabado param na face da parede. Sem nenhum no ponto, vale o mais próximo até 300 mm, com origem `Lida`. Para a laje, em abertura, o limite é 1000 mm.
 - **Piso acabado sem leitura:** vale a cota do nível, origem `Lida`, com um aviso para o pavimento.
 - **Nenhum lido:** sem nenhum forro lido, `FaltaPeDireito` é verdadeiro até o pé-direito ser informado; sem nenhum piso lido, o aviso do piso sai. As duas respostas não dependem da amostra, que fica vazia quando só há paredes.
-- **Amostra:** centros de uma malha com origem múltipla do passo, sobre as lajes e vigas do teto ou, sem laje lida, sobre os pisos e forros; sempre fora de pilar e de parede estrutural. São os elementos que a grade de rotas cobre. As faixas usam 500 mm. `FaltaPeDireito` usa os 100 mm da grade de rotas: assim, toda célula que ficaria sem forro pede o pé-direito. Com o pé-direito informado, a segunda varredura não acontece.
+- **Amostra:** centros de uma malha com origem múltipla do passo, sobre as lajes do teto ou, sem laje lida, sobre os pisos e forros; sempre fora de pilar e de parede estrutural. As faixas usam 500 mm. `FaltaPeDireito` usa os 100 mm da grade de rotas: assim, toda célula sob laje que ficaria sem forro pede o pé-direito. Abertura e viga fora de laje não entram: elevador, escada e viga aparente não têm forro, e a janela pediria o pé-direito em quase todo prédio. Com o pé-direito informado, a segunda varredura não acontece.
 - **Elemento longe do prédio:** a malha percorre a caixa de cada laje, piso ou forro, e não a envoltória de todos. Um objeto perdido a quilômetros não pode travar a leitura.
 - **Forro acima da laje:** quando o menor entreforro não é positivo, sai o aviso "Em parte do pavimento, o forro fica acima do fundo da laje: confira as alturas."
 - **Origem de uma faixa:** `Informada` se alguma amostra usou valor informado.
@@ -283,7 +283,7 @@ Regras que a assinatura não mostra:
 | `SemLajeUsaAAlturaInformada` | sem laje do teto; 2900 informado; depois, nada informado | 2900 `Informada`; `FaltaAlturaAteALaje` verdadeiro |
 | `SemPisoAcabadoAdotaONivel` | `SemPiso()` | 0 e um aviso |
 | `FaixaEstreitaSemForroPedePeDireito` | faixa sem forro de 710 mm, de fachada a fachada, começando em 1000, 1050 e 1450 | `FaltaPeDireito` |
-| `FaixaSobVigaEntrePaineisPedePeDireito` | painéis de laje com viga de 200 mm entre eles; faixa sem forro de 710 mm, com o meio no eixo da viga | `FaltaPeDireito` |
+| `VigaNoFuroDoElevadorNaoPedePeDireito` | laje, forro e piso com o mesmo furo de 2400 × 2200, e uma viga de 200 mm no meio dele | `FaltaPeDireito` falso; nenhum aviso; entreforro 450–450 `Lida` |
 | `SoParedesPedeAsAlturas` | só paredes e pilar lidos; nada informado; depois, 2600 informado | `FaltaPeDireito` e o aviso do piso; depois, só o aviso |
 | `SemLajeAAmostraFicaSobrePisoEForro` | planta em L sem laje lida, com piso e forro nas duas alas | `FaltaPeDireito` falso; nenhum aviso; pé-direito 2500–2500 |
 | `ElementoLongeDoPredioNaoTravaALeitura` | sem laje lida, com um forro de 100 mm a 3 km em x e y | mesmas faixas; lê em menos de 2 s |
@@ -384,7 +384,7 @@ public sealed class ResultadoDaBusca { public SituacaoDaBusca Situacao { get; } 
 **Busca.** Cada chegada a uma célula guarda célula, chegada anterior, distância, eixo e sobra. Uma chegada mais longa só fica se chegar mais alta:
 
 ```text
-fila por distância crescente, eixo decrescente, sobra decrescente e célula crescente
+fila por distância crescente, eixo decrescente, sobra decrescente e célula crescente; no empate total, sai quem entrou primeiro
 ao tirar uma chegada:
     se eixo <= melhorEixo[célula] + 10: descarta          // melhorEixo começa em −∞
     guarda; melhorEixo[célula] = eixo
@@ -395,7 +395,7 @@ ao tirar uma chegada:
 
 A distância é um inteiro em centésimos de milímetro, para o empate ser exato. A fila é um heap binário: `SortedSet` é lento para esse volume.
 
-- **`DaPrumada`** parte da célula da prumada ou, se ela for bloqueada, da livre mais próxima até 500 mm (`PartidaDeslocada`). Sem nenhuma, `TemPartida` é falso. A distância inicial é a da prumada ao centro dessa célula, e o primeiro ponto da rota é a prumada. Eixo inicial = `FundoDaLaje(centro) − diâmetro/2 − descidaDaCurva`. Na partida, uma viga só limita o eixo quando está a menos de `diâmetro/2` do ponto de partida (a prumada, ou o centro da célula quando deslocada), porque a prumada já desce ao lado dela; fora disso, também não conta em `Vigas`.
+- **`DaPrumada`** parte da célula da prumada ou, se ela for bloqueada, da livre mais próxima até 500 mm (`PartidaDeslocada`). Sem nenhuma, `TemPartida` é falso. A distância inicial é a da prumada ao centro dessa célula, e o primeiro ponto da rota é a prumada. Eixo inicial = `FundoDaLaje(centro) − diâmetro/2 − descidaDaCurva`. Na partida, uma viga só limita o eixo quando está a menos de `diâmetro/2` do ponto de partida (a prumada, ou o centro da célula quando deslocada), porque a prumada já desce ao lado dela; fora disso, também não conta em `Vigas`. A partida também tem de caber: com o eixo abaixo do mínimo da célula dela, nenhuma chegada é viável, nem no próprio ponto.
 - **`DoDestino`** roda a mesma busca de trás para a frente, a partir de todas as células livres dos destinos, com os limites trocados de sinal (máximo = `−eixoMinimo`, mínimo = `−eixoMaximo`, partida em `−eixoMinimo`). Assim, `−eixo` de uma chegada é o menor eixo com que o tubo pode sair dali. No shaft, com o eixo de saída `s` (mesma regra da partida, limitado pelo eixo máximo da célula), a chegada é viável se `−eixo <= s`, e a sobra é `min(s + eixo, sobra)`. A rota sai na ordem do escoamento, do shaft ao destino.
 - **`Ate`** olha as chegadas viáveis de todas as células livres com o centro no retângulo. Descarta as mais de 200 mm mais longas que a mais curta; das outras, vale a de maior sobra, em degraus de 10 mm; no empate, a célula mais próxima do centro e depois a mais curta. `SemRota`: nenhuma célula livre do retângulo se liga à partida, mesmo sem olhar a queda. `SemQueda`: liga, mas nenhuma chegada é viável.
 - A sobra final sai de `PerfilDaRota.Calcular` sobre a rota escolhida e tem de ser igual à da busca.
@@ -412,6 +412,7 @@ A distância é um inteiro em centésimos de milímetro, para o empate ser exato
 | `DesviaDaVigaQueNaoDeixaQueda` | viga 2725 no caminho curto, 2900 no longo | rota pela 2900 |
 | `VigaRenteAoForroBloqueia` | viga 2600 de fachada a fachada | `SemRota` |
 | `SemQuedaEhDiferenteDeSemRota` | viga 2725 de fachada a fachada, 4 m de rota depois dela | `SemQueda` |
+| `PartidaQueNaoCabeEhSemQueda` | entreforro de 210 mm; shaft no próprio ponto da prumada e a 6 m dela | `SemQueda` nos dois |
 | `LajeRebaixadaLimitaOEixo` | laje com fundo 2800 em x > 4000 | eixo ≤ 2715 a partir dali |
 | `PilarQueNasceNaVigaDeixaPassarPorBaixo` | pilar 2800–6000 no caminho, de fachada a fachada | `ComRota`; referência em `Vigas` |
 | `ParedeLeveEhTravessia` | parede leve até a laje | 1 parede, sem desvio |
@@ -500,13 +501,13 @@ public sealed class GeradorDeCandidatos
 
 **Meu ponto.** Vale a face mais próxima até 300 mm, medidos na perpendicular a partir da borda do retângulo centrado no clique e, ao longo da face, a partir do próprio clique. Assim, um shaft comprido clicado além da ponta de um pilar não é puxado para ele. O retângulo encosta na face por fora, também quando o clique cai dentro do apoio. Ao longo da face, o retângulo fica centrado no clique e desliza para caber; em face mais curta que o shaft, o centro só não passa das pontas da face.
 
-**Motivos**, na ordem do enum; vale o primeiro. Encostar não é sobrepor: o retângulo das conferências é recuado 1 mm. Contra viga do piso e estrutura de baixo, o recuo é `DoTuboABordaMm`, até 50 mm, menos a folga do tubo (30), e nunca menor que 1 mm: um avanço menor não impede a descida. No tamanho sugerido, são 20 mm; num shaft digitado mais justo, o avanço aceito diminui junto. `DoTuboABordaMm` é o menor valor entre `(largura − soma dos diâmetros) / (tubos + 1)` e `(profundidade − maior diâmetro) / 2`.
+**Motivos**, na ordem do enum; vale o primeiro. Encostar não é sobrepor: o retângulo das conferências é recuado 1 mm. Contra viga do piso e estrutura de baixo, o recuo é `DoTuboABordaMm`, até 50 mm, menos a folga do tubo (30), e nunca menor que 1 mm: um avanço até esse recuo, inclusive, não impede a descida. No tamanho sugerido, são 20 mm; num shaft digitado mais justo, o avanço aceito diminui junto. `DoTuboABordaMm` é o menor valor entre `(largura − soma dos diâmetros) / (tubos + 1)` e `(profundidade − maior diâmetro) / 2`.
 
 | Motivo | Regra |
 |---|---|
 | `ForaDaLaje` | algum dos cantos, meios de lado ou centro não está em `SobreOPiso` |
 | `AreaSemShaft` | sobrepõe área sem shaft ou escada modelada, do pavimento ou do de baixo |
-| `Obstruido` | sobrepõe pilar, parede leve ou estrutural, não classificado ou shaft `Aprovado`. O próprio apoio também é conferido: numa parede em L, o outro braço obstrui |
+| `Obstruido` | sobrepõe pilar, parede leve ou estrutural, não classificado ou shaft `Aprovado`. O próprio apoio também é conferido: numa parede em U estreita, o outro braço obstrui |
 | `PortaOuJanela` | sobrepõe o retângulo do vão estendido 600 mm para os dois lados, só na perpendicular ao lado maior |
 | `VigaDoPiso` | sobrepõe viga de `VigasDoPiso` |
 | `EstruturaAbaixo` | sobrepõe pilar, parede estrutural ou não classificado do pavimento de baixo |
@@ -532,7 +533,7 @@ Avisos: "Abertura existente na laje" quando algum dos nove pontos cai em furo; "
 | `CliqueLongeFicaSolto` | a 800 mm | `Apoio` nulo; aviso "Solto no ambiente: pede aval da ARQ" |
 | `CliqueAlemDaPontaDaFaceFicaSolto` | shaft de 1170 mm, clique a 100 mm do plano da face e 500 mm além da ponta do pilar | `Apoio` nulo |
 
-Mais um teste por motivo geométrico, nomeado `Descarta<Motivo>`, com o motivo e a referência, e estes de contraste: `AberturaExistenteSoAvisa`, `LajeEmPaineisNaoDescarta`, `ParedeLeveAbaixoSoAvisa`, `PortaA700NaoDescarta`, `AoLadoDaPortaNaoDescarta`, `PilarRenteAParedeNaoObstrui`, `ApoioEmLObstrui`, `VigaDoPisoAte20mmNaoDescarta`, `ShaftJustoNaoToleraVigaDoPiso` (profundidade 130 com tubo de 110: viga que avança 15 mm descarta), `AprovadoObstrui`, `SugeridoMarcaJaInserido`, `DescartadoEhIgnorado`, `EscadaContaComoAreaSemShaft` (do pavimento e do de baixo), `MuretaNaoGeraLocal`, `SemPavimentoAbaixoNaoFalha`.
+Mais um teste por motivo geométrico, nomeado `Descarta<Motivo>`, com o motivo e a referência, e estes de contraste: `AberturaExistenteSoAvisa`, `LajeEmPaineisNaoDescarta`, `ParedeLeveAbaixoSoAvisa`, `PortaA700NaoDescarta`, `AoLadoDaPortaNaoDescarta`, `PilarRenteAParedeNaoObstrui`, `ApoioEmUObstrui` (150 mm entre os braços: os locais das faces internas caem, com a referência da própria parede), `MeuPontoNoCantoDoLObstrui` (pilar em L com faces internas de 300 mm, shaft de 530), `VigaDoPisoAte20mmNaoDescarta` (20 mm não descarta, 21 descarta), `ShaftJustoNaoToleraVigaDoPiso` (profundidade 130 com tubo de 110: viga que avança 15 mm descarta), `AprovadoObstrui`, `SugeridoMarcaJaInserido`, `DescartadoEhIgnorado`, `EscadaContaComoAreaSemShaft` (do pavimento e do de baixo), `MuretaNaoGeraLocal`, `SemPavimentoAbaixoNaoFalha`.
 
 - [ ] **Step 2:** rodar o filtro. Esperado: falha de compilação.
 - [ ] **Step 3:** implementar.
@@ -602,6 +603,7 @@ Regras que a assinatura não mostra:
 - Percorrer os locais achados já em ordem e tirar os que têm o centro a menos de 500 mm do de um já mantido no mesmo apoio e na mesma face; manter até 20. Pontos do usuário ficam sempre na lista, fora dos dois cortes, inclusive reprovados. Local tirado por vizinhança ou pelo limite não é descarte.
 - `MotivoParaNaoAnalisar` também recusa quando o maior entreforro não é positivo: o forro ficou acima da laje em todo o pavimento, e o texto pede para conferir as alturas.
 - Recusa ainda quando não há laje do teto, piso nem forro lidos, porque falta o contorno do prédio, e quando os tubos não cabem no shaft informado (`DoTuboABordaMm` negativo); o texto diz o tamanho mínimo. Com destino, as alturas e o contorno do pavimento de baixo passam pelas mesmas recusas.
+- Quando o maior entreforro do pavimento analisado é menor que `DiametroNoShaftMm + DescidaDaCurvaMm + 30` da prumada com rota mais grossa, sai um aviso da análise com os três números: o entreforro que há, o que o tubo precisa na saída da prumada e a queda por metro de rota. É aviso, e não recusa, porque a faixa vem de uma amostra.
 - Cada leitura vazia da estrutura do pavimento analisado (laje do teto, viga do teto, laje do piso e viga do piso) gera uma pendência com o que deixou de ser conferido.
 
 - [ ] **Step 1: testes que falham**
@@ -625,6 +627,7 @@ Regras que a assinatura não mostra:
 | `ValeODestinoMaisProximo` | dois destinos, um dentro de área sem tubo: rota até o outro |
 | `AreaSemTuboValeNoPavimentoDeBaixo` | trecho 2 desvia da área; área só sem shaft não o afeta |
 | `VentilacaoAvisaQueNaoFoiTracada` | aviso presente, comprimento sem ela |
+| `EntreforroBaixoAvisaQuantoFalta` | entreforro de 170 mm e tubo de 110: aviso com 170, 220 e 10 mm por metro; nenhum local viável |
 | `PartidaDeslocadaAvisa` | aviso com o nome da prumada |
 | `PavimentoGrandeEmAteDezSegundos` | 30 × 30 m, 12 prumadas, 6 alturas de viga, com destino |
 
