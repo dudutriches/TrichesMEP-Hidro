@@ -81,6 +81,17 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void MudancaDeUmCalculoNaoDesatualizaOSeguinte()
+        {
+            EstadoDeShafts estado = Em(Calculando);
+            estado.Mudou();
+            estado.Terminar(comResultado: true);
+            estado.Iniciar();
+            estado.Terminar(comResultado: true);
+            Assert.Equal(ComResultado, estado.Fase);
+        }
+
+        [Fact]
         public void CancelarVenceOResultadoQueChegaDepois()
         {
             EstadoDeShafts estado = Em(Calculando);

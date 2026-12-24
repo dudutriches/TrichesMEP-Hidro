@@ -82,8 +82,8 @@ namespace TrichesMEP.Hidro.Janelas
             var emTodo = new CheckBox { Content = "Usar em todo o pavimento", FontSize = BlocoDeTexto.Pequeno };
             string nome = $"{altura} do {_pavimento}";
             AutomationProperties.SetName(emTodo, "Usar em todo o pavimento: " + nome);
-            var campo = new CampoDeNumero(altura + " (m)", nome, AlturasInformadas.TentarLerMetros, "Digite a altura em metros, como 2,60.",
-                emTodo, aoMudar);
+            var campo = new CampoDeNumero(altura + " (m)", nome + " (m)", AlturasInformadas.TentarLerMetros,
+                "Digite a altura em metros, como 2,60.", emTodo, aoMudar);
             emTodo.Checked += (_, __) => aoMudar();
             emTodo.Unchecked += (_, __) => aoMudar();
             Children.Add(campo);

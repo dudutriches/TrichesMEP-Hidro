@@ -22,7 +22,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return true;
         }
 
-        /// <summary>Só pede: o cálculo ainda termina, e <see cref="Terminar"/> é quem libera a janela. Falso fora do cálculo.</summary>
+        /// <summary>Só pede: o cálculo ainda termina, e <see cref="Terminar"/> é quem libera a janela. Falso fora do cálculo e no
+        /// segundo pedido.</summary>
         public bool Cancelar()
         {
             if (Fase != FaseDaAnalise.Calculando) return false;

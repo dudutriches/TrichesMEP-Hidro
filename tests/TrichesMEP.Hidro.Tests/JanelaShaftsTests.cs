@@ -254,13 +254,23 @@ namespace TrichesMEP.Hidro.Tests
         });
 
         [Fact]
+        public void SemNivelAnalisadoAnalisarFicaDesligado() => NaJanela(janela =>
+        {
+            janela.Chamar("MostrarNiveis", Niveis, 999, (int?)Acima, null); // um nível que a lista não tem
+            Assert.False(janela.Botao("Analisar").IsEnabled);
+            Assert.False(janela.Botao("Meu ponto").IsEnabled);
+            Assert.Contains("Escolha o nível analisado.", janela.Texto);
+            Assert.Null(janela.Escolhas);
+        });
+
+        [Fact]
         public void SemPeDireitoAnalisarFicaDesligado() => NaJanela(janela =>
         {
             janela.Chamar("MostrarAlturas", Alturas(comForro: false), null);
             Assert.False(janela.Botao("Analisar").IsEnabled);
             Assert.False(janela.Botao("Meu ponto").IsEnabled);
             Assert.Contains("Informe o pé-direito do pavimento analisado.", janela.Texto);
-            janela.Digitar("Pé-direito do pavimento analisado", "2,60");
+            janela.Digitar("Pé-direito do pavimento analisado (m)", "2,60");
             Assert.True(janela.Botao("Analisar").IsEnabled);
             Assert.True(janela.Botao("Meu ponto").IsEnabled);
             Assert.DoesNotContain("Informe", janela.Texto);
@@ -272,7 +282,7 @@ namespace TrichesMEP.Hidro.Tests
             janela.Chamar("MostrarAlturas", Alturas(comLaje: false), null);
             Assert.False(janela.Botao("Analisar").IsEnabled);
             Assert.Contains("Informe a altura até a laje do pavimento analisado.", janela.Texto);
-            janela.Digitar("Altura até a laje do pavimento analisado", "3");
+            janela.Digitar("Altura até a laje do pavimento analisado (m)", "3");
             Assert.True(janela.Botao("Analisar").IsEnabled);
         });
 
@@ -282,16 +292,16 @@ namespace TrichesMEP.Hidro.Tests
             janela.Chamar("MostrarAlturas", Alturas(), Alturas(comForro: false));
             Assert.True(janela.Botao("Analisar").IsEnabled);
             Assert.DoesNotContain("pavimento de baixo", janela.Texto);
-            janela.Digitar("Pé-direito do pavimento de baixo", "abc"); // escondido, não trava nada
+            janela.Digitar("Pé-direito do pavimento de baixo (m)", "abc"); // escondido, não trava nada
             Assert.NotNull(janela.Escolhas);
-            janela.Digitar("Pé-direito do pavimento de baixo", "2,40");
+            janela.Digitar("Pé-direito do pavimento de baixo (m)", "2,40");
             Assert.Null(PeDireitoMm(janela.Escolha<AlturasInformadas>("AlturasDoAbaixo")));
 
-            janela.Digitar("Pé-direito do pavimento de baixo", "");
+            janela.Digitar("Pé-direito do pavimento de baixo (m)", "");
             janela.Chamar("MostrarAreas", 0, 0, 1, 0);
             Assert.False(janela.Botao("Analisar").IsEnabled);
             Assert.Contains("Informe o pé-direito do pavimento de baixo.", janela.Texto);
-            janela.Digitar("Pé-direito do pavimento de baixo", "2,40");
+            janela.Digitar("Pé-direito do pavimento de baixo (m)", "2,40");
             Assert.True(janela.Botao("Analisar").IsEnabled);
             Assert.Equal(2400, PeDireitoMm(janela.Escolha<AlturasInformadas>("AlturasDoAbaixo")));
         });
@@ -307,10 +317,8 @@ namespace TrichesMEP.Hidro.Tests
             janela.Chamar("MostrarAlturas", Alturas(), null);
             Assert.DoesNotContain("Alturas ainda não lidas", janela.Texto);
             Assert.False(janela.Botao("Ler alturas").IsVisible);
-            Assert.Contains("0,45 m (lido)", janela.Texto); // entreforro
-            Assert.Contains("2,50 m (lido)", janela.Texto); // pé-direito
-            Assert.Contains("3,00 m (lido)", janela.Texto); // altura livre até a laje
-            Assert.Contains("não lido", janela.Texto); // sem viga
+            Assert.Contains("Entreforro\n0,45 m (lido)\nPé-direito\n2,50 m (lido)\nAltura sob viga\nnão lido\n" +
+                "Altura livre até a laje\n3,00 m (lido)", janela.Texto);
             AlturasDoPavimento comAviso = Alturas(comPiso: false);
             Assert.DoesNotContain(Assert.Single(comAviso.Avisos), janela.Texto);
             janela.Chamar("MostrarAlturas", comAviso, null);
@@ -375,6 +383,10 @@ namespace TrichesMEP.Hidro.Tests
             janela.Digitar("Largura (m)", "0,6"); // a profundidade continua a sugerida
             dimensoes = janela.Escolha<DimensoesDoShaft>("Dimensoes");
             Assert.Equal((600.0, 210.0), (dimensoes.LarguraMm, dimensoes.ProfundidadeMm));
+            janela.Digitar("Largura (m)", "");
+            janela.Digitar("Profundidade (m)", "0,3"); // e a largura volta à sugerida
+            dimensoes = janela.Escolha<DimensoesDoShaft>("Dimensoes");
+            Assert.Equal((210.0, 300.0), (dimensoes.LarguraMm, dimensoes.ProfundidadeMm));
             janela.Chamar("MostrarPrumadas", new object[] { new PrumadaDeEntrada[0] });
             Assert.DoesNotContain("Sugerido:", janela.Texto);
             Assert.Null(janela.Escolha<DimensoesDoShaft>("Dimensoes"));
@@ -383,8 +395,8 @@ namespace TrichesMEP.Hidro.Tests
         [Fact]
         public void OQueSeDigitaChegaNasEscolhas() => NaJanela(janela =>
         {
-            janela.Digitar("Pé-direito do pavimento analisado", "2.60");
-            janela.Digitar("Altura até a laje do pavimento analisado", "3,05");
+            janela.Digitar("Pé-direito do pavimento analisado (m)", "2.60");
+            janela.Digitar("Altura até a laje do pavimento analisado (m)", "3,05");
             janela.Controle<CheckBox>("Usar em todo o pavimento: Altura até a laje do pavimento analisado").IsChecked = true;
             janela.Digitar("Declividade (%)", "1,5");
             janela.Digitar("Descida da curva (mm)", "0");
@@ -403,12 +415,15 @@ namespace TrichesMEP.Hidro.Tests
 
         [Theory]
         [InlineData("DN do ponto (mm)", "0")]
-        [InlineData("Pé-direito do pavimento analisado", "260")] // centímetros
-        [InlineData("Altura até a laje do pavimento analisado", "três")]
+        [InlineData("Pé-direito do pavimento analisado (m)", "260")] // centímetros
+        [InlineData("Altura até a laje do pavimento analisado (m)", "três")]
         [InlineData("Largura (m)", "-1")]
+        [InlineData("Largura (m)", "1e306")] // em milímetros, passa do maior número
         [InlineData("Profundidade (m)", "0,2 m")]
+        [InlineData("Profundidade (m)", "0")]
         [InlineData("Declividade (%)", "1,5%")]
         [InlineData("Descida da curva (mm)", "oitenta")]
+        [InlineData("Descida da curva (mm)", "Infinity")]
         public void CampoInvalidoDaEscolhasNulasEDizOQueDigitar(string campo, string texto) => NaJanela(janela =>
         {
             janela.Digitar(campo, texto);
@@ -569,6 +584,9 @@ namespace TrichesMEP.Hidro.Tests
             janela.ClicarNoCabecalho("Marcado");
             Assert.Equal(new[] { "Pilar 3", "Pilar 1", "Pilar 2" }, janela.NomesNaLista);
             Assert.Equal("Marcado", janela.Controle<ComboBox>("Ordenar por").SelectedItem.ToString());
+            janela.Escolher("Ordenar por", "Local");
+            janela.Clicar(janela.Controle<CheckBox>("Decrescente")); // crescente, seria igual à ordem da análise
+            Assert.Equal(new[] { "Pilar 3", "Pilar 2", "Pilar 1" }, janela.NomesNaLista);
         });
 
         [Fact]
@@ -624,7 +642,7 @@ namespace TrichesMEP.Hidro.Tests
                 () => janela.Escolher("Arquitetura", "Ignorar"),
                 () => janela.Escolher("Rede do ponto", "Serviço"),
                 () => janela.Digitar("Descida da curva (mm)", "90"),
-                () => janela.Digitar("Pé-direito do pavimento analisado", "2,60"),
+                () => janela.Digitar("Pé-direito do pavimento analisado (m)", "2,60"),
                 () => janela.Clicar(janela.Controle<CheckBox>("Usar em todo o pavimento: Pé-direito do pavimento analisado")),
             })
             {
@@ -640,11 +658,14 @@ namespace TrichesMEP.Hidro.Tests
                 (c is Button || c is TextBox || c is ComboBox || c is CheckBox || c is DataGrid)).Select(Janela.NomeDe).ToArray();
             janela.Mostrar(Resultado(new[] { Viavel("Pilar 1") }));
             janela.Selecionar(janela.Lista, 0);
+            janela.Chamar("MostrarPontos", 2);
             janela.Estado.Iniciar();
             janela.Chamar("MostrarEstado");
             janela.Chamar("MostrarProgresso", 0.4);
             Assert.Equal(new[] { "Cancelar", "Fechar" }, Ligados());
             Assert.Contains("Calculando…", janela.Texto);
+            Assert.Equal(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(
+                Janela.Todos<TextBlock>(janela.Raiz).Single(t => t.Text == "Calculando…")));
             Assert.Equal(0.4, janela.Controle<ProgressBar>("Progresso do cálculo").Value);
             Assert.True(janela.Controle<ProgressBar>("Progresso do cálculo").IsVisible);
             Assert.Null(janela.Selecionados.Last()); // a lista antiga saiu, e o desenho dela também
@@ -653,8 +674,9 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Equal(new[] { "CancelarCalculo" }, janela.Pedidos);
             janela.Estado.Cancelar();
             janela.Chamar("MostrarEstado");
-            Assert.Equal(new[] { "Fechar" }, Ligados());
+            Assert.Equal(new[] { "Cancelar", "Fechar" }, Ligados()); // o cálculo ainda roda
             Assert.Contains("Cancelando…", janela.Texto);
+            Assert.True(janela.Controle<ProgressBar>("Progresso do cálculo").IsVisible);
 
             janela.Estado.Terminar(false);
             janela.Chamar("MostrarEstado");
@@ -685,6 +707,8 @@ namespace TrichesMEP.Hidro.Tests
         {
             janela.Chamar("MostrarMensagem", "Termine o comando ativo no Revit.");
             Assert.Contains("Termine o comando ativo no Revit.", janela.Texto);
+            Assert.Equal(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(
+                Janela.Todos<TextBlock>(janela.Raiz).Single(t => t.Text == "Termine o comando ativo no Revit.")));
             janela.Chamar("MostrarMensagem", new object[] { null });
             Assert.DoesNotContain("Termine o comando ativo no Revit.", janela.Texto);
         });
@@ -722,7 +746,13 @@ namespace TrichesMEP.Hidro.Tests
             int avisos = janela.Texto.IndexOf("Avisos da análise", StringComparison.Ordinal);
             Assert.InRange(janela.Texto.IndexOf("Elemento 7 ilegível.", StringComparison.Ordinal), pendencias, avisos);
             Assert.True(janela.Texto.IndexOf("Nenhuma viga foi lida.", StringComparison.Ordinal) > avisos);
+            Assert.Contains("1 local na lista. Resultado não conferido: veja as pendências. " +
+                "Leia os avisos da análise, abaixo dos descartados.", janela.Texto);
             Assert.Contains("O comprimento não inclui ventilação do desvio, inspeção nem dimensionamento do tubo.", janela.Texto);
+            janela.Mostrar(Resultado(new[] { Viavel("Pilar 1") }, aviso: "Nenhuma viga foi lida."));
+            Assert.Contains("1 local na lista. Leia os avisos da análise, abaixo dos descartados.", janela.Texto);
+            janela.Mostrar(Resultado(new[] { Viavel("Pilar 1") }, pendencia: "Elemento 7 ilegível."));
+            Assert.DoesNotContain("avisos da análise", janela.Texto);
         });
 
         [Fact]
@@ -772,9 +802,10 @@ namespace TrichesMEP.Hidro.Tests
             janela.Tecla(janela.Raiz, Key.Escape);
             Assert.Equal(new[] { "CancelarCalculo" }, janela.Pedidos);
             Assert.Equal(antes, janela.Alvo.Visibility);
-            janela.Estado.Cancelar(); // o segundo fecha, sem esperar a volta
+            janela.Estado.Cancelar(); // o cálculo ainda roda: o segundo Esc não fecha
             janela.Tecla(janela.Raiz, Key.Escape);
-            Assert.Equal(new[] { "CancelarCalculo", "Fechar" }, janela.Pedidos);
+            Assert.Equal(new[] { "CancelarCalculo", "CancelarCalculo" }, janela.Pedidos);
+            Assert.Equal(antes, janela.Alvo.Visibility);
         });
 
         [Fact]
@@ -821,10 +852,10 @@ namespace TrichesMEP.Hidro.Tests
                 "Selecionar tubos: Prumadas", "Clicar ponto: Prumadas", "Limpar: Prumadas", "Rede do ponto", "DN do ponto (mm)",
                 "Escolher: Sem shaft", "Limpar: Sem shaft", "Escolher: Sem shaft e sem tubo", "Limpar: Sem shaft e sem tubo",
                 "Escolher: Destino, opcional", "Limpar: Destino, opcional", "Ler alturas",
-                "Pé-direito do pavimento analisado", "Usar em todo o pavimento: Pé-direito do pavimento analisado",
-                "Altura até a laje do pavimento analisado", "Usar em todo o pavimento: Altura até a laje do pavimento analisado",
-                "Pé-direito do pavimento de baixo", "Usar em todo o pavimento: Pé-direito do pavimento de baixo",
-                "Altura até a laje do pavimento de baixo", "Usar em todo o pavimento: Altura até a laje do pavimento de baixo",
+                "Pé-direito do pavimento analisado (m)", "Usar em todo o pavimento: Pé-direito do pavimento analisado",
+                "Altura até a laje do pavimento analisado (m)", "Usar em todo o pavimento: Altura até a laje do pavimento analisado",
+                "Pé-direito do pavimento de baixo (m)", "Usar em todo o pavimento: Pé-direito do pavimento de baixo",
+                "Altura até a laje do pavimento de baixo (m)", "Usar em todo o pavimento: Altura até a laje do pavimento de baixo",
                 "Largura (m)", "Profundidade (m)", "Declividade (%)", "Descida da curva (mm)",
                 "Analisar", "Meu ponto", "Limpar pontos (1)", "Ordenar por", "Decrescente",
                 "Pilar 2, face norte", // a tabela é uma parada só, na linha escolhida
@@ -864,10 +895,13 @@ namespace TrichesMEP.Hidro.Tests
             janela.Chamar("MostrarPrumadas", new object[] { Prumadas });
             janela.Focar(janela.Botao("Ler alturas"));
             janela.Chamar("MostrarAlturas", Alturas(), null);
-            Assert.Same(janela.Controle<TextBox>("Pé-direito do pavimento analisado"), janela.Foco);
+            Assert.Same(janela.Controle<TextBox>("Pé-direito do pavimento analisado (m)"), janela.Foco);
 
             janela.Focar(janela.Botao("Analisar"));
             janela.Estado.Iniciar();
+            janela.Chamar("MostrarEstado");
+            Assert.Same(janela.Botao("Cancelar"), janela.Foco);
+            janela.Estado.Cancelar();
             janela.Chamar("MostrarEstado");
             Assert.Same(janela.Botao("Cancelar"), janela.Foco);
             janela.Estado.Terminar(false);
@@ -904,7 +938,7 @@ namespace TrichesMEP.Hidro.Tests
             {
                 janela.Chamar("MostrarAreas", 1, 1, 1, 1);
                 janela.Mostrar(Resultado(Enumerable.Range(1, 8).Select(i => Viavel($"Pilar {i}")).ToArray(), new[] { Reprovado("Pilar 9") },
-                    "Texto"));
+                    "Texto", "Texto"));
                 foreach (FrameworkElement bloco in new FrameworkElement[]
                     { janela.Botao("Analisar"), janela.Lista, janela.Inserir, janela.Botao("Fechar") })
                     Assert.InRange(janela.Area(bloco).Bottom, 1, janela.Raiz.ActualHeight);
@@ -994,7 +1028,7 @@ namespace TrichesMEP.Hidro.Tests
             {
                 Escolher(janela);
                 janela.Chamar("MostrarAlturas", Alturas(comForro: false), Alturas());
-                Rolar(janela, "Altura até a laje do pavimento de baixo");
+                Rolar(janela, "Altura até a laje do pavimento de baixo (m)");
             });
             Retratar("3-calculando", janela =>
             {
@@ -1022,7 +1056,7 @@ namespace TrichesMEP.Hidro.Tests
             {
                 Escolher(janela);
                 janela.Digitar("Largura (m)", "0,5 m");
-                janela.Digitar("Pé-direito do pavimento de baixo", "260");
+                janela.Digitar("Pé-direito do pavimento de baixo (m)", "260");
                 Rolar(janela, "Descida da curva (mm)");
             });
         }

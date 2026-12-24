@@ -48,7 +48,9 @@ namespace TrichesMEP.Hidro.Janelas
         /// <param name="proximoPasso">Se o próximo passo é analisar, e o botão azul é ele.</param>
         internal void Mostrar(EstadoDeShafts estado, string motivo, string situacao, int pontos, bool proximoPasso)
         {
-            bool calculando = estado.Fase == FaseDaAnalise.Calculando, comFoco = IsKeyboardFocusWithin;
+            // Em Cancelando, o cálculo ainda roda.
+            bool calculando = estado.Fase == FaseDaAnalise.Calculando || estado.Fase == FaseDaAnalise.Cancelando,
+                comFoco = IsKeyboardFocusWithin;
             _analisar.IsEnabled = _meuPonto.IsEnabled = estado.PodeAnalisar && motivo == null;
             _analisar.Style = proximoPasso ? BotoesDasJanelas.Primario : BotoesDasJanelas.Secundario;
             _cancelar.IsEnabled = calculando;

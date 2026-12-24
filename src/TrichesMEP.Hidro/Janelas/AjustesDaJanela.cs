@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Input;
+using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 using TrichesMEP.Hidro.Core.Shafts;
 
@@ -54,8 +55,8 @@ namespace TrichesMEP.Hidro.Janelas
             alturas.Children.Add(BlocoDeTexto.Titulo("Alturas"));
             _analisado = new AlturasDaJanela("pavimento analisado", aoMudar);
             _abaixo = new AlturasDaJanela("pavimento de baixo", aoMudar) { Margin = new Thickness(0, 8, 0, 0) };
-            _largura = Campo("Largura (m)", CampoDeNumero.LerPositivo, "Digite a largura em metros, como 0,53.", _sugerido);
-            _profundidade = Campo("Profundidade (m)", CampoDeNumero.LerPositivo, "Digite a profundidade em metros, como 0,21.",
+            _largura = Campo("Largura (m)", LerMetros, "Digite a largura em metros, como 0,53.", _sugerido);
+            _profundidade = Campo("Profundidade (m)", LerMetros, "Digite a profundidade em metros, como 0,21.",
                 BlocoDeTexto.Nota());
             _declividade = Campo("Declividade (%)", DeclividadeRamal.TentarLer, "Digite um percentual positivo, como 1,5.",
                 BlocoDeTexto.Nota("Vazio: a mínima de cada DN. Abaixo da mínima do DN, vale a mínima."));
@@ -84,8 +85,8 @@ namespace TrichesMEP.Hidro.Janelas
             get
             {
                 if (!(_niveis.Analisado?.Valor is int analisado) || !(_niveis.Acima is int acima) || Invalido != null) return null;
-                double? larguraMm = _largura.Valor * MmPorMetro ?? _sugestao?.LarguraMm;
-                double? profundidadeMm = _profundidade.Valor * MmPorMetro ?? _sugestao?.ProfundidadeMm;
+                double? larguraMm = _largura.Valor ?? _sugestao?.LarguraMm;
+                double? profundidadeMm = _profundidade.Valor ?? _sugestao?.ProfundidadeMm;
                 return new EscolhasDoUsuario(analisado, acima, _niveis.Abaixo, _niveis.PapelPorFonte,
                     ((Opcao<RedeDaPrumada>)_redeDoPonto.SelectedItem).Valor, _dnDoPonto.Valor ?? DnPadraoDoPontoMm, _declividade.Valor,
                     _analisado.Informadas, ComDestino ? _abaixo.Informadas : AlturasInformadas.Nenhuma,
@@ -101,6 +102,7 @@ namespace TrichesMEP.Hidro.Janelas
             get
             {
                 if (_niveis.Acima == null) return "Escolha o nível de cima.";
+                if (_niveis.Analisado == null) return "Escolha o nível analisado.";
                 if (Invalido is CampoDeNumero campo) return $"Corrija o campo {campo.Nome}.";
                 if (!_temPrumadaComRota) return "Indique ao menos uma prumada de esgoto, gordura ou serviço.";
                 return _analisado.Falta ?? (ComDestino ? _abaixo.Falta : null);
@@ -152,5 +154,13 @@ namespace TrichesMEP.Hidro.Janelas
 
         /// <summary>A sessão lê com as escolhas: sem elas, não há o que ler.</summary>
         internal void LigarLeitura() => _lerAlturas.IsEnabled = Escolhas != null;
+
+        // Já em milímetros: em metros, um número enorme passaria e daria infinito em DimensoesDoShaft.
+        private static bool LerMetros(string texto, out double mm)
+        {
+            bool numero = CampoDeNumero.LerNumero(texto, out double metros);
+            mm = metros * MmPorMetro;
+            return numero && Medida.Positivo(mm);
+        }
     }
 }

@@ -80,7 +80,8 @@ namespace TrichesMEP.Hidro.Janelas
             {
                 if (e.Key != Key.Escape) return;
                 e.Handled = true;
-                if (_estado.Fase == FaseDaAnalise.Calculando) Pedir(AcaoDaJanelaShafts.CancelarCalculo);
+                if (_estado.Fase == FaseDaAnalise.Calculando || _estado.Fase == FaseDaAnalise.Cancelando)
+                    Pedir(AcaoDaJanelaShafts.CancelarCalculo);
                 else Close();
             };
         }
@@ -182,7 +183,8 @@ namespace TrichesMEP.Hidro.Janelas
             FaseDaAnalise.ComResultado when _lista.Quantidade > 0 =>
                 $"{_lista.Quantidade} {(_lista.Quantidade == 1 ? "local" : "locais")} na lista" +
                 (marcados == 0 ? "" : marcados == 1 ? ", 1 marcado" : $", {marcados} marcados") +
-                (_resultado.Conferido ? "." : ". Resultado não conferido: veja as pendências."),
+                (_resultado.Conferido ? "." : ". Resultado não conferido: veja as pendências.") +
+                (_resultado.Avisos.Count == 0 ? "" : " Leia os avisos da análise, abaixo dos descartados."),
             _ => null, // a lista vazia já diz por quê
         };
 

@@ -167,6 +167,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         public void SituacaoJuntaTudoNaOrdem()
         {
             Assert.Null(TextoDeShafts.DaSituacao(Viavel(), conferido: true));
+            Assert.Null(TextoDeShafts.DaSituacao(Viavel(sobraMm: -0.0000001), conferido: true)); // só ruído: a linha diz "sobra 0 cm"
             Assert.Equal("não conferido", TextoDeShafts.DaSituacao(Viavel(), conferido: false));
             Assert.Equal("1 aviso", TextoDeShafts.DaSituacao(Viavel(avisos: 1), conferido: true));
             Assert.Equal("já inserido: SH-01, forro mais baixo, não conferido, 2 avisos",
