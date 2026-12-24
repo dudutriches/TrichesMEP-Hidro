@@ -131,6 +131,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             PavimentoLido p = PredioFicticio.LajeEmPaineis();
             Assert.True(p.SobOTeto(new Ponto(5000, 1000, 0))); // na viga, a 100 mm dos dois painéis
             Assert.True(p.SobOTeto(new Ponto(-40, 1000, 0)));
+            Assert.False(p.SobOTeto(new Ponto(-50, 1000, 0))); // a faixa junto à borda acaba antes dos 50 mm
             Assert.False(p.SobOTeto(new Ponto(-60, 1000, 0)));
         }
 
@@ -141,6 +142,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             var p = new PavimentoLido(3150, 6300, PredioFicticio.LajeEmPaineis().Elementos);
             Assert.True(p.SobreOPiso(new Ponto(5000, 1000, 0)));
             Assert.True(p.SobreOPiso(new Ponto(-40, 1000, 0)));
+            Assert.False(p.SobreOPiso(new Ponto(-50, 1000, 0)));
             Assert.False(p.SobreOPiso(new Ponto(-60, 1000, 0)));
         }
 
