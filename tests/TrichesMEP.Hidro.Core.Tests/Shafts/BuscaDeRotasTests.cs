@@ -162,7 +162,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Fact]
         public void ParedeFinaEntreCelulasEhContada()
         {
-            PavimentoLido pavimento = PredioFicticio.Com(Bloco("W1", CategoriaDoPrisma.ParedeLeve, 4005, 0, 4095, 8000, 0));
+            // Os centros das células ficam em x = 3950 e 4050: a parede não cobre nenhum.
+            PavimentoLido pavimento = PredioFicticio.Com(Bloco("W1", CategoriaDoPrisma.ParedeLeve, 3955, 0, 4045, 8000, 0));
             Assert.Equal(new[] { "W1" }, RotaDe(Rotear(pavimento, A, B)).ParedesAtravessadas);
         }
 
@@ -273,13 +274,46 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
-        public void PilarAoLadoDaPrumadaNaoRebaixaAPartida()
+        public void ParedeEntreAPrumadaEAPartidaDeslocadaEhContada()
+        {
+            // A partida vai para o centro em x = 5350, do outro lado da parede.
+            PavimentoLido pavimento = PredioFicticio.Com(Bloco("P1", CategoriaDoPrisma.Pilar, 4900, 3850, 5200, 4150, 0),
+                Bloco("W1", CategoriaDoPrisma.ParedeLeve, 5290, 0, 5330, 8000, 0));
+            BuscaDeRotas busca = Buscar(pavimento, Em(5260, 4050));
+            Assert.True(busca.PartidaDeslocada);
+            Assert.Equal(new[] { "W1" }, RotaDe(busca.Ate(Shaft(Em(8000, 4050)))).ParedesAtravessadas);
+        }
+
+        [Fact]
+        public void PilarAoLadoDaPrumadaDeslocaAPartidaSemRebaixar()
         {
             // A prumada fica a 40 mm do pilar, mas o centro da célula dela, em x = 5250, fica a 90 mm: a célula é livre.
             PavimentoLido pavimento = PredioFicticio.Com(Bloco("P1", CategoriaDoPrisma.Pilar, 4900, 3850, 5160, 4150, 0));
             BuscaDeRotas busca = Buscar(pavimento, Em(5200, 4050));
-            Assert.False(busca.PartidaDeslocada);
+            Assert.True(busca.PartidaDeslocada);
             Rota rota = RotaDe(busca.Ate(Shaft(Em(8000, 4050))));
+            Assert.Equal(2865, rota.Pontos[0].Z, 3);
+            Assert.Empty(rota.Vigas);
+        }
+
+        // Viga a 40 mm da prumada, numa célula livre. O eixo sob ela seria o fundo menos 85, e o mínimo da célula é 2635.
+        private static BuscaDeRotas BuscarJuntoAViga(double fundoDaVigaMm) => Buscar(
+            PredioFicticio.Com(Bloco("V1", CategoriaDoPrisma.Viga, 3000, 0, 3160, 8000, fundoDaVigaMm, 3150)), Em(3200, 1050));
+
+        [Fact]
+        public void VigaJuntoAPrumadaQueDeixaAlturaLimitaOEixo()
+        {
+            BuscaDeRotas busca = BuscarJuntoAViga(2721);
+            Assert.False(busca.PartidaDeslocada);
+            AssertSemRota(SituacaoDaBusca.SemQueda, busca.Ate(Shaft(B)));
+        }
+
+        [Fact]
+        public void VigaJuntoAPrumadaSemAlturaDeslocaAPartida()
+        {
+            BuscaDeRotas busca = BuscarJuntoAViga(2719);
+            Assert.True(busca.PartidaDeslocada);
+            Rota rota = RotaDe(busca.Ate(Shaft(B)));
             Assert.Equal(2865, rota.Pontos[0].Z, 3);
             Assert.Empty(rota.Vigas);
         }

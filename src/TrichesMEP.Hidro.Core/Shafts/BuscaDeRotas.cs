@@ -50,8 +50,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             {
                 int celula = celulasDaPartida[0];
                 Ponto centro = grade.Centro(celula);
-                PartidaDeslocada = celula != grade.Celula(prumada.Value);
-                _partidaDaPrumada = grade.PartidaEm(celula, PartidaDeslocada ? centro : prumada.Value);
+                PartidaDeslocada = celula != grade.Celula(prumada.Value) || !grade.PartidaCabeEm(celula, prumada.Value);
+                _partidaDaPrumada = grade.PartidaEm(celula, PartidaDeslocada ? centro : prumada.Value, prumada.Value);
                 int distanciaCentesimos = (int)Math.Round(Medida.Horizontal(prumada.Value, centro) * CentesimosPorMm);
                 // No centro da célula da partida, a viga ao lado ainda não limita o eixo.
                 double eixoMm = PerfilDaRota.Avancar(_partidaDaPrumada.EixoMm, distanciaCentesimos / CentesimosPorMm,
@@ -67,7 +67,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         /// <summary>Falso quando a prumada fica presa, sem célula livre por perto, ou quando nenhum destino tem célula livre.</summary>
         public bool TemPartida { get; }
-        /// <summary>A célula da prumada é bloqueada, e a rota começa na livre mais próxima.</summary>
+        /// <summary>A prumada não parte de onde está: a célula dela é bloqueada, ou a estrutura a menos de meio diâmetro não
+        /// deixa altura sobre o forro. A rota começa no centro da célula livre mais próxima.</summary>
         public bool PartidaDeslocada { get; }
 
         public static BuscaDeRotas DaPrumada(GradeDeRotas grade, Ponto prumada, double declividadePercentual, CancellationToken cancelar)
@@ -97,7 +98,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 if (!_ligada[celula] || !ContornoImplantacao.Interior(centro, retanguloDoShaft)) continue;
                 ligada = true;
                 if (_ultimaNaCelula[celula] == GradeDeRotas.Fora) continue;
-                PartidaDoTubo partida = _prumada.HasValue ? _partidaDaPrumada : _grade.PartidaEm(celula, centro);
+                PartidaDoTubo partida = _prumada.HasValue ? _partidaDaPrumada : _grade.PartidaEm(celula, centro, centro);
                 for (int chegada = _ultimaNaCelula[celula]; chegada != GradeDeRotas.Fora; chegada = _anteriorNaCelula[chegada])
                 {
                     // Contra o escoamento, o tubo sai daqui, e o eixo da chegada é o menor com que ele pode sair, de sinal trocado.

@@ -144,18 +144,20 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal IEnumerable<string> ParedesCruzadas(Ponto de, int ate) =>
             _paredes.TryGetValue(ate, out Prisma[] paredes) ? Referencias(Cruzadas(paredes, de, ate)) : Enumerable.Empty<string>();
 
-        /// <summary>O tubo sai da curva junto à laje e segue até o centro da célula. A viga só rebaixa a saída, e só conta na
-        /// rota, a menos de meio diâmetro do ponto, porque ao lado dela a prumada já desce livre. A estrutura que desce até o
-        /// forro também fica ao lado: a célula é livre.</summary>
-        internal PartidaDoTubo PartidaEm(int celula, Ponto ponto)
+        /// <summary>O tubo sai da curva junto à laje, na origem, e segue até o centro da célula. A viga só rebaixa a saída, e só
+        /// conta na rota, a menos de meio diâmetro da referência, porque ao lado dela a prumada já desce livre.</summary>
+        internal PartidaDoTubo PartidaEm(int celula, Ponto referencia, Ponto origem)
         {
-            double fundoDaLajeMm = _alturas.FundoDaLaje(Centro(celula)).ValorMm, topoDoForroMm = _eixoMinimoMm[celula] - _alcanceMm;
-            var vigas = VigasSobre(ponto, _raioMm, topoDoForroMm, fundoDaLajeMm)
-                .Where(v => v.FundoMm - _alcanceMm >= _eixoMinimoMm[celula]).ToList();
-            double eixoMm = vigas.Select(v => v.FundoMm - _alcanceMm).Append(fundoDaLajeMm - _raioMm - _descidaDaCurvaMm).Min();
-            var paredes = Cruzadas(_paredesLeves.Where(p => p.TopoMm > topoDoForroMm), ponto, celula);
+            var vigas = VigasNaPartida(celula, referencia).ToList();
+            double eixoMm = vigas.Select(v => v.FundoMm - _alcanceMm).Append(FundoDaLajeMm(celula) - _raioMm - _descidaDaCurvaMm).Min();
+            var paredes = Cruzadas(_paredesLeves.Where(p => p.TopoMm > TopoDoForroMm(celula)), origem, celula);
             return new PartidaDoTubo(eixoMm, Referencias(vigas).ToList(), Referencias(paredes).ToList());
         }
+
+        /// <summary>Falso quando a estrutura a menos de meio diâmetro do ponto não deixa altura sobre o forro da célula. No
+        /// centro de uma célula livre, sempre cabe.</summary>
+        internal bool PartidaCabeEm(int celula, Ponto ponto) =>
+            VigasNaPartida(celula, ponto).All(v => v.FundoMm - _alcanceMm >= _eixoMinimoMm[celula]);
 
         private void Avaliar(int celula, IReadOnlyList<RegiaoEmPlanta> semTubo)
         {
@@ -176,6 +178,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
         // O que fica acima do forro e abaixo da laje. Pilar e parede estrutural que não descem até o forro entram como a viga.
         private IEnumerable<Prisma> VigasSobre(Ponto ponto, double alcanceMm, double topoDoForroMm, double fundoDaLajeMm) =>
             _pavimento.EstruturaNoTeto.Where(e => e.TopoMm > topoDoForroMm && e.FundoMm < fundoDaLajeMm && e.Regiao.Cobre(ponto, alcanceMm));
+
+        private IEnumerable<Prisma> VigasNaPartida(int celula, Ponto ponto) =>
+            VigasSobre(ponto, _raioMm, TopoDoForroMm(celula), FundoDaLajeMm(celula));
+
+        private double FundoDaLajeMm(int celula) => _alturas.FundoDaLaje(Centro(celula)).ValorMm;
+        private double TopoDoForroMm(int celula) => _eixoMinimoMm[celula] - _alcanceMm;
 
         private IEnumerable<Prisma> Cruzadas(IEnumerable<Prisma> paredes, Ponto de, int ate)
         {
