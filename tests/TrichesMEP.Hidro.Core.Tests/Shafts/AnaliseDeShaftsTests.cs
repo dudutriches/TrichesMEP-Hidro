@@ -51,14 +51,14 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             AlturasInformadas alturas = null, AlturasInformadas alturasDoAbaixo = null, PrumadaDeEntrada[] prumadas = null,
             DimensoesDoShaft dimensoes = null, double descidaDaCurvaMm = AnaliseDeShafts.DescidaPadraoMm, Ponto[][] semShaft = null,
             Ponto[][] semTubo = null, Ponto[][] destinos = null, Ponto[] usuario = null, string[] pendencias = null,
-            ShaftExistente[] existentes = null)
+            ShaftExistente[] existentes = null, string[] avisosDaLeitura = null)
         {
             prumadas = prumadas ?? new[] { Prumada("A", 1000, 4000) };
             return new PedidoDeAnalise(analisado ?? PredioFicticio.Padrao(), abaixo, alturas ?? AlturasInformadas.Nenhuma,
                 alturasDoAbaixo ?? AlturasInformadas.Nenhuma, prumadas, dimensoes ?? DimensoesDoShaft.Sugerir(prumadas),
                 descidaDaCurvaMm, Regioes(semShaft), Regioes(semTubo), Regioes(destinos), existentes ?? new ShaftExistente[0],
                 usuario ?? new Ponto[0],
-                pendencias ?? new string[0]);
+                pendencias ?? new string[0], avisosDaLeitura);
         }
 
         /// <summary>As paredes em T dos testes do gerador: em <see cref="NoCanto"/>, o mesmo retângulo de 210 × 210 encosta nas
@@ -888,6 +888,28 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             ResultadoDaAnalise resultado = Analisar(Pedido(ComEstruturaCompleta(), pendencias: new[] { pendencia }));
             Assert.False(resultado.Conferido);
             Assert.Equal(new[] { pendencia }, resultado.Pendencias);
+        }
+
+        [Fact]
+        public void AvisoDaLeituraNaoMarcaOResultado()
+        {
+            const string aviso = "Viga 1234 inclinada: lida pela envoltória";
+            ResultadoDaAnalise resultado = Analisar(Pedido(ComEstruturaCompleta(), avisosDaLeitura: new[] { aviso }));
+
+            Assert.True(resultado.Conferido);
+            Assert.Equal(Analisar(Pedido(ComEstruturaCompleta())).Avisos.Prepend(aviso), resultado.Avisos);
+        }
+
+        [Fact]
+        public void TextoQueAsLeiturasDosDoisPavimentosRepetemSaiUmaVez()
+        {
+            const string pendencia = "Vínculo \"EST\" descarregado: vigas não conferidas", outra = "Pilar 1234 ilegível";
+            const string aviso = "Viga 1234 inclinada: lida pela envoltória";
+            ResultadoDaAnalise resultado = Analisar(Pedido(ComEstruturaCompleta(),
+                pendencias: new[] { pendencia, outra, pendencia }, avisosDaLeitura: new[] { aviso, aviso }));
+
+            Assert.Equal(new[] { pendencia, outra }, resultado.Pendencias);
+            Assert.Single(resultado.Avisos, aviso);
         }
 
         [Fact]

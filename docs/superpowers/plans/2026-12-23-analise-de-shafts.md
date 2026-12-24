@@ -633,6 +633,7 @@ public sealed class PedidoDeAnalise   // construtor com todos os campos; proprie
     public IReadOnlyList<ShaftExistente> Existentes { get; }
     public IReadOnlyList<Ponto> PontosDoUsuario { get; }
     public IReadOnlyList<string> PendenciasDaLeitura { get; }
+    public IReadOnlyList<string> AvisosDaLeitura { get; }         // vazio por padrão; o resultado continua conferido
 }
 public sealed class LocalAnalisado   // construtor público com os cinco primeiros campos e o número de redes, 1 por padrão
 {
@@ -652,7 +653,7 @@ public sealed class ResultadoDaAnalise   // construtor público com todos os cam
     public IReadOnlyList<LocalAnalisado> Locais { get; }
     public IReadOnlyList<LocalAnalisado> Descartados { get; }
     public IReadOnlyList<string> Pendencias { get; }
-    public IReadOnlyList<string> Avisos { get; }                   // da análise inteira: ventilação, partida deslocada, viga não lida, piso na cota do nível
+    public IReadOnlyList<string> Avisos { get; }                   // da leitura e da análise inteira: ventilação, partida deslocada, viga não lida, piso na cota do nível
     public bool Conferido { get; }                                 // Pendencias vazia
 }
 public static class AnaliseDeShafts
@@ -682,6 +683,7 @@ Regras que a assinatura não mostra:
 - **Laje não lida é pendência.** Sem laje do teto no analisado: "Nenhuma laje do teto lida: o fundo da laje e o contorno do prédio não foram conferidos." A laje e as vigas entre os dois pavimentos podem ser lidas pelos dois lados: a laje do piso falta quando `LajesDoPiso` do analisado ou, com destino, `LajesDoTeto` do de baixo está vazia. O texto é "Nenhuma laje do piso lida: a borda e as aberturas da laje sob o shaft não foram conferidas." e, com destino, termina com ", e a rota até o destino não foi conferida contra ela." Não há outra pendência para o pavimento de baixo.
 - **Viga não lida é aviso**, porque prédio de laje plana não tem viga, e o Core não sabe a diferença: "Nenhuma viga do teto lida: as rotas não foram conferidas contra vigas. Se o prédio tem vigas, confira o vínculo da estrutura." e "Nenhuma viga do piso lida: a descida do shaft não foi conferida contra vigas. Se o prédio tem vigas, confira o vínculo da estrutura." Com destino, o segundo diz "a descida do shaft e a rota até o destino não foram conferidas contra vigas", e a viga do piso falta pela mesma regra dos dois lados. A falta de fonte da estrutura é pendência da leitura (Tarefa 7).
 - **Arquitetura não lida também é aviso:** sem parede leve, porta, janela nem forro lido no pavimento analisado, sai "Nenhuma parede, porta nem forro da arquitetura foi lido: os locais e as rotas não foram conferidos contra eles. Se o prédio tem arquitetura, confira o vínculo dela." A parede estrutural não conta, porque vem da estrutura.
+- **Textos da leitura:** as pendências e os avisos dela saem antes dos da análise. As leituras dos dois pavimentos repetem o texto da mesma fonte, e cada texto sai uma vez só.
 - **Outros avisos da análise:**
   - partida deslocada: "A prumada TQ-7 não tem espaço livre onde está: a rota dela parte a 100 mm dali.", com a distância de `BuscaDeRotas.DaPrumadaAPartidaMm`, uma vez por prumada; quando nenhum local tem rota com o forro de hoje, vale a partida da segunda busca;
   - DN do desvio maior que o da prumada: "Desvio e descida calculados em DN 100, o menor permitido para o desvio: TG-1, TS-2.";
@@ -740,6 +742,8 @@ Regras que a assinatura não mostra:
 | `ComDestinoAEstruturaEntreOsPavimentosEhLidaPelosDoisLados` | analisado completo; de baixo sem a laje e sem a viga do teto: uma pendência, a da laje do piso com a frase do destino, e o aviso da viga do piso com a frase do destino |
 | `SemLajeUsaAAlturaInformada` | sem laje do teto, com 2900 informado: há locais, `Conferido` falso |
 | `PendenciaDaLeituraMarcaOResultado` | `Conferido` falso e texto preservado |
+| `AvisoDaLeituraNaoMarcaOResultado` | `Conferido` verdadeiro; o texto sai antes dos avisos da análise |
+| `TextoQueAsLeiturasDosDoisPavimentosRepetemSaiUmaVez` | uma pendência e um aviso repetidos: cada um sai uma vez |
 | `DestinoInalcancavelDizQueEDestino` | destino livre, cercado por área sem tubo: `SemRota`, com `Referencia` "destino" |
 | `DestinoSemEspacoEhRecusado` | destino inteiro dentro de área sem tubo: `MotivoParaNaoAnalisar` nulo; `Executar` recusa com "Nenhum destino tem espaço livre para o tubo no pavimento de baixo. Aumente a área do destino ou mude-a de lugar." |
 | `DestinoSemEntreforroRecusaComOsNumeros` | entreforro de baixo de 150 mm: "O tubo não cabe em nenhum destino. O maior entreforro do pavimento de baixo tem 150 mm. O tubo de 110 mm precisa de 220 mm na saída e de mais 10 mm por metro de rota." |
@@ -777,8 +781,8 @@ O teste de desempenho falha acima de 10 s; a meta nesta máquina é 5 s, porque 
 
 **Files:**
 - Create: `src/TrichesMEP.Hidro/Revit/LeituraDeVinculos.cs`, `Revit/Shafts/FontesDoModelo.cs`, `PrismaDoElemento.cs`, `ColetorDoPavimento.cs`
-- Modify: `src/TrichesMEP.Hidro/Revit/ModelagemHidrossanitaria/VigasDaPrevia.cs` (usa o leitor extraído); `src/TrichesMEP.Hidro.Core/Shafts/PedidoDeAnalise.cs` e `AnaliseDeShafts.cs` (avisos da leitura)
-- Test: `tests/nativo/shafts/` (sonda e LEIA-ME); `tests/TrichesMEP.Hidro.Core.Tests/Shafts/AnaliseDeShaftsTests.cs`
+- Modify: `src/TrichesMEP.Hidro/Revit/ModelagemHidrossanitaria/VigasDaPrevia.cs` (usa o leitor extraído)
+- Test: `tests/nativo/shafts/` (sonda e LEIA-ME)
 
 **Interfaces:**
 - Consumes: `PavimentoLido`, `Prisma`, `CorpoImplantacao.Solidos` e `Envoltoria`.
@@ -802,7 +806,7 @@ internal static class ColetorDoPavimento
 }
 ```
 
-No Core, `PedidoDeAnalise` ganha `avisosDaLeitura` (`AvisosDaLeitura`), e `Executar` soma esses textos a `ResultadoDaAnalise.Avisos`. A pendência deixa o resultado "não conferido"; o aviso não. Sem esse canal, uma garagem com rampa ou viga inclinada sairia sempre "não conferido". Teste no Core: `AvisoDaLeituraNaoMarcaOResultado` (o texto está em `Avisos`, e `Conferido` continua verdadeiro).
+No Core, `AvisosDaLeitura` do pedido já leva os textos da leitura a `ResultadoDaAnalise.Avisos` (Tarefa 6). A pendência deixa o resultado "não conferido"; o aviso não. Sem esse canal, uma garagem com rampa ou viga inclinada sairia sempre "não conferido".
 
 - [ ] **Step 1:** extrair `LeituraDeVinculos` e fazer `VigasDaPrevia` usá-la. O One Click passa em `opcaoAtivaNoModelo` a regra de hoje (a opção das peças escolhidas); Analisar Shafts passa `IsPrimary`. `EmOpcaoSecundaria` se propaga aos vínculos filhos, e os textos de pendência não mudam.
 - [ ] **Step 2:** compilar a solução e rodar Core, Loader e add-in. Esperado: mesmos resultados de antes. Esses testes não exercitam `VigasDaPrevia` com vínculo; com autorização, rodar numa cópia descartável o mesmo One Click antes e depois da troca e comparar interferências, pendências e folga. Sem autorização, registrar "não testado".

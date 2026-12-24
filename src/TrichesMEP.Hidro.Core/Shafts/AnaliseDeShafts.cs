@@ -111,9 +111,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
             }
 
             IReadOnlyList<LocalAnalisado> ordenados = Ordenar(locais.Select(l => l.Fechar(redes)));
+            // As leituras dos dois pavimentos repetem o texto da mesma fonte: cada um sai uma vez só.
             return new ResultadoDaAnalise(ManterNaLista(ordenados, pedido.Existentes),
                 ordenados.Where(l => !l.Viavel && !l.Local.DoUsuario).ToList(),
-                pedido.PendenciasDaLeitura.Concat(PendenciasDaEstrutura(pedido)).ToList(), avisos);
+                pedido.PendenciasDaLeitura.Concat(PendenciasDaEstrutura(pedido)).Distinct().ToList(),
+                pedido.AvisosDaLeitura.Concat(avisos).Distinct().ToList());
         }
 
         // O local a que a prumada chega com o forro de hoje fica com essa rota. Só os outros passam pela segunda busca, com o

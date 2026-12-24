@@ -13,7 +13,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             AlturasInformadas alturasDoAbaixo, IReadOnlyList<PrumadaDeEntrada> prumadas, DimensoesDoShaft dimensoes,
             double descidaDaCurvaMm, IReadOnlyList<RegiaoEmPlanta> areasSemShaft, IReadOnlyList<RegiaoEmPlanta> areasSemTubo,
             IReadOnlyList<RegiaoEmPlanta> destinos, IReadOnlyList<ShaftExistente> existentes, IReadOnlyList<Ponto> pontosDoUsuario,
-            IReadOnlyList<string> pendenciasDaLeitura)
+            IReadOnlyList<string> pendenciasDaLeitura, IReadOnlyList<string> avisosDaLeitura = null)
         {
             Analisado = analisado ?? throw new ArgumentNullException(nameof(analisado));
             Abaixo = abaixo;
@@ -28,6 +28,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             Existentes = existentes.ToList().AsReadOnly();
             PontosDoUsuario = pontosDoUsuario.ToList().AsReadOnly();
             PendenciasDaLeitura = pendenciasDaLeitura.ToList().AsReadOnly();
+            AvisosDaLeitura = (avisosDaLeitura ?? new string[0]).ToList().AsReadOnly();
         }
 
         public PavimentoLido Analisado { get; }
@@ -47,5 +48,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public IReadOnlyList<Ponto> PontosDoUsuario { get; }
         /// <summary>O que a leitura do modelo não conseguiu conferir. Qualquer uma deixa o resultado não conferido.</summary>
         public IReadOnlyList<string> PendenciasDaLeitura { get; }
+        /// <summary>O que a leitura só avisa, como o elemento inclinado. O resultado continua conferido.</summary>
+        public IReadOnlyList<string> AvisosDaLeitura { get; }
     }
 }

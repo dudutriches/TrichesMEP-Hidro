@@ -60,7 +60,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>O que não pôde ser conferido: o que a leitura apontou e a laje que faltou. A viga e a arquitetura que faltam são
         /// só avisos.</summary>
         public IReadOnlyList<string> Pendencias { get; }
-        /// <summary>Da análise inteira, e não de um local.</summary>
+        /// <summary>Da leitura e da análise inteira, e não de um local.</summary>
         public IReadOnlyList<string> Avisos { get; }
         public bool Conferido => Pendencias.Count == 0;
     }
