@@ -5,8 +5,8 @@ using Autodesk.Revit.DB;
 using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.Shafts;
 
-// As peças que os casos montam. Sem o tipo no projeto vazio, entra um DirectShape da mesma categoria, que a leitura trata do
-// mesmo jeito. O recibo diz qual dos dois entrou.
+// As peças que os casos montam. Sem o tipo no projeto vazio, entra um DirectShape da mesma categoria. A leitura trata os dois do
+// mesmo jeito, menos num ponto, que está no LEIA-ME.md. O recibo diz qual dos dois entrou.
 internal static partial class Ensaio
 {
     private const double AlturaDoForroMm = 2550, EspessuraDaFormaMm = 150;

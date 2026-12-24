@@ -22,13 +22,13 @@ Confere no Revit 2023 a leitura do pavimento (`FontesDoModelo.Ler` e `ColetorDoP
 | `forro-sem-espessura` | O forro básico, de uma superfície só: um prisma, com o fundo na cota do forro |
 | `parede-empilhada` | Cada parte lida uma vez, na espessura certa. O pai sem corpo não gera pendência |
 
-Nos dez primeiros, a viga, a vaga e a porta são `DirectShape` da categoria, porque o projeto vazio não traz a família delas. O painel também, como num vínculo IFC. A laje, o forro e a parede só entram assim quando falta o tipo. A leitura trata os dois do mesmo jeito. Se nem assim o cenário puder ser montado, o caso sai em `naoTestados`, com o motivo, e a sonda não fica aprovada. Em `parede-cortina`, se o Revit recusar a parede no lugar do painel, o recibo diz, e o resto do caso vale.
+Nos dez primeiros, a viga, a vaga e a porta são `DirectShape` da categoria, porque o projeto vazio não traz a família delas. O painel também, como num vínculo IFC. A laje, o forro e a parede só entram assim quando falta o tipo. A leitura trata os dois do mesmo jeito, menos num ponto: numa fonte lida como ARQ e EST, o piso e a parede feitos de `DirectShape` não dizem se são estruturais, e a leitura deixa uma pendência. Se nem assim o cenário puder ser montado, o caso sai em `naoTestados`, com o motivo, e a sonda não fica aprovada. Em `parede-cortina`, se o Revit recusar a parede no lugar do painel, o passo sai em `naoTestados`, sem impedir a aprovação, e o resto do caso vale.
 
 Os três últimos só provam algo com o elemento de verdade. Montados, valem como os outros. Sem ele, também saem em `naoTestados`, mas não impedem a aprovação.
 
 ## Compilar
 
-Na raiz do repositório. Este passo não usa a Ponte nem precisa do Revit aberto.
+Na raiz do repositório. Este passo não usa a Ponte nem precisa do Revit aberto. Precisa do Revit 2023 instalado, por causa da `RevitAPI.dll`. Se ele estiver em outra pasta, defina `$env:RevitDir` antes do `dotnet build` e passe `-PastaRevit` ao `rodar.ps1`, aqui e no envio.
 
 ```powershell
 dotnet build .\src\TrichesMEP.Hidro\TrichesMEP.Hidro.csproj -c Release

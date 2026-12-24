@@ -20,7 +20,7 @@ foreach ($script in $scripts) {
 }
 
 $distribuicao = @(Get-Item -LiteralPath (Join-Path $repo 'tools\empacotar.ps1'), (Join-Path $repo 'tools\instalar.ps1'), (Join-Path $repo 'tools\verificar.ps1')) +
-    @(Get-ChildItem -LiteralPath (Join-Path $repo 'tools\installer'), (Join-Path $repo 'tests\api-publica'), (Join-Path $repo 'tests\desempenho'), (Join-Path $repo 'tests\ferramentas'), (Join-Path $repo 'tests\nativo\integracao'), (Join-Path $repo 'tests\regressao'), (Join-Path $repo 'familias\desenvolvimento') -File -Filter '*.ps1')
+    @(Get-ChildItem -LiteralPath (Join-Path $repo 'tools\installer'), (Join-Path $repo 'tests\api-publica'), (Join-Path $repo 'tests\desempenho'), (Join-Path $repo 'tests\ferramentas'), (Join-Path $repo 'tests\nativo\integracao'), (Join-Path $repo 'tests\nativo\shafts'), (Join-Path $repo 'tests\regressao'), (Join-Path $repo 'familias\desenvolvimento') -File -Filter '*.ps1')
 foreach ($script in $distribuicao) {
     $total++
     $bytes = [IO.File]::ReadAllBytes($script.FullName)

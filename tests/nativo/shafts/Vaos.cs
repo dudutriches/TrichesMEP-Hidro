@@ -33,6 +33,10 @@ internal static partial class Ensaio
             "parede, com os dois lados da porta e a verga");
         Peca(prismas.Where(p => p.FundoMm > NivelMm + ToleranciaMm).ToList(), CategoriaDoPrisma.ParedeLeve, 1,
             new Caixa(2000, 2900, daParede.Y0, daParede.Y1, TopoDaPortaMm, AcimaMm), "verga");
+        // Um a um: a caixa em volta dos três não mostra o lado que invade o vão, nem o que acaba antes dele.
+        foreach (Caixa lado in new[] { new Caixa(0, 2000, daParede.Y0, daParede.Y1, NivelMm, AcimaMm),
+            new Caixa(2900, 5000, daParede.Y0, daParede.Y1, NivelMm, AcimaMm) })
+            Igual(prismas.Count(p => Caixa.De(new[] { p }).Coincide(lado)), 1, "prismas no lado da porta, " + lado);
         Peca(lida.Do(porta.Id), CategoriaDoPrisma.PortaOuJanela, 1,
             new Caixa(2000, 2900, daParede.Y0, daParede.Y1, NivelMm, TopoDaPortaMm), "vão da porta");
         if (Caixa.De(semSolido) == null) throw new SemCenario("o Revit não dá a caixa da porta feita só de linha.");
@@ -101,13 +105,16 @@ internal static partial class Ensaio
                     trocadas.Add(grade.ChangePanelType(painel, comum));
                 }
                 Exigir(trocadas.Count > 0, "A parede cortina nasceu sem painel.");
-                foreach (Element trocada in trocadas) Anotar("parede no lugar do painel", trocada);
+                foreach (Element trocada in trocadas)
+                    Exigir(Anotar("parede no lugar do painel", trocada) != null,
+                        "O Revit não dá a caixa da parede no lugar do painel.");
             });
         }
         catch (SemCenario motivo)
         {
             // A cortina, o painel e a porta do caso já estão montados, e valem sem esta.
             _cenario.Add("parede no lugar do painel: não testada, " + motivo.Message);
+            PassosSemTeste.Add(_caso + ", só a parede no lugar do painel: " + motivo.Message);
             trocadas.Clear();
         }
         return trocadas;

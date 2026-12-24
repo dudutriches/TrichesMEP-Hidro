@@ -15,11 +15,17 @@ public static class TaskCommand
 {
     public static string Run(UIApplication app, string root)
     {
-        Assembly core = Carregar("Core.dll"), hidro = Carregar("Hidro.dll"), sonda = Assembly.GetExecutingAssembly();
-        ResolveEventHandler resolver = (s, e) =>
-            (e.RequestingAssembly == hidro || e.RequestingAssembly == sonda) && e.Name == core.FullName ? core : null;
+        Assembly core = Carregar("Core.dll"), hidro = Carregar("Hidro.dll"), usado = null;
+        // Pelo nome, sem olhar quem pede: carregada com LoadFrom, a sonda pede sem dizer quem é.
+        // E sempre o Core que o Hidro recebeu, que no segundo envio pode ser o do primeiro.
+        ResolveEventHandler resolver = (s, e) => e.Name != core.FullName ? null : usado ?? core;
         AppDomain.CurrentDomain.AssemblyResolve += resolver;
-        try { return Ensaio.Rodar(app, root, hidro, core); }
+        try
+        {
+            usado = hidro.GetType(Ensaio.Shafts + "LeituraDoPavimento", true).GetProperty("Pavimento", Ensaio.Instancia)
+                .PropertyType.Assembly;
+            return Ensaio.Rodar(app, root, hidro, core);
+        }
         finally { AppDomain.CurrentDomain.AssemblyResolve -= resolver; }
     }
 
@@ -34,8 +40,8 @@ public static class TaskCommand
 internal static partial class Ensaio
 {
     private const BindingFlags Estatico = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
-    private const BindingFlags Instancia = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-    private const string Shafts = "TrichesMEP.Hidro.Revit.Shafts.";
+    internal const BindingFlags Instancia = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+    internal const string Shafts = "TrichesMEP.Hidro.Revit.Shafts.";
     // Em zero, a cota relativa ao nível e a absoluta dariam o mesmo número, e o erro passaria.
     private const double NivelMm = 12000, AcimaMm = 15000;
     private const double ToleranciaMm = 1;
@@ -44,6 +50,8 @@ internal static partial class Ensaio
     private static string _root;
     private static Assembly _hidro;
     private static readonly List<string> Falhas = new List<string>(), NaoTestados = new List<string>();
+    // O passo que faltou num caso que valeu. Só entra em naoTestados no fim, para o caso não contar como não testado.
+    private static readonly List<string> PassosSemTeste = new List<string>();
     // Do caso em curso: o que ele montou, o que a leitura devolveu e o que foi conferido.
     private static string _caso;
     private static List<string> _cenario;
@@ -81,10 +89,11 @@ internal static partial class Ensaio
         foreach (var caso in principais) casos.Add(Ensaiar(caso.Key, caso.Value));
         bool principaisTestados = NaoTestados.Count == 0;
         foreach (var caso in extras) casos.Add(Ensaiar(caso.Key, caso.Value));
+        NaoTestados.AddRange(PassosSemTeste);
         if (Abertos() != abertos) Falhas.Add("A sessão ficou com documentos diferentes.");
         return new JavaScriptSerializer().Serialize(new
         {
-            // O extra sem teste não impede a aprovação: o projeto vazio pode não ter o tipo de que ele precisa.
+            // O extra e o passo sem teste não impedem a aprovação: o projeto vazio pode não ter o tipo de que eles precisam.
             aprovado = Falhas.Count == 0 && principaisTestados, falhas = Falhas, naoTestados = NaoTestados, casos,
             revit = app.Application.VersionBuild, sonda = Assembly.GetExecutingAssembly().GetName().Name,
             mvid = hidro.ManifestModule.ModuleVersionId, mvidCore = core.ManifestModule.ModuleVersionId
