@@ -12,6 +12,9 @@ namespace TrichesMEP.Hidro.Core.Geometria
         public static bool Finito(Ponto ponto) => Finito(ponto.X) && Finito(ponto.Y) && Finito(ponto.Z);
         public static bool Positivo(double valor) => Finito(valor) && valor > 0;
 
+        /// <summary>Arredonda à sexta casa: duas medidas que só o ruído da conta separa passam a empatar.</summary>
+        internal static double SemRuido(double valor) => Math.Round(valor, 6);
+
         internal static Ponto Diferenca(Ponto a, Ponto b) => new Ponto(a.X - b.X, a.Y - b.Y, a.Z - b.Z);
         internal static double ProdutoEscalar(Ponto a, Ponto b) => a.X * b.X + a.Y * b.Y + a.Z * b.Z;
 

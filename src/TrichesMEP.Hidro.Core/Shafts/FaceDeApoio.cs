@@ -33,10 +33,16 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>O contorno em sentido anti-horário, sem vértice repetido ou alinhado: nenhum deles divide um lado.</summary>
         internal static List<Ponto> Cantos(IReadOnlyList<Ponto> contorno)
         {
-            List<Ponto> distintos = contorno.Where((p, i) =>
-                Medida.Horizontal(p, contorno[(i + contorno.Count - 1) % contorno.Count]) > Tolerancia).ToList();
-            List<Ponto> cantos = distintos.Where((p, i) => Medida.Horizontal(p, Projetar(p,
-                distintos[(i + distintos.Count - 1) % distintos.Count], distintos[(i + 1) % distintos.Count])) > Tolerancia).ToList();
+            // O vértice mais distante do primeiro é sempre um canto. A partir dele sai um vértice por vez, medido contra a
+            // linha entre o último que ficou e o próximo: um arco de muitas cordas curtas perde lados, mas não some.
+            int partida = Enumerable.Range(0, contorno.Count)
+                .OrderByDescending(i => Medida.Horizontal(contorno[0], contorno[i])).First();
+            var cantos = new List<Ponto> { contorno[partida] };
+            for (int i = 1; i < contorno.Count; i++)
+            {
+                Ponto vertice = contorno[(partida + i) % contorno.Count], proximo = contorno[(partida + i + 1) % contorno.Count];
+                if (Medida.Horizontal(vertice, Projetar(vertice, cantos[cantos.Count - 1], proximo)) > Tolerancia) cantos.Add(vertice);
+            }
             double areaDupla = 0;
             for (int i = 1; i + 1 < cantos.Count; i++)
                 areaDupla += Cross(Vetor(cantos[0], cantos[i]), Vetor(cantos[0], cantos[i + 1]));
@@ -49,30 +55,33 @@ namespace TrichesMEP.Hidro.Core.Shafts
             new LocalDeShaft(Em(centroNaFaceMm, dimensoes.ProfundidadeMm / 2), _direcao, dimensoes, _apoio, _indice, doUsuario);
 
         /// <summary>Onde o clique cai em relação à face. A distância conta, na perpendicular, da borda do retângulo centrado
-        /// no clique e, ao longo da face, do próprio clique: um shaft comprido clicado além da ponta não é puxado para ela.</summary>
+        /// no clique e, ao longo da face, do próprio clique: um shaft comprido clicado além da ponta não é puxado para ela.
+        /// As duas distâncias vêm sem o ruído da conta, que não pode escolher a face.</summary>
         internal (double DistanciaMm, double AoPlanoMm, double AoLongoMm) Medir(Ponto clique, double profundidadeMm)
         {
             Ponto doInicio = Vetor(_inicio, clique);
             double aoLongoMm = Dot(doInicio, _direcao), aoPlanoMm = Math.Abs(Dot(doInicio, _paraFora));
             double alemDaPontaMm = Math.Max(0, Math.Max(-aoLongoMm, aoLongoMm - ComprimentoMm));
             double daBordaMm = Math.Max(0, aoPlanoMm - profundidadeMm / 2);
-            return (Math.Sqrt(alemDaPontaMm * alemDaPontaMm + daBordaMm * daBordaMm), aoPlanoMm, aoLongoMm);
+            return (Medida.SemRuido(Math.Sqrt(alemDaPontaMm * alemDaPontaMm + daBordaMm * daBordaMm)), Medida.SemRuido(aoPlanoMm),
+                aoLongoMm);
         }
 
-        /// <summary>De onde até onde, ao longo da face, a região ocupa a faixa do shaft: a frente da face na profundidade
-        /// dele, com o recuo da conferência. A região conta inteira, do primeiro ao último ponto na faixa. Nulo quando não
-        /// entra nela.</summary>
-        internal (double DeMm, double AteMm)? ExtensaoNaFaixa(RegiaoEmPlanta regiao, double profundidadeMm, double recuoMm)
+        /// <summary>De onde até onde, ao longo da face, a região ocupa a faixa do shaft. A região conta inteira, do primeiro ao
+        /// último ponto na faixa. Nulo quando não entra nela.</summary>
+        /// <param name="avancoMm">Quanto a região pode avançar sob o shaft sem impedir.</param>
+        internal (double DeMm, double AteMm)? ExtensaoNaFaixa(RegiaoEmPlanta regiao, double profundidadeMm, double avancoMm)
         {
-            double fimMm = ComprimentoMm - recuoMm, fundoMm = profundidadeMm - recuoMm;
-            Ponto[] faixa = { Em(recuoMm, recuoMm), Em(fimMm, recuoMm), Em(fimMm, fundoMm), Em(recuoMm, fundoMm) };
+            // Os quatro limites da faixa. Ao longo da face, ela passa das pontas: a parede que encosta numa ponta entra. Na
+            // profundidade, é o que Verificar conta como encostado: o retângulo recuado, com a tolerância de Sobrepoe.
+            const double recuoMm = GeradorDeCandidatos.RecuoDeContatoMm;
+            double inicioMm = -recuoMm, fimMm = ComprimentoMm + recuoMm;
+            double frenteMm = recuoMm + avancoMm - Tolerancia, fundoMm = profundidadeMm - frenteMm;
             // São faces × impedimentos: a caixa envolvente da região recusa aqui quase todos.
-            if (!regiao.Sobrepoe(faixa)) return null;
+            if (!regiao.Sobrepoe(new[] { Em(inicioMm, frenteMm), Em(fimMm, frenteMm), Em(fimMm, fundoMm), Em(inicioMm, fundoMm) }))
+                return null;
 
             double deMm = double.PositiveInfinity, ateMm = double.NegativeInfinity;
-            // Sem lado da região por perto, a ponta da faixa ainda pode estar coberta por ela.
-            if (regiao.ContemNoContorno(faixa[0]) || regiao.ContemNoContorno(faixa[3])) deMm = ateMm = recuoMm;
-            if (regiao.ContemNoContorno(faixa[1]) || regiao.ContemNoContorno(faixa[2])) { deMm = Math.Min(deMm, fimMm); ateMm = fimMm; }
             IReadOnlyList<Ponto> contorno = regiao.Contorno;
             for (int i = 0; i < contorno.Count; i++)
             {
@@ -83,17 +92,17 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 double entra = 0, sai = 1;
                 if (Math.Abs(paraForaDoLadoMm) > Medida.Epsilon)
                 {
-                    double noRecuo = (recuoMm - paraForaDeAMm) / paraForaDoLadoMm, noFundo = (fundoMm - paraForaDeAMm) / paraForaDoLadoMm;
-                    entra = Math.Max(0, Math.Min(noRecuo, noFundo)); sai = Math.Min(1, Math.Max(noRecuo, noFundo));
+                    double naFrente = (frenteMm - paraForaDeAMm) / paraForaDoLadoMm, noFundo = (fundoMm - paraForaDeAMm) / paraForaDoLadoMm;
+                    entra = Math.Max(0, Math.Min(naFrente, noFundo)); sai = Math.Min(1, Math.Max(naFrente, noFundo));
                 }
-                else if (paraForaDeAMm < recuoMm || paraForaDeAMm > fundoMm) continue;
+                else if (paraForaDeAMm < frenteMm || paraForaDeAMm > fundoMm) continue;
                 if (entra > sai) continue;
 
                 double umMm = aoLongoDeAMm + aoLongoDoLadoMm * entra, outroMm = aoLongoDeAMm + aoLongoDoLadoMm * sai;
-                double doLadoMm = Math.Max(recuoMm, Math.Min(umMm, outroMm)), ateOLadoMm = Math.Min(fimMm, Math.Max(umMm, outroMm));
-                if (doLadoMm > ateOLadoMm) continue;
-                deMm = Math.Min(deMm, doLadoMm); ateMm = Math.Max(ateMm, ateOLadoMm);
+                deMm = Math.Min(deMm, Math.Min(umMm, outroMm)); ateMm = Math.Max(ateMm, Math.Max(umMm, outroMm));
             }
+            // O que passa das pontas da faixa cobre a ponta, mesmo sem lado nenhum ali.
+            deMm = Math.Max(deMm, inicioMm); ateMm = Math.Min(ateMm, fimMm);
             return deMm <= ateMm ? (deMm, ateMm) : ((double, double)?)null;
         }
 

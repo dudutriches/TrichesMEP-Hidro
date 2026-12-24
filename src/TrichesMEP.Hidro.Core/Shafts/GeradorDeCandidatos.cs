@@ -12,7 +12,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
     {
         private const double PassoNaFaceMm = 250;
         private const double EncostoDoUsuarioMm = 300;
-        private const double RecuoDeContatoMm = 1; // encostar não é sobrepor
+        internal const double RecuoDeContatoMm = 1; // encostar não é sobrepor
+        // Mais perto que isto, duas posições são uma só: nenhuma delas bate no que limita a outra.
+        private const double MesmaPosicaoMm = RecuoDeContatoMm - Tolerancia;
         private const double FrenteDoVaoMm = 600;
 
         private readonly PavimentoLido _analisado;
@@ -109,18 +111,20 @@ namespace TrichesMEP.Hidro.Core.Shafts
             foreach (var impedimento in _impedimentos)
             {
                 double avancoMm = SoImpedeADescida(impedimento.Motivo) ? avancoNaDescidaMm : 0;
-                var extensao = face.ExtensaoNaFaixa(impedimento.Regiao, dimensoes.ProfundidadeMm, RecuoDeContatoMm + avancoMm);
+                var extensao = face.ExtensaoNaFaixa(impedimento.Regiao, dimensoes.ProfundidadeMm, avancoMm);
                 if (extensao == null) continue;
-                rentes.Add(extensao.Value.DeMm + avancoMm - larguraMm);
-                rentes.Add(extensao.Value.AteMm - avancoMm);
+                foreach (double inicioMm in new[] { extensao.Value.DeMm + avancoMm - larguraMm, extensao.Value.AteMm - avancoMm })
+                    // A posição que cai fora da face, até o recuo de contato, vale a ponta.
+                    if (inicioMm >= -RecuoDeContatoMm && inicioMm <= sobraMm + RecuoDeContatoMm)
+                        rentes.Add(Math.Max(0, Math.Min(sobraMm, inicioMm)));
             }
-            rentes.RemoveAll(inicioMm => inicioMm < -Medida.Epsilon || inicioMm > sobraMm + Medida.Epsilon);
+            var passos = new List<double>();
+            for (double passoMm = PassoNaFaceMm; passoMm < sobraMm; passoMm += PassoNaFaceMm)
+                if (rentes.All(r => Math.Abs(r - passoMm) >= PassoNaFaceMm - Medida.Epsilon)) passos.Add(passoMm);
 
-            // Duas paredes com a mesma borda, ou uma delas na ponta da face, dão uma posição só.
-            foreach (double inicioMm in new[] { 0, sobraMm }.Concat(rentes))
-                if (!inicios.Any(i => Math.Abs(i - inicioMm) <= Medida.Epsilon)) inicios.Add(inicioMm);
-            for (double passoMm = PassoNaFaceMm; passoMm < sobraMm - Medida.Epsilon; passoMm += PassoNaFaceMm)
-                if (rentes.All(r => Math.Abs(r - passoMm) >= PassoNaFaceMm - Medida.Epsilon)) inicios.Add(passoMm);
+            // Nesta ordem: de duas posições quase iguais fica a ponta e, entre as rentes, a mais próxima do início da face.
+            foreach (double inicioMm in new[] { 0, sobraMm }.Concat(rentes.OrderBy(r => r)).Concat(passos))
+                if (inicios.All(i => Math.Abs(i - inicioMm) >= MesmaPosicaoMm)) inicios.Add(inicioMm);
             return inicios.OrderBy(i => i).Select(i => i + larguraMm / 2).ToList();
         }
 
@@ -132,17 +136,19 @@ namespace TrichesMEP.Hidro.Core.Shafts
             double meiaLarguraMm = dimensoes.LarguraMm / 2;
             var aoAlcance = _faces.Select(f => (Face: f, Clique: f.Medir(clique, dimensoes.ProfundidadeMm)))
                 .Where(m => m.Clique.DistanciaMm <= EncostoDoUsuarioMm)
-                // No empate, quando o retângulo cobre as duas faces de uma parede fina, vale a do lado do clique.
-                .OrderBy(m => m.Clique.DistanciaMm).ThenBy(m => m.Clique.AoPlanoMm);
+                // No empate, quando o retângulo cobre as duas faces de uma parede fina, vale a do lado do clique; no canto
+                // exato, a face em que cabe mais do shaft.
+                .OrderBy(m => m.Clique.DistanciaMm).ThenBy(m => m.Clique.AoPlanoMm)
+                .ThenByDescending(m => Medida.SemRuido(Math.Min(m.Face.ComprimentoMm, dimensoes.LarguraMm)));
             foreach (var (face, noClique) in aoAlcance)
             {
                 // Em face mais curta que o shaft, o centro só não passa das pontas dela.
                 double margemMm = face.ComprimentoMm >= dimensoes.LarguraMm - Medida.Epsilon ? meiaLarguraMm : 0;
                 yield return face.Local(Math.Max(margemMm, Math.Min(face.ComprimentoMm - margemMm, noClique.AoLongoMm)),
                     dimensoes, doUsuario: true);
-                foreach (double centroMm in CentrosNaFaceMm(face, dimensoes)
-                    .Where(c => Math.Abs(c - noClique.AoLongoMm) <= meiaLarguraMm + EncostoDoUsuarioMm)
-                    .OrderBy(c => Math.Abs(c - noClique.AoLongoMm)))
+                foreach (var (centroMm, _) in CentrosNaFaceMm(face, dimensoes)
+                    .Select(c => (CentroMm: c, DoCliqueMm: Medida.SemRuido(Math.Abs(c - noClique.AoLongoMm))))
+                    .Where(p => p.DoCliqueMm <= meiaLarguraMm + EncostoDoUsuarioMm).OrderBy(p => p.DoCliqueMm))
                     yield return face.Local(centroMm, dimensoes, doUsuario: true);
             }
         }

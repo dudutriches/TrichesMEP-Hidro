@@ -91,6 +91,10 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private static IEnumerable<LocalDeShaft> NoApoio(IEnumerable<LocalDeShaft> locais, string apoio) =>
             locais.Where(l => l.Apoio == apoio);
 
+        /// <summary>Contorno redondo de 360 lados e raio 150: cada vértice fica a 0,02 mm da linha entre os vizinhos.</summary>
+        private static Ponto[] Redondo(Ponto centro) => Enumerable.Range(0, 360).Select(grau => new Ponto(
+            centro.X + 150 * Math.Cos(grau * Math.PI / 180), centro.Y + 150 * Math.Sin(grau * Math.PI / 180), 0)).ToArray();
+
         [Fact]
         public void EncostaNasQuatroFacesDoPilar()
         {
@@ -215,6 +219,61 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void BordasQuaseIguaisDaoUmaPosicaoSo()
+        {
+            // a W5 é a W2 0,5 mm a leste: de cada par de posições fica a mais próxima do início da face, em x = 4500
+            GeradorDeCandidatos gerador = GeradorCom(W1(), W2(), Bloco("W5", CategoriaDoPrisma.ParedeLeve, 2400.5, 2150, 2550.5, 5000));
+            LocalDeShaft[] locais = NaFaceNorteDaW1(gerador, Fila530);
+            Assert.Equal(new double[] { 500, 720, 970, 1220, 1470, 1870.5, 2220, 2550.5, 2970, 3220, 3470, 3720, 3970 },
+                locais.Select(BordaOeste));
+            Assert.All(locais, l =>
+            {
+                if (BordaOeste(l) == 2220) AssertDescarte(MotivoDeDescarte.Obstruido, "W2", gerador.Verificar(l));
+                else AssertLivre(gerador.Verificar(l));
+            });
+        }
+
+        [Fact]
+        public void RenteAParedeNaPontaDaFace()
+        {
+            // a W4 encosta na ponta oeste da W1: a ponta já é rente e o passo em 720, a 220 mm dela, não serve para nada
+            GeradorDeCandidatos gerador = GeradorCom(W1(), Bloco("W4", CategoriaDoPrisma.ParedeLeve, 350, 2000, 500, 5000));
+            LocalDeShaft[] locais = NaFaceNorteDaW1(gerador, Fila530);
+            Assert.Equal(new double[] { 500, 970, 1220, 1470, 1720, 1970, 2220, 2470, 2720, 2970, 3220, 3470, 3720, 3970 },
+                locais.Select(BordaOeste));
+            Assert.All(locais, l => AssertLivre(gerador.Verificar(l)));
+        }
+
+        [Fact]
+        public void RenteAParedeQuaseParalela()
+        {
+            // a cunha sobe 105 mm em 2 m: entra na faixa onde chega a 0,9 mm da W1, que Verificar já conta como encostado
+            GeradorDeCandidatos gerador = GeradorCom(W1(), Contorno("W2", CategoriaDoPrisma.ParedeLeve,
+                new Ponto(2400, 2150, 0), new Ponto(4400, 2150, 0), new Ponto(4400, 2255, 0)));
+            LocalDeShaft[] locais = NaFaceNorteDaW1(gerador, Fila530);
+            double renteMm = Math.Round(2400 + 0.9 * 2000 / 105 - 530, 3); // 1887,143
+            Assert.Equal(new[] { 500, 720, 970, 1220, 1470, renteMm },
+                locais.Where(l => gerador.Verificar(l).Motivo == MotivoDeDescarte.Nenhum).Select(BordaOeste));
+            LocalDeShaft[] depois = locais.Where(l => BordaOeste(l) > renteMm).ToArray();
+            Assert.Equal(2220, BordaOeste(depois[0]));
+            Assert.All(depois, l => AssertDescarte(MotivoDeDescarte.Obstruido, "W2", gerador.Verificar(l)));
+        }
+
+        [Fact]
+        public void RenteAPilarQuaseEmbutido()
+        {
+            // o pilar sai 0,95 mm da face: Verificar descarta os locais sobre ele, então há um local rente de cada lado
+            GeradorDeCandidatos gerador = GeradorCom(W1(), Bloco("P2", CategoriaDoPrisma.Pilar, 2000, 2000, 2300, 2150.95));
+            LocalDeShaft[] vizinhos = NaFaceNorteDaW1(gerador, Fila530).Where(l => BordaOeste(l) > 1400 && BordaOeste(l) < 2400).ToArray();
+            Assert.Equal(new double[] { 1470, 1720, 1970, 2300 }, vizinhos.Select(BordaOeste));
+            Assert.All(vizinhos, l =>
+            {
+                if (BordaOeste(l) == 1470 || BordaOeste(l) == 2300) AssertLivre(gerador.Verificar(l));
+                else AssertDescarte(MotivoDeDescarte.Obstruido, "P2", gerador.Verificar(l));
+            });
+        }
+
+        [Fact]
         public void RenteAAreaQueCobreAPontaDaFace()
         {
             // a área passa da ponta oeste da W1, em 500, e só tem um lado na frente dela, em 1500
@@ -229,12 +288,13 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Fact]
         public void RenteAParedeInclinada()
         {
-            // a 45°, a parede sai da faixa do shaft mais longe do que entra: conta do primeiro ao último ponto nela
+            // a 45°, a parede sai da faixa do shaft mais longe do que entra: conta do primeiro ao último ponto nela,
+            // e a faixa começa e acaba 0,1 mm antes do retângulo recuado
             GeradorDeCandidatos gerador = GeradorCom(W1(), Contorno("W3", CategoriaDoPrisma.ParedeLeve,
                 new Ponto(2400, 2150, 0), new Ponto(2600, 2150, 0), new Ponto(3600, 3150, 0), new Ponto(3400, 3150, 0)));
             IEnumerable<double> livresVizinhos = NaFaceNorteDaW1(gerador, Fila530)
                 .Where(l => gerador.Verificar(l).Motivo == MotivoDeDescarte.Nenhum).Select(BordaOeste).Where(x => x > 1800 && x < 2900);
-            Assert.Equal(new double[] { 2401 - 530, 2809 }, livresVizinhos);
+            Assert.Equal(new[] { 2400.9 - 530, 2809.1 }, livresVizinhos);
         }
 
         [Fact]
@@ -374,6 +434,69 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal("W1", local.Apoio);
             Assert.True(local.DoUsuario);
             Assert.Equal(caixa, Caixa(local));
+            AssertLivre(gerador.Verificar(local));
+        }
+
+        [Theory]
+        [InlineData(0, false)]
+        [InlineData(1, false)]
+        [InlineData(2, false)]
+        [InlineData(3, false)]
+        [InlineData(0, true)]
+        [InlineData(1, true)]
+        [InlineData(2, true)]
+        [InlineData(3, true)]
+        public void CliqueNoCantoExatoUsaAFaceEmQueCabe(int primeiroCanto, bool horario)
+        {
+            // o canto nordeste da W1 pertence à face norte, de 4 m, e ao topo leste, de 150 mm
+            Ponto[] cantos = PredioFicticio.Retangulo(500, 2000, 4500, 2150);
+            if (horario) Array.Reverse(cantos);
+            GeradorDeCandidatos gerador = GeradorCom(Contorno("W1", CategoriaDoPrisma.ParedeLeve,
+                cantos.Skip(primeiroCanto).Concat(cantos.Take(primeiroCanto)).ToArray()));
+            LocalDeShaft local = gerador.DoUsuario(new Ponto(4500, 2150, 0), new DimensoesDoShaft(1170, 210));
+            Assert.Equal("3330 2150 4500 2360", Caixa(local));
+            AssertLivre(gerador.Verificar(local));
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(17)]
+        [InlineData(45)]
+        [InlineData(73)]
+        [InlineData(200)]
+        public void CliqueAlemDaPontaUsaAFaceDoSeuLado(double giroGraus)
+        {
+            // parede de 90 mm com o topo tapado: 50 mm além da ponta, as duas faces compridas ficam à mesma distância do
+            // clique, e o giro põe ruído na conta. Dos cliques em 42 e 48, os dois lados estão à vista
+            double cos = Math.Cos(giroGraus * Math.PI / 180), sen = Math.Sin(giroGraus * Math.PI / 180);
+            Ponto Girado(double x, double y) => new Ponto(2500 + x * cos - y * sen, 4000 + x * sen + y * cos, 0);
+            Prisma Girada(string referencia, CategoriaDoPrisma categoria, double x0, double y0, double x1, double y1) =>
+                Contorno(referencia, categoria, Girado(x0, y0), Girado(x1, y0), Girado(x1, y1), Girado(x0, y1));
+            GeradorDeCandidatos gerador = GeradorCom(Girada("W1", CategoriaDoPrisma.ParedeLeve, 0, 0, 1500, 90),
+                Girada("M1", CategoriaDoPrisma.NaoClassificado, 1600, -300, 1900, 390));
+
+            foreach ((double y, double yDoCentro) in new[] { (20.0, -105.0), (42.0, -105.0), (48.0, 195.0), (70.0, 195.0) })
+            {
+                LocalDeShaft local = gerador.DoUsuario(Girado(1550, y), Lado210);
+                Ponto esperado = Girado(1395, yDoCentro);
+                Assert.Equal(esperado.X, local.Centro.X, 6);
+                Assert.Equal(esperado.Y, local.Centro.Y, 6);
+                AssertLivre(gerador.Verificar(local));
+            }
+        }
+
+        [Fact]
+        public void ContornoDeMuitosLadosNaoFalha()
+        {
+            // vão redondo no eixo da W1 e pilar redondo no lugar do P1
+            GeradorDeCandidatos gerador = GeradorCom(W1(),
+                Contorno("J1", CategoriaDoPrisma.PortaOuJanela, Redondo(new Ponto(2500, 2075, 0))),
+                Contorno("P1", CategoriaDoPrisma.Pilar, Redondo(CentroDoPilar)));
+            AssertDescarte(MotivoDeDescarte.PortaOuJanela, "J1",
+                gerador.Verificar(NaFaceNorteDaW1(gerador, Fila530).Single(l => BordaOeste(l) == 2220)));
+
+            LocalDeShaft local = gerador.DoUsuario(new Ponto(CentroDoPilar.X + 150 + 50, CentroDoPilar.Y, 0), Lado210);
+            Assert.Equal("P1", local.Apoio);
             AssertLivre(gerador.Verificar(local));
         }
 
