@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Autodesk.Revit.DB;
+using TrichesMEP.Hidro.Core.Infra;
 using TrichesMEP.Hidro.Core.Shafts;
 using TrichesMEP.Hidro.Janelas;
 
@@ -66,7 +67,11 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         {
             Ler();
             // Vale a altura lida, e não a de um resultado, que já conta a digitada.
-            if (_janela.MotivoParaNaoAnalisar != null) return default;
+            if (_janela.MotivoParaNaoAnalisar is string motivo)
+            {
+                Log.Info("Analisar Shafts: não analisado: " + motivo);
+                return default;
+            }
             EscolhasDoUsuario escolhas = Escolhas;
             var (prumadas, avisosDasPrumadas) =
                 _escolha.Prumadas(_leitura.Acima.ProjectElevation, escolhas.DeclividadePercentual);
@@ -90,6 +95,12 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             _janela.MostrarPrumadas(_escolha.Prumadas(nivelDeCimaPes, null).Prumadas);
             MostrarAreas();
             _janela.MostrarPontos(_escolha.MeusPontos.Count);
+            MostrarPendencias();
+        }
+
+        /// <summary>A mensagem com as pendências da leitura guardada e o que saiu das escolhas. Não lê o modelo.</summary>
+        internal void MostrarPendencias()
+        {
             string mensagem = string.Join("\n", (_leitura?.Pendencias ?? Array.Empty<string>()).Concat(_saidas).Distinct());
             _janela.MostrarMensagem(mensagem.Length == 0 ? null : mensagem);
         }

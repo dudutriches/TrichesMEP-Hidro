@@ -44,7 +44,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             _escolha = new EscolhaNaVista(ui, _janela);
             _pedidos = new PedidoDaSessao(_doc, planta.Id, _janela, _escolha);
             _calculo = new CalculoDeShafts(_janela, _estado);
-            _espera.Tick += (_, __) => { _espera.Stop(); Instruir("Termine o comando ativo no Revit."); };
+            _espera.Tick += (_, __) => Proteger(() => { _espera.Stop(); Instruir("Termine o comando ativo no Revit."); });
             _janela.Pedido += acao => Proteger(() => Pedir(acao));
             _janela.Selecionado += local => Proteger(() => Selecionar(local));
         }
@@ -112,18 +112,19 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         private void Acordar()
         {
             if (_evento.Raise() is ExternalEventRequest.Accepted or ExternalEventRequest.Pending) _espera.Start();
-            else Dizer("O Revit não aceitou o pedido. Tente de novo.");
+            // Negado o Fechar, a sessão segue viva, e o comando mostra a janela de novo, com a frase.
+            else { _fechando = false; Dizer("O Revit não aceitou o pedido. Tente de novo."); }
         }
 
         private void Dizer(string texto) { _instruindo = false; _janela.MostrarMensagem(texto); }
 
-        // Some quando o Revit atende. A recusa e as pendências ficam.
+        // Some quando o Revit atende. As pendências da leitura voltam, salvo com resultado, que já as mostra; a recusa, não.
         private void Instruir(string texto) { Dizer(texto); _instruindo = true; }
 
         private void Atender()
         {
             _espera.Stop();
-            if (_instruindo) Dizer(null);
+            if (_instruindo) { Dizer(null); if (_estado.Fase != FaseDaAnalise.ComResultado) _pedidos.MostrarPendencias(); }
             if (_fechando) { Encerrar("fechado pelo usuário"); return; }
             if (!ContextoAtual()) { Encerrar("o documento da sessão não é o ativo"); return; }
             while (!_descartada && _fila.Count > 0)
