@@ -56,7 +56,7 @@ O [CI](.github/workflows/verificar.yml) usa esse mesmo verificador. Ele compila 
 
 O modo completo também compila e testa o Loader e o add-in. Os testes do add-in rodam fora do Revit e verificam os nomes usados pelo harness nativo, os comandos de `faixa.json` e os enums da API referenciados pelo Core. O `xunit.runner.json` mantém os testes no domínio padrão do processo, onde a API do Revit carrega.
 
-O verificador completo compila a sonda de integração. Para executar os [cinco casos dentro do Revit 2023](tests/nativo/LEIA-ME.md#integração-das-ferramentas-mep-sem-modelo-de-bancada), use a PonteRevit com o Revit na tela inicial e sem projeto aberto. O ensaio cria um documento em memória e o fecha sem salvar.
+O verificador completo compila a sonda de integração e o [construtor da família de shaft](familias/desenvolvimento/LEIA-ME.md). Para executar os [cinco casos da sonda dentro do Revit 2023](tests/nativo/LEIA-ME.md#integração-das-ferramentas-mep-sem-modelo-de-bancada), use a PonteRevit com o Revit na tela inicial e sem projeto aberto. O ensaio cria um documento em memória e o fecha sem salvar.
 
 Execute também a comparação de regressão na estação quando a mudança afetar as redes. Para os ensaios dentro do Revit, siga a matriz de homologação. [Redes de regressão](tests/regressao/README.md) · [Homologação](docs/HOMOLOGACAO.md)
 

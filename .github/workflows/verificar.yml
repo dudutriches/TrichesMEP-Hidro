@@ -104,6 +104,7 @@ jobs:
             '- Compilação das cinco redes de regressão contra o Core.'
             '- Sintaxe dos scripts em PowerShell 5.1 e codificação ASCII nos de distribuição.'
             '- instalar.ps1 e empacotar.ps1 com arquivos simulados.'
+            '- Especificação da família de shaft, comparada com o construtor.'
             ''
             '### Fora daqui (estação com Revit 2023)'
             '- Compilação, API pública e testes do Loader e do add-in.'

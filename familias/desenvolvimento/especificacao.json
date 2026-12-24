@@ -1,0 +1,229 @@
+{
+  "familia": "Shaft_Sugerido_TrichesMEP",
+  "arquivo": "Shaft_Sugerido_TrichesMEP.rfa",
+  "revit": "2023",
+  "estado": "Construtor compilado e conferido sem o Revit. Nenhuma RFA foi gerada ainda.",
+  "finalidade": "Marca, no modelo, um local de shaft sugerido pela análise do TrichesMEP Hidro. O plugin carrega a família, insere as instâncias e grava os dados pelo GUID. O usuário muda a Situação nas propriedades.",
+  "template": "Metric_Generic_Model-PTB.rft",
+  "templateAlternativo": "Metric_Generic_Model-ENU.rft",
+  "categoria": "Modelo genérico",
+  "tipo": "Padrão",
+  "colocacao": {
+    "hospedeiro": "nenhum",
+    "familyPlacementType": "OneLevelBased",
+    "baseadaEmPlanoDeTrabalho": false,
+    "sempreVertical": true,
+    "compartilhada": false,
+    "cortaComVazios": false,
+    "pontoDeCalculoDeAmbiente": false
+  },
+  "origemEEixos": {
+    "origem": "Centro do retângulo, no piso acabado (Z = 0).",
+    "x": "Largura",
+    "y": "Profundidade; a frente do shaft fica em -Y",
+    "z": "Altura, para cima"
+  },
+  "parametros": [
+    {
+      "campo": "Largura",
+      "nome": "Largura (Shaft)",
+      "guid": "3ce945be-0bb1-48b5-b116-044abee57433",
+      "compartilhado": true,
+      "dado": "Comprimento",
+      "grupo": "Cotas",
+      "escopo": "instância",
+      "padrao": 530,
+      "unidade": "mm",
+      "descricao": "Largura do shaft, no sentido da face de apoio."
+    },
+    {
+      "campo": "Profundidade",
+      "nome": "Profundidade (Shaft)",
+      "guid": "53abb28d-8080-434c-bc3e-430bec3a81fa",
+      "compartilhado": true,
+      "dado": "Comprimento",
+      "grupo": "Cotas",
+      "escopo": "instância",
+      "padrao": 210,
+      "unidade": "mm",
+      "descricao": "Profundidade do shaft, a partir da face de apoio."
+    },
+    {
+      "campo": "Altura",
+      "nome": "Altura (Shaft)",
+      "guid": "990c58aa-af85-4be9-adb2-a9d2fd707a5c",
+      "compartilhado": true,
+      "dado": "Comprimento",
+      "grupo": "Cotas",
+      "escopo": "instância",
+      "padrao": 3000,
+      "unidade": "mm",
+      "descricao": "Altura do shaft, do piso acabado ao fundo da laje."
+    },
+    {
+      "campo": "Codigo",
+      "nome": "Código (Shaft)",
+      "guid": "092cea21-4162-41ed-abd0-a407143cae0a",
+      "compartilhado": true,
+      "dado": "Texto",
+      "grupo": "Dados de identidade",
+      "escopo": "instância",
+      "padrao": "",
+      "descricao": "Código do shaft no projeto, como SH-01."
+    },
+    {
+      "campo": "Prumadas",
+      "nome": "Prumadas atendidas (Shaft)",
+      "guid": "427ae1f4-a351-4b23-8c72-a7aadd43d710",
+      "compartilhado": true,
+      "dado": "Texto",
+      "grupo": "Resultados da análise",
+      "escopo": "instância",
+      "padrao": "",
+      "descricao": "Prumadas que descem pelo shaft: rede, diâmetro e id."
+    },
+    {
+      "campo": "ComprimentoDaRota",
+      "nome": "Comprimento da rota (Shaft)",
+      "guid": "ba31d362-b8e3-4432-aac4-2733b933b53d",
+      "compartilhado": true,
+      "dado": "Comprimento",
+      "grupo": "Resultados da análise",
+      "escopo": "instância",
+      "padrao": 0,
+      "unidade": "mm",
+      "descricao": "Comprimento total dos desvios até o shaft e dele ao destino."
+    },
+    {
+      "campo": "VigasNoCaminho",
+      "nome": "Vigas no caminho (Shaft)",
+      "guid": "ac99d5d0-fab1-42aa-a378-a4ea9fbbd091",
+      "compartilhado": true,
+      "dado": "Texto",
+      "grupo": "Resultados da análise",
+      "escopo": "instância",
+      "padrao": "",
+      "descricao": "Quantidade e ids das vigas cruzadas pela rota."
+    },
+    {
+      "campo": "SobraDeQueda",
+      "nome": "Sobra de queda (Shaft)",
+      "guid": "4e941d20-b580-4984-899c-fcd3a0555328",
+      "compartilhado": true,
+      "dado": "Comprimento",
+      "grupo": "Resultados da análise",
+      "escopo": "instância",
+      "padrao": 0,
+      "unidade": "mm",
+      "descricao": "Menor folga de altura da tubulação ao longo da rota. Negativa: falta altura."
+    },
+    {
+      "campo": "Situacao",
+      "nome": "Situação (Shaft)",
+      "guid": "36b7bf96-729a-4060-a814-00c04f555fdc",
+      "compartilhado": true,
+      "dado": "Texto",
+      "grupo": "Dados de identidade",
+      "escopo": "instância",
+      "padrao": "Sugerido",
+      "valoresAceitos": ["Sugerido", "Aprovado", "Descartado"],
+      "descricao": "Decisão sobre o local. Valores aceitos: Sugerido, Aprovado ou Descartado."
+    },
+    {
+      "campo": "Observacoes",
+      "nome": "Observações (Shaft)",
+      "guid": "5d4dc8b6-6a61-4647-84ff-20e1d8991424",
+      "compartilhado": true,
+      "dado": "Texto de várias linhas",
+      "grupo": "Resultados da análise",
+      "escopo": "instância",
+      "padrao": "",
+      "descricao": "Avisos e pendências da análise."
+    },
+    {
+      "campo": null,
+      "nome": "Autor",
+      "guid": "e30ddd15-96a0-4a24-8a3e-baafb45fa314",
+      "compartilhado": true,
+      "dado": "Texto",
+      "grupo": "Dados de identidade",
+      "escopo": "tipo",
+      "padrao": "Triches Engenharia®",
+      "descricao": ""
+    },
+    {
+      "campo": null,
+      "nome": "Versão",
+      "guid": "d0d225af-cb0f-4265-8ca8-306a1665caa6",
+      "compartilhado": true,
+      "dado": "Texto",
+      "grupo": "Dados de identidade",
+      "escopo": "tipo",
+      "padrao": "1",
+      "descricao": ""
+    },
+    {
+      "campo": null,
+      "nome": "Material do shaft",
+      "guid": null,
+      "compartilhado": false,
+      "dado": "Material",
+      "grupo": "Materiais",
+      "escopo": "tipo",
+      "padrao": "TrichesMEP - Shaft sugerido",
+      "descricao": "Cor e transparência do volume."
+    }
+  ],
+  "parametrosDoRevit": {
+    "comentariosDeTipo": "",
+    "omniClass": ""
+  },
+  "planos": [
+    { "nome": "Centro (Esquerda/Direita)", "origem": "template", "referencia": "CenterLeftRight", "posicao": "X = 0, fixado" },
+    { "nome": "Centro (Frente/Trás)", "origem": "template", "referencia": "CenterFrontBack", "posicao": "Y = 0, fixado" },
+    { "nome": "Piso acabado", "origem": "template", "referencia": "nenhuma", "posicao": "Z = 0, fixado" },
+    { "nome": "Esquerda", "origem": "novo", "referencia": "Left", "posicao": "X = -Largura / 2" },
+    { "nome": "Direita", "origem": "novo", "referencia": "Right", "posicao": "X = +Largura / 2" },
+    { "nome": "Frente", "origem": "novo", "referencia": "Front", "posicao": "Y = -Profundidade / 2" },
+    { "nome": "Fundo", "origem": "novo", "referencia": "Back", "posicao": "Y = +Profundidade / 2" }
+  ],
+  "cotas": {
+    "largura": "EQ entre Esquerda, centro e Direita; cota total com o rótulo Largura (Shaft)",
+    "profundidade": "EQ entre Frente, centro e Fundo; cota total com o rótulo Profundidade (Shaft)",
+    "altura": "fim da extrusão associado a Altura (Shaft); sem plano de topo"
+  },
+  "volume": "Uma extrusão retangular no nível de referência. Cada linha do croqui é travada uma vez ao seu plano. Aparece em 3D, frente e lados; não aparece em planta. Igual nos três níveis de detalhe.",
+  "material": {
+    "nome": "TrichesMEP - Shaft sugerido",
+    "parametro": "Material do shaft",
+    "rgb": [0, 150, 70],
+    "transparencia": 60,
+    "usaAparenciaDeRenderizacaoNoSombreado": false
+  },
+  "subcategoria": {
+    "nome": "Shaft sugerido",
+    "rgb": [0, 150, 70],
+    "espessuraDeProjecao": 3,
+    "espessuraDeCorte": 3,
+    "usadaEm": ["volume", "linhas da planta"]
+  },
+  "planta": {
+    "desenho": "Contorno do retângulo e as duas diagonais, na subcategoria. Nada cobre os tubos de dentro.",
+    "tecnica": "A",
+    "tecnicas": {
+      "A": "Seis linhas simbólicas. Cada linha do contorno travada ao seu plano; cada ponta alinhada aos planos que passam por ela.",
+      "A2": "As mesmas seis linhas, com cada ponta alinhada às linhas do contorno. A API lista esse par (linha e ponto); o da técnica A (plano e ponto) não está na lista.",
+      "B": "Mescla rasa no piso, visível só em planta: base nos quatro planos e topo de 2 x 2 mm em quatro planos fixos em volta do centro."
+    }
+  },
+  "casos": [
+    { "nome": "menor", "larguraMm": 210, "profundidadeMm": 210, "alturaMm": 2400, "volumeCm3": 105840 },
+    { "nome": "maior", "larguraMm": 1500, "profundidadeMm": 400, "alturaMm": 6000, "volumeCm3": 3600000 },
+    { "nome": "em pé", "larguraMm": 210, "profundidadeMm": 530, "alturaMm": 3000, "volumeCm3": 333900 },
+    { "nome": "padrão", "larguraMm": 530, "profundidadeMm": 210, "alturaMm": 3000, "volumeCm3": 333900 }
+  ],
+  "tolerancias": {
+    "posicaoMm": 0.05,
+    "volumeRelativo": 0.00001
+  }
+}
