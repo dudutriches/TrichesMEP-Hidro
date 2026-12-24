@@ -34,15 +34,20 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>O contorno em sentido anti-horário, sem vértice repetido ou alinhado: nenhum deles divide um lado.</summary>
         internal static List<Ponto> Cantos(IReadOnlyList<Ponto> contorno)
         {
-            // O vértice mais distante do primeiro é sempre um canto. A partir dele sai um vértice por vez, medido contra a
-            // linha entre o último que ficou e o próximo: um arco de muitas cordas curtas perde lados, mas não some.
+            // O vértice mais distante do primeiro é sempre um canto. A partir dele, um vértice só sai se ele e todos os que
+            // saíram desde o último canto ficam junto à linha entre esse canto e o próximo vértice: medido sozinho, cada
+            // vértice de um arco de cordas curtas sairia, e o arco inteiro viraria uma face só.
             int partida = Enumerable.Range(0, contorno.Count)
                 .OrderByDescending(i => Medida.Horizontal(contorno[0], contorno[i])).First();
             var cantos = new List<Ponto> { contorno[partida] };
+            var desdeOCanto = new List<Ponto>();
             for (int i = 1; i < contorno.Count; i++)
             {
-                Ponto vertice = contorno[(partida + i) % contorno.Count], proximo = contorno[(partida + i + 1) % contorno.Count];
-                if (Medida.Horizontal(vertice, Projetar(vertice, cantos[cantos.Count - 1], proximo)) > Tolerancia) cantos.Add(vertice);
+                Ponto canto = cantos[cantos.Count - 1], proximo = contorno[(partida + i + 1) % contorno.Count];
+                desdeOCanto.Add(contorno[(partida + i) % contorno.Count]);
+                if (desdeOCanto.All(v => Medida.Horizontal(v, Projetar(v, canto, proximo)) <= Tolerancia)) continue;
+                cantos.Add(desdeOCanto[desdeOCanto.Count - 1]);
+                desdeOCanto.Clear();
             }
             double areaDupla = 0;
             for (int i = 1; i + 1 < cantos.Count; i++)

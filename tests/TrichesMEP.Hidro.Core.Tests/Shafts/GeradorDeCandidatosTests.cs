@@ -91,9 +91,12 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private static IEnumerable<LocalDeShaft> NoApoio(IEnumerable<LocalDeShaft> locais, string apoio) =>
             locais.Where(l => l.Apoio == apoio);
 
-        /// <summary>Contorno redondo de 360 lados e raio 150: cada vértice fica a 0,02 mm da linha entre os vizinhos.</summary>
-        private static Ponto[] Redondo(Ponto centro) => Enumerable.Range(0, 360).Select(grau => new Ponto(
-            centro.X + 150 * Math.Cos(grau * Math.PI / 180), centro.Y + 150 * Math.Sin(grau * Math.PI / 180), 0)).ToArray();
+        /// <summary>Contorno redondo. Com 360 lados e raio 150, cada vértice fica a 0,02 mm da linha entre os vizinhos.</summary>
+        private static Ponto[] Redondo(Ponto centro, int lados = 360, double raioMm = 150) => Enumerable.Range(0, lados)
+            .Select(lado => NoCirculo(centro, raioMm, lado * 2 * Math.PI / lados)).ToArray();
+
+        private static Ponto NoCirculo(Ponto centro, double raioMm, double angulo) =>
+            new Ponto(centro.X + raioMm * Math.Cos(angulo), centro.Y + raioMm * Math.Sin(angulo), 0);
 
         [Fact]
         public void EncostaNasQuatroFacesDoPilar()
@@ -564,6 +567,31 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             LocalDeShaft local = gerador.DoUsuario(new Ponto(CentroDoPilar.X + 150 + 50, CentroDoPilar.Y, 0), Lado210);
             Assert.Equal("P1", local.Apoio);
             AssertLivre(gerador.Verificar(local));
+        }
+
+        [Theory]
+        [InlineData(150)]
+        [InlineData(30)]
+        public void PilarDeMuitosLadosTemFaceEmTodaAVolta(double raioMm)
+        {
+            // com 2.000 lados, cada corda tem menos de 0,5 mm e nenhum vértice passa de 0,1 mm da linha entre os vizinhos
+            GeradorDeCandidatos gerador = GeradorCom(Contorno("P1", CategoriaDoPrisma.Pilar, Redondo(CentroDoPilar, 2000, raioMm)));
+            for (int oitavo = 0; oitavo < 8; oitavo++)
+            {
+                LocalDeShaft local = gerador.DoUsuario(NoCirculo(CentroDoPilar, raioMm + 50, oitavo * Math.PI / 4), Lado210);
+                Assert.Equal("P1", local.Apoio);
+                AssertLivre(gerador.Verificar(local));
+            }
+        }
+
+        [Fact]
+        public void LascaNaoDerrubaOGerador()
+        {
+            // parede e porta com 0,05 mm de espessura: têm área para valer como região, mas sobram com dois cantos
+            GeradorDeCandidatos gerador = GeradorCom(
+                Contorno("W1", CategoriaDoPrisma.ParedeLeve, new Ponto(3000, 6000, 0), new Ponto(6000, 6000, 0), new Ponto(4500, 6000.05, 0)),
+                Contorno("J1", CategoriaDoPrisma.PortaOuJanela, new Ponto(1000, 7000, 0), new Ponto(1900, 7000, 0), new Ponto(1500, 7000.05, 0)));
+            Assert.NotEmpty(gerador.Gerar(Lado210));
         }
 
         [Theory]
