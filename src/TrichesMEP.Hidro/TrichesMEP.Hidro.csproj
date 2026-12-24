@@ -38,6 +38,7 @@
     <None Update="ui\**\*" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Icons\*.png" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Fonts\*.ttf" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="familias\*.rfa" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

@@ -56,6 +56,10 @@ try {
     Escrever (Join-Path $build 'ui\estudos-preliminares\app.mjs') 'export {};'
     foreach ($arquivo in 'ponte.mjs', 'numeros.mjs', 'tema.css') { Escrever (Join-Path $build "ui\comum\$arquivo") $arquivo }
     Escrever (Join-Path $build 'Fonts\Simulada-Regular.ttf') 'fonte'
+    # O csproj leva para a compilacao tambem a copia .0001.rfa que o Revit cria ao salvar.
+    $familia = 'familias\Shaft_Sugerido_TrichesMEP.rfa'
+    Escrever (Join-Path $build $familia) 'familia'
+    Escrever (Join-Path $build 'familias\Shaft_Sugerido_TrichesMEP.0001.rfa') 'copia do Revit'
     $faixa = Get-Content -LiteralPath (Join-Path $build 'faixa.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $icones = @(foreach ($botao in $faixa.botoes) { $botao.icone; foreach ($item in @($botao.itens)) { if ($item) { $item.icone } } }) | Where-Object { $_ } | Sort-Object -Unique
     foreach ($icone in $icones) { foreach ($tamanho in '16', '32', '128') { Escrever (Join-Path $build "Icons\${icone}_$tamanho.png") "$icone $tamanho" } }
@@ -74,6 +78,8 @@ try {
     $conferem = @($linhas | Where-Object { $_ -match '^([0-9a-f]{64})  (.+)$' -and (Hash (Join-Path $pacote $Matches[2])) -ceq $Matches[1] })
     Conferir ($linhas.Count -eq $arquivos.Count -and $conferem.Count -eq $linhas.Count) 'Manifesto lista cada arquivo com o SHA-256 certo' "$($linhas.Count) linhas, $($arquivos.Count) arquivos, $($conferem.Count) conferem"
     Conferir ($arquivos -contains 'runtimes\win-x64\native\WebView2Loader.dll' -and @($arquivos | Where-Object { $_ -like 'licencas\*' }).Count -gt 0) 'Pacote leva o WebView2Loader e as licencas'
+    $familias = @($arquivos -like '*.rfa') -join '|'
+    Conferir ($familias -ceq $familia) 'Pacote leva a familia de shaft e nenhuma outra .rfa' "achei '$familias'"
     Conferir ((Hash (Join-Path $saida 'loader\TrichesMEP.Hidro.addin')) -ceq (Hash (Join-Path $repo 'tools\TrichesMEP.Hidro.addin'))) 'Pasta loader leva o manifesto .addin da arvore'
 
     $resultado = Rodar $instalador @('-Versao', $versao, '-Artefatos', $saida, '-Addins', $addins)
@@ -90,9 +96,19 @@ try {
     Conferir (-not (Test-Path -LiteralPath (Join-Path $saida "0.0.10_$data")) -and -not (Test-Path -LiteralPath (Join-Path $saida ".0.0.10_$data.tmp"))) 'Recusa nao deixa pacote nem pasta temporaria'
     Remove-Item -LiteralPath (Join-Path $build 'ui\estudos-preliminares\ferramenta.ps1')
 
+    Escrever (Join-Path $build 'ui\estudos-preliminares\x.rfa') 'familia fora do lugar'
+    $resultado = Empacotar '0.0.10'
+    Conferir ($resultado.Codigo -eq 1 -and $resultado.Saida -match 'extensao nao permitida no pacote .+ui\\estudos-preliminares\\x\.rfa') 'Familia fora de familias\ e recusada no empacotamento' $resultado.Saida
+    Remove-Item -LiteralPath (Join-Path $build 'ui\estudos-preliminares\x.rfa')
+
     Escrever (Join-Path $build 'ui\estudos-preliminares\nome com espaco.png') 'imagem'
     $resultado = Empacotar '0.0.11'
     Conferir ($resultado.Codigo -eq 1 -and $resultado.Saida -match 'caminho proibido no pacote') 'Nome com espaco e recusado no empacotamento' $resultado.Saida
+    Remove-Item -LiteralPath (Join-Path $build 'ui\estudos-preliminares\nome com espaco.png')
+
+    Remove-Item -LiteralPath (Join-Path $build $familia)
+    $resultado = Empacotar '0.0.12'
+    Conferir ($resultado.Codigo -eq 1 -and $resultado.Saida -match 'arquivo ausente na compilacao: familias\\Shaft_Sugerido_TrichesMEP\.rfa') 'Compilacao sem a familia de shaft e recusada' $resultado.Saida
 
     Write-Host "$script:verificacoes verificacoes passaram."
 }

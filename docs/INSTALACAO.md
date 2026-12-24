@@ -22,6 +22,8 @@ O `manifesto.sha256` lista o SHA-256 e o caminho relativo de cada arquivo da ver
 .css .dll .html .json .md .mjs .png .ttf .txt .webp .woff2
 ```
 
+Famílias do Revit (`.rfa`) não estão nessa lista: os dois scripts só as aceitam diretamente em `familias\`. O empacotador exige a `familias\Shaft_Sugerido_TrichesMEP.rfa` e não leva nenhuma outra.
+
 O Loader e o `.addin` são gravados ao lado do destino como `<nome>.novo`, conferidos por SHA-256 e movidos na primeira instalação ou substituídos de forma atômica. Se o Revit estiver bloqueando o Loader, a troca preserva o arquivo instalado. Após conferir a nova pasta de versão, o instalador grava `current.txt.tmp` e atualiza `current.txt` por último. O próximo clique usa a revisão indicada, e a faixa é atualizada ao reabrir o Revit.
 
 ## Reversão

@@ -4,7 +4,7 @@
     TrichesMEP.Hidro\loader\TrichesMEP.Hidro.Loader.dll  -AtualizarLoader permite atualizar o loader
     TrichesMEP.Hidro\versoes\<versao>\            nunca sobrescrita; conferida por SHA-256 antes e depois da copia
     TrichesMEP.Hidro\current.txt                  gravado por ultimo, de forma atomica
-  O manifesto.sha256 so aceita caminhos relativos simples e as extensoes de $ExtensoesPermitidas.
+  O manifesto.sha256 so aceita caminhos relativos simples, com extensao de $ExtensoesPermitidas ou .rfa direto em familias\.
   Loader e .addin sao gravados como <nome>.novo e trocados com File.Replace. Qualquer falha antes de
   current.txt mudar apaga a pasta de versao criada nesta execucao (so arquivos do manifesto) e deixa a
   versao ativa; loader e .addin ja trocados ficam (servem a qualquer versao) e a mensagem os cita.
@@ -39,12 +39,14 @@ function Completo([string]$caminho) {
 $ExtensoesPermitidas = @('.css', '.dll', '.html', '.json', '.md', '.mjs', '.png', '.ttf', '.txt', '.webp', '.woff2')
 
 # Caminho relativo seguro: segmentos separados por '\', cada um com letras, digitos, '.', '_' ou '-' e sem
-# comecar por '.'; assim nao passam '/', ':', raiz, '..' nem nomes ocultos. Extensao da lista acima.
+# comecar por '.'; assim nao passam '/', ':', raiz, '..' nem nomes ocultos. Extensao da lista acima ou .rfa.
 function MotivoDeRecusa([string]$caminho) {
     if ($caminho -cnotmatch '^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9_-])?(\\[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9_-])?)*$') { return 'caminho proibido' }
     foreach ($segmento in $caminho.Split('\')) {
         if ($segmento -match '^(CON|PRN|AUX|NUL|COM\d|LPT\d)(\.|$)') { return 'caminho proibido' }
     }
+    # Familia do Revit: so direto em familias\.
+    if ($caminho -cmatch '^familias\\[^\\]+\.rfa$') { return $null }
     if ($ExtensoesPermitidas -notcontains [IO.Path]::GetExtension($caminho).ToLowerInvariant()) { return 'extensao nao permitida' }
     return $null
 }

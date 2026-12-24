@@ -1,6 +1,7 @@
 # Confere os scripts PowerShell sem executa-los: todos os .ps1 de tools\ e tests\ precisam ser lidos sem erro pelo
 # parser do Windows PowerShell 5.1; os de distribuicao precisam ser ASCII (o 5.1 le .ps1 sem BOM como ANSI, e um
-# acento mudaria mensagens e expressoes); empacotar.ps1 e instalar.ps1 precisam aceitar as mesmas extensoes.
+# acento mudaria mensagens e expressoes); empacotar.ps1 e instalar.ps1 precisam aceitar as mesmas extensoes e
+# recusar os mesmos caminhos.
 # Uso: powershell -NoProfile -ExecutionPolicy Bypass -File tests\ferramentas\scripts.tests.ps1
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..')).ProviderPath
@@ -35,6 +36,16 @@ $listas = foreach ($nome in 'empacotar.ps1', 'instalar.ps1') {
 }
 $total++
 if ($listas[0] -cne $listas[1]) { $falhas.Add('tools\empacotar.ps1 e tools\instalar.ps1 aceitam extensoes diferentes') }
+
+# Sem o CR: so o instalar.ps1 tem quebra de linha fixa no .gitattributes.
+$funcoes = foreach ($nome in 'empacotar.ps1', 'instalar.ps1') {
+    $arvore = [Management.Automation.Language.Parser]::ParseFile((Join-Path $repo "tools\$nome"), [ref]$null, [ref]$null)
+    $funcao = $arvore.Find({ param($no) $no -is [Management.Automation.Language.FunctionDefinitionAst] -and $no.Name -ceq 'MotivoDeRecusa' }, $true)
+    if ($null -eq $funcao) { $falhas.Add("tools\${nome}: falta a funcao MotivoDeRecusa") }
+    $funcao.Extent.Text -replace "`r"
+}
+$total++
+if ($funcoes[0] -cne $funcoes[1]) { $falhas.Add('tools\empacotar.ps1 e tools\instalar.ps1 tem funcoes MotivoDeRecusa diferentes') }
 
 foreach ($falha in $falhas) { Write-Host "FALHA $falha" }
 Write-Host "$($scripts.Count) scripts lidos; $total verificacoes; $($falhas.Count) falhas."
