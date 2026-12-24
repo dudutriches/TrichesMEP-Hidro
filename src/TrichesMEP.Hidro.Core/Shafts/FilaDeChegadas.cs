@@ -1,4 +1,5 @@
 using System;
+using TrichesMEP.Hidro.Core.Geometria;
 
 namespace TrichesMEP.Hidro.Core.Shafts
 {
@@ -10,7 +11,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         public Chegada(int celula, int anterior, int distanciaCentesimos, double eixoMm, double sobraMm)
         {
-            Celula = celula; Anterior = anterior; DistanciaCentesimos = distanciaCentesimos; EixoMm = eixoMm; SobraMm = sobraMm;
+            Celula = celula; Anterior = anterior; DistanciaCentesimos = distanciaCentesimos; EixoMm = eixoMm;
+            SobraMm = Medida.SemRuido(sobraMm);
         }
 
         public int Celula { get; }

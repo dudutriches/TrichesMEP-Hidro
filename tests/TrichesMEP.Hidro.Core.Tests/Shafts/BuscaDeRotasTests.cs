@@ -524,6 +524,30 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal(new[] { "W1" }, rota.ParedesAtravessadas);
         }
 
+        [Theory]
+        [InlineData(0)]
+        [InlineData(3150)]
+        [InlineData(31500)]
+        [InlineData(12345.678)]
+        public void ACotaDoPavimentoNaoMudaARota(double nivelAcimaMm)
+        {
+            var pavimento = new PavimentoLido(nivelAcimaMm - 3150, nivelAcimaMm, new[]
+            {
+                Bloco("L1", CategoriaDoPrisma.Laje, 0, 0, 6000, 10500, nivelAcimaMm - 150, nivelAcimaMm),
+                Bloco("V1", CategoriaDoPrisma.Viga, 0, 6300, 6000, 6500, nivelAcimaMm - 300, nivelAcimaMm),
+                Bloco("F1", CategoriaDoPrisma.Forro, 0, 0, 6000, 10500, nivelAcimaMm - 700, nivelAcimaMm - 650),
+            });
+            var grade = new GradeDeRotas(pavimento, new AlturasDoPavimento(pavimento, AlturasInformadas.Nenhuma),
+                new RegiaoEmPlanta[0], new[] { Em(5000, 4000) }, 160, DescidaDaCurvaMm);
+            var destino = new RegiaoEmPlanta(PredioFicticio.Retangulo(1500, 8000, 2000, 9000));
+
+            Rota rota = RotaDe(BuscaDeRotas.DoDestino(grade, new[] { destino }, 2.5, CancellationToken.None)
+                .Ate(PredioFicticio.Retangulo(2500, 4500, 3500, 4700)));
+
+            Assert.Equal(3814.20, rota.ComprimentoMm, 2);
+            Assert.Equal(85, rota.SobraMm, 1);
+        }
+
         [Fact]
         public void CancelamentoInterrompe()
         {

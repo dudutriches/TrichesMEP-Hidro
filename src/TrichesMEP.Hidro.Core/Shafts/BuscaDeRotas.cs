@@ -104,7 +104,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 double saidaMm = ContraOEscoamento ? _grade.SaidaNoShaftMm(celula) : double.PositiveInfinity;
                 for (int chegada = _ultimaNaCelula[celula]; chegada != GradeDeRotas.Fora; chegada = _anteriorNaCelula[chegada])
                 {
-                    double sobraMm = Math.Min(saidaMm + _chegadas[chegada].EixoMm, _chegadas[chegada].SobraMm);
+                    double sobraMm = Math.Min(Medida.SemRuido(saidaMm + _chegadas[chegada].EixoMm), _chegadas[chegada].SobraMm);
                     if (sobraMm >= 0) viaveis.Add((chegada, sobraMm, aoCentroMm));
                 }
             }
@@ -113,7 +113,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             int limiteCentesimos = viaveis.Min(v => _chegadas[v.Chegada].DistanciaCentesimos) + Chegada.Centesimos(ComprimentoIndistintoMm);
             var escolhida = viaveis.Where(v => _chegadas[v.Chegada].DistanciaCentesimos <= limiteCentesimos)
                 .OrderByDescending(v => Math.Floor(v.SobraMm / DegrauDaSobraMm))
-                .ThenBy(v => Math.Round(v.AoCentroMm / Medida.Epsilon))
+                .ThenBy(v => Medida.SemRuido(v.AoCentroMm))
                 .ThenBy(v => _chegadas[v.Chegada].DistanciaCentesimos).First();
             return new ResultadoDaBusca(SituacaoDaBusca.ComRota, Montar(escolhida.Chegada));
         }
@@ -174,8 +174,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private bool Superada(int celula, double eixoMm, double sobraMm)
         {
             for (int guardada = _ultimaNaCelula[celula]; guardada != GradeDeRotas.Fora; guardada = _anteriorNaCelula[guardada])
-                if (_chegadas[guardada].EixoMm >= eixoMm - GanhoMinimoMm && _chegadas[guardada].SobraMm >= sobraMm - GanhoMinimoMm)
-                    return true;
+                if (eixoMm - _chegadas[guardada].EixoMm <= GanhoMinimoMm + Medida.Epsilon &&
+                    sobraMm - _chegadas[guardada].SobraMm <= GanhoMinimoMm + Medida.Epsilon) return true;
             return false;
         }
 

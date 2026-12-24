@@ -52,8 +52,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return new PerfilDaRota(eixosMm.AsReadOnly(), sobraMm);
         }
 
-        /// <summary>Um passo da queda. A busca de rotas usa esta mesma conta, para a sobra dela ser igual à do perfil.</summary>
+        /// <summary>Um passo da queda. A busca de rotas usa esta mesma conta, para a sobra dela ser igual à do perfil. Sem o ruído,
+        /// o mesmo pavimento dá as mesmas rotas em qualquer cota.</summary>
         internal static double Avancar(double eixoMm, double passoMm, double declividadePercentual, double eixoMaximoMm) =>
-            Math.Min(eixoMm - passoMm * declividadePercentual / 100, eixoMaximoMm);
+            Medida.SemRuido(Math.Min(eixoMm - passoMm * declividadePercentual / 100, eixoMaximoMm));
     }
 }

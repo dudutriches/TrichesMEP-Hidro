@@ -187,8 +187,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             MedidaDeAltura forro = _alturas.TopoDoForro(centro, _alcanceMm), laje = _alturas.FundoDaLaje(centro, _alcanceMm);
             if (forro.Origem == OrigemDaMedida.Ausente || laje.Origem == OrigemDaMedida.Ausente) return;
             Prisma[] vigas = VigasSobre(centro, _alcanceMm, forro.ValorMm, laje.ValorMm).ToArray();
-            double minimoMm = forro.ValorMm + _alcanceMm;
-            double maximoMm = vigas.Select(v => v.FundoMm).Append(laje.ValorMm).Min() - _alcanceMm;
+            double minimoMm = Medida.SemRuido(forro.ValorMm + _alcanceMm);
+            double maximoMm = Medida.SemRuido(vigas.Select(v => v.FundoMm).Append(laje.ValorMm).Min() - _alcanceMm);
             if (maximoMm < minimoMm) return;
             _livre[celula] = true; _eixoMinimoMm[celula] = minimoMm; _eixoMaximoMm[celula] = maximoMm;
             if (vigas.Length > 0) _vigas[celula] = vigas;
@@ -203,7 +203,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private IEnumerable<Prisma> VigasNaPartida(int celula, Ponto ponto) =>
             VigasSobre(ponto, _raioMm, TopoDoForroMm(celula), FundoDaLajeMm(celula));
 
-        private bool DeixaAltura(Prisma viga, int celula) => viga.FundoMm - _alcanceMm >= _eixoMinimoMm[celula];
+        private bool DeixaAltura(Prisma viga, int celula) => Medida.SemRuido(viga.FundoMm - _alcanceMm) >= _eixoMinimoMm[celula];
 
         private double FundoDaLajeMm(int celula) => _alturas.FundoDaLaje(Centro(celula)).ValorMm;
         private double TopoDoForroMm(int celula) => _eixoMinimoMm[celula] - _alcanceMm;
