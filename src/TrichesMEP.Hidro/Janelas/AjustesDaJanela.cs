@@ -79,12 +79,13 @@ namespace TrichesMEP.Hidro.Janelas
         /// <summary>Nulo enquanto a sessão não mostra os níveis.</summary>
         internal string NivelAnalisado => _niveis.Analisado?.ToString();
 
-        /// <summary>Nulas sem o nível de cima e com algum campo inválido.</summary>
+        /// <summary>Nulas com um nível por escolher ou algum campo inválido.</summary>
         internal EscolhasDoUsuario Escolhas
         {
             get
             {
-                if (!(_niveis.Analisado?.Valor is int analisado) || !(_niveis.Acima is int acima) || Invalido != null) return null;
+                if (!(_niveis.Analisado?.Valor is int analisado) || !(_niveis.Acima is int acima) || _niveis.FaltaAbaixo ||
+                    Invalido != null) return null;
                 double? larguraMm = _largura.Valor ?? _sugestao?.LarguraMm;
                 double? profundidadeMm = _profundidade.Valor ?? _sugestao?.ProfundidadeMm;
                 return new EscolhasDoUsuario(analisado, acima, _niveis.Abaixo, _niveis.PapelPorFonte,
@@ -103,6 +104,7 @@ namespace TrichesMEP.Hidro.Janelas
             {
                 if (_niveis.Acima == null) return "Escolha o nível de cima.";
                 if (_niveis.Analisado == null) return "Escolha o nível analisado.";
+                if (_niveis.FaltaAbaixo) return "Escolha o nível de baixo, ou Nenhum.";
                 if (Invalido is CampoDeNumero campo) return $"Corrija o campo {campo.Nome}.";
                 if (!_temPrumadaComRota) return "Indique ao menos uma prumada de esgoto, gordura ou serviço.";
                 return _analisado.Falta ?? (ComDestino ? _abaixo.Falta : null);

@@ -45,6 +45,8 @@ namespace TrichesMEP.Hidro.Janelas
         internal Opcao<int?> Analisado => _analisado.SelectedItem as Opcao<int?>;
         internal int? Acima => (_acima.SelectedItem as Opcao<int?>)?.Valor;
         internal int? Abaixo => (_abaixo.SelectedItem as Opcao<int?>)?.Valor;
+        /// <summary>O nível de baixo escolhido saiu da lista, e a linha ficou em branco. "Nenhum" é uma escolha.</summary>
+        internal bool FaltaAbaixo => _abaixo.SelectedItem == null;
         internal IReadOnlyDictionary<string, PapelDaFonte> PapelPorFonte => new Dictionary<string, PapelDaFonte>(_papeis);
 
         internal void MostrarNiveis(IReadOnlyList<(int Id, string Nome)> niveis, int analisado, int? acima, int? abaixo) => Montar(() =>

@@ -264,6 +264,21 @@ namespace TrichesMEP.Hidro.Tests
         });
 
         [Fact]
+        public void NivelDeBaixoQueSaiuDaListaDesligaAnalisarAteAEscolha() => NaJanela(janela =>
+        {
+            janela.Chamar("MostrarNiveis", Niveis, Analisado, (int?)Acima, (int?)999); // apagado, ou já não fica abaixo
+            Assert.False(janela.Botao("Analisar").IsEnabled);
+            Assert.False(janela.Botao("Meu ponto").IsEnabled);
+            Assert.False(janela.Botao("Ler alturas").IsEnabled);
+            Assert.Contains("Escolha o nível de baixo, ou Nenhum.", janela.Texto);
+            Assert.Null(janela.Escolhas);
+
+            janela.Escolher("De baixo", "Nenhum");
+            Assert.True(janela.Botao("Analisar").IsEnabled);
+            Assert.Null(janela.Escolha<int?>("Abaixo"));
+        });
+
+        [Fact]
         public void SemPeDireitoAnalisarFicaDesligado() => NaJanela(janela =>
         {
             janela.Chamar("MostrarAlturas", Alturas(comForro: false), null);
