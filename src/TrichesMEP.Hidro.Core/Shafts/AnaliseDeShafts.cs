@@ -16,6 +16,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private const double FaixaDeComprimentoMm = 500;
         private const double EntreLocaisDaFaceMm = 500;
         private const double SobraQueAvisaMm = 20;
+        private const double DeclividadeMaximaPercentual = 5; // NBR 8160, 4.2.5.2
         private const int LocaisNaLista = 20;
         private const string Destino = "destino", Analisado = "pavimento analisado", Abaixo = "pavimento de baixo";
 
@@ -116,6 +117,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             if (!pedido.Prumadas.Any(p => p.TemRota))
                 return "Indique ao menos uma prumada de esgoto, gordura ou serviço. A de ventilação só ocupa espaço no shaft.";
+            List<PrumadaDeEntrada> ingremes = pedido.Prumadas
+                .Where(p => p.TemRota && p.DeclividadePercentual > DeclividadeMaximaPercentual).ToList();
+            if (ingremes.Count > 0)
+                return $"Declividade acima de {Numero(DeclividadeMaximaPercentual)}%, o máximo da NBR 8160 (4.2.5.2): {Nomes(ingremes)}.";
             if (!Medida.Finito(pedido.DescidaDaCurvaMm) || pedido.DescidaDaCurvaMm < 0)
                 return "A descida da curva precisa ser de zero ou mais milímetros.";
             if (pedido.Dimensoes.DoTuboABordaMm(pedido.Prumadas) < 0)
@@ -193,6 +198,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (comDesvioMaior.Count > 0)
                 avisos.Add($"Desvio e descida calculados em DN {Numero(comDesvioMaior[0].DnDoDesvioMm)}, o menor permitido para o " +
                     $"desvio: {Nomes(comDesvioMaior)}.");
+            if (alturasDoAbaixo != null && comRota.Select(p => p.Rede).Distinct().Count() > 1)
+                avisos.Add("As prumadas são de redes diferentes, e a rota até o destino foi medida com um tubo só. Com um tubo por " +
+                    "rede, o comprimento e a largura no entreforro aumentam.");
+            if (pedido.AreasSemTubo.Count == 0)
+                avisos.Add("Nenhuma área sem tubo foi marcada: a rota pode passar por elevador, antecâmara e o duto dela. Só a " +
+                    "escada modelada bloqueia sozinha.");
             avisos.AddRange(AvisosDasVigas(pedido));
             return avisos;
         }

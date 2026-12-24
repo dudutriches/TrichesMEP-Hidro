@@ -143,6 +143,18 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             AssertRecusa("descida da curva", Pedido(descidaDaCurvaMm: descidaDaCurvaMm));
 
         [Fact]
+        public void DeclividadeAcimaDaNormaNaoAnalisa()
+        {
+            PrumadaDeEntrada noLimite = Prumada("A", 1000, 4000, declividadePercentual: 5);
+            // A ventilação não tem rota: a declividade dela não entra.
+            PrumadaDeEntrada ventilacao = Prumada("CV-3", 1000, 5000, 75, 6, RedeDaPrumada.Ventilacao);
+
+            AssertRecusa("Declividade acima de 5%, o máximo da NBR 8160 (4.2.5.2): TQ-7.", Pedido(prumadas: new[]
+                { noLimite, Prumada("TQ-7", 1000, 6000, declividadePercentual: 5.01), ventilacao }));
+            Assert.Null(AnaliseDeShafts.MotivoParaNaoAnalisar(Pedido(prumadas: new[] { noLimite, ventilacao })));
+        }
+
+        [Fact]
         public void DestinoSemPavimentoDeBaixoNaoAnalisa() => AssertRecusa("pavimento de baixo", Pedido(destinos: new[] { FachadaLeste }));
 
         [Fact]
@@ -619,6 +631,33 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
             Assert.Contains("Desvio e descida calculados em DN 100, o menor permitido para o desvio: TG-1, TS-2.", resultado.Avisos);
             Assert.DoesNotContain(Analisar(Pedido()).Avisos, a => a.Contains("Desvio"));
+        }
+
+        [Theory]
+        [InlineData(RedeDaPrumada.Gordura, true, true)]
+        [InlineData(RedeDaPrumada.Esgoto, true, false)]
+        [InlineData(RedeDaPrumada.Gordura, false, false)]
+        [InlineData(RedeDaPrumada.Ventilacao, true, false)]
+        public void RedesDiferentesNoTrecho2Avisam(RedeDaPrumada redeDaSegunda, bool comDestino, bool avisa)
+        {
+            const string aviso = "As prumadas são de redes diferentes, e a rota até o destino foi medida com um tubo só. Com um " +
+                "tubo por rede, o comprimento e a largura no entreforro aumentam.";
+            var prumadas = new[] { Prumada("A", 1000, 4000), Prumada("B", 1000, 6000, rede: redeDaSegunda) };
+
+            ResultadoDaAnalise resultado = Analisar(comDestino
+                ? Pedido(abaixo: Abaixo(), prumadas: prumadas, destinos: new[] { DestinoNoMeio }) : Pedido(prumadas: prumadas));
+
+            Assert.Equal(avisa, resultado.Avisos.Contains(aviso));
+        }
+
+        [Fact]
+        public void SemAreaSemTuboAvisa()
+        {
+            const string aviso = "Nenhuma área sem tubo foi marcada: a rota pode passar por elevador, antecâmara e o duto dela. Só a " +
+                "escada modelada bloqueia sozinha.";
+
+            Assert.Contains(aviso, Analisar(Pedido()).Avisos);
+            Assert.DoesNotContain(aviso, Analisar(Pedido(semTubo: new[] { SemTuboNoMeio })).Avisos);
         }
 
         [Fact]
