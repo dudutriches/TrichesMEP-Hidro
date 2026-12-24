@@ -377,6 +377,20 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             AssertLivre(gerador.Verificar(local));
         }
 
+        [Theory]
+        [InlineData(2620, 530, "2550 2150 3080 2360")]
+        [InlineData(2700, 530, "2550 2150 3080 2360")]
+        [InlineData(2620, 1170, "2550 2150 3720 2360")]
+        public void CliqueNoCantoNaoAtravessaParedeEmAreaSemShaft(double x, double larguraMm, string caixa)
+        {
+            // o ambiente a oeste da W2 está marcado até o eixo dela: centrado no clique, o shaft pega a área antes da parede
+            var area = new RegiaoEmPlanta(PredioFicticio.Retangulo(500, 2150, 2475, 5000));
+            GeradorDeCandidatos gerador = Gerador(PredioFicticio.Com(W1(), W2()), areasSemShaft: new[] { area });
+            LocalDeShaft local = gerador.DoUsuario(new Ponto(x, 2210, 0), new DimensoesDoShaft(larguraMm, 210));
+            Assert.Equal(caixa, Caixa(local));
+            AssertLivre(gerador.Verificar(local));
+        }
+
         [Fact]
         public void CliqueLivreNaoDesliza()
         {

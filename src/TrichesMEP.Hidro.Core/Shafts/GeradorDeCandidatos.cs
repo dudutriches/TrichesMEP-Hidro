@@ -53,20 +53,22 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public IReadOnlyList<LocalDeShaft> Gerar(DimensoesDoShaft dimensoes) => _faces.SelectMany(face =>
             CentrosNaFaceMm(face, dimensoes).Select(centroMm => face.Local(centroMm, dimensoes, doUsuario: false))).ToList().AsReadOnly();
 
-        /// <summary>O clique encosta numa face ao alcance, no primeiro lugar tentado que não sai obstruído e está à vista
-        /// dele; sem nenhum, no primeiro tentado. Longe de toda face, o shaft fica solto onde foi clicado.</summary>
+        /// <summary>O clique encosta numa face ao alcance, no primeiro lugar tentado que não sobrepõe obstáculo e está à
+        /// vista dele; sem nenhum, no primeiro tentado. Longe de toda face, o shaft fica solto onde foi clicado.</summary>
         public LocalDeShaft DoUsuario(Ponto clique, DimensoesDoShaft dimensoes)
         {
-            // O que está sob o clique não esconde lugar nenhum: clicar dentro da parede vale.
-            List<RegiaoEmPlanta> obstaculos = _impedimentos
-                .Where(i => i.Motivo == MotivoDeDescarte.Obstruido && !i.Regiao.Cobre(clique, RecuoDeContatoMm))
+            // Pela sobreposição, não pelo motivo de Verificar: fora da laje ou em área sem shaft, a parede também desloca.
+            List<RegiaoEmPlanta> obstaculos = _impedimentos.Where(i => i.Motivo == MotivoDeDescarte.Obstruido)
                 .Select(i => i.Regiao).ToList();
+            // O que está sob o clique não esconde lugar nenhum: clicar dentro da parede vale.
+            List<RegiaoEmPlanta> escondem = obstaculos.Where(o => !o.Cobre(clique, RecuoDeContatoMm)).ToList();
             LocalDeShaft primeiro = null;
             foreach (LocalDeShaft local in Tentativas(clique, dimensoes))
             {
                 primeiro = primeiro ?? local;
-                if (Verificar(local).Motivo != MotivoDeDescarte.Obstruido &&
-                    !obstaculos.Any(o => o.Sobrepoe(new[] { clique, local.Centro }))) return local;
+                Ponto[] contato = local.Recuado(RecuoDeContatoMm);
+                if (!obstaculos.Any(o => o.Sobrepoe(contato)) &&
+                    !escondem.Any(o => o.Sobrepoe(new[] { clique, local.Centro }))) return local;
             }
             return primeiro ?? new LocalDeShaft(clique, new Ponto(1, 0, 0), dimensoes, null, -1, doUsuario: true);
         }
