@@ -209,6 +209,16 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void PrismaRecusadoDizQualElemento()
+        {
+            var regiao = new RegiaoEmPlanta(PredioFicticio.Retangulo(0, 0, 1000, 1000));
+            Assert.Contains("F7", Assert.Throws<ArgumentException>(
+                () => new Prisma("F7", CategoriaDoPrisma.Forro, regiao, 2500, 2500)).Message);
+            Assert.Contains("F7", Assert.Throws<ArgumentNullException>(
+                () => new Prisma("F7", CategoriaDoPrisma.Forro, null, 2500, 2550)).Message);
+        }
+
+        [Fact]
         public void RecusaEntradaInvalida()
         {
             Ponto[] quadrado = PredioFicticio.Retangulo(0, 0, 1000, 1000), segmento = quadrado.Take(2).ToArray();

@@ -11,8 +11,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public Prisma(string referencia, CategoriaDoPrisma categoria, RegiaoEmPlanta regiao, double fundoMm, double topoMm)
         {
             if (!Medida.Finito(fundoMm) || !Medida.Finito(topoMm) || topoMm <= fundoMm)
-                throw new ArgumentException("O topo do elemento precisa ficar acima do fundo, em cotas finitas.");
-            Referencia = referencia; Categoria = categoria; Regiao = regiao; FundoMm = fundoMm; TopoMm = topoMm;
+                throw new ArgumentException($"O topo do elemento {referencia} precisa ficar acima do fundo, em cotas finitas.");
+            Regiao = regiao ?? throw new ArgumentNullException(nameof(regiao), $"O elemento {referencia} precisa de uma região em planta.");
+            Referencia = referencia; Categoria = categoria; FundoMm = fundoMm; TopoMm = topoMm;
         }
 
         public string Referencia { get; }
