@@ -319,6 +319,20 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void FolhaMaisCompridaQueOPedacoDoCantoNaoContaMaisQueInteira()
+        {
+            // lido de lado, o pedaço do canto, de 500, pega a folha aberta, de 800, e a guarnição: 40 + 920 × 15/500 = 67,6,
+            // contra os 80 dos montantes na parede da porta; sem o teto, a folha contaria 40 × 800/500 = 64, e o canto, 91,6
+            Ponto[][] soMontantesEFolhaAbertaParaBaixo =
+            {
+                Retangulo(1000, 0, 1040, 150), Retangulo(1760, 0, 1800, 150), Retangulo(1000, -800, 1040, 0),
+                Retangulo(940, -15, 1860, 0), Retangulo(940, 150, 1860, 165),
+            };
+            AssertVaoEmQualquerGiro(Batente, soMontantesEFolhaAbertaParaBaixo, Retangulo(700, -500, 900, 0),
+                Retangulo(700, 0, 1000, 150), ParedeADireita);
+        }
+
+        [Fact]
         public void VaoVaiDeUmaPontaAOutraDasPartesNaEspessuraDaParede()
         {
             // só os dois montantes, mais finos do que a parede
