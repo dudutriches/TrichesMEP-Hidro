@@ -17,8 +17,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
     internal sealed class PreviaShafts : ServidorDaPrevia
     {
         private const int LinhasPorLote = 16000; // os índices do buffer têm 16 bits
-        private const int TracosPorTrecho = 400;
-        private const double PassoDoTracoMm = 300, ParteCheiaDoTraco = 0.6;
+        private const double PassoDoTracoMm = 300;
         private const double MeiaAlturaDaCaixaPes = 0.5; // o Revit descarta a caixa sem altura
 
         private readonly Guid _id = Guid.NewGuid();
@@ -76,7 +75,8 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             var rotas = new List<(XYZ, XYZ)>();
             foreach (Rota rota in local.Trecho1) rotas.AddRange(Trechos(rota.Pontos.Select(NaPlanta).ToList()));
             if (local.Trecho2 != null)
-                rotas.AddRange(Trechos(local.Trecho2.Pontos.Select(NaPlanta).ToList()).SelectMany(Tracejar));
+                rotas.AddRange(Trechos(local.Trecho2.Pontos.Select(NaPlanta).ToList())
+                    .SelectMany(t => LoteDaPrevia.Tracejar(t.Item1, t.Item2, PassoDoTracoMm / Medida.MmPorPe)));
             // Na cota do corte da planta, o desenho fica à vista.
             var origem = new XYZ(centro.X / Medida.MmPorPe, centro.Y / Medida.MmPorPe, CotaDoCorte(planta) ?? 0);
             return new Quadro(planta.Id, origem, cantos, contorno, rotas, local.Viavel);
@@ -84,18 +84,6 @@ namespace TrichesMEP.Hidro.Revit.Shafts
 
         private static IEnumerable<(XYZ, XYZ)> Trechos(IReadOnlyList<XYZ> pontos) =>
             pontos.Skip(1).Select((ponto, i) => (pontos[i], ponto));
-
-        // O DirectContext3D não tem tracejado: cada traço é um segmento.
-        private static IEnumerable<(XYZ, XYZ)> Tracejar((XYZ De, XYZ Ate) trecho)
-        {
-            XYZ direcao = trecho.Ate - trecho.De;
-            double comprimento = direcao.GetLength();
-            if (comprimento == 0) yield break;
-            double passo = Math.Max(PassoDoTracoMm / Medida.MmPorPe, comprimento / TracosPorTrecho);
-            for (double inicio = 0; inicio < comprimento; inicio += passo)
-                yield return (trecho.De + direcao * (inicio / comprimento),
-                    trecho.De + direcao * (Math.Min(inicio + passo * ParteCheiaDoTraco, comprimento) / comprimento));
-        }
 
         private bool PodeDesenhar(View vista, Quadro quadro) =>
             !_descartada && quadro != null && !ReferenceEquals(_falhou, quadro) && _doc.IsValidObject &&

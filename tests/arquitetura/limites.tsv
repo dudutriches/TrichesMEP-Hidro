@@ -31,7 +31,7 @@ src/TrichesMEP.Hidro/Revit/ModelagemHidrossanitaria/ExemplarDeJuncao.cs#Exemplar
 src/TrichesMEP.Hidro/Revit/ModelagemHidrossanitaria/IndicacaoSaida.cs#IndicacaoSaida.CliqueNaVista.Observar(int,IntPtr,IntPtr)	27	43
 src/TrichesMEP.Hidro/Revit/ModelagemHidrossanitaria/MontadorRamal.cs#MontadorRamal.MontarTrechos(Document,ElementId,int,RotaRamal,PontaLivreRamal,DerivacaoRamal,DerivacaoRamal,bool,Action)	57	132
 src/TrichesMEP.Hidro/Revit/ModelagemHidrossanitaria/PreviaImplantacao.cs#PreviaImplantacao.Mostrar(ImplantacaoSanitaria,MontagemVisualDaPrevia)	27	99
-src/TrichesMEP.Hidro/Revit/ModelagemHidrossanitaria/PreviaRamal.cs#PreviaRamal.Preparar(IReadOnlyList<XYZ>,double,Color,bool,IEnumerable<XYZ[]>,GeometriaMontagemRamal,bool,PecaFisicaRamal)	46	98
+src/TrichesMEP.Hidro/Revit/ModelagemHidrossanitaria/PreviaRamal.cs#PreviaRamal.Preparar(IReadOnlyList<XYZ>,double,Color,bool,IEnumerable<XYZ[]>,GeometriaMontagemRamal,bool,PecaFisicaRamal)	46	93
 src/TrichesMEP.Hidro/Revit/ModelagemHidrossanitaria/PrumadaDeDescarga.cs#PrumadaDeDescarga.Resolver(Document,Pipe,XYZ,IReadOnlyList<PecaSanitaria>,Func<string,string[],int>)	53	118
 src/TrichesMEP.Hidro/Revit/ModelagemHidrossanitaria/ReaproveitarTuboRamal.cs#MontadorRamal.Reaproveitar(Document,ReaproveitamentoRamal,AlternativaRamal,Action)	29	91
 src/TrichesMEP.Hidro/Revit/ModelagemHidrossanitaria/ReducaoExcentricaDaCaixa.cs#ReducaoExcentricaDaCaixa.Preparar(Document,TopologiaConexoesSanitarias,Pipe[],double,double,double,bool,string,Action)	30	115

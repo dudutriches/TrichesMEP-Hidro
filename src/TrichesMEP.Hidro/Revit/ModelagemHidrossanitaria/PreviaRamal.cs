@@ -207,17 +207,12 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 linhas.Add((baseSeta + lateral, ponta, Traco.Eixo));
                 linhas.Add((baseSeta - lateral, ponta, Traco.Eixo));
             }
-            // Rotas não escolhidas: eixo tracejado. O DirectContext3D não tem traço; cada traço é um segmento.
+            // Rotas não escolhidas: eixo tracejado, com um traço a cada 2,5 DN ou mais.
             foreach (XYZ[] outra in outras)
                 for (int i = 1; i < outra.Length; i++)
-                {
-                    XYZ a = NaPlanta(outra[i - 1], origemGrafica), delta = NaPlanta(outra[i], origemGrafica) - a;
-                    // No máximo 400 traços por trecho: com a planta muito afastada, traços de 2,5 DN passariam do
-                    // limite de índices de 16 bits do buffer e as linhas seguintes sairiam erradas.
-                    double comprimento = delta.GetLength(), passo = Math.Max(2.5 * diametroPes, comprimento / 400), traco = 0.6 * passo;
-                    for (double t = 0; t < comprimento; t += passo)
-                        linhas.Add((a + delta * (t / comprimento), a + delta * (Math.Min(t + traco, comprimento) / comprimento), Traco.Alternativa));
-                }
+                    foreach (var (de, ate) in LoteDaPrevia.Tracejar(NaPlanta(outra[i - 1], origemGrafica),
+                        NaPlanta(outra[i], origemGrafica), 2.5 * diametroPes))
+                        linhas.Add((de, ate, Traco.Alternativa));
             foreach (var contorno in tubos)
                 for (int k = 2; k < contorno.Length; k++) linhas.Add((contorno[k - 2], contorno[k], Traco.Borda));
             var faces = new List<XYZ>();
