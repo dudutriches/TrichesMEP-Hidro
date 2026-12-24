@@ -38,4 +38,3 @@ src/TrichesMEP.Hidro/Revit/ModelagemHidrossanitaria/ReducaoExcentricaDaCaixa.cs#
 src/TrichesMEP.Hidro/Revit/ModelagemHidrossanitaria/SessaoImplantacao.cs#SessaoImplantacao.AtualizarTexto()	37	82
 src/TrichesMEP.Hidro/Revit/ModelagemHidrossanitaria/SessaoTracadoRamal.cs#SessaoTracadoRamal.ProcessarAcao()	31	85
 src/TrichesMEP.Hidro/Revit/ModelagemHidrossanitaria/VentilacaoExistente.cs#VentilacaoExistente.DiagnosticarRamalDaCaixa(Connector)	28	47
-src/TrichesMEP.Hidro/Revit/ModelagemHidrossanitaria/VigasDaPrevia.cs#VigasDaPrevia.Conferir(Document,IEnumerable<Element>,IEnumerable<int>,View,bool)	39	106

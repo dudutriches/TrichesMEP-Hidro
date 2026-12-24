@@ -84,47 +84,39 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     .GroupBy(o => o.get_Parameter(BuiltInParameter.OPTION_SET_ID)?.AsElementId()?.IntegerValue ?? -1)
                     .ToDictionary(g => g.Key,g => g.First().Id);
                 double folga = AlcanceMm;
-                bool Disponivel(Element elemento, Document fonte, ElementId fase, string caminho, out bool opcaoSecundariaVinculada)
+                bool Ativa(Element elemento)
                 {
-                    opcaoSecundariaVinculada = false;
                     var opcao = elemento.DesignOption;
-                    if (opcao != null)
-                    {
-                        if (fonte == doc)
-                        {
-                            int conjunto = opcao.get_Parameter(BuiltInParameter.OPTION_SET_ID)?.AsElementId()?.IntegerValue ?? -1;
-                            bool ativa = opcoesPecas.TryGetValue(conjunto,out var escolhida) ? opcao.Id == escolhida : opcao.IsPrimary;
-                            if (!ativa) return false;
-                        }
-                        else opcaoSecundariaVinculada = !opcao.IsPrimary;
-                    }
-                    if (fase != null && fase != ElementId.InvalidElementId)
-                    {
-                        if (!elemento.HasPhases()) return true;
-                        var estado = elemento.GetPhaseStatus(fase);
-                        return estado == ElementOnPhaseStatus.Existing || estado == ElementOnPhaseStatus.New;
-                    }
-                    if (fonte != doc && fonte.Phases.Size > 1)
-                        Pendencias.Add($"Fase da estrutura não identificada em {caminho}.");
-                    return true;
+                    if (opcao == null) return true;
+                    int conjunto = opcao.get_Parameter(BuiltInParameter.OPTION_SET_ID)?.AsElementId()?.IntegerValue ?? -1;
+                    return opcoesPecas.TryGetValue(conjunto,out var escolhida) ? opcao.Id == escolhida : opcao.IsPrimary;
                 }
-                void VerFonte(Document fonte,Transform t,ElementId fase,string caminho,HashSet<Document> ancestrais,bool opcaoPaiIncerta)
+                foreach (var fonte in LeituraDeVinculos.Fontes(doc,vista,Ativa))
                 {
-                    var inversa = t.Inverse;
+                    if (!fonte.Carregada)
+                    {
+                        TemVinculoDescarregado = true;
+                        Pendencias.Add($"Vínculo descarregado em {fonte.Nome}. A estrutura desse vínculo está pendente.");
+                        continue;
+                    }
+                    var inversa = fonte.ParaHost.Inverse;
                     var extremos = Cantos(min,max).Select(inversa.OfPoint).ToArray();
                     using (var caixa = new Outline(Minimo(extremos),Maximo(extremos)))
                     using (var filtro = new BoundingBoxIntersectsFilter(caixa))
-                    using (var busca = new FilteredElementCollector(fonte))
+                    using (var busca = new FilteredElementCollector(fonte.Documento))
                     foreach (var viga in busca.OfCategory(BuiltInCategory.OST_StructuralFraming).WhereElementIsNotElementType().WherePasses(filtro))
                     {
-                        if (!Disponivel(viga,fonte,fase,caminho,out bool secundaria)) continue;
-                        if (opcaoPaiIncerta || secundaria)
+                        if (fonte.Pai == null && !Ativa(viga)) continue;
+                        bool secundaria = fonte.Pai != null && viga.DesignOption?.IsPrimary == false || fonte.EmOpcaoSecundaria;
+                        if (!LeituraDeVinculos.NaFase(viga,fonte.Fase)) continue;
+                        if (fonte.FaseIncerta) FaltaFase(fonte);
+                        if (secundaria)
                         {
-                            Pendencias.Add($"Viga {viga.Id} em opção secundária de {caminho} dentro do volume de busca. Confira a opção exibida no vínculo.");
+                            Pendencias.Add($"Viga {viga.Id} em opção secundária de {fonte.Nome} dentro do volume de busca. Confira a opção exibida no vínculo.");
                             continue;
                         }
-                        var nome = $"viga {viga.Id} ({caminho})";
-                        foreach (var v in LerCorpos(viga,t,nome,opcoes))
+                        var nome = $"viga {viga.Id} ({fonte.Nome})";
+                        foreach (var v in LerCorpos(viga,fonte.ParaHost,nome,opcoes))
                         using (v)
                         foreach (var c in corpos)
                         {
@@ -139,36 +131,24 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                             catch (Exception ex) when (FalhaGeometrica(ex)) { Pendencias.Add($"Interseção não verificada entre {c.Nome} e {nome}."); }
                         }
                     }
-                    using (var links = new FilteredElementCollector(fonte))
-                    foreach (var link in links.OfClass(typeof(RevitLinkInstance)).Cast<RevitLinkInstance>())
-                    {
-                        var tipo = fonte.GetElement(link.GetTypeId()) as RevitLinkType;
-                        if (fonte != doc && tipo?.AttachmentType == AttachmentType.Overlay) continue;
-                        if (!Disponivel(link,fonte,fase,caminho,out bool secundaria)) continue;
-                        var sub = link.GetLinkDocument();
-                        string local = $"{caminho} / {link.Name} [{link.Id}]";
-                        if (sub == null)
-                        {
-                            TemVinculoDescarregado = true;
-                            Pendencias.Add($"Vínculo descarregado em {local}. A estrutura desse vínculo está pendente.");
-                            continue;
-                        }
-                        if (ancestrais.Contains(sub)) continue;
-                        ElementId faseSub = null;
-                        if (fase != null && fase != ElementId.InvalidElementId && tipo != null)
-                            try { tipo.GetPhaseMap().TryGetValue(fase,out faseSub); }
-                            catch (Autodesk.Revit.Exceptions.InvalidOperationException) { /* Verificação conservadora das vigas locais. */ }
-                        if (faseSub == null && sub.Phases.Size == 1) faseSub = sub.Phases.get_Item(0).Id;
-                        VerFonte(sub,t.Multiply(link.GetTotalTransform()),faseSub,local,new HashSet<Document>(ancestrais){sub},
-                            opcaoPaiIncerta || secundaria);
-                    }
+                    ConferirFaseDosVinculos(fonte);
                 }
-                VerFonte(doc,Transform.Identity,vista.get_Parameter(BuiltInParameter.VIEW_PHASE)?.AsElementId(),"modelo",new HashSet<Document>{doc},false);
                 Concluida = Pendencias.Count == 0;
                 if (Concluida) FolgaMm = folga;
             }
             catch (Exception ex) when (FalhaGeometrica(ex)) { Pendencias.Add($"Verificação das vigas incompleta: {ex.Message}"); }
             finally { foreach (var c in corpos) c.Dispose(); }
+        }
+
+        private void FaltaFase(FonteDoModelo fonte) => Pendencias.Add($"Fase da estrutura não identificada em {fonte.Nome}.");
+
+        /// <summary>Vínculo dentro de fonte com fase incerta também é pendência, até o que o percurso pula por fechar um ciclo.</summary>
+        private void ConferirFaseDosVinculos(FonteDoModelo fonte)
+        {
+            if (!fonte.FaseIncerta) return;
+            using (var busca = new FilteredElementCollector(fonte.Documento))
+                if (busca.OfClass(typeof(RevitLinkInstance)).Any(v =>
+                    (fonte.Documento.GetElement(v.GetTypeId()) as RevitLinkType)?.AttachmentType != AttachmentType.Overlay)) FaltaFase(fonte);
         }
 
         private static double Separacao(Corpo a,Corpo b)
