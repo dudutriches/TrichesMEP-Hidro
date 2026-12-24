@@ -146,7 +146,7 @@ Sugestão editável, com os tubos em fila: largura = soma dos diâmetros externo
 - Pilar, parede estrutural, área sem tubo e escada modelada bloqueiam. Parede da ARQ no entreforro não bloqueia, mas é contada como travessia.
 - A rota fica sob o edifício: dentro do contorno externo da laje do teto, com a mesma tolerância entre painéis, e a até 100 m das prumadas. [chamada do Claude]
 - Área sem shaft e sem tubo vale nos dois trechos, porque escada e elevador atravessam pavimentos. Área sem shaft vale só no pavimento analisado.
-- **Prumada em célula bloqueada**, por estar junto a pilar ou parede: a rota começa na célula livre mais próxima, até 500 mm, com aviso. Se não houver, a análise para antes das rotas e nomeia todas as prumadas presas. Ela também para quando nenhum destino tem espaço livre para o tubo.
+- **Prumada em célula bloqueada**, por estar junto a pilar ou parede: a rota começa na célula livre mais próxima, até 500 mm, com aviso. Se não houver, nem com o forro 300 mm mais baixo, a análise para antes das rotas e nomeia todas as prumadas presas. [usuario] Ela também para quando nenhum destino tem espaço livre para o tubo.
 - Todo obstáculo cresce o raio externo do tubo mais 30 mm de folga.
 - A viga limita a altura do tubo. Ela só bloqueia quando não sobra altura entre o fundo dela e o forro. Pilar, parede estrutural ou elemento não classificado que não desce até o forro segue a mesma regra e entra na contagem de vigas. [chamada do Claude]
 - Na partida, a viga só limita o eixo quando encosta no tubo, porque a prumada já desce ao lado dela. [chamada do Claude]
@@ -160,7 +160,9 @@ Sugestão editável, com os tubos em fila: largura = soma dos diâmetros externo
 - **Eixo na partida:** fundo da laje − (raio externo + 80 mm para a curva). Os 80 mm são editáveis; abaixo de 30, valem os 30 mm de folga da laje. O trecho 2 parte da laje do pavimento analisado com a mesma regra. [chamada do Claude]
 - **Eixo mais baixo permitido:** topo do forro + raio externo + 30 mm.
 - **Perfil:** o eixo desce com a declividade e nunca volta a subir. Sob laje ou viga, fica no máximo em fundo do elemento − raio externo − 30 mm.
-- **Sobra de queda:** menor distância, ao longo da rota, entre o eixo e o eixo mais baixo permitido. Abaixo de zero, o local é descartado; de 0 a 20 mm, recebe aviso. Quando nem a saída da prumada cabe no maior entreforro do pavimento, a análise avisa quanto falta. O aviso vale também para o pavimento de baixo. [chamada do Claude]
+- **Sobra de queda:** menor distância, ao longo da rota, entre o eixo e o eixo mais baixo permitido. De 0 a 20 mm, o local recebe aviso. [chamada do Claude]
+- **Rebaixo do forro:** a prumada que não chega a um local com o forro de hoje é traçada de novo até ele, com o forro do pavimento analisado, lido ou informado, 300 mm mais baixo. Se chega, o local fica na lista com a sobra negativa, que é quanto falta, e com o aviso "O forro teria de baixar 136 mm.", arredondado para cima ao milímetro. Ele pode ser inserido. Se nem assim chega, o local é descartado. Quem já tem rota fica com ela. O forro do pavimento de baixo não baixa: sem queda até o destino, o local é descartado. [usuario]
+- **Entreforro de baixo:** quando a saída do tubo não cabe no maior entreforro do pavimento de baixo, a análise avisa quanto falta. [chamada do Claude]
 
 Exemplo que vira teste, com DN 100 (externo 110), laje a 3,000 m, topo do forro a 2,550 m e 1%:
 
@@ -170,6 +172,8 @@ Exemplo que vira teste, com DN 100 (externo 110), laje a 3,000 m, topo do forro 
 | Viga com fundo a 2,800 no metro 3 | 2,715 − 0,050 = 2,665 | 2,635 | 30 mm |
 
 ### Ordem da lista
+
+Primeiro vêm os locais viáveis com o forro de hoje; depois, na mesma ordem, os que pedem rebaixo. [usuario]
 
 Comprimento total (soma do trecho 1 de cada prumada + trecho 2, uma vez por rede) em faixas fixas de 0,5 m: 0–0,5; 0,5–1,0; e assim por diante. Na mesma faixa, vence a maior sobra; depois, o menor comprimento e a posição (x, y). Não há nota composta: o usuário vê comprimento, vigas, travessias e sobra, e pode ordenar por qualquer coluna. [chamada do Claude]
 
@@ -191,7 +195,7 @@ Vínculo descarregado, elemento ilegível, nenhuma fonte com papel EST ou nenhum
 | Prumadas atendidas | Redes, DNs e ids |
 | Comprimento da rota | Total em metros |
 | Vigas no caminho | Quantidade e ids |
-| Sobra de queda | Em milímetros |
+| Sobra de queda | Em milímetros; negativa quando o forro teria de baixar |
 | Situação | Sugerido, Aprovado ou Descartado |
 | Observações | Avisos e pendências da análise |
 

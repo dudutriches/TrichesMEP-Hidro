@@ -33,12 +33,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public IReadOnlyList<string> Avisos { get; }
         /// <summary>Soma dos trechos, em planta, com o trecho 2 uma vez por rede. Nulo no local reprovado, que não tem rota.</summary>
         public double? ComprimentoMm { get; }
-        /// <summary>A menor entre os trechos. Nula no local reprovado.</summary>
+        /// <summary>A menor entre os trechos. Negativa quando o forro do pavimento teria de baixar: é quanto falta. Nula no local
+        /// reprovado.</summary>
         public double? SobraMm { get; }
         /// <summary>De todos os trechos, sem repetir.</summary>
         public IReadOnlyList<string> Vigas { get; }
         public IReadOnlyList<string> Travessias { get; }
-        /// <summary>Passou na geometria e tem todas as rotas com queda.</summary>
+        /// <summary>Passou na geometria e tem todas as rotas com queda, mesmo que o forro tenha de baixar.</summary>
         public bool Viavel => Verificacao.Motivo == MotivoDeDescarte.Nenhum;
     }
 

@@ -18,7 +18,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public IReadOnlyList<Ponto> Pontos { get; }
         /// <summary>Em planta.</summary>
         public double ComprimentoMm { get; }
-        /// <summary>Menor distância do eixo ao mínimo, como em <see cref="PerfilDaRota.SobraMm"/>.</summary>
+        /// <summary>Menor distância do eixo ao mínimo, como em <see cref="PerfilDaRota.SobraMm"/>. Negativa na rota que só passa
+        /// com o forro mais baixo: é quanto ele teria de baixar.</summary>
         public double SobraMm { get; }
         /// <summary>Estrutura sob a qual a rota passa, na ordem e sem repetir.</summary>
         public IReadOnlyList<string> Vigas { get; }

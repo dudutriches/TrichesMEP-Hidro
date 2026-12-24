@@ -46,14 +46,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private readonly Dictionary<int, Prisma[]> _vigas = new Dictionary<int, Prisma[]>(), _paredes = new Dictionary<int, Prisma[]>();
 
         /// <param name="prumadas">Centro da área coberta: a grade vai até 100 m delas.</param>
+        /// <param name="rebaixoDoForroMm">Quanto o forro fica abaixo do das alturas, no pavimento inteiro.</param>
         public GradeDeRotas(PavimentoLido pavimento, AlturasDoPavimento alturas, IReadOnlyList<RegiaoEmPlanta> areasSemTubo,
-            IReadOnlyList<Ponto> prumadas, double diametroExternoMm, double descidaDaCurvaMm)
+            IReadOnlyList<Ponto> prumadas, double diametroExternoMm, double descidaDaCurvaMm, double rebaixoDoForroMm = 0)
         {
             // Com a descida negativa, o tubo sairia acima da laje.
             if (prumadas.Count == 0 || !Medida.Positivo(diametroExternoMm) || !Medida.Finito(descidaDaCurvaMm) || descidaDaCurvaMm < 0)
                 throw new ArgumentException(
                     "A grade precisa de uma prumada, de um diâmetro positivo e de uma descida da curva que não seja negativa.");
-            _pavimento = pavimento; _alturas = alturas; _descidaDaCurvaMm = descidaDaCurvaMm;
+            _pavimento = pavimento; _alturas = alturas; _descidaDaCurvaMm = descidaDaCurvaMm; RebaixoDoForroMm = rebaixoDoForroMm;
             _raioMm = diametroExternoMm / 2; _alcanceMm = _raioMm + FolgaDeObstaculoMm;
             _paredesLeves = pavimento.Da(CategoriaDoPrisma.ParedeLeve);
             IReadOnlyList<Prisma> cobertura = pavimento.CoberturaDoTeto;
@@ -85,6 +86,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         }
 
         internal int Celulas => _livre.Length;
+        internal double RebaixoDoForroMm { get; }
 
         internal static int PassoCentesimos(int direcao) => direcao < DirecoesRetas ? PassoRetoCentesimos : PassoDiagonalCentesimos;
 
@@ -188,13 +190,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (!_pavimento.SobOTeto(centro) || semTubo.Any(r => r.Cobre(centro, _alcanceMm))) return;
             MedidaDeAltura forro = _alturas.TopoDoForro(centro, _alcanceMm), laje = _alturas.FundoDaLaje(centro, _alcanceMm);
             if (forro.Origem == OrigemDaMedida.Ausente || laje.Origem == OrigemDaMedida.Ausente) return;
-            Prisma[] vigas = VigasSobre(centro, _alcanceMm, forro.ValorMm, laje.ValorMm).ToArray();
-            double minimoMm = Medida.SemRuido(forro.ValorMm + _alcanceMm);
+            double topoDoForroMm = forro.ValorMm - RebaixoDoForroMm;
+            Prisma[] vigas = VigasSobre(centro, _alcanceMm, topoDoForroMm, laje.ValorMm).ToArray();
+            double minimoMm = Medida.SemRuido(topoDoForroMm + _alcanceMm);
             double maximoMm = Medida.SemRuido(vigas.Select(v => v.FundoMm).Append(laje.ValorMm).Min() - _alcanceMm);
             if (maximoMm < minimoMm) return;
             _livre[celula] = true; _eixoMinimoMm[celula] = minimoMm; _eixoMaximoMm[celula] = maximoMm;
             if (vigas.Length > 0) _vigas[celula] = vigas;
-            Prisma[] paredes = _paredesLeves.Where(p => p.TopoMm > forro.ValorMm && p.Regiao.Cobre(centro, ParedeNoPassoMm)).ToArray();
+            Prisma[] paredes = _paredesLeves.Where(p => p.TopoMm > topoDoForroMm && p.Regiao.Cobre(centro, ParedeNoPassoMm)).ToArray();
             if (paredes.Length > 0) _paredes[celula] = paredes;
         }
 

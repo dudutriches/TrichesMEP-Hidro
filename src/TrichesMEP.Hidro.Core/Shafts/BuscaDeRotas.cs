@@ -189,7 +189,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return false;
         }
 
-        // A sobra sai do perfil da rota escolhida e é igual à da busca, que usa a mesma conta a cada passo.
+        // A sobra sai do perfil da rota escolhida e é igual à da busca, que usa a mesma conta a cada passo. Dela sai o quanto a
+        // grade baixou o forro, para valer contra o forro de hoje.
         private Rota Montar(int chegada)
         {
             var cadeia = new List<Chegada>();
@@ -229,7 +230,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             }
             PerfilDaRota queda = PerfilDaRota.Calcular(perfil, partida.EixoMm, _declividadePercentual);
             var pontos = planta.Select((p, i) => new Ponto(p.X, p.Y, queda.EixosMm[i])).ToList();
-            return new Rota(SemAlinhados(pontos), perfil[perfil.Count - 1].DistanciaMm, queda.SobraMm,
+            return new Rota(SemAlinhados(pontos), perfil[perfil.Count - 1].DistanciaMm, queda.SobraMm - _grade.RebaixoDoForroMm,
                 vigas.Distinct().ToList(), paredes.Distinct().ToList());
         }
 

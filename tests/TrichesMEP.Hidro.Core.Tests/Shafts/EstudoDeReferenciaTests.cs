@@ -48,18 +48,40 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [FatoComEstudoDeReferencia]
-        public void MantidosSaoViaveisEReprovadosNaoPassam()
+        public void MantidosSaoViaveisEReprovadosNaoPassam() => ConferirArranjos(null, ComoNoEstudo);
+
+        [FatoComEstudoDeReferencia]
+        public void ForroAltoDemaisNoPavimentoTodoDaListaEmVezDeRecusa() => ConferirArranjos(2600, ComRebaixoNoFimDaLista);
+
+        /// <param name="peDireitoMm">No pavimento analisado inteiro, no lugar do que está no arquivo. Nulo não muda nada.</param>
+        private void ConferirArranjos(double? peDireitoMm,
+            Func<(string Nome, bool Mantido, PedidoDeAnalise Pedido), (string Linha, bool Passou)> conferir)
         {
             // Cada arranjo é uma análise própria; em paralelo, para o teste não alongar a suíte.
-            var conferidos = Arquivos().OrderBy(a => a, StringComparer.Ordinal)
-                .SelectMany(arquivo => Arranjos(arquivo, JObject.Parse(File.ReadAllText(arquivo)))).ToList()
-                .AsParallel().AsOrdered().Select(Conferir).ToList();
+            var conferidos = Arquivos().OrderBy(a => a, StringComparer.Ordinal).SelectMany(arquivo =>
+            {
+                JObject estudo = JObject.Parse(File.ReadAllText(arquivo));
+                if (peDireitoMm != null)
+                {
+                    estudo["analisado"]["peDireitoMm"] = peDireitoMm;
+                    estudo["analisado"]["emTodoOPavimento"] = true;
+                }
+                return Arranjos(arquivo, estudo);
+            }).ToList().AsParallel().AsOrdered().Select(conferir).ToList();
 
             foreach (var (linha, _) in conferidos) _saida.WriteLine(linha);
             Assert.Empty(conferidos.Where(c => !c.Passou).Select(c => c.Linha));
         }
 
-        private static (string Linha, bool Passou) Conferir((string Nome, bool Mantido, PedidoDeAnalise Pedido) arranjo)
+        private static (string Linha, bool Passou) ComRebaixoNoFimDaLista((string Nome, bool Mantido, PedidoDeAnalise Pedido) arranjo)
+        {
+            List<bool> pedeRebaixo = AnaliseDeShafts.Executar(arranjo.Pedido, null, CancellationToken.None).Locais
+                .Where(l => l.Viavel).Select(l => l.SobraMm < 0).ToList();
+            return ($"{arranjo.Nome}: {pedeRebaixo.Count} viável(is), {pedeRebaixo.Count(p => p)} com o forro mais baixo",
+                pedeRebaixo.Contains(true) && pedeRebaixo.OrderBy(p => p).SequenceEqual(pedeRebaixo));
+        }
+
+        private static (string Linha, bool Passou) ComoNoEstudo((string Nome, bool Mantido, PedidoDeAnalise Pedido) arranjo)
         {
             PedidoDeAnalise pedido = arranjo.Pedido;
             ResultadoDaAnalise resultado = AnaliseDeShafts.Executar(pedido, null, CancellationToken.None);
@@ -70,7 +92,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 : $"{local.Verificacao.Motivo} {local.Verificacao.Referencia}";
             string linha = $"{arranjo.Nome} ({(arranjo.Mantido ? "mantido" : "reprovado")}): {medidas}; " +
                 $"{resultado.Locais.Count - 1} local(is) achado(s), {resultado.Descartados.Count} descartado(s)";
-            if (arranjo.Mantido) return (linha, local.Viavel);
+            // O mantido passa com o forro de hoje. Quem pede rebaixo também é viável, mas com a sobra negativa.
+            if (arranjo.Mantido) return (linha, local.SobraMm >= 0);
 
             // Um motivo geométrico vem antes da rota e esconderia a queda: o trecho 2 é conferido à parte. Só "sem queda"
             // reprova: sem destino no arranjo, ou sem partida nele, a busca responde "sem rota", e o arranjo passaria em falso.
