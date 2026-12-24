@@ -22,8 +22,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private readonly IReadOnlyList<PrumadaDeEntrada> _prumadas;
         private readonly IReadOnlyList<FaceDeApoio> _faces;
         private readonly IReadOnlyList<Prisma> _paredesLevesAbaixo;
-        // Na ordem de MotivoDeDescarte: vale o primeiro que o local sobrepõe.
-        private readonly IReadOnlyList<(MotivoDeDescarte Motivo, string Referencia, RegiaoEmPlanta Regiao)> _impedimentos;
+        // Na ordem de MotivoDeDescarte: vale o primeiro que o local sobrepõe. O que só impede a descida dos tubos pode avançar
+        // sob o shaft; os outros impedem o shaft inteiro, até a borda.
+        private readonly IReadOnlyList<(MotivoDeDescarte Motivo, string Referencia, RegiaoEmPlanta Regiao, bool SoNaDescida)>
+            _impedimentos;
 
         /// <param name="abaixo">Nulo quando não há pavimento inferior.</param>
         public GeradorDeCandidatos(PavimentoLido analisado, PavimentoLido abaixo, IReadOnlyList<RegiaoEmPlanta> areasSemShaft,
@@ -41,15 +43,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 CategoriaDoPrisma.NaoClassificado);
             var estruturaAbaixo = DoPavimento(abaixo, CategoriaDoPrisma.Pilar, CategoriaDoPrisma.ParedeEstrutural,
                 CategoriaDoPrisma.NaoClassificado);
-            _impedimentos = areasSemShaft.Select(a => (MotivoDeDescarte.AreaSemShaft, (string)null, a))
-                .Concat(Impedimentos(MotivoDeDescarte.AreaSemShaft, escadas))
-                .Concat(Impedimentos(MotivoDeDescarte.Obstruido, obstaculos))
+            _impedimentos = areasSemShaft.Select(a => (MotivoDeDescarte.AreaSemShaft, (string)null, a, false))
+                .Concat(Impedimentos(MotivoDeDescarte.AreaSemShaft, escadas, soNaDescida: false))
+                .Concat(Impedimentos(MotivoDeDescarte.Obstruido, obstaculos, soNaDescida: false))
                 .Concat(existentes.Where(s => s.Situacao == SituacaoDoShaft.Aprovado)
-                    .Select(s => (MotivoDeDescarte.Obstruido, s.Codigo, new RegiaoEmPlanta(s.Retangulo))))
+                    .Select(s => (MotivoDeDescarte.Obstruido, s.Codigo, new RegiaoEmPlanta(s.Retangulo), false)))
                 .Concat(analisado.Da(CategoriaDoPrisma.PortaOuJanela)
-                    .Select(v => (MotivoDeDescarte.PortaOuJanela, v.Referencia, FrenteDoVao(v.Regiao.Contorno))))
-                .Concat(Impedimentos(MotivoDeDescarte.VigaDoPiso, analisado.VigasDoPiso))
-                .Concat(Impedimentos(MotivoDeDescarte.EstruturaAbaixo, estruturaAbaixo)).ToList();
+                    .Select(v => (MotivoDeDescarte.PortaOuJanela, v.Referencia, FrenteDoVao(v.Regiao.Contorno), false)))
+                .Concat(Impedimentos(MotivoDeDescarte.VigaDoPiso, analisado.VigasDoPiso, soNaDescida: true))
+                .Concat(Impedimentos(MotivoDeDescarte.EstruturaAbaixo, estruturaAbaixo, soNaDescida: true)).ToList();
         }
 
         /// <summary>Em cada face de apoio com comprimento para o shaft, um local em cada posição dela.</summary>
@@ -102,7 +104,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             // Do lado de fora da fachada não há entreforro.
             if (!pontos.All(p => _analisado.SobreOPiso(p) && _analisado.SobOTeto(p)))
                 return new VerificacaoDoLocal(MotivoDeDescarte.ForaDaLaje, null, jaInserido, avisos);
-            var impedimento = _impedimentos.FirstOrDefault(i => i.Regiao.Sobrepoe(SoImpedeADescida(i.Motivo) ? descida : contato));
+            var impedimento = _impedimentos.FirstOrDefault(i => i.Regiao.Sobrepoe(i.SoNaDescida ? descida : contato));
             return new VerificacaoDoLocal(impedimento.Motivo, impedimento.Referencia, jaInserido, avisos);
         }
 
@@ -119,7 +121,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var rentes = new List<double>();
             foreach (var impedimento in _impedimentos)
             {
-                var (naLarguraMm, naProfundidadeMm) = SoImpedeADescida(impedimento.Motivo) ? avancoNaDescida : (0, 0);
+                var (naLarguraMm, naProfundidadeMm) = impedimento.SoNaDescida ? avancoNaDescida : (0, 0);
                 foreach (var (deMm, ateMm) in face.ExtensoesNaFaixa(impedimento.Regiao, dimensoes.ProfundidadeMm, naProfundidadeMm))
                     foreach (double inicioMm in new[] { deMm + naLarguraMm - larguraMm, ateMm - naLarguraMm })
                         // A posição que cai fora da face, até o recuo de contato, vale a ponta.
@@ -174,14 +176,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return (Aceito(naLarguraMm), Aceito(naProfundidadeMm));
         }
 
-        // Os outros motivos impedem o shaft inteiro, até a borda.
-        private static bool SoImpedeADescida(MotivoDeDescarte motivo) => motivo >= MotivoDeDescarte.VigaDoPiso;
-
         private static IReadOnlyList<Prisma> DoPavimento(PavimentoLido pavimento, params CategoriaDoPrisma[] categorias) =>
             pavimento == null ? Array.Empty<Prisma>() : pavimento.Da(categorias);
 
-        private static IEnumerable<(MotivoDeDescarte, string, RegiaoEmPlanta)> Impedimentos(MotivoDeDescarte motivo,
-            IEnumerable<Prisma> elementos) => elementos.Select(e => (motivo, e.Referencia, e.Regiao));
+        private static IEnumerable<(MotivoDeDescarte, string, RegiaoEmPlanta, bool)> Impedimentos(MotivoDeDescarte motivo,
+            IEnumerable<Prisma> elementos, bool soNaDescida) => elementos.Select(e => (motivo, e.Referencia, e.Regiao, soNaDescida));
 
         // A abertura fica dentro do contorno de uma laje do piso, sem laje nenhuma no ponto.
         private bool NaAbertura(Ponto ponto) => _analisado.LajesDoPiso.Any(l => l.Regiao.ContemNoContorno(ponto)) &&
