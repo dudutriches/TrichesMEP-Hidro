@@ -78,10 +78,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
             double inicioMm = -recuoMm, fimMm = ComprimentoMm + recuoMm;
             double frenteMm = recuoMm + avancoMm - Tolerancia, fundoMm = profundidadeMm - frenteMm;
             // São faces × impedimentos: a caixa envolvente da região recusa aqui quase todos.
-            if (!regiao.Sobrepoe(new[] { Em(inicioMm, frenteMm), Em(fimMm, frenteMm), Em(fimMm, fundoMm), Em(inicioMm, fundoMm) }))
-                return null;
+            Ponto[] faixa = { Em(inicioMm, frenteMm), Em(fimMm, frenteMm), Em(fimMm, fundoMm), Em(inicioMm, fundoMm) };
+            if (!regiao.Sobrepoe(faixa)) return null;
 
             double deMm = double.PositiveInfinity, ateMm = double.NegativeInfinity;
+            // Sem lado da região por perto, a ponta da faixa ainda pode estar coberta por ela.
+            if (regiao.ContemNoContorno(faixa[0]) || regiao.ContemNoContorno(faixa[3])) deMm = ateMm = inicioMm;
+            if (regiao.ContemNoContorno(faixa[1]) || regiao.ContemNoContorno(faixa[2])) { deMm = Math.Min(deMm, fimMm); ateMm = fimMm; }
             IReadOnlyList<Ponto> contorno = regiao.Contorno;
             for (int i = 0; i < contorno.Count; i++)
             {
@@ -99,10 +102,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 if (entra > sai) continue;
 
                 double umMm = aoLongoDeAMm + aoLongoDoLadoMm * entra, outroMm = aoLongoDeAMm + aoLongoDoLadoMm * sai;
-                deMm = Math.Min(deMm, Math.Min(umMm, outroMm)); ateMm = Math.Max(ateMm, Math.Max(umMm, outroMm));
+                // Só o trecho do lado dentro da faixa: o braço de um U além da ponta não ocupa o vão antes dela.
+                double doLadoMm = Math.Max(inicioMm, Math.Min(umMm, outroMm)), ateOLadoMm = Math.Min(fimMm, Math.Max(umMm, outroMm));
+                if (doLadoMm > ateOLadoMm) continue;
+                deMm = Math.Min(deMm, doLadoMm); ateMm = Math.Max(ateMm, ateOLadoMm);
             }
-            // O que passa das pontas da faixa cobre a ponta, mesmo sem lado nenhum ali.
-            deMm = Math.Max(deMm, inicioMm); ateMm = Math.Min(ateMm, fimMm);
             return deMm <= ateMm ? (deMm, ateMm) : ((double, double)?)null;
         }
 

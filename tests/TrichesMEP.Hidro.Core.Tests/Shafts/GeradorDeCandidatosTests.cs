@@ -285,6 +285,31 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Contains(1220, locais.Select(BordaOeste)); // dentro da área não há posição rente que tire este passo
         }
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void RenteAoBracoDoUQuePassaDaPontaDaFace(bool comoAreaSemShaft)
+        {
+            // o U abre para a W1 com um braço em x 3000 a 3150 e o outro 100 mm além da ponta leste dela, em 4500:
+            // o que fica fora da face não ocupa o trecho livre entre o primeiro braço e a ponta
+            var emU = new RegiaoEmPlanta(new[]
+            {
+                new Ponto(3000, 2150, 0), new Ponto(3150, 2150, 0), new Ponto(3150, 2850, 0), new Ponto(4600, 2850, 0),
+                new Ponto(4600, 2150, 0), new Ponto(4750, 2150, 0), new Ponto(4750, 3000, 0), new Ponto(3000, 3000, 0),
+            });
+            GeradorDeCandidatos gerador = comoAreaSemShaft
+                ? Gerador(PredioFicticio.Com(W1()), areasSemShaft: new[] { emU })
+                : GeradorCom(W1(), new Prisma("W2", CategoriaDoPrisma.ParedeLeve, emU, 0, 3000));
+            LocalDeShaft[] locais = NaFaceNorteDaW1(gerador, Fila530);
+            Assert.Equal(new double[] { 500, 720, 970, 1220, 1470, 1720, 1970, 2220, 2470, 2720, 3150, 3470, 3720, 3970 },
+                locais.Select(BordaOeste));
+            Assert.All(locais.Where(l => BordaOeste(l) != 2720), l => AssertLivre(gerador.Verificar(l)));
+            if (comoAreaSemShaft) return; // a área não desloca Meu ponto
+
+            LocalDeShaft doClique = gerador.DoUsuario(new Ponto(3300, 2250, 0), Fila530);
+            Assert.Equal("3150 2150 3680 2360", Caixa(doClique));
+        }
+
         [Fact]
         public void RenteAParedeInclinada()
         {
