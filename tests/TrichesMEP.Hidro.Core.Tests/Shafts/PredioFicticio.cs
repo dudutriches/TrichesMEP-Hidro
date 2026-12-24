@@ -27,14 +27,16 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         internal static PavimentoLido ComElemento(CategoriaDoPrisma categoria, double fundoMm, double topoMm) =>
             Pavimento(Elementos().Append(Bloco("X1", categoria, 7000, 4000, 7300, 4300, fundoMm, topoMm)));
 
-        /// <summary>Laje do teto em dois painéis, com uma viga de 200 mm no vão entre eles.</summary>
-        internal static PavimentoLido LajeEmPaineis() => Com(
+        /// <summary>Laje do teto em dois painéis, com uma viga de 200 mm no vão entre eles, e mais estes elementos.</summary>
+        internal static PavimentoLido LajeEmPaineis(params Prisma[] outros) => Com(new[]
+        {
             Bloco("L1", CategoriaDoPrisma.Laje, 0, 0, 4900, 8000, 3000, 3150),
             Bloco("L2", CategoriaDoPrisma.Laje, 5100, 0, 10000, 8000, 3000, 3150),
-            Bloco("V1", CategoriaDoPrisma.Viga, 4900, 0, 5100, 8000, 2800, 3150));
+            Bloco("V1", CategoriaDoPrisma.Viga, 4900, 0, 5100, 8000, 2800, 3150),
+        }.Concat(outros).ToArray());
 
         /// <summary>Planta em L sem laje lida: piso e forro até y = 3000 e, daí em diante, só até x = 4000. No canto vazio há
-        /// apenas o piso do pavimento de baixo.</summary>
+        /// apenas uma viga do teto e o piso do pavimento de baixo.</summary>
         internal static PavimentoLido EmLSemLaje() => Pavimento(new[]
         {
             new Prisma("A1", CategoriaDoPrisma.Piso, new RegiaoEmPlanta(new[]
@@ -45,6 +47,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Bloco("A0", CategoriaDoPrisma.Piso, 4000, 3000, 10000, 8000, -3200, -3150),
             Bloco("F1", CategoriaDoPrisma.Forro, 0, 0, 10000, 3000, 2500, 2550),
             Bloco("F2", CategoriaDoPrisma.Forro, 0, 3000, 4000, 8000, 2500, 2550),
+            Bloco("V1", CategoriaDoPrisma.Viga, 9800, 3000, 10000, 8000, 2600, 3150),
         });
 
         /// <summary>Laje do teto com um furo quadrado, a partir de (1000, 1000).</summary>

@@ -66,6 +66,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         {
             AlturasDoPavimento a = Ler(PredioFicticio.SemForro());
             Assert.True(a.FaltaPeDireito);
+            Assert.Empty(a.Avisos);
             AssertFaixa(3000, 3000, OrigemDaMedida.Lida, a.AlturaLivreAteALaje);
             Assert.Null(a.PeDireito);
             Assert.Null(a.Entreforro);
@@ -198,6 +199,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             AlturasDoPavimento a = Ler(PredioFicticio.SemPiso());
             AssertMedida(0, OrigemDaMedida.Lida, a.PisoAcabado(Em(2000)));
             Assert.Single(a.Avisos);
+            Assert.False(a.FaltaPeDireito);
         }
 
         [Fact]
@@ -236,6 +238,14 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             // Sobram 110 mm a mais de 300 mm do forro. Em qualquer posição, cabe neles o centro de uma célula de 100 mm.
             Prisma antes = Forro("F1", 0, inicioMm, 2500), depois = Forro("F2", inicioMm + 710, 10000, 2500);
             Assert.True(Ler(PredioFicticio.Com(antes, depois)).FaltaPeDireito);
+        }
+
+        [Fact]
+        public void FaixaSobVigaEntrePaineisPedePeDireito()
+        {
+            // Os 110 mm a mais de 300 mm do forro ficam sobre a viga, fora dos dois painéis.
+            Prisma antes = Forro("F1", 0, 4645, 2500), depois = Forro("F2", 5355, 10000, 2500);
+            Assert.True(Ler(PredioFicticio.LajeEmPaineis(antes, depois)).FaltaPeDireito);
         }
 
         [Theory]
@@ -335,6 +345,23 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 Assert.Equal("Em parte do pavimento, o forro fica acima do fundo da laje: confira as alturas.",
                     Assert.Single(Informar(forroParcial, peDireitoMm).Avisos));
             Assert.Empty(Informar(forroParcial, 2949).Avisos);
+        }
+
+        [Fact]
+        public void SoParedesPedeAsAlturas()
+        {
+            var soParedes = new PavimentoLido(0, 3150, new[]
+            {
+                PredioFicticio.Bloco("X1", CategoriaDoPrisma.ParedeLeve, 0, 0, 10000, 150, 0, 3000),
+                PredioFicticio.Bloco("X2", CategoriaDoPrisma.ParedeEstrutural, 0, 7850, 10000, 8000, 0, 3000),
+                PredioFicticio.Bloco("P1", CategoriaDoPrisma.Pilar, 4850, 3850, 5150, 4150, 0, 3000),
+            });
+            AlturasDoPavimento nadaInformado = Ler(soParedes), comPeDireito = Informar(soParedes, peDireitoMm: 2600);
+            Assert.True(nadaInformado.FaltaPeDireito);
+            Assert.True(nadaInformado.FaltaAlturaAteALaje);
+            Assert.False(comPeDireito.FaltaPeDireito);
+            foreach (AlturasDoPavimento a in new[] { nadaInformado, comPeDireito })
+                Assert.Contains("piso acabado", Assert.Single(a.Avisos));
         }
 
         [Fact]
