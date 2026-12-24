@@ -469,7 +469,7 @@ public sealed class DimensoesDoShaft
 {
     public DimensoesDoShaft(double larguraMm, double profundidadeMm);
     public static DimensoesDoShaft Sugerir(IReadOnlyList<PrumadaDeEntrada> prumadas);
-    internal double DoTuboABordaMm(IReadOnlyList<PrumadaDeEntrada> prumadas);   // a menor, com os tubos em fila e centrados; negativa quando não cabem
+    public double DoTuboABordaMm(IReadOnlyList<PrumadaDeEntrada> prumadas);   // a menor, com os tubos em fila e centrados; negativa quando não cabem
 }
 public sealed class LocalDeShaft   // construtor público com todos os campos, menos Retangulo
 {
@@ -504,11 +504,20 @@ public sealed class GeradorDeCandidatos
 }
 ```
 
-`abaixo` nulo significa que não há pavimento inferior. `areasSemShaft` recebe os dois tipos de área da spec.
+`abaixo` nulo significa que não há pavimento inferior. `areasSemShaft` recebe os dois tipos de área da spec. O construtor recusa lista de prumadas vazia; `ShaftExistente` recusa retângulo inválido e cita o código do shaft; `LocalDeShaft` zera o Z do centro.
 
-**Faces.** Vêm do contorno externo dos `Apoios` do pavimento. Vértice repetido ou alinhado não divide a face. O shaft fica do lado de fora, com a largura ao longo da face.
+**Faces.** Vêm do contorno externo dos `Apoios` do pavimento. Vértice repetido ou alinhado não divide a face. O shaft fica do lado de fora, com a largura ao longo da face. Cada face é a de um elemento: parede partida em dois não soma comprimento.
 
-**Meu ponto.** Vale a face mais próxima até 300 mm, medidos na perpendicular a partir da borda do retângulo centrado no clique e, ao longo da face, a partir do próprio clique. Assim, um shaft comprido clicado além da ponta de um pilar não é puxado para ele. O retângulo encosta na face por fora, também quando o clique cai dentro do apoio. Ao longo da face, o retângulo fica centrado no clique e desliza para caber; em face mais curta que o shaft, o centro só não passa das pontas da face.
+**Posições na face.** Só em face com comprimento para o shaft:
+- as duas pontas;
+- rente a cada impedimento que entra na faixa do shaft, que é a frente da face na profundidade dele, de um lado e do outro, quando cabe na face;
+- os múltiplos de 250 mm a partir do início da face que ficam a pelo menos 250 mm de toda posição rente.
+
+Rente é a última posição que `Verificar` ainda aceita: com a borda do shaft no limite de área, escada, parede, pilar, shaft aprovado ou frente de porta; e com o avanço aceito sob o shaft em viga do piso e estrutura de baixo. Conta a extensão do impedimento dentro da faixa, do primeiro ao último ponto. Assim, todo vão livre em que o shaft cabe tem um local encostado em cada lado.
+
+**Meu ponto.** As faces a até 300 mm são tentadas da mais próxima à mais distante. A distância é medida na perpendicular a partir da borda do retângulo centrado no clique e, ao longo da face, a partir do próprio clique; no empate, vem antes a de plano mais próximo. Assim, um shaft comprido clicado além da ponta de um pilar não é puxado para ele. O retângulo encosta na face por fora, também quando o clique cai dentro do apoio. Em cada face, primeiro vem o retângulo centrado no clique, que desliza para caber (em face mais curta que o shaft, o centro só não passa das pontas dela); depois, as posições na face, da mais próxima do clique à mais distante, enquanto o clique estiver a até 300 mm da borda do shaft ao longo da face.
+
+Fica o primeiro lugar que não sai `Obstruido` e está à vista do clique: o segmento do clique ao centro do shaft não toca parede, pilar, não classificado nem shaft aprovado, sem contar os que estão a menos de 1 mm do clique. Sem nenhum, fica o primeiro lugar tentado, com o motivo. Só esses obstáculos deslocam o ponto: sobre viga, em área ou na frente de porta, ele fica onde foi clicado e `Verificar` diz por quê.
 
 **Motivos**, na ordem do enum; vale o primeiro. Encostar não é sobrepor: o retângulo das conferências é recuado 1 mm. Contra viga do piso e estrutura de baixo, o recuo é `DoTuboABordaMm`, até 50 mm, menos a folga do tubo (30), e nunca menor que 1 mm: um avanço até esse recuo, inclusive, não impede a descida. No tamanho sugerido, são 20 mm; num shaft digitado mais justo, o avanço aceito diminui junto. `DoTuboABordaMm` é o menor valor entre `(largura − soma dos diâmetros) / (tubos + 1)` e `(profundidade − maior diâmetro) / 2`.
 
@@ -537,12 +546,21 @@ Avisos: "Abertura existente na laje" quando algum dos nove pontos cai em furo; "
 | `VerticeAlinhadoNaoDivideAFace` | parede 2000 com vértice extra em 1000, shaft 1200 | gera locais |
 | `FaceCurtaNaoGeraLocal` | pilar 300, shaft 530 | nenhum |
 | `FaceLongaAndaDe250Em250` | parede 2000, shaft 530 | inícios 0, 250, 500, 750, 1000, 1250 e 1470 |
+| `RenteAParedeVizinha` | parede leve W1 (x 500 a 4500, y 2000 a 2150) e W2 de topo nela (x 2400 a 2550, y 2150 a 5000), shaft 530 | bordas oeste dos locais da face norte de W1: 500, 720, 970, 1220, 1470, 1870, 2220, 2550, 2970, 3220, 3470, 3720 e 3970; só 2220 cai, `Obstruido` por W2 |
+| `RenteAParedeInclinada` | W1 e uma parede a 45°, de contorno (2400, 2150), (2600, 2150), (3600, 3150), (3400, 3150), shaft 530 | os locais livres vizinhos dela vão de 1871 a 2401 e de 2809 a 3339 |
+| `NichoEntrePilaresTemLocal` | W1 e dois pilares nela (x 1230 a 1530 e 2130 a 2430, y 2150 a 2350), shaft 530 no vão de 600 | no vão, bordas oeste 1530 e 1600, livres |
+| `RenteAVigaDoPiso` | W1 e viga do piso em x 2000 a 2200, shaft 530 | bordas oeste 1490 e 2180; nenhum local da face norte cai |
 | `CliquePertoEncostaNaFace` | clique cujo retângulo fica a 200 mm da face | `Apoio` preenchido; retângulo encostado |
 | `CliqueDentroDoPilarFicaPorFora` | clique no centro do pilar | retângulo fora do pilar, encostado |
 | `CliqueLongeFicaSolto` | a 800 mm | `Apoio` nulo; aviso "Solto no ambiente: pede aval da ARQ" |
 | `CliqueAlemDaPontaDaFaceFicaSolto` | shaft de 1170 mm, clique a 100 mm do plano da face e 500 mm além da ponta do pilar | `Apoio` nulo |
+| `CliqueNoCantoEncostaNasDuasParedes` | W1 e W2 em T: clique (2620, 2210) com largura 210 e com 1170; clique (2480, 2210), sobre W2, com 210 | caixas 2550 2150 2760 2360, 2550 2150 3720 2360 e 2550 2150 2760 2360, no apoio W1 e livres |
+| `CliqueLivreNaoDesliza` | W1 e W2 em T, clique (2690, 2210), shaft 210 | caixa 2585 2150 2795 2360: sobram 35 mm até W2 e o ponto fica |
+| `CliqueJuntoAPilarSalienteUsaAParede` | W1 e pilar nela (x 1230 a 1530, y 2150 a 2350); clique (1590, 2250), mais perto da lateral de 200 mm do pilar; shaft 530 | apoio W1, caixa 1530 2150 2060 2360, livre |
+| `CliqueSobreVigaDoPisoNaoDesliza` | W1 e viga do piso em x 2000 a 2200, clique (2100, 2210), shaft 530 | caixa 1835 2150 2365 2360, `VigaDoPiso` |
+| `CliqueNaoAtravessaParede` | parede em U com 150 mm entre os braços, clique entre eles, em (3000, 2215); shaft 530 | caixa 2735 2150 3265 2360, `Obstruido` pela própria parede, embora o lado de fora esteja livre |
 
-Mais um teste por motivo geométrico, nomeado `Descarta<Motivo>`, com o motivo e a referência, e estes de contraste: `LadoDeForaDaFachadaEhForaDaLaje` (laje do piso maior que a do teto, parede na borda da laje do teto: os locais de fora caem, os de dentro ficam), `AberturaExistenteSoAvisa`, `LajeEmPaineisNaoDescarta`, `ParedeLeveAbaixoSoAvisa`, `PortaA700NaoDescarta`, `AoLadoDaPortaNaoDescarta`, `PilarRenteAParedeNaoObstrui`, `ApoioEmUObstrui` (150 mm entre os braços: os locais das faces internas caem, com a referência da própria parede), `MeuPontoNoCantoDoLObstrui` (pilar em L com faces internas de 300 mm, shaft de 530), `VigaDoPisoAte20mmNaoDescarta` (20 mm não descarta, 21 descarta), `ShaftJustoNaoToleraVigaDoPiso` (profundidade 130 com tubo de 110: viga que avança 15 mm descarta), `AprovadoObstrui`, `SugeridoMarcaJaInserido`, `DescartadoEhIgnorado`, `EscadaContaComoAreaSemShaft` (do pavimento e do de baixo), `MuretaNaoGeraLocal`, `SemPavimentoAbaixoNaoFalha`.
+Mais um teste por motivo geométrico, nomeado `Descarta<Motivo>`, com o motivo e a referência, e estes de contraste: `LadoDeForaDaFachadaEhForaDaLaje` (laje do piso maior que a do teto, parede na borda da laje do teto: os locais de fora caem, os de dentro ficam), `AberturaExistenteSoAvisa`, `LajeEmPaineisNaoDescarta`, `ParedeLeveAbaixoSoAvisa`, `PortaA700NaoDescarta`, `AoLadoDaPortaNaoDescarta` (os testes de porta, com ela ao longo de X e de Y), `PilarRenteAParedeNaoObstrui`, `ApoioEmUObstrui` (150 mm entre os braços: os locais das faces internas caem, com a referência da própria parede), `VigaDoPisoAte20mmNaoDescarta` (20 mm não descarta, 21 descarta), `ShaftJustoNaoToleraVigaDoPiso` (profundidade 130 com tubo de 110: viga que avança 15 mm descarta), `AprovadoObstrui`, `SugeridoMarcaJaInserido`, `DescartadoEhIgnorado`, `EscadaContaComoAreaSemShaft` (do pavimento e do de baixo), `MuretaNaoGeraLocal`, `SemPavimentoAbaixoNaoFalha`.
 
 - [ ] **Step 2:** rodar o filtro. Esperado: falha de compilação.
 - [ ] **Step 3:** implementar.
@@ -687,7 +705,7 @@ internal static class ColetorDoPavimento
 
 - [ ] **Step 1:** extrair `LeituraDeVinculos` e fazer `VigasDaPrevia` usá-la. O One Click passa em `opcaoAtivaNoModelo` a regra de hoje (a opção das peças escolhidas); Analisar Shafts passa `IsPrimary`. `EmOpcaoSecundaria` se propaga aos vínculos filhos, e os textos de pendência não mudam.
 - [ ] **Step 2:** compilar a solução e rodar Core, Loader e add-in. Esperado: mesmos resultados de antes. Esses testes não exercitam `VigasDaPrevia` com vínculo; com autorização, rodar numa cópia descartável o mesmo One Click antes e depois da troca e comparar interferências, pendências e folga. Sem autorização, registrar "não testado".
-- [ ] **Step 3:** implementar `PrismaDoElemento`: contorno e furos da face horizontal inferior quando ela é plana; senão, envoltória em planta com fundo mínimo, topo máximo e aviso.
+- [ ] **Step 3:** implementar `PrismaDoElemento`: contorno e furos da face horizontal inferior quando ela é plana; senão, envoltória em planta com fundo mínimo, topo máximo e aviso. Arco vira cordas com flecha de 0,1 a 5 mm: em contorno mais fino que isso, `GeradorDeCandidatos` não acha face. O prisma de porta e janela é o retângulo do vão na parede, com o lado maior ao longo dela e sem a folha aberta; vão mais estreito que a espessura da parede é limite conhecido, porque a frente dele sai virada para o lado errado.
 - [ ] **Step 4:** implementar coletor e papéis conforme "Leitura do modelo" da spec: modelo genérico classificado pelo tipo IFC, sem tipo vira `NaoClassificado` com pendência, elemento ilegível vira pendência com id e fonte, vínculo descarregado vira pendência, opção secundária fica fora com aviso. Parede cortina, seus painéis e suas portas entram como `PortaOuJanela`, nunca como apoio: sem isso, o melhor local fica na frente do vidro. Cada prisma tem referência própria, também quando um elemento gera mais de um. Nível sem laje nem piso próprios, como marca de acabamento no meio do pavimento, não conta em `Pavimentos`.
 - [ ] **Step 5:** escrever a sonda de leitura, que cria um documento em memória e o fecha sem salvar, com os casos `lajes-em-dois-niveis`, `viga-inclinada`, `furo-na-laje`, `forro-parcial`, `vinculo-girado` e `vinculo-descarregado`. Cada um compara cotas com tolerância de 1 mm.
 - [ ] **Step 6:** pedir autorização e rodar a sonda. Esperado: seis casos aprovados. Sem autorização, registrar "não testado" no LEIA-ME.

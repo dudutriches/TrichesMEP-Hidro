@@ -125,9 +125,9 @@ Sugestão editável, com os tubos em fila: largura = soma dos diâmetros externo
 ### Candidatos
 
 1. Tomar cada face vertical de parede ou pilar do pavimento analisado com comprimento para o shaft. O apoio vai do piso ao teto: mureta e pilar que nasce numa viga não contam. [chamada do Claude]
-2. Encostar o retângulo na face, nos dois cantos e a cada 250 mm.
+2. Encostar o retângulo na face: nas duas pontas, rente a cada obstáculo que corta a frente dela (parede, pilar, área sem shaft, frente de porta, viga do piso, estrutura de baixo) e a cada 250 mm entre eles. Assim, no canto entre duas paredes o shaft fica encostado nas duas, e todo vão em que ele cabe tem um local. Cada face é a de um elemento: em parede partida em pedaços mais curtos que o shaft, use Meu ponto. [chamada do Claude]
 3. Descartar com o primeiro motivo que valer:
-   - fora do contorno externo da laje do pavimento ou da laje do teto, como do lado de fora da fachada (dentro de uma abertura vale, com o aviso "abertura existente"); viga entre painéis de laje e a faixa de menos de 5 cm junto à borda de cada painel contam como dentro;
+   - fora do contorno externo da laje do pavimento ou da laje do teto, como do lado de fora da fachada (dentro de uma abertura vale; na da laje do pavimento, que o shaft atravessa, com o aviso "abertura existente"); viga entre painéis de laje e a faixa de menos de 5 cm junto à borda de cada painel contam como dentro;
    - em área sem shaft, ou sobre escada modelada, do pavimento ou do de baixo;
    - sobre parede, pilar ou shaft "Aprovado";
    - na frente de porta ou janela, até 600 mm da face;
@@ -138,7 +138,7 @@ Sugestão editável, com os tubos em fila: largura = soma dos diâmetros externo
 4. Percorrer os locais na ordem da lista e tirar os que ficam a menos de 500 mm de um já mantido na mesma face. A lista mostra até 20.
 5. Local que coincide com shaft "Sugerido" continua na lista, marcado "já inserido: SH-01", e não pode ser inserido de novo. Shaft "Descartado" é ignorado.
 
-**Meu ponto** encosta na face mais próxima até 300 mm da borda do shaft; além da ponta da face, os 300 mm contam do clique. Mais longe, fica onde foi clicado com o aviso "Solto no ambiente: pede aval da ARQ". Ele passa pelas mesmas verificações e, se reprovado, continua na lista com o motivo.
+**Meu ponto** encosta na face mais próxima até 300 mm da borda do shaft; além da ponta da face, os 300 mm contam do clique. Se ali ele bater em outra parede, pilar ou shaft aprovado, vai para o lugar livre mais próximo, rente ao obstáculo ou na face seguinte ao alcance, sem atravessar parede: clicar perto de um canto põe o shaft no canto. [chamada do Claude] Mais longe, fica onde foi clicado com o aviso "Solto no ambiente: pede aval da ARQ". Ele passa pelas mesmas verificações e, se reprovado, continua na lista com o motivo.
 
 ### Rota
 
