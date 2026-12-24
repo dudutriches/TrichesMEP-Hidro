@@ -1,0 +1,46 @@
+using System;
+using System.Collections.Generic;
+using TrichesMEP.Hidro.Core.Geometria;
+using static TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.ContornoImplantacao;
+
+namespace TrichesMEP.Hidro.Core.Shafts
+{
+    /// <summary>Um lugar para o shaft: o retângulo em planta e o apoio em que ele encosta.</summary>
+    public sealed class LocalDeShaft
+    {
+        public LocalDeShaft(Ponto centro, Ponto direcao, DimensoesDoShaft dimensoes, string apoio, int face, bool doUsuario)
+        {
+            if (!Medida.Finito(centro)) throw new ArgumentException("O centro do shaft precisa ser finito.", nameof(centro));
+            Centro = centro;
+            Direcao = Unitario(direcao)
+                ?? throw new ArgumentException("A direção do shaft precisa de comprimento em planta.", nameof(direcao));
+            Dimensoes = dimensoes ?? throw new ArgumentNullException(nameof(dimensoes));
+            Apoio = apoio; Face = face; DoUsuario = doUsuario;
+            Retangulo = Array.AsReadOnly(Recuado(0));
+        }
+
+        public Ponto Centro { get; }
+        /// <summary>Unitário ao longo da largura. A frente do shaft olha para (Direcao.Y, −Direcao.X).</summary>
+        public Ponto Direcao { get; }
+        public DimensoesDoShaft Dimensoes { get; }
+        public IReadOnlyList<Ponto> Retangulo { get; }
+        /// <summary>Referência do pilar ou da parede; nulo quando o shaft fica solto no ambiente.</summary>
+        public string Apoio { get; }
+        /// <summary>Índice da face no contorno do apoio, em sentido anti-horário e sem vértice repetido ou alinhado; −1 quando
+        /// solto.</summary>
+        public int Face { get; }
+        public bool DoUsuario { get; }
+
+        /// <summary>À direita de quem segue a direção: o lado de fora de um contorno anti-horário.</summary>
+        internal static Ponto Frente(Ponto direcao) => new Ponto(direcao.Y, -direcao.X, 0);
+
+        /// <summary>O retângulo com as quatro bordas recuadas para dentro.</summary>
+        internal Ponto[] Recuado(double recuoMm)
+        {
+            double meiaLarguraMm = Dimensoes.LarguraMm / 2 - recuoMm, meiaProfundidadeMm = Dimensoes.ProfundidadeMm / 2 - recuoMm;
+            Ponto Canto(double naLargura, double naProfundidade) => Somar(
+                Somar(Centro, Direcao, naLargura * meiaLarguraMm), Frente(Direcao), naProfundidade * meiaProfundidadeMm);
+            return new[] { Canto(-1, -1), Canto(1, -1), Canto(1, 1), Canto(-1, 1) };
+        }
+    }
+}

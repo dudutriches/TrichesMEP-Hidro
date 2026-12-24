@@ -1,0 +1,479 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using TrichesMEP.Hidro.Core.Geometria;
+using TrichesMEP.Hidro.Core.Shafts;
+using Xunit;
+
+namespace TrichesMEP.Hidro.Core.Tests.Shafts
+{
+    public sealed class GeradorDeCandidatosTests
+    {
+        private const string Solto = "Solto no ambiente: pede aval da ARQ";
+
+        private static readonly DimensoesDoShaft Lado210 = new DimensoesDoShaft(210, 210);
+        private static readonly DimensoesDoShaft Fila530 = new DimensoesDoShaft(530, 210);
+        // Centro do local solto das conferências, de 1895 a 2105 nas duas direções.
+        private static readonly Ponto NoAmbiente = new Ponto(2000, 2000, 0);
+        private static readonly Ponto CentroDoPilar = new Ponto(5000, 4000, 0);
+
+        // Parede com 150 mm entre os braços, abertos para leste.
+        private static readonly Ponto[] ParedeEmU =
+        {
+            new Ponto(2000, 2000, 0), new Ponto(4000, 2000, 0), new Ponto(4000, 2150, 0), new Ponto(2150, 2150, 0),
+            new Ponto(2150, 2300, 0), new Ponto(4000, 2300, 0), new Ponto(4000, 2450, 0), new Ponto(2000, 2450, 0),
+        };
+
+        private static GeradorDeCandidatos Gerador(PavimentoLido analisado = null, PavimentoLido abaixo = null,
+            IReadOnlyList<RegiaoEmPlanta> areasSemShaft = null, IReadOnlyList<ShaftExistente> existentes = null) =>
+            new GeradorDeCandidatos(analisado ?? PredioFicticio.Padrao(), abaixo, areasSemShaft ?? new RegiaoEmPlanta[0],
+                existentes ?? new ShaftExistente[0],
+                new[] { new PrumadaDeEntrada("TQ-1", RedeDaPrumada.Esgoto, new Ponto(8000, 6000, 0), 100, 110, null) });
+
+        private static GeradorDeCandidatos GeradorCom(params Prisma[] elementos) => Gerador(PredioFicticio.Com(elementos));
+
+        /// <summary>Pavimento de baixo, do nível −3150 ao 0, só com estes elementos.</summary>
+        private static PavimentoLido Abaixo(params Prisma[] elementos) => new PavimentoLido(-3150, 0, elementos);
+
+        private static Prisma Bloco(string referencia, CategoriaDoPrisma categoria, double x0, double y0, double x1, double y1,
+            double fundoMm = 0, double topoMm = 3000) => PredioFicticio.Bloco(referencia, categoria, x0, y0, x1, y1, fundoMm, topoMm);
+
+        private static Prisma Contorno(string referencia, CategoriaDoPrisma categoria, params Ponto[] contorno) =>
+            new Prisma(referencia, categoria, new RegiaoEmPlanta(contorno), 0, 3000);
+
+        private static Prisma Porta(double y0) => Bloco("J1", CategoriaDoPrisma.PortaOuJanela, 1600, y0, 2400, y0 + 100, 0, 2100);
+
+        /// <summary>Viga do piso que avança sob o local do ambiente, a partir da borda leste dele.</summary>
+        private static Prisma VigaDoPiso(double avancoMm) => Bloco("V9", CategoriaDoPrisma.Viga, 2105 - avancoMm, 0, 2300, 8000, -600, 0);
+
+        private static ShaftExistente Existente(string codigo, SituacaoDoShaft situacao) =>
+            new ShaftExistente(codigo, situacao, PredioFicticio.Retangulo(2050, 2050, 2400, 2400));
+
+        /// <summary>Confere o local solto em (2000, 2000). Ele é montado à mão para não encostar no elemento do teste.</summary>
+        private static VerificacaoDoLocal NoAmbienteDe(GeradorDeCandidatos gerador, DimensoesDoShaft dimensoes = null) =>
+            gerador.Verificar(new LocalDeShaft(NoAmbiente, new Ponto(1, 0, 0), dimensoes ?? Lado210, null, -1, doUsuario: true));
+
+        private static void AssertDescarte(MotivoDeDescarte motivo, string referencia, VerificacaoDoLocal verificacao)
+        {
+            Assert.Equal(motivo, verificacao.Motivo);
+            Assert.Equal(referencia, verificacao.Referencia);
+        }
+
+        private static void AssertLivre(VerificacaoDoLocal verificacao) => AssertDescarte(MotivoDeDescarte.Nenhum, null, verificacao);
+
+        /// <summary>"x0 y0 x1 y1" da caixa do retângulo, em milímetros inteiros.</summary>
+        private static string Caixa(LocalDeShaft local)
+        {
+            IReadOnlyList<Ponto> r = local.Retangulo;
+            return FormattableString.Invariant($"{r.Min(p => p.X):0} {r.Min(p => p.Y):0} {r.Max(p => p.X):0} {r.Max(p => p.Y):0}");
+        }
+
+        private static string[] Caixas(IEnumerable<LocalDeShaft> locais) =>
+            locais.Select(Caixa).OrderBy(c => c, StringComparer.Ordinal).ToArray();
+
+        private static IEnumerable<LocalDeShaft> NoApoio(IEnumerable<LocalDeShaft> locais, string apoio) =>
+            locais.Where(l => l.Apoio == apoio);
+
+        [Fact]
+        public void EncostaNasQuatroFacesDoPilar()
+        {
+            GeradorDeCandidatos gerador = Gerador();
+            IReadOnlyList<LocalDeShaft> locais = gerador.Gerar(Lado210);
+            Assert.Equal(new[]
+            {
+                "4640 3850 4850 4060", "4640 3940 4850 4150", // oeste
+                "4850 3640 5060 3850", "4850 4150 5060 4360", // sul e norte, canto oeste
+                "4940 3640 5150 3850", "4940 4150 5150 4360", // sul e norte, canto leste
+                "5150 3850 5360 4060", "5150 3940 5360 4150", // leste
+            }, Caixas(locais));
+            Assert.All(locais, l =>
+            {
+                Assert.Equal("P1", l.Apoio);
+                Assert.False(l.DoUsuario);
+                Assert.Same(Lado210, l.Dimensoes);
+                AssertLivre(gerador.Verificar(l));
+                Assert.Empty(gerador.Verificar(l).Avisos);
+            });
+            Assert.All(locais.GroupBy(l => l.Face), face => Assert.Equal(2, face.Count()));
+            Assert.Equal(4, locais.Select(l => l.Face).Distinct().Count());
+        }
+
+        [Fact]
+        public void FrenteDoLocalOlhaParaForaDoApoio()
+        {
+            Assert.All(Gerador().Gerar(Lado210), l =>
+            {
+                var frente = new Ponto(l.Direcao.Y, -l.Direcao.X, 0);
+                // do centro do pilar ao centro do local são 150 + 105 mm no sentido da frente
+                Assert.Equal(255, (l.Centro.X - CentroDoPilar.X) * frente.X + (l.Centro.Y - CentroDoPilar.Y) * frente.Y, 6);
+            });
+        }
+
+        [Fact]
+        public void SentidoDoContornoNaoMudaOLado()
+        {
+            Ponto[] horario = PredioFicticio.Retangulo(4850, 3850, 5150, 4150).Reverse().ToArray();
+            Assert.Equal(Caixas(Gerador().Gerar(Lado210)),
+                Caixas(GeradorCom(Contorno("P1", CategoriaDoPrisma.Pilar, horario)).Gerar(Lado210)));
+        }
+
+        [Fact]
+        public void VerticeAlinhadoNaoDivideAFace()
+        {
+            GeradorDeCandidatos gerador = GeradorCom(Contorno("W1", CategoriaDoPrisma.ParedeEstrutural,
+                new Ponto(2000, 2000, 0), new Ponto(3000, 2000, 0), new Ponto(4000, 2000, 0), new Ponto(4000, 2150, 0),
+                new Ponto(2000, 2150, 0)));
+            // a face sul começa em x = 2000 e a norte, em x = 4000
+            Assert.Equal(new[]
+            {
+                "2000 1790 3200 2000", "2000 2150 3200 2360", "2050 2150 3250 2360", "2250 1790 3450 2000", "2300 2150 3500 2360",
+                "2500 1790 3700 2000", "2550 2150 3750 2360", "2750 1790 3950 2000", "2800 1790 4000 2000", "2800 2150 4000 2360",
+            }, Caixas(NoApoio(gerador.Gerar(new DimensoesDoShaft(1200, 210)), "W1")));
+        }
+
+        [Fact]
+        public void PilarGiradoLongeDaOrigemComVerticeRepetido()
+        {
+            // pilar de 300 mm girado 30°, a mais de 1 km da origem
+            var centro = new Ponto(1234567.8, -876543.2, 0);
+            double cos = Math.Cos(Math.PI / 6), sen = Math.Sin(Math.PI / 6);
+            Ponto Girado(double x, double y) => new Ponto(centro.X + x * cos - y * sen, centro.Y + x * sen + y * cos, 0);
+            Prisma pilar = Contorno("P9", CategoriaDoPrisma.Pilar,
+                Girado(-150, -150), Girado(150, -150), Girado(150, -150), Girado(150, 0), Girado(150, 150), Girado(-150, 150));
+
+            LocalDeShaft[] locais = NoApoio(GeradorCom(pilar).Gerar(Lado210), "P9").ToArray();
+
+            Assert.Equal(8, locais.Length);
+            Assert.All(locais, l =>
+            {
+                var frente = new Ponto(l.Direcao.Y, -l.Direcao.X, 0);
+                double dx = l.Centro.X - centro.X, dy = l.Centro.Y - centro.Y;
+                Assert.Equal(255, dx * frente.X + dy * frente.Y, 3);
+                Assert.Equal(45, Math.Abs(dx * l.Direcao.X + dy * l.Direcao.Y), 3);
+            });
+        }
+
+        [Fact]
+        public void FaceCurtaNaoGeraLocal()
+        {
+            Assert.Empty(Gerador().Gerar(Fila530));
+        }
+
+        [Fact]
+        public void FaceDoTamanhoDoShaftGeraUmLocal()
+        {
+            Assert.Equal(new[] { "4640 3850 4850 4150", "4850 3640 5150 3850", "4850 4150 5150 4360", "5150 3850 5360 4150" },
+                Caixas(Gerador().Gerar(new DimensoesDoShaft(300, 210))));
+        }
+
+        [Fact]
+        public void FaceLongaAndaDe250Em250()
+        {
+            GeradorDeCandidatos gerador = GeradorCom(Bloco("W1", CategoriaDoPrisma.ParedeEstrutural, 2000, 2000, 4000, 2150));
+            IEnumerable<double> inicios = NoApoio(gerador.Gerar(Fila530), "W1").Where(l => l.Centro.Y < 2000)
+                .Select(l => Math.Round(l.Retangulo.Min(p => p.X) - 2000, 3)).OrderBy(x => x);
+            Assert.Equal(new double[] { 0, 250, 500, 750, 1000, 1250, 1470 }, inicios);
+        }
+
+        [Fact]
+        public void MuretaNaoGeraLocal()
+        {
+            GeradorDeCandidatos gerador = GeradorCom(Bloco("M1", CategoriaDoPrisma.ParedeEstrutural, 7000, 1000, 9000, 1150, 0, 1100));
+            Assert.All(gerador.Gerar(Lado210), l => Assert.Equal("P1", l.Apoio));
+        }
+
+        [Fact]
+        public void CliquePertoEncostaNaFace()
+        {
+            GeradorDeCandidatos gerador = Gerador();
+            LocalDeShaft local = gerador.DoUsuario(new Ponto(5150 + 200 + 105, 4000, 0), Lado210);
+            Assert.Equal("P1", local.Apoio);
+            Assert.True(local.DoUsuario);
+            Assert.Equal("5150 3895 5360 4105", Caixa(local));
+            Assert.Contains(gerador.Gerar(Lado210), l => l.Face == local.Face && l.Centro.X > 5150);
+            Assert.Empty(gerador.Verificar(local).Avisos);
+        }
+
+        [Fact]
+        public void CliqueA301DaBordaFicaSolto()
+        {
+            Assert.Equal("P1", Gerador().DoUsuario(new Ponto(5150 + 300 + 105, 4000, 0), Lado210).Apoio);
+            Assert.Null(Gerador().DoUsuario(new Ponto(5150 + 301 + 105, 4000, 0), Lado210).Apoio);
+        }
+
+        [Fact]
+        public void CliquePertoDoCantoDeslizaParaCaber()
+        {
+            Assert.Equal("5150 3940 5360 4150", Caixa(Gerador().DoUsuario(new Ponto(5200, 4140, 0), Lado210)));
+        }
+
+        [Fact]
+        public void CliqueDentroDoPilarFicaPorFora()
+        {
+            GeradorDeCandidatos gerador = Gerador();
+            LocalDeShaft local = gerador.DoUsuario(CentroDoPilar, Lado210);
+            Assert.Equal("P1", local.Apoio);
+            double dx = Math.Abs(local.Centro.X - CentroDoPilar.X), dy = Math.Abs(local.Centro.Y - CentroDoPilar.Y);
+            Assert.Equal(255, Math.Max(dx, dy), 6); // encostado: 150 do pilar + 105 do shaft
+            Assert.Equal(0, Math.Min(dx, dy), 6);
+            AssertLivre(gerador.Verificar(local));
+        }
+
+        [Fact]
+        public void CliqueDentroDaParedeFicaNaFaceMaisProxima()
+        {
+            // parede de 150 mm e shaft de 600 de profundidade: as duas faces ficam sob o retângulo do clique
+            GeradorDeCandidatos gerador = GeradorCom(Bloco("W1", CategoriaDoPrisma.ParedeLeve, 2000, 2000, 4000, 2150));
+            Assert.Equal("2895 2150 3105 2750", Caixa(gerador.DoUsuario(new Ponto(3000, 2250, 0), new DimensoesDoShaft(210, 600))));
+            Assert.Equal("2895 1400 3105 2000", Caixa(gerador.DoUsuario(new Ponto(3000, 1900, 0), new DimensoesDoShaft(210, 600))));
+        }
+
+        [Fact]
+        public void CliqueLongeFicaSolto()
+        {
+            GeradorDeCandidatos gerador = Gerador();
+            var clique = new Ponto(5150 + 800, 4000, 0);
+            LocalDeShaft local = gerador.DoUsuario(clique, Lado210);
+            Assert.Null(local.Apoio);
+            Assert.Equal(-1, local.Face);
+            Assert.True(local.DoUsuario);
+            Assert.Equal(clique, local.Centro);
+            Assert.Equal("5845 3895 6055 4105", Caixa(local));
+            VerificacaoDoLocal verificacao = gerador.Verificar(local);
+            AssertLivre(verificacao);
+            Assert.Equal(new[] { Solto }, verificacao.Avisos);
+        }
+
+        [Fact]
+        public void CliqueAlemDaPontaDaFaceFicaSolto()
+        {
+            var comprido = new DimensoesDoShaft(1170, 210);
+            // a 100 mm do plano da face norte: a borda do retângulo já passa dele
+            Assert.Null(Gerador().DoUsuario(new Ponto(5150 + 500, 4150 + 100, 0), comprido).Apoio);
+            // a 50 mm da ponta, encosta com o centro na ponta da face
+            Assert.Equal("4565 4150 5735 4360", Caixa(Gerador().DoUsuario(new Ponto(5150 + 50, 4150 + 150, 0), comprido)));
+        }
+
+        [Fact]
+        public void DescartaForaDaLaje()
+        {
+            GeradorDeCandidatos gerador = Gerador();
+            AssertDescarte(MotivoDeDescarte.ForaDaLaje, null, gerador.Verificar(gerador.DoUsuario(new Ponto(50, 50, 0), Lado210)));
+            AssertLivre(gerador.Verificar(gerador.DoUsuario(new Ponto(160, 160, 0), Lado210)));
+        }
+
+        [Fact]
+        public void LadoDeForaDaFachadaEhForaDaLaje()
+        {
+            // a laje do piso vai até x = 10000; a do teto para em 8000, na face de fora da parede
+            GeradorDeCandidatos gerador = GeradorCom(Bloco("L1", CategoriaDoPrisma.Laje, 0, 0, 8000, 8000, 3000, 3150),
+                Bloco("W1", CategoriaDoPrisma.ParedeEstrutural, 7850, 2000, 8000, 4000));
+            LocalDeShaft[] locais = NoApoio(gerador.Gerar(Lado210), "W1").ToArray();
+            LocalDeShaft[] deFora = locais.Where(l => l.Centro.X > 8000).ToArray();
+            LocalDeShaft[] deDentro = locais.Where(l => l.Centro.X < 7850).ToArray();
+            Assert.Equal(9, deFora.Length);
+            Assert.Equal(9, deDentro.Length);
+            Assert.All(deFora, l => AssertDescarte(MotivoDeDescarte.ForaDaLaje, null, gerador.Verificar(l)));
+            Assert.All(deDentro, l => AssertLivre(gerador.Verificar(l)));
+        }
+
+        [Fact]
+        public void AberturaExistenteSoAvisa()
+        {
+            var lajeComFuro = new Prisma("L0", CategoriaDoPrisma.Laje, new RegiaoEmPlanta(PredioFicticio.Retangulo(0, 0, 10000, 8000),
+                new[] { PredioFicticio.Retangulo(1500, 1500, 2000, 2000) }), -150, 0);
+            VerificacaoDoLocal verificacao = NoAmbienteDe(GeradorCom(lajeComFuro));
+            AssertLivre(verificacao);
+            Assert.Equal(new[] { "Abertura existente na laje", Solto }, verificacao.Avisos);
+        }
+
+        [Fact]
+        public void LajeEmPaineisNaoDescarta()
+        {
+            // o pilar fica no vão entre os painéis do teto, sob a viga
+            GeradorDeCandidatos gerador = Gerador(PredioFicticio.LajeEmPaineis());
+            IReadOnlyList<LocalDeShaft> locais = gerador.Gerar(Lado210);
+            Assert.Equal(8, locais.Count);
+            Assert.All(locais, l =>
+            {
+                AssertLivre(gerador.Verificar(l));
+                Assert.Empty(gerador.Verificar(l).Avisos);
+            });
+        }
+
+        [Fact]
+        public void DescartaAreaSemShaft()
+        {
+            var area = new RegiaoEmPlanta(PredioFicticio.Retangulo(2100, 2100, 3000, 3000));
+            AssertDescarte(MotivoDeDescarte.AreaSemShaft, null, NoAmbienteDe(Gerador(areasSemShaft: new[] { area })));
+        }
+
+        [Fact]
+        public void AreaSemShaftEncostadaNaoDescarta()
+        {
+            var area = new RegiaoEmPlanta(PredioFicticio.Retangulo(2105, 1000, 3000, 3000));
+            AssertLivre(NoAmbienteDe(Gerador(areasSemShaft: new[] { area })));
+        }
+
+        [Fact]
+        public void EscadaContaComoAreaSemShaft()
+        {
+            Prisma DoNivel(double nivelMm) => Bloco("E1", CategoriaDoPrisma.Escada, 1900, 1900, 2100, 2100, nivelMm, nivelMm + 3000);
+            AssertDescarte(MotivoDeDescarte.AreaSemShaft, "E1", NoAmbienteDe(GeradorCom(DoNivel(0))));
+            AssertDescarte(MotivoDeDescarte.AreaSemShaft, "E1", NoAmbienteDe(Gerador(abaixo: Abaixo(DoNivel(-3150)))));
+        }
+
+        [Fact]
+        public void DescartaObstruido()
+        {
+            AssertDescarte(MotivoDeDescarte.Obstruido, "W2",
+                NoAmbienteDe(GeradorCom(Bloco("W2", CategoriaDoPrisma.ParedeLeve, 2050, 0, 2150, 8000))));
+            // a mureta não serve de apoio, mas ocupa o lugar
+            AssertDescarte(MotivoDeDescarte.Obstruido, "M1",
+                NoAmbienteDe(GeradorCom(Bloco("M1", CategoriaDoPrisma.NaoClassificado, 2050, 0, 2150, 8000, 0, 1100))));
+        }
+
+        [Fact]
+        public void PilarRenteAParedeNaoObstrui()
+        {
+            // a parede passa na face norte do pilar P1
+            GeradorDeCandidatos gerador = GeradorCom(Bloco("W1", CategoriaDoPrisma.ParedeLeve, 3000, 4150, 7000, 4300));
+            LocalDeShaft[] noPilar = NoApoio(gerador.Gerar(Lado210), "P1").ToArray();
+            LocalDeShaft noCanto = noPilar.Single(l => Caixa(l) == "5150 3940 5360 4150"); // encostado no pilar e na parede
+            AssertLivre(gerador.Verificar(noCanto));
+            Assert.All(noPilar.Where(l => l.Centro.Y > 4150), l => AssertDescarte(MotivoDeDescarte.Obstruido, "W1", gerador.Verificar(l)));
+        }
+
+        [Fact]
+        public void ApoioEmUObstrui()
+        {
+            GeradorDeCandidatos gerador = GeradorCom(Contorno("W1", CategoriaDoPrisma.ParedeEstrutural, ParedeEmU));
+            LocalDeShaft[] locais = NoApoio(gerador.Gerar(Fila530), "W1").ToArray();
+            LocalDeShaft[] entreOsBracos = locais.Where(l => l.Centro.Y > 2150 && l.Centro.Y < 2300).ToArray();
+            Assert.Equal(14, entreOsBracos.Length);
+            Assert.All(entreOsBracos, l => AssertDescarte(MotivoDeDescarte.Obstruido, "W1", gerador.Verificar(l)));
+            Assert.Equal(14, locais.Length - entreOsBracos.Length);
+            Assert.All(locais.Except(entreOsBracos), l => AssertLivre(gerador.Verificar(l)));
+        }
+
+        [Fact]
+        public void MeuPontoNoCantoDoLObstrui()
+        {
+            // pilar em L com faces internas de 300 mm: o shaft de 530 não cabe na face e entra no outro braço
+            GeradorDeCandidatos gerador = GeradorCom(Contorno("P1", CategoriaDoPrisma.Pilar,
+                new Ponto(2000, 2000, 0), new Ponto(2600, 2000, 0), new Ponto(2600, 2300, 0), new Ponto(2300, 2300, 0), new Ponto(2300, 2600, 0), new Ponto(2000, 2600, 0)));
+            LocalDeShaft local = gerador.DoUsuario(new Ponto(2450, 2420, 0), Fila530);
+            Assert.Equal("2185 2300 2715 2510", Caixa(local));
+            AssertDescarte(MotivoDeDescarte.Obstruido, "P1", gerador.Verificar(local));
+        }
+
+        [Fact]
+        public void AprovadoObstrui()
+        {
+            VerificacaoDoLocal verificacao = NoAmbienteDe(Gerador(existentes: new[] { Existente("SH-01", SituacaoDoShaft.Aprovado) }));
+            AssertDescarte(MotivoDeDescarte.Obstruido, "SH-01", verificacao);
+            Assert.Null(verificacao.JaInserido);
+        }
+
+        [Fact]
+        public void SugeridoMarcaJaInserido()
+        {
+            VerificacaoDoLocal verificacao = NoAmbienteDe(Gerador(existentes: new[] { Existente("SH-02", SituacaoDoShaft.Sugerido) }));
+            AssertLivre(verificacao);
+            Assert.Equal("SH-02", verificacao.JaInserido);
+        }
+
+        [Fact]
+        public void DescartadoEhIgnorado()
+        {
+            VerificacaoDoLocal verificacao = NoAmbienteDe(Gerador(existentes: new[] { Existente("SH-03", SituacaoDoShaft.Descartado) }));
+            AssertLivre(verificacao);
+            Assert.Null(verificacao.JaInserido);
+        }
+
+        [Fact]
+        public void DescartaPortaOuJanela()
+        {
+            AssertDescarte(MotivoDeDescarte.PortaOuJanela, "J1", NoAmbienteDe(GeradorCom(Porta(2605)))); // a 500 mm, dos dois lados
+            AssertDescarte(MotivoDeDescarte.PortaOuJanela, "J1", NoAmbienteDe(GeradorCom(Porta(1295))));
+        }
+
+        [Fact]
+        public void PortaA700NaoDescarta()
+        {
+            AssertLivre(NoAmbienteDe(GeradorCom(Porta(2805))));
+        }
+
+        [Fact]
+        public void AoLadoDaPortaNaoDescarta()
+        {
+            AssertLivre(NoAmbienteDe(GeradorCom(Bloco("J1", CategoriaDoPrisma.PortaOuJanela, 2110, 1950, 2910, 2050, 0, 2100))));
+        }
+
+        [Fact]
+        public void DescartaVigaDoPiso()
+        {
+            AssertDescarte(MotivoDeDescarte.VigaDoPiso, "V9", NoAmbienteDe(GeradorCom(VigaDoPiso(25))));
+        }
+
+        [Theory]
+        [InlineData(20, MotivoDeDescarte.Nenhum)]
+        [InlineData(21, MotivoDeDescarte.VigaDoPiso)]
+        public void VigaDoPisoAte20mmNaoDescarta(double avancoMm, MotivoDeDescarte esperado)
+        {
+            Assert.Equal(esperado, NoAmbienteDe(GeradorCom(VigaDoPiso(avancoMm))).Motivo);
+        }
+
+        [Theory]
+        [InlineData(15, MotivoDeDescarte.VigaDoPiso)]
+        [InlineData(0, MotivoDeDescarte.Nenhum)] // encostada
+        public void ShaftJustoNaoToleraVigaDoPiso(double avancoMm, MotivoDeDescarte esperado)
+        {
+            // profundidade 130 com tubo de 110: sobram 10 mm até a borda norte do local, em 2065
+            GeradorDeCandidatos gerador = GeradorCom(Bloco("V9", CategoriaDoPrisma.Viga, 0, 2065 - avancoMm, 8000, 2300, -600, 0));
+            Assert.Equal(esperado, NoAmbienteDe(gerador, new DimensoesDoShaft(210, 130)).Motivo);
+        }
+
+        [Fact]
+        public void DescartaEstruturaAbaixo()
+        {
+            AssertDescarte(MotivoDeDescarte.EstruturaAbaixo, "P7",
+                NoAmbienteDe(Gerador(abaixo: Abaixo(Bloco("P7", CategoriaDoPrisma.Pilar, 1900, 1900, 2100, 2100, -3150, -150)))));
+        }
+
+        [Theory]
+        [InlineData(20, MotivoDeDescarte.Nenhum)]
+        [InlineData(21, MotivoDeDescarte.EstruturaAbaixo)]
+        public void EstruturaAbaixoAte20mmNaoDescarta(double avancoMm, MotivoDeDescarte esperado)
+        {
+            Prisma parede = Bloco("W7", CategoriaDoPrisma.ParedeEstrutural, 2105 - avancoMm, 0, 2300, 8000, -3150, -150);
+            Assert.Equal(esperado, NoAmbienteDe(Gerador(abaixo: Abaixo(parede))).Motivo);
+        }
+
+        [Fact]
+        public void ParedeLeveAbaixoSoAvisa()
+        {
+            VerificacaoDoLocal verificacao =
+                NoAmbienteDe(Gerador(abaixo: Abaixo(Bloco("W9", CategoriaDoPrisma.ParedeLeve, 1950, 0, 2050, 8000, -3150, -150))));
+            AssertLivre(verificacao);
+            Assert.Equal(new[] { "Parede no pavimento de baixo: W9", Solto }, verificacao.Avisos);
+        }
+
+        [Fact]
+        public void ValeOPrimeiroMotivoNaOrdem()
+        {
+            GeradorDeCandidatos gerador = Gerador(
+                PredioFicticio.Com(Bloco("W2", CategoriaDoPrisma.ParedeLeve, 2050, 0, 2150, 8000), VigaDoPiso(100), Porta(2200)),
+                Abaixo(Bloco("P7", CategoriaDoPrisma.Pilar, 1900, 1900, 2100, 2100, -3150, -150)));
+            AssertDescarte(MotivoDeDescarte.Obstruido, "W2", NoAmbienteDe(gerador));
+        }
+
+        [Fact]
+        public void SemPavimentoAbaixoNaoFalha()
+        {
+            GeradorDeCandidatos gerador = Gerador(abaixo: null);
+            AssertLivre(NoAmbienteDe(gerador));
+            Assert.All(gerador.Gerar(Lado210), l => AssertLivre(gerador.Verificar(l)));
+        }
+    }
+}

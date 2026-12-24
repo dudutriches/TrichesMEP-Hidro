@@ -1,0 +1,37 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using TrichesMEP.Hidro.Core.Geometria;
+
+namespace TrichesMEP.Hidro.Core.Shafts
+{
+    /// <summary>Tamanho do shaft em planta. A largura acompanha a face do apoio.</summary>
+    public sealed class DimensoesDoShaft
+    {
+        internal const double FolgaDoTuboMm = 50; // entre os tubos e até as bordas
+
+        public DimensoesDoShaft(double larguraMm, double profundidadeMm)
+        {
+            if (!Medida.Positivo(larguraMm) || !Medida.Positivo(profundidadeMm))
+                throw new ArgumentException("A largura e a profundidade do shaft precisam ser positivas.");
+            LarguraMm = larguraMm; ProfundidadeMm = profundidadeMm;
+        }
+
+        public double LarguraMm { get; }
+        public double ProfundidadeMm { get; }
+
+        /// <summary>Os tubos em fila, com a folga entre eles e até as bordas.</summary>
+        public static DimensoesDoShaft Sugerir(IReadOnlyList<PrumadaDeEntrada> prumadas) => new DimensoesDoShaft(
+            SomaDosDiametrosMm(prumadas) + FolgaDoTuboMm * (prumadas.Count + 1), MaiorDiametroMm(prumadas) + 2 * FolgaDoTuboMm);
+
+        /// <summary>A menor distância de um tubo à borda, com os tubos em fila e centrados; negativa quando não cabem.</summary>
+        public double DoTuboABordaMm(IReadOnlyList<PrumadaDeEntrada> prumadas) => Math.Min(
+            (LarguraMm - SomaDosDiametrosMm(prumadas)) / (prumadas.Count + 1), (ProfundidadeMm - MaiorDiametroMm(prumadas)) / 2);
+
+        private static double SomaDosDiametrosMm(IReadOnlyList<PrumadaDeEntrada> prumadas) => prumadas.Sum(p => p.DiametroNoShaftMm);
+
+        private static double MaiorDiametroMm(IReadOnlyList<PrumadaDeEntrada> prumadas) => prumadas.Count > 0
+            ? prumadas.Max(p => p.DiametroNoShaftMm)
+            : throw new ArgumentException("O shaft precisa de ao menos uma prumada.", nameof(prumadas));
+    }
+}
