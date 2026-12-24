@@ -40,7 +40,7 @@
 | Forro ou piso acabado mais próximo, sob parede | 300 mm |
 | Faixa junto à borda de laje ou viga que conta como dentro | menos de 50 mm |
 | Recuo de contato: encostar não é sobrepor | 1 mm |
-| Ganho mínimo de altura para guardar uma chegada mais longa | 10 mm |
+| Ganho mínimo de altura ou de sobra para guardar uma chegada mais longa | 10 mm |
 | Diferença de comprimento que a grade não distingue | 200 mm |
 | Faixa de comprimento na ordem | 500 mm |
 | Sobra que gera aviso | menor que 20 mm |
@@ -379,15 +379,16 @@ public sealed class ResultadoDaBusca { public SituacaoDaBusca Situacao { get; } 
 - Eixo mínimo = `TopoDoForro(centro, alcance) + alcance`.
 - Eixo máximo = `FundoDaLaje(centro, alcance) − alcance`, reduzido por cada obstáculo que cobre a célula (`Cobre(centro, alcance)`) e tem o topo acima do topo do forro: `fundo − alcance`. Os obstáculos são os de `EstruturaNoTeto`.
 - Bloqueia a célula: eixo máximo menor que o mínimo; laje ou forro `Ausente`; área sem tubo ou escada modelada que cubra a célula com o mesmo alcance; centro fora de `SobOTeto`.
-- A grade cobre as lajes e vigas do teto ou, sem laje lida, os pisos e forros, sempre até 100 m das prumadas. Um elemento perdido longe do prédio não a aumenta, e a 1% uma rota de 100 m já pediria 1 m de queda. As células são as mesmas da amostra de `FaltaPeDireito`: mesmo passo e origem múltipla de 100 mm, para a posição delas não depender dos elementos.
+- A grade cobre as lajes e vigas do teto ou, sem laje lida, os pisos e forros, sempre até 100 m das prumadas. Um elemento perdido longe do prédio não a aumenta, e a 1% uma rota de 100 m já pediria 1 m de queda. O passo e a origem, múltipla de 100 mm, são os da amostra de `FaltaPeDireito`, para a posição das células não depender dos elementos.
+- **Células de uma região** (o retângulo do shaft ou um destino): as livres com o centro nela ou na borda dela. Sem nenhuma, as livres com o centro a até uma célula (100 mm) dela: junto a pilar, a faixa livre de um shaft estreito pode cair entre dois centros.
 
-**Busca.** Cada chegada a uma célula guarda célula, chegada anterior, distância, eixo e sobra. Uma chegada mais longa só fica se chegar mais alta:
+**Busca.** Cada chegada a uma célula guarda célula, chegada anterior, distância, eixo e sobra. Uma chegada mais longa só fica se ganhar 10 mm de altura ou de sobra sobre cada uma das já guardadas na célula. A altura sozinha não basta: contra o escoamento, o desvio de uma viga chega sempre mais baixo, mesmo com muito mais sobra.
 
 ```text
 fila por distância crescente, eixo decrescente, sobra decrescente e célula crescente; no empate total, sai quem entrou primeiro
 ao tirar uma chegada:
-    se eixo <= melhorEixo[célula] + 10: descarta          // melhorEixo começa em −∞
-    guarda; melhorEixo[célula] = eixo
+    se alguma guardada na célula tem eixo >= este − 10 e sobra >= esta − 10: descarta
+    guarda
     para cada vizinha livre v, sem cortar quina de célula bloqueada:
         e = Avancar(eixo, passo, declividade, eixoMaximo[v])
         se e >= eixoMinimo[v]: enfileira com sobra = min(sobra, e − eixoMinimo[v])
@@ -395,9 +396,9 @@ ao tirar uma chegada:
 
 A distância é um inteiro em centésimos de milímetro, para o empate ser exato. A fila é um heap binário: `SortedSet` é lento para esse volume.
 
-- **`DaPrumada`** parte da célula da prumada ou, se ela for bloqueada, da livre mais próxima até 500 mm (`PartidaDeslocada`). Sem nenhuma, `TemPartida` é falso. A distância inicial é a da prumada ao centro dessa célula, e o primeiro ponto da rota é a prumada. Eixo inicial = `FundoDaLaje(centro) − diâmetro/2 − descidaDaCurva`. Na partida, uma viga só limita o eixo quando está a menos de `diâmetro/2` do ponto de partida (a prumada, ou o centro da célula quando deslocada), porque a prumada já desce ao lado dela; fora disso, também não conta em `Vigas`. A partida também tem de caber: com o eixo abaixo do mínimo da célula dela, nenhuma chegada é viável, nem no próprio ponto.
-- **`DoDestino`** roda a mesma busca de trás para a frente, a partir de todas as células livres dos destinos, com os limites trocados de sinal (máximo = `−eixoMinimo`, mínimo = `−eixoMaximo`, partida em `−eixoMinimo`). Assim, `−eixo` de uma chegada é o menor eixo com que o tubo pode sair dali. No shaft, com o eixo de saída `s` (mesma regra da partida, limitado pelo eixo máximo da célula), a chegada é viável se `−eixo <= s`, e a sobra é `min(s + eixo, sobra)`. A rota sai na ordem do escoamento, do shaft ao destino.
-- **`Ate`** olha as chegadas viáveis de todas as células livres com o centro no retângulo. Descarta as mais de 200 mm mais longas que a mais curta; das outras, vale a de maior sobra, em degraus de 10 mm; no empate, a célula mais próxima do centro e depois a mais curta. `SemRota`: nenhuma célula livre do retângulo se liga à partida, mesmo sem olhar a queda. `SemQueda`: liga, mas nenhuma chegada é viável.
+- **`DaPrumada`** parte da célula da prumada ou, se ela for bloqueada, da livre mais próxima até 500 mm (`PartidaDeslocada`). Sem nenhuma, `TemPartida` é falso. A partida também é deslocada, na própria célula, quando a estrutura a menos de `diâmetro/2` da prumada não deixa altura sobre o forro: essa estrutura não rebaixa a saída nem conta em `Vigas`, e as outras continuam a valer. A distância inicial é a da prumada ao centro dessa célula, e o primeiro ponto da rota é a prumada. Eixo inicial = `FundoDaLaje(centro) − diâmetro/2 − descidaDaCurva`. Na partida, uma viga só limita o eixo quando está a menos de `diâmetro/2` do ponto de partida (a prumada, ou o centro da célula quando deslocada), porque a prumada já desce ao lado dela; fora disso, também não conta em `Vigas`. A partida também tem de caber: com o eixo abaixo do mínimo da célula dela, nenhuma chegada é viável, nem no próprio ponto.
+- **`DoDestino`** roda a mesma busca de trás para a frente, a partir das células dos destinos, com os limites trocados de sinal (máximo = `−eixoMinimo`, mínimo = `−eixoMaximo`, partida em `−eixoMinimo`). Assim, `−eixo` de uma chegada é o menor eixo com que o tubo pode sair dali. No shaft, o eixo de saída é `s = min(FundoDaLaje(centro) − diâmetro/2 − descidaDaCurva, eixo máximo da célula)`, e as vigas dessa célula contam em `Vigas`. A chegada é viável se `−eixo <= s`, e a sobra é `min(s + eixo, sobra)`. A rota sai na ordem do escoamento, do shaft ao destino.
+- **`Ate`** olha as chegadas viáveis de todas as células do retângulo. Descarta as mais de 200 mm mais longas que a mais curta; das outras, vale a de maior sobra, em degraus de 10 mm; no empate, a célula mais próxima do centro e depois a mais curta. `SemRota`: nenhuma célula do retângulo se liga à partida, mesmo sem olhar a queda. `SemQueda`: liga, mas nenhuma chegada é viável.
 - A sobra final sai de `PerfilDaRota.Calcular` sobre a rota escolhida e tem de ser igual à da busca.
 - `Vigas`: obstáculo com altura que cobre uma célula da rota e tem o fundo abaixo do fundo da laje ali. `ParedesAtravessadas`: parede leve com o topo acima do topo do forro, cruzada pelo segmento entre duas células seguidas; uma parede de 90 mm cabe entre dois centros.
 
@@ -431,6 +432,14 @@ A distância é um inteiro em centésimos de milímetro, para o empate ser exato
 | `PrumadaPresaNaoTemPartida` | prumada no centro de um pilar de 2 × 2 m | `TemPartida` falso |
 | `RotaDoDestinoParteDoShaft` | destino em x > 9000 | primeiro ponto no shaft, eixo que nunca sobe |
 | `IdaEVoltaDaoAMesmaMedida` | mesma viga no meio, `DaPrumada` de A a B e `DoDestino` de B até A | comprimentos a até 300 mm e sobras a até 5 mm |
+| `VoltaPrefereODesvioFolgado` | viga 2800 em x 1800–5900, y 2900–3100; shaft de 100 × 100 em (1050, 2350), destino de 100 × 100 em (8050, 6950) | `DoDestino` e `DaPrumada` dão 9022 ± 5 mm, sobra 140 ± 2 e nenhuma viga |
+| `DesviaDoForroAltoNoCaminho` | forro de 100 × 100 com topo 2748 em (3900–4000, 1000–1100); (1050, 1050) → (7050, 1050) | 6166 ± 5 mm; sobra 168 ± 2 |
+| `ShaftEstreitoJuntoAEstruturaTemRota` | parede estrutural com a face de 3000 a 3095, de 5 em 5 mm; shaft de 400 × 120 encostado, de cada lado dela | `ComRota` nas 40 posições |
+| `CentroNaBordaDaRegiaoConta` | destinos espelhados de 1000 × 1000, com a borda nos centros das células | 3000 mm nos dois |
+| `DestinoEstreitoTemPartida` | destino de 40 mm de largura, entre dois centros | `TemPartida`; `ComRota` |
+| `VigaQueRebaixaASaidaDoShaftConta` | `DoDestino`, com viga 2800 a 60 mm do centro da célula do shaft | primeiro eixo 2715; a viga em `Vigas` |
+| `VoltaSemQuedaEhSemQueda` | `DoDestino`, viga 2725 de fachada a fachada | `SemQueda` |
+| `DesvioDeMaisDe200NaoCompensa` | o caso de `VoltaPrefereODesvioFolgado`, com a viga a partir de x = 1600 | nos dois sentidos, 8905 ± 5 mm, sobra 16 ± 2 e a viga em `Vigas` |
 | `CancelamentoInterrompe` | token já cancelado | `OperationCanceledException` |
 
 - [ ] **Step 2:** rodar o filtro. Esperado: falha de compilação.
@@ -505,7 +514,7 @@ public sealed class GeradorDeCandidatos
 
 | Motivo | Regra |
 |---|---|
-| `ForaDaLaje` | algum dos cantos, meios de lado ou centro não está em `SobreOPiso` |
+| `ForaDaLaje` | algum dos cantos, meios de lado ou centro não está em `SobreOPiso` ou não está em `SobOTeto`: do lado de fora da fachada não há entreforro |
 | `AreaSemShaft` | sobrepõe área sem shaft ou escada modelada, do pavimento ou do de baixo |
 | `Obstruido` | sobrepõe pilar, parede leve ou estrutural, não classificado ou shaft `Aprovado`. O próprio apoio também é conferido: numa parede em U estreita, o outro braço obstrui |
 | `PortaOuJanela` | sobrepõe o retângulo do vão estendido 600 mm para os dois lados, só na perpendicular ao lado maior |
@@ -533,7 +542,7 @@ Avisos: "Abertura existente na laje" quando algum dos nove pontos cai em furo; "
 | `CliqueLongeFicaSolto` | a 800 mm | `Apoio` nulo; aviso "Solto no ambiente: pede aval da ARQ" |
 | `CliqueAlemDaPontaDaFaceFicaSolto` | shaft de 1170 mm, clique a 100 mm do plano da face e 500 mm além da ponta do pilar | `Apoio` nulo |
 
-Mais um teste por motivo geométrico, nomeado `Descarta<Motivo>`, com o motivo e a referência, e estes de contraste: `AberturaExistenteSoAvisa`, `LajeEmPaineisNaoDescarta`, `ParedeLeveAbaixoSoAvisa`, `PortaA700NaoDescarta`, `AoLadoDaPortaNaoDescarta`, `PilarRenteAParedeNaoObstrui`, `ApoioEmUObstrui` (150 mm entre os braços: os locais das faces internas caem, com a referência da própria parede), `MeuPontoNoCantoDoLObstrui` (pilar em L com faces internas de 300 mm, shaft de 530), `VigaDoPisoAte20mmNaoDescarta` (20 mm não descarta, 21 descarta), `ShaftJustoNaoToleraVigaDoPiso` (profundidade 130 com tubo de 110: viga que avança 15 mm descarta), `AprovadoObstrui`, `SugeridoMarcaJaInserido`, `DescartadoEhIgnorado`, `EscadaContaComoAreaSemShaft` (do pavimento e do de baixo), `MuretaNaoGeraLocal`, `SemPavimentoAbaixoNaoFalha`.
+Mais um teste por motivo geométrico, nomeado `Descarta<Motivo>`, com o motivo e a referência, e estes de contraste: `LadoDeForaDaFachadaEhForaDaLaje` (laje do piso maior que a do teto, parede na borda da laje do teto: os locais de fora caem, os de dentro ficam), `AberturaExistenteSoAvisa`, `LajeEmPaineisNaoDescarta`, `ParedeLeveAbaixoSoAvisa`, `PortaA700NaoDescarta`, `AoLadoDaPortaNaoDescarta`, `PilarRenteAParedeNaoObstrui`, `ApoioEmUObstrui` (150 mm entre os braços: os locais das faces internas caem, com a referência da própria parede), `MeuPontoNoCantoDoLObstrui` (pilar em L com faces internas de 300 mm, shaft de 530), `VigaDoPisoAte20mmNaoDescarta` (20 mm não descarta, 21 descarta), `ShaftJustoNaoToleraVigaDoPiso` (profundidade 130 com tubo de 110: viga que avança 15 mm descarta), `AprovadoObstrui`, `SugeridoMarcaJaInserido`, `DescartadoEhIgnorado`, `EscadaContaComoAreaSemShaft` (do pavimento e do de baixo), `MuretaNaoGeraLocal`, `SemPavimentoAbaixoNaoFalha`.
 
 - [ ] **Step 2:** rodar o filtro. Esperado: falha de compilação.
 - [ ] **Step 3:** implementar.

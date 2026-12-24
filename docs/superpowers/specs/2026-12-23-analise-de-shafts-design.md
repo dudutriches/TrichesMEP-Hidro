@@ -127,7 +127,7 @@ Sugestão editável, com os tubos em fila: largura = soma dos diâmetros externo
 1. Tomar cada face vertical de parede ou pilar do pavimento analisado com comprimento para o shaft. O apoio vai do piso ao teto: mureta e pilar que nasce numa viga não contam. [chamada do Claude]
 2. Encostar o retângulo na face, nos dois cantos e a cada 250 mm.
 3. Descartar com o primeiro motivo que valer:
-   - fora do contorno externo da laje do pavimento (dentro de uma abertura vale, com o aviso "abertura existente"); viga entre painéis de laje e a faixa de menos de 5 cm junto à borda de cada painel contam como dentro;
+   - fora do contorno externo da laje do pavimento ou da laje do teto, como do lado de fora da fachada (dentro de uma abertura vale, com o aviso "abertura existente"); viga entre painéis de laje e a faixa de menos de 5 cm junto à borda de cada painel contam como dentro;
    - em área sem shaft, ou sobre escada modelada, do pavimento ou do de baixo;
    - sobre parede, pilar ou shaft "Aprovado";
    - na frente de porta ou janela, até 600 mm da face;
@@ -151,7 +151,7 @@ Sugestão editável, com os tubos em fila: largura = soma dos diâmetros externo
 - A viga limita a altura do tubo. Ela só bloqueia quando não sobra altura entre o fundo dela e o forro. Pilar, parede estrutural ou elemento não classificado que não desce até o forro segue a mesma regra e entra na contagem de vigas. [chamada do Claude]
 - Na partida, a viga só limita o eixo quando encosta no tubo, porque a prumada já desce ao lado dela. [chamada do Claude]
 - Trecho 1: uma rota de cada prumada ao shaft. Trecho 2: uma rota do shaft ao destino, com o maior DN e a maior declividade do grupo.
-- Para não ficar preso ao caminho curto e apertado, a busca guarda em cada ponto mais de uma chegada: a mais curta e as mais longas que chegam pelo menos 10 mm mais altas. Vale a rota viável mais curta; entre rotas com até 20 cm de diferença, que a grade não distingue, vale a de maior sobra. A grade e o ganho mínimo não esgotam todas as combinações; por isso, o descarte diz "nenhuma rota com queda encontrada". [chamada do Claude]
+- Para não ficar preso ao caminho curto e apertado, a busca guarda em cada ponto mais de uma chegada: a mais curta e as mais longas que ganham pelo menos 10 mm de altura ou de sobra. Vale a rota viável mais curta; entre rotas com até 20 cm de diferença, que a grade não distingue, vale a de maior sobra. A grade e o ganho mínimo não esgotam todas as combinações; por isso, o descarte diz "nenhuma rota com queda encontrada". [chamada do Claude]
 
 ### Queda
 
