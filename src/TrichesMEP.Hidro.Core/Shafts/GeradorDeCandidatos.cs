@@ -94,9 +94,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 .Select(p => "Parede no pavimento de baixo: " + p.Referencia));
             if (local.Apoio == null) avisos.Add("Solto no ambiente: pede aval da ARQ");
             // Já inserido é só o que está no mesmo lugar: o que apenas sobrepõe continua livre para ser escolhido.
-            string jaInserido = _sugeridos.FirstOrDefault(s => local.Coincide(s.Retangulo))?.Codigo;
-            avisos.AddRange(_sugeridos.Where(s => !local.Coincide(s.Retangulo) && Sobrepoe(s.Retangulo, contato))
-                .Select(s => "Sobrepõe o shaft sugerido " + s.Codigo));
+            string jaInserido = null;
+            foreach (ShaftExistente sugerido in _sugeridos)
+                if (local.Coincide(sugerido.Retangulo)) jaInserido = jaInserido ?? sugerido.Codigo;
+                else if (Sobrepoe(sugerido.Retangulo, contato)) avisos.Add("Sobrepõe o shaft sugerido " + sugerido.Codigo);
 
             // Do lado de fora da fachada não há entreforro.
             if (!pontos.All(p => _analisado.SobreOPiso(p) && _analisado.SobOTeto(p)))
@@ -114,13 +115,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var inicios = new List<double>();
             if (sobraMm < -Medida.Epsilon) return inicios;
 
-            var naDescida = AvancoAceitoMm(dimensoes);
+            var avancoNaDescida = AvancoAceitoMm(dimensoes);
             var rentes = new List<double>();
             foreach (var impedimento in _impedimentos)
             {
-                var (avancoMm, avancoNaProfundidadeMm) = SoImpedeADescida(impedimento.Motivo) ? naDescida : (0, 0);
-                foreach (var (deMm, ateMm) in face.ExtensoesNaFaixa(impedimento.Regiao, dimensoes.ProfundidadeMm, avancoNaProfundidadeMm))
-                    foreach (double inicioMm in new[] { deMm + avancoMm - larguraMm, ateMm - avancoMm })
+                var (naLarguraMm, naProfundidadeMm) = SoImpedeADescida(impedimento.Motivo) ? avancoNaDescida : (0, 0);
+                foreach (var (deMm, ateMm) in face.ExtensoesNaFaixa(impedimento.Regiao, dimensoes.ProfundidadeMm, naProfundidadeMm))
+                    foreach (double inicioMm in new[] { deMm + naLarguraMm - larguraMm, ateMm - naLarguraMm })
                         // A posição que cai fora da face, até o recuo de contato, vale a ponta.
                         if (inicioMm >= -RecuoDeContatoMm && inicioMm <= sobraMm + RecuoDeContatoMm)
                             rentes.Add(Math.Max(0, Math.Min(sobraMm, inicioMm)));
@@ -165,12 +166,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         /// <summary>Quanto a viga do piso e a estrutura de baixo podem avançar sob o shaft, em cada direção: a distância do
         /// tubo à borda menos os 30 mm que ele guarda do obstáculo. São 20 mm no tamanho sugerido, em que o tubo fica a 50 mm
-        /// da borda; mais num shaft maior e nada num justo.</summary>
+        /// da borda; mais num shaft maior e menos num mais justo.</summary>
         private (double NaLarguraMm, double NaProfundidadeMm) AvancoAceitoMm(DimensoesDoShaft dimensoes)
         {
+            double Aceito(double doTuboABordaMm) => Math.Max(0, doTuboABordaMm - GradeDeRotas.FolgaDeObstaculoMm);
             var (naLarguraMm, naProfundidadeMm) = dimensoes.DoTuboAsBordasMm(_prumadas);
-            return (Math.Max(0, naLarguraMm - GradeDeRotas.FolgaDeObstaculoMm),
-                Math.Max(0, naProfundidadeMm - GradeDeRotas.FolgaDeObstaculoMm));
+            return (Aceito(naLarguraMm), Aceito(naProfundidadeMm));
         }
 
         // Os outros motivos impedem o shaft inteiro, até a borda.
