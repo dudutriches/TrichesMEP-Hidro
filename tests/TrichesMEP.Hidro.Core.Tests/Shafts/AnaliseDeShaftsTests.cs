@@ -1,0 +1,520 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Threading;
+using TrichesMEP.Hidro.Core.Geometria;
+using TrichesMEP.Hidro.Core.Shafts;
+using Xunit;
+
+namespace TrichesMEP.Hidro.Core.Tests.Shafts
+{
+    /// <summary>Prumadas DN 100, com 110 mm por fora, a 1%, e descida de 80 mm na curva. No prédio fictício, o eixo parte de
+    /// 2865 e não pode descer de 2635. O pavimento de baixo é o mesmo prédio, do nível −3150 ao 0.</summary>
+    [Collection(EstudoDeReferenciaTests.ForaDoTesteDeDesempenho)]
+    public sealed class AnaliseDeShaftsTests
+    {
+        private const double AlturaDoPavimentoMm = 3150;
+
+        private static readonly Ponto NoAmbiente = new Ponto(4000, 1000, 0);
+        private static readonly Ponto[] FachadaLeste = PredioFicticio.Retangulo(9000, 0, 10000, 8000);
+        private static readonly Ponto[] DestinoNoMeio = PredioFicticio.Retangulo(8000, 3000, 9000, 4000);
+
+        private static PrumadaDeEntrada Prumada(string nome, double x, double y, double dnMm = 100, double? declividadePercentual = null,
+            RedeDaPrumada rede = RedeDaPrumada.Esgoto) => new PrumadaDeEntrada(nome, rede, new Ponto(x, y, 0), dnMm, null, declividadePercentual);
+
+        private static PavimentoLido Abaixo() => new PavimentoLido(-AlturaDoPavimentoMm, 0, PredioFicticio.Padrao().Elementos
+            .Select(e => new Prisma(e.Referencia, e.Categoria, e.Regiao, e.FundoMm - AlturaDoPavimentoMm, e.TopoMm - AlturaDoPavimentoMm))
+            .ToList());
+
+        /// <summary>O prédio com viga no teto e no piso, junto à fachada leste: nenhuma leitura da estrutura fica vazia.</summary>
+        private static PavimentoLido ComEstruturaCompleta() => PredioFicticio.Com(
+            PredioFicticio.Bloco("V1", CategoriaDoPrisma.Viga, 9700, 0, 9900, 8000, 2950, 3150),
+            PredioFicticio.Bloco("V0", CategoriaDoPrisma.Viga, 9700, 0, 9900, 8000, -500, 0));
+
+        private static Prisma ParedeAoNorte() => PredioFicticio.Bloco("W1", CategoriaDoPrisma.ParedeLeve, 2000, 6000, 8000, 6150, 0, 3000);
+
+        private static Prisma Forro(double topoMm) =>
+            PredioFicticio.Bloco("F1", CategoriaDoPrisma.Forro, 0, 0, 10000, 8000, topoMm - 50, topoMm);
+
+        /// <summary>Uma prumada em (1000, 4000) no prédio padrão, com o shaft sugerido para as prumadas, quando nada é dito.</summary>
+        private static PedidoDeAnalise Pedido(PavimentoLido analisado = null, PavimentoLido abaixo = null,
+            AlturasInformadas alturas = null, AlturasInformadas alturasDoAbaixo = null, PrumadaDeEntrada[] prumadas = null,
+            DimensoesDoShaft dimensoes = null, double descidaDaCurvaMm = AnaliseDeShafts.DescidaPadraoMm, Ponto[][] semShaft = null,
+            Ponto[][] semTubo = null, Ponto[][] destinos = null, Ponto[] usuario = null, string[] pendencias = null,
+            ShaftExistente[] existentes = null)
+        {
+            prumadas = prumadas ?? new[] { Prumada("A", 1000, 4000) };
+            return new PedidoDeAnalise(analisado ?? PredioFicticio.Padrao(), abaixo, alturas ?? AlturasInformadas.Nenhuma,
+                alturasDoAbaixo ?? AlturasInformadas.Nenhuma, prumadas, dimensoes ?? DimensoesDoShaft.Sugerir(prumadas),
+                descidaDaCurvaMm, Regioes(semShaft), Regioes(semTubo), Regioes(destinos), existentes ?? new ShaftExistente[0],
+                usuario ?? new Ponto[0],
+                pendencias ?? new string[0]);
+        }
+
+        private static RegiaoEmPlanta[] Regioes(Ponto[][] contornos) =>
+            (contornos ?? new Ponto[0][]).Select(c => new RegiaoEmPlanta(c)).ToArray();
+
+        private static ResultadoDaAnalise Analisar(PedidoDeAnalise pedido) => AnaliseDeShafts.Executar(pedido, null, CancellationToken.None);
+
+        private static bool Viavel(LocalAnalisado local) => local.Verificacao.Motivo == MotivoDeDescarte.Nenhum;
+
+        private static LocalAnalisado DoUsuario(ResultadoDaAnalise resultado) => resultado.Locais.Single(l => l.Local.DoUsuario);
+
+        private static LocalAnalisado ViavelDoUsuario(PedidoDeAnalise pedido)
+        {
+            LocalAnalisado local = DoUsuario(Analisar(pedido));
+            Assert.Equal(MotivoDeDescarte.Nenhum, local.Verificacao.Motivo);
+            return local;
+        }
+
+        private static IEnumerable<LocalAnalisado> Achados(ResultadoDaAnalise resultado) => resultado.Locais.Where(l => !l.Local.DoUsuario);
+
+        /// <summary>Local com uma rota só, para conferir a ordem sem rodar a análise.</summary>
+        private static LocalAnalisado ComRota(double comprimentoMm, double sobraMm, double x = 0) => new LocalAnalisado(
+            new LocalDeShaft(new Ponto(x, 0, 0), new Ponto(1, 0, 0), new DimensoesDoShaft(210, 210), null, -1, doUsuario: false),
+            new VerificacaoDoLocal(MotivoDeDescarte.Nenhum, null, null, new string[0]),
+            new[] { new Rota(new Ponto[0], comprimentoMm, sobraMm, new string[0], new string[0]) }, null, new string[0]);
+
+        private static string[] Retrato(IEnumerable<LocalAnalisado> locais) => locais.Select(l => FormattableString.Invariant(
+            $"{l.Local.Apoio} {l.Local.Face} {l.Local.Centro.X:R} {l.Local.Centro.Y:R} {l.Verificacao.Motivo} {l.ComprimentoMm:R} {l.SobraMm:R}"))
+            .ToArray();
+
+        private static void AssertRecusa(string trechoDoTexto, PedidoDeAnalise pedido)
+        {
+            string motivo = AnaliseDeShafts.MotivoParaNaoAnalisar(pedido);
+            Assert.Contains(trechoDoTexto, motivo);
+            Assert.Equal(motivo, Assert.Throws<InvalidOperationException>(() => Analisar(pedido)).Message);
+        }
+
+        private static string RecusaSoAoExecutar(PedidoDeAnalise pedido)
+        {
+            Assert.Null(AnaliseDeShafts.MotivoParaNaoAnalisar(pedido));
+            return Assert.Throws<InvalidOperationException>(() => Analisar(pedido)).Message;
+        }
+
+        [Fact]
+        public void SemPrumadaComRotaNaoAnalisa() => AssertRecusa("prumada",
+            Pedido(prumadas: new[] { Prumada("V", 1000, 4000, 75, rede: RedeDaPrumada.Ventilacao) }));
+
+        [Fact]
+        public void SemPeDireitoNaoAnalisa() => AssertRecusa("pé-direito", Pedido(PredioFicticio.SemForro()));
+
+        [Fact]
+        public void SemLajeNemAlturaInformadaNaoAnalisa() => AssertRecusa("até a laje", Pedido(PredioFicticio.SemLajeDoTeto()));
+
+        [Fact]
+        public void ForroAcimaDaLajeNaoAnalisa() => AssertRecusa("acima",
+            Pedido(alturas: new AlturasInformadas(3100, null, emTodoOPavimento: true)));
+
+        [Fact]
+        public void SemContornoNaoAnalisa()
+        {
+            var soOPilar = new PavimentoLido(0, AlturaDoPavimentoMm, new[]
+                { PredioFicticio.Bloco("P1", CategoriaDoPrisma.Pilar, 4850, 3850, 5150, 4150, 0, 3000) });
+            AssertRecusa("contorno", Pedido(soOPilar));
+        }
+
+        [Fact]
+        public void ShaftMenorQueOsTubosNaoAnalisa() => AssertRecusa("220 × 110", Pedido(
+            prumadas: new[] { Prumada("A", 1000, 4000), Prumada("B", 1000, 6000) }, dimensoes: new DimensoesDoShaft(219, 300)));
+
+        [Theory]
+        [InlineData(-1)]
+        [InlineData(double.NaN)]
+        public void DescidaDaCurvaInvalidaNaoAnalisa(double descidaDaCurvaMm) =>
+            AssertRecusa("descida da curva", Pedido(descidaDaCurvaMm: descidaDaCurvaMm));
+
+        [Fact]
+        public void DestinoSemPavimentoDeBaixoNaoAnalisa() => AssertRecusa("pavimento de baixo", Pedido(destinos: new[] { FachadaLeste }));
+
+        [Fact]
+        public void DestinoSemPeDireitoEmbaixoNaoAnalisa()
+        {
+            var semForro = new PavimentoLido(-AlturaDoPavimentoMm, 0, Abaixo().Elementos.Where(e => e.Referencia != "F1").ToList());
+            AssertRecusa("pé-direito", Pedido(abaixo: semForro, destinos: new[] { FachadaLeste }));
+        }
+
+        [Fact]
+        public void PavimentoDeBaixoSemDestinoNaoPrecisaDeAlturas()
+        {
+            var semForro = new PavimentoLido(-AlturaDoPavimentoMm, 0, Abaixo().Elementos.Where(e => e.Referencia != "F1").ToList());
+            Assert.Null(AnaliseDeShafts.MotivoParaNaoAnalisar(Pedido(abaixo: semForro)));
+        }
+
+        [Fact]
+        public void PrumadaPresaENomeada()
+        {
+            string texto = RecusaSoAoExecutar(Pedido(prumadas: new[] { Prumada("TQ-7", 5000, 2000) },
+                semTubo: new[] { PredioFicticio.Retangulo(4000, 1000, 6000, 3000) }));
+            Assert.Contains("TQ-7", texto);
+        }
+
+        [Fact]
+        public void SomaOsTrechosDeTodasAsPrumadas()
+        {
+            LocalAnalisado local = ViavelDoUsuario(Pedido(abaixo: Abaixo(),
+                prumadas: new[] { Prumada("A", 1000, 1000), Prumada("B", 1000, 6000) },
+                destinos: new[] { FachadaLeste }, usuario: new[] { NoAmbiente }));
+
+            Assert.Equal(2, local.Trecho1.Count);
+            Assert.InRange(local.Trecho1[0].ComprimentoMm, 2970, 2972);
+            Assert.InRange(local.Trecho1[1].ComprimentoMm, 6271, 6273);
+            Assert.InRange(local.Trecho2.ComprimentoMm, 4999, 5001);
+            Assert.Equal(local.Trecho1.Sum(r => r.ComprimentoMm) + local.Trecho2.ComprimentoMm, local.ComprimentoMm.Value, 6);
+            Assert.Equal(local.Trecho1.Append(local.Trecho2).Min(r => r.SobraMm), local.SobraMm.Value, 6);
+            Assert.InRange(local.SobraMm.Value, 167, 168);
+        }
+
+        [Fact]
+        public void Trecho2UsaOMaiorDnEAMaiorDeclividade()
+        {
+            Rota trecho2 = ViavelDoUsuario(Pedido(abaixo: Abaixo(),
+                prumadas: new[] { Prumada("A", 1000, 1000), Prumada("B", 1000, 6000, dnMm: 150, declividadePercentual: 2) },
+                destinos: new[] { FachadaLeste }, usuario: new[] { NoAmbiente })).Trecho2;
+
+            // DN 150 tem 160 mm por fora: o eixo sai 80 + 80 mm abaixo da laje de baixo, que tem o fundo em −150.
+            Assert.Equal(-310, trecho2.Pontos[0].Z, 6);
+            Assert.Equal(trecho2.ComprimentoMm * 2 / 100, trecho2.Pontos[0].Z - trecho2.Pontos[trecho2.Pontos.Count - 1].Z, 6);
+        }
+
+        [Fact]
+        public void OrdenaPorFaixaDepoisSobra()
+        {
+            LocalAnalisado curtoEApertado = ComRota(10100, 40), folgado = ComRota(10400, 90), longo = ComRota(10600, 200);
+            Assert.Equal(new[] { folgado, curtoEApertado, longo }, AnaliseDeShafts.Ordenar(new[] { longo, curtoEApertado, folgado }));
+        }
+
+        [Fact]
+        public void RuidoDaContaNaoDecideAOrdem()
+        {
+            LocalAnalisado aLeste = ComRota(10200, 90 + 1e-12, x: 2000), aOeste = ComRota(10200 + 1e-12, 90, x: 1000);
+            Assert.Equal(new[] { aOeste, aLeste }, AnaliseDeShafts.Ordenar(new[] { aLeste, aOeste }));
+        }
+
+        [Fact]
+        public void MesmaEntradaMesmoResultado()
+        {
+            PavimentoLido predio = PredioFicticio.Com(ParedeAoNorte());
+            var embaralhado = new PavimentoLido(predio.NivelMm, predio.NivelAcimaMm, predio.Elementos.Reverse().ToList());
+            var semShaft = new[] { PredioFicticio.Retangulo(4000, 3000, 5000, 5000) };
+            ResultadoDaAnalise primeiro = Analisar(Pedido(predio, semShaft: semShaft)),
+                segundo = Analisar(Pedido(predio, semShaft: semShaft)), doEmbaralhado = Analisar(Pedido(embaralhado, semShaft: semShaft));
+
+            Assert.NotEmpty(primeiro.Locais);
+            Assert.NotEmpty(primeiro.Descartados);
+            Assert.Equal(Retrato(primeiro.Locais), Retrato(segundo.Locais));
+            Assert.Equal(Retrato(primeiro.Locais), Retrato(doEmbaralhado.Locais));
+            Assert.Equal(Retrato(primeiro.Descartados), Retrato(doEmbaralhado.Descartados));
+        }
+
+        [Fact]
+        public void RemoveVizinhosDaMesmaFace()
+        {
+            List<LocalAnalisado> achados = Achados(Analisar(Pedido(PredioFicticio.Com(ParedeAoNorte()),
+                prumadas: new[] { Prumada("A", 1000, 1000) }))).ToList();
+
+            // São 58 locais viáveis, e os da parede ficam a 250 mm um do outro.
+            Assert.Equal(20, achados.Count);
+            Assert.All(achados, a => Assert.All(
+                achados.Where(b => b != a && b.Local.Apoio == a.Local.Apoio && b.Local.Face == a.Local.Face),
+                b => Assert.True(Math.Abs(a.Local.Centro.X - b.Local.Centro.X) + Math.Abs(a.Local.Centro.Y - b.Local.Centro.Y) > 499.999)));
+        }
+
+        [Fact]
+        public void PontoDoUsuarioReprovadoFicaNaLista()
+        {
+            ResultadoDaAnalise resultado = Analisar(Pedido(usuario: new[] { NoAmbiente },
+                semShaft: new[] { PredioFicticio.Retangulo(3000, 0, 5000, 2000) }));
+
+            LocalAnalisado doUsuario = resultado.Locais.Last();
+            Assert.True(doUsuario.Local.DoUsuario);
+            Assert.Equal(MotivoDeDescarte.AreaSemShaft, doUsuario.Verificacao.Motivo);
+            Assert.Null(doUsuario.ComprimentoMm);
+            Assert.Null(doUsuario.SobraMm);
+            Assert.Empty(doUsuario.Trecho1);
+            Assert.Null(doUsuario.Trecho2);
+            Assert.All(Achados(resultado), l => Assert.True(Viavel(l)));
+            Assert.NotEmpty(Achados(resultado));
+            Assert.DoesNotContain(resultado.Descartados, l => l.Local.DoUsuario);
+        }
+
+        [Fact]
+        public void DescartadosSoTemLocaisAchadosEReprovados()
+        {
+            ResultadoDaAnalise resultado = Analisar(Pedido(semShaft: new[] { PredioFicticio.Retangulo(4000, 3000, 5000, 5000) }));
+
+            Assert.NotEmpty(resultado.Descartados);
+            Assert.All(resultado.Descartados, l =>
+            {
+                Assert.Equal(MotivoDeDescarte.AreaSemShaft, l.Verificacao.Motivo);
+                Assert.Null(l.ComprimentoMm);
+            });
+            Assert.All(resultado.Locais, l => Assert.True(Viavel(l)));
+        }
+
+        [Fact]
+        public void LocalReprovadoNaoAceitaRota()
+        {
+            LocalAnalisado viavel = ComRota(1000, 100);
+            Assert.Throws<ArgumentException>(() => new LocalAnalisado(viavel.Local,
+                new VerificacaoDoLocal(MotivoDeDescarte.SemQueda, "A", null, new string[0]), viavel.Trecho1, null, new string[0]));
+        }
+
+        [Fact]
+        public void ShaftSugeridoContinuaMarcadoDepoisDasRotas()
+        {
+            var sugerido = new ShaftExistente("SH-01", SituacaoDoShaft.Sugerido, PredioFicticio.Retangulo(3895, 895, 4105, 1105));
+            // Com o forro a 170 mm da laje, o local fica sem queda: a marca tem de passar pela reprovação.
+            foreach (PavimentoLido predio in new[] { PredioFicticio.Padrao(), PredioFicticio.Com(Forro(2830)) })
+                Assert.Equal("SH-01", DoUsuario(Analisar(Pedido(predio, usuario: new[] { NoAmbiente },
+                    existentes: new[] { sugerido }))).Verificacao.JaInserido);
+        }
+
+        [Fact]
+        public void PontoDoUsuarioNaoSaiPorVizinhanca()
+        {
+            // O clique encosta na face oeste do pilar, a 50 mm de um local achado nela.
+            ResultadoDaAnalise resultado = Analisar(Pedido(usuario: new[] { new Ponto(4645, 3995, 0) }));
+
+            LocalAnalisado doUsuario = DoUsuario(resultado);
+            Assert.True(Viavel(doUsuario));
+            Assert.Contains(Achados(resultado), l => l.Local.Apoio == doUsuario.Local.Apoio && l.Local.Face == doUsuario.Local.Face &&
+                Math.Abs(l.Local.Centro.Y - doUsuario.Local.Centro.Y) <= 100 && Math.Abs(l.Local.Centro.X - doUsuario.Local.Centro.X) < 1);
+        }
+
+        [Theory]
+        [InlineData(2715, 15, true)]
+        [InlineData(2710, 20, false)]
+        public void SobraPequenaAvisa(double peDireitoMm, double sobraMm, bool avisa)
+        {
+            // A prumada e o clique no centro de uma célula: a rota tem comprimento zero.
+            var noCentroDaCelula = new Ponto(1050, 1050, 0);
+            LocalAnalisado local = ViavelDoUsuario(Pedido(PredioFicticio.SemForro(), alturas: new AlturasInformadas(peDireitoMm, null, false),
+                prumadas: new[] { Prumada("A", noCentroDaCelula.X, noCentroDaCelula.Y) }, usuario: new[] { noCentroDaCelula }));
+
+            Assert.Equal(sobraMm, local.SobraMm.Value, 6);
+            Assert.Equal(avisa, local.Avisos.Any(a => a.Contains("Sobra de queda")));
+            if (avisa) Assert.Contains(local.Avisos, a => a.Contains("15 mm"));
+            Assert.Contains("Solto no ambiente: pede aval da ARQ", local.Avisos);
+        }
+
+        [Fact]
+        public void ComAEstruturaLidaEhConferido()
+        {
+            ResultadoDaAnalise resultado = Analisar(Pedido(ComEstruturaCompleta()));
+            Assert.True(resultado.Conferido);
+            Assert.Empty(resultado.Pendencias);
+            Assert.NotEmpty(resultado.Locais);
+        }
+
+        [Theory]
+        [InlineData("V1", "viga do teto")]
+        [InlineData("V0", "viga do piso")]
+        [InlineData("L0", "laje do piso")]
+        public void SemEstruturaLidaNaoEhConferido(string faltando, string oQueFalta)
+        {
+            PavimentoLido completo = ComEstruturaCompleta();
+            var predio = new PavimentoLido(completo.NivelMm, completo.NivelAcimaMm,
+                completo.Elementos.Where(e => e.Referencia != faltando).ToList());
+
+            ResultadoDaAnalise resultado = Analisar(Pedido(predio));
+
+            Assert.False(resultado.Conferido);
+            Assert.Contains(oQueFalta, Assert.Single(resultado.Pendencias));
+        }
+
+        [Fact]
+        public void SemLajeUsaAAlturaInformada()
+        {
+            ResultadoDaAnalise resultado = Analisar(Pedido(PredioFicticio.SemLajeDoTeto(), alturas: new AlturasInformadas(null, 2900, false)));
+
+            // Dois locais viáveis em cada face do pilar, a 90 mm um do outro: fica um por face.
+            Assert.Equal(4, resultado.Locais.Count);
+            Assert.InRange(resultado.Locais[0].ComprimentoMm.Value, 3770, 3772);
+            Assert.InRange(resultado.Locais[0].SobraMm.Value, 92, 93);
+            Assert.False(resultado.Conferido);
+            Assert.Contains(resultado.Pendencias, p => p.Contains("laje do teto"));
+        }
+
+        [Fact]
+        public void PendenciaDaLeituraMarcaOResultado()
+        {
+            const string pendencia = "Vínculo \"EST\" descarregado: vigas não conferidas";
+            ResultadoDaAnalise resultado = Analisar(Pedido(ComEstruturaCompleta(), pendencias: new[] { pendencia }));
+            Assert.False(resultado.Conferido);
+            Assert.Equal(new[] { pendencia }, resultado.Pendencias);
+        }
+
+        [Fact]
+        public void DestinoInalcancavelDizQueEDestino()
+        {
+            var cerca = new[]
+            {
+                PredioFicticio.Retangulo(7400, 2400, 9600, 2600), PredioFicticio.Retangulo(7400, 4400, 9600, 4600),
+                PredioFicticio.Retangulo(7400, 2400, 7600, 4600), PredioFicticio.Retangulo(9400, 2400, 9600, 4600),
+            };
+            LocalAnalisado local = DoUsuario(Analisar(Pedido(abaixo: Abaixo(), destinos: new[] { DestinoNoMeio }, semTubo: cerca,
+                usuario: new[] { NoAmbiente })));
+
+            Assert.Equal(MotivoDeDescarte.SemRota, local.Verificacao.Motivo);
+            Assert.Equal("destino", local.Verificacao.Referencia);
+            Assert.Empty(local.Trecho1);
+            Assert.Null(local.ComprimentoMm);
+        }
+
+        [Fact]
+        public void DestinoSemEspacoEhRecusado()
+        {
+            string texto = RecusaSoAoExecutar(Pedido(abaixo: Abaixo(), destinos: new[] { DestinoNoMeio },
+                semTubo: new[] { PredioFicticio.Retangulo(7500, 2500, 9500, 4500) }, usuario: new[] { NoAmbiente }));
+            Assert.Contains("destino", texto);
+        }
+
+        [Fact]
+        public void ValeODestinoMaisProximo()
+        {
+            LocalAnalisado local = ViavelDoUsuario(Pedido(abaixo: Abaixo(),
+                destinos: new[] { PredioFicticio.Retangulo(4400, 900, 4600, 1100), DestinoNoMeio },
+                semTubo: new[] { PredioFicticio.Retangulo(4200, 700, 4900, 1300) }, usuario: new[] { new Ponto(3500, 1000, 0) }));
+
+            Ponto chegada = local.Trecho2.Pontos[local.Trecho2.Pontos.Count - 1];
+            Assert.InRange(chegada.X, 8000, 9000);
+            Assert.InRange(chegada.Y, 3000, 4000);
+            Assert.InRange(local.Trecho2.ComprimentoMm, 5327, 5329);
+            Assert.InRange(local.Trecho1[0].ComprimentoMm, 4064, 4066);
+        }
+
+        [Theory]
+        [InlineData(false, false, 5000)]
+        [InlineData(true, false, 9338)]
+        [InlineData(false, true, 5000)]
+        public void AreaSemTuboValeNoPavimentoDeBaixo(bool semTubo, bool semShaft, double trecho2Mm)
+        {
+            var area = new[] { PredioFicticio.Retangulo(5500, 0, 6500, 6000) };
+            LocalAnalisado local = ViavelDoUsuario(Pedido(abaixo: Abaixo(), prumadas: new[] { Prumada("A", 1000, 1000) },
+                destinos: new[] { FachadaLeste }, semTubo: semTubo ? area : null, semShaft: semShaft ? area : null,
+                usuario: new[] { NoAmbiente }));
+
+            Assert.InRange(local.Trecho2.ComprimentoMm, trecho2Mm - 1, trecho2Mm + 1);
+            Assert.InRange(local.Trecho1[0].ComprimentoMm, 2970, 2972);
+        }
+
+        [Fact]
+        public void AreaSemTuboTambemEAreaSemShaft()
+        {
+            LocalAnalisado local = DoUsuario(Analisar(Pedido(usuario: new[] { NoAmbiente },
+                semTubo: new[] { PredioFicticio.Retangulo(3900, 900, 4100, 1100) })));
+            Assert.Equal(MotivoDeDescarte.AreaSemShaft, local.Verificacao.Motivo);
+        }
+
+        [Fact]
+        public void VentilacaoAvisaQueNaoFoiTracada()
+        {
+            PrumadaDeEntrada esgoto = Prumada("A", 1000, 4000), ventilacao = Prumada("CV-3", 1000, 6000, 75, rede: RedeDaPrumada.Ventilacao);
+            var dimensoes = new DimensoesDoShaft(400, 210);
+            ResultadoDaAnalise semEla = Analisar(Pedido(prumadas: new[] { esgoto }, dimensoes: dimensoes, usuario: new[] { NoAmbiente }));
+            ResultadoDaAnalise comEla = Analisar(Pedido(prumadas: new[] { esgoto, ventilacao }, dimensoes: dimensoes,
+                usuario: new[] { NoAmbiente }));
+
+            Assert.Contains(comEla.Avisos, a => a.Contains("ventilação") && a.Contains("CV-3"));
+            Assert.DoesNotContain(semEla.Avisos, a => a.Contains("ventilação"));
+            Assert.Single(DoUsuario(comEla).Trecho1);
+            Assert.Equal(DoUsuario(semEla).ComprimentoMm, DoUsuario(comEla).ComprimentoMm);
+        }
+
+        [Fact]
+        public void EntreforroBaixoAvisaQuantoFalta()
+        {
+            var naPrumada = new Ponto(1000, 4000, 0);
+            ResultadoDaAnalise resultado = Analisar(Pedido(PredioFicticio.Com(Forro(2830)), usuario: new[] { naPrumada }));
+
+            Assert.Contains(resultado.Avisos, a => a.Contains("170 mm") && a.Contains("220 mm") && a.Contains("10 mm por metro"));
+            Assert.DoesNotContain(resultado.Locais, Viavel);
+            Assert.Equal(MotivoDeDescarte.SemQueda, DoUsuario(resultado).Verificacao.Motivo);
+            Assert.Equal("A", DoUsuario(resultado).Verificacao.Referencia);
+        }
+
+        [Fact]
+        public void EntreforroQueBastaNaSaidaNaoAvisa() =>
+            Assert.DoesNotContain(Analisar(Pedido(PredioFicticio.Com(Forro(2780)))).Avisos, a => a.Contains("entreforro"));
+
+        [Fact]
+        public void PartidaDeslocadaAvisa()
+        {
+            // A 20 mm da face oeste do pilar: a célula da prumada é bloqueada.
+            ResultadoDaAnalise resultado = Analisar(Pedido(prumadas: new[] { Prumada("TQ-7", 4830, 4000) }));
+
+            Assert.Contains("TQ-7", Assert.Single(resultado.Avisos));
+            Assert.NotEmpty(resultado.Locais);
+        }
+
+        [Fact]
+        public void PisoNaCotaDoNivelAvisa() =>
+            Assert.Contains("Onde não há piso acabado lido, as alturas partem da cota do nível.",
+                Analisar(Pedido(PredioFicticio.SemPiso())).Avisos);
+
+        [Fact]
+        public void ProgressoVaiAteOFim()
+        {
+            var avancos = new Avancos();
+            AnaliseDeShafts.Executar(Pedido(abaixo: Abaixo(), destinos: new[] { FachadaLeste }), avancos, CancellationToken.None);
+
+            Assert.Equal(avancos.Fracoes.OrderBy(f => f), avancos.Fracoes);
+            Assert.Equal(1, avancos.Fracoes.Last(), 6);
+            Assert.True(avancos.Fracoes.Count > 1);
+        }
+
+        [Fact]
+        public void CancelamentoInterrompe()
+        {
+            var cancelado = new CancellationTokenSource();
+            cancelado.Cancel();
+            Assert.Throws<OperationCanceledException>(() => AnaliseDeShafts.Executar(Pedido(), null, cancelado.Token));
+        }
+
+        /// <summary>Pavimento de 30 × 30 m com seis vigas de fachada a fachada, cada uma com um fundo, 16 pilares e 12 paredes.
+        /// O de baixo é igual, e o destino fica junto à fachada leste.</summary>
+        [Fact]
+        public void PavimentoGrandeEmAteDezSegundos()
+        {
+            const double ladoMm = 30000, limiteS = 10;
+            IEnumerable<Prisma> Elementos(double nivelMm)
+            {
+                Prisma Bloco(string referencia, CategoriaDoPrisma categoria, double x0, double y0, double x1, double y1, double fundoMm,
+                    double topoMm) => PredioFicticio.Bloco(referencia, categoria, x0, y0, x1, y1, nivelMm + fundoMm, nivelMm + topoMm);
+                yield return Bloco("L0", CategoriaDoPrisma.Laje, 0, 0, ladoMm, ladoMm, -150, 0);
+                yield return Bloco("L1", CategoriaDoPrisma.Laje, 0, 0, ladoMm, ladoMm, 3000, 3150);
+                yield return Bloco("F1", CategoriaDoPrisma.Forro, 0, 0, ladoMm, ladoMm, 2500, 2550);
+                yield return Bloco("A1", CategoriaDoPrisma.Piso, 0, 0, ladoMm, ladoMm, -50, 0);
+                for (int i = 0; i < 6; i++)
+                    yield return Bloco($"V{i}", CategoriaDoPrisma.Viga, 4000 + 4400 * i, 0, 4200 + 4400 * i, ladoMm, 2800 + 20 * i, 3150);
+                for (int i = 0; i < 16; i++)
+                    yield return Bloco($"P{i}", CategoriaDoPrisma.Pilar, 2000 + 8000 * (i % 4), 2000 + 8000 * (i / 4),
+                        2300 + 8000 * (i % 4), 2300 + 8000 * (i / 4), 0, 3000);
+                for (int i = 0; i < 12; i++)
+                    yield return Bloco($"W{i}", CategoriaDoPrisma.ParedeLeve, 5000 + 8000 * (i % 3), 6000 + 6000 * (i / 3),
+                        9000 + 8000 * (i % 3), 6150 + 6000 * (i / 3), 0, 3000);
+            }
+            PrumadaDeEntrada[] prumadas = Enumerable.Range(0, 12)
+                .Select(i => Prumada($"TQ-{i + 1}", 11050 + 1500 * (i % 4), 13050 + 1500 * (i / 4))).ToArray();
+            PedidoDeAnalise pedido = Pedido(new PavimentoLido(0, AlturaDoPavimentoMm, Elementos(0).ToList()),
+                new PavimentoLido(-AlturaDoPavimentoMm, 0, Elementos(-AlturaDoPavimentoMm).ToList()), prumadas: prumadas,
+                destinos: new[] { PredioFicticio.Retangulo(27000, 12000, 29000, 16000) });
+
+            var relogio = Stopwatch.StartNew();
+            ResultadoDaAnalise resultado = Analisar(pedido);
+            relogio.Stop();
+
+            Assert.NotEmpty(resultado.Locais);
+            Assert.All(resultado.Locais, l => Assert.Equal(12, l.Trecho1.Count));
+            Assert.True(relogio.Elapsed.TotalSeconds <= limiteS, $"A análise levou {relogio.Elapsed.TotalSeconds:0.0} s.");
+        }
+
+        private sealed class Avancos : IProgress<double>
+        {
+            public List<double> Fracoes { get; } = new List<double>();
+            public void Report(double fracao) => Fracoes.Add(fracao);
+        }
+    }
+}

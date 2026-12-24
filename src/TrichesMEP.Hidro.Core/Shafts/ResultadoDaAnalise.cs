@@ -1,0 +1,64 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace TrichesMEP.Hidro.Core.Shafts
+{
+    /// <summary>Um local depois da análise: a conferência dele e, quando é viável, as rotas e as medidas da lista.</summary>
+    public sealed class LocalAnalisado
+    {
+        /// <param name="trecho1">Uma rota por prumada. Vazio no local reprovado.</param>
+        /// <param name="trecho2">Nulo sem destino e no local reprovado.</param>
+        /// <param name="avisos">Os da verificação e os da análise.</param>
+        public LocalAnalisado(LocalDeShaft local, VerificacaoDoLocal verificacao, IReadOnlyList<Rota> trecho1, Rota trecho2,
+            IReadOnlyList<string> avisos)
+        {
+            if (verificacao.Motivo != MotivoDeDescarte.Nenhum && (trecho1.Count > 0 || trecho2 != null))
+                throw new ArgumentException("O local reprovado não tem rota.");
+            Local = local; Verificacao = verificacao; Trecho2 = trecho2;
+            Trecho1 = trecho1.ToList().AsReadOnly(); Avisos = avisos.ToList().AsReadOnly();
+            List<Rota> rotas = trecho2 == null ? Trecho1.ToList() : Trecho1.Append(trecho2).ToList();
+            if (rotas.Count > 0) ComprimentoMm = rotas.Sum(r => r.ComprimentoMm);
+            SobraMm = rotas.Min(r => (double?)r.SobraMm);
+            Vigas = rotas.SelectMany(r => r.Vigas).Distinct().ToList().AsReadOnly();
+            Travessias = rotas.SelectMany(r => r.ParedesAtravessadas).Distinct().ToList().AsReadOnly();
+        }
+
+        public LocalDeShaft Local { get; }
+        /// <summary>Com os motivos geométricos e os da rota: sem rota e sem queda.</summary>
+        public VerificacaoDoLocal Verificacao { get; }
+        public IReadOnlyList<Rota> Trecho1 { get; }
+        public Rota Trecho2 { get; }
+        public IReadOnlyList<string> Avisos { get; }
+        /// <summary>Soma dos trechos, em planta. Nulo no local reprovado, que não tem rota.</summary>
+        public double? ComprimentoMm { get; }
+        /// <summary>A menor entre os trechos. Nula no local reprovado.</summary>
+        public double? SobraMm { get; }
+        /// <summary>De todos os trechos, sem repetir.</summary>
+        public IReadOnlyList<string> Vigas { get; }
+        public IReadOnlyList<string> Travessias { get; }
+
+        internal bool Viavel => Verificacao.Motivo == MotivoDeDescarte.Nenhum;
+    }
+
+    public sealed class ResultadoDaAnalise
+    {
+        public ResultadoDaAnalise(IReadOnlyList<LocalAnalisado> locais, IReadOnlyList<LocalAnalisado> descartados,
+            IReadOnlyList<string> pendencias, IReadOnlyList<string> avisos)
+        {
+            Locais = locais.ToList().AsReadOnly(); Descartados = descartados.ToList().AsReadOnly();
+            Pendencias = pendencias.ToList().AsReadOnly(); Avisos = avisos.ToList().AsReadOnly();
+        }
+
+        /// <summary>Na ordem da lista: os viáveis, sem vizinhos na mesma face e até o limite, e todos os pontos do usuário,
+        /// mesmo reprovados.</summary>
+        public IReadOnlyList<LocalAnalisado> Locais { get; }
+        /// <summary>Só locais achados. O que saiu por vizinhança ou pelo limite da lista não é descarte.</summary>
+        public IReadOnlyList<LocalAnalisado> Descartados { get; }
+        /// <summary>O que não pôde ser conferido, da leitura e da estrutura que faltou.</summary>
+        public IReadOnlyList<string> Pendencias { get; }
+        /// <summary>Da análise inteira, e não de um local.</summary>
+        public IReadOnlyList<string> Avisos { get; }
+        public bool Conferido => Pendencias.Count == 0;
+    }
+}
