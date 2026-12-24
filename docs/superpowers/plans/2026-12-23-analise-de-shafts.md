@@ -853,6 +853,7 @@ internal static class FamiliaShaft
     internal static FamilySymbol CarregarSeFaltar(Document doc);       // exige transação aberta; nunca substitui
     internal static IEnumerable<FamilyInstance> Instancias(Document doc);   // as do projeto inteiro, em ordem de id
     internal static IReadOnlyList<ShaftExistente> Existentes(Document doc, Level nivel);
+    internal static Parameter Parametro(FamilyInstance instancia, Guid guid);   // leitura e gravação; recusa a família alheia
 }
 public static class TextoDeShafts                                      // no Core; a Task 9 acrescenta os outros textos
 {
@@ -864,7 +865,7 @@ public static class TextoDeShafts                                      // no Cor
 - [ ] **Step 2:** ajustar os dois scripts, o csproj (`familias\*.rfa`, `PreserveNewest`) e o `.gitignore`, com o nome exato (`!src/TrichesMEP.Hidro/familias/Shaft_Sugerido_TrichesMEP.rfa`): `*.rfa` deixaria entrar a `.0001.rfa`. Rodar os três testes de script. Esperado: tudo passa.
 - [ ] **Step 3:** implementar `TextoDeShafts.SituacaoDe` e `FamiliaShaft`, com os GUIDs da família. Parâmetro lido sempre pelo GUID.
 - [ ] **Step 4:** compilar, rodar as suítes e fazer um commit para o pacote e outro para `FamiliaShaft`.
-- [ ] **Step 5, em etapa separada:** com autorização do usuário e o Revit aberto por ele, criar a família pela skill `revit-families`, conforme a seção "Família" da spec, com o construtor em `familias/desenvolvimento/`. Origem no centro do retângulo, no piso; largura no eixo X. Verificar flexão com 210 × 210 × 2400, 530 × 210 × 3000 e 1500 × 400 × 6000. Até a `.rfa` entrar, o empacotador recusa o pacote.
+- [ ] **Step 5, em etapa separada:** com autorização do usuário e o Revit aberto por ele, criar a família pela skill `revit-families`, conforme a seção "Família" da spec, com o construtor em `familias/desenvolvimento/`. Origem no centro do retângulo, no piso; largura no eixo X. Verificar flexão com 210 × 210 × 2400, 530 × 210 × 3000 e 1500 × 400 × 6000. Até a `.rfa` entrar, o empacotador recusa o pacote. Nessa etapa entra em `FamiliaShaftTests` o teste que lê `familias/desenvolvimento/especificacao.json` e compara, campo a campo, os dez GUIDs com as constantes de `FamiliaShaft`.
 
 **Portão do usuário:** aprovar a aparência da família em planta e em 3D.
 
@@ -875,8 +876,8 @@ public static class TextoDeShafts                                      // no Cor
 ### Task 9: Prévia, janela e sessão
 
 **Files:**
-- Create: `Revit/Shafts/PreviaShafts.cs`, `Revit/Shafts/SessaoShafts.cs`, `Janelas/JanelaShafts.cs`, `Comandos/AnalisarShafts.cs`, `src/TrichesMEP.Hidro.Core/Shafts/TextoDeShafts.cs`
-- Modify: `Comandos/{ConectarPrumada,DiagnosticoRede,EstudosPreliminares,OneClickModelling,TracarRamal,VentilarRamal}.cs`, `Comandos/FerramentasMep/ExecucaoDeFerramenta.cs`, `Revit/ModelagemHidrossanitaria/{SessaoImplantacao,SessaoTracadoRamal}.cs`
+- Create: `Revit/Shafts/PreviaShafts.cs`, `Revit/Shafts/SessaoShafts.cs`, `Janelas/JanelaShafts.cs`, `Comandos/AnalisarShafts.cs`
+- Modify: `src/TrichesMEP.Hidro.Core/Shafts/TextoDeShafts.cs`, `Comandos/{ConectarPrumada,DiagnosticoRede,EstudosPreliminares,OneClickModelling,TracarRamal,VentilarRamal}.cs`, `Comandos/FerramentasMep/ExecucaoDeFerramenta.cs`, `Revit/ModelagemHidrossanitaria/{SessaoImplantacao,SessaoTracadoRamal}.cs`
 - Test: `tests/TrichesMEP.Hidro.Tests/IsolamentoDeSessoesTests.cs`, `JanelaShaftsTests.cs`, `tests/TrichesMEP.Hidro.Core.Tests/Shafts/TextoDeShaftsTests.cs`
 
 **Interfaces:**

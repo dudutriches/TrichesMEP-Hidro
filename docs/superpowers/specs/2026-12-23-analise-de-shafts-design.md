@@ -240,7 +240,7 @@ O Core recebe um retrato do pavimento e devolve o resultado. O add-in lê, mostr
 
 - Botão grande **Analisar Shafts**, id `AnalisarShafts`, no painel Estudos Preliminares, depois de Estudos. Ícone próprio `analisar-shafts`; a arte está **[pendente]** e a release espera por ela.
 - Mudam juntos: `faixa.json`, `faixa-padrao.json`, `Proxies.cs`, `FaixaDefTests` e a sequência de ids do `tools/empacotar.ps1`.
-- O pacote ganha a pasta `familias/`, conferida por SHA-256. `empacotar.ps1` e `instalar.ps1` recusam `.rfa` hoje e mudam juntos, só para essa pasta. O `.gitignore` recusa `.rfa` e ganha exceção só para `familias/`.
+- O pacote ganha a pasta `familias/`, conferida por SHA-256. `empacotar.ps1` e `instalar.ps1` recusam `.rfa` hoje e mudam juntos, só para essa pasta. O `.gitignore` recusa `.rfa` e ganha exceção só para `src/TrichesMEP.Hidro/familias/Shaft_Sugerido_TrichesMEP.rfa`, pelo nome exato.
 - O proxy novo exige instalar com o Revit fechado e `-AtualizarLoader`.
 - Atualizar README, CHANGELOG, `docs/HOMOLOGACAO.md` e um guia curto da ferramenta.
 
