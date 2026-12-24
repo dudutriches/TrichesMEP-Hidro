@@ -148,6 +148,22 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             string texto = RecusaSoAoExecutar(Pedido(prumadas: new[] { Prumada("TQ-7", 5000, 2000) },
                 semTubo: new[] { PredioFicticio.Retangulo(4000, 1000, 6000, 3000) }));
             Assert.Contains("TQ-7", texto);
+            Assert.Contains("presa", texto);
+        }
+
+        [Theory]
+        [InlineData(100, 2850, "150 mm", "220 mm")]
+        [InlineData(150, 2800, "200 mm", "270 mm")]
+        public void EntreforroQueNaoDaPartidaRecusaComOsNumeros(double dnMm, double topoDoForroMm, string entreforro, string naSaida)
+        {
+            string texto = RecusaSoAoExecutar(Pedido(PredioFicticio.Com(Forro(topoDoForroMm)),
+                prumadas: new[] { Prumada("TQ-7", 1000, 4000, dnMm) }));
+
+            Assert.Contains("TQ-7", texto);
+            Assert.Contains(entreforro, texto);
+            Assert.Contains(naSaida, texto);
+            Assert.Contains("10 mm por metro", texto);
+            Assert.DoesNotContain("presa", texto);
         }
 
         [Fact]

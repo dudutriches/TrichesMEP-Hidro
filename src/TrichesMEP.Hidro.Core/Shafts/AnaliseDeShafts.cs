@@ -24,7 +24,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             MotivoDoPedido(pedido) ?? MotivoDasAlturas(AlturasDoAnalisado(pedido), AlturasDoAbaixo(pedido));
 
         /// <summary>Recusa com <see cref="InvalidOperationException"/> e o texto para o usuário quando não pode analisar,
-        /// quando uma prumada fica presa e quando nenhum destino tem espaço para o tubo.</summary>
+        /// quando uma prumada fica presa ou sem entreforro para sair e quando nenhum destino tem espaço para o tubo.</summary>
         /// <param name="progresso">Fração concluída, de 0 a 1. Pode ser nulo.</param>
         public static ResultadoDaAnalise Executar(PedidoDeAnalise pedido, IProgress<double> progresso, CancellationToken cancelar)
         {
@@ -60,8 +60,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
                         prumada.DiametroNoShaftMm, pedido.DescidaDaCurvaMm);
                 BuscaDeRotas busca = BuscaDeRotas.DaPrumada(grade, prumada.Ponto, prumada.DeclividadePercentual, cancelar);
                 if (!busca.TemPartida)
-                    throw new InvalidOperationException($"A prumada {prumada.Nome} está presa: não há espaço livre para o tubo perto " +
-                        "dela. Confira a laje e o forro nesse ponto.");
+                    // Com o entreforro baixo, o defeito é do pavimento, e conferir o ponto da prumada não resolve.
+                    throw new InvalidOperationException(
+                        EntreforroBaixo(alturas, prumada, pedido.DescidaDaCurvaMm) is string entreforro
+                            ? $"A prumada {prumada.Nome} não tem por onde sair. {entreforro}"
+                            : $"A prumada {prumada.Nome} está presa: não há espaço livre para o tubo perto dela. Confira a laje " +
+                              "e o forro nesse ponto.");
                 if (busca.PartidaDeslocada)
                     avisos.Add($"A prumada {prumada.Nome} não tem espaço livre onde está: a rota dela parte do mais próximo.");
                 foreach (LocalEmAnalise local in locais.Where(l => l.Viavel))
@@ -151,14 +155,21 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 avisos.Add($"A ventilação não foi traçada e só ocupa espaço no shaft: {string.Join(", ", ventilacao)}.");
 
             // É aviso, e não recusa, porque o maior entreforro vem de uma amostra do pavimento.
-            PrumadaDeEntrada maisGrossa = comRota.OrderByDescending(p => p.DiametroNoShaftMm)
-                .ThenByDescending(p => p.DeclividadePercentual).First();
-            double naSaidaMm = maisGrossa.DiametroNoShaftMm + pedido.DescidaDaCurvaMm + GradeDeRotas.FolgaDeObstaculoMm;
-            if (alturas.Entreforro.MaximoMm < naSaidaMm)
-                avisos.Add($"O maior entreforro do pavimento tem {Numero(alturas.Entreforro.MaximoMm)} mm. O tubo de " +
-                    $"{Numero(maisGrossa.DiametroNoShaftMm)} mm precisa de {Numero(naSaidaMm)} mm na saída da prumada e de mais " +
-                    $"{Numero(maisGrossa.DeclividadePercentual * 10)} mm por metro de rota.");
+            string entreforro = EntreforroBaixo(alturas, comRota.OrderByDescending(p => p.DiametroNoShaftMm)
+                .ThenByDescending(p => p.DeclividadePercentual).First(), pedido.DescidaDaCurvaMm);
+            if (entreforro != null) avisos.Add(entreforro);
             return avisos;
+        }
+
+        /// <summary>O entreforro que há, o que o tubo precisa na saída da prumada e a queda por metro; nulo quando o maior
+        /// entreforro do pavimento basta na saída.</summary>
+        private static string EntreforroBaixo(AlturasDoPavimento alturas, PrumadaDeEntrada prumada, double descidaDaCurvaMm)
+        {
+            double naSaidaMm = prumada.DiametroNoShaftMm + descidaDaCurvaMm + GradeDeRotas.FolgaDeObstaculoMm;
+            return alturas.Entreforro.MaximoMm >= naSaidaMm ? null :
+                $"O maior entreforro do pavimento tem {Numero(alturas.Entreforro.MaximoMm)} mm. O tubo de " +
+                $"{Numero(prumada.DiametroNoShaftMm)} mm precisa de {Numero(naSaidaMm)} mm na saída da prumada e de mais " +
+                $"{Numero(prumada.DeclividadePercentual * 10)} mm por metro de rota.";
         }
 
         private static IEnumerable<string> PendenciasDaEstrutura(PavimentoLido analisado)

@@ -638,7 +638,7 @@ public static class AnaliseDeShafts
 ```
 
 Regras que a assinatura não mostra:
-- `Executar` recusa com `InvalidOperationException` e o texto para o usuário quando `MotivoParaNaoAnalisar` não é nulo ou quando uma prumada não tem célula de partida; nesse caso, cita o nome dela e pede para conferir a laje e o forro ali. Recusa também quando nenhum destino tem célula livre (`TemPartida` falso em `DoDestino`), e o texto pede para aumentar a área do destino ou mudá-la de lugar.
+- `Executar` recusa com `InvalidOperationException` e o texto para o usuário quando `MotivoParaNaoAnalisar` não é nulo ou quando uma prumada não tem célula de partida; nesse caso, cita o nome dela e pede para conferir a laje e o forro ali. Se o maior entreforro do pavimento é menor que o que essa prumada precisa na saída, o defeito é do pavimento: a recusa cita o nome dela e traz os três números do aviso de entreforro baixo, no lugar de mandar conferir o ponto. Recusa também quando nenhum destino tem célula livre (`TemPartida` falso em `DoDestino`), e o texto pede para aumentar a área do destino ou mudá-la de lugar.
 - Geometria primeiro; só os locais que passam vão às rotas. As áreas sem tubo valem nos dois trechos e também contam como área sem shaft.
 - Uma busca por vez na memória: para cada prumada com rota, busca, consulta os locais que restam e solta a busca. O local que falha sai das prumadas seguintes, com `Referencia` = nome da prumada, ou "destino" no trecho 2.
 - Grade reaproveitada entre prumadas do mesmo `DiametroNoShaftMm`. O trecho 2 usa o maior diâmetro e a maior declividade entre as prumadas com rota.
@@ -655,6 +655,7 @@ Regras que a assinatura não mostra:
 |---|---|
 | `SemPrumadaComRotaNaoAnalisa`, `SemPeDireitoNaoAnalisa`, `SemLajeNemAlturaInformadaNaoAnalisa`, `ForroAcimaDaLajeNaoAnalisa`, `SemContornoNaoAnalisa`, `ShaftMenorQueOsTubosNaoAnalisa`, `DestinoSemPavimentoDeBaixoNaoAnalisa`, `DestinoSemPeDireitoEmbaixoNaoAnalisa` | `MotivoParaNaoAnalisar` diz o que fazer, e `Executar` recusa com o mesmo texto |
 | `PrumadaPresaENomeada` | `MotivoParaNaoAnalisar` nulo; `Executar` recusa citando o nome da prumada |
+| `EntreforroQueNaoDaPartidaRecusaComOsNumeros` | DN 100 com entreforro de 150 mm e DN 150 com 200 mm: recusa com o nome da prumada, o entreforro, o necessário na saída (220 e 270 mm) e 10 mm por metro, sem "presa" |
 | `SomaOsTrechosDeTodasAsPrumadas` | comprimento = soma dos trechos 1 + trecho 2 |
 | `Trecho2UsaOMaiorDnEAMaiorDeclividade` | grupo DN 100 a 1% e DN 150 a 2%: trecho 2 com DN 150 a 2% |
 | `OrdenaPorFaixaDepoisSobra` | 10,1 m com sobra 40 mm fica depois de 10,4 m com 90 mm e antes de 10,6 m com 200 mm |
