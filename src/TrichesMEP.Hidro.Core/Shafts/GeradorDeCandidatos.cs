@@ -7,7 +7,7 @@ using static TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.ContornoImplantacao;
 namespace TrichesMEP.Hidro.Core.Shafts
 {
     /// <summary>Onde um shaft pode ficar no pavimento: os locais encostados em pilar e parede, o ponto do usuário e os motivos
-    /// geométricos de descarte. Não calcula rota.</summary>
+    /// geométricos de descarte. Não calcula rota. A geometria de cada face fica em <see cref="FaceDeApoio"/>.</summary>
     public sealed class GeradorDeCandidatos
     {
         private const double PassoNaFaceMm = 250;
@@ -18,7 +18,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private readonly PavimentoLido _analisado;
         private readonly IReadOnlyList<ShaftExistente> _existentes;
         private readonly IReadOnlyList<PrumadaDeEntrada> _prumadas;
-        private readonly IReadOnlyList<Face> _faces;
+        private readonly IReadOnlyList<FaceDeApoio> _faces;
         private readonly IReadOnlyList<Prisma> _paredesLevesAbaixo;
         // Na ordem de MotivoDeDescarte: vale o primeiro que o local sobrepõe.
         private readonly IReadOnlyList<(MotivoDeDescarte Motivo, string Referencia, RegiaoEmPlanta Regiao)> _impedimentos;
@@ -27,8 +27,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public GeradorDeCandidatos(PavimentoLido analisado, PavimentoLido abaixo, IReadOnlyList<RegiaoEmPlanta> areasSemShaft,
             IReadOnlyList<ShaftExistente> existentes, IReadOnlyList<PrumadaDeEntrada> prumadas)
         {
+            if (prumadas == null || prumadas.Count == 0)
+                throw new ArgumentException("O shaft precisa de ao menos uma prumada.", nameof(prumadas));
             _analisado = analisado; _existentes = existentes; _prumadas = prumadas;
-            _faces = analisado.Apoios.SelectMany(FacesDe).ToList();
+            _faces = analisado.Apoios.SelectMany(FaceDeApoio.De).ToList();
             _paredesLevesAbaixo = DoPavimento(abaixo, CategoriaDoPrisma.ParedeLeve);
 
             var escadas = analisado.Da(CategoriaDoPrisma.Escada).Concat(DoPavimento(abaixo, CategoriaDoPrisma.Escada));
@@ -47,44 +49,33 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 .Concat(Impedimentos(MotivoDeDescarte.EstruturaAbaixo, estruturaAbaixo)).ToList();
         }
 
-        /// <summary>Em cada face de apoio com comprimento para o shaft: nos dois cantos e a cada passo entre eles.</summary>
-        public IReadOnlyList<LocalDeShaft> Gerar(DimensoesDoShaft dimensoes)
-        {
-            var locais = new List<LocalDeShaft>();
-            foreach (Face face in _faces)
-            {
-                double sobraMm = face.ComprimentoMm - dimensoes.LarguraMm;
-                if (sobraMm < -Medida.Epsilon) continue;
-                for (double inicioMm = 0; inicioMm < sobraMm - Medida.Epsilon; inicioMm += PassoNaFaceMm)
-                    locais.Add(face.Local(inicioMm + dimensoes.LarguraMm / 2, dimensoes, doUsuario: false));
-                locais.Add(face.Local(face.ComprimentoMm - dimensoes.LarguraMm / 2, dimensoes, doUsuario: false));
-            }
-            return locais.AsReadOnly();
-        }
+        /// <summary>Em cada face de apoio com comprimento para o shaft, um local em cada posição dela.</summary>
+        public IReadOnlyList<LocalDeShaft> Gerar(DimensoesDoShaft dimensoes) => _faces.SelectMany(face =>
+            CentrosNaFaceMm(face, dimensoes).Select(centroMm => face.Local(centroMm, dimensoes, doUsuario: false))).ToList().AsReadOnly();
 
-        /// <summary>O clique encosta na face mais próxima, até o alcance; mais longe, o shaft fica solto onde foi clicado.</summary>
+        /// <summary>O clique encosta numa face ao alcance, no primeiro lugar tentado que não sai obstruído e está à vista
+        /// dele; sem nenhum, no primeiro tentado. Longe de toda face, o shaft fica solto onde foi clicado.</summary>
         public LocalDeShaft DoUsuario(Ponto clique, DimensoesDoShaft dimensoes)
         {
-            var maisProxima = _faces.Select(f => (Face: f, Posicao: f.Medir(clique, dimensoes.ProfundidadeMm)))
-                .Where(m => m.Posicao.DistanciaMm <= EncostoDoUsuarioMm)
-                // No empate, quando o retângulo cobre as duas faces de uma parede fina, vale a do lado do clique.
-                .OrderBy(m => m.Posicao.DistanciaMm).ThenBy(m => m.Posicao.AoPlanoMm).FirstOrDefault();
-            if (maisProxima.Face == null) return new LocalDeShaft(clique, new Ponto(1, 0, 0), dimensoes, null, -1, doUsuario: true);
-
-            // Em face mais curta que o shaft, o centro só não passa das pontas dela.
-            double comprimentoMm = maisProxima.Face.ComprimentoMm;
-            double margemMm = comprimentoMm >= dimensoes.LarguraMm - Medida.Epsilon ? dimensoes.LarguraMm / 2 : 0;
-            double centroNaFaceMm = Math.Max(margemMm, Math.Min(comprimentoMm - margemMm, maisProxima.Posicao.AoLongoMm));
-            return maisProxima.Face.Local(centroNaFaceMm, dimensoes, doUsuario: true);
+            // O que está sob o clique não esconde lugar nenhum: clicar dentro da parede vale.
+            List<RegiaoEmPlanta> obstaculos = _impedimentos
+                .Where(i => i.Motivo == MotivoDeDescarte.Obstruido && !i.Regiao.Cobre(clique, RecuoDeContatoMm))
+                .Select(i => i.Regiao).ToList();
+            LocalDeShaft primeiro = null;
+            foreach (LocalDeShaft local in Tentativas(clique, dimensoes))
+            {
+                primeiro = primeiro ?? local;
+                if (Verificar(local).Motivo != MotivoDeDescarte.Obstruido &&
+                    !obstaculos.Any(o => o.Sobrepoe(new[] { clique, local.Centro }))) return local;
+            }
+            return primeiro ?? new LocalDeShaft(clique, new Ponto(1, 0, 0), dimensoes, null, -1, doUsuario: true);
         }
 
         /// <summary>Só os motivos geométricos. As rotas e a queda são de quem analisa.</summary>
         public VerificacaoDoLocal Verificar(LocalDeShaft local)
         {
-            // Até 50 mm, o tubo fica longe da borda: o que avança sob o shaft até sobrar a folga do tubo não impede a descida.
-            double avancoAceitoMm = Math.Max(0, Math.Min(DimensoesDoShaft.FolgaDoTuboMm, local.Dimensoes.DoTuboABordaMm(_prumadas))
-                - GradeDeRotas.FolgaDeObstaculoMm);
-            Ponto[] contato = local.Recuado(RecuoDeContatoMm), descida = local.Recuado(RecuoDeContatoMm + avancoAceitoMm);
+            Ponto[] contato = local.Recuado(RecuoDeContatoMm);
+            Ponto[] descida = local.Recuado(RecuoDeContatoMm + AvancoAceitoMm(local.Dimensoes));
             Ponto[] pontos = NovePontos(contato);
 
             var avisos = new List<string>();
@@ -97,11 +88,70 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
             // Do lado de fora da fachada não há entreforro.
             if (!pontos.All(p => _analisado.SobreOPiso(p) && _analisado.SobOTeto(p)))
-                return new VerificacaoDoLocal(MotivoDeDescarte.ForaDaLaje, null, jaInserido, avisos.AsReadOnly());
-            var impedimento = _impedimentos.FirstOrDefault(i =>
-                i.Regiao.Sobrepoe(i.Motivo < MotivoDeDescarte.VigaDoPiso ? contato : descida));
-            return new VerificacaoDoLocal(impedimento.Motivo, impedimento.Referencia, jaInserido, avisos.AsReadOnly());
+                return new VerificacaoDoLocal(MotivoDeDescarte.ForaDaLaje, null, jaInserido, avisos);
+            var impedimento = _impedimentos.FirstOrDefault(i => i.Regiao.Sobrepoe(SoImpedeADescida(i.Motivo) ? descida : contato));
+            return new VerificacaoDoLocal(impedimento.Motivo, impedimento.Referencia, jaInserido, avisos);
         }
+
+        /// <summary>Os centros do shaft ao longo de uma face com comprimento para ele, do início ao fim: as duas pontas, rente
+        /// a cada impedimento que entra na faixa do shaft, de um lado e do outro, e os passos a um passo ou mais de toda
+        /// posição rente. Assim, todo vão livre em que o shaft cabe tem um local encostado em cada lado.</summary>
+        private List<double> CentrosNaFaceMm(FaceDeApoio face, DimensoesDoShaft dimensoes)
+        {
+            double larguraMm = dimensoes.LarguraMm, sobraMm = face.ComprimentoMm - larguraMm;
+            var inicios = new List<double>();
+            if (sobraMm < -Medida.Epsilon) return inicios;
+
+            double avancoNaDescidaMm = AvancoAceitoMm(dimensoes);
+            var rentes = new List<double>();
+            foreach (var impedimento in _impedimentos)
+            {
+                double avancoMm = SoImpedeADescida(impedimento.Motivo) ? avancoNaDescidaMm : 0;
+                var extensao = face.ExtensaoNaFaixa(impedimento.Regiao, dimensoes.ProfundidadeMm, RecuoDeContatoMm + avancoMm);
+                if (extensao == null) continue;
+                rentes.Add(extensao.Value.DeMm + avancoMm - larguraMm);
+                rentes.Add(extensao.Value.AteMm - avancoMm);
+            }
+            rentes.RemoveAll(inicioMm => inicioMm < -Medida.Epsilon || inicioMm > sobraMm + Medida.Epsilon);
+
+            // Duas paredes com a mesma borda, ou uma delas na ponta da face, dão uma posição só.
+            foreach (double inicioMm in new[] { 0, sobraMm }.Concat(rentes))
+                if (!inicios.Any(i => Math.Abs(i - inicioMm) <= Medida.Epsilon)) inicios.Add(inicioMm);
+            for (double passoMm = PassoNaFaceMm; passoMm < sobraMm - Medida.Epsilon; passoMm += PassoNaFaceMm)
+                if (rentes.All(r => Math.Abs(r - passoMm) >= PassoNaFaceMm - Medida.Epsilon)) inicios.Add(passoMm);
+            return inicios.OrderBy(i => i).Select(i => i + larguraMm / 2).ToList();
+        }
+
+        /// <summary>Os lugares de Meu ponto, na ordem de tentativa: as faces ao alcance, da mais próxima à mais distante e,
+        /// em cada uma, o retângulo centrado no clique, que desliza para caber, e depois as posições da face, da mais próxima
+        /// do clique à mais distante, enquanto ele estiver ao alcance da borda do shaft ao longo dela.</summary>
+        private IEnumerable<LocalDeShaft> Tentativas(Ponto clique, DimensoesDoShaft dimensoes)
+        {
+            double meiaLarguraMm = dimensoes.LarguraMm / 2;
+            var aoAlcance = _faces.Select(f => (Face: f, Clique: f.Medir(clique, dimensoes.ProfundidadeMm)))
+                .Where(m => m.Clique.DistanciaMm <= EncostoDoUsuarioMm)
+                // No empate, quando o retângulo cobre as duas faces de uma parede fina, vale a do lado do clique.
+                .OrderBy(m => m.Clique.DistanciaMm).ThenBy(m => m.Clique.AoPlanoMm);
+            foreach (var (face, noClique) in aoAlcance)
+            {
+                // Em face mais curta que o shaft, o centro só não passa das pontas dela.
+                double margemMm = face.ComprimentoMm >= dimensoes.LarguraMm - Medida.Epsilon ? meiaLarguraMm : 0;
+                yield return face.Local(Math.Max(margemMm, Math.Min(face.ComprimentoMm - margemMm, noClique.AoLongoMm)),
+                    dimensoes, doUsuario: true);
+                foreach (double centroMm in CentrosNaFaceMm(face, dimensoes)
+                    .Where(c => Math.Abs(c - noClique.AoLongoMm) <= meiaLarguraMm + EncostoDoUsuarioMm)
+                    .OrderBy(c => Math.Abs(c - noClique.AoLongoMm)))
+                    yield return face.Local(centroMm, dimensoes, doUsuario: true);
+            }
+        }
+
+        /// <summary>Quanto a viga do piso e a estrutura de baixo podem avançar sob o shaft. Até 50 mm, o tubo fica longe da
+        /// borda: o que avança até sobrar a folga do tubo não impede a descida.</summary>
+        private double AvancoAceitoMm(DimensoesDoShaft dimensoes) => Math.Max(0,
+            Math.Min(DimensoesDoShaft.FolgaDoTuboMm, dimensoes.DoTuboABordaMm(_prumadas)) - GradeDeRotas.FolgaDeObstaculoMm);
+
+        // Os outros motivos impedem o shaft inteiro, até a borda.
+        private static bool SoImpedeADescida(MotivoDeDescarte motivo) => motivo >= MotivoDeDescarte.VigaDoPiso;
 
         private static IReadOnlyList<Prisma> DoPavimento(PavimentoLido pavimento, params CategoriaDoPrisma[] categorias) =>
             pavimento == null ? Array.Empty<Prisma>() : pavimento.Da(categorias);
@@ -121,8 +171,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private static Ponto Meio(Ponto a, Ponto b) => new Ponto((a.X + b.X) / 2, (a.Y + b.Y) / 2, 0);
 
         /// <summary>O retângulo do vão, alinhado ao lado maior e estendido para os dois lados só na perpendicular a ele.</summary>
-        private static RegiaoEmPlanta FrenteDoVao(IReadOnlyList<Ponto> contorno)
+        private static RegiaoEmPlanta FrenteDoVao(IReadOnlyList<Ponto> doVao)
         {
+            // Um vértice no meio do lado maior não pode fazer o menor passar por maior.
+            List<Ponto> contorno = FaceDeApoio.Cantos(doVao);
             int maior = Enumerable.Range(0, contorno.Count)
                 .OrderByDescending(i => Medida.Horizontal(contorno[i], contorno[(i + 1) % contorno.Count])).First();
             Ponto origem = contorno[maior];
@@ -135,55 +187,6 @@ namespace TrichesMEP.Hidro.Core.Shafts
             double atrasMm = naFrente.Min() - FrenteDoVaoMm, adianteMm = naFrente.Max() + FrenteDoVaoMm;
             return new RegiaoEmPlanta(new[]
                 { Em(noLado.Min(), atrasMm), Em(noLado.Max(), atrasMm), Em(noLado.Max(), adianteMm), Em(noLado.Min(), adianteMm) });
-        }
-
-        /// <summary>As faces do contorno externo, em sentido anti-horário. Vértice repetido ou alinhado não divide a face.</summary>
-        private static IEnumerable<Face> FacesDe(Prisma apoio)
-        {
-            IReadOnlyList<Ponto> contorno = apoio.Regiao.Contorno;
-            List<Ponto> distintos = contorno.Where((p, i) =>
-                Medida.Horizontal(p, contorno[(i + contorno.Count - 1) % contorno.Count]) > Tolerancia).ToList();
-            List<Ponto> cantos = distintos.Where((p, i) => Medida.Horizontal(p, Projetar(p,
-                distintos[(i + distintos.Count - 1) % distintos.Count], distintos[(i + 1) % distintos.Count])) > Tolerancia).ToList();
-            double areaDupla = 0;
-            for (int i = 1; i + 1 < cantos.Count; i++)
-                areaDupla += Cross(Vetor(cantos[0], cantos[i]), Vetor(cantos[0], cantos[i + 1]));
-            if (areaDupla < 0) cantos.Reverse();
-            return cantos.Select((canto, i) => new Face(apoio.Referencia, i, canto, cantos[(i + 1) % cantos.Count]));
-        }
-
-        /// <summary>Face vertical de um apoio, vista em planta. O lado de fora fica à direita de quem vai do início ao fim.</summary>
-        private sealed class Face
-        {
-            private readonly string _apoio;
-            private readonly int _indice;
-            private readonly Ponto _inicio, _direcao, _paraFora;
-
-            internal Face(string apoio, int indice, Ponto inicio, Ponto fim)
-            {
-                _apoio = apoio; _indice = indice; _inicio = inicio;
-                ComprimentoMm = Medida.Horizontal(inicio, fim);
-                _direcao = Unitario(Vetor(inicio, fim)).Value;
-                _paraFora = LocalDeShaft.Frente(_direcao);
-            }
-
-            internal double ComprimentoMm { get; }
-
-            /// <summary>O local encostado por fora, com o centro a esta distância do início da face.</summary>
-            internal LocalDeShaft Local(double centroNaFaceMm, DimensoesDoShaft dimensoes, bool doUsuario) => new LocalDeShaft(
-                Somar(Somar(_inicio, _direcao, centroNaFaceMm), _paraFora, dimensoes.ProfundidadeMm / 2),
-                _direcao, dimensoes, _apoio, _indice, doUsuario);
-
-            /// <summary>Onde o clique cai em relação à face. A distância conta, na perpendicular, da borda do retângulo centrado
-            /// no clique e, ao longo da face, do próprio clique: um shaft comprido clicado além da ponta não é puxado para ela.</summary>
-            internal (double DistanciaMm, double AoPlanoMm, double AoLongoMm) Medir(Ponto clique, double profundidadeMm)
-            {
-                Ponto doInicio = Vetor(_inicio, clique);
-                double aoLongoMm = Dot(doInicio, _direcao), aoPlanoMm = Math.Abs(Dot(doInicio, _paraFora));
-                double alemDaPontaMm = Math.Max(0, Math.Max(-aoLongoMm, aoLongoMm - ComprimentoMm));
-                double daBordaMm = Math.Max(0, aoPlanoMm - profundidadeMm / 2);
-                return (Math.Sqrt(alemDaPontaMm * alemDaPontaMm + daBordaMm * daBordaMm), aoPlanoMm, aoLongoMm);
-            }
         }
     }
 }

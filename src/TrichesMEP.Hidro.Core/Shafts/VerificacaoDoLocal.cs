@@ -1,6 +1,8 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using TrichesMEP.Hidro.Core.Geometria;
+using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 
 namespace TrichesMEP.Hidro.Core.Shafts
 {
@@ -14,6 +16,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
     {
         public ShaftExistente(string codigo, SituacaoDoShaft situacao, IReadOnlyList<Ponto> retangulo)
         {
+            if (!ContornoImplantacao.Valido(retangulo))
+                throw new ArgumentException($"O retângulo do shaft {codigo} precisa de três ou mais pontos finitos e de uma área.",
+                    nameof(retangulo));
             Codigo = codigo; Situacao = situacao; Retangulo = retangulo.ToList().AsReadOnly();
         }
 
@@ -22,11 +27,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public IReadOnlyList<Ponto> Retangulo { get; }
     }
 
+    /// <summary>O que a conferência de um local achou: o primeiro motivo de descarte, quem o causou e os avisos.</summary>
     public sealed class VerificacaoDoLocal
     {
         public VerificacaoDoLocal(MotivoDeDescarte motivo, string referencia, string jaInserido, IReadOnlyList<string> avisos)
         {
-            Motivo = motivo; Referencia = referencia; JaInserido = jaInserido; Avisos = avisos;
+            Motivo = motivo; Referencia = referencia; JaInserido = jaInserido; Avisos = avisos.ToList().AsReadOnly();
         }
 
         public MotivoDeDescarte Motivo { get; }

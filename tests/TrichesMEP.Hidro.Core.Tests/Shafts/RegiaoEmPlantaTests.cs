@@ -58,6 +58,23 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void CaixaEnvolventeNaoBastaParaSobrepor()
+        {
+            RegiaoEmPlanta emL = PredioFicticio.EmLSemLaje().Elementos.Single(e => e.Referencia == "A1").Regiao;
+            Assert.False(emL.Sobrepoe(PredioFicticio.Retangulo(6000, 5000, 7000, 6000))); // no canto vazio do L
+            Assert.True(emL.Sobrepoe(PredioFicticio.Retangulo(3000, 5000, 7000, 6000)));
+        }
+
+        [Fact]
+        public void PoligonoEncostadoPorForaDaCaixaSobrepoe()
+        {
+            // as bordas se tocam até 0,1 mm: a caixa envolvente não pode recusar antes disso
+            var parede = new RegiaoEmPlanta(PredioFicticio.Retangulo(3000, 0, 3090, 4000));
+            Assert.True(parede.Sobrepoe(PredioFicticio.Retangulo(3090.05, 1000, 3300, 2000)));
+            Assert.False(parede.Sobrepoe(PredioFicticio.Retangulo(3090.5, 1000, 3300, 2000)));
+        }
+
+        [Fact]
         public void SegmentoQueAtravessaSobrepoe()
         {
             var parede = new RegiaoEmPlanta(PredioFicticio.Retangulo(3000, 0, 3090, 4000));

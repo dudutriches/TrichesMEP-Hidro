@@ -10,7 +10,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
     public sealed class PrumadaDeEntrada
     {
         private const double DnMinimoDoDesvioMm = 100;
-        // Sem o diâmetro externo lido, vale o do tubo de esgoto desse DN.
+        // Sem o diâmetro externo lido, DN + 10 é estimativa a favor da segurança, não o externo do tubo: abaixo de DN 100 ele é menor.
         private const double DoDnAoExternoMm = 10;
 
         public PrumadaDeEntrada(string nome, RedeDaPrumada rede, Ponto ponto, double dnMm, double? diametroExternoMm,

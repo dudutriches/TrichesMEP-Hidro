@@ -11,7 +11,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public LocalDeShaft(Ponto centro, Ponto direcao, DimensoesDoShaft dimensoes, string apoio, int face, bool doUsuario)
         {
             if (!Medida.Finito(centro)) throw new ArgumentException("O centro do shaft precisa ser finito.", nameof(centro));
-            Centro = centro;
+            Centro = new Ponto(centro.X, centro.Y, 0); // em planta: o clique traz a cota da vista
             Direcao = Unitario(direcao)
                 ?? throw new ArgumentException("A direção do shaft precisa de comprimento em planta.", nameof(direcao));
             Dimensoes = dimensoes ?? throw new ArgumentNullException(nameof(dimensoes));

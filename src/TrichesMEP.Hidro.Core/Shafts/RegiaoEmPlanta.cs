@@ -58,10 +58,25 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 }
         }
 
-        /// <summary>Encostar conta; um polígono inteiro dentro de um furo, não. Aceita também um segmento, com dois pontos.</summary>
+        /// <summary>Encostar conta; um polígono inteiro dentro de um furo, não. Aceita também um segmento, com dois pontos.
+        /// A caixa envolvente recusa antes porque cada local de shaft faz esta pergunta a todos os impedimentos.</summary>
         public bool Sobrepoe(IReadOnlyList<Ponto> poligono) =>
-            ContornoImplantacao.Sobrepoe(Contorno, poligono) &&
+            ChegaACaixa(poligono) && ContornoImplantacao.Sobrepoe(Contorno, poligono) &&
             !Furos.Any(f => ContornoImplantacao.Interior(poligono[0], f) && !ContornoImplantacao.BordasSeTocam(poligono, f));
+
+        // Fica fora quando todos os pontos estão do mesmo lado da caixa, além da tolerância em que duas bordas se tocam.
+        private bool ChegaACaixa(IReadOnlyList<Ponto> poligono)
+        {
+            const double alcanceMm = ContornoImplantacao.Tolerancia;
+            bool aOeste = true, aLeste = true, aoSul = true, aoNorte = true;
+            for (int i = 0; i < poligono.Count; i++)
+            {
+                Ponto p = poligono[i];
+                aOeste &= p.X < _minimo.X - alcanceMm; aLeste &= p.X > _maximo.X + alcanceMm;
+                aoSul &= p.Y < _minimo.Y - alcanceMm; aoNorte &= p.Y > _maximo.Y + alcanceMm;
+            }
+            return !(aOeste || aLeste || aoSul || aoNorte);
+        }
 
         private static IReadOnlyList<Ponto> Copiar(IReadOnlyList<Ponto> contorno, string parametro)
         {
