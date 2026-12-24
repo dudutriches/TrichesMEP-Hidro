@@ -1,0 +1,93 @@
+using System;
+using TrichesMEP.Hidro.Core.Shafts;
+using Xunit;
+using static TrichesMEP.Hidro.Core.Shafts.FaseDaAnalise;
+
+namespace TrichesMEP.Hidro.Core.Tests.Shafts
+{
+    public sealed class EstadoDeShaftsTests
+    {
+        private static EstadoDeShafts Em(FaseDaAnalise fase)
+        {
+            var estado = new EstadoDeShafts();
+            if (fase == Encerrada) estado.Encerrar();
+            if (fase == SemResultado || fase == Encerrada) return estado;
+            estado.Iniciar();
+            if (fase == Cancelando) estado.Cancelar();
+            if (fase == ComResultado || fase == Desatualizada) estado.Terminar(comResultado: true);
+            if (fase == Desatualizada) estado.Mudou();
+            Assert.Equal(fase, estado.Fase);
+            return estado;
+        }
+
+        private static FaseDaAnalise Depois(FaseDaAnalise de, Action<EstadoDeShafts> fato)
+        {
+            EstadoDeShafts estado = Em(de);
+            fato(estado);
+            return estado.Fase;
+        }
+
+        // Colunas: Iniciar, Cancelar, Mudou, Terminar com resultado, Terminar sem resultado.
+        [Theory]
+        [InlineData(SemResultado, Calculando, SemResultado, SemResultado, SemResultado, SemResultado)]
+        [InlineData(Calculando, Calculando, Cancelando, Calculando, ComResultado, SemResultado)]
+        [InlineData(Cancelando, Cancelando, Cancelando, Cancelando, SemResultado, SemResultado)]
+        [InlineData(ComResultado, Calculando, ComResultado, Desatualizada, ComResultado, ComResultado)]
+        [InlineData(Desatualizada, Calculando, Desatualizada, Desatualizada, Desatualizada, Desatualizada)]
+        [InlineData(Encerrada, Encerrada, Encerrada, Encerrada, Encerrada, Encerrada)]
+        public void CadaFatoLevaAFaseDaTabela(FaseDaAnalise de, FaseDaAnalise aoIniciar, FaseDaAnalise aoCancelar,
+            FaseDaAnalise aoMudar, FaseDaAnalise aoTerminarCom, FaseDaAnalise aoTerminarSem)
+        {
+            Assert.Equal(aoIniciar, Depois(de, e => e.Iniciar()));
+            Assert.Equal(aoCancelar, Depois(de, e => e.Cancelar()));
+            Assert.Equal(aoMudar, Depois(de, e => e.Mudou()));
+            Assert.Equal(aoTerminarCom, Depois(de, e => e.Terminar(comResultado: true)));
+            Assert.Equal(aoTerminarSem, Depois(de, e => e.Terminar(comResultado: false)));
+            Assert.Equal(Encerrada, Depois(de, e => e.Encerrar()));
+        }
+
+        [Theory]
+        [InlineData(SemResultado, true, false, false)]
+        [InlineData(Calculando, false, true, false)]
+        [InlineData(Cancelando, false, false, false)]
+        [InlineData(ComResultado, true, false, true)]
+        [InlineData(Desatualizada, true, false, false)]
+        [InlineData(Encerrada, false, false, false)]
+        public void CadaFaseDizOQueAceita(FaseDaAnalise fase, bool analisar, bool cancelar, bool inserir)
+        {
+            Assert.Equal(analisar, Em(fase).PodeAnalisar);
+            Assert.Equal(analisar, Em(fase).Iniciar());
+            Assert.Equal(cancelar, Em(fase).Cancelar());
+            Assert.Equal(inserir, Em(fase).PodeInserir);
+        }
+
+        [Fact]
+        public void MudancaNoMeioDoCalculoDeixaOResultadoDesatualizado()
+        {
+            EstadoDeShafts estado = Em(Calculando);
+            estado.Mudou();
+            estado.Terminar(comResultado: true);
+            Assert.Equal(Desatualizada, estado.Fase);
+        }
+
+        [Fact]
+        public void MudancaAntesDeAnalisarNaoDesatualizaOResultado()
+        {
+            EstadoDeShafts estado = Em(Desatualizada);
+            estado.Mudou();
+            estado.Iniciar();
+            estado.Terminar(comResultado: true);
+            Assert.Equal(ComResultado, estado.Fase);
+        }
+
+        [Fact]
+        public void CancelarVenceOResultadoQueChegaDepois()
+        {
+            EstadoDeShafts estado = Em(Calculando);
+            estado.Mudou();
+            estado.Cancelar();
+            estado.Terminar(comResultado: true);
+            Assert.Equal(SemResultado, estado.Fase);
+        }
+    }
+}

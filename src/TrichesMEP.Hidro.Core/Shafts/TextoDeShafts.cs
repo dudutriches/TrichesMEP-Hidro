@@ -1,16 +1,138 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using TrichesMEP.Hidro.Core.Geometria;
+using static TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TextoTracadoRamal;
 
 namespace TrichesMEP.Hidro.Core.Shafts
 {
     /// <summary>Textos do Analisar Shafts.</summary>
     public static class TextoDeShafts
     {
+        private const string EntrePartes = "   ", NenhumServiu = "Nenhum local serviu.";
+        // A referência que AnaliseDeShafts dá ao local que não alcança o destino.
+        private const string Destino = "destino";
+        // A partir do leste, em sentido anti-horário, a cada 45°.
+        private static readonly string[] Faces = { "leste", "nordeste", "norte", "noroeste", "oeste", "sudoeste", "sul", "sudeste" };
+
         /// <summary>A situação pelo nome escrito na família. Vazia ou desconhecida conta como Sugerido.</summary>
         public static SituacaoDoShaft SituacaoDe(string texto) =>
             // Enum.TryParse leria "1" como Aprovado.
             Enum.GetValues(typeof(SituacaoDoShaft)).Cast<SituacaoDoShaft>()
                 .Where(s => string.Equals(s.ToString(), texto?.Trim(), StringComparison.OrdinalIgnoreCase))
                 .DefaultIfEmpty(SituacaoDoShaft.Sugerido).First();
+
+        public static string DaRede(RedeDaPrumada rede) => rede switch
+        {
+            RedeDaPrumada.Servico => "Serviço",
+            RedeDaPrumada.Ventilacao => "Ventilação",
+            _ => rede.ToString(), // os outros dois nomes não têm acento
+        };
+
+        /// <summary>"0,30 a 0,45 m (lido)". Sem medida, "não lido".</summary>
+        public static string DaFaixa(FaixaDeAltura faixa)
+        {
+            if (faixa == null) return "não lido";
+            string minimo = Metros(faixa.MinimoMm, "0.00"), maximo = Metros(faixa.MaximoMm, "0.00");
+            return $"{(minimo == maximo ? minimo : $"{minimo} a {maximo}")} m " +
+                (faixa.Origem == OrigemDaMedida.Informada ? "(informado)" : "(lido)");
+        }
+
+        /// <summary>O apoio e a face, que é para onde olha a frente do shaft: norte é +Y do modelo, e leste, +X.</summary>
+        public static string DoLocal(LocalDeShaft local)
+        {
+            if (local.Apoio == null) return local.DoUsuario ? "Meu ponto, solto" : "Solto no ambiente";
+            Ponto frente = LocalDeShaft.Frente(local.Direcao);
+            int setor = (int)Math.Round(Math.Atan2(frente.Y, frente.X) * 4 / Math.PI); // de −4 a 4
+            return $"{(local.DoUsuario ? "Meu ponto, " : "")}{local.Apoio}, face {Faces[(setor + Faces.Length) % Faces.Length]}";
+        }
+
+        /// <summary>A sobra em milímetros inteiros, para baixo: 19,97 dá 19, e −135,8, −136. É a única conta de arredondamento da
+        /// sobra, para a lista e a família inserida dizerem o mesmo. Nula no local reprovado.</summary>
+        public static double? SobraInteiraMm(LocalAnalisado local) =>
+            local.SobraMm.HasValue ? Math.Floor(Medida.SemRuido(local.SobraMm.Value)) : (double?)null;
+
+        /// <summary>"12,4 m   0 vigas   sobra 15 cm" ou, no reprovado, o motivo. O já inserido termina com o código.</summary>
+        public static string DaLinha(LocalAnalisado local)
+        {
+            var partes = new List<string>();
+            if (local.Viavel)
+            {
+                double sobraMm = SobraInteiraMm(local) ?? 0;
+                partes.Add(Metros(local.ComprimentoMm ?? 0, "0.0") + " m");
+                partes.Add(Quantos(local.Vigas.Count, "viga"));
+                partes.Add(sobraMm < 0 ? $"forro {Centimetros(-sobraMm, "0.#")} mais baixo" : "sobra " + Centimetros(sobraMm, "0.#"));
+            }
+            else partes.Add(DoMotivo(local));
+            if (local.Verificacao.JaInserido != null) partes.Add(DoJaInserido(local));
+            return string.Join(EntrePartes, partes);
+        }
+
+        /// <summary>O que o usuário precisa saber antes de marcar: o motivo do reprovado e, na linha de baixo, o já inserido, o
+        /// forro, o não conferido e a quantidade de avisos. Nulo quando não há nada a dizer.</summary>
+        public static string DaSituacao(LocalAnalisado local, bool conferido)
+        {
+            var marcas = new List<string>();
+            if (local.Verificacao.JaInserido != null) marcas.Add(DoJaInserido(local));
+            if (SobraInteiraMm(local) < 0) marcas.Add("forro mais baixo");
+            if (!conferido) marcas.Add("não conferido");
+            if (local.Avisos.Count > 0) marcas.Add(Quantos(local.Avisos.Count, "aviso"));
+            string motivo = DoMotivo(local);
+            if (marcas.Count == 0) return motivo;
+            return (motivo == null ? "" : motivo + "\n") + string.Join(", ", marcas);
+        }
+
+        /// <summary>Por que o local foi reprovado. Nulo no viável.</summary>
+        public static string DoMotivo(LocalAnalisado local)
+        {
+            string referencia = local.Verificacao.Referencia;
+            // O código do shaft aprovado pode estar vazio na família.
+            bool semReferencia = string.IsNullOrEmpty(referencia), noDestino = referencia == Destino;
+            return local.Verificacao.Motivo switch
+            {
+                MotivoDeDescarte.ForaDaLaje => "Fora do contorno da laje do pavimento ou da laje do teto.",
+                MotivoDeDescarte.AreaSemShaft => semReferencia
+                    ? "Em área sem shaft, marcada na planta ou vaga do modelo." : $"Sobre {referencia}.",
+                MotivoDeDescarte.Obstruido => $"Ocupado por {(semReferencia ? "um shaft aprovado" : referencia)}.",
+                MotivoDeDescarte.PortaOuJanela => $"Na frente de {referencia}, a menos de 60 cm.",
+                MotivoDeDescarte.VigaDoPiso =>
+                    $"{referencia}, na laje do pavimento, impede a descida. Um shaft maior aceita mais avanço da viga.",
+                MotivoDeDescarte.EstruturaAbaixo => $"{referencia}, no pavimento de baixo, impede a descida.",
+                MotivoDeDescarte.SemRota => noDestino
+                    ? "Nenhuma rota do shaft até o destino." : $"Nenhuma rota de {referencia} até o shaft.",
+                MotivoDeDescarte.SemQueda => noDestino ? "Nenhuma rota com queda encontrada até o destino."
+                    : $"Nenhuma rota com queda encontrada para {referencia}, nem com o forro 30 cm mais baixo.",
+                _ => null,
+            };
+        }
+
+        /// <summary>O que dizer no lugar da lista vazia. Conta pelo motivo, e não pela referência; no empate, vale o que a análise
+        /// confere primeiro.</summary>
+        public static string DoMotivoMaisFrequente(IReadOnlyList<LocalAnalisado> descartados)
+        {
+            var maior = descartados.GroupBy(l => l.Verificacao.Motivo).OrderByDescending(g => g.Count()).ThenBy(g => g.Key).FirstOrDefault();
+            return maior == null ? NenhumServiu
+                : $"{NenhumServiu} Motivo mais comum: {NomeCurto(maior.Key)} ({maior.Count()} de {descartados.Count}).";
+        }
+
+        private static string NomeCurto(MotivoDeDescarte motivo) => motivo switch
+        {
+            MotivoDeDescarte.ForaDaLaje => "fora do contorno da laje",
+            MotivoDeDescarte.AreaSemShaft => "em área sem shaft, vaga ou escada",
+            MotivoDeDescarte.Obstruido => "ocupado por outro elemento",
+            MotivoDeDescarte.PortaOuJanela => "na frente de porta ou janela",
+            MotivoDeDescarte.VigaDoPiso => "viga na laje do pavimento",
+            MotivoDeDescarte.EstruturaAbaixo => "estrutura no pavimento de baixo",
+            MotivoDeDescarte.SemRota => "nenhuma rota encontrada",
+            MotivoDeDescarte.SemQueda => "nenhuma rota com queda encontrada",
+            _ => throw new ArgumentOutOfRangeException(nameof(motivo), motivo, null),
+        };
+
+        private static string DoJaInserido(LocalAnalisado local) =>
+            local.Verificacao.JaInserido.Length == 0 ? "já inserido" : "já inserido: " + local.Verificacao.JaInserido;
+
+        private static string Metros(double mm, string formato) => Numero(mm / 1000, formato);
+
+        private static string Quantos(int quantidade, string nome) => $"{quantidade} {nome}{(quantidade == 1 ? "" : "s")}";
     }
 }
