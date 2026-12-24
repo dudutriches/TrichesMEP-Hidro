@@ -510,10 +510,10 @@ public sealed class GeradorDeCandidatos
 
 **Posições na face.** Só em face com comprimento para o shaft:
 - as duas pontas;
-- rente a cada impedimento que entra na faixa do shaft, que é a frente da face na profundidade dele, de um lado e do outro, quando cabe na face;
+- rente a cada impedimento que entra na faixa do shaft, de um lado e do outro, quando cabe na face. A faixa é a frente da face na profundidade do shaft, com o recuo que `Verificar` usa contra aquele impedimento;
 - os múltiplos de 250 mm a partir do início da face que ficam a pelo menos 250 mm de toda posição rente.
 
-Rente é a última posição que `Verificar` ainda aceita: com a borda do shaft no limite de área, escada, parede, pilar, shaft aprovado ou frente de porta; e com o avanço aceito sob o shaft em viga do piso e estrutura de baixo. Conta a extensão do impedimento dentro da faixa, do primeiro ao último ponto. Assim, todo vão livre em que o shaft cabe tem um local encostado em cada lado.
+Rente é a borda do shaft no limite do impedimento, que conta inteiro dentro da faixa, do primeiro ao último ponto. Ela encosta em área, escada, parede, pilar, shaft aprovado e frente de porta; em viga do piso e estrutura de baixo, avança o que `Verificar` aceita (20 mm no tamanho sugerido). Assim, todo vão livre em que o shaft cabe tem um local encostado em cada lado.
 
 **Meu ponto.** As faces a até 300 mm são tentadas da mais próxima à mais distante. A distância é medida na perpendicular a partir da borda do retângulo centrado no clique e, ao longo da face, a partir do próprio clique; no empate, vem antes a de plano mais próximo. Assim, um shaft comprido clicado além da ponta de um pilar não é puxado para ele. O retângulo encosta na face por fora, também quando o clique cai dentro do apoio. Em cada face, primeiro vem o retângulo centrado no clique, que desliza para caber (em face mais curta que o shaft, o centro só não passa das pontas dela); depois, as posições na face, da mais próxima do clique à mais distante, enquanto o clique estiver a até 300 mm da borda do shaft ao longo da face.
 
