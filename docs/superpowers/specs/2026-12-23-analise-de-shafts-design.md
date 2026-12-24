@@ -142,11 +142,11 @@ Sugestão editável, com os tubos em fila: largura = soma dos diâmetros externo
 
 ### Rota
 
-- Grade de 100 mm com passos retos e a 45°, portada do roteador do estudo. O menor caminho não garante o menor número de curvas; a rota é estudo, não traçado executivo.
+- Grade de 100 mm com passos retos e a 45°, portada do roteador do estudo. O menor caminho não garante o menor número de curvas; a rota é estudo, não traçado executivo. Ela termina numa célula livre dentro do shaft ou, se ele for estreito e nenhuma couber, a até 100 mm dele. [chamada do Claude]
 - Pilar, parede estrutural, área sem tubo e escada modelada bloqueiam. Parede da ARQ no entreforro não bloqueia, mas é contada como travessia.
 - A rota fica sob o edifício: dentro do contorno externo da laje do teto, com a mesma tolerância entre painéis, e a até 100 m das prumadas. [chamada do Claude]
 - Área sem shaft e sem tubo vale nos dois trechos, porque escada e elevador atravessam pavimentos. Área sem shaft vale só no pavimento analisado.
-- **Prumada em célula bloqueada**, por estar junto a pilar ou parede: a rota começa na célula livre mais próxima, até 500 mm, com aviso. Se não houver, a análise para antes de calcular e nomeia a prumada.
+- **Prumada em célula bloqueada**, por estar junto a pilar ou parede: a rota começa na célula livre mais próxima, até 500 mm, com aviso. Se não houver, a análise para antes de calcular e nomeia a prumada. Ela também para quando nenhum destino tem espaço livre para o tubo.
 - Todo obstáculo cresce o raio externo do tubo mais 30 mm de folga.
 - A viga limita a altura do tubo. Ela só bloqueia quando não sobra altura entre o fundo dela e o forro. Pilar, parede estrutural ou elemento não classificado que não desce até o forro segue a mesma regra e entra na contagem de vigas. [chamada do Claude]
 - Na partida, a viga só limita o eixo quando encosta no tubo, porque a prumada já desce ao lado dela. [chamada do Claude]

@@ -76,7 +76,7 @@
 
 1. **Prumada encostada num pilar:** a rota sai da célula livre próxima, com aviso, em vez de reprovar tudo. Teste na Tarefa 4: `PrumadaEncostadaNoPilarSaiDaCelulaLivre`.
 2. **Vínculo da EST girado ou deslocado:** o prisma cai no lugar certo do modelo. Ensaio nativo na Tarefa 7, caso `vinculo-girado`.
-3. **Duas regiões de destino, ou destino dentro de área sem tubo:** vale o destino alcançável mais próximo; se nenhum for, o motivo cita o destino. Teste na Tarefa 6: `DestinoInalcancavelDizQueEDestino`.
+3. **Duas regiões de destino, ou destino dentro de área sem tubo:** vale o destino alcançável mais próximo; se nenhum for, o motivo cita o destino. Sem espaço para o tubo em nenhum, a análise recusa e diz por quê. Testes na Tarefa 6: `DestinoInalcancavelDizQueEDestino` e `DestinoSemEspacoEhRecusado`.
 4. **Número digitado com vírgula ou ponto:** "2,60" e "2.60" valem 2,60 m; "260" é recusado com a unidade esperada. Teste na Tarefa 2: `LeMetrosComVirgulaOuPonto`.
 5. **Fechar o documento durante o cálculo:** o cálculo é cancelado e nada toca o Revit. Ensaio nativo na Tarefa 9, caso `fechar-calculando`.
 
@@ -380,7 +380,7 @@ public sealed class ResultadoDaBusca { public SituacaoDaBusca Situacao { get; } 
 - Eixo máximo = `FundoDaLaje(centro, alcance) − alcance`, reduzido por cada obstáculo que cobre a célula (`Cobre(centro, alcance)`) e tem o topo acima do topo do forro: `fundo − alcance`. Os obstáculos são os de `EstruturaNoTeto`.
 - Bloqueia a célula: eixo máximo menor que o mínimo; laje ou forro `Ausente`; área sem tubo ou escada modelada que cubra a célula com o mesmo alcance; centro fora de `SobOTeto`.
 - A grade cobre as lajes e vigas do teto ou, sem laje lida, os pisos e forros, sempre até 100 m das prumadas. Um elemento perdido longe do prédio não a aumenta, e a 1% uma rota de 100 m já pediria 1 m de queda. O passo e a origem, múltipla de 100 mm, são os da amostra de `FaltaPeDireito`, para a posição das células não depender dos elementos.
-- **Células de uma região** (o retângulo do shaft ou um destino): as livres com o centro nela ou na borda dela. Sem nenhuma, as livres com o centro a até uma célula (100 mm) dela: junto a pilar, a faixa livre de um shaft estreito pode cair entre dois centros.
+- **Células de uma região** (o retângulo do shaft ou um destino): as livres com o centro nela ou na borda dela. Sem nenhuma, as livres com o centro a até uma célula (100 mm) dela: junto a pilar, a faixa livre de um shaft estreito pode cair entre dois centros. Encostada em estrutura, a região precisa de `diâmetro/2 + 30` de largura para ter sempre uma célula. O shaft tem, porque o tubo cabe nele; destino mais estreito que isso pode ficar sem nenhuma.
 
 **Busca.** Cada chegada a uma célula guarda célula, chegada anterior, distância, eixo e sobra. Uma chegada mais longa só fica se ganhar 10 mm de altura ou de sobra sobre cada uma das já guardadas na célula. A altura sozinha não basta: contra o escoamento, o desvio de uma viga chega sempre mais baixo, mesmo com muito mais sobra.
 
@@ -462,7 +462,7 @@ public sealed class PrumadaDeEntrada
     public PrumadaDeEntrada(string nome, RedeDaPrumada rede, Ponto ponto, double dnMm, double? diametroExternoMm, double? declividadePercentual);
     public bool TemRota { get; }                 // falso em ventilação
     public double DnDoDesvioMm { get; }          // mínimo 100, exceto ventilação
-    public double DiametroNoShaftMm { get; }     // decisão 1
+    public double DiametroNoShaftMm { get; }     // o externo lido; sem ele, ou quando o desvio sobe de DN, DnDoDesvioMm + 10
     public double DeclividadePercentual { get; } // nunca abaixo de MinimoUsual(DnDoDesvioMm)
 }
 public sealed class DimensoesDoShaft
@@ -604,14 +604,14 @@ public static class AnaliseDeShafts
 ```
 
 Regras que a assinatura não mostra:
-- `Executar` recusa com `InvalidOperationException` e o texto para o usuário quando `MotivoParaNaoAnalisar` não é nulo ou quando uma prumada não tem célula de partida; nesse caso, cita o nome dela e pede para conferir a laje e o forro ali.
+- `Executar` recusa com `InvalidOperationException` e o texto para o usuário quando `MotivoParaNaoAnalisar` não é nulo ou quando uma prumada não tem célula de partida; nesse caso, cita o nome dela e pede para conferir a laje e o forro ali. Recusa também quando nenhum destino tem célula livre (`TemPartida` falso em `DoDestino`), e o texto pede para aumentar a área do destino ou mudá-la de lugar.
 - Geometria primeiro; só os locais que passam vão às rotas. As áreas sem tubo valem nos dois trechos e também contam como área sem shaft.
 - Uma busca por vez na memória: para cada prumada com rota, busca, consulta os locais que restam e solta a busca. O local que falha sai das prumadas seguintes, com `Referencia` = nome da prumada, ou "destino" no trecho 2.
 - Grade reaproveitada entre prumadas do mesmo `DiametroNoShaftMm`. O trecho 2 usa o maior diâmetro e a maior declividade entre as prumadas com rota.
 - `Ordenar`: viáveis antes dos reprovados; faixa de 500 mm de comprimento, maior sobra, menor comprimento, x e y do centro.
 - Percorrer os locais achados já em ordem e tirar os que têm o centro a menos de 500 mm do de um já mantido no mesmo apoio e na mesma face; manter até 20. Pontos do usuário ficam sempre na lista, fora dos dois cortes, inclusive reprovados. Local tirado por vizinhança ou pelo limite não é descarte.
 - `MotivoParaNaoAnalisar` também recusa quando o maior entreforro não é positivo: o forro ficou acima da laje em todo o pavimento, e o texto pede para conferir as alturas.
-- Recusa ainda quando não há laje do teto, piso nem forro lidos, porque falta o contorno do prédio, e quando os tubos não cabem no shaft informado (`DoTuboABordaMm` negativo); o texto diz o tamanho mínimo. Com destino, as alturas e o contorno do pavimento de baixo passam pelas mesmas recusas.
+- Recusa ainda quando não há laje do teto, piso nem forro lidos, porque falta o contorno do prédio, e quando os tubos não cabem no shaft informado (`DoTuboABordaMm` negativo); o texto diz o tamanho mínimo. Descida da curva negativa ou não finita também é recusada. Com destino, as alturas e o contorno do pavimento de baixo passam pelas mesmas recusas.
 - Quando o maior entreforro do pavimento analisado é menor que `DiametroNoShaftMm + DescidaDaCurvaMm + 30` da prumada com rota mais grossa, sai um aviso da análise com os três números: o entreforro que há, o que o tubo precisa na saída da prumada e a queda por metro de rota. É aviso, e não recusa, porque a faixa vem de uma amostra.
 - Cada leitura vazia da estrutura do pavimento analisado (laje do teto, viga do teto, laje do piso e viga do piso) gera uma pendência com o que deixou de ser conferido.
 
@@ -632,7 +632,8 @@ Regras que a assinatura não mostra:
 | `SemEstruturaLidaNaoEhConferido` | sem viga ou sem laje na EST: `Conferido` falso |
 | `SemLajeUsaAAlturaInformada` | sem laje do teto, com 2900 informado: há locais, `Conferido` falso |
 | `PendenciaDaLeituraMarcaOResultado` | `Conferido` falso e texto preservado |
-| `DestinoInalcancavelDizQueEDestino` | `SemRota`, com `Referencia` "destino" |
+| `DestinoInalcancavelDizQueEDestino` | destino livre, cercado por área sem tubo: `SemRota`, com `Referencia` "destino" |
+| `DestinoSemEspacoEhRecusado` | destino inteiro dentro de área sem tubo: `MotivoParaNaoAnalisar` nulo; `Executar` recusa e cita o destino |
 | `ValeODestinoMaisProximo` | dois destinos, um dentro de área sem tubo: rota até o outro |
 | `AreaSemTuboValeNoPavimentoDeBaixo` | trecho 2 desvia da área; área só sem shaft não o afeta |
 | `VentilacaoAvisaQueNaoFoiTracada` | aviso presente, comprimento sem ela |
@@ -645,7 +646,7 @@ O teste de desempenho falha acima de 10 s; a meta nesta máquina é 3 s, porque 
 - [ ] **Step 2:** rodar o filtro. Esperado: falha de compilação.
 - [ ] **Step 3:** implementar.
 - [ ] **Step 4:** rodar o filtro. Esperado: tudo passa.
-- [ ] **Step 5: estudo de referência.** `EstudoDeReferenciaTests` lê `.local/shafts/referencia.json`, já criado, com o esquema descrito em `.local/shafts/LEIA-ME.md`. Um atributo derivado de `FactAttribute` preenche `Skip` quando o arquivo não existe. O código do teste não cita nomes, pontos nem cotas do estudo. Asserções: nenhum local marcado `mantido` cai por viga; o marcado `reprovado` não é aprovado pela análise, e a busca do trecho 2 (`BuscaDeRotas.DoDestino` e `Ate` no retângulo do ponto) dá `SemQueda` ou `SemRota`. A segunda conferência existe porque um motivo geométrico vem antes da rota e esconderia a queda. Se uma falhar, parar e levar ao usuário a diferença entre o estudo e o cálculo, sem ajustar constante para passar.
+- [ ] **Step 5: estudo de referência.** `EstudoDeReferenciaTests` lê os arquivos `referencia*.json` de `.local/shafts/`, já criados, com o esquema descrito em `.local/shafts/LEIA-ME.md`. Um atributo derivado de `FactAttribute` preenche `Skip` quando não há nenhum. O código do teste não cita nomes, pontos nem cotas do estudo. Asserções: todo local marcado `mantido` é viável; o marcado `reprovado` não é aprovado pela análise, e a busca do trecho 2 (`BuscaDeRotas.DoDestino` e `Ate` no retângulo do ponto) dá `SemQueda` ou `SemRota`. A segunda conferência existe porque um motivo geométrico vem antes da rota e esconderia a queda. Se uma falhar, parar e levar ao usuário a diferença entre o estudo e o cálculo, sem ajustar constante para passar.
 - [ ] **Step 6:** `tools/verificar.ps1` completo. Esperado: todas as etapas APROVADA. A API nova entra em `tests/api-publica/referencia/` só na Tarefa 11, porque ainda muda nos PRs 2 e 3; acréscimo não reprova a comparação.
 - [ ] **Step 7:** commit `feat(shafts): análise e ordem dos locais`.
 
