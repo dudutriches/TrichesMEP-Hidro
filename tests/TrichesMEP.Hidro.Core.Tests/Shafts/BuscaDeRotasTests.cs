@@ -296,6 +296,19 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Empty(rota.Vigas);
         }
 
+        [Fact]
+        public void PilarJuntoAPrumadaNaoApagaAVigaSobreEla()
+        {
+            // Canto entre o pilar e a viga que chega nele: a prumada fica a 40 mm do pilar e a 50 mm da viga.
+            PavimentoLido pavimento = PredioFicticio.Com(Bloco("P1", CategoriaDoPrisma.Pilar, 4900, 3850, 5160, 4150, 0),
+                Bloco("V1", CategoriaDoPrisma.Viga, 5160, 3850, 10000, 3990, 2800, 3150));
+            BuscaDeRotas busca = Buscar(pavimento, Em(5200, 4040));
+            Assert.True(busca.PartidaDeslocada);
+            Rota rota = RotaDe(busca.Ate(Shaft(Em(8000, 4050))));
+            Assert.Equal(2715, rota.Pontos[0].Z, 3);
+            Assert.Equal(new[] { "V1" }, rota.Vigas);
+        }
+
         // Viga a 40 mm da prumada, numa célula livre. O eixo sob ela seria o fundo menos 85, e o mínimo da célula é 2635.
         private static BuscaDeRotas BuscarJuntoAViga(double fundoDaVigaMm) => Buscar(
             PredioFicticio.Com(Bloco("V1", CategoriaDoPrisma.Viga, 3000, 0, 3160, 8000, fundoDaVigaMm, 3150)), Em(3200, 1050));

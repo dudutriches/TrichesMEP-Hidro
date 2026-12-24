@@ -50,8 +50,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
             {
                 int celula = celulasDaPartida[0];
                 Ponto centro = grade.Centro(celula);
-                PartidaDeslocada = celula != grade.Celula(prumada.Value) || !grade.PartidaCabeEm(celula, prumada.Value);
-                _partidaDaPrumada = grade.PartidaEm(celula, PartidaDeslocada ? centro : prumada.Value, prumada.Value);
+                bool outraCelula = celula != grade.Celula(prumada.Value);
+                PartidaDeslocada = outraCelula || !grade.PartidaCabeEm(celula, prumada.Value);
+                // Na própria célula, a viga sobre a prumada continua a limitar a saída, mesmo com a partida deslocada.
+                _partidaDaPrumada = grade.PartidaEm(celula, outraCelula ? centro : prumada.Value, prumada.Value);
                 int distanciaCentesimos = (int)Math.Round(Medida.Horizontal(prumada.Value, centro) * CentesimosPorMm);
                 // No centro da célula da partida, a viga ao lado ainda não limita o eixo.
                 double eixoMm = PerfilDaRota.Avancar(_partidaDaPrumada.EixoMm, distanciaCentesimos / CentesimosPorMm,

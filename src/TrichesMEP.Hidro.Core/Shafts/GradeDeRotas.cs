@@ -145,10 +145,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
             _paredes.TryGetValue(ate, out Prisma[] paredes) ? Referencias(Cruzadas(paredes, de, ate)) : Enumerable.Empty<string>();
 
         /// <summary>O tubo sai da curva junto à laje, na origem, e segue até o centro da célula. A viga só rebaixa a saída, e só
-        /// conta na rota, a menos de meio diâmetro da referência, porque ao lado dela a prumada já desce livre.</summary>
+        /// conta na rota, a menos de meio diâmetro da referência, porque ao lado dela a prumada já desce livre. A estrutura que não
+        /// deixa altura sobre o forro fica de fora: a célula é livre, e o tubo sai ao lado dela.</summary>
         internal PartidaDoTubo PartidaEm(int celula, Ponto referencia, Ponto origem)
         {
-            var vigas = VigasNaPartida(celula, referencia).ToList();
+            var vigas = VigasNaPartida(celula, referencia).Where(v => DeixaAltura(v, celula)).ToList();
             double eixoMm = vigas.Select(v => v.FundoMm - _alcanceMm).Append(FundoDaLajeMm(celula) - _raioMm - _descidaDaCurvaMm).Min();
             var paredes = Cruzadas(_paredesLeves.Where(p => p.TopoMm > TopoDoForroMm(celula)), origem, celula);
             return new PartidaDoTubo(eixoMm, Referencias(vigas).ToList(), Referencias(paredes).ToList());
@@ -157,7 +158,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>Falso quando a estrutura a menos de meio diâmetro do ponto não deixa altura sobre o forro da célula. No
         /// centro de uma célula livre, sempre cabe.</summary>
         internal bool PartidaCabeEm(int celula, Ponto ponto) =>
-            VigasNaPartida(celula, ponto).All(v => v.FundoMm - _alcanceMm >= _eixoMinimoMm[celula]);
+            VigasNaPartida(celula, ponto).All(v => DeixaAltura(v, celula));
 
         private void Avaliar(int celula, IReadOnlyList<RegiaoEmPlanta> semTubo)
         {
@@ -181,6 +182,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         private IEnumerable<Prisma> VigasNaPartida(int celula, Ponto ponto) =>
             VigasSobre(ponto, _raioMm, TopoDoForroMm(celula), FundoDaLajeMm(celula));
+
+        private bool DeixaAltura(Prisma viga, int celula) => viga.FundoMm - _alcanceMm >= _eixoMinimoMm[celula];
 
         private double FundoDaLajeMm(int celula) => _alturas.FundoDaLaje(Centro(celula)).ValorMm;
         private double TopoDoForroMm(int celula) => _eixoMinimoMm[celula] - _alcanceMm;
