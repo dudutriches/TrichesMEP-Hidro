@@ -836,9 +836,10 @@ No Core, `AvisosDaLeitura` do pedido já leva os textos da leitura a `ResultadoD
 ### Task 8: Família e pacote
 
 **Files:**
-- Create: `src/TrichesMEP.Hidro/familias/Shaft_Sugerido_TrichesMEP.rfa`, `src/TrichesMEP.Hidro/Revit/Shafts/FamiliaShaft.cs`
-- Modify: `.gitignore`, `src/TrichesMEP.Hidro/TrichesMEP.Hidro.csproj`, `tools/empacotar.ps1`, `tools/instalar.ps1`
-- Test: `tests/ferramentas/empacotar.tests.ps1`, `instalar.tests.ps1`, `scripts.tests.ps1`
+- Create: `src/TrichesMEP.Hidro/Revit/Shafts/FamiliaShaft.cs`, `src/TrichesMEP.Hidro.Core/Shafts/TextoDeShafts.cs`
+- Create, na etapa separada da família: `src/TrichesMEP.Hidro/familias/Shaft_Sugerido_TrichesMEP.rfa` e o construtor dela, em `familias/desenvolvimento/`
+- Modify: `.gitignore`, `src/TrichesMEP.Hidro/TrichesMEP.Hidro.csproj`, `tools/empacotar.ps1`, `tools/instalar.ps1`, `docs/INSTALACAO.md`
+- Test: `tests/ferramentas/empacotar.tests.ps1`, `instalar.tests.ps1`, `scripts.tests.ps1`, `tests/TrichesMEP.Hidro.Tests/FamiliaShaftTests.cs`, `tests/TrichesMEP.Hidro.Core.Tests/Shafts/TextoDeShaftsTests.cs`
 
 **Interfaces:**
 - Produces:
@@ -850,15 +851,20 @@ internal static class FamiliaShaft
     internal static readonly Guid Largura, Profundidade, Altura, Codigo, Prumadas, ComprimentoDaRota,
         VigasNoCaminho, SobraDeQueda, Situacao, Observacoes;          // GUIDs dos parâmetros compartilhados
     internal static FamilySymbol CarregarSeFaltar(Document doc);       // exige transação aberta; nunca substitui
+    internal static IEnumerable<FamilyInstance> Instancias(Document doc);   // as do projeto inteiro, em ordem de id
     internal static IReadOnlyList<ShaftExistente> Existentes(Document doc, Level nivel);
+}
+public static class TextoDeShafts                                      // no Core; a Task 9 acrescenta os outros textos
+{
+    public static SituacaoDoShaft SituacaoDe(string texto);            // vazia ou desconhecida conta como Sugerido
 }
 ```
 
-- [ ] **Step 1:** testes de script que falham: `.rfa` aceito só em `familias\`; recusado em `ui\`, na raiz e com espaço no nome; pacote sem a família é recusado.
-- [ ] **Step 2:** ajustar os dois scripts, o csproj (`familias\*.rfa`, `PreserveNewest`) e o `.gitignore` (`!src/TrichesMEP.Hidro/familias/*.rfa`). Rodar os três testes de script. Esperado: tudo passa.
-- [ ] **Step 3:** com autorização do usuário e o Revit aberto por ele, criar a família pela skill `revit-families`, conforme a seção "Família" da spec. Origem no centro do retângulo, no piso; largura no eixo X. Verificar flexão com 210 × 210 × 2400, 530 × 210 × 3000 e 1500 × 400 × 6000.
-- [ ] **Step 4:** implementar `FamiliaShaft` com os GUIDs da família. Situação vazia ou desconhecida conta como Sugerido.
-- [ ] **Step 5:** compilar, rodar as suítes e commit `feat(shafts): família de shaft sugerido no pacote`.
+- [ ] **Step 1:** testes de script que falham: `.rfa` aceito só direto em `familias\`; recusado em `ui\`, na raiz, em subpasta de `familias\` e com espaço no nome; pacote sem a família é recusado; a cópia `.0001.rfa` que o Revit cria ao salvar não entra no pacote; a função `MotivoDeRecusa` é igual nos dois scripts.
+- [ ] **Step 2:** ajustar os dois scripts, o csproj (`familias\*.rfa`, `PreserveNewest`) e o `.gitignore`, com o nome exato (`!src/TrichesMEP.Hidro/familias/Shaft_Sugerido_TrichesMEP.rfa`): `*.rfa` deixaria entrar a `.0001.rfa`. Rodar os três testes de script. Esperado: tudo passa.
+- [ ] **Step 3:** implementar `TextoDeShafts.SituacaoDe` e `FamiliaShaft`, com os GUIDs da família. Parâmetro lido sempre pelo GUID.
+- [ ] **Step 4:** compilar, rodar as suítes e fazer um commit para o pacote e outro para `FamiliaShaft`.
+- [ ] **Step 5, em etapa separada:** com autorização do usuário e o Revit aberto por ele, criar a família pela skill `revit-families`, conforme a seção "Família" da spec, com o construtor em `familias/desenvolvimento/`. Origem no centro do retângulo, no piso; largura no eixo X. Verificar flexão com 210 × 210 × 2400, 530 × 210 × 3000 e 1500 × 400 × 6000. Até a `.rfa` entrar, o empacotador recusa o pacote.
 
 **Portão do usuário:** aprovar a aparência da família em planta e em 3D.
 
