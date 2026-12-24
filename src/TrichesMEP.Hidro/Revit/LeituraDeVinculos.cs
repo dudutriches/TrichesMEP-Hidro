@@ -50,10 +50,10 @@ namespace TrichesMEP.Hidro.Revit
             Percorrer(new FonteDoModelo(null, "modelo", "modelo", doc, vista.get_Parameter(BuiltInParameter.VIEW_PHASE)?.AsElementId(),
                 Transform.Identity, false), opcaoAtivaNoModelo);
 
-        /// <summary>Existente ou novo na fase. Com a fase nula, todo elemento conta.</summary>
+        /// <summary>Existente ou novo na fase. Com a fase nula ou inválida, todo elemento conta.</summary>
         internal static bool NaFase(Element elemento, ElementId fase)
         {
-            if (fase == null || !elemento.HasPhases()) return true;
+            if (fase == null || fase == ElementId.InvalidElementId || !elemento.HasPhases()) return true;
             var estado = elemento.GetPhaseStatus(fase);
             return estado == ElementOnPhaseStatus.Existing || estado == ElementOnPhaseStatus.New;
         }
