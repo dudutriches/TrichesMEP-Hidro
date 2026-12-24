@@ -147,7 +147,7 @@ try {
     Conferir ((Estado $addins) -ceq $estadoAposInstalar) 'Arquivo fora do manifesto nao altera as instalacoes'
 
     $n = 0
-    foreach ($proibido in @('..\fora.dll', '../fora.dll', 'sub/fora.dll', 'C:\fora.dll', '\fora.dll', 'a:b.dll', 'sub\..\fora.dll', '.oculto.dll', 'nome com espaco.dll', 'NUL.json', 'aux\x.png', 'com1.dll', 'dir.\a.json', 'familias\nome com espaco.rfa')) {
+    foreach ($proibido in @('..\fora.dll', '../fora.dll', 'sub/fora.dll', 'C:\fora.dll', '\fora.dll', 'a:b.dll', 'sub\..\fora.dll', '.oculto.dll', 'nome com espaco.dll', 'NUL.json', 'aux\x.png', 'com1.dll', 'dir.\a.json', 'familias\NUL.rfa', 'familias\nome com espaco.rfa')) {
         $n++
         $caso = '0.1.0_20261118_r' + $n.ToString('00')
         NovoPacote $caso
@@ -158,7 +158,7 @@ try {
     Conferir ((Estado $addins) -ceq $estadoAposInstalar) 'Caminhos proibidos nao alteram as instalacoes'
 
     $n = 0
-    foreach ($inesperado in @('ui\script.ps1', 'app.exe', 'TrichesMEP.Hidro.pdb', 'sem-extensao', 'x.rfa', 'ui\x.rfa', 'familias\sub\x.rfa')) {
+    foreach ($inesperado in @('ui\script.ps1', 'app.exe', 'TrichesMEP.Hidro.pdb', 'sem-extensao', 'x.rfa', 'ui\x.rfa', 'familias\sub\x.rfa', 'familias\x.rfa.exe', 'ui\familias\x.rfa')) {
         $n++
         $caso = '0.1.0_20261119_r' + $n.ToString('00')
         NovoPacote $caso
