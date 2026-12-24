@@ -45,6 +45,7 @@
 | Faixa de comprimento na ordem | 500 mm |
 | Sobra que gera aviso | menor que 20 mm |
 | DN mínimo do desvio | 100 |
+| Declividade máxima do desvio | 5% |
 | Locais na lista | 20 |
 
 ## Como rodar os testes
@@ -233,7 +234,7 @@ public sealed class AlturasInformadas
 {
     public static readonly AlturasInformadas Nenhuma;
     // As duas alturas são medidas a partir do piso acabado; nulo = não informada.
-    public AlturasInformadas(double? peDireitoMm, double? alturaAteALajeMm, bool emTodoOPavimento);
+    public AlturasInformadas(double? peDireitoMm, double? alturaAteALajeMm, bool peDireitoEmTodoOPavimento, bool lajeEmTodoOPavimento);
     public static bool TentarLerMetros(string texto, out double mm);   // aceita de 0,50 a 20,00 m
 }
 
@@ -256,7 +257,7 @@ public sealed class AlturasDoPavimento
 ```
 
 Regras que a assinatura não mostra:
-- **Informado:** fundo da laje = piso acabado + altura até a laje; topo do forro = piso acabado + pé-direito + 50. `emTodoOPavimento` faz cada valor informado vencer o lido.
+- **Informado:** fundo da laje = piso acabado + altura até a laje; topo do forro = piso acabado + pé-direito + 50. `peDireitoEmTodoOPavimento` e `lajeEmTodoOPavimento` fazem o valor informado vencer o lido, cada uma só na sua altura: corrigir o forro não troca a laje lida.
 - **Vários no mesmo ponto:** topo do forro usa o mais alto; pé-direito usa o fundo do mais baixo; fundo da laje usa a mais baixa; piso acabado usa o topo mais alto.
 - **Vizinho lido:** forro e piso acabado param na face da parede. Sem nenhum no ponto, vale o mais próximo até 300 mm, com origem `Lida`. Para a laje, em abertura, o limite é 1000 mm.
 - **Piso acabado sem leitura:** vale a cota do nível, origem `Lida`, com um aviso para o pavimento.
@@ -273,7 +274,8 @@ Regras que a assinatura não mostra:
 | `LeEntreforroEPeDireito` | prédio padrão | entreforro 450, pé-direito 2500, altura até a laje 3000, `Lida` |
 | `SemForroPedePeDireito` | `SemForro()` | `FaltaPeDireito`; altura livre 3000; `PeDireito` e `Entreforro` nulos |
 | `InformadoPreencheSoOQueFalta` | forro só em x < 5000; pé-direito 2600 | topo 2550 `Lida` em x 2000; 2650 `Informada` em x 8000; faixa de pé-direito 2500–2600 `Informada` |
-| `InformadoVenceEmTodoOPavimento` | forro inteiro; 2600 com `emTodoOPavimento` | topo 2650 `Informada` |
+| `InformadoVenceEmTodoOPavimento` | forro inteiro; 2600 com `peDireitoEmTodoOPavimento`; depois, 2900 com `lajeEmTodoOPavimento` | topo 2650 `Informada` e laje 3000 `Lida`; depois, topo 2550 `Lida` e laje 2900 `Informada` |
+| `PeDireitoEmTodoOPavimentoNaoTrocaALajeLida` | laje com fundo 2800 em x > 5000; pé-direito 2600 com a opção e altura até a laje 3000 sem ela | em x 8000, topo 2650 `Informada` e laje 2800 `Lida` |
 | `SobParedeUsaOForroVizinho` | dois forros separados por 150 mm, com parede leve no vão | 2550 `Lida` no meio do vão; `FaltaPeDireito` falso |
 | `ForrosSobrepostosSeparamRotaEPeDireito` | forros 2500–2550 e 2300–2350 no mesmo ponto | topo 2550; pé-direito mínimo 2300 |
 | `NaAberturaUsaALajeProxima` | ponto a 500 mm da borda do furo | fundo da laje 3000 `Lida` |
@@ -369,7 +371,11 @@ public sealed class BuscaDeRotas
     public static BuscaDeRotas DoDestino(GradeDeRotas grade, IReadOnlyList<RegiaoEmPlanta> destinos, double declividadePercentual, CancellationToken cancelar);
     public bool TemPartida { get; }
     public bool PartidaDeslocada { get; }
+    public double DaPrumadaAPartidaMm { get; }            // da prumada ao centro da célula de partida; zero na busca do destino
     public ResultadoDaBusca Ate(IReadOnlyList<Ponto> retanguloDoShaft);
+    // As perguntas das recusas da Tarefa 6, com a mesma regra da partida e sem percorrer a grade:
+    internal static bool PrumadaTemPartida(GradeDeRotas grade, Ponto prumada);
+    internal static bool DestinoTemPartida(GradeDeRotas grade, IReadOnlyList<RegiaoEmPlanta> destinos);
 }
 public enum SituacaoDaBusca { ComRota, SemRota, SemQueda }
 public sealed class ResultadoDaBusca { public SituacaoDaBusca Situacao { get; } public Rota Rota { get; } }   // Rota nula sem rota
@@ -394,7 +400,7 @@ ao tirar uma chegada:
         se e >= eixoMinimo[v]: enfileira com sobra = min(sobra, e − eixoMinimo[v])
 ```
 
-A distância é um inteiro em centésimos de milímetro, para o empate ser exato. A fila é um heap binário: `SortedSet` é lento para esse volume.
+A distância é um inteiro em centésimos de milímetro, para o empate ser exato. O eixo, a sobra e os limites da célula entram sem o ruído da conta (`Medida.SemRuido`), e o ganho de 10 mm é comparado com a tolerância de `Medida`: o mesmo pavimento dá as mesmas rotas em qualquer cota. A fila é um heap binário: `SortedSet` é lento para esse volume.
 
 - **`DaPrumada`** parte da célula da prumada ou, se ela for bloqueada, da livre mais próxima até 500 mm (`PartidaDeslocada`). Sem nenhuma, `TemPartida` é falso. A partida também é deslocada, na própria célula, quando a estrutura a menos de `diâmetro/2` da prumada não deixa altura sobre o forro: essa estrutura não rebaixa a saída nem conta em `Vigas`, e as outras continuam a valer. A distância inicial é a da prumada ao centro dessa célula, e o primeiro ponto da rota é a prumada. Eixo inicial = `FundoDaLaje(centro) − diâmetro/2 − descidaDaCurva`. Na partida, uma viga só limita o eixo quando está a menos de `diâmetro/2` do ponto de partida (a prumada, ou o centro da célula quando deslocada), porque a prumada já desce ao lado dela; fora disso, também não conta em `Vigas`. A partida também tem de caber: com o eixo abaixo do mínimo da célula dela, nenhuma chegada é viável, nem no próprio ponto.
 - **`DoDestino`** roda a mesma busca de trás para a frente, a partir das células dos destinos, com os limites trocados de sinal (máximo = `−eixoMinimo`, mínimo = `−eixoMaximo`, partida em `−eixoMinimo`). Assim, `−eixo` de uma chegada é o menor eixo com que o tubo pode sair dali. No shaft, o eixo de saída é `s = min(FundoDaLaje(centro) − diâmetro/2 − descidaDaCurva, eixo máximo da célula)`, e as vigas dessa célula contam em `Vigas`. A chegada é viável se `−eixo <= s`, e a sobra é `min(s + eixo, sobra)`. A rota sai na ordem do escoamento, do shaft ao destino.
@@ -440,6 +446,13 @@ A distância é um inteiro em centésimos de milímetro, para o empate ser exato
 | `VigaQueRebaixaASaidaDoShaftConta` | `DoDestino`, com viga 2800 a 60 mm do centro da célula do shaft | primeiro eixo 2715; a viga em `Vigas` |
 | `VoltaSemQuedaEhSemQueda` | `DoDestino`, viga 2725 de fachada a fachada | `SemQueda` |
 | `DesvioDeMaisDe200NaoCompensa` | o caso de `VoltaPrefereODesvioFolgado`, com a viga a partir de x = 1600 | nos dois sentidos, 8905 ± 5 mm, sobra 16 ± 2 e a viga em `Vigas` |
+| `ACotaDoPavimentoNaoMudaARota` | pavimento do nível Z − 3150 ao Z, com viga de fundo Z − 300 e forro de topo Z − 650; tubo de 160 a 2,5%, `DoDestino`; Z = 0, 3150, 31500 e 12345,678 | 3814,20 mm e sobra 85,0 nos quatro |
+| `EstruturaAbaixoDoForroNaoBloqueia` | mureta de 1,10 m de fachada a fachada entre os pontos, como parede estrutural, pilar e não classificado | com rota, sem vigas, mesmo comprimento do pavimento livre |
+| `PrumadaParteDeAte500mm` | prumada dentro de um pilar, com o centro livre mais próximo a 450 mm; depois, a 550 mm | parte dali, `PartidaDeslocada`, com 450 em `DaPrumadaAPartidaMm`; `TemPartida` falso |
+| `AGradeVaiAte100mDaPrumada` | laje estreita de 150 m; shaft a 99,5 m e a 100,5 m da prumada | `SemQueda`; `SemRota` |
+| `ChegadaMaisLongaSoFicaComMaisDe10mmDeGanho` | caminho reto sob uma viga e desvio de 11,6 m, que se juntam antes de um forro alto em que só o eixo do desvio cabe; desvio 11,4 mm e 9,4 mm mais alto | `ComRota`; `SemQueda` |
+| `ChegadaMaisLongaFicaSoPelaAltura` | o mesmo, com o desvio 74 mm mais alto e sobra quase igual à do caminho reto | rota pelo desvio, sem vigas, de 11,6 a 11,7 m |
+| `NoEmpateValeACelulaMaisProximaDoCentro` | retângulo com cinco células; sobras das três mais curtas no mesmo degrau de 10 mm; depois, com a do centro um degrau abaixo | a do centro; a de maior sobra |
 | `CancelamentoInterrompe` | token já cancelado | `OperationCanceledException` |
 
 - [ ] **Step 2:** rodar o filtro. Esperado: falha de compilação.
@@ -462,7 +475,7 @@ public sealed class PrumadaDeEntrada
     public PrumadaDeEntrada(string nome, RedeDaPrumada rede, Ponto ponto, double dnMm, double? diametroExternoMm, double? declividadePercentual);
     public bool TemRota { get; }                 // falso em ventilação
     public double DnDoDesvioMm { get; }          // mínimo 100, exceto ventilação
-    public double DiametroNoShaftMm { get; }     // o externo lido; sem ele, ou quando o desvio sobe de DN, DnDoDesvioMm + 10
+    public double DiametroExternoDoDesvioMm { get; }   // do tubo do desvio, que também desce no shaft: o lido; sem ele, ou quando o desvio sobe de DN, DnDoDesvioMm + 10
     public double DeclividadePercentual { get; } // nunca abaixo de MinimoUsual(DnDoDesvioMm)
 }
 public sealed class DimensoesDoShaft
@@ -470,6 +483,7 @@ public sealed class DimensoesDoShaft
     public DimensoesDoShaft(double larguraMm, double profundidadeMm);
     public static DimensoesDoShaft Sugerir(IReadOnlyList<PrumadaDeEntrada> prumadas);
     public double DoTuboABordaMm(IReadOnlyList<PrumadaDeEntrada> prumadas);   // a menor, com os tubos em fila e centrados; negativa quando não cabem
+    internal (double NaLarguraMm, double NaProfundidadeMm) DoTuboAsBordasMm(IReadOnlyList<PrumadaDeEntrada> prumadas);   // uma por direção
 }
 public sealed class LocalDeShaft   // construtor público com todos os campos, menos Retangulo
 {
@@ -480,6 +494,8 @@ public sealed class LocalDeShaft   // construtor público com todos os campos, m
     public string Apoio { get; }                 // referência do pilar ou parede; nulo quando solto
     public int Face { get; }                     // índice da face no contorno do apoio; −1 quando solto
     public bool DoUsuario { get; }
+    internal bool Coincide(IReadOnlyList<Ponto> retangulo);                  // o mesmo lugar, em qualquer apoio
+    internal Ponto[] Recuado(double naLarguraMm, double naProfundidadeMm);   // o retângulo com as bordas recuadas para dentro
 }
 public enum MotivoDeDescarte { Nenhum, ForaDaLaje, AreaSemShaft, Obstruido, PortaOuJanela, VigaDoPiso, EstruturaAbaixo, SemRota, SemQueda }
 public enum SituacaoDoShaft { Sugerido, Aprovado, Descartado }
@@ -508,11 +524,12 @@ internal static double SemRuido(double valor);
 
 `abaixo` nulo significa que não há pavimento inferior. `areasSemShaft` recebe os dois tipos de área da spec. O construtor recusa lista de prumadas vazia; `ShaftExistente` recusa retângulo inválido e cita o código do shaft; `LocalDeShaft` zera o Z do centro.
 
-**Faces.** Vêm do contorno externo dos `Apoios` do pavimento. Vértice repetido ou alinhado não divide a face: sai um por vez, a partir do vértice mais distante do primeiro, que é sempre um canto. Assim, um arco de muitas cordas curtas perde lados, mas não some. O shaft fica do lado de fora, com a largura ao longo da face. Cada face é a de um elemento: parede partida em dois não soma comprimento.
+**Faces.** Vêm do contorno externo dos `Apoios` do pavimento. Vértice repetido ou alinhado não divide a face. A conta parte do vértice mais distante do primeiro, que é sempre um canto. Um vértice só sai se ele e todos os que saíram desde o último canto ficam a até 0,1 mm da linha entre esse canto e o próximo vértice. Medido sozinho, cada vértice de um arco de cordas curtas sairia, e um pilar redondo de muitos lados ficaria quase sem face. O shaft fica do lado de fora, com a largura ao longo da face. Cada face é a de um elemento: parede partida em dois não soma comprimento.
 
 **Posições na face.** Só em face com comprimento para o shaft:
 - as duas pontas;
 - rente a cada impedimento que entra na faixa do shaft, de um lado e do outro, quando cabe na face;
+- rente a cada lado de furo do impedimento que entra na faixa, do mesmo jeito: dentro do furo de uma área sem shaft ou de uma escada em anel, o shaft cabe;
 - os múltiplos de 250 mm a partir do início da face que ficam a pelo menos 250 mm de toda posição rente.
 
 A faixa tem duas medidas:
@@ -521,13 +538,15 @@ A faixa tem duas medidas:
 
 Duas posições a menos de 0,9 mm uma da outra (o recuo de contato menos a tolerância) são uma só, porque nenhuma das duas bate no que limita a outra. Fica a ponta; entre duas rentes, a mais próxima do início da face.
 
-Rente é a borda do shaft no limite do impedimento, que conta inteiro dentro da faixa, do primeiro ao último ponto. Ela encosta em área, escada, parede, pilar, shaft aprovado e frente de porta; em viga do piso e estrutura de baixo, avança o que `Verificar` aceita (20 mm no tamanho sugerido). Assim, todo vão livre em que o shaft cabe tem um local encostado em cada lado, menos dentro de um impedimento em U.
+Rente é a borda do shaft no limite do impedimento, que conta inteiro dentro da faixa, do primeiro ao último ponto. Ela encosta em área, escada, parede, pilar, shaft aprovado e frente de porta; em viga do piso e estrutura de baixo, avança o que `Verificar` aceita em cada direção: o avanço da largura entra na posição rente, e o da profundidade, na faixa. No tamanho sugerido, são 20 mm nos dois. Assim, todo vão livre em que o shaft cabe tem um local encostado em cada lado, menos dentro de um impedimento em U.
 
 **Meu ponto.** As faces a até 300 mm são tentadas da mais próxima à mais distante. A distância é medida na perpendicular a partir da borda do retângulo centrado no clique e, ao longo da face, a partir do próprio clique; no empate, vem antes a de plano mais próximo e, no canto exato, aquela em que cabe mais do shaft. As distâncias são comparadas com `Medida.SemRuido`: o ruído da conta não escolhe a face. No empate completo (centro exato de pilar, eixo exato de parede, canto em que o shaft cabe igual nas duas faces), vale a ordem dos apoios e do contorno. Assim, um shaft comprido clicado além da ponta de um pilar não é puxado para ele. O retângulo encosta na face por fora, também quando o clique cai dentro do apoio. Em cada face, primeiro vem o retângulo centrado no clique, que desliza para caber (em face mais curta que o shaft, o centro só não passa das pontas dela); depois, as posições na face, da mais próxima do clique à mais distante, enquanto o clique estiver a até 300 mm da borda do shaft ao longo da face.
 
+Sem face a até 300 mm, o ponto fica onde foi clicado, sem apoio, com a largura paralela à primeira face dessa mesma ordem, a qualquer distância. Sem apoio nenhum no pavimento, a largura segue o eixo X. A direção vem da face, e não de um eixo do modelo, para o mesmo prédio girado dar o mesmo resultado.
+
 Fica o primeiro lugar que não sobrepõe parede, pilar, não classificado nem shaft aprovado, mesmo quando `Verificar` daria antes outro motivo, e que está à vista do clique: o segmento do clique ao centro do shaft não toca parede, pilar, não classificado nem shaft aprovado, sem contar os que estão a menos de 1 mm do clique. Sem nenhum, fica o primeiro lugar tentado, com o motivo. Só esses obstáculos deslocam o ponto: sobre viga, em área ou na frente de porta, ele fica onde foi clicado e `Verificar` diz por quê.
 
-**Motivos**, na ordem do enum; vale o primeiro. Encostar não é sobrepor: o retângulo das conferências é recuado 1 mm. Contra viga do piso e estrutura de baixo, o recuo é `DoTuboABordaMm`, até 50 mm, menos a folga do tubo (30), e nunca menor que 1 mm: um avanço até esse recuo, inclusive, não impede a descida. No tamanho sugerido, são 20 mm; num shaft digitado mais justo, o avanço aceito diminui junto. `DoTuboABordaMm` é o menor valor entre `(largura − soma dos diâmetros) / (tubos + 1)` e `(profundidade − maior diâmetro) / 2`.
+**Motivos**, na ordem do enum; vale o primeiro. Encostar não é sobrepor: o retângulo das conferências é recuado 1 mm. Contra viga do piso e estrutura de baixo, o recuo cresce do avanço aceito, que é um por direção: a distância do tubo à borda (`DoTuboAsBordasMm`) menos a folga do tubo (30), nunca negativo. Ao longo da largura, a distância é `(largura − soma dos diâmetros) / (tubos + 1)`; na profundidade, `(profundidade − maior diâmetro) / 2`. Um avanço até esse valor, inclusive, não impede a descida. No tamanho sugerido, são 20 mm nas duas direções; num shaft maior, mais; num mais justo, menos. `DoTuboABordaMm` é a menor das duas distâncias e serve à recusa de tamanho.
 
 | Motivo | Regra |
 |---|---|
@@ -538,7 +557,7 @@ Fica o primeiro lugar que não sobrepõe parede, pilar, não classificado nem sh
 | `VigaDoPiso` | sobrepõe viga de `VigasDoPiso` |
 | `EstruturaAbaixo` | sobrepõe pilar, parede estrutural ou não classificado do pavimento de baixo |
 
-Avisos: "Abertura existente na laje" quando algum dos nove pontos cai em furo; "Parede no pavimento de baixo: \<referência\>" para parede leve; "Solto no ambiente: pede aval da ARQ" sem apoio. Shaft `Sugerido` que sobrepõe o local preenche `JaInserido`; `Descartado` é ignorado.
+Avisos: "Abertura existente na laje" quando algum dos nove pontos cai em furo; "Parede no pavimento de baixo: \<referência\>" para parede leve; "Solto no ambiente: pede aval da ARQ" sem apoio. Shaft `Sugerido` preenche `JaInserido` só quando o retângulo dele coincide com o do local (`LocalDeShaft.Coincide`: cada canto de um a menos de 0,9 mm de um canto do outro). O que só sobrepõe deixa o local livre, com o aviso "Sobrepõe o shaft sugerido \<código\>". `Descartado` é ignorado.
 
 - [ ] **Step 1: testes que falham**
 
@@ -562,21 +581,26 @@ Avisos: "Abertura existente na laje" quando algum dos nove pontos cai em furo; "
 | `RenteAoBracoDoUQuePassaDaPontaDaFace` | W1 e parede em U que abre para ela, com um braço em x 3000 a 3150 e o outro em x 4600 a 4750, além da ponta leste; e o mesmo U como área sem shaft; shaft 530 | bordas oeste: de 500 a 2720 como em `RenteAParedeVizinha` sem a W2, depois 3150, 3470, 3720 e 3970; só 2720 cai |
 | `RenteAParedeInclinada` | W1 e uma parede a 45°, de contorno (2400, 2150), (2600, 2150), (3600, 3150), (3400, 3150), shaft 530 | os locais livres vizinhos dela vão de 1870,9 a 2400,9 e de 2809,1 a 3339,1 |
 | `NichoEntrePilaresTemLocal` | W1 e dois pilares nela (x 1230 a 1530 e 2130 a 2430, y 2150 a 2350), shaft 530 no vão de 600 | no vão, bordas oeste 1530 e 1600, livres |
-| `RenteAVigaDoPiso` | W1 e viga do piso em x 2000 a 2200, shaft 530 | bordas oeste 1490 e 2180; nenhum local da face norte cai |
+| `RenteAVigaDoPiso` | W1 e viga do piso em x 2000 a 2200, shaft 530 × 210, um tubo de 110 | o avanço na largura é (530 − 110) / 2 − 30 = 180: bordas oeste 1650 e 2020; nenhum local da face norte cai |
+| `RenteAoFuroDaArea` | W1, shaft 530 × 210 e área sem shaft (0, 1900) a (5000, 3000) com furo (1500, 2150) a (2600, 2600) | na face norte de W1, só os locais com borda oeste 1500 e 2070 ficam livres; os outros caem por `AreaSemShaft` |
 | `CliquePertoEncostaNaFace` | clique cujo retângulo fica a 200 mm da face | `Apoio` preenchido; retângulo encostado |
 | `CliqueDentroDoPilarFicaPorFora` | clique no centro do pilar | retângulo fora do pilar, encostado |
 | `CliqueLongeFicaSolto` | a 800 mm | `Apoio` nulo; aviso "Solto no ambiente: pede aval da ARQ" |
+| `PontoSoltoSegueAFaceMaisProxima` | sem o pilar P1; parede de 2000 × 150 girada 0, 30 e 90 graus; clique a 800 mm da face norte dela | `Apoio` nulo; centro no clique; direção igual à da parede, a menos do sentido |
+| `SemApoioOPontoSoltoSegueOEixoX` | sem o pilar P1 e sem parede | `Apoio` nulo; direção (1, 0) |
 | `CliqueAlemDaPontaDaFaceFicaSolto` | shaft de 1170 mm, clique a 100 mm do plano da face e 500 mm além da ponta do pilar | `Apoio` nulo |
 | `CliqueNoCantoEncostaNasDuasParedes` | W1 e W2 em T: clique (2620, 2210) com largura 210 e com 1170; clique (2480, 2210), sobre W2, com 210 | caixas 2550 2150 2760 2360, 2550 2150 3720 2360 e 2550 2150 2760 2360, no apoio W1 e livres |
 | `CliqueNoCantoExatoUsaAFaceEmQueCabe` | clique (4500, 2150), canto de W1; shaft 1170; contorno de W1 começando em cada canto, nos dois sentidos | caixa 3330 2150 4500 2360, livre |
 | `CliqueAlemDaPontaUsaAFaceDoSeuLado` | parede de 1500 × 90 (x 0 a 1500, y 0 a 90) e não classificado que tapa o topo dela (x 1600 a 1900, y −300 a 390), girados 0, 17, 45, 73 e 200 graus; cliques em x 1550 e y 20, 42, 48 e 70; shaft 210 | centro (1395, −105) nos dois primeiros e (1395, 195) nos outros, livres |
+| `PilarDeMuitosLadosTemFaceEmTodaAVolta` | pilar redondo de 2.000 lados, com raio 150 e 30; em 8 direções, clique a 50 mm da superfície | apoio P1, livre |
+| `LascaNaoDerrubaOGerador` | parede (3000, 6000), (6000, 6000), (4500, 6000,05) e porta (1000, 7000), (1900, 7000), (1500, 7000,05) | o construtor e `Gerar` não falham |
 | `ContornoDeMuitosLadosNaoFalha` | vão redondo de 360 lados e raio 150 no eixo de W1, em x 2500; pilar igual, com clique a 50 mm dele | o local da face norte de W1 com borda oeste 2220 sai `PortaOuJanela`; o clique encosta no pilar, livre |
 | `CliqueLivreNaoDesliza` | W1 e W2 em T, clique (2690, 2210), shaft 210 | caixa 2585 2150 2795 2360: sobram 35 mm até W2 e o ponto fica |
 | `CliqueJuntoAPilarSalienteUsaAParede` | W1 e pilar nela (x 1230 a 1530, y 2150 a 2350); clique (1590, 2250), mais perto da lateral de 200 mm do pilar; shaft 530 | apoio W1, caixa 1530 2150 2060 2360, livre |
 | `CliqueSobreVigaDoPisoNaoDesliza` | W1 e viga do piso em x 2000 a 2200, clique (2100, 2210), shaft 530 | caixa 1835 2150 2365 2360, `VigaDoPiso` |
 | `CliqueNaoAtravessaParede` | parede em U com 150 mm entre os braços, clique entre eles, em (3000, 2215); shaft 530 | caixa 2735 2150 3265 2360, `Obstruido` pela própria parede, embora o lado de fora esteja livre |
 
-Mais um teste por motivo geométrico, nomeado `Descarta<Motivo>`, com o motivo e a referência, e estes de contraste: `LadoDeForaDaFachadaEhForaDaLaje` (laje do piso maior que a do teto, parede na borda da laje do teto: os locais de fora caem, os de dentro ficam), `AberturaExistenteSoAvisa`, `LajeEmPaineisNaoDescarta`, `ParedeLeveAbaixoSoAvisa`, `PortaA700NaoDescarta`, `AoLadoDaPortaNaoDescarta` (os testes de porta, com ela ao longo de X e de Y), `PilarRenteAParedeNaoObstrui`, `ApoioEmUObstrui` (150 mm entre os braços: os locais das faces internas caem, com a referência da própria parede), `VigaDoPisoAte20mmNaoDescarta` (20 mm não descarta, 21 descarta), `ShaftJustoNaoToleraVigaDoPiso` (profundidade 130 com tubo de 110: viga que avança 15 mm descarta), `AprovadoObstrui`, `SugeridoMarcaJaInserido`, `DescartadoEhIgnorado`, `EscadaContaComoAreaSemShaft` (do pavimento e do de baixo), `MuretaNaoGeraLocal`, `SemPavimentoAbaixoNaoFalha`.
+Mais um teste por motivo geométrico, nomeado `Descarta<Motivo>`, com o motivo e a referência, e estes de contraste: `LadoDeForaDaFachadaEhForaDaLaje` (laje do piso maior que a do teto, parede na borda da laje do teto: os locais de fora caem, os de dentro ficam), `AberturaExistenteSoAvisa`, `LajeEmPaineisNaoDescarta`, `LajeDoPisoMenorQueADoTetoDeixaForaDaLaje` (o local fora da laje do piso cai), `ReentranciaMaisEstreitaQueOShaftEhForaDaLaje` (os quatro cantos sobre a laje e o meio de um lado fora dela), `ParedeLeveAbaixoSoAvisa`, `ParedeLeveAbaixoAte20mmNaoAvisa` (a que entra 15 mm sob o shaft não avisa; 25 mm avisa), `PortaA601NaoDescarta` (a 599 mm cai, a 601 mm passa), `AoLadoDaPortaNaoDescarta` (os testes de porta, com ela ao longo de X e de Y), `PilarRenteAParedeNaoObstrui`, `ApoioEmUObstrui` (150 mm entre os braços: os locais das faces internas caem, com a referência da própria parede), `VigaDoPisoAte20mmNaoDescarta` e `EstruturaAbaixoAte20mmNaoDescarta` (20 mm não descarta, 21 descarta), `ShaftJustoNaoToleraVigaDoPiso` (profundidade 130 com tubo de 110: viga que avança 15 mm descarta), `VigaDoPisoSobAParedePedeShaftMaisFundo` (W1 e viga do piso ao longo dela, que passa `v` mm de cada face; um tubo de 110 e shaft 210 × P; nos locais da face norte, v 25 e P 210 dão `VigaDoPiso`; v 25 e P 300, livre; v 65 e P 300, livre; v 66 e P 300, `VigaDoPiso`), `CadaDirecaoTemOSeuAvanco` (local solto em (2000, 2000), um tubo de 110 e shaft 400 × 130; viga que entra pela largura: 115 livre e 116 `VigaDoPiso`; pela profundidade: 0 livre e 5 `VigaDoPiso`), `AprovadoObstrui`, `SugeridoMarcaJaInserido` (shaft sugerido no mesmo lugar do local), `SugeridoQueSoSobrepoeAvisa` (shaft sugerido que só sobrepõe: `JaInserido` nulo, livre, com o aviso), `DescartadoEhIgnorado`, `EscadaContaComoAreaSemShaft` (do pavimento e do de baixo), `MuretaNaoGeraLocal`, `SemPavimentoAbaixoNaoFalha`, `ValeOPrimeiroMotivoNaOrdem` (um par vizinho de motivos por caso, de `ForaDaLaje` a `EstruturaAbaixo`: com as duas causas no local, vale o primeiro).
 
 - [ ] **Step 2:** rodar o filtro. Esperado: falha de compilação.
 - [ ] **Step 3:** implementar.
@@ -619,69 +643,110 @@ public sealed class LocalAnalisado   // construtor público com os cinco primeir
     public double? SobraMm { get; }                                // a menor entre os trechos; nulo quando reprovado
     public IReadOnlyList<string> Vigas { get; }                    // de todos os trechos, sem repetir
     public IReadOnlyList<string> Travessias { get; }
+    public bool Viavel { get; }                                    // passou na geometria e tem todas as rotas com queda
 }
 public sealed class ResultadoDaAnalise   // construtor público com todos os campos
 {
     public IReadOnlyList<LocalAnalisado> Locais { get; }
     public IReadOnlyList<LocalAnalisado> Descartados { get; }
     public IReadOnlyList<string> Pendencias { get; }
-    public IReadOnlyList<string> Avisos { get; }                   // da análise inteira: ventilação, partida deslocada, piso na cota do nível
+    public IReadOnlyList<string> Avisos { get; }                   // da análise inteira: ventilação, partida deslocada, viga não lida, piso na cota do nível
     public bool Conferido { get; }                                 // Pendencias vazia
 }
 public static class AnaliseDeShafts
 {
     public const double DescidaPadraoMm = 80;
-    public static string MotivoParaNaoAnalisar(PedidoDeAnalise pedido);   // checagens rápidas; nulo quando pode
+    // Mede as alturas dos pavimentos, o que leva perto de 1 s num pavimento grande: a janela chama fora da thread dela, só em Analisar.
+    public static string MotivoParaNaoAnalisar(PedidoDeAnalise pedido);   // nulo quando pode
     public static ResultadoDaAnalise Executar(PedidoDeAnalise pedido, IProgress<double> progresso, CancellationToken cancelar);
     public static IReadOnlyList<LocalAnalisado> Ordenar(IEnumerable<LocalAnalisado> locais);
 }
 ```
 
 Regras que a assinatura não mostra:
-- `Executar` recusa com `InvalidOperationException` e o texto para o usuário quando `MotivoParaNaoAnalisar` não é nulo ou quando uma prumada não tem célula de partida; nesse caso, cita o nome dela e pede para conferir a laje e o forro ali. Se o maior entreforro do pavimento é menor que o que essa prumada precisa na saída, o defeito é do pavimento: a recusa cita o nome dela e traz os três números do aviso de entreforro baixo, no lugar de mandar conferir o ponto. Recusa também quando nenhum destino tem célula livre (`TemPartida` falso em `DoDestino`), e o texto pede para aumentar a área do destino ou mudá-la de lugar.
+- `Executar` recusa com `InvalidOperationException` e o texto para o usuário. A ordem é: cancelamento; recusas do pedido e das alturas, as de `MotivoParaNaoAnalisar`; todas as grades, uma por `DiametroExternoDoDesvioMm` de prumada com rota e, com destino, a do pavimento de baixo, com o cancelamento conferido antes de cada uma; recusa das prumadas presas; recusa do destino sem espaço; só então o gerador e as buscas. Um token já cancelado vence a recusa. O progresso conta as grades, o gerador e as buscas, e a última etapa dá 1.
+- **Prumada presa** é a que não tem célula livre a até 500 mm (`BuscaDeRotas.PrumadaTemPartida`). Todas saem na mesma recusa, na ordem do pedido: "Prumada presa, sem espaço livre para o tubo por perto: TQ-7, TQ-9. Confira ali a laje, o forro, pilar, parede estrutural, escada e área sem tubo." Se o maior entreforro do pavimento não basta na saída da mais grossa das presas, o defeito é do pavimento, e a recusa é "Prumada sem por onde sair: TQ-7, TQ-9. " seguida do texto do entreforro.
+- **Destino sem espaço** é quando nenhum destino tem célula livre (`BuscaDeRotas.DestinoTemPartida`). Se o maior entreforro de baixo não basta na saída, a recusa é "O tubo não cabe em nenhum destino. " seguida do texto do entreforro. Senão, é "Nenhum destino tem espaço livre para o tubo no pavimento de baixo. Aumente a área do destino ou mude-a de lugar."
+- **Texto do entreforro**, um só para os dois pavimentos: "O maior entreforro do pavimento analisado tem 170 mm. O tubo de 110 mm precisa de 220 mm na saída e de mais 10 mm por metro de rota." (ou "do pavimento de baixo"). O que o tubo precisa na saída é `diâmetro + max(descida da curva, 30) + 30`: com descida 0 e tubo de 110, são 170 mm. No analisado, os números são os da prumada mais grossa e, no empate, da de maior declividade. No de baixo, são os do tubo do trecho 2.
 - Geometria primeiro; só os locais que passam vão às rotas. As áreas sem tubo valem nos dois trechos e também contam como área sem shaft.
 - Uma busca por vez na memória: para cada prumada com rota, busca, consulta os locais que restam e solta a busca. O local que falha sai das prumadas seguintes, com `Referencia` = nome da prumada, ou "destino" no trecho 2.
-- Grade reaproveitada entre prumadas do mesmo `DiametroNoShaftMm`. O trecho 2 usa o maior diâmetro e a maior declividade entre as prumadas com rota.
+- Grade reaproveitada entre prumadas do mesmo `DiametroExternoDoDesvioMm`. O trecho 2 usa o maior diâmetro e a maior declividade entre as prumadas com rota.
 - `Ordenar`: viáveis antes dos reprovados; faixa de 500 mm de comprimento, maior sobra, menor comprimento, x e y do centro. Compara os números arredondados à sexta casa: locais simétricos têm a mesma sobra a menos de um ruído de 1e-12, e o ruído não pode decidir a ordem nem a faixa (`Medida.SemRuido`).
-- Percorrer os locais achados já em ordem e tirar os que têm o centro a menos de 500 mm do de um já mantido no mesmo apoio e na mesma face; manter até 20. Pontos do usuário ficam sempre na lista, fora dos dois cortes, inclusive reprovados. `Descartados` só tem locais achados. Local tirado por vizinhança ou pelo limite não é descarte.
+- Percorrer os locais achados já em ordem (`ManterNaLista`) e manter até 20. Sai o que coincide com um achado já mantido, em qualquer apoio (`LocalDeShaft.Coincide`), e o que tem o centro a menos de 500 mm do de um já mantido no mesmo apoio e na mesma face. O achado que coincide com um ponto do usuário viável conta nos 20 e tira os vizinhos, mas não ganha outra linha. Pontos do usuário ficam sempre na lista, fora dos cortes, inclusive reprovados. `Descartados` só tem locais achados. Local tirado por coincidência, por vizinhança ou pelo limite não é descarte.
 - `MotivoParaNaoAnalisar` também recusa quando o maior entreforro não é positivo: o forro ficou acima da laje em todo o pavimento, e o texto pede para conferir as alturas.
-- Recusa ainda quando não há laje do teto, piso nem forro lidos, porque falta o contorno do prédio, e quando os tubos não cabem no shaft informado (`DoTuboABordaMm` negativo); o texto diz o tamanho mínimo. Descida da curva negativa ou não finita também é recusada. Com destino, as alturas e o contorno do pavimento de baixo passam pelas mesmas recusas.
-- Quando o maior entreforro do pavimento analisado é menor que `DiametroNoShaftMm + DescidaDaCurvaMm + 30` da prumada com rota mais grossa, sai um aviso da análise com os três números: o entreforro que há, o que o tubo precisa na saída da prumada e a queda por metro de rota. É aviso, e não recusa, porque a faixa vem de uma amostra.
-- Cada leitura vazia da estrutura do pavimento analisado (laje do teto, viga do teto, laje do piso e viga do piso) gera uma pendência com o que deixou de ser conferido.
+- Recusa ainda quando não há laje do teto, piso nem forro lidos, porque falta o contorno do prédio, e quando os tubos não cabem no shaft informado (`DoTuboABordaMm` negativo); o texto diz o tamanho mínimo. Descida da curva negativa ou não finita também é recusada. Prumada com rota e declividade acima de 5% é recusada com "Declividade acima de 5%, o máximo da NBR 8160 (4.2.5.2): TQ-7."; 5% passa. Com destino, as alturas e o contorno do pavimento de baixo passam pelas mesmas recusas.
+- Quando o maior entreforro do pavimento analisado não basta na saída da prumada com rota mais grossa, sai um aviso da análise com o texto do entreforro. Com destino, o mesmo aviso sai para o pavimento de baixo, com o tubo do trecho 2. É aviso, e não recusa, porque a faixa vem de uma amostra.
+- **Laje não lida é pendência.** Sem laje do teto no analisado: "Nenhuma laje do teto lida: o fundo da laje e o contorno do prédio não foram conferidos." A laje e as vigas entre os dois pavimentos podem ser lidas pelos dois lados: a laje do piso falta quando `LajesDoPiso` do analisado ou, com destino, `LajesDoTeto` do de baixo está vazia. O texto é "Nenhuma laje do piso lida: a borda e as aberturas da laje sob o shaft não foram conferidas." e, com destino, termina com ", e a rota até o destino não foi conferida contra ela." Não há outra pendência para o pavimento de baixo.
+- **Viga não lida é aviso**, porque prédio de laje plana não tem viga, e o Core não sabe a diferença: "Nenhuma viga do teto lida: as rotas não foram conferidas contra vigas. Se o prédio tem vigas, confira o vínculo da estrutura." e "Nenhuma viga do piso lida: a descida do shaft não foi conferida contra vigas. Se o prédio tem vigas, confira o vínculo da estrutura." Com destino, o segundo diz "a descida do shaft e a rota até o destino não foram conferidas contra vigas", e a viga do piso falta pela mesma regra dos dois lados. A falta de fonte da estrutura é pendência da leitura (Tarefa 7).
+- **Outros avisos da análise:**
+  - partida deslocada: "A prumada TQ-7 não tem espaço livre onde está: a rota dela parte a 100 mm dali.", com a distância de `BuscaDeRotas.DaPrumadaAPartidaMm`;
+  - DN do desvio maior que o da prumada: "Desvio e descida calculados em DN 100, o menor permitido para o desvio: TG-1, TS-2.";
+  - com destino e mais de uma rede entre as prumadas com rota: "As prumadas são de redes diferentes, e a rota até o destino foi medida com um tubo só. Com um tubo por rede, o comprimento e a largura no entreforro aumentam.";
+  - sem nenhuma área sem tubo: "Nenhuma área sem tubo foi marcada: a rota pode passar por elevador, antecâmara e o duto dela. Só a escada modelada bloqueia sozinha.";
+  - quando `Gerar` não dá nenhum local: "Nenhum pilar ou parede tem face de 530 mm ou mais: diminua a largura do shaft ou use Meu ponto.", com a largura do pedido;
+  - os avisos das alturas do pavimento de baixo saem com o prefixo "Pavimento de baixo: ".
+- O aviso de sobra pequena fica na linha do local: "Sobra de queda de só 19,9 mm: confira o forro e as vigas no caminho." O número sai com uma casa, truncada depois de `Medida.SemRuido`: 19,97 não vira 20.
+- A falta de forro recusa com "Há lugar sem forro lido no pavimento analisado. Informe o pé-direito." (ou "no pavimento de baixo").
 
 - [ ] **Step 1: testes que falham**
 
 | Teste | Esperado |
 |---|---|
-| `SemPrumadaComRotaNaoAnalisa`, `SemPeDireitoNaoAnalisa`, `SemLajeNemAlturaInformadaNaoAnalisa`, `ForroAcimaDaLajeNaoAnalisa`, `SemContornoNaoAnalisa`, `ShaftMenorQueOsTubosNaoAnalisa`, `DestinoSemPavimentoDeBaixoNaoAnalisa`, `DestinoSemPeDireitoEmbaixoNaoAnalisa` | `MotivoParaNaoAnalisar` diz o que fazer, e `Executar` recusa com o mesmo texto |
+| `SemPrumadaComRotaNaoAnalisa`, `SemPeDireitoNaoAnalisa`, `SemLajeNemAlturaInformadaNaoAnalisa`, `ForroAcimaDaLajeNaoAnalisa`, `SemContornoNaoAnalisa`, `ShaftMenorQueOsTubosNaoAnalisa` (dois tubos de 110: 220 × 110 passa; 219 × 110 e 220 × 109 são recusados), `DeclividadeAcimaDaNormaNaoAnalisa` (5,01% recusa, 5% passa, ventilação a 6% não entra), `DestinoSemPavimentoDeBaixoNaoAnalisa`, `DestinoSemPeDireitoEmbaixoNaoAnalisa`, `DestinoSemContornoEmbaixoNaoAnalisa` (pavimento de baixo só com paredes) | `MotivoParaNaoAnalisar` diz o que fazer, e `Executar` recusa com o mesmo texto |
 | `PrumadaPresaENomeada` | `MotivoParaNaoAnalisar` nulo; `Executar` recusa citando o nome da prumada |
-| `EntreforroQueNaoDaPartidaRecusaComOsNumeros` | DN 100 com entreforro de 150 mm e DN 150 com 200 mm: recusa com o nome da prumada, o entreforro, o necessário na saída (220 e 270 mm) e 10 mm por metro, sem "presa" |
+| `PrumadasPresasSaemJuntasAntesDasRotas` | três prumadas, duas delas em área sem tubo: uma recusa só, com as duas presas na ordem do pedido; o progresso só tem a etapa da grade |
+| `EntreforroQueNaoDaPartidaRecusaComOsNumeros` | DN 100 com entreforro de 150 mm e DN 150 com 200 mm: recusa que começa com "Prumada sem por onde sair: TQ-7. O maior entreforro do pavimento analisado tem", com o necessário na saída (220 e 270 mm) e 10 mm por metro, sem "presa" |
+| `SemDescidaDaCurvaOTuboAindaGuardaAFolgaDaLaje` | descida 0, tubo de 110 e entreforro de 160 mm: recusa com 160 mm e 170 mm |
+| `CancelamentoVenceARecusa` | token já cancelado, com prumada presa e com pedido sem prumada com rota: `OperationCanceledException` nos dois |
+| `ProgressoVaiAteOFim` | com destino e uma prumada: cinco etapas em ordem crescente (duas grades, o gerador e duas buscas), e a última dá 1 |
 | `SomaOsTrechosDeTodasAsPrumadas` | comprimento = soma dos trechos 1 + trecho 2 |
-| `Trecho2UsaOMaiorDnEAMaiorDeclividade` | grupo DN 100 a 1% e DN 150 a 2%: trecho 2 com DN 150 a 2% |
+| `Trecho2UsaOMaiorDnEAMaiorDeclividade` | grupo DN 100 a 2% e DN 150 a 1%: trecho 2 com DN 150 a 2% |
+| `DescidaDaCurvaBaixaASaidaDoTrecho2` | descida da curva de 120 no lugar de 80: o início do trecho 2 fica 40 mm mais baixo |
+| `VigasETravessiasDaLinhaVemDosDoisTrechosSemRepetir` | duas prumadas que atravessam a mesma parede leve e passam sob a mesma viga, e outra viga no trecho 2: `Vigas` com as duas e `Travessias` com a parede, uma vez cada |
+| `CadaPrumadaUsaAGradeDoSeuDiametro` | DN 100 e DN 150 e uma viga que só o tubo de 150 não vence: a rota de 100 passa sob ela, e a de 150 a contorna |
+| `PilarSoNoPavimentoDeBaixoDescartaOLocalSobreEle` | pilar só no pavimento de baixo: o local sobre ele sai `EstruturaAbaixo`, com a referência |
+| `PavimentoDeBaixoSemForroUsaOPeDireitoInformadoParaEle` | pavimento de baixo sem forro lido, com o pé-direito dele informado: analisa com destino |
 | `OrdenaPorFaixaDepoisSobra` | 10,1 m com sobra 40 mm fica depois de 10,4 m com 90 mm e antes de 10,6 m com 200 mm |
+| `NoEmpateValeOMenorComprimentoDepoisAPosicao` | mesma faixa e mesma sobra: 1200 antes de 1400; no empate completo, menor X e depois menor Y |
 | `MesmaEntradaMesmoResultado` | duas execuções e prismas embaralhados dão a mesma lista |
 | `RemoveVizinhosDaMesmaFace` | nenhum par a menos de 500 mm na mesma face; no máximo 20 locais achados |
+| `LocalAMenosDe500mmDoVizinhoNaFaceSai` | pontas da face a 500 mm uma da outra: ficam as duas; a 499 mm, uma |
+| `PontoDoUsuarioNaoContaNoLimiteDaLista` | 20 achados e um ponto do usuário que não coincide com nenhum: `Locais` tem 21 |
+| `CantoDeDuasParedesDaUmaLinha` | W1, W2, shaft 210 × 210 e prumada em (1000, 1000), sem ponto do usuário: as caixas `2550 2150 2760 2360` e `2190 2150 2400 2360` aparecem uma vez cada; 20 locais |
+| `AchadoNoLugarDeMeuPontoNaoRepete` | o mesmo, com Meu ponto em (2655, 2255): a caixa `2550 2150 2760 2360` aparece uma vez, e é o ponto do usuário; as caixas da lista são as mesmas de sem o clique |
+| `SoOLugarDoShaftInseridoSaiMarcado` | cinco prumadas DN 100 (shaft 850 × 210) e parede de 6 m; o primeiro local de uma análise entra como `Sugerido` na seguinte: só ele sai com `JaInserido`, e o vizinho da mesma face que o sobrepõe sai viável, com o aviso |
 | `PontoDoUsuarioReprovadoFicaNaLista` | está em `Locais`, com o motivo e sem medidas, depois dos viáveis |
 | `PontoDoUsuarioNaoSaiPorVizinhanca` | ponto a 100 mm de um local achado: os dois ficam |
-| `SobraPequenaAvisa` | sobra 15 mm gera aviso; 20 mm não |
-| `SemEstruturaLidaNaoEhConferido` | sem viga ou sem laje na EST: `Conferido` falso |
+| `SobraPequenaAvisa` | sobra 15 mm gera aviso; 19,97 mm avisa "só 19,9 mm"; 20 mm não |
+| `ComAEstruturaLidaEhConferido` | sem e com destino: `Conferido` verdadeiro, sem pendência e sem aviso de viga |
+| `SemLajeLidaNaoEhConferido` | sem a laje do teto ou sem a do piso: `Conferido` falso, com uma pendência que diz qual faltou |
+| `SemVigaLidaSoAvisa` | sem a viga do teto ou sem a do piso: `Conferido` verdadeiro, com o aviso inteiro e só ele sobre viga |
+| `ComDestinoAEstruturaEntreOsPavimentosEhLidaPelosDoisLados` | analisado completo; de baixo sem a laje e sem a viga do teto: uma pendência, a da laje do piso com a frase do destino, e o aviso da viga do piso com a frase do destino |
 | `SemLajeUsaAAlturaInformada` | sem laje do teto, com 2900 informado: há locais, `Conferido` falso |
 | `PendenciaDaLeituraMarcaOResultado` | `Conferido` falso e texto preservado |
 | `DestinoInalcancavelDizQueEDestino` | destino livre, cercado por área sem tubo: `SemRota`, com `Referencia` "destino" |
-| `DestinoSemEspacoEhRecusado` | destino inteiro dentro de área sem tubo: `MotivoParaNaoAnalisar` nulo; `Executar` recusa e cita o destino |
+| `DestinoSemEspacoEhRecusado` | destino inteiro dentro de área sem tubo: `MotivoParaNaoAnalisar` nulo; `Executar` recusa com "Nenhum destino tem espaço livre para o tubo no pavimento de baixo. Aumente a área do destino ou mude-a de lugar." |
+| `DestinoSemEntreforroRecusaComOsNumeros` | entreforro de baixo de 150 mm: "O tubo não cabe em nenhum destino. O maior entreforro do pavimento de baixo tem 150 mm. O tubo de 110 mm precisa de 220 mm na saída e de mais 10 mm por metro de rota." |
 | `ValeODestinoMaisProximo` | dois destinos, um dentro de área sem tubo: rota até o outro |
 | `AreaSemTuboValeNoPavimentoDeBaixo` | trecho 2 desvia da área; área só sem shaft não o afeta |
 | `VentilacaoAvisaQueNaoFoiTracada` | aviso presente, comprimento sem ela |
 | `EntreforroBaixoAvisaQuantoFalta` | entreforro de 170 mm e tubo de 110: aviso com 170, 220 e 10 mm por metro; nenhum local viável |
-| `PartidaDeslocadaAvisa` | aviso com o nome da prumada |
+| `EntreforroBaixoNoPavimentoDeBaixoAvisa` | entreforro de baixo de 170 mm, com destino livre: o aviso do pavimento de baixo, e nenhum do analisado |
+| `PartidaDeslocadaAvisa` | prumada a 20 mm da face do pilar: "A prumada TQ-7 não tem espaço livre onde está: a rota dela parte a 94 mm dali." |
+| `SemFaceParaOShaftAvisa` | pilar de 300 e shaft de 530: o aviso, com a largura; com o shaft sugerido, não |
+| `DesvioMaiorQueAPrumadaAvisa` | gordura DN 75, esgoto DN 100 e serviço DN 50: o aviso cita TG-1 e TS-2 |
+| `RedesDiferentesNoTrecho2Avisam` | esgoto e gordura com destino avisam; duas de esgoto, sem destino, ou esgoto e ventilação, não |
+| `SemAreaSemTuboAvisa` | sem área sem tubo, o aviso; com uma, não |
+| `EntreforroBaixoAvisaPeloTuboMaisGrosso` | tubos de 110 e 160, descida 80 e entreforro de 250 mm: o aviso cita 160 e 270 mm, com a declividade do tubo de 160 |
+| `AvisoDasAlturasDeBaixoDizOPavimento` | pavimento de baixo sem piso acabado lido: o aviso sai com o prefixo "Pavimento de baixo: " |
 | `PavimentoGrandeEmAteDezSegundos` | 30 × 30 m, 12 prumadas, 6 alturas de viga, com destino |
 
-O teste de desempenho falha acima de 10 s; a meta nesta máquina é 3 s, porque o CI é mais lento.
+O teste de desempenho falha acima de 10 s; a meta nesta máquina é 3 s, porque o CI é mais lento. Os testes que medem tempo ficam numa coleção sem paralelismo, `ColecaoAnaliseDeShafts`: num executor ocupado, o relógio passaria do limite sem defeito no código.
 
 - [ ] **Step 2:** rodar o filtro. Esperado: falha de compilação.
 - [ ] **Step 3:** implementar.
 - [ ] **Step 4:** rodar o filtro. Esperado: tudo passa.
-- [ ] **Step 5: estudo de referência.** `EstudoDeReferenciaTests` lê os arquivos `referencia*.json` de `.local/shafts/`, já criados, com o esquema descrito em `.local/shafts/LEIA-ME.md`. Um atributo derivado de `FactAttribute` preenche `Skip` quando não há nenhum. O código do teste não cita nomes, pontos nem cotas do estudo. Asserções: todo local marcado `mantido` é viável; o marcado `reprovado` não é aprovado pela análise, e a busca do trecho 2 (`BuscaDeRotas.DoDestino` e `Ate` no retângulo do ponto) dá `SemQueda` ou `SemRota`. A segunda conferência existe porque um motivo geométrico vem antes da rota e esconderia a queda. Se uma falhar, parar e levar ao usuário a diferença entre o estudo e o cálculo, sem ajustar constante para passar.
+- [ ] **Step 5: estudo de referência.** `EstudoDeReferenciaTests` lê os arquivos `referencia*.json` de `.local/shafts/`, já criados, com o esquema descrito em `.local/shafts/LEIA-ME.md`. Um atributo derivado de `FactAttribute` preenche `Skip` quando não há nenhum. O código do teste não cita nomes, pontos nem cotas do estudo. Asserções: todo local marcado `mantido` é viável; o marcado `reprovado` não é aprovado pela análise, e a busca do trecho 2 (`BuscaDeRotas.DoDestino` e `Ate` no retângulo do ponto) dá `SemQueda`. A segunda conferência existe porque um motivo geométrico vem antes da rota e esconderia a queda. Só `SemQueda` reprova: sem destino no arranjo, ou sem partida nele, a busca responde `SemRota`, e o arranjo passaria em falso. Se uma falhar, parar e levar ao usuário a diferença entre o estudo e o cálculo, sem ajustar constante para passar.
 - [ ] **Step 6:** `tools/verificar.ps1` completo. Esperado: todas as etapas APROVADA. A API nova entra em `tests/api-publica/referencia/` só na Tarefa 11, porque ainda muda nos PRs 2 e 3; acréscimo não reprova a comparação.
 - [ ] **Step 7:** commit `feat(shafts): análise e ordem dos locais`.
 
@@ -695,8 +760,8 @@ O teste de desempenho falha acima de 10 s; a meta nesta máquina é 3 s, porque 
 
 **Files:**
 - Create: `src/TrichesMEP.Hidro/Revit/LeituraDeVinculos.cs`, `Revit/Shafts/FontesDoModelo.cs`, `PrismaDoElemento.cs`, `ColetorDoPavimento.cs`
-- Modify: `src/TrichesMEP.Hidro/Revit/ModelagemHidrossanitaria/VigasDaPrevia.cs` (usa o leitor extraído)
-- Test: `tests/nativo/shafts/` (sonda e LEIA-ME)
+- Modify: `src/TrichesMEP.Hidro/Revit/ModelagemHidrossanitaria/VigasDaPrevia.cs` (usa o leitor extraído); `src/TrichesMEP.Hidro.Core/Shafts/PedidoDeAnalise.cs` e `AnaliseDeShafts.cs` (avisos da leitura)
+- Test: `tests/nativo/shafts/` (sonda e LEIA-ME); `tests/TrichesMEP.Hidro.Core.Tests/Shafts/AnaliseDeShaftsTests.cs`
 
 **Interfaces:**
 - Consumes: `PavimentoLido`, `Prisma`, `CorpoImplantacao.Solidos` e `Envoltoria`.
@@ -712,7 +777,7 @@ internal static class LeituraDeVinculos
 }
 internal enum PapelDaFonte { Arq, Est, ArqEEst, Ignorar }
 internal static class FontesDoModelo { internal static PapelDaFonte Sugerir(FonteDoModelo fonte); }
-internal sealed class LeituraDoPavimento { PavimentoLido Pavimento; IReadOnlyList<string> Pendencias; }  // só leitura
+internal sealed class LeituraDoPavimento { PavimentoLido Pavimento; IReadOnlyList<string> Pendencias; IReadOnlyList<string> Avisos; }  // só leitura
 internal static class ColetorDoPavimento
 {
     internal static IReadOnlyList<Level> Pavimentos(Document doc);
@@ -720,10 +785,12 @@ internal static class ColetorDoPavimento
 }
 ```
 
+No Core, `PedidoDeAnalise` ganha `avisosDaLeitura` (`AvisosDaLeitura`), e `Executar` soma esses textos a `ResultadoDaAnalise.Avisos`. A pendência deixa o resultado "não conferido"; o aviso não. Sem esse canal, uma garagem com rampa ou viga inclinada sairia sempre "não conferido". Teste no Core: `AvisoDaLeituraNaoMarcaOResultado` (o texto está em `Avisos`, e `Conferido` continua verdadeiro).
+
 - [ ] **Step 1:** extrair `LeituraDeVinculos` e fazer `VigasDaPrevia` usá-la. O One Click passa em `opcaoAtivaNoModelo` a regra de hoje (a opção das peças escolhidas); Analisar Shafts passa `IsPrimary`. `EmOpcaoSecundaria` se propaga aos vínculos filhos, e os textos de pendência não mudam.
 - [ ] **Step 2:** compilar a solução e rodar Core, Loader e add-in. Esperado: mesmos resultados de antes. Esses testes não exercitam `VigasDaPrevia` com vínculo; com autorização, rodar numa cópia descartável o mesmo One Click antes e depois da troca e comparar interferências, pendências e folga. Sem autorização, registrar "não testado".
-- [ ] **Step 3:** implementar `PrismaDoElemento`: contorno e furos da face horizontal inferior quando ela é plana; senão, envoltória em planta com fundo mínimo, topo máximo e aviso. Arco vira cordas com flecha de 0,1 a 5 mm: em contorno mais fino que isso, `GeradorDeCandidatos` não acha face. O prisma de porta e janela é o retângulo do vão na parede, com o lado maior ao longo dela e sem a folha aberta; vão mais estreito que a espessura da parede é limite conhecido, porque a frente dele sai virada para o lado errado.
-- [ ] **Step 4:** implementar coletor e papéis conforme "Leitura do modelo" da spec: modelo genérico classificado pelo tipo IFC, sem tipo vira `NaoClassificado` com pendência, elemento ilegível vira pendência com id e fonte, vínculo descarregado vira pendência, opção secundária fica fora com aviso. Parede cortina, seus painéis e suas portas entram como `PortaOuJanela`, nunca como apoio: sem isso, o melhor local fica na frente do vidro. Cada prisma tem referência própria, também quando um elemento gera mais de um. Nível sem laje nem piso próprios, como marca de acabamento no meio do pavimento, não conta em `Pavimentos`.
+- [ ] **Step 3:** implementar `PrismaDoElemento`: contorno e furos da face horizontal inferior quando ela é plana; senão, envoltória em planta com fundo mínimo, topo máximo e aviso. Arco vira cordas com flecha de 0,1 a 5 mm: em contorno mais fino que isso, `GeradorDeCandidatos` não acha face. Forro sem espessura entra com 50 mm, porque o `Prisma` exige topo acima do fundo. Elemento que o `Prisma` recusa mesmo assim vira pendência com id e fonte, e a leitura continua. O prisma de porta e janela é o retângulo do vão na parede, com o lado maior ao longo dela e sem a folha aberta; vão mais estreito que a espessura da parede é limite conhecido, porque a frente dele sai virada para o lado errado.
+- [ ] **Step 4:** implementar coletor e papéis conforme "Leitura do modelo" da spec: modelo genérico classificado pelo tipo IFC, sem tipo vira `NaoClassificado` com pendência, elemento ilegível vira pendência com id e fonte, vínculo descarregado vira pendência, opção secundária fica fora com aviso. Nenhuma fonte com papel EST ou ARQ e EST também é pendência: o Core não distingue a estrutura que faltou do prédio que não a tem. Elemento inclinado e opção secundária vão para `Avisos`, e não para `Pendencias`. O coletor manda tudo o que cruza o pavimento, sem escolher pela altura: quem separa teto, piso e apoio é o `PavimentoLido`. Parede cortina, seus painéis e suas portas entram como `PortaOuJanela`, nunca como apoio: sem isso, o melhor local fica na frente do vidro. Cada prisma tem referência própria, também quando um elemento gera mais de um. Nível sem laje nem piso próprios, como marca de acabamento no meio do pavimento, não conta em `Pavimentos`.
 - [ ] **Step 5:** escrever a sonda de leitura, que cria um documento em memória e o fecha sem salvar, com os casos `lajes-em-dois-niveis`, `viga-inclinada`, `furo-na-laje`, `forro-parcial`, `vinculo-girado` e `vinculo-descarregado`. Cada um compara cotas com tolerância de 1 mm.
 - [ ] **Step 6:** pedir autorização e rodar a sonda. Esperado: seis casos aprovados. Sem autorização, registrar "não testado" no LEIA-ME.
 - [ ] **Step 7:** commit `feat(shafts): leitura do pavimento e dos vínculos`.
@@ -764,9 +831,9 @@ internal static class FamiliaShaft
 ### Task 9: Prévia, janela e sessão
 
 **Files:**
-- Create: `Revit/Shafts/PreviaShafts.cs`, `Revit/Shafts/SessaoShafts.cs`, `Janelas/JanelaShafts.cs`, `Comandos/AnalisarShafts.cs`
+- Create: `Revit/Shafts/PreviaShafts.cs`, `Revit/Shafts/SessaoShafts.cs`, `Janelas/JanelaShafts.cs`, `Comandos/AnalisarShafts.cs`, `src/TrichesMEP.Hidro.Core/Shafts/TextoDeShafts.cs`
 - Modify: `Comandos/{ConectarPrumada,DiagnosticoRede,EstudosPreliminares,OneClickModelling,TracarRamal,VentilarRamal}.cs`, `Comandos/FerramentasMep/ExecucaoDeFerramenta.cs`, `Revit/ModelagemHidrossanitaria/{SessaoImplantacao,SessaoTracadoRamal}.cs`
-- Test: `tests/TrichesMEP.Hidro.Tests/IsolamentoDeSessoesTests.cs`, `JanelaShaftsTests.cs`
+- Test: `tests/TrichesMEP.Hidro.Tests/IsolamentoDeSessoesTests.cs`, `JanelaShaftsTests.cs`, `tests/TrichesMEP.Hidro.Core.Tests/Shafts/TextoDeShaftsTests.cs`
 
 **Interfaces:**
 - Consumes: Tarefas 6, 7 e 8; `ServidorDaPrevia`.
@@ -796,19 +863,30 @@ internal sealed class JanelaShafts : Window
     internal EscolhasDoUsuario Escolhas { get; }       // o que foi digitado ou escolhido, já validado
     internal IReadOnlyList<LocalAnalisado> Marcados { get; }
 }
+// No Core, com xUnit, como TextoTracadoRamal: a janela só mostra.
+public static class TextoDeShafts
+{
+    public static string DoMotivo(LocalAnalisado local);   // um texto por motivo de descarte, com a referência; nulo no local viável
+    public static string DaLinha(LocalAnalisado local);    // "12,4 m   0 vigas   sobra 15 cm"
+}
 ```
+
+Textos que a especificação exige: sem queda diz "nenhuma rota com queda encontrada"; viga do piso diz que um shaft maior aceita mais avanço da viga. A `Referencia` muda de sentido com o motivo (elemento, código de shaft, nome de prumada ou "destino"), e é `DoMotivo` que a põe na frase.
 
 - [ ] **Step 1: testes que falham.** Em `IsolamentoDeSessoesTests`, cada comando da lista exige também `SessaoShafts.EncerrarSeAtiva()`; `EstudosPreliminares.cs` entra na lista; `AnalisarShafts.cs` exige encerrar as outras duas antes de `SessaoShafts.Iniciar(`. Em `JanelaShaftsTests`:
   - `SemPeDireitoAnalisarFicaDesligado`;
   - `NaoConferidoApareceEmCadaLinha`;
-  - `LinhaMostraComprimentoVigasESobra` ("12,4 m", "0 vigas", "sobra 15 cm");
   - `ReprovadoEJaInseridoNaoPodemSerMarcados`;
+  - `ListaVaziaMostraOMotivoMaisFrequente`;
   - `DesatualizadoDesligaInserir`.
+
+  Em `TextoDeShaftsTests`, no Core: `LinhaMostraComprimentoVigasESobra` ("12,4 m", "0 vigas", "sobra 15 cm") e `CadaMotivoTemOSeuTexto`, com um caso por motivo de descarte.
 - [ ] **Step 2:** rodar os testes do add-in. Esperado: falham os novos.
-- [ ] **Step 3:** implementar a janela da seção "Uso" da spec, em coluna única, com os três níveis e o papel de cada fonte corrigíveis, lista ordenável por qualquer coluna, com nomes de automação nos campos e uso completo pelo teclado.
+- [ ] **Step 3:** implementar a janela da seção "Uso" da spec, em coluna única, com os três níveis e o papel de cada fonte corrigíveis, lista ordenável por qualquer coluna, com nomes de automação nos campos e uso completo pelo teclado. Cada altura informada tem a sua opção "Usar em todo o pavimento": uma para o pé-direito e outra para a altura até a laje. Lista vazia mostra o motivo mais frequente entre os descartados. Uma linha fixa diz: "O comprimento não inclui ventilação do desvio, inspeção nem dimensionamento do tubo."
 - [ ] **Step 4:** implementar a sessão:
   - toda chamada ao Revit passa pelo `ExternalEvent`;
   - o cálculo roda em `Task.Run` sobre o `PedidoDeAnalise`, e a volta passa pelo `Dispatcher` da janela;
+  - `MotivoParaNaoAnalisar` mede as alturas dos pavimentos, o que leva perto de 1 s num pavimento grande: a janela chama fora da thread dela, só em Analisar;
   - `DocumentChanged` marca o resultado como desatualizado, salvo a transação da própria inserção;
   - `DocumentClosing`, troca de vista e `Dispose` cancelam o cálculo e removem a prévia;
   - log com `inicio`/`fim`, tempo de leitura e de cálculo, e contagens.
@@ -837,7 +915,7 @@ internal static class InsercaoDeShafts
 
 - [ ] **Step 1: testes que falham:** sem nenhum em uso, `SH-01`, `SH-02`; com `SH-01`, `SH-03` e `X`, os próximos três são `SH-02`, `SH-04`, `SH-05`; depois de `SH-99`, `SH-100`.
 - [ ] **Step 2:** implementar `CodigoDeShaft`. Rodar o filtro. Esperado: tudo passa.
-- [ ] **Step 3:** implementar a inserção num `TransactionGroup` com `Assimilate`. Altura = fundo da laje − piso acabado no centro. "Não conferido" e os avisos vão para Observações. Qualquer falha desfaz o grupo e mostra que o modelo não foi alterado.
+- [ ] **Step 3:** implementar a inserção num `TransactionGroup` com `Assimilate`. Altura = fundo da laje − piso acabado no centro. Antes da conta, conferir `alturas.FundoDaLaje(centro).Origem`: ela pode ser `Ausente`, com o centro numa abertura longe da laje, e aí o valor não serve para a altura da família. "Não conferido" e os avisos vão para Observações. Qualquer falha desfaz o grupo e mostra que o modelo não foi alterado.
 - [ ] **Step 4:** acrescentar à sonda os casos `inserir-dois`, `um-ctrl-z` e `falha-desfaz-tudo`. Rodar com autorização. Esperado: três aprovados.
 - [ ] **Step 5:** suíte inteira e commit `feat(shafts): insere os locais marcados`.
 
@@ -850,7 +928,7 @@ internal static class InsercaoDeShafts
 - [ ] **Step 1: testes que falham.** `FaixaDefTests` espera `EstudosPreliminares, AnalisarShafts, TracarRamal, OneClickModelling, Ventilacao, FerramentasMep, CriarJuncoes`.
 - [ ] **Step 2:** acrescentar o botão grande, texto `Analisar\nShafts`, painel Estudos Preliminares, comando `TrichesMEP.Hidro.Comandos.AnalisarShafts`, dica "Escolha as prumadas e as áreas na planta. A ferramenta sugere locais junto a pilar ou parede e mede rota, vigas e queda. Só altera o modelo em Inserir marcados."; o proxy `Cmd_AnalisarShafts`; e a nova sequência no `empacotar.ps1`.
 - [ ] **Step 3:** ícone pelo processo de `docs/ICONES.md`. **Portão do usuário:** aprovar a arte. Sem ela, o PR fica em rascunho.
-- [ ] **Step 4:** guia curto, README, CHANGELOG em `[Não lançado]` e roteiro em `docs/HOMOLOGACAO.md` com: vínculo RVT, vínculo IFC, vínculo descarregado, sem forro, `fechar-calculando`, inserção, um Ctrl+Z, nova análise, abrir outro comando com a sessão aberta, e comando Laje do TrichesMEP ignorando a família.
+- [ ] **Step 4:** guia curto, com a mesma linha fixa da janela sobre o que o comprimento não inclui, com as zonas de sobrepressão do desvio, que a ferramenta não confere, e com a descida da curva: os 80 mm servem a joelho ou curva curta, e curva longa pede perto de 145 mm. README, CHANGELOG em `[Não lançado]` e roteiro em `docs/HOMOLOGACAO.md` com: vínculo RVT, vínculo IFC, vínculo descarregado, sem forro, `fechar-calculando`, inserção, um Ctrl+Z, nova análise, abrir outro comando com a sessão aberta, e comando Laje do TrichesMEP ignorando a família.
 - [ ] **Step 5:** `tools/verificar.ps1` completo. Esperado: todas as etapas APROVADA.
 - [ ] **Step 6:** commit `feat(shafts): botão Analisar Shafts`.
 
