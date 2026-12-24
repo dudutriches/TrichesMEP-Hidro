@@ -951,6 +951,17 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             AssertLivre(NoAmbienteDe(Gerador(areasSemShaft: new[] { area })));
         }
 
+        [Theory]
+        [InlineData(210, 0, MotivoDeDescarte.AreaSemShaft)]
+        [InlineData(210, 20, MotivoDeDescarte.Nenhum)]
+        [InlineData(260, 20, MotivoDeDescarte.AreaSemShaft)] // o recuo não cresce com o shaft, ao contrário do avanço da viga
+        public void ShaftEntraNaBordaDaVagaSoAteORecuoDela(double ladoMm, double recuoMm, MotivoDeDescarte motivo)
+        {
+            // o contorno da vaga já vem recuado; sem o recuo, o shaft de 210 entra 4 mm nela, e o de 260, 29
+            var vaga = new RegiaoEmPlanta(PredioFicticio.Retangulo(2101 + recuoMm, 500 + recuoMm, 4601 - recuoMm, 5500 - recuoMm));
+            Assert.Equal(motivo, NoAmbienteDe(Gerador(areasSemShaft: new[] { vaga }), new DimensoesDoShaft(ladoMm, ladoMm)).Motivo);
+        }
+
         [Fact]
         public void EscadaContaComoAreaSemShaft()
         {

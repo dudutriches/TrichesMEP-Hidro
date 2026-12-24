@@ -48,14 +48,17 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [FatoComEstudoDeReferencia]
-        public void MantidosSaoViaveisEReprovadosNaoPassam() => ConferirArranjos(null, ComoNoEstudo);
+        public void MantidosSaemNaPosicaoEsperadaEReprovadosNaoPassam() =>
+            ConferirArranjos(null, ComoNoEstudo, "arranjos", "outrosPontos");
 
         [FatoComEstudoDeReferencia]
-        public void ForroAltoDemaisNoPavimentoTodoDaListaEmVezDeRecusa() => ConferirArranjos(2600, ComRebaixoNoFimDaLista);
+        public void ForroAltoDemaisNoPavimentoTodoDaListaEmVezDeRecusa() =>
+            ConferirArranjos(2600, ComRebaixoNoFimDaLista, "arranjos");
 
         /// <param name="peDireitoMm">No pavimento analisado inteiro, no lugar do que está no arquivo. Nulo não muda nada.</param>
+        /// <param name="listas">As listas de arranjos do arquivo. A que ele não tem conta como vazia.</param>
         private void ConferirArranjos(double? peDireitoMm,
-            Func<(string Nome, bool Mantido, PedidoDeAnalise Pedido), (string Linha, bool Passou)> conferir)
+            Func<(string Nome, JToken Esperado, PedidoDeAnalise Pedido), (string Linha, bool Passou)> conferir, params string[] listas)
         {
             // Cada arranjo é uma análise própria; em paralelo, para o teste não alongar a suíte.
             var conferidos = Arquivos().OrderBy(a => a, StringComparer.Ordinal).SelectMany(arquivo =>
@@ -66,14 +69,14 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                     estudo["analisado"]["peDireitoMm"] = peDireitoMm;
                     estudo["analisado"]["emTodoOPavimento"] = true;
                 }
-                return Arranjos(arquivo, estudo);
+                return Arranjos(arquivo, estudo, listas);
             }).ToList().AsParallel().AsOrdered().Select(conferir).ToList();
 
             foreach (var (linha, _) in conferidos) _saida.WriteLine(linha);
             Assert.Empty(conferidos.Where(c => !c.Passou).Select(c => c.Linha));
         }
 
-        private static (string Linha, bool Passou) ComRebaixoNoFimDaLista((string Nome, bool Mantido, PedidoDeAnalise Pedido) arranjo)
+        private static (string Linha, bool Passou) ComRebaixoNoFimDaLista((string Nome, JToken Esperado, PedidoDeAnalise Pedido) arranjo)
         {
             List<bool> pedeRebaixo = AnaliseDeShafts.Executar(arranjo.Pedido, null, CancellationToken.None).Locais
                 .Where(l => l.Viavel).Select(l => l.SobraMm < 0).ToList();
@@ -81,19 +84,23 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 pedeRebaixo.Contains(true) && pedeRebaixo.OrderBy(p => p).SequenceEqual(pedeRebaixo));
         }
 
-        private static (string Linha, bool Passou) ComoNoEstudo((string Nome, bool Mantido, PedidoDeAnalise Pedido) arranjo)
+        private static (string Linha, bool Passou) ComoNoEstudo((string Nome, JToken Esperado, PedidoDeAnalise Pedido) arranjo)
         {
             PedidoDeAnalise pedido = arranjo.Pedido;
             ResultadoDaAnalise resultado = AnaliseDeShafts.Executar(pedido, null, CancellationToken.None);
             LocalAnalisado local = resultado.Locais.Single(l => l.Local.DoUsuario);
+            string situacao = (string)arranjo.Esperado["situacao"];
             string medidas = local.Viavel
                 ? FormattableString.Invariant($"{local.ComprimentoMm / 1000:0.00} m, sobra {local.SobraMm:0} mm, ") +
                     $"{local.Vigas.Count} viga(s), {local.Travessias.Count} travessia(s)"
                 : $"{local.Verificacao.Motivo} {local.Verificacao.Referencia}";
-            string linha = $"{arranjo.Nome} ({(arranjo.Mantido ? "mantido" : "reprovado")}): {medidas}; " +
+            string linha = $"{arranjo.Nome} ({situacao}): {medidas}; " +
                 $"{resultado.Locais.Count - 1} local(is) achado(s), {resultado.Descartados.Count} descartado(s)";
-            // O mantido passa com o forro de hoje. Quem pede rebaixo também é viável, mas com a sobra negativa.
-            if (arranjo.Mantido) return (linha, local.SobraMm >= 0);
+            if (situacao == "mantido")
+            {
+                var (doPonto, passou) = NaPosicaoEsperada(local, resultado.Locais.ToList().IndexOf(local) + 1, arranjo.Esperado);
+                return ($"{linha}; {doPonto}", passou);
+            }
 
             // Um motivo geométrico vem antes da rota e esconderia a queda: o trecho 2 é conferido à parte. Só "sem queda"
             // reprova: sem destino no arranjo, ou sem partida nele, a busca responde "sem rota", e o arranjo passaria em falso.
@@ -105,26 +112,45 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             return ($"{linha}; trecho 2 à parte: {trecho2}", !local.Viavel && trecho2 == SituacaoDaBusca.SemQueda);
         }
 
-        private static IEnumerable<(string Nome, bool Mantido, PedidoDeAnalise Pedido)> Arranjos(string arquivo, JObject estudo)
+        /// <summary>A posição do ponto na lista e o que mais o arquivo espera dele: quanto o forro teria de baixar, o lugar e um
+        /// aviso. Sem rebaixo esperado, a sobra é de zero ou mais.</summary>
+        private static (string Linha, bool Passou) NaPosicaoEsperada(LocalAnalisado local, int posicao, JToken esperado)
+        {
+            double[] xMm = local.Local.Retangulo.Select(p => p.X).ToArray();
+            string lugar = FormattableString.Invariant($"{local.Local.Apoio ?? "nenhum"}, x de {xMm.Min():0.0} a {xMm.Max():0.0}");
+            string lugarEsperado = (string)esperado["lugar"], avisoEsperado = (string)esperado["aviso"];
+            int? rebaixoMm = (int?)esperado["rebaixoMm"];
+            bool passou = posicao == (int)esperado["posicao"] && (lugarEsperado == null || lugar == lugarEsperado) &&
+                (avisoEsperado == null || local.Avisos.Contains(avisoEsperado)) &&
+                (rebaixoMm == null ? local.SobraMm >= 0 : local.Avisos.Contains($"O forro teria de baixar {rebaixoMm} mm."));
+            return ($"posição {posicao}, apoio {lugar}; esperado: posição {esperado["posicao"]}, rebaixo de {rebaixoMm ?? 0} mm" +
+                (lugarEsperado == null ? "" : ", apoio " + lugarEsperado), passou);
+        }
+
+        private static IEnumerable<(string Nome, JToken Esperado, PedidoDeAnalise Pedido)> Arranjos(string arquivo, JObject estudo,
+            string[] listas)
         {
             PavimentoLido analisado = Pavimento(estudo["analisado"]), abaixo = Pavimento(estudo["abaixo"]);
             RegiaoEmPlanta[] semTubo = estudo["semShaftESemTubo"].Select(Regiao).ToArray();
-            foreach (JToken arranjo in estudo["arranjos"])
+            RegiaoEmPlanta[] Vagas(string pavimento) => (estudo[pavimento]["vagas"] ?? new JArray()).Select(Regiao).ToArray();
+            RegiaoEmPlanta[] vagas = Vagas("analisado"), vagasDoAbaixo = Vagas("abaixo");
+            foreach (JToken arranjo in listas.SelectMany(lista => estudo[lista] ?? new JArray()))
             {
                 PrumadaDeEntrada[] prumadas = arranjo["prumadas"].Select(p => new PrumadaDeEntrada((string)p["nome"],
                     Ler<RedeDaPrumada>(p["rede"]), Em(p["ponto"]), (double)p["dnMm"], (double?)p["externoMm"],
                     (double)estudo["declividadePercentual"])).ToArray();
                 JToken dimensoes = arranjo["dimensoes"], destino = arranjo["destino"];
                 var pedido = new PedidoDeAnalise(analisado: analisado, abaixo: abaixo,
-                    alturasDoAnalisado: Alturas(estudo["analisado"]), alturasDoAbaixo: Alturas(estudo["abaixo"]), prumadas: prumadas,
-                    dimensoes: dimensoes == null
+                    alturasDoAnalisado: Alturas(arranjo["alturas"] ?? estudo["analisado"]),
+                    alturasDoAbaixo: Alturas(estudo["abaixo"]), prumadas: prumadas, dimensoes: dimensoes == null
                         ? DimensoesDoShaft.Sugerir(prumadas) : new DimensoesDoShaft((double)dimensoes[0], (double)dimensoes[1]),
-                    descidaDaCurvaMm: AnaliseDeShafts.DescidaPadraoMm, areasSemShaft: new RegiaoEmPlanta[0], areasSemTubo: semTubo,
+                    descidaDaCurvaMm: AnaliseDeShafts.DescidaPadraoMm,
+                    // Com destino, o tubo corre no teto de baixo, e a vaga de lá não atrapalha.
+                    areasSemShaft: destino == null ? vagas.Concat(vagasDoAbaixo).ToArray() : vagas, areasSemTubo: semTubo,
                     destinos: destino == null ? new RegiaoEmPlanta[0] : new[] { Regiao(estudo["destinos"][(string)destino]) },
                     existentes: new ShaftExistente[0], pontosDoUsuario: new[] { Em(arranjo["ponto"]) },
                     pendenciasDaLeitura: new string[0]);
-                yield return ($"{Path.GetFileNameWithoutExtension(arquivo)} / {(string)arranjo["nome"]}",
-                    (string)arranjo["situacao"] == "mantido", pedido);
+                yield return ($"{Path.GetFileNameWithoutExtension(arquivo)} / {(string)arranjo["nome"]}", arranjo, pedido);
             }
         }
 

@@ -24,7 +24,7 @@ Origem de cada decisão: **[usuario]**, **[chamada do Claude]**, **[NBR]** ou **
 - Otimizar vários pavimentos ou vários shafts numa rodada. Uma análise leva as prumadas escolhidas a **um** shaft; outro grupo pede outra análise.
 - Detectar conflito com outras redes ou entre os tubos do próprio grupo.
 - Ler paredes, forro ou uso de ambientes em DWG.
-- Reconhecer sozinha antecâmara, vaga, circulação ou elevador.
+- Reconhecer sozinha antecâmara, circulação ou elevador.
 - Redes pluviais e de água.
 - Dimensionar prumadas ou verificar a ventilação do desvio.
 
@@ -62,7 +62,7 @@ O comando roda numa planta de piso do **pavimento analisado**: onde o shaft fica
 1. **Analisar Shafts** abre uma janela ao lado da planta. Ela não bloqueia o Revit.
 2. **Prumadas:** o usuário seleciona tubos verticais ou clica em pontos de chegada, com DN e rede.
 3. **Áreas:** o usuário escolhe regiões preenchidas já desenhadas na vista e dá um papel a cada uma:
-   - *Sem shaft*: vaga, circulação. O tubo pode passar.
+   - *Sem shaft*: circulação, ou vaga que o modelo não traz. O tubo pode passar. A vaga da ARQ entra sozinha. [usuario]
    - *Sem shaft e sem tubo*: escada, antecâmara e o duto dela, e elevador. Sala e dormitório podem entrar, pelo ruído. [NBR 8160, 4.1.8] Sem nenhuma área dessas marcada, a análise avisa: "Nenhuma área sem tubo foi marcada: a rota pode passar por elevador, antecâmara e o duto dela. Só a escada modelada bloqueia sozinha." [chamada do Claude]
    - *Destino*: aonde o trecho 2 chega. É opcional.
 4. **Alturas:** a janela mostra o que leu e pede o que faltou.
@@ -89,8 +89,8 @@ Fechar a janela ou apertar Esc nela encerra a sessão e apaga a prévia. O model
 ## Leitura do modelo
 
 - **Fontes:** modelo atual e vínculos RVT/IFC carregados. Cada fonte tem um papel na janela: **ARQ**, **EST**, **ARQ e EST** ou **Ignorar**. A ferramenta sugere o papel pelas categorias que encontra, e o usuário confirma. Duas revisões da mesma disciplina exigem ignorar uma. Vínculos aninhados seguem a regra de `VigasDaPrevia` (sobreposição não entra).
-- **O papel decide a leitura.** [chamada do Claude] Laje, viga, pilar e parede estrutural vêm só da EST. Piso acabado, forro, pilar arquitetônico, parede leve, porta, janela e escada vêm só da ARQ. Em "ARQ e EST", piso e parede contam como estruturais quando o parâmetro Estrutural do Revit ou o tipo IFC diz isso; sem essa informação, geram pendência.
-- **Categorias:** vigas, pilares estruturais e arquitetônicos, paredes, pisos, forros, portas, janelas e escadas. Parede cortina conta como janela, nunca como apoio. [chamada do Claude] Modelo genérico da EST é classificado pelo tipo IFC; sem tipo legível, vira obstáculo e gera pendência.
+- **O papel decide a leitura.** [chamada do Claude] Laje, viga, pilar e parede estrutural vêm só da EST. Piso acabado, forro, pilar arquitetônico, parede leve, porta, janela e escada vêm só da ARQ. Em "ARQ e EST", piso e parede contam como estruturais quando o parâmetro Estrutural do Revit ou o tipo IFC diz isso; sem essa informação, geram pendência. A vaga também vem só da ARQ. [usuario]
+- **Categorias:** vigas, pilares estruturais e arquitetônicos, paredes, pisos, forros, portas, janelas e escadas. Parede cortina conta como janela, nunca como apoio. [chamada do Claude] Modelo genérico da EST é classificado pelo tipo IFC; sem tipo legível, vira obstáculo e gera pendência. Vaga é o elemento da categoria de estacionamento ou, em vínculo IFC, o modelo genérico com a palavra "vaga" inteira no nome da família; a placa de vaga exclusiva não conta. Cada vaga vira uma área sem shaft: o menor retângulo que envolve todas as partes dela, alinhado aos lados e recuado 20 mm. O shaft pode entrar até 20 mm na borda da vaga, qualquer que seja o tamanho dele. [usuario]
 - **Fase:** a da vista, com a regra de `VigasDaPrevia`. **Opção de projeto:** modelo principal e opções primárias; elemento de opção secundária fica fora, com aviso. O trecho comum sai para um leitor compartilhado; o One Click continua com o mesmo resultado.
 - **Níveis:** o analisado é o da vista. Os de cima e de baixo são os níveis de pavimento vizinhos. A janela mostra os três e deixa corrigir.
 - **Geometria:** cada elemento vira um prisma: contorno com furos em planta, fundo e topo. Elemento inclinado usa a envoltória conservadora e gera aviso. Elemento ilegível gera pendência com id e fonte.
@@ -145,7 +145,7 @@ Sugestão editável, com os tubos em fila: largura = soma dos diâmetros externo
 - Grade de 100 mm com passos retos e a 45°, portada do roteador do estudo. O menor caminho não garante o menor número de curvas; a rota é estudo, não traçado executivo. Ela termina numa célula livre dentro do shaft ou, se ele for estreito e nenhuma couber, a até 100 mm dele. [chamada do Claude]
 - Pilar, parede estrutural, área sem tubo e escada modelada bloqueiam. Parede da ARQ no entreforro não bloqueia, mas é contada como travessia.
 - A rota fica sob o edifício: dentro do contorno externo da laje do teto, com a mesma tolerância entre painéis, e a até 100 m das prumadas. [chamada do Claude]
-- Área sem shaft e sem tubo vale nos dois trechos, porque escada e elevador atravessam pavimentos. Área sem shaft vale só no pavimento analisado.
+- Área sem shaft e sem tubo vale nos dois trechos, porque escada e elevador atravessam pavimentos. Área sem shaft vale só no pavimento analisado. A vaga vale no analisado e, sem destino, também no de baixo, por onde a prumada continua descendo; com destino, o tubo corre no teto de baixo, e a vaga de lá não atrapalha. [usuario]
 - **Prumada em célula bloqueada**, por estar junto a pilar ou parede: a rota começa na célula livre mais próxima, até 500 mm, com aviso. Se não houver, nem com o forro 300 mm mais baixo, a análise para antes das rotas e nomeia todas as prumadas presas. [usuario] Ela também para quando nenhum destino tem espaço livre para o tubo.
 - Todo obstáculo cresce o raio externo do tubo mais 30 mm de folga.
 - A viga limita a altura do tubo. Ela só bloqueia quando não sobra altura entre o fundo dela e o forro. Pilar, parede estrutural ou elemento não classificado que não desce até o forro segue a mesma regra e entra na contagem de vigas. [chamada do Claude]
