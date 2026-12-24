@@ -1,0 +1,206 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using Autodesk.Revit.DB;
+using Autodesk.Revit.DB.Architecture;
+using TrichesMEP.Hidro.Core.Geometria;
+using TrichesMEP.Hidro.Core.Shafts;
+using TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria;
+
+namespace TrichesMEP.Hidro.Revit.Shafts
+{
+    /// <summary>Uma leitura em andamento: os prismas, as vagas e o que ficou por conferir em cada fonte.</summary>
+    internal sealed class LeitorDoPavimento : IDisposable
+    {
+        private const double FaixaMm = 600; // abaixo do nível e acima do nível de cima
+        private const double SemLimitePes = 1e6;
+        private const double EspessuraDoForroMm = 50; // do forro sem espessura
+        private const double PeitorilMm = 100; // a parede que acaba pouco abaixo da janela ainda é a dela
+        private const double PertoDoVaoMm = 1000; // mais longe que isto, a parede não tem este vão e só gastaria tempo
+
+        private readonly double _nivelMm, _acimaMm;
+        private readonly CancellationToken _cancelar;
+        private readonly Options _opcoes = new Options { DetailLevel = ViewDetailLevel.Fine };
+        private readonly List<Prisma> _prismas = new List<Prisma>();
+        private readonly List<RegiaoEmPlanta> _vagas = new List<RegiaoEmPlanta>();
+        private readonly List<(Origem Origem, Element Elemento)> _vaos = new List<(Origem, Element)>();
+
+        internal LeitorDoPavimento(double nivelMm, double acimaMm, CancellationToken cancelar)
+        {
+            _nivelMm = nivelMm; _acimaMm = acimaMm; _cancelar = cancelar;
+        }
+
+        internal IReadOnlyList<Prisma> Prismas => _prismas;
+        internal IReadOnlyList<RegiaoEmPlanta> Vagas => _vagas;
+        internal NotasDaLeitura Pendencias { get; } = new NotasDaLeitura();
+        internal NotasDaLeitura Avisos { get; } = new NotasDaLeitura();
+        internal int ElementosVistos { get; private set; }
+
+        public void Dispose() => _opcoes.Dispose();
+
+        /// <summary>A fonte do elemento, com o que vale para todos os dela.</summary>
+        private sealed class Origem
+        {
+            internal Origem(FonteDoModelo fonte, PapelDaFonte papel, string nome, ICollection<ElementId> paineisDeCortina)
+            {
+                Fonte = fonte; Papel = papel; Nome = nome; PaineisDeCortina = paineisDeCortina;
+            }
+
+            internal FonteDoModelo Fonte { get; }
+            internal PapelDaFonte Papel { get; }
+            internal string Nome { get; }
+            internal ICollection<ElementId> PaineisDeCortina { get; }
+        }
+
+        /// <summary>O que cruza a faixa do pavimento, menos as portas e janelas, que ficam para <see cref="LerVaos"/>.</summary>
+        internal void Ler(FonteDoModelo fonte, PapelDaFonte papel, string nome)
+        {
+            if (fonte.FaseIncerta)
+                Pendencias.Somar($"{nome}: fase não identificada. Os elementos de todas as fases foram lidos.");
+            using (Outline faixa = Faixa(fonte.ParaHost.Inverse))
+            using (var naFaixa = new BoundingBoxIntersectsFilter(faixa))
+            using (var dasCategorias = new ElementMulticategoryFilter(ElementoDoModelo.TipoPelaCategoria.Keys.ToList()))
+            using (var busca = new FilteredElementCollector(fonte.Documento))
+            {
+                var origem = new Origem(fonte, papel, nome, ElementoDoModelo.PaineisDeCortina(fonte.Documento));
+                foreach (Element elemento in busca.WhereElementIsNotElementType().WherePasses(dasCategorias).WherePasses(naFaixa))
+                {
+                    ElementosVistos++;
+                    Tentar(origem, elemento, LerElemento);
+                }
+            }
+        }
+
+        /// <summary>As portas e janelas de todas as fontes, depois das paredes: a parede de uma pode estar em outra.</summary>
+        internal void LerVaos()
+        {
+            List<Prisma> paredes = _prismas.Where(p => p.Categoria == CategoriaDoPrisma.ParedeLeve ||
+                p.Categoria == CategoriaDoPrisma.ParedeEstrutural).ToList();
+            foreach (var (origem, elemento) in _vaos) Tentar(origem, elemento, (o, e) => LerVao(o, e, paredes));
+        }
+
+        // Do pavimento para a posição da fonte. Vão os oito cantos, porque a caixa do filtro não gira.
+        private Outline Faixa(Transform paraFonte)
+        {
+            XYZ[] cantos = VigasDaPrevia.Cantos(new XYZ(-SemLimitePes, -SemLimitePes, (_nivelMm - FaixaMm) / Medida.MmPorPe),
+                new XYZ(SemLimitePes, SemLimitePes, (_acimaMm + FaixaMm) / Medida.MmPorPe)).Select(paraFonte.OfPoint).ToArray();
+            return new Outline(VigasDaPrevia.Minimo(cantos), VigasDaPrevia.Maximo(cantos));
+        }
+
+        /// <summary>O elemento que o Revit ou o Core recusa vira pendência, e a leitura continua.</summary>
+        private void Tentar(Origem origem, Element elemento, Action<Origem, Element> ler)
+        {
+            _cancelar.ThrowIfCancellationRequested();
+            try { ler(origem, elemento); }
+            catch (Exception ex) when (VigasDaPrevia.FalhaGeometrica(ex))
+            {
+                string motivo = ex.Message.Split('\r', '\n')[0]; // a segunda linha é o nome do parâmetro, que o .NET acrescenta
+                Pendencias.Somar($"{origem.Nome}: elemento {elemento.Id} não lido. {motivo}");
+            }
+        }
+
+        private void LerElemento(Origem origem, Element elemento)
+        {
+            if (!LeituraDeVinculos.NaFase(elemento, origem.Fonte.Fase) || ElementoDoModelo.EhShaft(elemento)) return;
+            if (!(ElementoDoModelo.Tipo(elemento, origem.PaineisDeCortina) is TipoLido tipo)) return;
+            // Na estrutura, o modelo genérico é obstáculo com qualquer nome.
+            if (tipo == TipoLido.Generico && origem.Papel != PapelDaFonte.Est && ElementoDoModelo.TemNomeDeVaga(elemento))
+                tipo = TipoLido.Vaga;
+
+            bool dasDuas = origem.Papel == PapelDaFonte.ArqEEst;
+            bool precisaDizer = dasDuas && (tipo == TipoLido.Piso || tipo == TipoLido.Parede);
+            bool? estrutural = precisaDizer ? ElementoDoModelo.Estrutural(elemento) : null;
+            IReadOnlyList<CategoriaDoPrisma> categorias = RegrasDaLeitura.Categorias(origem.Papel, tipo, estrutural);
+            bool ehVaga = tipo == TipoLido.Vaga && origem.Papel != PapelDaFonte.Est;
+            bool genericoNaoLido = tipo == TipoLido.Generico && dasDuas;
+            if (categorias.Count == 0 && !ehVaga && !genericoNaoLido) return;
+
+            if (ElementoDoModelo.EmOpcaoSecundaria(elemento))
+                Avisos.Somar($"{origem.Nome}: elementos em opção secundária, não lidos", elemento.Id);
+            else if (genericoNaoLido) Avisos.Somar($"{origem.Nome}: modelos genéricos não lidos", elemento.Id);
+            else if (ehVaga) LerVaga(origem, elemento);
+            else if (tipo == TipoLido.Vao) _vaos.Add((origem, elemento));
+            else LerCorpo(origem, elemento, tipo, categorias,
+                tipo == TipoLido.Generico ? "modelos genéricos sem tipo IFC conhecido, lidos como obstáculo"
+                : precisaDizer && estrutural == null ? "pisos e paredes que não dizem se são estruturais" : null);
+        }
+
+        /// <param name="duvida">A pendência que fica mesmo com o elemento lido. Nula quando não há.</param>
+        private void LerCorpo(Origem origem, Element elemento, TipoLido tipo, IReadOnlyList<CategoriaDoPrisma> categorias,
+            string duvida)
+        {
+            bool escada = tipo == TipoLido.Escada;
+            IReadOnlyList<Bloco> blocos =
+                Blocos(origem, elemento, escada ? PrismaDoElemento.PelaEnvoltoria : PrismaDoElemento.PelasFaces);
+            if (blocos.Count == 0) { SemGeometria(origem, elemento); return; }
+            // O lance é um bloco só. A escada inteira fica em partes: em volta de todas, a envoltória cobriria o poço.
+            if (escada && !(elemento is Stairs)) blocos = new[] { PrismaDoElemento.Juntar(blocos) };
+            Guardar(origem, elemento, categorias, blocos);
+            if (duvida != null) Pendencias.Somar($"{origem.Nome}: {duvida}", elemento.Id);
+            if (!escada && blocos.Any(bloco => bloco.Aproximado))
+                Avisos.Somar($"{origem.Nome}: elementos inclinados ou curvos, lidos por aproximação", elemento.Id);
+        }
+
+        private void LerVao(Origem origem, Element elemento, IReadOnlyList<Prisma> paredes)
+        {
+            IReadOnlyList<Bloco> partes = PartesOuCaixa(origem, elemento);
+            if (partes.Count == 0) { SemGeometria(origem, elemento); return; }
+            Bloco inteiro = PrismaDoElemento.Juntar(partes);
+            IEnumerable<RegiaoEmPlanta> daqui = paredes.Where(parede =>
+                parede.FundoMm < inteiro.TopoMm && parede.TopoMm > inteiro.FundoMm - PeitorilMm &&
+                inteiro.Regiao.Contorno.Any(canto => parede.Regiao.Cobre(canto, PertoDoVaoMm))).Select(parede => parede.Regiao);
+            RegiaoEmPlanta vao = ContornosEmPlanta.Vao(partes.Select(parte => parte.Regiao.Contorno).ToList(), daqui);
+            Guardar(origem, elemento, new[] { CategoriaDoPrisma.PortaOuJanela },
+                new[] { new Bloco(vao, inteiro.FundoMm, inteiro.TopoMm, false) });
+        }
+
+        private void LerVaga(Origem origem, Element elemento)
+        {
+            IReadOnlyList<Bloco> partes = PartesOuCaixa(origem, elemento);
+            if (partes.Count == 0) { SemGeometria(origem, elemento); return; }
+            RegiaoEmPlanta vaga = RegrasDaLeitura.AreaDaVaga(partes.Select(parte => parte.NoFundo()).ToList(), _nivelMm);
+            if (vaga != null) _vagas.Add(vaga); // nula na placa e na vaga de outro pavimento
+        }
+
+        /// <summary>Um bloco por sólido ou, sem nenhum, o da caixa, como na porta sem corpo e na vaga feita só de linhas.
+        /// </summary>
+        private IReadOnlyList<Bloco> PartesOuCaixa(Origem origem, Element elemento)
+        {
+            IReadOnlyList<Bloco> partes = Blocos(origem, elemento, PrismaDoElemento.PelaEnvoltoria);
+            // A caixa de uma parede cortina em diagonal cobriria a sala.
+            return partes.Count > 0 || ElementoDoModelo.PodeNaoTerCorpo(elemento) ? partes
+                : PrismaDoElemento.PelaCaixa(elemento, origem.Fonte.ParaHost);
+        }
+
+        // A geometria sai da memória a cada elemento: há vínculo com mais de cem mil peças.
+        private IReadOnlyList<Bloco> Blocos(Origem origem, Element elemento,
+            Func<GeometryElement, Transform, IReadOnlyList<Bloco>> tirar)
+        {
+            using (GeometryElement geometria = elemento.get_Geometry(_opcoes)) return tirar(geometria, origem.Fonte.ParaHost);
+        }
+
+        private void SemGeometria(Origem origem, Element elemento)
+        {
+            if (ElementoDoModelo.PodeNaoTerCorpo(elemento)) return;
+            Pendencias.Somar($"{origem.Nome}: elemento {elemento.Id} sem geometria.");
+        }
+
+        /// <summary>Entram todos os prismas do elemento ou, quando um é recusado, nenhum.</summary>
+        private void Guardar(Origem origem, Element elemento, IReadOnlyList<CategoriaDoPrisma> categorias,
+            IReadOnlyList<Bloco> blocos)
+        {
+            string vinculo = origem.Fonte.Pai == null ? null : origem.Nome;
+            var prismas = new List<Prisma>();
+            foreach (CategoriaDoPrisma categoria in categorias)
+                foreach (Bloco bloco in blocos)
+                {
+                    string referencia = RegrasDaLeitura.Referencia(categoria, elemento.Id.ToString(), prismas.Count + 1, vinculo);
+                    double topoMm = categoria == CategoriaDoPrisma.Forro
+                        ? Math.Max(bloco.TopoMm, bloco.FundoMm + EspessuraDoForroMm) : bloco.TopoMm;
+                    prismas.Add(new Prisma(referencia, categoria, bloco.Regiao, bloco.FundoMm, topoMm));
+                }
+            _prismas.AddRange(prismas);
+        }
+    }
+}

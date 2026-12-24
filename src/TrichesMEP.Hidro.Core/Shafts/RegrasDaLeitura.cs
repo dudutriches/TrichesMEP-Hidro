@@ -64,6 +64,16 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 [PapelDaFonte.Ignorar] = Tabela(),
             };
 
+        private static readonly IReadOnlyDictionary<CategoriaDoPrisma, string> NomeNaReferencia =
+            new Dictionary<CategoriaDoPrisma, string>
+            {
+                [CategoriaDoPrisma.Laje] = "Laje", [CategoriaDoPrisma.Viga] = "Viga", [CategoriaDoPrisma.Pilar] = "Pilar",
+                [CategoriaDoPrisma.ParedeEstrutural] = "Parede", [CategoriaDoPrisma.ParedeLeve] = "Parede",
+                [CategoriaDoPrisma.Piso] = "Piso", [CategoriaDoPrisma.Forro] = "Forro",
+                [CategoriaDoPrisma.PortaOuJanela] = "Porta ou janela", [CategoriaDoPrisma.Escada] = "Escada",
+                [CategoriaDoPrisma.NaoClassificado] = "Elemento",
+            };
+
         private static ILookup<TipoLido, CategoriaDoPrisma> Tabela(
             params (TipoLido Tipo, CategoriaDoPrisma Categoria)[] linhas) =>
             linhas.ToLookup(linha => linha.Tipo, linha => linha.Categoria);
@@ -103,6 +113,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (papel == PapelDaFonte.ArqEEst && tipo == TipoLido.Parede && estrutural == true) papel = PapelDaFonte.Est;
             return PeloPapel[papel][tipo].ToList().AsReadOnly();
         }
+
+        /// <summary>Como a janela e a família inserida chamam o prisma: "Pilar 1234, parte 2 (Estrutura)".</summary>
+        /// <param name="parte">A ordem do prisma no elemento. A primeira, 1, não aparece.</param>
+        /// <param name="fonte">O nome do vínculo; nulo no modelo aberto.</param>
+        public static string Referencia(CategoriaDoPrisma categoria, string id, int parte, string fonte) =>
+            $"{NomeNaReferencia[categoria]} {id}{(parte > 1 ? $", parte {parte}" : "")}{(fonte == null ? "" : $" ({fonte})")}";
 
         /// <summary>A palavra "vaga" inteira no nome da família, que é a parte antes dos dois-pontos.</summary>
         public static bool EhVaga(string nomeIfc) => nomeIfc != null && PalavraVaga.IsMatch(nomeIfc.Split(':')[0]);

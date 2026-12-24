@@ -36,9 +36,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             public void Dispose() => Solido.Dispose();
         }
 
-        private static XYZ Minimo(XYZ[] p) => new XYZ(p.Min(a => a.X),p.Min(a => a.Y),p.Min(a => a.Z));
-        private static XYZ Maximo(XYZ[] p) => new XYZ(p.Max(a => a.X),p.Max(a => a.Y),p.Max(a => a.Z));
-        private static IEnumerable<XYZ> Cantos(XYZ min,XYZ max)
+        internal static XYZ Minimo(XYZ[] p) => new XYZ(p.Min(a => a.X),p.Min(a => a.Y),p.Min(a => a.Z));
+        internal static XYZ Maximo(XYZ[] p) => new XYZ(p.Max(a => a.X),p.Max(a => a.Y),p.Max(a => a.Z));
+        internal static IEnumerable<XYZ> Cantos(XYZ min,XYZ max)
         {
             foreach (double x in new[]{ min.X,max.X })
             foreach (double y in new[]{ min.Y,max.Y })
@@ -46,7 +46,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 yield return new XYZ(x,y,z);
         }
 
-        private static bool FalhaGeometrica(Exception e) => e is Autodesk.Revit.Exceptions.ApplicationException ||
+        internal static bool FalhaGeometrica(Exception e) => e is Autodesk.Revit.Exceptions.ApplicationException ||
             e is InvalidOperationException || e is ArgumentException;
 
         private List<Corpo> LerCorpos(Element e,Transform paraHost,string descricao, Options opcoes)

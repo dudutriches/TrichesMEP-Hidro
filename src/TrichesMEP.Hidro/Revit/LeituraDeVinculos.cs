@@ -8,10 +8,11 @@ namespace TrichesMEP.Hidro.Revit
     /// <summary>O modelo aberto ou uma instância de vínculo, com a posição e a fase dela na vista.</summary>
     internal sealed class FonteDoModelo
     {
-        internal FonteDoModelo(FonteDoModelo pai, string id, string nome, Document documento, ElementId fase, Transform paraHost,
-            bool emOpcaoSecundaria)
+        internal FonteDoModelo(FonteDoModelo pai, ElementId instancia, string id, string nome, Document documento, ElementId fase,
+            Transform paraHost, bool emOpcaoSecundaria)
         {
             Pai = pai;
+            Instancia = instancia;
             Id = id;
             Nome = nome;
             Documento = documento;
@@ -22,6 +23,8 @@ namespace TrichesMEP.Hidro.Revit
 
         /// <summary>Nulo no modelo aberto.</summary>
         internal FonteDoModelo Pai { get; }
+        /// <summary>A instância do vínculo, no documento de <see cref="Pai"/>. Nula no modelo aberto.</summary>
+        internal ElementId Instancia { get; }
         /// <summary>O mesmo em toda leitura do documento: "modelo" e o UniqueId de cada instância do caminho.</summary>
         internal string Id { get; }
         /// <summary>O caminho como os textos o mostram: "modelo / nome do vínculo [id]".</summary>
@@ -47,8 +50,8 @@ namespace TrichesMEP.Hidro.Revit
         /// secundária marca a fonte.
         /// </summary>
         internal static IEnumerable<FonteDoModelo> Fontes(Document doc, View vista, Func<Element, bool> opcaoAtivaNoModelo) =>
-            Percorrer(new FonteDoModelo(null, "modelo", "modelo", doc, vista.get_Parameter(BuiltInParameter.VIEW_PHASE)?.AsElementId(),
-                Transform.Identity, false), opcaoAtivaNoModelo);
+            Percorrer(new FonteDoModelo(null, null, "modelo", "modelo", doc,
+                vista.get_Parameter(BuiltInParameter.VIEW_PHASE)?.AsElementId(), Transform.Identity, false), opcaoAtivaNoModelo);
 
         /// <summary>Existente ou novo na fase. Com a fase nula ou inválida, todo elemento conta.</summary>
         internal static bool NaFase(Element elemento, ElementId fase)
@@ -74,8 +77,8 @@ namespace TrichesMEP.Hidro.Revit
                     string id = fonte.Id + "/" + vinculo.UniqueId, nome = $"{fonte.Nome} / {vinculo.Name} [{vinculo.Id}]";
                     if (documento != null && JaNoCaminho(fonte, documento)) continue;
                     var vinculada = documento == null
-                        ? new FonteDoModelo(fonte, id, nome, null, null, null, secundaria)
-                        : new FonteDoModelo(fonte, id, nome, documento, FaseNoVinculo(tipo, fonte.Fase, documento),
+                        ? new FonteDoModelo(fonte, vinculo.Id, id, nome, null, null, null, secundaria)
+                        : new FonteDoModelo(fonte, vinculo.Id, id, nome, documento, FaseNoVinculo(tipo, fonte.Fase, documento),
                             fonte.ParaHost.Multiply(vinculo.GetTotalTransform()), secundaria);
                     foreach (var f in Percorrer(vinculada, opcaoAtivaNoModelo)) yield return f;
                 }

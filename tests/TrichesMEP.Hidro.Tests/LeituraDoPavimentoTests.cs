@@ -1,0 +1,90 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using System.Text.RegularExpressions;
+using TrichesMEP.Hidro.Core.Geometria;
+using TrichesMEP.Hidro.Core.Shafts;
+using Xunit;
+
+namespace TrichesMEP.Hidro.Tests
+{
+    /// <summary>O que a leitura do pavimento decide sem perguntar nada ao Revit.</summary>
+    public sealed class LeituraDoPavimentoTests
+    {
+        private const BindingFlags Interno = BindingFlags.Static | BindingFlags.Instance | BindingFlags.NonPublic;
+
+        [Fact]
+        public void MesaDeBaixoDoPerfilIEncobreADeCima()
+        {
+            Ponto[] mesa = Retangulo(0, 0, 5000, 100);
+
+            Assert.True(Cobre(Bloco(14500, mesa), Bloco(14790, mesa)));
+            Assert.False(Cobre(Bloco(14790, mesa), Bloco(14500, mesa)));
+        }
+
+        [Fact]
+        public void RebaixoDaLajeFicaPorqueALajeTemAliUmFuro()
+        {
+            Ponto[] rebaixo = Retangulo(1000, 1000, 2000, 2000);
+
+            Assert.False(Cobre(Bloco(14600, Retangulo(0, 0, 3000, 3000), rebaixo), Bloco(14900, rebaixo)));
+        }
+
+        [Fact]
+        public void VergaEntreAsPernasDoNucleoFicaEmboraOsCantosEncostemNele()
+        {
+            Ponto[] nucleo =
+            {
+                P(0, 0), P(2000, 0), P(2000, 2000), P(1800, 2000), P(1800, 200), P(200, 200), P(200, 2000), P(0, 2000),
+            };
+
+            Assert.False(Cobre(Bloco(12000, nucleo), Bloco(14100, Retangulo(200, 1800, 1800, 2000))));
+        }
+
+        [Fact]
+        public void NotasIguaisViramUmTextoComAQuantidadeEAteCincoIds()
+        {
+            Type idDoRevit = Repositorio.Produto("RevitAPI").GetType("Autodesk.Revit.DB.ElementId", true);
+            Type classe = Tipo("NotasDaLeitura");
+            object notas = Activator.CreateInstance(classe, true);
+            MethodInfo comId = classe.GetMethod("Somar", Interno, null, new[] { typeof(string), idDoRevit }, null);
+            MethodInfo semId = classe.GetMethod("Somar", Interno, null, new[] { typeof(string) }, null);
+            for (int id = 1; id <= 6; id++)
+            {
+                comId.Invoke(notas, new[] { "Vigas inclinadas", Activator.CreateInstance(idDoRevit, id) });
+                if (id <= 5) comId.Invoke(notas, new[] { "Lajes inclinadas", Activator.CreateInstance(idDoRevit, 10 * id) });
+                semId.Invoke(notas, new object[] { "Fase incerta." });
+            }
+
+            string[] esperados =
+                { "Vigas inclinadas: 6 (id 1, 2, 3, 4, 5…).", "Lajes inclinadas: 5 (id 10, 20, 30, 40, 50).", "Fase incerta." };
+            Assert.Equal(esperados, (IReadOnlyList<string>)classe.GetMethod("Textos", Interno).Invoke(notas, null));
+        }
+
+        [Theory]
+        [InlineData("Estrutura.rvt", "Estrutura")]
+        [InlineData("Estrutura.ifc.RVT", "Estrutura")]
+        [InlineData("Torre 1.2.ifc", "Torre 1.2")]
+        [InlineData("Torre 1.2", "Torre 1.2")]
+        public void NomeDoVinculoPerdeSoAExtensaoDoArquivo(string arquivo, string esperado)
+        {
+            var extensoes = (Regex)Tipo("FontesDoModelo").GetField("Extensoes", Interno).GetValue(null);
+
+            Assert.Equal(esperado, extensoes.Replace(arquivo, ""));
+        }
+
+        private static bool Cobre(object outro, object bloco) =>
+            (bool)Tipo("PrismaDoElemento").GetMethod("Cobre", Interno).Invoke(null, new[] { outro, bloco });
+
+        private static object Bloco(double fundoMm, Ponto[] contorno, params Ponto[][] furos) => Activator.CreateInstance(
+            Tipo("Bloco"), Interno, null, new object[] { new RegiaoEmPlanta(contorno, furos), fundoMm, 15000d, false }, null);
+
+        private static Ponto[] Retangulo(double x0, double y0, double x1, double y1) =>
+            new[] { P(x0, y0), P(x1, y0), P(x1, y1), P(x0, y1) };
+
+        private static Ponto P(double x, double y) => new Ponto(x, y, 0);
+
+        private static Type Tipo(string nome) =>
+            Repositorio.Produto("TrichesMEP.Hidro").GetType("TrichesMEP.Hidro.Revit.Shafts." + nome, true);
+    }
+}

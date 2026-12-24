@@ -119,6 +119,41 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal(naoEstrutural, Lidas(PapelDaFonte.ArqEEst, false));
         }
 
+        // Referência
+
+        [Theory]
+        [InlineData(CategoriaDoPrisma.Laje, "Laje 1234")]
+        [InlineData(CategoriaDoPrisma.Viga, "Viga 1234")]
+        [InlineData(CategoriaDoPrisma.Pilar, "Pilar 1234")]
+        [InlineData(CategoriaDoPrisma.ParedeEstrutural, "Parede 1234")]
+        [InlineData(CategoriaDoPrisma.ParedeLeve, "Parede 1234")]
+        [InlineData(CategoriaDoPrisma.Piso, "Piso 1234")]
+        [InlineData(CategoriaDoPrisma.Forro, "Forro 1234")]
+        [InlineData(CategoriaDoPrisma.PortaOuJanela, "Porta ou janela 1234")]
+        [InlineData(CategoriaDoPrisma.Escada, "Escada 1234")]
+        [InlineData(CategoriaDoPrisma.NaoClassificado, "Elemento 1234")]
+        public void ReferenciaDizOQueOElementoEh(CategoriaDoPrisma categoria, string esperada)
+        {
+            Assert.Equal(esperada, RegrasDaLeitura.Referencia(categoria, "1234", 1, null));
+        }
+
+        [Fact]
+        public void TodaCategoriaTemNomeNaReferencia()
+        {
+            Assert.All((CategoriaDoPrisma[])Enum.GetValues(typeof(CategoriaDoPrisma)),
+                categoria => Assert.EndsWith(" 1234", RegrasDaLeitura.Referencia(categoria, "1234", 1, null)));
+        }
+
+        [Theory]
+        [InlineData(1, null, "Pilar 1234")]
+        [InlineData(1, "Estrutura", "Pilar 1234 (Estrutura)")]
+        [InlineData(2, null, "Pilar 1234, parte 2")]
+        [InlineData(2, "Estrutura", "Pilar 1234, parte 2 (Estrutura)")]
+        public void ReferenciaMostraAParteDaSegundaEmDianteEONomeDoVinculo(int parte, string fonte, string esperada)
+        {
+            Assert.Equal(esperada, RegrasDaLeitura.Referencia(CategoriaDoPrisma.Pilar, "1234", parte, fonte));
+        }
+
         // Vaga
 
         [Theory]
