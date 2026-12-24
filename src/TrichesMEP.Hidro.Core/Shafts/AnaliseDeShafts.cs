@@ -38,7 +38,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             List<PrumadaDeEntrada> comRota = pedido.Prumadas.Where(p => p.TemRota).ToList();
             List<Ponto> pontos = comRota.Select(p => p.Ponto).ToList();
             List<double> diametrosMm = comRota.Select(p => p.DiametroExternoDoDesvioMm).Distinct().ToList();
-            // O trecho 2 leva o esgoto de todas as prumadas num tubo só.
+            // No trecho 2 vai um tubo por rede. O comprimento conta todos; a rota é a de um só, de maior diâmetro e declividade.
+            int redes = comRota.Select(p => p.Rede).Distinct().Count();
             var tuboDoTrecho2 = (DiametroMm: diametrosMm.Max(), DeclividadePercentual: comRota.Max(p => p.DeclividadePercentual));
             bool comDestino = TemDestino(pedido);
             // As grades, o gerador e as buscas.
@@ -68,7 +69,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (comDestino && !BuscaDeRotas.DestinoTemPartida(gradeDoAbaixo, pedido.Destinos))
                 Recusar(MotivoDoDestinoSemEspaco(alturasDoAbaixo, tuboDoTrecho2, pedido.DescidaDaCurvaMm));
 
-            List<string> avisos = AvisosDoPedido(pedido, alturas, alturasDoAbaixo, comRota, tuboDoTrecho2);
+            List<string> avisos = AvisosDoPedido(pedido, alturas, alturasDoAbaixo, comRota, tuboDoTrecho2, redes);
             // A geometria vem primeiro: só o local que passa nela vai às rotas.
             var gerador = new GeradorDeCandidatos(pedido.Analisado, pedido.Abaixo,
                 pedido.AreasSemShaft.Concat(pedido.AreasSemTubo).ToList(), pedido.Existentes, pedido.Prumadas);
@@ -98,7 +99,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 Avancar();
             }
 
-            IReadOnlyList<LocalAnalisado> ordenados = Ordenar(locais.Select(l => l.Fechar()));
+            IReadOnlyList<LocalAnalisado> ordenados = Ordenar(locais.Select(l => l.Fechar(redes)));
             return new ResultadoDaAnalise(ManterNaLista(ordenados, pedido.Existentes),
                 ordenados.Where(l => !l.Viavel && !l.Local.DoUsuario).ToList(),
                 pedido.PendenciasDaLeitura.Concat(PendenciasDaEstrutura(pedido)).ToList(), avisos);
@@ -186,7 +187,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 : $"Nenhum destino tem espaço livre para o tubo no {PavimentoDeBaixo}. Aumente a área do destino ou mude-a de lugar.";
 
         private static List<string> AvisosDoPedido(PedidoDeAnalise pedido, AlturasDoPavimento alturas, AlturasDoPavimento alturasDoAbaixo,
-            IReadOnlyList<PrumadaDeEntrada> comRota, (double DiametroMm, double DeclividadePercentual) tuboDoTrecho2)
+            IReadOnlyList<PrumadaDeEntrada> comRota, (double DiametroMm, double DeclividadePercentual) tuboDoTrecho2, int redes)
         {
             bool comDestino = TemDestino(pedido);
             var avisos = new List<string>(alturas.Avisos);
@@ -204,9 +205,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (comDesvioMaior.Count > 0)
                 avisos.Add($"Desvio e descida calculados em DN {Numero(comDesvioMaior[0].DnDoDesvioMm)}, o menor permitido para o " +
                     $"desvio: {Nomes(comDesvioMaior)}.");
-            if (comDestino && comRota.Select(p => p.Rede).Distinct().Count() > 1)
-                avisos.Add("As prumadas são de redes diferentes, e a rota até o destino foi medida com um tubo só. Com um tubo por " +
-                    "rede, o comprimento e a largura no entreforro aumentam.");
+            if (comDestino && redes > 1)
+                avisos.Add("Redes diferentes: o comprimento conta um tubo por rede até o destino. Confira se eles cabem lado a lado " +
+                    "no entreforro.");
             if (pedido.AreasSemTubo.Count == 0)
                 avisos.Add("Nenhuma área sem tubo foi marcada: a rota pode passar por elevador, antecâmara e o duto dela. Só a " +
                     "escada modelada bloqueia sozinha.");
@@ -302,7 +303,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
             public void RotearTrecho2(BuscaDeRotas doDestino) => _trecho2 = Rotear(doDestino, Destino);
 
-            public LocalAnalisado Fechar()
+            public LocalAnalisado Fechar(int redes)
             {
                 var avisos = new List<string>(_verificacao.Avisos);
                 double? sobraMm = _trecho1.Append(_trecho2).Min(r => r?.SobraMm);
@@ -310,7 +311,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 if (sobraMm < SobraQueAvisaMm - Medida.Epsilon)
                     avisos.Add($"Sobra de queda de só {Numero(Math.Floor(Medida.SemRuido(sobraMm.Value * 10)) / 10, "0.#")} mm: " +
                         "confira o forro e as vigas no caminho.");
-                return new LocalAnalisado(_local, _verificacao, _trecho1, _trecho2, avisos);
+                return new LocalAnalisado(_local, _verificacao, _trecho1, _trecho2, avisos, redes);
             }
 
             // O local já reprovado não é consultado. Sem rota, ele fica reprovado, com a referência de quem falhou, e perde

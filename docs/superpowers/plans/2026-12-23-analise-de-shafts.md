@@ -633,14 +633,14 @@ public sealed class PedidoDeAnalise   // construtor com todos os campos; proprie
     public IReadOnlyList<Ponto> PontosDoUsuario { get; }
     public IReadOnlyList<string> PendenciasDaLeitura { get; }
 }
-public sealed class LocalAnalisado   // construtor público com os cinco primeiros campos
+public sealed class LocalAnalisado   // construtor público com os cinco primeiros campos e o número de redes, 1 por padrão
 {
     public LocalDeShaft Local { get; }
     public VerificacaoDoLocal Verificacao { get; }                 // inclui SemRota e SemQueda
     public IReadOnlyList<Rota> Trecho1 { get; }                    // vazio quando reprovado
     public Rota Trecho2 { get; }                                   // nulo sem destino ou quando reprovado
     public IReadOnlyList<string> Avisos { get; }                   // os da verificação e os da análise
-    public double? ComprimentoMm { get; }                          // nulo quando reprovado
+    public double? ComprimentoMm { get; }                          // o trecho 2 conta uma vez por rede; nulo quando reprovado
     public double? SobraMm { get; }                                // a menor entre os trechos; nulo quando reprovado
     public IReadOnlyList<string> Vigas { get; }                    // de todos os trechos, sem repetir
     public IReadOnlyList<string> Travessias { get; }
@@ -671,7 +671,7 @@ Regras que a assinatura não mostra:
 - **Texto do entreforro**, um só para os dois pavimentos: "O maior entreforro do pavimento analisado tem 170 mm. O tubo de 110 mm precisa de 220 mm na saída e de mais 10 mm por metro de rota." (ou "do pavimento de baixo"). O que o tubo precisa na saída é `diâmetro + max(descida da curva, 30) + 30`: com descida 0 e tubo de 110, são 170 mm. No analisado, os números são os da prumada mais grossa e, no empate, da de maior declividade. No de baixo, são os do tubo do trecho 2.
 - Geometria primeiro; só os locais que passam vão às rotas. As áreas sem tubo valem nos dois trechos e também contam como área sem shaft.
 - Uma busca por vez na memória: para cada prumada com rota, busca, consulta os locais que restam e solta a busca. O local que falha sai das prumadas seguintes, com `Referencia` = nome da prumada, ou "destino" no trecho 2.
-- Grade reaproveitada entre prumadas do mesmo `DiametroExternoDoDesvioMm`. O trecho 2 usa o maior diâmetro e a maior declividade entre as prumadas com rota.
+- Grade reaproveitada entre prumadas do mesmo `DiametroExternoDoDesvioMm`. A rota do trecho 2 é a de um tubo só, com o maior diâmetro e a maior declividade entre as prumadas com rota; o comprimento dele se multiplica pelo número de redes delas, e a sobra não muda.
 - `Ordenar`: viáveis antes dos reprovados; faixa de 500 mm de comprimento, maior sobra, menor comprimento, x e y do centro. Compara os números arredondados à sexta casa: locais simétricos têm a mesma sobra a menos de um ruído de 1e-12, e o ruído não pode decidir a ordem nem a faixa (`Medida.SemRuido`).
 - Percorrer os locais achados já em ordem (`ManterNaLista`) e manter até 20. Entra o que não se sobrepõe a um já mantido (`LocalDeShaft.Sobrepoe`; encostar não conta) e cuja face, de apoio e índice iguais, ainda não tem um. O que sai por sobreposição não ocupa a face: no canto de duas paredes, uma fica com ele, e a outra, com o próximo lugar livre. O achado que bate num shaft sugerido já inserido, no mesmo lugar ou só em parte, entra mesmo com a face ocupada e não a ocupa; conta nos 20 e também sai quando se sobrepõe a um já mantido. O achado que coincide com um ponto do usuário viável (`LocalDeShaft.Coincide`) conta como mantido, mas não ganha outra linha. Pontos do usuário ficam sempre na lista, fora dos cortes, inclusive reprovados, e não contam como mantidos. `Descartados` só tem locais achados. Local tirado pela face, por sobreposição ou pelo limite não é descarte.
 - `MotivoParaNaoAnalisar` também recusa quando o maior entreforro não é positivo: o forro ficou acima da laje em todo o pavimento, e o texto pede para conferir as alturas.
@@ -683,7 +683,7 @@ Regras que a assinatura não mostra:
 - **Outros avisos da análise:**
   - partida deslocada: "A prumada TQ-7 não tem espaço livre onde está: a rota dela parte a 100 mm dali.", com a distância de `BuscaDeRotas.DaPrumadaAPartidaMm`;
   - DN do desvio maior que o da prumada: "Desvio e descida calculados em DN 100, o menor permitido para o desvio: TG-1, TS-2.";
-  - com destino e mais de uma rede entre as prumadas com rota: "As prumadas são de redes diferentes, e a rota até o destino foi medida com um tubo só. Com um tubo por rede, o comprimento e a largura no entreforro aumentam.";
+  - com destino e mais de uma rede entre as prumadas com rota: "Redes diferentes: o comprimento conta um tubo por rede até o destino. Confira se eles cabem lado a lado no entreforro.";
   - sem nenhuma área sem tubo: "Nenhuma área sem tubo foi marcada: a rota pode passar por elevador, antecâmara e o duto dela. Só a escada modelada bloqueia sozinha.";
   - quando `Gerar` não dá nenhum local: "Nenhum pilar ou parede tem face de 530 mm ou mais: diminua a largura do shaft ou use Meu ponto.", com a largura do pedido;
   - os avisos das alturas do pavimento de baixo saem com o prefixo "No pavimento de baixo: ".
@@ -701,7 +701,7 @@ Regras que a assinatura não mostra:
 | `SemDescidaDaCurvaOTuboAindaGuardaAFolgaDaLaje` | descida 0, tubo de 110 e entreforro de 160 mm: recusa com 160 mm e 170 mm |
 | `CancelamentoVenceARecusa` | token já cancelado, com prumada presa e com pedido sem prumada com rota: `OperationCanceledException` nos dois |
 | `ProgressoVaiAteOFim` | com destino e uma prumada: cinco etapas em ordem crescente (duas grades, o gerador e duas buscas), e a última dá 1 |
-| `SomaOsTrechosDeTodasAsPrumadas` | comprimento = soma dos trechos 1 + trecho 2 |
+| `SomaOsTrechosDeTodasAsPrumadasComOTrecho2UmaVezPorRede` | duas de esgoto: 2971 + 6272 + 5000 mm; esgoto e gordura: 2971 + 6272 + 2 × 5000 mm, com a mesma sobra |
 | `Trecho2UsaOMaiorDnEAMaiorDeclividade` | grupo DN 100 a 2% e DN 150 a 1%: trecho 2 com DN 150 a 2% |
 | `DescidaDaCurvaBaixaASaidaDoTrecho2` | descida da curva de 120 no lugar de 80: o início do trecho 2 fica 40 mm mais baixo |
 | `VigasETravessiasDaLinhaVemDosDoisTrechosSemRepetir` | duas prumadas que atravessam a mesma parede leve e passam sob a mesma viga, e outra viga no trecho 2: `Vigas` com as duas e `Travessias` com a parede, uma vez cada |
@@ -735,13 +735,13 @@ Regras que a assinatura não mostra:
 | `DestinoSemEntreforroRecusaComOsNumeros` | entreforro de baixo de 150 mm: "O tubo não cabe em nenhum destino. O maior entreforro do pavimento de baixo tem 150 mm. O tubo de 110 mm precisa de 220 mm na saída e de mais 10 mm por metro de rota." |
 | `ValeODestinoMaisProximo` | dois destinos, um dentro de área sem tubo: rota até o outro |
 | `AreaSemTuboValeNoPavimentoDeBaixo` | trecho 2 desvia da área; área só sem shaft não o afeta |
-| `VentilacaoAvisaQueNaoFoiTracada` | aviso presente, comprimento sem ela |
+| `VentilacaoAvisaQueNaoFoiTracada` | aviso presente; comprimento sem ela, que também não conta como rede no trecho 2 |
 | `EntreforroBaixoAvisaQuantoFalta` | entreforro de 170 mm e tubo de 110: aviso com 170, 220 e 10 mm por metro; nenhum local viável |
 | `EntreforroBaixoNoPavimentoDeBaixoAvisa` | entreforro de baixo de 170 mm, com destino livre: o aviso do pavimento de baixo, e nenhum do analisado |
 | `PartidaDeslocadaAvisa` | prumada a 20 mm da face do pilar: "A prumada TQ-7 não tem espaço livre onde está: a rota dela parte a 94 mm dali." |
 | `SemFaceParaOShaftAvisa` | pilar de 300 e shaft de 530: o aviso, com a largura; com o shaft sugerido, não |
 | `DesvioMaiorQueAPrumadaAvisa` | gordura DN 75, esgoto DN 100 e serviço DN 50: o aviso cita TG-1 e TS-2 |
-| `RedesDiferentesNoTrecho2Avisam` | esgoto e gordura com destino avisam; duas de esgoto, sem destino, ou esgoto e ventilação, não |
+| `RedesDiferentesNoTrecho2Avisam` | esgoto e gordura com destino avisam que o comprimento conta um tubo por rede; duas de esgoto, sem destino, ou esgoto e ventilação, não |
 | `SemAreaSemTuboAvisa` | sem área sem tubo, o aviso; com uma, não |
 | `EntreforroBaixoAvisaPeloTuboMaisGrosso` | tubos de 110 e 160, descida 80 e entreforro de 250 mm: o aviso cita 160 e 270 mm, com a declividade do tubo de 160 |
 | `AvisoDasAlturasDeBaixoDizOPavimento` | pavimento de baixo sem piso acabado lido: o aviso sai com o prefixo "No pavimento de baixo: " |

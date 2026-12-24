@@ -288,18 +288,21 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Contains("170 mm", texto);
         }
 
-        [Fact]
-        public void SomaOsTrechosDeTodasAsPrumadas()
+        [Theory]
+        [InlineData(RedeDaPrumada.Esgoto, 1)]
+        [InlineData(RedeDaPrumada.Gordura, 2)]
+        public void SomaOsTrechosDeTodasAsPrumadasComOTrecho2UmaVezPorRede(RedeDaPrumada redeDaSegunda, int redes)
         {
             LocalAnalisado local = ViavelDoUsuario(Pedido(abaixo: Abaixo(),
-                prumadas: new[] { Prumada("A", 1000, 1000), Prumada("B", 1000, 6000) },
+                prumadas: new[] { Prumada("A", 1000, 1000), Prumada("B", 1000, 6000, rede: redeDaSegunda) },
                 destinos: new[] { FachadaLeste }, usuario: new[] { NoAmbiente }));
 
+            // As rotas e a sobra são as mesmas com uma ou duas redes: só o comprimento muda.
             Assert.Equal(2, local.Trecho1.Count);
             Assert.InRange(local.Trecho1[0].ComprimentoMm, 2970, 2972);
             Assert.InRange(local.Trecho1[1].ComprimentoMm, 6271, 6273);
             Assert.InRange(local.Trecho2.ComprimentoMm, 4999, 5001);
-            Assert.Equal(local.Trecho1.Sum(r => r.ComprimentoMm) + local.Trecho2.ComprimentoMm, local.ComprimentoMm.Value, 6);
+            Assert.Equal(local.Trecho1.Sum(r => r.ComprimentoMm) + redes * local.Trecho2.ComprimentoMm, local.ComprimentoMm.Value, 6);
             Assert.Equal(local.Trecho1.Append(local.Trecho2).Min(r => r.SobraMm), local.SobraMm.Value, 6);
             Assert.InRange(local.SobraMm.Value, 167, 168);
         }
@@ -844,16 +847,15 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Fact]
         public void VentilacaoAvisaQueNaoFoiTracada()
         {
+            ResultadoDaAnalise Com(params PrumadaDeEntrada[] prumadas) => Analisar(Pedido(abaixo: Abaixo(), prumadas: prumadas,
+                dimensoes: new DimensoesDoShaft(400, 210), destinos: new[] { DestinoNoMeio }, usuario: new[] { NoAmbiente }));
             PrumadaDeEntrada esgoto = Prumada("A", 1000, 4000), ventilacao = Prumada("CV-3", 1000, 6000, 75, rede: RedeDaPrumada.Ventilacao);
-            var dimensoes = new DimensoesDoShaft(400, 210);
-            ResultadoDaAnalise semEla = Analisar(Pedido(prumadas: new[] { esgoto }, dimensoes: dimensoes, usuario: new[] { NoAmbiente }));
-            ResultadoDaAnalise comEla = Analisar(Pedido(prumadas: new[] { esgoto, ventilacao }, dimensoes: dimensoes,
-                usuario: new[] { NoAmbiente }));
+            ResultadoDaAnalise semEla = Com(esgoto), comEla = Com(esgoto, ventilacao);
 
             Assert.Contains(comEla.Avisos, a => a.Contains("ventilação") && a.Contains("CV-3"));
             Assert.DoesNotContain(semEla.Avisos, a => a.Contains("ventilação"));
             Assert.Single(DoUsuario(comEla).Trecho1);
-            Assert.Equal(DoUsuario(semEla).ComprimentoMm, DoUsuario(comEla).ComprimentoMm);
+            Assert.Equal(DoUsuario(semEla).ComprimentoMm.Value, DoUsuario(comEla).ComprimentoMm.Value);
         }
 
         [Fact]
@@ -952,8 +954,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [InlineData(RedeDaPrumada.Ventilacao, true, false)]
         public void RedesDiferentesNoTrecho2Avisam(RedeDaPrumada redeDaSegunda, bool comDestino, bool avisa)
         {
-            const string aviso = "As prumadas são de redes diferentes, e a rota até o destino foi medida com um tubo só. Com um " +
-                "tubo por rede, o comprimento e a largura no entreforro aumentam.";
+            const string aviso = "Redes diferentes: o comprimento conta um tubo por rede até o destino. Confira se eles cabem lado a " +
+                "lado no entreforro.";
             var prumadas = new[] { Prumada("A", 1000, 4000), Prumada("B", 1000, 6000, rede: redeDaSegunda) };
 
             ResultadoDaAnalise resultado = Analisar(comDestino

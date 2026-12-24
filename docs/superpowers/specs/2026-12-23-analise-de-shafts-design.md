@@ -150,7 +150,7 @@ Sugestão editável, com os tubos em fila: largura = soma dos diâmetros externo
 - Todo obstáculo cresce o raio externo do tubo mais 30 mm de folga.
 - A viga limita a altura do tubo. Ela só bloqueia quando não sobra altura entre o fundo dela e o forro. Pilar, parede estrutural ou elemento não classificado que não desce até o forro segue a mesma regra e entra na contagem de vigas. [chamada do Claude]
 - Na partida, a viga só limita o eixo quando encosta no tubo, porque a prumada já desce ao lado dela. [chamada do Claude]
-- Trecho 1: uma rota de cada prumada ao shaft. Trecho 2: uma rota do shaft ao destino, com o maior DN e a maior declividade do grupo. Se as prumadas são de redes diferentes, a análise avisa que o trecho 2 foi medido com um tubo só.
+- Trecho 1: uma rota de cada prumada ao shaft. Trecho 2: uma rota do shaft ao destino, com o maior DN e a maior declividade do grupo. Se as prumadas são de redes diferentes, segue um tubo por rede: o comprimento do trecho 2 conta uma vez por rede, com a rota e a sobra de um tubo só, e a análise pede para conferir se eles cabem lado a lado no entreforro. [usuario]
 - Para não ficar preso ao caminho curto e apertado, a busca guarda em cada ponto mais de uma chegada: a mais curta e as mais longas que ganham mais de 10 mm de altura ou de sobra. Vale a rota viável mais curta; entre rotas com até 20 cm de diferença, que a grade não distingue, vale a de maior sobra. A grade e o ganho mínimo não esgotam todas as combinações; por isso, o descarte diz "nenhuma rota com queda encontrada". [chamada do Claude]
 
 ### Queda
@@ -171,7 +171,7 @@ Exemplo que vira teste, com DN 100 (externo 110), laje a 3,000 m, topo do forro 
 
 ### Ordem da lista
 
-Comprimento total (soma do trecho 1 de cada prumada + trecho 2) em faixas fixas de 0,5 m: 0–0,5; 0,5–1,0; e assim por diante. Na mesma faixa, vence a maior sobra; depois, o menor comprimento e a posição (x, y). Não há nota composta: o usuário vê comprimento, vigas, travessias e sobra, e pode ordenar por qualquer coluna. [chamada do Claude]
+Comprimento total (soma do trecho 1 de cada prumada + trecho 2, uma vez por rede) em faixas fixas de 0,5 m: 0–0,5; 0,5–1,0; e assim por diante. Na mesma faixa, vence a maior sobra; depois, o menor comprimento e a posição (x, y). Não há nota composta: o usuário vê comprimento, vigas, travessias e sobra, e pode ordenar por qualquer coluna. [chamada do Claude]
 
 ### Pendências
 

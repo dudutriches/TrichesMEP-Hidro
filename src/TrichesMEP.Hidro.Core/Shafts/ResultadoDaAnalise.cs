@@ -10,15 +10,16 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <param name="trecho1">Uma rota por prumada. Vazio no local reprovado.</param>
         /// <param name="trecho2">Nulo sem destino e no local reprovado.</param>
         /// <param name="avisos">Os da verificação e os da análise.</param>
+        /// <param name="redes">Quantas seguem até o destino, cada uma com um tubo no trecho 2.</param>
         public LocalAnalisado(LocalDeShaft local, VerificacaoDoLocal verificacao, IReadOnlyList<Rota> trecho1, Rota trecho2,
-            IReadOnlyList<string> avisos)
+            IReadOnlyList<string> avisos, int redes = 1)
         {
             if (verificacao.Motivo != MotivoDeDescarte.Nenhum && (trecho1.Count > 0 || trecho2 != null))
                 throw new ArgumentException("O local reprovado não tem rota.");
             Local = local; Verificacao = verificacao; Trecho2 = trecho2;
             Trecho1 = trecho1.ToList().AsReadOnly(); Avisos = avisos.ToList().AsReadOnly();
             List<Rota> rotas = trecho2 == null ? Trecho1.ToList() : Trecho1.Append(trecho2).ToList();
-            if (rotas.Count > 0) ComprimentoMm = rotas.Sum(r => r.ComprimentoMm);
+            if (rotas.Count > 0) ComprimentoMm = Trecho1.Sum(r => r.ComprimentoMm) + redes * (trecho2?.ComprimentoMm ?? 0);
             SobraMm = rotas.Min(r => (double?)r.SobraMm);
             Vigas = rotas.SelectMany(r => r.Vigas).Distinct().ToList().AsReadOnly();
             Travessias = rotas.SelectMany(r => r.ParedesAtravessadas).Distinct().ToList().AsReadOnly();
@@ -30,7 +31,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public IReadOnlyList<Rota> Trecho1 { get; }
         public Rota Trecho2 { get; }
         public IReadOnlyList<string> Avisos { get; }
-        /// <summary>Soma dos trechos, em planta. Nulo no local reprovado, que não tem rota.</summary>
+        /// <summary>Soma dos trechos, em planta, com o trecho 2 uma vez por rede. Nulo no local reprovado, que não tem rota.</summary>
         public double? ComprimentoMm { get; }
         /// <summary>A menor entre os trechos. Nula no local reprovado.</summary>
         public double? SobraMm { get; }
