@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using TrichesMEP.Hidro.Core.Geometria;
+using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 using static TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.ContornoImplantacao;
 
 namespace TrichesMEP.Hidro.Core.Shafts
@@ -42,6 +43,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 cantos.Any(c => Medida.Horizontal(c, posicao) < GeradorDeCandidatos.MesmaPosicaoMm);
             return Retangulo.All(c => TemCantoEm(retangulo, c)) && retangulo.All(c => TemCantoEm(Retangulo, c));
         }
+
+        /// <summary>Os dois ocupam uma parte em comum. Encostar não conta.</summary>
+        internal bool Sobrepoe(IReadOnlyList<Ponto> retangulo) => ContornoImplantacao.Sobrepoe(retangulo,
+            Recuado(GeradorDeCandidatos.RecuoDeContatoMm, GeradorDeCandidatos.RecuoDeContatoMm));
 
         /// <summary>O retângulo com as bordas recuadas para dentro: as duas das pontas da largura e as duas da profundidade.</summary>
         internal Ponto[] Recuado(double naLarguraMm, double naProfundidadeMm)

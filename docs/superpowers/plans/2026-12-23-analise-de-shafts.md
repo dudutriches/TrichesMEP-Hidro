@@ -33,7 +33,7 @@
 | Alcance da grade em volta das prumadas | 100 m |
 | Passo dos candidatos na face | 250 mm |
 | Recuo na frente de porta e janela | 600 mm |
-| Distância mínima entre locais da mesma face | 500 mm |
+| Sugestões por face de apoio na lista | 1 |
 | Encosto de Meu ponto | 300 mm |
 | Busca de célula livre para a prumada | 500 mm |
 | Laje mais próxima em abertura | 1000 mm |
@@ -673,7 +673,7 @@ Regras que a assinatura não mostra:
 - Uma busca por vez na memória: para cada prumada com rota, busca, consulta os locais que restam e solta a busca. O local que falha sai das prumadas seguintes, com `Referencia` = nome da prumada, ou "destino" no trecho 2.
 - Grade reaproveitada entre prumadas do mesmo `DiametroExternoDoDesvioMm`. O trecho 2 usa o maior diâmetro e a maior declividade entre as prumadas com rota.
 - `Ordenar`: viáveis antes dos reprovados; faixa de 500 mm de comprimento, maior sobra, menor comprimento, x e y do centro. Compara os números arredondados à sexta casa: locais simétricos têm a mesma sobra a menos de um ruído de 1e-12, e o ruído não pode decidir a ordem nem a faixa (`Medida.SemRuido`).
-- Percorrer os locais achados já em ordem (`ManterNaLista`) e manter até 20. Sai o que coincide com um achado já mantido, em qualquer apoio (`LocalDeShaft.Coincide`), e o que tem o centro a menos de 500 mm do de um já mantido no mesmo apoio e na mesma face. O achado que coincide com um ponto do usuário viável conta nos 20 e tira os vizinhos, mas não ganha outra linha. Pontos do usuário ficam sempre na lista, fora dos cortes, inclusive reprovados. `Descartados` só tem locais achados. Local tirado por coincidência, por vizinhança ou pelo limite não é descarte.
+- Percorrer os locais achados já em ordem (`ManterNaLista`) e manter até 20. Entra o que não se sobrepõe a um já mantido (`LocalDeShaft.Sobrepoe`; encostar não conta) e cuja face, de apoio e índice iguais, ainda não tem um. O que sai por sobreposição não ocupa a face: no canto de duas paredes, uma fica com ele, e a outra, com o próximo lugar livre. O achado que bate num shaft sugerido já inserido, no mesmo lugar ou só em parte, entra mesmo com a face ocupada e não a ocupa; conta nos 20 e também sai quando se sobrepõe a um já mantido. O achado que coincide com um ponto do usuário viável (`LocalDeShaft.Coincide`) conta como mantido, mas não ganha outra linha. Pontos do usuário ficam sempre na lista, fora dos cortes, inclusive reprovados, e não contam como mantidos. `Descartados` só tem locais achados. Local tirado pela face, por sobreposição ou pelo limite não é descarte.
 - `MotivoParaNaoAnalisar` também recusa quando o maior entreforro não é positivo: o forro ficou acima da laje em todo o pavimento, e o texto pede para conferir as alturas.
 - Recusa ainda quando não há laje do teto, piso nem forro lidos, porque falta o contorno do prédio, e quando os tubos não cabem no shaft informado (`DoTuboABordaMm` menor que `−Medida.Epsilon`, para o shaft exatamente no mínimo passar); o texto diz o tamanho mínimo. Descida da curva negativa ou não finita também é recusada. Prumada com rota e declividade acima de 5% é recusada com "Declividade acima de 5%, o máximo da NBR 8160 (4.2.5.2): TQ-7."; 5% passa. Com destino, as alturas e o contorno do pavimento de baixo passam pelas mesmas recusas.
 - Quando o maior entreforro do pavimento analisado não basta na saída da prumada com rota mais grossa, sai um aviso da análise com o texto do entreforro. Com destino, o mesmo aviso sai para o pavimento de baixo, com o tubo do trecho 2. É aviso, e não recusa, porque a faixa vem de uma amostra.
@@ -711,14 +711,18 @@ Regras que a assinatura não mostra:
 | `OrdenaPorFaixaDepoisSobra` | 10,1 m com sobra 40 mm fica depois de 10,4 m com 90 mm e antes de 10,6 m com 200 mm |
 | `NoEmpateValeOMenorComprimentoDepoisAPosicao` | mesma faixa e mesma sobra: 1200 antes de 1400; no empate completo, menor X e depois menor Y |
 | `MesmaEntradaMesmoResultado` | duas execuções e prismas embaralhados dão a mesma lista |
-| `RemoveVizinhosDaMesmaFace` | nenhum par a menos de 500 mm na mesma face; no máximo 20 locais achados |
-| `LocalAMenosDe500mmDoVizinhoNaFaceSai` | pontas da face a 500 mm uma da outra: ficam as duas; a 499 mm, uma |
-| `PontoDoUsuarioNaoContaNoLimiteDaLista` | 20 achados e um ponto do usuário que não coincide com nenhum: `Locais` tem 21 |
-| `CantoDeDuasParedesDaUmaLinha` | W1, W2, shaft 210 × 210 e prumada em (1000, 1000), sem ponto do usuário: as caixas `2550 2150 2760 2360` e `2190 2150 2400 2360` aparecem uma vez cada; 20 locais |
-| `AchadoNoLugarDeMeuPontoNaoRepete` | o mesmo, com Meu ponto em (2655, 2255): a caixa `2550 2150 2760 2360` aparece uma vez, e é o ponto do usuário; as caixas da lista são as mesmas de sem o clique |
-| `SoOLugarDoShaftInseridoSaiMarcado` | cinco prumadas DN 100 (shaft 850 × 210) e parede de 6 m; o primeiro local de uma análise entra como `Sugerido` na seguinte: só ele sai com `JaInserido`, e o vizinho da mesma face que o sobrepõe sai viável, com o aviso |
+| `FicaUmLocalPorFace` | pilar e parede de 6 m, com 58 locais viáveis: seis linhas, uma por face |
+| `LocalQueSobrepoeOutroDaListaSai` | shaft 300 × 210 e dois pilares de 300 mm: num vão de 300 entre eles fica um local; num de 420 ficam dois, encostados |
+| `PontoDoUsuarioNaoContaNoLimiteDaLista` | 24 faces livres e um ponto do usuário que não coincide com nenhum achado: 20 achados, e `Locais` tem 21 |
+| `CantoDeDuasParedesDaUmaLinha` | W1, W2, shaft 210 × 210 e prumada em (1000, 1000), sem ponto do usuário: as caixas `2550 2150 2760 2360` e `2190 2150 2400 2360` aparecem uma vez cada; oito locais, um por face |
+| `FaceComOCantoOcupadoFicaComAProximaLivre` | o mesmo, com a prumada em (2655, 2255), dentro do canto: as duas primeiras caixas são `2550 2150 2760 2360`, da W1, e `2550 2400 2760 2610`, da W2 |
+| `AchadoNoLugarDeMeuPontoNaoRepete` | o mesmo, com Meu ponto no canto: a caixa `2550 2150 2760 2360` aparece uma vez, e é o ponto do usuário; as caixas da lista são as mesmas de sem o clique |
+| `SoOLugarDoShaftInseridoSaiMarcado` | cinco prumadas DN 100 (shaft 850 × 210) e parede de 6 m; o primeiro local de uma análise entra como `Sugerido` na seguinte: três linhas, a dele, a do outro lado da parede e a próxima livre da mesma face (x de 3000 a 3850); só a dele sai com `JaInserido` |
+| `LocalQueBateEmShaftInseridoEntraMesmoComAFaceOcupada` | a mesma parede, com o inserido em x de 3000 a 3850: a terceira linha é a dele, marcada; em x de 3100 a 3950, a terceira sai com o aviso |
+| `ShaftDescartadoNaoPoeOutroLocalNaFace` | a mesma parede, com o shaft `Descartado` em x de 3000 a 3850: duas linhas |
+| `LocalQueBateEmShaftInseridoContaNoLimiteDaLista` | 24 faces livres e o primeiro local já inserido: 20 linhas |
 | `PontoDoUsuarioReprovadoFicaNaLista` | está em `Locais`, com o motivo e sem medidas, depois dos viáveis |
-| `PontoDoUsuarioNaoSaiPorVizinhanca` | ponto a 100 mm de um local achado: os dois ficam |
+| `PontoDoUsuarioNaoSaiPorVizinhanca`, `PontoDoUsuarioNaoTiraOLocalVizinho` | ponto que se sobrepõe a um local achado na mesma face, depois e antes dele na lista: os dois ficam |
 | `SobraPequenaAvisa` | sobra 15 mm gera aviso; 19,97 mm avisa "só 19,9 mm"; 20 mm não |
 | `ComAEstruturaLidaEhConferido` | sem e com destino: `Conferido` verdadeiro, sem pendência e sem aviso de viga |
 | `SemLajeLidaNaoEhConferido` | sem a laje do teto ou sem a do piso: `Conferido` falso, com uma pendência que diz qual faltou |

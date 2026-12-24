@@ -50,10 +50,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
             Pendencias = pendencias.ToList().AsReadOnly(); Avisos = avisos.ToList().AsReadOnly();
         }
 
-        /// <summary>Na ordem da lista: os viáveis, um por lugar, sem vizinhos na mesma face e até o limite, e todos os pontos do
-        /// usuário, mesmo reprovados.</summary>
+        /// <summary>Na ordem da lista: os viáveis, um por face, sem sobreposição e até o limite, e todos os pontos do usuário,
+        /// mesmo reprovados. O local que bate num shaft sugerido já inserido não ocupa a face.</summary>
         public IReadOnlyList<LocalAnalisado> Locais { get; }
-        /// <summary>Só locais achados. O que saiu por vizinhança ou pelo limite da lista não é descarte.</summary>
+        /// <summary>Só locais achados. O que saiu pela face, por sobreposição ou pelo limite da lista não é descarte.</summary>
         public IReadOnlyList<LocalAnalisado> Descartados { get; }
         /// <summary>O que não pôde ser conferido: o que a leitura apontou e a laje que faltou. A viga e a arquitetura que faltam são
         /// só avisos.</summary>

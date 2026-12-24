@@ -22,6 +22,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private static readonly Ponto[] DestinoNoMeio = PredioFicticio.Retangulo(8000, 3000, 9000, 4000);
         private static readonly Ponto NoDestinoDoMeio = new Ponto(8550, 3550, 0); // no centro de uma célula: o trecho 2 tem 0 mm
         private static readonly Ponto[] SemTuboNoMeio = PredioFicticio.Retangulo(4000, 1000, 6000, 3000);
+        private static readonly Ponto NoCanto = new Ponto(2655, 2255, 0);
 
         private static PrumadaDeEntrada Prumada(string nome, double x, double y, double dnMm = 100, double? declividadePercentual = null,
             RedeDaPrumada rede = RedeDaPrumada.Esgoto, double? externoMm = null) =>
@@ -60,14 +61,23 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 pendencias ?? new string[0]);
         }
 
-        /// <summary>A prumada em (1000, 1000) e as paredes em T dos testes do gerador: no canto delas, o mesmo retângulo de
-        /// 210 × 210 encosta nas duas.</summary>
-        private static PedidoDeAnalise NoCantoDasParedes(params Ponto[] usuario) => Pedido(
+        /// <summary>As paredes em T dos testes do gerador: em <see cref="NoCanto"/>, o mesmo retângulo de 210 × 210 encosta nas
+        /// duas.</summary>
+        private static PedidoDeAnalise ComParedesEmT(Ponto prumada, params Ponto[] usuario) => Pedido(
             PredioFicticio.Com(GeradorDeCandidatosTests.W1(), GeradorDeCandidatosTests.W2()),
-            prumadas: new[] { Prumada("A", 1000, 1000) }, usuario: usuario);
+            prumadas: new[] { Prumada("A", prumada.X, prumada.Y) }, usuario: usuario);
 
         private static string[] Caixas(ResultadoDaAnalise resultado) =>
             resultado.Locais.Select(l => GeradorDeCandidatosTests.Caixa(l.Local)).ToArray();
+
+        /// <summary>O pilar do prédio e mais cinco ao norte dele, com quatro faces cada um.</summary>
+        private static PavimentoLido ComVinteEQuatroFaces() => PredioFicticio.Com(Enumerable.Range(0, 5).Select(i =>
+            PredioFicticio.Bloco("P" + (i + 2), CategoriaDoPrisma.Pilar, 1000 + 1800 * i, 6000, 1300 + 1800 * i, 6300, 0, 3000)).ToArray());
+
+        /// <summary>Cinco prumadas pedem um shaft de 850 × 210, que só cabe nas duas faces compridas da parede.</summary>
+        private static ResultadoDaAnalise AnalisarParedeDe6m(params ShaftExistente[] existentes) => Analisar(Pedido(
+            PredioFicticio.Com(ParedeAoNorte()), existentes: existentes,
+            prumadas: Enumerable.Range(1, 5).Select(i => Prumada("TQ-" + i, 1000, 800 + 200 * i)).ToArray()));
 
         private static AlturasInformadas Informadas(double? peDireitoMm = null, double? alturaAteALajeMm = null,
             bool peDireitoEmTodoOPavimento = false) =>
@@ -423,34 +433,20 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
-        public void RemoveVizinhosDaMesmaFace()
+        public void FicaUmLocalPorFace()
         {
+            // São 58 locais viáveis em seis faces: as quatro do pilar e as duas compridas da parede.
             List<LocalAnalisado> achados = Achados(Analisar(Pedido(PredioFicticio.Com(ParedeAoNorte()),
                 prumadas: new[] { Prumada("A", 1000, 1000) }))).ToList();
 
-            // São 58 locais viáveis, e os da parede ficam a 250 mm um do outro.
-            Assert.Equal(20, achados.Count);
-            Assert.All(achados, a => Assert.All(
-                achados.Where(b => b != a && b.Local.Apoio == a.Local.Apoio && b.Local.Face == a.Local.Face),
-                b => Assert.True(Math.Abs(a.Local.Centro.X - b.Local.Centro.X) + Math.Abs(a.Local.Centro.Y - b.Local.Centro.Y) > 499.999)));
-        }
-
-        [Theory]
-        [InlineData(710, 2)] // as pontas da face ficam a 500 mm uma da outra
-        [InlineData(709, 1)]
-        public void LocalAMenosDe500mmDoVizinhoNaFaceSai(double comprimentoDoPilarMm, int naFaceNorte)
-        {
-            // O shaft de 210 tem três locais na face: nas pontas e a 250 mm do início. O primeiro da lista é o da ponta oeste.
-            PavimentoLido predio = PredioFicticio.Com(PredioFicticio.Bloco("P1", CategoriaDoPrisma.Pilar,
-                4850, 3850, 4850 + comprimentoDoPilarMm, 4150, 0, 3000));
-
-            Assert.Equal(naFaceNorte, Achados(Analisar(Pedido(predio))).Count(l => l.Local.Centro.Y > 4150));
+            Assert.Equal(6, achados.Count);
+            Assert.Equal(6, achados.Select(a => (a.Local.Apoio, a.Local.Face)).Distinct().Count());
         }
 
         [Fact]
-        public void VizinhosNaMesmaFaceDeOutroApoioFicam()
+        public void FacesDeMesmoIndiceEmOutroApoioFicam()
         {
-            // Dois pilares iguais a 50 mm um do outro: as faces sul têm o mesmo índice, e os locais delas ficam a menos de 500 mm.
+            // Dois pilares iguais a 50 mm um do outro: as faces sul têm o mesmo índice.
             LocalDeShaft[] aoSul = Achados(Analisar(Pedido(PredioFicticio.Com(
                 PredioFicticio.Bloco("P1", CategoriaDoPrisma.Pilar, 4000, 4000, 4300, 4300, 0, 3000),
                 PredioFicticio.Bloco("P2", CategoriaDoPrisma.Pilar, 4350, 4000, 4650, 4300, 0, 3000)))))
@@ -458,14 +454,27 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
             Assert.Equal(new[] { "P1", "P2" }, aoSul.Select(l => l.Apoio));
             Assert.Equal(aoSul[0].Face, aoSul[1].Face);
-            Assert.True(aoSul[1].Centro.X - aoSul[0].Centro.X < 500);
+        }
+
+        [Theory]
+        [InlineData(300, 1)] // o shaft tem 210 de profundidade: entre os pilares só cabe um
+        [InlineData(420, 2)] // cabem dois encostados, e encostar não é sobrepor
+        public void LocalQueSobrepoeOutroDaListaSai(double entreOsPilaresMm, int noVao)
+        {
+            // Pilares de 300 mm, a largura do shaft: cada face tem um local só, e as que dão para o vão são de apoios diferentes.
+            double doOutroMm = 4300 + entreOsPilaresMm;
+            IEnumerable<LocalAnalisado> achados = Achados(Analisar(Pedido(PredioFicticio.Com(
+                PredioFicticio.Bloco("P1", CategoriaDoPrisma.Pilar, 4000, 4000, 4300, 4300, 0, 3000),
+                PredioFicticio.Bloco("P2", CategoriaDoPrisma.Pilar, doOutroMm, 4000, doOutroMm + 300, 4300, 0, 3000)),
+                dimensoes: new DimensoesDoShaft(300, 210))));
+
+            Assert.Equal(noVao, achados.Count(l => l.Local.Centro.X > 4300 && l.Local.Centro.X < doOutroMm));
         }
 
         [Fact]
         public void PontoDoUsuarioNaoContaNoLimiteDaLista()
         {
-            ResultadoDaAnalise resultado = Analisar(Pedido(PredioFicticio.Com(ParedeAoNorte()),
-                prumadas: new[] { Prumada("A", 1000, 1000) }, usuario: new[] { NoAmbiente }));
+            ResultadoDaAnalise resultado = Analisar(Pedido(ComVinteEQuatroFaces(), usuario: new[] { NoAmbiente }));
 
             Assert.Equal(20, Achados(resultado).Count());
             Assert.Equal(21, resultado.Locais.Count);
@@ -474,22 +483,33 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Fact]
         public void CantoDeDuasParedesDaUmaLinha()
         {
-            string[] caixas = Caixas(Analisar(NoCantoDasParedes()));
+            // Duas faces de cada parede e quatro do pilar. Na W1, a face norte já tem o local mais perto da prumada.
+            string[] caixas = Caixas(Analisar(ComParedesEmT(new Ponto(1000, 1000, 0))));
 
             Assert.Single(caixas, c => c == "2550 2150 2760 2360");
             Assert.Single(caixas, c => c == "2190 2150 2400 2360");
-            Assert.Equal(20, caixas.Length);
+            Assert.Equal(8, caixas.Length);
+        }
+
+        [Fact]
+        public void FaceComOCantoOcupadoFicaComAProximaLivre()
+        {
+            // Com a prumada no canto, ele é o primeiro local das duas paredes: fica com a W1, e a W2 segue 250 mm adiante.
+            string[] caixas = Caixas(Analisar(ComParedesEmT(NoCanto)));
+
+            Assert.Equal(new[] { "2550 2150 2760 2360", "2550 2400 2760 2610" }, caixas.Take(2));
+            Assert.Equal(8, caixas.Length);
         }
 
         [Fact]
         public void AchadoNoLugarDeMeuPontoNaoRepete()
         {
-            ResultadoDaAnalise resultado = Analisar(NoCantoDasParedes(new Ponto(2655, 2255, 0)));
+            ResultadoDaAnalise resultado = Analisar(ComParedesEmT(NoCanto, NoCanto));
 
             LocalAnalisado noCanto = Assert.Single(resultado.Locais, l => GeradorDeCandidatosTests.Caixa(l.Local) == "2550 2150 2760 2360");
             Assert.True(noCanto.Local.DoUsuario);
-            // O achado que cedeu a linha continua a contar no limite e a tirar os vizinhos: a lista é a mesma de sem o clique.
-            Assert.Equal(Caixas(Analisar(NoCantoDasParedes())).OrderBy(c => c), Caixas(resultado).OrderBy(c => c));
+            // O achado que cedeu a linha continua a contar como mantido: a lista é a mesma de sem o clique.
+            Assert.Equal(Caixas(Analisar(ComParedesEmT(NoCanto))).OrderBy(c => c), Caixas(resultado).OrderBy(c => c));
         }
 
         [Fact]
@@ -545,19 +565,44 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Fact]
         public void SoOLugarDoShaftInseridoSaiMarcado()
         {
-            // Cinco prumadas pedem um shaft de 850 × 210: na parede de 6 m, o vizinho da mesma face ainda sobrepõe o inserido.
-            PrumadaDeEntrada[] prumadas = Enumerable.Range(1, 5).Select(i => Prumada("TQ-" + i, 1000, 800 + 200 * i)).ToArray();
-            PedidoDeAnalise Com(params ShaftExistente[] existentes) =>
-                Pedido(PredioFicticio.Com(ParedeAoNorte()), prumadas: prumadas, existentes: existentes);
-            LocalDeShaft primeiro = Analisar(Com()).Locais[0].Local;
+            LocalDeShaft primeiro = AnalisarParedeDe6m().Locais[0].Local;
 
-            ResultadoDaAnalise resultado = Analisar(Com(new ShaftExistente("SH-01", SituacaoDoShaft.Sugerido, primeiro.Retangulo)));
+            ResultadoDaAnalise resultado = AnalisarParedeDe6m(new ShaftExistente("SH-01", SituacaoDoShaft.Sugerido, primeiro.Retangulo));
 
-            LocalAnalisado marcado = Assert.Single(resultado.Locais, l => l.Verificacao.JaInserido != null);
-            Assert.Equal("SH-01", marcado.Verificacao.JaInserido);
-            Assert.Equal(primeiro.Centro, marcado.Local.Centro);
-            Assert.Contains(resultado.Locais, l => l != marcado && l.Local.Face == primeiro.Face && l.Viavel &&
-                l.Avisos.Contains("Sobrepõe o shaft sugerido SH-01"));
+            // O marcado, o do outro lado da parede e o próximo livre da mesma face.
+            Assert.Equal(new[] { "2000 5790 2850 6000", "2000 6150 2850 6360", "3000 5790 3850 6000" }, Caixas(resultado));
+            Assert.Equal(new[] { "SH-01", null, null }, resultado.Locais.Select(l => l.Verificacao.JaInserido));
+        }
+
+        [Theory]
+        [InlineData(3000, "SH-01")] // no mesmo lugar de um local, que sai marcado
+        [InlineData(3100, null)] // só sobrepõe o local, que sai com o aviso
+        public void LocalQueBateEmShaftInseridoEntraMesmoComAFaceOcupada(double bordaOesteMm, string jaInserido)
+        {
+            ResultadoDaAnalise resultado = AnalisarParedeDe6m(new ShaftExistente("SH-01", SituacaoDoShaft.Sugerido,
+                PredioFicticio.Retangulo(bordaOesteMm, 5790, bordaOesteMm + 850, 6000)));
+
+            // Os dois primeiros ocupam as duas faces da parede.
+            Assert.Equal(new[] { "2000 5790 2850 6000", "2000 6150 2850 6360", "3000 5790 3850 6000" }, Caixas(resultado));
+            Assert.Equal(new[] { null, null, jaInserido }, resultado.Locais.Select(l => l.Verificacao.JaInserido));
+            Assert.Equal(jaInserido == null, resultado.Locais[2].Avisos.Contains("Sobrepõe o shaft sugerido SH-01"));
+        }
+
+        [Fact]
+        public void ShaftDescartadoNaoPoeOutroLocalNaFace() =>
+            Assert.Equal(2, AnalisarParedeDe6m(new ShaftExistente("SH-01", SituacaoDoShaft.Descartado,
+                PredioFicticio.Retangulo(3000, 5790, 3850, 6000))).Locais.Count);
+
+        [Fact]
+        public void LocalQueBateEmShaftInseridoContaNoLimiteDaLista()
+        {
+            LocalDeShaft primeiro = Analisar(Pedido(ComVinteEQuatroFaces())).Locais[0].Local;
+
+            ResultadoDaAnalise resultado = Analisar(Pedido(ComVinteEQuatroFaces(),
+                existentes: new[] { new ShaftExistente("SH-01", SituacaoDoShaft.Sugerido, primeiro.Retangulo) }));
+
+            Assert.Equal("SH-01", resultado.Locais[0].Verificacao.JaInserido);
+            Assert.Equal(20, resultado.Locais.Count);
         }
 
         [Fact]
@@ -570,6 +615,20 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.True(doUsuario.Viavel);
             Assert.Contains(Achados(resultado), l => l.Local.Apoio == doUsuario.Local.Apoio && l.Local.Face == doUsuario.Local.Face &&
                 Math.Abs(l.Local.Centro.Y - doUsuario.Local.Centro.Y) <= 100 && Math.Abs(l.Local.Centro.X - doUsuario.Local.Centro.X) < 1);
+        }
+
+        [Fact]
+        public void PontoDoUsuarioNaoTiraOLocalVizinho()
+        {
+            // O clique encosta na parede em frente à prumada, no meio de dois locais achados, e é o primeiro da lista.
+            LocalDeShaft[] lista = Analisar(Pedido(PredioFicticio.Com(
+                PredioFicticio.Bloco("W1", CategoriaDoPrisma.ParedeLeve, 2070, 6000, 8070, 6150, 0, 3000)),
+                prumadas: new[] { Prumada("A", 5050, 5250) }, usuario: new[] { new Ponto(5050, 5990, 0) })).Locais
+                .Select(l => l.Local).ToArray();
+
+            Assert.True(lista[0].DoUsuario);
+            Assert.Equal((lista[0].Apoio, lista[0].Face), (lista[1].Apoio, lista[1].Face));
+            Assert.Equal(125, Math.Abs(lista[0].Centro.X - lista[1].Centro.X), 6);
         }
 
         [Theory]

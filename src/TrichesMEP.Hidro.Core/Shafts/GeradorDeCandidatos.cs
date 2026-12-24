@@ -99,7 +99,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             string jaInserido = null;
             foreach (ShaftExistente sugerido in _sugeridos)
                 if (local.Coincide(sugerido.Retangulo)) jaInserido = jaInserido ?? sugerido.Codigo;
-                else if (Sobrepoe(sugerido.Retangulo, contato)) avisos.Add("Sobrepõe o shaft sugerido " + sugerido.Codigo);
+                else if (local.Sobrepoe(sugerido.Retangulo)) avisos.Add("Sobrepõe o shaft sugerido " + sugerido.Codigo);
 
             // Do lado de fora da fachada não há entreforro.
             if (!pontos.All(p => _analisado.SobreOPiso(p) && _analisado.SobOTeto(p)))

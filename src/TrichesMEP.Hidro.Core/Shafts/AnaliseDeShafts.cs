@@ -14,7 +14,6 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public const double DescidaPadraoMm = 80;
 
         private const double FaixaDeComprimentoMm = 500;
-        private const double EntreLocaisDaFaceMm = 500;
         private const double SobraQueAvisaMm = 20;
         private const double DeclividadeMaximaPercentual = 5; // NBR 8160, 4.2.5.2
         private const int LocaisNaLista = 20;
@@ -100,7 +99,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             }
 
             IReadOnlyList<LocalAnalisado> ordenados = Ordenar(locais.Select(l => l.Fechar()));
-            return new ResultadoDaAnalise(ManterNaLista(ordenados), ordenados.Where(l => !l.Viavel && !l.Local.DoUsuario).ToList(),
+            return new ResultadoDaAnalise(ManterNaLista(ordenados, pedido.Existentes),
+                ordenados.Where(l => !l.Viavel && !l.Local.DoUsuario).ToList(),
                 pedido.PendenciasDaLeitura.Concat(PendenciasDaEstrutura(pedido)).ToList(), avisos);
         }
 
@@ -262,22 +262,24 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     ? "a descida do shaft e a rota até o destino não foram conferidas" : "a descida do shaft não foi conferida") + seHaVigas;
         }
 
-        // Percorre em ordem: do achado sai o que está no lugar de um já mantido, em qualquer apoio, o vizinho de um já
-        // mantido na mesma face e o que passa do limite. O ponto do usuário fica sempre, mesmo reprovado.
-        private static List<LocalAnalisado> ManterNaLista(IReadOnlyList<LocalAnalisado> ordenados)
+        // Percorre em ordem: do achado sai o que se sobrepõe a um já mantido, o segundo de cada face e o que passa do limite.
+        // O ponto do usuário fica sempre, mesmo reprovado.
+        private static List<LocalAnalisado> ManterNaLista(IReadOnlyList<LocalAnalisado> ordenados, IReadOnlyList<ShaftExistente> existentes)
         {
             List<LocalDeShaft> viaveisDoUsuario = ordenados.Where(l => l.Viavel && l.Local.DoUsuario).Select(l => l.Local).ToList();
+            List<ShaftExistente> inseridos = existentes.Where(s => s.Situacao == SituacaoDoShaft.Sugerido).ToList();
             var lista = new List<LocalAnalisado>();
             var achados = new List<LocalDeShaft>();
+            var ocupadas = new HashSet<(string Apoio, int Face)>();
             foreach (LocalAnalisado analisado in ordenados)
             {
                 LocalDeShaft local = analisado.Local;
                 if (local.DoUsuario) { lista.Add(analisado); continue; }
-                if (!analisado.Viavel || achados.Count == LocaisNaLista || achados.Any(a => a.Coincide(local.Retangulo) ||
-                    (a.Apoio == local.Apoio && a.Face == local.Face &&
-                        Medida.Horizontal(a.Centro, local.Centro) < EntreLocaisDaFaceMm - Medida.Epsilon))) continue;
+                if (!analisado.Viavel || achados.Count == LocaisNaLista || achados.Any(a => a.Sobrepoe(local.Retangulo))) continue;
+                // O que bate num shaft já inserido entra mesmo com a face ocupada e não a ocupa.
+                if (!inseridos.Any(s => local.Sobrepoe(s.Retangulo)) && !ocupadas.Add((local.Apoio, local.Face))) continue;
                 achados.Add(local);
-                // No lugar de um ponto do usuário, o achado conta no limite e tira os vizinhos, mas a linha é a do ponto.
+                // No lugar de um ponto do usuário, o achado conta no limite e ocupa a face, mas a linha é a do ponto.
                 if (!viaveisDoUsuario.Any(u => u.Coincide(local.Retangulo))) lista.Add(analisado);
             }
             return lista;
