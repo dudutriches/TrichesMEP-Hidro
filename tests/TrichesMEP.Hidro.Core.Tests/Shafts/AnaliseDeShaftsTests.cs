@@ -114,7 +114,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Pedido(prumadas: new[] { Prumada("V", 1000, 4000, 75, rede: RedeDaPrumada.Ventilacao) }));
 
         [Fact]
-        public void SemPeDireitoNaoAnalisa() => AssertRecusa("pé-direito", Pedido(PredioFicticio.SemForro()));
+        public void SemPeDireitoNaoAnalisa() =>
+            AssertRecusa("Há lugar sem forro lido no pavimento analisado. Informe o pé-direito.", Pedido(PredioFicticio.SemForro()));
 
         [Fact]
         public void SemLajeNemAlturaInformadaNaoAnalisa() => AssertRecusa("até a laje", Pedido(PredioFicticio.SemLajeDoTeto()));
@@ -147,7 +148,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Fact]
         public void DestinoSemPeDireitoEmbaixoNaoAnalisa()
         {
-            AssertRecusa("pé-direito", Pedido(abaixo: Sem(Abaixo(), "F1"), destinos: new[] { FachadaLeste }));
+            AssertRecusa("Há lugar sem forro lido no pavimento de baixo. Informe o pé-direito.",
+                Pedido(abaixo: Sem(Abaixo(), "F1"), destinos: new[] { FachadaLeste }));
         }
 
         [Fact]
@@ -377,9 +379,10 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Theory]
-        [InlineData(2715, 15, true)]
-        [InlineData(2710, 20, false)]
-        public void SobraPequenaAvisa(double peDireitoMm, double sobraMm, bool avisa)
+        [InlineData(2715, 15, "só 15 mm")]
+        [InlineData(2710.03, 19.97, "só 19,9 mm")] // truncada: quem lê 20 mm não entende o aviso
+        [InlineData(2710, 20, null)]
+        public void SobraPequenaAvisa(double peDireitoMm, double sobraMm, string noAviso)
         {
             // A prumada e o clique no centro de uma célula: a rota tem comprimento zero.
             var noCentroDaCelula = new Ponto(1050, 1050, 0);
@@ -387,8 +390,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 prumadas: new[] { Prumada("A", noCentroDaCelula.X, noCentroDaCelula.Y) }, usuario: new[] { noCentroDaCelula }));
 
             Assert.Equal(sobraMm, local.SobraMm.Value, 6);
-            Assert.Equal(avisa, local.Avisos.Any(a => a.Contains("Sobra de queda")));
-            if (avisa) Assert.Contains(local.Avisos, a => a.Contains("15 mm"));
+            string aviso = local.Avisos.SingleOrDefault(a => a.StartsWith("Sobra de queda"));
+            if (noAviso == null) Assert.Null(aviso);
+            else Assert.StartsWith($"Sobra de queda de {noAviso}:", aviso);
             Assert.Contains("Solto no ambiente: pede aval da ARQ", local.Avisos);
         }
 
@@ -590,8 +594,31 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             // A 20 mm da face oeste do pilar: a célula da prumada é bloqueada.
             ResultadoDaAnalise resultado = Analisar(Pedido(prumadas: new[] { Prumada("TQ-7", 4830, 4000) }));
 
-            Assert.Single(resultado.Avisos, a => a.Contains("TQ-7"));
+            // A célula livre mais próxima tem o centro 80 mm a oeste e 50 mm ao norte da prumada.
+            Assert.Contains("A prumada TQ-7 não tem espaço livre onde está: a rota dela parte a 94 mm dali.", resultado.Avisos);
             Assert.NotEmpty(resultado.Locais);
+        }
+
+        [Fact]
+        public void SemFaceParaOShaftAvisa()
+        {
+            // O único apoio do prédio é o pilar de 300 mm.
+            Assert.Contains("Nenhum pilar ou parede tem face de 530 mm ou mais: diminua a largura do shaft ou use Meu ponto.",
+                Analisar(Pedido(dimensoes: new DimensoesDoShaft(530, 210))).Avisos);
+            Assert.DoesNotContain(Analisar(Pedido()).Avisos, a => a.Contains("face"));
+        }
+
+        [Fact]
+        public void DesvioMaiorQueAPrumadaAvisa()
+        {
+            ResultadoDaAnalise resultado = Analisar(Pedido(prumadas: new[]
+            {
+                Prumada("TG-1", 1000, 4000, 75, rede: RedeDaPrumada.Gordura), Prumada("A", 1000, 5000),
+                Prumada("TS-2", 1000, 6000, 50, rede: RedeDaPrumada.Servico),
+            }));
+
+            Assert.Contains("Desvio e descida calculados em DN 100, o menor permitido para o desvio: TG-1, TS-2.", resultado.Avisos);
+            Assert.DoesNotContain(Analisar(Pedido()).Avisos, a => a.Contains("Desvio"));
         }
 
         [Fact]

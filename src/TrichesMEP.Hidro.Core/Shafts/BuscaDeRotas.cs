@@ -52,9 +52,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 // Na própria célula, a viga sobre a prumada continua a limitar a saída, mesmo com a partida deslocada.
                 _partidaDaPrumada = grade.PartidaEm(celula, outraCelula ? centro : prumada.Value, prumada.Value);
                 int distanciaCentesimos = Chegada.Centesimos(Medida.Horizontal(prumada.Value, centro));
+                DaPrumadaAPartidaMm = Chegada.Mm(distanciaCentesimos);
                 // No centro da célula da partida, a viga ao lado ainda não limita o eixo.
-                double eixoMm = PerfilDaRota.Avancar(_partidaDaPrumada.EixoMm, Chegada.Mm(distanciaCentesimos),
-                    declividadePercentual, _partidaDaPrumada.EixoMm);
+                double eixoMm = PerfilDaRota.Avancar(_partidaDaPrumada.EixoMm, DaPrumadaAPartidaMm, declividadePercentual,
+                    _partidaDaPrumada.EixoMm);
                 if (eixoMm >= Piso(celula))
                     fila.Entrar(new Chegada(celula, GradeDeRotas.Fora, distanciaCentesimos, eixoMm, eixoMm - Piso(celula)));
             }
@@ -67,6 +68,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// deixa altura sobre o forro. O primeiro ponto da rota continua a ser a prumada, e o tubo segue dela ao centro da
         /// célula livre mais próxima, que pode ser a dela.</summary>
         public bool PartidaDeslocada { get; }
+        /// <summary>Da prumada ao centro da célula de onde a rota parte. Zero na busca do destino.</summary>
+        public double DaPrumadaAPartidaMm { get; }
 
         // A busca que parte do destino anda de trás para a frente: o tubo sai do local consultado e escoa até a partida.
         private bool ContraOEscoamento => !_prumada.HasValue;

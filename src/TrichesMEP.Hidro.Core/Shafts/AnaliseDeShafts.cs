@@ -70,8 +70,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
             // A geometria vem primeiro: só o local que passa nela vai às rotas.
             var gerador = new GeradorDeCandidatos(pedido.Analisado, pedido.Abaixo,
                 pedido.AreasSemShaft.Concat(pedido.AreasSemTubo).ToList(), pedido.Existentes, pedido.Prumadas);
-            List<LocalEmAnalise> locais = gerador.Gerar(pedido.Dimensoes)
-                .Concat(pedido.PontosDoUsuario.Select(p => gerador.DoUsuario(p, pedido.Dimensoes)))
+            IReadOnlyList<LocalDeShaft> achados = gerador.Gerar(pedido.Dimensoes);
+            if (achados.Count == 0)
+                avisos.Add($"Nenhum pilar ou parede tem face de {Numero(pedido.Dimensoes.LarguraMm)} mm ou mais: diminua a largura " +
+                    "do shaft ou use Meu ponto.");
+            List<LocalEmAnalise> locais = achados.Concat(pedido.PontosDoUsuario.Select(p => gerador.DoUsuario(p, pedido.Dimensoes)))
                 .Select(l => new LocalEmAnalise(l, gerador.Verificar(l))).ToList();
             Avancar();
 
@@ -81,7 +84,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 BuscaDeRotas busca = BuscaDeRotas.DaPrumada(grades[prumada.DiametroExternoDoDesvioMm], prumada.Ponto,
                     prumada.DeclividadePercentual, cancelar);
                 if (busca.PartidaDeslocada)
-                    avisos.Add($"A prumada {prumada.Nome} não tem espaço livre onde está: a rota dela parte do mais próximo.");
+                    avisos.Add($"A prumada {prumada.Nome} não tem espaço livre onde está: a rota dela parte a " +
+                        $"{Numero(busca.DaPrumadaAPartidaMm, "0")} mm dali.");
                 foreach (LocalEmAnalise local in locais.Where(l => l.Viavel))
                     if (local.Rotear(busca, prumada.Nome) is Rota rota) local.Trecho1.Add(rota);
                 Avancar();
@@ -141,7 +145,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             if (alturas.FaltaAlturaAteALaje)
                 return $"Nenhuma laje foi lida no teto do {nome}. Informe a altura do piso acabado até a laje.";
-            if (alturas.FaltaPeDireito) return $"Falta forro em parte do {nome}. Informe o pé-direito.";
+            if (alturas.FaltaPeDireito) return $"Há lugar sem forro lido no {nome}. Informe o pé-direito.";
             // Engano comum: a altura até a laje digitada no lugar do pé-direito.
             if (!(alturas.Entreforro?.MaximoMm > 0))
                 return $"No {nome}, o forro ficou acima do fundo da laje em toda parte. Confira as alturas.";
@@ -185,6 +189,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (entreforro != null) avisos.Add(entreforro);
             if (alturasDoAbaixo != null && EntreforroBaixo(alturasDoAbaixo, Abaixo, tuboDoTrecho2, pedido.DescidaDaCurvaMm) is string doAbaixo)
                 avisos.Add(doAbaixo);
+            List<PrumadaDeEntrada> comDesvioMaior = comRota.Where(p => p.DnDoDesvioMm > p.DnMm).ToList();
+            if (comDesvioMaior.Count > 0)
+                avisos.Add($"Desvio e descida calculados em DN {Numero(comDesvioMaior[0].DnDoDesvioMm)}, o menor permitido para o " +
+                    $"desvio: {Nomes(comDesvioMaior)}.");
             avisos.AddRange(AvisosDasVigas(pedido));
             return avisos;
         }
@@ -281,10 +289,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
             public LocalAnalisado Fechar()
             {
                 var analisado = new LocalAnalisado(_local, _verificacao, Trecho1, Trecho2, _verificacao.Avisos);
-                // A sobra traz o ruído da conta: 20 mm exatos não avisam.
+                // A sobra traz o ruído da conta: 20 mm exatos não avisam. O texto trunca, para 19,97 não aparecer como 20.
                 return analisado.SobraMm < SobraQueAvisaMm - Medida.Epsilon
-                    ? new LocalAnalisado(_local, _verificacao, Trecho1, Trecho2, _verificacao.Avisos.Append(
-                        $"Sobra de queda de só {Numero(analisado.SobraMm.Value, "0.#")} mm: confira o forro e as vigas no caminho.").ToList())
+                    ? new LocalAnalisado(_local, _verificacao, Trecho1, Trecho2, _verificacao.Avisos.Append("Sobra de queda de só " +
+                        $"{Numero(Math.Floor(Medida.SemRuido(analisado.SobraMm.Value * 10)) / 10, "0.#")} mm: confira o forro e as " +
+                        "vigas no caminho.").ToList())
                     : analisado;
             }
         }
