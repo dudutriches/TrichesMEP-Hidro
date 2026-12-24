@@ -59,7 +59,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         internal static Ponto[] Retangulo(double x0, double y0, double x1, double y1) =>
             new[] { new Ponto(x0, y0, 0), new Ponto(x1, y0, 0), new Ponto(x1, y1, 0), new Ponto(x0, y1, 0) };
 
-        private static PavimentoLido Sem(string referencia) => Pavimento(Elementos().Where(e => e.Referencia != referencia));
+        internal static PavimentoLido Sem(string referencia) => Pavimento(Elementos().Where(e => e.Referencia != referencia));
 
         private static PavimentoLido Pavimento(IEnumerable<Prisma> elementos) => new PavimentoLido(0, 3150, elementos.ToList());
 

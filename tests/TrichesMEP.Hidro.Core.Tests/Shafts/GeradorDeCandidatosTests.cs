@@ -438,6 +438,35 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal(new[] { Solto }, verificacao.Avisos);
         }
 
+        [Theory]
+        [InlineData(0)]
+        [InlineData(30)]
+        [InlineData(90)]
+        public void PontoSoltoSegueAFaceMaisProxima(double giroGraus)
+        {
+            // só a parede, de 2000 × 150, girada em torno do centro dela; o clique fica a 800 mm da face norte
+            double cos = Math.Cos(giroGraus * Math.PI / 180), sen = Math.Sin(giroGraus * Math.PI / 180);
+            Ponto Girado(double x, double y) => new Ponto(5000 + x * cos - y * sen, 4000 + x * sen + y * cos, 0);
+            Prisma parede = Contorno("W1", CategoriaDoPrisma.ParedeLeve,
+                Girado(-1000, -75), Girado(1000, -75), Girado(1000, 75), Girado(-1000, 75));
+            var predio = new PavimentoLido(0, 3150, PredioFicticio.Sem("P1").Elementos.Append(parede).ToList());
+            Ponto clique = Girado(0, 75 + 800);
+
+            LocalDeShaft local = Gerador(predio).DoUsuario(clique, Fila530);
+
+            Assert.Null(local.Apoio);
+            Assert.Equal(clique, local.Centro);
+            Assert.Equal(1, Math.Abs(local.Direcao.X * cos + local.Direcao.Y * sen), 6); // a menos do sentido
+        }
+
+        [Fact]
+        public void SemApoioOPontoSoltoSegueOEixoX()
+        {
+            LocalDeShaft local = Gerador(PredioFicticio.Sem("P1")).DoUsuario(NoAmbiente, Fila530);
+            Assert.Null(local.Apoio);
+            Assert.Equal(new Ponto(1, 0, 0), local.Direcao);
+        }
+
         [Fact]
         public void CliqueAlemDaPontaDaFaceFicaSolto()
         {

@@ -56,7 +56,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             CentrosNaFaceMm(face, dimensoes).Select(centroMm => face.Local(centroMm, dimensoes, doUsuario: false))).ToList().AsReadOnly();
 
         /// <summary>O clique encosta numa face ao alcance, no primeiro lugar tentado que não sobrepõe obstáculo e está à
-        /// vista dele; sem nenhum, no primeiro tentado. Longe de toda face, o shaft fica solto onde foi clicado.</summary>
+        /// vista dele; sem nenhum, no primeiro tentado. Longe de toda face, o shaft fica solto onde foi clicado, com a largura
+        /// paralela à face mais próxima ou, sem apoio no pavimento, ao eixo X.</summary>
         public LocalDeShaft DoUsuario(Ponto clique, DimensoesDoShaft dimensoes)
         {
             // Pela sobreposição, não pelo motivo de Verificar: fora da laje ou em área sem shaft, a parede também desloca.
@@ -72,7 +73,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 if (!obstaculos.Any(o => o.Sobrepoe(contato)) &&
                     !escondem.Any(o => o.Sobrepoe(new[] { clique, local.Centro }))) return local;
             }
-            return primeiro ?? new LocalDeShaft(clique, new Ponto(1, 0, 0), dimensoes, null, -1, doUsuario: true);
+            if (primeiro != null) return primeiro;
+            // Pela face, e não por um eixo do modelo: o mesmo prédio girado tem de dar o mesmo resultado.
+            Ponto direcao = FacesPorDistancia(clique, dimensoes).Select(m => m.Face.Direcao).DefaultIfEmpty(new Ponto(1, 0, 0)).First();
+            return new LocalDeShaft(clique, direcao, dimensoes, null, -1, doUsuario: true);
         }
 
         /// <summary>Só os motivos geométricos. As rotas e a queda são de quem analisa.</summary>
@@ -135,13 +139,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private IEnumerable<LocalDeShaft> Tentativas(Ponto clique, DimensoesDoShaft dimensoes)
         {
             double meiaLarguraMm = dimensoes.LarguraMm / 2;
-            var aoAlcance = _faces.Select(f => (Face: f, Clique: f.Medir(clique, dimensoes.ProfundidadeMm)))
-                .Where(m => m.Clique.DistanciaMm <= EncostoDoUsuarioMm)
-                // No empate, quando o retângulo cobre as duas faces de uma parede fina, vale a do lado do clique; no canto
-                // exato, a face em que cabe mais do shaft.
-                .OrderBy(m => m.Clique.DistanciaMm).ThenBy(m => m.Clique.AoPlanoMm)
-                .ThenByDescending(m => Medida.SemRuido(Math.Min(m.Face.ComprimentoMm, dimensoes.LarguraMm)));
-            foreach (var (face, noClique) in aoAlcance)
+            foreach (var (face, noClique) in FacesPorDistancia(clique, dimensoes).Where(m => m.Clique.DistanciaMm <= EncostoDoUsuarioMm))
             {
                 // Em face mais curta que o shaft, o centro só não passa das pontas dela.
                 double margemMm = face.ComprimentoMm >= dimensoes.LarguraMm - Medida.Epsilon ? meiaLarguraMm : 0;
@@ -153,6 +151,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     yield return face.Local(centroMm, dimensoes, doUsuario: true);
             }
         }
+
+        /// <summary>As faces de apoio, da mais próxima do clique à mais distante, cada uma com a medida do clique nela.</summary>
+        private IEnumerable<(FaceDeApoio Face, (double DistanciaMm, double AoPlanoMm, double AoLongoMm) Clique)> FacesPorDistancia(
+            Ponto clique, DimensoesDoShaft dimensoes) => _faces
+            .Select(f => (Face: f, Clique: f.Medir(clique, dimensoes.ProfundidadeMm)))
+            // No empate, quando o retângulo cobre as duas faces de uma parede fina, vale a do lado do clique; no canto exato,
+            // a face em que cabe mais do shaft.
+            .OrderBy(m => m.Clique.DistanciaMm).ThenBy(m => m.Clique.AoPlanoMm)
+            .ThenByDescending(m => Medida.SemRuido(Math.Min(m.Face.ComprimentoMm, dimensoes.LarguraMm)));
 
         /// <summary>Quanto a viga do piso e a estrutura de baixo podem avançar sob o shaft, em cada direção: a distância do
         /// tubo à borda menos os 30 mm que ele guarda do obstáculo. São 20 mm no tamanho sugerido, em que o tubo fica a 50 mm
