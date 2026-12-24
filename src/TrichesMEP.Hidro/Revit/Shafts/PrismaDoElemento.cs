@@ -11,9 +11,13 @@ namespace TrichesMEP.Hidro.Revit.Shafts
     /// <summary>Um pedaço do elemento: uma região em planta, do fundo ao topo, em cotas do projeto aberto.</summary>
     internal sealed class Bloco
     {
+        private readonly double _minimoX, _maximoX, _minimoY, _maximoY;
+
         internal Bloco(RegiaoEmPlanta regiao, double fundoMm, double topoMm, bool aproximado)
         {
             Regiao = regiao; FundoMm = fundoMm; TopoMm = topoMm; Aproximado = aproximado;
+            _minimoX = regiao.Contorno.Min(p => p.X); _maximoX = regiao.Contorno.Max(p => p.X);
+            _minimoY = regiao.Contorno.Min(p => p.Y); _maximoY = regiao.Contorno.Max(p => p.Y);
         }
 
         internal RegiaoEmPlanta Regiao { get; }
@@ -21,6 +25,11 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         internal double TopoMm { get; }
         /// <summary>De uma face inclinada, que vale pela cota mais baixa, ou com a envoltória no lugar do contorno.</summary>
         internal bool Aproximado { get; }
+
+        /// <summary>A caixa em planta deste contém a do outro. É a conta barata que vem antes da cara.</summary>
+        internal bool CaixaContem(Bloco outro, double folgaMm) =>
+            _minimoX <= outro._minimoX + folgaMm && _maximoX >= outro._maximoX - folgaMm &&
+            _minimoY <= outro._minimoY + folgaMm && _maximoY >= outro._maximoY - folgaMm;
 
         /// <summary>O contorno com a cota do fundo em Z.</summary>
         internal IReadOnlyList<Ponto> NoFundo() => Regiao.Contorno.Select(p => new Ponto(p.X, p.Y, FundoMm)).ToList();
@@ -64,8 +73,9 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             // Sem face para baixo, é uma superfície solta, como a do forro sem espessura: vale a que está virada para cima.
             if (viradas.Count == 0) viradas = faces.Where(f => f.ParaCima > NormalDeFaceVertical).ToList();
             List<Bloco> blocos = viradas.SelectMany(f => DaFace(f.Face, paraHost, topoMm)).ToList();
+            // Exists, e não Any, que leva o dobro do tempo: a laje nervurada num sólido só compara milhares de blocos entre si.
             return blocos.Count == 0 ? Envolver(pontos).ToList()
-                : blocos.Where(bloco => !blocos.Any(outro => Cobre(outro, bloco))).ToList();
+                : blocos.Where(bloco => !blocos.Exists(outro => Cobre(outro, bloco))).ToList();
         }
 
         private static double ParaCima(Face face, Transform paraHost)
@@ -95,8 +105,11 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         /// <summary>O outro desce mais e já ocupa o lugar do bloco, como a mesa de baixo do perfil I sob a de cima e a parede sob
         /// a verga da janela. No rebaixo da laje, a borda também coincide, mas o outro tem ali um furo.</summary>
         private static bool Cobre(Bloco outro, Bloco bloco) => outro.FundoMm < bloco.FundoMm - MesmaCotaMm &&
-            !outro.Regiao.Furos.Any(bloco.Regiao.Sobrepoe) &&
-            Borda(bloco.Regiao.Contorno).All(ponto => outro.Regiao.Cobre(ponto, MesmaBordaMm));
+            outro.CaixaContem(bloco, MesmaBordaMm) && CobreABorda(outro.Regiao, bloco.Regiao);
+
+        // À parte: o que captura variável aloca a cada chamada, mesmo quando a cota ou a caixa já recusa.
+        private static bool CobreABorda(RegiaoEmPlanta outro, RegiaoEmPlanta bloco) => !outro.Furos.Any(bloco.Sobrepoe) &&
+            Borda(bloco.Contorno).All(ponto => outro.Cobre(ponto, MesmaBordaMm));
 
         // Só os cantos não bastam: a verga entre as pernas de um núcleo em U encosta nele pelos quatro.
         private static IEnumerable<Ponto> Borda(IReadOnlyList<Ponto> contorno)

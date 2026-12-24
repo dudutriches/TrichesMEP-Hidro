@@ -23,6 +23,12 @@ namespace TrichesMEP.Hidro.Tests
         }
 
         [Fact]
+        public void ParedeSobAJanelaEncobreAVerga()
+        {
+            Assert.True(Cobre(Bloco(12000, Retangulo(0, 0, 5000, 150)), Bloco(14100, Retangulo(1000, 20, 2000, 130))));
+        }
+
+        [Fact]
         public void RebaixoDaLajeFicaPorqueALajeTemAliUmFuro()
         {
             Ponto[] rebaixo = Retangulo(1000, 1000, 2000, 2000);
@@ -39,6 +45,35 @@ namespace TrichesMEP.Hidro.Tests
             };
 
             Assert.False(Cobre(Bloco(12000, nucleo), Bloco(14100, Retangulo(200, 1800, 1800, 2000))));
+        }
+
+        [Fact]
+        public void SoEncobreOBlocoQueDesceMaisDeUmMilimetro()
+        {
+            Ponto[] mesa = Retangulo(0, 0, 5000, 100);
+
+            Assert.False(Cobre(Bloco(14500, mesa), Bloco(14500.5, mesa)));
+            Assert.True(Cobre(Bloco(14500, mesa), Bloco(14501.5, mesa)));
+        }
+
+        [Fact]
+        public void BlocoQueSaiMaisDeUmMilimetroDoOutroFica()
+        {
+            Ponto[] mesa = Retangulo(0, 0, 5000, 100);
+
+            Assert.False(Cobre(Bloco(14500, mesa), Bloco(14790, Retangulo(0, 0, 5001.5, 100))));
+            Assert.True(Cobre(Bloco(14500, mesa), Bloco(14790, Retangulo(-0.5, -0.5, 5000.5, 100.5))));
+        }
+
+        [Fact]
+        public void EntalheLongeDosCantosEDoMeioDoLadoNaoEscapa()
+        {
+            Ponto[] comEntalhe =
+            {
+                P(0, 0), P(600, 0), P(600, 300), P(700, 300), P(700, 0), P(5000, 0), P(5000, 1000), P(0, 1000),
+            };
+
+            Assert.False(Cobre(Bloco(14500, comEntalhe), Bloco(14790, Retangulo(0, 0, 5000, 100))));
         }
 
         [Fact]

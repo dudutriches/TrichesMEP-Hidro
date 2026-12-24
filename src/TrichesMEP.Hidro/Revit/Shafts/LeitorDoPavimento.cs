@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using Autodesk.Revit.DB;
-using Autodesk.Revit.DB.Architecture;
 using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.Shafts;
 using TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria;
@@ -134,8 +133,9 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             IReadOnlyList<Bloco> blocos =
                 Blocos(origem, elemento, escada ? PrismaDoElemento.PelaEnvoltoria : PrismaDoElemento.PelasFaces);
             if (blocos.Count == 0) { SemGeometria(origem, elemento); return; }
-            // O lance é um bloco só. A escada inteira fica em partes: em volta de todas, a envoltória cobriria o poço.
-            if (escada && !(elemento is Stairs)) blocos = new[] { PrismaDoElemento.Juntar(blocos) };
+            // O lance é um bloco só. A escada inteira, a nativa ou a do IFC, fica em partes: em volta de todas, a envoltória
+            // cobriria o poço.
+            if (escada && !ElementoDoModelo.PodeNaoTerCorpo(elemento)) blocos = new[] { PrismaDoElemento.Juntar(blocos) };
             Guardar(origem, elemento, categorias, blocos);
             if (duvida != null) Pendencias.Somar($"{origem.Nome}: {duvida}", elemento.Id);
             if (!escada && blocos.Any(bloco => bloco.Aproximado))

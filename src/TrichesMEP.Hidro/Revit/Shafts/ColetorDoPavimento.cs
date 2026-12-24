@@ -57,7 +57,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
 
         /// <summary>Tudo o que cruza a altura do pavimento. Cancelada, lança a <see cref="OperationCanceledException"/> do .NET.
         /// </summary>
-        /// <param name="informar">Recebe o progresso, um texto por fonte. Pode ser nulo.</param>
+        /// <param name="informar">Recebe o progresso, um texto por fonte e um para as portas e janelas. Pode ser nulo.</param>
         internal static LeituraDoPavimento Ler(IReadOnlyList<(FonteDoModelo Fonte, PapelDaFonte Papel)> fontes, Level nivel,
             Level acima, Action<string> informar, CancellationToken cancelar)
         {
@@ -83,6 +83,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                     leitor.Ler(fonte, papel, nomes[i]);
                     tempos.Add($"fonte {i + 1}, {papel}: {daFonte.ElapsedMilliseconds} ms");
                 }
+                informar?.Invoke("Lendo portas e janelas…");
                 var dosVaos = Stopwatch.StartNew();
                 leitor.LerVaos();
                 tempos.Add($"portas e janelas: {dosVaos.ElapsedMilliseconds} ms");
