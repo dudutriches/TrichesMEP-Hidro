@@ -13,6 +13,14 @@ namespace TrichesMEP.Hidro.Janelas
         internal static readonly Style Secundario = Estilo(Colors.White, Color.FromRgb(0xEE, 0xF1, 0xF5), Color.FromRgb(0xDF, 0xE5, 0xEC),
             Color.FromRgb(0x1F, 0x29, 0x37), Color.FromRgb(0xC2, 0xC8, 0xD1), FontWeights.Normal);
 
+        /// <summary>O botão que desliga solta o foco, e o Tab recomeçaria do alto da janela: antes, o foco vai para o começo do
+        /// próximo passo.</summary>
+        internal static void Ligar(Button botao, bool ligado, UIElement proximoPasso)
+        {
+            if (!ligado && botao.IsKeyboardFocused) proximoPasso.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+            botao.IsEnabled = ligado;
+        }
+
         private static Style Estilo(Color fundo, Color sobre, Color pressionado, Color texto, Color borda, FontWeight peso)
         {
             var moldura = new FrameworkElementFactory(typeof(Border));

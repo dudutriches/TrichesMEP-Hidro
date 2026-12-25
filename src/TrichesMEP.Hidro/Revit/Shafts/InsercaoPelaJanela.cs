@@ -1,0 +1,89 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using Autodesk.Revit.DB;
+using TrichesMEP.Hidro.Core.Infra;
+using TrichesMEP.Hidro.Core.Shafts;
+using TrichesMEP.Hidro.Janelas;
+
+namespace TrichesMEP.Hidro.Revit.Shafts
+{
+    /// <summary>O Inserir marcados da janela: confere se a análise ainda vale, insere e põe o código nas linhas. A falha sai como
+    /// <see cref="InvalidOperationException"/>, com o texto que diz se os shafts entraram ou não no modelo.</summary>
+    internal sealed class InsercaoPelaJanela
+    {
+        private readonly Document _doc;
+        private readonly JanelaShafts _janela;
+        private readonly EstadoDeShafts _estado;
+        private readonly PedidoDaSessao _pedidos;
+
+        internal InsercaoPelaJanela(Document doc, JanelaShafts janela, EstadoDeShafts estado, PedidoDaSessao pedidos)
+        {
+            _doc = doc; _janela = janela; _estado = estado; _pedidos = pedidos;
+        }
+
+        /// <summary>A que a lista mostra. A inserção usa o pedido, o resultado e o nível dela, e não o que a janela tem agora.
+        /// </summary>
+        internal (PedidoDeAnalise Pedido, ResultadoDaAnalise Resultado, ElementId Analisado, ElementId Abaixo) Analise { get; set; }
+
+        /// <summary>O modelo muda por obra da própria sessão: enquanto isso a análise e a leitura continuam valendo.</summary>
+        internal bool Inserindo { get; private set; }
+
+        /// <summary>Só roda no contexto da API.</summary>
+        internal void Inserir()
+        {
+            var relogio = Stopwatch.StartNew();
+            IReadOnlyList<ElementId> ids = null;
+            InserirMarcados(marcados => ids = InsercaoDeShafts.Inserir(_doc, (Level)_doc.GetElement(Analise.Analisado),
+                _pedidos.Fase, marcados, Analise.Pedido, Analise.Resultado), () =>
+            {
+                Log.Info($"Analisar Shafts: {ids.Count} inseridos em {relogio.ElapsedMilliseconds} ms: {string.Join(", ", ids)}.");
+                return ids.Select(id => FamiliaShaft.CodigoDe((FamilyInstance)_doc.GetElement(id))).ToList();
+            });
+        }
+
+        /// <param name="noModelo">Põe todos no modelo ou, na falha, nenhum.</param>
+        /// <param name="codigos">Os que ficaram na família, na mesma ordem.</param>
+        private void InserirMarcados(Action<IReadOnlyList<LocalAnalisado>> noModelo, Func<IReadOnlyList<string>> codigos)
+        {
+            List<LocalAnalisado> marcados = _janela.Marcados.Distinct().ToList();
+            if (marcados.Count == 0) return; // o segundo clique: o primeiro já inseriu e desmarcou
+            try
+            {
+                // Entre o clique e a vez do evento, o modelo ou uma escolha pode ter mudado.
+                if (!_estado.PodeInserir) throw new InvalidOperationException(TextoDeShafts.AnaliseDesatualizada);
+                Montando(() => noModelo(marcados));
+            }
+            catch (Exception ex)
+            {
+                if (!(ex is InvalidOperationException)) Log.Erro("Analisar Shafts: a inserção falhou.", ex);
+                throw new InvalidOperationException(TextoDeShafts.DoNaoInserido(ex), ex);
+            }
+
+            try { MostrarInseridos(marcados, codigos()); }
+            catch (Exception ex)
+            {
+                Log.Erro("Analisar Shafts: os shafts entraram, e a lista não foi atualizada.", ex);
+                _estado.Mudou(); // com as marcas ainda na tela, outro clique os duplicaria
+                throw new InvalidOperationException(TextoDeShafts.DosInseridosForaDaLista(marcados.Count), ex);
+            }
+        }
+
+        private void Montando(Action montar)
+        {
+            Inserindo = true;
+            try { montar(); }
+            finally { Inserindo = false; }
+        }
+
+        private void MostrarInseridos(IReadOnlyList<LocalAnalisado> locais, IReadOnlyList<string> codigos)
+        {
+            var (pedido, resultado, analisado, abaixo) = Analise;
+            resultado = resultado.ComInseridos(Enumerable.Range(0, locais.Count).ToDictionary(i => locais[i], i => codigos[i]));
+            Analise = (pedido, resultado, analisado, abaixo);
+            _janela.MostrarResultado(resultado); // as linhas novas nascem sem marca
+            _janela.MostrarMensagem(null);
+        }
+    }
+}

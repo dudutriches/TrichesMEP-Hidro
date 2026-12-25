@@ -252,5 +252,21 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Fact]
         public void SemDescartadosNaoHaMotivoMaisFrequente() =>
             Assert.Equal("Nenhum local serviu.", TextoDeShafts.DoMotivoMaisFrequente(new LocalAnalisado[0]));
+
+        [Fact]
+        public void ARecusaDaInsercaoDizQueOModeloNaoMudouEPorQue() => Assert.Equal(
+            "Nenhum shaft foi inserido, e o modelo não foi alterado. A planta foi apagada.",
+            TextoDeShafts.DoNaoInserido(new InvalidOperationException("A planta foi apagada.")));
+
+        [Fact]
+        public void AFalhaInesperadaDaInsercaoMandaLerOLogENaoTrazONomeDoParametro() => Assert.Equal(
+            "Nenhum shaft foi inserido, e o modelo não foi alterado. O ponto não serve. Os detalhes estão no log.",
+            TextoDeShafts.DoNaoInserido(new ArgumentException("O ponto não serve.", "ponto")));
+
+        [Theory]
+        [InlineData(1, "O shaft entrou no modelo, mas a lista não foi atualizada. Analise de novo. Os detalhes estão no log.")]
+        [InlineData(2, "Os 2 shafts entraram no modelo, mas a lista não foi atualizada. Analise de novo. Os detalhes estão no log.")]
+        public void AFalhaDepoisDaInsercaoDizQuantosEntraram(int quantidade, string esperado) =>
+            Assert.Equal(esperado, TextoDeShafts.DosInseridosForaDaLista(quantidade));
     }
 }

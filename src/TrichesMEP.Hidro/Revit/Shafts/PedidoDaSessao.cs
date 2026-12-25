@@ -31,6 +31,9 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         private ViewPlan Planta => _doc.GetElement(_planta) as ViewPlan ?? throw new InvalidOperationException(
             "A planta em que o Analisar Shafts abriu foi apagada. Feche a janela e abra a ferramenta em outra planta.");
 
+        /// <summary>A da planta da sessão, qualquer que seja a vista da frente.</summary>
+        internal ElementId Fase => Planta.get_Parameter(BuiltInParameter.VIEW_PHASE)?.AsElementId();
+
         private EscolhasDoUsuario Escolhas =>
             _janela.Escolhas ?? throw new InvalidOperationException(_janela.MotivoParaNaoAnalisar);
 

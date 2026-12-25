@@ -922,6 +922,12 @@ namespace TrichesMEP.Hidro.Tests
             janela.Estado.Terminar(false);
             janela.Chamar("MostrarEstado");
             Assert.Same(janela.Botao("Analisar"), janela.Foco);
+
+            janela.Mostrar(Resultado(new[] { Viavel("Pilar 1") }));
+            janela.Clicar(janela.Caixa(0));
+            janela.Focar(janela.Inserir);
+            janela.Chamar("MostrarResultado", Resultado(new[] { Viavel("Pilar 1", jaInserido: "SH-01") }));
+            Assert.Same(janela.Controle<ComboBox>("Ordenar por"), janela.Foco); // o alto da lista, onde o código apareceu
         });
 
         [Fact]

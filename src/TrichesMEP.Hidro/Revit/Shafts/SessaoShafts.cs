@@ -29,13 +29,12 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         private readonly EscolhaNaVista _escolha;
         private readonly PedidoDaSessao _pedidos;
         private readonly CalculoDeShafts _calculo;
+        private readonly InsercaoPelaJanela _insercao;
         private readonly DispatcherTimer _espera = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
         private readonly Queue<AcaoDaJanelaShafts> _fila = new Queue<AcaoDaJanelaShafts>();
         private PreviaShafts _previa;
         private LocalAnalisado _local; // o da linha escolhida na janela
         private bool _previaPendente, _instruindo, _fechando, _descartada;
-        // A que a lista mostra. A inserção usa o pedido e o nível dela, e não o que a janela tem agora.
-        private (PedidoDeAnalise Pedido, ResultadoDaAnalise Resultado, ElementId Analisado, ElementId Abaixo) _analise;
 
         private SessaoShafts(UIApplication app, UIDocument ui, ViewPlan planta)
         {
@@ -44,6 +43,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             _escolha = new EscolhaNaVista(ui, _janela);
             _pedidos = new PedidoDaSessao(_doc, planta.Id, _janela, _escolha);
             _calculo = new CalculoDeShafts(_janela, _estado);
+            _insercao = new InsercaoPelaJanela(_doc, _janela, _estado, _pedidos);
             _espera.Tick += (_, __) => Proteger(() => { _espera.Stop(); Instruir("Termine o comando ativo no Revit."); });
             _janela.Pedido += acao => Proteger(() => Pedir(acao));
             _janela.Selecionado += local => Proteger(() => Selecionar(local));
@@ -112,8 +112,8 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         private void Acordar()
         {
             if (_evento.Raise() is ExternalEventRequest.Accepted or ExternalEventRequest.Pending) _espera.Start();
-            // Negado o Fechar, a sessão segue viva, e o comando mostra a janela de novo, com a frase.
-            else { _fechando = false; Dizer("O Revit não aceitou o pedido. Tente de novo."); }
+            // Negado o Fechar, o comando mostra a janela de novo, com a frase. O que ficasse na fila rodaria no próximo pedido.
+            else { _fechando = false; _fila.Clear(); Dizer("O Revit não aceitou o pedido. Tente de novo."); }
         }
 
         private void Dizer(string texto) { _instruindo = false; _janela.MostrarMensagem(texto); }
@@ -151,7 +151,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                 Log.Erro("Analisar Shafts: a ação falhou.", ex);
                 texto = "A ação falhou, e o modelo não foi alterado. Os detalhes estão no log.";
             }
-            if (!_descartada) Dizer(texto);
+            if (!_descartada) { Dizer(texto); _janela.MostrarEstado(); }
             return false;
         }
 
@@ -163,7 +163,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                 case AcaoDaJanelaShafts.LerAlturas: _pedidos.Ler(); break;
                 case AcaoDaJanelaShafts.Analisar: Analisar(); break;
                 case AcaoDaJanelaShafts.MeuPonto: if (Escolher(acao)) Analisar(); break;
-                case AcaoDaJanelaShafts.Inserir: throw new InvalidOperationException("Esta versão ainda não insere os shafts.");
+                case AcaoDaJanelaShafts.Inserir: _insercao.Inserir(); break;
                 default: Escolher(acao); break;
             }
         }
@@ -181,14 +181,14 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         {
             var (pedido, analisado, abaixo) = _pedidos.Montar();
             if (pedido == null) return; // a janela já diz o que falta
-            _calculo.Iniciar(pedido, resultado => _analise = (pedido, resultado, analisado, abaixo));
+            _calculo.Iniciar(pedido, resultado => _insercao.Analise = (pedido, resultado, analisado, abaixo));
         }
 
         private void MostrarPrevia()
         {
             _previaPendente = false;
-            var nivel = PreviaRamal.PlantaDePiso(_app.ActiveUIDocument.ActiveGraphicalView)?.GenLevel;
-            bool naPlanta = nivel != null && (Equals(nivel.Id, _analise.Analisado) || Equals(nivel.Id, _analise.Abaixo));
+            ElementId nivel = PreviaRamal.PlantaDePiso(_app.ActiveUIDocument.ActiveGraphicalView)?.GenLevel?.Id;
+            bool naPlanta = nivel != null && (Equals(nivel, _insercao.Analise.Analisado) || Equals(nivel, _insercao.Analise.Abaixo));
             if (_local != null && naPlanta) { _previa.Mostrar(_local); return; }
             _previa.Ocultar();
             if (_local != null) Instruir("Volte à planta para ver o local.");
@@ -207,7 +207,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
 
         private void DocumentoAlterado(object sender, DocumentChangedEventArgs e) => Proteger(() =>
         {
-            if (!e.GetDocument().Equals(_doc)) return;
+            if (_insercao.Inserindo || !e.GetDocument().Equals(_doc)) return;
             _estado.Mudou();
             _pedidos.Esquecer(); // também mostra o estado
         });

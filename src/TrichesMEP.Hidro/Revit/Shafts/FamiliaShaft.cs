@@ -66,10 +66,12 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             Transform posicao = instancia.GetTransform();
             var local = new LocalDeShaft(posicao.Origin.EmMm(), posicao.BasisX.SemUnidade(),
                 new DimensoesDoShaft(Mm(Largura), Mm(Profundidade)), null, -1, doUsuario: false);
-            // Um código nulo diria ao cálculo que o lugar está livre.
-            return new ShaftExistente(Parametro(instancia, Codigo).AsString() ?? "",
-                TextoDeShafts.SituacaoDe(Parametro(instancia, Situacao).AsString()), local.Retangulo);
+            return new ShaftExistente(CodigoDe(instancia), TextoDeShafts.SituacaoDe(Parametro(instancia, Situacao).AsString()),
+                local.Retangulo);
         }
+
+        /// <summary>Vazio na família sem código: o nulo diria que o lugar está livre.</summary>
+        internal static string CodigoDe(FamilyInstance instancia) => Parametro(instancia, Codigo).AsString() ?? "";
 
         /// <summary>Leitura e gravação passam por aqui: a família alheia de mesmo nome cai sempre na mesma recusa.</summary>
         internal static Parameter Parametro(FamilyInstance instancia, Guid guid) => instancia.get_Parameter(guid)

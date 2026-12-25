@@ -137,7 +137,7 @@ namespace TrichesMEP.Hidro.Janelas
             _ajustes.LigarLeitura();
             _barra.Mostrar(_estado, _ajustes.MotivoParaNaoAnalisar, Situacao(marcados), _pontos, !faltaInserir);
             _inserir.Content = $"Inserir marcados ({marcados})";
-            _inserir.IsEnabled = _estado.PodeInserir && marcados > 0;
+            BotoesDasJanelas.Ligar(_inserir, _estado.PodeInserir && marcados > 0, _lista);
             _inserir.Style = faltaInserir ? BotoesDasJanelas.Primario : BotoesDasJanelas.Secundario;
 
             bool comLinhas = _lista.Quantidade > 0;

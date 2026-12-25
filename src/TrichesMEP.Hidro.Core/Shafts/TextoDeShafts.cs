@@ -9,6 +9,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
     /// <summary>Textos do Analisar Shafts.</summary>
     public static class TextoDeShafts
     {
+        /// <summary>O motivo da recusa quando o modelo ou uma escolha mudou depois do clique em Inserir.</summary>
+        public const string AnaliseDesatualizada = "A análise ficou desatualizada. Analise de novo.";
+
         private const string EntrePartes = "   ", NenhumServiu = "Nenhum local serviu.";
         // A partir do leste, em sentido anti-horário, a cada 45°.
         private static readonly string[] Faces = { "leste", "nordeste", "norte", "noroeste", "oeste", "sudoeste", "sul", "sudeste" };
@@ -126,6 +129,16 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return maior == null ? NenhumServiu
                 : $"{NenhumServiu} Motivo mais comum: {NomeCurto(maior.Key)} ({maior.Count()} de {descartados.Count}).";
         }
+
+        /// <summary>Para a inserção que não mudou o modelo. A recusa já vem escrita para o usuário; das outras falhas sai só a
+        /// primeira linha, porque a segunda é o nome do parâmetro, que o .NET acrescenta.</summary>
+        public static string DoNaoInserido(Exception falha) => "Nenhum shaft foi inserido, e o modelo não foi alterado. " +
+            (falha is InvalidOperationException ? falha.Message : falha.Message.Split('\r', '\n')[0] + " Os detalhes estão no log.");
+
+        /// <summary>Para a falha com os shafts já no modelo, que não pode dizer que ele ficou igual.</summary>
+        public static string DosInseridosForaDaLista(int quantidade) =>
+            (quantidade == 1 ? "O shaft entrou" : $"Os {quantidade} shafts entraram") +
+            " no modelo, mas a lista não foi atualizada. Analise de novo. Os detalhes estão no log.";
 
         private static string NomeCurto(MotivoDeDescarte motivo) => motivo switch
         {
