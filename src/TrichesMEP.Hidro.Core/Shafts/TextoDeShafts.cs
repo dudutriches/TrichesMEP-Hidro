@@ -46,11 +46,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             const double folgaMm = GradeDeRotas.FolgaDeObstaculoMm;
             if (Medida.SemRuido(dimensoes.DoTuboABordaMm(prumadas)) >= folgaMm) return null;
-            DimensoesDoShaft menor = DimensoesDoShaft.MenorQueEncosta(prumadas);
-            // Para cima: digitado como está escrito, o tamanho já tem a folga.
-            string Tamanho(double mm) => Metros(Math.Ceiling(Medida.SemRuido(mm)), "0.###");
             return $"Shaft justo: há tubo a menos de {Metros(folgaMm, "0.##")} m da borda, e a borda perto do tubo não encosta em viga, " +
-                $"pilar nem parede estrutural. Para encostar, use {Tamanho(menor.LarguraMm)} × {Tamanho(menor.ProfundidadeMm)} m ou mais.";
+                $"pilar nem parede estrutural. Para encostar, use {DoTamanho(DimensoesDoShaft.MenorQueEncosta(prumadas))} ou mais.";
+        }
+
+        /// <summary>"0,17 × 0,17 m". Para cima: digitado como está escrito, o tamanho já tem a folga.</summary>
+        private static string DoTamanho(DimensoesDoShaft tamanho)
+        {
+            string ParaCima(double mm) => Metros(Math.Ceiling(Medida.SemRuido(mm)), "0.###");
+            return $"{ParaCima(tamanho.LarguraMm)} × {ParaCima(tamanho.ProfundidadeMm)} m";
         }
 
         /// <summary>O que as rotas calculadas uma a uma não garantem. Nulo com uma só.</summary>
@@ -125,8 +129,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
             string referencia = local.Verificacao.Referencia;
             // O código do shaft aprovado pode estar vazio na família.
             bool semReferencia = string.IsNullOrEmpty(referencia), noDestino = referencia == AnaliseDeShafts.Destino;
+            DimensoesDoShaft queResolve = local.Verificacao.TamanhoQueResolve;
             string ImpedeADescida(string onde) => $"{referencia}, {onde}, impede a descida. Mude o shaft de lugar" +
-                (local.Verificacao.TamanhoQueResolve == null ? "." : " ou aumente a profundidade dele.");
+                (queResolve == null ? "." : " ou aumente a profundidade dele.");
             return local.Verificacao.Motivo switch
             {
                 MotivoDeDescarte.ForaDaLaje => "Fora do contorno da laje do pavimento ou da laje do teto.",
@@ -138,8 +143,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     $"Na frente de {referencia}, a menos de {Centimetros(GeradorDeCandidatos.FrenteDoVaoMm)}.",
                 MotivoDeDescarte.VigaDoPiso => ImpedeADescida("na laje do pavimento"),
                 MotivoDeDescarte.EstruturaAbaixo => ImpedeADescida("no pavimento de baixo"),
-                MotivoDeDescarte.SemFolga => $"{referencia} fica a menos de {Centimetros(GradeDeRotas.FolgaDeObstaculoMm)} do tubo. " +
-                    "Um shaft maior guarda essa folga.",
+                MotivoDeDescarte.SemFolga => $"{referencia} fica a menos de {Centimetros(GradeDeRotas.FolgaDeObstaculoMm)} do tubo." +
+                    (queResolve == null ? "" : $" Um shaft de {DoTamanho(queResolve)} ou mais guarda essa folga."),
                 MotivoDeDescarte.SemRota => (noDestino
                     ? "Nenhuma rota do shaft até o destino." : $"Nenhuma rota de {referencia} até o shaft.") +
                     DaPassagem(local.Verificacao.PassagemGarantidaMm),

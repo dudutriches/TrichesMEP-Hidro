@@ -146,8 +146,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (!noContorno || !_analisado.SobOTeto(contato))
                 return new VerificacaoDoLocal(MotivoDeDescarte.ForaDaLaje, null, jaInserido, avisos);
             var impedimento = PrimeiroImpedimento(local);
+            // Com a folga já até a borda, nas duas direções, nenhuma peça de fora do shaft fica perto do tubo.
+            DimensoesDoShaft tamanhoQueResolve = impedimento.Motivo == MotivoDeDescarte.SemFolga ? DimensoesDoShaft.MenorQueEncosta(_prumadas)
+                : impedimento.SoNaDescida ? MaisFundoSemImpedimento(local) : null;
             return new VerificacaoDoLocal(impedimento.Motivo, impedimento.Referencia, jaInserido, avisos,
-                tamanhoQueResolve: impedimento.SoNaDescida ? MaisFundoSemImpedimento(local) : null,
+                tamanhoQueResolve: tamanhoQueResolve,
                 noMeioDoPavimento: impedimento.Motivo == MotivoDeDescarte.Obstruido && impedimento.SoNaDescida);
         }
 

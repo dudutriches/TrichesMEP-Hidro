@@ -248,6 +248,45 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.DoesNotContain(depois.Descartados, l => l.Local.Centro.Y < 6000 && l.Verificacao.Motivo == MotivoDeDescarte.VigaDoPiso);
         }
 
+        /// <summary>Com 30 mm nas pontas e entre os tubos, na largura e na profundidade, o tubo guarda a folga em qualquer lugar em
+        /// que o shaft cabe: são 110n + 30(n + 1) por 170 mm. Com ela numa direção só, a peça da outra continua perto demais.</summary>
+        [Theory]
+        [InlineData(1, "0,17")]
+        [InlineData(2, "0,31")]
+        [InlineData(3, "0,45")]
+        [InlineData(4, "0,59")]
+        [InlineData(5, "0,73")]
+        [InlineData(6, "0,87")]
+        public void TuboPertoDaEstruturaMandaOTamanhoQueGuardaAFolga(int quantas, string larguraM)
+        {
+            double justaMm = TuboMm * quantas + 10 * (quantas + 1), precisaMm = TuboMm * quantas + FolgaMm * (quantas + 1);
+            foreach (double graus in Giros)
+            {
+                // O pilar no canto com a parede fica atrás do shaft que encosta nele e ao lado do que encosta nela.
+                GeradorDeCandidatos gerador = Gerador(Girado(PredioFicticio.Com(W1(),
+                    PredioFicticio.Bloco("P9", CategoriaDoPrisma.Pilar, 6000, 4800, 7200, 6000, 0, 3000)), graus), null, Prumadas(quantas, graus));
+                IEnumerable<LocalDeShaft> SemFolga(double larguraMm, double profundidadeMm) =>
+                    gerador.Gerar(new DimensoesDoShaft(larguraMm, profundidadeMm))
+                        .Where(l => gerador.Verificar(l).Motivo == MotivoDeDescarte.SemFolga);
+
+                foreach (var (larguraMm, profundidadeMm) in new[] { (justaMm, 300), (precisaMm + 100, 130), (justaMm, 130) })
+                {
+                    LocalDeShaft[] perto = SemFolga(larguraMm, profundidadeMm).ToArray();
+                    Assert.Contains(perto, l => Texto(gerador, l).StartsWith("P9 "));
+                    Assert.All(perto, l =>
+                    {
+                        Assert.EndsWith($" fica a menos de 3 cm do tubo. Um shaft de {larguraM} × 0,17 m ou mais guarda essa folga.",
+                            Texto(gerador, l));
+                        foreach (double vezes in new[] { 1, 1.3 })
+                            Assert.Null(Texto(gerador, gerador.DoUsuario(l.Centro, new DimensoesDoShaft(precisaMm * vezes, 170 * vezes))));
+                    });
+                }
+                Assert.Empty(SemFolga(precisaMm, 170));
+                Assert.NotEmpty(SemFolga(precisaMm, 130)); // só mais largo
+                Assert.NotEmpty(SemFolga(justaMm, 170)); // só mais fundo
+            }
+        }
+
         private static void AssertMeuPontoResolve(PavimentoLido predio, PrumadaDeEntrada[] prumadas, double graus) =>
             Assert.True(Assert.Single(Analisar(predio, prumadas, DimensoesDoShaft.Sugerir(prumadas), Girado(new Ponto(3000, 2000, 0), graus))
                 .Locais, l => l.Local.DoUsuario).Viavel);
