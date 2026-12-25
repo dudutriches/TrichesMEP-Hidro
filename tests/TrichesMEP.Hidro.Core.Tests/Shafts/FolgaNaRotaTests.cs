@@ -407,6 +407,28 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void SemLajeSobreOLugarDoTuboValeADaCelula()
+        {
+            // Num furo de 2,4 m, o tubo desce a 1050 mm da laje mais próxima, longe demais para valer. A célula, a 950, ainda a tem: dali
+            // saem 2865, menos 3 mm do tubo até ela.
+            PavimentoLido pavimento = PredioFicticio.Com(PredioFicticio.LajeComFuro(2400));
+            Rota rota = RotaDe(BuscarDoDestino(pavimento, Shaft(6050, 6050)).Ate(Shaft(2150, 2050, larguraMm: 700)));
+            Assert.Equal(2450, rota.Pontos[0].X, 3);
+            Assert.Equal(2862, rota.Pontos[0].Z, 3);
+        }
+
+        [Theory]
+        [InlineData(0, 172)] // 2865 − 58 − 2635: dentro do shaft não há forro, e o 1,5 mm que o tubo ainda cai não conta
+        [InlineData(2548.5, 172)] // com a queda, o tubo passa 30 mm acima da mureta
+        [InlineData(2550, 170.5)] // da altura do forro, ela conta até o fim do tubo
+        public void MuretaSobOLugarDoTuboContaComAQuedaAteEle(double topoMm, double sobraMm)
+        {
+            PavimentoLido pavimento = topoMm == 0 ? PredioFicticio.Padrao()
+                : PredioFicticio.Com(Bloco("E1", CategoriaDoPrisma.ParedeEstrutural, 6950, 0, 7050, 8000, 0, topoMm));
+            Assert.Equal(sobraMm, RotaDe(Buscar(pavimento, Em(1050)).Ate(ShaftLargo)).SobraMm, 3);
+        }
+
+        [Fact]
         public void AreaSemTuboNoLugarDoTuboFechaOShaft()
         {
             var faixa = new RegiaoEmPlanta(PredioFicticio.Retangulo(6990, 0, 7010, 8000));
@@ -440,13 +462,13 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Theory]
-        [InlineData(CategoriaDoPrisma.Viga, 2800, 3150, 80)] // de 2797, tem de chegar em 2715
-        [InlineData(CategoriaDoPrisma.Laje, 2800, 3150, 80)]
-        [InlineData(CategoriaDoPrisma.Forro, 2650, 2700, 12)] // de 2797, não pode descer de 2785
+        [InlineData(CategoriaDoPrisma.Viga, 2800, 3150, 79.6)] // de 2797, tem de baixar a 2715 e acaba em 2714,6
+        [InlineData(CategoriaDoPrisma.Laje, 2800, 3150, 79.6)]
+        [InlineData(CategoriaDoPrisma.Forro, 2650, 2700, 11.6)] // de 2797, acaba em 2796,6 e não pode descer de 2785
         public void OQueLimitaAAlturaNaBordaDoDestinoConta(CategoriaDoPrisma categoria, double fundoMm, double topoMm, double sobraMm)
         {
             // O destino, de 30 mm, fica entre dois centros. A rota acaba em x = 7850, a 6,8 m do shaft e a 90 mm do elemento, e o tubo
-            // segue até x = 7890, a 50 mm dele.
+            // segue até x = 7890, a 50 mm dele. São mais 40 mm, 0,4 de queda, ainda sobre o forro.
             PavimentoLido pavimento = PredioFicticio.Com(Bloco("X1", categoria, 7940, 0, 10000, 8000, fundoMm, topoMm));
             Rota rota = RotaDe(BuscarDoDestino(pavimento, PredioFicticio.Retangulo(7890, 1000, 7920, 1100)).Ate(Shaft(1050)));
             Assert.Equal(6800, rota.ComprimentoMm, 3);

@@ -184,8 +184,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (jaPassaPorBaixo || regiao.Cobre(ate, _alcanceMm)) return false;
             Ponto naFace = regiao.MaisProximo(_prumada);
             double daFaceMm = Medida.Horizontal(_prumada, naFace);
-            if (daFaceMm <= Tolerancia) return regiao.Cruzamentos(naFace, ate) == 0;
-            if (regiao.Contem(_prumada)) return regiao.Cruzamentos(_prumada, ate) == 1;
+            if (daFaceMm <= Tolerancia) return !regiao.Cruzamentos(naFace, ate).Any();
+            if (regiao.Contem(_prumada)) return regiao.Cruzamentos(_prumada, ate).Count() == 1;
             return regiao.DistanciaMm(_prumada, ate) >= daFaceMm - Tolerancia;
         }
     }

@@ -50,13 +50,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal Ponto MaisProximo(Ponto ponto) => Lados.Select(l => ContornoImplantacao.Projetar(ponto, l.De, l.Ate))
             .OrderBy(naBorda => Medida.Horizontal(ponto, naBorda)).First();
 
-        /// <summary>Quantas vezes o segmento cruza a borda, sem contar a de onde ele parte: uma, para quem sai de dentro e não volta
-        /// a entrar.</summary>
-        internal int Cruzamentos(Ponto de, Ponto ate)
+        /// <summary>Em que frações do segmento ele cruza a borda, sem contar a de onde parte: uma só, para quem sai de dentro e não
+        /// volta a entrar. Fora de ordem.</summary>
+        internal IEnumerable<double> Cruzamentos(Ponto de, Ponto ate)
         {
             Ponto aoLongo = ContornoImplantacao.Vetor(de, ate);
             double naPartida = ContornoImplantacao.Tolerancia / Medida.Horizontal(de, ate);
-            int cruzamentos = 0;
             foreach (var (a, b) in Lados)
             {
                 Ponto ateA = ContornoImplantacao.Vetor(de, a), ateB = ContornoImplantacao.Vetor(de, b);
@@ -64,9 +63,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 if (ContornoImplantacao.Cross(aoLongo, ateA) > 0 == ContornoImplantacao.Cross(aoLongo, ateB) > 0) continue;
                 Ponto lado = ContornoImplantacao.Vetor(a, b);
                 double fracao = ContornoImplantacao.Cross(ateA, lado) / ContornoImplantacao.Cross(aoLongo, lado);
-                if (fracao > naPartida && fracao <= 1) cruzamentos++;
+                if (fracao > naPartida && fracao <= 1) yield return fracao;
             }
-            return cruzamentos;
         }
 
         /// <summary>A região contém o ponto ou fica a menos de <paramref name="alcanceMm"/> dele. A caixa envolvente recusa

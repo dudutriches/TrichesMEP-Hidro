@@ -17,8 +17,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
         private static Ponto Em(double x, double y) => new Ponto(x, y, 0);
 
-        private static PrumadaDeEntrada Prumada(double x, double y, double dnMm = 100) =>
-            new PrumadaDeEntrada($"TQ {x:0} {y:0}", RedeDaPrumada.Esgoto, Em(x, y), dnMm, null, 1);
+        private static PrumadaDeEntrada Prumada(double x, double y, double dnMm = 100, double declividadePercentual = 1) =>
+            new PrumadaDeEntrada($"TQ {x:0} {y:0}", RedeDaPrumada.Esgoto, Em(x, y), dnMm, null, declividadePercentual);
 
         /// <summary>O local do ponto do usuário, depois da análise.</summary>
         /// <param name="dimensoes">Nulas para o tamanho sugerido.</param>
@@ -81,6 +81,45 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             LocalAnalisado local = Analisar(pavimento, Em(3935, 5935), new DimensoesDoShaft(130, 130), Prumada(1050, 1050));
             Assert.Equal("3870 5870 4000 6000", GeradorDeCandidatosTests.Caixa(local.Local));
             Assert.True(local.Viavel, $"{local.Verificacao.Motivo} {local.Verificacao.Referencia}");
+        }
+
+        [Fact]
+        public void OForroValeAteABordaDoShaft()
+        {
+            // Nenhum centro livre cai no shaft de 112 mm, de x = 3922 a 4034: a rota acaba em 3850. A 5%, dos 128 mm até o tubo só os
+            // 72 de fora do shaft têm forro: 2865 − 100 − 3,6 − 2635.
+            PavimentoLido pavimento = PredioFicticio.Com(
+                PredioFicticio.Bloco("W1", CategoriaDoPrisma.ParedeLeve, 2000, 6006, 4034, 6150, 0, 3000),
+                PredioFicticio.Bloco("ES", CategoriaDoPrisma.Escada, 4034, 4500, 6000, 8000, 0, 3000));
+            LocalAnalisado local = Analisar(pavimento, Em(3978, 5950), new DimensoesDoShaft(112, 112),
+                Prumada(1850, 5950, declividadePercentual: 5));
+            Assert.Equal("3922 5894 4034 6006", GeradorDeCandidatosTests.Caixa(local.Local));
+            Assert.Equal(2000, local.Trecho1[0].ComprimentoMm, 3);
+            Assert.Equal(126.4, local.SobraMm.Value, 3);
+        }
+
+        [Fact]
+        public void ForroAltoEntreACelulaEOShaftConta()
+        {
+            // Junto à parede estrutural, a célula livre fica 14 mm fora do shaft de 3 m. Até o tubo da direita, a 777,5 mm do centro, a
+            // reta corre mais de 100 mm antes de entrar nele, e dali em diante o forro é 150 mm mais alto.
+            PavimentoLido pavimento = PredioFicticio.Com(
+                PredioFicticio.Bloco("E1", CategoriaDoPrisma.ParedeEstrutural, 4000, 6034, 10000, 6184, 0, 3000),
+                PredioFicticio.Bloco("F2", CategoriaDoPrisma.Forro, 7040, 5500, 10000, 6034, 2650, 2700));
+            RegiaoEmPlanta forroAlto = pavimento.Elementos.Single(e => e.Referencia == "F2").Regiao;
+            LocalAnalisado local = Analisar(pavimento, Em(7000, 5949), new DimensoesDoShaft(3000, 170), Prumada(7000, 1050),
+                Prumada(6500, 1050), Prumada(7500, 1050));
+            Assert.Equal("5500 5864 8500 6034", GeradorDeCandidatosTests.Caixa(local.Local));
+            Assert.True(local.Viavel, $"{local.Verificacao.Motivo} {local.Verificacao.Referencia}");
+            Assert.All(local.Trecho1, rota =>
+            {
+                Ponto fim = rota.Pontos.Last();
+                double fora = (5864 - fim.Y) / (5949 - fim.Y); // do centro da célula à borda do shaft
+                Assert.InRange(fora, 0.1, 0.2);
+                bool sobreOAlto = forroAlto.DistanciaMm(Em(fim.X, fim.Y), Em(fim.X + (7777.5 - fim.X) * fora, 5864)) < AlcanceMm;
+                Assert.True(rota.SobraMm < fim.Z - (sobreOAlto ? 2785 : 2635),
+                    $"de ({fim.X:0}; {fim.Y:0}), com o eixo em {fim.Z:0.0}, sobra {rota.SobraMm:0.0}");
+            });
         }
 
         [Fact]

@@ -25,6 +25,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public string Estrutura { get; }
         /// <summary>A escada e a área sem tubo.</summary>
         public bool TomaAAlturaToda => double.IsNegativeInfinity(EixoMaximoMm);
+        /// <summary>O forro.</summary>
+        public bool SoPorBaixo => double.IsPositiveInfinity(EixoMaximoMm);
     }
 
     /// <summary>O entreforro de um pavimento para um diâmetro de tubo: os obstáculos e entre que cotas o eixo cabe em cada
