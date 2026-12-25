@@ -32,7 +32,7 @@ Confere no Revit 2023 a leitura do pavimento (`FontesDoModelo.Ler` e `ColetorDoP
 
 A viga, a vaga, a porta e a massa são `DirectShape` da categoria, porque o projeto vazio não traz a família delas. O painel também, como num vínculo IFC. A laje, o forro, a parede, o telhado e a borda de laje só entram assim quando falta o tipo. A leitura trata os dois do mesmo jeito, menos num ponto: o piso e a parede feitos de `DirectShape` não dizem se são estruturais, e por isso `piso-calado` e `parede-calada` usam sempre os dois assim. Numa fonte lida como ARQ e EST, a leitura só deixa pendência da parede. O piso de 70 mm ou mais vira laje suposta, e quem avisa é a análise.
 
-O IFC é escrito pela própria sonda, em IFC 2x3, e entra como o escritório o usa: o Revit o importa num projeto à parte, com o modelo de projeto do usuário, e a sonda vincula esse projeto. Se o Revit não o vincular a um projeto em memória, a sonda lê o IFC aberto. A linha `caminho` do cenário diz qual dos dois rodou. Sem modelo de projeto configurado, o Revit não importa, e os dois casos ficam sem teste. O importador troca o arquivo de parâmetros compartilhados do Revit pelo dele: a sonda devolve o do usuário no fim.
+O IFC é escrito pela própria sonda, em IFC 2x3, e entra como o escritório o usa: o Revit o importa num projeto à parte, com o modelo de projeto do usuário, e a sonda vincula esse projeto. Se o Revit não o vincular a um projeto em memória, a sonda lê o IFC aberto. A linha `caminho` do cenário diz qual dos dois rodou. Sem modelo de projeto configurado, o Revit não importa, e os dois casos ficam sem teste. O importador troca o arquivo de parâmetros compartilhados do Revit pelo dele, e a sonda devolve o do usuário. Se não havia nenhum, o Revit pode recusar a volta para vazio, e o caso sai reprovado.
 
 Se o cenário não puder ser montado, o caso sai em `naoTestados`, com o motivo, e nunca conta como aprovado:
 
@@ -63,7 +63,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\nativo\shafts\ro
 
 ## Enviar
 
-**Cada envio precisa de autorização do usuário.** Deixe o Revit 2023 na tela inicial, com a Ponte ativa e sem documento aberto. Informe a pasta do `send.ps1`:
+**Cada envio precisa de autorização do usuário.** Deixe o Revit 2023 na tela inicial, com a Ponte ativa e sem documento aberto. Confira nele o modelo de projeto padrão e o arquivo de parâmetros compartilhados: os casos de IFC dependem dos dois. Informe a pasta do `send.ps1`:
 
 ```powershell
 $ponte = 'C:\caminho\PonteRevit'

@@ -149,10 +149,9 @@ internal static partial class Ensaio
     {
         Application revit = _app.Application;
         Document aberto = null;
+        string doUsuario = revit.SharedParametersFilename ?? "";
         Preparar(delegate
         {
-            // O importador troca o arquivo de parâmetros compartilhados do Revit pelo dele, e pode não devolver o do usuário.
-            string doUsuario = revit.SharedParametersFilename;
             revit.FailuresProcessing += GuardarAvisos;
             try
             {
@@ -162,10 +161,22 @@ internal static partial class Ensaio
             finally
             {
                 revit.FailuresProcessing -= GuardarAvisos;
-                if (revit.SharedParametersFilename != doUsuario) revit.SharedParametersFilename = doUsuario;
+                DevolverParametros(doUsuario);
             }
         });
         return aberto;
+    }
+
+    /// <summary>O importador troca o arquivo de parâmetros compartilhados do Revit pelo dele, e pode não devolver o do usuário.
+    /// Se a volta falhar, o caso reprova e segue: o projeto que já abriu ainda tem de fechar.</summary>
+    private static void DevolverParametros(string doUsuario)
+    {
+        Application revit = _app.Application;
+        string recusa = "";
+        try { revit.SharedParametersFilename = doUsuario; }
+        catch (Exception erro) { recusa = " " + erro.Message; }
+        if ((revit.SharedParametersFilename ?? "") != doUsuario)
+            Falhas.Add(_caso + ": o arquivo de parâmetros compartilhados do usuário não voltou ao Revit." + recusa);
     }
 
     /// <summary>O que o importador criou, pelo nome que a peça tem no arquivo. Tudo vai para o recibo.</summary>
