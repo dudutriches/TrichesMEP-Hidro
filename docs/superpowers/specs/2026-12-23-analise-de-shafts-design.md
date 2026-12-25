@@ -273,7 +273,7 @@ O repositório é público: código, testes e documentos não citam cliente nem 
 
 - Laje intermediária, como a de mezanino, não é lida como laje do teto nem do piso, e o local sob ela sai sem aviso.
 - Parede e pilar curvos só dão local na lista quando a corda da leitura comporta o shaft. Nos outros, use Meu ponto, que encosta neles.
-- Pilar, parede e laje curvos entram na conta com cordas de até 5 mm de flecha: a folga até a curva pode ser de 25 mm, e não de 30. Com 1 mm de flecha, o cálculo fica 21% mais lento numa fachada em arco, e a lista pode perder os locais da parede curva.
+- Pilar, parede e laje curvos entram na conta com cordas de até 5 mm de flecha: a folga até a curva pode ser de 25 mm, e não de 30. Com 1 mm de flecha, o cálculo fica 12% mais lento numa fachada em arco, e a lista pode perder os locais da parede curva.
 - Abertura da laje a menos de 5 cm de outra laje ou de viga conta como laje: o shaft que passa até 5 cm da borda dessa laje ou viga, por cima da abertura, sai sem o aviso de abertura.
 - Quando o limite da faixa de 5 cm corre por dentro do shaft (vão de quase 10 cm entre painéis, ou borda de laje a 5 cm da borda do shaft), conferir um local de 0,53 × 0,21 m custa perto de 0,3 ms por ponto do contorno da laje: 65 ms com 200 pontos, 0,8 s com 2000. Com 1 m de largura, o dobro.
 - Pelo recuo de contato (encostar não é sobrepor), o tubo pode ficar até 1 mm mais perto da estrutura que os 30 mm de folga. Nessa faixa, a nota do shaft justo aparece e o local encostado ainda é aprovado.
