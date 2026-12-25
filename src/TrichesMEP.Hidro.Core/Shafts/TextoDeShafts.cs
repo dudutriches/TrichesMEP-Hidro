@@ -173,8 +173,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 MotivoDeDescarte.SemFolga => queResolve == null ? null : $"Um shaft de {DoTamanho(queResolve)} ou mais guarda essa folga.",
                 MotivoDeDescarte.SemRota => $"Confira no caminho{(noDestino ? $", no {AnaliseDeShafts.PavimentoDeBaixo}," : "")} " +
                     $"{OQueFechaOCaminho}.{DaPassagem(verificacao.PassagemGarantidaMm)}",
-                // O forro mais alto só tira queda, e a declividade menor pode ferir a norma. Mais perto do destino, uma viga baixa
-                // ainda pode deixar o tubo sem queda: o que sempre resolve é baixar o forro.
+                // O forro mais alto só tira queda, e a declividade menor pode ferir a norma. Mais perto do destino, o entreforro
+                // justo ainda deixa o tubo sem queda: o que sempre resolve é baixar o forro.
                 MotivoDeDescarte.SemQueda => noDestino
                     ? $"Baixe o forro do {AnaliseDeShafts.PavimentoDeBaixo} ou tente um lugar mais perto do destino."
                     : "Escolha um lugar mais perto da prumada.",
