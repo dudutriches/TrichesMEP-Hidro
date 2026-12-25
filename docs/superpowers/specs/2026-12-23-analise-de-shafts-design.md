@@ -226,7 +226,7 @@ O Core recebe um retrato do pavimento e devolve o resultado. O add-in lê, mostr
 | `Comandos` | `AnalisarShafts` | Comando fino |
 
 - A coleta roda na thread do Revit; o cálculo roda fora dela, sobre o retrato, com progresso e cancelamento.
-- Se o modelo mudar depois da análise, exceto pelas inserções da própria ferramenta, a janela avisa que o resultado está desatualizado e pede nova análise antes de inserir.
+- Se o modelo mudar depois da análise, exceto pelas inserções da própria ferramenta, a janela avisa que o resultado está desatualizado e pede nova análise antes de inserir. Do vínculo recarregado ou descarregado o Revit não avisa: **Inserir marcados** compara as fontes com as da análise e, se mudaram, recusa e pede nova análise.
 - Abrir outro comando do Hidro ou fechar o documento encerra a sessão. Os comandos que já encerram as sessões atuais passam a encerrar esta; o de Estudos Preliminares, que hoje não encerra nenhuma, ganha a chamada.
 
 ### Código limpo [usuario]

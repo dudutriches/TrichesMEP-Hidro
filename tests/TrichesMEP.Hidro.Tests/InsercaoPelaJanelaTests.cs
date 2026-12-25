@@ -116,6 +116,24 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Contains(NadaEntrou + "A análise ficou desatualizada. Analise de novo.", ensaio.Textos);
         });
 
+        /// <summary>Do vínculo recarregado ou descarregado o Revit não avisa a sessão: quem percebe é a pergunta feita antes de
+        /// gravar.</summary>
+        [Fact]
+        public void OModeloQueMudouSemAvisoRecusaAInsercaoAteOutraAnalise() => NaJanela(ensaio =>
+        {
+            ensaio.Marcar("Pilar 1");
+            ensaio.AindaVale = () => false;
+            Assert.False(ensaio.Inserir());
+
+            Assert.Empty(ensaio.NoModelo);
+            Assert.Contains(NadaEntrou + "A análise ficou desatualizada. Analise de novo.", ensaio.Textos);
+            Assert.False(ensaio.InserirLigado);
+
+            ensaio.AindaVale = () => true;
+            Assert.False(ensaio.Inserir());
+            Assert.Empty(ensaio.NoModelo);
+        });
+
         /// <summary>Fora da inserção, ninguém conferiu se o modelo mudou. A segunda linha, que o .NET acrescenta, é o nome do
         /// parâmetro.</summary>
         [Fact]
@@ -169,6 +187,7 @@ namespace TrichesMEP.Hidro.Tests
             /// <summary>Os apoios dos locais que chegaram ao modelo, na ordem em que chegaram.</summary>
             internal readonly List<string> NoModelo = new List<string>();
             internal Action AoInserir, AoLerOsCodigos;
+            internal Func<bool> AindaVale = () => true;
 
             internal Ensaio(params LocalAnalisado[] locais)
             {
@@ -210,10 +229,10 @@ namespace TrichesMEP.Hidro.Tests
                     return Enumerable.Range(antes + 1, NoModelo.Count - antes).Select(n => $"SH-{n:00}").ToList();
                 };
                 // Por delegado, e não por Invoke, que embrulharia a exceção em outra.
-                var inserir = (Action<Action<IReadOnlyList<LocalAnalisado>>, Func<IReadOnlyList<string>>>)_insercao.GetType()
-                    .GetMethod("InserirMarcados", Membros).CreateDelegate(
-                        typeof(Action<Action<IReadOnlyList<LocalAnalisado>>, Func<IReadOnlyList<string>>>), _insercao);
-                inserir(noModelo, codigos);
+                var inserir = (Action<Func<bool>, Action<IReadOnlyList<LocalAnalisado>>, Func<IReadOnlyList<string>>>)_insercao
+                    .GetType().GetMethod("InserirMarcados", Membros).CreateDelegate(
+                        typeof(Action<Func<bool>, Action<IReadOnlyList<LocalAnalisado>>, Func<IReadOnlyList<string>>>), _insercao);
+                inserir(AindaVale, noModelo, codigos);
             }
 
             internal bool Inserindo => (bool)Ler(_insercao, "Inserindo");

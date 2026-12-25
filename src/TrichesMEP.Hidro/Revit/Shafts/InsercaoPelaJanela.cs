@@ -35,7 +35,12 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         {
             var relogio = Stopwatch.StartNew();
             IReadOnlyList<ElementId> ids = null;
-            InserirMarcados(marcados =>
+            InserirMarcados(() =>
+            {
+                if (_pedidos.AindaVale()) return true;
+                _pedidos.Esquecer();
+                return false;
+            }, marcados =>
             {
                 // Apagar o nível desatualiza a análise: se a sessão não percebeu, a recusa é a mesma.
                 Level nivel = _doc.GetElement(Analise.Analisado) as Level
@@ -48,16 +53,22 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             });
         }
 
+        /// <param name="aindaVale">Falso quando o modelo não é mais o da análise, embora o estado não saiba.</param>
         /// <param name="noModelo">Põe todos no modelo ou, na falha, nenhum.</param>
         /// <param name="codigos">Os que ficaram na família, na mesma ordem.</param>
-        private void InserirMarcados(Action<IReadOnlyList<LocalAnalisado>> noModelo, Func<IReadOnlyList<string>> codigos)
+        private void InserirMarcados(Func<bool> aindaVale, Action<IReadOnlyList<LocalAnalisado>> noModelo,
+            Func<IReadOnlyList<string>> codigos)
         {
             List<LocalAnalisado> marcados = _janela.Marcados.Distinct().ToList();
             if (marcados.Count == 0) return; // o segundo clique: o primeiro já inseriu e desmarcou
             try
             {
                 // Entre o clique e a vez do evento, o modelo ou uma escolha pode ter mudado.
-                if (!_estado.PodeInserir) throw new InvalidOperationException(TextoDeShafts.AnaliseDesatualizada);
+                if (!_estado.PodeInserir || !aindaVale())
+                {
+                    _estado.Mudou();
+                    throw new InvalidOperationException(TextoDeShafts.AnaliseDesatualizada);
+                }
                 Montando(() => noModelo(marcados));
             }
             catch (Exception ex)

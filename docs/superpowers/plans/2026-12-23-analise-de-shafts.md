@@ -950,6 +950,7 @@ Textos que a especificação exige: sem rota diz o que conferir no caminho, que 
   - as áreas sem shaft do pedido são as regiões que o usuário marcou, as vagas do pavimento analisado e, sem destino, as do de baixo;
   - o cálculo roda em `Task.Run` sobre o `PedidoDeAnalise`, e a volta passa pelo `Dispatcher` da janela;
   - `DocumentChanged` marca o resultado como desatualizado, salvo a transação da própria inserção;
+  - o vínculo recarregado ou descarregado não passa por ele: antes de gravar, a inserção pergunta se a leitura e as fontes ainda são as do último pedido e, se não são, recusa como desatualizada;
   - `DocumentClosing`, troca de vista e `Dispose` cancelam o cálculo e removem a prévia;
   - log com `inicio`/`fim`, tempo de leitura e de cálculo, e contagens.
 - [ ] **Step 5:** implementar a prévia: retângulo verde do shaft, rotas do trecho 1 cheias e do trecho 2 tracejadas, só do local selecionado.

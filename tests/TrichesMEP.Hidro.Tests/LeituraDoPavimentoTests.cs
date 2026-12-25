@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Runtime.Serialization;
 using System.Text.RegularExpressions;
 using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.Shafts;
@@ -108,6 +109,23 @@ namespace TrichesMEP.Hidro.Tests
             var extensoes = (Regex)Tipo("FontesDoModelo").GetField("Extensoes", Interno).GetValue(null);
 
             Assert.Equal(esperado, extensoes.Replace(arquivo, ""));
+        }
+
+        /// <summary>Analisar relê o modelo e pode parar no que falta na janela: a lista ainda é a de antes, e a leitura já é outra. As
+        /// fontes, só o Revit compara.</summary>
+        [Fact]
+        public void LeituraQueNaoEADoUltimoPedidoNaoValeParaInserir()
+        {
+            Type classe = Tipo("PedidoDaSessao"), leitura = classe.GetNestedType("Leitura", Interno);
+            object pedidos = FormatterServices.GetUninitializedObject(classe);
+            void Guardar(string campo) =>
+                classe.GetField(campo, Interno).SetValue(pedidos, FormatterServices.GetUninitializedObject(leitura));
+            bool AindaVale() => (bool)classe.GetMethod("AindaVale", Interno).Invoke(pedidos, null);
+
+            Guardar("_doPedido");
+            Assert.False(AindaVale()); // esquecida
+            Guardar("_leitura");
+            Assert.False(AindaVale()); // relida
         }
 
         private static bool Cobre(object outro, object bloco) =>

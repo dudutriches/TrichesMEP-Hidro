@@ -35,6 +35,16 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Contains("motivo.Replace($\" ({origem.Nome})\", \"\")", Leitura);
         }
 
+        /// <summary>O Revit não avisa a sessão do vínculo recarregado ou descarregado: Inserir compara as fontes com as do pedido.
+        /// </summary>
+        [Fact]
+        public void InserirPerguntaSeOModeloAindaEODoPedido()
+        {
+            Assert.Contains("_doPedido = _leitura;", Leitura);
+            Assert.Contains("MesmasFontes(FontesDoModelo.Ler(_doc, Planta), _leitura.Fontes)", Leitura);
+            Assert.Contains("if (_pedidos.AindaVale()) return true;", Leitura);
+        }
+
         /// <summary>A leitura só avisa do que chega a ela, e a busca filtra por esta tabela.</summary>
         [Theory]
         [InlineData("OST_Roofs")]

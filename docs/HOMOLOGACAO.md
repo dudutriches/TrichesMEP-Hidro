@@ -79,7 +79,7 @@ Rode em cópia descartável, com autorização para cada ensaio.
 | S28 | Três vistas lado a lado, a planta, a de baixo e um 3D, ativando uma de cada vez | O desenho segue a planta ativa e não sobra nas outras; no 3D sai "Abra a planta de Tipo 1 ou de Térreo para ver o local.", com o nome dos dois níveis, ou de um só, sem nível de baixo |
 | S29 | Local longe da origem, com o recorte da vista ligado | O retângulo e a rota ficam no lugar e à vista |
 | S30 | Com resultado na lista, mover uma parede e desfazer com Ctrl+Z | A lista fica desatualizada, **Inserir marcados** desliga e as alturas saem |
-| S31 | Recarregar e descarregar um vínculo com a janela aberta | A leitura seguinte é refeita, e a janela mostra a fonte certa |
+| S31 | Analisar, recarregar o vínculo e clicar em **Inserir marcados**; o mesmo com o vínculo descarregado | Recusa, com "A análise ficou desatualizada. Analise de novo.", e nada entra no modelo; a leitura seguinte é refeita, e a janela mostra a fonte certa |
 | S32 | Apagar um nível escolhido e mudar a cota de outro até inverter a ordem | A recusa diz qual nível trocar, e o resto das escolhas fica; sem o de baixo, **Analisar** espera, com "Escolha o nível de baixo, ou Nenhum." |
 | S33 | Apagar um tubo e uma região escolhidos e analisar | Os dois saem, com aviso e id |
 | S34 | Dois cliques seguidos em **Inserir marcados** com o Revit ocupado | Um shaft por local, e o foco do teclado vai para **Ordenar por**, no alto da lista |

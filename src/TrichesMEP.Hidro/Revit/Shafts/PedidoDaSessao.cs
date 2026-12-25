@@ -21,6 +21,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         private IReadOnlyList<FonteDoModelo> _fontes;
         private IReadOnlyList<PapelDaFonte> _sugeridos;
         private Leitura _leitura; // nula antes da primeira, na cancelada e depois de o modelo mudar
+        private Leitura _doPedido; // a do último pedido montado
 
         /// <param name="planta">A planta em que a sessão abriu: a fase de toda leitura é a dela.</param>
         internal PedidoDaSessao(Document doc, ElementId planta, JanelaShafts janela, EscolhaNaVista escolha)
@@ -84,8 +85,14 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                 _escolha.Regioes(PapelDaRegiao.Destino), FamiliaShaft.Existentes(_doc, _leitura.Analisado), _escolha.MeusPontos,
                 _leitura.Pendencias.ToList(), _leitura.Avisos.Concat(avisosDasPrumadas).Concat(_saidas).ToList());
             _saidas.Clear();
+            _doPedido = _leitura;
             return (pedido, _leitura.Analisado.Id, _leitura.Abaixo?.Id);
         }
+
+        /// <summary>Se o modelo ainda é o do último pedido. Não é quando outra leitura tomou o lugar da dele, nem quando um vínculo
+        /// foi recarregado ou descarregado, do que o Revit não avisa a sessão.</summary>
+        internal bool AindaVale() => _leitura != null && ReferenceEquals(_leitura, _doPedido) &&
+            MesmasFontes(FontesDoModelo.Ler(_doc, Planta), _leitura.Fontes);
 
         /// <summary>Mostra na janela o que está escolhido, depois de tirar o que não existe mais, e a mensagem com as pendências
         /// da leitura guardada e o que saiu.</summary>
@@ -151,7 +158,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         private IReadOnlyList<(FonteDoModelo Fonte, PapelDaFonte Papel)> Fontes()
         {
             IReadOnlyList<FonteDoModelo> fontes = FontesDoModelo.Ler(_doc, Planta);
-            if (fontes.Count != _fontes.Count || !fontes.Zip(_fontes, MesmaFonte).All(igual => igual)) MostrarFontes(fontes);
+            if (!MesmasFontes(fontes, _fontes)) MostrarFontes(fontes);
             IReadOnlyDictionary<string, PapelDaFonte> papeis = Escolhas.Papeis;
             return fontes.Select((fonte, i) =>
                 (fonte, papeis.TryGetValue(fonte.Id, out PapelDaFonte papel) ? papel : _sugeridos[i])).ToList();
@@ -167,6 +174,9 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                 .Where(f => !f.Fonte.EmOpcaoSecundaria)
                 .Select(f => (f.Fonte.Id, f.Fonte.Carregada ? f.Nome : f.Nome + " (descarregado)", f.Sugerido)).ToList());
         }
+
+        private static bool MesmasFontes(IReadOnlyList<FonteDoModelo> agora, IReadOnlyList<FonteDoModelo> antes) =>
+            agora.Count == antes.Count && agora.Zip(antes, MesmaFonte).All(igual => igual);
 
         // O vínculo recarregado volta com outro documento, e o de antes deixa de valer.
         private static bool MesmaFonte(FonteDoModelo agora, FonteDoModelo antes) => agora.Id == antes.Id &&
@@ -219,6 +229,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                 AlturasDoAbaixo = doAbaixo == null ? null : new AlturasDoPavimento(doAbaixo.Pavimento, AlturasInformadas.Nenhuma);
             }
 
+            internal IReadOnlyList<FonteDoModelo> Fontes => _fontes.Select(par => par.Fonte).ToList();
             internal IEnumerable<string> Pendencias => DosDois(leitura => leitura.Pendencias);
             internal IEnumerable<string> Avisos => DosDois(leitura => leitura.Avisos);
 
