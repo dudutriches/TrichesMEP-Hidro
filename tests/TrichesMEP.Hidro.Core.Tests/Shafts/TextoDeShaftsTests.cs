@@ -213,11 +213,14 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [InlineData(MotivoDeDescarte.EstruturaAbaixo, "Pilar 3",
             "Pilar 3, no pavimento de baixo, impede a descida. Mude o shaft de lugar.")]
         [InlineData(MotivoDeDescarte.SemFolga, "Pilar 4", "Pilar 4 fica a menos de 3 cm do tubo.")]
-        [InlineData(MotivoDeDescarte.SemRota, "Esgoto 12", "Nenhuma rota de Esgoto 12 até o shaft.")]
-        [InlineData(MotivoDeDescarte.SemRota, "destino", "Nenhuma rota do shaft até o destino.")]
+        [InlineData(MotivoDeDescarte.SemRota, "Esgoto 12", "Nenhuma rota de Esgoto 12 até o shaft. Confira no caminho a laje, o forro, " +
+            "viga, pilar, parede estrutural, modelo genérico, escada e área sem tubo.")]
+        [InlineData(MotivoDeDescarte.SemRota, "destino", "Nenhuma rota do shaft até o destino. Confira no caminho, no pavimento de " +
+            "baixo, a laje, o forro, viga, pilar, parede estrutural, modelo genérico, escada e área sem tubo.")]
         [InlineData(MotivoDeDescarte.SemQueda, "Esgoto 12",
-            "Nenhuma rota com queda encontrada para Esgoto 12, nem com o forro 30 cm mais baixo.")]
-        [InlineData(MotivoDeDescarte.SemQueda, "destino", "Nenhuma rota com queda encontrada até o destino.")]
+            "Nenhuma rota com queda encontrada para Esgoto 12, nem com o forro 30 cm mais baixo. Escolha um lugar mais perto da prumada.")]
+        [InlineData(MotivoDeDescarte.SemQueda, "destino", "Nenhuma rota com queda encontrada até o destino. Baixe o forro do pavimento " +
+            "de baixo ou tente um lugar mais perto do destino.")]
         public void CadaMotivoDizOQueCausou(MotivoDeDescarte motivo, string referencia, string esperado) =>
             Assert.Equal(esperado, TextoDeShafts.DoMotivo(Reprovado(motivo, referencia)));
 
@@ -244,8 +247,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
             LocalAnalisado meuPonto = AnaliseDeShafts.Executar(pedido, null, CancellationToken.None).Locais.Single();
 
-            Assert.Equal("Nenhuma rota do shaft até o destino. A busca pode não ver passagem de menos de 27 cm.",
-                TextoDeShafts.DoMotivo(meuPonto));
+            string texto = TextoDeShafts.DoMotivo(meuPonto);
+            Assert.StartsWith("Nenhuma rota do shaft até o destino. ", texto);
+            Assert.EndsWith(" A busca pode não ver passagem de menos de 27 cm.", texto);
         }
 
         [Fact]

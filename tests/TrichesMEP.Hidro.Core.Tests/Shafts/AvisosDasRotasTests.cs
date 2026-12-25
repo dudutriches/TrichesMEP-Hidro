@@ -77,8 +77,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 PredioFicticio.Bloco("E1", CategoriaDoPrisma.ParedeEstrutural, 4000, 0, 4200, 8000, 0, 3000)), 7050,
                 new PrumadaDeEntrada("TQ-1", RedeDaPrumada.Esgoto, new Ponto(1050, 1050, 0), dnMm, externoMm, 1))
                 .Locais.Single(l => l.Local.DoUsuario);
-            Assert.Equal($"Nenhuma rota de TQ-1 até o shaft. A busca pode não ver passagem de menos de {passagemCm} cm.",
-                TextoDeShafts.DoMotivo(local));
+            string texto = TextoDeShafts.DoMotivo(local);
+            Assert.StartsWith("Nenhuma rota de TQ-1 até o shaft. ", texto);
+            Assert.EndsWith($" A busca pode não ver passagem de menos de {passagemCm} cm.", texto);
         }
     }
 }

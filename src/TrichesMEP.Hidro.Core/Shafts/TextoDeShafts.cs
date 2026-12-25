@@ -13,6 +13,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>O motivo da recusa quando o modelo ou uma escolha mudou depois do clique em Inserir.</summary>
         public const string AnaliseDesatualizada = "A análise ficou desatualizada. Analise de novo.";
 
+        /// <summary>Tudo o que a grade de rotas bloqueia.</summary>
+        private const string OQueFechaOCaminho =
+            "a laje, o forro, viga, pilar, parede estrutural, modelo genérico, escada e área sem tubo";
         private const string EntrePartes = "   ", NenhumServiu = "Nenhum local serviu.";
         // A partir do leste, em sentido anti-horário, a cada 45°.
         private static readonly string[] Faces = { "leste", "nordeste", "norte", "noroeste", "oeste", "sudoeste", "sul", "sudeste" };
@@ -146,11 +149,16 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 MotivoDeDescarte.SemFolga => $"{referencia} fica a menos de {Centimetros(GradeDeRotas.FolgaDeObstaculoMm)} do tubo." +
                     (queResolve == null ? "" : $" Um shaft de {DoTamanho(queResolve)} ou mais guarda essa folga."),
                 MotivoDeDescarte.SemRota => (noDestino
-                    ? "Nenhuma rota do shaft até o destino." : $"Nenhuma rota de {referencia} até o shaft.") +
+                    ? $"Nenhuma rota do shaft até o destino. Confira no caminho, no {AnaliseDeShafts.PavimentoDeBaixo}, "
+                    : $"Nenhuma rota de {referencia} até o shaft. Confira no caminho ") + OQueFechaOCaminho + "." +
                     DaPassagem(local.Verificacao.PassagemGarantidaMm),
-                MotivoDeDescarte.SemQueda => noDestino ? "Nenhuma rota com queda encontrada até o destino."
+                // O forro mais alto só tira queda, e a declividade menor pode ferir a norma. Mais perto do destino, uma viga baixa
+                // ainda pode deixar o tubo sem queda: o que sempre resolve é baixar o forro.
+                MotivoDeDescarte.SemQueda => noDestino
+                    ? "Nenhuma rota com queda encontrada até o destino. Baixe o forro do " +
+                        $"{AnaliseDeShafts.PavimentoDeBaixo} ou tente um lugar mais perto do destino."
                     : $"Nenhuma rota com queda encontrada para {referencia}, nem com o forro " +
-                        $"{Centimetros(AnaliseDeShafts.RebaixoMaximoDoForroMm)} mais baixo.",
+                        $"{Centimetros(AnaliseDeShafts.RebaixoMaximoDoForroMm)} mais baixo. Escolha um lugar mais perto da prumada.",
                 _ => null,
             };
         }
