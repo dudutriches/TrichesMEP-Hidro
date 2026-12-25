@@ -294,7 +294,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [InlineData(CategoriaDoPrisma.Pilar)]
         public void DiagonalNaoCortaAQuinaDoQueLimitaAAltura(CategoriaDoPrisma categoria)
         {
-            // A quina, em (2035, 1965), fica a 85 mm dos centros (1950, 1950) e (2050, 2050) e a 49,5 mm do meio do passo entre
+            // A quina, em (2035, 1965), fica a 86,3 mm dos centros (1950, 1950) e (2050, 2050) e a 49,5 mm do meio do passo entre
             // eles: o tubo, de 55 mm de raio, entraria 5,5 mm nela.
             const double quinaMm = 2035;
             PavimentoLido pavimento = PredioFicticio.Com(Bloco("X1", categoria, quinaMm, 1000, 2600, 4000 - quinaMm, 2730, 3150));
@@ -366,6 +366,91 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 Bloco("V1", CategoriaDoPrisma.Viga, 4060, 0, 4260, 8000, 2780, 3150));
             Assert.Equal(SituacaoDaBusca.SemQueda, Buscar(pavimento, Em(1050)).Ate(Shaft(6050)).Situacao);
             Assert.Equal(SituacaoDaBusca.SemQueda, BuscarDoDestino(pavimento, Shaft(6050)).Ate(Shaft(1050)).Situacao);
+        }
+
+        // ---- No shaft e no destino ----
+
+        /// <summary>Shaft de 700 mm: o tubo desce no centro, em x = 7000, e a rota acaba em x = 6850.</summary>
+        private static readonly Ponto[] ShaftLargo = Shaft(7000, larguraMm: 700);
+
+        [Fact]
+        public void VigaSobreOLugarDoTuboNoShaftConta()
+        {
+            // A viga cobre só o meio do shaft, a 100 mm da célula em que a rota acaba.
+            PavimentoLido ComViga(double fundoMm) =>
+                PredioFicticio.Com(Bloco("V1", CategoriaDoPrisma.Viga, 6950, 0, 7050, 8000, fundoMm, 3150));
+            Rota ida = RotaDe(Buscar(ComViga(2800), Em(1050)).Ate(ShaftLargo));
+            Assert.Equal(2715, ida.Pontos.Last().Z, 3);
+            Assert.Equal(2715 - 2635, ida.SobraMm, 3);
+            Assert.Equal(new[] { "V1" }, ida.Vigas);
+
+            // Na volta, o tubo sai do shaft em 2715, cai 1,5 mm até a célula e 58 mm até o destino, a 5,8 m dela.
+            Rota volta = RotaDe(BuscarDoDestino(ComViga(2800), Shaft(1050)).Ate(ShaftLargo));
+            Assert.Equal(2713.5, volta.Pontos[0].Z, 3);
+            Assert.Equal(2715 - 59.5 - 2635, volta.SobraMm, 3);
+            Assert.Equal(new[] { "V1" }, volta.Vigas);
+
+            // Com o fundo em 2700, o eixo iria a 2615, abaixo do mínimo de 2635: a viga fecha o caminho, como na malha.
+            Assert.Equal(SituacaoDaBusca.SemRota, Buscar(ComViga(2700), Em(1050)).Ate(ShaftLargo).Situacao);
+            Assert.Equal(SituacaoDaBusca.SemRota, BuscarDoDestino(ComViga(2700), Shaft(1050)).Ate(ShaftLargo).Situacao);
+        }
+
+        [Fact]
+        public void LajeRebaixadaSobreOLugarDoTuboNoShaftConta()
+        {
+            PavimentoLido pavimento = PredioFicticio.Com(Bloco("L1", CategoriaDoPrisma.Laje, 0, 0, 6950, 8000, 3000, 3150),
+                Bloco("L2", CategoriaDoPrisma.Laje, 6950, 0, 10000, 8000, 2850, 3150));
+            // Na chegada, a folga: 2850 − 85. Na saída, a curva desce 80 mm da laje que está sobre o tubo, 2850 − 135, e até a célula
+            // ele cai 1,5 mm.
+            Assert.Equal(2765, RotaDe(Buscar(pavimento, Em(1050)).Ate(ShaftLargo)).Pontos.Last().Z, 3);
+            Assert.Equal(2713.5, RotaDe(BuscarDoDestino(pavimento, Shaft(1050)).Ate(ShaftLargo)).Pontos[0].Z, 3);
+        }
+
+        [Fact]
+        public void AreaSemTuboNoLugarDoTuboFechaOShaft()
+        {
+            var faixa = new RegiaoEmPlanta(PredioFicticio.Retangulo(6990, 0, 7010, 8000));
+            Assert.Equal(SituacaoDaBusca.SemRota, Buscar(PredioFicticio.Padrao(), Em(1050), faixa).Ate(ShaftLargo).Situacao);
+        }
+
+        [Fact]
+        public void TuboNoShaftComAFolgaExataTemRota()
+        {
+            // O gerador encosta o shaft na estrutura até o tubo guardar os 30 mm. Em prédio girado, a conta dá 85 mm com ruído.
+            Ponto doShaft = Em(8050, 2050);
+            Assert.All(Enumerable.Range(0, 18).Select(i => i * 5), graus =>
+            {
+                double c = Math.Cos(graus * Math.PI / 180), s = Math.Sin(graus * Math.PI / 180);
+                Ponto Girado(double x, double y) => Em(doShaft.X + x * c - y * s, doShaft.Y + x * s + y * c);
+                PavimentoLido pavimento = PredioFicticio.Com(new Prisma("E9", CategoriaDoPrisma.ParedeEstrutural, new RegiaoEmPlanta(
+                    new[] { Girado(AlcanceMm, -600), Girado(285, -600), Girado(285, 600), Girado(AlcanceMm, 600) }), 0, 3000));
+                RotaDe(Buscar(pavimento, Girado(-1500, 0))
+                    .Ate(new[] { Girado(-105, -105), Girado(105, -105), Girado(105, 105), Girado(-105, 105) }));
+            });
+        }
+
+        [Theory]
+        [InlineData(90, true)]
+        [InlineData(60, false)] // o tubo chegaria a 5 mm da parede
+        public void ChegadaAoDestinoGuardaAFolgaDaParede(double faixaMm, bool chega)
+        {
+            // O destino é uma faixa ao longo da parede. O centro que cai nela é bloqueado: a rota acaba no de fora, em x = 7850.
+            PavimentoLido pavimento = PredioFicticio.Com(Bloco("E1", CategoriaDoPrisma.ParedeEstrutural, 8000, 0, 8200, 8000));
+            Assert.Equal(chega, BuscarDoDestino(pavimento, PredioFicticio.Retangulo(8000 - faixaMm, 0, 8000, 8000)).TemPartida);
+        }
+
+        [Theory]
+        [InlineData(CategoriaDoPrisma.Viga, 2800, 3150, 80)] // de 2797, tem de chegar em 2715
+        [InlineData(CategoriaDoPrisma.Laje, 2800, 3150, 80)]
+        [InlineData(CategoriaDoPrisma.Forro, 2650, 2700, 12)] // de 2797, não pode descer de 2785
+        public void OQueLimitaAAlturaNaBordaDoDestinoConta(CategoriaDoPrisma categoria, double fundoMm, double topoMm, double sobraMm)
+        {
+            // O destino, de 30 mm, fica entre dois centros. A rota acaba em x = 7850, a 6,8 m do shaft e a 90 mm do elemento, e o tubo
+            // segue até x = 7890, a 50 mm dele.
+            PavimentoLido pavimento = PredioFicticio.Com(Bloco("X1", categoria, 7940, 0, 10000, 8000, fundoMm, topoMm));
+            Rota rota = RotaDe(BuscarDoDestino(pavimento, PredioFicticio.Retangulo(7890, 1000, 7920, 1100)).Ate(Shaft(1050)));
+            Assert.Equal(6800, rota.ComprimentoMm, 3);
+            Assert.Equal(sobraMm, rota.SobraMm, 3);
         }
     }
 }

@@ -33,6 +33,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public int Face { get; }
         public bool DoUsuario { get; }
 
+        /// <summary>Os lugares de um tubo do shaft, na fila centrada nas duas direções.</summary>
+        internal LugaresDoTubo Lugares(double externoMm, IReadOnlyList<PrumadaDeEntrada> prumadas)
+        {
+            var (naLarguraMm, naProfundidadeMm) = Dimensoes.DoTuboABordaPorDirecaoMm(prumadas);
+            double doCentroMm = Math.Max(0, (Dimensoes.LarguraMm - externoMm) / 2 - naLarguraMm);
+            return new LugaresDoTubo(Somar(Centro, Direcao, -doCentroMm), Somar(Centro, Direcao, doCentroMm),
+                Math.Min(naLarguraMm, naProfundidadeMm));
+        }
+
         /// <summary>À direita de quem segue a direção: o lado de fora de um contorno anti-horário.</summary>
         internal static Ponto Frente(Ponto direcao) => new Ponto(direcao.Y, -direcao.X, 0);
 

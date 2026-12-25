@@ -146,11 +146,6 @@ namespace TrichesMEP.Hidro.Core.Shafts
             _paredes.TryGetValue(ate, out Prisma[] paredes)
                 ? ObstaculosDoTubo.Cruzadas(paredes, de, Centro(ate)) : Enumerable.Empty<string>();
 
-        /// <summary>Eixo com que o tubo sai do shaft na busca contra o escoamento: a curva desce da laje, e a estrutura da célula
-        /// limita como em qualquer outra.</summary>
-        internal double SaidaNoShaftMm(int celula) =>
-            Math.Min(DoTubo.EixoSobALaje(Centro(celula)).ValorMm - DoTubo.CurvaAlemDaFolgaMm, _eixoMaximoMm[celula]);
-
         private List<int> LivresAte(RegiaoEmPlanta regiao, double distanciaMm) => NaCaixa(regiao.Contorno, distanciaMm)
             .Where(c => _livre[c] && regiao.DistanciaMm(Centro(c)) <= distanciaMm).ToList();
 

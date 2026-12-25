@@ -111,7 +111,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private IReadOnlyList<PartidaDoTubo> Achar()
         {
             int daPrumada = _grade.Celula(_prumada);
-            List<PartidaDoTubo> retas = _grade.NaCaixa(new[] { _prumada }, LimiteMm).Select(c => Ate(c, null)).Where(p => p != null).ToList();
+            List<PartidaDoTubo> retas = _grade.NaCaixa(new[] { _prumada }, LimiteMm).Select(c => Ate(c, null))
+                .Where(p => p != null).ToList();
             var emLinhaReta = new HashSet<int>(retas.Select(p => p.Celula));
             IEnumerable<PartidaDoTubo> comVirada = Viradas().SelectMany(v => _grade.NaCaixa(new[] { v }, LadoMm)
                 .Where(c => !emLinhaReta.Contains(c)).Select(c => Ate(c, v))).Where(p => p != null);
@@ -161,12 +162,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
             double sobALajeDaPrumadaMm = _sobALaje.Origem == OrigemDaMedida.Ausente
                 ? _grade.DoTubo.EixoSobALaje(centro).ValorMm : _sobALaje.ValorMm;
-            // A viga embutida na laje não rebaixa o tubo.
-            double sobALajeMm = limitam.Where(o => o.Estrutura == null).Select(o => o.EixoMaximoMm).Append(sobALajeDaPrumadaMm).Min();
             List<Prisma> paredes = _grade.DoTubo.ParedesLeves(minimoMm).ToList();
             return new PartidaDoTubo(celula, virada, distanciaMm,
                 Math.Min(maximoMm, sobALajeDaPrumadaMm - _grade.DoTubo.CurvaAlemDaFolgaMm), minimoMm,
-                limitam.Where(o => o.Estrutura != null && o.EixoMaximoMm < sobALajeMm).Select(o => o.Estrutura).ToList(),
+                ObstaculosDoTubo.QueRebaixam(limitam, sobALajeDaPrumadaMm),
                 ObstaculosDoTubo.Cruzadas(paredes, _prumada, fimDaReta)
                     .Concat(ObstaculosDoTubo.Cruzadas(paredes, fimDaReta, centro)).ToList());
         }

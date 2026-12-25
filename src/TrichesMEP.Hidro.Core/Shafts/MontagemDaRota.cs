@@ -12,8 +12,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// baixou o forro, para valer contra o forro de hoje.</summary>
         /// <param name="prumada">Nula no trecho 2, que começa no centro da primeira célula.</param>
         /// <param name="caminho">As células, na ordem do escoamento, e a distância de cada uma ao começo da rota.</param>
+        /// <param name="chegada">Da última célula ao shaft ou ao destino.</param>
         public static Rota Montar(GradeDeRotas grade, Ponto? prumada, PartidaDoTubo partida,
-            IReadOnlyList<(int Celula, double DistanciaMm)> caminho, double declividadePercentual)
+            IReadOnlyList<(int Celula, double DistanciaMm)> caminho, PontaDaRota chegada, double declividadePercentual)
         {
             var perfil = new List<PontoDoPerfil>();
             var planta = new List<Ponto>();
@@ -45,12 +46,17 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     vigas.AddRange(grade.VigasDa(celula));
                     paredes.AddRange(grade.ParedesCruzadas(planta[planta.Count - 1], celula));
                 }
-                // O tubo já chega aqui na altura que a célula seguinte pede.
+                // O tubo já chega aqui na altura que a célula seguinte, o shaft ou o destino pede.
                 if (i + 1 < caminho.Count)
                     maximoMm = Math.Min(maximoMm,
                         grade.NoPasso(celula, caminho[i + 1].Celula, QuedaAteMm(i + 1)).MaximoMm + QuedaAteMm(i + 1));
+                else
+                {
+                    minimoMm = Math.Max(minimoMm, chegada.EixoMinimoMm); maximoMm = Math.Min(maximoMm, chegada.EixoMaximoMm);
+                }
                 Passar(grade.Centro(celula), distanciaMm, maximoMm, minimoMm);
             }
+            vigas.AddRange(chegada.Vigas);
             // Da prumada também: em vez de descer logo depois dela, o tubo já sai mais baixo.
             double naPartidaMm = Math.Min(partida.EixoMm, perfil[primeira].EixoMaximoMm + QuedaAteMm(0));
             PerfilDaRota queda = PerfilDaRota.Calcular(perfil, naPartidaMm, declividadePercentual);

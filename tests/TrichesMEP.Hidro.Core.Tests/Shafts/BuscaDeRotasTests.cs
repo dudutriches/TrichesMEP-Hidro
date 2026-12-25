@@ -425,7 +425,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Ponto primeiro = rota.Pontos[0], ultimo = rota.Pontos[rota.Pontos.Count - 1];
             Assert.InRange(primeiro.X, A.X - LadoDoShaftMm / 2, A.X + LadoDoShaftMm / 2);
             Assert.InRange(primeiro.Y, A.Y - LadoDoShaftMm / 2, A.Y + LadoDoShaftMm / 2);
-            Assert.Equal(2865, primeiro.Z, 3);
+            // O tubo sai da laje no centro do shaft, a 70,7 mm do centro da célula, e até ele cai 0,707 mm.
+            Assert.Equal(2865 - 50 * Math.Sqrt(2) / 100, primeiro.Z, 3);
             Assert.True(ultimo.X > 9000);
             Assert.InRange(rota.ComprimentoMm, 7900, 8100);
             Assert.InRange(rota.SobraMm, 2865 - 2635 - 81, 2865 - 2635 - 79);
@@ -530,18 +531,19 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.InRange(rota.SobraMm, 166, 170);
         }
 
-        [Fact]
-        public void ShaftEstreitoJuntoAEstruturaTemRota()
+        [Theory]
+        [InlineData(170, SituacaoDaBusca.ComRota)] // 110 do tubo e 30 de cada lado: o menor que encosta na estrutura
+        [InlineData(120, SituacaoDaBusca.SemRota)] // o tubo desceria a 5 mm da parede
+        public void ShaftEstreitoJuntoAEstruturaPrecisaDaFolgaDosDoisLados(double larguraMm, SituacaoDaBusca situacao)
         {
-            const double espessuraMm = 200, larguraMm = 120;
+            const double espessuraMm = 200;
             for (double faceMm = 3000; faceMm < 3100; faceMm += 5)
             {
                 // A parede não vai de fachada a fachada, para a prumada alcançar os dois lados dela.
                 BuscaDeRotas busca = Buscar(PredioFicticio.Com(
                     Bloco("E1", CategoriaDoPrisma.ParedeEstrutural, faceMm - espessuraMm, 2000, faceMm, 6000, 0)), A);
-                Assert.Equal(SituacaoDaBusca.ComRota,
-                    busca.Ate(PredioFicticio.Retangulo(faceMm, 3800, faceMm + larguraMm, 4200)).Situacao);
-                Assert.Equal(SituacaoDaBusca.ComRota, busca.Ate(PredioFicticio.Retangulo(
+                Assert.Equal(situacao, busca.Ate(PredioFicticio.Retangulo(faceMm, 3800, faceMm + larguraMm, 4200)).Situacao);
+                Assert.Equal(situacao, busca.Ate(PredioFicticio.Retangulo(
                     faceMm - espessuraMm - larguraMm, 3800, faceMm - espessuraMm, 4200)).Situacao);
             }
         }

@@ -398,8 +398,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 prumadas: new[] { Prumada("A", 1000, 1000, declividadePercentual: 2), Prumada("B", 1000, 6000, dnMm: 150) },
                 destinos: new[] { FachadaLeste }, usuario: new[] { NoAmbiente })).Trecho2;
 
-            // DN 150 tem 160 mm por fora: o eixo sai 80 + 80 mm abaixo da laje de baixo, que tem o fundo em −150.
-            Assert.Equal(-310, trecho2.Pontos[0].Z, 6);
+            // DN 150 tem 160 mm por fora: o eixo sai 80 + 80 mm abaixo da laje de baixo, que tem o fundo em −150. O tubo desce a até
+            // 80 mm do centro do shaft, e a rota começa numa célula a 50 mm dele em cada direção: 139 mm, a 2%.
+            Assert.Equal(-310 - Math.Sqrt(130 * 130 + 50 * 50) * 2 / 100, trecho2.Pontos[0].Z, 6);
             Assert.Equal(trecho2.ComprimentoMm * 2 / 100, trecho2.Pontos[0].Z - trecho2.Pontos[trecho2.Pontos.Count - 1].Z, 6);
         }
 
@@ -409,9 +410,23 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Rota Trecho2(double descidaDaCurvaMm) => ViavelDoUsuario(Pedido(abaixo: Abaixo(), descidaDaCurvaMm: descidaDaCurvaMm,
                 destinos: new[] { FachadaLeste }, usuario: new[] { NoAmbiente })).Trecho2;
 
-            // A laje de baixo tem o fundo em −150, e o tubo, 55 mm de raio.
-            Assert.Equal(-285, Trecho2(80).Pontos[0].Z, 6);
-            Assert.Equal(-325, Trecho2(120).Pontos[0].Z, 6);
+            // A laje de baixo tem o fundo em −150, e o tubo, 55 mm de raio. Do lugar dele à célula são 70,7 mm, a 1%.
+            double ateACelulaMm = 50 * Math.Sqrt(2);
+            Assert.Equal(-285 - ateACelulaMm / 100, Trecho2(80).Pontos[0].Z, 6);
+            Assert.Equal(-325 - ateACelulaMm / 100, Trecho2(120).Pontos[0].Z, 6);
+        }
+
+        [Fact]
+        public void SaidaDoTrecho2DesceDaLajeMaisBaixaSobreAFila()
+        {
+            // Três tubos, a 160 mm um do outro. A faixa rebaixada da laje, com o fundo em −300, passa só sobre o do meio, que sai com
+            // o eixo em −435. Do lugar mais distante à célula em que a rota começa são 210 mm numa direção e 50 na outra.
+            PavimentoLido abaixo = Abaixo(PredioFicticio.Com(
+                PredioFicticio.Bloco("L2", CategoriaDoPrisma.Laje, 4950, 5000, 5050, 7000, 2850, 3150)));
+            Rota trecho2 = ViavelDoUsuario(Pedido(abaixo: abaixo,
+                prumadas: new[] { Prumada("A", 1000, 1000), Prumada("B", 1000, 2000), Prumada("C", 1000, 3000) },
+                destinos: new[] { FachadaLeste }, usuario: new[] { new Ponto(5000, 6000, 0) })).Trecho2;
+            Assert.Equal(-435 - Math.Sqrt(210 * 210 + 50 * 50) / 100, trecho2.Pontos[0].Z, 6);
         }
 
         [Fact]

@@ -23,6 +23,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public double EixoPorCimaMm { get; }
         /// <summary>A referência da viga, do pilar ou da parede; nula nos outros.</summary>
         public string Estrutura { get; }
+        /// <summary>A escada e a área sem tubo.</summary>
+        public bool TomaAAlturaToda => double.IsNegativeInfinity(EixoMaximoMm);
     }
 
     /// <summary>O entreforro de um pavimento para um diâmetro de tubo: os obstáculos e entre que cotas o eixo cabe em cada
@@ -92,6 +94,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
             maximoMm = acima.Select(o => o.EixoMaximoMm).Append(laje.ValorMm).Min();
             estrutura = acima.Select(o => o.Estrutura).ToArray();
             return maximoMm >= minimoMm;
+        }
+
+        /// <summary>Do que limita o tubo num trecho, a estrutura que o rebaixa. A viga embutida na laje não conta.</summary>
+        public static IReadOnlyList<string> QueRebaixam(IReadOnlyList<Obstaculo> limitam, double sobALajeMm)
+        {
+            double daLajeMm = limitam.Where(o => o.Estrutura == null).Select(o => o.EixoMaximoMm).Append(sobALajeMm).Min();
+            return limitam.Where(o => o.Estrutura != null && o.EixoMaximoMm < daLajeMm).Select(o => o.Estrutura).ToList();
         }
 
         /// <summary>As paredes leves que passam do forro.</summary>
