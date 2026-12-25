@@ -144,6 +144,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Theory]
         [InlineData(null, 70 - Ruido, "LajeSuposta, Piso")]
         [InlineData(null, 69.9, "Piso")]
+        [InlineData(null, 69.999, "Piso")]
         [InlineData(false, 70 - Ruido, "LajeSuposta, Piso")]
         [InlineData(false, 69.9, "Piso")]
         [InlineData(true, 70 - Ruido, "Laje, Piso")]

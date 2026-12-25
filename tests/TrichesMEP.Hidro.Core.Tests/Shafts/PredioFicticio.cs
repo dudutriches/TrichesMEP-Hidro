@@ -48,9 +48,10 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Bloco("V1", CategoriaDoPrisma.Viga, 9800, 3000, 10000, 8000, 2600, 3150),
         });
 
-        /// <summary>Laje do teto com um furo quadrado, a partir de (1000, 1000).</summary>
-        internal static Prisma LajeComFuro(double ladoMm = 1000) => new Prisma("L1", CategoriaDoPrisma.Laje,
-            new RegiaoEmPlanta(Retangulo(0, 0, 10000, 8000), new[] { Retangulo(1000, 1000, 1000 + ladoMm, 1000 + ladoMm) }), 3000, 3150);
+        /// <summary>Laje do teto com um furo quadrado. O canto dele tem x igual a y.</summary>
+        internal static Prisma LajeComFuro(double ladoMm = 1000, double cantoMm = 1000) => new Prisma("L1", CategoriaDoPrisma.Laje,
+            new RegiaoEmPlanta(Retangulo(0, 0, 10000, 8000),
+                new[] { Retangulo(cantoMm, cantoMm, cantoMm + ladoMm, cantoMm + ladoMm) }), 3000, 3150);
 
         internal static Prisma Bloco(string referencia, CategoriaDoPrisma categoria, double x0, double y0, double x1, double y1,
             double fundoMm, double topoMm) =>

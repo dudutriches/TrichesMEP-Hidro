@@ -105,10 +105,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
             List<Prisma> cobertura = lajes.Concat(vigas).ToList();
             List<Ponto> pontos = piso.Regiao.CentrosDaMalha(AlturasDoPavimento.CelulaDaGradeMm).ToList();
             if (pontos.Count == 0) pontos.AddRange(piso.Regiao.Contorno); // faixa estreita, entre dois centros da malha
-            List<Ponto> semLaje = pontos.Where(p => !cobertura.Any(e => e.Regiao.Cobre(p, VaoEntrePaineisMm))).ToList();
-            int foraDoContorno = semLaje.Count(p => !lajes.Any(laje => laje.Regiao.ContemNoContorno(p)));
+            // Com alcance zero, Cobre é Contem com a recusa pela caixa envolvente: são muitos pontos e painéis.
+            ILookup<bool, Ponto> semLaje = pontos.Where(p => !cobertura.Any(e => e.Regiao.Cobre(p, 0)))
+                .ToLookup(p => lajes.Any(laje => laje.Regiao.ContemNoContorno(p)));
+            // O vão estreito entre painéis conta como laje. A abertura não tem essa folga: a peça que a fecha se apoia na borda dela.
+            int naAbertura = semLaje[true].Count();
+            int foraDoContorno = semLaje[false].Count(p => !cobertura.Any(e => e.Regiao.Cobre(p, VaoEntrePaineisMm)));
             // O acabamento passa por cima da abertura. A peça que tem metade dela na abertura, ou mais, é outra laje.
-            return pontos.Count - foraDoContorno >= FracaoCoberta * pontos.Count && semLaje.Count * 2 < pontos.Count;
+            return pontos.Count - foraDoContorno >= FracaoCoberta * pontos.Count &&
+                (naAbertura + foraDoContorno) * 2 < pontos.Count;
         }
 
         // O que delimita o edifício: as lajes e as vigas ou, sem laje lida, os acabamentos.

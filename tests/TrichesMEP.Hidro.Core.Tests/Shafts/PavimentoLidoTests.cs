@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.Shafts;
@@ -171,6 +172,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         /// como cobertos.</summary>
         [Theory]
         [InlineData(0, 11100, false)] // 90,1% coberto
+        [InlineData(8200, 10200, false)] // 90% exatos
         [InlineData(0, 11200, true)] // 89,3%
         [InlineData(10100, 12000, true)]
         [InlineData(8130, 10130, false)] // o contrapiso de um banheiro, 130 mm além da borda
@@ -207,13 +209,34 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
         /// <summary>A laje do teto tem uma abertura de 1 m, de (1000, 1000) a (2000, 2000).</summary>
         [Theory]
-        [InlineData(500, 3000, false)] // o contrapiso do banheiro passa por cima da abertura
-        [InlineData(1100, 1900, true)] // a peça dentro dela
-        [InlineData(900, 2100, true)] // e a que se apoia nas bordas dela
-        public void AcabamentoSobreAAberturaNaoEhLajeEAPecaQueAFechaEh(double deMm, double ateMm, bool conta)
+        [InlineData(500, 3000, 3000, false)] // o contrapiso do banheiro passa por cima da abertura
+        [InlineData(1100, 1900, 1900, true)] // a peça dentro dela
+        [InlineData(900, 2100, 2100, true)] // e a que se apoia nas bordas dela
+        [InlineData(1000, 2000, 3000, true)] // metade exata na abertura
+        [InlineData(1000, 2000, 3100, false)]
+        public void AcabamentoSobreAAberturaNaoEhLajeEAPecaQueAFechaEh(double deMm, double lesteMm, double norteMm, bool conta)
         {
-            Prisma suposta = Suposta(deMm, deMm, ateMm, ateMm);
+            Prisma suposta = Suposta(deMm, deMm, lesteMm, norteMm);
             Assert.Equal(conta, PredioFicticio.Com(PredioFicticio.LajeComFuro(), suposta).LajesDoTeto.Contains(suposta));
+        }
+
+        /// <summary>Com 150 mm de apoio de cada lado, a peça que fecha uma abertura de 1 m tem 59% dela na abertura.</summary>
+        [Theory]
+        [InlineData(3000)]
+        [InlineData(3020)]
+        [InlineData(3050)]
+        public void PecaQueFechaAAberturaEhLajeEmQualquerPosicaoDaMalha(double cantoMm)
+        {
+            Prisma peca = Suposta(cantoMm - 150, cantoMm - 150, cantoMm + 1150, cantoMm + 1150, 3000, 3150);
+            Assert.Contains(peca, PredioFicticio.Com(PredioFicticio.LajeComFuro(1000, cantoMm), peca).LajesDoTeto);
+        }
+
+        [Fact]
+        public void OQuePassaDaBordaDaLajeSomaComOQueEstaNaAbertura()
+        {
+            // 48% na abertura e 8% além da borda: sozinho, nenhum dos dois faria dela uma laje
+            Prisma peca = Suposta(-100, 200, 1200, 1800);
+            Assert.Contains(peca, PredioFicticio.Com(PredioFicticio.LajeComFuro(1000, 200), peca).LajesDoTeto);
         }
 
         [Fact]
@@ -221,8 +244,29 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         {
             // a viga de 200 mm entre os painéis conta como laje: sem ela, este contrapiso teria só 80% coberto
             Prisma suposta = Suposta(4500, 1000, 5500, 2500);
-            PavimentoLido p = PredioFicticio.LajeEmPaineis();
-            Assert.DoesNotContain(suposta, new PavimentoLido(0, 3150, p.Elementos.Append(suposta).ToList()).LajesDoTeto);
+            List<Prisma> elementos = PredioFicticio.LajeEmPaineis().Elementos.Append(suposta).ToList();
+            Assert.DoesNotContain(suposta, new PavimentoLido(0, 3150, elementos).LajesDoTeto);
+            Assert.DoesNotContain(suposta, new PavimentoLido(3150, 6300, elementos).LajesDoPiso); // no pavimento de cima, é o piso
+        }
+
+        [Fact]
+        public void VaoEstreitoEntrePaineisCobreOContrapisoInteiro()
+        {
+            // sem o vão de 40 mm, também seriam 80%
+            Prisma suposta = Suposta(4700, 1000, 5200, 2500);
+            Assert.DoesNotContain(suposta, PredioFicticio.Com(
+                PredioFicticio.Bloco("L1", CategoriaDoPrisma.Laje, 0, 0, 4930, 8000, 3000, 3150),
+                PredioFicticio.Bloco("L2", CategoriaDoPrisma.Laje, 4970, 0, 10000, 8000, 3000, 3150), suposta).LajesDoTeto);
+        }
+
+        [Fact]
+        public void LajeQuePassaPorCimaNaoCobreOPiso()
+        {
+            // a de oeste cobre 60% dele, e a de leste passa por cima do resto
+            Prisma suposta = Suposta(1000, 1000, 2000, 2500, 3050, 3130);
+            Assert.Contains(suposta, PredioFicticio.Com(
+                PredioFicticio.Bloco("L1", CategoriaDoPrisma.Laje, 0, 0, 1600, 8000, 3000, 3150),
+                PredioFicticio.Bloco("L2", CategoriaDoPrisma.Laje, 1600, 0, 10000, 8000, 3100, 3250), suposta).LajesDoTeto);
         }
 
         /// <summary>O painel do meio do teto não chegou à leitura, e o forro continua embaixo dele, com 8 m de um lado a outro.
