@@ -566,7 +566,7 @@ Fica o primeiro lugar que não sobrepõe obstáculo nem área sem shaft (a escad
 
 | Motivo | Regra |
 |---|---|
-| `ForaDaLaje` | algum dos cantos, meios de lado ou centro não está em `SobreOPiso` ou não está em `SobOTeto`: do lado de fora da fachada não há entreforro |
+| `ForaDaLaje` | algum dos cantos, meios de lado ou centro não está em `SobreOPiso` ou não está em `SobOTeto`: do lado de fora da fachada não há entreforro. O texto diz de qual das duas lajes; fora das duas, vale a do pavimento |
 | `AreaSemShaft` | sobrepõe área sem shaft ou escada modelada, do pavimento ou do de baixo |
 | `Obstruido` | sobrepõe pilar, parede estrutural, parede leve de mais de 60 mm, não classificado ou shaft `Aprovado`. O próprio apoio também é conferido: numa parede em U estreita, o outro braço obstrui |
 | `PortaOuJanela` | sobrepõe o retângulo do vão estendido 600 mm para os dois lados, só na perpendicular ao lado maior |
@@ -934,7 +934,7 @@ public static class TextoDeShafts
 }
 ```
 
-Textos que a especificação exige: sem rota termina com "A busca pode não ver passagem de menos de 27 cm.", com o número da grade (2 × `alcance` + 100 mm); sem queda diz "nenhuma rota com queda encontrada"; viga do piso, estrutura de baixo e viga no meio do pavimento mandam mudar o shaft de lugar e, quando a análise confere que resolve, aumentar a profundidade dele. A `Referencia` muda de sentido com o motivo (elemento, código de shaft, nome de prumada ou "destino"), e é `DoMotivo` que a põe na frase.
+Textos que a especificação exige: sem rota termina com "A busca pode não ver passagem de menos de 27 cm.", com o número da grade (2 × `alcance` + 100 mm); sem queda diz "nenhuma rota com queda encontrada"; viga do piso, estrutura de baixo e viga no meio do pavimento mandam mudar o shaft de lugar e, quando a análise confere que resolve, aumentar a profundidade dele. A `Referencia` muda de sentido com o motivo (elemento, código de shaft, nome de prumada, a laje de que o local sai ou "destino"), e é `DoMotivo` que a põe na frase.
 
 - [ ] **Step 1: testes que falham.** Em `IsolamentoDeSessoesTests`, cada comando da lista exige também `SessaoShafts.EncerrarSeAtiva()`; `EstudosPreliminares.cs` entra na lista; `AnalisarShafts.cs` exige encerrar as outras duas antes de `SessaoShafts.Iniciar(`. Em `JanelaShaftsTests`:
   - `SemPeDireitoAnalisarFicaDesligado`;

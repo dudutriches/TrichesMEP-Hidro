@@ -44,8 +44,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         }
 
         public MotivoDeDescarte Motivo { get; }
-        /// <summary>O que causou o descarte: elemento, código do shaft, prumada ou "destino". Nulo quando não há um só
-        /// causador, como fora da laje ou em área marcada pelo usuário.</summary>
+        /// <summary>O que causou o descarte: elemento, código do shaft, prumada, "destino" ou a laje de que o local sai, "laje do
+        /// pavimento" ou "laje do teto". Nulo em área marcada pelo usuário.</summary>
         public string Referencia { get; }
         /// <summary>Código do shaft sugerido que está neste mesmo lugar. O que só sobrepõe o local vira aviso.</summary>
         public string JaInserido { get; }

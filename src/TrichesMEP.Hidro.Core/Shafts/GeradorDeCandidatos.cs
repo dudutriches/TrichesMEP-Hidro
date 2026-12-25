@@ -143,8 +143,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 else if (local.Sobrepoe(sugerido.Retangulo)) avisos.Add("Sobrepõe o shaft sugerido " + sugerido.Codigo);
 
             // Do lado de fora da fachada não há entreforro.
-            if (!noContorno || !_analisado.SobOTeto(contato))
-                return new VerificacaoDoLocal(MotivoDeDescarte.ForaDaLaje, null, jaInserido, avisos);
+            string foraDe = !noContorno ? "laje do pavimento" : !_analisado.SobOTeto(contato) ? "laje do teto" : null;
+            if (foraDe != null) return new VerificacaoDoLocal(MotivoDeDescarte.ForaDaLaje, foraDe, jaInserido, avisos);
             var impedimento = PrimeiroImpedimento(local);
             // Com a folga já até a borda, nas duas direções, nenhuma peça de fora do shaft fica perto do tubo.
             DimensoesDoShaft tamanhoQueResolve = impedimento.Motivo == MotivoDeDescarte.SemFolga ? DimensoesDoShaft.MenorQueEncosta(_prumadas)

@@ -134,7 +134,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 (queResolve == null ? "." : " ou aumente a profundidade dele.");
             return local.Verificacao.Motivo switch
             {
-                MotivoDeDescarte.ForaDaLaje => "Fora do contorno da laje do pavimento ou da laje do teto.",
+                MotivoDeDescarte.ForaDaLaje => $"Fora da {referencia ?? "laje"}.",
                 MotivoDeDescarte.AreaSemShaft => semReferencia
                     ? "Em área sem shaft, marcada na planta ou vaga do modelo." : $"Sobre {referencia}.",
                 MotivoDeDescarte.Obstruido => local.Verificacao.NoMeioDoPavimento ? ImpedeADescida("no meio do pavimento")

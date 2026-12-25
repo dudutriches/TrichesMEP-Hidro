@@ -11,6 +11,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
     {
         private const string Solto = "Solto no ambiente: pede aval da ARQ";
         private const string SobreParedeFina = "Sobre parede fina: W8";
+        private const string DoPavimento = "laje do pavimento", DoTeto = "laje do teto";
         internal const string SemApoioEmbaixo = "Sem pilar nem parede embaixo: a prumada fica solta no pavimento de baixo.";
 
         private static readonly DimensoesDoShaft Lado210 = new DimensoesDoShaft(210, 210);
@@ -883,8 +884,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Fact]
         public void DescartaForaDaLaje()
         {
+            // fora das duas lajes, vale a do pavimento, que o shaft atravessa
             GeradorDeCandidatos gerador = Gerador();
-            AssertDescarte(MotivoDeDescarte.ForaDaLaje, null, gerador.Verificar(gerador.DoUsuario(new Ponto(50, 50, 0), Lado210)));
+            AssertDescarte(MotivoDeDescarte.ForaDaLaje, DoPavimento, gerador.Verificar(gerador.DoUsuario(new Ponto(50, 50, 0), Lado210)));
             AssertLivre(gerador.Verificar(gerador.DoUsuario(new Ponto(160, 160, 0), Lado210)));
         }
 
@@ -899,7 +901,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             LocalDeShaft[] deDentro = locais.Where(l => l.Centro.X < 7850).ToArray();
             Assert.Equal(9, deFora.Length);
             Assert.Equal(9, deDentro.Length);
-            Assert.All(deFora, l => AssertDescarte(MotivoDeDescarte.ForaDaLaje, null, gerador.Verificar(l)));
+            Assert.All(deFora, l => AssertDescarte(MotivoDeDescarte.ForaDaLaje, DoTeto, gerador.Verificar(l)));
             Assert.All(deDentro, l => AssertLivre(gerador.Verificar(l)));
         }
 
@@ -908,7 +910,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         {
             // a laje do teto cobre o prédio inteiro; a do piso começa em x = 3000
             GeradorDeCandidatos gerador = GeradorCom(Bloco("L0", CategoriaDoPrisma.Laje, 3000, 0, 10000, 8000, -150, 0));
-            AssertDescarte(MotivoDeDescarte.ForaDaLaje, null, NoAmbienteDe(gerador));
+            AssertDescarte(MotivoDeDescarte.ForaDaLaje, DoPavimento, NoAmbienteDe(gerador));
             AssertLivre(gerador.Verificar(gerador.DoUsuario(new Ponto(4000, 2000, 0), Lado210)));
         }
 
@@ -922,7 +924,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 new Ponto(0, 0, 0), new Ponto(1925, 0, 0), new Ponto(1925, 1960, 0), new Ponto(2075, 1960, 0),
                 new Ponto(2075, 0, 0), new Ponto(10000, 0, 0), new Ponto(10000, 8000, 0), new Ponto(0, 8000, 0),
             }), -150, 0);
-            AssertDescarte(MotivoDeDescarte.ForaDaLaje, null, NoAmbienteDe(GeradorCom(laje)));
+            AssertDescarte(MotivoDeDescarte.ForaDaLaje, DoPavimento, NoAmbienteDe(GeradorCom(laje)));
         }
 
         [Fact]
@@ -948,14 +950,14 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Theory]
-        [InlineData("L0", -150)]
-        [InlineData("L1", 3000)]
-        public void ParteForaDoContornoDaLajeSupostaEhForaDaLaje(string referencia, double fundoMm)
+        [InlineData("L0", -150, DoPavimento)]
+        [InlineData("L1", 3000, DoTeto)]
+        public void ParteForaDoContornoDaLajeSupostaEhForaDaLaje(string referencia, double fundoMm, string esperado)
         {
             // a laje começa em x = 2000, no meio do local
             GeradorDeCandidatos gerador = GeradorCom(
                 Bloco(referencia, CategoriaDoPrisma.LajeSuposta, 2000, 0, 10000, 8000, fundoMm, fundoMm + 150));
-            AssertDescarte(MotivoDeDescarte.ForaDaLaje, null, NoAmbienteDe(gerador));
+            AssertDescarte(MotivoDeDescarte.ForaDaLaje, esperado, NoAmbienteDe(gerador));
         }
 
         [Fact]

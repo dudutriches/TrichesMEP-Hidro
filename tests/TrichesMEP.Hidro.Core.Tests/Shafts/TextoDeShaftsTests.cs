@@ -202,7 +202,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         public void ViavelNaoTemMotivo() => Assert.Null(TextoDeShafts.DoMotivo(Viavel()));
 
         [Theory]
-        [InlineData(MotivoDeDescarte.ForaDaLaje, null, "Fora do contorno da laje do pavimento ou da laje do teto.")]
+        [InlineData(MotivoDeDescarte.ForaDaLaje, "laje do pavimento", "Fora da laje do pavimento.")]
+        [InlineData(MotivoDeDescarte.ForaDaLaje, "laje do teto", "Fora da laje do teto.")]
+        [InlineData(MotivoDeDescarte.ForaDaLaje, null, "Fora da laje.")]
         [InlineData(MotivoDeDescarte.AreaSemShaft, null, "Em área sem shaft, marcada na planta ou vaga do modelo.")]
         [InlineData(MotivoDeDescarte.AreaSemShaft, "Escada 77", "Sobre Escada 77.")]
         [InlineData(MotivoDeDescarte.Obstruido, "SH-02", "Ocupado por SH-02.")]
@@ -253,6 +255,12 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 .Concat(Enumerable.Repeat(Reprovado(MotivoDeDescarte.Obstruido, "Pilar 1"), 19)).ToList();
             Assert.Equal("Nenhum local serviu. Motivo mais comum: na frente de porta ou janela (41 de 60).",
                 TextoDeShafts.DoMotivoMaisFrequente(descartados));
+            // as duas lajes contam juntas
+            Assert.Contains("fora do contorno da laje (2 de 3)", TextoDeShafts.DoMotivoMaisFrequente(new[]
+            {
+                Reprovado(MotivoDeDescarte.ForaDaLaje, "laje do pavimento"), Reprovado(MotivoDeDescarte.AreaSemShaft),
+                Reprovado(MotivoDeDescarte.ForaDaLaje, "laje do teto"),
+            }));
         }
 
         [Theory]
