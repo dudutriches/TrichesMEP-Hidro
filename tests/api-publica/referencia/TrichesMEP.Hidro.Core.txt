@@ -1076,6 +1076,7 @@ TrichesMEP.Hidro.Core.Shafts.AlturasInformadas method public special System.Bool
 TrichesMEP.Hidro.Core.Shafts.AlturasInformadas method public special System.Nullable`1[System.Double] get_AlturaAteALajeMm()
 TrichesMEP.Hidro.Core.Shafts.AlturasInformadas method public special System.Nullable`1[System.Double] get_PeDireitoMm()
 TrichesMEP.Hidro.Core.Shafts.AlturasInformadas method public static System.Boolean TentarLerMetros(System.String texto, out System.Double& mm)
+TrichesMEP.Hidro.Core.Shafts.AlturasInformadas method public static special System.String get_OQueDigitar()
 TrichesMEP.Hidro.Core.Shafts.AlturasInformadas type sealed extends System.Object
 TrichesMEP.Hidro.Core.Shafts.AnaliseDeShafts field public static System.Double DescidaPadraoMm = 80
 TrichesMEP.Hidro.Core.Shafts.AnaliseDeShafts method public static System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.LocalAnalisado] Ordenar(System.Collections.Generic.IEnumerable`1[TrichesMEP.Hidro.Core.Shafts.LocalAnalisado] locais)
@@ -1353,6 +1354,7 @@ TrichesMEP.Hidro.Core.Shafts.TextoDeShafts method public static System.String Da
 TrichesMEP.Hidro.Core.Shafts.TextoDeShafts method public static System.String DaRede(TrichesMEP.Hidro.Core.Shafts.RedeDaPrumada rede)
 TrichesMEP.Hidro.Core.Shafts.TextoDeShafts method public static System.String DaSituacao(TrichesMEP.Hidro.Core.Shafts.LocalAnalisado local, System.Boolean conferido)
 TrichesMEP.Hidro.Core.Shafts.TextoDeShafts method public static System.String DasObservacoes(TrichesMEP.Hidro.Core.Shafts.LocalAnalisado local, TrichesMEP.Hidro.Core.Shafts.ResultadoDaAnalise resultado)
+TrichesMEP.Hidro.Core.Shafts.TextoDeShafts method public static System.String DasPlantas(System.Collections.Generic.IReadOnlyList`1[System.String] niveis)
 TrichesMEP.Hidro.Core.Shafts.TextoDeShafts method public static System.String DasPrumadas(System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.PrumadaDeEntrada] prumadas)
 TrichesMEP.Hidro.Core.Shafts.TextoDeShafts method public static System.String DasVigas(TrichesMEP.Hidro.Core.Shafts.LocalAnalisado local)
 TrichesMEP.Hidro.Core.Shafts.TextoDeShafts method public static System.String DoLocal(TrichesMEP.Hidro.Core.Shafts.LocalDeShaft local)
