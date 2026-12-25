@@ -64,8 +64,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public IReadOnlyList<LocalAnalisado> Locais { get; }
         /// <summary>Só locais achados. O que saiu pela face, por sobreposição ou pelo limite da lista não é descarte.</summary>
         public IReadOnlyList<LocalAnalisado> Descartados { get; }
-        /// <summary>O que não pôde ser conferido: o que a leitura apontou e a laje que faltou. A viga e a arquitetura que faltam são
-        /// só avisos.</summary>
+        /// <summary>O que não pôde ser conferido: o que a leitura apontou e a laje ou a viga que faltou. A arquitetura que falta é só
+        /// aviso.</summary>
         public IReadOnlyList<string> Pendencias { get; }
         /// <summary>Da leitura e da análise inteira, e não de um local.</summary>
         public IReadOnlyList<string> Avisos { get; }

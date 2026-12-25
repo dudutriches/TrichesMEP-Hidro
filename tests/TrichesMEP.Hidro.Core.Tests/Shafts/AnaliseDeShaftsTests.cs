@@ -112,18 +112,11 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             $"{l.Local.Apoio} {l.Local.Face} {l.Local.Centro.X:R} {l.Local.Centro.Y:R} {l.Verificacao.Motivo} {l.ComprimentoMm:R} {l.SobraMm:R}"))
             .ToArray();
 
-        private static void AssertRecusa(string trechoDoTexto, PedidoDeAnalise pedido)
-        {
-            string motivo = AnaliseDeShafts.MotivoParaNaoAnalisar(pedido);
-            Assert.Contains(trechoDoTexto, motivo);
-            Assert.Equal(motivo, Assert.Throws<InvalidOperationException>(() => Analisar(pedido)).Message);
-        }
+        private static string Recusa(PedidoDeAnalise pedido) => Assert.Throws<InvalidOperationException>(() => Analisar(pedido)).Message;
 
-        private static string RecusaSoAoExecutar(PedidoDeAnalise pedido)
-        {
-            Assert.Null(AnaliseDeShafts.MotivoParaNaoAnalisar(pedido));
-            return Assert.Throws<InvalidOperationException>(() => Analisar(pedido)).Message;
-        }
+        private static void AssertRecusa(string trechoDoTexto, PedidoDeAnalise pedido) => Assert.Contains(trechoDoTexto, Recusa(pedido));
+
+        private static void AssertAnalisa(PedidoDeAnalise pedido) => Assert.Null(Record.Exception(() => Analisar(pedido)));
 
         [Fact]
         public void SemPrumadaComRotaNaoAnalisa() => AssertRecusa("prumada",
@@ -158,7 +151,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 dimensoes: new DimensoesDoShaft(larguraMm, profundidadeMm));
 
             if (recusa) AssertRecusa("O mínimo, com eles encostados, é 220 × 110 mm.", pedido);
-            else Assert.Null(AnaliseDeShafts.MotivoParaNaoAnalisar(pedido));
+            else AssertAnalisa(pedido);
         }
 
         [Theory]
@@ -193,7 +186,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
             AssertRecusa("Declividade acima de 5%, o máximo da NBR 8160 para subcoletor e coletor (4.2.5.2), usado aqui também no desvio: " +
                 "TQ-7.", Pedido(prumadas: new[] { noLimite, Prumada("TQ-7", 1000, 6000, declividadePercentual: 5.01), ventilacao }));
-            Assert.Null(AnaliseDeShafts.MotivoParaNaoAnalisar(Pedido(prumadas: new[] { noLimite, ventilacao })));
+            AssertAnalisa(Pedido(prumadas: new[] { noLimite, ventilacao }));
         }
 
         [Fact]
@@ -215,10 +208,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
-        public void PavimentoDeBaixoSemDestinoNaoPrecisaDeAlturas()
-        {
-            Assert.Null(AnaliseDeShafts.MotivoParaNaoAnalisar(Pedido(abaixo: Sem(Abaixo(), "F1"))));
-        }
+        public void PavimentoDeBaixoSemDestinoNaoPrecisaDeAlturas() => AssertAnalisa(Pedido(abaixo: Sem(Abaixo(), "F1")));
 
         [Fact]
         public void PavimentoDeBaixoSemForroUsaOPeDireitoInformadoParaEle()
@@ -246,7 +236,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Fact]
         public void PrumadaPresaENomeada()
         {
-            string texto = RecusaSoAoExecutar(Pedido(prumadas: new[] { Prumada("TQ-7", 5000, 2000) }, semTubo: new[] { SemTuboNoMeio }));
+            string texto = Recusa(Pedido(prumadas: new[] { Prumada("TQ-7", 5000, 2000) }, semTubo: new[] { SemTuboNoMeio }));
             Assert.Contains("TQ-7", texto);
             Assert.Contains("presa", texto);
         }
@@ -294,7 +284,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         public void SemDescidaDaCurvaOTuboAindaGuardaAFolgaDaLaje()
         {
             // Entreforro de 160 mm: o tubo de 110 pede 30 mm de folga em cima e 30 embaixo, mesmo sem descida.
-            string texto = RecusaSoAoExecutar(Pedido(abaixo: Abaixo(PredioFicticio.Com(Forro(2840))), destinos: new[] { DestinoNoMeio },
+            string texto = Recusa(Pedido(abaixo: Abaixo(PredioFicticio.Com(Forro(2840))), destinos: new[] { DestinoNoMeio },
                 descidaDaCurvaMm: 0));
 
             Assert.Contains("160 mm", texto);
@@ -1052,7 +1042,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Fact]
         public void DestinoSemEspacoEhRecusado()
         {
-            string texto = RecusaSoAoExecutar(Pedido(abaixo: Abaixo(), destinos: new[] { DestinoNoMeio },
+            string texto = Recusa(Pedido(abaixo: Abaixo(), destinos: new[] { DestinoNoMeio },
                 semTubo: new[] { PredioFicticio.Retangulo(7500, 2500, 9500, 4500) }, usuario: new[] { NoAmbiente }));
             Assert.Equal("Nenhum destino tem espaço livre para o tubo no pavimento de baixo. Aumente a área do destino ou mude-a " +
                 "de lugar.", texto);
@@ -1061,7 +1051,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Fact]
         public void DestinoSemEntreforroRecusaComOsNumeros()
         {
-            string texto = RecusaSoAoExecutar(Pedido(abaixo: Abaixo(PredioFicticio.Com(Forro(2850))), destinos: new[] { DestinoNoMeio }));
+            string texto = Recusa(Pedido(abaixo: Abaixo(PredioFicticio.Com(Forro(2850))), destinos: new[] { DestinoNoMeio }));
             Assert.Equal("O tubo não cabe em nenhum destino. O maior entreforro do pavimento de baixo tem 150 mm. O tubo de 110 mm " +
                 "precisa de 220 mm na saída e de mais 10 mm por metro de rota. Baixe o forro de lá ou tire o destino.", texto);
         }

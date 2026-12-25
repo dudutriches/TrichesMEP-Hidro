@@ -20,10 +20,6 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal const string Destino = "destino"; // a referência do local que não alcança o destino
         internal const string PavimentoAnalisado = "pavimento analisado", PavimentoDeBaixo = "pavimento de baixo";
 
-        /// <summary>O que o usuário precisa fazer antes de analisar; nulo quando pode. Mede as alturas dos pavimentos.</summary>
-        public static string MotivoParaNaoAnalisar(PedidoDeAnalise pedido) =>
-            MotivoDoPedido(pedido) ?? MotivoDasAlturas(MedirAlturasDoAnalisado(pedido), MedirAlturasDoAbaixo(pedido));
-
         /// <summary>Recusa com <see cref="InvalidOperationException"/> e o texto para o usuário quando não pode analisar,
         /// quando uma prumada continua presa com o forro 300 mm mais baixo e quando nenhum destino tem espaço para o tubo. As
         /// recusas saem antes de qualquer rota. O cancelamento vence todas, menos a das alturas quando é pedido enquanto elas são

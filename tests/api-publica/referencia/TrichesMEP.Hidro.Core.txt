@@ -1079,7 +1079,6 @@ TrichesMEP.Hidro.Core.Shafts.AlturasInformadas method public static System.Boole
 TrichesMEP.Hidro.Core.Shafts.AlturasInformadas type sealed extends System.Object
 TrichesMEP.Hidro.Core.Shafts.AnaliseDeShafts field public static System.Double DescidaPadraoMm = 80
 TrichesMEP.Hidro.Core.Shafts.AnaliseDeShafts method public static System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.LocalAnalisado] Ordenar(System.Collections.Generic.IEnumerable`1[TrichesMEP.Hidro.Core.Shafts.LocalAnalisado] locais)
-TrichesMEP.Hidro.Core.Shafts.AnaliseDeShafts method public static System.String MotivoParaNaoAnalisar(TrichesMEP.Hidro.Core.Shafts.PedidoDeAnalise pedido)
 TrichesMEP.Hidro.Core.Shafts.AnaliseDeShafts method public static TrichesMEP.Hidro.Core.Shafts.ResultadoDaAnalise Executar(TrichesMEP.Hidro.Core.Shafts.PedidoDeAnalise pedido, System.IProgress`1[System.Double] progresso, System.Threading.CancellationToken cancelar)
 TrichesMEP.Hidro.Core.Shafts.AnaliseDeShafts type abstract sealed extends System.Object
 TrichesMEP.Hidro.Core.Shafts.BuscaDeRotas method public TrichesMEP.Hidro.Core.Shafts.ResultadoDaBusca Ate(System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Geometria.Ponto] retanguloDoShaft)
