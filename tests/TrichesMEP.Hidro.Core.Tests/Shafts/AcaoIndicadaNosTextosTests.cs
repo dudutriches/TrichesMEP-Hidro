@@ -51,7 +51,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private static PavimentoLido Embaixo(PavimentoLido predio) => new PavimentoLido(-3150, 0, predio.Elementos
             .Select(e => new Prisma(e.Referencia, e.Categoria, e.Regiao, e.FundoMm - 3150, e.TopoMm - 3150)).ToList());
 
-        private static bool AchouLocal(ResultadoDaAnalise resultado) => resultado.Locais.Count + resultado.Descartados.Count > 0;
+        private static bool AchouLocal(ResultadoDaAnalise resultado) => resultado.Locais.Any(l => l.Viavel);
 
         private static GeradorDeCandidatos Gerador(PavimentoLido predio, PavimentoLido abaixo, PrumadaDeEntrada[] prumadas) =>
             new GeradorDeCandidatos(predio, abaixo, comDestino: false, new RegiaoEmPlanta[0], new ShaftExistente[0], prumadas);
