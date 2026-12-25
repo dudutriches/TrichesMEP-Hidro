@@ -31,6 +31,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private static BuscaDeRotas Buscar(PavimentoLido pavimento, Ponto prumada, params RegiaoEmPlanta[] semTubo) =>
             BuscaDeRotas.DaPrumada(Grade(pavimento, prumada, semTubo), prumada, Declividade, CancellationToken.None);
 
+        private static BuscaDeRotas BuscarDoDestino(PavimentoLido pavimento, Ponto[] destino) =>
+            BuscaDeRotas.DoDestino(Grade(pavimento, Em(5050)), new[] { new RegiaoEmPlanta(destino) }, Declividade, CancellationToken.None);
+
         private static Rota RotaDe(ResultadoDaBusca resultado)
         {
             Assert.Equal(SituacaoDaBusca.ComRota, resultado.Situacao);
@@ -260,6 +263,109 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             PavimentoLido pavimento = PredioFicticio.Com(Bloco("P2", CategoriaDoPrisma.Pilar, 4900, 3850, 5200, 4150));
             Assert.False(Buscar(pavimento, Em(5290, 4050)).PartidaDeslocada);
             Assert.True(Buscar(pavimento, Em(5280, 4050)).PartidaDeslocada);
+        }
+
+        // ---- Entre os centros das células ----
+
+        [Theory]
+        [InlineData(CategoriaDoPrisma.Pilar, 0)]
+        [InlineData(CategoriaDoPrisma.ParedeEstrutural, 0)]
+        [InlineData(CategoriaDoPrisma.Escada, 0)]
+        [InlineData(CategoriaDoPrisma.NaoClassificado, 0)]
+        [InlineData(CategoriaDoPrisma.Viga, 2700)]
+        [InlineData(CategoriaDoPrisma.Forro, 2950)]
+        public void AFolgaValeNoMeioDoPasso(CategoriaDoPrisma categoria, double fundoMm)
+        {
+            // Losango com a quina norte em (3000, 3981), a 85,2 mm dos centros em x = 2950 e 3050 da linha de y = 4050 e a 69 mm do
+            // meio do passo entre eles.
+            const double quinaMm = 3981;
+            var losango = new Prisma("X1", categoria, new RegiaoEmPlanta(new[]
+            {
+                Em(3000, quinaMm - 600), Em(3300, quinaMm - 300), Em(3000, quinaMm), Em(2700, quinaMm - 300),
+            }), fundoMm, 3150);
+            Rota rota = RotaDe(Buscar(PredioFicticio.Com(losango, Bloco("P1", CategoriaDoPrisma.Pilar, 9000, 7000, 9300, 7300)),
+                Em(1050, 4050)).Ate(Shaft(5050, 4050)));
+            Assert.True(MenorDistanciaMm(rota, losango.Regiao) >= AlcanceMm - 0.1);
+        }
+
+        [Theory]
+        [InlineData(CategoriaDoPrisma.Viga)]
+        [InlineData(CategoriaDoPrisma.Laje)]
+        [InlineData(CategoriaDoPrisma.Pilar)]
+        public void DiagonalNaoCortaAQuinaDoQueLimitaAAltura(CategoriaDoPrisma categoria)
+        {
+            // A quina, em (2035, 1965), fica a 85 mm dos centros (1950, 1950) e (2050, 2050) e a 49,5 mm do meio do passo entre
+            // eles: o tubo, de 55 mm de raio, entraria 5,5 mm nela.
+            const double quinaMm = 2035;
+            PavimentoLido pavimento = PredioFicticio.Com(Bloco("X1", categoria, quinaMm, 1000, 2600, 4000 - quinaMm, 2730, 3150));
+            Rota rota = RotaDe(Buscar(pavimento, Em(1050)).Ate(Shaft(3050, 3050)));
+            AssertPassaPorBaixo(rota, RegiaoDe(pavimento, "X1"), 2730);
+        }
+
+        /// <summary>De (1050, 1050) a (3050, 3050), o tubo só passa entre as quinas de dois blocos, a 49,5 mm de cada uma, no meio do
+        /// passo de (1950, 1950) a (2050, 2050). Os dez passos seguintes, em diagonal, caem 14,142 mm.</summary>
+        [Theory]
+        [InlineData(CategoriaDoPrisma.Laje, 2800, 3150, 2615, true)] // de 2715, chega em 2700,858 e não pode descer de 2700
+        [InlineData(CategoriaDoPrisma.Laje, 2800, 3150, 2616.5, false)]
+        [InlineData(CategoriaDoPrisma.Forro, 2700, 2765, 2550, true)] // de 2865, passa em 2850,858 sobre o que pede 2850
+        [InlineData(CategoriaDoPrisma.Forro, 2700, 2766.5, 2550, false)]
+        public void AQuinaLimitaOMesmoNaIdaENaVolta(CategoriaDoPrisma categoria, double fundoMm, double topoMm, double topoDoForroMm,
+            bool comRota)
+        {
+            PavimentoLido pavimento = PredioFicticio.Com(
+                Bloco("F1", CategoriaDoPrisma.Forro, 0, 0, 10000, 8000, topoDoForroMm - 50, topoDoForroMm),
+                Bloco("X1", categoria, 2035, 0, 10000, 1965, fundoMm, topoMm),
+                Bloco("X2", categoria, 0, 2035, 1965, 8000, fundoMm, topoMm));
+            foreach (ResultadoDaBusca resultado in new[]
+            {
+                Buscar(pavimento, Em(1050)).Ate(Shaft(3050, 3050)), BuscarDoDestino(pavimento, Shaft(3050, 3050)).Ate(Shaft(1050)),
+            })
+            {
+                Assert.Equal(comRota ? SituacaoDaBusca.ComRota : SituacaoDaBusca.SemQueda, resultado.Situacao);
+                if (comRota) Assert.Equal(0.858, resultado.Rota.SobraMm, 3);
+            }
+        }
+
+        [Theory]
+        [InlineData(CategoriaDoPrisma.Viga, 3000)]
+        [InlineData(CategoriaDoPrisma.Viga, 3030)]
+        [InlineData(CategoriaDoPrisma.Viga, 3065)]
+        [InlineData(CategoriaDoPrisma.Viga, 3090)]
+        [InlineData(CategoriaDoPrisma.Laje, 3065)]
+        [InlineData(CategoriaDoPrisma.Pilar, 3065)]
+        [InlineData(CategoriaDoPrisma.ParedeEstrutural, 3065)]
+        [InlineData(CategoriaDoPrisma.NaoClassificado, 3065)]
+        public void OTuboChegaRebaixadoAoQueLimitaAAltura(CategoriaDoPrisma categoria, double faceMm)
+        {
+            PavimentoLido pavimento = PredioFicticio.Com(Bloco("X1", categoria, faceMm, 0, faceMm + 200, 8000, 2760, 3150));
+            foreach (Rota rota in new[]
+            {
+                RotaDe(Buscar(pavimento, Em(1050)).Ate(Shaft(5050))), RotaDe(BuscarDoDestino(pavimento, Shaft(5050)).Ate(Shaft(1050))),
+            })
+                AssertPassaPorBaixo(rota, RegiaoDe(pavimento, "X1"), 2760);
+        }
+
+        [Theory]
+        [InlineData(1050)]
+        [InlineData(1010)]
+        public void OTuboJaSaiDaPrumadaNaAlturaQueACelulaAoLadoPede(double prumadaMm)
+        {
+            // A viga, em x = 1175, não limita o centro da célula da prumada, em 1050, mas limita o seguinte: 2715 em 1150.
+            PavimentoLido pavimento = PredioFicticio.Com(Bloco("V1", CategoriaDoPrisma.Viga, 1175, 0, 1375, 8000, 2800, 3150));
+            Rota rota = RotaDe(Buscar(pavimento, Em(prumadaMm)).Ate(Shaft(5050)));
+            Assert.Equal(2715 + (1150 - prumadaMm) / 100, rota.Pontos[0].Z, 3);
+            AssertPassaPorBaixo(rota, RegiaoDe(pavimento, "V1"), 2800);
+        }
+
+        [Fact]
+        public void DepoisDoForroAltoOTuboSoDesceForaDele()
+        {
+            // O forro alto acaba em x = 3900, e o tubo só pode descer 85 mm depois. A viga começa em x = 4060 e já o limita 85 mm
+            // antes: não há onde descer entre os dois.
+            PavimentoLido pavimento = PredioFicticio.Com(Bloco("F2", CategoriaDoPrisma.Forro, 3000, 0, 3900, 8000, 2700, 2750),
+                Bloco("V1", CategoriaDoPrisma.Viga, 4060, 0, 4260, 8000, 2780, 3150));
+            Assert.Equal(SituacaoDaBusca.SemQueda, Buscar(pavimento, Em(1050)).Ate(Shaft(6050)).Situacao);
+            Assert.Equal(SituacaoDaBusca.SemQueda, BuscarDoDestino(pavimento, Shaft(6050)).Ate(Shaft(1050)).Situacao);
         }
     }
 }

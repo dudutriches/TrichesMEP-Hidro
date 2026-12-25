@@ -6,7 +6,7 @@ using TrichesMEP.Hidro.Core.Geometria;
 namespace TrichesMEP.Hidro.Core.Shafts
 {
     /// <summary>Entreforro do pavimento em células de 100 mm, para um diâmetro de tubo: as células por onde ele passa e, em cada
-    /// uma, entre que cotas o eixo cabe. A medida vale no centro da célula.</summary>
+    /// uma, entre que cotas o eixo cabe. A medida vale no centro da célula e em todo o passo até o centro da vizinha.</summary>
     public sealed class GradeDeRotas
     {
         internal const double FolgaDeObstaculoMm = 30;
@@ -29,6 +29,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         // Só das células livres que têm viga ou parede.
         private readonly Dictionary<int, string[]> _vigas = new Dictionary<int, string[]>();
         private readonly Dictionary<int, Prisma[]> _paredes = new Dictionary<int, Prisma[]>();
+        private readonly QuinasNoPasso _quinas;
 
         /// <param name="prumadas">Centro da área coberta: a grade vai até 100 m delas.</param>
         /// <param name="rebaixoDoForroMm">Quanto o forro fica abaixo do das alturas, no pavimento inteiro.</param>
@@ -65,6 +66,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     if (!avaliada[celula]) Avaliar(celula);
                     avaliada[celula] = true;
                 }
+            _quinas = new QuinasNoPasso(this);
         }
 
         internal int Celulas => _livre.Length;
@@ -107,13 +109,32 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return coluna >= 0 && coluna < _colunas && linha >= 0 && linha < _linhas ? (int)linha * _colunas + (int)coluna : Fora;
         }
 
-        /// <summary>A célula livre ao lado, numa das oito direções, ou <see cref="Fora"/>. As quatro primeiras são as retas.</summary>
+        /// <summary>A célula ao lado a que o tubo passa, numa das oito direções, ou <see cref="Fora"/>. As quatro primeiras são as
+        /// retas.</summary>
         internal int Vizinha(int celula, int direcao)
+        {
+            int vizinha = LivreAoLado(celula, direcao);
+            if (vizinha == Fora) return Fora;
+            var (minimoMm, maximoMm) = _quinas.Limites(celula, vizinha);
+            return maximoMm >= Math.Max(minimoMm, Math.Max(_eixoMinimoMm[celula], _eixoMinimoMm[vizinha])) ? vizinha : Fora;
+        }
+
+        /// <summary>A mesma, sem olhar as quinas entre os dois centros.</summary>
+        internal int LivreAoLado(int celula, int direcao)
         {
             int naColuna = _passoNaColuna[direcao], naLinha = _passoNaLinha[direcao], vizinha = celula + naColuna + naLinha;
             // A diagonal não corta a quina de uma célula bloqueada.
             bool passa = _livre[vizinha] && (direcao < DirecoesRetas || (_livre[celula + naColuna] && _livre[celula + naLinha]));
             return passa ? vizinha : Fora;
+        }
+
+        /// <summary>Entre que cotas o eixo cabe na célula de jusante de um passo. Dentro dele o tubo só cai com a declividade: o forro
+        /// da célula de montante ainda vale no começo, e a quina que só o meio alcança vale até o fim.</summary>
+        internal (double MinimoMm, double MaximoMm) NoPasso(int montante, int jusante, double quedaMm)
+        {
+            var (minimoMm, maximoMm) = _quinas.Limites(montante, jusante);
+            return (Math.Max(minimoMm, Math.Max(_eixoMinimoMm[jusante], _eixoMinimoMm[montante] - quedaMm)),
+                Math.Min(maximoMm, _eixoMaximoMm[jusante]));
         }
 
         /// <summary>Estrutura sob a qual o tubo passa na célula.</summary>

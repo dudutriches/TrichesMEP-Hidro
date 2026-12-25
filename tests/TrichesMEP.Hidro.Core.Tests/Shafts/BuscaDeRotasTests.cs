@@ -95,7 +95,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             RegiaoEmPlanta pilar = RegiaoDe(pavimento, "P1");
             Rota rota = RotaDe(Rotear(pavimento, Em(3000, 4000), Em(7000, 4000)));
             Assert.All(rota.Pontos, p => Assert.True(pilar.DistanciaMm(new Ponto(p.X, p.Y, 0)) >= 85));
-            Assert.All(Linha(rota), p => Assert.True(pilar.DistanciaMm(p) >= 68));
+            Assert.All(Linha(rota), p => Assert.True(pilar.DistanciaMm(p) >= 85));
             Assert.True(rota.ComprimentoMm > 4000);
         }
 
@@ -220,7 +220,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             PavimentoLido pavimento = PredioFicticio.Com(Bloco("E1", CategoriaDoPrisma.Escada, 3000, 0, 3500, 4000, 0));
             RegiaoEmPlanta escada = RegiaoDe(pavimento, "E1");
             Rota rota = RotaDe(Rotear(pavimento, A, B));
-            Assert.All(Linha(rota), p => Assert.True(escada.DistanciaMm(p) >= 68));
+            Assert.All(Linha(rota), p => Assert.True(escada.DistanciaMm(p) >= 85));
             Assert.True(rota.ComprimentoMm > 8000);
         }
 
@@ -232,7 +232,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             var grade = new GradeDeRotas(pavimento, new AlturasDoPavimento(pavimento, AlturasInformadas.Nenhuma), new[] { semTubo },
                 new[] { A }, ExternoMm, DescidaDaCurvaMm);
             Rota rota = RotaDe(BuscaDeRotas.DaPrumada(grade, A, Declividade, CancellationToken.None).Ate(Shaft(B)));
-            Assert.All(Linha(rota), p => Assert.True(semTubo.DistanciaMm(p) >= 68));
+            Assert.All(Linha(rota), p => Assert.True(semTubo.DistanciaMm(p) >= 85));
         }
 
         [Fact]

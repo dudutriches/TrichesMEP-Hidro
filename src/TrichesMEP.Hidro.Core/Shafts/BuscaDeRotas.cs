@@ -48,12 +48,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     DaPrumadaAPartidaMm = Math.Max(DaPrumadaAPartidaMm, Chegada.Mm(distanciaCentesimos));
                     double eixoMm = partida.EixoNaCelulaMm(declividadePercentual), sobraMm = eixoMm - partida.EixoMinimoMm;
                     if (sobraMm >= 0)
-                        fila.Entrar(new Chegada(partida.Celula, GradeDeRotas.Fora, distanciaCentesimos, eixoMm, sobraMm));
+                        fila.Entrar(new Chegada(partida.Celula, GradeDeRotas.Fora, distanciaCentesimos, eixoMm, partida.EixoMinimoMm,
+                            sobraMm));
                 }
                 PartidaDeslocada = _partidas.Count > 0 && !saidas.TemFolga;
             }
+            // Contra o escoamento, a cota entra com o sinal trocado: o forro vira o teto da conta, e a laje, o piso.
             foreach (int celula in celulasDoDestino)
-                fila.Entrar(new Chegada(celula, GradeDeRotas.Fora, 0, Teto(celula), Teto(celula) - Piso(celula)));
+                fila.Entrar(new Chegada(celula, GradeDeRotas.Fora, 0, -grade.EixoMinimoMm(celula), -grade.EixoMaximoMm(celula),
+                    grade.EixoMaximoMm(celula) - grade.EixoMinimoMm(celula)));
             List<int> comecos = _partidas.Keys.Concat(celulasDoDestino).ToList();
             TemPartida = comecos.Count > 0;
             _ligada = Ligar(comecos);
@@ -124,9 +127,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return new ResultadoDaBusca(SituacaoDaBusca.ComRota, Montar(escolhida.Chegada));
         }
 
-        // Contra o escoamento, os limites trocam de sinal: o forro vira o teto da conta, e a laje, o piso.
-        private double Teto(int celula) => ContraOEscoamento ? -_grade.EixoMinimoMm(celula) : _grade.EixoMaximoMm(celula);
-        private double Piso(int celula) => ContraOEscoamento ? -_grade.EixoMaximoMm(celula) : _grade.EixoMinimoMm(celula);
+        // Os limites na célula a que o passo chega. Contra o escoamento, ela fica a montante, uma queda acima da outra.
+        private (double PisoMm, double TetoMm) NoPasso(int celula, int vizinha, double quedaMm)
+        {
+            if (!ContraOEscoamento) return _grade.NoPasso(celula, vizinha, quedaMm);
+            var (minimoMm, maximoMm) = _grade.NoPasso(vizinha, celula, quedaMm);
+            return (-Math.Min(_grade.EixoMaximoMm(vizinha), maximoMm + quedaMm), -(minimoMm + quedaMm));
+        }
 
         // Células livres que se ligam a algum dos começos, mesmo sem queda.
         private bool[] Ligar(IReadOnlyList<int> comecos)
@@ -163,14 +170,17 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     int vizinha = _grade.Vizinha(chegada.Celula, direcao);
                     if (vizinha == GradeDeRotas.Fora) continue;
                     int passoCentesimos = GradeDeRotas.PassoCentesimos(direcao);
-                    double pisoMm = Piso(vizinha);
-                    double eixoMm = PerfilDaRota.Avancar(chegada.EixoMm, Chegada.Mm(passoCentesimos), _declividadePercentual,
-                        Teto(vizinha));
-                    if (eixoMm < pisoMm) continue;
-                    double sobraMm = Math.Min(chegada.SobraMm, eixoMm - pisoMm);
+                    double passoMm = Chegada.Mm(passoCentesimos), quedaMm = passoMm * _declividadePercentual / 100;
+                    var (pisoMm, tetoMm) = NoPasso(chegada.Celula, vizinha, quedaMm);
+                    // O tubo não desce no meio do passo: já entra nele na altura que a vizinha pede.
+                    double naEntradaMm = Math.Min(chegada.EixoMm, tetoMm + quedaMm);
+                    double eixoMm = PerfilDaRota.Avancar(naEntradaMm, passoMm, _declividadePercentual, tetoMm);
+                    double sobraMm = Medida.SemRuido(Math.Min(chegada.SobraMm,
+                        Math.Min(naEntradaMm - chegada.PisoMm, eixoMm - pisoMm)));
                     // A fila descartaria depois a chegada que não ganha nada: não entra.
-                    if (Superada(vizinha, eixoMm, sobraMm)) continue;
-                    fila.Entrar(new Chegada(vizinha, _chegadas.Count - 1, chegada.DistanciaCentesimos + passoCentesimos, eixoMm, sobraMm));
+                    if (sobraMm < 0 || Superada(vizinha, eixoMm, sobraMm)) continue;
+                    fila.Entrar(new Chegada(vizinha, _chegadas.Count - 1, chegada.DistanciaCentesimos + passoCentesimos, eixoMm, pisoMm,
+                        sobraMm));
                 }
             }
         }

@@ -9,9 +9,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
     {
         private const double CentesimosPorMm = 100;
 
-        public Chegada(int celula, int anterior, int distanciaCentesimos, double eixoMm, double sobraMm)
+        public Chegada(int celula, int anterior, int distanciaCentesimos, double eixoMm, double pisoMm, double sobraMm)
         {
-            Celula = celula; Anterior = anterior; DistanciaCentesimos = distanciaCentesimos; EixoMm = eixoMm;
+            Celula = celula; Anterior = anterior; DistanciaCentesimos = distanciaCentesimos; EixoMm = eixoMm; PisoMm = pisoMm;
             SobraMm = Medida.SemRuido(sobraMm);
         }
 
@@ -20,6 +20,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public int Anterior { get; }
         public int DistanciaCentesimos { get; }
         public double EixoMm { get; }
+        /// <summary>Até onde o eixo pode baixar aqui, quando o passo seguinte pede o tubo mais baixo já na entrada.</summary>
+        public double PisoMm { get; }
         public double SobraMm { get; }
 
         public static int Centesimos(double mm) => (int)Math.Round(mm * CentesimosPorMm);
