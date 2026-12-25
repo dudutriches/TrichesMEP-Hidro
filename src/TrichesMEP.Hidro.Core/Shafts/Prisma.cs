@@ -7,7 +7,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
     /// onde nenhuma laje a cobre: <see cref="PavimentoLido"/>.</summary>
     public enum CategoriaDoPrisma
     {
-        Laje, LajeSuposta, Viga, Pilar, ParedeEstrutural, ParedeLeve, Piso, Forro, PortaOuJanela, Escada, NaoClassificado
+        Laje, Viga, Pilar, ParedeEstrutural, ParedeLeve, Piso, Forro, PortaOuJanela, Escada, NaoClassificado, LajeSuposta
     }
 
     /// <summary>Elemento lido do modelo: uma região em planta, do fundo ao topo, em cotas absolutas.</summary>
