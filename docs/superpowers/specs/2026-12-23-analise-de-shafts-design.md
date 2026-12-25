@@ -181,7 +181,7 @@ Comprimento total (soma do trecho 1 de cada prumada + trecho 2, uma vez por rede
 
 ### Pendências
 
-Vínculo descarregado, elemento ilegível, nenhuma fonte com papel EST, nenhuma laje ou nenhuma viga lida não impede a análise, mas todos os resultados ficam **"não conferido"**, com o motivo. A marca acompanha a família inserida. Prédio de laje plana não tem viga, e a análise não sabe a diferença: quem responde é o usuário. Sem parede leve, porta, janela nem forro lido no pavimento analisado, ela só avisa: "Nenhuma parede, porta nem forro da arquitetura foi lido: os locais e as rotas não foram conferidos contra eles. Se o prédio tem arquitetura, confira o vínculo dela." [chamada do Claude]
+Vínculo descarregado, elemento ilegível, nenhuma fonte com papel EST, nenhuma laje, nenhuma viga ou nenhuma arquitetura lida não impede a análise, mas todos os resultados ficam **"não conferido"**, com o motivo. A marca acompanha a família inserida. Prédio de laje plana não tem viga, e a análise não sabe a diferença: quem responde é o usuário. A arquitetura falta quando não há parede leve, porta, janela nem forro lido no pavimento analisado: "Nenhuma parede, porta nem forro da arquitetura foi lido: os locais e as rotas não foram conferidos contra eles. Se o prédio tem arquitetura, confira o vínculo dela." [chamada do Claude]
 
 ## Família `Shaft_Sugerido_TrichesMEP`
 

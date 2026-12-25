@@ -31,7 +31,7 @@ Esc cancela o cálculo; sem cálculo, fecha a janela. Abrir outro comando do Hid
 - **Sobra** é a menor distância entre o tubo, já com a queda, e o ponto mais baixo em que ele cabe sobre o forro.
 - **Forro mais baixo:** o tubo só passa se o forro baixar o valor mostrado, de até 30 cm. Na lista, a sobra aparece negativa. Esses locais vêm depois dos outros.
 - **Já inserido:** o lugar já tem um shaft sugerido, com o código dele.
-- **Não conferido:** a leitura do modelo ficou incompleta. O motivo aparece em **Resultado não conferido**, abaixo da lista, como um vínculo descarregado.
+- **Não conferido:** a leitura do modelo ficou incompleta. O motivo aparece em **Resultado não conferido**, abaixo da lista, como um vínculo descarregado ou a falta de parede, porta e forro da arquitetura no pavimento.
 
 ## Avisos que pedem decisão
 

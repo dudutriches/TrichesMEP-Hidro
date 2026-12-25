@@ -908,12 +908,13 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.DoesNotContain(resultado.Avisos, a => a.Contains("viga"));
         }
 
+        /// <summary>Uma peça da arquitetura no pavimento basta para dizer que ela foi lida.</summary>
         [Theory]
-        [InlineData(null, true)]
-        [InlineData(CategoriaDoPrisma.ParedeLeve, false)]
-        [InlineData(CategoriaDoPrisma.PortaOuJanela, false)]
-        [InlineData(CategoriaDoPrisma.Forro, false)]
-        public void SemArquiteturaLidaSoAvisa(CategoriaDoPrisma? daArquitetura, bool avisa)
+        [InlineData(null)]
+        [InlineData(CategoriaDoPrisma.ParedeLeve)]
+        [InlineData(CategoriaDoPrisma.PortaOuJanela)]
+        [InlineData(CategoriaDoPrisma.Forro)]
+        public void SemArquiteturaLidaNaoEhConferido(CategoriaDoPrisma? daArquitetura)
         {
             // Laje, viga, pilar e parede estrutural vêm da estrutura. O piso acabado fica, e não conta.
             List<Prisma> lidos = Sem(ComEstruturaCompleta(), "F1").Elementos
@@ -923,9 +924,13 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             ResultadoDaAnalise resultado = Analisar(Pedido(new PavimentoLido(0, AlturaDoPavimentoMm, lidos),
                 alturas: Informadas(peDireitoMm: 2500)));
 
-            Assert.True(resultado.Conferido);
-            Assert.Equal(avisa, resultado.Avisos.Contains("Nenhuma parede, porta nem forro da arquitetura foi lido: os locais e as " +
-                "rotas não foram conferidos contra eles. Se o prédio tem arquitetura, confira o vínculo dela."));
+            Assert.Equal(daArquitetura.HasValue ? new string[0] : new[]
+            {
+                "Nenhuma parede, porta nem forro da arquitetura foi lido: os locais e as rotas não foram conferidos contra eles. Se o " +
+                    "prédio tem arquitetura, confira o vínculo dela.",
+            }, resultado.Pendencias);
+            Assert.Equal(daArquitetura.HasValue, resultado.Conferido);
+            Assert.DoesNotContain(resultado.Avisos, a => a.Contains("arquitetura"));
         }
 
         [Fact]

@@ -49,7 +49,7 @@ Rode em cópia descartável, com autorização para cada ensaio.
 
 | Id | Cenário | Esperado |
 |---|---|---|
-| S1 | Vínculo RVT da estrutura, com papel EST | Alturas lidas do modelo, vigas contadas e resultado conferido |
+| S1 | Vínculo RVT da estrutura, com papel EST, com a arquitetura e depois sem ela | Alturas lidas do modelo, vigas contadas e resultado conferido; sem nenhuma parede, porta nem forro lido, ele sai não conferido, com o motivo |
 | S2 | O mesmo prédio em vínculo IFC | As mesmas vigas e alturas; elemento sem classe IFC vira pendência |
 | S3 | Vínculo da estrutura descarregado | O nome dele termina em "(descarregado)" nas fontes; sai a pendência com o nome dele, e todas as linhas ficam "não conferido" |
 | S4 | Projeto sem forro | Depois de **Ler alturas**, **Analisar** só liga com o pé-direito informado |

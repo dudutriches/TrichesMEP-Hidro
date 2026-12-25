@@ -108,7 +108,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             // As leituras dos dois pavimentos repetem o texto da mesma fonte: cada um sai uma vez só.
             return new ResultadoDaAnalise(ManterNaLista(ordenados, pedido.Existentes),
                 ordenados.Where(l => !l.Viavel && !l.Local.DoUsuario).ToList(),
-                pedido.PendenciasDaLeitura.Concat(PendenciasDaEstrutura.De(pedido, comDestino)).Distinct().ToList(),
+                pedido.PendenciasDaLeitura.Concat(PendenciasDaAnalise.De(pedido, comDestino)).Distinct().ToList(),
                 pedido.AvisosDaLeitura.Concat(avisos).Distinct().ToList(), alturas, alturasDoAbaixo);
         }
 
@@ -265,10 +265,6 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (pedido.Abaixo == null)
                 avisos.Add($"Nenhum {PavimentoDeBaixo} lido: a descida não foi conferida contra pilar, parede, escada, vaga nem " +
                     "fundação. Se há um, escolha o nível dele em De baixo.");
-            // A parede estrutural não conta: ela vem da estrutura.
-            if (pedido.Analisado.Da(CategoriaDoPrisma.ParedeLeve, CategoriaDoPrisma.PortaOuJanela, CategoriaDoPrisma.Forro).Count == 0)
-                avisos.Add("Nenhuma parede, porta nem forro da arquitetura foi lido: os locais e as rotas não foram conferidos contra " +
-                    "eles. Se o prédio tem arquitetura, confira o vínculo dela.");
             return avisos;
         }
 

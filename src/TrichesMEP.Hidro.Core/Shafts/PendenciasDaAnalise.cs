@@ -5,9 +5,9 @@ using static TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TextoTracadoRamal;
 
 namespace TrichesMEP.Hidro.Core.Shafts
 {
-    /// <summary>O que falta na estrutura lida, ou é duvidoso nela. Cada texto deixa o resultado "não conferido" e vai direto para a
-    /// janela.</summary>
-    internal static class PendenciasDaEstrutura
+    /// <summary>O que falta na estrutura ou na arquitetura lida, ou é duvidoso nela. Cada texto deixa o resultado "não conferido" e
+    /// vai direto para a janela.</summary>
+    internal static class PendenciasDaAnalise
     {
         private const int NomesNoTexto = 5;
 
@@ -49,6 +49,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (analisado.VigasDoPiso.Count == 0 || abaixo?.VigasDoTeto.Count == 0)
                 yield return "Nenhuma viga do piso lida: " + (comDestino
                     ? "a descida do shaft e a rota até o destino não foram conferidas" : "a descida do shaft não foi conferida") + seHaVigas;
+
+            // A parede estrutural não conta: ela vem da estrutura.
+            if (analisado.Da(CategoriaDoPrisma.ParedeLeve, CategoriaDoPrisma.PortaOuJanela, CategoriaDoPrisma.Forro).Count == 0)
+                yield return "Nenhuma parede, porta nem forro da arquitetura foi lido: os locais e as rotas não foram conferidos contra " +
+                    "eles. Se o prédio tem arquitetura, confira o vínculo dela.";
         }
 
         private static string Nomes(IReadOnlyList<string> nomes) =>
