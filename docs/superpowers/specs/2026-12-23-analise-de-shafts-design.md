@@ -158,7 +158,7 @@ Sugestão editável, com os tubos em fila: largura = soma dos diâmetros externo
 ### Queda
 
 - **DN do desvio:** no mínimo 100 para esgoto, gordura e serviço. [NBR 8160, 5.1.3.2 b e Tabela 7]
-- **Declividade:** `DeclividadeRamal.MinimoUsual`, editável para cima, até 5%. [NBR 8160, 4.2.5.2]
+- **Declividade:** `DeclividadeRamal.MinimoUsual`, editável para cima, até 5%, o máximo da norma para subcoletor e coletor. [NBR 8160, 4.2.5.2] Ao desvio da prumada a norma não dá um máximo: ele usa o mesmo. [chamada do Claude]
 - **Eixo na partida:** fundo da laje − (raio externo + 80 mm para a curva), ou mais baixo, se o caminho até a primeira célula pede: a laje rebaixada ou a viga que encosta no tubo já o limita ali. Os 80 mm são editáveis; abaixo de 30, valem os 30 mm de folga da laje. O trecho 2 parte da laje do pavimento analisado com a mesma regra: vale a laje mais baixa sobre a fila de tubos, e a queda até a primeira célula já conta. [chamada do Claude]
 - **Eixo mais baixo permitido:** topo do forro + raio externo + 30 mm.
 - **Perfil:** o eixo desce com a declividade e nunca volta a subir. Sob laje ou viga, fica no máximo em fundo do elemento − raio externo − 30 mm: o tubo já chega a essa altura um passo antes de entrar na folga do elemento, e só desce do forro mais alto um passo depois de sair de cima dele.

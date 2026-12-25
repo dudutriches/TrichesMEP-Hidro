@@ -191,8 +191,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             // A ventilação não tem rota: a declividade dela não entra.
             PrumadaDeEntrada ventilacao = Prumada("CV-3", 1000, 5000, 75, 6, RedeDaPrumada.Ventilacao);
 
-            AssertRecusa("Declividade acima de 5%, o máximo da NBR 8160 (4.2.5.2): TQ-7.", Pedido(prumadas: new[]
-                { noLimite, Prumada("TQ-7", 1000, 6000, declividadePercentual: 5.01), ventilacao }));
+            AssertRecusa("Declividade acima de 5%, o máximo da NBR 8160 para subcoletor e coletor (4.2.5.2), usado aqui também no desvio: " +
+                "TQ-7.", Pedido(prumadas: new[] { noLimite, Prumada("TQ-7", 1000, 6000, declividadePercentual: 5.01), ventilacao }));
             Assert.Null(AnaliseDeShafts.MotivoParaNaoAnalisar(Pedido(prumadas: new[] { noLimite, ventilacao })));
         }
 

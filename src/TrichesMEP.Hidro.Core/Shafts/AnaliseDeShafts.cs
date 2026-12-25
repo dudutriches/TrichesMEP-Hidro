@@ -15,7 +15,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         private const double FaixaDeComprimentoMm = 500;
         internal const double RebaixoMaximoDoForroMm = 300;
-        private const double DeclividadeMaximaPercentual = 5; // NBR 8160, 4.2.5.2
+        private const double DeclividadeMaximaPercentual = 5; // NBR 8160, 4.2.5.2: subcoletor e coletor; ao desvio, a norma não dá máximo
         private const int LocaisNaLista = 20;
         internal const string Destino = "destino"; // a referência do local que não alcança o destino
         internal const string PavimentoAnalisado = "pavimento analisado", PavimentoDeBaixo = "pavimento de baixo";
@@ -166,7 +166,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             List<PrumadaDeEntrada> ingremes = pedido.Prumadas
                 .Where(p => p.TemRota && p.DeclividadePercentual > DeclividadeMaximaPercentual).ToList();
             if (ingremes.Count > 0)
-                return $"Declividade acima de {Numero(DeclividadeMaximaPercentual)}%, o máximo da NBR 8160 (4.2.5.2): {Nomes(ingremes)}.";
+                return $"Declividade acima de {Numero(DeclividadeMaximaPercentual)}%, o máximo da NBR 8160 para subcoletor e coletor " +
+                    $"(4.2.5.2), usado aqui também no desvio: {Nomes(ingremes)}.";
             if (!Medida.Finito(pedido.DescidaDaCurvaMm) || pedido.DescidaDaCurvaMm < 0)
                 return "A descida da curva precisa ser de zero ou mais milímetros.";
             // A soma dos diâmetros traz o ruído da conta: o shaft exatamente no mínimo passa.
