@@ -19,7 +19,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private const double DeclividadeMaximaPercentual = 5; // NBR 8160, 4.2.5.2
         private const int LocaisNaLista = 20;
         internal const string Destino = "destino"; // a referência do local que não alcança o destino
-        private const string PavimentoAnalisado = "pavimento analisado", PavimentoDeBaixo = "pavimento de baixo";
+        internal const string PavimentoAnalisado = "pavimento analisado", PavimentoDeBaixo = "pavimento de baixo";
 
         /// <summary>O que o usuário precisa fazer antes de analisar; nulo quando pode. Mede as alturas dos pavimentos.</summary>
         public static string MotivoParaNaoAnalisar(PedidoDeAnalise pedido) =>

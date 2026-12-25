@@ -19,6 +19,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private const double FracaoDoTeto = 2.0 / 3;
         private const double VaoEntrePaineisMm = 50;
         private const double FracaoCoberta = 0.9; // daí em diante, o piso sobre a laje é acabamento dela
+        private const double LongeDaLajeMm = 500; // até aqui, o forro só passa um pouco da borda da laje
 
         private readonly IReadOnlyList<Prisma> _coberturaDoPiso;
 
@@ -72,6 +73,21 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>O ponto está sobre a laje do pavimento. Sem laje do piso lida, vale o piso acabado; sem ele, qualquer
         /// ponto.</summary>
         public bool SobreOPiso(Ponto ponto) => NoEdificio(ponto, LajesDoPiso, _coberturaDoPiso);
+
+        /// <summary>A área do forro a mais de 500 mm de toda laje e viga do teto, dentro da envoltória das lajes: ali a laje pode ter
+        /// ficado fora da leitura. A abertura tem laje. Zero sem nenhuma laje do teto, que é outra pendência.</summary>
+        public double ForroSemLajeM2()
+        {
+            const double ladoMm = AlturasDoPavimento.CelulaDaGradeMm;
+            if (LajesDoTeto.Count == 0) return 0;
+            var edificio = new RegiaoEmPlanta(ContornosEmPlanta.Envoltoria(LajesDoTeto.SelectMany(l => l.Regiao.Contorno)));
+            // Dois forros no mesmo lugar contam uma vez.
+            int celulas = Da(CategoriaDoPrisma.Forro).SelectMany(f => f.Regiao.CentrosDaMalha(ladoMm))
+                .Where(p => !CoberturaDoTeto.Any(e => e.Regiao.Cobre(p, LongeDaLajeMm + Medida.Epsilon)) && !SobOTeto(p) &&
+                    edificio.Contem(p))
+                .Select(p => (p.X, p.Y)).Distinct().Count();
+            return celulas * ladoMm * ladoMm / 1e6; // mm² por m²
+        }
 
         private IReadOnlyList<Prisma> Lajes(Func<Prisma, bool> naAltura, IReadOnlyList<Prisma> vigas)
         {

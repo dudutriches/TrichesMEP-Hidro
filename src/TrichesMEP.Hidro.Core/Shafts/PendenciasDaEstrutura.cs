@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using static TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TextoTracadoRamal;
 
 namespace TrichesMEP.Hidro.Core.Shafts
 {
@@ -28,6 +29,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 yield return $"Pisos que podem não ser laje, contados como laje por falta de outra no lugar: {supostas.Count} " +
                     $"({string.Join(", ", supostas.Take(PisosNoTexto))}{(supostas.Count > PisosNoTexto ? "…" : "")}). " +
                     "Confira neles o fundo da laje e o contorno.";
+
+            foreach (var (pavimento, nome) in new[]
+                { (analisado, AnaliseDeShafts.PavimentoAnalisado), (abaixo, AnaliseDeShafts.PavimentoDeBaixo) })
+            {
+                double forroM2 = pavimento?.ForroSemLajeM2() ?? 0;
+                if (forroM2 > 0)
+                    yield return $"Parte do forro do {nome}, {Numero(forroM2)} m², não tem laje lida em cima, e o entreforro ali não " +
+                        "foi conferido. Confira o vínculo da estrutura.";
+            }
         }
     }
 }

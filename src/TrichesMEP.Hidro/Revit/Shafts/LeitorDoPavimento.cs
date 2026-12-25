@@ -57,6 +57,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         {
             if (fonte.FaseIncerta)
                 Pendencias.Somar($"{nome}: fase não identificada. Os elementos de todas as fases foram lidos.");
+            ConferirConjuntosDeTrabalho(fonte.Documento, nome);
             using (Outline faixa = Faixa(fonte.ParaHost.Inverse))
             using (var naFaixa = new BoundingBoxIntersectsFilter(faixa))
             using (var dasCategorias = new ElementMulticategoryFilter(ElementoDoModelo.TipoPelaCategoria.Keys.ToList()))
@@ -68,6 +69,19 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                     ElementosVistos++;
                     Tentar(origem, elemento, LerElemento);
                 }
+            }
+        }
+
+        // O Revit não expande o que está em conjunto de trabalho fechado, e a busca pode não o devolver.
+        private void ConferirConjuntosDeTrabalho(Document documento, string nome)
+        {
+            if (!documento.IsWorkshared) return;
+            using (var conjuntos = new FilteredWorksetCollector(documento))
+            {
+                int fechados = conjuntos.OfKind(WorksetKind.UserWorkset).Count(conjunto => !conjunto.IsOpen);
+                if (fechados > 0)
+                    Pendencias.Somar($"{nome}: conjuntos de trabalho fechados, {fechados}. O que está neles pode não ter sido lido: " +
+                        "abra-os no Revit e analise de novo.");
             }
         }
 

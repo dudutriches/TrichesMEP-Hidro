@@ -225,6 +225,41 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.DoesNotContain(suposta, new PavimentoLido(0, 3150, p.Elementos.Append(suposta).ToList()).LajesDoTeto);
         }
 
+        /// <summary>O painel do meio do teto não chegou à leitura, e o forro continua embaixo dele, com 8 m de um lado a outro.
+        /// </summary>
+        [Theory]
+        [InlineData(1000, 0)] // até 500 mm de cada lado, pode ser só a folga entre o forro e a borda da laje
+        [InlineData(1200, 1.6)]
+        [InlineData(3000, 16)]
+        public void ForroLongeDasLajesEmM2(double vaoMm, double esperadoM2)
+        {
+            PavimentoLido p = SemOMeioDoTeto(vaoMm);
+            Assert.Equal(esperadoM2, p.ForroSemLajeM2(), 6);
+            // um segundo forro no mesmo lugar não conta outra vez; fora da envoltória das lajes, nenhum conta
+            Prisma F2(double x0, double x1) => PredioFicticio.Bloco("F2", CategoriaDoPrisma.Forro, x0, 0, x1, 8000, 2700, 2750);
+            foreach (Prisma outro in new[] { F2(0, 10000), F2(12000, 14000) })
+                Assert.Equal(esperadoM2, new PavimentoLido(0, 3150, p.Elementos.Append(outro).ToList()).ForroSemLajeM2(), 6);
+            // a viga lida no vão também é estrutura
+            Prisma viga = PredioFicticio.Bloco("V9", CategoriaDoPrisma.Viga, 6500 - vaoMm / 2, 0, 6500 + vaoMm / 2, 8000, 2800, 3150);
+            Assert.Equal(0, new PavimentoLido(0, 3150, p.Elementos.Append(viga).ToList()).ForroSemLajeM2());
+        }
+
+        [Fact]
+        public void ForroSobAAberturaDaLajeTemLaje()
+        {
+            Assert.Equal(0, PredioFicticio.Com(PredioFicticio.LajeComFuro(1800)).ForroSemLajeM2());
+        }
+
+        [Fact]
+        public void SemNenhumaLajeNaoHaForroAMais()
+        {
+            Assert.Equal(0, PredioFicticio.SemLajeDoTeto().ForroSemLajeM2());
+        }
+
+        private static PavimentoLido SemOMeioDoTeto(double vaoMm) => PredioFicticio.Com(
+            PredioFicticio.Bloco("L1", CategoriaDoPrisma.Laje, 0, 0, 6500 - vaoMm / 2, 8000, 3000, 3150),
+            PredioFicticio.Bloco("L2", CategoriaDoPrisma.Laje, 6500 + vaoMm / 2, 0, 10000, 8000, 3000, 3150));
+
         [Fact]
         public void SemLajeOPredioEhOPisoEOForro()
         {

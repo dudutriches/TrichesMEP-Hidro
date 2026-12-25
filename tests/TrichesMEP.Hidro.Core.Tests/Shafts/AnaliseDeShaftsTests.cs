@@ -865,6 +865,24 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 PredioFicticio.Bloco("Laje 9", CategoriaDoPrisma.LajeSuposta, 0, 0, 10000, 8000, 3150, 3230)))).Conferido);
         }
 
+        /// <summary>O painel do meio do teto não chegou à leitura, e o forro continua embaixo dele.</summary>
+        [Theory]
+        [InlineData(false, "pavimento analisado")]
+        [InlineData(true, "pavimento de baixo")]
+        public void ForroSemLajeLidaEmCimaNaoEhConferido(bool noDeBaixo, string onde)
+        {
+            PavimentoLido completo = ComEstruturaCompleta(), semOMeio = new PavimentoLido(0, AlturaDoPavimentoMm,
+                Sem(completo, "L1").Elementos
+                    .Append(PredioFicticio.Bloco("L1", CategoriaDoPrisma.Laje, 0, 0, 5000, 8000, 3000, 3150))
+                    .Append(PredioFicticio.Bloco("L2", CategoriaDoPrisma.Laje, 8000, 0, 10000, 8000, 3000, 3150)).ToList());
+            ResultadoDaAnalise resultado = Analisar(noDeBaixo
+                ? Pedido(completo, Abaixo(semOMeio), destinos: new[] { DestinoNoMeio }) : Pedido(semOMeio, Abaixo(completo)));
+
+            Assert.False(resultado.Conferido);
+            Assert.Equal($"Parte do forro do {onde}, 16 m², não tem laje lida em cima, e o entreforro ali não foi conferido. " +
+                "Confira o vínculo da estrutura.", Assert.Single(resultado.Pendencias));
+        }
+
         /// <summary>Prédio de laje plana não tem viga, e a análise não sabe se ela faltou na leitura.</summary>
         [Theory]
         [InlineData("V1", "Nenhuma viga do teto lida: as rotas não foram conferidas contra vigas.")]

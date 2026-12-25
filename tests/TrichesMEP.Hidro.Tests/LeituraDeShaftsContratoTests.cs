@@ -23,6 +23,10 @@ namespace TrichesMEP.Hidro.Tests
             Assert.DoesNotContain("Pset_", Leitura);
         }
 
+        /// <summary>O Revit não expande o que está em conjunto de trabalho fechado, e a busca pode não o devolver.</summary>
+        [Fact]
+        public void ConfereOsConjuntosDeTrabalhoFechados() => Assert.Contains("WorksetKind.UserWorkset", Leitura);
+
         /// <summary>A leitura só avisa do que chega a ela, e a busca filtra por esta tabela.</summary>
         [Theory]
         [InlineData("OST_Roofs")]
