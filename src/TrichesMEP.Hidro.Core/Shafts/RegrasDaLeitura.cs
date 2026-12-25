@@ -21,11 +21,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
     /// a área da vaga, o papel que a janela sugere e os níveis que são pavimento.</summary>
     public static class RegrasDaLeitura
     {
-        private const string SufixoDoTipoIfc = "Type", VazioIfc = "IfcOpeningElement", PrefixoDeRedeIfc = "IfcDistribution";
+        private const string PrefixoDeVazioIfc = "IfcOpening", PrefixoDeRedeIfc = "IfcDistribution";
         private const double LajeMinimaMm = 70; // a menor laje maciça da NBR 6118 (13.2.4.1)
         private const double RecuoDaVagaMm = 20, LadoMinimoDaVagaMm = 800; // menor que isto é placa de sinalização
         private const double FaixaDoNivelMm = 500; // vaga e piso até esta distância são do nível
         private const double AreaMinimaDoPavimentoM2 = 10, EntrePavimentosMm = 1500;
+
+        // O tipo e as variantes do IFC4 são a mesma classe.
+        private static readonly Regex SufixoIfc =
+            new Regex("(Type|StandardCase|ElementedCase)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         private static readonly Regex ParteDaReferencia = new Regex(@"^(\D+\d+), parte \d+");
 
@@ -38,9 +42,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             {
                 ["IfcSlab"] = TipoLido.Piso, ["IfcBeam"] = TipoLido.Viga, ["IfcMember"] = TipoLido.Barra,
                 ["IfcColumn"] = TipoLido.PilarEstrutural, ["IfcStairFlight"] = TipoLido.Escada,
-                ["IfcWall"] = TipoLido.Parede, ["IfcWallStandardCase"] = TipoLido.Parede,
-                ["IfcDoor"] = TipoLido.Vao, ["IfcWindow"] = TipoLido.Vao, ["IfcPlate"] = TipoLido.Vao,
-                ["IfcCurtainWall"] = TipoLido.Vao,
+                ["IfcWall"] = TipoLido.Parede, ["IfcDoor"] = TipoLido.Vao, ["IfcWindow"] = TipoLido.Vao,
+                ["IfcPlate"] = TipoLido.Vao, ["IfcCurtainWall"] = TipoLido.Vao,
             };
         private static readonly TipoLido[] CorrigidosPelaClasse = { TipoLido.Generico, TipoLido.Viga, TipoLido.Parede };
 
@@ -82,14 +85,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
             params (TipoLido Tipo, CategoriaDoPrisma Categoria)[] linhas) =>
             linhas.ToLookup(linha => linha.Tipo, linha => linha.Categoria);
 
-        /// <summary>A classe IFC da instância; sem ela, a do tipo. <c>IfcSlabType</c> vira <c>IfcSlab</c>. Nulo quando nenhuma
-        /// das duas traz classe.</summary>
+        /// <summary>A classe IFC da instância; sem ela, a do tipo. <c>IfcSlabType</c> e <c>IfcSlabStandardCase</c> viram
+        /// <c>IfcSlab</c>. Nulo quando nenhuma das duas traz classe.</summary>
         public static string Classe(string daInstancia, string doTipo)
         {
             string classe = LeituraDaArquitetura.ClassesIfc(daInstancia).Concat(LeituraDaArquitetura.ClassesIfc(doTipo))
                 .FirstOrDefault();
-            return classe != null && classe.EndsWith(SufixoDoTipoIfc, StringComparison.OrdinalIgnoreCase)
-                ? classe.Substring(0, classe.Length - SufixoDoTipoIfc.Length) : classe;
+            return classe == null ? null : SufixoIfc.Replace(classe, "");
         }
 
         /// <summary>A classe IFC vale onde a categoria do Revit é vaga demais. Nulo é o que não ocupa o pavimento: vazio,
@@ -103,9 +105,20 @@ namespace TrichesMEP.Hidro.Core.Shafts
         }
 
         private static bool NaoOcupaOPavimento(string classe) =>
-            classe.Equals(VazioIfc, StringComparison.OrdinalIgnoreCase) ||
+            classe.StartsWith(PrefixoDeVazioIfc, StringComparison.OrdinalIgnoreCase) ||
             classe.Equals(LeituraDaArquitetura.EspacoIfc, StringComparison.OrdinalIgnoreCase) ||
             classe.StartsWith(PrefixoDeRedeIfc, StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>Os nomes com que o vínculo IFC guarda se o elemento é estrutural: o do importador do Revit 2023 e o do IFC for
+        /// Revit, da versão 23.1 em diante. O conjunto é o da classe do elemento. Vazio no tipo que não precisa dizer.</summary>
+        /// <param name="doTipo">Os parâmetros do tipo, e não os da instância.</param>
+        public static IReadOnlyList<string> ParametrosEstruturais(TipoLido tipo, bool doTipo)
+        {
+            string conjunto = tipo == TipoLido.Piso ? "Pset_SlabCommon" : tipo == TipoLido.Parede ? "Pset_WallCommon" : null;
+            string sufixo = doTipo ? " Type" : "";
+            return conjunto == null ? Array.Empty<string>()
+                : new[] { $"LoadBearing({conjunto}{sufixo})", $"{conjunto}.LoadBearing{sufixo}" };
+        }
 
         /// <summary>O papel lê esse tipo. Dispensa medir o elemento, que é o que demora.</summary>
         public static bool Le(PapelDaFonte papel, TipoLido tipo) => PeloPapel[papel].Contains(tipo);

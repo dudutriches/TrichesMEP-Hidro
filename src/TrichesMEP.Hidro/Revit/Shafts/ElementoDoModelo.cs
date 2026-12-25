@@ -45,7 +45,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             // A laje de fundação também é Floor, e fica.
             TipoLido daCategoria = elemento is Floor ? TipoLido.Piso
                 : EhCortina(elemento as Wall) || paineisDeCortina.Contains(elemento.Id) ? TipoLido.Vao
-                : TipoPelaCategoria[(BuiltInCategory)elemento.Category.Id.IntegerValue];
+                : TipoPelaCategoria[Categoria(elemento)];
             return RegrasDaLeitura.Tipo(daCategoria, ClasseIfc(elemento));
         }
 
@@ -58,14 +58,19 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                     .SelectMany(parede => parede.CurtainGrid?.GetPanelIds() ?? Array.Empty<ElementId>()));
         }
 
-        /// <summary>Piso ou parede com função estrutural. Nulo quando o modelo não diz.</summary>
-        internal static bool? Estrutural(Element elemento)
+        /// <summary>Piso ou parede com função estrutural, como diz o parâmetro do Revit ou, sem ele, o do IFC, na instância e depois
+        /// no tipo. Nulo quando o modelo não diz.</summary>
+        internal static bool? Estrutural(Element elemento, TipoLido tipo)
         {
-            Parameter valor = elemento is Floor ? elemento.get_Parameter(BuiltInParameter.FLOOR_PARAM_IS_STRUCTURAL)
-                : elemento is Wall ? elemento.get_Parameter(BuiltInParameter.WALL_STRUCTURAL_SIGNIFICANT)
-                : elemento.LookupParameter("LoadBearing(Pset_WallCommon)");
-            if (!Preenchido(valor)) valor = TipoDoRevit(elemento)?.LookupParameter("LoadBearing(Pset_WallCommon Type)");
-            return Preenchido(valor) ? valor.AsInteger() == 1 : (bool?)null;
+            if (Categoria(elemento) == BuiltInCategory.OST_StructuralFoundation) return true; // a laje de fundação
+            Parameter doRevit = elemento is Floor ? elemento.get_Parameter(BuiltInParameter.FLOOR_PARAM_IS_STRUCTURAL)
+                : elemento is Wall ? elemento.get_Parameter(BuiltInParameter.WALL_STRUCTURAL_SIGNIFICANT) : null;
+            Element doTipo = TipoDoRevit(elemento);
+            Parameter valor = new[] { doRevit }
+                .Concat(RegrasDaLeitura.ParametrosEstruturais(tipo, doTipo: false).Select(elemento.LookupParameter))
+                .Concat(RegrasDaLeitura.ParametrosEstruturais(tipo, doTipo: true).Select(nome => doTipo?.LookupParameter(nome)))
+                .FirstOrDefault(Preenchido);
+            return valor == null ? (bool?)null : valor.AsInteger() == 1;
         }
 
         /// <summary>A escada, a parede cortina e a empilhada podem não ter corpo próprio: ele está nos lances, nos painéis e nas
@@ -75,6 +80,8 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             elemento is Stairs || elemento is CurtainSystem || elemento is Panel ||
             elemento is Wall parede && (parede.IsStackedWall || EhCortina(parede)) ||
             ClassesSemCorpo.Contains(ClasseIfc(elemento), StringComparer.OrdinalIgnoreCase);
+
+        private static BuiltInCategory Categoria(Element elemento) => (BuiltInCategory)elemento.Category.Id.IntegerValue;
 
         private static bool EhCortina(Wall parede) => parede?.WallType.Kind == WallKind.Curtain;
 

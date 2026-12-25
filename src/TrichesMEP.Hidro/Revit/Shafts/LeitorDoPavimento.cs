@@ -129,7 +129,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             // cobriria o poço.
             if (escada && !ElementoDoModelo.PodeNaoTerCorpo(elemento)) blocos = new[] { PrismaDoElemento.Juntar(blocos) };
             bool precisaDizer = origem.Papel == PapelDaFonte.ArqEEst && (tipo == TipoLido.Piso || tipo == TipoLido.Parede);
-            bool? estrutural = precisaDizer ? ElementoDoModelo.Estrutural(elemento) : null;
+            bool? estrutural = precisaDizer ? ElementoDoModelo.Estrutural(elemento, tipo) : null;
             double espessuraMm = blocos.Max(bloco => bloco.TopoMm) - blocos.Min(bloco => bloco.FundoMm);
             Guardar(origem, elemento, RegrasDaLeitura.Categorias(origem.Papel, tipo, estrutural, espessuraMm), blocos);
             if (tipo == TipoLido.Generico)

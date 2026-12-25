@@ -25,6 +25,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [InlineData("IfcWallType", null, "IfcWall")]
         [InlineData("IfcSlab.FLOOR", null, "IfcSlab")]
         [InlineData("IFCSLABTYPE", null, "IFCSLAB")]
+        [InlineData("IfcWallStandardCase", null, "IfcWall")]
+        [InlineData("IfcSlabElementedCase", null, "IfcSlab")]
         [InlineData("", "", null)]
         [InlineData(null, null, null)]
         public void ClasseVemDaInstanciaESemElaDoTipo(string daInstancia, string doTipo, string esperada)
@@ -36,6 +38,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
         [Theory]
         [InlineData("IfcOpeningElement")]
+        [InlineData("IfcOpening")] // o que sobra de IfcOpeningStandardCase
         [InlineData("IfcSpace")]
         [InlineData("IfcDistributionPort")]
         [InlineData("IfcDistributionFlowElement")]
@@ -53,7 +56,6 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [InlineData("IfcMember", TipoLido.Barra)]
         [InlineData("IfcColumn", TipoLido.PilarEstrutural)]
         [InlineData("IfcWall", TipoLido.Parede)]
-        [InlineData("IfcWallStandardCase", TipoLido.Parede)]
         [InlineData("IfcDoor", TipoLido.Vao)]
         [InlineData("IfcWindow", TipoLido.Vao)]
         [InlineData("IfcPlate", TipoLido.Vao)]
@@ -85,6 +87,20 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         public void FundacaoSoFicaComClasseDeLaje(string classe, TipoLido? esperado)
         {
             Assert.Equal(esperado, RegrasDaLeitura.Tipo(TipoLido.Fundacao, classe));
+        }
+
+        /// <summary>As variantes do IFC4 são a mesma classe. O vínculo do Revit põe quase todas em modelo genérico.</summary>
+        [Theory]
+        [InlineData("IfcSlabStandardCase", TipoLido.Piso)]
+        [InlineData("IfcSlabElementedCase", TipoLido.Piso)]
+        [InlineData("IfcWallStandardCase", TipoLido.Parede)]
+        [InlineData("IfcWallElementedCase", TipoLido.Parede)]
+        [InlineData("IfcBeamStandardCase", TipoLido.Viga)]
+        [InlineData("IfcColumnStandardCase", TipoLido.PilarEstrutural)]
+        [InlineData("IfcOpeningStandardCase", null)]
+        public void VarianteDoIfc4EhLidaComoAClasseDela(string classe, TipoLido? esperado)
+        {
+            Assert.Equal(esperado, RegrasDaLeitura.Tipo(TipoLido.Generico, RegrasDaLeitura.Classe(classe, null)));
         }
 
         // Categorias
@@ -137,6 +153,19 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             // nas outras fontes, a espessura não decide
             Assert.Equal("Laje", Lidas(PapelDaFonte.Est, TipoLido.Piso, estrutural, espessuraMm));
             Assert.Equal("Piso", Lidas(PapelDaFonte.Arq, TipoLido.Piso, estrutural, espessuraMm));
+        }
+
+        /// <summary>Primeiro o nome do importador do Revit 2023 e depois o do IFC for Revit, da versão 23.1 em diante.</summary>
+        [Theory]
+        [InlineData(TipoLido.Piso, false, "LoadBearing(Pset_SlabCommon)", "Pset_SlabCommon.LoadBearing")]
+        [InlineData(TipoLido.Piso, true, "LoadBearing(Pset_SlabCommon Type)", "Pset_SlabCommon.LoadBearing Type")]
+        [InlineData(TipoLido.Parede, false, "LoadBearing(Pset_WallCommon)", "Pset_WallCommon.LoadBearing")]
+        [InlineData(TipoLido.Parede, true, "LoadBearing(Pset_WallCommon Type)", "Pset_WallCommon.LoadBearing Type")]
+        [InlineData(TipoLido.Viga, false)]
+        [InlineData(TipoLido.Viga, true)]
+        public void ParametroEstruturalEhODoConjuntoDaClasse(TipoLido tipo, bool doTipo, params string[] esperados)
+        {
+            Assert.Equal(esperados, RegrasDaLeitura.ParametrosEstruturais(tipo, doTipo));
         }
 
         // Referência
