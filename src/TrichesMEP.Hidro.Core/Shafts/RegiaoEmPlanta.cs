@@ -21,6 +21,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         public IReadOnlyList<Ponto> Contorno { get; }
         public IReadOnlyList<IReadOnlyList<Ponto>> Furos { get; }
+        /// <summary>Os vértices do contorno e dos furos.</summary>
+        internal IEnumerable<Ponto> Quinas => Furos.Append(Contorno).SelectMany(borda => borda);
 
         /// <summary>Dentro do contorno e fora dos furos.</summary>
         public bool Contem(Ponto ponto) => ContemNoContorno(ponto) && !Furos.Any(f => ContornoImplantacao.Interior(ponto, f));
@@ -31,10 +33,27 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>Zero dentro da região; fora dela ou num furo, até a borda mais próxima.</summary>
         public double DistanciaMm(Ponto ponto) => Contem(ponto) ? 0 : AteABordaMm(ponto, comFuros: true);
 
+        /// <summary>Do segmento à região: zero quando ele encosta nela, a atravessa ou fica dentro.</summary>
+        public double DistanciaMm(Ponto de, Ponto ate)
+        {
+            double menorMm = Math.Min(DistanciaMm(de), DistanciaMm(ate));
+            if (menorMm == 0 || Sobrepoe(new[] { de, ate })) return 0;
+            // Sem se tocarem, o mais perto do meio do segmento é uma quina da região.
+            foreach (Ponto quina in Quinas)
+                menorMm = Math.Min(menorMm, Medida.Horizontal(quina, ContornoImplantacao.Projetar(quina, de, ate)));
+            return menorMm;
+        }
+
         /// <summary>A região contém o ponto ou fica a menos de <paramref name="alcanceMm"/> dele. A caixa envolvente recusa
         /// antes porque a grade de rotas faz esta pergunta para cada elemento em dezenas de milhares de células.</summary>
         public bool Cobre(Ponto ponto, double alcanceMm) => NaCaixa(ponto, alcanceMm) &&
             (alcanceMm > 0 ? DistanciaMm(ponto) < alcanceMm : Contem(ponto)); // a distância já é zero dentro da região
+
+        /// <summary>Algum ponto do segmento fica a menos de <paramref name="alcanceMm"/> da região.</summary>
+        public bool Cobre(Ponto de, Ponto ate, double alcanceMm) =>
+            Math.Max(de.X, ate.X) >= _minimo.X - alcanceMm && Math.Min(de.X, ate.X) <= _maximo.X + alcanceMm &&
+            Math.Max(de.Y, ate.Y) >= _minimo.Y - alcanceMm && Math.Min(de.Y, ate.Y) <= _maximo.Y + alcanceMm &&
+            DistanciaMm(de, ate) < alcanceMm;
 
         /// <summary>O círculo inteiro fica na região ou a menos de <paramref name="alcanceMm"/> dela. Nunca aceita um círculo que
         /// passa do alcance, mas pode negar um que não passa, como o que cabe entre os dois lados de um recorte: quem pergunta
