@@ -43,26 +43,12 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private static RegiaoEmPlanta RegiaoDe(PavimentoLido pavimento, string referencia) =>
             pavimento.Elementos.Single(e => e.Referencia == referencia).Regiao;
 
-        /// <summary>O eixo do tubo, com a cota, a cada 5 mm.</summary>
-        private static IEnumerable<Ponto> Eixo(Rota rota)
-        {
-            for (int i = 1; i < rota.Pontos.Count; i++)
-            {
-                Ponto de = rota.Pontos[i - 1], ate = rota.Pontos[i];
-                int partes = Math.Max(1, (int)Math.Ceiling(Math.Sqrt(Math.Pow(ate.X - de.X, 2) + Math.Pow(ate.Y - de.Y, 2)) / 5));
-                for (int k = 0; k < partes; k++)
-                    yield return new Ponto(de.X + (ate.X - de.X) * k / partes, de.Y + (ate.Y - de.Y) * k / partes,
-                        de.Z + (ate.Z - de.Z) * k / partes);
-            }
-            yield return rota.Pontos[rota.Pontos.Count - 1];
-        }
-
         private static double MenorDistanciaMm(Rota rota, RegiaoEmPlanta regiao) =>
-            Eixo(rota).Min(p => regiao.DistanciaMm(new Ponto(p.X, p.Y, 0)));
+            PredioFicticio.Eixo(rota.Pontos).Min(p => regiao.DistanciaMm(new Ponto(p.X, p.Y, 0)));
 
         /// <summary>A menos de 85 mm em planta do que limita a altura, o eixo fica 85 mm abaixo dele.</summary>
         private static void AssertPassaPorBaixo(Rota rota, RegiaoEmPlanta regiao, double fundoMm) =>
-            Assert.All(Eixo(rota).Where(p => regiao.DistanciaMm(new Ponto(p.X, p.Y, 0)) < AlcanceMm),
+            Assert.All(PredioFicticio.Eixo(rota.Pontos).Where(p => regiao.DistanciaMm(new Ponto(p.X, p.Y, 0)) < AlcanceMm),
                 p => Assert.True(p.Z <= fundoMm - AlcanceMm + ToleranciaMm, $"eixo em {p.Z:0.0} mm, em ({p.X:0}; {p.Y:0})"));
 
         // ---- Da prumada ao primeiro centro ----
@@ -160,7 +146,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             PavimentoLido pavimento = PredioFicticio.Com(Bloco("P2", CategoriaDoPrisma.Pilar, 3000, 1000, 3200, 1400));
             RegiaoEmPlanta pilar = RegiaoDe(pavimento, "P2");
             Rota rota = RotaDe(Buscar(pavimento, Em(3100, 1370)).Ate(Shaft(6050)));
-            List<bool> dentro = Eixo(rota).Select(p => pilar.DistanciaMm(new Ponto(p.X, p.Y, 0)) == 0).ToList();
+            List<bool> dentro = PredioFicticio.Eixo(rota.Pontos).Select(p => pilar.DistanciaMm(new Ponto(p.X, p.Y, 0)) == 0).ToList();
             Assert.Equal(1, Enumerable.Range(1, dentro.Count - 1).Count(i => dentro[i] != dentro[i - 1]));
         }
 

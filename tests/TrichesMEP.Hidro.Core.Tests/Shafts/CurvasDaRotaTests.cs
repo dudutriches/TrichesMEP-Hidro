@@ -81,9 +81,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 new Prisma("L1", CategoriaDoPrisma.Laje, emL, 3000, 3150), new Prisma("F1", CategoriaDoPrisma.Forro, emL, 2500, 2550),
             });
             Rota rota = Rotear(pavimento, Em(3950, 6050), Em(8050, 2950));
-            Assert.All(Enumerable.Range(1, rota.Pontos.Count - 1).SelectMany(i => Enumerable.Range(1, 99).Select(k =>
-                Em(rota.Pontos[i - 1].X + (rota.Pontos[i].X - rota.Pontos[i - 1].X) * k / 100,
-                    rota.Pontos[i - 1].Y + (rota.Pontos[i].Y - rota.Pontos[i - 1].Y) * k / 100))),
+            Assert.All(PredioFicticio.Eixo(rota.Pontos),
                 eixo => Assert.True(pavimento.SobOTeto(eixo), $"({eixo.X:0}; {eixo.Y:0}) fica fora do prédio"));
         }
 

@@ -63,7 +63,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         {
             double alcanceMm = raioMm + FolgaMm;
             List<Prisma> forros = elementos.Where(e => e.Categoria == CategoriaDoPrisma.Forro).ToList();
-            foreach (Ponto p in Eixo(vertices))
+            foreach (Ponto p in PredioFicticio.Eixo(vertices))
                 foreach (Prisma forro in forros.Where(f => f.Regiao.Cobre(Planta(p), alcanceMm - ToleranciaMm)))
                     if (p.Z < forro.TopoMm + alcanceMm - ToleranciaMm)
                         return $"tubo {p.Z - raioMm - forro.TopoMm:0.0} mm acima do forro em ({p.X:0}; {p.Y:0}; {p.Z:0})";
@@ -77,7 +77,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         {
             double alcanceMm = raioMm + FolgaMm;
             List<Prisma> forros = elementos.Where(e => e.Categoria == CategoriaDoPrisma.Forro).ToList();
-            List<Ponto> eixo = Eixo(vertices);
+            List<Ponto> eixo = PredioFicticio.Eixo(vertices);
             foreach (Prisma e in elementos.Except(forros).Where(e => e.TopoMm > forros.Min(f => f.TopoMm)))
             {
                 double maximoMm = e.Categoria == CategoriaDoPrisma.Escada ? double.NegativeInfinity : e.FundoMm - alcanceMm;
@@ -102,26 +102,11 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         {
             List<Ponto> vertices = rota.Pontos.ToList();
             Ponto ponta = vertices[daPrumada ? vertices.Count - 1 : 0];
-            double quedaMm = DistanciaMm(ponta, noShaft) * declividade / 100;
+            double quedaMm = PredioFicticio.DistanciaMm(ponta, noShaft) * declividade / 100;
             vertices.Insert(daPrumada ? vertices.Count : 0, new Ponto(noShaft.X, noShaft.Y, ponta.Z + (daPrumada ? -quedaMm : quedaMm)));
             return vertices;
         }
 
-        /// <summary>O eixo do tubo a cada 5 mm.</summary>
-        private static List<Ponto> Eixo(IReadOnlyList<Ponto> vertices)
-        {
-            var eixo = new List<Ponto> { vertices[0] };
-            for (int i = 1; i < vertices.Count; i++)
-            {
-                Ponto de = vertices[i - 1], ate = vertices[i];
-                int partes = Math.Max(1, (int)Math.Ceiling(DistanciaMm(de, ate) / 5));
-                eixo.AddRange(Enumerable.Range(1, partes).Select(k => new Ponto(de.X + (ate.X - de.X) * k / partes,
-                    de.Y + (ate.Y - de.Y) * k / partes, de.Z + (ate.Z - de.Z) * k / partes)));
-            }
-            return eixo;
-        }
-
-        private static double DistanciaMm(Ponto a, Ponto b) => Math.Sqrt(Math.Pow(b.X - a.X, 2) + Math.Pow(b.Y - a.Y, 2));
         private static Ponto Planta(Ponto p) => new Ponto(p.X, p.Y, 0);
 
         /// <summary>Prédio de 9 × 9 m, em qualquer ângulo: degrau de laje e de forro, vigas, pilares e paredes de 40 a 600 mm, elemento
@@ -185,7 +170,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             {
                 int face = _sorteio.Next(contorno.Count);
                 Ponto de = contorno[face], ate = contorno[(face + 1) % contorno.Count];
-                double naFace = _sorteio.NextDouble(), daFace = Entre(1, 150) / DistanciaMm(de, ate);
+                double naFace = _sorteio.NextDouble(), daFace = Entre(1, 150) / PredioFicticio.DistanciaMm(de, ate);
                 return new Ponto(de.X + (ate.X - de.X) * naFace + (ate.Y - de.Y) * daFace,
                     de.Y + (ate.Y - de.Y) * naFace - (ate.X - de.X) * daFace, 0);
             }
