@@ -147,7 +147,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// quantidade. Nulo no que o papel lê e no que é da outra disciplina.</summary>
         public static string NaoLido(PapelDaFonte papel, TipoLido tipo) => (papel, tipo) switch
         {
-            (PapelDaFonte.ArqEEst, TipoLido.Generico) => "modelos genéricos não lidos",
+            (PapelDaFonte.ArqEEst, TipoLido.Generico) =>
+                "o papel ARQ e EST não lê modelo genérico sem classe IFC conhecida. Se algum é obstáculo, marque a área dele em Sem " +
+                "shaft e sem tubo. Não lidos",
             (PapelDaFonte.Arq, TipoLido.Viga or TipoLido.PilarEstrutural or TipoLido.Rampa) =>
                 "o papel ARQ não lê viga, pilar estrutural nem rampa. Se eles são a estrutura do prédio, escolha ARQ e EST. Não lidos",
             (PapelDaFonte.Est or PapelDaFonte.ArqEEst, TipoLido.Telhado) =>

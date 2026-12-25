@@ -63,7 +63,7 @@ O comando roda numa planta de piso do **pavimento analisado**: onde o shaft fica
 2. **Prumadas:** o usuário seleciona tubos verticais ou clica em pontos de chegada, com DN e rede.
 3. **Áreas:** o usuário escolhe regiões preenchidas já desenhadas na vista e dá um papel a cada uma:
    - *Sem shaft*: circulação, ou vaga que o modelo não traz. O tubo pode passar. A vaga da ARQ entra sozinha. [usuario]
-   - *Sem shaft e sem tubo*: escada, antecâmara e o duto dela, e elevador. Sala e dormitório podem entrar, pelo ruído. [NBR 8160, 4.1.8] Sem nenhuma área dessas marcada, a análise avisa: "Nenhuma área sem tubo foi marcada: a rota pode passar por elevador, antecâmara e o duto dela. Só a escada modelada bloqueia sozinha." [chamada do Claude]
+   - *Sem shaft e sem tubo*: escada, antecâmara e o duto dela, e elevador. Sala e dormitório podem entrar, pelo ruído. [NBR 8160, 4.1.8] Sem nenhuma área dessas marcada, a análise avisa: "Nenhuma área sem tubo foi marcada: a rota pode passar por elevador, antecâmara e o duto dela. Só a escada modelada bloqueia sozinha: marque os outros em Sem shaft e sem tubo." [chamada do Claude]
    - *Destino*: aonde o trecho 2 chega. É opcional.
 4. **Alturas:** a janela mostra o que leu e pede o que faltou.
 5. **Analisar:** a lista mostra os locais em ordem e, à parte, os descartados. Selecionar uma linha desenha o shaft e as rotas na planta.
@@ -164,7 +164,7 @@ Sugestão editável, com os tubos em fila: largura = soma dos diâmetros externo
 - **Perfil:** o eixo desce com a declividade e nunca volta a subir. Sob laje ou viga, fica no máximo em fundo do elemento − raio externo − 30 mm: o tubo já chega a essa altura um passo antes de entrar na folga do elemento, e só desce do forro mais alto um passo depois de sair de cima dele.
 - **Sobra de queda:** menor distância, ao longo do tubo inteiro, entre o eixo e o eixo mais baixo permitido. Da última célula em diante, dentro do shaft, não há forro, e a queda dali não tira sobra. De 0 a 20 mm, o local recebe aviso. [chamada do Claude]
 - **Rebaixo do forro:** a prumada que não chega a um local com o forro de hoje é traçada de novo até ele, com o forro do pavimento analisado, lido ou informado, 300 mm mais baixo. Se chega, o local fica na lista com a sobra negativa, que é quanto falta, e com o aviso "O forro teria de baixar 136 mm.", arredondado para cima ao milímetro. Ele pode ser inserido. Se nem assim chega, o local é descartado. Quem já tem rota fica com ela. O forro do pavimento de baixo não baixa: sem queda até o destino, o local é descartado. [usuario]
-- **Entreforro de baixo:** quando a saída do tubo não cabe no maior entreforro do pavimento de baixo, a análise avisa quanto falta. [chamada do Claude]
+- **Entreforro de baixo:** quando a saída do tubo não cabe no maior entreforro do pavimento de baixo, a análise avisa quanto falta e manda baixar o forro de lá ou tirar o destino. [chamada do Claude]
 
 Exemplo que vira teste, com DN 100 (externo 110), laje a 3,000 m, topo do forro a 2,550 m e 1%:
 

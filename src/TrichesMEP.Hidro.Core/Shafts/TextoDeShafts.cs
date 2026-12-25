@@ -14,7 +14,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public const string AnaliseDesatualizada = "A análise ficou desatualizada. Analise de novo.";
 
         /// <summary>Tudo o que a grade de rotas bloqueia.</summary>
-        private const string OQueFechaOCaminho =
+        internal const string OQueFechaOCaminho =
             "a laje, o forro, viga, pilar, parede estrutural, modelo genérico, escada e área sem tubo";
         private const string EntrePartes = "   ", NenhumServiu = "Nenhum local serviu.";
         // A partir do leste, em sentido anti-horário, a cada 45°.
@@ -66,8 +66,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (comRota.Count < 2) return null;
             // A mesma fila do menor shaft que encosta: a folga entre os tubos e nas pontas.
             double livresMm = Math.Ceiling(Medida.SemRuido(DimensoesDoShaft.MenorQueEncosta(comRota).LarguraMm));
-            return "Cada prumada tem a rota calculada sozinha, e duas podem passar pelo mesmo lugar. Lado a lado, os " +
-                $"{comRota.Count} tubos pedem {Numero(livresMm)} mm livres no entreforro.";
+            return "Cada prumada tem a rota calculada sozinha, e duas podem passar pelo mesmo lugar: confira onde elas se juntam. " +
+                $"Lado a lado, os {comRota.Count} tubos pedem {Numero(livresMm)} mm livres no entreforro.";
         }
 
         /// <summary>O apoio e a face, que é para onde olha a frente do shaft: norte é +Y do modelo, e leste, +X.</summary>
@@ -173,7 +173,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             var maior = descartados.GroupBy(l => l.Verificacao.Motivo).OrderByDescending(g => g.Count()).ThenBy(g => g.Key).FirstOrDefault();
             return maior == null ? NenhumServiu
-                : $"{NenhumServiu} Motivo mais comum: {NomeCurto(maior.Key)} ({maior.Count()} de {descartados.Count}).";
+                : $"{NenhumServiu} Motivo mais comum: {NomeCurto(maior.Key)} ({maior.Count()} de {descartados.Count}). Veja cada um em " +
+                    "Descartados ou use Meu ponto.";
         }
 
         /// <summary>Para a inserção que não mudou o modelo. A recusa já vem escrita para o usuário; das outras falhas sai só a

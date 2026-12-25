@@ -76,7 +76,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             FaltaAlturaAteALaje = pavimento.LajesDoTeto.Count == 0 && informadas.AlturaAteALajeMm == null;
             var avisos = new List<string>();
             if (_pisos.Count == 0 || amostras.Any(p => PisoLido(p) == null))
-                avisos.Add("Onde não há piso acabado lido, as alturas partem da cota do nível.");
+                avisos.Add("Onde não há piso acabado lido, as alturas partem da cota do nível. Confira se ela é a do piso acabado.");
             if (Entreforro?.MinimoMm <= 0)
                 avisos.Add("Em parte do pavimento, o forro fica acima do fundo da laje: confira as alturas.");
             Avisos = avisos.AsReadOnly();

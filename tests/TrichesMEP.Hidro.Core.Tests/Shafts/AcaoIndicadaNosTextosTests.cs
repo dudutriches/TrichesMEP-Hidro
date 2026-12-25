@@ -301,7 +301,11 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private static void AssertMeuPontoResolve(PavimentoLido predio, PrumadaDeEntrada[] prumadas, double graus) => Assert.True(MeuPonto(
             Analisar(predio, prumadas, DimensoesDoShaft.Sugerir(prumadas), Girado(new Ponto(3000, 2000, 0), graus))).Viavel);
 
-        private const string SemTubo = "área sem tubo";
+        private const string SemTubo = "área sem tubo", NaGrade = "a laje, o forro, viga, pilar, parede estrutural, modelo genérico, " +
+            "escada e área sem tubo.";
+
+        public static IEnumerable<object[]> OQueAGradeBloqueia() =>
+            new[] { "laje", "forro", "viga", "pilar", "parede estrutural", "modelo genérico", "escada", SemTubo }.Select(o => new object[] { o });
 
         /// <summary>O prédio com uma faixa de 1 m, de fachada a fachada, em que só isto muda.</summary>
         private static PavimentoLido ComFaixa(string oQue)
@@ -325,23 +329,17 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             };
         }
 
+        private static RegiaoEmPlanta SemTuboNaFaixa(string oQue) =>
+            oQue == SemTubo ? new RegiaoEmPlanta(PredioFicticio.Retangulo(3000, 0, 4000, 8000)) : null;
+
         /// <summary>Cada coisa que o texto manda conferir tira a rota sozinha. Sem ela, no mesmo prédio, a rota volta.</summary>
         [Theory]
-        [InlineData("laje")]
-        [InlineData("forro")]
-        [InlineData("viga")]
-        [InlineData("pilar")]
-        [InlineData("parede estrutural")]
-        [InlineData("modelo genérico")]
-        [InlineData("escada")]
-        [InlineData(SemTubo)]
+        [MemberData(nameof(OQueAGradeBloqueia))]
         public void SemRotaMandaConferirOQueFechaOCaminho(string oQue)
         {
-            const string aConferir = "a laje, o forro, viga, pilar, parede estrutural, modelo genérico, escada e área sem tubo. " +
-                "A busca pode não ver passagem de menos de 27 cm.";
-            Assert.Contains(oQue, aConferir);
-            RegiaoEmPlanta Area(double x0, double y0, double x1, double y1) => new RegiaoEmPlanta(PredioFicticio.Retangulo(x0, y0, x1, y1));
-            RegiaoEmPlanta semTubo = oQue == SemTubo ? Area(3000, 0, 4000, 8000) : null, destino = Area(8000, 1000, 9000, 2000);
+            Assert.Contains(oQue, NaGrade);
+            const string aConferir = NaGrade + " A busca pode não ver passagem de menos de 27 cm.";
+            RegiaoEmPlanta semTubo = SemTuboNaFaixa(oQue), destino = new RegiaoEmPlanta(PredioFicticio.Retangulo(8000, 1000, 9000, 2000));
             PrumadaDeEntrada[] prumadas = Prumadas(1);
             LocalAnalisado AteOShaft(PavimentoLido predio, RegiaoEmPlanta area) =>
                 MeuPonto(Analisar(predio, prumadas, DimensoesDoShaft.Sugerir(prumadas), new Ponto(6000, 2000, 0), semTubo: area));
@@ -355,6 +353,61 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 TextoDeShafts.DoMotivo(AteODestino(ComFaixa(oQue), semTubo)));
             Assert.True(AteOShaft(PredioFicticio.Padrao(), null).Viavel);
             Assert.True(AteODestino(PredioFicticio.Padrao(), null).Viavel);
+        }
+
+        /// <summary>No meio da mesma faixa, a prumada não tem para onde sair: a borda fica a 500 mm, e a folga do tubo pede mais 85.
+        /// </summary>
+        [Theory]
+        [MemberData(nameof(OQueAGradeBloqueia))]
+        public void PrumadaPresaMandaConferirOQueAPrende(string oQue)
+        {
+            var prumadas = new[] { new PrumadaDeEntrada("TQ-1", RedeDaPrumada.Esgoto, new Ponto(3500, 1000, 0), 100, TuboMm, null) };
+            ResultadoDaAnalise Com(PavimentoLido predio, RegiaoEmPlanta semTubo) =>
+                Analisar(predio, prumadas, DimensoesDoShaft.Sugerir(prumadas), semTubo: semTubo);
+
+            Assert.Equal("Prumada presa, sem espaço livre para o tubo por perto: TQ-1. Confira ali " + NaGrade,
+                Assert.Throws<InvalidOperationException>(() => Com(ComFaixa(oQue), SemTuboNaFaixa(oQue))).Message);
+            Assert.NotEmpty(Com(PredioFicticio.Padrao(), null).Locais);
+        }
+
+        /// <summary>O tubo de 110 pede 220 mm na saída: 80 da descida da curva e a folga do forro. Com menos de 170, as duas folgas,
+        /// ele nem entra. Do shaft ao destino são 2,7 m: mais 27 mm.</summary>
+        [Theory]
+        [InlineData(160, "O tubo não cabe em nenhum destino. ")]
+        [InlineData(200, "")]
+        public void EntreforroDeBaixoMandaBaixarOForroOuTirarODestino(double entreforroMm, string recusa)
+        {
+            var destino = new RegiaoEmPlanta(PredioFicticio.Retangulo(8000, 3000, 9000, 4000));
+            PrumadaDeEntrada[] prumadas = Prumadas(1);
+            ResultadoDaAnalise Com(double lidoMm, RegiaoEmPlanta para) => Analisar(PredioFicticio.Padrao(), prumadas,
+                DimensoesDoShaft.Sugerir(prumadas), abaixo: Embaixo(PredioFicticio.Com(Forro(3000 - lidoMm))), destino: para);
+            string Texto(double lidoMm, RegiaoEmPlanta para)
+            {
+                try { return Com(lidoMm, para).Avisos.SingleOrDefault(a => a.Contains("entreforro")); }
+                catch (InvalidOperationException recusado) { return recusado.Message; }
+            }
+
+            Assert.Equal($"{recusa}O maior entreforro do pavimento de baixo tem {entreforroMm} mm. O tubo de 110 mm precisa de 220 mm na " +
+                "saída e de mais 10 mm por metro de rota. Baixe o forro de lá ou tire o destino.", Texto(entreforroMm, destino));
+            Assert.Null(Texto(220, destino));
+            Assert.Contains(Com(250, destino).Locais, l => l.Viavel);
+            Assert.Null(Texto(entreforroMm, null));
+            Assert.Contains(Com(entreforroMm, null).Locais, l => l.Viavel);
+        }
+
+        /// <summary>O entreforro tem 150 mm, e o tubo de 110 pede 220 na saída: faltam 70, mais a queda dos 4 m de rota. No shaft do
+        /// tamanho do tubo, só uma célula serve de chegada.</summary>
+        [Theory]
+        [InlineData(1, 110)]
+        [InlineData(1.01, 111)] // 110,4
+        public void ForroNaMedidaDoAvisoTiraOAviso(double declividadePercentual, double rebaixoMm)
+        {
+            var prumadas = new[] { new PrumadaDeEntrada("TQ-1", RedeDaPrumada.Esgoto, new Ponto(1050, 1050, 0), 100, TuboMm, declividadePercentual) };
+            string Aviso(double topoDoForroMm) => MeuPonto(Analisar(PredioFicticio.Com(Forro(topoDoForroMm)), prumadas,
+                new DimensoesDoShaft(TuboMm, TuboMm), new Ponto(5050, 1050, 0))).Avisos.SingleOrDefault(a => a.StartsWith("O forro"));
+
+            Assert.Equal($"O forro teria de baixar {rebaixoMm} mm.", Aviso(2850));
+            Assert.Null(Aviso(2850 - rebaixoMm));
         }
 
         /// <summary>O eixo do tubo de 110 parte de 2865 e fica no mínimo 85 mm acima do forro. Com ele em 2800, 30 cm mais baixo, há

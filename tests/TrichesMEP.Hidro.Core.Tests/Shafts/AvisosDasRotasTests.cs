@@ -57,8 +57,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [InlineData("101.6 101.6", 2, 294)] // 293,2, para cima
         [InlineData("110 v110 110", 2, 310)]
         public void MaisDeUmaRotaDizQuantoOsTubosPedemLadoALado(string externosMm, int tubos, int livresMm) =>
-            Assert.Contains("Cada prumada tem a rota calculada sozinha, e duas podem passar pelo mesmo lugar. Lado a lado, os " +
-                $"{tubos} tubos pedem {livresMm} mm livres no entreforro.", ComTubosDe(externosMm).Avisos);
+            Assert.Contains("Cada prumada tem a rota calculada sozinha, e duas podem passar pelo mesmo lugar: confira onde elas se juntam. " +
+                $"Lado a lado, os {tubos} tubos pedem {livresMm} mm livres no entreforro.", ComTubosDe(externosMm).Avisos);
 
         [Theory]
         [InlineData("110")]

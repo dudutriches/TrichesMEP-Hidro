@@ -123,24 +123,26 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var avisos = new List<string>();
             bool sobreALaje = _analisado.SobreOPiso(contato, aberturaConta: false);
             bool noContorno = sobreALaje || _analisado.SobreOPiso(contato, aberturaConta: true);
-            if (noContorno && !sobreALaje) avisos.Add("Abertura existente na laje");
+            if (noContorno && !sobreALaje) avisos.Add("Abertura existente na laje. Confira se ela está livre.");
             // Só a que entra no shaft: o justo encosta na parede leve, e a mesma parede continua embaixo.
             Ponto[] descidaNoShaft = local.Recuado(RecuoDeContatoMm + Math.Max(0, avanco.NaLarguraMm),
                 RecuoDeContatoMm + Math.Max(0, avanco.NaProfundidadeMm));
             avisos.AddRange(_paredesLevesAbaixo.Where(p => p.Regiao.Sobrepoe(descidaNoShaft))
-                .Select(p => "Parede no pavimento de baixo: " + p.Referencia));
+                .Select(p => $"Parede no pavimento de baixo: {p.Referencia}. Combine com a arquitetura."));
             avisos.AddRange(_analisado.LajesNoMeio.Where(l => l.Regiao.Sobrepoe(contato))
-                .Select(l => "Laje no meio do pavimento: " + l.Referencia));
+                .Select(l => $"Laje no meio do pavimento: {l.Referencia}. Combine o furo com a estrutura."));
             if (local.Apoio == null) avisos.Add("Solto no ambiente: pede aval da ARQ");
-            avisos.AddRange(_paredesFinas.Where(p => p.Regiao.Sobrepoe(contato)).Select(p => "Sobre parede fina: " + p.Referencia));
+            avisos.AddRange(_paredesFinas.Where(p => p.Regiao.Sobrepoe(contato))
+                .Select(p => $"Sobre parede fina: {p.Referencia}. Combine com a arquitetura."));
             Ponto[] alcanceEmbaixo = local.Recuado(-ApoioEmbaixoMm, -ApoioEmbaixoMm);
             if (_apoiosAbaixo != null && !_apoiosAbaixo.Any(a => a.Regiao.Sobrepoe(alcanceEmbaixo)))
-                avisos.Add("Sem pilar nem parede embaixo: a prumada fica solta no pavimento de baixo.");
+                avisos.Add("Sem pilar nem parede embaixo: a prumada fica solta no pavimento de baixo. Marque um destino ou combine com a " +
+                    "arquitetura.");
             // Já inserido é só o que está no mesmo lugar: o que apenas sobrepõe continua livre para ser escolhido.
             string jaInserido = null;
             foreach (ShaftExistente sugerido in _sugeridos)
                 if (local.Coincide(sugerido.Retangulo)) jaInserido = jaInserido ?? sugerido.Codigo;
-                else if (local.Sobrepoe(sugerido.Retangulo)) avisos.Add("Sobrepõe o shaft sugerido " + sugerido.Codigo);
+                else if (local.Sobrepoe(sugerido.Retangulo)) avisos.Add(DoSobreposto(sugerido.Codigo));
 
             // Do lado de fora da fachada não há entreforro.
             string foraDe = !noContorno ? "laje do pavimento" : !_analisado.SobOTeto(contato) ? "laje do teto" : null;
@@ -153,6 +155,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 tamanhoQueResolve: tamanhoQueResolve,
                 noMeioDoPavimento: impedimento.Motivo == MotivoDeDescarte.Obstruido && impedimento.SoNaDescida);
         }
+
+        // O código pode estar vazio na família.
+        private static string DoSobreposto(string codigo) =>
+            $"Sobrepõe {(string.IsNullOrEmpty(codigo) ? "um shaft sugerido" : "o shaft sugerido " + codigo)}. Se este local vale, " +
+            "marque o outro como Descartado.";
 
         /// <summary>Com o motivo Nenhum quando nada impede.</summary>
         private (MotivoDeDescarte Motivo, string Referencia, RegiaoEmPlanta Regiao, bool SoNaDescida) PrimeiroImpedimento(

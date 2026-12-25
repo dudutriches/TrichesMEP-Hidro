@@ -257,8 +257,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         {
             var descartados = Enumerable.Range(1, 41).Select(i => Reprovado(MotivoDeDescarte.PortaOuJanela, $"Porta {i}"))
                 .Concat(Enumerable.Repeat(Reprovado(MotivoDeDescarte.Obstruido, "Pilar 1"), 19)).ToList();
-            Assert.Equal("Nenhum local serviu. Motivo mais comum: na frente de porta ou janela (41 de 60).",
-                TextoDeShafts.DoMotivoMaisFrequente(descartados));
+            Assert.Equal("Nenhum local serviu. Motivo mais comum: na frente de porta ou janela (41 de 60). Veja cada um em Descartados " +
+                "ou use Meu ponto.", TextoDeShafts.DoMotivoMaisFrequente(descartados));
             // as duas lajes contam juntas
             Assert.Contains("fora do contorno da laje (2 de 3)", TextoDeShafts.DoMotivoMaisFrequente(new[]
             {
@@ -277,8 +277,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [InlineData(MotivoDeDescarte.SemFolga, "estrutura a menos de 3 cm do tubo")]
         [InlineData(MotivoDeDescarte.SemRota, "nenhuma rota encontrada")]
         [InlineData(MotivoDeDescarte.SemQueda, "nenhuma rota com queda encontrada")]
-        public void CadaMotivoTemUmNomeCurto(MotivoDeDescarte motivo, string esperado) => Assert.Equal(
-            $"Nenhum local serviu. Motivo mais comum: {esperado} (1 de 1).",
+        public void CadaMotivoTemUmNomeCurto(MotivoDeDescarte motivo, string esperado) => Assert.StartsWith(
+            $"Nenhum local serviu. Motivo mais comum: {esperado} (1 de 1). ",
             TextoDeShafts.DoMotivoMaisFrequente(new[] { Reprovado(motivo, "X1") }));
 
         [Fact]

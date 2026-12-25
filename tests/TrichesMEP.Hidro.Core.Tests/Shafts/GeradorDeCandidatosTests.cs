@@ -10,9 +10,13 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
     public sealed class GeradorDeCandidatosTests
     {
         private const string Solto = "Solto no ambiente: pede aval da ARQ";
-        private const string SobreParedeFina = "Sobre parede fina: W8";
+        private const string SobreParedeFina = "Sobre parede fina: W8. Combine com a arquitetura.";
+        private const string Abertura = "Abertura existente na laje. Confira se ela está livre.";
+        private const string SobrepoeOutro = "Sobrepõe o shaft sugerido SH-02. Se este local vale, marque o outro como Descartado.";
+        private const string ParedeEmbaixo = "Parede no pavimento de baixo: W9. Combine com a arquitetura.";
         private const string DoPavimento = "laje do pavimento", DoTeto = "laje do teto";
-        internal const string SemApoioEmbaixo = "Sem pilar nem parede embaixo: a prumada fica solta no pavimento de baixo.";
+        internal const string SemApoioEmbaixo = "Sem pilar nem parede embaixo: a prumada fica solta no pavimento de baixo. Marque um " +
+            "destino ou combine com a arquitetura.";
 
         private static readonly DimensoesDoShaft Lado210 = new DimensoesDoShaft(210, 210);
         private static readonly DimensoesDoShaft Fila530 = new DimensoesDoShaft(530, 210);
@@ -934,7 +938,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 new[] { PredioFicticio.Retangulo(1500, 1500, 2000, 2000) }), -150, 0);
             VerificacaoDoLocal verificacao = NoAmbienteDe(GeradorCom(lajeComFuro));
             AssertLivre(verificacao);
-            Assert.Equal(new[] { "Abertura existente na laje", Solto }, verificacao.Avisos);
+            Assert.Equal(new[] { Abertura, Solto }, verificacao.Avisos);
         }
 
         /// <summary>O piso que pode ser laje, sem outra no lugar, é laje em tudo: aqui, na abertura e no contorno.</summary>
@@ -946,7 +950,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 fundoMm, fundoMm + 150);
             VerificacaoDoLocal verificacao = NoAmbienteDe(GeradorCom(ComFuro("L0", -150), ComFuro("L1", 3000)));
             AssertLivre(verificacao);
-            Assert.Equal(new[] { "Abertura existente na laje", Solto }, verificacao.Avisos);
+            Assert.Equal(new[] { Abertura, Solto }, verificacao.Avisos);
         }
 
         [Theory]
@@ -1089,7 +1093,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 NoAmbienteDe(Gerador(existentes: new[] { NoMesmoLugar("SH-02", SituacaoDoShaft.Sugerido, deslocadoMm) }));
             AssertLivre(verificacao);
             Assert.Equal(mesmoLugar ? "SH-02" : null, verificacao.JaInserido);
-            Assert.Equal(mesmoLugar ? new[] { Solto } : new[] { Solto, "Sobrepõe o shaft sugerido SH-02" }, verificacao.Avisos);
+            Assert.Equal(mesmoLugar ? new[] { Solto } : new[] { Solto, SobrepoeOutro }, verificacao.Avisos);
         }
 
         [Fact]
@@ -1102,7 +1106,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             });
             VerificacaoDoLocal verificacao = NoAmbienteDe(Gerador(existentes: new[] { sugerido }));
             Assert.Null(verificacao.JaInserido);
-            Assert.Equal(new[] { Solto, "Sobrepõe o shaft sugerido SH-02" }, verificacao.Avisos);
+            Assert.Equal(new[] { Solto, SobrepoeOutro }, verificacao.Avisos);
         }
 
         [Fact]
@@ -1121,7 +1125,11 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             VerificacaoDoLocal verificacao = NoAmbienteDe(Gerador(existentes: new[] { Existente("SH-02", SituacaoDoShaft.Sugerido) }));
             AssertLivre(verificacao);
             Assert.Null(verificacao.JaInserido);
-            Assert.Equal(new[] { Solto, "Sobrepõe o shaft sugerido SH-02" }, verificacao.Avisos);
+            Assert.Equal(new[] { Solto, SobrepoeOutro }, verificacao.Avisos);
+
+            // O código pode ter sido apagado na família.
+            Assert.Contains("Sobrepõe um shaft sugerido. Se este local vale, marque o outro como Descartado.",
+                NoAmbienteDe(Gerador(existentes: new[] { Existente("", SituacaoDoShaft.Sugerido) })).Avisos);
         }
 
         [Fact]
@@ -1212,7 +1220,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             VerificacaoDoLocal verificacao =
                 NoAmbienteDe(GeradorCom(Bloco("L5", CategoriaDoPrisma.Laje, inicioMm, 0, 4000, 8000, 1500, 1650)));
             AssertLivre(verificacao);
-            Assert.Equal(avisa ? new[] { "Laje no meio do pavimento: L5", Solto } : new[] { Solto }, verificacao.Avisos);
+            Assert.Equal(avisa ? new[] { "Laje no meio do pavimento: L5. Combine o furo com a estrutura.", Solto } : new[] { Solto },
+                verificacao.Avisos);
         }
 
         [Theory]
@@ -1301,7 +1310,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             VerificacaoDoLocal verificacao =
                 NoAmbienteDe(Gerador(abaixo: Abaixo(Bloco("W9", CategoriaDoPrisma.ParedeLeve, 1950, 0, 2050, 8000, -3150, -150))));
             AssertLivre(verificacao);
-            Assert.Equal(new[] { "Parede no pavimento de baixo: W9", Solto }, verificacao.Avisos);
+            Assert.Equal(new[] { ParedeEmbaixo, Solto }, verificacao.Avisos);
         }
 
         [Theory]
@@ -1310,7 +1319,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         public void ParedeLeveAbaixoAte20mmNaoAvisa(double avancoMm, bool avisa)
         {
             Prisma parede = Bloco("W9", CategoriaDoPrisma.ParedeLeve, 2105 - avancoMm, 0, 2300, 8000, -3150, -150);
-            Assert.Equal(avisa, NoAmbienteDe(Gerador(abaixo: Abaixo(parede))).Avisos.Contains("Parede no pavimento de baixo: W9"));
+            Assert.Equal(avisa, NoAmbienteDe(Gerador(abaixo: Abaixo(parede))).Avisos.Contains(ParedeEmbaixo));
         }
 
         [Theory]

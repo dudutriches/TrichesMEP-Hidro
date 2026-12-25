@@ -185,7 +185,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [InlineData(PapelDaFonte.Arq, TipoLido.Rampa, "escolha ARQ e EST")]
         [InlineData(PapelDaFonte.Est, TipoLido.Telhado, "confira ali a altura e o contorno")]
         [InlineData(PapelDaFonte.ArqEEst, TipoLido.Telhado, "confira ali a altura e o contorno")]
-        [InlineData(PapelDaFonte.ArqEEst, TipoLido.Generico, "modelos genéricos não lidos")]
+        [InlineData(PapelDaFonte.ArqEEst, TipoLido.Generico, "marque a área dele em Sem shaft e sem tubo")]
         // da outra disciplina: o telhado, na arquitetura, e o forro, na estrutura
         [InlineData(PapelDaFonte.Arq, TipoLido.Telhado, null)]
         [InlineData(PapelDaFonte.Arq, TipoLido.Generico, null)]

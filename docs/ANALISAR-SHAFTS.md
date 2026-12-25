@@ -36,7 +36,7 @@ Esc cancela o cálculo; sem cálculo, fecha a janela. Abrir outro comando do Hid
 ## Avisos que pedem decisão
 
 - **Sobre parede fina:** a parede da arquitetura de até 6 cm, como a que só fecha um shaft, não impede o local. Ela muda com o shaft: combine com a arquitetura. Sozinha, ela não gera sugestão, mas **Meu ponto** encosta nela.
-- **Sem pilar nem parede embaixo:** sem destino, a prumada continua descendo, e no pavimento de baixo não há pilar nem parede a até 10 cm do shaft. O local continua na lista.
+- **Sem pilar nem parede embaixo:** sem destino, a prumada continua descendo, e no pavimento de baixo não há pilar nem parede a até 10 cm do shaft. O local continua na lista: marque um destino ou combine com a arquitetura.
 - **Solto no ambiente:** **Meu ponto** ficou a mais de 30 cm de pilar e parede. Pede aval da arquitetura.
 
 ## O que a conta não inclui

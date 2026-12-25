@@ -13,6 +13,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
     {
         private const double FolgaMm = 30, TuboMm = 110;
         private const double ToleranciaDeContatoMm = 1;
+        private const string ParedeEmbaixo = "Parede no pavimento de baixo: W1. Combine com a arquitetura.";
         private static readonly Ponto Centro = new Ponto(2000, 2000, 0), AoLongoDeX = new Ponto(1, 0, 0);
         /// <summary>O tubo de 110 mm fica a 10 mm da borda na largura e a 50 mm na profundidade.</summary>
         private static readonly DimensoesDoShaft JustoNaLargura = new DimensoesDoShaft(130, 210);
@@ -239,7 +240,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal("W1", local.Apoio);
             VerificacaoDoLocal verificacao = gerador.Verificar(local);
             Assert.Equal(MotivoDeDescarte.Nenhum, verificacao.Motivo);
-            Assert.Equal(avisa ? new[] { "Parede no pavimento de baixo: W1" } : new string[0], verificacao.Avisos);
+            Assert.Equal(avisa ? new[] { ParedeEmbaixo } : new string[0], verificacao.Avisos);
         }
 
         [Theory]
@@ -255,7 +256,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 new Prisma("W1", CategoriaDoPrisma.ParedeLeve, emL, -3150, -150));
             LocalDeShaft local = gerador.DoUsuario(new Ponto(2000, 2200, 0), new DimensoesDoShaft(400, 130));
             Assert.Equal((2000.0, 2215.0), (local.Centro.X, local.Centro.Y));
-            Assert.Equal(avisa ? new[] { "Parede no pavimento de baixo: W1" } : new string[0], gerador.Verificar(local).Avisos);
+            Assert.Equal(avisa ? new[] { ParedeEmbaixo } : new string[0], gerador.Verificar(local).Avisos);
         }
     }
 }

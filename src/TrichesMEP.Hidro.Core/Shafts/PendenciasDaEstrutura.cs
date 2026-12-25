@@ -16,11 +16,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal static IEnumerable<string> De(PedidoDeAnalise pedido, bool comDestino)
         {
             PavimentoLido analisado = pedido.Analisado, abaixo = comDestino ? pedido.Abaixo : null;
+            const string seHaLaje = " Se há laje ali, confira o vínculo da estrutura.";
             if (analisado.LajesDoTeto.Count == 0)
-                yield return "Nenhuma laje do teto lida: o fundo da laje e o contorno do prédio não foram conferidos.";
+                yield return "Nenhuma laje do teto lida: o fundo da laje e o contorno do prédio não foram conferidos." + seHaLaje;
             if (analisado.LajesDoPiso.Count == 0 || abaixo?.LajesDoTeto.Count == 0)
                 yield return "Nenhuma laje do piso lida: a borda e as aberturas da laje sob o shaft não foram conferidas" +
-                    (comDestino ? ", e a rota até o destino não foi conferida contra ela." : ".");
+                    (comDestino ? ", e a rota até o destino não foi conferida contra ela." : ".") + seHaLaje;
 
             List<string> supostas = analisado.LajesDoTeto.Concat(analisado.LajesDoPiso)
                 .Concat(abaixo?.LajesDoTeto ?? Array.Empty<Prisma>()).Where(l => l.Categoria == CategoriaDoPrisma.LajeSuposta)

@@ -214,8 +214,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         }
 
         private static string MotivoDasPresas(IReadOnlyList<PrumadaDeEntrada> presas) => presas.Count == 0 ? null :
-            $"Prumada presa, sem espaço livre para o tubo por perto: {Nomes(presas)}. Confira ali a laje, o forro, pilar, parede " +
-            "estrutural, escada e área sem tubo.";
+            $"Prumada presa, sem espaço livre para o tubo por perto: {Nomes(presas)}. Confira ali {TextoDeShafts.OQueFechaOCaminho}.";
 
         // Aumentar a área do destino não resolve quando o tubo não cabe em lugar nenhum do pavimento.
         private static string MotivoDoDestinoSemEspaco(AlturasDoPavimento alturasDoAbaixo,
@@ -264,10 +263,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     "no entreforro.");
             if (pedido.AreasSemTubo.Count == 0)
                 avisos.Add("Nenhuma área sem tubo foi marcada: a rota pode passar por elevador, antecâmara e o duto dela. Só a " +
-                    "escada modelada bloqueia sozinha.");
+                    "escada modelada bloqueia sozinha: marque os outros em Sem shaft e sem tubo.");
             // Aviso, e não pendência: o pavimento mais baixo do prédio não tem outro embaixo.
             if (pedido.Abaixo == null)
-                avisos.Add($"Nenhum {PavimentoDeBaixo} lido: a descida não foi conferida contra pilar, parede, escada, vaga nem fundação.");
+                avisos.Add($"Nenhum {PavimentoDeBaixo} lido: a descida não foi conferida contra pilar, parede, escada, vaga nem " +
+                    "fundação. Se há um, escolha o nível dele em De baixo.");
             // A parede estrutural não conta: ela vem da estrutura.
             if (pedido.Analisado.Da(CategoriaDoPrisma.ParedeLeve, CategoriaDoPrisma.PortaOuJanela, CategoriaDoPrisma.Forro).Count == 0)
                 avisos.Add("Nenhuma parede, porta nem forro da arquitetura foi lido: os locais e as rotas não foram conferidos contra " +
@@ -277,8 +277,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         private static string Nomes(IEnumerable<PrumadaDeEntrada> prumadas) => string.Join(", ", prumadas.Select(p => p.Nome));
 
-        /// <summary>O entreforro que há no pavimento de baixo, o que o tubo do trecho 2 precisa na saída e a queda por metro; nulo
-        /// quando o maior entreforro basta na saída.</summary>
+        /// <summary>O entreforro que há no pavimento de baixo, o que o tubo do trecho 2 precisa na saída, a queda por metro e o que
+        /// fazer; nulo quando o maior entreforro basta na saída.</summary>
         private static string EntreforroBaixo(AlturasDoPavimento alturasDoAbaixo,
             (double DiametroMm, double DeclividadePercentual) tubo, double descidaDaCurvaMm)
         {
@@ -288,7 +288,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return alturasDoAbaixo.Entreforro.MaximoMm >= naSaidaMm ? null :
                 $"O maior entreforro do {PavimentoDeBaixo} tem {Numero(alturasDoAbaixo.Entreforro.MaximoMm)} mm. O tubo de " +
                 $"{Numero(tubo.DiametroMm)} mm precisa de {Numero(naSaidaMm)} mm na saída e de mais " +
-                $"{Numero(tubo.DeclividadePercentual * 10)} mm por metro de rota.";
+                $"{Numero(tubo.DeclividadePercentual * 10)} mm por metro de rota. Baixe o forro de lá ou tire o destino.";
         }
 
         // Percorre em ordem: do achado sai o que se sobrepõe a um já mantido, o segundo de cada face e o que passa do limite.

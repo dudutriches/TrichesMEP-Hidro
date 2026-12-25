@@ -15,7 +15,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
     public sealed class AnaliseDeShaftsTests
     {
         private const double AlturaDoPavimentoMm = 3150;
-        private const string SemPisoAcabado = "Onde não há piso acabado lido, as alturas partem da cota do nível.";
+        private const string SemPisoAcabado = "Onde não há piso acabado lido, as alturas partem da cota do nível. Confira se ela é a do " +
+            "piso acabado.";
 
         private static readonly Ponto NoAmbiente = new Ponto(4000, 1000, 0);
         private static readonly Ponto[] FachadaLeste = PredioFicticio.Retangulo(9000, 0, 10000, 8000);
@@ -270,8 +271,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             string texto = Assert.Throws<InvalidOperationException>(
                 () => AnaliseDeShafts.Executar(pedido, avancos, CancellationToken.None)).Message;
 
-            Assert.Equal("Prumada presa, sem espaço livre para o tubo por perto: TQ-9, TQ-7. Confira ali a laje, o forro, pilar, " +
-                "parede estrutural, escada e área sem tubo.", texto);
+            Assert.StartsWith("Prumada presa, sem espaço livre para o tubo por perto: TQ-9, TQ-7. Confira ali a laje, ", texto);
             // Das cinco etapas, só a grade foi feita: faltaram o gerador e as três buscas.
             Assert.Equal(new[] { 1.0 / 5 }, avancos.Fracoes);
         }
@@ -710,7 +710,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             // Os dois primeiros ocupam as duas faces da parede.
             Assert.Equal(new[] { "2000 5790 2850 6000", "2000 6150 2850 6360", "3000 5790 3850 6000" }, Caixas(resultado));
             Assert.Equal(new[] { null, null, jaInserido }, resultado.Locais.Select(l => l.Verificacao.JaInserido));
-            Assert.Equal(jaInserido == null, resultado.Locais[2].Avisos.Contains("Sobrepõe o shaft sugerido SH-01"));
+            Assert.Equal(jaInserido == null, resultado.Locais[2].Avisos.Contains(
+                "Sobrepõe o shaft sugerido SH-01. Se este local vale, marque o outro como Descartado."));
         }
 
         [Fact]
@@ -835,7 +836,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 alturas: Informadas(alturaAteALajeMm: 3000)));
 
             Assert.False(resultado.Conferido);
-            Assert.Contains(oQueFalta, Assert.Single(resultado.Pendencias));
+            string pendencia = Assert.Single(resultado.Pendencias);
+            Assert.StartsWith($"Nenhuma {oQueFalta} lida: ", pendencia);
+            Assert.EndsWith(" Se há laje ali, confira o vínculo da estrutura.", pendencia);
         }
 
         /// <summary>A estrutura completa mais estes elementos.</summary>
@@ -946,7 +949,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal(new[]
             {
                 "Nenhuma laje do piso lida: a borda e as aberturas da laje sob o shaft não foram conferidas, e a rota até o " +
-                    "destino não foi conferida contra ela.",
+                    "destino não foi conferida contra ela. Se há laje ali, confira o vínculo da estrutura.",
                 "Nenhuma viga do piso lida: a descida do shaft e a rota até o destino não foram conferidas contra vigas. Se o " +
                     "prédio tem vigas, confira o vínculo da estrutura.",
             }, resultado.Pendencias);
@@ -1060,7 +1063,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         {
             string texto = RecusaSoAoExecutar(Pedido(abaixo: Abaixo(PredioFicticio.Com(Forro(2850))), destinos: new[] { DestinoNoMeio }));
             Assert.Equal("O tubo não cabe em nenhum destino. O maior entreforro do pavimento de baixo tem 150 mm. O tubo de 110 mm " +
-                "precisa de 220 mm na saída e de mais 10 mm por metro de rota.", texto);
+                "precisa de 220 mm na saída e de mais 10 mm por metro de rota. Baixe o forro de lá ou tire o destino.", texto);
         }
 
         [Fact]
@@ -1144,7 +1147,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 destinos: new[] { DestinoNoMeio }));
 
             Assert.Contains("O maior entreforro do pavimento de baixo tem 170 mm. O tubo de 110 mm precisa de 220 mm na saída e de " +
-                "mais 10 mm por metro de rota.", resultado.Avisos);
+                "mais 10 mm por metro de rota. Baixe o forro de lá ou tire o destino.", resultado.Avisos);
             Assert.DoesNotContain(resultado.Avisos, a => a.Contains("pavimento analisado"));
         }
 
@@ -1157,13 +1160,13 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                     { Prumada("A", 1000, 4000, declividadePercentual: 3), Prumada("B", 1000, 6000, dnMm: 150, declividadePercentual: 2) }));
 
             Assert.Contains("O maior entreforro do pavimento de baixo tem 250 mm. O tubo de 160 mm precisa de 270 mm na saída e de " +
-                "mais 30 mm por metro de rota.", resultado.Avisos);
+                "mais 30 mm por metro de rota. Baixe o forro de lá ou tire o destino.", resultado.Avisos);
         }
 
         [Theory]
         [InlineData(2780, null)] // 220 mm, o que o tubo de 110 pede na saída
         [InlineData(2781, "O maior entreforro do pavimento de baixo tem 219 mm. O tubo de 110 mm precisa de 220 mm na saída e de mais " +
-            "10 mm por metro de rota.")]
+            "10 mm por metro de rota. Baixe o forro de lá ou tire o destino.")]
         public void EntreforroQueBastaNaSaidaNaoAvisa(double topoDoForroMm, string aviso) =>
             Assert.Equal(aviso, Analisar(Pedido(abaixo: Abaixo(PredioFicticio.Com(Forro(topoDoForroMm))),
                 destinos: new[] { DestinoNoMeio })).Avisos.SingleOrDefault(a => a.Contains("entreforro")));
@@ -1259,7 +1262,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         public void SemAreaSemTuboAvisa()
         {
             const string aviso = "Nenhuma área sem tubo foi marcada: a rota pode passar por elevador, antecâmara e o duto dela. Só a " +
-                "escada modelada bloqueia sozinha.";
+                "escada modelada bloqueia sozinha: marque os outros em Sem shaft e sem tubo.";
 
             Assert.Contains(aviso, Analisar(Pedido()).Avisos);
             Assert.DoesNotContain(aviso, Analisar(Pedido(semTubo: new[] { SemTuboNoMeio })).Avisos);
@@ -1269,7 +1272,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         public void SemPavimentoDeBaixoAvisa()
         {
             const string aviso = "Nenhum pavimento de baixo lido: a descida não foi conferida contra pilar, parede, escada, vaga nem " +
-                "fundação.";
+                "fundação. Se há um, escolha o nível dele em De baixo.";
 
             Assert.Contains(aviso, Analisar(Pedido()).Avisos);
             Assert.DoesNotContain(aviso, Analisar(Pedido(abaixo: Abaixo())).Avisos);

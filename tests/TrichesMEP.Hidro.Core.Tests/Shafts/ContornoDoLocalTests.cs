@@ -11,7 +11,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
     /// borda conta como dentro; a abertura também, com aviso.</summary>
     public sealed class ContornoDoLocalTests
     {
-        private const string Abertura = "Abertura existente na laje";
+        private const string Abertura = "Abertura existente na laje. Confira se ela está livre.";
         private const double FaixaDaBordaMm = 50;
 
         private static readonly DimensoesDoShaft Fila530 = new DimensoesDoShaft(530, 210);
