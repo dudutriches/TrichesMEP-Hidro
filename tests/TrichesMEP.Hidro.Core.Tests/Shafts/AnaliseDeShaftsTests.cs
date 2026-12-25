@@ -1130,6 +1130,16 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void TamanhoJustoAvisa()
+        {
+            string Aviso(double profundidadeMm) => Analisar(Pedido(dimensoes: new DimensoesDoShaft(210, profundidadeMm))).Avisos
+                .SingleOrDefault(a => a.StartsWith("Shaft justo"));
+
+            Assert.EndsWith("use 0,17 × 0,17 m ou mais.", Aviso(169));
+            Assert.Null(Aviso(170));
+        }
+
+        [Fact]
         public void DesvioMaiorQueAPrumadaAvisa()
         {
             ResultadoDaAnalise resultado = Analisar(Pedido(prumadas: new[]

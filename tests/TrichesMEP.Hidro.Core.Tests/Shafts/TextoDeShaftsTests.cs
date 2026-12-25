@@ -68,6 +68,27 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [InlineData(RedeDaPrumada.Ventilacao, "Ventilação")]
         public void CadaRedeTemOSeuNome(RedeDaPrumada rede, string esperado) => Assert.Equal(esperado, TextoDeShafts.DaRede(rede));
 
+        private static string DoTamanhoJusto(int tubos, double externoMm, double larguraMm, double profundidadeMm) =>
+            TextoDeShafts.DoTamanhoJusto(new DimensoesDoShaft(larguraMm, profundidadeMm), Enumerable.Repeat(new PrumadaDeEntrada("A",
+                RedeDaPrumada.Esgoto, new Ponto(1000, 4000, 0), 100, externoMm, null), tubos).ToList());
+
+        [Theory]
+        [InlineData(1, 110, 169, 210, "0,17 × 0,17")] // falta na largura
+        [InlineData(1, 110, 210, 130, "0,17 × 0,17")] // e na profundidade
+        [InlineData(2, 110, 370, 130, "0,31 × 0,17")]
+        [InlineData(3, 114.3, 460, 210, "0,463 × 0,175")] // 462,9 × 174,3 mm: para cima, senão o tamanho escrito ainda seria justo
+        public void TamanhoJustoDizOMenorQueEncostaNaEstrutura(int tubos, double externoMm, double larguraMm, double profundidadeMm,
+            string menor) => Assert.Equal("Shaft justo: há tubo a menos de 0,03 m da borda, e ela não encosta em viga, pilar nem parede " +
+                $"estrutural. Para encostar, use {menor} m ou mais.", DoTamanhoJusto(tubos, externoMm, larguraMm, profundidadeMm));
+
+        [Theory]
+        [InlineData(1, 110, 210, 210)] // o sugerido
+        [InlineData(1, 110, 170, 170)] // 30 mm do tubo à borda, a folga que ele guarda da estrutura
+        [InlineData(3, 114.3, 462.9, 174.3)] // os mesmos 30, com o ruído da conta
+        [InlineData(3, 114.3, 463, 175)]
+        public void ComAFolgaDoTuboOTamanhoNaoEhJusto(int tubos, double externoMm, double larguraMm, double profundidadeMm) =>
+            Assert.Null(DoTamanhoJusto(tubos, externoMm, larguraMm, profundidadeMm));
+
         [Fact]
         public void FaixaMostraDoMenorAoMaior() => Assert.Equal("0,30 a 0,45 m (lido)", TextoDeShafts.DaFaixa(Entreforro(2550, 2700)));
 

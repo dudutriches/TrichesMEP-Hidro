@@ -18,18 +18,20 @@ namespace TrichesMEP.Hidro.Janelas
 
         private readonly NiveisEFontes _niveis;
         private readonly GrupoDeEscolha _prumadas, _semShaft, _semTubo, _destinos;
-        private readonly TextBlock _nomesDasPrumadas = BlocoDeTexto.Nota(), _sugerido = BlocoDeTexto.Nota();
+        private readonly TextBlock _nomesDasPrumadas = BlocoDeTexto.Nota(), _sugerido = BlocoDeTexto.Nota(), _justo = BlocoDeTexto.Nota();
         private readonly ComboBox _redeDoPonto;
         private readonly CampoDeNumero _dnDoPonto, _largura, _profundidade, _declividade, _descida;
         private readonly AlturasDaJanela _analisado, _abaixo;
         private readonly Button _lerAlturas;
+        private IReadOnlyList<PrumadaDeEntrada> _prumadasEscolhidas;
         private DimensoesDoShaft _sugestao;
-        private bool _temPrumadaComRota;
 
         internal AjustesDaJanela(Action<AcaoDaJanelaShafts> pedir, Action aoMudar)
         {
             CampoDeNumero Campo(string rotulo, LeituraDeNumero ler, string oQueDigitar, TextBlock padrao) =>
                 new CampoDeNumero(rotulo, rotulo, ler, oQueDigitar, padrao, aoMudar);
+            CampoDeNumero DoTamanho(string rotulo, string oQueDigitar, TextBlock aoLado) =>
+                new CampoDeNumero(rotulo, rotulo, LerMetros, oQueDigitar, aoLado, () => { MostrarJusto(); aoMudar(); });
             GrupoDeEscolha Area(string nome, AcaoDaJanelaShafts escolher, AcaoDaJanelaShafts limpar) =>
                 new GrupoDeEscolha(nome, () => pedir(limpar), ("Escolher", () => pedir(escolher)));
 
@@ -55,9 +57,9 @@ namespace TrichesMEP.Hidro.Janelas
             alturas.Children.Add(BlocoDeTexto.Titulo("Alturas"));
             _analisado = new AlturasDaJanela("pavimento analisado", aoMudar);
             _abaixo = new AlturasDaJanela("pavimento de baixo", aoMudar) { Margin = new Thickness(0, 8, 0, 0) };
-            _largura = Campo("Largura (m)", LerMetros, "Digite a largura em metros, como 0,53.", _sugerido);
-            _profundidade = Campo("Profundidade (m)", LerMetros, "Digite a profundidade em metros, como 0,21.",
-                BlocoDeTexto.Nota());
+            _largura = DoTamanho("Largura (m)", "Digite a largura em metros, como 0,53.", _sugerido);
+            _profundidade = DoTamanho("Profundidade (m)", "Digite a profundidade em metros, como 0,21.", BlocoDeTexto.Nota());
+            BlocoDeTexto.Trocar(_justo, null);
             _declividade = Campo("Declividade (%)", DeclividadeRamal.TentarLer, "Digite um percentual positivo, como 1,5.",
                 BlocoDeTexto.Nota("Vazio: a mínima de cada DN. Abaixo da mínima do DN, vale a mínima."));
             _descida = Campo("Descida da curva (mm)", CampoDeNumero.LerNumero, "Digite a descida em milímetros, como 80.",
@@ -69,7 +71,7 @@ namespace TrichesMEP.Hidro.Janelas
                 LinhaDeCampo.Montar(new Grid(), "Rede do ponto", _redeDoPonto, new GridLength(110)), _dnDoPonto,
                 BlocoDeTexto.Titulo("Áreas"), _semShaft, _semTubo, _destinos,
                 alturas, _analisado, _abaixo,
-                BlocoDeTexto.Titulo("Tamanho do shaft e queda"), _largura, _profundidade, _declividade, _descida,
+                BlocoDeTexto.Titulo("Tamanho do shaft e queda"), _largura, _profundidade, _justo, _declividade, _descida,
             }) Children.Add(bloco);
             MostrarPrumadas(new PrumadaDeEntrada[0]);
             MostrarAreas(0, 0, 0, 0);
@@ -86,13 +88,10 @@ namespace TrichesMEP.Hidro.Janelas
             {
                 if (!(_niveis.Analisado?.Valor is int analisado) || !(_niveis.Acima is int acima) || _niveis.FaltaAbaixo ||
                     Invalido != null) return null;
-                double? larguraMm = _largura.Valor ?? _sugestao?.LarguraMm;
-                double? profundidadeMm = _profundidade.Valor ?? _sugestao?.ProfundidadeMm;
                 return new EscolhasDoUsuario(analisado, acima, _niveis.Abaixo, _niveis.PapelPorFonte,
                     ((Opcao<RedeDaPrumada>)_redeDoPonto.SelectedItem).Valor, _dnDoPonto.Valor ?? DnPadraoDoPontoMm, _declividade.Valor,
                     _analisado.Informadas, ComDestino ? _abaixo.Informadas : AlturasInformadas.Nenhuma,
-                    larguraMm == null || profundidadeMm == null ? null : new DimensoesDoShaft(larguraMm.Value, profundidadeMm.Value),
-                    _descida.Valor ?? AnaliseDeShafts.DescidaPadraoMm);
+                    Dimensoes, _descida.Valor ?? AnaliseDeShafts.DescidaPadraoMm);
             }
         }
 
@@ -106,12 +105,23 @@ namespace TrichesMEP.Hidro.Janelas
                 if (_niveis.Analisado == null) return "Escolha o nível analisado.";
                 if (_niveis.FaltaAbaixo) return "Escolha o nível de baixo, ou Nenhum.";
                 if (Invalido is CampoDeNumero campo) return $"Corrija o campo {campo.Nome}.";
-                if (!_temPrumadaComRota) return "Indique ao menos uma prumada de esgoto, gordura ou serviço.";
+                if (!_prumadasEscolhidas.Any(p => p.TemRota)) return "Indique ao menos uma prumada de esgoto, gordura ou serviço.";
                 return _analisado.Falta ?? (ComDestino ? _abaixo.Falta : null);
             }
         }
 
         private bool ComDestino => _destinos.Quantidade > 0;
+
+        // O campo vazio vale o sugerido, que só existe com prumada. Nulas quando falta um dos dois lados.
+        private DimensoesDoShaft Dimensoes
+        {
+            get
+            {
+                double? larguraMm = _largura.Valor ?? _sugestao?.LarguraMm;
+                double? profundidadeMm = _profundidade.Valor ?? _sugestao?.ProfundidadeMm;
+                return larguraMm == null || profundidadeMm == null ? null : new DimensoesDoShaft(larguraMm.Value, profundidadeMm.Value);
+            }
+        }
 
         // O pavimento de baixo só conta quando aparece.
         private CampoDeNumero Invalido => new[] { _dnDoPonto }.Concat(_analisado.Campos)
@@ -125,14 +135,20 @@ namespace TrichesMEP.Hidro.Janelas
 
         internal void MostrarPrumadas(IReadOnlyList<PrumadaDeEntrada> prumadas)
         {
+            _prumadasEscolhidas = prumadas;
             _prumadas.Mostrar(prumadas.Count);
             BlocoDeTexto.Trocar(_nomesDasPrumadas, string.Join("; ", prumadas.Select(p => p.Nome)));
-            _temPrumadaComRota = prumadas.Any(p => p.TemRota);
             _sugestao = prumadas.Count == 0 ? null : DimensoesDoShaft.Sugerir(prumadas);
             string Metros(double mm) => TextoTracadoRamal.Numero(mm / MmPorMetro, "0.###");
             _sugerido.Text = _sugestao == null ? "O tamanho sugerido vem com as prumadas."
                 : $"Sugerido: {Metros(_sugestao.LarguraMm)} × {Metros(_sugestao.ProfundidadeMm)} m";
+            MostrarJusto();
         }
+
+        // Com um dos campos inválido, quem fala é ele.
+        private void MostrarJusto() => BlocoDeTexto.Anunciar(_justo,
+            _prumadasEscolhidas.Count == 0 || _largura.Invalido || _profundidade.Invalido
+                ? null : TextoDeShafts.DoTamanhoJusto(Dimensoes, _prumadasEscolhidas));
 
         /// <param name="vagas">As lidas do modelo, que também são área sem shaft.</param>
         internal void MostrarAreas(int semShaft, int semTubo, int destinos, int vagas)

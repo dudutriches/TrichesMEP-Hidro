@@ -229,6 +229,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             bool comDestino = TemDestino(pedido);
             var avisos = new List<string>(alturas.Avisos);
             if (comDestino) avisos.AddRange(alturasDoAbaixo.Avisos.Select(aviso => $"No {PavimentoDeBaixo}: {aviso}"));
+            if (TextoDeShafts.DoTamanhoJusto(pedido.Dimensoes, pedido.Prumadas) is string justo) avisos.Add(justo);
             List<PrumadaDeEntrada> ventilacao = pedido.Prumadas.Where(p => !p.TemRota).ToList();
             if (ventilacao.Count > 0)
                 avisos.Add($"A ventilação não foi traçada e só ocupa espaço no shaft: {Nomes(ventilacao)}.");

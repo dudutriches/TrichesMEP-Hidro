@@ -21,8 +21,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public double ProfundidadeMm { get; }
 
         /// <summary>Os tubos em fila, com a folga entre eles e até as bordas.</summary>
-        public static DimensoesDoShaft Sugerir(IReadOnlyList<PrumadaDeEntrada> prumadas) => new DimensoesDoShaft(
-            SomaDosDiametrosMm(prumadas) + FolgaDoTuboMm * (prumadas.Count + 1), MaiorDiametroMm(prumadas) + 2 * FolgaDoTuboMm);
+        public static DimensoesDoShaft Sugerir(IReadOnlyList<PrumadaDeEntrada> prumadas) => ComFolga(prumadas, FolgaDoTuboMm);
+
+        /// <summary>O menor que encosta na estrutura: os tubos guardam da borda os 30 mm que guardam dela.</summary>
+        internal static DimensoesDoShaft MenorQueEncosta(IReadOnlyList<PrumadaDeEntrada> prumadas) =>
+            ComFolga(prumadas, GradeDeRotas.FolgaDeObstaculoMm);
+
+        private static DimensoesDoShaft ComFolga(IReadOnlyList<PrumadaDeEntrada> prumadas, double folgaMm) => new DimensoesDoShaft(
+            SomaDosDiametrosMm(prumadas) + folgaMm * (prumadas.Count + 1), MaiorDiametroMm(prumadas) + 2 * folgaMm);
 
         /// <summary>A menor distância de um tubo à borda, com os tubos em fila e centrados; negativa quando não cabem.</summary>
         public double DoTuboABordaMm(IReadOnlyList<PrumadaDeEntrada> prumadas)
