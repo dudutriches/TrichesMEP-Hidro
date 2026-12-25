@@ -883,17 +883,18 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 "Confira o vínculo da estrutura.", Assert.Single(resultado.Pendencias));
         }
 
-        /// <summary>Prédio de laje plana não tem viga, e a análise não sabe se ela faltou na leitura.</summary>
+        /// <summary>Prédio de laje plana não tem viga, e a análise não sabe se ela faltou na leitura: quem responde é o usuário.
+        /// </summary>
         [Theory]
         [InlineData("V1", "Nenhuma viga do teto lida: as rotas não foram conferidas contra vigas.")]
         [InlineData("V0", "Nenhuma viga do piso lida: a descida do shaft não foi conferida contra vigas.")]
-        public void SemVigaLidaSoAvisa(string faltando, string aviso)
+        public void SemVigaLidaNaoEhConferido(string faltando, string pendencia)
         {
             ResultadoDaAnalise resultado = Analisar(Pedido(Sem(ComEstruturaCompleta(), faltando)));
 
-            Assert.True(resultado.Conferido);
-            Assert.Contains(aviso + " Se o prédio tem vigas, confira o vínculo da estrutura.", resultado.Avisos);
-            Assert.Single(resultado.Avisos, a => a.Contains("viga"));
+            Assert.False(resultado.Conferido);
+            Assert.Equal(pendencia + " Se o prédio tem vigas, confira o vínculo da estrutura.", Assert.Single(resultado.Pendencias));
+            Assert.DoesNotContain(resultado.Avisos, a => a.Contains("viga"));
         }
 
         [Theory]
@@ -928,9 +929,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             {
                 "Nenhuma laje do piso lida: a borda e as aberturas da laje sob o shaft não foram conferidas, e a rota até o " +
                     "destino não foi conferida contra ela.",
+                "Nenhuma viga do piso lida: a descida do shaft e a rota até o destino não foram conferidas contra vigas. Se o " +
+                    "prédio tem vigas, confira o vínculo da estrutura.",
             }, resultado.Pendencias);
-            Assert.Contains("Nenhuma viga do piso lida: a descida do shaft e a rota até o destino não foram conferidas contra " +
-                "vigas. Se o prédio tem vigas, confira o vínculo da estrutura.", resultado.Avisos);
         }
 
         [Fact]

@@ -38,6 +38,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     yield return $"Parte do forro do {nome}, {Numero(forroM2)} m², não tem laje lida em cima, e o entreforro ali não " +
                         "foi conferido. Confira o vínculo da estrutura.";
             }
+
+            // O prédio de laje plana não tem viga, e daqui não dá para saber se ela faltou na leitura: quem responde é o usuário.
+            const string seHaVigas = " contra vigas. Se o prédio tem vigas, confira o vínculo da estrutura.";
+            if (analisado.VigasDoTeto.Count == 0)
+                yield return "Nenhuma viga do teto lida: as rotas não foram conferidas" + seHaVigas;
+            if (analisado.VigasDoPiso.Count == 0 || abaixo?.VigasDoTeto.Count == 0)
+                yield return "Nenhuma viga do piso lida: " + (comDestino
+                    ? "a descida do shaft e a rota até o destino não foram conferidas" : "a descida do shaft não foi conferida") + seHaVigas;
         }
     }
 }

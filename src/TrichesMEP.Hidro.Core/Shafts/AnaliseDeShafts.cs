@@ -246,7 +246,6 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (pedido.AreasSemTubo.Count == 0)
                 avisos.Add("Nenhuma área sem tubo foi marcada: a rota pode passar por elevador, antecâmara e o duto dela. Só a " +
                     "escada modelada bloqueia sozinha.");
-            avisos.AddRange(AvisosDasVigas(pedido));
             // A parede estrutural não conta: ela vem da estrutura.
             if (pedido.Analisado.Da(CategoriaDoPrisma.ParedeLeve, CategoriaDoPrisma.PortaOuJanela, CategoriaDoPrisma.Forro).Count == 0)
                 avisos.Add("Nenhuma parede, porta nem forro da arquitetura foi lido: os locais e as rotas não foram conferidos contra " +
@@ -268,18 +267,6 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 $"O maior entreforro do {PavimentoDeBaixo} tem {Numero(alturasDoAbaixo.Entreforro.MaximoMm)} mm. O tubo de " +
                 $"{Numero(tubo.DiametroMm)} mm precisa de {Numero(naSaidaMm)} mm na saída e de mais " +
                 $"{Numero(tubo.DeclividadePercentual * 10)} mm por metro de rota.";
-        }
-
-        // Aviso, e não pendência: prédio de laje plana não tem viga, e daqui não dá para saber se ela faltou na leitura.
-        private static IEnumerable<string> AvisosDasVigas(PedidoDeAnalise pedido)
-        {
-            const string seHaVigas = " contra vigas. Se o prédio tem vigas, confira o vínculo da estrutura.";
-            bool comDestino = TemDestino(pedido);
-            if (pedido.Analisado.VigasDoTeto.Count == 0)
-                yield return "Nenhuma viga do teto lida: as rotas não foram conferidas" + seHaVigas;
-            if (pedido.Analisado.VigasDoPiso.Count == 0 || (comDestino && pedido.Abaixo.VigasDoTeto.Count == 0))
-                yield return "Nenhuma viga do piso lida: " + (comDestino
-                    ? "a descida do shaft e a rota até o destino não foram conferidas" : "a descida do shaft não foi conferida") + seHaVigas;
         }
 
         // Percorre em ordem: do achado sai o que se sobrepõe a um já mantido, o segundo de cada face e o que passa do limite.
