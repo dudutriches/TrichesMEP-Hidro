@@ -21,6 +21,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         public IReadOnlyList<Ponto> Contorno { get; }
         public IReadOnlyList<IReadOnlyList<Ponto>> Furos { get; }
+        /// <summary>Os vértices do contorno e dos furos.</summary>
+        internal IEnumerable<Ponto> Quinas => Furos.Append(Contorno).SelectMany(borda => borda);
+        internal IEnumerable<(Ponto De, Ponto Ate)> Lados =>
+            Furos.Append(Contorno).SelectMany(borda => borda.Select((quina, i) => (quina, borda[(i + 1) % borda.Count])));
 
         /// <summary>Dentro do contorno e fora dos furos.</summary>
         public bool Contem(Ponto ponto) => ContemNoContorno(ponto) && !Furos.Any(f => ContornoImplantacao.Interior(ponto, f));
@@ -31,10 +35,48 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>Zero dentro da região; fora dela ou num furo, até a borda mais próxima.</summary>
         public double DistanciaMm(Ponto ponto) => Contem(ponto) ? 0 : AteABordaMm(ponto, comFuros: true);
 
+        /// <summary>Do segmento à região: zero quando ele encosta nela, a atravessa ou fica dentro.</summary>
+        public double DistanciaMm(Ponto de, Ponto ate)
+        {
+            double menorMm = Math.Min(DistanciaMm(de), DistanciaMm(ate));
+            if (menorMm == 0 || Sobrepoe(new[] { de, ate })) return 0;
+            // Sem se tocarem, o mais perto do meio do segmento é uma quina da região.
+            foreach (Ponto quina in Quinas)
+                menorMm = Math.Min(menorMm, Medida.Horizontal(quina, ContornoImplantacao.Projetar(quina, de, ate)));
+            return menorMm;
+        }
+
+        /// <summary>O ponto da borda, do contorno ou de um furo, mais próximo.</summary>
+        internal Ponto MaisProximo(Ponto ponto) => Lados.Select(l => ContornoImplantacao.Projetar(ponto, l.De, l.Ate))
+            .OrderBy(naBorda => Medida.Horizontal(ponto, naBorda)).First();
+
+        /// <summary>Em que frações do segmento ele cruza a borda, sem contar a de onde parte: uma só, para quem sai de dentro e não
+        /// volta a entrar. Fora de ordem.</summary>
+        internal IEnumerable<double> Cruzamentos(Ponto de, Ponto ate)
+        {
+            Ponto aoLongo = ContornoImplantacao.Vetor(de, ate);
+            double naPartida = ContornoImplantacao.Tolerancia / Medida.Horizontal(de, ate);
+            foreach (var (a, b) in Lados)
+            {
+                Ponto ateA = ContornoImplantacao.Vetor(de, a), ateB = ContornoImplantacao.Vetor(de, b);
+                // Quem passa por uma quina cruza um dos dois lados dela, e não os dois.
+                if (ContornoImplantacao.Cross(aoLongo, ateA) > 0 == ContornoImplantacao.Cross(aoLongo, ateB) > 0) continue;
+                Ponto lado = ContornoImplantacao.Vetor(a, b);
+                double fracao = ContornoImplantacao.Cross(ateA, lado) / ContornoImplantacao.Cross(aoLongo, lado);
+                if (fracao > naPartida && fracao <= 1) yield return fracao;
+            }
+        }
+
         /// <summary>A região contém o ponto ou fica a menos de <paramref name="alcanceMm"/> dele. A caixa envolvente recusa
         /// antes porque a grade de rotas faz esta pergunta para cada elemento em dezenas de milhares de células.</summary>
         public bool Cobre(Ponto ponto, double alcanceMm) => NaCaixa(ponto, alcanceMm) &&
             (alcanceMm > 0 ? DistanciaMm(ponto) < alcanceMm : Contem(ponto)); // a distância já é zero dentro da região
+
+        /// <summary>Algum ponto do segmento fica a menos de <paramref name="alcanceMm"/> da região.</summary>
+        public bool Cobre(Ponto de, Ponto ate, double alcanceMm) =>
+            Math.Max(de.X, ate.X) >= _minimo.X - alcanceMm && Math.Min(de.X, ate.X) <= _maximo.X + alcanceMm &&
+            Math.Max(de.Y, ate.Y) >= _minimo.Y - alcanceMm && Math.Min(de.Y, ate.Y) <= _maximo.Y + alcanceMm &&
+            DistanciaMm(de, ate) < alcanceMm;
 
         /// <summary>O círculo inteiro fica na região ou a menos de <paramref name="alcanceMm"/> dela. Nunca aceita um círculo que
         /// passa do alcance, mas pode negar um que não passa, como o que cabe entre os dois lados de um recorte: quem pergunta

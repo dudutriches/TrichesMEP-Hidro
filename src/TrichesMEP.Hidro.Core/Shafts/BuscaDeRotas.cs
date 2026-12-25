@@ -7,12 +7,10 @@ using TrichesMEP.Hidro.Core.Geometria;
 namespace TrichesMEP.Hidro.Core.Shafts
 {
     /// <summary>Rotas de uma partida a qualquer local da grade. A criação percorre a grade uma vez, e <see cref="Ate"/> consulta
-    /// cada local. Em cada célula ficam a chegada mais curta e as mais longas que chegam mais altas ou com mais sobra, porque o
-    /// caminho curto pode passar sob uma viga e ficar sem queda.</summary>
+    /// cada local. Em cada célula ficam a chegada mais curta e as mais longas que chegam mais altas, com mais sobra ou podendo baixar
+    /// mais, porque o caminho curto pode passar sob uma viga e ficar sem queda.</summary>
     public sealed class BuscaDeRotas
     {
-        private const double GanhoMinimoMm = 10; // de altura ou de sobra, para guardar uma chegada mais longa
-        private const double PartidaProximaMm = 500;
         private const double ComprimentoIndistintoMm = 200; // a grade não distingue rotas com esta diferença
         private const double DegrauDaSobraMm = 10;
         private const int TiradasPorConferencia = 4096;
@@ -21,7 +19,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private readonly double _declividadePercentual;
         // Nula na busca que parte do destino.
         private readonly Ponto? _prumada;
-        private readonly PartidaDoTubo _partidaDaPrumada;
+        // Da prumada, pela célula de onde a rota segue.
+        private readonly Dictionary<int, PartidaDoTubo> _partidas = new Dictionary<int, PartidaDoTubo>();
+        // Pela célula em que ela acaba. Vazio na busca que parte da prumada.
+        private readonly Dictionary<int, PontaDaRota> _noDestino;
         private readonly bool[] _ligada;
         private readonly List<Chegada> _chegadas = new List<Chegada>();
         // As chegadas de uma célula formam uma lista: a última de cada célula e, para cada chegada, a anterior na mesma célula.
@@ -29,93 +30,105 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private readonly List<int> _anteriorNaCelula = new List<int>();
 
         private BuscaDeRotas(GradeDeRotas grade, double declividadePercentual, CancellationToken cancelar,
-            IReadOnlyList<int> celulasDaPartida, Ponto? prumada)
+            Dictionary<int, PontaDaRota> noDestino, Ponto? prumada)
         {
             if (!Medida.Positivo(declividadePercentual))
                 throw new ArgumentException("A declividade precisa ser positiva.", nameof(declividadePercentual));
-            _grade = grade; _declividadePercentual = declividadePercentual; _prumada = prumada;
-            TemPartida = celulasDaPartida.Count > 0;
-            _ligada = Ligar(celulasDaPartida);
+            _grade = grade; _declividadePercentual = declividadePercentual; _prumada = prumada; _noDestino = noDestino;
             _ultimaNaCelula = new int[grade.Celulas];
             for (int celula = 0; celula < grade.Celulas; celula++) _ultimaNaCelula[celula] = GradeDeRotas.Fora;
 
             var fila = new FilaDeChegadas();
-            if (ContraOEscoamento)
-                foreach (int celula in celulasDaPartida)
-                    fila.Entrar(new Chegada(celula, GradeDeRotas.Fora, 0, Teto(celula), Teto(celula) - Piso(celula)));
-            else if (TemPartida)
+            if (prumada.HasValue)
             {
-                int celula = celulasDaPartida[0];
-                Ponto centro = grade.Centro(celula);
-                bool outraCelula = celula != grade.Celula(prumada.Value);
-                PartidaDeslocada = outraCelula || !grade.PartidaCabeEm(celula, prumada.Value);
-                // Na própria célula, a viga sobre a prumada continua a limitar a saída, mesmo com a partida deslocada.
-                _partidaDaPrumada = grade.PartidaEm(celula, outraCelula ? centro : prumada.Value, prumada.Value);
-                int distanciaCentesimos = Chegada.Centesimos(Medida.Horizontal(prumada.Value, centro));
-                DaPrumadaAPartidaMm = Chegada.Mm(distanciaCentesimos);
-                // No centro da célula da partida, a viga ao lado ainda não limita o eixo.
-                double eixoMm = PerfilDaRota.Avancar(_partidaDaPrumada.EixoMm, DaPrumadaAPartidaMm, declividadePercentual,
-                    _partidaDaPrumada.EixoMm);
-                if (eixoMm >= Piso(celula))
-                    fila.Entrar(new Chegada(celula, GradeDeRotas.Fora, distanciaCentesimos, eixoMm, eixoMm - Piso(celula)));
+                var saidas = new SaidasDaPrumada(grade, prumada.Value);
+                foreach (PartidaDoTubo partida in saidas.Escolher(declividadePercentual))
+                {
+                    _partidas[partida.Celula] = partida;
+                    Chegada chegada = partida.NaCelula(declividadePercentual);
+                    DaPrumadaAPartidaMm = Math.Max(DaPrumadaAPartidaMm, Chegada.Mm(chegada.DistanciaCentesimos));
+                    if (chegada.SobraMm >= 0) fila.Entrar(chegada);
+                }
+                PartidaDeslocada = _partidas.Count > 0 && !saidas.TemFolga;
             }
+            // Contra o escoamento, a cota entra com o sinal trocado: o forro vira o teto da conta, e a laje, o piso.
+            foreach (var chegada in noDestino.Where(c => c.Value.AlturaMm >= 0))
+                fila.Entrar(new Chegada(chegada.Key, GradeDeRotas.Fora, 0, -chegada.Value.EixoMinimoMm, -chegada.Value.EixoMaximoMm,
+                    chegada.Value.AlturaMm));
+            List<int> comecos = _partidas.Keys.Concat(noDestino.Keys).ToList();
+            TemPartida = comecos.Count > 0;
+            _ligada = Ligar(comecos);
             Percorrer(fila, cancelar);
         }
 
-        /// <summary>Falso quando a prumada fica presa, sem célula livre por perto, ou quando nenhum destino tem célula livre.</summary>
+        /// <summary>Falso quando a prumada fica presa, sem célula a que o tubo chegue por perto, ou quando nenhum destino tem célula
+        /// livre.</summary>
         public bool TemPartida { get; }
-        /// <summary>A prumada não parte de onde está: a célula dela é bloqueada, ou a estrutura a menos de meio diâmetro não
-        /// deixa altura sobre o forro. O primeiro ponto da rota continua a ser a prumada, e o tubo segue dela ao centro da
-        /// célula livre mais próxima, que pode ser a dela.</summary>
+        /// <summary>Onde a prumada está, falta ao tubo a folga de algo que não deixa altura sobre o forro. No começo da rota, ele
+        /// guarda só a distância que a prumada já tem.</summary>
         public bool PartidaDeslocada { get; }
-        /// <summary>Da prumada ao centro da célula de onde a rota parte. Zero na busca do destino.</summary>
+        /// <summary>Pelo caminho, da prumada à célula de onde a rota segue: dali em diante o tubo guarda a folga de tudo. Com mais de
+        /// uma, vale a mais distante. Zero na busca do destino.</summary>
         public double DaPrumadaAPartidaMm { get; }
+        internal double PassagemGarantidaMm => _grade.PassagemGarantidaMm;
 
         // A busca que parte do destino anda de trás para a frente: o tubo sai do local consultado e escoa até a partida.
         private bool ContraOEscoamento => !_prumada.HasValue;
 
-        /// <summary>Falso para a prumada presa: nem a célula dela nem outra a até 500 mm é livre.</summary>
-        internal static bool PrumadaTemPartida(GradeDeRotas grade, Ponto prumada) =>
-            grade.LivreJuntoA(prumada, PartidaProximaMm) != GradeDeRotas.Fora;
+        /// <summary>Falso para a prumada presa, pela mesma conta da busca.</summary>
+        internal static bool PrumadaTemPartida(GradeDeRotas grade, Ponto prumada) => new SaidasDaPrumada(grade, prumada).Todas.Count > 0;
 
+        // A queda não muda a resposta: basta o tubo passar.
         internal static bool DestinoTemPartida(GradeDeRotas grade, IReadOnlyList<RegiaoEmPlanta> destinos) =>
-            destinos.Any(d => grade.LivresNa(d).Count > 0);
+            ChegadasNosDestinos(grade, destinos, declividadePercentual: 0).Count > 0;
 
         public static BuscaDeRotas DaPrumada(GradeDeRotas grade, Ponto prumada, double declividadePercentual, CancellationToken cancelar)
         {
             if (!Medida.Finito(prumada))
                 throw new ArgumentException("A prumada precisa de coordenadas finitas.", nameof(prumada));
-            int celula = grade.LivreJuntoA(prumada, PartidaProximaMm);
-            return new BuscaDeRotas(grade, declividadePercentual, cancelar,
-                celula == GradeDeRotas.Fora ? new int[0] : new[] { celula }, prumada);
+            return new BuscaDeRotas(grade, declividadePercentual, cancelar, new Dictionary<int, PontaDaRota>(), prumada);
         }
 
         /// <summary>De trás para a frente, a partir das células de todos os destinos. A rota sai na ordem do escoamento, do
         /// local consultado ao destino.</summary>
         public static BuscaDeRotas DoDestino(GradeDeRotas grade, IReadOnlyList<RegiaoEmPlanta> destinos, double declividadePercentual,
             CancellationToken cancelar) =>
-            new BuscaDeRotas(grade, declividadePercentual, cancelar, destinos.SelectMany(grade.LivresNa).Distinct().ToList(), null);
+            new BuscaDeRotas(grade, declividadePercentual, cancelar, ChegadasNosDestinos(grade, destinos, declividadePercentual), null);
 
-        /// <summary>A melhor rota até uma célula do retângulo. Sem queda: alguma célula se liga à partida, mas em nenhuma o tubo
-        /// chega acima do forro.</summary>
+        /// <summary>A melhor rota até um retângulo com um tubo só, que desce no centro dele.</summary>
         public ResultadoDaBusca Ate(IReadOnlyList<Ponto> retanguloDoShaft)
         {
-            var centroDoShaft = new Ponto(retanguloDoShaft.Average(p => p.X), retanguloDoShaft.Average(p => p.Y), 0);
-            var viaveis = new List<(int Chegada, double SobraMm, double AoCentroMm)>();
+            var centro = new Ponto(retanguloDoShaft.Average(p => p.X), retanguloDoShaft.Average(p => p.Y), 0);
+            return Ate(retanguloDoShaft, centro, new LugaresDoTubo(centro, centro, GradeDeRotas.FolgaDeObstaculoMm));
+        }
+
+        /// <summary>A melhor rota até o shaft, com a folga guardada até qualquer lugar do tubo na fila.</summary>
+        /// <param name="prumadas">Todas as que descem no shaft.</param>
+        internal ResultadoDaBusca Ate(LocalDeShaft shaft, IReadOnlyList<PrumadaDeEntrada> prumadas) =>
+            Ate(shaft.Retangulo, shaft.Centro, shaft.Lugares(2 * _grade.DoTubo.RaioMm, prumadas));
+
+        // Sem queda: o tubo chega ao shaft por alguma célula ligada à partida, mas por nenhuma fica acima do forro.
+        private ResultadoDaBusca Ate(IReadOnlyList<Ponto> retanguloDoShaft, Ponto centroDoShaft, LugaresDoTubo lugares)
+        {
+            var shaft = new RegiaoEmPlanta(retanguloDoShaft);
+            var noShaft = new PontasNoShaft(_grade, shaft, centroDoShaft, lugares, _declividadePercentual);
+            var viaveis = new List<(int Chegada, PontaDaRota Ponta, double SobraMm, double AoCentroMm)>();
             bool ligada = false;
-            foreach (int celula in _grade.LivresNa(new RegiaoEmPlanta(retanguloDoShaft)))
+            foreach (int celula in _grade.LivresNa(shaft))
             {
                 if (!_ligada[celula]) continue;
+                PontaDaRota ponta = ContraOEscoamento ? noShaft.Saida(celula) : noShaft.Chegada(celula);
+                if (ponta == null) continue;
                 ligada = true;
-                if (_ultimaNaCelula[celula] == GradeDeRotas.Fora) continue;
                 double aoCentroMm = Medida.Horizontal(_grade.Centro(celula), centroDoShaft);
-                // Contra o escoamento, o tubo sai daqui, e o eixo da chegada é o menor com que ele pode sair, de sinal trocado.
-                // No outro sentido, a saída já entrou na busca e não limita mais nada.
-                double saidaMm = ContraOEscoamento ? _grade.SaidaNoShaftMm(celula) : double.PositiveInfinity;
-                for (int chegada = _ultimaNaCelula[celula]; chegada != GradeDeRotas.Fora; chegada = _anteriorNaCelula[chegada])
+                for (int i = _ultimaNaCelula[celula]; i != GradeDeRotas.Fora; i = _anteriorNaCelula[i])
                 {
-                    double sobraMm = Math.Min(Medida.SemRuido(saidaMm + _chegadas[chegada].EixoMm), _chegadas[chegada].SobraMm);
-                    if (sobraMm >= 0) viaveis.Add((chegada, sobraMm, aoCentroMm));
+                    // Contra o escoamento, o tubo sai daqui, e os limites da chegada têm o sinal trocado.
+                    var (minimoMm, maximoMm) = ContraOEscoamento ? (-_chegadas[i].EixoMm, -_chegadas[i].PisoMm)
+                        : (_chegadas[i].PisoMm, _chegadas[i].EixoMm);
+                    double alturaMm = Math.Min(ponta.EixoMaximoMm, maximoMm) - Math.Max(ponta.EixoMinimoMm, minimoMm);
+                    double sobraMm = Math.Min(Medida.SemRuido(alturaMm), _chegadas[i].SobraMm);
+                    if (sobraMm >= 0) viaveis.Add((i, ponta, sobraMm, aoCentroMm));
                 }
             }
             if (viaveis.Count == 0) return new ResultadoDaBusca(ligada ? SituacaoDaBusca.SemQueda : SituacaoDaBusca.SemRota, null);
@@ -124,20 +137,30 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var escolhida = viaveis.Where(v => _chegadas[v.Chegada].DistanciaCentesimos <= limiteCentesimos)
                 .OrderByDescending(v => Math.Floor(v.SobraMm / DegrauDaSobraMm))
                 .ThenBy(v => Medida.SemRuido(v.AoCentroMm))
-                .ThenBy(v => _chegadas[v.Chegada].DistanciaCentesimos).First();
-            return new ResultadoDaBusca(SituacaoDaBusca.ComRota, Montar(escolhida.Chegada));
+                .ThenBy(v => v.Chegada).First(); // na ordem da fila: a mais curta e, entre iguais, a de menos curvas
+            return new ResultadoDaBusca(SituacaoDaBusca.ComRota, Montar(escolhida.Chegada, escolhida.Ponta));
         }
 
-        // Contra o escoamento, os limites trocam de sinal: o forro vira o teto da conta, e a laje, o piso.
-        private double Teto(int celula) => ContraOEscoamento ? -_grade.EixoMinimoMm(celula) : _grade.EixoMaximoMm(celula);
-        private double Piso(int celula) => ContraOEscoamento ? -_grade.EixoMaximoMm(celula) : _grade.EixoMinimoMm(celula);
+        // As células livres de cada destino por onde o tubo chega a ele. Na que serve a dois, vale a chegada com mais altura.
+        private static Dictionary<int, PontaDaRota> ChegadasNosDestinos(GradeDeRotas grade, IReadOnlyList<RegiaoEmPlanta> destinos,
+            double declividadePercentual) => destinos
+                .SelectMany(d => grade.LivresNa(d).Select(c => (Celula: c, Ponta: PontaDaRota.NoDestino(grade, c, d, declividadePercentual))))
+                .Where(c => c.Ponta != null).GroupBy(c => c.Celula, c => c.Ponta)
+                .ToDictionary(c => c.Key, c => c.OrderByDescending(p => p.AlturaMm).First());
 
-        // Células livres que se ligam à partida, mesmo sem queda.
-        private bool[] Ligar(IReadOnlyList<int> celulasDaPartida)
+        // O teto vale já na entrada do passo, e o piso, ainda na saída.
+        private (double PisoMm, double TetoMm) NoPasso(int celula, int vizinha)
+        {
+            var (minimoMm, maximoMm) = _grade.NoPasso(celula, vizinha);
+            return ContraOEscoamento ? (-maximoMm, -minimoMm) : (minimoMm, maximoMm);
+        }
+
+        // Células livres que se ligam a algum dos começos, mesmo sem queda.
+        private bool[] Ligar(IReadOnlyList<int> comecos)
         {
             var ligada = new bool[_grade.Celulas];
-            var pilha = new Stack<int>(celulasDaPartida);
-            foreach (int celula in celulasDaPartida) ligada[celula] = true;
+            var pilha = new Stack<int>(comecos);
+            foreach (int celula in comecos) ligada[celula] = true;
             while (pilha.Count > 0)
             {
                 int celula = pilha.Pop();
@@ -158,7 +181,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             {
                 if (tiradas % TiradasPorConferencia == 0) cancelar.ThrowIfCancellationRequested();
                 Chegada chegada = fila.Sair();
-                if (Superada(chegada.Celula, chegada.EixoMm, chegada.SobraMm)) continue;
+                if (Superada(chegada)) continue;
                 _anteriorNaCelula.Add(_ultimaNaCelula[chegada.Celula]);
                 _ultimaNaCelula[chegada.Celula] = _chegadas.Count;
                 _chegadas.Add(chegada);
@@ -167,94 +190,42 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     int vizinha = _grade.Vizinha(chegada.Celula, direcao);
                     if (vizinha == GradeDeRotas.Fora) continue;
                     int passoCentesimos = GradeDeRotas.PassoCentesimos(direcao);
-                    double pisoMm = Piso(vizinha);
-                    double eixoMm = PerfilDaRota.Avancar(chegada.EixoMm, Chegada.Mm(passoCentesimos), _declividadePercentual,
-                        Teto(vizinha));
-                    if (eixoMm < pisoMm) continue;
-                    double sobraMm = Math.Min(chegada.SobraMm, eixoMm - pisoMm);
+                    var (pisoMm, tetoMm) = NoPasso(chegada.Celula, vizinha);
+                    // O tubo não desce no meio do passo: já entra nele na altura que o passo inteiro pede.
+                    double naEntradaMm = Math.Min(chegada.EixoMm, tetoMm);
+                    double eixoMm = PerfilDaRota.Avancar(naEntradaMm, Chegada.Mm(passoCentesimos), _declividadePercentual, tetoMm);
+                    double sobraMm = Math.Min(chegada.SobraMm, Math.Min(naEntradaMm - chegada.PisoMm, eixoMm - pisoMm));
+                    var nova = new Chegada(vizinha, _chegadas.Count - 1, chegada.DistanciaCentesimos + passoCentesimos, eixoMm, pisoMm,
+                        sobraMm, direcao, chegada.Curvas + GradeDeRotas.CurvasEntre(chegada.Direcao, direcao));
                     // A fila descartaria depois a chegada que não ganha nada: não entra.
-                    if (Superada(vizinha, eixoMm, sobraMm)) continue;
-                    fila.Entrar(new Chegada(vizinha, _chegadas.Count - 1, chegada.DistanciaCentesimos + passoCentesimos, eixoMm, sobraMm));
+                    if (nova.SobraMm >= 0 && !Superada(nova)) fila.Entrar(nova);
                 }
             }
         }
 
-        // As guardadas na célula são mais curtas, ou iguais. A altura sozinha não basta para ficar com a mais longa: contra o
-        // escoamento, o desvio de uma viga chega sempre mais baixo, mesmo com muito mais sobra.
-        private bool Superada(int celula, double eixoMm, double sobraMm)
+        // As guardadas na célula são mais curtas, ou iguais.
+        private bool Superada(in Chegada nova)
         {
-            for (int guardada = _ultimaNaCelula[celula]; guardada != GradeDeRotas.Fora; guardada = _anteriorNaCelula[guardada])
-                if (eixoMm - _chegadas[guardada].EixoMm <= GanhoMinimoMm + Medida.Epsilon &&
-                    sobraMm - _chegadas[guardada].SobraMm <= GanhoMinimoMm + Medida.Epsilon) return true;
+            for (int guardada = _ultimaNaCelula[nova.Celula]; guardada != GradeDeRotas.Fora; guardada = _anteriorNaCelula[guardada])
+                if (_chegadas[guardada].Dispensa(nova)) return true;
             return false;
         }
 
-        // A sobra sai do perfil da rota escolhida e é igual à da busca, que usa a mesma conta a cada passo. Dela sai o quanto a
-        // grade baixou o forro, para valer contra o forro de hoje.
-        private Rota Montar(int chegada)
+        /// <param name="noShaft">O fim da rota da prumada ou o começo da que vai ao destino.</param>
+        private Rota Montar(int chegada, PontaDaRota noShaft)
         {
             var cadeia = new List<Chegada>();
             for (int i = chegada; i != GradeDeRotas.Fora; i = _chegadas[i].Anterior) cadeia.Add(_chegadas[i]);
-            var perfil = new List<PontoDoPerfil>();
-            var planta = new List<Ponto>();
-            PartidaDoTubo partida;
-            int origemCentesimos = 0;
-            if (ContraOEscoamento)
-            {
-                // A cadeia já vem do shaft ao destino, e a distância de cada chegada é a que falta até ele.
-                int shaft = cadeia[0].Celula;
-                partida = new PartidaDoTubo(_grade.SaidaNoShaftMm(shaft), _grade.VigasDa(shaft).ToList(), new string[0]);
-                origemCentesimos = cadeia[0].DistanciaCentesimos;
-            }
-            else
-            {
-                cadeia.Reverse();
-                partida = _partidaDaPrumada;
-                perfil.Add(new PontoDoPerfil(0, partida.EixoMm, _grade.EixoMinimoMm(cadeia[0].Celula)));
-                planta.Add(_prumada.Value);
-            }
-            var vigas = new List<string>(partida.Vigas);
-            var paredes = new List<string>(partida.Paredes);
-            for (int i = 0; i < cadeia.Count; i++)
-            {
-                int celula = cadeia[i].Celula;
-                // Na primeira célula valem o eixo, as vigas e as paredes da saída do tubo.
-                perfil.Add(new PontoDoPerfil(Chegada.Mm(Math.Abs(cadeia[i].DistanciaCentesimos - origemCentesimos)),
-                    i == 0 ? partida.EixoMm : _grade.EixoMaximoMm(celula), _grade.EixoMinimoMm(celula)));
-                if (i > 0)
-                {
-                    vigas.AddRange(_grade.VigasDa(celula));
-                    paredes.AddRange(_grade.ParedesCruzadas(planta[planta.Count - 1], celula));
-                }
-                planta.Add(_grade.Centro(celula));
-            }
-            PerfilDaRota queda = PerfilDaRota.Calcular(perfil, partida.EixoMm, _declividadePercentual);
-            var pontos = planta.Select((p, i) => new Ponto(p.X, p.Y, queda.EixosMm[i])).ToList();
-            return new Rota(SemAlinhados(pontos), perfil[perfil.Count - 1].DistanciaMm, queda.SobraMm - _grade.RebaixoDoForroMm,
-                vigas.Distinct().ToList(), paredes.Distinct().ToList());
-        }
-
-        // Tira o ponto repetido e o que fica na reta entre os vizinhos, em planta e na queda.
-        private static IReadOnlyList<Ponto> SemAlinhados(IReadOnlyList<Ponto> pontos)
-        {
-            var vertices = new List<Ponto>();
-            foreach (Ponto ponto in pontos)
-            {
-                int ultimo = vertices.Count - 1;
-                if (ultimo >= 0 && Medida.Comprimento(vertices[ultimo], ponto) <= Medida.Epsilon) continue;
-                if (ultimo >= 1 && NaMesmaReta(vertices[ultimo - 1], vertices[ultimo], ponto)) vertices.RemoveAt(ultimo);
-                vertices.Add(ponto);
-            }
-            return vertices;
-        }
-
-        private static bool NaMesmaReta(Ponto a, Ponto b, Ponto c)
-        {
-            const double senoDoDesvio = 1e-6;
-            Ponto ab = Medida.Diferenca(b, a), bc = Medida.Diferenca(c, b);
-            double x = ab.Y * bc.Z - ab.Z * bc.Y, y = ab.Z * bc.X - ab.X * bc.Z, z = ab.X * bc.Y - ab.Y * bc.X;
-            return Medida.ProdutoEscalar(ab, bc) > 0 && Math.Sqrt(x * x + y * y + z * z) <=
-                senoDoDesvio * Math.Sqrt(Medida.ProdutoEscalar(ab, ab) * Medida.ProdutoEscalar(bc, bc));
+            // Contra o escoamento, a cadeia já vem do shaft ao destino, e a distância de cada chegada é a que falta até ele.
+            if (!ContraOEscoamento) cadeia.Reverse();
+            int primeira = cadeia[0].Celula, origemCentesimos = ContraOEscoamento ? cadeia[0].DistanciaCentesimos : 0;
+            PartidaDoTubo partida = ContraOEscoamento
+                ? new PartidaDoTubo(primeira, null, 0, noShaft.EixoMaximoMm, noShaft.EixoMinimoMm,
+                    _grade.VigasDa(primeira).Concat(noShaft.Vigas).ToList(), new string[0])
+                : _partidas[primeira];
+            return MontagemDaRota.Montar(_grade, _prumada, partida, cadeia.Select(c =>
+                (c.Celula, Chegada.Mm(Math.Abs(c.DistanciaCentesimos - origemCentesimos)))).ToList(),
+                ContraOEscoamento ? _noDestino[cadeia[cadeia.Count - 1].Celula] : noShaft, _declividadePercentual);
         }
     }
 }

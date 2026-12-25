@@ -1,0 +1,67 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using TrichesMEP.Hidro.Core.Geometria;
+using static TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TextoTracadoRamal;
+
+namespace TrichesMEP.Hidro.Core.Shafts
+{
+    /// <summary>Um local enquanto as buscas passam por ele.</summary>
+    internal sealed class LocalEmAnalise
+    {
+        private const double SobraQueAvisaMm = 20;
+
+        private readonly LocalDeShaft _local;
+        private readonly IReadOnlyList<PrumadaDeEntrada> _prumadas;
+        private readonly List<Rota> _trecho1 = new List<Rota>();
+        private VerificacaoDoLocal _verificacao;
+        private Rota _trecho2;
+
+        /// <param name="prumadas">Todas as que descem no shaft.</param>
+        public LocalEmAnalise(LocalDeShaft local, VerificacaoDoLocal verificacao, IReadOnlyList<PrumadaDeEntrada> prumadas)
+        {
+            _local = local; _verificacao = verificacao; _prumadas = prumadas;
+        }
+
+        /// <summary>O local reprovado não vai às buscas seguintes.</summary>
+        public bool Viavel => _verificacao.Motivo == MotivoDeDescarte.Nenhum;
+
+        public SituacaoDaBusca RotearTrecho1(BuscaDeRotas daPrumada)
+        {
+            ResultadoDaBusca resultado = daPrumada.Ate(_local, _prumadas);
+            if (resultado.Situacao == SituacaoDaBusca.ComRota) _trecho1.Add(resultado.Rota);
+            return resultado.Situacao;
+        }
+
+        public void RotearTrecho2(BuscaDeRotas doDestino)
+        {
+            ResultadoDaBusca resultado = doDestino.Ate(_local, _prumadas);
+            _trecho2 = resultado.Rota;
+            if (resultado.Situacao != SituacaoDaBusca.ComRota)
+                Reprovar(resultado.Situacao, AnaliseDeShafts.Destino, doDestino.PassagemGarantidaMm);
+        }
+
+        /// <summary>Fica a referência de quem não tem rota até o local, que perde as rotas que já tinha.</summary>
+        public void Reprovar(SituacaoDaBusca situacao, string referencia, double passagemGarantidaMm)
+        {
+            _verificacao = new VerificacaoDoLocal(situacao == SituacaoDaBusca.SemRota
+                ? MotivoDeDescarte.SemRota : MotivoDeDescarte.SemQueda, referencia, _verificacao.JaInserido, _verificacao.Avisos,
+                passagemGarantidaMm);
+            _trecho1.Clear();
+        }
+
+        public LocalAnalisado Fechar(int redes)
+        {
+            var avisos = new List<string>(_verificacao.Avisos);
+            double? sobraMm = _trecho1.Append(_trecho2).Min(r => r?.SobraMm);
+            // O rebaixo sai arredondado para cima, para não faltar queda depois de baixar o forro. A sobra traz o ruído da
+            // conta: 20 mm exatos não avisam. O texto dela trunca, para 19,97 não aparecer como 20.
+            if (sobraMm < 0)
+                avisos.Add($"O forro teria de baixar {Numero(Math.Ceiling(Medida.SemRuido(-sobraMm.Value)))} mm.");
+            else if (sobraMm < SobraQueAvisaMm - Medida.Epsilon)
+                avisos.Add($"Sobra de queda de só {Numero(Math.Floor(Medida.SemRuido(sobraMm.Value * 10)) / 10, "0.#")} mm: " +
+                    "confira o forro e as vigas no caminho.");
+            return new LocalAnalisado(_local, _verificacao, _trecho1, _trecho2, avisos, redes);
+        }
+    }
+}

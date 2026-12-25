@@ -242,7 +242,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
             LocalAnalisado meuPonto = AnaliseDeShafts.Executar(pedido, null, CancellationToken.None).Locais.Single();
 
-            Assert.Equal("Nenhuma rota do shaft até o destino.", TextoDeShafts.DoMotivo(meuPonto));
+            Assert.Equal("Nenhuma rota do shaft até o destino. A busca pode não ver passagem de menos de 27 cm.",
+                TextoDeShafts.DoMotivo(meuPonto));
         }
 
         [Fact]

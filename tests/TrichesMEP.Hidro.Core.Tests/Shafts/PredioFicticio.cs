@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using TrichesMEP.Hidro.Core.Geometria;
@@ -59,6 +60,24 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
         internal static Ponto[] Retangulo(double x0, double y0, double x1, double y1) =>
             new[] { new Ponto(x0, y0, 0), new Ponto(x1, y0, 0), new Ponto(x1, y1, 0), new Ponto(x0, y1, 0) };
+
+        /// <summary>O eixo do tubo, com a cota: os vértices e, entre eles, um ponto a cada 5 mm ou menos.</summary>
+        internal static List<Ponto> Eixo(IReadOnlyList<Ponto> vertices)
+        {
+            const double passoMm = 5;
+            var eixo = new List<Ponto> { vertices[0] };
+            for (int i = 1; i < vertices.Count; i++)
+            {
+                Ponto de = vertices[i - 1], ate = vertices[i];
+                int partes = Math.Max(1, (int)Math.Ceiling(DistanciaMm(de, ate) / passoMm));
+                eixo.AddRange(Enumerable.Range(1, partes).Select(k => new Ponto(de.X + (ate.X - de.X) * k / partes,
+                    de.Y + (ate.Y - de.Y) * k / partes, de.Z + (ate.Z - de.Z) * k / partes)));
+            }
+            return eixo;
+        }
+
+        /// <summary>Em planta.</summary>
+        internal static double DistanciaMm(Ponto a, Ponto b) => Math.Sqrt(Math.Pow(b.X - a.X, 2) + Math.Pow(b.Y - a.Y, 2));
 
         internal static PavimentoLido Sem(string referencia) => Pavimento(Elementos().Where(e => e.Referencia != referencia));
 

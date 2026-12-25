@@ -108,6 +108,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
             LidaOuInformada(ponto, _informadas.PeDireitoMm + EspessuraDoForroInformadoMm, _informadas.PeDireitoEmTodoOPavimento,
                 () => NoPonto(_forros, ponto, alcanceMm, PavimentoLido.ForroOuPisoProximoMm).Max(f => (double?)f.TopoMm));
 
+        /// <summary>As lajes e os forros lidos que dão a altura: nenhum quando a informada vale no pavimento inteiro.</summary>
+        internal IReadOnlyList<Prisma> LajesQueValem =>
+            _informadas.LajeEmTodoOPavimento && _informadas.AlturaAteALajeMm.HasValue ? Array.Empty<Prisma>() : _pavimento.LajesDoTeto;
+        internal IReadOnlyList<Prisma> ForrosQueValem =>
+            _informadas.PeDireitoEmTodoOPavimento && _informadas.PeDireitoMm.HasValue ? Array.Empty<Prisma>() : _forros;
+
         private MedidaDeAltura FundoDoForro(Ponto ponto) =>
             LidaOuInformada(ponto, _informadas.PeDireitoMm, _informadas.PeDireitoEmTodoOPavimento,
                 () => NoPonto(_forros, ponto, 0, PavimentoLido.ForroOuPisoProximoMm).Min(f => (double?)f.FundoMm));

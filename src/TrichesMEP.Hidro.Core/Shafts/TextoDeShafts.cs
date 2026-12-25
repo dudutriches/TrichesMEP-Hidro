@@ -53,6 +53,16 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 $"pilar nem parede estrutural. Para encostar, use {Tamanho(menor.LarguraMm)} × {Tamanho(menor.ProfundidadeMm)} m ou mais.";
         }
 
+        /// <summary>O que as rotas calculadas uma a uma não garantem. Nulo com uma só.</summary>
+        internal static string DosTubosLadoALado(IReadOnlyList<PrumadaDeEntrada> comRota)
+        {
+            if (comRota.Count < 2) return null;
+            // A mesma fila do menor shaft que encosta: a folga entre os tubos e nas pontas.
+            double livresMm = Math.Ceiling(Medida.SemRuido(DimensoesDoShaft.MenorQueEncosta(comRota).LarguraMm));
+            return "Cada prumada tem a rota calculada sozinha, e duas podem passar pelo mesmo lugar. Lado a lado, os " +
+                $"{comRota.Count} tubos pedem {Numero(livresMm)} mm livres no entreforro.";
+        }
+
         /// <summary>O apoio e a face, que é para onde olha a frente do shaft: norte é +Y do modelo, e leste, +X.</summary>
         public static string DoLocal(LocalDeShaft local)
         {
@@ -128,14 +138,19 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 MotivoDeDescarte.EstruturaAbaixo => $"{referencia}, no pavimento de baixo, impede a descida.",
                 MotivoDeDescarte.SemFolga => $"{referencia} fica a menos de {Centimetros(GradeDeRotas.FolgaDeObstaculoMm)} do tubo. " +
                     "Um shaft maior guarda essa folga.",
-                MotivoDeDescarte.SemRota => noDestino
-                    ? "Nenhuma rota do shaft até o destino." : $"Nenhuma rota de {referencia} até o shaft.",
+                MotivoDeDescarte.SemRota => (noDestino
+                    ? "Nenhuma rota do shaft até o destino." : $"Nenhuma rota de {referencia} até o shaft.") +
+                    DaPassagem(local.Verificacao.PassagemGarantidaMm),
                 MotivoDeDescarte.SemQueda => noDestino ? "Nenhuma rota com queda encontrada até o destino."
                     : $"Nenhuma rota com queda encontrada para {referencia}, nem com o forro " +
                         $"{Centimetros(AnaliseDeShafts.RebaixoMaximoDoForroMm)} mais baixo.",
                 _ => null,
             };
         }
+
+        // Para cima: a passagem com a largura escrita, a busca sempre vê.
+        private static string DaPassagem(double? garantidaMm) => garantidaMm.HasValue
+            ? $" A busca pode não ver passagem de menos de {Numero(Math.Ceiling(Medida.SemRuido(garantidaMm.Value / 10)))} cm." : "";
 
         /// <summary>O que dizer no lugar da lista vazia. Conta pelo motivo, e não pela referência; no empate, vale o que a análise
         /// confere primeiro.</summary>

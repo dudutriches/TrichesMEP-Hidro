@@ -16,10 +16,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         /// <summary>Vértices com a cota do eixo do tubo em Z, sem os pontos alinhados em planta e na mesma queda.</summary>
         public IReadOnlyList<Ponto> Pontos { get; }
-        /// <summary>Em planta.</summary>
+        /// <summary>Em planta, até o centro da última célula: falta o que vai dela ao tubo no shaft ou à borda do destino.</summary>
         public double ComprimentoMm { get; }
-        /// <summary>Menor distância do eixo ao mínimo, como em <see cref="PerfilDaRota.SobraMm"/>. Negativa na rota que só passa
-        /// com o forro mais baixo: é quanto ele teria de baixar.</summary>
+        /// <summary>Menor distância do eixo ao mínimo, como em <see cref="PerfilDaRota.SobraMm"/>, até o fim do tubo. Negativa na rota
+        /// que só passa com o forro mais baixo: é quanto ele teria de baixar.</summary>
         public double SobraMm { get; }
         /// <summary>Estrutura sob a qual a rota passa, na ordem e sem repetir.</summary>
         public IReadOnlyList<string> Vigas { get; }

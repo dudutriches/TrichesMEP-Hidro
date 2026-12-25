@@ -34,8 +34,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
     public sealed class VerificacaoDoLocal
     {
         public VerificacaoDoLocal(MotivoDeDescarte motivo, string referencia, string jaInserido, IReadOnlyList<string> avisos)
+            : this(motivo, referencia, jaInserido, avisos, null) { }
+
+        internal VerificacaoDoLocal(MotivoDeDescarte motivo, string referencia, string jaInserido, IReadOnlyList<string> avisos,
+            double? passagemGarantidaMm)
         {
             Motivo = motivo; Referencia = referencia; JaInserido = jaInserido; Avisos = avisos.ToList().AsReadOnly();
+            PassagemGarantidaMm = passagemGarantidaMm;
         }
 
         public MotivoDeDescarte Motivo { get; }
@@ -45,5 +50,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>Código do shaft sugerido que está neste mesmo lugar. O que só sobrepõe o local vira aviso.</summary>
         public string JaInserido { get; }
         public IReadOnlyList<string> Avisos { get; }
+        /// <summary>A mais estreita que a busca de rotas sempre vê. Nula no local que não chegou a ela.</summary>
+        internal double? PassagemGarantidaMm { get; }
     }
 }

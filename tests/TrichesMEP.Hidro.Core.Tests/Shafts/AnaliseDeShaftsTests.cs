@@ -278,7 +278,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
         [Theory]
         [InlineData(100, 2850, new[] { 108, 110, 110, 116 })]
-        [InlineData(150, 2800, new[] { 107, 110, 112, 118 })]
+        [InlineData(150, 2800, new[] { 107, 110, 112, 117 })]
         public void EntreforroQueNaoDaPartidaPedeRebaixoDoForro(double dnMm, double topoDoForroMm, int[] rebaixosMm)
         {
             // Nenhuma célula do pavimento é livre: faltam 70 mm já na saída, e mais 10 por metro até cada face do pilar.
@@ -314,7 +314,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             LocalAnalisado local = ViavelDoUsuario(Pedido(predio, dimensoes: new DimensoesDoShaft(370, 210),
                 prumadas: new[] { Prumada("TQ-1", 1050, 1050), Prumada("TQ-2", 9050, 1050) }, usuario: new[] { new Ponto(7050, 1050, 0) }));
 
-            Assert.InRange(local.ComprimentoMm.Value, 14977, 14979);
+            Assert.InRange(local.ComprimentoMm.Value, 14860, 14862);
             Assert.Equal(-5, local.SobraMm.Value, 6);
             Assert.Equal("O forro teria de baixar 5 mm.", RebaixoNosAvisos(local));
         }
@@ -398,8 +398,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 prumadas: new[] { Prumada("A", 1000, 1000, declividadePercentual: 2), Prumada("B", 1000, 6000, dnMm: 150) },
                 destinos: new[] { FachadaLeste }, usuario: new[] { NoAmbiente })).Trecho2;
 
-            // DN 150 tem 160 mm por fora: o eixo sai 80 + 80 mm abaixo da laje de baixo, que tem o fundo em −150.
-            Assert.Equal(-310, trecho2.Pontos[0].Z, 6);
+            // DN 150 tem 160 mm por fora: o eixo sai 80 + 80 mm abaixo da laje de baixo, que tem o fundo em −150. O tubo desce a até
+            // 80 mm do centro do shaft, e a rota começa numa célula a 50 mm dele em cada direção: 139 mm, a 2%.
+            Assert.Equal(-310 - Math.Sqrt(130 * 130 + 50 * 50) * 2 / 100, trecho2.Pontos[0].Z, 6);
             Assert.Equal(trecho2.ComprimentoMm * 2 / 100, trecho2.Pontos[0].Z - trecho2.Pontos[trecho2.Pontos.Count - 1].Z, 6);
         }
 
@@ -409,9 +410,23 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Rota Trecho2(double descidaDaCurvaMm) => ViavelDoUsuario(Pedido(abaixo: Abaixo(), descidaDaCurvaMm: descidaDaCurvaMm,
                 destinos: new[] { FachadaLeste }, usuario: new[] { NoAmbiente })).Trecho2;
 
-            // A laje de baixo tem o fundo em −150, e o tubo, 55 mm de raio.
-            Assert.Equal(-285, Trecho2(80).Pontos[0].Z, 6);
-            Assert.Equal(-325, Trecho2(120).Pontos[0].Z, 6);
+            // A laje de baixo tem o fundo em −150, e o tubo, 55 mm de raio. Do lugar dele à célula são 70,7 mm, a 1%.
+            double ateACelulaMm = 50 * Math.Sqrt(2);
+            Assert.Equal(-285 - ateACelulaMm / 100, Trecho2(80).Pontos[0].Z, 6);
+            Assert.Equal(-325 - ateACelulaMm / 100, Trecho2(120).Pontos[0].Z, 6);
+        }
+
+        [Fact]
+        public void SaidaDoTrecho2DesceDaLajeMaisBaixaSobreAFila()
+        {
+            // Três tubos, a 160 mm um do outro. A faixa rebaixada da laje, com o fundo em −300, passa só sobre o do meio, que sai com
+            // o eixo em −435. Do lugar mais distante à célula em que a rota começa são 210 mm numa direção e 50 na outra.
+            PavimentoLido abaixo = Abaixo(PredioFicticio.Com(
+                PredioFicticio.Bloco("L2", CategoriaDoPrisma.Laje, 4950, 5000, 5050, 7000, 2850, 3150)));
+            Rota trecho2 = ViavelDoUsuario(Pedido(abaixo: abaixo,
+                prumadas: new[] { Prumada("A", 1000, 1000), Prumada("B", 1000, 2000), Prumada("C", 1000, 3000) },
+                destinos: new[] { FachadaLeste }, usuario: new[] { new Ponto(5000, 6000, 0) })).Trecho2;
+            Assert.Equal(-435 - Math.Sqrt(210 * 210 + 50 * 50) / 100, trecho2.Pontos[0].Z, 6);
         }
 
         [Fact]
@@ -1064,7 +1079,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
         [Theory]
         [InlineData(false, false, 5000)]
-        [InlineData(true, false, 9338)]
+        [InlineData(true, false, 9280)] // 14 diagonais e 73 passos retos: a quina da área em duas curvas de 45 graus
         [InlineData(false, true, 5000)]
         public void AreaSemTuboValeNoPavimentoDeBaixo(bool semTubo, bool semShaft, double trecho2Mm)
         {
@@ -1164,13 +1179,15 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 prumadas: new[] { Prumada("TQ-7", 4830, 4000) }));
 
             // A célula livre mais próxima tem o centro 80 mm a oeste e 50 mm ao norte da prumada.
-            Assert.Equal("A prumada TQ-7 não tem espaço livre onde está: a rota dela parte a 94 mm dali.",
+            Assert.Equal("A prumada TQ-7 não tem espaço livre onde está: a folga de 30 mm só fica garantida depois de 94 mm de rota. " +
+                "Afaste a prumada do obstáculo ou confira o começo da rota no lançamento.",
                 Assert.Single(resultado.Avisos, a => a.Contains("TQ-7")));
             Assert.NotEmpty(resultado.Locais);
         }
 
         [Theory]
-        [InlineData(2778, "A prumada TQ-7 não tem espaço livre onde está: a rota dela parte a 121 mm dali.")]
+        [InlineData(2778, "A prumada TQ-7 não tem espaço livre onde está: a folga de 30 mm só fica garantida depois de 121 mm de rota. " +
+            "Afaste a prumada do obstáculo ou confira o começo da rota no lançamento.")]
         [InlineData(2785, null)] // nenhum local tem rota com o forro de hoje, e com ele mais baixo a rota parte da prumada
         public void AvisoDaPartidaValeParaAsRotasDaLista(double topoDoForroMm, string aviso)
         {

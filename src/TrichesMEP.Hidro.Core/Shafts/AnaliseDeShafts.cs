@@ -14,7 +14,6 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public const double DescidaPadraoMm = 80;
 
         private const double FaixaDeComprimentoMm = 500;
-        private const double SobraQueAvisaMm = 20;
         internal const double RebaixoMaximoDoForroMm = 300;
         private const double DeclividadeMaximaPercentual = 5; // NBR 8160, 4.2.5.2
         private const int LocaisNaLista = 20;
@@ -94,7 +93,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 avisos.Add($"Nenhum pilar ou parede tem face de {Numero(pedido.Dimensoes.LarguraMm)} mm ou mais: diminua a largura " +
                     "do shaft ou use Meu ponto.");
             List<LocalEmAnalise> locais = achados.Concat(pedido.PontosDoUsuario.Select(p => gerador.DoUsuario(p, pedido.Dimensoes)))
-                .Select(l => new LocalEmAnalise(l, gerador.Verificar(l))).ToList();
+                .Select(l => new LocalEmAnalise(l, gerador.Verificar(l), pedido.Prumadas)).ToList();
             Avancar();
 
             foreach (PrumadaDeEntrada prumada in comRota)
@@ -128,8 +127,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
             BuscaDeRotas Buscar(GradeDeRotas naGrade) =>
                 BuscaDeRotas.DaPrumada(naGrade, prumada.Ponto, prumada.DeclividadePercentual, cancelar);
             string AvisoDaPartida(BuscaDeRotas daPrumada) => !daPrumada.PartidaDeslocada ? null :
-                $"A prumada {prumada.Nome} não tem espaço livre onde está: a rota dela parte a " +
-                $"{Numero(daPrumada.DaPrumadaAPartidaMm, "0")} mm dali.";
+                $"A prumada {prumada.Nome} não tem espaço livre onde está: a folga de {Numero(GradeDeRotas.FolgaDeObstaculoMm)} mm só " +
+                $"fica garantida depois de {Numero(daPrumada.DaPrumadaAPartidaMm, "0")} mm de rota. " +
+                "Afaste a prumada do obstáculo ou confira o começo da rota no lançamento.";
 
             BuscaDeRotas busca = Buscar(grade);
             string aviso = AvisoDaPartida(busca);
@@ -143,7 +143,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
             busca = Buscar(gradeComForroBaixo.Value);
             foreach (var (local, situacao) in falhas)
-                if (local.RotearTrecho1(busca) != SituacaoDaBusca.ComRota) local.Reprovar(situacao, prumada.Nome);
+                if (local.RotearTrecho1(busca) != SituacaoDaBusca.ComRota)
+                    local.Reprovar(situacao, prumada.Nome, busca.PassagemGarantidaMm);
             return falhas.Count < viaveis.Count ? aviso : AvisoDaPartida(busca);
         }
 
@@ -241,6 +242,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (comDesvioMaior.Count > 0)
                 avisos.Add($"Desvio e descida calculados em DN {Numero(comDesvioMaior[0].DnDoDesvioMm)}, o menor permitido para o " +
                     $"desvio: {Nomes(comDesvioMaior)}.");
+            if (TextoDeShafts.DosTubosLadoALado(comRota) is string ladoALado) avisos.Add(ladoALado);
             if (comDestino && redes > 1)
                 avisos.Add("Redes diferentes: o comprimento conta um tubo por rede até o destino. Confira se eles cabem lado a lado " +
                     "no entreforro.");
@@ -295,56 +297,6 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 if (!viaveisDoUsuario.Any(u => u.Coincide(local.Retangulo))) mantidos.Add(analisado);
             }
             return ordenados.Where(mantidos.Contains).ToList();
-        }
-
-        /// <summary>Um local enquanto as buscas passam por ele.</summary>
-        private sealed class LocalEmAnalise
-        {
-            private readonly LocalDeShaft _local;
-            private readonly List<Rota> _trecho1 = new List<Rota>();
-            private VerificacaoDoLocal _verificacao;
-            private Rota _trecho2;
-
-            public LocalEmAnalise(LocalDeShaft local, VerificacaoDoLocal verificacao) { _local = local; _verificacao = verificacao; }
-
-            /// <summary>O local reprovado não vai às buscas seguintes.</summary>
-            public bool Viavel => _verificacao.Motivo == MotivoDeDescarte.Nenhum;
-
-            public SituacaoDaBusca RotearTrecho1(BuscaDeRotas daPrumada)
-            {
-                ResultadoDaBusca resultado = daPrumada.Ate(_local.Retangulo);
-                if (resultado.Situacao == SituacaoDaBusca.ComRota) _trecho1.Add(resultado.Rota);
-                return resultado.Situacao;
-            }
-
-            public void RotearTrecho2(BuscaDeRotas doDestino)
-            {
-                ResultadoDaBusca resultado = doDestino.Ate(_local.Retangulo);
-                _trecho2 = resultado.Rota;
-                if (resultado.Situacao != SituacaoDaBusca.ComRota) Reprovar(resultado.Situacao, Destino);
-            }
-
-            /// <summary>Fica a referência de quem não tem rota até o local, que perde as rotas que já tinha.</summary>
-            public void Reprovar(SituacaoDaBusca situacao, string referencia)
-            {
-                _verificacao = new VerificacaoDoLocal(situacao == SituacaoDaBusca.SemRota
-                    ? MotivoDeDescarte.SemRota : MotivoDeDescarte.SemQueda, referencia, _verificacao.JaInserido, _verificacao.Avisos);
-                _trecho1.Clear();
-            }
-
-            public LocalAnalisado Fechar(int redes)
-            {
-                var avisos = new List<string>(_verificacao.Avisos);
-                double? sobraMm = _trecho1.Append(_trecho2).Min(r => r?.SobraMm);
-                // O rebaixo sai arredondado para cima, para não faltar queda depois de baixar o forro. A sobra traz o ruído da
-                // conta: 20 mm exatos não avisam. O texto dela trunca, para 19,97 não aparecer como 20.
-                if (sobraMm < 0)
-                    avisos.Add($"O forro teria de baixar {Numero(Math.Ceiling(Medida.SemRuido(-sobraMm.Value)))} mm.");
-                else if (sobraMm < SobraQueAvisaMm - Medida.Epsilon)
-                    avisos.Add($"Sobra de queda de só {Numero(Math.Floor(Medida.SemRuido(sobraMm.Value * 10)) / 10, "0.#")} mm: " +
-                        "confira o forro e as vigas no caminho.");
-                return new LocalAnalisado(_local, _verificacao, _trecho1, _trecho2, avisos, redes);
-            }
         }
     }
 }
