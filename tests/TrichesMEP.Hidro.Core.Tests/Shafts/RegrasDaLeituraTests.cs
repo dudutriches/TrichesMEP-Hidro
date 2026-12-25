@@ -157,17 +157,25 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal("Piso", Lidas(PapelDaFonte.Arq, TipoLido.Piso, estrutural, espessuraMm));
         }
 
-        /// <summary>Primeiro o nome do importador do Revit 2023 e depois o do IFC for Revit, da versão 23.1 em diante.</summary>
+        /// <summary>A leitura fica com o primeiro preenchido: a instância antes do tipo e, em cada um, o nome do importador do Revit
+        /// 2023 antes do nome do IFC for Revit, da versão 23.1 em diante.</summary>
         [Theory]
-        [InlineData(TipoLido.Piso, false, "LoadBearing(Pset_SlabCommon)", "Pset_SlabCommon.LoadBearing")]
-        [InlineData(TipoLido.Piso, true, "LoadBearing(Pset_SlabCommon Type)", "Pset_SlabCommon.LoadBearing Type")]
-        [InlineData(TipoLido.Parede, false, "LoadBearing(Pset_WallCommon)", "Pset_WallCommon.LoadBearing")]
-        [InlineData(TipoLido.Parede, true, "LoadBearing(Pset_WallCommon Type)", "Pset_WallCommon.LoadBearing Type")]
-        [InlineData(TipoLido.Viga, false)]
-        [InlineData(TipoLido.Viga, true)]
-        public void ParametroEstruturalEhODoConjuntoDaClasse(TipoLido tipo, bool doTipo, params string[] esperados)
+        [InlineData(TipoLido.Piso, "Pset_SlabCommon")]
+        [InlineData(TipoLido.Parede, "Pset_WallCommon")]
+        public void ParametroEstruturalEhODoConjuntoDaClasse(TipoLido tipo, string conjunto)
         {
-            Assert.Equal(esperados, RegrasDaLeitura.ParametrosEstruturais(tipo, doTipo));
+            Assert.Equal(new[]
+            {
+                ($"LoadBearing({conjunto})", false), ($"{conjunto}.LoadBearing", false),
+                ($"LoadBearing({conjunto} Type)", true), ($"{conjunto}.LoadBearing Type", true),
+            }, RegrasDaLeitura.ParametrosEstruturais(tipo));
+        }
+
+        [Fact]
+        public void SoPisoEParedePrecisamDizerSeSaoEstruturais()
+        {
+            Assert.All(TodosOsTipos.Except(new[] { TipoLido.Piso, TipoLido.Parede }),
+                tipo => Assert.Empty(RegrasDaLeitura.ParametrosEstruturais(tipo)));
         }
 
         /// <summary>A estrutura que o papel não lê sai num aviso, que diz a causa e o que fazer.</summary>

@@ -67,10 +67,8 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             Parameter doRevit = elemento is Floor ? elemento.get_Parameter(BuiltInParameter.FLOOR_PARAM_IS_STRUCTURAL)
                 : elemento is Wall ? elemento.get_Parameter(BuiltInParameter.WALL_STRUCTURAL_SIGNIFICANT) : null;
             Element doTipo = TipoDoRevit(elemento);
-            Parameter valor = new[] { doRevit }
-                .Concat(RegrasDaLeitura.ParametrosEstruturais(tipo, doTipo: false).Select(elemento.LookupParameter))
-                .Concat(RegrasDaLeitura.ParametrosEstruturais(tipo, doTipo: true).Select(nome => doTipo?.LookupParameter(nome)))
-                .FirstOrDefault(Preenchido);
+            Parameter valor = new[] { doRevit }.Concat(RegrasDaLeitura.ParametrosEstruturais(tipo)
+                .Select(p => (p.DoTipo ? doTipo : elemento)?.LookupParameter(p.Nome))).FirstOrDefault(Preenchido);
             return valor == null ? (bool?)null : valor.AsInteger() == 1;
         }
 

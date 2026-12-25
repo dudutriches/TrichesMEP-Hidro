@@ -111,14 +111,16 @@ namespace TrichesMEP.Hidro.Core.Shafts
             classe.StartsWith(PrefixoDeRedeIfc, StringComparison.OrdinalIgnoreCase);
 
         /// <summary>Os nomes com que o vínculo IFC guarda se o elemento é estrutural: o do importador do Revit 2023 e o do IFC for
-        /// Revit, da versão 23.1 em diante. O conjunto é o da classe do elemento. Vazio no tipo que não precisa dizer.</summary>
-        /// <param name="doTipo">Os parâmetros do tipo, e não os da instância.</param>
-        public static IReadOnlyList<string> ParametrosEstruturais(TipoLido tipo, bool doTipo)
+        /// Revit, da versão 23.1 em diante. O conjunto é o da classe do elemento. Vale o primeiro preenchido, e os da instância vêm
+        /// antes dos do tipo. Vazio no tipo que não precisa dizer.</summary>
+        public static IReadOnlyList<(string Nome, bool DoTipo)> ParametrosEstruturais(TipoLido tipo)
         {
             string conjunto = tipo == TipoLido.Piso ? "Pset_SlabCommon" : tipo == TipoLido.Parede ? "Pset_WallCommon" : null;
-            string sufixo = doTipo ? " Type" : "";
-            return conjunto == null ? Array.Empty<string>()
-                : new[] { $"LoadBearing({conjunto}{sufixo})", $"{conjunto}.LoadBearing{sufixo}" };
+            return conjunto == null ? Array.Empty<(string, bool)>() : new[]
+            {
+                ($"LoadBearing({conjunto})", false), ($"{conjunto}.LoadBearing", false),
+                ($"LoadBearing({conjunto} Type)", true), ($"{conjunto}.LoadBearing Type", true),
+            };
         }
 
         /// <summary>O papel lê esse tipo. Dispensa medir o elemento, que é o que demora.</summary>
