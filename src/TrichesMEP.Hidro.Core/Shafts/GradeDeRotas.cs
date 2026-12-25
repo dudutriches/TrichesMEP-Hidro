@@ -71,6 +71,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         internal int Celulas => _livre.Length;
         internal ObstaculosDoTubo DoTubo { get; }
+        /// <summary>A passagem mais estreita que a grade sempre vê: o tubo com a folga dos dois lados e uma célula, para algum centro
+        /// cair nela.</summary>
+        internal double PassagemGarantidaMm => 2 * DoTubo.AlcanceMm + LadoMm;
 
         internal static int PassoCentesimos(int direcao) => direcao < DirecoesRetas ? PassoRetoCentesimos : PassoDiagonalCentesimos;
 

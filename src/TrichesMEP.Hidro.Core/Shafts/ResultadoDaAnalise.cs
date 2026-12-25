@@ -45,7 +45,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public bool Viavel => Verificacao.Motivo == MotivoDeDescarte.Nenhum;
 
         internal LocalAnalisado ComoInserido(string codigo) => new LocalAnalisado(Local,
-            new VerificacaoDoLocal(Verificacao.Motivo, Verificacao.Referencia, codigo, Verificacao.Avisos),
+            new VerificacaoDoLocal(Verificacao.Motivo, Verificacao.Referencia, codigo, Verificacao.Avisos,
+                Verificacao.PassagemGarantidaMm),
             Trecho1, Trecho2, Avisos, _redes);
     }
 

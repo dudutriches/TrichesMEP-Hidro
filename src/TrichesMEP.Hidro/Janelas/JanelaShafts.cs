@@ -215,7 +215,8 @@ namespace TrichesMEP.Hidro.Janelas
             botoes.Children.Add(_inserir);
             botoes.Children.Add(fechar);
             var rodape = new StackPanel();
-            rodape.Children.Add(BlocoDeTexto.Nota("O comprimento não inclui ventilação do desvio, inspeção nem dimensionamento do tubo."));
+            rodape.Children.Add(BlocoDeTexto.Nota("O comprimento não inclui ventilação do desvio, inspeção nem dimensionamento do tubo. " +
+                "A rota é um estudo: as curvas e as conexões se conferem no lançamento."));
             rodape.Children.Add(botoes);
 
             var grade = new Grid { Margin = new Thickness(16, 12, 16, 12) };

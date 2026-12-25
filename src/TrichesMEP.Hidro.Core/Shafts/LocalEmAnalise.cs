@@ -37,14 +37,16 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             ResultadoDaBusca resultado = doDestino.Ate(_local, _prumadas);
             _trecho2 = resultado.Rota;
-            if (resultado.Situacao != SituacaoDaBusca.ComRota) Reprovar(resultado.Situacao, AnaliseDeShafts.Destino);
+            if (resultado.Situacao != SituacaoDaBusca.ComRota)
+                Reprovar(resultado.Situacao, AnaliseDeShafts.Destino, doDestino.PassagemGarantidaMm);
         }
 
         /// <summary>Fica a referência de quem não tem rota até o local, que perde as rotas que já tinha.</summary>
-        public void Reprovar(SituacaoDaBusca situacao, string referencia)
+        public void Reprovar(SituacaoDaBusca situacao, string referencia, double passagemGarantidaMm)
         {
             _verificacao = new VerificacaoDoLocal(situacao == SituacaoDaBusca.SemRota
-                ? MotivoDeDescarte.SemRota : MotivoDeDescarte.SemQueda, referencia, _verificacao.JaInserido, _verificacao.Avisos);
+                ? MotivoDeDescarte.SemRota : MotivoDeDescarte.SemQueda, referencia, _verificacao.JaInserido, _verificacao.Avisos,
+                passagemGarantidaMm);
             _trecho1.Clear();
         }
 

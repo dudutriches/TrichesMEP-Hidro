@@ -793,7 +793,8 @@ namespace TrichesMEP.Hidro.Tests
             Assert.True(janela.Texto.IndexOf("Nenhuma viga foi lida.", StringComparison.Ordinal) > avisos);
             Assert.Contains("1 local na lista. Resultado não conferido: veja as pendências. " +
                 "Leia os avisos da análise, abaixo dos descartados.", janela.Texto);
-            Assert.Contains("O comprimento não inclui ventilação do desvio, inspeção nem dimensionamento do tubo.", janela.Texto);
+            Assert.Contains("O comprimento não inclui ventilação do desvio, inspeção nem dimensionamento do tubo. " +
+                "A rota é um estudo: as curvas e as conexões se conferem no lançamento.", janela.Texto);
             janela.Mostrar(Resultado(new[] { Viavel("Pilar 1") }, aviso: "Nenhuma viga foi lida."));
             Assert.Contains("1 local na lista. Leia os avisos da análise, abaixo dos descartados.", janela.Texto);
             janela.Mostrar(Resultado(new[] { Viavel("Pilar 1") }, pendencia: "Elemento 7 ilegível."));

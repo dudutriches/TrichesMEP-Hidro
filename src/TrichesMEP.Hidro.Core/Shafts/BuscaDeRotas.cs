@@ -74,6 +74,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>Pelo caminho, da prumada à célula de onde a rota segue: dali em diante o tubo guarda a folga de tudo. Com mais de
         /// uma, vale a mais distante. Zero na busca do destino.</summary>
         public double DaPrumadaAPartidaMm { get; }
+        internal double PassagemGarantidaMm => _grade.PassagemGarantidaMm;
 
         // A busca que parte do destino anda de trás para a frente: o tubo sai do local consultado e escoa até a partida.
         private bool ContraOEscoamento => !_prumada.HasValue;

@@ -142,7 +142,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
             busca = Buscar(gradeComForroBaixo.Value);
             foreach (var (local, situacao) in falhas)
-                if (local.RotearTrecho1(busca) != SituacaoDaBusca.ComRota) local.Reprovar(situacao, prumada.Nome);
+                if (local.RotearTrecho1(busca) != SituacaoDaBusca.ComRota)
+                    local.Reprovar(situacao, prumada.Nome, busca.PassagemGarantidaMm);
             return falhas.Count < viaveis.Count ? aviso : AvisoDaPartida(busca);
         }
 
@@ -240,6 +241,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (comDesvioMaior.Count > 0)
                 avisos.Add($"Desvio e descida calculados em DN {Numero(comDesvioMaior[0].DnDoDesvioMm)}, o menor permitido para o " +
                     $"desvio: {Nomes(comDesvioMaior)}.");
+            if (TextoDeShafts.DosTubosLadoALado(comRota) is string ladoALado) avisos.Add(ladoALado);
             if (comDestino && redes > 1)
                 avisos.Add("Redes diferentes: o comprimento conta um tubo por rede até o destino. Confira se eles cabem lado a lado " +
                     "no entreforro.");
