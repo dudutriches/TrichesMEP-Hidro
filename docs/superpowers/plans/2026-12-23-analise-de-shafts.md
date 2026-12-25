@@ -44,7 +44,7 @@
 | Forro ou piso acabado mais próximo, sob parede | 300 mm |
 | Faixa junto à borda de laje ou viga que conta como dentro | menos de 50 mm |
 | Recuo de contato: encostar não é sobrepor | 1 mm |
-| Ganho mínimo de altura ou de sobra para guardar uma chegada mais longa | 10 mm |
+| Ganho mínimo de altura ou de sobra para guardar uma chegada mais longa | 5 mm |
 | Diferença de comprimento que a grade não distingue | 200 mm |
 | Faixa de comprimento na ordem | 500 mm |
 | Sobra que gera aviso | menor que 20 mm |
@@ -398,15 +398,15 @@ public sealed class ResultadoDaBusca { public SituacaoDaBusca Situacao { get; } 
 
 **O tubo fora dos centros** (auditoria, 24/12). A conta é uma só: a distância exata entre o segmento e a região (`RegiaoEmPlanta.DistanciaMm(de, ate)`), para tudo o que bloqueia ou limita a altura (`ObstaculosDoTubo`).
 - **Entre dois centros** (`QuinasNoPasso`): só a quina de um obstáculo chega mais perto do tubo no meio do passo que nos dois centros. O passo com uma quina a menos de `alcance` fica com os limites dela e, sem altura, não existe. O tubo não desce no meio do passo: já entra nele na altura que o passo inteiro pede, e o forro da célula de montante vale até o fim. A folga fica inteira, e a sobra nunca passa da exata: onde o teto baixa ou o forro sobe, ela fica até a queda de um passo abaixo, de cada lado.
-- **Da prumada à primeira célula** (`SaidasDaPrumada`): em linha reta ou com uma virada, a até 500 mm pelo caminho. O trecho guarda de cada obstáculo o `alcance` ou, do que já está mais perto da prumada, a distância que ela tem. De dentro de um obstáculo, sai uma vez só. De cada lado por onde o tubo sai, vale a célula mais próxima, e também as que dão mais de 10 mm a mais de altura ou de sobra.
+- **Da prumada à primeira célula** (`SaidasDaPrumada`): em linha reta ou com uma virada, a até 500 mm pelo caminho. O trecho guarda de cada obstáculo o `alcance` ou, do que já está mais perto da prumada, a distância que ela tem. De dentro de um obstáculo, sai uma vez só. De cada lado por onde o tubo sai, vale a célula mais próxima, e também as que dão mais de 5 mm a mais de altura ou de sobra.
 - **Da última célula ao fim do tubo** (`PontaDaRota`): a reta até qualquer lugar do tubo na fila do shaft (`LocalDeShaft.Lugares`) ou até a borda do destino. A queda até onde o forro acaba sai da sobra. Da escada e da área sem tubo, no shaft mais justo, vale a distância do tubo à borda.
 
-**Busca.** Cada chegada a uma célula guarda célula, chegada anterior, distância, eixo e sobra. Uma chegada mais longa só fica se ganhar mais de 10 mm de altura ou de sobra sobre cada uma das já guardadas na célula. A altura sozinha não basta: contra o escoamento, o desvio de uma viga chega sempre mais baixo, mesmo com muito mais sobra.
+**Busca.** Cada chegada a uma célula guarda célula, chegada anterior, distância, eixo e sobra. Uma chegada mais longa só fica se ganhar mais de 5 mm de altura ou de sobra sobre cada uma das já guardadas na célula. O valor é o menor que não deixa nenhuma cena mais de 15% mais lenta que com 10 mm: com 5 mm, a pior, a do forro em 100 painéis, fica 14% mais lenta; com 2 mm, 50%. A altura sozinha não basta: contra o escoamento, o desvio de uma viga chega sempre mais baixo, mesmo com muito mais sobra.
 
 ```text
 fila por distância crescente, eixo decrescente, sobra decrescente, curvas crescentes e célula crescente; no empate total, sai quem entrou primeiro
 ao tirar uma chegada:
-    se alguma guardada na célula tem eixo >= este − 10 e sobra >= esta − 10: descarta
+    se alguma guardada na célula tem eixo >= este − 5 e sobra >= esta − 5: descarta
     guarda
     para cada vizinha livre v a que o tubo passa; a diagonal não corta o canto da fachada:
         entrada = min(eixo, máximo do passo)
@@ -415,7 +415,7 @@ ao tirar uma chegada:
         se s >= 0: enfileira com sobra s
 ```
 
-A distância é um inteiro em centésimos de milímetro, para o empate ser exato. O eixo, a sobra e os limites da célula entram sem o ruído da conta (`Medida.SemRuido`), e o ganho de 10 mm é comparado com a tolerância de `Medida`: o mesmo pavimento dá as mesmas rotas em qualquer cota. A fila é um heap binário: `SortedSet` é lento para esse volume.
+A distância é um inteiro em centésimos de milímetro, para o empate ser exato. O eixo, a sobra e os limites da célula entram sem o ruído da conta (`Medida.SemRuido`), e o ganho de 5 mm é comparado com a tolerância de `Medida`: o mesmo pavimento dá as mesmas rotas em qualquer cota. A fila é um heap binário: `SortedSet` é lento para esse volume.
 
 - **`DaPrumada`** parte das células de `SaidasDaPrumada`. Sem nenhuma, `TemPartida` é falso, e `PrumadaTemPartida` pergunta à mesma classe. `PartidaDeslocada` diz que, onde a prumada está, falta ao tubo a folga de algo que não deixa altura sobre o forro. A distância inicial é a do caminho até o centro da célula, e o primeiro ponto da rota é a prumada. Eixo inicial = `FundoDaLaje(prumada) − diâmetro/2 − max(descidaDaCurva, 30)` ou, se for menor, o que o trecho deixa. Na partida, o que limita a altura só conta, no eixo e em `Vigas`, quando está a menos de `diâmetro/2` da prumada ou quando o trecho não se afasta dele, porque a prumada já desce ao lado. A partida também tem de caber: com o eixo abaixo do mínimo da célula dela, nenhuma chegada é viável, nem no próprio ponto.
 - **`DoDestino`** roda a mesma busca de trás para a frente, a partir das células por onde o tubo chega aos destinos, com os limites trocados de sinal (máximo = `−eixoMinimo`, mínimo = `−eixoMaximo`, partida em `−eixoMinimo`). Assim, `−eixo` de uma chegada é o menor eixo com que o tubo pode sair dali. No shaft, o eixo de saída é `s = min(fundo da laje mais baixa sobre a fila − diâmetro/2 − max(descidaDaCurva, 30), o que a reta até a célula deixa) − queda dessa reta` ou, se for menor, o máximo do primeiro passo, que já vale ali. As vigas da célula e da reta contam em `Vigas`. A chegada é viável se `−eixo <= s`, e a sobra é `min(s + eixo, sobra)`. A rota sai na ordem do escoamento, do shaft ao destino.
@@ -465,7 +465,7 @@ A distância é um inteiro em centésimos de milímetro, para o empate ser exato
 | `EstruturaAbaixoDoForroNaoBloqueia` | mureta de 1,10 m de fachada a fachada entre os pontos, como parede estrutural, pilar e não classificado | com rota, sem vigas, mesmo comprimento do pavimento livre |
 | `PrumadaParteDeAte500mm` | prumada dentro de um pilar, com o centro livre mais próximo a 450 mm; depois, a 550 mm | parte dali, `PartidaDeslocada`, com 450 em `DaPrumadaAPartidaMm`; `TemPartida` falso |
 | `AGradeVaiAte100mDaPrumada` | laje estreita de 150 m; shaft a 99,5 m e a 100,5 m da prumada | `SemQueda`; `SemRota` |
-| `ChegadaMaisLongaSoFicaComMaisDe10mmDeGanho` | caminho reto sob uma viga e desvio de 11,5 m, que se juntam antes de um forro alto em que só o eixo do desvio cabe; desvio 11,9 mm e 9,9 mm mais alto | `ComRota`; `SemQueda` |
+| `ChegadaMaisLongaSoFicaComMaisDe5mmDeGanho` | caminho reto sob uma viga e desvio de 11,5 m, que se juntam antes de um forro alto em que só o eixo do desvio cabe; desvio 6,9 mm, 5 mm exatos e 4,9 mm mais alto | `ComRota`; `SemQueda` nos outros dois |
 | `ChegadaMaisLongaFicaSoPelaAltura` | o mesmo, com o desvio 77 mm mais alto e sobra quase igual à do caminho reto | rota pelo desvio, sem vigas, de 11.505 mm |
 | `NoEmpateValeACelulaMaisProximaDoCentro` | retângulo com cinco células; sobras das três mais curtas no mesmo degrau de 10 mm; depois, com a do centro um degrau abaixo | a do centro; vale a mais próxima do centro entre as do degrau mais alto |
 | `CancelamentoInterrompe` | token já cancelado | `OperationCanceledException` |

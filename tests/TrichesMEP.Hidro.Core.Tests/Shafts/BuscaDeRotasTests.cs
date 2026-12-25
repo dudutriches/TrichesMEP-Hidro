@@ -501,10 +501,10 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 Em(1050, 1050)).Ate(Celula(7050));
 
         [Theory]
-        [InlineData(2865, SituacaoDaBusca.ComRota)] // o desvio chega 11,9 mm mais alto
-        [InlineData(2866.9468, SituacaoDaBusca.SemQueda)] // 10 mm exatos: a chegada mais longa não é guardada
-        [InlineData(2867, SituacaoDaBusca.SemQueda)] // 9,9 mm
-        public void ChegadaMaisLongaSoFicaComMaisDe10mmDeGanho(double fundoDaVigaMm, SituacaoDaBusca esperada)
+        [InlineData(2870, SituacaoDaBusca.ComRota)] // o desvio chega 6,9 mm mais alto
+        [InlineData(2871.9468, SituacaoDaBusca.SemQueda)] // 5 mm exatos: a chegada mais longa não é guardada
+        [InlineData(2872, SituacaoDaBusca.SemQueda)] // 4,9 mm
+        public void ChegadaMaisLongaSoFicaComMaisDe5mmDeGanho(double fundoDaVigaMm, SituacaoDaBusca esperada)
         {
             // No shaft, o eixo do desvio estaria em 2749,9, e o do caminho reto, 127 mm abaixo do fundo da viga. Sobre o forro
             // alto, o eixo não pode descer de 2748: só o desvio cabe.

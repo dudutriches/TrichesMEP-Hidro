@@ -11,7 +11,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
     /// caminho curto pode passar sob uma viga e ficar sem queda.</summary>
     public sealed class BuscaDeRotas
     {
-        internal const double GanhoMinimoMm = 10; // de altura ou de sobra, para guardar uma chegada mais longa
+        internal const double GanhoMinimoMm = 5; // de altura ou de sobra, para guardar uma chegada mais longa
         private const double ComprimentoIndistintoMm = 200; // a grade não distingue rotas com esta diferença
         private const double DegrauDaSobraMm = 10;
         private const int TiradasPorConferencia = 4096;
