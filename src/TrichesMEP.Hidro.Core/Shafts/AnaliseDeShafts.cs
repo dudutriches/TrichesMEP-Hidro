@@ -171,8 +171,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (pedido.Dimensoes.DoTuboABordaMm(pedido.Prumadas) < -Medida.Epsilon)
             {
                 DimensoesDoShaft minimo = DimensoesDoShaft.DosTubosEncostados(pedido.Prumadas);
+                // Para cima, na última casa que o texto mostra: digitado como está escrito, o mínimo passa.
+                string ParaCima(double mm) => Numero(Math.Ceiling(Medida.SemRuido(mm * 100)) / 100);
                 return $"Os tubos não cabem no shaft de {Numero(pedido.Dimensoes.LarguraMm)} × {Numero(pedido.Dimensoes.ProfundidadeMm)} mm. " +
-                    $"O mínimo, com eles encostados, é {Numero(minimo.LarguraMm)} × {Numero(minimo.ProfundidadeMm)} mm.";
+                    $"O mínimo, com eles encostados, é {ParaCima(minimo.LarguraMm)} × {ParaCima(minimo.ProfundidadeMm)} mm.";
             }
             if (TemDestino(pedido) && pedido.Abaixo == null)
                 return $"O destino fica no {PavimentoDeBaixo}, que não foi lido. Indique o nível de baixo ou tire o destino.";

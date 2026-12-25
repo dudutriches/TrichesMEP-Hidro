@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -65,6 +66,27 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
         private static PavimentoLido ComPilar(double ladoXMm, double ladoYMm) =>
             SoCom(PredioFicticio.Bloco("P9", CategoriaDoPrisma.Pilar, 5000, 4000, 5000 + ladoXMm, 4000 + ladoYMm, 0, 3000));
+
+        /// <summary>O mínimo é a soma dos diâmetros pelo maior deles. Escrito para baixo, ele seria recusado de novo.</summary>
+        [Theory]
+        [InlineData(110, 2, "220 × 110")]
+        [InlineData(101.6, 3, "304,8 × 101,6")]
+        [InlineData(110.004, 1, "110,01 × 110,01")]
+        [InlineData(110.004, 6, "660,03 × 110,01")] // 660,024
+        public void TubosQueNaoCabemMandamUmTamanhoEmQueElesCabem(double externoMm, int quantas, string minimo)
+        {
+            PrumadaDeEntrada[] prumadas = Enumerable.Range(1, quantas).Select(i => new PrumadaDeEntrada("TQ-" + i, RedeDaPrumada.Esgoto,
+                new Ponto(1000, 800 + 200 * i, 0), 100, externoMm, null)).ToArray();
+            string Recusa(double larguraMm, double profundidadeMm)
+            {
+                try { Analisar(PredioFicticio.Padrao(), prumadas, new DimensoesDoShaft(larguraMm, profundidadeMm)); return null; }
+                catch (InvalidOperationException recusado) { return recusado.Message; }
+            }
+
+            Assert.Equal($"Os tubos não cabem no shaft de 100 × 100 mm. O mínimo, com eles encostados, é {minimo} mm.", Recusa(100, 100));
+            double[] escritoMm = minimo.Split('×').Select(mm => double.Parse(mm, CultureInfo.GetCultureInfo("pt-BR"))).ToArray();
+            Assert.Null(Recusa(escritoMm[0], escritoMm[1]));
+        }
 
         /// <summary>O tamanho sugerido para n tubos tem 110n + 50(n + 1) de largura; os tubos encostados, 110n.</summary>
         [Theory]
@@ -252,8 +274,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
             ResultadoDaAnalise antes = Analisar(predio, prumadas, sugerido);
             Assert.DoesNotContain(antes.Locais, l => l.Local.Centro.Y < 6000);
-            Assert.All(antes.Descartados.Where(l => l.Local.Centro.Y < 6000), l => Assert.Equal(
-                "V9, na laje do pavimento, impede a descida. Mude o shaft de lugar ou aumente a profundidade dele.", TextoDeShafts.DoMotivo(l)));
+            Assert.Equal(new[] { "V9, na laje do pavimento, impede a descida. Mude o shaft de lugar ou aumente a profundidade dele." },
+                antes.Descartados.Where(l => l.Local.Centro.Y < 6000).Select(TextoDeShafts.DoMotivo).Distinct());
 
             ResultadoDaAnalise depois = Analisar(predio, prumadas, new DimensoesDoShaft(sugerido.LarguraMm, 420));
             Assert.Contains(depois.Locais, l => l.Viavel && l.Local.Centro.Y < 6000);
