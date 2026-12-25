@@ -207,9 +207,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [InlineData(MotivoDeDescarte.AreaSemShaft, "Escada 77", "Sobre Escada 77.")]
         [InlineData(MotivoDeDescarte.Obstruido, "SH-02", "Ocupado por SH-02.")]
         [InlineData(MotivoDeDescarte.PortaOuJanela, "Porta 55", "Na frente de Porta 55, a menos de 60 cm.")]
-        [InlineData(MotivoDeDescarte.VigaDoPiso, "Viga 9",
-            "Viga 9, na laje do pavimento, impede a descida. Um shaft maior aceita mais avanço da viga.")]
-        [InlineData(MotivoDeDescarte.EstruturaAbaixo, "Pilar 3", "Pilar 3, no pavimento de baixo, impede a descida.")]
+        [InlineData(MotivoDeDescarte.VigaDoPiso, "Viga 9", "Viga 9, na laje do pavimento, impede a descida. Mude o shaft de lugar.")]
+        [InlineData(MotivoDeDescarte.EstruturaAbaixo, "Pilar 3",
+            "Pilar 3, no pavimento de baixo, impede a descida. Mude o shaft de lugar.")]
         [InlineData(MotivoDeDescarte.SemFolga, "Pilar 4", "Pilar 4 fica a menos de 3 cm do tubo. Um shaft maior guarda essa folga.")]
         [InlineData(MotivoDeDescarte.SemRota, "Esgoto 12", "Nenhuma rota de Esgoto 12 até o shaft.")]
         [InlineData(MotivoDeDescarte.SemRota, "destino", "Nenhuma rota do shaft até o destino.")]

@@ -18,6 +18,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         // Mais perto que isto, duas posições são uma só: nenhuma delas bate no que limita a outra.
         internal const double MesmaPosicaoMm = RecuoDeContatoMm - Tolerancia;
         internal const double FrenteDoVaoMm = 600;
+        // Até quanto a mais de profundidade o descarte confere, e de quanto em quanto.
+        private const double ProfundidadeAMaisMm = 800, PassoDaProfundidadeMm = 50;
 
         private readonly PavimentoLido _analisado;
         private readonly IReadOnlyList<ShaftExistente> _sugeridos;
@@ -117,7 +119,6 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             var avanco = local.Dimensoes.AvancoAceitoMm(_prumadas);
             Ponto[] contato = local.Recuado(RecuoDeContatoMm, RecuoDeContatoMm);
-            Ponto[] descida = local.Recuado(RecuoDeContatoMm + avanco.NaLarguraMm, RecuoDeContatoMm + avanco.NaProfundidadeMm);
 
             var avisos = new List<string>();
             bool sobreALaje = _analisado.SobreOPiso(contato, aberturaConta: false);
@@ -144,8 +145,36 @@ namespace TrichesMEP.Hidro.Core.Shafts
             // Do lado de fora da fachada não há entreforro.
             if (!noContorno || !_analisado.SobOTeto(contato))
                 return new VerificacaoDoLocal(MotivoDeDescarte.ForaDaLaje, null, jaInserido, avisos);
-            var impedimento = _impedimentos.FirstOrDefault(i => i.Regiao.Sobrepoe(i.SoNaDescida ? descida : contato));
-            return new VerificacaoDoLocal(impedimento.Motivo, impedimento.Referencia, jaInserido, avisos);
+            var impedimento = PrimeiroImpedimento(local);
+            return new VerificacaoDoLocal(impedimento.Motivo, impedimento.Referencia, jaInserido, avisos,
+                tamanhoQueResolve: impedimento.SoNaDescida ? MaisFundoSemImpedimento(local) : null,
+                noMeioDoPavimento: impedimento.Motivo == MotivoDeDescarte.Obstruido && impedimento.SoNaDescida);
+        }
+
+        /// <summary>Com o motivo Nenhum quando nada impede.</summary>
+        private (MotivoDeDescarte Motivo, string Referencia, RegiaoEmPlanta Regiao, bool SoNaDescida) PrimeiroImpedimento(
+            LocalDeShaft local)
+        {
+            var avanco = local.Dimensoes.AvancoAceitoMm(_prumadas);
+            Ponto[] contato = local.Recuado(RecuoDeContatoMm, RecuoDeContatoMm);
+            Ponto[] descida = local.Recuado(RecuoDeContatoMm + avanco.NaLarguraMm, RecuoDeContatoMm + avanco.NaProfundidadeMm);
+            return _impedimentos.FirstOrDefault(i => i.Regiao.Sobrepoe(i.SoNaDescida ? descida : contato));
+        }
+
+        /// <summary>O tamanho em que o mesmo lugar passa. Encostado na face, o shaft mais fundo leva os tubos para a frente, longe
+        /// da peça que está atrás deles; com mais largura, eles continuam na mesma linha. Solto, ele cresce para os dois lados, e
+        /// nenhum tamanho resolve. Nulo quando nada resolve.</summary>
+        private DimensoesDoShaft MaisFundoSemImpedimento(LocalDeShaft local)
+        {
+            if (local.Apoio == null) return null;
+            for (double maisMm = PassoDaProfundidadeMm; maisMm <= ProfundidadeAMaisMm; maisMm += PassoDaProfundidadeMm)
+            {
+                LocalDeShaft maisFundo = local.MaisFundo(maisMm);
+                Ponto[] contato = maisFundo.Recuado(RecuoDeContatoMm, RecuoDeContatoMm);
+                if (PrimeiroImpedimento(maisFundo).Motivo == MotivoDeDescarte.Nenhum &&
+                    _analisado.SobreOPiso(contato, aberturaConta: true) && _analisado.SobOTeto(contato)) return maisFundo.Dimensoes;
+            }
+            return null;
         }
 
         /// <summary>Os centros do shaft ao longo de uma face com comprimento para ele, do início ao fim: as duas pontas, rente

@@ -125,17 +125,19 @@ namespace TrichesMEP.Hidro.Core.Shafts
             string referencia = local.Verificacao.Referencia;
             // O código do shaft aprovado pode estar vazio na família.
             bool semReferencia = string.IsNullOrEmpty(referencia), noDestino = referencia == AnaliseDeShafts.Destino;
+            string ImpedeADescida(string onde) => $"{referencia}, {onde}, impede a descida. Mude o shaft de lugar" +
+                (local.Verificacao.TamanhoQueResolve == null ? "." : " ou aumente a profundidade dele.");
             return local.Verificacao.Motivo switch
             {
                 MotivoDeDescarte.ForaDaLaje => "Fora do contorno da laje do pavimento ou da laje do teto.",
                 MotivoDeDescarte.AreaSemShaft => semReferencia
                     ? "Em área sem shaft, marcada na planta ou vaga do modelo." : $"Sobre {referencia}.",
-                MotivoDeDescarte.Obstruido => $"Ocupado por {(semReferencia ? "um shaft aprovado" : referencia)}.",
+                MotivoDeDescarte.Obstruido => local.Verificacao.NoMeioDoPavimento ? ImpedeADescida("no meio do pavimento")
+                    : $"Ocupado por {(semReferencia ? "um shaft aprovado" : referencia)}.",
                 MotivoDeDescarte.PortaOuJanela =>
                     $"Na frente de {referencia}, a menos de {Centimetros(GeradorDeCandidatos.FrenteDoVaoMm)}.",
-                MotivoDeDescarte.VigaDoPiso =>
-                    $"{referencia}, na laje do pavimento, impede a descida. Um shaft maior aceita mais avanço da viga.",
-                MotivoDeDescarte.EstruturaAbaixo => $"{referencia}, no pavimento de baixo, impede a descida.",
+                MotivoDeDescarte.VigaDoPiso => ImpedeADescida("na laje do pavimento"),
+                MotivoDeDescarte.EstruturaAbaixo => ImpedeADescida("no pavimento de baixo"),
                 MotivoDeDescarte.SemFolga => $"{referencia} fica a menos de {Centimetros(GradeDeRotas.FolgaDeObstaculoMm)} do tubo. " +
                     "Um shaft maior guarda essa folga.",
                 MotivoDeDescarte.SemRota => (noDestino

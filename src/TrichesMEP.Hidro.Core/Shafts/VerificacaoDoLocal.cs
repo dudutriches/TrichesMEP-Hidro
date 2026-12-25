@@ -37,10 +37,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
             : this(motivo, referencia, jaInserido, avisos, null) { }
 
         internal VerificacaoDoLocal(MotivoDeDescarte motivo, string referencia, string jaInserido, IReadOnlyList<string> avisos,
-            double? passagemGarantidaMm)
+            double? passagemGarantidaMm = null, DimensoesDoShaft tamanhoQueResolve = null, bool noMeioDoPavimento = false)
         {
             Motivo = motivo; Referencia = referencia; JaInserido = jaInserido; Avisos = avisos.ToList().AsReadOnly();
-            PassagemGarantidaMm = passagemGarantidaMm;
+            PassagemGarantidaMm = passagemGarantidaMm; TamanhoQueResolve = tamanhoQueResolve; NoMeioDoPavimento = noMeioDoPavimento;
         }
 
         public MotivoDeDescarte Motivo { get; }
@@ -52,5 +52,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public IReadOnlyList<string> Avisos { get; }
         /// <summary>A mais estreita que a busca de rotas sempre vê. Nula no local que não chegou a ela.</summary>
         internal double? PassagemGarantidaMm { get; }
+        /// <summary>Um tamanho de shaft que acaba com o motivo. Nulo quando aumentar o shaft não resolve.</summary>
+        internal DimensoesDoShaft TamanhoQueResolve { get; }
+        /// <summary>A viga que ocupa o lugar não é do piso nem do teto: na planta, ele parece livre.</summary>
+        internal bool NoMeioDoPavimento { get; }
+
+        internal VerificacaoDoLocal ComoInserido(string codigo) => new VerificacaoDoLocal(Motivo, Referencia, codigo, Avisos,
+            PassagemGarantidaMm, TamanhoQueResolve, NoMeioDoPavimento);
     }
 }

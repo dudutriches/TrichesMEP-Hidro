@@ -53,6 +53,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return Retangulo.All(c => TemCantoEm(retangulo, c)) && retangulo.All(c => TemCantoEm(Retangulo, c));
         }
 
+        /// <summary>O mesmo lugar, encostado na mesma face, com esta profundidade a mais.</summary>
+        internal LocalDeShaft MaisFundo(double maisMm) => new LocalDeShaft(Somar(Centro, Frente(Direcao), maisMm / 2), Direcao,
+            new DimensoesDoShaft(Dimensoes.LarguraMm, Dimensoes.ProfundidadeMm + maisMm), Apoio, Face, DoUsuario);
+
         /// <summary>Os dois ocupam uma parte em comum. Encostar não conta.</summary>
         internal bool Sobrepoe(IReadOnlyList<Ponto> retangulo) => ContornoImplantacao.Sobrepoe(retangulo,
             Recuado(GeradorDeCandidatos.RecuoDeContatoMm, GeradorDeCandidatos.RecuoDeContatoMm));

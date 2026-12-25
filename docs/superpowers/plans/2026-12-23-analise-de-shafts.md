@@ -934,7 +934,7 @@ public static class TextoDeShafts
 }
 ```
 
-Textos que a especificação exige: sem rota termina com "A busca pode não ver passagem de menos de 27 cm.", com o número da grade (2 × `alcance` + 100 mm); sem queda diz "nenhuma rota com queda encontrada"; viga do piso diz que um shaft maior aceita mais avanço da viga. A `Referencia` muda de sentido com o motivo (elemento, código de shaft, nome de prumada ou "destino"), e é `DoMotivo` que a põe na frase.
+Textos que a especificação exige: sem rota termina com "A busca pode não ver passagem de menos de 27 cm.", com o número da grade (2 × `alcance` + 100 mm); sem queda diz "nenhuma rota com queda encontrada"; viga do piso, estrutura de baixo e viga no meio do pavimento mandam mudar o shaft de lugar e, quando a análise confere que resolve, aumentar a profundidade dele. A `Referencia` muda de sentido com o motivo (elemento, código de shaft, nome de prumada ou "destino"), e é `DoMotivo` que a põe na frase.
 
 - [ ] **Step 1: testes que falham.** Em `IsolamentoDeSessoesTests`, cada comando da lista exige também `SessaoShafts.EncerrarSeAtiva()`; `EstudosPreliminares.cs` entra na lista; `AnalisarShafts.cs` exige encerrar as outras duas antes de `SessaoShafts.Iniciar(`. Em `JanelaShaftsTests`:
   - `SemPeDireitoAnalisarFicaDesligado`;

@@ -13,8 +13,10 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
     [Collection(EstudoDeReferenciaTests.ForaDoTesteDeDesempenho)]
     public sealed class AcaoIndicadaNosTextosTests
     {
-        private const double TuboMm = 110;
+        private const double TuboMm = 110, FolgaMm = 30;
+        private const string NaLaje = "na laje do pavimento", NoMeio = "no meio do pavimento", Embaixo = "no pavimento de baixo";
         private static readonly double[] Giros = { 0, 30 };
+        private static readonly Rota[] SemRotas = new Rota[0];
 
         private static Ponto Girado(Ponto ponto, double graus)
         {
@@ -37,6 +39,13 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 new RegiaoEmPlanta[0], new RegiaoEmPlanta[0], new ShaftExistente[0], meusPontos, new string[0]), null, CancellationToken.None);
 
         private static bool AchouLocal(ResultadoDaAnalise resultado) => resultado.Locais.Count + resultado.Descartados.Count > 0;
+
+        private static GeradorDeCandidatos Gerador(PavimentoLido predio, PavimentoLido abaixo, PrumadaDeEntrada[] prumadas) =>
+            new GeradorDeCandidatos(predio, abaixo, comDestino: false, new RegiaoEmPlanta[0], new ShaftExistente[0], prumadas);
+
+        /// <summary>O texto do local, antes das rotas.</summary>
+        private static string Texto(GeradorDeCandidatos gerador, LocalDeShaft local) =>
+            TextoDeShafts.DoMotivo(new LocalAnalisado(local, gerador.Verificar(local), SemRotas, null, new string[0], redes: 1));
 
         /// <summary>O prédio sem o pilar dele e com estes elementos.</summary>
         private static PavimentoLido SoCom(params Prisma[] apoios) =>
@@ -109,6 +118,134 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 Assert.True(AchouLocal(Analisar(Girado(SoCom(PredioFicticio.Bloco("W1", CategoriaDoPrisma.ParedeLeve, 2000, 6000, 8000, 6061,
                     0, 3000)), graus), prumadas, DimensoesDoShaft.Sugerir(prumadas))));
             }
+        }
+
+        /// <summary>A parede em que o shaft encosta, ao longo de X: a face sul dela fica em y = 6000.</summary>
+        private static Prisma W1() => PredioFicticio.Bloco("W1", CategoriaDoPrisma.ParedeLeve, 500, 6000, 9500, 6150, 0, 3000);
+
+        /// <summary>O gerador do prédio com a W1 e com a peça X9, que impede a descida ali.</summary>
+        private static GeradorDeCandidatos ComPeca(string onde, RegiaoEmPlanta regiao, PrumadaDeEntrada[] prumadas, double graus)
+        {
+            Prisma Peca(CategoriaDoPrisma categoria, double fundoMm, double topoMm) => new Prisma("X9", categoria, regiao, fundoMm, topoMm);
+            PavimentoLido abaixo = onde != Embaixo ? null
+                : new PavimentoLido(-3150, 0, new[] { Peca(CategoriaDoPrisma.ParedeEstrutural, -3150, -150) });
+            PavimentoLido predio = onde == NaLaje ? PredioFicticio.Com(W1(), Peca(CategoriaDoPrisma.Viga, -600, 0))
+                : onde == NoMeio ? PredioFicticio.Com(W1(), Peca(CategoriaDoPrisma.Viga, 1200, 1600)) : PredioFicticio.Com(W1());
+            return Gerador(Girado(predio, graus), abaixo == null ? null : Girado(abaixo, graus), prumadas);
+        }
+
+        public static IEnumerable<object[]> PecasNaDescida() =>
+            from onde in new[] { NaLaje, NoMeio, Embaixo } from quantas in Enumerable.Range(1, 6) select new object[] { onde, quantas };
+
+        /// <summary>A peça atrás do shaft, junto à face do apoio, sai do caminho com mais profundidade: a fila dos tubos vai para a
+        /// frente, e a que passa a mm da face pede 2 × (a + 30) + 110. A que cruza o shaft ou entra por um lado dele, até a frente,
+        /// não sai com nenhum tamanho. Alargar nunca resolve.</summary>
+        [Theory]
+        [MemberData(nameof(PecasNaDescida))]
+        public void PecaQueImpedeADescidaMandaOQueResolve(string onde, int quantas)
+        {
+            DimensoesDoShaft sugerido = DimensoesDoShaft.Sugerir(Prumadas(quantas));
+            double ladoLesteMm = 4000 + sugerido.LarguraMm / 2;
+            Ponto[] Atras(double daFaceMm) => PredioFicticio.Retangulo(500, 6000 - daFaceMm, 9500, 6150);
+            foreach (double graus in Giros)
+                foreach (var (peca, daFaceMm) in new (Ponto[] Peca, double? DaFaceMm)[]
+                {
+                    (Atras(70), 70), (Atras(125), 125), (Atras(300), 300),
+                    (PredioFicticio.Retangulo(3900, 5800, 4100, 6000), 200), // um pilar pequeno, junto à face
+                    (PredioFicticio.Retangulo(3925, 0, 4075, 8000), null), // atravessada
+                    (PredioFicticio.Retangulo(ladoLesteMm - 60, 0, ladoLesteMm + 200, 8000), null), // ao lado
+                })
+                {
+                    GeradorDeCandidatos gerador = ComPeca(onde, new RegiaoEmPlanta(peca), Prumadas(quantas, graus), graus);
+                    string TextoCom(double larguraMm, double profundidadeMm)
+                    {
+                        LocalDeShaft local = gerador.DoUsuario(Girado(new Ponto(4000, 5895, 0), graus),
+                            new DimensoesDoShaft(larguraMm, profundidadeMm));
+                        Assert.Equal("W1", local.Apoio);
+                        return Texto(gerador, local);
+                    }
+                    string recusa = $"X9, {onde}, impede a descida. Mude o shaft de lugar";
+                    Assert.Equal(recusa + (daFaceMm.HasValue ? " ou aumente a profundidade dele." : "."),
+                        TextoCom(sugerido.LarguraMm, sugerido.ProfundidadeMm));
+
+                    foreach (double vezes in new[] { 1.5, 2, 3 })
+                        Assert.StartsWith(recusa, TextoCom(sugerido.LarguraMm * vezes, sugerido.ProfundidadeMm));
+                    if (daFaceMm.HasValue)
+                    {
+                        double precisaMm = 2 * (daFaceMm.Value + FolgaMm) + TuboMm;
+                        Assert.Null(TextoCom(sugerido.LarguraMm, precisaMm));
+                        Assert.StartsWith(recusa, TextoCom(sugerido.LarguraMm, precisaMm - 10));
+                    }
+                    else
+                        for (double maisMm = 50; maisMm <= 800; maisMm += 50)
+                            Assert.Equal(recusa + ".", TextoCom(sugerido.LarguraMm, sugerido.ProfundidadeMm + maisMm));
+                }
+        }
+
+        [Theory]
+        [InlineData(1)]
+        [InlineData(3)]
+        public void ShaftSoltoSobreAVigaSoSaiDoLugar(int quantas)
+        {
+            // Sem face em que encostar, o shaft cresce para os dois lados, e a fila dos tubos fica onde está.
+            GeradorDeCandidatos gerador = ComPeca(NaLaje, new RegiaoEmPlanta(PredioFicticio.Retangulo(500, 1950, 9500, 2100)),
+                Prumadas(quantas), 0);
+            DimensoesDoShaft sugerido = DimensoesDoShaft.Sugerir(Prumadas(quantas));
+            foreach (double vezes in new[] { 1, 1.5, 2, 4 })
+            {
+                LocalDeShaft local = gerador.DoUsuario(new Ponto(4000, 2000, 0),
+                    new DimensoesDoShaft(sugerido.LarguraMm * vezes, sugerido.ProfundidadeMm * vezes));
+                Assert.Null(local.Apoio);
+                Assert.Equal("X9, na laje do pavimento, impede a descida. Mude o shaft de lugar.", Texto(gerador, local));
+            }
+        }
+
+        /// <summary>Vigas em qualquer lugar e direção, contra a varredura das profundidades feita aqui, até 800 mm a mais.</summary>
+        [Fact]
+        public void SoMandaAumentarAProfundidadeQuandoAlgumaResolve()
+        {
+            var sorteio = new Random(20261225);
+            double Entre(double de, double ate) => de + (ate - de) * sorteio.NextDouble();
+            var casos = new Dictionary<bool, int> { [true] = 0, [false] = 0 };
+            for (int caso = 0; caso < 600; caso++)
+            {
+                PrumadaDeEntrada[] prumadas = Prumadas(sorteio.Next(1, 7));
+                double larguraMm = Entre(120, 400), angulo = caso % 3 == 0 ? 0 : Entre(0, Math.PI); // um terço ao longo da face
+                var viga = new LocalDeShaft(new Ponto(4000 + Entre(-600, 600), 6000 - Entre(-200, 500), 0),
+                    new Ponto(Math.Cos(angulo), Math.Sin(angulo), 0), new DimensoesDoShaft(4000, larguraMm), null, -1, doUsuario: true);
+                GeradorDeCandidatos gerador = ComPeca(NaLaje, new RegiaoEmPlanta(viga.Retangulo), prumadas, 0);
+                DimensoesDoShaft sugerido = DimensoesDoShaft.Sugerir(prumadas);
+                string TextoCom(double maisMm) => Texto(gerador, gerador.DoUsuario(new Ponto(4000, 5895, 0),
+                    new DimensoesDoShaft(sugerido.LarguraMm, sugerido.ProfundidadeMm + maisMm)));
+
+                string texto = TextoCom(0);
+                if (texto == null) continue;
+                bool resolve = Enumerable.Range(1, 80).Any(i => TextoCom(10 * i) == null);
+                Assert.True(resolve == texto.Contains("aumente a profundidade"), $"Caso {caso}: {texto}");
+                casos[resolve]++;
+            }
+            Assert.True(casos.Values.All(n => n > 50), $"{casos[true]} com saída e {casos[false]} sem");
+        }
+
+        /// <summary>A mesma ação, na análise inteira: com a profundidade maior, a face que só tinha recusas recebe um local.</summary>
+        [Theory]
+        [InlineData(1)]
+        [InlineData(3)]
+        public void MaisProfundidadeTiraAVigaDoCaminhoNaAnalise(int quantas)
+        {
+            // Viga sob a parede, 125 mm para dentro do ambiente: pede 2 × (125 + 30) + 110 = 420 mm.
+            PavimentoLido predio = SoCom(W1(), PredioFicticio.Bloco("V9", CategoriaDoPrisma.Viga, 500, 5875, 9500, 6275, -600, 0));
+            PrumadaDeEntrada[] prumadas = Prumadas(quantas);
+            DimensoesDoShaft sugerido = DimensoesDoShaft.Sugerir(prumadas);
+
+            ResultadoDaAnalise antes = Analisar(predio, prumadas, sugerido);
+            Assert.DoesNotContain(antes.Locais, l => l.Local.Centro.Y < 6000);
+            Assert.All(antes.Descartados.Where(l => l.Local.Centro.Y < 6000), l => Assert.Equal(
+                "V9, na laje do pavimento, impede a descida. Mude o shaft de lugar ou aumente a profundidade dele.", TextoDeShafts.DoMotivo(l)));
+
+            ResultadoDaAnalise depois = Analisar(predio, prumadas, new DimensoesDoShaft(sugerido.LarguraMm, 420));
+            Assert.Contains(depois.Locais, l => l.Viavel && l.Local.Centro.Y < 6000);
+            Assert.DoesNotContain(depois.Descartados, l => l.Local.Centro.Y < 6000 && l.Verificacao.Motivo == MotivoDeDescarte.VigaDoPiso);
         }
 
         private static void AssertMeuPontoResolve(PavimentoLido predio, PrumadaDeEntrada[] prumadas, double graus) =>
