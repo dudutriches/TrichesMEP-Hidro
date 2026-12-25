@@ -33,6 +33,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             VigasDoTeto = Filtrar(NoTeto, CategoriaDoPrisma.Viga);
             LajesDoPiso = Filtrar(NoPiso, CategoriaDoPrisma.Laje);
             VigasDoPiso = Filtrar(NoPiso, CategoriaDoPrisma.Viga);
+            LajesNoMeio = Filtrar(NoMeio, CategoriaDoPrisma.Laje);
+            VigasNoMeio = Filtrar(NoMeio, CategoriaDoPrisma.Viga);
             EstruturaNoTeto = Filtrar(e => OcupaAte(e, NivelAcimaMm), CategoriaDoPrisma.Viga, CategoriaDoPrisma.Pilar,
                 CategoriaDoPrisma.ParedeEstrutural, CategoriaDoPrisma.NaoClassificado);
             Apoios = Filtrar(e => ChegaAoPiso(e) && ChegaAoTeto(e), CategoriaDoPrisma.Pilar,
@@ -48,6 +50,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public IReadOnlyList<Prisma> VigasDoTeto { get; }
         public IReadOnlyList<Prisma> LajesDoPiso { get; }
         public IReadOnlyList<Prisma> VigasDoPiso { get; }
+        /// <summary>Nem do piso nem do teto, como a de patamar e a de mezanino.</summary>
+        internal IReadOnlyList<Prisma> LajesNoMeio { get; }
+        internal IReadOnlyList<Prisma> VigasNoMeio { get; }
         /// <summary>O que o tubo pode encontrar no entreforro.</summary>
         public IReadOnlyList<Prisma> EstruturaNoTeto { get; }
         /// <summary>Pilares e paredes que vão do piso ao teto.</summary>
@@ -124,6 +129,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         private bool NoTeto(Prisma e) => ChegaAoTeto(e) && e.FundoMm < NivelAcimaMm + FaixaDoNivelMm;
         private bool NoPiso(Prisma e) => ChegaAoPiso(e) && e.TopoMm >= NivelMm - FaixaDoNivelMm;
+        private bool NoMeio(Prisma e) => !ChegaAoPiso(e) && !ChegaAoTeto(e);
         private bool ChegaAoTeto(Prisma e) => e.TopoMm >= NivelMm + (NivelAcimaMm - NivelMm) * FracaoDoTeto;
         private bool ChegaAoPiso(Prisma e) => e.FundoMm < NivelMm + FaixaDoNivelMm;
         private bool OcupaAte(Prisma e, double limiteMm) => e.TopoMm > NivelMm + AfloramentoMm && e.FundoMm < limiteMm;

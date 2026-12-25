@@ -1175,6 +1175,16 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void SemPavimentoDeBaixoAvisa()
+        {
+            const string aviso = "Nenhum pavimento de baixo lido: a descida não foi conferida contra pilar, parede, escada, vaga nem " +
+                "fundação.";
+
+            Assert.Contains(aviso, Analisar(Pedido()).Avisos);
+            Assert.DoesNotContain(aviso, Analisar(Pedido(abaixo: Abaixo())).Avisos);
+        }
+
+        [Fact]
         public void PisoNaCotaDoNivelAvisa() =>
             Assert.Contains(SemPisoAcabado, Analisar(Pedido(PredioFicticio.SemPiso())).Avisos);
 

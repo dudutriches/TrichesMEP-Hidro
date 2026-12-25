@@ -50,11 +50,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var escadas = analisado.Da(CategoriaDoPrisma.Escada).Concat(DoPavimento(abaixo, CategoriaDoPrisma.Escada));
             var obstaculos = analisado.Da(CategoriaDoPrisma.Pilar, CategoriaDoPrisma.ParedeEstrutural, CategoriaDoPrisma.ParedeLeve,
                 CategoriaDoPrisma.NaoClassificado).Where(e => !EhParedeFina(e));
-            var estruturaAbaixo = DoPavimento(abaixo, CategoriaDoPrisma.Pilar, CategoriaDoPrisma.ParedeEstrutural,
-                CategoriaDoPrisma.NaoClassificado);
+            // Até o nível do analisado, para contar também a que cabe na espessura do piso. A viga só conta sem destino, quando a
+            // prumada continua descendo: com ele, a rota é que passa por ela.
+            var estruturaAbaixo = (abaixo?.EstruturaNoTeto ?? Array.Empty<Prisma>())
+                .Where(e => !comDestino || e.Categoria != CategoriaDoPrisma.Viga);
             _impedimentos = areasSemShaft.Select(a => (MotivoDeDescarte.AreaSemShaft, (string)null, a, false))
                 .Concat(Impedimentos(MotivoDeDescarte.AreaSemShaft, escadas, soNaDescida: false))
                 .Concat(Impedimentos(MotivoDeDescarte.Obstruido, obstaculos, soNaDescida: false))
+                .Concat(Impedimentos(MotivoDeDescarte.Obstruido, analisado.VigasNoMeio, soNaDescida: true))
                 .Concat(existentes.Where(s => s.Situacao == SituacaoDoShaft.Aprovado)
                     .Select(s => (MotivoDeDescarte.Obstruido, s.Codigo, new RegiaoEmPlanta(s.Retangulo), false)))
                 .Concat(analisado.Da(CategoriaDoPrisma.PortaOuJanela)
@@ -85,9 +88,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 return new LocalDeShaft(clique, direcao, dimensoes, null, -1, doUsuario: true);
             }
 
-            // Pela sobreposição, não pelo motivo de Verificar: fora da laje, a parede também desloca.
+            // Pela sobreposição, não pelo motivo de Verificar: fora da laje, a parede também desloca. A viga no meio do pavimento só
+            // impede a descida, e não desloca nem esconde.
             List<RegiaoEmPlanta> DoMotivo(MotivoDeDescarte motivo) =>
-                _impedimentos.Where(i => i.Motivo == motivo).Select(i => i.Regiao).ToList();
+                _impedimentos.Where(i => i.Motivo == motivo && !i.SoNaDescida).Select(i => i.Regiao).ToList();
             List<RegiaoEmPlanta> obstaculos = DoMotivo(MotivoDeDescarte.Obstruido), areas = DoMotivo(MotivoDeDescarte.AreaSemShaft);
             // O que está sob o clique não esconde lugar nenhum: clicar dentro da parede vale.
             List<RegiaoEmPlanta> escondem = obstaculos.Where(o => !o.Cobre(clique, RecuoDeContatoMm)).ToList();
@@ -121,6 +125,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 RecuoDeContatoMm + Math.Max(0, avanco.NaProfundidadeMm));
             avisos.AddRange(_paredesLevesAbaixo.Where(p => p.Regiao.Sobrepoe(descidaNoShaft))
                 .Select(p => "Parede no pavimento de baixo: " + p.Referencia));
+            avisos.AddRange(_analisado.LajesNoMeio.Where(l => l.Regiao.Sobrepoe(contato))
+                .Select(l => "Laje no meio do pavimento: " + l.Referencia));
             if (local.Apoio == null) avisos.Add("Solto no ambiente: pede aval da ARQ");
             avisos.AddRange(_paredesFinas.Where(p => p.Regiao.Sobrepoe(contato)).Select(p => "Sobre parede fina: " + p.Referencia));
             Ponto[] alcanceEmbaixo = local.Recuado(-ApoioEmbaixoMm, -ApoioEmbaixoMm);

@@ -763,13 +763,15 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             AssertLivre(gerador.Verificar(local));
         }
 
-        [Fact]
-        public void CliqueSobreVigaDoPisoNaoDesliza()
+        [Theory]
+        [InlineData(-600, 0, MotivoDeDescarte.VigaDoPiso)]
+        [InlineData(1000, 1300, MotivoDeDescarte.Obstruido)] // no meio do pavimento
+        public void CliqueSobreVigaNaoDesliza(double fundoMm, double topoMm, MotivoDeDescarte motivo)
         {
-            GeradorDeCandidatos gerador = GeradorCom(W1(), VigaDoPisoSobAW1());
+            GeradorDeCandidatos gerador = GeradorCom(W1(), Bloco("V9", CategoriaDoPrisma.Viga, 2000, 0, 2200, 8000, fundoMm, topoMm));
             LocalDeShaft local = gerador.DoUsuario(new Ponto(2100, 2210, 0), Fila530);
             Assert.Equal("1835 2150 2365 2360", Caixa(local));
-            AssertDescarte(MotivoDeDescarte.VigaDoPiso, "V9", gerador.Verificar(local));
+            AssertDescarte(motivo, "V9", gerador.Verificar(local));
         }
 
         [Fact]
@@ -1156,6 +1158,29 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Theory]
+        [InlineData(500, 800, 21, MotivoDeDescarte.Obstruido)] // logo acima da faixa do piso
+        [InlineData(1000, 1300, 21, MotivoDeDescarte.Obstruido)]
+        [InlineData(1800, 2099, 21, MotivoDeDescarte.Obstruido)] // logo abaixo de 2/3 da altura, de onde ela é do teto
+        [InlineData(1000, 1300, 20, MotivoDeDescarte.Nenhum)]
+        public void VigaNoMeioDoPavimentoImpedeADescida(double fundoMm, double topoMm, double avancoMm, MotivoDeDescarte esperado)
+        {
+            // a de patamar ou de mezanino, que não é do piso nem do teto
+            Prisma viga = Bloco("V5", CategoriaDoPrisma.Viga, 2105 - avancoMm, 0, 2300, 8000, fundoMm, topoMm);
+            AssertDescarte(esperado, esperado == MotivoDeDescarte.Nenhum ? null : "V5", NoAmbienteDe(GeradorCom(viga)));
+        }
+
+        [Theory]
+        [InlineData(1950, true)]
+        [InlineData(2105, false)] // só encosta no shaft
+        public void LajeNoMeioDoPavimentoAvisa(double inicioMm, bool avisa)
+        {
+            VerificacaoDoLocal verificacao =
+                NoAmbienteDe(GeradorCom(Bloco("L5", CategoriaDoPrisma.Laje, inicioMm, 0, 4000, 8000, 1500, 1650)));
+            AssertLivre(verificacao);
+            Assert.Equal(avisa ? new[] { "Laje no meio do pavimento: L5", Solto } : new[] { Solto }, verificacao.Avisos);
+        }
+
+        [Theory]
         [InlineData(15, MotivoDeDescarte.VigaDoPiso)]
         [InlineData(0, MotivoDeDescarte.VigaDoPiso)] // encostada, a 10 mm do tubo
         [InlineData(-19, MotivoDeDescarte.VigaDoPiso)]
@@ -1204,6 +1229,26 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         {
             AssertDescarte(MotivoDeDescarte.EstruturaAbaixo, "P7",
                 NoAmbienteDe(Gerador(abaixo: Abaixo(Bloco("P7", CategoriaDoPrisma.Pilar, 1900, 1900, 2100, 2100, -3150, -150)))));
+        }
+
+        [Theory]
+        [InlineData(CategoriaDoPrisma.Pilar, -300, 0)]
+        [InlineData(CategoriaDoPrisma.ParedeEstrutural, -450, 0)]
+        [InlineData(CategoriaDoPrisma.NaoClassificado, -500, 0)]
+        [InlineData(CategoriaDoPrisma.NaoClassificado, -400, -150)]
+        public void DescartaEstruturaNaEspessuraDoPiso(CategoriaDoPrisma categoria, double fundoMm, double topoMm)
+        {
+            AssertDescarte(MotivoDeDescarte.EstruturaAbaixo, "X7", NoAmbienteDe(
+                Gerador(abaixo: Abaixo(Bloco("X7", categoria, 1900, 1900, 2100, 2100, fundoMm, topoMm)))));
+        }
+
+        [Theory]
+        [InlineData(false, MotivoDeDescarte.EstruturaAbaixo)] // a prumada continua descendo e bate nela
+        [InlineData(true, MotivoDeDescarte.Nenhum)] // o tubo sai no entreforro, e a rota é que passa por ela
+        public void VigaDoPavimentoDeBaixoSoDescartaSemDestino(bool comDestino, MotivoDeDescarte esperado)
+        {
+            Prisma viga = Bloco("V7", CategoriaDoPrisma.Viga, 1900, 0, 2100, 8000, -2300, -2000);
+            Assert.Equal(esperado, NoAmbienteDe(Gerador(abaixo: Abaixo(viga), comDestino: comDestino)).Motivo);
         }
 
         [Theory]
