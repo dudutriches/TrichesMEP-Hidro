@@ -54,13 +54,13 @@ namespace TrichesMEP.Hidro.Tests
 
             string sonda = File.ReadAllText(Path.Combine(Repositorio.Raiz, "tests", "nativo", "shafts", "Insercao.cs"));
             Assert.Contains($"\"{Constante("InsercaoDeShafts", "Grupo")}\"", sonda);
-            Assert.NotEmpty(Constante("FamiliaShaft", "Nome"));
-            Assert.NotEmpty(Constante("FamiliaShaft", "Arquivo"));
+            string[] textos = { "Nome", "Arquivo" };
+            Assert.All(textos, nome => Assert.NotEmpty(Constante("FamiliaShaft", nome)));
             // Os dez que a sonda lê de volta e o que ela procura pelo nome: o que entrar, sair ou mudar de nome aqui muda lá também.
             string[] parametros = Tipo("FamiliaShaft").GetFields(Estatico).Where(campo => campo.FieldType == typeof(Guid))
                 .Select(campo => campo.Name).ToArray();
             Assert.Equal(10, parametros.Length);
-            Assert.All(parametros.Concat(new[] { "Nome", "Arquivo", "InsercaoDeShafts", "Inserir", "FamiliaShaft" }),
+            Assert.All(parametros.Concat(textos).Concat(new[] { inserir.DeclaringType.Name, inserir.Name, Tipo("FamiliaShaft").Name }),
                 nome => Assert.Contains($"\"{nome}\"", sonda));
             // Por este texto a sonda separa a recusa na gravação da falha ao refazer a geometria.
             Assert.Contains("\"não gravou\"", sonda);
