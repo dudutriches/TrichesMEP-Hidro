@@ -51,11 +51,15 @@ internal static partial class Ensaio
         Floor laje = null;
         Montar(doc, delegate
         {
-            // Sem pedir que ela seja estrutural: quem o diz é a categoria.
+            // Sem pedir que ela seja estrutural. O cenário diz o que o Revit pôs no parâmetro; quem prova que a categoria basta é
+            // ifc-classes.
             laje = Floor.Create(doc, new[] { Retangulo(0, 0, 8000, 6000, NivelMm) }, tipo.Id, andar.Nivel.Id);
             Gravar(laje, BuiltInParameter.FLOOR_HEIGHTABOVELEVEL_PARAM, 0);
             Anotar("laje de fundação", laje);
         });
+        Parameter estrutural = laje.get_Parameter(BuiltInParameter.FLOOR_PARAM_IS_STRUCTURAL);
+        _cenario.Add("Estrutural do Revit na laje de fundação: " + (estrutural == null ? "sem parâmetro"
+            : estrutural.HasValue ? estrutural.AsInteger().ToString() : "vazio"));
         double espessuraMm = laje.get_Parameter(BuiltInParameter.FLOOR_ATTR_THICKNESS_PARAM).AsDouble() * Medida.MmPorPe;
         // Mais fina, nem a que é estrutural é laje certa.
         if (espessuraMm < 70) throw new SemCenario("a laje de fundação do projeto vazio tem menos de 70 mm.");

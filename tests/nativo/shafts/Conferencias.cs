@@ -37,7 +37,8 @@ internal static partial class Ensaio
             quantos + " " + categoria + ", " + esperada, medida);
     }
 
-    /// <summary>Com que categorias a peça entrou, na ordem da leitura, com cada prisma no lugar em que o cenário a pôs.</summary>
+    /// <summary>Com que categorias a peça entrou, na ordem das referências, que é a de PavimentoLido (Laje vem antes de Piso),
+    /// com cada prisma no lugar em que o cenário a pôs.</summary>
     private static void Entrou(Leitura lida, ElementId id, Caixa onde, string medida, params CategoriaDoPrisma[] categorias)
     {
         IReadOnlyList<Prisma> prismas = lida.Do(id);

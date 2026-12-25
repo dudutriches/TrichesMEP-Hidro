@@ -23,7 +23,7 @@ Confere no Revit 2023 a leitura do pavimento (`FontesDoModelo.Ler` e `ColetorDoP
 | `telhado-borda-massa` | Em EST, o telhado, a borda de laje e a massa não viram laje nem obstáculo: sai um aviso só, com a quantidade e os ids |
 | `conjunto-fechado` | O vínculo com quatro conjuntos de trabalho e só um aberto: a pendência diz que três estão fechados, e a viga do aberto é lida |
 | `ifc-load-bearing` | Num vínculo IFC lido como "ARQ e EST", sete lajes e sete paredes com o `LoadBearing` verdadeiro, falso e ausente, na instância e no tipo, também com valores contrários: o valor chega ao Revit num dos nomes que a leitura procura, a instância vale mais que o tipo, e só a parede que não diz nada gera pendência |
-| `ifc-classes` | Num vínculo IFC lido como EST, o `IfcSlab` de piso, já furado, e o de fundação (`BASESLAB`) são laje, o `IfcMember` é viga, e o `IfcOpeningElement` não entra nem deixa nota |
+| `ifc-classes` | Num vínculo IFC lido como EST, o `IfcSlab` de piso, já furado, e o de fundação (`BASESLAB`) são laje, o `IfcMember` é viga, e o `IfcOpeningElement` não entra nem deixa nota. Lido de novo como "ARQ e EST", o de fundação é laje certa só pela categoria |
 | `vinculo-com-fase` | No vínculo, a parede demolida na fase da vista não é lida, e a de pé é. A fase vem do mapa de fases, e não do nome |
 | `forro-sem-espessura` | O forro básico, de uma superfície só: um prisma, com o fundo na cota do forro |
 | `parede-empilhada` | Cada parte lida uma vez, na espessura certa. O pai sem corpo não gera pendência |
@@ -38,7 +38,7 @@ Se o cenário não puder ser montado, o caso sai em `naoTestados`, com o motivo,
 
 - Os dezesseis primeiros impedem a aprovação: nenhum depende de um tipo que o projeto vazio pode não ter. Os dois de IFC dependem do modelo de projeto do usuário e impedem mesmo assim. O vínculo IFC é o jeito que o escritório usa, e sem eles o nome que o Revit dá ao `LoadBearing` fica sem prova.
 - Os cinco últimos não impedem. Só provam algo com o elemento de verdade, e o projeto vazio pode não ter o tipo dele, a segunda fase ou o forro sem espessura. Montados, valem como os outros.
-- Em quatro casos, sai só o passo que o Revit recusar, sem impedir a aprovação, e o resto vale: a parede no lugar do painel, em `parede-cortina`; o telhado, a borda de laje ou a massa, em `telhado-borda-massa`, que só fica sem teste se faltarem os três; e o vínculo, nos dois de IFC, que aí são lidos com o IFC aberto.
+- Em quatro casos, sai só o passo que o Revit não deixar montar, sem impedir a aprovação, e o resto vale: a parede no lugar do painel, em `parede-cortina`; o telhado, a borda de laje ou a massa, em `telhado-borda-massa`, que só fica sem teste se faltarem os três; o vínculo, nos dois de IFC, que aí são lidos com o IFC aberto; e, em `ifc-classes`, o vazio, se o Revit não criar peça para ele, e a laje de fundação lida como "ARQ e EST", se o Revit não a puser na categoria de fundação.
 
 ## Casos da inserção
 
@@ -63,7 +63,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\nativo\shafts\ro
 
 ## Enviar
 
-**Cada envio precisa de autorização do usuário.** Deixe o Revit 2023 na tela inicial, com a Ponte ativa e sem documento aberto. Confira nele o modelo de projeto padrão e o arquivo de parâmetros compartilhados: os casos de IFC dependem dos dois. Informe a pasta do `send.ps1`:
+**Cada envio precisa de autorização do usuário.** Deixe o Revit 2023 na tela inicial, com a Ponte ativa e sem documento aberto. Confira nele o modelo de projeto padrão e o arquivo de parâmetros compartilhados: os casos de IFC dependem dos dois. Se o Revit não tiver arquivo de parâmetros compartilhados, aponte um qualquer antes do envio. Use um modelo de projeto (o de IFC, se houver um configurado) sem laje, viga, parede nem outra peça entre 11,4 m e 15,6 m de altura: ela entraria na leitura dos casos de IFC e poderia reprová-los sem defeito da leitura. Informe a pasta do `send.ps1`:
 
 ```powershell
 $ponte = 'C:\caminho\PonteRevit'
@@ -89,11 +89,12 @@ dotnet build .\src\TrichesMEP.Hidro\TrichesMEP.Hidro.csproj -c Release -p:Assemb
 
 O `result` do recibo traz `aprovado`, `fase`, `falhas`, `naoTestados` e `casos`. Cada caso mostra as peças do cenário, com a categoria e a caixa que o Revit dá a cada uma, tudo o que a leitura devolveu e, medida por medida, o esperado e o lido. Os da inserção mostram o texto de cada recusa e, em `avisosDoRevit`, os avisos que a sonda tirou da frente para o Revit não parar numa janela. Se a caixa do cenário já estiver errada, o defeito é da sonda, e não da leitura. Na inserção, a caixa é a que o Revit dá ao shaft, e pode incluir o que não é o sólido. Se só ela sair maior, com os parâmetros, a origem e o giro certos, o defeito é da família ou da sonda, e não da inserção.
 
-Três coisas do `cenario` não têm esperado. Olhe-as mesmo com tudo aprovado:
+Quatro coisas do `cenario` não têm esperado. Olhe-as mesmo com tudo aprovado:
 
 - `caminho`, nos dois casos de IFC: vínculo ou IFC aberto.
 - As peças do IFC: a categoria e a classe que o Revit deu a cada uma, e o nome e o valor de todo parâmetro `LoadBearing` que ele criou, na instância e no tipo, também os vazios.
 - `viga do conjunto fechado`, em `conjunto-fechado`: quantos prismas saíram do conjunto de trabalho fechado. A documentação do Revit não diz se a busca devolve o que está nele.
+- `Estrutural do Revit na laje de fundação`, em `laje-de-fundacao`: o que o Revit pôs no parâmetro. Com 1, o caso passaria também sem a regra da fundação. Quem prova que a categoria basta é `ifc-classes`.
 
 ## O que fica em disco
 

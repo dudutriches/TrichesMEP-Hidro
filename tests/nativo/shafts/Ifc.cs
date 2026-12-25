@@ -57,8 +57,9 @@ internal static partial class Ensaio
 
     private static void IfcLoadBearing(Document doc)
     {
-        NumIfc(doc, IfcDoLoadBearing(), PapelDaFonte.ArqEEst, (fonte, lida) =>
+        NumIfc(doc, IfcDoLoadBearing(), (fonte, ler) =>
         {
+            Leitura lida = ler(PapelDaFonte.ArqEEst);
             ILookup<string, Element> criados = CriadosDoIfc(fonte);
             var caladas = new List<ElementId>();
             foreach (Declarada peca in Declaradas())
@@ -96,23 +97,34 @@ internal static partial class Ensaio
 
     private static void IfcClasses(Document doc)
     {
-        NumIfc(doc, IfcDasClasses(), PapelDaFonte.Est, (fonte, lida) =>
+        NumIfc(doc, IfcDasClasses(), (fonte, ler) =>
         {
+            Leitura lida = ler(PapelDaFonte.Est);
             ILookup<string, Element> criados = CriadosDoIfc(fonte);
+            if (!criados["vazio"].Any())
+                SemPasso("o vazio do IFC", new SemCenario("sem peça dele, os três prismas não provam que ele fica de fora."));
             Element laje = Unico(criados, "laje");
             Entrou(lida, laje.Id, LajeFurada, "IfcSlab de piso", CategoriaDoPrisma.Laje);
             // O vazio só pode ficar de fora porque a laje já vem furada.
             foreach (Prisma prisma in lida.Do(laje.Id)) Igual(prisma.Regiao.Furos.Count, 1, "furos do IfcSlab de piso");
-            Entrou(lida, Unico(criados, "laje de fundacao").Id, Radier, "IfcSlab de fundação", CategoriaDoPrisma.Laje);
+            Element fundacao = Unico(criados, "laje de fundacao");
+            Entrou(lida, fundacao.Id, Radier, "IfcSlab de fundação", CategoriaDoPrisma.Laje);
             Entrou(lida, Unico(criados, "barra").Id, Barra, "IfcMember", CategoriaDoPrisma.Viga);
             Igual(lida.Pavimento.Elementos.Count, 3, "prismas ao todo, sem nenhum do IfcOpeningElement");
             SemNotas(lida);
+            // Em EST ninguém pergunta se a laje é estrutural. Em "ARQ e EST", a do IFC não tem o parâmetro do Revit nem
+            // LoadBearing: só a categoria a faz laje certa.
+            if ((BuiltInCategory)fundacao.Category.Id.IntegerValue == BuiltInCategory.OST_StructuralFoundation)
+                Entrou(ler(PapelDaFonte.ArqEEst), fundacao.Id, Radier, "IfcSlab de fundação, em ARQ e EST",
+                    CategoriaDoPrisma.Laje, CategoriaDoPrisma.Piso);
+            else
+                SemPasso("a laje de fundação do IFC em ARQ e EST", new SemCenario("o Revit não a pôs na categoria de fundação."));
         });
     }
 
-    /// <summary>Lê o IFC como vínculo. Se o Revit não o vincular num projeto em memória, lê o IFC aberto. O recibo diz qual dos
-    /// dois rodou.</summary>
-    private static void NumIfc(Document doc, string texto, PapelDaFonte papel, Action<Document, Leitura> conferir)
+    /// <summary>Lê o IFC como vínculo, com o papel que o caso pedir, uma vez ou mais. Se o Revit não o vincular num projeto em
+    /// memória, lê o IFC aberto. O recibo diz qual dos dois rodou.</summary>
+    private static void NumIfc(Document doc, string texto, Action<Document, Func<PapelDaFonte, Leitura>> conferir)
     {
         string ifc = Path.Combine(_pasta, _caso + ".ifc");
         File.WriteAllText(ifc, texto, Encoding.ASCII);
@@ -126,14 +138,21 @@ internal static partial class Ensaio
         _cenario.Add("caminho: " + (vinculo == null ? "IFC aberto, sem vínculo" : "vínculo IFC"));
         if (vinculo == null)
         {
-            NumProjeto(AbrirIfc(ifc), aberto => conferir(aberto, Ler(CriarAndar(aberto), papel)));
+            NumProjeto(AbrirIfc(ifc), aberto =>
+            {
+                Andar noAberto = CriarAndar(aberto);
+                conferir(aberto, papel => Ler(noAberto, papel));
+            });
             return;
         }
-        Leitura lida = Ler(andar, papel);
-        conferir(vinculo.GetLinkDocument(), lida);
         string nome = " (" + _caso + ")";
-        Conferir(lida.Pavimento.Elementos.All(p => p.Referencia.EndsWith(nome)),
-            string.Join(", ", lida.Pavimento.Elementos.Select(p => p.Referencia)), "todas com" + nome, "referências");
+        conferir(vinculo.GetLinkDocument(), papel =>
+        {
+            Leitura lida = Ler(andar, papel);
+            Conferir(lida.Pavimento.Elementos.All(p => p.Referencia.EndsWith(nome)),
+                string.Join(", ", lida.Pavimento.Elementos.Select(p => p.Referencia)), "todas com" + nome, "referências");
+            return lida;
+        });
     }
 
     /// <summary>Como o Vincular IFC do Revit: importa num projeto à parte, salva-o ao lado do IFC e vincula esse projeto.

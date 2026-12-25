@@ -160,6 +160,18 @@ namespace TrichesMEP.Hidro.Tests
                 declarados.OrderBy(declarado => declarado, StringComparer.Ordinal));
         }
 
+        /// <summary>O caso ifc-classes prova que a categoria basta. Com um LoadBearing na laje de fundação, ele passaria sem essa
+        /// regra.</summary>
+        [Fact]
+        public void NadaNoIfcDizQueALajeDeFundacaoEhEstruturalAlemDoBaseslab()
+        {
+            IReadOnlyDictionary<string, (string Entidade, string[] Campos)> linhas = LinhasDoIfc("IfcDasClasses");
+            var laje = Assert.Single(linhas.Values, linha => linha.Campos.Contains("'laje de fundacao'"));
+            Assert.Equal("IFCSLAB", laje.Entidade);
+            Assert.Equal(".BASESLAB.", laje.Campos.Last());
+            Assert.DoesNotContain(linhas.Values, linha => linha.Campos.Contains("'LoadBearing'"));
+        }
+
         /// <summary>Como o rodar.ps1: o compilador do .NET Framework, que só conhece o C# 5, e o Core do build.</summary>
         private static Type Compilar()
         {
