@@ -22,7 +22,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
     public static class RegrasDaLeitura
     {
         private const string PrefixoDeVazioIfc = "IfcOpening", PrefixoDeRedeIfc = "IfcDistribution";
-        private const double LajeMinimaMm = 70; // a menor laje maciça da NBR 6118 (13.2.4.1)
+        internal const double LajeMinimaMm = 70; // a menor laje maciça da NBR 6118 (13.2.4.1)
         private const double RecuoDaVagaMm = 20, LadoMinimoDaVagaMm = 800; // menor que isto é placa de sinalização
         private const double FaixaDoNivelMm = 500; // vaga e piso até esta distância são do nível
         private const double AreaMinimaDoPavimentoM2 = 10, EntrePavimentosMm = 1500;

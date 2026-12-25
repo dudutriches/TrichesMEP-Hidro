@@ -842,7 +842,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
             Assert.False(resultado.Conferido);
             Assert.Equal($"Pisos que podem não ser laje, contados como laje por falta de outra no lugar: {quantos} ({quais}). " +
-                "Confira neles o fundo da laje e o contorno.", Assert.Single(resultado.Pendencias));
+                "Confira neles o fundo da laje e o contorno. Se são lajes de 70 mm ou mais, marque-os como estruturais no modelo de " +
+                "origem.", Assert.Single(resultado.Pendencias));
         }
 
         [Fact]
@@ -867,20 +868,22 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
         /// <summary>O painel do meio do teto não chegou à leitura, e o forro continua embaixo dele.</summary>
         [Theory]
-        [InlineData(false, "pavimento analisado")]
-        [InlineData(true, "pavimento de baixo")]
-        public void ForroSemLajeLidaEmCimaNaoEhConferido(bool noDeBaixo, string onde)
+        [InlineData(false, 8000, "16", "pavimento analisado")]
+        [InlineData(true, 8000, "16", "pavimento de baixo")]
+        [InlineData(false, 6150, "0,8", "pavimento analisado")] // uma fila de células de 100 mm já marca o resultado
+        public void ForroSemLajeLidaEmCimaNaoEhConferido(bool noDeBaixo, double ateMm, string areaM2, string onde)
         {
             PavimentoLido completo = ComEstruturaCompleta(), semOMeio = new PavimentoLido(0, AlturaDoPavimentoMm,
                 Sem(completo, "L1").Elementos
                     .Append(PredioFicticio.Bloco("L1", CategoriaDoPrisma.Laje, 0, 0, 5000, 8000, 3000, 3150))
-                    .Append(PredioFicticio.Bloco("L2", CategoriaDoPrisma.Laje, 8000, 0, 10000, 8000, 3000, 3150)).ToList());
+                    .Append(PredioFicticio.Bloco("L2", CategoriaDoPrisma.Laje, ateMm, 0, 10000, 8000, 3000, 3150)).ToList());
             ResultadoDaAnalise resultado = Analisar(noDeBaixo
                 ? Pedido(completo, Abaixo(semOMeio), destinos: new[] { DestinoNoMeio }) : Pedido(semOMeio, Abaixo(completo)));
 
             Assert.False(resultado.Conferido);
-            Assert.Equal($"Parte do forro do {onde}, 16 m², não tem laje lida em cima, e o entreforro ali não foi conferido. " +
-                "Confira o vínculo da estrutura.", Assert.Single(resultado.Pendencias));
+            Assert.Equal($"Parte do forro do {onde}, {areaM2} m² (F1), não tem laje lida em cima, e o entreforro ali não foi conferido. " +
+                "Confira o vínculo da estrutura. Se ali não há laje, como sob beiral ou marquise, nada falta.",
+                Assert.Single(resultado.Pendencias));
         }
 
         /// <summary>Prédio de laje plana não tem viga, e a análise não sabe se ela faltou na leitura: quem responde é o usuário.

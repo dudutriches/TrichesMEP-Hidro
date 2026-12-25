@@ -9,7 +9,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
     /// janela.</summary>
     internal static class PendenciasDaEstrutura
     {
-        private const int PisosNoTexto = 5;
+        private const int NomesNoTexto = 5;
 
         /// <summary>A laje e as vigas entre os dois pavimentos são o piso de um e o teto do outro: com destino, faltam quando um dos
         /// lados não as leu.</summary>
@@ -27,16 +27,18 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 .Select(l => RegrasDaLeitura.SemParte(l.Referencia)).Distinct().ToList();
             if (supostas.Count > 0)
                 yield return $"Pisos que podem não ser laje, contados como laje por falta de outra no lugar: {supostas.Count} " +
-                    $"({string.Join(", ", supostas.Take(PisosNoTexto))}{(supostas.Count > PisosNoTexto ? "…" : "")}). " +
-                    "Confira neles o fundo da laje e o contorno.";
+                    $"({Nomes(supostas)}). Confira neles o fundo da laje e o contorno. Se são lajes de " +
+                    $"{Numero(RegrasDaLeitura.LajeMinimaMm)} mm ou mais, marque-os como estruturais no modelo de origem.";
 
             foreach (var (pavimento, nome) in new[]
                 { (analisado, AnaliseDeShafts.PavimentoAnalisado), (abaixo, AnaliseDeShafts.PavimentoDeBaixo) })
             {
-                double forroM2 = pavimento?.ForroSemLajeM2() ?? 0;
-                if (forroM2 > 0)
-                    yield return $"Parte do forro do {nome}, {Numero(forroM2)} m², não tem laje lida em cima, e o entreforro ali não " +
-                        "foi conferido. Confira o vínculo da estrutura.";
+                if (pavimento == null) continue;
+                var (areaM2, forros) = pavimento.ForroSemLaje();
+                if (areaM2 > 0)
+                    yield return $"Parte do forro do {nome}, {Numero(areaM2)} m² ({Nomes(forros)}), não tem laje lida em cima, e o " +
+                        "entreforro ali não foi conferido. Confira o vínculo da estrutura. Se ali não há laje, como sob beiral ou " +
+                        "marquise, nada falta.";
             }
 
             // O prédio de laje plana não tem viga, e daqui não dá para saber se ela faltou na leitura: quem responde é o usuário.
@@ -47,5 +49,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 yield return "Nenhuma viga do piso lida: " + (comDestino
                     ? "a descida do shaft e a rota até o destino não foram conferidas" : "a descida do shaft não foi conferida") + seHaVigas;
         }
+
+        private static string Nomes(IReadOnlyList<string> nomes) =>
+            string.Join(", ", nomes.Take(NomesNoTexto)) + (nomes.Count > NomesNoTexto ? "…" : "");
     }
 }

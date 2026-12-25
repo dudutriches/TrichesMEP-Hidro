@@ -278,26 +278,43 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         public void ForroLongeDasLajesEmM2(double vaoMm, double esperadoM2)
         {
             PavimentoLido p = SemOMeioDoTeto(vaoMm);
-            Assert.Equal(esperadoM2, p.ForroSemLajeM2(), 6);
+            Assert.Equal(esperadoM2, p.ForroSemLaje().AreaM2, 6);
             // um segundo forro no mesmo lugar não conta outra vez; fora da envoltória das lajes, nenhum conta
             Prisma F2(double x0, double x1) => PredioFicticio.Bloco("F2", CategoriaDoPrisma.Forro, x0, 0, x1, 8000, 2700, 2750);
             foreach (Prisma outro in new[] { F2(0, 10000), F2(12000, 14000) })
-                Assert.Equal(esperadoM2, new PavimentoLido(0, 3150, p.Elementos.Append(outro).ToList()).ForroSemLajeM2(), 6);
+                Assert.Equal(esperadoM2, new PavimentoLido(0, 3150, p.Elementos.Append(outro).ToList()).ForroSemLaje().AreaM2, 6);
             // a viga lida no vão também é estrutura
             Prisma viga = PredioFicticio.Bloco("V9", CategoriaDoPrisma.Viga, 6500 - vaoMm / 2, 0, 6500 + vaoMm / 2, 8000, 2800, 3150);
-            Assert.Equal(0, new PavimentoLido(0, 3150, p.Elementos.Append(viga).ToList()).ForroSemLajeM2());
+            Assert.Equal(0, new PavimentoLido(0, 3150, p.Elementos.Append(viga).ToList()).ForroSemLaje().AreaM2);
+        }
+
+        /// <summary>O nome é o do elemento, e não o da parte. O forro todo sob laje não entra, nem o segundo no mesmo lugar.</summary>
+        [Fact]
+        public void ForroSemLajeDizQuaisSao()
+        {
+            Prisma Forro(string referencia, double x0, double x1) =>
+                PredioFicticio.Bloco(referencia, CategoriaDoPrisma.Forro, x0, 0, x1, 8000, 2500, 2550);
+            // o painel que falta vai de 5000 a 8000
+            var (areaM2, forros) = new PavimentoLido(0, 3150, SemOMeioDoTeto(3000).Elementos
+                .Where(e => e.Categoria == CategoriaDoPrisma.Laje).Concat(new[]
+                {
+                    Forro("Forro 1 (ARQ)", 0, 5000), Forro("Forro 2 (ARQ)", 5000, 6000), Forro("Forro 2, parte 2 (ARQ)", 6000, 7000),
+                    Forro("Forro 3 (ARQ)", 7000, 10000), Forro("Forro 4 (ARQ)", 7000, 10000),
+                }).ToList()).ForroSemLaje();
+            Assert.Equal(16, areaM2, 6);
+            Assert.Equal(new[] { "Forro 2 (ARQ)", "Forro 3 (ARQ)" }, forros);
         }
 
         [Fact]
         public void ForroSobAAberturaDaLajeTemLaje()
         {
-            Assert.Equal(0, PredioFicticio.Com(PredioFicticio.LajeComFuro(1800)).ForroSemLajeM2());
+            Assert.Equal(0, PredioFicticio.Com(PredioFicticio.LajeComFuro(1800)).ForroSemLaje().AreaM2);
         }
 
         [Fact]
         public void SemNenhumaLajeNaoHaForroAMais()
         {
-            Assert.Equal(0, PredioFicticio.SemLajeDoTeto().ForroSemLajeM2());
+            Assert.Equal(0, PredioFicticio.SemLajeDoTeto().ForroSemLaje().AreaM2);
         }
 
         private static PavimentoLido SemOMeioDoTeto(double vaoMm) => PredioFicticio.Com(

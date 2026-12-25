@@ -74,19 +74,21 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// ponto.</summary>
         public bool SobreOPiso(Ponto ponto) => NoEdificio(ponto, LajesDoPiso, _coberturaDoPiso);
 
-        /// <summary>A área do forro a mais de 500 mm de toda laje e viga do teto, dentro da envoltória das lajes: ali a laje pode ter
-        /// ficado fora da leitura. A abertura tem laje. Zero sem nenhuma laje do teto, que é outra pendência.</summary>
-        public double ForroSemLajeM2()
+        /// <summary>O forro a mais de 500 mm de toda laje e viga do teto, dentro da envoltória das lajes: ali a laje pode ter ficado
+        /// fora da leitura. A abertura tem laje. Vazio sem nenhuma laje do teto, que é outra pendência.</summary>
+        public (double AreaM2, IReadOnlyList<string> Forros) ForroSemLaje()
         {
             const double ladoMm = AlturasDoPavimento.CelulaDaGradeMm;
-            if (LajesDoTeto.Count == 0) return 0;
+            if (LajesDoTeto.Count == 0) return (0, Array.Empty<string>());
             var edificio = new RegiaoEmPlanta(ContornosEmPlanta.Envoltoria(LajesDoTeto.SelectMany(l => l.Regiao.Contorno)));
-            // Dois forros no mesmo lugar contam uma vez.
-            int celulas = Da(CategoriaDoPrisma.Forro).SelectMany(f => f.Regiao.CentrosDaMalha(ladoMm))
-                .Where(p => !CoberturaDoTeto.Any(e => e.Regiao.Cobre(p, LongeDaLajeMm + Medida.Epsilon)) && !SobOTeto(p) &&
-                    edificio.Contem(p))
-                .Select(p => (p.X, p.Y)).Distinct().Count();
-            return celulas * ladoMm * ladoMm / 1e6; // mm² por m²
+            // Dois forros no mesmo lugar contam uma vez, com o nome do primeiro.
+            List<string> porCelula = Da(CategoriaDoPrisma.Forro)
+                .SelectMany(f => f.Regiao.CentrosDaMalha(ladoMm), (forro, centro) => (forro.Referencia, Centro: centro))
+                .Where(c => !CoberturaDoTeto.Any(e => e.Regiao.Cobre(c.Centro, LongeDaLajeMm + Medida.Epsilon)) &&
+                    !SobOTeto(c.Centro) && edificio.Contem(c.Centro))
+                .GroupBy(c => (c.Centro.X, c.Centro.Y)).Select(celula => celula.First().Referencia).ToList();
+            return (porCelula.Count * ladoMm * ladoMm / 1e6, // mm² por m²
+                porCelula.Distinct().Select(RegrasDaLeitura.SemParte).Distinct().ToList().AsReadOnly());
         }
 
         private IReadOnlyList<Prisma> Lajes(Func<Prisma, bool> naAltura, IReadOnlyList<Prisma> vigas)
