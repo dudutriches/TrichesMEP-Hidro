@@ -56,11 +56,16 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Contains($"\"{Constante("InsercaoDeShafts", "Grupo")}\"", sonda);
             Assert.NotEmpty(Constante("FamiliaShaft", "Nome"));
             Assert.NotEmpty(Constante("FamiliaShaft", "Arquivo"));
-            // Os dez que a sonda lê de volta: o que entrar, sair ou mudar de nome aqui muda lá também.
+            // Os dez que a sonda lê de volta e o que ela procura pelo nome: o que entrar, sair ou mudar de nome aqui muda lá também.
             string[] parametros = Tipo("FamiliaShaft").GetFields(Estatico).Where(campo => campo.FieldType == typeof(Guid))
                 .Select(campo => campo.Name).ToArray();
             Assert.Equal(10, parametros.Length);
-            Assert.All(parametros.Concat(new[] { "Nome", "Arquivo" }), campo => Assert.Contains($"\"{campo}\"", sonda));
+            Assert.All(parametros.Concat(new[] { "Nome", "Arquivo", "InsercaoDeShafts", "Inserir", "FamiliaShaft" }),
+                nome => Assert.Contains($"\"{nome}\"", sonda));
+            // Por este texto a sonda separa a recusa na gravação da falha ao refazer a geometria.
+            Assert.Contains("\"não gravou\"", sonda);
+            Assert.Contains("\"O Revit não gravou {", File.ReadAllText(Path.Combine(Repositorio.Raiz, "src", "TrichesMEP.Hidro",
+                "Revit", "Shafts", "InsercaoDeShafts.cs")));
         }
 
         private static MethodInfo Metodo(string classe, string nome)

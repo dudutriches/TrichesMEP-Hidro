@@ -99,7 +99,7 @@ internal static partial class Ensaio
     {
         ExigirFamilia();
         Level nivel = CriarNivel(doc, NivelMm);
-        // A laje de ensaio acaba em x 50000. A recusa diz qual dos locais ficou fora dela.
+        // A laje de ensaio acaba em x 50000. A recusa cita o local; qual dos dois, quem prova é ShaftAInserirTests.
         string recusa = Falhar(doc, nivel, "um local longe da laje", new Marcado(60000, 23000, 0));
         UmTexto(new[] { recusa }, "Pilar 1", "recusa do local longe da laje");
         // O Revit não grava número infinito: o segundo falha com a família já carregada e o primeiro já criado.
@@ -108,8 +108,11 @@ internal static partial class Ensaio
         UmTexto(new[] { recusa }, "Autodesk.Revit.Exceptions.", "recusa da rota infinita");
         // Aqui a gravação deve passar, e a falha vem do Revit ao refazer a geometria.
         recusa = Falhar(doc, nivel, "uma largura de 0,1 mm", new Marcado(43000, 26500, 0) { LarguraMm = 0.1 });
-        if (recusa == Aceitou)
-            PassosSemTeste.Add(_caso + ": o Revit aceitou a largura de 0,1 mm, e a falha na geometria ficou sem teste.");
+        // Só a falha no commit prova a geometria: a recusa na gravação é o caminho da rota infinita.
+        if (recusa == Aceitou || recusa.StartsWith("Autodesk.Revit.Exceptions.", StringComparison.Ordinal) ||
+            recusa.Contains("não gravou"))
+            PassosSemTeste.Add(_caso + ": a largura de 0,1 mm não falhou ao refazer a geometria, e essa falha ficou sem " +
+                "teste. A inserção lançou: " + recusa);
 
         // Sem o local que falha, a mesma inserção entra. Daqui em diante, a família e estes dois têm de ficar.
         IReadOnlyList<ElementId> ids = Inserir(doc, nivel, null, SemTexto, SemTexto, new Marcado(42000, 23000, 0),
@@ -144,6 +147,7 @@ internal static partial class Ensaio
         foreach (ElementId id in ids)
             Igual(doc.GetElement(id).CreatedPhaseId, outra ?? daVista, "fase do shaft " + id);
 
+        Preparar(() => _app.PostCommand(desfazer)); // antes do recado: recusado, nada fica na sessão
         var mudancas = new List<string>();
         EventHandler<DocumentChangedEventArgs> anotar = (s, e) =>
         {
@@ -153,31 +157,30 @@ internal static partial class Ensaio
         };
         _app.Application.DocumentChanged += anotar;
         AppDomain.CurrentDomain.SetData(ChaveDoRecado, new Recado(doc, antes, mudancas, anotar));
-        _app.PostCommand(desfazer);
     }
 
     /// <summary>O segundo envio, com o mesmo projeto na frente. Quem o fecha, sem salvar, é o usuário: a API não fecha o
     /// documento ativo.</summary>
     private static void ConferirDesfazer()
     {
-        Recado recado = RetirarRecado();
+        var recado = AppDomain.CurrentDomain.GetData(ChaveDoRecado) as Recado;
         if (recado == null) throw new SemCenario("envie antes a fase ctrl-z, na mesma sessão do Revit.");
         Document doc = recado.Item1;
         if (_app.ActiveUIDocument == null || !doc.IsValidObject || !doc.Equals(_app.ActiveUIDocument.Document))
-            throw new SemCenario("o projeto da fase ctrl-z não é o que está na frente.");
+            throw new SemCenario("o projeto da fase ctrl-z não é o que está na frente. Traga-o para a frente e envie de novo.");
+        RetirarRecado(); // só agora: com outro projeto na frente, o envio pode ser repetido
         if (recado.Item3.Count == 0) throw new SemCenario("o Revit não rodou o Desfazer pedido.");
         Igual(string.Join(" | ", recado.Item3), "TransactionUndone: " + NoDesfazer, "o que aconteceu desde a inserção");
         Igual(Contagem(doc), NadaInserido, "no projeto, depois de um Desfazer");
         MesmoInventario(doc, recado.Item2, "depois de um Desfazer");
     }
 
-    /// <summary>Tira da sessão o que o primeiro envio deixou. Nulo quando ele não rodou.</summary>
-    private static Recado RetirarRecado()
+    /// <summary>Tira da sessão o que o primeiro envio deixou.</summary>
+    private static void RetirarRecado()
     {
         var recado = AppDomain.CurrentDomain.GetData(ChaveDoRecado) as Recado;
         AppDomain.CurrentDomain.SetData(ChaveDoRecado, null);
         if (recado != null) _app.Application.DocumentChanged -= recado.Item4;
-        return recado;
     }
 
     /// <summary>A inserção procura o arquivo na pasta da rodada, que TaskCommand pôs no lugar da pasta da versão.</summary>

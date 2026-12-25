@@ -34,9 +34,9 @@ Os três últimos só provam algo com o elemento de verdade. Montados, valem com
 | `falha-desfaz-tudo` | Quando o segundo local falha, não fica shaft nem família no projeto. A falha vem de uma rota infinita, que o Revit não grava, e de uma largura de 0,1 mm, pequena demais para ele desenhar. A família e os shafts que já estavam no projeto ficam. O local longe da laje é recusado pelo nome |
 | `um-ctrl-z` | Um só Desfazer tira os shafts e a família, com o nome `TrichesMEP Hidro: Inserir shafts`. A fase é a passada, e não a da vista na frente |
 
-Os três usam a família do plugin, `familias\Shaft_Sugerido_TrichesMEP.rfa`, na pasta do build, ao lado da DLL. Sem ela, saem em `naoTestados`, com o motivo, e a sonda não fica aprovada. Os casos da leitura rodam do mesmo jeito.
+Os três usam a família do plugin, `familias\Shaft_Sugerido_TrichesMEP.rfa`, na pasta do build, ao lado da DLL. Sem ela, saem em `naoTestados`, com o motivo, e a sonda não fica aprovada. Os casos da leitura rodam do mesmo jeito. Se ela faltar: a família é construída como diz `familias\desenvolvimento\LEIA-ME.md` e vai em `src\TrichesMEP.Hidro\familias\`, de onde o `dotnet build` a copia. Confira se ela está na pasta do build antes de pedir o primeiro envio.
 
-Os comprimentos gravados são comparados com duas casas, sem a tolerância de 1 mm. Dois passos podem sair em `naoTestados` sem impedir a aprovação: a fase, se o projeto tiver uma só, e a largura de 0,1 mm, se o Revit a aceitar.
+Os comprimentos gravados são comparados com duas casas, sem a tolerância de 1 mm. Dois passos podem sair em `naoTestados` sem impedir a aprovação: a fase, se o projeto tiver uma só, e a largura de 0,1 mm, se o Revit a aceitar ou a recusar já na gravação.
 
 ## Compilar
 
@@ -63,7 +63,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\nativo\shafts\ro
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\nativo\shafts\rodar.ps1 -Ponte $ponte -Fase conferir-ctrl-z
 ```
 
-O primeiro cria um nível, insere dois shafts e pede o Desfazer. Aprovado, ele só diz que o pedido foi feito: quem prova o caso é o segundo. Não mexa no projeto entre os dois e, no fim, feche-o sem salvar.
+O primeiro cria um nível, insere dois shafts e pede o Desfazer. Aprovado, ele só diz que o pedido foi feito: quem prova o caso é o segundo. Não mexa no projeto entre os dois e, no fim, feche-o sem salvar. O segundo envio só vale uma vez. Se um dos dois sair reprovado ou não testado, feche o projeto sem salvar, crie outro e repita os dois. A exceção é o segundo envio com outro projeto na frente: traga o do primeiro para a frente e envie de novo.
 
 Na mesma sessão do Revit, o .NET reaproveita o Core de um envio anterior que tenha a mesma versão. Se ele for de outra compilação, a sonda recusa antes do primeiro caso. Reinicie o Revit ou compile com outra versão, em outra pasta, e passe `-PastaBuild`:
 
@@ -73,7 +73,7 @@ dotnet build .\src\TrichesMEP.Hidro\TrichesMEP.Hidro.csproj -c Release -p:Assemb
 
 ## Recibo
 
-O `result` do recibo traz `aprovado`, `fase`, `falhas`, `naoTestados` e `casos`. Cada caso mostra as peças do cenário, com a caixa que o Revit dá a cada uma, tudo o que a leitura devolveu e, medida por medida, o esperado e o lido. Os da inserção mostram o texto de cada recusa e, em `avisosDoRevit`, os avisos que a sonda tirou da frente para o Revit não parar numa janela. Se a caixa do cenário já estiver errada, o defeito é da sonda, e não da leitura.
+O `result` do recibo traz `aprovado`, `fase`, `falhas`, `naoTestados` e `casos`. Cada caso mostra as peças do cenário, com a caixa que o Revit dá a cada uma, tudo o que a leitura devolveu e, medida por medida, o esperado e o lido. Os da inserção mostram o texto de cada recusa e, em `avisosDoRevit`, os avisos que a sonda tirou da frente para o Revit não parar numa janela. Se a caixa do cenário já estiver errada, o defeito é da sonda, e não da leitura. Na inserção, a caixa é a que o Revit dá ao shaft, e pode incluir o que não é o sólido. Se só ela sair maior, com os parâmetros, a origem e o giro certos, o defeito é da família ou da sonda, e não da inserção.
 
 ## O que fica em disco
 
