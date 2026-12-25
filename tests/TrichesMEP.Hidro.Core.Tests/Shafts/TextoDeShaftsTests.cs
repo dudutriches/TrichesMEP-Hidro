@@ -301,6 +301,13 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             TextoDeShafts.DoNaoInserido(new ArgumentException("O ponto não serve.", "ponto")));
 
         [Theory]
+        [InlineData("Abra a planta de Tipo 1 ou de Térreo para ver o local.", "Tipo 1", "Térreo")]
+        [InlineData("Abra a planta de Subsolo para ver o local.", "Subsolo")] // sem pavimento de baixo
+        [InlineData(null)] // os dois níveis foram apagados
+        public void ForaDasPlantasDoLocalOTextoDizQualAbrir(string esperado, params string[] niveis) =>
+            Assert.Equal(esperado, TextoDeShafts.DasPlantas(niveis));
+
+        [Theory]
         [InlineData(null)] // o projeto aberto
         [InlineData("Estrutura")]
         [InlineData("Torre (rev 2)")]

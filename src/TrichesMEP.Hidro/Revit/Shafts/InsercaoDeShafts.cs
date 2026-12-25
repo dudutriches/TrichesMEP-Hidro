@@ -31,7 +31,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             using (var grupo = new TransactionGroup(doc, Grupo))
             {
                 if (grupo.Start() != TransactionStatus.Started)
-                    throw new InvalidOperationException("O Revit não abriu a inserção dos shafts.");
+                    throw new InvalidOperationException("O Revit não abriu a inserção dos shafts. Tente de novo.");
                 try
                 {
                     OperacoesMep.EmTransacao(doc, Grupo, () =>
@@ -49,7 +49,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                     });
                     for (int i = 0; i < shafts.Count; i++) ConferirLugar(doc.GetElement(ids[i]) as FamilyInstance, shafts[i]);
                     if (grupo.Assimilate() != TransactionStatus.Committed)
-                        throw new InvalidOperationException("O Revit não confirmou a inserção dos shafts.");
+                        throw new InvalidOperationException("O Revit não confirmou a inserção dos shafts. Tente de novo.");
                 }
                 catch
                 {

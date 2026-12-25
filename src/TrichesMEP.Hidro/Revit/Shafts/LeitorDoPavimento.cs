@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using Autodesk.Revit.DB;
 using TrichesMEP.Hidro.Core.Geometria;
+using TrichesMEP.Hidro.Core.Infra;
 using TrichesMEP.Hidro.Core.Shafts;
 using TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria;
 
@@ -17,6 +18,9 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         private const double EspessuraDoForroMm = 50; // do forro sem espessura
         private const double PeitorilMm = 100; // a parede que acaba pouco abaixo da janela ainda é a dela
         private const double PertoDoVaoMm = 1000; // mais longe que isto, a parede não tem este vão e só gastaria tempo
+        private const string SeForObstaculo = "Se ele é obstáculo, marque a área dele em Sem shaft e sem tubo.";
+        internal const string SoAPrimaria =
+            "a análise lê só a opção primária. Se a secundária é a que vale, torne-a primária no modelo de origem.";
 
         private readonly double _nivelMm, _acimaMm;
         private readonly CancellationToken _cancelar;
@@ -56,7 +60,8 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         internal void Ler(FonteDoModelo fonte, PapelDaFonte papel, string nome)
         {
             if (fonte.FaseIncerta)
-                Pendencias.Somar($"{nome}: fase não identificada. Os elementos de todas as fases foram lidos.");
+                Pendencias.Somar($"{nome}: fase não identificada, e os elementos de todas as fases foram lidos. Mapeie a fase da vista " +
+                    "nas propriedades de tipo do vínculo e analise de novo.");
             ConferirConjuntosDeTrabalho(fonte.Documento, nome);
             using (Outline faixa = Faixa(fonte.ParaHost.Inverse))
             using (var naFaixa = new BoundingBoxIntersectsFilter(faixa))
@@ -108,8 +113,10 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             try { ler(origem, elemento); }
             catch (Exception ex) when (VigasDaPrevia.FalhaGeometrica(ex))
             {
+                Pendencias.Somar($"{origem.Nome}: elemento {elemento.Id} não lido. {SeForObstaculo}");
                 string motivo = ex.Message.Split('\r', '\n')[0]; // a segunda linha é o nome do parâmetro, que o .NET acrescenta
-                Pendencias.Somar($"{origem.Nome}: elemento {elemento.Id} não lido. {motivo}");
+                // A do Core traz a referência do elemento, com o nome do vínculo, que o log não leva.
+                Log.Info($"Analisar Shafts: elemento {elemento.Id} não lido: " + motivo.Replace($" ({origem.Nome})", ""));
             }
         }
 
@@ -126,7 +133,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             if (naoLido == null && !ehVaga && !RegrasDaLeitura.Le(origem.Papel, tipo)) return;
 
             if (ElementoDoModelo.EmOpcaoSecundaria(elemento))
-                Avisos.Somar($"{origem.Nome}: elementos em opção secundária, não lidos", elemento.Id);
+                Avisos.Somar($"{origem.Nome}: {SoAPrimaria} Elementos não lidos", elemento.Id);
             else if (naoLido != null) Avisos.Somar($"{origem.Nome}: {naoLido}", elemento.Id);
             else if (ehVaga) LerVaga(origem, elemento);
             else if (tipo == TipoLido.Vao) _vaos.Add((origem, elemento));
@@ -147,12 +154,15 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             double espessuraMm = blocos.Max(bloco => bloco.TopoMm) - blocos.Min(bloco => bloco.FundoMm);
             Guardar(origem, elemento, RegrasDaLeitura.Categorias(origem.Papel, tipo, estrutural, espessuraMm), blocos);
             if (tipo == TipoLido.Generico)
-                Pendencias.Somar($"{origem.Nome}: modelos genéricos sem tipo IFC conhecido, lidos como obstáculo", elemento.Id);
+                Pendencias.Somar($"{origem.Nome}: modelos genéricos sem classe IFC conhecida, lidos como obstáculo. Se algum é laje, " +
+                    "viga, pilar ou parede, dê a ele a classe IFC certa no modelo de origem. Lidos assim", elemento.Id);
             // O piso que não diz fica para a análise: só ela sabe se alguma laje o cobre.
             if (tipo == TipoLido.Parede && precisaDizer && estrutural == null)
-                Pendencias.Somar($"{origem.Nome}: paredes que não dizem se são estruturais, lidas como leves", elemento.Id);
+                Pendencias.Somar($"{origem.Nome}: paredes que não dizem se são estruturais, lidas como leves. Marque as estruturais no " +
+                    "modelo de origem. Sem essa informação", elemento.Id);
             if (!escada && blocos.Any(bloco => bloco.Aproximado))
-                Avisos.Somar($"{origem.Nome}: elementos inclinados ou curvos, lidos por aproximação", elemento.Id);
+                Avisos.Somar($"{origem.Nome}: elementos inclinados ou curvos, lidos por aproximação. Confira o shaft e a rota perto " +
+                    "deles. Lidos assim", elemento.Id);
         }
 
         private void LerVao(Origem origem, Element elemento, IReadOnlyList<Prisma> paredes)
@@ -196,7 +206,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         private void SemGeometria(Origem origem, Element elemento)
         {
             if (ElementoDoModelo.PodeNaoTerCorpo(elemento)) return;
-            Pendencias.Somar($"{origem.Nome}: elemento {elemento.Id} sem geometria.");
+            Pendencias.Somar($"{origem.Nome}: elemento {elemento.Id} sem geometria. {SeForObstaculo}");
         }
 
         /// <summary>Entram todos os prismas do elemento ou, quando um é recusado, nenhum.</summary>

@@ -27,6 +27,14 @@ namespace TrichesMEP.Hidro.Tests
         [Fact]
         public void ConfereOsConjuntosDeTrabalhoFechados() => Assert.Contains("WorksetKind.UserWorkset", Leitura);
 
+        /// <summary>A mensagem da exceção pode vir em inglês, e a do Core traz o nome do vínculo, que o log não leva.</summary>
+        [Fact]
+        public void AMensagemDaExcecaoDoElementoVaiSoParaOLog()
+        {
+            Assert.Contains("não lido. {SeForObstaculo}", Leitura);
+            Assert.Contains("motivo.Replace($\" ({origem.Nome})\", \"\")", Leitura);
+        }
+
         /// <summary>A leitura só avisa do que chega a ela, e a busca filtra por esta tabela.</summary>
         [Theory]
         [InlineData("OST_Roofs")]

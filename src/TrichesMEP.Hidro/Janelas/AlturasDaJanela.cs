@@ -83,7 +83,7 @@ namespace TrichesMEP.Hidro.Janelas
             string nome = $"{altura} do {_pavimento}";
             AutomationProperties.SetName(emTodo, "Usar em todo o pavimento: " + nome);
             var campo = new CampoDeNumero(altura + " (m)", nome + " (m)", AlturasInformadas.TentarLerMetros,
-                "Digite a altura em metros, como 2,60.", emTodo, aoMudar);
+                AlturasInformadas.OQueDigitar, emTodo, aoMudar);
             emTodo.Checked += (_, __) => aoMudar();
             emTodo.Unchecked += (_, __) => aoMudar();
             Children.Add(campo);

@@ -76,7 +76,7 @@ Rode em cópia descartável, com autorização para cada ensaio.
 | S25 | Esc durante o cálculo e outro Esc em "Cancelando…" | A janela continua aberta, com as escolhas |
 | S26 | Trocar de documento no meio do cálculo e no meio de uma escolha | A janela fecha, a prévia some e o log diz `outro documento ativado` |
 | S27 | Escolher uma linha com o foco na janela e descer a lista depressa com a seta | O desenho aparece sem clicar na planta: verde, com a rota cheia até o shaft e tracejada até o destino; no reprovado, só o retângulo, em cinza; no fim, só o último local fica desenhado |
-| S28 | Três vistas lado a lado, a planta, a de baixo e um 3D, ativando uma de cada vez | O desenho segue a planta ativa e não sobra nas outras; no 3D sai "Volte à planta para ver o local." |
+| S28 | Três vistas lado a lado, a planta, a de baixo e um 3D, ativando uma de cada vez | O desenho segue a planta ativa e não sobra nas outras; no 3D sai "Abra a planta de Tipo 1 ou de Térreo para ver o local.", com o nome dos dois níveis, ou de um só, sem nível de baixo |
 | S29 | Local longe da origem, com o recorte da vista ligado | O retângulo e a rota ficam no lugar e à vista |
 | S30 | Com resultado na lista, mover uma parede e desfazer com Ctrl+Z | A lista fica desatualizada, **Inserir marcados** desliga e as alturas saem |
 | S31 | Recarregar e descarregar um vínculo com a janela aberta | A leitura seguinte é refeita, e a janela mostra a fonte certa |
@@ -88,7 +88,7 @@ Rode em cópia descartável, com autorização para cada ensaio.
 | S37 | Fechar o documento com a janela aberta | O Revit não cai, e o log diz `documento fechado` |
 | S38 | **Analisar** sem **Ler alturas** antes, num pavimento em que falta uma altura | A janela diz qual informar, e o log tem `não analisado: …`, com o que falta |
 | S39 | **Traçar Ramal** num destino com mais de uma rota | As rotas não escolhidas continuam tracejadas, também com a planta afastada |
-| S40 | No fim, ler o log do dia | Uma linha por leitura, análise, inserção, recusa e encerramento, com o motivo, e nenhum nome de arquivo do usuário |
+| S40 | No fim, ler o log do dia | Uma linha por leitura, elemento não lido, análise, inserção, recusa e encerramento, com o motivo, e nenhum nome de arquivo do usuário |
 
 ### Instalação
 

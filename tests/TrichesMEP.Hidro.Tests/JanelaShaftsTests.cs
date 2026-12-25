@@ -249,8 +249,23 @@ namespace TrichesMEP.Hidro.Tests
             Assert.False(janela.Botao("Analisar").IsEnabled);
             Assert.False(janela.Botao("Meu ponto").IsEnabled);
             Assert.False(janela.Botao("Ler alturas").IsEnabled);
-            Assert.Contains("Escolha o nível de cima.", janela.Texto);
+            Assert.Contains("Não há nível acima de Cobertura. Escolha outro nível analisado, ou crie o nível do teto no Revit e abra a " +
+                "ferramenta de novo.", janela.Texto);
             Assert.Null(janela.Escolhas);
+
+            janela.Escolher("Nível analisado", "Pavimento 3");
+            Assert.True(janela.Botao("Analisar").IsEnabled);
+        });
+
+        [Fact]
+        public void NivelDeCimaQueSaiuDaListaDesligaAnalisarAteAEscolha() => NaJanela(janela =>
+        {
+            janela.Chamar("MostrarNiveis", Niveis, Analisado, (int?)999, (int?)Abaixo); // apagado, ou já não fica acima
+            Assert.False(janela.Botao("Analisar").IsEnabled);
+            Assert.Contains("Escolha o nível de cima.", janela.Texto);
+
+            janela.Escolher("De cima", "Pavimento 3");
+            Assert.True(janela.Botao("Analisar").IsEnabled);
         });
 
         [Fact]
@@ -484,6 +499,15 @@ namespace TrichesMEP.Hidro.Tests
             Assert.NotNull(janela.Escolhas);
             Assert.True(janela.Botao("Analisar").IsEnabled);
             Assert.DoesNotContain(ajuda, janela.Texto);
+        });
+
+        [Theory]
+        [InlineData("Pé-direito do pavimento analisado (m)", "0,30")]
+        [InlineData("Altura até a laje do pavimento analisado (m)", "25")]
+        public void AlturaForaDaFaixaDizOsLimites(string campo, string texto) => NaJanela(janela =>
+        {
+            janela.Digitar(campo, texto);
+            Assert.Contains("Digite a altura em metros, de 0,50 a 20,00, como 2,60.", janela.Texto);
         });
 
         [Fact]

@@ -69,7 +69,8 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             using (var leitor = new LeitorDoPavimento(CotaMm(nivel), CotaMm(acima), cancelar))
             {
                 if (!fontes.Any(par => !par.Fonte.EmOpcaoSecundaria && par.Papel is PapelDaFonte.Est or PapelDaFonte.ArqEEst))
-                    leitor.Pendencias.Somar("Nenhuma fonte tem o papel EST nem ARQ e EST: a estrutura não foi lida.");
+                    leitor.Pendencias.Somar("Nenhuma fonte tem o papel EST nem ARQ e EST: a estrutura não foi lida. Escolha um deles " +
+                        "para a fonte que tem a estrutura.");
                 for (int i = 0; i < fontes.Count; i++)
                 {
                     var (fonte, papel) = fontes[i];
@@ -127,12 +128,13 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         // O percurso pula o vínculo em opção secundária do projeto aberto: quem o conta é o próprio projeto.
         private static void AvisarOpcaoSecundaria(FonteDoModelo fonte, string nome, NotasDaLeitura avisos)
         {
-            if (fonte.EmOpcaoSecundaria) avisos.Somar($"{nome}: vínculo em opção secundária, não lido.");
+            if (fonte.EmOpcaoSecundaria)
+                avisos.Somar($"{nome}: vínculo em opção secundária, não lido. Se ela é a que vale, torne-a primária no modelo de origem.");
             if (fonte.Pai != null) return;
             using (var busca = new FilteredElementCollector(fonte.Documento))
                 foreach (Element vinculo in busca.OfClass(typeof(RevitLinkInstance)).Where(ElementoDoModelo.EmOpcaoSecundaria))
                     if (LeituraDeVinculos.NaFase(vinculo, fonte.Fase))
-                        avisos.Somar($"{nome}: vínculos em opção secundária, não lidos", vinculo.Id);
+                        avisos.Somar($"{nome}: {LeitorDoPavimento.SoAPrimaria} Vínculos não lidos", vinculo.Id);
         }
     }
 }

@@ -177,6 +177,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     "Descartados ou use Meu ponto.";
         }
 
+        /// <summary>Para a vista que não é planta de nenhum dos pavimentos do local. Nulo quando os níveis foram apagados.</summary>
+        public static string DasPlantas(IReadOnlyList<string> niveis) =>
+            niveis.Count == 0 ? null : $"Abra a planta de {string.Join(" ou de ", niveis)} para ver o local.";
+
         /// <summary>Para a inserção que não mudou o modelo. A recusa já vem escrita para o usuário; das outras falhas sai só a
         /// primeira linha, porque a segunda é o nome do parâmetro, que o .NET acrescenta.</summary>
         public static string DoNaoInserido(Exception falha) => "Nenhum shaft foi inserido, e o modelo não foi alterado. " +

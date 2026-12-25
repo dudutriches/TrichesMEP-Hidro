@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using static TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TextoTracadoRamal;
 
 namespace TrichesMEP.Hidro.Core.Shafts
 {
@@ -25,6 +26,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public bool PeDireitoEmTodoOPavimento { get; }
         /// <summary>O mesmo para a altura até a laje. Uma opção não troca a leitura da outra altura.</summary>
         public bool LajeEmTodoOPavimento { get; }
+
+        /// <summary>O que pedir quando <see cref="TentarLerMetros"/> recusa.</summary>
+        public static string OQueDigitar =>
+            $"Digite a altura em metros, de {Numero(MinimoMm / 1000, "0.00")} a {Numero(MaximoMm / 1000, "0.00")}, como 2,60.";
 
         /// <summary>Lê uma altura em metros, com vírgula ou ponto. Só aceita de 0,50 a 20,00 m, para recusar centímetros.</summary>
         public static bool TentarLerMetros(string texto, out double mm)

@@ -116,6 +116,15 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Contains(NadaEntrou + "A análise ficou desatualizada. Analise de novo.", ensaio.Textos);
         });
 
+        /// <summary>Fora da inserção, ninguém conferiu se o modelo mudou. A segunda linha, que o .NET acrescenta, é o nome do
+        /// parâmetro.</summary>
+        [Fact]
+        public void AFalhaInesperadaDaSessaoDizACausaEMandaConferirOModelo() => NaJanela(ensaio =>
+        {
+            Assert.False(ensaio.Tentar(() => throw new ArgumentException("O ponto não serve.", "ponto")));
+            Assert.Contains("O comando falhou: O ponto não serve. Confira o modelo: se algo mudou, desfaça com Ctrl+Z.", ensaio.Textos);
+        });
+
         /// <summary>É a marca que a sessão olha para não tomar a própria inserção por uma mudança do usuário.</summary>
         [Fact]
         public void AMarcaDaSessaoSoValeEnquantoOModeloMuda() => NaJanela(ensaio =>
@@ -184,7 +193,8 @@ namespace TrichesMEP.Hidro.Tests
             private static object Ler(object de, string propriedade) => de.GetType().GetProperty(propriedade, Membros).GetValue(de);
 
             /// <summary>O que a sessão faz com o clique. Falso na recusa e na falha.</summary>
-            internal bool Inserir() => (bool)Chamar(_sessao, "Tentar", (Action)InserirMarcados);
+            internal bool Tentar(Action acao) => (bool)Chamar(_sessao, "Tentar", acao);
+            internal bool Inserir() => Tentar(InserirMarcados);
 
             private void InserirMarcados()
             {

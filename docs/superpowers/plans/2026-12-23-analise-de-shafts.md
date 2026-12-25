@@ -243,6 +243,7 @@ public sealed class AlturasInformadas
     public AlturasInformadas(double? peDireitoMm, double? alturaAteALajeMm, bool peDireitoEmTodoOPavimento, bool lajeEmTodoOPavimento);
     // um getter público por parâmetro
     public static bool TentarLerMetros(string texto, out double mm);   // aceita de 0,50 a 20,00 m
+    public static string OQueDigitar { get; }   // o pedido do campo recusado, com esses dois limites
 }
 
 public sealed class AlturasDoPavimento

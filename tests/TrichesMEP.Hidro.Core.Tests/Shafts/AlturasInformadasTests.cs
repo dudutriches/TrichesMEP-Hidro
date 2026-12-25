@@ -24,6 +24,10 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal(esperadoMm ?? 0, mm); // a recusa não devolve o número lido
         }
 
+        [Fact] // os três números são dos aceitos acima
+        public void OTextoDoCampoDizOsLimites() =>
+            Assert.Equal("Digite a altura em metros, de 0,50 a 20,00, como 2,60.", AlturasInformadas.OQueDigitar);
+
         [Theory]
         [InlineData(double.NaN)]
         [InlineData(-1.0)]

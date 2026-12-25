@@ -44,6 +44,8 @@ namespace TrichesMEP.Hidro.Janelas
 
         internal Opcao<int?> Analisado => _analisado.SelectedItem as Opcao<int?>;
         internal int? Acima => (_acima.SelectedItem as Opcao<int?>)?.Valor;
+        /// <summary>O analisado é o nível mais alto do modelo.</summary>
+        internal bool SemNivelAcima => Analisado != null && _acima.Items.Count == 0;
         internal int? Abaixo => (_abaixo.SelectedItem as Opcao<int?>)?.Valor;
         /// <summary>O nível de baixo escolhido saiu da lista, e a linha ficou em branco. "Nenhum" é uma escolha.</summary>
         internal bool FaltaAbaixo => _abaixo.SelectedItem == null;
