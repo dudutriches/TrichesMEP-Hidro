@@ -1,3 +1,7 @@
+TrichesMEP.Hidro.Comandos.AnalisarShafts implements Autodesk.Revit.UI.IExternalCommand
+TrichesMEP.Hidro.Comandos.AnalisarShafts method public .ctor()
+TrichesMEP.Hidro.Comandos.AnalisarShafts method public final virtual Autodesk.Revit.UI.Result Execute(Autodesk.Revit.UI.ExternalCommandData dados, System.String& message, Autodesk.Revit.DB.ElementSet elements)
+TrichesMEP.Hidro.Comandos.AnalisarShafts type sealed extends System.Object
 TrichesMEP.Hidro.Comandos.ConectarPrumada implements Autodesk.Revit.UI.IExternalCommand
 TrichesMEP.Hidro.Comandos.ConectarPrumada method public .ctor()
 TrichesMEP.Hidro.Comandos.ConectarPrumada method public final virtual Autodesk.Revit.UI.Result Execute(Autodesk.Revit.UI.ExternalCommandData commandData, System.String& message, Autodesk.Revit.DB.ElementSet elements)

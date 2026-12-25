@@ -77,6 +77,8 @@ if (!$SemRevit) {
     $etapas += @(
         @{ Nome = 'Compilacao da sonda de integracao'; Comando = $powershell
            Argumentos = $opcoesPowerShell + 'tests/nativo/integracao/testar.ps1' + $soCompilar }
+        @{ Nome = 'Compilacao da sonda de shafts'; Comando = $powershell
+           Argumentos = $opcoesPowerShell + 'tests/nativo/shafts/rodar.ps1' + $soCompilar }
         @{ Nome = 'Compilacao do construtor da familia de shaft'; Comando = $powershell
            Argumentos = $opcoesPowerShell + 'familias/desenvolvimento/rodar.ps1' + $soCompilar }
     )

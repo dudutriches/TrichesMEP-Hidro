@@ -28,6 +28,10 @@ TrichesMEP.Hidro.Loader.Cmd_AlinharRamalDeclividade implements Autodesk.Revit.UI
 TrichesMEP.Hidro.Loader.Cmd_AlinharRamalDeclividade method public .ctor()
 TrichesMEP.Hidro.Loader.Cmd_AlinharRamalDeclividade method public final virtual Autodesk.Revit.UI.Result Execute(Autodesk.Revit.UI.ExternalCommandData commandData, System.String& message, Autodesk.Revit.DB.ElementSet elements)
 TrichesMEP.Hidro.Loader.Cmd_AlinharRamalDeclividade type sealed extends System.Object
+TrichesMEP.Hidro.Loader.Cmd_AnalisarShafts implements Autodesk.Revit.UI.IExternalCommand
+TrichesMEP.Hidro.Loader.Cmd_AnalisarShafts method public .ctor()
+TrichesMEP.Hidro.Loader.Cmd_AnalisarShafts method public final virtual Autodesk.Revit.UI.Result Execute(Autodesk.Revit.UI.ExternalCommandData commandData, System.String& message, Autodesk.Revit.DB.ElementSet elements)
+TrichesMEP.Hidro.Loader.Cmd_AnalisarShafts type sealed extends System.Object
 TrichesMEP.Hidro.Loader.Cmd_ApagarSistema implements Autodesk.Revit.UI.IExternalCommand
 TrichesMEP.Hidro.Loader.Cmd_ApagarSistema method public .ctor()
 TrichesMEP.Hidro.Loader.Cmd_ApagarSistema method public final virtual Autodesk.Revit.UI.Result Execute(Autodesk.Revit.UI.ExternalCommandData commandData, System.String& message, Autodesk.Revit.DB.ElementSet elements)

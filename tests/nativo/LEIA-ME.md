@@ -32,7 +32,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\nativo\integraca
 
 ## Analisar Shafts
 
-A sonda de [shafts](shafts/LEIA-ME.md) confere a leitura do pavimento em projetos criados na hora, sem modelo de bancada. Só vai ao Revit com a autorização do usuário.
+A sonda de [shafts](shafts/LEIA-ME.md) confere a leitura do pavimento e a inserção dos shafts em projetos criados na hora, sem modelo de bancada. Só vai ao Revit com a autorização do usuário.
 
 ## Traçar Ramal
 

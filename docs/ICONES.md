@@ -86,9 +86,9 @@ Os desenhos compactos do menu Ferramentas MEP foram encolhidos até a quantidade
 
 ## Botões principais 5% menores
 
-Os ícones dos seis botões principais da aba ficam 5% menores que o tamanho que cabe no botão. O fator é `EscalaBotoesPrincipais`, em `ImagensFaixa.cs`.
+Os ícones dos sete botões principais da aba ficam 5% menores que o tamanho que cabe no botão. O fator é `EscalaBotoesPrincipais`, em `ImagensFaixa.cs`.
 
-- **Estudos e One Click Modelling:** a imagem ampliada passa de 48 para 45,6 DIP. Quando nem 48 DIP cabem, o Revit mantém o tamanho nativo, como antes.
+- **Estudos, Analisar Shafts e One Click Modelling:** a imagem ampliada passa de 48 para 45,6 DIP. Quando nem 48 DIP cabem, o Revit mantém o tamanho nativo, como antes.
 - **Traçar Ramal e as listas Ventilação, Ferramentas MEP e Criar Junções:** esta redução soma-se à de 5% que esses botões já tinham. Com o encaixe de 58 DIP do Revit 2023, a imagem passa de cerca de 55 para 52 DIP.
 
 A largura dos botões continua em 80 DIP, e a das listas em 116 DIP. Os itens dentro das listas continuam com 44 DIP, e os cotovelos verticais com 57,2 DIP. A largura ficou porque, com 5% a menos nas listas, o rótulo "Ferramentas MEP" (de 88 a 95 DIP, conforme a fonte) e a seta ficariam no limite dos 110 DIP. Ainda não conferido no Revit.
