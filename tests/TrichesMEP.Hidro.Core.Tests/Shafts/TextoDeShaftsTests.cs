@@ -264,6 +264,17 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             TextoDeShafts.DoNaoInserido(new ArgumentException("O ponto não serve.", "ponto")));
 
         [Theory]
+        [InlineData(null)] // o projeto aberto
+        [InlineData("Estrutura")]
+        [InlineData("Torre (rev 2)")]
+        public void ORecusadoVaiAoLogSemONomeDoVinculo(string vinculo)
+        {
+            string apoio = RegrasDaLeitura.Referencia(CategoriaDoPrisma.Pilar, "1234", 2, vinculo);
+            Assert.Equal("Analise de novo. Local: Pilar 1234, parte 2, face norte.",
+                TextoDeShafts.ParaOLog($"Analise de novo. Local: {TextoDeShafts.DoLocal(Local(apoio))}."));
+        }
+
+        [Theory]
         [InlineData(1, "O shaft entrou no modelo, mas a lista não foi atualizada. Analise de novo. Os detalhes estão no log.")]
         [InlineData(2, "Os 2 shafts entraram no modelo, mas a lista não foi atualizada. Analise de novo. Os detalhes estão no log.")]
         public void AFalhaDepoisDaInsercaoDizQuantosEntraram(int quantidade, string esperado) =>

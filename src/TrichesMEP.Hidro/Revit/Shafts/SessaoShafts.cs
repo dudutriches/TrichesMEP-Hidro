@@ -143,7 +143,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             catch (OperationCanceledException) { Log.Info("Analisar Shafts: leitura cancelada."); }
             catch (InvalidOperationException recusa)
             {
-                Log.Info("Analisar Shafts: recusado: " + recusa.Message);
+                Log.Info("Analisar Shafts: recusado: " + TextoDeShafts.ParaOLog(recusa.Message));
                 texto = recusa.Message;
             }
             catch (Exception ex)

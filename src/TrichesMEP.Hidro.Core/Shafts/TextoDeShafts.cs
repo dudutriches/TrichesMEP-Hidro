@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using TrichesMEP.Hidro.Core.Geometria;
 using static TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TextoTracadoRamal;
 
@@ -134,6 +135,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// primeira linha, porque a segunda é o nome do parâmetro, que o .NET acrescenta.</summary>
         public static string DoNaoInserido(Exception falha) => "Nenhum shaft foi inserido, e o modelo não foi alterado. " +
             (falha is InvalidOperationException ? falha.Message : falha.Message.Split('\r', '\n')[0] + " Os detalhes estão no log.");
+
+        /// <summary>A recusa que diz o local, sem o nome do vínculo: é o do arquivo do usuário, e o log não o leva.</summary>
+        public static string ParaOLog(string recusa) => Regex.Replace(recusa, @" \(.*\)(?=, face )", "");
 
         /// <summary>Para a falha com os shafts já no modelo, que não pode dizer que ele ficou igual.</summary>
         public static string DosInseridosForaDaLista(int quantidade) =>
