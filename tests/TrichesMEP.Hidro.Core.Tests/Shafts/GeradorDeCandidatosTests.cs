@@ -1157,10 +1157,13 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
         [Theory]
         [InlineData(15, MotivoDeDescarte.VigaDoPiso)]
-        [InlineData(0, MotivoDeDescarte.Nenhum)] // encostada
+        [InlineData(0, MotivoDeDescarte.VigaDoPiso)] // encostada, a 10 mm do tubo
+        [InlineData(-19, MotivoDeDescarte.VigaDoPiso)]
+        [InlineData(-20, MotivoDeDescarte.Nenhum)] // a 30 mm do tubo
         public void ShaftJustoNaoToleraVigaDoPiso(double avancoMm, MotivoDeDescarte esperado)
         {
-            // profundidade 130 com tubo de 110: sobram 10 mm até a borda norte do local, em 2065
+            // profundidade 130 com tubo de 110: ele fica a (130 − 110) / 2 = 10 mm da borda norte do local, em 2065, e faltam 20 mm
+            // para os 30 de folga
             GeradorDeCandidatos gerador = GeradorCom(Bloco("V9", CategoriaDoPrisma.Viga, 0, 2065 - avancoMm, 8000, 2300, -600, 0));
             Assert.Equal(esperado, NoAmbienteDe(gerador, new DimensoesDoShaft(210, 130)).Motivo);
         }
@@ -1183,12 +1186,13 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Theory]
         [InlineData(true, 115, MotivoDeDescarte.Nenhum)]
         [InlineData(true, 116, MotivoDeDescarte.VigaDoPiso)]
-        [InlineData(false, 0, MotivoDeDescarte.Nenhum)]
+        [InlineData(false, -20, MotivoDeDescarte.Nenhum)]
+        [InlineData(false, -19, MotivoDeDescarte.VigaDoPiso)]
         [InlineData(false, 5, MotivoDeDescarte.VigaDoPiso)]
         public void CadaDirecaoTemOSeuAvanco(bool pelaLargura, double avancoMm, MotivoDeDescarte esperado)
         {
-            // shaft de 400 × 130, de 1800 a 2200 e de 1935 a 2065: o tubo fica a 145 mm da borda na largura e a 10 mm na
-            // profundidade
+            // shaft de 400 × 130, de 1800 a 2200 e de 1935 a 2065: o tubo fica a 145 mm da borda na largura, e a viga avança até
+            // 115; na profundidade, a (130 − 110) / 2 = 10 mm, e ela fica a 20 mm da borda
             Prisma viga = pelaLargura
                 ? Bloco("V9", CategoriaDoPrisma.Viga, 2200 - avancoMm, 0, 2400, 8000, -600, 0)
                 : Bloco("V9", CategoriaDoPrisma.Viga, 0, 2065 - avancoMm, 8000, 2300, -600, 0);

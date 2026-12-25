@@ -35,6 +35,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal (double NaLarguraMm, double NaProfundidadeMm) DoTuboABordaPorDirecaoMm(IReadOnlyList<PrumadaDeEntrada> prumadas) =>
             ((LarguraMm - SomaDosDiametrosMm(prumadas)) / (prumadas.Count + 1), (ProfundidadeMm - MaiorDiametroMm(prumadas)) / 2);
 
+        /// <summary>Quanto a estrutura pode avançar sob o shaft, em cada direção: a distância do tubo à borda menos os 30 mm que
+        /// ele guarda do obstáculo. São 20 mm no tamanho sugerido, em que o tubo fica a 50 mm da borda, e mais num shaft maior.
+        /// Negativo no mais justo: é quanto a estrutura fica longe da borda.</summary>
+        internal (double NaLarguraMm, double NaProfundidadeMm) AvancoAceitoMm(IReadOnlyList<PrumadaDeEntrada> prumadas)
+        {
+            var (naLarguraMm, naProfundidadeMm) = DoTuboABordaPorDirecaoMm(prumadas);
+            return (naLarguraMm - GradeDeRotas.FolgaDeObstaculoMm, naProfundidadeMm - GradeDeRotas.FolgaDeObstaculoMm);
+        }
+
         private static double SomaDosDiametrosMm(IReadOnlyList<PrumadaDeEntrada> prumadas) => prumadas.Sum(p => p.DiametroExternoDoDesvioMm);
 
         private static double MaiorDiametroMm(IReadOnlyList<PrumadaDeEntrada> prumadas) => prumadas.Count > 0

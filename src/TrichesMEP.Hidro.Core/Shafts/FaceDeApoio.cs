@@ -79,14 +79,18 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>De onde até onde, ao longo da face, a região limita o shaft na faixa dele: primeiro a região inteira, do
         /// primeiro ao último ponto na faixa, e depois cada lado de furo que entra nela, porque dentro do furo o shaft cabe.
         /// Vazio quando a região não entra na faixa.</summary>
-        /// <param name="avancoMm">Quanto a região pode avançar sob o shaft, na profundidade, sem impedir.</param>
-        internal IEnumerable<(double DeMm, double AteMm)> ExtensoesNaFaixa(RegiaoEmPlanta regiao, double profundidadeMm, double avancoMm)
+        /// <param name="avanco">Quanto a região pode avançar sob o shaft sem impedir; negativo, quanto ela fica longe da borda
+        /// dele.</param>
+        internal IEnumerable<(double DeMm, double AteMm)> ExtensoesNaFaixa(RegiaoEmPlanta regiao, double profundidadeMm,
+            (double NaLarguraMm, double NaProfundidadeMm) avanco)
         {
-            // Os quatro limites da faixa. Ao longo da face, ela passa das pontas: a parede que encosta numa ponta entra. Na
-            // profundidade, é o que Verificar conta como encostado: o retângulo recuado, com a tolerância de Sobrepoe.
+            // Os quatro limites da faixa. Ao longo da face, ela passa das pontas: a parede que encosta numa ponta entra, e a
+            // estrutura que fica longe da borda também. Na profundidade, é o que Verificar conta como encostado: o retângulo
+            // recuado, com a tolerância de Sobrepoe.
             const double recuoMm = GeradorDeCandidatos.RecuoDeContatoMm;
-            double inicioMm = -recuoMm, fimMm = ComprimentoMm + recuoMm;
-            double frenteMm = recuoMm + avancoMm - Tolerancia, fundoMm = profundidadeMm - frenteMm;
+            double alemDaPontaMm = recuoMm + Math.Max(0, -avanco.NaLarguraMm);
+            double inicioMm = -alemDaPontaMm, fimMm = ComprimentoMm + alemDaPontaMm;
+            double frenteMm = recuoMm + avanco.NaProfundidadeMm - Tolerancia, fundoMm = profundidadeMm - frenteMm;
             // São faces × impedimentos: a caixa envolvente da região recusa aqui quase todos.
             Ponto[] faixa = { Em(inicioMm, frenteMm), Em(fimMm, frenteMm), Em(fimMm, fundoMm), Em(inicioMm, fundoMm) };
             if (!regiao.Sobrepoe(faixa)) yield break;

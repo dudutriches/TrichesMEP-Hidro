@@ -7,7 +7,10 @@ using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 namespace TrichesMEP.Hidro.Core.Shafts
 {
     /// <summary>Por que um local não serve, na ordem em que as regras valem.</summary>
-    public enum MotivoDeDescarte { Nenhum, ForaDaLaje, AreaSemShaft, Obstruido, PortaOuJanela, VigaDoPiso, EstruturaAbaixo, SemRota, SemQueda }
+    public enum MotivoDeDescarte
+    {
+        Nenhum, ForaDaLaje, AreaSemShaft, Obstruido, PortaOuJanela, VigaDoPiso, EstruturaAbaixo, SemFolga, SemRota, SemQueda
+    }
 
     public enum SituacaoDoShaft { Sugerido, Aprovado, Descartado }
 

@@ -109,6 +109,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 MotivoDeDescarte.VigaDoPiso =>
                     $"{referencia}, na laje do pavimento, impede a descida. Um shaft maior aceita mais avanço da viga.",
                 MotivoDeDescarte.EstruturaAbaixo => $"{referencia}, no pavimento de baixo, impede a descida.",
+                MotivoDeDescarte.SemFolga => $"{referencia} fica a menos de {Centimetros(GradeDeRotas.FolgaDeObstaculoMm)} do tubo. " +
+                    "Um shaft maior guarda essa folga.",
                 MotivoDeDescarte.SemRota => noDestino
                     ? "Nenhuma rota do shaft até o destino." : $"Nenhuma rota de {referencia} até o shaft.",
                 MotivoDeDescarte.SemQueda => noDestino ? "Nenhuma rota com queda encontrada até o destino."
@@ -135,6 +137,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             MotivoDeDescarte.PortaOuJanela => "na frente de porta ou janela",
             MotivoDeDescarte.VigaDoPiso => "viga na laje do pavimento",
             MotivoDeDescarte.EstruturaAbaixo => "estrutura no pavimento de baixo",
+            MotivoDeDescarte.SemFolga => $"estrutura a menos de {Centimetros(GradeDeRotas.FolgaDeObstaculoMm)} do tubo",
             MotivoDeDescarte.SemRota => "nenhuma rota encontrada",
             MotivoDeDescarte.SemQueda => "nenhuma rota com queda encontrada",
             _ => throw new ArgumentOutOfRangeException(nameof(motivo), motivo, null),
