@@ -261,7 +261,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             string texto = Assert.Throws<InvalidOperationException>(
                 () => AnaliseDeShafts.Executar(pedido, avancos, CancellationToken.None)).Message;
 
-            Assert.StartsWith("Prumada presa, sem espaço livre para o tubo por perto: TQ-9, TQ-7. Confira ali a laje, ", texto);
+            Assert.Equal("Prumada presa, sem espaço livre para o tubo por perto: TQ-9, TQ-7. Confira ali a laje, o forro, viga, pilar, " +
+                "parede estrutural, modelo genérico, escada e área sem tubo.", texto);
             // Das cinco etapas, só a grade foi feita: faltaram o gerador e as três buscas.
             Assert.Equal(new[] { 1.0 / 5 }, avancos.Fracoes);
         }

@@ -251,9 +251,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
             LocalAnalisado meuPonto = AnaliseDeShafts.Executar(pedido, null, CancellationToken.None).Locais.Single();
 
-            string texto = TextoDeShafts.DoMotivo(meuPonto);
-            Assert.StartsWith("Nenhuma rota do shaft até o destino. ", texto);
-            Assert.EndsWith(" A busca pode não ver passagem de menos de 27 cm.", texto);
+            Assert.Equal("Nenhuma rota do shaft até o destino. Confira no caminho, no pavimento de baixo, a laje, o forro, viga, pilar, " +
+                "parede estrutural, modelo genérico, escada e área sem tubo. A busca pode não ver passagem de menos de 27 cm.",
+                TextoDeShafts.DoMotivo(meuPonto));
         }
 
         [Fact]
@@ -281,8 +281,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [InlineData(MotivoDeDescarte.SemFolga, "estrutura a menos de 3 cm do tubo")]
         [InlineData(MotivoDeDescarte.SemRota, "nenhuma rota encontrada")]
         [InlineData(MotivoDeDescarte.SemQueda, "nenhuma rota com queda encontrada")]
-        public void CadaMotivoTemUmNomeCurto(MotivoDeDescarte motivo, string esperado) => Assert.StartsWith(
-            $"Nenhum local serviu. Motivo mais comum: {esperado} (1 de 1). ",
+        public void CadaMotivoTemUmNomeCurto(MotivoDeDescarte motivo, string esperado) => Assert.Equal(
+            $"Nenhum local serviu. Motivo mais comum: {esperado} (1 de 1). Veja cada um em Descartados ou use Meu ponto.",
             TextoDeShafts.DoMotivoMaisFrequente(new[] { Reprovado(motivo, "X1") }));
 
         [Fact]
