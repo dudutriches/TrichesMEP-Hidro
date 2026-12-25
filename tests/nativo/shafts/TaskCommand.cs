@@ -8,9 +8,11 @@ using System.Web.Script.Serialization;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
 using TrichesMEP.Hidro.Core.Geometria;
+using TrichesMEP.Hidro.Core.Infra;
 using TrichesMEP.Hidro.Core.Shafts;
 
 // Entrada da PonteRevit, como em ../integracao. Os tipos do Core ficam em Ensaio: o JIT desta classe vem antes do resolvedor.
+// ChavePastaVersao pode ficar aqui: é constante, e o compilador copia o texto.
 public static class TaskCommand
 {
     public static string Run(UIApplication app, string root)
@@ -19,6 +21,9 @@ public static class TaskCommand
         // Pelo nome, sem olhar quem pede: carregada com LoadFrom, a sonda pede sem dizer quem é.
         // E sempre o Core que o Hidro recebeu, que no segundo envio pode ser o do primeiro.
         ResolveEventHandler resolver = (s, e) => e.Name != core.FullName ? null : usado ?? core;
+        // Carregada por bytes, a DLL do Hidro não tem pasta: é por esta chave que ela acha familias\.
+        object pastaDaVersao = AppDomain.CurrentDomain.GetData(Caminhos.ChavePastaVersao);
+        AppDomain.CurrentDomain.SetData(Caminhos.ChavePastaVersao, root);
         AppDomain.CurrentDomain.AssemblyResolve += resolver;
         try
         {
@@ -26,7 +31,11 @@ public static class TaskCommand
                 .PropertyType.Assembly;
             return Ensaio.Rodar(app, root, hidro, core);
         }
-        finally { AppDomain.CurrentDomain.AssemblyResolve -= resolver; }
+        finally
+        {
+            AppDomain.CurrentDomain.AssemblyResolve -= resolver;
+            AppDomain.CurrentDomain.SetData(Caminhos.ChavePastaVersao, pastaDaVersao);
+        }
     }
 
     private static Assembly Carregar(string recurso)
@@ -50,14 +59,15 @@ internal static partial class Ensaio
     private static string _root;
     private static Assembly _hidro;
     private static readonly List<string> Falhas = new List<string>(), NaoTestados = new List<string>();
-    // O passo que faltou num caso que valeu. Só entra em naoTestados no fim, para o caso não contar como não testado.
+    // O caso extra e o passo que faltou num caso que valeu. Só entram em naoTestados no fim: não impedem a aprovação, porque o
+    // projeto vazio pode não ter o tipo de que eles precisam.
     private static readonly List<string> PassosSemTeste = new List<string>();
-    // Do caso em curso: o que ele montou, o que a leitura devolveu e o que foi conferido.
+    // Do caso em curso: o que ele montou, o que o Revit avisou na inserção, o que o plugin devolveu e o que foi conferido.
     private static string _caso;
-    private static List<string> _cenario;
+    private static List<string> _cenario, _avisosDoRevit;
     private static List<object> _leituras, _conferencias;
 
-    /// <summary>O projeto vazio não deixou montar o caso. Não diz nada sobre a leitura.</summary>
+    /// <summary>O caso não pôde ser montado. Não diz nada sobre a leitura nem sobre a inserção.</summary>
     private sealed class SemCenario : Exception
     {
         internal SemCenario(string motivo, Exception causa = null) : base(motivo, causa) { }
@@ -67,56 +77,75 @@ internal static partial class Ensaio
     {
         _app = app; _root = root; _hidro = hidro;
         Exigir(app.Application.VersionNumber == "2023", "Use o Revit 2023.");
-        Exigir(app.ActiveUIDocument == null, "Feche os documentos antes do ensaio.");
         // Pelo MVID: do segundo envio em diante, o CLR devolve o Core do primeiro, outra cópia do mesmo build.
         Exigir(typeof(PavimentoLido).Module.ModuleVersionId == core.ManifestModule.ModuleVersionId &&
             hidro.GetType(Shafts + "LeituraDoPavimento", true).GetProperty("Pavimento", Instancia).PropertyType ==
             typeof(PavimentoLido), "Outro Core respondeu. Reinicie o Revit ou compile com outra versão, como diz o LEIA-ME.md.");
+        string fase = File.ReadAllText(Path.Combine(root, "fase.txt"));
+        int abertos = Abertos();
+        IReadOnlyList<object> casos;
+        if (fase == "ctrl-z") casos = new[] { Ensaiar("um-ctrl-z (pedido)", PedirDesfazer) };
+        else if (fase == "conferir-ctrl-z") casos = new[] { Ensaiar("um-ctrl-z", ConferirDesfazer) };
+        else casos = RodarCasos();
+        if (Abertos() != abertos) Falhas.Add("A sessão ficou com documentos diferentes.");
+        return new JavaScriptSerializer().Serialize(new
+        {
+            aprovado = Falhas.Count == 0 && NaoTestados.Count == 0, fase, falhas = Falhas,
+            naoTestados = NaoTestados.Concat(PassosSemTeste), casos,
+            revit = app.Application.VersionBuild, sonda = Assembly.GetExecutingAssembly().GetName().Name,
+            mvid = hidro.ManifestModule.ModuleVersionId, mvidCore = core.ManifestModule.ModuleVersionId
+        });
+    }
+
+    private static IReadOnlyList<object> RodarCasos()
+    {
+        Exigir(_app.ActiveUIDocument == null, "Feche os documentos antes do ensaio.");
         var principais = new Dictionary<string, Action<Document>>
         {
             { "lajes-em-dois-niveis", LajesEmDoisNiveis }, { "viga-inclinada", VigaInclinada },
             { "furo-na-laje", FuroNaLaje }, { "laje-com-arco", LajeComArco }, { "forro-parcial", ForroParcial },
             { "parede-com-porta", ParedeComPorta }, { "vinculo-girado", VinculoGirado },
-            { "vinculo-descarregado", VinculoDescarregado }, { "vaga", Vaga }, { "parede-cortina", ParedeCortina }
+            { "vinculo-descarregado", VinculoDescarregado }, { "vaga", Vaga }, { "parede-cortina", ParedeCortina },
+            { "inserir-dois", InserirDois }, { "falha-desfaz-tudo", FalhaDesfazTudo }
         };
         var extras = new Dictionary<string, Action<Document>>
         {
             { "vinculo-com-fase", VinculoComFase }, { "forro-sem-espessura", ForroSemEspessura },
             { "parede-empilhada", ParedeEmpilhada }
         };
-        int abertos = Abertos();
         var casos = new List<object>();
-        foreach (var caso in principais) casos.Add(Ensaiar(caso.Key, caso.Value));
-        bool principaisTestados = NaoTestados.Count == 0;
-        foreach (var caso in extras) casos.Add(Ensaiar(caso.Key, caso.Value));
-        NaoTestados.AddRange(PassosSemTeste);
-        if (Abertos() != abertos) Falhas.Add("A sessão ficou com documentos diferentes.");
-        return new JavaScriptSerializer().Serialize(new
-        {
-            // O extra e o passo sem teste não impedem a aprovação: o projeto vazio pode não ter o tipo de que eles precisam.
-            aprovado = Falhas.Count == 0 && principaisTestados, falhas = Falhas, naoTestados = NaoTestados, casos,
-            revit = app.Application.VersionBuild, sonda = Assembly.GetExecutingAssembly().GetName().Name,
-            mvid = hidro.ManifestModule.ModuleVersionId, mvidCore = core.ManifestModule.ModuleVersionId
-        });
+        foreach (var caso in principais) casos.Add(Ensaiar(caso.Key, () => NumProjetoNovo(caso.Value)));
+        foreach (var caso in extras) casos.Add(Ensaiar(caso.Key, () => NumProjetoNovo(caso.Value), impede: false));
+        return casos;
+    }
+
+    /// <summary>Em memória, e fechado sem salvar.</summary>
+    private static void NumProjetoNovo(Action<Document> caso)
+    {
+        Document doc = _app.Application.NewProjectDocument(UnitSystem.Metric);
+        try { caso(doc); }
+        finally { if (!doc.Close(false)) Falhas.Add(_caso + ": o projeto de ensaio não fechou."); }
     }
 
     // O vínculo de um projeto que acabou de fechar pode demorar a sair da lista.
     private static int Abertos() { return _app.Application.Documents.Cast<Document>().Count(doc => !doc.IsLinked); }
 
-    /// <summary>Um projeto em memória por caso, fechado sem salvar. Uma falha não esconde os outros: cada envio precisa de
-    /// autorização.</summary>
-    private static object Ensaiar(string nome, Action<Document> caso)
+    /// <summary>Uma falha não esconde os outros casos: cada envio precisa de autorização.</summary>
+    /// <param name="impede">O caso que não pôde ser montado impede a aprovação.</param>
+    private static object Ensaiar(string nome, Action caso, bool impede = true)
     {
-        _caso = nome; _cenario = new List<string>(); _leituras = new List<object>(); _conferencias = new List<object>();
-        int falhas = Falhas.Count, semTeste = NaoTestados.Count;
+        _caso = nome; _cenario = new List<string>(); _avisosDoRevit = new List<string>();
+        _leituras = new List<object>(); _conferencias = new List<object>();
+        int falhas = Falhas.Count;
+        bool testado = true;
         string excecao = null;
-        try
+        try { caso(); }
+        catch (SemCenario motivo)
         {
-            Document doc = _app.Application.NewProjectDocument(UnitSystem.Metric);
-            try { caso(doc); }
-            finally { if (!doc.Close(false)) Falhas.Add(nome + ": o projeto de ensaio não fechou."); }
+            testado = false;
+            (impede ? NaoTestados : PassosSemTeste).Add(nome + ": " + motivo.Message);
+            excecao = motivo.ToString();
         }
-        catch (SemCenario motivo) { NaoTestados.Add(nome + ": " + motivo.Message); excecao = motivo.ToString(); }
         catch (Exception erro)
         {
             while (erro is TargetInvocationException) erro = erro.InnerException;
@@ -126,8 +155,8 @@ internal static partial class Ensaio
         return new
         {
             caso = nome,
-            situacao = Falhas.Count > falhas ? "reprovado" : NaoTestados.Count > semTeste ? "não testado" : "aprovado",
-            cenario = _cenario, leituras = _leituras, conferencias = _conferencias, excecao
+            situacao = Falhas.Count > falhas ? "reprovado" : testado ? "aprovado" : "não testado",
+            cenario = _cenario, avisosDoRevit = _avisosDoRevit, leituras = _leituras, conferencias = _conferencias, excecao
         };
     }
 

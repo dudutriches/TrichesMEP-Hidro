@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
@@ -9,8 +10,8 @@ using Xunit;
 
 namespace TrichesMEP.Hidro.Tests
 {
-    /// <summary>A sonda de tests\nativo\shafts chama a leitura pelo nome: sem isto, uma mudança só apareceria no Revit.
-    /// </summary>
+    /// <summary>A sonda de tests\nativo\shafts chama a leitura e a inserção pelo nome: sem isto, uma mudança só apareceria no
+    /// Revit.</summary>
     public sealed class SondaDeShaftsTests
     {
         // Os mesmos da sonda: o membro que vira público continua servindo a ela.
@@ -20,7 +21,7 @@ namespace TrichesMEP.Hidro.Tests
         [Fact]
         public void SondaEncontraALeitura()
         {
-            MethodInfo listar = Ler("FontesDoModelo"), ler = Ler("ColetorDoPavimento");
+            MethodInfo listar = Metodo("FontesDoModelo", "Ler"), ler = Metodo("ColetorDoPavimento", "Ler");
             Assert.Equal(new[] { "Document", "View" }, listar.GetParameters().Select(p => p.ParameterType.Name));
 
             Type[] doColetor = ler.GetParameters().Select(p => p.ParameterType).ToArray();
@@ -40,12 +41,37 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Equal(typeof(IReadOnlyList<string>), DaLeitura("Avisos"));
         }
 
-        private static MethodInfo Ler(string classe)
+        [Fact]
+        public void SondaEncontraAInsercaoEOsParametrosDaFamilia()
         {
-            MethodInfo ler = Tipo(classe).GetMethod("Ler", Estatico);
-            Assert.True(ler != null, classe + ".Ler não existe mais: a sonda o chama pelo nome.");
-            return ler;
+            MethodInfo inserir = Metodo("InsercaoDeShafts", "Inserir");
+            Type[] pedidos = inserir.GetParameters().Select(p => p.ParameterType).ToArray();
+            Assert.Equal(new[] { "Document", "Level", "ElementId" }, pedidos.Take(3).Select(tipo => tipo.Name));
+            Assert.Equal(new[] { typeof(IReadOnlyList<LocalAnalisado>), typeof(PedidoDeAnalise), typeof(ResultadoDaAnalise) },
+                pedidos.Skip(3));
+            Assert.Equal(typeof(IReadOnlyList<>), inserir.ReturnType.GetGenericTypeDefinition());
+            Assert.Equal("ElementId", inserir.ReturnType.GetGenericArguments().Single().Name);
+
+            string sonda = File.ReadAllText(Path.Combine(Repositorio.Raiz, "tests", "nativo", "shafts", "Insercao.cs"));
+            Assert.Contains($"\"{Constante("InsercaoDeShafts", "Grupo")}\"", sonda);
+            Assert.NotEmpty(Constante("FamiliaShaft", "Nome"));
+            Assert.NotEmpty(Constante("FamiliaShaft", "Arquivo"));
+            // Os dez que a sonda lê de volta: o que entrar, sair ou mudar de nome aqui muda lá também.
+            string[] parametros = Tipo("FamiliaShaft").GetFields(Estatico).Where(campo => campo.FieldType == typeof(Guid))
+                .Select(campo => campo.Name).ToArray();
+            Assert.Equal(10, parametros.Length);
+            Assert.All(parametros.Concat(new[] { "Nome", "Arquivo" }), campo => Assert.Contains($"\"{campo}\"", sonda));
         }
+
+        private static MethodInfo Metodo(string classe, string nome)
+        {
+            MethodInfo metodo = Tipo(classe).GetMethod(nome, Estatico);
+            Assert.True(metodo != null, $"{classe}.{nome} não existe mais: a sonda o chama pelo nome.");
+            return metodo;
+        }
+
+        private static string Constante(string classe, string nome) =>
+            (string)Tipo(classe).GetField(nome, Estatico).GetRawConstantValue();
 
         private static Type DaLeitura(string propriedade) =>
             Tipo("LeituraDoPavimento").GetProperty(propriedade, Instancia)?.PropertyType;

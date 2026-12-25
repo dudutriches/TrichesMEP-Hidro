@@ -2,9 +2,9 @@
 
 **Não testado no Revit.**
 
-Confere no Revit 2023 a leitura do pavimento (`FontesDoModelo.Ler` e `ColetorDoPavimento.Ler`). Cada caso cria um projeto em memória, monta poucas peças, chama a leitura por reflexão e compara o que ela devolve com as medidas do cenário, com tolerância de 1 mm. O nível de ensaio fica em 12 m, e o de cima, em 15 m. No fim, o projeto é fechado sem salvar. Nenhum caso abre nem salva um arquivo do usuário.
+Confere no Revit 2023 a leitura do pavimento (`FontesDoModelo.Ler` e `ColetorDoPavimento.Ler`) e a inserção dos locais marcados (`InsercaoDeShafts.Inserir`). Cada caso cria um projeto em memória, monta o cenário, chama o plugin por reflexão e compara o resultado com as medidas do cenário, com tolerância de 1 mm. O nível de ensaio fica em 12 m, e o de cima, em 15 m. No fim, o projeto é fechado sem salvar. Só `um-ctrl-z` usa o projeto que está na frente, criado para ele. Nenhum caso abre nem salva um arquivo do usuário.
 
-## Casos
+## Casos da leitura
 
 | Caso | O que prova |
 |---|---|
@@ -26,6 +26,18 @@ Nos dez primeiros, a viga, a vaga e a porta são `DirectShape` da categoria, por
 
 Os três últimos só provam algo com o elemento de verdade. Montados, valem como os outros. Sem ele, também saem em `naoTestados`, mas não impedem a aprovação.
 
+## Casos da inserção
+
+| Caso | O que prova |
+|---|---|
+| `inserir-dois` | Duas inserções seguidas, de dois shafts cada: o lugar, a direção, a cota, a fase passada e os dez parâmetros lidos de volta, com giros de 0°, 30°, 90° e −135°, uma sobra negativa e Observações de três linhas e vazias. A segunda inserção continua a numeração, sem reusar o código do Descartado, e não carrega a família de novo. O Revit não mostra aviso |
+| `falha-desfaz-tudo` | Quando o segundo local falha, não fica shaft nem família no projeto. A falha vem de uma rota infinita, que o Revit não grava, e de uma largura de 0,1 mm, pequena demais para ele desenhar. A família e os shafts que já estavam no projeto ficam. O local longe da laje é recusado pelo nome |
+| `um-ctrl-z` | Um só Desfazer tira os shafts e a família, com o nome `TrichesMEP Hidro: Inserir shafts`. A fase é a passada, e não a da vista na frente |
+
+Os três usam a família do plugin, `familias\Shaft_Sugerido_TrichesMEP.rfa`, na pasta do build, ao lado da DLL. Sem ela, saem em `naoTestados`, com o motivo, e a sonda não fica aprovada. Os casos da leitura rodam do mesmo jeito.
+
+Os comprimentos gravados são comparados com duas casas, sem a tolerância de 1 mm. Dois passos podem sair em `naoTestados` sem impedir a aprovação: a fase, se o projeto tiver uma só, e a largura de 0,1 mm, se o Revit a aceitar.
+
 ## Compilar
 
 Na raiz do repositório. Este passo não usa a Ponte nem precisa do Revit aberto. Precisa do Revit 2023 instalado, por causa da `RevitAPI.dll`. Se ele estiver em outra pasta, defina `$env:RevitDir` antes do `dotnet build` e passe `-PastaRevit` ao `rodar.ps1`, aqui e no envio.
@@ -44,6 +56,15 @@ $ponte = 'C:\caminho\PonteRevit'
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\nativo\shafts\rodar.ps1 -Ponte $ponte
 ```
 
+Este envio roda todos os casos, menos `um-ctrl-z`: o Revit só desfaz depois que a sonda termina, e o caso leva mais dois envios, na mesma sessão. Antes deles, crie um projeto só para isto, sem salvar, com uma planta na frente e nenhum outro documento aberto:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\nativo\shafts\rodar.ps1 -Ponte $ponte -Fase ctrl-z
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\nativo\shafts\rodar.ps1 -Ponte $ponte -Fase conferir-ctrl-z
+```
+
+O primeiro cria um nível, insere dois shafts e pede o Desfazer. Aprovado, ele só diz que o pedido foi feito: quem prova o caso é o segundo. Não mexa no projeto entre os dois e, no fim, feche-o sem salvar.
+
 Na mesma sessão do Revit, o .NET reaproveita o Core de um envio anterior que tenha a mesma versão. Se ele for de outra compilação, a sonda recusa antes do primeiro caso. Reinicie o Revit ou compile com outra versão, em outra pasta, e passe `-PastaBuild`:
 
 ```powershell
@@ -52,10 +73,10 @@ dotnet build .\src\TrichesMEP.Hidro\TrichesMEP.Hidro.csproj -c Release -p:Assemb
 
 ## Recibo
 
-O `result` do recibo traz `aprovado`, `falhas`, `naoTestados` e `casos`. Cada caso mostra as peças do cenário, com a caixa que o Revit dá a cada uma, tudo o que a leitura devolveu e, medida por medida, o esperado e o lido. Se a caixa do cenário já estiver errada, o defeito é da sonda, e não da leitura.
+O `result` do recibo traz `aprovado`, `fase`, `falhas`, `naoTestados` e `casos`. Cada caso mostra as peças do cenário, com a caixa que o Revit dá a cada uma, tudo o que a leitura devolveu e, medida por medida, o esperado e o lido. Os da inserção mostram o texto de cada recusa e, em `avisosDoRevit`, os avisos que a sonda tirou da frente para o Revit não parar numa janela. Se a caixa do cenário já estiver errada, o defeito é da sonda, e não da leitura.
 
 ## O que fica em disco
 
 - Em `.local\ensaios-revit\shafts\<id>`, fora do git, ficam a DLL e o `recibo.json` de cada rodada.
-- Na pasta da Ponte, `hidro-shafts-<id>` recebe a cópia da DLL e os `vinculo-*.rvt` que os casos de vínculo salvam. Com o recibo confirmado, aprovado ou não, o script apaga só esses arquivos e a pasta, se ela ficar vazia.
+- Na pasta da Ponte, `hidro-shafts-<id>` recebe a cópia da DLL, o `fase.txt`, a pasta `familias` com a `.rfa` do build e os `vinculo-*.rvt` que os casos de vínculo salvam. Com o recibo confirmado, aprovado ou não, o script apaga só esses arquivos e as duas pastas, se ficarem vazias.
 - Sem a confirmação, nada é apagado. Se o prazo de 15 minutos vencer, o pedido ainda pode estar rodando: consulte-o com `& "$ponte\send.ps1" -Status <id-do-pedido> -AsJson` antes de repetir ou de apagar a pasta.
