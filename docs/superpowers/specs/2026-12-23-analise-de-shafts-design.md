@@ -282,6 +282,7 @@ O repositório é público: código, testes e documentos não citam cliente nem 
 - A sobra pode variar centímetros entre rotas que a grade não distingue.
 - Dentro de um passo da grade, a conta não segue a queda do tubo. A sobra mostrada pode passar da exata em até a queda de dois passos, 2,8 mm para cada 1% de declividade. A folga sob viga ou laje mais baixa pode ficar até 1,2 mm abaixo dos 30, a 2%.
 - A busca pode não ver passagem de menos de 27 cm (32 no DN 150): são o tubo, a folga dos dois lados e uma célula da grade. O descarte por falta de rota diz o número.
+- A rota não passa por cima de pilar, parede estrutural ou elemento não classificado que sobe além do forro e para antes da laje, mesmo quando sobra altura: ela vai por baixo dele ou dá a volta.
 - Os passos na face partem do início dela. Alas espelhadas recebem locais deslocados de até 125 mm.
 - A ordem da lista é mais fina que o ruído da grade. Um deslocamento do prédio de poucos centímetros pode trocar o primeiro lugar por outro parecido.
 - A rota ainda pode virar 90 graus onde a folga ou a altura não deixam a diagonal; a norma pede duas curvas de 45.
