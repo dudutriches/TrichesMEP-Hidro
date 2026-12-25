@@ -145,13 +145,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return passa ? vizinha : Fora;
         }
 
-        /// <summary>Entre que cotas o eixo cabe na célula de jusante de um passo. Dentro dele o tubo só cai com a declividade: o forro
-        /// da célula de montante ainda vale no começo, e a quina que só o meio alcança vale até o fim.</summary>
-        internal (double MinimoMm, double MaximoMm) NoPasso(int montante, int jusante, double quedaMm)
+        /// <summary>Entre que cotas o eixo cabe no passo inteiro, em qualquer sentido: o tubo entra nele já abaixo do máximo das duas
+        /// células e sai ainda acima do mínimo das duas. A quina que só o meio alcança também conta.</summary>
+        internal (double MinimoMm, double MaximoMm) NoPasso(int celula, int vizinha)
         {
-            var (minimoMm, maximoMm) = _quinas.Limites(montante, jusante);
-            return (Math.Max(minimoMm, Math.Max(_eixoMinimoMm[jusante], _eixoMinimoMm[montante] - quedaMm)),
-                Math.Min(maximoMm, _eixoMaximoMm[jusante]));
+            var (minimoMm, maximoMm) = _quinas.Limites(celula, vizinha);
+            return (Math.Max(minimoMm, Math.Max(_eixoMinimoMm[celula], _eixoMinimoMm[vizinha])),
+                Math.Min(maximoMm, Math.Min(_eixoMaximoMm[celula], _eixoMaximoMm[vizinha])));
         }
 
         /// <summary>Estrutura sob a qual o tubo passa na célula.</summary>

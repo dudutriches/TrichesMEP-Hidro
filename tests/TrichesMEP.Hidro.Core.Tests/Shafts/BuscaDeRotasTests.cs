@@ -157,17 +157,18 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Empty(rota.Vigas);
             Assert.Equal(2865, rota.Pontos[0].Z, 3);
             Assert.All(rota.Pontos.Where(p => p.X >= 4000), p => Assert.True(p.Z <= 2715.001));
-            Assert.InRange(rota.SobraMm, 45, 55); // de 2715 em x = 3950, mais 3 m a 1%, até 2635
+            Assert.InRange(rota.SobraMm, 45, 55); // de 2715 em x = 3850, mais 3,1 m a 1%, até 2635
         }
 
         [Fact]
         public void LajeRebaixadaLimitaOTuboAntesDaBordaDela()
         {
-            // O centro em x = 3950 fica a 50 mm da laje rebaixada: 2715 já nele e, daí em diante, 3,1 m a 1%, até 2635.
+            // O centro em x = 3950 fica a 50 mm da laje rebaixada, e o tubo entra em 2715 já no passo que chega a ele, em x = 3850. Daí
+            // em diante são 3,2 m a 1%, até 2635.
             PavimentoLido pavimento = PredioFicticio.Com(
                 Bloco("L1", CategoriaDoPrisma.Laje, 0, 0, 4000, 8000, 3000, 3150),
                 Bloco("L2", CategoriaDoPrisma.Laje, 4000, 0, 10000, 8000, 2800, 3150));
-            Assert.Equal(49, RotaDe(Buscar(pavimento, Em(1050, 1050)).Ate(Celula(7050))).SobraMm, 3);
+            Assert.Equal(48, RotaDe(Buscar(pavimento, Em(1050, 1050)).Ate(Celula(7050))).SobraMm, 3);
         }
 
         [Fact]
@@ -453,8 +454,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Rota volta = RotaDe(BuscarDoDestino(pavimento, Celula(7050)).Ate(Celula(1050)));
             Assert.Equal(6000, ida.ComprimentoMm, 3);
             Assert.Equal(6000, volta.ComprimentoMm, 3);
-            Assert.InRange(ida.SobraMm, 38, 40); // de 2715 em x = 2950, mais 4,1 m a 1%, até 2635
-            Assert.InRange(volta.SobraMm, ida.SobraMm - 1, ida.SobraMm + 1);
+            Assert.Equal(38, ida.SobraMm, 3); // de 2715 em x = 2850, mais 4,2 m a 1%, até 2635
+            Assert.Equal(38, volta.SobraMm, 3);
         }
 
         // Viga 2800 até x = 5900, entre o shaft, em (1050, 2350), e o destino, em (8050, 6950). Passar sob ela é mais curto.
@@ -500,12 +501,12 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 Em(1050, 1050)).Ate(Celula(7050));
 
         [Theory]
-        [InlineData(2864, SituacaoDaBusca.ComRota)] // o desvio chega 11,9 mm mais alto
-        [InlineData(2865.9468, SituacaoDaBusca.SemQueda)] // 10 mm exatos: a chegada mais longa não é guardada
-        [InlineData(2866, SituacaoDaBusca.SemQueda)] // 9,9 mm
+        [InlineData(2865, SituacaoDaBusca.ComRota)] // o desvio chega 11,9 mm mais alto
+        [InlineData(2866.9468, SituacaoDaBusca.SemQueda)] // 10 mm exatos: a chegada mais longa não é guardada
+        [InlineData(2867, SituacaoDaBusca.SemQueda)] // 9,9 mm
         public void ChegadaMaisLongaSoFicaComMaisDe10mmDeGanho(double fundoDaVigaMm, SituacaoDaBusca esperada)
         {
-            // No shaft, o eixo do desvio estaria em 2749,9, e o do caminho reto, 126 mm abaixo do fundo da viga. Sobre o forro
+            // No shaft, o eixo do desvio estaria em 2749,9, e o do caminho reto, 127 mm abaixo do fundo da viga. Sobre o forro
             // alto, o eixo não pode descer de 2748: só o desvio cabe.
             Assert.Equal(esperada, PelaVigaOuPeloDesvio(fundoDaVigaMm, topoDoForroNoDesvioMm: 2550, topoDoForroAltoMm: 2663).Situacao);
         }
@@ -513,12 +514,12 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Fact]
         public void ChegadaMaisLongaFicaSoPelaAltura()
         {
-            // O forro do desvio, com o topo em 2672, deixa 56 mm de sobra, pouco mais que os 51 a 47 mm do caminho reto junto
-            // à passagem. O eixo do desvio é que chega 76 mm mais alto, e só ele cabe sobre o forro alto, que pede 2720.
+            // O forro do desvio, com o topo em 2672, deixa 55 mm de sobra, pouco mais que os 50 a 46 mm do caminho reto junto
+            // à passagem. O eixo do desvio é que chega 77 mm mais alto, e só ele cabe sobre o forro alto, que pede 2720.
             Rota rota = RotaDe(PelaVigaOuPeloDesvio(fundoDaVigaMm: 2800, topoDoForroNoDesvioMm: 2672, topoDoForroAltoMm: 2635));
             Assert.Empty(rota.Vigas);
             Assert.InRange(rota.ComprimentoMm, 11505, 11506); // 46 diagonais e 50 passos retos
-            Assert.InRange(rota.SobraMm, 32.9, 33);
+            Assert.Equal(31.947, rota.SobraMm, 3); // em x = 6850, ao sair da folga do forro alto: 2751,947 − 2720
         }
 
         [Fact]
@@ -644,7 +645,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 .Ate(PredioFicticio.Retangulo(2500, 4500, 3500, 4700)));
 
             Assert.Equal(3814.20, rota.ComprimentoMm, 2);
-            Assert.Equal(85, rota.SobraMm, 1);
+            // Abaixo da cota de cima: a viga deixa o eixo em −410, já no passo que chega a ela, em y = 6150. Até y = 8050 são 1,9 m a
+            // 2,5%, e o forro pede −540.
+            Assert.Equal(82.5, rota.SobraMm, 1);
         }
 
         [Fact]

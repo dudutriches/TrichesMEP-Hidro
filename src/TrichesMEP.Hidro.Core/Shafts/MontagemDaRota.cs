@@ -31,8 +31,6 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     Passar(virada, Chegada.Mm(Chegada.Centesimos(Medida.Horizontal(prumada.Value, virada))), partida.EixoMm,
                         partida.EixoMinimoMm);
             }
-            double QuedaAteMm(int i) =>
-                (caminho[i].DistanciaMm - (i > 0 ? caminho[i - 1].DistanciaMm : 0)) * declividadePercentual / 100;
             int primeira = perfil.Count;
             var vigas = new List<string>(partida.Vigas);
             var paredes = new List<string>(partida.Paredes);
@@ -42,14 +40,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 double minimoMm = partida.EixoMinimoMm, maximoMm = partida.EixoMm;
                 if (i > 0)
                 {
-                    (minimoMm, maximoMm) = grade.NoPasso(caminho[i - 1].Celula, celula, QuedaAteMm(i));
+                    (minimoMm, maximoMm) = grade.NoPasso(caminho[i - 1].Celula, celula);
                     vigas.AddRange(grade.VigasDa(celula));
                     paredes.AddRange(grade.ParedesCruzadas(planta[planta.Count - 1], celula));
                 }
-                // O tubo já chega aqui na altura que a célula seguinte, o shaft ou o destino pede.
-                if (i + 1 < caminho.Count)
-                    maximoMm = Math.Min(maximoMm,
-                        grade.NoPasso(celula, caminho[i + 1].Celula, QuedaAteMm(i + 1)).MaximoMm + QuedaAteMm(i + 1));
+                // O tubo já chega aqui na altura que o passo seguinte, o shaft ou o destino pede.
+                if (i + 1 < caminho.Count) maximoMm = Math.Min(maximoMm, grade.NoPasso(celula, caminho[i + 1].Celula).MaximoMm);
                 else
                 {
                     minimoMm = Math.Max(minimoMm, chegada.EixoMinimoMm); maximoMm = Math.Min(maximoMm, chegada.EixoMaximoMm);
@@ -58,7 +54,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             }
             vigas.AddRange(chegada.Vigas);
             // Da prumada também: em vez de descer logo depois dela, o tubo já sai mais baixo.
-            double naPartidaMm = Math.Min(partida.EixoMm, perfil[primeira].EixoMaximoMm + QuedaAteMm(0));
+            double naPartidaMm = Math.Min(partida.EixoMm,
+                perfil[primeira].EixoMaximoMm + caminho[0].DistanciaMm * declividadePercentual / 100);
             PerfilDaRota queda = PerfilDaRota.Calcular(perfil, naPartidaMm, declividadePercentual);
             var pontos = planta.Select((p, i) => new Ponto(p.X, p.Y, queda.EixosMm[i])).ToList();
             return new Rota(SemAlinhados(pontos), perfil[perfil.Count - 1].DistanciaMm, queda.SobraMm - grade.DoTubo.RebaixoDoForroMm,

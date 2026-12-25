@@ -127,10 +127,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 double aoCentroMm = Medida.Horizontal(_grade.Centro(celula), centroDoShaft);
                 for (int i = _ultimaNaCelula[celula]; i != GradeDeRotas.Fora; i = _anteriorNaCelula[i])
                 {
-                    // Contra o escoamento, o tubo sai daqui, e o eixo da chegada é o menor com que ele pode sair, de sinal trocado.
-                    double minimoMm = Math.Max(ponta.EixoMinimoMm, ContraOEscoamento ? -_chegadas[i].EixoMm : _chegadas[i].PisoMm);
-                    double maximoMm = ContraOEscoamento ? ponta.EixoMaximoMm : Math.Min(ponta.EixoMaximoMm, _chegadas[i].EixoMm);
-                    double sobraMm = Math.Min(Medida.SemRuido(maximoMm - minimoMm), _chegadas[i].SobraMm);
+                    // Contra o escoamento, o tubo sai daqui, e os limites da chegada têm o sinal trocado.
+                    var (minimoMm, maximoMm) = ContraOEscoamento ? (-_chegadas[i].EixoMm, -_chegadas[i].PisoMm)
+                        : (_chegadas[i].PisoMm, _chegadas[i].EixoMm);
+                    double alturaMm = Math.Min(ponta.EixoMaximoMm, maximoMm) - Math.Max(ponta.EixoMinimoMm, minimoMm);
+                    double sobraMm = Math.Min(Medida.SemRuido(alturaMm), _chegadas[i].SobraMm);
                     if (sobraMm >= 0) viaveis.Add((i, ponta, sobraMm, aoCentroMm));
                 }
             }
@@ -151,12 +152,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 .Where(c => c.Ponta != null).GroupBy(c => c.Celula, c => c.Ponta)
                 .ToDictionary(c => c.Key, c => c.OrderByDescending(p => p.AlturaMm).First());
 
-        // Os limites na célula a que o passo chega. Contra o escoamento, ela fica a montante, uma queda acima da outra.
-        private (double PisoMm, double TetoMm) NoPasso(int celula, int vizinha, double quedaMm)
+        // O teto vale já na entrada do passo, e o piso, ainda na saída.
+        private (double PisoMm, double TetoMm) NoPasso(int celula, int vizinha)
         {
-            if (!ContraOEscoamento) return _grade.NoPasso(celula, vizinha, quedaMm);
-            var (minimoMm, maximoMm) = _grade.NoPasso(vizinha, celula, quedaMm);
-            return (-Math.Min(_grade.EixoMaximoMm(vizinha), maximoMm + quedaMm), -(minimoMm + quedaMm));
+            var (minimoMm, maximoMm) = _grade.NoPasso(celula, vizinha);
+            return ContraOEscoamento ? (-maximoMm, -minimoMm) : (minimoMm, maximoMm);
         }
 
         // Células livres que se ligam a algum dos começos, mesmo sem queda.
@@ -194,11 +194,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     int vizinha = _grade.Vizinha(chegada.Celula, direcao);
                     if (vizinha == GradeDeRotas.Fora) continue;
                     int passoCentesimos = GradeDeRotas.PassoCentesimos(direcao);
-                    double passoMm = Chegada.Mm(passoCentesimos), quedaMm = passoMm * _declividadePercentual / 100;
-                    var (pisoMm, tetoMm) = NoPasso(chegada.Celula, vizinha, quedaMm);
-                    // O tubo não desce no meio do passo: já entra nele na altura que a vizinha pede.
-                    double naEntradaMm = Math.Min(chegada.EixoMm, tetoMm + quedaMm);
-                    double eixoMm = PerfilDaRota.Avancar(naEntradaMm, passoMm, _declividadePercentual, tetoMm);
+                    var (pisoMm, tetoMm) = NoPasso(chegada.Celula, vizinha);
+                    // O tubo não desce no meio do passo: já entra nele na altura que o passo inteiro pede.
+                    double naEntradaMm = Math.Min(chegada.EixoMm, tetoMm);
+                    double eixoMm = PerfilDaRota.Avancar(naEntradaMm, Chegada.Mm(passoCentesimos), _declividadePercentual, tetoMm);
                     double sobraMm = Medida.SemRuido(Math.Min(chegada.SobraMm,
                         Math.Min(naEntradaMm - chegada.PisoMm, eixoMm - pisoMm)));
                     // A fila descartaria depois a chegada que não ganha nada: não entra.

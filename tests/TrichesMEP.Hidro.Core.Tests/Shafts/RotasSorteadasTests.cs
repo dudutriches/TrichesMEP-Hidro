@@ -14,8 +14,10 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
     {
         private const int Predios = 60, ShaftsPorPredio = 8;
         private const double FolgaMm = 30, DescidaDaCurvaMm = 80;
-        // A cota que a declividade soma no maior passo da grade, de 141 mm a 2%: aqui o tubo é medido onde o obstáculo começa a valer.
-        private const double ToleranciaMm = 3;
+        // O shaft encosta na estrutura até este recuo, e nele o tubo fica a 29 mm dela.
+        private const double RecuoDeContatoMm = 1;
+        // A conta em planta que diz se o tubo se afasta de uma face.
+        private const double ToleranciaEmPlantaMm = 0.1;
 
         [Fact]
         public void NenhumaRotaEntraNaFolgaDeUmObstaculo()
@@ -47,7 +49,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                     if (rota == null) continue;
                     rotas++;
                     string erro = ErroNoForro(rota.Pontos, predio.Elementos, externoMm / 2) ??
-                        ErroNoQueLimita(ComOTrechoDoShaft(rota, daPrumada, shaft, declividade), daPrumada, predio.Elementos, externoMm / 2);
+                        ErroNoQueLimita(rota.Pontos, daPrumada, predio.Elementos, externoMm / 2, recuoMm: 0) ??
+                        ErroNoQueLimita(TrechoDoShaft(rota, daPrumada, shaft, declividade), false, predio.Elementos, externoMm / 2,
+                            RecuoDeContatoMm);
                     if (erro != null)
                         erros.Add($"semente {semente}, {(daPrumada ? "até o shaft" : "do shaft")} em ({shaft.X:0}; {shaft.Y:0}): {erro}");
                 }
@@ -64,16 +68,17 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             double alcanceMm = raioMm + FolgaMm;
             List<Prisma> forros = elementos.Where(e => e.Categoria == CategoriaDoPrisma.Forro).ToList();
             foreach (Ponto p in PredioFicticio.Eixo(vertices))
-                foreach (Prisma forro in forros.Where(f => f.Regiao.Cobre(Planta(p), alcanceMm - ToleranciaMm)))
-                    if (p.Z < forro.TopoMm + alcanceMm - ToleranciaMm)
-                        return $"tubo {p.Z - raioMm - forro.TopoMm:0.0} mm acima do forro em ({p.X:0}; {p.Y:0}; {p.Z:0})";
+                foreach (Prisma forro in forros.Where(f => f.Regiao.Cobre(Planta(p), alcanceMm - Medida.Epsilon)))
+                    if (p.Z < forro.TopoMm + alcanceMm - Medida.Epsilon)
+                        return $"tubo {p.Z - raioMm - forro.TopoMm:0.000} mm acima do forro em ({p.X:0}; {p.Y:0}; {p.Z:0})";
             return null;
         }
 
         /// <summary>E 30 mm de todo o resto que passa do forro. Do que já está a menos disso da prumada, o tubo não chega mais perto; se
         /// a prumada já entra nele, passa por baixo quando ele deixa altura.</summary>
+        /// <param name="recuoMm">Quanto falta da folga, em planta, no trecho do shaft.</param>
         private static string ErroNoQueLimita(IReadOnlyList<Ponto> vertices, bool daPrumada, IReadOnlyList<Prisma> elementos,
-            double raioMm)
+            double raioMm, double recuoMm)
         {
             double alcanceMm = raioMm + FolgaMm;
             List<Prisma> forros = elementos.Where(e => e.Categoria == CategoriaDoPrisma.Forro).ToList();
@@ -87,24 +92,23 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 foreach (Ponto p in eixo)
                 {
                     saindo = saindo && e.Regiao.Cobre(Planta(p), alcanceMm);
-                    if (!e.Regiao.Cobre(Planta(p), alcanceMm - ToleranciaMm)) continue;
+                    if (!e.Regiao.Cobre(Planta(p), alcanceMm - recuoMm - Medida.Epsilon)) continue;
                     double distanciaMm = e.Regiao.DistanciaMm(Planta(p));
-                    bool aoLado = saindo && (bloqueia || naPrumadaMm >= raioMm) && distanciaMm >= naPrumadaMm - ToleranciaMm;
-                    if (!aoLado && p.Z > maximoMm + ToleranciaMm)
-                        return $"tubo a {distanciaMm - raioMm:0.0} mm de {e.Referencia} em ({p.X:0}; {p.Y:0}; {p.Z:0})";
+                    bool aoLado = saindo && (bloqueia || naPrumadaMm >= raioMm) && distanciaMm >= naPrumadaMm - ToleranciaEmPlantaMm;
+                    if (!aoLado && p.Z > maximoMm + Medida.Epsilon)
+                        return $"tubo a {distanciaMm - raioMm:0.0} mm de {e.Referencia} e {p.Z - maximoMm:0.000} mm acima do que ele deixa " +
+                            $"em ({p.X:0}; {p.Y:0}; {p.Z:0})";
                 }
             }
             return null;
         }
 
         // Entre a rota e o lugar do tubo no shaft, que é o centro dele, o tubo segue reto e com a mesma queda.
-        private static List<Ponto> ComOTrechoDoShaft(Rota rota, bool daPrumada, Ponto noShaft, double declividade)
+        private static Ponto[] TrechoDoShaft(Rota rota, bool daPrumada, Ponto noShaft, double declividade)
         {
-            List<Ponto> vertices = rota.Pontos.ToList();
-            Ponto ponta = vertices[daPrumada ? vertices.Count - 1 : 0];
+            Ponto ponta = rota.Pontos[daPrumada ? rota.Pontos.Count - 1 : 0];
             double quedaMm = PredioFicticio.DistanciaMm(ponta, noShaft) * declividade / 100;
-            vertices.Insert(daPrumada ? vertices.Count : 0, new Ponto(noShaft.X, noShaft.Y, ponta.Z + (daPrumada ? -quedaMm : quedaMm)));
-            return vertices;
+            return new[] { ponta, new Ponto(noShaft.X, noShaft.Y, ponta.Z + (daPrumada ? -quedaMm : quedaMm)) };
         }
 
         private static Ponto Planta(Ponto p) => new Ponto(p.X, p.Y, 0);
