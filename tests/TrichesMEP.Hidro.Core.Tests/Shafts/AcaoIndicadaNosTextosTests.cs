@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading;
 using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.Shafts;
@@ -368,6 +369,55 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal("Prumada presa, sem espaço livre para o tubo por perto: TQ-1. Confira ali " + NaGrade,
                 Assert.Throws<InvalidOperationException>(() => Com(ComFaixa(oQue), SemTuboNaFaixa(oQue))).Message);
             Assert.NotEmpty(Com(PredioFicticio.Padrao(), null).Locais);
+        }
+
+        /// <summary>O aviso da prumada que está neste ponto.</summary>
+        private static string AvisoDaPartida(PavimentoLido predio, Ponto ponto)
+        {
+            var prumadas = new[] { new PrumadaDeEntrada("TQ-1", RedeDaPrumada.Esgoto, ponto, 100, TuboMm, null) };
+            return Analisar(predio, prumadas, DimensoesDoShaft.Sugerir(prumadas)).Avisos.SingleOrDefault(a => a.Contains("TQ-1"));
+        }
+
+        private static string ForaDoLugar(double afastarMm) => "A prumada TQ-1 não tem espaço livre onde está: a folga de 30 mm só " +
+            $"fica garantida depois de {afastarMm} mm de rota. Afaste a prumada do obstáculo ou confira o começo da rota no lançamento.";
+
+        /// <summary>O tubo de 110 guarda a folga com o eixo a 55 + 30 = 85 mm da face. A rota parte da célula em frente à prumada, com
+        /// o centro a 85,1 mm da face do pilar: de uma prumada a d mm da face, são 85,1 − d.</summary>
+        [Theory]
+        [InlineData(0, 86)]
+        [InlineData(20, 66)]
+        [InlineData(19.7, 66)] // 65,4: afastada só 65, ela ficaria a 84,7 da face, e o aviso continuaria
+        [InlineData(80, 6)]
+        public void PrumadaAfastadaOQueOAvisoDizTiraOAviso(double daFaceMm, double afastarMm)
+        {
+            PavimentoLido predio = SoCom(PredioFicticio.Bloco("P9", CategoriaDoPrisma.Pilar, 4935.1, 3900, 5235.1, 4200, 0, 3000));
+            Ponto A(double mm) => new Ponto(4935.1 - mm, 4050, 0);
+
+            Assert.Equal(ForaDoLugar(afastarMm), AvisoDaPartida(predio, A(daFaceMm)));
+            Assert.Null(AvisoDaPartida(predio, A(daFaceMm + afastarMm)));
+        }
+
+        /// <summary>Em qualquer lugar da face e em qualquer giro: o centro da célula de partida está a 85 mm ou mais da face, e andar
+        /// até ele não afasta mais que andar o mesmo tanto para longe dela.</summary>
+        [Fact]
+        public void PrumadaAfastadaDaFaceNuncaContinuaComOAviso()
+        {
+            var sorteio = new Random(20261225);
+            foreach (double graus in new[] { 0, 30, 45 })
+            {
+                PavimentoLido predio = Girado(PredioFicticio.Padrao(), graus);
+                for (int caso = 0; caso < 12; caso++)
+                {
+                    // A face oeste do pilar fica em x = 4850, de y = 3850 a 4150.
+                    double daFaceMm = 85 * sorteio.NextDouble(), aoLongoMm = 3850 + 300 * sorteio.NextDouble();
+                    string Aviso(double mm) => AvisoDaPartida(predio, Girado(new Ponto(4850 - mm, aoLongoMm, 0), graus));
+
+                    string aviso = Aviso(daFaceMm);
+                    double afastarMm = double.Parse(Regex.Match(aviso, @"depois de (\d+) mm").Groups[1].Value);
+                    Assert.Equal(ForaDoLugar(afastarMm), aviso);
+                    Assert.Null(Aviso(daFaceMm + afastarMm));
+                }
+            }
         }
 
         /// <summary>O tubo de 110 pede 220 mm na saída: 80 da descida da curva e a folga do forro. Com menos de 170, as duas folgas,

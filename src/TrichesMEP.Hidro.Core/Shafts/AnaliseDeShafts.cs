@@ -120,9 +120,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             BuscaDeRotas Buscar(GradeDeRotas naGrade) =>
                 BuscaDeRotas.DaPrumada(naGrade, prumada.Ponto, prumada.DeclividadePercentual, cancelar);
+            // Para cima: com a prumada afastada o que o texto diz, a folga fica garantida.
             string AvisoDaPartida(BuscaDeRotas daPrumada) => !daPrumada.PartidaDeslocada ? null :
                 $"A prumada {prumada.Nome} não tem espaço livre onde está: a folga de {Numero(GradeDeRotas.FolgaDeObstaculoMm)} mm só " +
-                $"fica garantida depois de {Numero(daPrumada.DaPrumadaAPartidaMm, "0")} mm de rota. " +
+                $"fica garantida depois de {Numero(Math.Ceiling(Medida.SemRuido(daPrumada.DaPrumadaAPartidaMm)))} mm de rota. " +
                 "Afaste a prumada do obstáculo ou confira o começo da rota no lançamento.";
 
             BuscaDeRotas busca = Buscar(grade);
