@@ -249,6 +249,17 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.True(Buscar(pavimento, Em(5280, 4050)).PartidaDeslocada);
         }
 
+        [Fact]
+        public void OAvisoDePartidaMedeASaidaMaisDistante()
+        {
+            // De dentro da parede, o tubo sai pelos dois lados: 190 mm a oeste, até o centro em x = 2850, e 310 a leste, até 3350.
+            BuscaDeRotas busca = Buscar(PredioFicticio.Com(Bloco("E1", CategoriaDoPrisma.ParedeEstrutural, 3000, 0, 3200, 8000)), Em(3040));
+            RotaDe(busca.Ate(Shaft(1050)));
+            RotaDe(busca.Ate(Shaft(5050)));
+            Assert.True(busca.PartidaDeslocada);
+            Assert.Equal(310, busca.DaPrumadaAPartidaMm, 3);
+        }
+
         // ---- Entre os centros das células ----
 
         [Theory]

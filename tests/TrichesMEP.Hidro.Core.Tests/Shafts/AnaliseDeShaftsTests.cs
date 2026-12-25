@@ -1115,13 +1115,15 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 prumadas: new[] { Prumada("TQ-7", 4830, 4000) }));
 
             // A célula livre mais próxima tem o centro 80 mm a oeste e 50 mm ao norte da prumada.
-            Assert.Equal("A prumada TQ-7 não tem espaço livre onde está: a folga de 30 mm só fica garantida depois de 94 mm de rota.",
+            Assert.Equal("A prumada TQ-7 não tem espaço livre onde está: a folga de 30 mm só fica garantida depois de 94 mm de rota. " +
+                "Afaste a prumada do obstáculo ou confira o começo da rota no lançamento.",
                 Assert.Single(resultado.Avisos, a => a.Contains("TQ-7")));
             Assert.NotEmpty(resultado.Locais);
         }
 
         [Theory]
-        [InlineData(2778, "A prumada TQ-7 não tem espaço livre onde está: a folga de 30 mm só fica garantida depois de 121 mm de rota.")]
+        [InlineData(2778, "A prumada TQ-7 não tem espaço livre onde está: a folga de 30 mm só fica garantida depois de 121 mm de rota. " +
+            "Afaste a prumada do obstáculo ou confira o começo da rota no lançamento.")]
         [InlineData(2785, null)] // nenhum local tem rota com o forro de hoje, e com ele mais baixo a rota parte da prumada
         public void AvisoDaPartidaValeParaAsRotasDaLista(double topoDoForroMm, string aviso)
         {
