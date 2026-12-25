@@ -11,7 +11,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
     /// caminho curto pode passar sob uma viga e ficar sem queda.</summary>
     public sealed class BuscaDeRotas
     {
-        internal const double GanhoMinimoMm = 5; // de altura ou de sobra, para guardar uma chegada mais longa
+        private const double GanhoMinimoMm = 5; // de altura ou de sobra, para guardar uma chegada mais longa
+        internal const double GanhoQueContaMm = GanhoMinimoMm + Medida.Epsilon;
         private const double ComprimentoIndistintoMm = 200; // a grade não distingue rotas com esta diferença
         private const double DegrauDaSobraMm = 10;
         private const int TiradasPorConferencia = 4096;
@@ -213,8 +214,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private bool Superada(int celula, double eixoMm, double sobraMm)
         {
             for (int guardada = _ultimaNaCelula[celula]; guardada != GradeDeRotas.Fora; guardada = _anteriorNaCelula[guardada])
-                if (eixoMm - _chegadas[guardada].EixoMm <= GanhoMinimoMm + Medida.Epsilon &&
-                    sobraMm - _chegadas[guardada].SobraMm <= GanhoMinimoMm + Medida.Epsilon) return true;
+                if (eixoMm - _chegadas[guardada].EixoMm <= GanhoQueContaMm && sobraMm - _chegadas[guardada].SobraMm <= GanhoQueContaMm)
+                    return true;
             return false;
         }
 

@@ -39,7 +39,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
     internal sealed class SaidasDaPrumada
     {
         private const double LimiteMm = 500; // pelo caminho, da prumada ao centro da célula
-        private const double PassoDaViradaMm = 50;
+        private const double PassoDaViradaMm = 50; // meia célula: para cada centro, há uma virada a até 25 mm do ponto em frente a ele
         private const double LadoMm = AlturasDoPavimento.CelulaDaGradeMm;
 
         private readonly GradeDeRotas _grade;
@@ -65,7 +65,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             get
             {
                 double minimoMm = NaPrumadaMm(Todas.Count > 0 ? Todas[0].EixoMinimoMm : double.NegativeInfinity);
-                return !_porPerto.Any(o => o.EixoMaximoMm < minimoMm && o.EixoPorCimaMm > minimoMm && o.Regiao.Cobre(_prumada, _alcanceMm));
+                return !_porPerto.Any(o => o.EixoMaximoMm < minimoMm && !o.PassaPorCima(minimoMm) && o.Regiao.Cobre(_prumada, _alcanceMm));
             }
         }
 
@@ -73,7 +73,6 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// ele chega a ela com queda e mais alto ou com mais sobra, como a que se afasta de uma viga.</summary>
         public IReadOnlyList<PartidaDoTubo> Escolher(double declividadePercentual)
         {
-            const double ganhoMm = BuscaDeRotas.GanhoMinimoMm + Medida.Epsilon;
             var escolhidas = new List<PartidaDoTubo>();
             foreach (List<PartidaDoTubo> lado in PorLado())
             {
@@ -81,7 +80,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 foreach (PartidaDoTubo partida in lado)
                 {
                     double eixoMm = partida.EixoNaCelulaMm(declividadePercentual), sobraMm = eixoMm - partida.EixoMinimoMm;
-                    bool ganha = sobraMm >= 0 && (eixoMm > maiorEixoMm + ganhoMm || sobraMm > maiorSobraMm + ganhoMm);
+                    bool ganha = sobraMm >= 0 && (eixoMm > maiorEixoMm + BuscaDeRotas.GanhoQueContaMm ||
+                        sobraMm > maiorSobraMm + BuscaDeRotas.GanhoQueContaMm);
                     if (ganha || partida == lado[0]) escolhidas.Add(partida);
                     if (!ganha) continue;
                     maiorEixoMm = Math.Max(maiorEixoMm, eixoMm); maiorSobraMm = Math.Max(maiorSobraMm, sobraMm);
@@ -156,7 +156,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (_sobreOForro.Origem == OrigemDaMedida.Informada) minimoMm = Math.Max(minimoMm, _sobreOForro.ValorMm);
             double naPrumadaMm = NaPrumadaMm(minimoMm);
             List<Obstaculo> limitam = naReta.Where(o => !FicaAoLado(o, fimDaReta, naPrumadaMm)).Concat(depois)
-                .Where(o => o.EixoPorCimaMm > minimoMm).ToList();
+                .Where(o => !o.PassaPorCima(minimoMm)).ToList();
             double maximoMm = limitam.Select(o => o.EixoMaximoMm).Append(_grade.EixoMaximoMm(celula)).Min();
             if (maximoMm < minimoMm) return null;
 

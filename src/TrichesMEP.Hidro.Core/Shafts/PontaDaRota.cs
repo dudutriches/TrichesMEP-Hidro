@@ -44,11 +44,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             List<Obstaculo> todos = naReta.ToList();
             double doForroMm = todos.Select(o => o.EixoMinimoMm).Append(grade.EixoMinimoMm(celula)).Max();
-            List<Obstaculo> limitam = todos.Where(o => o.EixoPorCimaMm > doForroMm).ToList();
+            List<Obstaculo> limitam = todos.Where(o => !o.PassaPorCima(doForroMm)).ToList();
             double maximoMm = limitam.Select(o => o.EixoMaximoMm).Append(grade.EixoMaximoMm(celula)).Min();
             if (maximoMm < doForroMm) return null;
             // A estrutura de baixo do tubo pode estar no fim da reta.
-            double minimoMm = todos.Where(o => o.EixoPorCimaMm <= doForroMm).Select(o => o.EixoPorCimaMm + quedaMm)
+            double minimoMm = todos.Where(o => o.PassaPorCima(doForroMm)).Select(o => o.EixoPorCimaMm + quedaMm)
                 .Append(doForroMm + quedaSobreOForroMm).Max();
             return new PontaDaRota(minimoMm, maximoMm, limitam.All(o => o.Estrutura == null) ? Array.Empty<string>()
                 : ObstaculosDoTubo.QueRebaixam(limitam, grade.DoTubo.EixoSobALaje(grade.Centro(celula)).ValorMm));

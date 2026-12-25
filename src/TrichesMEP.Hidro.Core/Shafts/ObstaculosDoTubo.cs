@@ -19,7 +19,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public RegiaoEmPlanta Regiao { get; }
         public double EixoMinimoMm { get; }
         public double EixoMaximoMm { get; }
-        /// <summary>Onde o eixo mínimo já é este ou mais alto, o tubo passa por cima, e o obstáculo não conta.</summary>
+        /// <summary>O eixo mais baixo do tubo que passa por cima dele com a folga.</summary>
         public double EixoPorCimaMm { get; }
         /// <summary>A referência da viga, do pilar ou da parede; nula nos outros.</summary>
         public string Estrutura { get; }
@@ -27,6 +27,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public bool TomaAAlturaToda => double.IsNegativeInfinity(EixoMaximoMm);
         /// <summary>O forro.</summary>
         public bool SoPorBaixo => double.IsPositiveInfinity(EixoMaximoMm);
+        /// <summary>Onde o eixo mínimo já é <see cref="EixoPorCimaMm"/> ou mais alto, o tubo passa por cima, e o obstáculo não
+        /// conta.</summary>
+        public bool PassaPorCima(double eixoMinimoMm) => EixoPorCimaMm <= eixoMinimoMm;
     }
 
     /// <summary>O entreforro de um pavimento para um diâmetro de tubo: os obstáculos e entre que cotas o eixo cabe em cada
@@ -91,7 +94,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (_semTubo.Any(o => o.Regiao.Cobre(ponto, AlcanceMm))) return false;
             MedidaDeAltura forro = EixoSobreOForro(ponto), laje = EixoSobALaje(ponto, AlcanceMm);
             if (forro.Origem == OrigemDaMedida.Ausente || laje.Origem == OrigemDaMedida.Ausente) return false;
-            Obstaculo[] acima = _estrutura.Where(o => o.EixoPorCimaMm > forro.ValorMm && o.EixoMaximoMm < laje.ValorMm &&
+            Obstaculo[] acima = _estrutura.Where(o => !o.PassaPorCima(forro.ValorMm) && o.EixoMaximoMm < laje.ValorMm &&
                 o.Regiao.Cobre(ponto, AlcanceMm)).ToArray();
             minimoMm = forro.ValorMm;
             maximoMm = acima.Select(o => o.EixoMaximoMm).Append(laje.ValorMm).Min();

@@ -96,7 +96,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                     double distanciaMm = e.Regiao.DistanciaMm(Planta(p));
                     bool aoLado = saindo && (bloqueia || naPrumadaMm >= raioMm) && distanciaMm >= naPrumadaMm - ToleranciaEmPlantaMm;
                     if (!aoLado && p.Z > maximoMm + Medida.Epsilon)
-                        return $"tubo a {distanciaMm - raioMm:0.0} mm de {e.Referencia} e {p.Z - maximoMm:0.000} mm acima do que ele deixa " +
+                        return $"tubo a {distanciaMm - raioMm:0.0} mm de {e.Referencia} e {p.Z - maximoMm:0.000} mm acima do limite dele " +
                             $"em ({p.X:0}; {p.Y:0}; {p.Z:0})";
                 }
             }

@@ -20,20 +20,27 @@ namespace TrichesMEP.Hidro.Core.Shafts
             foreach (Obstaculo obstaculo in grade.DoTubo.Todos)
                 foreach (Ponto quina in obstaculo.Regiao.Quinas)
                     foreach (int celula in grade.NaCaixa(new[] { quina }, alcanceMm + AlturasDoPavimento.CelulaDaGradeMm))
-                        for (int direcao = 0; direcao < GradeDeRotas.Direcoes; direcao++)
-                        {
-                            int vizinha = grade.Livre(celula) ? grade.LivreAoLado(celula, direcao) : GradeDeRotas.Fora;
-                            if (vizinha < celula) continue; // cada passo, uma vez
-                            if (obstaculo.EixoPorCimaMm <= Math.Max(grade.EixoMinimoMm(celula), grade.EixoMinimoMm(vizinha))) continue;
-                            Ponto maisPerto = Projetar(quina, grade.Centro(celula), grade.Centro(vizinha));
-                            if (Medida.Horizontal(quina, maisPerto) < alcanceMm) Limitar(celula, vizinha, obstaculo);
-                        }
+                        LimitarEmVolta(grade, obstaculo, quina, celula, alcanceMm);
         }
 
         /// <summary>Sem quina, os limites são infinitos.</summary>
         public (double MinimoMm, double MaximoMm) Limites(int celula, int vizinha) =>
             _temNaCelula[celula] && _limites.TryGetValue(Passo(celula, vizinha), out var limites)
                 ? limites : (double.NegativeInfinity, double.PositiveInfinity);
+
+        // Os passos que saem da célula e chegam a menos do alcance da quina.
+        private void LimitarEmVolta(GradeDeRotas grade, Obstaculo obstaculo, Ponto quina, int celula, double alcanceMm)
+        {
+            if (!grade.Livre(celula)) return;
+            for (int direcao = 0; direcao < GradeDeRotas.Direcoes; direcao++)
+            {
+                int vizinha = grade.LivreAoLado(celula, direcao);
+                if (vizinha < celula) continue; // cada passo, uma vez
+                if (obstaculo.PassaPorCima(Math.Max(grade.EixoMinimoMm(celula), grade.EixoMinimoMm(vizinha)))) continue;
+                Ponto maisPerto = Projetar(quina, grade.Centro(celula), grade.Centro(vizinha));
+                if (Medida.Horizontal(quina, maisPerto) < alcanceMm) Limitar(celula, vizinha, obstaculo);
+            }
+        }
 
         private void Limitar(int celula, int vizinha, Obstaculo obstaculo)
         {
