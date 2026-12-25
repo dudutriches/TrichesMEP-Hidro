@@ -177,7 +177,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 // justo ainda deixa o tubo sem queda: o que sempre resolve é baixar o forro.
                 MotivoDeDescarte.SemQueda => noDestino
                     ? $"Baixe o forro do {AnaliseDeShafts.PavimentoDeBaixo} ou tente um lugar mais perto do destino."
-                    : "Escolha um lugar mais perto da prumada.",
+                    : $"Escolha um lugar mais perto da prumada{(verificacao.ComOutraPrumada ? " ou analise-a em outro shaft" : "")}.",
                 _ => null,
             };
         }

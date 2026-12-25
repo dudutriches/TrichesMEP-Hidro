@@ -503,6 +503,30 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             }
         }
 
+        /// <summary>De cada ponto, uma prumada fica a 4,5 m de rota, e a outra, a 7,4: mais perto de uma é mais longe da outra. No
+        /// mesmo shaft nenhum lugar serve; cada uma no seu, os dois servem.</summary>
+        [Fact]
+        public void SemQuedaComPrumadasDistantesMandaTambemOutroShaft()
+        {
+            PrumadaDeEntrada Prumada(string nome, double xMm, double yMm, RedeDaPrumada rede = RedeDaPrumada.Esgoto) =>
+                new PrumadaDeEntrada(nome, rede, new Ponto(xMm, yMm, 0), 100, TuboMm, 5);
+            PrumadaDeEntrada tq1 = Prumada("TQ-1", 500, 500), tq2 = Prumada("TQ-2", 9500, 7500);
+            Ponto pertoDaTq1 = new Ponto(4000, 3000, 0), pertoDaTq2 = new Ponto(6000, 5000, 0);
+            LocalAnalisado Em(Ponto ponto, params PrumadaDeEntrada[] prumadas) => MeuPonto(
+                Analisar(PredioFicticio.Com(Forro(2800)), prumadas, DimensoesDoShaft.Sugerir(prumadas), ponto));
+            string SemQueda(string prumada, string acao) =>
+                $"Nenhuma rota com queda encontrada para {prumada}, nem com o forro 30 cm mais baixo. {acao}";
+            const string outroShaft = "Escolha um lugar mais perto da prumada ou analise-a em outro shaft.";
+
+            Assert.Equal(SemQueda("TQ-2", outroShaft), TextoDeShafts.DoMotivo(Em(pertoDaTq1, tq1, tq2)));
+            Assert.Equal(SemQueda("TQ-1", outroShaft), TextoDeShafts.DoMotivo(Em(pertoDaTq2, tq1, tq2)));
+            Assert.True(Em(pertoDaTq1, tq1).Viavel);
+            Assert.True(Em(pertoDaTq2, tq2).Viavel);
+            // A ventilação não tem rota: sem outra prumada para separar, basta chegar mais perto.
+            Assert.Equal(SemQueda("TQ-1", "Escolha um lugar mais perto da prumada."),
+                TextoDeShafts.DoMotivo(Em(pertoDaTq2, tq1, Prumada("CV-1", 9500, 7500, RedeDaPrumada.Ventilacao))));
+        }
+
         /// <summary>No pavimento de baixo, o forro é o de hoje: em 2550, há 230 mm de queda até o destino, ou 4,6 m de rota a 5%.</summary>
         [Fact]
         public void SemQuedaAteODestinoMandaBaixarOForroOuChegarMaisPerto()

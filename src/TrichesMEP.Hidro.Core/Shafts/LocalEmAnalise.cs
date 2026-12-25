@@ -46,7 +46,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             _verificacao = new VerificacaoDoLocal(situacao == SituacaoDaBusca.SemRota
                 ? MotivoDeDescarte.SemRota : MotivoDeDescarte.SemQueda, referencia, _verificacao.JaInserido, _verificacao.Avisos,
-                passagemGarantidaMm);
+                passagemGarantidaMm, comOutraPrumada: _prumadas.Count(p => p.TemRota) > 1);
             _trecho1.Clear();
         }
 
