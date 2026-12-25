@@ -29,23 +29,30 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public bool ContemNoContorno(Ponto ponto) => ContornoImplantacao.Interior(ponto, Contorno);
 
         /// <summary>Zero dentro da região; fora dela ou num furo, até a borda mais próxima.</summary>
-        public double DistanciaMm(Ponto ponto)
-        {
-            if (Contem(ponto)) return 0;
-            double menor = double.PositiveInfinity;
-            foreach (var borda in Furos.Append(Contorno))
-                for (int i = 0; i < borda.Count; i++)
-                    menor = Math.Min(menor, Medida.Horizontal(ponto,
-                        ContornoImplantacao.Projetar(ponto, borda[i], borda[(i + 1) % borda.Count])));
-            return menor;
-        }
+        public double DistanciaMm(Ponto ponto) => Contem(ponto) ? 0 : AteABordaMm(ponto, comFuros: true);
 
         /// <summary>A região contém o ponto ou fica a menos de <paramref name="alcanceMm"/> dele. A caixa envolvente recusa
         /// antes porque a grade de rotas faz esta pergunta para cada elemento em dezenas de milhares de células.</summary>
-        public bool Cobre(Ponto ponto, double alcanceMm) =>
-            ponto.X >= _minimo.X - alcanceMm && ponto.X <= _maximo.X + alcanceMm &&
-            ponto.Y >= _minimo.Y - alcanceMm && ponto.Y <= _maximo.Y + alcanceMm &&
+        public bool Cobre(Ponto ponto, double alcanceMm) => NaCaixa(ponto, alcanceMm) &&
             (alcanceMm > 0 ? DistanciaMm(ponto) < alcanceMm : Contem(ponto)); // a distância já é zero dentro da região
+
+        /// <summary>O círculo inteiro fica na região ou a menos de <paramref name="alcanceMm"/> dela. Nunca aceita um círculo que
+        /// passa do alcance, mas pode negar um que não passa, como o que cabe entre os dois lados de um recorte: quem pergunta
+        /// divide e pergunta de novo.</summary>
+        /// <param name="furoConta">O furo conta como parte da região.</param>
+        internal bool CobreCirculo(Ponto centro, double raioMm, double alcanceMm, bool furoConta)
+        {
+            if (!NaCaixa(centro, alcanceMm - raioMm)) return false;
+            bool dentro = furoConta ? ContemNoContorno(centro) : Contem(centro);
+            // Quase sempre o centro já responde: dentro, com o raio menor que o alcance, ou fora, com o raio maior.
+            if (dentro == (raioMm < alcanceMm)) return dentro;
+            double ateABordaMm = AteABordaMm(centro, comFuros: !furoConta);
+            return raioMm + (dentro ? -ateABordaMm : ateABordaMm) < alcanceMm;
+        }
+
+        /// <summary>Algum furo entra no círculo.</summary>
+        internal bool FuroNoCirculo(Ponto centro, double raioMm) =>
+            Furos.Any(f => ContornoImplantacao.Interior(centro, f) || AteABordaMm(centro, f) < raioMm);
 
         /// <summary>Centros, dentro da região, das células de uma malha com origem múltipla do passo.</summary>
         internal IEnumerable<Ponto> CentrosDaMalha(double passoMm)
@@ -64,6 +71,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
             ChegaACaixa(poligono) && ContornoImplantacao.Sobrepoe(Contorno, poligono) &&
             !Furos.Any(f => ContornoImplantacao.Interior(poligono[0], f) && !ContornoImplantacao.BordasSeTocam(poligono, f));
 
+        private bool NaCaixa(Ponto ponto, double margemMm) =>
+            ponto.X >= _minimo.X - margemMm && ponto.X <= _maximo.X + margemMm &&
+            ponto.Y >= _minimo.Y - margemMm && ponto.Y <= _maximo.Y + margemMm;
+
         // Fica fora quando todos os pontos estão do mesmo lado da caixa, além da tolerância em que duas bordas se tocam.
         private bool ChegaACaixa(IReadOnlyList<Ponto> poligono)
         {
@@ -76,6 +87,23 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 aoSul &= p.Y < _minimo.Y - alcanceMm; aoNorte &= p.Y > _maximo.Y + alcanceMm;
             }
             return !(aOeste || aLeste || aoSul || aoNorte);
+        }
+
+        private double AteABordaMm(Ponto ponto, bool comFuros)
+        {
+            double menorMm = AteABordaMm(ponto, Contorno);
+            if (comFuros)
+                foreach (var furo in Furos) menorMm = Math.Min(menorMm, AteABordaMm(ponto, furo));
+            return menorMm;
+        }
+
+        private static double AteABordaMm(Ponto ponto, IReadOnlyList<Ponto> borda)
+        {
+            double menorMm = double.PositiveInfinity;
+            for (int i = 0; i < borda.Count; i++)
+                menorMm = Math.Min(menorMm,
+                    Medida.Horizontal(ponto, ContornoImplantacao.Projetar(ponto, borda[i], borda[(i + 1) % borda.Count])));
+            return menorMm;
         }
 
         private static IReadOnlyList<Ponto> Copiar(IReadOnlyList<Ponto> contorno, string parametro)

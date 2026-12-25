@@ -108,10 +108,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var avanco = AvancoAceitoMm(local.Dimensoes);
             Ponto[] contato = local.Recuado(RecuoDeContatoMm, RecuoDeContatoMm);
             Ponto[] descida = local.Recuado(RecuoDeContatoMm + avanco.NaLarguraMm, RecuoDeContatoMm + avanco.NaProfundidadeMm);
-            Ponto[] pontos = NovePontos(contato);
 
             var avisos = new List<string>();
-            if (pontos.Any(NaAbertura)) avisos.Add("Abertura existente na laje");
+            bool sobreALaje = _analisado.SobreOPiso(contato, aberturaConta: false);
+            bool noContorno = sobreALaje || _analisado.SobreOPiso(contato, aberturaConta: true);
+            if (noContorno && !sobreALaje) avisos.Add("Abertura existente na laje");
             avisos.AddRange(_paredesLevesAbaixo.Where(p => p.Regiao.Sobrepoe(descida))
                 .Select(p => "Parede no pavimento de baixo: " + p.Referencia));
             if (local.Apoio == null) avisos.Add("Solto no ambiente: pede aval da ARQ");
@@ -126,7 +127,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 else if (local.Sobrepoe(sugerido.Retangulo)) avisos.Add("Sobrepõe o shaft sugerido " + sugerido.Codigo);
 
             // Do lado de fora da fachada não há entreforro.
-            if (!pontos.All(p => _analisado.SobreOPiso(p) && _analisado.SobOTeto(p)))
+            if (!noContorno || !_analisado.SobOTeto(contato))
                 return new VerificacaoDoLocal(MotivoDeDescarte.ForaDaLaje, null, jaInserido, avisos);
             var impedimento = _impedimentos.FirstOrDefault(i => i.Regiao.Sobrepoe(i.SoNaDescida ? descida : contato));
             return new VerificacaoDoLocal(impedimento.Motivo, impedimento.Referencia, jaInserido, avisos);
@@ -205,17 +206,6 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         private static IEnumerable<(MotivoDeDescarte, string, RegiaoEmPlanta, bool)> Impedimentos(MotivoDeDescarte motivo,
             IEnumerable<Prisma> elementos, bool soNaDescida) => elementos.Select(e => (motivo, e.Referencia, e.Regiao, soNaDescida));
-
-        // A abertura fica dentro do contorno de uma laje do piso, sem laje nenhuma no ponto.
-        private bool NaAbertura(Ponto ponto) => _analisado.LajesDoPiso.Any(l => l.Regiao.ContemNoContorno(ponto)) &&
-            !_analisado.LajesDoPiso.Any(l => l.Regiao.Contem(ponto));
-
-        /// <summary>Os cantos, os meios dos lados e o centro.</summary>
-        private static Ponto[] NovePontos(Ponto[] retangulo) => retangulo
-            .Concat(retangulo.Select((canto, i) => Meio(canto, retangulo[(i + 1) % retangulo.Length])))
-            .Append(Meio(retangulo[0], retangulo[2])).ToArray();
-
-        private static Ponto Meio(Ponto a, Ponto b) => new Ponto((a.X + b.X) / 2, (a.Y + b.Y) / 2, 0);
 
         /// <summary>Parede leve de até 60 mm, como a que só fecha um shaft: ela muda com ele. A espessura é a largura do contorno
         /// na perpendicular ao lado maior; a parede em L ou em U conta como grossa.</summary>
