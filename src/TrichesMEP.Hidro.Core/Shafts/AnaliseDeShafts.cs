@@ -115,7 +115,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             // As leituras dos dois pavimentos repetem o texto da mesma fonte: cada um sai uma vez só.
             return new ResultadoDaAnalise(ManterNaLista(ordenados, pedido.Existentes),
                 ordenados.Where(l => !l.Viavel && !l.Local.DoUsuario).ToList(),
-                pedido.PendenciasDaLeitura.Concat(PendenciasDaEstrutura(pedido)).Distinct().ToList(),
+                pedido.PendenciasDaLeitura.Concat(PendenciasDaEstrutura.De(pedido, comDestino)).Distinct().ToList(),
                 pedido.AvisosDaLeitura.Concat(avisos).Distinct().ToList(), alturas, alturasDoAbaixo);
         }
 
@@ -268,18 +268,6 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 $"O maior entreforro do {PavimentoDeBaixo} tem {Numero(alturasDoAbaixo.Entreforro.MaximoMm)} mm. O tubo de " +
                 $"{Numero(tubo.DiametroMm)} mm precisa de {Numero(naSaidaMm)} mm na saída e de mais " +
                 $"{Numero(tubo.DeclividadePercentual * 10)} mm por metro de rota.";
-        }
-
-        // A laje e as vigas entre os dois pavimentos são o piso de um e o teto do outro: com destino, faltam quando um dos
-        // lados não as leu.
-        private static IEnumerable<string> PendenciasDaEstrutura(PedidoDeAnalise pedido)
-        {
-            bool comDestino = TemDestino(pedido);
-            if (pedido.Analisado.LajesDoTeto.Count == 0)
-                yield return "Nenhuma laje do teto lida: o fundo da laje e o contorno do prédio não foram conferidos.";
-            if (pedido.Analisado.LajesDoPiso.Count == 0 || (comDestino && pedido.Abaixo.LajesDoTeto.Count == 0))
-                yield return "Nenhuma laje do piso lida: a borda e as aberturas da laje sob o shaft não foram conferidas" +
-                    (comDestino ? ", e a rota até o destino não foi conferida contra ela." : ".");
         }
 
         // Aviso, e não pendência: prédio de laje plana não tem viga, e daqui não dá para saber se ela faltou na leitura.

@@ -89,9 +89,12 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
         // Categorias
 
+        private static string Lidas(PapelDaFonte papel, TipoLido tipo, bool? estrutural, double espessuraMm = 150) =>
+            string.Join(", ", RegrasDaLeitura.Categorias(papel, tipo, estrutural, espessuraMm));
+
         [Theory]
         // tipo, Arq, Est e, em ArqEEst: sem dizer se é estrutural, estrutural e não estrutural
-        [InlineData(TipoLido.Piso, "Piso", "Laje", "Laje, Piso", "Laje, Piso", "Piso")]
+        [InlineData(TipoLido.Piso, "Piso", "Laje", "LajeSuposta, Piso", "Laje, Piso", "LajeSuposta, Piso")]
         [InlineData(TipoLido.Viga, "", "Viga", "Viga", "Viga", "Viga")]
         [InlineData(TipoLido.Barra, "", "Viga", "", "", "")]
         [InlineData(TipoLido.PilarEstrutural, "", "Pilar", "Pilar", "Pilar", "Pilar")]
@@ -107,22 +110,40 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         public void CadaPapelLeASuaColunaDaTabela(TipoLido tipo, string daArq, string daEst, string semDizer, string estrutural,
             string naoEstrutural)
         {
-            string Lidas(PapelDaFonte papel, bool? valor) => string.Join(", ", RegrasDaLeitura.Categorias(papel, tipo, valor));
             foreach (bool? valor in new bool?[] { null, true, false })
             {
-                Assert.Equal(daArq, Lidas(PapelDaFonte.Arq, valor));
-                Assert.Equal(daEst, Lidas(PapelDaFonte.Est, valor));
-                Assert.Equal("", Lidas(PapelDaFonte.Ignorar, valor));
+                Assert.Equal(daArq, Lidas(PapelDaFonte.Arq, tipo, valor));
+                Assert.Equal(daEst, Lidas(PapelDaFonte.Est, tipo, valor));
+                Assert.Equal("", Lidas(PapelDaFonte.Ignorar, tipo, valor));
             }
-            Assert.Equal(semDizer, Lidas(PapelDaFonte.ArqEEst, null));
-            Assert.Equal(estrutural, Lidas(PapelDaFonte.ArqEEst, true));
-            Assert.Equal(naoEstrutural, Lidas(PapelDaFonte.ArqEEst, false));
+            Assert.Equal(semDizer, Lidas(PapelDaFonte.ArqEEst, tipo, null));
+            Assert.Equal(estrutural, Lidas(PapelDaFonte.ArqEEst, tipo, true));
+            Assert.Equal(naoEstrutural, Lidas(PapelDaFonte.ArqEEst, tipo, false));
+            // o leitor pergunta antes de medir o elemento: a resposta tem de ser a da tabela
+            Assert.All((PapelDaFonte[])Enum.GetValues(typeof(PapelDaFonte)),
+                papel => Assert.Equal(Lidas(papel, tipo, null) != "", RegrasDaLeitura.Le(papel, tipo)));
+        }
+
+        [Theory]
+        [InlineData(null, 70 - Ruido, "LajeSuposta, Piso")]
+        [InlineData(null, 69.9, "Piso")]
+        [InlineData(false, 70 - Ruido, "LajeSuposta, Piso")]
+        [InlineData(false, 69.9, "Piso")]
+        [InlineData(true, 70 - Ruido, "Laje, Piso")]
+        [InlineData(true, 69.9, "LajeSuposta, Piso")] // há arquivo que declara estrutural até o revestimento
+        public void PisoComMenosDe70MmSoPodeSerLajeSeOModeloODizEstrutural(bool? estrutural, double espessuraMm, string esperadas)
+        {
+            Assert.Equal(esperadas, Lidas(PapelDaFonte.ArqEEst, TipoLido.Piso, estrutural, espessuraMm));
+            // nas outras fontes, a espessura não decide
+            Assert.Equal("Laje", Lidas(PapelDaFonte.Est, TipoLido.Piso, estrutural, espessuraMm));
+            Assert.Equal("Piso", Lidas(PapelDaFonte.Arq, TipoLido.Piso, estrutural, espessuraMm));
         }
 
         // Referência
 
         [Theory]
         [InlineData(CategoriaDoPrisma.Laje, "Laje 1234")]
+        [InlineData(CategoriaDoPrisma.LajeSuposta, "Laje 1234")]
         [InlineData(CategoriaDoPrisma.Viga, "Viga 1234")]
         [InlineData(CategoriaDoPrisma.Pilar, "Pilar 1234")]
         [InlineData(CategoriaDoPrisma.ParedeEstrutural, "Parede 1234")]
@@ -152,6 +173,16 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         public void ReferenciaMostraAParteDaSegundaEmDianteEONomeDoVinculo(int parte, string fonte, string esperada)
         {
             Assert.Equal(esperada, RegrasDaLeitura.Referencia(CategoriaDoPrisma.Pilar, "1234", parte, fonte));
+        }
+
+        [Theory]
+        [InlineData("Laje 1234", "Laje 1234")]
+        [InlineData("Laje 1234, parte 2", "Laje 1234")]
+        [InlineData("Laje 1234, parte 12 (Estrutura)", "Laje 1234 (Estrutura)")]
+        [InlineData("Porta ou janela 1234, parte 2 (Bloco A, parte 2)", "Porta ou janela 1234 (Bloco A, parte 2)")] // o nome do vínculo fica
+        public void ReferenciaSemAParteEhADoElemento(string referencia, string esperada)
+        {
+            Assert.Equal(esperada, RegrasDaLeitura.SemParte(referencia));
         }
 
         // Vaga

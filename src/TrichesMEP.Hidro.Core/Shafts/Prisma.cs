@@ -3,7 +3,12 @@ using TrichesMEP.Hidro.Core.Geometria;
 
 namespace TrichesMEP.Hidro.Core.Shafts
 {
-    public enum CategoriaDoPrisma { Laje, Viga, Pilar, ParedeEstrutural, ParedeLeve, Piso, Forro, PortaOuJanela, Escada, NaoClassificado }
+    /// <summary>LajeSuposta é o piso que pode não ser laje: o modelo não diz que ele é estrutural, ou ele é fino demais. Ela só vale
+    /// onde nenhuma laje a cobre: <see cref="PavimentoLido"/>.</summary>
+    public enum CategoriaDoPrisma
+    {
+        Laje, LajeSuposta, Viga, Pilar, ParedeEstrutural, ParedeLeve, Piso, Forro, PortaOuJanela, Escada, NaoClassificado
+    }
 
     /// <summary>Elemento lido do modelo: uma região em planta, do fundo ao topo, em cotas absolutas.</summary>
     public sealed class Prisma

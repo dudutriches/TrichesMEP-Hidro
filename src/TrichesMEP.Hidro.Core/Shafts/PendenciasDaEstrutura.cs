@@ -1,0 +1,33 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace TrichesMEP.Hidro.Core.Shafts
+{
+    /// <summary>O que falta na estrutura lida, ou é duvidoso nela. Cada texto deixa o resultado "não conferido" e vai direto para a
+    /// janela.</summary>
+    internal static class PendenciasDaEstrutura
+    {
+        private const int PisosNoTexto = 5;
+
+        /// <summary>A laje e as vigas entre os dois pavimentos são o piso de um e o teto do outro: com destino, faltam quando um dos
+        /// lados não as leu.</summary>
+        internal static IEnumerable<string> De(PedidoDeAnalise pedido, bool comDestino)
+        {
+            PavimentoLido analisado = pedido.Analisado, abaixo = comDestino ? pedido.Abaixo : null;
+            if (analisado.LajesDoTeto.Count == 0)
+                yield return "Nenhuma laje do teto lida: o fundo da laje e o contorno do prédio não foram conferidos.";
+            if (analisado.LajesDoPiso.Count == 0 || abaixo?.LajesDoTeto.Count == 0)
+                yield return "Nenhuma laje do piso lida: a borda e as aberturas da laje sob o shaft não foram conferidas" +
+                    (comDestino ? ", e a rota até o destino não foi conferida contra ela." : ".");
+
+            List<string> supostas = analisado.LajesDoTeto.Concat(analisado.LajesDoPiso)
+                .Concat(abaixo?.LajesDoTeto ?? Array.Empty<Prisma>()).Where(l => l.Categoria == CategoriaDoPrisma.LajeSuposta)
+                .Select(l => RegrasDaLeitura.SemParte(l.Referencia)).Distinct().ToList();
+            if (supostas.Count > 0)
+                yield return $"Pisos que podem não ser laje, contados como laje por falta de outra no lugar: {supostas.Count} " +
+                    $"({string.Join(", ", supostas.Take(PisosNoTexto))}{(supostas.Count > PisosNoTexto ? "…" : "")}). " +
+                    "Confira neles o fundo da laje e o contorno.";
+        }
+    }
+}
