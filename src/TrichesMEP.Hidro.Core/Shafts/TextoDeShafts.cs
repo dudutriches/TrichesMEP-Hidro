@@ -45,8 +45,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             DimensoesDoShaft menor = DimensoesDoShaft.MenorQueEncosta(prumadas);
             // Para cima: digitado como está escrito, o tamanho já tem a folga.
             string Tamanho(double mm) => Metros(Math.Ceiling(Medida.SemRuido(mm)), "0.###");
-            return $"Shaft justo: há tubo a menos de {Metros(folgaMm, "0.##")} m da borda, e ela não encosta em viga, pilar nem parede " +
-                $"estrutural. Para encostar, use {Tamanho(menor.LarguraMm)} × {Tamanho(menor.ProfundidadeMm)} m ou mais.";
+            return $"Shaft justo: há tubo a menos de {Metros(folgaMm, "0.##")} m da borda, e a borda perto do tubo não encosta em viga, " +
+                $"pilar nem parede estrutural. Para encostar, use {Tamanho(menor.LarguraMm)} × {Tamanho(menor.ProfundidadeMm)} m ou mais.";
         }
 
         /// <summary>O apoio e a face, que é para onde olha a frente do shaft: norte é +Y do modelo, e leste, +X.</summary>

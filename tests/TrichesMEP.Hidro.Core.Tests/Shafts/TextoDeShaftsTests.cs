@@ -78,8 +78,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [InlineData(2, 110, 370, 130, "0,31 × 0,17")]
         [InlineData(3, 114.3, 460, 210, "0,463 × 0,175")] // 462,9 × 174,3 mm: para cima, senão o tamanho escrito ainda seria justo
         public void TamanhoJustoDizOMenorQueEncostaNaEstrutura(int tubos, double externoMm, double larguraMm, double profundidadeMm,
-            string menor) => Assert.Equal("Shaft justo: há tubo a menos de 0,03 m da borda, e ela não encosta em viga, pilar nem parede " +
-                $"estrutural. Para encostar, use {menor} m ou mais.", DoTamanhoJusto(tubos, externoMm, larguraMm, profundidadeMm));
+            string menor) => Assert.Equal("Shaft justo: há tubo a menos de 0,03 m da borda, e a borda perto do tubo não encosta em viga, " +
+                $"pilar nem parede estrutural. Para encostar, use {menor} m ou mais.",
+                DoTamanhoJusto(tubos, externoMm, larguraMm, profundidadeMm));
 
         [Theory]
         [InlineData(1, 110, 210, 210)] // o sugerido

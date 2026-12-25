@@ -49,7 +49,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
             var escadas = analisado.Da(CategoriaDoPrisma.Escada).Concat(DoPavimento(abaixo, CategoriaDoPrisma.Escada));
             var obstaculos = analisado.Da(CategoriaDoPrisma.Pilar, CategoriaDoPrisma.ParedeEstrutural, CategoriaDoPrisma.ParedeLeve,
-                CategoriaDoPrisma.NaoClassificado).Where(e => !EhParedeFina(e));
+                CategoriaDoPrisma.NaoClassificado).Where(e => !EhParedeFina(e)).ToList();
             // Até o nível do analisado, para contar também a que cabe na espessura do piso. A viga só conta sem destino, quando a
             // prumada continua descendo: com ele, a rota é que passa por ela.
             var estruturaAbaixo = (abaixo?.EstruturaNoTeto ?? Array.Empty<Prisma>())
