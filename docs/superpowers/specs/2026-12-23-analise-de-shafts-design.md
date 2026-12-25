@@ -142,25 +142,27 @@ Sugestão editável, com os tubos em fila: largura = soma dos diâmetros externo
 
 ### Rota
 
-- Grade de 100 mm com passos retos e a 45°, portada do roteador do estudo. O menor caminho não garante o menor número de curvas; a rota é estudo, não traçado executivo. Ela termina numa célula livre dentro do shaft ou, se ele for estreito e nenhuma couber, a até 100 mm dele. [chamada do Claude]
+- Grade de 100 mm com passos retos e a 45°, portada do roteador do estudo. Entre caminhos iguais, vale o de menos curvas, e a quina sai em duas curvas de 45° quando a folga deixa. Ainda assim, o menor caminho não garante o menor número de curvas; a rota é estudo, não traçado executivo. Ela termina numa célula livre dentro do shaft ou, se ele for estreito e nenhuma couber, a até 100 mm dele. [chamada do Claude]
 - Pilar, parede estrutural, área sem tubo e escada modelada bloqueiam. Parede da ARQ no entreforro não bloqueia, mas é contada como travessia.
 - A rota fica sob o edifício: dentro do contorno externo da laje do teto, com a mesma tolerância entre painéis, e a até 100 m das prumadas. [chamada do Claude]
 - Área sem shaft e sem tubo vale nos dois trechos, porque escada e elevador atravessam pavimentos. Área sem shaft vale só no pavimento analisado. A vaga vale no analisado e, sem destino, também no de baixo, por onde a prumada continua descendo; com destino, o tubo corre no teto de baixo, e a vaga de lá não atrapalha. [usuario]
-- **Prumada em célula bloqueada**, por estar junto a pilar ou parede: a rota começa na célula livre mais próxima, até 500 mm, com aviso. Se não houver, nem com o forro 300 mm mais baixo, a análise para antes das rotas e nomeia todas as prumadas presas. [usuario] Ela também para quando nenhum destino tem espaço livre para o tubo.
-- Todo obstáculo cresce o raio externo do tubo mais 30 mm de folga.
+- **Prumada em célula bloqueada**, por estar junto a pilar ou parede: a rota começa na célula livre mais próxima, até 500 mm, com aviso. Vale a mais próxima a que o tubo chega sem atravessar nada, e os 500 mm contam pelo caminho (24/12/2026, a pedido dele na auditoria). O aviso sai quando, onde a prumada está, falta ao tubo a folga de 30 mm, e não quando só o centro da célula é bloqueado (decisão da auditoria, a confirmar). Se não houver célula assim, nem com o forro 300 mm mais baixo, a análise para antes das rotas e nomeia todas as prumadas presas. [usuario] Ela também para quando nenhum destino tem espaço livre para o tubo.
+- **Da prumada à primeira célula**, o tubo guarda de cada obstáculo os 30 mm de folga ou, do que já está mais perto da prumada, a distância que ela tem: ele segue ao lado ou se afasta, e nunca chega mais perto. De dentro de um obstáculo, sai uma vez só, ou por baixo quando sobra altura. Num nicho, pode virar uma vez. A regra é a mesma para tudo o que bloqueia ou limita a altura. (24/12/2026, a pedido dele na auditoria)
+- Todo obstáculo cresce o raio externo do tubo mais 30 mm de folga. A conta vale para o tubo inteiro, e não só no centro das células: também entre dois centros e da última célula ao lugar do tubo no shaft ou à borda do destino. (24/12/2026, a pedido dele na auditoria)
+- **Chegada ao shaft:** os tubos descem em fila, centrados, e a ordem só se decide no lançamento. A célula só serve quando o tubo alcança com folga todos os lugares que pode ter na fila, e a viga ou a laje mais baixa sobre eles limita a altura já nessa célula, onde o forro ainda conta. No shaft mais justo, a folga até a escada e a área sem tubo é a distância do tubo à borda, menor que 30 mm. [chamada do Claude]
 - A viga limita a altura do tubo. Ela só bloqueia quando não sobra altura entre o fundo dela e o forro. Pilar, parede estrutural ou elemento não classificado que não desce até o forro segue a mesma regra e entra na contagem de vigas. [chamada do Claude]
-- Na partida, a viga só limita o eixo quando encosta no tubo, porque a prumada já desce ao lado dela. [chamada do Claude]
-- Trecho 1: uma rota de cada prumada ao shaft. Trecho 2: uma rota do shaft ao destino, com o maior DN e a maior declividade do grupo. Se as prumadas são de redes diferentes, segue um tubo por rede: o comprimento do trecho 2 conta uma vez por rede, com a rota e a sobra de um tubo só, e a análise pede para conferir se eles cabem lado a lado no entreforro. [usuario]
+- Na partida, a viga, a laje mais baixa e o que não desce até o forro só limitam o eixo quando encostam no tubo da prumada ou quando ele não se afasta delas, porque a prumada já desce ao lado. [chamada do Claude]
+- Trecho 1: uma rota de cada prumada ao shaft. Trecho 2: uma rota do shaft ao destino, com o maior DN e a maior declividade do grupo. Se as prumadas são de redes diferentes, segue um tubo por rede: o comprimento do trecho 2 conta uma vez por rede, com a rota e a sobra de um tubo só, e a análise pede para conferir se eles cabem lado a lado no entreforro. [usuario] Com mais de uma prumada com rota, ela avisa que cada rota é calculada sozinha e diz quantos milímetros os tubos pedem lado a lado: os diâmetros externos e 30 mm entre eles e nas pontas. [chamada do Claude]
 - Para não ficar preso ao caminho curto e apertado, a busca guarda em cada ponto mais de uma chegada: a mais curta e as mais longas que ganham mais de 10 mm de altura ou de sobra. Vale a rota viável mais curta; entre rotas com até 20 cm de diferença, que a grade não distingue, vale a de maior sobra. A grade e o ganho mínimo não esgotam todas as combinações; por isso, o descarte diz "nenhuma rota com queda encontrada". [chamada do Claude]
 
 ### Queda
 
 - **DN do desvio:** no mínimo 100 para esgoto, gordura e serviço. [NBR 8160, 5.1.3.2 b e Tabela 7]
 - **Declividade:** `DeclividadeRamal.MinimoUsual`, editável para cima, até 5%. [NBR 8160, 4.2.5.2]
-- **Eixo na partida:** fundo da laje − (raio externo + 80 mm para a curva). Os 80 mm são editáveis; abaixo de 30, valem os 30 mm de folga da laje. O trecho 2 parte da laje do pavimento analisado com a mesma regra. [chamada do Claude]
+- **Eixo na partida:** fundo da laje − (raio externo + 80 mm para a curva), ou mais baixo, se o caminho até a primeira célula pede: a laje rebaixada ou a viga que encosta no tubo já o limita ali. Os 80 mm são editáveis; abaixo de 30, valem os 30 mm de folga da laje. O trecho 2 parte da laje do pavimento analisado com a mesma regra: vale a laje mais baixa sobre a fila de tubos, e a queda até a primeira célula já conta. [chamada do Claude]
 - **Eixo mais baixo permitido:** topo do forro + raio externo + 30 mm.
-- **Perfil:** o eixo desce com a declividade e nunca volta a subir. Sob laje ou viga, fica no máximo em fundo do elemento − raio externo − 30 mm.
-- **Sobra de queda:** menor distância, ao longo da rota, entre o eixo e o eixo mais baixo permitido. De 0 a 20 mm, o local recebe aviso. [chamada do Claude]
+- **Perfil:** o eixo desce com a declividade e nunca volta a subir. Sob laje ou viga, fica no máximo em fundo do elemento − raio externo − 30 mm, e o tubo já chega a essa altura quando entra na folga do elemento. Depois de um forro mais alto, ele só desce quando sai de cima dele.
+- **Sobra de queda:** menor distância, ao longo do tubo inteiro, entre o eixo e o eixo mais baixo permitido. Da última célula em diante, dentro do shaft, não há forro, e a queda dali não tira sobra. De 0 a 20 mm, o local recebe aviso. [chamada do Claude]
 - **Rebaixo do forro:** a prumada que não chega a um local com o forro de hoje é traçada de novo até ele, com o forro do pavimento analisado, lido ou informado, 300 mm mais baixo. Se chega, o local fica na lista com a sobra negativa, que é quanto falta, e com o aviso "O forro teria de baixar 136 mm.", arredondado para cima ao milímetro. Ele pode ser inserido. Se nem assim chega, o local é descartado. Quem já tem rota fica com ela. O forro do pavimento de baixo não baixa: sem queda até o destino, o local é descartado. [usuario]
 - **Entreforro de baixo:** quando a saída do tubo não cabe no maior entreforro do pavimento de baixo, a análise avisa quanto falta. [chamada do Claude]
 
@@ -271,16 +273,20 @@ O repositório é público: código, testes e documentos não citam cliente nem 
 
 - Laje intermediária, como a de mezanino, não é lida como laje do teto nem do piso, e o local sob ela sai sem aviso.
 - Parede e pilar curvos só dão local na lista quando a corda da leitura comporta o shaft. Nos outros, use Meu ponto, que encosta neles.
-- Abertura da laje a menos de 5 cm de outra laje ou de viga conta como laje: o shaft que entra até 5 cm nela sai sem o aviso de abertura.
+- Pilar, parede e laje curvos entram na conta com cordas de até 5 mm de flecha: a folga até a curva pode ser de 25 mm, e não de 30. Com 1 mm de flecha, o cálculo fica 21% mais lento numa fachada em arco, e a lista pode perder os locais da parede curva.
+- Abertura da laje a menos de 5 cm de outra laje ou de viga conta como laje: o shaft que passa até 5 cm da borda dessa laje ou viga, por cima da abertura, sai sem o aviso de abertura.
 - Quando o limite da faixa de 5 cm corre por dentro do shaft (vão de quase 10 cm entre painéis, ou borda de laje a 5 cm da borda do shaft), conferir um local de 0,53 × 0,21 m custa perto de 0,3 ms por ponto do contorno da laje: 65 ms com 200 pontos, 0,8 s com 2000. Com 1 m de largura, o dobro.
 - Pelo recuo de contato (encostar não é sobrepor), o tubo pode ficar até 1 mm mais perto da estrutura que os 30 mm de folga. Nessa faixa, a nota do shaft justo aparece e o local encostado ainda é aprovado.
 - A viga no meio do pavimento reprova com "Ocupado por V…" também quando fica fora do shaft justo, a menos de 3 cm do tubo.
 - Sem laje lida, a rota pode passar até 300 mm fora do piso. Numa grade muito grande, o cálculo só cancela entre etapas.
 - A sobra pode variar centímetros entre rotas que a grade não distingue.
+- Dentro de um passo da grade, a conta não segue a queda do tubo. A sobra mostrada pode passar da exata em até a queda de dois passos, 2,8 mm para cada 1% de declividade. A folga sob viga ou laje mais baixa pode ficar até 1,2 mm abaixo dos 30, a 2%.
+- A busca pode não ver passagem de menos de 27 cm (32 no DN 150): são o tubo, a folga dos dois lados e uma célula da grade. O descarte por falta de rota diz o número.
 - Os passos na face partem do início dela. Alas espelhadas recebem locais deslocados de até 125 mm.
 - A ordem da lista é mais fina que o ruído da grade. Um deslocamento do prédio de poucos centímetros pode trocar o primeiro lugar por outro parecido.
-- A rota pode virar 90 graus numa quina, onde a norma pede duas curvas de 45.
-- O comprimento não inclui ventilação do desvio, inspeção nem o dimensionamento do tubo.
+- A rota ainda pode virar 90 graus onde a folga ou a altura não deixam a diagonal; a norma pede duas curvas de 45.
+- A rota não garante a montagem. As curvas, as conexões e as descidas curtas não são conferidas, e duas viradas podem ficar perto demais para as peças. O perfil é o mais alto possível: o tubo pode correr mais baixo dentro da sobra. Cada rota é calculada sozinha, e duas podem passar pelo mesmo lugar.
+- O comprimento não inclui ventilação do desvio, inspeção nem o dimensionamento do tubo. Também não inclui o pedaço do centro da última célula ao lugar do tubo no shaft: nos três estudos reais, 112 mm na mediana e 1.015 mm no pior caso. Somar esse pedaço é decisão do dono, em aberto.
 
 ## Fica para depois
 
