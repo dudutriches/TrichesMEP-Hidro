@@ -928,12 +928,12 @@ internal sealed class JanelaShafts : Window
 // No Core, com xUnit, como TextoTracadoRamal: a janela só mostra.
 public static class TextoDeShafts
 {
-    public static string DoMotivo(LocalAnalisado local);   // um texto por motivo de descarte, com a referência; nulo no local viável
+    public static string DoMotivo(LocalAnalisado local);   // um texto por motivo de descarte: a causa, com a referência, e o que resolve; nulo no local viável
     public static string DaLinha(LocalAnalisado local);    // "12,4 m   0 vigas   sobra 15 cm"; negativa, sai com o número do aviso: −136 mm
 }
 ```
 
-Textos que a especificação exige: sem rota diz o que conferir no caminho, que é tudo o que a grade bloqueia, e termina com "A busca pode não ver passagem de menos de 27 cm.", com o número da grade (2 × `alcance` + 100 mm); sem queda diz "nenhuma rota com queda encontrada" e manda escolher um lugar mais perto da prumada ou, até o destino, baixar o forro do pavimento de baixo; nunca manda subir o forro, que tira queda, nem baixar a declividade, que pode ferir a norma; viga do piso, estrutura de baixo e viga no meio do pavimento mandam mudar o shaft de lugar e, quando a análise confere que resolve, aumentar a profundidade dele. A `Referencia` muda de sentido com o motivo (elemento, código de shaft, nome de prumada, a laje de que o local sai ou "destino"), e é `DoMotivo` que a põe na frase.
+Textos que a especificação exige: sem rota diz o que conferir no caminho, que é tudo o que a grade bloqueia, e termina com "A busca pode não ver passagem de menos de 27 cm.", com o número da grade (2 × `alcance` + 100 mm); sem queda diz "nenhuma rota com queda encontrada" e manda escolher um lugar mais perto da prumada ou, até o destino, baixar o forro do pavimento de baixo; nunca manda subir o forro, que tira queda, nem baixar a declividade, que pode ferir a norma; viga do piso, estrutura de baixo e viga no meio do pavimento mandam mudar o shaft de lugar e, quando a análise confere que resolve, aumentar a profundidade dele. A coluna Situação da lista é estreita e mostra só a causa: o que fazer sai no detalhe da linha e em Descartados. A `Referencia` muda de sentido com o motivo (elemento, código de shaft, nome de prumada, a laje de que o local sai ou "destino"), e é `DoMotivo` que a põe na frase.
 
 - [ ] **Step 1: testes que falham.** Em `IsolamentoDeSessoesTests`, cada comando da lista exige também `SessaoShafts.EncerrarSeAtiva()`; `EstudosPreliminares.cs` entra na lista; `AnalisarShafts.cs` exige encerrar as outras duas antes de `SessaoShafts.Iniciar(`. Em `JanelaShaftsTests`:
   - `SemPeDireitoAnalisarFicaDesligado`;
@@ -942,7 +942,7 @@ Textos que a especificação exige: sem rota diz o que conferir no caminho, que 
   - `ListaVaziaMostraOMotivoMaisFrequente`;
   - `DesatualizadoDesligaInserir`.
 
-  Em `TextoDeShaftsTests`, no Core: `LinhaMostraComprimentoVigasESobra` ("12,4 m", "0 vigas", "sobra 15 cm") e `CadaMotivoTemOSeuTexto`, com um caso por motivo de descarte.
+  Em `TextoDeShaftsTests`, no Core: `LinhaMostraComprimentoVigasESobra` ("12,4 m", "0 vigas", "sobra 15 cm") e `CadaMotivoDizACausaEOQueFazer`, com um caso por motivo de descarte.
 - [ ] **Step 2:** rodar os testes do add-in. Esperado: falham os novos.
 - [ ] **Step 3:** implementar a janela da seção "Uso" da spec, em coluna única, com os três níveis e o papel de cada fonte corrigíveis, lista ordenável por qualquer coluna, com nomes de automação nos campos e uso completo pelo teclado. Cada altura informada tem a sua opção "Usar em todo o pavimento": uma para o pé-direito e outra para a altura até a laje. Lista vazia mostra o motivo mais frequente entre os descartados. Uma linha fixa diz: "O comprimento não inclui ventilação do desvio, inspeção nem dimensionamento do tubo. A rota é um estudo: as curvas e as conexões se conferem no lançamento."
 - [ ] **Step 4:** implementar a sessão:

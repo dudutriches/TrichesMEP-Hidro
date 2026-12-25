@@ -112,8 +112,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return string.Join(EntrePartes, partes);
         }
 
-        /// <summary>O que o usuário precisa saber antes de marcar: o motivo do reprovado e, na linha de baixo, o já inserido, o
-        /// forro, o não conferido e a quantidade de avisos. Nulo quando não há nada a dizer.</summary>
+        /// <summary>O que o usuário precisa saber antes de marcar: a causa do reprovado e, na linha de baixo, o já inserido, o
+        /// forro, o não conferido e a quantidade de avisos. A coluna é estreita, e o que fazer fica para o detalhe. Nulo quando
+        /// não há nada a dizer.</summary>
         public static string DaSituacao(LocalAnalisado local, bool conferido)
         {
             var marcas = new List<string>();
@@ -121,44 +122,62 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (SobraInteiraMm(local) < 0) marcas.Add("forro mais baixo");
             if (!conferido) marcas.Add("não conferido");
             if (local.Avisos.Count > 0) marcas.Add(Quantos(local.Avisos.Count, "aviso"));
-            string motivo = DoMotivo(local);
-            if (marcas.Count == 0) return motivo;
-            return (motivo == null ? "" : motivo + "\n") + string.Join(", ", marcas);
+            string causa = DaCausa(local.Verificacao);
+            if (marcas.Count == 0) return causa;
+            return (causa == null ? "" : causa + "\n") + string.Join(", ", marcas);
         }
 
-        /// <summary>Por que o local foi reprovado. Nulo no viável.</summary>
+        /// <summary>Por que o local foi reprovado e, quando há, o que resolve. Nulo no viável.</summary>
         public static string DoMotivo(LocalAnalisado local)
         {
-            string referencia = local.Verificacao.Referencia;
+            string causa = DaCausa(local.Verificacao), acao = DaAcao(local.Verificacao);
+            return acao == null ? causa : $"{causa} {acao}";
+        }
+
+        private static string DaCausa(VerificacaoDoLocal verificacao)
+        {
+            string referencia = verificacao.Referencia;
             // O código do shaft aprovado pode estar vazio na família.
             bool semReferencia = string.IsNullOrEmpty(referencia), noDestino = referencia == AnaliseDeShafts.Destino;
-            DimensoesDoShaft queResolve = local.Verificacao.TamanhoQueResolve;
-            string ImpedeADescida(string onde) => $"{referencia}, {onde}, impede a descida. Mude o shaft de lugar" +
-                (queResolve == null ? "." : " ou aumente a profundidade dele.");
-            return local.Verificacao.Motivo switch
+            string ImpedeADescida(string onde) => $"{referencia}, {onde}, impede a descida.";
+            return verificacao.Motivo switch
             {
                 MotivoDeDescarte.ForaDaLaje => $"Fora da {referencia ?? "laje"}.",
                 MotivoDeDescarte.AreaSemShaft => semReferencia
                     ? "Em área sem shaft, marcada na planta ou vaga do modelo." : $"Sobre {referencia}.",
-                MotivoDeDescarte.Obstruido => local.Verificacao.NoMeioDoPavimento ? ImpedeADescida("no meio do pavimento")
+                MotivoDeDescarte.Obstruido => verificacao.NoMeioDoPavimento ? ImpedeADescida("no meio do pavimento")
                     : $"Ocupado por {(semReferencia ? "um shaft aprovado" : referencia)}.",
                 MotivoDeDescarte.PortaOuJanela =>
                     $"Na frente de {referencia}, a menos de {Centimetros(GeradorDeCandidatos.FrenteDoVaoMm)}.",
                 MotivoDeDescarte.VigaDoPiso => ImpedeADescida("na laje do pavimento"),
                 MotivoDeDescarte.EstruturaAbaixo => ImpedeADescida("no pavimento de baixo"),
-                MotivoDeDescarte.SemFolga => $"{referencia} fica a menos de {Centimetros(GradeDeRotas.FolgaDeObstaculoMm)} do tubo." +
-                    (queResolve == null ? "" : $" Um shaft de {DoTamanho(queResolve)} ou mais guarda essa folga."),
-                MotivoDeDescarte.SemRota => (noDestino
-                    ? $"Nenhuma rota do shaft até o destino. Confira no caminho, no {AnaliseDeShafts.PavimentoDeBaixo}, "
-                    : $"Nenhuma rota de {referencia} até o shaft. Confira no caminho ") + OQueFechaOCaminho + "." +
-                    DaPassagem(local.Verificacao.PassagemGarantidaMm),
+                MotivoDeDescarte.SemFolga => $"{referencia} fica a menos de {Centimetros(GradeDeRotas.FolgaDeObstaculoMm)} do tubo.",
+                MotivoDeDescarte.SemRota => noDestino
+                    ? "Nenhuma rota do shaft até o destino." : $"Nenhuma rota de {referencia} até o shaft.",
+                MotivoDeDescarte.SemQueda => noDestino ? "Nenhuma rota com queda encontrada até o destino."
+                    : $"Nenhuma rota com queda encontrada para {referencia}, nem com o forro " +
+                        $"{Centimetros(AnaliseDeShafts.RebaixoMaximoDoForroMm)} mais baixo.",
+                _ => null,
+            };
+        }
+
+        /// <summary>O que fazer, sem prometer o que a conta não garante. Nulo quando o lugar é que não serve.</summary>
+        private static string DaAcao(VerificacaoDoLocal verificacao)
+        {
+            DimensoesDoShaft queResolve = verificacao.TamanhoQueResolve;
+            bool noDestino = verificacao.Referencia == AnaliseDeShafts.Destino;
+            if (verificacao.NoMeioDoPavimento || verificacao.Motivo is MotivoDeDescarte.VigaDoPiso or MotivoDeDescarte.EstruturaAbaixo)
+                return $"Mude o shaft de lugar{(queResolve == null ? "" : " ou aumente a profundidade dele")}.";
+            return verificacao.Motivo switch
+            {
+                MotivoDeDescarte.SemFolga => queResolve == null ? null : $"Um shaft de {DoTamanho(queResolve)} ou mais guarda essa folga.",
+                MotivoDeDescarte.SemRota => $"Confira no caminho{(noDestino ? $", no {AnaliseDeShafts.PavimentoDeBaixo}," : "")} " +
+                    $"{OQueFechaOCaminho}.{DaPassagem(verificacao.PassagemGarantidaMm)}",
                 // O forro mais alto só tira queda, e a declividade menor pode ferir a norma. Mais perto do destino, uma viga baixa
                 // ainda pode deixar o tubo sem queda: o que sempre resolve é baixar o forro.
                 MotivoDeDescarte.SemQueda => noDestino
-                    ? "Nenhuma rota com queda encontrada até o destino. Baixe o forro do " +
-                        $"{AnaliseDeShafts.PavimentoDeBaixo} ou tente um lugar mais perto do destino."
-                    : $"Nenhuma rota com queda encontrada para {referencia}, nem com o forro " +
-                        $"{Centimetros(AnaliseDeShafts.RebaixoMaximoDoForroMm)} mais baixo. Escolha um lugar mais perto da prumada.",
+                    ? $"Baixe o forro do {AnaliseDeShafts.PavimentoDeBaixo} ou tente um lugar mais perto do destino."
+                    : "Escolha um lugar mais perto da prumada.",
                 _ => null,
             };
         }

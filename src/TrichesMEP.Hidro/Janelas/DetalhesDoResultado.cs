@@ -46,7 +46,8 @@ namespace TrichesMEP.Hidro.Janelas
         {
             if (local == null)
             {
-                Preencher(_detalhe, "Detalhe", new[] { BlocoDeTexto.Nota("Escolha uma linha para ver avisos, vigas e paredes.") });
+                Preencher(_detalhe, "Detalhe", new[]
+                    { BlocoDeTexto.Nota("Escolha uma linha para ver avisos, vigas, paredes e, no reprovado, o que fazer.") });
                 return;
             }
             var textos = new List<string>(local.Avisos);

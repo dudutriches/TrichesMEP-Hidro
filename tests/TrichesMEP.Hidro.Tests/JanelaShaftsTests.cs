@@ -808,6 +808,18 @@ namespace TrichesMEP.Hidro.Tests
         });
 
         [Fact]
+        public void OReprovadoDizACausaNaLinhaEOQueFazerNoDetalhe() => NaJanela(janela =>
+        {
+            const string causa = "Nenhuma rota de Esgoto 501 até o shaft.";
+            janela.Mostrar(Resultado(new[] { Reprovado("Pilar 1", MotivoDeDescarte.SemRota, "Esgoto 501") }));
+            Assert.Equal(causa, janela.Celulas(janela.Lista)[0][6]);
+            Assert.Contains("Escolha uma linha para ver avisos, vigas, paredes e, no reprovado, o que fazer.", janela.Texto);
+            Assert.DoesNotContain("Confira no caminho", janela.Texto);
+            janela.Selecionar(janela.Lista, 0);
+            Assert.Contains(causa + " Confira no caminho ", janela.Texto);
+        });
+
+        [Fact]
         public void PendenciasEAvisosFicamSeparados() => NaJanela(janela =>
         {
             janela.Mostrar(Resultado(new[] { Viavel("Pilar 1") }, null, "Elemento 7 ilegível.", "Nenhuma viga foi lida."));

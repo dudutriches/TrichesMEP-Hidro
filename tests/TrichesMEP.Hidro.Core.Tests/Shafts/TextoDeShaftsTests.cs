@@ -202,27 +202,31 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         public void ViavelNaoTemMotivo() => Assert.Null(TextoDeShafts.DoMotivo(Viavel()));
 
         [Theory]
-        [InlineData(MotivoDeDescarte.ForaDaLaje, "laje do pavimento", "Fora da laje do pavimento.")]
-        [InlineData(MotivoDeDescarte.ForaDaLaje, "laje do teto", "Fora da laje do teto.")]
-        [InlineData(MotivoDeDescarte.ForaDaLaje, null, "Fora da laje.")]
-        [InlineData(MotivoDeDescarte.AreaSemShaft, null, "Em área sem shaft, marcada na planta ou vaga do modelo.")]
-        [InlineData(MotivoDeDescarte.AreaSemShaft, "Escada 77", "Sobre Escada 77.")]
-        [InlineData(MotivoDeDescarte.Obstruido, "SH-02", "Ocupado por SH-02.")]
-        [InlineData(MotivoDeDescarte.PortaOuJanela, "Porta 55", "Na frente de Porta 55, a menos de 60 cm.")]
-        [InlineData(MotivoDeDescarte.VigaDoPiso, "Viga 9", "Viga 9, na laje do pavimento, impede a descida. Mude o shaft de lugar.")]
-        [InlineData(MotivoDeDescarte.EstruturaAbaixo, "Pilar 3",
-            "Pilar 3, no pavimento de baixo, impede a descida. Mude o shaft de lugar.")]
-        [InlineData(MotivoDeDescarte.SemFolga, "Pilar 4", "Pilar 4 fica a menos de 3 cm do tubo.")]
-        [InlineData(MotivoDeDescarte.SemRota, "Esgoto 12", "Nenhuma rota de Esgoto 12 até o shaft. Confira no caminho a laje, o forro, " +
-            "viga, pilar, parede estrutural, modelo genérico, escada e área sem tubo.")]
-        [InlineData(MotivoDeDescarte.SemRota, "destino", "Nenhuma rota do shaft até o destino. Confira no caminho, no pavimento de " +
+        [InlineData(MotivoDeDescarte.ForaDaLaje, "laje do pavimento", "Fora da laje do pavimento.", "")]
+        [InlineData(MotivoDeDescarte.ForaDaLaje, "laje do teto", "Fora da laje do teto.", "")]
+        [InlineData(MotivoDeDescarte.ForaDaLaje, null, "Fora da laje.", "")]
+        [InlineData(MotivoDeDescarte.AreaSemShaft, null, "Em área sem shaft, marcada na planta ou vaga do modelo.", "")]
+        [InlineData(MotivoDeDescarte.AreaSemShaft, "Escada 77", "Sobre Escada 77.", "")]
+        [InlineData(MotivoDeDescarte.Obstruido, "SH-02", "Ocupado por SH-02.", "")]
+        [InlineData(MotivoDeDescarte.PortaOuJanela, "Porta 55", "Na frente de Porta 55, a menos de 60 cm.", "")]
+        [InlineData(MotivoDeDescarte.VigaDoPiso, "Viga 9", "Viga 9, na laje do pavimento, impede a descida.", " Mude o shaft de lugar.")]
+        [InlineData(MotivoDeDescarte.EstruturaAbaixo, "Pilar 3", "Pilar 3, no pavimento de baixo, impede a descida.",
+            " Mude o shaft de lugar.")]
+        [InlineData(MotivoDeDescarte.SemFolga, "Pilar 4", "Pilar 4 fica a menos de 3 cm do tubo.", "")]
+        [InlineData(MotivoDeDescarte.SemRota, "Esgoto 12", "Nenhuma rota de Esgoto 12 até o shaft.", " Confira no caminho a laje, o " +
+            "forro, viga, pilar, parede estrutural, modelo genérico, escada e área sem tubo.")]
+        [InlineData(MotivoDeDescarte.SemRota, "destino", "Nenhuma rota do shaft até o destino.", " Confira no caminho, no pavimento de " +
             "baixo, a laje, o forro, viga, pilar, parede estrutural, modelo genérico, escada e área sem tubo.")]
-        [InlineData(MotivoDeDescarte.SemQueda, "Esgoto 12",
-            "Nenhuma rota com queda encontrada para Esgoto 12, nem com o forro 30 cm mais baixo. Escolha um lugar mais perto da prumada.")]
-        [InlineData(MotivoDeDescarte.SemQueda, "destino", "Nenhuma rota com queda encontrada até o destino. Baixe o forro do pavimento " +
-            "de baixo ou tente um lugar mais perto do destino.")]
-        public void CadaMotivoDizOQueCausou(MotivoDeDescarte motivo, string referencia, string esperado) =>
-            Assert.Equal(esperado, TextoDeShafts.DoMotivo(Reprovado(motivo, referencia)));
+        [InlineData(MotivoDeDescarte.SemQueda, "Esgoto 12", "Nenhuma rota com queda encontrada para Esgoto 12, nem com o forro 30 cm " +
+            "mais baixo.", " Escolha um lugar mais perto da prumada.")]
+        [InlineData(MotivoDeDescarte.SemQueda, "destino", "Nenhuma rota com queda encontrada até o destino.", " Baixe o forro do " +
+            "pavimento de baixo ou tente um lugar mais perto do destino.")]
+        public void CadaMotivoDizACausaEOQueFazer(MotivoDeDescarte motivo, string referencia, string causa, string acao)
+        {
+            LocalAnalisado local = Reprovado(motivo, referencia);
+            Assert.Equal(causa + acao, TextoDeShafts.DoMotivo(local));
+            Assert.Equal(causa, TextoDeShafts.DaSituacao(local, conferido: true)); // na coluna estreita da lista, só a causa
+        }
 
         [Theory]
         [InlineData(null)]
