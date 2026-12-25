@@ -1275,10 +1275,12 @@ TrichesMEP.Hidro.Core.Shafts.RedeDaPrumada implements System.IConvertible
 TrichesMEP.Hidro.Core.Shafts.RedeDaPrumada implements System.IFormattable
 TrichesMEP.Hidro.Core.Shafts.RedeDaPrumada type sealed extends System.Enum
 TrichesMEP.Hidro.Core.Shafts.RegiaoEmPlanta method public .ctor(System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Geometria.Ponto] contorno, System.Collections.Generic.IReadOnlyList`1[System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Geometria.Ponto]] furos = null)
+TrichesMEP.Hidro.Core.Shafts.RegiaoEmPlanta method public System.Boolean Cobre(TrichesMEP.Hidro.Core.Geometria.Ponto de, TrichesMEP.Hidro.Core.Geometria.Ponto ate, System.Double alcanceMm)
 TrichesMEP.Hidro.Core.Shafts.RegiaoEmPlanta method public System.Boolean Cobre(TrichesMEP.Hidro.Core.Geometria.Ponto ponto, System.Double alcanceMm)
 TrichesMEP.Hidro.Core.Shafts.RegiaoEmPlanta method public System.Boolean Contem(TrichesMEP.Hidro.Core.Geometria.Ponto ponto)
 TrichesMEP.Hidro.Core.Shafts.RegiaoEmPlanta method public System.Boolean ContemNoContorno(TrichesMEP.Hidro.Core.Geometria.Ponto ponto)
 TrichesMEP.Hidro.Core.Shafts.RegiaoEmPlanta method public System.Boolean Sobrepoe(System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Geometria.Ponto] poligono)
+TrichesMEP.Hidro.Core.Shafts.RegiaoEmPlanta method public System.Double DistanciaMm(TrichesMEP.Hidro.Core.Geometria.Ponto de, TrichesMEP.Hidro.Core.Geometria.Ponto ate)
 TrichesMEP.Hidro.Core.Shafts.RegiaoEmPlanta method public System.Double DistanciaMm(TrichesMEP.Hidro.Core.Geometria.Ponto ponto)
 TrichesMEP.Hidro.Core.Shafts.RegiaoEmPlanta method public special System.Collections.Generic.IReadOnlyList`1[System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Geometria.Ponto]] get_Furos()
 TrichesMEP.Hidro.Core.Shafts.RegiaoEmPlanta method public special System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Geometria.Ponto] get_Contorno()
