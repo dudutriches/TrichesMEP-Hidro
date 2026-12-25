@@ -477,7 +477,7 @@ namespace TrichesMEP.Hidro.Loader.Tests
             var faixa = FaixaDef.Padrao();
             Assert.Equal("TrichesMEP Hidro", faixa.Aba);
             var ids = faixa.Botoes.Select(b => b.Id).ToArray();
-            Assert.Equal(new[] { "EstudosPreliminares", "TracarRamal", "OneClickModelling", "Ventilacao", "FerramentasMep", "CriarJuncoes" }, ids);
+            Assert.Equal(new[] { "EstudosPreliminares", "AnalisarShafts", "TracarRamal", "OneClickModelling", "Ventilacao", "FerramentasMep", "CriarJuncoes" }, ids);
             Assert.Equal(new[] { "Estudos Preliminares", "Modelagem" }, faixa.Paineis);
             Assert.All(faixa.Botoes.Where(b => b.Formato != FaixaDef.FormatoLista),
                 botao => Assert.Equal(FaixaDef.PrefixoComando + botao.Id, botao.Comando));

@@ -14,6 +14,15 @@ namespace TrichesMEP.Hidro.Loader
     }
 
     [Transaction(TransactionMode.Manual)]
+    public sealed class Cmd_AnalisarShafts : IExternalCommand
+    {
+        public Result Execute(ExternalCommandData commandData, ref string message, ElementSet elements)
+        {
+            return Encaminhador.Executar(App.Comando("AnalisarShafts"), commandData, ref message, elements);
+        }
+    }
+
+    [Transaction(TransactionMode.Manual)]
     public sealed class Cmd_DiagnosticoRede : IExternalCommand
     {
         public Result Execute(ExternalCommandData commandData, ref string message, ElementSet elements)
