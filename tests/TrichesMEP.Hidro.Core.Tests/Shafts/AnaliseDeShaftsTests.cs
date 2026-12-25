@@ -278,7 +278,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
         [Theory]
         [InlineData(100, 2850, new[] { 108, 110, 110, 116 })]
-        [InlineData(150, 2800, new[] { 107, 110, 112, 118 })]
+        [InlineData(150, 2800, new[] { 107, 110, 112, 117 })]
         public void EntreforroQueNaoDaPartidaPedeRebaixoDoForro(double dnMm, double topoDoForroMm, int[] rebaixosMm)
         {
             // Nenhuma célula do pavimento é livre: faltam 70 mm já na saída, e mais 10 por metro até cada face do pilar.
@@ -314,7 +314,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             LocalAnalisado local = ViavelDoUsuario(Pedido(predio, dimensoes: new DimensoesDoShaft(370, 210),
                 prumadas: new[] { Prumada("TQ-1", 1050, 1050), Prumada("TQ-2", 9050, 1050) }, usuario: new[] { new Ponto(7050, 1050, 0) }));
 
-            Assert.InRange(local.ComprimentoMm.Value, 14977, 14979);
+            Assert.InRange(local.ComprimentoMm.Value, 14860, 14862);
             Assert.Equal(-5, local.SobraMm.Value, 6);
             Assert.Equal("O forro teria de baixar 5 mm.", RebaixoNosAvisos(local));
         }
@@ -1015,7 +1015,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
         [Theory]
         [InlineData(false, false, 5000)]
-        [InlineData(true, false, 9338)]
+        [InlineData(true, false, 9280)] // 14 diagonais e 73 passos retos: a quina da área em duas curvas de 45 graus
         [InlineData(false, true, 5000)]
         public void AreaSemTuboValeNoPavimentoDeBaixo(bool semTubo, bool semShaft, double trecho2Mm)
         {

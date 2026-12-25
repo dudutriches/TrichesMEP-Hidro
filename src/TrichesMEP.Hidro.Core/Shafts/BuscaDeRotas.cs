@@ -204,7 +204,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     // A fila descartaria depois a chegada que não ganha nada: não entra.
                     if (sobraMm < 0 || Superada(vizinha, eixoMm, sobraMm)) continue;
                     fila.Entrar(new Chegada(vizinha, _chegadas.Count - 1, chegada.DistanciaCentesimos + passoCentesimos, eixoMm, pisoMm,
-                        sobraMm));
+                        sobraMm, direcao, chegada.Curvas + GradeDeRotas.CurvasEntre(chegada.Direcao, direcao)));
                 }
             }
         }

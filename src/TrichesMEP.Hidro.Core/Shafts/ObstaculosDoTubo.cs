@@ -83,11 +83,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return new MedidaDeAltura(EixoSobMm(laje.ValorMm), laje.Origem);
         }
 
-        /// <summary>Falso fora do edifício, onde falta a laje ou o forro e onde o tubo não cabe. A estrutura é a que o rebaixa.</summary>
+        /// <summary>De um ponto do edifício. Falso onde falta a laje ou o forro e onde o tubo não cabe. A estrutura é a que o
+        /// rebaixa.</summary>
         public bool TentarEixo(Ponto ponto, out double minimoMm, out double maximoMm, out string[] estrutura)
         {
             minimoMm = 0; maximoMm = 0; estrutura = null;
-            if (!SobOTeto(ponto) || _semTubo.Any(o => o.Regiao.Cobre(ponto, AlcanceMm))) return false;
+            if (_semTubo.Any(o => o.Regiao.Cobre(ponto, AlcanceMm))) return false;
             MedidaDeAltura forro = EixoSobreOForro(ponto), laje = EixoSobALaje(ponto, AlcanceMm);
             if (forro.Origem == OrigemDaMedida.Ausente || laje.Origem == OrigemDaMedida.Ausente) return false;
             Obstaculo[] acima = _estrutura.Where(o => o.EixoPorCimaMm > forro.ValorMm && o.EixoMaximoMm < laje.ValorMm &&

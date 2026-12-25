@@ -500,12 +500,12 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 Em(1050, 1050)).Ate(Celula(7050));
 
         [Theory]
-        [InlineData(2864, SituacaoDaBusca.ComRota)] // o desvio chega 11,4 mm mais alto
-        [InlineData(2865.361, SituacaoDaBusca.SemQueda)] // 10 mm exatos: a chegada mais longa não é guardada
-        [InlineData(2866, SituacaoDaBusca.SemQueda)] // 9,4 mm
+        [InlineData(2864, SituacaoDaBusca.ComRota)] // o desvio chega 11,9 mm mais alto
+        [InlineData(2865.9468, SituacaoDaBusca.SemQueda)] // 10 mm exatos: a chegada mais longa não é guardada
+        [InlineData(2866, SituacaoDaBusca.SemQueda)] // 9,9 mm
         public void ChegadaMaisLongaSoFicaComMaisDe10mmDeGanho(double fundoDaVigaMm, SituacaoDaBusca esperada)
         {
-            // No shaft, o eixo do desvio estaria em 2749,4, e o do caminho reto, 126 mm abaixo do fundo da viga. Sobre o forro
+            // No shaft, o eixo do desvio estaria em 2749,9, e o do caminho reto, 126 mm abaixo do fundo da viga. Sobre o forro
             // alto, o eixo não pode descer de 2748: só o desvio cabe.
             Assert.Equal(esperada, PelaVigaOuPeloDesvio(fundoDaVigaMm, topoDoForroNoDesvioMm: 2550, topoDoForroAltoMm: 2663).Situacao);
         }
@@ -513,12 +513,12 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Fact]
         public void ChegadaMaisLongaFicaSoPelaAltura()
         {
-            // O forro do desvio, com o topo em 2672, deixa 55 mm de sobra, pouco mais que os 51 a 47 mm do caminho reto junto
-            // à passagem. O eixo do desvio é que chega 74 mm mais alto, e só ele cabe sobre o forro alto, que pede 2720.
+            // O forro do desvio, com o topo em 2672, deixa 56 mm de sobra, pouco mais que os 51 a 47 mm do caminho reto junto
+            // à passagem. O eixo do desvio é que chega 76 mm mais alto, e só ele cabe sobre o forro alto, que pede 2720.
             Rota rota = RotaDe(PelaVigaOuPeloDesvio(fundoDaVigaMm: 2800, topoDoForroNoDesvioMm: 2672, topoDoForroAltoMm: 2635));
             Assert.Empty(rota.Vigas);
-            Assert.InRange(rota.ComprimentoMm, 11600, 11700);
-            Assert.InRange(rota.SobraMm, 31, 32);
+            Assert.InRange(rota.ComprimentoMm, 11505, 11506); // 46 diagonais e 50 passos retos
+            Assert.InRange(rota.SobraMm, 32.9, 33);
         }
 
         [Fact]

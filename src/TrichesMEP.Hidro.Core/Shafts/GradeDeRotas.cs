@@ -14,8 +14,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         private const int DirecoesRetas = 4;
         private const double LadoMm = AlturasDoPavimento.CelulaDaGradeMm;
+        private static readonly double DiagonalMm = LadoMm * Math.Sqrt(2);
         private static readonly int PassoRetoCentesimos = Chegada.Centesimos(LadoMm),
-            PassoDiagonalCentesimos = Chegada.Centesimos(LadoMm * Math.Sqrt(2));
+            PassoDiagonalCentesimos = Chegada.Centesimos(DiagonalMm);
+        private static readonly int[] Rumo = { 0, 4, 2, 6, 1, 7, 3, 5 }; // por direção, em oitavos de volta
         // A 1%, uma rota de 100 m já pediria 1 m de queda.
         private const double AlcanceDasPrumadasMm = 100000;
         // Mais que a diagonal da célula: toda parede cruzada por um passo fica a menos disto do centro de chegada.
@@ -24,7 +26,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private readonly double _origemXMm, _origemYMm;
         private readonly int _colunas, _linhas;
         private readonly int[] _passoNaColuna, _passoNaLinha; // por direção, em células
-        private readonly bool[] _livre;
+        private readonly bool[] _livre, _noPredio;
+        private readonly bool[] _aoLadoDaDiagonal; // a diagonal só passa entre duas destas
         private readonly double[] _eixoMinimoMm, _eixoMaximoMm;
         // Só das células livres que têm viga ou parede.
         private readonly Dictionary<int, string[]> _vigas = new Dictionary<int, string[]>();
@@ -55,7 +58,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
             }
             _passoNaColuna = new[] { 1, -1, 0, 0, 1, 1, -1, -1 };
             _passoNaLinha = new[] { 0, 0, _colunas, -_colunas, _colunas, -_colunas, _colunas, -_colunas };
-            _livre = new bool[_colunas * _linhas];
+            _livre = new bool[_colunas * _linhas]; _noPredio = new bool[_livre.Length];
+            // A face que cruza a diagonal fica a até metade dela de um dos centros, e a que só se aproxima do meio tem quina ali. O tubo
+            // com esse alcance já está conferido: resta não sair do prédio. Com um mais fino, uma chapa caberia entre os centros.
+            _aoLadoDaDiagonal = DoTubo.AlcanceMm >= DiagonalMm / 2 ? _noPredio : _livre;
             _eixoMinimoMm = new double[_livre.Length]; _eixoMaximoMm = new double[_livre.Length];
 
             var avaliada = new bool[_livre.Length];
@@ -71,11 +77,19 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         internal int Celulas => _livre.Length;
         internal ObstaculosDoTubo DoTubo { get; }
-        /// <summary>A passagem mais estreita que a grade sempre vê: o tubo com a folga dos dois lados e uma célula, para algum centro
-        /// cair nela.</summary>
+        /// <summary>A passagem mais estreita que a grade sempre vê para o desvio, DN 100 ou maior, em qualquer giro: o tubo com a folga dos
+        /// dois lados e uma célula, para algum centro cair nela.</summary>
         internal double PassagemGarantidaMm => 2 * DoTubo.AlcanceMm + LadoMm;
 
         internal static int PassoCentesimos(int direcao) => direcao < DirecoesRetas ? PassoRetoCentesimos : PassoDiagonalCentesimos;
+
+        /// <summary>De um passo ao seguinte, em curvas de 45 graus. Nenhuma quando o seguinte é o primeiro da rota.</summary>
+        internal static int CurvasEntre(int direcao, int seguinte)
+        {
+            if (direcao == Fora) return 0;
+            int entre = Math.Abs(Rumo[direcao] - Rumo[seguinte]);
+            return Math.Min(entre, Direcoes - entre);
+        }
 
         internal bool Livre(int celula) => _livre[celula];
         internal double EixoMinimoMm(int celula) => _eixoMinimoMm[celula];
@@ -126,8 +140,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal int LivreAoLado(int celula, int direcao)
         {
             int naColuna = _passoNaColuna[direcao], naLinha = _passoNaLinha[direcao], vizinha = celula + naColuna + naLinha;
-            // A diagonal não corta a quina de uma célula bloqueada.
-            bool passa = _livre[vizinha] && (direcao < DirecoesRetas || (_livre[celula + naColuna] && _livre[celula + naLinha]));
+            bool passa = _livre[vizinha] &&
+                (direcao < DirecoesRetas || (_aoLadoDaDiagonal[celula + naColuna] && _aoLadoDaDiagonal[celula + naLinha]));
             return passa ? vizinha : Fora;
         }
 
@@ -155,7 +169,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private void Avaliar(int celula)
         {
             Ponto centro = Centro(celula);
-            if (!DoTubo.TentarEixo(centro, out double minimoMm, out double maximoMm, out string[] vigas)) return;
+            _noPredio[celula] = DoTubo.SobOTeto(centro);
+            if (!_noPredio[celula] || !DoTubo.TentarEixo(centro, out double minimoMm, out double maximoMm, out string[] vigas)) return;
             _livre[celula] = true; _eixoMinimoMm[celula] = minimoMm; _eixoMaximoMm[celula] = maximoMm;
             if (vigas.Length > 0) _vigas[celula] = vigas;
             Prisma[] paredes = DoTubo.ParedesLeves(minimoMm).Where(p => p.Regiao.Cobre(centro, ParedeNoPassoMm)).ToArray();
