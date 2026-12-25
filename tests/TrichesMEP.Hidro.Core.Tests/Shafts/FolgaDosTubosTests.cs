@@ -192,6 +192,33 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.DoesNotContain(aprovados, a => a[1] > 1980.5 && a[0] < 2219.5);
         }
 
+        [Theory]
+        [InlineData(CategoriaDoPrisma.Viga)]
+        [InlineData(CategoriaDoPrisma.Pilar)]
+        public void ShaftJustoNaProfundidadeFicaRenteAoQueEstaNaFrente(CategoriaDoPrisma categoria)
+        {
+            // 370 × 130: o tubo fica a 10 mm da frente e a 130 das pontas. O obstáculo, a 10 mm da frente, pode avançar 100 mm na
+            // largura
+            bool viga = categoria == CategoriaDoPrisma.Viga;
+            double[][] aprovados = Aprovados(new DimensoesDoShaft(370, 130),
+                PredioFicticio.Bloco("X9", categoria, 2000, 2290, 3000, 2600, viga ? -600 : 0, viga ? 0 : 3000));
+            Assert.Contains(new double[] { 1730, 2100 }, aprovados);
+            Assert.Contains(new double[] { 2900, 3270 }, aprovados);
+        }
+
+        [Theory]
+        [InlineData(210, new double[] { 500, 540, 790, 1040, 1290, 1540, 1790, 2200, 2540, 2790, 3040, 3290, 3540, 3790, 4040, 4290 })]
+        [InlineData(300, new double[] { 500, 700, 950, 1200, 1450, 1700, 1950, 2200, 2450, 2700, 2950, 3200, 3450, 3700, 3950, 4200 })]
+        public void ComFolgaOPilarNaFaceNaoGeraLugarAMais(double ladoMm, double[] bordasOeste)
+        {
+            // pilar de 2000 a 2200 na face: fora do shaft justo, nenhum lugar a 20 mm para dentro dele
+            GeradorDeCandidatos gerador = Gerador(Prumadas(TuboMm), PredioFicticio.Com(Parede(),
+                PredioFicticio.Bloco("X9", CategoriaDoPrisma.Pilar, 2000, 2150, 2200, 2450, 0, 3000)));
+            Assert.Equal(bordasOeste, gerador.Gerar(new DimensoesDoShaft(ladoMm, ladoMm))
+                .Where(l => l.Apoio == "W1" && l.Centro.Y > 2150).Select(l => Math.Round(l.Retangulo.Min(p => p.X), 3))
+                .OrderBy(x => x).ToArray());
+        }
+
         [Fact]
         public void VigaLogoDepoisDaPontaDaFaceAfastaOShaftJusto()
         {

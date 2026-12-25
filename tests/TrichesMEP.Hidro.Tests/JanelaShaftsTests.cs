@@ -422,9 +422,13 @@ namespace TrichesMEP.Hidro.Tests
 
             janela.Digitar("Largura (m)", "0,3");
             Assert.Contains(justo, janela.Texto);
+            janela.Digitar("Profundidade (m)", "0,13"); // o outro campo continua justo
             janela.Digitar("Largura (m)", "0,3 m"); // quem fala é o campo inválido
             Assert.DoesNotContain(justo, janela.Texto);
             janela.Digitar("Largura (m)", "0,3");
+            janela.Digitar("Profundidade (m)", "0,13 m");
+            Assert.DoesNotContain(justo, janela.Texto);
+            janela.Digitar("Profundidade (m)", "0,17");
             janela.Chamar("MostrarPrumadas", new object[] { Prumadas }); // com uma só, sobra folga
             Assert.DoesNotContain(justo, janela.Texto);
             janela.Digitar("Largura (m)", "0,13");

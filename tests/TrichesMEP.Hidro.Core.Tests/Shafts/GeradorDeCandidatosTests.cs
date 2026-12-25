@@ -775,6 +775,16 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void VigaNoMeioDoPavimentoNaoDeslocaOClique()
+        {
+            // há lugar livre a leste da viga, ao alcance do clique: o shaft fica no clique, porque ela só impede a descida
+            GeradorDeCandidatos gerador = GeradorCom(W1(), Bloco("V9", CategoriaDoPrisma.Viga, 2000, 0, 2200, 8000, 1000, 1300));
+            LocalDeShaft local = gerador.DoUsuario(new Ponto(2300, 2210, 0), Fila530);
+            Assert.Equal("2035 2150 2565 2360", Caixa(local));
+            AssertLivre(gerador.Verificar(local)); // ela entra 165 mm sob o shaft e fica a 45 mm do tubo
+        }
+
+        [Fact]
         public void CliqueNaoAtravessaParede()
         {
             GeradorDeCandidatos gerador = GeradorCom(Contorno("W1", CategoriaDoPrisma.ParedeEstrutural, ParedeEmU));

@@ -205,6 +205,19 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.DoesNotContain(Abertura, Verificar(Pavimento(false, new[] { ComFuro(1500, 1500, 2600, 2600) }, rebaixo)).Avisos);
         }
 
+        [Theory]
+        [InlineData(2220, false)] // a faixa da outra laje vai até 2270 e cobre o que o local entra na abertura
+        [InlineData(2213, true)] // vai até 2263: o local, até 2265, passa dela
+        public void AberturaNaFaixaDaOutraLajeContaComoLaje(double juntaMm, bool avisa)
+        {
+            // limite conhecido: a abertura começa 5 mm depois da junta das duas lajes, e o local entra 40 ou 47 mm nela
+            var comFuro = new RegiaoEmPlanta(PredioFicticio.Retangulo(juntaMm, 0, 10000, 8000),
+                new[] { PredioFicticio.Retangulo(juntaMm + 5, 1000, juntaMm + 400, 3000) });
+            VerificacaoDoLocal verificacao = Verificar(Pavimento(false, new[] { Faixa(0, 0, juntaMm), comFuro }));
+            Assert.Equal(MotivoDeDescarte.Nenhum, verificacao.Motivo);
+            Assert.Equal(avisa, verificacao.Avisos.Contains(Abertura));
+        }
+
         /// <summary>Lajes sorteadas com recortes de qualquer largura, em qualquer giro, e o shaft também. O local aprovado não tem
         /// ponto a 50 mm ou mais da laje, e o reprovado tem.</summary>
         [Fact]
