@@ -128,8 +128,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             BuscaDeRotas Buscar(GradeDeRotas naGrade) =>
                 BuscaDeRotas.DaPrumada(naGrade, prumada.Ponto, prumada.DeclividadePercentual, cancelar);
             string AvisoDaPartida(BuscaDeRotas daPrumada) => !daPrumada.PartidaDeslocada ? null :
-                $"A prumada {prumada.Nome} não tem espaço livre onde está: a rota dela parte a " +
-                $"{Numero(daPrumada.DaPrumadaAPartidaMm, "0")} mm dali.";
+                $"A prumada {prumada.Nome} não tem espaço livre onde está: a folga de {Numero(GradeDeRotas.FolgaDeObstaculoMm)} mm só " +
+                $"fica garantida depois de {Numero(daPrumada.DaPrumadaAPartidaMm, "0")} mm de rota.";
 
             BuscaDeRotas busca = Buscar(grade);
             string aviso = AvisoDaPartida(busca);

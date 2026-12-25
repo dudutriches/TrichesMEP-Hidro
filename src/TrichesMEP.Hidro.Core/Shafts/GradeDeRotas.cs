@@ -5,19 +5,6 @@ using TrichesMEP.Hidro.Core.Geometria;
 
 namespace TrichesMEP.Hidro.Core.Shafts
 {
-    /// <summary>Como o tubo sai da curva num ponto: a cota do eixo, as vigas que a rebaixam e as paredes até o centro da célula.</summary>
-    internal sealed class PartidaDoTubo
-    {
-        public PartidaDoTubo(double eixoMm, IReadOnlyList<string> vigas, IReadOnlyList<string> paredes)
-        {
-            EixoMm = eixoMm; Vigas = vigas; Paredes = paredes;
-        }
-
-        public double EixoMm { get; }
-        public IReadOnlyList<string> Vigas { get; }
-        public IReadOnlyList<string> Paredes { get; }
-    }
-
     /// <summary>Entreforro do pavimento em células de 100 mm, para um diâmetro de tubo: as células por onde ele passa e, em cada
     /// uma, entre que cotas o eixo cabe. A medida vale no centro da célula.</summary>
     public sealed class GradeDeRotas
@@ -34,16 +21,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
         // Mais que a diagonal da célula: toda parede cruzada por um passo fica a menos disto do centro de chegada.
         private const double ParedeNoPassoMm = 1.5 * LadoMm;
 
-        private readonly PavimentoLido _pavimento;
-        private readonly AlturasDoPavimento _alturas;
-        private readonly IReadOnlyList<Prisma> _paredesLeves;
-        private readonly double _raioMm, _alcanceMm, _descidaDaCurvaMm, _origemXMm, _origemYMm;
+        private readonly double _origemXMm, _origemYMm;
         private readonly int _colunas, _linhas;
         private readonly int[] _passoNaColuna, _passoNaLinha; // por direção, em células
         private readonly bool[] _livre;
         private readonly double[] _eixoMinimoMm, _eixoMaximoMm;
         // Só das células livres que têm viga ou parede.
-        private readonly Dictionary<int, Prisma[]> _vigas = new Dictionary<int, Prisma[]>(), _paredes = new Dictionary<int, Prisma[]>();
+        private readonly Dictionary<int, string[]> _vigas = new Dictionary<int, string[]>();
+        private readonly Dictionary<int, Prisma[]> _paredes = new Dictionary<int, Prisma[]>();
 
         /// <param name="prumadas">Centro da área coberta: a grade vai até 100 m delas.</param>
         /// <param name="rebaixoDoForroMm">Quanto o forro fica abaixo do das alturas, no pavimento inteiro.</param>
@@ -54,9 +39,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (prumadas.Count == 0 || !Medida.Positivo(diametroExternoMm) || !Medida.Finito(descidaDaCurvaMm) || descidaDaCurvaMm < 0)
                 throw new ArgumentException(
                     "A grade precisa de uma prumada, de um diâmetro positivo e de uma descida da curva que não seja negativa.");
-            _pavimento = pavimento; _alturas = alturas; _descidaDaCurvaMm = descidaDaCurvaMm; RebaixoDoForroMm = rebaixoDoForroMm;
-            _raioMm = diametroExternoMm / 2; _alcanceMm = _raioMm + FolgaDeObstaculoMm;
-            _paredesLeves = pavimento.Da(CategoriaDoPrisma.ParedeLeve);
+            DoTubo = new ObstaculosDoTubo(pavimento, alturas, areasSemTubo, diametroExternoMm, descidaDaCurvaMm, rebaixoDoForroMm);
             IReadOnlyList<Prisma> cobertura = pavimento.CoberturaDoTeto;
             if (cobertura.Count > 0)
             {
@@ -74,22 +57,22 @@ namespace TrichesMEP.Hidro.Core.Shafts
             _livre = new bool[_colunas * _linhas];
             _eixoMinimoMm = new double[_livre.Length]; _eixoMaximoMm = new double[_livre.Length];
 
-            var semTubo = areasSemTubo.Concat(pavimento.Da(CategoriaDoPrisma.Escada).Select(e => e.Regiao)).ToList();
             var avaliada = new bool[_livre.Length];
             // Um elemento por vez, porque entre o prédio e o elemento perdido não há o que avaliar.
             foreach (Prisma elemento in cobertura)
                 foreach (int celula in NaCaixa(elemento.Regiao.Contorno, PavimentoLido.ForroOuPisoProximoMm))
                 {
-                    if (!avaliada[celula]) Avaliar(celula, semTubo);
+                    if (!avaliada[celula]) Avaliar(celula);
                     avaliada[celula] = true;
                 }
         }
 
         internal int Celulas => _livre.Length;
-        internal double RebaixoDoForroMm { get; }
+        internal ObstaculosDoTubo DoTubo { get; }
 
         internal static int PassoCentesimos(int direcao) => direcao < DirecoesRetas ? PassoRetoCentesimos : PassoDiagonalCentesimos;
 
+        internal bool Livre(int celula) => _livre[celula];
         internal double EixoMinimoMm(int celula) => _eixoMinimoMm[celula];
         internal double EixoMaximoMm(int celula) => _eixoMaximoMm[celula];
 
@@ -124,23 +107,6 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return coluna >= 0 && coluna < _colunas && linha >= 0 && linha < _linhas ? (int)linha * _colunas + (int)coluna : Fora;
         }
 
-        /// <summary>A célula do ponto ou, se ela for bloqueada, a livre de centro mais próximo até o limite. Sem nenhuma,
-        /// <see cref="Fora"/>.</summary>
-        internal int LivreJuntoA(Ponto ponto, double limiteMm)
-        {
-            int maisProxima = Celula(ponto);
-            if (maisProxima != Fora && _livre[maisProxima]) return maisProxima;
-            maisProxima = Fora;
-            double menorMm = limiteMm + Medida.Epsilon;
-            foreach (int celula in NaCaixa(new[] { ponto }, limiteMm))
-            {
-                double distanciaMm = Medida.Horizontal(ponto, Centro(celula));
-                if (!_livre[celula] || distanciaMm >= menorMm) continue;
-                maisProxima = celula; menorMm = distanciaMm;
-            }
-            return maisProxima;
-        }
-
         /// <summary>A célula livre ao lado, numa das oito direções, ou <see cref="Fora"/>. As quatro primeiras são as retas.</summary>
         internal int Vizinha(int celula, int direcao)
         {
@@ -152,74 +118,30 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         /// <summary>Estrutura sob a qual o tubo passa na célula.</summary>
         internal IEnumerable<string> VigasDa(int celula) =>
-            _vigas.TryGetValue(celula, out Prisma[] vigas) ? Referencias(vigas) : Enumerable.Empty<string>();
+            _vigas.TryGetValue(celula, out string[] vigas) ? vigas : Enumerable.Empty<string>();
 
         /// <summary>Paredes leves cruzadas pelo passo que chega ao centro da célula.</summary>
         internal IEnumerable<string> ParedesCruzadas(Ponto de, int ate) =>
-            _paredes.TryGetValue(ate, out Prisma[] paredes) ? Referencias(Cruzadas(paredes, de, ate)) : Enumerable.Empty<string>();
-
-        /// <summary>O tubo sai da curva junto à laje, na origem, e segue até o centro da célula. A viga só rebaixa a saída, e só
-        /// conta na rota, a menos de meio diâmetro da referência, porque ao lado dela a prumada já desce livre. A estrutura que não
-        /// deixa altura sobre o forro fica de fora: a célula é livre, e o tubo sai ao lado dela.</summary>
-        internal PartidaDoTubo PartidaEm(int celula, Ponto referencia, Ponto origem)
-        {
-            var vigas = VigasNaPartida(celula, referencia).Where(v => DeixaAltura(v, celula)).ToList();
-            // Com a descida menor que a folga, vale a folga: a laje também é obstáculo.
-            double sobLajeMm = FundoDaLajeMm(celula) - _raioMm - Math.Max(_descidaDaCurvaMm, FolgaDeObstaculoMm);
-            double eixoMm = vigas.Select(v => v.FundoMm - _alcanceMm).Append(sobLajeMm).Min();
-            var paredes = Cruzadas(_paredesLeves.Where(p => p.TopoMm > TopoDoForroMm(celula)), origem, celula);
-            return new PartidaDoTubo(eixoMm, Referencias(vigas).ToList(), Referencias(paredes).ToList());
-        }
+            _paredes.TryGetValue(ate, out Prisma[] paredes)
+                ? ObstaculosDoTubo.Cruzadas(paredes, de, Centro(ate)) : Enumerable.Empty<string>();
 
         /// <summary>Eixo com que o tubo sai do shaft na busca contra o escoamento: a curva desce da laje, e a estrutura da célula
         /// limita como em qualquer outra.</summary>
         internal double SaidaNoShaftMm(int celula) =>
-            Math.Min(FundoDaLajeMm(celula) - _raioMm - _descidaDaCurvaMm, _eixoMaximoMm[celula]);
-
-        /// <summary>Falso quando a estrutura a menos de meio diâmetro do ponto não deixa altura sobre o forro da célula. No
-        /// centro de uma célula livre, sempre cabe.</summary>
-        internal bool PartidaCabeEm(int celula, Ponto ponto) =>
-            VigasNaPartida(celula, ponto).All(v => DeixaAltura(v, celula));
+            Math.Min(DoTubo.EixoSobALaje(Centro(celula)).ValorMm - DoTubo.CurvaAlemDaFolgaMm, _eixoMaximoMm[celula]);
 
         private List<int> LivresAte(RegiaoEmPlanta regiao, double distanciaMm) => NaCaixa(regiao.Contorno, distanciaMm)
             .Where(c => _livre[c] && regiao.DistanciaMm(Centro(c)) <= distanciaMm).ToList();
 
-        private void Avaliar(int celula, IReadOnlyList<RegiaoEmPlanta> semTubo)
+        private void Avaliar(int celula)
         {
             Ponto centro = Centro(celula);
-            if (!_pavimento.SobOTeto(centro) || semTubo.Any(r => r.Cobre(centro, _alcanceMm))) return;
-            MedidaDeAltura forro = _alturas.TopoDoForro(centro, _alcanceMm), laje = _alturas.FundoDaLaje(centro, _alcanceMm);
-            if (forro.Origem == OrigemDaMedida.Ausente || laje.Origem == OrigemDaMedida.Ausente) return;
-            double topoDoForroMm = forro.ValorMm - RebaixoDoForroMm;
-            Prisma[] vigas = VigasSobre(centro, _alcanceMm, topoDoForroMm, laje.ValorMm).ToArray();
-            double minimoMm = Medida.SemRuido(topoDoForroMm + _alcanceMm);
-            double maximoMm = Medida.SemRuido(vigas.Select(v => v.FundoMm).Append(laje.ValorMm).Min() - _alcanceMm);
-            if (maximoMm < minimoMm) return;
+            if (!DoTubo.TentarEixo(centro, out double minimoMm, out double maximoMm, out string[] vigas)) return;
             _livre[celula] = true; _eixoMinimoMm[celula] = minimoMm; _eixoMaximoMm[celula] = maximoMm;
             if (vigas.Length > 0) _vigas[celula] = vigas;
-            Prisma[] paredes = _paredesLeves.Where(p => p.TopoMm > topoDoForroMm && p.Regiao.Cobre(centro, ParedeNoPassoMm)).ToArray();
+            Prisma[] paredes = DoTubo.ParedesLeves(minimoMm).Where(p => p.Regiao.Cobre(centro, ParedeNoPassoMm)).ToArray();
             if (paredes.Length > 0) _paredes[celula] = paredes;
         }
-
-        // O que fica acima do forro e abaixo da laje. Pilar e parede estrutural que não descem até o forro entram como a viga.
-        private IEnumerable<Prisma> VigasSobre(Ponto ponto, double alcanceMm, double topoDoForroMm, double fundoDaLajeMm) =>
-            _pavimento.EstruturaNoTeto.Where(e => e.TopoMm > topoDoForroMm && e.FundoMm < fundoDaLajeMm && e.Regiao.Cobre(ponto, alcanceMm));
-
-        private IEnumerable<Prisma> VigasNaPartida(int celula, Ponto ponto) =>
-            VigasSobre(ponto, _raioMm, TopoDoForroMm(celula), FundoDaLajeMm(celula));
-
-        private bool DeixaAltura(Prisma viga, int celula) => Medida.SemRuido(viga.FundoMm - _alcanceMm) >= _eixoMinimoMm[celula];
-
-        private double FundoDaLajeMm(int celula) => _alturas.FundoDaLaje(Centro(celula)).ValorMm;
-        private double TopoDoForroMm(int celula) => _eixoMinimoMm[celula] - _alcanceMm;
-
-        private IEnumerable<Prisma> Cruzadas(IEnumerable<Prisma> paredes, Ponto de, int ate)
-        {
-            var passo = new[] { de, Centro(ate) };
-            return paredes.Where(p => p.Regiao.Sobrepoe(passo));
-        }
-
-        private static IEnumerable<string> Referencias(IEnumerable<Prisma> elementos) => elementos.Select(e => e.Referencia);
 
         private static (Ponto Minimo, Ponto Maximo) Caixa(IReadOnlyList<Ponto> pontos, double margemMm) =>
             (new Ponto(pontos.Min(p => p.X) - margemMm, pontos.Min(p => p.Y) - margemMm, 0),
