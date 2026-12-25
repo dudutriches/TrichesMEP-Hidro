@@ -7,12 +7,10 @@ using TrichesMEP.Hidro.Core.Geometria;
 namespace TrichesMEP.Hidro.Core.Shafts
 {
     /// <summary>Rotas de uma partida a qualquer local da grade. A criação percorre a grade uma vez, e <see cref="Ate"/> consulta
-    /// cada local. Em cada célula ficam a chegada mais curta e as mais longas que chegam mais altas ou com mais sobra, porque o
-    /// caminho curto pode passar sob uma viga e ficar sem queda.</summary>
+    /// cada local. Em cada célula ficam a chegada mais curta e as mais longas que chegam mais altas, com mais sobra ou podendo baixar
+    /// mais, porque o caminho curto pode passar sob uma viga e ficar sem queda.</summary>
     public sealed class BuscaDeRotas
     {
-        private const double GanhoMinimoMm = 10; // de altura ou de sobra, para guardar uma chegada mais longa
-        internal const double GanhoQueContaMm = GanhoMinimoMm + Medida.Epsilon;
         private const double ComprimentoIndistintoMm = 200; // a grade não distingue rotas com esta diferença
         private const double DegrauDaSobraMm = 10;
         private const int TiradasPorConferencia = 4096;
@@ -47,12 +45,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 foreach (PartidaDoTubo partida in saidas.Escolher(declividadePercentual))
                 {
                     _partidas[partida.Celula] = partida;
-                    int distanciaCentesimos = Chegada.Centesimos(partida.DistanciaMm);
-                    DaPrumadaAPartidaMm = Math.Max(DaPrumadaAPartidaMm, Chegada.Mm(distanciaCentesimos));
-                    double eixoMm = partida.EixoNaCelulaMm(declividadePercentual), sobraMm = eixoMm - partida.EixoMinimoMm;
-                    if (sobraMm >= 0)
-                        fila.Entrar(new Chegada(partida.Celula, GradeDeRotas.Fora, distanciaCentesimos, eixoMm, partida.EixoMinimoMm,
-                            sobraMm));
+                    Chegada chegada = partida.NaCelula(declividadePercentual);
+                    DaPrumadaAPartidaMm = Math.Max(DaPrumadaAPartidaMm, Chegada.Mm(chegada.DistanciaCentesimos));
+                    if (chegada.SobraMm >= 0) fila.Entrar(chegada);
                 }
                 PartidaDeslocada = _partidas.Count > 0 && !saidas.TemFolga;
             }
@@ -142,7 +137,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var escolhida = viaveis.Where(v => _chegadas[v.Chegada].DistanciaCentesimos <= limiteCentesimos)
                 .OrderByDescending(v => Math.Floor(v.SobraMm / DegrauDaSobraMm))
                 .ThenBy(v => Medida.SemRuido(v.AoCentroMm))
-                .ThenBy(v => _chegadas[v.Chegada].DistanciaCentesimos).First();
+                .ThenBy(v => v.Chegada).First(); // na ordem da fila: a mais curta e, entre iguais, a de menos curvas
             return new ResultadoDaBusca(SituacaoDaBusca.ComRota, Montar(escolhida.Chegada, escolhida.Ponta));
         }
 
@@ -186,7 +181,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             {
                 if (tiradas % TiradasPorConferencia == 0) cancelar.ThrowIfCancellationRequested();
                 Chegada chegada = fila.Sair();
-                if (Superada(chegada.Celula, chegada.EixoMm, chegada.SobraMm)) continue;
+                if (Superada(chegada)) continue;
                 _anteriorNaCelula.Add(_ultimaNaCelula[chegada.Celula]);
                 _ultimaNaCelula[chegada.Celula] = _chegadas.Count;
                 _chegadas.Add(chegada);
@@ -199,23 +194,20 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     // O tubo não desce no meio do passo: já entra nele na altura que o passo inteiro pede.
                     double naEntradaMm = Math.Min(chegada.EixoMm, tetoMm);
                     double eixoMm = PerfilDaRota.Avancar(naEntradaMm, Chegada.Mm(passoCentesimos), _declividadePercentual, tetoMm);
-                    double sobraMm = Medida.SemRuido(Math.Min(chegada.SobraMm,
-                        Math.Min(naEntradaMm - chegada.PisoMm, eixoMm - pisoMm)));
+                    double sobraMm = Math.Min(chegada.SobraMm, Math.Min(naEntradaMm - chegada.PisoMm, eixoMm - pisoMm));
+                    var nova = new Chegada(vizinha, _chegadas.Count - 1, chegada.DistanciaCentesimos + passoCentesimos, eixoMm, pisoMm,
+                        sobraMm, direcao, chegada.Curvas + GradeDeRotas.CurvasEntre(chegada.Direcao, direcao));
                     // A fila descartaria depois a chegada que não ganha nada: não entra.
-                    if (sobraMm < 0 || Superada(vizinha, eixoMm, sobraMm)) continue;
-                    fila.Entrar(new Chegada(vizinha, _chegadas.Count - 1, chegada.DistanciaCentesimos + passoCentesimos, eixoMm, pisoMm,
-                        sobraMm, direcao, chegada.Curvas + GradeDeRotas.CurvasEntre(chegada.Direcao, direcao)));
+                    if (nova.SobraMm >= 0 && !Superada(nova)) fila.Entrar(nova);
                 }
             }
         }
 
-        // As guardadas na célula são mais curtas, ou iguais. A altura sozinha não basta para ficar com a mais longa: contra o
-        // escoamento, o desvio de uma viga chega sempre mais baixo, mesmo com muito mais sobra.
-        private bool Superada(int celula, double eixoMm, double sobraMm)
+        // As guardadas na célula são mais curtas, ou iguais.
+        private bool Superada(in Chegada nova)
         {
-            for (int guardada = _ultimaNaCelula[celula]; guardada != GradeDeRotas.Fora; guardada = _anteriorNaCelula[guardada])
-                if (eixoMm - _chegadas[guardada].EixoMm <= GanhoQueContaMm && sobraMm - _chegadas[guardada].SobraMm <= GanhoQueContaMm)
-                    return true;
+            for (int guardada = _ultimaNaCelula[nova.Celula]; guardada != GradeDeRotas.Fora; guardada = _anteriorNaCelula[guardada])
+                if (_chegadas[guardada].Dispensa(nova)) return true;
             return false;
         }
 

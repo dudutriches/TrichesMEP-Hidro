@@ -28,9 +28,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public IReadOnlyList<string> Vigas { get; }
         public IReadOnlyList<string> Paredes { get; }
 
-        /// <summary>No centro da célula, depois da queda.</summary>
-        public double EixoNaCelulaMm(double declividadePercentual) =>
-            PerfilDaRota.Avancar(EixoMm, Chegada.Mm(Chegada.Centesimos(DistanciaMm)), declividadePercentual, EixoMm);
+        /// <summary>Como o tubo chega ao centro da célula, depois da queda.</summary>
+        public Chegada NaCelula(double declividadePercentual)
+        {
+            int distanciaCentesimos = Chegada.Centesimos(DistanciaMm);
+            double eixoMm = PerfilDaRota.Avancar(EixoMm, Chegada.Mm(distanciaCentesimos), declividadePercentual, EixoMm);
+            return new Chegada(Celula, GradeDeRotas.Fora, distanciaCentesimos, eixoMm, EixoMinimoMm, eixoMm - EixoMinimoMm);
+        }
     }
 
     /// <summary>Por onde o tubo sai da prumada até a grade. O trecho inteiro guarda a folga de cada obstáculo ou, do que já está
@@ -70,21 +74,20 @@ namespace TrichesMEP.Hidro.Core.Shafts
         }
 
         /// <summary>De cada lado por onde o tubo sai, a célula mais próxima, mesmo sem queda. Outra do mesmo lado só entra quando
-        /// ele chega a ela com queda e mais alto ou com mais sobra, como a que se afasta de uma viga.</summary>
+        /// ele chega a ela com queda e nenhuma das já escolhidas a dispensa, como a que se afasta de uma viga ou de um forro
+        /// alto.</summary>
         public IReadOnlyList<PartidaDoTubo> Escolher(double declividadePercentual)
         {
             var escolhidas = new List<PartidaDoTubo>();
             foreach (List<PartidaDoTubo> lado in PorLado())
             {
-                double maiorEixoMm = double.NegativeInfinity, maiorSobraMm = double.NegativeInfinity;
+                var comQueda = new List<Chegada>();
                 foreach (PartidaDoTubo partida in lado)
                 {
-                    double eixoMm = partida.EixoNaCelulaMm(declividadePercentual), sobraMm = eixoMm - partida.EixoMinimoMm;
-                    bool ganha = sobraMm >= 0 && (eixoMm > maiorEixoMm + BuscaDeRotas.GanhoQueContaMm ||
-                        sobraMm > maiorSobraMm + BuscaDeRotas.GanhoQueContaMm);
+                    Chegada chegada = partida.NaCelula(declividadePercentual);
+                    bool ganha = chegada.SobraMm >= 0 && !comQueda.Any(c => c.Dispensa(chegada));
                     if (ganha || partida == lado[0]) escolhidas.Add(partida);
-                    if (!ganha) continue;
-                    maiorEixoMm = Math.Max(maiorEixoMm, eixoMm); maiorSobraMm = Math.Max(maiorSobraMm, sobraMm);
+                    if (ganha) comQueda.Add(chegada);
                 }
             }
             return escolhidas;

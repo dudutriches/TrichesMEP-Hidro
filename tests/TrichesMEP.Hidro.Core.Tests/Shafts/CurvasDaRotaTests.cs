@@ -71,6 +71,20 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void NoEmpateOForroAoLadoDoShaftNaoTrazOutraCurva()
+        {
+            // Quem cruza reto o forro alto, de x = 1500 a 1700, fica com a mesma sobra. O outro, 30 mm mais alto que o do pavimento, só
+            // alcança a célula de onde a diagonal chega ao shaft. A rota que acaba num passo reto chega livre dele, e a busca guarda as
+            // duas: mesmo comprimento, mesma altura e mesma sobra, com uma curva a mais.
+            PavimentoLido pavimento = PredioFicticio.Com(
+                PredioFicticio.Bloco("F2", CategoriaDoPrisma.Forro, 1500, 0, 1700, 8000, 2650, 2700),
+                PredioFicticio.Bloco("F3", CategoriaDoPrisma.Forro, 2890, 1890, 2910, 1910, 2530, 2580));
+            Rota rota = Rotear(pavimento, Em(1050, 1050), Em(3050, 2050));
+            Assert.Equal(2414.21, rota.ComprimentoMm, 1);
+            Assert.Single(Viradas(rota));
+        }
+
+        [Fact]
         public void ADiagonalNaoCortaAQuinaDaFachada()
         {
             // Planta em L, com a quina de fora em (3960, 2960). A diagonal de (3950, 3050) a (4050, 2950) correria 113 mm fora do prédio.

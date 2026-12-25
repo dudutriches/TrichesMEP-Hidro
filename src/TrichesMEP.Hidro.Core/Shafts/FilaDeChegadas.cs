@@ -8,6 +8,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
     internal readonly struct Chegada
     {
         private const double CentesimosPorMm = 100;
+        private const double GanhoMinimoMm = 10; // para guardar uma chegada mais longa
+        private const double GanhoQueContaMm = GanhoMinimoMm + Medida.Epsilon;
 
         public Chegada(int celula, int anterior, int distanciaCentesimos, double eixoMm, double pisoMm, double sobraMm,
             int direcao = GradeDeRotas.Fora, int curvas = 0)
@@ -28,6 +30,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public int Direcao { get; }
         /// <summary>De 45 graus, desde a partida: a virada de 90 conta duas.</summary>
         public int Curvas { get; }
+
+        /// <summary>Esta, mais curta, dispensa a outra quando ela não ganha mais que o mínimo em nada do que muda o resto da rota: a
+        /// altura, a sobra e até onde o eixo pode baixar. Contra o escoamento, o desvio de uma viga chega sempre mais baixo, mesmo com
+        /// muito mais sobra. Ao lado de um forro alto, quem já andou um passo fora dele chega mais baixo e com menos sobra, mas só ele
+        /// pode descer para a viga seguinte. A direção e as curvas só desempatam.</summary>
+        public bool Dispensa(in Chegada outra) => outra.EixoMm - EixoMm <= GanhoQueContaMm &&
+            outra.SobraMm - SobraMm <= GanhoQueContaMm && PisoMm - outra.PisoMm <= GanhoQueContaMm;
 
         public static int Centesimos(double mm) => (int)Math.Round(mm * CentesimosPorMm);
         public static double Mm(int centesimos) => centesimos / CentesimosPorMm;
