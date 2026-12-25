@@ -1,10 +1,14 @@
+using System;
+using System.Collections;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using Xunit;
 
 namespace TrichesMEP.Hidro.Tests
 {
-    /// <summary>O que a leitura do pavimento pergunta ao Revit. Sem ele aberto não há elemento para ler: confere o código-fonte.</summary>
+    /// <summary>O que a leitura do pavimento pergunta ao Revit. Sem ele aberto não há elemento para ler: confere o código-fonte e a
+    /// tabela das categorias.</summary>
     public sealed class LeituraDeShaftsContratoTests
     {
         private static readonly string Leitura = string.Concat(Directory.GetFiles(
@@ -17,6 +21,19 @@ namespace TrichesMEP.Hidro.Tests
         {
             Assert.Contains("RegrasDaLeitura.ParametrosEstruturais(", Leitura);
             Assert.DoesNotContain("Pset_", Leitura);
+        }
+
+        /// <summary>A leitura só avisa do que chega a ela, e a busca filtra por esta tabela.</summary>
+        [Theory]
+        [InlineData("OST_Roofs")]
+        [InlineData("OST_EdgeSlab")]
+        [InlineData("OST_Mass")]
+        public void TelhadoBordaDeLajeEMassaChegamALeitura(string categoria)
+        {
+            Type elemento = Repositorio.Produto("TrichesMEP.Hidro").GetType("TrichesMEP.Hidro.Revit.Shafts.ElementoDoModelo", true);
+            var tabela = (IDictionary)elemento.GetField("TipoPelaCategoria", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
+            object chave = tabela.Keys.Cast<object>().Single(c => c.ToString() == categoria);
+            Assert.Equal("Telhado", tabela[chave].ToString());
         }
     }
 }

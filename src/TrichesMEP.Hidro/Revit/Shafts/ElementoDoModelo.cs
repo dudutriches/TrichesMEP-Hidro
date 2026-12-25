@@ -11,7 +11,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
     /// </summary>
     internal static class ElementoDoModelo
     {
-        /// <summary>As categorias lidas. O elemento de outra categoria não chega à análise.</summary>
+        /// <summary>As categorias lidas e as que só saem em aviso. O elemento de outra categoria não chega à leitura.</summary>
         internal static readonly IReadOnlyDictionary<BuiltInCategory, TipoLido> TipoPelaCategoria =
             new Dictionary<BuiltInCategory, TipoLido>
             {
@@ -24,7 +24,8 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                 [BuiltInCategory.OST_Ceilings] = TipoLido.Forro, [BuiltInCategory.OST_Ramps] = TipoLido.Rampa,
                 [BuiltInCategory.OST_Stairs] = TipoLido.Escada, [BuiltInCategory.OST_StairsRuns] = TipoLido.Escada,
                 [BuiltInCategory.OST_StairsLandings] = TipoLido.Escada, [BuiltInCategory.OST_Parking] = TipoLido.Vaga,
-                [BuiltInCategory.OST_GenericModel] = TipoLido.Generico,
+                [BuiltInCategory.OST_GenericModel] = TipoLido.Generico, [BuiltInCategory.OST_Roofs] = TipoLido.Telhado,
+                [BuiltInCategory.OST_EdgeSlab] = TipoLido.Telhado, [BuiltInCategory.OST_Mass] = TipoLido.Telhado,
             };
 
         private static readonly string[] ClassesSemCorpo = { "IfcStair", "IfcRamp", "IfcCurtainWall" };

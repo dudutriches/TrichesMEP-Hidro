@@ -118,11 +118,12 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [InlineData(TipoLido.Parede, "ParedeLeve", "ParedeEstrutural", "ParedeLeve", "ParedeEstrutural", "ParedeLeve")]
         [InlineData(TipoLido.Vao, "PortaOuJanela", "", "PortaOuJanela", "PortaOuJanela", "PortaOuJanela")]
         [InlineData(TipoLido.Forro, "Forro", "", "Forro", "Forro", "Forro")]
-        [InlineData(TipoLido.Escada, "Escada", "", "Escada", "Escada", "Escada")]
+        [InlineData(TipoLido.Escada, "Escada", "Escada", "Escada", "Escada", "Escada")]
         [InlineData(TipoLido.Rampa, "", "Laje", "Laje", "Laje", "Laje")]
         [InlineData(TipoLido.Generico, "", "NaoClassificado", "", "", "")]
         [InlineData(TipoLido.Fundacao, "", "", "", "", "")]
         [InlineData(TipoLido.Vaga, "", "", "", "", "")]
+        [InlineData(TipoLido.Telhado, "", "", "", "", "")]
         public void CadaPapelLeASuaColunaDaTabela(TipoLido tipo, string daArq, string daEst, string semDizer, string estrutural,
             string naoEstrutural)
         {
@@ -166,6 +167,33 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         public void ParametroEstruturalEhODoConjuntoDaClasse(TipoLido tipo, bool doTipo, params string[] esperados)
         {
             Assert.Equal(esperados, RegrasDaLeitura.ParametrosEstruturais(tipo, doTipo));
+        }
+
+        /// <summary>A estrutura que o papel não lê sai num aviso, que diz a causa e o que fazer.</summary>
+        [Theory]
+        [InlineData(PapelDaFonte.Arq, TipoLido.Viga, "escolha ARQ e EST")]
+        [InlineData(PapelDaFonte.Arq, TipoLido.PilarEstrutural, "escolha ARQ e EST")]
+        [InlineData(PapelDaFonte.Arq, TipoLido.Rampa, "escolha ARQ e EST")]
+        [InlineData(PapelDaFonte.Est, TipoLido.Telhado, "confira ali a altura e o contorno")]
+        [InlineData(PapelDaFonte.ArqEEst, TipoLido.Telhado, "confira ali a altura e o contorno")]
+        [InlineData(PapelDaFonte.ArqEEst, TipoLido.Generico, "modelos genéricos não lidos")]
+        // da outra disciplina: o telhado, na arquitetura, e o forro, na estrutura
+        [InlineData(PapelDaFonte.Arq, TipoLido.Telhado, null)]
+        [InlineData(PapelDaFonte.Arq, TipoLido.Generico, null)]
+        [InlineData(PapelDaFonte.Est, TipoLido.Forro, null)]
+        public void EstruturaQueOPapelNaoLeTemAviso(PapelDaFonte papel, TipoLido tipo, string trecho)
+        {
+            string aviso = RegrasDaLeitura.NaoLido(papel, tipo);
+            if (trecho == null) Assert.Null(aviso);
+            else Assert.Contains(trecho, aviso);
+        }
+
+        [Fact]
+        public void OQueOPapelLeNaoTemAvisoDeNaoLido()
+        {
+            foreach (PapelDaFonte papel in Enum.GetValues(typeof(PapelDaFonte)))
+                Assert.All(TodosOsTipos.Where(tipo => RegrasDaLeitura.Le(papel, tipo)),
+                    tipo => Assert.Null(RegrasDaLeitura.NaoLido(papel, tipo)));
         }
 
         // Referência
@@ -341,6 +369,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [InlineData(TipoLido.Barra, PapelDaFonte.Ignorar)]
         [InlineData(TipoLido.Vaga, PapelDaFonte.Ignorar)]
         [InlineData(TipoLido.Generico, PapelDaFonte.Ignorar)]
+        [InlineData(TipoLido.Telhado, PapelDaFonte.Ignorar)]
         public void UmElementoSoJaDaPapelAFonte(TipoLido tipo, PapelDaFonte esperado)
         {
             AssertPapeis(new[] { Fonte((tipo, 1)), SoEstrutura }, esperado, PapelDaFonte.Est);

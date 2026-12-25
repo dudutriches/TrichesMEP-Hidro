@@ -11,10 +11,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
     public enum PapelDaFonte { Arq, Est, ArqEEst, Ignorar }
 
     /// <summary>O que o elemento é no modelo, antes do papel da fonte. Barra é o <c>IfcMember</c>: viga na estrutura e montante
-    /// de esquadria na arquitetura.</summary>
+    /// de esquadria na arquitetura. Telhado reúne também a borda de laje e a massa: a análise não lê nenhum dos três.</summary>
     public enum TipoLido
     {
-        Piso, Viga, PilarEstrutural, PilarArquitetonico, Parede, Vao, Forro, Escada, Rampa, Fundacao, Barra, Vaga, Generico
+        Piso, Viga, PilarEstrutural, PilarArquitetonico, Parede, Vao, Forro, Escada, Rampa, Fundacao, Barra, Vaga, Generico, Telhado
     }
 
     /// <summary>As regras da leitura do modelo que não dependem do Revit: o que cada elemento é, o que o papel da fonte lê dele,
@@ -47,7 +47,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             };
         private static readonly TipoLido[] CorrigidosPelaClasse = { TipoLido.Generico, TipoLido.Viga, TipoLido.Parede };
 
-        // O tipo que falta na tabela do papel não é lido. Em ArqEEst, quando o piso também é laje quem diz é Categorias.
+        // O tipo que falta na tabela do papel não é lido. Em ArqEEst, quando o piso também é laje quem diz é Categorias. O tubo não
+        // passa em escada, venha ela de onde vier.
         private static readonly IReadOnlyDictionary<PapelDaFonte, ILookup<TipoLido, CategoriaDoPrisma>> PeloPapel =
             new Dictionary<PapelDaFonte, ILookup<TipoLido, CategoriaDoPrisma>>
             {
@@ -59,7 +60,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     (TipoLido.Piso, CategoriaDoPrisma.Laje), (TipoLido.Rampa, CategoriaDoPrisma.Laje),
                     (TipoLido.Viga, CategoriaDoPrisma.Viga), (TipoLido.Barra, CategoriaDoPrisma.Viga),
                     (TipoLido.PilarEstrutural, CategoriaDoPrisma.Pilar), (TipoLido.PilarArquitetonico, CategoriaDoPrisma.Pilar),
-                    (TipoLido.Parede, CategoriaDoPrisma.ParedeEstrutural),
+                    (TipoLido.Parede, CategoriaDoPrisma.ParedeEstrutural), (TipoLido.Escada, CategoriaDoPrisma.Escada),
                     (TipoLido.Generico, CategoriaDoPrisma.NaoClassificado)),
                 [PapelDaFonte.ArqEEst] = Tabela(
                     (TipoLido.Piso, CategoriaDoPrisma.Piso), (TipoLido.Rampa, CategoriaDoPrisma.Laje),
@@ -139,6 +140,19 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 lidas.Insert(0, declarado && grosso ? CategoriaDoPrisma.Laje : CategoriaDoPrisma.LajeSuposta);
             return lidas.AsReadOnly();
         }
+
+        /// <summary>O aviso do elemento que pode ser estrutura e que o papel não lê, com a causa e o que fazer. Quem lê acrescenta a
+        /// quantidade. Nulo no que o papel lê e no que é da outra disciplina.</summary>
+        public static string NaoLido(PapelDaFonte papel, TipoLido tipo) => (papel, tipo) switch
+        {
+            (PapelDaFonte.ArqEEst, TipoLido.Generico) => "modelos genéricos não lidos",
+            (PapelDaFonte.Arq, TipoLido.Viga or TipoLido.PilarEstrutural or TipoLido.Rampa) =>
+                "o papel ARQ não lê viga, pilar estrutural nem rampa. Se eles são a estrutura do prédio, escolha ARQ e EST. Não lidos",
+            (PapelDaFonte.Est or PapelDaFonte.ArqEEst, TipoLido.Telhado) =>
+                "a análise não lê telhado, borda de laje nem massa. Se algum cobre o pavimento, confira ali a altura e o contorno. " +
+                "Não lidos",
+            _ => null,
+        };
 
         /// <summary>Como a janela e a família inserida chamam o prisma: "Pilar 1234, parte 2 (Estrutura)".</summary>
         /// <param name="parte">A ordem do prisma no elemento. A primeira, 1, não aparece.</param>

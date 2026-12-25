@@ -107,13 +107,13 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             if (tipo == TipoLido.Generico && origem.Papel != PapelDaFonte.Est && ElementoDoModelo.TemNomeDeVaga(elemento))
                 tipo = TipoLido.Vaga;
 
+            string naoLido = RegrasDaLeitura.NaoLido(origem.Papel, tipo);
             bool ehVaga = tipo == TipoLido.Vaga && origem.Papel != PapelDaFonte.Est;
-            bool genericoNaoLido = tipo == TipoLido.Generico && origem.Papel == PapelDaFonte.ArqEEst;
-            if (!ehVaga && !genericoNaoLido && !RegrasDaLeitura.Le(origem.Papel, tipo)) return;
+            if (naoLido == null && !ehVaga && !RegrasDaLeitura.Le(origem.Papel, tipo)) return;
 
             if (ElementoDoModelo.EmOpcaoSecundaria(elemento))
                 Avisos.Somar($"{origem.Nome}: elementos em opção secundária, não lidos", elemento.Id);
-            else if (genericoNaoLido) Avisos.Somar($"{origem.Nome}: modelos genéricos não lidos", elemento.Id);
+            else if (naoLido != null) Avisos.Somar($"{origem.Nome}: {naoLido}", elemento.Id);
             else if (ehVaga) LerVaga(origem, elemento);
             else if (tipo == TipoLido.Vao) _vaos.Add((origem, elemento));
             else LerCorpo(origem, elemento, tipo);
