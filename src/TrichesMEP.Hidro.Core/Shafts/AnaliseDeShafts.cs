@@ -89,9 +89,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var gerador = new GeradorDeCandidatos(pedido.Analisado, pedido.Abaixo, comDestino,
                 pedido.AreasSemShaft.Concat(pedido.AreasSemTubo).ToList(), pedido.Existentes, pedido.Prumadas);
             IReadOnlyList<LocalDeShaft> achados = gerador.Gerar(pedido.Dimensoes);
-            if (achados.Count == 0)
-                avisos.Add($"Nenhum pilar ou parede tem face de {Numero(pedido.Dimensoes.LarguraMm)} mm ou mais: diminua a largura " +
-                    "do shaft ou use Meu ponto.");
+            if (achados.Count == 0) avisos.Add(SemFaceParaOShaft(gerador.MaiorFaceMm, pedido));
             List<LocalEmAnalise> locais = achados.Concat(pedido.PontosDoUsuario.Select(p => gerador.DoUsuario(p, pedido.Dimensoes)))
                 .Select(l => new LocalEmAnalise(l, gerador.Verificar(l), pedido.Prumadas)).ToList();
             Avancar();
@@ -173,9 +171,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 return "A descida da curva precisa ser de zero ou mais milímetros.";
             // A soma dos diâmetros traz o ruído da conta: o shaft exatamente no mínimo passa.
             if (pedido.Dimensoes.DoTuboABordaMm(pedido.Prumadas) < -Medida.Epsilon)
+            {
+                DimensoesDoShaft minimo = DimensoesDoShaft.DosTubosEncostados(pedido.Prumadas);
                 return $"Os tubos não cabem no shaft de {Numero(pedido.Dimensoes.LarguraMm)} × {Numero(pedido.Dimensoes.ProfundidadeMm)} mm. " +
-                    $"O mínimo, com eles encostados, é {Numero(pedido.Prumadas.Sum(p => p.DiametroExternoDoDesvioMm))} × " +
-                    $"{Numero(pedido.Prumadas.Max(p => p.DiametroExternoDoDesvioMm))} mm.";
+                    $"O mínimo, com eles encostados, é {Numero(minimo.LarguraMm)} × {Numero(minimo.ProfundidadeMm)} mm.";
+            }
             if (TemDestino(pedido) && pedido.Abaixo == null)
                 return $"O destino fica no {PavimentoDeBaixo}, que não foi lido. Indique o nível de baixo ou tire o destino.";
             return SemContorno(pedido.Analisado, PavimentoAnalisado) ??
@@ -223,6 +223,22 @@ namespace TrichesMEP.Hidro.Core.Shafts
             EntreforroBaixo(alturasDoAbaixo, tubo, descidaDaCurvaMm) is string entreforro
                 ? "O tubo não cabe em nenhum destino. " + entreforro
                 : $"Nenhum destino tem espaço livre para o tubo no {PavimentoDeBaixo}. Aumente a área do destino ou mude-a de lugar.";
+
+        // A largura que o aviso manda usar tem de caber: a face vai arredondada para baixo, e os tubos, para cima.
+        private static string SemFaceParaOShaft(double? maiorFaceMm, PedidoDeAnalise pedido)
+        {
+            if (!maiorFaceMm.HasValue)
+                return $"Nenhum pilar nem parede de mais de {Numero(GeradorDeCandidatos.ParedeFinaMm)} mm foi lido no {PavimentoAnalisado}: " +
+                    "sem apoio, nenhum lugar foi sugerido. Confira os vínculos e o papel de cada um ou use Meu ponto.";
+            DimensoesDoShaft encostados = DimensoesDoShaft.DosTubosEncostados(pedido.Prumadas);
+            double faceMm = Math.Floor(Medida.SemRuido(maiorFaceMm.Value));
+            double tubosMm = Math.Ceiling(Medida.SemRuido(encostados.LarguraMm));
+            string causa = $"A maior face de pilar ou parede tem {Numero(faceMm)} mm, e o shaft pede {Numero(pedido.Dimensoes.LarguraMm)} mm: ";
+            if (tubosMm <= faceMm) return causa + "diminua a largura do shaft ou use Meu ponto.";
+            // Encostados, os tubos têm a profundidade do maior: se nem ele cabe na face, dividir as prumadas não resolve.
+            return causa + $"só os tubos encostados já pedem {Numero(tubosMm)} mm. Use Meu ponto" +
+                (encostados.ProfundidadeMm <= faceMm ? " ou analise menos prumadas por shaft." : ".");
+        }
 
         private static List<string> AvisosDoPedido(PedidoDeAnalise pedido, AlturasDoPavimento alturas, AlturasDoPavimento alturasDoAbaixo,
             IReadOnlyList<PrumadaDeEntrada> comRota, (double DiametroMm, double DeclividadePercentual) tuboDoTrecho2, int redes)

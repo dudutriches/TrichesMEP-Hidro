@@ -711,7 +711,10 @@ Regras que a assinatura não mostra:
   - com mais de uma prumada com rota: "Cada prumada tem a rota calculada sozinha, e duas podem passar pelo mesmo lugar. Lado a lado, os 3 tubos pedem 450 mm livres no entreforro.", com a soma dos diâmetros externos e 30 mm entre eles e nas pontas;
   - com destino e mais de uma rede entre as prumadas com rota: "Redes diferentes: o comprimento conta um tubo por rede até o destino. Confira se eles cabem lado a lado no entreforro.";
   - sem nenhuma área sem tubo: "Nenhuma área sem tubo foi marcada: a rota pode passar por elevador, antecâmara e o duto dela. Só a escada modelada bloqueia sozinha.";
-  - quando `Gerar` não dá nenhum local: "Nenhum pilar ou parede tem face de 530 mm ou mais: diminua a largura do shaft ou use Meu ponto.", com a largura do pedido;
+  - quando `Gerar` não dá nenhum local, com a maior face arredondada para baixo, a largura do pedido e a dos tubos encostados arredondada para cima:
+    - os tubos encostados cabem na face: "A maior face de pilar ou parede tem 300 mm, e o shaft pede 370 mm: diminua a largura do shaft ou use Meu ponto.";
+    - não cabem: "A maior face de pilar ou parede tem 300 mm, e o shaft pede 530 mm: só os tubos encostados já pedem 330 mm. Use Meu ponto ou analise menos prumadas por shaft." Quando nem o maior tubo cabe sozinho na face, só "Use Meu ponto.";
+    - sem face nenhuma: "Nenhum pilar nem parede de mais de 60 mm foi lido no pavimento analisado: sem apoio, nenhum lugar foi sugerido. Confira os vínculos e o papel de cada um ou use Meu ponto.";
   - os avisos das alturas do pavimento de baixo saem com o prefixo "No pavimento de baixo: ".
 - O aviso de sobra pequena fica na linha do local: "Sobra de queda de só 19,9 mm: confira o forro e as vigas no caminho." O número sai com uma casa, truncada depois de `Medida.SemRuido`: 19,97 não vira 20. O local que pede rebaixo leva no lugar dele "O forro teria de baixar 136 mm.", com a falta, também sem o ruído, arredondada para cima: 135,8 dá 136, porque com 135 ainda faltaria queda.
 - A falta de forro recusa com "Há lugar sem forro lido no pavimento analisado. Informe o pé-direito." (ou "no pavimento de baixo").

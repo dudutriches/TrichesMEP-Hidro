@@ -13,7 +13,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private const double PassoNaFaceMm = 250;
         private const double EncostoDoUsuarioMm = 300;
         private const double ApoioEmbaixoMm = 100; // em cada direção, a partir da borda do shaft
-        private const double ParedeFinaMm = 60;
+        internal const double ParedeFinaMm = 60;
         internal const double RecuoDeContatoMm = 1; // encostar não é sobrepor
         // Mais perto que isto, duas posições são uma só: nenhuma delas bate no que limita a outra.
         internal const double MesmaPosicaoMm = RecuoDeContatoMm - Tolerancia;
@@ -68,6 +68,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 .Concat(Impedimentos(MotivoDeDescarte.SemFolga, obstaculos.Where(e => e.Categoria != CategoriaDoPrisma.ParedeLeve),
                     soNaDescida: true)).ToList();
         }
+
+        /// <summary>O comprimento da maior face em que <see cref="Gerar"/> procura lugar. Nulo sem nenhuma.</summary>
+        internal double? MaiorFaceMm => _facesDeSugestao.Max(f => (double?)f.ComprimentoMm);
 
         /// <summary>Em cada face de apoio com comprimento para o shaft, um local em cada posição dela. A parede fina não conta
         /// como apoio.</summary>

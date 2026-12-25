@@ -1204,8 +1204,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Fact]
         public void SemFaceParaOShaftAvisa()
         {
-            // O único apoio do prédio é o pilar de 300 mm.
-            Assert.Contains("Nenhum pilar ou parede tem face de 530 mm ou mais: diminua a largura do shaft ou use Meu ponto.",
+            // O único apoio do prédio é o pilar de 300 mm, e o tubo tem 110.
+            Assert.Contains("A maior face de pilar ou parede tem 300 mm, e o shaft pede 530 mm: diminua a largura do shaft ou use Meu ponto.",
                 Analisar(Pedido(dimensoes: new DimensoesDoShaft(530, 210))).Avisos);
             Assert.DoesNotContain(Analisar(Pedido()).Avisos, a => a.Contains("face"));
         }

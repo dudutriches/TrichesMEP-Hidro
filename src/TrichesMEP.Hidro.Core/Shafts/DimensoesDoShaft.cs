@@ -27,6 +27,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal static DimensoesDoShaft MenorQueEncosta(IReadOnlyList<PrumadaDeEntrada> prumadas) =>
             ComFolga(prumadas, GradeDeRotas.FolgaDeObstaculoMm);
 
+        /// <summary>O menor que a análise aceita: os tubos encostados entre si e nas bordas.</summary>
+        internal static DimensoesDoShaft DosTubosEncostados(IReadOnlyList<PrumadaDeEntrada> prumadas) => ComFolga(prumadas, 0);
+
         private static DimensoesDoShaft ComFolga(IReadOnlyList<PrumadaDeEntrada> prumadas, double folgaMm) => new DimensoesDoShaft(
             SomaDosDiametrosMm(prumadas) + folgaMm * (prumadas.Count + 1), MaiorDiametroMm(prumadas) + 2 * folgaMm);
 
