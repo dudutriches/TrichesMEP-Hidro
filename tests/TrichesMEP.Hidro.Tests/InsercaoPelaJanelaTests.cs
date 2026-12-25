@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.Serialization;
@@ -132,6 +133,11 @@ namespace TrichesMEP.Hidro.Tests
             ensaio.Inserir();
             Assert.False(ensaio.Inserindo); // ligada, a sessão não veria mais nenhuma mudança do modelo
         });
+
+        [Fact] // só o Revit nega o pedido: aqui dá para prender o texto do fonte
+        public void OPedidoNegadoEsvaziaAFilaJuntoComAFrase() => Assert.Contains(
+            "_fila.Clear(); Dizer(\"O Revit não aceitou o pedido. Tente de novo.\")",
+            File.ReadAllText(Path.Combine(Repositorio.Raiz, "src", "TrichesMEP.Hidro", "Revit", "Shafts", "SessaoShafts.cs")));
 
         private static LocalAnalisado Viavel(string apoio) => new LocalAnalisado(
             new LocalDeShaft(new Ponto(0, 0, 0), new Ponto(1, 0, 0), new DimensoesDoShaft(210, 210), apoio, 0, doUsuario: false),

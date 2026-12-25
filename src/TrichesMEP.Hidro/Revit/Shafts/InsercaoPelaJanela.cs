@@ -35,8 +35,13 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         {
             var relogio = Stopwatch.StartNew();
             IReadOnlyList<ElementId> ids = null;
-            InserirMarcados(marcados => ids = InsercaoDeShafts.Inserir(_doc, (Level)_doc.GetElement(Analise.Analisado),
-                _pedidos.Fase, marcados, Analise.Pedido, Analise.Resultado), () =>
+            InserirMarcados(marcados =>
+            {
+                // Apagar o nível desatualiza a análise: se a sessão não percebeu, a recusa é a mesma.
+                Level nivel = _doc.GetElement(Analise.Analisado) as Level
+                    ?? throw new InvalidOperationException(TextoDeShafts.AnaliseDesatualizada);
+                ids = InsercaoDeShafts.Inserir(_doc, nivel, _pedidos.Fase, marcados, Analise.Pedido, Analise.Resultado);
+            }, () =>
             {
                 Log.Info($"Analisar Shafts: {ids.Count} inseridos em {relogio.ElapsedMilliseconds} ms: {string.Join(", ", ids)}.");
                 return ids.Select(id => FamiliaShaft.CodigoDe((FamilyInstance)_doc.GetElement(id))).ToList();

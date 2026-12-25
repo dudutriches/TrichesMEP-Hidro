@@ -82,7 +82,7 @@ Rode em cópia descartável, com autorização para cada ensaio.
 | S31 | Recarregar e descarregar um vínculo com a janela aberta | A leitura seguinte é refeita, e a janela mostra a fonte certa |
 | S32 | Apagar um nível escolhido e mudar a cota de outro até inverter a ordem | A recusa diz qual nível trocar, e o resto das escolhas fica; sem o de baixo, **Analisar** espera, com "Escolha o nível de baixo, ou Nenhum." |
 | S33 | Apagar um tubo e uma região escolhidos e analisar | Os dois saem, com aviso e id |
-| S34 | Dois cliques seguidos em **Inserir marcados** com o Revit ocupado | Um shaft por local, e o foco do teclado vai para a lista |
+| S34 | Dois cliques seguidos em **Inserir marcados** com o Revit ocupado | Um shaft por local, e o foco do teclado vai para **Ordenar por**, no alto da lista |
 | S35 | Inserir com outra vista, de outra fase, na frente | O shaft entra na fase da planta em que a ferramenta abriu |
 | S36 | Marcar, com outros, um local numa abertura a mais de 1 m da laje | Nenhum entra, as marcas ficam e a mensagem diz qual é o local |
 | S37 | Fechar o documento com a janela aberta | O Revit não cai, e o log diz `documento fechado` |

@@ -47,11 +47,13 @@ Esc cancela o cálculo; sem cálculo, fecha a janela. Abrir outro comando do Hid
 
 ## Depois de inserir
 
-A família **Shaft_Sugerido_TrichesMEP** vai do piso acabado ao fundo da laje e guarda código, prumadas, comprimento, vigas, sobra e avisos. A linha passa a **já inserido**, com o código, como SH-01. Mude a **Situação** nas propriedades:
+A família **Shaft_Sugerido_TrichesMEP** vai do piso acabado ao fundo da laje e guarda código, prumadas, comprimento, vigas, sobra e avisos. A linha passa a **já inserido**, com o código, como SH-01. Nas propriedades, escreva em **Situação (Shaft)** uma destas palavras:
 
 - **Sugerido:** a nova análise mostra o local como já inserido.
 - **Aprovado:** o lugar fica ocupado.
 - **Descartado:** a nova análise o ignora, e o código dele não se repete.
+
+O campo é de texto. Qualquer outra palavra, como "Aprovada", conta como Sugerido.
 
 Nenhuma análise altera nem apaga um shaft que já está no modelo. Só contam os shafts do nível analisado.
 
