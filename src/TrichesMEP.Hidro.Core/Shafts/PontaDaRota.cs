@@ -50,8 +50,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             // A estrutura de baixo do tubo pode estar no fim da reta.
             double minimoMm = todos.Where(o => o.EixoPorCimaMm <= doForroMm).Select(o => o.EixoPorCimaMm + quedaMm)
                 .Append(doForroMm + quedaSobreOForroMm).Max();
-            return new PontaDaRota(minimoMm, maximoMm,
-                ObstaculosDoTubo.QueRebaixam(limitam, grade.DoTubo.EixoSobALaje(grade.Centro(celula)).ValorMm));
+            return new PontaDaRota(minimoMm, maximoMm, limitam.All(o => o.Estrutura == null) ? Array.Empty<string>()
+                : ObstaculosDoTubo.QueRebaixam(limitam, grade.DoTubo.EixoSobALaje(grade.Centro(celula)).ValorMm));
         }
     }
 
@@ -79,6 +79,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private readonly LugaresDoTubo _lugares;
         private readonly double _declividadePercentual, _alcanceMm, _alcanceDaEscadaMm;
         private readonly List<Obstaculo> _porPerto;
+        // Os que alcançam os lugares, como a laje sobre eles, valem para toda célula: o contorno deles é percorrido uma vez só.
+        private readonly HashSet<Obstaculo> _nosLugares;
 
         public PontasNoShaft(GradeDeRotas grade, RegiaoEmPlanta shaft, Ponto centroDoShaft, LugaresDoTubo lugares,
             double declividadePercentual)
@@ -90,6 +92,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             // mais justo, o tubo fica delas à distância da borda.
             _alcanceMm = grade.DoTubo.AlcanceMm - GeradorDeCandidatos.RecuoDeContatoMm;
             _alcanceDaEscadaMm = _alcanceMm - Math.Max(0, GradeDeRotas.FolgaDeObstaculoMm - lugares.AteABordaMm);
+            _nosLugares = new HashSet<Obstaculo>(_porPerto.Where(o =>
+                !o.SoPorBaixo && o.Regiao.Cobre(lugares.Primeiro, lugares.Ultimo, AlcanceMm(o))));
         }
 
         /// <summary>Do centro da célula a qualquer um dos lugares. Nula quando o tubo não chega a algum deles.</summary>
@@ -115,10 +119,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
             Ponto[] ateABorda = deFora ? new[] { centro, NaBorda(centro, _lugares.Primeiro), NaBorda(centro, _lugares.Ultimo) }
                 : new[] { centro, centro, centro };
             bool Limita(Obstaculo o) => o.SoPorBaixo ? deFora && NoLeque(o.Regiao, ateABorda, _grade.DoTubo.AlcanceMm)
-                : NoLeque(o.Regiao, ateOTubo, o.TomaAAlturaToda ? _alcanceDaEscadaMm : _alcanceMm);
+                : _nosLugares.Contains(o) || NoLeque(o.Regiao, ateOTubo, AlcanceMm(o));
             return PontaDaRota.Entre(_grade, celula, _porPerto.Where(Limita), MaisLongaMm(ateOTubo) * declividadePercentual / 100,
                 MaisLongaMm(ateABorda) * declividadePercentual / 100);
         }
+
+        private double AlcanceMm(Obstaculo obstaculo) => obstaculo.TomaAAlturaToda ? _alcanceDaEscadaMm : _alcanceMm;
 
         private Ponto NaBorda(Ponto centro, Ponto lugar) => ContornoImplantacao.Somar(centro, ContornoImplantacao.Vetor(centro, lugar),
             _shaft.Cruzamentos(centro, lugar).DefaultIfEmpty(0).Min());
