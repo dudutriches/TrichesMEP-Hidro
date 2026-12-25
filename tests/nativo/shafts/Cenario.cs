@@ -62,13 +62,15 @@ internal static partial class Ensaio
         private double[] Lados() { return new[] { X0, X1, Y0, Y1, Z0, Z1 }; }
     }
 
-    /// <summary>Põe a peça no recibo com a caixa que o Revit dá a ela, para separar o cenário errado da leitura errada.</summary>
+    /// <summary>Põe a peça no recibo com a categoria e a caixa que o Revit dá a ela, para separar o cenário errado da leitura
+    /// errada.</summary>
     private static Caixa Anotar(string nome, Element elemento)
     {
-        elemento.Document.Regenerate();
+        // Sem transação aberta, como no vínculo, não há o que refazer.
+        if (elemento.Document.IsModifiable) elemento.Document.Regenerate();
         Caixa caixa = Caixa.De(elemento);
         _cenario.Add(nome + ": " + elemento.GetType().Name + " " + elemento.Id + ", " +
-            (caixa == null ? "sem caixa" : caixa.ToString()));
+            (BuiltInCategory)elemento.Category.Id.IntegerValue + ", " + (caixa == null ? "sem caixa" : caixa.ToString()));
         return caixa;
     }
 

@@ -8,7 +8,8 @@ using Autodesk.Revit.DB;
 using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.Shafts;
 
-// Os casos de vínculo. Cada um salva um projeto sintético na pasta da rodada, com o nome do caso.
+// Os casos de vínculo. Cada um salva um projeto sintético com o nome do caso, na pasta da rodada. O conjunto-fechado salva na do
+// recibo: o Revit cria outra pasta ao lado do projeto com trabalho compartilhado, e o script não a apaga.
 internal static partial class Ensaio
 {
     private static void VinculoGirado(Document doc)
@@ -106,7 +107,66 @@ internal static partial class Ensaio
         SemNotas(lida);
     }
 
-    /// <summary>Salva o projeto sintético e o vincula com a origem na origem do projeto de ensaio.</summary>
+    /// <summary>O arquivo tem quatro conjuntos de trabalho, e o vínculo abre um só.</summary>
+    private static void ConjuntoFechado(Document doc)
+    {
+        const string aberto = "Aberto";
+        ModelPath modelo = ModelPathUtils.ConvertUserVisiblePathToModelPath(Path.Combine(_pasta, _caso + ".rvt"));
+        Andar andar = CriarAndar(doc);
+        ElementId noAberto = null, noFechado = null;
+        Preparar(() => NumProjetoNovo(fonte =>
+        {
+            fonte.EnableWorksharing("Níveis e eixos", "Outros");
+            Montar(fonte, delegate
+            {
+                noAberto = VigaNoConjunto(fonte, aberto, 14500);
+                noFechado = VigaNoConjunto(fonte, "Fechado", 14300);
+            });
+            using (var central = new WorksharingSaveAsOptions { SaveAsCentral = true })
+            using (var opcoes = new SaveAsOptions())
+            {
+                opcoes.SetWorksharingOptions(central);
+                fonte.SaveAs(modelo, opcoes);
+            }
+        }));
+        RevitLinkInstance vinculo = PorVinculo(doc, opcoes =>
+        {
+            using (var conjuntos = new WorksetConfiguration(WorksetConfigurationOption.CloseAllWorksets))
+            {
+                conjuntos.Open(WorksharingUtils.GetUserWorksetInfo(modelo).Where(c => c.Name == aberto).Select(c => c.Id)
+                    .ToList());
+                opcoes.SetWorksetConfiguration(conjuntos);
+                return RevitLinkType.Create(doc, modelo, opcoes);
+            }
+        });
+        using (var busca = new FilteredWorksetCollector(vinculo.GetLinkDocument()))
+        {
+            List<Workset> conjuntos = busca.OfKind(WorksetKind.UserWorkset).ToList();
+            string abertos = string.Join(", ", conjuntos.Where(c => c.IsOpen).Select(c => c.Name));
+            _cenario.Add("conjuntos de trabalho do vínculo: " + conjuntos.Count + "; abertos: " + abertos);
+            if (conjuntos.Count != 4 || abertos != aberto)
+                throw new SemCenario("o vínculo não ficou com quatro conjuntos de trabalho e só um aberto.");
+        }
+        Leitura lida = Ler(andar, PapelDaFonte.Est);
+        UmTexto(lida.Pendencias, "conjuntos de trabalho fechados, 3.", "pendências");
+        SemTextos(lida.Avisos, "avisos");
+        Entrou(lida, noAberto, new Caixa(0, 6000, 0, 200, 14500, 14500 + 200), "viga do conjunto aberto",
+            CategoriaDoPrisma.Viga);
+        // Sem esperado: o Revit não documenta se a busca devolve o que está num conjunto fechado.
+        _cenario.Add("viga do conjunto fechado: " + lida.Do(noFechado).Count + " prismas lidos");
+    }
+
+    private static ElementId VigaNoConjunto(Document doc, string nome, double fundoMm)
+    {
+        WorksetId conjunto = Workset.Create(doc, nome).Id;
+        Element viga = Viga(doc, fundoMm, fundoMm);
+        viga.get_Parameter(BuiltInParameter.ELEM_PARTITION_PARAM).Set(conjunto.IntegerValue);
+        doc.Regenerate();
+        Exigir(viga.WorksetId == conjunto, "O Revit não pôs a viga no conjunto de trabalho " + nome + ".");
+        return viga.Id;
+    }
+
+    /// <summary>Salva o projeto sintético e o vincula.</summary>
     private static RevitLinkInstance Vincular(Document doc, string nome, Action<Document> montar)
     {
         string caminho = Path.Combine(_root, nome + ".rvt");
@@ -116,13 +176,21 @@ internal static partial class Ensaio
             try { montar(fonte); fonte.SaveAs(caminho); }
             finally { fonte.Close(false); }
         });
+        return PorVinculo(doc,
+            opcoes => RevitLinkType.Create(doc, ModelPathUtils.ConvertUserVisiblePathToModelPath(caminho), opcoes));
+    }
+
+    /// <summary>Com a origem do vínculo na origem do projeto de ensaio.</summary>
+    private static RevitLinkInstance PorVinculo(Document doc, Func<RevitLinkOptions, LinkLoadResult> carregar)
+    {
         RevitLinkInstance vinculo = null;
         Montar(doc, delegate
         {
             using (var opcoes = new RevitLinkOptions(false)) // caminho absoluto: o projeto de ensaio nunca é salvo
+            using (LinkLoadResult carga = carregar(opcoes))
             {
-                ModelPath modelo = ModelPathUtils.ConvertUserVisiblePathToModelPath(caminho);
-                vinculo = RevitLinkInstance.Create(doc, RevitLinkType.Create(doc, modelo, opcoes).ElementId);
+                Exigir(LinkLoadResult.IsCodeSuccess(carga.LoadResult), "O vínculo não carregou: " + carga.LoadResult + ".");
+                vinculo = RevitLinkInstance.Create(doc, carga.ElementId);
             }
         });
         return vinculo;

@@ -113,8 +113,7 @@ internal static partial class Ensaio
         catch (SemCenario motivo)
         {
             // A cortina, o painel e a porta do caso já estão montados, e valem sem esta.
-            _cenario.Add("parede no lugar do painel: não testada, " + motivo.Message);
-            PassosSemTeste.Add(_caso + ", só a parede no lugar do painel: " + motivo.Message);
+            SemPasso("a parede no lugar do painel", motivo);
             trocadas.Clear();
         }
         return trocadas;

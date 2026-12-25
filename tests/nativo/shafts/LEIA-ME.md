@@ -18,13 +18,27 @@ Confere no Revit 2023 a leitura do pavimento (`FontesDoModelo.Ler` e `ColetorDoP
 | `vinculo-descarregado` | A pendência com o nome do vínculo, e a leitura que continua |
 | `vaga` | Três sólidos da mesma vaga viram uma área só, 20 mm para dentro, e nenhum obstáculo |
 | `parede-cortina` | O painel, a porta e a parede no lugar de um painel viram vão, nunca apoio. A parede cortina sem corpo não gera pendência |
+| `piso-calado` | Em "ARQ e EST", o piso que não diz se é estrutural: o de 69 mm é só piso, e o de 70 mm é também laje suposta. A leitura não deixa nota |
+| `parede-calada` | Em "ARQ e EST", a parede que não diz se é estrutural: entra como leve, com uma pendência que traz a quantidade e o id |
+| `telhado-borda-massa` | Em EST, o telhado, a borda de laje e a massa não viram laje nem obstáculo: sai um aviso só, com a quantidade e os ids |
+| `conjunto-fechado` | O vínculo com quatro conjuntos de trabalho e só um aberto: a pendência diz que três estão fechados, e a viga do aberto é lida |
+| `ifc-load-bearing` | Num vínculo IFC lido como "ARQ e EST", sete lajes e sete paredes com o `LoadBearing` verdadeiro, falso e ausente, na instância e no tipo, também com valores contrários: o valor chega ao Revit num dos nomes que a leitura procura, a instância vale mais que o tipo, e só a parede que não diz nada gera pendência |
+| `ifc-classes` | Num vínculo IFC lido como EST, o `IfcSlab` de piso, já furado, e o de fundação (`BASESLAB`) são laje, o `IfcMember` é viga, e o `IfcOpeningElement` não entra nem deixa nota |
 | `vinculo-com-fase` | No vínculo, a parede demolida na fase da vista não é lida, e a de pé é. A fase vem do mapa de fases, e não do nome |
 | `forro-sem-espessura` | O forro básico, de uma superfície só: um prisma, com o fundo na cota do forro |
 | `parede-empilhada` | Cada parte lida uma vez, na espessura certa. O pai sem corpo não gera pendência |
+| `laje-de-fundacao` | Em "ARQ e EST", a laje de fundação nativa é laje certa, sem pendência |
+| `escada-da-estrutura` | Em EST, o lance da escada nativa entra como escada, num prisma só e no lugar certo em planta |
 
-Nos dez primeiros, a viga, a vaga e a porta são `DirectShape` da categoria, porque o projeto vazio não traz a família delas. O painel também, como num vínculo IFC. A laje, o forro e a parede só entram assim quando falta o tipo. A leitura trata os dois do mesmo jeito, menos num ponto: numa fonte lida como ARQ e EST, o piso e a parede feitos de `DirectShape` não dizem se são estruturais, e a leitura deixa uma pendência. Se nem assim o cenário puder ser montado, o caso sai em `naoTestados`, com o motivo, e a sonda não fica aprovada. Em `parede-cortina`, se o Revit recusar a parede no lugar do painel, o passo sai em `naoTestados`, sem impedir a aprovação, e o resto do caso vale.
+A viga, a vaga, a porta e a massa são `DirectShape` da categoria, porque o projeto vazio não traz a família delas. O painel também, como num vínculo IFC. A laje, o forro, a parede, o telhado e a borda de laje só entram assim quando falta o tipo. A leitura trata os dois do mesmo jeito, menos num ponto: o piso e a parede feitos de `DirectShape` não dizem se são estruturais, e por isso `piso-calado` e `parede-calada` usam sempre os dois assim. Numa fonte lida como ARQ e EST, a leitura só deixa pendência da parede. O piso de 70 mm ou mais vira laje suposta, e quem avisa é a análise.
 
-Os três últimos só provam algo com o elemento de verdade. Montados, valem como os outros. Sem ele, também saem em `naoTestados`, mas não impedem a aprovação.
+O IFC é escrito pela própria sonda, em IFC 2x3, e entra como o escritório o usa: o Revit o importa num projeto à parte, com o modelo de projeto do usuário, e a sonda vincula esse projeto. Se o Revit não o vincular a um projeto em memória, a sonda lê o IFC aberto. A linha `caminho` do cenário diz qual dos dois rodou. Sem modelo de projeto configurado, o Revit não importa, e os dois casos ficam sem teste. O importador troca o arquivo de parâmetros compartilhados do Revit pelo dele: a sonda devolve o do usuário no fim.
+
+Se o cenário não puder ser montado, o caso sai em `naoTestados`, com o motivo, e nunca conta como aprovado:
+
+- Os dezesseis primeiros impedem a aprovação: nenhum depende de um tipo que o projeto vazio pode não ter. Os dois de IFC dependem do modelo de projeto do usuário e impedem mesmo assim. O vínculo IFC é o jeito que o escritório usa, e sem eles o nome que o Revit dá ao `LoadBearing` fica sem prova.
+- Os cinco últimos não impedem. Só provam algo com o elemento de verdade, e o projeto vazio pode não ter o tipo dele, a segunda fase ou o forro sem espessura. Montados, valem como os outros.
+- Em quatro casos, sai só o passo que o Revit recusar, sem impedir a aprovação, e o resto vale: a parede no lugar do painel, em `parede-cortina`; o telhado, a borda de laje ou a massa, em `telhado-borda-massa`, que só fica sem teste se faltarem os três; e o vínculo, nos dois de IFC, que aí são lidos com o IFC aberto.
 
 ## Casos da inserção
 
@@ -73,10 +87,16 @@ dotnet build .\src\TrichesMEP.Hidro\TrichesMEP.Hidro.csproj -c Release -p:Assemb
 
 ## Recibo
 
-O `result` do recibo traz `aprovado`, `fase`, `falhas`, `naoTestados` e `casos`. Cada caso mostra as peças do cenário, com a caixa que o Revit dá a cada uma, tudo o que a leitura devolveu e, medida por medida, o esperado e o lido. Os da inserção mostram o texto de cada recusa e, em `avisosDoRevit`, os avisos que a sonda tirou da frente para o Revit não parar numa janela. Se a caixa do cenário já estiver errada, o defeito é da sonda, e não da leitura. Na inserção, a caixa é a que o Revit dá ao shaft, e pode incluir o que não é o sólido. Se só ela sair maior, com os parâmetros, a origem e o giro certos, o defeito é da família ou da sonda, e não da inserção.
+O `result` do recibo traz `aprovado`, `fase`, `falhas`, `naoTestados` e `casos`. Cada caso mostra as peças do cenário, com a categoria e a caixa que o Revit dá a cada uma, tudo o que a leitura devolveu e, medida por medida, o esperado e o lido. Os da inserção mostram o texto de cada recusa e, em `avisosDoRevit`, os avisos que a sonda tirou da frente para o Revit não parar numa janela. Se a caixa do cenário já estiver errada, o defeito é da sonda, e não da leitura. Na inserção, a caixa é a que o Revit dá ao shaft, e pode incluir o que não é o sólido. Se só ela sair maior, com os parâmetros, a origem e o giro certos, o defeito é da família ou da sonda, e não da inserção.
+
+Três coisas do `cenario` não têm esperado. Olhe-as mesmo com tudo aprovado:
+
+- `caminho`, nos dois casos de IFC: vínculo ou IFC aberto.
+- As peças do IFC: a categoria e a classe que o Revit deu a cada uma, e o nome e o valor de todo parâmetro `LoadBearing` que ele criou, na instância e no tipo, também os vazios.
+- `viga do conjunto fechado`, em `conjunto-fechado`: quantos prismas saíram do conjunto de trabalho fechado. A documentação do Revit não diz se a busca devolve o que está nele.
 
 ## O que fica em disco
 
-- Em `.local\ensaios-revit\shafts\<id>`, fora do git, ficam a DLL e o `recibo.json` de cada rodada.
-- Na pasta da Ponte, `hidro-shafts-<id>` recebe a cópia da DLL, o `fase.txt`, a pasta `familias` com a `.rfa` do build e os `vinculo-*.rvt` que os casos de vínculo salvam. Com o recibo confirmado, aprovado ou não, o script apaga só esses arquivos e as duas pastas, se ficarem vazias.
+- Em `.local\ensaios-revit\shafts\<id>`, fora do git, ficam a DLL e o `recibo.json` de cada rodada. Ficam ali também os dois `.ifc`, com o que o Revit cria ao lado de cada um (o projeto `.ifc.RVT`, o registro da importação e os parâmetros compartilhados dela), e o `conjunto-fechado.rvt`, com a pasta de cópias dele. O script não apaga nada disso.
+- Na pasta da Ponte, `hidro-shafts-<id>` recebe a cópia da DLL, o `fase.txt`, o `pasta.txt`, que diz à sonda qual é a pasta acima, a pasta `familias` com a `.rfa` do build e os `vinculo-*.rvt` que os casos de vínculo salvam. Com o recibo confirmado, aprovado ou não, o script apaga só esses arquivos e as duas pastas, se ficarem vazias.
 - Sem a confirmação, nada é apagado. Se o prazo de 15 minutos vencer, o pedido ainda pode estar rodando: consulte-o com `& "$ponte\send.ps1" -Status <id-do-pedido> -AsJson` antes de repetir ou de apagar a pasta.

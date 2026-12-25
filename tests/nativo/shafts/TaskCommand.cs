@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -45,7 +44,7 @@ public static class TaskCommand
     }
 }
 
-/// <summary>O que todos os casos usam: o projeto de ensaio, as conferências e o recibo.</summary>
+/// <summary>O que todos os casos usam: o projeto de ensaio e o recibo.</summary>
 internal static partial class Ensaio
 {
     private const BindingFlags Estatico = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
@@ -53,14 +52,15 @@ internal static partial class Ensaio
     internal const string Shafts = "TrichesMEP.Hidro.Revit.Shafts.";
     // Em zero, a cota relativa ao nível e a absoluta dariam o mesmo número, e o erro passaria.
     private const double NivelMm = 12000, AcimaMm = 15000;
-    private const double ToleranciaMm = 1;
 
     private static UIApplication _app;
     private static string _root;
+    // Fora do git, com o recibo: aqui ficam o IFC, o que o Revit grava ao lado dele e o projeto com trabalho compartilhado.
+    private static string _pasta;
     private static Assembly _hidro;
     private static readonly List<string> Falhas = new List<string>(), NaoTestados = new List<string>();
-    // O caso extra e o passo que faltou num caso que valeu. Só entram em naoTestados no fim: não impedem a aprovação, porque o
-    // projeto vazio pode não ter o tipo de que eles precisam.
+    // O caso extra e o passo que faltou num caso que valeu. Só entram em naoTestados no fim: não impedem a aprovação. O
+    // LEIA-ME.md diz quais são e por quê.
     private static readonly List<string> PassosSemTeste = new List<string>();
     // Do caso em curso: o que ele montou, o que o Revit avisou na inserção, o que o plugin devolveu e o que foi conferido.
     private static string _caso;
@@ -82,6 +82,7 @@ internal static partial class Ensaio
             hidro.GetType(Shafts + "LeituraDoPavimento", true).GetProperty("Pavimento", Instancia).PropertyType ==
             typeof(PavimentoLido), "Outro Core respondeu. Reinicie o Revit ou compile com outra versão, como diz o LEIA-ME.md.");
         string fase = File.ReadAllText(Path.Combine(root, "fase.txt"));
+        _pasta = File.ReadAllText(Path.Combine(root, "pasta.txt"));
         int abertos = Abertos();
         IReadOnlyList<object> casos;
         if (fase == "ctrl-z") casos = new[] { Ensaiar("um-ctrl-z (pedido)", PedirDesfazer) };
@@ -106,12 +107,15 @@ internal static partial class Ensaio
             { "furo-na-laje", FuroNaLaje }, { "laje-com-arco", LajeComArco }, { "forro-parcial", ForroParcial },
             { "parede-com-porta", ParedeComPorta }, { "vinculo-girado", VinculoGirado },
             { "vinculo-descarregado", VinculoDescarregado }, { "vaga", Vaga }, { "parede-cortina", ParedeCortina },
+            { "piso-calado", PisoCalado }, { "parede-calada", ParedeCalada }, { "telhado-borda-massa", TelhadoBordaMassa },
+            { "conjunto-fechado", ConjuntoFechado }, { "ifc-load-bearing", IfcLoadBearing }, { "ifc-classes", IfcClasses },
             { "inserir-dois", InserirDois }, { "falha-desfaz-tudo", FalhaDesfazTudo }
         };
         var extras = new Dictionary<string, Action<Document>>
         {
             { "vinculo-com-fase", VinculoComFase }, { "forro-sem-espessura", ForroSemEspessura },
-            { "parede-empilhada", ParedeEmpilhada }
+            { "parede-empilhada", ParedeEmpilhada }, { "laje-de-fundacao", LajeDeFundacao },
+            { "escada-da-estrutura", EscadaDaEstrutura }
         };
         var casos = new List<object>();
         foreach (var caso in principais) casos.Add(Ensaiar(caso.Key, () => NumProjetoNovo(caso.Value)));
@@ -119,10 +123,14 @@ internal static partial class Ensaio
         return casos;
     }
 
-    /// <summary>Em memória, e fechado sem salvar.</summary>
     private static void NumProjetoNovo(Action<Document> caso)
     {
-        Document doc = _app.Application.NewProjectDocument(UnitSystem.Metric);
+        NumProjeto(_app.Application.NewProjectDocument(UnitSystem.Metric), caso);
+    }
+
+    /// <summary>No fim, o projeto fecha sem salvar.</summary>
+    private static void NumProjeto(Document doc, Action<Document> caso)
+    {
         try { caso(doc); }
         finally { if (!doc.Close(false)) Falhas.Add(_caso + ": o projeto de ensaio não fechou."); }
     }
@@ -158,6 +166,13 @@ internal static partial class Ensaio
             situacao = Falhas.Count > falhas ? "reprovado" : testado ? "aprovado" : "não testado",
             cenario = _cenario, avisosDoRevit = _avisosDoRevit, leituras = _leituras, conferencias = _conferencias, excecao
         };
+    }
+
+    /// <summary>O passo que o Revit não montou num caso que vale sem ele.</summary>
+    private static void SemPasso(string passo, SemCenario motivo)
+    {
+        _cenario.Add(passo + ", sem teste: " + motivo.Message);
+        PassosSemTeste.Add(_caso + ", só " + passo + ": " + motivo.Message);
     }
 
     /// <summary>Um passo do cenário. O que o Revit recusa aqui não é erro da leitura.</summary>
@@ -220,63 +235,4 @@ internal static partial class Ensaio
     }
 
     private static XYZ Pes(double x, double y, double z) { return new XYZ(x, y, z) / Medida.MmPorPe; }
-
-    private static void Perto(double lidoMm, double esperadoMm, string medida)
-    {
-        Conferir(Math.Abs(lidoMm - esperadoMm) <= ToleranciaMm, Numero(lidoMm), Numero(esperadoMm), medida);
-    }
-
-    private static void Entre(double lido, double minimo, double maximo, string medida)
-    {
-        Conferir(lido >= minimo && lido <= maximo, Numero(lido), "de " + Numero(minimo) + " a " + Numero(maximo), medida);
-    }
-
-    private static void Igual(object lido, object esperado, string medida)
-    {
-        Conferir(Equals(lido, esperado), lido.ToString(), esperado.ToString(), medida);
-    }
-
-    /// <summary>O que a peça é, em quantos prismas saiu e de onde até onde eles vão, juntos.</summary>
-    private static void Peca(IReadOnlyList<Prisma> lidos, CategoriaDoPrisma categoria, int quantos, Caixa esperada,
-        string medida)
-    {
-        Caixa lida = lidos.Count == 0 ? null : Caixa.De(lidos);
-        Conferir(lidos.Count == quantos && lidos.All(p => p.Categoria == categoria) && lida.Coincide(esperada),
-            lida == null ? "nada"
-                : lidos.Count + " " + string.Join(" e ", lidos.Select(p => p.Categoria).Distinct()) + ", " + lida,
-            quantos + " " + categoria + ", " + esperada, medida);
-    }
-
-    private static void MesmaCaixa(Caixa lida, Caixa esperada, string medida)
-    {
-        Conferir(lida.Coincide(esperada), lida.ToString(), esperada.ToString(), medida);
-    }
-
-    private static void SemNotas(Leitura lida)
-    {
-        SemTextos(lida.Pendencias, "pendências");
-        SemTextos(lida.Avisos, "avisos");
-    }
-
-    private static void SemTextos(IReadOnlyList<string> textos, string medida)
-    {
-        Conferir(textos.Count == 0, string.Join(" | ", textos), "nada", medida);
-    }
-
-    private static void UmTexto(IReadOnlyList<string> textos, string trecho, string medida)
-    {
-        Conferir(textos.Count == 1 && textos[0].Contains(trecho), string.Join(" | ", textos), "um texto com " + trecho,
-            medida);
-    }
-
-    /// <summary>Uma linha do recibo. A medida errada reprova o caso, que continua: as outras também contam o que houve.</summary>
-    private static void Conferir(bool certa, string lido, string esperado, string medida)
-    {
-        _conferencias.Add(new { medida, esperado, lido, certa });
-        if (!certa) Falhas.Add(_caso + ": " + medida + ": lido " + lido + "; esperado " + esperado + ".");
-    }
-
-    private static string Numero(double valor) { return valor.ToString("0.##", CultureInfo.InvariantCulture); }
-
-    private static void Exigir(bool condicao, string mensagem) { if (!condicao) throw new InvalidOperationException(mensagem); }
 }

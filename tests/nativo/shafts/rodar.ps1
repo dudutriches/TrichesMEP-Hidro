@@ -32,8 +32,11 @@ $execucao = (New-Item -ItemType Directory -Path $base.FullName -Name "hidro-shaf
 $familias = (New-Item -ItemType Directory -Path $execucao -Name 'familias').FullName
 $sonda = Join-Path $execucao "$nome.dll"
 $arquivoDaFase = Join-Path $execucao 'fase.txt'
+$arquivoDaPasta = Join-Path $execucao 'pasta.txt'
 [IO.File]::Copy($dll, $sonda)
 [IO.File]::WriteAllText($arquivoDaFase, $Fase.ToLowerInvariant())
+# Onde a sonda grava o que nao e apagado: o IFC, o que o Revit cria ao lado dele e o projeto com trabalho compartilhado.
+[IO.File]::WriteAllText($arquivoDaPasta, $local)
 # Sem a .rfa no build, a propria sonda diz o que ficou sem teste.
 $familiasDoBuild = Join-Path $PastaBuild 'familias'
 if (Test-Path -LiteralPath $familiasDoBuild) {
@@ -63,6 +66,7 @@ try {
     if ((Get-FileHash -LiteralPath $sonda).Hash -cne (Get-FileHash -LiteralPath $dll).Hash) { throw 'A copia da sonda mudou.' }
     [IO.File]::Delete($sonda)
     [IO.File]::Delete($arquivoDaFase)
+    [IO.File]::Delete($arquivoDaPasta)
     [IO.Directory]::GetFiles($execucao, 'vinculo-*.rvt') | ForEach-Object { [IO.File]::Delete($_) }
     [IO.Directory]::GetFiles($familias, '*.rfa') | ForEach-Object { [IO.File]::Delete($_) }
     foreach ($pasta in $familias, $execucao) {
