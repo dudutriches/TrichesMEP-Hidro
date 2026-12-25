@@ -232,6 +232,18 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void PartidaSemQuedaNaoTiraAChegadaQueVemPorOutraCelula()
+        {
+            // O ressalto do forro fica a 83,5 mm do meio da reta da prumada à célula dela, em x = 3050, e a mais de 85 mm das duas pontas.
+            // Pela reta, faltam 4,45 mm para passar sobre ele. Longe dele, o tubo chega à mesma célula por 55 mm, uma diagonal e 100 mm.
+            PavimentoLido pavimento = PredioFicticio.Com(Bloco("F1", CategoriaDoPrisma.Forro, 0, 0, 10000, 8000, 2700, 2775),
+                Bloco("F2", CategoriaDoPrisma.Forro, 3026, 1133.5, 3029, 1143.5, 2700, 2784));
+            Rota rota = RotaDe(Buscar(pavimento, Em(3005)).Ate(Shaft(3050)));
+            Assert.Equal(296.42, rota.ComprimentoMm, 2);
+            Assert.Equal(2.036, rota.SobraMm, 3); // 2865 − 2,964 − 2860
+        }
+
+        [Fact]
         public void CelulaDaPrumadaSobreOForroAltoNaoEscondeAoLadoAQueJaSaiuDele()
         {
             // O forro alto acaba em x = 1000 e segura em 2785 a célula mais próxima, de x = 1050. A viga começa em 1230 e só deixa 2675
