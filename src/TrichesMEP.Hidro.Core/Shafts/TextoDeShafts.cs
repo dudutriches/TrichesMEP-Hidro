@@ -40,6 +40,19 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 (faixa.Origem == OrigemDaMedida.Informada ? "(informado)" : "(lido)");
         }
 
+        /// <summary>O que o shaft perde quando um tubo fica perto demais da borda, e o tamanho que resolve. Em metros, como os
+        /// campos da janela. Nulo quando há folga.</summary>
+        public static string DoTamanhoJusto(DimensoesDoShaft dimensoes, IReadOnlyList<PrumadaDeEntrada> prumadas)
+        {
+            const double folgaMm = GradeDeRotas.FolgaDeObstaculoMm;
+            if (Medida.SemRuido(dimensoes.DoTuboABordaMm(prumadas)) >= folgaMm) return null;
+            DimensoesDoShaft menor = DimensoesDoShaft.MenorQueEncosta(prumadas);
+            // Para cima: digitado como está escrito, o tamanho já tem a folga.
+            string Tamanho(double mm) => Metros(Math.Ceiling(Medida.SemRuido(mm)), "0.###");
+            return $"Shaft justo: há tubo a menos de {Metros(folgaMm, "0.##")} m da borda, e a borda perto do tubo não encosta em viga, " +
+                $"pilar nem parede estrutural. Para encostar, use {Tamanho(menor.LarguraMm)} × {Tamanho(menor.ProfundidadeMm)} m ou mais.";
+        }
+
         /// <summary>O apoio e a face, que é para onde olha a frente do shaft: norte é +Y do modelo, e leste, +X.</summary>
         public static string DoLocal(LocalDeShaft local)
         {
@@ -113,6 +126,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 MotivoDeDescarte.VigaDoPiso =>
                     $"{referencia}, na laje do pavimento, impede a descida. Um shaft maior aceita mais avanço da viga.",
                 MotivoDeDescarte.EstruturaAbaixo => $"{referencia}, no pavimento de baixo, impede a descida.",
+                MotivoDeDescarte.SemFolga => $"{referencia} fica a menos de {Centimetros(GradeDeRotas.FolgaDeObstaculoMm)} do tubo. " +
+                    "Um shaft maior guarda essa folga.",
                 MotivoDeDescarte.SemRota => noDestino
                     ? "Nenhuma rota do shaft até o destino." : $"Nenhuma rota de {referencia} até o shaft.",
                 MotivoDeDescarte.SemQueda => noDestino ? "Nenhuma rota com queda encontrada até o destino."
@@ -152,6 +167,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             MotivoDeDescarte.PortaOuJanela => "na frente de porta ou janela",
             MotivoDeDescarte.VigaDoPiso => "viga na laje do pavimento",
             MotivoDeDescarte.EstruturaAbaixo => "estrutura no pavimento de baixo",
+            MotivoDeDescarte.SemFolga => $"estrutura a menos de {Centimetros(GradeDeRotas.FolgaDeObstaculoMm)} do tubo",
             MotivoDeDescarte.SemRota => "nenhuma rota encontrada",
             MotivoDeDescarte.SemQueda => "nenhuma rota com queda encontrada",
             _ => throw new ArgumentOutOfRangeException(nameof(motivo), motivo, null),

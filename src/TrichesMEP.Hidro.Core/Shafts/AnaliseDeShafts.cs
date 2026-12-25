@@ -229,6 +229,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             bool comDestino = TemDestino(pedido);
             var avisos = new List<string>(alturas.Avisos);
             if (comDestino) avisos.AddRange(alturasDoAbaixo.Avisos.Select(aviso => $"No {PavimentoDeBaixo}: {aviso}"));
+            if (TextoDeShafts.DoTamanhoJusto(pedido.Dimensoes, pedido.Prumadas) is string justo) avisos.Add(justo);
             List<PrumadaDeEntrada> ventilacao = pedido.Prumadas.Where(p => !p.TemRota).ToList();
             if (ventilacao.Count > 0)
                 avisos.Add($"A ventilação não foi traçada e só ocupa espaço no shaft: {Nomes(ventilacao)}.");
@@ -247,6 +248,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 avisos.Add("Nenhuma área sem tubo foi marcada: a rota pode passar por elevador, antecâmara e o duto dela. Só a " +
                     "escada modelada bloqueia sozinha.");
             avisos.AddRange(AvisosDasVigas(pedido));
+            // Aviso, e não pendência: o pavimento mais baixo do prédio não tem outro embaixo.
+            if (pedido.Abaixo == null)
+                avisos.Add($"Nenhum {PavimentoDeBaixo} lido: a descida não foi conferida contra pilar, parede, escada, vaga nem fundação.");
             // A parede estrutural não conta: ela vem da estrutura.
             if (pedido.Analisado.Da(CategoriaDoPrisma.ParedeLeve, CategoriaDoPrisma.PortaOuJanela, CategoriaDoPrisma.Forro).Count == 0)
                 avisos.Add("Nenhuma parede, porta nem forro da arquitetura foi lido: os locais e as rotas não foram conferidos contra " +

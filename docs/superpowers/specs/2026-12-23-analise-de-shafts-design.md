@@ -271,6 +271,10 @@ O repositório é público: código, testes e documentos não citam cliente nem 
 
 - Laje intermediária, como a de mezanino, não é lida como laje do teto nem do piso, e o local sob ela sai sem aviso.
 - Parede e pilar curvos só dão local na lista quando a corda da leitura comporta o shaft. Nos outros, use Meu ponto, que encosta neles.
+- Abertura da laje a menos de 5 cm de outra laje ou de viga conta como laje: o shaft que entra até 5 cm nela sai sem o aviso de abertura.
+- Quando o limite da faixa de 5 cm corre por dentro do shaft (vão de quase 10 cm entre painéis, ou borda de laje a 5 cm da borda do shaft), conferir um local de 0,53 × 0,21 m custa perto de 0,3 ms por ponto do contorno da laje: 65 ms com 200 pontos, 0,8 s com 2000. Com 1 m de largura, o dobro.
+- Pelo recuo de contato (encostar não é sobrepor), o tubo pode ficar até 1 mm mais perto da estrutura que os 30 mm de folga. Nessa faixa, a nota do shaft justo aparece e o local encostado ainda é aprovado.
+- A viga no meio do pavimento reprova com "Ocupado por V…" também quando fica fora do shaft justo, a menos de 3 cm do tubo.
 - Sem laje lida, a rota pode passar até 300 mm fora do piso. Numa grade muito grande, o cálculo só cancela entre etapas.
 - A sobra pode variar centímetros entre rotas que a grade não distingue.
 - Os passos na face partem do início dela. Alas espelhadas recebem locais deslocados de até 125 mm.

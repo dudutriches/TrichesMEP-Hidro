@@ -408,6 +408,36 @@ namespace TrichesMEP.Hidro.Tests
         });
 
         [Fact]
+        public void OTamanhoJustoAvisaAntesDeAnalisar() => NaJanela(janela =>
+        {
+            const string justo = "Shaft justo";
+            Assert.DoesNotContain(justo, janela.Texto); // o sugerido tem folga
+            janela.Digitar("Profundidade (m)", "0,13");
+            Assert.Contains(justo, janela.Texto);
+            Assert.Contains("use 0,17 × 0,17 m ou mais.", janela.Texto);
+            janela.Chamar("MostrarPrumadas", new object[] { new[] { Prumadas[0], Prumada("Gordura 502", RedeDaPrumada.Gordura) } });
+            Assert.Contains("use 0,31 × 0,17 m ou mais.", janela.Texto);
+            janela.Digitar("Profundidade (m)", "0,17"); // o tamanho que o texto pede
+            Assert.DoesNotContain(justo, janela.Texto);
+
+            janela.Digitar("Largura (m)", "0,3");
+            Assert.Contains(justo, janela.Texto);
+            janela.Digitar("Profundidade (m)", "0,13"); // o outro campo continua justo
+            janela.Digitar("Largura (m)", "0,3 m"); // quem fala é o campo inválido
+            Assert.DoesNotContain(justo, janela.Texto);
+            janela.Digitar("Largura (m)", "0,3");
+            janela.Digitar("Profundidade (m)", "0,13 m");
+            Assert.DoesNotContain(justo, janela.Texto);
+            janela.Digitar("Profundidade (m)", "0,17");
+            janela.Chamar("MostrarPrumadas", new object[] { Prumadas }); // com uma só, sobra folga
+            Assert.DoesNotContain(justo, janela.Texto);
+            janela.Digitar("Largura (m)", "0,13");
+            Assert.Contains(justo, janela.Texto);
+            janela.Chamar("MostrarPrumadas", new object[] { new PrumadaDeEntrada[0] });
+            Assert.DoesNotContain(justo, janela.Texto);
+        });
+
+        [Fact]
         public void OQueSeDigitaChegaNasEscolhas() => NaJanela(janela =>
         {
             janela.Digitar("Pé-direito do pavimento analisado (m)", "2.60");
