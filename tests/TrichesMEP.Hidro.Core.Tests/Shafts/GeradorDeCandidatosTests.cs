@@ -935,6 +935,29 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal(new[] { "Abertura existente na laje", Solto }, verificacao.Avisos);
         }
 
+        /// <summary>O piso que pode ser laje, sem outra no lugar, é laje em tudo: aqui, na abertura e no contorno.</summary>
+        [Fact]
+        public void AberturaDaLajeSupostaTambemSoAvisa()
+        {
+            Prisma ComFuro(string referencia, double fundoMm) => new Prisma(referencia, CategoriaDoPrisma.LajeSuposta,
+                new RegiaoEmPlanta(PredioFicticio.Retangulo(0, 0, 10000, 8000), new[] { PredioFicticio.Retangulo(1500, 1500, 2500, 2500) }),
+                fundoMm, fundoMm + 150);
+            VerificacaoDoLocal verificacao = NoAmbienteDe(GeradorCom(ComFuro("L0", -150), ComFuro("L1", 3000)));
+            AssertLivre(verificacao);
+            Assert.Equal(new[] { "Abertura existente na laje", Solto }, verificacao.Avisos);
+        }
+
+        [Theory]
+        [InlineData("L0", -150)]
+        [InlineData("L1", 3000)]
+        public void ParteForaDoContornoDaLajeSupostaEhForaDaLaje(string referencia, double fundoMm)
+        {
+            // a laje começa em x = 2000, no meio do local
+            GeradorDeCandidatos gerador = GeradorCom(
+                Bloco(referencia, CategoriaDoPrisma.LajeSuposta, 2000, 0, 10000, 8000, fundoMm, fundoMm + 150));
+            AssertDescarte(MotivoDeDescarte.ForaDaLaje, null, NoAmbienteDe(gerador));
+        }
+
         [Fact]
         public void LajeEmPaineisNaoDescarta()
         {

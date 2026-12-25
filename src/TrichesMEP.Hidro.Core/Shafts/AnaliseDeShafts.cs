@@ -19,7 +19,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private const double DeclividadeMaximaPercentual = 5; // NBR 8160, 4.2.5.2
         private const int LocaisNaLista = 20;
         internal const string Destino = "destino"; // a referência do local que não alcança o destino
-        private const string PavimentoAnalisado = "pavimento analisado", PavimentoDeBaixo = "pavimento de baixo";
+        internal const string PavimentoAnalisado = "pavimento analisado", PavimentoDeBaixo = "pavimento de baixo";
 
         /// <summary>O que o usuário precisa fazer antes de analisar; nulo quando pode. Mede as alturas dos pavimentos.</summary>
         public static string MotivoParaNaoAnalisar(PedidoDeAnalise pedido) =>
@@ -115,7 +115,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             // As leituras dos dois pavimentos repetem o texto da mesma fonte: cada um sai uma vez só.
             return new ResultadoDaAnalise(ManterNaLista(ordenados, pedido.Existentes),
                 ordenados.Where(l => !l.Viavel && !l.Local.DoUsuario).ToList(),
-                pedido.PendenciasDaLeitura.Concat(PendenciasDaEstrutura(pedido)).Distinct().ToList(),
+                pedido.PendenciasDaLeitura.Concat(PendenciasDaEstrutura.De(pedido, comDestino)).Distinct().ToList(),
                 pedido.AvisosDaLeitura.Concat(avisos).Distinct().ToList(), alturas, alturasDoAbaixo);
         }
 
@@ -247,7 +247,6 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (pedido.AreasSemTubo.Count == 0)
                 avisos.Add("Nenhuma área sem tubo foi marcada: a rota pode passar por elevador, antecâmara e o duto dela. Só a " +
                     "escada modelada bloqueia sozinha.");
-            avisos.AddRange(AvisosDasVigas(pedido));
             // Aviso, e não pendência: o pavimento mais baixo do prédio não tem outro embaixo.
             if (pedido.Abaixo == null)
                 avisos.Add($"Nenhum {PavimentoDeBaixo} lido: a descida não foi conferida contra pilar, parede, escada, vaga nem fundação.");
@@ -272,30 +271,6 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 $"O maior entreforro do {PavimentoDeBaixo} tem {Numero(alturasDoAbaixo.Entreforro.MaximoMm)} mm. O tubo de " +
                 $"{Numero(tubo.DiametroMm)} mm precisa de {Numero(naSaidaMm)} mm na saída e de mais " +
                 $"{Numero(tubo.DeclividadePercentual * 10)} mm por metro de rota.";
-        }
-
-        // A laje e as vigas entre os dois pavimentos são o piso de um e o teto do outro: com destino, faltam quando um dos
-        // lados não as leu.
-        private static IEnumerable<string> PendenciasDaEstrutura(PedidoDeAnalise pedido)
-        {
-            bool comDestino = TemDestino(pedido);
-            if (pedido.Analisado.LajesDoTeto.Count == 0)
-                yield return "Nenhuma laje do teto lida: o fundo da laje e o contorno do prédio não foram conferidos.";
-            if (pedido.Analisado.LajesDoPiso.Count == 0 || (comDestino && pedido.Abaixo.LajesDoTeto.Count == 0))
-                yield return "Nenhuma laje do piso lida: a borda e as aberturas da laje sob o shaft não foram conferidas" +
-                    (comDestino ? ", e a rota até o destino não foi conferida contra ela." : ".");
-        }
-
-        // Aviso, e não pendência: prédio de laje plana não tem viga, e daqui não dá para saber se ela faltou na leitura.
-        private static IEnumerable<string> AvisosDasVigas(PedidoDeAnalise pedido)
-        {
-            const string seHaVigas = " contra vigas. Se o prédio tem vigas, confira o vínculo da estrutura.";
-            bool comDestino = TemDestino(pedido);
-            if (pedido.Analisado.VigasDoTeto.Count == 0)
-                yield return "Nenhuma viga do teto lida: as rotas não foram conferidas" + seHaVigas;
-            if (pedido.Analisado.VigasDoPiso.Count == 0 || (comDestino && pedido.Abaixo.VigasDoTeto.Count == 0))
-                yield return "Nenhuma viga do piso lida: " + (comDestino
-                    ? "a descida do shaft e a rota até o destino não foram conferidas" : "a descida do shaft não foi conferida") + seHaVigas;
         }
 
         // Percorre em ordem: do achado sai o que se sobrepõe a um já mantido, o segundo de cada face e o que passa do limite.

@@ -71,7 +71,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         /// <summary>Os cantos do menor contorno convexo em volta dos pontos. Só eles decidem o retângulo, e a vaga que traz o
         /// carro tem milhares de pontos e de arestas.</summary>
-        private static List<Ponto> Envoltoria(IEnumerable<Ponto> pontos)
+        internal static List<Ponto> Envoltoria(IEnumerable<Ponto> pontos)
         {
             List<Ponto> ordenados = pontos.OrderBy(p => p.X).ThenBy(p => p.Y).ToList();
             var cantos = new List<Ponto>();

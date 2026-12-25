@@ -823,17 +823,81 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Contains(oQueFalta, Assert.Single(resultado.Pendencias));
         }
 
-        /// <summary>Prédio de laje plana não tem viga, e a análise não sabe se ela faltou na leitura.</summary>
+        /// <summary>A estrutura completa mais estes elementos.</summary>
+        private static PavimentoLido Completo(params Prisma[] mais) =>
+            new PavimentoLido(0, AlturaDoPavimentoMm, ComEstruturaCompleta().Elementos.Concat(mais).ToList());
+
+        /// <summary>Balcão a leste do prédio, no teto ou no piso, que o modelo não diz ser laje.</summary>
+        private static Prisma Balcao(string referencia, int i, double fundoMm = 3000) => PredioFicticio.Bloco(referencia,
+            CategoriaDoPrisma.LajeSuposta, 10500, 1300 * i, 12000, 1300 * i + 1200, fundoMm, fundoMm + 150);
+
+        [Theory]
+        [InlineData(6, "Laje 1, Laje 2, Laje 3, Laje 4, Laje 5…")]
+        [InlineData(5, "Laje 1, Laje 2, Laje 3, Laje 4, Laje 5")]
+        [InlineData(1, "Laje 1")]
+        public void PisoContadoComoLajeSemOModeloDizerNaoEhConferido(int quantos, string quais)
+        {
+            Prisma[] balcoes = Enumerable.Range(1, quantos).Select(i => Balcao("Laje " + i, i - 1)).ToArray();
+            ResultadoDaAnalise resultado = Analisar(Pedido(Completo(balcoes), alturas: Informadas(peDireitoMm: 2500)));
+
+            Assert.False(resultado.Conferido);
+            Assert.Equal($"Pisos que podem não ser laje, contados como laje por falta de outra no lugar: {quantos} ({quais}). " +
+                "Confira neles o fundo da laje e o contorno. Se são lajes de 70 mm ou mais, marque-os como estruturais no modelo de " +
+                "origem.", Assert.Single(resultado.Pendencias));
+        }
+
+        [Fact]
+        public void PendenciaDosPisosContaElementosENaoAsPartesDeles()
+        {
+            // a laje 7 tem duas partes no teto; a 8 é o piso daqui e o teto do pavimento de baixo; a 9, só ele leu
+            PavimentoLido analisado = Completo(Balcao("Laje 7 (EST)", 0), Balcao("Laje 7, parte 2 (EST)", 1),
+                Balcao("Laje 8 (EST)", 0, fundoMm: -150)), abaixo = Abaixo(Completo(Balcao("Laje 8 (EST)", 0), Balcao("Laje 9 (EST)", 1)));
+            string PendenciaCom(params Ponto[][] destinos) => Assert.Single(Analisar(Pedido(analisado, abaixo,
+                alturas: Informadas(peDireitoMm: 2500), alturasDoAbaixo: Informadas(peDireitoMm: 2500), destinos: destinos)).Pendencias);
+
+            Assert.Contains(": 3 (Laje 7 (EST), Laje 8 (EST), Laje 9 (EST)).", PendenciaCom(DestinoNoMeio));
+            Assert.Contains(": 2 (Laje 7 (EST), Laje 8 (EST)).", PendenciaCom()); // sem destino, nada corre no teto de baixo
+        }
+
+        [Fact]
+        public void PisoQueALajeCobreNaoMarcaOResultado()
+        {
+            Assert.True(Analisar(Pedido(Completo(
+                PredioFicticio.Bloco("Laje 9", CategoriaDoPrisma.LajeSuposta, 0, 0, 10000, 8000, 3150, 3230)))).Conferido);
+        }
+
+        /// <summary>O painel do meio do teto não chegou à leitura, e o forro continua embaixo dele.</summary>
+        [Theory]
+        [InlineData(false, 8000, "16", "pavimento analisado")]
+        [InlineData(true, 8000, "16", "pavimento de baixo")]
+        [InlineData(false, 6150, "0,8", "pavimento analisado")] // uma fila de células de 100 mm já marca o resultado
+        public void ForroSemLajeLidaEmCimaNaoEhConferido(bool noDeBaixo, double ateMm, string areaM2, string onde)
+        {
+            PavimentoLido completo = ComEstruturaCompleta(), semOMeio = new PavimentoLido(0, AlturaDoPavimentoMm,
+                Sem(completo, "L1").Elementos
+                    .Append(PredioFicticio.Bloco("L1", CategoriaDoPrisma.Laje, 0, 0, 5000, 8000, 3000, 3150))
+                    .Append(PredioFicticio.Bloco("L2", CategoriaDoPrisma.Laje, ateMm, 0, 10000, 8000, 3000, 3150)).ToList());
+            ResultadoDaAnalise resultado = Analisar(noDeBaixo
+                ? Pedido(completo, Abaixo(semOMeio), destinos: new[] { DestinoNoMeio }) : Pedido(semOMeio, Abaixo(completo)));
+
+            Assert.False(resultado.Conferido);
+            Assert.Equal($"Parte do forro do {onde}, {areaM2} m² (F1), não tem laje lida em cima, e o entreforro ali não foi conferido. " +
+                "Confira o vínculo da estrutura. Se ali não há laje, como sob beiral ou marquise, nada falta.",
+                Assert.Single(resultado.Pendencias));
+        }
+
+        /// <summary>Prédio de laje plana não tem viga, e a análise não sabe se ela faltou na leitura: quem responde é o usuário.
+        /// </summary>
         [Theory]
         [InlineData("V1", "Nenhuma viga do teto lida: as rotas não foram conferidas contra vigas.")]
         [InlineData("V0", "Nenhuma viga do piso lida: a descida do shaft não foi conferida contra vigas.")]
-        public void SemVigaLidaSoAvisa(string faltando, string aviso)
+        public void SemVigaLidaNaoEhConferido(string faltando, string pendencia)
         {
             ResultadoDaAnalise resultado = Analisar(Pedido(Sem(ComEstruturaCompleta(), faltando)));
 
-            Assert.True(resultado.Conferido);
-            Assert.Contains(aviso + " Se o prédio tem vigas, confira o vínculo da estrutura.", resultado.Avisos);
-            Assert.Single(resultado.Avisos, a => a.Contains("viga"));
+            Assert.False(resultado.Conferido);
+            Assert.Equal(pendencia + " Se o prédio tem vigas, confira o vínculo da estrutura.", Assert.Single(resultado.Pendencias));
+            Assert.DoesNotContain(resultado.Avisos, a => a.Contains("viga"));
         }
 
         [Theory]
@@ -868,9 +932,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             {
                 "Nenhuma laje do piso lida: a borda e as aberturas da laje sob o shaft não foram conferidas, e a rota até o " +
                     "destino não foi conferida contra ela.",
+                "Nenhuma viga do piso lida: a descida do shaft e a rota até o destino não foram conferidas contra vigas. Se o " +
+                    "prédio tem vigas, confira o vínculo da estrutura.",
             }, resultado.Pendencias);
-            Assert.Contains("Nenhuma viga do piso lida: a descida do shaft e a rota até o destino não foram conferidas contra " +
-                "vigas. Se o prédio tem vigas, confira o vínculo da estrutura.", resultado.Avisos);
         }
 
         [Fact]

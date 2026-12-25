@@ -57,6 +57,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         {
             if (fonte.FaseIncerta)
                 Pendencias.Somar($"{nome}: fase não identificada. Os elementos de todas as fases foram lidos.");
+            ConferirConjuntosDeTrabalho(fonte.Documento, nome);
             using (Outline faixa = Faixa(fonte.ParaHost.Inverse))
             using (var naFaixa = new BoundingBoxIntersectsFilter(faixa))
             using (var dasCategorias = new ElementMulticategoryFilter(ElementoDoModelo.TipoPelaCategoria.Keys.ToList()))
@@ -68,6 +69,19 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                     ElementosVistos++;
                     Tentar(origem, elemento, LerElemento);
                 }
+            }
+        }
+
+        // O Revit não expande o que está em conjunto de trabalho fechado, e a busca pode não o devolver.
+        private void ConferirConjuntosDeTrabalho(Document documento, string nome)
+        {
+            if (!documento.IsWorkshared) return;
+            using (var conjuntos = new FilteredWorksetCollector(documento))
+            {
+                int fechados = conjuntos.OfKind(WorksetKind.UserWorkset).Count(conjunto => !conjunto.IsOpen);
+                if (fechados > 0)
+                    Pendencias.Somar($"{nome}: conjuntos de trabalho fechados, {fechados}. O que está neles pode não ter sido lido: " +
+                        "abra-os no Revit e analise de novo.");
             }
         }
 
@@ -107,27 +121,19 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             if (tipo == TipoLido.Generico && origem.Papel != PapelDaFonte.Est && ElementoDoModelo.TemNomeDeVaga(elemento))
                 tipo = TipoLido.Vaga;
 
-            bool dasDuas = origem.Papel == PapelDaFonte.ArqEEst;
-            bool precisaDizer = dasDuas && (tipo == TipoLido.Piso || tipo == TipoLido.Parede);
-            bool? estrutural = precisaDizer ? ElementoDoModelo.Estrutural(elemento) : null;
-            IReadOnlyList<CategoriaDoPrisma> categorias = RegrasDaLeitura.Categorias(origem.Papel, tipo, estrutural);
+            string naoLido = RegrasDaLeitura.NaoLido(origem.Papel, tipo);
             bool ehVaga = tipo == TipoLido.Vaga && origem.Papel != PapelDaFonte.Est;
-            bool genericoNaoLido = tipo == TipoLido.Generico && dasDuas;
-            if (categorias.Count == 0 && !ehVaga && !genericoNaoLido) return;
+            if (naoLido == null && !ehVaga && !RegrasDaLeitura.Le(origem.Papel, tipo)) return;
 
             if (ElementoDoModelo.EmOpcaoSecundaria(elemento))
                 Avisos.Somar($"{origem.Nome}: elementos em opção secundária, não lidos", elemento.Id);
-            else if (genericoNaoLido) Avisos.Somar($"{origem.Nome}: modelos genéricos não lidos", elemento.Id);
+            else if (naoLido != null) Avisos.Somar($"{origem.Nome}: {naoLido}", elemento.Id);
             else if (ehVaga) LerVaga(origem, elemento);
             else if (tipo == TipoLido.Vao) _vaos.Add((origem, elemento));
-            else LerCorpo(origem, elemento, tipo, categorias,
-                tipo == TipoLido.Generico ? "modelos genéricos sem tipo IFC conhecido, lidos como obstáculo"
-                : precisaDizer && estrutural == null ? "pisos e paredes que não dizem se são estruturais" : null);
+            else LerCorpo(origem, elemento, tipo);
         }
 
-        /// <param name="duvida">A pendência que fica mesmo com o elemento lido. Nula quando não há.</param>
-        private void LerCorpo(Origem origem, Element elemento, TipoLido tipo, IReadOnlyList<CategoriaDoPrisma> categorias,
-            string duvida)
+        private void LerCorpo(Origem origem, Element elemento, TipoLido tipo)
         {
             bool escada = tipo == TipoLido.Escada;
             IReadOnlyList<Bloco> blocos =
@@ -136,8 +142,15 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             // O lance é um bloco só. A escada inteira, a nativa ou a do IFC, fica em partes: em volta de todas, a envoltória
             // cobriria o poço.
             if (escada && !ElementoDoModelo.PodeNaoTerCorpo(elemento)) blocos = new[] { PrismaDoElemento.Juntar(blocos) };
-            Guardar(origem, elemento, categorias, blocos);
-            if (duvida != null) Pendencias.Somar($"{origem.Nome}: {duvida}", elemento.Id);
+            bool precisaDizer = origem.Papel == PapelDaFonte.ArqEEst && (tipo == TipoLido.Piso || tipo == TipoLido.Parede);
+            bool? estrutural = precisaDizer ? ElementoDoModelo.Estrutural(elemento, tipo) : null;
+            double espessuraMm = blocos.Max(bloco => bloco.TopoMm) - blocos.Min(bloco => bloco.FundoMm);
+            Guardar(origem, elemento, RegrasDaLeitura.Categorias(origem.Papel, tipo, estrutural, espessuraMm), blocos);
+            if (tipo == TipoLido.Generico)
+                Pendencias.Somar($"{origem.Nome}: modelos genéricos sem tipo IFC conhecido, lidos como obstáculo", elemento.Id);
+            // O piso que não diz fica para a análise: só ela sabe se alguma laje o cobre.
+            if (tipo == TipoLido.Parede && precisaDizer && estrutural == null)
+                Pendencias.Somar($"{origem.Nome}: paredes que não dizem se são estruturais, lidas como leves", elemento.Id);
             if (!escada && blocos.Any(bloco => bloco.Aproximado))
                 Avisos.Somar($"{origem.Nome}: elementos inclinados ou curvos, lidos por aproximação", elemento.Id);
         }

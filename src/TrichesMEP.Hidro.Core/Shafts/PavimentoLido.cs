@@ -19,6 +19,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         // Mureta e viga de escada param antes desta fração da altura até o nível de cima.
         private const double FracaoDoTeto = 2.0 / 3;
         private const double VaoEntrePaineisMm = 50;
+        private const double FracaoCoberta = 0.9; // daí em diante, o piso sobre a laje é acabamento dela
+        private const double LongeDaLajeMm = 500; // até aqui, o forro só passa um pouco da borda da laje
 
         private readonly IReadOnlyList<Prisma> _coberturaDoPiso;
 
@@ -29,12 +31,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
             NivelMm = nivelMm; NivelAcimaMm = nivelAcimaMm;
             Elementos = elementos.OrderBy(e => e.Referencia, StringComparer.Ordinal).ThenBy(e => e.FundoMm).ThenBy(e => e.TopoMm)
                 .ThenBy(e => e.Regiao.Contorno[0].X).ThenBy(e => e.Regiao.Contorno[0].Y).ToList().AsReadOnly();
-            LajesDoTeto = Filtrar(NoTeto, CategoriaDoPrisma.Laje);
             VigasDoTeto = Filtrar(NoTeto, CategoriaDoPrisma.Viga);
-            LajesDoPiso = Filtrar(NoPiso, CategoriaDoPrisma.Laje);
+            LajesDoTeto = Lajes(NoTeto, VigasDoTeto);
             VigasDoPiso = Filtrar(NoPiso, CategoriaDoPrisma.Viga);
-            LajesNoMeio = Filtrar(NoMeio, CategoriaDoPrisma.Laje);
+            LajesDoPiso = Lajes(NoPiso, VigasDoPiso);
             VigasNoMeio = Filtrar(NoMeio, CategoriaDoPrisma.Viga);
+            LajesNoMeio = Lajes(NoMeio, VigasNoMeio);
             EstruturaNoTeto = Filtrar(e => OcupaAte(e, NivelAcimaMm), CategoriaDoPrisma.Viga, CategoriaDoPrisma.Pilar,
                 CategoriaDoPrisma.ParedeEstrutural, CategoriaDoPrisma.NaoClassificado);
             Apoios = Filtrar(e => ChegaAoPiso(e) && ChegaAoTeto(e), CategoriaDoPrisma.Pilar,
@@ -46,6 +48,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public double NivelMm { get; }
         public double NivelAcimaMm { get; }
         public IReadOnlyList<Prisma> Elementos { get; }
+        /// <summary>As lajes e, onde nenhuma o cobre, o piso que pode ser laje.</summary>
         public IReadOnlyList<Prisma> LajesDoTeto { get; }
         public IReadOnlyList<Prisma> VigasDoTeto { get; }
         public IReadOnlyList<Prisma> LajesDoPiso { get; }
@@ -64,7 +67,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>Elementos dessas categorias na altura do pavimento.</summary>
         public IReadOnlyList<Prisma> Da(params CategoriaDoPrisma[] categorias)
         {
-            if (categorias.Contains(CategoriaDoPrisma.Laje) || categorias.Contains(CategoriaDoPrisma.Viga))
+            if (categorias.Any(c => c is CategoriaDoPrisma.Laje or CategoriaDoPrisma.LajeSuposta or CategoriaDoPrisma.Viga))
                 throw new ArgumentException("Laje e viga têm listas próprias, do teto e do piso.", nameof(categorias));
             return Filtrar(NoPavimento, categorias);
         }
@@ -86,6 +89,50 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal bool SobreOPiso(IReadOnlyList<Ponto> retangulo, bool aberturaConta) => Inteiro(retangulo,
             (centro, raioMm) => NoEdificio(centro, raioMm, LajesDoPiso, _coberturaDoPiso, aberturaConta));
 
+        /// <summary>O forro a mais de 500 mm de toda laje e viga do teto, dentro da envoltória das lajes: ali a laje pode ter ficado
+        /// fora da leitura. A abertura tem laje. Vazio sem nenhuma laje do teto, que é outra pendência.</summary>
+        public (double AreaM2, IReadOnlyList<string> Forros) ForroSemLaje()
+        {
+            const double ladoMm = AlturasDoPavimento.CelulaDaGradeMm;
+            if (LajesDoTeto.Count == 0) return (0, Array.Empty<string>());
+            var edificio = new RegiaoEmPlanta(ContornosEmPlanta.Envoltoria(LajesDoTeto.SelectMany(l => l.Regiao.Contorno)));
+            // Dois forros no mesmo lugar contam uma vez, com o nome do primeiro.
+            List<string> porCelula = Da(CategoriaDoPrisma.Forro)
+                .SelectMany(f => f.Regiao.CentrosDaMalha(ladoMm), (forro, centro) => (forro.Referencia, Centro: centro))
+                .Where(c => !CoberturaDoTeto.Any(e => e.Regiao.Cobre(c.Centro, LongeDaLajeMm + Medida.Epsilon)) &&
+                    !SobOTeto(c.Centro) && edificio.Contem(c.Centro))
+                .GroupBy(c => (c.Centro.X, c.Centro.Y)).Select(celula => celula.First().Referencia).ToList();
+            return (porCelula.Count * ladoMm * ladoMm / 1e6, // mm² por m²
+                porCelula.Distinct().Select(RegrasDaLeitura.SemParte).Distinct().ToList().AsReadOnly());
+        }
+
+        private IReadOnlyList<Prisma> Lajes(Func<Prisma, bool> naAltura, IReadOnlyList<Prisma> vigas)
+        {
+            IReadOnlyList<Prisma> certas = Filtrar(naAltura, CategoriaDoPrisma.Laje);
+            return Filtrar(e => naAltura(e) && (e.Categoria == CategoriaDoPrisma.Laje || !Coberto(e, certas, vigas)),
+                CategoriaDoPrisma.Laje, CategoriaDoPrisma.LajeSuposta);
+        }
+
+        // Só a laje com o fundo no nível do fundo do piso, ou abaixo, o cobre: no piso que passa por baixo dela o tubo bateria.
+        private static bool Coberto(Prisma piso, IReadOnlyList<Prisma> certas, IReadOnlyList<Prisma> vigas)
+        {
+            List<Prisma> lajes = certas.Where(laje => laje.FundoMm <= piso.FundoMm + Medida.Epsilon &&
+                laje.Regiao.Sobrepoe(piso.Regiao.Contorno)).ToList();
+            if (lajes.Count == 0) return false;
+            List<Prisma> cobertura = lajes.Concat(vigas).ToList();
+            List<Ponto> pontos = piso.Regiao.CentrosDaMalha(AlturasDoPavimento.CelulaDaGradeMm).ToList();
+            if (pontos.Count == 0) pontos.AddRange(piso.Regiao.Contorno); // faixa estreita, entre dois centros da malha
+            // Com alcance zero, Cobre é Contem com a recusa pela caixa envolvente: são muitos pontos e painéis.
+            ILookup<bool, Ponto> semLaje = pontos.Where(p => !cobertura.Any(e => e.Regiao.Cobre(p, 0)))
+                .ToLookup(p => lajes.Any(laje => laje.Regiao.ContemNoContorno(p)));
+            // O vão estreito entre painéis conta como laje. A abertura não tem essa folga: a peça que a fecha se apoia na borda dela.
+            int naAbertura = semLaje[true].Count();
+            int foraDoContorno = semLaje[false].Count(p => !cobertura.Any(e => e.Regiao.Cobre(p, VaoEntrePaineisMm)));
+            // O acabamento passa por cima da abertura. A peça que tem metade dela na abertura, ou mais, é outra laje.
+            return pontos.Count - foraDoContorno >= FracaoCoberta * pontos.Count &&
+                (naAbertura + foraDoContorno) * 2 < pontos.Count;
+        }
+
         // O que delimita o edifício: as lajes e as vigas ou, sem laje lida, os acabamentos.
         private static IReadOnlyList<Prisma> Cobertura(IReadOnlyList<Prisma> lajes, IReadOnlyList<Prisma> vigas,
             IReadOnlyList<Prisma> acabamentos) => lajes.Count == 0 ? acabamentos : lajes.Concat(vigas).ToList().AsReadOnly();
@@ -98,7 +145,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (lajes.Count == 0)
                 return cobertura.Count == 0 || cobertura.Any(e =>
                     e.Regiao.CobreCirculo(centro, raioMm, ForroOuPisoProximoMm + Medida.Epsilon, furoConta: false));
-            return cobertura.Any(e => e.Categoria == CategoriaDoPrisma.Laje
+            return cobertura.Any(e => e.Categoria is CategoriaDoPrisma.Laje or CategoriaDoPrisma.LajeSuposta
                 ? e.Regiao.CobreCirculo(centro, raioMm, VaoEntrePaineisMm, furoConta: true) &&
                     (aberturaConta || !e.Regiao.FuroNoCirculo(centro, raioMm))
                 : e.Regiao.CobreCirculo(centro, raioMm, VaoEntrePaineisMm, furoConta: false));

@@ -11,20 +11,27 @@ namespace TrichesMEP.Hidro.Core.Shafts
     public enum PapelDaFonte { Arq, Est, ArqEEst, Ignorar }
 
     /// <summary>O que o elemento é no modelo, antes do papel da fonte. Barra é o <c>IfcMember</c>: viga na estrutura e montante
-    /// de esquadria na arquitetura.</summary>
+    /// de esquadria na arquitetura. Telhado reúne também a borda de laje e a massa: a análise não lê nenhum dos três.</summary>
     public enum TipoLido
     {
-        Piso, Viga, PilarEstrutural, PilarArquitetonico, Parede, Vao, Forro, Escada, Rampa, Fundacao, Barra, Vaga, Generico
+        Piso, Viga, PilarEstrutural, PilarArquitetonico, Parede, Vao, Forro, Escada, Rampa, Fundacao, Barra, Vaga, Generico, Telhado
     }
 
     /// <summary>As regras da leitura do modelo que não dependem do Revit: o que cada elemento é, o que o papel da fonte lê dele,
     /// a área da vaga, o papel que a janela sugere e os níveis que são pavimento.</summary>
     public static class RegrasDaLeitura
     {
-        private const string SufixoDoTipoIfc = "Type", VazioIfc = "IfcOpeningElement", PrefixoDeRedeIfc = "IfcDistribution";
+        private const string PrefixoDeVazioIfc = "IfcOpening", PrefixoDeRedeIfc = "IfcDistribution";
+        internal const double LajeMinimaMm = 70; // a menor laje maciça da NBR 6118 (13.2.4.1)
         private const double RecuoDaVagaMm = 20, LadoMinimoDaVagaMm = 800; // menor que isto é placa de sinalização
         private const double FaixaDoNivelMm = 500; // vaga e piso até esta distância são do nível
         private const double AreaMinimaDoPavimentoM2 = 10, EntrePavimentosMm = 1500;
+
+        // O tipo e as variantes do IFC4 são a mesma classe.
+        private static readonly Regex SufixoIfc =
+            new Regex("(Type|StandardCase|ElementedCase)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        private static readonly Regex ParteDaReferencia = new Regex(@"^(\D+\d+), parte \d+");
 
         // Nem letra nem algarismo encostado: "Garagem_vaga_dupla" tem a palavra, e "PlacaVagaExclusiva", não.
         private static readonly Regex PalavraVaga =
@@ -35,13 +42,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
             {
                 ["IfcSlab"] = TipoLido.Piso, ["IfcBeam"] = TipoLido.Viga, ["IfcMember"] = TipoLido.Barra,
                 ["IfcColumn"] = TipoLido.PilarEstrutural, ["IfcStairFlight"] = TipoLido.Escada,
-                ["IfcWall"] = TipoLido.Parede, ["IfcWallStandardCase"] = TipoLido.Parede,
-                ["IfcDoor"] = TipoLido.Vao, ["IfcWindow"] = TipoLido.Vao, ["IfcPlate"] = TipoLido.Vao,
-                ["IfcCurtainWall"] = TipoLido.Vao,
+                ["IfcWall"] = TipoLido.Parede, ["IfcDoor"] = TipoLido.Vao, ["IfcWindow"] = TipoLido.Vao,
+                ["IfcPlate"] = TipoLido.Vao, ["IfcCurtainWall"] = TipoLido.Vao,
             };
         private static readonly TipoLido[] CorrigidosPelaClasse = { TipoLido.Generico, TipoLido.Viga, TipoLido.Parede };
 
-        // O tipo que falta na tabela do papel não é lido.
+        // O tipo que falta na tabela do papel não é lido. Em ArqEEst, quando o piso também é laje quem diz é Categorias. O tubo não
+        // passa em escada, venha ela de onde vier.
         private static readonly IReadOnlyDictionary<PapelDaFonte, ILookup<TipoLido, CategoriaDoPrisma>> PeloPapel =
             new Dictionary<PapelDaFonte, ILookup<TipoLido, CategoriaDoPrisma>>
             {
@@ -53,11 +60,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     (TipoLido.Piso, CategoriaDoPrisma.Laje), (TipoLido.Rampa, CategoriaDoPrisma.Laje),
                     (TipoLido.Viga, CategoriaDoPrisma.Viga), (TipoLido.Barra, CategoriaDoPrisma.Viga),
                     (TipoLido.PilarEstrutural, CategoriaDoPrisma.Pilar), (TipoLido.PilarArquitetonico, CategoriaDoPrisma.Pilar),
-                    (TipoLido.Parede, CategoriaDoPrisma.ParedeEstrutural),
+                    (TipoLido.Parede, CategoriaDoPrisma.ParedeEstrutural), (TipoLido.Escada, CategoriaDoPrisma.Escada),
                     (TipoLido.Generico, CategoriaDoPrisma.NaoClassificado)),
                 [PapelDaFonte.ArqEEst] = Tabela(
-                    (TipoLido.Piso, CategoriaDoPrisma.Laje), (TipoLido.Piso, CategoriaDoPrisma.Piso),
-                    (TipoLido.Rampa, CategoriaDoPrisma.Laje), (TipoLido.Viga, CategoriaDoPrisma.Viga),
+                    (TipoLido.Piso, CategoriaDoPrisma.Piso), (TipoLido.Rampa, CategoriaDoPrisma.Laje),
+                    (TipoLido.Viga, CategoriaDoPrisma.Viga),
                     (TipoLido.PilarEstrutural, CategoriaDoPrisma.Pilar), (TipoLido.PilarArquitetonico, CategoriaDoPrisma.Pilar),
                     (TipoLido.Parede, CategoriaDoPrisma.ParedeLeve), (TipoLido.Vao, CategoriaDoPrisma.PortaOuJanela),
                     (TipoLido.Forro, CategoriaDoPrisma.Forro), (TipoLido.Escada, CategoriaDoPrisma.Escada)),
@@ -67,7 +74,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private static readonly IReadOnlyDictionary<CategoriaDoPrisma, string> NomeNaReferencia =
             new Dictionary<CategoriaDoPrisma, string>
             {
-                [CategoriaDoPrisma.Laje] = "Laje", [CategoriaDoPrisma.Viga] = "Viga", [CategoriaDoPrisma.Pilar] = "Pilar",
+                [CategoriaDoPrisma.Laje] = "Laje", [CategoriaDoPrisma.LajeSuposta] = "Laje",
+                [CategoriaDoPrisma.Viga] = "Viga", [CategoriaDoPrisma.Pilar] = "Pilar",
                 [CategoriaDoPrisma.ParedeEstrutural] = "Parede", [CategoriaDoPrisma.ParedeLeve] = "Parede",
                 [CategoriaDoPrisma.Piso] = "Piso", [CategoriaDoPrisma.Forro] = "Forro",
                 [CategoriaDoPrisma.PortaOuJanela] = "Porta ou janela", [CategoriaDoPrisma.Escada] = "Escada",
@@ -78,14 +86,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
             params (TipoLido Tipo, CategoriaDoPrisma Categoria)[] linhas) =>
             linhas.ToLookup(linha => linha.Tipo, linha => linha.Categoria);
 
-        /// <summary>A classe IFC da instância; sem ela, a do tipo. <c>IfcSlabType</c> vira <c>IfcSlab</c>. Nulo quando nenhuma
-        /// das duas traz classe.</summary>
+        /// <summary>A classe IFC da instância; sem ela, a do tipo. <c>IfcSlabType</c> e <c>IfcSlabStandardCase</c> viram
+        /// <c>IfcSlab</c>. Nulo quando nenhuma das duas traz classe.</summary>
         public static string Classe(string daInstancia, string doTipo)
         {
             string classe = LeituraDaArquitetura.ClassesIfc(daInstancia).Concat(LeituraDaArquitetura.ClassesIfc(doTipo))
                 .FirstOrDefault();
-            return classe != null && classe.EndsWith(SufixoDoTipoIfc, StringComparison.OrdinalIgnoreCase)
-                ? classe.Substring(0, classe.Length - SufixoDoTipoIfc.Length) : classe;
+            return classe == null ? null : SufixoIfc.Replace(classe, "");
         }
 
         /// <summary>A classe IFC vale onde a categoria do Revit é vaga demais. Nulo é o que não ocupa o pavimento: vazio,
@@ -99,26 +106,64 @@ namespace TrichesMEP.Hidro.Core.Shafts
         }
 
         private static bool NaoOcupaOPavimento(string classe) =>
-            classe.Equals(VazioIfc, StringComparison.OrdinalIgnoreCase) ||
+            classe.StartsWith(PrefixoDeVazioIfc, StringComparison.OrdinalIgnoreCase) ||
             classe.Equals(LeituraDaArquitetura.EspacoIfc, StringComparison.OrdinalIgnoreCase) ||
             classe.StartsWith(PrefixoDeRedeIfc, StringComparison.OrdinalIgnoreCase);
 
+        /// <summary>Os nomes com que o vínculo IFC guarda se o elemento é estrutural: o do importador do Revit 2023 e o do IFC for
+        /// Revit, da versão 23.1 em diante. O conjunto é o da classe do elemento. Vale o primeiro preenchido, e os da instância vêm
+        /// antes dos do tipo. Vazio no tipo que não precisa dizer.</summary>
+        public static IReadOnlyList<(string Nome, bool DoTipo)> ParametrosEstruturais(TipoLido tipo)
+        {
+            string conjunto = tipo == TipoLido.Piso ? "Pset_SlabCommon" : tipo == TipoLido.Parede ? "Pset_WallCommon" : null;
+            return conjunto == null ? Array.Empty<(string, bool)>() : new[]
+            {
+                ($"LoadBearing({conjunto})", false), ($"{conjunto}.LoadBearing", false),
+                ($"LoadBearing({conjunto} Type)", true), ($"{conjunto}.LoadBearing Type", true),
+            };
+        }
+
+        /// <summary>O papel lê esse tipo. Dispensa medir o elemento, que é o que demora.</summary>
+        public static bool Le(PapelDaFonte papel, TipoLido tipo) => PeloPapel[papel].Contains(tipo);
+
         /// <summary>Com que categorias o elemento entra na análise. Vazio quando o papel não o lê.</summary>
         /// <param name="estrutural">Nulo quando o modelo não diz.</param>
-        public static IReadOnlyList<CategoriaDoPrisma> Categorias(PapelDaFonte papel, TipoLido tipo, bool? estrutural)
+        /// <param name="espessuraMm">Do ponto mais baixo ao mais alto do elemento.</param>
+        public static IReadOnlyList<CategoriaDoPrisma> Categorias(PapelDaFonte papel, TipoLido tipo, bool? estrutural,
+            double espessuraMm)
         {
-            // Com as duas disciplinas na mesma fonte, o piso não estrutural é só da arquitetura, e a parede estrutural, só da
-            // estrutura. O modelo que não diz deixa a laje dos dois lados e a parede leve.
-            if (papel == PapelDaFonte.ArqEEst && tipo == TipoLido.Piso && estrutural == false) papel = PapelDaFonte.Arq;
+            // Com as duas disciplinas na mesma fonte, a parede estrutural é só da estrutura. O piso é laje quando o modelo o diz
+            // estrutural e ele tem espessura para isso; com só um dos dois, é laje suposta. O "não" vale como quem não diz: o Revit
+            // exporta assim todo piso de arquitetura, a laje também.
             if (papel == PapelDaFonte.ArqEEst && tipo == TipoLido.Parede && estrutural == true) papel = PapelDaFonte.Est;
-            return PeloPapel[papel][tipo].ToList().AsReadOnly();
+            List<CategoriaDoPrisma> lidas = PeloPapel[papel][tipo].ToList();
+            bool declarado = estrutural == true, grosso = Medida.SemRuido(espessuraMm) >= LajeMinimaMm;
+            if (papel == PapelDaFonte.ArqEEst && tipo == TipoLido.Piso && (declarado || grosso))
+                lidas.Insert(0, declarado && grosso ? CategoriaDoPrisma.Laje : CategoriaDoPrisma.LajeSuposta);
+            return lidas.AsReadOnly();
         }
+
+        /// <summary>O aviso do elemento que pode ser estrutura e que o papel não lê, com a causa e o que fazer. Quem lê acrescenta a
+        /// quantidade. Nulo no que o papel lê e no que é da outra disciplina.</summary>
+        public static string NaoLido(PapelDaFonte papel, TipoLido tipo) => (papel, tipo) switch
+        {
+            (PapelDaFonte.ArqEEst, TipoLido.Generico) => "modelos genéricos não lidos",
+            (PapelDaFonte.Arq, TipoLido.Viga or TipoLido.PilarEstrutural or TipoLido.Rampa) =>
+                "o papel ARQ não lê viga, pilar estrutural nem rampa. Se eles são a estrutura do prédio, escolha ARQ e EST. Não lidos",
+            (PapelDaFonte.Est or PapelDaFonte.ArqEEst, TipoLido.Telhado) =>
+                "a análise não lê telhado, borda de laje nem massa. Se algum cobre o pavimento, confira ali a altura e o contorno. " +
+                "Não lidos",
+            _ => null,
+        };
 
         /// <summary>Como a janela e a família inserida chamam o prisma: "Pilar 1234, parte 2 (Estrutura)".</summary>
         /// <param name="parte">A ordem do prisma no elemento. A primeira, 1, não aparece.</param>
         /// <param name="fonte">O nome do vínculo; nulo no modelo aberto.</param>
         public static string Referencia(CategoriaDoPrisma categoria, string id, int parte, string fonte) =>
             $"{NomeNaReferencia[categoria]} {id}{(parte > 1 ? $", parte {parte}" : "")}{(fonte == null ? "" : $" ({fonte})")}";
+
+        /// <summary>A referência do elemento inteiro: "Pilar 1234 (Estrutura)".</summary>
+        public static string SemParte(string referencia) => ParteDaReferencia.Replace(referencia, "$1");
 
         /// <summary>A palavra "vaga" inteira no nome da família, que é a parte antes dos dois-pontos.</summary>
         public static bool EhVaga(string nomeIfc) => nomeIfc != null && PalavraVaga.IsMatch(nomeIfc.Split(':')[0]);

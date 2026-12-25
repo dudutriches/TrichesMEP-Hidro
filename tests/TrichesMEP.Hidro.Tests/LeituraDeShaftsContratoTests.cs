@@ -1,0 +1,43 @@
+using System;
+using System.Collections;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using Xunit;
+
+namespace TrichesMEP.Hidro.Tests
+{
+    /// <summary>O que a leitura do pavimento pergunta ao Revit. Sem ele aberto não há elemento para ler: confere o código-fonte e a
+    /// tabela das categorias.</summary>
+    public sealed class LeituraDeShaftsContratoTests
+    {
+        private static readonly string Leitura = string.Concat(Directory.GetFiles(
+            Path.Combine(Repositorio.Raiz, "src", "TrichesMEP.Hidro", "Revit", "Shafts"), "*.cs").Select(File.ReadAllText));
+
+        /// <summary>O IFC guarda LoadBearing num conjunto por classe, com um nome por importador. A regra e os testes dela ficam no
+        /// Core, e um nome escrito aqui passaria por fora deles.</summary>
+        [Fact]
+        public void NomesDoParametroEstruturalDoIfcVemDoCore()
+        {
+            Assert.Contains("RegrasDaLeitura.ParametrosEstruturais(", Leitura);
+            Assert.DoesNotContain("Pset_", Leitura);
+        }
+
+        /// <summary>O Revit não expande o que está em conjunto de trabalho fechado, e a busca pode não o devolver.</summary>
+        [Fact]
+        public void ConfereOsConjuntosDeTrabalhoFechados() => Assert.Contains("WorksetKind.UserWorkset", Leitura);
+
+        /// <summary>A leitura só avisa do que chega a ela, e a busca filtra por esta tabela.</summary>
+        [Theory]
+        [InlineData("OST_Roofs")]
+        [InlineData("OST_EdgeSlab")]
+        [InlineData("OST_Mass")]
+        public void TelhadoBordaDeLajeEMassaChegamALeitura(string categoria)
+        {
+            Type elemento = Repositorio.Produto("TrichesMEP.Hidro").GetType("TrichesMEP.Hidro.Revit.Shafts.ElementoDoModelo", true);
+            var tabela = (IDictionary)elemento.GetField("TipoPelaCategoria", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
+            object chave = tabela.Keys.Cast<object>().Single(c => c.ToString() == categoria);
+            Assert.Equal("Telhado", tabela[chave].ToString());
+        }
+    }
+}
