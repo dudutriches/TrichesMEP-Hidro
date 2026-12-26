@@ -133,13 +133,22 @@ namespace TrichesMEP.Hidro.Core.Shafts
             }
             if (viaveis.Count == 0) return new ResultadoDaBusca(ligada ? SituacaoDaBusca.SemQueda : SituacaoDaBusca.SemRota, null);
 
+            // Com o forro rebaixado, a sobra diz quanto ele tem de baixar: vale a rota que pede menos e, entre essas, a mais curta.
+            if (_grade.DoTubo.RebaixoDoForroMm > 0)
+            {
+                double maiorDegrau = viaveis.Max(v => DegrauDa(v.SobraMm));
+                viaveis = viaveis.Where(v => DegrauDa(v.SobraMm) == maiorDegrau).ToList();
+            }
+
             int limiteCentesimos = viaveis.Min(v => _chegadas[v.Chegada].DistanciaCentesimos) + Chegada.Centesimos(ComprimentoIndistintoMm);
             var escolhida = viaveis.Where(v => _chegadas[v.Chegada].DistanciaCentesimos <= limiteCentesimos)
-                .OrderByDescending(v => Math.Floor(v.SobraMm / DegrauDaSobraMm))
+                .OrderByDescending(v => DegrauDa(v.SobraMm))
                 .ThenBy(v => Medida.SemRuido(v.AoCentroMm))
                 .ThenBy(v => v.Chegada).First(); // na ordem da fila: a mais curta e, entre iguais, a de menos curvas
             return new ResultadoDaBusca(SituacaoDaBusca.ComRota, Montar(escolhida.Chegada, escolhida.Ponta));
         }
+
+        private static double DegrauDa(double sobraMm) => Math.Floor(sobraMm / DegrauDaSobraMm);
 
         // As células livres de cada destino por onde o tubo chega a ele. Na que serve a dois, vale a chegada com mais altura.
         private static Dictionary<int, PontaDaRota> ChegadasNosDestinos(GradeDeRotas grade, IReadOnlyList<RegiaoEmPlanta> destinos,
