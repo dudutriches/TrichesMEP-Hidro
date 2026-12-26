@@ -568,7 +568,7 @@ public static class CamadasDaParede
 
 ### Task 6a: "Esgoto sai em" e a leitura dos pavimentos do caminho
 
-**Files:** Create `Revit/Shafts/CaminhoDaSessao.cs`; Modify `Janelas/{NiveisEFontes,AjustesDaJanela,EscolhasDoUsuario,JanelaShafts}.cs`, `Revit/Shafts/{PedidoDaSessao,LeituraDaSessao,SessaoShafts,EscolhaNaVista,ColetorDoPavimento,LeitorDoPavimento}.cs`; Test `JanelaShaftsTests.cs`, `LeituraDeShaftsContratoTests.cs`.
+**Files:** Create `Revit/Shafts/CaminhoDaSessao.cs`; Modify `Janelas/{NiveisEFontes,AjustesDaJanela,EscolhasDoUsuario,JanelaShafts}.cs`, `Revit/Shafts/{PedidoDaSessao,LeituraDaSessao,EscolhaNaVista,ColetorDoPavimento}.cs` e, no Core, `RegrasDaLeitura.cs`; Test `JanelaShaftsTests.cs`, `LeituraDeShaftsContratoTests.cs`, `LeituraDoPavimentoTests.cs`, `RegrasDaLeituraTests.cs`.
 
 **Interfaces**
 - Consumes: `SaidaDoEsgoto` e `PedidoDeAnalise` (T4), a leitura (T5), `VidroDeBox.Separar` (T7).
@@ -581,9 +581,23 @@ internal void MostrarPavimentos(Func<IReadOnlyDictionary<string, PapelDaFonte>, 
 // EscolhasDoUsuario
 internal SaidaDoEsgoto Saida { get; }                 // nula: não informada
 internal IReadOnlyList<int> Conferidos { get; }       // ids dos níveis do caminho, de cima para baixo
-// CaminhoDaSessao: que pavimentos ler e que regiões valem em cada um. A função é pura, para ser testada sem o Revit
+internal int? PavimentoDaSaida { get; }               // o que só tem o esgoto no teto; nulo com o esgoto no solo e sem a saída
+// RegrasDaLeitura, no Core: a cota do pavimento a que o nível pertence, a menos de 1,5 m; nula se não é de nenhum
+public static double? PavimentoDoNivel(double nivelMm, IEnumerable<double> pavimentosMm);
+// LeituraDaSessao: os da análise, cada um com o de cima dele
+internal static IReadOnlyList<(T Nivel, T Acima)> DaAnalise<T>((T Analisado, T Acima, T Abaixo) niveis, IReadOnlyList<T> maisAbaixo) where T : class;
+// EscolhaNaVista: cada região com a cota da planta em que foi desenhada
+internal IReadOnlyList<(double? PlantaMm, IReadOnlyList<RegiaoEmPlanta> Areas)> PorPlanta(PapelDaRegiao papel);
+// CaminhoDaSessao: que pavimentos ler e o que vale em cada um. As funções são puras, para serem testadas sem o Revit
+internal static IReadOnlyList<int> MaisAbaixo(IReadOnlyList<int> conferidos, int? daSaida);
+internal static IReadOnlyList<T> Atravessados<T>(IReadOnlyList<T> daAnalise, SaidaDoEsgoto saida);
+internal static IReadOnlyList<T> DasNotas<T>(IReadOnlyList<T> daAnalise, SaidaDoEsgoto saida);   // de quem vêm pendências e avisos
 internal static int? PavimentoDaRegiao(double? plantaMm, int analisado, IReadOnlyList<int> conferidos,
     IReadOnlyList<(int Id, double NivelMm)> pavimentos);          // nulo: a região não conta
+internal static (CaminhoDaDescida Caminho, IReadOnlyList<string> Avisos) Montar(SaidaDoEsgoto saida,
+    IReadOnlyList<(int Id, string Nome, LeituraDoPavimento Lido)> atravessados,
+    IReadOnlyList<(double? PlantaMm, IReadOnlyList<RegiaoEmPlanta> Areas)> semShaft, IReadOnlyList<RegiaoEmPlanta> semTubo,
+    IReadOnlyList<(int Id, string Nome, double NivelMm)> doPredio);
 ```
 
 **Regras**

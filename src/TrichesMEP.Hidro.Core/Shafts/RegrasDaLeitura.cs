@@ -254,6 +254,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return pavimentos.OrderBy(nivelMm => nivelMm).ToList().AsReadOnly();
         }
 
+        /// <summary>De que pavimento é um nível: a cota do mais perto, a menos de 1,5 m, como a do acabado para o osso do mesmo piso. No
+        /// empate, a primeira da lista. Nula quando o nível não é de pavimento nenhum.</summary>
+        public static double? PavimentoDoNivel(double nivelMm, IEnumerable<double> pavimentosMm) => pavimentosMm
+            .Where(pavimentoMm => DistanciaMm(pavimentoMm, nivelMm) < EntrePavimentosMm)
+            .OrderBy(pavimentoMm => DistanciaMm(pavimentoMm, nivelMm)).Select(pavimentoMm => (double?)pavimentoMm).FirstOrDefault();
+
         /// <summary>Entre duas cotas, sem o ruído da conversão de pés, que não pode decidir um limite.</summary>
         private static double DistanciaMm(double cotaMm, double outraMm) => Medida.SemRuido(Math.Abs(cotaMm - outraMm));
     }
