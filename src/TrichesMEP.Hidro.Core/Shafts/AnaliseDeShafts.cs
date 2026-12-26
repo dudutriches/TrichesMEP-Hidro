@@ -87,7 +87,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             // é da descida, e não descarta.
             var gerador = new GeradorDeCandidatos(pedido.Analisado, caminho == null ? pedido.Abaixo : null, comDestino,
                 pedido.AreasSemShaft.Concat(pedido.AreasSemTubo).ToList(), pedido.Existentes, pedido.Prumadas);
-            IReadOnlyList<LocalDeShaft> achados = gerador.Gerar(pedido.Dimensoes);
+            var achados = gerador.Gerar(pedido.Dimensoes, perto: null, alcanceMm: 0, eixos: caminho == null ? null : pontos);
             if (achados.Count == 0) avisos.Add(SemFaceParaOShaft(gerador.MaiorFaceMm, pedido));
             List<LocalEmAnalise> locais = achados.Concat(pedido.PontosDoUsuario.Select(p => gerador.DoUsuario(p, pedido.Dimensoes)))
                 .Select(l => new LocalEmAnalise(l, gerador.Verificar(l), pedido.Prumadas)).ToList();
@@ -156,15 +156,47 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return falhas.Count < viaveis.Count ? aviso : AvisoDaPartida(busca);
         }
 
-        /// <summary>Os viáveis, os que pedem rebaixo do forro e os reprovados; em cada grupo, quem chega reto à saída, quando ela foi
-        /// informada, e depois a faixa de comprimento, a maior sobra, o menor comprimento e a posição. Os números entram sem o ruído da
-        /// conta, que não pode decidir entre dois locais simétricos.</summary>
+        /// <summary>Compara as transições antes de manter um só lugar por face. Sem descida, valem a faixa de comprimento,
+        /// a sobra, o comprimento e a posição.</summary>
         public static IReadOnlyList<LocalAnalisado> Ordenar(IEnumerable<LocalAnalisado> locais) => locais
-            .OrderBy(l => !l.Viavel).ThenBy(l => l.SobraMm < 0).ThenBy(l => l.Descida?.ChegaAoFim == false)
+            .OrderBy(l => !l.Viavel)
+            .ThenBy(l => l.Descida?.Situacao == SituacaoDaDescida.NaoDesce)
+            .ThenBy(l => l.SobraMm < 0)
+            .ThenBy(l => Continuidade(l.Descida))
+            .ThenBy(l => FaixaDeRebaixo(l))
             .ThenBy(l => Math.Floor(Medida.SemRuido(l.ComprimentoMm ?? 0) / FaixaDeComprimentoMm))
+            .ThenByDescending(l => FolgaEstruturalMm(l.Descida))
+            .ThenBy(l => l.Descida?.DeFora.Count ?? 0)
+            .ThenBy(l => l.Descida?.Avisos.Count ?? 0)
+            .ThenBy(l => l.Descida == null ? 0 : l.Vigas.Count)
+            .ThenBy(l => l.Descida == null ? 0 : l.Travessias.Count)
             .ThenByDescending(l => Medida.SemRuido(l.SobraMm ?? 0))
             .ThenBy(l => Medida.SemRuido(l.ComprimentoMm ?? 0))
             .ThenBy(l => Medida.SemRuido(l.Local.Centro.X)).ThenBy(l => Medida.SemRuido(l.Local.Centro.Y)).ToList().AsReadOnly();
+
+        // Em Para ainda dá para levar os tubos ao próximo desvio. Abaixo da primeira barreira sem leitura não há garantia.
+        private static (int Situacao, int Avanco) Continuidade(DescidaReta descida) => descida?.Situacao switch
+        {
+            SituacaoDaDescida.Para => (1, -descida.Vencidos),
+            SituacaoDaDescida.NaoConferida => (2, -descida.Vencidos),
+            _ => (0, 0)
+        };
+
+        // O mesmo intervalo do aviso de pouca sobra evita preferir uma rota muito mais longa para poupar um milímetro.
+        private static double FaixaDeRebaixo(LocalAnalisado local) => local.Descida != null && local.SobraMm < 0
+            ? Math.Ceiling(-Medida.SemRuido(local.SobraMm.Value) / LocalEmAnalise.SobraQueAvisaMm) : 0;
+
+        private static double FolgaEstruturalMm(DescidaReta descida)
+        {
+            double menor = GradeDeRotas.FolgaDeObstaculoMm;
+            if (descida == null) return menor;
+            foreach (var aviso in descida.Avisos)
+            {
+                if (aviso.Motivo == MotivoDaDescida.PoucaFolga) menor = Math.Min(menor, aviso.MedidaMm ?? 0);
+                if (aviso.Motivo == MotivoDaDescida.VigaNoSolo) return 0;
+            }
+            return Medida.SemRuido(menor);
+        }
 
         private static bool TemDestino(PedidoDeAnalise pedido) => pedido.Destinos.Count > 0;
 
@@ -339,8 +371,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var mantidos = new HashSet<LocalAnalisado>();
             var achados = new List<LocalDeShaft>();
             var ocupadas = new HashSet<(string Apoio, int Face)>();
-            // O que coincide com um shaft já inserido passa antes: nem o vizinho que só o sobrepõe nem o limite tiram a linha marcada.
-            foreach (LocalAnalisado analisado in ordenados.OrderBy(l => l.Verificacao.JaInserido == null))
+            // Antes do limite de 20, guarda a melhor opção sem outro desvio além da primeira com o forro de hoje.
+            // Os já inseridos continuam tendo preferência e as duas opções passam pelas mesmas regras de sobreposição.
+            var primeira = ordenados.FirstOrDefault(l => l.Viavel && !l.Local.DoUsuario);
+            var direta = primeira?.Descida?.Situacao == SituacaoDaDescida.Para
+                ? ordenados.FirstOrDefault(l => l.Descida?.ChegaAoFim == true && !l.Local.DoUsuario &&
+                    (l.Local.Apoio, l.Local.Face) != (primeira.Local.Apoio, primeira.Local.Face) &&
+                    !primeira.Local.Sobrepoe(l.Local.Retangulo)) : null;
+            foreach (LocalAnalisado analisado in ordenados.OrderBy(l => l.Verificacao.JaInserido == null)
+                .ThenBy(l => direta != null && l != primeira && l != direta))
             {
                 LocalDeShaft local = analisado.Local;
                 if (local.DoUsuario)

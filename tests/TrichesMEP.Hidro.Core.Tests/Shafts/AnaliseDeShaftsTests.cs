@@ -109,11 +109,15 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             new[] { new Rota(new Ponto[0], comprimentoMm, sobraMm, new string[0], new string[0]) }, null, new string[0], redes: 1);
 
         /// <summary>O mesmo, com a descida nesta situação.</summary>
-        private static LocalAnalisado ComDescida(SituacaoDaDescida situacao, double comprimentoMm, double sobraMm, int vencidos = 1)
+        private static LocalAnalisado ComDescida(SituacaoDaDescida situacao, double comprimentoMm, double sobraMm, int vencidos = 1,
+            double? folgaMm = null)
         {
             LocalAnalisado local = ComRota(comprimentoMm, sobraMm);
+            var avisos = folgaMm.HasValue
+                ? new[] { new ObstaculoDaDescida(MotivoDaDescida.PoucaFolga, "Viga", folgaMm, "Intermediário") }
+                : Array.Empty<ObstaculoDaDescida>();
             return new LocalAnalisado(local.Local, local.Verificacao, local.Trecho1, null, local.Avisos, redes: 1, new DescidaReta(null,
-                situacao, vencidos, null, null, new ObstaculoDaDescida[0], new TuboDaDescida[0], 0, new TuboPedido[0], 0));
+                situacao, vencidos, null, null, avisos, new TuboDaDescida[0], 0, new TuboPedido[0], 0));
         }
 
         private static string[] Retrato(IEnumerable<LocalAnalisado> locais) => locais.Select(l => FormattableString.Invariant(
@@ -583,14 +587,36 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
-        public void NaoConferidaVemDepoisDeQuemChega()
+        public void PrefereContinuarMaisAndaresAntesDoProximoDesvio()
         {
-            // Entre os que não chegam vale a ordem de sempre: nem a situação nem quanto cada um desce contam.
             LocalAnalisado chega = ComDescida(SituacaoDaDescida.ChegaAoFim, 9000, 5),
                 curta = ComDescida(SituacaoDaDescida.NaoConferida, 1000, 90, vencidos: 1),
                 para = ComDescida(SituacaoDaDescida.Para, 2000, 90, vencidos: 2),
-                longa = ComDescida(SituacaoDaDescida.NaoConferida, 3000, 90, vencidos: 3);
-            Assert.Equal(new[] { chega, curta, para, longa }, AnaliseDeShafts.Ordenar(new[] { longa, para, curta, chega }));
+                longa = ComDescida(SituacaoDaDescida.NaoConferida, 3000, 90, vencidos: 3),
+                continua = ComDescida(SituacaoDaDescida.Para, 4000, 90, vencidos: 3),
+                bloqueada = ComDescida(SituacaoDaDescida.NaoDesce, 500, 100, vencidos: 0);
+            Assert.Equal(new[] { chega, continua, para, longa, curta, bloqueada },
+                AnaliseDeShafts.Ordenar(new[] { bloqueada, longa, para, curta, chega, continua }));
+        }
+
+        [Fact]
+        public void NaTransicaoEvitaAPrumadaQuaseEncostadaNaViga()
+        {
+            var rente = ComDescida(SituacaoDaDescida.ChegaAoFim, 1010, 80, folgaMm: 0.2);
+            var estreita = ComDescida(SituacaoDaDescida.ChegaAoFim, 1100, 60, folgaMm: 10);
+            var livre = ComDescida(SituacaoDaDescida.ChegaAoFim, 1380, 50);
+            Assert.Equal(new[] { livre, estreita, rente }, AnaliseDeShafts.Ordenar(new[] { rente, estreita, livre }));
+        }
+
+        [Fact]
+        public void EntreDesviosCompletosEvitaGrandeRebaixoMasNaoDaAVoltaPorUmMilimetro()
+        {
+            var curto = ComDescida(SituacaoDaDescida.ChegaAoFim, 920, -160.8);
+            var equilibrado = ComDescida(SituacaoDaDescida.ChegaAoFim, 3110, -17.7);
+            var volta = ComDescida(SituacaoDaDescida.ChegaAoFim, 7700, -16.7);
+            var travado = ComDescida(SituacaoDaDescida.NaoDesce, 300, 40, vencidos: 0);
+            Assert.Equal(new[] { equilibrado, volta, curto, travado },
+                AnaliseDeShafts.Ordenar(new[] { travado, curto, volta, equilibrado }));
         }
 
         [Fact]

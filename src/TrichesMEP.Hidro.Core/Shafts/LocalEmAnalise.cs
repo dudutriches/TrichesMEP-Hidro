@@ -9,7 +9,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
     /// <summary>Um local enquanto as buscas passam por ele.</summary>
     internal sealed class LocalEmAnalise
     {
-        private const double SobraQueAvisaMm = 20;
+        internal const double SobraQueAvisaMm = 20;
 
         private readonly LocalDeShaft _local;
         private readonly IReadOnlyList<PrumadaDeEntrada> _prumadas;

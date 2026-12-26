@@ -31,7 +31,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private readonly double[] _eixoMinimoMm, _eixoMaximoMm;
         // Só das células livres que têm viga ou parede.
         private readonly Dictionary<int, string[]> _vigas = new Dictionary<int, string[]>();
-        private readonly Dictionary<int, Prisma[]> _paredes = new Dictionary<int, Prisma[]>();
+        private readonly Dictionary<int, List<Prisma>> _paredes = new Dictionary<int, List<Prisma>>();
         private readonly QuinasNoPasso _quinas;
 
         /// <param name="prumadas">Centro da área coberta: a grade vai até 100 m delas.</param>
@@ -72,6 +72,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     if (!avaliada[celula]) Avaliar(celula);
                     avaliada[celula] = true;
                 }
+            IndexarParedes();
             _quinas = new QuinasNoPasso(this);
         }
 
@@ -163,7 +164,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         /// <summary>Paredes leves cruzadas pelo passo que chega ao centro da célula.</summary>
         internal IEnumerable<string> ParedesCruzadas(Ponto de, int ate) =>
-            _paredes.TryGetValue(ate, out Prisma[] paredes)
+            _paredes.TryGetValue(ate, out List<Prisma> paredes)
                 ? ObstaculosDoTubo.Cruzadas(paredes, de, Centro(ate)) : Enumerable.Empty<string>();
 
         private List<int> LivresAte(RegiaoEmPlanta regiao, double distanciaMm) => NaCaixa(regiao.Contorno, distanciaMm)
@@ -176,8 +177,20 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (!_noPredio[celula] || !DoTubo.TentarEixo(centro, out double minimoMm, out double maximoMm, out string[] vigas)) return;
             _livre[celula] = true; _eixoMinimoMm[celula] = minimoMm; _eixoMaximoMm[celula] = maximoMm;
             if (vigas.Length > 0) _vigas[celula] = vigas;
-            Prisma[] paredes = DoTubo.ParedesLeves(minimoMm).Where(p => p.Regiao.Cobre(centro, ParedeNoPassoMm)).ToArray();
-            if (paredes.Length > 0) _paredes[celula] = paredes;
+        }
+
+        // Cada parede visita só as células ao alcance dela, na mesma ordem em que a rota lê as travessias.
+        private void IndexarParedes()
+        {
+            foreach (var (parede, limiteMm) in DoTubo.ParedesComLimite)
+                foreach (int celula in NaCaixa(parede.Regiao.Contorno, ParedeNoPassoMm))
+                {
+                    if (!_livre[celula] || limiteMm <= _eixoMinimoMm[celula] ||
+                        !parede.Regiao.Cobre(Centro(celula), ParedeNoPassoMm)) continue;
+                    if (!_paredes.TryGetValue(celula, out List<Prisma> paredes))
+                        _paredes[celula] = paredes = new List<Prisma>();
+                    paredes.Add(parede);
+                }
         }
 
         internal static (Ponto Minimo, Ponto Maximo) Caixa(IReadOnlyList<Ponto> pontos, double margemMm) =>

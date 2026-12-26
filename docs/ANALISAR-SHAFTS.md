@@ -24,7 +24,19 @@ A leitura do modelo, a prévia e a inserção ainda não foram conferidas no Rev
 
 Em **Áreas**, use **Escolher** na planta que contém a região preenchida. **Sem shaft** vale naquele nível e permite a passagem de tubo. As vagas lidas entram automaticamente. **Sem shaft e sem tubo** vale ao longo da descida. Use essa opção nos elevadores, antecâmaras e dutos. A escada modelada já bloqueia. **Destino** indica a chegada da rota no entreforro inferior.
 
-Para estudar uma transição diretamente, use **Selecionar tubos** em **Prumadas** ou informe a rede e o DN e use **Clicar ponto**. Tubos no mesmo eixo e da mesma rede contam uma vez. Esgoto, gordura e serviço têm rota. Pluvial e ventilação reservam espaço. Confira as alturas e analise. A comparação automática mantém até 20 locais, um por face. Primeiro vêm os que cabem no forro. Com saída, ganham preferência os que chegam retos. Depois contam o comprimento e a sobra de queda.
+Para estudar uma transição diretamente, use **Selecionar tubos** em **Prumadas** ou informe a rede e o DN e use **Clicar ponto**. Tubos no mesmo eixo e da mesma rede contam uma vez. Esgoto, gordura e serviço têm rota. Pluvial e ventilação reservam espaço. Confira as alturas e analise. A comparação automática mantém até 20 locais, um por face, além dos pontos do usuário.
+
+### Como comparar desvios
+
+Quando há uma saída de esgoto e nenhum **Destino** manual, o cálculo testa também o alinhamento do centro do shaft com cada prumada que tem rota, mesmo entre os passos de 25 cm da parede ou do pilar. Cada posição passa pelas mesmas verificações de espaço, rota, queda e descida.
+
+1. Entre as opções que vencem a primeira laje, vêm primeiro as que cabem no forro atual. Dentro de cada grupo, o cálculo prefere chegar à saída. Quando há outra transição pela frente, prefere atravessar mais pavimentos antes de parar. Uma descida sem conferência fica atrás das paradas conhecidas.
+2. Se for preciso baixar o forro, o cálculo compara rebaixos em faixas de 20 mm antes de comparar comprimentos. Assim, pode sugerir um caminho mais longo que passa ao lado de uma viga e preserva mais pé-direito.
+3. Dentro de cada faixa de 50 cm de rota, a preferência é pela maior folga estrutural até 30 mm, menos tubos de fora e menos alertas na descida. Depois contam as vigas, as paredes atravessadas, a sobra de queda e o comprimento. Os 30 mm são o critério de aviso do cálculo. Confira o espaço de montagem.
+
+Se manter o forro atual levar a outra parada, veja abaixo da tabela se há uma alternativa que chega à saída com rebaixo. A nota indica a face, a rota e o rebaixo estimado. O cálculo preserva espaço na lista para uma alternativa compatível com a primeira sugestão, respeitando os locais já inseridos. Nenhum rebaixo é aplicado ao modelo.
+
+Ao analisar grupos separados, uma mesma face pode aparecer em mais de um estudo. Reanalise os tubos juntos para dimensionar uma reserva comum ou marque a primeira reserva como **Aprovado** antes de estudar a próxima. Confira as aproximações das rotas e as conexões em planta e corte.
 
 O modelo só muda em **Inserir marcados**, e um Ctrl+Z desfaz a inserção inteira.
 

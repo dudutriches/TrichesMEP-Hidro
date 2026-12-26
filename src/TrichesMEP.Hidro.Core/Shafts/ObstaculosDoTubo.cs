@@ -40,7 +40,6 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         private readonly PavimentoLido _pavimento;
         private readonly AlturasDoPavimento _alturas;
-        private readonly IReadOnlyList<Prisma> _paredesLeves;
         private readonly IReadOnlyList<Obstaculo> _semTubo, _estrutura;
 
         public ObstaculosDoTubo(PavimentoLido pavimento, AlturasDoPavimento alturas, IReadOnlyList<RegiaoEmPlanta> areasSemTubo,
@@ -50,7 +49,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             RaioMm = diametroExternoMm / 2; AlcanceMm = RaioMm + GradeDeRotas.FolgaDeObstaculoMm;
             // Com a descida menor que a folga, vale a folga: a laje também é obstáculo.
             CurvaAlemDaFolgaMm = Math.Max(0, descidaDaCurvaMm - GradeDeRotas.FolgaDeObstaculoMm);
-            _paredesLeves = pavimento.Da(CategoriaDoPrisma.ParedeLeve);
+            ParedesComLimite = pavimento.Da(CategoriaDoPrisma.ParedeLeve)
+                .Select(p => (p, EixoSobreMm(p.TopoMm))).ToList().AsReadOnly();
             _semTubo = areasSemTubo.Concat(pavimento.Da(CategoriaDoPrisma.Escada).Select(e => e.Regiao))
                 .Select(r => new Obstaculo(r, SemMinimo, SemAltura)).ToList();
             _estrutura = pavimento.EstruturaNoTeto
@@ -112,8 +112,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return limitam.Where(o => o.Estrutura != null && o.EixoMaximoMm < daLajeMm).Select(o => o.Estrutura).ToList();
         }
 
+        /// <summary>Altura mínima do eixo para passar por cima de cada parede leve, na ordem da leitura.</summary>
+        internal IReadOnlyList<(Prisma Parede, double LimiteMm)> ParedesComLimite { get; }
+
         /// <summary>As paredes leves que passam do forro.</summary>
-        public IEnumerable<Prisma> ParedesLeves(double eixoMinimoMm) => _paredesLeves.Where(p => EixoSobreMm(p.TopoMm) > eixoMinimoMm);
+        public IEnumerable<Prisma> ParedesLeves(double eixoMinimoMm) =>
+            ParedesComLimite.Where(p => p.LimiteMm > eixoMinimoMm).Select(p => p.Parede);
 
         /// <summary>As referências das paredes que o trecho reto cruza.</summary>
         public static IEnumerable<string> Cruzadas(IEnumerable<Prisma> paredes, Ponto de, Ponto ate)

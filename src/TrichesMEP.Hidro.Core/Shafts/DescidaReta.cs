@@ -83,8 +83,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public static double ComprimentoMm(IEnumerable<double> externosMm) => externosMm.Aggregate(ArranjoDosTubos.FolgaMm,
             (somaMm, externoMm) => somaMm + externoMm + ArranjoDosTubos.FolgaMm);
 
-        /// <summary>A descida dos tubos onde eles descem mais. Entre posições que descem igual, valem as de menos avisos e, depois, as
-        /// mais perto do ponto dado. Quem chama recusa antes o shaft em que os obrigatórios não cabem nem encostados.</summary>
+        /// <summary>Entre posições que descem igual, valem as de menos avisos, menor falta de folga e menor distância ao ponto dado.
+        /// Quem chama recusa antes o shaft em que os obrigatórios não cabem nem encostados.</summary>
         /// <param name="tubos">Na ordem em que entram e em que escolhem o lugar.</param>
         /// <param name="perto">O ponto do aparelho. Sem um, o centro do shaft.</param>
         public static DescidaReta NaMelhorPosicao(LocalDeShaft shaft, IReadOnlyList<TuboPedido> tubos, Ponto perto,

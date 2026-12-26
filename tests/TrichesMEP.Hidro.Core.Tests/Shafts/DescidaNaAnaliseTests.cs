@@ -79,6 +79,44 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void AlinhaODesvioComAPrumadaQuandoSoPassaEntreDoisPassosDaFace()
+        {
+            // O vão de 140 mm no andar inferior só deixa passar o DN 100 junto ao eixo de chegada.
+            var torre = Torre.ComAreaSemShaft(Tipo2, Regiao(0, 2200, 930, 2700))
+                .ComAreaSemShaft(Tipo2, Regiao(1070, 2200, 1900, 2700));
+            var resultado = Analisar(Pedido(torre.Caminho(), dimensoes: new DimensoesDoShaft(230, 210)));
+            var marcado = NoFundo(resultado);
+            Assert.Equal(SituacaoDaDescida.Para, marcado.Descida.Situacao);
+            var sugestao = Assert.Single(resultado.Locais, l => !l.Local.DoUsuario &&
+                (l.Local.Apoio, l.Local.Face) == (marcado.Local.Apoio, marcado.Local.Face));
+            Assert.True(sugestao.Descida.ChegaAoFim);
+            Assert.Equal(1000, sugestao.Local.Centro.X, 3);
+            Assert.Single(sugestao.Trecho1);
+        }
+
+        [Fact]
+        public void ReservaUmaAlternativaCompletaMesmoComMaisDeVinteFacesAntesDela()
+        {
+            // À esquerda, os pilares acabam na transição. À direita, um único pilar continua sob o forro mais alto.
+            var pilares = Enumerable.Range(0, 8).Select(i =>
+            {
+                int x = 1000 + 1500 * (i % 4), y = 3900 + 1800 * (i / 4);
+                return Elemento(CategoriaDoPrisma.Pilar, 30 + i, x, y, x + 350, y + 350, 0, 2850);
+            }).ToArray();
+            var continuo = Elemento(CategoriaDoPrisma.Pilar, 40, 8400, 4000, 8800, 4400, 0, 2850);
+            var forro = Elemento(CategoriaDoPrisma.Forro, 50, 7500, 0, 10000, 8000, 2650, 2700);
+            var torre = Torre.Com(Tipo3, pilares).Com(Tipo3, continuo, forro).Com(Tipo2, continuo)
+                .ComAreaSemShaft(Tipo2, Regiao(0, 0, 7000, 8000));
+            var locais = Analisar(Pedido(torre.Caminho(Tipo2))).Locais;
+            Assert.Equal(20, locais.Count(l => !l.Local.DoUsuario));
+            Assert.Equal(SituacaoDaDescida.Para, locais[0].Descida.Situacao);
+            var direta = Assert.Single(locais, l => l.Descida.ChegaAoFim);
+            Assert.Equal(continuo.Referencia, direta.Local.Apoio);
+            Assert.True(direta.SobraMm < 0);
+            Assert.Contains(continuo.Referencia, TextoDeShafts.AlternativaDaTransicao(locais));
+        }
+
+        [Fact]
         public void EstruturaDeBaixoParaEmVezDeDescartar()
         {
             PredioEmTorre predio = Torre.Com(Tipo2, Pilar);

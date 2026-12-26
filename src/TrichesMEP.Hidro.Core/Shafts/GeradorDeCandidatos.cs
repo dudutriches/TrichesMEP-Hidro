@@ -88,9 +88,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         /// <summary>Com os pontos do aparelho, só as faces ao alcance. Medir desconta metade da profundidade, e o shaft encostado
         /// na face ocupa a profundidade inteira de um lado dela.</summary>
-        internal IReadOnlyList<LocalDeShaft> Gerar(DimensoesDoShaft dimensoes, IReadOnlyList<Ponto> perto, double alcanceMm) =>
+        internal IReadOnlyList<LocalDeShaft> Gerar(DimensoesDoShaft dimensoes, IReadOnlyList<Ponto> perto, double alcanceMm,
+            IReadOnlyList<Ponto> eixos = null) =>
             _facesDeSugestao.Where(f => perto == null || perto.Any(p => f.Medir(p, 2 * dimensoes.ProfundidadeMm).DistanciaMm <= alcanceMm))
-                .SelectMany(f => CentrosNaFaceMm(f, dimensoes).Select(c => f.Local(c, dimensoes, doUsuario: false)))
+                .SelectMany(f => CentrosNaFaceMm(f, dimensoes, eixos).Select(c => f.Local(c, dimensoes, doUsuario: false)))
                 .ToList().AsReadOnly();
 
         /// <summary>O clique encosta numa face ao alcance, no primeiro lugar que não sobrepõe obstáculo nem área sem shaft e
@@ -222,7 +223,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>Os centros do shaft ao longo de uma face com comprimento para ele, do início ao fim: as duas pontas, rente
         /// a cada impedimento que entra na faixa do shaft e a cada lado de furo dele, de um lado e do outro, e os passos a um
         /// passo ou mais de toda posição rente. Assim, todo vão livre em que o shaft cabe tem um local encostado em cada lado.</summary>
-        private List<double> CentrosNaFaceMm(FaceDeApoio face, DimensoesDoShaft dimensoes)
+        private List<double> CentrosNaFaceMm(FaceDeApoio face, DimensoesDoShaft dimensoes, IReadOnlyList<Ponto> eixos = null)
         {
             double larguraMm = dimensoes.LarguraMm, sobraMm = face.ComprimentoMm - larguraMm;
             var inicios = new List<double>();
@@ -248,6 +249,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
             // Nesta ordem: de duas posições quase iguais fica a ponta e, entre as rentes, a mais próxima do início da face.
             foreach (double inicioMm in new[] { 0, sobraMm }.Concat(rentes.OrderBy(r => r)).Concat(passos))
                 if (inicios.All(i => Math.Abs(i - inicioMm) >= MesmaPosicaoMm)) inicios.Add(inicioMm);
+            // A projeção da prumada pode cair entre dois passos. Mantém também os dois vizinhos e as posições rentes.
+            if (eixos != null)
+                foreach (double inicioMm in eixos.Select(p => face.Medir(p, 0).AoLongoMm - larguraMm / 2).OrderBy(x => x))
+                    if (inicioMm > 0 && inicioMm < sobraMm && inicios.All(i => Math.Abs(i - inicioMm) >= MesmaPosicaoMm))
+                        inicios.Add(inicioMm);
             return inicios.OrderBy(i => i).Select(i => i + larguraMm / 2).ToList();
         }
 

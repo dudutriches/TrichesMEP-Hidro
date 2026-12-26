@@ -130,6 +130,18 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void MesmoNumeroDeAvisosPrefereMaisFolgaAntesDaProximidade()
+        {
+            // Nos dois lugares o tubo passa com um aviso. Perto do aparelho sobram 0,2 mm, na outra ponta 25,2 mm.
+            DescidaReta descida = Arranjar(Torre.Com(Primeiro, VigaDoPiso(7, 700, 1009.8)), new[] { Esgoto }, AEsquerda, Shaft(146.6));
+            Assert.True(descida.ChegaAoFim);
+            var aviso = Assert.Single(descida.Avisos);
+            Assert.Equal(MotivoDaDescida.PoucaFolga, aviso.Motivo);
+            Assert.Equal(25.2, aviso.MedidaMm.Value, 3);
+            AssertCentros(descida, 1085.8);
+        }
+
+        [Fact]
         public void NoEmpateFicaMaisAEsquerda()
         {
             // com o aparelho entre os dois tubos, a soma é a distância entre eles em qualquer lugar da fila
@@ -382,9 +394,12 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             {
                 DescidaReta achada = Arranjar(cena);
                 double Soma(DescidaReta descida) => AUmDecimo(descida.Tubos.Sum(t => DistanciaMm(t.Centro, cena.Perto)));
-                // o que vale mais: cruzar mais, não parar na seguinte, menos avisos, menor soma e mais à esquerda
+                double FaltaDeFolga(DescidaReta descida) => descida.Avisos.Where(a => a.Motivo == MotivoDaDescida.PoucaFolga)
+                    .Sum(a => Math.Round(30 - a.MedidaMm.Value, 3));
+                // cruzar mais, não parar na seguinte, menos avisos, menor falta de folga, menor soma e mais à esquerda
                 IOrderedEnumerable<DescidaReta> emOrdem = TodasAsCombinacoes(cena, achada.Tubos)
-                    .OrderByDescending(d => d.Vencidos).ThenBy(d => d.Obstaculo != null).ThenBy(d => d.Avisos.Count).ThenBy(Soma);
+                    .OrderByDescending(d => d.Vencidos).ThenBy(d => d.Obstaculo != null).ThenBy(d => d.Avisos.Count)
+                    .ThenBy(d => Math.Round(FaltaDeFolga(d), 3)).ThenBy(Soma);
                 for (int i = 0; i < achada.Tubos.Count; i++)
                 {
                     int daEsquerda = i;

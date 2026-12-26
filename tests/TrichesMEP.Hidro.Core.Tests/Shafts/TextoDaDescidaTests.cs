@@ -132,6 +132,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [InlineData(MotivoDaDescida.PoucaFolga, "viga 7 (EST)", 12.96, "folga de 1,2 cm até viga 7 (Térreo)")] // para baixo
         [InlineData(MotivoDaDescida.PoucaFolga, "viga 7 (EST)", 11.9999999999, "folga de 1,2 cm até viga 7 (Térreo)")] // ruído
         [InlineData(MotivoDaDescida.PoucaFolga, "viga 7 (EST)", 0.0, "folga de 0 cm até viga 7 (Térreo)")]
+        [InlineData(MotivoDaDescida.PoucaFolga, "viga 7 (EST)", 0.21, "folga de 0,2 mm até viga 7 (Térreo)")]
+        [InlineData(MotivoDaDescida.PoucaFolga, "viga 7 (EST)", 0.08, "folga de menos de 0,1 mm até viga 7 (Térreo)")]
         [InlineData(MotivoDaDescida.DentroDaParede, "parede 12 (ARQ)", 50.0, "5 cm em parede 12 (Térreo)")]
         [InlineData(MotivoDaDescida.DentroDaParede, "parede 12 (ARQ)", 50.04, "5,1 cm em parede 12 (Térreo)")] // para cima
         [InlineData(MotivoDaDescida.DentroDaParede, "parede 12 (ARQ)", 50.0000000001, "5 cm em parede 12 (Térreo)")] // ruído

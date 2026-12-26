@@ -26,7 +26,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private readonly Posicao[,,] _posicoes; // do próximo tubo: pelo estado, pela espécie dele e pelo avanço
 
         /// <param name="tubos">Os que entram no shaft, na ordem em que escolhem o lugar.</param>
-        /// <param name="perto">Entre filas que descem igual, com os mesmos avisos, vale a mais perto daqui.</param>
+        /// <param name="perto">Com a mesma descida, número de avisos e falta de folga, vale a fila mais perto daqui.</param>
         /// <param name="ventilacaoAte">Quantos pavimentos do caminho a ventilação acompanha.</param>
         internal ArranjoDosTubos(LocalDeShaft shaft, IReadOnlyList<TuboPedido> tubos, Ponto perto, CaminhoDaDescida caminho,
             IReadOnlyList<BarreiraDaDescida> barreiras, int ventilacaoAte)
@@ -87,22 +87,22 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private Posicao Conferida(LocalDeShaft shaft, double daPontaMm, double externoMm)
         {
             Ponto centro = Somar(shaft.Centro, shaft.Direcao, daPontaMm - shaft.Dimensoes.LarguraMm / 2);
-            var avisos = new List<int> { 0 };
+            var custos = new List<Custo> { new Custo(0, 0, (long)Math.Round(Medida.Horizontal(centro, _perto) * NmPorMm)) };
             for (int i = 0; i < _barreiras.Count && i <= _naoLida && _barreiras[i].DoShaft == null; i++)
             {
                 var (para, doTubo) = _barreiras[i].DoTubo(centro, externoMm);
                 if (para != null) break;
                 // Os do pavimento não lido não contam: a prumada não o venceu.
-                avisos.Add(avisos[i] + (i < _naoLida ? doTubo.Count : 0));
+                custos.Add(i < _naoLida && doTubo.Count > 0 ? custos[i].ComAvisos(doTubo) : custos[i]);
             }
-            return new Posicao(centro, daPontaMm, (long)Math.Round(Medida.Horizontal(centro, _perto) * NmPorMm), avisos);
+            return new Posicao(centro, daPontaMm, custos);
         }
 
         private Custo CustoDe(Posicao posicao, Especie especie, int cruzadas)
         {
             // A ventilação acaba no pavimento do aparelho mais baixo, com a laje dele.
             int doTubo = especie.Ventilacao ? Math.Min(cruzadas, _ventilacaoAte + 1) : cruzadas;
-            return doTubo < posicao.Avisos.Count ? new Custo(posicao.Avisos[doTubo], posicao.DistanciaNm) : Custo.NaoPassa;
+            return doTubo < posicao.Custos.Count ? posicao.Custos[doTubo] : Custo.NaoPassa;
         }
 
         /// <summary>O menor custo dos tubos que faltam, pelo estado e pelo avanço do último que entrou.</summary>
@@ -202,36 +202,51 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>Um lugar da fila para tubos de um externo, já conferido em cada barreira.</summary>
         private sealed class Posicao
         {
-            public Posicao(Ponto centro, double daPontaMm, long distanciaNm, IReadOnlyList<int> avisos)
+            public Posicao(Ponto centro, double daPontaMm, IReadOnlyList<Custo> custos)
             {
-                Centro = centro; DaPontaMm = daPontaMm; DistanciaNm = distanciaNm; Avisos = avisos;
+                Centro = centro; DaPontaMm = daPontaMm; Custos = custos;
             }
 
             public Ponto Centro { get; }
             /// <summary>Da ponta esquerda do shaft ao centro.</summary>
             public double DaPontaMm { get; }
-            public long DistanciaNm { get; }
-            /// <summary>Quantos o tubo tem ao cruzar zero, uma, duas barreiras, até a última que ele cruza.</summary>
-            public IReadOnlyList<int> Avisos { get; }
+            public long DistanciaNm => Custos[0].DistanciaNm;
+            /// <summary>O custo de cruzar zero, uma, duas barreiras, até a última que o tubo cruza.</summary>
+            public IReadOnlyList<Custo> Custos { get; }
         }
 
-        /// <summary>Os avisos e, com o mesmo número deles, a distância até o ponto. Ela é inteira, em nanômetros, para a soma não ter
-        /// ruído que decida um empate.</summary>
+        /// <summary>Menos avisos, depois menos folga faltando em micrômetros e por fim a distância em nanômetros.
+        /// As somas inteiras evitam que a ordem dos tubos decida um empate.</summary>
         private readonly struct Custo
         {
-            public static readonly Custo NaoPassa = new Custo(1_000_000, 0); // mais avisos que os de qualquer descida
+            public static readonly Custo NaoPassa = new Custo(1_000_000, 0, 0); // mais avisos que os de qualquer descida
 
             private readonly int _avisos;
-            private readonly long _distanciaNm;
+            private readonly long _faltaUm;
+            public long DistanciaNm { get; }
 
-            public Custo(int avisos, long distanciaNm) { _avisos = avisos; _distanciaNm = distanciaNm; }
+            public Custo(int avisos, long faltaUm, long distanciaNm)
+            {
+                _avisos = avisos; _faltaUm = faltaUm; DistanciaNm = distanciaNm;
+            }
+
+            public Custo ComAvisos(IReadOnlyList<ObstaculoDaDescida> avisos)
+            {
+                long faltaUm = _faltaUm;
+                foreach (var aviso in avisos)
+                    if (aviso.Motivo == MotivoDaDescida.PoucaFolga)
+                        faltaUm += (long)Math.Round((GradeDeRotas.FolgaDeObstaculoMm - aviso.MedidaMm.Value) * 1000);
+                return new Custo(_avisos + avisos.Count, faltaUm, DistanciaNm);
+            }
 
             public bool Passa => _avisos < NaoPassa._avisos;
             public bool EhMenorQue(Custo outro) =>
-                _avisos < outro._avisos || (_avisos == outro._avisos && _distanciaNm < outro._distanciaNm);
+                _avisos != outro._avisos ? _avisos < outro._avisos :
+                _faltaUm != outro._faltaUm ? _faltaUm < outro._faltaUm : DistanciaNm < outro.DistanciaNm;
             public bool Empata(Custo outro) =>
-                _avisos == outro._avisos && Arredondada(_distanciaNm) == Arredondada(outro._distanciaNm);
-            public static Custo operator +(Custo a, Custo b) => new Custo(a._avisos + b._avisos, a._distanciaNm + b._distanciaNm);
+                _avisos == outro._avisos && _faltaUm == outro._faltaUm && Arredondada(DistanciaNm) == Arredondada(outro.DistanciaNm);
+            public static Custo operator +(Custo a, Custo b) =>
+                new Custo(a._avisos + b._avisos, a._faltaUm + b._faltaUm, a.DistanciaNm + b.DistanciaNm);
         }
 
         /// <summary>Os tubos que já entraram, da esquerda para a direita.</summary>

@@ -89,6 +89,17 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public static double? SobraInteiraMm(LocalAnalisado local) =>
             local.SobraMm.HasValue ? Math.Floor(Medida.SemRuido(local.SobraMm.Value)) : (double?)null;
 
+        /// <summary>Quando manter o forro pede outro desvio, identifica a alternativa mesmo se o usuário reordenar a lista.</summary>
+        public static string AlternativaDaTransicao(IReadOnlyList<LocalAnalisado> locais)
+        {
+            var primeira = locais.FirstOrDefault(l => l.Viavel);
+            if (primeira?.Descida?.Situacao != SituacaoDaDescida.Para || !(primeira.SobraMm >= 0)) return null;
+            var direta = locais.FirstOrDefault(l => l.Descida?.ChegaAoFim == true && l.Descida.DeFora.Count == 0);
+            if (direta == null || !(SobraInteiraMm(direta) is double sobra && sobra < 0)) return null;
+            return $"Com o forro atual, a prumada para em {primeira.Descida.Pavimento}. Para evitar outro desvio, compare " +
+                $"{DoLocal(direta)} com rota de {Metros(direta.ComprimentoMm.Value, "0.00")} m e rebaixo de {Numero(-sobra)} mm.";
+        }
+
         /// <summary>"Esgoto 1001, DN 100; Serviço 1002, DN 75". O nome da prumada já traz a rede e o id.</summary>
         public static string DasPrumadas(IReadOnlyList<PrumadaDeEntrada> prumadas) =>
             string.Join("; ", prumadas.Select(p => $"{p.Nome}, DN {Numero(p.DnMm)}"));

@@ -107,6 +107,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             ObstaculoDaDescida pior = iguais.OrderBy(a => folga ? a.MedidaMm : -a.MedidaMm).First();
             double medidaMm = Medida.SemRuido(pior.MedidaMm ?? 0);
             string medida = Centimetros(folga ? Math.Floor(medidaMm) : Math.Ceiling(medidaMm), "0.#"), peca = Peca(pior, comTudo);
+            if (folga && medidaMm > 0 && medidaMm < 1)
+                medida = medidaMm < 0.1 ? "menos de 0,1 mm" : Numero(Math.Floor(Medida.SemRuido(medidaMm * 10)) / 10, "0.0") + " mm";
             List<string> pavimentos = iguais.Select(a => a.Pavimento).Distinct().ToList();
             bool varios = pavimentos.Count > 1;
             string onde = varios && !comTudo ? $"{pavimentos.Count} pavimentos" : Lista(pavimentos);

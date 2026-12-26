@@ -862,6 +862,19 @@ namespace TrichesMEP.Hidro.Tests
         });
 
         [Fact]
+        public void ComparaOutroDesvioComORebaixoEVoltaANotaNormalNaProximaAnalise() => NaJanela(janela =>
+        {
+            var parcial = QueDesce(Viavel("Pilar 1", 0.32, 70), 2);
+            var direta = QueDesce(Viavel("Parede 3", 2.11, -7.7), 4);
+            janela.Mostrar(Resultado(new[] { parcial, direta }));
+            Assert.Contains("Com o forro atual, a prumada para em Intermediário.", janela.Texto);
+            Assert.Contains("Parede 3, face norte com rota de 2,11 m e rebaixo de 8 mm.", janela.Texto);
+            janela.Mostrar(Resultado(new[] { parcial }));
+            Assert.DoesNotContain("Para evitar outro desvio", janela.Texto);
+            Assert.Contains("Um local por face.", janela.Texto);
+        });
+
+        [Fact]
         public void NaoConferidoApareceEmCadaLinha() => NaJanela(janela =>
         {
             janela.Mostrar(Resultado(new[] { Viavel("Pilar 1"), Viavel("Pilar 2", sobraMm: -135.8), Reprovado("Pilar 3") }, null,

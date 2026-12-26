@@ -197,6 +197,18 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void ParedesNoMesmoPassoSeguemAOrdemDaLeituraSemRepetirAsAnteriores()
+        {
+            // W3 ocupa várias células. Entre os centros 3950 e 4050, W1 e W2 passam do forro e W0 termina nele.
+            PavimentoLido pavimento = PredioFicticio.Com(
+                Bloco("W3", CategoriaDoPrisma.ParedeLeve, 2500, 0, 2800, 8000, 0),
+                Bloco("W2", CategoriaDoPrisma.ParedeLeve, 3960, 0, 3980, 8000, 0),
+                Bloco("W0", CategoriaDoPrisma.ParedeLeve, 3980, 0, 4010, 8000, 0, 2550),
+                Bloco("W1", CategoriaDoPrisma.ParedeLeve, 4010, 0, 4040, 8000, 0));
+            Assert.Equal(new[] { "W3", "W1", "W2" }, RotaDe(Rotear(pavimento, A, B)).ParedesAtravessadas);
+        }
+
+        [Fact]
         public void ParedeQueParaNoForroNaoEhTravessia()
         {
             PavimentoLido pavimento = PredioFicticio.Com(Bloco("W1", CategoriaDoPrisma.ParedeLeve, 4000, 0, 4150, 8000, 0, 2550));

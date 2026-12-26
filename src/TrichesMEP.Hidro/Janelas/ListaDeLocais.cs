@@ -19,8 +19,8 @@ namespace TrichesMEP.Hidro.Janelas
         private readonly ComboBox _ordenarPor = new ComboBox { Width = 140 };
         private readonly CheckBox _decrescente = new CheckBox { Content = "Decrescente", Margin = new Thickness(12, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center };
-        private readonly TextBlock _semLinhas = BlocoDeTexto.Normal(),
-            _nota = BlocoDeTexto.Nota("Um local por face. Para outro trecho da mesma parede, use Meu ponto.");
+        private const string NotaDaFace = "Um local por face. Para outro trecho da mesma parede, use Meu ponto.";
+        private readonly TextBlock _semLinhas = BlocoDeTexto.Normal(), _nota = BlocoDeTexto.Nota(NotaDaFace);
         private readonly StackPanel _ordem = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
         private bool _comRetoAte;
 
@@ -63,6 +63,7 @@ namespace TrichesMEP.Hidro.Janelas
             Ordenar();
             _semLinhas.Text = resultado == null ? "A lista aparece depois de Analisar."
                 : TextoDeShafts.DoMotivoMaisFrequente(resultado.Descartados);
+            _nota.Text = resultado == null ? NotaDaFace : TextoDeShafts.AlternativaDaTransicao(resultado.Locais) ?? NotaDaFace;
             _semLinhas.Visibility = Quantidade == 0 ? Visibility.Visible : Visibility.Collapsed;
             _ordem.Visibility = _nota.Visibility = Tabela.Visibility = Quantidade == 0 ? Visibility.Collapsed : Visibility.Visible;
         }
