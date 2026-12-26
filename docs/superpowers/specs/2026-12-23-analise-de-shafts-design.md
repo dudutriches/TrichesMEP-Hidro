@@ -1,5 +1,7 @@
 # Analisar Shafts — desenho
 
+> A [especificação de 25/12](2026-12-25-lugar-no-tipo-e-prumada-reta-design.md) atualiza o uso no pavimento tipo, a descida até a saída e a transição entre pavimentos.
+
 23/12/2026, branch `feat/analise-de-shafts`, a partir da `main` `6ba45b9`. Projeto médio.
 
 Origem de cada decisão: **[usuario]**, **[chamada do Claude]**, **[NBR]** ou **[pendente]**.

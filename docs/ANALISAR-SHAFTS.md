@@ -1,29 +1,53 @@
 # Analisar Shafts
 
-Procura, no pavimento da planta aberta, locais para um shaft que recebe as prumadas escolhidas. Mede a rota no entreforro, as vigas no caminho e a sobra de queda.
+Use **Analisar Shafts** no painel **Estudos Preliminares** para localizar os shafts do pavimento tipo e acompanhar as prumadas até a saída do esgoto. A mesma janela permite estudar um desvio no entreforro.
 
-As prumadas chegam pela laje de cima, correm no entreforro até o shaft e descem por ele para o pavimento de baixo.
+| Prumadas selecionadas | Esgoto sai em | O que a janela calcula |
+|---|---|---|
+| Nenhuma | Saída escolhida | Um lugar por aparelho ou grupo e a descida reta, sem traçar ramais |
+| Uma ou mais | Em branco | Rotas no entreforro até o shaft e, se houver, até o destino |
+| Uma ou mais | Saída escolhida | Rotas e descida reta de cada lugar. Com **Destino**, calcula as rotas até ele e deixa a descida de fora |
+| Nenhuma | Em branco | Escolha as prumadas ou informe a saída para liberar a análise |
 
 A leitura do modelo, a prévia e a inserção ainda não foram conferidas no Revit. O que falta ver está no [roteiro de homologação](HOMOLOGACAO.md#analisar-shafts).
 
 ## Uso
 
-1. Abra a planta de piso do pavimento em que o shaft fica e clique em **Analisar Shafts**, no painel **Estudos Preliminares**. A janela encosta à direita do Revit e não o bloqueia.
-2. Confira o **Nível analisado**, o **De cima** e o **De baixo**. Em **Fontes**, confira o papel do projeto aberto e de cada vínculo: **ARQ**, **EST**, **ARQ e EST** ou **Ignorar**. Duas revisões da mesma disciplina: deixe uma em Ignorar.
-3. Em **Prumadas**, use **Selecionar tubos** para os tubos verticais de esgoto, gordura, serviço e ventilação. Onde não há tubo, informe a rede e o DN e use **Clicar ponto**. Tubos da mesma rede e do mesmo eixo contam como uma prumada.
-4. Em **Áreas**, escolha as regiões preenchidas já desenhadas na planta:
-   - **Sem shaft:** o shaft não entra, mas o tubo passa. As vagas de garagem da arquitetura entram sozinhas.
-   - **Sem shaft e sem tubo:** nem o shaft nem o tubo entram, como em elevador, antecâmara e o duto dela. A escada modelada entra sozinha, venha da arquitetura ou da estrutura.
-   - **Destino, opcional:** aonde o tubo chega no entreforro do pavimento de baixo. A região pode estar na planta de baixo: abra-a antes de usar **Escolher**.
-5. Use **Ler alturas** e informe as que faltarem. Tamanho, declividade e descida em branco valem o padrão escrito ao lado.
-6. **Analisar** mostra até 20 locais, um por face de pilar ou parede, em ordem de comprimento e, entre os parecidos, de sobra. Os descartados ficam à parte, com o motivo. **Meu ponto** acrescenta o lugar que você clicar.
-7. Selecione uma linha para ver o shaft e a rota na planta. Marque os locais e use **Inserir marcados**.
+1. Abra a planta de piso mais alta em que os banheiros se repetem. Confira **Nível analisado**, **De cima**, **De baixo** e **Fontes**. Atribua **ARQ**, **EST**, **ARQ e EST** ou **Ignorar** a cada arquivo. Em **Esgoto sai em**, indique onde termina a descida.
+2. Marque as áreas que precisam ficar livres. Sem selecionar prumadas, clique em **Analisar**. A lista do tipo inclui todos os lugares encontrados. As alturas em branco não impedem esta análise.
+3. Confira as contagens de aparelhos lidos, clicados e sem lugar. Para completar a leitura ou incluir um lavabo, escolha o tipo em **Aparelhos**, use **Clicar aparelho** na planta analisada e termine com Esc. **Limpar** nesse grupo apaga os cliques desse nível. Ajuste **Tubos por shaft** e analise de novo.
+4. Selecione cada linha para ver o shaft, as cruzes dos aparelhos e os tubos na planta. Para comparar outra posição, use **Meu ponto**. Confira a altura até a laje antes de usar **Inserir marcados**. Se dois marcados ocuparem o mesmo lugar, desmarque um deles e repita a inserção.
+5. Selecione uma linha que parou num pavimento e clique em **Levar para a transição**. A janela ajusta os níveis, leva os tubos com seus diâmetros e conserva a saída. Abra a planta indicada, use **Ler alturas**, complete as medidas e clique em **Analisar**. Se algum tubo ficou fora do shaft, confira se precisa incluir seu ponto.
+6. Repita o passo anterior nos próximos desvios. Cada transição limpa a prévia, a lista, as dimensões e alturas digitadas, **Meu ponto** e **Destino**. Os aparelhos clicados, as áreas e os papéis das fontes ficam guardados.
+
+### Áreas e rotas
+
+Em **Áreas**, use **Escolher** na planta que contém a região preenchida. **Sem shaft** vale naquele nível e permite a passagem de tubo. As vagas lidas entram automaticamente. **Sem shaft e sem tubo** vale ao longo da descida. Use essa opção nos elevadores, antecâmaras e dutos. A escada modelada já bloqueia. **Destino** indica a chegada da rota no entreforro inferior.
+
+Para estudar uma transição diretamente, use **Selecionar tubos** em **Prumadas** ou informe a rede e o DN e use **Clicar ponto**. Tubos no mesmo eixo e da mesma rede contam uma vez. Esgoto, gordura e serviço têm rota. Pluvial e ventilação reservam espaço. Confira as alturas e analise. A comparação automática mantém até 20 locais, um por face. Primeiro vêm os que cabem no forro. Com saída, ganham preferência os que chegam retos. Depois contam o comprimento e a sobra de queda.
 
 O modelo só muda em **Inserir marcados**, e um Ctrl+Z desfaz a inserção inteira.
 
-Esc cancela o cálculo; sem cálculo, fecha a janela. Abrir outro comando do Hidro ou trocar de projeto também a fecha.
+Na janela, Esc cancela o cálculo em andamento ou fecha a janela ociosa. Abrir outro comando do Hidro ou trocar de projeto também a fecha.
 
 ## Como ler a lista
+
+### No pavimento tipo
+
+- **Local** junta os aparelhos que dividem um vão ou ocupam o mesmo lugar. A linha recuada permite comparar outro canto. **Distância** mede do aparelho ao retângulo do shaft. Em uma linha compartilhada vale o primeiro aparelho.
+- **Reto até** mostra a saída ou o teto em que a descida parou. Veja **Motivo** e os detalhes antes de aceitar o lugar. Um vão ou bloco pode ser apenas parte da parede. Se precisar descartá-lo, marque **Sem shaft** ali e repita.
+- A caixa **Mostrar** no fim da lista revela pias e áreas de serviço a menos de 2,50 m de um shaft de chuveiro. A dica indica qual. Ao esconder as linhas, a janela desmarca essas opções. A proximidade sozinha não reserva lugar para a gordura.
+- Se o botão de transição estiver desativado, veja a dica. Se a descida já chega à saída, encerre ali. Se não vence a laje inicial, tente outro lugar. Se faltou a descida, confira a saída, retire **Destino** e repita a análise. Reanalise também após mudar o modelo ou recarregar um vínculo.
+
+### Na descida
+
+| Efeito | O que conferir |
+|---|---|
+| A prumada para | Área bloqueada, escada, vaga, porta, janela, louça, interferência estrutural ou falta de apoio próximo. Confira o obstáculo na planta indicada e estude a transição |
+| A prumada segue com aviso | Folga pequena, parede comum, vidro do box, bancada, trecho fora da laje ou viga no solo. Confira a posição e o espaço para montagem |
+| A leitura ficou incompleta | Confira níveis, vínculos, fontes e estrutura. Sem arquitetura suficiente, a descida pode ficar sem conferência. No solo, confira a fundação separadamente |
+
+### Na lista com rota
 
 - **Local** diz o pilar ou a parede e a face. "Face norte" é a que olha para o +Y do projeto, que pode não ser o norte verdadeiro.
 - **Rota** soma o caminho de cada prumada até o shaft e, dali ao destino, um tubo por rede.
@@ -37,8 +61,10 @@ Esc cancela o cálculo; sem cálculo, fecha a janela. Abrir outro comando do Hid
 ## Avisos que pedem decisão
 
 - **Sobre parede fina:** a parede da arquitetura de até 6 cm, como a que só fecha um shaft, não impede o local. Ela muda com o shaft: combine com a arquitetura. Sozinha, ela não gera sugestão, mas **Meu ponto** encosta nela.
-- **Sem pilar nem parede embaixo:** sem destino, a prumada continua descendo, e no pavimento de baixo não há pilar nem parede a até 10 cm do shaft. O local continua na lista: marque um destino ou combine com a arquitetura.
+- **Sem pilar nem parede embaixo** indica falta de apoio próximo. Sem saída informada, combine o apoio com a arquitetura ou indique um destino. Com a descida calculada, confira o teto de parada e estude o desvio.
 - **Solto no ambiente:** **Meu ponto** ficou a mais de 30 cm de pilar e parede. Pede aval da arquitetura.
+- Se os tubos não couberem, confira o tamanho mínimo indicado. Aumente a largura ou a profundidade, ou apague a medida para voltar ao valor sugerido. Confira também as redes que ficaram de fora de um vão estreito.
+- Quando faltar a laje do teto, confirme a altura do piso acabado ao fundo da laje antes de inserir. Se a seleção mudar enquanto o Revit estiver ocupado, selecione de novo a linha desejada e repita **Levar para a transição**.
 
 ## O que a conta não inclui
 
@@ -59,7 +85,13 @@ O campo é de texto. Qualquer outra palavra, como "Aprovada", conta como Sugerid
 
 Nenhuma análise altera nem apaga um shaft que já está no modelo. Só contam os shafts do nível analisado.
 
+No tipo, a sobreposição a um shaft sugerido ou aprovado mostra o código existente. Se houver vários, aparece o de maior área em comum. Os campos de rota, vigas e sobra ficam em zero e as observações identificam o aparelho e a descida. Esses zeros indicam ausência de cálculo de rota.
+
 ## Limites
+
+- A sugestão depende das paredes e dos nomes das peças lidas. Confira cubas, duchas externas, lavabos e áreas de serviço. Paredes genéricas, revestimentos separados e boxes estreitos podem ocultar um canto. Use **Meu ponto** onde a leitura falhar.
+- O tamanho inicial é 750 × 120 mm para chuveiro e 450 × 120 mm para os demais aparelhos, sujeito ao espaço dos tubos. Confira bolsas e abraçadeiras antes do lançamento. A ventilação depende das peças lidas abaixo. O clique no tipo não cria peças nos andares inferiores.
+- O cálculo não identifica o uso dos cômodos. Marque **Sem shaft** em salas e quartos que precisam ficar livres. Um vão desenhado apenas como objeto pode passar despercebido. Confira também se a fonte declara as paredes estruturais corretamente.
 
 - Não há conferência contra outras redes nem entre os tubos do próprio grupo.
 - A rota é de estudo. Ela ainda pode virar 90° onde a folga ou a altura não deixam a diagonal; a norma pede duas curvas de 45°.

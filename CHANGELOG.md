@@ -6,11 +6,16 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 ### Adicionado
 
+- Em **Analisar Shafts**, informe onde o esgoto sai e deixe as prumadas vazias para estudar o pavimento tipo. A lista agrupa aparelhos que dividem o shaft, permite completar a leitura com cliques e mostra onde a descida para. **Levar para a transição** reaproveita os tubos no próximo desvio.
+
 - O **One Click Modelling** inclui a opção **Junção na boca do coletor** para uma bacia e uma caixa sifonada DN 50 num coletor DN 100: a caixa entra a 45° numa junção no eixo do coletor, só com curvas de 45°, e o tê da caixa ventila também a bacia. Quando o ramal da caixa fica entre 2% e 5%, ela vem antes das outras opções.
 - Quando falta queda para esse traçado, em até 50 mm, o **One Click Modelling** o desenha com os 2% do DN 50 e informa quantos milímetros baixar o coletor ou subir a saída da caixa. Antes, só mostrava as outras rotas ou, sem nenhuma, a recusa.
 - O comando **Analisar Shafts**, no painel **Estudos Preliminares**, procura locais para um shaft junto a pilar ou parede, a partir das prumadas e das áreas marcadas na planta, e mede a rota, as vigas no caminho e a sobra de queda. Os locais marcados entram no modelo com a família **Shaft_Sugerido_TrichesMEP**, e um Ctrl+Z desfaz a inserção. Antes, esse estudo era feito à mão. O botão exige o Loader novo: instale com `-AtualizarLoader`, com o Revit fechado.
 
 ### Alterado
+
+- Em **Analisar Shafts**, o pluvial reserva espaço. Com a saída informada e sem destino, a falta de apoio encerra a descida naquele pavimento, os obstáculos inferiores mantêm o local na lista com o motivo da parada e os locais que chegam retos à saída ganham preferência entre os que cabem no forro.
+- **Meu ponto** reúne cliques coincidentes e a inserção confere novamente os shafts no nível. A leitura reconhece também o vão de uma parede em U.
 
 - A **Junção Ortogonal a 45°** também oferece descer o tubo de chegada quando ele está um pouco acima do encaixe, e propõe o menor ajuste que monta, para cima ou para baixo. A declividade não muda, e a montagem que cabe sem mover o tubo continua com a preferência. Antes, só propunha subir: numa altura entre o nível do subcoletor e a montagem elevada, o tubo subia mais do que o necessário ou o comando recusava.
 - Os quatro **Cotovelos** aceitam vários tubos selecionados antes do comando e criam todos de uma vez, desde que cada tubo tenha uma só ponta livre. Se algum não tiver ponta livre ou tiver as duas, o comando diz qual é e não cria nenhum. Antes, com mais de um tubo selecionado, o comando ignorava a seleção e pedia um tubo.

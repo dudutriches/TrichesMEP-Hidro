@@ -2,6 +2,8 @@
 
 **Não testado no Revit.**
 
+A sonda usa as prumadas da análise na chamada de inserção. Na análise por aparelho, a lista de entrada é vazia e as redes vêm da descida de cada lugar. A compilação da sonda e os testes de contrato cobrem a assinatura dessa chamada. Para conferir a interação com a janela, a troca de planta, os parâmetros gravados e o Ctrl+Z, siga os [casos S41 a S53](../../../docs/HOMOLOGACAO.md#pavimento-tipo-e-transições) em uma cópia descartável.
+
 Confere no Revit 2023 a leitura do pavimento (`FontesDoModelo.Ler`, `ColetorDoPavimento.Ler` e `LeituraDaSessao`) e a inserção dos locais marcados (`InsercaoDeShafts.Inserir`). Cada caso cria um projeto em memória, monta o cenário, chama o plugin por reflexão e compara o resultado com as medidas do cenário, com tolerância de 1 mm. O nível de ensaio fica em 12 m, e o de cima, em 15 m. No fim, o projeto é fechado sem salvar. Só `um-ctrl-z` usa o projeto que está na frente, criado para ele. Nenhum caso abre nem salva um arquivo do usuário.
 
 ## Casos da leitura

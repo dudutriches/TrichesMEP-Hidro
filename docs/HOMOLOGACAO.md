@@ -90,6 +90,26 @@ Rode em cópia descartável, com autorização para cada ensaio.
 | S39 | **Traçar Ramal** num destino com mais de uma rota | As rotas não escolhidas continuam tracejadas, também com a planta afastada |
 | S40 | No fim, ler o log do dia | Uma linha por leitura, elemento não lido, análise, inserção, recusa e encerramento, com o motivo, e nenhum nome de arquivo do usuário |
 
+#### Pavimento tipo e transições
+
+Use uma cópia descartável. Registre a versão, a escala da tela, as fontes e os níveis escolhidos. Guarde uma captura da lista e o tempo registrado no log em cada comparação.
+
+| Id | Cenário | Resultado esperado |
+|---|---|---|
+| S41 | Repetir a análise de prumadas sem saída em modelo sem peças nem box e comparar com a versão anterior à leitura em uma passada | Mesmos locais, comprimentos, sobras e motivos |
+| S42 | Ler 15 pavimentos com as peças visíveis e repetir sem elas. Medir leitura e cálculo separadamente | O log registra contagens e tempos. Anotar duração, pendências e aparelhos encontrados nas duas leituras |
+| S43 | Cancelar no início e no meio da leitura e do cálculo. Repetir a análise | Nenhuma lista parcial ou inserção. A janela aceita o novo pedido |
+| S44 | Inspecionar no vínculo a categoria e o nome de chuveiro, pia e vidro do box. Repetir com nome disponível só no tipo de uma exportação IFC | A contagem corresponde às peças reconhecidas. O vidro pode gerar aviso e não cria uma linha de aparelho |
+| S45 | Conferir uma parede exportada em camadas, com porta, e um painel sem nome de box a até 1 m do chuveiro | A leitura reúne as camadas compatíveis em uma parede com a espessura total e a porta livre. Comparar o painel dentro do banheiro com um que separa dois ambientes |
+| S46 | Usar **Recarregar mais recente** em um vínculo após analisar. Tentar inserir e levar à transição | A análise perde a validade. O comando pede nova leitura antes de trocar as escolhas ou gravar |
+| S47 | Desenhar **Sem shaft** só na planta inferior. Repetir com **Sem shaft e sem tubo** | A primeira região atua só no nível dela. A segunda impede a passagem ao longo da descida |
+| S48 | Analisar sem prumadas e com saída. Completar um lavabo com **Clicar aparelho**, terminar com Esc, mudar de nível e voltar | Os cliques ficam no nível original. **Limpar** afeta apenas o nível escolhido. Conferir a contagem e as alternativas recolhidas |
+| S49 | Selecionar uma linha e abrir as plantas do tipo, de um pavimento atravessado e da parada | O desenho acompanha a planta. Conferir cruzes, contornos e posição dos tubos. Desmarcar a seleção apaga a prévia |
+| S50 | Inserir dois shafts do tipo. Repetir a análise e tentar dois marcados sobrepostos | As instâncias têm códigos distintos, redes e motivo, com medidas da rota em zero. A repetição mostra os códigos. A sobreposição recusa o lote inteiro |
+| S51 | Levar a prumada que parou à transição, abrir a planta indicada, analisar e levar outra vez | Níveis, centros, redes e diâmetros acompanham as duas paradas. A saída permanece. A lista e a prévia anteriores somem. Conferir o aviso de tubos que ficaram fora |
+| S52 | Sem saída, conferir a dica de transição. Repetir com saída e **Destino**. Depois, sem destino, pedir a transição e trocar a linha enquanto o Revit aguarda o fim de outro comando | O botão fica desativado quando não há descida calculada. A troca de seleção cancela o pedido pendente e conserva as escolhas |
+| S53 | Inserir um lote e usar Ctrl+Z uma vez | O lote inteiro some e os shafts anteriores permanecem |
+
 ### Instalação
 
 | Id | Cenário | Roteiro |
