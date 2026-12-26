@@ -61,16 +61,16 @@
 
 ## Como rodar os testes
 
-Os comandos e os cinco grupos da suíte estão em "Como rodar os testes" do [plano de 23/12](2026-12-23-analise-de-shafts.md). O filtro por passo é `FullyQualifiedName~Core.Tests.Shafts`. Linha de base do Core em 25/12: **2.480 testes, 0 falha**; add-in 282, Loader 126. No fim das Tarefas 4, 9 e 12, `tools/verificar.ps1 -DotNet $DotNet`, sozinho na máquina, porque mede desempenho.
+Os comandos e os cinco grupos da suíte estão em "Como rodar os testes" do [plano de 23/12](2026-12-23-analise-de-shafts.md). O filtro por passo é `FullyQualifiedName~Core.Tests.Shafts`. Linha de base do Core em 25/12: **2.480 testes, 0 falha**; add-in 282, Loader 126. No fim das Tarefas 4, 9 e 12b, `tools/verificar.ps1 -DotNet $DotNet`, sozinho na máquina, porque mede desempenho.
 
 ## Decisões deste plano
 
 1. **Barreiras.** A descida é uma fila de barreiras: a laje do analisado e, depois, cada pavimento com a laje de piso dele. `Vencidos` conta quantas os tubos cruzam: 0 em "não desce", o total em quem chega ao fim. É a medida de "desce mais" em toda a ferramenta.
 2. **Conferir e procurar são contas separadas.** `Conferir` responde por tubos em posição dada. `NaMelhorPosicao` acha as posições e termina em `Conferir`. Assim, os testes comparam a busca com todas as combinações possíveis.
 3. **A peça lida não é prisma.** Louça, bancada, box e aparelho vêm em `PecaLida`, e a rota, as alturas e os candidatos não os veem.
-4. **A ordem nova da transição fica na Tarefa 12**, com o botão, como na ordem de entrega aprovada.
-5. **Entregas:** Tarefas 1 a 7b, "Reto até" na análise de hoje; 8a a 11, um lugar por aparelho; 12, levar para a transição; 13, documentos.
-6. **O que cada uma espera:** a 2, a 5 e a 7 esperam só a 1 e podem andar ao mesmo tempo, em worktrees separados. A 3 espera a 2; a 4, a 3; a 5b, a 5; a 6a, a 4, a 5 e a 7; a 6b, a 6a; a 7b, a 2 e a 7; a 8a, a 3 e a 7b; a 8b, a 8a; a 9, a 4 e a 8b; a 10a, a 6b e a 9; a 10b, a 10a; a 11, a 9; a 12, a 10b; a 13, todas. Quem junta as pistas regera a referência da API e as contagens do README.
+4. **A ordem nova da transição sai com o botão**, na entrega 4, como na ordem de entrega aprovada. As duas partes são as Tarefas 12a e 12b.
+5. **Entregas:** Tarefas 1 a 7b, "Reto até" na análise de hoje; 8a a 11, um lugar por aparelho; 12a e 12b, levar para a transição; 13, documentos.
+6. **O que cada uma espera:** a 2, a 5 e a 7 esperam só a 1 e podem andar ao mesmo tempo, em worktrees separados. A 3 espera a 2; a 4, a 3; a 5b, a 5; a 6a, a 4, a 5 e a 7; a 6b, a 6a; a 7b, a 2 e a 7; a 8a, a 3 e a 7b; a 8b, a 8a; a 9, a 4 e a 8b; a 10a, a 6b e a 9; a 10b, a 10a; a 11, a 9; a 12a, a 4; a 12b, a 10b e a 12a; a 13, todas. Quem junta as pistas regera a referência da API e as contagens do README.
 
 ## Review Focus
 
@@ -78,7 +78,7 @@ Os comandos e os cinco grupos da suíte estão em "Como rodar os testes" do [pla
 2. **Elemento perdido a quilômetros do prédio:** a malha dos ambientes não cresce, e a conta termina. `ElementoPerdidoLongeNaoAumentaAMalha`, Tarefa 7.
 3. **Ambiente aberto para fora** por varanda ou por falha de modelagem: o aparelho ainda recebe lugar, e o vão ao alcance dele, que ficou sem dono, serve. `AparelhoEmAmbienteAbertoUsaOVao`, Tarefa 8a.
 4. **Peça com nome vazio, nulo ou só no tipo:** não derruba a leitura, e vale o nome que houver. `NomeVazioNaoEPeca` e `NomeSoNoTipoVale`, Tarefa 1.
-5. **O modelo muda, ou o vínculo é recarregado, entre a análise e "Levar para a transição":** a janela pede outra análise, e nenhuma escolha é trocada. `LevarDepoisDeOModeloMudarPedeOutraAnalise`, Tarefa 12.
+5. **O modelo muda, ou o vínculo é recarregado, entre a análise e "Levar para a transição":** a janela pede outra análise, e nenhuma escolha é trocada. `LevarDepoisDeOModeloMudarPedeOutraAnalise`, Tarefa 12b.
 
 ## Arquivos
 
@@ -98,8 +98,8 @@ src/TrichesMEP.Hidro.Core/Shafts/
   AparelhosDoPavimento.cs                              lidos e clicados, juntos por ambiente (T8a)
   LugaresDoAparelho.cs  AnalisePorAparelho.cs          vão, cantos e a lista (T8a, T8b, T9)
   LinhasDoTipo.cs                                      linha dividida, recolhida e a ordem (T9)
-  TubosDaTransicao.cs                                  da linha que parou para a análise de hoje (T12)
-src/TrichesMEP.Hidro/Revit/Shafts/LeitorDePecas.cs  LeituraDaSessao.cs  (T5)  CaminhoDaSessao.cs  (T6a)  TransicaoDoShaft.cs  (T12)
+  TubosDaTransicao.cs                                  da linha que parou para a análise de hoje (T12a)
+src/TrichesMEP.Hidro/Revit/Shafts/LeitorDePecas.cs  LeituraDaSessao.cs  (T5)  CaminhoDaSessao.cs  (T6a)  TransicaoDoShaft.cs  (T12b)
 src/TrichesMEP.Hidro/Janelas/GrupoDeAparelhos.cs  ListaDeLugares.cs  ListaMarcavel.cs  (T10a, T10b)
 tests/TrichesMEP.Hidro.Core.Tests/Shafts/PredioEmTorre.cs  e um arquivo de teste por classe nova
 ```
@@ -1094,12 +1094,12 @@ O estudo é privado e pulado sem a pasta, como `EstudoDeReferenciaTests`. O arqu
 
 ## Entrega 4 — da prumada que parou à transição
 
-### Task 12: Levar para a transição e a ordem nova
+### Task 12a: Os tubos da transição e a ordem nova
 
-**Files:** Create `TubosDaTransicao.cs`, `Revit/Shafts/TransicaoDoShaft.cs`; Modify `AnaliseDeShafts.cs` (`Ordenar`), `Janelas/{JanelaShafts,NiveisEFontes,AjustesDaJanela}.cs`, `Revit/Shafts/{SessaoShafts,EscolhaNaVista,PedidoDaSessao}.cs`; Test `TubosDaTransicaoTests.cs`, `AnaliseDeShaftsTests.cs`, `JanelaShaftsTests.cs`.
+**Files:** Create `TubosDaTransicao.cs`; Modify `AnaliseDeShafts.cs` (`Ordenar`); Test `TubosDaTransicaoTests.cs`, `AnaliseDeShaftsTests.cs`.
 
 **Interfaces**
-- Consumes: `LocalAnalisado.Descida`, `EscolhaNaVista`, `NiveisEFontes`.
+- Consumes: `LocalAnalisado.Descida` (T4).
 - Produces:
 
 ```csharp
@@ -1111,18 +1111,12 @@ public sealed class TubosDaTransicao
     // índices em Descida.Caminho.Pavimentos: −1 é o analisado de antes, Count é o pavimento da saída, e Abaixo nulo é Nenhum
     public (int Analisado, int Acima, int? Abaixo) Niveis { get; }
 }
-internal enum AcaoDaJanelaShafts { /* as anteriores, */ LevarParaATransicao }
-// EscolhaNaVista: o ponto guarda também o diâmetro externo
-internal void TrocarPorPontos(IReadOnlyList<TuboDaDescida> tubos);        // apaga tubos, pontos e Meu ponto; os aparelhos clicados ficam
 ```
 
 **Regras**
-- **Motivos do botão apagado**, na dica: nada selecionado, "Selecione na lista uma linha que parou num pavimento."; chega, "Este lugar chega reto à saída: não há transição."; "Este lugar não desce da laje do pavimento."; "A descida deste lugar não foi conferida."; sem descida, "Informe onde o esgoto sai e analise de novo."
-- **Níveis:** analisado, o pavimento em que parou; de cima, o anterior do caminho ou, no primeiro, o analisado de antes; de baixo, o seguinte ou, no último do caminho, o pavimento da saída, quando ela é um teto, e Nenhum no solo. A saída continua a mesma. `TransicaoDoShaft` troca cada índice pelo id guardado na análise, e nunca pelo nome: dois níveis podem ter o mesmo.
-- Apaga tamanho e alturas digitados, Meu ponto e Destino. Lista e prévia somem. As regiões "Sem shaft" ficam. A mensagem: "Abra uma planta de piso de Térreo e clique em Analisar."
-- Vale nas duas listas. Se a análise está desatualizada ou o modelo mudou, nada é trocado, e sai `AnaliseDesatualizada`.
+- **Motivos do botão apagado:** nada selecionado (`local` nulo), "Selecione na lista uma linha que parou num pavimento."; chega, "Este lugar chega reto à saída: não há transição."; "Este lugar não desce da laje do pavimento."; "A descida deste lugar não foi conferida."; sem descida, "Informe onde o esgoto sai e analise de novo."
+- **Níveis:** analisado, o pavimento em que parou; de cima, o anterior do caminho ou, no primeiro, o analisado de antes; de baixo, o seguinte ou, no último do caminho, o pavimento da saída, quando ela é um teto, e Nenhum no solo.
 - **Ordem** (`Ordenar`), logo depois de `SobraMm < 0`: quem tem descida e não chega ao fim vem depois. Sem descida, nada muda. Só na análise de hoje.
-- Prumada presa em escada ou pilar: a regra de hoje, sem código novo.
 
 - [ ] **Step 1: testes que falham**
 
@@ -1131,15 +1125,46 @@ internal void TrocarPorPontos(IReadOnlyList<TuboDaDescida> tubos);        // apa
 | `LevaOsTubosComRedeEDiametro` | linha dividida que para no Térreo | gordura, serviço e pluvial, 101,6 mm, nas posições da descida |
 | `VentilacaoVaiSeAindaHaAparelho` | bacia no pavimento da parada; só acima dele | com; sem |
 | `SoQuemParaPodeLevar` | as quatro situações, sem descida e nada selecionado | nulo só em `Para`; os textos acima |
-| `NiveisDaTransicao` (em `TubosDaTransicaoTests`) | para no primeiro, no do meio e no último do caminho; saída em teto e no solo | os três índices de cada caso |
-| `LevarLimpaOQueEraDoOutroPavimento` | tamanho, alturas, Meu ponto e Destino preenchidos | vazios; saída, papéis e áreas mantidos |
-| `AparelhosClicadosFicam` | levar e voltar ao nível do tipo | os mesmos clicados |
-| `LevarDepoisDeOModeloMudarPedeOutraAnalise` | `Mudou()` antes do clique; `AindaVale` falso, como no vínculo recarregado | o texto de hoje; nenhuma escolha trocada |
+| `NiveisDaTransicao` | para no primeiro, no do meio e no último do caminho; saída em teto e no solo | os três índices de cada caso |
 | `QuemChegaVemAntes` | dois que cabem no forro, o mais curto para embaixo | o que chega primeiro |
 | `NaoConferidaVemDepoisDeQuemChega` | uma não conferida mais curta e uma que chega; duas não conferidas | a que chega primeiro; a ordem de hoje |
 | `ForroContinuaVindoAntesDaDescida` | um pede rebaixo e chega; outro cabe e para | o que cabe primeiro |
 | `OrdemDeHojeSemDescida` | os testes de ordem de hoje | iguais |
-| `CadeiaAteASaida` | torre com porta no Primeiro e pilar no Térreo: tipo, levar, analisar, levar, analisar | três análises, e a última chega à saída |
+
+- [ ] **Step 2:** rodar o filtro. Esperado: falha.
+- [ ] **Step 3:** implementar.
+- [ ] **Step 4:** Core. Esperado: tudo passa.
+- [ ] **Step 5:** suíte, API, arquitetura e commit `feat(shafts): tubos da transição e quem chega reto vem antes`.
+
+### Task 12b: Levar para a transição
+
+**Files:** Create `Revit/Shafts/TransicaoDoShaft.cs`; Modify `Janelas/{JanelaShafts,NiveisEFontes,AjustesDaJanela}.cs`, `Revit/Shafts/{SessaoShafts,EscolhaNaVista,PedidoDaSessao}.cs`; Test `TubosDaTransicaoTests.cs`, `JanelaShaftsTests.cs`.
+
+**Interfaces**
+- Consumes: `TubosDaTransicao` (T12a), `EscolhaNaVista`, `NiveisEFontes`, `AnalisePorAparelho` (T8b).
+- Produces:
+
+```csharp
+internal enum AcaoDaJanelaShafts { /* as anteriores, */ LevarParaATransicao }
+// EscolhaNaVista: o ponto guarda também o diâmetro externo
+internal void TrocarPorPontos(IReadOnlyList<TuboDaDescida> tubos);        // apaga tubos, pontos e Meu ponto; os aparelhos clicados ficam
+```
+
+**Regras**
+- **Botão:** apagado quando `MotivoParaNaoLevar` devolve texto, que vai na dica.
+- **Níveis:** a saída continua a mesma. `TransicaoDoShaft` troca cada índice de `TubosDaTransicao.Niveis` pelo id guardado na análise, e nunca pelo nome: dois níveis podem ter o mesmo.
+- Apaga tamanho e alturas digitados, Meu ponto e Destino. Lista e prévia somem. As regiões "Sem shaft" ficam. A mensagem: "Abra uma planta de piso de Térreo e clique em Analisar."
+- Vale nas duas listas. Se a análise está desatualizada ou o modelo mudou, nada é trocado, e sai `AnaliseDesatualizada`.
+- Prumada presa em escada ou pilar: a regra de hoje, sem código novo.
+
+- [ ] **Step 1: testes que falham**
+
+| Teste | Situação | Esperado |
+|---|---|---|
+| `LevarLimpaOQueEraDoOutroPavimento` | tamanho, alturas, Meu ponto e Destino preenchidos | vazios; saída, papéis e áreas mantidos |
+| `AparelhosClicadosFicam` | levar e voltar ao nível do tipo | os mesmos clicados |
+| `LevarDepoisDeOModeloMudarPedeOutraAnalise` | `Mudou()` antes do clique; `AindaVale` falso, como no vínculo recarregado | o texto de hoje; nenhuma escolha trocada |
+| `CadeiaAteASaida`, em `TubosDaTransicaoTests` | torre com porta no Primeiro e pilar no Térreo: tipo, levar, analisar, levar, analisar | três análises, e a última chega à saída |
 
 - [ ] **Step 2:** rodar o filtro e os testes do add-in. Esperado: falha.
 - [ ] **Step 3:** implementar.
