@@ -171,8 +171,6 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (pedido.Dimensoes.DoTuboABordaMm(pedido.Prumadas) < -Medida.Epsilon)
             {
                 DimensoesDoShaft minimo = DimensoesDoShaft.DosTubosEncostados(pedido.Prumadas);
-                // Para cima, na última casa que o texto mostra: digitado como está escrito, o mínimo passa.
-                string ParaCima(double mm) => Numero(Math.Ceiling(Medida.SemRuido(mm * 100)) / 100);
                 return $"Os tubos não cabem no shaft de {Numero(pedido.Dimensoes.LarguraMm)} × {Numero(pedido.Dimensoes.ProfundidadeMm)} mm. " +
                     $"O mínimo, com eles encostados, é {ParaCima(minimo.LarguraMm)} × {ParaCima(minimo.ProfundidadeMm)} mm.";
             }
@@ -273,17 +271,22 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         private static string Nomes(IEnumerable<PrumadaDeEntrada> prumadas) => string.Join(", ", prumadas.Select(p => p.Nome));
 
+        // Para cima, na última casa que o texto mostra: a medida que ele pede, usada como está escrita, passa.
+        private static string ParaCima(double mm) => Numero(Math.Ceiling(Medida.SemRuido(mm * 100)) / 100);
+
         /// <summary>O entreforro que há no pavimento de baixo, o que o tubo do trecho 2 precisa na saída, a queda por metro e o que
         /// fazer; nulo quando o maior entreforro basta na saída.</summary>
         private static string EntreforroBaixo(AlturasDoPavimento alturasDoAbaixo,
             (double DiametroMm, double DeclividadePercentual) tubo, double descidaDaCurvaMm)
         {
             // Acima do tubo, a descida da curva ou a folga que ele guarda da laje, a maior; abaixo, a folga do forro.
-            double naSaidaMm = tubo.DiametroMm + Math.Max(descidaDaCurvaMm, GradeDeRotas.FolgaDeObstaculoMm) +
-                GradeDeRotas.FolgaDeObstaculoMm;
-            return alturasDoAbaixo.Entreforro.MaximoMm >= naSaidaMm ? null :
-                $"O maior entreforro do {PavimentoDeBaixo} tem {Numero(alturasDoAbaixo.Entreforro.MaximoMm)} mm. O tubo de " +
-                $"{Numero(tubo.DiametroMm)} mm precisa de {Numero(naSaidaMm)} mm na saída e de mais " +
+            double naSaidaMm = Medida.SemRuido(tubo.DiametroMm + Math.Max(descidaDaCurvaMm, GradeDeRotas.FolgaDeObstaculoMm) +
+                GradeDeRotas.FolgaDeObstaculoMm);
+            // Sem o ruído das cotas, dos dois lados: 3000 − 2788,4 dá 211,5999…, que basta para 211,6.
+            double maiorMm = Medida.SemRuido(alturasDoAbaixo.Entreforro.MaximoMm);
+            return maiorMm >= naSaidaMm ? null :
+                $"O maior entreforro do {PavimentoDeBaixo} tem {Numero(Math.Floor(Medida.SemRuido(maiorMm * 100)) / 100)} mm. O tubo de " +
+                $"{Numero(tubo.DiametroMm)} mm precisa de {ParaCima(naSaidaMm)} mm na saída e de mais " +
                 $"{Numero(tubo.DeclividadePercentual * 10)} mm por metro de rota. Baixe o forro de lá ou tire o destino.";
         }
 

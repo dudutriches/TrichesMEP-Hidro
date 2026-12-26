@@ -585,6 +585,26 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Contains(Com(entreforroMm, null).Locais, l => l.Viavel);
         }
 
+        /// <summary>O tubo pede na saída o diâmetro e mais 110 mm. O que há vai para baixo e o que ele precisa, para cima: com o
+        /// entreforro que o texto escreve, o aviso some. Nos 211,6 do tubo de 101,6, a conta das cotas dá 211,5999…, e só o ruído
+        /// falta.</summary>
+        [Theory]
+        [InlineData(110.004, 220, "220", "220,01")]
+        [InlineData(110, 219.996, "219,99", "220")]
+        [InlineData(110, 219.99, "219,99", "220")]
+        [InlineData(101.6, 211, "211", "211,6")]
+        public void EntreforroNaMedidaDoTextoTiraOAviso(double externoMm, double entreforroMm, string tem, string precisa)
+        {
+            PrumadaDeEntrada[] prumadas = PrumadasDe(new[] { externoMm });
+            string Aviso(double lidoMm) => Analisar(PredioFicticio.Padrao(), prumadas, DimensoesDoShaft.Sugerir(prumadas),
+                abaixo: Embaixo(PredioFicticio.Com(Forro(3000 - lidoMm))), destino: new RegiaoEmPlanta(
+                    PredioFicticio.Retangulo(8000, 3000, 9000, 4000))).Avisos.SingleOrDefault(a => a.Contains("maior entreforro"));
+
+            Assert.StartsWith($"O maior entreforro do pavimento de baixo tem {tem} mm. O tubo de {(externoMm < 110 ? "101,6" : "110")} mm " +
+                $"precisa de {precisa} mm na saída", Aviso(entreforroMm));
+            Assert.Null(Aviso(double.Parse(precisa, CultureInfo.GetCultureInfo("pt-BR"))));
+        }
+
         /// <summary>O entreforro tem 150 mm, e o tubo de 110 pede 220 na saída: faltam 70, mais a queda dos 4 m de rota. No shaft do
         /// tamanho do tubo, só uma célula serve de chegada.</summary>
         [Theory]
