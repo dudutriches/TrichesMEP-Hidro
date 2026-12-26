@@ -70,7 +70,7 @@ Os comandos e os cinco grupos da suíte estão em "Como rodar os testes" do [pla
 3. **A peça lida não é prisma.** Louça, bancada, box e aparelho vêm em `PecaLida`, e a rota, as alturas e os candidatos não os veem.
 4. **A ordem nova da transição sai com o botão**, na entrega 4, como na ordem de entrega aprovada. As duas partes são as Tarefas 12a e 12b.
 5. **Entregas:** Tarefas 1 a 7b, "Reto até" na análise de hoje; 8a a 11, um lugar por aparelho; 12a e 12b, levar para a transição; 13, documentos.
-6. **O que cada uma espera:** a 2, a 5 e a 7 esperam só a 1 e podem andar ao mesmo tempo, em worktrees separados. A 3 espera a 2; a 4, a 3; a 5b, a 5; a 6a, a 4, a 5 e a 7; a 6b, a 6a; a 7b, a 2 e a 7; a 8a, a 3 e a 7b; a 8b, a 8a; a 9, a 4 e a 8b; a 10a, a 6b e a 9; a 10b, a 10a; a 11, a 9; a 12a, a 4; a 12b, a 10b e a 12a; a 13, todas. Quem junta as pistas regera a referência da API e as contagens do README.
+6. **O que cada uma espera:** a 2, a 5 e a 7 esperam só a 1 e podem andar ao mesmo tempo, em worktrees separados. A 3 espera a 2; a 4, a 3; a 5b, a 5; a 6a, a 4, a 5 e a 7; a 6b, a 6a; a 7b, a 2 e a 7; a 8a, a 3 e a 7b; a 8b, a 8a; a 9, a 4 e a 8b; a 10a, a 6b e a 8a; a 10b, a 8b e a 10a; a 11, a 9; a 12a, a 4; a 12b, a 9, a 10b e a 12a; a 13, todas. A 10a e a 10b, da janela, andam ao mesmo tempo que a 8b e a 9, do cálculo; a 9 e a 10b mexem em `SessaoShafts`, e quem junta resolve ali. Quem junta as pistas regera a referência da API e as contagens do README.
 
 ## Review Focus
 
@@ -803,7 +803,7 @@ O prédio da Tarefa 7, com a parede do bloco em 950–1750 × 2430–2550, z 0 a
 
 ### Task 8a: O vão e o canto de cada aparelho
 
-**Files:** Create `Aparelho.cs`, `AparelhosDoPavimento.cs`, `LugarNoTipo.cs`, `PedidoPorAparelho.cs`, `LugaresDoAparelho.cs`, `AnalisePorAparelho.cs`; Modify `GeradorDeCandidatos.cs`, `ResultadoDaAnalise.cs` (`LocalAnalisado`); Test `AnalisePorAparelhoTests.cs`.
+**Files:** Create `Aparelho.cs`, `AparelhosDoPavimento.cs`, `LugarNoTipo.cs`, `PedidoPorAparelho.cs`, `LugaresDoAparelho.cs`, `AnalisePorAparelho.cs`; Modify `GeradorDeCandidatos.cs`, `ResultadoDaAnalise.cs` (`LocalAnalisado`), `TextoDeShafts.cs`; Test `AnalisePorAparelhoTests.cs`.
 
 **Interfaces**
 - Consumes: `CaminhoDaDescida`, `NaMelhorPosicao`, `TextoDaDescida` (T2, T3), `AmbientesDoPavimento` (T7), `VaoFechado.Vistas` e `Cheio` (T7b).
@@ -834,6 +834,8 @@ public static class AnalisePorAparelho
     public static ResultadoDaAnalise Executar(PedidoPorAparelho pedido, IProgress<double> progresso, CancellationToken cancelar);
 }
 // LocalAnalisado: último parâmetro, LugarNoTipo lugar = null. ComoInserido mantém Descida e Lugar.
+// TextoDeShafts: a de hoje, que recebe LocalDeShaft, continua
+public static string DoLocal(LocalAnalisado local);                      // "Chuveiro 4", "outro canto de Chuveiro 4", "Meu ponto 1"; sem Lugar, o texto de hoje
 // GeradorDeCandidatos
 internal IReadOnlyList<LocalDeShaft> Gerar(DimensoesDoShaft dimensoes, IReadOnlyList<Ponto> perto, double alcanceMm);  // só as faces ao alcance
 internal VerificacaoDoLocal VerificarNoTipo(LocalDeShaft local);
@@ -889,6 +891,7 @@ Torre, com um chuveiro de corpo 1300–1500 × 2350–2550, z 2000 a 2200, só n
 | `DigitadoJustoDeixaAVentilacaoDeFora` | 240 × 120, bacia no Primeiro | esgoto e pluvial em `Tubos`; `DeFora` com a ventilação |
 | `TamanhoDigitadoPequenoERecusado` | 200 × 120 | o texto acima |
 | `AparelhoEmAmbienteAbertoUsaOVao` | banheiro sem a parede sul e sem a porta, com o vão da Tarefa 7 | `VaoFechado`, sem o aviso do ambiente ao lado: o vão não tem dono |
+| `NomeDoLugarNosTextos` | primeira linha, segunda linha, Meu ponto e local da análise de hoje, montados pelos construtores | "Chuveiro 4"; "outro canto de Chuveiro 4"; "Meu ponto 1"; o texto de hoje |
 | `GiradoDaOMesmo` | todos, a 30° e 90°, comparados pela posição girada de volta | os mesmos lugares, tetos, motivos e medidas, a 1 mm |
 | `OrdemDaLeituraNaoMuda` | elementos, peças e cliques embaralhados | tudo igual |
 
@@ -954,7 +957,6 @@ A torre é a da Tarefa 8a.
 ```csharp
 // ShaftAInserir.Preparar aceita o local sem rota quando ele tem Lugar.
 // TextoDeShafts
-public static string DoLocal(LocalAnalisado local);                      // "Chuveiro 4", "outro canto de Chuveiro 4", "Meu ponto 1"; sem Lugar, o texto de hoje
 public static string DasPrumadas(DescidaReta descida);                   // "Esgoto, DN 100; Ventilação, DN 100; Pluvial, DN 100"
 // InsercaoDeShafts
 internal static IReadOnlyList<ElementId> Inserir(Document doc, Level nivel, ElementId fase, IReadOnlyList<LocalAnalisado> locais,
@@ -1002,7 +1004,7 @@ internal static IReadOnlyList<ElementId> Inserir(Document doc, Level nivel, Elem
 **Files:** Create `Janelas/{ListaDeLugares,ListaMarcavel}.cs`; Modify `Janelas/{JanelaShafts,ListaDeLocais,DetalhesDoResultado}.cs`, `Revit/Shafts/PreviaShafts.cs`; Test `JanelaShaftsTests.cs`.
 
 **Interfaces**
-- Consumes: Tarefas 6b e 9. Os testes montam o resultado pelos construtores.
+- Consumes: Tarefas 6b e 8a (`LugarNoTipo`, `TextoDeShafts.DoLocal`). Os testes montam o resultado pelos construtores.
 - Produces:
 
 ```csharp
