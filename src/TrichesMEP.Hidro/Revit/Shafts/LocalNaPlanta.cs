@@ -1,0 +1,50 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Autodesk.Revit.DB;
+using TrichesMEP.Hidro.Core.Shafts;
+
+namespace TrichesMEP.Hidro.Revit.Shafts
+{
+    /// <summary>O que a planta de um nível mostra de um local: o shaft, a rota, no analisado e no de baixo, e os tubos, em cada pavimento
+    /// que a prumada atravessa. Só contas, sem perguntar nada ao Revit.</summary>
+    internal sealed class LocalNaPlanta
+    {
+        private LocalNaPlanta(LocalAnalisado local, bool comRota, IReadOnlyList<TuboDaDescida> tubos)
+        {
+            Local = local; ComRota = comRota; Tubos = tubos;
+        }
+
+        internal LocalAnalisado Local { get; }
+        internal bool ComRota { get; }
+        /// <summary>Os que passam neste pavimento. Nenhum sem descida.</summary>
+        internal IReadOnlyList<TuboDaDescida> Tubos { get; }
+        /// <summary>A ventilação sai só no contorno.</summary>
+        internal IEnumerable<TuboDaDescida> Preenchidos => Tubos.Where(tubo => tubo.Rede != RedeDaPrumada.Ventilacao);
+
+        /// <summary>Nulo quando ela não mostra o local.</summary>
+        /// <param name="nivel">O da planta. Nulo quando a vista não é planta de piso.</param>
+        internal static LocalNaPlanta De(ElementId nivel, LocalAnalisado local, Analise analise)
+        {
+            if (nivel == null) return null;
+            bool comRota = nivel.Equals(analise.Analisado) || nivel.Equals(analise.Abaixo);
+            DescidaReta descida = local.Descida;
+            int posicao = descida == null ? -1 : analise.Plantas.ToList().IndexOf(nivel);
+            if (posicao < 0) return comRota ? new LocalNaPlanta(local, comRota, Array.Empty<TuboDaDescida>()) : null;
+            // Zero é o analisado, de onde a ventilação sempre parte.
+            return new LocalNaPlanta(local, comRota, descida.Tubos
+                .Where(tubo => tubo.Rede != RedeDaPrumada.Ventilacao || posicao <= descida.VentilacaoAte).ToList());
+        }
+
+        /// <summary>Que planta abrir para ver o local. Nulo quando os níveis foram apagados.</summary>
+        /// <param name="nome">O do nível. Nulo quando ele foi apagado.</param>
+        internal static string OndeVer(LocalAnalisado local, Analise analise, Func<ElementId, string> nome)
+        {
+            IEnumerable<ElementId> niveis = local.Descida != null ? analise.Plantas
+                : new[] { analise.Analisado, analise.Abaixo }.Where(nivel => nivel != null);
+            List<string> nomes = niveis.Select(nome).Where(n => n != null).ToList();
+            return local.Descida == null || nomes.Count == 0 ? TextoDeShafts.DasPlantas(nomes)
+                : TextoDeShafts.DasPlantas(nomes[0], nomes.Skip(1).ToList());
+        }
+    }
+}

@@ -13,6 +13,7 @@ namespace TrichesMEP.Hidro.Janelas
     internal sealed class TabelaDeLocais : DataGrid
     {
         private static readonly CultureInfo Portugues = CultureInfo.GetCultureInfo("pt-BR");
+        private bool _juntas;
 
         internal TabelaDeLocais(string nome)
         {
@@ -41,6 +42,10 @@ namespace TrichesMEP.Hidro.Janelas
 
         internal LocalAnalisado Selecionado => (SelectedItem as LinhaDeLocal)?.Local;
 
+        /// <summary>Para montar outras: a coluna que o WPF já mediu não encolhe.</summary>
+        /// <param name="juntas">As próximas, com menos espaço dos lados do texto, para caber uma a mais.</param>
+        internal void TirarColunas(bool juntas) { Columns.Clear(); _juntas = juntas; }
+
         /// <summary>A coluna que diz qual é a linha, onde o Tab para.</summary>
         internal DataGridColumn Local(double partes)
         {
@@ -49,12 +54,22 @@ namespace TrichesMEP.Hidro.Janelas
             return coluna;
         }
 
+        /// <summary>Até onde a prumada desce reta e, na dica, o motivo.</summary>
+        internal DataGridColumn RetoAte(double partes)
+        {
+            DataGridColumn coluna = Texto("Reto até", nameof(LinhaDeLocal.RetoAte), partes);
+            coluna.MinWidth = 86; // cabe "Intermediário"
+            coluna.CellStyle = new Style(typeof(DataGridCell), CellStyle);
+            coluna.CellStyle.Setters.Add(new Setter(ToolTipProperty, new Binding(nameof(LinhaDeLocal.MotivoDoRetoAte))));
+            return coluna;
+        }
+
         /// <param name="partes">Quanto da largura que sobra fica com a coluna.</param>
         internal DataGridColumn Texto(string titulo, string propriedade, double partes)
         {
             var celula = new Style(typeof(TextBlock));
             celula.Setters.Add(new Setter(TextBlock.TextWrappingProperty, TextWrapping.Wrap));
-            celula.Setters.Add(new Setter(MarginProperty, new Thickness(4, 2, 4, 2)));
+            celula.Setters.Add(new Setter(MarginProperty, _juntas ? new Thickness(3, 2, 3, 2) : new Thickness(4, 2, 4, 2)));
             return Coluna(titulo, new Binding(propriedade), celula, new DataGridLength(partes, DataGridLengthUnitType.Star));
         }
 
@@ -67,6 +82,7 @@ namespace TrichesMEP.Hidro.Janelas
             DataGridColumn coluna = Coluna(titulo, valor, celula, DataGridLength.Auto);
             coluna.HeaderStyle = new Style(typeof(DataGridColumnHeader));
             coluna.HeaderStyle.Setters.Add(new Setter(HorizontalContentAlignmentProperty, HorizontalAlignment.Right));
+            if (_juntas) coluna.HeaderStyle.Setters.Add(new Setter(PaddingProperty, new Thickness(3, 4, 3, 4))); // no WPF, 5 dos lados
             return coluna;
         }
 

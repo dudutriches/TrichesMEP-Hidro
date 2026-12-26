@@ -28,6 +28,7 @@ namespace TrichesMEP.Hidro.Janelas
             _nota = BlocoDeTexto.Nota("Um local por face. Para outro trecho da mesma parede, use Meu ponto.");
         private readonly StackPanel _ordem = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
         private readonly Action _aoMarcar;
+        private bool _comRetoAte;
         private List<LinhaDeLocal> _linhas = new List<LinhaDeLocal>();
 
         internal ListaDeLocais(Action aoMarcar, Action aoSelecionar)
@@ -47,11 +48,6 @@ namespace TrichesMEP.Hidro.Janelas
                 _decrescente.IsChecked = e.Column.SortDirection == ListSortDirection.Ascending;
                 _ordenarPor.SelectedIndex = 1 + _tabela.Columns.IndexOf(e.Column);
             };
-            var ordens = new List<Opcao<DataGridColumn>> { new Opcao<DataGridColumn>(null, "Ordem da análise"),
-                new Opcao<DataGridColumn>(_tabela.Columns[0], Marcado) };
-            ordens.AddRange(_tabela.Columns.Skip(1).Select(c => new Opcao<DataGridColumn>(c, $"{c.Header}".Replace('\n', ' '))));
-            _ordenarPor.ItemsSource = ordens;
-            _ordenarPor.SelectedIndex = 0;
             _ordenarPor.SelectionChanged += (_, __) => Ordenar();
             _decrescente.Checked += (_, __) => Ordenar();
             _decrescente.Unchecked += (_, __) => Ordenar();
@@ -84,6 +80,12 @@ namespace TrichesMEP.Hidro.Janelas
             _linhas = resultado == null ? new List<LinhaDeLocal>()
                 : resultado.Locais.Select((local, i) => new LinhaDeLocal(local, i, resultado.Conferido)).ToList();
             foreach (LinhaDeLocal linha in _linhas) linha.PropertyChanged += (_, __) => _aoMarcar();
+            bool comRetoAte = _linhas.Any(l => l.RetoAte != null);
+            if (Quantidade > 0 && comRetoAte != _comRetoAte) // vazia durante o cálculo, a lista guarda a ordem
+            {
+                _comRetoAte = comRetoAte;
+                Colunas();
+            }
             _tabela.ItemsSource = new ListCollectionView(_linhas);
             Ordenar();
             _semLinhas.Text = resultado == null ? "A lista aparece depois de Analisar."
@@ -92,8 +94,16 @@ namespace TrichesMEP.Hidro.Janelas
             _ordem.Visibility = _nota.Visibility = _tabela.Visibility = Quantidade == 0 ? Visibility.Collapsed : Visibility.Visible;
         }
 
+        /// <summary>De novo quando "Reto até" entra ou sai. A ordem escolhida continua, a não ser que a coluna dela tenha saído.</summary>
         private void Colunas()
         {
+            string escolhida = $"{_ordenarPor.SelectedItem}";
+            _tabela.TirarColunas(juntas: _comRetoAte);
+            _valores.Clear();
+            // As larguras em que nenhuma palavra quebra no meio, na janela como ela abre.
+            (double larguraDaCaixa, double partesDoLocal, double partesDoTexto) = _comRetoAte ? (24, 6, 5) : (30, 4, 3);
+            // As linhas ficam mais altas: rolando de uma em uma, a que passa da altura da lista, na menor tela, não se leria inteira.
+            VirtualizingPanel.SetScrollUnit(_tabela, _comRetoAte ? ScrollUnit.Pixel : ScrollUnit.Item);
             var caixa = new FrameworkElementFactory(typeof(CheckBox));
             caixa.SetValue(FocusableProperty, false); // no teclado, quem marca é o Espaço na linha
             caixa.SetValue(HorizontalAlignmentProperty, HorizontalAlignment.Center);
@@ -104,18 +114,28 @@ namespace TrichesMEP.Hidro.Janelas
             caixa.SetBinding(AutomationProperties.NameProperty,
                 new Binding(nameof(LinhaDeLocal.NomeDaCaixa)) { Mode = BindingMode.OneWay });
             // Sem o SortMemberPath, o WPF não deixa ordenar uma coluna de modelo.
-            var marcado = new DataGridTemplateColumn { Header = "✓", CellTemplate = new DataTemplate { VisualTree = caixa }, MinWidth = 30,
-                SortMemberPath = nameof(LinhaDeLocal.Marcado), HeaderStyle = new Style(typeof(DataGridColumnHeader)) };
+            var marcado = new DataGridTemplateColumn { Header = "✓", CellTemplate = new DataTemplate { VisualTree = caixa },
+                MinWidth = larguraDaCaixa, SortMemberPath = nameof(LinhaDeLocal.Marcado),
+                HeaderStyle = new Style(typeof(DataGridColumnHeader)) };
             marcado.HeaderStyle.Setters.Add(new Setter(AutomationProperties.NameProperty, Marcado));
             marcado.HeaderStyle.Setters.Add(new Setter(Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Center));
             _tabela.Columns.Add(marcado);
             _valores[marcado] = l => !l.Marcado; // os marcados primeiro
-            _valores[_tabela.Local(4)] = l => l.Nome;
+            _valores[_tabela.Local(partesDoLocal)] = l => l.Nome;
             _valores[_tabela.Numero("Rota\n(m)", nameof(LinhaDeLocal.RotaM), "0.0")] = l => l.RotaM;
             _valores[_tabela.Numero("Vigas", nameof(LinhaDeLocal.Vigas))] = l => l.Vigas;
             _valores[_tabela.Numero("Paredes", nameof(LinhaDeLocal.Paredes))] = l => l.Paredes;
             _valores[_tabela.Numero("Sobra\n(cm)", nameof(LinhaDeLocal.SobraCm), "0.#")] = l => l.SobraCm;
-            _valores[_tabela.Texto("Situação", nameof(LinhaDeLocal.Situacao), 3)] = l => l.Situacao;
+            if (_comRetoAte) _valores[_tabela.RetoAte(partesDoTexto)] = l => -l.Local.Descida?.Vencidos; // quem desce mais primeiro
+            DataGridColumn situacao = _tabela.Texto("Situação", nameof(LinhaDeLocal.Situacao), partesDoTexto);
+            situacao.MinWidth = 60; // cabe o título, na janela mais estreita
+            _valores[situacao] = l => l.Situacao;
+
+            var ordens = new List<Opcao<DataGridColumn>> { new Opcao<DataGridColumn>(null, "Ordem da análise"),
+                new Opcao<DataGridColumn>(marcado, Marcado) };
+            ordens.AddRange(_tabela.Columns.Skip(1).Select(c => new Opcao<DataGridColumn>(c, $"{c.Header}".Replace('\n', ' '))));
+            _ordenarPor.ItemsSource = ordens;
+            _ordenarPor.SelectedIndex = Math.Max(0, ordens.FindIndex(o => o.ToString() == escolhida));
         }
 
         private void Ordenar()

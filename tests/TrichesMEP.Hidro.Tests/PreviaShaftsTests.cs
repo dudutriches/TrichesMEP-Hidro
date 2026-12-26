@@ -1,0 +1,143 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using TrichesMEP.Hidro.Core.Geometria;
+using TrichesMEP.Hidro.Core.Shafts;
+using Xunit;
+
+namespace TrichesMEP.Hidro.Tests
+{
+    /// <summary>A prévia do Analisar Shafts, sem o Revit: em que plantas ela aparece, o que cada uma mostra e as faces que ela desenha. O
+    /// nível N se chama "Tipo N".</summary>
+    public sealed class PreviaShaftsTests
+    {
+        private const BindingFlags Interno = BindingFlags.Static | BindingFlags.Instance | BindingFlags.NonPublic;
+
+        private static Type Tipo(string nome) =>
+            Repositorio.Produto("TrichesMEP.Hidro").GetType("TrichesMEP.Hidro.Revit.Shafts." + nome, true);
+        private static Type IdDoRevit => Repositorio.Produto("RevitAPI").GetType("Autodesk.Revit.DB.ElementId", true);
+        private static object Id(int? id) => id == null ? null : Activator.CreateInstance(IdDoRevit, id.Value);
+
+        private static readonly LocalDeShaft Shaft = new LocalDeShaft(new Ponto(0, 0, 0), new Ponto(1, 0, 0),
+            new DimensoesDoShaft(750, 120), "Parede 1", 0, doUsuario: false);
+
+        /// <summary>O analisado é o Tipo 8.</summary>
+        private static object Analise(int? abaixo, params int[] plantas)
+        {
+            Array ids = Array.CreateInstance(IdDoRevit, plantas.Length);
+            for (int i = 0; i < plantas.Length; i++) ids.SetValue(Id(plantas[i]), i);
+            return Activator.CreateInstance(Tipo("Analise"), Interno, null, new[] { null, null, Id(8), Id(abaixo), ids }, null);
+        }
+
+        /// <summary>Com esgoto e pluvial até a saída e a ventilação só no primeiro pavimento do caminho.</summary>
+        private static LocalAnalisado Local(bool comDescida)
+        {
+            PavimentoDaDescida Pavimento(string nome) => new PavimentoDaDescida(nome, new PavimentoLido(0, 3000, new Prisma[0]),
+                new RegiaoEmPlanta[0], new RegiaoEmPlanta[0], new PecaLida[0]);
+            TuboDaDescida Tubo(RedeDaPrumada rede, double x) => new TuboDaDescida(rede, 100, 101.6, new Ponto(x, 0, 0));
+            var caminho = new CaminhoDaDescida(Pavimento("Tipo 8"), new[] { Pavimento("Tipo 7"), Pavimento("Tipo 6") },
+                new SaidaDoEsgoto("Tipo 5", 0, noSolo: false), new RegiaoEmPlanta[0]);
+            var descida = new DescidaReta(caminho, SituacaoDaDescida.ChegaAoFim, 3, null, null, new ObstaculoDaDescida[0],
+                new[] { Tubo(RedeDaPrumada.Esgoto, 0), Tubo(RedeDaPrumada.Ventilacao, 112), Tubo(RedeDaPrumada.Pluvial, 224) }, 1,
+                new TuboPedido[0], 344.8);
+            return new LocalAnalisado(Shaft, new VerificacaoDoLocal(MotivoDeDescarte.Nenhum, null, null, new string[0]),
+                new[] { new Rota(new Ponto[0], 1000, 50, new string[0], new string[0]) }, null, new string[0], redes: 1,
+                comDescida ? descida : null);
+        }
+
+        /// <summary>"rota Esgoto (Ventilacao)", com o que sai só no contorno entre parênteses. Nulo quando a planta não mostra o local.
+        /// </summary>
+        private static string Mostra(int? nivel, bool comDescida, object analise)
+        {
+            object naPlanta = Tipo("LocalNaPlanta").GetMethod("De", Interno).Invoke(null, new[] { Id(nivel), Local(comDescida), analise });
+            if (naPlanta == null) return null;
+            T Ler<T>(string propriedade) => (T)naPlanta.GetType().GetProperty(propriedade, Interno).GetValue(naPlanta);
+            List<TuboDaDescida> preenchidos = Ler<IEnumerable<TuboDaDescida>>("Preenchidos").ToList();
+            return string.Join(" ", Ler<IReadOnlyList<TuboDaDescida>>("Tubos")
+                .Select(t => preenchidos.Contains(t) ? $"{t.Rede}" : $"({t.Rede})").Prepend(Ler<bool>("ComRota") ? "rota" : "sem rota"));
+        }
+
+        [Theory]
+        [InlineData(8, "rota Esgoto (Ventilacao) Pluvial")]
+        [InlineData(7, "rota Esgoto (Ventilacao) Pluvial")]
+        [InlineData(6, "sem rota Esgoto Pluvial")] // a ventilação acabou no de cima
+        [InlineData(5, null)] // só tem o esgoto no teto
+        [InlineData(9, null)]
+        [InlineData(null, null)] // a vista não é planta de piso
+        public void CadaPavimentoDoCaminhoMostraOsTubosQuePassamNele(int? nivel, string esperado) =>
+            Assert.Equal(esperado, Mostra(nivel, comDescida: true, Analise(7, 8, 7, 6)));
+
+        [Fact]
+        public void ComASaidaNoTetoDoDeBaixoELeSoMostraARota()
+        {
+            Assert.Equal("rota Esgoto (Ventilacao) Pluvial", Mostra(8, comDescida: true, Analise(7, 8)));
+            Assert.Equal("rota", Mostra(7, comDescida: true, Analise(7, 8)));
+        }
+
+        /// <summary>Sem a saída, no reprovado e com Destino.</summary>
+        [Theory]
+        [InlineData(8, "rota")]
+        [InlineData(7, "rota")]
+        [InlineData(6, null)]
+        public void SemDescidaSoOAnalisadoEODeBaixoMostramOLocal(int? nivel, string esperado) =>
+            Assert.Equal(esperado, Mostra(nivel, comDescida: false, Analise(7, 8, 7, 6)));
+
+        [Theory]
+        [InlineData(true, null, "Abra a planta de Tipo 8 ou de um pavimento abaixo dele, até Tipo 6, para ver o local.")]
+        [InlineData(true, 6, "Abra a planta de Tipo 8 ou de um pavimento abaixo dele, até Tipo 7, para ver o local.")] // apagado
+        [InlineData(false, null, "Abra a planta de Tipo 8 ou de Tipo 7 para ver o local.")]
+        [InlineData(false, 7, "Abra a planta de Tipo 8 para ver o local.")]
+        public void EmOutraPlantaAFraseDizQualAbrir(bool comDescida, int? apagado, string esperado) =>
+            Assert.Equal(esperado, OndeVer(comDescida, Analise(7, 8, 7, 6), id => id == apagado ? null : $"Tipo {id}"));
+
+        [Fact]
+        public void SemPavimentoNoCaminhoAFraseSoTemOAnalisado()
+        {
+            Assert.Equal("Abra a planta de Tipo 8 para ver o local.", OndeVer(true, Analise(null, 8), id => $"Tipo {id}"));
+            Assert.Equal("Abra a planta de Tipo 8 para ver o local.", OndeVer(false, Analise(null, 8), id => $"Tipo {id}"));
+            Assert.Null(OndeVer(true, Analise(7, 8, 7), _ => null)); // todos apagados
+            Assert.Null(OndeVer(false, Analise(7, 8, 7), _ => null));
+        }
+
+        private static string OndeVer(bool comDescida, object analise, Func<int, string> nome) =>
+            (string)typeof(PreviaShaftsTests).GetMethod(nameof(OndeVerPorId), Interno).MakeGenericMethod(IdDoRevit)
+                .Invoke(null, new[] { comDescida, analise, nome });
+
+        /// <summary>O teste não compila contra a API do Revit: o tipo do id só se sabe ao rodar.</summary>
+        private static string OndeVerPorId<TId>(bool comDescida, object analise, Func<int, string> nome)
+        {
+            Func<TId, string> porId = id => nome((int)IdDoRevit.GetProperty("IntegerValue").GetValue(id));
+            return (string)Tipo("LocalNaPlanta").GetMethod("OndeVer", Interno).Invoke(null, new[] { Local(comDescida), analise, porId });
+        }
+
+        /// <summary>A face em sentido horário fica de costas para quem olha a planta. Os triângulos são os de LoteDaPrevia.EnviarFaixas.
+        /// </summary>
+        [Fact]
+        public void AsFacesCobremOShaftEOTuboEFicamVoltadasParaAPlanta()
+        {
+            MethodInfo emCirculo = Tipo("PreviaShafts").GetMethod("Circulo", Interno),
+                emFaixa = Tipo("PreviaShafts").GetMethod("Faixa", Interno).MakeGenericMethod(typeof(Ponto));
+            double AreaMm2(Ponto[] contorno)
+            {
+                var faixa = (Ponto[])emFaixa.Invoke(null, new object[] { contorno });
+                double soma = 0;
+                for (int i = 0; i + 3 < faixa.Length; i += 2)
+                    foreach (var (a, b, c) in new[] { (faixa[i], faixa[i + 1], faixa[i + 2]), (faixa[i + 1], faixa[i + 3], faixa[i + 2]) })
+                    {
+                        double area = ((b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X)) / 2;
+                        Assert.True(area > 0, $"Triângulo {i} de costas.");
+                        soma += area;
+                    }
+                return soma;
+            }
+            Assert.Equal(750 * 120, AreaMm2(Shaft.Retangulo.ToArray()), 6);
+
+            var tubo = new TuboDaDescida(RedeDaPrumada.Esgoto, 100, 101.6, new Ponto(3000, -2000, 0));
+            var circulo = (Ponto[])emCirculo.Invoke(null, new object[] { tubo });
+            Assert.All(circulo, p => Assert.Equal(50.8 * 50.8, Math.Pow(p.X - 3000, 2) + Math.Pow(p.Y + 2000, 2), 6));
+            // o polígono de 24 lados tem 98,9% da área do círculo
+            Assert.InRange(AreaMm2(circulo) / (Math.PI * 50.8 * 50.8), 0.988, 1);
+        }
+    }
+}

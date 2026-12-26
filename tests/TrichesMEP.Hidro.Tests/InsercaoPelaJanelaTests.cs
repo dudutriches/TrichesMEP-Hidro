@@ -33,6 +33,23 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Equal(FaseDaAnalise.ComResultado, ensaio.Estado.Fase); // dá para inserir outro sem analisar de novo
         });
 
+        /// <summary>Quem lê a coluna, os detalhes e a prévia da linha inserida é a mesma análise, com o código.</summary>
+        [Fact]
+        public void InserirMantemADescida() => EmSta(() =>
+        {
+            var ensaio = new Ensaio(QuePara("Pilar 1"), QuePara("Pilar 2"));
+            ensaio.Marcar("Pilar 1");
+            object plantas = ensaio.Plantas;
+            Assert.True(ensaio.Inserir());
+
+            Assert.Equal(new[] { "já inserido: SH-01", null }, ensaio.Situacoes);
+            Assert.Equal(new[] { "teto: Térreo", "teto: Térreo" }, ensaio.RetoAte);
+            Assert.Same(plantas, ensaio.Plantas);
+            ensaio.Marcar("Pilar 2"); // a segunda inserção usa a análise que a primeira deixou
+            Assert.True(ensaio.Inserir());
+            Assert.Equal(new[] { "já inserido: SH-01", "já inserido: SH-02" }, ensaio.Situacoes);
+        });
+
         [Fact]
         public void OSegundoCliqueNaoInsereDeNovo() => NaJanela(ensaio =>
         {
@@ -166,10 +183,22 @@ namespace TrichesMEP.Hidro.Tests
             "_fila.Clear(); Dizer(\"O Revit não aceitou o pedido. Tente de novo.\")",
             File.ReadAllText(Path.Combine(Repositorio.Raiz, "src", "TrichesMEP.Hidro", "Revit", "Shafts", "SessaoShafts.cs")));
 
-        private static LocalAnalisado Viavel(string apoio) => new LocalAnalisado(
+        private static LocalAnalisado Viavel(string apoio, DescidaReta descida = null) => new LocalAnalisado(
             new LocalDeShaft(new Ponto(0, 0, 0), new Ponto(1, 0, 0), new DimensoesDoShaft(210, 210), apoio, 0, doUsuario: false),
             new VerificacaoDoLocal(MotivoDeDescarte.Nenhum, null, null, new string[0]),
-            new[] { new Rota(new Ponto[0], 12400, 150, new string[0], new string[0]) }, null, new string[0], redes: 1);
+            new[] { new Rota(new Ponto[0], 12400, 150, new string[0], new string[0]) }, null, new string[0], redes: 1, descida);
+
+        /// <summary>No teto do Térreo, por uma porta.</summary>
+        private static LocalAnalisado QuePara(string apoio)
+        {
+            PavimentoDaDescida Pavimento(string nome) => new PavimentoDaDescida(nome, new PavimentoLido(0, 3000, new Prisma[0]),
+                new RegiaoEmPlanta[0], new RegiaoEmPlanta[0], new PecaLida[0]);
+            var caminho = new CaminhoDaDescida(Pavimento("Tipo"), new[] { Pavimento("Térreo") },
+                new SaidaDoEsgoto("Térreo", 0, noSolo: true), new RegiaoEmPlanta[0]);
+            return Viavel(apoio, new DescidaReta(caminho, SituacaoDaDescida.Para, 1, "Térreo",
+                new ObstaculoDaDescida(MotivoDaDescida.Porta, "porta 30 (ARQ)", null, "Térreo"), new ObstaculoDaDescida[0],
+                new[] { new TuboDaDescida(RedeDaPrumada.Esgoto, 100, 101.6, new Ponto(0, 0, 0)) }, 0, new TuboPedido[0], 121.6));
+        }
 
         private static void NaJanela(Action<Ensaio> corpo) =>
             EmSta(() => corpo(new Ensaio(Viavel("Pilar 1"), Viavel("Pilar 2"), Viavel("Pilar 3"))));
@@ -197,8 +226,9 @@ namespace TrichesMEP.Hidro.Tests
                 _sessao.GetType().GetField("_janela", Membros).SetValue(_sessao, _janela);
 
                 var resultado = new ResultadoDaAnalise(locais, new LocalAnalisado[0], new string[0], new string[0], null, null);
-                PropertyInfo analise = _insercao.GetType().GetProperty("Analise", Membros);
-                analise.SetValue(_insercao, Activator.CreateInstance(analise.PropertyType, null, resultado, null, null));
+                Array plantas = Array.CreateInstance(Repositorio.Produto("RevitAPI").GetType("Autodesk.Revit.DB.ElementId", true), 0);
+                _insercao.GetType().GetProperty("Analise", Membros)
+                    .SetValue(_insercao, Criar("Revit.Shafts.Analise", null, resultado, null, null, plantas));
                 Estado.Iniciar();
                 Estado.Terminar(true);
                 Chamar(_janela, "MostrarResultado", resultado);
@@ -245,12 +275,16 @@ namespace TrichesMEP.Hidro.Tests
 
             internal IEnumerable<string> Marcados => ((IReadOnlyList<LocalAnalisado>)Ler(_janela, "Marcados")).Select(l => l.Local.Apoio);
             internal IEnumerable<string> Situacoes => Linhas.Select(l => (string)Ler(l, "Situacao"));
+            /// <summary>Sem a coluna, nenhum.</summary>
+            internal IEnumerable<string> RetoAte => Tabela.Columns.Where(c => Equals(c.Header, "Reto até"))
+                .SelectMany(_ => Linhas.Select(l => (string)Ler(l, "RetoAte")));
+            internal object Plantas => Ler(Ler(_insercao, "Analise"), "Plantas");
             internal IReadOnlyList<string> Textos =>
                 Dentro<TextBlock>().Where(t => t.Visibility == Visibility.Visible).Select(t => t.Text).ToList();
             internal bool InserirLigado => Dentro<Button>().Single(b => $"{b.Content}".StartsWith("Inserir marcados")).IsEnabled;
 
-            private IReadOnlyList<object> Linhas =>
-                Dentro<DataGrid>().Single(t => AutomationProperties.GetName(t) == "Locais").Items.Cast<object>().ToList();
+            private DataGrid Tabela => Dentro<DataGrid>().Single(t => AutomationProperties.GetName(t) == "Locais");
+            private IReadOnlyList<object> Linhas => Tabela.Items.Cast<object>().ToList();
             private IEnumerable<T> Dentro<T>() where T : class => Dentro((DependencyObject)_janela.Content).OfType<T>();
             private static IEnumerable<DependencyObject> Dentro(DependencyObject raiz) => LogicalTreeHelper.GetChildren(raiz)
                 .OfType<DependencyObject>().SelectMany(filho => Dentro(filho).Prepend(filho));

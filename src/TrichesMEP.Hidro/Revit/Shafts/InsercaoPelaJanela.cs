@@ -9,6 +9,27 @@ using TrichesMEP.Hidro.Janelas;
 
 namespace TrichesMEP.Hidro.Revit.Shafts
 {
+    /// <summary>Uma análise que terminou, com os níveis dela.</summary>
+    internal sealed class Analise
+    {
+        internal Analise(PedidoDeAnalise pedido, ResultadoDaAnalise resultado, ElementId analisado, ElementId abaixo,
+            IReadOnlyList<ElementId> plantas)
+        {
+            Pedido = pedido; Resultado = resultado; Analisado = analisado; Abaixo = abaixo; Plantas = plantas;
+        }
+
+        internal PedidoDeAnalise Pedido { get; }
+        internal ResultadoDaAnalise Resultado { get; }
+        internal ElementId Analisado { get; }
+        /// <summary>Nulo sem pavimento de baixo.</summary>
+        internal ElementId Abaixo { get; }
+        /// <summary>O analisado e, de cima para baixo, os outros que a prumada atravessa: o nível do pavimento i de
+        /// <see cref="CaminhoDaDescida.Pavimentos"/> está em i + 1.</summary>
+        internal IReadOnlyList<ElementId> Plantas { get; }
+
+        internal Analise Com(ResultadoDaAnalise resultado) => new Analise(Pedido, resultado, Analisado, Abaixo, Plantas);
+    }
+
     /// <summary>O Inserir marcados da janela: confere se a análise ainda vale, insere e põe o código nas linhas. A falha sai como
     /// <see cref="InvalidOperationException"/>, com o texto que diz se os shafts entraram ou não no modelo.</summary>
     internal sealed class InsercaoPelaJanela
@@ -23,9 +44,9 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             _doc = doc; _janela = janela; _estado = estado; _pedidos = pedidos;
         }
 
-        /// <summary>A que a lista mostra. A inserção usa o pedido, o resultado e o nível dela, e não o que a janela tem agora.
-        /// </summary>
-        internal (PedidoDeAnalise Pedido, ResultadoDaAnalise Resultado, ElementId Analisado, ElementId Abaixo) Analise { get; set; }
+        /// <summary>A que a lista mostra; nula antes da primeira. A inserção usa o pedido, o resultado e o nível dela, e não o que a
+        /// janela tem agora.</summary>
+        internal Analise Analise { get; set; }
 
         /// <summary>O modelo muda por obra da própria sessão: enquanto isso a análise e a leitura continuam valendo.</summary>
         internal bool Inserindo { get; private set; }
@@ -95,10 +116,9 @@ namespace TrichesMEP.Hidro.Revit.Shafts
 
         private void MostrarInseridos(IReadOnlyList<LocalAnalisado> locais, IReadOnlyList<string> codigos)
         {
-            var (pedido, resultado, analisado, abaixo) = Analise;
-            resultado = resultado.ComInseridos(Enumerable.Range(0, locais.Count).ToDictionary(i => locais[i], i => codigos[i]));
-            Analise = (pedido, resultado, analisado, abaixo);
-            _janela.MostrarResultado(resultado); // as linhas novas nascem sem marca
+            Analise = Analise.Com(Analise.Resultado.ComInseridos(
+                Enumerable.Range(0, locais.Count).ToDictionary(i => locais[i], i => codigos[i])));
+            _janela.MostrarResultado(Analise.Resultado); // as linhas novas nascem sem marca
             _janela.MostrarMensagem(null);
         }
     }
