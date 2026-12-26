@@ -177,7 +177,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (paredes.Length > 0) _paredes[celula] = paredes;
         }
 
-        private static (Ponto Minimo, Ponto Maximo) Caixa(IReadOnlyList<Ponto> pontos, double margemMm) =>
+        internal static (Ponto Minimo, Ponto Maximo) Caixa(IReadOnlyList<Ponto> pontos, double margemMm) =>
             (new Ponto(pontos.Min(p => p.X) - margemMm, pontos.Min(p => p.Y) - margemMm, 0),
              new Ponto(pontos.Max(p => p.X) + margemMm, pontos.Max(p => p.Y) + margemMm, 0));
 
