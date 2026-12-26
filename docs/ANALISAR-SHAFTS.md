@@ -27,7 +27,7 @@ Esc cancela o cálculo; sem cálculo, fecha a janela. Abrir outro comando do Hid
 
 - **Local** diz o pilar ou a parede e a face. "Face norte" é a que olha para o +Y do projeto, que pode não ser o norte verdadeiro.
 - **Rota** soma o caminho de cada prumada até o shaft e, dali ao destino, um tubo por rede.
-- **Vigas** conta as vigas sob as quais a rota passa, e **Paredes**, as da arquitetura que ela atravessa.
+- **Vigas** conta as vigas que descem abaixo da laje e sob as quais a rota passa; a viga no nível da laje, ou da laje mais baixa ao lado do tubo, não conta. **Paredes** conta as da arquitetura que ela atravessa.
 - **Sobra** é a menor distância entre o tubo, já com a queda, e o ponto mais baixo em que ele cabe sobre o forro.
 - **Forro mais baixo:** o tubo só passa se o forro baixar o valor mostrado, de até 30 cm. Na lista, a sobra aparece negativa. Esses locais vêm depois dos outros.
 - **Situação** diz por que um **Meu ponto** foi reprovado. O que fazer aparece abaixo da lista, com a linha escolhida.
