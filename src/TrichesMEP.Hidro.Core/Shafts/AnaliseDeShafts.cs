@@ -156,11 +156,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return falhas.Count < viaveis.Count ? aviso : AvisoDaPartida(busca);
         }
 
-        /// <summary>Os viáveis, os que pedem rebaixo do forro e os reprovados; em cada grupo, a faixa de comprimento, a maior
-        /// sobra, o menor comprimento e a posição. Os números entram sem o ruído da conta, que não pode decidir entre dois locais
-        /// simétricos.</summary>
+        /// <summary>Os viáveis, os que pedem rebaixo do forro e os reprovados; em cada grupo, quem chega reto à saída, quando ela foi
+        /// informada, e depois a faixa de comprimento, a maior sobra, o menor comprimento e a posição. Os números entram sem o ruído da
+        /// conta, que não pode decidir entre dois locais simétricos.</summary>
         public static IReadOnlyList<LocalAnalisado> Ordenar(IEnumerable<LocalAnalisado> locais) => locais
-            .OrderBy(l => !l.Viavel).ThenBy(l => l.SobraMm < 0)
+            .OrderBy(l => !l.Viavel).ThenBy(l => l.SobraMm < 0).ThenBy(l => l.Descida?.ChegaAoFim == false)
             .ThenBy(l => Math.Floor(Medida.SemRuido(l.ComprimentoMm ?? 0) / FaixaDeComprimentoMm))
             .ThenByDescending(l => Medida.SemRuido(l.SobraMm ?? 0))
             .ThenBy(l => Medida.SemRuido(l.ComprimentoMm ?? 0))
