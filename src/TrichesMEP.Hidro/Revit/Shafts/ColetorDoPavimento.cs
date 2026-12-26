@@ -29,20 +29,25 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         internal IReadOnlyList<string> Paineis { get; }
     }
 
-    /// <summary>Os pavimentos de uma leitura, na ordem pedida, com as pendências e os avisos de todos juntos.</summary>
+    /// <summary>Os pavimentos de uma leitura, na ordem pedida, com as pendências e os avisos de todos juntos ou só de alguns.</summary>
     internal sealed class LeituraDosPavimentos
     {
-        internal LeituraDosPavimentos(IReadOnlyList<LeituraDoPavimento> pavimentos, IReadOnlyList<string> pendencias,
-            IReadOnlyList<string> avisos)
+        private readonly NotasDaLeitura _pendencias, _avisos;
+
+        internal LeituraDosPavimentos(IReadOnlyList<LeituraDoPavimento> pavimentos, NotasDaLeitura pendencias, NotasDaLeitura avisos)
         {
-            Pavimentos = pavimentos; Pendencias = pendencias; Avisos = avisos;
+            Pavimentos = pavimentos; _pendencias = pendencias; _avisos = avisos;
         }
 
         internal IReadOnlyList<LeituraDoPavimento> Pavimentos { get; }
         /// <summary>Deixam o resultado não conferido.</summary>
-        internal IReadOnlyList<string> Pendencias { get; }
+        internal IReadOnlyList<string> Pendencias => _pendencias.Textos();
         /// <summary>Não marcam o resultado.</summary>
-        internal IReadOnlyList<string> Avisos { get; }
+        internal IReadOnlyList<string> Avisos => _avisos.Textos();
+
+        /// <param name="posicoes">As dos pavimentos pedidos, em <see cref="Pavimentos"/>.</param>
+        internal IReadOnlyList<string> PendenciasDos(ICollection<int> posicoes) => _pendencias.TextosDos(posicoes);
+        internal IReadOnlyList<string> AvisosDos(ICollection<int> posicoes) => _avisos.TextosDos(posicoes);
     }
 
     /// <summary>Um dos pavimentos pedidos, com o que a leitura em andamento já achou nele.</summary>
@@ -132,7 +137,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                 leitor.LerVaos();
                 tempos.Add($"portas e janelas: {dosVaos.ElapsedMilliseconds} ms");
                 IReadOnlyList<LeituraDoPavimento> lidos = leitor.Concluir();
-                var leitura = new LeituraDosPavimentos(lidos, leitor.Pendencias.Textos(), leitor.Avisos.Textos());
+                var leitura = new LeituraDosPavimentos(lidos, leitor.Pendencias, leitor.Avisos);
                 Log.Info($"Analisar Shafts: leitura de {lidos.Count} pavimentos em {total.ElapsedMilliseconds} ms " +
                     $"({string.Join("; ", tempos)}). {leitor.ElementosVistos} elementos vistos, " +
                     $"{lidos.Sum(lido => lido.Pavimento.Elementos.Count)} prismas, {lidos.Sum(lido => lido.Vagas.Count)} vagas, " +

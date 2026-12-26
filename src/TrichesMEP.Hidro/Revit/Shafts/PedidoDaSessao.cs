@@ -55,7 +55,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         internal void Ler()
         {
             var niveis = NiveisEscolhidos(Escolhas);
-            IReadOnlyList<(Level Nivel, Level Acima)> pavimentos = Pavimentos(niveis);
+            IReadOnlyList<(Level Nivel, Level Acima)> pavimentos = LeituraDaSessao.DaAnalise(niveis);
             IReadOnlyList<(FonteDoModelo Fonte, PapelDaFonte Papel)> fontes = Fontes();
             if (_leitura == null || !_leitura.Serve(pavimentos, fontes))
             {
@@ -143,13 +143,6 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                 throw new InvalidOperationException("O nível de baixo foi apagado ou não fica abaixo do analisado. " +
                     "Escolha outro.");
             return (analisado, acima, abaixo);
-        }
-
-        private static IReadOnlyList<(Level Nivel, Level Acima)> Pavimentos((Level Analisado, Level Acima, Level Abaixo) niveis)
-        {
-            var pavimentos = new List<(Level, Level)> { (niveis.Analisado, niveis.Acima) };
-            if (niveis.Abaixo != null) pavimentos.Add((niveis.Abaixo, niveis.Analisado));
-            return pavimentos;
         }
 
         // Todos os do projeto, em ordem de cota.

@@ -122,6 +122,31 @@ internal static partial class Ensaio
         });
     }
 
+    private static readonly Caixa LavatorioDoIfc = new Caixa(4000, 4500, 0, 400, NivelMm + 800, NivelMm + 950);
+
+    private static string IfcDasPecas()
+    {
+        var ifc = new ArquivoIfc();
+        ifc.Peca("IFCBUILDINGELEMENTPROXY", "Vaga box 12", new Caixa(0, 2500, 0, 5000, NivelMm, NivelMm + 10), "ELEMENT");
+        ifc.Peca("IFCBUILDINGELEMENTPROXY", "Lavatorio", LavatorioDoIfc, "ELEMENT");
+        return ifc.Texto();
+    }
+
+    private static void IfcPecas(Document doc)
+    {
+        NumIfc(doc, IfcDasPecas(), (fonte, ler) =>
+        {
+            Leitura lida = ler(PapelDaFonte.ArqEEst);
+            ILookup<string, Element> criados = CriadosDoIfc(fonte);
+            Unico(criados, "Vaga box 12");
+            Unico(criados, "Lavatorio");
+            UmaVaga(lida);
+            Igual(string.Join(", ", lida.Pecas.Select(peca => peca.Tipo)), TipoDePeca.Lavatorio.ToString(),
+                "peças, sem a vaga virar vidro de box");
+            foreach (PecaLida peca in lida.Pecas) MesmaCaixa(Onde(peca), LavatorioDoIfc, peca.Referencia);
+        });
+    }
+
     /// <summary>Lê o IFC como vínculo, com o papel que o caso pedir, uma vez ou mais. Se o Revit não o vincular num projeto em
     /// memória, lê o IFC aberto. O recibo diz qual dos dois rodou.</summary>
     private static void NumIfc(Document doc, string texto, Action<Document, Func<PapelDaFonte, Leitura>> conferir)
@@ -149,8 +174,10 @@ internal static partial class Ensaio
         conferir(vinculo.GetLinkDocument(), papel =>
         {
             Leitura lida = Ler(andar, papel);
-            Conferir(lida.Pavimento.Elementos.All(p => p.Referencia.EndsWith(nome)),
-                string.Join(", ", lida.Pavimento.Elementos.Select(p => p.Referencia)), "todas com" + nome, "referências");
+            List<string> referencias = lida.Pavimento.Elementos.Select(p => p.Referencia)
+                .Concat(lida.Pecas.Select(peca => peca.Referencia)).ToList();
+            Conferir(referencias.All(referencia => referencia.EndsWith(nome)), string.Join(", ", referencias), "todas com" + nome,
+                "referências");
             return lida;
         });
     }

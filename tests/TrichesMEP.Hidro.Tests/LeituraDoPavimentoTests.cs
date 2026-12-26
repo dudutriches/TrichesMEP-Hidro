@@ -100,6 +100,35 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Equal(esperados, (IReadOnlyList<string>)classe.GetMethod("Textos", Interno).Invoke(notas, null));
         }
 
+        /// <summary>A leitura guardada pode ter mais pavimentos que a análise: a tela e o pedido levam só as notas dos pedidos.
+        /// </summary>
+        [Fact]
+        public void NotasSaoDosPavimentosPedidos()
+        {
+            Type classe = Tipo("NotasDaLeitura");
+            object notas = Activator.CreateInstance(classe, true);
+            object Id(int id) =>
+                Activator.CreateInstance(Repositorio.Produto("RevitAPI").GetType("Autodesk.Revit.DB.ElementId", true), id);
+            void Somar(params object[] nota) => classe.GetMethods(Interno)
+                .Single(metodo => metodo.Name == "Somar" && metodo.GetParameters().Length == nota.Length).Invoke(notas, nota);
+            IReadOnlyList<string> Dos(params int[] pavimentos) =>
+                (IReadOnlyList<string>)classe.GetMethod("TextosDos", Interno).Invoke(notas, new object[] { pavimentos });
+
+            Somar("Fase incerta.");
+            Somar("Vínculos não lidos", Id(5));
+            Somar("Paredes caladas", Id(10), new[] { 0, 1 });
+            Somar("Paredes caladas", Id(20), new[] { 2 });
+            Somar("Elemento 30 não lido.", null, new[] { 2 });
+
+            string[] dosDoisPrimeiros = { "Fase incerta.", "Vínculos não lidos: 1 (id 5).", "Paredes caladas: 1 (id 10)." };
+            Assert.Equal(dosDoisPrimeiros, Dos(0, 1));
+            Assert.Equal(dosDoisPrimeiros, Dos(1));
+            string[] todas =
+                { "Fase incerta.", "Vínculos não lidos: 1 (id 5).", "Paredes caladas: 2 (id 10, 20).", "Elemento 30 não lido." };
+            Assert.Equal(todas, Dos(0, 1, 2));
+            Assert.Equal(todas, (IReadOnlyList<string>)classe.GetMethod("Textos", Interno).Invoke(notas, null));
+        }
+
         [Theory]
         [InlineData("Estrutura.rvt", "Estrutura")]
         [InlineData("Estrutura.ifc.RVT", "Estrutura")]
@@ -138,7 +167,6 @@ namespace TrichesMEP.Hidro.Tests
         public void LeituraServeQuandoOsNiveisEstaoEntreOsLidos()
         {
             MethodInfo serve = Tipo("LeituraDaSessao").GetMethod("Serve", BindingFlags.Static | BindingFlags.NonPublic);
-            (int, double, int, double) Par(int nivel) => (nivel, 10d * nivel, nivel + 1, 10d * (nivel + 1));
             List<(int, double, int, double)> lidos = Enumerable.Range(1, 15).Select(Par).ToList();
             var papeis = new[] { ("modelo", PapelDaFonte.Arq), ("vínculo", PapelDaFonte.Est) };
             bool Serve((string, PapelDaFonte)[] fontes, params (int, double, int, double)[] pedidos) =>
@@ -154,21 +182,49 @@ namespace TrichesMEP.Hidro.Tests
             Assert.False(Serve(papeis.Take(1).ToArray(), Par(8))); // uma fonte a menos
         }
 
-        /// <summary>Do fundo da parte mais baixa ao topo da mais alta. Na planta girada a 45°, a caixa da cuba teria 742 mm de lado.
-        /// </summary>
+        /// <summary>O pavimento, as alturas e as notas da análise saem por estas posições.</summary>
+        [Fact]
+        public void CadaPavimentoPedidoEAchadoEntreOsLidos()
+        {
+            MethodInfo posicoes = Tipo("LeituraDaSessao").GetMethod("Posicoes", BindingFlags.Static | BindingFlags.NonPublic);
+            List<(int, double, int, double)> lidos = Enumerable.Range(1, 15).Select(Par).ToList();
+            List<int> Posicoes(params (int, double, int, double)[] pedidos) =>
+                (List<int>)posicoes.Invoke(null, new object[] { lidos, pedidos.ToList() });
+
+            Assert.Equal(new[] { 7, 6 }, Posicoes(Par(8), Par(7)));
+            Assert.Equal(new[] { 0 }, Posicoes(Par(1)));
+        }
+
+        /// <summary>As peças são de toda a leitura, e cada pavimento fica só com as dele.</summary>
+        [Fact]
+        public void PavimentoFicaSoComAsPecasDele()
+        {
+            Type classe = Tipo("PavimentoEmLeitura");
+            List<PecaLida> pecas = new[] { 9800d, 12800, 15800 }.Select(fundoMm =>
+                Medir(Bloco(fundoMm, fundoMm + 150, Retangulo(0, 0, 500, 400)))).ToList();
+
+            object lido = classe.GetMethod("Concluir", Interno).Invoke(Criar(classe, 12000d, 15000d), new object[] { pecas });
+
+            var doPavimento = (IReadOnlyList<PecaLida>)Tipo("LeituraDoPavimento").GetProperty("Pecas", Interno).GetValue(lido);
+            Assert.Equal(12800, Assert.Single(doPavimento).FundoMm);
+        }
+
+        /// <summary>Do fundo da parte mais baixa ao topo da mais alta, na ordem em que o Revit der as partes. Na planta girada a 45°, a
+        /// caixa da cuba teria 742 mm de lado.</summary>
         [Fact]
         public void CorpoDaPecaEOMenorRetanguloDasPartes()
         {
             object cuba = Bloco(12800, 12900, Girado(Retangulo(0, 0, 600, 450)));
             object coluna = Bloco(12000, 12800, Girado(Retangulo(200, 150, 400, 350)));
 
-            PecaLida peca = Medir(coluna, cuba);
-
-            IReadOnlyList<Ponto> cantos = peca.Corpo.Contorno;
-            double[] ladosMm = { Distancia(cantos[0], cantos[1]), Distancia(cantos[1], cantos[2]) };
-            Assert.Equal(450, ladosMm.Min(), 3);
-            Assert.Equal(600, ladosMm.Max(), 3);
-            Assert.Equal((12000d, 12900d), (peca.FundoMm, peca.TopoMm));
+            Assert.All(new[] { Medir(coluna, cuba), Medir(cuba, coluna) }, peca =>
+            {
+                IReadOnlyList<Ponto> cantos = peca.Corpo.Contorno;
+                double[] ladosMm = { Distancia(cantos[0], cantos[1]), Distancia(cantos[1], cantos[2]) };
+                Assert.Equal(450, ladosMm.Min(), 3);
+                Assert.Equal(600, ladosMm.Max(), 3);
+                Assert.Equal((12000d, 12900d), (peca.FundoMm, peca.TopoMm));
+            });
         }
 
         [Fact]
@@ -188,7 +244,7 @@ namespace TrichesMEP.Hidro.Tests
                 (PapelDaFonte.Arq, null, null, "Modelo 1", "Tanque"),
             };
             MethodInfo peca = Tipo("LeitorDePecas").GetMethod("Peca", Interno);
-            object leitor = Criar(Tipo("LeitorDePecas"), new object[] { null });
+            object leitor = Activator.CreateInstance(Tipo("LeitorDePecas"));
             List<TipoDePeca> Responder() => perguntas.Select(p =>
                 (TipoDePeca)peca.Invoke(leitor, new object[] { p.Papel, p.DaCategoria, p.Classe, p.Nome, p.Tipo })).ToList();
 
@@ -216,6 +272,9 @@ namespace TrichesMEP.Hidro.Tests
             Guardar("_leitura");
             Assert.False(AindaVale()); // relida
         }
+
+        /// <summary>Um pavimento como a sessão o compara: o nível, a cota dele, o de cima e a cota do de cima.</summary>
+        private static (int, double, int, double) Par(int nivel) => (nivel, 10d * nivel, nivel + 1, 10d * (nivel + 1));
 
         private static bool Cobre(object outro, object bloco) =>
             (bool)Tipo("PrismaDoElemento").GetMethod("Cobre", Interno).Invoke(null, new[] { outro, bloco });

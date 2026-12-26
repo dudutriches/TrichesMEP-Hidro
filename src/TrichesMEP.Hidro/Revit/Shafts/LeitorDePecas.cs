@@ -9,16 +9,12 @@ namespace TrichesMEP.Hidro.Revit.Shafts
     /// que ele não reconhece não é medida.</summary>
     internal sealed class LeitorDePecas
     {
-        private readonly Options _opcoes;
         private readonly List<PecaLida> _lidas = new List<PecaLida>();
         // Num prédio de 71 mil elementos, os pares de nomes diferentes são uns 400, e cada um passa por dezenas de padrões.
         private readonly Dictionary<(Document, ElementId, bool), (string Nome, string Tipo)> _nomes =
             new Dictionary<(Document, ElementId, bool), (string, string)>();
         private readonly Dictionary<(PapelDaFonte, TipoLido?, string, string, string), TipoDePeca> _respostas =
             new Dictionary<(PapelDaFonte, TipoLido?, string, string, string), TipoDePeca>();
-
-        /// <param name="opcoes">As da geometria. Continuam de quem chama.</param>
-        internal LeitorDePecas(Options opcoes) { _opcoes = opcoes; }
 
         internal IReadOnlyList<PecaLida> Lidas => _lidas;
 
@@ -30,14 +26,10 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             return Peca(papel, daCategoria, classe, nome, tipo);
         }
 
-        /// <summary>Falso na peça sem sólido e sem caixa, ou sem área em planta.</summary>
+        /// <summary>Falso na peça sem nenhuma parte, ou sem área em planta.</summary>
         /// <param name="vinculo">Nulo no projeto aberto.</param>
-        internal bool Ler(Element elemento, TipoDePeca tipo, Transform paraHost, string vinculo)
+        internal bool Ler(Element elemento, TipoDePeca tipo, IReadOnlyList<Bloco> partes, string vinculo)
         {
-            IReadOnlyList<Bloco> partes;
-            using (GeometryElement geometria = elemento.get_Geometry(_opcoes))
-                partes = PrismaDoElemento.PelaEnvoltoria(geometria, paraHost);
-            if (partes.Count == 0) partes = PrismaDoElemento.PelaCaixa(elemento, paraHost);
             PecaLida peca = Medir(tipo, partes, RegrasDaLeitura.Referencia(tipo, elemento.Id.ToString(), vinculo));
             if (peca == null) return false;
             _lidas.Add(peca);

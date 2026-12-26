@@ -53,6 +53,15 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Equal(typeof(IReadOnlyList<RegiaoEmPlanta>), Propriedade("LeituraDoPavimento", "Vagas"));
             Assert.Equal(typeof(IReadOnlyList<PecaLida>), Propriedade("LeituraDoPavimento", "Pecas"));
             Assert.Equal(typeof(IReadOnlyList<string>), Propriedade("LeituraDoPavimento", "Paineis"));
+
+            // Monta também a sessão, com os níveis da análise, os lidos, as fontes e a leitura, e pede outros níveis a ela.
+            Type nivel = pares[1].GetGenericArguments()[0], sessao = Tipo("LeituraDaSessao");
+            Type daAnalise = typeof(ValueTuple<,,>).MakeGenericType(nivel, nivel, nivel);
+            Assert.NotNull(sessao.GetConstructor(Instancia, null, new[] { daAnalise, doColetor[1], doColetor[0], ler.ReturnType }, null));
+            Assert.Equal(sessao, sessao.GetMethod("Para", Instancia, null, new[] { daAnalise }, null)?.ReturnType);
+            Assert.Equal(Tipo("LeituraDoPavimento"), Propriedade("LeituraDaSessao", "DoAnalisado"));
+            Assert.Equal(Tipo("LeituraDoPavimento"), Propriedade("LeituraDaSessao", "DoAbaixo"));
+            Assert.Equal(typeof(IReadOnlyList<string>), Propriedade("LeituraDaSessao", "Pendencias"));
             Assert.NotNull(Sonda.Value); // compila
         }
 
@@ -116,6 +125,7 @@ namespace TrichesMEP.Hidro.Tests
         [Theory]
         [InlineData("IfcDoLoadBearing")]
         [InlineData("IfcDasClasses")]
+        [InlineData("IfcDasPecas")]
         public void IfcDaSondaSegueOEsquema(string arquivo)
         {
             IReadOnlyDictionary<string, (string Entidade, string[] Campos)> linhas = LinhasDoIfc(arquivo);

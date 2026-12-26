@@ -21,19 +21,20 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         internal const string SoAPrimaria =
             "a análise lê só a opção primária. Se a secundária é a que vale, torne-a primária no modelo de origem.";
 
-        private readonly IReadOnlyList<PavimentoEmLeitura> _pavimentos;
+        private readonly List<PavimentoEmLeitura> _pavimentos;
         private readonly CancellationToken _cancelar;
         private readonly Options _opcoes = new Options { DetailLevel = ViewDetailLevel.Fine };
-        private readonly LeitorDePecas _pecas;
+        private readonly LeitorDePecas _pecas = new LeitorDePecas();
         private readonly List<(Origem Origem, Element Elemento, IReadOnlyList<PavimentoEmLeitura> Onde)> _vaos =
             new List<(Origem, Element, IReadOnlyList<PavimentoEmLeitura>)>();
+        // Os pavimentos do elemento em leitura, para as notas dele. Nulo antes de a caixa dizer quais são: aí a nota vale para todos.
+        private List<int> _tocados;
 
         /// <param name="pavimentos">Um ou mais.</param>
         internal LeitorDoPavimento(IEnumerable<(double NivelMm, double AcimaMm)> pavimentos, CancellationToken cancelar)
         {
             _pavimentos = pavimentos.Select(cotas => new PavimentoEmLeitura(cotas.NivelMm, cotas.AcimaMm)).ToList();
             _cancelar = cancelar;
-            _pecas = new LeitorDePecas(_opcoes);
         }
 
         internal NotasDaLeitura Pendencias { get; } = new NotasDaLeitura();
@@ -132,14 +133,18 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             }
         }
 
+        private List<int> Posicoes(IReadOnlyList<PavimentoEmLeitura> onde) =>
+            onde.Select(pavimento => _pavimentos.IndexOf(pavimento)).ToList();
+
         /// <summary>O elemento que o Revit ou o Core recusa vira pendência, e a leitura continua.</summary>
         private void Tentar(Origem origem, Element elemento, Action<Origem, Element> ler)
         {
             _cancelar.ThrowIfCancellationRequested();
+            _tocados = null;
             try { ler(origem, elemento); }
             catch (Exception ex) when (VigasDaPrevia.FalhaGeometrica(ex))
             {
-                Pendencias.Somar($"{origem.Nome}: elemento {elemento.Id} não lido. {SeForObstaculo}");
+                Pendencias.Somar($"{origem.Nome}: elemento {elemento.Id} não lido. {SeForObstaculo}", null, _tocados);
                 Registrar(origem, elemento, ex);
             }
         }
@@ -169,11 +174,12 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             if (!ehPeca && naoLido == null && !ehVaga && !ehLido) return;
             IReadOnlyList<PavimentoEmLeitura> onde = Onde(origem, elemento);
             if (onde.Count == 0) return;
+            _tocados = Posicoes(onde);
 
             if (ElementoDoModelo.EmOpcaoSecundaria(elemento))
-                Avisos.Somar($"{origem.Nome}: {SoAPrimaria} Elementos não lidos", elemento.Id);
+                Avisos.Somar($"{origem.Nome}: {SoAPrimaria} Elementos não lidos", elemento.Id, _tocados);
             else if (ehPeca) LerPeca(origem, elemento, peca);
-            else if (naoLido != null) Avisos.Somar($"{origem.Nome}: {naoLido}", elemento.Id);
+            else if (naoLido != null) Avisos.Somar($"{origem.Nome}: {naoLido}", elemento.Id, _tocados);
             else if (ehVaga) LerVaga(origem, elemento, onde);
             else if (tipo == TipoLido.Vao) _vaos.Add((origem, elemento, onde));
             else LerCorpo(origem, elemento, tipo.Value, onde);
@@ -183,9 +189,10 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         private void LerPeca(Origem origem, Element elemento, TipoDePeca tipo)
         {
             bool lida = false;
-            try { lida = _pecas.Ler(elemento, tipo, origem.Fonte.ParaHost, origem.Vinculo); }
+            try { lida = _pecas.Ler(elemento, tipo, PartesOuCaixa(origem, elemento), origem.Vinculo); }
             catch (Exception ex) when (VigasDaPrevia.FalhaGeometrica(ex)) { Registrar(origem, elemento, ex); }
-            if (!lida) Avisos.Somar($"{origem.Nome}: peças sem geometria, não lidas", elemento.Id);
+            if (!lida && !ElementoDoModelo.PodeNaoTerCorpo(elemento))
+                Avisos.Somar($"{origem.Nome}: peças sem geometria, não lidas", elemento.Id, _tocados);
         }
 
         private void LerCorpo(Origem origem, Element elemento, TipoLido tipo, IReadOnlyList<PavimentoEmLeitura> onde)
@@ -205,19 +212,20 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             foreach (PavimentoEmLeitura pavimento in onde) pavimento.Prismas.AddRange(prismas);
             if (tipo == TipoLido.Generico)
                 Pendencias.Somar($"{origem.Nome}: modelos genéricos sem classe IFC conhecida, lidos como obstáculo. Se algum é laje, " +
-                    "viga, pilar ou parede, dê a ele a classe IFC certa no modelo de origem. Lidos assim", elemento.Id);
+                    "viga, pilar ou parede, dê a ele a classe IFC certa no modelo de origem. Lidos assim", elemento.Id, _tocados);
             // O piso que não diz fica para a análise: só ela sabe se alguma laje o cobre.
             if (tipo == TipoLido.Parede && precisaDizer && estrutural == null)
                 Pendencias.Somar($"{origem.Nome}: paredes que não dizem se são estruturais, lidas como leves. Marque as estruturais no " +
-                    "modelo de origem. Sem essa informação", elemento.Id);
+                    "modelo de origem. Sem essa informação", elemento.Id, _tocados);
             if (!escada && blocos.Any(bloco => bloco.Aproximado))
                 Avisos.Somar($"{origem.Nome}: elementos inclinados ou curvos, lidos por aproximação. Confira o shaft e a rota perto " +
-                    "deles. Lidos assim", elemento.Id);
+                    "deles. Lidos assim", elemento.Id, _tocados);
         }
 
         private void LerVao(Origem origem, Element elemento, IReadOnlyList<PavimentoEmLeitura> onde,
             IReadOnlyDictionary<PavimentoEmLeitura, List<Prisma>> paredes)
         {
+            _tocados = Posicoes(onde);
             IReadOnlyList<Bloco> partes = PartesOuCaixa(origem, elemento);
             if (partes.Count == 0) { SemGeometria(origem, elemento); return; }
             Bloco inteiro = PrismaDoElemento.Juntar(partes);
@@ -266,7 +274,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         private void SemGeometria(Origem origem, Element elemento)
         {
             if (ElementoDoModelo.PodeNaoTerCorpo(elemento)) return;
-            Pendencias.Somar($"{origem.Nome}: elemento {elemento.Id} sem geometria. {SeForObstaculo}");
+            Pendencias.Somar($"{origem.Nome}: elemento {elemento.Id} sem geometria. {SeForObstaculo}", null, _tocados);
         }
 
         /// <summary>Todos os do elemento. Quando o Core recusa um, não sai nenhum.</summary>

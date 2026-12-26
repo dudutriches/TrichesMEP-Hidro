@@ -13,6 +13,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         private readonly List<(int Nivel, double CotaPes, int Acima, double CotaDeCimaPes)> _pares;
         private readonly IReadOnlyList<(FonteDoModelo Fonte, PapelDaFonte Papel)> _fontes;
         private readonly LeituraDosPavimentos _lidos;
+        private readonly List<int> _daAnalise; // onde estão, entre os lidos, o analisado e, se há, o de baixo
 
         /// <param name="niveis">Os da análise, que estão entre os <paramref name="pavimentos"/>.</param>
         /// <param name="lidos">A leitura dos <paramref name="pavimentos"/>, na ordem deles.</param>
@@ -27,8 +28,9 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         {
             _pares = pares; _fontes = fontes; _lidos = lidos;
             (Analisado, Acima, Abaixo) = niveis;
-            DoAnalisado = Lido(Analisado, Acima);
-            DoAbaixo = Abaixo == null ? null : Lido(Abaixo, Analisado);
+            _daAnalise = Posicoes(pares, Pares(DaAnalise(niveis)));
+            DoAnalisado = lidos.Pavimentos[_daAnalise[0]];
+            DoAbaixo = Abaixo == null ? null : lidos.Pavimentos[_daAnalise[1]];
             AlturasDoAnalisado = new AlturasDoPavimento(DoAnalisado.Pavimento, AlturasInformadas.Nenhuma);
             AlturasDoAbaixo = DoAbaixo == null ? null : new AlturasDoPavimento(DoAbaixo.Pavimento, AlturasInformadas.Nenhuma);
         }
@@ -42,9 +44,17 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         internal AlturasDoPavimento AlturasDoAnalisado { get; }
         internal AlturasDoPavimento AlturasDoAbaixo { get; }
         internal IReadOnlyList<FonteDoModelo> Fontes => _fontes.Select(par => par.Fonte).ToList();
-        /// <summary>As de todos os pavimentos lidos, como os <see cref="Avisos"/>.</summary>
-        internal IReadOnlyList<string> Pendencias => _lidos.Pendencias;
-        internal IReadOnlyList<string> Avisos => _lidos.Avisos;
+        /// <summary>Só as dos pavimentos da análise, como os <see cref="Avisos"/>: os lidos podem ser mais.</summary>
+        internal IReadOnlyList<string> Pendencias => _lidos.PendenciasDos(_daAnalise);
+        internal IReadOnlyList<string> Avisos => _lidos.AvisosDos(_daAnalise);
+
+        /// <summary>Os pavimentos de uma análise: o analisado e, se há, o de baixo.</summary>
+        internal static IReadOnlyList<(Level Nivel, Level Acima)> DaAnalise((Level Analisado, Level Acima, Level Abaixo) niveis)
+        {
+            var pavimentos = new List<(Level, Level)> { (niveis.Analisado, niveis.Acima) };
+            if (niveis.Abaixo != null) pavimentos.Add((niveis.Abaixo, niveis.Analisado));
+            return pavimentos;
+        }
 
         /// <summary>Se todos os pavimentos pedidos estão entre os lidos, com as cotas, as fontes e os papéis de agora.</summary>
         internal bool Serve(IReadOnlyList<(Level Nivel, Level Acima)> pavimentos,
@@ -73,7 +83,8 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             IReadOnlyList<(string Fonte, PapelDaFonte Papel)> papeisPedidos) =>
             pedidos.All(lidos.Contains) && papeisPedidos.SequenceEqual(papeisLidos);
 
-        private LeituraDoPavimento Lido(Level nivel, Level acima) => _lidos.Pavimentos[_pares.IndexOf(Par((nivel, acima)))];
+        private static List<int> Posicoes(List<(int, double, int, double)> lidos, List<(int, double, int, double)> pedidos) =>
+            pedidos.Select(par => lidos.IndexOf(par)).ToList();
 
         private static List<(int, double, int, double)> Pares(IReadOnlyList<(Level Nivel, Level Acima)> pavimentos) =>
             pavimentos.Select(Par).ToList();

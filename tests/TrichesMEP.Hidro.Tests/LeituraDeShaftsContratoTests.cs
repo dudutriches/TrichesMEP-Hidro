@@ -60,11 +60,32 @@ namespace TrichesMEP.Hidro.Tests
             string[] Nomes(IEnumerable categorias) => categorias.Cast<object>().Select(categoria => categoria.ToString()).ToArray();
         }
 
-        /// <summary>A peça não é obstáculo da rota nem entra nas alturas: sem geometria, ela não deixa o resultado por conferir.
-        /// </summary>
+        /// <summary>A peça não é obstáculo da rota nem entra nas alturas: sem geometria, ela não deixa o resultado por conferir. A parede
+        /// cortina tem o corpo nos painéis, e não falta nada nela.</summary>
         [Fact]
-        public void PecaSemGeometriaSaiEmAviso() =>
-            Assert.Contains(" Avisos.Somar($\"{origem.Nome}: peças sem geometria, não lidas\", elemento.Id);", Leitura);
+        public void PecaSemGeometriaSaiEmAviso() => Assert.Matches(@"if \(!lida && !ElementoDoModelo\.PodeNaoTerCorpo\(elemento\)\)\s+" +
+            @"Avisos\.Somar\(\$""\{origem\.Nome\}: peças sem geometria, não lidas"", elemento\.Id, _tocados\);", Leitura);
+
+        /// <summary>A caixa da parede cortina em diagonal cobriria a sala: nem o vidro de box vira peça por ela.</summary>
+        [Fact]
+        public void ACaixaNaoEntraNoLugarDoCorpoQuePodeFaltar()
+        {
+            string[] comandos = Leitura.Split(';').Where(comando => comando.Contains("PrismaDoElemento.PelaCaixa(")).ToArray();
+
+            Assert.NotEmpty(comandos);
+            Assert.All(comandos, comando => Assert.Contains("ElementoDoModelo.PodeNaoTerCorpo(elemento)", comando));
+        }
+
+        /// <summary>A nota sem os pavimentos do elemento vale para todos, e a análise de dois mostraria as da torre inteira.</summary>
+        [Fact]
+        public void NotaDeElementoDizQuePavimentosEleToca()
+        {
+            string[] notas = Regex.Matches(Leitura, @"\b(?:Pendencias|Avisos)\.Somar\(.*?\);", RegexOptions.Singleline).Cast<Match>()
+                .Select(m => m.Value).Where(nota => nota.Contains("elemento.Id")).ToArray();
+
+            Assert.NotEmpty(notas);
+            Assert.All(notas, nota => Assert.EndsWith(", _tocados);", nota));
+        }
 
         /// <summary>O log sai da máquina do usuário quando ele pede ajuda.</summary>
         [Fact]
@@ -95,7 +116,7 @@ namespace TrichesMEP.Hidro.Tests
         [Fact]
         public void AMensagemDaExcecaoDoElementoVaiSoParaOLog()
         {
-            Assert.Contains("não lido. {SeForObstaculo}\");", Leitura); // com o fecho: nada vem depois
+            Assert.Contains("não lido. {SeForObstaculo}\", null, _tocados);", Leitura); // com o fecho: nada mais vai ao texto
             Assert.Contains("motivo.Replace($\" ({origem.Nome})\", \"\")", Leitura);
         }
 
