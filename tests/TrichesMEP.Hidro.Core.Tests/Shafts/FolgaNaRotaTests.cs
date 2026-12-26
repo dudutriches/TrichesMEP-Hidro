@@ -158,6 +158,32 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal(2025, RotaDe(busca.Ate(Shaft(1050))).ComprimentoMm, 3);
         }
 
+        [Theory]
+        [InlineData(2550, 209.9)] // 2865 − 20,1 − 2635
+        [InlineData(2755, 4.9)] // pela ponta, com 746 mm a mais, faltariam 2,6
+        public void PrumadaPertoDaPontaDaParedeSaiPeloLadoDoShaft(double topoDoForroMm, double sobraMm)
+        {
+            // A parede acaba a 150 mm da prumada, e ali os dois lados se ligam. Os centros livres mais próximos ficam a 190 mm, a oeste, e
+            // a 310, a leste. De um ao outro, pela ponta, são 983 mm.
+            PavimentoLido pavimento = PredioFicticio.Com(Bloco("E1", CategoriaDoPrisma.ParedeEstrutural, 3000, 0, 3200, 1200),
+                Bloco("F1", CategoriaDoPrisma.Forro, 0, 0, 10000, 8000, topoDoForroMm - 50, topoDoForroMm));
+            BuscaDeRotas busca = Buscar(pavimento, Em(3040));
+            Assert.Equal(310, busca.DaPrumadaAPartidaMm, 3);
+            Rota rota = RotaDe(busca.Ate(Shaft(5050)));
+            Assert.Equal(2010, rota.ComprimentoMm, 3); // 310 até o centro em x = 3350 e 1,7 m dali ao shaft
+            Assert.Equal(sobraMm, rota.SobraMm, 3);
+        }
+
+        [Fact]
+        public void PrumadaNoFimDaParedeSaiPelaPonta()
+        {
+            // A 50 mm da ponta, os centros livres mais próximos ficam a 200 mm, dos dois lados e em frente. De um lado à frente, a malha
+            // leva com 341 mm a mais. O shaft fica logo ali, no corredor entre a ponta e a outra parede.
+            PavimentoLido pavimento = PredioFicticio.Com(Bloco("E1", CategoriaDoPrisma.ParedeEstrutural, 3000, 0, 3100, 1200),
+                Bloco("E2", CategoriaDoPrisma.ParedeEstrutural, 2000, 1535, 4200, 1635));
+            Assert.Equal(300, RotaDe(Buscar(pavimento, Em(3050, 1150)).Ate(Shaft(3050, 1450))).ComprimentoMm, 3);
+        }
+
         /// <summary>Parede de fachada a fachada, de x = 3000 a 3150, com o eixo da prumada numa das faces, a menos ou mais o ruído
         /// da conta.</summary>
         [Theory]
