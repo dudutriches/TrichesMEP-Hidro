@@ -52,14 +52,14 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             AlturasInformadas alturas = null, AlturasInformadas alturasDoAbaixo = null, PrumadaDeEntrada[] prumadas = null,
             DimensoesDoShaft dimensoes = null, double descidaDaCurvaMm = AnaliseDeShafts.DescidaPadraoMm, Ponto[][] semShaft = null,
             Ponto[][] semTubo = null, Ponto[][] destinos = null, Ponto[] usuario = null, string[] pendencias = null,
-            ShaftExistente[] existentes = null, string[] avisosDaLeitura = null)
+            ShaftExistente[] existentes = null, string[] avisosDaLeitura = null, CaminhoDaDescida descida = null)
         {
             prumadas = prumadas ?? new[] { Prumada("A", 1000, 4000) };
             return new PedidoDeAnalise(analisado ?? PredioFicticio.Padrao(), abaixo, alturas ?? AlturasInformadas.Nenhuma,
                 alturasDoAbaixo ?? AlturasInformadas.Nenhuma, prumadas, dimensoes ?? DimensoesDoShaft.Sugerir(prumadas),
                 descidaDaCurvaMm, Regioes(semShaft), Regioes(semTubo), Regioes(destinos), existentes ?? new ShaftExistente[0],
                 usuario ?? new Ponto[0],
-                pendencias ?? new string[0], avisosDaLeitura);
+                pendencias ?? new string[0], avisosDaLeitura, descida);
         }
 
         /// <summary>As paredes em T dos testes do gerador: em <see cref="NoCanto"/>, o mesmo retângulo de 210 × 210 encosta nas
@@ -107,6 +107,14 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             new LocalDeShaft(new Ponto(x, y, 0), new Ponto(1, 0, 0), new DimensoesDoShaft(210, 210), null, -1, doUsuario: false),
             new VerificacaoDoLocal(MotivoDeDescarte.Nenhum, null, null, new string[0]),
             new[] { new Rota(new Ponto[0], comprimentoMm, sobraMm, new string[0], new string[0]) }, null, new string[0], redes: 1);
+
+        /// <summary>O mesmo, com a descida nesta situação.</summary>
+        private static LocalAnalisado ComDescida(SituacaoDaDescida situacao, double comprimentoMm, double sobraMm, int vencidos = 1)
+        {
+            LocalAnalisado local = ComRota(comprimentoMm, sobraMm);
+            return new LocalAnalisado(local.Local, local.Verificacao, local.Trecho1, null, local.Avisos, redes: 1, new DescidaReta(null,
+                situacao, vencidos, null, null, new ObstaculoDaDescida[0], new TuboDaDescida[0], 0, new TuboPedido[0], 0));
+        }
 
         private static string[] Retrato(IEnumerable<LocalAnalisado> locais) => locais.Select(l => FormattableString.Invariant(
             $"{l.Local.Apoio} {l.Local.Face} {l.Local.Centro.X:R} {l.Local.Centro.Y:R} {l.Verificacao.Motivo} {l.ComprimentoMm:R} {l.SobraMm:R}"))
@@ -547,6 +555,42 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void QuemChegaVemAntes()
+        {
+            LocalAnalisado curtoQuePara = ComDescida(SituacaoDaDescida.Para, 1000, 90),
+                longoQueChega = ComDescida(SituacaoDaDescida.ChegaAoFim, 9000, 5);
+            Assert.Equal(new[] { longoQueChega, curtoQuePara }, AnaliseDeShafts.Ordenar(new[] { curtoQuePara, longoQueChega }));
+        }
+
+        [Fact]
+        public void NaoConferidaVemDepoisDeQuemChega()
+        {
+            // Entre os que não chegam vale a ordem de sempre: nem a situação nem quanto cada um desce contam.
+            LocalAnalisado chega = ComDescida(SituacaoDaDescida.ChegaAoFim, 9000, 5),
+                curta = ComDescida(SituacaoDaDescida.NaoConferida, 1000, 90, vencidos: 1),
+                para = ComDescida(SituacaoDaDescida.Para, 2000, 90, vencidos: 2),
+                longa = ComDescida(SituacaoDaDescida.NaoConferida, 3000, 90, vencidos: 3);
+            Assert.Equal(new[] { chega, curta, para, longa }, AnaliseDeShafts.Ordenar(new[] { longa, para, curta, chega }));
+        }
+
+        [Fact]
+        public void SoQuemTemDescidaENaoChegaVaiParaTras()
+        {
+            LocalAnalisado chega = ComDescida(SituacaoDaDescida.ChegaAoFim, 9000, 5),
+                naoDesce = ComDescida(SituacaoDaDescida.NaoDesce, 1000, 90, vencidos: 0),
+                semDescida = ComRota(9500, 5);
+            Assert.Equal(new[] { chega, semDescida, naoDesce }, AnaliseDeShafts.Ordenar(new[] { naoDesce, semDescida, chega }));
+        }
+
+        [Fact]
+        public void ForroContinuaVindoAntesDaDescida()
+        {
+            LocalAnalisado cabeEPara = ComDescida(SituacaoDaDescida.Para, 9000, 5),
+                pedeRebaixoEChega = ComDescida(SituacaoDaDescida.ChegaAoFim, 1000, -10);
+            Assert.Equal(new[] { cabeEPara, pedeRebaixoEChega }, AnaliseDeShafts.Ordenar(new[] { pedeRebaixoEChega, cabeEPara }));
+        }
+
+        [Fact]
         public void MesmaEntradaMesmoResultado()
         {
             PavimentoLido predio = PredioFicticio.Com(ParedeAoNorte());
@@ -644,6 +688,24 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
             Assert.Equal(new[] { "2550 2150 2760 2360", "2550 2400 2760 2610" }, caixas.Take(2));
             Assert.Equal(8, caixas.Length);
+        }
+
+        [Fact]
+        public void ComASaidaAFaceFicaComOLugarQueChega()
+        {
+            // O lugar da parede mais perto da prumada não chega: há um pilar embaixo dele.
+            PavimentoLido predio = PredioFicticio.Com(ParedeAoNorte()), abaixo = Abaixo(PredioFicticio.Com(ParedeAoNorte(),
+                PredioFicticio.Bloco("P2", CategoriaDoPrisma.Pilar, 2000, 5700, 2300, 6000, 0, 3000)));
+            PavimentoDaDescida NaDescida(string nome, PavimentoLido pavimento) =>
+                new PavimentoDaDescida(nome, pavimento, Regioes(null), Regioes(null), new PecaLida[0]);
+            var caminho = new CaminhoDaDescida(NaDescida("Tipo", predio), new[] { NaDescida("Térreo", abaixo) },
+                new SaidaDoEsgoto("Subsolo", -2 * AlturaDoPavimentoMm, noSolo: false), Regioes(null));
+            LocalAnalisado NaFaceSul(CaminhoDaDescida descida) => Analisar(Pedido(predio, descida: descida)).Locais
+                .Single(l => l.Local.Apoio == "W1" && l.Local.Centro.Y < 6000);
+
+            LocalAnalisado maisPerto = NaFaceSul(null), queChega = NaFaceSul(caminho);
+            Assert.True(queChega.Descida.ChegaAoFim);
+            Assert.True(queChega.ComprimentoMm > maisPerto.ComprimentoMm);
         }
 
         [Fact]

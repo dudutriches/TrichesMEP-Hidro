@@ -1525,6 +1525,11 @@ TrichesMEP.Hidro.Core.Shafts.TuboPedido method public special System.Double get_
 TrichesMEP.Hidro.Core.Shafts.TuboPedido method public special System.Double get_ExternoMm()
 TrichesMEP.Hidro.Core.Shafts.TuboPedido method public special TrichesMEP.Hidro.Core.Shafts.RedeDaPrumada get_Rede()
 TrichesMEP.Hidro.Core.Shafts.TuboPedido type sealed extends System.Object
+TrichesMEP.Hidro.Core.Shafts.TubosDaTransicao method public special System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.TuboDaDescida] get_Tubos()
+TrichesMEP.Hidro.Core.Shafts.TubosDaTransicao method public special System.ValueTuple`3[System.Int32,System.Int32,System.Nullable`1[System.Int32]] get_Niveis()
+TrichesMEP.Hidro.Core.Shafts.TubosDaTransicao method public static System.String MotivoParaNaoLevar(TrichesMEP.Hidro.Core.Shafts.LocalAnalisado local)
+TrichesMEP.Hidro.Core.Shafts.TubosDaTransicao method public static TrichesMEP.Hidro.Core.Shafts.TubosDaTransicao De(TrichesMEP.Hidro.Core.Shafts.LocalAnalisado local)
+TrichesMEP.Hidro.Core.Shafts.TubosDaTransicao type sealed extends System.Object
 TrichesMEP.Hidro.Core.Shafts.VaoFechado method public .ctor(TrichesMEP.Hidro.Core.Shafts.LocalDeShaft lugar, System.Collections.Generic.IReadOnlyList`1[System.Int32] donos)
 TrichesMEP.Hidro.Core.Shafts.VaoFechado method public special System.Collections.Generic.IReadOnlyList`1[System.Int32] get_Donos()
 TrichesMEP.Hidro.Core.Shafts.VaoFechado method public special TrichesMEP.Hidro.Core.Shafts.LocalDeShaft get_Lugar()
