@@ -78,8 +78,53 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 Linha(Padrao().Com(Tipo3, vigaDoPiso).Caminho(), RedeDaPrumada.Esgoto));
             AssertNaoLeva("A descida deste lugar não foi conferida.",
                 Linha(Padrao().So(Primeiro, Laje()).Caminho(), RedeDaPrumada.Esgoto)); // sem arquitetura lida
-            AssertNaoLeva("Informe onde o esgoto sai e analise de novo.", Linha(descida: null));
             AssertNaoLeva("Selecione na lista uma linha que parou num pavimento.", null);
+        }
+
+        [Fact]
+        public void SemDescidaDizPorQue()
+        {
+            var reprovado = new LocalAnalisado(Shaft,
+                new VerificacaoDoLocal(MotivoDeDescarte.ForaDaLaje, null, null, Array.Empty<string>()),
+                Array.Empty<Rota>(), null, Array.Empty<string>(), 0);
+            AssertNaoLeva("Este lugar foi reprovado: não há prumada para levar.", reprovado);
+            AssertNaoLeva("A descida deste lugar não foi calculada. Informe onde o esgoto sai, sem Destino, e analise de novo.",
+                Linha(descida: null));
+        }
+
+        [Fact]
+        public void CadeiaAteASaida()
+        {
+            var torre = Padrao().Com(Tipo3, CenarioDoTipo.Chuveiro())
+                .Com(Primeiro, Elemento(CategoriaDoPrisma.PortaOuJanela, 31, 950, 2550, 1850, 2700, 0, 2100))
+                .Com(Terreo, Elemento(CategoriaDoPrisma.Pilar, 41, 1100, 150, 1750, 600, 0, 2850));
+            var noTipo = CenarioDoTipo.Analisar(torre).Locais.First();
+            Assert.Equal(Primeiro, noTipo.Descida.Pavimento);
+            var noPrimeiro = Desviar(noTipo, new Ponto(1400, 200, 0));
+            Assert.Equal(Terreo, noPrimeiro.Descida.Pavimento);
+            var noTerreo = Desviar(noPrimeiro, new Ponto(800, 2500, 0));
+            Assert.True(noTerreo.Descida.ChegaAoFim);
+            Assert.Equal(noTipo.Descida.Caminho.Saida, noTerreo.Descida.Caminho.Saida);
+            Assert.Equal(noTipo.Descida.Tubos.Select(t => t.ExternoMm), noTerreo.Descida.Tubos.Select(t => t.ExternoMm));
+        }
+
+        private static LocalAnalisado Desviar(LocalAnalisado de, Ponto ponto)
+        {
+            var levar = TubosDaTransicao.De(de);
+            var antes = de.Descida.Caminho;
+            int i = levar.Niveis.Analisado;
+            var caminho = new CaminhoDaDescida(antes.Pavimentos[i], antes.Pavimentos.Skip(i + 1).ToList(),
+                antes.Saida, antes.AreasSemTubo);
+            var prumadas = levar.Tubos.Select(t => new PrumadaDeEntrada(TextoDeShafts.DaRede(t.Rede), t.Rede, t.Centro,
+                t.DnMm, t.ExternoMm, null)).ToList();
+            var alturas = new AlturasInformadas(2500, null, false, false);
+            var pedido = new PedidoDeAnalise(caminho.Analisado.Pavimento, null, alturas, null, prumadas,
+                DimensoesDoShaft.Sugerir(prumadas), AnaliseDeShafts.DescidaPadraoMm, caminho.Analisado.AreasSemShaft,
+                caminho.AreasSemTubo, Array.Empty<RegiaoEmPlanta>(), Array.Empty<ShaftExistente>(), new[] { ponto },
+                Array.Empty<string>(), descida: caminho);
+            var linha = Assert.Single(AnaliseDeShafts.Executar(pedido, null, default).Locais, l => l.Local.DoUsuario);
+            Assert.True(linha.Viavel, TextoDeShafts.DoMotivo(linha));
+            return linha;
         }
 
         /// <summary>Sob o analisado, a torre tem o Tipo 2, o Primeiro e o Térreo. O −1 é o analisado de antes, e o que vem depois do

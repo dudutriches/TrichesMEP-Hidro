@@ -36,6 +36,13 @@ namespace TrichesMEP.Hidro.Janelas
 
         internal IReadOnlyList<CampoDeNumero> Campos => new[] { _peDireito, _ateALaje };
 
+        internal void Limpar()
+        {
+            _peDireito.Limpar();
+            _ateALaje.Limpar();
+            _peDireitoEmTodo.IsChecked = _lajeEmTodo.IsChecked = false;
+        }
+
         /// <summary>O que o usuário digitou. Exige os campos válidos.</summary>
         internal AlturasInformadas Informadas => new AlturasInformadas(_peDireito.Valor, _ateALaje.Valor,
             _peDireitoEmTodo.IsChecked == true, _lajeEmTodo.IsChecked == true);

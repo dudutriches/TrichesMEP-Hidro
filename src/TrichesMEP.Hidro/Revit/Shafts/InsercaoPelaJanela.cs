@@ -50,17 +50,20 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         /// <summary>O modelo muda por obra da própria sessão: enquanto isso a análise e a leitura continuam valendo.</summary>
         internal bool Inserindo { get; private set; }
 
+        /// <summary>Antes de inserir ou levar, confira também os vínculos que podem ter mudado sem aviso.</summary>
+        internal bool ConferirAnalise()
+        {
+            if (_pedidos.AindaVale()) return true;
+            _pedidos.Esquecer();
+            return false;
+        }
+
         /// <summary>Só roda no contexto da API.</summary>
         internal void Inserir()
         {
             var relogio = Stopwatch.StartNew();
             IReadOnlyList<ElementId> ids = null;
-            InserirMarcados(() =>
-            {
-                if (_pedidos.AindaVale()) return true;
-                _pedidos.Esquecer();
-                return false;
-            }, marcados =>
+            InserirMarcados(ConferirAnalise, marcados =>
             {
                 // Apagar o nível desatualiza a análise: se a sessão não percebeu, a recusa é a mesma.
                 Level nivel = _doc.GetElement(Analise.Analisado) as Level

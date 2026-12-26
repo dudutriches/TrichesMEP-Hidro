@@ -15,7 +15,8 @@ namespace TrichesMEP.Hidro.Janelas
     {
         SelecionarPrumadas, AdicionarPonto, LimparPrumadas,
         SelecionarSemShaft, LimparSemShaft, SelecionarSemTubo, LimparSemTubo, SelecionarDestino, LimparDestino,
-        LerAlturas, Analisar, CancelarCalculo, MeuPonto, LimparPontos, Inserir, Fechar, ClicarAparelho, LimparAparelhos
+        LerAlturas, Analisar, CancelarCalculo, MeuPonto, LimparPontos, Inserir, Fechar, ClicarAparelho, LimparAparelhos,
+        LevarParaATransicao
     }
 
     /// <summary>A janela do Analisar Shafts, ao lado da planta e sem bloquear o Revit. Não chama o Revit: mostra o que recebe,
@@ -33,7 +34,8 @@ namespace TrichesMEP.Hidro.Janelas
         private readonly DetalhesDoResultado _detalhes;
         private readonly ScrollViewer _rolagemDosDetalhes;
         private readonly RowDefinition _alturaDaLista = new RowDefinition(), _alturaDosDetalhes = new RowDefinition();
-        private readonly Button _inserir;
+        private readonly Button _inserir, _levar;
+        private readonly TextBlock _nota = BlocoDeTexto.Nota();
         private ResultadoDaAnalise _resultado;
         private LocalAnalisado _selecionado;
         private int _pontos;
@@ -67,6 +69,9 @@ namespace TrichesMEP.Hidro.Janelas
             });
             _rolagemDosDetalhes = Rolagem(new ScrollViewer { IsTabStop = true }, _detalhes); // no teclado, rola com o foco nela
             AutomationProperties.SetName(_rolagemDosDetalhes, "Detalhes do resultado");
+            _levar = GrupoDeEscolha.BotaoPequeno("Levar para a transição", () => Pedir(AcaoDaJanelaShafts.LevarParaATransicao));
+            _levar.Margin = new Thickness(0, 0, 8, 0);
+            ToolTipService.SetShowOnDisabled(_levar, true);
             _inserir = new Button { Margin = new Thickness(0, 0, 8, 0) };
             _inserir.Click += (_, __) => Pedir(AcaoDaJanelaShafts.Inserir);
             Content = Montar();
@@ -124,6 +129,12 @@ namespace TrichesMEP.Hidro.Janelas
 
         internal void MostrarAparelhos(IReadOnlyList<int> niveis) => Atualizar(() => _ajustes.NiveisDosAparelhos = niveis);
 
+        internal void NaTransicao(int analisado, int acima, int? abaixo)
+        {
+            _estado.EsquecerResultado();
+            Atualizar(() => _ajustes.NaTransicao(analisado, acima, abaixo));
+        }
+
         /// <summary>Nulas sem leitura.</summary>
         internal void MostrarAlturas(AlturasDoPavimento analisado, AlturasDoPavimento abaixo) =>
             Atualizar(() => _ajustes.MostrarAlturas(analisado, abaixo));
@@ -148,10 +159,15 @@ namespace TrichesMEP.Hidro.Janelas
 
             _ajustes.IsEnabled = _estado.PodeAnalisar;
             _ajustes.LigarLeitura(_estado.Fase == FaseDaAnalise.ComResultado ? _resultado?.Resumo : null);
+            _nota.Text = (_resultado == null ? _ajustes.PorAparelho : _lista == _lugares)
+                ? "A análise por aparelho não traça os ramais. Confira a descida, as bolsas e a fixação dos tubos."
+                : "O comprimento não inclui ventilação do desvio, inspeção nem dimensionamento do tubo. " +
+                    "A rota é um estudo: as curvas e as conexões se conferem no lançamento.";
             _barra.Mostrar(_estado, _ajustes.MotivoParaNaoAnalisar, Situacao(marcados), _pontos, !faltaInserir);
             _inserir.Content = $"Inserir marcados ({marcados})";
             BotoesDasJanelas.Ligar(_inserir, _estado.PodeInserir && marcados > 0, _lista);
             _inserir.Style = faltaInserir ? BotoesDasJanelas.Primario : BotoesDasJanelas.Secundario;
+            LigarTransicao();
 
             bool comLinhas = _lista.Quantidade > 0;
             _alturaDaLista.Height = comLinhas ? new GridLength(3, GridUnitType.Star) : GridLength.Auto;
@@ -178,7 +194,7 @@ namespace TrichesMEP.Hidro.Janelas
         private void TrocarResultado(ResultadoDaAnalise resultado)
         {
             _resultado = resultado;
-            var proxima = resultado?.Locais.Any(l => l.Lugar != null) == true ? _lugares : _locais;
+            var proxima = resultado?.Resumo != null || resultado?.Locais.Any(l => l.Lugar != null) == true ? _lugares : _locais;
             if (proxima != _lista)
             {
                 _lista.Mostrar(null);
@@ -194,8 +210,18 @@ namespace TrichesMEP.Hidro.Janelas
             LocalAnalisado local = _lista.Selecionado ?? _detalhes.Selecionado;
             if (local == _selecionado) return;
             _selecionado = local;
+            LigarTransicao();
             _detalhes.Detalhar(local);
             Selecionado?.Invoke(local);
+        }
+
+        private void LigarTransicao()
+        {
+            string motivo = _estado.Fase == FaseDaAnalise.Desatualizada ? TextoDeShafts.AnaliseDesatualizada
+                : TubosDaTransicao.MotivoParaNaoLevar(_selecionado);
+            _levar.ToolTip = motivo;
+            AutomationProperties.SetHelpText(_levar, motivo ?? "");
+            BotoesDasJanelas.Ligar(_levar, _estado.PodeInserir && motivo == null, _lista);
         }
 
         private string Situacao(int marcados) => _estado.Fase switch
@@ -236,11 +262,11 @@ namespace TrichesMEP.Hidro.Janelas
             fechar.Click += (_, __) => Close();
             var botoes = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right,
                 Margin = new Thickness(0, 8, 0, 0) };
+            botoes.Children.Add(_levar);
             botoes.Children.Add(_inserir);
             botoes.Children.Add(fechar);
             var rodape = new StackPanel();
-            rodape.Children.Add(BlocoDeTexto.Nota("O comprimento não inclui ventilação do desvio, inspeção nem dimensionamento do tubo. " +
-                "A rota é um estudo: as curvas e as conexões se conferem no lançamento."));
+            rodape.Children.Add(_nota);
             rodape.Children.Add(botoes);
 
             var grade = new Grid { Margin = new Thickness(16, 12, 16, 12) };

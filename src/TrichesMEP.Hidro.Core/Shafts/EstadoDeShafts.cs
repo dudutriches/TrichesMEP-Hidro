@@ -46,6 +46,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
             else Fase = _mudouNoCalculo ? FaseDaAnalise.Desatualizada : FaseDaAnalise.ComResultado;
         }
 
+        /// <summary>Ao seguir para outro pavimento, a lista do anterior deixa de servir até para consulta.</summary>
+        public void EsquecerResultado()
+        {
+            if (PodeAnalisar) Fase = FaseDaAnalise.SemResultado;
+        }
+
         public void Encerrar() => Fase = FaseDaAnalise.Encerrada;
     }
 }

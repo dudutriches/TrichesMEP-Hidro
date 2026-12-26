@@ -86,6 +86,8 @@ namespace TrichesMEP.Hidro.Janelas
         /// <summary>Tira a nota até a saída se perder outra vez: quem quer ficar em "Não informado" não tem o que trocar.</summary>
         internal void EsquecerSaidaPerdida() => BlocoDeTexto.Trocar(_avisoDaSaida, null);
 
+        internal void NaTransicao(int analisado, int acima, int? abaixo) => MostrarNiveis(_niveis, analisado, acima, abaixo);
+
         internal void MostrarNiveis(IReadOnlyList<(int Id, string Nome, double NivelMm)> niveis, int analisado, int? acima,
             int? abaixo) => Montar(() =>
         {

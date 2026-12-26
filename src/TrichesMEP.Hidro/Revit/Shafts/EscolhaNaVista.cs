@@ -33,17 +33,27 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         };
 
         private readonly UIDocument _ui;
-        private readonly Document _doc;
+        private Document _doc => _ui.Document;
         private readonly JanelaShafts _janela;
         private readonly List<ElementId> _tubos = new List<ElementId>();
-        private readonly List<(RedeDaPrumada Rede, double DnMm, Ponto Ponto)> _pontos =
-            new List<(RedeDaPrumada, double, Ponto)>();
+        private readonly List<(RedeDaPrumada Rede, double DnMm, double? ExternoMm, Ponto Ponto)> _pontos =
+            new List<(RedeDaPrumada, double, double?, Ponto)>();
         private readonly List<Ponto> _meusPontos = new List<Ponto>();
         private readonly List<(int Nivel, TipoDeAparelho Tipo, Ponto Ponto)> _aparelhos = new List<(int, TipoDeAparelho, Ponto)>();
         private readonly Dictionary<PapelDaRegiao, List<ElementId>> _regioes =
             Nomes.Keys.ToDictionary(papel => papel, papel => new List<ElementId>());
 
-        internal EscolhaNaVista(UIDocument ui, JanelaShafts janela) { _ui = ui; _doc = ui.Document; _janela = janela; }
+        internal EscolhaNaVista(UIDocument ui, JanelaShafts janela) { _ui = ui; _janela = janela; }
+
+        /// <summary>Os pontos trazidos da descida já têm o diâmetro externo. As regiões sem shaft e os aparelhos ficam.</summary>
+        internal void TrocarPorPontos(IReadOnlyList<TuboDaDescida> tubos)
+        {
+            _tubos.Clear();
+            _pontos.Clear();
+            _meusPontos.Clear();
+            _regioes[PapelDaRegiao.Destino].Clear();
+            foreach (TuboDaDescida tubo in tubos) _pontos.Add((tubo.Rede, tubo.DnMm, tubo.ExternoMm, tubo.Centro));
+        }
 
         /// <summary>Os lugares que o usuário quer analisar.</summary>
         internal IReadOnlyList<Ponto> MeusPontos => _meusPontos;
@@ -67,7 +77,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                     // A rede e o DN são os da janela no momento do clique.
                     EscolhasDoUsuario daJanela = _janela.Escolhas ??
                         throw new InvalidOperationException(_janela.MotivoParaNaoAnalisar);
-                    return NaPlanta(() => Somar(_pontos, new[] { (daJanela.RedeDoPonto, daJanela.DnDoPontoMm,
+                    return NaPlanta(() => Somar(_pontos, new[] { (daJanela.RedeDoPonto, daJanela.DnDoPontoMm, (double?)null,
                         Clicar("Clique onde a prumada chega pela laje de cima")) }));
                 case AcaoDaJanelaShafts.MeuPonto:
                     return NaPlanta(() => Somar(_meusPontos,
@@ -118,7 +128,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                 _tubos.Select(id => Tubo((Pipe)_doc.GetElement(id), nivelDeCimaPes)).ToList(), nivelDeCimaPes * Medida.MmPorPe,
                 declividadePercentual);
             IEnumerable<PrumadaDeEntrada> dosPontos = _pontos.Select((p, i) => new PrumadaDeEntrada(
-                $"{TextoDeShafts.DaRede(p.Rede)}, ponto {i + 1}", p.Rede, p.Ponto, p.DnMm, null, declividadePercentual));
+                $"{TextoDeShafts.DaRede(p.Rede)}, ponto {i + 1}", p.Rede, p.Ponto, p.DnMm, p.ExternoMm, declividadePercentual));
             return (dosTubos.Concat(dosPontos).ToList(), avisos);
         }
 

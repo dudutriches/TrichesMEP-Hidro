@@ -83,7 +83,7 @@ namespace TrichesMEP.Hidro.Janelas
         /// <summary>Nulo enquanto a sessão não mostra os níveis.</summary>
         internal string NivelAnalisado => _niveis.Analisado?.ToString();
         internal IReadOnlyList<int> NiveisDosAparelhos { private get; set; } = Array.Empty<int>();
-        private bool PorAparelho => _prumadasEscolhidas.Count == 0 && _niveis.Saida != null;
+        internal bool PorAparelho => _prumadasEscolhidas.Count == 0 && _niveis.Saida != null;
 
         /// <summary>Nulas com um nível por escolher ou algum campo inválido.</summary>
         internal EscolhasDoUsuario Escolhas
@@ -148,6 +148,16 @@ namespace TrichesMEP.Hidro.Janelas
             _niveis.MostrarPavimentos(contados);
 
         internal void EsquecerSaidaPerdida() => _niveis.EsquecerSaidaPerdida();
+
+        internal void NaTransicao(int analisado, int acima, int? abaixo)
+        {
+            _niveis.NaTransicao(analisado, acima, abaixo);
+            _largura.Limpar();
+            _profundidade.Limpar();
+            _analisado.Limpar();
+            _abaixo.Limpar();
+            MostrarAlturas(null, null);
+        }
 
         internal void MostrarFontes(IReadOnlyList<(string Id, string Nome, PapelDaFonte Sugerido)> fontes) => _niveis.MostrarFontes(fontes);
 

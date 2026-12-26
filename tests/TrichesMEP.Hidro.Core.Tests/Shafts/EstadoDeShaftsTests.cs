@@ -27,6 +27,16 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             return estado.Fase;
         }
 
+        [Theory]
+        [InlineData(SemResultado, SemResultado)]
+        [InlineData(ComResultado, SemResultado)]
+        [InlineData(Desatualizada, SemResultado)]
+        [InlineData(Calculando, Calculando)]
+        [InlineData(Cancelando, Cancelando)]
+        [InlineData(Encerrada, Encerrada)]
+        public void TransicaoSoEsqueceOResultadoComASessaoLivre(FaseDaAnalise de, FaseDaAnalise para) =>
+            Assert.Equal(para, Depois(de, e => e.EsquecerResultado()));
+
         // Colunas: Iniciar, Cancelar, Mudou, Terminar com resultado, Terminar sem resultado.
         [Theory]
         [InlineData(SemResultado, Calculando, SemResultado, SemResultado, SemResultado, SemResultado)]

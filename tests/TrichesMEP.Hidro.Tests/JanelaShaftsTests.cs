@@ -1104,6 +1104,156 @@ namespace TrichesMEP.Hidro.Tests
 
         private const string MostrarPerto = "Mostrar 2 perto de shaft de banheiro";
 
+        private const string Levar = "Levar para a transição";
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void LevarSoLigaNaLinhaQueParou(bool porAparelho) => NaTorre(janela =>
+        {
+            if (porAparelho) PorAparelho(janela);
+            LocalAnalisado Linha(int i) => porAparelho ? DoTipo(i, i) : QueDesce($"Pilar {i}", i);
+            janela.Mostrar(Resultado(new[] { Linha(1), Linha(4) }));
+            var levar = janela.Botao(Levar);
+            Assert.False(levar.IsEnabled);
+            Assert.True(ToolTipService.GetShowOnDisabled(levar));
+            janela.Selecionar(janela.Lista, 1);
+            Assert.False(levar.IsEnabled);
+            Assert.Equal(TubosDaTransicao.MotivoParaNaoLevar(Linha(4)), levar.ToolTip);
+            janela.Selecionar(janela.Lista, 0);
+            janela.Clicar(levar);
+            Assert.Equal("LevarParaATransicao", Assert.Single(janela.Pedidos));
+            janela.Estado.Mudou();
+            janela.Chamar("MostrarEstado");
+            Assert.False(levar.IsEnabled);
+            Assert.Equal(TextoDeShafts.AnaliseDesatualizada, levar.ToolTip);
+        });
+
+        [Fact]
+        public void TransicaoCabeNaLarguraMinima() => EmSta(() =>
+        {
+            using (var janela = new Janela(MenorAltura))
+            {
+                janela.Raiz.Width = janela.Alvo.MinWidth - 16 - janela.Raiz.Margin.Left - janela.Raiz.Margin.Right;
+                janela.Mostrar(Resultado(new[] { DoTipo(1, 2) }));
+                janela.Clicar(janela.Caixa(0));
+                Rect levar = janela.Area(janela.Botao(Levar)), inserir = janela.Area(janela.Inserir);
+                Assert.InRange(levar.Left, 0, inserir.Left);
+                Assert.True(levar.Right <= inserir.Left);
+                Assert.InRange(janela.Area(janela.Botao("Fechar")).Right, inserir.Right, janela.Raiz.ActualWidth);
+                Assert.InRange(levar.Bottom, 1, janela.Raiz.ActualHeight);
+            }
+        });
+
+        private static Type DaSessao(string nome) =>
+            Repositorio.Produto("TrichesMEP.Hidro").GetType("TrichesMEP.Hidro.Revit.Shafts." + nome, true);
+
+        private static object EscolhaDaVista(Janela janela) => Activator.CreateInstance(DaSessao("EscolhaNaVista"), Membros, null,
+            new object[] { null, janela.Alvo }, null);
+
+        private static string LevarLinha(Janela janela, object escolha, LocalAnalisado local, bool aindaVale = true) =>
+            (string)DaSessao("TransicaoDoShaft").GetMethod("Levar", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null,
+                new object[] { janela.Estado, janela.Alvo, escolha, local, new[] { 5, 4, 3, 2 }, new Func<bool>(() => aindaVale) });
+
+        [Fact]
+        public void LevarLimpaOQueEraDoOutroPavimento() => NaTorre(janela =>
+        {
+            PorAparelho(janela);
+            janela.Chamar("MostrarAreas", 2, 1, 1, 0);
+            janela.Chamar("MostrarPontos", 2);
+            janela.Digitar("Largura (m)", "0,9");
+            janela.Digitar("Profundidade (m)", "0,2");
+            janela.Digitar("Pé-direito do pavimento analisado (m)", "2,7");
+            janela.Clicar(janela.Controle<CheckBox>("Usar em todo o pavimento: Pé-direito do pavimento analisado"));
+            janela.Digitar("Altura até a laje do pavimento de baixo (m)", "3");
+            var linha = DoTipo(1, 3);
+            janela.Mostrar(Resultado(new[] { linha }));
+            janela.Selecionar(janela.Lista, 0);
+            object escolha = EscolhaDaVista(janela);
+            var pontos = (List<Ponto>)Janela.Ler(escolha, "MeusPontos");
+            pontos.Add(new Ponto(1000, 1000, 0));
+            var regioes = (System.Collections.IDictionary)escolha.GetType().GetField("_regioes", Membros).GetValue(escolha);
+            System.Collections.IList Grupo(string papel) =>
+                (System.Collections.IList)regioes[Enum.Parse(DaSessao("PapelDaRegiao"), papel)];
+            var elemento = Activator.CreateInstance(Repositorio.Produto("RevitAPI").GetType("Autodesk.Revit.DB.ElementId"), 42);
+            Grupo("Destino").Add(elemento);
+            Grupo("SemShaft").Add(elemento);
+            Assert.Equal("Abra uma planta de piso de Térreo e clique em Analisar.", LevarLinha(janela, escolha, linha));
+            janela.Atualizar();
+            Assert.Empty(pontos);
+            Assert.Empty(Grupo("Destino"));
+            Assert.Single(Grupo("SemShaft"));
+            Assert.Equal(2, janela.Escolha<int>("Analisado"));
+            Assert.Equal(3, janela.Escolha<int>("Acima"));
+            Assert.Equal(1, janela.Escolha<int?>("Abaixo"));
+            Assert.Equal("teto: Subsolo", SaidaEm(janela));
+            Assert.Null(janela.Escolha<double?>("LarguraDigitadaMm"));
+            Assert.Null(janela.Escolha<double?>("ProfundidadeDigitadaMm"));
+            Assert.Null(PeDireitoMm(janela.Escolha<AlturasInformadas>("AlturasDoAnalisado")));
+            Assert.False(janela.Controle<CheckBox>("Usar em todo o pavimento: Pé-direito do pavimento analisado").IsChecked);
+            Assert.Empty(janela.Controle<TextBox>("Altura até a laje do pavimento de baixo (m)").Text);
+            Assert.Equal(FaseDaAnalise.SemResultado, janela.Estado.Fase);
+            Assert.Null(janela.Selecionados.Last());
+            Assert.Empty(janela.Lista.Items);
+            Assert.Contains("Sem shaft: 2", janela.Texto);
+            Assert.Contains("Sem shaft e sem tubo: 1", janela.Texto);
+            Assert.Equal("ARQ", janela.Controle<ComboBox>("Arquitetura").SelectedItem.ToString());
+            var (tubos, _) = ((IReadOnlyList<PrumadaDeEntrada>, IReadOnlyList<string>))escolha.GetType()
+                .GetMethod("Prumadas", Membros).Invoke(escolha, new object[] { 0d, null });
+            var tubo = Assert.Single(tubos);
+            Assert.Equal(101.6, tubo.DiametroExternoDoDesvioMm);
+            Assert.Equal(linha.Local.Centro, tubo.Ponto);
+        });
+
+        [Fact]
+        public void AparelhosClicadosFicam() => NaTorre(janela =>
+        {
+            PorAparelho(janela);
+            object escolha = EscolhaDaVista(janela);
+            var cliques = (List<(int, TipoDeAparelho, Ponto)>)escolha.GetType().GetField("_aparelhos", Membros).GetValue(escolha);
+            cliques.Add((5, TipoDeAparelho.Lavabo, new Ponto(2000, 3000, 0)));
+            var linha = DoTipo(1, 1);
+            janela.Mostrar(Resultado(new[] { linha }));
+            LevarLinha(janela, escolha, linha);
+            janela.Chamar("MostrarAparelhos", Janela.Ler(escolha, "NiveisDosAparelhos"));
+            Assert.Contains("Clicados: 0", janela.Texto);
+            janela.Escolher("Nível analisado", "Tipo 3");
+            Assert.Contains("Clicados: 1", janela.Texto);
+            Assert.Equal((5, TipoDeAparelho.Lavabo, new Ponto(2000, 3000, 0)), Assert.Single(cliques));
+        });
+
+        [Theory]
+        [InlineData(RedeDaPrumada.Pluvial, " Fora do shaft: Pluvial. Se ele desce por aqui, clique o ponto dele.")]
+        [InlineData(RedeDaPrumada.Ventilacao, "")]
+        public void TuboQueNaoCoubeEAvisado(RedeDaPrumada rede, string complemento) => NaTorre(janela =>
+        {
+            PorAparelho(janela);
+            var origem = DoTipo(1, 1);
+            var d = origem.Descida;
+            var descida = new DescidaReta(Caminho, d.Situacao, d.Vencidos, d.Pavimento, d.Obstaculo, d.Avisos, d.Tubos, 0,
+                new[] { new TuboPedido(rede, 100, 101.6, true) }, 233.2);
+            var linha = new LocalAnalisado(origem.Local, origem.Verificacao, origem.Trecho1, null, origem.Avisos, 1, descida, origem.Lugar);
+            janela.Mostrar(Resultado(new[] { linha }));
+            Assert.Equal("Abra uma planta de piso de Tipo 2 e clique em Analisar." + complemento,
+                LevarLinha(janela, EscolhaDaVista(janela), linha));
+        });
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void LevarDepoisDeOModeloMudarPedeOutraAnalise(bool mudou) => NaTorre(janela =>
+        {
+            PorAparelho(janela);
+            var linha = DoTipo(1, 2);
+            janela.Mostrar(Resultado(new[] { linha }));
+            if (mudou) janela.Estado.Mudou();
+            var erro = Assert.Throws<TargetInvocationException>(() => LevarLinha(janela, EscolhaDaVista(janela), linha, mudou));
+            Assert.Equal(TextoDeShafts.AnaliseDesatualizada, erro.InnerException.Message);
+            Assert.Equal(5, janela.Escolha<int>("Analisado"));
+            Assert.Equal(FaseDaAnalise.Desatualizada, janela.Estado.Fase);
+            Assert.Single(janela.Lista.Items.Cast<object>());
+        });
+
         private static LocalAnalisado DoTipo(int numero, int vencidos = 4, bool segunda = false, bool perto = false,
             string inserido = null, string aviso = null, bool dividida = false)
         {
@@ -1160,6 +1310,8 @@ namespace TrichesMEP.Hidro.Tests
         public void RecolhidosAtrasDaCaixa() => NaJanela(janela =>
         {
             janela.Mostrar(ComRecolhidos());
+            Assert.Contains("A análise por aparelho não traça os ramais.", janela.Texto);
+            Assert.DoesNotContain("O comprimento não inclui", janela.Texto);
             var caixa = janela.Controle<CheckBox>(MostrarPerto);
             Assert.False(caixa.IsChecked);
             Assert.Equal(new[] { "Chuveiro 1", "Chuveiro 2" }, janela.NomesNaLista);

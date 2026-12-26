@@ -33,7 +33,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 SituacaoDaDescida.ChegaAoFim => "Este lugar chega reto à saída: não há transição.",
                 SituacaoDaDescida.NaoDesce => "Este lugar não desce da laje do pavimento.",
                 SituacaoDaDescida.NaoConferida => "A descida deste lugar não foi conferida.",
-                _ => "Informe onde o esgoto sai e analise de novo.",
+                _ when !local.Viavel => "Este lugar foi reprovado: não há prumada para levar.",
+                _ => "A descida deste lugar não foi calculada. Informe onde o esgoto sai, sem Destino, e analise de novo.",
             };
 
         /// <summary>Recusa com <see cref="InvalidOperationException"/> e o texto de <see cref="MotivoParaNaoLevar"/>.</summary>

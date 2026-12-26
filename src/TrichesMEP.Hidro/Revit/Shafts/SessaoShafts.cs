@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Windows.Threading;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Events;
@@ -165,6 +166,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                 case AcaoDaJanelaShafts.Analisar: Analisar(); break;
                 case AcaoDaJanelaShafts.MeuPonto: if (Escolher(acao)) Analisar(); break;
                 case AcaoDaJanelaShafts.Inserir: _insercao.Inserir(); break;
+                case AcaoDaJanelaShafts.LevarParaATransicao: LevarParaATransicao(); break;
                 default: Escolher(acao); break;
             }
         }
@@ -183,6 +185,15 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             var (conta, prumadas, analisado, abaixo, plantas) = _pedidos.Montar();
             if (conta == null) return; // a janela já diz o que falta
             _calculo.Iniciar(conta, resultado => _insercao.Analise = new Analise(prumadas, resultado, analisado, abaixo, plantas));
+        }
+
+        private void LevarParaATransicao()
+        {
+            var plantas = _insercao.Analise.Plantas.Select(id => id.IntegerValue).ToList();
+            string mensagem = TransicaoDoShaft.Levar(_estado, _janela, _escolha, _local, plantas, _insercao.ConferirAnalise);
+            _insercao.Analise = null;
+            _pedidos.MostrarEscolhas();
+            Dizer(mensagem);
         }
 
         private void MostrarPrevia()
