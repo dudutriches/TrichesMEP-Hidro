@@ -41,7 +41,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
     }
 
     /// <summary>NaoDesce é não passar da laje do pavimento analisado. NaoConferida é chegar, sem parar antes, a um pavimento sem
-    /// arquitetura lida.</summary>
+    /// arquitetura lida, ou não ter nenhum tubo na conta.</summary>
     public enum SituacaoDaDescida { ChegaAoFim, Para, NaoDesce, NaoConferida }
 
     /// <summary>Até onde os tubos de um shaft descem retos, o que os para e o que eles encontram antes disso.</summary>
@@ -63,7 +63,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public bool ChegaAoFim => Situacao == SituacaoDaDescida.ChegaAoFim;
         /// <summary>Quantas barreiras os tubos cruzam: a laje do analisado e cada pavimento do caminho.</summary>
         public int Vencidos { get; }
-        /// <summary>O pavimento em que a prumada para ou o primeiro sem arquitetura lida. Nulo em quem chega e em quem não desce.</summary>
+        /// <summary>O pavimento em que a prumada para ou o primeiro sem arquitetura lida. Nulo em quem chega, em quem não desce e sem tubo
+        /// na conta.</summary>
         public string Pavimento { get; }
         /// <summary>O que a para. Nulo em quem chega e em quem não foi conferido.</summary>
         public ObstaculoDaDescida Obstaculo { get; }
@@ -83,7 +84,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             (somaMm, externoMm) => somaMm + externoMm + ArranjoDosTubos.FolgaMm);
 
         /// <summary>A descida dos tubos onde eles descem mais. Entre posições que descem igual, valem as de menos avisos e, depois, as
-        /// mais perto do ponto dado.</summary>
+        /// mais perto do ponto dado. Quem chama recusa antes o shaft em que os obrigatórios não cabem nem encostados.</summary>
         /// <param name="tubos">Na ordem em que entram e em que escolhem o lugar.</param>
         /// <param name="perto">O ponto do aparelho. Sem um, o centro do shaft.</param>
         public static DescidaReta NaMelhorPosicao(LocalDeShaft shaft, IReadOnlyList<TuboPedido> tubos, Ponto perto,
@@ -95,6 +96,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             List<TuboPedido> naConta = tubos.Where(t => EntraNaConta(t.Rede, ventilacaoAte)).ToList();
             // O obrigatório entra sempre: o lugar dele fica guardado, mesmo quando vem depois na lista.
             List<double> externosMm = naConta.Where(t => !t.SoSeCouber).Select(t => t.ExternoMm).ToList();
+            if (externosMm.Sum() > shaft.Dimensoes.LarguraMm + Medida.Epsilon)
+                throw new ArgumentException("Os tubos obrigatórios não cabem no shaft, nem encostados.", nameof(tubos));
             List<TuboPedido> entram = new List<TuboPedido>(), deFora = new List<TuboPedido>();
             foreach (TuboPedido tubo in naConta)
             {
@@ -124,6 +127,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 new DescidaReta(caminho, situacao, vencidos, pavimento, obstaculo, avisos.OrderBy(a => a.Motivo).ToList(), naConta,
                     ventilacaoAte, deFora, comprimentoParaTodosMm);
 
+            // Sem tubo na conta, nada foi conferido.
+            if (naConta.Count == 0) return Resultado(SituacaoDaDescida.NaoConferida, 0, null, null);
             for (int i = 0; i < barreiras.Count; i++)
             {
                 // A ventilação acaba no pavimento do aparelho mais baixo, com a laje dele.

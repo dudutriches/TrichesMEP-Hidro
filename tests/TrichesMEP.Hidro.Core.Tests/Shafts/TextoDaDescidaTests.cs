@@ -27,9 +27,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
         private static DescidaReta Descida(SituacaoDaDescida situacao, string pavimento = null, ObstaculoDaDescida obstaculo = null,
             ObstaculoDaDescida[] avisos = null, TuboDaDescida[] tubos = null, int ventilacaoAte = 0, TuboPedido[] deFora = null,
-            CaminhoDaDescida caminho = null) => new DescidaReta(caminho ?? AteOTeto, situacao, 3, pavimento, obstaculo,
-                avisos ?? new ObstaculoDaDescida[0], tubos ?? new[] { Tubo(RedeDaPrumada.Esgoto, 1689.2) }, ventilacaoAte,
-                deFora ?? new TuboPedido[0], 344.8);
+            CaminhoDaDescida caminho = null, double comprimentoParaTodosMm = 344.8) => new DescidaReta(caminho ?? AteOTeto, situacao,
+                3, pavimento, obstaculo, avisos ?? new ObstaculoDaDescida[0], tubos ?? new[] { Tubo(RedeDaPrumada.Esgoto, 1689.2) },
+                ventilacaoAte, deFora ?? new TuboPedido[0], comprimentoParaTodosMm);
 
         private static DescidaReta Para(MotivoDaDescida motivo, string peca, TuboPedido[] deFora = null) =>
             Descida(SituacaoDaDescida.Para, Terreo, Aviso(motivo, peca, null, Terreo), deFora: deFora);
@@ -73,6 +73,11 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [InlineData(MotivoDaDescida.Estrutura, "elemento 5 (EST)", "elemento 5")]
         [InlineData(MotivoDaDescida.Estrutura, "pilar 12, parte 2 (EST (revisão 2))", "pilar 12, parte 2")] // fonte com parênteses
         [InlineData(MotivoDaDescida.LongeDaParede, null, "longe de parede")]
+        [InlineData(MotivoDaDescida.Porta, "", "porta na frente")] // sem peça, o nome do motivo
+        [InlineData(MotivoDaDescida.Janela, null, "janela na frente")]
+        [InlineData(MotivoDaDescida.Escada, "", "escada")]
+        [InlineData(MotivoDaDescida.Louca, null, "louça")]
+        [InlineData(MotivoDaDescida.Estrutura, "", "estrutura")]
         public void OQueParaSaiSemAFonte(MotivoDaDescida motivo, string peca, string esperado)
         {
             Assert.Equal(esperado, TextoDaDescida.Motivo(Para(motivo, peca)));
@@ -101,7 +106,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             TuboPedido[] oPluvial = DeFora(RedeDaPrumada.Pluvial);
             const string cabeUm = "confira: cabe 1 de 2 tubos; ficou de fora o pluvial";
             Assert.Equal(cabeUm, TextoDaDescida.Motivo(Descida(SituacaoDaDescida.ChegaAoFim, deFora: oPluvial)));
-            Assert.Equal(cabeUm + "; confira: fora da laje (Térreo)", TextoDaDescida.Motivo(Descida(SituacaoDaDescida.ChegaAoFim,
+            Assert.Equal(cabeUm + "; fora da laje (Térreo)", TextoDaDescida.Motivo(Descida(SituacaoDaDescida.ChegaAoFim,
                 avisos: new[] { Aviso(MotivoDaDescida.ForaDaLaje, null, null, Terreo) }, deFora: oPluvial)));
             Assert.Equal(cabeUm + "; porta 30 na frente", TextoDaDescida.Motivo(Para(MotivoDaDescida.Porta, "porta 30 (ARQ)", oPluvial)));
             Assert.Equal(cabeUm + "; arquitetura não lida em Primeiro", TextoDaDescida.Motivo(NaoConferida(oPluvial)));
@@ -125,14 +130,21 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Theory]
         [InlineData(MotivoDaDescida.PoucaFolga, "viga 7 (EST)", 12.0, "folga de 1,2 cm até viga 7 (Térreo)")]
         [InlineData(MotivoDaDescida.PoucaFolga, "viga 7 (EST)", 12.96, "folga de 1,2 cm até viga 7 (Térreo)")] // para baixo
+        [InlineData(MotivoDaDescida.PoucaFolga, "viga 7 (EST)", 11.9999999999, "folga de 1,2 cm até viga 7 (Térreo)")] // ruído
         [InlineData(MotivoDaDescida.PoucaFolga, "viga 7 (EST)", 0.0, "folga de 0 cm até viga 7 (Térreo)")]
         [InlineData(MotivoDaDescida.DentroDaParede, "parede 12 (ARQ)", 50.0, "5 cm em parede 12 (Térreo)")]
         [InlineData(MotivoDaDescida.DentroDaParede, "parede 12 (ARQ)", 50.04, "5,1 cm em parede 12 (Térreo)")] // para cima
+        [InlineData(MotivoDaDescida.DentroDaParede, "parede 12 (ARQ)", 50.0000000001, "5 cm em parede 12 (Térreo)")] // ruído
         [InlineData(MotivoDaDescida.VidroDeBox, "vidro de box 9 (ARQ)", null, "vidro de box 9 (Térreo)")]
         [InlineData(MotivoDaDescida.Bancada, "bancada 31 (ARQ)", null, "bancada 31 (Térreo)")]
         [InlineData(MotivoDaDescida.ForaDaLaje, null, null, "fora da laje (Térreo)")]
         [InlineData(MotivoDaDescida.VigaNoSolo, "viga 7 (EST)", 30.8, "viga 7 no piso de Térreo: o tubo entra 3,1 cm nela")]
         [InlineData(MotivoDaDescida.EstruturaNaoLida, null, null, "estrutura não lida em Térreo")]
+        [InlineData(MotivoDaDescida.PoucaFolga, "", 12.0, "folga de 1,2 cm até estrutura (Térreo)")] // sem peça, o nome do motivo
+        [InlineData(MotivoDaDescida.DentroDaParede, null, 50.0, "5 cm em parede (Térreo)")]
+        [InlineData(MotivoDaDescida.VidroDeBox, "", null, "vidro de box (Térreo)")]
+        [InlineData(MotivoDaDescida.Bancada, null, null, "bancada (Térreo)")]
+        [InlineData(MotivoDaDescida.VigaNoSolo, "", 30.8, "viga no piso de Térreo: o tubo entra 3,1 cm nela")]
         public void AvisoNumPavimento(MotivoDaDescida motivo, string peca, double? medidaMm, string esperado) =>
             Assert.Equal("confira: " + esperado, TextoDaDescida.Motivo(Chega(Aviso(motivo, peca, medidaMm, Terreo))));
 
@@ -169,6 +181,33 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal("Reto até a saída: solo.", TextoDaDescida.Observacao(Descida(SituacaoDaDescida.ChegaAoFim, caminho: AteOSolo)));
             Assert.Equal("Não desce: viga 7.", TextoDaDescida.Observacao(NaoDesce(MotivoDaDescida.Estrutura, "viga 7 (EST)")));
             Assert.Equal("Descida não conferida: arquitetura não lida em Primeiro.", TextoDaDescida.Observacao(NaoConferida()));
+            Assert.Equal("Reto até a saída: teto Subsolo. Cabe 1 de 2 tubos; ficou de fora o pluvial.",
+                TextoDaDescida.Observacao(Descida(SituacaoDaDescida.ChegaAoFim, deFora: DeFora(RedeDaPrumada.Pluvial))));
+        }
+
+        [Fact]
+        public void SemTuboNaContaDizPorQue()
+        {
+            DescidaReta SemTubo(int ventilacaoAte, params RedeDaPrumada[] deFora) => Descida(SituacaoDaDescida.NaoConferida,
+                tubos: new TuboDaDescida[0], ventilacaoAte: ventilacaoAte, deFora: DeFora(deFora));
+
+            DescidaReta soVentilacao = SemTubo(ventilacaoAte: 0);
+            Assert.Equal("não conferida", TextoDaDescida.Valor(soVentilacao));
+            Assert.Equal("ventilação sem aparelho embaixo", TextoDaDescida.Motivo(soVentilacao));
+            Assert.Equal(new[]
+            {
+                "Descida não conferida: ventilação sem aparelho embaixo.",
+                "Ventilação fora da conta: nenhum aparelho a até 3 m embaixo. Reserve o lugar dela no shaft.",
+            }, TextoDaDescida.Detalhes(soVentilacao, Shaft));
+
+            DescidaReta nenhumCabe = SemTubo(ventilacaoAte: 2, RedeDaPrumada.Esgoto, RedeDaPrumada.Pluvial);
+            Assert.Equal("confira: cabe 0 de 2 tubos; ficaram de fora o esgoto e o pluvial", TextoDaDescida.Motivo(nenhumCabe));
+            Assert.Equal(new[]
+            {
+                "Descida não conferida. Cabe 0 de 2 tubos; ficaram de fora o esgoto e o pluvial.",
+                "Com 0,35 m de comprimento, cabem todos.",
+            }, TextoDaDescida.Detalhes(nenhumCabe, Shaft));
+            Assert.Equal("confira: cabe 0 de 1 tubo; ficou de fora o esgoto", TextoDaDescida.Motivo(SemTubo(2, RedeDaPrumada.Esgoto)));
         }
 
         private static readonly TuboDaDescida[] PluvialAEsquerda =
@@ -220,11 +259,14 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             ObstaculoDaDescida viga = Aviso(MotivoDaDescida.Estrutura, "viga 7 (EST)", null, Tipo3);
             Assert.Equal(new[]
             {
-                "Não desce: viga 7 (EST).",
-                "Tubos, da esquerda de quem olha para a parede: esgoto a 0,69 m da ponta.",
+                "Não desce: viga 7 (EST). Cabe 1 de 3 tubos; ficaram de fora a ventilação e o pluvial.",
+                "Tubo: esgoto a 0,69 m da ponta esquerda de quem olha para a parede.",
                 "Com 0,35 m de comprimento, cabem todos.",
             }, TextoDaDescida.Detalhes(Descida(SituacaoDaDescida.NaoDesce, null, viga, ventilacaoAte: 2,
                 deFora: DeFora(RedeDaPrumada.Ventilacao, RedeDaPrumada.Pluvial)), Shaft));
+            // o ruído da soma não sobe um centímetro
+            Assert.Contains("Com 0,34 m de comprimento, cabem todos.", TextoDaDescida.Detalhes(Descida(SituacaoDaDescida.ChegaAoFim,
+                deFora: DeFora(RedeDaPrumada.Pluvial), comprimentoParaTodosMm: 340.0000000001), Shaft));
         }
 
         [Fact]

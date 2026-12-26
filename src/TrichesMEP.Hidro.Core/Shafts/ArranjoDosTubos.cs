@@ -129,6 +129,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         /// <summary>Das filas de menor custo, as de primeiro centro mais à esquerda; dessas, as de segundo; e assim até o último. As que
         /// sobram têm os mesmos centros e só diferem em que tubo fica em cada um.</summary>
+        // shortcut: uma fila por ordem das espécies, e o tempo quadruplica a cada par de tubos iguais, um deles de ventilação: 6 e 6
+        // em 50 ms, 9 e 9 em 0,6 s, 11 e 11 em 10 s. Guardar por estado quando um shaft passar de 12 tubos.
         private IReadOnlyList<Fila> MaisAEsquerda(int cruzadas, Custo[,] doResto)
         {
             var filas = new List<Fila> { new Fila(0, 0, default, new (Especie, Posicao)[0]) };
@@ -236,9 +238,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private sealed class Fila
         {
             public Fila(int estado, int avanco, Custo custo, (Especie Especie, Posicao Posicao)[] lugares)
-            {
-                Estado = estado; Avanco = avanco; Custo = custo; Lugares = lugares;
-            }
+            { Estado = estado; Avanco = avanco; Custo = custo; Lugares = lugares; }
 
             public int Estado { get; }
             public int Avanco { get; }

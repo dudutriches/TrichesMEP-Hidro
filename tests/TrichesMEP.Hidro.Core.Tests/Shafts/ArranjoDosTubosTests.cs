@@ -220,6 +220,18 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void OOpcionalQueEntrouOcupaOLugarDoSeguinte()
+        {
+            // o pluvial caberia com o esgoto, mas a ventilação entrou antes
+            TuboPedido[] tubos =
+                { Esgoto, Tubo(RedeDaPrumada.Ventilacao, soSeCouber: true), Tubo(RedeDaPrumada.Pluvial, soSeCouber: true) };
+            DescidaReta descida = Arranjar(Torre.Com(Terreo, Bacia), tubos, shaft: Shaft(240));
+            AssertRedes(descida.Tubos.Select(t => t.Rede), Esgoto, Ventilacao);
+            AssertRedes(descida.DeFora.Select(t => t.Rede), Pluvial);
+            Assert.Equal(344.8, descida.ComprimentoParaTodosMm, 6);
+        }
+
+        [Fact]
         public void OObrigatorioGuardaOLugarDele()
         {
             // a ventilação vem antes do pluvial e caberia com o esgoto
@@ -236,6 +248,33 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             TuboPedido[] tubos = { Esgoto, Tubo(RedeDaPrumada.Pluvial, soSeCouber: true) };
             Assert.Empty(Arranjar(Torre, tubos, shaft: Shaft(233.2)).DeFora);
             AssertRedes(Arranjar(Torre, tubos, shaft: Shaft(233.1)).DeFora.Select(t => t.Rede), Pluvial);
+        }
+
+        [Fact]
+        public void ObrigatoriosQueNaoCabemNemEncostadosSaoRecusados()
+        {
+            Assert.Equal(2, Arranjar(Torre, Dois, shaft: Shaft(203.2)).Tubos.Count);
+            Assert.Throws<ArgumentException>(() => Arranjar(Torre, Dois, shaft: Shaft(203.1)));
+        }
+
+        [Fact]
+        public void SemTuboNaContaNadaFoiConferido()
+        {
+            // só a ventilação, sem aparelho embaixo; um opcional que não cabe; e a ventilação já com lugar
+            DescidaReta[] semTubo =
+            {
+                Arranjar(Torre.So(Primeiro, Laje()), new[] { Ventilacao }),
+                Arranjar(Torre, new[] { Tubo(RedeDaPrumada.Esgoto, soSeCouber: true) }, shaft: Shaft(110)),
+                DescidaReta.Conferir(Shaft(), new[] { new TuboDaDescida(RedeDaPrumada.Ventilacao, 100, 101.6, Mover(CentroDoShaft)) },
+                    Torre.Movido(Mover).Caminho()),
+            };
+            foreach (DescidaReta descida in semTubo)
+            {
+                Assert.Equal((SituacaoDaDescida.NaoConferida, 0), (descida.Situacao, descida.Vencidos));
+                Assert.Null(descida.Pavimento);
+                Assert.Null(descida.Obstaculo);
+                Assert.Empty(descida.Tubos);
+            }
         }
 
         [Fact]

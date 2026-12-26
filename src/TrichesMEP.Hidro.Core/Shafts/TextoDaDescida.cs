@@ -26,27 +26,31 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <param name="avisoDoLugar">Em quem chega, toma o lugar dos avisos da descida.</param>
         public static string Motivo(DescidaReta descida, string avisoDoLugar = null)
         {
+            bool deFora = descida.DeFora.Count > 0;
+            // Com tubo de fora, o texto já começa por "confira: ".
             string resto = descida.ChegaAoFim
-                ? avisoDoLugar ?? Avisos(descida, comTudo: false).Select(aviso => "confira: " + aviso).FirstOrDefault()
+                ? avisoDoLugar ?? Avisos(descida, comTudo: false).Select(aviso => (deFora ? "" : "confira: ") + aviso).FirstOrDefault()
                 : DaParada(descida, comTudo: false);
-            if (descida.DeFora.Count == 0) return resto ?? "chega reto";
-            return DosDeFora(descida) + (resto == null ? "" : "; " + resto);
+            if (!deFora) return resto ?? "chega reto";
+            return "confira: " + DosDeFora(descida) + (resto == null ? "" : "; " + resto);
         }
 
-        /// <summary>Uma frase, para o parâmetro do shaft inserido.</summary>
+        /// <summary>Até onde os tubos descem e, quando algum não coube, qual. Vai para o parâmetro do shaft inserido.</summary>
         public static string Observacao(DescidaReta descida) => Frase(descida, comTudo: false);
 
-        /// <summary>Uma frase por linha: até onde os tubos descem, cada aviso, a posição deles, a ventilação e o comprimento em que cabem
-        /// todos.</summary>
+        /// <summary>Uma linha para cada coisa: a observação com a peça inteira, cada aviso, a posição dos tubos, a ventilação e o
+        /// comprimento em que cabem todos.</summary>
         public static IReadOnlyList<string> Detalhes(DescidaReta descida, LocalDeShaft shaft)
         {
             var frases = new List<string> { Frase(descida, comTudo: true) };
-            frases.AddRange(Avisos(descida, comTudo: true).Select(aviso => char.ToUpperInvariant(aviso[0]) + aviso.Substring(1) + "."));
+            frases.AddRange(Avisos(descida, comTudo: true).Select(aviso => Maiuscula(aviso) + "."));
             // A direção do shaft vai da esquerda para a direita de quem olha para a parede.
             double DaPontaMm(TuboDaDescida tubo) =>
                 Medida.SemRuido(shaft.Dimensoes.LarguraMm / 2 + Dot(Vetor(shaft.Centro, tubo.Centro), shaft.Direcao));
-            frases.Add("Tubos, da esquerda de quem olha para a parede: " + Lista(descida.Tubos.OrderBy(DaPontaMm)
-                .Select(t => $"{Nome(t.Rede)} a {Numero(DaPontaMm(t) / 1000, "0.00")} m")) + " da ponta.");
+            List<string> tubos = descida.Tubos.OrderBy(DaPontaMm)
+                .Select(t => $"{Nome(t.Rede)} a {Numero(DaPontaMm(t) / 1000, "0.00")} m").ToList();
+            if (tubos.Count == 1) frases.Add($"Tubo: {tubos[0]} da ponta esquerda de quem olha para a parede.");
+            else if (tubos.Count > 1) frases.Add($"Tubos, da esquerda de quem olha para a parede: {Lista(tubos)} da ponta.");
             if (descida.VentilacaoAte == 0)
                 frases.Add("Ventilação fora da conta: nenhum aparelho a até 3 m embaixo. Reserve o lugar dela no shaft.");
             else if (descida.Tubos.Any(t => t.Rede == RedeDaPrumada.Ventilacao))
@@ -60,19 +64,27 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return frases;
         }
 
-        private static string Frase(DescidaReta descida, bool comTudo) => descida.Situacao switch
+        private static string Frase(DescidaReta descida, bool comTudo)
         {
-            SituacaoDaDescida.Para => $"Reto até o {Valor(descida)} ({DaParada(descida, comTudo)}).",
-            SituacaoDaDescida.NaoDesce => $"Não desce: {DaParada(descida, comTudo)}.",
-            SituacaoDaDescida.NaoConferida => $"Descida não conferida: {DaParada(descida, comTudo)}.",
-            _ => $"Reto até a {Valor(descida)}.",
-        };
+            string parada = descida.ChegaAoFim ? null : DaParada(descida, comTudo);
+            string frase = descida.Situacao switch
+            {
+                SituacaoDaDescida.Para => $"Reto até o {Valor(descida)} ({parada}).",
+                SituacaoDaDescida.NaoDesce => $"Não desce: {parada}.",
+                SituacaoDaDescida.NaoConferida => parada == null ? "Descida não conferida." : $"Descida não conferida: {parada}.",
+                _ => $"Reto até a {Valor(descida)}.",
+            };
+            return descida.DeFora.Count == 0 ? frase : $"{frase} {Maiuscula(DosDeFora(descida))}.";
+        }
 
         /// <summary>Por que os tubos não chegam ao fim.</summary>
         /// <param name="comTudo">Nos detalhes: a peça com a fonte dela e o nome de cada pavimento.</param>
         private static string DaParada(DescidaReta descida, bool comTudo)
         {
-            if (descida.Situacao == SituacaoDaDescida.NaoConferida) return $"arquitetura não lida em {descida.Pavimento}";
+            // Sem pavimento, nenhum tubo entrou na conta: ou só havia ventilação, ou nenhum coube, e a frase dos de fora já diz.
+            if (descida.Situacao == SituacaoDaDescida.NaoConferida)
+                return descida.Pavimento != null ? $"arquitetura não lida em {descida.Pavimento}"
+                    : descida.DeFora.Count == 0 ? "ventilação sem aparelho embaixo" : null;
             string peca = Peca(descida.Obstaculo, comTudo);
             return descida.Obstaculo.Motivo switch
             {
@@ -113,11 +125,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
             };
         }
 
-        /// <summary>"confira: cabe 1 de 3 tubos; ficaram de fora a ventilação e o pluvial".</summary>
+        /// <summary>"cabe 1 de 3 tubos; ficaram de fora a ventilação e o pluvial".</summary>
         private static string DosDeFora(DescidaReta descida)
         {
             int cabem = descida.Tubos.Count, deFora = descida.DeFora.Count;
-            return $"confira: {(cabem > 1 ? "cabem" : "cabe")} {cabem} de {cabem + deFora} tubos; " +
+            return $"{(cabem > 1 ? "cabem" : "cabe")} {cabem} de {cabem + deFora} {(cabem + deFora > 1 ? "tubos" : "tubo")}; " +
                 $"{(deFora > 1 ? "ficaram" : "ficou")} de fora " + Lista(descida.DeFora.GroupBy(t => t.Rede).Select(daRede =>
                     daRede.Count() > 1 ? $"{daRede.Count()} de {Nome(daRede.Key)}"
                     : (daRede.Key is RedeDaPrumada.Gordura or RedeDaPrumada.Ventilacao ? "a " : "o ") + Nome(daRede.Key)));
@@ -125,9 +137,26 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         private static string Nome(RedeDaPrumada rede) => TextoDeShafts.DaRede(rede).ToLowerInvariant();
 
-        // "viga 7 (EST)" vira "viga 7". Nula quando o motivo não tem peça.
-        private static string Peca(ObstaculoDaDescida obstaculo, bool comTudo) =>
-            comTudo ? obstaculo.Peca : obstaculo.Peca?.Split(new[] { " (" }, StringSplitOptions.None)[0];
+        // "viga 7 (EST)" vira "viga 7". Sem peça, sai o nome do motivo.
+        private static string Peca(ObstaculoDaDescida obstaculo, bool comTudo)
+        {
+            if (!string.IsNullOrWhiteSpace(obstaculo.Peca))
+                return comTudo ? obstaculo.Peca : obstaculo.Peca.Split(new[] { " (" }, StringSplitOptions.None)[0];
+            return obstaculo.Motivo switch
+            {
+                MotivoDaDescida.Escada => "escada",
+                MotivoDaDescida.Porta => "porta",
+                MotivoDaDescida.Janela => "janela",
+                MotivoDaDescida.Louca => "louça",
+                MotivoDaDescida.DentroDaParede => "parede",
+                MotivoDaDescida.VidroDeBox => "vidro de box",
+                MotivoDaDescida.Bancada => "bancada",
+                MotivoDaDescida.VigaNoSolo => "viga",
+                _ => "estrutura",
+            };
+        }
+
+        private static string Maiuscula(string texto) => char.ToUpperInvariant(texto[0]) + texto.Substring(1);
 
         /// <summary>"Tipo 2, Primeiro e Térreo".</summary>
         private static string Lista(IEnumerable<string> itens)
