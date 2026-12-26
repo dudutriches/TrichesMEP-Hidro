@@ -71,7 +71,9 @@ internal static partial class Ensaio
         Montar(doc, delegate
         {
             if (cortina != null) Parede(doc, "parede cortina", andar.Nivel, cortina, 0);
-            else CortinaDoIfc(doc);
+            else CortinaDoIfc(doc, "parede cortina", Pes(0, 0, NivelMm), Pes(5000, 0, AcimaMm));
+            // Em diagonal: a caixa dela, no lugar do corpo que falta, cobriria a sala.
+            DarTipo(CortinaDoIfc(doc, "parede cortina de box", Pes(8000, 1000, NivelMm), Pes(11000, 4000, AcimaMm)), "Box de vidro");
             vidro = Forma(doc, "painel", BuiltInCategory.OST_CurtainWallPanels, doVidro.Corpo());
             porta = Forma(doc, "porta", BuiltInCategory.OST_Doors, daPorta.Corpo());
         });
@@ -84,6 +86,7 @@ internal static partial class Ensaio
             Peca(lida.Do(painel.Id), CategoriaDoPrisma.PortaOuJanela, 1, Caixa.De(painel), "parede no lugar do painel");
         Igual(lida.Pavimento.Elementos.Count(p => p.Categoria != CategoriaDoPrisma.PortaOuJanela), 0, "prismas que não são vão");
         Igual(lida.Pavimento.Apoios.Count, 0, "apoios");
+        Igual(lida.Pecas.Count, 0, "peças, sem a parede cortina de box");
         SemNotas(lida);
     }
 
@@ -120,12 +123,12 @@ internal static partial class Ensaio
     }
 
     /// <summary>A parede cortina como o IFC a traz: a classe diz o que ela é, e o corpo está nos painéis.</summary>
-    private static void CortinaDoIfc(Document doc)
+    private static DirectShape CortinaDoIfc(Document doc, string nome, XYZ de, XYZ ate)
     {
-        DirectShape pai = Forma(doc, "parede cortina", BuiltInCategory.OST_Walls,
-            Line.CreateBound(Pes(0, 0, NivelMm), Pes(5000, 0, AcimaMm)));
+        DirectShape pai = Forma(doc, nome, BuiltInCategory.OST_Walls, Line.CreateBound(de, ate));
         Parameter classe = pai.get_Parameter(BuiltInParameter.IFC_EXPORT_ELEMENT_AS);
         classe.Set("IfcCurtainWall");
         Exigir(classe.AsString() == "IfcCurtainWall", "O Revit não gravou a classe IFC.");
+        return pai;
     }
 }

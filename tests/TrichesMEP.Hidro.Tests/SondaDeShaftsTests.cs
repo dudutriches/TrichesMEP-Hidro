@@ -34,20 +34,35 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Equal(new[] { "Document", "View" }, listar.GetParameters().Select(p => p.ParameterType.Name));
 
             Type[] doColetor = ler.GetParameters().Select(p => p.ParameterType).ToArray();
-            Assert.Equal(new[] { "IReadOnlyList`1", "Level", "Level" }, doColetor.Take(3).Select(tipo => tipo.Name));
-            Assert.Equal(new[] { typeof(Action<string>), typeof(CancellationToken) }, doColetor.Skip(3));
-            Type par = doColetor[0].GetGenericArguments().Single();
-            Assert.Equal(typeof(ValueTuple<,>), par.GetGenericTypeDefinition());
-            Assert.Equal(new[] { "FonteDoModelo", nameof(PapelDaFonte) }, par.GetGenericArguments().Select(tipo => tipo.Name));
+            Assert.Equal(new[] { "IReadOnlyList`1", "IReadOnlyList`1" }, doColetor.Take(2).Select(tipo => tipo.Name));
+            Assert.Equal(new[] { typeof(Action<string>), typeof(CancellationToken) }, doColetor.Skip(2));
+            Type[] pares = doColetor.Take(2).Select(lista => lista.GetGenericArguments().Single()).ToArray();
+            Assert.All(pares, par => Assert.Equal(typeof(ValueTuple<,>), par.GetGenericTypeDefinition()));
+            Assert.Equal(new[] { "FonteDoModelo", nameof(PapelDaFonte), "Level", "Level" },
+                pares.SelectMany(par => par.GetGenericArguments()).Select(tipo => tipo.Name));
 
-            // A sonda percorre as fontes, põe cada uma num par e abre a leitura pelas propriedades dela.
+            // A sonda percorre as fontes, põe cada uma num par e abre a leitura pelas propriedades dela e de cada pavimento.
             Assert.True(typeof(IEnumerable).IsAssignableFrom(listar.ReturnType));
             Assert.Equal("FonteDoModelo", listar.ReturnType.GetGenericArguments().Single().Name);
-            Assert.Equal(Tipo("LeituraDoPavimento"), ler.ReturnType);
-            Assert.Equal(typeof(PavimentoLido), DaLeitura("Pavimento"));
-            Assert.Equal(typeof(IReadOnlyList<RegiaoEmPlanta>), DaLeitura("Vagas"));
-            Assert.Equal(typeof(IReadOnlyList<string>), DaLeitura("Pendencias"));
-            Assert.Equal(typeof(IReadOnlyList<string>), DaLeitura("Avisos"));
+            Assert.Equal(Tipo("LeituraDosPavimentos"), ler.ReturnType);
+            Assert.Equal(typeof(IReadOnlyList<>).MakeGenericType(Tipo("LeituraDoPavimento")),
+                Propriedade("LeituraDosPavimentos", "Pavimentos"));
+            Assert.Equal(typeof(IReadOnlyList<string>), Propriedade("LeituraDosPavimentos", "Pendencias"));
+            Assert.Equal(typeof(IReadOnlyList<string>), Propriedade("LeituraDosPavimentos", "Avisos"));
+            Assert.Equal(typeof(PavimentoLido), Propriedade("LeituraDoPavimento", "Pavimento"));
+            Assert.Equal(typeof(IReadOnlyList<RegiaoEmPlanta>), Propriedade("LeituraDoPavimento", "Vagas"));
+            Assert.Equal(typeof(IReadOnlyList<PecaLida>), Propriedade("LeituraDoPavimento", "Pecas"));
+            Assert.Equal(typeof(IReadOnlyList<string>), Propriedade("LeituraDoPavimento", "Paineis"));
+
+            // Monta também a sessão, com os níveis da análise, os lidos, as fontes e a leitura, e pede outros níveis a ela.
+            Type nivel = pares[1].GetGenericArguments()[0], sessao = Tipo("LeituraDaSessao");
+            Type daAnalise = typeof(ValueTuple<,,>).MakeGenericType(nivel, nivel, nivel);
+            Assert.NotNull(sessao.GetConstructor(Instancia, null, new[] { daAnalise, doColetor[1], doColetor[0], ler.ReturnType }, null));
+            Assert.Equal(sessao, sessao.GetMethod("Para", Instancia, null, new[] { daAnalise }, null)?.ReturnType);
+            Assert.Equal(Tipo("LeituraDoPavimento"), Propriedade("LeituraDaSessao", "DoAnalisado"));
+            Assert.Equal(Tipo("LeituraDoPavimento"), Propriedade("LeituraDaSessao", "DoAbaixo"));
+            Assert.Equal(typeof(IReadOnlyList<string>), Propriedade("LeituraDaSessao", "Pendencias"));
+            Assert.NotNull(Sonda.Value); // compila
         }
 
         [Fact]
@@ -110,6 +125,7 @@ namespace TrichesMEP.Hidro.Tests
         [Theory]
         [InlineData("IfcDoLoadBearing")]
         [InlineData("IfcDasClasses")]
+        [InlineData("IfcDasPecas")]
         public void IfcDaSondaSegueOEsquema(string arquivo)
         {
             IReadOnlyDictionary<string, (string Entidade, string[] Campos)> linhas = LinhasDoIfc(arquivo);
@@ -224,8 +240,7 @@ namespace TrichesMEP.Hidro.Tests
         private static string Constante(string classe, string nome) =>
             (string)Tipo(classe).GetField(nome, Estatico).GetRawConstantValue();
 
-        private static Type DaLeitura(string propriedade) =>
-            Tipo("LeituraDoPavimento").GetProperty(propriedade, Instancia)?.PropertyType;
+        private static Type Propriedade(string classe, string nome) => Tipo(classe).GetProperty(nome, Instancia)?.PropertyType;
 
         private static Type Tipo(string nome) =>
             Repositorio.Produto("TrichesMEP.Hidro").GetType("TrichesMEP.Hidro.Revit.Shafts." + nome, true);

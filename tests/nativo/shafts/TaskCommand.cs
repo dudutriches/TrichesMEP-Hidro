@@ -109,6 +109,7 @@ internal static partial class Ensaio
             { "vinculo-descarregado", VinculoDescarregado }, { "vaga", Vaga }, { "parede-cortina", ParedeCortina },
             { "piso-calado", PisoCalado }, { "parede-calada", ParedeCalada }, { "telhado-borda-massa", TelhadoBordaMassa },
             { "conjunto-fechado", ConjuntoFechado }, { "ifc-load-bearing", IfcLoadBearing }, { "ifc-classes", IfcClasses },
+            { "dois-pavimentos", DoisPavimentos }, { "pecas-pelo-nome", PecasPeloNome }, { "ifc-pecas", IfcPecas },
             { "inserir-dois", InserirDois }, { "falha-desfaz-tudo", FalhaDesfazTudo }
         };
         var extras = new Dictionary<string, Action<Document>>

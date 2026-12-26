@@ -9,14 +9,24 @@ namespace TrichesMEP.Hidro.Revit.Shafts
     {
         private const int IdsNoTexto = 5;
 
-        private readonly List<(string Texto, ElementId Id)> _notas = new List<(string, ElementId)>();
+        private readonly List<(string Texto, ElementId Id, IReadOnlyCollection<int> Onde)> _notas =
+            new List<(string, ElementId, IReadOnlyCollection<int>)>();
 
-        internal void Somar(string texto) => _notas.Add((texto, null));
+        internal void Somar(string texto) => Somar(texto, null, null);
 
         /// <summary>O mesmo texto em vários elementos vira um só, com a quantidade e os primeiros ids no fim.</summary>
-        internal void Somar(string texto, ElementId id) => _notas.Add((texto, id));
+        internal void Somar(string texto, ElementId id) => Somar(texto, id, null);
 
-        internal IReadOnlyList<string> Textos() => _notas.GroupBy(nota => nota.Texto, nota => nota.Id)
+        /// <param name="onde">Os pavimentos que o elemento toca, pela posição deles na leitura. Nulo na nota que vale para todos, como a
+        /// da fonte.</param>
+        internal void Somar(string texto, ElementId id, IReadOnlyCollection<int> onde) => _notas.Add((texto, id, onde));
+
+        internal IReadOnlyList<string> Textos() => TextosDos(null);
+
+        /// <summary>As dos pavimentos pedidos, com cada elemento contado uma vez. Nulo pede todas.</summary>
+        internal IReadOnlyList<string> TextosDos(ICollection<int> pavimentos) => _notas
+            .Where(nota => pavimentos == null || nota.Onde == null || nota.Onde.Any(pavimentos.Contains))
+            .GroupBy(nota => nota.Texto, nota => nota.Id)
             .Select(ids => ids.First() == null ? ids.Key : ids.Key + Contagem(ids.ToList())).ToList();
 
         private static string Contagem(IReadOnlyList<ElementId> ids) =>

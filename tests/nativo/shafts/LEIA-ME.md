@@ -2,7 +2,7 @@
 
 **Não testado no Revit.**
 
-Confere no Revit 2023 a leitura do pavimento (`FontesDoModelo.Ler` e `ColetorDoPavimento.Ler`) e a inserção dos locais marcados (`InsercaoDeShafts.Inserir`). Cada caso cria um projeto em memória, monta o cenário, chama o plugin por reflexão e compara o resultado com as medidas do cenário, com tolerância de 1 mm. O nível de ensaio fica em 12 m, e o de cima, em 15 m. No fim, o projeto é fechado sem salvar. Só `um-ctrl-z` usa o projeto que está na frente, criado para ele. Nenhum caso abre nem salva um arquivo do usuário.
+Confere no Revit 2023 a leitura do pavimento (`FontesDoModelo.Ler`, `ColetorDoPavimento.Ler` e `LeituraDaSessao`) e a inserção dos locais marcados (`InsercaoDeShafts.Inserir`). Cada caso cria um projeto em memória, monta o cenário, chama o plugin por reflexão e compara o resultado com as medidas do cenário, com tolerância de 1 mm. O nível de ensaio fica em 12 m, e o de cima, em 15 m. No fim, o projeto é fechado sem salvar. Só `um-ctrl-z` usa o projeto que está na frente, criado para ele. Nenhum caso abre nem salva um arquivo do usuário.
 
 ## Casos da leitura
 
@@ -17,28 +17,31 @@ Confere no Revit 2023 a leitura do pavimento (`FontesDoModelo.Ler` e `ColetorDoP
 | `vinculo-girado` | A viga de um vínculo girado 30° e deslocado, no lugar e na cota certos, com o nome do vínculo na referência e no progresso. O cancelamento já pedido interrompe a leitura e não muda o projeto |
 | `vinculo-descarregado` | A pendência com o nome do vínculo, e a leitura que continua |
 | `vaga` | Três sólidos da mesma vaga viram uma área só, 20 mm para dentro, e nenhum obstáculo |
-| `parede-cortina` | O painel, a porta e a parede no lugar de um painel viram vão, nunca apoio. A parede cortina sem corpo não gera pendência |
+| `parede-cortina` | O painel, a porta e a parede no lugar de um painel viram vão, nunca apoio. A parede cortina sem corpo não gera pendência. Outra, em diagonal e com "Box de vidro" no nome do tipo, também não vira peça pela caixa nem gera aviso |
 | `piso-calado` | Em "ARQ e EST", o piso que não diz se é estrutural: o de 69 mm é só piso, e o de 70 mm é também laje suposta. A leitura não deixa nota |
 | `parede-calada` | Em "ARQ e EST", a parede que não diz se é estrutural: entra como leve, com uma pendência que traz a quantidade e o id |
 | `telhado-borda-massa` | Em EST, o telhado, a borda de laje e a massa não viram laje nem obstáculo: sai um aviso só, com a quantidade e os ids |
 | `conjunto-fechado` | O vínculo com quatro conjuntos de trabalho e só um aberto: a pendência diz que três estão fechados, e a viga do aberto é lida |
 | `ifc-load-bearing` | Num vínculo IFC lido como "ARQ e EST", sete lajes e sete paredes com o `LoadBearing` verdadeiro, falso e ausente, na instância e no tipo, também com valores contrários: o valor chega ao Revit num dos nomes que a leitura procura, a instância vale mais que o tipo, e só a parede que não diz nada gera pendência |
 | `ifc-classes` | Num vínculo IFC lido como EST, o `IfcSlab` de piso, já furado, e o de fundação (`BASESLAB`) são laje, o `IfcMember` é viga, e o `IfcOpeningElement` não entra nem deixa nota. Lido de novo como "ARQ e EST", o de fundação é laje certa só pela categoria |
+| `dois-pavimentos` | Dois pavimentos lidos numa passada: em cada um, os mesmos prismas de quando ele é lido sozinho, com vigas que param a 10 mm dos limites, a vaga e o lavatório do nível dele, e a janela que passa pelos dois, medida na parede dele. A mesma causa nos dois sai numa pendência só, com a soma e os ids. A sessão acha entre os lidos o analisado e o de baixo. Só com o de baixo, ela não lê de novo, e a pendência traz só a parede dele |
+| `pecas-pelo-nome` | Em "ARQ e EST", o lavatório, o tanque em modelo genérico e a porta de box são reconhecidos pelo nome do tipo: saem como peça, no lugar e na altura certos, e não como obstáculo, vão nem aviso. O painel sem "box" no nome continua vão e sai também na lista de painéis. A porta comum é só vão. Em EST, o mesmo andar não tem peça |
+| `ifc-pecas` | Num vínculo IFC lido como "ARQ e EST", o nome que vem do arquivo decide: a "Vaga box 12" é vaga, e não vidro de box, e o "Lavatorio" é peça, no lugar e na altura certos. Nenhum dos dois vira obstáculo nem deixa nota |
 | `vinculo-com-fase` | No vínculo, a parede demolida na fase da vista não é lida, e a de pé é. A fase vem do mapa de fases, e não do nome |
 | `forro-sem-espessura` | O forro básico, de uma superfície só: um prisma, com o fundo na cota do forro |
 | `parede-empilhada` | Cada parte lida uma vez, na espessura certa. O pai sem corpo não gera pendência |
 | `laje-de-fundacao` | Em "ARQ e EST", a laje de fundação nativa é laje certa, sem pendência |
 | `escada-da-estrutura` | Em EST, o lance da escada nativa entra como escada, num prisma só e no lugar certo em planta |
 
-A viga, a vaga, a porta e a massa são `DirectShape` da categoria, porque o projeto vazio não traz a família delas. O painel também, como num vínculo IFC. A laje, o forro, a parede, o telhado e a borda de laje só entram assim quando falta o tipo. A leitura trata os dois do mesmo jeito, menos num ponto: o piso e a parede feitos de `DirectShape` não dizem se são estruturais, e por isso `piso-calado` e `parede-calada` usam sempre os dois assim. Numa fonte lida como ARQ e EST, a leitura só deixa pendência da parede. O piso de 70 mm ou mais vira laje suposta, e quem avisa é a análise.
+A viga, a vaga, a porta, a janela e a massa são `DirectShape` da categoria, porque o projeto vazio não traz a família delas. O painel também, como num vínculo IFC, e as peças reconhecidas pelo nome, cada uma com um tipo, de onde ele vem. A laje, o forro, a parede, o telhado e a borda de laje só entram assim quando falta o tipo. A leitura trata os dois do mesmo jeito, menos num ponto: o piso e a parede feitos de `DirectShape` não dizem se são estruturais, e por isso `piso-calado` e `parede-calada` usam sempre os dois assim. Numa fonte lida como ARQ e EST, a leitura só deixa pendência da parede. O piso de 70 mm ou mais vira laje suposta, e quem avisa é a análise.
 
-O IFC é escrito pela própria sonda, em IFC 2x3, e entra como o escritório o usa: o Revit o importa num projeto à parte, com o modelo de projeto do usuário, e a sonda vincula esse projeto. Se o Revit não o vincular a um projeto em memória, a sonda lê o IFC aberto. A linha `caminho` do cenário diz qual dos dois rodou. Sem modelo de projeto configurado, o Revit não importa, e os dois casos ficam sem teste. O importador troca o arquivo de parâmetros compartilhados do Revit pelo dele, e a sonda devolve o do usuário. Se não havia nenhum, o Revit pode recusar a volta para vazio, e o caso sai reprovado.
+O IFC é escrito pela própria sonda, em IFC 2x3, e entra como o escritório o usa: o Revit o importa num projeto à parte, com o modelo de projeto do usuário, e a sonda vincula esse projeto. Se o Revit não o vincular a um projeto em memória, a sonda lê o IFC aberto. A linha `caminho` do cenário diz qual dos dois rodou. Sem modelo de projeto configurado, o Revit não importa, e os três casos ficam sem teste. O importador troca o arquivo de parâmetros compartilhados do Revit pelo dele, e a sonda devolve o do usuário. Se não havia nenhum, o Revit pode recusar a volta para vazio, e o caso sai reprovado.
 
 Se o cenário não puder ser montado, o caso sai em `naoTestados`, com o motivo, e nunca conta como aprovado:
 
-- Os dezesseis primeiros impedem a aprovação: nenhum depende de um tipo que o projeto vazio pode não ter. Os dois de IFC dependem do modelo de projeto do usuário e impedem mesmo assim. O vínculo IFC é o jeito que o escritório usa, e sem eles o nome que o Revit dá ao `LoadBearing` fica sem prova.
+- Os dezenove primeiros impedem a aprovação: nenhum depende de um tipo que o projeto vazio pode não ter. Os três de IFC dependem do modelo de projeto do usuário e impedem mesmo assim. O vínculo IFC é o jeito que o escritório usa, e sem eles o nome que o Revit dá ao `LoadBearing` e o nome da peça que vem do arquivo ficam sem prova.
 - Os cinco últimos não impedem. Só provam algo com o elemento de verdade, e o projeto vazio pode não ter o tipo dele, a segunda fase ou o forro sem espessura. Montados, valem como os outros.
-- Em quatro casos, sai só o passo que o Revit não deixar montar, sem impedir a aprovação, e o resto vale: a parede no lugar do painel, em `parede-cortina`; o telhado, a borda de laje ou a massa, em `telhado-borda-massa`, que só fica sem teste se faltarem os três; o vínculo, nos dois de IFC, que aí são lidos com o IFC aberto; e, em `ifc-classes`, o vazio, se o Revit não criar peça para ele, e a laje de fundação lida como "ARQ e EST", se o Revit não a puser na categoria de fundação.
+- Em cinco casos, sai só o passo que o Revit não deixar montar, sem impedir a aprovação, e o resto vale: a parede no lugar do painel, em `parede-cortina`; o telhado, a borda de laje ou a massa, em `telhado-borda-massa`, que só fica sem teste se faltarem os três; o vínculo, nos três de IFC, que aí são lidos com o IFC aberto; e, em `ifc-classes`, o vazio, se o Revit não criar peça para ele, e a laje de fundação lida como "ARQ e EST", se o Revit não a puser na categoria de fundação.
 
 ## Casos da inserção
 
@@ -91,13 +94,13 @@ O `result` do recibo traz `aprovado`, `fase`, `falhas`, `naoTestados` e `casos`.
 
 Quatro coisas do `cenario` não têm esperado. Olhe-as mesmo com tudo aprovado:
 
-- `caminho`, nos dois casos de IFC: vínculo ou IFC aberto.
+- `caminho`, nos três casos de IFC: vínculo ou IFC aberto.
 - As peças do IFC: a categoria e a classe que o Revit deu a cada uma, e o nome e o valor de todo parâmetro `LoadBearing` que ele criou, na instância e no tipo, também os vazios.
 - `viga do conjunto fechado`, em `conjunto-fechado`: quantos prismas saíram do conjunto de trabalho fechado. A documentação do Revit não diz se a busca devolve o que está nele.
 - `Estrutural do Revit na laje de fundação`, em `laje-de-fundacao`: o que o Revit pôs no parâmetro. Com 1, o caso passaria também sem a regra da fundação. Quem prova que a categoria basta é `ifc-classes`.
 
 ## O que fica em disco
 
-- Em `.local\ensaios-revit\shafts\<id>`, fora do git, ficam a DLL e o `recibo.json` de cada rodada. Ficam ali também os dois `.ifc`, com o que o Revit cria ao lado de cada um (o projeto `.ifc.RVT`, o registro da importação e os parâmetros compartilhados dela), e o `conjunto-fechado.rvt`, com a pasta de cópias dele. O script não apaga nada disso.
+- Em `.local\ensaios-revit\shafts\<id>`, fora do git, ficam a DLL e o `recibo.json` de cada rodada. Ficam ali também os três `.ifc`, com o que o Revit cria ao lado de cada um (o projeto `.ifc.RVT`, o registro da importação e os parâmetros compartilhados dela), e o `conjunto-fechado.rvt`, com a pasta de cópias dele. O script não apaga nada disso.
 - Na pasta da Ponte, `hidro-shafts-<id>` recebe a cópia da DLL, o `fase.txt`, o `pasta.txt`, que diz à sonda qual é a pasta acima, a pasta `familias` com a `.rfa` do build e os `vinculo-*.rvt` que os casos de vínculo salvam. Com o recibo confirmado, aprovado ou não, o script apaga só esses arquivos e as duas pastas, se ficarem vazias.
 - Sem a confirmação, nada é apagado. Se o prazo de 15 minutos vencer, o pedido ainda pode estar rodando: consulte-o com `& "$ponte\send.ps1" -Status <id-do-pedido> -AsJson` antes de repetir ou de apagar a pasta.
