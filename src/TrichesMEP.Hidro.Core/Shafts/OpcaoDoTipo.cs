@@ -35,7 +35,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 if (peca.Tipo is not (TipoDePeca.Bacia or TipoDePeca.Lavatorio or TipoDePeca.Pia or TipoDePeca.Tanque
                     or TipoDePeca.Lavadora or TipoDePeca.Bancada) || !peca.Corpo.Cobre(inicio, fim, Medida.Epsilon)) continue;
                 if (peca.Tipo != TipoDePeca.Bancada) ComLouca = true;
-                string nome = peca.Referencia.Split(new[] { " (" }, StringSplitOptions.None)[0].ToLowerInvariant();
+                string referencia = string.IsNullOrWhiteSpace(peca.Referencia)
+                    ? RegrasDaLeitura.Referencia(peca.Tipo, "", null).Trim() : peca.Referencia;
+                string nome = referencia.Split(new[] { " (" }, StringSplitOptions.None)[0].ToLowerInvariant();
                 motivos.Add($"em cima de {nome}: confira");
             }
             Avisos = motivos.Concat(avisos).Distinct().ToList();

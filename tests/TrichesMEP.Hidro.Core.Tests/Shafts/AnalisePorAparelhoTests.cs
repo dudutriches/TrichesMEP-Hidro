@@ -80,6 +80,14 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void BancadaSemReferenciaConservaOAviso()
+        {
+            var bancada = new PecaLida(TipoDePeca.Bancada, Regiao(1000, 1750, 1750, 2550), 0, 800, null);
+            var linha = Analisar(Torre.Com(Tipo3, bancada)).Locais.First();
+            Assert.Contains("em cima de bancada: confira", linha.Avisos);
+        }
+
+        [Fact]
         public void BancadaSoAvisa()
         {
             var linha = Analisar(Torre.Com(Tipo3, Peca(TipoDePeca.Bancada, 1000, 1750, 1750, 2550))).Locais.First();

@@ -106,6 +106,7 @@ namespace TrichesMEP.Hidro.Janelas
         internal string MotivoParaNaoAnalisar => _ajustes.MotivoParaNaoAnalisar; // nulo quando dá para analisar
         /// <summary>Na ordem da análise.</summary>
         internal IReadOnlyList<LocalAnalisado> Marcados => _lista.Marcados;
+        internal LocalAnalisado LugarParaTransicao { get; private set; }
 
         /// <param name="niveis">Em ordem de cota.</param>
         internal void MostrarNiveis(IReadOnlyList<(int Id, string Nome, double NivelMm)> niveis, int analisado, int? acima,
@@ -183,6 +184,7 @@ namespace TrichesMEP.Hidro.Janelas
 
         private void Pedir(AcaoDaJanelaShafts acao)
         {
+            if (acao == AcaoDaJanelaShafts.LevarParaATransicao) LugarParaTransicao = _selecionado;
             if (acao == AcaoDaJanelaShafts.Analisar) _ajustes.EsquecerSaidaPerdida(); // quem analisa já a leu
             Pedido?.Invoke(acao);
         }
@@ -209,6 +211,7 @@ namespace TrichesMEP.Hidro.Janelas
         {
             LocalAnalisado local = _lista.Selecionado ?? _detalhes.Selecionado;
             if (local == _selecionado) return;
+            LugarParaTransicao = null; // o Revit pode estar ocupado quando a linha muda
             _selecionado = local;
             LigarTransicao();
             _detalhes.Detalhar(local);

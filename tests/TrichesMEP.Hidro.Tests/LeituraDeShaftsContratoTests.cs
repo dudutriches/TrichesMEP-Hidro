@@ -142,7 +142,10 @@ namespace TrichesMEP.Hidro.Tests
                 @"_leitura\.Atravessados, _escolha\.PorPlanta\(PapelDaRegiao\.SemShaft\), semTubo,\s+DoPredio\(escolhas\)\);", Leitura);
             Conferir("descida == null ? _escolha.Regioes(PapelDaRegiao.SemShaft).Concat(Vagas())",
                 "descida.Analisado.AreasSemShaft.Concat(descida.Analisado.Vagas)",
-                "_leitura.Atravessados.SelectMany(pavimento => pavimento.Lido.Vagas)");
+                "int? atual = _janela.Escolhas?.Analisado;",
+                "var plantas = _leitura.Atravessados.SkipWhile(p => p.Id != atual);",
+                "if (_escolha.Quantas(PapelDaRegiao.Destino) > 0) plantas = plantas.Take(1);",
+                "plantas.SelectMany(pavimento => pavimento.Lido.Vagas)");
             Assert.Matches(@"var avisos = _leitura\.Avisos[^;]*\.Concat\(avisosDaDescida\)\.Concat\(_saidas\)\.ToList\(\);", Leitura);
             Assert.Matches(@"new PedidoDeAnalise\([^;]*_leitura\.Pendencias, avisos, descida\);", Leitura);
             Assert.Matches(@"new PedidoPorAparelho\(descida, clicados,[^;]*_leitura\.Pendencias, avisos\);", Leitura);

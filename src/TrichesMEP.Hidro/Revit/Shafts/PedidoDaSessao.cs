@@ -259,9 +259,11 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         private IReadOnlyList<RegiaoEmPlanta> Vagas()
         {
             if (_leitura == null) return Array.Empty<RegiaoEmPlanta>();
-            bool comDestino = _escolha.Quantas(PapelDaRegiao.Destino) > 0;
-            return comDestino ? _leitura.DoAnalisado.Vagas
-                : _leitura.Atravessados.SelectMany(pavimento => pavimento.Lido.Vagas).ToList();
+            // Na transição, a leitura guardada pode começar vários pavimentos acima da nova planta.
+            int? atual = _janela.Escolhas?.Analisado;
+            var plantas = _leitura.Atravessados.SkipWhile(p => p.Id != atual);
+            if (_escolha.Quantas(PapelDaRegiao.Destino) > 0) plantas = plantas.Take(1);
+            return plantas.SelectMany(pavimento => pavimento.Lido.Vagas).ToList();
         }
     }
 }

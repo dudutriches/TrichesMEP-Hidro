@@ -189,8 +189,10 @@ namespace TrichesMEP.Hidro.Revit.Shafts
 
         private void LevarParaATransicao()
         {
+            var lugar = _janela.LugarParaTransicao ?? throw new InvalidOperationException(
+                "A linha selecionada mudou. Confira a seleção e clique de novo em Levar para a transição.");
             var plantas = _insercao.Analise.Plantas.Select(id => id.IntegerValue).ToList();
-            string mensagem = TransicaoDoShaft.Levar(_estado, _janela, _escolha, _local, plantas, _insercao.ConferirAnalise);
+            string mensagem = TransicaoDoShaft.Levar(_estado, _janela, _escolha, lugar, plantas, _insercao.ConferirAnalise);
             _insercao.Analise = null;
             _pedidos.MostrarEscolhas();
             Dizer(mensagem);

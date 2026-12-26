@@ -1130,6 +1130,22 @@ namespace TrichesMEP.Hidro.Tests
         });
 
         [Fact]
+        public void TrocarALinhaEnquantoORevitEsperaCancelaATransicao() => NaTorre(janela =>
+        {
+            PorAparelho(janela);
+            var primeira = DoTipo(1, 1);
+            var outra = DoTipo(2, 2);
+            janela.Mostrar(Resultado(new[] { primeira, outra }));
+            janela.Selecionar(janela.Lista, 0);
+            janela.Clicar(janela.Botao(Levar));
+            Assert.Same(primeira, Janela.Ler(janela.Alvo, "LugarParaTransicao"));
+            janela.Selecionar(janela.Lista, 1);
+            Assert.Null(Janela.Ler(janela.Alvo, "LugarParaTransicao"));
+            janela.Clicar(janela.Botao(Levar));
+            Assert.Same(outra, Janela.Ler(janela.Alvo, "LugarParaTransicao"));
+        });
+
+        [Fact]
         public void TransicaoCabeNaLarguraMinima() => EmSta(() =>
         {
             using (var janela = new Janela(MenorAltura))
