@@ -39,17 +39,18 @@ namespace TrichesMEP.Hidro.Core.Shafts
             (string Nome, double NivelMm)? deBaixo) => DaDescida(contados, deBaixo)
                 .Where(p => NoSolo || Medida.SemRuido(p.NivelMm - NivelMm) > 0).ToList().AsReadOnly();
 
-        /// <summary>A recusa quando há pavimento contado entre o analisado e o de baixo, que a descida não conferiria. Nula quando não
-        /// há.</summary>
+        /// <summary>A recusa quando há pavimento contado que a descida não conferiria: entre o analisado e o de baixo ou, sem o de
+        /// baixo, abaixo do analisado. Nula quando não há.</summary>
         public static string Pulado(IReadOnlyList<(string Nome, double NivelMm)> contados, (string Nome, double NivelMm) analisado,
             (string Nome, double NivelMm)? deBaixo)
         {
-            if (!deBaixo.HasValue) return null;
-            List<string> entre = contados.Where(p => FicaAbaixo(p, analisado) && FicaAbaixo(deBaixo.Value, p))
+            List<string> pulados = contados
+                .Where(p => FicaAbaixo(p, analisado) && (!deBaixo.HasValue || FicaAbaixo(deBaixo.Value, p)))
                 .OrderByDescending(p => p.NivelMm).Select(p => p.Nome).ToList();
-            return entre.Count == 0 ? null
-                : $"Há pavimento entre {analisado.Nome} e {deBaixo.Value.Nome}: {string.Join(", ", entre)}. " +
-                    (entre.Count == 1 ? "Escolha-o em De baixo." : "Escolha o de cima em De baixo.");
+            if (pulados.Count == 0) return null;
+            string onde = deBaixo.HasValue ? $"entre {analisado.Nome} e {deBaixo.Value.Nome}" : $"abaixo de {analisado.Nome}";
+            return $"Há pavimento {onde}: {string.Join(", ", pulados)}. " +
+                (pulados.Count == 1 ? "Escolha-o em De baixo." : "Escolha o de cima em De baixo.");
         }
 
         public override bool Equals(object outra) => outra is SaidaDoEsgoto saida && saida.NoSolo == NoSolo &&

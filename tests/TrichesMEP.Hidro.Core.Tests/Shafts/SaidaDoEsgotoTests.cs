@@ -34,7 +34,6 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         {
             AssertOpcoes(SaidaDoEsgoto.Opcoes(Contados, DoTipo3, deBaixo: null), Solo(DoTipo3));
             Assert.Empty(Solo(DoTipo3).Conferidos(Contados, deBaixo: null));
-            Assert.Null(SaidaDoEsgoto.Pulado(Contados, DoTipo3, deBaixo: null));
         }
 
         [Theory]
@@ -92,6 +91,14 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal("Há pavimento entre Tipo 3 e Subsolo: Tipo 2, Primeiro, Térreo. Escolha o de cima em De baixo.",
                 SaidaDoEsgoto.Pulado(Contados, DoTipo3, DoSubsolo));
             Assert.Null(SaidaDoEsgoto.Pulado(Contados, DoTipo3, DoTipo2));
+            // sem o de baixo, a descida não conferiria nenhum
+            Assert.Equal("Há pavimento abaixo de Tipo 3: Tipo 2, Primeiro, Térreo, Subsolo. Escolha o de cima em De baixo.",
+                SaidaDoEsgoto.Pulado(Contados, DoTipo3, deBaixo: null));
+            Assert.Equal("Há pavimento abaixo de Térreo: Subsolo. Escolha-o em De baixo.",
+                SaidaDoEsgoto.Pulado(Contados, DoTerreo, deBaixo: null));
+            Assert.Null(SaidaDoEsgoto.Pulado(Contados, DoSubsolo, deBaixo: null));
+            // a menos de 1500 mm do analisado, o contado é o próprio
+            Assert.Null(SaidaDoEsgoto.Pulado(new[] { DaCobertura, DoTipo3 }, ("Tipo 3 acabado", 10499.9), deBaixo: null));
         }
 
         [Fact]

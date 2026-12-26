@@ -273,7 +273,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (TextoDeShafts.DoTamanhoJusto(pedido.Dimensoes, pedido.Prumadas) is string justo) avisos.Add(justo);
             List<PrumadaDeEntrada> semRota = pedido.Prumadas.Where(p => !p.TemRota).ToList();
             if (semRota.Count > 0)
-                avisos.Add($"A ventilação e o pluvial não foram traçados e só ocupam espaço no shaft: {Nomes(semRota)}.");
+                avisos.Add("A ventilação e o pluvial não foram traçados " +
+                    $"{(caminho == null ? "e só ocupam espaço no shaft" : "até o shaft")}: {Nomes(semRota)}.");
 
             // É aviso, e não recusa, porque o maior entreforro vem de uma amostra do pavimento.
             if (comDestino && EntreforroBaixo(alturasDoAbaixo, tuboDoTrecho2, pedido.DescidaDaCurvaMm) is string entreforro)

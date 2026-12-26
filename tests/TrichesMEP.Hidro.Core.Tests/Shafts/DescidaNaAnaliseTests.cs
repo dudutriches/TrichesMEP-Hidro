@@ -22,6 +22,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private const string SemAreaMarcadaNaRota = "Nenhuma área sem tubo foi marcada: a rota pode passar por elevador, antecâmara e " +
             "o duto dela. Só a escada modelada bloqueia sozinha: marque os outros em Sem shaft e sem tubo.";
         private const string ComDestino = "Com Destino marcado, a descida até a saída não foi calculada.";
+        private const string PluvialAteOShaft = "A ventilação e o pluvial não foram traçados até o shaft: Pluvial.";
+        private const string PluvialSoOcupa = "A ventilação e o pluvial não foram traçados e só ocupam espaço no shaft: Pluvial.";
 
         private static readonly PredioEmTorre Torre = Padrao();
         private static readonly Ponto NoFundoDoBanheiro = new Ponto(900, 2400, 0);
@@ -179,10 +181,10 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             AssertAvisos(resultado, ComDestino, SemAreaMarcadaNaRota);
         }
 
-        /// <summary>Destes cinco textos, só os esperados saem.</summary>
+        /// <summary>Destes sete textos, só os esperados saem.</summary>
         private static void AssertAvisos(ResultadoDaAnalise resultado, params string[] esperados) => Assert.Equal(
             esperados.OrderBy(a => a), resultado.Avisos.Intersect(new[] { FundacaoNaoLida, SemAparelho, SemAreaMarcada,
-                SemAreaMarcadaNaRota, ComDestino }).OrderBy(a => a));
+                SemAreaMarcadaNaRota, ComDestino, PluvialAteOShaft, PluvialSoOcupa }).OrderBy(a => a));
 
         [Fact]
         public void AvisosDaDescida()
@@ -196,6 +198,14 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 Peca(TipoDePeca.Box, 300, 1900, 700, 1910, id: 89)).Caminho(), semTubo: LongeDoBanheiro)), SemAparelho);
             // sem pavimento no caminho, não há onde ler aparelho
             AssertAvisos(Analisar(Pedido(Torre.Caminho(Tipo3), semTubo: LongeDoBanheiro)));
+            // o aparelho do próprio analisado não conta
+            AssertAvisos(Analisar(Pedido(Torre.Com(Tipo3, Bacia).Caminho(), semTubo: LongeDoBanheiro)), SemAparelho);
+            // o pluvial desce com os outros; sem a descida, só ocupa espaço
+            PrumadaDeEntrada[] comPluvial = { Prumada(RedeDaPrumada.Esgoto), Prumada(RedeDaPrumada.Pluvial) };
+            AssertAvisos(Analisar(Pedido(comBacia, prumadas: comPluvial, semTubo: LongeDoBanheiro)), PluvialAteOShaft);
+            AssertAvisos(Analisar(Pedido(comBacia, comSaida: false, prumadas: comPluvial, semTubo: LongeDoBanheiro)), PluvialSoOcupa);
+            AssertAvisos(Analisar(Pedido(comBacia, prumadas: comPluvial, destino: LongeDoBanheiro)),
+                ComDestino, SemAreaMarcadaNaRota, PluvialSoOcupa);
         }
 
         [Theory]
