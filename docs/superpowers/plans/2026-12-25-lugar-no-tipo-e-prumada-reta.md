@@ -428,11 +428,11 @@ public static string DasPlantas(string analisado, IReadOnlyList<string> abaixo);
 - **Quem não cabe:** `NaMelhorPosicao` não aceita o shaft em que os tubos obrigatórios não cabem. A análise de hoje já o recusa antes da descida.
 - `Opcoes`: o teto de cada pavimento, do escolhido em "De baixo" ao mais baixo, e "solo, sob <o mais baixo>". O de "De baixo" entra mesmo quando não é contado. O contado a menos de 1500 mm dele ou do analisado é o mesmo pavimento, como já é com o nível da planta (`RegrasDaLeitura.EntrePavimentosMm`, que vira `internal`): não vira opção, não entra em `Conferidos` e não conta em `Pulado`. Sem "De baixo", só "solo, sob <o analisado>".
 - `Conferidos`: do "De baixo" até o que fica acima da saída; com o solo, até o mais baixo.
-- `Pulado`: "Há pavimento entre Tipo 3 e Primeiro: Tipo 2. Escolha-o em De baixo." Com vários, os nomes de cima para baixo, separados por vírgula, e "Escolha o de cima em De baixo."
+- `Pulado`: "Há pavimento entre Tipo 3 e Primeiro: Tipo 2. Escolha-o em De baixo." Com vários, os nomes de cima para baixo, separados por vírgula, e "Escolha o de cima em De baixo." Com "De baixo" em Nenhum e pavimento contado abaixo do analisado, "Há pavimento abaixo de Tipo 3: Tipo 2, Primeiro, Térreo, Subsolo.", com o mesmo fim: "reto até o solo" sem ler o que está embaixo seria mentira.
 - Com `Descida` e sem Destino, o gerador recebe `abaixo: null`, e o aviso "Nenhum pavimento de baixo lido…" não sai.
 - A descida é calculada depois das rotas, só nos viáveis, com `perto` no centro do shaft. Tubos: cada prumada escolhida, com `DnDoDesvioMm` e `DiametroExternoDoDesvioMm`, sempre; e uma ventilação DN 100 `soSeCouber`, quando nenhuma escolhida é de ventilação.
 - Com Destino, nenhum local tem descida, e sai o aviso "Com Destino marcado, a descida até a saída não foi calculada."
-- Avisos com a descida: "Esgoto no solo: a fundação não é lida. Confira blocos e baldrames.", com `NoSolo`; "Ventilação fora da conta: nenhum aparelho foi lido abaixo de Tipo 3. Reserve o lugar dela no shaft.", quando o caminho tem pavimento e nenhum tem aparelho; e o de áreas, sem nenhuma "sem tubo": "Nenhuma área sem tubo foi marcada: a rota e a descida podem passar por elevador, antecâmara e o duto dela.", com o resto de hoje.
+- Avisos com a descida: "Esgoto no solo: a fundação não é lida. Confira blocos e baldrames.", com `NoSolo`; "Ventilação fora da conta: nenhum aparelho foi lido abaixo de Tipo 3. Reserve o lugar dela no shaft.", quando o caminho tem pavimento e nenhum tem aparelho; e o de áreas, sem nenhuma "sem tubo": "Nenhuma área sem tubo foi marcada: a rota e a descida podem passar por elevador, antecâmara e o duto dela.", com o resto de hoje. O da ventilação e do pluvial perde "e só ocupam espaço no shaft", porque eles entram na descida: "A ventilação e o pluvial não foram traçados até o shaft: Pluvial 2."
 - `DasObservacoes` começa pela `Observacao` da descida, quando há. `DasPlantas`: "Abra a planta de Tipo 3 para ver o local." ou "Abra a planta de Tipo 3 ou de um pavimento abaixo dele, até Térreo, para ver o local."
 - **Solo logo abaixo do analisado:** a viga do piso dele continua descartando na análise de hoje, que assim acha um lugar ao lado da baldrame. O aviso `VigaNoSolo` nela só existe na planta do tipo.
 - A ordem da lista não muda nesta tarefa.
@@ -446,7 +446,7 @@ public static string DasPlantas(string analisado, IReadOnlyList<string> abaixo);
 | `DeBaixoNaoContadoEntra` | De baixo num nível de 7500 que a regra não conta | a primeira opção é ele, e ele abre `Conferidos` |
 | `NivelQuaseIgualEOMesmoPavimento` | contados de cima; De baixo em 5900 e em 6100, não contados; analisado em 9100 | o de 6000 e o de 9000 não aparecem; `Pulado` nulo |
 | `DoisNiveisDeMesmoNomeSaoDuasSaidas` | "Cobertura" em 12000 e em 15000 abaixo do analisado | duas opções, diferentes entre si; cada uma com os `Conferidos` dela |
-| `PavimentoPuladoERecusado` | De baixo em 3000, com 6000 contado | o texto de cima; nulo com De baixo em 6000 |
+| `PavimentoPuladoERecusado` | De baixo em 3000, com 6000 contado; De baixo em Nenhum, com quatro, com um e com nenhum pavimento embaixo | os textos de cima; nulo com De baixo em 6000 e sem pavimento embaixo |
 | `SaidaDecideQuemEConferido` | teto do Subsolo; solo; teto do De baixo | três; quatro; nenhum |
 | `CadaLocalViavelTemADescida` | torre com a saída informada | nula nos reprovados; preenchida nos outros |
 | `EstruturaDeBaixoParaEmVezDeDescartar` | pilar no pavimento de baixo sob um local, com e sem saída | com, continua na lista, `Para`; sem, `EstruturaAbaixo` como hoje |
@@ -455,7 +455,7 @@ public static string DasPlantas(string analisado, IReadOnlyList<string> abaixo);
 | `VentilacaoQueNaoCabeFicaDeFora` | shaft sugerido para um tubo, bacia embaixo | `DeFora` com a ventilação, e o esgoto desce |
 | `VentilacaoEscolhidaNaoGanhaOutra` | prumada de ventilação entre as escolhidas | uma só em `Tubos` |
 | `DestinoDispensaADescida` | Destino e saída | nenhuma descida; o aviso |
-| `AvisosDaDescida` | saída no solo; caminho sem aparelho; nenhuma área sem tubo | os três textos, cada um só na situação dele |
+| `AvisosDaDescida` | saída no solo; caminho sem aparelho; nenhuma área sem tubo; prumada pluvial | os quatro textos, cada um só na situação dele |
 | `PlantasDaPrevia` | sem e com pavimento no caminho | os dois textos |
 | `ObservacoesComecamPelaDescida` | local que para | a primeira linha é a `Observacao` |
 | `SemSaidaNadaMuda` | todos os pedidos de `AnaliseDeShaftsTests`, com `descida` omitida | os testes de hoje passam sem edição |
@@ -603,7 +603,7 @@ internal static int PavimentoDaRegiao(int? nivelDaPlanta, int analisado, IReadOn
 | `SaidaComecaNaoInformada` | janela aberta | "Não informado", `Saida` nula |
 | `SaidaAcompanhaONivelEOPapel` | trocar "De baixo"; trocar um papel que tira um pavimento | as opções de `Opcoes`; a escolha mantida e a perdida, com a nota |
 | `SaidaDeMesmoNomeContinuaNoNivelDela` | duas coberturas, escolhida a de baixo, e troca de papel | a mesma cota |
-| `PavimentoPuladoNaoAnalisa` | De baixo dois andares abaixo | o texto de `Pulado`, só com a saída informada |
+| `PavimentoPuladoNaoAnalisa` | De baixo dois andares abaixo; De baixo em Nenhum, com pavimento embaixo | o texto de `Pulado`, só com a saída informada |
 | `TrocarASaidaDesatualiza` | com resultado na tela | `Desatualizada`, Inserir apagado |
 | `SemShaftValeNoPavimentoDaPlanta` | planta do analisado, de um pavimento do caminho, de outro nível e sem nível; sem a saída | o analisado; o da planta; o analisado, nos outros |
 | `RedeDoPontoOfereceOPluvial` | combo aberta | as cinco redes. Já passa desde a Tarefa 1: fica de guarda |
