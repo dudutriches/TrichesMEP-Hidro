@@ -87,6 +87,17 @@ namespace TrichesMEP.Hidro.Tests
             Assert.All(notas, nota => Assert.EndsWith(", _tocados);", nota));
         }
 
+        /// <summary>Depois de <c>Prismas</c>, cada camada já teria uma referência, e o reboco seria uma parede fina solta.</summary>
+        [Fact]
+        public void LeitorJuntaAsCamadasDaParede()
+        {
+            string lerCorpo = Regex.Match(Leitura, @"private void LerCorpo\(.*?\r?\n        \}", RegexOptions.Singleline).Value;
+
+            Assert.Matches(@"(?s)if \(tipo == TipoLido\.Parede\) blocos = PrismaDoElemento\.JuntarCamadas\(blocos\);.*\bPrismas\(", lerCorpo);
+            Assert.Single(Regex.Matches(Leitura, @"\bJuntarCamadas\(blocos\)").Cast<Match>());
+            Assert.Contains("CamadasDaParede.Juntar(", Leitura);
+        }
+
         /// <summary>O log sai da máquina do usuário quando ele pede ajuda.</summary>
         [Fact]
         public void LogDaLeituraContaSemDizerNomes()

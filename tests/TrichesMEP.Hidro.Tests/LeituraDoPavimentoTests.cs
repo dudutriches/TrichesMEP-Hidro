@@ -80,6 +80,24 @@ namespace TrichesMEP.Hidro.Tests
             Assert.False(Cobre(Bloco(14500, comEntalhe), Bloco(14790, Retangulo(0, 0, 5000, 100))));
         }
 
+        /// <summary>O aviso de leitura por aproximação é da parede: uma camada inclinada ou curva basta para ele.</summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void CamadasDaParedeViramUmBlocoSo(bool rebocoAproximado)
+        {
+            object miolo = Bloco(12000, Retangulo(0, 0, 900, 120));
+            object reboco =
+                Criar(Tipo("Bloco"), new RegiaoEmPlanta(Retangulo(0, 120, 900, 135)), 12000d, 15000d, rebocoAproximado);
+
+            object parede = Assert.Single(JuntarCamadas(miolo, reboco));
+            Assert.Equal(135, ((RegiaoEmPlanta)Da(parede, "Regiao")).Contorno.Max(p => p.Y));
+            Assert.Equal((12000d, 15000d, rebocoAproximado), (Da(parede, "FundoMm"), Da(parede, "TopoMm"), Da(parede, "Aproximado")));
+            Assert.Same(miolo, Assert.Single(JuntarCamadas(miolo))); // um volume só: nada é refeito
+
+            object Da(object bloco, string propriedade) => Tipo("Bloco").GetProperty(propriedade, Interno).GetValue(bloco);
+        }
+
         [Fact]
         public void NotasIguaisViramUmTextoComAQuantidadeEAteCincoIds()
         {
@@ -279,12 +297,17 @@ namespace TrichesMEP.Hidro.Tests
         private static bool Cobre(object outro, object bloco) =>
             (bool)Tipo("PrismaDoElemento").GetMethod("Cobre", Interno).Invoke(null, new[] { outro, bloco });
 
-        private static PecaLida Medir(params object[] blocos)
+        private static IEnumerable<object> JuntarCamadas(params object[] blocos) =>
+            (IEnumerable<object>)Tipo("PrismaDoElemento").GetMethod("JuntarCamadas", Interno).Invoke(null, new object[] { Lista(blocos) });
+
+        private static PecaLida Medir(params object[] blocos) => (PecaLida)Tipo("LeitorDePecas").GetMethod("Medir", Interno)
+            .Invoke(null, new object[] { TipoDePeca.Lavatorio, Lista(blocos), "Lavatório 7" });
+
+        private static Array Lista(object[] blocos)
         {
-            Array partes = Array.CreateInstance(Tipo("Bloco"), blocos.Length);
-            blocos.CopyTo(partes, 0);
-            return (PecaLida)Tipo("LeitorDePecas").GetMethod("Medir", Interno)
-                .Invoke(null, new object[] { TipoDePeca.Lavatorio, partes, "Lavatório 7" });
+            Array lista = Array.CreateInstance(Tipo("Bloco"), blocos.Length);
+            blocos.CopyTo(lista, 0);
+            return lista;
         }
 
         private static object Bloco(double fundoMm, Ponto[] contorno, params Ponto[][] furos) =>

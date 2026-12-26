@@ -147,6 +147,38 @@ internal static partial class Ensaio
         });
     }
 
+    /// <summary>De 5 m, como a de parede-com-porta, com a porta em cada uma das três camadas.</summary>
+    private static string IfcDasCamadas()
+    {
+        var ifc = new ArquivoIfc();
+        double[] facesMm = { 0, 15, 135, 150 };
+        var camadas = new List<string>();
+        for (int i = 1; i < facesMm.Length; i++)
+        {
+            camadas.Add(ifc.Parte("camada " + i, new Caixa(0, 5000, facesMm[i - 1], facesMm[i], NivelMm, AcimaMm)));
+            ifc.Furar(camadas.Last(), "porta na camada " + i, new Caixa(2000, 2900, -50, 200, NivelMm - 50, TopoDaPortaMm));
+        }
+        ifc.EmPartes("IFCWALL", "parede em camadas", camadas);
+        return ifc.Texto();
+    }
+
+    private static void IfcCamadas(Document doc)
+    {
+        NumIfc(doc, IfcDasCamadas(), (fonte, ler) =>
+        {
+            Leitura lida = ler(PapelDaFonte.Arq);
+            IReadOnlyList<Prisma> prismas = lida.Do(Unico(CriadosDoIfc(fonte), "parede em camadas").Id);
+            Peca(prismas, CategoriaDoPrisma.ParedeLeve, 3, new Caixa(0, 5000, 0, 150, NivelMm, AcimaMm),
+                "parede, com os dois lados da porta e a verga");
+            foreach (Caixa pedaco in new[] { new Caixa(0, 2000, 0, 150, NivelMm, AcimaMm),
+                new Caixa(2900, 5000, 0, 150, NivelMm, AcimaMm), new Caixa(2000, 2900, 0, 150, TopoDaPortaMm, AcimaMm) })
+                Igual(prismas.Count(p => Caixa.De(new[] { p }).Coincide(pedaco)), 1, "prismas com a espessura inteira, " + pedaco);
+            Igual(prismas.Select(p => RegrasDaLeitura.SemParte(p.Referencia)).Distinct().Count(), 1, "referências, sem a parte");
+            Igual(lida.Pavimento.Elementos.Count, 3, "prismas ao todo, sem nenhum de camada solta");
+            SemNotas(lida);
+        });
+    }
+
     /// <summary>Lê o IFC como vínculo, com o papel que o caso pedir, uma vez ou mais. Se o Revit não o vincular num projeto em
     /// memória, lê o IFC aberto. O recibo diz qual dos dois rodou.</summary>
     private static void NumIfc(Document doc, string texto, Action<Document, Func<PapelDaFonte, Leitura>> conferir)

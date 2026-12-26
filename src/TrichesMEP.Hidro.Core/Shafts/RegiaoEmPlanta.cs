@@ -85,6 +85,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
             Math.Max(de.Y, ate.Y) >= _minimo.Y - alcanceMm && Math.Min(de.Y, ate.Y) <= _maximo.Y + alcanceMm &&
             DistanciaMm(de, ate) < alcanceMm;
 
+        /// <summary>As caixas envolventes das duas ficam a até <paramref name="alcanceMm"/> uma da outra. É a conta barata que vem
+        /// antes da cara.</summary>
+        internal bool CaixaPertoDe(RegiaoEmPlanta outra, double alcanceMm) =>
+            _minimo.X <= outra._maximo.X + alcanceMm && outra._minimo.X <= _maximo.X + alcanceMm &&
+            _minimo.Y <= outra._maximo.Y + alcanceMm && outra._minimo.Y <= _maximo.Y + alcanceMm;
+
         /// <summary>O círculo inteiro fica na região ou a menos de <paramref name="alcanceMm"/> dela. Nunca aceita um círculo que
         /// passa do alcance, mas pode negar um que não passa, como o que cabe entre os dois lados de um recorte: quem pergunta
         /// divide e pergunta de novo.</summary>

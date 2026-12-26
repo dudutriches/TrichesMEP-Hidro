@@ -204,6 +204,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             // O lance é um bloco só. A escada inteira, a nativa ou a do IFC, fica em partes: em volta de todas, a envoltória
             // cobriria o poço.
             if (escada && !ElementoDoModelo.PodeNaoTerCorpo(elemento)) blocos = new[] { PrismaDoElemento.Juntar(blocos) };
+            if (tipo == TipoLido.Parede) blocos = PrismaDoElemento.JuntarCamadas(blocos);
             bool precisaDizer = origem.Papel == PapelDaFonte.ArqEEst && (tipo == TipoLido.Piso || tipo == TipoLido.Parede);
             bool? estrutural = precisaDizer ? ElementoDoModelo.Estrutural(elemento, tipo) : null;
             double espessuraMm = blocos.Max(bloco => bloco.TopoMm) - blocos.Min(bloco => bloco.FundoMm);
