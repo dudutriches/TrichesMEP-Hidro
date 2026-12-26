@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Linq;
 using System.Windows.Threading;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Events;
@@ -181,21 +180,19 @@ namespace TrichesMEP.Hidro.Revit.Shafts
 
         private void Analisar()
         {
-            var (pedido, analisado, abaixo) = _pedidos.Montar();
+            var (pedido, analisado, abaixo, plantas) = _pedidos.Montar();
             if (pedido == null) return; // a janela já diz o que falta
-            _calculo.Iniciar(pedido, resultado => _insercao.Analise = (pedido, resultado, analisado, abaixo));
+            _calculo.Iniciar(pedido, resultado => _insercao.Analise = new Analise(pedido, resultado, analisado, abaixo, plantas));
         }
 
         private void MostrarPrevia()
         {
             _previaPendente = false;
             ElementId nivel = PreviaRamal.PlantaDePiso(_app.ActiveUIDocument.ActiveGraphicalView)?.GenLevel?.Id;
-            bool naPlanta = nivel != null && (Equals(nivel, _insercao.Analise.Analisado) || Equals(nivel, _insercao.Analise.Abaixo));
-            if (_local != null && naPlanta) { _previa.Mostrar(_local); return; }
+            LocalNaPlanta naPlanta = _local == null ? null : LocalNaPlanta.De(nivel, _local, _insercao.Analise);
+            if (naPlanta != null) { _previa.Mostrar(naPlanta); return; }
             _previa.Ocultar();
-            if (_local == null) return;
-            Instruir(TextoDeShafts.DasPlantas(new[] { _insercao.Analise.Analisado, _insercao.Analise.Abaixo }
-                .Select(id => id == null ? null : _doc.GetElement(id)?.Name).Where(nome => nome != null).ToList()));
+            if (_local != null) Instruir(LocalNaPlanta.OndeVer(_local, _insercao.Analise, id => _doc.GetElement(id)?.Name));
         }
 
         private void VistaAtivada(object sender, ViewActivatedEventArgs e) => Proteger(() =>

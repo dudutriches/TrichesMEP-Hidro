@@ -57,6 +57,7 @@ namespace TrichesMEP.Hidro.Janelas
                 textos.Add("Paredes atravessadas: " + Nomes(local.Travessias));
             }
             else textos.Insert(0, TextoDeShafts.DoMotivo(local));
+            if (local.Descida != null) textos.AddRange(TextoDaDescida.Detalhes(local.Descida, local.Local));
             Preencher(_detalhe, TextoDeShafts.DoLocal(local.Local), textos.Select(BlocoDeTexto.Normal));
         }
 

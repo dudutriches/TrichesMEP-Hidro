@@ -76,9 +76,9 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             MostrarEscolhas();
         }
 
-        /// <summary>O pedido com o que está escolhido agora, e os níveis dele. Nulo quando falta algo: a janela diz o quê.
-        /// </summary>
-        internal (PedidoDeAnalise Pedido, ElementId Analisado, ElementId Abaixo) Montar()
+        /// <summary>O pedido com o que está escolhido agora, e os níveis dele, como em <see cref="Analise"/>. Nulo quando falta algo: a
+        /// janela diz o quê.</summary>
+        internal (PedidoDeAnalise Pedido, ElementId Analisado, ElementId Abaixo, IReadOnlyList<ElementId> Plantas) Montar()
         {
             Ler();
             // Vale a altura lida, e não a de um resultado, que já conta a digitada.
@@ -104,7 +104,8 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                 _leitura.Avisos.Concat(avisosDasPrumadas).Concat(avisosDaDescida).Concat(_saidas).ToList(), descida);
             _saidas.Clear();
             _doPedido = _leitura;
-            return (pedido, _leitura.Analisado.Id, _leitura.Abaixo?.Id);
+            return (pedido, _leitura.Analisado.Id, _leitura.Abaixo?.Id,
+                _leitura.Atravessados.Select(pavimento => new ElementId(pavimento.Id)).ToList());
         }
 
         /// <summary>Se o modelo ainda é o do último pedido. Não é quando outra leitura tomou o lugar da dele, nem quando um vínculo

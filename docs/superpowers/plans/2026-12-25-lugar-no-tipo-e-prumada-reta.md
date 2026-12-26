@@ -636,11 +636,11 @@ internal static (CaminhoDaDescida Caminho, IReadOnlyList<string> Avisos) Montar(
 
 **Interfaces**
 - Consumes: `LocalAnalisado.Descida` e `DasPlantas` (T4), `TextoDaDescida` (T3), Tarefa 6a.
-- Produces: `InsercaoPelaJanela.Analise` passa a uma classe, no lugar da tupla: `Pedido`, `Resultado`, `Analisado`, `Abaixo` e `Plantas`, os ids dos níveis do caminho, na ordem dele.
+- Produces: `InsercaoPelaJanela.Analise` passa a uma classe, no lugar da tupla: `Pedido`, `Resultado`, `Analisado`, `Abaixo` e `Plantas`, os ids dos níveis: o analisado e, depois dele, os do caminho, na ordem dele. O pavimento `i` de `CaminhoDaDescida.Pavimentos` é `Plantas[i + 1]`.
 
 **Regras**
-- **Lista de hoje:** com algum local com descida, a coluna "Reto até" entra antes de "Situação", com `Valor` e, na dica, `Motivo`; e "Ordenar por" a oferece, com quem desce mais primeiro. Os detalhes ganham as linhas de `Detalhes`.
-- **Prévia:** o retângulo e os tubos, em círculo, na planta do analisado e de cada pavimento do caminho; a ventilação só com o contorno, e só até onde ela vai. A rota continua como hoje, no analisado e no de baixo. Em outra planta, `DasPlantas` com os pavimentos do caminho.
+- **Lista de hoje:** com algum local com descida, a coluna "Reto até" entra antes de "Situação", com `Valor` e, na dica, `Motivo`; e "Ordenar por" a oferece, com quem desce mais primeiro. Os detalhes ganham as linhas de `Detalhes`. A lista rola de forma contínua, com ou sem a coluna: na menor tela, a linha pode ser mais alta que a lista.
+- **Prévia:** o retângulo e os tubos, em círculo, na planta do analisado e de cada pavimento do caminho; a ventilação só com o contorno, e só até onde ela vai. A rota continua como hoje, no analisado e no de baixo. Em outra planta, `DasPlantas` com o analisado e os pavimentos do caminho. Com a saída no teto do de baixo, que por isso fica fora do caminho, vale a frase de sem a descida, com o analisado e ele.
 - Sem a saída, a lista, os detalhes e a prévia são os de hoje.
 
 - [ ] **Step 1: testes que falham**
@@ -1173,7 +1173,7 @@ internal void TrocarPorPontos(IReadOnlyList<TuboDaDescida> tubos);        // apa
 
 **Regras**
 - **Botão:** apagado quando `MotivoParaNaoLevar` devolve texto, que vai na dica. Sem descida, o texto passa a servir a cada caso: no reprovado, "Este lugar foi reprovado: não há prumada para levar."; no viável, com a saída por informar ou com Destino, "A descida deste lugar não foi calculada. Informe onde o esgoto sai, sem Destino, e analise de novo."
-- **Níveis:** a saída continua a mesma. `TransicaoDoShaft` troca cada índice de `TubosDaTransicao.Niveis` pelo id guardado na análise, e nunca pelo nome: dois níveis podem ter o mesmo.
+- **Níveis:** a saída continua a mesma. `TransicaoDoShaft` troca cada índice `i` de `TubosDaTransicao.Niveis` por `Analise.Plantas[i + 1]` e o que passa do último por `NiveisEFontes.PavimentoDaSaida`, que não muda sem desatualizar a análise, e nunca pelo nome: dois níveis podem ter o mesmo.
 - Apaga tamanho e alturas digitados, Meu ponto e Destino. Lista e prévia somem. As regiões "Sem shaft" ficam: as da planta do tipo não contam na transição, com o aviso da Tarefa 6a, e voltam a contar na volta ao tipo. A mensagem: "Abra uma planta de piso de Térreo e clique em Analisar." Com tubo em `Descida.DeFora`, fora a ventilação, que volta sozinha, ela continua: "Fora do shaft: Pluvial. Se ele desce por aqui, clique o ponto dele."
 - Vale nas duas listas. Se a análise está desatualizada ou o modelo mudou, nada é trocado, e sai `AnaliseDesatualizada`.
 - Prumada presa em escada ou pilar: a regra de hoje, sem código novo.

@@ -72,6 +72,28 @@ namespace TrichesMEP.Hidro.Tests
         private static LocalAnalisado Reprovado(string apoio, MotivoDeDescarte motivo = MotivoDeDescarte.PortaOuJanela,
             string referencia = "Porta 221") => Analisar(Lugar(apoio), new VerificacaoDoLocal(motivo, referencia, null, new string[0]));
 
+        private static PavimentoDaDescida Atravessado(string nome) => new PavimentoDaDescida(nome,
+            new PavimentoLido(0, 3000, new Prisma[0]), new RegiaoEmPlanta[0], new RegiaoEmPlanta[0], new PecaLida[0]);
+        /// <summary>Do Tipo 3 ao esgoto no teto do Subsolo.</summary>
+        private static readonly CaminhoDaDescida Caminho = new CaminhoDaDescida(Atravessado("Tipo 3"),
+            new[] { Atravessado("Tipo 2"), Atravessado("Intermediário"), Atravessado("Térreo") },
+            new SaidaDoEsgoto("Subsolo", -3000, noSolo: false), new RegiaoEmPlanta[0]);
+
+        /// <summary>O mesmo local, com um tubo de esgoto que uma porta para.</summary>
+        /// <param name="vencidos">Zero não passa da laje do Tipo 3. Com os três pavimentos do caminho e a laje, chega à saída.</param>
+        private static LocalAnalisado QueDesce(LocalAnalisado local, int vencidos, params ObstaculoDaDescida[] avisos)
+        {
+            int parada = vencidos - 1; // a primeira barreira vencida é a laje do analisado
+            bool chega = parada == Caminho.Pavimentos.Count;
+            string pavimento = vencidos == 0 || chega ? null : Caminho.Pavimentos[parada].Nome;
+            var porta = new ObstaculoDaDescida(MotivoDaDescida.Porta, "porta 30 (ARQ)", null, pavimento);
+            var descida = new DescidaReta(Caminho, chega ? SituacaoDaDescida.ChegaAoFim
+                : vencidos == 0 ? SituacaoDaDescida.NaoDesce : SituacaoDaDescida.Para, vencidos, pavimento, chega ? null : porta, avisos,
+                new[] { new TuboDaDescida(RedeDaPrumada.Esgoto, 100, 101.6, local.Local.Centro) }, 0, new TuboPedido[0], 121.6);
+            return new LocalAnalisado(local.Local, local.Verificacao, local.Trecho1, null, local.Avisos, redes: 1, descida);
+        }
+        private static LocalAnalisado QueDesce(string apoio, int vencidos) => QueDesce(Viavel(apoio), vencidos);
+
         private static ResultadoDaAnalise Resultado(IReadOnlyList<LocalAnalisado> locais, IReadOnlyList<LocalAnalisado> descartados = null,
             string pendencia = null, string aviso = null)
         {
@@ -213,6 +235,9 @@ namespace TrichesMEP.Hidro.Tests
             internal string[][] Celulas(DataGrid tabela) => Linhas(tabela).Select(linha => Todos<DataGridCell>(linha)
                 .Select(celula => string.Concat(Todos<TextBlock>(celula).Select(t => t.Text))).ToArray()).ToArray();
             internal string[] NomesNaLista => Celulas(Lista).Select(c => c[1].Split(',')[0]).ToArray();
+            /// <summary>Os da lista, da esquerda para a direita.</summary>
+            internal string[] Cabecalhos => Todos<DataGridColumnHeader>(Lista).Where(c => c.Column != null)
+                .OrderBy(c => Area(c).Left).Select(c => NomeDe(c).Replace('\n', ' ')).ToArray();
             internal CheckBox Caixa(int linha) => Todos<CheckBox>(Linhas(Lista)[linha]).Single();
             internal void Selecionar(DataGrid tabela, int linha) { tabela.SelectedIndex = linha; Atualizar(); }
             internal void ClicarNoCabecalho(string titulo) =>
@@ -849,6 +874,134 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Equal(new[] { "Pilar 3", "Pilar 2", "Pilar 1" }, janela.NomesNaLista);
         });
 
+        private const string RetoAte = "Reto até";
+        private static readonly string[] ColunasDeHoje =
+            { "Marcado", "Local", "Rota (m)", "Vigas", "Paredes", "Sobra (cm)", "Situação" };
+
+        /// <summary>O texto de cada valor e de cada dica é de TextoDaDescida, que tem os testes dele.</summary>
+        [Fact]
+        public void RetoAteSoComDescida() => NaJanela(janela =>
+        {
+            void SemDescida()
+            {
+                janela.Mostrar(Resultado(new[] { Viavel("Pilar 1") }));
+                Assert.Equal(ColunasDeHoje, janela.Cabecalhos);
+                Assert.Equal(7, janela.Celulas(janela.Lista)[0].Length);
+                Assert.DoesNotContain(RetoAte, janela.Opcoes("Ordenar por"));
+            }
+            SemDescida();
+            for (int vez = 1; vez <= 2; vez++) // a coluna que saiu volta ao mesmo lugar
+            {
+                janela.Mostrar(Resultado(new[]
+                    { QueDesce("Pilar 1", 3), QueDesce("Pilar 2", 4), QueDesce("Pilar 3", 0), Reprovado("Pilar 4") }));
+                Assert.Equal(ColunasDeHoje.Take(6).Concat(new[] { RetoAte, "Situação" }), janela.Cabecalhos);
+                Assert.Equal(new[] { "teto: Térreo", "saída: teto Subsolo", "não desce", "" },
+                    janela.Celulas(janela.Lista).Select(c => c[6]));
+                Assert.Equal(new[] { "porta 30 na frente", "chega reto", "porta 30 na frente", null },
+                    Janela.Linhas(janela.Lista).Select(linha => Janela.Todos<DataGridCell>(linha)[6].ToolTip));
+                SemDescida();
+            }
+        });
+
+        /// <summary>A coluna aperta a lista. Sem ela, também depois de ela entrar e sair, as medidas são as de antes.</summary>
+        [Fact]
+        public void SemRetoAteAsMedidasDaListaSaoAsDeAntes() => NaJanela(janela =>
+        {
+            void SemDescida()
+            {
+                janela.Mostrar(Resultado(new[] { Viavel("Pilar 1") }));
+                Assert.Equal(30, janela.Lista.Columns[0].MinWidth);
+                Assert.Equal(new[] { ("Local", 4.0), ("Situação", 3.0) },
+                    janela.Lista.Columns.Where(c => c.Width.IsStar).Select(c => ($"{c.Header}", c.Width.Value)));
+                var margem = new Thickness(4, 2, 4, 2);
+                Assert.Equal(new[] { margem, margem }, Janela.Todos<TextBlock>(janela.Lista)
+                    .Where(t => t.TextWrapping == TextWrapping.Wrap).Select(t => t.Margin)); // os dois da linha
+                Assert.Single(Janela.Todos<DataGridColumnHeader>(janela.Lista).Select(titulo => titulo.Padding).Distinct()); // a do WPF
+            }
+            SemDescida();
+            janela.Mostrar(Resultado(new[] { QueDesce("Pilar 1", 4) }));
+            SemDescida();
+        });
+
+        [Fact]
+        public void OrdenarPorRetoAte() => NaJanela(janela =>
+        {
+            janela.Mostrar(Resultado(new[]
+                { QueDesce("Pilar 1", 2), QueDesce("Pilar 2", 4), Reprovado("Pilar 3"), QueDesce("Pilar 4", 3) }));
+            Assert.Equal(janela.Cabecalhos.Prepend("Ordem da análise"), janela.Opcoes("Ordenar por"));
+            janela.Escolher("Ordenar por", RetoAte); // pelo texto, "teto: Intermediário" viria antes de "teto: Térreo"
+            Assert.Equal(new[] { "Pilar 2", "Pilar 4", "Pilar 1", "Pilar 3" }, janela.NomesNaLista);
+            janela.ClicarNoCabecalho(RetoAte);
+            Assert.Equal(new[] { "Pilar 1", "Pilar 4", "Pilar 2", "Pilar 3" }, janela.NomesNaLista);
+            Assert.True(janela.Controle<CheckBox>("Decrescente").IsChecked);
+            janela.ClicarNoCabecalho("Situação");
+            Assert.Equal("Situação", janela.Controle<ComboBox>("Ordenar por").SelectedItem.ToString());
+        });
+
+        [Fact]
+        public void AOrdemEscolhidaResisteAOutraAnalise() => NaJanela(janela =>
+        {
+            void Analisar(params LocalAnalisado[] locais)
+            {
+                janela.Estado.Iniciar();
+                janela.Chamar("MostrarEstado"); // durante o cálculo, a lista fica vazia
+                janela.Estado.Terminar(true);
+                janela.Chamar("MostrarResultado", Resultado(locais));
+            }
+            string Ordem() => $"{janela.Controle<ComboBox>("Ordenar por").SelectedItem}";
+            LocalAnalisado[] comDescida = { QueDesce("Pilar 1", 1), QueDesce("Pilar 2", 4) };
+
+            Analisar(comDescida);
+            janela.Escolher("Ordenar por", RetoAte);
+            Analisar(comDescida);
+            Assert.Equal((RetoAte, "Pilar 2"), (Ordem(), janela.NomesNaLista[0]));
+            janela.Escolher("Ordenar por", "Situação"); // muda de lugar quando a coluna antes dela sai
+            Analisar(Viavel("Pilar 1"), Viavel("Pilar 2", jaInserido: "SH-01"));
+            Assert.Equal(("Situação", "Pilar 2"), (Ordem(), janela.NomesNaLista[0]));
+            Analisar(comDescida);
+            Assert.Equal("Situação", Ordem());
+
+            janela.Escolher("Ordenar por", RetoAte);
+            Analisar(Viavel("Pilar 1", 9), Viavel("Pilar 2", 7));
+            Assert.Equal(("Ordem da análise", "Pilar 1"), (Ordem(), janela.NomesNaLista[0]));
+            Assert.False(janela.Controle<CheckBox>("Decrescente").IsEnabled);
+        });
+
+        [Fact]
+        public void OsDetalhesTrazemADescida() => NaJanela(janela =>
+        {
+            LocalAnalisado local = QueDesce(Viavel("Pilar 1", avisos: "Confira o forro."), 3,
+                new ObstaculoDaDescida(MotivoDaDescida.Bancada, "bancada 31 (ARQ)", null, "Tipo 2"));
+            janela.Mostrar(Resultado(new[] { local, Viavel("Pilar 2") }));
+            janela.Selecionar(janela.Lista, 0);
+            Assert.Contains(string.Join("\n", TextoDaDescida.Detalhes(local.Descida, local.Local)
+                .Prepend("Paredes atravessadas: nenhuma").Prepend("Vigas: nenhuma").Prepend("Confira o forro.")), janela.Texto);
+            janela.Selecionar(janela.Lista, 1);
+            Assert.DoesNotContain("Reto até o teto", janela.Texto);
+        });
+
+        [Fact]
+        public void ComRetoAteOTecladoEOLeitorDeTelaLeemALinhaInteira() => NaJanela(janela =>
+        {
+            janela.Mostrar(Resultado(new[] { QueDesce("Pilar 1", 1), QueDesce("Pilar 2", 4), Viavel("Pilar 3") }));
+            Assert.Equal(new[] { "Pilar 1, face norte   12,4 m   0 vigas   sobra 15 cm   Reto até o teto: Tipo 2 (porta 30 na frente).",
+                "Pilar 2, face norte   12,4 m   0 vigas   sobra 15 cm   Reto até a saída: teto Subsolo.",
+                "Pilar 3, face norte   12,4 m   0 vigas   sobra 15 cm" }, UIElementAutomationPeer.CreatePeerForElement(janela.Lista)
+                .GetChildren().OfType<DataGridItemAutomationPeer>().Select(l => l.GetName()));
+
+            var ordem = new[] { "Ordenar por", "Pilar 1, face norte", "Detalhes do resultado" }; // a tabela é uma parada só
+            string[] Percorrer(FocusNavigationDirection sentido) => ordem.Select(_ =>
+            {
+                string nome = Janela.NomeDe(janela.Foco);
+                janela.Tab(sentido);
+                return nome;
+            }).ToArray();
+            janela.Focar(janela.Controle<ComboBox>("Ordenar por"));
+            Assert.Equal(ordem, Percorrer(FocusNavigationDirection.Next));
+            janela.Focar(janela.Controle<ScrollViewer>("Detalhes do resultado"));
+            Assert.Equal(ordem.Reverse(), Percorrer(FocusNavigationDirection.Previous));
+        });
+
         [Fact]
         public void ListaVaziaMostraOMotivoMaisFrequente() => NaJanela(janela =>
         {
@@ -1226,6 +1379,91 @@ namespace TrichesMEP.Hidro.Tests
             }
         });
 
+        /// <summary>Duas, e não as três da lista sem a coluna: com ela, cada linha tem dois textos de altura. A primeira cabe inteira. Da
+        /// segunda se lê tudo, e só a borda passa do fim da lista.</summary>
+        [Fact]
+        public void NaMenorTelaComRetoAteDuasLinhasFicamAVista() => EmSta(() =>
+        {
+            using (var janela = new Janela(MenorAltura))
+            {
+                janela.Mostrar(Resultado(Enumerable.Range(1, 8).Select(i => QueDesce($"Pilar {i}", 4)).ToArray(),
+                    new[] { Reprovado("Pilar 9") }, "Texto", "Texto"));
+                foreach (FrameworkElement bloco in new FrameworkElement[]
+                    { janela.Botao("Analisar"), janela.Lista, janela.Inserir, janela.Botao("Fechar") })
+                    Assert.InRange(janela.Area(bloco).Bottom, 1, janela.Raiz.ActualHeight);
+                DataGridRow[] linhas = Janela.Linhas(janela.Lista);
+                Assert.True(janela.Area(linhas[0]).Bottom <= janela.Area(janela.Lista).Bottom, "Nenhuma linha inteira à vista.");
+                TerminaAVista(janela, linhas[1]);
+            }
+        });
+
+        /// <summary>Rolando de linha em linha, o fim do motivo de um recusado, mais alto que a lista, nunca apareceria.</summary>
+        [Fact]
+        public void NaMenorTelaALinhaMaisAltaQueAListaSeLeInteira() => EmSta(() =>
+        {
+            using (var janela = new Janela(MenorAltura))
+                // Sem a coluna, com ela e de novo sem.
+                foreach (LocalAnalisado outro in new[] { Viavel("Pilar 1"), QueDesce("Pilar 1", 4), Viavel("Pilar 1") })
+                {
+                    janela.Mostrar(Resultado(new[] { outro, Analisar(Lugar(null, doUsuario: true),
+                        new VerificacaoDoLocal(MotivoDeDescarte.SemQueda, "Esgoto 501", null, new string[0])) }, pendencia: "Texto"));
+                    Janela.Todos<ScrollViewer>(janela.Lista).First().ScrollToEnd();
+                    janela.Atualizar();
+                    DataGridRow recusada = Janela.Linhas(janela.Lista).Last();
+                    Assert.True(recusada.ActualHeight > janela.Lista.ActualHeight);
+                    TerminaAVista(janela, recusada);
+                }
+        });
+
+        private static void TerminaAVista(Janela janela, DataGridRow linha) => Assert.All(Janela.Todos<TextBlock>(linha),
+            texto => Assert.True(janela.Area(texto).Bottom <= janela.Area(janela.Lista).Bottom, texto.Text));
+
+        [Fact]
+        public void ComRetoAteNenhumaPalavraDaListaQuebraNoMeio() => NaJanela(janela =>
+        {
+            LocalAnalisado Recusado(MotivoDeDescarte motivo, string referencia) => Analisar(Lugar("Parede 22105", 1, 1, true),
+                new VerificacaoDoLocal(motivo, referencia, null, new string[0]));
+            janela.Mostrar(Resultado(new[] { Viavel("Pilar 1") })); // a lista de antes não deixa as colunas mais largas
+            janela.Mostrar(Resultado(new[]
+            {
+                QueDesce(Viavel("Parede 22105", sobraMm: -135.8, jaInserido: "SH-01", avisos: "Texto"), 4), QueDesce("Pilar 1234567", 2),
+                Recusado(MotivoDeDescarte.VigaDoPiso, "Viga 1234"), Recusado(MotivoDeDescarte.SemQueda, "Esgoto 501"),
+            }, pendencia: "Texto"));
+            Assert.Equal(Visibility.Visible, Janela.Todos<ScrollViewer>(janela.Lista).First().ComputedVerticalScrollBarVisibility);
+            NenhumaPalavraDaListaQuebraNoMeio(janela);
+        });
+
+        private static void NenhumaPalavraDaListaQuebraNoMeio(Janela janela)
+        {
+            foreach (object linha in janela.Lista.Items)
+            {
+                janela.Lista.ScrollIntoView(linha); // fora da vista, ela não tem texto
+                janela.Atualizar();
+                foreach (TextBlock texto in Janela.Todos<TextBlock>(janela.Lista.ItemContainerGenerator.ContainerFromItem(linha))
+                    .Where(t => t.TextWrapping == TextWrapping.Wrap))
+                    foreach (string palavra in texto.Text.Split(' ', '\n'))
+                    {
+                        var sozinha = new TextBlock { Text = palavra, FontFamily = texto.FontFamily, FontSize = texto.FontSize };
+                        sozinha.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                        Assert.True(sozinha.DesiredSize.Width <= texto.ActualWidth, palavra);
+                    }
+            }
+        }
+
+        /// <summary>Com pendência, toda linha diz "não conferido", com a vírgula quando há mais o que dizer. Das faces, "sudoeste" é a
+        /// que pede mais largura, e só cabe com a rota de texto estreito: "20,0" já alarga a coluna dela e aperta Local.</summary>
+        [Fact]
+        public void NaJanelaMaisEstreitaOsTitulosEAsPalavrasDaListaCabem() => NaJanela(janela =>
+        {
+            janela.Raiz.Width -= janela.Alvo.Width - janela.Alvo.MinWidth;
+            janela.Mostrar(Resultado(Enumerable.Range(1, 20).Select(i => QueDesce(
+                Viavel(Lugar($"Pilar {i}", 1, -1), 12.4, 150, 0, 0, avisos: "Texto"), 2)).ToArray(), pendencia: "Texto"));
+            Assert.Empty(Janela.Todos<DataGridColumnHeader>(janela.Lista).SelectMany(Janela.Todos<TextBlock>)
+                .Where(titulo => LayoutInformation.GetLayoutClip(titulo) != null).Select(titulo => titulo.Text));
+            Assert.Equal(Visibility.Collapsed, Janela.Todos<ScrollViewer>(janela.Lista).First().ComputedHorizontalScrollBarVisibility);
+            NenhumaPalavraDaListaQuebraNoMeio(janela);
+        });
+
         [Theory]
         [InlineData(2000, 1500)]
         [InlineData(700, 300)] // mais baixo que a janela: o que fica à vista é a barra de título
@@ -1283,7 +1521,7 @@ namespace TrichesMEP.Hidro.Tests
                 janela.Chamar("MostrarPontos", 2);
                 janela.Chamar("MostrarAlturas", Alturas(), Alturas());
             }
-            void ComResultado(Janela janela)
+            void ComLocais(Janela janela, Func<LocalAnalisado, int, LocalAnalisado> cada)
             {
                 Escolher(janela);
                 janela.Mostrar(Resultado(new[]
@@ -1297,9 +1535,19 @@ namespace TrichesMEP.Hidro.Tests
                     Viavel(Lugar("Pilar 1234", 0, -1, true), 13.2, 121, 0, 1, "SH-01"),
                     Analisar(Lugar(null, doUsuario: true),
                         new VerificacaoDoLocal(MotivoDeDescarte.PortaOuJanela, "Porta 221", null, new string[0])),
-                }, Enumerable.Range(1, 41).Select(i => Reprovado($"Parede {22000 + i}")).ToArray()));
+                }.Select(cada).ToList(), Enumerable.Range(1, 41).Select(i => Reprovado($"Parede {22000 + i}")).ToArray()));
                 janela.Clicar(janela.Caixa(0));
                 janela.Selecionar(janela.Lista, 5);
+            }
+            void ComResultado(Janela janela) => ComLocais(janela, (local, _) => local);
+            void ComASaida(Janela janela)
+            {
+                janela.Chamar("MostrarNiveis", Torre, 5, (int?)6, (int?)4);
+                janela.Chamar("MostrarPavimentos", PavimentosDaTorre());
+                janela.Escolher(EsgotoSaiEm, "teto: Subsolo");
+                int[] vencidos = { 4, 4, 3, 3, 2, 2, 1 };
+                ComLocais(janela, (local, i) => local.Viavel ? QueDesce(local, vencidos[i],
+                    new ObstaculoDaDescida(MotivoDaDescida.Bancada, "bancada 31 (ARQ)", null, "Tipo 2")) : local);
             }
             void Rolar(Janela janela, string campo) { janela.Controle<TextBox>(campo).BringIntoView(); janela.Atualizar(); }
             Retratar("1-ao-abrir", janela => janela.Chamar("MostrarPrumadas", new object[] { new PrumadaDeEntrada[0] }));
@@ -1338,6 +1586,8 @@ namespace TrichesMEP.Hidro.Tests
                 janela.Digitar("Pé-direito do pavimento de baixo (m)", "260");
                 Rolar(janela, "Descida da curva (mm)");
             });
+            Retratar("12-com-a-saida", ComASaida);
+            Retratar("13-com-a-saida-menor-tela", ComASaida, MenorAltura, 1.5);
         }
 
         [Fact]
