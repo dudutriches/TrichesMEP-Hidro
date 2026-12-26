@@ -58,7 +58,7 @@ namespace TrichesMEP.Hidro.Janelas
         internal DataGridColumn RetoAte(double partes)
         {
             DataGridColumn coluna = Texto("Reto até", nameof(LinhaDeLocal.RetoAte), partes);
-            coluna.MinWidth = 86; // cabe "Intermediário"
+            coluna.MinWidth = 85; // cabe "Intermediário"
             coluna.CellStyle = new Style(typeof(DataGridCell), CellStyle);
             coluna.CellStyle.Setters.Add(new Setter(ToolTipProperty, new Binding(nameof(LinhaDeLocal.MotivoDoRetoAte))));
             return coluna;

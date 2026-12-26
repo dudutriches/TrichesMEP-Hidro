@@ -883,6 +883,26 @@ namespace TrichesMEP.Hidro.Tests
             }
         });
 
+        /// <summary>A coluna aperta a lista. Sem ela, também depois de ela entrar e sair, as medidas são as de antes.</summary>
+        [Fact]
+        public void SemRetoAteAsMedidasDaListaSaoAsDeAntes() => NaJanela(janela =>
+        {
+            void SemDescida()
+            {
+                janela.Mostrar(Resultado(new[] { Viavel("Pilar 1") }));
+                Assert.Equal(30, janela.Lista.Columns[0].MinWidth);
+                Assert.Equal(new[] { ("Local", 4.0), ("Situação", 3.0) },
+                    janela.Lista.Columns.Where(c => c.Width.IsStar).Select(c => ($"{c.Header}", c.Width.Value)));
+                var margem = new Thickness(4, 2, 4, 2);
+                Assert.Equal(new[] { margem, margem }, Janela.Todos<TextBlock>(janela.Lista)
+                    .Where(t => t.TextWrapping == TextWrapping.Wrap).Select(t => t.Margin)); // os dois da linha
+                Assert.Single(Janela.Todos<DataGridColumnHeader>(janela.Lista).Select(titulo => titulo.Padding).Distinct()); // a do WPF
+            }
+            SemDescida();
+            janela.Mostrar(Resultado(new[] { QueDesce("Pilar 1", 4) }));
+            SemDescida();
+        });
+
         [Fact]
         public void OrdenarPorRetoAte() => NaJanela(janela =>
         {
@@ -1339,28 +1359,44 @@ namespace TrichesMEP.Hidro.Tests
             }
         });
 
+        /// <summary>Duas, e não as três da lista sem a coluna: com ela, cada linha tem dois textos de altura. A primeira cabe inteira. Da
+        /// segunda se lê tudo, e só a borda passa do fim da lista.</summary>
         [Fact]
-        public void NaMenorTelaComRetoAteDuasLinhasFicamAVistaETodasSeLeemInteiras() => EmSta(() =>
+        public void NaMenorTelaComRetoAteDuasLinhasFicamAVista() => EmSta(() =>
         {
             using (var janela = new Janela(MenorAltura))
             {
-                janela.Mostrar(Resultado(Enumerable.Range(1, 8).Select(i => QueDesce($"Pilar {i}", 4))
-                    .Append(Analisar(Lugar(null, doUsuario: true),
-                        new VerificacaoDoLocal(MotivoDeDescarte.SemQueda, "Esgoto 501", null, new string[0]))).ToArray(),
+                janela.Mostrar(Resultado(Enumerable.Range(1, 8).Select(i => QueDesce($"Pilar {i}", 4)).ToArray(),
                     new[] { Reprovado("Pilar 9") }, "Texto", "Texto"));
                 foreach (FrameworkElement bloco in new FrameworkElement[]
                     { janela.Botao("Analisar"), janela.Lista, janela.Inserir, janela.Botao("Fechar") })
                     Assert.InRange(janela.Area(bloco).Bottom, 1, janela.Raiz.ActualHeight);
-                void TerminaAVista(DataGridRow linha) => Assert.All(Janela.Todos<TextBlock>(linha),
-                    texto => Assert.True(janela.Area(texto).Bottom <= janela.Area(janela.Lista).Bottom, texto.Text));
-                TerminaAVista(Janela.Linhas(janela.Lista)[1]); // com a coluna a mais, cada uma tem dois textos de altura
-                Janela.Todos<ScrollViewer>(janela.Lista).First().ScrollToEnd();
-                janela.Atualizar();
-                DataGridRow recusada = Janela.Linhas(janela.Lista).Last();
-                Assert.True(recusada.ActualHeight > janela.Lista.ActualHeight); // o motivo dela, sozinho, passa da altura da lista
-                TerminaAVista(recusada);
+                DataGridRow[] linhas = Janela.Linhas(janela.Lista);
+                Assert.True(janela.Area(linhas[0]).Bottom <= janela.Area(janela.Lista).Bottom, "Nenhuma linha inteira à vista.");
+                TerminaAVista(janela, linhas[1]);
             }
         });
+
+        /// <summary>Rolando de linha em linha, o fim do motivo de um recusado, mais alto que a lista, nunca apareceria.</summary>
+        [Fact]
+        public void NaMenorTelaALinhaMaisAltaQueAListaSeLeInteira() => EmSta(() =>
+        {
+            using (var janela = new Janela(MenorAltura))
+                // Sem a coluna, com ela e de novo sem.
+                foreach (LocalAnalisado outro in new[] { Viavel("Pilar 1"), QueDesce("Pilar 1", 4), Viavel("Pilar 1") })
+                {
+                    janela.Mostrar(Resultado(new[] { outro, Analisar(Lugar(null, doUsuario: true),
+                        new VerificacaoDoLocal(MotivoDeDescarte.SemQueda, "Esgoto 501", null, new string[0])) }, pendencia: "Texto"));
+                    Janela.Todos<ScrollViewer>(janela.Lista).First().ScrollToEnd();
+                    janela.Atualizar();
+                    DataGridRow recusada = Janela.Linhas(janela.Lista).Last();
+                    Assert.True(recusada.ActualHeight > janela.Lista.ActualHeight);
+                    TerminaAVista(janela, recusada);
+                }
+        });
+
+        private static void TerminaAVista(Janela janela, DataGridRow linha) => Assert.All(Janela.Todos<TextBlock>(linha),
+            texto => Assert.True(janela.Area(texto).Bottom <= janela.Area(janela.Lista).Bottom, texto.Text));
 
         [Fact]
         public void ComRetoAteNenhumaPalavraDaListaQuebraNoMeio() => NaJanela(janela =>
@@ -1374,6 +1410,11 @@ namespace TrichesMEP.Hidro.Tests
                 Recusado(MotivoDeDescarte.VigaDoPiso, "Viga 1234"), Recusado(MotivoDeDescarte.SemQueda, "Esgoto 501"),
             }, pendencia: "Texto"));
             Assert.Equal(Visibility.Visible, Janela.Todos<ScrollViewer>(janela.Lista).First().ComputedVerticalScrollBarVisibility);
+            NenhumaPalavraDaListaQuebraNoMeio(janela);
+        });
+
+        private static void NenhumaPalavraDaListaQuebraNoMeio(Janela janela)
+        {
             foreach (object linha in janela.Lista.Items)
             {
                 janela.Lista.ScrollIntoView(linha); // fora da vista, ela não tem texto
@@ -1387,15 +1428,20 @@ namespace TrichesMEP.Hidro.Tests
                         Assert.True(sozinha.DesiredSize.Width <= texto.ActualWidth, palavra);
                     }
             }
-        });
+        }
 
+        /// <summary>Com pendência, toda linha diz "não conferido", com a vírgula quando há mais o que dizer. Das faces, "sudoeste" é a
+        /// que pede mais largura, e só cabe com a rota de texto estreito: "20,0" já alarga a coluna dela e aperta Local.</summary>
         [Fact]
-        public void NaJanelaMaisEstreitaOsTitulosDaListaCabem() => NaJanela(janela =>
+        public void NaJanelaMaisEstreitaOsTitulosEAsPalavrasDaListaCabem() => NaJanela(janela =>
         {
             janela.Raiz.Width -= janela.Alvo.Width - janela.Alvo.MinWidth;
-            janela.Mostrar(Resultado(Enumerable.Range(1, 20).Select(i => QueDesce($"Pilar {i}", 2)).ToArray()));
+            janela.Mostrar(Resultado(Enumerable.Range(1, 20).Select(i => QueDesce(
+                Viavel(Lugar($"Pilar {i}", 1, -1), 12.4, 150, 0, 0, avisos: "Texto"), 2)).ToArray(), pendencia: "Texto"));
             Assert.Empty(Janela.Todos<DataGridColumnHeader>(janela.Lista).SelectMany(Janela.Todos<TextBlock>)
                 .Where(titulo => LayoutInformation.GetLayoutClip(titulo) != null).Select(titulo => titulo.Text));
+            Assert.Equal(Visibility.Collapsed, Janela.Todos<ScrollViewer>(janela.Lista).First().ComputedHorizontalScrollBarVisibility);
+            NenhumaPalavraDaListaQuebraNoMeio(janela);
         });
 
         [Theory]

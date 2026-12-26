@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.Shafts;
 using Xunit;
@@ -84,12 +86,13 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Equal(esperado, Mostra(nivel, comDescida: false, Analise(7, 8, 7, 6)));
 
         [Theory]
-        [InlineData(true, null, "Abra a planta de Tipo 8 ou de um pavimento abaixo dele, até Tipo 6, para ver o local.")]
-        [InlineData(true, 6, "Abra a planta de Tipo 8 ou de um pavimento abaixo dele, até Tipo 7, para ver o local.")] // apagado
-        [InlineData(false, null, "Abra a planta de Tipo 8 ou de Tipo 7 para ver o local.")]
-        [InlineData(false, 7, "Abra a planta de Tipo 8 para ver o local.")]
-        public void EmOutraPlantaAFraseDizQualAbrir(bool comDescida, int? apagado, string esperado) =>
-            Assert.Equal(esperado, OndeVer(comDescida, Analise(7, 8, 7, 6), id => id == apagado ? null : $"Tipo {id}"));
+        [InlineData(true, null, "Abra a planta de Tipo 8 ou de um pavimento abaixo dele, até Tipo 6, para ver o local.", 8, 7, 6)]
+        [InlineData(true, 6, "Abra a planta de Tipo 8 ou de um pavimento abaixo dele, até Tipo 7, para ver o local.", 8, 7, 6)] // apagado
+        [InlineData(true, null, "Abra a planta de Tipo 8 ou de Tipo 7 para ver o local.", 8)] // a saída é no teto do de baixo
+        [InlineData(false, null, "Abra a planta de Tipo 8 ou de Tipo 7 para ver o local.", 8, 7, 6)]
+        [InlineData(false, 7, "Abra a planta de Tipo 8 para ver o local.", 8, 7, 6)]
+        public void EmOutraPlantaAFraseDizQualAbrir(bool comDescida, int? apagado, string esperado, params int[] plantas) =>
+            Assert.Equal(esperado, OndeVer(comDescida, Analise(7, plantas), id => id == apagado ? null : $"Tipo {id}"));
 
         [Fact]
         public void SemPavimentoNoCaminhoAFraseSoTemOAnalisado()
@@ -109,6 +112,24 @@ namespace TrichesMEP.Hidro.Tests
         {
             Func<TId, string> porId = id => nome((int)IdDoRevit.GetProperty("IntegerValue").GetValue(id));
             return (string)Tipo("LocalNaPlanta").GetMethod("OndeVer", Interno).Invoke(null, new[] { Local(comDescida), analise, porId });
+        }
+
+        /// <summary>A sessão e o desenho só rodam no Revit: aqui dá para prender o texto do fonte. Com uma destas ligações trocada, as
+        /// contas de LocalNaPlanta continuariam certas, e a prévia sairia errada.</summary>
+        [Theory]
+        [InlineData("PedidoDaSessao", "return (pedido, _leitura.Analisado.Id, _leitura.Abaixo?.Id, " +
+            "_leitura.Atravessados.Select(pavimento => new ElementId(pavimento.Id)).ToList());")]
+        [InlineData("SessaoShafts", "new Analise(pedido, resultado, analisado, abaixo, plantas)")]
+        [InlineData("SessaoShafts", "ElementId nivel = PreviaRamal.PlantaDePiso(_app.ActiveUIDocument.ActiveGraphicalView)?.GenLevel?.Id;" +
+            " LocalNaPlanta naPlanta = _local == null ? null : LocalNaPlanta.De(nivel, _local, _insercao.Analise);")]
+        [InlineData("PreviaShafts", "if (naPlanta.ComRota) { foreach (Rota rota in local.Trecho1) " + // os dois trechos, dentro do if
+            "rotas.AddRange(Trechos(rota.Pontos.Select(NaPlanta).ToList())); if (local.Trecho2 != null) rotas.AddRange(")]
+        [InlineData("PreviaShafts", "Faixa(shaft), naPlanta.Preenchidos.Select(tubo => Faixa(Borda(tubo))).ToArray(),")]
+        [InlineData("PreviaShafts", "naPlanta.Tubos.Select(Borda).Prepend(shaft).SelectMany(")] // o contorno, também da ventilação
+        public void ASessaoEODesenhoSeguemOLocalNaPlanta(string arquivo, string trecho)
+        {
+            string fonte = File.ReadAllText(Path.Combine(Repositorio.Raiz, "src", "TrichesMEP.Hidro", "Revit", "Shafts", arquivo + ".cs"));
+            Assert.Contains(trecho, Regex.Replace(fonte, @"\s+", " "));
         }
 
         /// <summary>A face em sentido horário fica de costas para quem olha a planta. Os triângulos são os de LoteDaPrevia.EnviarFaixas.

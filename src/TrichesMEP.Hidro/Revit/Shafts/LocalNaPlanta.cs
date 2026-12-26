@@ -40,10 +40,12 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         /// <param name="nome">O do nível. Nulo quando ele foi apagado.</param>
         internal static string OndeVer(LocalAnalisado local, Analise analise, Func<ElementId, string> nome)
         {
-            IEnumerable<ElementId> niveis = local.Descida != null ? analise.Plantas
+            // Com a saída no teto do de baixo, ele fica fora do caminho, mas a planta dele também mostra o local.
+            bool peloCaminho = local.Descida != null && analise.Plantas.Contains(analise.Abaixo);
+            IEnumerable<ElementId> niveis = peloCaminho ? analise.Plantas
                 : new[] { analise.Analisado, analise.Abaixo }.Where(nivel => nivel != null);
             List<string> nomes = niveis.Select(nome).Where(n => n != null).ToList();
-            return local.Descida == null || nomes.Count == 0 ? TextoDeShafts.DasPlantas(nomes)
+            return !peloCaminho || nomes.Count == 0 ? TextoDeShafts.DasPlantas(nomes)
                 : TextoDeShafts.DasPlantas(nomes[0], nomes.Skip(1).ToList());
         }
     }

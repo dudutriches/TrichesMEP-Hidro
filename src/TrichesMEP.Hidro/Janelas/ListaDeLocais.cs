@@ -34,6 +34,8 @@ namespace TrichesMEP.Hidro.Janelas
         internal ListaDeLocais(Action aoMarcar, Action aoSelecionar)
         {
             _aoMarcar = aoMarcar;
+            // Rolando de linha em linha, a que passa da altura da lista, na menor tela, não se leria inteira.
+            VirtualizingPanel.SetScrollUnit(_tabela, ScrollUnit.Pixel);
             Colunas();
             _tabela.SelectionChanged += (_, __) => aoSelecionar();
             _tabela.KeyDown += (_, e) =>
@@ -100,10 +102,9 @@ namespace TrichesMEP.Hidro.Janelas
             string escolhida = $"{_ordenarPor.SelectedItem}";
             _tabela.TirarColunas(juntas: _comRetoAte);
             _valores.Clear();
-            // As larguras em que nenhuma palavra quebra no meio, na janela como ela abre.
-            (double larguraDaCaixa, double partesDoLocal, double partesDoTexto) = _comRetoAte ? (24, 6, 5) : (30, 4, 3);
-            // As linhas ficam mais altas: rolando de uma em uma, a que passa da altura da lista, na menor tela, não se leria inteira.
-            VirtualizingPanel.SetScrollUnit(_tabela, _comRetoAte ? ScrollUnit.Pixel : ScrollUnit.Item);
+            // As larguras em que nenhuma palavra quebra no meio, na janela como ela abre. Com "Reto até", a caixa é quase só a marca: o que
+            // ela cede vai para Situação, e Local não encolhe na janela mais estreita.
+            (double larguraDaCaixa, double partesDoLocal, double partesDoTexto) = _comRetoAte ? (20, 6, 5) : (30, 4, 3);
             var caixa = new FrameworkElementFactory(typeof(CheckBox));
             caixa.SetValue(FocusableProperty, false); // no teclado, quem marca é o Espaço na linha
             caixa.SetValue(HorizontalAlignmentProperty, HorizontalAlignment.Center);
@@ -128,7 +129,7 @@ namespace TrichesMEP.Hidro.Janelas
             _valores[_tabela.Numero("Sobra\n(cm)", nameof(LinhaDeLocal.SobraCm), "0.#")] = l => l.SobraCm;
             if (_comRetoAte) _valores[_tabela.RetoAte(partesDoTexto)] = l => -l.Local.Descida?.Vencidos; // quem desce mais primeiro
             DataGridColumn situacao = _tabela.Texto("Situação", nameof(LinhaDeLocal.Situacao), partesDoTexto);
-            situacao.MinWidth = 60; // cabe o título, na janela mais estreita
+            situacao.MinWidth = 65; // cabe "conferido,", na janela mais estreita
             _valores[situacao] = l => l.Situacao;
 
             var ordens = new List<Opcao<DataGridColumn>> { new Opcao<DataGridColumn>(null, "Ordem da análise"),
