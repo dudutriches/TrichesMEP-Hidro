@@ -96,6 +96,7 @@ O comando e a janela são os mesmos. O que foi escolhido decide a análise:
 - **"teto: X":** X é o primeiro pavimento em que os tubos não passam. A viga da laje de piso do X também para no teto do X, porque o desvio tem de ser feito acima dela.
 - **O primeiro pavimento da descida** é o escolhido em "De baixo", mesmo que a regra não o conte. Um nível entre ele e o analisado que a regra não conta, como um de forro, fica de fora. Se a regra conta um pavimento entre os dois, a análise não roda: "Há pavimento entre <analisado> e <de baixo>: <nome>. Escolha-o em De baixo."
 - **Região marcada:** com a saída informada, "Sem shaft" vale no pavimento da planta em que foi desenhada ou, se a planta não é de nenhum pavimento da descida, no analisado. "Sem shaft e sem tubo" vale em todos, porque elevador, escada e duto atravessam o prédio. Sem nenhuma dessas, a tela avisa que um lugar pode descer por dentro de elevador, antecâmara ou duto.
+- **Parede em camadas:** em 4 das 32 arquiteturas do escritório, parte das paredes vem dividida em três ou mais partes: o miolo e o revestimento dos dois lados. As partes da mesma parede que se encostam e juntas formam um contorno só, convexo, contam como uma parede. Os dois lados de uma porta e a verga em cima dela continuam separados. Isso vale também para a análise de hoje. [chamada do Claude] [medido]
 - **Uma leitura só** para todos os pavimentos, com progresso e Cancelar. Ela vale enquanto os níveis pedidos estiverem entre os lidos e as fontes e os papéis forem os mesmos: levar para a transição e voltar ao tipo não leem de novo. Lê de novo quando o modelo muda, como hoje; inserir pela janela não conta. A estimativa é de 6 a 11 s para 15 pavimentos, só com parede, laje, viga e pilar. O roteiro do Revit mede com e sem as peças novas.
 
 ## Leitura das peças
@@ -145,18 +146,15 @@ Tudo no Core, em milímetros, sem Revit. "Mesmo ambiente", neste texto, é sempr
 
 Vem antes de qualquer canto. [aprovado] É a região livre, cercada por parede ou pilar, com:
 
-- área de 0,012 a 0,35 m², e nenhuma porta ou janela na borda. Em nove plantas de três prédios, nenhum vão fechado de 0,35 a 1,5 m² tem tubo do projeto, nem os menores que têm porta: são dutos de antecâmara e sobras entre paredes. [chamada do Claude] [medido]
+- área de 0,012 a 0,6 m², lado maior de até 2 m, e nenhuma porta ou janela na borda. Nos onze projetos com a rede lida, quase todo vão com tubo tem até 0,6 m²: de 0,6 a 1,5 m² são 156 vãos, 3 com tubo e 12 que são o box com o chuveiro dentro. O mais comprido com tubo tem 1,91 m; dos 31 de mais de 2 m, que são parede dupla, nenhum tem. O que tem porta é duto de antecâmara. [chamada do Claude] [medido]
 - lugar para um tubo, pelo menos, fora de área marcada, vaga e escada. Marcar um vão como Sem shaft é o jeito de dizer que ele é elevador ou duto; [chamada do Claude]
 - até 2 m do aparelho. Com 1,5 m, faltavam 2 das 15 cozinhas de cada andar do quarto prédio. [chamada do Claude] [medido]
 
 **De quem é o vão** [chamada do Claude]: do ambiente que o vê pela parede mais fina. Com paredes parecidas, até 20 mm de diferença, é também de quem vê pelo menos 2/3 do que o outro vê: os aparelhos de um e de outro dividem a linha, com o aviso "vão dividido com o ambiente ao lado: confira". Num prédio, 8 dos 32 vãos são assim. [medido] A região ligada ao lado de fora do prédio, como varanda aberta e terraço, nunca é dona de vão. A regra acertou o dono de 232 vãos em 232, em oito plantas de dois prédios. São três plantas repetidas, com 84 vãos distintos. [medido]
 
-**A quem mais ele serve** [chamada do Claude]: o aparelho sem vão no próprio ambiente usa o mais próximo dos que ficam atrás da parede do ambiente dele, também a até 2 m. É o caso de dois banheiros com um shaft só entre eles, da cozinha aberta para a varanda e da área de serviço atrás do banheiro. Vale em uma de duas situações:
+**A quem mais ele serve** [chamada do Claude]: o aparelho sem vão no próprio ambiente usa o mais próximo dos que ficam atrás da parede do ambiente dele, também a até 2 m. É o caso de dois banheiros com um shaft só entre eles, da cozinha aberta para a varanda, da área de serviço atrás do banheiro e do shaft que abre para o corredor, como os 108 de banheiro de um projeto. [medido] O bloco, logo abaixo, só serve ao ambiente ao lado quando há chuveiro, bacia, lavatório, pia, tanque ou lavadora no ambiente dono, a até 2 m do bloco. Sem isso, um pedaço de parede do hall viraria shaft do banheiro que fica atrás dele.
 
-- a parede dele tem no máximo 20 mm a mais que a do dono;
-- há chuveiro, bacia, lavatório, pia, tanque ou lavadora no ambiente dono, a até 2 m do vão. Sem isso, um pedaço de parede do hall viraria shaft do banheiro que fica atrás dele.
-
-A linha avisa "vão do ambiente ao lado: confira", porque o acesso pode ser por outra unidade. O canto livre do próprio ambiente aparece logo abaixo quando desce tanto quanto o vão. Em oito projetos com a rede lida, 19 aparelhos passaram a cair no tubo do projeto, e nenhum deixou de cair. [medido]
+A linha avisa "vão do ambiente ao lado: confira", porque o acesso pode ser por outra unidade. O canto livre do próprio ambiente aparece logo abaixo quando desce tanto quanto o vão. Nos onze projetos com a rede lida, 132 aparelhos a mais caem no tubo do projeto, 106 deles num projeto só. [medido]
 
 - O retângulo do vão segue a direção da parede ao lado dele, e as medidas vão até as faces dela.
 - A ferramenta não sabe se o vão é shaft, duto ou sobra: a linha avisa "vão fechado na arquitetura: confira se é shaft". [chamada do Claude]
@@ -164,11 +162,13 @@ A linha avisa "vão do ambiente ao lado: confira", porque o acesso pode ser por 
 - **Viga ou pilar que toma o vão:** ele aparece com "não desce" e o motivo, e o canto livre vem na linha de baixo. [chamada do Claude]
 - Vários vãos no mesmo ambiente: o mais próximo.
 
-**Shaft desenhado cheio** [chamada do Claude: é o vão que a arquitetura fechou, só que sem o vazio dentro]. Em cinco dos seis projetos com a rede lida, a arquitetura desenha no lugar do shaft uma parede curta e grossa, e não um vão. [medido] Esse bloco vale como vão fechado quando:
+**Shaft desenhado cheio** [chamada do Claude: é o vão que a arquitetura fechou, só que sem o vazio dentro]. Em sete dos onze projetos com a rede lida, a arquitetura desenha no lugar do shaft uma parede curta e grossa, e não um vão. [medido] Esse bloco vale como vão fechado quando:
 
-- vai do piso ao teto, é quase um retângulo e tem 0,40 m ou mais de comprimento, 0,1016 m ou mais de espessura e até 0,35 m²;
+- vai do piso ao teto, ocupa 75% ou mais do retângulo dele e tem de 0,40 a 1,20 m de comprimento, 0,1016 m ou mais de espessura e até 0,6 m². Os que têm tubo do projeto vão de 0,50 a 1,12 m; [medido]
 - num dos lados compridos, a frente dá quase toda para um ambiente só, e uma das pontas está solta: há espaço livre ao lado dela;
-- as costas encostam em outra parede ou em pilar, ou a parede que continua a linha dele é mais fina.
+- as costas encostam em outra parede ou em pilar, com até 10 cm de fresta, ou a parede que continua a linha dele é mais fina.
+
+Parede de até 60 mm, como revestimento e vidro, não conta em nenhuma das três: não tapa a frente nem a ponta, e não serve de encosto. [medido]
 
 Assim ficam de fora a parede inteira grossa, o toco que sai da parede, o pedaço de uma parede da mesma espessura e o forro de 0,10 m. O dono é o ambiente para onde a frente dá; se os dois lados servem, os dois ambientes, com o aviso "bloco dividido com o ambiente ao lado: confira". Diferente do vão, o bloco pode ter o lado de fora como dono: num projeto, 10 cozinhas ligadas ao lado de fora têm o shaft assim. [medido] A linha avisa "bloco de parede na arquitetura: confira se é shaft". No resto, ele segue as regras do vão. Um vão e um bloco no mesmo ambiente: o mais próximo. No ambiente ao lado, o texto é "bloco do ambiente ao lado: confira".
 
@@ -182,9 +182,10 @@ Assim ficam de fora a parede inteira grossa, o toco que sai da parede, o pedaço
 - **Quanto a regra acerta:** nas plantas reais de três prédios, sem os shafts desenhados, a primeira linha traz a quina do projeto em 93 de 104 chuveiros, 14 de 15 cozinhas e 18 de 18 serviços. Em mais 8 chuveiros ela vem na linha de baixo, porque uma viga a toma. Na arquitetura antiga, às cegas: 46 de 46, 11 de 11 e 14 de 15. Com os shafts que a arquitetura fechou, o vão é o do projeto em 83 de 83. As mesmas plantas giradas em cinco ângulos dão as mesmas linhas nos 383 aparelhos. [medido no programa de prova]
 - **Canto sem passagem:** o canto em que nenhuma posição dos tubos passa pela laje do pavimento, por viga ou pilar, não é o lugar do aparelho. [aprovado] Se ele era o mais perto, aparece logo abaixo do lugar, com "não desce" e a peça que o toma. Quando nenhum canto tem passagem, a linha do mais perto é a única do aparelho, e ele entra na conta "Sem lugar". [chamada do Claude]
 - **Sem lugar:** o aparelho sem vão nem canto entra na conta "Sem lugar" e ganha uma linha nos avisos, com o motivo. Nunca some calado. A pia e o serviço a menos de 2,5 m do lugar de um chuveiro ganham só o aviso, que diz qual é o chuveiro e a que distância: o shaft do banheiro os atende. [chamada do Claude]
-- **Em outros projetos:** em 46 plantas de 15 projetos, fora das de cima, acham lugar 524 de 525 chuveiros, 326 de 342 cozinhas e 173 de 178 serviços. O chuveiro que falta é ducha externa. Das 16 cozinhas, 9 ficam a menos de 2,5 m do lugar de um chuveiro; as outras não têm vão nem canto livre ao alcance. A pior planta leva 2,6 s. Giradas a 30, 61 e 90°, as plantas dão os mesmos blocos, e o mesmo lugar em 1.043 dos 1.045 aparelhos; os outros 2 mudam pelo arredondamento da exportação usada na prova. [medido no programa de prova]
-- **Contra a rede desenhada:** em seis desses projetos, o lugar fica a até 2 cm de um tubo do projeto em 184 de 197 chuveiros, 16 de 92 cozinhas e 23 de 39 serviços. Sem a regra do bloco, seriam 89, nenhuma e 6. Dos 121 blocos usados, 111 têm tubo do projeto. As regras foram ajustadas nesses projetos, e em outro podem acertar menos. [medido no programa de prova]
-- **Às cegas:** dois projetos ficaram fora do ajuste. A regra de antes acertou neles 81 de 92 chuveiros, 13 de 35 cozinhas e 9 de 12 serviços. Os erros deram o empate por 2/3 e o vão do ambiente ao lado. Com os dois, são 91 de 92, 20 de 35 e 9 de 12, mas esses números já não são às cegas. [medido no programa de prova]
+- **Em outros projetos:** em 56 plantas de 19 projetos, fora das de cima, acham lugar 725 de 729 chuveiros, 360 de 372 cozinhas e 193 de 198 serviços. Dos 4 chuveiros que faltam, um é ducha externa e três ficam entre vidros de box desenhados como parede. Das 12 cozinhas, 2 ficam a menos de 2,5 m do lugar de um chuveiro; as outras não têm vão nem canto livre ao alcance. A pior planta leva 4,5 s. Giradas a 30, 61 e 90°, as plantas dão os mesmos blocos, e a mesma linha em 1.298 dos 1.299 aparelhos; no outro, muda a distância, pelo arredondamento da exportação usada na prova. [medido no programa de prova]
+- **Contra a rede desenhada:** em onze desses projetos, o lugar fica a até 2 cm de um tubo do projeto em 415 de 440 chuveiros, 43 de 155 cozinhas e 34 de 63 serviços. Sem a regra do bloco, seriam 287, 28 e 16. Dos 160 blocos usados, 148 têm tubo do projeto. As regras foram ajustadas nesses projetos, e em outro podem acertar menos. [medido no programa de prova]
+- **Contra a mocheta desenhada:** quatro arquiteturas trazem a mocheta como objeto, que a regra não lê. A primeira linha cai nela em 157 de 161 chuveiros. [medido no programa de prova]
+- **Às cegas:** seis projetos foram medidos com a regra que valia antes de cada um. Nos dois primeiros, ela acertou 81 de 92 chuveiros, 13 de 35 cozinhas e 9 de 12 serviços. Nos três seguintes, nenhum de 14 chuveiros, porque as paredes vinham em camadas; nenhum de 108, porque os shafts abrem para o corredor; e 6 de 29, porque o revestimento desenhado como parede tapa a frente. No sexto, a arquitetura não desenha shaft, e os 14 tubos ficam a menos de 24 cm do canto sugerido. Cada um corrigiu a regra, e por isso os 415 de 440 já não são às cegas: numa arquitetura desenhada de um jeito novo, o acerto pode ser baixo. [medido no programa de prova]
 
 ### Segunda linha
 
@@ -278,6 +279,7 @@ O add-in lê, mostra e grava; a conta fica no Core. Continuam valendo as regras 
 | | `Aparelho` | Tipo, pontos, número e se foi lido ou clicado |
 | | `AmbientesDoPavimento` | Malha de 25 mm, só para separar as regiões: o ambiente de cada ponto, os vãos fechados e o dono de cada um. Espessura, trecho visto e área saem dos contornos, ao milímetro |
 | | `BlocoDeParede` | O shaft que a arquitetura desenhou cheio, como parede curta e grossa |
+| | `CamadasDaParede` | Junta numa só as partes da mesma parede |
 | | `LugaresDoAparelho` | Vão fechado, canto livre e segunda linha de um aparelho |
 | | `VidroDeBox` | Separa da porta e da janela o painel de vidro do chuveiro |
 | | `AnalisePorAparelho` | Pedido da planta do tipo e o que é só da lista dela |
@@ -288,7 +290,7 @@ O add-in lê, mostra e grava; a conta fica no Core. Continuam valendo as regras 
 - O resultado do tipo é um `ResultadoDaAnalise` comum: cada linha é um `LocalAnalisado` viável, sem trechos e com a `DescidaReta`. Na análise de hoje com a saída, o mesmo campo vem preenchido. Assim, a prévia, os detalhes e a inserção leem um tipo só.
 - `GeradorDeCandidatos` não muda de assinatura. O tipo o monta sem pavimento de baixo e sem shafts existentes, com os tubos padrão, e usa `Gerar` e uma verificação nova, só com os impedimentos do retângulo inteiro.
 - As peças vêm numa lista à parte, `PecaLida`, e não como `CategoriaDoPrisma`: rota, alturas e candidatos não as veem. `RedeDaPrumada` ganha pluvial.
-- **Três coisas mudam na análise de hoje, mesmo sem a saída:** o vidro de box deixa de ser porta ou janela, e o lugar a menos de 60 cm dele deixa de ser descartado; a peça que o nome reconhece sai do aviso de modelo genérico não lido; e "Rede do ponto" passa a oferecer Pluvial.
+- **Quatro coisas mudam na análise de hoje, mesmo sem a saída:** o vidro de box deixa de ser porta ou janela, e o lugar a menos de 60 cm dele deixa de ser descartado; a peça que o nome reconhece sai do aviso de modelo genérico não lido; "Rede do ponto" passa a oferecer Pluvial; e a parede exportada em camadas conta como uma só, e não como um miolo com fechamentos finos soltos.
 - Mudam por dentro: `LocalAnalisado`, `PedidoDeAnalise`, `PrumadaDeEntrada`, `ShaftAInserir`, `AnaliseDeShafts`, `RegrasDaLeitura` e `TextoDeShafts`, no Core; `LeitorDoPavimento`, `ColetorDoPavimento`, `ElementoDoModelo`, `PedidoDaSessao`, `SessaoShafts`, `EscolhaNaVista`, `InsercaoDeShafts` e `PreviaShafts`, no add-in; `JanelaShafts`, `AjustesDaJanela`, `NiveisEFontes`, `ListaDeLocais` e `LinhaDeLocal`, na janela.
 
 ## Testes e aceite
@@ -297,8 +299,9 @@ O add-in lê, mostra e grava; a conta fica no Core. Continuam valendo as regras 
 
 - cada motivo que para e cada um que só avisa, com a medida; a viga da laje de piso do X para no teto do X;
 - pavimento não lido antes e depois do obstáculo; saída no solo, com baldrame; saída logo abaixo; estrutura não lida em parte dos pavimentos e em todos; nível pulado entre o analisado e o de baixo;
-- vão fechado do próprio ambiente, do vizinho, com porta, com paredes de 70 e 100 mm dos dois lados (vale a mais fina), de 90 e 100 mm (empate), cruzado por viga e com lugar para um tubo só, que desce com ele;
-- bloco de parede encostado em outra parede, na linha de uma mais fina, com dois donos e aberto para fora; e o que não é bloco: toco, parede inteira grossa, pedaço da mesma parede, contorno recortado, ponta fechada, frente dividida, parede que não vai do piso ao teto;
+- vão fechado do próprio ambiente, do vizinho, com porta, com paredes de 70 e 100 mm dos dois lados (vale a mais fina), de 90 e 100 mm (empate), cruzado por viga, no limite de área e de comprimento, e com lugar para um tubo só, que desce com ele;
+- bloco de parede encostado em outra parede, na linha de uma mais fina, com a ponta em meia-esquadria, com revestimento na frente e fresta atrás, com dois donos e aberto para fora; e o que não é bloco: toco, parede inteira grossa, pedaço da mesma parede, contorno recortado, ponta fechada, frente dividida, parede que não vai do piso ao teto;
+- parede em três camadas, com porta, em meia-esquadria, com fresta entre as camadas e com o revestimento mais baixo que o miolo;
 - canto em frente a porta, ao lado de janela que avança 1 cm sobre o retângulo, ao lado de vidro de box, em cima de bacia, em cima de louça com o outro canto longe, atrás de parede, tomado por viga; aparelho com o ponto dentro da parede ou na face dela, que acha os cantos dessa mesma parede; aparelho desenhado na altura do piso; aparelho no eixo do nicho, com dois cantos iguais;
 - outro canto que desce mais, outro canto sem o aviso, os dois do serviço, a pia recolhida, a pia com vão próprio e a linha dividida;
 - ventilação até o aparelho mais baixo; comprimento que encurta e que cresce; tamanho recusado;
@@ -319,7 +322,7 @@ A primeira linha corrige o desenho aprovado, que dizia "com eles, o teto sai igu
 
 **Desempenho (meta, ainda sem medida):** planta com 70 aparelhos e 15 pavimentos em até 10 s de cálculo, com a janela respondendo e o Cancelar valendo dentro de cada etapa. O programa de prova levou 16 s em 8 chuveiros com um tubo e uns 140 s com dois, porque repete a descida para cada par de posições. Por isso é regra: a conta confere cada posição de tubo uma vez por pavimento e só depois combina os tubos. Se a meta não fechar, o tempo medido entra nos limites conhecidos.
 
-**Revit:** roteiro em `docs/HOMOLOGACAO.md`, em cópia descartável e com autorização por ensaio. Além do que já está lá: em que categoria o box e os aparelhos chegam no vínculo; se o nome do tipo vem nas arquiteturas que não são do Revit; o 1 m do painel de box; tempo de leitura de 15 pavimentos, com e sem as peças novas, e Cancelar no meio.
+**Revit:** roteiro em `docs/HOMOLOGACAO.md`, em cópia descartável e com autorização por ensaio. Além do que já está lá: em que categoria o box e os aparelhos chegam no vínculo; se o nome do tipo vem nas arquiteturas que não são do Revit; o 1 m do painel de box; se a parede em camadas chega como um elemento com vários sólidos; tempo de leitura de 15 pavimentos, com e sem as peças novas, e Cancelar no meio.
 
 ## Limites conhecidos
 
@@ -327,9 +330,11 @@ A primeira linha corrige o desenho aprovado, que dizia "com eles, o teto sai igu
 - Os tubos padrão vêm dos banheiros medidos. Cozinha e serviço entram com o mesmo esgoto e o mesmo pluvial: onde o shaft da cozinha não leva pluvial, a descida conta um tubo a mais. O shaft de banheiro que recebe a pia recolhida é conferido sem o tubo de gordura dela.
 - O tubo entra na conta com 101,6 mm; a bolsa do DN 100 tem perto de 111 mm. Ela cabe no fundo de 0,12 m com uns 4 mm de cada lado, e não há folga para abraçadeira: confira no lançamento.
 - A descida não sabe que cômodo atravessa. Onde o shaft não pode passar, como sala ou dormitório de um pavimento diferente, marque a área como Sem shaft na planta dele. Cobertura ou duplex acima do tipo costuma levar os ramais até os shafts do tipo, e a ferramenta não traça ramal.
-- Shaft desenhado como modelo genérico ou abertura, sem parede em volta, não é visto como vão fechado, e vale o canto livre. Das 13 arquiteturas do escritório que escrevem "shaft" no nome da peça, 12 o fecham com parede. Num andar do terceiro prédio, onde o shaft é modelo genérico, 7 áreas de serviço pegam um vão sem tubo a 1,46 m, e o shaft do projeto fica a 4,6 m. No segundo e no quarto, os 100 aparelhos que pegam um vão pegam um com tubo do projeto. [medido]
-- Arquitetura exportada com as paredes como objeto genérico não tem ambiente, vão nem canto, e os aparelhos dela ficam sem lugar. São 2 das 32 do escritório. [medido]
-- Fora do banheiro, o lugar é bem menos certo nos outros projetos: 14 de 92 cozinhas e 15 de 39 serviços caem no tubo do projeto. Em 56 das cozinhas, todas de um projeto, a gordura desce no shaft do banheiro, a 2,3 a 2,9 m da pia. Em 12 dos serviços, o tubo fica do outro lado da parede, a 30 cm do canto sugerido. O tubo dentro da parede que divide dois cômodos também não é sugerido. [medido]
+- Shaft desenhado como modelo genérico ou abertura, sem parede em volta, não é visto como vão fechado, e vale o canto livre. Das 13 arquiteturas do escritório que escrevem "shaft" no nome da peça, 12 o fecham com parede. Onde a mocheta é um objeto, o canto livre costuma cair nela. Num andar do terceiro prédio, onde o shaft é modelo genérico, 7 áreas de serviço pegam um vão sem tubo a 1,46 m, e o shaft do projeto fica a 4,6 m. No segundo e no quarto, os 100 aparelhos que pegam um vão pegam um com tubo do projeto. [medido]
+- Arquitetura exportada com as paredes como objeto genérico não tem ambiente, vão nem canto, e os aparelhos dela ficam sem lugar. São 3 das 32 do escritório. [medido]
+- Vidro de box desenhado como parede fina não faz canto, e o chuveiro entre dois deles fica sem lugar: 3 dos 29 de um projeto. Use Meu ponto. [medido]
+- Parede curva em camadas continua com uma parede por camada.
+- Fora do banheiro, o lugar é bem menos certo nos outros projetos: 43 de 155 cozinhas e 34 de 63 serviços caem no tubo do projeto. Em 56 das cozinhas, todas de um projeto, a gordura desce no shaft do banheiro, a 2,3 a 2,9 m da pia. O tubo dentro da parede que divide dois cômodos também não é sugerido. [medido]
 - Parede curta e grossa que não esconde shaft vira lugar, com o aviso. Marcar Sem shaft nela traz o canto livre de volta.
 - Viga rente à parede, no comprimento todo do shaft, tira o canto: num mezanino do terceiro prédio isso acontece em 8 dos 19 chuveiros, e o canto do projeto aparece na linha de baixo, com "não desce". [medido]
 - Parede estrutural só é vista quando a fonte a declara. Em alvenaria estrutural sem isso, a prumada que entra em parede portante sai como reta, só com o aviso da parede.

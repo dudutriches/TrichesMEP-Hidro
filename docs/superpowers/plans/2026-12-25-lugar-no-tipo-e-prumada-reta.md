@@ -44,12 +44,13 @@
 | Célula da malha dos ambientes; plano de corte | 25 mm; nível + 1500 mm |
 | Malha além da caixa dos aparelhos; além da caixa das barreiras | 20 m; 1 m. Vale a menor |
 | Ponta de parede que cresce na malha | 50 mm |
-| Vão fechado | 0,012 a 0,35 m², a até 2000 mm do aparelho |
-| Bloco de parede | contorno com 95% ou mais do retângulo; 400 mm ou mais × 101,6 mm ou mais, até 0,35 m² |
-| Lado do bloco que serve | 2/3 ou mais das amostras, uma a cada 50 mm, 20 mm fora da face, na frente e nas costas; ponta: 70 mm além dela, a 20 e a 80 mm atrás da frente; livre é a mais de 1 mm |
+| Vão fechado | 0,012 a 0,6 m², lado maior até 2000 mm, a até 2000 mm do aparelho (até a Tarefa 7b, 0,35 m² e sem teto no lado) |
+| Camadas da mesma parede | contornos a até 1 mm um do outro; envoltória do par com a área da soma, a menos de 1 mm × o maior lado dela; altura comum de 2/3 ou mais da maior |
+| Bloco de parede | contorno com 75% ou mais do retângulo; 400 a 1200 mm × 101,6 mm ou mais, até 0,6 m² |
+| Lado do bloco que serve | 2/3 ou mais das amostras, uma a cada 50 mm; na frente, 20 mm fora da face ou, atrás de parede fina, até 80 mm; nas costas, barreira a 20 a 100 mm; ponta: 70 mm além dela, a 20 e a 80 mm atrás da frente; livre é a mais de 1 mm; parede de até 60 mm (`ParedeFinaMm`) não conta |
 | Bloco que é o próprio shaft, na descida | parede inteira dentro do retângulo dele crescido 50 mm |
 | Dono do vão | espessura até 400 mm, raio a cada 50 mm, ambiente de mais de 0,5 m²; empate de 20 mm na parede; nele, é dono também quem vê 2/3 ou mais do maior trecho (até a Tarefa 7b, 50 mm no trecho) |
-| Vão do ambiente ao lado | trecho visto de 100 mm ou mais; parede até 20 mm mais grossa que a do dono, ou aparelho ou louça do dono a até 2000 mm do vão |
+| Vão do ambiente ao lado | trecho visto de 100 mm ou mais; no bloco, também aparelho ou louça do dono a até 2000 mm dele |
 | Canto | a até 3000 mm; quinas a menos de 200 mm são a mesma; outro canto a até 1000 mm |
 | Ponta que encosta | três pontos, a −0,4, 0 e +0,4 da profundidade, 10 mm além da ponta, dentro da parede ou a até 1 mm dela |
 | Frente de porta e janela no tipo | 20 mm a menos em cada ponta da largura |
@@ -69,13 +70,13 @@ Os comandos e os cinco grupos da suíte estão em "Como rodar os testes" do [pla
 3. **A peça lida não é prisma.** Louça, bancada, box e aparelho vêm em `PecaLida`, e a rota, as alturas e os candidatos não os veem.
 4. **A ordem nova da transição fica na Tarefa 12**, com o botão, como na ordem de entrega aprovada.
 5. **Entregas:** Tarefas 1 a 7b, "Reto até" na análise de hoje; 8a a 11, um lugar por aparelho; 12, levar para a transição; 13, documentos.
-6. **O que cada uma espera:** a 2, a 5 e a 7 esperam só a 1 e podem andar ao mesmo tempo, em worktrees separados. A 3 espera a 2; a 4, a 3; a 6a, a 4, a 5 e a 7; a 6b, a 6a; a 7b, a 2 e a 7; a 8a, a 3 e a 7b; a 8b, a 8a; a 9, a 4 e a 8b; a 10a, a 6b e a 9; a 10b, a 10a; a 11, a 9; a 12, a 10b; a 13, todas. Quem junta as pistas regera a referência da API e as contagens do README.
+6. **O que cada uma espera:** a 2, a 5 e a 7 esperam só a 1 e podem andar ao mesmo tempo, em worktrees separados. A 3 espera a 2; a 4, a 3; a 5b, a 5; a 6a, a 4, a 5 e a 7; a 6b, a 6a; a 7b, a 2 e a 7; a 8a, a 3 e a 7b; a 8b, a 8a; a 9, a 4 e a 8b; a 10a, a 6b e a 9; a 10b, a 10a; a 11, a 9; a 12, a 10b; a 13, todas. Quem junta as pistas regera a referência da API e as contagens do README.
 
 ## Review Focus
 
 1. **Dois níveis com o mesmo nome** ("Cobertura" duas vezes): cada um é uma saída, e a escolha não troca de nível. `DoisNiveisDeMesmoNomeSaoDuasSaidas`, Tarefa 4.
 2. **Elemento perdido a quilômetros do prédio:** a malha dos ambientes não cresce, e a conta termina. `ElementoPerdidoLongeNaoAumentaAMalha`, Tarefa 7.
-3. **Ambiente aberto para fora** por varanda ou por falha de modelagem: o aparelho recebe canto, e o vão ao lado não vira dele. `AparelhoEmAmbienteAbertoSoRecebeCanto`, Tarefa 8a.
+3. **Ambiente aberto para fora** por varanda ou por falha de modelagem: o aparelho ainda recebe lugar, e o vão ao alcance dele, que ficou sem dono, serve. `AparelhoEmAmbienteAbertoUsaOVao`, Tarefa 8a.
 4. **Peça com nome vazio, nulo ou só no tipo:** não derruba a leitura, e vale o nome que houver. `NomeVazioNaoEPeca` e `NomeSoNoTipoVale`, Tarefa 1.
 5. **O modelo muda, ou o vínculo é recarregado, entre a análise e "Levar para a transição":** a janela pede outra análise, e nenhuma escolha é trocada. `LevarDepoisDeOModeloMudarPedeOutraAnalise`, Tarefa 12.
 
@@ -92,6 +93,7 @@ src/TrichesMEP.Hidro.Core/Shafts/
   AmbientesDoPavimento.cs  MalhaDePlanta.cs            malha, ambientes e vãos (T7)
   VaoFechado.cs  VidroDeBox.cs                         dono do vão; painel do chuveiro (T7)
   BlocoDeParede.cs                                     o shaft que a arquitetura desenha cheio (T7b)
+  CamadasDaParede.cs                                   as partes da mesma parede, numa só (T5b)
   Aparelho.cs  LugarNoTipo.cs  PedidoPorAparelho.cs    entrada e linha do tipo (T8a)
   AparelhosDoPavimento.cs                              lidos e clicados, juntos por ambiente (T8a)
   LugaresDoAparelho.cs  AnalisePorAparelho.cs          vão, cantos e a lista (T8a, T8b, T9)
@@ -511,6 +513,54 @@ internal static (string Nome, string Tipo) Nomes(Element elemento);
 - [ ] **Step 4:** compilar a solução e rodar add-in e Loader. Esperado: tudo passa.
 - [ ] **Step 5:** `tests/nativo/shafts/rodar.ps1 -SomenteCompilar` e commit `feat(shafts): leitura de vários pavimentos e das peças`.
 
+### Task 5b: As camadas da mesma parede
+
+**Files:** Create `src/TrichesMEP.Hidro.Core/Shafts/CamadasDaParede.cs`; Modify `Revit/Shafts/{PrismaDoElemento,LeitorDoPavimento}.cs`, `tests/nativo/shafts/Ifc.cs`; Test `CamadasDaParedeTests.cs`, `LeituraDeShaftsContratoTests.cs`, `SondaDeShaftsTests.cs`.
+
+**Por quê:** há programa de arquitetura que exporta cada parede como partes, uma por camada. O importador do Revit 2023 põe a geometria das partes na parede, sem unir os sólidos, e a leitura de hoje faz um `Prisma` por sólido: o reboco vira parede fina solta, e o shaft desenhado cheio não é reconhecido. Num projeto assim, a regra do lugar acertou 0 de 14 chuveiros com as camadas soltas; com elas juntas e as medidas do bloco da Tarefa 7b, 14 de 14.
+
+**Interfaces**
+- Consumes: `RegiaoEmPlanta`, `ContornosEmPlanta.Envoltoria`, o `Bloco` do leitor.
+- Produces:
+
+```csharp
+public static class CamadasDaParede
+{   // os pedaços de uma parede só; os que não se juntam voltam como vieram, na ordem do primeiro de cada um
+    public static IReadOnlyList<(RegiaoEmPlanta Regiao, double FundoMm, double TopoMm)> Juntar(
+        IReadOnlyList<(RegiaoEmPlanta Regiao, double FundoMm, double TopoMm)> pedacos);
+}
+```
+
+**Regras**
+- Dois pedaços se juntam com as quatro coisas: nenhum tem furo; os contornos ficam a até 1 mm um do outro; a área da envoltória dos dois é a soma das áreas deles, com diferença de até 1 mm vezes o maior lado da envoltória; e a altura comum é 2/3 ou mais da maior das duas. A folga da área é a fresta de 1 mm; os 2/3 separam o revestimento que para no forro da verga e do peitoril. Nos 5.572 pares que se encostam, medidos em três projetos, a altura comum é de 0,8 ou mais da maior em 96 de cada 100, e só 16 ficam entre 0,5 e 0,7.
+- O par vira a envoltória, do menor fundo ao maior topo, e entra na conta com os outros até nenhum par se juntar. A ordem dos pedaços não muda o resultado.
+- Quem compara com um limite usa `Medida.SemRuido`.
+- **No leitor,** só no elemento de tipo `Parede`, de qualquer fonte, antes de `Prismas`: por isso a referência deixa de contar as camadas como partes. O bloco junto é `Aproximado` quando algum dos pedaços da parede é. Porta e janela passam a ser medidas na parede inteira.
+- **Muda a análise de hoje:** o revestimento deixa de contar como fechamento fino solto (`EhParedeFina`). Com cada parede num sólido só, nada muda.
+
+- [ ] **Step 1: testes que falham**
+
+| Teste | Situação | Esperado |
+|---|---|---|
+| `TresCamadasSaoUmaParede` | 900 mm de comprimento, camadas de 15, 120 e 15 mm, z 0 a 2850; a 0°, 30° e 90°, a 100 km da origem | um pedaço de 900 × 150, z 0 a 2850 |
+| `PortaContinuaAberta` | as três camadas em x 0–900 e em 1700–2600, z 0 a 2850, e em 900–1700, z 2100 a 2850 | três pedaços de 150 mm de espessura: os dois lados e a verga |
+| `PontaEmMeiaEsquadria` | trapézios (0,0),(1000,0),(990,10),(0,10) e (0,10),(990,10),(890,110),(0,110) | um, com os quatro cantos de fora |
+| `FrestaEntreCamadas` | 1 mm e 2 mm entre as duas camadas | um; dois |
+| `RevestimentoQueParaNoForro` | miolo de z 0 a 2850 e revestimento de 0 a 1900; de 0 a 1899 | um, de 0 a 2850; dois |
+| `PeitorilEVergaContinuamSeparados` | mesmo contorno, z 0 a 1100 e 2100 a 2850 | dois |
+| `MesmoContornoDuasVezesNaoSeJunta` | dois iguais, mesmas alturas | dois |
+| `CamadaDeUmMilimetroNaoFechaAPorta` | camada de 1 mm em x 0–900 e em 1700–2600 | dois |
+| `ParedeEmLNaoViraRetangulo` | 900 × 150 e, encostada na ponta, 150 × 900 | dois |
+| `PedacoComFuroFicaComoVeio` | camada com furo e outra encostada | dois, com o furo |
+| `OrdemNaoMuda` | os de cima, embaralhados | os mesmos contornos e alturas, a 0,001 mm |
+| `LeitorJuntaAsCamadasDaParede`, em `LeituraDeShaftsContratoTests` | a fonte de `LerCorpo` | chama a junção só com `TipoLido.Parede`, antes de `Prismas` |
+| `SondaEncontraALeitura` (já existe) | a sonda compila com o caso novo | passa |
+
+- [ ] **Step 2:** rodar o filtro. Esperado: falha de compilação.
+- [ ] **Step 3:** implementar.
+- [ ] **Step 4:** caso `ifc-camadas` na sonda, só compilado: um IFC com uma `IFCWALL` sem corpo próprio, agregada a três `IFCBUILDINGELEMENTPART` de 15, 120 e 15 mm com uma porta no meio. Esperado na leitura: dois lados e uma verga, de 150 mm, com uma referência de parede só.
+- [ ] **Step 5:** suíte, add-in, Loader, API, arquitetura, a sonda compilada e commit `feat(shafts): camadas da mesma parede contam como uma`.
+
 ### Task 6a: "Esgoto sai em" e a leitura dos pavimentos do caminho
 
 **Files:** Create `Revit/Shafts/CaminhoDaSessao.cs`; Modify `Janelas/{NiveisEFontes,AjustesDaJanela,EscolhasDoUsuario,JanelaShafts}.cs`, `Revit/Shafts/{PedidoDaSessao,LeituraDaSessao,SessaoShafts,EscolhaNaVista,ColetorDoPavimento,LeitorDoPavimento}.cs`; Test `JanelaShaftsTests.cs`, `LeituraDeShaftsContratoTests.cs`.
@@ -552,6 +602,7 @@ internal static int PavimentoDaRegiao(int? nivelDaPlanta, int analisado, IReadOn
 | `TrocarASaidaDesatualiza` | com resultado na tela | `Desatualizada`, Inserir apagado |
 | `SemShaftValeNoPavimentoDaPlanta` | planta do analisado, de um pavimento do caminho, de outro nível e sem nível; sem a saída | o analisado; o da planta; o analisado, nos outros |
 | `RedeDoPontoOfereceOPluvial` | combo aberta | as cinco redes. Já passa desde a Tarefa 1: fica de guarda |
+| `NotasDaSessaoSaoDosPavimentosDaAnalise`, em `LeituraDeShaftsContratoTests` | as fontes da leitura | a de `LeituraDaSessao` tem `_lidos.PendenciasDos(_daAnalise)` e `_lidos.AvisosDos(_daAnalise)`; a de `LeitorDoPavimento` tem `_tocados = Posicoes(onde);` duas vezes |
 | Os de hoje | ordem de Tab, nomes para o leitor de tela, menor tela | passam com a combo nova |
 
 - [ ] **Step 2:** rodar os testes do add-in. Esperado: falha.
@@ -686,15 +737,16 @@ public sealed class VaoFechado   // construtor: lugar, donos, vistas, cheio
 
 **Regras**
 - **Dono, no empate** (muda a Tarefa 7): entre os ambientes com parede até 20 mm mais grossa que a mais fina, são donos os que veem 2/3 ou mais do maior trecho: `3 * trecho >= 2 * maior`, sem ruído. Dois banheiros de costas para o mesmo shaft veem 870 e 750 mm: com os 50 mm de antes, o shaft ficava só com um, e o dono trocava com o giro.
+- **Tamanho do vão** (muda a Tarefa 7): a área do retângulo vai a 0,6 m², e o lado maior dele, a 2000 mm. Na malha, a região olhada vai a 0,7 m²: quem decide é o retângulo. Nos onze projetos com a rede lida, o vão com tubo tem até 1910 mm; dos 31 de mais de 2000 mm, nenhum tem.
 - **Vistas:** a espessura do meio e o trecho visto, pelos raios do dono, de cada região que conta para o dono, e de `Fora`, que continua sem ser dona de vão. No bloco, os raios saem dos quatro lados do retângulo e não contam a própria parede: o que já sai livre dá 0 mm, e a vista do dono dá sempre 0 mm. A Tarefa 8a usa as vistas para o aparelho do ambiente ao lado.
-- **Bloco, por quê:** em cinco dos seis projetos com a rede lida, o shaft não é um vão entre paredes: é uma `ParedeLeve` curta e grossa. Sem esta regra, o lugar cai no tubo do projeto em 89 de 197 chuveiros; com ela, em 184.
+- **Bloco, por quê:** em sete dos onze projetos com a rede lida, o shaft não é um vão entre paredes: é uma `ParedeLeve` curta e grossa. Sem esta regra, o lugar cai no tubo do projeto em 287 de 440 chuveiros; com ela, em 415.
 - **Candidata:** `ParedeLeve` de `Apoios` que corta o plano a 1500 mm do nível, com as medidas da tabela de constantes. O retângulo é o do contorno na direção do lado mais comprido dele.
-- **Barreiras em volta:** as da malha, menos a própria parede, pelo contorno e sem os 50 mm que a parede cresce na malha. Ponto *livre* é o que fica a mais de 1 mm de todas elas. A face conta como parede: a 100 mm da ponta costuma estar a de uma parede de 100.
+- **Barreiras em volta:** as da malha, menos a própria parede, pelo contorno e sem os 50 mm que a parede cresce na malha. A `ParedeLeve` de até 60 mm (`EhParedeFina`), como revestimento e vidro, não é barreira aqui. Ponto *livre* é o que fica a mais de 1 mm de todas elas. A face conta como parede: a 100 mm da ponta costuma estar a de uma parede de 100.
 - **Amostras:** o comprimento se divide em trechos iguais, tantos quantos os 50 mm inteiros que cabem nele, com uma amostra no meio de cada um.
 - **Lado que serve.** Cada lado comprido é testado como frente, e ele serve com as três coisas:
-  1. *Frente:* 2/3 ou mais das amostras a 20 mm da face, fora do bloco, são livres e caem numa mesma região, `Fora` inclusive. A região é a da célula livre mais próxima, a até 40 mm, e a de um vão não conta.
+  1. *Frente:* 2/3 ou mais das amostras caem numa mesma região, `Fora` inclusive. Cada amostra vai a 20 mm da face, fora do bloco, e daí de 10 em 10 mm, até 80, enquanto estiver a até 1 mm de uma parede fina; para na primeira barreira, e então não conta. A região é a da célula livre mais próxima do ponto em que ela parou, a até 40 mm, e a de um vão não conta. Parar pelo contorno da parede fina, e não pela malha, é o que faz o bloco não depender do giro.
   2. *Ponta:* 70 mm além de uma das pontas, na direção do comprimento, os pontos a 20 e a 80 mm atrás da frente são livres e estão fora do retângulo de todo vão fechado em que cabe um tubo, o de lado menor de 101,6 mm ou mais. Fresta de 30 a 60 mm aparece ou some da malha com o giro.
-  3. *Costas:* 2/3 ou mais das amostras a 20 mm atrás das costas ficam a até 1 mm de uma parede ou pilar; porta e janela não contam. Ou, 70 mm além da mesma ponta do item 2, o ponto a 20 mm das costas, do lado de dentro, não é livre: a parede da mesma linha é mais fina.
+  3. *Costas:* 2/3 ou mais das amostras têm, em algum ponto de 20 a 100 mm atrás das costas, de 10 em 10 mm, uma parede ou pilar a até 1 mm; porta e janela não contam. Numa fresta dessas o DN 100 não passa. Ou, 70 mm além da mesma ponta do item 2, o ponto a 20 mm das costas, do lado de dentro, não é livre: a parede da mesma linha é mais fina.
 - **Donos:** a região da frente de cada lado que serve, uma ou duas. `Fora` pode ser dona de bloco; de vão, não.
 - **`Lugar`:** o retângulo, com a largura no comprimento e a referência da parede como apoio. A frente é a do lado que serve; com os dois, a do lado da primeira face comprida do contorno, em que comprimentos a até 1 mm são iguais.
 - **Descida:** na barreira de um pavimento do caminho, a parede comum com todos os cantos do contorno dentro do retângulo do shaft crescido 50 mm é o próprio bloco e não dá `DentroDaParede`. Sem isso, todo pavimento tipo avisaria. A mais comprida ou deslocada continua avisando.
@@ -717,20 +769,25 @@ O prédio da Tarefa 7, com a parede do bloco em 950–1750 × 2430–2550, z 0 a
 | `FrestaNaPontaNaoTira` | fresta fechada de 90 × 250 e de 110 × 250 mm entre a ponta esquerda do bloco e uma parede de 20 mm | o bloco; nenhum bloco |
 | `BlocoAoLadoDeVao` | o vão de `VaoFechadoTemAsMedidasDasFaces` e bloco em 150–600 × 2430–2550 | o vão, que não é `Cheio`, e o bloco, os dois do banheiro |
 | `PontaDentroDeVaoNaoServe` | bloco em 150–900 × 2430–2550 e parede em 900–1750 × 2380–2430 | só o vão, de 850 × 120 |
-| `PontaFechadaNaoServe` | parede de 60 mm, de y = 1500 a 2550, a 70 e a 72 mm da ponta esquerda | nenhum; um |
+| `PontaFechadaNaoServe` | parede de 70 mm, de y = 1500 a 2550, a 70 e a 72 mm da ponta esquerda; parede de 60 mm, a 40 mm dela | nenhum; um; um |
 | `FrenteDivididaNaoServe` | parede em 1300–1400 × 150–2430; em 1100–1120 × 150–2430 | nenhum; um, dono o lado maior |
 | `TocoNaoEBloco` | bloco em 900–1050 × 1850–2550 | nenhum |
 | `ParedeInteiraGrossaNaoEBloco` | parede em 600–750 × 1400–2550 e outra em 750–1750 × 1400–1650 | nenhum |
 | `PedacoDaMesmaParedeNaoEBloco` | parede norte em duas, 0–900 e 900–1900, as duas em y 2550–2700 | nenhum |
-| `MedidasDoBloco` | espessura de 101 e de 102; comprimento de 399 e de 400; 796 × 440 e 795 × 440 | nenhum e um, nos três |
-| `ContornoRecortadoNaoEBloco` | na quina da frente, recorte de 130 × 40 e de 110 × 40 | nenhum; um de 800 × 120 |
+| `MedidasDoBloco` | espessura de 101 e de 102; comprimento de 399 e de 400, de 1201 e de 1200; 1200 × 501 e 1200 × 500 | nenhum e um, nos quatro |
+| `ContornoRecortadoNaoEBloco` | na quina da frente, recorte de 300 × 81 e de 300 × 80; pontas em meia-esquadria, (950, 2550), (1070, 2430), (1630, 2430), (1750, 2550) | nenhum; um de 800 × 120; um de 800 × 120 |
+| `RevestimentoNaFrente` | parede de 60 e de 70 mm encostada na frente, em x 950–1750 | um; nenhum |
+| `RevestimentoEmVolta` | bloco em 950–1750 × 2400–2520, com paredes de 30 mm em 920–1750 × 2370–2400, 920–950 × 2400–2550 e 950–1750 × 2520–2550 | um, meio (1350, 2460), dono o banheiro |
+| `FrestaAtrasDoBloco` | bloco a 100 e a 110 mm da parede norte, em y 2330–2450 e 2320–2440 | um, meio (1350, 2390); nenhum |
+| `TamanhoForaDaFaixaNaoEVao` (muda o da Tarefa 7) | 95 × 120; 1000 × 600 e 1000 × 610; 250 × 1990 e 250 × 2010 mm | nenhum; um vão e nenhum; um vão e nenhum |
+| `CadaTuboOlhaAteOndeODiametroDeleAlcanca` (já existe, em `DescidaRetaTests`) | mais um caso: a viga do piso em 1046 e um tubo de 50 mm em (50, 1100) | `PoucaFolga, viga 7 (EST), 29.0, Térreo` |
 | `SoDePisoATeto` | topo a 1999 e a 2000; fundo a 500 e a 499 | nenhum e um, nos dois |
 | `GiradoDaOMesmo`, `OrdemDaLeituraNaoMuda` | os de cima, a 30° e 90° e a 100 km da origem; elementos embaralhados | o mesmo, a 1 mm |
 | `OBlocoDoProprioShaftNaoAvisa`, em `DescidaRetaTests` e na lista de `GiradoDaOMesmo` | no Térreo, parede em 950–1800 × 2380–2600; em 949–1800 | nada; `DentroDaParede` com 101,6 |
 
 - [ ] **Step 2:** rodar o filtro. Esperado: falha de compilação.
 - [ ] **Step 3:** implementar.
-- [ ] **Step 4:** rodar o filtro. Esperado: tudo passa, com os testes das Tarefas 2 e 7 sem mudança de valor.
+- [ ] **Step 4:** rodar o filtro. Esperado: tudo passa. Dos testes das Tarefas 2 e 7, só mudam `EmpateDeParedeVaiParaQuemVeMais`, se o empate por 2/3 o alcançar, e `TamanhoForaDaFaixaNaoEVao`.
 - [ ] **Step 5:** suíte, API, arquitetura e dois commits, nesta ordem: `feat(shafts): quem vê o vão através da parede` e `feat(shafts): shaft desenhado como parede maciça`.
 
 ---
@@ -781,7 +838,7 @@ internal VerificacaoDoLocal VerificarNoTipo(LocalDeShaft local);
 - **Tubos:** todos DN 100, o esgoto com a rede do aparelho (chuveiro e lavabo `Esgoto`, pia `Gordura`, serviço `Servico`). No canto e em Meu ponto, `tubosDeEsgoto` e `tubosDePluvial`, obrigatórios, e uma `Ventilacao`, `soSeCouber`. No vão, que não estica, o primeiro esgoto é obrigatório; `soSeCouber`, nesta ordem, os outros esgotos, a ventilação e o pluvial. `perto` é o ponto do aparelho mais próximo do shaft.
 - **Tamanho:** o inicial cresce ao centímetro até `ComprimentoMm` dos tubos de esgoto e de pluvial, mais o da ventilação quando algum pavimento do caminho tem aparelho. O digitado em que esgoto e pluvial não cabem é recusado: "Os tubos não cabem no shaft de 200 × 120 mm. O mínimo é 233,2 × 101,6 mm." Com um campo só digitado, o outro é o inicial.
 - **Vão,** cheio ou não: entre os de que o ambiente do aparelho é dono, com fundo de 101,6 mm ou mais e lugar para um tubo, a até 2000 mm do ponto; o mais próximo; no empate de 1 mm, o desempate do canto. O tamanho é o dele. O que está sobre área marcada, vaga ou escada não conta: é assim que o usuário diz que um vão é elevador ou duto. Das outras verificações do canto, nenhuma vale.
-- **Vão do ambiente ao lado:** só quando nenhum dos próprios serve, e pelas mesmas condições: o mais próximo dos que o ambiente do aparelho, `Fora` inclusive, vê em 100 mm ou mais. Ele vale quando a parede da vista tem até 20 mm a mais que a mais fina dos donos, ou quando num ambiente dono há chuveiro, bacia, lavatório, pia, tanque ou lavadora a até 2000 mm do retângulo dele. A peça conta pelo centro do corpo, levado por `MaisProximo`; o aparelho clicado, pelo ponto dele. Sem dono, a primeira condição vale sempre. Um pedaço de parede do hall não tem aparelho perto e não vira shaft do banheiro que fica atrás dele.
+- **Vão do ambiente ao lado:** só quando nenhum dos próprios serve, e pelas mesmas condições: o mais próximo dos que o ambiente do aparelho, `Fora` inclusive, vê em 100 mm ou mais. O vão vale sem mais nada: há shaft que abre para o corredor por uma parede fina, e o corredor não tem aparelho. O bloco (`Cheio`) só vale quando num ambiente dono há chuveiro, bacia, lavatório, pia, tanque ou lavadora a até 2000 mm do retângulo dele. A peça conta pelo centro do corpo, levado por `MaisProximo`; o aparelho clicado, pelo ponto dele. Um pedaço de parede do hall não tem aparelho perto e não vira shaft do banheiro que fica atrás dele.
 - **Canto:** as posições de `Gerar` a até 3000 mm, do ponto ao retângulo, com uma ponta encostada, o centro no ambiente do aparelho e à vista de um dos pontos dele. Para cada face, lado encostado e posição da ponta, vale o maior tamanho que passa em `VerificarNoTipo`, sem ficar menor que 400 mm nem que `ComprimentoMm` dos tubos obrigatórios. À vista: o segmento não cruza `Apoios` que não é parede fina. Quinas ligadas por menos de 200 mm são uma só, e fica nela a que desce mais; depois, sem louça embaixo, menos avisos, mais comprida, mais perto, mais à esquerda.
 - **`VerificarNoTipo`:** laje do piso e do teto, com a abertura avisando como hoje, e só os impedimentos do retângulo inteiro; a frente do vão com 20 mm a menos em cada ponta. O gerador é montado sem pavimento de baixo, sem existentes e com um DN 100.
 - **Louça embaixo:** bacia, lavatório, pia, tanque ou lavadora do pavimento, que cobre o eixo do shaft: o segmento a meia profundidade, na direção do comprimento e sem 50 mm em cada ponta. A que o shaft só raspa não conta. A do próprio aparelho conta.
@@ -798,11 +855,11 @@ Torre, com um chuveiro de corpo 1300–1500 × 2350–2550, z 2000 a 2200, só n
 | `ChuveiroRecebeOCantoMaisPerto` | — | "Chuveiro 1", 750 × 120 encostado na quina NE, distância 0, `ChegaAoFim` |
 | `VaoFechadoVemAntesDoCanto` | o vão da Tarefa 7, no lugar da quina NE | `VaoFechado`, com o aviso dele |
 | `BlocoDeParedeValeComoVao` | o bloco da Tarefa 7b e o chuveiro em 1300–1500 × 2230–2430; o mesmo, sem a parede sul e sem a porta; o de `BlocoDosDoisLados` | `VaoFechado`, 800 × 120, distância 20, com o aviso de bloco; igual; 800 × 250, com os dois avisos |
-| `VaoDoAmbienteAoLadoServe` | sala ao norte da parede de 150 mm, com vão em 1000–1750 × 2700–2820 fechado por parede de 50 e lavatório com o centro a 380, a 2000 e a 2001 mm dele; sem lavatório; no lugar dele, uma pia clicada a 380 mm | `VaoFechado`, distância 170, com o aviso do ambiente ao lado; igual; canto; canto; o vão |
-| `ParedeTaoFinaQuantoADoDono` | o mesmo, sem lavatório, com a parede de 70 e de 71 mm | `VaoFechado`; canto |
-| `BlocoDoAmbienteAoLadoServe` | no lugar do vão, o bloco em 950–1750 × 2700–2820; com o lavatório e sem ele | `VaoFechado`, 800 × 120, distância 170, com o aviso; canto |
+| `VaoDoAmbienteAoLadoServe` | sala ao norte da parede de 150 mm, com vão em 1000–1750 × 2700–2820 fechado por parede de 50; sem lavatório e com lavatório na sala | `VaoFechado`, meio (1375, 2760), distância 170, com o aviso do ambiente ao lado, nos dois |
+| `VaoVistoSoPelaPontaNaoServe` | o vão atrás da quina NE, que o ambiente vê em 100 e em 75 mm | `VaoFechado`; canto |
+| `BlocoDoAmbienteAoLadoServe` | no lugar do vão, o bloco em 950–1750 × 2700–2820; lavatório com o centro a 380, a 2000 e a 2001 mm dele; sem lavatório; no lugar dele, uma pia clicada a 380 mm | `VaoFechado`, 800 × 120, distância 170, com o aviso; igual; canto; canto; o bloco |
 | `VaoProprioVemAntesDoAoLado` | os dois: o próprio a 1373 mm, na parede oeste, e o do norte com lavatório | o próprio |
-| `VaoDeOutroSemAparelhoNaoServe` | vão com 100 mm para o banheiro e 70 mm para o ambiente ao lado, sem aparelho nele | canto |
+| `VaoDeOutroSemAparelhoServe` | vão com 100 mm para o banheiro e 70 mm para o ambiente ao lado, sem aparelho nele | `VaoFechado`, meio (1375, 2710), distância 120, com o aviso do ambiente ao lado |
 | `VaoEmAreaMarcadaNaoConta` | o vão da Tarefa 7 dentro de uma área "Sem shaft"; dentro de uma "sem tubo"; o bloco da 7b dentro de uma "Sem shaft" | canto, nos três |
 | `VaoComLugarParaUmTuboDesceComEle` | vão de 160 × 160 | um tubo; `DeFora` com o pluvial |
 | `NaoFicaEmFrenteAPorta` | chuveiro junto da porta | nenhuma linha na faixa de 600 mm |
@@ -1091,8 +1148,8 @@ internal void TrocarPorPontos(IReadOnlyList<TuboDaDescida> tubos);        // apa
 **Files:** Modify `docs/ANALISAR-SHAFTS.md`, `docs/HOMOLOGACAO.md`, `README.md`, `CHANGELOG.md` (em `## [Não lançado]`), `docs/superpowers/specs/2026-12-23-analise-de-shafts-design.md` (nota no topo que aponta para a de 25/12), `tests/nativo/shafts/LEIA-ME.md`.
 
 - [ ] **Step 1:** guia, com os quatro modos, os seis passos do Uso, o que para e o que avisa, os limites conhecidos da especificação e o que fazer em cada recusa. Todo texto de tela citado é conferido no código.
-- [ ] **Step 2:** roteiro do Revit no do Analisar Shafts, em `docs/HOMOLOGACAO.md`, cenários S41 em diante, em cópia descartável: a mesma análise de hoje antes e depois da leitura numa passada; leitura de 15 pavimentos com e sem as peças, com o tempo do log; Cancelar no meio; categoria e nome em que chuveiro, pia e box chegam no vínculo; nome do tipo nas arquiteturas que não vêm do Revit; o painel a até 1 m; "Recarregar mais recente"; área desenhada na planta de baixo; prévia em três pavimentos; inserir do tipo; levar duas vezes; Ctrl+Z.
-- [ ] **Step 3:** `CHANGELOG`, README e contagens da API.
+- [ ] **Step 2:** roteiro do Revit no do Analisar Shafts, em `docs/HOMOLOGACAO.md`, cenários S41 em diante, em cópia descartável: a mesma análise de hoje antes e depois da leitura numa passada; leitura de 15 pavimentos com e sem as peças, com o tempo do log; Cancelar no meio; categoria e nome em que chuveiro, pia e box chegam no vínculo; nome do tipo nas arquiteturas que não vêm do Revit; parede exportada em camadas, que tem de chegar como um elemento só e virar uma parede da espessura inteira, com a porta aberta; o painel a até 1 m; "Recarregar mais recente"; área desenhada na planta de baixo; prévia em três pavimentos; inserir do tipo; levar duas vezes; Ctrl+Z.
+- [ ] **Step 3:** `CHANGELOG`, com as quatro coisas que mudam na análise de hoje, README e contagens da API.
 - [ ] **Step 4:** `tools/verificar.ps1`. Esperado: tudo passa. Busca nos arquivos do ramo por nome de cliente, de projeto, de escritório, de fabricante e por caminho de perfil: nada, fora `jacuzzi` e `whirlpool` na tabela de nomes.
 - [ ] **Step 5:** commit `docs(shafts): lugar no tipo e prumada reta`.
 
