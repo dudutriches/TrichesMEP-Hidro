@@ -57,15 +57,18 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     _numeros[regiao] = vaos[vao].Numero;
                     _doVao.Add(regiao);
                 }
-            int QueVe(RegiaoDaMalha regiao) => regiao.ChegaABorda ? Fora
-                : _doVao.Contains(regiao) || regiao.AreaMm2 <= AmbienteDonoMm2 ? Nenhum : _numeros[regiao];
-            Vaos = vaos.Select(v =>
+            int Ambiente(RegiaoDaMalha regiao) => _doVao.Contains(regiao) ? Nenhum : _numeros[regiao];
+            int QueVe(RegiaoDaMalha regiao) => regiao.ChegaABorda || regiao.AreaMm2 > AmbienteDonoMm2 ? Ambiente(regiao) : Nenhum;
+            List<VaoFechado> fechados = vaos.Select(v =>
             {
                 cancelar.ThrowIfCancellationRequested();
                 return v.Medida.ComDonos(QueVe);
-            }).ToList().AsReadOnly();
+            }).ToList();
+            Vaos = fechados.Concat(_malhas.SelectMany(malha =>
+                BlocoDeParede.Achar(pavimento, malha, fechados, Ambiente, QueVe, cancelar))).ToList().AsReadOnly();
         }
 
+        /// <summary>Os espaços cercados e, depois deles, os blocos de parede.</summary>
         public IReadOnlyList<VaoFechado> Vaos { get; }
 
         /// <summary>O número do ambiente ou do vão em que o ponto está, <see cref="Fora"/> ou <see cref="Nenhum"/>.</summary>

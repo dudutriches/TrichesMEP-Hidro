@@ -318,6 +318,15 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void OBlocoDoProprioShaftNaoAvisa()
+        {
+            // o retângulo do shaft, crescido 50 mm, vai de 950 a 1800 em X
+            Prisma Bloco(double x0) => Elemento(CategoriaDoPrisma.ParedeLeve, 40, x0, 2380, 1800, 2600, 0, 2850);
+            AssertChega(Conferir(Torre.Com(Terreo, Bloco(950))));
+            AssertChega(Conferir(Torre.Com(Terreo, Bloco(949))), "DentroDaParede, parede 40 (ARQ), 101.6, Térreo");
+        }
+
+        [Fact]
         public void LongeDaParedePara()
         {
             Prisma AoLongo(double y0, double espessuraMm, double topoMm = 2850,
@@ -522,6 +531,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             // a 35 mm do menor e a 20 mm do maior
             AssertChega(Conferir(Torre.Com(Terreo, VigaDoPiso(1040)), new[] { De(50, 1100), De(110, 1115) }),
                 "PoucaFolga, viga 7 (EST), 20.0, Térreo");
+            // a 54 mm do centro, além do quadrado do tubo
+            AssertChega(Conferir(Torre.Com(Terreo, VigaDoPiso(1046)), new[] { De(50, 1100) }), "PoucaFolga, viga 7 (EST), 29.0, Térreo");
         }
 
         [Fact]

@@ -61,7 +61,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private static bool Envolve(RegiaoEmPlanta fora, RegiaoEmPlanta laco) =>
             laco.Contorno.All(ponto => fora.Cobre(ponto, Tolerancia));
 
-        private static double AreaMm2(IReadOnlyList<Ponto> laco)
+        internal static double AreaMm2(IReadOnlyList<Ponto> laco)
         {
             double areaDupla = 0;
             for (int i = 1; i + 1 < laco.Count; i++)

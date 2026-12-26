@@ -68,6 +68,18 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             });
 
         [Fact]
+        public void RaioQuePassaPelaFrestaDaParedeNaoConta() => AssertVistas(Com(
+            // Ele cai no banheiro, e a parede solta mais adiante não é a do vão.
+            Parede(20, 1000, 2426, 1355, 2436), Parede(26, 1395, 2426, 1750, 2436), Parede(21, 945, 2426, 1000, 2550),
+            Parede(27, 1000, 2100, 1750, 2200)), "banheiro 10 814", "fora 150 864");
+
+        [Fact]
+        public void ParedePorDentroDoVaoTambemConta() => AssertVistas(EntreDois(10, 100)
+            // A de 10 mm para o banheiro acaba 70 mm antes da ponta, e o resto é uma por dentro, com a face na linha do vão.
+            .Where(e => e.Referencia != "Parede 12 (ARQ)").Append(Pilar(4, 0, 2550, 1255, 2560)).Append(Parede(12, 1255, 2560, 1325, 2570)),
+            "banheiro 10 750", "fora 100 750");
+
+        [Fact]
         public void ForaNuncaEDono() => AssertDonos(EntreDois(100, 50), "banheiro");
 
         [Fact]

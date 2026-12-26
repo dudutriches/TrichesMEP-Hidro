@@ -1517,7 +1517,8 @@ TrichesMEP.Hidro.Core.Shafts.TuboPedido method public special System.Double get_
 TrichesMEP.Hidro.Core.Shafts.TuboPedido method public special System.Double get_ExternoMm()
 TrichesMEP.Hidro.Core.Shafts.TuboPedido method public special TrichesMEP.Hidro.Core.Shafts.RedeDaPrumada get_Rede()
 TrichesMEP.Hidro.Core.Shafts.TuboPedido type sealed extends System.Object
-TrichesMEP.Hidro.Core.Shafts.VaoFechado method public .ctor(TrichesMEP.Hidro.Core.Shafts.LocalDeShaft lugar, System.Collections.Generic.IReadOnlyList`1[System.Int32] donos, System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.VistaDoVao] vistas)
+TrichesMEP.Hidro.Core.Shafts.VaoFechado method public .ctor(TrichesMEP.Hidro.Core.Shafts.LocalDeShaft lugar, System.Collections.Generic.IReadOnlyList`1[System.Int32] donos, System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.VistaDoVao] vistas, System.Boolean cheio)
+TrichesMEP.Hidro.Core.Shafts.VaoFechado method public special System.Boolean get_Cheio()
 TrichesMEP.Hidro.Core.Shafts.VaoFechado method public special System.Collections.Generic.IReadOnlyList`1[System.Int32] get_Donos()
 TrichesMEP.Hidro.Core.Shafts.VaoFechado method public special System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.VistaDoVao] get_Vistas()
 TrichesMEP.Hidro.Core.Shafts.VaoFechado method public special TrichesMEP.Hidro.Core.Shafts.LocalDeShaft get_Lugar()

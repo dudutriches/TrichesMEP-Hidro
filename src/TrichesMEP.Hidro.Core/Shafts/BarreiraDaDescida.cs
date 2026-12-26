@@ -15,13 +15,16 @@ namespace TrichesMEP.Hidro.Core.Shafts
         // Em volta do tubo, nas peças em que não importa quanto ele entra. Com o toque de 0,1 mm da conta de sobrepor, vale até 9,1 mm.
         private const double MargemMm = 9;
         private const double EntradaNaParedeMm = 20; // até aqui, o tubo só pega o acabamento
+        private const double ForaDoShaftMm = 50; // o bloco de um pavimento pode ser pouco maior que o do outro
 
         private readonly RegioesDaBarreira _regioes;
         private readonly Ponto _direcao;
+        private readonly RegiaoEmPlanta _shaftCrescido;
 
         private BarreiraDaDescida(RegioesDaBarreira regioes, LocalDeShaft shaft)
         {
             _regioes = regioes; _direcao = shaft.Direcao;
+            _shaftCrescido = new RegiaoEmPlanta(shaft.Recuado(-ForaDoShaftMm, -ForaDoShaftMm));
             Ponto[] alcance = shaft.Recuado(-GeradorDeCandidatos.ApoioEmbaixoMm, -GeradorDeCandidatos.ApoioEmbaixoMm);
             if (regioes.Apoios != null && !regioes.Apoios.Any(a => a.Sobrepoe(alcance)))
                 DoShaft = new ObstaculoDaDescida(MotivoDaDescida.LongeDaParede, null, null, regioes.Pavimento);
@@ -51,12 +54,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 ObstaculoDaDescida achado =
                     obstaculo.Motivo is MotivoDaDescida.Estrutura or MotivoDaDescida.VigaNoSolo or MotivoDaDescida.DentroDaParede
                     ? PelaMedida(obstaculo, regiao, centro, externoMm) : regiao.Sobrepoe(comMargem) ? obstaculo : null;
-                if (achado == null) continue;
+                if (achado == null || achado.Motivo == MotivoDaDescida.DentroDaParede && EhOShaft(regiao)) continue;
                 if (achado.Motivo <= MotivoDaDescida.LongeDaParede) return (achado, Array.Empty<ObstaculoDaDescida>());
                 avisos.Add(achado);
             }
             return (null, avisos.Count > 1 ? MaisGraves(avisos) : avisos);
         }
+
+        /// <summary>A parede que cabe no shaft é ele mesmo, que a arquitetura desenha cheio em cada pavimento.</summary>
+        private bool EhOShaft(RegiaoEmPlanta parede) => parede.Contorno.All(canto => _shaftCrescido.Cobre(canto, Medida.Epsilon));
 
         // Na estrutura e na parede, conta quanto falta para o tubo encostar ou quanto ele entra.
         private static ObstaculoDaDescida PelaMedida(ObstaculoDaDescida obstaculo, RegiaoEmPlanta regiao, Ponto centro,

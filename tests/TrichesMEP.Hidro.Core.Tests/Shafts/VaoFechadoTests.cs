@@ -10,6 +10,13 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 {
     public sealed class VaoFechadoTests
     {
+        [Fact]
+        public void VistasNulasSaoRecusadas()
+        {
+            LocalDeShaft lugar = new BanheiroDaTorre().Ambientes(Com(NoCanto(750, 120))).Vaos[0].Lugar;
+            Assert.Throws<ArgumentNullException>("vistas", () => new VaoFechado(lugar, new int[0], null, cheio: false));
+        }
+
         /// <summary>Uma fresta a 30° das paredes do banheiro, que a malha parte em várias regiões: duas paredes de 50 mm e, no fim, as
         /// duas que fecham as pontas.</summary>
         /// <param name="ondeMm">O meio dela, em x e em y.</param>
