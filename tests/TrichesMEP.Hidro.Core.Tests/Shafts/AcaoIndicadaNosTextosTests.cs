@@ -60,6 +60,13 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private static string Texto(GeradorDeCandidatos gerador, LocalDeShaft local) =>
             TextoDeShafts.DoMotivo(new LocalAnalisado(local, gerador.Verificar(local), SemRotas, null, new string[0], redes: 1));
 
+        /// <summary>A profundidade que o texto manda usar, digitada como está escrita. Nula quando ele não manda.</summary>
+        private static double? ProfundidadeDoTextoMm(string texto)
+        {
+            Match escrita = Regex.Match(texto, @"umente a profundidade d\w+ (?:shaft )?para (\d+,\d+) m\.$");
+            return escrita.Success ? double.Parse(escrita.Groups[1].Value, CultureInfo.GetCultureInfo("pt-BR")) * 1000 : (double?)null;
+        }
+
         /// <summary>O prédio sem o pilar dele e com estes elementos.</summary>
         private static PavimentoLido SoCom(params Prisma[] apoios) =>
             new PavimentoLido(0, 3150, PredioFicticio.Sem("P1").Elementos.Concat(apoios).ToList());
@@ -172,8 +179,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             from onde in new[] { NaLaje, NoMeio, NoDeBaixo } from quantas in Enumerable.Range(1, 6) select new object[] { onde, quantas };
 
         /// <summary>A peça atrás do shaft, junto à face do apoio, sai do caminho com mais profundidade: a fila dos tubos vai para a
-        /// frente, e a que passa a mm da face pede 2 × (a + 30) + 110. A que cruza o shaft ou entra por um lado dele, até a frente,
-        /// não sai com nenhum tamanho. Alargar nunca resolve.</summary>
+        /// frente, e a que passa a mm da face pede 2 × (a + 30) + 110. O texto diz o primeiro passo de 50 mm, a partir dos 210 do
+        /// sugerido, que chega a isso. A que cruza o shaft ou entra por um lado dele, até a frente, não sai com nenhum tamanho.
+        /// Alargar nunca resolve.</summary>
         [Theory]
         [MemberData(nameof(PecasNaDescida))]
         public void PecaQueImpedeADescidaMandaOQueResolve(string onde, int quantas)
@@ -182,12 +190,12 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             double ladoLesteMm = 4000 + sugerido.LarguraMm / 2;
             Ponto[] Atras(double daFaceMm) => PredioFicticio.Retangulo(500, 6000 - daFaceMm, 9500, 6150);
             foreach (double graus in Giros)
-                foreach (var (peca, daFaceMm) in new (Ponto[] Peca, double? DaFaceMm)[]
+                foreach (var (peca, daFaceMm, noTextoM) in new (Ponto[] Peca, double? DaFaceMm, string NoTextoM)[]
                 {
-                    (Atras(70), 70), (Atras(125), 125), (Atras(300), 300),
-                    (PredioFicticio.Retangulo(3900, 5800, 4100, 6000), 200), // um pilar pequeno, junto à face
-                    (PredioFicticio.Retangulo(3925, 0, 4075, 8000), null), // atravessada
-                    (PredioFicticio.Retangulo(ladoLesteMm - 60, 0, ladoLesteMm + 200, 8000), null), // ao lado
+                    (Atras(70), 70, "0,31"), (Atras(125), 125, "0,46"), (Atras(300), 300, "0,81"), // pedem 310, 420 e 770
+                    (PredioFicticio.Retangulo(3900, 5800, 4100, 6000), 200, "0,61"), // um pilar pequeno, junto à face: pede 570
+                    (PredioFicticio.Retangulo(3925, 0, 4075, 8000), null, null), // atravessada
+                    (PredioFicticio.Retangulo(ladoLesteMm - 60, 0, ladoLesteMm + 200, 8000), null, null), // ao lado
                 })
                 {
                     GeradorDeCandidatos gerador = ComPeca(onde, new RegiaoEmPlanta(peca), Prumadas(quantas, graus), graus);
@@ -199,14 +207,15 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                         return Texto(gerador, local);
                     }
                     string recusa = $"X9, {onde}, impede a descida. Mude o shaft de lugar";
-                    Assert.Equal(recusa + (daFaceMm.HasValue ? " ou aumente a profundidade dele." : "."),
-                        TextoCom(sugerido.LarguraMm, sugerido.ProfundidadeMm));
+                    string texto = TextoCom(sugerido.LarguraMm, sugerido.ProfundidadeMm);
+                    Assert.Equal(recusa + (daFaceMm.HasValue ? $" ou aumente a profundidade dele para {noTextoM} m." : "."), texto);
 
                     foreach (double vezes in new[] { 1.5, 2, 3 })
                         Assert.StartsWith(recusa, TextoCom(sugerido.LarguraMm * vezes, sugerido.ProfundidadeMm));
                     if (daFaceMm.HasValue)
                     {
                         double precisaMm = 2 * (daFaceMm.Value + FolgaMm) + TuboMm;
+                        Assert.Null(TextoCom(sugerido.LarguraMm, ProfundidadeDoTextoMm(texto).Value));
                         Assert.Null(TextoCom(sugerido.LarguraMm, precisaMm));
                         Assert.StartsWith(recusa, TextoCom(sugerido.LarguraMm, precisaMm - 10));
                     }
@@ -234,7 +243,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             }
         }
 
-        /// <summary>Vigas em qualquer lugar e direção, contra a varredura das profundidades feita aqui, até 800 mm a mais.</summary>
+        /// <summary>Vigas em qualquer lugar e direção, contra a varredura das profundidades feita aqui, até 800 mm a mais. Com a
+        /// profundidade do texto, o mesmo ponto passa.</summary>
         [Fact]
         public void SoMandaAumentarAProfundidadeQuandoAlgumaResolve()
         {
@@ -254,30 +264,61 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
                 string texto = TextoCom(0);
                 if (texto == null) continue;
+                double? noTextoMm = ProfundidadeDoTextoMm(texto);
                 bool resolve = Enumerable.Range(1, 80).Any(i => TextoCom(10 * i) == null);
-                Assert.True(resolve == texto.Contains("aumente a profundidade"), $"Caso {caso}: {texto}");
+                Assert.True(resolve == noTextoMm.HasValue, $"Caso {caso}: {texto}");
+                if (resolve) Assert.Null(TextoCom(noTextoMm.Value - sugerido.ProfundidadeMm));
                 casos[resolve]++;
             }
             Assert.True(casos.Values.All(n => n > 50), $"{casos[true]} com saída e {casos[false]} sem");
         }
 
-        /// <summary>A mesma ação, na análise inteira: com a profundidade maior, a face que só tinha recusas recebe um local.</summary>
+        /// <summary>Com tubo de 101,6, o shaft sugerido tem 201,6 mm de profundidade. A viga a 125 mm da face pede 2 × 155 + 101,6 =
+        /// 411,6, e o primeiro passo que chega lá é 451,6: o texto diz 0,452. Com a parede em frente a 451 mm, os 451,6 ainda caberiam
+        /// no 1 mm de contato, e os 452 que o usuário digita, não.</summary>
+        [Theory]
+        [InlineData(1000, true)]
+        [InlineData(451, false)]
+        public void AProfundidadeDoTextoEAQueAContaConferiu(double ateAParedeEmFrenteMm, bool cabe)
+        {
+            var prumadas = new[] { new PrumadaDeEntrada("TQ-1", RedeDaPrumada.Esgoto, new Ponto(1000, 1000, 0), 100, 101.6, null) };
+            DimensoesDoShaft sugerido = DimensoesDoShaft.Sugerir(prumadas);
+            double emFrenteMm = 6000 - ateAParedeEmFrenteMm;
+            GeradorDeCandidatos gerador = Gerador(SoCom(W1(),
+                PredioFicticio.Bloco("V9", CategoriaDoPrisma.Viga, 500, 5875, 9500, 6275, -600, 0),
+                PredioFicticio.Bloco("W2", CategoriaDoPrisma.ParedeLeve, 500, emFrenteMm - 150, 9500, emFrenteMm, 0, 3000)), null, prumadas);
+            string TextoCom(double profundidadeMm)
+            {
+                LocalDeShaft local = gerador.DoUsuario(new Ponto(4000, 5895, 0), new DimensoesDoShaft(sugerido.LarguraMm, profundidadeMm));
+                Assert.Equal("W1", local.Apoio);
+                return Texto(gerador, local);
+            }
+
+            Assert.Equal("V9, na laje do pavimento, impede a descida. Mude o shaft de lugar" +
+                (cabe ? " ou aumente a profundidade dele para 0,452 m." : "."), TextoCom(sugerido.ProfundidadeMm));
+            Assert.Equal(cabe ? null : "Ocupado por W2.", TextoCom(452));
+        }
+
+        /// <summary>A mesma ação, na análise inteira: com a profundidade do texto, a face que só tinha recusas recebe um local.</summary>
         [Theory]
         [InlineData(1)]
         [InlineData(3)]
         public void MaisProfundidadeTiraAVigaDoCaminhoNaAnalise(int quantas)
         {
-            // Viga sob a parede, 125 mm para dentro do ambiente: pede 2 × (125 + 30) + 110 = 420 mm.
+            // Viga sob a parede, 125 mm para dentro do ambiente: pede 2 × (125 + 30) + 110 = 420 mm. De 50 em 50, dos 210 do sugerido,
+            // o primeiro que passa disso é 460.
             PavimentoLido predio = SoCom(W1(), PredioFicticio.Bloco("V9", CategoriaDoPrisma.Viga, 500, 5875, 9500, 6275, -600, 0));
             PrumadaDeEntrada[] prumadas = Prumadas(quantas);
             DimensoesDoShaft sugerido = DimensoesDoShaft.Sugerir(prumadas);
 
             ResultadoDaAnalise antes = Analisar(predio, prumadas, sugerido);
             Assert.DoesNotContain(antes.Locais, l => l.Local.Centro.Y < 6000);
-            Assert.Equal(new[] { "V9, na laje do pavimento, impede a descida. Mude o shaft de lugar ou aumente a profundidade dele." },
-                antes.Descartados.Where(l => l.Local.Centro.Y < 6000).Select(TextoDeShafts.DoMotivo).Distinct());
+            string texto = Assert.Single(antes.Descartados.Where(l => l.Local.Centro.Y < 6000).Select(TextoDeShafts.DoMotivo).Distinct());
+            Assert.Equal("V9, na laje do pavimento, impede a descida. Mude o shaft de lugar ou aumente a profundidade dele para 0,46 m.",
+                texto);
 
-            ResultadoDaAnalise depois = Analisar(predio, prumadas, new DimensoesDoShaft(sugerido.LarguraMm, 420));
+            ResultadoDaAnalise depois =
+                Analisar(predio, prumadas, new DimensoesDoShaft(sugerido.LarguraMm, ProfundidadeDoTextoMm(texto).Value));
             Assert.Contains(depois.Locais, l => l.Viavel && l.Local.Centro.Y < 6000);
             Assert.DoesNotContain(depois.Descartados, l => l.Local.Centro.Y < 6000 && l.Verificacao.Motivo == MotivoDeDescarte.VigaDoPiso);
         }

@@ -179,7 +179,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (local.Apoio == null) return null;
             for (double maisMm = PassoDaProfundidadeMm; maisMm <= ProfundidadeAMaisMm; maisMm += PassoDaProfundidadeMm)
             {
-                LocalDeShaft maisFundo = local.MaisFundo(maisMm);
+                // Para cima, ao milímetro: a profundidade conferida é a que o texto escreve.
+                double profundidadeMm = Math.Ceiling(Medida.SemRuido(local.Dimensoes.ProfundidadeMm + maisMm));
+                LocalDeShaft maisFundo = local.MaisFundo(profundidadeMm - local.Dimensoes.ProfundidadeMm);
                 Ponto[] contato = maisFundo.Recuado(RecuoDeContatoMm, RecuoDeContatoMm);
                 if (PrimeiroImpedimento(maisFundo).Motivo == MotivoDeDescarte.Nenhum &&
                     _analisado.SobreOPiso(contato, aberturaConta: true) && _analisado.SobOTeto(contato)) return maisFundo.Dimensoes;

@@ -53,12 +53,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 $"pilar nem parede estrutural. Para encostar, use {DoTamanho(DimensoesDoShaft.MenorQueEncosta(prumadas))} ou mais.";
         }
 
-        /// <summary>"0,17 × 0,17 m". Para cima: digitado como está escrito, o tamanho já tem a folga.</summary>
-        private static string DoTamanho(DimensoesDoShaft tamanho)
-        {
-            string ParaCima(double mm) => Metros(Math.Ceiling(Medida.SemRuido(mm)), "0.###");
-            return $"{ParaCima(tamanho.LarguraMm)} × {ParaCima(tamanho.ProfundidadeMm)} m";
-        }
+        /// <summary>"0,17 × 0,17 m".</summary>
+        private static string DoTamanho(DimensoesDoShaft tamanho) =>
+            $"{MetrosParaCima(tamanho.LarguraMm)} × {MetrosParaCima(tamanho.ProfundidadeMm)} m";
 
         /// <summary>O que as rotas calculadas uma a uma não garantem. Nulo com uma só.</summary>
         internal static string DosTubosLadoALado(IReadOnlyList<PrumadaDeEntrada> comRota)
@@ -167,7 +164,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             DimensoesDoShaft queResolve = verificacao.TamanhoQueResolve;
             bool noDestino = verificacao.Referencia == AnaliseDeShafts.Destino;
             if (verificacao.NoMeioDoPavimento || verificacao.Motivo is MotivoDeDescarte.VigaDoPiso or MotivoDeDescarte.EstruturaAbaixo)
-                return $"Mude o shaft de lugar{(queResolve == null ? "" : " ou aumente a profundidade dele")}.";
+                return queResolve == null ? "Mude o shaft de lugar."
+                    : $"Mude o shaft de lugar ou aumente a profundidade dele para {MetrosParaCima(queResolve.ProfundidadeMm)} m.";
             return verificacao.Motivo switch
             {
                 MotivoDeDescarte.SemFolga => queResolve == null ? null : $"Um shaft de {DoTamanho(queResolve)} ou mais guarda essa folga.",
@@ -231,6 +229,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
             local.Verificacao.JaInserido.Length == 0 ? "já inserido" : "já inserido: " + local.Verificacao.JaInserido;
 
         private static string Metros(double mm, string formato) => Numero(mm / 1000, formato);
+
+        /// <summary>Ao milímetro: digitada como está escrita, a medida já tem a folga.</summary>
+        private static string MetrosParaCima(double mm) => Metros(Math.Ceiling(Medida.SemRuido(mm)), "0.###");
 
         private static string Quantos(int quantidade, string nome) => $"{quantidade} {nome}{(quantidade == 1 ? "" : "s")}";
     }
