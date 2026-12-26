@@ -45,7 +45,7 @@
 | Malha além da caixa dos aparelhos; além da caixa das barreiras | 20 m; 1 m. Vale a menor |
 | Ponta de parede que cresce na malha | 50 mm |
 | Vão fechado | 0,012 a 0,6 m², lado maior até 2000 mm, a até 2000 mm do aparelho (até a Tarefa 7b, 0,35 m² e sem teto no lado) |
-| Camadas da mesma parede | contornos a até 1 mm um do outro; envoltória do par com a área da soma, a menos de 1 mm × o maior lado dela; altura comum de 2/3 ou mais da maior |
+| Camadas da mesma parede | contornos a até 1 mm um do outro; envoltória do par com a área da soma, a menos de 1 mm × o maior lado dela; altura comum de 2/3 ou mais da maior; com fundos diferentes, o de fundo mais alto deitado no outro, a até 1 mm |
 | Bloco de parede | contorno com 75% ou mais do retângulo; 400 a 1200 mm × 101,6 mm ou mais, até 0,6 m² |
 | Lado do bloco que serve | 2/3 ou mais das amostras, uma a cada 50 mm; na frente, 20 mm fora da face ou, atrás de parede fina, até 80 mm; nas costas, barreira a 20 a 100 mm; ponta: 70 mm além dela, a 20 e a 80 mm atrás da frente; livre é a mais de 1 mm; parede de até 60 mm (`ParedeFinaMm`) não conta |
 | Bloco que é o próprio shaft, na descida | parede inteira dentro do retângulo dele crescido 50 mm |
