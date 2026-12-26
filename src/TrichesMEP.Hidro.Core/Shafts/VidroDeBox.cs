@@ -17,7 +17,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private static readonly string ComoBox = RegrasDaLeitura.Referencia(TipoDePeca.Box, "", null);
 
         /// <summary>O pavimento sem os painéis que são box e as peças com eles no fim. Perto de um chuveiro, é box o painel que não
-        /// separa dois ambientes: com ele no lugar, os dois lados ainda se ligam, ou o lado do chuveiro fica sem porta.</summary>
+        /// separa dois ambientes: com ele no lugar, os dois lados ainda se ligam, ou o lado do chuveiro fica sem porta e o outro não
+        /// é o de fora.</summary>
         /// <param name="paineis">As referências, no pavimento, de painel e parede cortina sem "box" no nome.</param>
         public static (PavimentoLido Pavimento, IReadOnlyList<PecaLida> Pecas) Separar(PavimentoLido pavimento,
             IReadOnlyCollection<string> paineis, IReadOnlyList<PecaLida> pecas, CancellationToken cancelar)
@@ -29,22 +30,36 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 .Where(e => Medida.SemRuido(e.FundoMm - pavimento.NivelMm) < PisoDaPortaMm));
             IReadOnlyList<Prisma> barreiras = MalhaDePlanta.BarreirasDe(pavimento);
             var deBox = new HashSet<Prisma>();
-            foreach (RegiaoEmPlanta chuveiro in pecas.Where(p => p.Tipo == TipoDePeca.Chuveiro).Select(p => p.Corpo))
+            List<RegiaoEmPlanta> chuveiros = pecas.Where(p => p.Tipo == TipoDePeca.Chuveiro).Select(p => p.Corpo).ToList();
+            // O banheiro comprido também chega à borda da malha local: fora é só o que chega à borda da malha do pavimento.
+            IReadOnlyList<MalhaDePlanta> doPavimento = null;
+            bool DaParaFora(RegiaoDaMalha naLocal, Ponto lugar)
+            {
+                if (naLocal == null || !naLocal.ChegaABorda) return false;
+                doPavimento ??= MalhaDePlanta.EmVolta(chuveiros.Select(c => MeioEFace(c).Meio).ToList(),
+                    AmbientesDoPavimento.AlemDosAparelhosMm, barreiras, portas.Contains, cancelar);
+                return doPavimento.Select(m => m.Em(lugar)).FirstOrDefault(r => r != null)?.ChegaABorda ?? true;
+            }
+            foreach (RegiaoEmPlanta chuveiro in chuveiros)
             {
                 List<Prisma> perto = vidros.Where(v => AteOChuveiro(v.Regiao, chuveiro) <= AteOChuveiroMm).ToList();
                 Ponto centro = MeioEFace(chuveiro).Meio;
                 MalhaDePlanta malha = perto.Count == 0 ? null
                     : MalhaDePlanta.EmVolta(new[] { centro }, MeiaMalhaMm, barreiras, portas.Contains, cancelar).FirstOrDefault();
                 if (malha == null) continue;
-                RegiaoDaMalha doChuveiro = malha.Em(centro);
+                // O corpo pode ter o meio na parede: aí vale a região das quinas dele, se for uma só.
+                List<RegiaoDaMalha> dasQuinas = chuveiro.Contorno.Select(malha.Em).Where(r => r != null).Distinct().ToList();
+                RegiaoDaMalha doChuveiro = malha.Em(centro) ?? (dasQuinas.Count == 1 ? dasQuinas[0] : null);
                 // Na borda da malha, a porta pode estar logo adiante.
                 bool semPorta = doChuveiro != null && !doChuveiro.ChegaABorda && !doChuveiro.EncostaEmPorta;
                 deBox.UnionWith(perto.Where(v =>
                 {
                     var (meio, paraFora, daFaceMm) = MeioEFace(v.Regiao);
-                    RegiaoDaMalha umLado = malha.Em(Somar(meio, paraFora, daFaceMm + AlemDaFaceMm));
-                    RegiaoDaMalha outroLado = malha.Em(Somar(meio, paraFora, -daFaceMm - AlemDaFaceMm));
-                    return umLado != null && umLado == outroLado || semPorta && (umLado == doChuveiro || outroLado == doChuveiro);
+                    Ponto deUm = Somar(meio, paraFora, daFaceMm + AlemDaFaceMm);
+                    Ponto doOutro = Somar(meio, paraFora, -daFaceMm - AlemDaFaceMm);
+                    RegiaoDaMalha umLado = malha.Em(deUm), outroLado = malha.Em(doOutro);
+                    return umLado != null && umLado == outroLado || semPorta && (umLado == doChuveiro || outroLado == doChuveiro) &&
+                        !DaParaFora(umLado, deUm) && !DaParaFora(outroLado, doOutro);
                 }));
             }
             if (deBox.Count == 0) return (pavimento, pecas);

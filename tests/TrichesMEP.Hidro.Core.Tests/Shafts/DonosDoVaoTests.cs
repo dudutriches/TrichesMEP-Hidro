@@ -56,8 +56,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         public void ForaNuncaEDono() => AssertDonos(EntreDois(100, 50), "banheiro");
 
         [Theory]
-        [InlineData(300, "banheiro")] // 0,48 m²
-        [InlineData(400, "norte")]
+        [InlineData(325, "banheiro")] // 0,465 m² na malha, que é quem decide
+        [InlineData(350, "norte")] // 0,504
         public void RegiaoDeAteMeioMetroQuadradoNaoEDona(double fundoMm, string dono) =>
             AssertDonos(EntreDois(100, 70, AoNorte(2840, fundoMm)), dono);
 

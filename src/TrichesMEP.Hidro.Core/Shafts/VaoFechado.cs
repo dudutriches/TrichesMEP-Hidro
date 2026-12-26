@@ -14,7 +14,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public VaoFechado(LocalDeShaft lugar, IReadOnlyList<int> donos)
         {
             Lugar = lugar ?? throw new ArgumentNullException(nameof(lugar));
-            Donos = donos.ToList().AsReadOnly();
+            Donos = (donos ?? throw new ArgumentNullException(nameof(donos))).ToList().AsReadOnly();
         }
 
         /// <summary>O retângulo do vão, com a largura no lado maior e a barreira às costas como apoio. Olha para um dono, quando

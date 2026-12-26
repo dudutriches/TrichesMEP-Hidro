@@ -55,10 +55,10 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Fact]
         public void JanelaNoBoxNaoEPorta()
         {
-            // A janela, com peitoril de 1100 mm, fica na parede norte, dentro do box.
-            AssertBox(Com(Fechamento.Append(Porta(31, 1000, 2550, 1600, 2700, 1100)).ToArray()), 1300, new[] { 41, 42 }, 41, 42);
-            // Com o fundo no piso, é uma porta, e o vidro separa dois ambientes.
-            AssertBox(Com(Fechamento.Append(Porta(31, 1000, 2550, 1600, 2700)).ToArray()), 1300, new[] { 41, 42 });
+            // A janela, com o fundo a 100 mm do nível ou mais, fica na parede norte, dentro do box.
+            AssertBox(Com(Fechamento.Append(Porta(31, 1000, 2550, 1600, 2700, 100)).ToArray()), 1300, new[] { 41, 42 }, 41, 42);
+            // Com o fundo a menos de 100 mm, é uma porta, e o vidro separa dois ambientes.
+            AssertBox(Com(Fechamento.Append(Porta(31, 1000, 2550, 1600, 2700, 99)).ToArray()), 1300, new[] { 41, 42 });
         }
 
         [Fact]
@@ -77,13 +77,44 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Fact]
         public void PainelForaDoBoxContinuaJanela()
         {
-            // O box fechado não tem porta, mas o painel da parede leste, a menos de 1 m do chuveiro, é do resto do banheiro.
+            // O box fechado não tem porta, mas o painel da parede leste, a menos de 1 m do chuveiro, é do resto do banheiro. Ele dá
+            // para outro ambiente: na fachada, já seria janela por dar para fora.
             Prisma[] elementos = Com(Fechamento.Concat(new[]
             {
                 Parede(15, 1750, 150, 1900, 1050), Porta(43, 1750, 1050, 1900, 1550), Parede(16, 1750, 1550, 1900, 2550),
+                Parede(17, 1900, 0, 3000, 150), Parede(18, 2850, 150, 3000, 2550), Parede(19, 1900, 2550, 3000, 2700),
             }).ToArray());
             AssertBox(elementos, 1300, new[] { 41, 42, 43 }, 41, 42);
         }
+
+        [Theory]
+        [InlineData(150)] // banheiro de 2,4 m: cabe na malha local
+        [InlineData(-2850)] // de 5,4 m: passa da malha local, e só a do pavimento diz que ele não é o lado de fora
+        public void PainelDeFachadaNoBoxContinuaJanela(double sulMm)
+        {
+            Prisma[] elementos = Com(Fechamento.Concat(new[]
+            {
+                Parede(13, 0, sulMm - 150, 1900, sulMm), Parede(14, 0, sulMm, 150, 2550), Porta(30, 200, sulMm - 150, 900, sulMm),
+                Parede(15, 1750, sulMm, 1900, 1900), Porta(43, 1750, 1900, 1900, 2300), Parede(16, 1750, 2300, 1900, 2550),
+            }).ToArray());
+            AssertBox(elementos, 1300, new[] { 41, 42, 43 }, 41, 42);
+        }
+
+        [Fact]
+        public void FachadaDosDoisLadosDoBoxContinuaJanela() => AssertBox(Com( // o box vai de parede a parede
+            Parede(14, 0, 150, 150, 1900), Porta(44, 0, 1900, 150, 2300), Parede(17, 0, 2300, 150, 2550),
+            Parede(15, 1750, 150, 1900, 1900), Porta(43, 1750, 1900, 1900, 2300), Parede(16, 1750, 2300, 1900, 2550),
+            Porta(41, 150, 1640, 1750, 1650)), 850, new[] { 41, 43, 44 }, 41);
+
+        [Theory]
+        [InlineData(2450)] // o meio do corpo na face da parede
+        [InlineData(2400)] // e 50 mm dentro dela
+        public void ChuveiroComOMeioNaParedeTemARegiaoDasQuinas(double faceMm) =>
+            AssertBox(Com(Fechamento.Append(Parede(12, 0, faceMm, 1900, 2700)).ToArray()), 1300, new[] { 41, 42 }, 41, 42);
+
+        [Fact]
+        public void ChuveiroComQuinasEmDoisAmbientesNaoTemRegiao() => // atravessa a parede, com o meio dentro dela
+            AssertBox(Com(Fechamento.Append(Parede(12, 0, 2400, 1900, 2500)).Concat(AoNorte(2500)).ToArray()), 1300, new[] { 41, 42 });
 
         [Fact]
         public void RegiaoQueChegaABordaContaComoComPorta()
@@ -100,9 +131,14 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Fact]
         public void SemChuveiroNadaMuda()
         {
-            PavimentoLido pavimento = new BanheiroDaTorre().Pavimento(Com(Fechamento));
-            PecaLida[] pecas = { new PecaLida(TipoDePeca.Banheira, pavimento.Elementos[0].Regiao, 9000, 9500, "Banheira 9 (ARQ)") };
-            var (depois, todas) = VidroDeBox.Separar(pavimento, new[] { Painel(41), Painel(42) }, pecas, CancellationToken.None);
+            // O painel de PainelQueNaoSeparaEBox, a 900 mm de uma banheira: com um chuveiro ali, ele seria box.
+            var planta = new BanheiroDaTorre();
+            PavimentoLido pavimento = planta.Pavimento(Com(Porta(41, 750, 1440, 1750, 1450)));
+            PecaLida[] pecas =
+            {
+                new PecaLida(TipoDePeca.Banheira, planta.Chuveiro(1300, 2350, 1500, 2550).Corpo, 9000, 9500, "Banheira 9 (ARQ)"),
+            };
+            var (depois, todas) = VidroDeBox.Separar(pavimento, new[] { Painel(41) }, pecas, CancellationToken.None);
             Assert.Same(pavimento, depois);
             Assert.Same(pecas, todas);
         }

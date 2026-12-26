@@ -17,7 +17,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// vão.</summary>
         public const int Fora = 1;
 
-        private const double AlemDosAparelhosMm = 20000;
+        internal const double AlemDosAparelhosMm = 20000;
         private const double AmbienteDonoMm2 = 500000;
         private const double DaBarreiraMm = 20; // o ponto do aparelho guarda esta distância
         private const double PassoNoCorpoMm = 5, AteORegiaoMm = 400;
@@ -30,6 +30,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <param name="perto">Os pontos dos aparelhos. Só até 20 m deles há ambiente.</param>
         public AmbientesDoPavimento(PavimentoLido pavimento, IReadOnlyList<Ponto> perto, CancellationToken cancelar)
         {
+            if (pavimento == null) throw new ArgumentNullException(nameof(pavimento));
+            if (perto == null) throw new ArgumentNullException(nameof(perto));
+            if (!perto.All(Medida.Finito)) throw new ArgumentException("O ponto do aparelho precisa ser finito.", nameof(perto));
             _barreiras = MalhaDePlanta.BarreirasDe(pavimento);
             _malhas = MalhaDePlanta.EmVolta(perto, AlemDosAparelhosMm, _barreiras,
                 e => e.Categoria == CategoriaDoPrisma.PortaOuJanela, cancelar);
