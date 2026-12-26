@@ -139,7 +139,8 @@ internal static partial class Ensaio
         if (tipo == null) return Placa(doc, "telhado", BuiltInCategory.OST_Roofs, 0, contorno);
         var lados = new CurveArray();
         foreach (Curve lado in contorno) lados.Append(lado);
-        ModelCurveArray linhas;
+        // O Revit 2023 recebe o mapeamento por referência e exige a coleção inicializada.
+        var linhas = new ModelCurveArray();
         Element telhado = doc.Create.NewFootPrintRoof(lados, nivel, tipo, out linhas);
         Anotar("telhado", telhado);
         return telhado;

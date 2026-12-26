@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
@@ -299,17 +300,48 @@ internal static partial class Ensaio
 
     private static void ParedeEmpilhada(Document doc)
     {
-        Andar andar = CriarAndar(doc);
-        var empilhada = Tipo<WallType>(doc, t => t.Kind == WallKind.Stacked);
-        if (empilhada == null) throw new SemCenario("o projeto vazio não tem tipo de parede empilhada.");
-        var partes = new List<Wall>();
-        Montar(doc, delegate
+        if (ConferirEmpilhada(doc)) return;
+        // No projeto métrico vazio, o único tipo pode ter só uma parte.
+        string modelo = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+            @"Autodesk\RVT 2023\Templates\Default_M_ENU.rte");
+        if (!File.Exists(modelo)) throw new SemCenario("faltam uma parede com duas partes e o template Default_M_ENU.rte.");
+        Document temporario = null;
+        Preparar(delegate { temporario = _app.Application.NewProjectDocument(modelo); });
+        NumProjeto(temporario, fonte =>
         {
-            Wall pai = Parede(doc, "parede empilhada", andar.Nivel, empilhada, 0);
-            partes.AddRange(pai.GetStackedWallMemberIds().Select(id => (Wall)doc.GetElement(id)));
-            foreach (Wall parte in partes) Anotar("parte da empilhada", parte);
+            _cenario.Add("projeto de ensaio criado com Default_M_ENU.rte");
+            if (!ConferirEmpilhada(fonte)) throw new SemCenario("nenhum tipo produziu uma parede com duas ou mais partes.");
         });
-        if (partes.Count < 2) throw new SemCenario("a parede empilhada do projeto vazio tem uma parte só.");
+    }
+
+    private static bool ConferirEmpilhada(Document doc)
+    {
+        Andar andar = CriarAndar(doc);
+        List<WallType> tipos;
+        using (var busca = new FilteredElementCollector(doc))
+            tipos = busca.OfClass(typeof(WallType)).Cast<WallType>().Where(t => t.Kind == WallKind.Stacked).ToList();
+        List<Wall> partes = null;
+        foreach (WallType tipo in tipos)
+        {
+            try
+            {
+                Montar(doc, delegate
+                {
+                    Wall pai = Parede(doc, "parede empilhada " + tipo.Name, andar.Nivel, tipo, 0);
+                    var ids = pai.GetStackedWallMemberIds();
+                    if (ids.Count < 2) throw new SemCenario("menos de duas partes");
+                    partes = ids.Select(id => (Wall)doc.GetElement(id)).ToList();
+                });
+                break;
+            }
+            catch (SemCenario motivo)
+            {
+                partes = null;
+                _cenario.Add(tipo.Name + ", tentativa desfeita: " + motivo.Message);
+            }
+        }
+        if (partes == null) return false;
+        foreach (Wall parte in partes) Anotar("parte da empilhada", parte);
         Leitura lida = Ler(andar, PapelDaFonte.ArqEEst);
         foreach (Wall parte in partes)
         {
@@ -323,6 +355,7 @@ internal static partial class Ensaio
         Perto(lida.Pavimento.Elementos.Min(p => p.FundoMm), NivelMm, "pé da parede");
         Perto(lida.Pavimento.Elementos.Max(p => p.TopoMm), AcimaMm, "topo da parede");
         SemNotas(lida);
+        return true;
     }
 
     private static void DoisPavimentos(Document doc)
@@ -361,7 +394,7 @@ internal static partial class Ensaio
         for (int i = 0; i < andares.Length; i++)
         {
             string onde = ", do pavimento " + (i + 1);
-            Igual(lidas[i].Pavimento.Da(CategoriaDoPrisma.Viga).Count, 3, "vigas" + onde);
+            Igual(lidas[i].Pavimento.Elementos.Count(p => p.Categoria == CategoriaDoPrisma.Viga), 3, "vigas" + onde);
             Igual(lidas[i].Vagas.Count, 1, "áreas de vaga" + onde);
             Igual(lidas[i].Pecas.Count, 1, "peças" + onde);
             foreach (PecaLida peca in lidas[i].Pecas) MesmaCaixa(Onde(peca), lavatorios[i], peca.Referencia + onde);

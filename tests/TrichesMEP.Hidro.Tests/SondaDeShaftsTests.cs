@@ -76,7 +76,11 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Equal(typeof(IReadOnlyList<>), inserir.ReturnType.GetGenericTypeDefinition());
             Assert.Equal("ElementId", inserir.ReturnType.GetGenericArguments().Single().Name);
 
+            MethodInfo existentes = Metodo("FamiliaShaft", "Existentes");
+            Assert.Equal(pedidos.Take(2), existentes.GetParameters().Select(p => p.ParameterType));
+            Assert.Equal(typeof(IReadOnlyList<ShaftExistente>), existentes.ReturnType);
             string sonda = File.ReadAllText(Path.Combine(Pasta, "Insercao.cs"));
+            Assert.Contains($".GetMethod(\"{existentes.Name}\", Estatico)", sonda);
             Assert.Contains("inserir.Invoke(null, new object[] { doc, nivel, fase, locais, prumadas, resultado })", sonda);
             Assert.Contains($"\"{Constante("InsercaoDeShafts", "Grupo")}\"", sonda);
             string[] textos = { "Nome", "Arquivo" };
@@ -87,10 +91,7 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Equal(10, parametros.Length);
             Assert.All(parametros.Concat(textos).Concat(new[] { inserir.DeclaringType.Name, inserir.Name, Tipo("FamiliaShaft").Name }),
                 nome => Assert.Contains($"\"{nome}\"", sonda));
-            // Por este texto a sonda separa a recusa na gravação da falha ao refazer a geometria.
-            Assert.Contains("\"não gravou\"", sonda);
-            Assert.Contains("\"O Revit não gravou {", File.ReadAllText(Path.Combine(Repositorio.Raiz, "src", "TrichesMEP.Hidro",
-                "Revit", "Shafts", "InsercaoDeShafts.cs")));
+            Assert.Contains("A largura do shaft é menor que a tolerância do Revit.", sonda);
         }
 
         /// <summary>O recibo é lido com a tabela do LEIA-ME ao lado.</summary>
@@ -176,6 +177,22 @@ namespace TrichesMEP.Hidro.Tests
             }
             Assert.Equal(new[] { "-/-", "-/F", "-/T", "F/-", "F/T", "T/-", "T/F" },
                 declarados.OrderBy(declarado => declarado, StringComparer.Ordinal));
+        }
+
+        [Fact]
+        public void CadaCamadaDoIfcTrazOsDoisLadosDaPortaEAVerga()
+        {
+            var linhas = LinhasDoIfc("IfcDasCamadas");
+            var camadas = linhas.Values.Where(l => l.Entidade == "IFCBUILDINGELEMENTPART").ToList();
+            Assert.Equal(3, camadas.Count);
+            foreach (var camada in camadas)
+            {
+                var forma = linhas[camada.Campos[6]];
+                var corpo = linhas[forma.Campos[2].Trim('(', ')')];
+                string[] solidos = corpo.Campos[3].Trim('(', ')').Split(',');
+                Assert.Equal(3, solidos.Length);
+                Assert.All(solidos, id => Assert.Equal("IFCEXTRUDEDAREASOLID", linhas[id].Entidade));
+            }
         }
 
         /// <summary>O caso ifc-classes prova que a categoria basta. Com um LoadBearing na laje de fundação, ele passaria sem essa

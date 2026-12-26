@@ -91,6 +91,27 @@ namespace TrichesMEP.Hidro.Tests
         public void SemNenhumMarcadoNadaSePerguntaAoRevit() =>
             Assert.Empty((IEnumerable<object>)Chamar("Inserir", null, null, null, new LocalAnalisado[0], null, null));
 
+        [Theory]
+        [InlineData(0.1, 210, 2820, "largura")]
+        [InlineData(530, 0.1, 2820, "profundidade")]
+        [InlineData(530, 210, 0.1, "altura")]
+        [InlineData(0.8, 0.8, 0.8, null)]
+        public void ConfereAsTresDimensoesContraAToleranciaDoRevit(double largura, double profundidade, double altura, string menor)
+        {
+            var local = new LocalDeShaft(new Ponto(6000, 2000, 0), new Ponto(1, 0, 0), new DimensoesDoShaft(largura, profundidade),
+                "Pilar 1", 0, false);
+            var analisado = new LocalAnalisado(local,
+                new VerificacaoDoLocal(MotivoDeDescarte.Nenhum, null, null, Array.Empty<string>()),
+                Array.Empty<Rota>(), null, Array.Empty<string>(), 0);
+            void Conferir() => Chamar("ConferirDimensoes", analisado, altura, 0.8);
+            if (menor == null) { Conferir(); return; }
+
+            var erro = Assert.Throws<TargetInvocationException>(Conferir);
+            string recusa = Assert.IsType<InvalidOperationException>(erro.InnerException).Message;
+            Assert.StartsWith($"A {menor} do shaft é menor que a tolerância do Revit.", recusa);
+            Assert.Contains("Pilar 1", recusa);
+        }
+
         [Fact]
         public void ConfereOsShaftsDoNivelNaHoraDeInserirAntesDeAbrirOGrupo()
         {
@@ -98,8 +119,10 @@ namespace TrichesMEP.Hidro.Tests
             string fonte = File.ReadAllText(arquivo);
             int grupo = fonte.IndexOf("new TransactionGroup(", StringComparison.Ordinal);
             Assert.True(grupo >= 0);
-            Assert.Contains("ShaftAInserir.Preparar(locais, codigosEmUso, FamiliaShaft.Existentes(doc, nivel),",
-                Regex.Replace(fonte.Substring(0, grupo), @"\s+", " "));
+            string antes = Regex.Replace(fonte.Substring(0, grupo), @"\s+", " ");
+            Assert.Contains("ShaftAInserir.Preparar(locais, codigosEmUso, FamiliaShaft.Existentes(doc, nivel),", antes);
+            Assert.Contains("doc.Application.ShortCurveTolerance * Medida.MmPorPe", antes);
+            Assert.Contains("ConferirDimensoes(shaft.Analisado, shaft.AlturaMm, minimoMm)", antes);
         }
 
         private static Prisma Placa(string nome, CategoriaDoPrisma categoria, double fundoMm, double topoMm) => new Prisma(nome, categoria,

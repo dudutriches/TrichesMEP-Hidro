@@ -1,8 +1,8 @@
 # Sonda do Analisar Shafts
 
-**Não testado no Revit.**
+**Rodada de 26/12/2026 no Revit 2023 (23.0.10.18).** A fase `casos` passou nos 28 cenários com 356 conferências, sem casos pulados nem avisos de inserção. Os quatro IFC entraram como vínculos. A família tinha hachura verde clara em segundo plano e X verde escuro. O ensaio de Ctrl+Z tem dois recibos próprios e fica fora dessa contagem.
 
-A sonda usa as prumadas da análise na chamada de inserção. Na análise por aparelho, a lista de entrada é vazia e as redes vêm da descida de cada lugar. A compilação da sonda e os testes de contrato cobrem a assinatura dessa chamada. Para conferir a interação com a janela, a troca de planta, os parâmetros gravados e o Ctrl+Z, siga os [casos S41 a S53](../../../docs/HOMOLOGACAO.md#pavimento-tipo-e-transições) em uma cópia descartável.
+A sonda usa as prumadas da análise na chamada de inserção. Na análise por aparelho, a lista de entrada é vazia e as redes vêm da descida de cada lugar. O caso `inserir-por-aparelho` cobre a leitura, o cálculo e a inserção do S50. Para conferir também a interação com a janela, a troca de planta e o Ctrl+Z, siga os [casos S41 a S53](../../../docs/HOMOLOGACAO.md#pavimento-tipo-e-transições) em uma cópia descartável.
 
 Confere no Revit 2023 a leitura do pavimento (`FontesDoModelo.Ler`, `ColetorDoPavimento.Ler` e `LeituraDaSessao`) e a inserção dos locais marcados (`InsercaoDeShafts.Inserir`). Cada caso cria um projeto em memória, monta o cenário, chama o plugin por reflexão e compara o resultado com as medidas do cenário, com tolerância de 1 mm. O nível de ensaio fica em 12 m, e o de cima, em 15 m. No fim, o projeto é fechado sem salvar. Só `um-ctrl-z` usa o projeto que está na frente, criado para ele. Nenhum caso abre nem salva um arquivo do usuário.
 
@@ -29,7 +29,7 @@ Confere no Revit 2023 a leitura do pavimento (`FontesDoModelo.Ler`, `ColetorDoPa
 | `dois-pavimentos` | Dois pavimentos lidos numa passada: em cada um, os mesmos prismas de quando ele é lido sozinho, com vigas que param a 10 mm dos limites, a vaga e o lavatório do nível dele, e a janela que passa pelos dois, medida na parede dele. A mesma causa nos dois sai numa pendência só, com a soma e os ids. A sessão acha entre os lidos o analisado e o de baixo. Só com o de baixo, ela não lê de novo, e a pendência traz só a parede dele |
 | `pecas-pelo-nome` | Em "ARQ e EST", o lavatório, o tanque em modelo genérico e a porta de box são reconhecidos pelo nome do tipo: saem como peça, no lugar e na altura certos, e não como obstáculo, vão nem aviso. O painel sem "box" no nome continua vão e sai também na lista de painéis. A porta comum é só vão. Em EST, o mesmo andar não tem peça |
 | `ifc-pecas` | Num vínculo IFC lido como "ARQ e EST", o nome que vem do arquivo decide: a "Vaga box 12" é vaga, e não vidro de box, e o "Lavatorio" é peça, no lugar e na altura certos. Nenhum dos dois vira obstáculo nem deixa nota |
-| `ifc-camadas` | Num vínculo IFC lido como ARQ, a parede sem corpo próprio, dividida em três partes de 15, 120 e 15 mm com uma porta no meio: três prismas de 150 mm, os dois lados da porta e a verga, com uma referência de parede só. Nenhuma camada fica solta, e a leitura não deixa nota |
+| `ifc-camadas` | No vínculo de arquitetura, o vão está desenhado nas três camadas de 15, 120 e 15 mm. A leitura dá três prismas de 150 mm, os dois lados e a verga, com uma referência de parede só. A única pendência é a falta de uma fonte estrutural |
 | `vinculo-com-fase` | No vínculo, a parede demolida na fase da vista não é lida, e a de pé é. A fase vem do mapa de fases, e não do nome |
 | `forro-sem-espessura` | O forro básico, de uma superfície só: um prisma, com o fundo na cota do forro |
 | `parede-empilhada` | Cada parte lida uma vez, na espessura certa. O pai sem corpo não gera pendência |
@@ -39,6 +39,10 @@ Confere no Revit 2023 a leitura do pavimento (`FontesDoModelo.Ler`, `ColetorDoPa
 A viga, a vaga, a porta, a janela e a massa são `DirectShape` da categoria, porque o projeto vazio não traz a família delas. O painel também, como num vínculo IFC, e as peças reconhecidas pelo nome, cada uma com um tipo, de onde ele vem. A laje, o forro, a parede, o telhado e a borda de laje só entram assim quando falta o tipo. A leitura trata os dois do mesmo jeito, menos num ponto: o piso e a parede feitos de `DirectShape` não dizem se são estruturais, e por isso `piso-calado` e `parede-calada` usam sempre os dois assim. Numa fonte lida como ARQ e EST, a leitura só deixa pendência da parede. O piso de 70 mm ou mais vira laje suposta, e quem avisa é a análise.
 
 O IFC é escrito pela própria sonda, em IFC 2x3, e entra como o escritório o usa: o Revit o importa num projeto à parte, com o modelo de projeto do usuário, e a sonda vincula esse projeto. Se o Revit não o vincular a um projeto em memória, a sonda lê o IFC aberto. A linha `caminho` do cenário diz qual dos dois rodou. Sem modelo de projeto configurado, o Revit não importa, e os quatro casos ficam sem teste. O importador troca o arquivo de parâmetros compartilhados do Revit pelo dele, e a sonda devolve o do usuário. Se não havia nenhum, o Revit pode recusar a volta para vazio, e o caso sai reprovado.
+
+**Limite do ensaio IFC.** No Revit 23.0.10.18, uma porta descrita só por `IfcRelVoidsElement` em cada parte recortou as camadas, mas a parede agregada veio inteira (2,25 m³ em vez de 1,9665 m³). O plugin lê o corpo da parede e nesse caso pode considerar o vão fechado. A sonda verifica o vão representado diretamente nos sólidos das camadas. O caso `ifc-classes` continua usando o vazio da laje.
+
+O teste de fases usa um template métrico da Autodesk em outro idioma, com nomes de fase diferentes. A parede empilhada tenta também o modelo `Default_M_ENU.rte` quando o projeto vazio só tem uma parte.
 
 Se o cenário não puder ser montado, o caso sai em `naoTestados`, com o motivo, e nunca conta como aprovado:
 
@@ -51,12 +55,13 @@ Se o cenário não puder ser montado, o caso sai em `naoTestados`, com o motivo,
 | Caso | O que prova |
 |---|---|
 | `inserir-dois` | Duas inserções seguidas, de dois shafts cada: o lugar, a direção, a cota, a fase passada e os dez parâmetros lidos de volta, com giros de 0°, 30°, 90° e −135°, uma sobra negativa e Observações de três linhas e vazias. A segunda inserção continua a numeração, sem reusar o código do Descartado, e não carrega a família de novo. O Revit não mostra aviso |
-| `falha-desfaz-tudo` | Quando o segundo local falha, não fica shaft nem família no projeto. A falha vem de uma rota infinita, que o Revit não grava, e de uma largura de 0,1 mm, pequena demais para ele desenhar. A família e os shafts que já estavam no projeto ficam. O local longe da laje é recusado pelo nome |
+| `inserir-por-aparelho` | Lê um chuveiro e uma pia nos cantos de uma parede. Um ponto sobreposto ao lugar do chuveiro faz recusar o lote inteiro. Sem esse ponto, entram dois shafts com códigos e redes distintos, rota e sobra zeradas e a indicação de saída nas observações. Uma nova análise recupera os dois códigos e identifica a sobreposição |
+| `falha-desfaz-tudo` | A rota infinita do segundo local desfaz o lote inteiro, inclusive a carga da família. A repetição preserva a família e os shafts já inseridos. O plugin recusa o local longe da laje pelo nome e a largura de 0,1 mm por estar abaixo da tolerância do Revit. Nenhuma tentativa gera aviso do Revit |
 | `um-ctrl-z` | Um só Desfazer tira os shafts e a família, com o nome `TrichesMEP Hidro: Inserir shafts`. A fase é a passada, e não a da vista na frente |
 
-Os três usam a família do plugin, `familias\Shaft_Sugerido_TrichesMEP.rfa`, na pasta do build, ao lado da DLL. Sem ela, saem em `naoTestados`, com o motivo, e a sonda não fica aprovada. Os casos da leitura rodam do mesmo jeito. Se ela faltar: a família é construída como diz `familias\desenvolvimento\LEIA-ME.md` e vai em `src\TrichesMEP.Hidro\familias\`, de onde o `dotnet build` a copia. Confira se ela está na pasta do build antes de pedir o primeiro envio.
+Os quatro usam a família do plugin, `familias\Shaft_Sugerido_TrichesMEP.rfa`, na pasta do build, ao lado da DLL. Sem ela, saem em `naoTestados`, com o motivo, e a sonda não fica aprovada. Os casos da leitura rodam do mesmo jeito. Se ela faltar, construa a família como diz `familias\desenvolvimento\LEIA-ME.md` e coloque em `src\TrichesMEP.Hidro\familias\`, de onde o `dotnet build` a copia. Confira se ela está na pasta do build antes de pedir o primeiro envio.
 
-Os comprimentos gravados são comparados com duas casas, sem a tolerância de 1 mm. Dois passos podem sair em `naoTestados` sem impedir a aprovação: a fase, se o projeto tiver uma só, e a largura de 0,1 mm, se o Revit a aceitar ou a recusar já na gravação.
+Os comprimentos gravados são comparados com duas casas, sem a tolerância de 1 mm. Se o projeto tiver uma única fase, a troca de fase pode sair em `naoTestados` sem impedir a aprovação. A recusa da largura de 0,1 mm é obrigatória.
 
 ## Compilar
 

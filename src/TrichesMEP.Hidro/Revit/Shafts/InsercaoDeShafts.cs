@@ -28,6 +28,8 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             // Antes de abrir o grupo, confira também os shafts que entraram depois da análise.
             IReadOnlyList<ShaftAInserir> shafts = ShaftAInserir.Preparar(locais, codigosEmUso, FamiliaShaft.Existentes(doc, nivel),
                 resultado.AlturasDoAnalisado);
+            double minimoMm = doc.Application.ShortCurveTolerance * Medida.MmPorPe;
+            foreach (ShaftAInserir shaft in shafts) ConferirDimensoes(shaft.Analisado, shaft.AlturaMm, minimoMm);
             var ids = new List<ElementId>(); // só eles atravessam o commit
             using (var grupo = new TransactionGroup(doc, Grupo))
             {
@@ -59,6 +61,17 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                 }
             }
             return ids;
+        }
+
+        // Com uma aresta curta demais o Revit pode apagar a extrusão e confirmar a inserção só com avisos.
+        private static void ConferirDimensoes(LocalAnalisado local, double alturaMm, double minimoMm)
+        {
+            DimensoesDoShaft tamanho = local.Local.Dimensoes;
+            string medida = tamanho.LarguraMm < minimoMm ? "largura" : tamanho.ProfundidadeMm < minimoMm ? "profundidade"
+                : alturaMm < minimoMm ? "altura" : null;
+            if (medida != null)
+                throw new InvalidOperationException($"A {medida} do shaft é menor que a tolerância do Revit. " +
+                    $"Confira as medidas em {TextoDeShafts.DoLocal(local)} e analise de novo.");
         }
 
         internal static (Guid Parametro, double Mm)[] Medidas(ShaftAInserir shaft) => new[]

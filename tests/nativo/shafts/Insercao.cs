@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Events;
 using Autodesk.Revit.UI;
@@ -32,7 +33,7 @@ internal static partial class Ensaio
         internal readonly double X, Y, Graus;
         internal double LarguraMm = 530, ProfundidadeMm = 210, RotaMm = 12400, SobraMm = 90;
         internal string[] Vigas = SemTexto, Avisos = SemTexto;
-        internal string Codigo, TextoDasVigas = "0", Observacoes = "";
+        internal string Codigo, Prumadas = "Esgoto 1001, DN 100", TextoDasVigas = "0", Observacoes = "";
         internal double SobraInteiraMm = 90;
 
         internal Marcado(double x, double y, double graus) { X = x; Y = y; Graus = graus; }
@@ -74,9 +75,12 @@ internal static partial class Ensaio
 
         Montar(doc, delegate
         {
-            Escrever(doc.GetElement(ids[0]), "Situacao", "Descartado"); // continua ocupando o número
-            Escrever(doc.GetElement(ids[1]), "Codigo", "sh-02");
+            Exigir(Parametro(doc.GetElement(ids[0]), "Situacao").Set("Descartado"), "O Revit recusou a situação.");
+            Exigir(Parametro(doc.GetElement(ids[1]), "Codigo").Set("sh-02"), "O Revit recusou o código.");
         });
+        // Releia depois da confirmação da transação. Os dois códigos continuam ocupados.
+        Igual(Parametro(doc.GetElement(ids[0]), "Situacao").AsString() ?? "", "Descartado", "situação do SH-01");
+        Igual(Parametro(doc.GetElement(ids[1]), "Codigo").AsString() ?? "", "sh-02", "código em minúsculas");
         var noventa = new Marcado(47000, 26000, 90)
         {
             LarguraMm = 500, ProfundidadeMm = 300, RotaMm = 5300, SobraMm = 19.97, Vigas = new[] { "Viga 13" },
@@ -95,6 +99,67 @@ internal static partial class Ensaio
         SemTextos(_avisosDoRevit, "avisos do Revit, que o usuário veria a cada inserção");
     }
 
+    private static void InserirPorAparelho(Document doc)
+    {
+        ExigirFamilia();
+        Andar andar = CriarAndar(doc);
+        ElementId fase = UltimaFase(doc).Id;
+        Montar(doc, delegate
+        {
+            Forma(doc, "piso", BuiltInCategory.OST_Floors, new Caixa(0, 8000, 0, 6000, NivelMm, PisoMm).Corpo());
+            Forma(doc, "laje", BuiltInCategory.OST_Floors, new Caixa(0, 8000, 0, 6000, LajeMm, AcimaMm).Corpo());
+            Forma(doc, "fundo", BuiltInCategory.OST_Walls, new Caixa(1000, 6000, 2500, 2650, NivelMm, LajeMm).Corpo());
+            Forma(doc, "esquerda", BuiltInCategory.OST_Walls, new Caixa(850, 1000, 500, 2650, NivelMm, LajeMm).Corpo());
+            Forma(doc, "direita", BuiltInCategory.OST_Walls, new Caixa(6000, 6150, 500, 2650, NivelMm, LajeMm).Corpo());
+            ComTipo(doc, "Chuveiro", BuiltInCategory.OST_PlumbingFixtures, new Caixa(1300, 1500, 2100, 2300, 14000, 14200));
+            ComTipo(doc, "Pia", BuiltInCategory.OST_PlumbingFixtures, new Caixa(5200, 5600, 1900, 2300, 12750, 12900));
+        });
+        ResultadoDaAnalise resultado = AnalisarPorAparelho(andar);
+        Igual(resultado.Resumo, "Lidos: 1 chuveiro, 1 pia. Clicados: nenhum. Sem lugar: 0.", "aparelhos");
+        Exigir(resultado.Locais.Count == 3, "Esperados os dois cantos e o ponto do usuário.");
+        var semPrumadas = new PrumadaDeEntrada[0];
+        string recusa = Aceitou;
+        try { Inserir(doc, andar.Nivel, fase, resultado.Locais, semPrumadas, resultado); }
+        catch (TargetInvocationException erro) { recusa = erro.InnerException.Message; }
+        UmTexto(new[] { recusa }, "Chuveiro 1 e Meu ponto 1 ficam no mesmo lugar", "recusa do lote sobreposto");
+        Igual(Contagem(doc), NadaInserido, "depois da recusa");
+
+        // Os dois cantos, sem o ponto. As notas da leitura incluem os ids que o Revit deu às peças desta rodada.
+        var ids = Inserir(doc, andar.Nivel, fase, resultado.Locais.Take(2).ToArray(), semPrumadas, resultado);
+        string notas = string.Concat(resultado.Pendencias.Select(p => "\nNão conferido: " + p)
+            .Concat(resultado.Avisos.Select(a => "\n" + a)));
+        ConferirShafts(doc, andar.Nivel, fase, ids,
+            new Marcado(1000 + 750 / 2, 2500 - 120 / 2, 0)
+            {
+                Codigo = "SH-01", LarguraMm = 750, ProfundidadeMm = 120, RotaMm = 0, SobraInteiraMm = 0,
+                Prumadas = "Esgoto, DN 100; Pluvial, DN 100",
+                Observacoes = "Sem rota: lugar de Chuveiro 1. Reto até a saída: teto Térreo." + notas
+            },
+            new Marcado(6000 - 450 / 2, 2500 - 120 / 2, 0)
+            {
+                Codigo = "SH-02", LarguraMm = 450, ProfundidadeMm = 120, RotaMm = 0, SobraInteiraMm = 0,
+                Prumadas = "Gordura, DN 100; Pluvial, DN 100",
+                Observacoes = "Sem rota: lugar de Pia 1. Reto até a saída: teto Térreo." + notas
+            });
+        Igual(Contagem(doc), "1 família, 2 shafts", "no projeto");
+        SemTextos(_avisosDoRevit, "avisos da inserção");
+        Igual(string.Join(", ", AnalisarPorAparelho(andar).Locais.Select(l => l.Verificacao.JaInserido)),
+            "SH-01, SH-02, SH-01", "códigos do chuveiro, da pia e do ponto sobreposto na nova análise");
+    }
+
+    private static ResultadoDaAnalise AnalisarPorAparelho(Andar andar)
+    {
+        Leitura lida = Ler(andar, PapelDaFonte.ArqEEst);
+        var tipo = new PavimentoDaDescida("Tipo", lida.Pavimento, new RegiaoEmPlanta[0], lida.Vagas, lida.Pecas);
+        var caminho = new CaminhoDaDescida(tipo, new PavimentoDaDescida[0], new SaidaDoEsgoto("Térreo", 9000, false),
+            new RegiaoEmPlanta[0]);
+        var existentes = (IReadOnlyList<ShaftExistente>)_hidro.GetType(Shafts + "FamiliaShaft", true)
+            .GetMethod("Existentes", Estatico).Invoke(null, new object[] { andar.Nivel.Document, andar.Nivel });
+        var pedido = new PedidoPorAparelho(caminho, new ValueTuple<TipoDeAparelho, Ponto>[0], null, null, 1, 1,
+            existentes, new[] { new Ponto(1650, 2440, 0) }, AlturasInformadas.Nenhuma, lida.Pendencias, lida.Avisos);
+        return AnalisePorAparelho.Executar(pedido, null, CancellationToken.None);
+    }
+
     private static void FalhaDesfazTudo(Document doc)
     {
         ExigirFamilia();
@@ -106,20 +171,18 @@ internal static partial class Ensaio
         var infinita = new Marcado(43000, 26500, 0) { RotaMm = double.PositiveInfinity };
         recusa = Falhar(doc, nivel, "uma rota infinita", infinita);
         UmTexto(new[] { recusa }, "Autodesk.Revit.Exceptions.", "recusa da rota infinita");
-        // Aqui a gravação deve passar, e a falha vem do Revit ao refazer a geometria.
-        recusa = Falhar(doc, nivel, "uma largura de 0,1 mm", new Marcado(43000, 26500, 0) { LarguraMm = 0.1 });
-        // Só a falha no commit prova a geometria: a recusa na gravação é o caminho da rota infinita.
-        if (recusa == Aceitou || recusa.StartsWith("Autodesk.Revit.Exceptions.", StringComparison.Ordinal) ||
-            recusa.Contains("não gravou"))
-            PassosSemTeste.Add(_caso + ": a largura de 0,1 mm não falhou ao refazer a geometria, e essa falha ficou sem " +
-                "teste. A inserção lançou: " + recusa);
-
         // Sem o local que falha, a mesma inserção entra. Daqui em diante, a família e estes dois têm de ficar.
         IReadOnlyList<ElementId> ids = Inserir(doc, nivel, null, SemTexto, SemTexto, new Marcado(42000, 23000, 0),
             new Marcado(45000, 24000, 0));
         Igual(ids.Count, 2, "shafts da inserção sem falha");
+        Igual(Contagem(doc), "1 família, 2 shafts", "antes de repetir a rota infinita");
         recusa = Falhar(doc, nivel, "uma rota infinita, com shafts já no projeto", infinita);
         UmTexto(new[] { recusa }, "Autodesk.Revit.Exceptions.", "recusa da rota infinita, com shafts já no projeto");
+
+        // O plugin deve recusar antes de o Revit tentar corrigir a família apagando a extrusão.
+        recusa = Falhar(doc, nivel, "uma largura de 0,1 mm", new Marcado(43000, 26500, 0) { LarguraMm = 0.1 });
+        UmTexto(new[] { recusa }, "A largura do shaft é menor que a tolerância do Revit.", "recusa da largura de 0,1 mm");
+        SemTextos(_avisosDoRevit, "avisos do Revit nas tentativas de inserção");
     }
 
     /// <summary>O primeiro envio, no projeto novo que o usuário deixou na frente. O Revit só desfaz depois que a sonda
@@ -227,6 +290,12 @@ internal static partial class Ensaio
         LocalAnalisado[] locais = marcados.Select(Analisado).ToArray();
         var resultado = new ResultadoDaAnalise(locais, new LocalAnalisado[0], pendencias, avisos,
             new AlturasDoPavimento(pavimento, AlturasInformadas.Nenhuma), null);
+        return Inserir(doc, nivel, fase, locais, prumadas, resultado);
+    }
+
+    private static IReadOnlyList<ElementId> Inserir(Document doc, Level nivel, ElementId fase,
+        IReadOnlyList<LocalAnalisado> locais, IReadOnlyList<PrumadaDeEntrada> prumadas, ResultadoDaAnalise resultado)
+    {
         MethodInfo inserir = _hidro.GetType(Shafts + "InsercaoDeShafts", true).GetMethod("Inserir", Estatico);
         _app.Application.FailuresProcessing += GuardarAvisos;
         try
@@ -295,7 +364,7 @@ internal static partial class Ensaio
                 nome + medida.Key);
         var textos = new Dictionary<string, string>
         {
-            { "Codigo", esperado.Codigo }, { "Prumadas", "Esgoto 1001, DN 100" },
+            { "Codigo", esperado.Codigo }, { "Prumadas", esperado.Prumadas },
             { "VigasNoCaminho", esperado.TextoDasVigas }, { "Situacao", "Sugerido" },
             { "Observacoes", esperado.Observacoes }
         };
@@ -303,13 +372,6 @@ internal static partial class Ensaio
         foreach (var texto in textos)
             Igual((Parametro(shaft, texto.Key).AsString() ?? "").Replace("\r\n", "\n").Replace('\r', '\n'), texto.Value,
                 nome + texto.Key);
-    }
-
-    private static void Escrever(Element shaft, string campo, string texto)
-    {
-        Parameter alvo = Parametro(shaft, campo);
-        alvo.Set(texto);
-        Exigir(alvo.AsString() == texto, "O Revit não gravou " + campo + ".");
     }
 
     private static Parameter Parametro(Element shaft, string campo)

@@ -71,11 +71,16 @@ internal static partial class Ensaio
             "viga do projeto aberto");
     }
 
-    /// <summary>Pelo mapa, a fase da vista é a última do vínculo. Pelo nome, seria a primeira.</summary>
+    /// <summary>A última fase corresponde pelo mapa, mesmo sem fase de nome igual no vínculo.</summary>
     private static void VinculoComFase(Document doc)
     {
         Andar andar = CriarAndar(doc);
         Phase daVista = UltimaFase(doc);
+        // Phase.Name e PHASE_NAME são de leitura no Revit 2023. Um template de outro idioma dá nomes diferentes.
+        string modelo = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+            @"Autodesk\RVT 2023\Templates", _app.Application.Language == Autodesk.Revit.ApplicationServices.LanguageType.English_USA
+                ? "Default_M_PTB.rte" : "Default_M_ENU.rte");
+        if (!File.Exists(modelo)) throw new SemCenario("falta o template de outro idioma para testar o mapa de fases.");
         ElementId ultima = null, demolida = null, dePe = null;
         RevitLinkInstance vinculo = Vincular(doc, "vinculo-com-fase", fonte =>
         {
@@ -87,8 +92,8 @@ internal static partial class Ensaio
                 Exigir(fases.Count > 1, "O projeto vazio tem uma fase só.");
                 Exigir(comum != null, "O projeto vazio não tem tipo de parede básica.");
                 ultima = fases.Last().Id;
-                fases.Last().Name = "Última fase do vínculo";
-                fases.First().Name = daVista.Name;
+                Exigir(fases.All(f => f.Name != daVista.Name), "A fase da planta também existe pelo nome no vínculo.");
+                _cenario.Add("Fase da planta: " + daVista.Name + ". Última do vínculo: " + fases.Last().Name);
                 Wall antiga = Parede(fonte, "parede demolida", nivel, comum, 0);
                 Wall nova = Parede(fonte, "parede de pé", nivel, comum, 3000);
                 antiga.CreatedPhaseId = fases.First().Id;
@@ -96,7 +101,7 @@ internal static partial class Ensaio
                 nova.CreatedPhaseId = ultima;
                 demolida = antiga.Id; dePe = nova.Id;
             });
-        });
+        }, modelo);
         IDictionary<ElementId, ElementId> mapa = null;
         Preparar(delegate { mapa = ((RevitLinkType)doc.GetElement(vinculo.GetTypeId())).GetPhaseMap(); });
         if (!mapa.ContainsKey(daVista.Id) || mapa[daVista.Id] != ultima)
@@ -167,12 +172,12 @@ internal static partial class Ensaio
     }
 
     /// <summary>Salva o projeto sintético e o vincula.</summary>
-    private static RevitLinkInstance Vincular(Document doc, string nome, Action<Document> montar)
+    private static RevitLinkInstance Vincular(Document doc, string nome, Action<Document> montar, string modelo = null)
     {
         string caminho = Path.Combine(_root, nome + ".rvt");
         Preparar(delegate
         {
-            Document fonte = _app.Application.NewProjectDocument(UnitSystem.Metric);
+            Document fonte = modelo == null ? _app.Application.NewProjectDocument(UnitSystem.Metric) : _app.Application.NewProjectDocument(modelo);
             try { montar(fonte); fonte.SaveAs(caminho); }
             finally { fonte.Close(false); }
         });

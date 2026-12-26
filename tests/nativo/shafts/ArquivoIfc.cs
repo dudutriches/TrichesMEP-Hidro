@@ -49,7 +49,10 @@ internal static partial class Ensaio
         }
 
         /// <summary>Uma parte de outra peça. Também não fica no pavimento: quem a traz é a peça.</summary>
-        internal string Parte(string nome, Caixa onde) { return Produto("IFCBUILDINGELEMENTPART", nome, onde, null); }
+        internal string Parte(string nome, params Caixa[] partes)
+        {
+            return Produto("IFCBUILDINGELEMENTPART", nome, partes, null);
+        }
 
         /// <summary>Uma peça sem corpo próprio, só com o das partes.</summary>
         internal void EmPartes(string classe, string nome, IEnumerable<string> partes)
@@ -89,14 +92,25 @@ internal static partial class Ensaio
 
         private string Produto(string classe, string nome, Caixa onde, string predefinido)
         {
-            string lugar = Lugar(_lugarDoPavimento, (onde.X0 + onde.X1) / 2, (onde.Y0 + onde.Y1) / 2, onde.Z0 - NivelMm);
-            string perfil = Linha("IFCRECTANGLEPROFILEDEF(.AREA.,$," + _centro + "," + Real(onde.X1 - onde.X0) + "," +
-                Real(onde.Y1 - onde.Y0) + ")");
-            string solido = Linha("IFCEXTRUDEDAREASOLID(" + perfil + "," + _origem + "," + _paraCima + "," +
-                Real(onde.Z1 - onde.Z0) + ")");
-            string corpo = Linha("IFCSHAPEREPRESENTATION(" + _contexto + ",'Body','SweptSolid',(" + solido + "))");
+            return Produto(classe, nome, new[] { onde }, predefinido);
+        }
+
+        private string Produto(string classe, string nome, Caixa[] partes, string predefinido)
+        {
+            string lugar = Lugar(_lugarDoPavimento, 0, 0, 0);
+            string solidos = string.Join(",", partes.Select(Solido));
+            string corpo = Linha("IFCSHAPEREPRESENTATION(" + _contexto + ",'Body','SweptSolid',(" + solidos + "))");
             return Raiz(classe, "'" + nome + "',$,$," + lugar + "," + Linha("IFCPRODUCTDEFINITIONSHAPE($,$,(" + corpo + "))") +
                 ",$" + (predefinido == null ? "" : ",." + predefinido + "."));
+        }
+
+        private string Solido(Caixa onde)
+        {
+            string posicao = Eixos((onde.X0 + onde.X1) / 2, (onde.Y0 + onde.Y1) / 2, onde.Z0 - NivelMm);
+            string perfil = Linha("IFCRECTANGLEPROFILEDEF(.AREA.,$," + _centro + "," + Real(onde.X1 - onde.X0) + "," +
+                Real(onde.Y1 - onde.Y0) + ")");
+            return Linha("IFCEXTRUDEDAREASOLID(" + perfil + "," + posicao + "," + _paraCima + "," +
+                Real(onde.Z1 - onde.Z0) + ")");
         }
 
         private string Lugar(string relativoA, double xMm, double yMm, double zMm)

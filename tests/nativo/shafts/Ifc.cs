@@ -155,8 +155,11 @@ internal static partial class Ensaio
         var camadas = new List<string>();
         for (int i = 1; i < facesMm.Length; i++)
         {
-            camadas.Add(ifc.Parte("camada " + i, new Caixa(0, 5000, facesMm[i - 1], facesMm[i], NivelMm, AcimaMm)));
-            ifc.Furar(camadas.Last(), "porta na camada " + i, new Caixa(2000, 2900, -50, 200, NivelMm - 50, TopoDaPortaMm));
+            // No importador 23.0.10.18, IfcRelVoidsElement nas partes corta cada camada, mas o pai
+            // continua maciço. Modele o vão nos sólidos para que a parede agregada também o contenha.
+            double y0 = facesMm[i - 1], y1 = facesMm[i];
+            camadas.Add(ifc.Parte("camada " + i, new Caixa(0, 2000, y0, y1, NivelMm, AcimaMm),
+                new Caixa(2900, 5000, y0, y1, NivelMm, AcimaMm), new Caixa(2000, 2900, y0, y1, TopoDaPortaMm, AcimaMm)));
         }
         ifc.EmPartes("IFCWALL", "parede em camadas", camadas);
         return ifc.Texto();
@@ -175,7 +178,8 @@ internal static partial class Ensaio
                 Igual(prismas.Count(p => Caixa.De(new[] { p }).Coincide(pedaco)), 1, "prismas com a espessura inteira, " + pedaco);
             Igual(prismas.Select(p => RegrasDaLeitura.SemParte(p.Referencia)).Distinct().Count(), 1, "referências, sem a parte");
             Igual(lida.Pavimento.Elementos.Count, 3, "prismas ao todo, sem nenhum de camada solta");
-            SemNotas(lida);
+            UmTexto(lida.Pendencias, "Nenhuma fonte tem o papel EST", "pendência da leitura só de arquitetura");
+            SemTextos(lida.Avisos, "avisos");
         });
     }
 
@@ -186,9 +190,7 @@ internal static partial class Ensaio
         string ifc = Path.Combine(_pasta, _caso + ".ifc");
         File.WriteAllText(ifc, texto, Encoding.ASCII);
         Andar andar = CriarAndar(doc);
-        // As fases do IFC vêm do modelo de projeto do usuário. Sem uma de mesmo nome, o mapa do Revit leva todas as do ensaio à
-        // última do IFC, em que as peças estão de pé.
-        Montar(doc, delegate { doc.Phases.get_Item(0).Name = "Primeira fase do ensaio"; });
+        // CriarAndar já usa a última fase. Preserve o mapa real de fases que o Revit criar para cada IFC.
         RevitLinkInstance vinculo = null;
         try { vinculo = VincularIfc(doc, ifc); }
         catch (SemCenario motivo) { SemPasso("o vínculo IFC", motivo); }
