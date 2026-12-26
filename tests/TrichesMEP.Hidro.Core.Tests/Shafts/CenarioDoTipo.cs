@@ -24,12 +24,14 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 : new[] { Parede(44, 950, 2700, 1000, 2870), Parede(45, 1000, 2820, 1750, 2870) });
 
         internal static ResultadoDaAnalise Analisar(PredioEmTorre torre, double? larguraMm = null, double? profundidadeMm = null,
-            int esgoto = 1, int pluvial = 1, (TipoDeAparelho Tipo, Ponto Ponto)[] clicados = null, double graus = 0)
+            int esgoto = 1, int pluvial = 1, (TipoDeAparelho Tipo, Ponto Ponto)[] clicados = null, double graus = 0,
+            ShaftExistente[] existentes = null, Ponto[] meus = null)
         {
             Ponto Girar(Ponto p) => Girado(p, graus, default);
             var pontos = (clicados ?? Array.Empty<(TipoDeAparelho, Ponto)>()).Select(p => (p.Item1, Girar(p.Item2))).ToList();
             var pedido = new PedidoPorAparelho(torre.Movido(Girar).Caminho(), pontos, larguraMm, profundidadeMm, esgoto, pluvial,
-                Array.Empty<ShaftExistente>(), Array.Empty<Ponto>(), AlturasInformadas.Nenhuma, Array.Empty<string>(), Array.Empty<string>());
+                existentes ?? Array.Empty<ShaftExistente>(), meus ?? Array.Empty<Ponto>(), AlturasInformadas.Nenhuma,
+                Array.Empty<string>(), Array.Empty<string>());
             return AnalisePorAparelho.Executar(pedido, null, default);
         }
     }

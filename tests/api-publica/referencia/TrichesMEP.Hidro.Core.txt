@@ -1495,6 +1495,7 @@ TrichesMEP.Hidro.Core.Shafts.TextoDeShafts method public static System.String Da
 TrichesMEP.Hidro.Core.Shafts.TextoDeShafts method public static System.String DasPlantas(System.Collections.Generic.IReadOnlyList`1[System.String] niveis)
 TrichesMEP.Hidro.Core.Shafts.TextoDeShafts method public static System.String DasPlantas(System.String analisado, System.Collections.Generic.IReadOnlyList`1[System.String] abaixo)
 TrichesMEP.Hidro.Core.Shafts.TextoDeShafts method public static System.String DasPrumadas(System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.PrumadaDeEntrada] prumadas)
+TrichesMEP.Hidro.Core.Shafts.TextoDeShafts method public static System.String DasPrumadas(TrichesMEP.Hidro.Core.Shafts.DescidaReta descida)
 TrichesMEP.Hidro.Core.Shafts.TextoDeShafts method public static System.String DasVigas(TrichesMEP.Hidro.Core.Shafts.LocalAnalisado local)
 TrichesMEP.Hidro.Core.Shafts.TextoDeShafts method public static System.String DoLocal(TrichesMEP.Hidro.Core.Shafts.LocalAnalisado local)
 TrichesMEP.Hidro.Core.Shafts.TextoDeShafts method public static System.String DoLocal(TrichesMEP.Hidro.Core.Shafts.LocalDeShaft local)

@@ -18,10 +18,10 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         private const string ConfiraAFamilia = "Confira se a família " + FamiliaShaft.Nome + " foi alterada neste projeto.";
 
         /// <param name="fase">A da planta analisada: o usuário pode ter outra vista na frente.</param>
-        /// <param name="pedido">O da análise que deu o <paramref name="resultado"/>.</param>
+        /// <param name="prumadas">As da análise. No tipo, a lista é vazia e valem os tubos de cada lugar.</param>
         /// <returns>Os ids, na ordem de <paramref name="locais"/>.</returns>
         internal static IReadOnlyList<ElementId> Inserir(Document doc, Level nivel, ElementId fase, IReadOnlyList<LocalAnalisado> locais,
-            PedidoDeAnalise pedido, ResultadoDaAnalise resultado)
+            IReadOnlyList<PrumadaDeEntrada> prumadas, ResultadoDaAnalise resultado)
         {
             if (locais.Count == 0) return new ElementId[0];
             IEnumerable<string> codigosEmUso = FamiliaShaft.Instancias(doc).Select(FamiliaShaft.CodigoDe);
@@ -43,7 +43,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                             FamilyInstance novo = doc.Create.NewFamilyInstance(shaft.Base.EmPes(), tipo, nivel, StructuralType.NonStructural)
                                 ?? throw new InvalidOperationException("O Revit não criou o shaft. " + ConfiraAFamilia);
                             // Antes da posição: são os parâmetros que reconhecem a família alheia de mesmo nome.
-                            Preencher(novo, shaft, pedido, resultado);
+                            Preencher(novo, shaft, prumadas, resultado);
                             Posicionar(novo, nivel, fase, shaft);
                             ids.Add(novo.Id);
                         }
@@ -66,25 +66,27 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             (FamiliaShaft.Largura, shaft.Analisado.Local.Dimensoes.LarguraMm),
             (FamiliaShaft.Profundidade, shaft.Analisado.Local.Dimensoes.ProfundidadeMm),
             (FamiliaShaft.Altura, shaft.AlturaMm),
-            (FamiliaShaft.ComprimentoDaRota, shaft.Analisado.ComprimentoMm.Value), // só entra o local que tem rota
-            (FamiliaShaft.SobraDeQueda, TextoDeShafts.SobraInteiraMm(shaft.Analisado).Value),
+            (FamiliaShaft.ComprimentoDaRota, shaft.Analisado.ComprimentoMm ?? 0),
+            (FamiliaShaft.SobraDeQueda, TextoDeShafts.SobraInteiraMm(shaft.Analisado) ?? 0),
         };
 
-        internal static (Guid Parametro, string Texto)[] Textos(ShaftAInserir shaft, PedidoDeAnalise pedido,
+        internal static (Guid Parametro, string Texto)[] Textos(ShaftAInserir shaft, IReadOnlyList<PrumadaDeEntrada> prumadas,
             ResultadoDaAnalise resultado) => new[]
         {
             (FamiliaShaft.Codigo, shaft.Codigo),
-            (FamiliaShaft.Prumadas, TextoDeShafts.DasPrumadas(pedido.Prumadas)),
+            (FamiliaShaft.Prumadas, prumadas.Count == 0 ? TextoDeShafts.DasPrumadas(shaft.Analisado.Descida)
+                : TextoDeShafts.DasPrumadas(prumadas)),
             (FamiliaShaft.VigasNoCaminho, TextoDeShafts.DasVigas(shaft.Analisado)),
             (FamiliaShaft.Situacao, nameof(SituacaoDoShaft.Sugerido)),
             (FamiliaShaft.Observacoes, TextoDeShafts.DasObservacoes(shaft.Analisado, resultado)),
         };
 
-        private static void Preencher(FamilyInstance instancia, ShaftAInserir shaft, PedidoDeAnalise pedido, ResultadoDaAnalise resultado)
+        private static void Preencher(FamilyInstance instancia, ShaftAInserir shaft, IReadOnlyList<PrumadaDeEntrada> prumadas,
+            ResultadoDaAnalise resultado)
         {
             foreach (var (parametro, mm) in Medidas(shaft))
                 Gravar(FamiliaShaft.Parametro(instancia, parametro), p => p.Set(mm / Medida.MmPorPe));
-            foreach (var (parametro, texto) in Textos(shaft, pedido, resultado))
+            foreach (var (parametro, texto) in Textos(shaft, prumadas, resultado))
                 Gravar(FamiliaShaft.Parametro(instancia, parametro), p => p.Set(texto));
         }
 

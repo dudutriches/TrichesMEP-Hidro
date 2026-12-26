@@ -16,9 +16,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             Aparelho = aparelho; Local = local; Quina = quina; Vao = vao;
             var retangulo = new RegiaoEmPlanta(local.Retangulo);
-            Ponto perto = aparelho.Pontos.OrderBy(p => Medida.SemRuido(retangulo.DistanciaMm(p))).First();
-            DistanciaMm = Medida.SemRuido(retangulo.DistanciaMm(perto));
-            Descida = DescidaReta.NaMelhorPosicao(local, Tubos(pedido, aparelho.Tipo, vao != null), perto, pedido.Caminho);
+            _perto = aparelho.Pontos.OrderBy(p => Medida.SemRuido(retangulo.DistanciaMm(p))).First();
+            DistanciaMm = Medida.SemRuido(retangulo.DistanciaMm(_perto));
+            Descida = DescidaReta.NaMelhorPosicao(local, Tubos(pedido, new[] { aparelho.Tipo }, vao != null), _perto, pedido.Caminho);
             var motivos = new List<string>();
             if (vao != null)
             {
@@ -32,7 +32,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             Ponto inicio = Somar(local.Centro, local.Direcao, -ateMm), fim = Somar(local.Centro, local.Direcao, ateMm);
             foreach (PecaLida peca in pedido.Caminho.Analisado.Pecas)
             {
-                if (peca.Tipo is TipoDePeca.Chuveiro or TipoDePeca.Box || !peca.Corpo.Cobre(inicio, fim, Medida.Epsilon)) continue;
+                if (peca.Tipo is not (TipoDePeca.Bacia or TipoDePeca.Lavatorio or TipoDePeca.Pia or TipoDePeca.Tanque
+                    or TipoDePeca.Lavadora or TipoDePeca.Bancada) || !peca.Corpo.Cobre(inicio, fim, Medida.Epsilon)) continue;
                 if (peca.Tipo != TipoDePeca.Bancada) ComLouca = true;
                 string nome = peca.Referencia.Split(new[] { " (" }, StringSplitOptions.None)[0].ToLowerInvariant();
                 motivos.Add($"em cima de {nome}: confira");
@@ -40,6 +41,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             Avisos = motivos.Concat(avisos).Distinct().ToList();
         }
 
+        private readonly Ponto _perto;
         internal Aparelho Aparelho { get; }
         internal LocalDeShaft Local { get; }
         internal Ponto Quina { get; }
@@ -53,27 +55,52 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal IReadOnlyList<string> Avisos { get; }
         internal int QuantosAvisos => Avisos.Count + Descida.Avisos.Count + Descida.DeFora.Count;
 
-        internal LocalAnalisado Linha(bool segunda = false)
+        internal LocalAnalisado Linha(PedidoPorAparelho pedido, IReadOnlyList<Aparelho> aparelhos, string pertoDe, string segunda = null)
         {
-            var lugar = new LugarNoTipo(segunda ? "outro canto" : Aparelho.Nome, new[] { Aparelho }, DistanciaMm, segunda, Vao != null, null);
+            string nome = segunda ?? TextoDaDescida.Lista(aparelhos.Select(a => a.Nome));
+            var lugar = new LugarNoTipo(nome, aparelhos, DistanciaMm, segunda != null, Vao != null, pertoDe);
             var verificacao = new VerificacaoDoLocal(MotivoDeDescarte.Nenhum, null, null, Array.Empty<string>());
-            return new LocalAnalisado(Local, verificacao, Array.Empty<Rota>(), null, Avisos, 0, Descida, lugar);
+            var descida = aparelhos.Count == 1 ? Descida : DescidaReta.NaMelhorPosicao(Local,
+                Tubos(pedido, aparelhos.Select(a => a.Tipo), Vao != null), _perto, pedido.Caminho);
+            var avisos = Avisos;
+            if (Vao != null && aparelhos.Any(a => Vao.Donos.Contains(a.Ambiente)) && aparelhos.Any(a => !Vao.Donos.Contains(a.Ambiente)))
+            {
+                string tipo = Vao.Cheio ? "bloco" : "vão";
+                avisos = Avisos.Except(new[] { tipo + " do ambiente ao lado: confira" })
+                    .Append(tipo + " dividido com o ambiente ao lado: confira").Distinct().ToList();
+            }
+            return new LocalAnalisado(Local, verificacao, Array.Empty<Rota>(), null, avisos, 0, descida, lugar);
         }
 
-        private static IReadOnlyList<TuboPedido> Tubos(PedidoPorAparelho pedido, TipoDeAparelho tipo, bool vao)
+        internal static IReadOnlyList<TuboPedido> Tubos(PedidoPorAparelho pedido, IEnumerable<TipoDeAparelho> tipos, bool vao)
         {
-            var rede = tipo switch
+            var redes = tipos.Select(tipo => tipo switch
             {
                 TipoDeAparelho.Pia => RedeDaPrumada.Gordura,
                 TipoDeAparelho.Servico => RedeDaPrumada.Servico,
                 _ => RedeDaPrumada.Esgoto
-            };
+            }).Distinct().ToList();
             var tubos = new List<TuboPedido>();
             void SomarTubo(RedeDaPrumada r, bool opcional) => tubos.Add(new TuboPedido(r, 100, TuboPedido.ExternoDoDn100Mm, opcional));
-            for (int i = 0; i < pedido.TubosDeEsgoto; i++) SomarTubo(rede, vao && i > 0);
-            if (vao) SomarTubo(RedeDaPrumada.Ventilacao, true);
-            for (int i = 0; i < pedido.TubosDePluvial; i++) SomarTubo(RedeDaPrumada.Pluvial, vao);
-            if (!vao) SomarTubo(RedeDaPrumada.Ventilacao, true);
+            void Pluviais()
+            {
+                for (int i = 0; i < pedido.TubosDePluvial; i++) SomarTubo(RedeDaPrumada.Pluvial, vao);
+            }
+            if (vao)
+            {
+                for (int i = 0; i < pedido.TubosDeEsgoto; i++)
+                    foreach (var rede in redes) SomarTubo(rede, tubos.Count > 0);
+            }
+            else
+            {
+                foreach (var rede in redes)
+                {
+                    for (int i = 0; i < pedido.TubosDeEsgoto; i++) SomarTubo(rede, rede != redes[0]);
+                    if (rede == redes[0]) Pluviais();
+                }
+            }
+            SomarTubo(RedeDaPrumada.Ventilacao, true);
+            if (vao) Pluviais();
             return tubos;
         }
     }

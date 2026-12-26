@@ -12,13 +12,13 @@ namespace TrichesMEP.Hidro.Revit.Shafts
     /// <summary>Uma análise que terminou, com os níveis dela.</summary>
     internal sealed class Analise
     {
-        internal Analise(PedidoDeAnalise pedido, ResultadoDaAnalise resultado, ElementId analisado, ElementId abaixo,
+        internal Analise(IReadOnlyList<PrumadaDeEntrada> prumadas, ResultadoDaAnalise resultado, ElementId analisado, ElementId abaixo,
             IReadOnlyList<ElementId> plantas)
         {
-            Pedido = pedido; Resultado = resultado; Analisado = analisado; Abaixo = abaixo; Plantas = plantas;
+            Prumadas = prumadas; Resultado = resultado; Analisado = analisado; Abaixo = abaixo; Plantas = plantas;
         }
 
-        internal PedidoDeAnalise Pedido { get; }
+        internal IReadOnlyList<PrumadaDeEntrada> Prumadas { get; }
         internal ResultadoDaAnalise Resultado { get; }
         internal ElementId Analisado { get; }
         /// <summary>Nulo sem pavimento de baixo.</summary>
@@ -27,7 +27,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         /// <see cref="CaminhoDaDescida.Pavimentos"/> está em i + 1.</summary>
         internal IReadOnlyList<ElementId> Plantas { get; }
 
-        internal Analise Com(ResultadoDaAnalise resultado) => new Analise(Pedido, resultado, Analisado, Abaixo, Plantas);
+        internal Analise Com(ResultadoDaAnalise resultado) => new Analise(Prumadas, resultado, Analisado, Abaixo, Plantas);
     }
 
     /// <summary>O Inserir marcados da janela: confere se a análise ainda vale, insere e põe o código nas linhas. A falha sai como
@@ -44,8 +44,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             _doc = doc; _janela = janela; _estado = estado; _pedidos = pedidos;
         }
 
-        /// <summary>A que a lista mostra; nula antes da primeira. A inserção usa o pedido, o resultado e o nível dela, e não o que a
-        /// janela tem agora.</summary>
+        /// <summary>A que a lista mostra. A inserção usa as prumadas, o resultado e o nível dessa análise.</summary>
         internal Analise Analise { get; set; }
 
         /// <summary>O modelo muda por obra da própria sessão: enquanto isso a análise e a leitura continuam valendo.</summary>
@@ -66,7 +65,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                 // Apagar o nível desatualiza a análise: se a sessão não percebeu, a recusa é a mesma.
                 Level nivel = _doc.GetElement(Analise.Analisado) as Level
                     ?? throw new InvalidOperationException(TextoDeShafts.AnaliseDesatualizada);
-                ids = InsercaoDeShafts.Inserir(_doc, nivel, _pedidos.Fase, marcados, Analise.Pedido, Analise.Resultado);
+                ids = InsercaoDeShafts.Inserir(_doc, nivel, _pedidos.Fase, marcados, Analise.Prumadas, Analise.Resultado);
             }, () =>
             {
                 Log.Info($"Analisar Shafts: {ids.Count} inseridos em {relogio.ElapsedMilliseconds} ms: {string.Join(", ", ids)}.");

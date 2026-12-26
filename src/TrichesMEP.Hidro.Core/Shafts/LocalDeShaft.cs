@@ -61,6 +61,29 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal bool Sobrepoe(IReadOnlyList<Ponto> retangulo) => ContornoImplantacao.Sobrepoe(retangulo,
             Recuado(GeradorDeCandidatos.RecuoDeContatoMm, GeradorDeCandidatos.RecuoDeContatoMm));
 
+        /// <summary>Recorta o shaft existente pelas quatro faces deste, em sentido horário, mesmo em planta girada.</summary>
+        internal double AreaEmComumMm2(IReadOnlyList<Ponto> contorno)
+        {
+            for (int i = 0; i < Retangulo.Count && contorno.Count > 0; i++)
+            {
+                var inicio = Retangulo[i];
+                var lado = Vetor(inicio, Retangulo[(i + 1) % Retangulo.Count]);
+                double Sinal(Ponto p) => Cross(lado, Vetor(inicio, p));
+                var dentro = new List<Ponto>();
+                var a = contorno.Last();
+                double sa = Sinal(a);
+                foreach (Ponto b in contorno)
+                {
+                    double sb = Sinal(b);
+                    if ((sa > 0) != (sb > 0)) dentro.Add(Somar(a, Vetor(a, b), sa / (sa - sb)));
+                    if (sb <= 0) dentro.Add(b);
+                    a = b; sa = sb;
+                }
+                contorno = dentro;
+            }
+            return ContornosEmPlanta.AreaMm2(contorno);
+        }
+
         /// <summary>O retângulo com as bordas recuadas para dentro: as duas das pontas da largura e as duas da profundidade. A
         /// medida negativa alarga.</summary>
         internal Ponto[] Recuado(double naLarguraMm, double naProfundidadeMm)

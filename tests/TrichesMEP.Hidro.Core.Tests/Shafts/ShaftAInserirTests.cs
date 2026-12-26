@@ -130,6 +130,66 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             }, Alturas()).Count);
         }
 
+        private static LocalAnalisado DoTipo(double x = 6000, string nome = "Pia 2", MotivoDeDescarte motivo = MotivoDeDescarte.Nenhum)
+        {
+            LocalDeShaft local = Local(x, 2000).Local;
+            var lugar = new LugarNoTipo(nome, Array.Empty<Aparelho>(), 0, false, false, null);
+            var tubo = new TuboDaDescida(RedeDaPrumada.Gordura, 100, 101.6, local.Centro);
+            var descida = motivo == MotivoDeDescarte.Nenhum
+                ? DescidaReta.Conferir(local, new[] { tubo }, PredioEmTorre.Padrao().Caminho()) : null;
+            return new LocalAnalisado(local, new VerificacaoDoLocal(motivo, null, null, Nenhum),
+                Array.Empty<Rota>(), null, Nenhum, 0, descida, lugar);
+        }
+
+        [Fact]
+        public void LugarSemRotaPodeSerInserido()
+        {
+            var lugar = DoTipo();
+            Assert.Null(lugar.ComprimentoMm);
+            Assert.Equal(2820, Preparar(lugar).AlturaMm);
+            Assert.Throws<ArgumentException>(() => Preparar(DoTipo(motivo: MotivoDeDescarte.Obstruido)));
+            Assert.Throws<ArgumentException>(() => Preparar(Analisado(lugar.Local, MotivoDeDescarte.Nenhum)));
+        }
+
+        [Fact]
+        public void MarcadosQueSeSobrepoemSaoRecusados()
+        {
+            var locais = new[] { DoTipo(), DoTipo(6300, "Chuveiro 1") };
+            var recusa = Assert.Throws<InvalidOperationException>(() => ShaftAInserir.Preparar(locais, Nenhum, SemShaft, Alturas()));
+            Assert.Equal("Pia 2 e Chuveiro 1 ficam no mesmo lugar. Desmarque um dos dois.", recusa.Message);
+        }
+
+        [Theory]
+        [InlineData(SituacaoDoShaft.Sugerido)]
+        [InlineData(SituacaoDoShaft.Aprovado)]
+        public void ShaftDoNivelQueEntrouDepoisDaAnaliseImpedeSobreposicaoNoTipo(SituacaoDoShaft situacao)
+        {
+            var existente = new ShaftExistente("SH-02", situacao, Local(6300, 2000).Local.Retangulo);
+            var recusa = Assert.Throws<InvalidOperationException>(() => Preparar(DoTipo(), existente));
+            Assert.Equal("Já há um shaft no lugar de Pia 2. Analise de novo.", recusa.Message);
+        }
+
+        [Fact]
+        public void NoTipoEncostarNaoImpedeNemDescartadoOcupaLugar()
+        {
+            var locais = new[] { DoTipo(), DoTipo(6530, "Chuveiro 1") };
+            var descartado = new ShaftExistente("SH-01", SituacaoDoShaft.Descartado, Local(6300, 2000).Local.Retangulo);
+            Assert.Equal(2, ShaftAInserir.Preparar(locais, Nenhum, new[] { descartado }, Alturas()).Count);
+        }
+
+        [Fact]
+        public void SemLajeNoTetoPedeAAltura()
+        {
+            var pavimento = new PavimentoLido(12000, 15000, Array.Empty<Prisma>());
+            ShaftAInserir Inserir(double? mm) => ShaftAInserir.Preparar(new[] { DoTipo() }, Nenhum, SemShaft,
+                new AlturasDoPavimento(pavimento, new AlturasInformadas(null, mm, false, false))).Single();
+
+            var recusa = Assert.Throws<InvalidOperationException>(() => Inserir(null));
+            Assert.Equal("Nenhuma laje foi lida no teto do pavimento analisado. Informe a altura do piso acabado até a laje.",
+                recusa.Message);
+            Assert.Equal(2700, Inserir(2700).AlturaMm);
+        }
+
         [Theory]
         [InlineData(0)]
         [InlineData(30)]

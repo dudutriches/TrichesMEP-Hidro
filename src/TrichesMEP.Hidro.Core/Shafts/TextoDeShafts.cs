@@ -93,6 +93,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public static string DasPrumadas(IReadOnlyList<PrumadaDeEntrada> prumadas) =>
             string.Join("; ", prumadas.Select(p => $"{p.Nome}, DN {Numero(p.DnMm)}"));
 
+        /// <summary>No tipo, só os tubos que entraram no shaft.</summary>
+        public static string DasPrumadas(DescidaReta descida) =>
+            string.Join("; ", descida.Tubos.Select(t => $"{DaRede(t.Rede)}, DN {Numero(t.DnMm)}"));
+
         /// <summary>"2: Viga 11; Viga 12" ou "0".</summary>
         public static string DasVigas(LocalAnalisado local) =>
             local.Vigas.Count == 0 ? "0" : $"{local.Vigas.Count}: {string.Join("; ", local.Vigas)}";
@@ -103,7 +107,16 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             IEnumerable<string> textos =
                 resultado.Pendencias.Select(p => "Não conferido: " + p).Concat(local.Avisos).Concat(resultado.Avisos);
-            if (local.Descida != null) textos = textos.Prepend(TextoDaDescida.Observacao(local.Descida));
+            if (local.Descida != null)
+            {
+                string observacao = TextoDaDescida.Observacao(local.Descida);
+                if (local.Lugar != null)
+                {
+                    string prefixo = local.Lugar.SegundaLinha || local.Lugar.Aparelhos.Count == 0 ? "" : "lugar de ";
+                    observacao = $"Sem rota: {prefixo}{DoLocal(local)}. {observacao}";
+                }
+                textos = textos.Prepend(observacao);
+            }
             return string.Join("\r\n", textos.Distinct());
         }
 

@@ -120,7 +120,7 @@ namespace TrichesMEP.Hidro.Tests
         [InlineData("PedidoDaSessao", "return (pedido, _leitura.Analisado.Id, _leitura.Abaixo?.Id, " +
             "_leitura.Atravessados.Select(pavimento => new ElementId(pavimento.Id)).ToList());")]
         [InlineData("SessaoShafts", "var (pedido, analisado, abaixo, plantas) = _pedidos.Montar();")]
-        [InlineData("SessaoShafts", "new Analise(pedido, resultado, analisado, abaixo, plantas)")]
+        [InlineData("SessaoShafts", "new Analise(pedido.Prumadas, resultado, analisado, abaixo, plantas)")]
         [InlineData("SessaoShafts", "ElementId nivel = PreviaRamal.PlantaDePiso(_app.ActiveUIDocument.ActiveGraphicalView)?.GenLevel?.Id;" +
             " LocalNaPlanta naPlanta = _local == null ? null : LocalNaPlanta.De(nivel, _local, _insercao.Analise);")]
         [InlineData("PreviaShafts", "if (naPlanta.ComRota) { foreach (Rota rota in local.Trecho1) " + // os dois trechos, dentro do if

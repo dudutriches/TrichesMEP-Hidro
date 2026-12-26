@@ -221,10 +221,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
             MotivoDasAlturasDoPavimento(analisado, PavimentoAnalisado) ??
             (abaixo == null ? null : MotivoDasAlturasDoPavimento(abaixo, PavimentoDeBaixo));
 
+        internal static string SemAlturaAteALaje(string nome) =>
+            $"Nenhuma laje foi lida no teto do {nome}. Informe a altura do piso acabado até a laje.";
+
         private static string MotivoDasAlturasDoPavimento(AlturasDoPavimento alturas, string nome)
         {
-            if (alturas.FaltaAlturaAteALaje)
-                return $"Nenhuma laje foi lida no teto do {nome}. Informe a altura do piso acabado até a laje.";
+            if (alturas.FaltaAlturaAteALaje) return SemAlturaAteALaje(nome);
             if (alturas.FaltaPeDireito) return $"Há lugar sem forro lido no {nome}. Informe o pé-direito.";
             // Engano comum: a altura até a laje digitada no lugar do pé-direito.
             if (!(alturas.Entreforro?.MaximoMm > 0))

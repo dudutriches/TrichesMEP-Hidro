@@ -224,10 +224,6 @@ internal static partial class Ensaio
         {
             new PrumadaDeEntrada("Esgoto 1001", RedeDaPrumada.Esgoto, new Ponto(41000, 21000, 0), 100, null, null)
         };
-        var semRegiao = new RegiaoEmPlanta[0];
-        var pedido = new PedidoDeAnalise(pavimento, null, null, null, prumadas, new DimensoesDoShaft(530, 210),
-            AnaliseDeShafts.DescidaPadraoMm, semRegiao, semRegiao, semRegiao, new ShaftExistente[0], new Ponto[0],
-            pendencias);
         LocalAnalisado[] locais = marcados.Select(Analisado).ToArray();
         var resultado = new ResultadoDaAnalise(locais, new LocalAnalisado[0], pendencias, avisos,
             new AlturasDoPavimento(pavimento, AlturasInformadas.Nenhuma), null);
@@ -235,7 +231,7 @@ internal static partial class Ensaio
         _app.Application.FailuresProcessing += GuardarAvisos;
         try
         {
-            return (IReadOnlyList<ElementId>)inserir.Invoke(null, new object[] { doc, nivel, fase, locais, pedido, resultado });
+            return (IReadOnlyList<ElementId>)inserir.Invoke(null, new object[] { doc, nivel, fase, locais, prumadas, resultado });
         }
         finally { _app.Application.FailuresProcessing -= GuardarAvisos; }
     }

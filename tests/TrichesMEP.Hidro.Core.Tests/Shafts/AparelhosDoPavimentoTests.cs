@@ -167,7 +167,11 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             };
             foreach (var lista in new[] { cliques, cliques.Reverse().ToArray() })
             {
-                var aparelhos = Aparelhos(Analisar(Padrao(), clicados: lista));
+                var resultado = Analisar(Padrao(), clicados: lista);
+                // Os lavabos 1 e 3 dividem o shaft. A numeração continua sendo a dos pontos, antes da junção.
+                Assert.Equal(new[] { "Pia 1", "Lavabo 1 e Lavabo 3", "Lavabo 2" },
+                    resultado.Locais.Where(l => !l.Lugar.SegundaLinha).Select(l => l.Lugar.Nome));
+                var aparelhos = Aparelhos(resultado).OrderBy(a => a.Tipo).ThenBy(a => a.Numero).ToList();
                 Assert.Equal(new[] { "Pia 1", "Lavabo 1", "Lavabo 2", "Lavabo 3" }, aparelhos.Select(a => a.Nome));
                 Assert.Equal(new[] { 2300.0, 600, 2200, 500 }, aparelhos.Select(a => a.Pontos[0].Y));
             }

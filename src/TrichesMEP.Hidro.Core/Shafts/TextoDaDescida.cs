@@ -159,7 +159,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private static string Maiuscula(string texto) => char.ToUpperInvariant(texto[0]) + texto.Substring(1);
 
         /// <summary>"Tipo 2, Primeiro e Térreo".</summary>
-        private static string Lista(IEnumerable<string> itens)
+        internal static string Lista(IEnumerable<string> itens)
         {
             List<string> todos = itens.ToList();
             string ultimo = todos.Last();

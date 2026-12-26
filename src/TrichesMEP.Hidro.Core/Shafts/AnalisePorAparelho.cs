@@ -15,29 +15,23 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var tubo = new PrumadaDeEntrada("Esgoto", RedeDaPrumada.Esgoto, default, 100, TuboPedido.ExternoDoDn100Mm, null);
             var gerador = new GeradorDeCandidatos(analisado.Pavimento, null, false, analisado.AreasSemShaft,
                 Array.Empty<ShaftExistente>(), new[] { tubo });
-            var locais = new List<LocalAnalisado>();
+            var linhas = new LinhasDoTipo(pedido);
             var avisos = pedido.AvisosDaLeitura.Concat(AnaliseDeShafts.AvisosDaDescida(pedido.Caminho)).ToList();
             if (pedido.Caminho.AreasSemTubo.Count == 0)
                 avisos.Add("Nenhuma área sem tubo foi marcada: um lugar pode descer por dentro de elevador, antecâmara ou duto. Marque-os em Sem shaft e sem tubo.");
             if (andar.Aparelhos.Count == 0)
                 avisos.Add("Nenhum chuveiro, pia, tanque nem lavadora foi lido neste pavimento. Escolha o tipo em Aparelhos e use Clicar aparelho.");
-            int feitos = 0, semLugar = 0;
+            int feitos = 0;
             foreach (var aparelho in andar.Aparelhos)
             {
                 cancelar.ThrowIfCancellationRequested();
                 var lugares = new LugaresDoAparelho(pedido, andar, aparelho, gerador, cancelar);
-                if (lugares.Primeiro != null) locais.Add(lugares.Primeiro.Linha());
-                locais.AddRange(lugares.Alternativas().Select(o => o.Linha(segunda: true)));
-                if (lugares.SemLugar)
-                {
-                    semLugar++;
-                    avisos.Add(lugares.Primeiro == null ? $"{aparelho.Nome}: nenhum vão a até 2 m nem canto livre a até 3 m."
-                        : $"{aparelho.Nome}: nenhum canto desce. O mais perto: {TextoDaDescida.Motivo(lugares.Primeiro.Descida)}.");
-                }
+                linhas.Incluir(lugares, avisos);
                 progresso?.Report((double)++feitos / andar.Aparelhos.Count);
             }
             var pendencias = pedido.PendenciasDaLeitura.Concat(PendenciasDaAnalise.DoTipo(analisado.Pavimento)).Distinct().ToList();
-            string resumo = $"Lidos: {Contar(andar.Aparelhos, false)}. Clicados: {Contar(andar.Aparelhos, true)}. Sem lugar: {semLugar}.";
+            string resumo = $"Lidos: {Contar(andar.Aparelhos, false)}. Clicados: {Contar(andar.Aparelhos, true)}. Sem lugar: {linhas.SemLugar}.";
+            var locais = linhas.Montar(gerador, cancelar);
             cancelar.ThrowIfCancellationRequested();
             return new ResultadoDaAnalise(locais, Array.Empty<LocalAnalisado>(), pendencias, avisos.Distinct().ToList(),
                 new AlturasDoPavimento(analisado.Pavimento, pedido.Alturas), null, resumo);
