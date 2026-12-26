@@ -11,7 +11,6 @@ namespace TrichesMEP.Hidro.Core.Shafts
     public static class VidroDeBox
     {
         private const double AteOChuveiroMm = 1000, MeiaMalhaMm = 3000, AlemDaFaceMm = 50;
-        private const double PisoDaPortaMm = 100; // o vão com o fundo mais alto que isto é de janela
 
         private static readonly string ComoJanela = RegrasDaLeitura.Referencia(CategoriaDoPrisma.PortaOuJanela, "", 1, null);
         private static readonly string ComoBox = RegrasDaLeitura.Referencia(TipoDePeca.Box, "", null);
@@ -25,8 +24,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var nomes = new HashSet<string>(paineis);
             List<Prisma> portasEJanelas = pavimento.Da(CategoriaDoPrisma.PortaOuJanela).ToList();
             List<Prisma> vidros = portasEJanelas.Where(e => nomes.Contains(e.Referencia)).ToList();
-            var portas = new HashSet<Prisma>(portasEJanelas.Except(vidros)
-                .Where(e => Medida.SemRuido(e.FundoMm - pavimento.NivelMm) < PisoDaPortaMm));
+            var portas = new HashSet<Prisma>(portasEJanelas.Except(vidros).Where(pavimento.EhPorta));
             IReadOnlyList<Prisma> barreiras = MalhaDePlanta.BarreirasDe(pavimento);
             var deBox = new HashSet<Prisma>();
             foreach (RegiaoEmPlanta chuveiro in pecas.Where(p => p.Tipo == TipoDePeca.Chuveiro).Select(p => p.Corpo))

@@ -86,7 +86,6 @@ namespace TrichesMEP.Hidro.Core.Shafts
     {
         private const double CelulaMm = 1000;
         private const double RecuoDoVaoMm = 60; // em cada ponta
-        private const double FundoDaJanelaMm = 100; // acima do nível; mais baixo que isto, o vão é de porta
 
         private static readonly Regex NomeNaReferencia = new Regex(@"^\D+(?=\d)");
 
@@ -157,7 +156,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 .Concat(DaEstrutura(estrutura, lido, sobreOSolo));
             if (!lido.ArquiteturaLida) return new RegioesDaBarreira(pavimento.Nome, regioes, null);
 
-            regioes = regioes.Concat(lido.Da(CategoriaDoPrisma.PortaOuJanela).Select(v => DoVao(v, lido.NivelMm)))
+            regioes = regioes.Concat(lido.Da(CategoriaDoPrisma.PortaOuJanela).Select(v => DoVao(v, lido.EhPorta(v))))
                 .Concat(DasPecas(pavimento.Pecas))
                 .Concat(lido.Da(CategoriaDoPrisma.ParedeLeve).Where(p => !GeradorDeCandidatos.EhParedeFina(p))
                     .Select(p => (MotivoDaDescida.DentroDaParede, Nome(p.Referencia), p.Regiao)));
@@ -171,12 +170,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 sobreOSolo && pavimento.VigasDoPiso.Contains(e) ? MotivoDaDescida.VigaNoSolo : MotivoDaDescida.Estrutura,
                 Nome(e.Referencia, e.Categoria == CategoriaDoPrisma.ParedeEstrutural ? "parede estrutural" : null), e.Regiao));
 
-        private static (MotivoDaDescida, string, RegiaoEmPlanta) DoVao(Prisma vao, double nivelMm)
-        {
-            bool porta = Medida.SemRuido(vao.FundoMm - nivelMm) < FundoDaJanelaMm;
-            return (porta ? MotivoDaDescida.Porta : MotivoDaDescida.Janela, Nome(vao.Referencia, porta ? "porta" : "janela"),
+        private static (MotivoDaDescida, string, RegiaoEmPlanta) DoVao(Prisma vao, bool porta) =>
+            (porta ? MotivoDaDescida.Porta : MotivoDaDescida.Janela, Nome(vao.Referencia, porta ? "porta" : "janela"),
                 FrenteDeVao.De(vao.Regiao.Contorno, RecuoDoVaoMm));
-        }
 
         // A lavadora e o chuveiro não ocupam o lugar do tubo.
         private static IEnumerable<(MotivoDaDescida, string, RegiaoEmPlanta)> DasPecas(IEnumerable<PecaLida> pecas)
