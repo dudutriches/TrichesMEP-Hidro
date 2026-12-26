@@ -7,8 +7,8 @@ using static TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TextoTracadoRamal;
 
 namespace TrichesMEP.Hidro.Core.Shafts
 {
-    /// <summary>Junta os candidatos, as rotas e a queda numa lista de locais em ordem. É a entrada do add-in no cálculo, e os
-    /// textos daqui vão direto para a janela.</summary>
+    /// <summary>Junta os candidatos, as rotas, a queda e a descida numa lista de locais em ordem. É a entrada do add-in no cálculo, e
+    /// os textos daqui vão direto para a janela.</summary>
     public static class AnaliseDeShafts
     {
         public const double DescidaPadraoMm = 80;
@@ -17,6 +17,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal const double RebaixoMaximoDoForroMm = 300;
         private const double DeclividadeMaximaPercentual = 5; // NBR 8160, 4.2.5.2: subcoletor e coletor; ao desvio, a norma não dá máximo
         private const int LocaisNaLista = 20;
+        private const double DnDaVentilacaoMm = 100; // da que a análise soma às prumadas
         internal const string Destino = "destino"; // a referência do local que não alcança o destino
         internal const string PavimentoAnalisado = "pavimento analisado", PavimentoDeBaixo = "pavimento de baixo";
 
@@ -40,8 +41,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
             int redes = comRota.Select(p => p.Rede).Distinct().Count();
             var tuboDoTrecho2 = (DiametroMm: diametrosMm.Max(), DeclividadePercentual: comRota.Max(p => p.DeclividadePercentual));
             bool comDestino = TemDestino(pedido);
-            // As grades, o gerador e as buscas.
-            int etapas = diametrosMm.Count + 1 + comRota.Count + (comDestino ? 2 : 0), feitas = 0;
+            CaminhoDaDescida caminho = CaminhoAteASaida(pedido);
+            // As grades, o gerador, as buscas e a descida.
+            int etapas = diametrosMm.Count + 1 + comRota.Count + (comDestino ? 2 : 0) + (caminho == null ? 0 : 1), feitas = 0;
             void Avancar()
             {
                 cancelar.ThrowIfCancellationRequested();
@@ -81,8 +83,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 Recusar(MotivoDoDestinoSemEspaco(alturasDoAbaixo, tuboDoTrecho2, pedido.DescidaDaCurvaMm));
 
             List<string> avisos = AvisosDoPedido(pedido, alturas, alturasDoAbaixo, comRota, tuboDoTrecho2, redes);
-            // A geometria vem primeiro: só o local que passa nela vai às rotas.
-            var gerador = new GeradorDeCandidatos(pedido.Analisado, pedido.Abaixo, comDestino,
+            // A geometria vem primeiro: só o local que passa nela vai às rotas. Com a saída informada, o que há no pavimento de baixo
+            // é da descida, e não descarta.
+            var gerador = new GeradorDeCandidatos(pedido.Analisado, caminho == null ? pedido.Abaixo : null, comDestino,
                 pedido.AreasSemShaft.Concat(pedido.AreasSemTubo).ToList(), pedido.Existentes, pedido.Prumadas);
             IReadOnlyList<LocalDeShaft> achados = gerador.Gerar(pedido.Dimensoes);
             if (achados.Count == 0) avisos.Add(SemFaceParaOShaft(gerador.MaiorFaceMm, pedido));
@@ -101,6 +104,16 @@ namespace TrichesMEP.Hidro.Core.Shafts
             {
                 BuscaDeRotas busca = BuscaDeRotas.DoDestino(gradeDoAbaixo, pedido.Destinos, tuboDoTrecho2.DeclividadePercentual, cancelar);
                 foreach (LocalEmAnalise local in locais.Where(l => l.Viavel)) local.RotearTrecho2(busca);
+                Avancar();
+            }
+            if (caminho != null)
+            {
+                IReadOnlyList<TuboPedido> tubos = TubosDaDescida(pedido.Prumadas);
+                foreach (LocalEmAnalise local in locais.Where(l => l.Viavel))
+                {
+                    cancelar.ThrowIfCancellationRequested();
+                    local.Descer(tubos, caminho);
+                }
                 Avancar();
             }
 
@@ -154,6 +167,19 @@ namespace TrichesMEP.Hidro.Core.Shafts
             .ThenBy(l => Medida.SemRuido(l.Local.Centro.X)).ThenBy(l => Medida.SemRuido(l.Local.Centro.Y)).ToList().AsReadOnly();
 
         private static bool TemDestino(PedidoDeAnalise pedido) => pedido.Destinos.Count > 0;
+
+        // Nulo também com destino: o tubo corre até ele no pavimento de baixo, e não desce mais.
+        private static CaminhoDaDescida CaminhoAteASaida(PedidoDeAnalise pedido) => TemDestino(pedido) ? null : pedido.Descida;
+
+        // Cada prumada desce com o tubo do desvio. A ventilação que o usuário não escolheu só entra no shaft em que couber.
+        private static IReadOnlyList<TuboPedido> TubosDaDescida(IReadOnlyList<PrumadaDeEntrada> prumadas)
+        {
+            List<TuboPedido> tubos = prumadas
+                .Select(p => new TuboPedido(p.Rede, p.DnDoDesvioMm, p.DiametroExternoDoDesvioMm, soSeCouber: false)).ToList();
+            if (prumadas.All(p => p.Rede != RedeDaPrumada.Ventilacao))
+                tubos.Add(new TuboPedido(RedeDaPrumada.Ventilacao, DnDaVentilacaoMm, TuboPedido.ExternoDoDn100Mm, soSeCouber: true));
+            return tubos;
+        }
 
         // O que não depende das alturas, que custam para medir.
         private static string MotivoDoPedido(PedidoDeAnalise pedido)
@@ -241,12 +267,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
             IReadOnlyList<PrumadaDeEntrada> comRota, (double DiametroMm, double DeclividadePercentual) tuboDoTrecho2, int redes)
         {
             bool comDestino = TemDestino(pedido);
+            CaminhoDaDescida caminho = CaminhoAteASaida(pedido);
             var avisos = new List<string>(alturas.Avisos);
             if (comDestino) avisos.AddRange(alturasDoAbaixo.Avisos.Select(aviso => $"No {PavimentoDeBaixo}: {aviso}"));
             if (TextoDeShafts.DoTamanhoJusto(pedido.Dimensoes, pedido.Prumadas) is string justo) avisos.Add(justo);
             List<PrumadaDeEntrada> semRota = pedido.Prumadas.Where(p => !p.TemRota).ToList();
             if (semRota.Count > 0)
-                avisos.Add($"A ventilação e o pluvial não foram traçados e só ocupam espaço no shaft: {Nomes(semRota)}.");
+                avisos.Add("A ventilação e o pluvial não foram traçados " +
+                    $"{(caminho == null ? "e só ocupam espaço no shaft" : "até o shaft")}: {Nomes(semRota)}.");
 
             // É aviso, e não recusa, porque o maior entreforro vem de uma amostra do pavimento.
             if (comDestino && EntreforroBaixo(alturasDoAbaixo, tuboDoTrecho2, pedido.DescidaDaCurvaMm) is string entreforro)
@@ -260,13 +288,23 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 avisos.Add("Redes diferentes: o comprimento conta um tubo por rede até o destino. Confira se eles cabem lado a lado " +
                     "no entreforro.");
             if (pedido.AreasSemTubo.Count == 0)
-                avisos.Add("Nenhuma área sem tubo foi marcada: a rota pode passar por elevador, antecâmara e o duto dela. Só a " +
-                    "escada modelada bloqueia sozinha: marque os outros em Sem shaft e sem tubo.");
+                avisos.Add($"Nenhuma área sem tubo foi marcada: a rota {(caminho == null ? "pode" : "e a descida podem")} passar por " +
+                    "elevador, antecâmara e o duto dela. Só a escada modelada bloqueia sozinha: marque os outros em Sem shaft e sem tubo.");
+            if (caminho != null) avisos.AddRange(AvisosDaDescida(caminho));
+            else if (pedido.Descida != null) avisos.Add("Com Destino marcado, a descida até a saída não foi calculada.");
             // Aviso, e não pendência: o pavimento mais baixo do prédio não tem outro embaixo.
-            if (pedido.Abaixo == null)
+            else if (pedido.Abaixo == null)
                 avisos.Add($"Nenhum {PavimentoDeBaixo} lido: a descida não foi conferida contra pilar, parede, escada, vaga nem " +
                     "fundação. Se há um, escolha o nível dele em De baixo.");
             return avisos;
+        }
+
+        private static IEnumerable<string> AvisosDaDescida(CaminhoDaDescida caminho)
+        {
+            if (caminho.Saida.NoSolo) yield return "Esgoto no solo: a fundação não é lida. Confira blocos e baldrames.";
+            if (caminho.Pavimentos.Count > 0 && !caminho.Pavimentos.SelectMany(p => p.Pecas).Any(p => p.EhAparelho))
+                yield return $"Ventilação fora da conta: nenhum aparelho foi lido abaixo de {caminho.Analisado.Nome}. Reserve o lugar " +
+                    "dela no shaft.";
         }
 
         private static string Nomes(IEnumerable<PrumadaDeEntrada> prumadas) => string.Join(", ", prumadas.Select(p => p.Nome));

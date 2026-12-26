@@ -102,8 +102,8 @@ namespace TrichesMEP.Hidro.Janelas
             get
             {
                 if (_niveis.SemNivelAcima)
-                    return $"Não há nível acima de {_niveis.Analisado}. Escolha outro nível analisado, ou crie o nível do teto no Revit " +
-                        "e abra a ferramenta de novo.";
+                    return $"Não há nível acima de {_niveis.Analisado}. Escolha outro nível analisado, ou crie o nível do teto no Revit, " +
+                        "feche a janela e abra a ferramenta de novo.";
                 if (_niveis.Acima == null) return "Escolha o nível de cima.";
                 if (_niveis.Analisado == null) return "Escolha o nível analisado.";
                 if (_niveis.FaltaAbaixo) return "Escolha o nível de baixo, ou Nenhum.";

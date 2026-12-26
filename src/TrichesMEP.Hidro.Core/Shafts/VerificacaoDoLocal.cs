@@ -38,11 +38,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         internal VerificacaoDoLocal(MotivoDeDescarte motivo, string referencia, string jaInserido, IReadOnlyList<string> avisos,
             double? passagemGarantidaMm = null, DimensoesDoShaft tamanhoQueResolve = null, bool noMeioDoPavimento = false,
-            bool comOutraPrumada = false)
+            bool comOutraPrumada = false, bool bastaAProfundidade = false)
         {
             Motivo = motivo; Referencia = referencia; JaInserido = jaInserido; Avisos = avisos.ToList().AsReadOnly();
             PassagemGarantidaMm = passagemGarantidaMm; TamanhoQueResolve = tamanhoQueResolve; NoMeioDoPavimento = noMeioDoPavimento;
-            ComOutraPrumada = comOutraPrumada;
+            ComOutraPrumada = comOutraPrumada; BastaAProfundidade = bastaAProfundidade;
         }
 
         public MotivoDeDescarte Motivo { get; }
@@ -56,12 +56,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal double? PassagemGarantidaMm { get; }
         /// <summary>Um tamanho de shaft que acaba com o motivo. Nulo quando aumentar o shaft não resolve.</summary>
         internal DimensoesDoShaft TamanhoQueResolve { get; }
+        /// <summary>Com a profundidade de <see cref="TamanhoQueResolve"/> e a largura de hoje, o shaft passa neste mesmo lugar.</summary>
+        internal bool BastaAProfundidade { get; }
         /// <summary>A viga que ocupa o lugar não é do piso nem do teto: na planta, ele parece livre.</summary>
         internal bool NoMeioDoPavimento { get; }
         /// <summary>A prumada sem queda divide o shaft com outra que tem rota: mais perto dela pode ser longe demais da outra.</summary>
         internal bool ComOutraPrumada { get; }
 
         internal VerificacaoDoLocal ComoInserido(string codigo) => new VerificacaoDoLocal(Motivo, Referencia, codigo, Avisos,
-            PassagemGarantidaMm, TamanhoQueResolve, NoMeioDoPavimento, ComOutraPrumada);
+            PassagemGarantidaMm, TamanhoQueResolve, NoMeioDoPavimento, ComOutraPrumada, BastaAProfundidade);
     }
 }

@@ -249,8 +249,8 @@ namespace TrichesMEP.Hidro.Tests
             Assert.False(janela.Botao("Analisar").IsEnabled);
             Assert.False(janela.Botao("Meu ponto").IsEnabled);
             Assert.False(janela.Botao("Ler alturas").IsEnabled);
-            Assert.Contains("Não há nível acima de Cobertura. Escolha outro nível analisado, ou crie o nível do teto no Revit e abra a " +
-                "ferramenta de novo.", janela.Texto);
+            Assert.Contains("Não há nível acima de Cobertura. Escolha outro nível analisado, ou crie o nível do teto no Revit, feche a " +
+                "janela e abra a ferramenta de novo.", janela.Texto);
             Assert.Null(janela.Escolhas);
 
             janela.Escolher("Nível analisado", "Pavimento 3");
