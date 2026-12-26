@@ -250,50 +250,158 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Equal(new[] { 8, 7 }, Atravessados(null, 8, 7));
         }
 
-        /// <summary>O 8 é o analisado, e o 9 não é do caminho.</summary>
-        [Theory]
-        [InlineData(8, "7 6", 8)]
-        [InlineData(6, "7 6", 6)]
-        [InlineData(9, "7 6", 8)]
-        [InlineData(null, "7 6", 8)]
-        [InlineData(6, "", 8)] // sem a saída
-        public void SemShaftValeNoPavimentoDaPlanta(int? nivelDaPlanta, string conferidos, int esperado)
+        /// <summary>No que só tem o esgoto no teto nada é conferido: uma pendência dele deixaria "não conferido" um resultado que não
+        /// depende dele. O de baixo conta sempre, como sem a saída.</summary>
+        [Fact]
+        public void NotasNaoSaoDoPavimentoQueSoTemOEsgotoNoTeto()
         {
-            List<int> ids = conferidos.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToList();
+            MethodInfo dasNotas = Tipo("CaminhoDaSessao").GetMethod("DasNotas", Interno).MakeGenericMethod(typeof(int));
+            IReadOnlyList<int> DasNotas(SaidaDoEsgoto saida, params int[] daAnalise) =>
+                (IReadOnlyList<int>)dasNotas.Invoke(null, new object[] { daAnalise, saida });
 
-            Assert.Equal(esperado,
-                Tipo("CaminhoDaSessao").GetMethod("PavimentoDaRegiao", Interno).Invoke(null, new object[] { nivelDaPlanta, 8, ids }));
+            Assert.Equal(new[] { 8, 7, 6 }, DasNotas(new SaidaDoEsgoto("5", 0, noSolo: false), 8, 7, 6, 5));
+            Assert.Equal(new[] { 8, 7 }, DasNotas(new SaidaDoEsgoto("7", 0, noSolo: false), 8, 7)); // o de baixo
+            Assert.Equal(new[] { 8, 7, 6, 5 }, DasNotas(new SaidaDoEsgoto("5", 0, noSolo: true), 8, 7, 6, 5));
+            Assert.Equal(new[] { 8 }, DasNotas(new SaidaDoEsgoto("8", 0, noSolo: true), 8)); // De baixo em Nenhum
+            Assert.Equal(new[] { 8, 7 }, DasNotas(null, 8, 7));
         }
 
-        /// <summary>A vaga é do pavimento em que foi lida; "Sem shaft", do da planta dela; "Sem shaft e sem tubo", de todos.</summary>
+        /// <summary>Um prédio de 3 em 3 m, com o pavimento 8, a 24 m, analisado. O esgoto corre no teto do 5.</summary>
+        [Theory]
+        [InlineData(24000d, "7 6", 8)]
+        [InlineData(21000d, "7 6", 7)]
+        [InlineData(20950d, "7 6", 7)] // o osso dele, 50 mm abaixo do acabado
+        [InlineData(27000d, "7 6", null)] // acima do analisado
+        [InlineData(15000d, "7 6", null)] // o que só tem o esgoto no teto
+        [InlineData(21000d, "", null)] // o mesmo, quando ele é o de baixo
+        [InlineData(25500d, "7 6", 8)] // a 1,5 m dos vizinhos, o nível não é de pavimento nenhum
+        [InlineData(null, "7 6", 8)] // a vista não tem nível
+        [InlineData(18000d, null, 8)] // sem a saída, nenhum pavimento é perguntado
+        public void SemShaftValeNoPavimentoDaPlanta(double? plantaMm, string conferidos, int? esperado) => Assert.Equal(esperado,
+            PavimentoDaRegiao(plantaMm, 8, (conferidos ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Select(int.Parse),
+                conferidos == null ? new (int, double)[0] : Enumerable.Range(5, 5).Select(id => (id, 3000d * id))));
+
+        /// <summary>A meio caminho de dois pavimentos, a planta é a do que está na descida.</summary>
+        [Fact]
+        public void NoEmpateSemShaftFicaNaDescida()
+        {
+            var predio = new[] { (5, 14000d), (6, 16800d), (7, 19600d), (8, 22400d), (9, 25200d) };
+            Assert.All(new[] { predio, predio.Reverse() }, pavimentos =>
+            {
+                Assert.Equal(8, PavimentoDaRegiao(23800, 8, new[] { 7, 6 }, pavimentos)); // entre o 8 e o 9
+                Assert.Equal(6, PavimentoDaRegiao(15400, 8, new[] { 7, 6 }, pavimentos)); // entre o 6 e o 5
+            });
+        }
+
+        /// <summary>O usuário pode analisar o nível do osso quando a conta dos pavimentos ficou com o do acabado, 50 mm acima, ou com outro
+        /// na mesma cota. É o mesmo pavimento, e a região da planta do vizinho conta.</summary>
+        [Fact]
+        public void PavimentoContadoJuntoDoEscolhidoEOMesmo()
+        {
+            var predio = new[] { (6, 18000d), (60, 18000d), (70, 20950d), (7, 21000d), (80, 23950d), (8, 24000d), (9, 27000d) };
+            int? DaPlanta(double plantaMm) => PavimentoDaRegiao(plantaMm, 80, new[] { 70, 60 }, predio);
+
+            Assert.Equal(new int?[] { 80, 80, 70, 60, null },
+                new[] { DaPlanta(24000), DaPlanta(23950), DaPlanta(21000), DaPlanta(18000), DaPlanta(27000) });
+        }
+
+        private static int? PavimentoDaRegiao(double? plantaMm, int analisado, IEnumerable<int> conferidos,
+            IEnumerable<(int Id, double NivelMm)> pavimentos) => (int?)Tipo("CaminhoDaSessao").GetMethod("PavimentoDaRegiao", Interno)
+                .Invoke(null, new object[] { plantaMm, analisado, conferidos.ToList(), pavimentos.ToList() });
+
+        /// <summary>A vaga e a peça são do pavimento em que foram lidas; "Sem shaft", do da planta dela; "Sem shaft e sem tubo", de
+        /// todos.</summary>
         [Fact]
         public void CadaPavimentoDoCaminhoLevaOQueEDele()
         {
-            RegiaoEmPlanta Regiao(int numero) => new RegiaoEmPlanta(Retangulo(200 * numero, 0, 200 * numero + 100, 100));
             RegiaoEmPlanta[] vagas = { Regiao(1), Regiao(2) }, semTubo = { Regiao(3) };
-            var semShaft = new (int?, RegiaoEmPlanta Area)[] { (7, Regiao(4)), (8, Regiao(5)), (9, Regiao(6)), (null, Regiao(7)) };
+            PecaLida[] pecas = { new PecaLida(TipoDePeca.Chuveiro, Regiao(8), 24000, 24100, "Chuveiro 1 (ARQ)"),
+                new PecaLida(TipoDePeca.Chuveiro, Regiao(9), 21000, 21100, "Chuveiro 2 (ARQ)") };
+            var semShaft = new[] { SemShaft(21000, 4), SemShaft(24000, 5, 10), SemShaft(27000, 6), SemShaft(null, 7) };
             var saida = new SaidaDoEsgoto("Tipo 6", 18000, noSolo: false);
-            Type lido = Tipo("LeituraDoPavimento");
-            Array pavimentos = Array.CreateInstance(typeof(ValueTuple<,,>).MakeGenericType(typeof(int), typeof(string), lido), 2);
-            for (int i = 0; i < 2; i++)
-            {
-                object leitura = Criar(lido, new PavimentoLido(24000 - 3000 * i, 27000 - 3000 * i, new Prisma[0]), new[] { vagas[i] },
-                    new PecaLida[0], new string[0]);
-                pavimentos.SetValue(Activator.CreateInstance(pavimentos.GetType().GetElementType(), 8 - i, $"Tipo {8 - i}", leitura), i);
-            }
 
-            var caminho = (CaminhoDaDescida)Tipo("CaminhoDaSessao").GetMethod("Montar", Interno)
-                .Invoke(null, new object[] { saida, pavimentos, semShaft, semTubo });
+            var (caminho, avisos) = Montar(saida, semShaft, semTubo, (8, new[] { vagas[0] }, new[] { pecas[0] }),
+                (7, new[] { vagas[1] }, new[] { pecas[1] }));
 
             Assert.Equal(("Tipo 8", 24000d), (caminho.Analisado.Nome, caminho.Analisado.Pavimento.NivelMm));
-            Assert.Equal(new[] { semShaft[1].Area, semShaft[2].Area, semShaft[3].Area }, caminho.Analisado.AreasSemShaft);
+            Assert.Equal(semShaft[1].Areas.Concat(semShaft[3].Areas), caminho.Analisado.AreasSemShaft);
             Assert.Equal(new[] { vagas[0] }, caminho.Analisado.Vagas);
+            Assert.Equal(new[] { pecas[0] }, caminho.Analisado.Pecas);
             PavimentoDaDescida deBaixo = Assert.Single(caminho.Pavimentos);
             Assert.Equal(("Tipo 7", 21000d), (deBaixo.Nome, deBaixo.Pavimento.NivelMm));
-            Assert.Equal(new[] { semShaft[0].Area }, deBaixo.AreasSemShaft);
+            Assert.Equal(semShaft[0].Areas, deBaixo.AreasSemShaft);
             Assert.Equal(new[] { vagas[1] }, deBaixo.Vagas);
+            Assert.Equal(new[] { pecas[1] }, deBaixo.Pecas);
             Assert.Equal(semTubo, caminho.AreasSemTubo);
             Assert.Same(saida, caminho.Saida);
+            Assert.Equal(new[] { "1 região Sem shaft da planta de Tipo 9 não contou: a descida não passa por esse pavimento." }, avisos);
+        }
+
+        /// <summary>A conta é de regiões, como na janela, e uma pode ter mais de uma área. A planta do osso é do pavimento dele.</summary>
+        [Fact]
+        public void SemShaftDeForaDaDescidaSaiEmUmAvisoPorPavimento()
+        {
+            var (caminho, avisos) = Montar(NoTetoDo5, new[] { SemShaft(14950, 1), SemShaft(27000, 2, 3), SemShaft(15000, 4) }, NadaMarcado,
+                SoOPavimento(8), SoOPavimento(7), SoOPavimento(6));
+
+            Assert.Empty(AreasSemShaft(caminho));
+            Assert.Equal(new[]
+            {
+                "2 regiões Sem shaft da planta de Tipo 5 não contaram: a descida não passa por esse pavimento.",
+                "1 região Sem shaft da planta de Tipo 9 não contou: a descida não passa por esse pavimento.",
+            }, avisos);
+        }
+
+        /// <summary>Levados os tubos para a transição, a região do tipo tiraria lugares do pavimento de baixo sem dizer por quê. Na volta
+        /// ao tipo, ela conta de novo.</summary>
+        [Fact]
+        public void SemShaftDoTipoNaoContaNaTransicaoEContaNaVolta()
+        {
+            var doTipo = new[] { SemShaft(24000, 1) };
+
+            var (transicao, avisos) = Montar(NoTetoDo5, doTipo, NadaMarcado, SoOPavimento(7), SoOPavimento(6));
+            var (volta, avisosDaVolta) = Montar(NoTetoDo5, doTipo, NadaMarcado, SoOPavimento(8), SoOPavimento(7), SoOPavimento(6));
+
+            Assert.Empty(AreasSemShaft(transicao));
+            Assert.Equal(new[] { "1 região Sem shaft da planta de Tipo 8 não contou: a descida não passa por esse pavimento." }, avisos);
+            Assert.Equal(doTipo[0].Areas, volta.Analisado.AreasSemShaft);
+            Assert.Empty(avisosDaVolta);
+        }
+
+        private static readonly SaidaDoEsgoto NoTetoDo5 = new SaidaDoEsgoto("Tipo 5", 15000, noSolo: false);
+        private static readonly RegiaoEmPlanta[] NadaMarcado = new RegiaoEmPlanta[0];
+
+        private static (int, RegiaoEmPlanta[], PecaLida[]) SoOPavimento(int tipo) => (tipo, new RegiaoEmPlanta[0], new PecaLida[0]);
+
+        private static IEnumerable<RegiaoEmPlanta> AreasSemShaft(CaminhoDaDescida caminho) =>
+            caminho.Pavimentos.Prepend(caminho.Analisado).SelectMany(pavimento => pavimento.AreasSemShaft);
+
+        private static RegiaoEmPlanta Regiao(int numero) =>
+            new RegiaoEmPlanta(Retangulo(200 * numero, 0, 200 * numero + 100, 100));
+
+        /// <summary>Uma região do Revit, com uma ou mais áreas.</summary>
+        private static (double? PlantaMm, IReadOnlyList<RegiaoEmPlanta> Areas) SemShaft(double? plantaMm, params int[] areas) =>
+            (plantaMm, areas.Select(Regiao).ToList());
+
+        /// <summary>O que a sessão monta num prédio do Tipo 5 ao Tipo 9, de 3 em 3 m, com o Tipo 8 a 24 m.</summary>
+        /// <param name="atravessados">Do analisado para baixo.</param>
+        private static (CaminhoDaDescida Caminho, IReadOnlyList<string> Avisos) Montar(SaidaDoEsgoto saida,
+            (double?, IReadOnlyList<RegiaoEmPlanta>)[] semShaft, RegiaoEmPlanta[] semTubo,
+            params (int Tipo, RegiaoEmPlanta[] Vagas, PecaLida[] Pecas)[] atravessados)
+        {
+            Type leitura = Tipo("LeituraDoPavimento");
+            Array lidos = Array.CreateInstance(typeof(ValueTuple<,,>).MakeGenericType(typeof(int), typeof(string), leitura),
+                atravessados.Length);
+            for (int i = 0; i < lidos.Length; i++)
+            {
+                var (tipo, vagas, pecas) = atravessados[i];
+                var pavimento = new PavimentoLido(3000 * tipo, 3000 * tipo + 3000, new Prisma[0]);
+                lidos.SetValue(Activator.CreateInstance(lidos.GetType().GetElementType(), tipo, $"Tipo {tipo}",
+                    Criar(leitura, pavimento, vagas, pecas, new string[0])), i);
+            }
+            var doPredio = Enumerable.Range(5, 5).Select(tipo => (tipo, $"Tipo {tipo}", 3000d * tipo)).ToList();
+            return ((CaminhoDaDescida, IReadOnlyList<string>))Tipo("CaminhoDaSessao").GetMethod("Montar", Interno)
+                .Invoke(null, new object[] { saida, lidos, semShaft, semTubo, doPredio });
         }
 
         /// <summary>O painel solto ao lado do chuveiro não separa nada, e é o vidro dele. A vaga e o resto da leitura ficam.</summary>

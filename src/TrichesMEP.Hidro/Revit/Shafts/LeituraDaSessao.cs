@@ -13,7 +13,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         private readonly List<(int Nivel, double CotaPes, int Acima, double CotaDeCimaPes)> _pares;
         private readonly IReadOnlyList<(FonteDoModelo Fonte, PapelDaFonte Papel)> _fontes;
         private readonly LeituraDosPavimentos _lidos;
-        private readonly List<int> _daAnalise; // onde estão, entre os lidos, os da análise, de cima para baixo
+        private readonly List<int> _daAnalise; // onde estão, entre os lidos, os pavimentos de que a análise depende
 
         /// <param name="niveis">Os da análise, que estão entre os <paramref name="pavimentos"/>.</param>
         /// <param name="lidos">A leitura dos <paramref name="pavimentos"/>, na ordem deles.</param>
@@ -32,11 +32,12 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             (Analisado, Acima, Abaixo) = niveis;
             Saida = saida;
             IReadOnlyList<(Level Nivel, Level Acima)> pavimentos = DaAnalise(niveis, maisAbaixo);
-            _daAnalise = Posicoes(pares, Pares(pavimentos));
-            Atravessados = CaminhoDaSessao.Atravessados(pavimentos.Zip(_daAnalise, (par, posicao) =>
+            List<int> posicoes = Posicoes(pares, Pares(pavimentos));
+            _daAnalise = CaminhoDaSessao.DasNotas(posicoes, saida).ToList();
+            Atravessados = CaminhoDaSessao.Atravessados(pavimentos.Zip(posicoes, (par, posicao) =>
                 (par.Nivel.Id.IntegerValue, par.Nivel.Name, lidos.Pavimentos[posicao])).ToList(), saida);
-            DoAnalisado = lidos.Pavimentos[_daAnalise[0]];
-            DoAbaixo = Abaixo == null ? null : lidos.Pavimentos[_daAnalise[1]];
+            DoAnalisado = lidos.Pavimentos[posicoes[0]];
+            DoAbaixo = Abaixo == null ? null : lidos.Pavimentos[posicoes[1]];
             AlturasDoAnalisado = medida?.AlturasDoAnalisado ??
                 new AlturasDoPavimento(DoAnalisado.Pavimento, AlturasInformadas.Nenhuma);
             AlturasDoAbaixo = DoAbaixo == null ? null : medida?.AlturasDoAbaixo ??
@@ -56,7 +57,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         /// <summary>O analisado e, de cima para baixo, os outros que a prumada atravessa: até a saída ou, sem ela, só o de baixo.</summary>
         internal IReadOnlyList<(int Id, string Nome, LeituraDoPavimento Lido)> Atravessados { get; }
         internal IReadOnlyList<FonteDoModelo> Fontes => _fontes.Select(par => par.Fonte).ToList();
-        /// <summary>Só as dos pavimentos da análise, como os <see cref="Avisos"/>: os lidos podem ser mais.</summary>
+        /// <summary>Só as dos pavimentos de que a análise depende, como os <see cref="Avisos"/>: os lidos podem ser mais.</summary>
         internal IReadOnlyList<string> Pendencias => _lidos.PendenciasDos(_daAnalise);
         internal IReadOnlyList<string> Avisos => _lidos.AvisosDos(_daAnalise);
 

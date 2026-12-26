@@ -82,6 +82,9 @@ namespace TrichesMEP.Hidro.Janelas
 
         private IReadOnlyList<(string Nome, double NivelMm)> Pavimentos => _pavimentos.Select(n => (n.Nome, n.NivelMm)).ToList();
 
+        /// <summary>Tira a nota até a saída se perder outra vez: quem quer ficar em "Não informado" não tem o que trocar.</summary>
+        internal void EsquecerSaidaPerdida() => BlocoDeTexto.Trocar(_avisoDaSaida, null);
+
         internal void MostrarNiveis(IReadOnlyList<(int Id, string Nome, double NivelMm)> niveis, int analisado, int? acima,
             int? abaixo) => Montar(() =>
         {

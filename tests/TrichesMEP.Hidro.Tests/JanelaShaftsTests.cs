@@ -458,6 +458,27 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Contains(SaidaPerdida, janela.Texto);
         });
 
+        /// <summary>Quem quer ficar sem a saída não tem o que trocar na lista. Ao analisar, ele já leu a nota.</summary>
+        [Fact]
+        public void ANotaDaSaidaPerdidaSomeAoAnalisar() => NaTorre(janela =>
+        {
+            void Perder()
+            {
+                janela.Escolher(EsgotoSaiEm, "teto: Térreo");
+                janela.Escolher("De baixo", "Nenhum");
+                janela.Escolher("De baixo", "Tipo 2");
+                Assert.Equal(NaoInformado, SaidaEm(janela));
+                Assert.Contains(SaidaPerdida, janela.Texto);
+            }
+            Perder();
+            janela.Clicar("Selecionar tubos: Prumadas");
+            Assert.Contains(SaidaPerdida, janela.Texto);
+            janela.Clicar("Analisar");
+            Assert.Equal(new[] { "SelecionarPrumadas", "Analisar" }, janela.Pedidos);
+            Assert.DoesNotContain(SaidaPerdida, janela.Texto);
+            Perder(); // perdida outra vez, ela volta
+        });
+
         [Fact]
         public void SaidaDeMesmoNomeContinuaNoNivelDela() => NaJanela(janela =>
         {

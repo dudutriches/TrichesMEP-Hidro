@@ -110,15 +110,16 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             return (dosTubos.Concat(dosPontos).ToList(), avisos);
         }
 
-        internal IReadOnlyList<RegiaoEmPlanta> Regioes(PapelDaRegiao papel) => PorPlanta(papel).Select(par => par.Area).ToList();
+        internal IReadOnlyList<RegiaoEmPlanta> Regioes(PapelDaRegiao papel) =>
+            PorPlanta(papel).SelectMany(regiao => regiao.Areas).ToList();
 
-        /// <summary>As áreas das regiões, cada uma com o nível da planta em que a região foi desenhada, e não o da vista aberta. Nulo quando
-        /// a vista dela não tem nível.</summary>
-        internal IReadOnlyList<(int? NivelDaPlanta, RegiaoEmPlanta Area)> PorPlanta(PapelDaRegiao papel) =>
-            _regioes[papel].Select(id => (FilledRegion)_doc.GetElement(id)).SelectMany(regiao =>
+        /// <summary>Cada região com as áreas dela e a cota do nível da planta em que foi desenhada, e não o da vista aberta. Nula quando a
+        /// vista dela não tem nível.</summary>
+        internal IReadOnlyList<(double? PlantaMm, IReadOnlyList<RegiaoEmPlanta> Areas)> PorPlanta(PapelDaRegiao papel) =>
+            _regioes[papel].Select(id => (FilledRegion)_doc.GetElement(id)).Select(regiao =>
             {
-                int? nivel = (_doc.GetElement(regiao.OwnerViewId) as View)?.GenLevel?.Id.IntegerValue;
-                return Areas(regiao).Select(area => (nivel, area));
+                Level nivel = (_doc.GetElement(regiao.OwnerViewId) as View)?.GenLevel;
+                return (nivel == null ? (double?)null : ColetorDoPavimento.CotaMm(nivel), Areas(regiao));
             }).ToList();
 
         private bool PedirRegioes(PapelDaRegiao papel) => NaPlanta(() => Somar(_regioes[papel],

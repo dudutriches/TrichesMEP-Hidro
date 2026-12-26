@@ -139,6 +139,8 @@ namespace TrichesMEP.Hidro.Janelas
         internal void MostrarPavimentos(Func<IReadOnlyDictionary<string, PapelDaFonte>, IReadOnlyCollection<int>> contados) =>
             _niveis.MostrarPavimentos(contados);
 
+        internal void EsquecerSaidaPerdida() => _niveis.EsquecerSaidaPerdida();
+
         internal void MostrarFontes(IReadOnlyList<(string Id, string Nome, PapelDaFonte Sugerido)> fontes) => _niveis.MostrarFontes(fontes);
 
         internal void MostrarPrumadas(IReadOnlyList<PrumadaDeEntrada> prumadas)

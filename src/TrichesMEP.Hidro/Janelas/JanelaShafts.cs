@@ -157,7 +157,11 @@ namespace TrichesMEP.Hidro.Janelas
         /// <summary>Só ele fecha de verdade: o X, o Esc e o Fechar escondem a janela e pedem à sessão.</summary>
         internal void Encerrar() { _encerrando = true; Close(); }
 
-        private void Pedir(AcaoDaJanelaShafts acao) => Pedido?.Invoke(acao);
+        private void Pedir(AcaoDaJanelaShafts acao)
+        {
+            if (acao == AcaoDaJanelaShafts.Analisar) _ajustes.EsquecerSaidaPerdida(); // quem analisa já a leu
+            Pedido?.Invoke(acao);
+        }
 
         private void AoMudar() { _estado.Mudou(); MostrarEstado(); }
 

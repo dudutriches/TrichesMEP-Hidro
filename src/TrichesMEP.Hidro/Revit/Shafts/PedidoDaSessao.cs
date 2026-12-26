@@ -91,8 +91,9 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             var (prumadas, avisosDasPrumadas) =
                 _escolha.Prumadas(_leitura.Acima.ProjectElevation, escolhas.DeclividadePercentual);
             IReadOnlyList<RegiaoEmPlanta> semTubo = _escolha.Regioes(PapelDaRegiao.SemTubo);
-            CaminhoDaDescida descida = _leitura.Saida == null ? null : CaminhoDaSessao.Montar(_leitura.Saida, _leitura.Atravessados,
-                _escolha.PorPlanta(PapelDaRegiao.SemShaft), semTubo);
+            var (descida, avisosDaDescida) = _leitura.Saida == null ? (null, new string[0]) :
+                CaminhoDaSessao.Montar(_leitura.Saida, _leitura.Atravessados, _escolha.PorPlanta(PapelDaRegiao.SemShaft), semTubo,
+                    DoPredio(escolhas));
             // Na descida, a região e a vaga de cada pavimento já estão no dele.
             IEnumerable<RegiaoEmPlanta> semShaft = descida == null ? _escolha.Regioes(PapelDaRegiao.SemShaft).Concat(Vagas())
                 : descida.Analisado.AreasSemShaft.Concat(descida.Analisado.Vagas);
@@ -100,7 +101,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                 escolhas.AlturasDoAnalisado, escolhas.AlturasDoAbaixo, prumadas, escolhas.Dimensoes, escolhas.DescidaDaCurvaMm,
                 semShaft.ToList(), semTubo, _escolha.Regioes(PapelDaRegiao.Destino),
                 FamiliaShaft.Existentes(_doc, _leitura.Analisado), _escolha.MeusPontos, _leitura.Pendencias,
-                _leitura.Avisos.Concat(avisosDasPrumadas).Concat(_saidas).ToList(), descida);
+                _leitura.Avisos.Concat(avisosDasPrumadas).Concat(avisosDaDescida).Concat(_saidas).ToList(), descida);
             _saidas.Clear();
             _doPedido = _leitura;
             return (pedido, _leitura.Analisado.Id, _leitura.Abaixo?.Id);
@@ -172,6 +173,14 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             using (var busca = new FilteredElementCollector(_doc))
                 return busca.OfClass(typeof(Level)).Cast<Level>().OrderBy(nivel => nivel.ProjectElevation)
                     .ThenBy(nivel => nivel.Id.IntegerValue).ToList();
+        }
+
+        // Os pavimentos: os contados com os papéis escolhidos e, mesmo que a conta não os tenha, o analisado e o de baixo.
+        private List<(int Id, string Nome, double NivelMm)> DoPredio(EscolhasDoUsuario escolhas)
+        {
+            List<int?> ids = _contados(escolhas.Papeis).Select(id => (int?)id).Append(escolhas.Analisado).Append(escolhas.Abaixo).ToList();
+            return Niveis().Where(nivel => ids.Contains(nivel.Id.IntegerValue))
+                .Select(nivel => (nivel.Id.IntegerValue, nivel.Name, ColetorDoPavimento.CotaMm(nivel))).ToList();
         }
 
         private void MostrarNiveis(List<Level> niveis, int analisado, int? acima, int? abaixo) => _janela.MostrarNiveis(
