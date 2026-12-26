@@ -980,6 +980,40 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void NoAmbienteSemForroValeOInformadoENaoOForroAoLado()
+        {
+            // O forro lido, com o topo em 2400, acaba em x = 5000, a 195 mm do centro do shaft. Dali em diante o pé-direito informado põe
+            // o topo em 2750 e pede o eixo em 2835. O tubo entra sob a viga em 2615, em x = 2850, e cai mais 23 mm até x = 5150.
+            PavimentoLido predio = PredioFicticio.Com(
+                PredioFicticio.Bloco("F1", CategoriaDoPrisma.Forro, 0, 0, 5000, 8000, 2350, 2400),
+                PredioFicticio.Bloco("V1", CategoriaDoPrisma.Viga, 3000, 0, 3200, 8000, 2700, 3150),
+                PredioFicticio.Bloco("P1", CategoriaDoPrisma.Pilar, 5300, 3850, 5600, 4150, 0, 3000));
+
+            LocalAnalisado local = ViavelDoUsuario(Pedido(predio, alturas: Informadas(peDireitoMm: 2700),
+                prumadas: new[] { Prumada("A", 500, 4000) }, usuario: new[] { new Ponto(5195, 4000, 0) }));
+
+            Assert.Equal(2592 - 2835, local.SobraMm.Value, 3);
+            Assert.Equal("O forro teria de baixar 243 mm.", RebaixoNosAvisos(local));
+        }
+
+        [Fact]
+        public void SobAParedeEntreDoisForrosLidosOInformadoNaoVale()
+        {
+            // Os dois forros, com o topo em 2400, pedem o eixo em 2485 e param nas faces da parede. O pé-direito informado é o da faixa sem
+            // forro, ao norte. O tubo parte de 2865 e anda 70,7 mm até o centro da primeira célula e mais 6,3 m até x = 6850.
+            PavimentoLido predio = PredioFicticio.Com(
+                PredioFicticio.Bloco("F1", CategoriaDoPrisma.Forro, 0, 0, 5060, 6000, 2350, 2400),
+                PredioFicticio.Bloco("F2", CategoriaDoPrisma.Forro, 5260, 0, 10000, 6000, 2350, 2400),
+                PredioFicticio.Bloco("W1", CategoriaDoPrisma.ParedeLeve, 5060, 0, 5260, 6000, 0, 3000),
+                PredioFicticio.Bloco("P1", CategoriaDoPrisma.Pilar, 7000, 2850, 7300, 3150, 0, 3000));
+
+            LocalAnalisado local = ViavelDoUsuario(Pedido(predio, alturas: Informadas(peDireitoMm: 2700),
+                prumadas: new[] { Prumada("A", 500, 3000) }, usuario: new[] { new Ponto(6895, 3000, 0) }));
+
+            Assert.Equal(2865 - 63.707 - 2485, local.SobraMm.Value, 2);
+        }
+
+        [Fact]
         public void PendenciaDaLeituraMarcaOResultado()
         {
             const string pendencia = "Vínculo \"EST\" descarregado: vigas não conferidas";

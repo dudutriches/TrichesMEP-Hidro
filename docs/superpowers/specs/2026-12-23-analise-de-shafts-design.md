@@ -104,13 +104,13 @@ As medidas valem por região, porque a laje e o forro mudam dentro do pavimento.
 | Piso acabado | Topo do piso da ARQ; sob parede, o mais próximo até 30 cm | Cota do nível, com aviso |
 | Fundo da laje | Face inferior da laje da EST acima | Em abertura, a laje mais próxima até 1 m; depois disso, o tubo só passa se o usuário informar a altura do piso acabado até a laje |
 | Altura sob viga | Fundo da viga − piso acabado | Não se aplica |
-| Forro | Faces do forro modelado; sob parede, o mais próximo até 30 cm | Usuário informa o pé-direito |
+| Forro | Faces do forro modelado; fora dele, o mais próximo até 30 cm. Com o pé-direito informado, o mais próximo só vale sob parede ou pilar | Usuário informa o pé-direito |
 | Entreforro | Fundo da laje − topo do forro | Calculado com o informado |
 | Pé-direito | Fundo do forro − piso acabado | Usuário informa |
 
 - Cada valor aparece como **lido** ou **informado**. Se variar, a janela mostra mínimo e máximo de uma amostra a cada 50 cm; o cálculo usa o valor de cada ponto.
 - O valor informado preenche só os pontos sem leitura. A opção "Usar em todo o pavimento" troca também os lidos, para corrigir um modelo errado. Há uma para o pé-direito e outra para a altura até a laje, e cada uma troca só a leitura da sua altura.
-- Se faltar forro sob a laje em qualquer parte do pavimento (abertura e viga fora de laje não contam, porque elevador, escada e viga aparente não têm forro), a janela mostra a altura livre até a laje e só libera **Analisar** com o pé-direito informado. O topo do forro passa a ser piso + pé-direito + 5 cm de espessura e fixação. [chamada do Claude]
+- Se faltar forro sob a laje em qualquer parte do pavimento (abertura e viga fora de laje não contam, porque elevador, escada e viga aparente não têm forro), a janela mostra a altura livre até a laje e só libera **Analisar** com o pé-direito informado. O topo do forro passa a ser piso + pé-direito + 5 cm de espessura e fixação. O informado vale em todo o ambiente sem forro, mesmo ao lado de um forro lido, e o tubo que alcança a borda do lido conta com o mais alto dos dois. [chamada do Claude]
 - Sem nenhuma laje lida no teto, a análise pede a altura do piso acabado até a laje, e todos os resultados ficam "não conferido". O contorno do prédio passa a vir dos pisos e forros da ARQ, para a rota não sair dele. Sem laje, piso nem forro lidos, não há contorno, e a análise não roda. [chamada do Claude]
 - O pavimento de baixo usa as mesmas regras quando há destino.
 
@@ -284,6 +284,7 @@ O repositório é público: código, testes e documentos não citam cliente nem 
 - A frente da porta também vale do outro lado de uma parede vizinha, e a folga até a estrutura de baixo é uma conta na largura e outra na profundidade. As duas descartam locais a mais, do lado seguro.
 - A sobra não conta os 50 mm de folga sob o tubo que a montagem costuma pedir.
 - Passagem sem porta não é lida: uma sugestão pode estreitá-la. Modelo genérico fora da EST também não; em "ARQ e EST", a fonte ganha um aviso. O forro que o IFC traz como revestimento genérico fica de fora, e a janela pede o pé-direito.
+- Com o pé-direito informado, a fresta sem forro e sem parede modelada entre dois forros lidos conta com o informado. Quando ele é o mais alto, a sobra sai menor do que é, do lado seguro.
 - Porta sem sólido e vaga sem sólido entram pela caixa do elemento. Giradas, saem maiores do que são.
 - Porta de batente com até 50 mm, entre bonecas mais curtas que a espessura da parede e junto a um canto quadrado mais grosso, sai com o vão da guarnição, para mais. Janela de quadro com menos de 40 mm, e porta de batente com menos de 40 mm, só com montantes e de folha aberta, podem sair com o vão em outra parede.
 - Escada antiga, por croqui, ou que o IFC traz num volume só entra com o poço dentro.
