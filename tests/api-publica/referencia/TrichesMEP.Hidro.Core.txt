@@ -1117,17 +1117,21 @@ TrichesMEP.Hidro.Core.Shafts.ContornosEmPlanta method public static System.Colle
 TrichesMEP.Hidro.Core.Shafts.ContornosEmPlanta method public static TrichesMEP.Hidro.Core.Shafts.RegiaoEmPlanta MenorRetangulo(System.Collections.Generic.IEnumerable`1[System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Geometria.Ponto]] partes, System.Double recuoMm = 0)
 TrichesMEP.Hidro.Core.Shafts.ContornosEmPlanta method public static TrichesMEP.Hidro.Core.Shafts.RegiaoEmPlanta Vao(System.Collections.Generic.IReadOnlyList`1[System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Geometria.Ponto]] partes, System.Collections.Generic.IEnumerable`1[TrichesMEP.Hidro.Core.Shafts.RegiaoEmPlanta] paredes)
 TrichesMEP.Hidro.Core.Shafts.ContornosEmPlanta type abstract sealed extends System.Object
-TrichesMEP.Hidro.Core.Shafts.DescidaReta method public .ctor(TrichesMEP.Hidro.Core.Shafts.CaminhoDaDescida caminho, TrichesMEP.Hidro.Core.Shafts.SituacaoDaDescida situacao, System.Int32 vencidos, System.String pavimento, TrichesMEP.Hidro.Core.Shafts.ObstaculoDaDescida obstaculo, System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.ObstaculoDaDescida] avisos, System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.TuboDaDescida] tubos, System.Int32 ventilacaoAte)
+TrichesMEP.Hidro.Core.Shafts.DescidaReta method public .ctor(TrichesMEP.Hidro.Core.Shafts.CaminhoDaDescida caminho, TrichesMEP.Hidro.Core.Shafts.SituacaoDaDescida situacao, System.Int32 vencidos, System.String pavimento, TrichesMEP.Hidro.Core.Shafts.ObstaculoDaDescida obstaculo, System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.ObstaculoDaDescida] avisos, System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.TuboDaDescida] tubos, System.Int32 ventilacaoAte, System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.TuboPedido] deFora, System.Double comprimentoParaTodosMm)
 TrichesMEP.Hidro.Core.Shafts.DescidaReta method public special System.Boolean get_ChegaAoFim()
 TrichesMEP.Hidro.Core.Shafts.DescidaReta method public special System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.ObstaculoDaDescida] get_Avisos()
 TrichesMEP.Hidro.Core.Shafts.DescidaReta method public special System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.TuboDaDescida] get_Tubos()
+TrichesMEP.Hidro.Core.Shafts.DescidaReta method public special System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.TuboPedido] get_DeFora()
+TrichesMEP.Hidro.Core.Shafts.DescidaReta method public special System.Double get_ComprimentoParaTodosMm()
 TrichesMEP.Hidro.Core.Shafts.DescidaReta method public special System.Int32 get_Vencidos()
 TrichesMEP.Hidro.Core.Shafts.DescidaReta method public special System.Int32 get_VentilacaoAte()
 TrichesMEP.Hidro.Core.Shafts.DescidaReta method public special System.String get_Pavimento()
 TrichesMEP.Hidro.Core.Shafts.DescidaReta method public special TrichesMEP.Hidro.Core.Shafts.CaminhoDaDescida get_Caminho()
 TrichesMEP.Hidro.Core.Shafts.DescidaReta method public special TrichesMEP.Hidro.Core.Shafts.ObstaculoDaDescida get_Obstaculo()
 TrichesMEP.Hidro.Core.Shafts.DescidaReta method public special TrichesMEP.Hidro.Core.Shafts.SituacaoDaDescida get_Situacao()
+TrichesMEP.Hidro.Core.Shafts.DescidaReta method public static System.Double ComprimentoMm(System.Collections.Generic.IEnumerable`1[System.Double] externosMm)
 TrichesMEP.Hidro.Core.Shafts.DescidaReta method public static TrichesMEP.Hidro.Core.Shafts.DescidaReta Conferir(TrichesMEP.Hidro.Core.Shafts.LocalDeShaft shaft, System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.TuboDaDescida] tubos, TrichesMEP.Hidro.Core.Shafts.CaminhoDaDescida caminho)
+TrichesMEP.Hidro.Core.Shafts.DescidaReta method public static TrichesMEP.Hidro.Core.Shafts.DescidaReta NaMelhorPosicao(TrichesMEP.Hidro.Core.Shafts.LocalDeShaft shaft, System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.TuboPedido] tubos, TrichesMEP.Hidro.Core.Geometria.Ponto perto, TrichesMEP.Hidro.Core.Shafts.CaminhoDaDescida caminho)
 TrichesMEP.Hidro.Core.Shafts.DescidaReta type sealed extends System.Object
 TrichesMEP.Hidro.Core.Shafts.DimensoesDoShaft method public .ctor(System.Double larguraMm, System.Double profundidadeMm)
 TrichesMEP.Hidro.Core.Shafts.DimensoesDoShaft method public System.Double DoTuboABordaMm(System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.PrumadaDeEntrada] prumadas)
@@ -1425,6 +1429,12 @@ TrichesMEP.Hidro.Core.Shafts.SituacaoDoShaft implements System.IComparable
 TrichesMEP.Hidro.Core.Shafts.SituacaoDoShaft implements System.IConvertible
 TrichesMEP.Hidro.Core.Shafts.SituacaoDoShaft implements System.IFormattable
 TrichesMEP.Hidro.Core.Shafts.SituacaoDoShaft type sealed extends System.Enum
+TrichesMEP.Hidro.Core.Shafts.TextoDaDescida method public static System.Collections.Generic.IReadOnlyList`1[System.String] Detalhes(TrichesMEP.Hidro.Core.Shafts.DescidaReta descida, TrichesMEP.Hidro.Core.Shafts.LocalDeShaft shaft)
+TrichesMEP.Hidro.Core.Shafts.TextoDaDescida method public static System.String DaSaida(TrichesMEP.Hidro.Core.Shafts.SaidaDoEsgoto saida)
+TrichesMEP.Hidro.Core.Shafts.TextoDaDescida method public static System.String Motivo(TrichesMEP.Hidro.Core.Shafts.DescidaReta descida, System.String avisoDoLugar = null)
+TrichesMEP.Hidro.Core.Shafts.TextoDaDescida method public static System.String Observacao(TrichesMEP.Hidro.Core.Shafts.DescidaReta descida)
+TrichesMEP.Hidro.Core.Shafts.TextoDaDescida method public static System.String Valor(TrichesMEP.Hidro.Core.Shafts.DescidaReta descida)
+TrichesMEP.Hidro.Core.Shafts.TextoDaDescida type abstract sealed extends System.Object
 TrichesMEP.Hidro.Core.Shafts.TextoDeShafts field public static System.String AnaliseDesatualizada = "A análise ficou desatualizada. Analise de novo."
 TrichesMEP.Hidro.Core.Shafts.TextoDeShafts method public static System.Nullable`1[System.Double] SobraInteiraMm(TrichesMEP.Hidro.Core.Shafts.LocalAnalisado local)
 TrichesMEP.Hidro.Core.Shafts.TextoDeShafts method public static System.String DaFaixa(TrichesMEP.Hidro.Core.Shafts.FaixaDeAltura faixa)
@@ -1493,6 +1503,13 @@ TrichesMEP.Hidro.Core.Shafts.TuboDaSelecao method public special System.Nullable
 TrichesMEP.Hidro.Core.Shafts.TuboDaSelecao method public special TrichesMEP.Hidro.Core.Geometria.Ponto get_NoNivelDeCima()
 TrichesMEP.Hidro.Core.Shafts.TuboDaSelecao method public special TrichesMEP.Hidro.Core.Shafts.RedeDaPrumada get_Rede()
 TrichesMEP.Hidro.Core.Shafts.TuboDaSelecao type sealed extends System.Object
+TrichesMEP.Hidro.Core.Shafts.TuboPedido field public static System.Double ExternoDoDn100Mm = 101.6
+TrichesMEP.Hidro.Core.Shafts.TuboPedido method public .ctor(TrichesMEP.Hidro.Core.Shafts.RedeDaPrumada rede, System.Double dnMm, System.Double externoMm, System.Boolean soSeCouber)
+TrichesMEP.Hidro.Core.Shafts.TuboPedido method public special System.Boolean get_SoSeCouber()
+TrichesMEP.Hidro.Core.Shafts.TuboPedido method public special System.Double get_DnMm()
+TrichesMEP.Hidro.Core.Shafts.TuboPedido method public special System.Double get_ExternoMm()
+TrichesMEP.Hidro.Core.Shafts.TuboPedido method public special TrichesMEP.Hidro.Core.Shafts.RedeDaPrumada get_Rede()
+TrichesMEP.Hidro.Core.Shafts.TuboPedido type sealed extends System.Object
 TrichesMEP.Hidro.Core.Shafts.VerificacaoDoLocal method public .ctor(TrichesMEP.Hidro.Core.Shafts.MotivoDeDescarte motivo, System.String referencia, System.String jaInserido, System.Collections.Generic.IReadOnlyList`1[System.String] avisos)
 TrichesMEP.Hidro.Core.Shafts.VerificacaoDoLocal method public special System.Collections.Generic.IReadOnlyList`1[System.String] get_Avisos()
 TrichesMEP.Hidro.Core.Shafts.VerificacaoDoLocal method public special System.String get_JaInserido()
