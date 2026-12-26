@@ -526,15 +526,16 @@ internal static (string Nome, string Tipo) Nomes(Element elemento);
 
 ```csharp
 public static class CamadasDaParede
-{   // os pedaços de uma parede só; os que não se juntam voltam como vieram, na ordem do primeiro de cada um
+{   // os pedaços de uma parede só, com o número do volume de cada um; os que não se juntam voltam como vieram, na ordem do primeiro
     public static IReadOnlyList<(RegiaoEmPlanta Regiao, double FundoMm, double TopoMm)> Juntar(
-        IReadOnlyList<(RegiaoEmPlanta Regiao, double FundoMm, double TopoMm)> pedacos);
+        IReadOnlyList<(int Volume, RegiaoEmPlanta Regiao, double FundoMm, double TopoMm)> pedacos);
 }
 ```
 
 **Regras**
-- Dois pedaços se juntam com as quatro coisas: nenhum tem furo; os contornos ficam a até 1 mm um do outro; a área da envoltória dos dois é a soma das áreas deles, com diferença de até 1 mm vezes o maior lado da envoltória; e a altura comum é 2/3 ou mais da maior das duas. A folga da área é a fresta de 1 mm; os 2/3 separam o revestimento que para no forro da verga e do peitoril. Nos 5.572 pares que se encostam, medidos em três projetos, a altura comum é de 0,8 ou mais da maior em 96 de cada 100, e só 16 ficam entre 0,5 e 0,7.
-- A cada volta, junta-se o par de maior envoltória, ao milímetro quadrado; no empate, o de fundo mais baixo. O par vira a envoltória, do menor fundo ao maior topo, e entra na conta com os outros até nenhum se juntar. Assim a ordem dos pedaços não muda o resultado: nas 2.974 paredes reais em camadas, juntar o primeiro par que serve dava outra resposta em 40, conforme a ordem.
+- Dois pedaços se juntam com as cinco coisas: nenhum volume tem parte nos dois; nenhum tem furo; os contornos ficam a até 1 mm um do outro; a área da envoltória dos dois é a soma das áreas deles, com diferença de até 1 mm vezes o maior lado da envoltória; e a altura comum é 2/3 ou mais da maior das duas. A folga da área é a fresta de 1 mm; os 2/3 separam o revestimento que para no forro da verga e do peitoril. Nos 5.572 pares que se encostam, medidos em três projetos, a altura comum é de 0,8 ou mais da maior em 96 de cada 100, e só 16 ficam entre 0,5 e 0,7.
+- Os blocos do mesmo volume já vêm separados pelo leitor, por uma abertura ou um degrau, e nunca se juntam entre si, nem depois de cada um se juntar a outras camadas. Senão a verga fecharia a porta da parede com 3 vezes a altura dela ou mais, que chega aos 2/3.
+- A cada volta, junta-se o par de maior envoltória, ao milímetro quadrado; no empate, o de fundo mais baixo, o de topo mais baixo e, por fim, a posição nos eixos do modelo. Depois de uma junção, só os pares do pedaço novo são refeitos: um corredor é uma parede só com 20 ou 30 portas. O par vira a envoltória, do menor fundo ao maior topo, e entra na conta com os outros até nenhum se juntar. Assim a ordem dos pedaços não muda o resultado: nas 2.974 paredes reais em camadas, juntar o primeiro par que serve dava outra resposta em 40, conforme a ordem.
 - O revestimento bem mais curto que o miolo, ou partido por outra parede que chega nele, continua solto. O lugar encosta no miolo, com o aviso de parede fina que já existe.
 - Quem compara com um limite usa `Medida.SemRuido`.
 - **No leitor,** só no elemento de tipo `Parede`, de qualquer fonte, antes de `Prismas`: por isso a referência deixa de contar as camadas como partes. O bloco junto é `Aproximado` quando algum dos pedaços da parede é. Porta e janela passam a ser medidas na parede inteira.
@@ -546,6 +547,7 @@ public static class CamadasDaParede
 |---|---|---|
 | `TresCamadasSaoUmaParede` | 900 mm de comprimento, camadas de 15, 120 e 15 mm, z 0 a 2850; a 0°, 30° e 90°, a 100 km da origem | um pedaço de 900 × 150, z 0 a 2850 |
 | `PortaContinuaAberta` | as três camadas em x 0–900 e em 1700–2600, z 0 a 2850, e em 900–1700, z 2100 a 2850 | três pedaços de 150 mm de espessura: os dois lados e a verga |
+| `VergaNaoFechaAPortaDaParedeAlta` | porta de 2100 mm em parede de 6300 e de 9000, num volume só e em três camadas; num volume só de 2850, vão de 950 junto ao piso e base em degrau de 500 | os dois lados e a verga; os blocos como vieram |
 | `PontaEmMeiaEsquadria` | trapézios (0,0),(1000,0),(990,10),(0,10) e (0,10),(990,10),(890,110),(0,110) | um, com os quatro cantos de fora |
 | `FrestaEntreCamadas` | 1 mm e 2 mm entre as duas camadas | um; dois |
 | `RevestimentoQueParaNoForro` | miolo de z 0 a 2850 e revestimento de 0 a 1900; de 0 a 1899 | um, de 0 a 2850; dois |
@@ -556,7 +558,7 @@ public static class CamadasDaParede
 | `PedacoComFuroFicaComoVeio` | camada com furo e outra encostada | dois, com o furo |
 | `OParMaiorSeJuntaPrimeiro` | miolo em x 0–3800 e y 0–190; reboco em 190–3610 × −15–0; pintura em 205–3595 × −30–−15; nas seis ordens | um, de seis cantos: (0, 0), (0, 190), (3800, 190), (3800, 0), (3595, −30) e (205, −30) |
 | `OrdemNaoMuda` | os de cima, embaralhados | os mesmos contornos e alturas, a 0,001 mm |
-| `LeitorJuntaAsCamadasDaParede`, em `LeituraDeShaftsContratoTests` | a fonte de `LerCorpo` | chama a junção só com `TipoLido.Parede`, antes de `Prismas` |
+| `LeitorJuntaAsCamadasDaParede`, em `LeituraDeShaftsContratoTests` | a fonte de `LerCorpo` | chama a junção só com `TipoLido.Parede`, antes de `Prismas`, com o volume de cada bloco |
 | `SondaEncontraALeitura` (já existe) | a sonda compila com o caso novo | passa |
 
 - [ ] **Step 2:** rodar o filtro. Esperado: falha de compilação.
@@ -682,7 +684,7 @@ public static class VidroDeBox
   4. Sem lugar no caminho, e no clique em cima de parede ou de vão, que não tem caminho: o ponto mais próximo da região do centro, se ele está livre e fora de vão; senão, o do ambiente mais próximo; senão, o de `Fora`. Sempre a até 400 mm e levado 20 mm para dentro; sem nenhum, `Nenhum`.
   5. O ambiente devolvido é o da região em que o ponto parou, e quem recebe o ponto não chama `De` de novo.
   O aparelho encostado tem o ponto na face da parede, e a face tanto pode contar como livre quanto como parede, conforme o giro da planta. Há corpo que atravessa parede: chuveiro de parede com o braço dentro do forro de 20 mm ou cruzando o shaft. O lugar mais próximo do ponto, em vez do caminho pelo corpo, punha esses aparelhos atrás do forro ou no cômodo vizinho.
-- **`VidroDeBox`:** o painel a até 1000 mm de uma peça `Chuveiro` sai de `PortaOuJanela` e volta como peça `Box` quando, numa malha de 6 × 6 m em volta do chuveiro, os dois lados dele (50 mm além de cada face, no meio) caem na mesma região, ou a região do chuveiro, de um dos lados dele, não encosta em nenhuma porta que não seja painel. Região que chega à borda da malha local conta como com porta. O painel que dá para fora continua janela, também dentro do box fechado: quando a região do outro lado chega à borda da malha local, vale a do pavimento inteiro, e quem chega à borda dela está fora. Essa malha só é montada nesse caso, uma vez por pavimento. Sem chuveiro a até 1 m, nada é calculado.
+- **`VidroDeBox`:** o painel a até 1000 mm de uma peça `Chuveiro` sai de `PortaOuJanela` e volta como peça `Box` quando, numa malha de 6 × 6 m em volta do chuveiro, os dois lados dele (50 mm além de cada face, no meio) caem na mesma região, ou a região do chuveiro, de um dos lados dele, não encosta em nenhuma porta que não seja painel. Região que chega à borda da malha local conta como com porta. O painel que dá para fora continua janela, também dentro do box fechado: quando a região do outro lado chega à borda da malha local, vale a do pavimento inteiro, e quem chega à borda dela está fora. Essa malha só é montada nesse caso, uma vez por pavimento. Com o meio do corpo do chuveiro em barreira, ou na face dela, a região dele é a das quinas do corpo que ficam fora de barreira, se é uma só. Sem chuveiro a até 1 m, nada é calculado.
 
 - [ ] **Step 1: testes que falham**
 
@@ -715,6 +717,7 @@ Prédio: o Tipo 3 da torre, com `perto` em (1400, 2400), salvo onde a tabela diz
 | `PainelQueFechaSoOChuveiroEBox` | painéis fechando 900 × 900 mm em volta do chuveiro, sem porta | `Box` |
 | `JanelaDoBanheiroContinuaJanela` | painel na fachada, a 600 mm do chuveiro; painel entre dois ambientes com porta | nada muda |
 | `PainelDeFachadaNoBoxContinuaJanela` | box fechado por dois painéis e um terceiro na fachada, em banheiro com porta, de 2 m e de 5 m de comprimento | os dois viram `Box`; o da fachada continua janela |
+| `ChuveiroComOMeioNaParedeTemARegiaoDasQuinas` | box fechado, com o meio do corpo do chuveiro na face da parede e 50 mm dentro dela | os painéis viram `Box` |
 | `PainelLongeDoChuveiroNaoEOlhado` | a 1001 mm | nada muda |
 
 - [ ] **Step 2:** rodar o filtro. Esperado: falha de compilação.
