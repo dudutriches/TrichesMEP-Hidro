@@ -1533,8 +1533,10 @@ TrichesMEP.Hidro.Core.Shafts.TubosDaTransicao method public special System.Value
 TrichesMEP.Hidro.Core.Shafts.TubosDaTransicao method public static System.String MotivoParaNaoLevar(TrichesMEP.Hidro.Core.Shafts.LocalAnalisado local)
 TrichesMEP.Hidro.Core.Shafts.TubosDaTransicao method public static TrichesMEP.Hidro.Core.Shafts.TubosDaTransicao De(TrichesMEP.Hidro.Core.Shafts.LocalAnalisado local)
 TrichesMEP.Hidro.Core.Shafts.TubosDaTransicao type sealed extends System.Object
-TrichesMEP.Hidro.Core.Shafts.VaoFechado method public .ctor(TrichesMEP.Hidro.Core.Shafts.LocalDeShaft lugar, System.Collections.Generic.IReadOnlyList`1[System.Int32] donos)
+TrichesMEP.Hidro.Core.Shafts.VaoFechado method public .ctor(TrichesMEP.Hidro.Core.Shafts.LocalDeShaft lugar, System.Collections.Generic.IReadOnlyList`1[System.Int32] donos, System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.VistaDoVao] vistas, System.Boolean cheio)
+TrichesMEP.Hidro.Core.Shafts.VaoFechado method public special System.Boolean get_Cheio()
 TrichesMEP.Hidro.Core.Shafts.VaoFechado method public special System.Collections.Generic.IReadOnlyList`1[System.Int32] get_Donos()
+TrichesMEP.Hidro.Core.Shafts.VaoFechado method public special System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.VistaDoVao] get_Vistas()
 TrichesMEP.Hidro.Core.Shafts.VaoFechado method public special TrichesMEP.Hidro.Core.Shafts.LocalDeShaft get_Lugar()
 TrichesMEP.Hidro.Core.Shafts.VaoFechado type sealed extends System.Object
 TrichesMEP.Hidro.Core.Shafts.VerificacaoDoLocal method public .ctor(TrichesMEP.Hidro.Core.Shafts.MotivoDeDescarte motivo, System.String referencia, System.String jaInserido, System.Collections.Generic.IReadOnlyList`1[System.String] avisos)
@@ -1545,4 +1547,9 @@ TrichesMEP.Hidro.Core.Shafts.VerificacaoDoLocal method public special TrichesMEP
 TrichesMEP.Hidro.Core.Shafts.VerificacaoDoLocal type sealed extends System.Object
 TrichesMEP.Hidro.Core.Shafts.VidroDeBox method public static System.ValueTuple`2[TrichesMEP.Hidro.Core.Shafts.PavimentoLido,System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.PecaLida]] Separar(TrichesMEP.Hidro.Core.Shafts.PavimentoLido pavimento, System.Collections.Generic.IReadOnlyCollection`1[System.String] paineis, System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.PecaLida] pecas, System.Threading.CancellationToken cancelar)
 TrichesMEP.Hidro.Core.Shafts.VidroDeBox type abstract sealed extends System.Object
+TrichesMEP.Hidro.Core.Shafts.VistaDoVao method public .ctor(System.Int32 ambiente, System.Double paredeMm, System.Double trechoMm)
+TrichesMEP.Hidro.Core.Shafts.VistaDoVao method public special System.Double get_ParedeMm()
+TrichesMEP.Hidro.Core.Shafts.VistaDoVao method public special System.Double get_TrechoMm()
+TrichesMEP.Hidro.Core.Shafts.VistaDoVao method public special System.Int32 get_Ambiente()
+TrichesMEP.Hidro.Core.Shafts.VistaDoVao type sealed extends System.Object
 assembly TrichesMEP.Hidro.Core

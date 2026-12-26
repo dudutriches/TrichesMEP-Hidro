@@ -198,7 +198,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Throws<ArgumentException>("perto", () =>
                 new AmbientesDoPavimento(pavimento, new[] { bom, new Ponto(double.NaN, 0, 0) }, CancellationToken.None));
             LocalDeShaft lugar = new AmbientesDoPavimento(pavimento, new[] { bom }, CancellationToken.None).Vaos[0].Lugar;
-            Assert.Throws<ArgumentNullException>("donos", () => new VaoFechado(lugar, null));
+            Assert.Throws<ArgumentNullException>("donos", () => new VaoFechado(lugar, null, new VistaDoVao[0], cheio: false));
         }
 
         [Fact]

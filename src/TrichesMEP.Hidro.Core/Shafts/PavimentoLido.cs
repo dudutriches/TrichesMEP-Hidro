@@ -21,6 +21,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private const double VaoEntrePaineisMm = 50;
         private const double FracaoCoberta = 0.9; // daí em diante, o piso sobre a laje é acabamento dela
         private const double LongeDaLajeMm = 500; // até aqui, o forro só passa um pouco da borda da laje
+        private const double FundoDaJanelaMm = 100; // acima do nível; mais baixo que isto, o vão é de porta
 
         private readonly IReadOnlyList<Prisma> _coberturaDoPiso;
 
@@ -79,6 +80,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 throw new ArgumentException("Laje e viga têm listas próprias, do teto e do piso.", nameof(categorias));
             return Filtrar(NoPavimento, categorias);
         }
+
+        /// <summary>O vão desce até o piso. O de janela para mais acima.</summary>
+        internal bool EhPorta(Prisma vao) => Medida.SemRuido(vao.FundoMm - NivelMm) < FundoDaJanelaMm;
 
         /// <summary>O ponto está sob o edifício. Sem laje do teto lida, o edifício é onde há piso acabado ou forro; sem nenhum
         /// deles, vale para qualquer ponto.</summary>

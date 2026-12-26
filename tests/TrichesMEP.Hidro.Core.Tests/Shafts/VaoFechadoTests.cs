@@ -10,6 +10,13 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 {
     public sealed class VaoFechadoTests
     {
+        [Fact]
+        public void VistasNulasSaoRecusadas()
+        {
+            LocalDeShaft lugar = new BanheiroDaTorre().Ambientes(Com(NoCanto(750, 120))).Vaos[0].Lugar;
+            Assert.Throws<ArgumentNullException>("vistas", () => new VaoFechado(lugar, new int[0], null, cheio: false));
+        }
+
         /// <summary>Uma fresta a 30° das paredes do banheiro, que a malha parte em várias regiões: duas paredes de 50 mm e, no fim, as
         /// duas que fecham as pontas.</summary>
         /// <param name="ondeMm">O meio dela, em x e em y.</param>
@@ -34,6 +41,11 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             return new Prisma($"Parede {id} (ARQ)", CategoriaDoPrisma.ParedeLeve,
                 new RegiaoEmPlanta(Volta(espessuraMm), new[] { Volta(0) }), NivelMm, NivelMm + 2850);
         }
+
+        /// <summary>O vão do canto e uma fresta de 90 mm, ligados pela ponta. O meio das células dos dois cai na parede de 50 mm que
+        /// os separa.</summary>
+        private static Prisma[] EmL() => Com(Parede(20, 1050, 2380, 1750, 2430), Parede(21, 850, 2240, 900, 2550),
+            Parede(22, 900, 2240, 1750, 2290));
 
         private static void AssertMedida(Prisma[] elementos, double larguraMm, double profundidadeMm) =>
             AssertVao(elementos, (planta, vao, donos) =>
@@ -79,8 +91,10 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Theory]
         [InlineData(95, 120, 0)]
         [InlineData(100, 120, 1)]
-        [InlineData(700, 500, 1)]
-        [InlineData(700, 520, 0)]
+        [InlineData(1000, 600, 1)]
+        [InlineData(1000, 610, 0)]
+        [InlineData(250, 1990, 1)]
+        [InlineData(250, 2010, 0)]
         public void TamanhoForaDaFaixaNaoEVao(double xMm, double yMm, int vaos) =>
             Assert.All(Plantas, planta => Assert.Equal(vaos, planta.Ambientes(Com(NoCanto(xMm, yMm))).Vaos.Count));
 
@@ -90,8 +104,20 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             // Encostado no meio da parede do norte e no canto. Neste, o meio das células cai dentro do pilar.
             AssertMedida(Com(NoCanto(700, 500).Append(Pilar(1, 1250, 2300, 1550, 2550)).ToArray()), 700, 250);
             AssertMedida(Com(NoCanto(950, 950).Append(Pilar(1, 1050, 1850, 1750, 2550)).ToArray()), 950, 250);
-            // Aqui sobram 1400 × 225, mas as células em volta do pilar somam mais de 0,6 m².
-            AssertSemVao(Com(NoCanto(1400, 1400).Append(Pilar(1, 575, 1375, 1525, 2550)).ToArray()));
+            // Em volta do pilar, as células somam 0,65 e 0,79 m²: a região de mais de 0,7 não é olhada.
+            AssertMedida(Com(NoCanto(1400, 1400).Append(Pilar(1, 575, 1375, 1525, 2550)).ToArray()), 1400, 225);
+            AssertSemVao(Com(NoCanto(1500, 1500).Append(Pilar(1, 500, 1300, 1500, 2550)).ToArray()));
+        }
+
+        [Fact]
+        public void VaoEmLNaoMedeAParede()
+        {
+            AssertMedida(EmL(), 850, 120);
+            AssertVao(EmL(), (planta, vao, _) =>
+            {
+                Assert.Equal(1325, planta.DeVolta(vao.Lugar.Centro).X, 3);
+                Assert.Equal(2490, planta.DeVolta(vao.Lugar.Centro).Y, 3);
+            });
         }
 
         [Fact]
@@ -146,7 +172,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 ("vão quase quadrado", Com(NoCanto(160, 160.5))), ("vão pequeno", Com(NoCanto(95, 120))),
                 ("paredes de 70 e 100", EntreDoisAmbientes(70, 100)), ("empate com trecho escondido", EntreDoisAmbientes(100, 90, 450)),
                 ("empate completo", EntreDoisAmbientes(90, 100)), ("fachada", EntreDois(100, 50)), ("sem dono", EntreDois(450, 450)),
-                ("fresta torta", Com(Fresta(950, 1000, 55))), ("fresta em cunha", Com(Fresta(950, 1000, 55, 1))),
+                ("fresta torta", Com(Fresta(950, 1000, 55))), ("fresta em cunha", Com(Fresta(950, 1000, 55, 1))), ("vão em L", EmL()),
                 // A quina do ressalto fica bem na linha de um raio.
                 ("ressalto no raio", Com(NoCanto(750, 120).Append(Parede(26, 1675, 2540, 1750, 2550)).ToArray())),
             };
@@ -155,8 +181,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                     Assert.Equal(Retrato(new BanheiroDaTorre(), elementos).Prepend(nome), Retrato(planta, elementos).Prepend(nome));
         }
 
-        /// <summary>Os vãos com os donos e o ambiente de um ponto a cada 97 mm, até meio metro em volta. Os ambientes vão na ordem em
-        /// que aparecem, porque os números mudam com o giro. Rente às paredes, quem responde é a célula, e não se compara.</summary>
+        /// <summary>Os vãos com os donos e as vistas e o ambiente de um ponto a cada 97 mm, até meio metro em volta. Os ambientes vão na
+        /// ordem em que aparecem, porque os números mudam com o giro. Rente às paredes, quem responde é a célula, e não se
+        /// compara.</summary>
         private static List<string> Retrato(BanheiroDaTorre planta, Prisma[] elementos)
         {
             AmbientesDoPavimento ambientes = planta.Ambientes(elementos);
@@ -170,7 +197,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             return ambientes.Vaos.Select(v => string.Join(" ", Medida(planta.DeVolta(v.Lugar.Centro).X),
                     Medida(planta.DeVolta(v.Lugar.Centro).Y), Medida(planta.DeVolta(v.Lugar.Direcao.X, v.Lugar.Direcao.Y).X),
                     Medida(v.Lugar.Dimensoes.LarguraMm), Medida(v.Lugar.Dimensoes.ProfundidadeMm), v.Lugar.Apoio,
-                    string.Join("+", v.Donos.Select(d => ordem.IndexOf(d)))))
+                    string.Join("+", v.Donos.Select(d => ordem.IndexOf(d))),
+                    string.Join("+", v.Vistas.Select(a => $"{ordem.IndexOf(a.Ambiente)}:{Medida(a.ParedeMm)}:{Medida(a.TrechoMm)}"))))
                 .OrderBy(v => v, StringComparer.Ordinal).Append(string.Join("", pontos.Select(n => ordem.IndexOf(n)))).ToList();
         }
 

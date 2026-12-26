@@ -166,7 +166,8 @@ A linha avisa "vão do ambiente ao lado: confira", porque o acesso pode ser por 
 
 - vai do piso ao teto, ocupa 75% ou mais do retângulo dele e tem de 0,40 a 1,20 m de comprimento, 0,1016 m ou mais de espessura e até 0,6 m². Os que têm tubo do projeto vão de 0,50 a 1,12 m; [medido]
 - num dos lados compridos, a frente dá quase toda para um ambiente só, e uma das pontas está solta: há espaço livre ao lado dela;
-- as costas encostam em outra parede ou em pilar, com até 10 cm de fresta, ou a parede que continua a linha dele é mais fina.
+- as costas encostam em outra parede ou em pilar, com até 10 cm de fresta, ou a parede que continua a linha dele é mais fina;
+- não há pilar nem parede estrutural no meio dele: seria o revestimento da estrutura.
 
 Parede de até 60 mm, como revestimento e vidro, não conta em nenhuma das três: não tapa a frente nem a ponta, e não serve de encosto. [medido]
 

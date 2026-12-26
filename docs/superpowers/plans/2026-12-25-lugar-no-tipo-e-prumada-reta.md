@@ -46,10 +46,10 @@
 | Ponta de parede que cresce na malha | 50 mm |
 | Vão fechado | 0,012 a 0,6 m², lado maior até 2000 mm, a até 2000 mm do aparelho (até a Tarefa 7b, 0,35 m² e sem teto no lado) |
 | Camadas da mesma parede | contornos a até 1 mm um do outro; envoltória do par com a área da soma, a menos de 1 mm × o maior lado dela; altura comum de 2/3 ou mais da maior; com fundos diferentes, o de fundo mais alto deitado no outro, a até 1 mm |
-| Bloco de parede | contorno com 75% ou mais do retângulo; 400 a 1200 mm × 101,6 mm ou mais, até 0,6 m² |
-| Lado do bloco que serve | 2/3 ou mais das amostras, uma a cada 50 mm; na frente, 20 mm fora da face ou, atrás de parede fina, até 80 mm; nas costas, barreira a 20 a 100 mm; ponta: 70 mm além dela, a 20 e a 80 mm atrás da frente; livre é a mais de 1 mm; parede de até 60 mm (`ParedeFinaMm`) não conta |
+| Bloco de parede | contorno, sem os furos, com 75% ou mais do retângulo; 400 a 1200 mm × 101,6 mm ou mais, até 0,6 m²; sem pilar nem parede estrutural no centro |
+| Lado do bloco que serve | 2/3 ou mais das amostras, uma a cada 50 mm; na frente, 20 mm fora da face ou, atrás de parede fina, até 80 mm; nas costas, barreira a 20 a 100 mm; ponta: 70 mm além dela, a 20 e a 80 mm atrás da frente; livre é a mais de 1 mm; parede de até 60 mm (`ParedeFinaMm`) não tapa nem encosta |
 | Bloco que é o próprio shaft, na descida | parede inteira dentro do retângulo dele crescido 50 mm |
-| Dono do vão | espessura até 400 mm, raio a cada 50 mm, ambiente de mais de 0,5 m²; empate de 20 mm na parede; nele, é dono também quem vê 2/3 ou mais do maior trecho (até a Tarefa 7b, 50 mm no trecho) |
+| Dono do vão | espessura até 400 mm, com a fresta de até 25 mm contada como parede; raios como os do bloco, um por parte de 50 mm; ambiente de mais de 0,5 m²; empate de 20 mm na parede; nele, é dono também quem vê 2/3 ou mais do maior trecho (até a Tarefa 7b, 50 mm no trecho) |
 | Vão do ambiente ao lado | trecho visto de 100 mm ou mais; no bloco, também aparelho ou louça do dono a até 2000 mm dele |
 | Canto | a até 3000 mm; quinas a menos de 200 mm são a mesma; outro canto a até 1000 mm |
 | Ponta que encosta | três pontos, a −0,4, 0 e +0,4 da profundidade, 10 mm além da ponta, dentro da parede ou a até 1 mm dela |
@@ -690,7 +690,7 @@ public static class VidroDeBox
 - **Barreiras:** `ParedeLeve` de qualquer espessura, `ParedeEstrutural` e `Pilar` que cortam o plano a 1500 mm do nível, e as `PortaOuJanela` do pavimento em qualquer altura. A parede cresce 50 mm em cada ponta do lado maior. A célula com o centro a até 12,5 mm da barreira é dela. Bloqueio por blocos que se dividem em quatro, com `Cobre` e `CobreCirculo`, e não célula a célula: parede girada tem caixa grande.
 - **Região:** células livres ligadas pelos quatro lados. A que chega à borda da malha é `Fora`.
 - **Vão:** região de até 0,6 m² na malha, sem célula vizinha, pelos quatro lados, de célula tomada por porta ou janela. Direção: a da face de barreira mais próxima do meio; no empate a 1 mm, a da face da primeira referência em ordem alfabética. Lados: do meio até as faces, por três raios em cada um, a −0,4, 0 e +0,4 da outra medida. Repetir a direção e os lados uma vez, a partir do meio do retângulo achado: o meio das células erra alguns milímetros no prédio girado, e o vão quadrado desempataria por ruído. A área que decide, de 0,012 a 0,35 m², é a desse retângulo. Regiões que medem o mesmo retângulo, a 1 mm, são um vão só: girada, a malha parte uma fresta em várias.
-- **Dono:** de cada lado do vão, um raio a cada 50 mm, a partir de 25 mm da ponta, para fora, até sair da parede; a espessura atravessada, medida nos contornos, e a região adiante, que é a da célula livre mais próxima do ponto em que o raio sai, a até 40 mm. Por ambiente, a espessura do meio e quanto ele vê do vão. `Fora`, outro vão e região de até 0,5 m² não contam. Vence a parede mais fina; até 20 mm de diferença, quem vê mais; até 50 mm também no trecho, os dois.
+- **Dono:** cada lado do vão é dividido em partes iguais, tantas quantos os 50 mm inteiros que cabem nele e no mínimo uma, com um raio no meio de cada uma, para fora, até sair da parede. Assim o apartamento espelhado vê o mesmo trecho, a não ser com uma face bem no meio de um lado de partes ímpares: ali muda uma parte. De cada raio: a espessura atravessada, medida nos contornos, e a região adiante, que é a da célula livre mais próxima do ponto em que o raio sai, a até 40 mm. Por ambiente, a espessura do meio e quanto ele vê do vão. `Fora`, outro vão e região de até 0,5 m² não contam. Vence a parede mais fina; até 20 mm de diferença, quem vê mais; até 50 mm também no trecho, os dois.
 - **Sentido de `Lugar`:** dos dois, o que põe a frente do lado de um dono; sem dono nos lados maiores, o da face de barreira mais próxima do meio; no empate, a da primeira referência em ordem alfabética.
 - **`MaisProximo`:**
   1. Região de um lugar é a da célula livre mais próxima, a até 40 mm, e nenhuma dentro de barreira: a 20 mm da face, a célula já pode ser da barreira.
@@ -742,7 +742,7 @@ Prédio: o Tipo 3 da torre, com `perto` em (1400, 2400), salvo onde a tabela diz
 
 ### Task 7b: Quem vê o vão e o shaft que a arquitetura desenha cheio
 
-**Files:** Create `BlocoDeParede.cs`; Modify `AmbientesDoPavimento.cs`, `VaoFechado.cs`, `BarreiraDaDescida.cs`; Test `BlocoDeParedeTests.cs`, `AmbientesDoPavimentoTests.cs`, `DescidaRetaTests.cs`.
+**Files:** Create `BlocoDeParede.cs`; Modify `AmbientesDoPavimento.cs`, `VaoFechado.cs`, `BarreiraDaDescida.cs`, `PavimentoLido.cs` e `VidroDeBox.cs` (o que é porta num lugar só), `FaceDeApoio.cs`, `ContornosEmPlanta.cs`; Test `BlocoDeParedeTests.cs`, `VaoFechadoTests.cs`, `DonosDoVaoTests.cs`, `DescidaRetaTests.cs`.
 
 **Interfaces**
 - Consumes: `AmbientesDoPavimento`, `VaoFechado` (T7), `BarreiraDaDescida` (T2), `PavimentoLido.Apoios`.
@@ -760,17 +760,17 @@ public sealed class VaoFechado   // construtor: lugar, donos, vistas, cheio
 **Regras**
 - **Dono, no empate** (muda a Tarefa 7): entre os ambientes com parede até 20 mm mais grossa que a mais fina, são donos os que veem 2/3 ou mais do maior trecho: `3 * trecho >= 2 * maior`, sem ruído. Dois banheiros de costas para o mesmo shaft veem 870 e 750 mm: com os 50 mm de antes, o shaft ficava só com um, e o dono trocava com o giro.
 - **Tamanho do vão** (muda a Tarefa 7): a área do retângulo vai a 0,6 m², e o lado maior dele, a 2000 mm. Na malha, a região olhada vai a 0,7 m²: quem decide é o retângulo. Nos onze projetos com a rede lida, o vão com tubo tem até 1910 mm; dos 31 de mais de 2000 mm, nenhum tem.
-- **Vistas:** a espessura do meio e o trecho visto, pelos raios do dono, de cada região que conta para o dono, e de `Fora`, que continua sem ser dona de vão. No bloco, os raios saem dos quatro lados do retângulo e não contam a própria parede: o que já sai livre dá 0 mm, e a vista do dono dá sempre 0 mm. A Tarefa 8a usa as vistas para o aparelho do ambiente ao lado.
+- **Vistas:** a espessura do meio e o trecho visto, pelos raios do dono, de cada região que conta para o dono, e de `Fora`, que continua sem ser dona de vão. No bloco, os raios saem dos quatro lados do retângulo e não contam a própria parede: o que já sai livre dá 0 mm, e a vista do dono dá sempre 0 mm. O raio que sai pela ponta do bloco olha até 70 mm adiante, porque na malha a ponta da parede cresce: quem está atrás do vidro também o vê. Depois das dos donos, as vistas vêm da parede mais fina à mais grossa; no empate, a ordem é a dos números dos ambientes, que muda com a leitura, e nenhuma regra pode contar com ela. A Tarefa 8a usa as vistas para o aparelho do ambiente ao lado.
 - **Bloco, por quê:** em sete dos onze projetos com a rede lida, o shaft não é um vão entre paredes: é uma `ParedeLeve` curta e grossa. Sem esta regra, o lugar cai no tubo do projeto em 287 de 440 chuveiros; com ela, em 415.
-- **Candidata:** `ParedeLeve` de `Apoios` que corta o plano a 1500 mm do nível, com as medidas da tabela de constantes. O retângulo é o do contorno na direção do lado mais comprido dele.
+- **Candidata:** `ParedeLeve` de `Apoios` que corta o plano a 1500 mm do nível, com as medidas da tabela de constantes. O retângulo é o do contorno na direção do lado mais comprido dele. Com um pilar ou uma parede estrutural no centro do retângulo, ela é o revestimento da estrutura, e não um bloco.
 - **Barreiras em volta:** as da malha, menos a própria parede, pelo contorno e sem os 50 mm que a parede cresce na malha. A `ParedeLeve` de até 60 mm (`EhParedeFina`), como revestimento e vidro, não é barreira aqui. Ponto *livre* é o que fica a mais de 1 mm de todas elas. A face conta como parede: a 100 mm da ponta costuma estar a de uma parede de 100.
 - **Amostras:** o comprimento se divide em trechos iguais, tantos quantos os 50 mm inteiros que cabem nele, com uma amostra no meio de cada um.
 - **Lado que serve.** Cada lado comprido é testado como frente, e ele serve com as três coisas:
-  1. *Frente:* 2/3 ou mais das amostras caem numa mesma região, `Fora` inclusive. Cada amostra vai a 20 mm da face, fora do bloco, e daí de 10 em 10 mm, até 80, enquanto estiver a até 1 mm de uma parede fina; para na primeira barreira, e então não conta. A região é a da célula livre mais próxima do ponto em que ela parou, a até 40 mm, e a de um vão não conta. Parar pelo contorno da parede fina, e não pela malha, é o que faz o bloco não depender do giro.
+  1. *Frente:* 2/3 ou mais das amostras caem numa mesma região, `Fora` inclusive. Cada amostra vai a 20 mm da face, fora do bloco, e daí de 10 em 10 mm, até 80, enquanto estiver a até 1 mm de uma parede fina; para na primeira barreira, e então não conta; a que chega aos 80 mm ainda na parede fina também não. A região é a da célula livre mais próxima do ponto em que ela parou, a até 40 mm, e a de um vão não conta. Parar pelo contorno da parede fina, e não pela malha, é o que faz o bloco não depender do giro.
   2. *Ponta:* 70 mm além de uma das pontas, na direção do comprimento, os pontos a 20 e a 80 mm atrás da frente são livres e estão fora do retângulo de todo vão fechado em que cabe um tubo, o de lado menor de 101,6 mm ou mais. Fresta de 30 a 60 mm aparece ou some da malha com o giro.
-  3. *Costas:* 2/3 ou mais das amostras têm, em algum ponto de 20 a 100 mm atrás das costas, de 10 em 10 mm, uma parede ou pilar a até 1 mm; porta e janela não contam. Numa fresta dessas o DN 100 não passa. Ou, 70 mm além da mesma ponta do item 2, o ponto a 20 mm das costas, do lado de dentro, não é livre: a parede da mesma linha é mais fina.
+  3. *Costas:* 2/3 ou mais das amostras têm, em algum ponto de 20 a 100 mm atrás das costas, de 10 em 10 mm, uma parede ou pilar a até 1 mm; porta, janela e parede fina não contam. Numa fresta dessas o DN 100 não passa. Ou, 70 mm além da mesma ponta do item 2, o ponto a 20 mm das costas, do lado de dentro, não é livre: a parede da mesma linha é mais fina.
 - **Donos:** a região da frente de cada lado que serve, uma ou duas. `Fora` pode ser dona de bloco; de vão, não.
-- **`Lugar`:** o retângulo, com a largura no comprimento e a referência da parede como apoio. A frente é a do lado que serve; com os dois, a do lado da primeira face comprida do contorno, em que comprimentos a até 1 mm são iguais.
+- **`Lugar`:** o retângulo, com a largura no comprimento e a referência da parede como apoio. A frente é a do lado que serve; com os dois, a do lado da primeira face comprida do contorno em sentido anti-horário, em que comprimentos a até 1 mm são iguais.
 - **Descida:** na barreira de um pavimento do caminho, a parede comum com todos os cantos do contorno dentro do retângulo do shaft crescido 50 mm é o próprio bloco e não dá `DentroDaParede`. Sem isso, todo pavimento tipo avisaria. A mais comprida ou deslocada continua avisando.
 
 - [ ] **Step 1: testes que falham**
@@ -798,7 +798,8 @@ O prédio da Tarefa 7, com a parede do bloco em 950–1750 × 2430–2550, z 0 a
 | `PedacoDaMesmaParedeNaoEBloco` | parede norte em duas, 0–900 e 900–1900, as duas em y 2550–2700 | nenhum |
 | `MedidasDoBloco` | espessura de 101 e de 102; comprimento de 399 e de 400, de 1201 e de 1200; 1200 × 501 e 1200 × 500 | nenhum e um, nos quatro |
 | `ContornoRecortadoNaoEBloco` | na quina da frente, recorte de 300 × 81 e de 300 × 80; pontas em meia-esquadria, (950, 2550), (1070, 2430), (1630, 2430), (1750, 2550) | nenhum; um de 800 × 120; um de 800 × 120 |
-| `RevestimentoNaFrente` | parede de 60 e de 70 mm encostada na frente, em x 950–1750 | um; nenhum |
+| `RevestimentoNaFrente` | parede de 60 e de 70 mm encostada na frente, em x 950–1750; a 20 mm dela, parede de 60 e de 50 mm | um; nenhum; nenhum; um |
+| Vão na frente, parede fina como único encosto, estrutura por dentro | vão de 600 × 120 na frente de 12 das 16 amostras; parede de 60 mm atrás, com 170 mm livres depois dela; pilar ou parede estrutural no centro, e um pilar só na ponta | só o vão; nenhum; nenhum, e um |
 | `RevestimentoEmVolta` | bloco em 950–1750 × 2400–2520, com paredes de 30 mm em 920–1750 × 2370–2400, 920–950 × 2400–2550 e 950–1750 × 2520–2550 | um, meio (1350, 2460), dono o banheiro |
 | `FrestaAtrasDoBloco` | bloco a 100 e a 110 mm da parede norte, em y 2330–2450 e 2320–2440 | um, meio (1350, 2390); nenhum |
 | `TamanhoForaDaFaixaNaoEVao` (muda o da Tarefa 7) | 95 × 120; 1000 × 600 e 1000 × 610; 250 × 1990 e 250 × 2010 mm | nenhum; um vão e nenhum; um vão e nenhum |
@@ -809,7 +810,7 @@ O prédio da Tarefa 7, com a parede do bloco em 950–1750 × 2430–2550, z 0 a
 
 - [ ] **Step 2:** rodar o filtro. Esperado: falha de compilação.
 - [ ] **Step 3:** implementar.
-- [ ] **Step 4:** rodar o filtro. Esperado: tudo passa. Dos testes das Tarefas 2 e 7, só mudam `EmpateDeParedeVaiParaQuemVeMais`, se o empate por 2/3 o alcançar, e `TamanhoForaDaFaixaNaoEVao`.
+- [ ] **Step 4:** rodar o filtro. Esperado: tudo passa. Dos testes das Tarefas 2 e 7, mudam `EmpateDeParedeVaiParaQuemVeMais` e `EmpateCompletoTemDoisDonos`, pelo empate por 2/3; `TamanhoForaDaFaixaNaoEVao`, `PilarDentroDoVaoDeixaOEspacoAoLado` e `RegiaoDeAteMeioMetroQuadradoNaoEDona`, pelo tamanho novo do vão.
 - [ ] **Step 5:** suíte, API, arquitetura e dois commits, nesta ordem: `feat(shafts): quem vê o vão através da parede` e `feat(shafts): shaft desenhado como parede maciça`.
 
 ---

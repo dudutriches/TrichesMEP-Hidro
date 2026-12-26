@@ -22,6 +22,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         }
 
         internal double ComprimentoMm { get; }
+        internal Ponto Inicio => _inicio;
         internal Ponto Direcao => _direcao;
 
         /// <summary>As faces do contorno externo do apoio.</summary>
