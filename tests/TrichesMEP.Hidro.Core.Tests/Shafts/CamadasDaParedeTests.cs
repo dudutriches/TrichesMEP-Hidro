@@ -11,7 +11,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 {
     public sealed class CamadasDaParedeTests
     {
-        private const double AlturaMm = 2850;
+        private const double AlturaMm = 2850, RuidoMm = 1e-9;
 
         // Os três volumes de uma parede com porta, na ordem do leitor: de cada camada, os dois lados e a verga.
         private static readonly Pedaco[] ComPorta = new (double De, double Ate)[] { (0, 15), (15, 135), (135, 150) }
@@ -52,6 +52,44 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         public void PortaContinuaAberta() => AssertJunta(ComPorta,
             Volume(0, 0, 900, 150), Volume(1700, 0, 2600, 150), Volume(900, 0, 1700, 150, 2100));
 
+        /// <summary>Na parede com três vezes a altura da porta ou mais, a verga chega aos 2/3 da altura dos lados, mas encosta neles
+        /// pela ponta: juntos, ela desceria até o piso. O mesmo com a abertura baixa e com o degrau da base.</summary>
+        [Theory]
+        [InlineData(0)]
+        [InlineData(17)]
+        [InlineData(90)]
+        public void PortaEmParedeAltaContinuaAberta(double graus)
+        {
+            Pedaco umLado = Volume(0, 0, 900, 150), outroLado = Volume(1700, 0, 2600, 150);
+            Assert.All(new double[] { 6300, 9000 }, topoMm =>
+            {
+                Pedaco[] numVolumeSo = NoTerreno(Ate(topoMm, umLado, outroLado, Volume(900, 0, 1700, 150, 2100)), graus);
+                AssertComoVieram(numVolumeSo);
+                AssertJunta(NoTerreno(Ate(topoMm, ComPorta), graus), numVolumeSo);
+            });
+            AssertComoVieram(NoTerreno(new[] { umLado, outroLado, Volume(900, 0, 1700, 150, 950) }, graus));
+            AssertComoVieram(NoTerreno(new[] { umLado, Volume(900, 0, 2600, 150, 500) }, graus));
+            // A boneca é mais curta que a espessura da parede, mas quem desceria é a verga.
+            AssertComoVieram(NoTerreno(new[] { Volume(0, 0, 100, 150), Volume(100, 0, 900, 150, 950) }, graus));
+        }
+
+        /// <summary>O que começa mais alto e está deitado no outro é camada, como o revestimento acima do rodapé e o miolo ao lado do
+        /// revestimento que cobre a laje. Em 18 destes 91 giros, o ruído da conta em área separaria os dois quadrados.</summary>
+        [Fact]
+        public void CamadaQueComecaMaisAltaSeJunta() => Assert.All(Enumerable.Range(0, 91), graus =>
+        {
+            Pedaco inteira = NoTerreno(Volume(0, 0, 900, 136), graus);
+            AssertJunta(NoTerreno(new[] { Volume(0, 0, 900, 120), Volume(0, 121, 900, 136, 100) }, graus), inteira);
+            AssertJunta(NoTerreno(new[] { Volume(0, 0, 900, 120, 100), Volume(0, 121, 900, 136) }, graus), inteira);
+            // O lado encostado não pode ser menor que a profundidade: o quadrado se junta, e o de 119 × 120 não.
+            AssertJunta(NoTerreno(new[] { Volume(0, 0, 120, 120), Volume(0, 120, 120, 240, 100) }, graus),
+                NoTerreno(Volume(0, 0, 120, 240), graus));
+            AssertComoVieram(NoTerreno(new[] { Volume(0, 0, 119, 120), Volume(0, 120, 119, 240, 100) }, graus));
+            // O ruído no fundo não faz um começar mais alto: ponta com ponta, os dois se juntam.
+            AssertJunta(NoTerreno(new[] { Volume(0, 0, 900, 150), Volume(900, 0, 1800, 150, RuidoMm) }, graus),
+                NoTerreno(Volume(0, 0, 1800, 150), graus));
+        });
+
         [Fact]
         public void PontaEmMeiaEsquadria() => AssertJunta(EmMeiaEsquadria, Volume((0, 0), (1000, 0), (890, 110), (0, 110)));
 
@@ -67,6 +105,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             AssertComoVieram(NoTerreno(ComFresta(2), graus));
             // Ponta com ponta, quase não sobra área: quem separa é só a distância.
             AssertComoVieram(NoTerreno(new[] { Volume(0, 0, 900, 150), Volume(901.01, 0, 1800, 150) }, graus));
+            // O ruído também não recusa na caixa, que sem giro mede a fresta inteira.
+            AssertJunta(ComFresta(1 + RuidoMm), Volume(0, 0, 900, 136));
         }
 
         /// <summary>A folga da área vai pelo maior lado, de 2000 mm: a cunha que falta entre os dois tem 1000 mm de lado e pode ter
@@ -118,7 +158,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Pedaco[][] situacoes =
             {
                 TresCamadas(), ComPorta, EmMeiaEsquadria, ComFresta(1), ComFresta(2), ComRevestimentoAte(1900), ComRevestimentoAte(1899),
-                PeitorilEVerga, DuasVezesOMesmo, PeliculaNosLadosDaPorta, EmL, ComFuro, MioloRebocoEPintura,
+                PeitorilEVerga, DuasVezesOMesmo, PeliculaNosLadosDaPorta, EmL, ComFuro, MioloRebocoEPintura, Ate(6300, ComPorta),
             };
             Assert.All(situacoes, pedacos => Assert.All(Enumerable.Range(0, 100), semente =>
             {
@@ -142,8 +182,13 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             // O de menor fundo: junto dele, a parede vai de 0 a 2850, e o de 1425 mm de altura já não chega aos 2/3.
             Pedaco curto = Volume(0, 0, 900, 15, 1425);
             Confere(new[] { Volume(0, 15, 900, 135, 950), Volume(0, 135, 900, 150), curto }, Volume(0, 15, 900, 150), curto);
-            // Com o mesmo fundo, o de menor topo: os três se juntam.
-            Confere(new[] { Volume(0, 15, 900, 135, 0, 1900), Volume(0, 0, 900, 15), Volume(0, 135, 900, 150, 0, 1425) },
+            // Ao milímetro quadrado: o par que tem 0,5 mm² a mais ainda empata e perde pelo fundo; o que tem 1,5 mm² vem antes.
+            Pedaco[] ComOCurtoMaisLargo(double aMaisMm2) =>
+                new[] { Volume(0, 15, 900, 135, 950), Volume(0, 135, 900, 150), Volume(0, -aMaisMm2 / 900, 900, 15, 1425) };
+            Confere(ComOCurtoMaisLargo(0.5), Volume(0, 15, 900, 150), ComOCurtoMaisLargo(0.5)[2]);
+            Confere(ComOCurtoMaisLargo(1.5), Volume(0, -1.5 / 900, 900, 150));
+            // Com o mesmo fundo, o de menor topo: os três se juntam. O ruído no fundo de dois deles não decide.
+            Confere(new[] { Volume(0, 15, 900, 135, RuidoMm, 1900), Volume(0, 0, 900, 15), Volume(0, 135, 900, 150, RuidoMm, 1425) },
                 Volume(0, 0, 900, 150));
         }
 
@@ -155,7 +200,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [InlineData(-45)]
         public void EntreParesIguaisDecideAPosicao(double graus)
         {
-            Pedaco[] emL = { Volume(0, 0, 100, 100), Volume(100, 0, 200, 100), Volume(100, 100, 200, 200) };
+            // O ruído no topo do primeiro não decide.
+            Pedaco[] emL = { Volume(0, 0, 100, 100, 0, AlturaMm + RuidoMm), Volume(100, 0, 200, 100), Volume(100, 100, 200, 200) };
             Pedaco[] esperados = NoTerreno(new[] { Volume(0, 0, 200, 100), emL[2] }, graus);
             Assert.All(SeisOrdens(NoTerreno(emL, graus)),
                 ordem => AssertMesmasMedidas(esperados, CamadasDaParede.Juntar(ordem)));
@@ -204,6 +250,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
         private static Pedaco Volume(params (double X, double Y)[] vertices) =>
             (new RegiaoEmPlanta(vertices.Select(v => new Ponto(v.X, v.Y, 0)).ToArray()), 0, AlturaMm);
+
+        private static Pedaco[] Ate(double topoMm, params Pedaco[] pedacos) =>
+            pedacos.Select(pedaco => (pedaco.Regiao, pedaco.FundoMm, topoMm)).ToArray();
 
         /// <summary>A 100 km da origem do modelo, com o prédio girado.</summary>
         private static Pedaco NoTerreno(Pedaco pedaco, double graus)
