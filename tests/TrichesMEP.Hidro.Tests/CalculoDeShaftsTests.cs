@@ -21,7 +21,7 @@ namespace TrichesMEP.Hidro.Tests
     public sealed class CalculoDeShaftsTests
     {
         private const string TextoDaRecusa =
-            "Indique ao menos uma prumada de esgoto, gordura ou serviço. A de ventilação só ocupa espaço no shaft.";
+            "Indique ao menos uma prumada de esgoto, gordura ou serviço. A de ventilação e a pluvial só ocupam espaço no shaft.";
         private static readonly TimeSpan Limite = TimeSpan.FromSeconds(30);
 
         [Fact]

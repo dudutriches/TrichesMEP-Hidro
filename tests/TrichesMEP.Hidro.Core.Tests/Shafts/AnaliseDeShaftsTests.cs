@@ -123,6 +123,11 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Pedido(prumadas: new[] { Prumada("V", 1000, 4000, 75, rede: RedeDaPrumada.Ventilacao) }));
 
         [Fact]
+        public void SoPluvialERecusada() => Assert.Equal(
+            "Indique ao menos uma prumada de esgoto, gordura ou serviço. A de ventilação e a pluvial só ocupam espaço no shaft.",
+            Recusa(Pedido(prumadas: new[] { Prumada("Pluvial 2", 1000, 4000, rede: RedeDaPrumada.Pluvial) })));
+
+        [Fact]
         public void SemPeDireitoNaoAnalisa() =>
             AssertRecusa("Há lugar sem forro lido no pavimento analisado. Informe o pé-direito.", Pedido(PredioFicticio.SemForro()));
 
@@ -1107,10 +1112,22 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             PrumadaDeEntrada esgoto = Prumada("A", 1000, 4000), ventilacao = Prumada("CV-3", 1000, 6000, 75, rede: RedeDaPrumada.Ventilacao);
             ResultadoDaAnalise semEla = Com(esgoto), comEla = Com(esgoto, ventilacao);
 
-            Assert.Contains(comEla.Avisos, a => a.Contains("ventilação") && a.Contains("CV-3"));
+            Assert.Contains("A ventilação e o pluvial não foram traçados e só ocupam espaço no shaft: CV-3.", comEla.Avisos);
             Assert.DoesNotContain(semEla.Avisos, a => a.Contains("ventilação"));
             Assert.Single(DoUsuario(comEla).Trecho1);
             Assert.Equal(DoUsuario(semEla).ComprimentoMm.Value, DoUsuario(comEla).ComprimentoMm.Value);
+        }
+
+        [Fact]
+        public void PluvialSoOcupaEspaco()
+        {
+            ResultadoDaAnalise resultado = Analisar(Pedido(usuario: new[] { NoAmbiente }, prumadas: new[]
+                { Prumada("Pluvial 2", 1000, 6000, rede: RedeDaPrumada.Pluvial), Prumada("Esgoto 1", 1000, 4000) }));
+
+            Rota rota = Assert.Single(DoUsuario(resultado).Trecho1);
+            Assert.InRange(rota.Pontos[0].Y, 3900, 4100); // sai do esgoto, e não do pluvial
+            Assert.Contains("A ventilação e o pluvial não foram traçados e só ocupam espaço no shaft: Pluvial 2.",
+                resultado.Avisos);
         }
 
         [Fact]

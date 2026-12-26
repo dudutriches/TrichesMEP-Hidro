@@ -159,7 +159,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private static string MotivoDoPedido(PedidoDeAnalise pedido)
         {
             if (!pedido.Prumadas.Any(p => p.TemRota))
-                return "Indique ao menos uma prumada de esgoto, gordura ou serviço. A de ventilação só ocupa espaço no shaft.";
+                return "Indique ao menos uma prumada de esgoto, gordura ou serviço. A de ventilação e a pluvial só ocupam espaço no shaft.";
             List<PrumadaDeEntrada> ingremes = pedido.Prumadas
                 .Where(p => p.TemRota && p.DeclividadePercentual > DeclividadeMaximaPercentual).ToList();
             if (ingremes.Count > 0)
@@ -231,7 +231,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             double tubosMm = Math.Ceiling(Medida.SemRuido(DimensoesDoShaft.DosTubosEncostados(pedido.Prumadas).LarguraMm));
             string causa = $"A maior face de pilar ou parede tem {Numero(faceMm)} mm, e o shaft pede {Numero(pedido.Dimensoes.LarguraMm)} mm: ";
             if (tubosMm <= faceMm) return causa + "diminua a largura do shaft ou use Meu ponto.";
-            // Se nem o menor tubo cabe na face, dividir as prumadas não resolve para nenhuma. A ventilação não se analisa sozinha.
+            // Se nem o menor tubo cabe na face, dividir as prumadas não resolve para nenhuma. As sem rota não se analisam sozinhas.
             double menorTuboMm = pedido.Prumadas.Where(p => p.TemRota).Min(p => p.DiametroExternoDoDesvioMm);
             return causa + $"só os tubos encostados já pedem {Numero(tubosMm)} mm. Use Meu ponto" +
                 (menorTuboMm <= faceMm ? " ou analise menos prumadas por shaft." : ".");
@@ -244,9 +244,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var avisos = new List<string>(alturas.Avisos);
             if (comDestino) avisos.AddRange(alturasDoAbaixo.Avisos.Select(aviso => $"No {PavimentoDeBaixo}: {aviso}"));
             if (TextoDeShafts.DoTamanhoJusto(pedido.Dimensoes, pedido.Prumadas) is string justo) avisos.Add(justo);
-            List<PrumadaDeEntrada> ventilacao = pedido.Prumadas.Where(p => !p.TemRota).ToList();
-            if (ventilacao.Count > 0)
-                avisos.Add($"A ventilação não foi traçada e só ocupa espaço no shaft: {Nomes(ventilacao)}.");
+            List<PrumadaDeEntrada> semRota = pedido.Prumadas.Where(p => !p.TemRota).ToList();
+            if (semRota.Count > 0)
+                avisos.Add($"A ventilação e o pluvial não foram traçados e só ocupam espaço no shaft: {Nomes(semRota)}.");
 
             // É aviso, e não recusa, porque o maior entreforro vem de uma amostra do pavimento.
             if (comDestino && EntreforroBaixo(alturasDoAbaixo, tuboDoTrecho2, pedido.DescidaDaCurvaMm) is string entreforro)

@@ -4,7 +4,7 @@ using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 
 namespace TrichesMEP.Hidro.Core.Shafts
 {
-    public enum RedeDaPrumada { Esgoto, Gordura, Servico, Ventilacao }
+    public enum RedeDaPrumada { Esgoto, Gordura, Servico, Ventilacao, Pluvial }
 
     /// <summary>Prumada que chega pela laje de cima e desvia até o shaft.</summary>
     public sealed class PrumadaDeEntrada
@@ -31,8 +31,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public RedeDaPrumada Rede { get; }
         public Ponto Ponto { get; }
         public double DnMm { get; }
-        /// <summary>A ventilação só ocupa espaço no shaft.</summary>
-        public bool TemRota => Rede != RedeDaPrumada.Ventilacao;
+        /// <summary>A ventilação e o pluvial só ocupam espaço no shaft.</summary>
+        public bool TemRota => Rede != RedeDaPrumada.Ventilacao && Rede != RedeDaPrumada.Pluvial;
         /// <summary>O desvio nunca é menor que DN 100; a descida no shaft segue o DN dele.</summary>
         public double DnDoDesvioMm { get; }
         /// <summary>Do tubo do desvio, que é também o que desce no shaft.</summary>

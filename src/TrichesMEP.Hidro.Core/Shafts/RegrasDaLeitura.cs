@@ -107,8 +107,23 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         private static bool NaoOcupaOPavimento(string classe) =>
             classe.StartsWith(PrefixoDeVazioIfc, StringComparison.OrdinalIgnoreCase) ||
-            classe.Equals(LeituraDaArquitetura.EspacoIfc, StringComparison.OrdinalIgnoreCase) ||
-            classe.StartsWith(PrefixoDeRedeIfc, StringComparison.OrdinalIgnoreCase);
+            classe.Equals(LeituraDaArquitetura.EspacoIfc, StringComparison.OrdinalIgnoreCase) || EhDeRede(classe);
+
+        private static bool EhDeRede(string classe) => classe.StartsWith(PrefixoDeRedeIfc, StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>A peça que o elemento é, pelo nome, na fonte que tem arquitetura. A porta, a janela e a parede só podem ser box, e
+        /// quem é piso, estrutura, forro, escada, telhado ou vaga não é peça.</summary>
+        /// <param name="daCategoria">Nulo na categoria que a análise não lê, como a da louça.</param>
+        public static TipoDePeca Peca(PapelDaFonte papel, TipoLido? daCategoria, string classe, string nome, string tipo)
+        {
+            if (!(papel is PapelDaFonte.Arq or PapelDaFonte.ArqEEst)) return TipoDePeca.Nenhuma;
+            // A classe de rede não impede: há lavatório e tanque com ela.
+            TipoLido? elemento = Tipo(daCategoria ?? TipoLido.Generico, EhDeRede(classe ?? "") ? null : classe);
+            bool soBox = elemento is TipoLido.Vao or TipoLido.Parede;
+            if (!soBox && elemento != TipoLido.Generico) return TipoDePeca.Nenhuma;
+            TipoDePeca peca = PecaPeloNome.De(nome, tipo);
+            return soBox && peca != TipoDePeca.Box ? TipoDePeca.Nenhuma : peca;
+        }
 
         /// <summary>Os nomes com que o vínculo IFC guarda se o elemento é estrutural: o do importador do Revit 2023 e o do IFC for
         /// Revit, da versão 23.1 em diante. O conjunto é o da classe do elemento. Vale o primeiro preenchido, e os da instância vêm
@@ -162,7 +177,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <param name="parte">A ordem do prisma no elemento. A primeira, 1, não aparece.</param>
         /// <param name="fonte">O nome do vínculo; nulo no modelo aberto.</param>
         public static string Referencia(CategoriaDoPrisma categoria, string id, int parte, string fonte) =>
-            $"{NomeNaReferencia[categoria]} {id}{(parte > 1 ? $", parte {parte}" : "")}{(fonte == null ? "" : $" ({fonte})")}";
+            Referencia(NomeNaReferencia[categoria], id + (parte > 1 ? $", parte {parte}" : ""), fonte);
+
+        /// <summary>A da peça: "Lavatório 1234 (ARQ)", "Vidro de box 9".</summary>
+        public static string Referencia(TipoDePeca peca, string id, string fonte) => Referencia(
+            peca == TipoDePeca.Lavatorio ? "Lavatório" : peca == TipoDePeca.Box ? "Vidro de box" : peca.ToString(), id, fonte);
+
+        private static string Referencia(string nome, string id, string fonte) =>
+            $"{nome} {id}{(fonte == null ? "" : $" ({fonte})")}";
 
         /// <summary>A referência do elemento inteiro: "Pilar 1234 (Estrutura)".</summary>
         public static string SemParte(string referencia) => ParteDaReferencia.Replace(referencia, "$1");

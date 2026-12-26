@@ -31,7 +31,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             RedeDaPrumada.Servico => "Serviço",
             RedeDaPrumada.Ventilacao => "Ventilação",
-            _ => rede.ToString(), // os outros dois nomes não têm acento
+            _ => rede.ToString(), // os outros nomes não têm acento
         };
 
         /// <summary>"0,30 a 0,45 m (lido)". Sem medida, "não lido".</summary>

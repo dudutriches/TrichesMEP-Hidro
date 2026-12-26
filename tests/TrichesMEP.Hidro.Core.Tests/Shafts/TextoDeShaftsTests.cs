@@ -66,6 +66,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [InlineData(RedeDaPrumada.Gordura, "Gordura")]
         [InlineData(RedeDaPrumada.Servico, "Serviço")]
         [InlineData(RedeDaPrumada.Ventilacao, "Ventilação")]
+        [InlineData(RedeDaPrumada.Pluvial, "Pluvial")]
         public void CadaRedeTemOSeuNome(RedeDaPrumada rede, string esperado) => Assert.Equal(esperado, TextoDeShafts.DaRede(rede));
 
         private static string DoTamanhoJusto(int tubos, double externoMm, double larguraMm, double profundidadeMm) =>

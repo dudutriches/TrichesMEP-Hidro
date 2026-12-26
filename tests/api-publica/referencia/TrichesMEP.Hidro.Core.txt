@@ -1220,6 +1220,16 @@ TrichesMEP.Hidro.Core.Shafts.PavimentoLido method public special System.Collecti
 TrichesMEP.Hidro.Core.Shafts.PavimentoLido method public special System.Double get_NivelAcimaMm()
 TrichesMEP.Hidro.Core.Shafts.PavimentoLido method public special System.Double get_NivelMm()
 TrichesMEP.Hidro.Core.Shafts.PavimentoLido type sealed extends System.Object
+TrichesMEP.Hidro.Core.Shafts.PecaLida method public .ctor(TrichesMEP.Hidro.Core.Shafts.TipoDePeca tipo, TrichesMEP.Hidro.Core.Shafts.RegiaoEmPlanta corpo, System.Double fundoMm, System.Double topoMm, System.String referencia)
+TrichesMEP.Hidro.Core.Shafts.PecaLida method public special System.Double get_FundoMm()
+TrichesMEP.Hidro.Core.Shafts.PecaLida method public special System.Double get_TopoMm()
+TrichesMEP.Hidro.Core.Shafts.PecaLida method public special System.String get_Referencia()
+TrichesMEP.Hidro.Core.Shafts.PecaLida method public special TrichesMEP.Hidro.Core.Shafts.RegiaoEmPlanta get_Corpo()
+TrichesMEP.Hidro.Core.Shafts.PecaLida method public special TrichesMEP.Hidro.Core.Shafts.TipoDePeca get_Tipo()
+TrichesMEP.Hidro.Core.Shafts.PecaLida method public static System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.PecaLida] DoPavimento(System.Collections.Generic.IEnumerable`1[TrichesMEP.Hidro.Core.Shafts.PecaLida] pecas, System.Double nivelMm, System.Double nivelAcimaMm)
+TrichesMEP.Hidro.Core.Shafts.PecaLida type sealed extends System.Object
+TrichesMEP.Hidro.Core.Shafts.PecaPeloNome method public static TrichesMEP.Hidro.Core.Shafts.TipoDePeca De(System.String nome, System.String tipo)
+TrichesMEP.Hidro.Core.Shafts.PecaPeloNome type abstract sealed extends System.Object
 TrichesMEP.Hidro.Core.Shafts.PedidoDeAnalise method public .ctor(TrichesMEP.Hidro.Core.Shafts.PavimentoLido analisado, TrichesMEP.Hidro.Core.Shafts.PavimentoLido abaixo, TrichesMEP.Hidro.Core.Shafts.AlturasInformadas alturasDoAnalisado, TrichesMEP.Hidro.Core.Shafts.AlturasInformadas alturasDoAbaixo, System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.PrumadaDeEntrada] prumadas, TrichesMEP.Hidro.Core.Shafts.DimensoesDoShaft dimensoes, System.Double descidaDaCurvaMm, System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.RegiaoEmPlanta] areasSemShaft, System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.RegiaoEmPlanta] areasSemTubo, System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.RegiaoEmPlanta] destinos, System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.ShaftExistente] existentes, System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Geometria.Ponto] pontosDoUsuario, System.Collections.Generic.IReadOnlyList`1[System.String] pendenciasDaLeitura, System.Collections.Generic.IReadOnlyList`1[System.String] avisosDaLeitura = null)
 TrichesMEP.Hidro.Core.Shafts.PedidoDeAnalise method public special System.Collections.Generic.IReadOnlyList`1[System.String] get_AvisosDaLeitura()
 TrichesMEP.Hidro.Core.Shafts.PedidoDeAnalise method public special System.Collections.Generic.IReadOnlyList`1[System.String] get_PendenciasDaLeitura()
@@ -1268,6 +1278,7 @@ TrichesMEP.Hidro.Core.Shafts.PrumadasDaSelecao type abstract sealed extends Syst
 TrichesMEP.Hidro.Core.Shafts.RedeDaPrumada field public System.Int32 value__
 TrichesMEP.Hidro.Core.Shafts.RedeDaPrumada field public static TrichesMEP.Hidro.Core.Shafts.RedeDaPrumada Esgoto = 0
 TrichesMEP.Hidro.Core.Shafts.RedeDaPrumada field public static TrichesMEP.Hidro.Core.Shafts.RedeDaPrumada Gordura = 1
+TrichesMEP.Hidro.Core.Shafts.RedeDaPrumada field public static TrichesMEP.Hidro.Core.Shafts.RedeDaPrumada Pluvial = 4
 TrichesMEP.Hidro.Core.Shafts.RedeDaPrumada field public static TrichesMEP.Hidro.Core.Shafts.RedeDaPrumada Servico = 2
 TrichesMEP.Hidro.Core.Shafts.RedeDaPrumada field public static TrichesMEP.Hidro.Core.Shafts.RedeDaPrumada Ventilacao = 3
 TrichesMEP.Hidro.Core.Shafts.RedeDaPrumada implements System.IComparable
@@ -1295,8 +1306,10 @@ TrichesMEP.Hidro.Core.Shafts.RegrasDaLeitura method public static System.Nullabl
 TrichesMEP.Hidro.Core.Shafts.RegrasDaLeitura method public static System.String Classe(System.String daInstancia, System.String doTipo)
 TrichesMEP.Hidro.Core.Shafts.RegrasDaLeitura method public static System.String NaoLido(TrichesMEP.Hidro.Core.Shafts.PapelDaFonte papel, TrichesMEP.Hidro.Core.Shafts.TipoLido tipo)
 TrichesMEP.Hidro.Core.Shafts.RegrasDaLeitura method public static System.String Referencia(TrichesMEP.Hidro.Core.Shafts.CategoriaDoPrisma categoria, System.String id, System.Int32 parte, System.String fonte)
+TrichesMEP.Hidro.Core.Shafts.RegrasDaLeitura method public static System.String Referencia(TrichesMEP.Hidro.Core.Shafts.TipoDePeca peca, System.String id, System.String fonte)
 TrichesMEP.Hidro.Core.Shafts.RegrasDaLeitura method public static System.String SemParte(System.String referencia)
 TrichesMEP.Hidro.Core.Shafts.RegrasDaLeitura method public static TrichesMEP.Hidro.Core.Shafts.RegiaoEmPlanta AreaDaVaga(System.Collections.Generic.IReadOnlyList`1[System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Geometria.Ponto]] partes, System.Double nivelMm)
+TrichesMEP.Hidro.Core.Shafts.RegrasDaLeitura method public static TrichesMEP.Hidro.Core.Shafts.TipoDePeca Peca(TrichesMEP.Hidro.Core.Shafts.PapelDaFonte papel, System.Nullable`1[TrichesMEP.Hidro.Core.Shafts.TipoLido] daCategoria, System.String classe, System.String nome, System.String tipo)
 TrichesMEP.Hidro.Core.Shafts.RegrasDaLeitura type abstract sealed extends System.Object
 TrichesMEP.Hidro.Core.Shafts.ResultadoDaAnalise method public .ctor(System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.LocalAnalisado] locais, System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.LocalAnalisado] descartados, System.Collections.Generic.IReadOnlyList`1[System.String] pendencias, System.Collections.Generic.IReadOnlyList`1[System.String] avisos, TrichesMEP.Hidro.Core.Shafts.AlturasDoPavimento alturasDoAnalisado, TrichesMEP.Hidro.Core.Shafts.AlturasDoPavimento alturasDoAbaixo)
 TrichesMEP.Hidro.Core.Shafts.ResultadoDaAnalise method public TrichesMEP.Hidro.Core.Shafts.ResultadoDaAnalise ComInseridos(System.Collections.Generic.IReadOnlyDictionary`2[TrichesMEP.Hidro.Core.Shafts.LocalAnalisado,System.String] codigos)
@@ -1367,6 +1380,21 @@ TrichesMEP.Hidro.Core.Shafts.TextoDeShafts method public static System.String Pa
 TrichesMEP.Hidro.Core.Shafts.TextoDeShafts method public static System.String PrimeiraLinha(System.Exception falha)
 TrichesMEP.Hidro.Core.Shafts.TextoDeShafts method public static TrichesMEP.Hidro.Core.Shafts.SituacaoDoShaft SituacaoDe(System.String texto)
 TrichesMEP.Hidro.Core.Shafts.TextoDeShafts type abstract sealed extends System.Object
+TrichesMEP.Hidro.Core.Shafts.TipoDePeca field public System.Int32 value__
+TrichesMEP.Hidro.Core.Shafts.TipoDePeca field public static TrichesMEP.Hidro.Core.Shafts.TipoDePeca Bacia = 5
+TrichesMEP.Hidro.Core.Shafts.TipoDePeca field public static TrichesMEP.Hidro.Core.Shafts.TipoDePeca Bancada = 8
+TrichesMEP.Hidro.Core.Shafts.TipoDePeca field public static TrichesMEP.Hidro.Core.Shafts.TipoDePeca Banheira = 7
+TrichesMEP.Hidro.Core.Shafts.TipoDePeca field public static TrichesMEP.Hidro.Core.Shafts.TipoDePeca Box = 9
+TrichesMEP.Hidro.Core.Shafts.TipoDePeca field public static TrichesMEP.Hidro.Core.Shafts.TipoDePeca Chuveiro = 1
+TrichesMEP.Hidro.Core.Shafts.TipoDePeca field public static TrichesMEP.Hidro.Core.Shafts.TipoDePeca Lavadora = 4
+TrichesMEP.Hidro.Core.Shafts.TipoDePeca field public static TrichesMEP.Hidro.Core.Shafts.TipoDePeca Lavatorio = 6
+TrichesMEP.Hidro.Core.Shafts.TipoDePeca field public static TrichesMEP.Hidro.Core.Shafts.TipoDePeca Nenhuma = 0
+TrichesMEP.Hidro.Core.Shafts.TipoDePeca field public static TrichesMEP.Hidro.Core.Shafts.TipoDePeca Pia = 2
+TrichesMEP.Hidro.Core.Shafts.TipoDePeca field public static TrichesMEP.Hidro.Core.Shafts.TipoDePeca Tanque = 3
+TrichesMEP.Hidro.Core.Shafts.TipoDePeca implements System.IComparable
+TrichesMEP.Hidro.Core.Shafts.TipoDePeca implements System.IConvertible
+TrichesMEP.Hidro.Core.Shafts.TipoDePeca implements System.IFormattable
+TrichesMEP.Hidro.Core.Shafts.TipoDePeca type sealed extends System.Enum
 TrichesMEP.Hidro.Core.Shafts.TipoLido field public System.Int32 value__
 TrichesMEP.Hidro.Core.Shafts.TipoLido field public static TrichesMEP.Hidro.Core.Shafts.TipoLido Barra = 10
 TrichesMEP.Hidro.Core.Shafts.TipoLido field public static TrichesMEP.Hidro.Core.Shafts.TipoLido Escada = 7

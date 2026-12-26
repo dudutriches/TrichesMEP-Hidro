@@ -251,6 +251,110 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal(esperada, RegrasDaLeitura.SemParte(referencia));
         }
 
+        [Theory]
+        [InlineData(TipoDePeca.Lavatorio, "1234", "ARQ", "Lavatório 1234 (ARQ)")]
+        [InlineData(TipoDePeca.Box, "9", null, "Vidro de box 9")]
+        [InlineData(TipoDePeca.Chuveiro, "7", null, "Chuveiro 7")]
+        public void ReferenciaDaPecaDizOQueElaEh(TipoDePeca peca, string id, string fonte, string esperada)
+        {
+            Assert.Equal(esperada, RegrasDaLeitura.Referencia(peca, id, fonte));
+        }
+
+        // Peça
+
+        /// <param name="daCategoria">Nulo na categoria que a análise não lê, como a da louça.</param>
+        private static TipoDePeca Peca(TipoLido? daCategoria, string classe, string nome) =>
+            RegrasDaLeitura.Peca(PapelDaFonte.Arq, daCategoria, classe, nome, null);
+
+        [Theory]
+        [InlineData(PapelDaFonte.Arq, TipoDePeca.Chuveiro)]
+        [InlineData(PapelDaFonte.ArqEEst, TipoDePeca.Chuveiro)]
+        [InlineData(PapelDaFonte.Est, TipoDePeca.Nenhuma)] // lá, o modelo genérico é obstáculo com qualquer nome
+        [InlineData(PapelDaFonte.Ignorar, TipoDePeca.Nenhuma)]
+        public void PecaSoEmFonteDeArquitetura(PapelDaFonte papel, TipoDePeca esperada)
+        {
+            Assert.Equal(esperada, RegrasDaLeitura.Peca(papel, TipoLido.Generico, null, "Chuveiro", null));
+            Assert.Equal(esperada, RegrasDaLeitura.Peca(papel, null, "IfcFlowTerminal", "123456", "Chuveiro"));
+        }
+
+        [Theory]
+        [InlineData(TipoLido.Vao, null)]
+        [InlineData(TipoLido.Parede, null)]
+        [InlineData(TipoLido.Generico, "IfcDoor")]
+        [InlineData(TipoLido.Generico, "IfcWall")]
+        public void VaoEParedeSoReconhecemBox(TipoLido daCategoria, string classe)
+        {
+            Assert.Equal(TipoDePeca.Nenhuma, Peca(daCategoria, classe, "Porta do tanque"));
+            Assert.Equal(TipoDePeca.Box, Peca(daCategoria, classe, "Box de vidro"));
+        }
+
+        [Theory]
+        [InlineData(TipoLido.Piso, null)]
+        [InlineData(TipoLido.Generico, "IfcSlab")]
+        public void PisoComBoxNoNomeContinuaPiso(TipoLido daCategoria, string classe)
+        {
+            Assert.Equal(TipoDePeca.Nenhuma, Peca(daCategoria, classe, "Porcelanato box"));
+        }
+
+        [Fact]
+        public void ForroEscadaEstruturaTelhadoEVagaNaoSaoPeca()
+        {
+            Assert.All(TodosOsTipos.Except(new[] { TipoLido.Generico, TipoLido.Vao, TipoLido.Parede }), daCategoria =>
+            {
+                Assert.Equal(TipoDePeca.Nenhuma, Peca(daCategoria, null, "Box"));
+                Assert.Equal(TipoDePeca.Nenhuma, Peca(daCategoria, null, "Chuveiro"));
+            });
+        }
+
+        [Fact]
+        public void ClasseDeRedeNaoEscondeAPeca()
+        {
+            Assert.Equal(TipoDePeca.Tanque, Peca(null, "IfcDistributionElement", "Tanque"));
+            Assert.Equal(TipoDePeca.Tanque, Peca(TipoLido.Generico, "IfcDistributionElement", "Tanque"));
+        }
+
+        [Theory]
+        [InlineData("IfcOpeningElement")]
+        [InlineData("IFCOPENINGELEMENT")]
+        [InlineData("IfcSpace")]
+        [InlineData("IFCSPACE")]
+        public void VazioEAmbienteNaoSaoPeca(string classe)
+        {
+            Assert.Equal(TipoDePeca.Nenhuma, Peca(null, classe, "Chuveiro"));
+            Assert.Equal(TipoDePeca.Nenhuma, Peca(TipoLido.Generico, classe, "Chuveiro"));
+        }
+
+        private static readonly RegiaoEmPlanta Corpo = new RegiaoEmPlanta(PredioFicticio.Retangulo(0, 0, 300, 300));
+
+        [Fact]
+        public void PecaEDoPavimentoDoMeioDaAlturaDela()
+        {
+            const double acimaMm = NivelMm + 3000;
+            PecaLida ComOMeioEm(double meioMm) =>
+                new PecaLida(TipoDePeca.Chuveiro, Corpo, meioMm - 100, meioMm + 100, "Chuveiro 1");
+            PecaLida noNivel = ComOMeioEm(NivelMm), abaixoDele = ComOMeioEm(NivelMm - 1), noDeCima = ComOMeioEm(acimaMm);
+
+            Assert.Equal(new[] { noNivel }, PecaLida.DoPavimento(new[] { noNivel, abaixoDele, noDeCima }, NivelMm, acimaMm));
+            // no nível a menos do ruído, a peça nem some nem conta nos dois pavimentos
+            PecaLida[] comRuido = { ComOMeioEm(acimaMm - Ruido), ComOMeioEm(acimaMm + Ruido) };
+            Assert.Empty(PecaLida.DoPavimento(comRuido, NivelMm, acimaMm));
+            Assert.Equal(comRuido, PecaLida.DoPavimento(comRuido, acimaMm, acimaMm + 3000));
+        }
+
+        [Fact]
+        public void PecaLidaRecusaOQueNaoTemTipoCorpoNemAltura()
+        {
+            void AssertRecusa(TipoDePeca tipo, RegiaoEmPlanta corpo, double fundoMm, double topoMm) =>
+                Assert.Throws<ArgumentException>(() => new PecaLida(tipo, corpo, fundoMm, topoMm, "Chuveiro 1"));
+
+            AssertRecusa(TipoDePeca.Nenhuma, Corpo, 0, 900);
+            AssertRecusa(TipoDePeca.Chuveiro, null, 0, 900);
+            AssertRecusa(TipoDePeca.Chuveiro, Corpo, 900, 899);
+            AssertRecusa(TipoDePeca.Chuveiro, Corpo, double.NaN, 900);
+            AssertRecusa(TipoDePeca.Chuveiro, Corpo, 0, double.PositiveInfinity);
+            Assert.Null(Record.Exception(() => new PecaLida(TipoDePeca.Chuveiro, Corpo, 900, 900, "Chuveiro 1")));
+        }
+
         // Vaga
 
         [Theory]
