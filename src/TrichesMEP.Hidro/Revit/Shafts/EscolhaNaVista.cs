@@ -110,8 +110,16 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             return (dosTubos.Concat(dosPontos).ToList(), avisos);
         }
 
-        internal IReadOnlyList<RegiaoEmPlanta> Regioes(PapelDaRegiao papel) =>
-            _regioes[papel].SelectMany(id => Areas((FilledRegion)_doc.GetElement(id))).ToList();
+        internal IReadOnlyList<RegiaoEmPlanta> Regioes(PapelDaRegiao papel) => PorPlanta(papel).Select(par => par.Area).ToList();
+
+        /// <summary>As áreas das regiões, cada uma com o nível da planta em que a região foi desenhada, e não o da vista aberta. Nulo quando
+        /// a vista dela não tem nível.</summary>
+        internal IReadOnlyList<(int? NivelDaPlanta, RegiaoEmPlanta Area)> PorPlanta(PapelDaRegiao papel) =>
+            _regioes[papel].Select(id => (FilledRegion)_doc.GetElement(id)).SelectMany(regiao =>
+            {
+                int? nivel = (_doc.GetElement(regiao.OwnerViewId) as View)?.GenLevel?.Id.IntegerValue;
+                return Areas(regiao).Select(area => (nivel, area));
+            }).ToList();
 
         private bool PedirRegioes(PapelDaRegiao papel) => NaPlanta(() => Somar(_regioes[papel],
             Ids(SelecaoMep.PedirVarios(_ui, new Filtro(e => e is FilledRegion),

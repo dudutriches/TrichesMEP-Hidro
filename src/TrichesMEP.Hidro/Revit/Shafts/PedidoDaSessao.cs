@@ -20,6 +20,8 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         private readonly List<string> _saidas = new List<string>(); // das escolhas, até a análise que as leva nos avisos
         private IReadOnlyList<FonteDoModelo> _fontes;
         private IReadOnlyList<PapelDaFonte> _sugeridos;
+        // Quem é pavimento com cada escolha de papéis. Nula depois de o modelo ou as fontes mudarem: os pisos são lidos de novo.
+        private Func<IReadOnlyDictionary<string, PapelDaFonte>, IReadOnlyCollection<int>> _contados;
         private LeituraDaSessao _leitura; // nula antes da primeira, na cancelada e depois de o modelo mudar
         private LeituraDaSessao _doPedido; // a do último pedido montado
 
@@ -43,26 +45,33 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         {
             ViewPlan planta = Planta;
             MostrarFontes(FontesDoModelo.Ler(_doc, planta));
-            List<Level> pavimentos = ColetorDoPavimento
-                .Pavimentos(_fontes.Zip(_sugeridos, (fonte, papel) => (fonte, papel)).ToList(), planta).ToList();
-            int daVista = pavimentos.FindIndex(nivel => nivel.Id == planta.GenLevel.Id);
-            MostrarNiveis(Niveis(), planta.GenLevel.Id.IntegerValue,
-                pavimentos.ElementAtOrDefault(daVista + 1)?.Id.IntegerValue,
-                pavimentos.ElementAtOrDefault(daVista - 1)?.Id.IntegerValue);
+            MostrarPavimentos(_fontes);
+            List<int?> pavimentos = _contados(_fontes.Zip(_sugeridos, (fonte, papel) => (fonte.Id, Papel: papel))
+                .ToDictionary(par => par.Id, par => par.Papel)).Select(id => (int?)id).ToList();
+            int daVista = pavimentos.IndexOf(planta.GenLevel.Id.IntegerValue);
+            MostrarNiveis(Niveis(), planta.GenLevel.Id.IntegerValue, pavimentos.ElementAtOrDefault(daVista + 1),
+                pavimentos.ElementAtOrDefault(daVista - 1));
         }
 
         /// <summary>Lê o que mudou desde a última leitura e mostra na janela as alturas lidas e as escolhas.</summary>
         internal void Ler()
         {
-            var niveis = NiveisEscolhidos(Escolhas);
-            IReadOnlyList<(Level Nivel, Level Acima)> pavimentos = LeituraDaSessao.DaAnalise(niveis);
+            EscolhasDoUsuario pedidas = Escolhas;
+            var niveis = NiveisEscolhidos(pedidas);
             IReadOnlyList<(FonteDoModelo Fonte, PapelDaFonte Papel)> fontes = Fontes();
+            MostrarPavimentos(fontes.Select(par => par.Fonte).ToList());
+            EscolhasDoUsuario escolhas = Escolhas; // com os níveis e os pavimentos de agora
+            // O pavimento da saída pode não existir mais. Sem ela, a análise seria outra, que o usuário não pediu.
+            if (pedidas.Saida != null && escolhas.Saida == null) throw new InvalidOperationException(NiveisEFontes.SaidaPerdida);
+            List<Level> maisAbaixo = CaminhoDaSessao.MaisAbaixo(escolhas.Conferidos, escolhas.PavimentoDaSaida)
+                .Select(id => (Level)_doc.GetElement(new ElementId(id))).ToList();
+            IReadOnlyList<(Level Nivel, Level Acima)> pavimentos = LeituraDaSessao.DaAnalise(niveis, maisAbaixo);
             if (_leitura == null || !_leitura.Serve(pavimentos, fontes))
             {
-                Esquecer(); // cancelada, não sobra nenhuma
+                EsquecerLeitura(); // cancelada, não sobra nenhuma
                 _leitura = LerDoModelo(niveis, pavimentos, fontes);
             }
-            _leitura = _leitura.Para(niveis);
+            _leitura = _leitura.Para(niveis).AteASaida(escolhas.Saida, maisAbaixo);
             _janela.MostrarAlturas(_leitura.AlturasDoAnalisado, _leitura.AlturasDoAbaixo);
             MostrarEscolhas();
         }
@@ -81,11 +90,17 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             EscolhasDoUsuario escolhas = Escolhas;
             var (prumadas, avisosDasPrumadas) =
                 _escolha.Prumadas(_leitura.Acima.ProjectElevation, escolhas.DeclividadePercentual);
+            IReadOnlyList<RegiaoEmPlanta> semTubo = _escolha.Regioes(PapelDaRegiao.SemTubo);
+            CaminhoDaDescida descida = _leitura.Saida == null ? null : CaminhoDaSessao.Montar(_leitura.Saida, _leitura.Atravessados,
+                _escolha.PorPlanta(PapelDaRegiao.SemShaft), semTubo);
+            // Na descida, a região e a vaga de cada pavimento já estão no dele.
+            IEnumerable<RegiaoEmPlanta> semShaft = descida == null ? _escolha.Regioes(PapelDaRegiao.SemShaft).Concat(Vagas())
+                : descida.Analisado.AreasSemShaft.Concat(descida.Analisado.Vagas);
             var pedido = new PedidoDeAnalise(_leitura.DoAnalisado.Pavimento, _leitura.DoAbaixo?.Pavimento,
                 escolhas.AlturasDoAnalisado, escolhas.AlturasDoAbaixo, prumadas, escolhas.Dimensoes, escolhas.DescidaDaCurvaMm,
-                _escolha.Regioes(PapelDaRegiao.SemShaft).Concat(Vagas()).ToList(), _escolha.Regioes(PapelDaRegiao.SemTubo),
-                _escolha.Regioes(PapelDaRegiao.Destino), FamiliaShaft.Existentes(_doc, _leitura.Analisado), _escolha.MeusPontos,
-                _leitura.Pendencias, _leitura.Avisos.Concat(avisosDasPrumadas).Concat(_saidas).ToList());
+                semShaft.ToList(), semTubo, _escolha.Regioes(PapelDaRegiao.Destino),
+                FamiliaShaft.Existentes(_doc, _leitura.Analisado), _escolha.MeusPontos, _leitura.Pendencias,
+                _leitura.Avisos.Concat(avisosDasPrumadas).Concat(_saidas).ToList(), descida);
             _saidas.Clear();
             _doPedido = _leitura;
             return (pedido, _leitura.Analisado.Id, _leitura.Abaixo?.Id);
@@ -117,8 +132,14 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             _janela.MostrarMensagem(mensagem.Length == 0 ? null : mensagem);
         }
 
-        /// <summary>O modelo mudou: a leitura não vale mais, nem as alturas e as vagas dela na janela.</summary>
+        /// <summary>O modelo mudou: a leitura não vale mais, nem as alturas e as vagas dela na janela, nem quem é pavimento.</summary>
         internal void Esquecer()
+        {
+            _contados = null;
+            EsquecerLeitura();
+        }
+
+        private void EsquecerLeitura()
         {
             _leitura = null;
             _janela.MostrarAlturas(null, null);
@@ -153,8 +174,9 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                     .ThenBy(nivel => nivel.Id.IntegerValue).ToList();
         }
 
-        private void MostrarNiveis(List<Level> niveis, int analisado, int? acima, int? abaixo) =>
-            _janela.MostrarNiveis(niveis.Select(nivel => (nivel.Id.IntegerValue, nivel.Name)).ToList(), analisado, acima, abaixo);
+        private void MostrarNiveis(List<Level> niveis, int analisado, int? acima, int? abaixo) => _janela.MostrarNiveis(
+            niveis.Select(nivel => (nivel.Id.IntegerValue, nivel.Name, ColetorDoPavimento.CotaMm(nivel))).ToList(), analisado, acima,
+            abaixo);
 
         // Os papéis vêm da janela, pelo id. A fonte que ela não mostra, a de opção secundária, fica com o sugerido.
         private IReadOnlyList<(FonteDoModelo Fonte, PapelDaFonte Papel)> Fontes()
@@ -166,8 +188,16 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                 (fonte, papeis.TryGetValue(fonte.Id, out PapelDaFonte papel) ? papel : _sugeridos[i])).ToList();
         }
 
+        private void MostrarPavimentos(IReadOnlyList<FonteDoModelo> fontes)
+        {
+            if (_contados != null) return;
+            _contados = ColetorDoPavimento.Pavimentos(fontes, Planta);
+            _janela.MostrarPavimentos(_contados);
+        }
+
         private void MostrarFontes(IReadOnlyList<FonteDoModelo> fontes)
         {
+            _contados = null;
             _fontes = fontes;
             _sugeridos = FontesDoModelo.Sugerir(fontes);
             IReadOnlyList<string> nomes = FontesDoModelo.Nomes(fontes);
@@ -191,14 +221,14 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             }
         }
 
-        // Sem destino, a prumada continua descendo pelo pavimento de baixo, e a vaga de lá conta. Com ele, o tubo corre no teto
+        // Sem destino, a prumada continua descendo, e contam as vagas de cada pavimento que ela atravessa. Com ele, o tubo corre no teto
         // de baixo.
         private IReadOnlyList<RegiaoEmPlanta> Vagas()
         {
             if (_leitura == null) return Array.Empty<RegiaoEmPlanta>();
             bool comDestino = _escolha.Quantas(PapelDaRegiao.Destino) > 0;
-            return comDestino || _leitura.DoAbaixo == null ? _leitura.DoAnalisado.Vagas
-                : _leitura.DoAnalisado.Vagas.Concat(_leitura.DoAbaixo.Vagas).ToList();
+            return comDestino ? _leitura.DoAnalisado.Vagas
+                : _leitura.Atravessados.SelectMany(pavimento => pavimento.Lido.Vagas).ToList();
         }
     }
 }

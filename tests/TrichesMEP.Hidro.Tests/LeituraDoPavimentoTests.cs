@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.Serialization;
 using System.Text.RegularExpressions;
+using System.Threading;
 using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.Shafts;
 using Xunit;
@@ -193,6 +194,129 @@ namespace TrichesMEP.Hidro.Tests
 
             Assert.Equal(new[] { 7, 6 }, Posicoes(Par(8), Par(7)));
             Assert.Equal(new[] { 0 }, Posicoes(Par(1)));
+        }
+
+        /// <summary>Com os pisos já lidos, a janela pergunta quem é pavimento a cada troca de papel, sem voltar ao Revit.</summary>
+        [Fact]
+        public void PavimentosSeguemOsPapeis()
+        {
+            MethodInfo contados = Tipo("ColetorDoPavimento").GetMethod("Contados", Interno);
+            var niveis = new[] { (20, 0d), (10, 0d), (30, 3000d), (40, -3000d) }; // o da vista vem primeiro
+            ILookup<string, (double TopoMm, double AreaM2)> pisos =
+                new[] { (Fonte: "a", TopoMm: 3000d), (Fonte: "e", TopoMm: -3000d) }.ToLookup(p => p.Fonte, p => (p.TopoMm, 50d));
+            IReadOnlyList<int> Contados(PapelDaFonte daArquitetura, PapelDaFonte daEstrutura) => (IReadOnlyList<int>)contados.Invoke(null,
+                new object[] { niveis, 0d, pisos, new Dictionary<string, PapelDaFonte> { ["a"] = daArquitetura, ["e"] = daEstrutura } });
+
+            Assert.Equal(new[] { 40, 20, 30 }, Contados(PapelDaFonte.Arq, PapelDaFonte.Est)); // na cota do 10, fica o da vista
+            Assert.Equal(new[] { 20, 30 }, Contados(PapelDaFonte.Arq, PapelDaFonte.Ignorar));
+            Assert.Equal(new[] { 20 }, Contados(PapelDaFonte.Ignorar, PapelDaFonte.Ignorar));
+        }
+
+        /// <summary>O nível de cima de cada pavimento é o anterior da descida. O que só tem o esgoto no teto também é lido: a transição do
+        /// último pavimento o tem em "De baixo" e, sem ele, a volta ao tipo leria tudo de novo.</summary>
+        [Fact]
+        public void LeituraDoTipoServeATransicaoDeCadaPavimento()
+        {
+            MethodInfo daAnalise = Tipo("LeituraDaSessao").GetMethod("DaAnalise", Interno).MakeGenericMethod(typeof(string));
+            MethodInfo maisAbaixo = Tipo("CaminhoDaSessao").GetMethod("MaisAbaixo", Interno);
+            string[] Pedidos(int analisado, int? deBaixo, int[] conferidos, int? daSaida)
+            {
+                var ids = (IEnumerable<int>)maisAbaixo.Invoke(null, new object[] { conferidos, daSaida });
+                var pares = (IEnumerable<(string Nivel, string Acima)>)daAnalise.Invoke(null, new object[]
+                    { ($"{analisado}", $"{analisado + 1}", deBaixo?.ToString()), ids.Select(id => $"{id}").ToList() });
+                return pares.Select(par => $"{par.Nivel} sob {par.Acima}").ToArray();
+            }
+
+            string[] doTipo = Pedidos(8, 7, new[] { 7, 6 }, 5);
+            Assert.Equal(new[] { "8 sob 9", "7 sob 8", "6 sob 7", "5 sob 6" }, doTipo);
+            Assert.Subset(new HashSet<string>(doTipo), new HashSet<string>(Pedidos(7, 6, new[] { 6 }, 5)));
+            Assert.Subset(new HashSet<string>(doTipo), new HashSet<string>(Pedidos(6, 5, new int[0], 5)));
+            Assert.Equal(doTipo, Pedidos(8, 7, new[] { 7, 6, 5 }, null)); // no solo, sob o 5
+            Assert.Equal(new[] { "8 sob 9", "7 sob 8" }, Pedidos(8, 7, new int[0], 7));
+            Assert.Equal(new[] { "8 sob 9", "7 sob 8" }, Pedidos(8, 7, new int[0], null)); // sem a saída
+            Assert.Equal(new[] { "8 sob 9" }, Pedidos(8, null, new int[0], null));
+        }
+
+        [Fact]
+        public void PrumadaNaoAtravessaOPavimentoQueSoTemOEsgotoNoTeto()
+        {
+            MethodInfo atravessados = Tipo("CaminhoDaSessao").GetMethod("Atravessados", Interno).MakeGenericMethod(typeof(int));
+            IReadOnlyList<int> Atravessados(SaidaDoEsgoto saida, params int[] daAnalise) =>
+                (IReadOnlyList<int>)atravessados.Invoke(null, new object[] { daAnalise, saida });
+
+            Assert.Equal(new[] { 8, 7, 6 }, Atravessados(new SaidaDoEsgoto("5", 0, noSolo: false), 8, 7, 6, 5));
+            Assert.Equal(new[] { 8 }, Atravessados(new SaidaDoEsgoto("7", 0, noSolo: false), 8, 7));
+            Assert.Equal(new[] { 8, 7, 6, 5 }, Atravessados(new SaidaDoEsgoto("5", 0, noSolo: true), 8, 7, 6, 5));
+            Assert.Equal(new[] { 8, 7 }, Atravessados(null, 8, 7));
+        }
+
+        /// <summary>O 8 é o analisado, e o 9 não é do caminho.</summary>
+        [Theory]
+        [InlineData(8, "7 6", 8)]
+        [InlineData(6, "7 6", 6)]
+        [InlineData(9, "7 6", 8)]
+        [InlineData(null, "7 6", 8)]
+        [InlineData(6, "", 8)] // sem a saída
+        public void SemShaftValeNoPavimentoDaPlanta(int? nivelDaPlanta, string conferidos, int esperado)
+        {
+            List<int> ids = conferidos.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToList();
+
+            Assert.Equal(esperado,
+                Tipo("CaminhoDaSessao").GetMethod("PavimentoDaRegiao", Interno).Invoke(null, new object[] { nivelDaPlanta, 8, ids }));
+        }
+
+        /// <summary>A vaga é do pavimento em que foi lida; "Sem shaft", do da planta dela; "Sem shaft e sem tubo", de todos.</summary>
+        [Fact]
+        public void CadaPavimentoDoCaminhoLevaOQueEDele()
+        {
+            RegiaoEmPlanta Regiao(int numero) => new RegiaoEmPlanta(Retangulo(200 * numero, 0, 200 * numero + 100, 100));
+            RegiaoEmPlanta[] vagas = { Regiao(1), Regiao(2) }, semTubo = { Regiao(3) };
+            var semShaft = new (int?, RegiaoEmPlanta Area)[] { (7, Regiao(4)), (8, Regiao(5)), (9, Regiao(6)), (null, Regiao(7)) };
+            var saida = new SaidaDoEsgoto("Tipo 6", 18000, noSolo: false);
+            Type lido = Tipo("LeituraDoPavimento");
+            Array pavimentos = Array.CreateInstance(typeof(ValueTuple<,,>).MakeGenericType(typeof(int), typeof(string), lido), 2);
+            for (int i = 0; i < 2; i++)
+            {
+                object leitura = Criar(lido, new PavimentoLido(24000 - 3000 * i, 27000 - 3000 * i, new Prisma[0]), new[] { vagas[i] },
+                    new PecaLida[0], new string[0]);
+                pavimentos.SetValue(Activator.CreateInstance(pavimentos.GetType().GetElementType(), 8 - i, $"Tipo {8 - i}", leitura), i);
+            }
+
+            var caminho = (CaminhoDaDescida)Tipo("CaminhoDaSessao").GetMethod("Montar", Interno)
+                .Invoke(null, new object[] { saida, pavimentos, semShaft, semTubo });
+
+            Assert.Equal(("Tipo 8", 24000d), (caminho.Analisado.Nome, caminho.Analisado.Pavimento.NivelMm));
+            Assert.Equal(new[] { semShaft[1].Area, semShaft[2].Area, semShaft[3].Area }, caminho.Analisado.AreasSemShaft);
+            Assert.Equal(new[] { vagas[0] }, caminho.Analisado.Vagas);
+            PavimentoDaDescida deBaixo = Assert.Single(caminho.Pavimentos);
+            Assert.Equal(("Tipo 7", 21000d), (deBaixo.Nome, deBaixo.Pavimento.NivelMm));
+            Assert.Equal(new[] { semShaft[0].Area }, deBaixo.AreasSemShaft);
+            Assert.Equal(new[] { vagas[1] }, deBaixo.Vagas);
+            Assert.Equal(semTubo, caminho.AreasSemTubo);
+            Assert.Same(saida, caminho.Saida);
+        }
+
+        /// <summary>O painel solto ao lado do chuveiro não separa nada, e é o vidro dele. A vaga e o resto da leitura ficam.</summary>
+        [Fact]
+        public void VidroDoChuveiroPassaDasPortasEJanelasAsPecas()
+        {
+            var painel = new Prisma("Porta ou janela 41 (ARQ)", CategoriaDoPrisma.PortaOuJanela,
+                new RegiaoEmPlanta(Retangulo(0, 0, 1000, 10)), 12000, 14000);
+            var chuveiro = new PecaLida(TipoDePeca.Chuveiro, new RegiaoEmPlanta(Retangulo(400, 500, 600, 700)), 14000, 14100,
+                "Chuveiro 7 (ARQ)");
+            RegiaoEmPlanta[] vagas = { new RegiaoEmPlanta(Retangulo(5000, 0, 7500, 5000)) };
+            Type classe = Tipo("LeituraDoPavimento");
+            object lido = Criar(classe, new PavimentoLido(12000, 15000, new[] { painel }), vagas, new[] { chuveiro },
+                new[] { painel.Referencia });
+
+            object separado = Tipo("ColetorDoPavimento").GetMethod("SemVidroDeBox", Interno)
+                .Invoke(null, new[] { lido, CancellationToken.None });
+
+            object Valor(string propriedade) => classe.GetProperty(propriedade, Interno).GetValue(separado);
+            Assert.Empty(((PavimentoLido)Valor("Pavimento")).Elementos);
+            Assert.Equal(new[] { TipoDePeca.Chuveiro, TipoDePeca.Box },
+                ((IReadOnlyList<PecaLida>)Valor("Pecas")).Select(peca => peca.Tipo));
+            Assert.Same(vagas, Valor("Vagas"));
         }
 
         /// <summary>As peças são de toda a leitura, e cada pavimento fica só com as dele.</summary>

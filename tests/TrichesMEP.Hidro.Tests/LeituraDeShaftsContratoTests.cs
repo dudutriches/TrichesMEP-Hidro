@@ -17,8 +17,8 @@ namespace TrichesMEP.Hidro.Tests
     {
         private const BindingFlags Interno = BindingFlags.Static | BindingFlags.NonPublic;
 
-        private static readonly string Leitura = string.Concat(Directory.GetFiles(
-            Path.Combine(Repositorio.Raiz, "src", "TrichesMEP.Hidro", "Revit", "Shafts"), "*.cs").Select(File.ReadAllText));
+        private static readonly string Pasta = Path.Combine(Repositorio.Raiz, "src", "TrichesMEP.Hidro", "Revit", "Shafts");
+        private static readonly string Leitura = string.Concat(Directory.GetFiles(Pasta, "*.cs").Select(File.ReadAllText));
 
         /// <summary>Uma passada por fonte serve a todos: ler a torre de 15 pavimentos um a um percorreria cada vínculo 15 vezes.</summary>
         [Fact]
@@ -85,6 +85,28 @@ namespace TrichesMEP.Hidro.Tests
 
             Assert.NotEmpty(notas);
             Assert.All(notas, nota => Assert.EndsWith(", _tocados);", nota));
+        }
+
+        /// <summary>Com a torre inteira lida, a tela e o pedido levam só as notas dos pavimentos que a análise pede. No leitor, os que o
+        /// elemento toca são marcados antes de qualquer nota dele: num lugar para os elementos, no outro para os vãos.</summary>
+        [Fact]
+        public void NotasDaSessaoSaoDosPavimentosDaAnalise()
+        {
+            string daSessao = File.ReadAllText(Path.Combine(Pasta, "LeituraDaSessao.cs"));
+            string doLeitor = File.ReadAllText(Path.Combine(Pasta, "LeitorDoPavimento.cs"));
+
+            Assert.Contains("_lidos.PendenciasDos(_daAnalise)", daSessao);
+            Assert.Contains("_lidos.AvisosDos(_daAnalise)", daSessao);
+            Assert.Equal(2, Regex.Matches(doLeitor, Regex.Escape("_tocados = Posicoes(onde);")).Count);
+        }
+
+        /// <summary>Sem o Revit, a leitura não roda: aqui se confere que cada pavimento passa pela separação do vidro de box, e que o nível
+        /// da região é o da planta em que ela foi desenhada, e não o da vista aberta.</summary>
+        [Fact]
+        public void OVidroDeBoxEONivelDaRegiaoSaemDaLeitura()
+        {
+            Assert.Contains("leitor.Concluir().Select(lido => SemVidroDeBox(lido, cancelar))", Leitura);
+            Assert.Contains("(_doc.GetElement(regiao.OwnerViewId) as View)?.GenLevel", Leitura);
         }
 
         /// <summary>O log sai da máquina do usuário quando ele pede ajuda.</summary>
