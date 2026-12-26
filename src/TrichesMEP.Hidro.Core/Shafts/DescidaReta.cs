@@ -96,7 +96,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             List<TuboPedido> naConta = tubos.Where(t => EntraNaConta(t.Rede, ventilacaoAte)).ToList();
             // O obrigatório entra sempre: o lugar dele fica guardado, mesmo quando vem depois na lista.
             List<double> externosMm = naConta.Where(t => !t.SoSeCouber).Select(t => t.ExternoMm).ToList();
-            if (externosMm.Sum() > shaft.Dimensoes.LarguraMm + Medida.Epsilon)
+            // A conta de DimensoesDoShaft.DoTuboABordaMm, com que a análise recusa antes: 0,001 mm em cada folga.
+            if ((shaft.Dimensoes.LarguraMm - externosMm.Sum()) / (externosMm.Count + 1) < -Medida.Epsilon)
                 throw new ArgumentException("Os tubos obrigatórios não cabem no shaft, nem encostados.", nameof(tubos));
             List<TuboPedido> entram = new List<TuboPedido>(), deFora = new List<TuboPedido>();
             foreach (TuboPedido tubo in naConta)
@@ -160,11 +161,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
             pavimento.LajesDoPiso.Count > 0 && !pavimento.SobreOPiso(
                 shaft.Recuado(GeradorDeCandidatos.RecuoDeContatoMm, GeradorDeCandidatos.RecuoDeContatoMm), aberturaConta: true);
 
-        /// <summary>Até o mais baixo do caminho com aparelho a até 3 m do shaft. A bancada e o vidro de box não são aparelhos.</summary>
+        /// <summary>Até o mais baixo do caminho com aparelho a até 3 m do shaft.</summary>
         private static int PavimentosComVentilacao(LocalDeShaft shaft, CaminhoDaDescida caminho)
         {
             var lados = new RegiaoEmPlanta(shaft.Retangulo).Lados.ToList();
-            bool TemAparelho(PavimentoDaDescida pavimento) => pavimento.Pecas.Any(p => !(p.Tipo is TipoDePeca.Bancada or TipoDePeca.Box) &&
+            bool TemAparelho(PavimentoDaDescida pavimento) => pavimento.Pecas.Any(p => p.EhAparelho &&
                 lados.Any(l => p.Corpo.Cobre(l.De, l.Ate, AparelhoPertoMm + Medida.Epsilon)));
             for (int ate = caminho.Pavimentos.Count; ate > 0; ate--)
                 if (TemAparelho(caminho.Pavimentos[ate - 1])) return ate;

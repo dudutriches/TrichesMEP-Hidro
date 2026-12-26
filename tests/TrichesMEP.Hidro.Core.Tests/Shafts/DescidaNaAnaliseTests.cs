@@ -169,6 +169,16 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 Assert.Throws<InvalidOperationException>(() => Analisar(ComLargura(363.1))).Message);
         }
 
+        [Theory]
+        [InlineData(211.597)] // 0,001 mm a menos em cada uma das três folgas: a análise ainda aceita
+        [InlineData(211.6)]
+        public void AMedidaQueAAnaliseAceitaTemDescida(double larguraMm)
+        {
+            PrumadaDeEntrada[] prumadas = { Prumada(RedeDaPrumada.Esgoto), Prumada(RedeDaPrumada.Servico, externoMm: 101.6) };
+            Assert.True(NoFundo(Analisar(Pedido(Torre.Caminho(), prumadas: prumadas, dimensoes: new DimensoesDoShaft(larguraMm, 110))))
+                .Descida.ChegaAoFim);
+        }
+
         [Fact]
         public void DestinoDispensaADescida()
         {
