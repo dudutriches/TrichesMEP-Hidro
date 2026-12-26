@@ -148,11 +148,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             string foraDe = !noContorno ? "laje do pavimento" : !_analisado.SobOTeto(contato) ? "laje do teto" : null;
             if (foraDe != null) return new VerificacaoDoLocal(MotivoDeDescarte.ForaDaLaje, foraDe, jaInserido, avisos);
             var impedimento = PrimeiroImpedimento(local);
-            // Com a folga já até a borda, nas duas direções, nenhuma peça de fora do shaft fica perto do tubo.
-            DimensoesDoShaft tamanhoQueResolve = impedimento.Motivo == MotivoDeDescarte.SemFolga ? DimensoesDoShaft.MenorQueEncosta(_prumadas)
-                : impedimento.SoNaDescida ? MaisFundoSemImpedimento(local) : null;
             return new VerificacaoDoLocal(impedimento.Motivo, impedimento.Referencia, jaInserido, avisos,
-                tamanhoQueResolve: tamanhoQueResolve,
+                tamanhoQueResolve: impedimento.SoNaDescida ? TamanhoQueResolve(local, impedimento.Motivo) : null,
                 noMeioDoPavimento: impedimento.Motivo == MotivoDeDescarte.Obstruido && impedimento.SoNaDescida);
         }
 
@@ -171,22 +168,33 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return _impedimentos.FirstOrDefault(i => i.Regiao.Sobrepoe(i.SoNaDescida ? descida : contato));
         }
 
-        /// <summary>O tamanho em que o mesmo lugar passa. Encostado na face, o shaft mais fundo leva os tubos para a frente, longe
-        /// da peça que está atrás deles; com mais largura, eles continuam na mesma linha. Solto, ele cresce para os dois lados, e
-        /// nenhum tamanho resolve. Nulo quando nada resolve.</summary>
-        private DimensoesDoShaft MaisFundoSemImpedimento(LocalDeShaft local)
+        /// <summary>O tamanho que tira do caminho dos tubos a peça que só impede a descida. Nulo quando nenhum resolve.</summary>
+        private DimensoesDoShaft TamanhoQueResolve(LocalDeShaft local, MotivoDeDescarte motivo)
         {
-            if (local.Apoio == null) return null;
-            for (double maisMm = PassoDaProfundidadeMm; maisMm <= ProfundidadeAMaisMm; maisMm += PassoDaProfundidadeMm)
+            if (motivo == MotivoDeDescarte.SemFolga)
             {
-                // Para cima, ao milímetro: a profundidade conferida é a que o texto escreve.
-                double profundidadeMm = Math.Ceiling(Medida.SemRuido(local.Dimensoes.ProfundidadeMm + maisMm));
-                LocalDeShaft maisFundo = local.MaisFundo(profundidadeMm - local.Dimensoes.ProfundidadeMm);
-                Ponto[] contato = maisFundo.Recuado(RecuoDeContatoMm, RecuoDeContatoMm);
-                if (PrimeiroImpedimento(maisFundo).Motivo == MotivoDeDescarte.Nenhum &&
-                    _analisado.SobreOPiso(contato, aberturaConta: true) && _analisado.SobOTeto(contato)) return maisFundo.Dimensoes;
+                // Com a folga já até a borda, nas duas direções, nenhuma peça de fora do shaft fica perto do tubo. Da que está atrás,
+                // basta a da profundidade, e a face pode não ter a largura das duas.
+                DimensoesDoShaft comFolga = DimensoesDoShaft.MenorQueEncosta(_prumadas);
+                return MaisFundoSemImpedimento(local, comFolga.ProfundidadeMm) ?? comFolga;
             }
+            for (double maisMm = PassoDaProfundidadeMm; maisMm <= ProfundidadeAMaisMm; maisMm += PassoDaProfundidadeMm)
+                if (MaisFundoSemImpedimento(local, local.Dimensoes.ProfundidadeMm + maisMm) is DimensoesDoShaft resolve) return resolve;
             return null;
+        }
+
+        /// <summary>O tamanho com esta profundidade, quando o mesmo lugar passa com ele. Encostado na face, o shaft mais fundo leva os
+        /// tubos para a frente, longe da peça que está atrás deles; com mais largura, eles continuam na mesma linha. Solto, ele cresce
+        /// para os dois lados, e os tubos não saem do lugar.</summary>
+        private DimensoesDoShaft MaisFundoSemImpedimento(LocalDeShaft local, double profundidadeMm)
+        {
+            // Para cima, ao milímetro: a profundidade conferida é a que o texto escreve.
+            double maisMm = Math.Ceiling(Medida.SemRuido(profundidadeMm)) - local.Dimensoes.ProfundidadeMm;
+            if (local.Apoio == null || maisMm <= 0) return null;
+            LocalDeShaft maisFundo = local.MaisFundo(maisMm);
+            Ponto[] contato = maisFundo.Recuado(RecuoDeContatoMm, RecuoDeContatoMm);
+            return PrimeiroImpedimento(maisFundo).Motivo == MotivoDeDescarte.Nenhum &&
+                _analisado.SobreOPiso(contato, aberturaConta: true) && _analisado.SobOTeto(contato) ? maisFundo.Dimensoes : null;
         }
 
         /// <summary>Os centros do shaft ao longo de uma face com comprimento para ele, do início ao fim: as duas pontas, rente

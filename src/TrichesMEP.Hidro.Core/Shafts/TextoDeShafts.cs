@@ -127,7 +127,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>Por que o local foi reprovado e, quando há, o que resolve. Nulo no viável.</summary>
         public static string DoMotivo(LocalAnalisado local)
         {
-            string causa = DaCausa(local.Verificacao), acao = DaAcao(local.Verificacao);
+            string causa = DaCausa(local.Verificacao), acao = DaAcao(local.Verificacao, local.Local.Dimensoes);
             return acao == null ? causa : $"{causa} {acao}";
         }
 
@@ -159,7 +159,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         }
 
         /// <summary>O que fazer, sem prometer o que a conta não garante. Nulo quando o lugar é que não serve.</summary>
-        private static string DaAcao(VerificacaoDoLocal verificacao)
+        private static string DaAcao(VerificacaoDoLocal verificacao, DimensoesDoShaft deHoje)
         {
             DimensoesDoShaft queResolve = verificacao.TamanhoQueResolve;
             bool noDestino = verificacao.Referencia == AnaliseDeShafts.Destino;
@@ -168,7 +168,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     : $"Mude o shaft de lugar ou aumente a profundidade dele para {MetrosParaCima(queResolve.ProfundidadeMm)} m.";
             return verificacao.Motivo switch
             {
-                MotivoDeDescarte.SemFolga => queResolve == null ? null : $"Um shaft de {DoTamanho(queResolve)} ou mais guarda essa folga.",
+                MotivoDeDescarte.SemFolga when queResolve?.LarguraMm == deHoje.LarguraMm =>
+                    $"Aumente a profundidade do shaft para {MetrosParaCima(queResolve.ProfundidadeMm)} m.",
+                MotivoDeDescarte.SemFolga when queResolve != null => $"Um shaft de {DoTamanho(queResolve)} ou mais guarda essa folga.",
                 MotivoDeDescarte.SemRota => $"Confira no caminho{(noDestino ? $", no {AnaliseDeShafts.PavimentoDeBaixo}," : "")} " +
                     $"{OQueFechaOCaminho}.{DaPassagem(verificacao.PassagemGarantidaMm)}",
                 // O forro mais alto só tira queda, e a declividade menor pode ferir a norma. Mais perto do destino, o entreforro

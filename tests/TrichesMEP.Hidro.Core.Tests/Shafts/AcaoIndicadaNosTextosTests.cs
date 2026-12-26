@@ -32,8 +32,12 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 new RegiaoEmPlanta(e.Regiao.Contorno.Select(p => Girado(p, graus)).ToArray()), e.FundoMm, e.TopoMm)).ToList());
 
         private static PrumadaDeEntrada[] Prumadas(int quantas, double graus = 0, double? declividadePercentual = null) =>
-            Enumerable.Range(1, quantas).Select(i => new PrumadaDeEntrada("TQ-" + i, RedeDaPrumada.Esgoto,
-                Girado(new Ponto(1000, 800 + 200 * i, 0), graus), 100, TuboMm, declividadePercentual)).ToArray();
+            PrumadasDe(Enumerable.Repeat(TuboMm, quantas), graus, declividadePercentual);
+
+        /// <summary>Uma para cada diâmetro externo.</summary>
+        private static PrumadaDeEntrada[] PrumadasDe(IEnumerable<double> externosMm, double graus = 0, double? declividadePercentual = null) =>
+            externosMm.Select((externoMm, i) => new PrumadaDeEntrada("TQ-" + (i + 1), RedeDaPrumada.Esgoto,
+                Girado(new Ponto(1000, 1000 + 200 * i, 0), graus), 100, externoMm, declividadePercentual)).ToArray();
 
         private static ResultadoDaAnalise Analisar(PavimentoLido predio, PrumadaDeEntrada[] prumadas, DimensoesDoShaft dimensoes,
             Ponto? meuPonto = null, PavimentoLido abaixo = null, RegiaoEmPlanta destino = null, RegiaoEmPlanta semTubo = null)
@@ -82,8 +86,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [InlineData(110.004, 6, "660,03 × 110,01")] // 660,024
         public void TubosQueNaoCabemMandamUmTamanhoEmQueElesCabem(double externoMm, int quantas, string minimo)
         {
-            PrumadaDeEntrada[] prumadas = Enumerable.Range(1, quantas).Select(i => new PrumadaDeEntrada("TQ-" + i, RedeDaPrumada.Esgoto,
-                new Ponto(1000, 800 + 200 * i, 0), 100, externoMm, null)).ToArray();
+            PrumadaDeEntrada[] prumadas = PrumadasDe(Enumerable.Repeat(externoMm, quantas));
             string Recusa(double larguraMm, double profundidadeMm)
             {
                 try { Analisar(PredioFicticio.Padrao(), prumadas, new DimensoesDoShaft(larguraMm, profundidadeMm)); return null; }
@@ -281,7 +284,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [InlineData(451, false)]
         public void AProfundidadeDoTextoEAQueAContaConferiu(double ateAParedeEmFrenteMm, bool cabe)
         {
-            var prumadas = new[] { new PrumadaDeEntrada("TQ-1", RedeDaPrumada.Esgoto, new Ponto(1000, 1000, 0), 100, 101.6, null) };
+            PrumadaDeEntrada[] prumadas = PrumadasDe(new[] { 101.6 });
             DimensoesDoShaft sugerido = DimensoesDoShaft.Sugerir(prumadas);
             double emFrenteMm = 6000 - ateAParedeEmFrenteMm;
             GeradorDeCandidatos gerador = Gerador(SoCom(W1(),
@@ -323,8 +326,41 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.DoesNotContain(depois.Descartados, l => l.Local.Centro.Y < 6000 && l.Verificacao.Motivo == MotivoDeDescarte.VigaDoPiso);
         }
 
+        /// <summary>Do pilar em que o shaft encosta, basta a folga da profundidade: o maior diâmetro e 60 mm, para cima ao milímetro.
+        /// Com a folga também na largura, o shaft não cabe na face: de 200 mm, para 160 + 2 × 30 = 220; de 250, para 2 × 110 + 3 × 30 =
+        /// 310; de 150, para 101,6 + 60 = 161,6.</summary>
+        [Theory]
+        [InlineData(200, 182, 164, "0,22", 160.0)]
+        [InlineData(250, 240, 130, "0,17", 110.0, 110.0)]
+        [InlineData(150, 120, 110, "0,162", 101.6)]
+        public void PilarAtrasDoTuboMandaSoAProfundidade(double ladoMm, double larguraMm, double profundidadeMm, string noTextoM,
+            params double[] externosMm)
+        {
+            foreach (double graus in Giros)
+            {
+                PavimentoLido predio = Girado(ComPilar(ladoMm, ladoMm), graus);
+                ResultadoDaAnalise Com(double daLarguraMm, double daProfundidadeMm) =>
+                    Analisar(predio, PrumadasDe(externosMm, graus), new DimensoesDoShaft(daLarguraMm, daProfundidadeMm));
+
+                ResultadoDaAnalise justo = Com(larguraMm, profundidadeMm);
+                Assert.False(AchouLocal(justo));
+                string texto = Assert.Single(justo.Descartados.Select(TextoDeShafts.DoMotivo).Distinct());
+                Assert.Equal($"P9 fica a menos de 3 cm do tubo. Aumente a profundidade do shaft para {noTextoM} m.", texto);
+
+                ResultadoDaAnalise maisFundo = Com(larguraMm, ProfundidadeDoTextoMm(texto).Value);
+                Assert.True(AchouLocal(maisFundo));
+                Assert.Empty(maisFundo.Descartados);
+                Assert.DoesNotContain(maisFundo.Avisos, a => a.Contains("face de pilar"));
+
+                ResultadoDaAnalise maisLargo = Com(externosMm.Sum() + FolgaMm * (externosMm.Length + 1), externosMm.Max() + 2 * FolgaMm);
+                Assert.False(AchouLocal(maisLargo));
+                Assert.Contains(maisLargo.Avisos, a => a.Contains("face de pilar"));
+            }
+        }
+
         /// <summary>Com 30 mm nas pontas e entre os tubos, na largura e na profundidade, o tubo guarda a folga em qualquer lugar em
-        /// que o shaft cabe: são 110n + 30(n + 1) por 170 mm. Com ela numa direção só, a peça da outra continua perto demais.</summary>
+        /// que o shaft cabe: são 110n + 30(n + 1) por 170 mm. Com ela numa direção só, a peça da outra continua perto demais. Atrás do
+        /// shaft, o pilar só pede a profundidade.</summary>
         [Theory]
         [InlineData(1, "0,17")]
         [InlineData(2, "0,31")]
@@ -337,8 +373,10 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             double justaMm = TuboMm * quantas + 10 * (quantas + 1), precisaMm = TuboMm * quantas + FolgaMm * (quantas + 1);
             foreach (double graus in Giros)
             {
-                // O pilar no canto com a parede fica atrás do shaft que encosta nele e ao lado do que encosta nela.
+                // Os pilares junto à parede ficam atrás do shaft que encosta neles e ao lado do que encosta nela. O P8 avança só 100 mm:
+                // mais fundo, o shaft de um tubo o deixaria para trás, mas com 200 mm a mais, no lugar de 40 de largura.
                 GeradorDeCandidatos gerador = Gerador(Girado(PredioFicticio.Com(W1(),
+                    PredioFicticio.Bloco("P8", CategoriaDoPrisma.Pilar, 2000, 5900, 3200, 6000, 0, 3000),
                     PredioFicticio.Bloco("P9", CategoriaDoPrisma.Pilar, 6000, 4800, 7200, 6000, 0, 3000)), graus), null, Prumadas(quantas, graus));
                 IEnumerable<LocalDeShaft> SemFolga(double larguraMm, double profundidadeMm) =>
                     gerador.Gerar(new DimensoesDoShaft(larguraMm, profundidadeMm))
@@ -347,11 +385,15 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 foreach (var (larguraMm, profundidadeMm) in new[] { (justaMm, 300), (precisaMm + 100, 130), (justaMm, 130) })
                 {
                     LocalDeShaft[] perto = SemFolga(larguraMm, profundidadeMm).ToArray();
-                    Assert.Contains(perto, l => Texto(gerador, l).StartsWith("P9 "));
+                    Assert.Equal(larguraMm < precisaMm ? new[] { "P8", "P9" } : new string[0],
+                        perto.Where(l => l.Apoio == "W1").Select(l => Texto(gerador, l).Substring(0, 2)).Distinct().OrderBy(p => p));
+                    Assert.Equal(profundidadeMm < 170, perto.Any(l => l.Apoio != "W1"));
                     Assert.All(perto, l =>
                     {
-                        Assert.EndsWith($" fica a menos de 3 cm do tubo. Um shaft de {larguraM} × 0,17 m ou mais guarda essa folga.",
-                            Texto(gerador, l));
+                        bool atras = l.Apoio != "W1";
+                        Assert.EndsWith(" fica a menos de 3 cm do tubo. " + (atras ? "Aumente a profundidade do shaft para 0,17 m."
+                            : $"Um shaft de {larguraM} × 0,17 m ou mais guarda essa folga."), Texto(gerador, l));
+                        if (atras) Assert.Null(Texto(gerador, gerador.DoUsuario(l.Centro, new DimensoesDoShaft(larguraMm, 170))));
                         foreach (double vezes in new[] { 1, 1.3 })
                             Assert.Null(Texto(gerador, gerador.DoUsuario(l.Centro, new DimensoesDoShaft(precisaMm * vezes, 170 * vezes))));
                     });
@@ -360,6 +402,19 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 Assert.NotEmpty(SemFolga(precisaMm, 130)); // só mais largo
                 Assert.NotEmpty(SemFolga(justaMm, 170)); // só mais fundo
             }
+        }
+
+        /// <summary>O pilar solto, a 200 mm da parede, fica ao lado do shaft de 300 de profundidade. Com os 170 da folga, o shaft nem
+        /// chegaria a ele, mas isso é menos do que há hoje: não se escreve "aumente".</summary>
+        [Fact]
+        public void ShaftJaFundoNaoMandaAumentarParaMenos()
+        {
+            GeradorDeCandidatos gerador = Gerador(SoCom(W1(),
+                PredioFicticio.Bloco("P7", CategoriaDoPrisma.Pilar, 5000, 5400, 5300, 5800, 0, 3000)), null, Prumadas(1));
+
+            Assert.Equal("P7 fica a menos de 3 cm do tubo. Um shaft de 0,17 × 0,17 m ou mais guarda essa folga.",
+                Assert.Single(gerador.Gerar(new DimensoesDoShaft(130, 300)).Where(l => l.Apoio == "W1").Select(l => Texto(gerador, l))
+                    .Where(t => t != null).Distinct()));
         }
 
         private static void AssertMeuPontoResolve(PavimentoLido predio, PrumadaDeEntrada[] prumadas, double graus) => Assert.True(MeuPonto(
