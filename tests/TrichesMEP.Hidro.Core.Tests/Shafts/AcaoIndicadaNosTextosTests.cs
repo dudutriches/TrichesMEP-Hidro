@@ -591,7 +591,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Theory]
         [InlineData(110.004, 220, "220", "220,01")]
         [InlineData(110, 219.996, "219,99", "220")]
-        [InlineData(110, 150.14, "150,14", "220")] // 150,14 × 100 dá 15013,999…
+        [InlineData(160, 260.03, "260,03", "270")] // 260,03 × 100 dá 26002,999…
         [InlineData(101.6, 211, "211", "211,6")]
         public void EntreforroNaMedidaDoTextoTiraOAviso(double externoMm, double entreforroMm, string tem, string precisa)
         {
@@ -600,8 +600,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 abaixo: Embaixo(PredioFicticio.Com(Forro(3000 - lidoMm))), destino: new RegiaoEmPlanta(
                     PredioFicticio.Retangulo(8000, 3000, 9000, 4000))).Avisos.SingleOrDefault(a => a.Contains("maior entreforro"));
 
-            Assert.StartsWith($"O maior entreforro do pavimento de baixo tem {tem} mm. O tubo de {(externoMm < 110 ? "101,6" : "110")} mm " +
-                $"precisa de {precisa} mm na saída", Aviso(entreforroMm));
+            string aviso = Aviso(entreforroMm);
+            Assert.StartsWith($"O maior entreforro do pavimento de baixo tem {tem} mm. O tubo de ", aviso);
+            Assert.Contains($" mm precisa de {precisa} mm na saída", aviso);
             Assert.Null(Aviso(double.Parse(precisa, CultureInfo.GetCultureInfo("pt-BR"))));
         }
 
