@@ -534,7 +534,8 @@ public static class CamadasDaParede
 
 **Regras**
 - Dois pedaços se juntam com as quatro coisas: nenhum tem furo; os contornos ficam a até 1 mm um do outro; a área da envoltória dos dois é a soma das áreas deles, com diferença de até 1 mm vezes o maior lado da envoltória; e a altura comum é 2/3 ou mais da maior das duas. A folga da área é a fresta de 1 mm; os 2/3 separam o revestimento que para no forro da verga e do peitoril. Nos 5.572 pares que se encostam, medidos em três projetos, a altura comum é de 0,8 ou mais da maior em 96 de cada 100, e só 16 ficam entre 0,5 e 0,7.
-- O par vira a envoltória, do menor fundo ao maior topo, e entra na conta com os outros até nenhum par se juntar. A ordem dos pedaços não muda o resultado.
+- A cada volta, junta-se o par de maior envoltória, ao milímetro quadrado; no empate, o de fundo mais baixo. O par vira a envoltória, do menor fundo ao maior topo, e entra na conta com os outros até nenhum se juntar. Assim a ordem dos pedaços não muda o resultado: nas 2.974 paredes reais em camadas, juntar o primeiro par que serve dava outra resposta em 40, conforme a ordem.
+- O revestimento bem mais curto que o miolo, ou partido por outra parede que chega nele, continua solto. O lugar encosta no miolo, com o aviso de parede fina que já existe.
 - Quem compara com um limite usa `Medida.SemRuido`.
 - **No leitor,** só no elemento de tipo `Parede`, de qualquer fonte, antes de `Prismas`: por isso a referência deixa de contar as camadas como partes. O bloco junto é `Aproximado` quando algum dos pedaços da parede é. Porta e janela passam a ser medidas na parede inteira.
 - **Muda a análise de hoje:** o revestimento deixa de contar como fechamento fino solto (`EhParedeFina`). Com cada parede num sólido só, nada muda.
@@ -553,6 +554,7 @@ public static class CamadasDaParede
 | `CamadaDeUmMilimetroNaoFechaAPorta` | camada de 1 mm em x 0–900 e em 1700–2600 | dois |
 | `ParedeEmLNaoViraRetangulo` | 900 × 150 e, encostada na ponta, 150 × 900 | dois |
 | `PedacoComFuroFicaComoVeio` | camada com furo e outra encostada | dois, com o furo |
+| `OParMaiorSeJuntaPrimeiro` | miolo em x 0–3800 e y 0–190; reboco em 190–3610 × −15–0; pintura em 205–3595 × −30–−15; nas seis ordens | um, de seis cantos: (0, 0), (0, 190), (3800, 190), (3800, 0), (3595, −30) e (205, −30) |
 | `OrdemNaoMuda` | os de cima, embaralhados | os mesmos contornos e alturas, a 0,001 mm |
 | `LeitorJuntaAsCamadasDaParede`, em `LeituraDeShaftsContratoTests` | a fonte de `LerCorpo` | chama a junção só com `TipoLido.Parede`, antes de `Prismas` |
 | `SondaEncontraALeitura` (já existe) | a sonda compila com o caso novo | passa |
