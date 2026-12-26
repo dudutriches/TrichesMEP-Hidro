@@ -148,8 +148,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
             string foraDe = !noContorno ? "laje do pavimento" : !_analisado.SobOTeto(contato) ? "laje do teto" : null;
             if (foraDe != null) return new VerificacaoDoLocal(MotivoDeDescarte.ForaDaLaje, foraDe, jaInserido, avisos);
             var impedimento = PrimeiroImpedimento(local);
+            var resolve = impedimento.SoNaDescida ? TamanhoQueResolve(local, impedimento.Motivo) : default;
             return new VerificacaoDoLocal(impedimento.Motivo, impedimento.Referencia, jaInserido, avisos,
-                tamanhoQueResolve: impedimento.SoNaDescida ? TamanhoQueResolve(local, impedimento.Motivo) : null,
+                tamanhoQueResolve: resolve.Tamanho, bastaAProfundidade: resolve.BastaAProfundidade,
                 noMeioDoPavimento: impedimento.Motivo == MotivoDeDescarte.Obstruido && impedimento.SoNaDescida);
         }
 
@@ -169,18 +170,20 @@ namespace TrichesMEP.Hidro.Core.Shafts
         }
 
         /// <summary>O tamanho que tira do caminho dos tubos a peça que só impede a descida. Nulo quando nenhum resolve.</summary>
-        private DimensoesDoShaft TamanhoQueResolve(LocalDeShaft local, MotivoDeDescarte motivo)
+        private (DimensoesDoShaft Tamanho, bool BastaAProfundidade) TamanhoQueResolve(LocalDeShaft local, MotivoDeDescarte motivo)
         {
             if (motivo == MotivoDeDescarte.SemFolga)
             {
                 // Com a folga já até a borda, nas duas direções, nenhuma peça de fora do shaft fica perto do tubo. Da que está atrás,
                 // basta a da profundidade, e a face pode não ter a largura das duas.
                 DimensoesDoShaft comFolga = DimensoesDoShaft.MenorQueEncosta(_prumadas);
-                return MaisFundoSemImpedimento(local, comFolga.ProfundidadeMm) ?? comFolga;
+                return MaisFundoSemImpedimento(local, comFolga.ProfundidadeMm) is DimensoesDoShaft maisFundo ? (maisFundo, true)
+                    : (comFolga, false);
             }
             for (double maisMm = PassoDaProfundidadeMm; maisMm <= ProfundidadeAMaisMm; maisMm += PassoDaProfundidadeMm)
-                if (MaisFundoSemImpedimento(local, local.Dimensoes.ProfundidadeMm + maisMm) is DimensoesDoShaft resolve) return resolve;
-            return null;
+                if (MaisFundoSemImpedimento(local, local.Dimensoes.ProfundidadeMm + maisMm) is DimensoesDoShaft maisFundo)
+                    return (maisFundo, true);
+            return default;
         }
 
         /// <summary>O tamanho com esta profundidade, quando o mesmo lugar passa com ele. Encostado na face, o shaft mais fundo leva os

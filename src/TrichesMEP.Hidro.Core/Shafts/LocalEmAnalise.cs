@@ -16,6 +16,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private readonly List<Rota> _trecho1 = new List<Rota>();
         private VerificacaoDoLocal _verificacao;
         private Rota _trecho2;
+        private DescidaReta _descida;
 
         /// <param name="prumadas">Todas as que descem no shaft.</param>
         public LocalEmAnalise(LocalDeShaft local, VerificacaoDoLocal verificacao, IReadOnlyList<PrumadaDeEntrada> prumadas)
@@ -41,6 +42,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 Reprovar(resultado.Situacao, AnaliseDeShafts.Destino, doDestino.PassagemGarantidaMm);
         }
 
+        /// <summary>Sem aparelho de que ficar perto, os tubos ficam no meio do shaft.</summary>
+        public void Descer(IReadOnlyList<TuboPedido> tubos, CaminhoDaDescida caminho) =>
+            _descida = DescidaReta.NaMelhorPosicao(_local, tubos, _local.Centro, caminho);
+
         /// <summary>Fica a referência de quem não tem rota até o local, que perde as rotas que já tinha.</summary>
         public void Reprovar(SituacaoDaBusca situacao, string referencia, double passagemGarantidaMm)
         {
@@ -61,7 +66,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             else if (sobraMm < SobraQueAvisaMm - Medida.Epsilon)
                 avisos.Add($"Sobra de queda de só {Numero(Math.Floor(Medida.SemRuido(sobraMm.Value * 10)) / 10, "0.#")} mm: " +
                     "confira o forro e as vigas no caminho.");
-            return new LocalAnalisado(_local, _verificacao, _trecho1, _trecho2, avisos, redes);
+            return new LocalAnalisado(_local, _verificacao, _trecho1, _trecho2, avisos, redes, _descida);
         }
     }
 }
