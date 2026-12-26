@@ -54,6 +54,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal bool Desce => Descida.Vencidos > 0;
         internal IReadOnlyList<string> Avisos { get; }
         internal int QuantosAvisos => Avisos.Count + Descida.Avisos.Count + Descida.DeFora.Count;
+        // O pedido de conferir o vão ou a abertura na laje continua na linha. Só um aviso da descida
+        // ou o uso do ambiente vizinho justifica mostrar outro canto que para no mesmo teto.
+        internal bool PedeAlternativa => DoVizinho || Descida.DeFora.Count > 0 ||
+            Descida.Avisos.Any(a => a.Motivo != MotivoDaDescida.EstruturaNaoLida);
 
         internal LocalAnalisado Linha(PedidoPorAparelho pedido, IReadOnlyList<Aparelho> aparelhos, string pertoDe, string segunda = null)
         {

@@ -131,7 +131,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal int Vizinha(int celula, int direcao)
         {
             int vizinha = LivreAoLado(celula, direcao);
-            if (vizinha == Fora) return Fora;
+            if (vizinha == Fora || !_quinas.TemNaCelula(celula)) return vizinha;
             var (minimoMm, maximoMm) = _quinas.Limites(celula, vizinha);
             return maximoMm >= Math.Max(minimoMm, Math.Max(_eixoMinimoMm[celula], _eixoMinimoMm[vizinha])) ? vizinha : Fora;
         }
@@ -149,6 +149,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// células e sai ainda acima do mínimo das duas. A quina que só o meio alcança também conta.</summary>
         internal (double MinimoMm, double MaximoMm) NoPasso(int celula, int vizinha)
         {
+            if (!_quinas.TemNaCelula(celula))
+                return (Math.Max(_eixoMinimoMm[celula], _eixoMinimoMm[vizinha]),
+                    Math.Min(_eixoMaximoMm[celula], _eixoMaximoMm[vizinha]));
             var (minimoMm, maximoMm) = _quinas.Limites(celula, vizinha);
             return (Math.Max(minimoMm, Math.Max(_eixoMinimoMm[celula], _eixoMinimoMm[vizinha])),
                 Math.Min(maximoMm, Math.Min(_eixoMaximoMm[celula], _eixoMaximoMm[vizinha])));

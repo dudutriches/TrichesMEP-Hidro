@@ -66,6 +66,17 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void EstruturaAusenteNosDoisCantosNaoEscondeOQueEvitaAParede()
+        {
+            var suposta = new Prisma(Laje().Referencia, CategoriaDoPrisma.LajeSuposta, Laje().Regiao, -150, 0);
+            var torre = Torre.Com(Tipo2, suposta, Parede(31, 970, 2510, 1900, 2700), Parede(32, 1710, 1750, 1900, 2550));
+            var (perto, livre) = Duas(Analisar(torre));
+            Assert.Contains(perto.Descida.Avisos, a => a.Motivo == MotivoDaDescida.DentroDaParede);
+            Assert.Contains(perto.Descida.Avisos, a => a.Motivo == MotivoDaDescida.EstruturaNaoLida);
+            Assert.Equal(MotivoDaDescida.EstruturaNaoLida, Assert.Single(livre.Descida.Avisos).Motivo);
+        }
+
+        [Fact]
         public void NenhumCantoDesceContaSemLugar()
         {
             var resultado = Analisar(Torre.Com(Tipo3, Viga(0, 0)));

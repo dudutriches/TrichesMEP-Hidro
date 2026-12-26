@@ -23,6 +23,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                         LimitarEmVolta(grade, obstaculo, quina, celula, alcanceMm);
         }
 
+        internal bool TemNaCelula(int celula) => _temNaCelula[celula];
+
         /// <summary>Sem quina, os limites são infinitos.</summary>
         public (double MinimoMm, double MaximoMm) Limites(int celula, int vizinha) =>
             _temNaCelula[celula] && _limites.TryGetValue(Passo(celula, vizinha), out var limites)

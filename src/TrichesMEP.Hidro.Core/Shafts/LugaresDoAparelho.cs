@@ -57,9 +57,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 yield break;
             }
             bool Melhora(OpcaoDoTipo c) => c.Descida.Vencidos > primeiro.Descida.Vencidos ||
-                (c.Descida.Vencidos == primeiro.Descida.Vencidos && primeiro.QuantosAvisos > 0 && c.QuantosAvisos == 0);
-            var melhor = Cantos.FirstOrDefault(c => c.Desce && c.DistanciaMm <= AlcanceDaAlternativaMm && Melhora(c) &&
-                (primeiro.Desce || c.Descida.Vencidos > livre.Descida.Vencidos));
+                (c.Descida.Vencidos == primeiro.Descida.Vencidos && primeiro.PedeAlternativa && !c.PedeAlternativa);
+            var melhor = Cantos.Where(c => c.Desce && c.DistanciaMm <= AlcanceDaAlternativaMm && Melhora(c) &&
+                (primeiro.Desce || c.Descida.Vencidos > livre.Descida.Vencidos))
+                .OrderByDescending(c => c.Descida.Vencidos).ThenBy(c => c.QuantosAvisos).ThenBy(c => c.DistanciaMm).FirstOrDefault();
             if (melhor != null) yield return melhor;
         }
 
