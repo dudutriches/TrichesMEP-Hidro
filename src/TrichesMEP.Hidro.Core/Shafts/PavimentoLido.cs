@@ -43,6 +43,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 CategoriaDoPrisma.ParedeEstrutural, CategoriaDoPrisma.ParedeLeve);
             CoberturaDoTeto = Cobertura(LajesDoTeto, VigasDoTeto, Da(CategoriaDoPrisma.Piso, CategoriaDoPrisma.Forro));
             _coberturaDoPiso = Cobertura(LajesDoPiso, VigasDoPiso, Da(CategoriaDoPrisma.Piso));
+            ArquiteturaLida = Da(CategoriaDoPrisma.ParedeLeve, CategoriaDoPrisma.PortaOuJanela, CategoriaDoPrisma.Forro).Count > 0;
+            EstruturaLida = VigasDoPiso.Count > 0 || VigasNoMeio.Count > 0 || Da(CategoriaDoPrisma.ParedeEstrutural).Count > 0 ||
+                LajesDoPiso.Any(l => l.Categoria == CategoriaDoPrisma.Laje);
         }
 
         public double NivelMm { get; }
@@ -63,6 +66,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>O que delimita o edifício em <see cref="SobOTeto"/>: as lajes e vigas do teto ou, sem laje lida, os pisos e
         /// forros.</summary>
         internal IReadOnlyList<Prisma> CoberturaDoTeto { get; }
+        /// <summary>Há parede, porta, janela ou forro. A parede estrutural não conta: ela vem da estrutura.</summary>
+        internal bool ArquiteturaLida { get; }
+        /// <summary>Há viga, parede estrutural ou laje certa neste pavimento. O pilar e a laje suposta não contam, porque a arquitetura
+        /// também os traz, nem o que é do teto, que é o piso do pavimento de cima.</summary>
+        internal bool EstruturaLida { get; }
 
         /// <summary>Elementos dessas categorias na altura do pavimento.</summary>
         public IReadOnlyList<Prisma> Da(params CategoriaDoPrisma[] categorias)
