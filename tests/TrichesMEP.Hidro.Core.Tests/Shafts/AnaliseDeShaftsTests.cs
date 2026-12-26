@@ -274,7 +274,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
         [Theory]
         [InlineData(100, 2850, new[] { 108, 110, 110, 116 })]
-        [InlineData(150, 2800, new[] { 107, 110, 112, 117 })]
+        [InlineData(150, 2800, new[] { 107, 110, 112, 116 })] // na última, mais 100 mm de rota até mais perto do centro pediriam 117
         public void EntreforroQueNaoDaPartidaPedeRebaixoDoForro(double dnMm, double topoDoForroMm, int[] rebaixosMm)
         {
             // Nenhuma célula do pavimento é livre: faltam 70 mm já na saída, e mais 10 por metro até cada face do pilar.
@@ -330,6 +330,23 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal("O forro teria de baixar 32 mm.", RebaixoNosAvisos(local));
             Assert.Equal(9582, local.ComprimentoMm.Value, 0);
             Assert.Empty(local.Vigas);
+        }
+
+        [Theory]
+        [InlineData(2850, 2791, 2970.71, "240 mm")] // a volta pouparia 93,52 mm
+        [InlineData(2850, 2790, 7647.63, "147 mm")] // 94,52 mm
+        [InlineData(2850.5711, 2790, 7647.63, "148 mm")] // a mesma, rente ao degrau: a conta dá 0,00000000000003 mm a menos
+        public void CadaMetroAMaisDeRotaTemDePoupar20mmDeRebaixo(double topoDoForroMm, double fundoDaVigaMm, double comprimentoMm,
+            string rebaixo)
+        {
+            // O forro pede o eixo 85 mm acima dele. Sob a viga, o eixo fica 85 abaixo do fundo dela, em x = 2850, e cai mais 11 até o
+            // shaft. A volta pela ponta dela anda 4676,92 mm a mais, que têm de poupar 93,54, e chega em 2865 − 76,48.
+            LocalAnalisado local = ViavelDoUsuario(Pedido(PredioFicticio.Com(Forro(topoDoForroMm),
+                PredioFicticio.Bloco("V1", CategoriaDoPrisma.Viga, 3000, 0, 3200, 4000, fundoDaVigaMm, 3150)),
+                prumadas: new[] { Prumada("A", 1000, 1000) }, usuario: new[] { NoAmbiente }));
+
+            Assert.Equal(comprimentoMm, local.ComprimentoMm.Value, 2);
+            Assert.Equal($"O forro teria de baixar {rebaixo}.", RebaixoNosAvisos(local));
         }
 
         [Theory]
@@ -503,7 +520,10 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             IReadOnlyList<Rota> rotas = PertoDaVigaComDoisDiametros(topoDoForroMm: 2850);
 
             Assert.All(rotas, r => Assert.Empty(r.Vigas));
-            Assert.All(rotas, r => Assert.True(r.ComprimentoMm > 6000));
+            // Em volta da ponta da viga, pelos centros em y = 4150: 70,71 + 1200 + 19 × 141,42 + 300 + 7 × 141,42 + 2400. O de 160 anda
+            // 1000 mm a menos.
+            Assert.Equal(7647.63, rotas[0].ComprimentoMm, 2);
+            Assert.Equal(6647.63, rotas[1].ComprimentoMm, 2);
             // Da laje, em 3000, o eixo sai 80 mm e o raio abaixo, e cai 1%. O forro pede o raio e mais 30 mm.
             Assert.Equal(2865 - 2935 - 0.01 * rotas[0].ComprimentoMm, rotas[0].SobraMm, 6);
             Assert.Equal(2840 - 2960 - 0.01 * rotas[1].ComprimentoMm, rotas[1].SobraMm, 6);

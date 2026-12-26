@@ -13,6 +13,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
     {
         private const double ComprimentoIndistintoMm = 200; // a grade não distingue rotas com esta diferença
         private const double DegrauDaSobraMm = 10;
+        private const double RebaixoPorMetroMm = 20; // o que cada metro a mais de rota tem de poupar do forro
         private const int TiradasPorConferencia = 4096;
 
         private readonly GradeDeRotas _grade;
@@ -132,12 +133,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
             }
             if (viaveis.Count == 0) return new ResultadoDaBusca(ligada ? SituacaoDaBusca.SemQueda : SituacaoDaBusca.SemRota, null);
 
-            // Com o forro rebaixado, a sobra diz quanto ele tem de baixar: vale a rota que pede menos e, entre essas, a mais curta.
+            // Com o forro rebaixado, a sobra diz quanto ele tem de baixar: vale a rota que pede menos, contado o preço do comprimento
+            // dela, e, no empate, a mais curta.
             if (_grade.DoTubo.RebaixoDoForroMm > 0)
-            {
-                double maiorDegrau = viaveis.Max(v => DegrauDa(v.SobraMm));
-                viaveis = viaveis.Where(v => DegrauDa(v.SobraMm) == maiorDegrau).ToList();
-            }
+                viaveis = viaveis.GroupBy(v => DegrauDa(Medida.SemRuido(
+                    v.SobraMm - RebaixoPorMetroMm * Chegada.Mm(_chegadas[v.Chegada].DistanciaCentesimos) / 1000)))
+                    .OrderByDescending(degrau => degrau.Key).First().ToList();
 
             int limiteCentesimos = viaveis.Min(v => _chegadas[v.Chegada].DistanciaCentesimos) + Chegada.Centesimos(ComprimentoIndistintoMm);
             var escolhida = viaveis.Where(v => _chegadas[v.Chegada].DistanciaCentesimos <= limiteCentesimos)
