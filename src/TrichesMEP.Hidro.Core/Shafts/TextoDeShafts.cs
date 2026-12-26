@@ -89,9 +89,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public static string DasVigas(LocalAnalisado local) =>
             local.Vigas.Count == 0 ? "0" : $"{local.Vigas.Count}: {string.Join("; ", local.Vigas)}";
 
-        /// <summary>Um texto por linha, sem repetir: o que não foi conferido, os avisos do local e os da análise.</summary>
-        public static string DasObservacoes(LocalAnalisado local, ResultadoDaAnalise resultado) => string.Join("\r\n",
-            resultado.Pendencias.Select(p => "Não conferido: " + p).Concat(local.Avisos).Concat(resultado.Avisos).Distinct());
+        /// <summary>Um texto por linha, sem repetir: até onde a prumada desce, o que não foi conferido, os avisos do local e os da
+        /// análise.</summary>
+        public static string DasObservacoes(LocalAnalisado local, ResultadoDaAnalise resultado)
+        {
+            IEnumerable<string> textos =
+                resultado.Pendencias.Select(p => "Não conferido: " + p).Concat(local.Avisos).Concat(resultado.Avisos);
+            if (local.Descida != null) textos = textos.Prepend(TextoDaDescida.Observacao(local.Descida));
+            return string.Join("\r\n", textos.Distinct());
+        }
 
         /// <summary>"12,4 m   0 vigas   sobra 15 cm" ou, no reprovado, o motivo. O já inserido termina com o código.</summary>
         public static string DaLinha(LocalAnalisado local)
@@ -199,6 +205,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>Para a vista que não é planta de nenhum dos pavimentos do local. Nulo quando os níveis foram apagados.</summary>
         public static string DasPlantas(IReadOnlyList<string> niveis) =>
             niveis.Count == 0 ? null : $"Abra a planta de {string.Join(" ou de ", niveis)} para ver o local.";
+
+        /// <summary>O mesmo, para o local com descida, que aparece na planta do analisado e na de cada pavimento do caminho.</summary>
+        /// <param name="abaixo">Os do caminho, de cima para baixo.</param>
+        public static string DasPlantas(string analisado, IReadOnlyList<string> abaixo) => abaixo.Count == 0
+            ? DasPlantas(new[] { analisado })
+            : $"Abra a planta de {analisado} ou de um pavimento abaixo dele, até {abaixo[abaixo.Count - 1]}, para ver o local.";
 
         /// <summary>Para a inserção que não mudou o modelo. A recusa já vem escrita para o usuário.</summary>
         public static string DoNaoInserido(Exception falha) => "Nenhum shaft foi inserido, e o modelo não foi alterado. " +

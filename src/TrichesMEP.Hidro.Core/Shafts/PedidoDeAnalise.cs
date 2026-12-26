@@ -8,12 +8,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
     /// <summary>Tudo o que uma análise de shafts recebe: o que foi lido do modelo e o que o usuário indicou na janela.</summary>
     public sealed class PedidoDeAnalise
     {
-        /// <param name="abaixo">Nulo quando não há pavimento inferior. Sem ele, a análise não aceita destino.</param>
+        /// <param name="abaixo">Nulo quando não há pavimento inferior. Sem ele, a análise não aceita destino. Com a descida, só o
+        /// destino o usa.</param>
+        /// <param name="descida">Parte do pavimento analisado. Nulo quando a saída do esgoto não foi informada.</param>
         public PedidoDeAnalise(PavimentoLido analisado, PavimentoLido abaixo, AlturasInformadas alturasDoAnalisado,
             AlturasInformadas alturasDoAbaixo, IReadOnlyList<PrumadaDeEntrada> prumadas, DimensoesDoShaft dimensoes,
             double descidaDaCurvaMm, IReadOnlyList<RegiaoEmPlanta> areasSemShaft, IReadOnlyList<RegiaoEmPlanta> areasSemTubo,
             IReadOnlyList<RegiaoEmPlanta> destinos, IReadOnlyList<ShaftExistente> existentes, IReadOnlyList<Ponto> pontosDoUsuario,
-            IReadOnlyList<string> pendenciasDaLeitura, IReadOnlyList<string> avisosDaLeitura = null)
+            IReadOnlyList<string> pendenciasDaLeitura, IReadOnlyList<string> avisosDaLeitura = null,
+            CaminhoDaDescida descida = null)
         {
             Analisado = analisado ?? throw new ArgumentNullException(nameof(analisado));
             Abaixo = abaixo;
@@ -29,6 +32,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
             PontosDoUsuario = pontosDoUsuario.ToList().AsReadOnly();
             PendenciasDaLeitura = pendenciasDaLeitura.ToList().AsReadOnly();
             AvisosDaLeitura = (avisosDaLeitura ?? new string[0]).ToList().AsReadOnly();
+            if (descida != null && descida.Analisado.Pavimento != analisado)
+                throw new ArgumentException("A descida precisa partir do pavimento analisado.", nameof(descida));
+            Descida = descida;
         }
 
         public PavimentoLido Analisado { get; }
@@ -50,5 +56,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public IReadOnlyList<string> PendenciasDaLeitura { get; }
         /// <summary>O que a leitura só avisa, como o elemento inclinado. O resultado continua conferido.</summary>
         public IReadOnlyList<string> AvisosDaLeitura { get; }
+        /// <summary>Por onde a prumada desce até a saída do esgoto. Nulo quando ela não foi informada.</summary>
+        public CaminhoDaDescida Descida { get; }
     }
 }
