@@ -526,20 +526,20 @@ internal static (string Nome, string Tipo) Nomes(Element elemento);
 
 ```csharp
 public static class CamadasDaParede
-{   // os pedaços de uma parede só, com o número do volume de cada um; os que não se juntam voltam como vieram, na ordem do primeiro
+{   // os pedaços de uma parede só; os que não se juntam voltam como vieram, na ordem do primeiro de cada um
     public static IReadOnlyList<(RegiaoEmPlanta Regiao, double FundoMm, double TopoMm)> Juntar(
-        IReadOnlyList<(int Volume, RegiaoEmPlanta Regiao, double FundoMm, double TopoMm)> pedacos);
+        IReadOnlyList<(RegiaoEmPlanta Regiao, double FundoMm, double TopoMm)> pedacos);
 }
 ```
 
 **Regras**
-- Dois pedaços se juntam com as cinco coisas: nenhum volume tem parte nos dois; nenhum tem furo; os contornos ficam a até 1 mm um do outro; a área da envoltória dos dois é a soma das áreas deles, com diferença de até 1 mm vezes o maior lado da envoltória; e a altura comum é 2/3 ou mais da maior das duas. A folga da área é a fresta de 1 mm; os 2/3 separam o revestimento que para no forro da verga e do peitoril. Nos 5.572 pares que se encostam, medidos em três projetos, a altura comum é de 0,8 ou mais da maior em 96 de cada 100, e só 16 ficam entre 0,5 e 0,7.
-- Os blocos do mesmo volume já vêm separados pelo leitor, por uma abertura ou um degrau, e nunca se juntam entre si, nem depois de cada um se juntar a outras camadas. Senão a verga fecharia a porta da parede com 3 vezes a altura dela ou mais, que chega aos 2/3.
-- A cada volta, junta-se o par de maior envoltória, ao milímetro quadrado; no empate, o de fundo mais baixo, o de topo mais baixo e, por fim, a posição nos eixos do modelo. Depois de uma junção, só os pares do pedaço novo são refeitos: um corredor é uma parede só com 20 ou 30 portas. O par vira a envoltória, do menor fundo ao maior topo, e entra na conta com os outros até nenhum se juntar. Assim a ordem dos pedaços não muda o resultado: nas 2.974 paredes reais em camadas, juntar o primeiro par que serve dava outra resposta em 40, conforme a ordem.
+- Dois pedaços se juntam com as quatro coisas: nenhum tem furo; os contornos ficam a até 1 mm um do outro; a área da envoltória dos dois é a soma das áreas deles, com diferença de até 1 mm vezes o maior lado da envoltória; e a altura comum é 2/3 ou mais da maior das duas. A folga da área é a fresta de 1 mm; os 2/3 separam o revestimento que para no forro da verga e do peitoril. Nos 5.572 pares que se encostam, medidos em três projetos, a altura comum é de 0,8 ou mais da maior em 96 de cada 100, e só 16 ficam entre 0,5 e 0,7.
+- Com fundos diferentes, há uma quinta: o de fundo mais alto está deitado no outro. Deitado é: um lado dele, não menor que a profundidade dele atrás desse lado (lado² ≥ área), tem o meio a até 1 mm do outro. Senão a verga desceria até o piso e fecharia a porta da parede com 3 vezes a altura dela ou mais, que chega aos 2/3; o mesmo com a abertura baixa e com o degrau da base.
+- A cada volta, junta-se o par de maior envoltória, ao milímetro quadrado; no empate, o de fundo mais baixo, o de topo mais baixo e, por fim, a posição nos eixos do modelo: entre pares espelhados, iguais em tudo, não há escolha sem eixo. Depois de uma junção, só os pares do pedaço novo são refeitos: um corredor é uma parede só com 20 ou 30 portas. O par vira a envoltória, do menor fundo ao maior topo, e entra na conta com os outros até nenhum se juntar. Assim a ordem dos pedaços não muda o resultado: nas 2.974 paredes reais em camadas, juntar o primeiro par que serve dava outra resposta em 40, conforme a ordem.
 - O revestimento bem mais curto que o miolo, ou partido por outra parede que chega nele, continua solto. O lugar encosta no miolo, com o aviso de parede fina que já existe.
 - Quem compara com um limite usa `Medida.SemRuido`.
 - **No leitor,** só no elemento de tipo `Parede`, de qualquer fonte, antes de `Prismas`: por isso a referência deixa de contar as camadas como partes. O bloco junto é `Aproximado` quando algum dos pedaços da parede é. Porta e janela passam a ser medidas na parede inteira.
-- **Muda a análise de hoje:** o revestimento deixa de contar como fechamento fino solto (`EhParedeFina`). Com cada parede num sólido só, nada muda.
+- **Muda a análise de hoje:** o revestimento deixa de contar como fechamento fino solto (`EhParedeFina`). Com cada parede num sólido só, a verga, o degrau da base e a abertura baixa continuam separados.
 
 - [ ] **Step 1: testes que falham**
 
@@ -547,7 +547,7 @@ public static class CamadasDaParede
 |---|---|---|
 | `TresCamadasSaoUmaParede` | 900 mm de comprimento, camadas de 15, 120 e 15 mm, z 0 a 2850; a 0°, 30° e 90°, a 100 km da origem | um pedaço de 900 × 150, z 0 a 2850 |
 | `PortaContinuaAberta` | as três camadas em x 0–900 e em 1700–2600, z 0 a 2850, e em 900–1700, z 2100 a 2850 | três pedaços de 150 mm de espessura: os dois lados e a verga |
-| `VergaNaoFechaAPortaDaParedeAlta` | porta de 2100 mm em parede de 6300 e de 9000, num volume só e em três camadas; num volume só de 2850, vão de 950 junto ao piso e base em degrau de 500 | os dois lados e a verga; os blocos como vieram |
+| `PortaEmParedeAltaContinuaAberta` | porta de 2100 mm em parede de 6300 e de 9000, num volume só e em três camadas; em parede de 2850, vão de 950 junto ao piso e base em degrau de 500 | os dois lados e a verga; os blocos como vieram |
 | `PontaEmMeiaEsquadria` | trapézios (0,0),(1000,0),(990,10),(0,10) e (0,10),(990,10),(890,110),(0,110) | um, com os quatro cantos de fora |
 | `FrestaEntreCamadas` | 1 mm e 2 mm entre as duas camadas | um; dois |
 | `RevestimentoQueParaNoForro` | miolo de z 0 a 2850 e revestimento de 0 a 1900; de 0 a 1899 | um, de 0 a 2850; dois |
@@ -558,7 +558,7 @@ public static class CamadasDaParede
 | `PedacoComFuroFicaComoVeio` | camada com furo e outra encostada | dois, com o furo |
 | `OParMaiorSeJuntaPrimeiro` | miolo em x 0–3800 e y 0–190; reboco em 190–3610 × −15–0; pintura em 205–3595 × −30–−15; nas seis ordens | um, de seis cantos: (0, 0), (0, 190), (3800, 190), (3800, 0), (3595, −30) e (205, −30) |
 | `OrdemNaoMuda` | os de cima, embaralhados | os mesmos contornos e alturas, a 0,001 mm |
-| `LeitorJuntaAsCamadasDaParede`, em `LeituraDeShaftsContratoTests` | a fonte de `LerCorpo` | chama a junção só com `TipoLido.Parede`, antes de `Prismas`, com o volume de cada bloco |
+| `LeitorJuntaAsCamadasDaParede`, em `LeituraDeShaftsContratoTests` | a fonte de `LerCorpo` | chama a junção só com `TipoLido.Parede`, antes de `Prismas` |
 | `SondaEncontraALeitura` (já existe) | a sonda compila com o caso novo | passa |
 
 - [ ] **Step 2:** rodar o filtro. Esperado: falha de compilação.
