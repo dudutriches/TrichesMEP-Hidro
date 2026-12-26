@@ -75,6 +75,8 @@ Na janela, Esc cancela o cálculo em andamento ou fecha a janela ociosa. Abrir o
 
 ## Depois de inserir
 
+Em planta baixa, o shaft aparece com preenchimento verde claro e um X verde escuro. A hachura fica atrás das tubulações e acompanha as dimensões e o giro do shaft. Em 3D, aparece o volume translúcido. Se o projeto já contiver uma versão anterior da família, o plugin a preserva. Para atualizar o desenho, recarregue a [família do pacote](../src/TrichesMEP.Hidro/familias/Shaft_Sugerido_TrichesMEP.rfa) no projeto.
+
 A família **Shaft_Sugerido_TrichesMEP** vai do piso acabado ao fundo da laje e guarda código, prumadas, comprimento, vigas, sobra e avisos. A linha passa a **já inserido**, com o código, como SH-01. Nas propriedades, escreva em **Situação (Shaft)** uma destas palavras:
 
 - **Sugerido:** a nova análise mostra o local como já inserido.

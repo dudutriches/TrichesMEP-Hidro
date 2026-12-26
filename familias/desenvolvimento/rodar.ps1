@@ -11,6 +11,8 @@ param(
     [Parameter(ParameterSetName = 'Executar')][string]$Construcao,
     # Outra pasta autorizada pela Ponte, para a execucao nao ficar no perfil do usuario. Padrao: a propria Ponte.
     [Parameter(ParameterSetName = 'Executar')][string]$Raiz,
+    # construir: separa a saida da pasta autorizada de execucao da DLL.
+    [Parameter(ParameterSetName = 'Executar')][string]$PastaSaida,
     [Parameter(Mandatory, ParameterSetName = 'Compilar')][switch]$SomenteCompilar,
     [string]$PastaLocal,
     [string]$PastaRevit = (Join-Path $env:ProgramFiles 'Autodesk\Revit 2023')
@@ -39,6 +41,12 @@ if (!$SomenteCompilar) {
 
 # Nome novo a cada compilacao: o Revit nao recarrega na mesma sessao uma DLL de nome repetido.
 $id = [Guid]::NewGuid().ToString('N')
+if ($PastaSaida) {
+    if ($Modo -ne 'construir') { throw '-PastaSaida so se aplica a construir.' }
+    $destino = Get-Item -LiteralPath $PastaSaida -Force
+    if (!$destino.PSIsContainer -or ($destino.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Use uma pasta de saida existente e sem link.' }
+    $pedido.saida = Join-Path $destino.FullName "shaft-$id"
+}
 $local = (New-Item -ItemType Directory -Path (Join-Path $PastaLocal $id)).FullName
 $dll = Join-Path $local "ShaftFamilia_$id.dll"
 $fontes = 'Comando.cs', 'Preparar.cs', 'Construir.cs', 'Verificar.cs' | ForEach-Object { Join-Path $PSScriptRoot $_ }
@@ -59,7 +67,8 @@ $texto = (& $enviar -Dll $copia -Root $execucao -AsJson) -join "`r`n"
 $arquivo = Join-Path $local 'recibo-da-ponte.json'
 [IO.File]::WriteAllText($arquivo, $texto, $utf8)
 Write-Host "Recibo da Ponte: $arquivo"
-Write-Host "Saida do comando: $execucao\saida"
+if ($PastaSaida) { Write-Host "Saida do comando: $($pedido.saida)" }
+else { Write-Host "Saida do comando: $execucao\saida" }
 $recibo = $texto | ConvertFrom-Json
 if ($recibo.status -cne 'complete') { throw "Ponte: $($recibo.status) $($recibo.id) $($recibo.exception)" }
 $resultado = $recibo.result | ConvertFrom-Json

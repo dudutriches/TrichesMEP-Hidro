@@ -34,6 +34,7 @@ public static partial class TaskCommand
         internal SketchPlane Piso;
         internal ReferencePlane[] Lados;   // Esquerda, Direita, Frente e Fundo
         internal Extrusion Volume;
+        internal FilledRegion Hachura;
         internal List<CurveElement> Linhas = new List<CurveElement>();   // técnicas A e A2
         internal Blend Mescla;                                           // técnica B
     }
@@ -75,7 +76,7 @@ public static partial class TaskCommand
         r["sha256"] = Sha256(alvo);
         bool perfil = GuardaOPerfil(alvo);
         r["rfaGuardaCaminhoDoPerfil"] = perfil;
-        if (perfil) Notas.Add("A RFA guarda o caminho em que foi salva, dentro do perfil do usuário: não publique. Gere de novo com -Raiz fora do perfil.");
+        Chk("RFA sem caminho do perfil do usuário (use -PastaSaida fora do perfil)", !perfil, perfil);
     }
 
     // Os Metric_Generic_Model ficam na raiz de Family Templates, e FamilyTemplatePath costuma apontar para a subpasta do idioma.
@@ -99,6 +100,7 @@ public static partial class TaskCommand
         ComCompartilhados(app, saida, grupo => Transacao(doc, "tipo, parâmetros e aparência", () => Parametros(p, grupo)));
         Transacao(doc, "planos e cotas", () => Planos(p));
         Transacao(doc, "volume", () => Volume(p));
+        Transacao(doc, "hachura da planta", () => Hachurar(p));
         Transacao(doc, "planta", () => Planta(p));
         Transacao(doc, "limpeza das cotas ocultas", () => TirarCotasOcultas(p));
         return p;
@@ -285,6 +287,49 @@ public static partial class TaskCommand
             : new[] { new[] { -x, -y, x, y }, new[] { -x, y, x, -y } }).ToArray();
     }
 
+    private const byte FundoR = 174, FundoG = 226, FundoB = 197;
+
+    private static Sketch CroquiDaHachura(Pecas p)
+    {
+        return Todos<Sketch>(p.Doc).Single(s => s.OwnerId == p.Hachura.Id);
+    }
+
+    private static void Hachurar(Pecas p)
+    {
+        Caso c = Casos.Last();
+        // O template de modelo genérico PTB não traz um tipo de região preenchida.
+        FilledRegionType tipo = p.Doc.GetElement(p.Doc.GetDefaultElementTypeId(ElementTypeGroup.FilledRegionType)) as FilledRegionType;
+        if (tipo == null)
+        {
+            string pasta = Path.GetDirectoryName(Template(p.Doc.Application));
+            string detalhe = new[] { @"Portuguese\Item de detalhe métrico.rft", @"English\Metric Detail Item.rft" }
+                .Select(nome => Path.Combine(pasta, nome)).First(File.Exists);
+            Document baseMetrica = p.Doc.Application.NewFamilyDocument(detalhe);
+            try
+            {
+                ElementId id = Todos<FilledRegionType>(baseMetrica).First().Id;
+                ElementTransformUtils.CopyElements(baseMetrica, new[] { id }, p.Doc, Transform.Identity, null);
+                tipo = Todos<FilledRegionType>(p.Doc).Single();
+                tipo.Name = NomeDoMaterial;
+            }
+            finally { Fechar(baseMetrica, "a família de origem da hachura"); }
+        }
+        else tipo = (FilledRegionType)tipo.Duplicate(NomeDoMaterial);
+        tipo.ForegroundPatternId = Todos<FillPatternElement>(p.Doc).First(x => x.GetFillPattern().IsSolidFill).Id;
+        tipo.ForegroundPatternColor = new Color(FundoR, FundoG, FundoB);
+        tipo.BackgroundPatternId = ElementId.InvalidElementId;
+        tipo.IsMasking = false;
+        CurveLoop contorno = CurveLoop.Create(Retangulo(c.Largura / 2, c.Profundidade / 2, 0).Cast<Curve>().ToList());
+        p.Hachura = FilledRegion.Create(p.Doc, tipo.Id, p.Piso, new[] { contorno });
+        p.Doc.Regenerate();
+        // "Desenhar em primeiro plano" ainda esconde tubos mesmo sem máscara. O contorno já é simbólico.
+        p.Hachura.get_Parameter(BuiltInParameter.HEAD_ON_PLACEMENT_METHOD).Set(0);
+        ElementId invisivel = FilledRegion.GetValidLineStyleIdsForFilledRegion(p.Doc).Single(id =>
+            ((GraphicsStyle)p.Doc.GetElement(id)).GraphicsStyleCategory.Id.IntegerValue == (int)BuiltInCategory.OST_InvisibleLines);
+        p.Hachura.SetLineStyleId(invisivel);
+        TravarLinhas(p, "a hachura", CurvasDoCroqui(p.Doc, CroquiDaHachura(p)), p.Lados);
+    }
+
     private static void Planta(Pecas p)
     {
         double largura = Casos.Last().Largura, profundidade = Casos.Last().Profundidade;
@@ -355,6 +400,7 @@ public static partial class TaskCommand
                 Chk(t + "valores dos parâmetros", Perto(lidos, new[] { c.Largura, c.Profundidade, c.Altura }), lidos);
                 ConferirVolume(t, c, Solidos(p.Volume), Transform.Identity);
                 ConferirLinhas(t, c, p.Tecnica, CurvasDaPlanta(p), Transform.Identity);
+                ConferirLinhas(t, c, p.Tecnica, p.Hachura.GetBoundaries().Single(), Transform.Identity, true);
                 if (p.Mescla == null) return;
                 double[] limites = Limites(Solidos(p.Mescla), Transform.Identity);
                 Chk(t + "mescla do piso até 2 mm de altura", Perto(new[] { limites[2], limites[5] }, new[] { 0, AlturaDaMescla }), limites);
@@ -376,11 +422,12 @@ public static partial class TaskCommand
     private static List<HashSet<int>> Proprios(Pecas p)
     {
         var grupos = new List<HashSet<int>> { new HashSet<int>(p.Linhas.Select(l => l.Id.IntegerValue)), DoCroqui(p.Volume, p.Volume.Sketch) };
+        grupos.Add(DoCroqui(p.Hachura, CroquiDaHachura(p)));
         if (p.Mescla != null) grupos.Add(new HashSet<int>(DoCroqui(p.Mescla, p.Mescla.BottomSketch).Concat(DoCroqui(p.Mescla, p.Mescla.TopSketch))));
         return grupos;
     }
 
-    private static HashSet<int> DoCroqui(GenericForm forma, Sketch s)
+    private static HashSet<int> DoCroqui(Element forma, Sketch s)
     {
         return new HashSet<int>(s.GetAllElements().Concat(new[] { s.Id, forma.Id }).Select(i => i.IntegerValue));
     }
@@ -508,6 +555,7 @@ public static partial class TaskCommand
         List<Element> todos = new FilteredElementCollector(p.Doc).WhereElementIsNotElementType().ToList();
         var naoLidas = new HashSet<int>();
         return D("planos", todos.OfType<ReferencePlane>().Count(), "formas", todos.OfType<GenericForm>().Count(), "linhasSimbolicas", todos.OfType<SymbolicCurve>().Count(),
+            "hachuras", todos.OfType<FilledRegion>().Count(),
             "cotasEAlinhamentos", todos.OfType<Dimension>().Count(), "cotasCandidatas", Candidatas(p, naoLidas).Count, "cotasSemLeitura", naoLidas.ToList(),
             "materiais", Todos<Material>(p.Doc).Select(m => m.Name).ToList());
     }

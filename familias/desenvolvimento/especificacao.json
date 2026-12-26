@@ -208,7 +208,8 @@
     "usadaEm": ["volume", "linhas da planta"]
   },
   "planta": {
-    "desenho": "Contorno do retângulo e as duas diagonais, na subcategoria. Nada cobre os tubos de dentro.",
+    "desenho": "Hachura sólida verde clara com contorno e X em verde escuro. As linhas simbólicas ficam na subcategoria do shaft.",
+    "hachura": { "rgb": [174, 226, 197], "solida": true, "mascara": false, "primeiroPlano": false, "linhaInvisivel": true },
     "tecnica": "A",
     "tecnicas": {
       "A": "Seis linhas simbólicas. Cada linha do contorno travada ao seu plano; cada ponta alinhada aos planos que passam por ela.",

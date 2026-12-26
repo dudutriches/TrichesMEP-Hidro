@@ -109,7 +109,8 @@ public static partial class TaskCommand
             r["modo"] = modo;
             string nome = modo == "preparar" ? "preparacao.json" : modo == "construir" ? "construcao.json" : modo == "verificar" ? "verificacao.json" : null;
             Exigir(nome != null, "Modo desconhecido: " + modo);
-            string saida = Path.Combine(root, "saida", DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture));
+            string pasta = modo == "construir" ? Texto(pedido, "saida") : null;
+            string saida = Path.Combine(pasta ?? Path.Combine(root, "saida"), DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture));
             Exigir(!Directory.Exists(saida), "Já existe uma saída com este carimbo: repita o pedido.");
             Directory.CreateDirectory(saida);
             recibo = Path.Combine(saida, nome);
@@ -316,12 +317,13 @@ public static partial class TaskCommand
     }
 
     // Cada linha esperada aparece uma vez, pelas duas pontas, e nenhuma outra aparece.
-    private static void ConferirLinhas(string t, Caso c, string tecnica, IEnumerable<Curve> curvas, Transform paraLocal)
+    private static void ConferirLinhas(string t, Caso c, string tecnica, IEnumerable<Curve> curvas, Transform paraLocal, bool hachura = false)
     {
         double[][] esperadas = LinhasDaPlanta(c.Largura, c.Profundidade, tecnica);
+        if (hachura) esperadas = esperadas.Take(4).ToArray();
         List<double[]> medidas = curvas.Select(k => new[] { paraLocal.OfPoint(k.GetEndPoint(0)), paraLocal.OfPoint(k.GetEndPoint(1)) })
             .Select(q => new[] { EmMm(q[0].X), EmMm(q[0].Y), EmMm(q[1].X), EmMm(q[1].Y) }).ToList();
-        Chk(t + "contorno e diagonais com as pontas nos cantos (x, y, x, y em mm)", medidas.Count == esperadas.Length && esperadas.All(e =>
+        Chk(t + (hachura ? "limites da hachura" : "contorno e diagonais com as pontas nos cantos") + " (x, y, x, y em mm)", medidas.Count == esperadas.Length && esperadas.All(e =>
             medidas.Count(m => Perto(m, e) || Perto(new[] { m[2], m[3], m[0], m[1] }, e)) == 1), medidas);
     }
 

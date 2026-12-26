@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Autodesk.Revit.DB;
+using Autodesk.Revit.DB.Plumbing;
 using Autodesk.Revit.DB.Structure;
 using Autodesk.Revit.UI;
 using App = Autodesk.Revit.ApplicationServices.Application;
@@ -64,6 +65,12 @@ public static partial class TaskCommand
             Func<ReferencePlane, Parameter> referencia = x => x.get_Parameter(BuiltInParameter.ELEM_REFERENCE_NAME);
             Func<string, FamilyInstanceReferenceType, bool> tem = (nome, tipo) => planos.Any(x => (nome == null || x.Name == nome) && referencia(x).AsInteger() == (int)tipo);
             string[] lados = { "Esquerda", "Direita", "Frente", "Fundo" };
+            // No Revit 2023, "Não é uma referência" vale 12 em ELEM_REFERENCE_NAME.
+            ReferencePlane piso = planos.FirstOrDefault(x => x.Name == "Piso acabado");
+            Chk(t + "Piso acabado fixado em Z = 0, sem referência", piso != null && piso.Pinned
+                && Math.Abs(piso.Normal.Z) > 0.999 && Math.Abs(piso.GetPlane().Origin.Z) * MM < 0.05
+                && referencia(piso).AsInteger() == 12, piso == null ? null : (object)referencia(piso).AsInteger());
+            Chk(t + "quantidade de planos", planos.Count == (TecnicaDasDiagonais == "B" ? 11 : 7), planos.Count);
             // Rótulo vazio é código de referência que o Revit não reconhece. Só os quatro lados se movem: os outros planos são fixados.
             Chk(t + "planos com nome, referência e fixação", planos.All(x => x.Name != "" && !String.IsNullOrEmpty(referencia(x).AsValueString()) && x.Pinned == !lados.Contains(x.Name))
                 && tem(null, FamilyInstanceReferenceType.CenterLeftRight) && tem(null, FamilyInstanceReferenceType.CenterFrontBack)
@@ -74,7 +81,13 @@ public static partial class TaskCommand
             Passo(t + "ler as formas", () =>
             {
                 var p = new Pecas { Doc = doc, Fm = fm, Tecnica = TecnicaDasDiagonais, Volume = todos.OfType<Extrusion>().Single(), Mescla = todos.OfType<Blend>().SingleOrDefault(),
-                    Linhas = todos.OfType<SymbolicCurve>().Cast<CurveElement>().ToList() };
+                    Hachura = todos.OfType<FilledRegion>().Single(), Linhas = todos.OfType<SymbolicCurve>().Cast<CurveElement>().ToList() };
+                var tipo = (FilledRegionType)doc.GetElement(p.Hachura.GetTypeId());
+                Color cor = tipo.ForegroundPatternColor;
+                Chk(t + "hachura em segundo plano", p.Hachura.get_Parameter(BuiltInParameter.HEAD_ON_PLACEMENT_METHOD).AsInteger() == 0, null);
+                Chk(t + "hachura sólida verde clara sem máscara", !tipo.IsMasking && cor.Red == FundoR && cor.Green == FundoG && cor.Blue == FundoB
+                    && ((FillPatternElement)doc.GetElement(tipo.ForegroundPatternId)).GetFillPattern().IsSolidFill, Cor(cor));
+                ConferirLinhas(t, Casos.Last(), p.Tecnica, p.Hachura.GetBoundaries().Single(), Transform.Identity, true);
                 Chk(t + "só as formas da especificação", todos.OfType<GenericForm>().Count() == (p.Mescla == null ? 1 : 2)
                     && !todos.OfType<ImportInstance>().Any() && !todos.OfType<FamilyInstance>().Any(), null);
                 string[] ligacoes = { Associado(fm, p.Volume, BuiltInParameter.EXTRUSION_END_PARAM), Associado(fm, p.Volume, BuiltInParameter.MATERIAL_ID_PARAM), p.Volume.Subcategory.Name };
@@ -267,6 +280,18 @@ public static partial class TaskCommand
         });
         Enquadrar(proj, planta, v3, inst, saida, "casos");
         Enquadrar(proj, planta, v3, new[] { inst.Last() }, saida, "padrao");
+
+        // Preserve as quatro imagens sem interferências. Na quinta, as bordas do tubo devem cruzar o shaft inteiro.
+        Transacao(proj, "tubo atravessando o shaft", () =>
+        {
+            FamilyInstance shaft = inst.Last();
+            XYZ centro = shaft.GetTransform().Origin + P(0, 0, 500);
+            var sistema = PipingSystemType.Create(proj, MEPSystemClassification.Sanitary, "Ensaio do shaft");
+            // É um trecho solto para inspeção gráfica, sem aparelhos nem vazão.
+            sistema.CalculationLevel = Autodesk.Revit.DB.Mechanical.SystemCalculationLevel.None;
+            Pipe.Create(proj, sistema.Id, Todos<PipeType>(proj).First().Id, shaft.LevelId, centro - P(400, 0, 0), centro + P(400, 0, 0));
+        });
+        Png(proj, planta, Path.Combine(saida, "planta-tubo"));
     }
 
     private static void Enquadrar(Document proj, ViewPlan planta, View3D v3, FamilyInstance[] inst, string saida, string nome)

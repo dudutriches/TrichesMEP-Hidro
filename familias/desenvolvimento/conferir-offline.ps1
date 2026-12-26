@@ -36,7 +36,9 @@ Conferir ($situacao.Count -eq 1 -and $situacao[0].campo -ceq 'Situacao' -and $si
 # 2. Nomes, aparencia, template e planos.
 $doMaterial = @($spec.parametros | Where-Object { !$_.compartilhado })
 $rgb = $spec.material.rgb
+$fundo = $spec.planta.hachura.rgb
 $constantes = @(
+    "FundoR = $($fundo[0]), FundoG = $($fundo[1]), FundoB = $($fundo[2])",
     "Familia = `"$($spec.familia)`"", "TipoUnico = `"$($spec.tipo)`"", "NomeDoMaterial = `"$($spec.material.nome)`"", "ParametroDoMaterial = `"$($spec.material.parametro)`"",
     "DicaDoMaterial = `"$($doMaterial[0].descricao)`"", "NomeDaSubcategoria = `"$($spec.subcategoria.nome)`"", "TecnicaDasDiagonais = `"$($spec.planta.tecnica)`"",
     "Vermelho = $($rgb[0]), Verde = $($rgb[1]), Azul = $($rgb[2])", "Transparencia = $($spec.material.transparencia)", "Espessura = $($spec.subcategoria.espessuraDeProjecao)")

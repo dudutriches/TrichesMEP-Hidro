@@ -2,7 +2,7 @@
 
 A família marca, no modelo do Revit 2023, um local de shaft sugerido pelo TrichesMEP Hidro. Esta pasta cria a RFA pela Ponte (add-in local que executa DLLs de comando no Revit) e guarda o que dá para conferir sem o Revit.
 
-**Estado:** o código compila sem aviso e passa nas conferências sem o Revit. Nada rodou no Revit: ainda não existe RFA, e as chamadas da API abaixo estão por provar.
+**Verificada em 26/12/2026 no Revit 2023 (23.0.10.18).** A [família do plugin](../../src/TrichesMEP.Hidro/familias/Shaft_Sugerido_TrichesMEP.rfa) passou em 132 conferências de construção e 150 de reabertura e uso em projeto, sem avisos. A inspeção das cinco imagens confirmou o preenchimento nos quatro tamanhos, o giro de 30° e o tubo visível sobre a hachura. O 3D permaneceu igual ao da versão sem preenchimento.
 
 | Arquivo | Função |
 |---|---|
@@ -20,7 +20,8 @@ GUID e nome de parâmetro ficam só na tabela `Campos`, em `Comando.cs`. Ao muda
 
 - Peça autorização ao usuário. O comando abre e fecha documentos na sessão dele.
 - Deixe o Revit 2023 aberto e ocioso, com a Ponte ativa.
-- Para o modo `verificar`, deixe um projeto **salvo** ativo. Depois de exportar imagens, o Revit pode recusar o fechamento do projeto em memória; o comando devolve o foco ao documento que estava ativo e fecha. Sem documento salvo, o projeto em memória pode ficar aberto, sem alterações: o recibo reprova e avisa.
+- O ensaio passou com o Revit na tela Início. Se a exportação ativar o projeto em memória e impedir seu fechamento, o recibo reprova. Nesse caso, repita com um projeto descartável salvo ativo para que o comando possa devolver o foco a ele.
+- O modelo genérico métrico PTB precisa do template de item de detalhe métrico em português ou inglês para obter o tipo de região preenchida.
 - A sessão precisa de um arquivo de parâmetros compartilhados configurado. O comando troca esse caminho durante a criação e o devolve. Se não houver nenhum, o Revit pode recusar a volta para vazio, e o recibo reprova.
 - A Ponte só aceita DLL e pasta dentro das pastas autorizadas. Sem `-Raiz`, a execução fica na pasta da própria Ponte.
 
@@ -39,22 +40,22 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$familia\rodar.ps1" -So
 # 1. Ensaio do desenho da planta. -FamiliaIrma é opcional
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$familia\rodar.ps1" -Ponte $ponte -Modo preparar -FamiliaIrma 'C:\caminho\Furação Retangular Laje_TrichesMEP.rfa'
 
-# 2. Construção. -Raiz: pasta autorizada pela Ponte, fora do perfil do usuário
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$familia\rodar.ps1" -Ponte $ponte -Modo construir -Raiz 'C:\pasta-autorizada'
+# 2. A DLL fica na Ponte. Para a RFA, use uma pasta existente fora do perfil.
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$familia\rodar.ps1" -Ponte $ponte -Modo construir -PastaSaida 'C:\ProgramData\TrichesMEP-Hidro\Familias'
 
 # 3. Verificação da RFA construída
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$familia\rodar.ps1" -Ponte $ponte -Modo verificar -Construcao 'C:\pasta-autorizada\shaft-<id>\saida\<carimbo>\construcao.json'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$familia\rodar.ps1" -Ponte $ponte -Modo verificar -Construcao 'C:\ProgramData\TrichesMEP-Hidro\Familias\shaft-<id>\<carimbo>\construcao.json'
 ```
 
 1. **Preparar.** Leia `tecnicaIndicada` em `preparacao.json`. Se ela for diferente de `TecnicaDasDiagonais`, troque a constante no topo de `Construir.cs` e `planta.tecnica` em `especificacao.json`, e rode `conferir-offline.ps1`. Se as três reprovarem no mesmo passo, o defeito é daquele passo, e não do desenho da planta. Compare também a planta e as subcategorias da família irmã com as desta.
 2. **Construir.** Só siga com `ok: true`. Reprovada, a RFA fica na pasta para exame, e `rodar.ps1` recusa verificá-la.
-3. **Verificar.** Compile com a mesma técnica da construção. Na primeira vez, leia em `verificacao.json`, na conferência "planos com nome, referência e fixação", os nomes dos planos do template: os de origem `template` em `especificacao.json` são supostos. Corrija-os lá e tire `Piso acabado`, se ele não aparecer.
+3. **Verificar.** Compile com a mesma técnica da construção. Confira os sete planos da técnica A e o piso acabado fixado em Z = 0. O tipo de região deve ter preenchimento sólido verde claro, sem máscara, em segundo plano.
 4. **Olhar.** Abra cada imagem da pasta de saída. O comando só prova que o arquivo existe; `verificacaoVisual` sai sempre como pendente. A aparência e a subcategoria são aprovadas pelo usuário.
 5. **Publicar.** Copie a RFA para o destino e confira o SHA-256 com o de `construcao.json`. Não abra nem salve a RFA no destino: o Revit criaria uma `.0001.rfa` ao lado.
 
 `rodar.ps1` sai com erro se o recibo reprovar. Se o prazo da Ponte vencer (540 s), consulte antes de repetir: `& "$ponte\send.ps1" -Status <id> -AsJson`.
 
-Cada execução ganha uma pasta nova, `<raiz>\shaft-<id>`, com a DLL, `pedido.json` e `saida\<carimbo>\`. Nada é sobrescrito nem apagado. O recibo da Ponte fica em `.local\ensaios-revit\familia-shaft\<id>\recibo-da-ponte.json`.
+Cada execução ganha uma pasta nova, `<raiz>\shaft-<id>`, com a DLL, `pedido.json` e `saida\<carimbo>\`. Com `-PastaSaida`, a construção grava os resultados em `<pasta de saída>\shaft-<id>\<carimbo>\`. O recibo da Ponte fica em `.local\ensaios-revit\familia-shaft\<id>\recibo-da-ponte.json`.
 
 **Caminho dentro da RFA.** O Revit grava na RFA o caminho em que ela foi salva. Publique só uma RFA construída fora do perfil do usuário. `construcao.json` diz se achou o caminho do perfil no arquivo (`rfaGuardaCaminhoDoPerfil`).
 
@@ -70,7 +71,9 @@ Todo recibo traz a versão do Revit, cada conferência com `OK` ou `FALHA` e o v
 
 ## Desenho da planta
 
-O volume fica desligado em planta, para não cobrir os tubos. O contorno e as diagonais saem por uma de três técnicas:
+Em planta, a região preenchida verde clara (RGB 174, 226, 197) acompanha os quatro planos laterais. As bordas da região são invisíveis para preservar o contorno verde do shaft. Mantenha **Desenhar em primeiro plano** desligado. Mesmo sem máscara, uma região sólida em primeiro plano encobriu o tubo de teste. O volume aparece em 3D e fica desligado em planta.
+
+O contorno e as diagonais usam a técnica A. O modo `preparar` compara as três alternativas abaixo.
 
 - **A:** seis linhas simbólicas, com cada ponta alinhada aos planos. É a preferida. A lista de pares aceitos por `NewAlignment` na documentação não traz plano com ponto.
 - **A2:** as mesmas linhas, com cada ponta alinhada às linhas do contorno. O par linha com ponto está na lista.
@@ -78,9 +81,7 @@ O volume fica desligado em planta, para não cobrir os tubos. O contorno e as di
 
 São 20 alinhamentos nas linhas: quatro nas linhas do contorno e 16 nas pontas. A ponta do contorno recebe só o plano que falta, porque a linha já está presa ao outro.
 
-## Chamadas da API sem precedente
-
-Nem o construtor de origem nem a skill `revit-families` têm caso destas. O recibo grava o resultado de cada uma.
+## Conferências da API nos recibos
 
 | Chamada | Onde aparece |
 |---|---|
@@ -100,8 +101,7 @@ Nem o construtor de origem nem a skill `revit-families` têm caso destas. O reci
 
 ## O que não foi testado
 
-- Nada desta pasta rodou no Revit. O envio foi ensaiado com uma Ponte simulada.
-- Tubos reais dentro do retângulo, na planta do projeto do escritório.
+- Os estilos de vista dos projetos do escritório. O teste usa um tubo nativo em projeto métrico descartável.
 - A dica dos parâmetros ao passar o mouse: a API do Revit 2023 grava a descrição, mas não a lê de volta da RFA.
 - As setas de arraste. Planos com referência nomeada e cota de instância mostram setas na planta, e um arraste sem querer muda a largura ou a profundidade.
 - O template em inglês, usado só se o português faltar.
