@@ -3,6 +3,7 @@ using System.Collections;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using Xunit;
 
 namespace TrichesMEP.Hidro.Tests
@@ -31,16 +32,18 @@ namespace TrichesMEP.Hidro.Tests
         [Fact]
         public void AMensagemDaExcecaoDoElementoVaiSoParaOLog()
         {
-            Assert.Contains("não lido. {SeForObstaculo}", Leitura);
+            Assert.Contains("não lido. {SeForObstaculo}\");", Leitura); // com o fecho: nada vem depois
             Assert.Contains("motivo.Replace($\" ({origem.Nome})\", \"\")", Leitura);
         }
 
         /// <summary>O Revit não avisa a sessão do vínculo recarregado ou descarregado: Inserir compara as fontes com as do pedido.
-        /// </summary>
+        /// A leitura só vira a do pedido depois de a janela aceitar: antes, a que parou por falta do pé-direito valeria para o
+        /// resultado antigo, e Inserir passaria.</summary>
         [Fact]
         public void InserirPerguntaSeOModeloAindaEODoPedido()
         {
-            Assert.Contains("_doPedido = _leitura;", Leitura);
+            Assert.Matches(@"_saidas\.Clear\(\);\s+_doPedido = _leitura;\s+return \(pedido,", Leitura);
+            Assert.Single(Regex.Matches(Leitura, Regex.Escape("_doPedido = _leitura;")).Cast<Match>());
             Assert.Contains("MesmasFontes(FontesDoModelo.Ler(_doc, Planta), _leitura.Fontes)", Leitura);
             Assert.Contains("if (_pedidos.AindaVale()) return true;", Leitura);
         }
