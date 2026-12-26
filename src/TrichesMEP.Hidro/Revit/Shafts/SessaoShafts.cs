@@ -180,9 +180,9 @@ namespace TrichesMEP.Hidro.Revit.Shafts
 
         private void Analisar()
         {
-            var (pedido, analisado, abaixo, plantas) = _pedidos.Montar();
-            if (pedido == null) return; // a janela já diz o que falta
-            _calculo.Iniciar(pedido, resultado => _insercao.Analise = new Analise(pedido.Prumadas, resultado, analisado, abaixo, plantas));
+            var (conta, prumadas, analisado, abaixo, plantas) = _pedidos.Montar();
+            if (conta == null) return; // a janela já diz o que falta
+            _calculo.Iniciar(conta, resultado => _insercao.Analise = new Analise(prumadas, resultado, analisado, abaixo, plantas));
         }
 
         private void MostrarPrevia()

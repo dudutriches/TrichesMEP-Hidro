@@ -143,8 +143,9 @@ namespace TrichesMEP.Hidro.Tests
             Conferir("descida == null ? _escolha.Regioes(PapelDaRegiao.SemShaft).Concat(Vagas())",
                 "descida.Analisado.AreasSemShaft.Concat(descida.Analisado.Vagas)",
                 "_leitura.Atravessados.SelectMany(pavimento => pavimento.Lido.Vagas)");
-            Assert.Matches(new Regex(@"new PedidoDeAnalise\([^;]*\.Concat\(avisosDaDescida\)[^;]*, descida\);", RegexOptions.Singleline),
-                Leitura);
+            Assert.Matches(@"var avisos = _leitura\.Avisos[^;]*\.Concat\(avisosDaDescida\)\.Concat\(_saidas\)\.ToList\(\);", Leitura);
+            Assert.Matches(@"new PedidoDeAnalise\([^;]*_leitura\.Pendencias, avisos, descida\);", Leitura);
+            Assert.Matches(@"new PedidoPorAparelho\(descida, clicados,[^;]*_leitura\.Pendencias, avisos\);", Leitura);
 
             // Quem é pavimento: os contados com os papéis de agora, lidos de novo quando o modelo ou as fontes mudam, e os escolhidos.
             Conferir("_contados(escolhas.Papeis).Select(id => (int?)id).Append(escolhas.Analisado).Append(escolhas.Abaixo)",
@@ -192,7 +193,7 @@ namespace TrichesMEP.Hidro.Tests
         [Fact]
         public void InserirPerguntaSeOModeloAindaEODoPedido()
         {
-            Assert.Matches(@"_saidas\.Clear\(\);\s+_doPedido = _leitura;\s+return \(pedido,", Leitura);
+            Assert.Matches(@"_saidas\.Clear\(\);\s+_doPedido = _leitura;\s+return \(conta, prumadas,", Leitura);
             Assert.Single(Regex.Matches(Leitura, Regex.Escape("_doPedido = _leitura;")).Cast<Match>());
             Assert.Contains("MesmasFontes(FontesDoModelo.Ler(_doc, Planta), _leitura.Fontes)", Leitura);
             Assert.Contains("if (_pedidos.AindaVale()) return true;", Leitura);

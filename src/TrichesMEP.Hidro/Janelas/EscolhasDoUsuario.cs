@@ -10,13 +10,16 @@ namespace TrichesMEP.Hidro.Janelas
         internal EscolhasDoUsuario(int analisado, int acima, int? abaixo, SaidaDoEsgoto saida, IReadOnlyList<int> conferidos,
             int? pavimentoDaSaida, IReadOnlyDictionary<string, PapelDaFonte> papeis, RedeDaPrumada redeDoPonto, double dnDoPontoMm,
             double? declividadePercentual, AlturasInformadas alturasDoAnalisado, AlturasInformadas alturasDoAbaixo,
-            DimensoesDoShaft dimensoes, double descidaDaCurvaMm)
+            DimensoesDoShaft dimensoes, double descidaDaCurvaMm, TipoDeAparelho tipoDoAparelho, int tubosDeEsgoto,
+            int tubosDePluvial, double? larguraDigitadaMm, double? profundidadeDigitadaMm)
         {
             Analisado = analisado; Acima = acima; Abaixo = abaixo; Papeis = papeis;
             Saida = saida; Conferidos = conferidos; PavimentoDaSaida = pavimentoDaSaida;
             RedeDoPonto = redeDoPonto; DnDoPontoMm = dnDoPontoMm; DeclividadePercentual = declividadePercentual;
             AlturasDoAnalisado = alturasDoAnalisado; AlturasDoAbaixo = alturasDoAbaixo;
             Dimensoes = dimensoes; DescidaDaCurvaMm = descidaDaCurvaMm;
+            TipoDoAparelho = tipoDoAparelho; TubosDeEsgoto = tubosDeEsgoto; TubosDePluvial = tubosDePluvial;
+            LarguraDigitadaMm = larguraDigitadaMm; ProfundidadeDigitadaMm = profundidadeDigitadaMm;
         }
 
         internal int Analisado { get; }
@@ -41,5 +44,10 @@ namespace TrichesMEP.Hidro.Janelas
         /// <summary>Nulas só enquanto não há prumada e o tamanho não foi digitado inteiro: aí não há o que sugerir.</summary>
         internal DimensoesDoShaft Dimensoes { get; }
         internal double DescidaDaCurvaMm { get; }
+        internal TipoDeAparelho TipoDoAparelho { get; }
+        internal int TubosDeEsgoto { get; }
+        internal int TubosDePluvial { get; }
+        internal double? LarguraDigitadaMm { get; }
+        internal double? ProfundidadeDigitadaMm { get; }
     }
 }

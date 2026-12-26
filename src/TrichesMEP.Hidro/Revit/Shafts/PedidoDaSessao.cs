@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using Autodesk.Revit.DB;
 using TrichesMEP.Hidro.Core.Infra;
 using TrichesMEP.Hidro.Core.Shafts;
@@ -78,7 +79,8 @@ namespace TrichesMEP.Hidro.Revit.Shafts
 
         /// <summary>O pedido com o que está escolhido agora, e os níveis dele, como em <see cref="Analise"/>. Nulo quando falta algo: a
         /// janela diz o quê.</summary>
-        internal (PedidoDeAnalise Pedido, ElementId Analisado, ElementId Abaixo, IReadOnlyList<ElementId> Plantas) Montar()
+        internal (Func<IProgress<double>, CancellationToken, ResultadoDaAnalise> Conta, IReadOnlyList<PrumadaDeEntrada> Prumadas,
+            ElementId Analisado, ElementId Abaixo, IReadOnlyList<ElementId> Plantas) Montar()
         {
             Ler();
             // Vale a altura lida, e não a de um resultado, que já conta a digitada.
@@ -94,17 +96,37 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             var (descida, avisosDaDescida) = _leitura.Saida == null ? (null, new string[0]) :
                 CaminhoDaSessao.Montar(_leitura.Saida, _leitura.Atravessados, _escolha.PorPlanta(PapelDaRegiao.SemShaft), semTubo,
                     DoPredio(escolhas));
-            // Na descida, a região e a vaga de cada pavimento já estão no dele.
-            IEnumerable<RegiaoEmPlanta> semShaft = descida == null ? _escolha.Regioes(PapelDaRegiao.SemShaft).Concat(Vagas())
-                : descida.Analisado.AreasSemShaft.Concat(descida.Analisado.Vagas);
-            var pedido = new PedidoDeAnalise(_leitura.DoAnalisado.Pavimento, _leitura.DoAbaixo?.Pavimento,
-                escolhas.AlturasDoAnalisado, escolhas.AlturasDoAbaixo, prumadas, escolhas.Dimensoes, escolhas.DescidaDaCurvaMm,
-                semShaft.ToList(), semTubo, _escolha.Regioes(PapelDaRegiao.Destino),
-                FamiliaShaft.Existentes(_doc, _leitura.Analisado), _escolha.MeusPontos, _leitura.Pendencias,
-                _leitura.Avisos.Concat(avisosDasPrumadas).Concat(avisosDaDescida).Concat(_saidas).ToList(), descida);
+            var existentes = FamiliaShaft.Existentes(_doc, _leitura.Analisado);
+            var avisos = _leitura.Avisos.Concat(avisosDasPrumadas).Concat(avisosDaDescida).Concat(_saidas).ToList();
+            // Só o pedido do Core vai para a outra thread. A escolha na vista e a leitura do modelo terminam aqui.
+            Func<IProgress<double>, CancellationToken, ResultadoDaAnalise> conta;
+            if (prumadas.Count == 0)
+            {
+                var clicados = _escolha.Aparelhos(_leitura.Analisado.Id);
+                PedidoPorAparelho pedido;
+                try
+                {
+                    pedido = new PedidoPorAparelho(descida, clicados, escolhas.LarguraDigitadaMm, escolhas.ProfundidadeDigitadaMm,
+                        escolhas.TubosDeEsgoto, escolhas.TubosDePluvial, existentes, _escolha.MeusPontos, escolhas.AlturasDoAnalisado,
+                        _leitura.Pendencias, avisos);
+                }
+                catch (ArgumentException recusa) { throw new InvalidOperationException(recusa.Message, recusa); }
+                conta = (progresso, cancelar) => AnalisePorAparelho.Executar(pedido, progresso, cancelar);
+            }
+            else
+            {
+                // Na descida, a região e a vaga de cada pavimento já estão no dele.
+                IEnumerable<RegiaoEmPlanta> semShaft = descida == null ? _escolha.Regioes(PapelDaRegiao.SemShaft).Concat(Vagas())
+                    : descida.Analisado.AreasSemShaft.Concat(descida.Analisado.Vagas);
+                var pedido = new PedidoDeAnalise(_leitura.DoAnalisado.Pavimento, _leitura.DoAbaixo?.Pavimento,
+                    escolhas.AlturasDoAnalisado, escolhas.AlturasDoAbaixo, prumadas, escolhas.Dimensoes, escolhas.DescidaDaCurvaMm,
+                    semShaft.ToList(), semTubo, _escolha.Regioes(PapelDaRegiao.Destino),
+                    existentes, _escolha.MeusPontos, _leitura.Pendencias, avisos, descida);
+                conta = (progresso, cancelar) => AnaliseDeShafts.Executar(pedido, progresso, cancelar);
+            }
             _saidas.Clear();
             _doPedido = _leitura;
-            return (pedido, _leitura.Analisado.Id, _leitura.Abaixo?.Id,
+            return (conta, prumadas, _leitura.Analisado.Id, _leitura.Abaixo?.Id,
                 _leitura.Atravessados.Select(pavimento => new ElementId(pavimento.Id)).ToList());
         }
 
@@ -124,6 +146,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             _janela.MostrarPrumadas(_escolha.Prumadas(nivelDeCimaPes, null).Prumadas);
             MostrarAreas();
             _janela.MostrarPontos(_escolha.MeusPontos.Count);
+            _janela.MostrarAparelhos(_escolha.NiveisDosAparelhos);
             MostrarPendencias();
         }
 

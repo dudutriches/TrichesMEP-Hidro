@@ -139,7 +139,7 @@ namespace TrichesMEP.Hidro.Tests
         [Fact]
         public void FalhaAoGuardarNaoSobePelaJanela() => NaJanela(ensaio =>
         {
-            ensaio.Chamar("Iniciar", Aceito(), new Action<ResultadoDaAnalise>(_ => throw new InvalidOperationException()));
+            ensaio.Chamar("Iniciar", Conta(Aceito()), new Action<ResultadoDaAnalise>(_ => throw new InvalidOperationException()));
             ensaio.EsperarAVolta(); // sem o try da volta, a exceção sairia por aqui
 
             Assert.Equal(FaseDaAnalise.ComResultado, ensaio.Estado.Fase);
@@ -159,6 +159,33 @@ namespace TrichesMEP.Hidro.Tests
             ensaio.EsperarAVolta();
             Assert.Equal(2, ensaio.Guardados.Count);
         });
+
+        [Fact]
+        public void CalculoRecebeAConta() => NaJanela(ensaio =>
+        {
+            var andar = new PavimentoDaDescida("Tipo", Aceito().Analisado, Array.Empty<RegiaoEmPlanta>(),
+                Array.Empty<RegiaoEmPlanta>(), Array.Empty<PecaLida>());
+            var caminho = new CaminhoDaDescida(andar, Array.Empty<PavimentoDaDescida>(),
+                new SaidaDoEsgoto("Térreo", -3000, false), Array.Empty<RegiaoEmPlanta>());
+            var pedido = new PedidoPorAparelho(caminho, new[] { (TipoDeAparelho.Lavabo, new Ponto(3600, 5200, 0)) },
+                null, null, 1, 1, Array.Empty<ShaftExistente>(), Array.Empty<Ponto>(), AlturasInformadas.Nenhuma,
+                Array.Empty<string>(), Array.Empty<string>());
+            Thread janela = Thread.CurrentThread, calculo = null;
+            Assert.True(ensaio.Calcular((progresso, cancelar) =>
+            {
+                calculo = Thread.CurrentThread;
+                return AnalisePorAparelho.Executar(pedido, progresso, cancelar);
+            }));
+            ensaio.EsperarAVolta();
+            var (resultado, volta) = Assert.Single(ensaio.Guardados);
+            Assert.NotSame(janela, calculo);
+            Assert.Same(janela, volta);
+            Assert.Contains("Clicados: 1 lavabo", resultado.Resumo);
+            Assert.Equal(1, ensaio.Progresso.Max());
+        });
+
+        private static Func<IProgress<double>, CancellationToken, ResultadoDaAnalise> Conta(PedidoDeAnalise pedido) =>
+            (progresso, cancelar) => AnaliseDeShafts.Executar(pedido, progresso, cancelar);
 
         private static PedidoDeAnalise Aceito() => Pedido(RedeDaPrumada.Esgoto);
         private static PedidoDeAnalise Recusado() => Pedido(RedeDaPrumada.Ventilacao);
@@ -211,8 +238,10 @@ namespace TrichesMEP.Hidro.Tests
             internal object Chamar(string metodo, params object[] args) =>
                 _calculo.GetType().GetMethod(metodo, Membros).Invoke(_calculo, args);
 
-            internal bool Iniciar(PedidoDeAnalise pedido) => (bool)Chamar("Iniciar", pedido,
-                new Action<ResultadoDaAnalise>(resultado => Guardados.Add((resultado, Thread.CurrentThread))));
+            internal bool Iniciar(PedidoDeAnalise pedido) => Calcular(Conta(pedido));
+
+            internal bool Calcular(Func<IProgress<double>, CancellationToken, ResultadoDaAnalise> conta) =>
+                (bool)Chamar("Iniciar", conta, new Action<ResultadoDaAnalise>(resultado => Guardados.Add((resultado, Thread.CurrentThread))));
 
             /// <summary>O cálculo espera no primeiro aviso de progresso e só segue depois do que se faz ali.</summary>
             internal void IniciarEPararNoPrimeiroAviso(PedidoDeAnalise pedido, Action ali)

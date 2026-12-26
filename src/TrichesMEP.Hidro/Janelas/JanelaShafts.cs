@@ -15,7 +15,7 @@ namespace TrichesMEP.Hidro.Janelas
     {
         SelecionarPrumadas, AdicionarPonto, LimparPrumadas,
         SelecionarSemShaft, LimparSemShaft, SelecionarSemTubo, LimparSemTubo, SelecionarDestino, LimparDestino,
-        LerAlturas, Analisar, CancelarCalculo, MeuPonto, LimparPontos, Inserir, Fechar
+        LerAlturas, Analisar, CancelarCalculo, MeuPonto, LimparPontos, Inserir, Fechar, ClicarAparelho, LimparAparelhos
     }
 
     /// <summary>A janela do Analisar Shafts, ao lado da planta e sem bloquear o Revit. Não chama o Revit: mostra o que recebe,
@@ -122,6 +122,8 @@ namespace TrichesMEP.Hidro.Janelas
 
         internal void MostrarPontos(int pontos) => Atualizar(() => _pontos = pontos);
 
+        internal void MostrarAparelhos(IReadOnlyList<int> niveis) => Atualizar(() => _ajustes.NiveisDosAparelhos = niveis);
+
         /// <summary>Nulas sem leitura.</summary>
         internal void MostrarAlturas(AlturasDoPavimento analisado, AlturasDoPavimento abaixo) =>
             Atualizar(() => _ajustes.MostrarAlturas(analisado, abaixo));
@@ -145,7 +147,7 @@ namespace TrichesMEP.Hidro.Janelas
             bool faltaInserir = _estado.PodeInserir && _lista.TemOQueMarcar;
 
             _ajustes.IsEnabled = _estado.PodeAnalisar;
-            _ajustes.LigarLeitura();
+            _ajustes.LigarLeitura(_estado.Fase == FaseDaAnalise.ComResultado ? _resultado?.Resumo : null);
             _barra.Mostrar(_estado, _ajustes.MotivoParaNaoAnalisar, Situacao(marcados), _pontos, !faltaInserir);
             _inserir.Content = $"Inserir marcados ({marcados})";
             BotoesDasJanelas.Ligar(_inserir, _estado.PodeInserir && marcados > 0, _lista);

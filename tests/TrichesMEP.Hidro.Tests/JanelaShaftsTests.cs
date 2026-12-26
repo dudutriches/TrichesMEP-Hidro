@@ -258,7 +258,7 @@ namespace TrichesMEP.Hidro.Tests
                 Assert.Contains("Escolha o nível de cima.", janela.Texto);
                 janela.Chamar("MostrarNiveis", Niveis, Analisado, (int?)Acima, (int?)Abaixo);
                 Assert.False(janela.Botao("Analisar").IsEnabled);
-                Assert.Contains("Indique ao menos uma prumada de esgoto, gordura ou serviço.", janela.Texto);
+                Assert.Contains(SemPrumadasNemSaida, janela.Texto);
                 janela.Chamar("MostrarPrumadas", new object[] { new[] { Prumada("Ventilação 7", RedeDaPrumada.Ventilacao) } });
                 Assert.False(janela.Botao("Analisar").IsEnabled); // a ventilação não tem rota
                 janela.Chamar("MostrarPrumadas", new object[] { Prumadas });
@@ -445,6 +445,106 @@ namespace TrichesMEP.Hidro.Tests
         }
 
         private static string SaidaEm(Janela janela) => $"{janela.Controle<ComboBox>(EsgotoSaiEm).SelectedItem}";
+
+        private const string SemPrumadasNemSaida =
+            "Escolha as prumadas ou, para achar um lugar por aparelho, informe onde o esgoto sai.";
+
+        private static void PorAparelho(Janela janela)
+        {
+            janela.Chamar("MostrarPrumadas", new object[] { Array.Empty<PrumadaDeEntrada>() });
+            janela.Escolher(EsgotoSaiEm, "teto: Subsolo");
+        }
+
+        [Theory]
+        [InlineData(false, false)]
+        [InlineData(false, true)]
+        [InlineData(true, false)]
+        [InlineData(true, true)]
+        public void OsQuatroModos(bool prumada, bool saida) => NaTorre(janela =>
+        {
+            if (!prumada) janela.Chamar("MostrarPrumadas", new object[] { Array.Empty<PrumadaDeEntrada>() });
+            if (saida) janela.Escolher(EsgotoSaiEm, "teto: Subsolo");
+            Assert.Equal(saida || prumada, janela.Botao("Analisar").IsEnabled);
+            Assert.Equal(saida || prumada, janela.Botao("Meu ponto").IsEnabled);
+            Assert.Equal(saida && !prumada, janela.Botao("Clicar aparelho").IsVisible);
+            Assert.Equal(saida, janela.Escolha<SaidaDoEsgoto>("Saida") != null);
+            Assert.Equal(!saida && !prumada, janela.Texto.Contains(SemPrumadasNemSaida));
+        });
+
+        [Fact]
+        public void GrupoSoApareceNoModo() => NaTorre(janela =>
+        {
+            PorAparelho(janela);
+            Assert.Contains("Tubos por shaft", janela.Texto);
+            janela.Chamar("MostrarPrumadas", new object[] { Prumadas });
+            Assert.DoesNotContain("Tubos por shaft", janela.Texto);
+            janela.Chamar("MostrarPrumadas", new object[] { Array.Empty<PrumadaDeEntrada>() });
+            Assert.Contains("Tubos por shaft", janela.Texto);
+            janela.Escolher(EsgotoSaiEm, NaoInformado);
+            Assert.DoesNotContain("Tubos por shaft", janela.Texto);
+        });
+
+        [Fact]
+        public void AlturaVaziaNaoImpedeOTipo() => NaTorre(janela =>
+        {
+            PorAparelho(janela);
+            janela.Chamar("MostrarAlturas", Alturas(comLaje: false), null);
+            Assert.True(janela.Botao("Analisar").IsEnabled);
+            janela.Chamar("MostrarPrumadas", new object[] { Prumadas });
+            Assert.False(janela.Botao("Analisar").IsEnabled);
+            Assert.Contains("Informe a altura até a laje", janela.Texto);
+        });
+
+        [Fact]
+        public void ClicadoDeOutroNivelNaoConta() => NaTorre(janela =>
+        {
+            PorAparelho(janela);
+            Assert.False(janela.Botao("Limpar: Aparelhos").IsEnabled);
+            janela.Escolher("Aparelhos", "Lavabo");
+            janela.Clicar("Clicar aparelho");
+            Assert.Equal(TipoDeAparelho.Lavabo, janela.Escolha<TipoDeAparelho>("TipoDoAparelho"));
+            janela.Chamar("MostrarAparelhos", new[] { 5, 4, 4 });
+            Assert.Contains("Clicados: 1", janela.Texto);
+            janela.Escolher("Nível analisado", "Tipo 2");
+            Assert.Contains("Clicados: 2", janela.Texto);
+            janela.Clicar("Limpar: Aparelhos");
+            Assert.Equal(new[] { "ClicarAparelho", "LimparAparelhos" }, janela.Pedidos);
+            const string resumo = "Lidos: 1 pia. Clicados: nenhum. Sem lugar: 0.";
+            janela.Mostrar(new ResultadoDaAnalise(new LocalAnalisado[0], new LocalAnalisado[0], new string[0], new string[0],
+                Alturas(), null, resumo));
+            Assert.Contains(resumo, janela.Texto);
+        });
+
+        [Fact]
+        public void TubosPorShaftVaoNoPedido() => NaTorre(janela =>
+        {
+            PorAparelho(janela);
+            Assert.Equal(new[] { "Chuveiro", "Pia", "Serviço", "Lavabo" }, janela.Opcoes("Aparelhos"));
+            Assert.Equal(new[] { "1", "2", "3", "4" }, janela.Opcoes("Esgoto"));
+            Assert.Equal(new[] { "0", "1", "2", "3", "4" }, janela.Opcoes("Pluvial"));
+            Assert.Equal(1, janela.Escolha<int>("TubosDeEsgoto"));
+            Assert.Equal(1, janela.Escolha<int>("TubosDePluvial"));
+            janela.Escolher("Esgoto", "2");
+            janela.Escolher("Pluvial", "0");
+            janela.Digitar("Largura (m)", "0,55");
+            Assert.Equal(2, janela.Escolha<int>("TubosDeEsgoto"));
+            Assert.Equal(0, janela.Escolha<int>("TubosDePluvial"));
+            Assert.Equal(550, janela.Escolha<double?>("LarguraDigitadaMm"));
+            Assert.Null(janela.Escolha<double?>("ProfundidadeDigitadaMm"));
+        });
+
+        [Fact]
+        public void TabNosAparelhosSegueAOrdemDaTela() => NaTorre(janela =>
+        {
+            PorAparelho(janela);
+            janela.Chamar("MostrarAparelhos", new[] { 5 });
+            janela.Focar(janela.Controle<ComboBox>(EsgotoSaiEm));
+            foreach (string nome in new[] { "Aparelhos", "Clicar aparelho", "Limpar: Aparelhos", "Esgoto", "Pluvial", "Arquitetura" })
+            {
+                janela.Tab(FocusNavigationDirection.Next);
+                Assert.Equal(nome, Janela.NomeDe(janela.Foco));
+            }
+        });
 
         [Fact]
         public void SaidaAcompanhaONivelEOPapel() => NaTorre(janela =>
@@ -1758,6 +1858,15 @@ namespace TrichesMEP.Hidro.Tests
             }
             Retratar("14-por-aparelho", ComLugares);
             Retratar("15-por-aparelho-menor-tela", ComLugares, MenorAltura, 1.5);
+            void ComAparelhos(Janela janela)
+            {
+                janela.Chamar("MostrarNiveis", Torre, 5, (int?)6, (int?)4);
+                janela.Chamar("MostrarPavimentos", PavimentosDaTorre());
+                PorAparelho(janela);
+                janela.Chamar("MostrarAparelhos", new[] { 5, 5 });
+            }
+            Retratar("16-aparelhos", ComAparelhos);
+            Retratar("17-aparelhos-menor-tela", ComAparelhos, MenorAltura, 1.5);
         }
 
         [Fact]

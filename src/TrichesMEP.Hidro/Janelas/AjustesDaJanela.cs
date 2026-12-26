@@ -17,6 +17,7 @@ namespace TrichesMEP.Hidro.Janelas
         private const double DnPadraoDoPontoMm = 100, MmPorMetro = 1000;
 
         private readonly NiveisEFontes _niveis;
+        private readonly GrupoDeAparelhos _aparelhos;
         private readonly GrupoDeEscolha _prumadas, _semShaft, _semTubo, _destinos;
         private readonly TextBlock _nomesDasPrumadas = BlocoDeTexto.Nota(), _sugerido = BlocoDeTexto.Nota(), _justo = BlocoDeTexto.Nota();
         private readonly ComboBox _redeDoPonto;
@@ -36,7 +37,8 @@ namespace TrichesMEP.Hidro.Janelas
                 new GrupoDeEscolha(nome, () => pedir(limpar), ("Escolher", () => pedir(escolher)));
 
             // Trocado um nível ou um papel, as alturas mostradas são de outra leitura.
-            _niveis = new NiveisEFontes(() => { MostrarAlturas(null, null); aoMudar(); }, aoMudar);
+            _aparelhos = new GrupoDeAparelhos(pedir, aoMudar);
+            _niveis = new NiveisEFontes(() => { MostrarAlturas(null, null); aoMudar(); }, aoMudar, _aparelhos);
             _prumadas = new GrupoDeEscolha("Prumadas", () => pedir(AcaoDaJanelaShafts.LimparPrumadas),
                 ("Selecionar tubos", () => pedir(AcaoDaJanelaShafts.SelecionarPrumadas)),
                 ("Clicar ponto", () => pedir(AcaoDaJanelaShafts.AdicionarPonto))) { Margin = new Thickness(0, 12, 0, 2) };
@@ -80,6 +82,8 @@ namespace TrichesMEP.Hidro.Janelas
 
         /// <summary>Nulo enquanto a sessão não mostra os níveis.</summary>
         internal string NivelAnalisado => _niveis.Analisado?.ToString();
+        internal IReadOnlyList<int> NiveisDosAparelhos { private get; set; } = Array.Empty<int>();
+        private bool PorAparelho => _prumadasEscolhidas.Count == 0 && _niveis.Saida != null;
 
         /// <summary>Nulas com um nível por escolher ou algum campo inválido.</summary>
         internal EscolhasDoUsuario Escolhas
@@ -92,7 +96,8 @@ namespace TrichesMEP.Hidro.Janelas
                     _niveis.PavimentoDaSaida, _niveis.PapelPorFonte, ((Opcao<RedeDaPrumada>)_redeDoPonto.SelectedItem).Valor,
                     _dnDoPonto.Valor ?? DnPadraoDoPontoMm, _declividade.Valor, _analisado.Informadas,
                     ComDestino ? _abaixo.Informadas : AlturasInformadas.Nenhuma, Dimensoes,
-                    _descida.Valor ?? AnaliseDeShafts.DescidaPadraoMm);
+                    _descida.Valor ?? AnaliseDeShafts.DescidaPadraoMm, _aparelhos.Tipo, _aparelhos.TubosDeEsgoto,
+                    _aparelhos.TubosDePluvial, _largura.Valor, _profundidade.Valor);
             }
         }
 
@@ -110,6 +115,9 @@ namespace TrichesMEP.Hidro.Janelas
                 if (_niveis.FaltaAbaixo) return "Escolha o nível de baixo, ou Nenhum.";
                 if (_niveis.Pulado is string pulado) return pulado;
                 if (Invalido is CampoDeNumero campo) return $"Corrija o campo {campo.Nome}.";
+                if (PorAparelho) return null;
+                if (_prumadasEscolhidas.Count == 0)
+                    return "Escolha as prumadas ou, para achar um lugar por aparelho, informe onde o esgoto sai.";
                 if (!_prumadasEscolhidas.Any(p => p.TemRota)) return "Indique ao menos uma prumada de esgoto, gordura ou serviço.";
                 return _analisado.Falta ?? (ComDestino ? _abaixo.Falta : null);
             }
@@ -150,8 +158,7 @@ namespace TrichesMEP.Hidro.Janelas
             BlocoDeTexto.Trocar(_nomesDasPrumadas, string.Join("; ", prumadas.Select(p => p.Nome)));
             _sugestao = prumadas.Count == 0 ? null : DimensoesDoShaft.Sugerir(prumadas);
             string Metros(double mm) => TextoTracadoRamal.Numero(mm / MmPorMetro, "0.###");
-            _sugerido.Text = _sugestao == null ? "O tamanho sugerido vem com as prumadas."
-                : $"Sugerido: {Metros(_sugestao.LarguraMm)} × {Metros(_sugestao.ProfundidadeMm)} m";
+            if (_sugestao != null) _sugerido.Text = $"Sugerido: {Metros(_sugestao.LarguraMm)} × {Metros(_sugestao.ProfundidadeMm)} m";
             MostrarJusto();
         }
 
@@ -181,7 +188,13 @@ namespace TrichesMEP.Hidro.Janelas
         }
 
         /// <summary>A sessão lê com as escolhas: sem elas, não há o que ler.</summary>
-        internal void LigarLeitura() => _lerAlturas.IsEnabled = Escolhas != null;
+        internal void LigarLeitura(string resumo)
+        {
+            _lerAlturas.IsEnabled = Escolhas != null;
+            _aparelhos.Mostrar(PorAparelho, _lerAlturas.IsEnabled, NiveisDosAparelhos.Count(id => id == _niveis.Analisado?.Valor), resumo);
+            if (_sugestao == null) _sugerido.Text = PorAparelho ? "Vazio: o tamanho é calculado por aparelho."
+                : "O tamanho sugerido vem com as prumadas.";
+        }
 
         // Já em milímetros: em metros, um número enorme passaria e daria infinito em DimensoesDoShaft.
         private static bool LerMetros(string texto, out double mm)

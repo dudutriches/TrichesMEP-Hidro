@@ -35,7 +35,7 @@ namespace TrichesMEP.Hidro.Janelas
         /// <summary>As duas ações são só para o que o usuário troca, e não para o que a sessão mostra.</summary>
         /// <param name="aoTrocar">Um nível ou um papel.</param>
         /// <param name="aoTrocarSaida">Só a saída do esgoto: os dois pavimentos que dão as alturas continuam os mesmos.</param>
-        internal NiveisEFontes(Action aoTrocar, Action aoTrocarSaida)
+        internal NiveisEFontes(Action aoTrocar, Action aoTrocarSaida, GrupoDeAparelhos aparelhos)
         {
             _aoTrocar = aoTrocar;
             foreach (var (rotulo, campo) in new[] { ("Nível analisado", _analisado), ("De cima", _acima), ("De baixo", _abaixo),
@@ -54,6 +54,7 @@ namespace TrichesMEP.Hidro.Janelas
             };
             BlocoDeTexto.Trocar(_avisoDaSaida, null);
             Children.Add(_avisoDaSaida);
+            Children.Add(aparelhos);
             Children.Add(BlocoDeTexto.Titulo("Fontes"));
             Children.Add(_fontes);
             Children.Add(BlocoDeTexto.Nota("Duas revisões da mesma disciplina: deixe uma em Ignorar."));

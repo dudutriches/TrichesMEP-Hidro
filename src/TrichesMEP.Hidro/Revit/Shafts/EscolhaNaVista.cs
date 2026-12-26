@@ -39,6 +39,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         private readonly List<(RedeDaPrumada Rede, double DnMm, Ponto Ponto)> _pontos =
             new List<(RedeDaPrumada, double, Ponto)>();
         private readonly List<Ponto> _meusPontos = new List<Ponto>();
+        private readonly List<(int Nivel, TipoDeAparelho Tipo, Ponto Ponto)> _aparelhos = new List<(int, TipoDeAparelho, Ponto)>();
         private readonly Dictionary<PapelDaRegiao, List<ElementId>> _regioes =
             Nomes.Keys.ToDictionary(papel => papel, papel => new List<ElementId>());
 
@@ -46,6 +47,11 @@ namespace TrichesMEP.Hidro.Revit.Shafts
 
         /// <summary>Os lugares que o usuário quer analisar.</summary>
         internal IReadOnlyList<Ponto> MeusPontos => _meusPontos;
+        /// <summary>A janela conta os cliques do nível escolhido, mesmo ao trocar de nível fora do contexto do Revit.</summary>
+        internal IReadOnlyList<int> NiveisDosAparelhos => _aparelhos.Select(a => a.Nivel).ToList();
+
+        internal IReadOnlyList<(TipoDeAparelho Tipo, Ponto Ponto)> Aparelhos(ElementId nivel) =>
+            _aparelhos.Where(a => a.Nivel == nivel.IntegerValue).Select(a => (a.Tipo, a.Ponto)).ToList();
         internal int Quantas(PapelDaRegiao papel) => _regioes[papel].Count;
 
         /// <summary>Faz a escolha na planta, ou a limpeza, que a janela pediu. Falso quando nada mudou, como no Esc e na troca de
@@ -66,6 +72,12 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                 case AcaoDaJanelaShafts.MeuPonto:
                     return NaPlanta(() => Somar(_meusPontos,
                         new[] { Clicar("Clique no centro do shaft que você quer analisar") }));
+                case AcaoDaJanelaShafts.ClicarAparelho:
+                case AcaoDaJanelaShafts.LimparAparelhos:
+                    var escolhas = _janela.Escolhas ?? throw new InvalidOperationException(_janela.MotivoParaNaoAnalisar);
+                    if (acao == AcaoDaJanelaShafts.LimparAparelhos)
+                        return _aparelhos.RemoveAll(a => a.Nivel == escolhas.Analisado) > 0;
+                    return NaPlanta(() => ClicarAparelhos(escolhas));
                 case AcaoDaJanelaShafts.SelecionarSemShaft: return PedirRegioes(PapelDaRegiao.SemShaft);
                 case AcaoDaJanelaShafts.SelecionarSemTubo: return PedirRegioes(PapelDaRegiao.SemTubo);
                 case AcaoDaJanelaShafts.SelecionarDestino: return PedirRegioes(PapelDaRegiao.Destino);
@@ -150,6 +162,20 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             List<T> novos = outros.Except(escolhidos).ToList();
             escolhidos.AddRange(novos);
             return novos.Count > 0;
+        }
+
+        private bool ClicarAparelhos(EscolhasDoUsuario escolhas)
+        {
+            if (PreviaRamal.PlantaDePiso(_ui.ActiveGraphicalView)?.GenLevel?.Id.IntegerValue != escolhas.Analisado)
+                throw new InvalidOperationException("Abra uma planta de piso do nível analisado para clicar os aparelhos.");
+            var novos = new List<(int, TipoDeAparelho, Ponto)>();
+            try
+            {
+                while (true) novos.Add((escolhas.Analisado, escolhas.TipoDoAparelho,
+                    Clicar("Clique nos aparelhos do tipo escolhido e pressione Esc para terminar")));
+            }
+            // Neste pedido, Esc conclui a série e mantém os cliques já feitos.
+            catch (Autodesk.Revit.Exceptions.OperationCanceledException) { return Somar(_aparelhos, novos); }
         }
 
         private Ponto Clicar(string pedido)

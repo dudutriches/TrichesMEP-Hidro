@@ -21,14 +21,14 @@ namespace TrichesMEP.Hidro.Revit.Shafts
 
         /// <summary>Falso, sem começar, com outro cálculo em curso.</summary>
         /// <param name="guardar">Recebe o resultado que vale, antes de a janela mostrá-lo.</param>
-        internal bool Iniciar(PedidoDeAnalise pedido, Action<ResultadoDaAnalise> guardar)
+        internal bool Iniciar(Func<IProgress<double>, CancellationToken, ResultadoDaAnalise> conta, Action<ResultadoDaAnalise> guardar)
         {
             if (!_estado.Iniciar()) return false;
             _corte = new CancellationTokenSource();
             CancellationToken cancelar = _corte.Token;
             Task.Run(() =>
             {
-                var (resultado, recusa) = Executar(pedido, cancelar);
+                var (resultado, recusa) = Executar(conta, cancelar);
                 NaJanela(() => Voltar(resultado, recusa, guardar));
             });
             _janela.MostrarEstado();
@@ -52,13 +52,14 @@ namespace TrichesMEP.Hidro.Revit.Shafts
 
         void IProgress<double>.Report(double fracao) => NaJanela(() => { if (!_encerrado) _janela.MostrarProgresso(fracao); });
 
-        private (ResultadoDaAnalise Resultado, string Recusa) Executar(PedidoDeAnalise pedido, CancellationToken cancelar)
+        private (ResultadoDaAnalise Resultado, string Recusa) Executar(Func<IProgress<double>, CancellationToken, ResultadoDaAnalise> conta,
+            CancellationToken cancelar)
         {
             var relogio = Stopwatch.StartNew();
             try
             {
-                ResultadoDaAnalise resultado = AnaliseDeShafts.Executar(pedido, this, cancelar);
-                Log.Info($"Analisar Shafts: análise em {relogio.ElapsedMilliseconds} ms; prumadas={pedido.Prumadas.Count}, " +
+                ResultadoDaAnalise resultado = conta(this, cancelar);
+                Log.Info($"Analisar Shafts: análise em {relogio.ElapsedMilliseconds} ms; " +
                     $"locais={resultado.Locais.Count}, descartados={resultado.Descartados.Count}, " +
                     $"pendências={resultado.Pendencias.Count}.");
                 return (resultado, null);
