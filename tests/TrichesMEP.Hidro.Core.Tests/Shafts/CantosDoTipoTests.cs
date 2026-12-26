@@ -8,6 +8,72 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 {
     public sealed class CantosDoTipoTests
     {
+        private static Prisma Pilar() => Elemento(CategoriaDoPrisma.Pilar, 71, 300, 1270, 1050, 1470, 0, 2850);
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(31)]
+        [InlineData(90)]
+        public void AceitaAFrenteDoPilarSemSegundaParede(double graus)
+        {
+            // Reserva a passagem à direita para que só a frente do pilar possa receber o shaft.
+            var torre = Padrao().Com(Tipo3, Pilar()).Com(Tipo3, Chuveiro(700, 1700))
+                .ComAreaSemShaft(Tipo3, Regiao(1051, 1200, 1740, 1500));
+            var resultado = Analisar(torre, graus: graus);
+            AssertCanto(resultado, graus, 675, 1530);
+            var linha = Assert.Single(resultado.Locais, l => !l.Lugar.SegundaLinha);
+            Assert.Contains("enchimento frontal", TextoDeShafts.DoLocal(linha));
+            Assert.Contains(Pilar().Referencia, TextoDeShafts.DoLocal(linha));
+        }
+
+        [Fact]
+        public void NaoConfundeParedeAfastadaComAcabamentoDoPilar()
+        {
+            var parede = Parede(77, 150, 1200, 1750, 1520);
+            var torre = Padrao().Com(Tipo3, Pilar(), parede).Com(Tipo3, Chuveiro(700, 1700));
+            var resultado = Analisar(torre);
+            Assert.NotEmpty(resultado.Locais);
+            Assert.DoesNotContain(resultado.Locais, l => TextoDeShafts.DoLocal(l).Contains("enchimento"));
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(31)]
+        [InlineData(90)]
+        public void ProlongaALateralComAProfundidadeNaFaceCurta(double graus)
+        {
+            var torre = Padrao().Com(Tipo3, Pilar()).Com(Tipo3, Chuveiro(1440, 1290));
+            var resultado = Analisar(torre, larguraMm: 500, graus: graus);
+            AssertCanto(resultado, graus, 1300, 1330, 500);
+            var linha = Assert.Single(resultado.Locais, l => !l.Lugar.SegundaLinha);
+            Assert.Contains("enchimento lateral", TextoDeShafts.DoLocal(linha));
+            Assert.True(linha.Descida.Vencidos > 0);
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(31)]
+        public void LeOAlinhamentoDoPilarAtrasDoAcabamentoSemEntrarNaParede(double graus)
+        {
+            var parede = Parede(77, 150, 1250, 1750, 1490);
+            var torre = Padrao().Com(Tipo3, Pilar(), parede).Com(Tipo3, Chuveiro(700, 1700));
+            var resultado = Analisar(torre, graus: graus);
+            AssertCanto(resultado, graus, 675, 1550);
+            var linha = Assert.Single(resultado.Locais, l => !l.Lugar.SegundaLinha);
+            Assert.Equal(parede.Referencia, linha.Local.Apoio);
+            Assert.Contains(Pilar().Referencia, TextoDeShafts.DoLocal(linha));
+        }
+
+        [Fact]
+        public void AreaProibidaContinuaValendoNoEnchimento()
+        {
+            var torre = Padrao().Com(Tipo3, Pilar()).Com(Tipo3, Chuveiro(700, 1700))
+                .ComAreaSemShaft(Tipo3, Regiao(160, 950, 1740, 1620));
+            var resultado = Analisar(torre);
+            Assert.NotEmpty(resultado.Locais);
+            Assert.DoesNotContain(resultado.Locais, l => TextoDeShafts.DoLocal(l).Contains("enchimento"));
+        }
+
         private static void AssertCanto(ResultadoDaAnalise resultado, double graus, double x, double y, double larguraMm = 750)
         {
             LocalAnalisado linha = Assert.Single(resultado.Locais, l => !l.Lugar.SegundaLinha);

@@ -71,17 +71,22 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             LugarNoTipo lugar = local.Lugar;
             if (lugar == null) return DoLocal(local.Local);
-            return lugar.SegundaLinha && lugar.Nome == "outro canto" && lugar.Aparelhos.Count > 0
+            string nome = lugar.SegundaLinha && lugar.Nome == "outro canto" && lugar.Aparelhos.Count > 0
                 ? $"outro canto de {lugar.Aparelhos[0].Nome}" : lugar.Nome;
+            return local.Local.Enchimento == null ? nome : nome + " · " + DoLocal(local.Local);
         }
 
         /// <summary>O apoio e a face, que é para onde olha a frente do shaft: norte é +Y do modelo, e leste, +X.</summary>
         public static string DoLocal(LocalDeShaft local)
         {
-            if (local.Apoio == null) return local.DoUsuario ? "Meu ponto, solto" : "Solto no ambiente";
-            Ponto frente = LocalDeShaft.Frente(local.Direcao);
+            var enchimento = local.Enchimento;
+            if (local.Apoio == null && enchimento == null) return local.DoUsuario ? "Meu ponto, solto" : "Solto no ambiente";
+            Ponto frente = enchimento?.Normal ?? LocalDeShaft.Frente(local.Direcao);
             int setor = (int)Math.Round(Math.Atan2(frente.Y, frente.X) * 4 / Math.PI); // de −4 a 4
-            return $"{(local.DoUsuario ? "Meu ponto, " : "")}{local.Apoio}, face {Faces[(setor + Faces.Length) % Faces.Length]}";
+            string face = Faces[(setor + Faces.Length) % Faces.Length];
+            if (enchimento != null)
+                return $"{enchimento.Pilar ?? "Pilar"}, face {face} · enchimento {(enchimento.Lateral ? "lateral" : "frontal")}";
+            return $"{(local.DoUsuario ? "Meu ponto, " : "")}{local.Apoio}, face {face}";
         }
 
         /// <summary>A sobra em milímetros inteiros, para baixo: 19,97 dá 19, e −135,8, −136. É a única conta de arredondamento da

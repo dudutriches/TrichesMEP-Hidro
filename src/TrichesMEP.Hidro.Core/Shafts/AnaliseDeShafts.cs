@@ -170,6 +170,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             .ThenBy(l => l.Descida?.Avisos.Count ?? 0)
             .ThenBy(l => l.Descida == null ? 0 : l.Vigas.Count)
             .ThenBy(l => l.Descida == null ? 0 : l.Travessias.Count)
+            .ThenBy(l => l.Descida != null && l.Local.Enchimento == null)
             .ThenByDescending(l => Medida.SemRuido(l.SobraMm ?? 0))
             .ThenBy(l => Medida.SemRuido(l.ComprimentoMm ?? 0))
             .ThenBy(l => Medida.SemRuido(l.Local.Centro.X)).ThenBy(l => Medida.SemRuido(l.Local.Centro.Y)).ToList().AsReadOnly();

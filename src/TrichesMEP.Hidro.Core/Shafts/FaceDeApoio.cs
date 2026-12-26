@@ -12,16 +12,26 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private readonly string _apoio;
         private readonly int _indice;
         private readonly Ponto _inicio, _direcao, _paraFora;
+        private readonly double _antesMm, _depoisMm;
 
-        private FaceDeApoio(string apoio, int indice, Ponto inicio, Ponto fim)
+        private FaceDeApoio(Prisma apoio, int indice, Ponto inicio, Ponto fim, IReadOnlyList<Ponto> cantos)
         {
-            _apoio = apoio; _indice = indice; _inicio = inicio;
+            _apoio = apoio.Referencia; EhPilar = apoio.Categoria == CategoriaDoPrisma.Pilar;
+            _indice = indice; _inicio = inicio;
             ComprimentoMm = Medida.Horizontal(inicio, fim);
             _direcao = Unitario(Vetor(inicio, fim)).Value;
             _paraFora = LocalDeShaft.Frente(_direcao);
+            if (!EhPilar) return;
+            // Só prolonga um lado reto que chega à quina, sem criar uma divisória maior que ele.
+            double Lado(Ponto de, Ponto ate) => Math.Abs(Dot(Vetor(de, ate), _direcao)) <= Tolerancia
+                ? Dot(Vetor(de, ate), _paraFora) : 0;
+            _antesMm = Lado(cantos[(indice + cantos.Count - 1) % cantos.Count], inicio);
+            _depoisMm = Lado(cantos[(indice + 2) % cantos.Count], fim);
         }
 
         internal double ComprimentoMm { get; }
+        internal bool EhPilar { get; }
+        internal string Apoio => _apoio;
         internal Ponto Inicio => _inicio;
         internal Ponto Direcao => _direcao;
 
@@ -32,7 +42,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             // Dois cantos quase no mesmo ponto não fazem uma face: ela não teria direção.
             return Enumerable.Range(0, cantos.Count).Select(i => (Indice: i, Inicio: cantos[i], Fim: cantos[(i + 1) % cantos.Count]))
                 .Where(f => Medida.Horizontal(f.Inicio, f.Fim) > Tolerancia)
-                .Select(f => new FaceDeApoio(apoio.Referencia, f.Indice, f.Inicio, f.Fim));
+                .Select(f => new FaceDeApoio(apoio, f.Indice, f.Inicio, f.Fim, cantos));
         }
 
         /// <summary>O contorno em sentido anti-horário, sem vértice repetido ou alinhado: nenhum deles divide um lado.</summary>
@@ -63,6 +73,20 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>O local encostado por fora, com o centro a esta distância do início da face.</summary>
         internal LocalDeShaft Local(double centroNaFaceMm, DimensoesDoShaft dimensoes, bool doUsuario) =>
             new LocalDeShaft(Em(centroNaFaceMm, dimensoes.ProfundidadeMm / 2), _direcao, dimensoes, _apoio, _indice, doUsuario);
+
+        // Pela ponta estreita do pilar, a fila de tubos prolonga uma de suas laterais.
+        internal IEnumerable<LocalDeShaft> Prolongamentos(DimensoesDoShaft dimensoes)
+        {
+            double sobra = ComprimentoMm - dimensoes.ProfundidadeMm;
+            if (!EhPilar || sobra < -Medida.Epsilon || ComprimentoMm >= dimensoes.LarguraMm - Medida.Epsilon) yield break;
+            double meio = dimensoes.ProfundidadeMm / 2;
+            bool noInicio = _antesMm >= dimensoes.LarguraMm - Medida.Epsilon;
+            if (noInicio)
+                yield return new LocalDeShaft(Em(meio, dimensoes.LarguraMm / 2), new Ponto(-_paraFora.X, -_paraFora.Y, 0),
+                    dimensoes, _apoio, _indice, false);
+            if (_depoisMm >= dimensoes.LarguraMm - Medida.Epsilon && (!noInicio || sobra >= GeradorDeCandidatos.MesmaPosicaoMm))
+                yield return new LocalDeShaft(Em(meio + sobra, dimensoes.LarguraMm / 2), _paraFora, dimensoes, _apoio, _indice, false);
+        }
 
         /// <summary>Onde o clique cai em relação à face. A distância conta, na perpendicular, da borda do retângulo centrado
         /// no clique e, ao longo da face, do próprio clique: um shaft comprido clicado além da ponta não é puxado para ela.

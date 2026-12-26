@@ -32,7 +32,7 @@ Quando há uma saída de esgoto e nenhum **Destino** manual, o cálculo testa ta
 
 1. Entre as opções que vencem a primeira laje, vêm primeiro as que cabem no forro atual. Dentro de cada grupo, o cálculo prefere chegar à saída. Quando há outra transição pela frente, prefere atravessar mais pavimentos antes de parar. Uma descida sem conferência fica atrás das paradas conhecidas.
 2. Se for preciso baixar o forro, o cálculo compara rebaixos em faixas de 20 mm antes de comparar comprimentos. Assim, pode sugerir um caminho mais longo que passa ao lado de uma viga e preserva mais pé-direito.
-3. Dentro de cada faixa de 50 cm de rota, a preferência é pela maior folga estrutural até 30 mm, menos tubos de fora e menos alertas na descida. Depois contam as vigas, as paredes atravessadas, a sobra de queda e o comprimento. Os 30 mm são o critério de aviso do cálculo. Confira o espaço de montagem.
+3. Dentro de cada faixa de 50 cm de rota, a preferência é pela maior folga estrutural até 30 mm, menos tubos de fora e menos alertas na descida. Depois contam as vigas e as paredes atravessadas. Em empate nesses critérios, o cálculo prefere o encaixe em pilar antes da sobra de queda e do comprimento exato. Os 30 mm são o critério de aviso do cálculo. Confira o espaço de montagem.
 
 Se manter o forro atual levar a outra parada, veja abaixo da tabela se há uma alternativa que chega à saída com rebaixo. A nota indica a face, a rota e o rebaixo estimado. O cálculo preserva espaço na lista para uma alternativa compatível com a primeira sugestão, respeitando os locais já inseridos. Nenhum rebaixo é aplicado ao modelo.
 
@@ -43,6 +43,14 @@ O modelo só muda em **Inserir marcados**, e um Ctrl+Z desfaz a inserção intei
 Na janela, Esc cancela o cálculo em andamento ou fecha a janela ociosa. Abrir outro comando do Hidro ou trocar de projeto também a fecha.
 
 ## Como ler a lista
+
+### Enchimento junto ao pilar
+
+Na análise por aparelho e nas transições com descida, o detalhe da linha identifica o pilar e sua face. No **enchimento frontal**, a largura do shaft acompanha a face. No **enchimento lateral**, a ponta do shaft encosta nela. Em um pilar isolado, o cálculo testa o prolongamento de um lado reto até o comprimento desse lado. O retângulo conserva as dimensões da fila de tubos.
+
+Uma quina alinhada ao pilar também pode receber o shaft onde falta uma segunda parede. O cálculo procura os limites do pilar na face acabada da parede, mesmo entre os passos de 25 cm. Para reconhecer o alinhamento, admite até 30 mm entre a borda da reserva e a face estrutural. Essa medida é uma hipótese de acabamento e não muda a folga exigida dos tubos. A parede, o pilar, as áreas proibidas e os vãos continuam sujeitos às verificações da análise.
+
+O vão existente da arquitetura mantém a preferência no pavimento tipo. Ao comparar opções da mesma quina com o mesmo avanço, interferência com louças, quantidade de avisos e largura, o cálculo favorece o encaixe no pilar. Confira as bancadas, o espaço de montagem e os pavimentos em que a seção do pilar muda.
 
 ### No pavimento tipo
 

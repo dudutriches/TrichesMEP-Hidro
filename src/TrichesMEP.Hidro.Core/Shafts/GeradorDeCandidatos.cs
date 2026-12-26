@@ -25,6 +25,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private readonly IReadOnlyList<ShaftExistente> _sugeridos;
         private readonly IReadOnlyList<PrumadaDeEntrada> _prumadas;
         private readonly IReadOnlyList<FaceDeApoio> _faces, _facesDeSugestao; // só Meu ponto encosta em parede fina
+        private readonly IReadOnlyList<FaceDeApoio> _pilares;
         private readonly IReadOnlyList<Prisma> _paredesFinas;
         private readonly IReadOnlyList<Prisma> _paredesLevesAbaixo;
         private readonly IReadOnlyList<Prisma> _apoiosAbaixo; // nulo com destino ou sem pavimento de baixo: não avisa
@@ -47,6 +48,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             _sugeridos = existentes.Where(s => s.Situacao == SituacaoDoShaft.Sugerido).ToList();
             _faces = analisado.Apoios.SelectMany(FaceDeApoio.De).ToList();
             _facesDeSugestao = analisado.Apoios.Where(a => !EhParedeFina(a)).SelectMany(FaceDeApoio.De).ToList();
+            _pilares = _facesDeSugestao.Where(f => f.EhPilar).ToList();
             _paredesFinas = analisado.Da(CategoriaDoPrisma.ParedeLeve).Where(EhParedeFina).ToList();
             _paredesLevesAbaixo = DoPavimento(abaixo, CategoriaDoPrisma.ParedeLeve);
             _apoiosAbaixo = comDestino ? null : abaixo?.Apoios;
@@ -89,10 +91,27 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>Com os pontos do aparelho, só as faces ao alcance. Medir desconta metade da profundidade, e o shaft encostado
         /// na face ocupa a profundidade inteira de um lado dela.</summary>
         internal IReadOnlyList<LocalDeShaft> Gerar(DimensoesDoShaft dimensoes, IReadOnlyList<Ponto> perto, double alcanceMm,
-            IReadOnlyList<Ponto> eixos = null) =>
-            _facesDeSugestao.Where(f => perto == null || perto.Any(p => f.Medir(p, 2 * dimensoes.ProfundidadeMm).DistanciaMm <= alcanceMm))
-                .SelectMany(f => CentrosNaFaceMm(f, dimensoes, eixos).Select(c => f.Local(c, dimensoes, doUsuario: false)))
-                .ToList().AsReadOnly();
+            IReadOnlyList<Ponto> eixos = null)
+        {
+            bool lerPilares = _pilares.Count > 0 && (perto != null || eixos != null);
+            var locais = new List<LocalDeShaft>();
+            foreach (var face in _facesDeSugestao)
+            {
+                double alcance = lerPilares && face.EhPilar ? Math.Max(dimensoes.LarguraMm, dimensoes.ProfundidadeMm)
+                    : dimensoes.ProfundidadeMm;
+                if (perto != null && !perto.Any(p => face.Medir(p, 2 * alcance).DistanciaMm <= alcanceMm)) continue;
+                foreach (double c in CentrosNaFaceMm(face, dimensoes, eixos, lerPilares))
+                {
+                    var local = face.Local(c, dimensoes, doUsuario: false);
+                    locais.Add(lerPilares ? LerEnchimento(local) : local);
+                }
+                if (lerPilares && face.EhPilar) locais.AddRange(face.Prolongamentos(dimensoes).Select(LerEnchimento));
+            }
+            return locais.AsReadOnly();
+        }
+
+        internal LocalDeShaft LerEnchimento(LocalDeShaft local) =>
+            local.ComEnchimento(EnchimentoDePilar.Ler(local, _pilares));
 
         /// <summary>O clique encosta numa face ao alcance, no primeiro lugar que não sobrepõe obstáculo nem área sem shaft e
         /// está à vista dele: antes os lugares que cobrem o clique, depois os outros. Sem nenhum, a área deixa de contar; sem
@@ -223,7 +242,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>Os centros do shaft ao longo de uma face com comprimento para ele, do início ao fim: as duas pontas, rente
         /// a cada impedimento que entra na faixa do shaft e a cada lado de furo dele, de um lado e do outro, e os passos a um
         /// passo ou mais de toda posição rente. Assim, todo vão livre em que o shaft cabe tem um local encostado em cada lado.</summary>
-        private List<double> CentrosNaFaceMm(FaceDeApoio face, DimensoesDoShaft dimensoes, IReadOnlyList<Ponto> eixos = null)
+        private List<double> CentrosNaFaceMm(FaceDeApoio face, DimensoesDoShaft dimensoes, IReadOnlyList<Ponto> eixos = null,
+            bool lerPilares = false)
         {
             double larguraMm = dimensoes.LarguraMm, sobraMm = face.ComprimentoMm - larguraMm;
             var inicios = new List<double>();
@@ -249,11 +269,17 @@ namespace TrichesMEP.Hidro.Core.Shafts
             // Nesta ordem: de duas posições quase iguais fica a ponta e, entre as rentes, a mais próxima do início da face.
             foreach (double inicioMm in new[] { 0, sobraMm }.Concat(rentes.OrderBy(r => r)).Concat(passos))
                 if (inicios.All(i => Math.Abs(i - inicioMm) >= MesmaPosicaoMm)) inicios.Add(inicioMm);
-            // A projeção da prumada pode cair entre dois passos. Mantém também os dois vizinhos e as posições rentes.
+            // As projeções podem cair entre dois passos. Mantém também os vizinhos e as posições rentes.
+            void ProjetarInicio(double inicioMm)
+            {
+                if (inicioMm > 0 && inicioMm < sobraMm && inicios.All(i => Math.Abs(i - inicioMm) >= MesmaPosicaoMm))
+                    inicios.Add(inicioMm);
+            }
+            if (lerPilares)
+                foreach (double inicioMm in EnchimentoDePilar.Inicios(face, _pilares, larguraMm)) ProjetarInicio(inicioMm);
             if (eixos != null)
                 foreach (double inicioMm in eixos.Select(p => face.Medir(p, 0).AoLongoMm - larguraMm / 2).OrderBy(x => x))
-                    if (inicioMm > 0 && inicioMm < sobraMm && inicios.All(i => Math.Abs(i - inicioMm) >= MesmaPosicaoMm))
-                        inicios.Add(inicioMm);
+                    ProjetarInicio(inicioMm);
             return inicios.OrderBy(i => i).Select(i => i + larguraMm / 2).ToList();
         }
 

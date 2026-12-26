@@ -5,7 +5,7 @@ using TrichesMEP.Hidro.Core.Geometria;
 
 namespace TrichesMEP.Hidro.Core.Shafts
 {
-    /// <summary>Tamanho do shaft em planta. A largura acompanha a face do apoio.</summary>
+    /// <summary>Tamanho do shaft em planta. A largura acompanha a fila de tubos.</summary>
     public sealed class DimensoesDoShaft
     {
         private const double FolgaDoTuboMm = 50; // entre os tubos e até as bordas

@@ -11,6 +11,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
     public sealed class LocalDeShaft
     {
         public LocalDeShaft(Ponto centro, Ponto direcao, DimensoesDoShaft dimensoes, string apoio, int face, bool doUsuario)
+            : this(centro, direcao, dimensoes, apoio, face, doUsuario, null) { }
+
+        private LocalDeShaft(Ponto centro, Ponto direcao, DimensoesDoShaft dimensoes, string apoio, int face, bool doUsuario,
+            EnchimentoDePilar enchimento)
         {
             if (!Medida.Finito(centro)) throw new ArgumentException("O centro do shaft precisa ser finito.", nameof(centro));
             Centro = new Ponto(centro.X, centro.Y, 0); // em planta: o clique traz a cota da vista
@@ -18,6 +22,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 ?? throw new ArgumentException("A direção do shaft precisa de comprimento em planta.", nameof(direcao));
             Dimensoes = dimensoes ?? throw new ArgumentNullException(nameof(dimensoes));
             Apoio = apoio; Face = face; DoUsuario = doUsuario;
+            Enchimento = enchimento;
             Retangulo = Array.AsReadOnly(Recuado(0, 0));
         }
 
@@ -32,6 +37,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// solto.</summary>
         public int Face { get; }
         public bool DoUsuario { get; }
+        internal EnchimentoDePilar Enchimento { get; }
+
+        internal LocalDeShaft ComEnchimento(EnchimentoDePilar enchimento) => enchimento == null ? this :
+            new LocalDeShaft(Centro, Direcao, Dimensoes, Apoio, Face, DoUsuario, enchimento);
 
         /// <summary>Os lugares de um tubo do shaft, na fila centrada nas duas direções.</summary>
         internal LugaresDoTubo Lugares(double externoMm, IReadOnlyList<PrumadaDeEntrada> prumadas)

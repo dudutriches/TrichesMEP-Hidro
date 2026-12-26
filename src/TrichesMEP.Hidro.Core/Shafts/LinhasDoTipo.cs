@@ -70,6 +70,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     foreach (var outra in lugares.Alternativas())
                     {
                         if (grupo.Count > 1 && primeiro.Local.Sobrepoe(outra.Local.Retangulo)) continue;
+                        // Um enchimento já reservado na linha principal não é um segundo lugar.
+                        if (_grupos.Any(g => g[0].Primeiro.Local.Coincide(outra.Local.Retangulo))) continue;
                         locais.Add(outra.Linha(_pedido, new[] { lugares.Aparelho }, pertoDe, nome));
                     }
                 }

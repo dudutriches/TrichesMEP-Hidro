@@ -18,7 +18,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             Aparelho = aparelho;
             var pavimento = pedido.Caminho.Analisado.Pavimento;
-            Vao = MelhorVao(pedido, andar, cancelar);
+            Vao = MelhorVao(pedido, andar, gerador, cancelar);
             var posicoes = new List<OpcaoDoTipo>();
             foreach (var (quina, local, avisos) in CantosDoTipo.Gerar(gerador, pavimento, andar.Ambientes, aparelho,
                 pedido.Dimensoes(aparelho.Tipo), pedido.MinimoMm, cancelar))
@@ -31,7 +31,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 (a, b) => Medida.SemRuido(Medida.Horizontal(a.Quina, b.Quina)) < MesmaQuinaMm, cancelar);
             Cantos = quinas.Select(grupo => grupo.OrderByDescending(o => o.Descida.Vencidos).ThenBy(o => o.ComLouca)
                 .ThenBy(o => o.QuantosAvisos).ThenByDescending(o => Medida.SemRuido(o.Local.Dimensoes.LarguraMm))
-                .ThenBy(o => o.DistanciaMm).ThenByDescending(o => Medida.SemRuido(Cross(Vetor(aparelho.Meio, o.Quina),
+                .ThenBy(o => o.Local.Enchimento == null).ThenBy(o => o.DistanciaMm)
+                .ThenByDescending(o => Medida.SemRuido(Cross(Vetor(aparelho.Meio, o.Quina),
                     Vetor(o.Quina, o.Local.Centro)))).First())
                 .OrderBy(o => o.OrdemMm).ThenBy(o => o, Comparer<OpcaoDoTipo>.Create(Desempatar)).ToList();
         }
@@ -73,7 +74,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return Math.Sign(Medida.SemRuido(Cross(Vetor(Aparelho.Meio, a.Quina), Vetor(Aparelho.Meio, b.Quina))));
         }
 
-        private OpcaoDoTipo MelhorVao(PedidoPorAparelho pedido, AparelhosDoPavimento andar, CancellationToken cancelar)
+        private OpcaoDoTipo MelhorVao(PedidoPorAparelho pedido, AparelhosDoPavimento andar, GeradorDeCandidatos gerador,
+            CancellationToken cancelar)
         {
             var pavimento = pedido.Caminho.Analisado;
             var opcoes = new List<OpcaoDoTipo>();
@@ -91,7 +93,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 var contato = local.Recuado(GeradorDeCandidatos.RecuoDeContatoMm, GeradorDeCandidatos.RecuoDeContatoMm);
                 if (pavimento.AreasSemShaft.Concat(pedido.Caminho.AreasSemTubo).Concat(pavimento.Vagas)
                     .Concat(pavimento.Pavimento.Da(CategoriaDoPrisma.Escada).Select(e => e.Regiao)).Any(a => a.Sobrepoe(contato))) continue;
-                opcoes.Add(new OpcaoDoTipo(pedido, Aparelho, local, local.Centro, vao, Array.Empty<string>()));
+                opcoes.Add(new OpcaoDoTipo(pedido, Aparelho, gerador.LerEnchimento(local), local.Centro, vao, Array.Empty<string>()));
             }
             if (opcoes.Count == 0) return null;
             if (opcoes.Any(o => !o.DoVizinho)) opcoes.RemoveAll(o => o.DoVizinho);

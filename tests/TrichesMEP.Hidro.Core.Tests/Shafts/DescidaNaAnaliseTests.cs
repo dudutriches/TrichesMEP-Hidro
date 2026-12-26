@@ -55,6 +55,40 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
         private static LocalAnalisado NoFundo(ResultadoDaAnalise resultado) => resultado.Locais.First(l => l.Local.DoUsuario);
 
+        [Fact]
+        public void TransicaoConsideraAPontaDoPilarSemGirarAFilaDeTubosParaDentroDele()
+        {
+            var pilar = Elemento(CategoriaDoPrisma.Pilar, 91, 2000, 1150, 2900, 1400, 0, 2850);
+            var torre = Torre.So(Tipo3, Laje(), pilar);
+            var resultado = Analisar(Pedido(torre.Caminho(), dimensoes: new DimensoesDoShaft(500, 200)));
+            var oeste = Assert.Single(resultado.Locais, l => !l.Local.DoUsuario && l.Local.Centro.X < 2000);
+            Assert.Equal(1750, oeste.Local.Centro.X, 3);
+            Assert.Equal(1, Math.Abs(oeste.Local.Direcao.X), 6);
+            Assert.Contains("face oeste", TextoDeShafts.DoLocal(oeste));
+            Assert.Contains("enchimento lateral", TextoDeShafts.DoLocal(oeste));
+            Assert.True(oeste.Descida.Vencidos > 0);
+            Assert.All(oeste.Local.Retangulo, p => Assert.True(p.X <= 2000));
+        }
+
+        [Fact]
+        public void EnchimentoDesempataSemExigirRebaixoNemAcrescentarOutraTransicao()
+        {
+            var pilar = Elemento(CategoriaDoPrisma.Pilar, 91, 2000, 1150, 2900, 1400, 0, 2850);
+            var locais = Analisar(Pedido(Torre.Com(Tipo3, pilar).Caminho())).Locais;
+            var junto = locais.First(l => l.Local.Apoio == pilar.Referencia && l.Descida.ChegaAoFim);
+            var parede = locais.First(l => !l.Local.DoUsuario && l.Local.Apoio != pilar.Referencia && l.Descida.ChegaAoFim);
+            LocalAnalisado Rota(LocalDeShaft onde, double mm, double sobra, DescidaReta descida) =>
+                new LocalAnalisado(onde, junto.Verificacao,
+                    new[] { new Rota(new Ponto[0], mm, sobra, new string[0], new string[0]) }, null, new string[0], 1, descida);
+            var reto = Rota(parede.Local, 1050, 50, junto.Descida);
+            var encaixado = Rota(junto.Local, 1150, 45, junto.Descida);
+            var rebaixado = Rota(junto.Local, 1100, -1, junto.Descida);
+            var outraParada = Rota(junto.Local, 1020, 60, new DescidaReta(null, SituacaoDaDescida.Para, 1, Tipo2, null,
+                new ObstaculoDaDescida[0], new TuboDaDescida[0], 0, new TuboPedido[0], 0));
+            Assert.Equal(new[] { encaixado, reto, outraParada, rebaixado },
+                AnaliseDeShafts.Ordenar(new[] { reto, rebaixado, outraParada, encaixado }));
+        }
+
         private static void AssertDescartado(MotivoDeDescarte motivo, string referencia, LocalAnalisado local)
         {
             Assert.Equal((motivo, referencia), (local.Verificacao.Motivo, local.Verificacao.Referencia));
