@@ -11,10 +11,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
     /// não diz.</summary>
     public sealed class VaoFechado
     {
-        public VaoFechado(LocalDeShaft lugar, IReadOnlyList<int> donos)
+        public VaoFechado(LocalDeShaft lugar, IReadOnlyList<int> donos, IReadOnlyList<VistaDoVao> vistas)
         {
             Lugar = lugar ?? throw new ArgumentNullException(nameof(lugar));
-            Donos = donos.ToList().AsReadOnly();
+            Donos = donos.ToList().AsReadOnly(); Vistas = vistas.ToList().AsReadOnly();
         }
 
         /// <summary>O retângulo do vão, com a largura no lado maior e a barreira às costas como apoio. Olha para um dono, quando
@@ -23,13 +23,31 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>Os ambientes que o veem pela parede mais fina, com os números de <see cref="AmbientesDoPavimento"/>: nenhum, um
         /// ou, no empate, os que empatam.</summary>
         public IReadOnlyList<int> Donos { get; }
+        /// <summary>Uma por ambiente que o vê, com as dos donos primeiro, na ordem deles.</summary>
+        public IReadOnlyList<VistaDoVao> Vistas { get; }
+    }
+
+    /// <summary>O que um ambiente vê de um vão através da parede.</summary>
+    public sealed class VistaDoVao
+    {
+        public VistaDoVao(int ambiente, double paredeMm, double trechoMm)
+        {
+            Ambiente = ambiente; ParedeMm = paredeMm; TrechoMm = trechoMm;
+        }
+
+        /// <summary>O número em <see cref="AmbientesDoPavimento"/>, <see cref="AmbientesDoPavimento.Fora"/> inclusive.</summary>
+        public int Ambiente { get; }
+        /// <summary>Entre os dois; onde a espessura muda, a mediana.</summary>
+        public double ParedeMm { get; }
+        /// <summary>A soma do que ele vê em cada lado do vão.</summary>
+        public double TrechoMm { get; }
     }
 
     /// <summary>Um espaço cercado, com o retângulo dele medido nos contornos das barreiras.</summary>
     internal sealed class MedidaDoVao
     {
-        private const double AreaNaMalhaMm2 = 600000; // a célula erra a borda, e quem decide é o retângulo
-        private const double AreaMinimaMm2 = 12000, AreaMaximaMm2 = 350000;
+        private const double AreaNaMalhaMm2 = 700000; // a célula erra a borda, e quem decide é o retângulo
+        private const double AreaMinimaMm2 = 12000, AreaMaximaMm2 = 600000, LadoMaximoMm = 2000;
         private const double AlcanceMm = AreaMaximaMm2 / MalhaDePlanta.CelulaMm; // mais comprido, nem com uma célula de largura
         private static readonly double AteAFaceMm = Math.Sqrt(AreaMaximaMm2); // mais longe do meio, o vão passaria da área
         private const double DoMeioAoRaioDoLado = 0.8; // os três raios de um lado ficam a −0,4, 0 e +0,4 da outra medida
@@ -39,7 +57,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private const double ForaDoRedondoMm = 2 * Tolerancia;
         private const double EntreRaiosMm = 50, DaPontaMm = 25;
         private const double ParedeMaximaMm = 400, EntreCamadasMm = MalhaDePlanta.CelulaMm; // ali não cabe ambiente
-        private const double EmpateNaParedeMm = 20, EmpateNoTrechoMm = 50;
+        private const double EmpateNaParedeMm = 20;
 
         private readonly MalhaDePlanta _malha;
         private readonly RegiaoDaMalha _regiao;
@@ -77,7 +95,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
             LocalDeShaft lugar = sentidos[0];
             double areaMm2 = Medida.SemRuido(lugar.Dimensoes.LarguraMm * lugar.Dimensoes.ProfundidadeMm);
-            if (areaMm2 < AreaMinimaMm2 || areaMm2 > AreaMaximaMm2) return null;
+            if (areaMm2 < AreaMinimaMm2 || areaMm2 > AreaMaximaMm2 || lugar.Dimensoes.LarguraMm > LadoMaximoMm) return null;
             // Na fresta aberta, as células podem se soltar das do ambiente, e os raios seguem dela até o outro lado dele.
             double ateAPontaMm = lugar.Dimensoes.LarguraMm / 2 - MalhaDePlanta.CelulaMm;
             for (double doMeioMm = -ateAPontaMm; doMeioMm <= ateAPontaMm; doMeioMm += EntreRaiosMm)
@@ -88,25 +106,33 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return new MedidaDoVao(malha, regiao, sentidos);
         }
 
-        /// <param name="ambiente">O número do ambiente que pode ser dono, e <see cref="AmbientesDoPavimento.Nenhum"/> nas outras
-        /// regiões.</param>
+        /// <param name="ambiente">O número do ambiente que pode ser dono, <see cref="AmbientesDoPavimento.Fora"/> ou, nas outras
+        /// regiões, <see cref="AmbientesDoPavimento.Nenhum"/>.</param>
         internal VaoFechado ComDonos(Func<RegiaoDaMalha, int> ambiente)
         {
-            List<(int Ambiente, Ponto ParaFora, double ParedeMm)> vistas = Raios()
-                .Select(r => (Ambiente: ambiente(r.Adiante), r.ParaFora, r.ParedeMm))
-                .Where(v => v.Ambiente != AmbientesDoPavimento.Nenhum).ToList();
-            // De cada ambiente, a espessura do meio e quanto ele vê do vão.
-            var veem = vistas.GroupBy(v => v.Ambiente).Select(g => (Ambiente: g.Key, TrechoMm: g.Count() * EntreRaiosMm,
-                ParedeMm: g.Select(v => v.ParedeMm).OrderBy(mm => mm).ElementAt(g.Count() / 2))).ToList();
-            double maisFinaMm = veem.Select(a => a.ParedeMm).DefaultIfEmpty().Min();
-            var pelaMaisFina = veem.Where(a => Medida.SemRuido(a.ParedeMm - maisFinaMm) <= EmpateNaParedeMm).ToList();
-            double maiorTrechoMm = pelaMaisFina.Select(a => a.TrechoMm).DefaultIfEmpty().Max();
-            List<int> donos = pelaMaisFina.Where(a => maiorTrechoMm - a.TrechoMm <= EmpateNoTrechoMm)
-                .OrderBy(a => Medida.SemRuido(a.ParedeMm)).ThenBy(a => a.Ambiente).Select(a => a.Ambiente).ToList();
+            var raios = Raios().ToList();
+            List<VistaDoVao> vistas = Vistas(raios, ambiente);
+            List<VistaDoVao> dosAmbientes = vistas.Where(v => v.Ambiente != AmbientesDoPavimento.Fora).ToList();
+            double maisFinaMm = dosAmbientes.Select(v => v.ParedeMm).DefaultIfEmpty().Min();
+            var pelaMaisFina = dosAmbientes.Where(v => Medida.SemRuido(v.ParedeMm - maisFinaMm) <= EmpateNaParedeMm).ToList();
+            double maiorTrechoMm = pelaMaisFina.Select(v => v.TrechoMm).DefaultIfEmpty().Max();
+            // No empate, é dono quem vê dois terços ou mais do que o outro vê.
+            var dosDonos = pelaMaisFina.Where(v => Medida.SemRuido(3 * v.TrechoMm - 2 * maiorTrechoMm) >= 0).ToList();
+            List<int> donos = dosDonos.Select(v => v.Ambiente).ToList();
             bool OlhaParaDono(LocalDeShaft lugar) =>
-                vistas.Any(v => donos.Contains(v.Ambiente) && Dot(v.ParaFora, LocalDeShaft.Frente(lugar.Direcao)) > 0.5);
-            return new VaoFechado(_sentidos.FirstOrDefault(OlhaParaDono) ?? Lugar, donos);
+                raios.Any(r => donos.Contains(ambiente(r.Adiante)) && Dot(r.ParaFora, LocalDeShaft.Frente(lugar.Direcao)) > 0.5);
+            return new VaoFechado(_sentidos.FirstOrDefault(OlhaParaDono) ?? Lugar, donos,
+                dosDonos.Concat(vistas.Except(dosDonos)).ToList());
         }
+
+        /// <summary>Uma por ambiente, da parede mais fina à mais grossa.</summary>
+        private static List<VistaDoVao> Vistas(
+            IEnumerable<(Ponto ParaFora, double ParedeMm, double TrechoMm, RegiaoDaMalha Adiante)> raios,
+            Func<RegiaoDaMalha, int> ambiente) => raios.GroupBy(r => ambiente(r.Adiante))
+                .Where(g => g.Key != AmbientesDoPavimento.Nenhum).Select(g => new VistaDoVao(g.Key,
+                    Medida.SemRuido(g.Select(r => r.ParedeMm).OrderBy(mm => mm).ElementAt(g.Count() / 2)),
+                    Medida.SemRuido(g.Sum(r => r.TrechoMm))))
+                .OrderBy(v => v.ParedeMm).ThenBy(v => v.Ambiente).ToList();
 
         /// <summary>O retângulo em volta do meio, até as faces, nos dois sentidos da largura: primeiro o que tem às costas a
         /// barreira de referência menor. Nulo quando falta a face de algum lado.</summary>
@@ -162,9 +188,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return (menorMm, faces.FirstOrDefault(f => Medida.SemRuido(f.Mm - menorMm) <= EmpateDasFacesMm).De);
         }
 
-        /// <summary>Os raios que saem do vão, um a cada 50 mm de cada lado: a parede que cada um atravessa e a região adiante. Sem
-        /// parede de até 400 mm ou sem região, o raio não vem.</summary>
-        private IEnumerable<(Ponto ParaFora, double ParedeMm, RegiaoDaMalha Adiante)> Raios()
+        /// <summary>Os raios que saem do vão, um a cada 50 mm de cada lado: a parede que cada um atravessa, o trecho do lado que é
+        /// dele e a região adiante. Sem parede de até 400 mm ou sem região, o raio não vem.</summary>
+        private IEnumerable<(Ponto ParaFora, double ParedeMm, double TrechoMm, RegiaoDaMalha Adiante)> Raios()
         {
             Ponto[] emVolta = Lugar.Recuado(-ParedeMaximaMm - EntreCamadasMm, -ParedeMaximaMm - EntreCamadasMm);
             List<RegiaoEmPlanta> paredes = _malha.Barreiras.Select(b => b.Regiao).Where(r => r.Sobrepoe(emVolta)).ToList();
@@ -173,14 +199,16 @@ namespace TrichesMEP.Hidro.Core.Shafts
             {
                 Ponto de = cantos[i], ate = cantos[(i + 1) % cantos.Count];
                 Ponto aoLongo = Unitario(Vetor(de, ate)).Value, paraFora = Unitario(Vetor(cantos[(i + 3) % cantos.Count], de)).Value;
-                double ladoMm = Medida.Horizontal(de, ate);
-                for (double posicaoMm = DaPontaMm; Medida.SemRuido(ladoMm - posicaoMm) > 0; posicaoMm += EntreRaiosMm)
+                double ladoMm = Medida.SemRuido(Medida.Horizontal(de, ate));
+                for (double posicaoMm = DaPontaMm; posicaoMm < ladoMm; posicaoMm += EntreRaiosMm)
                 {
                     Ponto partida = Somar(Somar(de, aoLongo, posicaoMm + ForaDoRedondoMm), paraFora, -DentroDoVaoMm);
                     var (paredeMm, saidaMm) = Atravessar(paredes, partida, paraFora);
                     if (paredeMm == 0 || Medida.SemRuido(paredeMm) > ParedeMaximaMm) continue;
                     RegiaoDaMalha adiante = _malha.Perto(Somar(partida, paraFora, saidaMm));
-                    if (adiante != null) yield return (paraFora, paredeMm, adiante);
+                    if (adiante == null) continue;
+                    double ateAPontaMm = ladoMm - posicaoMm; // o último raio vale por toda ela
+                    yield return (paraFora, paredeMm, ateAPontaMm > EntreRaiosMm ? EntreRaiosMm : DaPontaMm + ateAPontaMm, adiante);
                 }
             }
         }

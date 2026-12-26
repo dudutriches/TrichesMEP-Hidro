@@ -76,17 +76,30 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 AoNorte(faceMm).Append(Pilar(3, 475, faceMm, 575 + escondidoMm, faceMm + 500)).ToArray());
         }
 
-        /// <summary>Em cada planta, o único vão destes elementos e os seus donos, ditos por "banheiro" e "norte".</summary>
+        /// <summary>Em cada planta, o único vão destes elementos e os seus donos, ditos por "banheiro", "norte" e "fora".</summary>
         internal static void AssertVao(IEnumerable<Prisma> elementos, Action<BanheiroDaTorre, VaoFechado, IReadOnlyList<string>> conferir)
         {
             foreach (BanheiroDaTorre planta in Plantas)
             {
                 AmbientesDoPavimento ambientes = planta.Ambientes(elementos);
                 VaoFechado vao = Assert.Single(ambientes.Vaos);
-                conferir(planta, vao, vao.Donos.Select(d => d == ambientes.De(planta.Em(900, 600)) ? "banheiro"
-                    : d > AmbientesDoPavimento.Fora ? "norte" : d.ToString()).ToList());
+                conferir(planta, vao, vao.Donos.Select(d => planta.Nome(ambientes, d)).ToList());
             }
         }
+
+        /// <summary>Em cada planta, as vistas do único vão, na ordem: o ambiente, a parede e o trecho, como "banheiro 90 870".</summary>
+        internal static void AssertVistas(IEnumerable<Prisma> elementos, params string[] vistas)
+        {
+            foreach (BanheiroDaTorre planta in Plantas)
+            {
+                AmbientesDoPavimento ambientes = planta.Ambientes(elementos);
+                Assert.Equal(vistas, Assert.Single(ambientes.Vaos).Vistas.Select(v => FormattableString.Invariant(
+                    $"{planta.Nome(ambientes, v.Ambiente)} {v.ParedeMm:0.###} {v.TrechoMm:0.###}")));
+            }
+        }
+
+        private string Nome(AmbientesDoPavimento ambientes, int ambiente) => ambiente == AmbientesDoPavimento.Fora ? "fora"
+            : ambiente == ambientes.De(Em(900, 600)) ? "banheiro" : "norte";
 
         internal static void AssertDirecao(double x, double y, BanheiroDaTorre planta, VaoFechado vao)
         {

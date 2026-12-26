@@ -57,12 +57,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     _numeros[regiao] = vaos[vao].Numero;
                     _doVao.Add(regiao);
                 }
-            int PodeSerDono(RegiaoDaMalha regiao) =>
-                _doVao.Contains(regiao) || regiao.ChegaABorda || regiao.AreaMm2 <= AmbienteDonoMm2 ? Nenhum : _numeros[regiao];
+            int QueVe(RegiaoDaMalha regiao) => regiao.ChegaABorda ? Fora
+                : _doVao.Contains(regiao) || regiao.AreaMm2 <= AmbienteDonoMm2 ? Nenhum : _numeros[regiao];
             Vaos = vaos.Select(v =>
             {
                 cancelar.ThrowIfCancellationRequested();
-                return v.Medida.ComDonos(PodeSerDono);
+                return v.Medida.ComDonos(QueVe);
             }).ToList().AsReadOnly();
         }
 

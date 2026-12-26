@@ -23,18 +23,33 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             AssertDonos(EntreDoisAmbientes(doBanheiroMm, doNorteMm), dono);
 
         [Theory]
-        [InlineData(90, 100, 450)] // o norte vê 300 mm
+        [InlineData(90, 100, 450)] // o norte vê 300 dos 750 mm
         [InlineData(100, 90, 450)]
-        [InlineData(100, 90, 90)] // vê 650
+        [InlineData(100, 90, 300)] // vê 450
         public void EmpateDeParedeVaiParaQuemVeMais(double doBanheiroMm, double doNorteMm, double escondidoMm) =>
             AssertDonos(EntreDoisAmbientes(doBanheiroMm, doNorteMm, escondidoMm), "banheiro");
 
         [Theory]
         [InlineData(90, 100, 0)]
         [InlineData(80, 100, 0)]
-        [InlineData(90, 100, 50)] // o norte vê 700 mm
+        [InlineData(90, 100, 250)] // o norte vê 500 dos 750 mm
         public void EmpateCompletoTemDoisDonos(double doBanheiroMm, double doNorteMm, double escondidoMm) =>
             AssertDonos(EntreDoisAmbientes(doBanheiroMm, doNorteMm, escondidoMm), "banheiro", "norte");
+
+        [Theory]
+        [InlineData(1575, 550, "banheiro")]
+        [InlineData(1625, 600, "banheiro", "norte")]
+        public void QuemVeDoisTercosDoOutroTambemEDono(double pilarMm, double vistoDoNorteMm, params string[] donos)
+        {
+            // O vão do canto, com 90 mm para o banheiro em dois lados e 100 para a sala, onde o pilar esconde a ponta dele.
+            Prisma[] elementos = Com(AoNorte(2650).Concat(new[]
+            {
+                Parede(12, 0, 2550, 1900, 2650), Parede(20, 1000, 2340, 1750, 2430), Parede(21, 910, 2340, 1000, 2550),
+                Pilar(3, pilarMm, 2650, 2000, 3250),
+            }).ToArray());
+            AssertDonos(elementos, donos);
+            AssertVistas(elementos, "banheiro 90 870", $"norte 100 {vistoDoNorteMm}", "fora 150 120");
+        }
 
         [Fact]
         public void AEspessuraEADoMeio() => AssertDonos(EntreDoisAmbientes(40, 90).Concat(new[]
@@ -55,11 +70,28 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Fact]
         public void ForaNuncaEDono() => AssertDonos(EntreDois(100, 50), "banheiro");
 
+        [Fact]
+        public void ForaVeMasNaoEDona()
+        {
+            AssertDonos(EntreDois(100, 50), "banheiro");
+            AssertVistas(EntreDois(100, 50), "banheiro 100 750", "fora 50 750");
+        }
+
+        [Theory]
+        [InlineData(1650, 100)]
+        [InlineData(1675, 50)] // de 75 mm, só um raio cai no ambiente
+        public void VistoSoPelaPonta(double inicioMm, double trechoMm) => AssertVistas(Com(
+            // Atrás da quina do banheiro, com o começo na frente dele e o resto além da parede do leste.
+            Parede(16, 1900, 2550, inicioMm + 800, 2700), Pilar(1, inicioMm - 500, 2700, inicioMm, 2820),
+            Pilar(2, inicioMm + 750, 2700, inicioMm + 1250, 2820), Pilar(3, inicioMm - 500, 2820, inicioMm + 1250, 3300)),
+            $"banheiro 150 {trechoMm}", "fora 150 500");
+
         [Theory]
         [InlineData(300, "banheiro")] // 0,48 m²
         [InlineData(400, "norte")]
-        public void RegiaoDeAteMeioMetroQuadradoNaoEDona(double fundoMm, string dono) =>
-            AssertDonos(EntreDois(100, 70, AoNorte(2840, fundoMm)), dono);
+        public void RegiaoDeAteMeioMetroQuadradoNaoEDona(double fundoMm, string dono) => // a porta não a deixa virar vão
+            AssertDonos(EntreDois(100, 70, AoNorte(2840, fundoMm).Append(Porta(31, 500, 2840 + fundoMm, 1300, 2990 + fundoMm)).ToArray()),
+                dono);
 
         [Fact]
         public void ParedeDeMaisDe400NaoTemDono()
