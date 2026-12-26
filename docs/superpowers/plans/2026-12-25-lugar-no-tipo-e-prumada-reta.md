@@ -348,17 +348,17 @@ public static class TextoDaDescida
 
 A combinação que vale, nesta ordem: cruza mais barreiras; não para na seguinte (num pavimento sem arquitetura lida, a que passa pela estrutura dele vale mais que a que bate nela); tem menos avisos nas barreiras cruzadas; tem a menor soma de distâncias até `perto`, arredondada a 0,1 mm; fica mais à esquerda. No fim, entre tubos de mesmo externo, as posições mais perto de `perto` vão para os tubos na ordem da lista, em toda troca que não muda as barreiras cruzadas, a parada nem os avisos: sem isso, a ventilação, que desce menos, podia ficar no lugar do esgoto.
 
-Cada posição é conferida uma vez por barreira, e a combinação sai por programação dinâmica da esquerda para a direita, com o estado (quantos de cada espécie já entraram, `s`), a começar pela descida mais funda. Quando nem a primeira barreira passa, vale a combinação mais perto de `perto`. A resposta final é `Conferir` nas posições escolhidas.
+Cada posição é conferida uma vez por barreira, e a combinação sai por programação dinâmica da esquerda para a direita, com o estado (quantos de cada espécie já entraram, `s`), a começar pela descida mais funda. Quando nem a primeira barreira passa, vale a combinação mais perto de `perto`. A resposta final é `Conferir` nas posições escolhidas. Os obrigatórios que não cabem nem encostados dão `ArgumentException`: quem chama recusa antes. Sem nenhum tubo na conta, nada foi conferido: a situação é `NaoConferida`, com `Vencidos` 0 e sem pavimento.
 
-**Textos.** A peça sai sem a fonte entre parênteses, menos em `Detalhes`. Medida em centímetros, até uma casa: a folga para baixo, o que entra para cima.
+**Textos.** A peça sai sem a fonte entre parênteses, menos em `Detalhes`; quando ela vem vazia, sai o nome do motivo (`estrutura`, `louça`, `escada`, `porta`, `janela`). Medida em centímetros, até uma casa: a folga para baixo, o que entra para cima.
 
 | Situação | `Valor` | `Motivo` |
 |---|---|---|
 | Para | `teto: Térreo` | `porta 30 na frente`, `janela 31 na frente`, `vaga`, `área marcada`, `escada 5`, `bacia 88`, `pia 4`, `lavatório 6`, `tanque 8`, `banheira 2`, `viga 7`, `pilar 3`, `parede estrutural 9`, `elemento 5`, `longe de parede` |
 | Não desce | `não desce` | o mesmo da linha de cima |
-| Não conferida | `não conferida` | `arquitetura não lida em Primeiro` |
+| Não conferida | `não conferida` | `arquitetura não lida em Primeiro`; sem tubo na conta, `ventilação sem aparelho embaixo` ou só a frase dos de fora |
 | Chega | `saída: teto Subsolo` ou `saída: solo` | `avisoDoLugar`; sem ele, `confira: ` e o primeiro aviso; sem nenhum, `chega reto` |
-| Tubo de fora, em qualquer uma | — | antes do resto, `confira: cabe 1 de 2 tubos; ficou de fora o pluvial` e, se há resto, `; ` e ele. Em quem chega sem aviso, não há resto |
+| Tubo de fora, em qualquer uma | — | antes do resto, `confira: cabe 1 de 2 tubos; ficou de fora o pluvial` e, se há resto, `; ` e ele, sem outro `confira: ` na frente. Em quem chega sem aviso, não há resto |
 
 Com mais de um de fora: `confira: cabe 1 de 3 tubos; ficaram de fora a ventilação e o pluvial`. De dois em diante, `cabem 2 de 4 tubos`. Os nomes vão na ordem da lista, com artigo (o esgoto, a gordura, o serviço, a ventilação, o pluvial), uma vez cada; com mais de um da mesma rede, `2 de esgoto`.
 
@@ -371,7 +371,7 @@ Com mais de um de fora: `confira: cabe 1 de 3 tubos; ficaram de fora a ventilaç
 | `VigaNoSolo` | `viga 7 no piso de Subsolo: o tubo entra 3,1 cm nela` | — |
 | `EstruturaNaoLida` | `estrutura não lida em Térreo` | `estrutura não lida em 3 pavimentos` |
 
-`DaSaida`: `teto: Subsolo` ou `solo, sob Subsolo`. `Observacao`: `Reto até o teto: Térreo (porta 30 na frente).`, `Reto até a saída: teto Subsolo.`, `Não desce: viga 7.` ou `Descida não conferida: arquitetura não lida em Primeiro.` `Detalhes`: a frase de `Observacao` com a peça inteira; cada aviso, com o nome de todos os pavimentos dele; `Tubos, da esquerda de quem olha para a parede: pluvial a 0,58 m e esgoto a 0,69 m da ponta.`; e `Ventilação até Primeiro.` ou `Ventilação fora da conta: nenhum aparelho a até 3 m embaixo. Reserve o lugar dela no shaft.` Quando ficou tubo de fora, também `Com 0,35 m de comprimento, cabem todos.`
+`DaSaida`: `teto: Subsolo` ou `solo, sob Subsolo`. `Observacao`: `Reto até o teto: Térreo (porta 30 na frente).`, `Reto até a saída: teto Subsolo.`, `Não desce: viga 7.` ou `Descida não conferida: arquitetura não lida em Primeiro.`; quando ficou tubo de fora, ela termina com ` Cabe 1 de 2 tubos; ficou de fora o pluvial.` `Detalhes`: a frase de `Observacao` com a peça inteira; cada aviso, com o nome de todos os pavimentos dele; `Tubos, da esquerda de quem olha para a parede: pluvial a 0,58 m e esgoto a 0,69 m da ponta.`, ou `Tubo: esgoto a 0,69 m da ponta esquerda de quem olha para a parede.` com um só, e nada sem nenhum; e `Ventilação até Primeiro.` ou `Ventilação fora da conta: nenhum aparelho a até 3 m embaixo. Reserve o lugar dela no shaft.` Quando ficou tubo de fora, também `Com 0,35 m de comprimento, cabem todos.`
 
 - [ ] **Step 1: testes que falham**
 
@@ -425,6 +425,7 @@ public static string DasPlantas(string analisado, IReadOnlyList<string> abaixo);
 ```
 
 **Regras**
+- **Quem não cabe:** `NaMelhorPosicao` não aceita o shaft em que os tubos obrigatórios não cabem. A análise de hoje já o recusa antes da descida.
 - `Opcoes`: o teto de cada pavimento, do escolhido em "De baixo" ao mais baixo, e "solo, sob <o mais baixo>". O de "De baixo" entra mesmo quando não é contado. O contado a menos de 1500 mm dele ou do analisado é o mesmo pavimento, como já é com o nível da planta (`RegrasDaLeitura.EntrePavimentosMm`, que vira `internal`): não vira opção, não entra em `Conferidos` e não conta em `Pulado`. Sem "De baixo", só "solo, sob <o analisado>".
 - `Conferidos`: do "De baixo" até o que fica acima da saída; com o solo, até o mais baixo.
 - `Pulado`: "Há pavimento entre Tipo 3 e Primeiro: Tipo 2. Escolha-o em De baixo." Com vários, os nomes de cima para baixo, separados por vírgula, e "Escolha o de cima em De baixo."
@@ -921,7 +922,7 @@ A torre é a da Tarefa 8a.
 | `NenhumCantoDesceContaSemLugar` | vigas em toda quina | uma linha, "Sem lugar: 1" e o aviso com a viga |
 | `OutroCantoQueDesceMaisApareceEmbaixo` | porta no Térreo na frente da quina NE; quina NO a 1000 e a 1001 mm | segunda linha; só uma |
 | `OutroCantoSemOAvisoApareceEmbaixo` | parede embaixo entrando 40 mm na NE | segunda linha na NO |
-| `CantoProprioEmbaixoDoVaoDoAmbienteAoLado` | `VaoDoAmbienteAoLadoServe`, com o lavatório a 380 mm | segunda linha na quina NE, distância 0 |
+| `CantoProprioEmbaixoDoVaoDoAmbienteAoLado` | `VaoDoAmbienteAoLadoServe` | segunda linha na quina NE, distância 0 |
 | `ServicoSemVaoMostraDoisCantos` | tanque e lavadora a 1500 mm um do outro | "Serviço 1", dois cantos |
 | `ClicadoVale` | lavabo e pia clicados num modelo sem peças | "Lavabo 1", "Pia 1", "Clicados: 1 pia, 1 lavabo." |
 | `SemAparelhoAListaFicaVazia` | nenhum | vazia, com o aviso |
