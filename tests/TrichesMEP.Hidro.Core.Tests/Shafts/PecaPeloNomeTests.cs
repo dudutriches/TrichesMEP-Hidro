@@ -26,7 +26,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [InlineData(TipoDePeca.Box, "Parede cortina|Box de vidro", "Leiaute|Porta de chuveiro")]
         [InlineData(TipoDePeca.Bacia, "Bacia sanitária para caixa acoplada", "Bacia com caixa acoplada",
             "Bacia com caixa acoplada com saída dual", "Bacia sanitária convencional com assento", "Família 12|Bacia com assento",
-            "Vaso sanitário")]
+            "Bacia convencional com barras", "Vaso sanitário")]
         [InlineData(TipoDePeca.Lavadora, "Lavadora de roupas", "Máquina lava e seca")]
         [InlineData(TipoDePeca.Tanque, "Tanque de lavar", "Tanque de louça 40 L")]
         [InlineData(TipoDePeca.Pia, "Pia de cozinha", "Pia de cozinha com válvula", "Pia lava-louça", "Cuba de cozinha|inox",
@@ -35,7 +35,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             "Cuba com válvula", "Lavatório de louça com coluna", "Lavatório suspenso com sifão",
             "Cuba moldada na bancada com torneira", "Bancada retangular com duas cubas")]
         [InlineData(TipoDePeca.Banheira, "Banheira de hidromassagem")]
-        [InlineData(TipoDePeca.Bancada, "Bancada em granito", "Cozinha completa com fogão")]
+        [InlineData(TipoDePeca.Bancada, "Bancada em granito", "Topo da bancada1", "Cozinha completa com fogão")]
         public void UmExemploPorLinha(TipoDePeca esperada, params string[] exemplos) => AssertPecas(esperada, exemplos);
 
         /// <summary>As palavras, as exceções e a ordem que os exemplos de cima não provam. Sem uma delas, um destes nomes muda de
@@ -54,21 +54,23 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             "Vaso de flores", "Vaso decorativo")]
         [InlineData(TipoDePeca.Nenhuma, "Washing machine or dishwasher", "Dishwasher|Bancada", "Lavadora de louças na bancada",
             "Lavar louças na bancada", "Fogão na bancada", "Cooktop na bancada", "Hob|Bancada", "Geladeira na bancada",
-            "Refrigerador na bancada", "Frigobar na bancada", "Cervejeira na bancada")]
+            "Refrigerador na bancada", "Frigobar na bancada", "Cervejeira na bancada", "Lava-louças ao lado do tanque")]
         [InlineData(TipoDePeca.Chuveiro, "Banheira com chuveiro", "Ducha com registro de pressão",
             "Monocomando e chuveiro com desviador")]
-        [InlineData(TipoDePeca.Box, "Cabine de chuveiro")]
+        [InlineData(TipoDePeca.Box, "Cabine de chuveiro", "Box com ducha higiênica")]
         [InlineData(TipoDePeca.Bacia, "Conjunto de bacia com caixa acoplada com assento",
-            "Conjunto de vaso com caixa acoplada com assento", "Vaso com assento", "Toilet", "Privada")]
+            "Conjunto de vaso com caixa acoplada com assento", "Vaso com assento", "Toilet", "Privada",
+            "Conjunto de bacia com barras de apoio", "Vaso sanitário e lavadora")]
         [InlineData(TipoDePeca.Lavadora, "Lava-roupas", "Máquina de lavar", "Máquina lavar 10 kg", "Lava e seca",
             "Washing machine", "Washingmachine 10 kg")]
         [InlineData(TipoDePeca.Tanque, "Tanque com torneira", "Tanque com pia", "Tanque com válvula")]
         [InlineData(TipoDePeca.Pia, "Cuba de cozinha", "Cuba de cozinha para lavar louça", "Cuba|Coz.", "Cuba de embutir",
             "Cuba inox", "Cuba stainless", "Cuba de aço", "Cozinha com cuba", "Coz. com cuba", "Sink|Kitchen")]
         [InlineData(TipoDePeca.Lavatorio, "Cuba com misturador", "Lavatório e torneira", "Lavatório ou pia", "Lavabo mural",
-            "Minicuba-oval", "Sink", "Washbasin", "Pia banheiro", "Pia de parede", "LavatórioComBarras")]
+            "Minicuba-oval", "Sink", "Washbasin", "Pia banheiro", "Pia de parede", "LavatórioComBarras",
+            "Cuba ao lado do cooktop")]
         [InlineData(TipoDePeca.Banheira, "Banheira com misturador", "Banheira com válvula", "Jacuzzi", "Whirlpool", "Bath tub")]
-        [InlineData(TipoDePeca.Bancada, "Leiaute cozinha")]
+        [InlineData(TipoDePeca.Bancada, "Leiaute cozinha", "Bancadas de granito")]
         public void CadaPalavraDaTabelaConta(TipoDePeca esperada, params string[] exemplos) => AssertPecas(esperada, exemplos);
 
         [Fact]
@@ -88,10 +90,13 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [InlineData(null)]
         public void NomeSoNoTipoVale(string nome) => Assert.Equal(TipoDePeca.Chuveiro, PecaPeloNome.De(nome, "Chuveiro"));
 
-        /// <summary>Contado de novo, o tipo faria do assento uma bacia: o texto teria uma parte que começa por ela.</summary>
-        [Fact]
-        public void TipoQueJaEstaNoNomeNaoContaDeNovo() =>
-            Assert.Equal(TipoDePeca.Nenhuma, PecaPeloNome.De("Assento para bacia", "bacia"));
+        /// <summary>Contado de novo, o tipo faria do assento uma bacia: o texto teria uma parte que começa por ela. Maiúscula
+        /// não muda isso, no nome nem no tipo.</summary>
+        [Theory]
+        [InlineData("bacia")]
+        [InlineData("BACIA")]
+        public void TipoQueJaEstaNoNomeNaoContaDeNovo(string tipo) =>
+            Assert.Equal(TipoDePeca.Nenhuma, PecaPeloNome.De("Assento para Bacia", tipo));
 
         [Theory]
         [InlineData("BACIA_SANITÁRIA", TipoDePeca.Bacia)]
