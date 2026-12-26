@@ -34,7 +34,7 @@
 | Margem do tubo em vão, vaga, escada, área e louça | 9 mm, num quadrado na direção do shaft |
 | Recuo da frente do vão, de cada ponta | o menor entre 60 mm e um terço da largura |
 | Porta | fundo do vão a menos de 100 mm do nível |
-| Louça embaixo do canto, no próprio pavimento | sobreposição de mais de 50 mm; na ordem, o canto conta 1000 mm a mais |
+| Louça embaixo do canto, no próprio pavimento | cobre o eixo do shaft, sem 50 mm em cada ponta; na ordem, o canto conta 1000 mm a mais |
 | Peça desenhada no nível | meio da altura a até 100 mm abaixo dele |
 | Ponto do aparelho encostado | a menos de 20 mm da barreira vai para 20 mm dela |
 | Tubo que toca a estrutura | centro a menos de raio − 1 mm |
@@ -700,10 +700,10 @@ internal VerificacaoDoLocal VerificarNoTipo(LocalDeShaft local);
 - **Vão:** entre os do ambiente do aparelho, com fundo de 101,6 mm ou mais e lugar para um tubo, a até 2000 mm do ponto; o mais próximo; no empate de 1 mm, o desempate do canto. O tamanho é o dele. O que está sobre área marcada, vaga ou escada não conta: é assim que o usuário diz que um vão é elevador ou duto. Das outras verificações do canto, nenhuma vale.
 - **Canto:** as posições de `Gerar` a até 3000 mm, do ponto ao retângulo, com uma ponta encostada, o centro no ambiente do aparelho e à vista de um dos pontos dele. Para cada face, lado encostado e posição da ponta, vale o maior tamanho que passa em `VerificarNoTipo`, sem ficar menor que 400 mm nem que `ComprimentoMm` dos tubos obrigatórios. À vista: o segmento não cruza `Apoios` que não é parede fina. Quinas ligadas por menos de 200 mm são uma só, e fica nela a que desce mais; depois, sem louça embaixo, menos avisos, mais comprida, mais perto, mais à esquerda.
 - **`VerificarNoTipo`:** laje do piso e do teto, com a abertura avisando como hoje, e só os impedimentos do retângulo inteiro; a frente do vão com 20 mm a menos em cada ponta. O gerador é montado sem pavimento de baixo, sem existentes e com um DN 100.
-- **Louça embaixo:** bacia, lavatório, pia, tanque ou lavadora do pavimento, com o retângulo entrando mais de 50 mm no corpo dela. A do próprio aparelho também conta.
+- **Louça embaixo:** bacia, lavatório, pia, tanque ou lavadora do pavimento, que cobre o eixo do shaft: o segmento a meia profundidade, na direção do comprimento e sem 50 mm em cada ponta. A que o shaft só raspa não conta. A do próprio aparelho conta.
 - **Ordem dos cantos:** distância ao milímetro, com 1000 mm a mais no que tem louça embaixo; desce mais; menos avisos; o da esquerda de quem olha do ponto do aparelho (com vários, do meio deles) para o meio das quinas dos dois. "Mais à esquerda", acima, é de quem olha dele para a quina.
 - **Linha:** nesta tarefa, uma por aparelho: o vão ou, sem vão, o primeiro canto que desce; sem nenhum, o mais perto. A segunda linha, o resumo, os avisos do resultado e as pendências são da Tarefa 8b.
-- **Avisos do lugar,** em `LocalAnalisado.Avisos`, antes dos do gerador: "vão fechado na arquitetura: confira se é shaft"; "vão dividido com o ambiente ao lado: confira"; "em cima de bacia 88: confira", com a louça de cima e com bancada, pela mesma sobreposição. A distância que a linha mostra é a medida, sem os 1000 mm.
+- **Avisos do lugar,** em `LocalAnalisado.Avisos`, antes dos do gerador: "vão fechado na arquitetura: confira se é shaft"; "vão dividido com o ambiente ao lado: confira"; "em cima de bacia 88: confira", com a louça de cima e com bancada, pela mesma medida. A distância que a linha mostra é a medida, sem os 1000 mm.
 
 - [ ] **Step 1: testes que falham**
 
@@ -722,7 +722,7 @@ Torre, com um chuveiro de corpo 1300–1500 × 2350–2550, z 2000 a 2200, só n
 | `CantoEmCimaDeBaciaVemDepois` | bacia na quina NE | lugar na NO |
 | `LoucaNaoMandaParaOOutroLado` | bacia na quina NE e lavatório na NO | lugar na NE, distância 0, com "em cima de bacia 88: confira" |
 | `NaMesmaQuinaFicaAPosicaoSemLouca` | bacia em 850–1250 × 2200–2550 | lugar na NE, encostado na parede leste, distância 230, sem o aviso |
-| `LoucaRaspadaNaoConta` | lavatório em 1100–1500 × 2100–2470, em que o shaft da parede norte entra 40 mm; até 2490, em que entra 60 | na parede norte, distância 0; na leste, distância 230. Nenhum com aviso |
+| `LoucaRaspadaNaoConta` | lavatório em 1100–1500 × 2100–2480, em que o shaft da parede norte entra 50 mm; até 2500, em que entra 70 | na parede norte, distância 0; na leste, distância 230. Nenhum com aviso |
 | `ServicoMedeDoTanque` | tanque em 1050–1450 × 1900–2400 e lavadora em 250–850 × 1850–2350, shaft de 450 mm; só a lavadora | lugar na NE; na NO |
 | `ChuveiroNaAlturaDoPisoEntra` | o chuveiro com z de −66 a 65 | "Chuveiro 1", no mesmo lugar |
 | `BancadaSoAvisa` | bancada na quina NE | lugar na NE, com o aviso |
