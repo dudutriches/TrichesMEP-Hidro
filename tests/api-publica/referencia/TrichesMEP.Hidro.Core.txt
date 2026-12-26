@@ -1364,6 +1364,7 @@ TrichesMEP.Hidro.Core.Shafts.TextoDeShafts method public static System.String Do
 TrichesMEP.Hidro.Core.Shafts.TextoDeShafts method public static System.String DoTamanhoJusto(TrichesMEP.Hidro.Core.Shafts.DimensoesDoShaft dimensoes, System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.PrumadaDeEntrada] prumadas)
 TrichesMEP.Hidro.Core.Shafts.TextoDeShafts method public static System.String DosInseridosForaDaLista(System.Int32 quantidade)
 TrichesMEP.Hidro.Core.Shafts.TextoDeShafts method public static System.String ParaOLog(System.String recusa)
+TrichesMEP.Hidro.Core.Shafts.TextoDeShafts method public static System.String PrimeiraLinha(System.Exception falha)
 TrichesMEP.Hidro.Core.Shafts.TextoDeShafts method public static TrichesMEP.Hidro.Core.Shafts.SituacaoDoShaft SituacaoDe(System.String texto)
 TrichesMEP.Hidro.Core.Shafts.TextoDeShafts type abstract sealed extends System.Object
 TrichesMEP.Hidro.Core.Shafts.TipoLido field public System.Int32 value__

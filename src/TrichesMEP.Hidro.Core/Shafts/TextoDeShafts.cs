@@ -200,10 +200,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public static string DasPlantas(IReadOnlyList<string> niveis) =>
             niveis.Count == 0 ? null : $"Abra a planta de {string.Join(" ou de ", niveis)} para ver o local.";
 
-        /// <summary>Para a inserção que não mudou o modelo. A recusa já vem escrita para o usuário; das outras falhas sai só a
-        /// primeira linha, porque a segunda é o nome do parâmetro, que o .NET acrescenta.</summary>
+        /// <summary>Para a inserção que não mudou o modelo. A recusa já vem escrita para o usuário.</summary>
         public static string DoNaoInserido(Exception falha) => "Nenhum shaft foi inserido, e o modelo não foi alterado. " +
-            (falha is InvalidOperationException ? falha.Message : falha.Message.Split('\r', '\n')[0] + " Os detalhes estão no log.");
+            (falha is InvalidOperationException ? falha.Message : PrimeiraLinha(falha) + " Os detalhes estão no log.");
+
+        /// <summary>A primeira linha da mensagem: a segunda é o nome do parâmetro, que o .NET acrescenta.</summary>
+        public static string PrimeiraLinha(Exception falha) => falha.Message.Split('\r', '\n')[0];
 
         /// <summary>A recusa que diz o local, sem o nome do vínculo: é o do arquivo do usuário, e o log não o leva.</summary>
         public static string ParaOLog(string recusa) => Regex.Replace(recusa, @" \(.*\)(?=, face )", "");

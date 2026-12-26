@@ -114,7 +114,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             catch (Exception ex) when (VigasDaPrevia.FalhaGeometrica(ex))
             {
                 Pendencias.Somar($"{origem.Nome}: elemento {elemento.Id} não lido. {SeForObstaculo}");
-                string motivo = ex.Message.Split('\r', '\n')[0]; // a segunda linha é o nome do parâmetro, que o .NET acrescenta
+                string motivo = TextoDeShafts.PrimeiraLinha(ex);
                 // A do Core traz a referência do elemento, com o nome do vínculo, que o log não leva.
                 Log.Info($"Analisar Shafts: elemento {elemento.Id} não lido: " + motivo.Replace($" ({origem.Nome})", ""));
             }

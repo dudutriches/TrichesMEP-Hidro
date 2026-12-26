@@ -150,7 +150,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             catch (Exception ex)
             {
                 Log.Erro("Analisar Shafts: a ação falhou.", ex);
-                texto = $"O comando falhou: {ex.Message.Split('\r', '\n')[0].TrimEnd('.')}. Confira o modelo: se algo mudou, desfaça com " +
+                texto = $"O comando falhou: {TextoDeShafts.PrimeiraLinha(ex).TrimEnd('.')}. Confira o modelo: se algo mudou, desfaça com " +
                     "Ctrl+Z.";
             }
             if (!_descartada) { Dizer(texto); _janela.MostrarEstado(); }
