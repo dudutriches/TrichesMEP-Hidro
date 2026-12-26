@@ -332,11 +332,13 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             const double acimaMm = NivelMm + 3000;
             PecaLida ComOMeioEm(double meioMm) =>
                 new PecaLida(TipoDePeca.Chuveiro, Corpo, meioMm - 100, meioMm + 100, "Chuveiro 1");
-            PecaLida noNivel = ComOMeioEm(NivelMm), abaixoDele = ComOMeioEm(NivelMm - 1), noDeCima = ComOMeioEm(acimaMm);
+            PecaLida noPiso = ComOMeioEm(NivelMm - 100), deBaixo = ComOMeioEm(NivelMm - 101),
+                deCima = ComOMeioEm(acimaMm - 100), juntoDoTeto = ComOMeioEm(acimaMm - 101);
 
-            Assert.Equal(new[] { noNivel }, PecaLida.DoPavimento(new[] { noNivel, abaixoDele, noDeCima }, NivelMm, acimaMm));
-            // no nível a menos do ruído, a peça nem some nem conta nos dois pavimentos
-            PecaLida[] comRuido = { ComOMeioEm(acimaMm - Ruido), ComOMeioEm(acimaMm + Ruido) };
+            Assert.Equal(new[] { noPiso, juntoDoTeto },
+                PecaLida.DoPavimento(new[] { noPiso, deBaixo, deCima, juntoDoTeto }, NivelMm, acimaMm));
+            // no limite a menos do ruído, a peça nem some nem conta nos dois pavimentos
+            PecaLida[] comRuido = { ComOMeioEm(acimaMm - 100 - Ruido), ComOMeioEm(acimaMm - 100 + Ruido) };
             Assert.Empty(PecaLida.DoPavimento(comRuido, NivelMm, acimaMm));
             Assert.Equal(comRuido, PecaLida.DoPavimento(comRuido, acimaMm, acimaMm + 3000));
         }

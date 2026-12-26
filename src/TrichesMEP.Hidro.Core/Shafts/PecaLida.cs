@@ -9,6 +9,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
     /// alturas e os candidatos não o veem.</summary>
     public sealed class PecaLida
     {
+        // Há arquitetura que desenha o chuveiro na altura do piso, com metade do corpo para baixo.
+        private const double MargemAbaixoDoNivelMm = 100;
+
         public PecaLida(TipoDePeca tipo, RegiaoEmPlanta corpo, double fundoMm, double topoMm, string referencia)
         {
             if (tipo == TipoDePeca.Nenhuma || corpo == null ||
@@ -24,12 +27,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public double TopoMm { get; }
         public string Referencia { get; }
 
-        /// <summary>As que têm o meio da altura no pavimento: do nível dele, inclusive, até o de cima, que já é do outro.</summary>
+        /// <summary>As que têm o meio da altura no pavimento: de 100 mm abaixo do nível dele, inclusive, até 100 mm abaixo do de
+        /// cima, que já é do outro.</summary>
         public static IReadOnlyList<PecaLida> DoPavimento(IEnumerable<PecaLida> pecas, double nivelMm, double nivelAcimaMm) =>
             pecas.Where(peca =>
             {
                 double meioMm = (peca.FundoMm + peca.TopoMm) / 2;
-                return Medida.SemRuido(meioMm - nivelMm) >= 0 && Medida.SemRuido(meioMm - nivelAcimaMm) < 0;
+                return Medida.SemRuido(meioMm - nivelMm) >= -MargemAbaixoDoNivelMm &&
+                    Medida.SemRuido(meioMm - nivelAcimaMm) < -MargemAbaixoDoNivelMm;
             }).ToList().AsReadOnly();
     }
 }

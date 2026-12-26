@@ -19,7 +19,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 @"\bpapeleira|\bpaper|\bbarra|grab rail|\bporta.?toalha|\bregistro d|hose bibb|\bponto de|\btirante|\babrigo|" +
                 @"seat\b.*seat",
                 // o que começa pelo nome da peça é a peça, com o acessório dela
-                menos: @"\b(bacia|vaso)\b.*\bcom caixa|(^|\| )(bacia|vaso|lavatorio|pia|cuba|tanque|chuveiro|ducha|banheira)\b"),
+                menos: @"\b(bacia|vaso)\b.*\bcom (caixa|barra)|(^|\| )(bacia|vaso|lavatorio|pia|cuba|tanque|chuveiro|ducha|banheira)\b"),
             Linha(TipoDePeca.Nenhuma,
                 @"\bcama box|food ?box|\bh(obby|\.)? ?box|\bpingadeira|\bmontante|\bviga\b|\bmoldura|\breservatorio|caixa d.?agua|" +
                 @"contrapiso|tanque de agua|\bralo\b"),
@@ -43,7 +43,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             Linha(TipoDePeca.Lavatorio, @"lavator|lavabo mural|\bcubas?\b|cuba-|\bsink\b|basin|\bpia\b"),
             Linha(TipoDePeca.Nenhuma, @"\bfogao|\bcooktop|\bhob\b|\bgeladeira|\brefriger|\bfrigobar|\bcervejeira",
                 menos: @"\bcozinha completa"),
-            Linha(TipoDePeca.Bancada, @"\bbancadas?\b|cozinha completa|leiaute cozinha"),
+            Linha(TipoDePeca.Bancada, @"\bbancadas?\d*\b|cozinha completa|leiaute cozinha"),
         };
 
         private static readonly Regex Acento = new Regex(@"\p{Mn}"), Espacos = new Regex(@"[_\s]+");
@@ -54,8 +54,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>A peça que o nome do elemento ou o do tipo dele diz. Cada um pode ser nulo ou vazio.</summary>
         public static TipoDePeca De(string nome, string tipo)
         {
-            nome = nome ?? ""; tipo = tipo ?? "";
-            string texto = Normalizar(nome.Contains(tipo) ? nome : $"{nome} | {tipo}");
+            string n = Normalizar(nome ?? ""), t = Normalizar(tipo ?? "");
+            string texto = n.Contains(t) ? n : $"{n} | {t}";
             foreach (var (peca, sim, menos) in Tabela)
                 if (sim.IsMatch(texto) && (menos == null || !menos.IsMatch(texto))) return peca;
             return TipoDePeca.Nenhuma;
