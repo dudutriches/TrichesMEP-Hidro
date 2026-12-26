@@ -299,7 +299,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return avisos;
         }
 
-        private static IEnumerable<string> AvisosDaDescida(CaminhoDaDescida caminho)
+        internal static IEnumerable<string> AvisosDaDescida(CaminhoDaDescida caminho)
         {
             if (caminho.Saida.NoSolo) yield return "Esgoto no solo: a fundação não é lida. Confira blocos e baldrames.";
             if (caminho.Pavimentos.Count > 0 && !caminho.Pavimentos.SelectMany(p => p.Pecas).Any(p => p.EhAparelho))

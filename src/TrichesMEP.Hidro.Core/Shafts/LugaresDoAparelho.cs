@@ -11,6 +11,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
     {
         private const double AlcanceDoVaoMm = 2000, VistaMinimaMm = 100, MesmaQuinaMm = 200;
         private const double EmpateDeVaoMm = 1;
+        private const double AlcanceDaAlternativaMm = 1000;
 
         internal LugaresDoAparelho(PedidoPorAparelho pedido, AparelhosDoPavimento andar, Aparelho aparelho,
             GeradorDeCandidatos gerador, CancellationToken cancelar)
@@ -39,6 +40,28 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal OpcaoDoTipo Vao { get; }
         internal IReadOnlyList<OpcaoDoTipo> Cantos { get; }
         internal OpcaoDoTipo Primeiro => Vao ?? Cantos.FirstOrDefault(c => c.Desce) ?? Cantos.FirstOrDefault();
+        internal bool SemLugar => Vao?.Desce != true && !Cantos.Any(c => c.Desce);
+
+        internal IEnumerable<OpcaoDoTipo> Alternativas()
+        {
+            if (SemLugar) yield break;
+            var primeiro = Primeiro;
+            var livre = Cantos.FirstOrDefault(c => c.Desce);
+            if (livre == null) yield break;
+            if (!primeiro.Desce) yield return livre;
+            else if (Vao == null && !Cantos[0].Desce) yield return Cantos[0];
+
+            if (Vao == null && Aparelho.Tipo == TipoDeAparelho.Servico)
+            {
+                if (Cantos[0] == primeiro && Cantos.Count > 1) yield return Cantos[1];
+                yield break;
+            }
+            bool Melhora(OpcaoDoTipo c) => c.Descida.Vencidos > primeiro.Descida.Vencidos ||
+                (c.Descida.Vencidos == primeiro.Descida.Vencidos && primeiro.QuantosAvisos > 0 && c.QuantosAvisos == 0);
+            var melhor = Cantos.FirstOrDefault(c => c.Desce && c.DistanciaMm <= AlcanceDaAlternativaMm && Melhora(c) &&
+                (primeiro.Desce || c.Descida.Vencidos > livre.Descida.Vencidos));
+            if (melhor != null) yield return melhor;
+        }
 
         private int Desempatar(OpcaoDoTipo a, OpcaoDoTipo b)
         {

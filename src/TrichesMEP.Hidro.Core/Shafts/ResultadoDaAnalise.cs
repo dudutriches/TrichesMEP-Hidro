@@ -56,11 +56,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
     {
         public ResultadoDaAnalise(IReadOnlyList<LocalAnalisado> locais, IReadOnlyList<LocalAnalisado> descartados,
             IReadOnlyList<string> pendencias, IReadOnlyList<string> avisos, AlturasDoPavimento alturasDoAnalisado,
-            AlturasDoPavimento alturasDoAbaixo)
+            AlturasDoPavimento alturasDoAbaixo, string resumo = null)
         {
             Locais = locais.ToList().AsReadOnly(); Descartados = descartados.ToList().AsReadOnly();
             Pendencias = pendencias.ToList().AsReadOnly(); Avisos = avisos.ToList().AsReadOnly();
-            AlturasDoAnalisado = alturasDoAnalisado; AlturasDoAbaixo = alturasDoAbaixo;
+            AlturasDoAnalisado = alturasDoAnalisado; AlturasDoAbaixo = alturasDoAbaixo; Resumo = resumo;
         }
 
         /// <summary>Na ordem da lista: os viáveis, um por face, sem sobreposição e até o limite, e todos os pontos do usuário,
@@ -77,11 +77,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>Nulas sem destino.</summary>
         public AlturasDoPavimento AlturasDoAbaixo { get; }
         public bool Conferido => Pendencias.Count == 0;
+        public string Resumo { get; }
 
         /// <summary>O mesmo resultado, com os locais que acabaram de entrar no modelo marcados como já inseridos.</summary>
         /// <param name="codigos">O código de cada inserido.</param>
         public ResultadoDaAnalise ComInseridos(IReadOnlyDictionary<LocalAnalisado, string> codigos) => new ResultadoDaAnalise(
             Locais.Select(l => codigos.TryGetValue(l, out string codigo) ? l.ComoInserido(codigo) : l).ToList(), Descartados,
-            Pendencias, Avisos, AlturasDoAnalisado, AlturasDoAbaixo);
+            Pendencias, Avisos, AlturasDoAnalisado, AlturasDoAbaixo, Resumo);
     }
 }

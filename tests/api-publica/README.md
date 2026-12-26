@@ -5,8 +5,8 @@ A referência preserva as 1.448 entradas do commit `16ede27` e inclui dez adiç�
 `ParDeConectores.Medir`, `JanelaWeb.ImprimirMemorialAsync`,
 `EscolhaDePar.ToleranciaDoConectarGraus`, `EscolhaDePar.PerguntaDeGiro`,
 `PlanoJuncaoOrtogonal.MedirInspecaoHorizontal`, `DeclividadeRamal.PodeInformarNaPonta` e quatro de
-`AlternativaSanitaria` sobre a queda que falta. O Analisar Shafts soma 545,
-537 no Core, quatro no Loader e quatro no add-in. As 2.003 linhas
+`AlternativaSanitaria` sobre a queda que falta. O Analisar Shafts soma 546,
+538 no Core, quatro no Loader e quatro no add-in. As 2.004 linhas
 incluem três cabeçalhos de assembly, os quatro métodos de impressão anteriores
 e os dois acessores de `ImprimirPdfEmRetrato`.
 
