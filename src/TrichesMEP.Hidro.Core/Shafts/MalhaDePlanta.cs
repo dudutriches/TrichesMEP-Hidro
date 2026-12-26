@@ -193,19 +193,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return new RegiaoDaMalha(celulas, chegaABorda, encostaEmPorta);
         }
 
-        /// <summary>A barreira e, na parede, a faixa que cresce nas pontas do lado maior, com a espessura no meio dele. A faixa da
-        /// parede retangular já a contém, e vem só ela.</summary>
+        /// <summary>A barreira com as pontas do maior lado prolongadas na malha.</summary>
         private static IEnumerable<RegiaoEmPlanta> ComAsPontas(Prisma barreira)
         {
-            RegiaoEmPlanta crescida = barreira.Categoria is CategoriaDoPrisma.ParedeLeve or CategoriaDoPrisma.ParedeEstrutural
-                ? Crescida(barreira.Regiao) : null;
-            if (crescida != null) yield return crescida;
-            if (crescida == null || !barreira.Regiao.Contorno.All(quina => crescida.Cobre(quina, Medida.Epsilon)))
-                yield return barreira.Regiao;
-        }
-
-        private static RegiaoEmPlanta Crescida(RegiaoEmPlanta parede)
-        {
+            RegiaoEmPlanta parede = barreira.Regiao;
+            if (barreira.Categoria != CategoriaDoPrisma.ParedeLeve && barreira.Categoria != CategoriaDoPrisma.ParedeEstrutural)
+            {
+                yield return parede;
+                yield break;
+            }
             // Em sentido anti-horário, a parede fica à esquerda de cada lado.
             List<Ponto> cantos = FaceDeApoio.Cantos(parede.Contorno);
             var (de, ate) = cantos.Select((canto, i) => (canto, cantos[(i + 1) % cantos.Count]))
@@ -217,8 +213,20 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 parede.Cruzamentos(meio, Somar(meio, paraDentro, alcanceMm)).DefaultIfEmpty(0).Min();
             var aoLongo = Extensao(new[] { de, ate }, direcao);
             double naFaceMm = Dot(de, paraDentro);
-            return Retangulo(direcao, (aoLongo.DeMm - PontaQueCresceMm, aoLongo.AteMm + PontaQueCresceMm),
-                (naFaceMm, naFaceMm + espessuraMm));
+            RegiaoEmPlanta Faixa(double inicio, double fim) => Retangulo(direcao, (inicio, fim), (naFaceMm, naFaceMm + espessuraMm));
+            double antes = aoLongo.DeMm - PontaQueCresceMm, depois = aoLongo.AteMm + PontaQueCresceMm;
+            bool TemCanto(Ponto ponto) => cantos.Any(p => Medida.Horizontal(p, ponto) <= Medida.Epsilon);
+            if (cantos.Count == 4 && parede.Furos.Count == 0 && espessuraMm > 0 &&
+                TemCanto(Somar(de, paraDentro, espessuraMm)) && TemCanto(Somar(ate, paraDentro, espessuraMm)) &&
+                Faixa(antes, depois) is RegiaoEmPlanta retangulo)
+            {
+                yield return retangulo;
+                yield break;
+            }
+            // A espessura medida no meio de uma parede em U pode cobrir o próprio vão.
+            yield return parede;
+            if (Faixa(antes, aoLongo.DeMm) is RegiaoEmPlanta inicio) yield return inicio;
+            if (Faixa(aoLongo.AteMm, depois) is RegiaoEmPlanta fim) yield return fim;
         }
 
         private static (Ponto Minimo, Ponto Maximo) Comum((Ponto Minimo, Ponto Maximo) a, (Ponto Minimo, Ponto Maximo) b) =>

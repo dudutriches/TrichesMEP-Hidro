@@ -59,6 +59,19 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.All(Plantas, planta => Assert.Empty(planta.Ambientes(elementos).Vaos));
 
         [Fact]
+        public void ParedeEmUComUmBracoLargoNaoTapaOProprioVao()
+        {
+            // A espessura no meio do lado de 2650 mm pega o braço direito inteiro.
+            Ponto[] contorno =
+            {
+                new Ponto(200, 2310, 0), new Ponto(2850, 2310, 0), new Ponto(2850, 2550, 0), new Ponto(1360, 2550, 0),
+                new Ponto(1360, 2360, 0), new Ponto(300, 2360, 0), new Ponto(300, 2550, 0), new Ponto(200, 2550, 0)
+            };
+            var parede = new Prisma("Parede 40 (ARQ)", CategoriaDoPrisma.ParedeLeve, new RegiaoEmPlanta(contorno), NivelMm, NivelMm + 2850);
+            AssertMedida(Com(parede), 1060, 190);
+        }
+
+        [Fact]
         public void VaoFechadoTemAsMedidasDasFaces() => AssertVao(Com(NoCanto(750, 120)), (planta, vao, donos) =>
         {
             Assert.Equal(750, vao.Lugar.Dimensoes.LarguraMm, 3);
