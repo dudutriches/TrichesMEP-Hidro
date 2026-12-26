@@ -59,16 +59,16 @@ O comando roda numa planta de piso do **pavimento analisado**: onde o shaft fica
    entreforro de baixo     destino ◄───┘ trecho 2
 ```
 
-1. **Analisar Shafts** abre uma janela ao lado da planta. Ela não bloqueia o Revit.
-2. **Prumadas:** o usuário seleciona tubos verticais ou clica em pontos de chegada, com DN e rede.
+1. **Analisar Shafts** abre uma janela ao lado da planta. Ela não bloqueia o Revit e abre sem ler o modelo: mostra os níveis, as fontes e o papel sugerido para cada uma. Chamar o comando de novo traz a mesma janela, com as escolhas dentro. [chamada do Claude]
+2. **Prumadas:** o usuário seleciona tubos verticais ou clica em pontos de chegada, com DN e rede. Tubos da mesma rede com os eixos a menos de meio diâmetro externo, o do menor, são pedaços de uma prumada só, também quando é um terceiro pedaço que liga os dois. A prumada que termina mais de 100 mm abaixo do nível de cima recebe um aviso. As escolhas na vista se somam, e cada grupo tem o seu botão Limpar. [chamada do Claude]
 3. **Áreas:** o usuário escolhe regiões preenchidas já desenhadas na vista e dá um papel a cada uma:
    - *Sem shaft*: circulação, ou vaga que o modelo não traz. O tubo pode passar. A vaga da ARQ entra sozinha. [usuario]
    - *Sem shaft e sem tubo*: escada, antecâmara e o duto dela, e elevador. Sala e dormitório podem entrar, pelo ruído. [NBR 8160, 4.1.8] Sem nenhuma área dessas marcada, a análise avisa: "Nenhuma área sem tubo foi marcada: a rota pode passar por elevador, antecâmara e o duto dela. Só a escada modelada bloqueia sozinha: marque os outros em Sem shaft e sem tubo." [chamada do Claude]
    - *Destino*: aonde o trecho 2 chega. É opcional.
-4. **Alturas:** a janela mostra o que leu e pede o que faltou.
-5. **Analisar:** a lista mostra os locais em ordem e, à parte, os descartados. Selecionar uma linha desenha o shaft e as rotas na planta.
+4. **Alturas:** o modelo é lido no botão Ler alturas ou na primeira análise. A leitura vale até o modelo, um nível ou o papel de uma fonte mudar. A janela mostra o que leu e pede o que faltou. Nos outros campos, vazio vale o padrão, dito ao lado: o tamanho sugerido, a descida de 80 mm e a declividade mínima de cada DN. A declividade digitada vale para todas as prumadas. [chamada do Claude]
+5. **Analisar:** a lista mostra os locais em ordem e, à parte, os descartados. Selecionar uma linha desenha o shaft e as rotas na planta do pavimento analisado e na do de baixo.
 6. **Meu ponto:** um clique na planta entra na mesma lista.
-7. **Inserir marcados:** cria as famílias dos locais marcados.
+7. **Inserir marcados:** cria as famílias dos locais marcados. A linha de cada um passa a "já inserido" e desmarca, para o segundo clique não repetir o shaft. [chamada do Claude]
 
 ```text
 ┌ Analisar Shafts ─ Pavimento 2 ───────────────────────────┐
@@ -84,16 +84,16 @@ O comando roda numa planta de piso do **pavimento analisado**: onde o shaft fica
 └──────────────────────────────────────────────────────────┘
 ```
 
-Fechar a janela ou apertar Esc nela encerra a sessão e apaga a prévia. O modelo só muda em **Inserir marcados**.
+Fechar a janela encerra a sessão e apaga a prévia. O Esc na janela cancela o cálculo em curso; sem cálculo, fecha. Trocar de vista cancela o cálculo e apaga a prévia, mas a sessão continua, porque o destino pode estar na planta de baixo. Trocar de documento encerra a sessão. [chamada do Claude] O modelo só muda em **Inserir marcados**.
 
 ## Leitura do modelo
 
-- **Fontes:** modelo atual e vínculos RVT/IFC carregados. Cada fonte tem um papel na janela: **ARQ**, **EST**, **ARQ e EST** ou **Ignorar**. A ferramenta sugere o papel pelas categorias que encontra, e o usuário confirma. Duas revisões da mesma disciplina exigem ignorar uma. Vínculos aninhados seguem a regra de `VigasDaPrevia` (sobreposição não entra).
-- **O papel decide a leitura.** [chamada do Claude] Laje, viga, pilar e parede estrutural vêm só da EST. Piso acabado, forro, pilar arquitetônico, parede leve, porta, janela e escada vêm só da ARQ. Em "ARQ e EST", piso e parede contam como estruturais quando o parâmetro Estrutural do Revit ou o tipo IFC diz isso; sem essa informação, geram pendência. A vaga também vem só da ARQ. [usuario]
-- **Categorias:** vigas, pilares estruturais e arquitetônicos, paredes, pisos, forros, portas, janelas e escadas. Parede cortina conta como janela, nunca como apoio. [chamada do Claude] Modelo genérico da EST é classificado pelo tipo IFC; sem tipo legível, vira obstáculo e gera pendência. Vaga é o elemento da categoria de estacionamento ou, em vínculo IFC, o modelo genérico com a palavra "vaga" inteira no nome da família; a placa de vaga exclusiva não conta. Cada vaga vira uma área sem shaft: o menor retângulo que envolve todas as partes dela, alinhado aos lados e recuado 20 mm. O shaft pode entrar até 20 mm na borda da vaga, qualquer que seja o tamanho dele. [usuario]
-- **Fase:** a da vista, com a regra de `VigasDaPrevia`. **Opção de projeto:** modelo principal e opções primárias; elemento de opção secundária fica fora, com aviso. O trecho comum sai para um leitor compartilhado; o One Click continua com o mesmo resultado.
-- **Níveis:** o analisado é o da vista. Os de cima e de baixo são os níveis de pavimento vizinhos. A janela mostra os três e deixa corrigir.
-- **Geometria:** cada elemento vira um prisma: contorno com furos em planta, fundo e topo. Elemento inclinado usa a envoltória conservadora e gera aviso. Elemento ilegível gera pendência com id e fonte.
+- **Fontes:** modelo atual e vínculos RVT/IFC carregados. Cada fonte tem um papel na janela: **ARQ**, **EST**, **ARQ e EST** ou **Ignorar**. A ferramenta sugere o papel pela quantidade de elementos de cada categoria, sem ler a geometria, e o usuário confirma. O vínculo descarregado sai como ARQ e EST, com uma pendência, até ser recarregado ou ignorado. De duas revisões da mesma disciplina, uma fica em Ignorar. A janela lembra isso com uma frase e não cobra, porque torre e embasamento podem ser dois vínculos de estrutura. [chamada do Claude] Vínculos aninhados seguem a regra de `VigasDaPrevia` (sobreposição não entra).
+- **O papel decide a leitura.** [chamada do Claude] Laje, rampa, viga, pilar estrutural e parede estrutural vêm da EST. Piso acabado, forro, parede leve, porta e janela vêm da ARQ. O pilar arquitetônico e a escada vêm das duas, porque o tubo não passa em escada, venha ela de onde vier. Em "ARQ e EST", vale o que o elemento diz: o parâmetro Estrutural do piso e da parede do Revit ou, no IFC, a propriedade `LoadBearing`, lida na instância e depois no tipo. A parede só é estrutural quando o modelo diz que é. Se ele não diz, ela conta como leve, e a fonte ganha uma pendência. O piso conta sempre como piso acabado. Ele conta também como laje quando o modelo o diz estrutural e ele tem 70 mm ou mais, a menor laje maciça da NBR 6118 (13.2.4.1). Com só uma das duas coisas, é laje suposta: vale onde nenhuma laje certa o cobre, e uma pendência diz quais são esses pisos. O "não" do modelo vale como quem não diz, porque o Revit exporta assim todo piso de arquitetura. A vaga vem da ARQ. [usuario]
+- **Categorias:** vigas, pilares estruturais e arquitetônicos, paredes, pisos, forros, portas, janelas e escadas. Parede cortina conta como janela, nunca como apoio. A laje de fundação conta como laje, e a sapata e o bloco não são lidos. Viga, pilar estrutural e rampa numa fonte ARQ, e telhado, borda de laje e massa numa EST, não são lidos, e a fonte ganha um aviso. [chamada do Claude] Modelo genérico da EST é classificado pelo tipo IFC; sem tipo legível, vira obstáculo e gera pendência. Vaga é o elemento da categoria de estacionamento ou, em vínculo IFC, o modelo genérico com a palavra "vaga" inteira no nome da família. O menor retângulo em volta dela tem 800 mm ou mais no lado menor, o que deixa de fora a placa de sinalização, e a base está a até 500 mm do nível, com qualquer altura. Cada vaga vira uma área sem shaft: o menor retângulo que envolve todas as partes dela, alinhado aos lados e recuado 20 mm. O shaft pode entrar até 20 mm na borda da vaga, qualquer que seja o tamanho dele. [usuario]
+- **Fase:** a da planta em que a sessão abriu, também na inserção e com outra vista à frente, com a regra de `VigasDaPrevia`. **Opção de projeto:** modelo principal e opções primárias; elemento de opção secundária fica fora, com aviso. O trecho comum fica em `LeituraDeVinculos`; o One Click continua com o mesmo resultado.
+- **Níveis:** o analisado é o da vista. Os de cima e de baixo são os níveis de pavimento vizinhos. Nível de pavimento tem 10 m² ou mais de piso ou laje, com o topo a até 500 mm dele. A área é a do retângulo que envolve cada piso, sem descontar recorte nem furo. De dois níveis a menos de 1,5 m um do outro, fica o de mais área. O da vista conta sempre e tira os que estão a menos de 1,5 m dele. A janela mostra os três e deixa trocar por outro nível do projeto. [chamada do Claude]
+- **Geometria:** cada elemento vira um ou mais prismas: contorno com furos em planta, fundo e topo. Cada face virada para baixo dá um. A face inclinada mantém o contorno e os furos reais, com o fundo na cota mais baixa dela; a face curva e a malha usam a envoltória em planta. As duas geram aviso. A envoltória de uma laje em L cobriria o recorte e aprovaria um shaft fora dela. Elemento ilegível gera pendência com id e fonte. [chamada do Claude]
 
 ### Alturas
 
@@ -153,7 +153,7 @@ Sugestão editável, com os tubos em fila: largura = soma dos diâmetros externo
 - A viga limita a altura do tubo. Ela só bloqueia quando não sobra altura entre o fundo dela e o forro. Pilar, parede estrutural ou elemento não classificado que não desce até o forro segue a mesma regra e entra na contagem de vigas. [chamada do Claude]
 - Na partida, a viga, a laje mais baixa e o que não desce até o forro só limitam o eixo quando encostam no tubo da prumada ou quando ele não se afasta delas, porque a prumada já desce ao lado. [chamada do Claude]
 - Trecho 1: uma rota de cada prumada ao shaft. Trecho 2: uma rota do shaft ao destino, com o maior DN e a maior declividade do grupo. Se as prumadas são de redes diferentes, segue um tubo por rede: o comprimento do trecho 2 conta uma vez por rede, com a rota e a sobra de um tubo só, e a análise pede para conferir se eles cabem lado a lado no entreforro. [usuario] Com mais de uma prumada com rota, ela avisa que cada rota é calculada sozinha e diz quantos milímetros os tubos pedem lado a lado: os diâmetros externos e 30 mm entre eles e nas pontas. [chamada do Claude]
-- Para não ficar preso ao caminho curto e apertado, a busca guarda em cada ponto mais de uma chegada: a mais curta e as mais longas que ganham mais de 10 mm de altura, de sobra ou de quanto o tubo ainda pode baixar. Vale a rota viável mais curta; entre rotas com até 20 cm de diferença, que a grade não distingue, vale a de maior sobra. A grade e o ganho mínimo não esgotam todas as combinações: em prédios sorteados, 7 de cada 10.000 pares de prumada e shaft saem sem queda com rota na própria grade, de até 13,2 mm de sobra. Por isso, o descarte diz "nenhuma rota com queda encontrada". [chamada do Claude]
+- Para não ficar preso ao caminho curto e apertado, a busca guarda em cada ponto mais de uma chegada: a mais curta e as mais longas que ganham mais de 10 mm de altura, de sobra ou de quanto o tubo ainda pode baixar. Vale a rota viável mais curta; entre rotas com até 20 cm de diferença, que a grade não distingue, vale a de maior sobra, em degraus de 10 mm, e, no mesmo degrau, a que termina mais perto do centro do shaft. A grade e o ganho mínimo não esgotam todas as combinações: em prédios sorteados, 7 de cada 10.000 pares de prumada e shaft saem sem queda com rota na própria grade, de até 13,2 mm de sobra. Por isso, o descarte diz "nenhuma rota com queda encontrada". [chamada do Claude]
 
 ### Queda
 
@@ -181,26 +181,27 @@ Comprimento total (soma do trecho 1 de cada prumada + trecho 2, uma vez por rede
 
 ### Pendências
 
-Vínculo descarregado, elemento ilegível, nenhuma fonte com papel EST, nenhuma laje, nenhuma viga ou nenhuma arquitetura lida não impede a análise, mas todos os resultados ficam **"não conferido"**, com o motivo. A marca acompanha a família inserida. Prédio de laje plana não tem viga, e a análise não sabe a diferença: quem responde é o usuário. A arquitetura falta quando não há parede leve, porta, janela nem forro lido no pavimento analisado: "Nenhuma parede, porta nem forro da arquitetura foi lido: os locais e as rotas não foram conferidos contra eles. Se o prédio tem arquitetura, confira o vínculo dela." [chamada do Claude]
+Vínculo descarregado, elemento ilegível, nenhuma fonte com papel EST, nenhuma laje, nenhuma viga ou nenhuma arquitetura lida não impede a análise, mas todos os resultados ficam **"não conferido"**, com o motivo. A marca acompanha a família inserida. Prédio de laje plana não tem viga, e a análise não sabe a diferença: quem responde é o usuário. Também ficam "não conferido": piso contado como laje por falta de outra no lugar; forro sem laje lida em cima; e elemento num conjunto de trabalho fechado. Sem pavimento de baixo, a análise só avisa que a descida não foi conferida. A arquitetura falta quando não há parede leve, porta, janela nem forro lido no pavimento analisado: "Nenhuma parede, porta nem forro da arquitetura foi lido: os locais e as rotas não foram conferidos contra eles. Se o prédio tem arquitetura, confira o vínculo dela." [chamada do Claude]
 
 ## Família `Shaft_Sugerido_TrichesMEP`
 
 - O nome não tem espaço porque o empacotador recusa espaço em nome de arquivo, e o Revit usa o nome do arquivo.
 - Nome próprio, porque o TrichesMEP reconhece as famílias de furação pelo nome. Com a mesma família, a sugestão viraria furo manual, e os tubos que ela cobre ficariam sem furo automático.
 - Modelo genérico, sem hospedeiro. Volume retangular translúcido verde (RGB 0, 150, 70), com contorno e diagonais em planta. Vai do piso acabado ao fundo da laje.
-- Parâmetros de instância compartilhados, com GUID próprio:
+- Parâmetros de instância compartilhados, com GUID próprio. No Revit, os nomes levam o sufixo `(Shaft)`, como `(Furo)` e `(Laje)` nas famílias de furação: sem ele, repetiriam nomes de outras famílias com outro GUID. [chamada do Claude]
 
 | Parâmetro | Conteúdo |
 |---|---|
 | Largura, Profundidade, Altura | Medidas do shaft |
 | Código | `SH-01`, próximo número livre no projeto |
 | Prumadas atendidas | Redes, DNs e ids |
-| Comprimento da rota | Total em metros |
+| Comprimento da rota | Total; é um comprimento, na unidade do projeto |
 | Vigas no caminho | Quantidade e ids |
-| Sobra de queda | Em milímetros; negativa quando o forro teria de baixar |
+| Sobra de queda | Em milímetros inteiros, para baixo; é um comprimento, na unidade do projeto. Negativa quando o forro teria de baixar |
 | Situação | Sugerido, Aprovado ou Descartado |
 | Observações | Avisos e pendências da análise |
 
+- De tipo: Autor, Versão e o material. O volume e as linhas da planta ficam na subcategoria `Shaft sugerido`, para ter cor própria e desligar à parte. A família carregada nunca é substituída; por isso, a versão nasce nela. [chamada do Claude]
 - Construída e verificada com a skill `revit-families`.
 - Carregada da pasta da versão só quando falta no projeto. Família já carregada nunca é substituída, como em `FamiliasFuracao` do TrichesMEP.
 - **Inserir marcados** usa um `TransactionGroup` com carga e inserção: um Ctrl+Z desfaz tudo. Se uma inserção falhar, nada fica.
@@ -218,7 +219,12 @@ O Core recebe um retrato do pavimento e devolve o resultado. O add-in lê, mostr
 | | `GradeDeRotas`, `BuscaDeRotas` | Obstáculos e menor caminho |
 | | `PerfilDaRota` | Eixo, vigas e sobra de queda |
 | | `AnaliseDeShafts` | Junta as etapas, ordena e reúne pendências |
-| `Revit/Shafts` | `ColetorDoPavimento` | Modelo e vínculos → `PavimentoLido` |
+| | `RegrasDaLeitura`, `ContornosEmPlanta` | O que cada elemento é, o que o papel lê dele, a vaga e o vão na parede |
+| | `PrumadasDaSelecao` | Tubos escolhidos → prumadas |
+| | `EstadoDeShafts`, `TextoDeShafts` | O que fica ligado em cada fase; textos da janela e da família |
+| `Revit` | `LeituraDeVinculos` | Projeto e vínculos com posição e fase, também para o One Click |
+| `Revit/Shafts` | `FontesDoModelo` | Nome curto e papel sugerido de cada fonte |
+| | `ColetorDoPavimento` | Modelo e vínculos → `PavimentoLido` |
 | | `SessaoShafts` | Janela, seleções e `ExternalEvent` |
 | | `PreviaShafts` | Desenho sobre a planta, derivado de `ServidorDaPrevia` |
 | | `InsercaoDeShafts` | Carga e criação da família |
@@ -271,7 +277,16 @@ O repositório é público: código, testes e documentos não citam cliente nem 
 
 ## Limites conhecidos
 
-- Laje intermediária, como a de mezanino, não é lida como laje do teto nem do piso, e o local sob ela sai sem aviso.
+- Laje intermediária, como a de mezanino, não é lida como laje do teto nem do piso. O local em que ela entra recebe o aviso "Laje no meio do pavimento", com a referência dela. No pavimento de baixo, sem destino, ela não é conferida.
+- Numa fonte ARQ, o piso e a parede contam como acabamento e como parede leve, mesmo que o modelo os diga estruturais.
+- Em "ARQ e EST", o piso que o modelo não diz estrutural é lido como acabamento quando 90% dele, ou mais, fica sobre lajes certas, e menos da metade fica sobre uma abertura. Senão, é laje suposta. A medida é em pontos a cada 100 mm, com 50 mm de tolerância na borda da laje. Por isso o piso pode passar da borda em até 10% da largura dele mais 150 mm sem contar como laje, e o limite exato muda com a posição do modelo. A tampa de uma abertura de 1 m, com mais de 20 a 25 cm de apoio de cada lado, é lida como acabamento. O contrapiso inclinado que passa de 70 mm entre o ponto mais baixo e o mais alto pode virar laje suposta.
+- Prédio sem viga nunca sai conferido, porque a leitura não sabe se a viga faltou.
+- A frente da porta também vale do outro lado de uma parede vizinha, e a folga até a estrutura de baixo é uma conta na largura e outra na profundidade. As duas descartam locais a mais, do lado seguro.
+- A sobra não conta os 50 mm de folga sob o tubo que a montagem costuma pedir.
+- Passagem sem porta não é lida: uma sugestão pode estreitá-la. Modelo genérico fora da EST também não; em "ARQ e EST", a fonte ganha um aviso. O forro que o IFC traz como revestimento genérico fica de fora, e a janela pede o pé-direito.
+- Porta sem sólido e vaga sem sólido entram pela caixa do elemento. Giradas, saem maiores do que são.
+- Porta de batente com até 50 mm, entre bonecas mais curtas que a espessura da parede e junto a um canto quadrado mais grosso, sai com o vão da guarnição, para mais. Janela de quadro com menos de 40 mm, e porta de batente com menos de 40 mm, só com montantes e de folha aberta, podem sair com o vão em outra parede.
+- Escada antiga, por croqui, ou que o IFC traz num volume só entra com o poço dentro.
 - Parede e pilar curvos só dão local na lista quando a corda da leitura comporta o shaft. Nos outros, use Meu ponto, que encosta neles.
 - Pilar, parede e laje curvos entram na conta com cordas de até 5 mm de flecha: a folga até a curva pode ser de 25 mm, e não de 30. Com 1 mm de flecha, o cálculo fica 12% mais lento numa fachada em arco, e a lista pode perder os locais da parede curva.
 - Abertura da laje a menos de 5 cm de outra laje ou de viga conta como laje: o shaft que passa até 5 cm da borda dessa laje ou viga, por cima da abertura, sai sem o aviso de abertura.

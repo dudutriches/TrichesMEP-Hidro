@@ -38,7 +38,13 @@
 | Encosto de Meu ponto | 300 mm |
 | Apoio do pavimento de baixo, da borda do shaft sem destino | até 100 mm |
 | Espessura da parede leve que conta como fina | até 60 mm |
+| Parte que conta inteira na escolha da parede da porta | 40 mm ou mais na espessura |
 | Recuo do contorno da vaga, de cada lado | 20 mm |
+| Menor lado da vaga | 800 mm ou mais |
+| Piso ou laje que faz do nível um pavimento | 10 m² ou mais |
+| Do nível ao topo desse piso, e à base da vaga | até 500 mm |
+| Entre dois pavimentos | 1500 mm ou mais |
+| Da ponta de cima da prumada ao nível de cima, sem aviso | até 100 mm |
 | Busca de célula livre para a prumada | 500 mm, pelo caminho |
 | Laje mais próxima em abertura | 1000 mm |
 | Forro ou piso acabado mais próximo, sob parede | 300 mm |
@@ -90,20 +96,26 @@
 ```text
 src/TrichesMEP.Hidro.Core/Shafts/
   RegiaoEmPlanta.cs  Prisma.cs  PavimentoLido.cs            retrato do modelo
+  RegrasDaLeitura.cs  ContornosEmPlanta.cs  ContornoEmCordas.cs  VaoNaParede.cs
   AlturasInformadas.cs  AlturasDoPavimento.cs
   PerfilDaRota.cs  Rota.cs  GradeDeRotas.cs  BuscaDeRotas.cs  FilaDeChegadas.cs
-  ObstaculosDoTubo.cs  QuinasNoPasso.cs  SaidasDaPrumada.cs  PontaDaRota.cs  MontagemDaRota.cs
-  PrumadaDeEntrada.cs  DimensoesDoShaft.cs
+  ObstaculosDoTubo.cs  SaidasDaPrumada.cs  QuinasNoPasso.cs  PontaDaRota.cs  MontagemDaRota.cs
+  PrumadaDeEntrada.cs  PrumadasDaSelecao.cs  DimensoesDoShaft.cs
   LocalDeShaft.cs  VerificacaoDoLocal.cs  FaceDeApoio.cs  GeradorDeCandidatos.cs
-  PedidoDeAnalise.cs  ResultadoDaAnalise.cs  AnaliseDeShafts.cs  LocalEmAnalise.cs
+  PedidoDeAnalise.cs  ResultadoDaAnalise.cs  AnaliseDeShafts.cs  LocalEmAnalise.cs  PendenciasDaAnalise.cs
+  EstadoDeShafts.cs  TextoDeShafts.cs  CodigoDeShaft.cs  ShaftAInserir.cs   janela e família
 src/TrichesMEP.Hidro/Revit/LeituraDeVinculos.cs
 src/TrichesMEP.Hidro/Revit/Shafts/
-  FontesDoModelo.cs  ColetorDoPavimento.cs  PrismaDoElemento.cs
-  FamiliaShaft.cs  InsercaoDeShafts.cs  PreviaShafts.cs  SessaoShafts.cs
-src/TrichesMEP.Hidro/Janelas/JanelaShafts.cs
+  FontesDoModelo.cs  ColetorDoPavimento.cs  LeitorDoPavimento.cs
+  ElementoDoModelo.cs  PrismaDoElemento.cs  NotasDaLeitura.cs
+  FamiliaShaft.cs  InsercaoDeShafts.cs  InsercaoPelaJanela.cs
+  SessaoShafts.cs  PedidoDaSessao.cs  EscolhaNaVista.cs  CalculoDeShafts.cs  PreviaShafts.cs
+src/TrichesMEP.Hidro/Janelas/JanelaShafts.cs  EscolhasDoUsuario.cs  e os blocos da janela
 src/TrichesMEP.Hidro/Comandos/AnalisarShafts.cs
 src/TrichesMEP.Hidro/familias/Shaft_Sugerido_TrichesMEP.rfa
+familias/desenvolvimento/                                   especificação e construtor da família
 tests/TrichesMEP.Hidro.Core.Tests/Shafts/   um arquivo por classe + PredioFicticio.cs
+tests/nativo/shafts/                                        sonda da leitura e da inserção
 ```
 
 ---
@@ -135,7 +147,7 @@ public sealed class RegiaoEmPlanta
     public bool Sobrepoe(IReadOnlyList<Ponto> poligono);  // encostar conta; dentro de um furo, não; aceita segmento de 2 pontos
 }
 
-public enum CategoriaDoPrisma { Laje, Viga, Pilar, ParedeEstrutural, ParedeLeve, Piso, Forro, PortaOuJanela, Escada, NaoClassificado }
+public enum CategoriaDoPrisma { Laje, Viga, Pilar, ParedeEstrutural, ParedeLeve, Piso, Forro, PortaOuJanela, Escada, NaoClassificado, LajeSuposta }
 
 public sealed class Prisma
 {
@@ -810,44 +822,63 @@ O teste de desempenho falha acima de 10 s; a meta nesta máquina é 5 s, porque 
 
 ### Task 7: Leitor de vínculos e coletor
 
+Saiu em quatro partes: 7A, as regras no Core; 7B, `LeituraDeVinculos`; 7C, o coletor; 7D, a sonda.
+
 **Files:**
-- Create: `src/TrichesMEP.Hidro/Revit/LeituraDeVinculos.cs`, `Revit/Shafts/FontesDoModelo.cs`, `PrismaDoElemento.cs`, `ColetorDoPavimento.cs`
+- Create: em `src/TrichesMEP.Hidro.Core/Shafts/`: `RegrasDaLeitura.cs`, `ContornosEmPlanta.cs`, `ContornoEmCordas.cs`, `VaoNaParede.cs`
+- Create: `src/TrichesMEP.Hidro/Revit/LeituraDeVinculos.cs`; em `Revit/Shafts/`: `FontesDoModelo.cs`, `ElementoDoModelo.cs`, `PrismaDoElemento.cs`, `LeitorDoPavimento.cs`, `NotasDaLeitura.cs`, `ColetorDoPavimento.cs`
 - Modify: `src/TrichesMEP.Hidro/Revit/ModelagemHidrossanitaria/VigasDaPrevia.cs` (usa o leitor extraído)
-- Test: `tests/nativo/shafts/` (sonda e LEIA-ME)
+- Test: `RegrasDaLeituraTests.cs`, `ContornosEmPlantaTests.cs`, `LeituraDeVinculosTests.cs`, `LeituraDoPavimentoTests.cs`, `SondaDeShaftsTests.cs`; `tests/nativo/shafts/` (sonda e LEIA-ME)
 
 **Interfaces:**
 - Consumes: `PavimentoLido`, `Prisma`, `CorpoImplantacao.Solidos` e `Envoltoria`.
 - Produces:
 
 ```csharp
-internal sealed class FonteDoModelo { string Id; string Nome; Document Documento; Transform ParaHost; ElementId Fase; bool Carregada; bool EmOpcaoSecundaria; }  // só leitura
+// No Core: a janela, o coletor e o CI usam as mesmas regras.
+public enum PapelDaFonte { Arq, Est, ArqEEst, Ignorar }
+public static class RegrasDaLeitura;      // o que o elemento é, o que o papel lê dele, a vaga, o papel sugerido, os pavimentos
+public static class ContornosEmPlanta;    // laços em regiões, menor retângulo, vão na parede
+// No add-in
+internal sealed class FonteDoModelo       // só leitura
+{
+    FonteDoModelo Pai; ElementId Instancia; string Id; string Nome; Document Documento; ElementId Fase; Transform ParaHost;
+    bool EmOpcaoSecundaria; bool Carregada; bool FaseIncerta;
+}
 internal static class LeituraDeVinculos
 {
-    // Percurso, fase e exclusão de sobreposição que hoje estão em VigasDaPrevia.VerFonte.
-    internal static IReadOnlyList<FonteDoModelo> Fontes(Document doc, View vista, Func<Element, bool> opcaoAtivaNoModelo);
+    // Percurso, fase e exclusão de sobreposição que estavam em VigasDaPrevia.VerFonte.
+    internal static IEnumerable<FonteDoModelo> Fontes(Document doc, View vista, Func<Element, bool> opcaoAtivaNoModelo);
     internal static bool NaFase(Element elemento, ElementId fase);
 }
-internal enum PapelDaFonte { Arq, Est, ArqEEst, Ignorar }
-internal static class FontesDoModelo { internal static PapelDaFonte Sugerir(FonteDoModelo fonte); }
+internal static class FontesDoModelo
+{
+    internal static IReadOnlyList<FonteDoModelo> Ler(Document doc, View vista);
+    internal static IReadOnlyList<string> Nomes(IReadOnlyList<FonteDoModelo> fontes);
+    internal static IReadOnlyList<PapelDaFonte> Sugerir(IReadOnlyList<FonteDoModelo> fontes);
+}
 internal sealed class LeituraDoPavimento   // só leitura
 {
     PavimentoLido Pavimento; IReadOnlyList<RegiaoEmPlanta> Vagas; IReadOnlyList<string> Pendencias; IReadOnlyList<string> Avisos;
 }
 internal static class ColetorDoPavimento
 {
-    internal static IReadOnlyList<Level> Pavimentos(Document doc);
-    internal static LeituraDoPavimento Ler(Level nivel, Level acima, IReadOnlyDictionary<FonteDoModelo, PapelDaFonte> papeis);
+    internal static IReadOnlyList<Level> Pavimentos(IReadOnlyList<(FonteDoModelo Fonte, PapelDaFonte Papel)> fontes, ViewPlan vista);
+    internal static LeituraDoPavimento Ler(IReadOnlyList<(FonteDoModelo Fonte, PapelDaFonte Papel)> fontes, Level nivel, Level acima,
+        Action<string> informar, CancellationToken cancelar);
 }
 ```
+
+`Fontes` devolve sequência, e não lista: com a lista pronta, um vínculo que falha apagaria as interferências já achadas, e o One Click liberaria peça que atravessa viga. `Ler` informa um texto por fonte e, no fim, "Lendo portas e janelas…", que numa ARQ grande leva a maior parte do tempo.
 
 No Core, `AvisosDaLeitura` do pedido já leva os textos da leitura a `ResultadoDaAnalise.Avisos` (Tarefa 6). A pendência deixa o resultado "não conferido"; o aviso não. Sem esse canal, uma garagem com rampa ou viga inclinada sairia sempre "não conferido".
 
 - [ ] **Step 1:** extrair `LeituraDeVinculos` e fazer `VigasDaPrevia` usá-la. O One Click passa em `opcaoAtivaNoModelo` a regra de hoje (a opção das peças escolhidas); Analisar Shafts passa `IsPrimary`. `EmOpcaoSecundaria` se propaga aos vínculos filhos, e os textos de pendência não mudam.
 - [ ] **Step 2:** compilar a solução e rodar Core, Loader e add-in. Esperado: mesmos resultados de antes. Esses testes não exercitam `VigasDaPrevia` com vínculo; com autorização, rodar numa cópia descartável o mesmo One Click antes e depois da troca e comparar interferências, pendências e folga. Sem autorização, registrar "não testado".
-- [ ] **Step 3:** implementar `PrismaDoElemento`: contorno e furos da face horizontal inferior quando ela é plana; senão, envoltória em planta com fundo mínimo, topo máximo e aviso. Arco vira cordas com flecha de até 5 mm. A face tem o comprimento da corda, e a lista só tem local em face que comporte o shaft. Forro sem espessura entra com 50 mm, porque o `Prisma` exige topo acima do fundo. Elemento que o `Prisma` recusa mesmo assim vira pendência com id e fonte, e a leitura continua. O prisma de porta e janela é o retângulo do vão na parede, com o lado maior ao longo dela e sem a folha aberta; vão mais estreito que a espessura da parede é limite conhecido, porque a frente dele sai virada para o lado errado.
-- [ ] **Step 4:** implementar coletor e papéis conforme "Leitura do modelo" da spec: modelo genérico classificado pelo tipo IFC, sem tipo vira `NaoClassificado` com pendência, elemento ilegível vira pendência com id e fonte, vínculo descarregado vira pendência, opção secundária fica fora com aviso. Nenhuma fonte com papel EST ou ARQ e EST também é pendência: o Core não distingue a estrutura que faltou do prédio que não a tem. Elemento inclinado e opção secundária vão para `Avisos`, e não para `Pendencias`. O coletor manda tudo o que cruza o pavimento, sem escolher pela altura: quem separa teto, piso e apoio é o `PavimentoLido`. Parede cortina, seus painéis e suas portas entram como `PortaOuJanela`, nunca como apoio: sem isso, o melhor local fica na frente do vidro. Cada prisma tem referência própria, também quando um elemento gera mais de um. A vaga não vira prisma: vai para `Vagas`. Ela é o elemento da ARQ na categoria de estacionamento (`OST_Parking`) ou, em vínculo IFC, o modelo genérico com a palavra "vaga" inteira no nome da família, que é a parte antes dos dois-pontos; a placa `PlacaVagaExclusiva` não conta, mesmo com "Vaga" no nome do tipo. Cada vaga dá uma área só: o menor retângulo, alinhado aos lados dela, que envolve todos os sólidos, já recuado 20 mm de cada lado. Uma área por sólido deixaria livre o meio da vaga desenhada só com faixas pintadas. Nível sem laje nem piso próprios, como marca de acabamento no meio do pavimento, não conta em `Pavimentos`.
-- [ ] **Step 5:** escrever a sonda de leitura, que cria um documento em memória e o fecha sem salvar, com os casos `lajes-em-dois-niveis`, `viga-inclinada`, `furo-na-laje`, `forro-parcial`, `vinculo-girado` e `vinculo-descarregado`. Cada um compara cotas com tolerância de 1 mm.
-- [ ] **Step 6:** pedir autorização e rodar a sonda. Esperado: seis casos aprovados. Sem autorização, registrar "não testado" no LEIA-ME.
+- [ ] **Step 3:** implementar `PrismaDoElemento`: um prisma por face virada para baixo, com o contorno e os furos dela, do fundo da face ao topo do volume. A face inclinada mantém o contorno, na cota mais baixa e com aviso; a face curva e a malha viram envoltória, com aviso. No volume sem face para baixo, como o forro sem espessura, valem as viradas para cima. Sai o prisma que outro mais baixo já cobre, com a borda conferida a cada 100 mm: a mesa de cima do perfil I não conta duas vezes. A escada em partes fica com uma envoltória por volume, para não cobrir o poço. Arco vira cordas com flecha de até 5 mm. A face tem o comprimento da corda, e a lista só tem local em face que comporte o shaft. Forro sem espessura entra com 50 mm, porque o `Prisma` exige topo acima do fundo. Elemento que o `Prisma` recusa mesmo assim vira pendência com id e fonte, e a leitura continua. O prisma de porta e janela é o retângulo do vão na parede, com o lado maior ao longo dela e sem a folha aberta. A parede é lida nas duas direções, e vale a que pega mais do elemento, na soma das extensões das partes ao longo dela. A parte com menos de 40 mm na espessura (guarnição, vidro e folha fina) conta só na proporção. No pedaço quadrado, ou mais grosso do que comprido, a proporção é sobre a espessura dele. Vão mais estreito que a espessura da parede é limite conhecido, porque a frente dele sai virada para o lado errado.
+- [ ] **Step 4:** implementar coletor e papéis conforme "Leitura do modelo" da spec: modelo genérico classificado pelo tipo IFC, sem tipo vira `NaoClassificado` com pendência, elemento ilegível vira pendência com id e fonte, vínculo descarregado vira pendência, opção secundária fica fora com aviso. Nenhuma fonte com papel EST ou ARQ e EST também é pendência: o Core não distingue a estrutura que faltou do prédio que não a tem. Elemento inclinado e opção secundária vão para `Avisos`, e não para `Pendencias`. O coletor manda tudo o que cruza o pavimento, de 600 mm abaixo do nível a 600 mm acima do de cima, sem escolher pela altura: quem separa teto, piso e apoio é o `PavimentoLido`. Parede cortina, seus painéis e suas portas entram como `PortaOuJanela`, nunca como apoio: sem isso, o melhor local fica na frente do vidro. Cada prisma tem referência própria, também quando um elemento gera mais de um. A vaga não vira prisma: vai para `Vagas`. Ela é o elemento da ARQ na categoria de estacionamento (`OST_Parking`) ou, em vínculo IFC, o modelo genérico com a palavra "vaga" inteira no nome da família, que é a parte antes dos dois-pontos; a placa `PlacaVagaExclusiva` não conta, mesmo com "Vaga" no nome do tipo. Cada vaga dá uma área só: o menor retângulo, alinhado aos lados dela, que envolve todos os sólidos, já recuado 20 mm de cada lado. Uma área por sólido deixaria livre o meio da vaga desenhada só com faixas pintadas. Vaga e porta sem sólido usam a caixa do elemento. Nível sem laje nem piso próprios, como marca de acabamento no meio do pavimento, não conta em `Pavimentos`: a área decide primeiro, só entre os níveis com piso, e só depois o nível da vista tira os vizinhos. Quem perdeu para um vizinho que a vista tira não volta.
+- [ ] **Step 5:** escrever a sonda de leitura, que cria um documento em memória e o fecha sem salvar, com os casos `lajes-em-dois-niveis`, `viga-inclinada`, `furo-na-laje`, `laje-com-arco`, `forro-parcial`, `parede-com-porta`, `vinculo-girado`, `vinculo-descarregado`, `vaga`, `parede-cortina`, `piso-calado`, `parede-calada`, `telhado-borda-massa`, `conjunto-fechado`, `ifc-load-bearing` e `ifc-classes`. Cada um compara cotas com tolerância de 1 mm. Mais cinco, `vinculo-com-fase`, `forro-sem-espessura`, `parede-empilhada`, `laje-de-fundacao` e `escada-da-estrutura`, podem sair "não testado" sem impedir a aprovação: o projeto vazio pode não ter o tipo de que eles precisam.
+- [ ] **Step 6:** pedir autorização e rodar a sonda. Esperado: os dezesseis casos aprovados e nenhum dos cinco extras reprovado. Sem autorização, registrar "não testado" no LEIA-ME.
 - [ ] **Step 7:** commit `feat(shafts): leitura do pavimento e dos vínculos`.
 
 ### Task 8: Família e pacote
@@ -882,7 +913,7 @@ public static class TextoDeShafts                                      // no Cor
 - [ ] **Step 2:** ajustar os dois scripts, o csproj (`familias\*.rfa`, `PreserveNewest`) e o `.gitignore`, com o nome exato (`!src/TrichesMEP.Hidro/familias/Shaft_Sugerido_TrichesMEP.rfa`): `*.rfa` deixaria entrar a `.0001.rfa`. Rodar os três testes de script. Esperado: tudo passa.
 - [ ] **Step 3:** implementar `TextoDeShafts.SituacaoDe` e `FamiliaShaft`, com os GUIDs da família. Parâmetro lido sempre pelo GUID.
 - [ ] **Step 4:** compilar, rodar as suítes e fazer um commit para o pacote e outro para `FamiliaShaft`.
-- [ ] **Step 5, em etapa separada:** com autorização do usuário e o Revit aberto por ele, criar a família pela skill `revit-families`, conforme a seção "Família" da spec, com o construtor em `familias/desenvolvimento/`. Origem no centro do retângulo, no piso; largura no eixo X. Verificar flexão com 210 × 210 × 2400, 530 × 210 × 3000 e 1500 × 400 × 6000. Até a `.rfa` entrar, o empacotador recusa o pacote. Nessa etapa entra em `FamiliaShaftTests` o teste que lê `familias/desenvolvimento/especificacao.json` e compara, campo a campo, os dez GUIDs com as constantes de `FamiliaShaft`.
+- [ ] **Step 5, em etapa separada:** com autorização do usuário e o Revit aberto por ele, criar a família pela skill `revit-families`, conforme a seção "Família" da spec, com o construtor em `familias/desenvolvimento/`. Origem no centro do retângulo, no piso; largura no eixo X. Verificar flexão com 210 × 210 × 2400, 530 × 210 × 3000 e 1500 × 400 × 6000. Até a `.rfa` entrar, o empacotador recusa o pacote. O construtor, a especificação e o teste que compara, campo a campo, os dez GUIDs dela com as constantes de `FamiliaShaft` já entraram, conferidos sem o Revit: faltam construir, verificar e aprovar a aparência.
 
 **Portão do usuário:** aprovar a aparência da família em planta e em 3D.
 
@@ -892,44 +923,57 @@ public static class TextoDeShafts                                      // no Cor
 
 ### Task 9: Prévia, janela e sessão
 
+Saiu em três partes: 9A, textos, estado e janela, sem API do Revit; 9B, sessão, escolhas na vista, cálculo, prévia e comando; 9C, a junção dos tubos em prumadas.
+
 **Files:**
-- Create: `Revit/Shafts/PreviaShafts.cs`, `Revit/Shafts/SessaoShafts.cs`, `Janelas/JanelaShafts.cs`, `Comandos/AnalisarShafts.cs`
+- Create: em `src/TrichesMEP.Hidro.Core/Shafts/`: `EstadoDeShafts.cs`, `PrumadasDaSelecao.cs`
+- Create: em `Janelas/`: `JanelaShafts.cs`, `EscolhasDoUsuario.cs`, `ListaDeLocais.cs` e os blocos da janela (`AjustesDaJanela`, `BarraDaAnalise`, `BlocoDeTexto`, `CampoDeNumero`, `DetalhesDoResultado`, `GrupoDeEscolha`, `LinhaDeCampo`, `LinhaDeLocal`, `NiveisEFontes`, `Opcao`, `TabelaDeLocais`)
+- Create: em `Revit/Shafts/`: `SessaoShafts.cs`, `PedidoDaSessao.cs`, `EscolhaNaVista.cs`, `CalculoDeShafts.cs`, `PreviaShafts.cs`; `Comandos/AnalisarShafts.cs`
 - Modify: `src/TrichesMEP.Hidro.Core/Shafts/TextoDeShafts.cs`, `Comandos/{ConectarPrumada,DiagnosticoRede,EstudosPreliminares,OneClickModelling,TracarRamal,VentilarRamal}.cs`, `Comandos/FerramentasMep/ExecucaoDeFerramenta.cs`, `Revit/ModelagemHidrossanitaria/{SessaoImplantacao,SessaoTracadoRamal}.cs`
-- Test: `tests/TrichesMEP.Hidro.Tests/IsolamentoDeSessoesTests.cs`, `JanelaShaftsTests.cs`, `tests/TrichesMEP.Hidro.Core.Tests/Shafts/TextoDeShaftsTests.cs`
+- Test: `tests/TrichesMEP.Hidro.Tests/IsolamentoDeSessoesTests.cs`, `JanelaShaftsTests.cs`, `CalculoDeShaftsTests.cs`; em `Core.Tests/Shafts/`: `TextoDeShaftsTests.cs`, `EstadoDeShaftsTests.cs`, `PrumadasDaSelecaoTests.cs`. As classes que montam janela ficam numa coleção só do xUnit: em paralelo, o WPF travava o processo de testes.
 
 **Interfaces:**
 - Consumes: Tarefas 6, 7 e 8; `ServidorDaPrevia`.
 - Produces:
 
 ```csharp
-internal sealed class SessaoShafts : IExternalEventHandler, IDisposable
+internal sealed class SessaoShafts : IDisposable
 {
-    internal static void Iniciar(UIApplication aplicacao);
+    internal static void Iniciar(UIApplication app);
+    internal static bool MostrarSeAtiva();             // antes da moldura do comando, que fecharia a sessão com as escolhas dentro
     internal static void EncerrarSeAtiva();
 }
-internal enum AcaoDaJanelaShafts { SelecionarPrumadas, AdicionarPonto, SelecionarArea, Analisar, CancelarCalculo, MeuPonto, Inserir, Fechar }
-internal sealed class EscolhasDoUsuario   // só leitura
+internal enum AcaoDaJanelaShafts
 {
-    Level Analisado; Level Acima; Level Abaixo;
-    IReadOnlyDictionary<FonteDoModelo, PapelDaFonte> Papeis;
-    IReadOnlyList<PrumadaDeEntrada> Prumadas;
+    SelecionarPrumadas, AdicionarPonto, LimparPrumadas,
+    SelecionarSemShaft, LimparSemShaft, SelecionarSemTubo, LimparSemTubo, SelecionarDestino, LimparDestino,
+    LerAlturas, Analisar, CancelarCalculo, MeuPonto, LimparPontos, Inserir, Fechar
+}
+internal sealed class EscolhasDoUsuario   // só números e ids; o que vem da vista fica com a sessão
+{
+    int Analisado; int Acima; int? Abaixo;
+    IReadOnlyDictionary<string, PapelDaFonte> Papeis;
+    RedeDaPrumada RedeDoPonto; double DnDoPontoMm; double? DeclividadePercentual;
     AlturasInformadas AlturasDoAnalisado; AlturasInformadas AlturasDoAbaixo;
     DimensoesDoShaft Dimensoes; double DescidaDaCurvaMm;
 }
-internal sealed class JanelaShafts : Window
+internal sealed class JanelaShafts : Window   // JanelaShafts(IntPtr dono, EstadoDeShafts estado)
 {
     internal event Action<AcaoDaJanelaShafts> Pedido;
-    internal void MostrarAlturas(AlturasDoPavimento analisado, AlturasDoPavimento abaixo);
-    internal void MostrarResultado(ResultadoDaAnalise resultado);
-    internal void MostrarDesatualizado();
-    internal EscolhasDoUsuario Escolhas { get; }       // o que foi digitado ou escolhido, já validado
+    internal event Action<LocalAnalisado> Selecionado;
+    internal EscolhasDoUsuario Escolhas { get; }       // nulas com algum campo inválido
     internal IReadOnlyList<LocalAnalisado> Marcados { get; }
+    // MostrarNiveis, Fontes, Prumadas, Areas, Pontos, Alturas, Resultado, Mensagem, Progresso e Estado; Encerrar fecha de verdade.
 }
-// No Core, com xUnit, como TextoTracadoRamal: a janela só mostra.
+// No Core, com xUnit: a janela só mostra.
+public sealed class EstadoDeShafts;                    // a fonte única do que fica ligado e do que a sessão aceita
+public static class PrumadasDaSelecao;                 // Juntar(tubos, nivelDeCimaMm, declividadePercentual)
 public static class TextoDeShafts
 {
-    public static string DoMotivo(LocalAnalisado local);   // um texto por motivo de descarte: a causa, com a referência, e o que resolve; nulo no local viável
-    public static string DaLinha(LocalAnalisado local);    // "12,4 m   0 vigas   sobra 15 cm"; negativa, sai com o número do aviso: −136 mm
+    public static string DoMotivo(LocalAnalisado local);   // um texto por motivo de descarte, com a referência; nulo no local viável
+    public static string DaLinha(LocalAnalisado local);    // "12,4 m   0 vigas   sobra 15 cm"; negativa, "forro 13,6 cm mais baixo"
+    public static string DaSituacao(LocalAnalisado local, bool conferido);
+    public static double? SobraInteiraMm(LocalAnalisado local);   // para baixo; a lista e a família dizem o mesmo
 }
 ```
 
@@ -944,16 +988,16 @@ Textos que a especificação exige: sem rota diz o que conferir no caminho, que 
 
   Em `TextoDeShaftsTests`, no Core: `LinhaMostraComprimentoVigasESobra` ("12,4 m", "0 vigas", "sobra 15 cm") e `CadaMotivoDizACausaEOQueFazer`, com um caso por motivo de descarte.
 - [ ] **Step 2:** rodar os testes do add-in. Esperado: falham os novos.
-- [ ] **Step 3:** implementar a janela da seção "Uso" da spec, em coluna única, com os três níveis e o papel de cada fonte corrigíveis, lista ordenável por qualquer coluna, com nomes de automação nos campos e uso completo pelo teclado. Cada altura informada tem a sua opção "Usar em todo o pavimento": uma para o pé-direito e outra para a altura até a laje. Lista vazia mostra o motivo mais frequente entre os descartados. Uma linha fixa diz: "O comprimento não inclui ventilação do desvio, inspeção nem dimensionamento do tubo. A rota é um estudo: as curvas e as conexões se conferem no lançamento."
+- [ ] **Step 3:** implementar a janela da seção "Uso" da spec, em coluna única, com os três níveis e o papel de cada fonte corrigíveis, lista ordenável por qualquer coluna, com nomes de automação nos campos e uso completo pelo teclado. Cada altura informada tem a sua opção "Usar em todo o pavimento": uma para o pé-direito e outra para a altura até a laje. Lista vazia mostra o motivo mais frequente entre os descartados. Uma linha fixa diz: "O comprimento não inclui ventilação do desvio, inspeção nem dimensionamento do tubo. A rota é um estudo: as curvas e as conexões se conferem no lançamento." A janela abre no canto inferior direito do Revit, com 500 de largura e 460 no mínimo. Trocar o nível analisado propõe os vizinhos dele. Sem nível analisado, Analisar e Meu ponto desligam. Durante "Cancelando…", o Esc só repete o pedido. Com aviso da análise, a linha de situação manda lê-lo.
 - [ ] **Step 4:** implementar a sessão:
   - toda chamada ao Revit passa pelo `ExternalEvent`;
   - as áreas sem shaft do pedido são as regiões que o usuário marcou, as vagas do pavimento analisado e, sem destino, as do de baixo;
   - o cálculo roda em `Task.Run` sobre o `PedidoDeAnalise`, e a volta passa pelo `Dispatcher` da janela;
   - `DocumentChanged` marca o resultado como desatualizado, salvo a transação da própria inserção;
   - o vínculo recarregado ou descarregado não passa por ele: antes de gravar, a inserção pergunta se a leitura e as fontes ainda são as do último pedido e, se não são, recusa como desatualizada;
-  - `DocumentClosing`, troca de vista e `Dispose` cancelam o cálculo e removem a prévia;
+  - troca de vista cancela o cálculo e apaga a prévia, e a sessão continua; troca de documento e `DocumentClosing` encerram;
   - log com `inicio`/`fim`, tempo de leitura e de cálculo, e contagens.
-- [ ] **Step 5:** implementar a prévia: retângulo verde do shaft, rotas do trecho 1 cheias e do trecho 2 tracejadas, só do local selecionado.
+- [ ] **Step 5:** implementar a prévia: retângulo verde do shaft, rotas azuis, do trecho 1 cheias e do trecho 2 tracejadas, só do local selecionado e só em planta do nível analisado ou do de baixo. O reprovado mostra só o retângulo, em cinza.
 - [ ] **Step 6:** rodar os testes do add-in e a suíte inteira. Esperado: tudo passa.
 - [ ] **Step 7:** commit `feat(shafts): janela, prévia e sessão`.
 
@@ -961,7 +1005,9 @@ O caso nativo `fechar-calculando` fica no roteiro da Tarefa 11, quando o botão 
 
 ### Task 10: Inserção
 
-**Files:** Create `Revit/Shafts/InsercaoDeShafts.cs`, `src/TrichesMEP.Hidro.Core/Shafts/CodigoDeShaft.cs`; Modify `SessaoShafts.cs`; Test `CodigoDeShaftTests.cs`, `tests/nativo/shafts/`
+Saiu em duas partes: 10A, o Core e a inserção; 10B, a sonda. A ligação com a janela foi para a Tarefa 11.
+
+**Files:** Create `Revit/Shafts/InsercaoDeShafts.cs`, `src/TrichesMEP.Hidro.Core/Shafts/CodigoDeShaft.cs`; Modify `TextoDeShafts.cs`, `ResultadoDaAnalise.cs`, `OperacoesMep.cs`; Test `CodigoDeShaftTests.cs`, `TextoDaFamiliaTests.cs`, `tests/nativo/shafts/`
 
 **Interfaces:**
 - Produces:
@@ -971,18 +1017,22 @@ public static class CodigoDeShaft { public static IReadOnlyList<string> Proximos
 internal static class InsercaoDeShafts
 {
     internal const string Grupo = "TrichesMEP Hidro: Inserir shafts";
-    internal static IReadOnlyList<ElementId> Inserir(Document doc, Level nivel, AlturasDoPavimento alturas,
-        IReadOnlyList<LocalAnalisado> locais, PedidoDeAnalise pedido, ResultadoDaAnalise resultado);
+    internal static IReadOnlyList<ElementId> Inserir(Document doc, Level nivel, ElementId fase, IReadOnlyList<LocalAnalisado> locais,
+        PedidoDeAnalise pedido, ResultadoDaAnalise resultado);   // na ordem de locais
 }
+// ResultadoDaAnalise: o mesmo resultado, com o código nos inseridos, para a linha virar "já inserido".
+public ResultadoDaAnalise ComInseridos(IReadOnlyDictionary<LocalAnalisado, string> codigos);
 ```
 
 - [ ] **Step 1: testes que falham:** sem nenhum em uso, `SH-01`, `SH-02`; com `SH-01`, `SH-03` e `X`, os próximos três são `SH-02`, `SH-04`, `SH-05`; depois de `SH-99`, `SH-100`.
 - [ ] **Step 2:** implementar `CodigoDeShaft`. Rodar o filtro. Esperado: tudo passa.
-- [ ] **Step 3:** implementar a inserção num `TransactionGroup` com `Assimilate`. Altura = fundo da laje − piso acabado no centro. Antes da conta, conferir `alturas.FundoDaLaje(centro).Origem`: com a laje `Ausente` no centro, não inserir e avisar "O shaft fica numa abertura a mais de 1 m da laje. Informe a altura até a laje e analise de novo." "Não conferido" e os avisos vão para Observações. Qualquer falha desfaz o grupo e mostra que o modelo não foi alterado.
+- [ ] **Step 3:** implementar a inserção num `TransactionGroup` com `Assimilate`. Altura = fundo da laje − piso acabado no centro, com `resultado.AlturasDoAnalisado`. A conta de todos vem antes de abrir o grupo: com a laje `Ausente` no centro de um deles, nenhum entra, e a recusa diz qual: "O shaft fica numa abertura a mais de 1 m da laje. Informe a altura até a laje e analise de novo." A fase é a da planta da sessão, e não a da vista ativa. "Não conferido" e os avisos vão para Observações. Qualquer falha desfaz o grupo e mostra que o modelo não foi alterado.
 - [ ] **Step 4:** acrescentar à sonda os casos `inserir-dois`, `um-ctrl-z` e `falha-desfaz-tudo`. Rodar com autorização. Esperado: três aprovados.
 - [ ] **Step 5:** suíte inteira e commit `feat(shafts): insere os locais marcados`.
 
 ### Task 11: Faixa, documentação e homologação
+
+Saiu em duas partes: 11A, o ícone; 11B, a inserção pela janela, o botão e os documentos.
 
 **Files:**
 - Modify: `src/TrichesMEP.Hidro/faixa.json`, `src/TrichesMEP.Hidro.Loader/faixa-padrao.json`, `Proxies.cs`, `tools/empacotar.ps1`, `tests/TrichesMEP.Hidro.Loader.Tests/FaixaDefTests.cs`, `tests/api-publica/referencia/` (acréscimos do Core e a contagem no README dela), `README.md`, `CHANGELOG.md`, `docs/HOMOLOGACAO.md`
