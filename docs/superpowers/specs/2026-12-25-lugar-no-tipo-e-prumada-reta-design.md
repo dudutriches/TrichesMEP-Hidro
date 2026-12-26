@@ -90,7 +90,7 @@ O comando e a janela são os mesmos. O que foi escolhido decide a análise:
 
 ## Pavimentos e saída [chamada do Claude]
 
-- **Esgoto sai em** começa em "Não informado". As opções são o teto de cada pavimento, do escolhido em "De baixo" ao mais baixo, e "solo, sob <o mais baixo>", para prédio sem subsolo ou com o esgoto enterrado. Com "De baixo" em "Nenhum", como na casa térrea, a única opção é "solo, sob <o analisado>". Os pavimentos vêm da regra que já existe (nível com 10 m² de piso ou mais, a 1,5 m ou mais do vizinho), com os papéis escolhidos na janela.
+- **Esgoto sai em** começa em "Não informado". As opções são o teto de cada pavimento, do escolhido em "De baixo" ao mais baixo, e "solo, sob <o mais baixo>", para prédio sem subsolo ou com o esgoto enterrado. Com "De baixo" em "Nenhum", como na casa térrea, a única opção é "solo, sob <o analisado>". Os pavimentos vêm da regra que já existe (nível com 10 m² de piso ou mais, a 1,5 m ou mais do vizinho), com os papéis escolhidos na janela. O que fica a menos de 1,5 m do analisado ou do de baixo escolhidos é o mesmo pavimento que eles.
 - A lista é refeita quando o usuário troca um papel ou um nível. Se a saída escolhida sai dela, volta a "Não informado", com "Escolha de novo onde o esgoto sai."
 - **A descida confere** a laje do pavimento analisado e, de cima para baixo, cada pavimento entre ele e o teto da saída, com a laje de cada um. No pavimento da saída nada é conferido: ali o tubo já corre no teto. Com a saída no solo, entram todos os de baixo, com a laje do último. Nessa laje, a viga só avisa, com a medida: é a baldrame, e não há desvio que a evite. A tela manda conferir a fundação, que não é lida.
 - **"teto: X":** X é o primeiro pavimento em que os tubos não passam. A viga da laje de piso do X também para no teto do X, porque o desvio tem de ser feito acima dela.
@@ -108,7 +108,7 @@ O nome diz o que a peça é; a categoria, não. Pela tabela do importador do Rev
 
 | # | É | Palavras | Menos quando tem |
 |---|---|---|---|
-| 1 | nada | assento; caixa para bacia ou acoplada avulsa; coluna para ou suspensa; sifão; válvula; papeleira; barra; porta-toalha; registro; ponto de; tirante; abrigo | bacia ou vaso com caixa |
+| 1 | nada | assento; caixa para bacia ou acoplada avulsa; coluna para ou suspensa; sifão; válvula; papeleira; barra; porta-toalha; registro; ponto de; tirante; abrigo | bacia ou vaso com caixa; o nome que começa pela peça, como "lavatório com sifão" |
 | 2 | nada | cama box; hobby box; food box; pingadeira; montante; viga; moldura; reservatório; caixa d'água; tanque de água; contrapiso; ralo | |
 | 3 | box | palavra que termina em box; porta ou cabine de chuveiro | |
 | 4 | nada | ducha higiênica | |
@@ -119,14 +119,14 @@ O nome diz o que a peça é; a categoria, não. Pela tabela do importador do Rev
 | 9 | nada | mictório | |
 | 10 | bacia | bacia; vaso; toilet; privada | cabine; cachepô; planta; flor; decor |
 | 11 | lavadora | lava-roupa; lavadora; máquina de lavar; lava e seca; washing machine | louça; dishwasher |
-| 12 | nada | louça | cuba |
+| 12 | nada | lava-louça; lavadora ou máquina de lavar louça | cuba; pia |
 | 13 | tanque | tanque | |
 | 14 | pia | pia; cuba de cozinha, de embutir, inox ou aço; kitchen sink | lavatório; pia de banheiro, de canto ou de parede |
 | 15 | lavatório | lavatório; lavabo mural; cuba; sink; basin | |
 | 16 | nada | fogão; cooktop; geladeira; refrigerador; frigobar | cozinha completa |
 | 17 | bancada | bancada; cozinha completa; leiaute cozinha | |
 
-  O que não cai em nenhuma linha não é nada. A tabela não tem nome de escritório, de marca nem de cliente. Nos nomes reais de 32 arquiteturas, ela acha todos os chuveiros, tanques, lavadoras e bacias; 114 das 2.746 pias saem como lavatório, em 3 projetos. Num deles sobra 1 pia de 24: ali a cozinha pede clique. [medido]
+  O que não cai em nenhuma linha não é nada. A tabela não tem nome de escritório, de fabricante nem de cliente; jacuzzi e whirlpool entram como nome comum de banheira, e sem eles 60 peças de 4 projetos ficariam sem nome. Nos nomes reais de 32 arquiteturas, ela acha todos os chuveiros, tanques, lavadoras e bacias; 114 das 2.746 pias saem como lavatório, em 3 projetos. Num deles sobra 1 pia de 24: ali a cozinha pede clique. [medido]
 - **Forma:** um contorno em volta dos sólidos ou, sem sólido, a caixa do elemento, como a vaga e a porta de hoje. As peças não entram no aviso de "elementos inclinados ou curvos". A que não tem nem caixa entra num aviso com a contagem e os ids, e não numa pendência, que marcaria tudo como "não conferido". [chamada do Claude]
 - **De que pavimento:** o que tem o meio da altura da peça entre o nível dele e o de cima.
 - **O ponto do aparelho** é o meio do lado do corpo que fica mais perto de uma parede. O corpo é o menor retângulo em planta. Com dois lados à mesma distância, vale o meio entre os pontos deles. Com esse ponto, o canto mais perto é o do projeto em 94 de 104 chuveiros; com o centro do corpo, em 81. Se ele cai na parede ou em vão fechado, vale o ponto mais próximo do ambiente em que está o centro do corpo ou, se o centro também cai ali, do ambiente mais próximo, a até 40 cm, levado 2 cm para dentro. [medido; o centro do corpo é chamada do Claude: sem ele, o aparelho de varanda aberta iria para o ambiente de trás da parede]
@@ -163,7 +163,7 @@ Vem antes de qualquer canto. [aprovado] É a região livre, cercada por parede o
 - **Mesmo ambiente e à vista:** o centro do shaft fica no ambiente do aparelho, e o segmento do aparelho ao centro não atravessa parede de mais de 60 mm que vá do piso ao teto. Nos 222 cantos certos medidos, nenhum ficou escondido. [medido]
 - **Livre:** o retângulo inteiro passa pelas verificações de hoje que não dependem do tubo: laje do piso e do teto, área sem shaft, escada, parede de mais de 60 mm, pilar e 60 cm em frente a porta e janela, com 2 cm de tolerância na largura do vão. [aprovado] Três regras de hoje não valem no tipo, porque supõem os tubos em fila, centrados e a 30 mm da estrutura: "sem folga", viga do piso ou no meio do pavimento, e shaft Aprovado como obstáculo. Com 0,12 m de fundo, elas tirariam todo canto encostado em pilar ou em parede com viga embaixo. No lugar delas vale a regra da descida, aplicada à laje do pavimento analisado. [chamada do Claude]
 - **Alcance:** 3 m do aparelho ao retângulo. Cantos com a quina a menos de 20 cm uma da outra são o mesmo: fica a posição que desce mais; depois, a de menos avisos; depois, a mais comprida.
-- **Ordem:** o canto em cima de bacia, lavatório, pia ou tanque do próprio pavimento vem depois dos outros, com aviso. Bancada só avisa. No mais, o mais perto do aparelho, com a distância arredondada ao milímetro. No empate, o que desce mais; depois, o de menos avisos; depois, o da esquerda de quem olha do aparelho para o meio dos dois. O mesmo desempate vale entre vãos. É assim que a quina certa saiu em 94 de 104 chuveiros, 14 de 15 cozinhas e 18 de 18 serviços. [medido]
+- **Ordem:** o canto em cima de bacia, lavatório, pia ou tanque do próprio pavimento vem depois dos outros, com aviso. Bancada só avisa. No mais, o mais perto do aparelho, com a distância arredondada ao milímetro. No empate, o que desce mais; depois, o de menos avisos; depois, o da esquerda de quem olha do ponto do aparelho para o meio das duas quinas. O mesmo desempate vale entre vãos. É assim que a quina certa saiu em 94 de 104 chuveiros, 14 de 15 cozinhas e 18 de 18 serviços. [medido]
 - **Canto sem passagem:** o canto em que nenhuma posição dos tubos passa pela laje do pavimento, por viga ou pilar, não é o lugar do aparelho. [aprovado] Se ele era o mais perto, aparece logo abaixo do lugar, com "não desce" e a peça que o toma. Quando nenhum canto tem passagem, a linha do mais perto é a única do aparelho, e ele entra na conta "Sem lugar". [chamada do Claude]
 - **Sem lugar:** o aparelho sem vão nem canto entra na conta "Sem lugar" e ganha uma linha nos avisos, com o motivo. Nunca some calado.
 
@@ -175,7 +175,7 @@ Vem antes de qualquer canto. [aprovado] É a região livre, cercada por parede o
 ### Aparelhos no mesmo lugar e perto de um banheiro
 
 - **Mesmo lugar** é o mesmo vão fechado ou dois retângulos que se sobrepõem. Os aparelhos dividem a linha: "Pia 2 e Serviço 1". Fica o retângulo do primeiro na ordem da lista, com a distância dele. Os tubos são a quantidade de "Esgoto" para cada rede diferente dos aparelhos da linha, mais o pluvial. A segunda linha de cada aparelho continua, com o nome dele. [chamada do Claude]
-- **Pia e serviço a menos de 2,5 m de um shaft de banheiro** ficam recolhidos no fim, atrás de "Mostrar 41 perto de shaft de banheiro". Só 15 de 74 cozinhas e 18 de 68 áreas de serviço têm shaft próprio. [aprovado] A medida vai do aparelho ao primeiro lugar de qualquer chuveiro, porque a ferramenta não lê apartamento, e a linha diz qual é o chuveiro. O que tem vão fechado no próprio ambiente não é recolhido, porque a arquitetura deu um shaft a ele. O clicado também não. [chamada do Claude]
+- **Pia e serviço a menos de 2,5 m de um shaft de banheiro** ficam recolhidos no fim, atrás de "Mostrar 41 perto de shaft de banheiro". Só 15 de 74 cozinhas e 18 de 68 áreas de serviço têm shaft próprio. [aprovado] A medida vai do aparelho ao primeiro lugar de qualquer chuveiro, porque a ferramenta não lê apartamento, e a linha diz qual é o chuveiro. O que tem vão fechado no próprio ambiente não é recolhido, porque a arquitetura deu um shaft a ele. O clicado também não. A linha dividida é recolhida quando todos os aparelhos dela o seriam. [chamada do Claude]
 
 ### Tamanho
 
@@ -196,12 +196,13 @@ Para cada pavimento da descida, de cima para baixo:
 | Para | Só avisa: "confira" |
 |---|---|
 | Porta ou janela na frente: o tubo na faixa de 60 cm do vão. De cada ponta do vão sai o menor entre 6 cm e um terço da largura | Folga menor que 3 cm até viga, pilar ou parede estrutural |
-| Vaga, escada ou área marcada no lugar do tubo | Tubo mais de 2 cm dentro de parede comum, com a medida |
+| Vaga, escada ou área marcada no lugar do tubo | Tubo mais de 2 cm dentro de parede comum de mais de 6 cm, com a medida. A mais fina é fechamento de shaft, e não conta, como na análise de hoje |
 | Pia, bacia, lavatório, tanque ou banheira no lugar do tubo | Bancada no lugar do tubo; vidro de box no lugar do tubo ou a até 60 cm na frente dele |
 | Tubo tocando viga, pilar, parede estrutural ou elemento da EST sem classificação | Shaft fora da laje, onde há laje lida |
 | Shaft a mais de 10 cm de qualquer pilar e de qualquer parede de mais de 60 mm que vá do piso ao teto | |
 
 As duas colunas estão no desenho aprovado, que falava em pia, bacia ou tanque. São minhas a banheira, o lavatório e o elemento sem classificação do lado que para, e a bancada do lado que avisa. [chamada do Claude] Lavadora e chuveiro embaixo não contam.
+- A estrutura conta em qualquer altura do pavimento, da laje de piso dele à de cima, com capitel, mísula e viga baixa.
 
 - Na primeira e na terceira linha e nas vagas, escadas e áreas, o tubo entra com 9 mm de margem. Porta é o vão com o fundo a menos de 10 cm do nível; o resto é janela, e é isso que o motivo escreve. [medido]
 - **Por que a parede comum só avisa:** no primeiro estudo, a rede executada desce dentro da parede que fecha o shaft. Parar ali reprovaria 162 dos 241 tubos reais. [medido]
@@ -212,7 +213,7 @@ As duas colunas estão no desenho aprovado, que falava em pia, bacia ou tanque. 
 - **Pavimento não lido:** é o que não tem parede leve, porta, janela nem forro da arquitetura, a regra da pendência que já existe. Se ele vem antes da parada, o valor é "não conferida", com o nome do pavimento, e nunca "reto". [aprovado] A parada nele mesmo por estrutura, escada, vaga ou área marcada vale, porque isso foi lido. [chamada do Claude]
 - **Estrutura não lida:** é o pavimento sem viga, sem parede estrutural e sem laje que o modelo declara estrutural. Pilar e piso que só pode ser laje não contam, porque a arquitetura também os traz. A parada achada antes ou depois dele continua valendo, porque a arquitetura foi lida. Quem passa por ele e chega ao fim ganha "confira: estrutura não lida em 3 pavimentos". A pendência geral de hoje não troca o valor da coluna: a linha mostra o teto achado, com a marca "não conferido" que já existe. [chamada do Claude]
 - **Direção:** a frente do vão e o quadrado do tubo seguem a direção da parede e do shaft, e não os eixos do modelo. É o que mantém a resposta com o prédio girado.
-- **Na análise de hoje, com a saída informada**, o pavimento de baixo sai da verificação do local. Estrutura, elemento sem classificação, vaga, escada, parede leve e falta de apoio de lá passam a ser só da descida, com os tubos das prumadas escolhidas em posição livre. O que é do pavimento analisado continua descartando como hoje, inclusive a viga do piso dele e "sem folga". Com a saída logo abaixo do analisado, o tubo corre no teto do pavimento de baixo, e nada de lá conta. Com região de Destino marcada, o tubo corre até ela, e a descida não é calculada, com aviso. [chamada do Claude]
+- **Na análise de hoje, com a saída informada**, o pavimento de baixo sai da verificação do local. Estrutura, elemento sem classificação, vaga, escada, parede leve e falta de apoio de lá passam a ser só da descida, com os tubos das prumadas escolhidas em posição livre. O que é do pavimento analisado continua descartando como hoje, inclusive a viga do piso dele e "sem folga". Com a saída logo abaixo do analisado, o tubo corre no teto do pavimento de baixo, e nada de lá conta. Com ela no solo, sem pavimento de baixo, a viga do piso do analisado continua descartando: a análise procura outro lugar, e não há por que oferecer o que cai na baldrame. Com região de Destino marcada, o tubo corre até ela, e a descida não é calculada, com aviso. [chamada do Claude]
 
 ## Lista e textos
 
@@ -281,7 +282,7 @@ O add-in lê, mostra e grava; a conta fica no Core. Continuam valendo as regras 
 - outro canto que desce mais, outro canto sem o aviso, os dois do serviço, a pia recolhida, a pia com vão próprio e a linha dividida;
 - ventilação até o aparelho mais baixo; comprimento que encurta e que cresce; tamanho recusado;
 - os quatro modos da tabela do Uso; as opções de "Esgoto sai em", com e sem pavimento abaixo, e a volta a "Não informado"; Levar, com os tubos por rede, com e sem aparelho embaixo, e o botão apagado;
-- nomes: um exemplo por linha da tabela, sem nome de escritório, de marca nem de cliente;
+- nomes: um exemplo por linha da tabela, sem nome de escritório, de fabricante nem de cliente;
 - **prédio girado:** o mesmo prédio a 0, 30 e 90° dá os mesmos lugares, tetos, motivos e medidas, a até 1 mm. Os lugares são comparados pela posição girada de volta, porque a numeração muda com o giro;
 - mesma entrada em qualquer ordem, mesmo resultado; com a saída não informada e sem box nem aparelho no modelo, nada muda na análise de hoje.
 
@@ -297,7 +298,7 @@ A primeira linha corrige o desenho aprovado, que dizia "com eles, o teto sai igu
 
 **Desempenho (meta, ainda sem medida):** planta com 70 aparelhos e 15 pavimentos em até 10 s de cálculo, com a janela respondendo e o Cancelar valendo dentro de cada etapa. O programa de prova levou 16 s em 8 chuveiros com um tubo e uns 140 s com dois, porque repete a descida para cada par de posições. Por isso é regra: a conta confere cada posição de tubo uma vez por pavimento e só depois combina os tubos. Se a meta não fechar, o tempo medido entra nos limites conhecidos.
 
-**Revit:** roteiro em `docs/HOMOLOGACAO.md`, em cópia descartável e com autorização por ensaio. Além do que já está lá: em que categoria o box e os aparelhos chegam no vínculo; se o nome do tipo vem nas arquiteturas do Archicad; o 1 m do painel de box; tempo de leitura de 15 pavimentos, com e sem as peças novas, e Cancelar no meio.
+**Revit:** roteiro em `docs/HOMOLOGACAO.md`, em cópia descartável e com autorização por ensaio. Além do que já está lá: em que categoria o box e os aparelhos chegam no vínculo; se o nome do tipo vem nas arquiteturas que não são do Revit; o 1 m do painel de box; tempo de leitura de 15 pavimentos, com e sem as peças novas, e Cancelar no meio.
 
 ## Limites conhecidos
 
