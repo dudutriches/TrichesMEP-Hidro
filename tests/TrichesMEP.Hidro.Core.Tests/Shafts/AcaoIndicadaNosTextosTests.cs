@@ -591,7 +591,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Theory]
         [InlineData(110.004, 220, "220", "220,01")]
         [InlineData(110, 219.996, "219,99", "220")]
-        [InlineData(110, 219.99, "219,99", "220")]
+        [InlineData(110, 150.14, "150,14", "220")] // 150,14 × 100 dá 15013,999…
         [InlineData(101.6, 211, "211", "211,6")]
         public void EntreforroNaMedidaDoTextoTiraOAviso(double externoMm, double entreforroMm, string tem, string precisa)
         {
