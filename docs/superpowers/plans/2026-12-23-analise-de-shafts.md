@@ -793,7 +793,7 @@ Regras que a assinatura não mostra:
 | `EntreforroBaixoNoPavimentoDeBaixoAvisa` | entreforro de baixo de 170 mm, com destino livre: o aviso do pavimento de baixo, e nenhum do analisado |
 | `EntreforroQueBastaNaSaidaNaoAvisa` | entreforro de baixo de 220 mm: nenhum aviso; de 219 mm: o aviso, com 219 e 220 mm |
 | `PartidaDeslocadaAvisa` | prumada a 20 mm da face do pilar: "A prumada TQ-7 não tem espaço livre onde está: a folga de 30 mm só fica garantida depois de 95 mm de rota. Afaste a prumada do obstáculo ou confira o começo da rota no lançamento.", uma vez só, também quando ela só parte com o forro mais baixo |
-| `AvisoDaPartidaValeParaAsRotasDaLista` | viga a 60 mm da prumada, que bloqueia a célula dela só com o forro de hoje: com rota até um local, o aviso, com 121 mm; quando todos pedem rebaixo, nenhum, porque a rota parte da prumada |
+| `AvisoDaPartidaValeParaAsRotasDaLista` | viga a 60 mm da prumada, que bloqueia a célula dela só com o forro de hoje: com rota até um local, o aviso, com 187 mm; quando todos pedem rebaixo, nenhum, porque a rota parte da prumada |
 | `PrumadaFechadaEntreParedesEhNomeada` | duas paredes de fachada a fachada, a 100 mm da prumada: a recusa cita o nome dela |
 | `DegrauDaLajeNaPartidaPedeRebaixoDoForro` | laje rebaixada, com o fundo em 2800, a 50 mm da prumada: o tubo parte de 2715, e o forro teria de baixar 8 mm |
 | `MaisDeUmaRotaDizQuantoOsTubosPedemLadoALado`, `UmaSoRotaNaoPedeLugarLadoALado` | três de 110: 450 mm; a ventilação não conta |

@@ -46,6 +46,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 PartidaDeslocada = _partidas.Count > 0 && !saidas.TemFolga;
                 comecos = Escolher(saidas.Todas.Select(p => p.NaCelula(declividadePercentual)).Where(c => c.SobraMm >= 0).ToList(),
                     cancelar);
+                // Toda partida escolhida pode ser o fim de uma rota, a do shaft que fica nela. Sem nenhuma com queda, a mais próxima.
+                DaPrumadaAPartidaMm = Chegada.Mm(comecos.Count > 0 ? comecos.Max(c => c.DistanciaCentesimos)
+                    : _partidas.Values.Select(p => Chegada.Centesimos(p.DistanciaMm)).DefaultIfEmpty().Min());
             }
             // Contra o escoamento, a cota entra com o sinal trocado: o forro vira o teto da conta, e a laje, o piso.
             foreach (var chegada in noDestino.Where(c => c.Value.AlturaMm >= 0))
@@ -65,17 +68,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public bool PartidaDeslocada { get; }
         /// <summary>Pelo caminho, da prumada à célula de onde a rota segue: dali em diante o tubo guarda a folga de tudo. Com mais de
         /// uma, vale a mais distante. Zero na busca do destino.</summary>
-        public double DaPrumadaAPartidaMm
-        {
-            get
-            {
-                // Da partida sem queda para mais um passo a rota não segue: ela só serve ao shaft que já está ali.
-                IEnumerable<int> deOndeSegue = _chegadas.Where(c => c.Anterior != GradeDeRotas.Fora).Select(c => _chegadas[c.Anterior])
-                    .Where(c => c.Anterior == GradeDeRotas.Fora).Select(c => c.DistanciaCentesimos);
-                int maisProxima = _partidas.Values.Select(p => Chegada.Centesimos(p.DistanciaMm)).DefaultIfEmpty().Min();
-                return Chegada.Mm(deOndeSegue.Append(maisProxima).Max());
-            }
-        }
+        public double DaPrumadaAPartidaMm { get; }
         internal double PassagemGarantidaMm => _grade.PassagemGarantidaMm;
 
         // A busca que parte do destino anda de trás para a frente: o tubo sai do local consultado e escoa até a partida.
@@ -175,7 +168,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             while (faltam.Count > 0)
             {
                 Chegada falta = faltam[0];
-                // Uma já escolhida não serve: com as outras na busca, a chegada dela até a que falta foi dispensada.
+                // Uma já escolhida não serve: com as outras na busca, a chegada dela até a que falta foi dispensada. Sem esta
+                // trava, a mesma entraria de novo e a volta não acabaria.
                 bool LevaAteEla(Chegada direta) => direta.Celula == falta.Celula ||
                     (!escolhidas.Exists(e => e.Celula == direta.Celula) &&
                     SemChegada(new List<Chegada> { falta }, new List<Chegada> { direta }, cancelar).Count == 0);

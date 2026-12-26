@@ -1263,13 +1263,28 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.NotEmpty(resultado.Locais);
         }
 
+        [Fact]
+        public void AvisoDaPartidaCobreOShaftQueFicaNaPartidaMaisDistante()
+        {
+            // A 20 mm da face oeste do pilar, com 3 mm de queda sobre o forro. Até o centro livre ao sul do pilar o tubo anda 250 mm rente
+            // à face e mais 20: 270 mm, com sobra de 2865 − 2,7 − 2862 = 0,3. Dali não sai mais um passo, e o shaft da face sul fica ali.
+            ResultadoDaAnalise resultado = Analisar(Pedido(PredioFicticio.Com(Forro(2777)), prumadas: new[] { Prumada("TQ-7", 4830, 4000) }));
+
+            Assert.Contains(resultado.Locais, l => l.SobraMm >= 0 && Math.Abs(l.Trecho1[0].ComprimentoMm - 270) < 1);
+            Assert.Equal("A prumada TQ-7 não tem espaço livre onde está: a folga de 30 mm só fica garantida depois de 270 mm de rota. " +
+                "Afaste a prumada do obstáculo ou confira o começo da rota no lançamento.",
+                Assert.Single(resultado.Avisos, a => a.Contains("TQ-7")));
+        }
+
         [Theory]
-        [InlineData(2778, "A prumada TQ-7 não tem espaço livre onde está: a folga de 30 mm só fica garantida depois de 121 mm de rota. " +
+        [InlineData(2778, "A prumada TQ-7 não tem espaço livre onde está: a folga de 30 mm só fica garantida depois de 187 mm de rota. " +
             "Afaste a prumada do obstáculo ou confira o começo da rota no lançamento.")]
         [InlineData(2785, null)] // nenhum local tem rota com o forro de hoje, e com ele mais baixo a rota parte da prumada
         public void AvisoDaPartidaValeParaAsRotasDaLista(double topoDoForroMm, string aviso)
         {
-            // A viga a 60 mm da prumada bloqueia a célula dela com o forro de hoje, e não com ele 300 mm mais baixo.
+            // A viga a 60 mm da prumada bloqueia a célula dela com o forro de hoje, e não com ele 300 mm mais baixo. A saída a 110 mm ao
+            // lado e 150 ao longo, 186,01 mm, tem queda: 2865 − 1,86 − 2863 = 0,14. A grade não chega lá: da mais próxima, a 120,83 mm e
+            // com 0,79 de sobra, um passo de 100 mm tira 1.
             ResultadoDaAnalise resultado = Analisar(Pedido(PredioFicticio.Com(Forro(topoDoForroMm),
                 PredioFicticio.Bloco("V1", CategoriaDoPrisma.Viga, 4320, 0, 4480, 8000, 2700, 3150)),
                 prumadas: new[] { Prumada("TQ-7", 4540, 4000) }));
