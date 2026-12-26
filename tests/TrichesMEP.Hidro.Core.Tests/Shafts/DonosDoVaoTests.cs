@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.Shafts;
 using Xunit;
 using static TrichesMEP.Hidro.Core.Tests.Shafts.BanheiroDaTorre;
@@ -36,19 +37,51 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         public void EmpateCompletoTemDoisDonos(double doBanheiroMm, double doNorteMm, double escondidoMm) =>
             AssertDonos(EntreDoisAmbientes(doBanheiroMm, doNorteMm, escondidoMm), "banheiro", "norte");
 
+        /// <summary>O prédio espelhado em X, com o banheiro no mesmo lugar.</summary>
+        private static Prisma[] Refletido(Prisma[] elementos) => elementos.Select(e => new Prisma(e.Referencia, e.Categoria,
+            new RegiaoEmPlanta(e.Regiao.Contorno.Select(p => new Ponto(1900 - p.X, p.Y, 0)).ToList()), e.FundoMm, e.TopoMm)).ToArray();
+
         [Theory]
-        [InlineData(1575, 550, "banheiro")]
-        [InlineData(1625, 600, "banheiro", "norte")]
-        public void QuemVeDoisTercosDoOutroTambemEDono(double pilarMm, double vistoDoNorteMm, params string[] donos)
+        [InlineData(1000, 1575, 870, 550, "banheiro")]
+        [InlineData(1000, 1625, 870, 600, "banheiro", "norte")]
+        [InlineData(923, 1595, 947, 671.938, "banheiro", "norte")] // 13 raios de 827 / 16 mm
+        public void QuemVeDoisTercosDoOutroTambemEDono(double inicioMm, double pilarMm, double vistoDoBanheiroMm, double vistoDoNorteMm,
+            params string[] donos)
         {
             // O vão do canto, com 90 mm para o banheiro em dois lados e 100 para a sala, onde o pilar esconde a ponta dele.
             Prisma[] elementos = Com(AoNorte(2650).Concat(new[]
             {
-                Parede(12, 0, 2550, 1900, 2650), Parede(20, 1000, 2340, 1750, 2430), Parede(21, 910, 2340, 1000, 2550),
-                Pilar(3, pilarMm, 2650, 2000, 3250),
+                Parede(12, 0, 2550, 1900, 2650), Parede(20, inicioMm, 2340, 1750, 2430),
+                Parede(21, inicioMm - 90, 2340, inicioMm, 2550), Pilar(3, pilarMm, 2650, 2000, 3250),
             }).ToArray());
-            AssertDonos(elementos, donos);
-            AssertVistas(elementos, "banheiro 90 870", $"norte 100 {vistoDoNorteMm}", "fora 150 120");
+            foreach (Prisma[] predio in new[] { elementos, Refletido(elementos) })
+            {
+                AssertVao(predio, (_, vao, achados) =>
+                {
+                    Assert.Equal(donos, achados);
+                    Assert.Equal((1750 - inicioMm, 120),
+                        (Math.Round(vao.Lugar.Dimensoes.LarguraMm, 3), Math.Round(vao.Lugar.Dimensoes.ProfundidadeMm, 3)));
+                });
+                AssertVistas(predio, FormattableString.Invariant($"banheiro 90 {vistoDoBanheiroMm}"),
+                    FormattableString.Invariant($"norte 100 {vistoDoNorteMm}"), "fora 150 120");
+            }
+        }
+
+        [Fact]
+        public void EspelhadoDaOMesmo()
+        {
+            void Assertar(Prisma[] elementos, params string[] vistas)
+            {
+                foreach (Prisma[] predio in new[] { elementos, Refletido(elementos) })
+                {
+                    AssertVao(predio, (_, __, donos) => Assert.Equal(new[] { "banheiro" }, donos));
+                    AssertVistas(predio, vistas);
+                }
+            }
+            // Um bloco de 827 mm, com os 227 do canto atrás de um pilar: dos 16 raios da frente, 12 chegam ao banheiro.
+            Assertar(Com(Parede(40, 923, 2430, 1750, 2550), Pilar(1, 1523, 1900, 1750, 2430)), "banheiro 0 740.25", "fora 150 947");
+            // Bem na linha de um raio, a face de um pilar às costas: dos 16, só 11 chegam ao lado de fora.
+            Assertar(Com(Parede(40, 950, 2430, 1750, 2550), Pilar(1, 1525, 2550, 1900, 3050)), "banheiro 0 920", "fora 150 670");
         }
 
         [Fact]

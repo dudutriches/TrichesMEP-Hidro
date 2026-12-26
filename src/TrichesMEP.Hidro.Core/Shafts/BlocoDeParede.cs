@@ -52,21 +52,27 @@ namespace TrichesMEP.Hidro.Core.Shafts
             {
                 cancelar.ThrowIfCancellationRequested();
                 IReadOnlyList<LocalDeShaft> lados = Lados(parede);
-                VaoFechado bloco = lados == null ? null
+                // O revestimento do pilar tem as medidas de um bloco, e ali não passa tubo.
+                bool naEstrutura = lados != null && malha.Barreiras.Any(b => b.Regiao.Cobre(lados[0].Centro, Medida.Epsilon) &&
+                    (b.Categoria == CategoriaDoPrisma.Pilar || b.Categoria == CategoriaDoPrisma.ParedeEstrutural));
+                VaoFechado bloco = lados == null || naEstrutura ? null
                     : new BlocoDeParede(malha, lados, comTubo, ambiente).ComDonos(queVe);
                 if (bloco != null) yield return bloco;
             }
         }
 
         /// <summary>O retângulo da parede na direção da face mais comprida, de frente para cada lado: primeiro o dessa face, que é a
-        /// primeira do contorno entre as que empatam a 1 mm. Nulo quando ele não tem as medidas de um bloco.</summary>
+        /// primeira, do começo do contorno em sentido anti-horário, entre as que empatam a 1 mm. Nulo quando ele não tem as medidas
+        /// de um bloco.</summary>
         private static IReadOnlyList<LocalDeShaft> Lados(Prisma parede)
         {
             List<Ponto> contorno = parede.Regiao.Contorno.ToList();
             List<FaceDeApoio> faces = FaceDeApoio.De(parede).ToList();
             double maiorMm = faces.Max(f => f.ComprimentoMm);
+            int sentido = AreaComSinalMm2(contorno) < 0 ? -1 : 1; // o contorno pode vir nos dois
+            int Ordem(FaceDeApoio face) => (sentido * contorno.IndexOf(face.Inicio) + contorno.Count) % contorno.Count;
             Ponto direcao = faces.Where(f => Medida.SemRuido(maiorMm - f.ComprimentoMm) <= MedidaDoVao.EmpateDasFacesMm)
-                .OrderBy(f => contorno.IndexOf(f.Inicio)).First().Direcao;
+                .OrderBy(Ordem).First().Direcao;
             var aoLongo = Extensao(contorno, direcao);
             var atravessado = Extensao(contorno, Perpendicular(direcao));
             double comprimentoMm = Medida.SemRuido(TamanhoMm(aoLongo)), espessuraMm = Medida.SemRuido(TamanhoMm(atravessado));
@@ -129,12 +135,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 .DefaultIfEmpty(AmbientesDoPavimento.Nenhum).First();
         }
 
-        /// <summary>O ambiente adiante deste ponto, a 20 mm da frente. A parede fina não o tapa; a barreira, sim.</summary>
+        /// <summary>O ambiente adiante deste ponto, a 20 mm da frente. A parede fina que acaba antes de 80 mm não o tapa; a barreira,
+        /// sim.</summary>
         private int AFrente(Ponto ponto, Ponto paraFora)
         {
             for (double mm = DaFaceMm; mm < AtravesDaParedeFinaMm && Livre(ponto) && Toca(_paredesFinas, ponto); mm += PassoMm)
                 ponto = Somar(ponto, paraFora, PassoMm);
-            RegiaoDaMalha regiao = Livre(ponto) ? _malha.Perto(ponto) : null;
+            RegiaoDaMalha regiao = Livre(ponto) && !Toca(_paredesFinas, ponto) ? _malha.Perto(ponto) : null;
             return regiao == null ? AmbientesDoPavimento.Nenhum : _ambiente(regiao);
         }
 

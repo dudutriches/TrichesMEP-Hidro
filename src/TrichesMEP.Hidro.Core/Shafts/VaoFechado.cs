@@ -58,7 +58,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private const double DentroDoVaoMm = 1; // de onde o raio parte, para contar a face em que ele entra
         // Os raios fogem da medida redonda, em décimos de milímetro também: rente a uma face, o ruído é que diria se batem nela.
         private const double ForaDoRedondoMm = 2.17 * Tolerancia;
-        private const double EntreRaiosMm = 50, DaPontaMm = 25;
+        private const double EntreRaiosMm = 50;
         private const double ParedeMaximaMm = 400, EntreCamadasMm = MalhaDePlanta.CelulaMm; // ali não cabe ambiente
         private const double EmpateNaParedeMm = 20;
 
@@ -194,8 +194,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return (menorMm, faces.FirstOrDefault(f => Medida.SemRuido(f.Mm - menorMm) <= EmpateDasFacesMm).De);
         }
 
-        /// <summary>Os raios que saem do lugar, um a cada 50 mm de cada lado: a parede que cada um atravessa, o trecho do lado que é
-        /// dele e onde ele sai da parede. Com mais de 400 mm dela, o raio não vem.</summary>
+        /// <summary>Os raios que saem do lugar: a parede que cada um atravessa, o trecho do lado que é dele e onde ele sai da parede.
+        /// Cada lado se divide em partes iguais, de 50 mm ou mais, com um raio no meio de cada uma: contados de uma ponta, eles
+        /// mudariam no prédio espelhado. Com mais de 400 mm de parede, o raio não vem.</summary>
         /// <param name="dentroMm">Quanto para dentro do lado cada um parte.</param>
         /// <param name="noVao">O espaço livre antes da parede ainda é do vão neste ponto.</param>
         internal static IEnumerable<(Ponto ParaFora, double ParedeMm, double TrechoMm, Ponto Saida)> Raios(
@@ -209,14 +210,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 Ponto de = cantos[i], ate = cantos[(i + 1) % cantos.Count];
                 Ponto aoLongo = Unitario(Vetor(de, ate)).Value, paraFora = Unitario(Vetor(cantos[(i + 3) % cantos.Count], de)).Value;
                 double ladoMm = Medida.SemRuido(Medida.Horizontal(de, ate));
-                for (double posicaoMm = DaPontaMm; posicaoMm < ladoMm; posicaoMm += EntreRaiosMm)
+                int partes = Math.Max(1, (int)(ladoMm / EntreRaiosMm));
+                for (int parte = 0; parte < partes; parte++)
                 {
-                    Ponto partida = Somar(Somar(de, aoLongo, posicaoMm + ForaDoRedondoMm), paraFora, -dentroMm);
+                    double foraDoRedondoMm = 2 * parte + 1 < partes ? -ForaDoRedondoMm : ForaDoRedondoMm; // para a ponta mais próxima
+                    Ponto partida = Somar(Somar(de, aoLongo, (parte + 0.5) / partes * ladoMm + foraDoRedondoMm), paraFora, -dentroMm);
                     var (paredeMm, saidaMm) = Atravessar(paredes, partida, paraFora, noVao);
                     if (Medida.SemRuido(paredeMm) > ParedeMaximaMm) continue;
-                    double ateAPontaMm = ladoMm - posicaoMm; // o último raio vale por toda ela
-                    yield return (paraFora, paredeMm, ateAPontaMm > EntreRaiosMm ? EntreRaiosMm : DaPontaMm + ateAPontaMm,
-                        Somar(partida, paraFora, saidaMm));
+                    yield return (paraFora, paredeMm, ladoMm / partes, Somar(partida, paraFora, saidaMm));
                 }
             }
         }

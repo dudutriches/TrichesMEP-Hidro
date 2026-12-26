@@ -61,12 +61,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private static bool Envolve(RegiaoEmPlanta fora, RegiaoEmPlanta laco) =>
             laco.Contorno.All(ponto => fora.Cobre(ponto, Tolerancia));
 
-        internal static double AreaMm2(IReadOnlyList<Ponto> laco)
+        internal static double AreaMm2(IReadOnlyList<Ponto> laco) => Math.Abs(AreaComSinalMm2(laco));
+
+        /// <summary>Negativa em sentido horário.</summary>
+        internal static double AreaComSinalMm2(IReadOnlyList<Ponto> laco)
         {
             double areaDupla = 0;
             for (int i = 1; i + 1 < laco.Count; i++)
                 areaDupla += Cross(Vetor(laco[0], laco[i]), Vetor(laco[0], laco[i + 1]));
-            return Math.Abs(areaDupla) / 2;
+            return areaDupla / 2;
         }
 
         /// <summary>Os cantos do menor contorno convexo em volta dos pontos. Só eles decidem o retângulo, e a vaga que traz o

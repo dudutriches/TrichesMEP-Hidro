@@ -123,14 +123,21 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Fact]
         public void AFrenteEADaPrimeiraFaceComprida()
         {
-            // Os dois lados servem. As faces de 799,5 e de 800 empatam; as de 798 e de 800, não.
-            Prisma[] ComContorno(params (double X, double Y)[] contorno) => Com(AoNorte().Concat(new[]
+            // Os dois lados servem. O mesmo contorno em sentido horário, a partir do mesmo vértice, dá a mesma resposta.
+            void Assertar((double X, double Y)[] donos, params (double X, double Y)[] contorno)
             {
-                Parede(12, 0, 2550, 700, 2700), Parede(41, 1500, 2450, 1750, 2600), Bloco(contorno),
-            }).ToArray());
-            AssertUm(ComContorno((1500, 2700), (700, 2700), (700, 2450), (1500, 2450)), 800, 250, 1100, 2575, Norte, Banheiro);
-            AssertUm(ComContorno((700.5, 2450), (1500, 2450), (1500, 2700), (700, 2700)), 800, 250, 1100, 2575, Banheiro, Norte);
-            AssertUm(ComContorno((702, 2450), (1500, 2450), (1500, 2700), (700, 2700)), 800, 250, 1100, 2575, Norte, Banheiro);
+                foreach (var volta in new[] { contorno, contorno.Take(1).Concat(contorno.Skip(1).Reverse()).ToArray() })
+                    AssertUm(Com(AoNorte().Concat(new[]
+                    {
+                        Parede(12, 0, 2550, 700, 2700), Parede(41, 1500, 2450, 1750, 2600), Bloco(volta),
+                    }).ToArray()), 800, 250, 1100, 2575, donos);
+            }
+            (double X, double Y)[] doNorte = { Norte, Banheiro }, doBanheiro = { Banheiro, Norte };
+            Assertar(doNorte, (1500, 2700), (700, 2700), (700, 2450), (1500, 2450));
+            Assertar(doBanheiro, (700, 2700), (700, 2450), (1500, 2450), (1500, 2700)); // o primeiro lado é o curto
+            // As faces de 799,5 e de 800 empatam; as de 798 e de 800, não.
+            Assertar(doBanheiro, (700.5, 2450), (1500, 2450), (1500, 2700), (700, 2700));
+            Assertar(doNorte, (702, 2450), (1500, 2450), (1500, 2700), (700, 2700));
         }
 
         [Fact]
@@ -142,8 +149,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
-        public void BlocoQueEntraNaParede() => // 30 mm: do fundo dele ao lado de fora, sobram 120
-            AssertVistas(Com(Bloco(950, 2460, 1750, 2580)), (Banheiro, 0, 920), (LadoDeFora, 120, 920));
+        public void BlocoQueEntraNaParede() => // 30 mm: do fundo dele ao lado de fora, sobram 120. Da ponta, só um dos dois raios sai
+            AssertVistas(Com(Bloco(950, 2460, 1750, 2580)), (Banheiro, 0, 860), (LadoDeFora, 120, 920));
 
         [Fact]
         public void AmbientePequenoComPortaTambemEDono()
@@ -161,10 +168,13 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             AmbientesDoPavimento ComFresta(double larguraMm) => Ambientes(Com(Bloco(),
                 Parede(41, 930 - larguraMm, 2280, 950 - larguraMm, 2550), Parede(42, 950 - larguraMm, 2280, 970, 2300),
                 Parede(43, 950, 2300, 970, 2430)));
-            AmbientesDoPavimento estreita = ComFresta(90);
-            Assert.Equal(new[] { false, true }, estreita.Vaos.Select(v => v.Cheio));
-            AssertBloco(estreita, estreita.Vaos[1], 800, 120, 1350, 2490, Banheiro);
-            Assert.False(Assert.Single(ComFresta(110).Vaos).Cheio);
+            foreach (double larguraMm in new[] { 90, 101 })
+            {
+                AmbientesDoPavimento estreita = ComFresta(larguraMm);
+                Assert.Equal(new[] { false, true }, estreita.Vaos.Select(v => v.Cheio));
+                AssertBloco(estreita, estreita.Vaos[1], 800, 120, 1350, 2490, Banheiro);
+            }
+            foreach (double larguraMm in new[] { 102, 110 }) Assert.False(Assert.Single(ComFresta(larguraMm).Vaos).Cheio);
         }
 
         [Fact]
@@ -185,6 +195,16 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void VaoNaFrenteNaoContaComoAmbiente()
+        {
+            // De 600 × 120, na frente de 12 das 16 amostras.
+            VaoFechado vao = Assert.Single(Ambientes(Com(Bloco(), Parede(41, 1150, 2260, 1750, 2310),
+                Parede(42, 1100, 2260, 1150, 2430))).Vaos);
+            Assert.False(vao.Cheio);
+            Assert.Equal((600, 120), (Math.Round(vao.Lugar.Dimensoes.LarguraMm, 3), Math.Round(vao.Lugar.Dimensoes.ProfundidadeMm, 3)));
+        }
+
+        [Fact]
         public void PontaFechadaNaoServe()
         {
             AssertNenhum(Com(Bloco(), Parede(41, 810, 1500, 880, 2550))); // a face a 70 mm da ponta
@@ -201,6 +221,10 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             AssertNenhum(Com(Bloco(), Parede(12, 0, 2550, 900, 2700), Porta(31, 900, 2550, 1900, 2700, fundoMm: 1100)));
             AssertUm(Com(Bloco(), Parede(12, 0, 2550, 900, 2700), Pilar(1, 900, 2550, 1900, 2700)), 800, 120, 1350, 2490, Banheiro);
         }
+
+        [Fact]
+        public void ParedeFinaNaoServeDeEncosto() => // atrás dela, ainda são 170 mm livres até a parede do norte
+            AssertNenhum(Com(Bloco(950, 2200, 1750, 2320), Parede(41, 950, 2320, 1750, 2380)));
 
         [Fact]
         public void DoisTercosDasAmostrasBastam()
@@ -290,8 +314,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         {
             AssertUm(Com(Bloco(), Parede(41, 950, 2370, 1750, 2430)), 800, 120, 1350, 2490, Banheiro);
             AssertNenhum(Com(Bloco(), Parede(41, 950, 2360, 1750, 2430)));
-            // Só até 80 mm da frente: a mesma a 20 mm dela e duas, uma na outra.
-            AssertUm(Com(Bloco(), Parede(41, 950, 2350, 1750, 2410)), 800, 120, 1350, 2490, Banheiro);
+            // Só até 80 mm da frente: a 20 mm dela, a de 50 mm acaba antes e a de 60, não. Nem duas, uma na outra.
+            AssertUm(Com(Bloco(), Parede(41, 950, 2360, 1750, 2410)), 800, 120, 1350, 2490, Banheiro);
+            AssertNenhum(Com(Bloco(), Parede(41, 950, 2350, 1750, 2410)));
             AssertNenhum(Com(Bloco(), Parede(41, 950, 2370, 1750, 2430), Parede(42, 950, 2310, 1750, 2370)));
         }
 
@@ -331,6 +356,16 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
         [Fact]
         public void PilarNaoEBloco() => AssertNenhum(Com(Pilar(1, 950, 2430, 1750, 2550)));
+
+        [Fact]
+        public void ParedeEmCimaDeEstruturaNaoEBloco()
+        {
+            AssertNenhum(Com(Bloco(), Pilar(1, 950, 2430, 1750, 2550)));
+            AssertNenhum(Com(Bloco(), PredioFicticio.Bloco("Parede 1 (EST)", CategoriaDoPrisma.ParedeEstrutural, 950, 2430, 1750, 2550,
+                NivelMm, NivelMm + 2850)));
+            AssertNenhum(Com(Bloco(), Pilar(1, 1250, 2430, 1450, 2550)));
+            AssertUm(Com(Bloco(), Pilar(1, 950, 2430, 1150, 2550)), 800, 120, 1350, 2490, Banheiro); // não chega ao centro
+        }
 
         [Theory]
         [InlineData(30, 0)]
