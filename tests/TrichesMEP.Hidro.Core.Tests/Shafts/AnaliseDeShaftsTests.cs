@@ -574,6 +574,15 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void SoQuemTemDescidaENaoChegaVaiParaTras()
+        {
+            LocalAnalisado chega = ComDescida(SituacaoDaDescida.ChegaAoFim, 9000, 5),
+                naoDesce = ComDescida(SituacaoDaDescida.NaoDesce, 1000, 90, vencidos: 0),
+                semDescida = ComRota(9500, 5);
+            Assert.Equal(new[] { chega, semDescida, naoDesce }, AnaliseDeShafts.Ordenar(new[] { naoDesce, semDescida, chega }));
+        }
+
+        [Fact]
         public void ForroContinuaVindoAntesDaDescida()
         {
             LocalAnalisado cabeEPara = ComDescida(SituacaoDaDescida.Para, 9000, 5),
