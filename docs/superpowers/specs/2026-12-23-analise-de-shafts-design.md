@@ -284,7 +284,7 @@ O repositório é público: código, testes e documentos não citam cliente nem 
 - A frente da porta também vale do outro lado de uma parede vizinha, e a folga até a estrutura de baixo é uma conta na largura e outra na profundidade. As duas descartam locais a mais, do lado seguro.
 - A sobra não conta os 50 mm de folga sob o tubo que a montagem costuma pedir.
 - Passagem sem porta não é lida: uma sugestão pode estreitá-la. Modelo genérico fora da EST também não; em "ARQ e EST", a fonte ganha um aviso. O forro que o IFC traz como revestimento genérico fica de fora, e a janela pede o pé-direito.
-- Com o pé-direito informado, a fresta sem forro e sem parede modelada entre dois forros lidos conta com o informado. Quando ele é o mais alto, a sobra sai menor do que é, do lado seguro.
+- Com o pé-direito informado, a fresta sem forro e sem parede modelada entre dois forros lidos conta com o informado. Quando ele é o mais alto, a sobra sai menor do que é, do lado seguro. Se há parede ou pilar em cima, a conta só olha nos centros das células: a quina de parede que o tubo corta entre dois centros não puxa o forro lido do outro lado dela.
 - Porta sem sólido e vaga sem sólido entram pela caixa do elemento. Giradas, saem maiores do que são.
 - Porta de batente com até 50 mm, entre bonecas mais curtas que a espessura da parede e junto a um canto quadrado mais grosso, sai com o vão da guarnição, para mais. Janela de quadro com menos de 40 mm, e porta de batente com menos de 40 mm, só com montantes e de folha aberta, podem sair com o vão em outra parede.
 - Escada antiga, por croqui, ou que o IFC traz num volume só entra com o poço dentro.
