@@ -13,12 +13,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <param name="trecho2">Nulo sem destino e no local reprovado.</param>
         /// <param name="avisos">Os da verificação e os da análise.</param>
         /// <param name="redes">Quantas seguem até o destino, cada uma com um tubo no trecho 2.</param>
+        /// <param name="descida">Nula com destino, sem a saída do esgoto informada e no local reprovado.</param>
         public LocalAnalisado(LocalDeShaft local, VerificacaoDoLocal verificacao, IReadOnlyList<Rota> trecho1, Rota trecho2,
-            IReadOnlyList<string> avisos, int redes)
+            IReadOnlyList<string> avisos, int redes, DescidaReta descida = null)
         {
-            if (verificacao.Motivo != MotivoDeDescarte.Nenhum && (trecho1.Count > 0 || trecho2 != null))
-                throw new ArgumentException("O local reprovado não tem rota.");
-            Local = local; Verificacao = verificacao; Trecho2 = trecho2; _redes = redes;
+            if (verificacao.Motivo != MotivoDeDescarte.Nenhum && (trecho1.Count > 0 || trecho2 != null || descida != null))
+                throw new ArgumentException("O local reprovado não tem rota nem descida.");
+            Local = local; Verificacao = verificacao; Trecho2 = trecho2; Descida = descida; _redes = redes;
             Trecho1 = trecho1.ToList().AsReadOnly(); Avisos = avisos.ToList().AsReadOnly();
             List<Rota> rotas = trecho2 == null ? Trecho1.ToList() : Trecho1.Append(trecho2).ToList();
             if (rotas.Count > 0) ComprimentoMm = Trecho1.Sum(r => r.ComprimentoMm) + redes * (trecho2?.ComprimentoMm ?? 0);
@@ -41,11 +42,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>De todos os trechos, sem repetir.</summary>
         public IReadOnlyList<string> Vigas { get; }
         public IReadOnlyList<string> Travessias { get; }
+        /// <summary>Até onde as prumadas descem retas neste lugar.</summary>
+        public DescidaReta Descida { get; }
         /// <summary>Passou na geometria e tem todas as rotas com queda, mesmo que o forro tenha de baixar.</summary>
         public bool Viavel => Verificacao.Motivo == MotivoDeDescarte.Nenhum;
 
         internal LocalAnalisado ComoInserido(string codigo) =>
-            new LocalAnalisado(Local, Verificacao.ComoInserido(codigo), Trecho1, Trecho2, Avisos, _redes);
+            new LocalAnalisado(Local, Verificacao.ComoInserido(codigo), Trecho1, Trecho2, Avisos, _redes, Descida);
     }
 
     public sealed class ResultadoDaAnalise

@@ -181,6 +181,26 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal(OrigemDaMedida.Ausente, a.FundoDaLaje(Em(2001, 2500)).Origem);
         }
 
+        /// <summary>O forro lido, com o topo em 2550, acaba em x = 5000. O informado tem 50 mm de espessura, e o tubo a 50 mm do lido
+        /// ainda o alcança.</summary>
+        [Theory]
+        [InlineData(2550, 2600, OrigemDaMedida.Informada)]
+        [InlineData(2450, 2550, OrigemDaMedida.Lida)]
+        public void NaBordaDoForroLidoValeOMaisAltoDosDois(double peDireitoMm, double topoMm, OrigemDaMedida origem)
+        {
+            AlturasDoPavimento a = Informar(PredioFicticio.Com(Forro("F1", 0, 5000, 2500)), peDireitoMm);
+            AssertMedida(topoMm, origem, a.TopoDoForro(Em(5050), 85));
+            AssertMedida(peDireitoMm + 50, OrigemDaMedida.Informada, a.TopoDoForro(Em(5050)));
+        }
+
+        [Fact]
+        public void PeDireitoDaFaixaEstreitaSemForroEhOInformado()
+        {
+            // A última amostra, em x = 9750, fica a 50 mm do forro lido.
+            AssertFaixa(2500, 2600, OrigemDaMedida.Informada,
+                Informar(PredioFicticio.Com(Forro("F1", 0, 9700, 2500)), peDireitoMm: 2600).PeDireito);
+        }
+
         [Fact]
         public void AlcanceEnxergaODegrauDaLaje()
         {
