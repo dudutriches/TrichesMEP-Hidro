@@ -277,6 +277,28 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void NaSaidaDaPrumadaARotaNaoSaiDoEdificio()
+        {
+            // A quina de fora da laje em L fica em (4000, 3000). Da prumada ao centro em (4150, 2950), a reta tem 433 mm e correria 210
+            // fora dela. Por dentro, são 57 mm até (3950, 3350), 400 até a outra ala e 4100 ao longo dela.
+            var laje = new Prisma("L1", CategoriaDoPrisma.Laje, RegiaoDe(PredioFicticio.EmLSemLaje(), "A1"), 3000, 3150);
+            BuscaDeRotas busca = Buscar(PredioFicticio.Com(laje), Em(3910, 3310));
+            Assert.Equal(4556.57, RotaDe(busca.Ate(Celula(8050, 2950))).ComprimentoMm, 2);
+        }
+
+        [Fact]
+        public void PrumadaForaDaLajeSoViraSobEla()
+        {
+            // Desce a 300 mm da fachada, entre duas paredes que acabam a 200 dela. O tubo segue reto até a laje e vira ali: 300 mm, mais
+            // 71 até o centro em (50, 950) e 2 m dali ao shaft. Se virasse 50 mm antes, a rota teria 9 mm a menos.
+            PavimentoLido pavimento = PredioFicticio.Com(
+                Bloco("E1", CategoriaDoPrisma.ParedeEstrutural, -600, 1060, -200, 1200, 0),
+                Bloco("E2", CategoriaDoPrisma.ParedeEstrutural, -600, 800, -200, 940, 0));
+            Rota rota = RotaDe(Buscar(pavimento, Em(-300)).Ate(Celula(2050, 950)));
+            Assert.Equal(2370.71, rota.ComprimentoMm, 2);
+        }
+
+        [Fact]
         public void LajeEmPaineisNaoBloqueia() =>
             Assert.Equal(new[] { "V1" }, RotaDe(Rotear(PredioFicticio.LajeEmPaineis(), A, B)).Vigas);
 

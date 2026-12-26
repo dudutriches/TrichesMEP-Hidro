@@ -29,7 +29,7 @@ Esc cancela o cálculo; sem cálculo, fecha a janela. Abrir outro comando do Hid
 - **Rota** soma o caminho de cada prumada até o shaft e, dali ao destino, um tubo por rede.
 - **Vigas** conta as vigas que descem abaixo da laje e sob as quais a rota passa; a viga no nível da laje, ou da laje mais baixa ao lado do tubo, não conta. **Paredes** conta as da arquitetura que ela atravessa.
 - **Sobra** é a menor distância entre o tubo, já com a queda, e o ponto mais baixo em que ele cabe sobre o forro.
-- **Forro mais baixo:** o tubo só passa se o forro baixar o valor mostrado, de até 30 cm. Na lista, a sobra aparece negativa. Esses locais vêm depois dos outros.
+- **Forro mais baixo:** pela rota calculada, o tubo só passa se o forro baixar o valor mostrado, de até 30 cm. Na lista, a sobra aparece negativa. Esses locais vêm depois dos outros.
 - **Situação** diz por que um **Meu ponto** foi reprovado. O que fazer aparece abaixo da lista, com a linha escolhida.
 - **Já inserido:** o lugar já tem um shaft sugerido, com o código dele.
 - **Não conferido:** a leitura do modelo ficou incompleta. O motivo aparece em **Resultado não conferido**, abaixo da lista, como um vínculo descarregado ou a falta de parede, porta e forro da arquitetura no pavimento. Prédio sem viga também sai assim: a leitura não sabe se a viga faltou, e quem confirma é você.

@@ -48,6 +48,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         private readonly GradeDeRotas _grade;
         private readonly Ponto _prumada;
+        private readonly bool _sobOTeto;
         private readonly double _raioMm, _alcanceMm;
         private readonly MedidaDeAltura _sobreOForro, _sobALaje;
         private readonly List<Obstaculo> _porPerto;
@@ -55,6 +56,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public SaidasDaPrumada(GradeDeRotas grade, Ponto prumada)
         {
             _grade = grade; _prumada = prumada; _raioMm = grade.DoTubo.RaioMm; _alcanceMm = grade.DoTubo.AlcanceMm;
+            _sobOTeto = grade.DoTubo.SobOTeto(prumada);
             _sobreOForro = grade.DoTubo.EixoSobreOForro(prumada); _sobALaje = grade.DoTubo.EixoSobALaje(prumada);
             _porPerto = grade.DoTubo.Todos.Where(o => o.Regiao.Cobre(prumada, LimiteMm + _alcanceMm)).ToList();
             Todas = Achar();
@@ -70,44 +72,6 @@ namespace TrichesMEP.Hidro.Core.Shafts
             {
                 double minimoMm = NaPrumadaMm(Todas.Count > 0 ? Todas[0].EixoMinimoMm : double.NegativeInfinity);
                 return !_porPerto.Any(o => o.EixoMaximoMm < minimoMm && !o.PassaPorCima(minimoMm) && o.Regiao.Cobre(_prumada, _alcanceMm));
-            }
-        }
-
-        /// <summary>De cada lado por onde o tubo sai, a célula mais próxima, mesmo sem queda. Outra do mesmo lado só entra quando
-        /// ele chega a ela com queda e nenhuma das já escolhidas a dispensa, como a que se afasta de uma viga ou de um forro
-        /// alto.</summary>
-        public IReadOnlyList<PartidaDoTubo> Escolher(double declividadePercentual)
-        {
-            var escolhidas = new List<PartidaDoTubo>();
-            foreach (List<PartidaDoTubo> lado in PorLado())
-            {
-                var comQueda = new List<Chegada>();
-                foreach (PartidaDoTubo partida in lado)
-                {
-                    Chegada chegada = partida.NaCelula(declividadePercentual);
-                    bool ganha = chegada.SobraMm >= 0 && !comQueda.Any(c => c.Dispensa(chegada));
-                    if (ganha || partida == lado[0]) escolhidas.Add(partida);
-                    if (ganha) comQueda.Add(chegada);
-                }
-            }
-            return escolhidas;
-        }
-
-        // São do mesmo lado as células ligadas umas às outras. Os dois lados de uma parede podem se ligar só bem longe dali.
-        private IEnumerable<List<PartidaDoTubo>> PorLado()
-        {
-            var restantes = new HashSet<int>(Todas.Select(p => p.Celula));
-            foreach (PartidaDoTubo primeira in Todas)
-            {
-                if (!restantes.Remove(primeira.Celula)) continue;
-                var lado = new List<int> { primeira.Celula };
-                for (int i = 0; i < lado.Count; i++)
-                    for (int direcao = 0; direcao < GradeDeRotas.Direcoes; direcao++)
-                    {
-                        int vizinha = _grade.Vizinha(lado[i], direcao);
-                        if (restantes.Remove(vizinha)) lado.Add(vizinha);
-                    }
-                yield return Todas.Where(p => lado.Contains(p.Celula)).ToList();
             }
         }
 
@@ -137,20 +101,19 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 .SelectMany(u => new[] { u.Value, new Ponto(-u.Value.Y, u.Value.X, 0) })
                 .SelectMany(u => new[] { u, new Ponto(-u.X, -u.Y, 0) });
             foreach (Ponto rumo in rumos.ToList())
-                for (double mm = PassoDaViradaMm; mm < LimiteMm; mm += PassoDaViradaMm)
-                {
-                    Ponto virada = Somar(_prumada, rumo, mm);
-                    if (_grade.DoTubo.SobOTeto(virada)) yield return virada;
-                }
+                for (double mm = PassoDaViradaMm; mm < LimiteMm; mm += PassoDaViradaMm) yield return Somar(_prumada, rumo, mm);
         }
 
-        /// <summary>Nula quando a célula é bloqueada, fica além do limite ou só tem passagem através de um obstáculo.</summary>
+        /// <summary>Nula quando a célula é bloqueada, fica além do limite ou só tem passagem através de um obstáculo ou por fora do
+        /// edifício.</summary>
         private PartidaDoTubo Ate(int celula, Ponto? virada)
         {
             if (!_grade.Livre(celula)) return null;
             Ponto centro = _grade.Centro(celula), fimDaReta = virada ?? centro;
             double distanciaMm = Medida.Horizontal(_prumada, fimDaReta) + Medida.Horizontal(fimDaReta, centro);
             if (distanciaMm > LimiteMm + Medida.Epsilon) return null;
+            // A reta entre dois pontos do edifício pode cortar uma reentrância dele. A prumada que está fora entra por onde der.
+            if ((_sobOTeto && !_grade.DoTubo.SobOTeto(_prumada, fimDaReta)) || !_grade.DoTubo.SobOTeto(fimDaReta, centro)) return null;
 
             List<Obstaculo> naReta = NoTrecho(_prumada, fimDaReta),
                 depois = virada.HasValue ? NoTrecho(fimDaReta, centro) : new List<Obstaculo>();

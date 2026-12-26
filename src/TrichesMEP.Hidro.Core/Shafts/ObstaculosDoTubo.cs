@@ -72,6 +72,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         public bool SobOTeto(Ponto ponto) => _pavimento.SobOTeto(ponto);
 
+        /// <summary>O trecho reto inteiro: entre duas pontas sob o teto cabe uma reentrância da fachada.</summary>
+        public bool SobOTeto(Ponto de, Ponto ate) => _pavimento.SobOTeto(new[] { de, ate, ate, de });
+
         /// <summary>O eixo mais baixo que o forro deixa no ponto.</summary>
         public MedidaDeAltura EixoSobreOForro(Ponto ponto)
         {
