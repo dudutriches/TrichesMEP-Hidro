@@ -33,13 +33,29 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>Do eixo X do modelo até a direção do local, em sentido anti-horário.</summary>
         public double GiroRadianos => Math.Atan2(Analisado.Local.Direcao.Y, Analisado.Local.Direcao.X);
 
-        /// <summary>Um por local, na mesma ordem. Um só sem laje por perto recusa todos, com <see cref="InvalidOperationException"/>
-        /// e o texto para o usuário.</summary>
+        /// <summary>Um por local, na mesma ordem. Um só sem laje por perto, ou no lugar de outro shaft, recusa todos, com
+        /// <see cref="InvalidOperationException"/> e o texto para o usuário.</summary>
         /// <param name="codigosEmUso">Os do projeto inteiro, em qualquer situação.</param>
+        /// <param name="existentes">Os do nível no momento da inserção, inclusive os que entraram depois da análise.</param>
         /// <param name="alturas">As que a análise mediu no pavimento dela.</param>
         public static IReadOnlyList<ShaftAInserir> Preparar(IReadOnlyList<LocalAnalisado> locais, IEnumerable<string> codigosEmUso,
-            AlturasDoPavimento alturas) => locais.Zip(CodigoDeShaft.Proximos(codigosEmUso, locais.Count),
+            IReadOnlyList<ShaftExistente> existentes, AlturasDoPavimento alturas)
+        {
+            for (int i = 0; i < locais.Count; i++) RecusarLugarRepetido(locais[i].Local, locais.Skip(i + 1), existentes);
+            return locais.Zip(CodigoDeShaft.Proximos(codigosEmUso, locais.Count),
                 (local, codigo) => new ShaftAInserir(local, codigo, alturas)).ToList();
+        }
+
+        // Só o mesmo lugar: quem compara alternativas pode pôr no modelo duas que se sobrepõem em parte.
+        private static void RecusarLugarRepetido(LocalDeShaft local, IEnumerable<LocalAnalisado> outros,
+            IReadOnlyList<ShaftExistente> existentes)
+        {
+            if (outros.FirstOrDefault(o => local.Coincide(o.Local.Retangulo)) is LocalAnalisado outro)
+                throw new InvalidOperationException($"{TextoDeShafts.DoLocal(local)} e {TextoDeShafts.DoLocal(outro.Local)} ficam no " +
+                    "mesmo lugar. Desmarque um dos dois.");
+            if (existentes.Any(s => s.Situacao != SituacaoDoShaft.Descartado && local.Coincide(s.Retangulo)))
+                throw new InvalidOperationException($"Já há um shaft no lugar de {TextoDeShafts.DoLocal(local)}. Analise de novo.");
+        }
 
         /// <summary>A família foi posta na base, a até 1 mm, e o eixo X dela segue a direção do local.</summary>
         public bool FicouEm(Ponto origemMm, Ponto eixoX) => Medida.Comprimento(Base, origemMm) <= ToleranciaMm &&

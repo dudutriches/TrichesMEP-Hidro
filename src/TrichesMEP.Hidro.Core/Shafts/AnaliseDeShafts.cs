@@ -329,7 +329,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         }
 
         // Percorre em ordem: do achado sai o que se sobrepõe a um já mantido, o segundo de cada face e o que passa do limite.
-        // O ponto do usuário fica sempre, mesmo reprovado. Os mantidos voltam na ordem da lista.
+        // O ponto do usuário fica sempre, mesmo reprovado, e dois no mesmo lugar dão uma linha só. Os mantidos voltam na ordem da lista.
         private static List<LocalAnalisado> ManterNaLista(IReadOnlyList<LocalAnalisado> ordenados, IReadOnlyList<ShaftExistente> existentes)
         {
             List<LocalDeShaft> viaveisDoUsuario = ordenados.Where(l => l.Viavel && l.Local.DoUsuario).Select(l => l.Local).ToList();
@@ -341,7 +341,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
             foreach (LocalAnalisado analisado in ordenados.OrderBy(l => l.Verificacao.JaInserido == null))
             {
                 LocalDeShaft local = analisado.Local;
-                if (local.DoUsuario) { mantidos.Add(analisado); continue; }
+                if (local.DoUsuario)
+                {
+                    if (!mantidos.Any(m => m.Local.DoUsuario && m.Local.Coincide(local.Retangulo))) mantidos.Add(analisado);
+                    continue;
+                }
                 if (!analisado.Viavel || achados.Count == LocaisNaLista || achados.Any(a => a.Sobrepoe(local.Retangulo))) continue;
                 // O que bate num shaft já inserido entra mesmo com a face ocupada e não a ocupa.
                 if (!inseridos.Any(s => local.Sobrepoe(s.Retangulo)) && !ocupadas.Add((local.Apoio, local.Face))) continue;

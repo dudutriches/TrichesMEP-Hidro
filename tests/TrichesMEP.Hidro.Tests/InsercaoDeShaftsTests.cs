@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.Shafts;
 using Xunit;
@@ -39,7 +41,8 @@ namespace TrichesMEP.Hidro.Tests
                 new Rota(new Ponto[0], 5000, 90, new string[0], new string[0]), new[] { "Do local." }, redes: 1);
             var resultado = new ResultadoDaAnalise(new[] { local }, new LocalAnalisado[0], new[] { "Pendência." }, new[] { "Da análise." },
                 new AlturasDoPavimento(pavimento, AlturasInformadas.Nenhuma), null);
-            ShaftAInserir shaft = ShaftAInserir.Preparar(resultado.Locais, new[] { "SH-01" }, resultado.AlturasDoAnalisado).Single();
+            ShaftAInserir shaft = ShaftAInserir.Preparar(resultado.Locais, new[] { "SH-01" }, pedido.Existentes,
+                resultado.AlturasDoAnalisado).Single();
 
             Dictionary<Guid, string> campos = Tipo("FamiliaShaft").GetFields(Interno).Where(c => c.FieldType == typeof(Guid))
                 .ToDictionary(c => (Guid)c.GetValue(null), c => c.Name);
@@ -56,6 +59,17 @@ namespace TrichesMEP.Hidro.Tests
         [Fact]
         public void SemNenhumMarcadoNadaSePerguntaAoRevit() =>
             Assert.Empty((IEnumerable<object>)Chamar("Inserir", null, null, null, new LocalAnalisado[0], null, null));
+
+        [Fact]
+        public void ConfereOsShaftsDoNivelNaHoraDeInserirAntesDeAbrirOGrupo()
+        {
+            string arquivo = Path.Combine(Repositorio.Raiz, "src", "TrichesMEP.Hidro", "Revit", "Shafts", "InsercaoDeShafts.cs");
+            string fonte = File.ReadAllText(arquivo);
+            int grupo = fonte.IndexOf("new TransactionGroup(", StringComparison.Ordinal);
+            Assert.True(grupo >= 0);
+            Assert.Contains("ShaftAInserir.Preparar(locais, codigosEmUso, FamiliaShaft.Existentes(doc, nivel),",
+                Regex.Replace(fonte.Substring(0, grupo), @"\s+", " "));
+        }
 
         private static Prisma Placa(string nome, CategoriaDoPrisma categoria, double fundoMm, double topoMm) => new Prisma(nome, categoria,
             new RegiaoEmPlanta(new[] { new Ponto(0, 0, 0), new Ponto(10000, 0, 0), new Ponto(10000, 8000, 0), new Ponto(0, 8000, 0) }),

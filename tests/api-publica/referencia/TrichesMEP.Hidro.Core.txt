@@ -1414,7 +1414,7 @@ TrichesMEP.Hidro.Core.Shafts.ShaftAInserir method public special System.Double g
 TrichesMEP.Hidro.Core.Shafts.ShaftAInserir method public special System.String get_Codigo()
 TrichesMEP.Hidro.Core.Shafts.ShaftAInserir method public special TrichesMEP.Hidro.Core.Geometria.Ponto get_Base()
 TrichesMEP.Hidro.Core.Shafts.ShaftAInserir method public special TrichesMEP.Hidro.Core.Shafts.LocalAnalisado get_Analisado()
-TrichesMEP.Hidro.Core.Shafts.ShaftAInserir method public static System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.ShaftAInserir] Preparar(System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.LocalAnalisado] locais, System.Collections.Generic.IEnumerable`1[System.String] codigosEmUso, TrichesMEP.Hidro.Core.Shafts.AlturasDoPavimento alturas)
+TrichesMEP.Hidro.Core.Shafts.ShaftAInserir method public static System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.ShaftAInserir] Preparar(System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.LocalAnalisado] locais, System.Collections.Generic.IEnumerable`1[System.String] codigosEmUso, System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.ShaftExistente] existentes, TrichesMEP.Hidro.Core.Shafts.AlturasDoPavimento alturas)
 TrichesMEP.Hidro.Core.Shafts.ShaftAInserir type sealed extends System.Object
 TrichesMEP.Hidro.Core.Shafts.ShaftExistente method public .ctor(System.String codigo, TrichesMEP.Hidro.Core.Shafts.SituacaoDoShaft situacao, System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Geometria.Ponto] retangulo)
 TrichesMEP.Hidro.Core.Shafts.ShaftExistente method public special System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Geometria.Ponto] get_Retangulo()

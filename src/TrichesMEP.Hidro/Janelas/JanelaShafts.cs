@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -194,6 +195,7 @@ namespace TrichesMEP.Hidro.Janelas
                 $"{_lista.Quantidade} {(_lista.Quantidade == 1 ? "local" : "locais")} na lista" +
                 (marcados == 0 ? "" : marcados == 1 ? ", 1 marcado" : $", {marcados} marcados") +
                 (_resultado.Conferido ? "." : ". Resultado não conferido: veja as pendências.") +
+                (_pontos > _resultado.Locais.Count(l => l.Local.DoUsuario) ? " Cliques de Meu ponto no mesmo lugar dividem a linha." : "") +
                 (_resultado.Avisos.Count == 0 ? "" : " Leia os avisos da análise, abaixo dos descartados."),
             _ => null, // a lista vazia já diz por quê
         };

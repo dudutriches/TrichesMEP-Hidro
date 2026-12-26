@@ -14,6 +14,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
     public sealed class ShaftAInserirTests
     {
         private static readonly string[] Nenhum = new string[0];
+        private static readonly ShaftExistente[] SemShaft = new ShaftExistente[0];
 
         private static AlturasDoPavimento Alturas(double? alturaAteALajeMm = null) => new AlturasDoPavimento(
             new PavimentoLido(12000, 15000, new[]
@@ -33,14 +34,15 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
         private static Ponto Direcao(double graus) => new Ponto(Math.Cos(graus * Math.PI / 180), Math.Sin(graus * Math.PI / 180), 0);
 
-        private static ShaftAInserir Preparar(LocalAnalisado local) => ShaftAInserir.Preparar(new[] { local }, Nenhum, Alturas()).Single();
+        private static ShaftAInserir Preparar(LocalAnalisado local, params ShaftExistente[] noModelo) =>
+            ShaftAInserir.Preparar(new[] { local }, Nenhum, noModelo, Alturas()).Single();
 
         [Fact]
         public void CadaLocalLevaOProximoCodigoLivreNaOrdemDaLista()
         {
             LocalAnalisado[] locais = { Local(9000, 1000), Local(6000, 7000), Local(8000, 4000) };
 
-            IReadOnlyList<ShaftAInserir> shafts = ShaftAInserir.Preparar(locais, new[] { "SH-01", "SH-03" }, Alturas());
+            IReadOnlyList<ShaftAInserir> shafts = ShaftAInserir.Preparar(locais, new[] { "SH-01", "SH-03" }, SemShaft, Alturas());
 
             Assert.Equal(locais, shafts.Select(s => s.Analisado));
             Assert.Equal(new[] { "SH-02", "SH-04", "SH-05" }, shafts.Select(s => s.Codigo));
@@ -68,7 +70,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         public void UmSemLajePorPertoRecusaTodosEDizQual()
         {
             var recusa = Assert.Throws<InvalidOperationException>(() => ShaftAInserir.Preparar(
-                new[] { Local(6000, 2000), Local(2500, 2500, "Pilar 2"), Local(8000, 4000) }, Nenhum, Alturas()));
+                new[] { Local(6000, 2000), Local(2500, 2500, "Pilar 2"), Local(8000, 4000) }, Nenhum, SemShaft, Alturas()));
 
             Assert.Equal("O shaft fica numa abertura a mais de 1 m da laje. Informe a altura até a laje e analise de novo. " +
                 "Local: Pilar 2, face sul.", recusa.Message);
@@ -76,7 +78,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
         [Fact]
         public void NaAberturaValeAAlturaInformada() => Assert.Equal(new[] { 2700.0, 2820 }, ShaftAInserir.Preparar(
-            new[] { Local(2500, 2500), Local(6000, 2000) }, Nenhum, Alturas(alturaAteALajeMm: 2700)).Select(s => s.AlturaMm));
+            new[] { Local(2500, 2500), Local(6000, 2000) }, Nenhum, SemShaft, Alturas(alturaAteALajeMm: 2700)).Select(s => s.AlturaMm));
 
         [Fact]
         public void OReprovadoNaoEntra() => Assert.Throws<ArgumentException>(() =>
@@ -88,6 +90,45 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         public void OJaInseridoNaoEntra(string codigo) => Assert.Throws<ArgumentException>(() => Preparar(new LocalAnalisado(
             Local(6000, 2000).Local, new VerificacaoDoLocal(MotivoDeDescarte.Nenhum, null, codigo, Nenhum), Local(6000, 2000).Trecho1,
             null, Nenhum, redes: 1)));
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(0.5)]
+        public void LugarRepetidoRecusaTodosEIdentificaOsDoisMarcados(double deslocamentoMm)
+        {
+            LocalAnalisado deCostas = Local(6000 + deslocamentoMm, 2000, "Pilar 2", graus: 180);
+            var recusa = Assert.Throws<InvalidOperationException>(() =>
+                ShaftAInserir.Preparar(new[] { Local(8000, 4000), Local(6000, 2000), deCostas }, Nenhum, SemShaft, Alturas()));
+
+            Assert.Equal("Pilar 1, face sul e Pilar 2, face norte ficam no mesmo lugar. Desmarque um dos dois.", recusa.Message);
+        }
+
+        [Theory]
+        [InlineData(SituacaoDoShaft.Sugerido)]
+        [InlineData(SituacaoDoShaft.Aprovado)]
+        public void OLugarDeUmShaftDoModeloNaoRecebeOutro(SituacaoDoShaft situacao)
+        {
+            LocalAnalisado local = Local(6000, 2000);
+
+            var recusa = Assert.Throws<InvalidOperationException>(() =>
+                Preparar(local, new ShaftExistente("SH-04", situacao, local.Local.Retangulo)));
+
+            Assert.Equal("Já há um shaft no lugar de Pilar 1, face sul. Analise de novo.", recusa.Message);
+        }
+
+        [Theory]
+        [InlineData(6100, 0)]
+        [InlineData(6000, 90)] // mesmo centro, mas o retângulo não é quadrado
+        public void OQueSoSeSobrepoeEOLugarDoDescartadoEntram(double x, double graus)
+        {
+            LocalAnalisado local = Local(6000, 2000), alternativa = Local(x, 2000, graus: graus);
+
+            Assert.Equal(2, ShaftAInserir.Preparar(new[] { local, alternativa }, Nenhum, new[]
+            {
+                new ShaftExistente("SH-01", SituacaoDoShaft.Descartado, local.Local.Retangulo),
+                new ShaftExistente("SH-02", SituacaoDoShaft.Sugerido, Local(6200, 2000).Local.Retangulo),
+            }, Alturas()).Count);
+        }
 
         [Theory]
         [InlineData(0)]

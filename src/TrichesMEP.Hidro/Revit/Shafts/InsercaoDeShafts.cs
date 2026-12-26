@@ -25,8 +25,9 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         {
             if (locais.Count == 0) return new ElementId[0];
             IEnumerable<string> codigosEmUso = FamiliaShaft.Instancias(doc).Select(FamiliaShaft.CodigoDe);
-            // Antes de abrir o grupo: o local sem laje por perto recusa todos.
-            IReadOnlyList<ShaftAInserir> shafts = ShaftAInserir.Preparar(locais, codigosEmUso, resultado.AlturasDoAnalisado);
+            // Antes de abrir o grupo, confira também os shafts que entraram depois da análise.
+            IReadOnlyList<ShaftAInserir> shafts = ShaftAInserir.Preparar(locais, codigosEmUso, FamiliaShaft.Existentes(doc, nivel),
+                resultado.AlturasDoAnalisado);
             var ids = new List<ElementId>(); // só eles atravessam o commit
             using (var grupo = new TransactionGroup(doc, Grupo))
             {

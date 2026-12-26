@@ -739,6 +739,25 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal(Caixas(Analisar(ComParedesEmT(NoCanto))).OrderBy(c => c), Caixas(resultado).OrderBy(c => c));
         }
 
+        [Theory]
+        [InlineData(5250, 4000, 5450, 4000, "5150 3895 5360 4105")] // na mesma face do pilar
+        [InlineData(2600, 2165, 2565, 2200, "2550 2150 2760 2360")] // no canto, cada clique junto de uma parede
+        [InlineData(2560, 3000, 2750, 3000, "2550 2895 2760 3105")] // no nicho, de costas um para o outro
+        public void DoisCliquesNoMesmoLugarDaoUmaLinha(double x, double y, double outroX, double outroY, string caixa)
+        {
+            // As paredes em T e outra a 210 mm da W2, a profundidade do shaft.
+            PavimentoLido predio = PredioFicticio.Com(GeradorDeCandidatosTests.W1(), GeradorDeCandidatosTests.W2(),
+                PredioFicticio.Bloco("W3", CategoriaDoPrisma.ParedeLeve, 2760, 2150, 2910, 5000, 0, 3000));
+            var cliques = new[] { new Ponto(x, y, 0), new Ponto(outroX, outroY, 0) };
+            LocalAnalisado unico = ViavelDoUsuario(Pedido(predio, prumadas: new[] { Prumada("A", 8000, 4000) }, usuario: cliques));
+
+            Assert.Equal(caixa, GeradorDeCandidatosTests.Caixa(unico.Local));
+        }
+
+        [Fact]
+        public void CliquesQueSoSeSobrepoemFicamOsDois() => Assert.Equal(2, Analisar(ComParedesEmT(new Ponto(1000, 1000, 0),
+            new Ponto(3500, 2255, 0), new Ponto(3600, 2255, 0))).Locais.Count(l => l.Local.DoUsuario && l.Viavel));
+
         [Fact]
         public void PontoDoUsuarioReprovadoFicaNaLista()
         {

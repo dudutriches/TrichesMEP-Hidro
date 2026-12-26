@@ -1182,6 +1182,19 @@ namespace TrichesMEP.Hidro.Tests
         });
 
         [Fact]
+        public void CliquesNoMesmoLugarDizemQueDividemALinha() => NaJanela(janela =>
+        {
+            var ponto = new LocalDeShaft(new Ponto(1000, 0, 0), new Ponto(1, 0, 0), new DimensoesDoShaft(210, 210), "Pilar 1", 0, true);
+            ResultadoDaAnalise comUmPonto = Resultado(new[] { Viavel(ponto, 8, 150, 0, 0), Viavel("Pilar 2") });
+            janela.Chamar("MostrarPontos", 2);
+            janela.Mostrar(comUmPonto);
+            Assert.Contains("2 locais na lista. Cliques de Meu ponto no mesmo lugar dividem a linha.", janela.Texto);
+            janela.Chamar("MostrarPontos", 1);
+            janela.Mostrar(comUmPonto);
+            Assert.DoesNotContain("dividem a linha", janela.Texto);
+        });
+
+        [Fact]
         public void MilDescartadosAparecemEmMenosDeMeioSegundo() => NaJanela(janela =>
         {
             var grupo = Janela.Todos<Expander>(janela.Raiz).Single();
