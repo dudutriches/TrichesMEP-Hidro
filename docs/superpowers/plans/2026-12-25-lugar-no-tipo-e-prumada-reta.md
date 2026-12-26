@@ -682,7 +682,7 @@ public static class VidroDeBox
   4. Sem lugar no caminho, e no clique em cima de parede ou de vão, que não tem caminho: o ponto mais próximo da região do centro, se ele está livre e fora de vão; senão, o do ambiente mais próximo; senão, o de `Fora`. Sempre a até 400 mm e levado 20 mm para dentro; sem nenhum, `Nenhum`.
   5. O ambiente devolvido é o da região em que o ponto parou, e quem recebe o ponto não chama `De` de novo.
   O aparelho encostado tem o ponto na face da parede, e a face tanto pode contar como livre quanto como parede, conforme o giro da planta. Há corpo que atravessa parede: chuveiro de parede com o braço dentro do forro de 20 mm ou cruzando o shaft. O lugar mais próximo do ponto, em vez do caminho pelo corpo, punha esses aparelhos atrás do forro ou no cômodo vizinho.
-- **`VidroDeBox`:** o painel a até 1000 mm de uma peça `Chuveiro` sai de `PortaOuJanela` e volta como peça `Box` quando, numa malha de 6 × 6 m em volta do chuveiro, os dois lados dele (50 mm além de cada face, no meio) caem na mesma região, ou a região do chuveiro não encosta em nenhuma porta que não seja painel. Região que chega à borda da malha local conta como com porta. Sem chuveiro a até 1 m, nada é calculado.
+- **`VidroDeBox`:** o painel a até 1000 mm de uma peça `Chuveiro` sai de `PortaOuJanela` e volta como peça `Box` quando, numa malha de 6 × 6 m em volta do chuveiro, os dois lados dele (50 mm além de cada face, no meio) caem na mesma região, ou a região do chuveiro, de um dos lados dele, não encosta em nenhuma porta que não seja painel. Região que chega à borda da malha local conta como com porta. O painel que dá para fora continua janela, também dentro do box fechado: quando a região do outro lado chega à borda da malha local, vale a do pavimento inteiro, e quem chega à borda dela está fora. Essa malha só é montada nesse caso, uma vez por pavimento. Sem chuveiro a até 1 m, nada é calculado.
 
 - [ ] **Step 1: testes que falham**
 
@@ -714,6 +714,7 @@ Prédio: o Tipo 3 da torre, com `perto` em (1400, 2400), salvo onde a tabela diz
 | `PainelQueNaoSeparaEBox` | painel a 900 mm do chuveiro, com passagem ao lado | sai dos vãos e entra como `Box` |
 | `PainelQueFechaSoOChuveiroEBox` | painéis fechando 900 × 900 mm em volta do chuveiro, sem porta | `Box` |
 | `JanelaDoBanheiroContinuaJanela` | painel na fachada, a 600 mm do chuveiro; painel entre dois ambientes com porta | nada muda |
+| `PainelDeFachadaNoBoxContinuaJanela` | box fechado por dois painéis e um terceiro na fachada, em banheiro com porta, de 2 m e de 5 m de comprimento | os dois viram `Box`; o da fachada continua janela |
 | `PainelLongeDoChuveiroNaoEOlhado` | a 1001 mm | nada muda |
 
 - [ ] **Step 2:** rodar o filtro. Esperado: falha de compilação.
