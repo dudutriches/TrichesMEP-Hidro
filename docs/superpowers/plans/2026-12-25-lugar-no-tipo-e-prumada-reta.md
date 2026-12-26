@@ -48,7 +48,8 @@
 | Bloco de parede | contorno com 95% ou mais do retângulo; 400 mm ou mais × 101,6 mm ou mais, até 0,35 m² |
 | Lado do bloco que serve | 2/3 ou mais das amostras, uma a cada 50 mm, 20 mm fora da face, na frente e nas costas; ponta: 70 mm além dela, a 20 e a 80 mm atrás da frente; livre é a mais de 1 mm |
 | Bloco que é o próprio shaft, na descida | parede inteira dentro do retângulo dele crescido 50 mm |
-| Dono do vão | espessura até 400 mm, raio a cada 50 mm, ambiente de mais de 0,5 m²; empate de 20 mm na parede e de 50 mm no trecho visto |
+| Dono do vão | espessura até 400 mm, raio a cada 50 mm, ambiente de mais de 0,5 m²; empate de 20 mm na parede; nele, é dono também quem vê 2/3 ou mais do maior trecho (até a Tarefa 7b, 50 mm no trecho) |
+| Vão do ambiente ao lado | trecho visto de 100 mm ou mais; parede até 20 mm mais grossa que a do dono, ou aparelho ou louça do dono a até 2000 mm do vão |
 | Canto | a até 3000 mm; quinas a menos de 200 mm são a mesma; outro canto a até 1000 mm |
 | Ponta que encosta | três pontos, a −0,4, 0 e +0,4 da profundidade, 10 mm além da ponta, dentro da parede ou a até 1 mm dela |
 | Frente de porta e janela no tipo | 20 mm a menos em cada ponta da largura |
@@ -665,22 +666,33 @@ Prédio: o Tipo 3 da torre, com `perto` em (1400, 2400), salvo onde a tabela diz
 - [ ] **Step 4:** rodar o filtro. Esperado: tudo passa.
 - [ ] **Step 5:** suíte, API, arquitetura e commit `feat(shafts): ambientes, vãos fechados e vidro de box`.
 
-### Task 7b: O shaft que a arquitetura desenha cheio
+### Task 7b: Quem vê o vão e o shaft que a arquitetura desenha cheio
 
-**Files:** Create `BlocoDeParede.cs`; Modify `AmbientesDoPavimento.cs`, `VaoFechado.cs`, `BarreiraDaDescida.cs`; Test `BlocoDeParedeTests.cs`, `DescidaRetaTests.cs`.
+**Files:** Create `BlocoDeParede.cs`; Modify `AmbientesDoPavimento.cs`, `VaoFechado.cs`, `BarreiraDaDescida.cs`; Test `BlocoDeParedeTests.cs`, `AmbientesDoPavimentoTests.cs`, `DescidaRetaTests.cs`.
 
 **Interfaces**
 - Consumes: `AmbientesDoPavimento`, `VaoFechado` (T7), `BarreiraDaDescida` (T2), `PavimentoLido.Apoios`.
-- Produces: `VaoFechado.Cheio` (`bool`, último parâmetro do construtor), verdadeiro no bloco. `Vaos` traz os vãos e, depois, os blocos. `De`, em cima do bloco, continua `Nenhum`. `BlocoDeParede` é `internal`.
+- Produces: `Vaos` traz os vãos e, depois, os blocos. `De`, em cima do bloco, continua `Nenhum`. `BlocoDeParede` é `internal`.
+
+```csharp
+public sealed class VistaDoVao   // Ambiente, ParedeMm, TrechoMm: uma por região que vê o vão através da parede, Fora inclusive
+public sealed class VaoFechado   // construtor: lugar, donos, vistas, cheio
+{
+    public IReadOnlyList<VistaDoVao> Vistas { get; }   // as dos donos primeiro, na ordem de Donos
+    public bool Cheio { get; }                         // verdadeiro no bloco
+}
+```
 
 **Regras**
-- **Por quê:** em cinco dos seis projetos com a rede lida, o shaft não é um vão entre paredes: é uma `ParedeLeve` curta e grossa. Sem esta regra, o lugar cai no tubo do projeto em 89 de 197 chuveiros; com ela, em 181.
+- **Dono, no empate** (muda a Tarefa 7): entre os ambientes com parede até 20 mm mais grossa que a mais fina, são donos os que veem 2/3 ou mais do maior trecho: `3 * trecho >= 2 * maior`, sem ruído. Dois banheiros de costas para o mesmo shaft veem 870 e 750 mm: com os 50 mm de antes, o shaft ficava só com um, e o dono trocava com o giro.
+- **Vistas:** a espessura do meio e o trecho visto, pelos raios do dono, de cada região que conta para o dono, e de `Fora`, que continua sem ser dona de vão. No bloco, os raios saem dos quatro lados do retângulo e não contam a própria parede: o que já sai livre dá 0 mm, e a vista do dono dá sempre 0 mm. A Tarefa 8a usa as vistas para o aparelho do ambiente ao lado.
+- **Bloco, por quê:** em cinco dos seis projetos com a rede lida, o shaft não é um vão entre paredes: é uma `ParedeLeve` curta e grossa. Sem esta regra, o lugar cai no tubo do projeto em 89 de 197 chuveiros; com ela, em 184.
 - **Candidata:** `ParedeLeve` de `Apoios` que corta o plano a 1500 mm do nível, com as medidas da tabela de constantes. O retângulo é o do contorno na direção do lado mais comprido dele.
 - **Barreiras em volta:** as da malha, menos a própria parede, pelo contorno e sem os 50 mm que a parede cresce na malha. Ponto *livre* é o que fica a mais de 1 mm de todas elas. A face conta como parede: a 100 mm da ponta costuma estar a de uma parede de 100.
 - **Amostras:** o comprimento se divide em trechos iguais, tantos quantos os 50 mm inteiros que cabem nele, com uma amostra no meio de cada um.
 - **Lado que serve.** Cada lado comprido é testado como frente, e ele serve com as três coisas:
   1. *Frente:* 2/3 ou mais das amostras a 20 mm da face, fora do bloco, são livres e caem numa mesma região, `Fora` inclusive. A região é a da célula livre mais próxima, a até 40 mm, e a de um vão não conta.
-  2. *Ponta:* 70 mm além de uma das pontas, na direção do comprimento, os pontos a 20 e a 80 mm atrás da frente são livres e estão fora do retângulo de todo vão fechado.
+  2. *Ponta:* 70 mm além de uma das pontas, na direção do comprimento, os pontos a 20 e a 80 mm atrás da frente são livres e estão fora do retângulo de todo vão fechado em que cabe um tubo, o de lado menor de 101,6 mm ou mais. Fresta de 30 a 60 mm aparece ou some da malha com o giro.
   3. *Costas:* 2/3 ou mais das amostras a 20 mm atrás das costas ficam a até 1 mm de uma parede ou pilar; porta e janela não contam. Ou, 70 mm além da mesma ponta do item 2, o ponto a 20 mm das costas, do lado de dentro, não é livre: a parede da mesma linha é mais fina.
 - **Donos:** a região da frente de cada lado que serve, uma ou duas. `Fora` pode ser dona de bloco; de vão, não.
 - **`Lugar`:** o retângulo, com a largura no comprimento e a referência da parede como apoio. A frente é a do lado que serve; com os dois, a do lado da primeira face comprida do contorno, em que comprimentos a até 1 mm são iguais.
@@ -697,6 +709,11 @@ O prédio da Tarefa 7, com a parede do bloco em 950–1750 × 2430–2550, z 0 a
 | `VidroNaPontaNaoTira` | parede de 20 mm em 930–950 × 150–2550 | um, dono o lado do chuveiro |
 | `BlocoEmVarandaAberta` | sem a parede sul e sem a porta | um, dono `Fora` |
 | `BlocoDosDoisLados` | outro ambiente ao norte; parede norte só em x 0–700; parede em 1500–1750 × 2450–2600; bloco em 700–1500 × 2450–2700 | um de 800 × 250, donos o banheiro e o ambiente do norte |
+| `QuemVeDoisTercosDoOutroTambemEDono` | vão de 750 × 120 com 90 mm para o banheiro, que vê 870 mm, e 100 mm para a sala ao norte, onde um pilar em 1575–2000 × 2650–3250 deixa ver 550 mm; em 1625–2000, 600 mm | só o banheiro; os dois |
+| `ForaVeMasNaoEDona` | banheiro com 100 mm e fachada de 50 mm | dono o banheiro; vistas do banheiro, 100 mm, e de `Fora`, 50 mm |
+| `BlocoTemVistaPorTras` | sala ao norte com bloco em 950–1750 × 2700–2820, encostado na parede de 150 mm | dona a sala, com 0 mm; vista do banheiro, 150 mm |
+| `VaoEmLNaoMedeAParede` | vão de 120 mm em 900–1750 × 2430–2550, ligado pela ponta oeste a uma fresta de 90 mm em 900–1750 × 2290–2380; entre os dois, a parede de 50 mm em 1050–1750, com o meio das células dentro dela | 850 × 120, meio (1325, 2490) |
+| `FrestaNaPontaNaoTira` | fresta fechada de 90 × 250 e de 110 × 250 mm entre a ponta esquerda do bloco e uma parede de 20 mm | o bloco; nenhum bloco |
 | `BlocoAoLadoDeVao` | o vão de `VaoFechadoTemAsMedidasDasFaces` e bloco em 150–600 × 2430–2550 | o vão, que não é `Cheio`, e o bloco, os dois do banheiro |
 | `PontaDentroDeVaoNaoServe` | bloco em 150–900 × 2430–2550 e parede em 900–1750 × 2380–2430 | só o vão, de 850 × 120 |
 | `PontaFechadaNaoServe` | parede de 60 mm, de y = 1500 a 2550, a 70 e a 72 mm da ponta esquerda | nenhum; um |
@@ -713,7 +730,7 @@ O prédio da Tarefa 7, com a parede do bloco em 950–1750 × 2430–2550, z 0 a
 - [ ] **Step 2:** rodar o filtro. Esperado: falha de compilação.
 - [ ] **Step 3:** implementar.
 - [ ] **Step 4:** rodar o filtro. Esperado: tudo passa, com os testes das Tarefas 2 e 7 sem mudança de valor.
-- [ ] **Step 5:** suíte, API, arquitetura e commit `feat(shafts): shaft desenhado como parede maciça`.
+- [ ] **Step 5:** suíte, API, arquitetura e dois commits, nesta ordem: `feat(shafts): quem vê o vão através da parede` e `feat(shafts): shaft desenhado como parede maciça`.
 
 ---
 
@@ -724,7 +741,7 @@ O prédio da Tarefa 7, com a parede do bloco em 950–1750 × 2430–2550, z 0 a
 **Files:** Create `Aparelho.cs`, `AparelhosDoPavimento.cs`, `LugarNoTipo.cs`, `PedidoPorAparelho.cs`, `LugaresDoAparelho.cs`, `AnalisePorAparelho.cs`; Modify `GeradorDeCandidatos.cs`, `ResultadoDaAnalise.cs` (`LocalAnalisado`); Test `AnalisePorAparelhoTests.cs`.
 
 **Interfaces**
-- Consumes: `CaminhoDaDescida`, `NaMelhorPosicao`, `TextoDaDescida` (T2, T3), `AmbientesDoPavimento` (T7), `VaoFechado.Cheio` (T7b).
+- Consumes: `CaminhoDaDescida`, `NaMelhorPosicao`, `TextoDaDescida` (T2, T3), `AmbientesDoPavimento` (T7), `VaoFechado.Vistas` e `Cheio` (T7b).
 - Produces:
 
 ```csharp
@@ -762,13 +779,14 @@ internal VerificacaoDoLocal VerificarNoTipo(LocalDeShaft local);
 - **Número:** por tipo, X e depois Y, ao milímetro.
 - **Tubos:** todos DN 100, o esgoto com a rede do aparelho (chuveiro e lavabo `Esgoto`, pia `Gordura`, serviço `Servico`). No canto e em Meu ponto, `tubosDeEsgoto` e `tubosDePluvial`, obrigatórios, e uma `Ventilacao`, `soSeCouber`. No vão, que não estica, o primeiro esgoto é obrigatório; `soSeCouber`, nesta ordem, os outros esgotos, a ventilação e o pluvial. `perto` é o ponto do aparelho mais próximo do shaft.
 - **Tamanho:** o inicial cresce ao centímetro até `ComprimentoMm` dos tubos de esgoto e de pluvial, mais o da ventilação quando algum pavimento do caminho tem aparelho. O digitado em que esgoto e pluvial não cabem é recusado: "Os tubos não cabem no shaft de 200 × 120 mm. O mínimo é 233,2 × 101,6 mm." Com um campo só digitado, o outro é o inicial.
-- **Vão,** cheio ou não: entre os do ambiente do aparelho, com fundo de 101,6 mm ou mais e lugar para um tubo, a até 2000 mm do ponto; o mais próximo; no empate de 1 mm, o desempate do canto. O tamanho é o dele. O que está sobre área marcada, vaga ou escada não conta: é assim que o usuário diz que um vão é elevador ou duto. Das outras verificações do canto, nenhuma vale.
+- **Vão,** cheio ou não: entre os de que o ambiente do aparelho é dono, com fundo de 101,6 mm ou mais e lugar para um tubo, a até 2000 mm do ponto; o mais próximo; no empate de 1 mm, o desempate do canto. O tamanho é o dele. O que está sobre área marcada, vaga ou escada não conta: é assim que o usuário diz que um vão é elevador ou duto. Das outras verificações do canto, nenhuma vale.
+- **Vão do ambiente ao lado:** só quando nenhum dos próprios serve, e pelas mesmas condições: o mais próximo dos que o ambiente do aparelho, `Fora` inclusive, vê em 100 mm ou mais. Ele vale quando a parede da vista tem até 20 mm a mais que a mais fina dos donos, ou quando num ambiente dono há chuveiro, bacia, lavatório, pia, tanque ou lavadora a até 2000 mm do retângulo dele. A peça conta pelo centro do corpo, levado por `MaisProximo`; o aparelho clicado, pelo ponto dele. Sem dono, a primeira condição vale sempre. Um pedaço de parede do hall não tem aparelho perto e não vira shaft do banheiro que fica atrás dele.
 - **Canto:** as posições de `Gerar` a até 3000 mm, do ponto ao retângulo, com uma ponta encostada, o centro no ambiente do aparelho e à vista de um dos pontos dele. Para cada face, lado encostado e posição da ponta, vale o maior tamanho que passa em `VerificarNoTipo`, sem ficar menor que 400 mm nem que `ComprimentoMm` dos tubos obrigatórios. À vista: o segmento não cruza `Apoios` que não é parede fina. Quinas ligadas por menos de 200 mm são uma só, e fica nela a que desce mais; depois, sem louça embaixo, menos avisos, mais comprida, mais perto, mais à esquerda.
 - **`VerificarNoTipo`:** laje do piso e do teto, com a abertura avisando como hoje, e só os impedimentos do retângulo inteiro; a frente do vão com 20 mm a menos em cada ponta. O gerador é montado sem pavimento de baixo, sem existentes e com um DN 100.
 - **Louça embaixo:** bacia, lavatório, pia, tanque ou lavadora do pavimento, que cobre o eixo do shaft: o segmento a meia profundidade, na direção do comprimento e sem 50 mm em cada ponta. A que o shaft só raspa não conta. A do próprio aparelho conta.
 - **Ordem dos cantos:** distância ao milímetro, com 1000 mm a mais no que tem louça embaixo; desce mais; menos avisos; o da esquerda de quem olha do ponto do aparelho (com vários, do meio deles) para o meio das quinas dos dois. "Mais à esquerda", acima, é de quem olha dele para a quina.
 - **Linha:** nesta tarefa, uma por aparelho: o vão ou, sem vão, o primeiro canto que desce; sem nenhum, o mais perto. A segunda linha, o resumo, os avisos do resultado e as pendências são da Tarefa 8b.
-- **Avisos do lugar,** em `LocalAnalisado.Avisos`, antes dos do gerador: "vão fechado na arquitetura: confira se é shaft"; "vão dividido com o ambiente ao lado: confira"; no cheio, "bloco de parede na arquitetura: confira se é shaft" e "bloco dividido com o ambiente ao lado: confira"; "em cima de bacia 88: confira", com a louça de cima e com bancada, pela mesma medida. A distância que a linha mostra é a medida, sem os 1000 mm.
+- **Avisos do lugar,** em `LocalAnalisado.Avisos`, antes dos do gerador: "vão fechado na arquitetura: confira se é shaft"; "vão dividido com o ambiente ao lado: confira", com dois donos; "vão do ambiente ao lado: confira", quando o dono é outro; no cheio, "bloco de parede na arquitetura: confira se é shaft", "bloco dividido com o ambiente ao lado: confira" e "bloco do ambiente ao lado: confira"; "em cima de bacia 88: confira", com a louça de cima e com bancada, pela mesma medida. A distância que a linha mostra é a medida, sem os 1000 mm.
 
 - [ ] **Step 1: testes que falham**
 
@@ -779,8 +797,11 @@ Torre, com um chuveiro de corpo 1300–1500 × 2350–2550, z 2000 a 2200, só n
 | `ChuveiroRecebeOCantoMaisPerto` | — | "Chuveiro 1", 750 × 120 encostado na quina NE, distância 0, `ChegaAoFim` |
 | `VaoFechadoVemAntesDoCanto` | o vão da Tarefa 7, no lugar da quina NE | `VaoFechado`, com o aviso dele |
 | `BlocoDeParedeValeComoVao` | o bloco da Tarefa 7b e o chuveiro em 1300–1500 × 2230–2430; o mesmo, sem a parede sul e sem a porta; o de `BlocoDosDoisLados` | `VaoFechado`, 800 × 120, distância 20, com o aviso de bloco; igual; 800 × 250, com os dois avisos |
-| `BlocoDoVizinhoNaoServe` | outro ambiente ao norte, com o bloco em 950–1750 × 2700–2820 | canto |
-| `VaoDoVizinhoNaoServe` | vão com 100 mm para o banheiro e 70 mm para o ambiente ao lado | canto |
+| `VaoDoAmbienteAoLadoServe` | sala ao norte da parede de 150 mm, com vão em 1000–1750 × 2700–2820 fechado por parede de 50 e lavatório com o centro a 380, a 2000 e a 2001 mm dele; sem lavatório; no lugar dele, uma pia clicada a 380 mm | `VaoFechado`, distância 170, com o aviso do ambiente ao lado; igual; canto; canto; o vão |
+| `ParedeTaoFinaQuantoADoDono` | o mesmo, sem lavatório, com a parede de 70 e de 71 mm | `VaoFechado`; canto |
+| `BlocoDoAmbienteAoLadoServe` | no lugar do vão, o bloco em 950–1750 × 2700–2820; com o lavatório e sem ele | `VaoFechado`, 800 × 120, distância 170, com o aviso; canto |
+| `VaoProprioVemAntesDoAoLado` | os dois: o próprio a 1373 mm, na parede oeste, e o do norte com lavatório | o próprio |
+| `VaoDeOutroSemAparelhoNaoServe` | vão com 100 mm para o banheiro e 70 mm para o ambiente ao lado, sem aparelho nele | canto |
 | `VaoEmAreaMarcadaNaoConta` | o vão da Tarefa 7 dentro de uma área "Sem shaft"; dentro de uma "sem tubo"; o bloco da 7b dentro de uma "Sem shaft" | canto, nos três |
 | `VaoComLugarParaUmTuboDesceComEle` | vão de 160 × 160 | um tubo; `DeFora` com o pluvial |
 | `NaoFicaEmFrenteAPorta` | chuveiro junto da porta | nenhuma linha na faixa de 600 mm |
@@ -802,7 +823,7 @@ Torre, com um chuveiro de corpo 1300–1500 × 2350–2550, z 2000 a 2200, só n
 | `ShaftCresceParaQuatroTubos` | pia com três esgotos e um pluvial; com uma bacia no Primeiro | 460 × 120; 570 × 120 |
 | `DigitadoJustoDeixaAVentilacaoDeFora` | 240 × 120, bacia no Primeiro | esgoto e pluvial em `Tubos`; `DeFora` com a ventilação |
 | `TamanhoDigitadoPequenoERecusado` | 200 × 120 | o texto acima |
-| `AparelhoEmAmbienteAbertoSoRecebeCanto` | banheiro sem uma parede, com um vão ao lado | canto, sem `VaoFechado` |
+| `AparelhoEmAmbienteAbertoUsaOVao` | banheiro sem a parede sul e sem a porta, com o vão da Tarefa 7 | `VaoFechado`, sem o aviso do ambiente ao lado: o vão não tem dono |
 | `GiradoDaOMesmo` | todos, a 30° e 90°, comparados pela posição girada de volta | os mesmos lugares, tetos, motivos e medidas, a 1 mm |
 | `OrdemDaLeituraNaoMuda` | elementos, peças e cliques embaralhados | tudo igual |
 
@@ -823,7 +844,7 @@ Torre, com um chuveiro de corpo 1300–1500 × 2350–2550, z 2000 a 2200, só n
 - **Linhas de um aparelho:**
   1. com vão, o vão; se ele não desce, o primeiro canto que desce vem embaixo, como segunda linha;
   2. sem vão, o primeiro canto que desce; se havia um mais perto que não desce, ele vem embaixo, como segunda linha;
-  3. depois, uma segunda linha a mais: no serviço sem vão, o segundo canto da ordem; nos outros, e no vão, o melhor canto a até 1000 mm que desce mais que a primeira linha, ou o mesmo sem nenhum aviso quando ela tem. Quando o item 1 já pôs um canto embaixo do vão, ele também tem de descer mais que esse canto;
+  3. depois, uma segunda linha a mais: no serviço sem vão, o segundo canto da ordem; nos outros, e no vão, o melhor canto a até 1000 mm que desce mais que a primeira linha, ou o mesmo sem nenhum aviso quando ela tem; ser do ambiente ao lado conta como aviso. Quando o item 1 já pôs um canto embaixo do vão, ele também tem de descer mais que esse canto;
   4. se nenhum canto desce, só o mais perto dos cantos.
   O aparelho sem nenhuma linha que desce conta em "Sem lugar".
 - **Resumo:** "Lidos: 8 chuveiros, 4 pias. Clicados: 1 lavabo. Sem lugar: 0." Serviço: "2 áreas de serviço". Sem lidos, "Lidos: nenhum."
@@ -842,6 +863,7 @@ A torre é a da Tarefa 8a.
 | `NenhumCantoDesceContaSemLugar` | vigas em toda quina | uma linha, "Sem lugar: 1" e o aviso com a viga |
 | `OutroCantoQueDesceMaisApareceEmbaixo` | porta no Térreo na frente da quina NE; quina NO a 1000 e a 1001 mm | segunda linha; só uma |
 | `OutroCantoSemOAvisoApareceEmbaixo` | parede embaixo entrando 40 mm na NE | segunda linha na NO |
+| `CantoProprioEmbaixoDoVaoDoAmbienteAoLado` | `VaoDoAmbienteAoLadoServe`, com o lavatório a 380 mm | segunda linha na quina NE, distância 0 |
 | `ServicoSemVaoMostraDoisCantos` | tanque e lavadora a 1500 mm um do outro | "Serviço 1", dois cantos |
 | `ClicadoVale` | lavabo e pia clicados num modelo sem peças | "Lavabo 1", "Pia 1", "Clicados: 1 pia, 1 lavabo." |
 | `SemAparelhoAListaFicaVazia` | nenhum | vazia, com o aviso |
@@ -877,7 +899,7 @@ internal static IReadOnlyList<ElementId> Inserir(Document doc, Level nivel, Elem
 
 **Regras**
 - **Ordem:** chuveiros, pias, serviços, lavabos e Meu ponto; em cada um, o número; as segundas linhas logo abaixo da primeira. Sem limite de linhas.
-- **Mesmo lugar:** o mesmo vão, ou primeiras linhas com retângulos que se sobrepõem. Percorrendo na ordem, o aparelho entra na primeira linha com que divide o lugar. O nome junta todos: "Pia 2 e Serviço 1", "Pia 1, Pia 2 e Serviço 1". O retângulo e a distância são os do primeiro. A descida é refeita com `tubosDeEsgoto` para cada rede diferente: no canto, os do primeiro aparelho e o pluvial, obrigatórios, e, `soSeCouber`, os das outras redes e a ventilação; no vão, um de cada rede, os outros, a ventilação e o pluvial, todos `soSeCouber` menos o primeiro. As segundas linhas continuam; as que não são do primeiro se chamam "outro canto de Serviço 1", e a que se sobrepõe à linha dividida sai.
+- **Mesmo lugar:** o mesmo vão, ou primeiras linhas com retângulos que se sobrepõem. Percorrendo na ordem, o aparelho entra na primeira linha com que divide o lugar. O nome junta todos: "Pia 2 e Serviço 1", "Pia 1, Pia 2 e Serviço 1". O retângulo e a distância são os do primeiro. Quando um é do ambiente dono e outro é do ao lado, o aviso é o do vão dividido. A descida é refeita com `tubosDeEsgoto` para cada rede diferente: no canto, os do primeiro aparelho e o pluvial, obrigatórios, e, `soSeCouber`, os das outras redes e a ventilação; no vão, um de cada rede, os outros, a ventilação e o pluvial, todos `soSeCouber` menos o primeiro. As segundas linhas continuam; as que não são do primeiro se chamam "outro canto de Serviço 1", e a que se sobrepõe à linha dividida sai.
 - **Recolhido:** pia e serviço lidos, sem vão, a menos de 2500 mm da primeira linha de um chuveiro, ganham `PertoDe`, nas duas linhas, e vão para o fim. O mais perto dá o nome. A linha dividida é recolhida quando todos os aparelhos dela o seriam, com o nome do mais perto do primeiro. A pia e o serviço lidos que não têm linha que desce, a menos de 2500 mm da primeira linha de um chuveiro, não contam em "Sem lugar", e o aviso deles termina com o shaft que os atende: "Pia 1: nenhum vão a até 2 m nem canto livre a até 3 m. O lugar de Chuveiro 1 fica a 1,43 m."
 - **Meu ponto:** "Meu ponto 1", na ordem do clique, por `DoUsuario`, com o tamanho digitado ou 750 × 120 e a verificação do tipo. Os tubos são os do chuveiro. O que não passa fica na lista com o motivo de hoje.
 - **Já inserido:** o lugar que se sobrepõe a um shaft Sugerido ou Aprovado recebe o código dele em `JaInserido`; com vários, o de maior área em comum. Não muda a escolha do lugar. O Descartado não conta.
@@ -889,6 +911,7 @@ internal static IReadOnlyList<ElementId> Inserir(Document doc, Level nivel, Elem
 |---|---|---|
 | `OrdemDaLista` | dois de cada tipo, com segundas linhas e um Meu ponto; 25 chuveiros | a ordem acima; 25 linhas ou mais |
 | `PiaEServicoNoMesmoVaoDividemALinha` | vão com dois donos | "Pia 1 e Serviço 1"; gordura, serviço e pluvial |
+| `DonoEAoLadoDividemALinha` | o vão de `VaoDoAmbienteAoLadoServe`, com um chuveiro na sala ao norte | "Chuveiro 1 e Chuveiro 2", com "vão dividido com o ambiente ao lado: confira" |
 | `CantosSobrepostosDividemALinha` | pia a 300 mm do tanque | uma linha, com o retângulo da pia; "outro canto de Serviço 1" |
 | `MesmaRedeNaoRepeteOTubo` | duas pias no mesmo canto | um tubo de gordura |
 | `PiaPertoDoBanheiroFicaRecolhida` | 2499 e 2500 mm do lugar do chuveiro | `PertoDe` "Chuveiro 1", no fim; nulo |
