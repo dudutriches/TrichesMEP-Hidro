@@ -34,7 +34,9 @@
 | Margem do tubo em vão, vaga, escada, área e louça | 9 mm, num quadrado na direção do shaft |
 | Recuo da frente do vão, de cada ponta | o menor entre 60 mm e um terço da largura |
 | Porta | fundo do vão a menos de 100 mm do nível |
-| Louça embaixo do canto, no próprio pavimento | sobreposição de mais de 20 mm |
+| Louça embaixo do canto, no próprio pavimento | sobreposição de mais de 50 mm; na ordem, o canto conta 1000 mm a mais |
+| Peça desenhada no nível | meio da altura a até 100 mm abaixo dele |
+| Ponto do aparelho encostado | a menos de 20 mm da barreira vai para 20 mm dela |
 | Tubo que toca a estrutura | centro a menos de raio − 1 mm |
 | Tubo dentro de parede comum de mais de 60 mm (`ParedeFinaMm`) que avisa | mais de 20 mm |
 | Folga até a estrutura que avisa | menos de 30 mm |
@@ -113,7 +115,7 @@ public sealed class PecaLida
     public PecaLida(TipoDePeca tipo, RegiaoEmPlanta corpo, double fundoMm, double topoMm, string referencia);
     // um getter por parâmetro; recusa Nenhuma, corpo nulo e topo abaixo do fundo com ArgumentException
     public static IReadOnlyList<PecaLida> DoPavimento(IEnumerable<PecaLida> pecas, double nivelMm, double nivelAcimaMm);
-    // o meio da altura em [nível, nível de cima)
+    // o meio da altura em [nível − 100, nível de cima − 100): há chuveiro desenhado na altura do piso
 }
 public enum RedeDaPrumada { Esgoto, Gordura, Servico, Ventilacao, Pluvial }      // TemRota falso para Ventilacao e Pluvial
 // RegrasDaLeitura
@@ -181,7 +183,7 @@ Bancada    \bbancadas?\d*\b|cozinha completa|leiaute cozinha
 | `PisoComBoxNoNomeContinuaPiso` | `Piso` com `Porcelanato box` | `Nenhuma` |
 | `ClasseDeRedeNaoEscondeAPeca` | classe `IfcDistributionElement`, `Tanque` | `Tanque` |
 | `VazioEAmbienteNaoSaoPeca` | `IfcOpeningElement` e o ambiente, com nome de chuveiro | `Nenhuma` |
-| `PecaEDoPavimentoDoMeioDaAlturaDela` | peças com o meio no nível, 1 mm abaixo dele e no nível de cima | só a primeira |
+| `PecaEDoPavimentoDoMeioDaAlturaDela` | peças com o meio 100 e 101 mm abaixo do nível e 100 e 101 mm abaixo do de cima | a primeira e a quarta |
 | `PluvialSoOcupaEspaco` (em `AnaliseDeShaftsTests`) | esgoto e pluvial | uma rota; nenhuma do pluvial; aviso "A ventilação e o pluvial não foram traçados e só ocupam espaço no shaft: Pluvial 2." |
 | `SoPluvialERecusada` | uma prumada pluvial | "Indique ao menos uma prumada de esgoto, gordura ou serviço. A de ventilação e a pluvial só ocupam espaço no shaft." |
 
@@ -611,7 +613,7 @@ public static class VidroDeBox
 - **Vão:** região de até 0,6 m² na malha, sem célula vizinha, pelos quatro lados, de célula tomada por porta ou janela. Direção: a da face de barreira mais próxima do meio; no empate a 1 mm, a da face da primeira referência em ordem alfabética. Lados: do meio até as faces, por três raios em cada um, a −0,4, 0 e +0,4 da outra medida. Repetir a direção e os lados uma vez, a partir do meio do retângulo achado: o meio das células erra alguns milímetros no prédio girado, e o vão quadrado desempataria por ruído. A área que decide, de 0,012 a 0,35 m², é a desse retângulo. Regiões que medem o mesmo retângulo, a 1 mm, são um vão só: girada, a malha parte uma fresta em várias.
 - **Dono:** de cada lado do vão, um raio a cada 50 mm, a partir de 25 mm da ponta, para fora, até sair da parede; a espessura atravessada, medida nos contornos, e a região adiante, que é a da célula livre mais próxima do ponto em que o raio sai, a até 40 mm. Por ambiente, a espessura do meio e quanto ele vê do vão. `Fora`, outro vão e região de até 0,5 m² não contam. Vence a parede mais fina; até 20 mm de diferença, quem vê mais; até 50 mm também no trecho, os dois.
 - **Sentido de `Lugar`:** dos dois, o que põe a frente do lado de um dono; sem dono nos lados maiores, o da face de barreira mais próxima do meio; no empate, a da primeira referência em ordem alfabética.
-- **`MaisProximo`:** o ponto livre, fora de vão, volta como está. Em cima de barreira ou de vão, vale o ponto mais próximo da região do `centro`, `Fora` inclusive, se o centro está livre e fora de vão; senão, o do ambiente mais próximo; senão, o de `Fora`. Sempre a até 400 mm e levado 20 mm para dentro; sem nenhum, `Nenhum`. O ambiente devolvido é o da região de onde o ponto saiu: a 20 mm da face, a célula pode ser da barreira, e quem recebe o ponto não chama `De` de novo. Aparelho encostado na parede tem o ponto na face dela: sem o centro, o da varanda aberta cairia no ambiente de trás.
+- **`MaisProximo`:** o ponto livre, fora de vão e a 20 mm ou mais de toda barreira, medidos no contorno e não na célula, volta como está. Mais perto que isso, em cima de barreira ou de vão, vale o ponto mais próximo da região do `centro`, `Fora` inclusive, se o centro está livre e fora de vão; senão, o do ambiente mais próximo; senão, o de `Fora`. Sempre a até 400 mm e levado 20 mm para dentro; sem nenhum, `Nenhum`. O ambiente devolvido é o da região de onde o ponto saiu: a 20 mm da face, a célula pode ser da barreira, e quem recebe o ponto não chama `De` de novo. Aparelho encostado na parede tem o ponto na face dela: sem o centro, o da varanda aberta cairia no ambiente de trás. E a célula da face tanto pode contar como livre quanto como parede, conforme o giro da planta: o ponto que ficasse na face teria todos os cantos escondidos pela própria parede.
 - **`VidroDeBox`:** o painel a até 1000 mm de uma peça `Chuveiro` sai de `PortaOuJanela` e volta como peça `Box` quando, numa malha de 6 × 6 m em volta do chuveiro, os dois lados dele (50 mm além de cada face, no meio) caem na mesma região, ou a região do chuveiro não encosta em nenhuma porta que não seja painel. Região que chega à borda da malha local conta como com porta. Sem chuveiro a até 1 m, nada é calculado.
 
 - [ ] **Step 1: testes que falham**
@@ -633,6 +635,7 @@ Prédio: o Tipo 3 da torre, com `perto` em (1400, 2400), salvo onde a tabela diz
 | `EmpateCompletoTemDoisDonos` | 90 e 100 mm, os dois veem 750 mm | dois |
 | `ForaNuncaEDono` | fachada de 50 mm de um lado, banheiro com 100 do outro | o banheiro |
 | `PontoNaParedeVaiParaOAmbiente` | (1400, 2580), com o centro nele mesmo e com o centro em (1400, 2400) | (1400, 2530), no banheiro, nos dois |
+| `PontoNaFaceVaiParaDoisCentimetrosDela` | 81 pontos de x = 1300 a 1500, a cada 2,5 mm, em y = 2550, 2545 e 2531, com o centro em y = 2400; o prédio a 0°, 37° e 75° | todos em y = 2530, a 0,01 mm, no banheiro |
 | `AparelhoDaVarandaNaoVaiParaTrasDaParede` | banheiro sem a parede sul; ponto (1400, 2600), centro (1400, 2400), outro ambiente atrás da parede norte | (1400, 2530), em `Fora` |
 | `PontoLongeDeTudoNaoTemAmbiente` | dentro de um bloco de 1 m | `Nenhum` |
 | `ElementoPerdidoLongeNaoAumentaAMalha` | parede a 5 km | o mesmo resultado, em menos de 2 s |
@@ -690,16 +693,17 @@ internal VerificacaoDoLocal VerificarNoTipo(LocalDeShaft local);
 ```
 
 **Regras**
-- **Aparelhos lidos:** `Chuveiro`; `Pia`; `Tanque` e `Lavadora`, que formam serviço. O ponto é o meio do lado do corpo de menor distância com sinal a uma parede ou pilar; com lados empatados a 1 mm, a média dos pontos deles. Depois, `MaisProximo`, com o centro do corpo. Repetidos do mesmo tipo, ligados por menos de 300 mm, viram a média. Tanques e lavadoras do mesmo ambiente, ligados por até 1500 mm, são um serviço com vários pontos. O clicado entra como está, e o lido a menos de 300 mm dele, do mesmo tipo, sai.
+- **Aparelhos lidos:** `Chuveiro`; `Pia`; `Tanque` e `Lavadora`, que formam serviço. O ponto é o meio do lado do corpo de menor distância com sinal a uma parede ou pilar; com lados empatados a 1 mm, a média dos pontos deles. Depois, `MaisProximo`, com o centro do corpo. Repetidos do mesmo tipo, ligados por menos de 300 mm, viram a média. Tanques e lavadoras do mesmo ambiente, ligados por até 1500 mm, são um serviço: os pontos dele são os dos tanques ou, sem tanque, os das lavadoras. O clicado entra como está, e o lido a menos de 300 mm dele, do mesmo tipo, sai.
 - **Número:** por tipo, X e depois Y, ao milímetro.
 - **Tubos:** todos DN 100, o esgoto com a rede do aparelho (chuveiro e lavabo `Esgoto`, pia `Gordura`, serviço `Servico`). No canto e em Meu ponto, `tubosDeEsgoto` e `tubosDePluvial`, obrigatórios, e uma `Ventilacao`, `soSeCouber`. No vão, que não estica, o primeiro esgoto é obrigatório; `soSeCouber`, nesta ordem, os outros esgotos, a ventilação e o pluvial. `perto` é o ponto do aparelho mais próximo do shaft.
 - **Tamanho:** o inicial cresce ao centímetro até `ComprimentoMm` dos tubos de esgoto e de pluvial, mais o da ventilação quando algum pavimento do caminho tem aparelho. O digitado em que esgoto e pluvial não cabem é recusado: "Os tubos não cabem no shaft de 200 × 120 mm. O mínimo é 233,2 × 101,6 mm." Com um campo só digitado, o outro é o inicial.
 - **Vão:** entre os do ambiente do aparelho, com fundo de 101,6 mm ou mais e lugar para um tubo, a até 2000 mm do ponto; o mais próximo; no empate de 1 mm, o desempate do canto. O tamanho é o dele. O que está sobre área marcada, vaga ou escada não conta: é assim que o usuário diz que um vão é elevador ou duto. Das outras verificações do canto, nenhuma vale.
-- **Canto:** as posições de `Gerar` a até 3000 mm, do ponto ao retângulo, com uma ponta encostada, o centro no ambiente do aparelho e à vista de um dos pontos dele. Para cada face, lado encostado e posição da ponta, vale o maior tamanho que passa em `VerificarNoTipo`, sem ficar menor que 400 mm nem que `ComprimentoMm` dos tubos obrigatórios. À vista: o segmento não cruza `Apoios` que não é parede fina. Quinas ligadas por menos de 200 mm são uma só, e fica nela a que desce mais; depois, menos avisos, mais comprida, mais perto, mais à esquerda.
+- **Canto:** as posições de `Gerar` a até 3000 mm, do ponto ao retângulo, com uma ponta encostada, o centro no ambiente do aparelho e à vista de um dos pontos dele. Para cada face, lado encostado e posição da ponta, vale o maior tamanho que passa em `VerificarNoTipo`, sem ficar menor que 400 mm nem que `ComprimentoMm` dos tubos obrigatórios. À vista: o segmento não cruza `Apoios` que não é parede fina. Quinas ligadas por menos de 200 mm são uma só, e fica nela a que desce mais; depois, sem louça embaixo, menos avisos, mais comprida, mais perto, mais à esquerda.
 - **`VerificarNoTipo`:** laje do piso e do teto, com a abertura avisando como hoje, e só os impedimentos do retângulo inteiro; a frente do vão com 20 mm a menos em cada ponta. O gerador é montado sem pavimento de baixo, sem existentes e com um DN 100.
-- **Ordem dos cantos:** sem louça do pavimento embaixo (bacia, lavatório, pia, tanque) primeiro; distância ao milímetro; desce mais; menos avisos; o da esquerda de quem olha do ponto do aparelho (com vários, do meio deles) para o meio das quinas dos dois. "Mais à esquerda", acima, é de quem olha dele para a quina.
+- **Louça embaixo:** bacia, lavatório, pia, tanque ou lavadora do pavimento, com o retângulo entrando mais de 50 mm no corpo dela. A do próprio aparelho também conta.
+- **Ordem dos cantos:** distância ao milímetro, com 1000 mm a mais no que tem louça embaixo; desce mais; menos avisos; o da esquerda de quem olha do ponto do aparelho (com vários, do meio deles) para o meio das quinas dos dois. "Mais à esquerda", acima, é de quem olha dele para a quina.
 - **Linha:** nesta tarefa, uma por aparelho: o vão ou, sem vão, o primeiro canto que desce; sem nenhum, o mais perto. A segunda linha, o resumo, os avisos do resultado e as pendências são da Tarefa 8b.
-- **Avisos do lugar,** em `LocalAnalisado.Avisos`, antes dos do gerador: "vão fechado na arquitetura: confira se é shaft"; "vão dividido com o ambiente ao lado: confira"; "em cima de bacia 88: confira", também com bancada.
+- **Avisos do lugar,** em `LocalAnalisado.Avisos`, antes dos do gerador: "vão fechado na arquitetura: confira se é shaft"; "vão dividido com o ambiente ao lado: confira"; "em cima de bacia 88: confira", com a louça de cima e com bancada, pela mesma sobreposição. A distância que a linha mostra é a medida, sem os 1000 mm.
 
 - [ ] **Step 1: testes que falham**
 
@@ -716,6 +720,11 @@ Torre, com um chuveiro de corpo 1300–1500 × 2350–2550, z 2000 a 2200, só n
 | `JanelaQueAvancaUmCentimetroNaoTira` | janela 400–1010 e 400–1025 na parede norte | o mesmo lugar; o de 750 mm da mesma quina, na parede leste |
 | `VidroDeBoxNaoTira` | peça `Box` na frente do canto | canto igual |
 | `CantoEmCimaDeBaciaVemDepois` | bacia na quina NE | lugar na NO |
+| `LoucaNaoMandaParaOOutroLado` | bacia na quina NE e lavatório na NO | lugar na NE, distância 0, com "em cima de bacia 88: confira" |
+| `NaMesmaQuinaFicaAPosicaoSemLouca` | bacia em 850–1250 × 2200–2550 | lugar na NE, encostado na parede leste, distância 230, sem o aviso |
+| `LoucaRaspadaNaoConta` | lavatório em 1100–1500 × 2100–2470, em que o shaft da parede norte entra 40 mm; até 2490, em que entra 60 | na parede norte, distância 0; na leste, distância 230. Nenhum com aviso |
+| `ServicoMedeDoTanque` | tanque em 1050–1450 × 1900–2400 e lavadora em 250–850 × 1850–2350, shaft de 450 mm; só a lavadora | lugar na NE; na NO |
+| `ChuveiroNaAlturaDoPisoEntra` | o chuveiro com z de −66 a 65 | "Chuveiro 1", no mesmo lugar |
 | `BancadaSoAvisa` | bancada na quina NE | lugar na NE, com o aviso |
 | `ParedeEscondeOCanto` | meia parede de piso a teto entre o chuveiro e a quina NE | outro canto |
 | `PontoDentroDaParedeAchaOsCantosDela` | corpo com o meio do lado 30 mm dentro da parede | o mesmo lugar de `ChuveiroRecebeOCantoMaisPerto` |
