@@ -247,9 +247,9 @@ As duas colunas estão no desenho aprovado, que falava em pia, bacia ou tanque. 
 
 ## Transição
 
-**Levar para a transição** vale para a linha selecionada que parou num pavimento, na lista do tipo e na da própria transição, quando o local novo para de novo mais abaixo. Quem chega ao fim, não desce ou não foi conferido deixa o botão apagado, com o motivo na dica. [aprovado]
+**Levar para a transição** vale para a linha selecionada que parou num pavimento, na lista do tipo e na da própria transição, quando o local novo para de novo mais abaixo. Quem chega ao fim, não desce ou não foi conferido deixa o botão apagado, com o motivo na dica. [aprovado] O reprovado e a linha sem descida calculada, por falta da saída ou por Destino, também. [chamada do Claude]
 
-1. Troca as prumadas escolhidas pelos tubos da linha, como pontos, na posição em que desceram e com o diâmetro externo da descida. Redes: esgoto do chuveiro e do lavabo, gordura da pia, serviço do tanque; mais o pluvial e, se ainda há aparelho embaixo, a ventilação.
+1. Troca as prumadas escolhidas pelos tubos da linha, como pontos, na posição em que desceram e com o diâmetro externo da descida. Redes: esgoto do chuveiro e do lavabo, gordura da pia, serviço do tanque; mais o pluvial e, se ainda há aparelho embaixo, a ventilação. O tubo que não coube no shaft não tem posição e não vai: a mensagem diz qual é, menos a ventilação, que volta sozinha na análise seguinte.
 2. Ajusta os níveis: analisado, o pavimento em que parou; de cima, o anterior da descida; de baixo, o seguinte; no último, o pavimento da saída ou, com ela no solo, Nenhum. Mantém a saída. Apaga o que era do outro pavimento: o tamanho e as alturas digitados, os Meu ponto e a região de Destino. A lista e a prévia somem. [chamada do Claude]
 3. Não abre nem cria vista: o modelo só muda em Inserir marcados. A janela diz: "Abra uma planta de piso de <pavimento> e clique em Analisar." [chamada do Claude]
 
