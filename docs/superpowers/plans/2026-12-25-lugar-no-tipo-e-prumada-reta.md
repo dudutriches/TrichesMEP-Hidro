@@ -582,7 +582,8 @@ internal void MostrarPavimentos(Func<IReadOnlyDictionary<string, PapelDaFonte>, 
 internal SaidaDoEsgoto Saida { get; }                 // nula: não informada
 internal IReadOnlyList<int> Conferidos { get; }       // ids dos níveis do caminho, de cima para baixo
 // CaminhoDaSessao: que pavimentos ler e que regiões valem em cada um. A função é pura, para ser testada sem o Revit
-internal static int PavimentoDaRegiao(int? nivelDaPlanta, int analisado, IReadOnlyList<int> conferidos);
+internal static int? PavimentoDaRegiao(double? plantaMm, int analisado, IReadOnlyList<int> conferidos,
+    IReadOnlyList<(int Id, double NivelMm)> pavimentos);          // nulo: a região não conta
 ```
 
 **Regras**
@@ -590,10 +591,10 @@ internal static int PavimentoDaRegiao(int? nivelDaPlanta, int analisado, IReadOn
 - `Pulado` é um dos motivos para não analisar, só com a saída informada.
 - Os ids de `Conferidos` saem da cota, e nunca do nome.
 - Leitura pedida, com a saída: o analisado, os `Conferidos` e o pavimento da saída, quando ela é um teto. O nível de cima de cada um é o anterior da lista, e o do primeiro, o analisado. O da saída entra porque a transição do último pavimento o lê em "De baixo": sem ele, a volta ao tipo leria tudo de novo. Sem a saída, os dois de hoje.
-- As pendências e os avisos da leitura são os de `PendenciasDos` e `AvisosDos`, da Tarefa 5, com os pavimentos pedidos agora: os do caminho, com a saída, e os dois de hoje, sem ela.
+- As pendências e os avisos da leitura são os de `PendenciasDos` e `AvisosDos`, da Tarefa 5, com os pavimentos de que a análise depende: os que a prumada atravessa e, sempre, o de baixo. O que só tem o esgoto no teto fica de fora, a não ser que seja o de baixo.
 - `ColetorDoPavimento` passa os painéis e as peças de cada pavimento por `VidroDeBox.Separar`.
 - `PedidoDaSessao` já tem 246 linhas: a conta dos pavimentos e das regiões fica em `CaminhoDaSessao`.
-- **Regiões:** com a saída, "Sem shaft" vai para o pavimento da planta em que foi desenhada (`GenLevel` da `OwnerViewId`), se ele é do caminho, ou para o analisado. "Sem shaft e sem tubo" vai para todos. A vaga vai para o pavimento dela. Sem a saída, tudo como hoje.
+- **Regiões:** com a saída, "Sem shaft" vai para o pavimento a que pertence o nível da planta em que foi desenhada (`GenLevel` da `OwnerViewId`): dos contados, do analisado e do de baixo, o de cota mais perto, a menos de 1,5 m. Se ele não é do caminho, a região não conta, com o aviso "1 região Sem shaft da planta de Tipo 12 não contou: a descida não passa por esse pavimento." Sem pavimento perto ou sem nível, vai para o analisado. "Sem shaft e sem tubo" vai para todos. A vaga vai para o pavimento dela. Sem a saída, tudo como hoje.
 - Trocar a saída desatualiza a análise, como qualquer campo.
 
 - [ ] **Step 1: testes que falham**
@@ -605,7 +606,7 @@ internal static int PavimentoDaRegiao(int? nivelDaPlanta, int analisado, IReadOn
 | `SaidaDeMesmoNomeContinuaNoNivelDela` | duas coberturas, escolhida a de baixo, e troca de papel | a mesma cota |
 | `PavimentoPuladoNaoAnalisa` | De baixo dois andares abaixo; De baixo em Nenhum, com pavimento embaixo | o texto de `Pulado`, só com a saída informada |
 | `TrocarASaidaDesatualiza` | com resultado na tela | `Desatualizada`, Inserir apagado |
-| `SemShaftValeNoPavimentoDaPlanta` | planta do analisado, de um pavimento do caminho, de outro nível e sem nível; sem a saída | o analisado; o da planta; o analisado, nos outros |
+| `SemShaftValeNoPavimentoDaPlanta` | planta do analisado; de um pavimento do caminho; do osso dele, 50 mm abaixo; de um pavimento acima do analisado e do pavimento da saída; de um nível que não é pavimento; sem nível; sem a saída | o analisado; o da planta, nos dois seguintes; nenhum, com o aviso, nos dois de fora; o analisado, nos outros |
 | `RedeDoPontoOfereceOPluvial` | combo aberta | as cinco redes. Já passa desde a Tarefa 1: fica de guarda |
 | `NotasDaSessaoSaoDosPavimentosDaAnalise`, em `LeituraDeShaftsContratoTests` | as fontes da leitura | a de `LeituraDaSessao` tem `_lidos.PendenciasDos(_daAnalise)` e `_lidos.AvisosDos(_daAnalise)`; a de `LeitorDoPavimento` tem `_tocados = Posicoes(onde);` duas vezes |
 | Os de hoje | ordem de Tab, nomes para o leitor de tela, menor tela | passam com a combo nova |
@@ -1159,7 +1160,7 @@ internal void TrocarPorPontos(IReadOnlyList<TuboDaDescida> tubos);        // apa
 **Regras**
 - **Botão:** apagado quando `MotivoParaNaoLevar` devolve texto, que vai na dica. Sem descida, o texto passa a servir a cada caso: no reprovado, "Este lugar foi reprovado: não há prumada para levar."; no viável, com a saída por informar ou com Destino, "A descida deste lugar não foi calculada. Informe onde o esgoto sai, sem Destino, e analise de novo."
 - **Níveis:** a saída continua a mesma. `TransicaoDoShaft` troca cada índice de `TubosDaTransicao.Niveis` pelo id guardado na análise, e nunca pelo nome: dois níveis podem ter o mesmo.
-- Apaga tamanho e alturas digitados, Meu ponto e Destino. Lista e prévia somem. As regiões "Sem shaft" ficam. A mensagem: "Abra uma planta de piso de Térreo e clique em Analisar." Com tubo em `Descida.DeFora`, fora a ventilação, que volta sozinha, ela continua: "Fora do shaft: Pluvial. Se ele desce por aqui, clique o ponto dele."
+- Apaga tamanho e alturas digitados, Meu ponto e Destino. Lista e prévia somem. As regiões "Sem shaft" ficam: as da planta do tipo não contam na transição, com o aviso da Tarefa 6a, e voltam a contar na volta ao tipo. A mensagem: "Abra uma planta de piso de Térreo e clique em Analisar." Com tubo em `Descida.DeFora`, fora a ventilação, que volta sozinha, ela continua: "Fora do shaft: Pluvial. Se ele desce por aqui, clique o ponto dele."
 - Vale nas duas listas. Se a análise está desatualizada ou o modelo mudou, nada é trocado, e sai `AnaliseDesatualizada`.
 - Prumada presa em escada ou pilar: a regra de hoje, sem código novo.
 
