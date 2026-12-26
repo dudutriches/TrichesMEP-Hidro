@@ -464,7 +464,7 @@ public static string DasPlantas(string analisado, IReadOnlyList<string> abaixo);
 
 ### Task 5: Ler vários pavimentos numa passada, com as peças
 
-**Files:** Create `Revit/Shafts/{LeitorDePecas,LeituraDaSessao}.cs`; Modify `LeitorDoPavimento.cs`, `ColetorDoPavimento.cs`, `ElementoDoModelo.cs`, `PedidoDaSessao.cs`; Modify `tests/nativo/shafts/{Leitura,TaskCommand}.cs`; Test `LeituraDoPavimentoTests.cs`, `LeituraDeShaftsContratoTests.cs`, `SondaDeShaftsTests.cs`.
+**Files:** Create `Revit/Shafts/{LeitorDePecas,LeituraDaSessao}.cs`; Modify `LeitorDoPavimento.cs`, `ColetorDoPavimento.cs`, `ElementoDoModelo.cs`, `NotasDaLeitura.cs`, `PedidoDaSessao.cs`; Modify `tests/nativo/shafts/{Leitura,TaskCommand}.cs`; Test `LeituraDoPavimentoTests.cs`, `LeituraDeShaftsContratoTests.cs`, `SondaDeShaftsTests.cs`.
 
 **Interfaces**
 - Consumes: `RegrasDaLeitura.Peca` e `Referencia`, `PecaLida` (T1).
@@ -474,7 +474,7 @@ public static string DasPlantas(string analisado, IReadOnlyList<string> abaixo);
 internal sealed class LeituraDoPavimento      // um pavimento
 {   // Pavimento, Vagas e, novas: Pecas (já do pavimento) e Paineis (referências de painel e parede cortina sem "box" no nome)
 }
-internal sealed class LeituraDosPavimentos    // Pavimentos, na ordem pedida; Pendencias e Avisos de todos
+internal sealed class LeituraDosPavimentos    // Pavimentos, na ordem pedida; Pendencias e Avisos de todos; PendenciasDos e AvisosDos, das posições dadas
 // ColetorDoPavimento
 internal static LeituraDosPavimentos Ler(IReadOnlyList<(FonteDoModelo Fonte, PapelDaFonte Papel)> fontes,
     IReadOnlyList<(Level Nivel, Level Acima)> pavimentos, Action<string> informar, CancellationToken cancelar);
@@ -487,9 +487,10 @@ internal static (string Nome, string Tipo) Nomes(Element elemento);
 **Regras**
 - **Uma passada** por fonte, na faixa que vai do menor nível − 600 ao maior nível de cima + 600. Cada elemento, com todos os prismas dele, vai para todo pavimento cuja faixa, do nível − 600 ao nível de cima + 600, a caixa dele toca, como hoje. A vaga é conferida em cada nível.
 - **Nome:** `IfcName` do elemento e do tipo, por `LookupParameter`, como em `TemNomeDeVaga`. Sem ele, o nome da família e o do tipo. O do tipo é lido uma vez por tipo, e a resposta de `Peca` é guardada pelos argumentos dela enquanto dura a leitura, no leitor e não no Core: num modelo de 71 mil elementos, os pares distintos são uns 400.
-- **Ordem na leitura de cada elemento:** fase e opção, como hoje; `Peca`; e só então a regra de hoje. A peça reconhecida não vira prisma e não entra em "Não lidos". A que não é reconhecida e só está em `CategoriasDePeca` é deixada sem medir.
-- **Corpo da peça:** `ContornosEmPlanta.MenorRetangulo` das partes ou, sem sólido, da caixa do elemento. Sem caixa, um aviso por fonte: "peças sem geometria, não lidas". Peça não entra no aviso de elementos inclinados.
+- **Ordem na leitura de cada elemento:** fase, como hoje; fora da estrutura, o modelo genérico com "vaga" no `IfcName` continua vaga, senão "Vaga box 12" viraria vidro de box; `Peca`; os pavimentos que a caixa toca; a opção secundária, que só avisa do que seria lido, peça inclusive; e só então a regra de hoje. A peça reconhecida não vira prisma e não entra em "Não lidos". A que não é reconhecida e só está em `CategoriasDePeca` é deixada sem medir.
+- **Corpo da peça:** `ContornosEmPlanta.MenorRetangulo` das partes ou, sem sólido, da caixa do elemento. A parede cortina e o painel com "box" no nome que não têm sólido próprio não viram peça nem entram no aviso: a caixa de uma cortina em diagonal cobriria a sala. Sem caixa, um aviso por fonte: "peças sem geometria, não lidas". Peça não entra no aviso de elementos inclinados.
 - `Pedido.Abaixo` continua sendo lido sempre que há um em "De baixo". As notas de mesma causa saem numa linha só, com a soma.
+- **Notas dos pavimentos pedidos:** a leitura guardada pode ter mais pavimentos que a análise, quando a saída é tirada ou "De baixo" vira Nenhum. A pendência ou o aviso de um elemento vale para os pavimentos que ele toca; o da fonte, para todos. A tela e o pedido levam só os dos pavimentos pedidos agora, cada elemento contado uma vez.
 - **A leitura serve** quando todos os pares (nível, nível de cima) pedidos estão entre os lidos, com as mesmas cotas, fontes e papéis. A comparação é uma função pura, sobre ids, cotas e papéis: `Level` não existe fora do Revit.
 - **As alturas lidas** são do par (analisado, de baixo) pedido. Hoje são medidas uma vez por leitura; passam a ser medidas quando o par muda, senão a janela mostraria as do pavimento de antes.
 - O progresso diz a fonte. O log ganha o número de peças por tipo e o de pavimentos, sem nome de elemento nem de vínculo.
@@ -501,6 +502,7 @@ internal static (string Nome, string Tipo) Nomes(Element elemento);
 | `LeitorRecebeVariosPavimentos` | a assinatura de `Ler` acima |
 | `CadaElementoVaiParaOPavimentoDaFaixaDele` | uma função pura do leitor, chamada por reflexão com caixas prontas: fundo e topo a 600 e a 601 mm dos limites |
 | `LeituraServeQuandoOsNiveisEstaoEntreOsLidos` | 15 pares lidos servem a dois deles; não servem com outro nível de cima, outra cota, outro papel ou outra fonte |
+| `NotasSaoDosPavimentosPedidos` | nota da fonte, nota de um elemento em dois pavimentos e nota de outro num terceiro; pedidos os dois primeiros, um deles e os três: as da fonte sempre; o elemento de dois conta 1; a do terceiro só quando ele é pedido |
 | `CategoriasDePecaSaoLidas` | o filtro do coletor inclui as sete categorias |
 | `SondaEncontraALeitura` (já existe) | a sonda nativa compila com a assinatura nova |
 
@@ -511,7 +513,7 @@ internal static (string Nome, string Tipo) Nomes(Element elemento);
 
 ### Task 6a: "Esgoto sai em" e a leitura dos pavimentos do caminho
 
-**Files:** Create `Revit/Shafts/CaminhoDaSessao.cs`; Modify `Janelas/{NiveisEFontes,AjustesDaJanela,EscolhasDoUsuario,JanelaShafts}.cs`, `Revit/Shafts/{PedidoDaSessao,LeituraDaSessao,SessaoShafts,EscolhaNaVista,ColetorDoPavimento,LeitorDoPavimento,NotasDaLeitura}.cs`; Test `JanelaShaftsTests.cs`, `LeituraDeShaftsContratoTests.cs`.
+**Files:** Create `Revit/Shafts/CaminhoDaSessao.cs`; Modify `Janelas/{NiveisEFontes,AjustesDaJanela,EscolhasDoUsuario,JanelaShafts}.cs`, `Revit/Shafts/{PedidoDaSessao,LeituraDaSessao,SessaoShafts,EscolhaNaVista,ColetorDoPavimento,LeitorDoPavimento}.cs`; Test `JanelaShaftsTests.cs`, `LeituraDeShaftsContratoTests.cs`.
 
 **Interfaces**
 - Consumes: `SaidaDoEsgoto` e `PedidoDeAnalise` (T4), a leitura (T5), `VidroDeBox.Separar` (T7).
@@ -533,7 +535,7 @@ internal static int PavimentoDaRegiao(int? nivelDaPlanta, int analisado, IReadOn
 - `Pulado` é um dos motivos para não analisar, só com a saída informada.
 - Os ids de `Conferidos` saem da cota, e nunca do nome.
 - Leitura pedida, com a saída: o analisado, os `Conferidos` e o pavimento da saída, quando ela é um teto. O nível de cima de cada um é o anterior da lista, e o do primeiro, o analisado. O da saída entra porque a transição do último pavimento o lê em "De baixo": sem ele, a volta ao tipo leria tudo de novo. Sem a saída, os dois de hoje.
-- **Notas dos pavimentos pedidos:** a leitura guardada pode ter mais pavimentos que a análise, quando a saída é tirada ou "De baixo" vira Nenhum. A pendência ou o aviso de um elemento vale para os pavimentos que ele toca; o da fonte, para todos. A tela e o pedido levam só os dos pavimentos pedidos agora, cada elemento contado uma vez.
+- As pendências e os avisos da leitura são os de `PendenciasDos` e `AvisosDos`, da Tarefa 5, com os pavimentos pedidos agora: os do caminho, com a saída, e os dois de hoje, sem ela.
 - `ColetorDoPavimento` passa os painéis e as peças de cada pavimento por `VidroDeBox.Separar`.
 - `PedidoDaSessao` já tem 246 linhas: a conta dos pavimentos e das regiões fica em `CaminhoDaSessao`.
 - **Regiões:** com a saída, "Sem shaft" vai para o pavimento da planta em que foi desenhada (`GenLevel` da `OwnerViewId`), se ele é do caminho, ou para o analisado. "Sem shaft e sem tubo" vai para todos. A vaga vai para o pavimento dela. Sem a saída, tudo como hoje.
@@ -549,7 +551,6 @@ internal static int PavimentoDaRegiao(int? nivelDaPlanta, int analisado, IReadOn
 | `PavimentoPuladoNaoAnalisa` | De baixo dois andares abaixo | o texto de `Pulado`, só com a saída informada |
 | `TrocarASaidaDesatualiza` | com resultado na tela | `Desatualizada`, Inserir apagado |
 | `SemShaftValeNoPavimentoDaPlanta` | planta do analisado, de um pavimento do caminho, de outro nível e sem nível; sem a saída | o analisado; o da planta; o analisado, nos outros |
-| `NotasSaoDosPavimentosPedidos` | nota da fonte, nota de um elemento em dois pavimentos e nota de outro num terceiro; pedidos os dois primeiros, um deles e os três | as da fonte sempre; o elemento de dois conta 1; a do terceiro só quando ele é pedido |
 | `RedeDoPontoOfereceOPluvial` | combo aberta | as cinco redes. Já passa desde a Tarefa 1: fica de guarda |
 | Os de hoje | ordem de Tab, nomes para o leitor de tela, menor tela | passam com a combo nova |
 

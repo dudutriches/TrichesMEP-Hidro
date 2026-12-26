@@ -214,7 +214,7 @@ Para cada pavimento da descida, de cima para baixo:
 
 | Para | Só avisa: "confira" |
 |---|---|
-| Porta ou janela na frente: o tubo na faixa de 60 cm do vão. De cada ponta do vão sai o menor entre 6 cm e um terço da largura | Folga menor que 3 cm até viga, pilar ou parede estrutural |
+| Porta ou janela na frente: o tubo na faixa de 60 cm do vão. De cada ponta do vão sai o menor entre 6 cm e um terço da largura | Folga menor que 3 cm até viga, pilar, parede estrutural ou elemento da EST sem classificação |
 | Vaga, escada ou área marcada no lugar do tubo | Tubo mais de 2 cm dentro de parede comum de mais de 6 cm, com a medida. A mais fina é fechamento de shaft, e não conta, como na análise de hoje. A que cabe inteira no retângulo do shaft, com até 5 cm a mais de cada lado, é o próprio shaft desenhado cheio, e também não |
 | Pia, bacia, lavatório, tanque ou banheira no lugar do tubo | Bancada no lugar do tubo; vidro de box no lugar do tubo ou a até 60 cm na frente dele |
 | Tubo tocando viga, pilar, parede estrutural ou elemento da EST sem classificação | Shaft fora da laje, onde há laje lida |
