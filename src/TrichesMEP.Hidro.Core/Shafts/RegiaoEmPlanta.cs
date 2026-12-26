@@ -35,6 +35,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>Zero dentro da região; fora dela ou num furo, até a borda mais próxima.</summary>
         public double DistanciaMm(Ponto ponto) => Contem(ponto) ? 0 : AteABordaMm(ponto, comFuros: true);
 
+        /// <summary>Até a borda mais próxima, do contorno ou de um furo. Negativa dentro da região.</summary>
+        internal double DistanciaComSinalMm(Ponto ponto)
+        {
+            double ateABordaMm = AteABordaMm(ponto, comFuros: true);
+            return Contem(ponto) ? -ateABordaMm : ateABordaMm;
+        }
+
         /// <summary>Do segmento à região: zero quando ele encosta nela, a atravessa ou fica dentro.</summary>
         public double DistanciaMm(Ponto de, Ponto ate)
         {
@@ -89,7 +96,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             // Quase sempre o centro já responde: dentro, com o raio menor que o alcance, ou fora, com o raio maior.
             if (dentro == (raioMm < alcanceMm)) return dentro;
             double ateABordaMm = AteABordaMm(centro, comFuros: !furoConta);
-            return raioMm + (dentro ? -ateABordaMm : ateABordaMm) < alcanceMm;
+            return Medida.SemRuido(raioMm + (dentro ? -ateABordaMm : ateABordaMm)) < alcanceMm;
         }
 
         /// <summary>Algum furo entra no círculo.</summary>

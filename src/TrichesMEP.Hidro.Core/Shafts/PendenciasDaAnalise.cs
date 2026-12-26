@@ -50,8 +50,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 yield return "Nenhuma viga do piso lida: " + (comDestino
                     ? "a descida do shaft e a rota até o destino não foram conferidas" : "a descida do shaft não foi conferida") + seHaVigas;
 
-            // A parede estrutural não conta: ela vem da estrutura.
-            if (analisado.Da(CategoriaDoPrisma.ParedeLeve, CategoriaDoPrisma.PortaOuJanela, CategoriaDoPrisma.Forro).Count == 0)
+            if (!analisado.ArquiteturaLida)
                 yield return "Nenhuma parede, porta nem forro da arquitetura foi lido: os locais e as rotas não foram conferidos contra " +
                     "eles. Se o prédio tem arquitetura, confira o vínculo dela.";
         }

@@ -12,7 +12,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
     {
         private const double PassoNaFaceMm = 250;
         private const double EncostoDoUsuarioMm = 300;
-        private const double ApoioEmbaixoMm = 100; // em cada direção, a partir da borda do shaft
+        internal const double ApoioEmbaixoMm = 100; // em cada direção, a partir da borda do shaft
         internal const double ParedeFinaMm = 60;
         internal const double RecuoDeContatoMm = 1; // encostar não é sobrepor
         // Mais perto que isto, duas posições são uma só: nenhuma delas bate no que limita a outra.
@@ -63,7 +63,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 .Concat(existentes.Where(s => s.Situacao == SituacaoDoShaft.Aprovado)
                     .Select(s => (MotivoDeDescarte.Obstruido, s.Codigo, new RegiaoEmPlanta(s.Retangulo), false)))
                 .Concat(analisado.Da(CategoriaDoPrisma.PortaOuJanela)
-                    .Select(v => (MotivoDeDescarte.PortaOuJanela, v.Referencia, FrenteDoVao(v.Regiao.Contorno), false)))
+                    .Select(v => (MotivoDeDescarte.PortaOuJanela, v.Referencia, FrenteDeVao.De(v.Regiao.Contorno, recuoMm: 0), false)))
                 .Concat(Impedimentos(MotivoDeDescarte.VigaDoPiso, analisado.VigasDoPiso, soNaDescida: true))
                 .Concat(Impedimentos(MotivoDeDescarte.EstruturaAbaixo, estruturaAbaixo, soNaDescida: true))
                 // Encostado na estrutura, o shaft justo deixa o tubo perto demais dela. Na parede leve, ele só encosta.
@@ -265,7 +265,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         /// <summary>Parede leve de até 60 mm, como a que só fecha um shaft: ela muda com ele. A espessura é a largura do contorno
         /// na perpendicular ao lado maior; a parede em L ou em U conta como grossa.</summary>
-        private static bool EhParedeFina(Prisma elemento)
+        internal static bool EhParedeFina(Prisma elemento)
         {
             if (elemento.Categoria != CategoriaDoPrisma.ParedeLeve) return false;
             List<Ponto> cantos = FaceDeApoio.Cantos(elemento.Regiao.Contorno);
@@ -275,28 +275,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return naEspessura.Max() - naEspessura.Min() <= ParedeFinaMm + Medida.Epsilon;
         }
 
-        /// <summary>O retângulo do vão, alinhado ao lado maior e estendido para os dois lados só na perpendicular a ele.</summary>
-        private static RegiaoEmPlanta FrenteDoVao(IReadOnlyList<Ponto> doVao)
-        {
-            List<Ponto> contorno = FaceDeApoio.Cantos(doVao);
-            var (origem, aoLongo) = LadoMaior(contorno);
-            Ponto atravessado = LocalDeShaft.Frente(aoLongo);
-            var noLado = contorno.Select(p => Dot(Vetor(origem, p), aoLongo)).ToList();
-            var naFrente = contorno.Select(p => Dot(Vetor(origem, p), atravessado)).ToList();
-            Ponto Em(double ladoMm, double frenteMm) =>
-                Somar(Somar(origem, aoLongo, ladoMm), atravessado, frenteMm);
-            double atrasMm = naFrente.Min() - FrenteDoVaoMm, adianteMm = naFrente.Max() + FrenteDoVaoMm;
-            return new RegiaoEmPlanta(new[]
-                { Em(noLado.Min(), atrasMm), Em(noLado.Max(), atrasMm), Em(noLado.Max(), adianteMm), Em(noLado.Min(), adianteMm) });
-        }
-
-        /// <summary>O início e a direção do lado maior.</summary>
+        /// <summary>O início e a direção do lado maior ou, entre lados iguais, do primeiro.</summary>
         /// <param name="cantos">De <see cref="FaceDeApoio.Cantos"/>: um vértice no meio do lado maior não pode fazer o menor passar
         /// por maior.</param>
-        private static (Ponto Inicio, Ponto Direcao) LadoMaior(List<Ponto> cantos)
+        internal static (Ponto Inicio, Ponto Direcao) LadoMaior(List<Ponto> cantos)
         {
             int maior = Enumerable.Range(0, cantos.Count)
-                .OrderByDescending(i => Medida.Horizontal(cantos[i], cantos[(i + 1) % cantos.Count])).First();
+                .OrderByDescending(i => Medida.SemRuido(Medida.Horizontal(cantos[i], cantos[(i + 1) % cantos.Count]))).First();
             return (cantos[maior], Unitario(Vetor(cantos[maior], cantos[(maior + 1) % cantos.Count])).Value);
         }
     }

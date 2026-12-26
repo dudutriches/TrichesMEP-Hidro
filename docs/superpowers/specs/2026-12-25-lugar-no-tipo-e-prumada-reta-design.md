@@ -220,7 +220,7 @@ Para cada pavimento da descida, de cima para baixo:
 | Tubo tocando viga, pilar, parede estrutural ou elemento da EST sem classificação | Shaft fora da laje, onde há laje lida |
 | Shaft a mais de 10 cm de qualquer pilar e de qualquer parede de mais de 60 mm que vá do piso ao teto | |
 
-As duas colunas estão no desenho aprovado, que falava em pia, bacia ou tanque. São minhas a banheira, o lavatório e o elemento sem classificação do lado que para, e a bancada do lado que avisa. [chamada do Claude] Lavadora e chuveiro embaixo não contam.
+As duas colunas estão no desenho aprovado, que falava em pia, bacia ou tanque. São minhas a banheira e o lavatório do lado que para, a bancada do lado que avisa e o elemento sem classificação dos dois lados. [chamada do Claude] Lavadora e chuveiro embaixo não contam.
 - A estrutura conta em qualquer altura do pavimento, da laje de piso dele à de cima, com capitel, mísula e viga baixa.
 
 - Na primeira e na terceira linha e nas vagas, escadas e áreas, o tubo entra com 9 mm de margem. Porta é o vão com o fundo a menos de 10 cm do nível; o resto é janela, e é isso que o motivo escreve. [medido]
