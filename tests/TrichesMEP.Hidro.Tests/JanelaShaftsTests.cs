@@ -1002,6 +1002,150 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Equal(ordem.Reverse(), Percorrer(FocusNavigationDirection.Previous));
         });
 
+        private const string MostrarPerto = "Mostrar 2 perto de shaft de banheiro";
+
+        private static LocalAnalisado DoTipo(int numero, int vencidos = 4, bool segunda = false, bool perto = false,
+            string inserido = null, string aviso = null, bool dividida = false)
+        {
+            Aparelho De(TipoDeAparelho tipo) => new Aparelho(tipo, numero, new[] { new Ponto(400, 100, 0) }, 2, false);
+            var aparelho = De(perto ? TipoDeAparelho.Pia : TipoDeAparelho.Chuveiro);
+            var aparelhos = dividida ? new[] { aparelho, De(TipoDeAparelho.Servico) } : new[] { aparelho };
+            string nome = segunda ? "outro canto" : string.Join(" e ", aparelhos.Select(a => a.Nome));
+            var lugar = new LugarNoTipo(nome, aparelhos, segunda ? 840 : 300, segunda, false, perto ? "Chuveiro 1" : null);
+            var local = QueDesce(Viavel("Parede 1", jaInserido: inserido), vencidos);
+            return new LocalAnalisado(local.Local, local.Verificacao, Array.Empty<Rota>(), null,
+                aviso == null ? Array.Empty<string>() : new[] { aviso }, 1, local.Descida, lugar);
+        }
+
+        private static ResultadoDaAnalise ComRecolhidos() => Resultado(new[] { DoTipo(1), DoTipo(1, perto: true),
+            DoTipo(2, 2), DoTipo(1, segunda: true, perto: true), DoTipo(2, perto: true) });
+
+        [Fact]
+        public void TabelaDoTipo() => NaJanela(janela =>
+        {
+            janela.Mostrar(Resultado(new[] { DoTipo(1, 0), DoTipo(1, 2, segunda: true), DoTipo(2, inserido: "SH-04") }));
+            Assert.Equal(new[] { "Marcado", "Local", "Distância", "Reto até", "Motivo" }, janela.Cabecalhos);
+            Assert.False(janela.Lista.CanUserSortColumns);
+            Assert.DoesNotContain("Ordenar por", janela.Texto);
+            var linhas = janela.Celulas(janela.Lista);
+            Assert.Equal(new[] { "", "Chuveiro 1", "0,30 m", "não desce", "porta 30 na frente" }, linhas[0]);
+            Assert.Equal(new[] { "", "outro canto", "0,84 m", "teto: Intermediário", "porta 30 na frente" }, linhas[1]);
+            Assert.Equal(new[] { "", "Chuveiro 2", "0,30 m", "saída: teto Subsolo", "já inserido: SH-04" }, linhas[2]);
+            double Esquerda(int linha) => janela.Area(Janela.Todos<TextBlock>(Janela.Linhas(janela.Lista)[linha]).First()).Left;
+            Assert.True(Esquerda(1) > Esquerda(0));
+            Assert.False(janela.Caixa(0).IsEnabled);
+            Assert.False(janela.Caixa(2).IsEnabled);
+            Assert.Equal("Marcar outro canto de Chuveiro 1", Janela.NomeDe(janela.Caixa(1)));
+            janela.Clicar(janela.Caixa(1));
+            Assert.True(Assert.Single(janela.Marcados).Lugar.SegundaLinha);
+            janela.Selecionar(janela.Lista, 1);
+            Assert.Contains("outro canto de Chuveiro 1", janela.Texto);
+            Assert.Contains("Reto até o teto: Intermediário (porta 30 (ARQ) na frente).", janela.Texto);
+            Assert.DoesNotContain("Vigas: nenhuma", janela.Texto);
+        });
+
+        [Fact]
+        public void AvisoDoLugarEMarcaDeNaoConferido() => NaJanela(janela =>
+        {
+            const string aviso = "vão fechado na arquitetura: confira se é shaft";
+            janela.Mostrar(Resultado(new[] { DoTipo(1, aviso: aviso) }, pendencia: "Falta a estrutura."));
+            var linha = Assert.Single(janela.Celulas(janela.Lista));
+            Assert.Equal("saída: teto Subsolo\nnão conferido", linha[3]);
+            Assert.Equal(aviso, linha[4]);
+            janela.Selecionar(janela.Lista, 0);
+            Assert.Contains(aviso, Janela.Todos<TextBlock>(janela.Controle<ScrollViewer>("Detalhes do resultado")).Select(t => t.Text));
+        });
+
+        [Fact]
+        public void RecolhidosAtrasDaCaixa() => NaJanela(janela =>
+        {
+            janela.Mostrar(ComRecolhidos());
+            var caixa = janela.Controle<CheckBox>(MostrarPerto);
+            Assert.False(caixa.IsChecked);
+            Assert.Equal(new[] { "Chuveiro 1", "Chuveiro 2" }, janela.NomesNaLista);
+            janela.Clicar(caixa);
+            Assert.Equal(new[] { "Chuveiro 1", "Chuveiro 2", "Pia 1", "outro canto", "Pia 2" }, janela.NomesNaLista);
+            Assert.Equal("perto de Chuveiro 1", Janela.Linhas(janela.Lista)[2].ToolTip);
+            janela.Clicar(caixa);
+            Assert.Equal(new[] { "Chuveiro 1", "Chuveiro 2" }, janela.NomesNaLista);
+            janela.Mostrar(Resultado(new[] { DoTipo(1, perto: true, dividida: true) }));
+            janela.Clicar(janela.Controle<CheckBox>(MostrarPerto));
+            Assert.Equal("Pia 1 e Serviço 1", Assert.Single(janela.NomesNaLista));
+        });
+
+        [Fact]
+        public void EsconderDesmarca() => NaJanela(janela =>
+        {
+            janela.Mostrar(ComRecolhidos());
+            var caixa = janela.Controle<CheckBox>(MostrarPerto);
+            janela.Clicar(janela.Caixa(0));
+            janela.Clicar(caixa);
+            janela.Clicar(janela.Caixa(3));
+            janela.Selecionar(janela.Lista, 3);
+            Assert.Equal(2, janela.Marcados.Count);
+            janela.Clicar(caixa);
+            Assert.Null(janela.Lista.SelectedItem);
+            Assert.Equal("Chuveiro 1", Assert.Single(janela.Marcados).Lugar.Nome);
+            janela.Clicar(caixa);
+            Assert.False(janela.Caixa(3).IsChecked);
+            janela.Mostrar(ComRecolhidos());
+            Assert.False(janela.Controle<CheckBox>(MostrarPerto).IsChecked);
+        });
+
+        [Fact]
+        public void TrocarDeModoTrocaATabela() => NaJanela(janela =>
+        {
+            janela.Mostrar(Resultado(new[] { DoTipo(1) }));
+            janela.Clicar(janela.Caixa(0));
+            janela.Selecionar(janela.Lista, 0);
+            janela.Mostrar(Resultado(new[] { Viavel("Pilar 1") }));
+            Assert.Equal(ColunasDeHoje, janela.Cabecalhos);
+            Assert.Null(janela.Selecionados.Last());
+            Assert.Empty(janela.Marcados);
+            janela.Selecionar(janela.Lista, 0);
+            janela.Mostrar(Resultado(new[] { DoTipo(1) }));
+            Assert.Null(janela.Selecionados.Last());
+            Assert.Equal("Chuveiro 1", Assert.Single(janela.NomesNaLista));
+            Assert.Empty(janela.Marcados);
+        });
+
+        [Fact]
+        public void ListaDoTipoNoTecladoENoLeitorDeTela() => NaJanela(janela =>
+        {
+            janela.Mostrar(Resultado(new[] { DoTipo(1) }));
+            Assert.Equal("Chuveiro 1   0,30 m   saída: teto Subsolo   chega reto", UIElementAutomationPeer.CreatePeerForElement(
+                janela.Lista).GetChildren().OfType<DataGridItemAutomationPeer>().Single().GetName());
+            janela.Focar(janela.Controle<ScrollViewer>("Detalhes do resultado"));
+            janela.Tab(FocusNavigationDirection.Previous);
+            Assert.Equal("Chuveiro 1", Janela.NomeDe(janela.Foco));
+            janela.Tecla(janela.Foco, Key.Space);
+            Assert.Single(janela.Marcados);
+            janela.Tab(FocusNavigationDirection.Next);
+            Assert.Equal("Detalhes do resultado", Janela.NomeDe(janela.Foco));
+            janela.Mostrar(ComRecolhidos());
+            janela.Focar(janela.Controle<ScrollViewer>("Detalhes do resultado"));
+            janela.Tab(FocusNavigationDirection.Previous);
+            Assert.Equal(MostrarPerto, Janela.NomeDe(janela.Foco));
+            janela.Tab(FocusNavigationDirection.Previous);
+            Assert.Equal("Chuveiro 1", Janela.NomeDe(janela.Foco));
+        });
+
+        [Fact]
+        public void QuarentaLugaresRolamNaMenorTela() => EmSta(() =>
+        {
+            using (var janela = new Janela(MenorAltura))
+            {
+                janela.Mostrar(Resultado(Enumerable.Range(1, 40).Select(i => DoTipo(i)).ToArray()));
+                foreach (var bloco in new FrameworkElement[] { janela.Botao("Analisar"), janela.Lista, janela.Inserir, janela.Botao("Fechar") })
+                    Assert.InRange(janela.Area(bloco).Bottom, 1, janela.Raiz.ActualHeight);
+                var rolagem = Janela.Todos<ScrollViewer>(janela.Lista).First();
+                Assert.True(rolagem.ScrollableHeight > 0);
+                rolagem.ScrollToEnd();
+                janela.Atualizar();
+                Assert.Contains("Chuveiro 40", janela.NomesNaLista);
+            }
+        });
+
         [Fact]
         public void ListaVaziaMostraOMotivoMaisFrequente() => NaJanela(janela =>
         {
@@ -1601,6 +1745,19 @@ namespace TrichesMEP.Hidro.Tests
             });
             Retratar("12-com-a-saida", ComASaida);
             Retratar("13-com-a-saida-menor-tela", ComASaida, MenorAltura, 1.5);
+            void ComLugares(Janela janela)
+            {
+                janela.Chamar("MostrarNiveis", Torre, 5, (int?)6, (int?)4);
+                janela.Chamar("MostrarPavimentos", PavimentosDaTorre());
+                janela.Escolher(EsgotoSaiEm, "teto: Subsolo");
+                janela.Mostrar(Resultado(new[] { DoTipo(1), DoTipo(2, 2), DoTipo(2, 3, segunda: true),
+                    DoTipo(3, inserido: "SH-04"), DoTipo(4, aviso: "vão fechado na arquitetura: confira se é shaft"),
+                    DoTipo(1, perto: true), DoTipo(2, perto: true) }));
+                janela.Clicar(janela.Caixa(0));
+                janela.Selecionar(janela.Lista, 1);
+            }
+            Retratar("14-por-aparelho", ComLugares);
+            Retratar("15-por-aparelho-menor-tela", ComLugares, MenorAltura, 1.5);
         }
 
         [Fact]

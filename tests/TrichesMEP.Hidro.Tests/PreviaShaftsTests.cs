@@ -127,10 +127,34 @@ namespace TrichesMEP.Hidro.Tests
             "rotas.AddRange(Trechos(rota.Pontos.Select(NaPlanta).ToList())); if (local.Trecho2 != null) rotas.AddRange(")]
         [InlineData("PreviaShafts", "Faixa(shaft), naPlanta.Preenchidos.Select(tubo => Faixa(Borda(tubo))).ToArray(),")]
         [InlineData("PreviaShafts", "naPlanta.Tubos.Select(Borda).Prepend(shaft).SelectMany(")] // o contorno, também da ventilação
+        [InlineData("PreviaShafts", "rotas.AddRange(Cruzes(local.Lugar).Select(c => (NaPlanta(c.De), NaPlanta(c.Ate))));")]
         public void ASessaoEODesenhoSeguemOLocalNaPlanta(string arquivo, string trecho)
         {
             string fonte = File.ReadAllText(Path.Combine(Repositorio.Raiz, "src", "TrichesMEP.Hidro", "Revit", "Shafts", arquivo + ".cs"));
             Assert.Contains(trecho, Regex.Replace(fonte, @"\s+", " "));
+        }
+
+        [Fact]
+        public void CruzesDosAparelhosEmCadaPontoDoLugar()
+        {
+            var metodo = Tipo("PreviaShafts").GetMethod("Cruzes", Interno);
+            IEnumerable<(Ponto De, Ponto Ate)> Linhas(LugarNoTipo lugar) =>
+                (IEnumerable<(Ponto, Ponto)>)metodo.Invoke(null, new object[] { lugar });
+            var a = new Ponto(400, 100, 0);
+            var b = new Ponto(1500, 300, 0);
+            var c = new Ponto(1900, 500, 0);
+            var pia = new Aparelho(TipoDeAparelho.Pia, 1, new[] { a }, 2, false);
+            var servico = new Aparelho(TipoDeAparelho.Servico, 1, new[] { b, c }, 2, false);
+            var junto = new LugarNoTipo("Pia 1 e Serviço 1", new[] { pia, servico }, 300, false, false, null);
+            var linhas = Linhas(junto).ToList();
+            foreach (Ponto ponto in new[] { a, b, c })
+            {
+                var cruz = linhas.Where(l => l.De.X + l.Ate.X == 2 * ponto.X && l.De.Y + l.Ate.Y == 2 * ponto.Y).ToList();
+                Assert.Single(cruz, l => l.De.X == l.Ate.X && l.De.Y != l.Ate.Y);
+                Assert.Single(cruz, l => l.De.Y == l.Ate.Y && l.De.X != l.Ate.X);
+            }
+            Assert.Empty(Linhas(null));
+            Assert.Empty(Linhas(new LugarNoTipo("Meu ponto 1", Array.Empty<Aparelho>(), null, false, false, null)));
         }
 
         /// <summary>A face em sentido horário fica de costas para quem olha a planta. Os triângulos são os de LoteDaPrevia.EnviarFaixas.

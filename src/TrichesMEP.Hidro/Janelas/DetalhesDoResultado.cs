@@ -51,14 +51,14 @@ namespace TrichesMEP.Hidro.Janelas
                 return;
             }
             var textos = new List<string>(local.Avisos);
-            if (local.Viavel)
+            if (!local.Viavel) textos.Insert(0, TextoDeShafts.DoMotivo(local));
+            else if (local.Lugar == null)
             {
                 textos.Add("Vigas: " + Nomes(local.Vigas));
                 textos.Add("Paredes atravessadas: " + Nomes(local.Travessias));
             }
-            else textos.Insert(0, TextoDeShafts.DoMotivo(local));
             if (local.Descida != null) textos.AddRange(TextoDaDescida.Detalhes(local.Descida, local.Local));
-            Preencher(_detalhe, TextoDeShafts.DoLocal(local.Local), textos.Select(BlocoDeTexto.Normal));
+            Preencher(_detalhe, TextoDeShafts.DoLocal(local), textos.Select(BlocoDeTexto.Normal));
         }
 
         private static string Nomes(IReadOnlyList<string> nomes) => nomes.Count == 0 ? "nenhuma" : string.Join(", ", nomes);

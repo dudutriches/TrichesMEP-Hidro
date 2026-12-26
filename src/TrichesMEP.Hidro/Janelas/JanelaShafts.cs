@@ -27,7 +27,9 @@ namespace TrichesMEP.Hidro.Janelas
         private readonly EstadoDeShafts _estado;
         private readonly AjustesDaJanela _ajustes;
         private readonly BarraDaAnalise _barra;
-        private readonly ListaDeLocais _lista;
+        private readonly ListaMarcavel _locais, _lugares;
+        private readonly Border _painelDaLista = new Border();
+        private ListaMarcavel _lista => (ListaMarcavel)_painelDaLista.Child;
         private readonly DetalhesDoResultado _detalhes;
         private readonly ScrollViewer _rolagemDosDetalhes;
         private readonly RowDefinition _alturaDaLista = new RowDefinition(), _alturaDosDetalhes = new RowDefinition();
@@ -50,11 +52,14 @@ namespace TrichesMEP.Hidro.Janelas
 
             _ajustes = new AjustesDaJanela(Pedir, AoMudar);
             _barra = new BarraDaAnalise(Pedir);
-            _lista = new ListaDeLocais(MostrarEstado, () =>
+            void AoEscolherLinha()
             {
                 if (_lista.Selecionado != null) _detalhes.TirarSelecao();
                 AoSelecionar();
-            });
+            }
+            _locais = new ListaDeLocais(MostrarEstado, AoEscolherLinha);
+            _lugares = new ListaDeLugares(MostrarEstado, AoEscolherLinha);
+            _painelDaLista.Child = _locais;
             _detalhes = new DetalhesDoResultado(() =>
             {
                 if (_detalhes.Selecionado != null) _lista.TirarSelecao();
@@ -171,6 +176,12 @@ namespace TrichesMEP.Hidro.Janelas
         private void TrocarResultado(ResultadoDaAnalise resultado)
         {
             _resultado = resultado;
+            var proxima = resultado?.Locais.Any(l => l.Lugar != null) == true ? _lugares : _locais;
+            if (proxima != _lista)
+            {
+                _lista.Mostrar(null);
+                _painelDaLista.Child = proxima;
+            }
             _lista.Mostrar(resultado);
             _detalhes.Mostrar(resultado);
         }
@@ -236,7 +247,7 @@ namespace TrichesMEP.Hidro.Janelas
                 (Rolagem(new RolagemDosAjustes { Focusable = false }, _ajustes),
                     new RowDefinition { Height = new GridLength(2, GridUnitType.Star) }),
                 (Separado(_barra), new RowDefinition { Height = GridLength.Auto }),
-                (_lista, _alturaDaLista), (_rolagemDosDetalhes, _alturaDosDetalhes),
+                (_painelDaLista, _alturaDaLista), (_rolagemDosDetalhes, _alturaDosDetalhes),
                 (Separado(rodape), new RowDefinition { Height = GridLength.Auto }),
             })
             {

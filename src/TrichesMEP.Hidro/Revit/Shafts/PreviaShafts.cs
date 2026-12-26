@@ -20,6 +20,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         private const double PassoDoTracoMm = 300;
         private const double MeiaAlturaDaCaixaPes = 0.5; // o Revit descarta a caixa sem altura
         private const int LadosDoCirculo = 24;
+        private const double BracoDaCruzMm = 100;
         private const double DoShaftAoTuboPes = 0.002; // no mesmo plano, as duas faces disputariam o pixel
 
         private readonly Guid _id = Guid.NewGuid();
@@ -84,6 +85,8 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                     rotas.AddRange(Trechos(local.Trecho2.Pontos.Select(NaPlanta).ToList())
                         .SelectMany(t => LoteDaPrevia.Tracejar(t.Item1, t.Item2, PassoDoTracoMm / Medida.MmPorPe)));
             }
+            // O ponto do aparelho aparece também nas plantas de baixo, que não mostram a rota.
+            rotas.AddRange(Cruzes(local.Lugar).Select(c => (NaPlanta(c.De), NaPlanta(c.Ate))));
             // Na cota do corte da planta, o desenho fica à vista.
             var origem = new XYZ(centro.X / Medida.MmPorPe, centro.Y / Medida.MmPorPe, CotaDoCorte(planta) ?? 0);
             return new Quadro(planta.Id, origem, Faixa(shaft), naPlanta.Preenchidos.Select(tubo => Faixa(Borda(tubo))).ToArray(),
@@ -93,6 +96,16 @@ namespace TrichesMEP.Hidro.Revit.Shafts
 
         private static IEnumerable<(XYZ, XYZ)> Trechos(IReadOnlyList<XYZ> pontos) =>
             pontos.Skip(1).Select((ponto, i) => (pontos[i], ponto));
+
+        private static IEnumerable<(Ponto De, Ponto Ate)> Cruzes(LugarNoTipo lugar)
+        {
+            if (lugar == null) yield break;
+            foreach (Ponto p in lugar.Aparelhos.SelectMany(a => a.Pontos))
+            {
+                yield return (new Ponto(p.X - BracoDaCruzMm, p.Y, 0), new Ponto(p.X + BracoDaCruzMm, p.Y, 0));
+                yield return (new Ponto(p.X, p.Y - BracoDaCruzMm, 0), new Ponto(p.X, p.Y + BracoDaCruzMm, 0));
+            }
+        }
 
         /// <summary>Em sentido horário, como o retângulo do shaft.</summary>
         private static Ponto[] Circulo(TuboDaDescida tubo)

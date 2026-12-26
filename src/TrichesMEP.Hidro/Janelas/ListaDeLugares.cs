@@ -1,0 +1,62 @@
+using System;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Input;
+using TrichesMEP.Hidro.Core.Shafts;
+
+namespace TrichesMEP.Hidro.Janelas
+{
+    /// <summary>Um lugar por aparelho ou grupo, com a alternativa logo abaixo. A ordem é sempre a da análise.</summary>
+    internal sealed class ListaDeLugares : ListaMarcavel
+    {
+        private const double LarguraDaMarca = 30, RecuoDaAlternativa = 14, LarguraDoMotivo = 115;
+        private readonly CheckBox _mostrar = new CheckBox { Margin = new Thickness(0, 4, 0, 0) };
+
+        internal ListaDeLugares(Action aoMarcar, Action aoSelecionar) : base(aoMarcar, aoSelecionar)
+        {
+            Tabela.CanUserSortColumns = false;
+            // A tabela recebe o Tab antes da caixa de baixo, sem mudar a ordem dos controles fora da lista.
+            KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Local);
+            Tabela.TabIndex = 0;
+            Tabela.RowStyle.Setters.Add(new Setter(ToolTipProperty, new Binding(nameof(LinhaDeLocal.Dica))));
+            ColunaDaMarca(LarguraDaMarca);
+            DataGridTextColumn local = Tabela.Local(3);
+            var segunda = new DataTrigger { Binding = new Binding(nameof(LinhaDeLocal.SegundaLinha)), Value = true };
+            segunda.Setters.Add(new Setter(MarginProperty, new Thickness(RecuoDaAlternativa, 2, 4, 2)));
+            local.ElementStyle.Triggers.Add(segunda);
+            Tabela.Numero("Distância", nameof(LinhaDeLocal.DistanciaM), "0.00' m'");
+            Tabela.RetoAte(4);
+            Tabela.Texto("Motivo", nameof(LinhaDeLocal.Motivo), 5).MinWidth = LarguraDoMotivo;
+
+            SetDock(_mostrar, Dock.Bottom);
+            _mostrar.Click += (_, __) =>
+            {
+                if (_mostrar.IsChecked != true)
+                    foreach (var linha in Linhas.Where(l => l.Marcado && l.Recolhida)) linha.Marcado = false;
+                Filtrar();
+                AoMarcar();
+            };
+            Children.Add(Tabela);
+        }
+
+        protected override void Preencher(ResultadoDaAnalise resultado)
+        {
+            int quantos = Linhas.Where(l => l.Recolhida).SelectMany(l => l.Local.Lugar.Aparelhos)
+                .Select(a => (a.Tipo, a.Numero)).Distinct().Count();
+            _mostrar.IsChecked = false;
+            _mostrar.Content = $"Mostrar {quantos} perto de shaft de banheiro";
+            if (quantos == 0) Children.Remove(_mostrar);
+            else if (!Children.Contains(_mostrar)) Children.Insert(0, _mostrar);
+            Tabela.ItemsSource = new ListCollectionView(Linhas.OrderBy(l => l.Recolhida).ToList());
+            Filtrar();
+        }
+
+        private void Filtrar()
+        {
+            Tabela.Items.Filter = item => _mostrar.IsChecked == true || !((LinhaDeLocal)item).Recolhida;
+            Tabela.Visibility = Quantidade > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+    }
+}

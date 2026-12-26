@@ -47,9 +47,9 @@ namespace TrichesMEP.Hidro.Janelas
         internal void TirarColunas(bool juntas) { Columns.Clear(); _juntas = juntas; }
 
         /// <summary>A coluna que diz qual é a linha, onde o Tab para.</summary>
-        internal DataGridColumn Local(double partes)
+        internal DataGridTextColumn Local(double partes)
         {
-            DataGridColumn coluna = Texto("Local", nameof(LinhaDeLocal.Nome), partes);
+            DataGridTextColumn coluna = Texto("Local", nameof(LinhaDeLocal.Nome), partes);
             coluna.CellStyle = new Style(typeof(DataGridCell));
             return coluna;
         }
@@ -65,7 +65,7 @@ namespace TrichesMEP.Hidro.Janelas
         }
 
         /// <param name="partes">Quanto da largura que sobra fica com a coluna.</param>
-        internal DataGridColumn Texto(string titulo, string propriedade, double partes)
+        internal DataGridTextColumn Texto(string titulo, string propriedade, double partes)
         {
             var celula = new Style(typeof(TextBlock));
             celula.Setters.Add(new Setter(TextBlock.TextWrappingProperty, TextWrapping.Wrap));
@@ -86,7 +86,7 @@ namespace TrichesMEP.Hidro.Janelas
             return coluna;
         }
 
-        private DataGridColumn Coluna(string titulo, Binding valor, Style celula, DataGridLength largura)
+        private DataGridTextColumn Coluna(string titulo, Binding valor, Style celula, DataGridLength largura)
         {
             celula.Setters.Add(new Setter(VerticalAlignmentProperty, VerticalAlignment.Center));
             var coluna = new DataGridTextColumn { Header = titulo, Binding = valor, ElementStyle = celula, Width = largura };
