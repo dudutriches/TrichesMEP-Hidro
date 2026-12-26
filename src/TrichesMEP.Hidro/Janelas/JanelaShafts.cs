@@ -97,8 +97,13 @@ namespace TrichesMEP.Hidro.Janelas
         internal IReadOnlyList<LocalAnalisado> Marcados => _lista.Marcados;
 
         /// <param name="niveis">Em ordem de cota.</param>
-        internal void MostrarNiveis(IReadOnlyList<(int Id, string Nome)> niveis, int analisado, int? acima, int? abaixo) =>
-            Atualizar(() => _ajustes.MostrarNiveis(niveis, analisado, acima, abaixo));
+        internal void MostrarNiveis(IReadOnlyList<(int Id, string Nome, double NivelMm)> niveis, int analisado, int? acima,
+            int? abaixo) => Atualizar(() => _ajustes.MostrarNiveis(niveis, analisado, acima, abaixo));
+
+        /// <param name="contados">Os ids dos níveis que são pavimento com cada escolha de papéis. A janela a chama a cada troca, fora do
+        /// contexto da API.</param>
+        internal void MostrarPavimentos(Func<IReadOnlyDictionary<string, PapelDaFonte>, IReadOnlyCollection<int>> contados) =>
+            Atualizar(() => _ajustes.MostrarPavimentos(contados));
 
         internal void MostrarFontes(IReadOnlyList<(string Id, string Nome, PapelDaFonte Sugerido)> fontes) =>
             Atualizar(() => _ajustes.MostrarFontes(fontes));

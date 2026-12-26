@@ -7,11 +7,13 @@ namespace TrichesMEP.Hidro.Janelas
     /// sessão.</summary>
     internal sealed class EscolhasDoUsuario
     {
-        internal EscolhasDoUsuario(int analisado, int acima, int? abaixo, IReadOnlyDictionary<string, PapelDaFonte> papeis,
-            RedeDaPrumada redeDoPonto, double dnDoPontoMm, double? declividadePercentual, AlturasInformadas alturasDoAnalisado,
-            AlturasInformadas alturasDoAbaixo, DimensoesDoShaft dimensoes, double descidaDaCurvaMm)
+        internal EscolhasDoUsuario(int analisado, int acima, int? abaixo, SaidaDoEsgoto saida, IReadOnlyList<int> conferidos,
+            int? pavimentoDaSaida, IReadOnlyDictionary<string, PapelDaFonte> papeis, RedeDaPrumada redeDoPonto, double dnDoPontoMm,
+            double? declividadePercentual, AlturasInformadas alturasDoAnalisado, AlturasInformadas alturasDoAbaixo,
+            DimensoesDoShaft dimensoes, double descidaDaCurvaMm)
         {
             Analisado = analisado; Acima = acima; Abaixo = abaixo; Papeis = papeis;
+            Saida = saida; Conferidos = conferidos; PavimentoDaSaida = pavimentoDaSaida;
             RedeDoPonto = redeDoPonto; DnDoPontoMm = dnDoPontoMm; DeclividadePercentual = declividadePercentual;
             AlturasDoAnalisado = alturasDoAnalisado; AlturasDoAbaixo = alturasDoAbaixo;
             Dimensoes = dimensoes; DescidaDaCurvaMm = descidaDaCurvaMm;
@@ -20,6 +22,12 @@ namespace TrichesMEP.Hidro.Janelas
         internal int Analisado { get; }
         internal int Acima { get; }
         internal int? Abaixo { get; }
+        /// <summary>Nula: não informada.</summary>
+        internal SaidaDoEsgoto Saida { get; }
+        /// <summary>Os níveis dos pavimentos que a descida confere, de cima para baixo. Nenhum sem a saída.</summary>
+        internal IReadOnlyList<int> Conferidos { get; }
+        /// <summary>O nível do pavimento que tem o esgoto no teto, e não é conferido. Nulo com ele no solo e sem a saída.</summary>
+        internal int? PavimentoDaSaida { get; }
         /// <summary>Pelo id da fonte.</summary>
         internal IReadOnlyDictionary<string, PapelDaFonte> Papeis { get; }
         /// <summary>A rede e o DN da prumada que o próximo clique marca.</summary>

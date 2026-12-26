@@ -31,8 +31,8 @@ namespace TrichesMEP.Hidro.Tests
         private const int Abaixo = 10, Analisado = 20, Acima = 30;
         private const int MenorAltura = 425; // 1366 × 768 em 150%, sem a barra de tarefas nem a de título
 
-        private static readonly (int Id, string Nome)[] Niveis =
-            { (Abaixo, "Pavimento 1"), (Analisado, "Pavimento 2"), (Acima, "Pavimento 3"), (40, "Cobertura") };
+        private static readonly (int Id, string Nome, double NivelMm)[] Niveis =
+            { (Abaixo, "Pavimento 1", 0), (Analisado, "Pavimento 2", 3000), (Acima, "Pavimento 3", 6000), (40, "Cobertura", 9000) };
         private static readonly (string Id, string Nome, PapelDaFonte Sugerido)[] Fontes =
             { ("a", "Arquitetura", PapelDaFonte.Arq), ("e", "Estrutura", PapelDaFonte.Est) };
         private static readonly PrumadaDeEntrada[] Prumadas = { Prumada("Esgoto 501", RedeDaPrumada.Esgoto) };
@@ -383,6 +383,177 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Equal(new[] { "Cobertura" }, janela.Opcoes("De cima"));
             Assert.Equal((Acima, 40, Analisado), Escolhidos());
         });
+
+        private const string EsgotoSaiEm = "Esgoto sai em", NaoInformado = "Não informado";
+        private const string SaidaPerdida = "Escolha de novo onde o esgoto sai.";
+
+        private static readonly (int Id, string Nome, double NivelMm)[] Torre = { (1, "Subsolo", -3000), (2, "Térreo", 0),
+            (3, "Tipo 1", 3000), (4, "Tipo 2", 6000), (5, "Tipo 3", 9000), (6, "Cobertura", 12000) };
+        // O piso do subsolo só está na estrutura.
+        private static Func<IReadOnlyDictionary<string, PapelDaFonte>, IReadOnlyCollection<int>> PavimentosDaTorre(
+            string estrutura = "e") => papeis =>
+                papeis.TryGetValue(estrutura, out PapelDaFonte papel) && papel != PapelDaFonte.Ignorar ? new[] { 1, 2, 3, 4, 5 }
+                    : new[] { 2, 3, 4, 5 };
+
+        /// <summary>Com o Tipo 3 analisado e o Tipo 2 em De baixo.</summary>
+        private static void NaTorre(Action<Janela> ensaio) => NaJanela(janela =>
+        {
+            janela.Chamar("MostrarNiveis", Torre, 5, (int?)6, (int?)4);
+            janela.Chamar("MostrarPavimentos", PavimentosDaTorre());
+            ensaio(janela);
+        });
+
+        [Fact]
+        public void SaidaComecaNaoInformada()
+        {
+            EmSta(() =>
+            {
+                using (var janela = new Janela(aberta: false)) Assert.Equal(NaoInformado, SaidaEm(janela));
+            });
+            NaTorre(janela =>
+            {
+                Assert.Equal(NaoInformado, SaidaEm(janela));
+                Assert.Null(janela.Escolha<SaidaDoEsgoto>("Saida"));
+                Assert.Empty(janela.Escolha<IReadOnlyList<int>>("Conferidos"));
+                Assert.DoesNotContain(SaidaPerdida, janela.Texto);
+            });
+        }
+
+        private static string SaidaEm(Janela janela) => $"{janela.Controle<ComboBox>(EsgotoSaiEm).SelectedItem}";
+
+        [Fact]
+        public void SaidaAcompanhaONivelEOPapel() => NaTorre(janela =>
+        {
+            void Conferir(string escolhida, params string[] saidas)
+            {
+                Assert.Equal(saidas.Prepend(NaoInformado), janela.Opcoes(EsgotoSaiEm));
+                Assert.Equal(escolhida, SaidaEm(janela));
+            }
+            Conferir(NaoInformado, "teto: Tipo 2", "teto: Tipo 1", "teto: Térreo", "teto: Subsolo", "solo, sob Subsolo");
+
+            janela.Escolher(EsgotoSaiEm, "teto: Térreo");
+            janela.Escolher("De baixo", "Tipo 1");
+            Conferir("teto: Térreo", "teto: Tipo 1", "teto: Térreo", "teto: Subsolo", "solo, sob Subsolo");
+            janela.Escolher("Estrutura", "Ignorar"); // o subsolo deixa de ser pavimento
+            Conferir("teto: Térreo", "teto: Tipo 1", "teto: Térreo", "solo, sob Térreo");
+            Assert.DoesNotContain(SaidaPerdida, janela.Texto);
+
+            janela.Escolher("Estrutura", "EST");
+            janela.Escolher(EsgotoSaiEm, "teto: Subsolo");
+            janela.Escolher("Estrutura", "Ignorar");
+            Conferir(NaoInformado, "teto: Tipo 1", "teto: Térreo", "solo, sob Térreo");
+            Assert.Null(janela.Escolha<SaidaDoEsgoto>("Saida"));
+            Assert.Contains(SaidaPerdida, janela.Texto);
+            janela.Escolher("De baixo", "Tipo 2");
+            Assert.Contains(SaidaPerdida, janela.Texto); // até o usuário escolher
+            janela.Escolher(EsgotoSaiEm, "teto: Tipo 2");
+            Assert.DoesNotContain(SaidaPerdida, janela.Texto);
+
+            janela.Escolher("De baixo", "Nenhum");
+            Conferir(NaoInformado, "solo, sob Tipo 3");
+            Assert.Contains(SaidaPerdida, janela.Texto);
+            janela.Escolher(EsgotoSaiEm, "solo, sob Tipo 3");
+            janela.Escolher("Nível analisado", "Tipo 2");
+            Conferir(NaoInformado, "teto: Tipo 1", "teto: Térreo", "solo, sob Térreo");
+            Assert.Contains(SaidaPerdida, janela.Texto);
+        });
+
+        [Fact]
+        public void SaidaDeMesmoNomeContinuaNoNivelDela() => NaJanela(janela =>
+        {
+            Func<IReadOnlyDictionary<string, PapelDaFonte>, IReadOnlyCollection<int>> todos = _ => new[] { 1, 2, 3, 4 };
+            janela.Chamar("MostrarNiveis", new[] { (1, "Térreo", 0d), (2, "Cobertura", 3000d), (3, "Cobertura", 6000d),
+                (4, "Tipo", 9000d), (5, "Ático", 12000d) }, 4, (int?)5, (int?)3);
+            janela.Chamar("MostrarPavimentos", todos);
+            Assert.Equal(new[] { NaoInformado, "teto: Cobertura", "teto: Cobertura", "teto: Térreo", "solo, sob Térreo" },
+                janela.Opcoes(EsgotoSaiEm));
+
+            janela.Controle<ComboBox>(EsgotoSaiEm).SelectedIndex = 2; // a de baixo
+            janela.Escolher("Arquitetura", "ARQ e EST");
+            Assert.Equal(3000, janela.Escolha<SaidaDoEsgoto>("Saida").NivelMm);
+            Assert.Equal(new[] { 3 }, janela.Escolha<IReadOnlyList<int>>("Conferidos"));
+            janela.Escolher(EsgotoSaiEm, "solo, sob Térreo");
+            Assert.Equal(new[] { 3, 2, 1 }, janela.Escolha<IReadOnlyList<int>>("Conferidos"));
+        });
+
+        /// <summary>Religado, o vínculo tem outro id, e os pisos dele chegam depois da lista de fontes.</summary>
+        [Fact]
+        public void VinculoReligadoMantemASaida() => NaTorre(janela =>
+        {
+            janela.Escolher(EsgotoSaiEm, "teto: Subsolo");
+            janela.Chamar("MostrarFontes", new object[] { new[] { Fontes[0], ("religada", "Estrutura", PapelDaFonte.Est) } });
+            janela.Chamar("MostrarPavimentos", PavimentosDaTorre("religada"));
+            Assert.Equal("teto: Subsolo", SaidaEm(janela));
+            Assert.DoesNotContain(SaidaPerdida, janela.Texto);
+        });
+
+        /// <summary>Com eles, a sessão sabe o que ler: os que a prumada atravessa e o que só tem o esgoto no teto.</summary>
+        [Theory]
+        [InlineData("teto: Tipo 2", "", 4)]
+        [InlineData("teto: Térreo", "4 3", 2)]
+        [InlineData("solo, sob Subsolo", "4 3 2 1", null)]
+        public void SaidaDizOsNiveisDoCaminho(string saida, string conferidos, int? daSaida) => NaTorre(janela =>
+        {
+            janela.Escolher(EsgotoSaiEm, saida);
+            Assert.Equal(conferidos, string.Join(" ", janela.Escolha<IReadOnlyList<int>>("Conferidos")));
+            Assert.Equal(daSaida, janela.Escolha<int?>("PavimentoDaSaida"));
+        });
+
+        /// <summary>De dois níveis na mesma cota, o caminho leva o que está em De baixo: é o par que a análise pede.</summary>
+        [Fact]
+        public void NaMesmaCotaOCaminhoLevaOEscolhidoEmDeBaixo() => NaJanela(janela =>
+        {
+            Func<IReadOnlyDictionary<string, PapelDaFonte>, IReadOnlyCollection<int>> umDeles = _ => new[] { 1, 3 };
+            janela.Chamar("MostrarNiveis", new[] { (1, "Térreo", 0d), (2, "Térreo, estrutura", 0d), (3, "Tipo", 3000d),
+                (4, "Ático", 6000d) }, 3, (int?)4, (int?)2);
+            janela.Chamar("MostrarPavimentos", umDeles);
+            janela.Escolher(EsgotoSaiEm, "solo, sob Térreo, estrutura");
+            Assert.Equal(new[] { 2 }, janela.Escolha<IReadOnlyList<int>>("Conferidos"));
+            janela.Escolher(EsgotoSaiEm, "teto: Térreo, estrutura");
+            Assert.Equal(2, janela.Escolha<int?>("PavimentoDaSaida"));
+        });
+
+        [Fact]
+        public void PavimentoPuladoNaoAnalisa() => NaTorre(janela =>
+        {
+            janela.Escolher("De baixo", "Tipo 1");
+            Assert.True(janela.Botao("Analisar").IsEnabled); // sem a saída, como antes dela
+            janela.Escolher(EsgotoSaiEm, "teto: Térreo");
+            Assert.False(janela.Botao("Analisar").IsEnabled);
+            Assert.False(janela.Botao("Meu ponto").IsEnabled);
+            Assert.Contains("Há pavimento entre Tipo 3 e Tipo 1: Tipo 2. Escolha-o em De baixo.", janela.Texto);
+            janela.Escolher(EsgotoSaiEm, NaoInformado);
+            Assert.True(janela.Botao("Analisar").IsEnabled);
+
+            janela.Escolher("De baixo", "Nenhum");
+            Assert.True(janela.Botao("Analisar").IsEnabled);
+            janela.Escolher(EsgotoSaiEm, "solo, sob Tipo 3");
+            // Quem decide se há o que ler embaixo é o Core.
+            string pulado = SaidaDoEsgoto.Pulado(Torre.Take(5).Select(n => (n.Nome, n.NivelMm)).ToList(), ("Tipo 3", 9000), null);
+            Assert.Equal(pulado == null, janela.Botao("Analisar").IsEnabled);
+            Assert.Contains(pulado ?? "", janela.Texto);
+        });
+
+        [Fact]
+        public void TrocarASaidaDesatualiza() => NaTorre(janela =>
+        {
+            janela.Chamar("MostrarAlturas", Alturas(), null);
+            janela.Mostrar(Resultado(new[] { Viavel("Pilar 1") }));
+            janela.Clicar(janela.Caixa(0));
+            Assert.True(janela.Inserir.IsEnabled);
+            janela.Escolher(EsgotoSaiEm, "teto: Térreo");
+            Assert.Equal(FaseDaAnalise.Desatualizada, janela.Estado.Fase);
+            Assert.False(janela.Inserir.IsEnabled);
+            Assert.DoesNotContain("Alturas ainda não lidas", janela.Texto); // as dos dois pavimentos continuam as mesmas
+
+            janela.Mostrar(Resultado(new[] { Viavel("Pilar 1") }));
+            janela.Chamar("MostrarPavimentos", PavimentosDaTorre()); // o que a sessão mostra não é escolha do usuário
+            Assert.Equal(FaseDaAnalise.ComResultado, janela.Estado.Fase);
+        });
+
+        [Fact]
+        public void RedeDoPontoOfereceOPluvial() => NaJanela(janela => Assert.Equal(
+            new[] { "Esgoto", "Gordura", "Serviço", "Ventilação", "Pluvial" }, janela.Opcoes("Rede do ponto")));
 
         [Fact]
         public void OPapelEscolhidoResisteAMostrarFontesDeNovo() => NaJanela(janela =>
@@ -930,7 +1101,7 @@ namespace TrichesMEP.Hidro.Tests
             janela.Clicar(janela.Caixa(0));
             janela.Selecionar(janela.Lista, 1);
 
-            var ordem = new[] { "Nível analisado", "De cima", "De baixo", "Arquitetura", "Estrutura",
+            var ordem = new[] { "Nível analisado", "De cima", "De baixo", EsgotoSaiEm, "Arquitetura", "Estrutura",
                 "Selecionar tubos: Prumadas", "Clicar ponto: Prumadas", "Limpar: Prumadas", "Rede do ponto", "DN do ponto (mm)",
                 "Escolher: Sem shaft", "Limpar: Sem shaft", "Escolher: Sem shaft e sem tubo", "Limpar: Sem shaft e sem tubo",
                 "Escolher: Destino, opcional", "Limpar: Destino, opcional", "Ler alturas",
