@@ -142,6 +142,28 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             }
         }
 
+        /// <summary>Na face de 120, o tubo de 160 não cabe nem sozinho, e o de 110, sim. A ventilação não se analisa sem outra: tirar a
+        /// de 75 deixa o de 160 no mesmo lugar.</summary>
+        [Fact]
+        public void TubosDiferentesMandamDividirQuandoUmDelesCabeNaFace()
+        {
+            foreach (double graus in Giros)
+            {
+                PavimentoLido predio = Girado(ComPilar(120, 120), graus);
+                PrumadaDeEntrada[] tubos = PrumadasDe(new[] { 160.0, 110 }, graus);
+                var ventilacao = new PrumadaDeEntrada("CV-1", RedeDaPrumada.Ventilacao, Girado(new Ponto(1000, 1400, 0), graus), 75, 75, null);
+                string Aviso(params PrumadaDeEntrada[] prumadas) => Analisar(predio, prumadas, DimensoesDoShaft.Sugerir(prumadas)).Avisos
+                    .Single(a => a.Contains("face de pilar"));
+                string PedeMais(double sugeridoMm, double encostadosMm) => "A maior face de pilar ou parede tem 120 mm, e o shaft pede " +
+                    $"{sugeridoMm} mm: só os tubos encostados já pedem {encostadosMm} mm. Use Meu ponto";
+
+                Assert.Equal(PedeMais(420, 270) + " ou analise menos prumadas por shaft.", Aviso(tubos));
+                Assert.True(AchouLocal(Analisar(predio, new[] { tubos[1] }, new DimensoesDoShaft(120, 210))));
+                Assert.Equal(PedeMais(260, 160) + ".", Aviso(tubos[0]));
+                Assert.Equal(PedeMais(385, 235) + ".", Aviso(tubos[0], ventilacao));
+            }
+        }
+
         [Theory]
         [InlineData(false)]
         [InlineData(true)] // de 50 mm, a parede costuma ser o fechamento de um shaft

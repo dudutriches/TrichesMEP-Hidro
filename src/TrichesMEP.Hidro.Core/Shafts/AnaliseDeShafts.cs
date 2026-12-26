@@ -229,14 +229,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (!maiorFaceMm.HasValue)
                 return $"Nenhum pilar nem parede de mais de {Numero(GeradorDeCandidatos.ParedeFinaMm)} mm foi lido no {PavimentoAnalisado}: " +
                     "sem apoio, nenhum lugar foi sugerido. Confira os vínculos e o papel de cada um ou use Meu ponto.";
-            DimensoesDoShaft encostados = DimensoesDoShaft.DosTubosEncostados(pedido.Prumadas);
             double faceMm = Math.Floor(Medida.SemRuido(maiorFaceMm.Value));
-            double tubosMm = Math.Ceiling(Medida.SemRuido(encostados.LarguraMm));
+            double tubosMm = Math.Ceiling(Medida.SemRuido(DimensoesDoShaft.DosTubosEncostados(pedido.Prumadas).LarguraMm));
             string causa = $"A maior face de pilar ou parede tem {Numero(faceMm)} mm, e o shaft pede {Numero(pedido.Dimensoes.LarguraMm)} mm: ";
             if (tubosMm <= faceMm) return causa + "diminua a largura do shaft ou use Meu ponto.";
-            // Encostados, os tubos têm a profundidade do maior: se nem ele cabe na face, dividir as prumadas não resolve.
+            // Se nem o menor tubo cabe na face, dividir as prumadas não resolve para nenhuma. A ventilação não se analisa sozinha.
+            double menorTuboMm = pedido.Prumadas.Where(p => p.TemRota).Min(p => p.DiametroExternoDoDesvioMm);
             return causa + $"só os tubos encostados já pedem {Numero(tubosMm)} mm. Use Meu ponto" +
-                (encostados.ProfundidadeMm <= faceMm ? " ou analise menos prumadas por shaft." : ".");
+                (menorTuboMm <= faceMm ? " ou analise menos prumadas por shaft." : ".");
         }
 
         private static List<string> AvisosDoPedido(PedidoDeAnalise pedido, AlturasDoPavimento alturas, AlturasDoPavimento alturasDoAbaixo,
