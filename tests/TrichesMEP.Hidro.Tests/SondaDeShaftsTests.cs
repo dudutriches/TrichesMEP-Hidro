@@ -126,6 +126,7 @@ namespace TrichesMEP.Hidro.Tests
         [InlineData("IfcDoLoadBearing")]
         [InlineData("IfcDasClasses")]
         [InlineData("IfcDasPecas")]
+        [InlineData("IfcDasCamadas")]
         public void IfcDaSondaSegueOEsquema(string arquivo)
         {
             IReadOnlyDictionary<string, (string Entidade, string[] Campos)> linhas = LinhasDoIfc(arquivo);

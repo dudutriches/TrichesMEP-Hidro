@@ -48,6 +48,16 @@ internal static partial class Ensaio
             return _pecas.Last();
         }
 
+        /// <summary>Uma parte de outra peça. Também não fica no pavimento: quem a traz é a peça.</summary>
+        internal string Parte(string nome, Caixa onde) { return Produto("IFCBUILDINGELEMENTPART", nome, onde, null); }
+
+        /// <summary>Uma peça sem corpo próprio, só com o das partes.</summary>
+        internal void EmPartes(string classe, string nome, IEnumerable<string> partes)
+        {
+            _pecas.Add(Raiz(classe, "'" + nome + "',$,$," + Lugar(_lugarDoPavimento, 0, 0, 0) + ",$,$"));
+            Raiz("IFCRELAGGREGATES", "$,$," + _pecas.Last() + ",(" + string.Join(",", partes) + ")");
+        }
+
         /// <summary>Um furo na peça. O vazio não fica no pavimento: quem o traz é ela.</summary>
         internal void Furar(string peca, string nome, Caixa onde)
         {

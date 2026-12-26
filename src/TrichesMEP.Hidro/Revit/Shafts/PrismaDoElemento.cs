@@ -64,6 +64,16 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         internal static Bloco Juntar(IReadOnlyList<Bloco> blocos) =>
             EnvolverAte(blocos.Max(bloco => bloco.TopoMm), blocos.SelectMany(bloco => bloco.NoFundo()).ToList()).Single();
 
+        /// <summary>As camadas da mesma parede num bloco só, antes de cada uma virar uma parte dela. Uma camada aproximada basta
+        /// para a parede ser.</summary>
+        internal static IReadOnlyList<Bloco> JuntarCamadas(IReadOnlyList<Bloco> blocos)
+        {
+            if (blocos.Count < 2) return blocos;
+            bool aproximado = blocos.Any(bloco => bloco.Aproximado);
+            return CamadasDaParede.Juntar(blocos.Select(bloco => (bloco.Regiao, bloco.FundoMm, bloco.TopoMm)).ToList())
+                .Select(pedaco => new Bloco(pedaco.Regiao, pedaco.FundoMm, pedaco.TopoMm, aproximado)).ToList();
+        }
+
         private static IReadOnlyList<Bloco> DoVolume(Solid volume, Transform paraHost)
         {
             List<Ponto> pontos = Pontos(volume, paraHost);
