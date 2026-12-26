@@ -1155,9 +1155,9 @@ internal void TrocarPorPontos(IReadOnlyList<TuboDaDescida> tubos);        // apa
 ```
 
 **Regras**
-- **Botão:** apagado quando `MotivoParaNaoLevar` devolve texto, que vai na dica.
+- **Botão:** apagado quando `MotivoParaNaoLevar` devolve texto, que vai na dica. Sem descida, o texto passa a servir a cada caso: no reprovado, "Este lugar foi reprovado: não há prumada para levar."; no viável, com a saída por informar ou com Destino, "A descida deste lugar não foi calculada. Informe onde o esgoto sai, sem Destino, e analise de novo."
 - **Níveis:** a saída continua a mesma. `TransicaoDoShaft` troca cada índice de `TubosDaTransicao.Niveis` pelo id guardado na análise, e nunca pelo nome: dois níveis podem ter o mesmo.
-- Apaga tamanho e alturas digitados, Meu ponto e Destino. Lista e prévia somem. As regiões "Sem shaft" ficam. A mensagem: "Abra uma planta de piso de Térreo e clique em Analisar."
+- Apaga tamanho e alturas digitados, Meu ponto e Destino. Lista e prévia somem. As regiões "Sem shaft" ficam. A mensagem: "Abra uma planta de piso de Térreo e clique em Analisar." Com tubo em `Descida.DeFora`, fora a ventilação, que volta sozinha, ela continua: "Fora do shaft: Pluvial. Se ele desce por aqui, clique o ponto dele."
 - Vale nas duas listas. Se a análise está desatualizada ou o modelo mudou, nada é trocado, e sai `AnaliseDesatualizada`.
 - Prumada presa em escada ou pilar: a regra de hoje, sem código novo.
 
@@ -1167,6 +1167,8 @@ internal void TrocarPorPontos(IReadOnlyList<TuboDaDescida> tubos);        // apa
 |---|---|---|
 | `LevarLimpaOQueEraDoOutroPavimento` | tamanho, alturas, Meu ponto e Destino preenchidos | vazios; saída, papéis e áreas mantidos |
 | `AparelhosClicadosFicam` | levar e voltar ao nível do tipo | os mesmos clicados |
+| `SemDescidaDizPorQue`, em `TubosDaTransicaoTests` | reprovado; viável sem a saída; viável com Destino | os dois textos |
+| `TuboQueNaoCoubeEAvisado` | linha com o pluvial de fora; com só a ventilação de fora | a frase; sem ela |
 | `LevarDepoisDeOModeloMudarPedeOutraAnalise` | `Mudou()` antes do clique; `AindaVale` falso, como no vínculo recarregado | o texto de hoje; nenhuma escolha trocada |
 | `CadeiaAteASaida`, em `TubosDaTransicaoTests` | torre com porta no Primeiro e pilar no Térreo: tipo, levar, analisar, levar, analisar | três análises, e a última chega à saída |
 
