@@ -67,6 +67,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 $"Lado a lado, os {comRota.Count} tubos pedem {Numero(livresMm)} mm livres no entreforro.";
         }
 
+        public static string DoLocal(LocalAnalisado local)
+        {
+            LugarNoTipo lugar = local.Lugar;
+            if (lugar == null) return DoLocal(local.Local);
+            return lugar.SegundaLinha && lugar.Nome == "outro canto" && lugar.Aparelhos.Count > 0
+                ? $"outro canto de {lugar.Aparelhos[0].Nome}" : lugar.Nome;
+        }
+
         /// <summary>O apoio e a face, que é para onde olha a frente do shaft: norte é +Y do modelo, e leste, +X.</summary>
         public static string DoLocal(LocalDeShaft local)
         {

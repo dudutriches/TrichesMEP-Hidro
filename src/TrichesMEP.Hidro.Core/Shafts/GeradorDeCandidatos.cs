@@ -32,6 +32,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         // deles, em DimensoesDoShaft.AvancoAceitoMm; os outros impedem o shaft inteiro, até a borda.
         private readonly IReadOnlyList<(MotivoDeDescarte Motivo, string Referencia, RegiaoEmPlanta Regiao, bool SoNaDescida)>
             _impedimentos;
+        private readonly Lazy<IReadOnlyList<(MotivoDeDescarte Motivo, string Referencia, RegiaoEmPlanta Regiao, bool SoNaDescida)>>
+            _impedimentosNoTipo;
 
         /// <param name="abaixo">Nulo quando não há pavimento inferior.</param>
         /// <param name="comDestino">Sem destino, a prumada continua descendo no pavimento de baixo, e o local sem apoio ali
@@ -56,28 +58,40 @@ namespace TrichesMEP.Hidro.Core.Shafts
             // prumada continua descendo: com ele, a rota é que passa por ela.
             var estruturaAbaixo = (abaixo?.EstruturaNoTeto ?? Array.Empty<Prisma>())
                 .Where(e => !comDestino || e.Categoria != CategoriaDoPrisma.Viga);
+            var vaos = analisado.Da(CategoriaDoPrisma.PortaOuJanela);
+            IEnumerable<(MotivoDeDescarte, string, RegiaoEmPlanta, bool)> Frentes(double recuoMm) => vaos
+                .Select(v => (MotivoDeDescarte.PortaOuJanela, v.Referencia, FrenteDeVao.De(v.Regiao.Contorno, recuoMm), false));
             _impedimentos = areasSemShaft.Select(a => (MotivoDeDescarte.AreaSemShaft, (string)null, a, false))
                 .Concat(Impedimentos(MotivoDeDescarte.AreaSemShaft, escadas, soNaDescida: false))
                 .Concat(Impedimentos(MotivoDeDescarte.Obstruido, obstaculos, soNaDescida: false))
                 .Concat(Impedimentos(MotivoDeDescarte.Obstruido, analisado.VigasNoMeio, soNaDescida: true))
                 .Concat(existentes.Where(s => s.Situacao == SituacaoDoShaft.Aprovado)
                     .Select(s => (MotivoDeDescarte.Obstruido, s.Codigo, new RegiaoEmPlanta(s.Retangulo), false)))
-                .Concat(analisado.Da(CategoriaDoPrisma.PortaOuJanela)
-                    .Select(v => (MotivoDeDescarte.PortaOuJanela, v.Referencia, FrenteDeVao.De(v.Regiao.Contorno, recuoMm: 0), false)))
+                .Concat(Frentes(recuoMm: 0))
                 .Concat(Impedimentos(MotivoDeDescarte.VigaDoPiso, analisado.VigasDoPiso, soNaDescida: true))
                 .Concat(Impedimentos(MotivoDeDescarte.EstruturaAbaixo, estruturaAbaixo, soNaDescida: true))
                 // Encostado na estrutura, o shaft justo deixa o tubo perto demais dela. Na parede leve, ele só encosta.
                 .Concat(Impedimentos(MotivoDeDescarte.SemFolga, obstaculos.Where(e => e.Categoria != CategoriaDoPrisma.ParedeLeve),
                     soNaDescida: true)).ToList();
+            // No tipo, a posição de cada tubo só se conhece na descida. Aqui conta o retângulo inteiro.
+            _impedimentosNoTipo = new Lazy<IReadOnlyList<(MotivoDeDescarte, string, RegiaoEmPlanta, bool)>>(() =>
+                _impedimentos.Where(i => !i.SoNaDescida && i.Motivo != MotivoDeDescarte.PortaOuJanela)
+                    .Concat(Frentes(CantosDoTipo.RecuoDoVaoMm)).ToList());
         }
 
-        /// <summary>O comprimento da maior face em que <see cref="Gerar"/> procura lugar. Nulo sem nenhuma.</summary>
+        /// <summary>O comprimento da maior face em que <see cref="Gerar(DimensoesDoShaft)"/> procura lugar. Nulo sem nenhuma.</summary>
         internal double? MaiorFaceMm => _facesDeSugestao.Max(f => (double?)f.ComprimentoMm);
 
         /// <summary>Em cada face de apoio com comprimento para o shaft, um local em cada posição dela. A parede fina não conta
         /// como apoio.</summary>
-        public IReadOnlyList<LocalDeShaft> Gerar(DimensoesDoShaft dimensoes) => _facesDeSugestao.SelectMany(face =>
-            CentrosNaFaceMm(face, dimensoes).Select(centroMm => face.Local(centroMm, dimensoes, doUsuario: false))).ToList().AsReadOnly();
+        public IReadOnlyList<LocalDeShaft> Gerar(DimensoesDoShaft dimensoes) => Gerar(dimensoes, null, 0);
+
+        /// <summary>Com os pontos do aparelho, só as faces ao alcance. Medir desconta metade da profundidade, e o shaft encostado
+        /// na face ocupa a profundidade inteira de um lado dela.</summary>
+        internal IReadOnlyList<LocalDeShaft> Gerar(DimensoesDoShaft dimensoes, IReadOnlyList<Ponto> perto, double alcanceMm) =>
+            _facesDeSugestao.Where(f => perto == null || perto.Any(p => f.Medir(p, 2 * dimensoes.ProfundidadeMm).DistanciaMm <= alcanceMm))
+                .SelectMany(f => CentrosNaFaceMm(f, dimensoes).Select(c => f.Local(c, dimensoes, doUsuario: false)))
+                .ToList().AsReadOnly();
 
         /// <summary>O clique encosta numa face ao alcance, no primeiro lugar que não sobrepõe obstáculo nem área sem shaft e
         /// está à vista dele: antes os lugares que cobrem o clique, depois os outros. Sem nenhum, a área deixa de contar; sem
@@ -115,7 +129,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
         }
 
         /// <summary>Só os motivos geométricos. As rotas e a queda são de quem analisa.</summary>
-        public VerificacaoDoLocal Verificar(LocalDeShaft local)
+        public VerificacaoDoLocal Verificar(LocalDeShaft local) => Verificar(local, noTipo: false);
+
+        internal VerificacaoDoLocal VerificarNoTipo(LocalDeShaft local) => Verificar(local, noTipo: true);
+
+        private VerificacaoDoLocal Verificar(LocalDeShaft local, bool noTipo)
         {
             var avanco = local.Dimensoes.AvancoAceitoMm(_prumadas);
             Ponto[] contato = local.Recuado(RecuoDeContatoMm, RecuoDeContatoMm);
@@ -147,7 +165,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             // Do lado de fora da fachada não há entreforro.
             string foraDe = !noContorno ? "laje do pavimento" : !_analisado.SobOTeto(contato) ? "laje do teto" : null;
             if (foraDe != null) return new VerificacaoDoLocal(MotivoDeDescarte.ForaDaLaje, foraDe, jaInserido, avisos);
-            var impedimento = PrimeiroImpedimento(local);
+            var impedimento = noTipo ? _impedimentosNoTipo.Value.FirstOrDefault(i => i.Regiao.Sobrepoe(contato))
+                : PrimeiroImpedimento(local);
             var resolve = impedimento.SoNaDescida ? TamanhoQueResolve(local, impedimento.Motivo) : default;
             return new VerificacaoDoLocal(impedimento.Motivo, impedimento.Referencia, jaInserido, avisos,
                 tamanhoQueResolve: resolve.Tamanho, bastaAProfundidade: resolve.BastaAProfundidade,
