@@ -36,7 +36,7 @@
 | Porta | fundo do vão a menos de 100 mm do nível |
 | Louça embaixo do canto, no próprio pavimento | cobre o eixo do shaft, sem 50 mm em cada ponta; na ordem, o canto conta 1000 mm a mais |
 | Peça desenhada no nível | meio da altura a até 100 mm abaixo dele |
-| Ponto do aparelho encostado | a menos de 20 mm da barreira vai para 20 mm dela |
+| Ponto do aparelho | anda pelo corpo, de 5 em 5 mm, até 20 mm de toda barreira |
 | Tubo que toca a estrutura | centro a menos de raio − 1 mm |
 | Tubo dentro de parede comum de mais de 60 mm (`ParedeFinaMm`) que avisa | mais de 20 mm |
 | Folga até a estrutura que avisa | menos de 30 mm |
@@ -51,7 +51,7 @@
 | Frente de porta e janela no tipo | 20 mm a menos em cada ponta da largura |
 | Shaft do tipo | 750 × 120 mm no chuveiro, 450 × 120 mm nos outros; encurta de 50 em 50 mm, até 400 mm ou até o que os tubos obrigatórios pedem, o que for maior |
 | Aparelhos repetidos; serviço; perto de shaft de banheiro | menos de 300 mm; até 1500 mm; menos de 2500 mm |
-| Ponto dentro de parede ou de vão | ambiente a até 400 mm, 20 mm para dentro |
+| Ponto sem lugar no corpo; clique em parede ou vão | ambiente a até 400 mm, 20 mm para dentro |
 | Painel sem nome que pode ser box | a até 1000 mm de um chuveiro |
 
 ## Como rodar os testes
@@ -613,7 +613,13 @@ public static class VidroDeBox
 - **Vão:** região de até 0,6 m² na malha, sem célula vizinha, pelos quatro lados, de célula tomada por porta ou janela. Direção: a da face de barreira mais próxima do meio; no empate a 1 mm, a da face da primeira referência em ordem alfabética. Lados: do meio até as faces, por três raios em cada um, a −0,4, 0 e +0,4 da outra medida. Repetir a direção e os lados uma vez, a partir do meio do retângulo achado: o meio das células erra alguns milímetros no prédio girado, e o vão quadrado desempataria por ruído. A área que decide, de 0,012 a 0,35 m², é a desse retângulo. Regiões que medem o mesmo retângulo, a 1 mm, são um vão só: girada, a malha parte uma fresta em várias.
 - **Dono:** de cada lado do vão, um raio a cada 50 mm, a partir de 25 mm da ponta, para fora, até sair da parede; a espessura atravessada, medida nos contornos, e a região adiante, que é a da célula livre mais próxima do ponto em que o raio sai, a até 40 mm. Por ambiente, a espessura do meio e quanto ele vê do vão. `Fora`, outro vão e região de até 0,5 m² não contam. Vence a parede mais fina; até 20 mm de diferença, quem vê mais; até 50 mm também no trecho, os dois.
 - **Sentido de `Lugar`:** dos dois, o que põe a frente do lado de um dono; sem dono nos lados maiores, o da face de barreira mais próxima do meio; no empate, a da primeira referência em ordem alfabética.
-- **`MaisProximo`:** o ponto livre, fora de vão e a 20 mm ou mais de toda barreira, medidos no contorno e não na célula, volta como está. Mais perto que isso, em cima de barreira ou de vão, vale o ponto mais próximo da região do `centro`, `Fora` inclusive, se o centro está livre e fora de vão; senão, o do ambiente mais próximo; senão, o de `Fora`. Sempre a até 400 mm e levado 20 mm para dentro; sem nenhum, `Nenhum`. O ambiente devolvido é o da região de onde o ponto saiu: a 20 mm da face, a célula pode ser da barreira, e quem recebe o ponto não chama `De` de novo. Aparelho encostado na parede tem o ponto na face dela: sem o centro, o da varanda aberta cairia no ambiente de trás. E a célula da face tanto pode contar como livre quanto como parede, conforme o giro da planta: o ponto que ficasse na face teria todos os cantos escondidos pela própria parede.
+- **`MaisProximo`:**
+  1. Região de um lugar é a da célula livre mais próxima, a até 40 mm, e nenhuma dentro de barreira: a 20 mm da face, a célula já pode ser da barreira.
+  2. Serve o lugar a 20 mm ou mais de toda barreira, medidos no contorno e não na célula, fora de vão e na região do `centro`, `Fora` inclusive. Se o centro está em barreira ou em vão, serve qualquer região que não seja vão.
+  3. O ponto que serve volta como está. O que não serve anda em linha reta para o centro e, além dele, até a mesma distância do outro lado, de 5 em 5 mm, e para no primeiro lugar que serve, afinado por bisseção a 0,001 mm.
+  4. Sem lugar no caminho, e no clique em cima de parede ou de vão, que não tem caminho: o ponto mais próximo da região do centro, se ele está livre e fora de vão; senão, o do ambiente mais próximo; senão, o de `Fora`. Sempre a até 400 mm e levado 20 mm para dentro; sem nenhum, `Nenhum`.
+  5. O ambiente devolvido é o da região em que o ponto parou, e quem recebe o ponto não chama `De` de novo.
+  O aparelho encostado tem o ponto na face da parede, e a face tanto pode contar como livre quanto como parede, conforme o giro da planta. Há corpo que atravessa parede: chuveiro de parede com o braço dentro do forro de 20 mm ou cruzando o shaft. O lugar mais próximo do ponto, em vez do caminho pelo corpo, punha esses aparelhos atrás do forro ou no cômodo vizinho.
 - **`VidroDeBox`:** o painel a até 1000 mm de uma peça `Chuveiro` sai de `PortaOuJanela` e volta como peça `Box` quando, numa malha de 6 × 6 m em volta do chuveiro, os dois lados dele (50 mm além de cada face, no meio) caem na mesma região, ou a região do chuveiro não encosta em nenhuma porta que não seja painel. Região que chega à borda da malha local conta como com porta. Sem chuveiro a até 1 m, nada é calculado.
 
 - [ ] **Step 1: testes que falham**
@@ -637,6 +643,9 @@ Prédio: o Tipo 3 da torre, com `perto` em (1400, 2400), salvo onde a tabela diz
 | `PontoNaParedeVaiParaOAmbiente` | (1400, 2580), com o centro nele mesmo e com o centro em (1400, 2400) | (1400, 2530), no banheiro, nos dois |
 | `PontoNaFaceVaiParaDoisCentimetrosDela` | 81 pontos de x = 1300 a 1500, a cada 2,5 mm, em y = 2550, 2545 e 2531, com o centro em y = 2400; o prédio a 0°, 37° e 75° | todos em y = 2530, a 0,01 mm, no banheiro |
 | `AparelhoDaVarandaNaoVaiParaTrasDaParede` | banheiro sem a parede sul; ponto (1400, 2600), centro (1400, 2400), outro ambiente atrás da parede norte | (1400, 2530), em `Fora` |
+| `PontoAtrasDeParedeFinaVoltaParaOLadoDoCorpo` | parede de 20 mm em 1100–1650 × 2330–2350, solta das outras; ponto (1400, 2350), centro (1400, 2075); a 0°, 30° e 90° | (1400, 2310), no banheiro |
+| `CorpoQueAtravessaOVaoFicaNoAmbienteDoCentro` | o vão de `VaoFechadoTemAsMedidasDasFaces` e outro ambiente atrás da parede norte; ponto (1400, 2550), centro (1400, 2370), a 10 mm da parede de 50; a 0°, 30° e 90° | (1400, 2360), no banheiro |
+| `PontoLivreEmOutroAmbienteVaiParaODoCentro` | outro ambiente atrás da parede norte; ponto (1400, 2740), centro (1400, 2400) | (1400, 2530), no banheiro |
 | `PontoLongeDeTudoNaoTemAmbiente` | dentro de um bloco de 1 m | `Nenhum` |
 | `ElementoPerdidoLongeNaoAumentaAMalha` | parede a 5 km | o mesmo resultado, em menos de 2 s |
 | `GiradoDaOMesmo` | os de cima, a 30° e 90° e a 100 km da origem | os mesmos vãos e donos, a 1 mm |
@@ -811,7 +820,7 @@ internal static IReadOnlyList<ElementId> Inserir(Document doc, Level nivel, Elem
 **Regras**
 - **Ordem:** chuveiros, pias, serviços, lavabos e Meu ponto; em cada um, o número; as segundas linhas logo abaixo da primeira. Sem limite de linhas.
 - **Mesmo lugar:** o mesmo vão, ou primeiras linhas com retângulos que se sobrepõem. Percorrendo na ordem, o aparelho entra na primeira linha com que divide o lugar. O nome junta todos: "Pia 2 e Serviço 1", "Pia 1, Pia 2 e Serviço 1". O retângulo e a distância são os do primeiro. A descida é refeita com `tubosDeEsgoto` para cada rede diferente: no canto, os do primeiro aparelho e o pluvial, obrigatórios, e, `soSeCouber`, os das outras redes e a ventilação; no vão, um de cada rede, os outros, a ventilação e o pluvial, todos `soSeCouber` menos o primeiro. As segundas linhas continuam; as que não são do primeiro se chamam "outro canto de Serviço 1", e a que se sobrepõe à linha dividida sai.
-- **Recolhido:** pia e serviço lidos, sem vão, a menos de 2500 mm da primeira linha de um chuveiro, ganham `PertoDe`, nas duas linhas, e vão para o fim. O mais perto dá o nome. A linha dividida é recolhida quando todos os aparelhos dela o seriam, com o nome do mais perto do primeiro.
+- **Recolhido:** pia e serviço lidos, sem vão, a menos de 2500 mm da primeira linha de um chuveiro, ganham `PertoDe`, nas duas linhas, e vão para o fim. O mais perto dá o nome. A linha dividida é recolhida quando todos os aparelhos dela o seriam, com o nome do mais perto do primeiro. A pia e o serviço lidos que não têm linha que desce, a menos de 2500 mm da primeira linha de um chuveiro, não contam em "Sem lugar", e o aviso deles termina com o shaft que os atende: "Pia 1: nenhum vão a até 2 m nem canto livre a até 3 m. O lugar de Chuveiro 1 fica a 1,43 m."
 - **Meu ponto:** "Meu ponto 1", na ordem do clique, por `DoUsuario`, com o tamanho digitado ou 750 × 120 e a verificação do tipo. Os tubos são os do chuveiro. O que não passa fica na lista com o motivo de hoje.
 - **Já inserido:** o lugar que se sobrepõe a um shaft Sugerido ou Aprovado recebe o código dele em `JaInserido`; com vários, o de maior área em comum. Não muda a escolha do lugar. O Descartado não conta.
 - **Inserir:** dois marcados com `Lugar` que se sobrepõem recusam tudo: "Pia 2 e Chuveiro 1 ficam no mesmo lugar. Desmarque um dos dois." `Preparar` aceita `ComprimentoMm` nulo quando há `Lugar`. Sem rota, Comprimento da rota, Vigas no caminho e Sobra de queda ficam em zero, em `Medidas` também. Observações começa por "Sem rota: lugar de Chuveiro 4. Reto até o teto: Intermediário (janela 1234 na frente).", com as linhas de hoje depois; na segunda linha, "Sem rota: outro canto de Chuveiro 4."; em Meu ponto, "Sem rota: Meu ponto 1." Sem laje lida no teto e sem altura informada, a recusa é a da análise de hoje: "Nenhuma laje foi lida no teto do pavimento analisado. Informe a altura do piso acabado até a laje."
@@ -828,6 +837,7 @@ internal static IReadOnlyList<ElementId> Inserir(Document doc, Level nivel, Elem
 | `LinhaDivididaPertoDoBanheiroFicaRecolhida` | pia e tanque no mesmo canto, a 2 m do lugar do chuveiro; o tanque clicado | recolhida; na lista |
 | `PiaComVaoProprioNaoERecolhida` | vão no ambiente dela | nulo |
 | `ClicadaNaoERecolhida` | pia clicada | nulo |
+| `PiaSemLugarPertoDoBanheiroDizQualShaft` | pia no meio de um salão, a 2499 e a 2500 mm do lugar do chuveiro; a mesma, clicada | "Sem lugar: 0" e o aviso com "O lugar de Chuveiro 1 fica a 2,50 m."; "Sem lugar: 1" e o aviso sem isso, nos outros dois |
 | `MeuPontoTemADescida` | clique solto e clique junto da parede | "Meu ponto 1" e "Meu ponto 2", com descida |
 | `JaInseridoPorSobreposicao` | Sugerido com meia sobreposição; Aprovado; Descartado | código; código; nulo. As linhas são as mesmas |
 | `RepetirAAnaliseDaAMesmaLista` | os lugares inseridos voltam como existentes | os mesmos retângulos |
