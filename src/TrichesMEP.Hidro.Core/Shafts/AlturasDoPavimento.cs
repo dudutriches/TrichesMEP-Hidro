@@ -55,13 +55,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         private readonly PavimentoLido _pavimento;
         private readonly AlturasInformadas _informadas;
-        private readonly IReadOnlyList<Prisma> _forros, _pisos;
+        private readonly IReadOnlyList<Prisma> _forros, _pisos, _paredesEPilares;
 
         public AlturasDoPavimento(PavimentoLido pavimento, AlturasInformadas informadas)
         {
             _pavimento = pavimento; _informadas = informadas;
             _forros = pavimento.Da(CategoriaDoPrisma.Forro);
             _pisos = pavimento.Da(CategoriaDoPrisma.Piso);
+            _paredesEPilares = pavimento.Da(CategoriaDoPrisma.ParedeLeve, CategoriaDoPrisma.ParedeEstrutural, CategoriaDoPrisma.Pilar);
 
             var amostras = Amostrar(PassoDaAmostraMm).ToList();
             Entreforro = FaixaDeAltura.De(amostras.Select(p => MedidaDeAltura.Entre(TopoDoForro(p), FundoDaLaje(p))));
@@ -104,9 +105,16 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 () => NoPonto(_pavimento.LajesDoTeto, ponto, alcanceMm, LajeProximaMm).Min(l => (double?)l.FundoMm));
 
         /// <summary>Cota do forro mais alto sobre o ponto ou a menos de <paramref name="alcanceMm"/> dele.</summary>
-        public MedidaDeAltura TopoDoForro(Ponto ponto, double alcanceMm = 0) =>
-            LidaOuInformada(ponto, _informadas.PeDireitoMm + EspessuraDoForroInformadoMm, _informadas.PeDireitoEmTodoOPavimento,
-                () => NoPonto(_forros, ponto, alcanceMm, PavimentoLido.ForroOuPisoProximoMm).Max(f => (double?)f.TopoMm));
+        public MedidaDeAltura TopoDoForro(Ponto ponto, double alcanceMm = 0)
+        {
+            double? informadaMm = _informadas.PeDireitoMm + EspessuraDoForroInformadoMm;
+            MedidaDeAltura topo = LidaOuInformada(ponto, informadaMm, _informadas.PeDireitoEmTodoOPavimento,
+                () => NoPonto(_forros, ponto, alcanceMm, ForroProximoMm(ponto)).Max(f => (double?)f.TopoMm));
+            if (topo.Origem != OrigemDaMedida.Lida || !NoAmbienteSemForro(ponto)) return topo;
+            // O tubo que só alcança a borda do forro lido já corre no ambiente sem forro: vale o mais alto dos dois.
+            MedidaDeAltura informado = Informada(ponto, informadaMm.Value);
+            return informado.ValorMm > topo.ValorMm ? informado : topo;
+        }
 
         /// <summary>As lajes e os forros lidos que dão a altura: nenhum quando a informada vale no pavimento inteiro.</summary>
         internal IReadOnlyList<Prisma> LajesQueValem =>
@@ -116,7 +124,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         private MedidaDeAltura FundoDoForro(Ponto ponto) =>
             LidaOuInformada(ponto, _informadas.PeDireitoMm, _informadas.PeDireitoEmTodoOPavimento,
-                () => NoPonto(_forros, ponto, 0, PavimentoLido.ForroOuPisoProximoMm).Min(f => (double?)f.FundoMm));
+                () => NoPonto(_forros, ponto, 0, ForroProximoMm(ponto)).Min(f => (double?)f.FundoMm));
+
+        // Com o pé-direito informado, o ponto fora de forro lido, de parede e de pilar é do ambiente sem forro, e o forro vizinho não
+        // vale nele. Sob parede ou pilar, e sem pé-direito informado, o vizinho continua valendo.
+        private bool NoAmbienteSemForro(Ponto ponto) => _informadas.PeDireitoMm.HasValue &&
+            !_forros.Concat(_paredesEPilares).Any(e => e.Regiao.Cobre(ponto, 0));
+
+        private double ForroProximoMm(Ponto ponto) => NoAmbienteSemForro(ponto) ? 0 : PavimentoLido.ForroOuPisoProximoMm;
 
         private double? PisoLido(Ponto ponto) =>
             NoPonto(_pisos, ponto, 0, PavimentoLido.ForroOuPisoProximoMm).Max(p => (double?)p.TopoMm);
@@ -125,9 +140,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             double? cotaLidaMm = emTodoOPavimento && alturaInformadaMm.HasValue ? null : lerCotaMm();
             if (cotaLidaMm.HasValue) return new MedidaDeAltura(cotaLidaMm.Value, OrigemDaMedida.Lida);
-            if (alturaInformadaMm == null) return default;
-            return new MedidaDeAltura(PisoAcabado(ponto).ValorMm + alturaInformadaMm.Value, OrigemDaMedida.Informada);
+            return alturaInformadaMm.HasValue ? Informada(ponto, alturaInformadaMm.Value) : default;
         }
+
+        private MedidaDeAltura Informada(Ponto ponto, double alturaMm) =>
+            new MedidaDeAltura(PisoAcabado(ponto).ValorMm + alturaMm, OrigemDaMedida.Informada);
 
         // Sem nenhum no alcance, vale o mais próximo até o limite. No meio de uma parede, os dois lados empatam e contam.
         private static IEnumerable<Prisma> NoPonto(IReadOnlyList<Prisma> lidos, Ponto ponto, double alcanceMm, double limiteMm)

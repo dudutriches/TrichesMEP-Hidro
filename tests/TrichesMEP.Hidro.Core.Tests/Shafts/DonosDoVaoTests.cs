@@ -99,8 +99,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             $"banheiro 150 {trechoMm}", "fora 150 500");
 
         [Theory]
-        [InlineData(300, "banheiro")] // 0,48 m²
-        [InlineData(400, "norte")]
+        [InlineData(325, "banheiro")] // 0,465 m² na malha, que é quem decide
+        [InlineData(350, "norte")] // 0,504
         public void RegiaoDeAteMeioMetroQuadradoNaoEDona(double fundoMm, string dono) => // a porta não a deixa virar vão
             AssertDonos(EntreDois(100, 70, AoNorte(2840, fundoMm).Append(Porta(31, 500, 2840 + fundoMm, 1300, 2990 + fundoMm)).ToArray()),
                 dono);

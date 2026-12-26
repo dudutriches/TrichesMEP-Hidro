@@ -24,8 +24,8 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         internal IReadOnlyList<RegiaoEmPlanta> Vagas { get; }
         /// <summary>As louças, os aparelhos, as bancadas e os vidros de box do pavimento.</summary>
         internal IReadOnlyList<PecaLida> Pecas { get; }
-        /// <summary>As referências, em <see cref="Pavimento"/>, dos painéis e das paredes cortina sem "box" no nome. Eles estão ali como
-        /// porta ou janela, e um deles ainda pode ser o vidro de um chuveiro.</summary>
+        /// <summary>As referências dos painéis e das paredes cortina sem "box" no nome, lidos como porta ou janela. O que é vidro de um
+        /// chuveiro o <see cref="ColetorDoPavimento"/> passa de <see cref="Pavimento"/> para <see cref="Pecas"/>.</summary>
         internal IReadOnlyList<string> Paineis { get; }
     }
 
@@ -85,21 +85,33 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         private static readonly BuiltInCategory[] CategoriasDePiso =
             { BuiltInCategory.OST_Floors, BuiltInCategory.OST_StructuralFoundation, BuiltInCategory.OST_GenericModel };
 
-        /// <summary>Os níveis que são pavimento, de baixo para cima: os que têm piso nas fontes não ignoradas e, sempre, o da
-        /// vista.</summary>
-        internal static IReadOnlyList<Level> Pavimentos(IReadOnlyList<(FonteDoModelo Fonte, PapelDaFonte Papel)> fontes,
-            ViewPlan vista)
+        /// <summary>Lê os pisos de todas as fontes, também das que estão em Ignorar, e devolve a conta que diz quem é pavimento com cada
+        /// escolha de papéis, sem voltar ao Revit: os ids dos níveis com piso nas fontes não ignoradas e, sempre, o da vista, de baixo
+        /// para cima.</summary>
+        internal static Func<IReadOnlyDictionary<string, PapelDaFonte>, IReadOnlyCollection<int>> Pavimentos(
+            IReadOnlyList<FonteDoModelo> fontes, ViewPlan vista)
         {
             Level daVista = vista.GenLevel ??
                 throw new InvalidOperationException("A vista ativa não tem nível. Abra uma planta de piso e tente de novo.");
-            List<Level> niveis;
+            double daVistaMm = CotaMm(daVista);
+            List<(int Id, double NivelMm)> niveis;
             using (var busca = new FilteredElementCollector(vista.Document))
                 niveis = busca.OfClass(typeof(Level)).Cast<Level>().OrderByDescending(nivel => nivel.Id == daVista.Id)
-                    .ThenBy(nivel => nivel.Id.IntegerValue).ToList();
-            var pisos = fontes.Where(par => SeraLida(par.Fonte, par.Papel)).SelectMany(par => Pisos(par.Fonte)).ToList();
-            // As cotas voltam como foram. De dois níveis na mesma cota, fica o da vista.
-            return RegrasDaLeitura.Pavimentos(niveis.Select(CotaMm), pisos, CotaMm(daVista))
-                .Select(cotaMm => niveis.First(nivel => CotaMm(nivel) == cotaMm)).ToList();
+                    .ThenBy(nivel => nivel.Id.IntegerValue).Select(nivel => (nivel.Id.IntegerValue, CotaMm(nivel))).ToList();
+            ILookup<string, (double TopoMm, double AreaM2)> pisos = fontes.Where(PodeSerLida)
+                .SelectMany(fonte => Pisos(fonte).Select(piso => (fonte.Id, Piso: piso))).ToLookup(par => par.Id, par => par.Piso);
+            return papeis => Contados(niveis, daVistaMm, pisos, papeis);
+        }
+
+        /// <param name="niveis">O da vista primeiro: de dois na mesma cota, fica ele.</param>
+        /// <param name="pisos">Pelo id da fonte, como os papéis.</param>
+        private static IReadOnlyList<int> Contados(IReadOnlyList<(int Id, double NivelMm)> niveis, double daVistaMm,
+            ILookup<string, (double TopoMm, double AreaM2)> pisos, IReadOnlyDictionary<string, PapelDaFonte> papeis)
+        {
+            var lidos = papeis.Where(par => par.Value != PapelDaFonte.Ignorar).SelectMany(par => pisos[par.Key]).ToList();
+            // As cotas voltam como foram.
+            return RegrasDaLeitura.Pavimentos(niveis.Select(nivel => nivel.NivelMm), lidos, daVistaMm)
+                .Select(cotaMm => niveis.First(nivel => nivel.NivelMm == cotaMm).Id).ToList();
         }
 
         /// <summary>Tudo o que cruza a altura de cada pavimento, numa passada por fonte. Cancelada, lança a
@@ -136,7 +148,9 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                 var dosVaos = Stopwatch.StartNew();
                 leitor.LerVaos();
                 tempos.Add($"portas e janelas: {dosVaos.ElapsedMilliseconds} ms");
-                IReadOnlyList<LeituraDoPavimento> lidos = leitor.Concluir();
+                var dosVidros = Stopwatch.StartNew();
+                List<LeituraDoPavimento> lidos = leitor.Concluir().Select(lido => SemVidroDeBox(lido, cancelar)).ToList();
+                tempos.Add($"vidros de box: {dosVidros.ElapsedMilliseconds} ms");
                 var leitura = new LeituraDosPavimentos(lidos, leitor.Pendencias, leitor.Avisos);
                 Log.Info($"Analisar Shafts: leitura de {lidos.Count} pavimentos em {total.ElapsedMilliseconds} ms " +
                     $"({string.Join("; ", tempos)}). {leitor.ElementosVistos} elementos vistos, " +
@@ -147,6 +161,13 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             }
         }
 
+        // O painel que é vidro de um chuveiro sai das portas e janelas e entra nas peças.
+        private static LeituraDoPavimento SemVidroDeBox(LeituraDoPavimento lido, CancellationToken cancelar)
+        {
+            var (pavimento, pecas) = VidroDeBox.Separar(lido.Pavimento, lido.Paineis, lido.Pecas, cancelar);
+            return new LeituraDoPavimento(pavimento, lido.Vagas, pecas, lido.Paineis);
+        }
+
         private static string PorTipo(IEnumerable<PecaLida> pecas)
         {
             List<string> tipos = pecas.GroupBy(peca => peca.Tipo).OrderBy(iguais => iguais.Key)
@@ -154,11 +175,12 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             return tipos.Count == 0 ? "nenhuma peça" : $"peças ({string.Join(", ", tipos)})";
         }
 
-        private static bool SeraLida(FonteDoModelo fonte, PapelDaFonte papel) =>
-            fonte.Carregada && !fonte.EmOpcaoSecundaria && papel != PapelDaFonte.Ignorar;
+        private static bool SeraLida(FonteDoModelo fonte, PapelDaFonte papel) => PodeSerLida(fonte) && papel != PapelDaFonte.Ignorar;
+
+        private static bool PodeSerLida(FonteDoModelo fonte) => fonte.Carregada && !fonte.EmOpcaoSecundaria;
 
         /// <summary>A referência de altura da análise é a do projeto, e não a base que o tipo do nível mostra.</summary>
-        private static double CotaMm(Level nivel) => nivel.ProjectElevation * Medida.MmPorPe;
+        internal static double CotaMm(Level nivel) => nivel.ProjectElevation * Medida.MmPorPe;
 
         private static List<(double TopoMm, double AreaM2)> Pisos(FonteDoModelo fonte)
         {

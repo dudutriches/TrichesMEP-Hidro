@@ -14,7 +14,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public VaoFechado(LocalDeShaft lugar, IReadOnlyList<int> donos, IReadOnlyList<VistaDoVao> vistas, bool cheio)
         {
             Lugar = lugar ?? throw new ArgumentNullException(nameof(lugar));
-            Donos = donos.ToList().AsReadOnly(); Cheio = cheio;
+            Donos = (donos ?? throw new ArgumentNullException(nameof(donos))).ToList().AsReadOnly(); Cheio = cheio;
             Vistas = (vistas ?? throw new ArgumentNullException(nameof(vistas))).ToList().AsReadOnly();
         }
 

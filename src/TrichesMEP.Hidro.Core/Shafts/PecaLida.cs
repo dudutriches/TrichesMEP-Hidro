@@ -26,6 +26,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public double FundoMm { get; }
         public double TopoMm { get; }
         public string Referencia { get; }
+        /// <summary>Aparelho ou louça, que puxa a ventilação. A bancada e o vidro de box não são.</summary>
+        internal bool EhAparelho => !(Tipo is TipoDePeca.Bancada or TipoDePeca.Box);
 
         /// <summary>As que têm o meio da altura no pavimento: de 100 mm abaixo do nível dele, inclusive, até 100 mm abaixo do de
         /// cima, que já é do outro.</summary>

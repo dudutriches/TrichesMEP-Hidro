@@ -17,8 +17,8 @@ namespace TrichesMEP.Hidro.Tests
     {
         private const BindingFlags Interno = BindingFlags.Static | BindingFlags.NonPublic;
 
-        private static readonly string Leitura = string.Concat(Directory.GetFiles(
-            Path.Combine(Repositorio.Raiz, "src", "TrichesMEP.Hidro", "Revit", "Shafts"), "*.cs").Select(File.ReadAllText));
+        private static readonly string Pasta = Path.Combine(Repositorio.Raiz, "src", "TrichesMEP.Hidro", "Revit", "Shafts");
+        private static readonly string Leitura = string.Concat(Directory.GetFiles(Pasta, "*.cs").Select(File.ReadAllText));
 
         /// <summary>Uma passada por fonte serve a todos: ler a torre de 15 pavimentos um a um percorreria cada vínculo 15 vezes.</summary>
         [Fact]
@@ -85,6 +85,72 @@ namespace TrichesMEP.Hidro.Tests
 
             Assert.NotEmpty(notas);
             Assert.All(notas, nota => Assert.EndsWith(", _tocados);", nota));
+        }
+
+        /// <summary>Depois de <c>Prismas</c>, cada camada já teria uma referência, e o reboco seria uma parede fina solta.</summary>
+        [Fact]
+        public void LeitorJuntaAsCamadasDaParede()
+        {
+            string lerCorpo = Regex.Match(Leitura, @"private void LerCorpo\(.*?\r?\n        \}", RegexOptions.Singleline).Value;
+
+            Assert.Matches(@"(?s)if \(tipo == TipoLido\.Parede\) blocos = PrismaDoElemento\.JuntarCamadas\(blocos\);.*\bPrismas\(", lerCorpo);
+            Assert.Single(Regex.Matches(Leitura, @"\bJuntarCamadas\(blocos\)").Cast<Match>());
+            Assert.Contains("CamadasDaParede.Juntar(", Leitura);
+        }
+
+        /// <summary>Com a torre inteira lida, a tela e o pedido levam só as notas dos pavimentos de que a análise depende. No leitor, os
+        /// que o elemento toca são marcados antes de qualquer nota dele: num lugar para os elementos, no outro para os vãos.</summary>
+        [Fact]
+        public void NotasDaSessaoSaoDosPavimentosDaAnalise()
+        {
+            string daSessao = File.ReadAllText(Path.Combine(Pasta, "LeituraDaSessao.cs"));
+            string doLeitor = File.ReadAllText(Path.Combine(Pasta, "LeitorDoPavimento.cs"));
+
+            Assert.Contains("_daAnalise = CaminhoDaSessao.DasNotas(posicoes, saida).ToList();", daSessao);
+            Assert.Contains("_lidos.PendenciasDos(_daAnalise)", daSessao);
+            Assert.Contains("_lidos.AvisosDos(_daAnalise)", daSessao);
+            Assert.Equal(2, Regex.Matches(doLeitor, Regex.Escape("_tocados = Posicoes(onde);")).Count);
+        }
+
+        /// <summary>Sem o Revit, a leitura não roda: aqui se confere que cada pavimento passa pela separação do vidro de box, e que o nível
+        /// da região é o da planta em que ela foi desenhada, e não o da vista aberta, com a cota medida como a dos pavimentos.</summary>
+        [Fact]
+        public void OVidroDeBoxEONivelDaRegiaoSaemDaLeitura()
+        {
+            Assert.Contains("leitor.Concluir().Select(lido => SemVidroDeBox(lido, cancelar))", Leitura);
+            Assert.Contains("(_doc.GetElement(regiao.OwnerViewId) as View)?.GenLevel", Leitura);
+            Assert.Contains("nivel == null ? (double?)null : ColetorDoPavimento.CotaMm(nivel), Areas(regiao)", Leitura);
+        }
+
+        /// <summary>A saída decide o que se lê, onde cada região vale e o que vai ao cálculo. As contas têm teste, mas quem as liga usa o
+        /// <c>Level</c>, que não existe fora do Revit: perdida no meio, a análise voltaria a ser a de antes sem nenhum cair.</summary>
+        [Fact]
+        public void ASaidaChegaALeituraEAoPedido()
+        {
+            void Conferir(params string[] trechos) => Assert.All(trechos, trecho => Assert.Contains(trecho, Leitura));
+
+            Conferir( // a leitura vai até a saída
+                "CaminhoDaSessao.MaisAbaixo(escolhas.Conferidos, escolhas.PavimentoDaSaida)",
+                "LeituraDaSessao.DaAnalise(niveis, maisAbaixo)", ".AteASaida(escolhas.Saida, maisAbaixo)",
+                "if (pedidas.Saida != null && escolhas.Saida == null) throw new InvalidOperationException(NiveisEFontes.SaidaPerdida);",
+                "CaminhoDaSessao.Atravessados(pavimentos.Zip(");
+            Assert.Matches(@"Equals\(saida, Saida\)\s+\? this : new LeituraDaSessao\(\(Analisado, Acima, Abaixo\), _pares, _fontes, " +
+                @"_lidos, saida, maisAbaixo, this\)", Leitura);
+
+            // E, no pedido, cada pavimento leva o que é dele. Sem ela, tudo como antes.
+            Assert.Matches(@"_leitura\.Saida == null \? \(null, new string\[0\]\) :\s+CaminhoDaSessao\.Montar\(_leitura\.Saida, " +
+                @"_leitura\.Atravessados, _escolha\.PorPlanta\(PapelDaRegiao\.SemShaft\), semTubo,\s+DoPredio\(escolhas\)\);", Leitura);
+            Conferir("descida == null ? _escolha.Regioes(PapelDaRegiao.SemShaft).Concat(Vagas())",
+                "descida.Analisado.AreasSemShaft.Concat(descida.Analisado.Vagas)",
+                "_leitura.Atravessados.SelectMany(pavimento => pavimento.Lido.Vagas)");
+            Assert.Matches(new Regex(@"new PedidoDeAnalise\([^;]*\.Concat\(avisosDaDescida\)[^;]*, descida\);", RegexOptions.Singleline),
+                Leitura);
+
+            // Quem é pavimento: os contados com os papéis de agora, lidos de novo quando o modelo ou as fontes mudam, e os escolhidos.
+            Conferir("_contados(escolhas.Papeis).Select(id => (int?)id).Append(escolhas.Analisado).Append(escolhas.Abaixo)",
+                "Niveis().Where(nivel => ids.Contains(nivel.Id.IntegerValue))");
+            Assert.Equal(2, Regex.Matches(Leitura, Regex.Escape("_contados = null;")).Count);
+            Assert.Matches(@"fontes\.Where\(PodeSerLida\)\s+\.SelectMany\(fonte => Pisos\(fonte\)", Leitura);
         }
 
         /// <summary>O log sai da máquina do usuário quando ele pede ajuda.</summary>

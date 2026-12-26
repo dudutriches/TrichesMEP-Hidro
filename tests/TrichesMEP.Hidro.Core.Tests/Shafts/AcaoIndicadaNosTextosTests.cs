@@ -439,6 +439,24 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                     .Where(t => t != null).Distinct()));
         }
 
+        /// <summary>A largura digitada já é a da folga, e a parede em frente, a 150 mm do pilar, não deixa o shaft chegar aos 170 de
+        /// profundidade: não se escreve "aumente a profundidade".</summary>
+        [Fact]
+        public void ParedeEmFrenteNaoDeixaMandarSoAProfundidade()
+        {
+            PavimentoLido predio = SoCom(PredioFicticio.Bloco("P9", CategoriaDoPrisma.Pilar, 5000, 4000, 5300, 4300, 0, 3000),
+                PredioFicticio.Bloco("W2", CategoriaDoPrisma.ParedeLeve, 3000, 3700, 7000, 3850, 0, 3000));
+            foreach (double graus in Giros)
+            {
+                GeradorDeCandidatos gerador = Gerador(Girado(predio, graus), null, Prumadas(1, graus));
+                LocalDeShaft local = gerador.DoUsuario(Girado(new Ponto(5150, 3935, 0), graus), new DimensoesDoShaft(170, 130));
+
+                Assert.Equal("P9", local.Apoio);
+                Assert.Equal("P9 fica a menos de 3 cm do tubo. Um shaft de 0,17 × 0,17 m ou mais guarda essa folga.",
+                    Texto(gerador, local));
+            }
+        }
+
         private static void AssertMeuPontoResolve(PavimentoLido predio, PrumadaDeEntrada[] prumadas, double graus) => Assert.True(MeuPonto(
             Analisar(predio, prumadas, DimensoesDoShaft.Sugerir(prumadas), Girado(new Ponto(3000, 2000, 0), graus))).Viavel);
 

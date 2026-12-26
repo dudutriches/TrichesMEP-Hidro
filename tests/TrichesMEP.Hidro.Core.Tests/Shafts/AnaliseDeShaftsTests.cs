@@ -52,14 +52,14 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             AlturasInformadas alturas = null, AlturasInformadas alturasDoAbaixo = null, PrumadaDeEntrada[] prumadas = null,
             DimensoesDoShaft dimensoes = null, double descidaDaCurvaMm = AnaliseDeShafts.DescidaPadraoMm, Ponto[][] semShaft = null,
             Ponto[][] semTubo = null, Ponto[][] destinos = null, Ponto[] usuario = null, string[] pendencias = null,
-            ShaftExistente[] existentes = null, string[] avisosDaLeitura = null)
+            ShaftExistente[] existentes = null, string[] avisosDaLeitura = null, CaminhoDaDescida descida = null)
         {
             prumadas = prumadas ?? new[] { Prumada("A", 1000, 4000) };
             return new PedidoDeAnalise(analisado ?? PredioFicticio.Padrao(), abaixo, alturas ?? AlturasInformadas.Nenhuma,
                 alturasDoAbaixo ?? AlturasInformadas.Nenhuma, prumadas, dimensoes ?? DimensoesDoShaft.Sugerir(prumadas),
                 descidaDaCurvaMm, Regioes(semShaft), Regioes(semTubo), Regioes(destinos), existentes ?? new ShaftExistente[0],
                 usuario ?? new Ponto[0],
-                pendencias ?? new string[0], avisosDaLeitura);
+                pendencias ?? new string[0], avisosDaLeitura, descida);
         }
 
         /// <summary>As paredes em T dos testes do gerador: em <see cref="NoCanto"/>, o mesmo retângulo de 210 × 210 encosta nas
@@ -107,6 +107,14 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             new LocalDeShaft(new Ponto(x, y, 0), new Ponto(1, 0, 0), new DimensoesDoShaft(210, 210), null, -1, doUsuario: false),
             new VerificacaoDoLocal(MotivoDeDescarte.Nenhum, null, null, new string[0]),
             new[] { new Rota(new Ponto[0], comprimentoMm, sobraMm, new string[0], new string[0]) }, null, new string[0], redes: 1);
+
+        /// <summary>O mesmo, com a descida nesta situação.</summary>
+        private static LocalAnalisado ComDescida(SituacaoDaDescida situacao, double comprimentoMm, double sobraMm, int vencidos = 1)
+        {
+            LocalAnalisado local = ComRota(comprimentoMm, sobraMm);
+            return new LocalAnalisado(local.Local, local.Verificacao, local.Trecho1, null, local.Avisos, redes: 1, new DescidaReta(null,
+                situacao, vencidos, null, null, new ObstaculoDaDescida[0], new TuboDaDescida[0], 0, new TuboPedido[0], 0));
+        }
 
         private static string[] Retrato(IEnumerable<LocalAnalisado> locais) => locais.Select(l => FormattableString.Invariant(
             $"{l.Local.Apoio} {l.Local.Face} {l.Local.Centro.X:R} {l.Local.Centro.Y:R} {l.Verificacao.Motivo} {l.ComprimentoMm:R} {l.SobraMm:R}"))
@@ -274,7 +282,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
         [Theory]
         [InlineData(100, 2850, new[] { 108, 110, 110, 116 })]
-        [InlineData(150, 2800, new[] { 107, 110, 112, 117 })]
+        [InlineData(150, 2800, new[] { 107, 110, 112, 116 })] // na última, mais 100 mm de rota até mais perto do centro pediriam 117
         public void EntreforroQueNaoDaPartidaPedeRebaixoDoForro(double dnMm, double topoDoForroMm, int[] rebaixosMm)
         {
             // Nenhuma célula do pavimento é livre: faltam 70 mm já na saída, e mais 10 por metro até cada face do pilar.
@@ -313,6 +321,40 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.InRange(local.ComprimentoMm.Value, 14860, 14862);
             Assert.Equal(-5, local.SobraMm.Value, 6);
             Assert.Equal("O forro teria de baixar 5 mm.", RebaixoNosAvisos(local));
+        }
+
+        [Fact]
+        public void RebaixoEhODaRotaQuePedeMenos()
+        {
+            // O forro pede o eixo em 2705. Sob a viga, a rota reta de 8,7 m pediria 226 mm: o eixo é 2605 em x = 2850 e cai 126 até o
+            // shaft. Em volta dela são 70,7 mm até o centro da célula, 8600 e mais 911,3 dos desvios: a queda, desde 2865, é de 191,6.
+            PavimentoLido predio = PredioFicticio.Com(Forro(2620),
+                PredioFicticio.Bloco("V1", CategoriaDoPrisma.Viga, 3000, 3000, 3200, 5000, 2690, 3150),
+                PredioFicticio.Bloco("P1", CategoriaDoPrisma.Pilar, 9300, 3850, 9600, 4150, 0, 3000));
+
+            LocalAnalisado local = ViavelDoUsuario(Pedido(predio,
+                prumadas: new[] { Prumada("A", 500, 4000, declividadePercentual: 2) }, usuario: new[] { new Ponto(9195, 4000, 0) }));
+
+            Assert.Equal("O forro teria de baixar 32 mm.", RebaixoNosAvisos(local));
+            Assert.Equal(9582, local.ComprimentoMm.Value, 0);
+            Assert.Empty(local.Vigas);
+        }
+
+        [Theory]
+        [InlineData(2850, 2791, 2970.71, "240 mm")] // a volta pouparia 93,52 mm
+        [InlineData(2850, 2790, 7647.63, "147 mm")] // 94,52 mm
+        [InlineData(2850.5711, 2790, 7647.63, "148 mm")] // a mesma, rente ao degrau: a conta dá 0,00000000000003 mm a menos
+        public void CadaMetroAMaisDeRotaTemDePoupar20mmDeRebaixo(double topoDoForroMm, double fundoDaVigaMm, double comprimentoMm,
+            string rebaixo)
+        {
+            // O forro pede o eixo 85 mm acima dele. Sob a viga, o eixo fica 85 abaixo do fundo dela, em x = 2850, e cai mais 11 até o
+            // shaft. A volta pela ponta dela anda 4676,92 mm a mais, que têm de poupar 93,54, e chega em 2865 − 76,48.
+            LocalAnalisado local = ViavelDoUsuario(Pedido(PredioFicticio.Com(Forro(topoDoForroMm),
+                PredioFicticio.Bloco("V1", CategoriaDoPrisma.Viga, 3000, 0, 3200, 4000, fundoDaVigaMm, 3150)),
+                prumadas: new[] { Prumada("A", 1000, 1000) }, usuario: new[] { NoAmbiente }));
+
+            Assert.Equal(comprimentoMm, local.ComprimentoMm.Value, 2);
+            Assert.Equal($"O forro teria de baixar {rebaixo}.", RebaixoNosAvisos(local));
         }
 
         [Theory]
@@ -462,23 +504,37 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal(new[] { "W1" }, local.Travessias);
         }
 
-        [Theory]
-        [InlineData(2550)]
-        [InlineData(2850)] // as duas só passam com o forro 300 mm mais baixo, que é o do outro caso
-        public void CadaPrumadaUsaAGradeDoSeuDiametro(double topoDoForroMm)
+        // A viga acaba em y = 4000.
+        private static IReadOnlyList<Rota> PertoDaVigaComDoisDiametros(double topoDoForroMm) => ViavelDoUsuario(Pedido(
+            PredioFicticio.Com(Forro(topoDoForroMm), PredioFicticio.Bloco("V1", CategoriaDoPrisma.Viga, 3000, 0, 3200, 4000, 2750, 3150)),
+            prumadas: new[] { Prumada("A", 1000, 1000), Prumada("B", 1000, 2000, dnMm: 150) }, usuario: new[] { NoAmbiente })).Trecho1;
+
+        [Fact]
+        public void CadaPrumadaUsaAGradeDoSeuDiametro()
         {
-            // Entre o forro e a viga sobram 200 mm: o tubo de 110 passa com as folgas de 30 mm, e o de 160 contorna a viga,
-            // que acaba em y = 4000.
-            PavimentoLido predio = PredioFicticio.Com(Forro(topoDoForroMm),
-                PredioFicticio.Bloco("V1", CategoriaDoPrisma.Viga, 3000, 0, 3200, 4000, 2750, 3150));
+            // Entre o forro e a viga sobram 200 mm: o tubo de 110 passa com as folgas de 30 mm, e o de 160 contorna a viga.
+            IReadOnlyList<Rota> rotas = PertoDaVigaComDoisDiametros(topoDoForroMm: 2550);
 
-            LocalAnalisado local = ViavelDoUsuario(Pedido(predio,
-                prumadas: new[] { Prumada("A", 1000, 1000), Prumada("B", 1000, 2000, dnMm: 150) }, usuario: new[] { NoAmbiente }));
+            Assert.Equal(new[] { "V1" }, rotas[0].Vigas);
+            Assert.InRange(rotas[0].ComprimentoMm, 2800, 3100);
+            Assert.Empty(rotas[1].Vigas);
+            Assert.True(rotas[1].ComprimentoMm > 6000);
+        }
 
-            Assert.Equal(new[] { "V1" }, local.Trecho1[0].Vigas);
-            Assert.InRange(local.Trecho1[0].ComprimentoMm, 2800, 3100);
-            Assert.Empty(local.Trecho1[1].Vigas);
-            Assert.True(local.Trecho1[1].ComprimentoMm > 6000);
+        [Fact]
+        public void ComOForroMaisBaixoCadaPrumadaUsaAGradeDoSeuDiametro()
+        {
+            // As duas só passam com o forro mais baixo, e o de 110 também contorna a viga: sob ela, ele pediria 280 mm.
+            IReadOnlyList<Rota> rotas = PertoDaVigaComDoisDiametros(topoDoForroMm: 2850);
+
+            Assert.All(rotas, r => Assert.Empty(r.Vigas));
+            // Em volta da ponta da viga, pelos centros em y = 4150: 70,71 + 1200 + 19 × 141,42 + 300 + 7 × 141,42 + 2400. O de 160 anda
+            // 1000 mm a menos.
+            Assert.Equal(7647.63, rotas[0].ComprimentoMm, 2);
+            Assert.Equal(6647.63, rotas[1].ComprimentoMm, 2);
+            // Da laje, em 3000, o eixo sai 80 mm e o raio abaixo, e cai 1%. O forro pede o raio e mais 30 mm.
+            Assert.Equal(2865 - 2935 - 0.01 * rotas[0].ComprimentoMm, rotas[0].SobraMm, 6);
+            Assert.Equal(2840 - 2960 - 0.01 * rotas[1].ComprimentoMm, rotas[1].SobraMm, 6);
         }
 
         [Fact]
@@ -516,6 +572,42 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             LocalAnalisado curto = ComRota(1200, 90, x: 3000), aOeste = ComRota(1400, 90, x: 1000, y: 2000),
                 aoSul = ComRota(1400, 90, x: 2000, y: 1000), aoNorte = ComRota(1400, 90, x: 2000, y: 2000);
             Assert.Equal(new[] { curto, aOeste, aoSul, aoNorte }, AnaliseDeShafts.Ordenar(new[] { aoNorte, aoSul, aOeste, curto }));
+        }
+
+        [Fact]
+        public void QuemChegaVemAntes()
+        {
+            LocalAnalisado curtoQuePara = ComDescida(SituacaoDaDescida.Para, 1000, 90),
+                longoQueChega = ComDescida(SituacaoDaDescida.ChegaAoFim, 9000, 5);
+            Assert.Equal(new[] { longoQueChega, curtoQuePara }, AnaliseDeShafts.Ordenar(new[] { curtoQuePara, longoQueChega }));
+        }
+
+        [Fact]
+        public void NaoConferidaVemDepoisDeQuemChega()
+        {
+            // Entre os que não chegam vale a ordem de sempre: nem a situação nem quanto cada um desce contam.
+            LocalAnalisado chega = ComDescida(SituacaoDaDescida.ChegaAoFim, 9000, 5),
+                curta = ComDescida(SituacaoDaDescida.NaoConferida, 1000, 90, vencidos: 1),
+                para = ComDescida(SituacaoDaDescida.Para, 2000, 90, vencidos: 2),
+                longa = ComDescida(SituacaoDaDescida.NaoConferida, 3000, 90, vencidos: 3);
+            Assert.Equal(new[] { chega, curta, para, longa }, AnaliseDeShafts.Ordenar(new[] { longa, para, curta, chega }));
+        }
+
+        [Fact]
+        public void SoQuemTemDescidaENaoChegaVaiParaTras()
+        {
+            LocalAnalisado chega = ComDescida(SituacaoDaDescida.ChegaAoFim, 9000, 5),
+                naoDesce = ComDescida(SituacaoDaDescida.NaoDesce, 1000, 90, vencidos: 0),
+                semDescida = ComRota(9500, 5);
+            Assert.Equal(new[] { chega, semDescida, naoDesce }, AnaliseDeShafts.Ordenar(new[] { naoDesce, semDescida, chega }));
+        }
+
+        [Fact]
+        public void ForroContinuaVindoAntesDaDescida()
+        {
+            LocalAnalisado cabeEPara = ComDescida(SituacaoDaDescida.Para, 9000, 5),
+                pedeRebaixoEChega = ComDescida(SituacaoDaDescida.ChegaAoFim, 1000, -10);
+            Assert.Equal(new[] { cabeEPara, pedeRebaixoEChega }, AnaliseDeShafts.Ordenar(new[] { pedeRebaixoEChega, cabeEPara }));
         }
 
         [Fact]
@@ -616,6 +708,24 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
             Assert.Equal(new[] { "2550 2150 2760 2360", "2550 2400 2760 2610" }, caixas.Take(2));
             Assert.Equal(8, caixas.Length);
+        }
+
+        [Fact]
+        public void ComASaidaAFaceFicaComOLugarQueChega()
+        {
+            // O lugar da parede mais perto da prumada não chega: há um pilar embaixo dele.
+            PavimentoLido predio = PredioFicticio.Com(ParedeAoNorte()), abaixo = Abaixo(PredioFicticio.Com(ParedeAoNorte(),
+                PredioFicticio.Bloco("P2", CategoriaDoPrisma.Pilar, 2000, 5700, 2300, 6000, 0, 3000)));
+            PavimentoDaDescida NaDescida(string nome, PavimentoLido pavimento) =>
+                new PavimentoDaDescida(nome, pavimento, Regioes(null), Regioes(null), new PecaLida[0]);
+            var caminho = new CaminhoDaDescida(NaDescida("Tipo", predio), new[] { NaDescida("Térreo", abaixo) },
+                new SaidaDoEsgoto("Subsolo", -2 * AlturaDoPavimentoMm, noSolo: false), Regioes(null));
+            LocalAnalisado NaFaceSul(CaminhoDaDescida descida) => Analisar(Pedido(predio, descida: descida)).Locais
+                .Single(l => l.Local.Apoio == "W1" && l.Local.Centro.Y < 6000);
+
+            LocalAnalisado maisPerto = NaFaceSul(null), queChega = NaFaceSul(caminho);
+            Assert.True(queChega.Descida.ChegaAoFim);
+            Assert.True(queChega.ComprimentoMm > maisPerto.ComprimentoMm);
         }
 
         [Fact]
@@ -980,6 +1090,40 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void NoAmbienteSemForroValeOInformadoENaoOForroAoLado()
+        {
+            // O forro lido, com o topo em 2400, acaba em x = 5000, a 195 mm do centro do shaft. Dali em diante o pé-direito informado põe
+            // o topo em 2750 e pede o eixo em 2835. O tubo entra sob a viga em 2615, em x = 2850, e cai mais 23 mm até x = 5150.
+            PavimentoLido predio = PredioFicticio.Com(
+                PredioFicticio.Bloco("F1", CategoriaDoPrisma.Forro, 0, 0, 5000, 8000, 2350, 2400),
+                PredioFicticio.Bloco("V1", CategoriaDoPrisma.Viga, 3000, 0, 3200, 8000, 2700, 3150),
+                PredioFicticio.Bloco("P1", CategoriaDoPrisma.Pilar, 5300, 3850, 5600, 4150, 0, 3000));
+
+            LocalAnalisado local = ViavelDoUsuario(Pedido(predio, alturas: Informadas(peDireitoMm: 2700),
+                prumadas: new[] { Prumada("A", 500, 4000) }, usuario: new[] { new Ponto(5195, 4000, 0) }));
+
+            Assert.Equal(2592 - 2835, local.SobraMm.Value, 3);
+            Assert.Equal("O forro teria de baixar 243 mm.", RebaixoNosAvisos(local));
+        }
+
+        [Fact]
+        public void SobAParedeEntreDoisForrosLidosOInformadoNaoVale()
+        {
+            // Os dois forros, com o topo em 2400, pedem o eixo em 2485 e param nas faces da parede. O pé-direito informado é o da faixa sem
+            // forro, ao norte. O tubo parte de 2865 e anda 70,7 mm até o centro da primeira célula e mais 6,3 m até x = 6850.
+            PavimentoLido predio = PredioFicticio.Com(
+                PredioFicticio.Bloco("F1", CategoriaDoPrisma.Forro, 0, 0, 5060, 6000, 2350, 2400),
+                PredioFicticio.Bloco("F2", CategoriaDoPrisma.Forro, 5260, 0, 10000, 6000, 2350, 2400),
+                PredioFicticio.Bloco("W1", CategoriaDoPrisma.ParedeLeve, 5060, 0, 5260, 6000, 0, 3000),
+                PredioFicticio.Bloco("P1", CategoriaDoPrisma.Pilar, 7000, 2850, 7300, 3150, 0, 3000));
+
+            LocalAnalisado local = ViavelDoUsuario(Pedido(predio, alturas: Informadas(peDireitoMm: 2700),
+                prumadas: new[] { Prumada("A", 500, 3000) }, usuario: new[] { new Ponto(6895, 3000, 0) }));
+
+            Assert.Equal(2865 - 63.707 - 2485, local.SobraMm.Value, 2);
+        }
+
+        [Fact]
         public void PendenciaDaLeituraMarcaOResultado()
         {
             const string pendencia = "Vínculo \"EST\" descarregado: vigas não conferidas";
@@ -1201,13 +1345,28 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.NotEmpty(resultado.Locais);
         }
 
+        [Fact]
+        public void AvisoDaPartidaCobreOShaftQueFicaNaPartidaMaisDistante()
+        {
+            // A 20 mm da face oeste do pilar, com 3 mm de queda sobre o forro. Até o centro livre ao sul do pilar o tubo anda 250 mm rente
+            // à face e mais 20: 270 mm, com sobra de 2865 − 2,7 − 2862 = 0,3. Dali não sai mais um passo, e o shaft da face sul fica ali.
+            ResultadoDaAnalise resultado = Analisar(Pedido(PredioFicticio.Com(Forro(2777)), prumadas: new[] { Prumada("TQ-7", 4830, 4000) }));
+
+            Assert.Contains(resultado.Locais, l => l.SobraMm >= 0 && Math.Abs(l.Trecho1[0].ComprimentoMm - 270) < 1);
+            Assert.Equal("A prumada TQ-7 não tem espaço livre onde está: a folga de 30 mm só fica garantida depois de 270 mm de rota. " +
+                "Afaste a prumada do obstáculo ou confira o começo da rota no lançamento.",
+                Assert.Single(resultado.Avisos, a => a.Contains("TQ-7")));
+        }
+
         [Theory]
-        [InlineData(2778, "A prumada TQ-7 não tem espaço livre onde está: a folga de 30 mm só fica garantida depois de 121 mm de rota. " +
+        [InlineData(2778, "A prumada TQ-7 não tem espaço livre onde está: a folga de 30 mm só fica garantida depois de 187 mm de rota. " +
             "Afaste a prumada do obstáculo ou confira o começo da rota no lançamento.")]
         [InlineData(2785, null)] // nenhum local tem rota com o forro de hoje, e com ele mais baixo a rota parte da prumada
         public void AvisoDaPartidaValeParaAsRotasDaLista(double topoDoForroMm, string aviso)
         {
-            // A viga a 60 mm da prumada bloqueia a célula dela com o forro de hoje, e não com ele 300 mm mais baixo.
+            // A viga a 60 mm da prumada bloqueia a célula dela com o forro de hoje, e não com ele 300 mm mais baixo. A saída a 110 mm ao
+            // lado e 150 ao longo, 186,01 mm, tem queda: 2865 − 1,86 − 2863 = 0,14. A grade não chega lá: da mais próxima, a 120,83 mm e
+            // com 0,79 de sobra, um passo de 100 mm tira 1.
             ResultadoDaAnalise resultado = Analisar(Pedido(PredioFicticio.Com(Forro(topoDoForroMm),
                 PredioFicticio.Bloco("V1", CategoriaDoPrisma.Viga, 4320, 0, 4480, 8000, 2700, 3150)),
                 prumadas: new[] { Prumada("TQ-7", 4540, 4000) }));

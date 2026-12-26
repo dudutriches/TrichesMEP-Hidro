@@ -42,7 +42,10 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 Assert.Equal(ambientes.De(planta.Em(900, 1200)), ambientes.De(planta.Em(1700, 200)));
                 Assert.Equal(Fora, ambientes.De(planta.Em(-500, 1200)));
                 Assert.Equal(Nenhum, ambientes.De(planta.Em(900, 75)));
-                Assert.Equal(Nenhum, ambientes.De(planta.Em(-9000, 1200))); // longe das barreiras, fora da malha
+                // A malha vai até 1 m das barreiras.
+                Assert.Equal((Fora, Nenhum), (ambientes.De(planta.Em(-900, 1200)), ambientes.De(planta.Em(-1100, 1200))));
+                Ponto livre = planta.Em(900, 1200);
+                Assert.Equal((ambientes.De(livre), livre), ambientes.MaisProximo(livre, livre)); // o ponto que serve volta como está
             }
         }
 
@@ -180,6 +183,23 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Fact]
         public void PontoNaoPassaDoOutroLadoDoCorpo() => // o corpo acaba a 10 mm da parede, e aí vale o lugar mais próximo do ponto
             AssertPonto(Plantas, Com(), (1400, 2550), (1405, 2545), (1400, 2530), (900, 1200));
+
+        [Fact]
+        public void PontoNaoAndaMaisQueODobroDaDistanciaAoCentro() => // a 110 mm do banheiro e a 80 do outro, com o centro a 40
+            AssertPonto(Plantas, ComOutroAoNorte, (1400, 2640), (1400, 2600), (1400, 2720), (900, 3500));
+
+        [Fact]
+        public void EntradaInvalidaERecusada()
+        {
+            PavimentoLido pavimento = new BanheiroDaTorre().Pavimento(Com(NoCanto(750, 120)));
+            Ponto bom = new Ponto(1400, 2400, 0);
+            Assert.Throws<ArgumentNullException>("pavimento", () => new AmbientesDoPavimento(null, new[] { bom }, CancellationToken.None));
+            Assert.Throws<ArgumentNullException>("perto", () => new AmbientesDoPavimento(pavimento, null, CancellationToken.None));
+            Assert.Throws<ArgumentException>("perto", () =>
+                new AmbientesDoPavimento(pavimento, new[] { bom, new Ponto(double.NaN, 0, 0) }, CancellationToken.None));
+            LocalDeShaft lugar = new AmbientesDoPavimento(pavimento, new[] { bom }, CancellationToken.None).Vaos[0].Lugar;
+            Assert.Throws<ArgumentNullException>("donos", () => new VaoFechado(lugar, null, new VistaDoVao[0], cheio: false));
+        }
 
         [Fact]
         public void PontoLivreEmOutroAmbienteVaiParaODoCentro() => AssertPonto(Plantas, ComOutroAoNorte,

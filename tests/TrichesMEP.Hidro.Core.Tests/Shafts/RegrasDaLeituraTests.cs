@@ -571,6 +571,28 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 new (double, double)[] { (2000, 100), (1000, 200), (0, 300) }, -9000);
         }
 
+        [Theory]
+        [InlineData(3000, 3000d)]
+        [InlineData(2950, 3000d)] // o osso do mesmo piso
+        [InlineData(1499, 0d)]
+        [InlineData(1501, 3000d)]
+        [InlineData(1500, null)] // a 1,5 m dos dois
+        [InlineData(4500 - Ruido, null)]
+        [InlineData(-1500 + Ruido, null)]
+        public void NivelAMenosDe1500MmDeUmPavimentoEDele(double nivelMm, double? esperado)
+        {
+            Assert.Equal(esperado, RegrasDaLeitura.PavimentoDoNivel(nivelMm, new double[] { 0, 3000 }));
+        }
+
+        [Fact]
+        public void EntreDoisPavimentosONivelEDoMaisPertoENoEmpateDoPrimeiro()
+        {
+            Assert.Equal(2800, RegrasDaLeitura.PavimentoDoNivel(1450, new double[] { 0, 2800 }));
+            Assert.Equal(0, RegrasDaLeitura.PavimentoDoNivel(1400, new[] { 0, 2800 - Ruido })); // o ruído não desempata
+            Assert.Equal(2800, RegrasDaLeitura.PavimentoDoNivel(1400, new double[] { 2800, 0 }));
+            Assert.Null(RegrasDaLeitura.PavimentoDoNivel(1400, new double[0]));
+        }
+
         [Fact]
         public void SemPisoFicaSoONivelDaVista()
         {

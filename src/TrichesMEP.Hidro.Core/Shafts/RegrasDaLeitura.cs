@@ -25,7 +25,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal const double LajeMinimaMm = 70; // a menor laje maciça da NBR 6118 (13.2.4.1)
         private const double RecuoDaVagaMm = 20, LadoMinimoDaVagaMm = 800; // menor que isto é placa de sinalização
         private const double FaixaDoNivelMm = 500; // vaga e piso até esta distância são do nível
-        private const double AreaMinimaDoPavimentoM2 = 10, EntrePavimentosMm = 1500;
+        private const double AreaMinimaDoPavimentoM2 = 10;
+        internal const double EntrePavimentosMm = 1500; // mais perto que isto, dois níveis são o mesmo pavimento
 
         // O tipo e as variantes do IFC4 são a mesma classe.
         private static readonly Regex SufixoIfc =
@@ -252,6 +253,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
             pavimentos.Add(daVistaMm);
             return pavimentos.OrderBy(nivelMm => nivelMm).ToList().AsReadOnly();
         }
+
+        /// <summary>De que pavimento é um nível: a cota do mais perto, a menos de 1,5 m, como a do acabado para o osso do mesmo piso. No
+        /// empate, a primeira da lista. Nula quando o nível não é de pavimento nenhum.</summary>
+        public static double? PavimentoDoNivel(double nivelMm, IEnumerable<double> pavimentosMm) => pavimentosMm
+            .Where(pavimentoMm => DistanciaMm(pavimentoMm, nivelMm) < EntrePavimentosMm)
+            .OrderBy(pavimentoMm => DistanciaMm(pavimentoMm, nivelMm)).Select(pavimentoMm => (double?)pavimentoMm).FirstOrDefault();
 
         /// <summary>Entre duas cotas, sem o ruído da conversão de pés, que não pode decidir um limite.</summary>
         private static double DistanciaMm(double cotaMm, double outraMm) => Medida.SemRuido(Math.Abs(cotaMm - outraMm));

@@ -35,8 +35,8 @@ namespace TrichesMEP.Hidro.Janelas
             GrupoDeEscolha Area(string nome, AcaoDaJanelaShafts escolher, AcaoDaJanelaShafts limpar) =>
                 new GrupoDeEscolha(nome, () => pedir(limpar), ("Escolher", () => pedir(escolher)));
 
-            // As alturas mostradas são de outra leitura: de outro nível ou com outros papéis.
-            _niveis = new NiveisEFontes(() => { MostrarAlturas(null, null); aoMudar(); });
+            // Trocado um nível ou um papel, as alturas mostradas são de outra leitura.
+            _niveis = new NiveisEFontes(() => { MostrarAlturas(null, null); aoMudar(); }, aoMudar);
             _prumadas = new GrupoDeEscolha("Prumadas", () => pedir(AcaoDaJanelaShafts.LimparPrumadas),
                 ("Selecionar tubos", () => pedir(AcaoDaJanelaShafts.SelecionarPrumadas)),
                 ("Clicar ponto", () => pedir(AcaoDaJanelaShafts.AdicionarPonto))) { Margin = new Thickness(0, 12, 0, 2) };
@@ -88,10 +88,11 @@ namespace TrichesMEP.Hidro.Janelas
             {
                 if (!(_niveis.Analisado?.Valor is int analisado) || !(_niveis.Acima is int acima) || _niveis.FaltaAbaixo ||
                     Invalido != null) return null;
-                return new EscolhasDoUsuario(analisado, acima, _niveis.Abaixo, _niveis.PapelPorFonte,
-                    ((Opcao<RedeDaPrumada>)_redeDoPonto.SelectedItem).Valor, _dnDoPonto.Valor ?? DnPadraoDoPontoMm, _declividade.Valor,
-                    _analisado.Informadas, ComDestino ? _abaixo.Informadas : AlturasInformadas.Nenhuma,
-                    Dimensoes, _descida.Valor ?? AnaliseDeShafts.DescidaPadraoMm);
+                return new EscolhasDoUsuario(analisado, acima, _niveis.Abaixo, _niveis.Saida, _niveis.Conferidos,
+                    _niveis.PavimentoDaSaida, _niveis.PapelPorFonte, ((Opcao<RedeDaPrumada>)_redeDoPonto.SelectedItem).Valor,
+                    _dnDoPonto.Valor ?? DnPadraoDoPontoMm, _declividade.Valor, _analisado.Informadas,
+                    ComDestino ? _abaixo.Informadas : AlturasInformadas.Nenhuma, Dimensoes,
+                    _descida.Valor ?? AnaliseDeShafts.DescidaPadraoMm);
             }
         }
 
@@ -102,11 +103,12 @@ namespace TrichesMEP.Hidro.Janelas
             get
             {
                 if (_niveis.SemNivelAcima)
-                    return $"Não há nível acima de {_niveis.Analisado}. Escolha outro nível analisado, ou crie o nível do teto no Revit " +
-                        "e abra a ferramenta de novo.";
+                    return $"Não há nível acima de {_niveis.Analisado}. Escolha outro nível analisado, ou crie o nível do teto no Revit, " +
+                        "feche a janela e abra a ferramenta de novo.";
                 if (_niveis.Acima == null) return "Escolha o nível de cima.";
                 if (_niveis.Analisado == null) return "Escolha o nível analisado.";
                 if (_niveis.FaltaAbaixo) return "Escolha o nível de baixo, ou Nenhum.";
+                if (_niveis.Pulado is string pulado) return pulado;
                 if (Invalido is CampoDeNumero campo) return $"Corrija o campo {campo.Nome}.";
                 if (!_prumadasEscolhidas.Any(p => p.TemRota)) return "Indique ao menos uma prumada de esgoto, gordura ou serviço.";
                 return _analisado.Falta ?? (ComDestino ? _abaixo.Falta : null);
@@ -131,8 +133,13 @@ namespace TrichesMEP.Hidro.Janelas
             .Concat(ComDestino ? _abaixo.Campos : new CampoDeNumero[0])
             .Concat(new[] { _largura, _profundidade, _declividade, _descida }).FirstOrDefault(c => c.Invalido);
 
-        internal void MostrarNiveis(IReadOnlyList<(int Id, string Nome)> niveis, int analisado, int? acima, int? abaixo) =>
-            _niveis.MostrarNiveis(niveis, analisado, acima, abaixo);
+        internal void MostrarNiveis(IReadOnlyList<(int Id, string Nome, double NivelMm)> niveis, int analisado, int? acima,
+            int? abaixo) => _niveis.MostrarNiveis(niveis, analisado, acima, abaixo);
+
+        internal void MostrarPavimentos(Func<IReadOnlyDictionary<string, PapelDaFonte>, IReadOnlyCollection<int>> contados) =>
+            _niveis.MostrarPavimentos(contados);
+
+        internal void EsquecerSaidaPerdida() => _niveis.EsquecerSaidaPerdida();
 
         internal void MostrarFontes(IReadOnlyList<(string Id, string Nome, PapelDaFonte Sugerido)> fontes) => _niveis.MostrarFontes(fontes);
 

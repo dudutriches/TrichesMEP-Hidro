@@ -111,7 +111,16 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         }
 
         internal IReadOnlyList<RegiaoEmPlanta> Regioes(PapelDaRegiao papel) =>
-            _regioes[papel].SelectMany(id => Areas((FilledRegion)_doc.GetElement(id))).ToList();
+            PorPlanta(papel).SelectMany(regiao => regiao.Areas).ToList();
+
+        /// <summary>Cada região com as áreas dela e a cota do nível da planta em que foi desenhada, e não o da vista aberta. Nula quando a
+        /// vista dela não tem nível.</summary>
+        internal IReadOnlyList<(double? PlantaMm, IReadOnlyList<RegiaoEmPlanta> Areas)> PorPlanta(PapelDaRegiao papel) =>
+            _regioes[papel].Select(id => (FilledRegion)_doc.GetElement(id)).Select(regiao =>
+            {
+                Level nivel = (_doc.GetElement(regiao.OwnerViewId) as View)?.GenLevel;
+                return (nivel == null ? (double?)null : ColetorDoPavimento.CotaMm(nivel), Areas(regiao));
+            }).ToList();
 
         private bool PedirRegioes(PapelDaRegiao papel) => NaPlanta(() => Somar(_regioes[papel],
             Ids(SelecaoMep.PedirVarios(_ui, new Filtro(e => e is FilledRegion),

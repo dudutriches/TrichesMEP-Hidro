@@ -45,7 +45,7 @@
 | Malha além da caixa dos aparelhos; além da caixa das barreiras | 20 m; 1 m. Vale a menor |
 | Ponta de parede que cresce na malha | 50 mm |
 | Vão fechado | 0,012 a 0,6 m², lado maior até 2000 mm, a até 2000 mm do aparelho (até a Tarefa 7b, 0,35 m² e sem teto no lado) |
-| Camadas da mesma parede | contornos a até 1 mm um do outro; envoltória do par com a área da soma, a menos de 1 mm × o maior lado dela; altura comum de 2/3 ou mais da maior |
+| Camadas da mesma parede | contornos a até 1 mm um do outro; envoltória do par com a área da soma, a menos de 1 mm × o maior lado dela; altura comum de 2/3 ou mais da maior; com fundos diferentes, o de fundo mais alto deitado no outro, a até 1 mm |
 | Bloco de parede | contorno com 75% ou mais do retângulo; 400 a 1200 mm × 101,6 mm ou mais, até 0,6 m² |
 | Lado do bloco que serve | 2/3 ou mais das amostras, uma a cada 50 mm; na frente, 20 mm fora da face ou, atrás de parede fina, até 80 mm; nas costas, barreira a 20 a 100 mm; ponta: 70 mm além dela, a 20 e a 80 mm atrás da frente; livre é a mais de 1 mm; parede de até 60 mm (`ParedeFinaMm`) não conta |
 | Bloco que é o próprio shaft, na descida | parede inteira dentro do retângulo dele crescido 50 mm |
@@ -70,7 +70,7 @@ Os comandos e os cinco grupos da suíte estão em "Como rodar os testes" do [pla
 3. **A peça lida não é prisma.** Louça, bancada, box e aparelho vêm em `PecaLida`, e a rota, as alturas e os candidatos não os veem.
 4. **A ordem nova da transição sai com o botão**, na entrega 4, como na ordem de entrega aprovada. As duas partes são as Tarefas 12a e 12b.
 5. **Entregas:** Tarefas 1 a 7b, "Reto até" na análise de hoje; 8a a 11, um lugar por aparelho; 12a e 12b, levar para a transição; 13, documentos.
-6. **O que cada uma espera:** a 2, a 5 e a 7 esperam só a 1 e podem andar ao mesmo tempo, em worktrees separados. A 3 espera a 2; a 4, a 3; a 5b, a 5; a 6a, a 4, a 5 e a 7; a 6b, a 6a; a 7b, a 2 e a 7; a 8a, a 3 e a 7b; a 8b, a 8a; a 9, a 4 e a 8b; a 10a, a 6b e a 9; a 10b, a 10a; a 11, a 9; a 12a, a 4; a 12b, a 10b e a 12a; a 13, todas. Quem junta as pistas regera a referência da API e as contagens do README.
+6. **O que cada uma espera:** a 2, a 5 e a 7 esperam só a 1 e podem andar ao mesmo tempo, em worktrees separados. A 3 espera a 2; a 4, a 3; a 5b, a 5; a 6a, a 4, a 5 e a 7; a 6b, a 6a; a 7b, a 2 e a 7; a 8a, a 3 e a 7b; a 8b, a 8a; a 9, a 4 e a 8b; a 10a, a 6b e a 8a; a 10b, a 8b e a 10a; a 11, a 9; a 12a, a 4; a 12b, a 9, a 10b e a 12a; a 13, todas. A 10a e a 10b, da janela, andam ao mesmo tempo que a 8b e a 9, do cálculo; a 9 e a 10b mexem em `SessaoShafts`, e quem junta resolve ali. Quem junta as pistas regera a referência da API e as contagens do README.
 
 ## Review Focus
 
@@ -428,11 +428,11 @@ public static string DasPlantas(string analisado, IReadOnlyList<string> abaixo);
 - **Quem não cabe:** `NaMelhorPosicao` não aceita o shaft em que os tubos obrigatórios não cabem. A análise de hoje já o recusa antes da descida.
 - `Opcoes`: o teto de cada pavimento, do escolhido em "De baixo" ao mais baixo, e "solo, sob <o mais baixo>". O de "De baixo" entra mesmo quando não é contado. O contado a menos de 1500 mm dele ou do analisado é o mesmo pavimento, como já é com o nível da planta (`RegrasDaLeitura.EntrePavimentosMm`, que vira `internal`): não vira opção, não entra em `Conferidos` e não conta em `Pulado`. Sem "De baixo", só "solo, sob <o analisado>".
 - `Conferidos`: do "De baixo" até o que fica acima da saída; com o solo, até o mais baixo.
-- `Pulado`: "Há pavimento entre Tipo 3 e Primeiro: Tipo 2. Escolha-o em De baixo." Com vários, os nomes de cima para baixo, separados por vírgula, e "Escolha o de cima em De baixo."
+- `Pulado`: "Há pavimento entre Tipo 3 e Primeiro: Tipo 2. Escolha-o em De baixo." Com vários, os nomes de cima para baixo, separados por vírgula, e "Escolha o de cima em De baixo." Com "De baixo" em Nenhum e pavimento contado abaixo do analisado, "Há pavimento abaixo de Tipo 3: Tipo 2, Primeiro, Térreo, Subsolo.", com o mesmo fim: "reto até o solo" sem ler o que está embaixo seria mentira.
 - Com `Descida` e sem Destino, o gerador recebe `abaixo: null`, e o aviso "Nenhum pavimento de baixo lido…" não sai.
 - A descida é calculada depois das rotas, só nos viáveis, com `perto` no centro do shaft. Tubos: cada prumada escolhida, com `DnDoDesvioMm` e `DiametroExternoDoDesvioMm`, sempre; e uma ventilação DN 100 `soSeCouber`, quando nenhuma escolhida é de ventilação.
 - Com Destino, nenhum local tem descida, e sai o aviso "Com Destino marcado, a descida até a saída não foi calculada."
-- Avisos com a descida: "Esgoto no solo: a fundação não é lida. Confira blocos e baldrames.", com `NoSolo`; "Ventilação fora da conta: nenhum aparelho foi lido abaixo de Tipo 3. Reserve o lugar dela no shaft.", quando o caminho tem pavimento e nenhum tem aparelho; e o de áreas, sem nenhuma "sem tubo": "Nenhuma área sem tubo foi marcada: a rota e a descida podem passar por elevador, antecâmara e o duto dela.", com o resto de hoje.
+- Avisos com a descida: "Esgoto no solo: a fundação não é lida. Confira blocos e baldrames.", com `NoSolo`; "Ventilação fora da conta: nenhum aparelho foi lido abaixo de Tipo 3. Reserve o lugar dela no shaft.", quando o caminho tem pavimento e nenhum tem aparelho; e o de áreas, sem nenhuma "sem tubo": "Nenhuma área sem tubo foi marcada: a rota e a descida podem passar por elevador, antecâmara e o duto dela.", com o resto de hoje. O da ventilação e do pluvial perde "e só ocupam espaço no shaft", porque eles entram na descida: "A ventilação e o pluvial não foram traçados até o shaft: Pluvial 2."
 - `DasObservacoes` começa pela `Observacao` da descida, quando há. `DasPlantas`: "Abra a planta de Tipo 3 para ver o local." ou "Abra a planta de Tipo 3 ou de um pavimento abaixo dele, até Térreo, para ver o local."
 - **Solo logo abaixo do analisado:** a viga do piso dele continua descartando na análise de hoje, que assim acha um lugar ao lado da baldrame. O aviso `VigaNoSolo` nela só existe na planta do tipo.
 - A ordem da lista não muda nesta tarefa.
@@ -446,7 +446,7 @@ public static string DasPlantas(string analisado, IReadOnlyList<string> abaixo);
 | `DeBaixoNaoContadoEntra` | De baixo num nível de 7500 que a regra não conta | a primeira opção é ele, e ele abre `Conferidos` |
 | `NivelQuaseIgualEOMesmoPavimento` | contados de cima; De baixo em 5900 e em 6100, não contados; analisado em 9100 | o de 6000 e o de 9000 não aparecem; `Pulado` nulo |
 | `DoisNiveisDeMesmoNomeSaoDuasSaidas` | "Cobertura" em 12000 e em 15000 abaixo do analisado | duas opções, diferentes entre si; cada uma com os `Conferidos` dela |
-| `PavimentoPuladoERecusado` | De baixo em 3000, com 6000 contado | o texto de cima; nulo com De baixo em 6000 |
+| `PavimentoPuladoERecusado` | De baixo em 3000, com 6000 contado; De baixo em Nenhum, com quatro, com um e com nenhum pavimento embaixo | os textos de cima; nulo com De baixo em 6000 e sem pavimento embaixo |
 | `SaidaDecideQuemEConferido` | teto do Subsolo; solo; teto do De baixo | três; quatro; nenhum |
 | `CadaLocalViavelTemADescida` | torre com a saída informada | nula nos reprovados; preenchida nos outros |
 | `EstruturaDeBaixoParaEmVezDeDescartar` | pilar no pavimento de baixo sob um local, com e sem saída | com, continua na lista, `Para`; sem, `EstruturaAbaixo` como hoje |
@@ -455,7 +455,7 @@ public static string DasPlantas(string analisado, IReadOnlyList<string> abaixo);
 | `VentilacaoQueNaoCabeFicaDeFora` | shaft sugerido para um tubo, bacia embaixo | `DeFora` com a ventilação, e o esgoto desce |
 | `VentilacaoEscolhidaNaoGanhaOutra` | prumada de ventilação entre as escolhidas | uma só em `Tubos` |
 | `DestinoDispensaADescida` | Destino e saída | nenhuma descida; o aviso |
-| `AvisosDaDescida` | saída no solo; caminho sem aparelho; nenhuma área sem tubo | os três textos, cada um só na situação dele |
+| `AvisosDaDescida` | saída no solo; caminho sem aparelho; nenhuma área sem tubo; prumada pluvial | os quatro textos, cada um só na situação dele |
 | `PlantasDaPrevia` | sem e com pavimento no caminho | os dois textos |
 | `ObservacoesComecamPelaDescida` | local que para | a primeira linha é a `Observacao` |
 | `SemSaidaNadaMuda` | todos os pedidos de `AnaliseDeShaftsTests`, com `descida` omitida | os testes de hoje passam sem edição |
@@ -534,11 +534,12 @@ public static class CamadasDaParede
 
 **Regras**
 - Dois pedaços se juntam com as quatro coisas: nenhum tem furo; os contornos ficam a até 1 mm um do outro; a área da envoltória dos dois é a soma das áreas deles, com diferença de até 1 mm vezes o maior lado da envoltória; e a altura comum é 2/3 ou mais da maior das duas. A folga da área é a fresta de 1 mm; os 2/3 separam o revestimento que para no forro da verga e do peitoril. Nos 5.572 pares que se encostam, medidos em três projetos, a altura comum é de 0,8 ou mais da maior em 96 de cada 100, e só 16 ficam entre 0,5 e 0,7.
-- A cada volta, junta-se o par de maior envoltória, ao milímetro quadrado; no empate, o de fundo mais baixo. O par vira a envoltória, do menor fundo ao maior topo, e entra na conta com os outros até nenhum se juntar. Assim a ordem dos pedaços não muda o resultado: nas 2.974 paredes reais em camadas, juntar o primeiro par que serve dava outra resposta em 40, conforme a ordem.
+- Com fundos diferentes, há uma quinta: o de fundo mais alto está deitado no outro. Deitado é: um lado dele, não menor que a profundidade dele atrás desse lado (lado² ≥ área), tem o meio a até 1 mm do outro. Senão a verga desceria até o piso e fecharia a porta da parede com 3 vezes a altura dela ou mais, que chega aos 2/3; o mesmo com a abertura baixa e com o degrau da base.
+- A cada volta, junta-se o par de maior envoltória, ao milímetro quadrado; no empate, o de fundo mais baixo, o de topo mais baixo e, por fim, a posição nos eixos do modelo: entre pares espelhados, iguais em tudo, não há escolha sem eixo. Depois de uma junção, só os pares do pedaço novo são refeitos: um corredor é uma parede só com 20 ou 30 portas. O par vira a envoltória, do menor fundo ao maior topo, e entra na conta com os outros até nenhum se juntar. Assim a ordem dos pedaços não muda o resultado: nas 2.974 paredes reais em camadas, juntar o primeiro par que serve dava outra resposta em 40, conforme a ordem.
 - O revestimento bem mais curto que o miolo, ou partido por outra parede que chega nele, continua solto. O lugar encosta no miolo, com o aviso de parede fina que já existe.
 - Quem compara com um limite usa `Medida.SemRuido`.
 - **No leitor,** só no elemento de tipo `Parede`, de qualquer fonte, antes de `Prismas`: por isso a referência deixa de contar as camadas como partes. O bloco junto é `Aproximado` quando algum dos pedaços da parede é. Porta e janela passam a ser medidas na parede inteira.
-- **Muda a análise de hoje:** o revestimento deixa de contar como fechamento fino solto (`EhParedeFina`). Com cada parede num sólido só, nada muda.
+- **Muda a análise de hoje:** o revestimento deixa de contar como fechamento fino solto (`EhParedeFina`). Com cada parede num sólido só, a verga, o degrau da base e a abertura baixa continuam separados.
 
 - [ ] **Step 1: testes que falham**
 
@@ -546,6 +547,7 @@ public static class CamadasDaParede
 |---|---|---|
 | `TresCamadasSaoUmaParede` | 900 mm de comprimento, camadas de 15, 120 e 15 mm, z 0 a 2850; a 0°, 30° e 90°, a 100 km da origem | um pedaço de 900 × 150, z 0 a 2850 |
 | `PortaContinuaAberta` | as três camadas em x 0–900 e em 1700–2600, z 0 a 2850, e em 900–1700, z 2100 a 2850 | três pedaços de 150 mm de espessura: os dois lados e a verga |
+| `PortaEmParedeAltaContinuaAberta` | porta de 2100 mm em parede de 6300 e de 9000, num volume só e em três camadas; em parede de 2850, vão de 950 junto ao piso e base em degrau de 500 | os dois lados e a verga; os blocos como vieram |
 | `PontaEmMeiaEsquadria` | trapézios (0,0),(1000,0),(990,10),(0,10) e (0,10),(990,10),(890,110),(0,110) | um, com os quatro cantos de fora |
 | `FrestaEntreCamadas` | 1 mm e 2 mm entre as duas camadas | um; dois |
 | `RevestimentoQueParaNoForro` | miolo de z 0 a 2850 e revestimento de 0 a 1900; de 0 a 1899 | um, de 0 a 2850; dois |
@@ -566,7 +568,7 @@ public static class CamadasDaParede
 
 ### Task 6a: "Esgoto sai em" e a leitura dos pavimentos do caminho
 
-**Files:** Create `Revit/Shafts/CaminhoDaSessao.cs`; Modify `Janelas/{NiveisEFontes,AjustesDaJanela,EscolhasDoUsuario,JanelaShafts}.cs`, `Revit/Shafts/{PedidoDaSessao,LeituraDaSessao,SessaoShafts,EscolhaNaVista,ColetorDoPavimento,LeitorDoPavimento}.cs`; Test `JanelaShaftsTests.cs`, `LeituraDeShaftsContratoTests.cs`.
+**Files:** Create `Revit/Shafts/CaminhoDaSessao.cs`; Modify `Janelas/{NiveisEFontes,AjustesDaJanela,EscolhasDoUsuario,JanelaShafts}.cs`, `Revit/Shafts/{PedidoDaSessao,LeituraDaSessao,EscolhaNaVista,ColetorDoPavimento}.cs` e, no Core, `RegrasDaLeitura.cs`; Test `JanelaShaftsTests.cs`, `LeituraDeShaftsContratoTests.cs`, `LeituraDoPavimentoTests.cs`, `RegrasDaLeituraTests.cs`.
 
 **Interfaces**
 - Consumes: `SaidaDoEsgoto` e `PedidoDeAnalise` (T4), a leitura (T5), `VidroDeBox.Separar` (T7).
@@ -579,8 +581,23 @@ internal void MostrarPavimentos(Func<IReadOnlyDictionary<string, PapelDaFonte>, 
 // EscolhasDoUsuario
 internal SaidaDoEsgoto Saida { get; }                 // nula: não informada
 internal IReadOnlyList<int> Conferidos { get; }       // ids dos níveis do caminho, de cima para baixo
-// CaminhoDaSessao: que pavimentos ler e que regiões valem em cada um. A função é pura, para ser testada sem o Revit
-internal static int PavimentoDaRegiao(int? nivelDaPlanta, int analisado, IReadOnlyList<int> conferidos);
+internal int? PavimentoDaSaida { get; }               // o que só tem o esgoto no teto; nulo com o esgoto no solo e sem a saída
+// RegrasDaLeitura, no Core: a cota do pavimento a que o nível pertence, a menos de 1,5 m; nula se não é de nenhum
+public static double? PavimentoDoNivel(double nivelMm, IEnumerable<double> pavimentosMm);
+// LeituraDaSessao: os da análise, cada um com o de cima dele
+internal static IReadOnlyList<(T Nivel, T Acima)> DaAnalise<T>((T Analisado, T Acima, T Abaixo) niveis, IReadOnlyList<T> maisAbaixo) where T : class;
+// EscolhaNaVista: cada região com a cota da planta em que foi desenhada
+internal IReadOnlyList<(double? PlantaMm, IReadOnlyList<RegiaoEmPlanta> Areas)> PorPlanta(PapelDaRegiao papel);
+// CaminhoDaSessao: que pavimentos ler e o que vale em cada um. As funções são puras, para serem testadas sem o Revit
+internal static IReadOnlyList<int> MaisAbaixo(IReadOnlyList<int> conferidos, int? daSaida);
+internal static IReadOnlyList<T> Atravessados<T>(IReadOnlyList<T> daAnalise, SaidaDoEsgoto saida);
+internal static IReadOnlyList<T> DasNotas<T>(IReadOnlyList<T> daAnalise, SaidaDoEsgoto saida);   // de quem vêm pendências e avisos
+internal static int? PavimentoDaRegiao(double? plantaMm, int analisado, IReadOnlyList<int> conferidos,
+    IReadOnlyList<(int Id, double NivelMm)> pavimentos);          // nulo: a região não conta
+internal static (CaminhoDaDescida Caminho, IReadOnlyList<string> Avisos) Montar(SaidaDoEsgoto saida,
+    IReadOnlyList<(int Id, string Nome, LeituraDoPavimento Lido)> atravessados,
+    IReadOnlyList<(double? PlantaMm, IReadOnlyList<RegiaoEmPlanta> Areas)> semShaft, IReadOnlyList<RegiaoEmPlanta> semTubo,
+    IReadOnlyList<(int Id, string Nome, double NivelMm)> doPredio);
 ```
 
 **Regras**
@@ -588,10 +605,10 @@ internal static int PavimentoDaRegiao(int? nivelDaPlanta, int analisado, IReadOn
 - `Pulado` é um dos motivos para não analisar, só com a saída informada.
 - Os ids de `Conferidos` saem da cota, e nunca do nome.
 - Leitura pedida, com a saída: o analisado, os `Conferidos` e o pavimento da saída, quando ela é um teto. O nível de cima de cada um é o anterior da lista, e o do primeiro, o analisado. O da saída entra porque a transição do último pavimento o lê em "De baixo": sem ele, a volta ao tipo leria tudo de novo. Sem a saída, os dois de hoje.
-- As pendências e os avisos da leitura são os de `PendenciasDos` e `AvisosDos`, da Tarefa 5, com os pavimentos pedidos agora: os do caminho, com a saída, e os dois de hoje, sem ela.
+- As pendências e os avisos da leitura são os de `PendenciasDos` e `AvisosDos`, da Tarefa 5, com os pavimentos de que a análise depende: os que a prumada atravessa e, sempre, o de baixo. O que só tem o esgoto no teto fica de fora, a não ser que seja o de baixo.
 - `ColetorDoPavimento` passa os painéis e as peças de cada pavimento por `VidroDeBox.Separar`.
 - `PedidoDaSessao` já tem 246 linhas: a conta dos pavimentos e das regiões fica em `CaminhoDaSessao`.
-- **Regiões:** com a saída, "Sem shaft" vai para o pavimento da planta em que foi desenhada (`GenLevel` da `OwnerViewId`), se ele é do caminho, ou para o analisado. "Sem shaft e sem tubo" vai para todos. A vaga vai para o pavimento dela. Sem a saída, tudo como hoje.
+- **Regiões:** com a saída, "Sem shaft" vai para o pavimento a que pertence o nível da planta em que foi desenhada (`GenLevel` da `OwnerViewId`): dos contados, do analisado e do de baixo, o de cota mais perto, a menos de 1,5 m. Se ele não é do caminho, a região não conta, com o aviso "1 região Sem shaft da planta de Tipo 12 não contou: a descida não passa por esse pavimento." Sem pavimento perto ou sem nível, vai para o analisado. "Sem shaft e sem tubo" vai para todos. A vaga vai para o pavimento dela. Sem a saída, tudo como hoje.
 - Trocar a saída desatualiza a análise, como qualquer campo.
 
 - [ ] **Step 1: testes que falham**
@@ -601,9 +618,9 @@ internal static int PavimentoDaRegiao(int? nivelDaPlanta, int analisado, IReadOn
 | `SaidaComecaNaoInformada` | janela aberta | "Não informado", `Saida` nula |
 | `SaidaAcompanhaONivelEOPapel` | trocar "De baixo"; trocar um papel que tira um pavimento | as opções de `Opcoes`; a escolha mantida e a perdida, com a nota |
 | `SaidaDeMesmoNomeContinuaNoNivelDela` | duas coberturas, escolhida a de baixo, e troca de papel | a mesma cota |
-| `PavimentoPuladoNaoAnalisa` | De baixo dois andares abaixo | o texto de `Pulado`, só com a saída informada |
+| `PavimentoPuladoNaoAnalisa` | De baixo dois andares abaixo; De baixo em Nenhum, com pavimento embaixo | o texto de `Pulado`, só com a saída informada |
 | `TrocarASaidaDesatualiza` | com resultado na tela | `Desatualizada`, Inserir apagado |
-| `SemShaftValeNoPavimentoDaPlanta` | planta do analisado, de um pavimento do caminho, de outro nível e sem nível; sem a saída | o analisado; o da planta; o analisado, nos outros |
+| `SemShaftValeNoPavimentoDaPlanta` | planta do analisado; de um pavimento do caminho; do osso dele, 50 mm abaixo; de um pavimento acima do analisado e do pavimento da saída; de um nível que não é pavimento; sem nível; sem a saída | o analisado; o da planta, nos dois seguintes; nenhum, com o aviso, nos dois de fora; o analisado, nos outros |
 | `RedeDoPontoOfereceOPluvial` | combo aberta | as cinco redes. Já passa desde a Tarefa 1: fica de guarda |
 | `NotasDaSessaoSaoDosPavimentosDaAnalise`, em `LeituraDeShaftsContratoTests` | as fontes da leitura | a de `LeituraDaSessao` tem `_lidos.PendenciasDos(_daAnalise)` e `_lidos.AvisosDos(_daAnalise)`; a de `LeitorDoPavimento` tem `_tocados = Posicoes(onde);` duas vezes |
 | Os de hoje | ordem de Tab, nomes para o leitor de tela, menor tela | passam com a combo nova |
@@ -682,7 +699,7 @@ public static class VidroDeBox
   4. Sem lugar no caminho, e no clique em cima de parede ou de vão, que não tem caminho: o ponto mais próximo da região do centro, se ele está livre e fora de vão; senão, o do ambiente mais próximo; senão, o de `Fora`. Sempre a até 400 mm e levado 20 mm para dentro; sem nenhum, `Nenhum`.
   5. O ambiente devolvido é o da região em que o ponto parou, e quem recebe o ponto não chama `De` de novo.
   O aparelho encostado tem o ponto na face da parede, e a face tanto pode contar como livre quanto como parede, conforme o giro da planta. Há corpo que atravessa parede: chuveiro de parede com o braço dentro do forro de 20 mm ou cruzando o shaft. O lugar mais próximo do ponto, em vez do caminho pelo corpo, punha esses aparelhos atrás do forro ou no cômodo vizinho.
-- **`VidroDeBox`:** o painel a até 1000 mm de uma peça `Chuveiro` sai de `PortaOuJanela` e volta como peça `Box` quando, numa malha de 6 × 6 m em volta do chuveiro, os dois lados dele (50 mm além de cada face, no meio) caem na mesma região, ou a região do chuveiro, de um dos lados dele, não encosta em nenhuma porta que não seja painel. Região que chega à borda da malha local conta como com porta. O painel que dá para fora continua janela, também dentro do box fechado: quando a região do outro lado chega à borda da malha local, vale a do pavimento inteiro, e quem chega à borda dela está fora. Essa malha só é montada nesse caso, uma vez por pavimento. Sem chuveiro a até 1 m, nada é calculado.
+- **`VidroDeBox`:** o painel a até 1000 mm de uma peça `Chuveiro` sai de `PortaOuJanela` e volta como peça `Box` quando, numa malha de 6 × 6 m em volta do chuveiro, os dois lados dele (50 mm além de cada face, no meio) caem na mesma região, ou a região do chuveiro, de um dos lados dele, não encosta em nenhuma porta que não seja painel. Região que chega à borda da malha local conta como com porta. O painel que dá para fora continua janela, também dentro do box fechado: quando a região do outro lado chega à borda da malha local, vale a do pavimento inteiro, e quem chega à borda dela está fora. Essa malha só é montada nesse caso, uma vez por pavimento. Com o meio do corpo do chuveiro em barreira, ou na face dela, a região dele é a das quinas do corpo que ficam fora de barreira, se é uma só. Sem chuveiro a até 1 m, nada é calculado.
 
 - [ ] **Step 1: testes que falham**
 
@@ -715,6 +732,7 @@ Prédio: o Tipo 3 da torre, com `perto` em (1400, 2400), salvo onde a tabela diz
 | `PainelQueFechaSoOChuveiroEBox` | painéis fechando 900 × 900 mm em volta do chuveiro, sem porta | `Box` |
 | `JanelaDoBanheiroContinuaJanela` | painel na fachada, a 600 mm do chuveiro; painel entre dois ambientes com porta | nada muda |
 | `PainelDeFachadaNoBoxContinuaJanela` | box fechado por dois painéis e um terceiro na fachada, em banheiro com porta, de 2 m e de 5 m de comprimento | os dois viram `Box`; o da fachada continua janela |
+| `ChuveiroComOMeioNaParedeTemARegiaoDasQuinas` | box fechado, com o meio do corpo do chuveiro na face da parede e 50 mm dentro dela | os painéis viram `Box` |
 | `PainelLongeDoChuveiroNaoEOlhado` | a 1001 mm | nada muda |
 
 - [ ] **Step 2:** rodar o filtro. Esperado: falha de compilação.
@@ -800,7 +818,7 @@ O prédio da Tarefa 7, com a parede do bloco em 950–1750 × 2430–2550, z 0 a
 
 ### Task 8a: O vão e o canto de cada aparelho
 
-**Files:** Create `Aparelho.cs`, `AparelhosDoPavimento.cs`, `LugarNoTipo.cs`, `PedidoPorAparelho.cs`, `LugaresDoAparelho.cs`, `AnalisePorAparelho.cs`; Modify `GeradorDeCandidatos.cs`, `ResultadoDaAnalise.cs` (`LocalAnalisado`); Test `AnalisePorAparelhoTests.cs`.
+**Files:** Create `Aparelho.cs`, `AparelhosDoPavimento.cs`, `LugarNoTipo.cs`, `PedidoPorAparelho.cs`, `LugaresDoAparelho.cs`, `AnalisePorAparelho.cs`; Modify `GeradorDeCandidatos.cs`, `ResultadoDaAnalise.cs` (`LocalAnalisado`), `TextoDeShafts.cs`; Test `AnalisePorAparelhoTests.cs`.
 
 **Interfaces**
 - Consumes: `CaminhoDaDescida`, `NaMelhorPosicao`, `TextoDaDescida` (T2, T3), `AmbientesDoPavimento` (T7), `VaoFechado.Vistas` e `Cheio` (T7b).
@@ -831,6 +849,8 @@ public static class AnalisePorAparelho
     public static ResultadoDaAnalise Executar(PedidoPorAparelho pedido, IProgress<double> progresso, CancellationToken cancelar);
 }
 // LocalAnalisado: último parâmetro, LugarNoTipo lugar = null. ComoInserido mantém Descida e Lugar.
+// TextoDeShafts: a de hoje, que recebe LocalDeShaft, continua
+public static string DoLocal(LocalAnalisado local);                      // "Chuveiro 4", "outro canto de Chuveiro 4", "Meu ponto 1"; sem Lugar, o texto de hoje
 // GeradorDeCandidatos
 internal IReadOnlyList<LocalDeShaft> Gerar(DimensoesDoShaft dimensoes, IReadOnlyList<Ponto> perto, double alcanceMm);  // só as faces ao alcance
 internal VerificacaoDoLocal VerificarNoTipo(LocalDeShaft local);
@@ -886,6 +906,7 @@ Torre, com um chuveiro de corpo 1300–1500 × 2350–2550, z 2000 a 2200, só n
 | `DigitadoJustoDeixaAVentilacaoDeFora` | 240 × 120, bacia no Primeiro | esgoto e pluvial em `Tubos`; `DeFora` com a ventilação |
 | `TamanhoDigitadoPequenoERecusado` | 200 × 120 | o texto acima |
 | `AparelhoEmAmbienteAbertoUsaOVao` | banheiro sem a parede sul e sem a porta, com o vão da Tarefa 7 | `VaoFechado`, sem o aviso do ambiente ao lado: o vão não tem dono |
+| `NomeDoLugarNosTextos` | primeira linha, segunda linha, Meu ponto e local da análise de hoje, montados pelos construtores | "Chuveiro 4"; "outro canto de Chuveiro 4"; "Meu ponto 1"; o texto de hoje |
 | `GiradoDaOMesmo` | todos, a 30° e 90°, comparados pela posição girada de volta | os mesmos lugares, tetos, motivos e medidas, a 1 mm |
 | `OrdemDaLeituraNaoMuda` | elementos, peças e cliques embaralhados | tudo igual |
 
@@ -951,7 +972,6 @@ A torre é a da Tarefa 8a.
 ```csharp
 // ShaftAInserir.Preparar aceita o local sem rota quando ele tem Lugar.
 // TextoDeShafts
-public static string DoLocal(LocalAnalisado local);                      // "Chuveiro 4", "outro canto de Chuveiro 4", "Meu ponto 1"; sem Lugar, o texto de hoje
 public static string DasPrumadas(DescidaReta descida);                   // "Esgoto, DN 100; Ventilação, DN 100; Pluvial, DN 100"
 // InsercaoDeShafts
 internal static IReadOnlyList<ElementId> Inserir(Document doc, Level nivel, ElementId fase, IReadOnlyList<LocalAnalisado> locais,
@@ -999,7 +1019,7 @@ internal static IReadOnlyList<ElementId> Inserir(Document doc, Level nivel, Elem
 **Files:** Create `Janelas/{ListaDeLugares,ListaMarcavel}.cs`; Modify `Janelas/{JanelaShafts,ListaDeLocais,DetalhesDoResultado}.cs`, `Revit/Shafts/PreviaShafts.cs`; Test `JanelaShaftsTests.cs`.
 
 **Interfaces**
-- Consumes: Tarefas 6b e 9. Os testes montam o resultado pelos construtores.
+- Consumes: Tarefas 6b e 8a (`LugarNoTipo`, `TextoDeShafts.DoLocal`). Os testes montam o resultado pelos construtores.
 - Produces:
 
 ```csharp
@@ -1152,9 +1172,9 @@ internal void TrocarPorPontos(IReadOnlyList<TuboDaDescida> tubos);        // apa
 ```
 
 **Regras**
-- **Botão:** apagado quando `MotivoParaNaoLevar` devolve texto, que vai na dica.
+- **Botão:** apagado quando `MotivoParaNaoLevar` devolve texto, que vai na dica. Sem descida, o texto passa a servir a cada caso: no reprovado, "Este lugar foi reprovado: não há prumada para levar."; no viável, com a saída por informar ou com Destino, "A descida deste lugar não foi calculada. Informe onde o esgoto sai, sem Destino, e analise de novo."
 - **Níveis:** a saída continua a mesma. `TransicaoDoShaft` troca cada índice de `TubosDaTransicao.Niveis` pelo id guardado na análise, e nunca pelo nome: dois níveis podem ter o mesmo.
-- Apaga tamanho e alturas digitados, Meu ponto e Destino. Lista e prévia somem. As regiões "Sem shaft" ficam. A mensagem: "Abra uma planta de piso de Térreo e clique em Analisar."
+- Apaga tamanho e alturas digitados, Meu ponto e Destino. Lista e prévia somem. As regiões "Sem shaft" ficam: as da planta do tipo não contam na transição, com o aviso da Tarefa 6a, e voltam a contar na volta ao tipo. A mensagem: "Abra uma planta de piso de Térreo e clique em Analisar." Com tubo em `Descida.DeFora`, fora a ventilação, que volta sozinha, ela continua: "Fora do shaft: Pluvial. Se ele desce por aqui, clique o ponto dele."
 - Vale nas duas listas. Se a análise está desatualizada ou o modelo mudou, nada é trocado, e sai `AnaliseDesatualizada`.
 - Prumada presa em escada ou pilar: a regra de hoje, sem código novo.
 
@@ -1164,6 +1184,8 @@ internal void TrocarPorPontos(IReadOnlyList<TuboDaDescida> tubos);        // apa
 |---|---|---|
 | `LevarLimpaOQueEraDoOutroPavimento` | tamanho, alturas, Meu ponto e Destino preenchidos | vazios; saída, papéis e áreas mantidos |
 | `AparelhosClicadosFicam` | levar e voltar ao nível do tipo | os mesmos clicados |
+| `SemDescidaDizPorQue`, em `TubosDaTransicaoTests` | reprovado; viável sem a saída; viável com Destino | os dois textos |
+| `TuboQueNaoCoubeEAvisado` | linha com o pluvial de fora; com só a ventilação de fora | a frase; sem ela |
 | `LevarDepoisDeOModeloMudarPedeOutraAnalise` | `Mudou()` antes do clique; `AindaVale` falso, como no vínculo recarregado | o texto de hoje; nenhuma escolha trocada |
 | `CadeiaAteASaida`, em `TubosDaTransicaoTests` | torre com porta no Primeiro e pilar no Térreo: tipo, levar, analisar, levar, analisar | três análises, e a última chega à saída |
 
