@@ -1,0 +1,899 @@
+# Analisar Shafts: lugar no tipo e prumada reta — plano de implementação
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** dar um lugar de shaft para cada aparelho na planta do tipo, dizer até que teto a prumada desce reta e levar os tubos dela para a análise da transição.
+
+**Architecture:** o Core ganha três peças: a descida (até onde os tubos de um shaft passam, e em que posição), a malha que separa os ambientes de um pavimento e a análise por aparelho. A análise de hoje passa a carregar a descida em cada local. O add-in lê todos os pavimentos numa passada, com as peças reconhecidas pelo nome, e a mesma janela mostra os dois modos.
+
+**Tech Stack:** C#, `net48`, Newtonsoft 13.0.3, xUnit 2.9.2, API do Revit 2023, WPF feito em código.
+
+**Spec:** [`docs/superpowers/specs/2026-12-25-lugar-no-tipo-e-prumada-reta-design.md`](../specs/2026-12-25-lugar-no-tipo-e-prumada-reta-design.md), que completa a de [23/12/2026](../specs/2026-12-23-analise-de-shafts-design.md). Quem executa lê as duas. Onde o plano calar, vale a especificação.
+
+## Global Constraints
+
+- Branch `feat/shafts-prumada-reta`. Um commit por tarefa, só com os arquivos dela. Push, PR, merge, instalação e comando no Revit só com pedido do usuário.
+- `net48`, sem `record` nem `init`; `Nullable` e `ImplicitUsings` desligados. Core só com BCL e Newtonsoft.
+- Identificadores em português sem acento; textos e comentários em português do Brasil. Milímetros no Core, com a unidade no nome. Ponto em planta usa `Ponto` com `Z = 0`.
+- Uma responsabilidade por classe, tipos do Core imutáveis, nenhum estado estático gravável no Core, cada constante uma vez e com nome, nenhuma opção para uso futuro.
+- Até 140 linhas e 25 decisões por método, sem linha nova em `tests/arquitetura/limites.tsv`. Até 250 linhas por arquivo novo. `AnaliseDeShafts`, `GeradorDeCandidatos`, `SessaoShafts` e `JanelaShafts` já passam disso: neles só entra a chamada à peça nova.
+- Tipo do Core usado pelo add-in ou pelos testes é `public`; o resto é `internal`, sem `InternalsVisibleTo`.
+- **As assinaturas de `Core/Shafts` podem mudar**, porque a API de Shafts nasceu neste ramo e nunca saiu numa versão. As de fora de Shafts, não. Toda tarefa que muda API pública atualiza `tests/api-publica/referencia/` (CRLF, ordenado) e as contagens de `tests/api-publica/README.md` no mesmo commit.
+- Repositório público: nenhum nome de cliente, projeto, escritório ou marca, e nenhum caminho de perfil. Dado real só em `.local/`.
+- Não descompilar plugin de terceiros. Sem dublê da API do Revit nos testes.
+- O prédio girado dá a mesma resposta: nenhuma conta usa os eixos do modelo como direção do prédio, e nenhum empate é decidido por ruído (`Medida.SemRuido`).
+- Os textos entre aspas, aqui e na especificação, são os da tela, ao pé da letra.
+- Com a saída não informada, e sem box nem aparelho no modelo, nada muda na análise de hoje.
+- Valores novos. Cada um mora na classe que o usa; os de 23/12 continuam valendo:
+
+| Constante | Valor |
+|---|---|
+| Diâmetro externo do DN 100 que a ferramenta soma | 101,6 mm |
+| Entre tubos e deles às pontas do shaft | 10 mm; no shaft justo escolhido pelo usuário, a que houver |
+| Passo das posições do tubo | 25 mm |
+| Margem do tubo em vão, vaga, escada, área e louça | 9 mm, num quadrado na direção do shaft |
+| Recuo da frente do vão, de cada ponta | o menor entre 60 mm e um terço da largura |
+| Porta | fundo do vão a menos de 100 mm do nível |
+| Louça | fundo abaixo de 1500 mm e topo acima de 100 mm, contados do nível |
+| Louça embaixo do canto, no próprio pavimento | sobreposição de mais de 20 mm |
+| Tubo que toca a estrutura | centro a menos de raio − 1 mm |
+| Tubo dentro de parede comum de mais de 60 mm que avisa | mais de 20 mm |
+| Aparelho que puxa a ventilação | corpo a até 3000 mm do retângulo do shaft |
+| Célula da malha dos ambientes; plano de corte | 25 mm; nível + 1500 mm |
+| Malha além da caixa dos aparelhos; além da caixa das barreiras | 20 m; 1 m. Vale a menor |
+| Ponta de parede que cresce na malha | 50 mm |
+| Vão fechado | 0,012 a 0,35 m², a até 2000 mm do aparelho |
+| Dono do vão | espessura até 400 mm, raio a cada 50 mm, ambiente de mais de 0,5 m²; empate de 20 mm na parede e de 50 mm no trecho visto |
+| Canto | a até 3000 mm; quinas a menos de 200 mm são a mesma; outro canto a até 1000 mm |
+| Ponta que encosta | três pontos, a −0,4, 0 e +0,4 da profundidade, 10 mm além da ponta |
+| Frente de porta e janela no tipo | 20 mm a menos em cada ponta da largura |
+| Shaft do tipo | 750 × 120 mm no chuveiro, 450 × 120 mm nos outros; encurta de 50 em 50 mm até 400 mm |
+| Aparelhos repetidos; serviço; perto de shaft de banheiro | menos de 300 mm; até 1500 mm; menos de 2500 mm |
+| Ponto dentro de parede ou de vão | ambiente a até 400 mm, 20 mm para dentro |
+| Painel sem nome que pode ser box | a até 1000 mm de um chuveiro |
+
+## Como rodar os testes
+
+Os comandos e os cinco grupos da suíte estão em "Como rodar os testes" do [plano de 23/12](2026-12-23-analise-de-shafts.md). O filtro por passo é `FullyQualifiedName~Core.Tests.Shafts`. Linha de base do Core em 25/12: **2.480 testes, 0 falha**; add-in 282, Loader 126. No fim das Tarefas 4, 9 e 12, `tools/verificar.ps1 -DotNet $DotNet`, sozinho na máquina, porque mede desempenho.
+
+## Decisões deste plano
+
+1. **Barreiras.** A descida é uma fila de barreiras: a laje do analisado e, depois, cada pavimento com a laje de piso dele. `Vencidos` conta quantas os tubos cruzam: 0 em "não desce", o total em quem chega ao fim. É a medida de "desce mais" em toda a ferramenta.
+2. **Conferir e procurar são contas separadas.** `Conferir` responde por tubos em posição dada. `NaMelhorPosicao` acha as posições e termina em `Conferir`. Assim, os testes comparam a busca com todas as combinações possíveis.
+3. **A peça lida não é prisma.** Louça, bancada, box e aparelho vêm em `PecaLida`, e a rota, as alturas e os candidatos não os veem.
+4. **A ordem nova da transição fica na Tarefa 12**, com o botão, como na ordem de entrega aprovada.
+5. **Entregas:** Tarefas 1 a 7, "Reto até" na análise de hoje; 8 a 11, um lugar por aparelho; 12, levar para a transição; 13, documentos. Depois da 1, podem andar ao mesmo tempo, em worktrees separados, a 2, a 5 e a 7.
+
+## Review Focus
+
+1. **Dois níveis com o mesmo nome** ("Cobertura" duas vezes): cada um é uma saída, e a escolha não troca de nível. `DoisNiveisDeMesmoNomeSaoDuasSaidas`, Tarefa 4.
+2. **Elemento perdido a quilômetros do prédio:** a malha dos ambientes não cresce, e a conta termina. `ElementoPerdidoLongeNaoAumentaAMalha`, Tarefa 7.
+3. **Ambiente aberto para fora** por varanda ou por falha de modelagem: o aparelho recebe canto, e o vão ao lado não vira dele. `AparelhoEmAmbienteAbertoSoRecebeCanto`, Tarefa 8.
+4. **Peça com nome vazio, nulo ou só no tipo:** não derruba a leitura, e vale o nome que houver. `NomeVazioNaoEPeca` e `NomeSoNoTipoVale`, Tarefa 1.
+5. **O modelo muda entre a análise e "Levar para a transição":** a janela pede outra análise, e nenhuma escolha é trocada. `LevarDepoisDeOModeloMudarPedeOutraAnalise`, Tarefa 12.
+
+## Arquivos
+
+```text
+src/TrichesMEP.Hidro.Core/Shafts/
+  PecaPeloNome.cs  PecaLida.cs                         o que a peça é (T1)
+  SaidaDoEsgoto.cs  CaminhoDaDescida.cs                pavimentos da descida e a saída (T2, T4)
+  ObstaculoDaDescida.cs  BarreiraDaDescida.cs          o que para e o que avisa num pavimento (T2)
+  FrenteDeVao.cs                                       a faixa na frente de porta, janela e box (T2)
+  DescidaReta.cs  ArranjoDosTubos.cs                   até onde desce, e em que posição (T2, T3)
+  TextoDaDescida.cs                                    valores, motivos e observações (T3)
+  AmbientesDoPavimento.cs  MalhaDePlanta.cs            malha, ambientes e vãos (T7)
+  VaoFechado.cs  VidroDeBox.cs                         dono do vão; painel do chuveiro (T7)
+  Aparelho.cs  LugarNoTipo.cs  PedidoPorAparelho.cs    entrada e linha do tipo (T8)
+  LugaresDoAparelho.cs  AnalisePorAparelho.cs          vão, cantos e a lista (T8, T9)
+  LinhasDoTipo.cs                                      linha dividida, recolhida e a ordem (T9)
+  TubosDaTransicao.cs                                  da linha que parou para a análise de hoje (T12)
+src/TrichesMEP.Hidro/Revit/Shafts/LeitorDePecas.cs  (T5)  TransicaoDoShaft.cs  (T12)
+src/TrichesMEP.Hidro/Janelas/GrupoDeAparelhos.cs  ListaDeLugares.cs  ListaMarcavel.cs  (T10)
+tests/TrichesMEP.Hidro.Core.Tests/Shafts/PredioEmTorre.cs  e um arquivo de teste por classe nova
+```
+
+---
+
+## Entrega 2 — "Reto até" na análise de hoje
+
+### Task 1: Nome da peça e rede pluvial
+
+**Files:** Create `PecaPeloNome.cs`, `PecaLida.cs`; Modify `PrumadaDeEntrada.cs`, `AnaliseDeShafts.cs` (um aviso e uma recusa), `RegrasDaLeitura.cs`; Test `PecaPeloNomeTests.cs`, `RegrasDaLeituraTests.cs`, `AnaliseDeShaftsTests.cs`; API de referência.
+
+**Interfaces** — Produces:
+
+```csharp
+public enum TipoDePeca { Nenhuma, Chuveiro, Pia, Tanque, Lavadora, Bacia, Lavatorio, Banheira, Bancada, Box }
+public static class PecaPeloNome { public static TipoDePeca De(string nome, string tipo); }   // cada um pode ser nulo ou vazio
+public sealed class PecaLida
+{
+    public PecaLida(TipoDePeca tipo, RegiaoEmPlanta corpo, double fundoMm, double topoMm, string referencia);
+    // um getter por parâmetro; recusa Nenhuma, corpo nulo e topo abaixo do fundo com ArgumentException
+    public static IReadOnlyList<PecaLida> DoPavimento(IEnumerable<PecaLida> pecas, double nivelMm, double nivelAcimaMm);
+    // o meio da altura em [nível, nível de cima)
+}
+public enum RedeDaPrumada { Esgoto, Gordura, Servico, Ventilacao, Pluvial }      // TemRota falso para Ventilacao e Pluvial
+// RegrasDaLeitura
+public static TipoDePeca Peca(PapelDaFonte papel, TipoLido? daCategoria, string classe, string nome, string tipo);
+public static string Referencia(TipoDePeca peca, string id, string fonte);        // "Lavatório 1234 (ARQ)", "Vidro de box 9"
+```
+
+O texto da busca é `nome + " | " + tipo`, sem o tipo quando ele já está no nome. Normalizar: minúsculas em cultura invariante, forma D sem acento, "_", quebra de linha e espaços seguidos como um espaço, pontas aparadas. Vale a primeira linha cujo primeiro padrão casa e cujo segundo, quando há, não casa:
+
+```text
+Nenhuma    \bassento|\bcaixa (para bacia|acoplada (para|com))|\bcx\.? acoplada|\bcoluna (para|suspensa)|\bsifao|\bvalvula|\bpapeleira|\bpaper|\bbarra|grab rail|\bporta toalha|\bregistro d|hose bibb|\bponto de|\btirante|\babrigo|seat\b.*seat
+           menos  \b(bacia|vaso)\b.*\bcom caixa
+Nenhuma    \bcama box|food ?box|\bh(obby|\.)? ?box|\bpingadeira|\bmontante|\bviga\b|\bmoldura|\breservatorio|caixa d.?agua|contrapiso|tanque de agua|\bralo\b
+Box        box\b|(porta|cabine) de chuveiro
+Nenhuma    ducha.?higienica
+Nenhuma    monocomando.*(chuveiro|banho)|misturador.*banho|termostato
+           menos  \bducha\b|chuveiro.* com 
+Chuveiro   chuveir|\bducha\b|\bshower\b
+           menos  automatic|sprinkler
+Banheira   banheira|jacuzzi|whirlpool|\bbath\b
+Nenhuma    torneira|misturador|monocomando|faucet|\bbica\b
+           menos  \bcuba\b|\bcom torneira|lavatorio e torneira
+Nenhuma    \bmictorio
+Bacia      \bbacia|\bvaso\b|toilet|privada
+           menos  cabine|cachepo|planta|\bflor|\bdecor
+Lavadora   lava.?roupa|\blavadora\b|\bmaquina (de )?lava|lava.?e.?seca|washing ?machine
+           menos  louca|dishwasher
+Nenhuma    louca
+           menos  \bcuba
+Tanque     \btanque\b
+Pia        \bpia\b|cuba.*(cozinha|\bcoz\b|embutir|\binox|stainless|\baco\b)|\bcoz(inha)?\b.*cuba|kitchen.*sink|sink.*kitchen
+           menos  \blavatorio|\bpia (banheiro|de canto|de parede)
+Lavatorio  lavator|lavabo mural|\bcubas?\b|cuba-|\bsink\b|basin|\bpia\b
+Nenhuma    \bfogao|\bcooktop|\bhob\b|\bgeladeira|\brefriger|\bfrigobar|\bcervejeira
+           menos  \bcozinha completa
+Bancada    \bbancadas?\b|cozinha completa|leiaute cozinha
+```
+
+`Peca` devolve `Nenhuma` nos papéis `Est` e `Ignorar` e nas classes de vazio e de ambiente (`IfcOpening…`, `LeituraDaArquitetura.EspacoIfc`). Em `Vao` e `Parede`, só reconhece `Box`; em piso, forro, escada, viga, pilar, fundação, rampa, telhado e barra, nada. Classe de rede (`IfcDistribution…`) não impede: há lavatório e tanque com ela. `RegrasDaLeitura.Tipo` não muda.
+
+- [ ] **Step 1: testes que falham**
+
+`PecaPeloNomeTests.UmExemploPorLinha`, nome e tipo separados por `|`:
+
+| Esperado | Nomes |
+|---|---|
+| Nenhuma | `Assento para bacia`; `Caixa acoplada para bacia sanitária com saída dual`; `Coluna para lavatório`; `Válvula de descarga`; `Toilet grab rail`; `Cama box`; `Contrapiso 5 cm (box)`; `Reservatório de água\|Tanque de água`; `Ralo linear`; `Ducha_higiênica com registro`; `Monocomando para chuveiro`; `Torneira para jardim e tanque`; `Mictório`; `Cabine de sanitário`; `Vaso de planta`; `Lavadora de louças`; `Cooktop 5 bocas`; `Sprinkler shower`; `Mesa` |
+| Chuveiro | `Chuveiro elétrico`; `Ducha`; `Chuveiro com monocomando`; `M_Shower head` |
+| Box | `Parede cortina\|Box de vidro`; `LAYOUT\|Porta de Chuveiro 27` |
+| Bacia | `Bacia sanitária para caixa acoplada`; `Bacia com caixa acoplada`; `Vaso sanitário` |
+| Lavadora | `Lavadora de roupas`; `Máquina lava e seca` |
+| Tanque | `Tanque de lavar` |
+| Pia | `Pia de cozinha`; `Cuba de cozinha\|inox`; `Kitchen sink` |
+| Lavatorio | `Lavatório de coluna`; `Pia de canto`; `Cuba moldada na bancada com torneira`; `Bancada retangular com duas cubas` |
+| Banheira | `Banheira de hidromassagem` |
+| Bancada | `Bancada em granito`; `Cozinha completa com fogão` |
+
+| Teste | Situação | Esperado |
+|---|---|---|
+| `NomeVazioNaoEPeca` | nulo, vazio e só espaços, nos dois | `Nenhuma`, sem exceção |
+| `NomeSoNoTipoVale` | `("123456", "Chuveiro")` e `(null, "Chuveiro")` | `Chuveiro` |
+| `AcentoCaixaESublinhadoNaoMudam` | `BACIA_SANITÁRIA`, com quebra de linha no meio | `Bacia` |
+| `PecaSoEmFonteDeArquitetura` | chuveiro em `Arq`, `ArqEEst`, `Est`, `Ignorar` | os dois primeiros `Chuveiro`, os outros `Nenhuma` |
+| `VaoEParedeSoReconhecemBox` | `Vao` com `Porta do tanque` e com `Box de vidro` | `Nenhuma`, `Box` |
+| `PisoComBoxNoNomeContinuaPiso` | `Piso` com `Porcelanato box` | `Nenhuma` |
+| `ClasseDeRedeNaoEscondeAPeca` | classe `IfcDistributionElement`, `Tanque` | `Tanque` |
+| `VazioEAmbienteNaoSaoPeca` | `IfcOpeningElement` e o ambiente, com nome de chuveiro | `Nenhuma` |
+| `PecaEDoPavimentoDoMeioDaAlturaDela` | peças com o meio no nível, 1 mm abaixo dele e no nível de cima | só a primeira |
+| `PluvialSoOcupaEspaco` (em `AnaliseDeShaftsTests`) | esgoto e pluvial | uma rota; nenhuma do pluvial; aviso "A ventilação e o pluvial não foram traçados e só ocupam espaço no shaft: Pluvial 2." |
+| `SoPluvialERecusada` | uma prumada pluvial | "Indique ao menos uma prumada de esgoto, gordura ou serviço. A de ventilação e a pluvial só ocupam espaço no shaft." |
+
+O aviso é um só, com a ventilação, o pluvial ou os dois: os testes de hoje que citam o texto antigo passam a citar este.
+
+- [ ] **Step 2:** rodar o filtro. Esperado: falha de compilação.
+- [ ] **Step 3:** implementar. A tabela é uma lista de `(TipoDePeca, Regex Sim, Regex Menos)` em ordem.
+- [ ] **Step 4:** rodar o filtro. Esperado: tudo passa.
+- [ ] **Step 5:** suíte, API, arquitetura e commit `feat(shafts): peça pelo nome e rede pluvial`.
+
+### Task 2: O que para e o que avisa em cada pavimento
+
+**Files:** Create `SaidaDoEsgoto.cs`, `CaminhoDaDescida.cs`, `ObstaculoDaDescida.cs`, `BarreiraDaDescida.cs`, `FrenteDeVao.cs`, `DescidaReta.cs`; Modify `GeradorDeCandidatos.cs` (`FrenteDoVao` sai para `FrenteDeVao`, com o recuo; `EhParedeFina` vira `internal`), `RegiaoEmPlanta.cs`, `PavimentoLido.cs`, `PendenciasDaAnalise.cs`; Test `PredioEmTorre.cs`, `DescidaRetaTests.cs`.
+
+**Interfaces**
+- Consumes: `PecaLida` (T1), `PavimentoLido`, `LocalDeShaft`, `RegiaoEmPlanta`.
+- Produces:
+
+```csharp
+public sealed class SaidaDoEsgoto   // construtor público (string pavimento, double nivelMm, bool noSolo) e um getter por parâmetro
+public sealed class PavimentoDaDescida
+{
+    public PavimentoDaDescida(string nome, PavimentoLido pavimento, IReadOnlyList<RegiaoEmPlanta> areasSemShaft,
+        IReadOnlyList<RegiaoEmPlanta> vagas, IReadOnlyList<PecaLida> pecas);   // um getter por parâmetro
+}
+public sealed class CaminhoDaDescida
+{
+    // pavimentos: de cima para baixo, sem o analisado; vazio quando a saída fica logo abaixo dele
+    // areasSemTubo: valem em todos, inclusive no analisado
+    public CaminhoDaDescida(PavimentoDaDescida analisado, IReadOnlyList<PavimentoDaDescida> pavimentos, SaidaDoEsgoto saida,
+        IReadOnlyList<RegiaoEmPlanta> areasSemTubo);   // um getter por parâmetro
+}
+public enum MotivoDaDescida
+{
+    AreaMarcada, Escada, Vaga, Porta, Janela, Louca, Estrutura, LongeDaParede,                                  // param
+    PoucaFolga, DentroDaParede, VidroDeBox, Bancada, ForaDaLaje, VigaNoSolo, EstruturaNaoLida                  // só avisam
+}
+public sealed class ObstaculoDaDescida
+{
+    public MotivoDaDescida Motivo { get; }
+    public string Peca { get; }          // "janela 1234 (ARQ)", "parede estrutural 7 (EST)", "bacia 88"; nulo sem peça
+    public double? MedidaMm { get; }     // folga que há ou quanto o tubo entra; nula nos outros
+    public string Pavimento { get; }
+}
+public sealed class TuboDaDescida   // construtor público (RedeDaPrumada rede, double dnMm, double externoMm, Ponto centro)
+public enum SituacaoDaDescida { ChegaAoFim, Para, NaoDesce, NaoConferida }
+public sealed class DescidaReta
+{
+    public static DescidaReta Conferir(LocalDeShaft shaft, IReadOnlyList<TuboDaDescida> tubos, CaminhoDaDescida caminho);
+    public CaminhoDaDescida Caminho { get; }
+    public SituacaoDaDescida Situacao { get; }
+    public bool ChegaAoFim { get; }
+    public int Vencidos { get; }                               // 0 em NaoDesce; caminho.Pavimentos.Count + 1 em ChegaAoFim
+    public string Pavimento { get; }                           // onde para ou o primeiro não lido; nulo nos outros
+    public ObstaculoDaDescida Obstaculo { get; }               // nulo em ChegaAoFim e NaoConferida
+    public IReadOnlyList<ObstaculoDaDescida> Avisos { get; }   // na ordem do enum e, em cada motivo, de cima para baixo
+    public IReadOnlyList<TuboDaDescida> Tubos { get; }         // os recebidos, sem a ventilação que ficou fora da conta
+    public int VentilacaoAte { get; }                          // quantos pavimentos do caminho ela acompanha; 0 sem aparelho por perto
+}
+internal sealed class BarreiraDaDescida     // a primeira é a laje do analisado; as outras, os pavimentos do caminho
+{
+    internal static IReadOnlyList<BarreiraDaDescida> De(CaminhoDaDescida caminho, LocalDeShaft shaft);
+    internal ObstaculoDaDescida DoShaft { get; }                                  // LongeDaParede ou nulo
+    internal (ObstaculoDaDescida Para, IReadOnlyList<ObstaculoDaDescida> Avisos) DoTubo(Ponto centro, double externoMm);
+}
+internal static class FrenteDeVao { internal static RegiaoEmPlanta De(IReadOnlyList<Ponto> contorno, double recuoMm); }
+// RegiaoEmPlanta:  internal double DistanciaComSinalMm(Ponto ponto);      negativa dentro
+// PavimentoLido:   internal bool ArquiteturaLida, EstruturaLida;           a primeira é a regra que PendenciasDaAnalise já usa
+```
+
+**Regras que a assinatura não mostra**
+- **Barreira 0** é a laje do analisado: só a estrutura dele, com vigas do piso e do meio, pilar, parede estrutural e não classificado. Área, vaga, vão, louça e apoio do analisado são de quem escolhe o lugar.
+- **Barreira i** é o pavimento `i − 1` do caminho, com a laje de piso dele. Vale o primeiro motivo na ordem do enum e, em cada um, o primeiro tubo da lista.
+- Vão, vaga, escada, área, louça, bancada e vidro de box: o quadrado de lado `2 × (raio + 9)`, na direção do shaft, sobrepõe a região. Louça é bacia, pia, tanque, lavatório e banheira. Estrutura: `Pilar`, `ParedeEstrutural`, `NaoClassificado`, `VigasDoPiso` e `VigasNoMeio`. Apoio: o retângulo do shaft crescido 100 mm sobrepõe algum `Apoios` que não é parede fina.
+- Vidro de box avisa no corpo dele e na faixa de 600 mm na frente, sem recuo. `ForaDaLaje`: há `LajesDoPiso`, e o retângulo sai de `SobreOPiso`, com a abertura contando como laje.
+- **Quantos avisos:** um por tubo, motivo e pavimento, o da peça mais grave; `ForaDaLaje` e `EstruturaNaoLida`, um por pavimento.
+- **Pavimento sem `ArquiteturaLida`:** só confere estrutura, escada, vaga e área. Se nada para ali, a descida acaba em `NaoConferida`.
+- **`EstruturaNaoLida`:** pavimento cruzado sem viga, sem parede estrutural e sem `Laje`. `Pilar` e `LajeSuposta` não contam. Só sai em quem chega ao fim, um por pavimento.
+- **Saída no solo:** no último pavimento, o tubo que toca uma das `VigasDoPiso` não para: avisa `VigaNoSolo`, com quanto entra nela. A folga pequena avisa como nas outras. Com o caminho vazio, o último é o analisado.
+- **Ventilação:** vai até o pavimento mais baixo do caminho com `Chuveiro`, `Pia`, `Tanque`, `Lavadora`, `Bacia`, `Lavatorio` ou `Banheira` a até 3000 mm do retângulo, com a laje dele. Sem nenhum, sai da conta.
+- As regiões ficam num índice por célula de 1 m, que é do caminho, e não do shaft: o tipo confere centenas de shafts no mesmo caminho, e a Tarefa 3, milhares de posições.
+
+- [ ] **Step 1: testes que falham**
+
+`PredioEmTorre`: Subsolo −3000, Térreo 0, Primeiro 3000, Tipo 2 6000, Tipo 3 9000 (analisado), Cobertura 12000; saída no teto do Subsolo. Em cada pavimento, com z a partir do nível: laje 0–10000 × 0–8000, z −150 a 0; paredes leves de z 0 a 2850 em 0–1900 × 0–150, 0–1900 × 2550–2700, 0–150 × 150–2550 e 1750–1900 × 150–2550; porta 200–900 × 0–150, z 0 a 2100. Ajudas: trocar ou acrescentar elementos e peças num pavimento, girar em torno de um ponto e deslocar o prédio inteiro. Referências no formato do leitor: "Parede 12 (ARQ)", "Porta ou janela 30 (ARQ)", "Viga 7 (EST)".
+
+Shaft dos testes: 750 × 120, centro (1375, 2490), direção (1, 0). Um tubo DN 100, externo 101,6, em (1100, 2490), salvo onde a tabela diz outra coisa. Os elementos entram no Térreo.
+
+| Teste | Situação | Esperado |
+|---|---|---|
+| `SemNadaNoCaminhoChegaAoFim` | — | `ChegaAoFim`, `Vencidos` 4, sem aviso |
+| `PortaNaFrentePara` | vão 1140–1740 × 2550–2700, z 0 a 2100; tubo em x = 1150 | `Para`, "Térreo", `Porta`, peça "porta 30 (ARQ)", `Vencidos` 3 |
+| `DaPontaDoVaoSaemSeisCentimetros` | o mesmo vão; tubo em x = 1130 | chega ao fim |
+| `VaoEstreitoRecuaUmTerco` | vão 1140–1260; tubo em x = 1130 | para |
+| `VaoComFundoADezCentimetrosEJanela` | fundo em 100 e em 99 | `Janela`; `Porta` |
+| `VagaEscadaEAreaParam` | uma de cada, sobre o tubo | `Vaga`, `Escada`, `AreaMarcada`; `Peca` nula na vaga e na área |
+| `LoucaPara` | bacia, pia, tanque, lavatório e banheira sob o tubo | `Louca`, "bacia 88 (ARQ)" e as outras |
+| `LavadoraChuveiroELoucaAltaNaoParam` | lavadora; chuveiro; bacia com o fundo em 1500 | chega ao fim, sem aviso |
+| `BancadaEVidroSoAvisam` | bancada sob o tubo; box com a face a 659 e a 661 mm do centro do tubo, na frente dele | `Bancada`; `VidroDeBox`; nada |
+| `EstruturaPara` | pilar, parede estrutural, não classificado, viga do piso e viga no meio, com a face em x = 1051 | `Estrutura` em cada um |
+| `EncostarNaoEChoque` | viga até x = 1050; até 1021; até 1019 | avisa folga 0; avisa 28,2; nada |
+| `VigaDaLajeDoAnalisado` | viga do piso do Tipo 3 no tubo | `NaoDesce`, `Vencidos` 0, `Pavimento` nulo |
+| `VigaDaLajeDePisoParaNoTetoDoMesmoPavimento` | viga do piso do Primeiro | `Para` em "Primeiro", `Vencidos` 2 |
+| `ParedeComumSoAvisa` | parede de 100 mm até x = 1069; até 1071; parede de 200 mm com o tubo no meio | nada; 21,8; 101,6 |
+| `LongeDaParedePara` | só uma parede, a 100 e a 101 mm do retângulo; depois mureta e parede de 60 mm encostadas | chega; para; para |
+| `ForaDaLajeSoAvisa` | laje até y = 2400; laje com uma abertura sob o shaft; nenhuma laje lida | `ForaDaLaje`; nada; só `EstruturaNaoLida` |
+| `PavimentoNaoLidoAntesDaParada` | Primeiro só com laje, Térreo com porta | `NaoConferida`, "Primeiro", `Vencidos` 2 |
+| `PavimentoNaoLidoDepoisDaParada` | porta no Primeiro, Térreo só com laje | `Para` em "Primeiro" |
+| `EstruturaParaNoPavimentoNaoLido` | Primeiro com laje e viga no tubo | `Para` em "Primeiro" |
+| `EstruturaNaoLidaAvisaQuemChega` | Primeiro e Térreo com `LajeSuposta` no lugar da laje; depois, também uma porta | dois avisos; nenhum |
+| `SaidaNoSoloSoAvisaDaBaldrame` | solo sob o Subsolo; viga do piso do Subsolo até x = 1080; depois viga no meio dele | `VigaNoSolo` com 30,8; `Para` |
+| `SaidaLogoAbaixoSoConfereALaje` | caminho vazio, Térreo com porta | `ChegaAoFim`, `Vencidos` 1 |
+| `VentilacaoVaiAteOAparelhoMaisBaixo` | bacia no Primeiro a 3000 mm; pilar no Térreo sob o tubo de ventilação | `VentilacaoAte` 2, chega ao fim |
+| `VentilacaoSemAparelhoFicaForaDaConta` | bacia a 3001 mm | `VentilacaoAte` 0, um tubo em `Tubos` |
+| `GiradoDaOMesmo` | todos os de cima, a 30° e 90° e a 100 km da origem | a mesma situação, motivo e medida, a 0,1 mm |
+| `OrdemDaLeituraNaoMuda` | elementos e peças embaralhados | tudo igual |
+
+- [ ] **Step 2:** rodar o filtro. Esperado: falha de compilação.
+- [ ] **Step 3:** implementar.
+- [ ] **Step 4:** rodar o filtro. Esperado: tudo passa, inclusive os testes de hoje do gerador e das pendências.
+- [ ] **Step 5:** suíte, API, arquitetura e commit `feat(shafts): o que para a prumada em cada pavimento`.
+
+### Task 3: A melhor posição dos tubos e os textos da descida
+
+**Files:** Create `ArranjoDosTubos.cs`, `TextoDaDescida.cs`; Modify `DescidaReta.cs`; Test `ArranjoDosTubosTests.cs`, `TextoDaDescidaTests.cs`.
+
+**Interfaces**
+- Consumes: tudo da Tarefa 2.
+- Produces:
+
+```csharp
+public sealed class TuboPedido
+{
+    public const double ExternoDoDn100Mm = 101.6;
+    public TuboPedido(RedeDaPrumada rede, double dnMm, double externoMm, bool soSeCouber);   // um getter por parâmetro
+}
+// DescidaReta
+public static DescidaReta NaMelhorPosicao(LocalDeShaft shaft, IReadOnlyList<TuboPedido> tubos, Ponto perto, CaminhoDaDescida caminho);
+public static double ComprimentoMm(IEnumerable<double> externosMm);       // soma dos externos + 10 mm entre eles e nas pontas
+public IReadOnlyList<TuboPedido> DeFora { get; }                          // vazia em Conferir
+public double ComprimentoParaTodosMm { get; }                             // com os que ficaram de fora
+public static class TextoDaDescida
+{
+    public static string DaSaida(SaidaDoEsgoto saida);                    // na lista de opções
+    public static string Valor(DescidaReta descida);
+    public static string Motivo(DescidaReta descida, string avisoDoLugar = null);
+    public static string Observacao(DescidaReta descida);
+    public static IReadOnlyList<string> Detalhes(DescidaReta descida, LocalDeShaft shaft);
+}
+```
+
+**A conta das posições.** Fora a ventilação sem aparelho embaixo, os tubos entram na ordem da lista: os que não são `soSeCouber`, sempre; os outros, enquanto `ComprimentoMm` couber. Com `n` tubos, `f = min(10, (L − Σexternos) / (n + 1))`. O `i`-ésimo da esquerda tem o centro em `f × (i + 1) + Σ externos à esquerda + externo / 2 + s`, com `s` em 0, 25, 50… e a sobra exata, sem nunca diminuir de um tubo para o seguinte, e fica no meio da profundidade.
+
+A combinação que vale, nesta ordem: cruza mais barreiras; tem menos avisos nas barreiras cruzadas; tem a menor soma de distâncias até `perto`, arredondada a 0,1 mm; fica mais à esquerda. Tubos de mesmo externo e que descem até o mesmo pavimento são trocáveis: no fim, o primeiro da lista fica com a posição mais perto de `perto`.
+
+Cada posição é conferida uma vez por barreira, e a combinação sai por programação dinâmica da esquerda para a direita, com o estado (quantos de cada espécie já entraram, `s`), a começar pela descida mais funda. Quando nem a primeira barreira passa, vale a combinação mais perto de `perto`. A resposta final é `Conferir` nas posições escolhidas.
+
+**Textos.** A peça sai sem a fonte entre parênteses, menos em `Detalhes`. Medida em centímetros, até uma casa: a folga para baixo, o que entra para cima.
+
+| Situação | `Valor` | `Motivo` |
+|---|---|---|
+| Para | `teto: Térreo` | `porta 30 na frente`, `janela 31 na frente`, `vaga`, `área marcada`, `escada 5`, `bacia 88`, `viga 7`, `parede estrutural 9`, `longe de parede` |
+| Não desce | `não desce` | o mesmo da linha de cima |
+| Não conferida | `não conferida` | `arquitetura não lida em Primeiro` |
+| Chega | `saída: teto Subsolo` ou `saída: solo` | `avisoDoLugar`; sem ele, `confira: ` e o primeiro aviso; sem nenhum, `chega reto` |
+| Tubo de fora, em qualquer uma | — | antes do resto, `confira: cabe 1 de 2 tubos; ficou de fora o pluvial` e, se há resto, `; ` e ele. Em quem chega sem aviso, não há resto |
+
+| Aviso | Num pavimento | Em vários |
+|---|---|---|
+| `PoucaFolga` | `folga de 1,2 cm até viga 7 (Térreo)` | `folga de 1,2 cm ou mais até a estrutura (3 pavimentos)` |
+| `DentroDaParede` | `5 cm em parede 12 (Térreo)` | `até 5 cm em parede (9 pavimentos)` |
+| `VidroDeBox`, `Bancada` | `vidro de box 9 (Tipo 2)`, `bancada 31 (Tipo 2)` | `vidro de box (4 pavimentos)`, `bancada (4 pavimentos)` |
+| `ForaDaLaje` | `fora da laje (Térreo)` | `fora da laje (2 pavimentos)` |
+| `VigaNoSolo` | `viga 7 no piso de Subsolo: o tubo entra 3,1 cm nela` | — |
+| `EstruturaNaoLida` | `estrutura não lida em Térreo` | `estrutura não lida em 3 pavimentos` |
+
+`DaSaida`: `teto: Subsolo` ou `solo, sob Subsolo`. `Observacao`: `Reto até o teto: Térreo (porta 30 na frente).`, `Reto até a saída: teto Subsolo.`, `Não desce: viga 7.` ou `Descida não conferida: arquitetura não lida em Primeiro.` `Detalhes`: a frase de `Observacao` com a peça inteira; cada aviso, com o nome de todos os pavimentos dele; `Tubos, da esquerda de quem olha para a parede: esgoto a 0,69 m e pluvial a 0,58 m da ponta.`; e `Ventilação até Primeiro.` ou `Ventilação fora da conta: nenhum aparelho a até 3 m embaixo. Reserve o lugar dela no shaft.` Quando ficou tubo de fora, também `Com 0,35 m de comprimento, cabem todos.`
+
+- [ ] **Step 1: testes que falham**
+
+Shaft e prédio da Tarefa 2. Tubos: esgoto e pluvial, DN 100, externo 101,6. `perto` em (1700, 2400).
+
+| Teste | Situação | Esperado |
+|---|---|---|
+| `SemObstaculoFicaPertoDoAparelho` | — | centros em x = 1689,2 (esgoto) e 1577,6 (pluvial), y = 2490 |
+| `DesviaDaJanelaDoLado` | janela 1000–1350 × 2550–2700 no Térreo; `perto` em (1000, 2400) | chega ao fim, com os centros em x = 1360,8 (esgoto) e 1472,4 (pluvial) |
+| `ParaQuandoNenhumaPosicaoPassa` | janela 1000–1750 no Térreo | `Para` em "Térreo", `Vencidos` 3 |
+| `DesceMaisVenceMenosAvisos` | à esquerda, aviso de parede; à direita, porta no Térreo | fica à esquerda, com o aviso |
+| `MenosAvisosVencePertoDoAparelho` | parede de 100 mm entrando 40 mm à direita | fica à esquerda, sem aviso |
+| `VentilacaoSoContaAteOAparelho` | terceiro tubo `Ventilacao`; bacia no Primeiro; Térreo com vigas que deixam passagem para dois | chega ao fim |
+| `VentilacaoQueNaoPassaPara` | a mesma bacia; Primeiro com passagem só para dois | `Para` em "Primeiro" |
+| `TuboQueNaoCabeFicaDeFora` | shaft 160 × 160; esgoto, ventilação e pluvial, os dois últimos `soSeCouber`; bacia embaixo | um tubo, `DeFora` com dois, `ComprimentoParaTodosMm` 344,8 |
+| `ShaftJustoUsaAFolgaQueHa` | 210 × 120, os dois obrigatórios | dois tubos, com 2,27 mm nas pontas e entre eles |
+| `NenhumaDesceMostraAMaisPerto` | viga do piso do Tipo 3 em todo o shaft | `NaoDesce`, dois tubos, o obstáculo é a viga |
+| `IgualATodasAsCombinacoes` | 300 sorteios com semente fixa: shaft de 250 a 450 mm, um a três tubos de dois diâmetros, até oito obstáculos | a mesma situação, `Vencidos`, número de avisos e soma de distâncias de quem passa todas as posições por `Conferir` |
+| `GiradoDaOMesmo` | os de cima, a 30° e 90° | centros iguais depois de girados de volta, a 0,1 mm |
+
+Em `TextoDaDescidaTests`, um caso por célula das duas tabelas e das frases acima, com o texto inteiro.
+
+- [ ] **Step 2:** rodar o filtro. Esperado: falha de compilação.
+- [ ] **Step 3:** implementar.
+- [ ] **Step 4:** rodar o filtro. Esperado: tudo passa.
+- [ ] **Step 5:** suíte, API, arquitetura e commit `feat(shafts): posição dos tubos que desce mais e os textos dela`.
+
+### Task 4: A saída do esgoto e a descida na análise de hoje
+
+**Files:** Modify `SaidaDoEsgoto.cs`, `PedidoDeAnalise.cs`, `ResultadoDaAnalise.cs` (`LocalAnalisado`), `LocalEmAnalise.cs`, `AnaliseDeShafts.cs`, `TextoDeShafts.cs` (`DasObservacoes`, `DasPlantas`); Test `SaidaDoEsgotoTests.cs`, `DescidaNaAnaliseTests.cs`.
+
+**Interfaces**
+- Consumes: Tarefas 1 a 3.
+- Produces:
+
+```csharp
+// SaidaDoEsgoto. Pavimento contado: nome e cota, em qualquer ordem. Duas saídas são iguais pela cota e por NoSolo, e não pelo nome.
+public static IReadOnlyList<SaidaDoEsgoto> Opcoes(IReadOnlyList<(string Nome, double NivelMm)> contados,
+    (string Nome, double NivelMm) analisado, (string Nome, double NivelMm)? deBaixo);
+public IReadOnlyList<(string Nome, double NivelMm)> Conferidos(IReadOnlyList<(string Nome, double NivelMm)> contados,
+    (string Nome, double NivelMm)? deBaixo);                                     // de cima para baixo, os do caminho
+public static string Pulado(IReadOnlyList<(string Nome, double NivelMm)> contados, (string Nome, double NivelMm) analisado,
+    (string Nome, double NivelMm)? deBaixo);                                      // a recusa escrita, ou nulo
+// PedidoDeAnalise: último parâmetro, CaminhoDaDescida descida = null, com getter Descida.
+//   ArgumentException quando descida.Analisado.Pavimento não é o mesmo objeto de analisado.
+// LocalAnalisado: último parâmetro, DescidaReta descida = null, com getter Descida. ComoInserido a mantém.
+// TextoDeShafts
+public static string DasPlantas(string analisado, IReadOnlyList<string> abaixo);
+```
+
+**Regras**
+- `Opcoes`: o teto de cada pavimento, do escolhido em "De baixo" ao mais baixo, e "solo, sob <o mais baixo>". O de "De baixo" entra mesmo quando não é contado. Sem "De baixo", só "solo, sob <o analisado>".
+- `Conferidos`: do "De baixo" até o que fica acima da saída; com o solo, até o mais baixo.
+- `Pulado`: "Há pavimento entre Tipo 3 e Primeiro: Tipo 2. Escolha-o em De baixo." Com vários, os nomes de cima para baixo, separados por vírgula, e "Escolha o de cima em De baixo."
+- Com `Descida` e sem Destino, o gerador recebe `abaixo: null`, e o aviso "Nenhum pavimento de baixo lido…" não sai.
+- A descida é calculada depois das rotas, só nos viáveis, com `perto` no centro do shaft. Tubos: cada prumada escolhida, com `DnDoDesvioMm` e `DiametroExternoDoDesvioMm`, sempre; e uma ventilação DN 100 `soSeCouber`, quando nenhuma escolhida é de ventilação.
+- Com Destino, nenhum local tem descida, e sai o aviso "Com Destino marcado, a descida até a saída não foi calculada."
+- Avisos com a descida: "Esgoto no solo: a fundação não é lida. Confira blocos e baldrames.", com `NoSolo`; "Ventilação fora da conta: nenhum aparelho foi lido abaixo de Tipo 3. Reserve o lugar dela no shaft.", quando o caminho tem pavimento e nenhum tem aparelho; e o de áreas, sem nenhuma "sem tubo": "Nenhuma área sem tubo foi marcada: a rota e a descida podem passar por elevador, antecâmara e o duto dela.", com o resto de hoje.
+- `DasObservacoes` começa pela `Observacao` da descida, quando há. `DasPlantas`: "Abra a planta de Tipo 3 para ver o local." ou "Abra a planta de Tipo 3 ou de um pavimento abaixo dele, até Térreo, para ver o local."
+- A ordem da lista não muda nesta tarefa.
+
+- [ ] **Step 1: testes que falham**
+
+| Teste | Situação | Esperado |
+|---|---|---|
+| `OpcoesVaoDeBaixoAteOSolo` | contados −3000, 0, 3000, 6000, 9000; analisado 9000; De baixo 6000 | tetos de Tipo 2, Primeiro, Térreo e Subsolo; solo sob Subsolo |
+| `SemPavimentoDeBaixoSoOSolo` | De baixo nulo | solo sob Tipo 3; `Conferidos` vazio |
+| `DeBaixoNaoContadoEntra` | De baixo num nível de 7500 que a regra não conta | a primeira opção é ele, e ele abre `Conferidos` |
+| `DoisNiveisDeMesmoNomeSaoDuasSaidas` | "Cobertura" em 12000 e em 15000 abaixo do analisado | duas opções, diferentes entre si; cada uma com os `Conferidos` dela |
+| `PavimentoPuladoERecusado` | De baixo em 3000, com 6000 contado | o texto de cima; nulo com De baixo em 6000 |
+| `SaidaDecideQuemEConferido` | teto do Subsolo; solo; teto do De baixo | três; quatro; nenhum |
+| `CadaLocalViavelTemADescida` | torre com a saída informada | nula nos reprovados; preenchida nos outros |
+| `EstruturaDeBaixoParaEmVezDeDescartar` | pilar no pavimento de baixo sob um local, com e sem saída | com, continua na lista, `Para`; sem, `EstruturaAbaixo` como hoje |
+| `VigaDoPisoDoAnalisadoContinuaDescartando` | com a saída | `VigaDoPiso` |
+| `SaidaNoSoloSemPavimentoDeBaixo` | casa térrea | sem o aviso do pavimento de baixo, com o da fundação |
+| `VentilacaoQueNaoCabeFicaDeFora` | shaft sugerido para um tubo, bacia embaixo | `DeFora` com a ventilação, e o esgoto desce |
+| `VentilacaoEscolhidaNaoGanhaOutra` | prumada de ventilação entre as escolhidas | uma só em `Tubos` |
+| `DestinoDispensaADescida` | Destino e saída | nenhuma descida; o aviso |
+| `ObservacoesComecamPelaDescida` | local que para | a primeira linha é a `Observacao` |
+| `SemSaidaNadaMuda` | todos os pedidos de `AnaliseDeShaftsTests`, com `descida` omitida | os testes de hoje passam sem edição |
+
+- [ ] **Step 2:** rodar o filtro. Esperado: falha de compilação.
+- [ ] **Step 3:** implementar. `Executar` não passa do limite de linhas: os tubos e os avisos da descida ficam em métodos próprios.
+- [ ] **Step 4:** rodar o filtro. Esperado: tudo passa.
+- [ ] **Step 5:** `tools/verificar.ps1` e commit `feat(shafts): a análise diz até onde a prumada desce reta`.
+
+### Task 5: Ler vários pavimentos numa passada, com as peças
+
+**Files:** Modify `LeitorDoPavimento.cs`, `ColetorDoPavimento.cs`, `ElementoDoModelo.cs`, `PedidoDaSessao.cs`; Modify `tests/nativo/shafts/{Leitura,TaskCommand}.cs`; Test `LeituraDoPavimentoTests.cs`, `LeituraDeShaftsContratoTests.cs`, `SondaDeShaftsTests.cs`.
+
+**Interfaces**
+- Consumes: `RegrasDaLeitura.Peca` e `Referencia`, `PecaLida` (T1).
+- Produces:
+
+```csharp
+internal sealed class LeituraDoPavimento      // um pavimento
+{   // Pavimento, Vagas e, novas: Pecas (já do pavimento) e Paineis (referências de painel e parede cortina sem "box" no nome)
+}
+internal sealed class LeituraDosPavimentos    // Pavimentos, na ordem pedida; Pendencias e Avisos de todos
+internal static LeituraDosPavimentos Ler(IReadOnlyList<(FonteDoModelo Fonte, PapelDaFonte Papel)> fontes,
+    IReadOnlyList<(Level Nivel, Level Acima)> pavimentos, Action<string> informar, CancellationToken cancelar);
+// ElementoDoModelo
+internal static readonly BuiltInCategory[] CategoriasDePeca;     // OST_PlumbingFixtures, OST_GenericModel, OST_Furniture,
+                                                                 // OST_FurnitureSystems, OST_Casework, OST_SpecialityEquipment, OST_MechanicalEquipment
+internal static (string Nome, string Tipo) Nomes(Element elemento);
+```
+
+**Regras**
+- **Uma passada** por fonte, na faixa que vai do menor nível − 600 ao maior nível de cima + 600. Cada prisma vai para todo pavimento em que `topo ≥ nível − 600` e `fundo ≤ nível de cima + 600`, o que hoje a faixa faz. A vaga é conferida em cada nível.
+- **Nome:** `IfcName` do elemento e do tipo, por `LookupParameter`, como em `TemNomeDeVaga`. Sem ele, o nome da família e o do tipo. O do tipo é lido uma vez por tipo.
+- **Ordem na leitura de cada elemento:** fase e opção, como hoje; `Peca`; e só então a regra de hoje. A peça reconhecida não vira prisma e não entra em "Não lidos". A que não é reconhecida e só está em `CategoriasDePeca` é deixada sem medir.
+- **Corpo da peça:** `ContornosEmPlanta.MenorRetangulo` das partes ou, sem sólido, da caixa do elemento. Sem caixa, um aviso por fonte: "peças sem geometria, não lidas". Peça não entra no aviso de elementos inclinados.
+- `Pedido.Abaixo` continua sendo lido sempre que há um em "De baixo". As notas de mesma causa saem numa linha só, com a soma.
+- **A leitura serve** quando todos os pares (nível, nível de cima) pedidos estão entre os lidos, com as mesmas cotas, fontes e papéis.
+- O progresso diz a fonte. O log ganha o número de peças por tipo e o de pavimentos, sem nome de elemento nem de vínculo.
+
+- [ ] **Step 1: testes que falham.** O que dá para provar sem o Revit aberto, no estilo de `LeituraDeShaftsContratoTests`:
+
+| Teste | Esperado |
+|---|---|
+| `LeitorRecebeVariosPavimentos` | a assinatura de `Ler` acima |
+| `CadaPrismaVaiParaOPavimentoDaFaixaDele` | uma função pura do leitor, chamada por reflexão com prismas prontos: fundo e topo a 600 e a 601 mm dos limites |
+| `LeituraServeQuandoOsNiveisEstaoEntreOsLidos` | 15 pares lidos servem a dois deles; não servem com outro nível de cima, outra cota, outro papel ou outra fonte |
+| `CategoriasDePecaSaoLidas` | o filtro do coletor inclui as sete categorias |
+| `SondaEncontraALeitura` (já existe) | a sonda nativa compila com a assinatura nova |
+
+- [ ] **Step 2:** rodar os testes do add-in. Esperado: falha.
+- [ ] **Step 3:** implementar. `LeitorDoPavimento` já tem 229 linhas: a leitura das peças vai para `LeitorDePecas.cs`.
+- [ ] **Step 4:** compilar a solução e rodar add-in e Loader. Esperado: tudo passa.
+- [ ] **Step 5:** `tests/nativo/shafts/rodar.ps1 -SomenteCompilar` e commit `feat(shafts): leitura de vários pavimentos e das peças`.
+
+### Task 6: "Esgoto sai em", a coluna "Reto até" e a prévia embaixo
+
+**Files:** Modify `Janelas/{NiveisEFontes,AjustesDaJanela,EscolhasDoUsuario,JanelaShafts,ListaDeLocais,LinhaDeLocal,DetalhesDoResultado}.cs`, `Revit/Shafts/{PedidoDaSessao,SessaoShafts,EscolhaNaVista,InsercaoPelaJanela,PreviaShafts,ColetorDoPavimento}.cs`; Test `JanelaShaftsTests.cs`, `InsercaoPelaJanelaTests.cs`.
+
+**Interfaces**
+- Consumes: Tarefas 4 e 5.
+- Produces:
+
+```csharp
+// Janela: os níveis passam a trazer a cota, e a sessão entrega quem é pavimento para cada escolha de papéis, sem voltar ao Revit
+internal void MostrarNiveis(IReadOnlyList<(int Id, string Nome, double NivelMm)> niveis, int analisado, int? acima, int? abaixo);
+internal void MostrarPavimentos(Func<IReadOnlyDictionary<string, PapelDaFonte>, IReadOnlyCollection<int>> contados);
+// EscolhasDoUsuario
+internal SaidaDoEsgoto Saida { get; }                 // nula: não informada
+internal IReadOnlyList<int> Conferidos { get; }       // ids dos níveis do caminho, de cima para baixo
+// InsercaoPelaJanela.Analise passa a uma classe, no lugar da tupla: Prumadas, Resultado, Analisado e Planta de cada pavimento da descida
+```
+
+**Regras**
+- A combo "Esgoto sai em" fica logo abaixo de "De baixo" e começa em "Não informado". É refeita ao trocar nível ou papel. A escolha continua quando ainda existe, pela cota; senão, volta a "Não informado", com a nota "Escolha de novo onde o esgoto sai."
+- `Pulado` é um dos motivos para não analisar, só com a saída informada.
+- Leitura pedida, com a saída: o analisado, os `Conferidos` e o pavimento da saída, quando ela é um teto. O nível de cima de cada um é o anterior da lista, e o do primeiro, o analisado. O da saída entra porque a transição do último pavimento o lê em "De baixo": sem ele, a volta ao tipo leria tudo de novo. Sem a saída, os dois de hoje.
+- **Regiões:** com a saída, "Sem shaft" vai para o pavimento da planta em que foi desenhada (`GenLevel` da `OwnerViewId`), se ele é do caminho, ou para o analisado. "Sem shaft e sem tubo" vai para todos. A vaga vai para o pavimento dela. Sem a saída, tudo como hoje.
+- **Lista de hoje:** com algum local com descida, a coluna "Reto até" entra antes de "Situação", com `Valor` e, na dica, `Motivo`; e "Ordenar por" a oferece, com quem desce mais primeiro. Os detalhes ganham as linhas de `Detalhes`.
+- **Prévia:** o retângulo e os tubos, em círculo, na planta do analisado e de cada pavimento do caminho; a ventilação só com o contorno, e só até onde ela vai. A rota continua como hoje, no analisado e no de baixo. Em outra planta, `DasPlantas`.
+- Trocar a saída desatualiza a análise, como qualquer campo.
+
+- [ ] **Step 1: testes que falham**
+
+| Teste | Situação | Esperado |
+|---|---|---|
+| `SaidaComecaNaoInformada` | janela aberta | "Não informado", `Saida` nula |
+| `SaidaAcompanhaONivelEOPapel` | trocar "De baixo"; trocar um papel que tira um pavimento | as opções de `Opcoes`; a escolha mantida e a perdida, com a nota |
+| `SaidaDeMesmoNomeContinuaNoNivelDela` | duas coberturas, escolhida a de baixo, e troca de papel | a mesma cota |
+| `PavimentoPuladoNaoAnalisa` | De baixo dois andares abaixo | o texto de `Pulado`, só com a saída informada |
+| `RetoAteSoComDescida` | resultados com e sem | a coluna aparece e some; valores e dicas |
+| `OrdenarPorRetoAte` | três locais | chega, para mais embaixo, para mais em cima |
+| `TrocarASaidaDesatualiza` | com resultado na tela | `Desatualizada`, Inserir apagado |
+| `RedeDoPontoOfereceOPluvial` | combo aberta | as cinco redes |
+| Os de hoje | ordem de Tab, nomes para o leitor de tela, menor tela | passam com a combo e a coluna novas |
+
+- [ ] **Step 2:** rodar os testes do add-in. Esperado: falha.
+- [ ] **Step 3:** implementar.
+- [ ] **Step 4:** add-in, Loader e a sonda compilada. Esperado: tudo passa. `RetrataAJanela` com a saída informada, imagem aberta e conferida.
+- [ ] **Step 5:** arquitetura e commit `feat(shafts): saída do esgoto na janela e prévia da descida`.
+
+### Task 7: Ambientes, vãos fechados e o painel de box
+
+**Files:** Create `MalhaDePlanta.cs`, `AmbientesDoPavimento.cs`, `VaoFechado.cs`, `VidroDeBox.cs`; Modify `Revit/Shafts/ColetorDoPavimento.cs` (uma chamada a `VidroDeBox.Separar` por pavimento); Test `AmbientesDoPavimentoTests.cs`, `VidroDeBoxTests.cs`.
+
+**Interfaces**
+- Consumes: `PavimentoLido`, `PecaLida` (T1); a chamada no add-in depende da Tarefa 5 e entra depois dela.
+- Produces:
+
+```csharp
+public sealed class AmbientesDoPavimento
+{
+    public const int Nenhum = 0, Fora = 1;                                        // os outros números são ambientes e vãos
+    public AmbientesDoPavimento(PavimentoLido pavimento, IReadOnlyList<Ponto> perto, CancellationToken cancelar);
+    public int De(Ponto ponto);                                                   // Nenhum em cima de barreira e fora da malha
+    public (int Ambiente, Ponto Ponto) MaisProximo(Ponto ponto, Ponto centro);    // centro: o do corpo do aparelho; no clique, o próprio ponto
+    public IReadOnlyList<VaoFechado> Vaos { get; }
+}
+public sealed class VaoFechado
+{
+    public LocalDeShaft Lugar { get; }            // comprimento no lado maior
+    public IReadOnlyList<int> Donos { get; }      // nenhum, um ou, no empate, dois
+}
+public static class VidroDeBox
+{   // paineis: referências, em pavimento, de painel e parede cortina sem "box" no nome
+    public static (PavimentoLido Pavimento, IReadOnlyList<PecaLida> Pecas) Separar(PavimentoLido pavimento,
+        IReadOnlyCollection<string> paineis, IReadOnlyList<PecaLida> pecas, CancellationToken cancelar);
+}
+```
+
+**Regras**
+- **Barreiras:** `ParedeLeve` de qualquer espessura, `ParedeEstrutural` e `Pilar` que cortam o plano a 1500 mm do nível, e as `PortaOuJanela` do pavimento em qualquer altura. A parede cresce 50 mm em cada ponta do lado maior. A célula com o centro a até 12,5 mm da barreira é dela. Bloqueio por blocos que se dividem em quatro, com `Cobre` e `CobreCirculo`, e não célula a célula: parede girada tem caixa grande.
+- **Região:** células livres ligadas pelos quatro lados. A que chega à borda da malha é `Fora`.
+- **Vão:** região de até 0,6 m² na malha, sem porta nem janela a até 12,5 mm das células dela. Direção: a da face de barreira mais próxima do meio. Lados: do meio até as faces, por três raios em cada um, a −0,4, 0 e +0,4 da outra medida; repetir uma vez a partir do novo meio. A área que decide, de 0,012 a 0,35 m², é a desse retângulo.
+- **Dono:** de cada lado do vão, um raio a cada 50 mm, para fora, até sair da parede; a região logo adiante e a espessura atravessada, medidas nos contornos. Por ambiente, a espessura do meio e quanto ele vê do vão. `Fora`, outro vão e região de até 0,5 m² não contam. Vence a parede mais fina; até 20 mm de diferença, quem vê mais; até 50 mm também no trecho, os dois.
+- **Sentido de `Lugar`:** dos dois, o que põe a frente do lado de um dono; sem dono nos lados maiores, o da face de barreira mais próxima do meio; no empate, a da primeira referência em ordem alfabética.
+- **`MaisProximo`:** o ponto livre, fora de vão, volta como está. Em cima de barreira ou de vão, vale o ponto mais próximo da região do `centro`, `Fora` inclusive, se o centro está livre e fora de vão; senão, o do ambiente mais próximo; senão, o de `Fora`. Sempre a até 400 mm e levado 20 mm para dentro; sem nenhum, `Nenhum`. Aparelho encostado na parede tem o ponto na face dela: sem o centro, o da varanda aberta cairia no ambiente de trás.
+- **`VidroDeBox`:** o painel a até 1000 mm de uma peça `Chuveiro` sai de `PortaOuJanela` e volta como peça `Box` quando, numa malha de 6 × 6 m em volta do chuveiro, os dois lados dele (50 mm além de cada face, no meio) caem na mesma região, ou a região do chuveiro não encosta em nenhuma porta que não seja painel. Região que chega à borda da malha local conta como com porta. Sem chuveiro a até 1 m, nada é calculado.
+
+- [ ] **Step 1: testes que falham**
+
+Prédio: o Tipo 3 da torre, com `perto` em (1400, 2400), salvo onde a tabela diz outra coisa. Espessuras de paredes novas entre as faces dadas.
+
+| Teste | Situação | Esperado |
+|---|---|---|
+| `ParedesEPortaFechamOAmbiente` | — | (900, 1200) e (1700, 200) no mesmo; (−500, 1200) em `Fora`; (900, 75) em `Nenhum` |
+| `MuretaEBoxNaoSeparam` | mureta de 1200 mm e peça `Box` atravessando o banheiro | um ambiente só |
+| `ParedeFinaSepara` | parede de 10 mm, a 0° e a 30° | dois ambientes |
+| `FrestaDeModelagemNaoVaza` | parede que para a 50 mm da outra; a 200 mm | separa; é `Fora` |
+| `VaoFechadoTemAsMedidasDasFaces` | parede de 50 mm em 1000–1750 × 2380–2430 e outra fechando em x = 950–1000 | um vão de 750 × 120, meio em (1375, 2490), dono o banheiro |
+| `VaoComPortaNaoEVao` | porta na parede de 50 mm | nenhum vão |
+| `TamanhoForaDaFaixaNaoEVao` | 95 × 120 e 700 × 520 mm | nenhum |
+| `DonoEOAmbienteDaParedeMaisFina` | paredes de 70 e de 100 mm entre o vão e dois ambientes | o da de 70 |
+| `EmpateDeParedeVaiParaQuemVeMais` | 90 e 100 mm; um vê 750, o outro 300 mm | o primeiro |
+| `EmpateCompletoTemDoisDonos` | 90 e 100 mm, os dois veem 750 mm | dois |
+| `ForaNuncaEDono` | fachada de 50 mm de um lado, banheiro com 100 do outro | o banheiro |
+| `PontoNaParedeVaiParaOAmbiente` | (1400, 2580), com o centro nele mesmo e com o centro em (1400, 2400) | (1400, 2530), no banheiro, nos dois |
+| `AparelhoDaVarandaNaoVaiParaTrasDaParede` | banheiro sem a parede sul; ponto (1400, 2600), centro (1400, 2400), outro ambiente atrás da parede norte | (1400, 2530), em `Fora` |
+| `PontoLongeDeTudoNaoTemAmbiente` | dentro de um bloco de 1 m | `Nenhum` |
+| `ElementoPerdidoLongeNaoAumentaAMalha` | parede a 5 km | o mesmo resultado, em menos de 2 s |
+| `GiradoDaOMesmo` | os de cima, a 30° e 90° e a 100 km da origem | os mesmos vãos e donos, a 1 mm |
+| `PainelQueNaoSeparaEBox` | painel a 900 mm do chuveiro, com passagem ao lado | sai dos vãos e entra como `Box` |
+| `PainelQueFechaSoOChuveiroEBox` | painéis fechando 900 × 900 mm em volta do chuveiro, sem porta | `Box` |
+| `JanelaDoBanheiroContinuaJanela` | painel na fachada, a 600 mm do chuveiro; painel entre dois ambientes com porta | nada muda |
+| `PainelLongeDoChuveiroNaoEOlhado` | a 1001 mm | nada muda |
+
+- [ ] **Step 2:** rodar o filtro. Esperado: falha de compilação.
+- [ ] **Step 3:** implementar. O cancelamento é conferido em cada etapa e a cada mil blocos.
+- [ ] **Step 4:** rodar o filtro. Esperado: tudo passa.
+- [ ] **Step 5:** suíte, API, arquitetura e commit `feat(shafts): ambientes, vãos fechados e vidro de box`.
+
+---
+
+## Entrega 3 — um lugar por aparelho
+
+### Task 8: O lugar de cada aparelho
+
+**Files:** Create `Aparelho.cs`, `LugarNoTipo.cs`, `PedidoPorAparelho.cs`, `LugaresDoAparelho.cs`, `AnalisePorAparelho.cs`; Modify `GeradorDeCandidatos.cs`, `ResultadoDaAnalise.cs`, `PendenciasDaAnalise.cs`; Test `AnalisePorAparelhoTests.cs`.
+
+**Interfaces**
+- Consumes: `CaminhoDaDescida`, `NaMelhorPosicao`, `TextoDaDescida` (T2, T3), `AmbientesDoPavimento` (T7).
+- Produces:
+
+```csharp
+public enum TipoDeAparelho { Chuveiro, Pia, Servico, Lavabo }
+public sealed class Aparelho   // Tipo, Numero, Pontos (em planta, já no ambiente), Clicado, Nome ("Chuveiro 4", "Serviço 1")
+public sealed class LugarNoTipo
+{
+    public string Nome { get; }                          // "Chuveiro 4", "Pia 2 e Serviço 1", "outro canto", "Meu ponto 1"
+    public IReadOnlyList<Aparelho> Aparelhos { get; }    // vazio em Meu ponto
+    public double? DistanciaMm { get; }                  // nula em Meu ponto
+    public bool SegundaLinha { get; }                    // vem logo depois da linha do aparelho
+    public bool VaoFechado { get; }
+    public string PertoDe { get; }                       // o chuveiro, no recolhido; nulo nos outros
+}
+public sealed class PedidoPorAparelho
+{
+    public PedidoPorAparelho(CaminhoDaDescida caminho, IReadOnlyList<(TipoDeAparelho Tipo, Ponto Ponto)> clicados,
+        double? larguraMm, double? profundidadeMm, int tubosDeEsgoto, int tubosDePluvial, IReadOnlyList<ShaftExistente> existentes,
+        IReadOnlyList<Ponto> pontosDoUsuario, AlturasInformadas alturas, IReadOnlyList<string> pendenciasDaLeitura,
+        IReadOnlyList<string> avisosDaLeitura);
+    // áreas, vagas e peças vêm no caminho
+}
+public static class AnalisePorAparelho
+{
+    public static ResultadoDaAnalise Executar(PedidoPorAparelho pedido, IProgress<double> progresso, CancellationToken cancelar);
+}
+// LocalAnalisado: último parâmetro, LugarNoTipo lugar = null.  ResultadoDaAnalise: último parâmetro, string resumo = null.
+// GeradorDeCandidatos
+internal IReadOnlyList<LocalDeShaft> Gerar(DimensoesDoShaft dimensoes, IReadOnlyList<Ponto> perto, double alcanceMm);  // só as faces ao alcance
+internal VerificacaoDoLocal VerificarNoTipo(LocalDeShaft local);
+```
+
+**Regras**
+- **Aparelhos lidos:** `Chuveiro`; `Pia`; `Tanque` e `Lavadora`, que formam serviço. O ponto é o meio do lado do corpo de menor distância com sinal a uma parede ou pilar; com lados empatados a 1 mm, a média dos pontos deles. Depois, `MaisProximo`, com o centro do corpo. Repetidos do mesmo tipo, ligados por menos de 300 mm, viram a média. Tanques e lavadoras do mesmo ambiente, ligados por até 1500 mm, são um serviço com vários pontos. O clicado entra como está, e o lido a menos de 300 mm dele, do mesmo tipo, sai.
+- **Número:** por tipo, X e depois Y, ao milímetro.
+- **Tubos:** `tubosDeEsgoto` com a rede do aparelho (chuveiro e lavabo `Esgoto`, pia `Gordura`, serviço `Servico`), o primeiro obrigatório; uma `Ventilacao`; `tubosDePluvial`. Todos DN 100, os outros `soSeCouber`, nesta ordem. `perto` é o ponto do aparelho mais próximo do shaft.
+- **Tamanho:** o inicial cresce ao centímetro até `ComprimentoMm` dos tubos de esgoto e de pluvial, mais o da ventilação quando algum pavimento do caminho tem aparelho. O digitado em que esgoto e pluvial não cabem é recusado: "Os tubos não cabem no shaft de 200 × 120 mm. O mínimo é 233,2 × 101,6 mm." Com um campo só digitado, o outro é o inicial.
+- **Vão:** entre os do ambiente do aparelho, com fundo de 101,6 mm ou mais e lugar para um tubo, a até 2000 mm do ponto; o mais próximo; no empate de 1 mm, o desempate do canto. O tamanho é o dele. O que está sobre área marcada, vaga ou escada não conta: é assim que o usuário diz que um vão é elevador ou duto. Das outras verificações do canto, nenhuma vale.
+- **Canto:** as posições de `Gerar` a até 3000 mm, do ponto ao retângulo, com uma ponta encostada, o centro no ambiente do aparelho e à vista de um dos pontos dele. Para cada face, lado encostado e posição da ponta, vale o maior tamanho que passa em `VerificarNoTipo`. À vista: o segmento não cruza `Apoios` que não é parede fina. Quinas ligadas por menos de 200 mm são uma só, e fica nela a que desce mais; depois, menos avisos, mais comprida, mais perto, mais à esquerda.
+- **`VerificarNoTipo`:** laje do piso e do teto, com a abertura avisando como hoje, e só os impedimentos do retângulo inteiro; a frente do vão com 20 mm a menos em cada ponta. O gerador é montado sem pavimento de baixo, sem existentes e com um DN 100.
+- **Ordem dos cantos:** sem louça do pavimento embaixo (bacia, lavatório, pia, tanque) primeiro; distância ao milímetro; desce mais; menos avisos; o da esquerda de quem olha do aparelho para o meio dos dois.
+- **Linhas de um aparelho:**
+  1. com vão, o vão; se ele não desce, o primeiro canto que desce vem embaixo, como segunda linha;
+  2. sem vão, o primeiro canto que desce; se havia um mais perto que não desce, ele vem embaixo, como segunda linha;
+  3. depois, uma segunda linha a mais: no serviço sem vão, o segundo canto da ordem; nos outros, e no vão, o melhor canto a até 1000 mm que desce mais que a primeira linha, ou o mesmo sem nenhum aviso quando ela tem;
+  4. se nenhum canto desce, só o mais perto dos cantos.
+  O aparelho sem nenhuma linha que desce conta em "Sem lugar".
+- **Avisos do lugar,** em `LocalAnalisado.Avisos`, antes dos do gerador: "vão fechado na arquitetura: confira se é shaft"; "vão dividido com o ambiente ao lado: confira"; "em cima de bacia 88: confira", também com bancada.
+- **Resumo:** "Lidos: 8 chuveiros, 4 pias. Clicados: 1 lavabo. Sem lugar: 0." Serviço: "2 áreas de serviço". Sem lidos, "Lidos: nenhum."
+- **Avisos do resultado:** por aparelho sem lugar, "Chuveiro 3: nenhum vão a até 2 m nem canto livre a até 3 m." ou "Chuveiro 3: nenhum canto desce. O mais perto: viga 7."; sem aparelho, "Nenhum chuveiro, pia, tanque nem lavadora foi lido neste pavimento. Escolha o tipo em Aparelhos e use Clicar aparelho."; os de solo e ventilação da Tarefa 4; sem nenhuma "sem tubo", "Nenhuma área sem tubo foi marcada: um lugar pode descer por dentro de elevador, antecâmara ou duto. Marque-os em Sem shaft e sem tubo."
+- **Pendências:** as de laje do teto, laje do piso, laje suposta, viga do piso e arquitetura do analisado, com os textos de hoje; a de arquitetura fala só dos locais: "os locais não foram conferidos contra eles". As de forro sem laje e de viga do teto são de rota e não entram. `PendenciasDaAnalise` passa a receber o pavimento, e não o pedido.
+
+- [ ] **Step 1: testes que falham**
+
+Torre, com um chuveiro de corpo 1300–1500 × 2350–2550, z 2000 a 2200, em cada tipo; um esgoto e um pluvial. "Quina NE" é (1750, 2550); "quina NO", (150, 2550).
+
+| Teste | Situação | Esperado |
+|---|---|---|
+| `ChuveiroRecebeOCantoMaisPerto` | — | "Chuveiro 1", 750 × 120 encostado na quina NE, distância 0, `ChegaAoFim`; resumo "Lidos: 1 chuveiro. Clicados: nenhum. Sem lugar: 0." |
+| `VaoFechadoVemAntesDoCanto` | o vão da Tarefa 7, no lugar da quina NE | `VaoFechado`, com o aviso dele |
+| `VaoDoVizinhoNaoServe` | vão com 100 mm para o banheiro e 70 mm para o ambiente ao lado | canto |
+| `VaoEmAreaMarcadaNaoConta` | o vão da Tarefa 7 dentro de uma área "Sem shaft"; dentro de uma "sem tubo" | canto, nos dois |
+| `VaoTomadoPorVigaMostraOCantoEmbaixo` | viga do piso do Tipo 3 sobre o vão inteiro | vão com "não desce"; segunda linha, o canto |
+| `VaoComLugarParaUmTuboDesceComEle` | vão de 160 × 160 | um tubo; `DeFora` com o pluvial |
+| `CantoTomadoPorVigaVemEmbaixo` | viga do piso sobre a quina NE inteira, nas duas paredes | lugar na quina NO; segunda linha na NE, "não desce" |
+| `NenhumCantoDesceContaSemLugar` | vigas em toda quina | uma linha, "Sem lugar: 1" e o aviso com a viga |
+| `NaoFicaEmFrenteAPorta` | chuveiro junto da porta | nenhuma linha na faixa de 600 mm |
+| `JanelaQueAvancaUmCentimetroNaoTira` | janela 400–1010 e 400–1025 na parede norte | o mesmo lugar; o de 750 mm da mesma quina, na parede leste |
+| `VidroDeBoxNaoTira` | peça `Box` na frente do canto | canto igual |
+| `CantoEmCimaDeBaciaVemDepois` | bacia na quina NE | lugar na NO |
+| `BancadaSoAvisa` | bancada na quina NE | lugar na NE, com o aviso |
+| `ParedeEscondeOCanto` | meia parede de piso a teto entre o chuveiro e a quina NE | outro canto |
+| `PontoDentroDaParedeAchaOsCantosDela` | corpo com o meio do lado 30 mm dentro da parede | o mesmo lugar de `ChuveiroRecebeOCantoMaisPerto` |
+| `EmpateDaOCantoDaEsquerda` | chuveiro no eixo do banheiro | o da esquerda de quem olha para a parede |
+| `OutroCantoQueDesceMaisApareceEmbaixo` | porta no Térreo na frente da quina NE; quina NO a 1000 e a 1001 mm | segunda linha; só uma |
+| `OutroCantoSemOAvisoApareceEmbaixo` | parede embaixo entrando 40 mm na NE | segunda linha na NO |
+| `ServicoSemVaoMostraDoisCantos` | tanque e lavadora a 1500 mm um do outro | "Serviço 1", dois cantos |
+| `TanqueELavadoraLongeSaoDois` | a 1501 mm | "Serviço 1" e "Serviço 2" |
+| `RepetidoContaUmaVez` | dois chuveiros a 299 e a 300 mm | um; dois |
+| `ShaftEncurtaAteCaber` | parede livre de 620 mm; de 380 | 600; sem canto ali |
+| `ShaftCresceParaQuatroTubos` | pia com três esgotos e um pluvial; com uma bacia no Primeiro | 460 × 120; 570 × 120 |
+| `TamanhoDigitadoPequenoERecusado` | 200 × 120 | o texto acima |
+| `AparelhoEmAmbienteAbertoSoRecebeCanto` | banheiro sem uma parede, com um vão ao lado | canto, sem `VaoFechado` |
+| `ClicadoVale` | lavabo e pia clicados num modelo sem peças | "Lavabo 1", "Pia 1", "Clicados: 1 pia, 1 lavabo." |
+| `SemAparelhoAListaFicaVazia` | nenhum | vazia, com o aviso |
+| `GiradoDaOMesmo` | todos, a 30° e 90°, comparados pela posição girada de volta | os mesmos lugares, tetos, motivos e medidas, a 1 mm |
+| `OrdemDaLeituraNaoMuda` | elementos, peças e cliques embaralhados | tudo igual |
+
+- [ ] **Step 2:** rodar o filtro. Esperado: falha de compilação.
+- [ ] **Step 3:** implementar.
+- [ ] **Step 4:** rodar o filtro. Esperado: tudo passa.
+- [ ] **Step 5:** suíte, API, arquitetura e commit `feat(shafts): um lugar para cada aparelho do tipo`.
+
+### Task 9: A lista do tipo e a inserção sem rota
+
+**Files:** Modify `AnalisePorAparelho.cs`, `ShaftAInserir.cs`, `TextoDeShafts.cs`, `Revit/Shafts/InsercaoDeShafts.cs`; Test `ListaDoTipoTests.cs`, `ShaftAInserirTests.cs`, `InsercaoDeShaftsTests.cs`.
+
+**Interfaces**
+- Consumes: Tarefa 8.
+- Produces:
+
+```csharp
+// ShaftAInserir.Preparar aceita o local sem rota quando ele tem Lugar.
+// TextoDeShafts
+public static string DoLocal(LocalAnalisado local);                      // "Chuveiro 4", "outro canto de Chuveiro 4", "Meu ponto 1"; sem Lugar, o texto de hoje
+public static string DasPrumadas(DescidaReta descida);                   // "Esgoto, DN 100; Ventilação, DN 100; Pluvial, DN 100"
+// InsercaoDeShafts
+internal static IReadOnlyList<ElementId> Inserir(Document doc, Level nivel, ElementId fase, IReadOnlyList<LocalAnalisado> locais,
+    IReadOnlyList<PrumadaDeEntrada> prumadas, ResultadoDaAnalise resultado);   // prumadas vazias no tipo: valem os tubos da linha
+```
+
+**Regras**
+- **Ordem:** chuveiros, pias, serviços, lavabos e Meu ponto; em cada um, o número; as segundas linhas logo abaixo da primeira. Sem limite de linhas.
+- **Mesmo lugar:** o mesmo vão, ou primeiras linhas com retângulos que se sobrepõem. Percorrendo na ordem, o aparelho entra na primeira linha com que divide o lugar. O nome junta todos: "Pia 2 e Serviço 1", "Pia 1, Pia 2 e Serviço 1". O retângulo e a distância são os do primeiro. A descida é refeita com `tubosDeEsgoto` para cada rede diferente, ventilação e pluvial. As segundas linhas continuam; as que não são do primeiro se chamam "outro canto de Serviço 1", e a que se sobrepõe à linha dividida sai.
+- **Recolhido:** pia e serviço lidos, sem vão e sem dividir a linha, a menos de 2500 mm da primeira linha de um chuveiro, ganham `PertoDe`, nas duas linhas, e vão para o fim. O mais perto dá o nome.
+- **Meu ponto:** "Meu ponto 1", na ordem do clique, por `DoUsuario`, com o tamanho digitado ou 750 × 120 e a verificação do tipo. Os tubos são os do chuveiro. O que não passa fica na lista com o motivo de hoje.
+- **Já inserido:** o lugar que se sobrepõe a um shaft Sugerido ou Aprovado recebe o código dele em `JaInserido`; com vários, o de maior área em comum. Não muda a escolha do lugar. O Descartado não conta.
+- **Inserir:** dois marcados com `Lugar` que se sobrepõem recusam tudo: "Pia 2 e Chuveiro 1 ficam no mesmo lugar. Desmarque um dos dois." Sem rota, Comprimento da rota, Vigas no caminho e Sobra de queda ficam em zero. Observações começa por "Sem rota: lugar de Chuveiro 4. Reto até o teto: Intermediário (janela 1234 na frente).", com as linhas de hoje depois; na segunda linha, "Sem rota: outro canto de Chuveiro 4."; em Meu ponto, "Sem rota: Meu ponto 1." Sem laje lida no teto e sem altura informada, a recusa é a da análise de hoje: "Nenhuma laje foi lida no teto do pavimento analisado. Informe a altura do piso acabado até a laje."
+
+- [ ] **Step 1: testes que falham**
+
+| Teste | Situação | Esperado |
+|---|---|---|
+| `OrdemDaLista` | dois de cada tipo, com segundas linhas e um Meu ponto | a ordem acima |
+| `PiaEServicoNoMesmoVaoDividemALinha` | vão com dois donos | "Pia 1 e Serviço 1"; gordura, serviço e pluvial |
+| `CantosSobrepostosDividemALinha` | pia a 300 mm do tanque | uma linha, com o retângulo da pia; "outro canto de Serviço 1" |
+| `MesmaRedeNaoRepeteOTubo` | duas pias no mesmo canto | um tubo de gordura |
+| `PiaPertoDoBanheiroFicaRecolhida` | 2499 e 2500 mm do lugar do chuveiro | `PertoDe` "Chuveiro 1", no fim; nulo |
+| `PiaComVaoProprioNaoERecolhida` | vão no ambiente dela | nulo |
+| `ClicadaNaoERecolhida` | pia clicada | nulo |
+| `MeuPontoTemADescida` | clique solto e clique junto da parede | "Meu ponto 1" e "Meu ponto 2", com descida |
+| `JaInseridoPorSobreposicao` | Sugerido com meia sobreposição; Aprovado; Descartado | código; código; nulo. As linhas são as mesmas |
+| `RepetirAAnaliseDaAMesmaLista` | os lugares inseridos voltam como existentes | os mesmos retângulos |
+| `LugarSemRotaPodeSerInserido` | uma linha do tipo | `Preparar` aceita; medidas em zero |
+| `MarcadosQueSeSobrepoemSaoRecusados` | duas linhas | o texto acima |
+| `ObservacoesDoTipo` | linha que para | o texto acima, com a peça sem a fonte |
+| `SemLajeNoTetoPedeAAltura` | teto não lido | a recusa de hoje, e nada inserido |
+
+- [ ] **Step 2:** rodar o filtro. Esperado: falha.
+- [ ] **Step 3:** implementar. `AnalisePorAparelho` coordena; a junção das linhas fica em `LinhasDoTipo.cs`.
+- [ ] **Step 4:** Core e add-in. Esperado: tudo passa.
+- [ ] **Step 5:** `SondaDeShaftsTests`, `rodar.ps1 -SomenteCompilar`, `tools/verificar.ps1` e commit `feat(shafts): lista do tipo e inserção sem rota`.
+
+### Task 10: O modo por aparelho na janela
+
+**Files:** Create `Janelas/{GrupoDeAparelhos,ListaDeLugares,ListaMarcavel}.cs`; Modify `Janelas/{JanelaShafts,AjustesDaJanela,EscolhasDoUsuario,ListaDeLocais,DetalhesDoResultado,BarraDaAnalise}.cs`, `Revit/Shafts/{SessaoShafts,PedidoDaSessao,EscolhaNaVista,CalculoDeShafts,PreviaShafts}.cs`; Test `JanelaShaftsTests.cs`, `CalculoDeShaftsTests.cs`.
+
+**Interfaces**
+- Consumes: Tarefas 6, 8 e 9.
+- Produces:
+
+```csharp
+internal enum AcaoDaJanelaShafts { /* as de hoje, */ ClicarAparelho, LimparAparelhos }
+internal abstract class ListaMarcavel : DockPanel       // Selecionado, TirarSelecao, Marcados, TemOQueMarcar, Quantidade, Mostrar(resultado)
+internal sealed class ListaDeLocais : ListaMarcavel     // a de hoje
+internal sealed class ListaDeLugares : ListaMarcavel
+// EscolhasDoUsuario: TipoDoAparelho, TubosDeEsgoto, TubosDePluvial, LarguraDigitadaMm, ProfundidadeDigitadaMm
+// EscolhaNaVista
+internal IReadOnlyList<(TipoDeAparelho Tipo, Ponto Ponto)> Aparelhos(ElementId nivel);   // só os clicados nesse nível
+// CalculoDeShafts
+internal bool Iniciar(Func<IProgress<double>, CancellationToken, ResultadoDaAnalise> conta, Action<ResultadoDaAnalise> guardar);
+```
+
+**Regras**
+- **Modo:** nenhuma prumada escolhida e saída informada. Sem nenhuma das duas, não analisa: "Escolha as prumadas ou, para achar um lugar por aparelho, informe onde o esgoto sai." No modo por aparelho, altura vazia não impede analisar.
+- **Grupo "Aparelhos"**, logo depois de "Esgoto sai em", visível só nesse modo: combo do tipo, "Clicar aparelho", "Limpar", o resumo do último resultado ou, antes dele, a contagem de clicados, e "Tubos por shaft", com Esgoto (1 a 4, começa em 1) e Pluvial (0 a 4, começa em 1).
+- **Clicar aparelho** pede pontos até Esc, na planta do nível analisado, e guarda tipo, ponto e nível.
+- **`ListaDeLugares`:** colunas de marca, Local, Distância, Reto até e Motivo. A segunda linha tem recuo. O já inserido e o que não desce não são marcáveis, e o Motivo do primeiro é "já inserido: SH-04". "não conferido" entra depois do valor, como hoje. Sem "Ordenar por". A caixa "Mostrar 3 perto de shaft de banheiro", que conta aparelhos, e não linhas, só existe quando há recolhidos, começa desmarcada e, marcada, mostra as linhas no fim, com "perto de Chuveiro 1" na dica. Esconder desmarca.
+- **Detalhes** da linha: os avisos do lugar e `TextoDaDescida.Detalhes`.
+- **Prévia:** a da Tarefa 6, com o ponto do aparelho em cruz.
+- O cálculo roda fora da thread da janela, com progresso e Cancelar, como hoje.
+
+- [ ] **Step 1: testes que falham**
+
+| Teste | Situação | Esperado |
+|---|---|---|
+| `OsQuatroModos` | com e sem prumada, com e sem saída | análise por aparelho; de hoje; de hoje com descida; o texto |
+| `GrupoSoAparecesNoModo` | escolher prumada com a saída informada | o grupo some e volta |
+| `AlturaVaziaNaoImpedeOTipo` | teto não lido | Analisar aceso no tipo, apagado na análise de hoje |
+| `TabelaDoTipo` | três linhas, com segunda linha e já inserido | textos das cinco colunas, marca e dica |
+| `RecolhidosAtrasDaCaixa` | dois aparelhos recolhidos, um deles com duas linhas | "Mostrar 2 perto de shaft de banheiro"; marcar mostra as três, e desmarcar as esconde |
+| `EsconderDesmarca` | marcar um recolhido e esconder | `Marcados` sem ele |
+| `TrocarDeModoTrocaATabela` | resultado do tipo e, depois, o de hoje | uma tabela de cada vez; seleção vazia |
+| `ClicadoDeOutroNivelNaoConta` | dois níveis | só os do analisado |
+| `TubosPorShaftVaoNoPedido` | 2 e 0 | os números nas escolhas; 0 em Esgoto não existe |
+| `CalculoRecebeAConta` | a de hoje e a por aparelho | progresso, cancelamento e recusa como hoje |
+| Os de hoje | Tab, leitor de tela, menor tela | passam nos dois modos |
+
+- [ ] **Step 2:** rodar os testes do add-in. Esperado: falha.
+- [ ] **Step 3:** implementar.
+- [ ] **Step 4:** add-in e Loader. Esperado: tudo passa. `RetrataAJanela` no modo por aparelho, com imagem aberta e conferida na menor tela e em 1920 × 1080.
+- [ ] **Step 5:** arquitetura e commit `feat(shafts): um lugar por aparelho na janela`.
+
+### Task 11: Estudo de referência e desempenho
+
+**Files:** Create `LugarNoTipoDeReferenciaTests.cs`, `DesempenhoDoTipoTests.cs`; Modify as classes do Core que a medida apontar; fora do git, `.local/shafts/tipo-*.json` e o `LEIA-ME.md` de lá.
+
+**Interfaces** — Consumes: `AnalisePorAparelho.Executar`. Produces: o esquema do arquivo do estudo, no `LEIA-ME.md` da pasta.
+
+O estudo é privado e pulado sem a pasta, como `EstudoDeReferenciaTests`. O arquivo traz níveis, elementos, vagas, áreas marcadas, chuveiros clicados, saída, tamanho e o esperado por chuveiro. As lajes entram como `LajeSuposta`, porque o projeto não tem estrutura. Quem coordena entrega o arquivo pronto.
+
+- [ ] **Step 1: testes**
+
+| Teste | Situação | Esperado |
+|---|---|---|
+| `OitoBanheirosComOsShaftsDaArquitetura` | 750 × 120, um esgoto e um pluvial | 3 chegam à saída, 3 param no teto do térreo, 2 no do intermediário; cada um no lugar e com o motivo do arquivo; resultado não conferido |
+| `OitoBanheirosSemOsShaftsDaArquitetura` | os fechamentos retirados | canto mais perto: 4, 2 e 2; melhor das duas linhas: 4, 4 e 0 |
+| `PlantaDeSetentaAparelhos` | torre de 15 pavimentos de 30 × 30 m, 70 aparelhos em 35 banheiros e cozinhas, estrutura e portas em todos | até 10 s |
+| `AnaliseDeHojeComQuinzePavimentos` | 12 prumadas, 6 vigas, saída 15 pavimentos abaixo | até 10 s |
+| `CancelarValeEmCadaEtapa` | cancelar em 0, 25, 50 e 75% do progresso | `OperationCanceledException` em até 1 s |
+
+- [ ] **Step 2:** rodar. Linha do estudo que difere do esperado é achado, e não ajuste de teste: conferir à mão e levar a quem coordena.
+- [ ] **Step 3:** se o tempo não fechar, medir por etapa e corrigir a que pesa, sem mudar resultado: os testes das Tarefas 2 a 9 continuam iguais.
+- [ ] **Step 4:** rodar o filtro três vezes, com a máquina livre, e anotar os tempos no relatório.
+- [ ] **Step 5:** suíte e commit `test(shafts): estudo do tipo e desempenho`.
+
+---
+
+## Entrega 4 — da prumada que parou à transição
+
+### Task 12: Levar para a transição e a ordem nova
+
+**Files:** Create `TubosDaTransicao.cs`, `Revit/Shafts/TransicaoDoShaft.cs`; Modify `AnaliseDeShafts.cs` (`Ordenar`), `Janelas/{JanelaShafts,NiveisEFontes,AjustesDaJanela}.cs`, `Revit/Shafts/{SessaoShafts,EscolhaNaVista,PedidoDaSessao}.cs`; Test `TubosDaTransicaoTests.cs`, `AnaliseDeShaftsTests.cs`, `JanelaShaftsTests.cs`.
+
+**Interfaces**
+- Consumes: `LocalAnalisado.Descida`, `EscolhaNaVista`, `NiveisEFontes`.
+- Produces:
+
+```csharp
+public sealed class TubosDaTransicao
+{
+    public static string MotivoParaNaoLevar(LocalAnalisado local);        // nulo quando dá para levar
+    public static TubosDaTransicao De(LocalAnalisado local);
+    public IReadOnlyList<TuboDaDescida> Tubos { get; }                    // com a ventilação só quando ela acompanha o pavimento da parada
+    public int Parou { get; }                                             // índice em Descida.Caminho.Pavimentos
+}
+internal enum AcaoDaJanelaShafts { /* as anteriores, */ LevarParaATransicao }
+// EscolhaNaVista: o ponto guarda também o diâmetro externo
+internal void TrocarPorPontos(IReadOnlyList<TuboDaDescida> tubos);        // apaga tubos, pontos e Meu ponto; os aparelhos clicados ficam
+```
+
+**Regras**
+- **Motivos do botão apagado**, na dica: nada selecionado, "Selecione na lista uma linha que parou num pavimento."; chega, "Este lugar chega reto à saída: não há transição."; "Este lugar não desce da laje do pavimento."; "A descida deste lugar não foi conferida."; sem descida, "Informe onde o esgoto sai e analise de novo."
+- **Níveis:** analisado, o pavimento em que parou; de cima, o anterior do caminho ou, no primeiro, o analisado de antes; de baixo, o seguinte ou, no último do caminho, o pavimento da saída, quando ela é um teto, e Nenhum no solo. A saída continua a mesma.
+- Apaga tamanho e alturas digitados, Meu ponto e Destino. Lista e prévia somem. As regiões "Sem shaft" ficam. A mensagem: "Abra uma planta de piso de Térreo e clique em Analisar."
+- Vale nas duas listas. Se a análise está desatualizada ou o modelo mudou, nada é trocado, e sai `AnaliseDesatualizada`.
+- **Ordem** (`Ordenar`), logo depois de `SobraMm < 0`: quem tem descida e não chega ao fim vem depois. Sem descida, nada muda. Só na análise de hoje.
+- Prumada presa em escada ou pilar: a regra de hoje, sem código novo.
+
+- [ ] **Step 1: testes que falham**
+
+| Teste | Situação | Esperado |
+|---|---|---|
+| `LevaOsTubosComRedeEDiametro` | linha dividida que para no Térreo | gordura, serviço e pluvial, 101,6 mm, nas posições da descida |
+| `VentilacaoVaiSeAindaHaAparelho` | bacia no pavimento da parada; só acima dele | com; sem |
+| `SoQuemParaPodeLevar` | as quatro situações, sem descida e nada selecionado | nulo só em `Para`; os textos acima |
+| `NiveisDaTransicao` | para no primeiro, no do meio e no último do caminho; saída em teto e no solo | os três níveis de cada caso |
+| `LevarLimpaOQueEraDoOutroPavimento` | tamanho, alturas, Meu ponto e Destino preenchidos | vazios; saída, papéis e áreas mantidos |
+| `AparelhosClicadosFicam` | levar e voltar ao nível do tipo | os mesmos clicados |
+| `LevarDepoisDeOModeloMudarPedeOutraAnalise` | `Mudou()` antes do clique | o texto de hoje; nenhuma escolha trocada |
+| `QuemChegaVemAntes` | dois que cabem no forro, o mais curto para embaixo | o que chega primeiro |
+| `ForroContinuaVindoAntesDaDescida` | um pede rebaixo e chega; outro cabe e para | o que cabe primeiro |
+| `OrdemDeHojeSemDescida` | os testes de ordem de hoje | iguais |
+| `CadeiaAteASaida` | torre com porta no Primeiro e pilar no Térreo: tipo, levar, analisar, levar, analisar | três análises, e a última chega à saída |
+
+- [ ] **Step 2:** rodar o filtro e os testes do add-in. Esperado: falha.
+- [ ] **Step 3:** implementar.
+- [ ] **Step 4:** Core, add-in e Loader. Esperado: tudo passa.
+- [ ] **Step 5:** `tools/verificar.ps1` e commit `feat(shafts): levar a prumada para a transição`.
+
+### Task 13: Guia, homologação e registro
+
+**Files:** Modify `docs/ANALISAR-SHAFTS.md`, `docs/HOMOLOGACAO.md`, `README.md`, `CHANGELOG.md` (em `## [Não lançado]`), `docs/superpowers/specs/2026-12-23-analise-de-shafts-design.md` (nota no topo que aponta para a de 25/12), `tests/nativo/shafts/LEIA-ME.md`.
+
+- [ ] **Step 1:** guia, com os quatro modos, os seis passos do Uso, o que para e o que avisa, os limites conhecidos da especificação e o que fazer em cada recusa. Todo texto de tela citado é conferido no código.
+- [ ] **Step 2:** roteiro do Revit em R10, em cópia descartável: leitura de 15 pavimentos com e sem as peças, com o tempo do log; Cancelar no meio; categoria e nome em que chuveiro, pia e box chegam no vínculo; nome do tipo nas arquiteturas do Archicad; o painel a até 1 m; "Recarregar mais recente"; área desenhada na planta de baixo; prévia em três pavimentos; inserir do tipo; levar duas vezes; Ctrl+Z.
+- [ ] **Step 3:** `CHANGELOG`, README e contagens da API.
+- [ ] **Step 4:** `tools/verificar.ps1`. Esperado: tudo passa. Busca nos arquivos do ramo por nome de cliente, de marca, de escritório e por caminho de perfil: nada.
+- [ ] **Step 5:** commit `docs(shafts): lugar no tipo e prumada reta`.
+
+## Fora deste plano
+
+O que a especificação põe em "Fica para depois"; a família `.rfa` e o ícone; rodar qualquer coisa no Revit; empacotar, instalar e publicar.
