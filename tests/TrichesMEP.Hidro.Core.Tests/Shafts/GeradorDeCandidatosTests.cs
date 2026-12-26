@@ -1175,6 +1175,15 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             AssertLivre(NoAmbienteDe(GeradorCom(Vao(2110, 1950, 2910, 2050, aoLongoDeY))));
         }
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void APontaDoVaoTambemDescarta(bool aoLongoDeY)
+        {
+            // o local só pega os últimos 5 mm da largura do vão: na análise de hoje, a frente não recua nas pontas
+            AssertDescarte(MotivoDeDescarte.PortaOuJanela, "J1", NoAmbienteDe(GeradorCom(Vao(2100, 2200, 2900, 2300, aoLongoDeY))));
+        }
+
         [Fact]
         public void VerticeAlinhadoNaoMudaAFrenteDoVao()
         {

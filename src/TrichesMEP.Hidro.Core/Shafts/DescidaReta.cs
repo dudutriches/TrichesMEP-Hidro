@@ -90,7 +90,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         }
 
         private static bool ForaDaLaje(LocalDeShaft shaft, PavimentoLido pavimento) =>
-            pavimento.LajesDoPiso.Count > 0 && !pavimento.SobreOPiso(shaft.Retangulo, aberturaConta: true);
+            pavimento.LajesDoPiso.Count > 0 && !pavimento.SobreOPiso(
+                shaft.Recuado(GeradorDeCandidatos.RecuoDeContatoMm, GeradorDeCandidatos.RecuoDeContatoMm), aberturaConta: true);
 
         /// <summary>Até o mais baixo do caminho com aparelho a até 3 m do shaft. A bancada e o vidro de box não são aparelhos.</summary>
         private static int PavimentosComVentilacao(LocalDeShaft shaft, CaminhoDaDescida caminho)

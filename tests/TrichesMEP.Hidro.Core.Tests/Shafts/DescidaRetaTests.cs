@@ -173,6 +173,13 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void OCantoDoQuadradoTambemConta()
+        {
+            // a vaga só pega 0,8 mm do canto do quadrado do tubo, que vai até (1040,2; 2430,2)
+            AssertPara(Conferir(Torre.ComVaga(Terreo, Regiao(1000, 2400, 1041, 2431))), Terreo, 3, MotivoDaDescida.Vaga, null);
+        }
+
+        [Fact]
         public void LoucaPara()
         {
             foreach (var (tipo, peca) in new[]
@@ -222,6 +229,18 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void ElementoSemReferenciaSaiSemNome()
+        {
+            foreach (string referencia in new[] { null, "" })
+            {
+                var parede = new Prisma(referencia, CategoriaDoPrisma.ParedeEstrutural, Regiao(700, 2000, 1300, 2700), 0, 2850);
+                AssertPara(Conferir(Torre.Com(Terreo, parede)), Terreo, 3, MotivoDaDescida.Estrutura, referencia);
+                var bacia = new PecaLida(TipoDePeca.Bacia, Regiao(1000, 2100, 1300, 2540), 0, 800, referencia);
+                AssertPara(Conferir(Torre.Com(Terreo, bacia)), Terreo, 3, MotivoDaDescida.Louca, referencia);
+            }
+        }
+
+        [Fact]
         public void VigaDaLajeDeCimaAvisaUmaVez()
         {
             // para o Térreo, ela é do teto
@@ -243,6 +262,10 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             AssertChega(Conferir(Torre.Com(Terreo, VigaDoPiso(1050.2))), "PoucaFolga, viga 7 (EST), 0.0, Térreo");
             AssertChega(Conferir(Torre.Com(Terreo, VigaDoPiso(1019.2))));
             AssertChega(Conferir(Torre.Com(Terreo, Parede(969.2, 1069.2))));
+            AssertChega(Conferir(Torre.Com(Terreo, Parede(969.4, 1069.4))), "DentroDaParede, parede 40 (ARQ), 20.2, Térreo");
+            // 60 mm da ponta do vão: a frente começa em 1200, e a borda do quadrado fica 0,2 mm depois e 0,2 mm antes
+            AssertPara(Conferir(Torre.Com(Terreo, Vao(1140, 1740)), 1140.4), Terreo, 3, MotivoDaDescida.Porta, "porta 30 (ARQ)");
+            AssertChega(Conferir(Torre.Com(Terreo, Vao(1140, 1740)), 1140));
         }
 
         [Fact]
@@ -315,14 +338,14 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         {
             Prisma LajeDe(double x0, double y0, double x1, double y1) => Elemento(CategoriaDoPrisma.Laje, 1, x0, y0, x1, y1, -150, 0);
             AssertChega(Conferir(Torre.Com(Terreo, LajeDe(0, 0, 10000, 2400))), "ForaDaLaje, Térreo");
-            // a faixa de menos de 50 mm junto à borda conta como laje, de qualquer lado do shaft
+            // a faixa de menos de 50 mm junto à borda conta como laje, de qualquer lado do shaft, medido 1 mm para dentro
             Prisma[] AcabandoA(double mm) => new[]
             {
                 LajeDe(1000 + mm, 0, 10000, 8000), LajeDe(0, 2430 + mm, 10000, 8000), LajeDe(0, 0, 1750 - mm, 8000),
                 LajeDe(0, 0, 10000, 2550 - mm),
             };
-            foreach (Prisma laje in AcabandoA(49)) AssertChega(Conferir(Torre.Com(Terreo, laje)));
-            foreach (Prisma laje in AcabandoA(50)) AssertChega(Conferir(Torre.Com(Terreo, laje)), "ForaDaLaje, Térreo");
+            foreach (Prisma laje in AcabandoA(50)) AssertChega(Conferir(Torre.Com(Terreo, laje)));
+            foreach (Prisma laje in AcabandoA(51)) AssertChega(Conferir(Torre.Com(Terreo, laje)), "ForaDaLaje, Térreo");
             AssertChega(Conferir(Torre.Com(Terreo, Laje(PredioFicticio.Retangulo(900, 2300, 1800, 2700)))));
             // sem laje lida não há borda, mesmo com o piso acabado longe do shaft
             Prisma pisoAcabado = Elemento(CategoriaDoPrisma.Piso, 3, 5000, 5000, 6000, 6000, -50, 0);
@@ -536,6 +559,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [InlineData(0, 1e8, 1e8)] // 100 km
         [InlineData(17, 1e8, -1e8)]
         [InlineData(0, -100, -490)] // o tubo de X = 1100 no canto de quatro células do índice
+        [InlineData(45, 0, -295.046)] // o canto do quadrado do tubo 84,6 mm ao sul dele, do outro lado da borda da célula
         public void GiradoDaOMesmo(double graus, double paraLesteMm, double paraNorteMm)
         {
             _mover = ponto =>

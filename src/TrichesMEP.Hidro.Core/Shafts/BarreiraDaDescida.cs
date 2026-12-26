@@ -12,7 +12,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
     /// os pavimentos do caminho, cada um com a laje de piso dele.</summary>
     internal sealed class BarreiraDaDescida
     {
-        private const double MargemMm = 9; // em volta do tubo, nas peças em que não importa quanto ele entra
+        // Em volta do tubo, nas peças em que não importa quanto ele entra. Com o toque de 0,1 mm da conta de sobrepor, vale até 9,1 mm.
+        private const double MargemMm = 9;
         private const double EntradaNaParedeMm = 20; // até aqui, o tubo só pega o acabamento
 
         private readonly RegioesDaBarreira _regioes;
@@ -200,7 +201,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         }
 
         // Do nome do leitor ao da descida: "Porta ou janela 30 (ARQ)" vira "porta 30 (ARQ)", e "Viga 7 (EST)", "viga 7 (EST)".
-        private static string Nome(string referencia, string daPeca = null) => daPeca != null
-            ? NomeNaReferencia.Replace(referencia, daPeca + " ") : char.ToLowerInvariant(referencia[0]) + referencia.Substring(1);
+        private static string Nome(string referencia, string daPeca = null) => string.IsNullOrEmpty(referencia) ? referencia
+            : daPeca != null ? NomeNaReferencia.Replace(referencia, daPeca + " ")
+            : char.ToLowerInvariant(referencia[0]) + referencia.Substring(1);
     }
 }
