@@ -8,7 +8,7 @@ using Autodesk.Revit.DB;
 using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.Shafts;
 
-// A chamada da leitura e os casos de laje, viga, forro, vaga e parede empilhada.
+// A chamada da leitura e os casos de laje, viga, forro, vaga, parede empilhada, dois pavimentos e peças.
 internal static partial class Ensaio
 {
     /// <summary>O pavimento de ensaio: o nível, o de cima e a planta que diz a fase.</summary>
@@ -36,21 +36,29 @@ internal static partial class Ensaio
 
     private static Phase UltimaFase(Document doc) { return doc.Phases.Cast<Phase>().Last(); }
 
-    /// <summary>O que a leitura devolveu. Os tipos dela são internos do add-in: os nomes das propriedades só aparecem aqui.
-    /// </summary>
+    /// <summary>O que a leitura devolveu de um pavimento, com as notas de todos os que ela leu. Os tipos dela são internos do add-in:
+    /// os nomes das propriedades só aparecem aqui e em <see cref="LerJuntos"/>.</summary>
     private sealed class Leitura
     {
         internal readonly PavimentoLido Pavimento;
         internal readonly IReadOnlyList<RegiaoEmPlanta> Vagas;
-        internal readonly IReadOnlyList<string> Pendencias, Avisos;
+        internal readonly IReadOnlyList<PecaLida> Pecas;
+        internal readonly IReadOnlyList<string> Paineis, Pendencias, Avisos;
 
-        internal Leitura(object lida)
+        internal Leitura(object lido, object todos)
         {
-            Func<string, object> valor = nome => lida.GetType().GetProperty(nome, Instancia).GetValue(lida, null);
-            Pavimento = (PavimentoLido)valor("Pavimento");
-            Vagas = (IReadOnlyList<RegiaoEmPlanta>)valor("Vagas");
-            Pendencias = (IReadOnlyList<string>)valor("Pendencias");
-            Avisos = (IReadOnlyList<string>)valor("Avisos");
+            Pavimento = (PavimentoLido)Valor(lido, "Pavimento");
+            Vagas = (IReadOnlyList<RegiaoEmPlanta>)Valor(lido, "Vagas");
+            Pecas = (IReadOnlyList<PecaLida>)Valor(lido, "Pecas");
+            Paineis = (IReadOnlyList<string>)Valor(lido, "Paineis");
+            Pendencias = (IReadOnlyList<string>)Valor(todos, "Pendencias");
+            Avisos = (IReadOnlyList<string>)Valor(todos, "Avisos");
+        }
+
+        /// <summary>Cada prisma numa linha, na ordem das referências.</summary>
+        internal IReadOnlyList<string> Prismas()
+        {
+            return Pavimento.Elementos.Select(p => p.Referencia + " (" + p.Categoria + "): " + Caixa.De(new[] { p })).ToList();
         }
 
         /// <summary>Os prismas do elemento. O id dele está na referência, como em "Parede 10, parte 2".</summary>
@@ -60,26 +68,45 @@ internal static partial class Ensaio
         }
     }
 
-    /// <summary>Lê o pavimento, com o mesmo papel em todas as fontes, e põe no recibo tudo o que veio.</summary>
+    private static object Valor(object lida, string propriedade)
+    {
+        return lida.GetType().GetProperty(propriedade, Instancia).GetValue(lida, null);
+    }
+
     private static Leitura Ler(Andar andar, PapelDaFonte papel, Action<string> informar = null,
         CancellationToken cancelar = default(CancellationToken))
     {
+        return LerJuntos(new[] { andar }, papel, informar, cancelar)[0];
+    }
+
+    /// <summary>Lê os pavimentos numa passada, na fase da planta do primeiro e com o mesmo papel em todas as fontes, e põe no recibo
+    /// tudo o que veio.</summary>
+    private static IReadOnlyList<Leitura> LerJuntos(IReadOnlyList<Andar> andares, PapelDaFonte papel,
+        Action<string> informar = null, CancellationToken cancelar = default(CancellationToken))
+    {
+        ViewPlan planta = andares[0].Planta;
         MethodInfo listar = _hidro.GetType(Shafts + "FontesDoModelo", true).GetMethod("Ler", Estatico);
         MethodInfo ler = _hidro.GetType(Shafts + "ColetorDoPavimento", true).GetMethod("Ler", Estatico);
         Type fonteEPapel = ler.GetParameters()[0].ParameterType.GetGenericArguments()[0]; // (FonteDoModelo, PapelDaFonte)
         var fontes = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(fonteEPapel));
-        foreach (object fonte in (IEnumerable)listar.Invoke(null, new object[] { andar.Planta.Document, andar.Planta }))
+        foreach (object fonte in (IEnumerable)listar.Invoke(null, new object[] { planta.Document, planta }))
             fontes.Add(Activator.CreateInstance(fonteEPapel, fonte, papel));
-        var lida = new Leitura(ler.Invoke(null, new object[] { fontes, andar.Nivel, andar.Acima, informar, cancelar }));
-        _leituras.Add(new
-        {
-            nivelMm = Numero(lida.Pavimento.NivelMm), nivelAcimaMm = Numero(lida.Pavimento.NivelAcimaMm),
-            prismas = lida.Pavimento.Elementos
-                .Select(p => p.Referencia + " (" + p.Categoria + "): " + Caixa.De(new[] { p })).ToList(),
-            vagas = lida.Vagas.Count, pendencias = lida.Pendencias, avisos = lida.Avisos
-        });
-        return lida;
+        List<ValueTuple<Level, Level>> niveis = andares.Select(andar => ValueTuple.Create(andar.Nivel, andar.Acima)).ToList();
+        object todos = ler.Invoke(null, new object[] { fontes, niveis, informar, cancelar });
+        List<Leitura> lidas =
+            ((IEnumerable)Valor(todos, "Pavimentos")).Cast<object>().Select(lido => new Leitura(lido, todos)).ToList();
+        foreach (Leitura lida in lidas)
+            _leituras.Add(new
+            {
+                nivelMm = Numero(lida.Pavimento.NivelMm), nivelAcimaMm = Numero(lida.Pavimento.NivelAcimaMm),
+                prismas = lida.Prismas(), vagas = lida.Vagas.Count,
+                pecas = lida.Pecas.Select(peca => peca.Referencia + ": " + Onde(peca)).ToList(), paineis = lida.Paineis,
+                pendencias = lida.Pendencias, avisos = lida.Avisos
+            });
+        return lidas;
     }
+
+    private static Caixa Onde(PecaLida peca) { return Caixa.De(peca.Corpo.Contorno, peca.FundoMm, peca.TopoMm); }
 
     private static void LajesEmDoisNiveis(Document doc)
     {
@@ -274,5 +301,79 @@ internal static partial class Ensaio
         Perto(lida.Pavimento.Elementos.Min(p => p.FundoMm), NivelMm, "pé da parede");
         Perto(lida.Pavimento.Elementos.Max(p => p.TopoMm), AcimaMm, "topo da parede");
         SemNotas(lida);
+    }
+
+    private static void DoisPavimentos(Document doc)
+    {
+        Andar deBaixo = CriarAndar(doc);
+        var deCima = new Andar { Nivel = deBaixo.Acima, Acima = CriarNivel(doc, AcimaMm + 3000), Planta = deBaixo.Planta };
+        var paredes = new List<ElementId>();
+        Montar(doc, delegate
+        {
+            // Os dois leem de 600 mm abaixo a 600 mm acima do nível entre eles. Cada viga para a 10 mm de um desses limites.
+            Action<string, double, double> viga = (nome, fundoMm, topoMm) => Forma(doc, nome,
+                BuiltInCategory.OST_StructuralFraming, new Caixa(0, 6000, 0, 200, fundoMm, topoMm).Corpo());
+            viga("viga só do de baixo", 14000, AcimaMm - 610);
+            viga("viga dos dois, pelo topo", 14000, AcimaMm - 590);
+            viga("viga dos dois, pelo fundo", AcimaMm + 590, 16000);
+            viga("viga só do de cima", AcimaMm + 610, 16000);
+            foreach (double nivelMm in new[] { NivelMm, AcimaMm })
+            {
+                Forma(doc, "vaga", BuiltInCategory.OST_Parking,
+                    new Caixa(0, 2500, 1000, 6000, nivelMm, nivelMm + 10).Corpo());
+                paredes.Add(Forma(doc, "parede", BuiltInCategory.OST_Walls,
+                    new Caixa(0, 5000, 7000, 7150, nivelMm + 700, nivelMm + 2000).Corpo()).Id);
+            }
+        });
+        Andar[] andares = { deCima, deBaixo };
+        IReadOnlyList<Leitura> lidas = LerJuntos(andares, PapelDaFonte.ArqEEst);
+        Igual(lidas.Count, andares.Length, "pavimentos");
+        for (int i = 0; i < andares.Length; i++)
+        {
+            string onde = ", do pavimento " + (i + 1);
+            Igual(lidas[i].Pavimento.Da(CategoriaDoPrisma.Viga).Count, 3, "vigas" + onde);
+            Igual(lidas[i].Vagas.Count, 1, "áreas de vaga" + onde);
+            Igual(string.Join("; ", lidas[i].Prismas()), string.Join("; ", Ler(andares[i], PapelDaFonte.ArqEEst).Prismas()),
+                "prismas, comparados com os de cada um lido sozinho" + onde);
+        }
+        UmaNota(lidas[0].Pendencias, ParedesCaladas, paredes, "pendências");
+        SemTextos(lidas[0].Avisos, "avisos");
+    }
+
+    private static void PecasPeloNome(Document doc)
+    {
+        Andar andar = CriarAndar(doc);
+        var pecas = new Dictionary<TipoDePeca, Caixa>
+        {
+            { TipoDePeca.Lavatorio, new Caixa(0, 500, 0, 400, NivelMm + 800, NivelMm + 950) },
+            { TipoDePeca.Tanque, new Caixa(1000, 1600, 0, 500, NivelMm + 200, NivelMm + 900) },
+            { TipoDePeca.Box, new Caixa(2000, 2800, 0, 10, NivelMm, NivelMm + 1900) }
+        };
+        ElementId painel = null, suporte = null;
+        Montar(doc, delegate
+        {
+            ComTipo(doc, "Lavatório", BuiltInCategory.OST_PlumbingFixtures, pecas[TipoDePeca.Lavatorio]);
+            ComTipo(doc, "Tanque", BuiltInCategory.OST_GenericModel, pecas[TipoDePeca.Tanque]);
+            ComTipo(doc, "Porta de box", BuiltInCategory.OST_Doors, pecas[TipoDePeca.Box]);
+            var outra = new Caixa(4000, 5000, 0, 10, NivelMm, NivelMm + 1900);
+            painel = ComTipo(doc, "Painel de vidro", BuiltInCategory.OST_CurtainWallPanels, outra);
+            suporte = ComTipo(doc, "Suporte", BuiltInCategory.OST_GenericModel, outra);
+            ComTipo(doc, "Cadeira", BuiltInCategory.OST_Furniture, outra);
+        });
+        Leitura lida = Ler(andar, PapelDaFonte.ArqEEst);
+        Igual(lida.Pecas.Count, pecas.Count, "peças ao todo, sem o suporte nem a cadeira");
+        foreach (PecaLida peca in lida.Pecas) MesmaCaixa(Onde(peca), pecas[peca.Tipo], peca.Referencia);
+        Igual(lida.Pavimento.Elementos.Count, 1, "prismas ao todo, sem nenhum de peça");
+        Igual(string.Join("; ", lida.Paineis), string.Join("; ", lida.Do(painel).Select(p => p.Referencia)), "painéis");
+        UmaNota(lida.Avisos, "não lê modelo genérico", new[] { suporte }, "avisos");
+        SemTextos(lida.Pendencias, "pendências");
+    }
+
+    /// <summary>Sem família nem IFC, é o nome do tipo que diz que peça a forma é.</summary>
+    private static ElementId ComTipo(Document doc, string tipo, BuiltInCategory categoria, Caixa onde)
+    {
+        DirectShape forma = Forma(doc, tipo, categoria, onde.Corpo());
+        forma.SetTypeId(DirectShapeType.Create(doc, tipo, new ElementId(categoria)).Id);
+        return forma.Id;
     }
 }

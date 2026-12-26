@@ -8,9 +8,9 @@ using TrichesMEP.Hidro.Janelas;
 
 namespace TrichesMEP.Hidro.Revit.Shafts
 {
-    /// <summary>Lê o modelo, mostra na janela o que leu e monta o pedido da análise. Uma leitura serve enquanto o modelo, os
-    /// níveis e os papéis forem os mesmos; tubos, regiões e shafts são relidos a cada pedido. Só roda no contexto da API.
-    /// </summary>
+    /// <summary>Lê o modelo, mostra na janela o que leu e monta o pedido da análise. Uma leitura serve enquanto o modelo e os papéis
+    /// forem os mesmos e os níveis estiverem entre os lidos; tubos, regiões e shafts são relidos a cada pedido. Só roda no contexto da
+    /// API.</summary>
     internal sealed class PedidoDaSessao
     {
         private readonly Document _doc;
@@ -20,8 +20,8 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         private readonly List<string> _saidas = new List<string>(); // das escolhas, até a análise que as leva nos avisos
         private IReadOnlyList<FonteDoModelo> _fontes;
         private IReadOnlyList<PapelDaFonte> _sugeridos;
-        private Leitura _leitura; // nula antes da primeira, na cancelada e depois de o modelo mudar
-        private Leitura _doPedido; // a do último pedido montado
+        private LeituraDaSessao _leitura; // nula antes da primeira, na cancelada e depois de o modelo mudar
+        private LeituraDaSessao _doPedido; // a do último pedido montado
 
         /// <param name="planta">A planta em que a sessão abriu: a fase de toda leitura é a dela.</param>
         internal PedidoDaSessao(Document doc, ElementId planta, JanelaShafts janela, EscolhaNaVista escolha)
@@ -55,12 +55,14 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         internal void Ler()
         {
             var niveis = NiveisEscolhidos(Escolhas);
+            IReadOnlyList<(Level Nivel, Level Acima)> pavimentos = Pavimentos(niveis);
             IReadOnlyList<(FonteDoModelo Fonte, PapelDaFonte Papel)> fontes = Fontes();
-            if (_leitura == null || !_leitura.Serve(niveis, fontes))
+            if (_leitura == null || !_leitura.Serve(pavimentos, fontes))
             {
                 Esquecer(); // cancelada, não sobra nenhuma
-                _leitura = LerDoModelo(niveis, fontes);
+                _leitura = LerDoModelo(niveis, pavimentos, fontes);
             }
+            _leitura = _leitura.Para(niveis);
             _janela.MostrarAlturas(_leitura.AlturasDoAnalisado, _leitura.AlturasDoAbaixo);
             MostrarEscolhas();
         }
@@ -83,7 +85,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                 escolhas.AlturasDoAnalisado, escolhas.AlturasDoAbaixo, prumadas, escolhas.Dimensoes, escolhas.DescidaDaCurvaMm,
                 _escolha.Regioes(PapelDaRegiao.SemShaft).Concat(Vagas()).ToList(), _escolha.Regioes(PapelDaRegiao.SemTubo),
                 _escolha.Regioes(PapelDaRegiao.Destino), FamiliaShaft.Existentes(_doc, _leitura.Analisado), _escolha.MeusPontos,
-                _leitura.Pendencias.ToList(), _leitura.Avisos.Concat(avisosDasPrumadas).Concat(_saidas).ToList());
+                _leitura.Pendencias, _leitura.Avisos.Concat(avisosDasPrumadas).Concat(_saidas).ToList());
             _saidas.Clear();
             _doPedido = _leitura;
             return (pedido, _leitura.Analisado.Id, _leitura.Abaixo?.Id);
@@ -92,7 +94,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         /// <summary>Se o modelo ainda é o do último pedido. Não é quando outra leitura tomou o lugar da dele, nem quando um vínculo
         /// foi recarregado ou descarregado, do que o Revit não avisa a sessão.</summary>
         internal bool AindaVale() => _leitura != null && ReferenceEquals(_leitura, _doPedido) &&
-            MesmasFontes(FontesDoModelo.Ler(_doc, Planta), _leitura.Fontes);
+            LeituraDaSessao.MesmasFontes(FontesDoModelo.Ler(_doc, Planta), _leitura.Fontes);
 
         /// <summary>Mostra na janela o que está escolhido, depois de tirar o que não existe mais, e a mensagem com as pendências
         /// da leitura guardada e o que saiu.</summary>
@@ -143,6 +145,13 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             return (analisado, acima, abaixo);
         }
 
+        private static IReadOnlyList<(Level Nivel, Level Acima)> Pavimentos((Level Analisado, Level Acima, Level Abaixo) niveis)
+        {
+            var pavimentos = new List<(Level, Level)> { (niveis.Analisado, niveis.Acima) };
+            if (niveis.Abaixo != null) pavimentos.Add((niveis.Abaixo, niveis.Analisado));
+            return pavimentos;
+        }
+
         // Todos os do projeto, em ordem de cota.
         private List<Level> Niveis()
         {
@@ -158,7 +167,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         private IReadOnlyList<(FonteDoModelo Fonte, PapelDaFonte Papel)> Fontes()
         {
             IReadOnlyList<FonteDoModelo> fontes = FontesDoModelo.Ler(_doc, Planta);
-            if (!MesmasFontes(fontes, _fontes)) MostrarFontes(fontes);
+            if (!LeituraDaSessao.MesmasFontes(fontes, _fontes)) MostrarFontes(fontes);
             IReadOnlyDictionary<string, PapelDaFonte> papeis = Escolhas.Papeis;
             return fontes.Select((fonte, i) =>
                 (fonte, papeis.TryGetValue(fonte.Id, out PapelDaFonte papel) ? papel : _sugeridos[i])).ToList();
@@ -175,26 +184,15 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                 .Select(f => (f.Fonte.Id, f.Fonte.Carregada ? f.Nome : f.Nome + " (descarregado)", f.Sugerido)).ToList());
         }
 
-        private static bool MesmasFontes(IReadOnlyList<FonteDoModelo> agora, IReadOnlyList<FonteDoModelo> antes) =>
-            agora.Count == antes.Count && agora.Zip(antes, MesmaFonte).All(igual => igual);
-
-        // O vínculo recarregado volta com outro documento, e o de antes deixa de valer.
-        private static bool MesmaFonte(FonteDoModelo agora, FonteDoModelo antes) => agora.Id == antes.Id &&
-            agora.Carregada == antes.Carregada &&
-            (!agora.Carregada || (antes.Documento.IsValidObject && antes.Documento.Equals(agora.Documento)));
-
-        private static Leitura LerDoModelo((Level Analisado, Level Acima, Level Abaixo) niveis,
-            IReadOnlyList<(FonteDoModelo Fonte, PapelDaFonte Papel)> fontes)
+        private static LeituraDaSessao LerDoModelo((Level Analisado, Level Acima, Level Abaixo) niveis,
+            IReadOnlyList<(Level Nivel, Level Acima)> pavimentos, IReadOnlyList<(FonteDoModelo Fonte, PapelDaFonte Papel)> fontes)
         {
             // A leitura congela o Revit: o progresso roda em outra thread, com o Cancelar.
             using (var progresso = new ProgressoOperacao("TrichesMEP Hidro — Analisar Shafts"))
             {
-                LeituraDoPavimento DoPavimento(Level nivel, Level acima) => ColetorDoPavimento.Ler(fontes, nivel, acima,
-                    texto => progresso.Informar($"{nivel.Name}\n{texto}"), progresso.Token);
-                LeituraDoPavimento doAnalisado = DoPavimento(niveis.Analisado, niveis.Acima);
-                LeituraDoPavimento doAbaixo = niveis.Abaixo == null ? null : DoPavimento(niveis.Abaixo, niveis.Analisado);
+                LeituraDosPavimentos lidos = ColetorDoPavimento.Ler(fontes, pavimentos, progresso.Informar, progresso.Token);
                 progresso.Informar("Medindo as alturas…");
-                var leitura = new Leitura(niveis, fontes, doAnalisado, doAbaixo);
+                var leitura = new LeituraDaSessao(niveis, pavimentos, fontes, lidos);
                 progresso.Token.ThrowIfCancellationRequested();
                 return leitura;
             }
@@ -208,39 +206,6 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             bool comDestino = _escolha.Quantas(PapelDaRegiao.Destino) > 0;
             return comDestino || _leitura.DoAbaixo == null ? _leitura.DoAnalisado.Vagas
                 : _leitura.DoAnalisado.Vagas.Concat(_leitura.DoAbaixo.Vagas).ToList();
-        }
-
-        /// <summary>Um pavimento e o de baixo, lidos do modelo, com as alturas lidas, sem as que o usuário informa.</summary>
-        private sealed class Leitura
-        {
-            internal readonly Level Analisado, Acima, Abaixo;
-            internal readonly LeituraDoPavimento DoAnalisado, DoAbaixo;
-            internal readonly AlturasDoPavimento AlturasDoAnalisado, AlturasDoAbaixo;
-            private readonly IReadOnlyList<(FonteDoModelo Fonte, PapelDaFonte Papel)> _fontes;
-
-            internal Leitura((Level Analisado, Level Acima, Level Abaixo) niveis,
-                IReadOnlyList<(FonteDoModelo Fonte, PapelDaFonte Papel)> fontes, LeituraDoPavimento doAnalisado,
-                LeituraDoPavimento doAbaixo)
-            {
-                (Analisado, Acima, Abaixo) = niveis;
-                _fontes = fontes;
-                DoAnalisado = doAnalisado; DoAbaixo = doAbaixo;
-                AlturasDoAnalisado = new AlturasDoPavimento(doAnalisado.Pavimento, AlturasInformadas.Nenhuma);
-                AlturasDoAbaixo = doAbaixo == null ? null : new AlturasDoPavimento(doAbaixo.Pavimento, AlturasInformadas.Nenhuma);
-            }
-
-            internal IReadOnlyList<FonteDoModelo> Fontes => _fontes.Select(par => par.Fonte).ToList();
-            internal IEnumerable<string> Pendencias => DosDois(leitura => leitura.Pendencias);
-            internal IEnumerable<string> Avisos => DosDois(leitura => leitura.Avisos);
-
-            internal bool Serve((Level Analisado, Level Acima, Level Abaixo) niveis,
-                IReadOnlyList<(FonteDoModelo Fonte, PapelDaFonte Papel)> fontes) =>
-                Analisado.Id == niveis.Analisado.Id && Acima.Id == niveis.Acima.Id && Equals(Abaixo?.Id, niveis.Abaixo?.Id) &&
-                fontes.Count == _fontes.Count && fontes.Zip(_fontes, (agora, antes) =>
-                    agora.Papel == antes.Papel && MesmaFonte(agora.Fonte, antes.Fonte)).All(igual => igual);
-
-            private IEnumerable<string> DosDois(Func<LeituraDoPavimento, IReadOnlyList<string>> textos) =>
-                textos(DoAnalisado).Concat(DoAbaixo == null ? Array.Empty<string>() : textos(DoAbaixo));
         }
     }
 }

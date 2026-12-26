@@ -10,22 +10,64 @@ using TrichesMEP.Hidro.Core.Shafts;
 
 namespace TrichesMEP.Hidro.Revit.Shafts
 {
-    /// <summary>O pavimento como o cálculo o recebe, e o que a leitura não conferiu.</summary>
+    /// <summary>Um pavimento como o cálculo o recebe.</summary>
     internal sealed class LeituraDoPavimento
     {
-        internal LeituraDoPavimento(PavimentoLido pavimento, IReadOnlyList<RegiaoEmPlanta> vagas,
-            IReadOnlyList<string> pendencias, IReadOnlyList<string> avisos)
+        internal LeituraDoPavimento(PavimentoLido pavimento, IReadOnlyList<RegiaoEmPlanta> vagas, IReadOnlyList<PecaLida> pecas,
+            IReadOnlyList<string> paineis)
         {
-            Pavimento = pavimento; Vagas = vagas; Pendencias = pendencias; Avisos = avisos;
+            Pavimento = pavimento; Vagas = vagas; Pecas = pecas; Paineis = paineis;
         }
 
         internal PavimentoLido Pavimento { get; }
         /// <summary>As vagas de garagem do pavimento, já recuadas: áreas sem shaft.</summary>
         internal IReadOnlyList<RegiaoEmPlanta> Vagas { get; }
+        /// <summary>As louças, os aparelhos, as bancadas e os vidros de box do pavimento.</summary>
+        internal IReadOnlyList<PecaLida> Pecas { get; }
+        /// <summary>As referências, em <see cref="Pavimento"/>, dos painéis e das paredes cortina sem "box" no nome. Eles estão ali como
+        /// porta ou janela, e um deles ainda pode ser o vidro de um chuveiro.</summary>
+        internal IReadOnlyList<string> Paineis { get; }
+    }
+
+    /// <summary>Os pavimentos de uma leitura, na ordem pedida, com as pendências e os avisos de todos juntos.</summary>
+    internal sealed class LeituraDosPavimentos
+    {
+        internal LeituraDosPavimentos(IReadOnlyList<LeituraDoPavimento> pavimentos, IReadOnlyList<string> pendencias,
+            IReadOnlyList<string> avisos)
+        {
+            Pavimentos = pavimentos; Pendencias = pendencias; Avisos = avisos;
+        }
+
+        internal IReadOnlyList<LeituraDoPavimento> Pavimentos { get; }
         /// <summary>Deixam o resultado não conferido.</summary>
         internal IReadOnlyList<string> Pendencias { get; }
         /// <summary>Não marcam o resultado.</summary>
         internal IReadOnlyList<string> Avisos { get; }
+    }
+
+    /// <summary>Um dos pavimentos pedidos, com o que a leitura em andamento já achou nele.</summary>
+    internal sealed class PavimentoEmLeitura
+    {
+        private const double FaixaMm = 600; // abaixo do nível e acima do nível de cima
+
+        internal PavimentoEmLeitura(double nivelMm, double acimaMm) { NivelMm = nivelMm; AcimaMm = acimaMm; }
+
+        internal double NivelMm { get; }
+        internal double AcimaMm { get; }
+        /// <summary>Daqui a <see cref="AteMm"/>, tudo o que há é lido.</summary>
+        internal double DeMm => NivelMm - FaixaMm;
+        internal double AteMm => AcimaMm + FaixaMm;
+        internal List<Prisma> Prismas { get; } = new List<Prisma>();
+        internal List<RegiaoEmPlanta> Vagas { get; } = new List<RegiaoEmPlanta>();
+        internal List<string> Paineis { get; } = new List<string>();
+
+        /// <summary>Encostar conta, como na busca do Revit, e o ruído da conversão de pés não decide.</summary>
+        internal bool Toca(double fundoMm, double topoMm) =>
+            topoMm >= DeMm - Medida.Epsilon && fundoMm <= AteMm + Medida.Epsilon;
+
+        /// <param name="pecas">As de toda a leitura. Ficam as que são deste pavimento.</param>
+        internal LeituraDoPavimento Concluir(IEnumerable<PecaLida> pecas) => new LeituraDoPavimento(
+            new PavimentoLido(NivelMm, AcimaMm, Prismas), Vagas, PecaLida.DoPavimento(pecas, NivelMm, AcimaMm), Paineis);
     }
 
     /// <summary>Lê do projeto aberto e dos vínculos os pavimentos e o que há em cada um. Não guarda nada entre chamadas.
@@ -55,18 +97,19 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                 .Select(cotaMm => niveis.First(nivel => CotaMm(nivel) == cotaMm)).ToList();
         }
 
-        /// <summary>Tudo o que cruza a altura do pavimento. Cancelada, lança a <see cref="OperationCanceledException"/> do .NET.
-        /// </summary>
+        /// <summary>Tudo o que cruza a altura de cada pavimento, numa passada por fonte. Cancelada, lança a
+        /// <see cref="OperationCanceledException"/> do .NET.</summary>
+        /// <param name="pavimentos">Um ou mais.</param>
         /// <param name="informar">Recebe o progresso, um texto por fonte e um para as portas e janelas. Pode ser nulo.</param>
-        internal static LeituraDoPavimento Ler(IReadOnlyList<(FonteDoModelo Fonte, PapelDaFonte Papel)> fontes, Level nivel,
-            Level acima, Action<string> informar, CancellationToken cancelar)
+        internal static LeituraDosPavimentos Ler(IReadOnlyList<(FonteDoModelo Fonte, PapelDaFonte Papel)> fontes,
+            IReadOnlyList<(Level Nivel, Level Acima)> pavimentos, Action<string> informar, CancellationToken cancelar)
         {
             cancelar.ThrowIfCancellationRequested();
             var total = Stopwatch.StartNew();
             var tempos = new List<string>();
             IReadOnlyList<string> nomes = FontesDoModelo.Nomes(fontes.Select(par => par.Fonte).ToList());
             int lidas = 0, paraLer = fontes.Count(par => SeraLida(par.Fonte, par.Papel));
-            using (var leitor = new LeitorDoPavimento(CotaMm(nivel), CotaMm(acima), cancelar))
+            using (var leitor = new LeitorDoPavimento(pavimentos.Select(par => (CotaMm(par.Nivel), CotaMm(par.Acima))), cancelar))
             {
                 if (!fontes.Any(par => !par.Fonte.EmOpcaoSecundaria && par.Papel is PapelDaFonte.Est or PapelDaFonte.ArqEEst))
                     leitor.Pendencias.Somar("Nenhuma fonte tem o papel EST nem ARQ e EST: a estrutura não foi lida. Escolha um deles " +
@@ -88,14 +131,22 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                 var dosVaos = Stopwatch.StartNew();
                 leitor.LerVaos();
                 tempos.Add($"portas e janelas: {dosVaos.ElapsedMilliseconds} ms");
-                var leitura = new LeituraDoPavimento(new PavimentoLido(CotaMm(nivel), CotaMm(acima), leitor.Prismas),
-                    leitor.Vagas, leitor.Pendencias.Textos(), leitor.Avisos.Textos());
-                Log.Info($"Analisar Shafts: leitura de {nivel.Name} em {total.ElapsedMilliseconds} ms " +
+                IReadOnlyList<LeituraDoPavimento> lidos = leitor.Concluir();
+                var leitura = new LeituraDosPavimentos(lidos, leitor.Pendencias.Textos(), leitor.Avisos.Textos());
+                Log.Info($"Analisar Shafts: leitura de {lidos.Count} pavimentos em {total.ElapsedMilliseconds} ms " +
                     $"({string.Join("; ", tempos)}). {leitor.ElementosVistos} elementos vistos, " +
-                    $"{leitor.Prismas.Count} prismas, {leitor.Vagas.Count} vagas, {leitura.Pendencias.Count} pendências e " +
+                    $"{lidos.Sum(lido => lido.Pavimento.Elementos.Count)} prismas, {lidos.Sum(lido => lido.Vagas.Count)} vagas, " +
+                    $"{PorTipo(lidos.SelectMany(lido => lido.Pecas))}, {leitura.Pendencias.Count} pendências e " +
                     $"{leitura.Avisos.Count} avisos.");
                 return leitura;
             }
+        }
+
+        private static string PorTipo(IEnumerable<PecaLida> pecas)
+        {
+            List<string> tipos = pecas.GroupBy(peca => peca.Tipo).OrderBy(iguais => iguais.Key)
+                .Select(iguais => $"{iguais.Key} {iguais.Count()}").ToList();
+            return tipos.Count == 0 ? "nenhuma peça" : $"peças ({string.Join(", ", tipos)})";
         }
 
         private static bool SeraLida(FonteDoModelo fonte, PapelDaFonte papel) =>
@@ -111,8 +162,9 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             using (var busca = new FilteredElementCollector(fonte.Documento))
                 foreach (Element elemento in busca.WhereElementIsNotElementType().WherePasses(dasCategorias))
                 {
-                    if (!LeituraDeVinculos.NaFase(elemento, fonte.Fase) || ElementoDoModelo.EmOpcaoSecundaria(elemento) ||
-                        ElementoDoModelo.Tipo(elemento, Array.Empty<ElementId>()) != TipoLido.Piso) continue;
+                    if (!LeituraDeVinculos.NaFase(elemento, fonte.Fase) || ElementoDoModelo.EmOpcaoSecundaria(elemento)) continue;
+                    TipoLido? daCategoria = ElementoDoModelo.DaCategoria(elemento, Array.Empty<ElementId>());
+                    if (ElementoDoModelo.Tipo(daCategoria, ElementoDoModelo.ClasseIfc(elemento)) != TipoLido.Piso) continue;
                     using (BoundingBoxXYZ caixa = elemento.get_BoundingBox(null))
                     {
                         if (caixa == null) continue;
