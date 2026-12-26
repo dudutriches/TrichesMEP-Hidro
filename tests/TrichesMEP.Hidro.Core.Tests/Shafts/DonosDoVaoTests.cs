@@ -1,0 +1,113 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using TrichesMEP.Hidro.Core.Shafts;
+using Xunit;
+using static TrichesMEP.Hidro.Core.Tests.Shafts.BanheiroDaTorre;
+
+namespace TrichesMEP.Hidro.Core.Tests.Shafts
+{
+    public sealed class DonosDoVaoTests
+    {
+        private static void AssertDonos(IEnumerable<Prisma> elementos, params string[] donos) => AssertVao(elementos, (_, vao, achados) =>
+        {
+            Assert.Equal(donos, achados);
+            Assert.Equal((750, 120), (Math.Round(vao.Lugar.Dimensoes.LarguraMm, 3), Math.Round(vao.Lugar.Dimensoes.ProfundidadeMm, 3)));
+        });
+
+        [Theory]
+        [InlineData(70, 100, "banheiro")]
+        [InlineData(100, 70, "norte")]
+        [InlineData(79, 100, "banheiro")]
+        public void DonoEOAmbienteDaParedeMaisFina(double doBanheiroMm, double doNorteMm, string dono) =>
+            AssertDonos(EntreDoisAmbientes(doBanheiroMm, doNorteMm), dono);
+
+        [Theory]
+        [InlineData(90, 100, 450)] // o norte vê 300 mm
+        [InlineData(100, 90, 450)]
+        [InlineData(100, 90, 90)] // vê 650
+        public void EmpateDeParedeVaiParaQuemVeMais(double doBanheiroMm, double doNorteMm, double escondidoMm) =>
+            AssertDonos(EntreDoisAmbientes(doBanheiroMm, doNorteMm, escondidoMm), "banheiro");
+
+        [Theory]
+        [InlineData(90, 100, 0)]
+        [InlineData(80, 100, 0)]
+        [InlineData(90, 100, 50)] // o norte vê 700 mm
+        public void EmpateCompletoTemDoisDonos(double doBanheiroMm, double doNorteMm, double escondidoMm) =>
+            AssertDonos(EntreDoisAmbientes(doBanheiroMm, doNorteMm, escondidoMm), "banheiro", "norte");
+
+        [Fact]
+        public void AEspessuraEADoMeio() => AssertDonos(EntreDoisAmbientes(40, 90).Concat(new[]
+        {
+            // Para o banheiro, são 40 mm num nicho, 200 num trecho e 100 no resto.
+            Pilar(5, 0, 2490, 725, 2550), Pilar(6, 875, 2490, 1900, 2550), Pilar(7, 1025, 2390, 1175, 2490),
+        }), "norte", "banheiro");
+
+        [Fact]
+        public void RessaltoNoVaoNaoEscondeOVizinho() =>
+            // O retângulo para na face do ressalto. Fora dele, o raio ainda anda 40 mm pelo vão antes da parede do norte.
+            AssertVao(EntreDoisAmbientes(100, 90).Append(Pilar(5, 1200, 2730, 1325, 2770)), (planta, vao, donos) =>
+            {
+                Assert.Equal(80, vao.Lugar.Dimensoes.ProfundidadeMm, 3);
+                Assert.Equal(new[] { "norte", "banheiro" }, donos);
+            });
+
+        [Fact]
+        public void ForaNuncaEDono() => AssertDonos(EntreDois(100, 50), "banheiro");
+
+        [Theory]
+        [InlineData(300, "banheiro")] // 0,48 m²
+        [InlineData(400, "norte")]
+        public void RegiaoDeAteMeioMetroQuadradoNaoEDona(double fundoMm, string dono) =>
+            AssertDonos(EntreDois(100, 70, AoNorte(2840, fundoMm)), dono);
+
+        [Fact]
+        public void ParedeDeMaisDe400NaoTemDono()
+        {
+            AssertDonos(EntreDoisAmbientes(400, 450), "banheiro");
+            AssertDonos(EntreDoisAmbientes(401, 450));
+        }
+
+        [Fact]
+        public void OutroVaoNaoEDono()
+        {
+            // Dois vãos lado a lado no canto do banheiro. As células do maior, em L por causa do pilar, somam mais de 0,5 m².
+            Prisma[] doisVaos = Com(NoCanto(900, 850).Concat(new[]
+            {
+                Pilar(1, 1400, 2250, 1750, 2550), Parede(22, 650, 1200, 800, 1700), Parede(23, 650, 1700, 700, 2550),
+            }).ToArray());
+            Assert.All(Plantas, planta =>
+                Assert.Equal(new[] { 1, 1 }, planta.Ambientes(doisVaos).Vaos.Select(v => v.Donos.Count)));
+        }
+
+        [Theory]
+        [InlineData(50, 70, 0, "norte")]
+        [InlineData(50, 70, 25, "norte")] // até uma célula entre as camadas, ali não cabe ambiente
+        [InlineData(30, 110, 25, "banheiro")]
+        public void ParedeEmCamadasContaInteira(double doBanheiroMm, double doNorteMm, double entreCamadasMm, string dono) =>
+            AssertDonos(EntreDoisAmbientes(doBanheiroMm, doNorteMm)
+                .Append(Parede(16, 0, 2500 - entreCamadasMm, 1900, 2550 - entreCamadasMm)), dono);
+
+        [Fact]
+        public void ParedeSoltaAdianteNaoEntraNaConta() =>
+            AssertDonos(EntreDoisAmbientes(30, 70).Append(Parede(16, 0, 2440, 1500, 2490)), "banheiro");
+
+        [Theory]
+        [InlineData(70, 100, 1, "Parede 22 (ARQ)")] // para o banheiro, embora a primeira referência seja a dele
+        [InlineData(90, 100, -1, "Parede 12 (ARQ)")] // dos dois lados há dono: costas na primeira referência
+        [InlineData(450, 450, -1, "Parede 12 (ARQ)")] // sem dono
+        public void AFrenteOlhaParaODono(double doBanheiroMm, double doNorteMm, double direcaoX, string apoio) =>
+            AssertVao(EntreDoisAmbientes(doBanheiroMm, doNorteMm), (planta, vao, _) =>
+            {
+                AssertDirecao(direcaoX, 0, planta, vao);
+                Assert.Equal(apoio, vao.Lugar.Apoio);
+            });
+
+        [Theory]
+        [InlineData(2551, "Parede 11 (ARQ)")] // empatam a 1 mm: vale a primeira referência
+        [InlineData(2552, "Parede 12 (ARQ)")]
+        public void OApoioEAFaceMaisProxima(double faceDa11Mm, string apoio) => AssertVao(Com(NoCanto(750, 120)
+            .Append(Parede(12, 0, 2550, 1400, 2700)).Append(Parede(11, 1400, faceDa11Mm, 1900, 2700)).ToArray()),
+            (planta, vao, _) => Assert.Equal(apoio, vao.Lugar.Apoio));
+    }
+}
