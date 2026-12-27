@@ -113,10 +113,21 @@ namespace TrichesMEP.Hidro.Core.Shafts
             bool mesmaPlanta = Math.Abs(pedido.Analisado.NivelMm - nivel.Pavimento.NivelMm) <= Medida.Epsilon;
             var alvo = resultado.Locais.FirstOrDefault(l => mesmaPlanta && l.Viavel && l.Descida?.ChegaAoFim == true &&
                 l.Descida.DeFora.Count == 0 && l.Local.Coincide(_sugestao.Local.Local.Retangulo));
+            var linhas = resultado.Locais.ToList();
+            if (alvo != null && alvo.Verificacao.JaInserido == null && alvo.Simulacao != null &&
+                pedido.Prumadas.Count == Tubos.Count && Tubos.Zip(pedido.Prumadas, TransicaoCompartilhada.MesmoTubo).All(t => t))
+            {
+                var atual = new OpcaoDeTransicao(_origens, Niveis.Analisado, alvo, pedido.Prumadas, pedido.DescidaDaCurvaMm);
+                var nova = MontagemDasTransicoes.Tentar(atual, resultado.AlturasDoAnalisado, pedido.DescidaDaCurvaMm,
+                    cancelar, _ => true, fixarPartida: true);
+                if (nova != null) linhas[linhas.IndexOf(alvo)] = alvo = nova.Local;
+            }
             string aviso = alvo == null
                 ? "A posição planejada não se repetiu. Confira o nível, as alturas e as demais reservas antes de escolher outra."
-                : "Posição planejada na primeira linha. Confira as cotas e as demais reservas com a leitura atual.";
-            return new ResultadoDaAnalise(resultado.Locais, resultado.Descartados, resultado.Pendencias, resultado.Avisos.Prepend(aviso).ToList(),
+                : MontagemDasTransicoes.MesmoTracado(_sugestao.Local, alvo)
+                    ? "Posição planejada na primeira linha. Confira as cotas e as demais reservas com a leitura atual."
+                    : "O contorno planejado se repetiu, mas a montagem mudou. Confira os tubos e as outras reservas.";
+            return new ResultadoDaAnalise(linhas, resultado.Descartados, resultado.Pendencias, resultado.Avisos.Prepend(aviso).ToList(),
                 resultado.AlturasDoAnalisado, resultado.AlturasDoAbaixo, resultado.Resumo) { Comparacao = resultado.Comparacao };
         }
     }

@@ -14,7 +14,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             Escolhidas = escolhidas.ToList().AsReadOnly();
             var faltam = origens.Where(o => Para(o) == null).ToList();
             int comConflito = Escolhidas.Count(o => o.Simulacao.ComConflito);
-            double comprimento = Escolhidas.Sum(o => o.Local.ComprimentoMm.Value);
+            double comprimento = Escolhidas.Sum(o => o.PercursoMm);
             var pendencias = avisos.Distinct().ToList();
             if (faltam.Count > 0)
                 pendencias.Add("Sem combinação até a saída para " + TextoDaDescida.Lista(faltam.Select(o => o.Lugar.Nome)) + ".");

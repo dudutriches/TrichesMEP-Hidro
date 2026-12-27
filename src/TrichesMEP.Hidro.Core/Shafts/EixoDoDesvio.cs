@@ -291,16 +291,23 @@ namespace TrichesMEP.Hidro.Core.Shafts
             _tracado.Add(ponto);
         }
 
-        internal bool InterfereCom(EixoDoDesvio outro)
+        internal bool InterfereCom(EixoDoDesvio outro) => InterfereCom(outro, false);
+
+        internal bool InterfereCom(EixoDoDesvio outro, bool comBolsas)
         {
             for (int i = 0; i < _raios.Count; i++)
             for (int j = 0; j < outro._raios.Count; j++)
             {
-                double limite = _raios[i] + outro._raios[j] - Epsilon;
+                double limite = Raio(i, comBolsas) + outro.Raio(j, comBolsas) - Epsilon;
                 if (InterferenciaSanitaria.DistanciaQuadrada(_tracado[i], _tracado[i + 1],
                     outro._tracado[j], outro._tracado[j + 1]) < limite * limite) return true;
             }
             return false;
         }
+
+        // A corda pertence ao arco. Nas retas, o espaço das bolsas é conferido nas duas extremidades.
+        private double Raio(int i, bool comBolsas) => comBolsas && _raios[i] > Prumada.DiametroExternoDoDesvioMm / 2
+            ? Math.Max(_raios[i], PosicoesNaLaje.RaioDaBolsaMm(Prumada.DnDoDesvioMm, Prumada.DiametroExternoDoDesvioMm))
+            : _raios[i];
     }
 }

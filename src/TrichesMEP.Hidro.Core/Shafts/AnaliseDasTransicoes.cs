@@ -35,12 +35,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 plano = RevisaoDoTipo.Tentar(linhas, lugares, pedido, existentes, plano, opcoes, avisos,
                     (nova, notas) => Gerar(new[] { nova }, existentes, pedido.Alturas.PeDireitoMm, declividade,
                         curvaMm, null, cancelar, notas, rodada), cancelar);
-                if (!linhas.SequenceEqual(tipo.Locais))
-                    tipo = new ResultadoDaAnalise(linhas, tipo.Descartados, tipo.Pendencias, tipo.Avisos,
-                        tipo.AlturasDoAnalisado, tipo.AlturasDoAbaixo, tipo.Resumo);
             }
+            var montadas = MontagemDasTransicoes.Refinar(plano.Escolhidas, linhas, pedido.Alturas.PeDireitoMm,
+                curvaMm, rodada, avisos, cancelar);
+            if (!linhas.SequenceEqual(tipo.Locais))
+                tipo = new ResultadoDaAnalise(linhas, tipo.Descartados, tipo.Pendencias, tipo.Avisos,
+                    tipo.AlturasDoAnalisado, tipo.AlturasDoAbaixo, tipo.Resumo);
             var restantes = linhas.Where(TubosDaTransicao.DoTipo).ToList();
-            tipo.Plano = new PlanoDeTransicoes(restantes, plano.Escolhidas, avisos, paradas - restantes.Count);
+            tipo.Plano = new PlanoDeTransicoes(restantes, montadas, avisos, paradas - restantes.Count);
             progresso?.Report(1);
             return tipo;
         }
@@ -51,11 +53,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
             double curvaMm, IProgress<double> progresso, CancellationToken cancelar)
         {
             var avisos = new List<string>();
-            var opcoes = Gerar(linhas, existentes, peDireitoMm, declividade, curvaMm, progresso, cancelar, avisos,
-                new RodadaDeTransicoes(Array.Empty<DesviosCalculados>()));
+            var rodada = new RodadaDeTransicoes(Array.Empty<DesviosCalculados>());
+            var opcoes = Gerar(linhas, existentes, peDireitoMm, declividade, curvaMm, progresso, cancelar, avisos, rodada);
             var plano = PlanejamentoDeShafts.Escolher(linhas, opcoes, cancelar);
+            var montadas = MontagemDasTransicoes.Refinar(plano.Escolhidas, linhas.ToList(), peDireitoMm,
+                curvaMm, rodada, avisos, cancelar, fixarPartida: true);
             progresso?.Report(1);
-            return new PlanoDeTransicoes(linhas.Where(TubosDaTransicao.DoTipo).ToList(), plano.Escolhidas, avisos);
+            return new PlanoDeTransicoes(linhas.Where(TubosDaTransicao.DoTipo).ToList(), montadas, avisos);
         }
 
         private static List<OpcaoDeTransicao> Gerar(IReadOnlyList<LocalAnalisado> linhas,

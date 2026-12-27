@@ -49,6 +49,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>Passou na geometria e tem todas as rotas com queda, mesmo que o forro tenha de baixar.</summary>
         public bool Viavel => Verificacao.Motivo == MotivoDeDescarte.Nenhum;
 
+        internal LocalAnalisado ComDescida(DescidaReta descida) =>
+            new LocalAnalisado(Local, Verificacao, Trecho1, Trecho2, Avisos, _redes, descida, Lugar);
+
         internal LocalAnalisado ComoInserido(string codigo) =>
             new LocalAnalisado(Local, Verificacao.ComoInserido(codigo), Trecho1, Trecho2, Avisos, _redes, Descida, Lugar)
                 { Simulacao = Simulacao };

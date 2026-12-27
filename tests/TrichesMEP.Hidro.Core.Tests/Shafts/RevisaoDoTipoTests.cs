@@ -34,6 +34,26 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private static PredioEmTorre SemPartida => Torre.ComAreaSemTubo(Regiao(950, 0, 2800, 3000));
 
         [Fact]
+        public void ReabreUmaMontagemComPartidaFixaEConfereOsEixosDoPlano()
+        {
+            var resultado = Analisar(Pedido(SemPartida));
+            var opcao = Assert.Single(resultado.Plano.Escolhidas);
+            var eixo = Assert.Single(opcao.Simulacao.Eixos);
+            Assert.Same(opcao, resultado.Plano.Para(opcao.Origens.Single()));
+            Assert.Equal(0, eixo.ComplementoMm, 6);
+            Assert.Equal(eixo.PercursoMm, opcao.Local.ComprimentoMm.Value, 6);
+            var caminho = opcao.Local.Descida.Caminho;
+            var pedido = new PedidoDeAnalise(caminho.Analisado.Pavimento, null,
+                new AlturasInformadas(2500, null, false, false), null, opcao.Prumadas,
+                DimensoesDoShaft.Sugerir(opcao.Prumadas), 80, caminho.Analisado.AreasSemShaft,
+                caminho.AreasSemTubo, Array.Empty<RegiaoEmPlanta>(), Array.Empty<ShaftExistente>(),
+                Array.Empty<Ponto>(), Array.Empty<string>(), descida: caminho);
+            var reaberta = TubosDaTransicao.DoPlano(opcao).Analisar(pedido, null, default);
+            Assert.Equal(eixo.Pontos, Assert.Single(reaberta.Locais.First().Simulacao.Eixos).Pontos);
+            Assert.Contains("Posição planejada", reaberta.Avisos.First());
+        }
+
+        [Fact]
         public void CancelarARevisaoPreservaOsDesviosCompletosMasRenovaAOrigem()
         {
             var sessao = new SessaoDeTransicoes();

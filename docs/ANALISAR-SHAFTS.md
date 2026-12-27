@@ -39,6 +39,18 @@ O planejamento considera linhas principais com todos os tubos de entrada e rota 
 
 Para limitar o tempo de cálculo, a busca conserva até 96 combinações parciais por etapa. Prioriza atender mais origens, reduzir alertas de montagem, rebaixo máximo e demais avisos, depois reduzir percurso e quantidade de reservas. Em empate, prefere a parada original. A busca pode deixar de encontrar uma combinação possível. Confira os grupos de pavimentos de origem diferentes em conjunto antes de aprovar.
 
+### Vazios das lajes e montagem
+
+Depois de escolher as reservas, o planejamento testa outras posições para a fila de tubos no mesmo contorno. Na partida, consulta os vazios da laje de teto do pavimento de transição. Na chegada, consulta os da laje de piso. Pode inverter a fila ou ocupar dois vazios separados por uma nervura. Mantém a identificação de cada rede e confere novamente a descida. As partidas de origens agrupadas e as posições já fixadas permanecem no lugar.
+
+Para DN 100, o estudo reserva 120 mm de diâmetro para a bolsa, com base em um joelho de aproximadamente 115 mm medido no Revit. Dois desses tubos pedem pelo menos 130 mm entre centros, incluindo 10 mm de folga. Se o diâmetro externo for maior, vale o maior. Para outros diâmetros, o cálculo usa o externo do tubo. Confira as dimensões da família que será usada na obra.
+
+Nos desvios, o cálculo testa ligações diretas, giros de 45° em 3D e chegadas escalonadas para várias redes. Verifica a queda, a passagem sob a estrutura e sobre o forro, as paredes leves e o espaço entre as redes. A busca tem limite de tentativas. Quando o encaixe falha, a proposta inicial permanece identificada para revisão. Uma conexão nominal de 90° na passagem para a vertical precisa admitir a inclinação do trecho.
+
+Confira em corte as lajes indicadas no plano. Um vazio na laje nervurada pode ter uma capa contínua por cima. A conferência usa os contornos e furos lidos no modelo. O comando não abre furos nem autoriza cortes na estrutura.
+
+Ao levar a sugestão para outra planta, **Analisar** mantém as partidas e verifica de novo a montagem com os dados atuais. A janela distingue uma mudança dos tubos dentro do mesmo contorno de uma mudança da própria reserva.
+
 ### Tempo de cálculo e reanálise
 
 A primeira análise inclui a leitura dos vínculos. Na mesma janela, enquanto a leitura continuar válida, é possível ajustar **Meu ponto** e analisar de novo. O comando refaz a distribuição do tipo, aproveita os desvios cujas condições permaneceram iguais e confere o conjunto das reservas, inclusive os shafts aprovados abaixo. Uma mudança no pé-direito ou na curva exige recalcular a queda e o percurso. Ao reler o modelo, o comando descarta os resultados anteriores.
@@ -61,7 +73,7 @@ O cálculo estende cada rota até o tubo na reserva usando sua declividade, incl
 
 Quando falta reta entre curvas, o cálculo tenta realinhar a saída da prumada ou chegar ao tubo diretamente ou de frente para o shaft. Se houver mais de um tubo, pode antecipar a virada para dar espaço a cada curva. O ajuste mantém o raio, respeita a declividade mínima e verifica novamente a passagem pelos obstáculos dentro do rebaixo previsto. O forro termina na borda da reserva. A conferência da estrutura e das áreas sem tubo vai até a descida.
 
-Em **Planejar transições do pavimento**, a comparação e a descrição usam o percurso em planta até o tubo na reserva, medido entre os vértices antes de arredondar as curvas. O detalhe 3D indica **ponta ajustada** quando o eixo mudou. O comprimento da rota na análise individual continua medido até a célula de chegada.
+Em **Planejar transições do pavimento**, a comparação, a descrição e o total usam o percurso em planta até o tubo na reserva, medido entre os vértices antes de arredondar as curvas. O detalhe 3D indica **ponta ajustada** quando o eixo mudou. Na análise individual, a rota comum termina na célula de chegada. A montagem refinada de uma sugestão reaberta vai até o tubo.
 
 O volume considera o diâmetro externo e as curvas são aproximadas por segmentos. Se não couber uma curva, a vista mantém os vértices teóricos e avisa. Não aprove a montagem com esse aviso sem conferir as conexões. Verifique as peças de catálogo, bolsas, abraçadeiras, inclinações e interferências das curvas com os sólidos reais em corte. Pluvial e ventilação ocupam espaço na reserva e ficam fora das rotas horizontais simuladas. A prévia não cria tubos nem conexões no modelo.
 

@@ -201,6 +201,16 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void OrigemFixaSemEspacoParaABolsaMantemAPropostaComRessalva()
+        {
+            var linha = Origem(1, 600, deslocamento: 172);
+            var existentes = _torre.Pavimentos.Select(p => (IReadOnlyList<ShaftExistente>)Array.Empty<ShaftExistente>()).ToList();
+            var plano = AnaliseDasTransicoes.Planejar(new[] { linha }, existentes, 2500, null, 80, null, default);
+            Assert.Same(linha, Assert.Single(Assert.Single(plano.Escolhidas).Origens));
+            Assert.Contains(plano.Pendencias, p => p.Contains("bolsas"));
+        }
+
+        [Fact]
         public void PlanejaNaTorreSemUsarAlturasDeLajeDeOutroAndar()
         {
             var linha = Origem(1, 600);

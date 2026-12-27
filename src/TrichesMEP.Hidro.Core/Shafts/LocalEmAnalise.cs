@@ -56,9 +56,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
         }
 
         public LocalAnalisado Fechar(int redes)
+            => Fechar(_local, _verificacao, _trecho1, _trecho2, redes, _descida);
+
+        internal static LocalAnalisado Fechar(LocalDeShaft local, VerificacaoDoLocal verificacao,
+            IReadOnlyList<Rota> trecho1, Rota trecho2, int redes, DescidaReta descida)
         {
-            var avisos = new List<string>(_verificacao.Avisos);
-            double? sobraMm = _trecho1.Append(_trecho2).Min(r => r?.SobraMm);
+            var avisos = new List<string>(verificacao.Avisos);
+            double? sobraMm = trecho1.Append(trecho2).Min(r => r?.SobraMm);
             // O rebaixo sai arredondado para cima, para não faltar queda depois de baixar o forro. A sobra traz o ruído da
             // conta: 20 mm exatos não avisam. O texto dela trunca, para 19,97 não aparecer como 20.
             if (sobraMm < 0)
@@ -66,7 +70,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             else if (sobraMm < SobraQueAvisaMm - Medida.Epsilon)
                 avisos.Add($"Sobra de queda de só {Numero(Math.Floor(Medida.SemRuido(sobraMm.Value * 10)) / 10, "0.#")} mm: " +
                     "confira o forro e as vigas no caminho.");
-            return new LocalAnalisado(_local, _verificacao, _trecho1, _trecho2, avisos, redes, _descida);
+            return new LocalAnalisado(local, verificacao, trecho1, trecho2, avisos, redes, descida);
         }
     }
 }

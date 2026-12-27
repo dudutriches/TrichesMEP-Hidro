@@ -56,7 +56,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return eixos;
         }
 
-        private static bool MesmoTubo(TuboDaDescida t, PrumadaDeEntrada p) => t.Rede == p.Rede &&
+        internal static bool MesmoTubo(TuboDaDescida t, PrumadaDeEntrada p) => t.Rede == p.Rede &&
             Math.Abs(t.DnMm - p.DnMm) <= Medida.Epsilon && Medida.Horizontal(t.Centro, p.Ponto) <= Medida.Epsilon &&
             Math.Abs(t.ExternoMm - p.DiametroExternoDoDesvioMm) <= Medida.Epsilon;
 

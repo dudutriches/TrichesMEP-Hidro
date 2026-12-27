@@ -11,15 +11,17 @@ namespace TrichesMEP.Hidro.Core.Shafts
     public sealed class SessaoDeTransicoes
     {
         private IReadOnlyList<DesviosCalculados> _anteriores = Array.Empty<DesviosCalculados>();
+        private Dictionary<LocalAnalisado, LocalAnalisado> _montagens = new();
 
         public ResultadoDaAnalise Executar(PedidoPorAparelho pedido,
             IReadOnlyList<IReadOnlyList<ShaftExistente>> existentes, double? declividade, double curvaMm,
             IProgress<double> progresso, CancellationToken cancelar)
         {
-            var rodada = new RodadaDeTransicoes(_anteriores);
+            var rodada = new RodadaDeTransicoes(_anteriores) { MontagensAnteriores = _montagens };
             var resultado = AnaliseDasTransicoes.Calcular(pedido, existentes, declividade, curvaMm, progresso, cancelar, rodada);
             cancelar.ThrowIfCancellationRequested();
             _anteriores = rodada.Concluidos;
+            _montagens = rodada.Montagens;
             return resultado;
         }
     }
@@ -29,6 +31,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal RodadaDeTransicoes(IReadOnlyList<DesviosCalculados> anteriores) => Anteriores = anteriores;
         internal IReadOnlyList<DesviosCalculados> Anteriores { get; }
         internal List<DesviosCalculados> Concluidos { get; } = new();
+        internal Dictionary<LocalAnalisado, LocalAnalisado> MontagensAnteriores { get; set; }
+        internal Dictionary<LocalAnalisado, LocalAnalisado> Montagens { get; } = new();
         private int _vagas = 20000;
 
         internal void Guardar(DesviosCalculados grupo)
