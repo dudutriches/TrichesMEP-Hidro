@@ -17,7 +17,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         internal static ResultadoDaAnalise Calcular(PedidoPorAparelho pedido,
             IReadOnlyList<IReadOnlyList<ShaftExistente>> existentes, double? declividade, double curvaMm,
-            IProgress<double> progresso, CancellationToken cancelar, RodadaDeTransicoes rodada)
+            IProgress<double> progresso, CancellationToken cancelar, RodadaDeTransicoes rodada, bool emEtapas)
         {
             cancelar.ThrowIfCancellationRequested();
             var etapas = new Etapas(progresso);
@@ -36,13 +36,24 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     (nova, notas) => Gerar(new[] { nova }, existentes, pedido.Alturas.PeDireitoMm, declividade,
                         curvaMm, null, cancelar, notas, rodada), cancelar);
             }
-            var montadas = MontagemDasTransicoes.Refinar(plano.Escolhidas, linhas, pedido.Alturas.PeDireitoMm,
-                curvaMm, rodada, avisos, cancelar, revisao: new ReservaNaLaje(pedido, planta.Gerador, planta.Ambientes, existentes));
+            var revisao = new ReservaNaLaje(pedido, planta.Gerador, planta.Ambientes, existentes);
+            var montadas = emEtapas ? plano.Escolhidas : MontagemDasTransicoes.Refinar(plano.Escolhidas, linhas,
+                pedido.Alturas.PeDireitoMm, curvaMm, rodada, avisos, cancelar, revisao: revisao);
             if (!linhas.SequenceEqual(tipo.Locais))
                 tipo = new ResultadoDaAnalise(linhas, tipo.Descartados, tipo.Pendencias, tipo.Avisos,
                     tipo.AlturasDoAnalisado, tipo.AlturasDoAbaixo, tipo.Resumo);
             var restantes = linhas.Where(TubosDaTransicao.DoTipo).ToList();
-            tipo.Plano = new PlanoDeTransicoes(restantes, montadas, avisos, paradas - restantes.Count);
+            int diretas = paradas - restantes.Count;
+            var notasDoPlano = avisos.ToList();
+            if (emEtapas && montadas.Count > 0)
+            {
+                foreach (var opcao in montadas) opcao.PlanoInicial = true;
+                MontagemDasTransicoes.AvisarPassagens(montadas, notasDoPlano);
+                notasDoPlano.Add("Plano inicial. Use Refinar soluções para conferir as reservas, as bolsas e as curvas antes de inserir.");
+                tipo.Comparar = (avanco, token) => new RefinamentoDeShafts(tipo, avisos, diretas,
+                    pedido.Alturas.PeDireitoMm, curvaMm, rodada, revisao, avanco, token);
+            }
+            tipo.Plano = new PlanoDeTransicoes(restantes, montadas, notasDoPlano, diretas);
             progresso?.Report(1);
             return tipo;
         }

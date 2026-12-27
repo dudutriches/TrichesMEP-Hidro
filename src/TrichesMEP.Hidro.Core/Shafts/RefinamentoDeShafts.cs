@@ -1,0 +1,170 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using TrichesMEP.Hidro.Core.Geometria;
+using static TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TextoTracadoRamal;
+
+namespace TrichesMEP.Hidro.Core.Shafts
+{
+    /// <summary>Um desvio ou um conjunto de desvios que precisam mudar juntos.</summary>
+    public sealed class AlteracaoDeShafts
+    {
+        internal AlteracaoDeShafts(int[] indices, IReadOnlyList<OpcaoDeTransicao> antes, IReadOnlyList<OpcaoDeTransicao> depois)
+        {
+            Indices = indices;
+            Nome = string.Join(" + ", indices.Select(i => Nomes(antes[i])));
+            string Coluna(IReadOnlyList<OpcaoDeTransicao> plano) => string.Join(Environment.NewLine,
+                indices.Select(i => (indices.Length > 1 ? Nomes(plano[i]) + " · " : "") + Descrever(plano[i])));
+            Antes = Coluna(antes);
+            Depois = Coluna(depois);
+            var motivos = new List<string>();
+            if (indices.Length > 1) motivos.Add("Aplique em conjunto para manter espaço entre as redes.");
+            foreach (int i in indices)
+            {
+                var a = antes[i].Origens[0];
+                var b = depois[i].Origens[0];
+                if (a.Local != b.Local)
+                {
+                    double deslocamento = Medida.Horizontal(a.Local.Centro, b.Local.Centro);
+                    motivos.Add($"Deslocar a reserva de {a.Lugar.Nome} em {Numero(deslocamento / 1000, "0.00")} m " +
+                        $"para aproveitar o vazio da laje. Distância ao aparelho de {Numero(a.Lugar.DistanciaMm.Value / 1000, "0.00")} " +
+                        $"para {Numero(b.Lugar.DistanciaMm.Value / 1000, "0.00")} m.");
+                    motivos.AddRange(b.Avisos);
+                }
+                if (depois[i].Local.RecuoExtraEmDn > 0)
+                    motivos.Add("Recuar as curvas de " + Nomes(depois[i]) + " mantendo as pontas e a queda.");
+            }
+            if (motivos.Count == 0)
+            {
+                var a = antes[indices[0]];
+                var b = depois[indices[0]];
+                double maior = a.Prumadas.Zip(b.Prumadas, (x, y) => Medida.Horizontal(x.Ponto, y.Ponto))
+                    .Concat(a.Local.Descida.Tubos.Zip(b.Local.Descida.Tubos, (x, y) => Medida.Horizontal(x.Centro, y.Centro))).Max();
+                if (maior > Medida.Epsilon)
+                    motivos.Add($"Reposicionar os tubos em até {Numero(maior, "0.#")} mm dentro das reservas para acomodar as bolsas.");
+                motivos.Add("Ajustar o traçado aos ângulos comerciais e conferir a queda.");
+            }
+            Motivo = string.Join(" ", motivos.Distinct());
+        }
+
+        internal int[] Indices { get; }
+        public string Nome { get; }
+        public string Antes { get; }
+        public string Depois { get; }
+        public string Motivo { get; }
+
+        internal static string Nomes(OpcaoDeTransicao o) => TextoDaDescida.Lista(o.Origens.Select(l => l.Lugar.Nome));
+
+        private static string Descrever(OpcaoDeTransicao o)
+        {
+            var local = o.Origens[0].Local;
+            var tamanho = local.Dimensoes;
+            var eixos = o.Simulacao.Eixos;
+            var lajes = PosicoesNaLaje.Passagens(o).Distinct().ToList();
+            string passagem = lajes.Count == 0 ? "Sem contato nas lajes lidas." : "Conferir " + TextoDaDescida.Lista(lajes) + ".";
+            double complemento = eixos.Sum(e => e.ComplementoMm);
+            string ligacao = complemento > Medida.Epsilon ? $"Complemento até os tubos de {Numero(complemento, "0.#")} mm." : "Chegada direta aos tubos.";
+            string forro = o.RebaixoMm > 0 ? $"Rebaixo de {Numero(o.RebaixoMm)} mm." : "Forro atual.";
+            return $"{TextoDeShafts.DoLocal(local)} · {Numero(tamanho.LarguraMm)} × {Numero(tamanho.ProfundidadeMm)} mm. " +
+                $"{Numero(o.PercursoMm / 1000, "0.00")} m em planta · {eixos.Sum(e => e.Curvas)} curvas. " +
+                $"{ligacao} {forro} {passagem}";
+        }
+    }
+
+    /// <summary>Compara uma montagem com o plano que lhe deu origem, sem recalcular a planta ao mudar a seleção.</summary>
+    public sealed class RefinamentoDeShafts
+    {
+        private readonly IReadOnlyList<OpcaoDeTransicao> _novas;
+        private readonly IReadOnlyList<string> _avisos;
+        private readonly int _diretas;
+
+        internal RefinamentoDeShafts(ResultadoDaAnalise original, IReadOnlyList<string> avisos, int diretas,
+            double? peDireito, double curva, RodadaDeTransicoes rodada, ReservaNaLaje revisao,
+            IProgress<double> progresso, CancellationToken cancelar)
+        {
+            Original = original;
+            _avisos = avisos;
+            _diretas = diretas;
+            var antes = original.Plano.Escolhidas;
+            var grupo = Enumerable.Range(0, antes.Count).ToArray();
+            void Vincular(int i, int j)
+            {
+                int unir = grupo[j];
+                for (int n = 0; n < grupo.Length; n++)
+                    if (grupo[n] == unir) grupo[n] = grupo[i];
+            }
+
+            _novas = MontagemDasTransicoes.Refinar(antes, original.Locais.ToList(), peDireito, curva,
+                rodada, new List<string>(), cancelar, revisao: revisao, vincular: Vincular, progresso: progresso);
+            var mudancas = Enumerable.Range(0, antes.Count).Where(i => Mudou(antes[i], _novas[i])).ToList();
+            // Confira os dois planos mistos. Dois desvios livres no plano completo podem disputar a mesma passagem
+            // quando o projetista mantém somente um dos traçados antigos.
+            foreach (int i in mudancas)
+            {
+                cancelar.ThrowIfCancellationRequested();
+                foreach (int j in mudancas)
+                    if (i != j && grupo[i] != grupo[j] && Depende(_novas[i], antes[j])) Vincular(i, j);
+            }
+            Alteracoes = mudancas.GroupBy(i => grupo[i])
+                .Select(g => new AlteracaoDeShafts(g.ToArray(), antes, _novas)).ToList().AsReadOnly();
+            progresso?.Report(1);
+            cancelar.ThrowIfCancellationRequested();
+        }
+
+        public ResultadoDaAnalise Original { get; }
+        public IReadOnlyList<AlteracaoDeShafts> Alteracoes { get; }
+
+        private static bool Mudou(OpcaoDeTransicao a, OpcaoDeTransicao b) => a != b &&
+            (a.Origens[0].Local != b.Origens[0].Local ||
+             !a.Prumadas.Select(p => p.Ponto).SequenceEqual(b.Prumadas.Select(p => p.Ponto)) ||
+             !MontagemDasTransicoes.MesmoTracado(a.Local, b.Local) || a.RebaixoMm != b.RebaixoMm ||
+             !a.Simulacao.Avisos.SequenceEqual(b.Simulacao.Avisos));
+
+        private static bool Depende(OpcaoDeTransicao nova, OpcaoDeTransicao antiga) =>
+            nova.Origens.Any(a => antiga.Origens.Any(b => a.Local.Sobrepoe(b.Local.Retangulo))) ||
+            ReservaNaLaje.Conflito(nova, antiga);
+
+        public ResultadoDaAnalise Aplicar(IEnumerable<AlteracaoDeShafts> aceitas)
+        {
+            if (aceitas == null) throw new ArgumentNullException(nameof(aceitas));
+            var selecao = new HashSet<AlteracaoDeShafts>(aceitas);
+            if (!selecao.IsSubsetOf(Alteracoes))
+                throw new ArgumentException("Escolha somente propostas desta comparação.", nameof(aceitas));
+            if (selecao.Count == 0) return Original;
+
+            var plano = Original.Plano.Escolhidas.ToArray();
+            var linhas = Original.Locais.ToList();
+            var avisos = _avisos.ToList();
+            var indices = new HashSet<int>(selecao.SelectMany(a => a.Indices));
+            for (int i = 0; i < plano.Length; i++)
+            {
+                if (!indices.Contains(i))
+                {
+                    if (plano[i] == _novas[i] || Mudou(plano[i], _novas[i]))
+                        avisos.Add("Conferir bolsas e ângulos no traçado inicial de " + AlteracaoDeShafts.Nomes(plano[i]) + ".");
+                    continue;
+                }
+                var antiga = plano[i].Origens[0];
+                var nova = _novas[i].Origens[0];
+                if (antiga.Local != nova.Local)
+                {
+                    RevisaoDoTipo.Trocar(linhas, antiga, nova);
+                    avisos.Add(RevisaoDoTipo.Descrever(antiga, nova, porVazio: true));
+                }
+                else if (antiga != nova) linhas[linhas.IndexOf(antiga)] = nova;
+                plano[i] = _novas[i];
+                if (plano[i].Local.RecuoExtraEmDn > 0)
+                    avisos.Add("Curvas deslocadas sem mudar as pontas do desvio de " + AlteracaoDeShafts.Nomes(plano[i]) + ".");
+            }
+            MontagemDasTransicoes.AvisarPassagens(plano, avisos);
+            return new ResultadoDaAnalise(linhas, Original.Descartados, Original.Pendencias, Original.Avisos,
+                Original.AlturasDoAnalisado, Original.AlturasDoAbaixo, Original.Resumo)
+            {
+                Plano = new PlanoDeTransicoes(linhas.Where(TubosDaTransicao.DoTipo).ToList(), plano, avisos, _diretas),
+                AlteracoesAceitas = Alteracoes.Where(selecao.Contains).ToList().AsReadOnly(),
+                Comparar = (_, __) => this
+            };
+        }
+    }
+}

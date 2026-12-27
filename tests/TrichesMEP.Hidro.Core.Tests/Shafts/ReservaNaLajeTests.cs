@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.Shafts;
 using Xunit;
@@ -32,6 +33,117 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
         private static ResultadoDaAnalise Analisar(PedidoPorAparelho pedido) =>
             AnaliseDasTransicoes.Executar(pedido, SemReservas(pedido), null, 80, null, default);
+
+        private static ResultadoDaAnalise Planejar(PedidoPorAparelho pedido) =>
+            new SessaoDeTransicoes().Planejar(pedido, SemReservas(pedido), null, 80, null, default);
+
+        [Fact]
+        public void PlanejaSemDeslocarECancelarPermiteRetomarOMesmoPlano()
+        {
+            var pedido = Pedido(Torre());
+            var antes = AnalisePorAparelho.Executar(pedido, null, default).Locais.First();
+            var original = Planejar(pedido);
+            var opcao = Assert.Single(original.Plano.Escolhidas);
+            var origem = Assert.Single(opcao.Origens);
+            Assert.Equal(antes.Local.Centro, origem.Local.Centro);
+            Assert.True(original.PodeRefinar);
+
+            Assert.Throws<OperationCanceledException>(() => original.Refinar(null, new CancellationToken(true)));
+            Assert.Same(origem, original.Locais.First());
+            Assert.Same(opcao, original.Plano.Para(origem));
+            Assert.True(original.PodeRefinar);
+            Assert.NotEmpty(original.Refinar(null, default).Alteracoes);
+        }
+
+        [Fact]
+        public void SoACopiaComInseridosPerdeAOpcaoDeRefinar()
+        {
+            var original = Planejar(Pedido(Torre()));
+            var origem = original.Locais.First();
+            var copia = original.ComInseridos(new Dictionary<LocalAnalisado, string> { [origem] = "SH-01" });
+            Assert.False(copia.PodeRefinar);
+            Assert.Throws<InvalidOperationException>(() => copia.Refinar(null, default));
+            Assert.Equal("SH-01", copia.Locais.First().Verificacao.JaInserido);
+            Assert.Same(Assert.Single(original.Plano.Escolhidas), copia.Plano.Para(copia.Locais.First()));
+            Assert.True(original.PodeRefinar);
+            Assert.Null(origem.Verificacao.JaInserido);
+        }
+
+        [Fact]
+        public void AprovarOuRecusarAtualizaAsPassagensEOsAvisosSemAlterarOOriginal()
+        {
+            var original = Planejar(Pedido(Torre()));
+            var inicial = Assert.Single(original.Plano.Escolhidas);
+            var origem = Assert.Single(inicial.Origens);
+            var piso = inicial.Local.Descida.Caminho.Analisado.Pavimento;
+            var pendencias = original.Plano.Pendencias.ToArray();
+            Assert.Equal(2, PosicoesNaLaje.Interferencias(origem.Descida.Tubos, piso, true));
+
+            var revisao = original.Refinar(null, default);
+            Assert.Same(original, revisao.Original);
+            Assert.NotEmpty(revisao.Alteracoes);
+            Assert.All(revisao.Alteracoes, a =>
+            {
+                Assert.False(string.IsNullOrWhiteSpace(a.Nome));
+                Assert.False(string.IsNullOrWhiteSpace(a.Antes));
+                Assert.False(string.IsNullOrWhiteSpace(a.Depois));
+                Assert.False(string.IsNullOrWhiteSpace(a.Motivo));
+            });
+
+            var aprovado = revisao.Aplicar(revisao.Alteracoes);
+            Assert.Equal(revisao.Alteracoes, aprovado.AlteracoesAceitas);
+            var nova = Assert.Single(aprovado.Plano.Escolhidas);
+            var partida = Assert.Single(nova.Origens);
+            Assert.Same(partida, aprovado.Locais.First());
+            Assert.Same(nova, aprovado.Plano.Para(partida));
+            Assert.Null(aprovado.Plano.Para(origem));
+            Assert.Equal(0, PosicoesNaLaje.Interferencias(partida.Descida.Tubos, piso, true));
+            Assert.Contains(aprovado.Plano.Pendencias, p => p.Contains("vazio da laje"));
+            Assert.Contains(aprovado.Plano.Pendencias, p => p.Contains("Laje 2"));
+
+            var recusado = revisao.Aplicar(Array.Empty<AlteracaoDeShafts>());
+            Assert.Empty(recusado.AlteracoesAceitas);
+            var mantida = recusado.Locais.First();
+            Assert.Equal(origem.Local.Centro, mantida.Local.Centro);
+            Assert.Equal(2, PosicoesNaLaje.Interferencias(mantida.Descida.Tubos, piso, true));
+            Assert.Same(Assert.Single(recusado.Plano.Escolhidas), recusado.Plano.Para(mantida));
+            Assert.DoesNotContain(recusado.Plano.Pendencias, p => p.Contains("vazio da laje"));
+            Assert.Contains(recusado.Plano.Pendencias, p => p.Contains("Laje 2"));
+            Assert.DoesNotContain(recusado.Locais, l => l.Lugar.Nome.Contains("posição anterior"));
+
+            Assert.Same(origem, original.Locais.First());
+            Assert.Same(inicial, original.Plano.Para(origem));
+            Assert.Equal(pendencias, original.Plano.Pendencias);
+            Assert.Empty(original.AlteracoesAceitas);
+            Assert.Same(nova, aprovado.Plano.Para(partida));
+        }
+
+        [Fact]
+        public void RejeitaAlteracoesDeOutroCalculoMesmoComAMesmaGeometria()
+        {
+            var pedido = Pedido(Torre());
+            var revisao = Planejar(pedido).Refinar(null, default);
+            var outra = Planejar(pedido).Refinar(null, default);
+            var mistura = revisao.Alteracoes.Append(outra.Alteracoes.First());
+            Assert.Throws<ArgumentException>(() => revisao.Aplicar(mistura));
+        }
+
+        [Fact]
+        public void RefinaAMontagemMesmoQuandoAAreaProibidaImpedeMoverAReserva()
+        {
+            var pedido = Pedido(Torre().ComAreaSemShaft(Tipo3, Regiao(900, 2410, 1290, 2550)));
+            var original = Planejar(pedido);
+            var revisao = original.Refinar(null, default);
+            var aprovado = revisao.Aplicar(revisao.Alteracoes);
+            var opcao = Assert.Single(aprovado.Plano.Escolhidas);
+            var automatica = Assert.Single(Analisar(pedido).Plano.Escolhidas);
+            Assert.Equal(original.Locais.First().Local.Centro, aprovado.Locais.First().Local.Centro);
+            Assert.Same(opcao, aprovado.Plano.Para(aprovado.Locais.First()));
+            var eixo = Assert.Single(opcao.Simulacao.Eixos);
+            Assert.Equal(0, eixo.ComplementoMm, 6);
+            Assert.Equal(Assert.Single(automatica.Simulacao.Eixos).Pontos, eixo.Pontos);
+            Assert.False(opcao.Simulacao.ComConflito);
+        }
 
         [Theory]
         [InlineData(0, true)]

@@ -16,7 +16,7 @@ namespace TrichesMEP.Hidro.Janelas
         SelecionarPrumadas, AdicionarPonto, LimparPrumadas,
         SelecionarSemShaft, LimparSemShaft, SelecionarSemTubo, LimparSemTubo, SelecionarDestino, LimparDestino,
         LerAlturas, Analisar, CancelarCalculo, MeuPonto, LimparPontos, Inserir, Fechar, ClicarAparelho, LimparAparelhos,
-        LevarParaATransicao
+        LevarParaATransicao, Refinar
     }
 
     /// <summary>A janela do Analisar Shafts, ao lado da planta e sem bloquear o Revit. Não chama o Revit: mostra o que recebe,
@@ -34,7 +34,7 @@ namespace TrichesMEP.Hidro.Janelas
         private readonly DetalhesDoResultado _detalhes;
         private readonly ScrollViewer _rolagemDosDetalhes;
         private readonly RowDefinition _alturaDaLista = new RowDefinition(), _alturaDosDetalhes = new RowDefinition();
-        private readonly Button _inserir, _levar;
+        private readonly Button _inserir, _levar, _refinar;
         private readonly TextBlock _nota = BlocoDeTexto.Nota();
         private ResultadoDaAnalise _resultado;
         private LocalAnalisado _selecionado;
@@ -74,6 +74,11 @@ namespace TrichesMEP.Hidro.Janelas
             ToolTipService.SetShowOnDisabled(_levar, true);
             _inserir = new Button { Margin = new Thickness(0, 0, 8, 0) };
             _inserir.Click += (_, __) => Pedir(AcaoDaJanelaShafts.Inserir);
+            _refinar = GrupoDeEscolha.BotaoPequeno("Refinar soluções", () => Pedir(AcaoDaJanelaShafts.Refinar));
+            _refinar.Margin = new Thickness(0, 0, 10, 0);
+            _refinar.VerticalAlignment = VerticalAlignment.Center;
+            _refinar.ToolTip = "Compare reservas, bolsas e curvas. Escolha as alterações antes de inserir os shafts.";
+            AutomationProperties.SetHelpText(_refinar, (string)_refinar.ToolTip);
             Content = Montar();
             MostrarEstado();
 
@@ -155,7 +160,7 @@ namespace TrichesMEP.Hidro.Janelas
         /// <summary>Depois de cada mudança do estado.</summary>
         internal void MostrarEstado()
         {
-            bool comResultado = _estado.Fase == FaseDaAnalise.ComResultado || _estado.Fase == FaseDaAnalise.Desatualizada;
+            bool comResultado = _estado.Refinando || _estado.Fase == FaseDaAnalise.ComResultado || _estado.Fase == FaseDaAnalise.Desatualizada;
             if (!_estado.PodeInserir) EsquecerTransicao();
             if (!comResultado && _resultado != null) TrocarResultado(null);
             int marcados = Marcados.Count;
@@ -170,6 +175,9 @@ namespace TrichesMEP.Hidro.Janelas
                     "A rota é um estudo: as curvas e as conexões se conferem no lançamento.";
             _barra.Mostrar(_estado, _ajustes.MotivoParaNaoAnalisar, Situacao(marcados), _pontos, !faltaInserir);
             _inserir.Content = $"Inserir marcados ({marcados})";
+            bool podeRefinar = _resultado?.PodeRefinar == true;
+            _refinar.Visibility = podeRefinar ? Visibility.Visible : Visibility.Collapsed;
+            BotoesDasJanelas.Ligar(_refinar, podeRefinar && _estado.PodeInserir, _lista);
             BotoesDasJanelas.Ligar(_inserir, _estado.PodeInserir && marcados > 0, _lista);
             _inserir.Style = faltaInserir ? BotoesDasJanelas.Primario : BotoesDasJanelas.Secundario;
             LigarTransicao();
@@ -255,7 +263,7 @@ namespace TrichesMEP.Hidro.Janelas
 
         private string Situacao(int marcados) => _estado.Fase switch
         {
-            FaseDaAnalise.Calculando => "Calculando…",
+            FaseDaAnalise.Calculando => _estado.Refinando ? "Refinando soluções…" : "Calculando…",
             FaseDaAnalise.Cancelando => "Cancelando…",
             FaseDaAnalise.Desatualizada => "O modelo ou uma escolha mudou. Analise de novo antes de inserir.",
             // As marcas também: quem marca com o Espaço só ouve o que muda aqui.
@@ -295,7 +303,10 @@ namespace TrichesMEP.Hidro.Janelas
             botoes.Children.Add(_inserir);
             botoes.Children.Add(fechar);
             var rodape = new StackPanel();
-            rodape.Children.Add(_nota);
+            var estudo = new DockPanel();
+            estudo.Children.Add(_refinar);
+            estudo.Children.Add(_nota);
+            rodape.Children.Add(estudo);
             rodape.Children.Add(botoes);
 
             var grade = new Grid { Margin = new Thickness(16, 12, 16, 12) };

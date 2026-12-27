@@ -114,7 +114,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var alvo = resultado.Locais.FirstOrDefault(l => mesmaPlanta && l.Viavel && l.Descida?.ChegaAoFim == true &&
                 l.Descida.DeFora.Count == 0 && l.Local.Coincide(_sugestao.Local.Local.Retangulo));
             var linhas = resultado.Locais.ToList();
-            if (alvo != null && alvo.Verificacao.JaInserido == null && alvo.Simulacao != null &&
+            // A análise individual respeita a escolha de manter o traçado da grade.
+            if (!_sugestao.PlanoInicial && alvo != null && alvo.Verificacao.JaInserido == null && alvo.Simulacao != null &&
                 pedido.Prumadas.Count == Tubos.Count && Tubos.Zip(pedido.Prumadas, TransicaoCompartilhada.MesmoTubo).All(t => t))
             {
                 var atual = new OpcaoDeTransicao(_origens, Niveis.Analisado, alvo, pedido.Prumadas, pedido.DescidaDaCurvaMm);

@@ -27,11 +27,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
         }
 
         internal void Rever(OpcaoDeTransicao[] plano, AlturasDoPavimento[] niveis, List<LocalAnalisado> linhas,
-            List<LocalAnalisado> retas, double curva, List<string> avisos, CancellationToken cancelar)
+            List<LocalAnalisado> retas, double curva, List<string> avisos, CancellationToken cancelar,
+            Action<int, int> vincular, IProgress<double> progresso)
         {
             for (int i = 0; i < plano.Length; i++)
             {
                 cancelar.ThrowIfCancellationRequested();
+                progresso?.Report(0.5 + 0.45 * i / plano.Length);
                 if (niveis[i] == null) continue;
                 var atual = plano[i];
                 var alternativas = new Dictionary<(int, int), OpcaoDeTransicao>();
@@ -54,6 +56,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                                 !plano.Any(o => o != vizinha && o != atual && Conflito(v, o)), true, recuoExtraEmDn: passo);
                         if (ajuste == null || Conflito(nova, ajuste)) continue;
                         plano[j] = ajuste;
+                        vincular?.Invoke(i, j);
                         avisos.Add("Curvas deslocadas sem mudar as pontas do desvio de " +
                             TextoDaDescida.Lista(vizinha.Origens.Select(o => o.Lugar.Nome)) + ".");
                         return true;
@@ -74,7 +77,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 Math.Abs(a.Pontos.Last().Z - b.Pontos.Last().Z) <= Epsilon &&
                 b.PercursoMm <= a.PercursoMm + Epsilon).All(ok => ok);
 
-        private static bool Conflito(OpcaoDeTransicao a, OpcaoDeTransicao b)
+        internal static bool Conflito(OpcaoDeTransicao a, OpcaoDeTransicao b)
         {
             if (a.IncompativelCom(b)) return true;
             if (a.Indice != b.Indice) return false;

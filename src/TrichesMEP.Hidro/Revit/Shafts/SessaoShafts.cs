@@ -164,6 +164,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             {
                 case AcaoDaJanelaShafts.LerAlturas: _pedidos.Ler(); break;
                 case AcaoDaJanelaShafts.Analisar: Analisar(); break;
+                case AcaoDaJanelaShafts.Refinar: Refinar(); break;
                 case AcaoDaJanelaShafts.MeuPonto: if (Escolher(acao)) Analisar(); break;
                 case AcaoDaJanelaShafts.Inserir: _insercao.Inserir(); break;
                 case AcaoDaJanelaShafts.LevarParaATransicao: LevarParaATransicao(); break;
@@ -185,6 +186,30 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             var (conta, prumadas, analisado, abaixo, plantas) = _pedidos.Montar();
             if (conta == null) return; // a janela já diz o que falta
             _calculo.Iniciar(conta, resultado => _insercao.Analise = new Analise(prumadas, resultado, analisado, abaixo, plantas));
+        }
+
+        private void Refinar()
+        {
+            var analise = _insercao.Analise;
+            if (!_estado.PodeInserir || analise?.Resultado.PodeRefinar != true || !_insercao.ConferirAnalise())
+            {
+                _estado.Mudou();
+                throw new InvalidOperationException(TextoDeShafts.AnaliseDesatualizada);
+            }
+            _calculo.Refinar(analise.Resultado, propostas =>
+            {
+                if (_fechando || _descartada || _insercao.Analise != analise) return;
+                if (propostas.Alteracoes.Count == 0)
+                {
+                    Dizer("Nenhum ajuste adicional encontrado. O plano foi mantido.");
+                    return;
+                }
+                var janela = new JanelaDeRefinamento(propostas, analise.Resultado) { Owner = _janela };
+                if (janela.ShowDialog() != true || !_estado.PodeInserir || _insercao.Analise != analise) return;
+                _insercao.Analise = analise.Com(janela.Escolhido);
+                _janela.MostrarResultado(janela.Escolhido);
+                Dizer("Plano atualizado. Confira a lista e marque os shafts que deseja inserir.");
+            });
         }
 
         private void LevarParaATransicao()

@@ -28,6 +28,27 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Theory]
+        [InlineData(false, false)]
+        [InlineData(false, true)]
+        [InlineData(true, false)]
+        [InlineData(true, true)]
+        public void RefinarMantemOPlanoMasNuncaRevalidaUmaLeituraAntiga(bool cancelar, bool mudou)
+        {
+            Assert.False(Em(SemResultado).IniciarRefinamento());
+            Assert.False(Em(Desatualizada).IniciarRefinamento());
+            var estado = Em(ComResultado);
+            Assert.True(estado.IniciarRefinamento());
+            Assert.True(estado.Refinando);
+            Assert.False(estado.PodeInserir);
+            Assert.False(estado.IniciarRefinamento());
+            if (cancelar) Assert.True(estado.Cancelar());
+            if (mudou) estado.Mudou();
+            estado.Terminar(!cancelar);
+            Assert.False(estado.Refinando);
+            Assert.Equal(mudou ? Desatualizada : ComResultado, estado.Fase);
+        }
+
+        [Theory]
         [InlineData(SemResultado, SemResultado)]
         [InlineData(ComResultado, SemResultado)]
         [InlineData(Desatualizada, SemResultado)]

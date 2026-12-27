@@ -11,7 +11,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
     {
         internal static IReadOnlyList<OpcaoDeTransicao> Refinar(IReadOnlyList<OpcaoDeTransicao> escolhidas,
             List<LocalAnalisado> linhas, double? peDireito, double curva, RodadaDeTransicoes rodada,
-            List<string> avisos, CancellationToken cancelar, bool fixarPartida = false, ReservaNaLaje revisao = null)
+            List<string> avisos, CancellationToken cancelar, bool fixarPartida = false, ReservaNaLaje revisao = null,
+            Action<int, int> vincular = null, IProgress<double> progresso = null)
         {
             var resultado = escolhidas.ToArray();
             var retas = linhas.Where(o => o.Lugar != null && !o.Lugar.SegundaLinha && !o.Local.DoUsuario &&
@@ -21,6 +22,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             for (int n = 0; n < resultado.Length; n++)
             {
                 cancelar.ThrowIfCancellationRequested();
+                progresso?.Report(0.5 * n / resultado.Length);
                 var anterior = resultado[n];
                 var caminho = anterior.Local.Descida.Caminho;
                 var alturas = rodada.NoNivel(anterior.Indice, caminho, informadas, curva).Alturas;
@@ -40,7 +42,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     linhas[linhas.IndexOf(anterior.Origens[0])] = nova.Origens[0];
             }
             if (revisao != null && !fixarPartida)
-                revisao.Rever(resultado, niveis, linhas, retas, curva, avisos, cancelar);
+                revisao.Rever(resultado, niveis, linhas, retas, curva, avisos, cancelar, vincular, progresso);
             for (int n = 0; n < resultado.Length; n++)
             {
                 if (niveis[n] == null) continue;
@@ -53,11 +55,16 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 rodada.Montagens[anterior.Local] = nova.Local;
                 resultado[n] = nova;
             }
+            AvisarPassagens(resultado, avisos);
+            return resultado;
+        }
+
+        internal static void AvisarPassagens(IEnumerable<OpcaoDeTransicao> resultado, List<string> avisos)
+        {
             var passagens = resultado.SelectMany(PosicoesNaLaje.Passagens).Distinct().ToList();
             if (passagens.Count > 0)
                 avisos.Add("A seção reservada aos tubos ainda encontra material em " +
                     TextoDaDescida.Lista(passagens) + ". Confira as passagens em corte.");
-            return resultado;
         }
 
         internal static bool MesmoTracado(LocalAnalisado a, LocalAnalisado b) =>
