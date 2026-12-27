@@ -3,6 +3,7 @@ obj/
 artifacts/
 TestResults/
 .local/
+.superpowers/
 .vs/
 *.user
 *.suo
@@ -10,6 +11,7 @@ TestResults/
 *.rvt
 *.ifc
 *.rfa
+!src/TrichesMEP.Hidro/familias/Shaft_Sugerido_TrichesMEP.rfa
 *.pdf
 __pycache__/
 *.py[cod]

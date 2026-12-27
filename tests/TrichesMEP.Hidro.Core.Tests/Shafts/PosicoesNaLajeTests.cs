@@ -1,0 +1,96 @@
+using System;
+using System.Linq;
+using TrichesMEP.Hidro.Core.Geometria;
+using TrichesMEP.Hidro.Core.Shafts;
+using Xunit;
+
+namespace TrichesMEP.Hidro.Core.Tests.Shafts
+{
+    public sealed class PosicoesNaLajeTests
+    {
+        private static TuboDaDescida Tubo(RedeDaPrumada rede, double x, double y) =>
+            new TuboDaDescida(rede, 100, TuboPedido.ExternoDoDn100Mm, new Ponto(x, y, 0));
+
+        private static Prisma Laje(double altura, params Ponto[][] furos) => new Prisma("Painel", CategoriaDoPrisma.Laje,
+            new RegiaoEmPlanta(PredioFicticio.Retangulo(-900, -900, 900, 900), furos), altura - 150, altura);
+
+        [Fact]
+        public void DeslizaAFilaAteOVazioDoTetoMesmoComCapaMacica()
+        {
+            var local = new LocalDeShaft(default, new Ponto(0, 1, 0), new DimensoesDoShaft(800, 120), "A", 0, false);
+            var piso = new PavimentoLido(0, 3150, new[] { Laje(3150), Laje(3000, PredioFicticio.Retangulo(-180, -182, 180, 355)) });
+            var atuais = new[] { Tubo(RedeDaPrumada.Gordura, 0, -171), Tubo(RedeDaPrumada.Servico, 0, -59.4),
+                Tubo(RedeDaPrumada.Pluvial, 0, 52.2) };
+
+            Assert.Equal(1, PosicoesNaLaje.Interferencias(atuais, piso, true));
+            var fila = PosicoesNaLaje.Opcoes(local, atuais, piso, true).First();
+            Assert.Equal(0, PosicoesNaLaje.Interferencias(fila, piso, true));
+            Assert.Equal(atuais.Select(t => t.Rede), fila.Select(t => t.Rede));
+            Assert.Equal(-111, fila[0].Centro.Y, 4);
+            Assert.Equal(130, fila[1].Centro.Y - fila[0].Centro.Y, 4);
+            Assert.Equal(130, fila[2].Centro.Y - fila[1].Centro.Y, 4);
+            Assert.Equal(-171, atuais[0].Centro.Y);
+        }
+
+        [Fact]
+        public void AFaceDaBolsaPodeTocarANervuraComOTuboInteiroNoVazio()
+        {
+            var furo = PredioFicticio.Retangulo(-180, -100, 180, 100);
+            var piso = new PavimentoLido(0, 3150, new[] { Laje(0, furo) });
+            var fila = new[] { Tubo(RedeDaPrumada.Esgoto, -124, 0) };
+            Assert.False(piso.LajesDoPiso.Single().Regiao.Cobre(fila[0].Centro, fila[0].ExternoMm / 2));
+            Assert.Equal(1, PosicoesNaLaje.Interferencias(fila, piso, false));
+            Assert.Equal(0, PosicoesNaLaje.Interferencias(fila, piso, true));
+        }
+
+        [Fact]
+        public void InverteOPluvialEAproximaAFilaDoApoioSemUltrapassarAReserva()
+        {
+            var local = new LocalDeShaft(default, new Ponto(-1, 0, 0), new DimensoesDoShaft(360, 201.6), "B", 0, false);
+            var atuais = new[] { Tubo(RedeDaPrumada.Gordura, -15, 0), Tubo(RedeDaPrumada.Pluvial, 96.6, 0) };
+            var opcoes = PosicoesNaLaje.Opcoes(local, atuais, PredioFicticio.Padrao(), false).ToList();
+            Assert.Contains(opcoes, fila => fila[0].Centro.X > fila[1].Centro.X &&
+                Math.Abs(fila[0].Centro.Y + 20) < .001 && Math.Abs(fila[0].Centro.X - fila[1].Centro.X - 130) < .001);
+            Assert.All(opcoes, fila =>
+            {
+                Assert.Equal(RedeDaPrumada.Gordura, fila[0].Rede);
+                Assert.Equal(RedeDaPrumada.Pluvial, fila[1].Rede);
+                Assert.All(fila, t => Assert.True(Math.Abs(t.Centro.X) + PosicoesNaLaje.RaioDaBolsaMm(t) <= 180.001));
+            });
+        }
+
+        [Fact]
+        public void UmVazioApertadoAindaEPreferivelAoConcreto()
+        {
+            var local = new LocalDeShaft(default, new Ponto(1, 0, 0), new DimensoesDoShaft(600, 140), "C", 0, false);
+            var piso = new PavimentoLido(0, 3150, new[] { Laje(3150, PredioFicticio.Retangulo(85, -65, 215, 65)) });
+            var atuais = new[] { Tubo(RedeDaPrumada.Esgoto, 0, 0) };
+            var fila = PosicoesNaLaje.Opcoes(local, atuais, piso, true).First();
+            Assert.Equal(0, PosicoesNaLaje.Interferencias(fila, piso, true));
+            Assert.InRange(fila[0].Centro.X, 145, 155);
+        }
+
+        [Fact]
+        public void SeparaAsRedesEmDoisVaziosSemTrocarOsIndicesDosTubos()
+        {
+            var local = new LocalDeShaft(default, new Ponto(-1, 0, 0), new DimensoesDoShaft(450, 120), "D", 0, false);
+            var piso = new PavimentoLido(0, 3150, new[] { Laje(3150,
+                PredioFicticio.Retangulo(-290, -100, -90, 100), PredioFicticio.Retangulo(90, -100, 290, 100)) });
+            var atuais = new[] { Tubo(RedeDaPrumada.Gordura, -160, 0), Tubo(RedeDaPrumada.Pluvial, -45, 0),
+                Tubo(RedeDaPrumada.Ventilacao, 70, 0) };
+            var fila = PosicoesNaLaje.Opcoes(local, atuais, piso, true).First(f =>
+                PosicoesNaLaje.Interferencias(f.Take(2).ToArray(), piso, true) == 0);
+            Assert.Equal(atuais.Select(t => t.Rede), fila.Select(t => t.Rede));
+            Assert.Equal(1, PosicoesNaLaje.Interferencias(fila, piso, true));
+            Assert.Equal(0, fila[2].Centro.X, 4);
+        }
+
+        [Fact]
+        public void MantemAUnicaOpcaoSeNaoHaEspacoParaAsBolsas()
+        {
+            var local = new LocalDeShaft(default, new Ponto(1, 0, 0), new DimensoesDoShaft(230, 120), "D", 0, false);
+            var atuais = new[] { Tubo(RedeDaPrumada.Esgoto, -55.8, 0), Tubo(RedeDaPrumada.Pluvial, 55.8, 0) };
+            Assert.Same(atuais, Assert.Single(PosicoesNaLaje.Opcoes(local, atuais, PredioFicticio.Padrao(), true)));
+        }
+    }
+}

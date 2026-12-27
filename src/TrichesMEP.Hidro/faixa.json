@@ -15,6 +15,15 @@
       "dica": "Estudos Preliminares: calcula população, consumo diário, reservatórios e resíduos com leitura revisável do projeto atual e dos vínculos."
     },
     {
+      "id": "AnalisarShafts",
+      "painel": "Estudos Preliminares",
+      "texto": "Analisar\nShafts",
+      "formato": "grande",
+      "icone": "analisar-shafts",
+      "comando": "TrichesMEP.Hidro.Comandos.AnalisarShafts",
+      "dica": "Escolha as prumadas e as áreas na planta. A ferramenta sugere locais junto a pilar ou parede e mede rota, vigas e queda. Só altera o modelo em Inserir marcados."
+    },
+    {
       "id": "TracarRamal",
       "painel": "Modelagem",
       "texto": "Traçar Ramal",

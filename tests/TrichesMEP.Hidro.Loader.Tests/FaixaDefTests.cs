@@ -260,6 +260,7 @@ namespace TrichesMEP.Hidro.Loader.Tests
 
         [Theory]
         [InlineData("estudos-preliminares", 128, 32)]
+        [InlineData("analisar-shafts", 128, 32)]
         [InlineData("relatorio", 128, 32)]
         [InlineData("tracar-ramal", 128, 32)]
         [InlineData("estudos-preliminares", 32, 32)]
@@ -476,7 +477,7 @@ namespace TrichesMEP.Hidro.Loader.Tests
             var faixa = FaixaDef.Padrao();
             Assert.Equal("TrichesMEP Hidro", faixa.Aba);
             var ids = faixa.Botoes.Select(b => b.Id).ToArray();
-            Assert.Equal(new[] { "EstudosPreliminares", "TracarRamal", "OneClickModelling", "Ventilacao", "FerramentasMep", "CriarJuncoes" }, ids);
+            Assert.Equal(new[] { "EstudosPreliminares", "AnalisarShafts", "TracarRamal", "OneClickModelling", "Ventilacao", "FerramentasMep", "CriarJuncoes" }, ids);
             Assert.Equal(new[] { "Estudos Preliminares", "Modelagem" }, faixa.Paineis);
             Assert.All(faixa.Botoes.Where(b => b.Formato != FaixaDef.FormatoLista),
                 botao => Assert.Equal(FaixaDef.PrefixoComando + botao.Id, botao.Comando));

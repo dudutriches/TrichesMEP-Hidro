@@ -1,0 +1,69 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using TrichesMEP.Hidro.Core.Geometria;
+
+namespace TrichesMEP.Hidro.Core.Shafts
+{
+    /// <summary>Um local marcado, com o que falta para ele entrar no modelo: o código, a base e a altura.</summary>
+    public sealed class ShaftAInserir
+    {
+        private const double ToleranciaMm = 1, ToleranciaDoEixo = 0.0001;
+
+        private ShaftAInserir(LocalAnalisado analisado, string codigo, AlturasDoPavimento alturas)
+        {
+            if (!analisado.Viavel || analisado.Verificacao.JaInserido != null ||
+                (analisado.ComprimentoMm == null && analisado.Lugar == null))
+                throw new ArgumentException("Só entra no modelo o local viável, com rota ou lugar no tipo e ainda não inserido.");
+            LocalDeShaft local = analisado.Local;
+            MedidaDeAltura piso = alturas.PisoAcabado(local.Centro);
+            MedidaDeAltura altura = MedidaDeAltura.Entre(piso, alturas.FundoDaLaje(local.Centro));
+            if (altura.Origem == OrigemDaMedida.Ausente)
+                throw new InvalidOperationException("O shaft fica numa abertura a mais de 1 m da laje. Informe a altura até a laje e " +
+                    $"analise de novo. Local: {TextoDeShafts.DoLocal(analisado)}.");
+            Analisado = analisado; Codigo = codigo; AlturaMm = altura.ValorMm;
+            Base = new Ponto(local.Centro.X, local.Centro.Y, piso.ValorMm);
+        }
+
+        public LocalAnalisado Analisado { get; }
+        public string Codigo { get; }
+        /// <summary>O centro do retângulo, na cota do piso acabado.</summary>
+        public Ponto Base { get; }
+        /// <summary>Do piso acabado ao fundo da laje, no centro.</summary>
+        public double AlturaMm { get; }
+        /// <summary>Do eixo X do modelo até a direção do local, em sentido anti-horário.</summary>
+        public double GiroRadianos => Math.Atan2(Analisado.Local.Direcao.Y, Analisado.Local.Direcao.X);
+
+        /// <summary>Um por local, na mesma ordem. Um só sem laje por perto, ou no lugar de outro shaft, recusa todos, com
+        /// <see cref="InvalidOperationException"/> e o texto para o usuário.</summary>
+        /// <param name="codigosEmUso">Os do projeto inteiro, em qualquer situação.</param>
+        /// <param name="existentes">Os do nível no momento da inserção, inclusive os que entraram depois da análise.</param>
+        /// <param name="alturas">As que a análise mediu no pavimento dela.</param>
+        public static IReadOnlyList<ShaftAInserir> Preparar(IReadOnlyList<LocalAnalisado> locais, IEnumerable<string> codigosEmUso,
+            IReadOnlyList<ShaftExistente> existentes, AlturasDoPavimento alturas)
+        {
+            if (locais.Count > 0 && alturas.FaltaAlturaAteALaje)
+                throw new InvalidOperationException(AnaliseDeShafts.SemAlturaAteALaje(AnaliseDeShafts.PavimentoAnalisado));
+            for (int i = 0; i < locais.Count; i++) RecusarLugarRepetido(locais[i], locais.Skip(i + 1), existentes);
+            return locais.Zip(CodigoDeShaft.Proximos(codigosEmUso, locais.Count),
+                (local, codigo) => new ShaftAInserir(local, codigo, alturas)).ToList();
+        }
+
+        // Com rota, o usuário pode comparar alternativas parcialmente sobrepostas. No tipo, o espaço já está ocupado.
+        private static void RecusarLugarRepetido(LocalAnalisado local, IEnumerable<LocalAnalisado> outros,
+            IReadOnlyList<ShaftExistente> existentes)
+        {
+            bool Ocupa(IReadOnlyList<Ponto> retangulo) =>
+                local.Lugar == null ? local.Local.Coincide(retangulo) : local.Local.Sobrepoe(retangulo);
+            if (outros.FirstOrDefault(o => Ocupa(o.Local.Retangulo)) is LocalAnalisado outro)
+                throw new InvalidOperationException($"{TextoDeShafts.DoLocal(local)} e {TextoDeShafts.DoLocal(outro)} ficam no " +
+                    "mesmo lugar. Desmarque um dos dois.");
+            if (existentes.Any(s => s.Situacao != SituacaoDoShaft.Descartado && Ocupa(s.Retangulo)))
+                throw new InvalidOperationException($"Já há um shaft no lugar de {TextoDeShafts.DoLocal(local)}. Analise de novo.");
+        }
+
+        /// <summary>A família foi posta na base, a até 1 mm, e o eixo X dela segue a direção do local.</summary>
+        public bool FicouEm(Ponto origemMm, Ponto eixoX) => Medida.Comprimento(Base, origemMm) <= ToleranciaMm &&
+            Medida.Comprimento(Analisado.Local.Direcao, eixoX) <= ToleranciaDoEixo;
+    }
+}

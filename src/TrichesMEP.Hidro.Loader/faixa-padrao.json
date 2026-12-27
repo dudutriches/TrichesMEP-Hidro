@@ -14,6 +14,14 @@
       "comando": "TrichesMEP.Hidro.Comandos.EstudosPreliminares"
     },
     {
+      "id": "AnalisarShafts",
+      "painel": "Estudos Preliminares",
+      "texto": "Analisar\nShafts",
+      "formato": "grande",
+      "icone": "analisar-shafts",
+      "comando": "TrichesMEP.Hidro.Comandos.AnalisarShafts"
+    },
+    {
       "id": "TracarRamal",
       "painel": "Modelagem",
       "texto": "Traçar Ramal",

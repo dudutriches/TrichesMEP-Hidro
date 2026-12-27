@@ -12,6 +12,8 @@ using TrichesMEP.Hidro.Core.Infra;
 using TrichesMEP.Hidro.Core.Servicos;
 using TrichesMEP.Hidro.Janelas;
 using TrichesMEP.Hidro.Revit;
+using TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria;
+using TrichesMEP.Hidro.Revit.Shafts;
 
 namespace TrichesMEP.Hidro.Comandos
 {
@@ -27,6 +29,10 @@ namespace TrichesMEP.Hidro.Comandos
                 var relogio = System.Diagnostics.Stopwatch.StartNew();
                 if (!JanelaWeb.VerificarAmbiente()) return Result.Cancelled;
                 Log.Info("Estudos Preliminares: ambiente WebView2 conferido em " + relogio.ElapsedMilliseconds + " ms.");
+                // Como em todo comando do Hidro, uma sessão aberta não continua por trás da janela.
+                SessaoImplantacao.EncerrarSeAtiva(devolverSelecao: false);
+                SessaoTracadoRamal.EncerrarSeAtiva();
+                SessaoShafts.EncerrarSeAtiva();
                 Document documento = commandData.Application.ActiveUIDocument?.Document;
                 relogio.Restart();
                 JArray fontes = ColetorEstudosPreliminares.Fontes(documento);

@@ -1,0 +1,159 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using TrichesMEP.Hidro.Core.Geometria;
+
+namespace TrichesMEP.Hidro.Core.Shafts
+{
+    // A grade já escolheu as reservas compatíveis. Só as vencedoras pagam pela montagem contínua.
+    internal static class MontagemDasTransicoes
+    {
+        internal static IReadOnlyList<OpcaoDeTransicao> Refinar(IReadOnlyList<OpcaoDeTransicao> escolhidas,
+            List<LocalAnalisado> linhas, double? peDireito, double curva, RodadaDeTransicoes rodada,
+            List<string> avisos, CancellationToken cancelar, bool fixarPartida = false)
+        {
+            var resultado = escolhidas.ToArray();
+            var retas = linhas.Where(o => o.Lugar != null && !o.Lugar.SegundaLinha && !o.Local.DoUsuario &&
+                o.Descida?.ChegaAoFim == true).ToList();
+            var informadas = new AlturasInformadas(peDireito, null, false, false);
+            for (int n = 0; n < resultado.Length; n++)
+            {
+                cancelar.ThrowIfCancellationRequested();
+                var anterior = resultado[n];
+                var caminho = anterior.Local.Descida.Caminho;
+                var alturas = rodada.NoNivel(anterior.Indice, caminho, informadas, curva).Alturas;
+                var nova = Tentar(anterior, alturas, curva, cancelar, candidata =>
+                    !retas.Any(candidata.AtingeVertical) &&
+                    !resultado.Any(o => o != anterior && candidata.IncompativelCom(o)), fixarPartida);
+                if (nova == null)
+                {
+                    avisos.Add("Conferir bolsas e ângulos no traçado inicial de " +
+                        TextoDaDescida.Lista(anterior.Origens.Select(o => o.Lugar.Nome)) + ".");
+                    continue;
+                }
+                // A mesma grade pode ganhar outra montagem se mudou um vizinho. Reuse só depois da conferência.
+                if (rodada.MontagensAnteriores != null &&
+                    rodada.MontagensAnteriores.TryGetValue(anterior.Local, out var pronta) && MesmoTracado(pronta, nova.Local))
+                    nova = new OpcaoDeTransicao(nova.Origens, nova.Indice, pronta, nova.Prumadas, curva);
+                rodada.Montagens[anterior.Local] = nova.Local;
+                for (int i = 0; i < nova.Origens.Count; i++)
+                    if (nova.Origens[i] != anterior.Origens[i])
+                        linhas[linhas.IndexOf(anterior.Origens[i])] = nova.Origens[i];
+                resultado[n] = nova;
+            }
+            var passagens = resultado.SelectMany(PosicoesNaLaje.Passagens).Distinct().ToList();
+            if (passagens.Count > 0)
+                avisos.Add("A seção reservada aos tubos ainda encontra material em " +
+                    TextoDaDescida.Lista(passagens) + ". Confira as passagens em corte.");
+            return resultado;
+        }
+
+        internal static bool MesmoTracado(LocalAnalisado a, LocalAnalisado b) =>
+            a.Simulacao != null && b.Simulacao != null &&
+            a.Descida.Tubos.Select(t => (t.Rede, t.DnMm, t.ExternoMm, t.Centro))
+                .SequenceEqual(b.Descida.Tubos.Select(t => (t.Rede, t.DnMm, t.ExternoMm, t.Centro))) &&
+            a.Simulacao.Eixos.Count == b.Simulacao.Eixos.Count &&
+            a.Simulacao.Eixos.Zip(b.Simulacao.Eixos, (x, y) => x.Pontos.SequenceEqual(y.Pontos)).All(igual => igual);
+
+        private static IEnumerable<DescidaReta> Filas(LocalAnalisado local, PavimentoLido piso, bool partida, bool fixa = false)
+        {
+            var antes = local.Descida;
+            if (fixa || local.Local.DoUsuario || local.Verificacao.JaInserido != null)
+            {
+                if (PassagemComercial.CabeNaFila(local.Local, antes.Tubos)) yield return antes;
+                yield break;
+            }
+            int limite = PosicoesNaLaje.Interferencias(antes.Tubos, piso, partida);
+            foreach (var fila in PosicoesNaLaje.Opcoes(local.Local, antes.Tubos, piso, partida))
+            {
+                if (!PassagemComercial.CabeNaFila(local.Local, fila) ||
+                    PosicoesNaLaje.Interferencias(fila, piso, partida) > limite) continue;
+                if (fila == antes.Tubos) { yield return antes; continue; }
+                var nova = DescidaReta.Conferir(local.Local, fila, antes.Caminho);
+                if (nova.Situacao == antes.Situacao && nova.Vencidos == antes.Vencidos && nova.DeFora.Count == 0 &&
+                    nova.Avisos.Count <= antes.Avisos.Count && nova.VentilacaoAte == antes.VentilacaoAte)
+                    yield return nova;
+            }
+        }
+
+        internal static OpcaoDeTransicao Tentar(OpcaoDeTransicao anterior, AlturasDoPavimento alturas,
+            double curva, CancellationToken cancelar, Func<OpcaoDeTransicao, bool> compativel, bool fixarPartida)
+        {
+            var local = anterior.Local;
+            var caminho = local.Descida.Caminho;
+            var piso = caminho.Analisado.Pavimento;
+            var eixos = anterior.Simulacao.Eixos;
+            if (eixos.Count == 0 || eixos.Count != local.Trecho1.Count || local.Trecho2 != null ||
+                anterior.Origens.Skip(1).Any(o => !PassagemComercial.CabeNaFila(o.Local, o.Descida.Tubos))) return null;
+            var dados = eixos.Select(e => new ObstaculosDoTubo(piso, alturas, caminho.AreasSemTubo,
+                e.Prumada.DiametroExternoDoDesvioMm, curva, 0)).ToArray();
+            var testes = dados.Select((d, i) => new PassagemComercial(anterior, i, d)).ToArray();
+            var origem = anterior.Origens[0];
+            var partidas = Filas(origem, piso, true, fixarPartida || anterior.Origens.Count > 1);
+            var saidas = Filas(local, piso, false).Select(s => (Descida: s,
+                Custo: PosicoesNaLaje.Interferencias(s.Tubos, piso, false))).ToArray();
+            var pares = from partida in partidas
+                        let custo = PosicoesNaLaje.Interferencias(partida.Tubos, piso, true)
+                        let continuam = TubosDaTransicao.NoAndar(partida, anterior.Indice).ToArray()
+                        let ativas = PosicoesNaLaje.Interferencias(continuam, piso, true)
+                        from saida in saidas
+                        orderby custo + saida.Custo, ativas
+                        select (partida, chegada: saida.Descida);
+            foreach (var par in pares)
+            {
+                cancelar.ThrowIfCancellationRequested();
+                var origens = par.partida == origem.Descida ? anterior.Origens : new[] { origem.ComDescida(par.partida) };
+                var fila = origens.SelectMany(o => TubosDaTransicao.NoAndar(o.Descida, anterior.Indice)).ToArray();
+                var entradas = fila.Zip(anterior.Prumadas, (t, p) => new PrumadaDeEntrada(p.Nome, t.Rede, t.Centro,
+                    t.DnMm, t.ExternoMm, p.DeclividadePercentual)).ToArray();
+                var prumadas = entradas.Where(p => p.TemRota).ToArray();
+                var destinos = par.chegada.Tubos.Where(t => t.Rede != RedeDaPrumada.Pluvial &&
+                    t.Rede != RedeDaPrumada.Ventilacao).ToArray();
+                var rotas = Montar(local.Local, prumadas, destinos, piso, testes, curva, fila, par.chegada.Tubos, cancelar);
+                if (rotas == null) continue;
+                var final = LocalEmAnalise.Fechar(local.Local, local.Verificacao, rotas, null, 0, par.chegada);
+                final.Simulacao = SimulacaoDoDesvio.De(final, entradas, curva);
+                var nova = new OpcaoDeTransicao(origens, anterior.Indice, final, entradas, curva);
+                if (!nova.Simulacao.ComConflito && nova.RebaixoMm <= anterior.RebaixoMm && compativel(nova)) return nova;
+            }
+            return null;
+        }
+
+        private static Rota[] Montar(LocalDeShaft local, PrumadaDeEntrada[] prumadas, TuboDaDescida[] destinos,
+            PavimentoLido piso, PassagemComercial[] testes, double curva, TuboDaDescida[] fila,
+            IReadOnlyList<TuboDaDescida> chegada, CancellationToken cancelar)
+        {
+            if (prumadas.Length != testes.Length || destinos.Length != testes.Length) return null;
+            var rotas = new Rota[testes.Length];
+            var montados = new List<EixoDoDesvio>();
+            int tentativas = 96;
+            return Encaixar(0) ? rotas : null;
+
+            bool Encaixar(int i)
+            {
+                if (i == testes.Length) return true;
+                var p = prumadas[i];
+                double recuo = testes.Length > 1 ? p.DnDoDesvioMm * (2 + testes.Length - i) : 0;
+                foreach (var pontos in testes[i].Opcoes(p.Ponto, destinos[i].Centro, local.Direcao, recuo))
+                {
+                    cancelar.ThrowIfCancellationRequested();
+                    if (--tentativas < 0) return false;
+                    var rota = testes[i].Conferir(pontos);
+                    if (rota == null) continue;
+                    var notas = new List<string>();
+                    var novo = new EixoDoDesvio(p, rota, destinos[i], piso, curva, notas, null, local, destinos);
+                    if (notas.Count > 0 || montados.Any(outro => novo.InterfereCom(outro, true)) ||
+                        PassagemComercial.InterceptaVertical(novo, fila, true) ||
+                        PassagemComercial.InterceptaVertical(novo, chegada, false)) continue;
+                    rotas[i] = rota;
+                    montados.Add(novo);
+                    if (Encaixar(i + 1)) return true;
+                    montados.RemoveAt(i);
+                }
+                return false;
+
+            }
+        }
+    }
+}

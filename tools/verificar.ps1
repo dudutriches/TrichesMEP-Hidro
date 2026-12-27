@@ -67,12 +67,21 @@ $etapas = @(
        Argumentos = $opcoesPowerShell + 'tests/ferramentas/inspecao-runner.tests.ps1' }
     @{ Nome = 'Protecao dos arquivos da sonda de integracao'; Comando = $powershell
        Argumentos = $opcoesPowerShell + 'tests/nativo/integracao/limpeza.tests.ps1' }
+    @{ Nome = 'Especificacao da familia de shaft'; Comando = $powershell
+       Argumentos = $opcoesPowerShell + 'familias/desenvolvimento/conferir-offline.ps1' }
 )
 
 if (!$SemRevit) {
-    $sonda = $opcoesPowerShell + @('tests/nativo/integracao/testar.ps1', '-SomenteCompilar')
-    if ($env:RevitDir) { $sonda += @('-PastaRevit', (Resolve-Path -LiteralPath $env:RevitDir).ProviderPath) }
-    $etapas += @{ Nome = 'Compilacao da sonda de integracao'; Comando = $powershell; Argumentos = $sonda }
+    $soCompilar = @('-SomenteCompilar')
+    if ($env:RevitDir) { $soCompilar += @('-PastaRevit', (Resolve-Path -LiteralPath $env:RevitDir).ProviderPath) }
+    $etapas += @(
+        @{ Nome = 'Compilacao da sonda de integracao'; Comando = $powershell
+           Argumentos = $opcoesPowerShell + 'tests/nativo/integracao/testar.ps1' + $soCompilar }
+        @{ Nome = 'Compilacao da sonda de shafts'; Comando = $powershell
+           Argumentos = $opcoesPowerShell + 'tests/nativo/shafts/rodar.ps1' + $soCompilar }
+        @{ Nome = 'Compilacao do construtor da familia de shaft'; Comando = $powershell
+           Argumentos = $opcoesPowerShell + 'familias/desenvolvimento/rodar.ps1' + $soCompilar }
+    )
 }
 
 foreach ($etapa in $etapas) {

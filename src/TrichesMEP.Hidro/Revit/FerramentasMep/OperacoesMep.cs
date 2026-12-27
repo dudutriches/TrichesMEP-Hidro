@@ -11,6 +11,9 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
     /// <summary>Operações das Ferramentas MEP sobre o modelo. Rodam dentro da transação do comando, que reverte tudo na falha.</summary>
     internal static class OperacoesMep
     {
+        /// <summary>Giro menor que isto não é aplicado.</summary>
+        internal const double GiroMinimoRadianos = 1e-9;
+
         /// <summary>Roda <paramref name="corpo"/> numa transação só: exceção ou falha do Revit revertem tudo. Quando
         /// <paramref name="falhas"/> é criado com <c>dialogoDoRevit</c>, o erro do Revit vai para o diálogo nativo, como no
         /// plugin de referência: a solução escolhida ali (por exemplo, Desconectar) é aplicada, e Cancelar reverte.</summary>
@@ -32,7 +35,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             if (alinhar)
             {
                 var giro = MovimentoMep.ParaOpor(par);
-                if (Math.Abs(giro.Radianos) > 1e-9) Girar(d, grupo, giro.PivoMm, giro.Eixo, giro.Radianos);
+                if (Math.Abs(giro.Radianos) > GiroMinimoRadianos) Girar(d, grupo, giro.PivoMm, giro.Eixo, giro.Radianos);
             }
             Mover(d, grupo, MovimentoMep.Translacao(par));
         }
@@ -46,11 +49,18 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
         /// <summary>Os trechos e conexões novos pertencem à fase em que o usuário está modelando.</summary>
         internal static void AplicarFaseDaVista(Document d, Element novo)
         {
-            ElementId fase = d.ActiveView?.get_Parameter(BuiltInParameter.VIEW_PHASE)?.AsElementId();
-            if (fase == null || fase == ElementId.InvalidElementId || !novo.HasPhases() || novo.CreatedPhaseId == fase) return;
-            if (!novo.ArePhasesModifiable() || !novo.IsPhaseCreatedValid(fase))
+            if (!AplicarFase(novo, d.ActiveView?.get_Parameter(BuiltInParameter.VIEW_PHASE)?.AsElementId()))
                 throw new InvalidOperationException("Não foi possível criar o elemento na fase da vista ativa.");
+        }
+
+        /// <summary>Falso quando o elemento não aceita a fase. Sem fase a aplicar, ou no elemento que não tem fase, não muda
+        /// nada.</summary>
+        internal static bool AplicarFase(Element novo, ElementId fase)
+        {
+            if (fase == null || fase == ElementId.InvalidElementId || !novo.HasPhases() || novo.CreatedPhaseId == fase) return true;
+            if (!novo.ArePhasesModifiable() || !novo.IsPhaseCreatedValid(fase)) return false;
             novo.CreatedPhaseId = fase;
+            return true;
         }
 
         /// <summary>Gira em torno do eixo que passa pelo pivô; positivo é anti-horário visto da ponta do eixo.</summary>

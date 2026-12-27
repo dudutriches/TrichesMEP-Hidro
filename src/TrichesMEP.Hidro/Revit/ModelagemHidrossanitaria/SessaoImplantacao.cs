@@ -11,6 +11,7 @@ using Autodesk.Revit.UI.Events;
 using TrichesMEP.Hidro.Core.Infra;
 using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 using TrichesMEP.Hidro.Janelas;
+using TrichesMEP.Hidro.Revit.Shafts;
 using UI = System.Windows;
 
 namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
@@ -94,6 +95,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         {
             EncerrarSeAtiva(devolverSelecao: true);
             SessaoTracadoRamal.EncerrarSeAtiva();
+            SessaoShafts.EncerrarSeAtiva();
             if (opcoes == null || opcoes.Count == 0) throw new ArgumentException("Não foi encontrada uma interligação para as peças selecionadas.");
             var s = new SessaoImplantacao(app, opcoes) { _perfilInterativo = perfilInterativo, _rumoIndicado = rumoIndicado, _descricaoRumo = descricaoRumo };
             try

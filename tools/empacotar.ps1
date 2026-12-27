@@ -30,7 +30,9 @@ $ArquivosDaVersao = @(
     'Microsoft.Web.WebView2.Core.dll',
     'Microsoft.Web.WebView2.Wpf.dll',
     'Newtonsoft.Json.dll',
-    'faixa.json'
+    'faixa.json',
+    # Pelo nome: ao salvar, o Revit cria copias .0001.rfa, que o csproj tambem leva para a compilacao.
+    'familias\Shaft_Sugerido_TrichesMEP.rfa'
 )
 
 # Mesma lista do instalar.ps1: um pacote com outro nome ou extensao seria recusado na instalacao.
@@ -46,6 +48,8 @@ function MotivoDeRecusa([string]$caminho) {
     foreach ($segmento in $caminho.Split('\')) {
         if ($segmento -match '^(CON|PRN|AUX|NUL|COM\d|LPT\d)(\.|$)') { return 'caminho proibido' }
     }
+    # Familia do Revit: so direto em familias\.
+    if ($caminho -cmatch '^familias\\[^\\]+\.rfa$') { return $null }
     if ($ExtensoesPermitidas -notcontains [IO.Path]::GetExtension($caminho).ToLowerInvariant()) { return 'extensao nao permitida' }
     return $null
 }
@@ -169,7 +173,8 @@ try {
             'EstudosPreliminares|DiagnosticoRede|TracarRamal|OneClickModelling|VentilarRamal|FerramentasMep',
             'EstudosPreliminares|TracarRamal|OneClickModelling|VentilarRamal|FerramentasMep',
             'EstudosPreliminares|TracarRamal|OneClickModelling|VentilarRamal|FerramentasMep|CriarJuncoes',
-            'EstudosPreliminares|TracarRamal|OneClickModelling|Ventilacao|FerramentasMep|CriarJuncoes')) {
+            'EstudosPreliminares|TracarRamal|OneClickModelling|Ventilacao|FerramentasMep|CriarJuncoes',
+            'EstudosPreliminares|AnalisarShafts|TracarRamal|OneClickModelling|Ventilacao|FerramentasMep|CriarJuncoes')) {
         Falhar 'faixa.json deve conter apenas os comandos hidrossanitarios previstos'
     }
     # A lista nao tem comando; os itens dela tem comando proprio ou o EmBreve, e icone.
@@ -199,9 +204,9 @@ try {
     # Monta numa pasta temporaria e so no fim lhe da o nome do pacote.
     $temp = Join-Path $Saida ".$nome.tmp"
     RemoverGerada $temp
-    New-Item -ItemType Directory -Path $temp | Out-Null
+    New-Item -ItemType Directory -Path (Join-Path $temp 'familias') | Out-Null
     foreach ($arquivo in $ArquivosDaVersao) {
-        Copy-Item -LiteralPath (Join-Path $buildVersao $arquivo) -Destination $temp
+        Copy-Item -LiteralPath (Join-Path $buildVersao $arquivo) -Destination (Join-Path $temp $arquivo)
     }
     $pastaNativa = Join-Path $temp 'runtimes\win-x64\native'
     New-Item -ItemType Directory -Path $pastaNativa | Out-Null

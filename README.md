@@ -6,6 +6,7 @@ Plugin independente para projeto hidrossanitário no **Revit 2023**, extraído d
 
 - **One Click Modelling** mostra as famílias e as conexões na vista do Revit. Ao selecionar os aparelhos, você pode incluir uma boca de destino por rede de esgoto, gordura e serviço. Pressione **Espaço** para comparar as posições da caixa, os joelhos, o comprimento dos ramais e a chegada ao coletor. **Detalhes** mostra as pendências de montagem e as interferências com vigas. Use **Esc** para encerrar. [Uso e critérios de projeto](docs/ONE-CLICK-MODELLING.md)
 - **Estudos Preliminares** calcula população, consumo diário, reservatórios e resíduos. Permite revisar os ambientes do projeto e da arquitetura vinculada RVT/IFC, abrir estudos JSON e emitir memoriais em PDF com capa e logo Triches, sem quadro de ambientes.
+- **Analisar Shafts** sugere lugares por aparelho e mostra até onde as prumadas descem retas. **Planejar transições do pavimento** compara andares de desvio e combina reservas individuais e compartilhadas. Se uma prumada ficar sem saída, o cálculo testa outros cantos no tipo e mostra a distância ao aparelho antes e depois da troca. Ao ajustar um ponto na mesma leitura, o comando reaproveita os desvios válidos e revê o conjunto. **Ver desvios em 3D** mostra os eixos e os volumes estimados das tubulações. A inserção grava apenas os shafts marcados. [Uso e limites](docs/ANALISAR-SHAFTS.md)
 - **Diagnóstico de redes** lê a rede conectada aos tubos selecionados e gera um relatório com premissas revisáveis, sem alterar o modelo. O botão saiu da faixa na R86. [Registro da alteração](docs/VALIDACAO.md#faixa-compacta-sem-diagnóstico-na-r86)
 - **Traçar Ramal** oferece prévia no cursor, alternativas a 45°, destino ajustável e continuação pela última ponta. O comando herda o DN, usa a declividade informada e pede confirmação antes de criar o ramal. [Uso e limites](docs/TRACADO-INTERATIVO.md)
 - **Ferramentas MEP** reúne os comandos de conexão, ajuste e edição de tubulações no painel **Modelagem**. [Comandos e condições de uso](docs/FERRAMENTAS-MEP.md)
@@ -18,6 +19,7 @@ Plugin independente para projeto hidrossanitário no **Revit 2023**, extraído d
 | [`src/`](src/) | Add-in do Revit, Core de cálculo e geometria, Loader e interface de Estudos. |
 | [`tests/`](tests/) | Testes .NET, JavaScript e PowerShell, além dos ensaios nativos. |
 | [`tools/`](tools/) | Verificação local, geração de ícones, empacotamento e instalação. |
+| [`familias/`](familias/) | Especificação e construtor da família de shaft, fora do add-in. |
 | [`docs/`](docs/) | Guias de uso, instalação e homologação, com evidências de validação. |
 | [`licencas/`](licencas/) | Licenças incluídas no pacote. |
 | [`.github/`](.github/) | Fluxo de verificação do GitHub Actions. |
@@ -48,7 +50,7 @@ Se o SDK 8 estiver fora do PATH, passe `-DotNet 'C:\caminho\dotnet.exe'`. Se as 
 
 O verificador e o CI conferem em modo estrito, com o TypeScript 5.9.3 pelo `npx`, o JavaScript dos Estudos Preliminares, incluindo cálculos, telas, memoriais e mensagens com o Revit. O [tsconfig.json](tsconfig.json) inclui todos os módulos `.mjs` da pasta e suas dependências. Use JSDoc e `// @ts-check` nos novos módulos. O TypeScript roda no desenvolvimento e no CI, sem gerar arquivos para o plugin; a primeira execução baixa o pacote.
 
-O [CI](.github/workflows/verificar.yml) usa esse mesmo verificador. Ele compila e testa o Core, compila as redes de regressão, executa os testes da interface e verifica os scripts, a instalação e o empacotamento com arquivos simulados. Também executa três verificações de manutenção.
+O [CI](.github/workflows/verificar.yml) usa esse mesmo verificador. Ele compila e testa o Core, compila as redes de regressão, executa os testes da interface, verifica os scripts, a instalação e o empacotamento com arquivos simulados e confere a especificação da família de shaft com o construtor. Também executa três verificações de manutenção.
 
 - A [revisão de arquitetura](tests/arquitetura/README.md) examina os três projetos, mede a complexidade e sinaliza dependências indevidas. O GitHub também agenda uma revisão para o dia 1 de cada mês.
 - O [contrato da API](tests/api-publica/README.md) verifica as assinaturas do Core. A verificação local completa inclui as DLLs do Loader e do add-in. Nos pull requests, o CI também detecta remoções nos três contratos já publicados na branch de destino.
@@ -56,7 +58,7 @@ O [CI](.github/workflows/verificar.yml) usa esse mesmo verificador. Ele compila 
 
 O modo completo também compila e testa o Loader e o add-in. Os testes do add-in rodam fora do Revit e verificam os nomes usados pelo harness nativo, os comandos de `faixa.json` e os enums da API referenciados pelo Core. O `xunit.runner.json` mantém os testes no domínio padrão do processo, onde a API do Revit carrega.
 
-O verificador completo compila a sonda de integração. Para executar os [cinco casos dentro do Revit 2023](tests/nativo/LEIA-ME.md#integração-das-ferramentas-mep-sem-modelo-de-bancada), use a PonteRevit com o Revit na tela inicial e sem projeto aberto. O ensaio cria um documento em memória e o fecha sem salvar.
+O verificador completo compila a sonda de integração, a [sonda do Analisar Shafts](tests/nativo/shafts/LEIA-ME.md) e o [construtor da família de shaft](familias/desenvolvimento/LEIA-ME.md). Para executar os [cinco casos da sonda de integração dentro do Revit 2023](tests/nativo/LEIA-ME.md#integração-das-ferramentas-mep-sem-modelo-de-bancada), use a PonteRevit com o Revit na tela inicial e sem projeto aberto. O ensaio cria um documento em memória e o fecha sem salvar.
 
 Execute também a comparação de regressão na estação quando a mudança afetar as redes. Para os ensaios dentro do Revit, siga a matriz de homologação. [Redes de regressão](tests/regressao/README.md) · [Homologação](docs/HOMOLOGACAO.md)
 

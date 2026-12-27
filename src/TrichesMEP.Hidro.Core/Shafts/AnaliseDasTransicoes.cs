@@ -1,0 +1,181 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using TrichesMEP.Hidro.Core.Geometria;
+using static TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TextoTracadoRamal;
+
+namespace TrichesMEP.Hidro.Core.Shafts
+{
+    /// <summary>Compara, para cada parada, os entreforros que a prumada ainda consegue alcançar.</summary>
+    public static class AnaliseDasTransicoes
+    {
+        public static ResultadoDaAnalise Executar(PedidoPorAparelho pedido,
+            IReadOnlyList<IReadOnlyList<ShaftExistente>> existentes, double? declividade, double curvaMm,
+            IProgress<double> progresso, CancellationToken cancelar) =>
+            new SessaoDeTransicoes().Executar(pedido, existentes, declividade, curvaMm, progresso, cancelar);
+
+        internal static ResultadoDaAnalise Calcular(PedidoPorAparelho pedido,
+            IReadOnlyList<IReadOnlyList<ShaftExistente>> existentes, double? declividade, double curvaMm,
+            IProgress<double> progresso, CancellationToken cancelar, RodadaDeTransicoes rodada)
+        {
+            cancelar.ThrowIfCancellationRequested();
+            var etapas = new Etapas(progresso);
+            var tipo = AnalisePorAparelho.Executar(pedido, etapas, cancelar, out var lugares);
+            etapas.Transicoes = true;
+            var avisos = new List<string>();
+            var opcoes = Gerar(tipo.Locais, existentes, pedido.Alturas.PeDireitoMm, declividade, curvaMm, etapas, cancelar, avisos, rodada);
+            var linhas = tipo.Locais.ToList();
+            var plano = PlanejamentoDeShafts.Escolher(linhas, opcoes, cancelar);
+            int paradas = linhas.Count(TubosDaTransicao.DoTipo);
+            if (linhas.Any(l => TubosDaTransicao.DoTipo(l) && plano.Para(l) == null))
+            {
+                progresso?.Report(0.97);
+                cancelar.ThrowIfCancellationRequested();
+                plano = RevisaoDoTipo.Tentar(linhas, lugares, pedido, existentes, plano, opcoes, avisos,
+                    (nova, notas) => Gerar(new[] { nova }, existentes, pedido.Alturas.PeDireitoMm, declividade,
+                        curvaMm, null, cancelar, notas, rodada), cancelar);
+            }
+            var montadas = MontagemDasTransicoes.Refinar(plano.Escolhidas, linhas, pedido.Alturas.PeDireitoMm,
+                curvaMm, rodada, avisos, cancelar);
+            if (!linhas.SequenceEqual(tipo.Locais))
+                tipo = new ResultadoDaAnalise(linhas, tipo.Descartados, tipo.Pendencias, tipo.Avisos,
+                    tipo.AlturasDoAnalisado, tipo.AlturasDoAbaixo, tipo.Resumo);
+            var restantes = linhas.Where(TubosDaTransicao.DoTipo).ToList();
+            tipo.Plano = new PlanoDeTransicoes(restantes, montadas, avisos, paradas - restantes.Count);
+            progresso?.Report(1);
+            return tipo;
+        }
+
+        /// <summary>Mantém as origens fornecidas. Para comparar também os cantos do tipo, use Executar com o pedido dos aparelhos.</summary>
+        public static PlanoDeTransicoes Planejar(IReadOnlyList<LocalAnalisado> linhas,
+            IReadOnlyList<IReadOnlyList<ShaftExistente>> existentes, double? peDireitoMm, double? declividade,
+            double curvaMm, IProgress<double> progresso, CancellationToken cancelar)
+        {
+            var avisos = new List<string>();
+            var rodada = new RodadaDeTransicoes(Array.Empty<DesviosCalculados>());
+            var opcoes = Gerar(linhas, existentes, peDireitoMm, declividade, curvaMm, progresso, cancelar, avisos, rodada);
+            var plano = PlanejamentoDeShafts.Escolher(linhas, opcoes, cancelar);
+            var montadas = MontagemDasTransicoes.Refinar(plano.Escolhidas, linhas.ToList(), peDireitoMm,
+                curvaMm, rodada, avisos, cancelar, fixarPartida: true);
+            progresso?.Report(1);
+            return new PlanoDeTransicoes(linhas.Where(TubosDaTransicao.DoTipo).ToList(), montadas, avisos);
+        }
+
+        private static List<OpcaoDeTransicao> Gerar(IReadOnlyList<LocalAnalisado> linhas,
+            IReadOnlyList<IReadOnlyList<ShaftExistente>> existentes, double? peDireitoMm, double? declividade,
+            double curvaMm, IProgress<double> progresso, CancellationToken cancelar, List<string> avisos, RodadaDeTransicoes rodada)
+        {
+            cancelar.ThrowIfCancellationRequested();
+            var origens = linhas.Where(TubosDaTransicao.DoTipo).ToList();
+            var opcoes = new List<OpcaoDeTransicao>();
+            int andares = origens.Select(o => o.Descida.Vencidos).DefaultIfEmpty().Max();
+            if (andares > 0 && (existentes.Count != origens[0].Descida.Caminho.Pavimentos.Count ||
+                origens.Any(o => o.Descida.Caminho != origens[0].Descida.Caminho)))
+                throw new ArgumentException("Confira os níveis e os shafts existentes da mesma leitura.");
+            var alturas = new AlturasInformadas(peDireitoMm, null, false, false);
+            if (peDireitoMm.HasValue && andares > 0)
+                avisos.Add($"Onde faltou forro na leitura foi usado o pé-direito de {Numero(peDireitoMm.Value / 1000, "0.00")} m.");
+            int passos = origens.Sum(o => o.Descida.Vencidos), feitos = 0;
+            for (int i = andares - 1; i >= 0; i--)
+            {
+                cancelar.ThrowIfCancellationRequested();
+                var caminho = origens[0].Descida.Caminho;
+                var aqui = caminho.Pavimentos[i];
+                var restante = new CaminhoDaDescida(aqui, caminho.Pavimentos.Skip(i + 1).ToList(),
+                    caminho.Saida, caminho.AreasSemTubo);
+                var grades = rodada.NoNivel(i, restante, alturas, curvaMm);
+                var neste = origens.Where(o => o.Descida.Vencidos > i).ToList();
+                var primeiras = Lote(neste.Select(o => new[] { o }).ToList(), Calcular,
+                    () => progresso?.Report(0.95 * ++feitos / passos), cancelar, rodada, opcoes, avisos);
+                // Só recalcula pares onde as primeiras reservas ou rotas disputam espaço na parada.
+                var paradas = neste.Where(o => o.Descida.Vencidos == i + 1).ToList();
+                var pares = new List<LocalAnalisado[]>();
+                for (int n = 0; n < paradas.Count; n++)
+                foreach (var outra in TubosDaTransicao.Parceiras(paradas[n], paradas.Skip(n + 1).ToList()))
+                    if (!primeiras.TryGetValue(paradas[n], out var um) || !primeiras.TryGetValue(outra, out var dois) ||
+                        um.IncompativelCom(dois))
+                        pares.Add(new[] { paradas[n], outra });
+                Lote(pares, Calcular, null, cancelar, rodada, opcoes, avisos);
+
+                ResultadoDoGrupo Calcular(LocalAnalisado[] grupo)
+                {
+                    cancelar.ThrowIfCancellationRequested();
+                    var entradas = grupo.SelectMany(o => TubosDaTransicao.NoAndar(o.Descida, i))
+                        .Select((t, pos) => new PrumadaDeEntrada($"{TextoDeShafts.DaRede(t.Rede)}, ponto {pos + 1}",
+                            t.Rede, t.Centro, t.DnMm, t.ExternoMm, declividade)).ToList();
+                    var analise = new PedidoDeAnalise(aqui.Pavimento, null, alturas, null, entradas,
+                        DimensoesDoShaft.Sugerir(entradas), curvaMm, aqui.AreasSemShaft.Concat(aqui.Vagas).ToList(),
+                        caminho.AreasSemTubo, Array.Empty<RegiaoEmPlanta>(), existentes[i], Array.Empty<Ponto>(),
+                        Array.Empty<string>(), descida: restante);
+                    return DoGrupo(grupo, i, analise, grades, existentes, rodada, cancelar);
+                }
+            }
+            return opcoes;
+        }
+
+        private sealed class ResultadoDoGrupo
+        {
+            internal DesviosCalculados Calculo;
+            internal readonly List<string> Avisos = new();
+            internal readonly List<OpcaoDeTransicao> Opcoes = new();
+        }
+
+        private static ResultadoDoGrupo DoGrupo(LocalAnalisado[] grupo, int i, PedidoDeAnalise analise,
+            GradesDaTransicao grades, IReadOnlyList<IReadOnlyList<ShaftExistente>> existentes,
+            RodadaDeTransicoes rodada, CancellationToken cancelar)
+        {
+            var retorno = new ResultadoDoGrupo();
+            var eixos = grupo.Length == 1 ? Array.Empty<Ponto>() : TransicaoCompartilhada.Eixos(grupo);
+            var nome = analise.Descida.Analisado.Nome;
+            try
+            {
+                retorno.Calculo = new DesviosCalculados(analise, eixos, grades, rodada.Anteriores, cancelar);
+            }
+            catch (InvalidOperationException recusa)
+            {
+                retorno.Avisos.Add($"{nome} · {recusa.Message}");
+                return retorno;
+            }
+            retorno.Avisos.AddRange(retorno.Calculo.Pendencias.Select(p => $"{nome} · {p}"));
+            // Reservas aprovadas abaixo do andar do desvio podem ter mudado desde a última análise.
+            retorno.Opcoes.AddRange(retorno.Calculo.Locais.Where(l => l.Viavel && l.Descida?.ChegaAoFim == true &&
+                    l.Descida.DeFora.Count == 0 && l.Verificacao.JaInserido == null &&
+                    !existentes.Skip(i + 1).SelectMany(e => e).Any(s => s.Situacao == SituacaoDoShaft.Aprovado &&
+                        l.Local.Sobrepoe(s.Retangulo)))
+                .Select(l => new OpcaoDeTransicao(grupo, i, l, analise.Prumadas, analise.DescidaDaCurvaMm)));
+            return retorno;
+        }
+
+        private static Dictionary<LocalAnalisado, OpcaoDeTransicao> Lote(List<LocalAnalisado[]> grupos,
+            Func<LocalAnalisado[], ResultadoDoGrupo> calcular, Action avancar, CancellationToken cancelar,
+            RodadaDeTransicoes rodada, List<OpcaoDeTransicao> opcoes, List<string> avisos)
+        {
+            var resultados = new ResultadoDoGrupo[grupos.Count];
+            CalculoEmParalelo.Para(grupos.Count, cancelar, n =>
+            {
+                resultados[n] = calcular(grupos[n]);
+                if (avancar != null) lock (resultados) avancar();
+            });
+            // A ordem dos empates, avisos e pares deve ser a da planta, mesmo se uma origem terminar antes das outras.
+            var primeiras = new Dictionary<LocalAnalisado, OpcaoDeTransicao>();
+            for (int n = 0; n < resultados.Length; n++)
+            {
+                var r = resultados[n];
+                if (r.Calculo != null) rodada.Guardar(r.Calculo);
+                if (grupos[n].Length == 1 && r.Opcoes.Count > 0) primeiras.Add(grupos[n][0], r.Opcoes[0]);
+                opcoes.AddRange(r.Opcoes);
+                avisos.AddRange(r.Avisos);
+            }
+            return primeiras;
+        }
+
+        private sealed class Etapas : IProgress<double>
+        {
+            private readonly IProgress<double> _destino;
+            internal Etapas(IProgress<double> destino) { _destino = destino; }
+            internal bool Transicoes { get; set; }
+            public void Report(double valor) => _destino?.Report(Transicoes ? 0.1 + 0.9 * valor : valor / 10);
+        }
+    }
+}

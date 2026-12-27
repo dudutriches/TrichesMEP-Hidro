@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.DirectContext3D;
@@ -7,6 +8,21 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 {
     internal static class LoteDaPrevia
     {
+        // O máximo: com a planta muito afastada, os traços do passo mínimo passariam do limite de índices de 16 bits do buffer, e
+        // as linhas seguintes sairiam erradas.
+        private const int TracosPorTrecho = 400;
+        private const double ParteCheiaDoTraco = 0.6;
+
+        /// <summary>Os traços de um trecho tracejado: o DirectContext3D não tem tracejado, e cada traço é um segmento.</summary>
+        internal static IEnumerable<(XYZ De, XYZ Ate)> Tracejar(XYZ de, XYZ ate, double passoMinimoPes)
+        {
+            XYZ delta = ate - de;
+            double comprimento = delta.GetLength(), passo = Math.Max(passoMinimoPes, comprimento / TracosPorTrecho);
+            for (double inicio = 0; inicio < comprimento; inicio += passo)
+                yield return (de + delta * (inicio / comprimento),
+                    de + delta * (Math.Min(inicio + passo * ParteCheiaDoTraco, comprimento) / comprimento));
+        }
+
         internal static void EnviarVertices(Transform transformacao, bool faces, int quantidade,
             Action<VertexStreamPositionColored> preencher)
         {

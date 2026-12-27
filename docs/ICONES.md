@@ -1,5 +1,16 @@
 # Ícones e botões do Hidro
 
+## Ícone do Analisar Shafts
+
+O botão Analisar Shafts tem desenho próprio: um piso cinza e, sobre ele, o shaft no verde da família `Shaft_Sugerido_TrichesMEP`, aberto na frente, com dois tubos dentro, o de esgoto e o de ventilação, cada um com uma luva azul.
+
+- **Script:** `tools/desenhar-icones-3d.ps1 -Icone analisar-shafts` desenha a cena com o traçador, a câmera e as rampas de azul e de cinza do Conectar Prumada. O verde tem rampa própria, em torno da cor da família (RGB 0, 150, 70). Para gerar os três tamanhos, siga o [README dos ícones](../src/TrichesMEP.Hidro/Icons/README.md).
+- **Peso:** a arte de 128 px tem 977 DIP² de tinta no quadro de 45,6 DIP. Estudos, ao lado, tem 938 no mesmo quadro. A diferença equivale a 2% no tamanho do desenho, e o preparo não precisa de fator.
+- **Tamanho na faixa:** o nome do botão pede duas linhas, porque numa só não cabe nos 80 DIP de largura. Com elas, a imagem de 48 DIP não cabe na altura do botão e deve aparecer a 32 DIP, como a do One Click Modelling. Nesse quadro, a tinta cai para 481 DIP². Ainda não conferido no Revit.
+- **Leitura:** a 32 px, os dois tubos, as luvas e as paredes aparecem separados. A 16 px, ficam os dois tubos entre as paredes verdes.
+
+O botão exige o Loader novo, então a instalação precisa de `tools\instalar.ps1 -AtualizarLoader`, com o Revit fechado.
+
 ## Vão igual entre os desenhos da Modelagem
 
 Na conferência da r04 no Revit, o usuário pediu para padronizar o espaço entre Ventilação, Ferramentas MEP e Criar Junções.
@@ -75,9 +86,9 @@ Os desenhos compactos do menu Ferramentas MEP foram encolhidos até a quantidade
 
 ## Botões principais 5% menores
 
-Os ícones dos seis botões principais da aba ficam 5% menores que o tamanho que cabe no botão. O fator é `EscalaBotoesPrincipais`, em `ImagensFaixa.cs`.
+Os ícones dos sete botões principais da aba ficam 5% menores que o tamanho que cabe no botão. O fator é `EscalaBotoesPrincipais`, em `ImagensFaixa.cs`.
 
-- **Estudos e One Click Modelling:** a imagem ampliada passa de 48 para 45,6 DIP. Quando nem 48 DIP cabem, o Revit mantém o tamanho nativo, como antes.
+- **Estudos, Analisar Shafts e One Click Modelling:** a imagem ampliada passa de 48 para 45,6 DIP. Quando nem 48 DIP cabem, o Revit mantém o tamanho nativo, como antes.
 - **Traçar Ramal e as listas Ventilação, Ferramentas MEP e Criar Junções:** esta redução soma-se à de 5% que esses botões já tinham. Com o encaixe de 58 DIP do Revit 2023, a imagem passa de cerca de 55 para 52 DIP.
 
 A largura dos botões continua em 80 DIP, e a das listas em 116 DIP. Os itens dentro das listas continuam com 44 DIP, e os cotovelos verticais com 57,2 DIP. A largura ficou porque, com 5% a menos nas listas, o rótulo "Ferramentas MEP" (de 88 a 95 DIP, conforme a fonte) e a seta ficariam no limite dos 110 DIP. Ainda não conferido no Revit.
