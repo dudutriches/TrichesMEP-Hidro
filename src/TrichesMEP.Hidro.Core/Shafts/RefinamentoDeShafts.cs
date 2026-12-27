@@ -28,12 +28,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 {
                     double deslocamento = Medida.Horizontal(a.Local.Centro, b.Local.Centro);
                     motivos.Add($"Deslocar a reserva de {a.Lugar.Nome} em {Numero(deslocamento / 1000, "0.00")} m " +
-                        $"para aproveitar o vazio da laje. Distância ao aparelho de {Numero(a.Lugar.DistanciaMm.Value / 1000, "0.00")} " +
+                        $"para {Objetivo(antes[i], depois[i])}. Distância ao aparelho de {Numero(a.Lugar.DistanciaMm.Value / 1000, "0.00")} " +
                         $"para {Numero(b.Lugar.DistanciaMm.Value / 1000, "0.00")} m.");
                     motivos.AddRange(b.Avisos);
                 }
                 if (depois[i].Local.RecuoExtraEmDn > 0)
-                    motivos.Add("Recuar as curvas de " + Nomes(depois[i]) + " mantendo as pontas e a queda.");
+                    motivos.Add("Recuar as curvas de " + Nomes(depois[i]) + " com a queda prevista.");
             }
             if (motivos.Count == 0)
             {
@@ -54,6 +54,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public string Depois { get; }
         public string Motivo { get; }
 
+        internal static string Objetivo(OpcaoDeTransicao a, OpcaoDeTransicao b)
+        {
+            var piso = a.Local.Descida.Caminho.Analisado.Pavimento;
+            int Contatos(OpcaoDeTransicao o) => PosicoesNaLaje.Interferencias(
+                TubosDaTransicao.NoAndar(o.Origens[0].Descida, o.Indice).ToArray(), piso, true);
+            return Contatos(b) < Contatos(a) ? "aproveitar um vazio da laje" : "reduzir interferências de montagem";
+        }
+
         internal static string Nomes(OpcaoDeTransicao o) => TextoDaDescida.Lista(o.Origens.Select(l => l.Lugar.Nome));
 
         private static string Descrever(OpcaoDeTransicao o)
@@ -66,9 +74,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
             double complemento = eixos.Sum(e => e.ComplementoMm);
             string ligacao = complemento > Medida.Epsilon ? $"Complemento até os tubos de {Numero(complemento, "0.#")} mm." : "Chegada direta aos tubos.";
             string forro = o.RebaixoMm > 0 ? $"Rebaixo de {Numero(o.RebaixoMm)} mm." : "Forro atual.";
+            var contatos = TravessiasDoDesvio.Conferir(o);
+            string paredes = contatos.Travessias == 0 ? "Sem contato com paredes leves." :
+                $"Travessias em paredes leves · {contatos.Travessias} no total, {contatos.CurvasEmParede} com curva ou bolsa.";
             return $"{TextoDeShafts.DoLocal(local)} · {Numero(tamanho.LarguraMm)} × {Numero(tamanho.ProfundidadeMm)} mm. " +
                 $"{Numero(o.PercursoMm / 1000, "0.00")} m em planta · {eixos.Sum(e => e.Curvas)} curvas. " +
-                $"{ligacao} {forro} {passagem}";
+                $"{ligacao} {forro} {paredes} {passagem}";
         }
     }
 
@@ -78,6 +89,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private readonly IReadOnlyList<OpcaoDeTransicao> _novas;
         private readonly IReadOnlyList<string> _avisos;
         private readonly int _diretas;
+        private readonly Dictionary<OpcaoDeTransicao, string> _conferencia = new();
+        private readonly string[] _retas;
 
         internal RefinamentoDeShafts(ResultadoDaAnalise original, IReadOnlyList<string> avisos, int diretas,
             double? peDireito, double curva, RodadaDeTransicoes rodada, ReservaNaLaje revisao,
@@ -108,12 +121,30 @@ namespace TrichesMEP.Hidro.Core.Shafts
             }
             Alteracoes = mudancas.GroupBy(i => grupo[i])
                 .Select(g => new AlteracaoDeShafts(g.ToArray(), antes, _novas)).ToList().AsReadOnly();
+            // Os cliques na janela só combinam os textos das opções já medidas.
+            foreach (var opcao in antes.Concat(_novas).Distinct())
+            {
+                cancelar.ThrowIfCancellationRequested();
+                string nota = new CompatibilidadeDaTransicao(opcao).Descrever();
+                _conferencia[opcao] = nota.Length == 0 ? "" : AlteracaoDeShafts.Nomes(opcao) + " · " + nota;
+            }
+            _retas = original.Locais.Where(l => l.Lugar != null && !l.Lugar.SegundaLinha && l.Descida?.ChegaAoFim == true)
+                .SelectMany(l => ContatosDaArquitetura.Descrever(l).Select(a => l.Lugar.Nome + " · " + a)).ToArray();
             progresso?.Report(1);
             cancelar.ThrowIfCancellationRequested();
         }
 
         public ResultadoDaAnalise Original { get; }
         public IReadOnlyList<AlteracaoDeShafts> Alteracoes { get; }
+
+        /// <summary>Conferência da seleção na janela, incluindo desvios sem alternativa melhor.</summary>
+        public IReadOnlyList<string> Conferencia(ResultadoDaAnalise previa)
+        {
+            if (previa?.Plano == null || previa.Plano.Escolhidas.Any(o => !_conferencia.ContainsKey(o)))
+                throw new ArgumentException("Confira somente uma seleção deste refinamento.", nameof(previa));
+            return previa.Plano.Escolhidas.Select(o => _conferencia[o]).Where(n => n.Length > 0)
+                .Concat(_retas).ToList().AsReadOnly();
+        }
 
         private static bool Mudou(OpcaoDeTransicao a, OpcaoDeTransicao b) => a != b &&
             (a.Origens[0].Local != b.Origens[0].Local ||
@@ -150,14 +181,16 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 if (antiga.Local != nova.Local)
                 {
                     RevisaoDoTipo.Trocar(linhas, antiga, nova);
-                    avisos.Add(RevisaoDoTipo.Descrever(antiga, nova, porVazio: true));
+                    avisos.Add(RevisaoDoTipo.Descrever(antiga, nova, AlteracaoDeShafts.Objetivo(plano[i], _novas[i])));
                 }
                 else if (antiga != nova) linhas[linhas.IndexOf(antiga)] = nova;
                 plano[i] = _novas[i];
                 if (plano[i].Local.RecuoExtraEmDn > 0)
-                    avisos.Add("Curvas deslocadas sem mudar as pontas do desvio de " + AlteracaoDeShafts.Nomes(plano[i]) + ".");
+                    avisos.Add("Curvas ajustadas dentro das reservas de " + AlteracaoDeShafts.Nomes(plano[i]) + ".");
             }
             MontagemDasTransicoes.AvisarPassagens(plano, avisos);
+            if (plano.Any(o => _conferencia[o].Length > 0) || _retas.Length > 0)
+                avisos.Add("Há pontos a conferir. Abra Refinar soluções e consulte a compatibilização da seleção antes de inserir.");
             return new ResultadoDaAnalise(linhas, Original.Descartados, Original.Pendencias, Original.Avisos,
                 Original.AlturasDoAnalisado, Original.AlturasDoAbaixo, Original.Resumo)
             {

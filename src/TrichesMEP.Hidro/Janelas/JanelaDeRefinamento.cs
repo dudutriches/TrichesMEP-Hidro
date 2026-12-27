@@ -31,6 +31,10 @@ namespace TrichesMEP.Hidro.Janelas
             var anteriores = new HashSet<AlteracaoDeShafts>(atual.AlteracoesAceitas);
             var opcoes = new List<CheckBox>();
             var resumo = BlocoDeTexto.Normal();
+            var detalhes = BlocoDeTexto.Normal();
+            detalhes.Margin = new Thickness(18, 8, 0, 8);
+            var conferir = new Expander { Content = detalhes, IsExpanded = refinamento.Alteracoes.Count == 0,
+                Margin = new Thickness(0, 8, 0, 8) };
             var aplicar = new Button { Content = "Aplicar seleção", Style = BotoesDasJanelas.Primario, IsDefault = true };
             var cancelar = new Button { Content = "Cancelar", Style = BotoesDasJanelas.Secundario, IsCancel = true,
                 Margin = new Thickness(0, 0, 8, 0) };
@@ -44,6 +48,12 @@ namespace TrichesMEP.Hidro.Janelas
                 bool mudou = !anteriores.SetEquals(aceitas);
                 previa = mudou ? refinamento.Aplicar(aceitas) : atual;
                 aplicar.IsEnabled = mudou;
+                var notas = refinamento.Conferencia(previa);
+                conferir.Header = "Compatibilização da seleção · " +
+                    (notas.Count == 1 ? "1 local para conferir" : $"{notas.Count} locais para conferir");
+                detalhes.Text = "As passagens nas lajes são projeções dos tubos e das bolsas. Confira em corte antes de inserir. " +
+                    "Nenhuma abertura é executada." + Environment.NewLine + Environment.NewLine +
+                    string.Join(Environment.NewLine + Environment.NewLine, notas);
                 BlocoDeTexto.Anunciar(resumo, $"Propostas marcadas · {aceitas.Count} de {opcoes.Count}. {previa.Plano.Resumo}");
             }
 
@@ -60,16 +70,19 @@ namespace TrichesMEP.Hidro.Janelas
             painel.RowDefinitions.Add(new RowDefinition());
             painel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             var cabecalho = new StackPanel();
-            cabecalho.Children.Add(BlocoDeTexto.Normal("Marque as propostas que deseja aceitar. As demais mantêm a solução original."));
+            cabecalho.Children.Add(BlocoDeTexto.Normal(refinamento.Alteracoes.Count == 0
+                ? "Nenhum ajuste adicional encontrado. Confira as pendências do plano."
+                : "Marque as propostas que deseja aceitar. As demais mantêm a solução original."));
             var botoes = new WrapPanel { Margin = new Thickness(0, 10, 0, 4) };
             var todas = GrupoDeEscolha.BotaoPequeno("Marcar todas", () => MarcarTodas(true));
             todas.Margin = new Thickness(0, 0, 8, 0);
             botoes.Children.Add(todas);
             botoes.Children.Add(GrupoDeEscolha.BotaoPequeno("Desmarcar todas", () => MarcarTodas(false)));
-            cabecalho.Children.Add(botoes);
+            if (refinamento.Alteracoes.Count > 0) cabecalho.Children.Add(botoes);
             painel.Children.Add(cabecalho);
 
             var lista = new StackPanel { Margin = new Thickness(0, 0, 10, 0) };
+            lista.Children.Add(conferir);
             foreach (var proposta in refinamento.Alteracoes)
             {
                 var nome = BlocoDeTexto.Titulo(proposta.Nome);
@@ -93,7 +106,8 @@ namespace TrichesMEP.Hidro.Janelas
             rodape.Children.Add(resumo);
             var acoes = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
             acoes.Children.Add(cancelar);
-            acoes.Children.Add(aplicar);
+            if (refinamento.Alteracoes.Count > 0) acoes.Children.Add(aplicar);
+            else cancelar.Content = "Fechar";
             rodape.Children.Add(acoes);
             Grid.SetRow(rodape, 2);
             painel.Children.Add(rodape);

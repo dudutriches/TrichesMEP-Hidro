@@ -1,0 +1,98 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using TrichesMEP.Hidro.Core.Geometria;
+
+namespace TrichesMEP.Hidro.Core.Shafts
+{
+    // Uma travessia por eixo e parede, mesmo que várias cordas ou sólidos do vínculo se encontrem.
+    public sealed class TravessiasDoDesvio
+    {
+        private const double FolgaEstimadaMm = 50;
+        private readonly List<string> _curvas = new List<string>();
+        private readonly List<string> _tubos = new List<string>();
+
+        private TravessiasDoDesvio() { }
+
+        public int CurvasEmParede => _curvas.Count;
+        public int Travessias => _curvas.Count + _tubos.Count;
+        public int SemFolga { get; private set; }
+        public double DeficitMm { get; private set; }
+
+        public string Resumo
+        {
+            get
+            {
+                var avisos = new List<string>();
+                if (_curvas.Count > 0) avisos.Add("Confira curvas e bolsas em " + TextoDaDescida.Lista(_curvas.Distinct()) + ".");
+                if (_tubos.Count > 0) avisos.Add("Passagem de tubo em " + TextoDaDescida.Lista(_tubos.Distinct()) + ".");
+                if (SemFolga > 0) avisos.Add($"Faltam até {Math.Ceiling(DeficitMm)} mm para a folga estimada de " +
+                    $"{FolgaEstimadaMm} mm sob o tubo para abraçadeiras e acesso.");
+                return string.Join(" ", avisos);
+            }
+        }
+
+        public static TravessiasDoDesvio Conferir(OpcaoDeTransicao opcao)
+        {
+            if (opcao == null) throw new ArgumentNullException(nameof(opcao));
+            var resultado = new TravessiasDoDesvio();
+            var piso = opcao.Local.Descida.Caminho.Analisado.Pavimento;
+            for (int i = 0; i < opcao.Simulacao.Eixos.Count; i++)
+                resultado.Medir(opcao.Simulacao.Eixos[i], opcao.Local.Trecho1[i], piso, opcao.RebaixoMm);
+            return resultado;
+        }
+
+        private void Medir(EixoDoDesvio eixo, Rota rota, PavimentoLido piso, double rebaixoMm)
+        {
+            // A sobra da rota já descontou a folga da grade, inclusive quando o forro precisa baixar.
+            double falta = Medida.SemRuido(FolgaEstimadaMm - GradeDeRotas.FolgaDeObstaculoMm - rota.SobraMm - rebaixoMm);
+            if (falta > Medida.Epsilon)
+            {
+                SemFolga++;
+                DeficitMm = Math.Max(DeficitMm, falta);
+            }
+
+            var contatos = new Dictionary<string, bool>();
+            var pontos = eixo.Tracado3D;
+            double raio = 0;
+            for (int i = 0; i + 1 < pontos.Count; i++) raio = Math.Max(raio, eixo.Raio(i, true));
+            var (min, max) = GradeDeRotas.Caixa(pontos, raio);
+            var caixa = ContornosEmPlanta.Retangulo(new Ponto(1, 0, 0), (min.X, max.X), (min.Y, max.Y));
+            foreach (var parede in piso.Elementos)
+            {
+                // Inclui divisórias que avançam só alguns centímetros pelo teto ou pelo piso.
+                if (parede.Categoria != CategoriaDoPrisma.ParedeLeve || parede.FundoMm >= piso.NivelAcimaMm - Medida.Epsilon ||
+                    parede.TopoMm <= piso.NivelMm + Medida.Epsilon || caixa != null && !parede.Regiao.CaixaPertoDe(caixa, 0)) continue;
+                string referencia = null;
+                for (int i = 0; i + 1 < pontos.Count; i++)
+                {
+                    if (!Atinge(parede, pontos[i], pontos[i + 1], eixo.Raio(i, true))) continue;
+                    referencia ??= RegrasDaLeitura.SemParte(parede.Referencia);
+                    contatos.TryGetValue(referencia, out bool curva);
+                    curva |= eixo.NaCurva(i);
+                    contatos[referencia] = curva;
+                    if (curva) break;
+                }
+            }
+            foreach (var contato in contatos)
+                (contato.Value ? _curvas : _tubos).Add(contato.Key);
+        }
+
+        private static bool Atinge(Prisma parede, Ponto a, Ponto b, double raio)
+        {
+            if (a.Z < b.Z) (a, b) = (b, a);
+            double acima = parede.TopoMm + raio, abaixo = parede.FundoMm - raio;
+            if (b.Z >= acima || a.Z <= abaixo) return false;
+            // Uma parede baixa ao lado da partida não toca o tubo só porque ele desce mais adiante.
+            if (a.Z > acima) a = NaCota(a, b, acima);
+            if (b.Z < abaixo) b = NaCota(a, b, abaixo);
+            return parede.Regiao.Cobre(a, b, raio);
+        }
+
+        private static Ponto NaCota(Ponto a, Ponto b, double z)
+        {
+            double t = (z - a.Z) / (b.Z - a.Z);
+            return new Ponto(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t, z);
+        }
+    }
+}

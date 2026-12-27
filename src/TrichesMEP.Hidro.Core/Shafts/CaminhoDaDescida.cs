@@ -16,6 +16,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             AreasSemShaft = areasSemShaft.ToList().AsReadOnly();
             Vagas = vagas.ToList().AsReadOnly();
             Pecas = pecas.ToList().AsReadOnly();
+            _paraConferir = new Lazy<IReadOnlyList<PecaLida>>(() => ContatosDaArquitetura.PecasDesteNivel(this));
         }
 
         public string Nome { get; }
@@ -23,6 +24,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public IReadOnlyList<RegiaoEmPlanta> AreasSemShaft { get; }
         public IReadOnlyList<RegiaoEmPlanta> Vagas { get; }
         public IReadOnlyList<PecaLida> Pecas { get; }
+        private readonly Lazy<IReadOnlyList<PecaLida>> _paraConferir;
+        internal IReadOnlyList<PecaLida> PecasParaConferir => _paraConferir.Value;
     }
 
     /// <summary>Por onde a prumada desce, do pavimento analisado à saída do esgoto.</summary>

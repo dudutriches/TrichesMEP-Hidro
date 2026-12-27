@@ -306,7 +306,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
         }
 
         // A corda pertence ao arco. Nas retas, o espaço das bolsas é conferido nas duas extremidades.
-        private double Raio(int i, bool comBolsas) => comBolsas && _raios[i] > Prumada.DiametroExternoDoDesvioMm / 2
+        internal bool NaCurva(int i) => _raios[i] > Prumada.DiametroExternoDoDesvioMm / 2;
+
+        internal double Raio(int i, bool comBolsas) => comBolsas && NaCurva(i)
             ? Math.Max(_raios[i], PosicoesNaLaje.RaioDaBolsaMm(Prumada.DnDoDesvioMm, Prumada.DiametroExternoDoDesvioMm))
             : _raios[i];
     }

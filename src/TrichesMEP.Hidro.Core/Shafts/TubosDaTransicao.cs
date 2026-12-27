@@ -126,6 +126,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     nova = MontagemDasTransicoes.Tentar(nova, resultado.AlturasDoAnalisado, pedido.DescidaDaCurvaMm,
                         cancelar, v => MontagemDasTransicoes.MesmoTracado(_sugestao.Local, v.Local),
                         fixarPartida: true, recuoExtraEmDn: _sugestao.Local.RecuoExtraEmDn) ?? nova;
+                if (nova != null && !MontagemDasTransicoes.MesmoTracado(_sugestao.Local, nova.Local))
+                    nova = MontagemDasTransicoes.Tentar(nova, resultado.AlturasDoAnalisado, pedido.DescidaDaCurvaMm,
+                        cancelar, v => MontagemDasTransicoes.MesmoTracado(_sugestao.Local, v.Local),
+                        fixarPartida: true, recuoExtraEmDn: _sugestao.Local.RecuoExtraEmDn, compatibilizar: true) ?? nova;
                 if (nova != null) linhas[linhas.IndexOf(alvo)] = alvo = nova.Local;
             }
             string aviso = alvo == null

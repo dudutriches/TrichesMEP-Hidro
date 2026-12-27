@@ -89,12 +89,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
             linhas.Insert(indice + 1, segunda);
         }
 
-        internal static string Descrever(LocalAnalisado antes, LocalAnalisado depois, bool porVazio = false)
+        internal static string Descrever(LocalAnalisado antes, LocalAnalisado depois, string objetivo = null)
         {
             double deslocamento = Medida.Horizontal(antes.Local.Centro, depois.Local.Centro);
             string Distancia(LocalAnalisado l) => Numero(l.Lugar.DistanciaMm.Value / 1000, "0.00") + " m";
-            string destino = porVazio ? "aproveitar um vazio da laje" :
-                depois.Descida.ChegaAoFim ? "descer direto" : "viabilizar a transição";
+            string destino = objetivo ?? (depois.Descida.ChegaAoFim ? "descer direto" : "viabilizar a transição");
             return $"A posição sugerida para {antes.Lugar.Nome} mudou {Numero(deslocamento / 1000, "0.00")} m no tipo para {destino}. " +
                 $"Novo apoio em {TextoDeShafts.DoLocal(depois.Local)}. Distância ao aparelho de {Distancia(antes)} para " +
                 $"{Distancia(depois)}. Confira o ramal e a posição anterior na lista.";

@@ -48,6 +48,17 @@ Para limitar o tempo de cálculo, a busca conserva até 96 combinações parciai
 
 Se o modelo ou os dados da análise mudarem, analise de novo. Após inserir uma reserva, faça nova análise antes de refinar. Ao levar uma sugestão para outra planta, o cálculo respeita a escolha de manter o traçado inicial ou revalida a montagem aceita na nova leitura.
 
+### Compatibilização da seleção
+
+Em **Refinar soluções**, abra **Compatibilização da seleção**. A lista acompanha as caixas marcadas, inclusive quando você mantém uma posição original. Confira também os desvios sem proposta de melhoria. A troca de seleção reaproveita a conferência já calculada.
+
+- **Partida e chegada** identificam as lajes em que a projeção das bolsas ainda encontra material, a espessura lida e a quantidade de eixos. Se a bolsa couber no vazio inferior e encontrar uma camada imediatamente acima, aparece **possível capa**. Uma passagem no teto e outra no piso podem depender de liberações diferentes. Valide cada furação com a estrutura. O plugin não corta o modelo.
+- **Paredes leves** são contadas por eixo e por elemento do vínculo. A lista separa os trechos retos dos contatos estimados com curva ou bolsa. Um mesmo elemento pode receber dois eixos. O piso da arquitetura aparece à parte.
+- **Bancadas e boxes** são conferidos com as reservas e os tubos verticais, inclusive nas descidas retas. A análise usa os contornos e as alturas das partes lidas. Uma divisória fina de altura parcial próxima ao chuveiro pode indicar um box. Verifique em corte os recortes das peças, as malhas importadas, a abertura das portas e o acesso à marcenaria.
+- **Abraçadeiras e acesso** usam uma estimativa de 50 mm sob o tubo, considerando o rebaixo proposto e a folga já incluída na rota. A indicação mostra quanto falta. Verifique as dimensões dos suportes reais.
+
+Após acomodar as bolsas, o cálculo testa até oito combinações das filas de partida e chegada. Pode afastar a chegada da parede dentro da reserva. Se a partida ainda atingir uma laje sem vazios ou houver interferência com uma peça de arquitetura, o cálculo também pode testar até quatro reservas próximas com quatro combinações cada. A busca respeita as posições fixadas, a declividade e o rebaixo. Admite um acréscimo total de percurso de até a soma dos diâmetros nominais dos eixos para reduzir interferências. Se nenhuma alternativa passar, mantém a montagem para conferência.
+
 ### Vazios das lajes e montagem
 
 O refinamento testa outras posições para a fila de tubos no mesmo contorno. Na partida, consulta os vazios da laje de teto do pavimento de transição. Na chegada, consulta os da laje de piso. Pode inverter a fila ou ocupar dois vazios separados por uma nervura. Mantém a identificação de cada rede e confere novamente a descida. As partidas de origens agrupadas e as posições já fixadas permanecem no lugar.
@@ -184,7 +195,7 @@ A distância ao aparelho pode aumentar até 50 cm nessa comparação. Os limites
 ## O que a conta não inclui
 
 - O comprimento não inclui ventilação do desvio, inspeção nem dimensionamento do tubo. Também não inclui o pedaço entre a última célula da grade e o tubo no shaft.
-- A sobra não conta a folga de 50 mm sob o tubo que a montagem costuma pedir.
+- A coluna de sobra usa a folga da grade. Consulte a estimativa adicional de montagem em **Compatibilização da seleção**.
 - As zonas de sobrepressão do desvio não são conferidas.
 - A descida de 80 mm na partida serve a joelho ou curva curta. Curva longa pede perto de 145 mm: aumente o valor na janela.
 
