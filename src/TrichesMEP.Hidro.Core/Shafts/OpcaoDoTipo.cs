@@ -61,9 +61,27 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal bool PedeAlternativa => DoVizinho || Descida.DeFora.Count > 0 ||
             Descida.Avisos.Any(a => a.Motivo != MotivoDaDescida.EstruturaNaoLida);
 
-        internal LocalAnalisado Linha(PedidoPorAparelho pedido, IReadOnlyList<Aparelho> aparelhos, string pertoDe, string segunda = null)
+        internal bool Substitui(OpcaoDoTipo anterior)
+        {
+            if (!Descida.ChegaAoFim || Descida.DeFora.Count != 0 || Descida.VentilacaoAte < anterior.Descida.VentilacaoAte ||
+                ComLouca || Avisos.Except(anterior.Avisos).Any()) return false;
+            // Um aviso já conhecido só se mantém na mesma peça e no mesmo pavimento, sem atingir mais tubos.
+            var antigos = anterior.Descida.Avisos.ToList();
+            foreach (var aviso in Descida.Avisos)
+            {
+                int indice = antigos.FindIndex(a => a.Motivo == aviso.Motivo && a.Pavimento == aviso.Pavimento &&
+                    a.Peca == aviso.Peca && a.MedidaMm == aviso.MedidaMm);
+                if (indice < 0) return false;
+                antigos.RemoveAt(indice);
+            }
+            return true;
+        }
+
+        internal LocalAnalisado Linha(PedidoPorAparelho pedido, IReadOnlyList<Aparelho> aparelhos, string pertoDe, string segunda = null,
+            OpcaoDoTipo evita = null)
         {
             string nome = segunda ?? TextoDaDescida.Lista(aparelhos.Select(a => a.Nome));
+            if (evita != null) nome += $" · evita desvio em {evita.Descida.Pavimento}";
             var lugar = new LugarNoTipo(nome, aparelhos, DistanciaMm, segunda != null, Vao != null, pertoDe);
             var verificacao = new VerificacaoDoLocal(MotivoDeDescarte.Nenhum, null, null, Array.Empty<string>());
             var descida = aparelhos.Count == 1 ? Descida : DescidaReta.NaMelhorPosicao(Local,

@@ -79,7 +79,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return EmParede(meio) && EmParede(Somar(meio, frente, -passoMm)) && EmParede(Somar(meio, frente, passoMm));
         }
 
-        private static bool AoAlcance(LocalDeShaft local, IReadOnlyList<Ponto> pontos, List<RegiaoEmPlanta> apoios)
+        internal static bool AoAlcance(LocalDeShaft local, IReadOnlyList<Ponto> pontos, List<RegiaoEmPlanta> apoios)
         {
             var retangulo = new RegiaoEmPlanta(local.Retangulo);
             if (!pontos.Any(p => Medida.SemRuido(retangulo.DistanciaMm(p)) <= AlcanceMm)) return false;

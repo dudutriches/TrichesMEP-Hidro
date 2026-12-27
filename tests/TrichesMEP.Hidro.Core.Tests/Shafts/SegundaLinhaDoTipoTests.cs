@@ -93,9 +93,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [InlineData(90)]
         public void OutroCantoQueDesceMaisApareceEmbaixo(double graus)
         {
-            // A quina NO recebe 400 mm de shaft, de x = 150 até x = 550.
+            // A quina NO recebe 400 mm de shaft, de x = 150 até x = 550. A porta larga impede o ajuste local de até 50 cm.
             ResultadoDaAnalise ComDistancia(double mm) => Analisar(Padrao().Com(Tipo3, Chuveiro(550 + mm))
-                .Com(Terreo, Elemento(CategoriaDoPrisma.PortaOuJanela, 21, 1100, 2550, 1850, 2700, 0, 2100))
+                .Com(Terreo, Elemento(CategoriaDoPrisma.PortaOuJanela, 21, 800, 2550, 1850, 2700, 0, 2100))
                 .Embaralhado((int)graus), larguraMm: 400, graus: graus);
 
             var (perto, livre) = Duas(ComDistancia(1000));

@@ -54,7 +54,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 .Where(b => b.Distancia < PertoDoBanheiroMm).OrderBy(b => b.Distancia).FirstOrDefault();
         }
 
-        internal List<LocalAnalisado> Montar(GeradorDeCandidatos gerador, CancellationToken cancelar)
+        internal List<LocalAnalisado> Montar(IReadOnlyList<LocalAnalisado> meus, CancellationToken cancelar)
         {
             var locais = new List<LocalAnalisado>();
             foreach (var grupo in _grupos)
@@ -63,7 +63,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 var aparelhos = grupo.Select(g => g.Aparelho).ToList();
                 string pertoDe = aparelhos.All(_perto.ContainsKey) ? _perto[aparelhos[0]] : null;
                 var primeiro = grupo[0].Primeiro;
-                locais.Add(primeiro.Linha(_pedido, aparelhos, pertoDe));
+                locais.Add(primeiro.Linha(_pedido, aparelhos, pertoDe, evita: grupo[0].Evitada));
                 foreach (var lugares in grupo)
                 {
                     string nome = lugares == grupo[0] ? "outro canto" : "outro canto de " + lugares.Aparelho.Nome;
@@ -76,11 +76,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     }
                 }
             }
-            locais.AddRange(MeusPontos(gerador, cancelar));
+            locais.AddRange(meus);
             return locais.OrderBy(l => l.Lugar.PertoDe != null).Select(MarcarExistente).ToList();
         }
 
-        private IEnumerable<LocalAnalisado> MeusPontos(GeradorDeCandidatos gerador, CancellationToken cancelar)
+        internal IEnumerable<LocalAnalisado> MeusPontos(GeradorDeCandidatos gerador, CancellationToken cancelar)
         {
             var meus = new List<LocalDeShaft>();
             foreach (var ponto in _pedido.PontosDoUsuario)

@@ -98,7 +98,10 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             var torre = Padrao().Com(Tipo3, CenarioDoTipo.Chuveiro())
                 .Com(Primeiro, Elemento(CategoriaDoPrisma.PortaOuJanela, 31, 950, 2550, 1850, 2700, 0, 2100))
                 .Com(Terreo, Elemento(CategoriaDoPrisma.Pilar, 41, 1100, 150, 1750, 600, 0, 2850));
-            var noTipo = CenarioDoTipo.Analisar(torre).Locais.First();
+            var linhas = CenarioDoTipo.Analisar(torre).Locais;
+            Assert.True(linhas.First().Descida.ChegaAoFim);
+            // O canto original continua disponível para quem quiser seguir com as duas transições.
+            var noTipo = Assert.Single(linhas, l => l.Lugar.SegundaLinha);
             Assert.Equal(Primeiro, noTipo.Descida.Pavimento);
             var noPrimeiro = Desviar(noTipo, new Ponto(1400, 200, 0));
             Assert.Equal(Terreo, noPrimeiro.Descida.Pavimento);

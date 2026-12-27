@@ -111,13 +111,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 var recuos = lerEntorno ? Recuos(face) : null;
                 foreach (double c in CentrosNaFaceMm(face, dimensoes, eixos, recuos))
                 {
-                    var local = face.Local(c, dimensoes, doUsuario: false);
-                    if (lerEntorno)
-                    {
-                        var recuo = recuos.FirstOrDefault(r => r.Ponta(c, dimensoes).HasValue);
-                        local = local.ComEntorno(EnchimentoDePilar.Ler(local, _pilares), recuo, recuo?.Ponta(c, dimensoes));
-                    }
-                    locais.Add(local);
+                    locais.Add(NaFace(face, c, dimensoes, recuos));
                 }
                 if (lerEntorno && face.EhPilar) locais.AddRange(face.Prolongamentos(dimensoes).Select(LerEnchimento));
             }
@@ -126,6 +120,48 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         internal LocalDeShaft LerEnchimento(LocalDeShaft local) =>
             local.ComEntorno(EnchimentoDePilar.Ler(local, _pilares));
+
+        private LocalDeShaft NaFace(FaceDeApoio face, double centro, DimensoesDoShaft tamanho, List<RecuoNaFace> recuos)
+        {
+            var local = face.Local(centro, tamanho, false);
+            if (recuos == null) return local;
+            var recuo = recuos.FirstOrDefault(r => r.Ponta(centro, tamanho).HasValue);
+            return local.ComEntorno(EnchimentoDePilar.Ler(local, _pilares), recuo, recuo?.Ponta(centro, tamanho));
+        }
+
+        // Projeta as duas bordas do apoio que falta ou do obstáculo que interrompe a descida na mesma face do tipo.
+        internal IEnumerable<LocalDeShaft> AlinhadosNaParada(LocalDeShaft origem, DescidaReta descida, double alcanceMm)
+        {
+            var tamanho = origem.Dimensoes;
+            double meia = tamanho.LarguraMm / 2;
+            var barreira = descida.Caminho.Barreiras[descida.Vencidos];
+            var motivo = descida.Obstaculo.Motivo;
+            // Na esquadria, encosta a reserva no limite do vão inteiro. O recuo da descida serve só aos tubos.
+            var regioes = motivo switch
+            {
+                MotivoDaDescida.LongeDaParede => barreira.Apoios,
+                MotivoDaDescida.Porta or MotivoDaDescida.Janela => descida.Caminho.Pavimentos[descida.Vencidos - 1]
+                    .Pavimento.Da(CategoriaDoPrisma.PortaOuJanela).Select(v => FrenteDeVao.De(v.Regiao.Contorno, 0)),
+                _ => barreira.PertoDe(origem.Centro, alcanceMm + meia + tamanho.ProfundidadeMm)
+                    .Where(r => r.Obstaculo.Motivo == motivo).Select(r => r.Regiao)
+            };
+            double margem = motivo == MotivoDaDescida.LongeDaParede ? ApoioEmbaixoMm : 0;
+            foreach (var face in _facesDeSugestao.Where(f => f.Apoio == origem.Apoio))
+            {
+                double atual = face.Medir(origem.Centro, 0).AoLongoMm;
+                if (!origem.Coincide(face.Local(atual, tamanho, false).Retangulo)) continue;
+                var centros = regioes.SelectMany(r => face.ExtensoesNaFaixa(r, tamanho.ProfundidadeMm, (0, -margem)))
+                    .SelectMany(faixa => new[] { faixa.DeMm - meia, faixa.AteMm + meia })
+                    .Select(Medida.SemRuido).Distinct().OrderBy(x => x);
+                foreach (double centro in centros)
+                {
+                    double deslocamento = Math.Abs(centro - atual);
+                    if (centro < meia - Medida.Epsilon || centro + meia > face.ComprimentoMm + Medida.Epsilon ||
+                        deslocamento < MesmaPosicaoMm || deslocamento > alcanceMm + Medida.Epsilon) continue;
+                    yield return NaFace(face, centro, tamanho, Recuos(face));
+                }
+            }
+        }
 
         // A mesma face atende todos os aparelhos e tamanhos de um pavimento.
         private List<RecuoNaFace> Recuos(FaceDeApoio face)

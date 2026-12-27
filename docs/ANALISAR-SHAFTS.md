@@ -63,6 +63,14 @@ Se a primeira opção já chega à saída, mas avança no ambiente, a nota abaix
 
 ### No pavimento tipo
 
+**Evita desvio em** identifica o pavimento em que a posição original parava. Compare a nova posição com o canto anterior na linha de baixo. A distância exibida vai do aparelho à borda do shaft em planta. Confira o percurso e a queda do ramal antes de inserir.
+
+Quando um canto vence a primeira laje e para antes da saída, o cálculo procura outro canto a até 1 m do aparelho. Se precisar, testa um deslocamento de até 1 m na mesma face, alinhado com as bordas do apoio ou do obstáculo no pavimento da parada. A reserva continua no ambiente do aparelho. Vãos da arquitetura e reservas compartilhadas ou já inseridas mantêm sua posição.
+
+A nova opção só passa à frente se chegar à saída com todos os tubos, preservar a ventilação considerada e não acrescentar interferências. Se o canto original aproveita um pilar, o substituto também precisa aproveitar um pilar. A troca de canto não pode aumentar o avanço no ambiente. O cálculo confere o fechamento inteiro diante das esquadrias nos andares inferiores.
+
+A distância ao aparelho pode aumentar até 50 cm nessa comparação. Os limites de 50 cm e 1 m são critérios de seleção do programa. Confira o ramal e as folgas de montagem no modelo.
+
 - **Local** junta os aparelhos que dividem um vão ou ocupam o mesmo lugar. A linha recuada permite comparar outro canto. **Distância** mede do aparelho ao retângulo do shaft. Em uma linha compartilhada vale o primeiro aparelho.
 - **Reto até** mostra a saída ou o teto em que a descida parou. Veja **Motivo** e os detalhes antes de aceitar o lugar. Um vão ou bloco pode ser apenas parte da parede. Se precisar descartá-lo, marque **Sem shaft** ali e repita.
 - A caixa **Mostrar** no fim da lista revela pias e áreas de serviço a menos de 2,50 m de um shaft de chuveiro. A dica indica qual. Ao esconder as linhas, a janela desmarca essas opções. A proximidade sozinha não reserva lugar para a gordura.
