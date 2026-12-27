@@ -129,7 +129,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
         }
 
         private static IEnumerable<string> Avisos(DescidaReta descida, bool comTudo) =>
-            descida.Avisos.GroupBy(a => a.Motivo, (motivo, iguais) => Aviso(motivo, iguais.ToList(), comTudo));
+            Avisos(descida.Avisos, comTudo);
+
+        internal static IEnumerable<string> Avisos(IEnumerable<ObstaculoDaDescida> avisos, bool comTudo) =>
+            avisos.GroupBy(a => a.Motivo, (motivo, iguais) => Aviso(motivo, iguais.ToList(), comTudo));
 
         /// <summary>Um texto para todos os tubos e pavimentos com o mesmo motivo, com a pior medida.</summary>
         private static string Aviso(MotivoDaDescida motivo, IReadOnlyList<ObstaculoDaDescida> iguais, bool comTudo)

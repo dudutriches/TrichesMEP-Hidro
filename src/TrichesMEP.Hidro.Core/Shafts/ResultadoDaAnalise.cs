@@ -88,7 +88,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public string Comparacao { get; internal set; }
         public PlanoDeTransicoes Plano { get; internal set; }
         internal Func<IProgress<double>, CancellationToken, RefinamentoDeShafts> Comparar { get; set; }
+        internal RefinamentoDeShafts Estudo { get; set; }
         public bool PodeRefinar => Comparar != null;
+
+        /// <summary>Diagnóstico da posição principal após aplicar a seleção. Nulo sem refinamento ou em uma alternativa.</summary>
+        public ClassificacaoDeShaft Classificacao(LocalAnalisado local) => Estudo?.Classificacao(local, Plano);
         public IReadOnlyList<AlteracaoDeShafts> AlteracoesAceitas { get; internal set; } = Array.Empty<AlteracaoDeShafts>();
 
         /// <summary>Compara as montagens sobre a leitura do plano. A seleção só muda ao aplicar o resultado.</summary>
@@ -103,6 +107,6 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <param name="codigos">O código de cada inserido.</param>
         public ResultadoDaAnalise ComInseridos(IReadOnlyDictionary<LocalAnalisado, string> codigos) => new ResultadoDaAnalise(
             Locais.Select(l => codigos.TryGetValue(l, out string codigo) ? l.ComoInserido(codigo) : l).ToList(), Descartados,
-            Pendencias, Avisos, AlturasDoAnalisado, AlturasDoAbaixo, Resumo) { Comparacao = Comparacao, Plano = Plano };
+            Pendencias, Avisos, AlturasDoAnalisado, AlturasDoAbaixo, Resumo) { Comparacao = Comparacao, Plano = Plano, Estudo = Estudo };
     }
 }

@@ -1,0 +1,51 @@
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Media;
+using TrichesMEP.Hidro.Core.Shafts;
+
+namespace TrichesMEP.Hidro.Janelas
+{
+    internal static class IndicadorDeShaft
+    {
+        private static readonly Brush Verde = Pincel(0x17, 0x72, 0x3B);
+        private static readonly Brush Ocre = Pincel(0x89, 0x66, 0x00);
+        private static readonly Brush Laranja = Pincel(0xA3, 0x40, 0x00);
+        private static readonly Brush Vermelho = Pincel(0xB4, 0x23, 0x18);
+
+        internal static Brush Cor(ClasseDeShaft classe) => SystemParameters.HighContrast
+            ? SystemColors.WindowTextBrush
+            : classe switch
+            {
+                ClasseDeShaft.Compativel => Verde,
+                ClasseDeShaft.Compatibilizar => Ocre,
+                ClasseDeShaft.Revisar => Laranja,
+                ClasseDeShaft.Inviavel => Vermelho,
+                _ => SystemColors.WindowTextBrush
+            };
+
+        internal static void Adicionar(StackPanel painel, ClassificacaoDeShaft local)
+        {
+            var titulo = BlocoDeTexto.Titulo($"{local.Rotulo} · {local.Nome}");
+            titulo.Foreground = Cor(local.Classe);
+            painel.Children.Add(titulo);
+            painel.Children.Add(BlocoDeTexto.Normal(local.Motivo));
+            if (!string.IsNullOrEmpty(local.Alternativa))
+                painel.Children.Add(BlocoDeTexto.Nota(local.Alternativa));
+            if (string.IsNullOrEmpty(local.Detalhes)) return;
+            var texto = BlocoDeTexto.Normal(local.Detalhes);
+            texto.Margin = new Thickness(18, 4, 0, 0);
+            var detalhes = new Expander { Header = "Detalhes técnicos", Content = texto,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 4, 0, 0) };
+            AutomationProperties.SetName(detalhes, $"Detalhes técnicos de {local.Nome}");
+            painel.Children.Add(detalhes);
+        }
+
+        private static Brush Pincel(byte r, byte g, byte b)
+        {
+            var pincel = new SolidColorBrush(Color.FromRgb(r, g, b));
+            pincel.Freeze();
+            return pincel;
+        }
+    }
+}

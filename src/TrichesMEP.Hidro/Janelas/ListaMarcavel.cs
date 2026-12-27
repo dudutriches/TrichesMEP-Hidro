@@ -45,7 +45,7 @@ namespace TrichesMEP.Hidro.Janelas
         internal void Mostrar(ResultadoDaAnalise resultado)
         {
             Linhas = resultado == null ? new List<LinhaDeLocal>()
-                : resultado.Locais.Select((local, i) => new LinhaDeLocal(local, i, resultado.Conferido)).ToList();
+                : resultado.Locais.Select((local, i) => new LinhaDeLocal(local, i, resultado)).ToList();
             foreach (LinhaDeLocal linha in Linhas) linha.PropertyChanged += (_, __) => AoMarcar();
             Preencher(resultado);
         }

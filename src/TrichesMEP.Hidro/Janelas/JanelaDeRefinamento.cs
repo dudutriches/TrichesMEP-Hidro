@@ -31,10 +31,21 @@ namespace TrichesMEP.Hidro.Janelas
             var anteriores = new HashSet<AlteracaoDeShafts>(atual.AlteracoesAceitas);
             var opcoes = new List<CheckBox>();
             var resumo = BlocoDeTexto.Normal();
-            var detalhes = BlocoDeTexto.Normal();
-            detalhes.Margin = new Thickness(18, 8, 0, 8);
-            var conferir = new Expander { Content = detalhes, IsExpanded = refinamento.Alteracoes.Count == 0,
-                Margin = new Thickness(0, 8, 0, 8) };
+            var contagem = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
+            AutomationProperties.SetAutomationId(contagem, "ContagemDeShafts");
+            var classes = Enum.GetValues(typeof(ClasseDeShaft)).Cast<ClasseDeShaft>().Reverse().ToArray();
+            foreach (var classe in classes)
+            {
+                var indicador = BlocoDeTexto.Titulo("");
+                indicador.Foreground = IndicadorDeShaft.Cor(classe);
+                indicador.Margin = new Thickness(0, 0, 16, 4);
+                contagem.Children.Add(indicador);
+            }
+            var conferir = new Expander { IsExpanded = refinamento.Alteracoes.Count == 0,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 8, 0, 8) };
+            AutomationProperties.SetAutomationId(conferir, "ClassificacaoDaSelecao");
+            IReadOnlyList<ClassificacaoDeShaft> locais = null;
+            conferir.Expanded += (_, __) => conferir.Content ??= Detalhes(locais);
             var aplicar = new Button { Content = "Aplicar seleção", Style = BotoesDasJanelas.Primario, IsDefault = true };
             var cancelar = new Button { Content = "Cancelar", Style = BotoesDasJanelas.Secundario, IsCancel = true,
                 Margin = new Thickness(0, 0, 8, 0) };
@@ -48,13 +59,20 @@ namespace TrichesMEP.Hidro.Janelas
                 bool mudou = !anteriores.SetEquals(aceitas);
                 previa = mudou ? refinamento.Aplicar(aceitas) : atual;
                 aplicar.IsEnabled = mudou;
-                var notas = refinamento.Conferencia(previa);
+                locais = refinamento.Classificacoes(previa);
+                for (int i = 0; i < classes.Length; i++)
+                {
+                    var classe = classes[i];
+                    var indicador = (TextBlock)contagem.Children[i];
+                    indicador.Text = $"{ClassificacaoDeShaft.RotuloDe(classe)} · {locais.Count(l => l.Classe == classe)}";
+                }
+                AutomationProperties.SetHelpText(conferir, string.Join(", ", contagem.Children.Cast<TextBlock>().Select(t => t.Text)));
                 conferir.Header = "Compatibilização da seleção · " +
-                    (notas.Count == 1 ? "1 local para conferir" : $"{notas.Count} locais para conferir");
-                detalhes.Text = "As passagens nas lajes são projeções dos tubos e das bolsas. Confira em corte antes de inserir. " +
-                    "Nenhuma abertura é executada." + Environment.NewLine + Environment.NewLine +
-                    string.Join(Environment.NewLine + Environment.NewLine, notas);
-                BlocoDeTexto.Anunciar(resumo, $"Propostas marcadas · {aceitas.Count} de {opcoes.Count}. {previa.Plano.Resumo}");
+                    (locais.Count == 1 ? "1 local" : $"{locais.Count} locais");
+                AutomationProperties.SetName(conferir, (string)conferir.Header);
+                conferir.Content = conferir.IsExpanded ? Detalhes(locais) : null;
+                BlocoDeTexto.Anunciar(resumo, opcoes.Count == 0 ? previa.Plano.Resumo
+                    : $"Propostas marcadas · {aceitas.Count} de {opcoes.Count}. {previa.Plano.Resumo}");
             }
 
             void MarcarTodas(bool marcar)
@@ -71,7 +89,7 @@ namespace TrichesMEP.Hidro.Janelas
             painel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             var cabecalho = new StackPanel();
             cabecalho.Children.Add(BlocoDeTexto.Normal(refinamento.Alteracoes.Count == 0
-                ? "Nenhum ajuste adicional encontrado. Confira as pendências do plano."
+                ? "Nenhum ajuste adicional encontrado. Confira a classificação de cada local."
                 : "Marque as propostas que deseja aceitar. As demais mantêm a solução original."));
             var botoes = new WrapPanel { Margin = new Thickness(0, 10, 0, 4) };
             var todas = GrupoDeEscolha.BotaoPequeno("Marcar todas", () => MarcarTodas(true));
@@ -79,6 +97,7 @@ namespace TrichesMEP.Hidro.Janelas
             botoes.Children.Add(todas);
             botoes.Children.Add(GrupoDeEscolha.BotaoPequeno("Desmarcar todas", () => MarcarTodas(false)));
             if (refinamento.Alteracoes.Count > 0) cabecalho.Children.Add(botoes);
+            cabecalho.Children.Add(contagem);
             painel.Children.Add(cabecalho);
 
             var lista = new StackPanel { Margin = new Thickness(0, 0, 10, 0) };
@@ -98,7 +117,7 @@ namespace TrichesMEP.Hidro.Janelas
             }
             var rolagem = new ScrollViewer { Content = lista, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
-            AutomationProperties.SetName(rolagem, "Propostas de refinamento");
+            AutomationProperties.SetName(rolagem, "Compatibilização e propostas de refinamento");
             Grid.SetRow(rolagem, 1);
             painel.Children.Add(rolagem);
 
@@ -114,6 +133,16 @@ namespace TrichesMEP.Hidro.Janelas
             Content = painel;
             aplicar.Click += (_, __) => { Escolhido = previa; DialogResult = true; };
             Atualizar();
+        }
+
+        private static StackPanel Detalhes(IReadOnlyList<ClassificacaoDeShaft> locais)
+        {
+            var painel = new StackPanel { Margin = new Thickness(18, 8, 0, 8) };
+            painel.Children.Add(BlocoDeTexto.Nota("As passagens nas lajes são projeções dos tubos e das bolsas. " +
+                "Confira em corte antes de inserir. Nenhuma abertura é executada."));
+            foreach (var local in locais.OrderByDescending(l => l.Classe))
+                IndicadorDeShaft.Adicionar(painel, local);
+            return painel;
         }
 
         private static Border Comparacao(AlteracaoDeShafts proposta, CheckBox caixa)

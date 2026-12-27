@@ -16,6 +16,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal static IEnumerable<string> De(PedidoDeAnalise pedido, bool comDestino) =>
             Pendencias(pedido.Analisado, comDestino ? pedido.Abaixo : null, comRota: true);
 
+        internal static IEnumerable<string> DoDesvio(PavimentoLido analisado) => Pendencias(analisado, null, comRota: true);
+
         internal static IEnumerable<string> DoTipo(PavimentoLido analisado) => Pendencias(analisado, null, comRota: false);
 
         private static IEnumerable<string> Pendencias(PavimentoLido analisado, PavimentoLido abaixo, bool comRota)

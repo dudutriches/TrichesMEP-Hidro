@@ -17,7 +17,7 @@ namespace TrichesMEP.Hidro.Tests
         private const BindingFlags Membros = BindingFlags.Instance | BindingFlags.NonPublic;
 
         // Mesmo caso de ReservaNaLajeTests, com uma viga sob o tanque e uma abertura ao lado.
-        internal static RefinamentoDeShafts Propostas()
+        internal static RefinamentoDeShafts Propostas(bool comViga = true)
         {
             Ponto[] Retangulo(int x, int y, int u, int v) => new[] {
                 new Ponto(x, y, 0), new Ponto(u, y, 0), new Ponto(u, v, 0), new Ponto(x, v, 0) };
@@ -36,7 +36,8 @@ namespace TrichesMEP.Hidro.Tests
                 elementos.Add(new Prisma("Porta", CategoriaDoPrisma.PortaOuJanela,
                     new RegiaoEmPlanta(Retangulo(200, 0, 900, 150)), z, z + 2100));
             }
-            elementos.Add(new Prisma("Viga", CategoriaDoPrisma.Viga, new RegiaoEmPlanta(Retangulo(0, 1800, 1900, 2700)), 5500, 6000));
+            if (comViga)
+                elementos.Add(new Prisma("Viga", CategoriaDoPrisma.Viga, new RegiaoEmPlanta(Retangulo(0, 1800, 1900, 2700)), 5500, 6000));
             var tanque = new PecaLida(TipoDePeca.Tanque, new RegiaoEmPlanta(Retangulo(1300, 2110, 1500, 2310)), 9000, 9800, "Tanque");
             var areas = Array.Empty<RegiaoEmPlanta>();
             PavimentoDaDescida Andar(int z) => new PavimentoDaDescida($"Andar {z}", new PavimentoLido(z, z + 3000, elementos),
@@ -58,6 +59,28 @@ namespace TrichesMEP.Hidro.Tests
         }
 
         [Fact]
+        public void SoDescidaRetaAbreAClassificacaoSemOferecerAjustes() => ThreadSta.EmSta(() =>
+        {
+            var estudo = Propostas(comViga: false);
+            Assert.True(estudo.Original.Locais.First().Descida.ChegaAoFim);
+            Assert.Empty(estudo.Alteracoes);
+            var local = Assert.Single(estudo.Classificacoes(estudo.Original));
+            var tipo = Repositorio.Produto("TrichesMEP.Hidro").GetType("TrichesMEP.Hidro.Janelas.JanelaDeRefinamento", true);
+            var janela = (Window)Activator.CreateInstance(tipo, Membros, null, new object[] { estudo }, null);
+            var controles = Controles(janela).ToList();
+            var conferencia = Assert.Single(controles.OfType<Expander>(),
+                e => AutomationProperties.GetAutomationId(e) == "ClassificacaoDaSelecao");
+            Assert.True(conferencia.IsExpanded);
+            Assert.Contains(controles.OfType<TextBlock>(), t => t.Text == $"{local.Rotulo} · {local.Nome}");
+            Assert.Contains(controles.OfType<TextBlock>(), t => t.Text == local.Motivo);
+            Assert.Empty(controles.OfType<CheckBox>());
+            var fechar = Assert.Single(controles.OfType<Button>());
+            Assert.True(fechar.IsCancel);
+            Assert.Equal("Fechar", fechar.Content);
+            janela.Close();
+        });
+
+        [Fact]
         public void ComparaAoMarcarEPermiteDesfazerUmaEscolhaAnteriorSemAlterarOPlano() => ThreadSta.EmSta(() =>
         {
             var propostas = Propostas();
@@ -71,9 +94,36 @@ namespace TrichesMEP.Hidro.Tests
                 var controles = Controles(janela).ToList();
                 var caixa = Assert.Single(controles.OfType<CheckBox>());
                 var conferencia = Assert.Single(controles.OfType<Expander>());
-                var detalhes = Assert.IsType<TextBlock>(conferencia.Content);
+                Assert.Equal("ClassificacaoDaSelecao", AutomationProperties.GetAutomationId(conferencia));
                 Assert.Contains("Compatibilização", conferencia.Header.ToString());
-                string antes = detalhes.Text;
+                Assert.False(conferencia.IsExpanded);
+                var contagem = Assert.Single(controles.OfType<WrapPanel>(), p => AutomationProperties.GetAutomationId(p) == "ContagemDeShafts");
+                var indicadores = contagem.Children.Cast<TextBlock>().ToList();
+                Assert.Equal(4, indicadores.Count);
+                if (!SystemParameters.HighContrast) Assert.Equal(4, indicadores.Select(t => t.Foreground).Distinct().Count());
+                conferencia.IsExpanded = true;
+                string Conferir(ResultadoDaAnalise selecao)
+                {
+                    var local = Assert.Single(propostas.Classificacoes(selecao));
+                    var classes = new[] { ClasseDeShaft.Inviavel, ClasseDeShaft.Revisar, ClasseDeShaft.Compatibilizar, ClasseDeShaft.Compativel };
+                    Assert.Equal(classes.Select(c => $"{ClassificacaoDeShaft.RotuloDe(c)} · {(c == local.Classe ? 1 : 0)}"),
+                        indicadores.Select(t => t.Text));
+                    var itens = Controles(conferencia).ToList();
+                    var titulo = Assert.Single(itens.OfType<TextBlock>(), t => t.Text == $"{local.Rotulo} · {local.Nome}");
+                    Assert.Equal(indicadores[Array.IndexOf(classes, local.Classe)].Foreground, titulo.Foreground);
+                    Assert.Contains(itens.OfType<TextBlock>(), t => t.Text == local.Motivo);
+                    if (!string.IsNullOrEmpty(local.Alternativa))
+                        Assert.Contains(itens.OfType<TextBlock>(), t => t.Text == local.Alternativa);
+                    var detalhes = Assert.Single(itens.OfType<Expander>(), e => e != conferencia);
+                    Assert.False(detalhes.IsExpanded);
+                    Assert.Contains(local.Nome, AutomationProperties.GetName(detalhes));
+                    detalhes.IsExpanded = true;
+                    var texto = Assert.IsType<TextBlock>(detalhes.Content);
+                    Assert.Equal(local.Detalhes, texto.Text);
+                    Assert.Contains(Assert.Single(propostas.Conferencia(selecao)), $"{local.Nome} · {texto.Text}");
+                    return texto.Text;
+                }
+                string antes = Conferir(reabrir ? aceito : propostas.Original);
                 var textos = controles.OfType<TextBlock>().ToList();
                 var botoes = controles.OfType<Button>().ToList();
                 var aplicar = Assert.Single(botoes, b => b.IsDefault);
@@ -90,15 +140,18 @@ namespace TrichesMEP.Hidro.Tests
                 caixa.IsChecked = !reabrir;
                 Assert.True(aplicar.IsEnabled);
                 var previa = reabrir ? propostas.Original : aceito;
-                Assert.NotEqual(antes, detalhes.Text);
-                Assert.Contains(Assert.Single(propostas.Conferencia(previa)), detalhes.Text);
+                Assert.NotEqual(antes, Conferir(previa));
                 Assert.Contains(textos, b => b.Text.Contains(previa.Plano.Resumo));
+                conferencia.IsExpanded = false;
                 Clicar("Marcar todas");
                 Assert.True(caixa.IsChecked);
                 Assert.Equal(!reabrir, aplicar.IsEnabled);
+                conferencia.IsExpanded = true;
+                Conferir(aceito);
                 Clicar("Desmarcar todas");
                 Assert.False(caixa.IsChecked);
                 Assert.Equal(reabrir, aplicar.IsEnabled);
+                Conferir(propostas.Original);
                 Assert.Null(tipo.GetProperty("Escolhido", Membros).GetValue(janela));
                 Assert.Single(aceito.AlteracoesAceitas);
                 Assert.Empty(propostas.Original.AlteracoesAceitas);

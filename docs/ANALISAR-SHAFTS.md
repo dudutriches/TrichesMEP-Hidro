@@ -52,6 +52,17 @@ Se o modelo ou os dados da análise mudarem, analise de novo. Após inserir uma 
 
 Em **Refinar soluções**, abra **Compatibilização da seleção**. A lista acompanha as caixas marcadas, inclusive quando você mantém uma posição original. Confira também os desvios sem proposta de melhoria. A troca de seleção reaproveita a conferência já calculada.
 
+A contagem considera uma vez cada posição principal, inclusive as descidas retas e as posições bloqueadas. Um shaft que atende vários aparelhos conta uma vez. As alternativas e as posições anteriores ficam fora da contagem. A lista começa pelos casos mais graves e mostra o motivo de cada classificação. Abra **Detalhes técnicos** para conferir os elementos e as medidas.
+
+| Classificação | O que verificar |
+| --- | --- |
+| **Inviável** | A posição foi reprovada ou a prumada não passa da primeira laje. Procure outro apoio no pavimento de origem. |
+| **Revisar** | Confira a execução e o acesso em corte. Uma curva na parede, folga insuficiente, rebaixo, contato estimado de tubo com bancada ou box e montagem pendente pedem revisão. A falta de uma solução calculada ou de dados para liberar a posição também entra aqui. |
+| **Compatibilizar** | Combine a passagem com a estrutura ou a arquitetura. A projeção sobre material de laje, o trecho reto em parede leve e o contato apenas da reserva com uma bancada são exemplos. |
+| **Compatível** | A leitura foi conferida e as verificações realizadas não apontaram interferência. Valide as dimensões reais e o uso das aberturas existentes. |
+
+Quando houver uma proposta de refinamento com classificação igual ou melhor, a posição inicial indica qual proposta comparar. Marque o conjunto para ver o resultado, inclusive as pendências que permanecem. Depois de aplicar, a coluna **Motivo** mostra a classe e os detalhes da posição ficam na seleção individual. Se o pavimento tiver apenas descidas retas, também é possível abrir a conferência. A classificação orienta a revisão e mantém as regras de inserção do plano.
+
 - **Partida e chegada** identificam as lajes em que a projeção das bolsas ainda encontra material, a espessura lida e a quantidade de eixos. Se a bolsa couber no vazio inferior e encontrar uma camada imediatamente acima, aparece **possível capa**. Uma passagem no teto e outra no piso podem depender de liberações diferentes. Valide cada furação com a estrutura. O plugin não corta o modelo.
 - **Paredes leves** são contadas por eixo e por elemento do vínculo. A lista separa os trechos retos dos contatos estimados com curva ou bolsa. Um mesmo elemento pode receber dois eixos. O piso da arquitetura aparece à parte.
 - **Bancadas e boxes** são conferidos com as reservas e os tubos verticais, inclusive nas descidas retas. A análise usa os contornos e as alturas das partes lidas. Uma divisória fina de altura parcial próxima ao chuveiro pode indicar um box. Verifique em corte os recortes das peças, as malhas importadas, a abertura das portas e o acesso à marcenaria.

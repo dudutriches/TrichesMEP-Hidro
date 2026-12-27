@@ -1,5 +1,7 @@
 using System.ComponentModel;
 using System.Linq;
+using System.Windows;
+using System.Windows.Media;
 using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 using TrichesMEP.Hidro.Core.Shafts;
 
@@ -10,9 +12,16 @@ namespace TrichesMEP.Hidro.Janelas
     internal sealed class LinhaDeLocal : INotifyPropertyChanged
     {
         private readonly bool _conferido;
+        private readonly ClassificacaoDeShaft _classificacao;
         private bool _marcado;
 
-        internal LinhaDeLocal(LocalAnalisado local, int ordem, bool conferido) { Local = local; Ordem = ordem; _conferido = conferido; }
+        internal LinhaDeLocal(LocalAnalisado local, int ordem, ResultadoDaAnalise resultado)
+        {
+            Local = local;
+            Ordem = ordem;
+            _conferido = resultado.Conferido;
+            _classificacao = resultado.Classificacao(local);
+        }
 
         public event PropertyChangedEventHandler PropertyChanged;
 
@@ -35,7 +44,9 @@ namespace TrichesMEP.Hidro.Janelas
         public string MotivoDoRetoAte => Local.Descida == null ? null : TextoDaDescida.Motivo(Local.Descida,
             Local.Lugar == null ? null : Local.Avisos.FirstOrDefault());
         public string Situacao => TextoDeShafts.DaSituacao(Local, _conferido);
-        public string Motivo => Local.Lugar == null || !Local.Viavel ? TextoDeShafts.DoMotivo(Local)
+        public Brush CorDoMotivo => _classificacao == null ? SystemColors.WindowTextBrush : IndicadorDeShaft.Cor(_classificacao.Classe);
+        public string Motivo => _classificacao == null ? MotivoDoLocal : _classificacao.Rotulo + "\n" + MotivoDoLocal;
+        private string MotivoDoLocal => Local.Lugar == null || !Local.Viavel ? TextoDeShafts.DoMotivo(Local)
             : Local.Verificacao.JaInserido == null ? MotivoDoRetoAte
             : Local.Verificacao.JaInserido.Length == 0 ? "já inserido" : "já inserido: " + Local.Verificacao.JaInserido;
         public string NomeDaCaixa => "Marcar " + TextoDeShafts.DoLocal(Local);

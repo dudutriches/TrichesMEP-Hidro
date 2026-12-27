@@ -7,6 +7,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 ### Adicionado
 
 - **Refinar soluções** é uma etapa opcional depois de **Planejar transições do pavimento**. Compare as propostas, aplique só as escolhidas e reveja a seleção antes de inserir os shafts. Mudanças que dependem uma da outra aparecem juntas.
+- **Refinar soluções** classifica as posições principais como **Compatível**, **Compatibilizar**, **Revisar** ou **Inviável**. A contagem e os motivos acompanham a seleção. Consulte os detalhes técnicos e as propostas disponíveis antes de aplicar.
 - Em **Refinar soluções**, a compatibilização verifica lajes e possíveis capas, travessias de paredes, bancadas, boxes e folga de montagem. O cálculo testa outras posições de tubos para afastar as curvas das paredes. A lista de pendências acompanha a seleção.
 - O refinamento pode deslocar ou girar a reserva do tipo junto a paredes e pilares para aproveitar vazios de laje. Se necessário, ajusta as curvas de um desvio vizinho. A posição anterior fica disponível para comparação.
 - O refinamento procura espaço para as bolsas dentro das reservas escolhidas. Dá preferência a retas e giros de 45° em 3D e indica as lajes que ainda precisam de conferência. O resumo soma os percursos até os tubos. Ao reabrir a sugestão, a janela avisa se o contorno se repetir com outra montagem.
