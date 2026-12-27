@@ -480,6 +480,19 @@ namespace TrichesMEP.Hidro.Tests
         [Fact]
         public void SemParteNaoHaPeca() => Assert.Null(Medir());
 
+        [Fact]
+        public void NaoOfereceAQuinaVaziaDoArmarioEmLComoFundo()
+        {
+            PecaLida Armario(params object[] blocos) => (PecaLida)Tipo("LeitorDePecas").GetMethod("Medir", Interno)
+                .Invoke(null, new object[] { TipoDePeca.Armario, Lista(blocos), "Armário 7", new Ponto(0, 1, 0) });
+            object fundo = Bloco(12000, Retangulo(0, 0, 1200, 500));
+            object lateral = Bloco(12000, Retangulo(0, 500, 400, 1200));
+            Assert.True(Armario(fundo).Frente.HasValue);
+            var emL = Armario(fundo, lateral);
+            Assert.Equal(TipoDePeca.Armario, emL.Tipo);
+            Assert.Null(emL.Frente);
+        }
+
         /// <summary>A resposta é guardada pelos argumentos. A de uma peça não pode servir à que só difere em um deles.</summary>
         [Fact]
         public void RespostaGuardadaSoValeParaOsMesmosArgumentos()
@@ -533,7 +546,7 @@ namespace TrichesMEP.Hidro.Tests
             (IEnumerable<object>)Tipo("PrismaDoElemento").GetMethod("JuntarCamadas", Interno).Invoke(null, new object[] { Lista(blocos) });
 
         private static PecaLida Medir(params object[] blocos) => (PecaLida)Tipo("LeitorDePecas").GetMethod("Medir", Interno)
-            .Invoke(null, new object[] { TipoDePeca.Lavatorio, Lista(blocos), "Lavatório 7" });
+            .Invoke(null, new object[] { TipoDePeca.Lavatorio, Lista(blocos), "Lavatório 7", null });
 
         private static Array Lista(object[] blocos)
         {

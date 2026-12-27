@@ -32,7 +32,8 @@ Quando há uma saída de esgoto e nenhum **Destino** manual, o cálculo testa ta
 
 1. Entre as opções que vencem a primeira laje, vêm primeiro as que cabem no forro atual. Dentro de cada grupo, o cálculo prefere chegar à saída. Quando há outra transição pela frente, prefere atravessar mais pavimentos antes de parar. Uma descida sem conferência fica atrás das paradas conhecidas.
 2. Se for preciso baixar o forro, o cálculo compara rebaixos em faixas de 20 mm antes de comparar comprimentos. Assim, pode sugerir um caminho mais longo que passa ao lado de uma viga e preserva mais pé-direito.
-3. Dentro de cada faixa de 50 cm de rota, a preferência é pela maior folga estrutural até 30 mm, menos tubos de fora e menos alertas na descida. Depois contam as vigas e as paredes atravessadas. Em empate nesses critérios, o cálculo prefere o encaixe em pilar antes da sobra de queda e do comprimento exato. Os 30 mm são o critério de aviso do cálculo. Confira o espaço de montagem.
+3. Dentro de cada faixa de 50 cm de rota, a preferência é pela maior folga estrutural até 30 mm, menos tubos de fora e menos alertas na descida. Depois contam as vigas e as paredes atravessadas. Os 30 mm são o critério de aviso do cálculo. Confira o espaço de montagem.
+4. Em empate nesses critérios, o cálculo prefere o shaft que avança menos no ambiente. Com o mesmo avanço, prefere preservar os armários e depois aproveitar a face de um pilar. Por último compara a sobra de queda e o comprimento exato.
 
 Se manter o forro atual levar a outra parada, veja abaixo da tabela se há uma alternativa que chega à saída com rebaixo. A nota indica a face, a rota e o rebaixo estimado. O cálculo preserva espaço na lista para uma alternativa compatível com a primeira sugestão, respeitando os locais já inseridos. Nenhum rebaixo é aplicado ao modelo.
 
@@ -51,6 +52,14 @@ Na análise por aparelho e nas transições com descida, o detalhe da linha iden
 Uma quina alinhada ao pilar também pode receber o shaft onde falta uma segunda parede. O cálculo procura os limites do pilar na face acabada da parede, mesmo entre os passos de 25 cm. Para reconhecer o alinhamento, admite até 30 mm entre a borda da reserva e a face estrutural. Essa medida é uma hipótese de acabamento e não muda a folga exigida dos tubos. A parede, o pilar, as áreas proibidas e os vãos continuam sujeitos às verificações da análise.
 
 O vão existente da arquitetura mantém a preferência no pavimento tipo. Ao comparar opções da mesma quina com o mesmo avanço, interferência com louças, quantidade de avisos e largura, o cálculo favorece o encaixe no pilar. Confira as bancadas, o espaço de montagem e os pavimentos em que a seção do pilar muda.
+
+### Recuos e fundo de armário
+
+Entre dois retornos de parede ou pilar, a análise testa as duas pontas do espaço livre. A profundidade útil vai até a lateral mais curta. A indicação **recuo de 140 mm, avança 61,6 mm** significa que a reserva tem 201,6 mm de profundidade e ultrapassa a boca do recuo em 61,6 mm. **Sem avanço** indica que ela cabe inteira em planta. Confira o fechamento e o acesso para manutenção.
+
+Se a primeira opção já chega à saída, mas avança no ambiente, a nota abaixo da tabela pode indicar outra que cabe inteira num recuo. A nota mostra a rota e o efeito no forro quando essa alternativa leva todos os tubos à saída e pede no máximo 20 mm de rebaixo. Esse limite serve apenas para destacar uma opção na lista.
+
+**Fundo de armário** sinaliza uma possibilidade a compatibilizar com a marcenaria. A análise exige um móvel retangular encostado no apoio, com frente identificada e voltada para o ambiente, base até 20 cm do piso e espaço para toda a reserva na metade traseira. Confira prateleiras, gavetas e instalações antes de aprovar.
 
 ### No pavimento tipo
 

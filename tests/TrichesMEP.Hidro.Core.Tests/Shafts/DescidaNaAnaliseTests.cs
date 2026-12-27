@@ -56,6 +56,31 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private static LocalAnalisado NoFundo(ResultadoDaAnalise resultado) => resultado.Locais.First(l => l.Local.DoUsuario);
 
         [Fact]
+        public void RecuoDesempataMasNaoImpoeRebaixoEIndicaOCustoDaAlternativa()
+        {
+            var apoio = CenarioDoTipo.Parede(41, 600, 2200, 1800, 2400);
+            var torre = Torre.Com(Tipo2, apoio).Com(Primeiro, apoio).Com(Terreo, apoio).So(Tipo3, Laje(), apoio,
+                CenarioDoTipo.Parede(42, 600, 1900, 740, 2200), CenarioDoTipo.Parede(43, 1350, 1850, 1500, 2200));
+            var locais = Analisar(Pedido(torre.Caminho(), dimensoes: new DimensoesDoShaft(504.8, 201.6))).Locais;
+            var recuo = Assert.Single(locais, l => TextoDeShafts.DoLocal(l).Contains("recuo de 300 mm"));
+            var parede = locais.First(l => !l.Local.DoUsuario && !TextoDeShafts.DoLocal(l).Contains("recuo"));
+            Assert.True(recuo.Descida.ChegaAoFim, TextoDaDescida.Motivo(recuo.Descida));
+            LocalAnalisado Rota(LocalDeShaft local, double mm, double sobra) =>
+                new LocalAnalisado(local, recuo.Verificacao,
+                    new[] { new Rota(new Ponto[0], mm, sobra, new string[0], new string[0]) }, null, new string[0], 1, recuo.Descida);
+            var comum = Rota(parede.Local, 1080, 45);
+            var embutido = Rota(recuo.Local, 1140, 42);
+            var comRebaixo = Rota(recuo.Local, 1580, -14.18);
+            var preferidos = AnaliseDeShafts.Ordenar(new[] { comum, embutido });
+            Assert.Same(embutido, preferidos[0]);
+            Assert.Null(TextoDeShafts.AlternativaDaTransicao(preferidos));
+            var opcoes = AnaliseDeShafts.Ordenar(new[] { comRebaixo, comum });
+            Assert.Same(comum, opcoes[0]);
+            Assert.Contains("Rota de 1,58 m, rebaixo de 15 mm.", TextoDeShafts.AlternativaDaTransicao(opcoes));
+            Assert.Null(TextoDeShafts.AlternativaDaTransicao(new[] { comum, Rota(recuo.Local, 1140, -20.01) }));
+        }
+
+        [Fact]
         public void TransicaoConsideraAPontaDoPilarSemGirarAFilaDeTubosParaDentroDele()
         {
             var pilar = Elemento(CategoriaDoPrisma.Pilar, 91, 2000, 1150, 2900, 1400, 0, 2850);

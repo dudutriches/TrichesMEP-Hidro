@@ -486,7 +486,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         {
             foreach (TipoDePeca tipo in Enum.GetValues(typeof(TipoDePeca)).Cast<TipoDePeca>().Where(t => t != TipoDePeca.Nenhuma))
             {
-                bool puxa = tipo != TipoDePeca.Bancada && tipo != TipoDePeca.Box;
+                bool puxa = tipo != TipoDePeca.Bancada && tipo != TipoDePeca.Box && tipo != TipoDePeca.Armario;
                 Assert.Equal(puxa ? 3 : 0, Conferir(Torre.Com(Terreo, ALeste(tipo, 1000)), ComVentilacao).VentilacaoAte);
             }
         }

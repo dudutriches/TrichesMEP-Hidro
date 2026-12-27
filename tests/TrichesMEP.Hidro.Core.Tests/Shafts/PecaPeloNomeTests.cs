@@ -36,6 +36,12 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             "Cuba moldada na bancada com torneira", "Bancada retangular com duas cubas")]
         [InlineData(TipoDePeca.Banheira, "Banheira de hidromassagem")]
         [InlineData(TipoDePeca.Bancada, "Bancada em granito", "Topo da bancada1", "Cozinha completa com fogão")]
+        [InlineData(TipoDePeca.Armario, "ARMÁRIO_INFERIOR", "Móvel|Roupeiro", "Guarda-roupa", "M_Base Cabinet", "Wardrobe")]
+        [InlineData(TipoDePeca.Nenhuma, "Armário aéreo", "Armário|Suspenso", "Armário de hidrante", "Puxador de armário",
+            "Armário elétrico", "Armário técnico", "Porta de armário", "Wall cabinet", "Medicine cabinet", "Cabinet door",
+            "Fire hose cabinet", "Prateleira de roupeiro", "Marcenaria", "Gabinete de rede")]
+        [InlineData(TipoDePeca.Bancada, "Bancada com armário")]
+        [InlineData(TipoDePeca.Pia, "Pia de cozinha com armário")]
         public void UmExemploPorLinha(TipoDePeca esperada, params string[] exemplos) => AssertPecas(esperada, exemplos);
 
         /// <summary>As palavras, as exceções e a ordem que os exemplos de cima não provam. Sem uma delas, um destes nomes muda de

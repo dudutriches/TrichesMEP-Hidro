@@ -14,7 +14,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var analisado = pedido.Caminho.Analisado;
             var tubo = new PrumadaDeEntrada("Esgoto", RedeDaPrumada.Esgoto, default, 100, TuboPedido.ExternoDoDn100Mm, null);
             var gerador = new GeradorDeCandidatos(analisado.Pavimento, null, false, analisado.AreasSemShaft,
-                Array.Empty<ShaftExistente>(), new[] { tubo });
+                Array.Empty<ShaftExistente>(), new[] { tubo }, analisado.Pecas);
             var linhas = new LinhasDoTipo(pedido);
             var avisos = pedido.AvisosDaLeitura.Concat(AnaliseDeShafts.AvisosDaDescida(pedido.Caminho)).ToList();
             if (pedido.Caminho.AreasSemTubo.Count == 0)

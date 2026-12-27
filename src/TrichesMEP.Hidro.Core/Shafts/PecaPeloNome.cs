@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace TrichesMEP.Hidro.Core.Shafts
 {
     /// <summary>As peças que a leitura reconhece. Box é o vidro, e não o lugar do banho.</summary>
-    public enum TipoDePeca { Nenhuma, Chuveiro, Pia, Tanque, Lavadora, Bacia, Lavatorio, Banheira, Bancada, Box }
+    public enum TipoDePeca { Nenhuma, Chuveiro, Pia, Tanque, Lavadora, Bacia, Lavatorio, Banheira, Bancada, Box, Armario }
 
     /// <summary>Diz o que a peça é pelo nome. A categoria não serve: no vínculo IFC, o chuveiro quase sempre chega como modelo
     /// genérico.</summary>
@@ -44,6 +44,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
             Linha(TipoDePeca.Nenhuma, @"\bfogao|\bcooktop|\bhob\b|\bgeladeira|\brefriger|\bfrigobar|\bcervejeira",
                 menos: @"\bcozinha completa"),
             Linha(TipoDePeca.Bancada, @"\bbancadas?\d*\b|cozinha completa|leiaute cozinha"),
+            Linha(TipoDePeca.Armario, @"\b(armarios?|roupeiros?|guarda[ -]?roupas?|wardrobes?|cabinets?)\b",
+                menos: @"\b(aereo|suspens|superior|elevad|tecnic|eletric|hidrante|incendio|extintor|medidor|gas\b|quadro|rede\b|" +
+                    @"telecom|dados|servidor|rack|espelho|puxador|dobradica|prateleira|gaveta\b|rodape|porta\b (d[eo]|para)|" +
+                    @"de parede|wall\b|upper\b|overhead|fire|electri|power|data\b|network|medicine|mirror|handle|hinge|door\b)"),
         };
 
         private static readonly Regex Acento = new Regex(@"\p{Mn}"), Espacos = new Regex(@"[_\s]+");

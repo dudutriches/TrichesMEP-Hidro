@@ -189,7 +189,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         private void LerPeca(Origem origem, Element elemento, TipoDePeca tipo)
         {
             bool lida = false;
-            try { lida = _pecas.Ler(elemento, tipo, PartesOuCaixa(origem, elemento), origem.Vinculo); }
+            try { lida = _pecas.Ler(elemento, tipo, PartesOuCaixa(origem, elemento), origem.Vinculo, origem.Fonte.ParaHost); }
             catch (Exception ex) when (VigasDaPrevia.FalhaGeometrica(ex)) { Registrar(origem, elemento, ex); }
             if (!lida && !ElementoDoModelo.PodeNaoTerCorpo(elemento))
                 Avisos.Somar($"{origem.Nome}: peças sem geometria, não lidas", elemento.Id, _tocados);

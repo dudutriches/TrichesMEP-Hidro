@@ -26,6 +26,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private readonly IReadOnlyList<PrumadaDeEntrada> _prumadas;
         private readonly IReadOnlyList<FaceDeApoio> _faces, _facesDeSugestao; // só Meu ponto encosta em parede fina
         private readonly IReadOnlyList<FaceDeApoio> _pilares;
+        private readonly IReadOnlyList<PecaLida> _pecas;
+        private readonly Dictionary<FaceDeApoio, List<RecuoNaFace>> _recuos = new();
         private readonly IReadOnlyList<Prisma> _paredesFinas;
         private readonly IReadOnlyList<Prisma> _paredesLevesAbaixo;
         private readonly IReadOnlyList<Prisma> _apoiosAbaixo; // nulo com destino ou sem pavimento de baixo: não avisa
@@ -41,7 +43,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// recebe aviso.</param>
         public GeradorDeCandidatos(PavimentoLido analisado, PavimentoLido abaixo, bool comDestino,
             IReadOnlyList<RegiaoEmPlanta> areasSemShaft, IReadOnlyList<ShaftExistente> existentes, IReadOnlyList<PrumadaDeEntrada> prumadas)
+            : this(analisado, abaixo, comDestino, areasSemShaft, existentes, prumadas, null) { }
+
+        internal GeradorDeCandidatos(PavimentoLido analisado, PavimentoLido abaixo, bool comDestino,
+            IReadOnlyList<RegiaoEmPlanta> areasSemShaft, IReadOnlyList<ShaftExistente> existentes,
+            IReadOnlyList<PrumadaDeEntrada> prumadas, IReadOnlyList<PecaLida> pecas)
         {
+            _pecas = pecas ?? Array.Empty<PecaLida>();
             if (prumadas == null || prumadas.Count == 0)
                 throw new ArgumentException("O shaft precisa de ao menos uma prumada.", nameof(prumadas));
             _analisado = analisado; _prumadas = prumadas;
@@ -93,25 +101,39 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal IReadOnlyList<LocalDeShaft> Gerar(DimensoesDoShaft dimensoes, IReadOnlyList<Ponto> perto, double alcanceMm,
             IReadOnlyList<Ponto> eixos = null)
         {
-            bool lerPilares = _pilares.Count > 0 && (perto != null || eixos != null);
+            bool lerEntorno = perto != null || eixos != null;
             var locais = new List<LocalDeShaft>();
             foreach (var face in _facesDeSugestao)
             {
-                double alcance = lerPilares && face.EhPilar ? Math.Max(dimensoes.LarguraMm, dimensoes.ProfundidadeMm)
+                double alcance = lerEntorno && face.EhPilar ? Math.Max(dimensoes.LarguraMm, dimensoes.ProfundidadeMm)
                     : dimensoes.ProfundidadeMm;
                 if (perto != null && !perto.Any(p => face.Medir(p, 2 * alcance).DistanciaMm <= alcanceMm)) continue;
-                foreach (double c in CentrosNaFaceMm(face, dimensoes, eixos, lerPilares))
+                var recuos = lerEntorno ? Recuos(face) : null;
+                foreach (double c in CentrosNaFaceMm(face, dimensoes, eixos, recuos))
                 {
                     var local = face.Local(c, dimensoes, doUsuario: false);
-                    locais.Add(lerPilares ? LerEnchimento(local) : local);
+                    if (lerEntorno)
+                    {
+                        var recuo = recuos.FirstOrDefault(r => r.Ponta(c, dimensoes).HasValue);
+                        local = local.ComEntorno(EnchimentoDePilar.Ler(local, _pilares), recuo, recuo?.Ponta(c, dimensoes));
+                    }
+                    locais.Add(local);
                 }
-                if (lerPilares && face.EhPilar) locais.AddRange(face.Prolongamentos(dimensoes).Select(LerEnchimento));
+                if (lerEntorno && face.EhPilar) locais.AddRange(face.Prolongamentos(dimensoes).Select(LerEnchimento));
             }
             return locais.AsReadOnly();
         }
 
         internal LocalDeShaft LerEnchimento(LocalDeShaft local) =>
-            local.ComEnchimento(EnchimentoDePilar.Ler(local, _pilares));
+            local.ComEntorno(EnchimentoDePilar.Ler(local, _pilares));
+
+        // A mesma face atende todos os aparelhos e tamanhos de um pavimento.
+        private List<RecuoNaFace> Recuos(FaceDeApoio face)
+        {
+            if (!_recuos.TryGetValue(face, out var recuos))
+                _recuos[face] = recuos = RecuoNaFace.Ler(face, _facesDeSugestao, _analisado, _pecas).ToList();
+            return recuos;
+        }
 
         /// <summary>O clique encosta numa face ao alcance, no primeiro lugar que não sobrepõe obstáculo nem área sem shaft e
         /// está à vista dele: antes os lugares que cobrem o clique, depois os outros. Sem nenhum, a área deixa de contar; sem
@@ -159,6 +181,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
             Ponto[] contato = local.Recuado(RecuoDeContatoMm, RecuoDeContatoMm);
 
             var avisos = new List<string>();
+            foreach (var armario in _pecas.Where(p => p.Tipo == TipoDePeca.Armario && p.Corpo.Sobrepoe(contato)))
+            {
+                string nome = armario.Referencia ?? "Armário";
+                avisos.Add(armario == local.Recuo?.Armario
+                    ? $"{nome} · Confira o espaço útil e o acesso com a marcenaria antes de ocupar o fundo."
+                    : $"Sobreposição com {nome}. Confira a marcenaria.");
+            }
             bool sobreALaje = _analisado.SobreOPiso(contato, aberturaConta: false);
             bool noContorno = sobreALaje || _analisado.SobreOPiso(contato, aberturaConta: true);
             if (noContorno && !sobreALaje) avisos.Add("Abertura existente na laje. Confira se ela está livre.");
@@ -243,7 +272,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// a cada impedimento que entra na faixa do shaft e a cada lado de furo dele, de um lado e do outro, e os passos a um
         /// passo ou mais de toda posição rente. Assim, todo vão livre em que o shaft cabe tem um local encostado em cada lado.</summary>
         private List<double> CentrosNaFaceMm(FaceDeApoio face, DimensoesDoShaft dimensoes, IReadOnlyList<Ponto> eixos = null,
-            bool lerPilares = false)
+            IReadOnlyList<RecuoNaFace> recuos = null)
         {
             double larguraMm = dimensoes.LarguraMm, sobraMm = face.ComprimentoMm - larguraMm;
             var inicios = new List<double>();
@@ -275,8 +304,16 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 if (inicioMm > 0 && inicioMm < sobraMm && inicios.All(i => Math.Abs(i - inicioMm) >= MesmaPosicaoMm))
                     inicios.Add(inicioMm);
             }
-            if (lerPilares)
+            if (recuos != null)
+            {
+                foreach (var recuo in recuos)
+                {
+                    if (!recuo.Ponta(recuo.InicioMm + larguraMm / 2, dimensoes).HasValue) continue;
+                    ProjetarInicio(recuo.InicioMm);
+                    ProjetarInicio(recuo.FimMm - larguraMm);
+                }
                 foreach (double inicioMm in EnchimentoDePilar.Inicios(face, _pilares, larguraMm)) ProjetarInicio(inicioMm);
+            }
             if (eixos != null)
                 foreach (double inicioMm in eixos.Select(p => face.Medir(p, 0).AoLongoMm - larguraMm / 2).OrderBy(x => x))
                     ProjetarInicio(inicioMm);

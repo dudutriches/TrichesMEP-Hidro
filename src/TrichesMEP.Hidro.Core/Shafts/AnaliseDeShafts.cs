@@ -86,7 +86,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             // A geometria vem primeiro: só o local que passa nela vai às rotas. Com a saída informada, o que há no pavimento de baixo
             // é da descida, e não descarta.
             var gerador = new GeradorDeCandidatos(pedido.Analisado, caminho == null ? pedido.Abaixo : null, comDestino,
-                pedido.AreasSemShaft.Concat(pedido.AreasSemTubo).ToList(), pedido.Existentes, pedido.Prumadas);
+                pedido.AreasSemShaft.Concat(pedido.AreasSemTubo).ToList(), pedido.Existentes, pedido.Prumadas, caminho?.Analisado.Pecas);
             var achados = gerador.Gerar(pedido.Dimensoes, perto: null, alcanceMm: 0, eixos: caminho == null ? null : pontos);
             if (achados.Count == 0) avisos.Add(SemFaceParaOShaft(gerador.MaiorFaceMm, pedido));
             List<LocalEmAnalise> locais = achados.Concat(pedido.PontosDoUsuario.Select(p => gerador.DoUsuario(p, pedido.Dimensoes)))
@@ -170,6 +170,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             .ThenBy(l => l.Descida?.Avisos.Count ?? 0)
             .ThenBy(l => l.Descida == null ? 0 : l.Vigas.Count)
             .ThenBy(l => l.Descida == null ? 0 : l.Travessias.Count)
+            .ThenBy(l => l.Descida == null ? 0 : l.Local.AvancoMm)
+            .ThenBy(l => l.Local.Recuo?.Armario != null)
             .ThenBy(l => l.Descida != null && l.Local.Enchimento == null)
             .ThenByDescending(l => Medida.SemRuido(l.SobraMm ?? 0))
             .ThenBy(l => Medida.SemRuido(l.ComprimentoMm ?? 0))

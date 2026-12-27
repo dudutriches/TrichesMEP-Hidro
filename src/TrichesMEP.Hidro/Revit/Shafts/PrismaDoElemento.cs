@@ -118,7 +118,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             outro.CaixaContem(bloco, MesmaBordaMm) && CobreABorda(outro.Regiao, bloco.Regiao);
 
         // À parte: o que captura variável aloca a cada chamada, mesmo quando a cota ou a caixa já recusa.
-        private static bool CobreABorda(RegiaoEmPlanta outro, RegiaoEmPlanta bloco) => !outro.Furos.Any(bloco.Sobrepoe) &&
+        internal static bool CobreABorda(RegiaoEmPlanta outro, RegiaoEmPlanta bloco) => !outro.Furos.Any(bloco.Sobrepoe) &&
             Borda(bloco.Contorno).All(ponto => outro.Cobre(ponto, MesmaBordaMm));
 
         // Só os cantos não bastam: a verga entre as pernas de um núcleo em U encosta nele pelos quatro.

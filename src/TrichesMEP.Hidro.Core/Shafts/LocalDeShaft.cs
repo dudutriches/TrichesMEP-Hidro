@@ -14,7 +14,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             : this(centro, direcao, dimensoes, apoio, face, doUsuario, null) { }
 
         private LocalDeShaft(Ponto centro, Ponto direcao, DimensoesDoShaft dimensoes, string apoio, int face, bool doUsuario,
-            EnchimentoDePilar enchimento)
+            EnchimentoDePilar enchimento, RecuoNaFace recuo = null, int? ponta = null)
         {
             if (!Medida.Finito(centro)) throw new ArgumentException("O centro do shaft precisa ser finito.", nameof(centro));
             Centro = new Ponto(centro.X, centro.Y, 0); // em planta: o clique traz a cota da vista
@@ -22,7 +22,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 ?? throw new ArgumentException("A direção do shaft precisa de comprimento em planta.", nameof(direcao));
             Dimensoes = dimensoes ?? throw new ArgumentNullException(nameof(dimensoes));
             Apoio = apoio; Face = face; DoUsuario = doUsuario;
-            Enchimento = enchimento;
+            Enchimento = enchimento; Recuo = recuo; PontaNoRecuo = ponta;
             Retangulo = Array.AsReadOnly(Recuado(0, 0));
         }
 
@@ -38,9 +38,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public int Face { get; }
         public bool DoUsuario { get; }
         internal EnchimentoDePilar Enchimento { get; }
+        internal RecuoNaFace Recuo { get; }
+        internal int? PontaNoRecuo { get; }
+        internal double AvancoMm => Medida.SemRuido(Math.Max(0, Dimensoes.ProfundidadeMm - (Recuo?.FundoMm ?? 0)));
 
-        internal LocalDeShaft ComEnchimento(EnchimentoDePilar enchimento) => enchimento == null ? this :
-            new LocalDeShaft(Centro, Direcao, Dimensoes, Apoio, Face, DoUsuario, enchimento);
+        internal LocalDeShaft ComEntorno(EnchimentoDePilar enchimento, RecuoNaFace recuo = null, int? ponta = null) =>
+            enchimento == null && recuo == null ? this :
+                new LocalDeShaft(Centro, Direcao, Dimensoes, Apoio, Face, DoUsuario, enchimento, recuo, ponta);
 
         /// <summary>Os lugares de um tubo do shaft, na fila centrada nas duas direções.</summary>
         internal LugaresDoTubo Lugares(double externoMm, IReadOnlyList<PrumadaDeEntrada> prumadas)

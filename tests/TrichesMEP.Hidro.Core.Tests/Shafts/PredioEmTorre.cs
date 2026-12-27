@@ -72,7 +72,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
         internal PredioEmTorre Com(string pavimento, params PecaLida[] pecas) => Copia(torre => torre._pecas = _pecas
             .Concat(pecas.Select(p => new PecaLida(p.Tipo, p.Corpo, p.FundoMm + NivelMm(pavimento), p.TopoMm + NivelMm(pavimento),
-                p.Referencia))).ToList());
+                p.Referencia, p.Frente))).ToList());
 
         internal PredioEmTorre ComVaga(string pavimento, RegiaoEmPlanta vaga) =>
             Copia(torre => torre._vagas = _vagas.Append((pavimento, vaga)).ToList());
@@ -92,7 +92,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             {
                 torre._elementos = _elementos.Select(e => (e.Pavimento, new Prisma(e.Elemento.Referencia, e.Elemento.Categoria,
                     Mover(e.Elemento.Regiao), e.Elemento.FundoMm, e.Elemento.TopoMm))).ToList();
-                torre._pecas = _pecas.Select(p => new PecaLida(p.Tipo, Mover(p.Corpo), p.FundoMm, p.TopoMm, p.Referencia)).ToList();
+                torre._pecas = _pecas.Select(p => new PecaLida(p.Tipo, Mover(p.Corpo), p.FundoMm, p.TopoMm, p.Referencia,
+                    p.Frente is Ponto frente ? new Ponto(mover(frente).X - mover(default).X,
+                        mover(frente).Y - mover(default).Y, 0) : (Ponto?)null)).ToList();
                 torre._vagas = _vagas.Select(v => (v.Pavimento, Mover(v.Regiao))).ToList();
                 torre._areasSemShaft = _areasSemShaft.Select(a => (a.Pavimento, Mover(a.Regiao))).ToList();
                 torre._areasSemTubo = _areasSemTubo.Select(Mover).ToList();

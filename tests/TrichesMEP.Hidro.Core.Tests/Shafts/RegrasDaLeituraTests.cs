@@ -327,6 +327,30 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private static readonly RegiaoEmPlanta Corpo = new RegiaoEmPlanta(PredioFicticio.Retangulo(0, 0, 300, 300));
 
         [Fact]
+        public void ArmarioSoEmArquiteturaESemClasseDeRede()
+        {
+            Assert.Equal(TipoDePeca.Armario, RegrasDaLeitura.Peca(PapelDaFonte.Arq, null, null, "Armário", null));
+            Assert.Equal(TipoDePeca.Armario, RegrasDaLeitura.Peca(PapelDaFonte.ArqEEst, TipoLido.Generico, "IfcFurniture", "Roupeiro", null));
+            Assert.Equal(TipoDePeca.Nenhuma, RegrasDaLeitura.Peca(PapelDaFonte.Est, TipoLido.Generico, null, "Armário", null));
+            Assert.Equal(TipoDePeca.Nenhuma, RegrasDaLeitura.Peca(PapelDaFonte.Arq, null, "IfcDistributionElement", "Armário", null));
+            Assert.Equal("Armário 17 (ARQ)", RegrasDaLeitura.Referencia(TipoDePeca.Armario, "17", "ARQ"));
+        }
+
+        [Fact]
+        public void FrenteDoArmarioPrecisaDeDirecaoConfiavelNaPlanta()
+        {
+            Ponto? Frente(Ponto? v) => new PecaLida(TipoDePeca.Armario, Corpo, 0, 2100, "Armário", v).Frente;
+            Ponto frente = Frente(new Ponto(-3, 4, 0)).Value;
+            Assert.Equal(-0.6, frente.X, 8);
+            Assert.Equal(0.8, frente.Y, 8);
+            Assert.Equal(0, frente.Z);
+            Assert.Null(new PecaLida(TipoDePeca.Armario, Corpo, 0, 2100, "Armário").Frente);
+            Assert.Null(Frente(new Ponto(0, 0, 0)));
+            Assert.Null(Frente(new Ponto(1e-8, 0, 1)));
+            Assert.Null(Frente(new Ponto(double.NaN, 1, 0)));
+        }
+
+        [Fact]
         public void PecaEDoPavimentoDoMeioDaAlturaDela()
         {
             const double acimaMm = NivelMm + 3000;

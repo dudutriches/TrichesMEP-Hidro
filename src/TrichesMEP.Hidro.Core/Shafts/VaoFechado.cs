@@ -51,7 +51,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
     {
         private const double AreaNaMalhaMm2 = 700000; // a célula erra a borda, e quem decide é o retângulo
         internal const double AreaMaximaMm2 = 600000, EmpateDasFacesMm = 1;
-        private const double AreaMinimaMm2 = 12000, LadoMaximoMm = 2000;
+        internal const double AreaMinimaMm2 = 12000, LadoMaximoMm = 2000;
         private const double AlcanceMm = AreaMaximaMm2 / MalhaDePlanta.CelulaMm; // mais comprido, nem com uma célula de largura
         private static readonly double AteAFaceMm = Math.Sqrt(AreaMaximaMm2); // mais longe do meio, o vão passaria da área
         private const double DoMeioAoRaioDoLado = 0.8; // os três raios de um lado ficam a −0,4, 0 e +0,4 da outra medida

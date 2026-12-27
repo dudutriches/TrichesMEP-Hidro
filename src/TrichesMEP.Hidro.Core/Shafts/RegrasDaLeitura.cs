@@ -123,6 +123,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             bool soBox = elemento is TipoLido.Vao or TipoLido.Parede;
             if (!soBox && elemento != TipoLido.Generico) return TipoDePeca.Nenhuma;
             TipoDePeca peca = PecaPeloNome.De(nome, tipo);
+            if (peca == TipoDePeca.Armario && EhDeRede(classe ?? "")) return TipoDePeca.Nenhuma;
             return soBox && peca != TipoDePeca.Box ? TipoDePeca.Nenhuma : peca;
         }
 
@@ -182,7 +183,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         /// <summary>A da peça: "Lavatório 1234 (ARQ)", "Vidro de box 9".</summary>
         public static string Referencia(TipoDePeca peca, string id, string fonte) => Referencia(
-            peca == TipoDePeca.Lavatorio ? "Lavatório" : peca == TipoDePeca.Box ? "Vidro de box" : peca.ToString(), id, fonte);
+            peca == TipoDePeca.Lavatorio ? "Lavatório" : peca == TipoDePeca.Box ? "Vidro de box" :
+                peca == TipoDePeca.Armario ? "Armário" : peca.ToString(), id, fonte);
 
         private static string Referencia(string nome, string id, string fonte) =>
             $"{nome} {id}{(fonte == null ? "" : $" ({fonte})")}";

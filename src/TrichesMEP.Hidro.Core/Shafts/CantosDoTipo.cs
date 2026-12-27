@@ -32,7 +32,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     for (int ponta = 0; ponta < 2; ponta++)
                     {
                         Ponto quina = local.Retangulo[ponta];
-                        if ((local.Enchimento?.Ponta != ponta && !Encosta(local, ponta, apoios)) ||
+                        if ((local.PontaNoRecuo != ponta && local.Enchimento?.Ponta != ponta && !Encosta(local, ponta, apoios)) ||
                             aceitos.Any(a => a.Apoio == local.Apoio && a.Face == local.Face &&
                             a.Ponta == ponta && Medida.Horizontal(a.Quina, quina) < GeradorDeCandidatos.MesmaPosicaoMm)) continue;
                         if (ambientes.De(local.Centro) != aparelho.Ambiente || !AoAlcance(local, aparelho.Pontos, apoios)) continue;
@@ -40,10 +40,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
                         if (verificacao.Motivo != MotivoDeDescarte.Nenhum) continue;
                         aceitos.Add((local.Apoio, local.Face, ponta, quina));
                         // Se cobre a face toda, a outra quina já tem o mesmo lugar em tamanho integral.
-                        if (local.Enchimento != null)
+                        if (local.Enchimento != null || local.Recuo != null)
                             aceitos.Add((local.Apoio, local.Face, 1 - ponta, local.Retangulo[1 - ponta]));
                         yield return (quina, local, verificacao.Avisos);
-                        if (local.Enchimento != null) break;
+                        if (local.Enchimento != null || local.Recuo != null) break;
                     }
                 }
             }
