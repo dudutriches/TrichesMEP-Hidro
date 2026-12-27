@@ -45,14 +45,17 @@ namespace TrichesMEP.Hidro.Revit.Shafts
 
         internal EscolhaNaVista(UIDocument ui, JanelaShafts janela) { _ui = ui; _janela = janela; }
 
+        internal TubosDaTransicao Grupo { get; private set; }
+
         /// <summary>Os pontos trazidos da descida já têm o diâmetro externo. As regiões sem shaft e os aparelhos ficam.</summary>
-        internal void TrocarPorPontos(IReadOnlyList<TuboDaDescida> tubos)
+        internal void TrocarPorPontos(TubosDaTransicao transicao, bool compartilhar)
         {
+            Grupo = compartilhar ? transicao : null;
             _tubos.Clear();
             _pontos.Clear();
             _meusPontos.Clear();
             _regioes[PapelDaRegiao.Destino].Clear();
-            foreach (TuboDaDescida tubo in tubos) _pontos.Add((tubo.Rede, tubo.DnMm, tubo.ExternoMm, tubo.Centro));
+            foreach (TuboDaDescida tubo in transicao.Tubos) _pontos.Add((tubo.Rede, tubo.DnMm, tubo.ExternoMm, tubo.Centro));
         }
 
         /// <summary>Os lugares que o usuário quer analisar.</summary>
@@ -91,7 +94,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                 case AcaoDaJanelaShafts.SelecionarSemShaft: return PedirRegioes(PapelDaRegiao.SemShaft);
                 case AcaoDaJanelaShafts.SelecionarSemTubo: return PedirRegioes(PapelDaRegiao.SemTubo);
                 case AcaoDaJanelaShafts.SelecionarDestino: return PedirRegioes(PapelDaRegiao.Destino);
-                case AcaoDaJanelaShafts.LimparPrumadas: _tubos.Clear(); _pontos.Clear(); return true;
+                case AcaoDaJanelaShafts.LimparPrumadas: Grupo = null; _tubos.Clear(); _pontos.Clear(); return true;
                 case AcaoDaJanelaShafts.LimparSemShaft: _regioes[PapelDaRegiao.SemShaft].Clear(); return true;
                 case AcaoDaJanelaShafts.LimparSemTubo: _regioes[PapelDaRegiao.SemTubo].Clear(); return true;
                 case AcaoDaJanelaShafts.LimparDestino: _regioes[PapelDaRegiao.Destino].Clear(); return true;

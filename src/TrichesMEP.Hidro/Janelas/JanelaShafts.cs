@@ -107,6 +107,7 @@ namespace TrichesMEP.Hidro.Janelas
         /// <summary>Na ordem da análise.</summary>
         internal IReadOnlyList<LocalAnalisado> Marcados => _lista.Marcados;
         internal LocalAnalisado LugarParaTransicao { get; private set; }
+        internal IReadOnlyList<LocalAnalisado> GrupoParaTransicao { get; private set; }
 
         /// <param name="niveis">Em ordem de cota.</param>
         internal void MostrarNiveis(IReadOnlyList<(int Id, string Nome, double NivelMm)> niveis, int analisado, int? acima,
@@ -184,7 +185,11 @@ namespace TrichesMEP.Hidro.Janelas
 
         private void Pedir(AcaoDaJanelaShafts acao)
         {
-            if (acao == AcaoDaJanelaShafts.LevarParaATransicao) LugarParaTransicao = _selecionado;
+            if (acao == AcaoDaJanelaShafts.LevarParaATransicao)
+            {
+                LugarParaTransicao = _selecionado;
+                GrupoParaTransicao = new[] { _selecionado }.Concat(_detalhes.Parceiras).ToList();
+            }
             if (acao == AcaoDaJanelaShafts.Analisar) _ajustes.EsquecerSaidaPerdida(); // quem analisa já a leu
             Pedido?.Invoke(acao);
         }
@@ -211,17 +216,28 @@ namespace TrichesMEP.Hidro.Janelas
         {
             LocalAnalisado local = _lista.Selecionado ?? _detalhes.Selecionado;
             if (local == _selecionado) return;
-            LugarParaTransicao = null; // o Revit pode estar ocupado quando a linha muda
             _selecionado = local;
-            LigarTransicao();
+            _detalhes.OferecerGrupo(local, _resultado?.Locais, AoMudarGrupo);
+            AoMudarGrupo();
+            if (local?.Lugar != null) _rolagemDosDetalhes.ScrollToTop();
             _detalhes.Detalhar(local);
             Selecionado?.Invoke(local);
+        }
+
+        private void AoMudarGrupo()
+        {
+            // O Revit pode estar ocupado quando muda uma marca ou a linha escolhida.
+            LugarParaTransicao = null;
+            GrupoParaTransicao = null;
+            LigarTransicao();
         }
 
         private void LigarTransicao()
         {
             string motivo = _estado.Fase == FaseDaAnalise.Desatualizada ? TextoDeShafts.AnaliseDesatualizada
                 : TubosDaTransicao.MotivoParaNaoLevar(_selecionado);
+            if (motivo == null && _detalhes.Parceiras.Count > 0)
+                motivo = TubosDaTransicao.MotivoDoGrupo(new[] { _selecionado }.Concat(_detalhes.Parceiras).ToList());
             _levar.ToolTip = motivo;
             AutomationProperties.SetHelpText(_levar, motivo ?? "");
             BotoesDasJanelas.Ligar(_levar, _estado.PodeInserir && motivo == null, _lista);

@@ -17,7 +17,7 @@ A leitura do modelo, a prévia e a inserção ainda não foram conferidas no Rev
 2. Marque as áreas que precisam ficar livres. Sem selecionar prumadas, clique em **Analisar**. A lista do tipo inclui todos os lugares encontrados. As alturas em branco não impedem esta análise.
 3. Confira as contagens de aparelhos lidos, clicados e sem lugar. Para completar a leitura ou incluir um lavabo, escolha o tipo em **Aparelhos**, use **Clicar aparelho** na planta analisada e termine com Esc. **Limpar** nesse grupo apaga os cliques desse nível. Ajuste **Tubos por shaft** e analise de novo.
 4. Selecione cada linha para ver o shaft, as cruzes dos aparelhos e os tubos na planta. Para comparar outra posição, use **Meu ponto**. Confira a altura até a laje antes de usar **Inserir marcados**. Se dois marcados ocuparem o mesmo lugar, desmarque um deles e repita a inserção.
-5. Selecione uma linha que parou num pavimento e clique em **Levar para a transição**. A janela ajusta os níveis, leva os tubos com seus diâmetros e conserva a saída. Abra a planta indicada, use **Ler alturas**, complete as medidas e clique em **Analisar**. Se algum tubo ficou fora do shaft, confira se precisa incluir seu ponto.
+5. Selecione uma linha que parou num pavimento. Para estudar um shaft comum, marque também as outras origens nos detalhes da linha. Clique em **Levar para a transição**. A janela ajusta os níveis, leva os tubos com seus diâmetros e conserva a saída. Abra a planta indicada, use **Ler alturas**, complete as medidas e clique em **Analisar**. Se algum tubo ficou fora do shaft, confira se precisa incluir seu ponto.
 6. Repita o passo anterior nos próximos desvios. Cada transição limpa a prévia, a lista, as dimensões e alturas digitadas, **Meu ponto** e **Destino**. Os aparelhos clicados, as áreas e os papéis das fontes ficam guardados.
 
 ### Áreas e rotas
@@ -25,6 +25,18 @@ A leitura do modelo, a prévia e a inserção ainda não foram conferidas no Rev
 Em **Áreas**, use **Escolher** na planta que contém a região preenchida. **Sem shaft** vale naquele nível e permite a passagem de tubo. As vagas lidas entram automaticamente. **Sem shaft e sem tubo** vale ao longo da descida. Use essa opção nos elevadores, antecâmaras e dutos. A escada modelada já bloqueia. **Destino** indica a chegada da rota no entreforro inferior.
 
 Para estudar uma transição diretamente, use **Selecionar tubos** em **Prumadas** ou informe a rede e o DN e use **Clicar ponto**. Tubos no mesmo eixo e da mesma rede contam uma vez. Esgoto, gordura e serviço têm rota. Pluvial e ventilação reservam espaço. Confira as alturas e analise. A comparação automática mantém até 20 locais, um por face, além dos pontos do usuário.
+
+### Compartilhar uma transição
+
+Em **Estudar um shaft comum**, a janela lista as posições principais do mesmo estudo que param no mesmo pavimento, com prioridade para a mesma barreira e depois para as mais próximas. Cada par de origens deve estar a até 4 m entre centros, sem sobrepor as reservas de origem nem repetir aparelhos. Esse raio limita a busca. Só entram linhas com todos os tubos e pelo menos uma rede com rota. Sem marcar outra origem, o comando leva apenas a linha selecionada. A escolha é independente das marcas de inserção e se desfaz ao trocar de linha.
+
+Cada tubo conserva sua rede, posição e diâmetro. A ventilação segue até onde houver aparelho em cada descida. Na planta indicada, mantenha as prumadas trazidas e a saída de esgoto, sem **Destino** manual. O cálculo testa também os pontos médios entre as origens projetados nas faces de apoio e, com três ou mais origens, o centro médio do grupo.
+
+**Compartilhamento na transição** compara a primeira posição comum com descida conferida e as primeiras posições individuais calculadas nas mesmas condições. O grupo usa as dimensões da janela. Cada posição individual usa o tamanho sugerido para seus tubos. Leia o percurso somado, o maior rebaixo necessário e quantas descidas chegam à saída sem nova parada. As primeiras escolhas individuais podem ocupar o mesmo espaço. Um alerta identifica essa sobreposição. O estudo faz uma análise adicional por origem e pode ser cancelado.
+
+Para duas ou três origens cujas primeiras reservas se sobrepõem, a janela procura também uma combinação separada. Testa até 20 opções por origem que chegam à saída, exclui reservas sobrepostas, trechos de eixo coincidentes e chegadas no mesmo ponto. Prefere o menor rebaixo máximo e depois o menor percurso somado. Essa comparação vale dentro do grupo. Para adotar a alternativa, reanalise cada origem no apoio indicado e confira seus avisos.
+
+Confira os avisos da linha antes de inserir. Se os eixos coincidem em planta, a janela indica o maior trecho reto em comum e procura uma alternativa que chegue à saída sem esse trecho. Uma chegada ao mesmo ponto também pede revisão. Confira em corte as cotas, as conexões e a folga de montagem. As rotas chegam à célula de cálculo junto ao shaft. A inserção cria somente a reserva marcada.
 
 ### Como comparar desvios
 
@@ -37,7 +49,7 @@ Quando há uma saída de esgoto e nenhum **Destino** manual, o cálculo testa ta
 
 Se manter o forro atual levar a outra parada, veja abaixo da tabela se há uma alternativa que chega à saída com rebaixo. A nota indica a face, a rota e o rebaixo estimado. O cálculo preserva espaço na lista para uma alternativa compatível com a primeira sugestão, respeitando os locais já inseridos. Nenhum rebaixo é aplicado ao modelo.
 
-Ao analisar grupos separados, uma mesma face pode aparecer em mais de um estudo. Reanalise os tubos juntos para dimensionar uma reserva comum ou marque a primeira reserva como **Aprovado** antes de estudar a próxima. Confira as aproximações das rotas e as conexões em planta e corte.
+Se optar por shafts separados, marque a primeira reserva como **Aprovado** antes de estudar a próxima. Uma mesma face pode aparecer em mais de um estudo.
 
 O modelo só muda em **Inserir marcados**, e um Ctrl+Z desfaz a inserção inteira.
 
@@ -132,7 +144,8 @@ No tipo, a sobreposição a um shaft sugerido ou aprovado mostra o código exist
 - O tamanho inicial é 750 × 120 mm para chuveiro e 450 × 120 mm para os demais aparelhos, sujeito ao espaço dos tubos. Confira bolsas e abraçadeiras antes do lançamento. A ventilação depende das peças lidas abaixo. O clique no tipo não cria peças nos andares inferiores.
 - O cálculo não identifica o uso dos cômodos. Marque **Sem shaft** em salas e quartos que precisam ficar livres. Um vão desenhado apenas como objeto pode passar despercebido. Confira também se a fonte declara as paredes estruturais corretamente.
 
-- Não há conferência contra outras redes nem entre os tubos do próprio grupo.
+- A coincidência de eixos em planta é um aviso. A análise não verifica colisões em 3D entre os tubos do grupo ou contra outras redes.
+- Quando a descida alerta para uma bancada retangular alinhada ao shaft, os detalhes estimam o avanço da reserva e dos tubos no contorno em planta. Verifique no corte se o tampo, a base ou as laterais ocupam essa faixa.
 - A rota é de estudo. Ela ainda pode virar 90° onde a folga ou a altura não deixam a diagonal; a norma pede duas curvas de 45°.
 - A busca pode não ver passagem de menos de 27 cm (32 no DN 150).
 - A rota não passa por cima de pilar nem de parede estrutural que não chega à laje: vai por baixo ou dá a volta.

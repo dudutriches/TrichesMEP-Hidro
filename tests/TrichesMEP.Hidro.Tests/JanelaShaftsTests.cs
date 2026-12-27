@@ -54,8 +54,9 @@ namespace TrichesMEP.Hidro.Tests
         }
 
         /// <summary>Sem direção, na face norte.</summary>
-        private static LocalDeShaft Lugar(string apoio, double direcaoX = -1, double direcaoY = 0, bool doUsuario = false) =>
-            new LocalDeShaft(new Ponto(0, 0, 0), new Ponto(direcaoX, direcaoY, 0), new DimensoesDoShaft(210, 210), apoio,
+        private static LocalDeShaft Lugar(string apoio, double direcaoX = -1, double direcaoY = 0, bool doUsuario = false,
+            double xMm = 0) =>
+            new LocalDeShaft(new Ponto(xMm, 0, 0), new Ponto(direcaoX, direcaoY, 0), new DimensoesDoShaft(210, 210), apoio,
                 apoio == null ? -1 : 0, doUsuario);
 
         private static LocalAnalisado Analisar(LocalDeShaft lugar, VerificacaoDoLocal verificacao, params Rota[] rotas) =>
@@ -148,6 +149,8 @@ namespace TrichesMEP.Hidro.Tests
 
             internal FrameworkElement Raiz => (FrameworkElement)Alvo.Content;
             internal IReadOnlyList<LocalAnalisado> Marcados => (IReadOnlyList<LocalAnalisado>)Ler(Alvo, "Marcados");
+            internal IReadOnlyList<LocalAnalisado> GrupoParaTransicao =>
+                (IReadOnlyList<LocalAnalisado>)Ler(Alvo, "GrupoParaTransicao");
             internal object Escolhas => Ler(Alvo, "Escolhas");
             internal T Escolha<T>(string propriedade) => (T)Ler(Escolhas, propriedade);
             internal static object Ler(object de, string propriedade) => de.GetType().GetProperty(propriedade, Membros).GetValue(de);
@@ -1184,6 +1187,116 @@ namespace TrichesMEP.Hidro.Tests
             (string)DaSessao("TransicaoDoShaft").GetMethod("Levar", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null,
                 new object[] { janela.Estado, janela.Alvo, escolha, local, new[] { 5, 4, 3, 2 }, new Func<bool>(() => aindaVale) });
 
+        private static IReadOnlyList<PrumadaDeEntrada> PrumadasDaVista(object escolha)
+        {
+            var (tubos, _) = ((IReadOnlyList<PrumadaDeEntrada>, IReadOnlyList<string>))escolha.GetType()
+                .GetMethod("Prumadas", Membros).Invoke(escolha, new object[] { 0d, null });
+            return tubos;
+        }
+
+        [Fact]
+        public void MarcasDeInserirEParceirasDaTransicaoSaoIndependentes() => NaTorre(janela =>
+        {
+            PorAparelho(janela);
+            var origem = DoTipo(1, 3);
+            var outra = DoTipo(2, 3, xMm: 2000);
+            janela.Mostrar(Resultado(new[] { origem, outra }));
+            janela.Clicar(janela.Caixa(1));
+            janela.Selecionar(janela.Lista, 0);
+            Assert.Contains("Estudar um shaft comum em Térreo", janela.Texto);
+            var parceira = janela.Controle<CheckBox>("Chuveiro 2 · 2,00 m entre eixos · Esgoto");
+            Assert.False(parceira.IsChecked);
+            janela.Clicar(Levar);
+            Assert.Same(origem, Assert.Single(janela.GrupoParaTransicao));
+            janela.Clicar(parceira);
+            Assert.Null(janela.GrupoParaTransicao);
+            Assert.Null(Janela.Ler(janela.Alvo, "LugarParaTransicao"));
+            Assert.Same(outra, Assert.Single(janela.Marcados));
+            janela.Clicar(Levar);
+            janela.Clicar(janela.Caixa(1));
+            Assert.Empty(janela.Marcados);
+            Assert.False(janela.Inserir.IsEnabled);
+            Assert.True(parceira.IsChecked);
+            Assert.Equal(new[] { origem, outra }, janela.GrupoParaTransicao);
+        });
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void MudarLinhaOuDesmarcarParceiraEnquantoORevitEsperaCancelaOGrupo(bool trocarLinha) => NaTorre(janela =>
+        {
+            PorAparelho(janela);
+            var origem = DoTipo(1, 3);
+            var outra = DoTipo(2, 3, xMm: 2000);
+            janela.Mostrar(Resultado(new[] { origem, outra }));
+            janela.Selecionar(janela.Lista, 0);
+            var parceira = janela.Controle<CheckBox>(TextoDeShafts.Parceira(origem, outra));
+            janela.Clicar(parceira);
+            janela.Clicar(Levar);
+            Assert.Equal(new[] { origem, outra }, janela.GrupoParaTransicao);
+            if (trocarLinha) janela.Selecionar(janela.Lista, 1);
+            else janela.Clicar(parceira);
+            Assert.Null(janela.GrupoParaTransicao);
+            Assert.Null(Janela.Ler(janela.Alvo, "LugarParaTransicao"));
+            janela.Clicar(Levar);
+            Assert.Same(trocarLinha ? outra : origem, Assert.Single(janela.GrupoParaTransicao));
+        });
+
+        [Fact]
+        public void ParceirasDistantesEntreSiDesligamSoLevar() => NaTorre(janela =>
+        {
+            PorAparelho(janela);
+            var origem = DoTipo(1, 3);
+            var esquerda = DoTipo(2, 3, xMm: -3000);
+            var direita = DoTipo(3, 3, xMm: 3000);
+            janela.Mostrar(Resultado(new[] { origem, esquerda, direita }));
+            janela.Clicar(janela.Caixa(0));
+            janela.Selecionar(janela.Lista, 0);
+            janela.Clicar(janela.Controle<CheckBox>(TextoDeShafts.Parceira(origem, esquerda)));
+            var terceira = janela.Controle<CheckBox>(TextoDeShafts.Parceira(origem, direita));
+            janela.Clicar(terceira);
+            var levar = janela.Botao(Levar);
+            Assert.False(levar.IsEnabled);
+            Assert.Contains("4 m entre si", AutomationProperties.GetHelpText(levar));
+            Assert.True(janela.Inserir.IsEnabled);
+            janela.Clicar(terceira);
+            janela.Clicar(levar);
+            Assert.Equal(new[] { origem, esquerda }, janela.GrupoParaTransicao);
+        });
+
+        [Fact]
+        public void LevarGrupoEntregaOsTubosNaOrdemDaEscolhaELimparPrumadasEsqueceOGrupo() => NaTorre(janela =>
+        {
+            PorAparelho(janela);
+            var outra = DoTipo(1, 3);
+            var origem = DoTipo(2, 3, xMm: 2000);
+            janela.Mostrar(Resultado(new[] { outra, origem }));
+            janela.Selecionar(janela.Lista, 1);
+            janela.Clicar(janela.Controle<CheckBox>(TextoDeShafts.Parceira(origem, outra)));
+            janela.Clicar(Levar);
+            Assert.Equal("LevarParaATransicao", Assert.Single(janela.Pedidos));
+            Assert.Same(origem, Janela.Ler(janela.Alvo, "LugarParaTransicao"));
+            var escolha = EscolhaDaVista(janela);
+            Assert.Equal("2 origens e 2 tubos para comparar. Abra uma planta de piso de Térreo e clique em Analisar.",
+                LevarLinha(janela, escolha, origem));
+            janela.Atualizar();
+            var grupo = Assert.IsType<TubosDaTransicao>(Janela.Ler(escolha, "Grupo"));
+            var tubos = PrumadasDaVista(escolha);
+            Assert.Equal(new[] { origem.Local.Centro, outra.Local.Centro }, tubos.Select(t => t.Ponto));
+            Assert.Equal(grupo.Tubos.Select(t => t.Centro), tubos.Select(t => t.Ponto));
+            Assert.Equal(2, janela.Escolha<int>("Analisado"));
+            Assert.Null(janela.GrupoParaTransicao);
+            Assert.Null(janela.Selecionados.Last());
+            Assert.Empty(janela.Lista.Items);
+            Assert.DoesNotContain("Estudar um shaft comum", janela.Texto);
+            janela.Chamar("MostrarPrumadas", new object[] { tubos });
+            janela.Clicar("Limpar: Prumadas");
+            var fazer = escolha.GetType().GetMethod("Fazer", Membros);
+            fazer.Invoke(escolha, new[] { Enum.Parse(fazer.GetParameters().Single().ParameterType, janela.Pedidos.Last()) });
+            Assert.Null(Janela.Ler(escolha, "Grupo"));
+            Assert.Empty(PrumadasDaVista(escolha));
+        });
+
         [Fact]
         public void LevarLimpaOQueEraDoOutroPavimento() => NaTorre(janela =>
         {
@@ -1227,9 +1340,7 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Contains("Sem shaft: 2", janela.Texto);
             Assert.Contains("Sem shaft e sem tubo: 1", janela.Texto);
             Assert.Equal("ARQ", janela.Controle<ComboBox>("Arquitetura").SelectedItem.ToString());
-            var (tubos, _) = ((IReadOnlyList<PrumadaDeEntrada>, IReadOnlyList<string>))escolha.GetType()
-                .GetMethod("Prumadas", Membros).Invoke(escolha, new object[] { 0d, null });
-            var tubo = Assert.Single(tubos);
+            var tubo = Assert.Single(PrumadasDaVista(escolha));
             Assert.Equal(101.6, tubo.DiametroExternoDoDesvioMm);
             Assert.Equal(linha.Local.Centro, tubo.Ponto);
         });
@@ -1284,14 +1395,14 @@ namespace TrichesMEP.Hidro.Tests
         });
 
         private static LocalAnalisado DoTipo(int numero, int vencidos = 4, bool segunda = false, bool perto = false,
-            string inserido = null, string aviso = null, bool dividida = false)
+            string inserido = null, string aviso = null, bool dividida = false, double xMm = 0)
         {
-            Aparelho De(TipoDeAparelho tipo) => new Aparelho(tipo, numero, new[] { new Ponto(400, 100, 0) }, 2, false);
+            Aparelho De(TipoDeAparelho tipo) => new Aparelho(tipo, numero, new[] { new Ponto(xMm + 400, 100, 0) }, 2, false);
             var aparelho = De(perto ? TipoDeAparelho.Pia : TipoDeAparelho.Chuveiro);
             var aparelhos = dividida ? new[] { aparelho, De(TipoDeAparelho.Servico) } : new[] { aparelho };
             string nome = segunda ? "outro canto" : string.Join(" e ", aparelhos.Select(a => a.Nome));
             var lugar = new LugarNoTipo(nome, aparelhos, segunda ? 840 : 300, segunda, false, perto ? "Chuveiro 1" : null);
-            var local = QueDesce(Viavel("Parede 1", jaInserido: inserido), vencidos);
+            var local = QueDesce(Viavel(Lugar("Parede 1", xMm: xMm), 12.4, 150, 0, 0, inserido), vencidos);
             return new LocalAnalisado(local.Local, local.Verificacao, Array.Empty<Rota>(), null,
                 aviso == null ? Array.Empty<string>() : new[] { aviso }, 1, local.Descida, lugar);
         }

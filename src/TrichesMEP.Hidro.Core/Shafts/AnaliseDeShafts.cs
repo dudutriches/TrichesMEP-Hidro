@@ -16,7 +16,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private const double FaixaDeComprimentoMm = 500;
         internal const double RebaixoMaximoDoForroMm = 300;
         private const double DeclividadeMaximaPercentual = 5; // NBR 8160, 4.2.5.2: subcoletor e coletor; ao desvio, a norma não dá máximo
-        private const int LocaisNaLista = 20;
+        internal const int LocaisNaLista = 20;
         private const double DnDaVentilacaoMm = 100; // da que a análise soma às prumadas
         internal const string Destino = "destino"; // a referência do local que não alcança o destino
         internal const string PavimentoAnalisado = "pavimento analisado", PavimentoDeBaixo = "pavimento de baixo";
@@ -26,7 +26,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// recusas saem antes de qualquer rota. O cancelamento vence todas, menos a das alturas quando é pedido enquanto elas são
         /// medidas.</summary>
         /// <param name="progresso">Fração concluída, de 0 a 1. Pode ser nulo.</param>
-        public static ResultadoDaAnalise Executar(PedidoDeAnalise pedido, IProgress<double> progresso, CancellationToken cancelar)
+        public static ResultadoDaAnalise Executar(PedidoDeAnalise pedido, IProgress<double> progresso, CancellationToken cancelar) =>
+            Executar(pedido, progresso, cancelar, null);
+
+        internal static ResultadoDaAnalise Executar(PedidoDeAnalise pedido, IProgress<double> progresso, CancellationToken cancelar,
+            IReadOnlyList<Ponto> eixosComuns)
         {
             cancelar.ThrowIfCancellationRequested();
             Recusar(MotivoDoPedido(pedido));
@@ -87,7 +91,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             // é da descida, e não descarta.
             var gerador = new GeradorDeCandidatos(pedido.Analisado, caminho == null ? pedido.Abaixo : null, comDestino,
                 pedido.AreasSemShaft.Concat(pedido.AreasSemTubo).ToList(), pedido.Existentes, pedido.Prumadas, caminho?.Analisado.Pecas);
-            var achados = gerador.Gerar(pedido.Dimensoes, perto: null, alcanceMm: 0, eixos: caminho == null ? null : pontos);
+            var eixos = eixosComuns == null ? pontos : pontos.Concat(eixosComuns).ToList();
+            var achados = gerador.Gerar(pedido.Dimensoes, perto: null, alcanceMm: 0, eixos: caminho == null ? null : eixos);
             if (achados.Count == 0) avisos.Add(SemFaceParaOShaft(gerador.MaiorFaceMm, pedido));
             List<LocalEmAnalise> locais = achados.Concat(pedido.PontosDoUsuario.Select(p => gerador.DoUsuario(p, pedido.Dimensoes)))
                 .Select(l => new LocalEmAnalise(l, gerador.Verificar(l), pedido.Prumadas)).ToList();

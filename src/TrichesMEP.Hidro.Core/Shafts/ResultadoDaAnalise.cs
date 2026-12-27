@@ -78,11 +78,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public AlturasDoPavimento AlturasDoAbaixo { get; }
         public bool Conferido => Pendencias.Count == 0;
         public string Resumo { get; }
+        public string Comparacao { get; internal set; }
 
         /// <summary>O mesmo resultado, com os locais que acabaram de entrar no modelo marcados como já inseridos.</summary>
         /// <param name="codigos">O código de cada inserido.</param>
         public ResultadoDaAnalise ComInseridos(IReadOnlyDictionary<LocalAnalisado, string> codigos) => new ResultadoDaAnalise(
             Locais.Select(l => codigos.TryGetValue(l, out string codigo) ? l.ComoInserido(codigo) : l).ToList(), Descartados,
-            Pendencias, Avisos, AlturasDoAnalisado, AlturasDoAbaixo, Resumo);
+            Pendencias, Avisos, AlturasDoAnalisado, AlturasDoAbaixo, Resumo) { Comparacao = Comparacao };
     }
 }

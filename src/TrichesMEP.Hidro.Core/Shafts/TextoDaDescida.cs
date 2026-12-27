@@ -44,6 +44,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             var frases = new List<string> { Frase(descida, comTudo: true) };
             frases.AddRange(Avisos(descida, comTudo: true).Select(aviso => Maiuscula(aviso) + "."));
+            frases.AddRange(AvancosNaBancada(descida, shaft));
             // A direção do shaft vai da esquerda para a direita de quem olha para a parede.
             double DaPontaMm(TuboDaDescida tubo) =>
                 Medida.SemRuido(shaft.Dimensoes.LarguraMm / 2 + Dot(Vetor(shaft.Centro, tubo.Centro), shaft.Direcao));
@@ -62,6 +63,37 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 frases.Add($"Com {Numero(centimetros / 100, "0.00")} m de comprimento, cabem todos.");
             }
             return frases;
+        }
+
+        // A leitura de mobiliário dá um contorno em planta. A confirmação do corte depende dos sólidos da arquitetura.
+        private static IEnumerable<string> AvancosNaBancada(DescidaReta descida, LocalDeShaft shaft)
+        {
+            if (!descida.Avisos.Any(a => a.Motivo == MotivoDaDescida.Bancada)) yield break;
+            for (int i = 0; i < descida.Caminho.Pavimentos.Count; i++)
+            {
+                var nivel = descida.Caminho.Pavimentos[i];
+                var aviso = descida.Avisos.FirstOrDefault(a => a.Motivo == MotivoDaDescida.Bancada && a.Pavimento == nivel.Nome);
+                if (string.IsNullOrEmpty(aviso?.Peca)) continue;
+                var corpo = nivel.Pecas.FirstOrDefault(p => p.Tipo == TipoDePeca.Bancada &&
+                    string.Equals(p.Referencia, aviso.Peca, StringComparison.OrdinalIgnoreCase))?.Corpo;
+                if (corpo == null || corpo.Contorno.Count != 4 || corpo.Furos.Count != 0 || !corpo.Sobrepoe(shaft.Retangulo)) continue;
+                var frente = LocalDeShaft.Frente(shaft.Direcao);
+                // Só há uma profundidade de sobreposição bem definida para retângulos alinhados.
+                if (corpo.Lados.Any(l => Math.Abs(Dot(Vetor(l.De, l.Ate), shaft.Direcao)) > Medida.Epsilon &&
+                    Math.Abs(Dot(Vetor(l.De, l.Ate), frente)) > Medida.Epsilon)) continue;
+                double Avanco(Ponto eixo, double tamanho)
+                {
+                    var cotas = corpo.Contorno.Select(p => Dot(Vetor(shaft.Centro, p), eixo)).ToList();
+                    return tamanho / 2 + Math.Min(cotas.Max(), -cotas.Min());
+                }
+                double reserva = Math.Min(Avanco(shaft.Direcao, shaft.Dimensoes.LarguraMm), Avanco(frente, shaft.Dimensoes.ProfundidadeMm));
+                if (reserva <= Medida.Epsilon) continue;
+                double tubo = descida.Tubos.Where(t => t.Rede != RedeDaPrumada.Ventilacao || i < descida.VentilacaoAte)
+                    .Select(t => t.ExternoMm / 2 - corpo.DistanciaComSinalMm(t.Centro)).DefaultIfEmpty(0).Max();
+                string Mm(double mm) => Numero(Math.Ceiling(Medida.SemRuido(mm * 10)) / 10, "0.#") + " mm";
+                string tubos = tubo > Medida.Epsilon ? $" e de até {Mm(tubo)} nos tubos" : "";
+                yield return $"Bancada em {nivel.Nome}. Avanço em planta de {Mm(reserva)} na reserva{tubos}. Confira o tampo em corte.";
+            }
         }
 
         private static string Frase(DescidaReta descida, bool comTudo)

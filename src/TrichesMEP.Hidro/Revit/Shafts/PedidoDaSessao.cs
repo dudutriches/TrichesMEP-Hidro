@@ -122,7 +122,10 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                     escolhas.AlturasDoAnalisado, escolhas.AlturasDoAbaixo, prumadas, escolhas.Dimensoes, escolhas.DescidaDaCurvaMm,
                     semShaft.ToList(), semTubo, _escolha.Regioes(PapelDaRegiao.Destino),
                     existentes, _escolha.MeusPontos, _leitura.Pendencias, avisos, descida);
-                conta = (progresso, cancelar) => AnaliseDeShafts.Executar(pedido, progresso, cancelar);
+                var grupo = _escolha.Grupo;
+                if (grupo != null && pedido.Descida != null && pedido.Destinos.Count == 0 && pedido.Prumadas.Count == grupo.Tubos.Count)
+                    conta = (progresso, cancelar) => grupo.Analisar(pedido, progresso, cancelar);
+                else conta = (progresso, cancelar) => AnaliseDeShafts.Executar(pedido, progresso, cancelar);
             }
             _saidas.Clear();
             _doPedido = _leitura;

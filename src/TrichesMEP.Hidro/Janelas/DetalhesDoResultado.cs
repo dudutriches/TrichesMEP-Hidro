@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using TrichesMEP.Hidro.Core.Shafts;
 
@@ -11,6 +12,7 @@ namespace TrichesMEP.Hidro.Janelas
     internal sealed class DetalhesDoResultado : StackPanel
     {
         private readonly StackPanel _detalhe = new StackPanel(), _pendencias = new StackPanel(), _avisos = new StackPanel();
+        private readonly StackPanel _grupo = new StackPanel(), _comparacao = new StackPanel();
         // Altura fixa: sem ela, a tabela cria as mil linhas de um pavimento grande, e a janela trava por segundos.
         private readonly TabelaDeLocais _descartados = new TabelaDeLocais("Descartados")
             { Height = 180, Margin = new Thickness(0, 4, 0, 0) };
@@ -22,16 +24,39 @@ namespace TrichesMEP.Hidro.Janelas
             _descartados.Texto("Motivo", nameof(LinhaDeLocal.Motivo), 3);
             _descartados.SelectionChanged += (_, __) => aoSelecionar();
             _expansor.Content = _descartados;
-            foreach (UIElement bloco in new UIElement[] { _detalhe, _expansor, _pendencias, _avisos }) Children.Add(bloco);
+            foreach (UIElement bloco in new UIElement[] { _grupo, _comparacao, _detalhe, _expansor, _pendencias, _avisos }) Children.Add(bloco);
             Detalhar(null);
         }
 
         internal LocalAnalisado Selecionado => _descartados.Selecionado;
         internal void TirarSelecao() => _descartados.SelectedItem = null;
+        internal IReadOnlyList<LocalAnalisado> Parceiras => _grupo.Children.OfType<CheckBox>()
+            .Where(c => c.IsChecked == true).Select(c => (LocalAnalisado)c.Tag).ToList();
+
+        internal void OferecerGrupo(LocalAnalisado origem, IReadOnlyList<LocalAnalisado> locais, Action aoMudar)
+        {
+            _grupo.Children.Clear();
+            var opcoes = TubosDaTransicao.Parceiras(origem, locais);
+            if (opcoes.Count == 0) return;
+            _grupo.Children.Add(BlocoDeTexto.Titulo($"Estudar um shaft comum em {origem.Descida.Pavimento}"));
+            _grupo.Children.Add(BlocoDeTexto.Nota("Escolha as outras origens e use Levar para a transição. Sem marcar, vai só a linha selecionada."));
+            foreach (var outra in opcoes)
+            {
+                string texto = TextoDeShafts.Parceira(origem, outra);
+                var caixa = new CheckBox { Tag = outra, Content = BlocoDeTexto.Normal(texto), Margin = new Thickness(0, 3, 0, 0) };
+                AutomationProperties.SetName(caixa, texto);
+                caixa.Checked += (_, __) => aoMudar();
+                caixa.Unchecked += (_, __) => aoMudar();
+                _grupo.Children.Add(caixa);
+            }
+        }
 
         /// <param name="resultado">Nulo sem resultado: a janela esconde o bloco inteiro.</param>
         internal void Mostrar(ResultadoDaAnalise resultado)
         {
+            _grupo.Children.Clear();
+            Preencher(_comparacao, "Compartilhamento na transição", resultado?.Comparacao == null
+                ? Array.Empty<TextBlock>() : new[] { BlocoDeTexto.Normal(resultado.Comparacao) });
             _descartados.ItemsSource = resultado?.Descartados
                 .Select((local, i) => new LinhaDeLocal(local, i, resultado.Conferido)).ToList();
             if (resultado == null) return;
@@ -54,6 +79,7 @@ namespace TrichesMEP.Hidro.Janelas
             if (!local.Viavel) textos.Insert(0, TextoDeShafts.DoMotivo(local));
             else if (local.Lugar == null)
             {
+                if (TextoDeShafts.EncontroDasRotas(local) is string encontro) textos.Add(encontro);
                 textos.Add("Vigas: " + Nomes(local.Vigas));
                 textos.Add("Paredes atravessadas: " + Nomes(local.Travessias));
             }

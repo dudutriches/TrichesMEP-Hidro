@@ -6,6 +6,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 ### Adicionado
 
+- Em **Analisar Shafts**, selecione origens próximas que param no mesmo nível para comparar um shaft comum com as escolhas individuais. A janela mostra sobreposição de reservas, percurso, rebaixo, coincidência de eixos em planta e o avanço estimado sobre bancadas retangulares alinhadas.
 - Em **Analisar Shafts**, informe onde o esgoto sai e deixe as prumadas vazias para estudar o pavimento tipo. A lista agrupa aparelhos que dividem o shaft, permite completar a leitura com cliques e mostra onde a descida para. **Levar para a transição** reaproveita os tubos no próximo desvio.
 
 - O **One Click Modelling** inclui a opção **Junção na boca do coletor** para uma bacia e uma caixa sifonada DN 50 num coletor DN 100: a caixa entra a 45° numa junção no eixo do coletor, só com curvas de 45°, e o tê da caixa ventila também a bacia. Quando o ramal da caixa fica entre 2% e 5%, ela vem antes das outras opções.

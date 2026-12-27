@@ -1,20 +1,30 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
+using TrichesMEP.Hidro.Core.Geometria;
 
 namespace TrichesMEP.Hidro.Core.Shafts
 {
     /// <summary>O que a linha que parou num pavimento leva para a análise da transição, feita nele: os tubos e os três níveis.</summary>
     public sealed class TubosDaTransicao
     {
-        private TubosDaTransicao(DescidaReta descida)
+        private const double AlcanceMm = 4000;
+        private readonly IReadOnlyList<LocalAnalisado> _origens;
+
+        private TubosDaTransicao(IReadOnlyList<LocalAnalisado> origens)
         {
+            _origens = origens.ToList().AsReadOnly();
+            var descida = origens[0].Descida;
             CaminhoDaDescida caminho = descida.Caminho;
             int parada = descida.Vencidos - 1; // a primeira barreira vencida é a laje do analisado
             bool sobreOSolo = caminho.Saida.NoSolo && parada == caminho.Pavimentos.Count - 1;
-            Tubos = descida.Tubos.Where(t => t.Rede != RedeDaPrumada.Ventilacao || parada < descida.VentilacaoAte).ToList().AsReadOnly();
+            Tubos = origens.SelectMany(o => NaParada(o.Descida)).ToList().AsReadOnly();
             Niveis = (parada, parada - 1, sobreOSolo ? (int?)null : parada + 1);
         }
+
+        private static IEnumerable<TuboDaDescida> NaParada(DescidaReta descida) => descida.Tubos
+            .Where(t => t.Rede != RedeDaPrumada.Ventilacao || descida.Vencidos <= descida.VentilacaoAte);
 
         /// <summary>Com a rede, o diâmetro e a posição da descida. A ventilação só vai quando ainda há aparelho no pavimento da parada ou
         /// abaixo dele.</summary>
@@ -42,7 +52,47 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             string motivo = MotivoParaNaoLevar(local);
             if (motivo != null) throw new InvalidOperationException(motivo);
-            return new TubosDaTransicao(local.Descida);
+            return new TubosDaTransicao(new[] { local });
         }
+
+        private static bool DoTipo(LocalAnalisado l) => l?.Lugar != null && !l.Lugar.SegundaLinha && !l.Local.DoUsuario &&
+            l.Lugar.Aparelhos.Count > 0 && l.Viavel && l.Descida?.Situacao == SituacaoDaDescida.Para &&
+            l.Descida.DeFora.Count == 0 && l.Descida.Tubos.Any(t => t.Rede != RedeDaPrumada.Ventilacao && t.Rede != RedeDaPrumada.Pluvial);
+
+        private static bool Compativeis(LocalAnalisado a, LocalAnalisado b) =>
+            a.Descida.Caminho == b.Descida.Caminho && a.Descida.Vencidos == b.Descida.Vencidos &&
+            Medida.SemRuido(Medida.Horizontal(a.Local.Centro, b.Local.Centro)) <= AlcanceMm &&
+            !a.Local.Sobrepoe(b.Local.Retangulo) && !a.Lugar.Aparelhos.Intersect(b.Lugar.Aparelhos).Any();
+
+        /// <summary>Origens próximas na mesma parada. A viabilidade do shaft compartilhado depende das rotas no novo nível.</summary>
+        public static IReadOnlyList<LocalAnalisado> Parceiras(LocalAnalisado origem, IReadOnlyList<LocalAnalisado> locais)
+        {
+            if (!DoTipo(origem) || locais == null) return Array.Empty<LocalAnalisado>();
+            string peca = origem.Descida.Obstaculo?.Peca;
+            return locais.Where(l => DoTipo(l) && Compativeis(origem, l))
+                .OrderByDescending(l => peca != null && l.Descida.Obstaculo?.Peca == peca)
+                .ThenBy(l => Medida.SemRuido(Medida.Horizontal(origem.Local.Centro, l.Local.Centro))).ToList().AsReadOnly();
+        }
+
+        public static string MotivoDoGrupo(IReadOnlyList<LocalAnalisado> locais)
+        {
+            if (locais == null || locais.Count < 2 || !locais.All(DoTipo))
+                return "Escolha pelo menos duas posições principais que pararam com todos os tubos.";
+            for (int i = 1; i < locais.Count; i++)
+                if (locais.Take(i).Any(l => !Compativeis(l, locais[i])))
+                    return "Escolha locais distintos da mesma análise, com a mesma parada e até 4 m entre si.";
+            return null;
+        }
+
+        public static TubosDaTransicao DoGrupo(IReadOnlyList<LocalAnalisado> locais)
+        {
+            if (MotivoDoGrupo(locais) is string motivo) throw new InvalidOperationException(motivo);
+            return new TubosDaTransicao(locais);
+        }
+
+        /// <summary>Compara uma reserva única com as escolhas individuais feitas nas mesmas condições de projeto.</summary>
+        public ResultadoDaAnalise Analisar(PedidoDeAnalise pedido, IProgress<double> progresso, CancellationToken cancelar) =>
+            _origens.Count == 1 ? AnaliseDeShafts.Executar(pedido, progresso, cancelar)
+                : TransicaoCompartilhada.Executar(pedido, _origens, Tubos, progresso, cancelar);
     }
 }

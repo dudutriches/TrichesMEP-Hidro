@@ -67,6 +67,27 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 $"Lado a lado, os {comRota.Count} tubos pedem {Numero(livresMm)} mm livres no entreforro.";
         }
 
+        public static string EncontroDasRotas(LocalAnalisado local)
+        {
+            if (local.Trecho1.Count < 2) return null;
+            double maior = TransicaoCompartilhada.MaiorTrechoComumMm(local.Trecho1);
+            if (maior > 0)
+            {
+                string medida = maior < 10 ? "menos de 1 cm" : Metros(maior, "0.00") + " m";
+                return $"Eixos coincidem em planta por {medida} no maior trecho. Confira as cotas.";
+            }
+            return TransicaoCompartilhada.MesmaChegada(local.Trecho1)
+                ? "Há rotas com o mesmo ponto de chegada em planta. Confira as conexões." : null;
+        }
+
+        public static string Parceira(LocalAnalisado origem, LocalAnalisado outra)
+        {
+            var tubos = TubosDaTransicao.De(outra).Tubos;
+            double distancia = Medida.Horizontal(origem.Local.Centro, outra.Local.Centro);
+            string redes = TextoDaDescida.Lista(tubos.Select(t => DaRede(t.Rede)).Distinct());
+            return $"{outra.Lugar.Nome} · {Metros(distancia, "0.00")} m entre eixos · {redes}";
+        }
+
         public static string DoLocal(LocalAnalisado local)
         {
             LugarNoTipo lugar = local.Lugar;
