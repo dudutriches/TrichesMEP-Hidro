@@ -7,7 +7,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
 {
     public static class AnalisePorAparelho
     {
-        public static ResultadoDaAnalise Executar(PedidoPorAparelho pedido, IProgress<double> progresso, CancellationToken cancelar)
+        public static ResultadoDaAnalise Executar(PedidoPorAparelho pedido, IProgress<double> progresso, CancellationToken cancelar) =>
+            Executar(pedido, progresso, cancelar, out _);
+
+        internal static ResultadoDaAnalise Executar(PedidoPorAparelho pedido, IProgress<double> progresso,
+            CancellationToken cancelar, out List<LugaresDoAparelho> opcoes)
         {
             if (pedido == null) throw new ArgumentNullException(nameof(pedido));
             var andar = new AparelhosDoPavimento(pedido, cancelar);
@@ -15,7 +19,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var tubo = new PrumadaDeEntrada("Esgoto", RedeDaPrumada.Esgoto, default, 100, TuboPedido.ExternoDoDn100Mm, null);
             var gerador = new GeradorDeCandidatos(analisado.Pavimento, null, false, analisado.AreasSemShaft,
                 Array.Empty<ShaftExistente>(), new[] { tubo }, analisado.Pecas);
-            var opcoes = new List<LugaresDoAparelho>();
+            opcoes = new List<LugaresDoAparelho>();
             var avisos = pedido.AvisosDaLeitura.Concat(AnaliseDeShafts.AvisosDaDescida(pedido.Caminho)).ToList();
             if (pedido.Caminho.AreasSemTubo.Count == 0)
                 avisos.Add("Nenhuma área sem tubo foi marcada: um lugar pode descer por dentro de elevador, antecâmara ou duto. Marque-os em Sem shaft e sem tubo.");

@@ -16,21 +16,49 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             cancelar.ThrowIfCancellationRequested();
             var etapas = new Etapas(progresso);
-            var tipo = AnalisePorAparelho.Executar(pedido, etapas, cancelar);
+            var tipo = AnalisePorAparelho.Executar(pedido, etapas, cancelar, out var lugares);
             etapas.Transicoes = true;
-            tipo.Plano = Planejar(tipo.Locais, existentes, pedido.Alturas?.PeDireitoMm, declividade,
-                curvaMm, etapas, cancelar);
+            var avisos = new List<string>();
+            var opcoes = Gerar(tipo.Locais, existentes, pedido.Alturas.PeDireitoMm, declividade, curvaMm, etapas, cancelar, avisos);
+            var linhas = tipo.Locais.ToList();
+            var plano = PlanejamentoDeShafts.Escolher(linhas, opcoes, cancelar);
+            int paradas = linhas.Count(TubosDaTransicao.DoTipo);
+            if (linhas.Any(l => TubosDaTransicao.DoTipo(l) && plano.Para(l) == null))
+            {
+                progresso?.Report(0.97);
+                cancelar.ThrowIfCancellationRequested();
+                plano = RevisaoDoTipo.Tentar(linhas, lugares, pedido, existentes, plano, opcoes, avisos,
+                    (nova, notas) => Gerar(new[] { nova }, existentes, pedido.Alturas.PeDireitoMm, declividade,
+                        curvaMm, null, cancelar, notas), cancelar);
+                if (!linhas.SequenceEqual(tipo.Locais))
+                    tipo = new ResultadoDaAnalise(linhas, tipo.Descartados, tipo.Pendencias, tipo.Avisos,
+                        tipo.AlturasDoAnalisado, tipo.AlturasDoAbaixo, tipo.Resumo);
+            }
+            var restantes = linhas.Where(TubosDaTransicao.DoTipo).ToList();
+            tipo.Plano = new PlanoDeTransicoes(restantes, plano.Escolhidas, avisos, paradas - restantes.Count);
+            progresso?.Report(1);
             return tipo;
         }
 
+        /// <summary>Mantém as origens fornecidas. Para comparar também os cantos do tipo, use Executar com o pedido dos aparelhos.</summary>
         public static PlanoDeTransicoes Planejar(IReadOnlyList<LocalAnalisado> linhas,
             IReadOnlyList<IReadOnlyList<ShaftExistente>> existentes, double? peDireitoMm, double? declividade,
             double curvaMm, IProgress<double> progresso, CancellationToken cancelar)
         {
+            var avisos = new List<string>();
+            var opcoes = Gerar(linhas, existentes, peDireitoMm, declividade, curvaMm, progresso, cancelar, avisos);
+            var plano = PlanejamentoDeShafts.Escolher(linhas, opcoes, cancelar);
+            progresso?.Report(1);
+            return new PlanoDeTransicoes(linhas.Where(TubosDaTransicao.DoTipo).ToList(), plano.Escolhidas, avisos);
+        }
+
+        private static List<OpcaoDeTransicao> Gerar(IReadOnlyList<LocalAnalisado> linhas,
+            IReadOnlyList<IReadOnlyList<ShaftExistente>> existentes, double? peDireitoMm, double? declividade,
+            double curvaMm, IProgress<double> progresso, CancellationToken cancelar, List<string> avisos)
+        {
             cancelar.ThrowIfCancellationRequested();
             var origens = linhas.Where(TubosDaTransicao.DoTipo).ToList();
             var opcoes = new List<OpcaoDeTransicao>();
-            var avisos = new List<string>();
             int andares = origens.Select(o => o.Descida.Vencidos).DefaultIfEmpty().Max();
             if (andares > 0 && (existentes.Count != origens[0].Descida.Caminho.Pavimentos.Count ||
                 origens.Any(o => o.Descida.Caminho != origens[0].Descida.Caminho)))
@@ -93,9 +121,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                         .Select(l => new OpcaoDeTransicao(grupo, i, l, entradas, curvaMm)).ToList();
                 }
             }
-            var plano = PlanejamentoDeShafts.Escolher(linhas, opcoes, cancelar);
-            progresso?.Report(1);
-            return new PlanoDeTransicoes(origens, plano.Escolhidas, avisos);
+            return opcoes;
         }
 
         private sealed class Etapas : IProgress<double>

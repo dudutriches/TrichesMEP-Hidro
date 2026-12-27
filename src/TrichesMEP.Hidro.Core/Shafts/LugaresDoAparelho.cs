@@ -55,21 +55,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 pedido.Existentes.Any(e => e.Situacao != SituacaoDoShaft.Descartado && local.Sobrepoe(e.Retangulo));
             // Não desmembra o grupo nem desloca um shaft já inserido.
             if (Ocupado(Primeiro.Local)) return;
-            bool Livre(OpcaoDoTipo o)
-            {
-                if (!o.Substitui(Primeiro) || o.DistanciaMm > Primeiro.DistanciaMm + DistanciaAMaisMm || Ocupado(o.Local)) return false;
-                var contato = o.Local.Recuado(GeradorDeCandidatos.RecuoDeContatoMm, GeradorDeCandidatos.RecuoDeContatoMm);
-                if (pedido.Caminho.AreasSemTubo.Concat(pavimento.Vagas).Any(a => a.Sobrepoe(contato))) return false;
-                // Entre duas portas, os tubos podem passar mesmo quando o fechamento do shaft invade a outra abertura.
-                foreach (var piso in pedido.Caminho.Pavimentos)
-                {
-                    cancelar.ThrowIfCancellationRequested();
-                    if (piso.AreasSemShaft.Concat(piso.Vagas).Any(a => a.Sobrepoe(contato)) ||
-                        piso.Pavimento.Da(CategoriaDoPrisma.PortaOuJanela).Any(v =>
-                            FrenteDeVao.De(v.Regiao.Contorno, 0).Sobrepoe(contato))) return false;
-                }
-                return true;
-            }
+            bool Livre(OpcaoDoTipo o) => o.Descida.ChegaAoFim && !o.ComLouca && !o.Avisos.Except(Primeiro.Avisos).Any() &&
+                o.DistanciaMm <= Primeiro.DistanciaMm + DistanciaAMaisMm && !Ocupado(o.Local) &&
+                OpcaoDoTipo.PodeSubstituir(o.Local, o.Descida, Primeiro.Descida, cancelar);
             OpcaoDoTipo Melhor(IEnumerable<OpcaoDoTipo> opcoes) => opcoes.Where(Livre)
                 .OrderBy(c => c.QuantosAvisos).ThenBy(c => c.DistanciaMm).FirstOrDefault();
             var direta = Melhor(Cantos.Where(c => c.DistanciaMm <= AlcanceDaAlternativaMm &&

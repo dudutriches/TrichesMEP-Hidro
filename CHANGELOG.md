@@ -6,6 +6,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 ### Adicionado
 
+- Se faltar uma saída em **Planejar transições do pavimento**, o cálculo testa outros cantos do tipo. A sugestão precisa atender a origem pendente e preservar o atendimento das demais. A posição anterior continua na lista para comparação.
 - **Planejar transições do pavimento** compara posições e níveis de desvio para as prumadas do mesmo estudo. A janela indica as origens sem solução, permite levar uma sugestão à planta indicada e mostra curvas, cotas e interferências estimadas em **Ver desvios em 3D**.
 - Em **Analisar Shafts**, selecione origens próximas que param no mesmo nível para comparar um shaft comum com as escolhas individuais. A janela mostra sobreposição de reservas, percurso, rebaixo, coincidência de eixos em planta e o avanço estimado sobre bancadas retangulares alinhadas.
 - Em **Analisar Shafts**, informe onde o esgoto sai e deixe as prumadas vazias para estudar o pavimento tipo. A lista agrupa aparelhos que dividem o shaft, permite completar a leitura com cliques e mostra onde a descida para. **Levar para a transição** reaproveita os tubos no próximo desvio.

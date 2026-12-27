@@ -39,6 +39,16 @@ O planejamento considera linhas principais com todos os tubos de entrada e rota 
 
 Para limitar o tempo de cálculo, a busca conserva até 96 combinações parciais por etapa. Prioriza atender mais origens, reduzir alertas de montagem, rebaixo máximo e demais avisos, depois reduzir percurso e quantidade de reservas. Em empate, prefere a parada original. A busca pode deixar de encontrar uma combinação possível. Confira os grupos de pavimentos de origem diferentes em conjunto antes de aprovar.
 
+### Quando o plano sugere mudar o shaft no tipo
+
+Se uma origem ficar sem combinação até a saída, o cálculo volta aos cantos do ambiente que estavam ao alcance dos aparelhos na análise do tipo. Para cada pendência, testa até três cantos, priorizando descida direta, menos avisos e menor distância ao aparelho. Se ainda precisar de desvio, recalcula as rotas individuais da nova posição nos níveis alcançáveis e refaz a seleção do pavimento com as opções das outras origens.
+
+A primeira troca que atende a origem sem perder nenhuma das já atendidas passa à linha principal. O grupo de aparelhos permanece junto, as descidas retas ficam protegidas e a nova posição precisa comportar os tubos sem encurtar a ventilação nem introduzir avisos na descida. O cálculo preserva pontos manuais e posições já inseridas. Se os cantos disponíveis falharem, a pendência continua na lista.
+
+Em **Transições do pavimento**, confira o deslocamento entre centros, o novo apoio e as distâncias do aparelho à borda do shaft. A linha **posição anterior** permite comparar as duas propostas. Confira o ramal no tipo, inclusive sua queda e eventuais travessias de parede. A distância exibida é geométrica e pode aumentar mais de 50 cm nesta revisão. O trajeto até o aparelho fica fora da simulação do desvio. Se a nova posição descer reta, ela conta no atendimento das origens e dispensa uma reserva de transição.
+
+Para aproveitar o desvio recalculado, selecione a nova linha principal e marque **Usar sugestão do pavimento**. A posição anterior mantém os tubos originais e fica fora do plano. A análise não move elementos no modelo.
+
 ### Interpretar a prévia 3D
 
 O cálculo estende cada rota até o tubo na reserva usando sua declividade, inclui os trechos verticais do andar e estima o raio do eixo da curva pela descida informada, com mínimo de metade do diâmetro externo. Uma pequena mudança de direção criada pela malha junto à ponta pode ser eliminada se a ligação direta preservar a queda e passar pelas verificações de espaço. Os totais de percurso na lista continuam medidos até a célula de chegada. O detalhe informa o complemento.

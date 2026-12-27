@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using TrichesMEP.Hidro.Core.Geometria;
 using static TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.ContornoImplantacao;
 
@@ -61,18 +62,29 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal bool PedeAlternativa => DoVizinho || Descida.DeFora.Count > 0 ||
             Descida.Avisos.Any(a => a.Motivo != MotivoDaDescida.EstruturaNaoLida);
 
-        internal bool Substitui(OpcaoDoTipo anterior)
+        internal static bool PodeSubstituir(LocalDeShaft local, DescidaReta descida, DescidaReta anterior,
+            CancellationToken cancelar)
         {
-            if (!Descida.ChegaAoFim || Descida.DeFora.Count != 0 || Descida.VentilacaoAte < anterior.Descida.VentilacaoAte ||
-                ComLouca || Avisos.Except(anterior.Avisos).Any()) return false;
+            if (descida.DeFora.Count != 0 || descida.VentilacaoAte < anterior.VentilacaoAte) return false;
             // Um aviso já conhecido só se mantém na mesma peça e no mesmo pavimento, sem atingir mais tubos.
-            var antigos = anterior.Descida.Avisos.ToList();
-            foreach (var aviso in Descida.Avisos)
+            var antigos = anterior.Avisos.ToList();
+            foreach (var aviso in descida.Avisos)
             {
                 int indice = antigos.FindIndex(a => a.Motivo == aviso.Motivo && a.Pavimento == aviso.Pavimento &&
                     a.Peca == aviso.Peca && a.MedidaMm == aviso.MedidaMm);
                 if (indice < 0) return false;
                 antigos.RemoveAt(indice);
+            }
+            var caminho = descida.Caminho;
+            var contato = local.Recuado(GeradorDeCandidatos.RecuoDeContatoMm, GeradorDeCandidatos.RecuoDeContatoMm);
+            if (caminho.AreasSemTubo.Concat(caminho.Analisado.Vagas).Any(a => a.Sobrepoe(contato))) return false;
+            // A primeira barreira é a laje do tipo. O fechamento vertical termina antes do andar do desvio.
+            foreach (var piso in caminho.Pavimentos.Take(descida.Vencidos - 1))
+            {
+                cancelar.ThrowIfCancellationRequested();
+                if (piso.AreasSemShaft.Concat(piso.Vagas).Any(a => a.Sobrepoe(contato)) ||
+                    piso.Pavimento.Da(CategoriaDoPrisma.PortaOuJanela).Any(v =>
+                        FrenteDeVao.De(v.Regiao.Contorno, 0).Sobrepoe(contato))) return false;
             }
             return true;
         }

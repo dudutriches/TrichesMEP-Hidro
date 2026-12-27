@@ -9,7 +9,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
     public sealed class PlanoDeTransicoes
     {
         internal PlanoDeTransicoes(IReadOnlyList<LocalAnalisado> origens, IEnumerable<OpcaoDeTransicao> escolhidas,
-            IEnumerable<string> avisos)
+            IEnumerable<string> avisos, int diretas = 0)
         {
             Escolhidas = escolhidas.ToList().AsReadOnly();
             var faltam = origens.Where(o => Para(o) == null).ToList();
@@ -24,8 +24,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
             int antecipadas = Escolhidas.Count(o => o.Antecipada);
             string reservas = Escolhidas.Count == 1 ? "1 reserva de transição" : $"{Escolhidas.Count} reservas de transição";
             string antes = antecipadas == 1 ? "1 antecipada" : $"{antecipadas} antecipadas";
-            Resumo = origens.Count == 0 ? "Nenhuma parada com todos os tubos para planejar." :
-                $"{origens.Count - faltam.Count} de {origens.Count} origens com proposta até a saída. " +
+            int total = origens.Count + diretas;
+            string retas = diretas == 0 ? "" : diretas == 1 ? "1 passou a descer reta. " : $"{diretas} passaram a descer retas. ";
+            Resumo = total == 0 ? "Nenhuma parada com todos os tubos para planejar." :
+                $"{total - faltam.Count} de {total} origens com proposta até a saída. " + retas +
                 $"{reservas}, {antes}. " +
                 $"Percurso em planta de {Numero(comprimento / 1000, "0.00")} m. " +
                 $"Maior rebaixo de {Numero(Escolhidas.Select(o => o.RebaixoMm).DefaultIfEmpty().Max())} mm.";
