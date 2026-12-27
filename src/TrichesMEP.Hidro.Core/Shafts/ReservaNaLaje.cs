@@ -57,7 +57,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                         if (ajuste == null || Conflito(nova, ajuste)) continue;
                         plano[j] = ajuste;
                         vincular?.Invoke(i, j);
-                        avisos.Add("Curvas deslocadas sem mudar as pontas do desvio de " +
+                        avisos.Add("Curvas ajustadas dentro das reservas de " +
                             TextoDaDescida.Lista(vizinha.Origens.Select(o => o.Lugar.Nome)) + ".");
                         return true;
                     }
@@ -66,9 +66,79 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 var melhor = Melhorar(atual, linhas, niveis[i], curva, Compativel, cancelar);
                 if (melhor == atual) continue;
                 RevisaoDoTipo.Trocar(linhas, atual.Origens[0], melhor.Origens[0]);
-                avisos.Add(RevisaoDoTipo.Descrever(atual.Origens[0], melhor.Origens[0], porVazio: true));
+                avisos.Add(RevisaoDoTipo.Descrever(atual.Origens[0], melhor.Origens[0], "aproveitar um vazio da laje"));
                 plano[i] = melhor;
             }
+        }
+
+        // Segunda passagem. A montagem comercial e o encaixe nas nervuras já foram resolvidos em conjunto.
+        internal void Compatibilizar(OpcaoDeTransicao[] plano, AlturasDoPavimento[] niveis, List<LocalAnalisado> linhas,
+            List<LocalAnalisado> retas, double curva, CancellationToken cancelar, IReadOnlyList<OpcaoDeTransicao> iniciais)
+        {
+            for (int i = 0; i < plano.Length; i++)
+            {
+                cancelar.ThrowIfCancellationRequested();
+                var atual = plano[i];
+                if (niveis[i] == null) continue;
+                int recuo = atual.Local.RecuoExtraEmDn;
+                var antes = atual.Origens[0];
+                var referencia = new CompatibilidadeDaTransicao(atual);
+                if (!referencia.ReverFila) continue;
+                bool Melhora(OpcaoDeTransicao nova)
+                {
+                    // Uma curva fora da parede pode exigir até um diâmetro a mais de tubo por eixo.
+                    if (nova.PercursoMm > atual.PercursoMm + atual.Simulacao.Eixos.Sum(e => e.Prumada.DnDoDesvioMm) ||
+                        MontagemDasTransicoes.MesmoTracado(atual.Local, nova.Local) ||
+                        !new CompatibilidadeDaTransicao(nova).Melhora(referencia)) return false;
+                    var origem = nova.Origens[0];
+                    return PreservaPassagens(antes.Descida, origem.Descida, atual.Indice) &&
+                        PreservaPassagens(atual.Local.Descida, nova.Local.Descida, atual.Local.Descida.Caminho.Pavimentos.Count) &&
+                        OpcaoDoTipo.PodeSubstituir(origem.Local, origem.Descida, antes.Descida, cancelar) &&
+                        !retas.Any(nova.AtingeVertical) && !plano.Any(o => o != atual && Conflito(nova, o));
+                }
+
+                var melhor = MontagemDasTransicoes.Tentar(atual, niveis[i], curva, cancelar, Melhora,
+                    fixarPartida: recuo > 0, recuoExtraEmDn: recuo, compatibilizar: true);
+                if (melhor != null) referencia = new CompatibilidadeDaTransicao(melhor);
+                if (recuo == 0 && referencia.ReverReserva && antes.Local == iniciais[i].Origens[0].Local)
+                    melhor = OutraReserva(atual, linhas, niveis[i], curva, Melhora, cancelar) ?? melhor;
+                if (melhor == null) continue;
+                var nova = melhor.Origens[0];
+                if (antes.Local != nova.Local) RevisaoDoTipo.Trocar(linhas, antes, nova);
+                else if (antes != nova) linhas[linhas.IndexOf(antes)] = nova;
+                plano[i] = melhor;
+            }
+        }
+
+        private OpcaoDeTransicao OutraReserva(OpcaoDeTransicao atual, List<LocalAnalisado> linhas,
+            AlturasDoPavimento alturas, double curva, Func<OpcaoDeTransicao, bool> melhora, CancellationToken cancelar)
+        {
+            var antes = atual.Origens[0];
+            var piso = atual.Local.Descida.Caminho.Analisado.Pavimento;
+            if (!PodeMover(atual, piso)) return null;
+            // A laje atingida pode ser maciça. Procure também as aberturas das lajes vizinhas.
+            var lajes = piso.LajesDoTeto.Where(l => l.Categoria == CategoriaDoPrisma.Laje && l.Regiao.Furos.Count > 0).ToList();
+            var vazios = lajes.SelectMany(l => l.Regiao.VaziosProximos(antes.Local.Centro, AlcanceMm)).ToArray();
+            foreach (var candidata in Candidatas(antes, vazios, piso, lajes, atual.Indice, cancelar, exigirVazio: false)
+                .Where(n => !n.Local.Coincide(antes.Local.Retangulo) &&
+                    RevisaoDoTipo.Livre(n, antes, linhas, _pedido, _existentes))
+                .OrderBy(n => ContatosDaArquitetura.Contar(n, atual.Indice).Tubos)
+                .ThenBy(n => n.Avisos.Count).ThenByDescending(n => n.Local.Enchimento != null)
+                .ThenBy(n => Horizontal(n.Local.Centro, antes.Local.Centro)).Take(4))
+            {
+                var nova = MontagemDasTransicoes.Tentar(atual, alturas, curva, cancelar, melhora, false, candidata,
+                    compatibilizar: true);
+                if (nova != null) return nova;
+            }
+            return null;
+        }
+
+        private bool PodeMover(OpcaoDeTransicao atual, PavimentoLido piso)
+        {
+            var antes = atual.Origens[0];
+            return atual.Origens.Count == 1 && !antes.Local.DoUsuario && antes.Verificacao.JaInserido == null &&
+                piso.EstruturaLida && _pedido.Caminho.Analisado.Pavimento.EstruturaLida &&
+                !_pedido.Existentes.Any(e => e.Situacao != SituacaoDoShaft.Descartado && antes.Local.Sobrepoe(e.Retangulo));
         }
 
         private static bool PreservaEixos(OpcaoDeTransicao antes, OpcaoDeTransicao depois) =>
@@ -92,9 +162,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             var antes = atual.Origens[0];
             var piso = atual.Local.Descida.Caminho.Analisado.Pavimento;
-            if (atual.Origens.Count != 1 || antes.Local.DoUsuario || antes.Verificacao.JaInserido != null ||
-                !piso.EstruturaLida || !_pedido.Caminho.Analisado.Pavimento.EstruturaLida ||
-                _pedido.Existentes.Any(e => e.Situacao != SituacaoDoShaft.Descartado && antes.Local.Sobrepoe(e.Retangulo))) return atual;
+            if (!PodeMover(atual, piso)) return atual;
 
             var ativos = TubosDaTransicao.NoAndar(antes.Descida, atual.Indice).ToArray();
             var lajes = piso.LajesDoTeto.Where(l => l.Categoria == CategoriaDoPrisma.Laje && l.Regiao.Furos.Count > 0 &&
@@ -115,7 +183,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
             foreach (var candidata in Candidatas(antes, vazios, piso, lajes, atual.Indice, cancelar)
                 .Where(n => RevisaoDoTipo.Livre(n, antes, linhas, _pedido, _existentes))
-                .OrderByDescending(n => n.Local.Enchimento != null).ThenBy(n => n.Avisos.Count)
+                .OrderBy(n => ContatosDaArquitetura.Contar(n, atual.Indice).Tubos)
+                .ThenByDescending(n => n.Local.Enchimento != null).ThenBy(n => n.Avisos.Count)
                 .ThenBy(n => n.Local.AvancoMm)
                 .ThenBy(n => Horizontal(n.Local.Centro, antes.Local.Centro) + n.Lugar.DistanciaMm).Take(8))
             {
@@ -127,6 +196,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         private static bool PreservaPassagens(DescidaReta antes, DescidaReta depois, int ate)
         {
+            if (antes == depois) return true;
             for (int i = 0; i < ate; i++)
             {
                 var piso = antes.Caminho.Pavimentos[i].Pavimento;
@@ -143,7 +213,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         }
 
         private IEnumerable<LocalAnalisado> Candidatas(LocalAnalisado antes, RegiaoEmPlanta[] vazios, PavimentoLido piso,
-            List<Prisma> lajes, int indice, CancellationToken cancelar)
+            List<Prisma> lajes, int indice, CancellationToken cancelar, bool exigirVazio = true)
         {
             var pav = _pedido.Caminho.Analisado;
             var apoios = pav.Pavimento.Apoios.Where(a => !GeradorDeCandidatos.EhParedeFina(a)).Select(a => a.Regiao).ToList();
@@ -164,7 +234,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             {
                 cancelar.ThrowIfCancellationRequested();
                 if (Horizontal(local.Centro, antes.Local.Centro) > AlcanceMm ||
-                    !vazios.Any(v => Alcanca(local, v, raio))) continue;
+                    exigirVazio && !vazios.Any(v => Alcanca(local, v, raio))) continue;
                 int ambiente = _ambientes.De(local.Centro);
                 bool divisoria = !grupo.All(a => a.Ambiente == ambiente);
                 if (divisoria && !AlemDoBox(grupo, local.Centro, ambiente)) continue;
@@ -176,11 +246,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 if (verificacao.Motivo != MotivoDeDescarte.Nenhum ||
                     verificacao.Avisos.Except(antes.Avisos).Any(a => a != GeradorDeCandidatos.AvisoDeAbertura)) continue;
                 // Não gaste uma das tentativas com uma face atraente onde as bolsas continuam sobre concreto.
-                if (!PosicoesNaLaje.Opcoes(local, antes.Descida.Tubos, piso, true).Any(f =>
-                    f != antes.Descida.Tubos && PassagemComercial.CabeNaFila(local, f) &&
-                    lajes.Any(l => f.Where(t => t.Rede != RedeDaPrumada.Ventilacao || indice < antes.Descida.VentilacaoAte)
-                        .All(t => l.Regiao.ContemNoContorno(t.Centro) &&
-                        !l.Regiao.Cobre(t.Centro, PosicoesNaLaje.RaioDaBolsaMm(t)))))) continue;
+                if (exigirVazio && !LiberaLaje(local, antes.Descida, piso, lajes, indice)) continue;
                 var notas = verificacao.Avisos.ToList();
                 if (divisoria)
                     notas.Add("Reserva além da divisória fina do banho. Confira o box e o ramal dos chuveiros.");
@@ -193,6 +259,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 yield return nova;
             }
         }
+
+        private static bool LiberaLaje(LocalDeShaft local, DescidaReta antes, PavimentoLido piso, List<Prisma> lajes, int indice) =>
+            PosicoesNaLaje.Opcoes(local, antes.Tubos, piso, true).Any(f =>
+                f != antes.Tubos && PassagemComercial.CabeNaFila(local, f) &&
+                lajes.Any(l => f.Where(t => t.Rede != RedeDaPrumada.Ventilacao || indice < antes.VentilacaoAte)
+                    .All(t => l.Regiao.ContemNoContorno(t.Centro) &&
+                        !l.Regiao.Cobre(t.Centro, PosicoesNaLaje.RaioDaBolsaMm(t)))));
 
         // Primeiro a projeção na direção da face. A passagem exata usa o polígono e o raio de cada bolsa.
         private static bool Alcanca(LocalDeShaft local, RegiaoEmPlanta vazio, double raio)

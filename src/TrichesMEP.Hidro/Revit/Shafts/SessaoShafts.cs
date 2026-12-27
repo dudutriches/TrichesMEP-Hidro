@@ -199,7 +199,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             _calculo.Refinar(analise.Resultado, propostas =>
             {
                 if (_fechando || _descartada || _insercao.Analise != analise) return;
-                if (propostas.Alteracoes.Count == 0)
+                if (propostas.Alteracoes.Count == 0 && propostas.Conferencia(analise.Resultado).Count == 0)
                 {
                     Dizer("Nenhum ajuste adicional encontrado. O plano foi mantido.");
                     return;

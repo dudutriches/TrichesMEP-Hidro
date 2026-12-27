@@ -70,6 +70,10 @@ namespace TrichesMEP.Hidro.Tests
                 var janela = (Window)Activator.CreateInstance(tipo, Membros, null, args, null);
                 var controles = Controles(janela).ToList();
                 var caixa = Assert.Single(controles.OfType<CheckBox>());
+                var conferencia = Assert.Single(controles.OfType<Expander>());
+                var detalhes = Assert.IsType<TextBlock>(conferencia.Content);
+                Assert.Contains("Compatibilização", conferencia.Header.ToString());
+                string antes = detalhes.Text;
                 var textos = controles.OfType<TextBlock>().ToList();
                 var botoes = controles.OfType<Button>().ToList();
                 var aplicar = Assert.Single(botoes, b => b.IsDefault);
@@ -86,6 +90,8 @@ namespace TrichesMEP.Hidro.Tests
                 caixa.IsChecked = !reabrir;
                 Assert.True(aplicar.IsEnabled);
                 var previa = reabrir ? propostas.Original : aceito;
+                Assert.NotEqual(antes, detalhes.Text);
+                Assert.Contains(Assert.Single(propostas.Conferencia(previa)), detalhes.Text);
                 Assert.Contains(textos, b => b.Text.Contains(previa.Plano.Resumo));
                 Clicar("Marcar todas");
                 Assert.True(caixa.IsChecked);

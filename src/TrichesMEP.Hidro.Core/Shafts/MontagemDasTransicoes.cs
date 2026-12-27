@@ -42,7 +42,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     linhas[linhas.IndexOf(anterior.Origens[0])] = nova.Origens[0];
             }
             if (revisao != null && !fixarPartida)
+            {
                 revisao.Rever(resultado, niveis, linhas, retas, curva, avisos, cancelar, vincular, progresso);
+                revisao.Compatibilizar(resultado, niveis, linhas, retas, curva, cancelar, escolhidas);
+            }
             for (int n = 0; n < resultado.Length; n++)
             {
                 if (niveis[n] == null) continue;
@@ -74,7 +77,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             a.Simulacao.Eixos.Count == b.Simulacao.Eixos.Count &&
             a.Simulacao.Eixos.Zip(b.Simulacao.Eixos, (x, y) => x.Pontos.SequenceEqual(y.Pontos)).All(igual => igual);
 
-        private static IEnumerable<DescidaReta> Filas(LocalAnalisado local, PavimentoLido piso, bool partida, bool fixa = false)
+        private static IEnumerable<DescidaReta> Filas(LocalAnalisado local, PavimentoLido piso, bool partida, bool fixa = false, bool afastar = false)
         {
             var antes = local.Descida;
             if (fixa || local.Local.DoUsuario || local.Verificacao.JaInserido != null)
@@ -83,7 +86,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 yield break;
             }
             int limite = PosicoesNaLaje.Interferencias(antes.Tubos, piso, partida);
-            foreach (var fila in PosicoesNaLaje.Opcoes(local.Local, antes.Tubos, piso, partida))
+            var filas = PosicoesNaLaje.Opcoes(local.Local, antes.Tubos, piso, partida);
+            if (afastar) filas = PosicoesNaLaje.AfastarDaParede(local.Local, antes.Tubos).Concat(filas);
+            foreach (var fila in filas)
             {
                 if (!PassagemComercial.CabeNaFila(local.Local, fila) ||
                     PosicoesNaLaje.Interferencias(fila, piso, partida) > limite) continue;
@@ -97,7 +102,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         internal static OpcaoDeTransicao Tentar(OpcaoDeTransicao anterior, AlturasDoPavimento alturas,
             double curva, CancellationToken cancelar, Func<OpcaoDeTransicao, bool> compativel, bool fixarPartida,
-            LocalAnalisado novaPartida = null, int recuoExtraEmDn = 0)
+            LocalAnalisado novaPartida = null, int recuoExtraEmDn = 0, bool compatibilizar = false)
         {
             var local = anterior.Local;
             var caminho = local.Descida.Caminho;
@@ -110,7 +115,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var testes = dados.Select((d, i) => new PassagemComercial(anterior, i, d)).ToArray();
             var origem = novaPartida ?? anterior.Origens[0];
             var partidas = Filas(origem, piso, true, fixarPartida || anterior.Origens.Count > 1);
-            var saidas = Filas(local, piso, false, recuoExtraEmDn > 0).Select(s => (Descida: s,
+            // Na segunda passagem tente primeiro afastar a fila da parede. A reabertura repete a mesma busca.
+            bool fixa = recuoExtraEmDn > 0 && !compatibilizar;
+            var saidas = Filas(local, piso, false, fixa, compatibilizar).Select(s => (Descida: s,
                 Custo: PosicoesNaLaje.Interferencias(s.Tubos, piso, false))).ToArray();
             var pares = from partida in partidas
                         let custo = PosicoesNaLaje.Interferencias(partida.Tubos, piso, true)
@@ -119,7 +126,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                         from saida in saidas
                         orderby custo + saida.Custo, ativas
                         select (partida, chegada: saida.Descida);
-            foreach (var par in pares)
+            int limite = compatibilizar ? (novaPartida == null ? 8 : 4) : int.MaxValue;
+            foreach (var par in pares.Take(limite))
             {
                 cancelar.ThrowIfCancellationRequested();
                 var origens = par.partida == anterior.Origens[0].Descida ? anterior.Origens : new[] { origem.ComDescida(par.partida) };

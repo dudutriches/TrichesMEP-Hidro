@@ -118,12 +118,54 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Same(nova, aprovado.Plano.Para(partida));
         }
 
+        [Theory]
+        [InlineData(90, 40, 0)]
+        [InlineData(70, 0, 1)]
+        public void AfastaAChegadaSeLiberarACurvaSemMudarAReserva(int recuo, int deslocamento, int curvasNaParede)
+        {
+            // Com 70 mm de recuo a parede ainda toca a curva da partida. Mover só a chegada não basta.
+            var torre = Torre().Com(Tipo3, Laje()).Com(Tipo2,
+                Elemento(CategoriaDoPrisma.ParedeLeve, 12, 0, 2550 + recuo, 1900, 2700 + recuo, 0, 2850));
+            var inicial = Planejar(Pedido(torre));
+            var estudo = inicial.Refinar(null, default);
+            var antes = Assert.Single(inicial.Plano.Escolhidas);
+            var depois = Assert.Single(estudo.Aplicar(estudo.Alteracoes).Plano.Escolhidas);
+            Assert.Equal(1, TravessiasDoDesvio.Conferir(antes).CurvasEmParede);
+            var conferido = TravessiasDoDesvio.Conferir(depois);
+            Assert.Equal(1, conferido.Travessias);
+            Assert.Equal(curvasNaParede, conferido.CurvasEmParede);
+            Assert.Equal(antes.Local.Local.Retangulo, depois.Local.Local.Retangulo);
+            var chegada = depois.Local.Descida.Tubos.First().Centro;
+            Assert.Equal(deslocamento, chegada.Y - antes.Local.Descida.Tubos.First().Centro.Y, 5);
+            Assert.True(depois.RebaixoMm <= antes.RebaixoMm);
+            Assert.False(depois.Simulacao.ComConflito);
+            Assert.Same(inicial, estudo.Aplicar(Array.Empty<AlteracaoDeShafts>()));
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void DistingueACapaDoVazioEMostraSomenteAsPassagensDaSelecao(bool capa)
+        {
+            var plano = Planejar(Pedido(Torre(capa)));
+            var estudo = plano.Refinar(null, default);
+            var antes = estudo.Conferencia(plano);
+            Assert.Contains(antes, a => a.Contains("Partida") && a.Contains("Laje 1"));
+            var aplicado = estudo.Aplicar(estudo.Alteracoes);
+            var depois = estudo.Conferencia(aplicado);
+            Assert.Equal(capa, depois.Any(a => a.Contains("possível capa, 50 mm")));
+            Assert.DoesNotContain(depois, a => a.Contains("Partida · confirmar furação com a estrutura em Laje 1"));
+            Assert.Equal(antes, estudo.Conferencia(estudo.Aplicar(Array.Empty<AlteracaoDeShafts>())));
+            Assert.Equal(depois, estudo.Conferencia(aplicado));
+        }
+
         [Fact]
         public void RejeitaAlteracoesDeOutroCalculoMesmoComAMesmaGeometria()
         {
             var pedido = Pedido(Torre());
             var revisao = Planejar(pedido).Refinar(null, default);
             var outra = Planejar(pedido).Refinar(null, default);
+            Assert.Throws<ArgumentException>(() => revisao.Conferencia(outra.Original));
             var mistura = revisao.Alteracoes.Append(outra.Alteracoes.First());
             Assert.Throws<ArgumentException>(() => revisao.Aplicar(mistura));
         }

@@ -79,6 +79,21 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return opcoes;
         }
 
+        // Afasta a curva da parede de apoio sem tirar a bolsa do contorno ou encostar o tubo no fechamento.
+        internal static IEnumerable<IReadOnlyList<TuboDaDescida>> AfastarDaParede(LocalDeShaft local,
+            IReadOnlyList<TuboDaDescida> tubos)
+        {
+            if (tubos.Count == 0) yield break;
+            var frente = LocalDeShaft.Frente(local.Direcao);
+            double margem = tubos.Max(t => Math.Max(RaioDaBolsaMm(t), t.ExternoMm / 2 + ArranjoDosTubos.FolgaMm));
+            double limite = local.Dimensoes.ProfundidadeMm / 2 - margem;
+            if (limite <= Medida.Epsilon) yield break;
+            double sobra = limite - tubos.Max(t => Dot(Vetor(local.Centro, t.Centro), frente));
+            if (sobra > Medida.Epsilon)
+                yield return tubos.Select(t => new TuboDaDescida(t.Rede, t.DnMm, t.ExternoMm,
+                    Somar(t.Centro, frente, sobra))).ToArray();
+        }
+
         private static bool MesmaFila(IReadOnlyList<TuboDaDescida> a, IReadOnlyList<TuboDaDescida> b)
         {
             for (int i = 0; i < a.Count; i++)
