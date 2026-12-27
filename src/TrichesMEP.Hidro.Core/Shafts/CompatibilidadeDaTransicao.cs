@@ -57,6 +57,72 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 b.CurvasEmParede < a.CurvasEmParede || b.Travessias < a.Travessias || b.SemFolga < a.SemFolga;
         }
 
+        // Mostra também as compensações da proposta quando o risco principal muda e a classe continua igual.
+        internal string CompararCom(CompatibilidadeDaTransicao antes)
+        {
+            var mudancas = new List<string>();
+            void Comparar(string nome, int de, int para)
+            {
+                if (de != para) mudancas.Add($"{nome} de {de} para {para}.");
+            }
+            Comparar("Travessias com curva ou bolsa", antes._paredes.CurvasEmParede, _paredes.CurvasEmParede);
+            Comparar("Contatos de tubos com bancada ou box", antes._arquitetura.Tubos, _arquitetura.Tubos);
+            Comparar("Projeções sobre material de laje", antes._lajes.Values.Sum(), _lajes.Values.Sum());
+            Comparar("Eixos sem folga de montagem", antes._paredes.SemFolga, _paredes.SemFolga);
+            return mudancas.Count == 0 ? null : string.Join(" ", mudancas);
+        }
+
+        private static bool LeituraIncompleta(PavimentoLido piso) =>
+            !piso.EstruturaLida || !piso.ArquiteturaLida || !piso.LajesDoTeto.Any(l => l.Categoria == CategoriaDoPrisma.Laje) ||
+            !piso.LajesDoPiso.Any(l => l.Categoria == CategoriaDoPrisma.Laje);
+
+        internal ClassificacaoDeShaft Classificar(LocalAnalisado origem, string nota, bool conferido, bool montagemPendente)
+        {
+            var o = _opcao;
+            string nome = origem.Lugar.Nome;
+            var piso = o.Local.Descida.Caminho.Analisado.Pavimento;
+            var detalhes = new[] { nota }.Concat(o.Simulacao.Avisos).Concat(o.Local.Avisos).Concat(origem.Avisos)
+                .Where(t => !string.IsNullOrWhiteSpace(t)).Distinct().ToList();
+            if (o.RebaixoMm > 0) detalhes.Add($"Rebaixo previsto de {Numero(o.RebaixoMm)} mm.");
+            if (montagemPendente) detalhes.Add("Confira as bolsas e os ângulos do traçado inicial.");
+            var avisos = o.Local.Descida.Avisos.Concat(origem.Descida.Avisos.Where(a => a.Pavimento == origem.Descida.Caminho.Analisado.Nome ||
+                origem.Descida.Caminho.Pavimentos.Take(o.Indice).Any(p => p.Nome == a.Pavimento))).ToList();
+            detalhes.AddRange(TextoDaDescida.Avisos(avisos, true));
+            var acima = ClassificacaoDeShaft.ConferirPisos(origem.Descida, -1, o.Indice - 1, detalhes);
+            var abaixo = ClassificacaoDeShaft.ConferirPisos(o.Local.Descida, 0, o.Local.Descida.Vencidos - 1, detalhes);
+            ClassificacaoDeShaft Resultado(ClasseDeShaft classe, string motivo) =>
+                new ClassificacaoDeShaft(nome, classe, motivo, string.Join(Environment.NewLine, detalhes));
+            if (o.Simulacao.TemInterferenciaInterna)
+                return Resultado(ClasseDeShaft.Inviavel, "Os tubos se interceptam no desvio.");
+            if (o.Simulacao.Eixos.Count != o.Local.Trecho1.Count || o.Simulacao.ComConflito)
+                return Resultado(ClasseDeShaft.Revisar, "A montagem 3D está incompleta ou tem avisos.");
+            if (_paredes.CurvasEmParede > 0)
+                return Resultado(ClasseDeShaft.Revisar, "Curva ou bolsa em parede leve. Confira o espaço para montagem e manutenção.");
+            if (_arquitetura.Tubos > 0)
+                return Resultado(ClasseDeShaft.Revisar, "Possível contato de tubo com bancada ou box. Confira em corte.");
+            if (_paredes.SemFolga > 0)
+                return Resultado(ClasseDeShaft.Revisar, $"Faltam até {Math.Ceiling(_paredes.DeficitMm)} mm de folga estimada para montagem.");
+            if (o.RebaixoMm > 0)
+                return Resultado(ClasseDeShaft.Revisar, $"O desvio exige rebaixo de {Numero(o.RebaixoMm)} mm no forro.");
+            if (LeituraIncompleta(piso))
+                return Resultado(ClasseDeShaft.Revisar, "Leitura incompleta no pavimento do desvio. Confira em corte.");
+            if (acima.Incompleta || abaixo.Incompleta)
+                return Resultado(ClasseDeShaft.Revisar, "A leitura não cobre toda a descida.");
+            if (ClassificacaoDeShaft.Revisao(avisos) is string motivo)
+                return Resultado(ClasseDeShaft.Revisar, motivo);
+            if (montagemPendente)
+                return Resultado(ClasseDeShaft.Revisar, "Falta conferir bolsas e ângulos do traçado inicial.");
+            if (acima.ComMaterial || abaixo.ComMaterial || _lajes.Count > 0)
+                return Resultado(ClasseDeShaft.Compatibilizar, "Confirme a passagem nas lajes com a estrutura.");
+            if (_paredes.Travessias > 0)
+                return Resultado(ClasseDeShaft.Compatibilizar, "Combine a passagem do tubo pela parede leve com a arquitetura.");
+            if (detalhes.Any(a => a != GeradorDeCandidatos.AvisoDeAbertura))
+                return Resultado(ClasseDeShaft.Compatibilizar, "Confira as interferências indicadas com a arquitetura.");
+            var pendencias = PendenciasDaAnalise.DoDesvio(piso).ToList();
+            detalhes.AddRange(pendencias);
+            return ClassificacaoDeShaft.SemContato(nome, conferido && pendencias.Count == 0, string.Join(Environment.NewLine, detalhes));
+        }
+
         internal string Descrever()
         {
             var andar = _opcao.Local.Descida.Caminho.Analisado;

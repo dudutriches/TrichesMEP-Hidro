@@ -45,11 +45,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var restantes = linhas.Where(TubosDaTransicao.DoTipo).ToList();
             int diretas = paradas - restantes.Count;
             var notasDoPlano = avisos.ToList();
-            if (emEtapas && montadas.Count > 0)
+            if (emEtapas && linhas.Any(ClassificacaoDeShaft.Principal))
             {
                 foreach (var opcao in montadas) opcao.PlanoInicial = true;
                 MontagemDasTransicoes.AvisarPassagens(montadas, notasDoPlano);
-                notasDoPlano.Add("Plano inicial. Use Refinar soluções para conferir as reservas, as bolsas e as curvas antes de inserir.");
+                if (montadas.Count > 0) notasDoPlano.Add("Plano inicial. Use Refinar soluções para conferir as reservas, as bolsas e as curvas antes de inserir.");
                 tipo.Comparar = (avanco, token) => new RefinamentoDeShafts(tipo, avisos, diretas,
                     pedido.Alturas.PeDireitoMm, curvaMm, rodada, revisao, avanco, token);
             }
