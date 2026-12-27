@@ -39,9 +39,24 @@ O planejamento considera linhas principais com todos os tubos de entrada e rota 
 
 Para limitar o tempo de cálculo, a busca conserva até 96 combinações parciais por etapa. Prioriza atender mais origens, reduzir alertas de montagem, rebaixo máximo e demais avisos, depois reduzir percurso e quantidade de reservas. Em empate, prefere a parada original. A busca pode deixar de encontrar uma combinação possível. Confira os grupos de pavimentos de origem diferentes em conjunto antes de aprovar.
 
+### Refinar soluções
+
+1. Para estudar apenas as posições iniciais, deixe **Planejar transições do pavimento** desmarcado. Para comparar desvios, marque a opção e clique em **Analisar**. O plano inicial já procura saída para as origens pendentes.
+2. Com um plano válido e antes de inserir, clique em **Refinar soluções**. O cálculo usa a mesma leitura e compara cada proposta com a posição e o traçado iniciais. Verifique apoio, dimensões, percurso, curvas, rebaixo e lajes em contato. Se a mudança de uma prumada exigir a mudança de outra, as duas aparecem juntas.
+3. Marque as propostas que deseja aceitar. As demais mantêm a solução inicial. O resumo mostra o efeito da seleção no conjunto. **Aplicar seleção** atualiza a lista e as sugestões da janela. **Cancelar** ou **Esc** mantém a escolha anterior.
+4. Reabra **Refinar soluções** para rever as decisões. Para voltar ao plano inicial, use **Desmarcar todas** e **Aplicar seleção**. Confira os avisos das rotas mantidas e marque novamente as posições para inserção. Só **Inserir marcados** grava as famílias no modelo.
+
+Se o modelo ou os dados da análise mudarem, analise de novo. Após inserir uma reserva, faça nova análise antes de refinar. Ao levar uma sugestão para outra planta, o cálculo respeita a escolha de manter o traçado inicial ou revalida a montagem aceita na nova leitura.
+
 ### Vazios das lajes e montagem
 
-Depois de escolher as reservas, o planejamento testa outras posições para a fila de tubos no mesmo contorno. Na partida, consulta os vazios da laje de teto do pavimento de transição. Na chegada, consulta os da laje de piso. Pode inverter a fila ou ocupar dois vazios separados por uma nervura. Mantém a identificação de cada rede e confere novamente a descida. As partidas de origens agrupadas e as posições já fixadas permanecem no lugar.
+O refinamento testa outras posições para a fila de tubos no mesmo contorno. Na partida, consulta os vazios da laje de teto do pavimento de transição. Na chegada, consulta os da laje de piso. Pode inverter a fila ou ocupar dois vazios separados por uma nervura. Mantém a identificação de cada rede e confere novamente a descida. As partidas de origens agrupadas e as posições já fixadas permanecem no lugar.
+
+Se as bolsas ainda tocarem uma laje com vazios, o refinamento pode propor deslocar a reserva do tipo em até 2 m. Ele testa o encaixe nas faces de paredes e pilares, inclusive em outra orientação, e dá preferência ao aproveitamento de enchimentos. Respeita as dimensões informadas. Com profundidade automática, experimenta de 120 a 240 mm, em passos de 40 mm. Leva até oito posições por origem à montagem e conserva a posição anterior na lista.
+
+A troca precisa liberar a passagem das redes ativas em pelo menos uma laje vazada, reduzir os contatos e manter a queda, o atendimento e o limite de rebaixo. Também precisa preservar as passagens nos andares acima do desvio. Quando só um desvio vizinho impede o encaixe, o cálculo pode deslocar seus pares de curvas de 45° em até seis tentativas, mantendo as pontas e o limite de percurso. O plano identifica o desvio ajustado.
+
+Confira o ramal entre cada aparelho e a nova posição. Para chuveiros, a sugestão pode ficar além de uma divisória fina de altura parcial, no ambiente da bacia. A lista sinaliza essa situação. Verifique o box, o uso das louças e, junto às bancadas, o acesso às conexões e a marcenaria.
 
 Para DN 100, o estudo reserva 120 mm de diâmetro para a bolsa, com base em um joelho de aproximadamente 115 mm medido no Revit. Dois desses tubos pedem pelo menos 130 mm entre centros, incluindo 10 mm de folga. Se o diâmetro externo for maior, vale o maior. Para outros diâmetros, o cálculo usa o externo do tubo. Confira as dimensões da família que será usada na obra.
 

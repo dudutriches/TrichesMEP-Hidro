@@ -50,6 +50,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public IReadOnlyList<PrumadaDeEntrada> Prumadas { get; }
         public SimulacaoDoDesvio Simulacao { get; }
         public string Descricao { get; }
+        internal bool PlanoInicial { get; set; }
         public bool Antecipada => Indice + 1 < Origens[0].Descida.Vencidos;
         public double RebaixoMm => Math.Max(0, -TextoDeShafts.SobraInteiraMm(Local).Value);
         // Uma bancada atingida por três tubos representa uma única interferência a resolver nesse pavimento.

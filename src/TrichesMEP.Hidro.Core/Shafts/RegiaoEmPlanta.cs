@@ -23,6 +23,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         public IReadOnlyList<Ponto> Contorno { get; }
         public IReadOnlyList<IReadOnlyList<Ponto>> Furos { get; }
+        internal IEnumerable<RegiaoEmPlanta> VaziosProximos(Ponto centro, double alcanceMm) =>
+            (_furos?.PertoDe(centro, alcanceMm) ?? Furos)
+                .Where(f => AteABordaMm(centro, f) <= alcanceMm || ContornoImplantacao.Interior(centro, f))
+                .Select(f => new RegiaoEmPlanta(f));
         /// <summary>Os vértices do contorno e dos furos.</summary>
         internal IEnumerable<Ponto> Quinas => Furos.Append(Contorno).SelectMany(borda => borda);
         internal IEnumerable<(Ponto De, Ponto Ate)> Lados =>

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 
 namespace TrichesMEP.Hidro.Core.Shafts
 {
@@ -46,6 +47,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public DescidaReta Descida { get; }
         public LugarNoTipo Lugar { get; }
         public SimulacaoDoDesvio Simulacao { get; internal set; }
+        internal int RecuoExtraEmDn { get; set; }
         /// <summary>Passou na geometria e tem todas as rotas com queda, mesmo que o forro tenha de baixar.</summary>
         public bool Viavel => Verificacao.Motivo == MotivoDeDescarte.Nenhum;
 
@@ -85,6 +87,17 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public string Resumo { get; }
         public string Comparacao { get; internal set; }
         public PlanoDeTransicoes Plano { get; internal set; }
+        internal Func<IProgress<double>, CancellationToken, RefinamentoDeShafts> Comparar { get; set; }
+        public bool PodeRefinar => Comparar != null;
+        public IReadOnlyList<AlteracaoDeShafts> AlteracoesAceitas { get; internal set; } = Array.Empty<AlteracaoDeShafts>();
+
+        /// <summary>Compara as montagens sobre a leitura do plano. A seleção só muda ao aplicar o resultado.</summary>
+        public RefinamentoDeShafts Refinar(IProgress<double> progresso, CancellationToken cancelar)
+        {
+            cancelar.ThrowIfCancellationRequested();
+            if (!PodeRefinar) throw new InvalidOperationException("Planeje as transições do pavimento antes de refinar.");
+            return Comparar(progresso, cancelar);
+        }
 
         /// <summary>O mesmo resultado, com os locais que acabaram de entrar no modelo marcados como já inseridos.</summary>
         /// <param name="codigos">O código de cada inserido.</param>

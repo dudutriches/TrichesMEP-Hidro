@@ -1,0 +1,233 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using TrichesMEP.Hidro.Core.Geometria;
+using TrichesMEP.Hidro.Core.Shafts;
+using Xunit;
+using static TrichesMEP.Hidro.Core.Tests.Shafts.PredioEmTorre;
+
+namespace TrichesMEP.Hidro.Core.Tests.Shafts
+{
+    public sealed class ReservaNaLajeTests
+    {
+        private static PredioEmTorre Torre(bool capa = true)
+        {
+            // A abertura no teto do Tipo 2 fica ao lado da reserva original.
+            var nervuras = Laje(PredioFicticio.Retangulo(900, 2380, 1300, 2600));
+            var torre = Padrao()
+                .Com(Tipo3, Peca(TipoDePeca.Tanque, 1300, 2110, 1500, 2310))
+                .Com(Tipo2, Elemento(CategoriaDoPrisma.Viga, 89, 0, 1800, 1900, 2700, -500, 0));
+            if (!capa) return torre.Com(Tipo3, nervuras);
+            return torre.Com(Tipo3, new Prisma(nervuras.Referencia, CategoriaDoPrisma.Laje, nervuras.Regiao, -150, -50),
+                Elemento(CategoriaDoPrisma.Laje, 2, 0, 0, 10000, 8000, -50, 0));
+        }
+
+        private static PedidoPorAparelho Pedido(PredioEmTorre torre, params ShaftExistente[] existentes) =>
+            new PedidoPorAparelho(torre.Caminho(), Array.Empty<(TipoDeAparelho, Ponto)>(), 450, 120, 1, 1,
+                existentes, Array.Empty<Ponto>(), new AlturasInformadas(2500, null, false, false),
+                Array.Empty<string>(), Array.Empty<string>());
+
+        private static IReadOnlyList<ShaftExistente>[] SemReservas(PedidoPorAparelho pedido) =>
+            pedido.Caminho.Pavimentos.Select(p => (IReadOnlyList<ShaftExistente>)Array.Empty<ShaftExistente>()).ToArray();
+
+        private static ResultadoDaAnalise Analisar(PedidoPorAparelho pedido) =>
+            AnaliseDasTransicoes.Executar(pedido, SemReservas(pedido), null, 80, null, default);
+
+        private static ResultadoDaAnalise Planejar(PedidoPorAparelho pedido) =>
+            new SessaoDeTransicoes().Planejar(pedido, SemReservas(pedido), null, 80, null, default);
+
+        [Fact]
+        public void PlanejaSemDeslocarECancelarPermiteRetomarOMesmoPlano()
+        {
+            var pedido = Pedido(Torre());
+            var antes = AnalisePorAparelho.Executar(pedido, null, default).Locais.First();
+            var original = Planejar(pedido);
+            var opcao = Assert.Single(original.Plano.Escolhidas);
+            var origem = Assert.Single(opcao.Origens);
+            Assert.Equal(antes.Local.Centro, origem.Local.Centro);
+            Assert.True(original.PodeRefinar);
+
+            Assert.Throws<OperationCanceledException>(() => original.Refinar(null, new CancellationToken(true)));
+            Assert.Same(origem, original.Locais.First());
+            Assert.Same(opcao, original.Plano.Para(origem));
+            Assert.True(original.PodeRefinar);
+            Assert.NotEmpty(original.Refinar(null, default).Alteracoes);
+        }
+
+        [Fact]
+        public void SoACopiaComInseridosPerdeAOpcaoDeRefinar()
+        {
+            var original = Planejar(Pedido(Torre()));
+            var origem = original.Locais.First();
+            var copia = original.ComInseridos(new Dictionary<LocalAnalisado, string> { [origem] = "SH-01" });
+            Assert.False(copia.PodeRefinar);
+            Assert.Throws<InvalidOperationException>(() => copia.Refinar(null, default));
+            Assert.Equal("SH-01", copia.Locais.First().Verificacao.JaInserido);
+            Assert.Same(Assert.Single(original.Plano.Escolhidas), copia.Plano.Para(copia.Locais.First()));
+            Assert.True(original.PodeRefinar);
+            Assert.Null(origem.Verificacao.JaInserido);
+        }
+
+        [Fact]
+        public void AprovarOuRecusarAtualizaAsPassagensEOsAvisosSemAlterarOOriginal()
+        {
+            var original = Planejar(Pedido(Torre()));
+            var inicial = Assert.Single(original.Plano.Escolhidas);
+            var origem = Assert.Single(inicial.Origens);
+            var piso = inicial.Local.Descida.Caminho.Analisado.Pavimento;
+            var pendencias = original.Plano.Pendencias.ToArray();
+            Assert.Equal(2, PosicoesNaLaje.Interferencias(origem.Descida.Tubos, piso, true));
+
+            var revisao = original.Refinar(null, default);
+            Assert.Same(original, revisao.Original);
+            Assert.NotEmpty(revisao.Alteracoes);
+            Assert.All(revisao.Alteracoes, a =>
+            {
+                Assert.False(string.IsNullOrWhiteSpace(a.Nome));
+                Assert.False(string.IsNullOrWhiteSpace(a.Antes));
+                Assert.False(string.IsNullOrWhiteSpace(a.Depois));
+                Assert.False(string.IsNullOrWhiteSpace(a.Motivo));
+            });
+
+            var aprovado = revisao.Aplicar(revisao.Alteracoes);
+            Assert.Equal(revisao.Alteracoes, aprovado.AlteracoesAceitas);
+            var nova = Assert.Single(aprovado.Plano.Escolhidas);
+            var partida = Assert.Single(nova.Origens);
+            Assert.Same(partida, aprovado.Locais.First());
+            Assert.Same(nova, aprovado.Plano.Para(partida));
+            Assert.Null(aprovado.Plano.Para(origem));
+            Assert.Equal(0, PosicoesNaLaje.Interferencias(partida.Descida.Tubos, piso, true));
+            Assert.Contains(aprovado.Plano.Pendencias, p => p.Contains("vazio da laje"));
+            Assert.Contains(aprovado.Plano.Pendencias, p => p.Contains("Laje 2"));
+
+            var recusado = revisao.Aplicar(Array.Empty<AlteracaoDeShafts>());
+            Assert.Empty(recusado.AlteracoesAceitas);
+            var mantida = recusado.Locais.First();
+            Assert.Equal(origem.Local.Centro, mantida.Local.Centro);
+            Assert.Equal(2, PosicoesNaLaje.Interferencias(mantida.Descida.Tubos, piso, true));
+            Assert.Same(Assert.Single(recusado.Plano.Escolhidas), recusado.Plano.Para(mantida));
+            Assert.DoesNotContain(recusado.Plano.Pendencias, p => p.Contains("vazio da laje"));
+            Assert.Contains(recusado.Plano.Pendencias, p => p.Contains("Laje 2"));
+            Assert.DoesNotContain(recusado.Locais, l => l.Lugar.Nome.Contains("posição anterior"));
+
+            Assert.Same(origem, original.Locais.First());
+            Assert.Same(inicial, original.Plano.Para(origem));
+            Assert.Equal(pendencias, original.Plano.Pendencias);
+            Assert.Empty(original.AlteracoesAceitas);
+            Assert.Same(nova, aprovado.Plano.Para(partida));
+        }
+
+        [Fact]
+        public void RejeitaAlteracoesDeOutroCalculoMesmoComAMesmaGeometria()
+        {
+            var pedido = Pedido(Torre());
+            var revisao = Planejar(pedido).Refinar(null, default);
+            var outra = Planejar(pedido).Refinar(null, default);
+            var mistura = revisao.Alteracoes.Append(outra.Alteracoes.First());
+            Assert.Throws<ArgumentException>(() => revisao.Aplicar(mistura));
+        }
+
+        [Fact]
+        public void RefinaAMontagemMesmoQuandoAAreaProibidaImpedeMoverAReserva()
+        {
+            var pedido = Pedido(Torre().ComAreaSemShaft(Tipo3, Regiao(900, 2410, 1290, 2550)));
+            var original = Planejar(pedido);
+            var revisao = original.Refinar(null, default);
+            var aprovado = revisao.Aplicar(revisao.Alteracoes);
+            var opcao = Assert.Single(aprovado.Plano.Escolhidas);
+            var automatica = Assert.Single(Analisar(pedido).Plano.Escolhidas);
+            Assert.Equal(original.Locais.First().Local.Centro, aprovado.Locais.First().Local.Centro);
+            Assert.Same(opcao, aprovado.Plano.Para(aprovado.Locais.First()));
+            var eixo = Assert.Single(opcao.Simulacao.Eixos);
+            Assert.Equal(0, eixo.ComplementoMm, 6);
+            Assert.Equal(Assert.Single(automatica.Simulacao.Eixos).Pontos, eixo.Pontos);
+            Assert.False(opcao.Simulacao.ComConflito);
+        }
+
+        [Theory]
+        [InlineData(0, true)]
+        [InlineData(27, true)]
+        [InlineData(0, false)]
+        public void DeslizaNaMesmaParedeParaLiberarAsDuasBolsasSemPerderATransicao(double graus, bool capa)
+        {
+            var pedido = Pedido(Torre(capa).Movido(p => Girado(p, graus, default)));
+            var tipo = AnalisePorAparelho.Executar(pedido, null, default);
+            var fixo = AnaliseDasTransicoes.Planejar(tipo.Locais, SemReservas(pedido), 2500, null, 80, null, default);
+            var anterior = Assert.Single(fixo.Escolhidas);
+            var origem = Assert.Single(anterior.Origens);
+            var piso = anterior.Local.Descida.Caminho.Analisado.Pavimento;
+            Assert.Equal(2, PosicoesNaLaje.Interferencias(origem.Descida.Tubos, piso, true));
+
+            var resultado = Analisar(pedido);
+            var nova = Assert.Single(resultado.Plano.Escolhidas);
+            var partida = Assert.Single(nova.Origens);
+            Assert.Same(nova, resultado.Plano.Para(partida));
+            Assert.Same(partida, resultado.Locais.First());
+            Assert.Equal(origem.Local.Apoio, partida.Local.Apoio);
+            Assert.Equal(origem.Local.Face, partida.Local.Face);
+            Assert.Equal(450, partida.Local.Dimensoes.LarguraMm);
+            Assert.Equal(120, partida.Local.Dimensoes.ProfundidadeMm);
+            Assert.Equal(origem.Descida.Tubos.Select(t => t.Rede), partida.Descida.Tubos.Select(t => t.Rede));
+            Assert.Equal(0, PosicoesNaLaje.Interferencias(partida.Descida.Tubos, piso, true));
+            if (capa) Assert.Contains(resultado.Plano.Pendencias, p => p.Contains("Laje 2"));
+            else Assert.Contains(partida.Avisos, aviso => aviso.Contains("Abertura existente"));
+            Assert.True(nova.Local.Descida.ChegaAoFim);
+            Assert.True(nova.RebaixoMm <= anterior.RebaixoMm);
+            Assert.False(nova.Simulacao.ComConflito);
+            var eixo = Assert.Single(nova.Simulacao.Eixos);
+            Assert.Equal(0, PredioFicticio.DistanciaMm(eixo.Pontos.First(), partida.Descida.Tubos.First().Centro), 5);
+            Assert.True(eixo.Pontos.First().Z - eixo.Pontos.Last().Z >= eixo.PercursoMm / 100 - 1e-6);
+
+            var antiga = Assert.Single(resultado.Locais, l => l.Lugar.Nome.Contains("posição anterior"));
+            Assert.True(antiga.Lugar.SegundaLinha);
+            Assert.Equal(origem.Local.Centro, antiga.Local.Centro);
+            Assert.Null(resultado.Plano.Para(antiga));
+        }
+
+        [Theory]
+        [InlineData(1300, false)]
+        [InlineData(900, true)]
+        public void SoDeslizaNoPrimeiroSePreservarOVazioDoTetoDoTipo2(double inicioDoVazioSuperior, bool podeDeslizar)
+        {
+            // A viga obriga o desvio um andar abaixo. Só o vazio superior mais largo atende às duas posições.
+            var torre = Padrao()
+                .Com(Tipo3, Peca(TipoDePeca.Tanque, 1300, 2110, 1500, 2310))
+                .Com(Tipo3, Laje(PredioFicticio.Retangulo(inicioDoVazioSuperior, 2380, 1800, 2600)))
+                .Com(Tipo2, Laje(PredioFicticio.Retangulo(900, 2380, 1300, 2600)))
+                .Com(Primeiro, Elemento(CategoriaDoPrisma.Viga, 89, 0, 1800, 1900, 2700, -500, 0));
+            var pedido = Pedido(torre);
+            var superior = pedido.Caminho.Pavimentos[0].Pavimento;
+            var inferior = pedido.Caminho.Pavimentos[1].Pavimento;
+            var antes = AnalisePorAparelho.Executar(pedido, null, default).Locais.First();
+            Assert.Equal(0, PosicoesNaLaje.Interferencias(antes.Descida.Tubos, superior, true));
+            Assert.Equal(2, PosicoesNaLaje.Interferencias(antes.Descida.Tubos, inferior, true));
+
+            var opcao = Assert.Single(Analisar(pedido).Plano.Escolhidas);
+            Assert.Equal(1, opcao.Indice);
+            Assert.True(opcao.Local.Descida.ChegaAoFim);
+            Assert.False(opcao.Simulacao.ComConflito);
+            var depois = Assert.Single(opcao.Origens);
+            Assert.Equal(0, PosicoesNaLaje.Interferencias(depois.Descida.Tubos, superior, true));
+            Assert.Equal(podeDeslizar ? 0 : 2, PosicoesNaLaje.Interferencias(depois.Descida.Tubos, inferior, true));
+            if (podeDeslizar) Assert.NotEqual(antes.Local.Centro, depois.Local.Centro);
+            else Assert.Equal(antes.Local.Centro, depois.Local.Centro);
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void MantemAOrigemJaInseridaOuQuandoOVazioEstaEmAreaProibida(bool inserida)
+        {
+            var torre = Torre();
+            if (!inserida) torre = torre.ComAreaSemShaft(Tipo3, Regiao(900, 2410, 1290, 2550));
+            var pedido = Pedido(torre);
+            var origem = AnalisePorAparelho.Executar(pedido, null, default).Locais.First();
+            if (inserida) pedido = Pedido(torre, new ShaftExistente("SH-01", SituacaoDoShaft.Sugerido, origem.Local.Retangulo));
+            var resultado = Analisar(pedido);
+            var opcao = Assert.Single(resultado.Plano.Escolhidas);
+            Assert.Equal(origem.Local.Centro, Assert.Single(opcao.Origens).Local.Centro);
+            Assert.DoesNotContain(resultado.Locais, l => l.Lugar.Nome.Contains("posição anterior"));
+        }
+    }
+}

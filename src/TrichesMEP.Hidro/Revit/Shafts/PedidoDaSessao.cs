@@ -118,7 +118,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                     var porNivel = _leitura.Atravessados.Skip(1).Select(p =>
                         FamiliaShaft.Existentes(_doc, (Level)_doc.GetElement(new ElementId(p.Id)))).ToList();
                     var sessao = _transicoes ??= new SessaoDeTransicoes();
-                    conta = (progresso, cancelar) => sessao.Executar(pedido, porNivel,
+                    conta = (progresso, cancelar) => sessao.Planejar(pedido, porNivel,
                         escolhas.DeclividadePercentual, escolhas.DescidaDaCurvaMm, progresso, cancelar);
                 }
                 else conta = (progresso, cancelar) => AnalisePorAparelho.Executar(pedido, progresso, cancelar);

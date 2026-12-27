@@ -15,10 +15,21 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         public ResultadoDaAnalise Executar(PedidoPorAparelho pedido,
             IReadOnlyList<IReadOnlyList<ShaftExistente>> existentes, double? declividade, double curvaMm,
-            IProgress<double> progresso, CancellationToken cancelar)
+            IProgress<double> progresso, CancellationToken cancelar) =>
+            Calcular(pedido, existentes, declividade, curvaMm, progresso, cancelar, false);
+
+        /// <summary>Entrega o plano antes do ajuste fino das reservas, bolsas e curvas.</summary>
+        public ResultadoDaAnalise Planejar(PedidoPorAparelho pedido,
+            IReadOnlyList<IReadOnlyList<ShaftExistente>> existentes, double? declividade, double curvaMm,
+            IProgress<double> progresso, CancellationToken cancelar) =>
+            Calcular(pedido, existentes, declividade, curvaMm, progresso, cancelar, true);
+
+        private ResultadoDaAnalise Calcular(PedidoPorAparelho pedido,
+            IReadOnlyList<IReadOnlyList<ShaftExistente>> existentes, double? declividade, double curvaMm,
+            IProgress<double> progresso, CancellationToken cancelar, bool emEtapas)
         {
             var rodada = new RodadaDeTransicoes(_anteriores) { MontagensAnteriores = _montagens };
-            var resultado = AnaliseDasTransicoes.Calcular(pedido, existentes, declividade, curvaMm, progresso, cancelar, rodada);
+            var resultado = AnaliseDasTransicoes.Calcular(pedido, existentes, declividade, curvaMm, progresso, cancelar, rodada, emEtapas);
             cancelar.ThrowIfCancellationRequested();
             _anteriores = rodada.Concluidos;
             _montagens = rodada.Montagens;

@@ -11,42 +11,60 @@ namespace TrichesMEP.Hidro.Core.Shafts
     {
         internal static IReadOnlyList<OpcaoDeTransicao> Refinar(IReadOnlyList<OpcaoDeTransicao> escolhidas,
             List<LocalAnalisado> linhas, double? peDireito, double curva, RodadaDeTransicoes rodada,
-            List<string> avisos, CancellationToken cancelar, bool fixarPartida = false)
+            List<string> avisos, CancellationToken cancelar, bool fixarPartida = false, ReservaNaLaje revisao = null,
+            Action<int, int> vincular = null, IProgress<double> progresso = null)
         {
             var resultado = escolhidas.ToArray();
             var retas = linhas.Where(o => o.Lugar != null && !o.Lugar.SegundaLinha && !o.Local.DoUsuario &&
                 o.Descida?.ChegaAoFim == true).ToList();
             var informadas = new AlturasInformadas(peDireito, null, false, false);
+            var niveis = new AlturasDoPavimento[resultado.Length];
             for (int n = 0; n < resultado.Length; n++)
             {
                 cancelar.ThrowIfCancellationRequested();
+                progresso?.Report(0.5 * n / resultado.Length);
                 var anterior = resultado[n];
                 var caminho = anterior.Local.Descida.Caminho;
                 var alturas = rodada.NoNivel(anterior.Indice, caminho, informadas, curva).Alturas;
-                var nova = Tentar(anterior, alturas, curva, cancelar, candidata =>
+                bool Compativel(OpcaoDeTransicao candidata) =>
                     !retas.Any(candidata.AtingeVertical) &&
-                    !resultado.Any(o => o != anterior && candidata.IncompativelCom(o)), fixarPartida);
+                    !resultado.Any(o => o != anterior && candidata.IncompativelCom(o));
+                var nova = Tentar(anterior, alturas, curva, cancelar, Compativel, fixarPartida);
                 if (nova == null)
                 {
                     avisos.Add("Conferir bolsas e ângulos no traçado inicial de " +
                         TextoDaDescida.Lista(anterior.Origens.Select(o => o.Lugar.Nome)) + ".");
                     continue;
                 }
+                niveis[n] = alturas;
+                resultado[n] = nova;
+                if (nova.Origens[0] != anterior.Origens[0])
+                    linhas[linhas.IndexOf(anterior.Origens[0])] = nova.Origens[0];
+            }
+            if (revisao != null && !fixarPartida)
+                revisao.Rever(resultado, niveis, linhas, retas, curva, avisos, cancelar, vincular, progresso);
+            for (int n = 0; n < resultado.Length; n++)
+            {
+                if (niveis[n] == null) continue;
+                var anterior = escolhidas[n];
+                var nova = resultado[n];
                 // A mesma grade pode ganhar outra montagem se mudou um vizinho. Reuse só depois da conferência.
                 if (rodada.MontagensAnteriores != null &&
                     rodada.MontagensAnteriores.TryGetValue(anterior.Local, out var pronta) && MesmoTracado(pronta, nova.Local))
                     nova = new OpcaoDeTransicao(nova.Origens, nova.Indice, pronta, nova.Prumadas, curva);
                 rodada.Montagens[anterior.Local] = nova.Local;
-                for (int i = 0; i < nova.Origens.Count; i++)
-                    if (nova.Origens[i] != anterior.Origens[i])
-                        linhas[linhas.IndexOf(anterior.Origens[i])] = nova.Origens[i];
                 resultado[n] = nova;
             }
+            AvisarPassagens(resultado, avisos);
+            return resultado;
+        }
+
+        internal static void AvisarPassagens(IEnumerable<OpcaoDeTransicao> resultado, List<string> avisos)
+        {
             var passagens = resultado.SelectMany(PosicoesNaLaje.Passagens).Distinct().ToList();
             if (passagens.Count > 0)
                 avisos.Add("A seção reservada aos tubos ainda encontra material em " +
                     TextoDaDescida.Lista(passagens) + ". Confira as passagens em corte.");
-            return resultado;
         }
 
         internal static bool MesmoTracado(LocalAnalisado a, LocalAnalisado b) =>
@@ -78,7 +96,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         }
 
         internal static OpcaoDeTransicao Tentar(OpcaoDeTransicao anterior, AlturasDoPavimento alturas,
-            double curva, CancellationToken cancelar, Func<OpcaoDeTransicao, bool> compativel, bool fixarPartida)
+            double curva, CancellationToken cancelar, Func<OpcaoDeTransicao, bool> compativel, bool fixarPartida,
+            LocalAnalisado novaPartida = null, int recuoExtraEmDn = 0)
         {
             var local = anterior.Local;
             var caminho = local.Descida.Caminho;
@@ -89,9 +108,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var dados = eixos.Select(e => new ObstaculosDoTubo(piso, alturas, caminho.AreasSemTubo,
                 e.Prumada.DiametroExternoDoDesvioMm, curva, 0)).ToArray();
             var testes = dados.Select((d, i) => new PassagemComercial(anterior, i, d)).ToArray();
-            var origem = anterior.Origens[0];
+            var origem = novaPartida ?? anterior.Origens[0];
             var partidas = Filas(origem, piso, true, fixarPartida || anterior.Origens.Count > 1);
-            var saidas = Filas(local, piso, false).Select(s => (Descida: s,
+            var saidas = Filas(local, piso, false, recuoExtraEmDn > 0).Select(s => (Descida: s,
                 Custo: PosicoesNaLaje.Interferencias(s.Tubos, piso, false))).ToArray();
             var pares = from partida in partidas
                         let custo = PosicoesNaLaje.Interferencias(partida.Tubos, piso, true)
@@ -103,16 +122,17 @@ namespace TrichesMEP.Hidro.Core.Shafts
             foreach (var par in pares)
             {
                 cancelar.ThrowIfCancellationRequested();
-                var origens = par.partida == origem.Descida ? anterior.Origens : new[] { origem.ComDescida(par.partida) };
+                var origens = par.partida == anterior.Origens[0].Descida ? anterior.Origens : new[] { origem.ComDescida(par.partida) };
                 var fila = origens.SelectMany(o => TubosDaTransicao.NoAndar(o.Descida, anterior.Indice)).ToArray();
                 var entradas = fila.Zip(anterior.Prumadas, (t, p) => new PrumadaDeEntrada(p.Nome, t.Rede, t.Centro,
                     t.DnMm, t.ExternoMm, p.DeclividadePercentual)).ToArray();
                 var prumadas = entradas.Where(p => p.TemRota).ToArray();
                 var destinos = par.chegada.Tubos.Where(t => t.Rede != RedeDaPrumada.Pluvial &&
                     t.Rede != RedeDaPrumada.Ventilacao).ToArray();
-                var rotas = Montar(local.Local, prumadas, destinos, piso, testes, curva, fila, par.chegada.Tubos, cancelar);
+                var rotas = Montar(local.Local, prumadas, destinos, piso, testes, curva, fila, par.chegada.Tubos, cancelar, recuoExtraEmDn);
                 if (rotas == null) continue;
                 var final = LocalEmAnalise.Fechar(local.Local, local.Verificacao, rotas, null, 0, par.chegada);
+                final.RecuoExtraEmDn = recuoExtraEmDn;
                 final.Simulacao = SimulacaoDoDesvio.De(final, entradas, curva);
                 var nova = new OpcaoDeTransicao(origens, anterior.Indice, final, entradas, curva);
                 if (!nova.Simulacao.ComConflito && nova.RebaixoMm <= anterior.RebaixoMm && compativel(nova)) return nova;
@@ -122,7 +142,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         private static Rota[] Montar(LocalDeShaft local, PrumadaDeEntrada[] prumadas, TuboDaDescida[] destinos,
             PavimentoLido piso, PassagemComercial[] testes, double curva, TuboDaDescida[] fila,
-            IReadOnlyList<TuboDaDescida> chegada, CancellationToken cancelar)
+            IReadOnlyList<TuboDaDescida> chegada, CancellationToken cancelar, int recuoExtraEmDn)
         {
             if (prumadas.Length != testes.Length || destinos.Length != testes.Length) return null;
             var rotas = new Rota[testes.Length];
@@ -134,10 +154,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
             {
                 if (i == testes.Length) return true;
                 var p = prumadas[i];
-                double recuo = testes.Length > 1 ? p.DnDoDesvioMm * (2 + testes.Length - i) : 0;
+                double recuo = testes.Length > 1 ? p.DnDoDesvioMm * (2 + testes.Length - i + recuoExtraEmDn) : 0;
                 foreach (var pontos in testes[i].Opcoes(p.Ponto, destinos[i].Centro, local.Direcao, recuo))
                 {
                     cancelar.ThrowIfCancellationRequested();
+                    if (recuoExtraEmDn > 0 && pontos.Count != 4) continue;
                     if (--tentativas < 0) return false;
                     var rota = testes[i].Conferir(pontos);
                     if (rota == null) continue;
@@ -152,7 +173,6 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     montados.RemoveAt(i);
                 }
                 return false;
-
             }
         }
     }

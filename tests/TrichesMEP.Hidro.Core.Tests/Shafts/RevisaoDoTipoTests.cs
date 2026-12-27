@@ -33,15 +33,25 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
         private static PredioEmTorre SemPartida => Torre.ComAreaSemTubo(Regiao(950, 0, 2800, 3000));
 
-        [Fact]
-        public void ReabreUmaMontagemComPartidaFixaEConfereOsEixosDoPlano()
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ReabrirMantemOsEixosDoPlanoEscolhido(bool refinar)
         {
-            var resultado = Analisar(Pedido(SemPartida));
+            var tipo = Pedido(SemPartida);
+            var existentes = tipo.Caminho.Pavimentos.Select(p => (IReadOnlyList<ShaftExistente>)Array.Empty<ShaftExistente>()).ToArray();
+            var inicial = new SessaoDeTransicoes().Planejar(tipo, existentes, null, 80, null, default);
+            var ajuste = inicial.Refinar(null, default);
+            var resultado = ajuste.Aplicar(refinar ? ajuste.Alteracoes : Array.Empty<AlteracaoDeShafts>());
             var opcao = Assert.Single(resultado.Plano.Escolhidas);
             var eixo = Assert.Single(opcao.Simulacao.Eixos);
             Assert.Same(opcao, resultado.Plano.Para(opcao.Origens.Single()));
-            Assert.Equal(0, eixo.ComplementoMm, 6);
-            Assert.Equal(eixo.PercursoMm, opcao.Local.ComprimentoMm.Value, 6);
+            if (refinar)
+            {
+                Assert.NotEmpty(ajuste.Alteracoes);
+                Assert.Equal(0, eixo.ComplementoMm, 6);
+                Assert.Equal(eixo.PercursoMm, opcao.Local.ComprimentoMm.Value, 6);
+            }
             var caminho = opcao.Local.Descida.Caminho;
             var pedido = new PedidoDeAnalise(caminho.Analisado.Pavimento, null,
                 new AlturasInformadas(2500, null, false, false), null, opcao.Prumadas,

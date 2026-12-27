@@ -15,6 +15,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private const double EncostoDoUsuarioMm = 300;
         internal const double ApoioEmbaixoMm = 100; // em cada direção, a partir da borda do shaft
         internal const double ParedeFinaMm = 60;
+        internal const string AvisoDeAbertura = "Abertura existente na laje. Confira se ela está livre.";
         internal const double RecuoDeContatoMm = 1; // encostar não é sobrepor
         // Mais perto que isto, duas posições são uma só: nenhuma delas bate no que limita a outra.
         internal const double MesmaPosicaoMm = RecuoDeContatoMm - Tolerancia;
@@ -122,6 +123,29 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal LocalDeShaft LerEnchimento(LocalDeShaft local) =>
             local.ComEntorno(EnchimentoDePilar.Ler(local, _pilares));
 
+        // Usa só as faces próximas e projeta nelas o centro dos vazios, sem gerar outra malha de rotas.
+        internal IEnumerable<LocalDeShaft> JuntoAosVazios(Ponto origem, double alcanceMm, IReadOnlyList<Ponto> centros,
+            DimensoesDoShaft dimensoes, double minimoMm)
+        {
+            foreach (var face in _facesDeSugestao)
+            {
+                if (face.Medir(origem, 2 * dimensoes.LarguraMm).DistanciaMm > alcanceMm) continue;
+                if (face.EhPilar)
+                    foreach (var lateral in face.Prolongamentos(dimensoes)) yield return LerEnchimento(lateral);
+                var tamanho = CantosDoTipo.Tamanhos(dimensoes, minimoMm, face.ComprimentoMm).FirstOrDefault();
+                if (tamanho == null) continue;
+                double meia = tamanho.LarguraMm / 2;
+                double limite = face.ComprimentoMm - meia;
+                var pontos = centros.Append(origem).Select(p => face.Medir(p, 0).AoLongoMm)
+                    .Select(s => Math.Max(meia, Math.Min(s, limite))).Append(meia).Append(limite);
+                foreach (double centro in pontos.Select(Medida.SemRuido).Distinct())
+                {
+                    if (Medida.Horizontal(origem, face.Em(centro, tamanho.ProfundidadeMm / 2)) <= alcanceMm)
+                        yield return NaFace(face, centro, tamanho, Recuos(face));
+                }
+            }
+        }
+
         private LocalDeShaft NaFace(FaceDeApoio face, double centro, DimensoesDoShaft tamanho, List<RecuoNaFace> recuos)
         {
             var local = face.Local(centro, tamanho, false);
@@ -206,7 +230,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>Só os motivos geométricos. As rotas e a queda são de quem analisa.</summary>
         public VerificacaoDoLocal Verificar(LocalDeShaft local) => Verificar(local, noTipo: false);
 
-        internal VerificacaoDoLocal VerificarNoTipo(LocalDeShaft local) => Verificar(local, noTipo: true);
+        internal VerificacaoDoLocal VerificarNoTipo(LocalDeShaft local, bool sugerirTamanho = true) =>
+            Verificar(local, noTipo: true, sugerirTamanho: sugerirTamanho);
 
         internal VerificacaoDoLocal VerificarNoPlano(LocalDeShaft local) => Verificar(local, noTipo: false, sugerirTamanho: false);
 
@@ -225,7 +250,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             }
             bool sobreALaje = _analisado.SobreOPiso(contato, aberturaConta: false);
             bool noContorno = sobreALaje || _analisado.SobreOPiso(contato, aberturaConta: true);
-            if (noContorno && !sobreALaje) avisos.Add("Abertura existente na laje. Confira se ela está livre.");
+            if (noContorno && !sobreALaje) avisos.Add(AvisoDeAbertura);
             // Só a que entra no shaft: o justo encosta na parede leve, e a mesma parede continua embaixo.
             Ponto[] descidaNoShaft = local.Recuado(RecuoDeContatoMm + Math.Max(0, avanco.NaLarguraMm),
                 RecuoDeContatoMm + Math.Max(0, avanco.NaProfundidadeMm));

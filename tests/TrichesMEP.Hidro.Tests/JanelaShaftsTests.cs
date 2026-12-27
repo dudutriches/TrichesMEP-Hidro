@@ -516,6 +516,34 @@ namespace TrichesMEP.Hidro.Tests
         });
 
         [Fact]
+        public void RefinarSoFicaDisponivelComPlanoValidoEAListaSobreviveAoCancelamento() => NaTorre(janela =>
+        {
+            PorAparelho(janela);
+            const string nome = "Refinar soluções";
+            var botao = janela.Botao(nome);
+            Assert.False(botao.IsVisible);
+            janela.Clicar(janela.Controle<CheckBox>(Planejar));
+            var estudo = JanelaDeRefinamentoDeShaftsTests.Propostas();
+            janela.Mostrar(estudo.Original);
+            Assert.True(botao.IsVisible && botao.IsEnabled);
+            janela.Clicar(nome);
+            Assert.Equal("Refinar", janela.Pedidos.Last());
+            janela.Selecionar(janela.Lista, 0);
+            Assert.True(janela.Estado.IniciarRefinamento());
+            janela.Chamar("MostrarEstado");
+            Assert.False(botao.IsEnabled);
+            Assert.True(janela.Estado.Cancelar());
+            janela.Estado.Terminar(false);
+            janela.Chamar("MostrarEstado");
+            Assert.True(botao.IsEnabled);
+            Assert.Same(estudo.Original.Locais[0], janela.Selecionados.Last());
+            janela.Mostrar(estudo.Aplicar(estudo.Alteracoes));
+            Assert.True(botao.IsEnabled);
+            janela.Clicar(janela.Controle<CheckBox>(Planejar));
+            Assert.False(botao.IsEnabled);
+        });
+
+        [Fact]
         public void AlturaVaziaNaoImpedeOTipo() => NaTorre(janela =>
         {
             PorAparelho(janela);

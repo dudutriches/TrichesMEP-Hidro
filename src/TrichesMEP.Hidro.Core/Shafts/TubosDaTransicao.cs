@@ -114,12 +114,18 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var alvo = resultado.Locais.FirstOrDefault(l => mesmaPlanta && l.Viavel && l.Descida?.ChegaAoFim == true &&
                 l.Descida.DeFora.Count == 0 && l.Local.Coincide(_sugestao.Local.Local.Retangulo));
             var linhas = resultado.Locais.ToList();
-            if (alvo != null && alvo.Verificacao.JaInserido == null && alvo.Simulacao != null &&
+            // A análise individual respeita a escolha de manter o traçado da grade.
+            if (!_sugestao.PlanoInicial && alvo != null && alvo.Verificacao.JaInserido == null && alvo.Simulacao != null &&
                 pedido.Prumadas.Count == Tubos.Count && Tubos.Zip(pedido.Prumadas, TransicaoCompartilhada.MesmoTubo).All(t => t))
             {
                 var atual = new OpcaoDeTransicao(_origens, Niveis.Analisado, alvo, pedido.Prumadas, pedido.DescidaDaCurvaMm);
                 var nova = MontagemDasTransicoes.Tentar(atual, resultado.AlturasDoAnalisado, pedido.DescidaDaCurvaMm,
                     cancelar, _ => true, fixarPartida: true);
+                // A vizinha que motivou o recuo não participa do cálculo isolado. Revalide os giros do plano.
+                if (nova != null && _sugestao.Local.RecuoExtraEmDn > 0)
+                    nova = MontagemDasTransicoes.Tentar(nova, resultado.AlturasDoAnalisado, pedido.DescidaDaCurvaMm,
+                        cancelar, v => MontagemDasTransicoes.MesmoTracado(_sugestao.Local, v.Local),
+                        fixarPartida: true, recuoExtraEmDn: _sugestao.Local.RecuoExtraEmDn) ?? nova;
                 if (nova != null) linhas[linhas.IndexOf(alvo)] = alvo = nova.Local;
             }
             string aviso = alvo == null

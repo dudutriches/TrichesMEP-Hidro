@@ -24,15 +24,31 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         internal bool Iniciar(Func<IProgress<double>, CancellationToken, ResultadoDaAnalise> conta, Action<ResultadoDaAnalise> guardar)
         {
             if (!_estado.Iniciar()) return false;
+            Rodar(conta, resultado =>
+            {
+                guardar(resultado);
+                _janela.MostrarResultado(resultado);
+                _janela.MostrarAlturas(resultado.AlturasDoAnalisado, resultado.AlturasDoAbaixo);
+            });
+            return true;
+        }
+
+        internal void Refinar(ResultadoDaAnalise plano, Action<RefinamentoDeShafts> comparar)
+        {
+            if (!plano.PodeRefinar || !_estado.IniciarRefinamento()) return;
+            Rodar(plano.Refinar, comparar);
+        }
+
+        private void Rodar<T>(Func<IProgress<double>, CancellationToken, T> conta, Action<T> mostrar) where T : class
+        {
             _corte = new CancellationTokenSource();
             CancellationToken cancelar = _corte.Token;
             Task.Run(() =>
             {
                 var (resultado, recusa) = Executar(conta, cancelar);
-                NaJanela(() => Voltar(resultado, recusa, guardar));
+                NaJanela(() => Voltar(resultado, recusa, mostrar));
             });
             _janela.MostrarEstado();
-            return true;
         }
 
         /// <summary>Só pede: quem libera a janela é a volta. O pedido repetido não faz nada.</summary>
@@ -52,16 +68,18 @@ namespace TrichesMEP.Hidro.Revit.Shafts
 
         void IProgress<double>.Report(double fracao) => NaJanela(() => { if (!_encerrado) _janela.MostrarProgresso(fracao); });
 
-        private (ResultadoDaAnalise Resultado, string Recusa) Executar(Func<IProgress<double>, CancellationToken, ResultadoDaAnalise> conta,
-            CancellationToken cancelar)
+        private (T Resultado, string Recusa) Executar<T>(Func<IProgress<double>, CancellationToken, T> conta,
+            CancellationToken cancelar) where T : class
         {
             var relogio = Stopwatch.StartNew();
             try
             {
-                ResultadoDaAnalise resultado = conta(this, cancelar);
-                Log.Info($"Analisar Shafts: análise em {relogio.ElapsedMilliseconds} ms; " +
-                    $"locais={resultado.Locais.Count}, descartados={resultado.Descartados.Count}, " +
-                    $"pendências={resultado.Pendencias.Count}.");
+                T resultado = conta(this, cancelar);
+                if (resultado is ResultadoDaAnalise analise)
+                    Log.Info($"Analisar Shafts: análise em {relogio.ElapsedMilliseconds} ms; " +
+                        $"locais={analise.Locais.Count}, descartados={analise.Descartados.Count}, " +
+                        $"pendências={analise.Pendencias.Count}.");
+                else Log.Info($"Analisar Shafts: refinamento em {relogio.ElapsedMilliseconds} ms.");
                 return (resultado, null);
             }
             catch (OperationCanceledException)
@@ -82,21 +100,17 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         }
 
         // O estado muda primeiro: fora de um resultado, a janela esvazia a lista a cada vez que o mostra.
-        private void Voltar(ResultadoDaAnalise resultado, string recusa, Action<ResultadoDaAnalise> guardar)
+        private void Voltar<T>(T resultado, string recusa, Action<T> mostrar) where T : class
         {
             _corte.Dispose();
             _corte = null;
             if (_encerrado) return;
             bool cancelado = _estado.Fase == FaseDaAnalise.Cancelando;
+            bool refinando = _estado.Refinando;
             _estado.Terminar(resultado != null);
-            if (cancelado || resultado == null) _janela.MostrarEstado();
-            else
-            {
-                guardar(resultado);
-                _janela.MostrarResultado(resultado);
-                _janela.MostrarAlturas(resultado.AlturasDoAnalisado, resultado.AlturasDoAbaixo);
-            }
+            if (cancelado || resultado == null || refinando) _janela.MostrarEstado();
             _janela.MostrarMensagem(cancelado ? null : recusa);
+            if (!cancelado && resultado != null && (!refinando || _estado.PodeInserir)) mostrar(resultado);
         }
 
         // Uma exceção daqui subiria pelo laço de mensagens do Revit.

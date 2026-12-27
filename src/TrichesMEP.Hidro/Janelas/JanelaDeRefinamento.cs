@@ -1,0 +1,129 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using TrichesMEP.Hidro.Core.Shafts;
+
+namespace TrichesMEP.Hidro.Janelas
+{
+    internal sealed class JanelaDeRefinamento : Window
+    {
+        internal ResultadoDaAnalise Escolhido { get; private set; }
+
+        internal JanelaDeRefinamento(RefinamentoDeShafts refinamento) : this(refinamento, refinamento.Original) { }
+
+        internal JanelaDeRefinamento(RefinamentoDeShafts refinamento, ResultadoDaAnalise atual)
+        {
+            Title = "Refinar soluções";
+            Width = Math.Min(800, SystemParameters.WorkArea.Width);
+            Height = Math.Min(720, SystemParameters.WorkArea.Height);
+            MinWidth = Math.Min(460, Width);
+            MinHeight = Math.Min(400, Height);
+            WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            WindowStyle = WindowStyle.ToolWindow;
+            ShowInTaskbar = false;
+            UseLayoutRounding = true;
+            FontFamily = FonteDasJanelas.Familia;
+            FontSize = 13;
+
+            var anteriores = new HashSet<AlteracaoDeShafts>(atual.AlteracoesAceitas);
+            var opcoes = new List<CheckBox>();
+            var resumo = BlocoDeTexto.Normal();
+            var aplicar = new Button { Content = "Aplicar seleção", Style = BotoesDasJanelas.Primario, IsDefault = true };
+            var cancelar = new Button { Content = "Cancelar", Style = BotoesDasJanelas.Secundario, IsCancel = true,
+                Margin = new Thickness(0, 0, 8, 0) };
+            var previa = atual;
+            bool emLote = false;
+
+            void Atualizar()
+            {
+                if (emLote) return;
+                var aceitas = refinamento.Alteracoes.Where((_, i) => opcoes[i].IsChecked == true).ToList();
+                bool mudou = !anteriores.SetEquals(aceitas);
+                previa = mudou ? refinamento.Aplicar(aceitas) : atual;
+                aplicar.IsEnabled = mudou;
+                BlocoDeTexto.Anunciar(resumo, $"Propostas marcadas · {aceitas.Count} de {opcoes.Count}. {previa.Plano.Resumo}");
+            }
+
+            void MarcarTodas(bool marcar)
+            {
+                emLote = true;
+                foreach (var opcao in opcoes) opcao.IsChecked = marcar;
+                emLote = false;
+                Atualizar();
+            }
+
+            var painel = new Grid { Margin = new Thickness(18) };
+            painel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            painel.RowDefinitions.Add(new RowDefinition());
+            painel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var cabecalho = new StackPanel();
+            cabecalho.Children.Add(BlocoDeTexto.Normal("Marque as propostas que deseja aceitar. As demais mantêm a solução original."));
+            var botoes = new WrapPanel { Margin = new Thickness(0, 10, 0, 4) };
+            var todas = GrupoDeEscolha.BotaoPequeno("Marcar todas", () => MarcarTodas(true));
+            todas.Margin = new Thickness(0, 0, 8, 0);
+            botoes.Children.Add(todas);
+            botoes.Children.Add(GrupoDeEscolha.BotaoPequeno("Desmarcar todas", () => MarcarTodas(false)));
+            cabecalho.Children.Add(botoes);
+            painel.Children.Add(cabecalho);
+
+            var lista = new StackPanel { Margin = new Thickness(0, 0, 10, 0) };
+            foreach (var proposta in refinamento.Alteracoes)
+            {
+                var nome = BlocoDeTexto.Titulo(proposta.Nome);
+                nome.Margin = new Thickness(4, 0, 0, 0);
+                var caixa = new CheckBox { Content = nome, IsChecked = anteriores.Contains(proposta),
+                    HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center };
+                AutomationProperties.SetName(caixa, "Aceitar " + proposta.Nome);
+                AutomationProperties.SetHelpText(caixa, $"Antes, {proposta.Antes} Depois, {proposta.Depois} {proposta.Motivo}");
+                caixa.Checked += (_, __) => Atualizar();
+                caixa.Unchecked += (_, __) => Atualizar();
+                opcoes.Add(caixa);
+                lista.Children.Add(Comparacao(proposta, caixa));
+            }
+            var rolagem = new ScrollViewer { Content = lista, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+            AutomationProperties.SetName(rolagem, "Propostas de refinamento");
+            Grid.SetRow(rolagem, 1);
+            painel.Children.Add(rolagem);
+
+            var rodape = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
+            rodape.Children.Add(resumo);
+            var acoes = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
+            acoes.Children.Add(cancelar);
+            acoes.Children.Add(aplicar);
+            rodape.Children.Add(acoes);
+            Grid.SetRow(rodape, 2);
+            painel.Children.Add(rodape);
+            Content = painel;
+            aplicar.Click += (_, __) => { Escolhido = previa; DialogResult = true; };
+            Atualizar();
+        }
+
+        private static Border Comparacao(AlteracaoDeShafts proposta, CheckBox caixa)
+        {
+            var grupo = new StackPanel();
+            grupo.Children.Add(caixa);
+            var colunas = new Grid { Margin = new Thickness(20, 0, 0, 8) };
+            void Coluna(string titulo, string texto)
+            {
+                var coluna = new StackPanel { Margin = new Thickness(0, 0, 12, 0) };
+                coluna.Children.Add(BlocoDeTexto.Titulo(titulo));
+                coluna.Children.Add(BlocoDeTexto.Normal(texto));
+                Grid.SetColumn(coluna, colunas.ColumnDefinitions.Count);
+                colunas.ColumnDefinitions.Add(new ColumnDefinition());
+                colunas.Children.Add(coluna);
+            }
+            Coluna("Antes", proposta.Antes);
+            Coluna("Depois", proposta.Depois);
+            grupo.Children.Add(colunas);
+            var motivo = BlocoDeTexto.Nota(proposta.Motivo);
+            motivo.Margin = new Thickness(20, 0, 0, 0);
+            grupo.Children.Add(motivo);
+            return new Border { Child = grupo, Padding = new Thickness(0, 12, 0, 12),
+                BorderThickness = new Thickness(0, 0, 0, 1), BorderBrush = SystemColors.ControlDarkBrush };
+        }
+    }
+}

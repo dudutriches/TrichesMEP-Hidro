@@ -12,6 +12,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public bool PodeAnalisar =>
             Fase == FaseDaAnalise.SemResultado || Fase == FaseDaAnalise.ComResultado || Fase == FaseDaAnalise.Desatualizada;
         public bool PodeInserir => Fase == FaseDaAnalise.ComResultado;
+        public bool Refinando { get; private set; }
+
+        /// <summary>Conserva o plano na janela até que o usuário aceite uma proposta.</summary>
+        public bool IniciarRefinamento()
+        {
+            if (!PodeInserir || !Iniciar()) return false;
+            Refinando = true;
+            return true;
+        }
 
         /// <summary>Falso, sem mudar nada, com cálculo em curso ou sessão encerrada.</summary>
         public bool Iniciar()
@@ -35,15 +44,16 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public void Mudou()
         {
             if (Fase == FaseDaAnalise.ComResultado) Fase = FaseDaAnalise.Desatualizada;
-            if (Fase == FaseDaAnalise.Calculando) _mudouNoCalculo = true;
+            if (Fase == FaseDaAnalise.Calculando || Refinando) _mudouNoCalculo = true;
         }
 
         /// <summary>A volta do cálculo. O resultado que chega depois do cancelamento não vale.</summary>
         public void Terminar(bool comResultado)
         {
             if (Fase != FaseDaAnalise.Calculando && Fase != FaseDaAnalise.Cancelando) return;
-            if (!comResultado || Fase == FaseDaAnalise.Cancelando) Fase = FaseDaAnalise.SemResultado;
+            if (!Refinando && (!comResultado || Fase == FaseDaAnalise.Cancelando)) Fase = FaseDaAnalise.SemResultado;
             else Fase = _mudouNoCalculo ? FaseDaAnalise.Desatualizada : FaseDaAnalise.ComResultado;
+            Refinando = false;
         }
 
         /// <summary>Ao seguir para outro pavimento, a lista do anterior deixa de servir até para consulta.</summary>
@@ -52,6 +62,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (PodeAnalisar) Fase = FaseDaAnalise.SemResultado;
         }
 
-        public void Encerrar() => Fase = FaseDaAnalise.Encerrada;
+        public void Encerrar()
+        {
+            Refinando = false;
+            Fase = FaseDaAnalise.Encerrada;
+        }
     }
 }
