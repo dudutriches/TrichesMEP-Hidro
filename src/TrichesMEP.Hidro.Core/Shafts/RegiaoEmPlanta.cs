@@ -10,11 +10,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
     public sealed class RegiaoEmPlanta
     {
         private readonly Ponto _minimo, _maximo;
+        private readonly IndiceEmPlanta<IReadOnlyList<Ponto>> _furos;
 
         public RegiaoEmPlanta(IReadOnlyList<Ponto> contorno, IReadOnlyList<IReadOnlyList<Ponto>> furos = null)
         {
             Contorno = Copiar(contorno, nameof(contorno));
             Furos = (furos ?? Array.Empty<IReadOnlyList<Ponto>>()).Select(f => Copiar(f, nameof(furos))).ToList().AsReadOnly();
+            if (Furos.Count > 0) _furos = new IndiceEmPlanta<IReadOnlyList<Ponto>>(Furos, f => f, PavimentoLido.ForroOuPisoProximoMm);
             _minimo = new Ponto(Contorno.Min(p => p.X), Contorno.Min(p => p.Y), 0);
             _maximo = new Ponto(Contorno.Max(p => p.X), Contorno.Max(p => p.Y), 0);
         }
@@ -27,7 +29,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
             Furos.Append(Contorno).SelectMany(borda => borda.Select((quina, i) => (quina, borda[(i + 1) % borda.Count])));
 
         /// <summary>Dentro do contorno e fora dos furos.</summary>
-        public bool Contem(Ponto ponto) => ContemNoContorno(ponto) && !Furos.Any(f => ContornoImplantacao.Interior(ponto, f));
+        public bool Contem(Ponto ponto)
+        {
+            if (!ContemNoContorno(ponto)) return false;
+            if (_furos != null)
+                foreach (var furo in _furos.PertoDe(ponto))
+                    if (ContornoImplantacao.Interior(ponto, furo)) return false;
+            return true;
+        }
 
         /// <summary>Dentro do contorno, mesmo num furo.</summary>
         public bool ContemNoContorno(Ponto ponto) => ContornoImplantacao.Interior(ponto, Contorno);
@@ -76,8 +85,17 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         /// <summary>A região contém o ponto ou fica a menos de <paramref name="alcanceMm"/> dele. A caixa envolvente recusa
         /// antes porque a grade de rotas faz esta pergunta para cada elemento em dezenas de milhares de células.</summary>
-        public bool Cobre(Ponto ponto, double alcanceMm) => NaCaixa(ponto, alcanceMm) &&
-            (alcanceMm > 0 ? DistanciaMm(ponto) < alcanceMm : Contem(ponto)); // a distância já é zero dentro da região
+        public bool Cobre(Ponto ponto, double alcanceMm)
+        {
+            if (!NaCaixa(ponto, alcanceMm)) return false;
+            if (Contem(ponto)) return true;
+            if (alcanceMm <= 0) return false;
+            if (AteABordaMm(ponto, Contorno) < alcanceMm) return true;
+            if (_furos != null)
+                foreach (var furo in _furos.PertoDe(ponto, alcanceMm))
+                    if (AteABordaMm(ponto, furo) < alcanceMm) return true;
+            return false;
+        }
 
         /// <summary>Algum ponto do segmento fica a menos de <paramref name="alcanceMm"/> da região.</summary>
         public bool Cobre(Ponto de, Ponto ate, double alcanceMm) =>
@@ -147,8 +165,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private double AteABordaMm(Ponto ponto, bool comFuros)
         {
             double menorMm = AteABordaMm(ponto, Contorno);
-            if (comFuros)
-                foreach (var furo in Furos) menorMm = Math.Min(menorMm, AteABordaMm(ponto, furo));
+            if (comFuros && _furos != null)
+            {
+                var perto = _furos.PertoDe(ponto);
+                foreach (var furo in perto) menorMm = Math.Min(menorMm, AteABordaMm(ponto, furo));
+                // Só dá para descartar os demais se a distância já couber na margem indexada.
+                if (menorMm > PavimentoLido.ForroOuPisoProximoMm && perto.Count < Furos.Count)
+                    foreach (var furo in Furos) menorMm = Math.Min(menorMm, AteABordaMm(ponto, furo));
+            }
             return menorMm;
         }
 

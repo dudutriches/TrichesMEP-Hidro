@@ -33,6 +33,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private readonly Dictionary<int, string[]> _vigas = new Dictionary<int, string[]>();
         private readonly Dictionary<int, List<Prisma>> _paredes = new Dictionary<int, List<Prisma>>();
         private readonly QuinasNoPasso _quinas;
+        private const int MaximoDeLocaisGuardados = 2048, MaximoDeCelulasPorLocal = 64;
+        private readonly Dictionary<(Ponto, Ponto, Ponto, Ponto, Ponto, Ponto, Ponto, double, double), Lazy<PontasNoShaft>> _pontas = new();
 
         /// <param name="prumadas">Centro da área coberta: a grade vai até 100 m delas.</param>
         /// <param name="rebaixoDoForroMm">Quanto o forro fica abaixo do das alturas, no pavimento inteiro.</param>
@@ -64,20 +66,43 @@ namespace TrichesMEP.Hidro.Core.Shafts
             _aoLadoDaDiagonal = DoTubo.AlcanceMm >= DiagonalMm / 2 ? _noPredio : _livre;
             _eixoMinimoMm = new double[_livre.Length]; _eixoMaximoMm = new double[_livre.Length];
 
-            var avaliada = new bool[_livre.Length];
-            // Um elemento por vez, porque entre o prédio e o elemento perdido não há o que avaliar.
+            var avaliar = new bool[_livre.Length];
+            // As caixas de cobertura podem se sobrepor. Marca primeiro para avaliar cada centro uma única vez.
             foreach (Prisma elemento in cobertura)
                 foreach (int celula in NaCaixa(elemento.Regiao.Contorno, PavimentoLido.ForroOuPisoProximoMm))
-                {
-                    if (!avaliada[celula]) Avaliar(celula);
-                    avaliada[celula] = true;
-                }
+                    avaliar[celula] = true;
+            const int bloco = 2048;
+            CalculoEmParalelo.Para((avaliar.Length + bloco - 1) / bloco, default, i =>
+            {
+                int limite = Math.Min((i + 1) * bloco, avaliar.Length);
+                for (int j = i * bloco; j < limite; j++)
+                    if (avaliar[j]) Avaliar(j);
+            });
             IndexarParedes();
             _quinas = new QuinasNoPasso(this);
         }
 
         internal int Celulas => _livre.Length;
         internal ObstaculosDoTubo DoTubo { get; }
+
+        // Prumadas diferentes consultam a mesma ponta. A grade já fixa diâmetro, obstáculos e rebaixo.
+        // Não arredondar a geometria: uma diferença pequena junto à viga pode mudar a queda disponível.
+        internal PontasNoShaft PontasEm(RegiaoEmPlanta shaft, Ponto centro, LugaresDoTubo lugares, double declividade, int celulas)
+        {
+            PontasNoShaft Criar(bool guardar) => new PontasNoShaft(this, shaft, centro, lugares, declividade, guardar);
+            var cantos = shaft.Contorno;
+            if (cantos.Count != 4 || celulas > MaximoDeCelulasPorLocal) return Criar(false);
+            var chave = (centro, cantos[0], cantos[1], cantos[2], cantos[3], lugares.Primeiro, lugares.Ultimo,
+                lugares.AteABordaMm, declividade);
+            Lazy<PontasNoShaft> pontas;
+            lock (_pontas)
+            {
+                if (!_pontas.TryGetValue(chave, out pontas) && _pontas.Count < MaximoDeLocaisGuardados)
+                    _pontas[chave] = pontas = new Lazy<PontasNoShaft>(() => Criar(true));
+            }
+            return pontas?.Value ?? Criar(false);
+        }
+
         /// <summary>A passagem mais estreita que a grade sempre vê para o desvio, DN 100 ou maior, em qualquer giro: o tubo com a folga dos
         /// dois lados e uma célula, para algum centro cair nela.</summary>
         internal double PassagemGarantidaMm => 2 * DoTubo.AlcanceMm + LadoMm;
@@ -176,7 +201,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             _noPredio[celula] = DoTubo.SobOTeto(centro);
             if (!_noPredio[celula] || !DoTubo.TentarEixo(centro, out double minimoMm, out double maximoMm, out string[] vigas)) return;
             _livre[celula] = true; _eixoMinimoMm[celula] = minimoMm; _eixoMaximoMm[celula] = maximoMm;
-            if (vigas.Length > 0) _vigas[celula] = vigas;
+            if (vigas.Length > 0) lock (_vigas) _vigas[celula] = vigas;
         }
 
         // Cada parede visita só as células ao alcance dela, na mesma ordem em que a rota lê as travessias.

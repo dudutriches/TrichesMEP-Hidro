@@ -1,0 +1,107 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using TrichesMEP.Hidro.Core.Geometria;
+
+namespace TrichesMEP.Hidro.Core.Shafts
+{
+    /// <summary>Guarda apenas os desvios da última análise concluída na janela. O tipo e a seleção das
+    /// combinações são sempre refeitos, inclusive quando só mudou um ponto manual.</summary>
+    public sealed class SessaoDeTransicoes
+    {
+        private IReadOnlyList<DesviosCalculados> _anteriores = Array.Empty<DesviosCalculados>();
+
+        public ResultadoDaAnalise Executar(PedidoPorAparelho pedido,
+            IReadOnlyList<IReadOnlyList<ShaftExistente>> existentes, double? declividade, double curvaMm,
+            IProgress<double> progresso, CancellationToken cancelar)
+        {
+            var rodada = new RodadaDeTransicoes(_anteriores);
+            var resultado = AnaliseDasTransicoes.Calcular(pedido, existentes, declividade, curvaMm, progresso, cancelar, rodada);
+            cancelar.ThrowIfCancellationRequested();
+            _anteriores = rodada.Concluidos;
+            return resultado;
+        }
+    }
+
+    internal sealed class RodadaDeTransicoes
+    {
+        internal RodadaDeTransicoes(IReadOnlyList<DesviosCalculados> anteriores) => Anteriores = anteriores;
+        internal IReadOnlyList<DesviosCalculados> Anteriores { get; }
+        internal List<DesviosCalculados> Concluidos { get; } = new();
+        private int _vagas = 20000;
+
+        internal void Guardar(DesviosCalculados grupo)
+        {
+            // Limita o que fica entre duas análises em torres grandes. O excedente continua no cálculo.
+            int quantidade = grupo.Candidatos?.Count ?? 0;
+            if (quantidade > _vagas) grupo.Candidatos = null;
+            else _vagas -= quantidade;
+            Concluidos.Add(grupo);
+        }
+
+        // O último nível visitado é o primeiro na descida. A revisão do tipo pode voltar a ele.
+        private int _indice = -1;
+        private GradesDaTransicao _grades;
+        internal GradesDaTransicao NoNivel(int indice, CaminhoDaDescida caminho, AlturasInformadas alturas, double curva)
+        {
+            if (indice != _indice)
+            {
+                _grades = new GradesDaTransicao(caminho, alturas, curva);
+                _indice = indice;
+            }
+            return _grades;
+        }
+    }
+
+    // Uma entrada por grupo. Não retém a grade de busca, as rotas descartadas ou o documento do Revit.
+    internal sealed class DesviosCalculados
+    {
+        private readonly PedidoDeAnalise _pedido;
+        private readonly IReadOnlyList<Ponto> _eixos;
+        internal IReadOnlyList<LocalAnalisado> Locais { get; }
+        internal IReadOnlyList<string> Pendencias { get; }
+
+        internal IReadOnlyList<(LocalDeShaft Local, VerificacaoDoLocal Verificacao)> Candidatos { get; set; }
+
+        internal DesviosCalculados(PedidoDeAnalise pedido, IReadOnlyList<Ponto> eixos, GradesDaTransicao grades,
+            IReadOnlyList<DesviosCalculados> anteriores, CancellationToken cancelar)
+        {
+            _pedido = pedido;
+            _eixos = eixos;
+            var anterior = anteriores.FirstOrDefault(a => a.MesmaPlanta(pedido, eixos));
+            Candidatos = anterior?.Candidatos;
+            if (anterior != null && anterior._pedido.DescidaDaCurvaMm == pedido.DescidaDaCurvaMm &&
+                anterior._pedido.AlturasDoAnalisado.PeDireitoMm == pedido.AlturasDoAnalisado.PeDireitoMm)
+            {
+                Locais = anterior.Locais;
+                Pendencias = anterior.Pendencias;
+                return;
+            }
+            var resultado = AnaliseDeShafts.Executar(pedido, null, cancelar, eixos, grades, grupo: this);
+            Locais = resultado.Locais;
+            Pendencias = resultado.Pendencias;
+        }
+
+        private bool MesmaPlanta(PedidoDeAnalise novo, IReadOnlyList<Ponto> eixos)
+        {
+            if (_pedido.Analisado != novo.Analisado ||
+                !_pedido.Prumadas.Select(Dados).SequenceEqual(novo.Prumadas.Select(Dados)) ||
+                !_eixos.SequenceEqual(eixos) || !_pedido.AreasSemTubo.SequenceEqual(novo.AreasSemTubo)) return false;
+            var a = _pedido.Descida;
+            var b = novo.Descida;
+            return a.Saida.NoSolo == b.Saida.NoSolo && a.Saida.NivelMm == b.Saida.NivelMm &&
+                a.Saida.Pavimento == b.Saida.Pavimento && MesmoPiso(a.Analisado, b.Analisado) &&
+                a.Pavimentos.Count == b.Pavimentos.Count && a.Pavimentos.Zip(b.Pavimentos, MesmoPiso).All(igual => igual) &&
+                _pedido.Existentes.Count == novo.Existentes.Count && _pedido.Existentes.Zip(novo.Existentes,
+                    (x, y) => x.Situacao == y.Situacao && x.Codigo == y.Codigo && x.Retangulo.SequenceEqual(y.Retangulo)).All(igual => igual);
+        }
+
+        private static (string, RedeDaPrumada, Ponto, double, double, double) Dados(PrumadaDeEntrada p) =>
+            (p.Nome, p.Rede, p.Ponto, p.DnMm, p.DiametroExternoDoDesvioMm, p.DeclividadePercentual);
+
+        private static bool MesmoPiso(PavimentoDaDescida a, PavimentoDaDescida b) => a.Pavimento == b.Pavimento &&
+            a.Nome == b.Nome && a.AreasSemShaft.SequenceEqual(b.AreasSemShaft) && a.Vagas.SequenceEqual(b.Vagas) &&
+            a.Pecas.SequenceEqual(b.Pecas);
+    }
+}

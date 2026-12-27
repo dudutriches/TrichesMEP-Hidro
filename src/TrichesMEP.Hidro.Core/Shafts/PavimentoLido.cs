@@ -23,7 +23,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private const double LongeDaLajeMm = 500; // até aqui, o forro só passa um pouco da borda da laje
         private const double FundoDaJanelaMm = 100; // acima do nível; mais baixo que isto, o vão é de porta
 
-        private readonly IReadOnlyList<Prisma> _coberturaDoPiso;
+        private readonly IndiceEmPlanta<Prisma> _tetoPerto, _pisoPerto;
+        private readonly Lazy<(double, IReadOnlyList<string>)> _forroSemLaje;
 
         public PavimentoLido(double nivelMm, double nivelAcimaMm, IReadOnlyList<Prisma> elementos)
         {
@@ -43,7 +44,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
             Apoios = Filtrar(e => ChegaAoPiso(e) && ChegaAoTeto(e), CategoriaDoPrisma.Pilar,
                 CategoriaDoPrisma.ParedeEstrutural, CategoriaDoPrisma.ParedeLeve);
             CoberturaDoTeto = Cobertura(LajesDoTeto, VigasDoTeto, Da(CategoriaDoPrisma.Piso, CategoriaDoPrisma.Forro));
-            _coberturaDoPiso = Cobertura(LajesDoPiso, VigasDoPiso, Da(CategoriaDoPrisma.Piso));
+            _tetoPerto = new IndiceEmPlanta<Prisma>(CoberturaDoTeto, e => e.Regiao.Contorno, ForroOuPisoProximoMm + Medida.Epsilon);
+            _pisoPerto = new IndiceEmPlanta<Prisma>(Cobertura(LajesDoPiso, VigasDoPiso, Da(CategoriaDoPrisma.Piso)),
+                e => e.Regiao.Contorno, ForroOuPisoProximoMm + Medida.Epsilon);
+            _forroSemLaje = new Lazy<(double, IReadOnlyList<string>)>(MedirForroSemLaje);
             ArquiteturaLida = Da(CategoriaDoPrisma.ParedeLeve, CategoriaDoPrisma.PortaOuJanela, CategoriaDoPrisma.Forro).Count > 0;
             EstruturaLida = VigasDoPiso.Count > 0 || VigasNoMeio.Count > 0 || Da(CategoriaDoPrisma.ParedeEstrutural).Count > 0 ||
                 LajesDoPiso.Any(l => l.Categoria == CategoriaDoPrisma.Laje);
@@ -86,24 +90,26 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         /// <summary>O ponto está sob o edifício. Sem laje do teto lida, o edifício é onde há piso acabado ou forro; sem nenhum
         /// deles, vale para qualquer ponto.</summary>
-        public bool SobOTeto(Ponto ponto) => NoEdificio(ponto, 0, LajesDoTeto, CoberturaDoTeto, aberturaConta: true);
+        public bool SobOTeto(Ponto ponto) => NoEdificio(ponto, 0, LajesDoTeto, _tetoPerto, aberturaConta: true);
 
         /// <summary>A mesma pergunta, para o retângulo inteiro.</summary>
         internal bool SobOTeto(IReadOnlyList<Ponto> retangulo) => Inteiro(retangulo,
-            (centro, raioMm) => NoEdificio(centro, raioMm, LajesDoTeto, CoberturaDoTeto, aberturaConta: true));
+            (centro, raioMm) => NoEdificio(centro, raioMm, LajesDoTeto, _tetoPerto, aberturaConta: true));
 
         /// <summary>O ponto está sobre a laje do pavimento. Sem laje do piso lida, vale o piso acabado; sem ele, qualquer
         /// ponto.</summary>
-        public bool SobreOPiso(Ponto ponto) => NoEdificio(ponto, 0, LajesDoPiso, _coberturaDoPiso, aberturaConta: true);
+        public bool SobreOPiso(Ponto ponto) => NoEdificio(ponto, 0, LajesDoPiso, _pisoPerto, aberturaConta: true);
 
         /// <summary>A mesma pergunta, para o retângulo inteiro.</summary>
         /// <param name="aberturaConta">Falso para a abertura da laje contar como fora dela.</param>
         internal bool SobreOPiso(IReadOnlyList<Ponto> retangulo, bool aberturaConta) => Inteiro(retangulo,
-            (centro, raioMm) => NoEdificio(centro, raioMm, LajesDoPiso, _coberturaDoPiso, aberturaConta));
+            (centro, raioMm) => NoEdificio(centro, raioMm, LajesDoPiso, _pisoPerto, aberturaConta));
 
         /// <summary>O forro a mais de 500 mm de toda laje e viga do teto, dentro da envoltória das lajes: ali a laje pode ter ficado
         /// fora da leitura. A abertura tem laje. Vazio sem nenhuma laje do teto, que é outra pendência.</summary>
-        public (double AreaM2, IReadOnlyList<string> Forros) ForroSemLaje()
+        public (double AreaM2, IReadOnlyList<string> Forros) ForroSemLaje() => _forroSemLaje.Value;
+
+        private (double AreaM2, IReadOnlyList<string> Forros) MedirForroSemLaje()
         {
             const double ladoMm = AlturasDoPavimento.CelulaDaGradeMm;
             if (LajesDoTeto.Count == 0) return (0, Array.Empty<string>());
@@ -151,13 +157,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         // O círculo fica todo num elemento, com a faixa em volta dele; com raio zero, é a pergunta de um ponto. A abertura fica dentro
         // do edifício. A viga e o vão estreito também, porque a laje pode vir em painéis entre vigas.
-        private static bool NoEdificio(Ponto centro, double raioMm, IReadOnlyList<Prisma> lajes, IReadOnlyList<Prisma> cobertura,
+        private static bool NoEdificio(Ponto centro, double raioMm, IReadOnlyList<Prisma> lajes, IndiceEmPlanta<Prisma> cobertura,
             bool aberturaConta)
         {
             if (lajes.Count == 0)
-                return cobertura.Count == 0 || cobertura.Any(e =>
+                return cobertura.Vazio || cobertura.PertoDe(centro).Any(e =>
                     e.Regiao.CobreCirculo(centro, raioMm, ForroOuPisoProximoMm + Medida.Epsilon, furoConta: false));
-            return cobertura.Any(e => e.Categoria is CategoriaDoPrisma.Laje or CategoriaDoPrisma.LajeSuposta
+            return cobertura.PertoDe(centro).Any(e => e.Categoria is CategoriaDoPrisma.Laje or CategoriaDoPrisma.LajeSuposta
                 ? e.Regiao.CobreCirculo(centro, raioMm, VaoEntrePaineisMm, furoConta: true) &&
                     (aberturaConta || !e.Regiao.FuroNoCirculo(centro, raioMm))
                 : e.Regiao.CobreCirculo(centro, raioMm, VaoEntrePaineisMm, furoConta: false));

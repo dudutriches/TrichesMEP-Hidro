@@ -19,19 +19,20 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var tubo = new PrumadaDeEntrada("Esgoto", RedeDaPrumada.Esgoto, default, 100, TuboPedido.ExternoDoDn100Mm, null);
             var gerador = new GeradorDeCandidatos(analisado.Pavimento, null, false, analisado.AreasSemShaft,
                 Array.Empty<ShaftExistente>(), new[] { tubo }, analisado.Pecas);
-            opcoes = new List<LugaresDoAparelho>();
             var avisos = pedido.AvisosDaLeitura.Concat(AnaliseDeShafts.AvisosDaDescida(pedido.Caminho)).ToList();
             if (pedido.Caminho.AreasSemTubo.Count == 0)
                 avisos.Add("Nenhuma área sem tubo foi marcada: um lugar pode descer por dentro de elevador, antecâmara ou duto. Marque-os em Sem shaft e sem tubo.");
             if (andar.Aparelhos.Count == 0)
                 avisos.Add("Nenhum chuveiro, pia, tanque nem lavadora foi lido neste pavimento. Escolha o tipo em Aparelhos e use Clicar aparelho.");
             int feitos = 0;
-            foreach (var aparelho in andar.Aparelhos)
+            var porAparelho = new LugaresDoAparelho[andar.Aparelhos.Count];
+            CalculoEmParalelo.Para(porAparelho.Length, cancelar, i =>
             {
-                cancelar.ThrowIfCancellationRequested();
-                opcoes.Add(new LugaresDoAparelho(pedido, andar, aparelho, gerador, cancelar));
-                progresso?.Report((double)++feitos / (2 * andar.Aparelhos.Count));
-            }
+                porAparelho[i] = new LugaresDoAparelho(pedido, andar, andar.Aparelhos[i], gerador, cancelar);
+                lock (porAparelho) progresso?.Report((double)++feitos / (2 * andar.Aparelhos.Count));
+            });
+            // As reservas de um aparelho influem nos seguintes. Esta parte mantém a ordem original.
+            opcoes = porAparelho.ToList();
             var linhas = new LinhasDoTipo(pedido);
             var meus = linhas.MeusPontos(gerador, cancelar).ToList();
             var reservas = opcoes.Where(o => o.Primeiro != null).Select(o => o.Primeiro.Local)

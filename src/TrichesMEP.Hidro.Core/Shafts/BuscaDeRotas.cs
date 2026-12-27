@@ -15,6 +15,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private const double DegrauDaSobraMm = 10;
         private const double RebaixoPorMetroMm = 20; // o que cada metro a mais de rota tem de poupar do forro
         private const int TiradasPorConferencia = 4096;
+        private const int ChegadasRecentes = 1024;
 
         private readonly GradeDeRotas _grade;
         private readonly double _declividadePercentual;
@@ -71,6 +72,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// uma, vale a mais distante. Zero na busca do destino.</summary>
         public double DaPrumadaAPartidaMm { get; }
         internal double PassagemGarantidaMm => _grade.PassagemGarantidaMm;
+        // Estimativa dos vetores que ficariam vivos para a busca de um par no mesmo nível.
+        internal long BytesDosVetores => 5L * _grade.Celulas + 48L * _chegadas.Capacity + 4L * _anteriorNaCelula.Capacity;
 
         // A busca que parte do destino anda de trás para a frente: o tubo sai do local consultado e escoa até a partida.
         private bool ContraOEscoamento => !_prumada.HasValue;
@@ -111,12 +114,17 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private ResultadoDaBusca Ate(IReadOnlyList<Ponto> retanguloDoShaft, Ponto centroDoShaft, LugaresDoTubo lugares)
         {
             var shaft = new RegiaoEmPlanta(retanguloDoShaft);
-            var noShaft = new PontasNoShaft(_grade, shaft, centroDoShaft, lugares, _declividadePercentual);
+            PontasNoShaft noShaft = null;
             var viaveis = new List<(int Chegada, PontaDaRota Ponta, double SobraMm, double AoCentroMm)>();
             bool ligada = false;
-            foreach (int celula in _grade.LivresNa(shaft))
+            var livres = _grade.LivresNa(shaft);
+            foreach (int celula in livres)
             {
-                if (!_ligada[celula]) continue;
+                // Sem chegada, a ponta só serve para distinguir falta de queda de falta de rota, uma vez por shaft.
+                if (!_ligada[celula] || (ligada && _ultimaNaCelula[celula] == GradeDeRotas.Fora)) continue;
+                noShaft ??= ContraOEscoamento
+                    ? new PontasNoShaft(_grade, shaft, centroDoShaft, lugares, _declividadePercentual)
+                    : _grade.PontasEm(shaft, centroDoShaft, lugares, _declividadePercentual, livres.Count);
                 PontaDaRota ponta = ContraOEscoamento ? noShaft.Saida(celula) : noShaft.Chegada(celula);
                 if (ponta == null) continue;
                 ligada = true;
@@ -223,6 +231,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             _chegadas.Clear();
             _anteriorNaCelula.Clear();
             var fila = new FilaDeChegadas();
+            var recentes = ateCentesimos == int.MaxValue ? new Chegada[ChegadasRecentes] : null;
             foreach (Chegada comeco in comecos) fila.Entrar(comeco);
             for (int tiradas = 0; fila.Quantidade > 0; tiradas++)
             {
@@ -246,9 +255,22 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     var nova = new Chegada(vizinha, _chegadas.Count - 1, chegada.DistanciaCentesimos + passoCentesimos, eixoMm, pisoMm,
                         sobraMm, direcao, chegada.Curvas + GradeDeRotas.CurvasEntre(chegada.Direcao, direcao));
                     // A fila descartaria depois a chegada que não ganha nada: não entra.
-                    if (nova.SobraMm >= 0 && !Superada(nova)) fila.Entrar(nova);
+                    if (nova.SobraMm >= 0 && !Superada(nova) && !JaEnfileirada(recentes, nova)) fila.Entrar(nova);
                 }
             }
+        }
+
+        // Sem a tolerância de Dispensa: se outra chegada dispensar a anterior na fila, dispensará esta também.
+        // Duas células podem usar o mesmo índice. Nesse caso a fila continua fazendo a comparação completa.
+        private static bool JaEnfileirada(Chegada[] recentes, in Chegada nova)
+        {
+            if (recentes == null) return false;
+            ref var antes = ref recentes[nova.Celula % ChegadasRecentes];
+            if (antes.Celula == nova.Celula && antes.EixoMm >= nova.EixoMm && antes.SobraMm >= nova.SobraMm &&
+                antes.PisoMm <= nova.PisoMm && (antes.DistanciaCentesimos < nova.DistanciaCentesimos ||
+                antes.DistanciaCentesimos == nova.DistanciaCentesimos && antes.Curvas <= nova.Curvas)) return true;
+            antes = nova;
+            return false;
         }
 
         // As guardadas na célula são mais curtas, ou iguais.

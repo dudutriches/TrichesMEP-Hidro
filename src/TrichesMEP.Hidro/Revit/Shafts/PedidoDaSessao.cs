@@ -25,6 +25,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         private Func<IReadOnlyDictionary<string, PapelDaFonte>, IReadOnlyCollection<int>> _contados;
         private LeituraDaSessao _leitura; // nula antes da primeira, na cancelada e depois de o modelo mudar
         private LeituraDaSessao _doPedido; // a do último pedido montado
+        private SessaoDeTransicoes _transicoes;
 
         /// <param name="planta">A planta em que a sessão abriu: a fase de toda leitura é a dela.</param>
         internal PedidoDaSessao(Document doc, ElementId planta, JanelaShafts janela, EscolhaNaVista escolha)
@@ -116,7 +117,8 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                     // A primeira planta é o tipo. Só dados do núcleo seguem para a tarefa em segundo plano.
                     var porNivel = _leitura.Atravessados.Skip(1).Select(p =>
                         FamiliaShaft.Existentes(_doc, (Level)_doc.GetElement(new ElementId(p.Id)))).ToList();
-                    conta = (progresso, cancelar) => AnaliseDasTransicoes.Executar(pedido, porNivel,
+                    var sessao = _transicoes ??= new SessaoDeTransicoes();
+                    conta = (progresso, cancelar) => sessao.Executar(pedido, porNivel,
                         escolhas.DeclividadePercentual, escolhas.DescidaDaCurvaMm, progresso, cancelar);
                 }
                 else conta = (progresso, cancelar) => AnalisePorAparelho.Executar(pedido, progresso, cancelar);
@@ -178,6 +180,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         private void EsquecerLeitura()
         {
             _leitura = null;
+            _transicoes = null;
             _janela.MostrarAlturas(null, null);
             MostrarAreas();
         }

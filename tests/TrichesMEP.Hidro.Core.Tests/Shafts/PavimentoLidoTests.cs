@@ -9,6 +9,22 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 {
     public sealed class PavimentoLidoTests
     {
+        [Fact]
+        public void OsVaziosEntrePaineisContinuamValendoNoPisoENoTeto()
+        {
+            var paineis = Enumerable.Range(0, 12).SelectMany(i => new[]
+            {
+                PredioFicticio.Bloco($"L{i}", CategoriaDoPrisma.Laje, 3000 * i, 0, 3000 * i + 900, 800, 3000, 3150),
+                PredioFicticio.Bloco($"P{i}", CategoriaDoPrisma.Laje, 3000 * i, 0, 3000 * i + 900, 800, -150, 0)
+            });
+            var predio = new PavimentoLido(0, 3150, paineis.ToList());
+            Assert.True(predio.SobOTeto(new Ponto(-49, 400, 0)));
+            Assert.True(predio.SobreOPiso(new Ponto(2951, 400, 0)));
+            Assert.False(predio.SobOTeto(new Ponto(-50, 400, 0)));
+            Assert.False(predio.SobreOPiso(new Ponto(2950, 400, 0)));
+            Assert.False(predio.SobreOPiso(new Ponto(2000, 400, 0)));
+        }
+
         // Só este elemento, num pavimento fora da cota zero: os limites contam a partir do nível.
         private static PavimentoLido SoCom(CategoriaDoPrisma categoria, double fundoMm, double topoMm)
         {

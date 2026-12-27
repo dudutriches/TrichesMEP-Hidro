@@ -39,6 +39,12 @@ O planejamento considera linhas principais com todos os tubos de entrada e rota 
 
 Para limitar o tempo de cálculo, a busca conserva até 96 combinações parciais por etapa. Prioriza atender mais origens, reduzir alertas de montagem, rebaixo máximo e demais avisos, depois reduzir percurso e quantidade de reservas. Em empate, prefere a parada original. A busca pode deixar de encontrar uma combinação possível. Confira os grupos de pavimentos de origem diferentes em conjunto antes de aprovar.
 
+### Tempo de cálculo e reanálise
+
+A primeira análise inclui a leitura dos vínculos. Na mesma janela, enquanto a leitura continuar válida, é possível ajustar **Meu ponto** e analisar de novo. O comando refaz a distribuição do tipo, aproveita os desvios cujas condições permaneceram iguais e confere o conjunto das reservas, inclusive os shafts aprovados abaixo. Uma mudança no pé-direito ou na curva exige recalcular a queda e o percurso. Ao reler o modelo, o comando descarta os resultados anteriores.
+
+O cálculo das origens independentes roda em paralelo sobre a geometria já lida. A ordem usada nos empates é a mesma em todas as execuções. A busca mantém o passo de 100 mm e as verificações de folga. Cancelar uma análise preserva a última análise concluída da mesma leitura.
+
 ### Quando o plano sugere mudar o shaft no tipo
 
 Se uma origem ficar sem combinação até a saída, o cálculo volta aos cantos do ambiente que estavam ao alcance dos aparelhos na análise do tipo. Para cada pendência, testa até três cantos, priorizando descida direta, menos avisos e menor distância ao aparelho. Se ainda precisar de desvio, recalcula as rotas individuais da nova posição nos níveis alcançáveis e refaz a seleção do pavimento com as opções das outras origens.

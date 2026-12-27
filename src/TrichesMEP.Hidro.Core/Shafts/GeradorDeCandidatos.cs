@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using TrichesMEP.Hidro.Core.Geometria;
@@ -27,7 +28,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private readonly IReadOnlyList<FaceDeApoio> _faces, _facesDeSugestao; // só Meu ponto encosta em parede fina
         private readonly IReadOnlyList<FaceDeApoio> _pilares;
         private readonly IReadOnlyList<PecaLida> _pecas;
-        private readonly Dictionary<FaceDeApoio, List<RecuoNaFace>> _recuos = new();
+        private readonly ConcurrentDictionary<FaceDeApoio, List<RecuoNaFace>> _recuos = new();
         private readonly IReadOnlyList<Prisma> _paredesFinas;
         private readonly IReadOnlyList<Prisma> _paredesLevesAbaixo;
         private readonly IReadOnlyList<Prisma> _apoiosAbaixo; // nulo com destino ou sem pavimento de baixo: não avisa
@@ -164,12 +165,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         }
 
         // A mesma face atende todos os aparelhos e tamanhos de um pavimento.
-        private List<RecuoNaFace> Recuos(FaceDeApoio face)
-        {
-            if (!_recuos.TryGetValue(face, out var recuos))
-                _recuos[face] = recuos = RecuoNaFace.Ler(face, _facesDeSugestao, _analisado, _pecas).ToList();
-            return recuos;
-        }
+        private List<RecuoNaFace> Recuos(FaceDeApoio face) =>
+            _recuos.GetOrAdd(face, f => RecuoNaFace.Ler(f, _facesDeSugestao, _analisado, _pecas).ToList());
 
         /// <summary>O clique encosta numa face ao alcance, no primeiro lugar que não sobrepõe obstáculo nem área sem shaft e
         /// está à vista dele: antes os lugares que cobrem o clique, depois os outros. Sem nenhum, a área deixa de contar; sem
@@ -211,7 +208,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         internal VerificacaoDoLocal VerificarNoTipo(LocalDeShaft local) => Verificar(local, noTipo: true);
 
-        private VerificacaoDoLocal Verificar(LocalDeShaft local, bool noTipo)
+        internal VerificacaoDoLocal VerificarNoPlano(LocalDeShaft local) => Verificar(local, noTipo: false, sugerirTamanho: false);
+
+        private VerificacaoDoLocal Verificar(LocalDeShaft local, bool noTipo, bool sugerirTamanho = true)
         {
             var avanco = local.Dimensoes.AvancoAceitoMm(_prumadas);
             Ponto[] contato = local.Recuado(RecuoDeContatoMm, RecuoDeContatoMm);
@@ -252,7 +251,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (foraDe != null) return new VerificacaoDoLocal(MotivoDeDescarte.ForaDaLaje, foraDe, jaInserido, avisos);
             var impedimento = noTipo ? _impedimentosNoTipo.Value.FirstOrDefault(i => i.Regiao.Sobrepoe(contato))
                 : PrimeiroImpedimento(local);
-            var resolve = impedimento.SoNaDescida ? TamanhoQueResolve(local, impedimento.Motivo) : default;
+            var resolve = sugerirTamanho && impedimento.SoNaDescida ? TamanhoQueResolve(local, impedimento.Motivo) : default;
             return new VerificacaoDoLocal(impedimento.Motivo, impedimento.Referencia, jaInserido, avisos,
                 tamanhoQueResolve: resolve.Tamanho, bastaAProfundidade: resolve.BastaAProfundidade,
                 noMeioDoPavimento: impedimento.Motivo == MotivoDeDescarte.Obstruido && impedimento.SoNaDescida);

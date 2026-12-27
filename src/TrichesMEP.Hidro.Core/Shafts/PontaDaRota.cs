@@ -81,10 +81,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private readonly List<Obstaculo> _porPerto;
         // Os que alcançam os lugares, como a laje sobre eles, valem para toda célula: o contorno deles é percorrido uma vez só.
         private readonly HashSet<Obstaculo> _nosLugares;
+        private readonly Dictionary<int, PontaDaRota> _chegadas;
 
         public PontasNoShaft(GradeDeRotas grade, RegiaoEmPlanta shaft, Ponto centroDoShaft, LugaresDoTubo lugares,
-            double declividadePercentual)
+            double declividadePercentual, bool guardar = false)
         {
+            if (guardar) _chegadas = new Dictionary<int, PontaDaRota>();
             _grade = grade; _shaft = shaft; _lugares = lugares; _declividadePercentual = declividadePercentual;
             double ateACelulaMm = Medida.Horizontal(centroDoShaft, shaft.Contorno[0]) + AlturasDoPavimento.CelulaDaGradeMm;
             _porPerto = grade.DoTubo.Todos.Where(o => o.Regiao.Cobre(centroDoShaft, ateACelulaMm + grade.DoTubo.AlcanceMm)).ToList();
@@ -97,7 +99,16 @@ namespace TrichesMEP.Hidro.Core.Shafts
         }
 
         /// <summary>Do centro da célula a qualquer um dos lugares. Nula quando o tubo não chega a algum deles.</summary>
-        public PontaDaRota Chegada(int celula) => Ponta(celula, _declividadePercentual);
+        public PontaDaRota Chegada(int celula)
+        {
+            if (_chegadas == null) return Ponta(celula, _declividadePercentual);
+            lock (_chegadas)
+            {
+                if (!_chegadas.TryGetValue(celula, out var ponta))
+                    _chegadas[celula] = ponta = Ponta(celula, _declividadePercentual);
+                return ponta;
+            }
+        }
 
         /// <summary>A mesma, para o tubo que sai do shaft: a curva desce da laje sobre ele, e até o centro da célula o tubo já caiu com a
         /// declividade. Vale o lugar mais distante dela. O que limita por baixo pede mais no centro, onde ele passa mais baixo.</summary>

@@ -10,6 +10,26 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
     public sealed class RegiaoEmPlantaTests
     {
         [Fact]
+        public void LajeComMuitosFurosMantemOsLimitesDaAberturaEmTodaACelula()
+        {
+            var furos = Enumerable.Range(-5, 12)
+                .Select(i => PredioFicticio.Retangulo(i * 2000 - 500, -500, i * 2000 + 500, 500)).ToArray();
+            var laje = new RegiaoEmPlanta(PredioFicticio.Retangulo(-12000, -3000, 15000, 3000), furos);
+            foreach (var furo in furos)
+            {
+                var centro = new Ponto(furo[0].X + 500, 0, 0);
+                Assert.False(laje.Contem(centro));
+                Assert.Equal(500, laje.DistanciaMm(centro));
+                Assert.False(laje.Cobre(centro, 500));
+                Assert.True(laje.Cobre(centro, 500.01));
+                Assert.True(laje.Contem(new Ponto(centro.X + 510, 0, 0)));
+                var borda = new Ponto(centro.X + 420, 0, 0);
+                Assert.False(laje.Cobre(borda, 80));
+                Assert.True(laje.Cobre(borda, 80.01));
+            }
+        }
+
+        [Fact]
         public void FuroFicaForaDaRegiaoMasDentroDoContorno()
         {
             RegiaoEmPlanta laje = PredioFicticio.LajeComFuro().Regiao; // furo de (1000,1000) a (2000,2000)

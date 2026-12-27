@@ -55,14 +55,20 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         private readonly PavimentoLido _pavimento;
         private readonly AlturasInformadas _informadas;
-        private readonly IReadOnlyList<Prisma> _forros, _pisos, _paredesEPilares;
+        private readonly IReadOnlyList<Prisma> _forros, _pisos;
+        private readonly IndiceEmPlanta<Prisma> _lajesPerto, _forrosPerto, _pisosPerto, _paredesEPilares;
 
         public AlturasDoPavimento(PavimentoLido pavimento, AlturasInformadas informadas)
         {
             _pavimento = pavimento; _informadas = informadas;
             _forros = pavimento.Da(CategoriaDoPrisma.Forro);
             _pisos = pavimento.Da(CategoriaDoPrisma.Piso);
-            _paredesEPilares = pavimento.Da(CategoriaDoPrisma.ParedeLeve, CategoriaDoPrisma.ParedeEstrutural, CategoriaDoPrisma.Pilar);
+            _lajesPerto = new IndiceEmPlanta<Prisma>(pavimento.LajesDoTeto, e => e.Regiao.Contorno, LajeProximaMm + Medida.Epsilon);
+            _forrosPerto = new IndiceEmPlanta<Prisma>(_forros, e => e.Regiao.Contorno, PavimentoLido.ForroOuPisoProximoMm + Medida.Epsilon);
+            _pisosPerto = new IndiceEmPlanta<Prisma>(_pisos, e => e.Regiao.Contorno, PavimentoLido.ForroOuPisoProximoMm + Medida.Epsilon);
+            _paredesEPilares = new IndiceEmPlanta<Prisma>(
+                pavimento.Da(CategoriaDoPrisma.ParedeLeve, CategoriaDoPrisma.ParedeEstrutural, CategoriaDoPrisma.Pilar),
+                e => e.Regiao.Contorno, 0);
 
             var amostras = Amostrar(PassoDaAmostraMm).ToList();
             Entreforro = FaixaDeAltura.De(amostras.Select(p => MedidaDeAltura.Entre(TopoDoForro(p), FundoDaLaje(p))));
@@ -102,14 +108,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>Cota da laje mais baixa sobre o ponto ou a menos de <paramref name="alcanceMm"/> dele.</summary>
         public MedidaDeAltura FundoDaLaje(Ponto ponto, double alcanceMm = 0) =>
             LidaOuInformada(ponto, _informadas.AlturaAteALajeMm, _informadas.LajeEmTodoOPavimento,
-                () => NoPonto(_pavimento.LajesDoTeto, ponto, alcanceMm, LajeProximaMm).Min(l => (double?)l.FundoMm));
+                () => NoPonto(_lajesPerto, ponto, alcanceMm, LajeProximaMm).Min(l => (double?)l.FundoMm));
 
         /// <summary>Cota do forro mais alto sobre o ponto ou a menos de <paramref name="alcanceMm"/> dele.</summary>
         public MedidaDeAltura TopoDoForro(Ponto ponto, double alcanceMm = 0)
         {
             double? informadaMm = _informadas.PeDireitoMm + EspessuraDoForroInformadoMm;
             MedidaDeAltura topo = LidaOuInformada(ponto, informadaMm, _informadas.PeDireitoEmTodoOPavimento,
-                () => NoPonto(_forros, ponto, alcanceMm, ForroProximoMm(ponto)).Max(f => (double?)f.TopoMm));
+                () => NoPonto(_forrosPerto, ponto, alcanceMm, ForroProximoMm(ponto)).Max(f => (double?)f.TopoMm));
             if (topo.Origem != OrigemDaMedida.Lida || !NoAmbienteSemForro(ponto)) return topo;
             // O tubo que só alcança a borda do forro lido já corre no ambiente sem forro: vale o mais alto dos dois.
             MedidaDeAltura informado = Informada(ponto, informadaMm.Value);
@@ -124,17 +130,18 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         private MedidaDeAltura FundoDoForro(Ponto ponto) =>
             LidaOuInformada(ponto, _informadas.PeDireitoMm, _informadas.PeDireitoEmTodoOPavimento,
-                () => NoPonto(_forros, ponto, 0, ForroProximoMm(ponto)).Min(f => (double?)f.FundoMm));
+                () => NoPonto(_forrosPerto, ponto, 0, ForroProximoMm(ponto)).Min(f => (double?)f.FundoMm));
 
         // Com o pé-direito informado, o ponto fora de forro lido, de parede e de pilar é do ambiente sem forro, e o forro vizinho não
         // vale nele. Sob parede ou pilar, e sem pé-direito informado, o vizinho continua valendo.
         private bool NoAmbienteSemForro(Ponto ponto) => _informadas.PeDireitoMm.HasValue &&
-            !_forros.Concat(_paredesEPilares).Any(e => e.Regiao.Cobre(ponto, 0));
+            !_forrosPerto.PertoDe(ponto).Any(e => e.Regiao.Cobre(ponto, 0)) &&
+            !_paredesEPilares.PertoDe(ponto).Any(e => e.Regiao.Cobre(ponto, 0));
 
         private double ForroProximoMm(Ponto ponto) => NoAmbienteSemForro(ponto) ? 0 : PavimentoLido.ForroOuPisoProximoMm;
 
         private double? PisoLido(Ponto ponto) =>
-            NoPonto(_pisos, ponto, 0, PavimentoLido.ForroOuPisoProximoMm).Max(p => (double?)p.TopoMm);
+            NoPonto(_pisosPerto, ponto, 0, PavimentoLido.ForroOuPisoProximoMm).Max(p => (double?)p.TopoMm);
 
         private MedidaDeAltura LidaOuInformada(Ponto ponto, double? alturaInformadaMm, bool emTodoOPavimento, Func<double?> lerCotaMm)
         {
@@ -147,8 +154,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
             new MedidaDeAltura(PisoAcabado(ponto).ValorMm + alturaMm, OrigemDaMedida.Informada);
 
         // Sem nenhum no alcance, vale o mais próximo até o limite. No meio de uma parede, os dois lados empatam e contam.
-        private static IEnumerable<Prisma> NoPonto(IReadOnlyList<Prisma> lidos, Ponto ponto, double alcanceMm, double limiteMm)
+        private static IEnumerable<Prisma> NoPonto(IndiceEmPlanta<Prisma> indice, Ponto ponto, double alcanceMm, double limiteMm)
         {
+            var lidos = indice.PertoDe(ponto, Math.Max(alcanceMm, limiteMm + Medida.Epsilon));
             var noAlcance = lidos.Where(e => e.Regiao.Cobre(ponto, alcanceMm)).ToList();
             if (noAlcance.Count > 0) return noAlcance;
             var vizinhos = lidos.Where(e => e.Regiao.Cobre(ponto, limiteMm + Medida.Epsilon))

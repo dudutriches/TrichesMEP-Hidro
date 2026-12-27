@@ -128,6 +128,32 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             AssertSemRota(SituacaoDaBusca.SemQueda, Rotear(PredioFicticio.ComVigas((2725, 3150)), A, Em(7200)));
 
         [Fact]
+        public void PrimeirasCelulasSemQuedaNaoEscondemAChegadaNaOutraPonta()
+        {
+            Ponto origem = Em(9050, 1050);
+            var busca = BuscaDeRotas.DaPrumada(Grade(PredioFicticio.Padrao(), origem), origem, 5, default);
+            // Com 230 mm de altura a 5%, chega a x = 4450. A varredura começa em x = 4250.
+            AssertSemRota(SituacaoDaBusca.SemQueda, busca.Ate(Celula(4250)));
+            Rota rota = RotaDe(busca.Ate(PredioFicticio.Retangulo(4200, 1000, 4700, 1100)));
+            Assert.Equal(4400, rota.ComprimentoMm, 3);
+            Assert.Equal(10, rota.SobraMm, 3);
+        }
+
+        [Fact]
+        public void NaMesmaGradeAPontaDependeDaDeclividadeEDaBorda()
+        {
+            Ponto origem = Em(1050, 1050), centro = Em(7090, 1050);
+            var grade = Grade(PredioFicticio.Padrao(), origem);
+            var usual = BuscaDeRotas.DaPrumada(grade, origem, Declividade, default);
+            var inclinada = BuscaDeRotas.DaPrumada(grade, origem, 3.82, default);
+            // A célula em x = 7050 fica a 30 mm da borda estreita. A 3,82%, os 0,8 mm restantes não cobrem essa ponta.
+            Assert.Equal(169.7, RotaDe(usual.Ate(Shaft(centro, 20))).SobraMm, 3);
+            AssertSemRota(SituacaoDaBusca.SemQueda, inclinada.Ate(Shaft(centro, 20)));
+            Assert.Equal(0.8, RotaDe(inclinada.Ate(Shaft(centro, 100))).SobraMm, 3);
+            AssertSemRota(SituacaoDaBusca.SemQueda, inclinada.Ate(Shaft(centro, 20)));
+        }
+
+        [Fact]
         public void PartidaQueNaoCabeEhSemQueda()
         {
             BuscaDeRotas busca = Buscar(PredioFicticio.Com(Bloco("F1", CategoriaDoPrisma.Forro, 0, 0, 10000, 8000, 2740, 2790)), A);

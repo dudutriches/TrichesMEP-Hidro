@@ -9,6 +9,30 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
     [Collection(EstudoDeReferenciaTests.ForaDoTesteDeDesempenho)]
     public sealed class AlturasDoPavimentoTests
     {
+        [Fact]
+        public void AlcanceMaiorQueAMargemEForroVizinhoEmOutraCelula()
+        {
+            var forros = Enumerable.Range(0, 12).Select(i => Forro($"F{i}", 3000 * i, 3000 * i + 200, 2450 + 10 * i));
+            var pavimento = new PavimentoLido(0, 3150, forros.ToList());
+            var alturas = Ler(pavimento);
+            Assert.True(pavimento.SobOTeto(Em(-300)));
+            Assert.False(pavimento.SobOTeto(Em(-1500)));
+            AssertMedida(2500, OrigemDaMedida.Lida, alturas.TopoDoForro(Em(-300)));
+            AssertMedida(2510, OrigemDaMedida.Lida, alturas.TopoDoForro(Em(0), 3000.01));
+            Assert.Equal(OrigemDaMedida.Ausente, alturas.TopoDoForro(Em(1500)).Origem);
+        }
+
+        [Fact]
+        public void LajeNaOutraCelulaContaAteMilMilimetros()
+        {
+            var lajes = Enumerable.Range(0, 12).Select(i => PredioFicticio.Bloco($"L{i}", CategoriaDoPrisma.Laje,
+                3000 * i, 0, 3000 * i + 200, 1000, 3000 - 10 * i, 3150));
+            var alturas = Ler(new PavimentoLido(0, 3150, lajes.ToList()));
+            AssertMedida(3000, OrigemDaMedida.Lida, alturas.FundoDaLaje(Em(-1000, 500)));
+            Assert.Equal(OrigemDaMedida.Ausente, alturas.FundoDaLaje(Em(-1000.01, 500)).Origem);
+            AssertMedida(2990, OrigemDaMedida.Lida, alturas.FundoDaLaje(Em(0, 500), 3000.01));
+        }
+
         private static AlturasDoPavimento Ler(PavimentoLido pavimento) => new AlturasDoPavimento(pavimento, AlturasInformadas.Nenhuma);
 
         private static AlturasDoPavimento Informar(PavimentoLido pavimento, double? peDireitoMm = null, double? alturaAteALajeMm = null,

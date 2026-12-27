@@ -40,7 +40,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         private readonly PavimentoLido _pavimento;
         private readonly AlturasDoPavimento _alturas;
-        private readonly IReadOnlyList<Obstaculo> _semTubo, _estrutura;
+        private readonly IndiceEmPlanta<Obstaculo> _semTubo, _estrutura;
 
         public ObstaculosDoTubo(PavimentoLido pavimento, AlturasDoPavimento alturas, IReadOnlyList<RegiaoEmPlanta> areasSemTubo,
             double diametroExternoMm, double descidaDaCurvaMm, double rebaixoDoForroMm)
@@ -51,11 +51,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
             CurvaAlemDaFolgaMm = Math.Max(0, descidaDaCurvaMm - GradeDeRotas.FolgaDeObstaculoMm);
             ParedesComLimite = pavimento.Da(CategoriaDoPrisma.ParedeLeve)
                 .Select(p => (p, EixoSobreMm(p.TopoMm))).ToList().AsReadOnly();
-            _semTubo = areasSemTubo.Concat(pavimento.Da(CategoriaDoPrisma.Escada).Select(e => e.Regiao))
+            var semTubo = areasSemTubo.Concat(pavimento.Da(CategoriaDoPrisma.Escada).Select(e => e.Regiao))
                 .Select(r => new Obstaculo(r, SemMinimo, SemAltura)).ToList();
-            _estrutura = pavimento.EstruturaNoTeto
+            var estrutura = pavimento.EstruturaNoTeto
                 .Select(e => new Obstaculo(e.Regiao, SemMinimo, EixoSobMm(e.FundoMm), EixoSobreMm(e.TopoMm), e.Referencia)).ToList();
-            Todos = _semTubo.Concat(_estrutura)
+            _semTubo = new IndiceEmPlanta<Obstaculo>(semTubo, o => o.Regiao.Contorno, AlcanceMm);
+            _estrutura = new IndiceEmPlanta<Obstaculo>(estrutura, o => o.Regiao.Contorno, AlcanceMm);
+            Todos = semTubo.Concat(estrutura)
                 .Concat(alturas.LajesQueValem.Select(l => new Obstaculo(l.Regiao, SemMinimo, EixoSobMm(l.FundoMm))))
                 .Concat(alturas.ForrosQueValem.Select(f => new Obstaculo(f.Regiao, EixoSobreMm(f.TopoMm - rebaixoDoForroMm), SemMaximo)))
                 .ToList();
@@ -94,14 +96,20 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public bool TentarEixo(Ponto ponto, out double minimoMm, out double maximoMm, out string[] estrutura)
         {
             minimoMm = 0; maximoMm = 0; estrutura = null;
-            if (_semTubo.Any(o => o.Regiao.Cobre(ponto, AlcanceMm))) return false;
+            foreach (var o in _semTubo.PertoDe(ponto))
+                if (o.Regiao.Cobre(ponto, AlcanceMm)) return false;
             MedidaDeAltura forro = EixoSobreOForro(ponto), laje = EixoSobALaje(ponto, AlcanceMm);
             if (forro.Origem == OrigemDaMedida.Ausente || laje.Origem == OrigemDaMedida.Ausente) return false;
-            Obstaculo[] acima = _estrutura.Where(o => !o.PassaPorCima(forro.ValorMm) && o.EixoMaximoMm < laje.ValorMm &&
-                o.Regiao.Cobre(ponto, AlcanceMm)).ToArray();
             minimoMm = forro.ValorMm;
-            maximoMm = acima.Select(o => o.EixoMaximoMm).Append(laje.ValorMm).Min();
-            estrutura = acima.Select(o => o.Estrutura).ToArray();
+            maximoMm = laje.ValorMm;
+            List<string> acima = null;
+            foreach (var o in _estrutura.PertoDe(ponto))
+            {
+                if (o.PassaPorCima(minimoMm) || o.EixoMaximoMm >= laje.ValorMm || !o.Regiao.Cobre(ponto, AlcanceMm)) continue;
+                maximoMm = Math.Min(maximoMm, o.EixoMaximoMm);
+                (acima ??= new List<string>()).Add(o.Estrutura);
+            }
+            estrutura = acima?.ToArray() ?? Array.Empty<string>();
             return maximoMm >= minimoMm;
         }
 

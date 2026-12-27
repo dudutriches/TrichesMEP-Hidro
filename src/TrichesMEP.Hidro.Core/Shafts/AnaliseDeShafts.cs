@@ -30,7 +30,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             Executar(pedido, progresso, cancelar, null);
 
         internal static ResultadoDaAnalise Executar(PedidoDeAnalise pedido, IProgress<double> progresso, CancellationToken cancelar,
-            IReadOnlyList<Ponto> eixosComuns, GradesDaTransicao gradesDoNivel = null, LocalDeShaft planejado = null)
+            IReadOnlyList<Ponto> eixosComuns, GradesDaTransicao gradesDoNivel = null, LocalDeShaft planejado = null,
+            DesviosCalculados grupo = null)
         {
             cancelar.ThrowIfCancellationRequested();
             Recusar(MotivoDoPedido(pedido));
@@ -91,19 +92,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
             List<string> avisos = AvisosDoPedido(pedido, alturas, alturasDoAbaixo, comRota, tuboDoTrecho2, redes);
             // A geometria vem primeiro: só o local que passa nela vai às rotas. Com a saída informada, o que há no pavimento de baixo
             // é da descida, e não descarta.
-            var gerador = new GeradorDeCandidatos(pedido.Analisado, caminho == null ? pedido.Abaixo : null, comDestino,
-                pedido.AreasSemShaft.Concat(pedido.AreasSemTubo).ToList(), pedido.Existentes, pedido.Prumadas, caminho?.Analisado.Pecas);
             var eixos = eixosComuns == null ? pontos : pontos.Concat(eixosComuns).ToList();
-            var achados = gerador.Gerar(pedido.Dimensoes, perto: null, alcanceMm: 0, eixos: caminho == null ? null : eixos);
-            if (achados.Count == 0) avisos.Add(SemFaceParaOShaft(gerador.MaiorFaceMm, pedido));
-            List<LocalEmAnalise> locais = achados.Concat(pedido.PontosDoUsuario.Select(p => gerador.DoUsuario(p, pedido.Dimensoes)))
-                .Select(l => new LocalEmAnalise(l, gerador.Verificar(l), pedido.Prumadas)).ToList();
+            var locais = PrepararLocais(pedido, caminho, eixos, avisos, grupo);
             Avancar();
 
             foreach (PrumadaDeEntrada prumada in comRota)
             {
                 string partidaDeslocada = RotearTrecho1(locais.Where(l => l.Viavel).ToList(), prumada,
-                    grades[prumada.DiametroExternoDoDesvioMm], gradesComForroBaixo[prumada.DiametroExternoDoDesvioMm], cancelar);
+                    grades[prumada.DiametroExternoDoDesvioMm], gradesComForroBaixo[prumada.DiametroExternoDoDesvioMm],
+                    gradesDoNivel, cancelar);
                 if (partidaDeslocada != null) avisos.Add(partidaDeslocada);
                 Avancar();
             }
@@ -131,6 +128,27 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 ordenados.Where(l => !l.Viavel && !l.Local.DoUsuario).ToList(),
                 pedido.PendenciasDaLeitura.Concat(PendenciasDaAnalise.De(pedido, comDestino)).Distinct().ToList(),
                 pedido.AvisosDaLeitura.Concat(avisos).Distinct().ToList(), alturas, alturasDoAbaixo);
+        }
+
+        private static List<LocalEmAnalise> PrepararLocais(PedidoDeAnalise pedido, CaminhoDaDescida caminho,
+            IReadOnlyList<Ponto> eixos, List<string> avisos, DesviosCalculados grupo)
+        {
+            // A altura muda a queda e o percurso. O apoio e as interferências em planta continuam os mesmos.
+            List<LocalEmAnalise> Reiniciar() => grupo.Candidatos
+                .Select(c => new LocalEmAnalise(c.Local, c.Verificacao, pedido.Prumadas)).ToList();
+            if (grupo?.Candidatos != null) return Reiniciar();
+            var gerador = new GeradorDeCandidatos(pedido.Analisado, caminho == null ? pedido.Abaixo : null, TemDestino(pedido),
+                pedido.AreasSemShaft.Concat(pedido.AreasSemTubo).ToList(), pedido.Existentes, pedido.Prumadas, caminho?.Analisado.Pecas);
+            var achados = gerador.Gerar(pedido.Dimensoes, perto: null, alcanceMm: 0, eixos: caminho == null ? null : eixos);
+            if (achados.Count == 0) avisos.Add(SemFaceParaOShaft(gerador.MaiorFaceMm, pedido));
+            if (grupo == null)
+                return achados.Concat(pedido.PontosDoUsuario.Select(p => gerador.DoUsuario(p, pedido.Dimensoes)))
+                    .Select(l => new LocalEmAnalise(l, gerador.Verificar(l), pedido.Prumadas)).ToList();
+
+            // O planejamento interno só consulta os viáveis. A análise aberta pelo usuário conserva os descartes e motivos.
+            grupo.Candidatos = achados.Select(l => (Local: l, Verificacao: gerador.VerificarNoPlano(l)))
+                .Where(c => c.Verificacao.Motivo == MotivoDeDescarte.Nenhum).ToList();
+            return Reiniciar();
         }
 
         private static List<LocalAnalisado> ConferirMontagem(IReadOnlyList<LocalAnalisado> ordenados, PedidoDeAnalise pedido,
@@ -162,9 +180,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
         // forro mais baixo, e quem falha também nela sai com o motivo da primeira. Uma busca por vez na memória. Devolve o aviso
         // da partida deslocada, ou nulo: sem nenhuma rota com o forro de hoje, vale a partida da segunda busca.
         private static string RotearTrecho1(IReadOnlyList<LocalEmAnalise> viaveis, PrumadaDeEntrada prumada, GradeDeRotas grade,
-            Lazy<GradeDeRotas> gradeComForroBaixo, CancellationToken cancelar)
+            Lazy<GradeDeRotas> gradeComForroBaixo, GradesDaTransicao nivel, CancellationToken cancelar)
         {
-            BuscaDeRotas Buscar(GradeDeRotas naGrade) =>
+            BuscaDeRotas Buscar(GradeDeRotas naGrade) => nivel?.Buscar(naGrade, prumada, cancelar) ??
                 BuscaDeRotas.DaPrumada(naGrade, prumada.Ponto, prumada.DeclividadePercentual, cancelar);
             // Para cima: com a prumada afastada o que o texto diz, a folga fica garantida.
             string AvisoDaPartida(BuscaDeRotas daPrumada) => !daPrumada.PartidaDeslocada ? null :

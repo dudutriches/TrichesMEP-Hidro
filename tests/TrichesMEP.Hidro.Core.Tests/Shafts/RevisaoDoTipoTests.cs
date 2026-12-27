@@ -21,14 +21,69 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 Array.Empty<string>(), Array.Empty<string>());
 
         private static ResultadoDaAnalise Analisar(PedidoPorAparelho pedido, IProgress<double> progresso = null,
-            CancellationToken cancelar = default, ShaftExistente reservado = null)
+            CancellationToken cancelar = default, ShaftExistente reservado = null, SessaoDeTransicoes sessao = null,
+            double? declividade = null, double curva = 80)
         {
             var existentes = pedido.Caminho.Pavimentos.Select(p => (IReadOnlyList<ShaftExistente>)Array.Empty<ShaftExistente>()).ToList();
             if (reservado != null) existentes[0] = new[] { reservado };
-            return AnaliseDasTransicoes.Executar(pedido, existentes, null, 80, progresso, cancelar);
+            return sessao == null
+                ? AnaliseDasTransicoes.Executar(pedido, existentes, declividade, curva, progresso, cancelar)
+                : sessao.Executar(pedido, existentes, declividade, curva, progresso, cancelar);
         }
 
         private static PredioEmTorre SemPartida => Torre.ComAreaSemTubo(Regiao(950, 0, 2800, 3000));
+
+        [Fact]
+        public void CancelarARevisaoPreservaOsDesviosCompletosMasRenovaAOrigem()
+        {
+            var sessao = new SessaoDeTransicoes();
+            var pedido = Pedido(SemPartida);
+            var primeira = Assert.Single(Analisar(pedido, sessao: sessao).Plano.Escolhidas);
+            using var cancelar = new CancellationTokenSource();
+            Assert.Throws<OperationCanceledException>(() =>
+                Analisar(pedido, new AoRever(cancelar), cancelar.Token, sessao: sessao, curva: 100));
+            var resultado = Analisar(pedido, sessao: sessao);
+            var revisada = Assert.Single(resultado.Plano.Escolhidas);
+            Assert.Same(primeira.Local, revisada.Local);
+            Assert.NotSame(primeira.Origens.Single(), revisada.Origens.Single());
+            Assert.Same(resultado.Locais.First(), revisada.Origens.Single());
+        }
+
+        [Theory]
+        [InlineData(2450, null, 80)]
+        [InlineData(2500, 2.0, 80)]
+        [InlineData(2500, null, 100)]
+        public void RefazAQuedaQuandoMudaAlturaDeclividadeOuCurva(double altura, double? declividade, double curva)
+        {
+            var sessao = new SessaoDeTransicoes();
+            var original = Pedido(Torre);
+            var anterior = Assert.Single(Analisar(original, sessao: sessao).Plano.Escolhidas);
+            var novo = new PedidoPorAparelho(original.Caminho, original.Clicados, 450, 120, 1, 1, original.Existentes,
+                original.PontosDoUsuario, new AlturasInformadas(altura, null, false, false), Array.Empty<string>(), Array.Empty<string>());
+            var atual = Assert.Single(Analisar(novo, sessao: sessao, declividade: declividade, curva: curva).Plano.Escolhidas);
+            var controle = Assert.Single(Analisar(novo, declividade: declividade, curva: curva).Plano.Escolhidas);
+            Assert.NotSame(anterior.Local, atual.Local);
+            Assert.Equal(controle.Local.Local.Centro, atual.Local.Local.Centro);
+            Assert.Equal(controle.Local.SobraMm, atual.Local.SobraMm);
+            Assert.Equal(controle.Descricao, atual.Descricao);
+        }
+
+        [Fact]
+        public void ReservaAprovadaOuAreaMarcadaInvalidaATransicaoDaUltimaRodada()
+        {
+            var sessao = new SessaoDeTransicoes();
+            var pedido = Pedido(Torre);
+            var planta = Regiao(-1000, -1000, 10000, 10000);
+            var reserva = new ShaftExistente("SH-03", SituacaoDoShaft.Aprovado, planta.Contorno);
+            Assert.Single(Analisar(pedido, sessao: sessao).Plano.Escolhidas);
+            Assert.Empty(Analisar(pedido, reservado: reserva, sessao: sessao).Plano.Escolhidas);
+            Assert.Single(Analisar(pedido, sessao: sessao).Plano.Escolhidas);
+            var caminho = pedido.Caminho;
+            var bloqueado = new CaminhoDaDescida(caminho.Analisado, caminho.Pavimentos, caminho.Saida, new[] { planta });
+            var novo = new PedidoPorAparelho(bloqueado, pedido.Clicados, 450, 120, 1, 1, pedido.Existentes, pedido.PontosDoUsuario,
+                pedido.Alturas, Array.Empty<string>(), Array.Empty<string>());
+            Assert.Empty(Analisar(novo, sessao: sessao).Plano.Escolhidas);
+        }
 
         [Theory]
         [InlineData(0)]
