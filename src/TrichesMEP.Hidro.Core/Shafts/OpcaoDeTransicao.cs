@@ -36,7 +36,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             string onde = Antecipada ? $"Em {nivel.Nome}, antes da parada em {origens[0].Descida.Pavimento}" : $"Em {nivel.Nome}";
             string forro = RebaixoMm == 0 ? "forro atual" : $"rebaixo de {Numero(RebaixoMm)} mm";
             Descricao = $"{onde}. {TextoDaDescida.Lista(origens.Select(o => o.Lugar.Nome))} em {TextoDeShafts.DoLocal(local)}. " +
-                $"Percurso em planta de {Numero(local.ComprimentoMm.Value / 1000, "0.00")} m, {forro}.";
+                $"Percurso em planta de {Numero(PercursoMm / 1000, "0.00")} m, {forro}.";
             if (local.SobraMm >= 0 && local.SobraMm < LocalEmAnalise.SobraQueAvisaMm)
                 Descricao += local.SobraMm < 0.1 ? " Sobra de queda inferior a 0,1 mm." :
                     $" Sobra de queda de {Numero(Math.Floor(local.SobraMm.Value * 10) / 10, "0.#")} mm.";

@@ -57,7 +57,11 @@ Para aproveitar o desvio recalculado, selecione a nova linha principal e marque 
 
 ### Interpretar a prévia 3D
 
-O cálculo estende cada rota até o tubo na reserva usando sua declividade, inclui os trechos verticais do andar e estima o raio do eixo da curva pela descida informada, com mínimo de metade do diâmetro externo. Uma pequena mudança de direção criada pela malha junto à ponta pode ser eliminada se a ligação direta preservar a queda e passar pelas verificações de espaço. Os totais de percurso na lista continuam medidos até a célula de chegada. O detalhe informa o complemento.
+O cálculo estende cada rota até o tubo na reserva usando sua declividade, inclui os trechos verticais do andar e estima o raio do eixo da curva pela descida informada, com mínimo de metade do diâmetro externo. Pode eliminar uma pequena mudança de direção criada pela malha junto à ponta se a ligação direta preservar a queda e passar pelas verificações de espaço.
+
+Quando falta reta entre curvas, o cálculo tenta realinhar a saída da prumada ou chegar ao tubo diretamente ou de frente para o shaft. Se houver mais de um tubo, pode antecipar a virada para dar espaço a cada curva. O ajuste mantém o raio, respeita a declividade mínima e verifica novamente a passagem pelos obstáculos dentro do rebaixo previsto. O forro termina na borda da reserva. A conferência da estrutura e das áreas sem tubo vai até a descida.
+
+Em **Planejar transições do pavimento**, a comparação e a descrição usam o percurso em planta até o tubo na reserva, medido entre os vértices antes de arredondar as curvas. O detalhe 3D indica **ponta ajustada** quando o eixo mudou. O comprimento da rota na análise individual continua medido até a célula de chegada.
 
 O volume considera o diâmetro externo e as curvas são aproximadas por segmentos. Se não couber uma curva, a vista mantém os vértices teóricos e avisa. Não aprove a montagem com esse aviso sem conferir as conexões. Verifique as peças de catálogo, bolsas, abraçadeiras, inclinações e interferências das curvas com os sólidos reais em corte. Pluvial e ventilação ocupam espaço na reserva e ficam fora das rotas horizontais simuladas. A prévia não cria tubos nem conexões no modelo.
 

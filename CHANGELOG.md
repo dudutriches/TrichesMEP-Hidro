@@ -17,6 +17,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 ### Alterado
 
+- Em **Planejar transições do pavimento**, se faltar trecho reto para uma curva, o cálculo testa outra saída da prumada ou outra chegada à face do shaft. O plano compara os percursos até os tubos de descida e mostra o aviso quando as curvas continuam sem espaço.
 - Em **Planejar transições do pavimento**, as prumadas independentes são calculadas em paralelo. Ao alterar um ponto na mesma leitura, o comando reaproveita os desvios que continuam válidos e confere novamente o conjunto. Mudanças no pé-direito refazem a verificação da queda e das rotas.
 - Em **Analisar Shafts**, o pluvial reserva espaço. Com a saída informada e sem destino, a falta de apoio encerra a descida naquele pavimento, os obstáculos inferiores mantêm o local na lista com o motivo da parada e os locais que chegam retos à saída ganham preferência entre os que cabem no forro.
 - **Meu ponto** reúne cliques coincidentes e a inserção confere novamente os shafts no nível. A leitura reconhece também o vão de uma parede em U.

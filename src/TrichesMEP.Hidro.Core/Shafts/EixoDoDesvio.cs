@@ -14,7 +14,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private readonly List<double> _raios = new List<double>();
 
         internal EixoDoDesvio(PrumadaDeEntrada prumada, Rota rota, TuboDaDescida tubo, PavimentoLido piso,
-            double descidaDaCurvaMm, List<string> avisos, ObstaculosDoTubo obstaculos)
+            double descidaDaCurvaMm, List<string> avisos, ObstaculosDoTubo obstaculos, LocalDeShaft shaft,
+            IReadOnlyList<TuboDaDescida> tubos)
         {
             Prumada = prumada;
             RaioDaCurvaMm = Math.Max(descidaDaCurvaMm, prumada.DiametroExternoDoDesvioMm / 2);
@@ -25,6 +26,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             ComplementoMm = Horizontal(fim, tubo.Centro);
             if (ComplementoMm > Epsilon)
                 pontos.Add(new Ponto(tubo.Centro.X, tubo.Centro.Y, fim.Z - ComplementoMm * prumada.DeclividadePercentual / 100));
+            int anteriores = avisos.Count;
             if (pontos.Any(p => p.Z < piso.NivelMm - Epsilon || p.Z > piso.NivelAcimaMm + Epsilon))
                 avisos.Add($"{prumada.Nome} tem cota de eixo fora do pavimento.");
             if (pontos.Zip(pontos.Skip(1), (a, b) => FaltaQueda(a, b, prumada.DeclividadePercentual)).Any(f => f))
@@ -37,24 +39,26 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 if (ComplementoMm > Epsilon) RemoverQuebra(pontos, pontos.Count - 2, obstaculos, rota, rebaixo);
                 AjustouPontas = antes != pontos.Count;
             }
+            var vertices = ComVerticais(pontos, piso);
+            if (!Arredondar(vertices))
+            {
+                var ajuste = new List<Ponto>(pontos);
+                if (obstaculos != null && anteriores == avisos.Count &&
+                    AcomodarCurvas(ajuste, piso, obstaculos, rota, shaft, tubos))
+                {
+                    pontos = ajuste;
+                    AjustouPontas = true;
+                }
+                else
+                {
+                    avisos.Add($"{prumada.Nome} sem trecho suficiente para a curva estimada. Confira o encaixe das conexões.");
+                    Limpar();
+                    foreach (Ponto p in vertices) Acrescentar(p);
+                }
+            }
             Pontos = pontos.AsReadOnly();
             QuedaMm = pontos[0].Z - pontos.Last().Z;
             PercursoMm = pontos.Zip(pontos.Skip(1), Horizontal).Sum();
-
-            var vertices = new List<Ponto>(pontos);
-            if (Math.Abs(piso.NivelAcimaMm - pontos[0].Z) > Epsilon)
-                vertices.Insert(0, new Ponto(pontos[0].X, pontos[0].Y, piso.NivelAcimaMm));
-            if (Math.Abs(pontos.Last().Z - piso.NivelMm) > Epsilon)
-                vertices.Add(new Ponto(tubo.Centro.X, tubo.Centro.Y, piso.NivelMm));
-            if (!Arredondar(vertices))
-            {
-                avisos.Add($"{prumada.Nome} sem trecho suficiente para a curva estimada. Confira o encaixe das conexões.");
-                // Guarda os vértices para localizar o conflito sem desenhar um arco que não cabe.
-                _tracado.Clear();
-                _raios.Clear();
-                Curvas = 0;
-                foreach (Ponto p in vertices) Acrescentar(p);
-            }
             Tracado3D = _tracado.AsReadOnly();
         }
 
@@ -70,6 +74,121 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public double RaioDaCurvaMm { get; }
         public int Curvas { get; private set; }
 
+        private static List<Ponto> ComVerticais(List<Ponto> pontos, PavimentoLido piso)
+        {
+            var vertices = new List<Ponto>(pontos);
+            if (Math.Abs(piso.NivelAcimaMm - pontos[0].Z) > Epsilon)
+                vertices.Insert(0, new Ponto(pontos[0].X, pontos[0].Y, piso.NivelAcimaMm));
+            var fim = pontos.Last();
+            if (Math.Abs(fim.Z - piso.NivelMm) > Epsilon)
+                vertices.Add(new Ponto(fim.X, fim.Y, piso.NivelMm));
+            return vertices;
+        }
+
+        private bool AcomodarCurvas(List<Ponto> pontos, PavimentoLido piso, ObstaculosDoTubo dados, Rota rota,
+            LocalDeShaft shaft, IReadOnlyList<TuboDaDescida> tubos)
+        {
+            if (pontos.Count < 3) return false;
+            double rebaixo = Math.Max(0, -rota.SobraMm);
+            double queda = Prumada.DeclividadePercentual / 100;
+            // A primeira célula pode obrigar duas curvas a dividir poucos centímetros de tubo.
+            if (Horizontal(pontos[0], pontos[1]) <= AlturasDoPavimento.CelulaDaGradeMm + Epsilon)
+            {
+                var a = pontos[0];
+                var b = pontos[2];
+                var inicio = new Ponto(a.X, a.Y, Math.Min(a.Z, b.Z + Horizontal(a, b) * queda));
+                if (Livre(inicio, b, dados, rota, rebaixo, conferirRaio: true))
+                {
+                    pontos[0] = inicio;
+                    pontos.RemoveAt(1);
+                    if (Arredondar(ComVerticais(pontos, piso))) return true;
+                }
+            }
+            int i = pontos.Count - 2;
+            if (i < 1 || ComplementoMm <= Epsilon || Horizontal(pontos[i], pontos.Last()) > 2 * RaioDaCurvaMm)
+                return false;
+
+            var alvo = pontos.Last();
+            var regiao = new RegiaoEmPlanta(shaft.Retangulo);
+            if (!regiao.Contem(alvo)) return false;
+            // Se a célula já está dentro da reserva, a última reta pode ir até a descida.
+            var de = pontos[i - 1];
+            if (regiao.Contem(pontos[i]) &&
+                Horizontal(pontos[i], ContornoImplantacao.Projetar(pontos[i], de, alvo)) <= dados.RaioMm &&
+                ChegadaLivre(de, alvo, regiao, dados, rota, rebaixo))
+            {
+                var anterior = pontos[i];
+                pontos.RemoveAt(i);
+                if (Arredondar(ComVerticais(pontos, piso))) return true;
+                pontos.Insert(i, anterior);
+            }
+            return ChegarDeFrente(pontos, piso, dados, rota, shaft, tubos, regiao);
+        }
+
+        private bool ChegarDeFrente(List<Ponto> pontos, PavimentoLido piso, ObstaculosDoTubo dados, Rota rota,
+            LocalDeShaft shaft, IReadOnlyList<TuboDaDescida> tubos, RegiaoEmPlanta regiao)
+        {
+            int i = pontos.Count - 2;
+            var de = pontos[i - 1];
+            var alvo = pontos.Last();
+            double rebaixo = Math.Max(0, -rota.SobraMm);
+            double queda = Prumada.DeclividadePercentual / 100;
+            // Reserva duas tangências na perpendicular à face. O tubo mais distante vira antes do vizinho.
+            var normal = new Ponto(shaft.Direcao.Y, -shaft.Direcao.X, 0);
+            var rumo = Diferenca(de, alvo);
+            double lado = Math.Sign(ProdutoEscalar(rumo, shaft.Direcao));
+            double espaco = tubos.Max(t => lado * ProdutoEscalar(Diferenca(t.Centro, alvo), shaft.Direcao));
+            double avanco = 2 * RaioDaCurvaMm + espaco / 2;
+            double distancia = ProdutoEscalar(rumo, normal);
+            if (Math.Abs(distancia) <= avanco) return false;
+            var alinhado = Somar(alvo, normal, Math.Sign(distancia) * avanco);
+            // Uma quina de parede pode pegar a lateral do tubo. Antecipa a curva no trecho reto já conferido.
+            int tentativas = i > 1 && tubos.Count > 1 ? 3 : 0;
+            for (int n = 0; n <= tentativas; n++)
+            {
+                var inicio = de;
+                if (n > 0)
+                {
+                    double recuo = n * shaft.Dimensoes.LarguraMm;
+                    double trecho = Horizontal(de, pontos[i - 2]);
+                    if (trecho <= recuo) break;
+                    inicio = Somar(de, Diferenca(pontos[i - 2], de), recuo / trecho);
+                    // Sai em esquadro com a face quando a primeira célula deixou os tubos convergindo.
+                    if (i == 2)
+                    {
+                        var emEsquadro = AlinharSaida(pontos[0], inicio, normal, shaft.Direcao);
+                        if (Livre(pontos[0], emEsquadro, dados, rota, rebaixo, conferirRaio: true)) inicio = emEsquadro;
+                    }
+                }
+                var curva = new Ponto(alinhado.X, alinhado.Y, inicio.Z - Horizontal(inicio, alinhado) * queda);
+                var fim = new Ponto(alvo.X, alvo.Y, curva.Z - avanco * queda);
+                if (fim.Z < piso.NivelMm || !Livre(inicio, curva, dados, rota, rebaixo, conferirRaio: true) ||
+                    !ChegadaLivre(curva, fim, regiao, dados, rota, rebaixo)) continue;
+                pontos[i - 1] = inicio;
+                pontos[i] = curva;
+                pontos[i + 1] = fim;
+                if (Arredondar(ComVerticais(pontos, piso))) return true;
+            }
+            return false;
+        }
+
+        private static Ponto AlinharSaida(Ponto origem, Ponto curva, Ponto normal, Ponto direcao)
+        {
+            var trecho = Diferenca(origem, curva);
+            double lateral = ProdutoEscalar(trecho, direcao), frontal = ProdutoEscalar(trecho, normal);
+            double limite = AlturasDoPavimento.CelulaDaGradeMm / 2;
+            if (Math.Abs(lateral) <= limite) return Somar(curva, direcao, lateral);
+            return Math.Abs(frontal) <= limite ? Somar(curva, normal, frontal) : curva;
+        }
+
+        private bool ChegadaLivre(Ponto curva, Ponto fim, RegiaoEmPlanta regiao, ObstaculosDoTubo dados, Rota rota, double rebaixo)
+        {
+            // Como na última célula, o forro termina na borda do shaft. A estrutura vale até o tubo.
+            double fracao = regiao.Contem(curva) ? 0 : regiao.Cruzamentos(curva, fim).DefaultIfEmpty(1).Min();
+            var borda = Somar(curva, Diferenca(fim, curva), fracao);
+            return Livre(curva, fim, dados, rota, rebaixo, borda, conferirRaio: true);
+        }
+
         // A primeira e a última célula podem criar uma quina fictícia de poucos centímetros.
         // Mantém ambas as cotas e só une as retas quando a nova passagem cabe com o mesmo rebaixo.
         private void RemoverQuebra(List<Ponto> pontos, int i, ObstaculosDoTubo dados, Rota rota, double rebaixo)
@@ -79,22 +198,33 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var b = pontos[i];
             var c = pontos[i + 1];
             double meiaDiagonal = AlturasDoPavimento.CelulaDaGradeMm / Math.Sqrt(2);
-            if (Horizontal(b, ContornoImplantacao.Projetar(b, a, c)) > meiaDiagonal || Horizontal(a, c) <= Epsilon ||
-                FaltaQueda(a, c, Prumada.DeclividadePercentual) || !dados.SobOTeto(a, c)) return;
+            if (Horizontal(b, ContornoImplantacao.Projetar(b, a, c)) <= meiaDiagonal && Livre(a, c, dados, rota, rebaixo))
+                pontos.RemoveAt(i);
+        }
+
+        private bool Livre(Ponto a, Ponto c, ObstaculosDoTubo dados, Rota rota, double rebaixo, Ponto? borda = null,
+            bool conferirRaio = false)
+        {
+            if (Horizontal(a, c) <= Epsilon || FaltaQueda(a, c, Prumada.DeclividadePercentual) || !dados.SobOTeto(a, c)) return false;
+            var ate = borda ?? c;
             foreach (var o in dados.Todos)
             {
-                if (o.PassaPorCima(c.Z) || a.Z <= o.EixoMaximoMm + Epsilon && c.Z + rebaixo >= o.EixoMinimoMm - Epsilon) continue;
-                if (o.Regiao.Cobre(a, c, dados.AlcanceMm)) return;
+                if (o.PassaPorCima(c.Z) || a.Z <= o.EixoMaximoMm + Epsilon && ate.Z + rebaixo >= o.EixoMinimoMm - Epsilon) continue;
+                if (o.Regiao.Cobre(a, o.SoPorBaixo ? ate : c, dados.AlcanceMm)) return false;
             }
-            if (ObstaculosDoTubo.Cruzadas(dados.ParedesLeves(c.Z), a, c).Except(rota.ParedesAtravessadas).Any()) return;
-            foreach (var ponto in new[] { a, c })
+            var paredes = dados.ParedesLeves(c.Z);
+            var cruzadas = conferirRaio ? paredes.Where(p => p.Regiao.Cobre(a, c, dados.RaioMm)).Select(p => p.Referencia)
+                : ObstaculosDoTubo.Cruzadas(paredes, a, c);
+            if (cruzadas.Except(rota.ParedesAtravessadas).Any()) return false;
+            return Cabe(a, a) && Cabe(c, ate);
+
+            bool Cabe(Ponto ponto, Ponto noForro)
             {
-                var forro = dados.EixoSobreOForro(ponto);
+                var forro = dados.EixoSobreOForro(noForro);
                 var laje = dados.EixoSobALaje(ponto, dados.AlcanceMm);
-                if (forro.Origem == OrigemDaMedida.Ausente || laje.Origem == OrigemDaMedida.Ausente ||
-                    ponto.Z + rebaixo < forro.ValorMm - Epsilon || ponto.Z > laje.ValorMm + Epsilon) return;
+                return forro.Origem != OrigemDaMedida.Ausente && laje.Origem != OrigemDaMedida.Ausente &&
+                    noForro.Z + rebaixo >= forro.ValorMm - Epsilon && ponto.Z <= laje.ValorMm + Epsilon;
             }
-            pontos.RemoveAt(i);
         }
 
         private static bool FaltaQueda(Ponto a, Ponto b, double percentual)
@@ -110,9 +240,17 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         private static Ponto Unitario(Ponto a, Ponto b) => Somar(default, Diferenca(b, a), 1 / Comprimento(a, b));
 
+        private void Limpar()
+        {
+            _tracado.Clear();
+            _raios.Clear();
+            Curvas = 0;
+        }
+
         // Raio de estudo no eixo. Cada curva ocupa R tan(ângulo/2) das duas retas vizinhas.
         private bool Arredondar(List<Ponto> vertices)
         {
+            Limpar();
             double ocupado = 0;
             Acrescentar(vertices[0]);
             for (int i = 1; i + 1 < vertices.Count; i++)

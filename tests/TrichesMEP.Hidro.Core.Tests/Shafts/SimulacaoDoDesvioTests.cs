@@ -118,6 +118,85 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void DesfazACurvaCurtaDaPrimeiraCelulaSemAtravessarAreaProibida()
+        {
+            var pontos = new[] { new Ponto(300, 800, 11700), new Ponto(300, 890, 11699), new Ponto(1500, 890, 11687) };
+            var dados = (pontos, new Ponto(1500, 890, 0));
+            var livre = SimularComAreas(80, Array.Empty<RegiaoEmPlanta>(), dados);
+            Assert.Empty(livre.Avisos);
+            var eixo = Assert.Single(livre.Eixos);
+            Assert.True(eixo.AjustouPontas);
+            Assert.Equal(2, eixo.Curvas);
+            Assert.Equal(2, eixo.Pontos.Count);
+            Assert.Equal(eixo.PercursoMm / 100, eixo.QuedaMm, 5);
+            Assert.Equal(80, eixo.RaioDaCurvaMm);
+
+            var bloqueada = SimularComAreas(80, new[] { PredioEmTorre.Regiao(550, 730, 610, 780) }, dados);
+            Assert.Contains("curva", Assert.Single(bloqueada.Avisos));
+            Assert.Equal(pontos, Assert.Single(bloqueada.Eixos).Pontos);
+        }
+
+        [Theory]
+        [InlineData(1)]
+        [InlineData(-1)]
+        public void DesencontraAsCurvasDeDoisTubosNaMesmaFace(int lado)
+        {
+            Ponto Em(double x, double y, double z = 0) => new Ponto(5000 + lado * x, 4000 + y, z);
+            var um = new[] { Em(2700, 760, 11700), Em(680, 760, 11679), Em(-55, 70, 11668) };
+            var dois = new[] { Em(2700, 560, 11700), Em(780, 560, 11680), Em(190, -50, 11671) };
+            var resultado = SimularComAreas(80, Array.Empty<RegiaoEmPlanta>(), (um, Em(0, 0)), (dois, Em(112, 0)));
+            Assert.Empty(resultado.Avisos);
+            Assert.False(resultado.TemInterferenciaInterna);
+            Assert.All(resultado.Eixos, eixo =>
+            {
+                Assert.True(eixo.AjustouPontas);
+                Assert.Equal(4, eixo.Curvas);
+                Assert.Equal(eixo.Pontos.Last().X, eixo.Pontos[2].X);
+                Assert.True(eixo.Tracado3D.Zip(eixo.Tracado3D.Skip(1), (a, b) => a.Z >= b.Z).All(ok => ok));
+            });
+            Assert.True(resultado.Eixos[0].Pontos[2].Y > resultado.Eixos[1].Pontos[2].Y);
+        }
+
+        [Fact]
+        public void AntecipaACurvaNoTrechoRetoParaEvitarAQuina()
+        {
+            var um = new[] { new Ponto(7700, 4760, 11700), new Ponto(5680, 4760, 11679), new Ponto(4945, 4070, 11668) };
+            var dois = new[] { new Ponto(7700, 4560, 11700), new Ponto(5780, 4560, 11680), new Ponto(5190, 3950, 11671) };
+            var quina = PredioEmTorre.Regiao(5490, 4410, 5510, 4430);
+            var resultado = SimularComAreas(80, new[] { quina }, (um, new Ponto(5000, 4000, 0)), (dois, new Ponto(5112, 4000, 0)));
+            Assert.Empty(resultado.Avisos);
+            var e = resultado.Eixos[1];
+            Assert.True(e.Pontos[1].X > dois[1].X);
+            Assert.All(e.Tracado3D.Zip(e.Tracado3D.Skip(1), quina.DistanciaMm), d => Assert.True(d >= 80.8));
+        }
+
+        [Fact]
+        public void OForroTerminaNaBordaMasAAreaSemTuboValeAteADescida()
+        {
+            // 9.000 de nível + 2.500 de pé-direito + 50 de forro + 80,8 de raio e folga.
+            var pontos = new[] { new Ponto(4050, 4000, 11640), new Ponto(4930, 4000, 11630.9) };
+            var dados = (pontos, new Ponto(5000, 4000, 0));
+            var livre = SimularComAreas(80, Array.Empty<RegiaoEmPlanta>(), dados);
+            Assert.Empty(livre.Avisos);
+            Assert.Equal(2, Assert.Single(livre.Eixos).Curvas);
+            var bloqueada = SimularComAreas(80, new[] { PredioEmTorre.Regiao(4990, 3990, 5010, 4010) }, dados);
+            Assert.Contains("curva", Assert.Single(bloqueada.Avisos));
+        }
+
+        [Fact]
+        public void NaoEntraDeFrenteSeHaUmaBarreiraNoTrechoNovo()
+        {
+            var pontos = new[] { new Ponto(7500, 4760, 11700), new Ponto(5680, 4760, 11681), new Ponto(4945, 4070, 11670) };
+            var dados = (pontos, new Ponto(5000, 4000, 0));
+            var barreira = PredioEmTorre.Regiao(4960, 4100, 5010, 4110);
+            var bloqueada = SimularComAreas(80, new[] { barreira }, dados);
+            Assert.Contains("curva", Assert.Single(bloqueada.Avisos));
+            var eixo = Assert.Single(bloqueada.Eixos);
+            Assert.Equal(0, eixo.Curvas);
+            Assert.Equal(pontos[2], eixo.Pontos[2]);
+        }
+
+        [Fact]
         public void SinalizaCotaEQuedaIncompativeis()
         {
             var rota = new[] { new Ponto(0, 0, 11700), new Ponto(1000, 0, 12100) };

@@ -17,7 +17,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (eixos.Count == 0) { Resumo = "Sem dados para a simulação 3D."; return; }
             string MedidaDoEixo(EixoDoDesvio e) => $"{e.Prumada.Nome} · DN {Numero(e.Prumada.DnDoDesvioMm)} · " +
                 $"cotas {Numero(e.Pontos[0].Z, "0.#")} → {Numero(e.Pontos.Last().Z, "0.#")} mm · " +
-                $"até o tubo no shaft {Numero(e.ComplementoMm, "0.#")} mm" + (e.AjustouPontas ? " · ponta ajustada" : "");
+                (e.AjustouPontas ? $"ponta ajustada · percurso em planta de {Numero(e.PercursoMm / 1000, "0.00")} m"
+                    : $"até o tubo no shaft {Numero(e.ComplementoMm, "0.#")} mm");
             Resumo = "Estudo 3D dos desvios. " + string.Join(". ", eixos.Select(MedidaDoEixo)) +
                 ". Raio de curva estimado pela descida informada, no mínimo metade do diâmetro externo. Confira as peças reais.";
         }
@@ -77,7 +78,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     continue;
                 }
                 var eixo = new EixoDoDesvio(entrada, rota, tubo, local.Descida.Caminho.Analisado.Pavimento,
-                    descidaDaCurvaMm, avisos, obstaculos?.Invoke(entrada.DiametroExternoDoDesvioMm));
+                    descidaDaCurvaMm, avisos, obstaculos?.Invoke(entrada.DiametroExternoDoDesvioMm), local.Local, tubos);
                 foreach (var outro in eixos)
                     if (eixo.InterfereCom(outro))
                     {
