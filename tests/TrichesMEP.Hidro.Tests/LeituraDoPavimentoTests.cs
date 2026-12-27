@@ -480,6 +480,23 @@ namespace TrichesMEP.Hidro.Tests
         [Fact]
         public void SemParteNaoHaPeca() => Assert.Null(Medir());
 
+        [Theory]
+        [InlineData(TipoDePeca.Bancada)]
+        [InlineData(TipoDePeca.Box)]
+        public void GuardaAsEnvoltoriasSeparadasParaConferirAReserva(TipoDePeca tipo)
+        {
+            var blocos = Lista(new[] { Bloco(12000, 12800, Retangulo(0, 0, 50, 450)),
+                Bloco(12800, 12900, Retangulo(0, 0, 600, 50)) });
+            var peca = (PecaLida)Tipo("LeitorDePecas").GetMethod("Medir", Interno)
+                .Invoke(null, new object[] { tipo, blocos, "Peça 7", null });
+            var partes = (IReadOnlyList<(RegiaoEmPlanta Corpo, double FundoMm, double TopoMm)>)
+                typeof(PecaLida).GetProperty("Partes", Interno).GetValue(peca);
+            Assert.Equal(2, partes.Count);
+            Assert.Equal((12000d, 12800d), (partes[0].FundoMm, partes[0].TopoMm));
+            Assert.True(peca.Corpo.Contem(P(200, 200)));
+            Assert.All(partes, p => Assert.False(p.Corpo.Contem(P(200, 200))));
+        }
+
         [Fact]
         public void NaoOfereceAQuinaVaziaDoArmarioEmLComoFundo()
         {

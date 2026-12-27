@@ -40,7 +40,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             }
             foreach (RegiaoEmPlanta chuveiro in chuveiros)
             {
-                List<Prisma> perto = vidros.Where(v => AteOChuveiro(v.Regiao, chuveiro) <= AteOChuveiroMm).ToList();
+                List<Prisma> perto = vidros.Where(v => PertoDoChuveiro(v.Regiao, chuveiro)).ToList();
                 Ponto centro = MeioEFace(chuveiro).Meio;
                 MalhaDePlanta malha = perto.Count == 0 ? null
                     : MalhaDePlanta.EmVolta(new[] { centro }, MeiaMalhaMm, barreiras, portas.Contains, cancelar).FirstOrDefault();
@@ -71,8 +71,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
             vidro.Referencia.StartsWith(ComoJanela, StringComparison.Ordinal)
                 ? ComoBox + vidro.Referencia.Substring(ComoJanela.Length) : vidro.Referencia);
 
-        private static double AteOChuveiro(RegiaoEmPlanta vidro, RegiaoEmPlanta chuveiro) =>
-            Medida.SemRuido(vidro.Lados.Min(lado => chuveiro.DistanciaMm(lado.De, lado.Ate)));
+        internal static bool PertoDoChuveiro(RegiaoEmPlanta vidro, RegiaoEmPlanta chuveiro) =>
+            vidro.CaixaPertoDe(chuveiro, AteOChuveiroMm + Medida.Epsilon) &&
+            Medida.SemRuido(vidro.Lados.Min(lado => chuveiro.DistanciaMm(lado.De, lado.Ate))) <= AteOChuveiroMm;
 
         /// <summary>O meio do menor retângulo em volta da região, para onde olha a face maior dele e a que distância do meio ela
         /// fica.</summary>

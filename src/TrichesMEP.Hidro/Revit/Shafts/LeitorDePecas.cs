@@ -78,7 +78,10 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             if (corpo == null) return null;
             // O retângulo de um móvel em L inclui a quina vazia. Sem uma parte que cubra a base, só avisa da interferência.
             if (frente.HasValue && !partes.Any(p => PrismaDoElemento.CobreABorda(p.Regiao, corpo))) frente = null;
-            return new PecaLida(tipo, corpo, partes.Min(parte => parte.FundoMm), partes.Max(parte => parte.TopoMm), referencia, frente);
+            var volumes = tipo is TipoDePeca.Bancada or TipoDePeca.Box
+                ? partes.Select(p => (p.Regiao, p.FundoMm, p.TopoMm)).ToArray() : null;
+            return new PecaLida(tipo, corpo, partes.Min(parte => parte.FundoMm), partes.Max(parte => parte.TopoMm), referencia, frente,
+                volumes);
         }
     }
 }

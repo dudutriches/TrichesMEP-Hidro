@@ -16,6 +16,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
             : this(tipo, corpo, fundoMm, topoMm, referencia, null) { }
 
         public PecaLida(TipoDePeca tipo, RegiaoEmPlanta corpo, double fundoMm, double topoMm, string referencia, Ponto? frente)
+            : this(tipo, corpo, fundoMm, topoMm, referencia, frente, null) { }
+
+        public PecaLida(TipoDePeca tipo, RegiaoEmPlanta corpo, double fundoMm, double topoMm, string referencia, Ponto? frente,
+            IReadOnlyList<(RegiaoEmPlanta Corpo, double FundoMm, double TopoMm)> partes)
         {
             if (tipo == TipoDePeca.Nenhuma || corpo == null ||
                 !Medida.Finito(fundoMm) || !Medida.Finito(topoMm) || topoMm < fundoMm)
@@ -24,8 +28,17 @@ namespace TrichesMEP.Hidro.Core.Shafts
             Tipo = tipo; Corpo = corpo; FundoMm = fundoMm; TopoMm = topoMm; Referencia = referencia;
             if (tipo == TipoDePeca.Armario && frente is Ponto f && Math.Abs(f.Z) < 1e-6)
                 Frente = ContornoImplantacao.Unitario(f);
+            if (tipo is TipoDePeca.Bancada or TipoDePeca.Box)
+            {
+                if (partes != null && partes.Any(p => p.Corpo == null || !Medida.Finito(p.FundoMm) || !Medida.Finito(p.TopoMm) ||
+                    p.FundoMm < fundoMm || p.TopoMm > topoMm || p.TopoMm < p.FundoMm))
+                    throw new ArgumentException($"Confira as partes de {referencia}.", nameof(partes));
+                Partes = partes?.Count > 0 ? partes.ToArray() : new[] { (corpo, fundoMm, topoMm) };
+            }
         }
 
+        // Envoltórias individuais já lidas, antes de reduzir o conjunto ao retângulo usado na análise inicial.
+        internal IReadOnlyList<(RegiaoEmPlanta Corpo, double FundoMm, double TopoMm)> Partes { get; }
         public TipoDePeca Tipo { get; }
         public RegiaoEmPlanta Corpo { get; }
         public double FundoMm { get; }
