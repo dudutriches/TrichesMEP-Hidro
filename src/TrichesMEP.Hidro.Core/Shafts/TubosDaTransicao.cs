@@ -11,20 +11,30 @@ namespace TrichesMEP.Hidro.Core.Shafts
     {
         private const double AlcanceMm = 4000;
         private readonly IReadOnlyList<LocalAnalisado> _origens;
+        private readonly OpcaoDeTransicao _sugestao;
 
-        private TubosDaTransicao(IReadOnlyList<LocalAnalisado> origens)
+        private TubosDaTransicao(IReadOnlyList<LocalAnalisado> origens, OpcaoDeTransicao sugestao = null)
         {
+            _sugestao = sugestao;
             _origens = origens.ToList().AsReadOnly();
             var descida = origens[0].Descida;
             CaminhoDaDescida caminho = descida.Caminho;
-            int parada = descida.Vencidos - 1; // a primeira barreira vencida é a laje do analisado
+            int parada = sugestao?.Indice ?? descida.Vencidos - 1; // a primeira barreira vencida é a laje do analisado
             bool sobreOSolo = caminho.Saida.NoSolo && parada == caminho.Pavimentos.Count - 1;
-            Tubos = origens.SelectMany(o => NaParada(o.Descida)).ToList().AsReadOnly();
+            Tubos = origens.SelectMany(o => NoAndar(o.Descida, parada)).ToList().AsReadOnly();
             Niveis = (parada, parada - 1, sobreOSolo ? (int?)null : parada + 1);
         }
 
-        private static IEnumerable<TuboDaDescida> NaParada(DescidaReta descida) => descida.Tubos
-            .Where(t => t.Rede != RedeDaPrumada.Ventilacao || descida.Vencidos <= descida.VentilacaoAte);
+        internal static IEnumerable<TuboDaDescida> NoAndar(DescidaReta descida, int indice) => descida.Tubos
+            .Where(t => t.Rede != RedeDaPrumada.Ventilacao || indice < descida.VentilacaoAte);
+
+        public static TubosDaTransicao DoPlano(OpcaoDeTransicao opcao)
+        {
+            if (opcao == null) throw new ArgumentNullException(nameof(opcao));
+            if (opcao.Origens.Count > 1 && MotivoDoGrupo(opcao.Origens) is string motivo)
+                throw new InvalidOperationException(motivo);
+            return new TubosDaTransicao(opcao.Origens, opcao);
+        }
 
         /// <summary>Com a rede, o diâmetro e a posição da descida. A ventilação só vai quando ainda há aparelho no pavimento da parada ou
         /// abaixo dele.</summary>
@@ -55,7 +65,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return new TubosDaTransicao(new[] { local });
         }
 
-        private static bool DoTipo(LocalAnalisado l) => l?.Lugar != null && !l.Lugar.SegundaLinha && !l.Local.DoUsuario &&
+        internal static bool DoTipo(LocalAnalisado l) => l?.Lugar != null && !l.Lugar.SegundaLinha && !l.Local.DoUsuario &&
             l.Lugar.Aparelhos.Count > 0 && l.Viavel && l.Descida?.Situacao == SituacaoDaDescida.Para &&
             l.Descida.DeFora.Count == 0 && l.Descida.Tubos.Any(t => t.Rede != RedeDaPrumada.Ventilacao && t.Rede != RedeDaPrumada.Pluvial);
 
@@ -91,8 +101,23 @@ namespace TrichesMEP.Hidro.Core.Shafts
         }
 
         /// <summary>Compara uma reserva única com as escolhas individuais feitas nas mesmas condições de projeto.</summary>
-        public ResultadoDaAnalise Analisar(PedidoDeAnalise pedido, IProgress<double> progresso, CancellationToken cancelar) =>
-            _origens.Count == 1 ? AnaliseDeShafts.Executar(pedido, progresso, cancelar)
-                : TransicaoCompartilhada.Executar(pedido, _origens, Tubos, progresso, cancelar);
+        public ResultadoDaAnalise Analisar(PedidoDeAnalise pedido, IProgress<double> progresso, CancellationToken cancelar)
+        {
+            var planejado = _sugestao?.Local.Local;
+            var resultado = _origens.Count == 1
+                ? AnaliseDeShafts.Executar(pedido, progresso, cancelar, null, planejado: planejado)
+                : TransicaoCompartilhada.Executar(pedido, _origens, Tubos, Niveis.Analisado, progresso, cancelar, planejado);
+            if (_sugestao == null) return resultado;
+            // O novo cálculo pode ter outro forro, áreas ou reservas existentes. Só destacar a posição que ainda existe.
+            var nivel = _origens[0].Descida.Caminho.Pavimentos[Niveis.Analisado];
+            bool mesmaPlanta = Math.Abs(pedido.Analisado.NivelMm - nivel.Pavimento.NivelMm) <= Medida.Epsilon;
+            var alvo = resultado.Locais.FirstOrDefault(l => mesmaPlanta && l.Viavel && l.Descida?.ChegaAoFim == true &&
+                l.Descida.DeFora.Count == 0 && l.Local.Coincide(_sugestao.Local.Local.Retangulo));
+            string aviso = alvo == null
+                ? "A posição planejada não se repetiu. Confira o nível, as alturas e as demais reservas antes de escolher outra."
+                : "Posição planejada na primeira linha. Confira as cotas e as demais reservas com a leitura atual.";
+            return new ResultadoDaAnalise(resultado.Locais, resultado.Descartados, resultado.Pendencias, resultado.Avisos.Prepend(aviso).ToList(),
+                resultado.AlturasDoAnalisado, resultado.AlturasDoAbaixo, resultado.Resumo) { Comparacao = resultado.Comparacao };
+        }
     }
 }

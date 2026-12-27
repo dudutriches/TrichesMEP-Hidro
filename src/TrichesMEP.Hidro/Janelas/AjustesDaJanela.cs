@@ -84,6 +84,7 @@ namespace TrichesMEP.Hidro.Janelas
         internal string NivelAnalisado => _niveis.Analisado?.ToString();
         internal IReadOnlyList<int> NiveisDosAparelhos { private get; set; } = Array.Empty<int>();
         internal bool PorAparelho => _prumadasEscolhidas.Count == 0 && _niveis.Saida != null;
+        internal bool PlanejarTransicoes => PorAparelho && _aparelhos.PlanejarTransicoes;
 
         /// <summary>Nulas com um nível por escolher ou algum campo inválido.</summary>
         internal EscolhasDoUsuario Escolhas
@@ -151,6 +152,7 @@ namespace TrichesMEP.Hidro.Janelas
 
         internal void NaTransicao(int analisado, int acima, int? abaixo)
         {
+            _aparelhos.DesmarcarPlanejamento();
             _niveis.NaTransicao(analisado, acima, abaixo);
             _largura.Limpar();
             _profundidade.Limpar();

@@ -45,11 +45,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>Até onde as prumadas descem retas neste lugar.</summary>
         public DescidaReta Descida { get; }
         public LugarNoTipo Lugar { get; }
+        public SimulacaoDoDesvio Simulacao { get; internal set; }
         /// <summary>Passou na geometria e tem todas as rotas com queda, mesmo que o forro tenha de baixar.</summary>
         public bool Viavel => Verificacao.Motivo == MotivoDeDescarte.Nenhum;
 
         internal LocalAnalisado ComoInserido(string codigo) =>
-            new LocalAnalisado(Local, Verificacao.ComoInserido(codigo), Trecho1, Trecho2, Avisos, _redes, Descida, Lugar);
+            new LocalAnalisado(Local, Verificacao.ComoInserido(codigo), Trecho1, Trecho2, Avisos, _redes, Descida, Lugar)
+                { Simulacao = Simulacao };
     }
 
     public sealed class ResultadoDaAnalise
@@ -79,11 +81,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public bool Conferido => Pendencias.Count == 0;
         public string Resumo { get; }
         public string Comparacao { get; internal set; }
+        public PlanoDeTransicoes Plano { get; internal set; }
 
         /// <summary>O mesmo resultado, com os locais que acabaram de entrar no modelo marcados como já inseridos.</summary>
         /// <param name="codigos">O código de cada inserido.</param>
         public ResultadoDaAnalise ComInseridos(IReadOnlyDictionary<LocalAnalisado, string> codigos) => new ResultadoDaAnalise(
             Locais.Select(l => codigos.TryGetValue(l, out string codigo) ? l.ComoInserido(codigo) : l).ToList(), Descartados,
-            Pendencias, Avisos, AlturasDoAnalisado, AlturasDoAbaixo, Resumo) { Comparacao = Comparacao };
+            Pendencias, Avisos, AlturasDoAnalisado, AlturasDoAbaixo, Resumo) { Comparacao = Comparacao, Plano = Plano };
     }
 }

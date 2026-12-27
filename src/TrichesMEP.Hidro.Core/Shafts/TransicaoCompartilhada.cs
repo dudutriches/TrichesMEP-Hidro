@@ -11,28 +11,25 @@ namespace TrichesMEP.Hidro.Core.Shafts
     internal static class TransicaoCompartilhada
     {
         internal static ResultadoDaAnalise Executar(PedidoDeAnalise pedido, IReadOnlyList<LocalAnalisado> origens,
-            IReadOnlyList<TuboDaDescida> tubos, IProgress<double> progresso, CancellationToken cancelar)
+            IReadOnlyList<TuboDaDescida> tubos, int indice, IProgress<double> progresso, CancellationToken cancelar,
+            LocalDeShaft planejado)
         {
             cancelar.ThrowIfCancellationRequested();
             var primeira = origens[0].Descida;
-            var parada = primeira.Caminho.Pavimentos[primeira.Vencidos - 1];
+            var parada = primeira.Caminho.Pavimentos[indice];
             if (pedido.Descida == null || pedido.Destinos.Count > 0 ||
                 Math.Abs(pedido.Analisado.NivelMm - parada.Pavimento.NivelMm) > Medida.Epsilon ||
                 tubos.Count != pedido.Prumadas.Count || !tubos.Zip(pedido.Prumadas, MesmoTubo).All(t => t))
                 throw new InvalidOperationException("As prumadas ou o nível da transição mudaram. Refaça a escolha no pavimento tipo.");
 
-            // Além do eixo de cada tubo, testa o meio do caminho entre as origens em cada face de apoio.
-            var centros = origens.Select(o => o.Local.Centro).ToList();
-            var eixos = centros.SelectMany((p, i) => centros.Take(i).Select(q => Aparelho.Media(new[] { p, q }))).ToList();
-            if (centros.Count > 2) eixos.Add(Aparelho.Media(centros));
             var etapas = new Etapas(progresso, origens.Count + 1);
-            var conjunto = AnaliseDeShafts.Executar(pedido, etapas, cancelar, eixos);
+            var conjunto = AnaliseDeShafts.Executar(pedido, etapas, cancelar, Eixos(origens), planejado: planejado);
             var individuais = new List<ResultadoDaAnalise>();
             int inicio = 0;
             foreach (var origem in origens)
             {
                 cancelar.ThrowIfCancellationRequested();
-                int quantos = TubosDaTransicao.De(origem).Tubos.Count;
+                int quantos = TubosDaTransicao.NoAndar(origem.Descida, indice).Count();
                 var prumadas = pedido.Prumadas.Skip(inicio).Take(quantos).ToList();
                 inicio += quantos;
                 var isolado = new PedidoDeAnalise(pedido.Analisado, pedido.Abaixo, pedido.AlturasDoAnalisado,
@@ -49,6 +46,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (origens.Count <= 3 && !primeiras.Contains(null) && Sobrepoem(primeiras))
                 conjunto.Comparacao += Separadas(origens, individuais, cancelar);
             return conjunto;
+        }
+
+        internal static IReadOnlyList<Ponto> Eixos(IReadOnlyList<LocalAnalisado> origens)
+        {
+            var centros = origens.Select(o => o.Local.Centro).ToList();
+            var eixos = centros.SelectMany((p, i) => centros.Take(i).Select(q => Aparelho.Media(new[] { p, q }))).ToList();
+            if (centros.Count > 2) eixos.Add(Aparelho.Media(centros));
+            return eixos;
         }
 
         private static bool MesmoTubo(TuboDaDescida t, PrumadaDeEntrada p) => t.Rede == p.Rede &&

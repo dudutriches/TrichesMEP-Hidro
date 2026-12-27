@@ -150,6 +150,93 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void ComparaOsAndaresELevaAVentilacaoAteOndeElaAindaPassa()
+        {
+            var origem = Origem(1, 600, ventila: 1);
+            var naParada = Opcao(origem, 1, 600, 900, -45);
+            var antes = Opcao(origem, 0, 600, 300, 20);
+            var plano = PlanejamentoDeShafts.Escolher(new[] { origem }, new[] { naParada, antes }, default);
+            Assert.Same(antes, plano.Para(origem));
+            Assert.True(antes.Antecipada);
+            Assert.Contains(Tipo2, antes.Descricao);
+            var levar = TubosDaTransicao.DoPlano(antes);
+            Assert.Equal(0, levar.Niveis.Analisado);
+            Assert.Equal(-1, levar.Niveis.Acima);
+            Assert.Contains(levar.Tubos, t => t.Rede == RedeDaPrumada.Ventilacao);
+            Assert.Single(TubosDaTransicao.DoPlano(naParada).Tubos);
+            Assert.Throws<ArgumentOutOfRangeException>(() => new OpcaoDeTransicao(new[] { origem }, 2,
+                naParada.Local, naParada.Prumadas, 80));
+        }
+
+        [Fact]
+        public void ReservasDistintasComTubosQueSeCruzamPedemOutraCombinacao()
+        {
+            var a = Origem(1, 600);
+            var b = Origem(2, 1550);
+            var cruzando = Opcao(a, 1, 1950, 600, 10);
+            var reta = Opcao(b, 1, 1550, 200, 10);
+            var livre = Opcao(a, 1, 400, 200, -10);
+            Assert.True(cruzando.Simulacao.InterfereCom(reta.Simulacao));
+            var plano = PlanejamentoDeShafts.Escolher(new[] { a, b }, new[] { cruzando, reta, livre }, default);
+            Assert.Equal(2, plano.Escolhidas.Count);
+            Assert.Same(livre, plano.Para(a));
+            Assert.Same(reta, plano.Para(b));
+            Assert.Empty(plano.Pendencias);
+            var parcial = PlanejamentoDeShafts.Escolher(new[] { a, b }, new[] { cruzando, reta }, default);
+            Assert.Single(parcial.Escolhidas);
+            Assert.NotEmpty(parcial.Pendencias);
+        }
+
+        [Fact]
+        public void AReservaInferiorNaoPodeCoincidirComOutraQueJaDesceDeCima()
+        {
+            var a = Origem(1, 600);
+            var b = Origem(2, 1550);
+            var superior = Opcao(a, 0, 900, 600, 10);
+            var abaixo = Opcao(b, 1, 900, 600, 10);
+            var outra = Opcao(b, 1, 1550, 150, 10);
+            var plano = PlanejamentoDeShafts.Escolher(new[] { a, b }, new[] { superior, abaixo, outra }, default);
+            Assert.Same(superior, plano.Para(a));
+            Assert.Same(outra, plano.Para(b));
+        }
+
+        [Fact]
+        public void PlanejaNaTorreSemUsarAlturasDeLajeDeOutroAndar()
+        {
+            var linha = Origem(1, 600);
+            var existentes = _torre.Pavimentos.Select(p => (IReadOnlyList<ShaftExistente>)Array.Empty<ShaftExistente>()).ToList();
+            var plano = AnaliseDasTransicoes.Planejar(new[] { linha }, existentes, 2500, null, 80, null, default);
+            var opcao = Assert.Single(plano.Escolhidas);
+            Assert.True(opcao.Local.Descida.ChegaAoFim);
+            Assert.Single(opcao.Simulacao.Eixos);
+            var semForro = AnaliseDasTransicoes.Planejar(new[] { linha }, existentes, null, null, 80, null, default);
+            Assert.Empty(semForro.Escolhidas);
+            Assert.Contains(semForro.Pendencias, p => p.Contains("pé-direito"));
+            Assert.Throws<OperationCanceledException>(() => AnaliseDasTransicoes.Planejar(new[] { linha }, existentes,
+                2500, null, 80, null, new CancellationToken(true)));
+        }
+
+        private OpcaoDeTransicao Opcao(LocalAnalisado origem, int indice, double x, double y, double sobra)
+        {
+            var caminho = new CaminhoDaDescida(_torre.Pavimentos[indice], _torre.Pavimentos.Skip(indice + 1).ToList(),
+                _torre.Saida, _torre.AreasSemTubo);
+            var ponto = new Ponto(x, y, 0);
+            var local = new LocalDeShaft(ponto, new Ponto(1, 0, 0), new DimensoesDoShaft(200, 120), "Parede", 0, false);
+            var inicio = origem.Local.Centro;
+            double z = caminho.Analisado.Pavimento.NivelMm + 2700;
+            double comprimento = Math.Sqrt(Math.Pow(inicio.X - x, 2) + Math.Pow(inicio.Y - y, 2));
+            var rota = new Rota(new[] { new Ponto(inicio.X, inicio.Y, z), new Ponto(x, y, z - comprimento * 0.01) },
+                comprimento, sobra, Array.Empty<string>(), Array.Empty<string>());
+            var tubos = new[] { new TuboDaDescida(RedeDaPrumada.Esgoto, 100, 101.6, ponto) };
+            var descida = new DescidaReta(caminho, SituacaoDaDescida.ChegaAoFim, caminho.Pavimentos.Count + 1,
+                null, null, Array.Empty<ObstaculoDaDescida>(), tubos, -1, Array.Empty<TuboPedido>(), 122);
+            var opcao = new LocalAnalisado(local, origem.Verificacao, new[] { rota }, null, Array.Empty<string>(), 1, descida);
+            var entradas = origem.Descida.Tubos.Where(t => t.Rede != RedeDaPrumada.Ventilacao || indice < origem.Descida.VentilacaoAte)
+                .Select(t => new PrumadaDeEntrada("Tubo", t.Rede, t.Centro, t.DnMm, t.ExternoMm, null)).ToList();
+            return new OpcaoDeTransicao(new[] { origem }, indice, opcao, entradas, 80);
+        }
+
+        [Fact]
         public void RecusaTrocaDeNivelOuTubosECancelaSemResultadoParcial()
         {
             var grupo = TubosDaTransicao.DoGrupo(new[] { Origem(1, 650), Origem(2, 1800) });

@@ -13,6 +13,7 @@ namespace TrichesMEP.Hidro.Janelas
         private readonly ComboBox _tipo, _esgoto, _pluvial;
         private readonly Button _clicar, _limpar;
         private readonly TextBlock _resumo = BlocoDeTexto.Nota();
+        private readonly CheckBox _planejar = new CheckBox { Margin = new Thickness(0, 8, 0, 2) };
 
         internal GrupoDeAparelhos(Action<AcaoDaJanelaShafts> pedir, Action aoMudar)
         {
@@ -57,11 +58,24 @@ namespace TrichesMEP.Hidro.Janelas
             _esgoto = Quantidade("Esgoto", 1);
             _pluvial = Quantidade("Pluvial", 0);
             Children.Add(tubos);
+
+            const string nome = "Planejar transições do pavimento";
+            const string ajuda = "Comparar níveis e rotas leva mais tempo. Nos pavimentos inferiores, o pé-direito informado " +
+                "só entra onde faltar a leitura do forro.";
+            _planejar.Content = BlocoDeTexto.Normal(nome);
+            AutomationProperties.SetName(_planejar, nome);
+            AutomationProperties.SetHelpText(_planejar, ajuda);
+            _planejar.Checked += (_, __) => aoMudar();
+            _planejar.Unchecked += (_, __) => aoMudar();
+            Children.Add(_planejar);
+            Children.Add(BlocoDeTexto.Nota(ajuda));
         }
 
         internal TipoDeAparelho Tipo => ((Opcao<TipoDeAparelho>)_tipo.SelectedItem).Valor;
         internal int TubosDeEsgoto => (int)_esgoto.SelectedItem;
         internal int TubosDePluvial => (int)_pluvial.SelectedItem;
+        internal bool PlanejarTransicoes => _planejar.IsChecked == true;
+        internal void DesmarcarPlanejamento() => _planejar.IsChecked = false;
 
         internal void Mostrar(bool porAparelho, bool podeEscolher, int clicados, string resumo)
         {

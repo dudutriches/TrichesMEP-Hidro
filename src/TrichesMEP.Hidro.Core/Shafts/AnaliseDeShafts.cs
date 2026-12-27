@@ -30,12 +30,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
             Executar(pedido, progresso, cancelar, null);
 
         internal static ResultadoDaAnalise Executar(PedidoDeAnalise pedido, IProgress<double> progresso, CancellationToken cancelar,
-            IReadOnlyList<Ponto> eixosComuns)
+            IReadOnlyList<Ponto> eixosComuns, GradesDaTransicao gradesDoNivel = null, LocalDeShaft planejado = null)
         {
             cancelar.ThrowIfCancellationRequested();
             Recusar(MotivoDoPedido(pedido));
             // Uma por pavimento: sem pé-direito informado, medir as alturas custa perto de meio segundo.
-            AlturasDoPavimento alturas = MedirAlturasDoAnalisado(pedido), alturasDoAbaixo = MedirAlturasDoAbaixo(pedido);
+            AlturasDoPavimento alturas = gradesDoNivel?.Alturas ?? MedirAlturasDoAnalisado(pedido);
+            AlturasDoPavimento alturasDoAbaixo = MedirAlturasDoAbaixo(pedido);
             Recusar(MotivoDasAlturas(alturas, alturasDoAbaixo));
 
             List<PrumadaDeEntrada> comRota = pedido.Prumadas.Where(p => p.TemRota).ToList();
@@ -56,6 +57,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             GradeDeRotas Grade(PavimentoLido pavimento, AlturasDoPavimento doPavimento, double diametroMm, double rebaixoDoForroMm = 0)
             {
                 cancelar.ThrowIfCancellationRequested();
+                if (gradesDoNivel != null) return gradesDoNivel.Obter(pontos, diametroMm, rebaixoDoForroMm);
                 return new GradeDeRotas(pavimento, doPavimento, pedido.AreasSemTubo, pontos, diametroMm, pedido.DescidaDaCurvaMm,
                     rebaixoDoForroMm);
             }
@@ -123,11 +125,37 @@ namespace TrichesMEP.Hidro.Core.Shafts
             }
 
             IReadOnlyList<LocalAnalisado> ordenados = Ordenar(locais.Select(l => l.Fechar(redes)));
+            var mantidos = ConferirMontagem(ordenados, pedido, grades, gradesDoNivel != null, planejado, cancelar);
             // As leituras dos dois pavimentos repetem o texto da mesma fonte: cada um sai uma vez só.
-            return new ResultadoDaAnalise(ManterNaLista(ordenados, pedido.Existentes),
+            return new ResultadoDaAnalise(mantidos,
                 ordenados.Where(l => !l.Viavel && !l.Local.DoUsuario).ToList(),
                 pedido.PendenciasDaLeitura.Concat(PendenciasDaAnalise.De(pedido, comDestino)).Distinct().ToList(),
                 pedido.AvisosDaLeitura.Concat(avisos).Distinct().ToList(), alturas, alturasDoAbaixo);
+        }
+
+        private static List<LocalAnalisado> ConferirMontagem(IReadOnlyList<LocalAnalisado> ordenados, PedidoDeAnalise pedido,
+            IReadOnlyDictionary<double, GradeDeRotas> grades, bool planejar, LocalDeShaft planejado, CancellationToken cancelar)
+        {
+            if (planejado != null)
+                ordenados = ordenados.OrderByDescending(l => l.Viavel && l.Descida?.ChegaAoFim == true &&
+                    l.Local.Coincide(planejado.Retangulo)).ToList();
+            bool CabeNoPlano(LocalAnalisado local)
+            {
+                cancelar.ThrowIfCancellationRequested();
+                if (local.Descida?.ChegaAoFim != true || local.Descida.DeFora.Count > 0 || local.Verificacao.JaInserido != null)
+                    return false;
+                var simulacao = SimulacaoDoDesvio.ComGrades(local, pedido.Prumadas, pedido.DescidaDaCurvaMm, grades);
+                if (simulacao.TemInterferenciaInterna || simulacao.Eixos.Count != local.Trecho1.Count) return false;
+                local.Simulacao = simulacao;
+                return true;
+            }
+            var mantidos = ManterNaLista(ordenados, pedido.Existentes, planejar ? CabeNoPlano : null);
+            foreach (var local in mantidos.Where(l => l.Descida != null && l.Trecho1.Count > 0))
+            {
+                cancelar.ThrowIfCancellationRequested();
+                local.Simulacao ??= SimulacaoDoDesvio.ComGrades(local, pedido.Prumadas, pedido.DescidaDaCurvaMm, grades);
+            }
+            return mantidos;
         }
 
         // O local a que a prumada chega com o forro de hoje fica com essa rota. Só os outros passam pela segunda busca, com o
@@ -372,7 +400,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         // Percorre em ordem: do achado sai o que se sobrepõe a um já mantido, o segundo de cada face e o que passa do limite.
         // O ponto do usuário fica sempre, mesmo reprovado, e dois no mesmo lugar dão uma linha só. Os mantidos voltam na ordem da lista.
-        private static List<LocalAnalisado> ManterNaLista(IReadOnlyList<LocalAnalisado> ordenados, IReadOnlyList<ShaftExistente> existentes)
+        private static List<LocalAnalisado> ManterNaLista(IReadOnlyList<LocalAnalisado> ordenados,
+            IReadOnlyList<ShaftExistente> existentes, Func<LocalAnalisado, bool> cabeNoPlano)
         {
             List<LocalDeShaft> viaveisDoUsuario = ordenados.Where(l => l.Viavel && l.Local.DoUsuario).Select(l => l.Local).ToList();
             List<ShaftExistente> inseridos = existentes.Where(s => s.Situacao == SituacaoDoShaft.Sugerido).ToList();
@@ -397,7 +426,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 }
                 if (!analisado.Viavel || achados.Count == LocaisNaLista || achados.Any(a => a.Sobrepoe(local.Retangulo))) continue;
                 // O que bate num shaft já inserido entra mesmo com a face ocupada e não a ocupa.
-                if (!inseridos.Any(s => local.Sobrepoe(s.Retangulo)) && !ocupadas.Add((local.Apoio, local.Face))) continue;
+                bool ocupa = !inseridos.Any(s => local.Sobrepoe(s.Retangulo));
+                if (ocupa && ocupadas.Contains((local.Apoio, local.Face))) continue;
+                // Uma posição com tubos em choque não pode esgotar a face ou a lista do planejamento.
+                if (cabeNoPlano != null && !cabeNoPlano(analisado)) continue;
+                if (ocupa) ocupadas.Add((local.Apoio, local.Face));
                 achados.Add(local);
                 // No lugar de um ponto do usuário, o achado conta no limite e ocupa a face, mas a linha é a do ponto.
                 if (!viaveisDoUsuario.Any(u => u.Coincide(local.Retangulo))) mantidos.Add(analisado);

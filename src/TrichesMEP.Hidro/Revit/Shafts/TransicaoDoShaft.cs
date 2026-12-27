@@ -17,10 +17,13 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                 estado.Mudou();
                 throw new InvalidOperationException(TextoDeShafts.AnaliseDesatualizada);
             }
-            var grupo = janela.GrupoParaTransicao;
+            var plano = janela.PlanoParaTransicao;
+            var grupo = plano?.Origens ?? janela.GrupoParaTransicao;
             bool compartilhar = grupo?.Count > 1;
-            if (compartilhar && grupo[0] != local) throw new InvalidOperationException(TextoDeShafts.AnaliseDesatualizada);
-            var transicao = compartilhar ? TubosDaTransicao.DoGrupo(grupo) : TubosDaTransicao.De(local);
+            if (plano != null ? !grupo.Any(o => o.Local == local?.Local && o.Descida == local.Descida) : compartilhar && grupo[0] != local)
+                throw new InvalidOperationException(TextoDeShafts.AnaliseDesatualizada);
+            var transicao = plano != null ? TubosDaTransicao.DoPlano(plano) :
+                compartilhar ? TubosDaTransicao.DoGrupo(grupo) : TubosDaTransicao.De(local);
             var (analisado, acima, abaixo) = transicao.Niveis;
             // O índice −1 do caminho é a primeira planta. A planta que só recebe o esgoto no teto não foi atravessada.
             int Id(int indice) => indice + 1 < plantas.Count ? plantas[indice + 1]
@@ -28,9 +31,11 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             int nivel = Id(analisado), deCima = Id(acima);
             int? deBaixo = abaixo.HasValue ? Id(abaixo.Value) : (int?)null;
 
-            escolha.TrocarPorPontos(transicao, compartilhar);
+            escolha.TrocarPorPontos(transicao, compartilhar || plano != null);
             janela.NaTransicao(nivel, deCima, deBaixo);
-            string mensagem = $"Abra uma planta de piso de {local.Descida.Pavimento} e clique em Analisar.";
+            string destino = local.Descida.Caminho.Pavimentos[analisado].Nome;
+            string mensagem = $"Abra uma planta de piso de {destino} e clique em Analisar.";
+            if (plano != null) return plano.Descricao + " " + mensagem;
             if (compartilhar) return $"{grupo.Count} origens e {transicao.Tubos.Count} tubos para comparar. " + mensagem;
             string fora = string.Join(", ", local.Descida.DeFora.Where(t => t.Rede != RedeDaPrumada.Ventilacao)
                 .Select(t => TextoDeShafts.DaRede(t.Rede)));

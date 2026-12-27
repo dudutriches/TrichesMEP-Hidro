@@ -111,7 +111,15 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                         _leitura.Pendencias, avisos);
                 }
                 catch (ArgumentException recusa) { throw new InvalidOperationException(recusa.Message, recusa); }
-                conta = (progresso, cancelar) => AnalisePorAparelho.Executar(pedido, progresso, cancelar);
+                if (_janela.PlanejarTransicoes)
+                {
+                    // A primeira planta é o tipo. Só dados do núcleo seguem para a tarefa em segundo plano.
+                    var porNivel = _leitura.Atravessados.Skip(1).Select(p =>
+                        FamiliaShaft.Existentes(_doc, (Level)_doc.GetElement(new ElementId(p.Id)))).ToList();
+                    conta = (progresso, cancelar) => AnaliseDasTransicoes.Executar(pedido, porNivel,
+                        escolhas.DeclividadePercentual, escolhas.DescidaDaCurvaMm, progresso, cancelar);
+                }
+                else conta = (progresso, cancelar) => AnalisePorAparelho.Executar(pedido, progresso, cancelar);
             }
             else
             {

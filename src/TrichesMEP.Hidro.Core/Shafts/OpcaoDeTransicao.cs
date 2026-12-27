@@ -1,0 +1,98 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using TrichesMEP.Hidro.Core.Geometria;
+using static TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TextoTracadoRamal;
+
+namespace TrichesMEP.Hidro.Core.Shafts
+{
+    /// <summary>Uma reserva e seus desvios no pavimento Indice do caminho original, de cima para baixo.</summary>
+    public sealed class OpcaoDeTransicao
+    {
+        public OpcaoDeTransicao(IReadOnlyList<LocalAnalisado> origens, int indice, LocalAnalisado local,
+            IReadOnlyList<PrumadaDeEntrada> prumadas, double descidaDaCurvaMm)
+            : this(origens, indice, local, prumadas, descidaDaCurvaMm, null, null) { }
+
+        public OpcaoDeTransicao(IReadOnlyList<LocalAnalisado> origens, int indice, LocalAnalisado local,
+            IReadOnlyList<PrumadaDeEntrada> prumadas, double descidaDaCurvaMm, AlturasDoPavimento alturas,
+            IReadOnlyList<RegiaoEmPlanta> areasSemTubo)
+        {
+            if (origens == null || origens.Count == 0 || origens.Any(o => !TubosDaTransicao.DoTipo(o)) ||
+                origens.Count > 1 && TubosDaTransicao.MotivoDoGrupo(origens) != null)
+                throw new ArgumentException("Confira as origens da transição.", nameof(origens));
+            var caminho = origens[0].Descida.Caminho;
+            if (indice < 0 || indice >= caminho.Pavimentos.Count || indice >= origens[0].Descida.Vencidos)
+                throw new ArgumentOutOfRangeException(nameof(indice));
+            var nivel = caminho.Pavimentos[indice];
+            if (local?.Descida == null || !local.Viavel || !local.ComprimentoMm.HasValue ||
+                Math.Abs(local.Descida.Caminho.Analisado.Pavimento.NivelMm - nivel.Pavimento.NivelMm) > Medida.Epsilon)
+                throw new ArgumentException("A posição precisa ter rota e descida no nível escolhido.", nameof(local));
+            Origens = origens.ToList().AsReadOnly();
+            Indice = indice;
+            Local = local;
+            Prumadas = prumadas.ToList().AsReadOnly();
+            Simulacao = local.Simulacao ?? (alturas == null ? SimulacaoDoDesvio.De(local, prumadas, descidaDaCurvaMm)
+                : SimulacaoDoDesvio.De(local, prumadas, descidaDaCurvaMm, alturas, areasSemTubo));
+            string onde = Antecipada ? $"Em {nivel.Nome}, antes da parada em {origens[0].Descida.Pavimento}" : $"Em {nivel.Nome}";
+            string forro = RebaixoMm == 0 ? "forro atual" : $"rebaixo de {Numero(RebaixoMm)} mm";
+            Descricao = $"{onde}. {TextoDaDescida.Lista(origens.Select(o => o.Lugar.Nome))} em {TextoDeShafts.DoLocal(local)}. " +
+                $"Percurso em planta de {Numero(local.ComprimentoMm.Value / 1000, "0.00")} m, {forro}.";
+            if (local.SobraMm >= 0 && local.SobraMm < LocalEmAnalise.SobraQueAvisaMm)
+                Descricao += local.SobraMm < 0.1 ? " Sobra de queda inferior a 0,1 mm." :
+                    $" Sobra de queda de {Numero(Math.Floor(local.SobraMm.Value * 10) / 10, "0.#")} mm.";
+            if (local.Descida.Avisos.Count > 0)
+                Descricao += " " + TextoDaDescida.Motivo(local.Descida) + ".";
+        }
+
+        public IReadOnlyList<LocalAnalisado> Origens { get; }
+        public int Indice { get; }
+        public LocalAnalisado Local { get; }
+        public IReadOnlyList<PrumadaDeEntrada> Prumadas { get; }
+        public SimulacaoDoDesvio Simulacao { get; }
+        public string Descricao { get; }
+        public bool Antecipada => Indice + 1 < Origens[0].Descida.Vencidos;
+        public double RebaixoMm => Math.Max(0, -TextoDeShafts.SobraInteiraMm(Local).Value);
+        // Uma bancada atingida por três tubos representa uma única interferência a resolver nesse pavimento.
+        internal int Alertas => Local.Descida.Avisos.Select(a => (a.Motivo, a.Pavimento, a.Peca)).Distinct().Count() +
+            Local.Avisos.Distinct().Count();
+        internal double PercursoMm => Simulacao.Eixos.Count == Local.Trecho1.Count
+            ? Simulacao.Eixos.Sum(e => e.PercursoMm) : Local.ComprimentoMm.Value;
+
+        // A descida nova continua abaixo do desvio. Quando a outra ainda vem reta, ela ocupa a posição de origem.
+        internal bool IncompativelCom(OpcaoDeTransicao outra)
+        {
+            if (Local.Local.Sobrepoe(outra.Local.Local.Retangulo)) return true;
+            if (Indice < outra.Indice) return outra.Origens.Any(AtingeVertical) ||
+                outra.Atravessa(TubosDaTransicao.NoAndar(Local.Descida, outra.Indice - Indice - 1));
+            if (Indice > outra.Indice) return outra.IncompativelCom(this);
+            if (Simulacao.InterfereCom(outra.Simulacao)) return true;
+            // Entre reservas independentes, evite também um mesmo eixo em planta, ainda que as cotas sejam diferentes.
+            foreach (var a in Local.Trecho1)
+            foreach (var b in outra.Local.Trecho1)
+            {
+                var par = new[] { a, b };
+                if (TransicaoCompartilhada.MesmaChegada(par) || TransicaoCompartilhada.MaiorTrechoComumMm(par) > 0) return true;
+            }
+            return false;
+        }
+
+        internal bool AtingeVertical(LocalAnalisado reta) => Local.Local.Sobrepoe(reta.Local.Retangulo) ||
+            Atravessa(TubosDaTransicao.NoAndar(reta.Descida, Indice));
+
+        private bool Atravessa(IEnumerable<TuboDaDescida> verticais)
+        {
+            foreach (var tubo in verticais)
+            foreach (var eixo in Simulacao.Eixos)
+            {
+                double soma = (tubo.ExternoMm + eixo.Prumada.DiametroExternoDoDesvioMm) / 2;
+                var pontos = eixo.Tracado3D;
+                for (int i = 1; i < pontos.Count; i++)
+                {
+                    var perto = ModelagemHidrossanitaria.ContornoImplantacao.Projetar(tubo.Centro, pontos[i - 1], pontos[i]);
+                    if (Medida.Horizontal(tubo.Centro, perto) < soma - Medida.Epsilon) return true;
+                }
+            }
+            return false;
+        }
+    }
+}

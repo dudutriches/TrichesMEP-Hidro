@@ -19,7 +19,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             PassoDiagonalCentesimos = Chegada.Centesimos(DiagonalMm);
         private static readonly int[] Rumo = { 0, 4, 2, 6, 1, 7, 3, 5 }; // por direção, em oitavos de volta
         // A 1%, uma rota de 100 m já pediria 1 m de queda.
-        private const double AlcanceDasPrumadasMm = 100000;
+        internal const double AlcanceDasPrumadasMm = 100000;
         // Mais que a diagonal da célula: toda parede cruzada por um passo fica a menos disto do centro de chegada.
         private const double ParedeNoPassoMm = 1.5 * LadoMm;
 

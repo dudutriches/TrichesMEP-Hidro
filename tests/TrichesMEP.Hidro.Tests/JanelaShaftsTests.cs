@@ -14,6 +14,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Media.Media3D;
 using System.Windows.Threading;
 using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.Shafts;
@@ -414,6 +415,7 @@ namespace TrichesMEP.Hidro.Tests
 
         private const string EsgotoSaiEm = "Esgoto sai em", NaoInformado = "Não informado";
         private const string SaidaPerdida = "Escolha de novo onde o esgoto sai.";
+        private const string Planejar = "Planejar transições do pavimento", UsarSugestao = "Usar sugestão do pavimento";
 
         private static readonly (int Id, string Nome, double NivelMm)[] Torre = { (1, "Subsolo", -3000), (2, "Térreo", 0),
             (3, "Tipo 1", 3000), (4, "Tipo 2", 6000), (5, "Tipo 3", 9000), (6, "Cobertura", 12000) };
@@ -488,6 +490,32 @@ namespace TrichesMEP.Hidro.Tests
         });
 
         [Fact]
+        public void PlanejarEOptativoEInvalidaAAnaliseEATransicaoPendente() => NaTorre(janela =>
+        {
+            bool Ativo() => (bool)Janela.Ler(janela.Alvo, "PlanejarTransicoes");
+            var caixa = janela.Controle<CheckBox>(Planejar);
+            Assert.False(caixa.IsVisible);
+            PorAparelho(janela);
+            Assert.True(caixa.IsVisible);
+            Assert.False(Ativo());
+            Assert.Contains("leva mais tempo", AutomationProperties.GetHelpText(caixa));
+            Assert.Contains("onde faltar a leitura do forro", janela.Texto);
+            var linha = DoTipo(1, 3);
+            janela.Mostrar(Resultado(new[] { linha }));
+            janela.Selecionar(janela.Lista, 0);
+            janela.Clicar(Levar);
+            janela.Clicar(caixa);
+            Assert.True(Ativo());
+            Assert.Equal(FaseDaAnalise.Desatualizada, janela.Estado.Fase);
+            Assert.False(janela.Botao(Levar).IsEnabled);
+            Assert.Null(Janela.Ler(janela.Alvo, "LugarParaTransicao"));
+            Assert.Null(janela.GrupoParaTransicao);
+            janela.Chamar("MostrarPrumadas", new object[] { Prumadas });
+            Assert.False(Ativo());
+            Assert.False(caixa.IsVisible);
+        });
+
+        [Fact]
         public void AlturaVaziaNaoImpedeOTipo() => NaTorre(janela =>
         {
             PorAparelho(janela);
@@ -542,7 +570,8 @@ namespace TrichesMEP.Hidro.Tests
             PorAparelho(janela);
             janela.Chamar("MostrarAparelhos", new[] { 5 });
             janela.Focar(janela.Controle<ComboBox>(EsgotoSaiEm));
-            foreach (string nome in new[] { "Aparelhos", "Clicar aparelho", "Limpar: Aparelhos", "Esgoto", "Pluvial", "Arquitetura" })
+            foreach (string nome in new[] { "Aparelhos", "Clicar aparelho", "Limpar: Aparelhos", "Esgoto", "Pluvial",
+                Planejar, "Arquitetura" })
             {
                 janela.Tab(FocusNavigationDirection.Next);
                 Assert.Equal(nome, Janela.NomeDe(janela.Foco));
@@ -1193,6 +1222,135 @@ namespace TrichesMEP.Hidro.Tests
                 .GetMethod("Prumadas", Membros).Invoke(escolha, new object[] { 0d, null });
             return tubos;
         }
+
+        [Fact]
+        public void PlanoSemPosicaoExibePendenciasEPreservaOEstudoManual() => NaTorre(janela =>
+        {
+            PorAparelho(janela);
+            janela.Clicar(janela.Controle<CheckBox>(Planejar));
+            var origem = DoTipo(1, 3);
+            var resultado = Resultado(new[] { origem });
+            var plano = PlanejamentoDeShafts.Escolher(resultado.Locais, Array.Empty<OpcaoDeTransicao>(), default);
+            typeof(ResultadoDaAnalise).GetProperty(nameof(ResultadoDaAnalise.Plano)).SetValue(resultado, plano);
+            janela.Mostrar(resultado);
+            janela.Selecionar(janela.Lista, 0);
+            Assert.Contains(plano.Resumo, janela.Texto);
+            Assert.NotEmpty(plano.Pendencias);
+            Assert.All(plano.Pendencias, p => Assert.Contains(p, janela.Texto));
+            Assert.DoesNotContain(UsarSugestao, janela.Texto);
+            Assert.True(janela.Botao(Levar).IsEnabled);
+        });
+
+        private static (LocalAnalisado, PrumadaDeEntrada[]) DesvioDoTipo2(double quedaMm)
+        {
+            var chegada = Lugar("Parede 2", xMm: 3000);
+            var tubo = new TuboDaDescida(RedeDaPrumada.Esgoto, 100, 101.6, chegada.Centro);
+            var caminho = new CaminhoDaDescida(Caminho.Pavimentos[0], Caminho.Pavimentos.Skip(1).ToList(),
+                Caminho.Saida, Caminho.AreasSemTubo);
+            var descida = new DescidaReta(caminho, SituacaoDaDescida.ChegaAoFim, 3, null, null,
+                Array.Empty<ObstaculoDaDescida>(), new[] { tubo }, 0, Array.Empty<TuboPedido>(), 121.6);
+            var entrada = new PrumadaDeEntrada("Chuveiro 1", tubo.Rede, new Ponto(0, 0, 0), tubo.DnMm, tubo.ExternoMm, 1);
+            var rota = new Rota(new[] { new Ponto(0, 0, 2800), new Ponto(3000, 0, 2800 - quedaMm) },
+                3000, 150, Array.Empty<string>(), Array.Empty<string>());
+            var local = new LocalAnalisado(chegada, Viavel("Parede 2").Verificacao, new[] { rota }, null,
+                Array.Empty<string>(), 1, descida);
+            return (local, new[] { entrada });
+        }
+
+        [Fact]
+        public void SimulacaoMostraCotasEAvisosSomenteNaLinhaDoDesvio() => NaJanela(janela =>
+        {
+            var (desvio, entradas) = DesvioDoTipo2(0);
+            var simulacao = SimulacaoDoDesvio.De(desvio, entradas);
+            typeof(LocalAnalisado).GetProperty(nameof(LocalAnalisado.Simulacao)).SetValue(desvio, simulacao);
+            janela.Mostrar(Resultado(new[] { desvio, Viavel("Parede 3") }));
+            janela.Selecionar(janela.Lista, 0);
+            Assert.Contains("Simulação 3D do desvio", janela.Texto);
+            Assert.Contains(simulacao.Resumo, janela.Texto);
+            Assert.NotEmpty(simulacao.Avisos);
+            Assert.All(simulacao.Avisos, aviso => Assert.Contains(aviso, janela.Texto));
+            janela.Selecionar(janela.Lista, 1);
+            Assert.DoesNotContain(simulacao.Resumo, janela.Texto);
+            Assert.DoesNotContain("Simulação 3D do desvio", janela.Texto);
+        });
+
+        [Fact]
+        public void Previa3DSoMontaAoExpandirEGiraComOsEixos() => NaJanela(janela =>
+        {
+            var (desvio, entradas) = DesvioDoTipo2(30);
+            var simulacao = SimulacaoDoDesvio.De(desvio, entradas);
+            typeof(LocalAnalisado).GetProperty(nameof(LocalAnalisado.Simulacao)).SetValue(desvio, simulacao);
+            janela.Mostrar(Resultado(new[] { desvio }));
+            janela.Selecionar(janela.Lista, 0);
+            var abrir = janela.Controle<Expander>("Ver desvios em 3D");
+            Assert.Null(abrir.Content);
+            abrir.IsExpanded = true;
+            janela.Atualizar();
+            var vista = Assert.Single(Janela.Todos<Viewport3D>(abrir));
+            var camera = Assert.IsType<OrthographicCamera>(vista.Camera);
+            var modelo = Assert.IsType<ModelVisual3D>(vista.Children[0]);
+            var tubos = Assert.IsType<Model3DGroup>(modelo.Content).Children.OfType<GeometryModel3D>();
+            var malha = Assert.IsType<MeshGeometry3D>(Assert.Single(tubos).Geometry);
+            Assert.NotEmpty(malha.TriangleIndices);
+            Assert.All(malha.Positions, p => Assert.False(double.IsNaN(p.X + p.Y + p.Z)));
+            var direcao = camera.LookDirection;
+            janela.Clicar("Girar");
+            Assert.NotEqual(direcao, camera.LookDirection);
+            janela.Clicar(janela.Controle<CheckBox>("Eixos"));
+            Assert.False(vista.IsVisible);
+            var linha = Assert.Single(Janela.Todos<System.Windows.Shapes.Polyline>(abrir));
+            Assert.True(linha.IsVisible);
+            Assert.Equal(Assert.Single(simulacao.Eixos).Tracado3D.Count, linha.Points.Count);
+            double antes = camera.Width;
+            janela.Clicar("Aproximar desvios");
+            Assert.True(camera.Width < antes);
+            janela.Clicar("Restaurar");
+            Assert.Equal(direcao, camera.LookDirection);
+        });
+
+        [Fact]
+        public void SugestaoAntecipaONivelEIgnoraAMarcacaoManualEnquantoAtiva() => NaTorre(janela =>
+        {
+            PorAparelho(janela);
+            var planejar = janela.Controle<CheckBox>(Planejar);
+            janela.Clicar(planejar);
+            var origem = DoTipo(1, 3);
+            var outra = DoTipo(2, 3, xMm: -2000);
+            var (desvio, entradas) = DesvioDoTipo2(30);
+            var opcao = new OpcaoDeTransicao(new[] { origem }, 0, desvio, entradas, 80);
+            var resultado = Resultado(new[] { origem, outra });
+            var plano = PlanejamentoDeShafts.Escolher(resultado.Locais, new[] { opcao }, default);
+            typeof(ResultadoDaAnalise).GetProperty(nameof(ResultadoDaAnalise.Plano)).SetValue(resultado, plano);
+            janela.Mostrar(resultado);
+            janela.Selecionar(janela.Lista, 0);
+            Assert.Contains(opcao.Descricao, janela.Texto);
+            Assert.False(janela.Controle<Expander>("Ver desvios em 3D").IsExpanded);
+            var usar = janela.Controle<CheckBox>(UsarSugestao);
+            Assert.False(usar.IsChecked);
+            var parceira = janela.Controle<CheckBox>(TextoDeShafts.Parceira(origem, outra));
+            janela.Clicar(parceira);
+            janela.Clicar(Levar);
+            Assert.Equal(2, janela.GrupoParaTransicao.Count);
+            janela.Clicar(usar);
+            Assert.Null(janela.GrupoParaTransicao);
+            Assert.False(parceira.IsVisible);
+            janela.Clicar(Levar);
+            Assert.Same(opcao, Janela.Ler(janela.Alvo, "PlanoParaTransicao"));
+            Assert.Same(origem, Assert.Single(janela.GrupoParaTransicao));
+            janela.Clicar(usar);
+            Assert.Null(Janela.Ler(janela.Alvo, "PlanoParaTransicao"));
+            Assert.True(parceira.IsVisible);
+            Assert.True(parceira.IsChecked);
+            janela.Clicar(usar);
+            janela.Clicar(Levar);
+            var escolha = EscolhaDaVista(janela);
+            LevarLinha(janela, escolha, origem);
+            janela.Atualizar();
+            Assert.Equal(4, janela.Escolha<int>("Analisado"));
+            Assert.Single(PrumadasDaVista(escolha));
+            Assert.False(planejar.IsChecked);
+            Assert.Null(Janela.Ler(janela.Alvo, "PlanoParaTransicao"));
+        });
 
         [Fact]
         public void MarcasDeInserirEParceirasDaTransicaoSaoIndependentes() => NaTorre(janela =>

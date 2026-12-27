@@ -26,6 +26,25 @@ Em **Áreas**, use **Escolher** na planta que contém a região preenchida. **Se
 
 Para estudar uma transição diretamente, use **Selecionar tubos** em **Prumadas** ou informe a rede e o DN e use **Clicar ponto**. Tubos no mesmo eixo e da mesma rede contam uma vez. Esgoto, gordura e serviço têm rota. Pluvial e ventilação reservam espaço. Confira as alturas e analise. A comparação automática mantém até 20 locais, um por face, além dos pontos do usuário.
 
+### Planejar as transições do pavimento
+
+1. Em **Aparelhos**, marque **Planejar transições do pavimento** antes de analisar o tipo. Deixe a lista de prumadas vazia e informe a saída do esgoto. O planejamento é opcional, leva mais tempo e pode ser cancelado. Confira os forros dos níveis inferiores. Onde faltar a leitura do forro, o cálculo usa o pé-direito digitado no tipo. Se faltar também essa medida, o nível fica pendente. Cada andar usa sua própria laje.
+2. Na seção **Transições do pavimento**, confira quantas origens receberam uma proposta e quais ainda precisam de revisão. O total de percurso e o maior rebaixo se referem às propostas encontradas. Uma origem sem combinação fica indicada como pendência.
+3. Selecione uma linha principal que parou. A sugestão mostra o pavimento, o apoio e o custo do desvio. Abra **Ver desvios em 3D**, gire a vista e confira a chegada de cada rede e os avisos de montagem. A prévia também aparece nos detalhes das rotas com descida calculada.
+4. Marque **Usar sugestão do pavimento** e clique em **Levar para a transição**. A janela usa o nível sugerido e as origens da proposta. Abra a planta indicada, releia as alturas e clique em **Analisar**. O plugin busca a posição na nova leitura e avisa se ela não se repetir. Confira as demais reservas antes de marcar a inserção. Para estudar outras combinações, deixe a sugestão desmarcada.
+
+O cálculo percorre os pavimentos entre o primeiro abaixo do tipo e a parada de cada origem. A ventilação acompanha a prumada enquanto houver aparelho atendido. Na parada, quando duas primeiras escolhas disputam espaço ou falta uma posição individual, são avaliados também pares compatíveis a até 4 m. O comando manual continua permitindo escolher mais origens.
+
+O planejamento considera linhas principais com todos os tubos de entrada e rota de esgoto, gordura ou serviço. Só combina alternativas que chegam à saída sem outro desvio, com todos os tubos previstos. A conferência de volumes dentro de cada alternativa precede o limite de 20 posições. A seleção verifica as reservas das descidas retas, as posições já aprovadas e os encontros entre os desvios escolhidos. Entre posições independentes no mesmo nível, também evita trechos de eixo coincidentes e chegadas à mesma célula em planta.
+
+Para limitar o tempo de cálculo, a busca conserva até 96 combinações parciais por etapa. Prioriza atender mais origens, reduzir alertas de montagem, rebaixo máximo e demais avisos, depois reduzir percurso e quantidade de reservas. Em empate, prefere a parada original. A busca pode deixar de encontrar uma combinação possível. Confira os grupos de pavimentos de origem diferentes em conjunto antes de aprovar.
+
+### Interpretar a prévia 3D
+
+O cálculo estende cada rota até o tubo na reserva usando sua declividade, inclui os trechos verticais do andar e estima o raio do eixo da curva pela descida informada, com mínimo de metade do diâmetro externo. Uma pequena mudança de direção criada pela malha junto à ponta pode ser eliminada se a ligação direta preservar a queda e passar pelas verificações de espaço. Os totais de percurso na lista continuam medidos até a célula de chegada. O detalhe informa o complemento.
+
+O volume considera o diâmetro externo e as curvas são aproximadas por segmentos. Se não couber uma curva, a vista mantém os vértices teóricos e avisa. Não aprove a montagem com esse aviso sem conferir as conexões. Verifique as peças de catálogo, bolsas, abraçadeiras, inclinações e interferências das curvas com os sólidos reais em corte. Pluvial e ventilação ocupam espaço na reserva e ficam fora das rotas horizontais simuladas. A prévia não cria tubos nem conexões no modelo.
+
 ### Compartilhar uma transição
 
 Em **Estudar um shaft comum**, a janela lista as posições principais do mesmo estudo que param no mesmo pavimento, com prioridade para a mesma barreira e depois para as mais próximas. Cada par de origens deve estar a até 4 m entre centros, sem sobrepor as reservas de origem nem repetir aparelhos. Esse raio limita a busca. Só entram linhas com todos os tubos e pelo menos uma rede com rota. Sem marcar outra origem, o comando leva apenas a linha selecionada. A escolha é independente das marcas de inserção e se desfaz ao trocar de linha.
@@ -144,7 +163,7 @@ No tipo, a sobreposição a um shaft sugerido ou aprovado mostra o código exist
 - O tamanho inicial é 750 × 120 mm para chuveiro e 450 × 120 mm para os demais aparelhos, sujeito ao espaço dos tubos. Confira bolsas e abraçadeiras antes do lançamento. A ventilação depende das peças lidas abaixo. O clique no tipo não cria peças nos andares inferiores.
 - O cálculo não identifica o uso dos cômodos. Marque **Sem shaft** em salas e quartos que precisam ficar livres. Um vão desenhado apenas como objeto pode passar despercebido. Confira também se a fonte declara as paredes estruturais corretamente.
 
-- A coincidência de eixos em planta é um aviso. A análise não verifica colisões em 3D entre os tubos do grupo ou contra outras redes.
+- A análise comum sinaliza interferências entre os tubos simulados. O planejamento exclui choques de volumes estimados na combinação escolhida. Confira as demais instalações, as origens pendentes e os desvios calculados em outros estudos.
 - Quando a descida alerta para uma bancada retangular alinhada ao shaft, os detalhes estimam o avanço da reserva e dos tubos no contorno em planta. Verifique no corte se o tampo, a base ou as laterais ocupam essa faixa.
 - A rota é de estudo. Ela ainda pode virar 90° onde a folga ou a altura não deixam a diagonal; a norma pede duas curvas de 45°.
 - A busca pode não ver passagem de menos de 27 cm (32 no DN 150).

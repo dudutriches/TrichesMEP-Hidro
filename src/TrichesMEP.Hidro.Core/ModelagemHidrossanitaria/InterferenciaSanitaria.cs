@@ -25,7 +25,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                         atual.Y0-outra.Y1>=folga || outra.Y0-atual.Y1>=folga ||
                         atual.Z0-outra.Z1>=folga || outra.Z0-atual.Z1>=folga) continue;
                     if (LigacaoPrevista(a, b) || TomadaNaPassagemAoColetor(a, b, trechos)) continue;
-                    if (DistanciaQuadrada(a, b) < folga * folga) return true;
+                    if (DistanciaQuadrada(a.InicioMm, a.FimMm, b.InicioMm, b.FimMm) < folga * folga) return true;
                 }
             }
             return false;
@@ -83,9 +83,9 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         }
 
         // Mínimo da distância entre dois segmentos finitos, inclusive encontros de eixos fora do mesmo plano.
-        private static double DistanciaQuadrada(TrechoSanitario a, TrechoSanitario b)
+        internal static double DistanciaQuadrada(Ponto inicioA, Ponto fimA, Ponto inicioB, Ponto fimB)
         {
-            Ponto u = Diferenca(a.FimMm, a.InicioMm), v = Diferenca(b.FimMm, b.InicioMm), w = Diferenca(a.InicioMm, b.InicioMm);
+            Ponto u = Diferenca(fimA, inicioA), v = Diferenca(fimB, inicioB), w = Diferenca(inicioA, inicioB);
             double uu = ProdutoEscalar(u, u), vv = ProdutoEscalar(v, v), uv = ProdutoEscalar(u, v), uw = ProdutoEscalar(u, w), vw = ProdutoEscalar(v, w);
             double det = uu * vv - uv * uv;
             double s = det > 1e-12 * uu * vv ? Limitar((uv * vw - vv * uw) / det) : 0;

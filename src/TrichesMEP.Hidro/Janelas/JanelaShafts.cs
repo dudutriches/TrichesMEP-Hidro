@@ -108,6 +108,8 @@ namespace TrichesMEP.Hidro.Janelas
         internal IReadOnlyList<LocalAnalisado> Marcados => _lista.Marcados;
         internal LocalAnalisado LugarParaTransicao { get; private set; }
         internal IReadOnlyList<LocalAnalisado> GrupoParaTransicao { get; private set; }
+        internal bool PlanejarTransicoes => _ajustes.PlanejarTransicoes;
+        internal OpcaoDeTransicao PlanoParaTransicao { get; private set; }
 
         /// <param name="niveis">Em ordem de cota.</param>
         internal void MostrarNiveis(IReadOnlyList<(int Id, string Nome, double NivelMm)> niveis, int analisado, int? acima,
@@ -154,6 +156,7 @@ namespace TrichesMEP.Hidro.Janelas
         internal void MostrarEstado()
         {
             bool comResultado = _estado.Fase == FaseDaAnalise.ComResultado || _estado.Fase == FaseDaAnalise.Desatualizada;
+            if (!_estado.PodeInserir) EsquecerTransicao();
             if (!comResultado && _resultado != null) TrocarResultado(null);
             int marcados = Marcados.Count;
             // Um botão azul só, o do próximo passo.
@@ -188,6 +191,7 @@ namespace TrichesMEP.Hidro.Janelas
             if (acao == AcaoDaJanelaShafts.LevarParaATransicao)
             {
                 LugarParaTransicao = _selecionado;
+                PlanoParaTransicao = _detalhes.Sugestao;
                 GrupoParaTransicao = new[] { _selecionado }.Concat(_detalhes.Parceiras).ToList();
             }
             if (acao == AcaoDaJanelaShafts.Analisar) _ajustes.EsquecerSaidaPerdida(); // quem analisa já a leu
@@ -217,7 +221,7 @@ namespace TrichesMEP.Hidro.Janelas
             LocalAnalisado local = _lista.Selecionado ?? _detalhes.Selecionado;
             if (local == _selecionado) return;
             _selecionado = local;
-            _detalhes.OferecerGrupo(local, _resultado?.Locais, AoMudarGrupo);
+            _detalhes.OferecerGrupo(local, _resultado, AoMudarGrupo);
             AoMudarGrupo();
             if (local?.Lugar != null) _rolagemDosDetalhes.ScrollToTop();
             _detalhes.Detalhar(local);
@@ -226,10 +230,16 @@ namespace TrichesMEP.Hidro.Janelas
 
         private void AoMudarGrupo()
         {
+            EsquecerTransicao();
+            LigarTransicao();
+        }
+
+        private void EsquecerTransicao()
+        {
             // O Revit pode estar ocupado quando muda uma marca ou a linha escolhida.
             LugarParaTransicao = null;
             GrupoParaTransicao = null;
-            LigarTransicao();
+            PlanoParaTransicao = null;
         }
 
         private void LigarTransicao()
