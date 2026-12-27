@@ -6,6 +6,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 ### Adicionado
 
+- **Planejar transições do pavimento** pode deslocar ou girar a reserva do tipo junto a paredes e pilares para aproveitar vazios de laje. Se necessário, ajusta as curvas de um desvio vizinho sem mudar suas pontas. A posição anterior fica disponível para comparação.
 - **Planejar transições do pavimento** procura vazios nas lajes e espaço para as bolsas dentro das reservas escolhidas. Dá preferência a retas e giros de 45° em 3D e indica as lajes que ainda precisam de conferência. O resumo soma os percursos até os tubos. Ao reabrir a sugestão, a janela avisa se o contorno se repetir com outra montagem.
 - Se faltar uma saída em **Planejar transições do pavimento**, o cálculo testa outros cantos do tipo. A sugestão precisa atender a origem pendente e preservar o atendimento das demais. A posição anterior continua na lista para comparação.
 - **Planejar transições do pavimento** compara posições e níveis de desvio para as prumadas do mesmo estudo. A janela indica as origens sem solução, permite levar uma sugestão à planta indicada e mostra curvas, cotas e interferências estimadas em **Ver desvios em 3D**.

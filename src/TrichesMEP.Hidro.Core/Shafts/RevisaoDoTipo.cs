@@ -64,7 +64,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 .ThenBy(l => l.Lugar.DistanciaMm).Take(MaximoDeCantosPorOrigem);
         }
 
-        private static bool Livre(LocalAnalisado nova, LocalAnalisado anterior, List<LocalAnalisado> linhas,
+        internal static bool Livre(LocalAnalisado nova, LocalAnalisado anterior, List<LocalAnalisado> linhas,
             PedidoPorAparelho pedido, IReadOnlyList<IReadOnlyList<ShaftExistente>> existentes)
         {
             var descida = nova.Descida;
@@ -75,7 +75,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 .Any(e => e.Situacao != SituacaoDoShaft.Descartado && nova.Local.Sobrepoe(e.Retangulo));
         }
 
-        private static void Trocar(List<LocalAnalisado> linhas, LocalAnalisado anterior, LocalAnalisado nova)
+        internal static void Trocar(List<LocalAnalisado> linhas, LocalAnalisado anterior, LocalAnalisado nova)
         {
             int indice = linhas.IndexOf(anterior);
             var lugar = anterior.Lugar;
@@ -89,11 +89,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
             linhas.Insert(indice + 1, segunda);
         }
 
-        private static string Descrever(LocalAnalisado antes, LocalAnalisado depois)
+        internal static string Descrever(LocalAnalisado antes, LocalAnalisado depois, bool porVazio = false)
         {
             double deslocamento = Medida.Horizontal(antes.Local.Centro, depois.Local.Centro);
             string Distancia(LocalAnalisado l) => Numero(l.Lugar.DistanciaMm.Value / 1000, "0.00") + " m";
-            string destino = depois.Descida.ChegaAoFim ? "descer direto" : "viabilizar a transição";
+            string destino = porVazio ? "aproveitar um vazio da laje" :
+                depois.Descida.ChegaAoFim ? "descer direto" : "viabilizar a transição";
             return $"A posição sugerida para {antes.Lugar.Nome} mudou {Numero(deslocamento / 1000, "0.00")} m no tipo para {destino}. " +
                 $"Novo apoio em {TextoDeShafts.DoLocal(depois.Local)}. Distância ao aparelho de {Distancia(antes)} para " +
                 $"{Distancia(depois)}. Confira o ramal e a posição anterior na lista.";

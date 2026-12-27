@@ -51,7 +51,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         /// <summary>Do mais comprido para o mais curto, sem tentar tamanhos maiores que todas as faces. A medida digitada
         /// menor que o limite de encurtamento ainda vale por si.</summary>
-        private static IEnumerable<DimensoesDoShaft> Tamanhos(DimensoesDoShaft dimensoes, double minimoMm, double maiorMm)
+        internal static IEnumerable<DimensoesDoShaft> Tamanhos(DimensoesDoShaft dimensoes, double minimoMm, double maiorMm)
         {
             double larguraMm = dimensoes.LarguraMm;
             minimoMm = Math.Min(larguraMm, Math.Max(ComprimentoMinimoMm, minimoMm));

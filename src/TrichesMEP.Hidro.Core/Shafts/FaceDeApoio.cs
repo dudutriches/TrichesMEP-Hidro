@@ -159,6 +159,6 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return deMm <= ateMm ? (deMm, ateMm) : ((double, double)?)null;
         }
 
-        private Ponto Em(double aoLongoMm, double paraForaMm) => Somar(Somar(_inicio, _direcao, aoLongoMm), _paraFora, paraForaMm);
+        internal Ponto Em(double aoLongoMm, double paraForaMm) => Somar(Somar(_inicio, _direcao, aoLongoMm), _paraFora, paraForaMm);
     }
 }

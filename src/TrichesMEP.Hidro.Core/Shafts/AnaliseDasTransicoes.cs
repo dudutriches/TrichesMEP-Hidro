@@ -21,7 +21,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             cancelar.ThrowIfCancellationRequested();
             var etapas = new Etapas(progresso);
-            var tipo = AnalisePorAparelho.Executar(pedido, etapas, cancelar, out var lugares);
+            var tipo = AnalisePorAparelho.Executar(pedido, etapas, cancelar, out var lugares, out var planta);
             etapas.Transicoes = true;
             var avisos = new List<string>();
             var opcoes = Gerar(tipo.Locais, existentes, pedido.Alturas.PeDireitoMm, declividade, curvaMm, etapas, cancelar, avisos, rodada);
@@ -37,7 +37,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                         curvaMm, null, cancelar, notas, rodada), cancelar);
             }
             var montadas = MontagemDasTransicoes.Refinar(plano.Escolhidas, linhas, pedido.Alturas.PeDireitoMm,
-                curvaMm, rodada, avisos, cancelar);
+                curvaMm, rodada, avisos, cancelar, revisao: new ReservaNaLaje(pedido, planta.Gerador, planta.Ambientes, existentes));
             if (!linhas.SequenceEqual(tipo.Locais))
                 tipo = new ResultadoDaAnalise(linhas, tipo.Descartados, tipo.Pendencias, tipo.Avisos,
                     tipo.AlturasDoAnalisado, tipo.AlturasDoAbaixo, tipo.Resumo);

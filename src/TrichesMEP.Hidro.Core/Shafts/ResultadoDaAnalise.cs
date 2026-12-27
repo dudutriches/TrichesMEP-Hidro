@@ -46,6 +46,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public DescidaReta Descida { get; }
         public LugarNoTipo Lugar { get; }
         public SimulacaoDoDesvio Simulacao { get; internal set; }
+        internal int RecuoExtraEmDn { get; set; }
         /// <summary>Passou na geometria e tem todas as rotas com queda, mesmo que o forro tenha de baixar.</summary>
         public bool Viavel => Verificacao.Motivo == MotivoDeDescarte.Nenhum;
 

@@ -43,6 +43,12 @@ Para limitar o tempo de cálculo, a busca conserva até 96 combinações parciai
 
 Depois de escolher as reservas, o planejamento testa outras posições para a fila de tubos no mesmo contorno. Na partida, consulta os vazios da laje de teto do pavimento de transição. Na chegada, consulta os da laje de piso. Pode inverter a fila ou ocupar dois vazios separados por uma nervura. Mantém a identificação de cada rede e confere novamente a descida. As partidas de origens agrupadas e as posições já fixadas permanecem no lugar.
 
+Se as bolsas ainda tocarem uma laje com vazios, o planejamento automático pode deslocar a reserva do tipo em até 2 m. Ele testa o encaixe nas faces de paredes e pilares, inclusive em outra orientação, e dá preferência ao aproveitamento de enchimentos. Respeita as dimensões informadas. Com profundidade automática, experimenta de 120 a 240 mm, em passos de 40 mm. Leva até oito posições por origem à montagem e conserva a posição anterior na lista.
+
+A troca precisa liberar a passagem das redes ativas em pelo menos uma laje vazada, reduzir os contatos e manter a queda, o atendimento e o limite de rebaixo. Também precisa preservar as passagens nos andares acima do desvio. Quando só um desvio vizinho impede o encaixe, o cálculo pode deslocar seus pares de curvas de 45° em até seis tentativas, mantendo as pontas e o limite de percurso. O plano identifica o desvio ajustado.
+
+Confira o ramal entre cada aparelho e a nova posição. Para chuveiros, a sugestão pode ficar além de uma divisória fina de altura parcial, no ambiente da bacia. A lista sinaliza essa situação. Verifique o box, o uso das louças e, junto às bancadas, o acesso às conexões e a marcenaria.
+
 Para DN 100, o estudo reserva 120 mm de diâmetro para a bolsa, com base em um joelho de aproximadamente 115 mm medido no Revit. Dois desses tubos pedem pelo menos 130 mm entre centros, incluindo 10 mm de folga. Se o diâmetro externo for maior, vale o maior. Para outros diâmetros, o cálculo usa o externo do tubo. Confira as dimensões da família que será usada na obra.
 
 Nos desvios, o cálculo testa ligações diretas, giros de 45° em 3D e chegadas escalonadas para várias redes. Verifica a queda, a passagem sob a estrutura e sobre o forro, as paredes leves e o espaço entre as redes. A busca tem limite de tentativas. Quando o encaixe falha, a proposta inicial permanece identificada para revisão. Uma conexão nominal de 90° na passagem para a vertical precisa admitir a inclinação do trecho.
