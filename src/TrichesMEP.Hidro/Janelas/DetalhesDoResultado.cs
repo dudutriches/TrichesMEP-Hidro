@@ -48,6 +48,7 @@ namespace TrichesMEP.Hidro.Janelas
         {
             LimparEscolhas();
             if (origem?.Lugar == null || resultado == null) return;
+            if (resultado.Classificacao(origem) is ClassificacaoDeShaft classe) IndicadorDeShaft.Adicionar(_sugestao, classe);
             if (resultado.Plano?.Para(origem) is OpcaoDeTransicao opcao) OferecerSugestao(opcao, aoMudar);
             var opcoes = TubosDaTransicao.Parceiras(origem, resultado.Locais);
             if (opcoes.Count == 0) return;
@@ -98,7 +99,7 @@ namespace TrichesMEP.Hidro.Janelas
             Preencher(_comparacao, "Compartilhamento na transição", resultado?.Comparacao == null
                 ? Array.Empty<TextBlock>() : new[] { BlocoDeTexto.Normal(resultado.Comparacao) });
             _descartados.ItemsSource = resultado?.Descartados
-                .Select((local, i) => new LinhaDeLocal(local, i, resultado.Conferido)).ToList();
+                .Select((local, i) => new LinhaDeLocal(local, i, resultado)).ToList();
             if (resultado == null) return;
             _expansor.Header = $"Descartados ({resultado.Descartados.Count})";
             _expansor.IsEnabled = resultado.Descartados.Count > 0;

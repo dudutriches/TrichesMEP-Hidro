@@ -544,6 +544,33 @@ namespace TrichesMEP.Hidro.Tests
         });
 
         [Fact]
+        public void ClassificacaoAcompanhaASelecaoESeLimpaAoRetomarOPlanoInicial() => NaTorre(janela =>
+        {
+            PorAparelho(janela);
+            var estudo = JanelaDeRefinamentoDeShaftsTests.Propostas();
+            var aplicado = estudo.Aplicar(estudo.Alteracoes);
+            var classe = Assert.Single(estudo.Classificacoes(aplicado));
+            janela.Mostrar(estudo.Original);
+            var cabecalhos = janela.Cabecalhos;
+            var motivo = janela.Celulas(janela.Lista)[0].Last();
+
+            janela.Mostrar(aplicado);
+            Assert.Equal(cabecalhos, janela.Cabecalhos);
+            Assert.StartsWith(classe.Rotulo + "\n", janela.Celulas(janela.Lista)[0].Last());
+            Assert.Contains(classe.Rotulo, UIElementAutomationPeer.CreatePeerForElement(janela.Lista)
+                .GetChildren().OfType<DataGridItemAutomationPeer>().First().GetName());
+            janela.Selecionar(janela.Lista, 0);
+            string titulo = $"{classe.Rotulo} · {classe.Nome}";
+            Assert.Contains(titulo, janela.Texto);
+            Assert.Contains(classe.Motivo, janela.Texto);
+            Assert.Equal(classe.Detalhes,
+                ((TextBlock)janela.Controle<Expander>("Detalhes técnicos de " + classe.Nome).Content).Text);
+            janela.Mostrar(estudo.Original);
+            Assert.Equal(motivo, janela.Celulas(janela.Lista)[0].Last());
+            Assert.DoesNotContain(titulo, janela.Texto);
+        });
+
+        [Fact]
         public void AlturaVaziaNaoImpedeOTipo() => NaTorre(janela =>
         {
             PorAparelho(janela);

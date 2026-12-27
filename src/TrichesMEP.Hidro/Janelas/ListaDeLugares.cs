@@ -28,7 +28,13 @@ namespace TrichesMEP.Hidro.Janelas
             local.ElementStyle.Triggers.Add(segunda);
             Tabela.Numero("Distância", nameof(LinhaDeLocal.DistanciaM), "0.00' m'");
             Tabela.RetoAte(4);
-            Tabela.Texto("Motivo", nameof(LinhaDeLocal.Motivo), 5).MinWidth = LarguraDoMotivo;
+            var motivo = Tabela.Texto("Motivo", nameof(LinhaDeLocal.Motivo), 5);
+            motivo.MinWidth = LarguraDoMotivo;
+            // Na seleção vale o contraste do Windows.
+            var origem = new RelativeSource(RelativeSourceMode.FindAncestor, typeof(DataGridRow), 1);
+            var livre = new DataTrigger { Binding = new Binding(nameof(DataGridRow.IsSelected)) { RelativeSource = origem }, Value = false };
+            livre.Setters.Add(new Setter(TextBlock.ForegroundProperty, new Binding(nameof(LinhaDeLocal.CorDoMotivo))));
+            motivo.ElementStyle.Triggers.Add(livre);
 
             SetDock(_mostrar, Dock.Bottom);
             _mostrar.Click += (_, __) =>
