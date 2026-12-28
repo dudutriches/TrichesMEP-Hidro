@@ -78,6 +78,45 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void ContornaObstaculoComRecuoMesmoQuandoChegadaOriginalJaSegueANormal()
+        {
+            var face = new Ponto(1, 0, 0);
+            var a = new Ponto(0, 1000, Cota);
+            var b = new Ponto(2539, -600, Cota - 36);
+            var eixo = Original(1, a, new Ponto(50, 1050, Cota - 1), new Ponto(1250, 1050, Cota - 13),
+                new Ponto(2550, -250, Cota - 32), new Ponto(2550, -550, Cota - 35), b);
+            var obstaculo = PredioEmTorre.Regiao(400, -700, 1400, 750);
+            foreach (int recuo in new[] { 400, 300 })
+            {
+                var livres = Opcoes(eixo, a, b, face, Cota, recuo)
+                    .Where(p => p.Zip(p.Skip(1), (u, v) => !obstaculo.Cobre(u, v, 60)).All(livre => livre)).ToList();
+                Assert.Contains(livres, p => Math.Abs(p[p.Count - 2].Y - (b.Y + recuo)) < 1e-6);
+                Assert.All(livres, p => ConferirChegada(p, a, b, recuo));
+            }
+
+            var inicio = new Ponto(0, 0, Cota);
+            var fim = new Ponto(3600, 0, Cota - 60);
+            var contorno = Original(1, inicio, new Ponto(0, 1200, Cota - 12), new Ponto(3600, 1200, Cota - 48), fim);
+            var parede = PredioEmTorre.Regiao(300, -300, 3300, 950);
+            var desvios = Opcoes(contorno, inicio, fim, face, Cota, 400)
+                .Where(p => p.Count == 6 && p.Zip(p.Skip(1), (u, v) => !parede.Cobre(u, v, 60)).All(livre => livre)).ToList();
+            Assert.NotEmpty(desvios);
+            Assert.All(desvios, p => ConferirChegada(p, inicio, fim, 400));
+
+            void ConferirChegada(IReadOnlyList<Ponto> p, Ponto origem, Ponto destino, int afastamento)
+            {
+                Conferir(p, 1);
+                Assert.Equal(origem, p.First());
+                Assert.Equal(destino.X, p.Last().X, 7);
+                Assert.Equal(destino.Y, p.Last().Y, 7);
+                var curva = p[p.Count - 2];
+                Assert.Equal(destino.X, curva.X, 7);
+                Assert.True(curva.Y > destino.Y);
+                Assert.True(Distancia(curva, p.Last()) >= afastamento - 1e-6);
+            }
+        }
+
+        [Fact]
         public void RecuoSegueOLadoDoContornoQuandoACordaEParalelaAFace()
         {
             var a = new Ponto(0, 0, Cota);
