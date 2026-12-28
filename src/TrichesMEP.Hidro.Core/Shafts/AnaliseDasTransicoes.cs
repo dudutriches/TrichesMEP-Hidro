@@ -24,7 +24,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var tipo = AnalisePorAparelho.Executar(pedido, etapas, cancelar, out var lugares, out var planta);
             etapas.Transicoes = true;
             var avisos = new List<string>();
-            var opcoes = Gerar(tipo.Locais, existentes, pedido.Alturas.PeDireitoMm, declividade, curvaMm, etapas, cancelar, avisos, rodada);
+            var retas = PlanejamentoDeShafts.DescidasRetas(tipo.Locais);
+            var opcoes = Gerar(tipo.Locais, retas, existentes, pedido.Alturas.PeDireitoMm, declividade, curvaMm, etapas, cancelar, avisos, rodada);
             var linhas = tipo.Locais.ToList();
             var plano = PlanejamentoDeShafts.Escolher(linhas, opcoes, cancelar);
             int paradas = linhas.Count(TubosDaTransicao.DoTipo);
@@ -33,8 +34,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 progresso?.Report(0.97);
                 cancelar.ThrowIfCancellationRequested();
                 plano = RevisaoDoTipo.Tentar(linhas, lugares, pedido, existentes, plano, opcoes, avisos,
-                    (nova, notas) => Gerar(new[] { nova }, existentes, pedido.Alturas.PeDireitoMm, declividade,
-                        curvaMm, null, cancelar, notas, rodada), cancelar);
+                    (nova, notas) => Gerar(new[] { nova }, PlanejamentoDeShafts.DescidasRetas(linhas), existentes,
+                        pedido.Alturas.PeDireitoMm, declividade, curvaMm, null, cancelar, notas, rodada), cancelar);
             }
             var revisao = new ReservaNaLaje(pedido, planta.Gerador, planta.Ambientes, existentes, declividade, curvaMm, planta.SemLugar,
                 lugares.Select(l => l.Aparelho).ToArray());
@@ -66,7 +67,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             var avisos = new List<string>();
             var rodada = new RodadaDeTransicoes(Array.Empty<DesviosCalculados>());
-            var opcoes = Gerar(linhas, existentes, peDireitoMm, declividade, curvaMm, progresso, cancelar, avisos, rodada);
+            var opcoes = Gerar(linhas, PlanejamentoDeShafts.DescidasRetas(linhas), existentes,
+                peDireitoMm, declividade, curvaMm, progresso, cancelar, avisos, rodada);
             var plano = PlanejamentoDeShafts.Escolher(linhas, opcoes, cancelar);
             var montadas = MontagemDasTransicoes.Refinar(plano.Escolhidas, linhas.ToList(), peDireitoMm,
                 curvaMm, rodada, avisos, cancelar, fixarPartida: true);
@@ -74,7 +76,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return new PlanoDeTransicoes(linhas.Where(TubosDaTransicao.DoTipo).ToList(), montadas, avisos);
         }
 
-        internal static List<OpcaoDeTransicao> Gerar(IReadOnlyList<LocalAnalisado> linhas,
+        internal static List<OpcaoDeTransicao> Gerar(IReadOnlyList<LocalAnalisado> linhas, IReadOnlyList<LocalAnalisado> retas,
             IReadOnlyList<IReadOnlyList<ShaftExistente>> existentes, double? peDireitoMm, double? declividade,
             double curvaMm, IProgress<double> progresso, CancellationToken cancelar, List<string> avisos, RodadaDeTransicoes rodada,
             bool individuais = false)
@@ -122,7 +124,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                         DimensoesDoShaft.Sugerir(entradas), curvaMm, aqui.AreasSemShaft.Concat(aqui.Vagas).ToList(),
                         caminho.AreasSemTubo, Array.Empty<RegiaoEmPlanta>(), existentes[i], Array.Empty<Ponto>(),
                         Array.Empty<string>(), descida: restante);
-                    return DoGrupo(grupo, i, analise, grades, existentes, rodada, cancelar);
+                    return DoGrupo(grupo, i, analise, grades, existentes, retas, rodada, cancelar);
                 }
             }
             return opcoes;
@@ -137,7 +139,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         private static ResultadoDoGrupo DoGrupo(LocalAnalisado[] grupo, int i, PedidoDeAnalise analise,
             GradesDaTransicao grades, IReadOnlyList<IReadOnlyList<ShaftExistente>> existentes,
-            RodadaDeTransicoes rodada, CancellationToken cancelar)
+            IReadOnlyList<LocalAnalisado> retas, RodadaDeTransicoes rodada, CancellationToken cancelar)
         {
             var retorno = new ResultadoDoGrupo();
             var eixos = grupo.Length == 1 ? Array.Empty<Ponto>() : TransicaoCompartilhada.Eixos(grupo);
@@ -157,7 +159,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     l.Descida.DeFora.Count == 0 && l.Verificacao.JaInserido == null &&
                     !existentes.Skip(i + 1).SelectMany(e => e).Any(s => s.Situacao == SituacaoDoShaft.Aprovado &&
                         l.Local.Sobrepoe(s.Retangulo)))
-                .Select(l => new OpcaoDeTransicao(grupo, i, l, analise.Prumadas, analise.DescidaDaCurvaMm)));
+                .Select(l => new OpcaoDeTransicao(grupo, i, l, analise.Prumadas, analise.DescidaDaCurvaMm))
+                .Where(o => !retas.Any(o.AtingeVertical)));
             return retorno;
         }
 

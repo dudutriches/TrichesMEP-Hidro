@@ -6,6 +6,8 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 ### Adicionado
 
+- Em **Analisar Shafts**, a conferência das lajes identifica as redes que ainda encontram material e sinaliza ventilação e pluvial em projeção. O cálculo considera o espaço das bolsas nas curvas junto a prumadas retas. **Buscar alternativas** também tenta afastar a chegada da parede dentro da própria reserva.
+
 - Em **Analisar Shafts**, use **Buscar alternativas** para comparar outras posições quando uma prumada não passa da primeira laje. Confira a distância até cada aparelho, a necessidade de desvio e os avisos antes de aceitar. As escolhas anteriores de refinamento são preservadas e cada mudança pode ser desfeita.
 
 - **Refinar soluções** é uma etapa opcional depois de **Planejar transições do pavimento**. Compare as propostas, aplique só as escolhidas e reveja a seleção antes de inserir os shafts. Mudanças que dependem uma da outra aparecem juntas.

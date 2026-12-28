@@ -44,6 +44,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal bool ReverFila => _arquitetura != (0, 0) || _paredes.Travessias > 0 || _paredes.SemFolga > 0 ||
             _lajes.Count > 0;
 
+        internal int CurvasEmParede => _paredes.CurvasEmParede;
+
         internal bool Melhora(CompatibilidadeDaTransicao antes)
         {
             if (_lajes.Any(p => !antes._lajes.TryGetValue(p.Key, out int n) || p.Value > n) ||
@@ -141,7 +143,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
                         Math.Abs(v.TopoMm - l.FundoMm) <= Medida.Epsilon && tubos.Any(t => Toca(l, t) &&
                             v.Regiao.ContemNoContorno(t.Centro) && !Toca(v, t)));
                     string eixos = p.Value == 1 ? "1 eixo" : $"{p.Value} eixos";
-                    return $"{l.Referencia} ({(capa ? "possível capa, " : "")}{Numero(l.TopoMm - l.FundoMm)} mm, {eixos})";
+                    var redes = tubos.Where(t => Toca(l, t)).Select(t => t.Rede).Distinct()
+                        .Select(r => TextoDeShafts.DaRede(r) +
+                            (r is RedeDaPrumada.Pluvial or RedeDaPrumada.Ventilacao ? " em projeção" : ""));
+                    return $"{l.Referencia} ({(capa ? "possível capa, " : "")}{Numero(l.TopoMm - l.FundoMm)} mm, " +
+                        $"{eixos} · {TextoDaDescida.Lista(redes)})";
                 }).ToArray();
                 if (contatos.Length > 0)
                     notas.Add($"{lado} · confirmar furação com a estrutura em {TextoDaDescida.Lista(contatos)}.");

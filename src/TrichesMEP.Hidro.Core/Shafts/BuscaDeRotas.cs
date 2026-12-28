@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using TrichesMEP.Hidro.Core.Geometria;
+using static TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.ContornoImplantacao;
 
 namespace TrichesMEP.Hidro.Core.Shafts
 {
@@ -108,14 +109,19 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>A melhor rota até o shaft, com a folga guardada até qualquer lugar do tubo na fila.</summary>
         /// <param name="prumadas">Todas as que descem no shaft.</param>
         internal ResultadoDaBusca Ate(LocalDeShaft shaft, IReadOnlyList<PrumadaDeEntrada> prumadas) =>
-            Ate(shaft.Retangulo, shaft.Centro, shaft.Lugares(2 * _grade.DoTubo.RaioMm, prumadas));
+            Ate(shaft, prumadas, shaft.Centro);
+
+        internal ResultadoDaBusca Ate(LocalDeShaft shaft, IReadOnlyList<PrumadaDeEntrada> prumadas, Ponto alvoDeDesempate) =>
+            Ate(shaft.Retangulo, shaft.Centro, shaft.Lugares(2 * _grade.DoTubo.RaioMm, prumadas), alvoDeDesempate);
 
         // Sem queda: o tubo chega ao shaft por alguma célula ligada à partida, mas por nenhuma fica acima do forro.
-        private ResultadoDaBusca Ate(IReadOnlyList<Ponto> retanguloDoShaft, Ponto centroDoShaft, LugaresDoTubo lugares)
+        private ResultadoDaBusca Ate(IReadOnlyList<Ponto> retanguloDoShaft, Ponto centroDoShaft, LugaresDoTubo lugares,
+            Ponto? alvo = null)
         {
             var shaft = new RegiaoEmPlanta(retanguloDoShaft);
             PontasNoShaft noShaft = null;
-            var viaveis = new List<(int Chegada, PontaDaRota Ponta, double SobraMm, double AoCentroMm)>();
+            var viaveis = new List<(int Chegada, PontaDaRota Ponta, double SobraMm, bool InvadeOutraMetade, double AoCentroMm)>();
+            var lado = Unitario(Vetor(centroDoShaft, alvo ?? centroDoShaft));
             bool ligada = false;
             var livres = _grade.LivresNa(shaft);
             foreach (int celula in livres)
@@ -128,7 +134,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 PontaDaRota ponta = ContraOEscoamento ? noShaft.Saida(celula) : noShaft.Chegada(celula);
                 if (ponta == null) continue;
                 ligada = true;
-                double aoCentroMm = Medida.Horizontal(_grade.Centro(celula), centroDoShaft);
+                var ponto = _grade.Centro(celula);
+                double aoCentroMm = Medida.Horizontal(ponto, alvo ?? centroDoShaft);
+                // Em uma célula a 50 mm do meio, até um tubo de 101,6 mm invade o lado da outra chegada.
+                bool invade = lado.HasValue && Dot(Vetor(centroDoShaft, ponto), lado.Value) < _grade.DoTubo.RaioMm - Medida.Epsilon;
                 for (int i = _ultimaNaCelula[celula]; i != GradeDeRotas.Fora; i = _anteriorNaCelula[i])
                 {
                     // Contra o escoamento, o tubo sai daqui, e os limites da chegada têm o sinal trocado.
@@ -136,7 +145,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                         : (_chegadas[i].PisoMm, _chegadas[i].EixoMm);
                     double alturaMm = Math.Min(ponta.EixoMaximoMm, maximoMm) - Math.Max(ponta.EixoMinimoMm, minimoMm);
                     double sobraMm = Math.Min(Medida.SemRuido(alturaMm), _chegadas[i].SobraMm);
-                    if (sobraMm >= 0) viaveis.Add((i, ponta, sobraMm, aoCentroMm));
+                    if (sobraMm >= 0) viaveis.Add((i, ponta, sobraMm, invade, aoCentroMm));
                 }
             }
             if (viaveis.Count == 0) return new ResultadoDaBusca(ligada ? SituacaoDaBusca.SemQueda : SituacaoDaBusca.SemRota, null);
@@ -151,6 +160,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             int limiteCentesimos = viaveis.Min(v => _chegadas[v.Chegada].DistanciaCentesimos) + Chegada.Centesimos(ComprimentoIndistintoMm);
             var escolhida = viaveis.Where(v => _chegadas[v.Chegada].DistanciaCentesimos <= limiteCentesimos)
                 .OrderByDescending(v => DegrauDa(v.SobraMm))
+                .ThenBy(v => v.InvadeOutraMetade)
                 .ThenBy(v => Medida.SemRuido(v.AoCentroMm))
                 .ThenBy(v => v.Chegada).First(); // na ordem da fila: a mais curta e, entre iguais, a de menos curvas
             return new ResultadoDaBusca(SituacaoDaBusca.ComRota, Montar(escolhida.Chegada, escolhida.Ponta));

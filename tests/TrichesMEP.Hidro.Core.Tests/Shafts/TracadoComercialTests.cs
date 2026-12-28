@@ -13,13 +13,13 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private static readonly Ponto Face = new Ponto(0, 1, 0);
         private const double Cota = 11700;
 
-        private static EixoDoDesvio Original(double percentual = 1)
+        private static EixoDoDesvio Original(double percentual = 1, params Ponto[] pontos)
         {
             var rede = RedeDaPrumada.Esgoto;
-            var pontos = new[] { new Ponto(0, 0, Cota), new Ponto(1500, 0, Cota - 18 * percentual),
+            if (pontos.Length == 0) pontos = new[] { new Ponto(0, 0, Cota), new Ponto(1500, 0, Cota - 18 * percentual),
                 new Ponto(2200, 700, Cota - 30 * percentual) };
             var entrada = new PrumadaDeEntrada("Tubo", rede, pontos[0], 100, 101.6, percentual);
-            var rota = new Rota(pontos, 1500 + 700 * Math.Sqrt(2), 10, Array.Empty<string>(), Array.Empty<string>());
+            var rota = new Rota(pontos, pontos.Zip(pontos.Skip(1), Distancia).Sum(), 10, Array.Empty<string>(), Array.Empty<string>());
             var shaft = new LocalDeShaft(pontos.Last(), Face, new DimensoesDoShaft(750, 120), "Parede", 0, false);
             var tubo = new TuboDaDescida(rede, 100, 101.6, shaft.Centro);
             var descida = new DescidaReta(PredioEmTorre.Padrao().Caminho(), SituacaoDaDescida.ChegaAoFim, 4,
@@ -47,6 +47,67 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 double bc = Math.Sqrt(Math.Pow(Distancia(b, c), 2) + Math.Pow(c.Z - b.Z, 2));
                 Assert.InRange(Math.Acos(produto / (ab * bc)) * 180 / Math.PI, 44.99999, 45.00001);
             }
+        }
+
+        [Fact]
+        public void ContornaObstaculoComMultiplasCurvasDeQuarentaECincoExatosNoEspaco()
+        {
+            var inicio = new Ponto(0, 0, Cota);
+            var fim = new Ponto(4200, 0, Cota - 60);
+            var eixo = Original(1, inicio, new Ponto(1000, 1000, Cota - 16), new Ponto(2700, 1000, Cota - 38),
+                new Ponto(3700, 0, Cota - 54), fim);
+            var pilar = PredioEmTorre.Regiao(1400, -300, 2300, 700);
+            foreach (int recuo in new[] { 0, 500 })
+            {
+                var opcoes = Opcoes(eixo, inicio, fim, Face, Cota, recuo)
+                    .Where(p => p.Count >= 5 && p.Zip(p.Skip(1), (a, b) => !pilar.Cobre(a, b, 60)).All(livre => livre)).ToList();
+                Assert.NotEmpty(opcoes);
+                Assert.Contains(opcoes, p => Math.Abs(p.Last().Z - fim.Z) < 1e-6);
+                Assert.All(opcoes, p =>
+                {
+                    Conferir(p, 1);
+                    Assert.Equal(inicio, p.First());
+                    Assert.Equal(fim.X, p.Last().X, 7);
+                    Assert.Equal(fim.Y, p.Last().Y, 7);
+                    Assert.All(p.Zip(p.Skip(1), Distancia), d => Assert.True(d >= 120 - 1e-6));
+                    if (recuo == 0) return;
+                    Assert.Equal(fim.X - recuo, p[p.Count - 2].X, 7);
+                    Assert.Equal(fim.Y, p[p.Count - 2].Y, 7);
+                });
+            }
+        }
+
+        [Fact]
+        public void RecuoSegueOLadoDoContornoQuandoACordaEParalelaAFace()
+        {
+            var a = new Ponto(0, 0, Cota);
+            var b = new Ponto(0, 4200, Cota - 65);
+            foreach (int lado in new[] { -1, 1 })
+            {
+                var eixo = Original(1, a, new Ponto(lado * 1500, 1500, Cota - 23), new Ponto(lado * 1500, 3200, Cota - 42),
+                    new Ponto(lado * 500, 4200, Cota - 58), b);
+                var opcoes = Opcoes(eixo, a, b, Face, Cota, 500).ToList();
+                Assert.NotEmpty(opcoes);
+                Assert.All(opcoes, p =>
+                {
+                    Conferir(p, 1);
+                    Assert.Equal(lado * 500, p[p.Count - 2].X, 7);
+                    Assert.Equal(b.Y, p[p.Count - 2].Y, 7);
+                });
+            }
+        }
+
+        [Fact]
+        public void FundePontasCurtasEChanfraAsDuasQuinasDoContorno()
+        {
+            var a = new Ponto(0, 0, Cota);
+            var b = new Ponto(3600, 0, Cota - 76);
+            var eixo = Original(1, a, new Ponto(40, -40, Cota - 1), new Ponto(0, 1200, Cota - 17),
+                new Ponto(3600, 1200, Cota - 58), new Ponto(3600, 80, Cota - 74), b);
+            var desvios = Opcoes(eixo, a, b, Face, Cota, 0).Where(p => p.Count == 6).ToList();
+            Assert.NotEmpty(desvios);
+            Assert.All(desvios, p => Conferir(p, 1));
+            Assert.Empty(Opcoes(eixo, a, b, Face, Cota, 110));
         }
 
         [Fact]

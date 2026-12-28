@@ -33,6 +33,85 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void GeraParCompartilhadoQuandoPrimeiraOpcaoIndividualAtingeDescidaReta()
+        {
+            const CategoriaDoPrisma parede = CategoriaDoPrisma.ParedeLeve;
+            var torre = Padrao()
+                .So(Tipo3, Laje(), Elemento(parede, 11, 0, 0, 5100, 150, 0, 2850),
+                    Elemento(parede, 14, 1650, 150, 1800, 2550, 0, 2850),
+                    Elemento(parede, 15, 3300, 150, 3450, 2550, 0, 2850))
+                .So(Tipo2, Laje(), Elemento(CategoriaDoPrisma.Viga, 90, 1700, 0, 5500, 700, -500, 0),
+                    Elemento(parede, 21, 1000, 0, 1650, 150, 0, 2850),
+                    Elemento(parede, 22, 3000, 1400, 3380, 1550, 0, 2850))
+                .ComAreaSemShaft(Tipo2, Regiao(2000, 1000, 10000, 1450));
+            var cliques = new[] { 1270, 2200, 3900 }.Select(x => (TipoDeAparelho.Chuveiro, new Ponto(x, 520, 0))).ToArray();
+            var pedido = new PedidoPorAparelho(torre.Caminho(Tipo2), cliques, 450, 120, 1, 0,
+                Array.Empty<ShaftExistente>(), Array.Empty<Ponto>(), new AlturasInformadas(2500, null, false, false),
+                Array.Empty<string>(), Array.Empty<string>());
+            var existentes = pedido.Caminho.Pavimentos.Select(_ =>
+                (IReadOnlyList<ShaftExistente>)Array.Empty<ShaftExistente>()).ToArray();
+            var linhas = AnalisePorAparelho.Executar(pedido, null, default).Locais.Where(l => !l.Lugar.SegundaLinha).ToArray();
+
+            // Sem a primeira prumada, a segunda prefere justamente o espaço da descida reta.
+            var livre = AnaliseDasTransicoes.Planejar(linhas.Skip(1).ToList(), existentes, 2500, null, 80, null, default);
+            Assert.True(new RegiaoEmPlanta(linhas[0].Local.Retangulo).Sobrepoe(livre.Para(linhas[1]).Local.Local.Retangulo));
+            Conferir(AnaliseDasTransicoes.Planejar(linhas, existentes, 2500, null, 80, null, default), linhas);
+            var invertidas = new[] { linhas[0], linhas[2], linhas[1] };
+            Conferir(AnaliseDasTransicoes.Planejar(invertidas, existentes, 2500, null, 80, null, default), invertidas);
+            var sessao = new SessaoDeTransicoes().Planejar(pedido, existentes, null, 80, null, default);
+            Conferir(sessao.Plano, sessao.Locais.Where(l => !l.Lugar.SegundaLinha).ToArray());
+
+            void Conferir(PlanoDeTransicoes plano, IReadOnlyList<LocalAnalisado> origens)
+            {
+                Assert.True(origens[0].Descida.ChegaAoFim);
+                var par = Assert.Single(plano.Escolhidas);
+                Assert.Same(par, plano.Para(origens[1]));
+                Assert.Same(par, plano.Para(origens[2]));
+                Assert.Equal("Parede 22 (ARQ)", par.Local.Local.Apoio);
+                Assert.False(par.Simulacao.TemInterferenciaInterna);
+                Assert.DoesNotContain(plano.Pendencias, texto => texto.Contains("Sem combinação até a saída"));
+            }
+        }
+
+        [Fact]
+        public void DuasPrumadasDeMesmaRedeSimetricasNaoSeCruzamEDaoMesmoResultadoEmQualquerOrdem()
+        {
+            var laje = Elemento(CategoriaDoPrisma.Laje, 1, -2400, -200, 2400, 2400, -150, 0);
+            var caminho = Padrao().So(Tipo3, laje,
+                Elemento(CategoriaDoPrisma.ParedeEstrutural, 11, -2000, -200, 2000, 0, 0, 2850),
+                Elemento(CategoriaDoPrisma.Forro, 12, -2400, -200, 2400, 2400, 2300, 2350))
+                .So("Cobertura", laje).Caminho(Tipo3);
+            foreach (var (largura, externo) in new[] { (450, 101.6), (450, 110.0), (550, 101.6) })
+            {
+                PrumadaDeEntrada Entrada(int x) => new PrumadaDeEntrada(x.ToString(), RedeDaPrumada.Esgoto,
+                    new Ponto(x, 1200, 0), 100, externo, 1);
+                var esquerda = Entrada(-1500);
+                var direita = Entrada(1500);
+                Assert.Equal(Conferir(largura, esquerda, direita), Conferir(largura, direita, esquerda));
+            }
+
+            Ponto[] Conferir(int largura, params PrumadaDeEntrada[] lista)
+            {
+                var pedido = new PedidoDeAnalise(caminho.Analisado.Pavimento, null, null, null, lista,
+                    new DimensoesDoShaft(largura, 200), 80, caminho.Analisado.AreasSemShaft, caminho.AreasSemTubo,
+                    Array.Empty<RegiaoEmPlanta>(), Array.Empty<ShaftExistente>(), new[] { new Ponto(0, 100, 0) },
+                    Array.Empty<string>(), descida: caminho);
+                var locais = AnaliseDeShafts.Executar(pedido, null, default).Locais;
+                Assert.Single(locais, l => l.Local.DoUsuario);
+                Assert.Contains(locais, l => !l.Local.DoUsuario);
+                Assert.All(locais, l =>
+                {
+                    Assert.True(l.Viavel);
+                    var simulacao = SimulacaoDoDesvio.De(l, lista, 80);
+                    Assert.Equal(2, simulacao.Eixos.Count);
+                    Assert.False(simulacao.TemInterferenciaInterna);
+                    Assert.Equal(lista[0].Ponto.X > 0, l.Descida.Tubos[0].Centro.X > l.Descida.Tubos[1].Centro.X);
+                });
+                return locais.Where(l => !l.Local.DoUsuario).SelectMany(l => l.Local.Retangulo).ToArray();
+            }
+        }
+
+        [Fact]
         public void MesmaBarreiraAntesDaDistancia()
         {
             var a = Origem(1, 1000);
@@ -198,6 +277,26 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             var plano = PlanejamentoDeShafts.Escolher(new[] { a, b }, new[] { superior, abaixo, outra }, default);
             Assert.Same(superior, plano.Para(a));
             Assert.Same(outra, plano.Para(b));
+        }
+
+        [Theory]
+        [InlineData(2450, 106, false)]
+        [InlineData(2450, 111, true)]
+        [InlineData(1500, 106, true)]
+        [InlineData(1500, 101, false)]
+        public void ConsideraABolsaAoPassarPorUmaPrumadaReta(double y, double distancia, bool cabe)
+        {
+            var origem = Origem(1, 600);
+            var desvio = Opcao(origem, 0, 600, 490, 10);
+            var ponto = new Ponto(600 + distancia, y, 0);
+            var local = new LocalDeShaft(ponto, new Ponto(1, 0, 0), new DimensoesDoShaft(200, 120), "Parede", 0, false);
+            var tubos = new[] { new TuboDaDescida(RedeDaPrumada.Esgoto, 100, 101.6, ponto) };
+            var descida = new DescidaReta(_torre, SituacaoDaDescida.ChegaAoFim, _torre.Pavimentos.Count + 1,
+                null, null, Array.Empty<ObstaculoDaDescida>(), tubos, -1, Array.Empty<TuboPedido>(), 122);
+            var reta = new LocalAnalisado(local, origem.Verificacao, Array.Empty<Rota>(), null,
+                Array.Empty<string>(), 1, descida, Origem(2, ponto.X).Lugar);
+            var plano = PlanejamentoDeShafts.Escolher(new[] { origem, reta }, new[] { desvio }, default);
+            Assert.Equal(cabe, plano.Para(origem) == desvio);
         }
 
         [Fact]

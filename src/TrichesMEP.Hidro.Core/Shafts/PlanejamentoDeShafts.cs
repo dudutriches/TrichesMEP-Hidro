@@ -45,13 +45,17 @@ namespace TrichesMEP.Hidro.Core.Shafts
         // Busca limitada por etapa. Evita o produto de todas as opções dos andares sem depender de um limite de tempo.
         private const int AlternativasMantidas = 96;
 
+        internal static List<LocalAnalisado> DescidasRetas(IEnumerable<LocalAnalisado> linhas) =>
+            linhas.Where(o => o != null && ClassificacaoDeShaft.Principal(o) && o.Descida?.ChegaAoFim == true)
+                .Distinct().ToList();
+
         public static PlanoDeTransicoes Escolher(IReadOnlyList<LocalAnalisado> origens,
             IReadOnlyList<OpcaoDeTransicao> opcoes, CancellationToken cancelar)
         {
             cancelar.ThrowIfCancellationRequested();
-            var principais = origens.Where(o => o?.Lugar != null && !o.Lugar.SegundaLinha && !o.Local.DoUsuario).Distinct().ToList();
+            var principais = origens.Where(o => o != null && ClassificacaoDeShaft.Principal(o)).Distinct().ToList();
             var alvos = principais.Where(TubosDaTransicao.DoTipo).ToList();
-            var retas = principais.Where(o => o.Descida?.ChegaAoFim == true).ToList();
+            var retas = DescidasRetas(principais);
             if (principais.Where(o => o.Descida != null).Select(o => o.Descida.Caminho).Distinct().Skip(1).Any() ||
                 opcoes.Any(o => o.Origens.Any(l => !alvos.Contains(l))))
                 throw new ArgumentException("Planeje apenas posições da mesma análise.");

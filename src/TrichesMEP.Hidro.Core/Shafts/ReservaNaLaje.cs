@@ -51,7 +51,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     int j = Array.IndexOf(plano, conflitos[0]);
                     var vizinha = plano[j];
                     if (niveis[j] == null || vizinha.Simulacao.Eixos.Count < 2 ||
-                        vizinha.Simulacao.Eixos.Any(e => e.Pontos.Count != 4)) return false;
+                        vizinha.Simulacao.Eixos.Any(e => e.Pontos.Count < 4)) return false;
                     // Deslize os pares de curvas a 45° sem mover as pontas ou alongar os tubos da vizinha.
                     for (int passo = 2; passo <= 12; passo += 2)
                     {
@@ -91,13 +91,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 if (!referencia.ReverFila) continue;
                 bool Melhora(OpcaoDeTransicao nova)
                 {
-                    // Uma curva fora da parede pode exigir até um diâmetro a mais de tubo por eixo.
-                    if (nova.PercursoMm > atual.PercursoMm + atual.Simulacao.Eixos.Sum(e => e.Prumada.DnDoDesvioMm) ||
-                        MontagemDasTransicoes.MesmoTracado(atual.Local, nova.Local) ||
-                        !new CompatibilidadeDaTransicao(nova).Melhora(referencia)) return false;
+                    if (!MelhoraMontagem(atual, nova, referencia)) return false;
                     var origem = nova.Origens[0];
                     return PreservaPassagens(antes.Descida, origem.Descida, atual.Indice) &&
-                        PreservaPassagens(atual.Local.Descida, nova.Local.Descida, atual.Local.Descida.Caminho.Pavimentos.Count) &&
                         OpcaoDoTipo.PodeSubstituir(origem.Local, origem.Descida, antes.Descida, cancelar) &&
                         !retas.Any(nova.AtingeVertical) && !plano.Any(o => o != atual && Conflito(nova, o));
                 }
@@ -113,6 +109,18 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 else if (antes != nova) linhas[linhas.IndexOf(antes)] = nova;
                 plano[i] = melhor;
             }
+        }
+
+        private static bool MelhoraMontagem(OpcaoDeTransicao atual, OpcaoDeTransicao nova,
+            CompatibilidadeDaTransicao referencia, bool liberarCurva = false)
+        {
+            // Uma curva fora da parede pode exigir até um diâmetro a mais de tubo por eixo.
+            if (nova.PercursoMm > atual.PercursoMm + atual.Simulacao.Eixos.Sum(e => e.Prumada.DnDoDesvioMm) ||
+                MontagemDasTransicoes.MesmoTracado(atual.Local, nova.Local)) return false;
+            var proposta = new CompatibilidadeDaTransicao(nova);
+            return (!liberarCurva || proposta.CurvasEmParede < referencia.CurvasEmParede) &&
+                proposta.Melhora(referencia) &&
+                PreservaPassagens(atual.Local.Descida, nova.Local.Descida, atual.Local.Descida.Caminho.Pavimentos.Count);
         }
 
         private OpcaoDeTransicao OutraReserva(OpcaoDeTransicao atual, List<LocalAnalisado> linhas,

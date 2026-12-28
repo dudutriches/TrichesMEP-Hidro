@@ -74,9 +74,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     .Select(i => (Indice: i, Origem: faces[i][tentativa].FirstOrDefault(Livre)))
                     .Where(p => p.Origem != null).ToList();
                 if (lote.Count == 0) break;
-                var retas = ocupadas.Where(l => l.Descida?.ChegaAoFim == true && !l.Lugar.SegundaLinha).ToList();
+                var retas = PlanejamentoDeShafts.DescidasRetas(ocupadas);
                 var ressalvas = new List<string>();
-                var opcoes = AnaliseDasTransicoes.Gerar(lote.Select(p => p.Origem).ToList(), _existentes,
+                var opcoes = AnaliseDasTransicoes.Gerar(lote.Select(p => p.Origem).ToList(), retas, _existentes,
                     _pedido.Alturas.PeDireitoMm, _declividade, _curva, null, cancelar, ressalvas, rodada,
                     individuais: true).ToLookup(o => o.Origens[0]);
                 notas.AddRange(ressalvas.Except(notas).ToArray());
@@ -128,19 +128,37 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 !retas.Any(o.AtingeVertical) && !desvios.Any(d => Conflito(o, d)) &&
                 BolsasLivres(o.Origens[0].Descida, o.Indice + 1) && BolsasLivres(o.Local.Descida, o.Local.Descida.Vencidos);
             OpcaoDeTransicao melhor = null;
+            CompatibilidadeDaTransicao referencia = null;
+            AlturasDoPavimento nivel = null;
             int restantes = 2;
+            var contornos = new List<Func<OpcaoDeTransicao>>();
             foreach (var opcao in opcoes.OrderBy(o => o.RebaixoMm).ThenByDescending(Compativel)
                 .ThenBy(o => o.Alertas).ThenBy(o => o.PercursoMm).Take(8))
             {
                 cancelar.ThrowIfCancellationRequested();
                 var alturas = rodada.NoNivel(opcao.Indice, opcao.Local.Descida.Caminho, informadas, _curva).Alturas;
-                var nova = MontagemDasTransicoes.Tentar(opcao, alturas, _curva, cancelar, Compativel, fixarPartida: false);
-                if (nova != null && (melhor == null || nova.RebaixoMm <= melhor.RebaixoMm &&
-                    new CompatibilidadeDaTransicao(nova).Melhora(new CompatibilidadeDaTransicao(melhor))))
-                    melhor = nova;
-                if (melhor != null && (--restantes == 0 || TravessiasDoDesvio.Conferir(melhor).CurvasEmParede == 0)) break;
+                var nova = MontagemDasTransicoes.Tentar(opcao, alturas, _curva, cancelar, Compativel,
+                    fixarPartida: false, adiarContornos: contornos);
+                if (nova != null && (melhor == null || nova.RebaixoMm <= melhor.RebaixoMm))
+                {
+                    var proposta = new CompatibilidadeDaTransicao(nova);
+                    if (melhor == null || proposta.Melhora(referencia))
+                        (melhor, referencia, nivel) = (nova, proposta, alturas);
+                }
+                if (melhor != null && (--restantes == 0 || referencia.CurvasEmParede == 0)) break;
             }
-            return melhor;
+            if (melhor == null)
+            {
+                melhor = contornos.Select(tentar => tentar()).FirstOrDefault(o => o != null);
+                if (melhor == null) return null;
+                referencia = new CompatibilidadeDaTransicao(melhor);
+                nivel = rodada.NoNivel(melhor.Indice, melhor.Local.Descida.Caminho, informadas, _curva).Alturas;
+            }
+            if (referencia.CurvasEmParede == 0) return melhor;
+            // Reaproveite a rota vencedora e mantenha a partida já liberada na primeira laje.
+            return MontagemDasTransicoes.Tentar(melhor, nivel, _curva, cancelar,
+                n => MelhoraMontagem(melhor, n, referencia, liberarCurva: true) && Compativel(n),
+                fixarPartida: true, compatibilizar: true) ?? melhor;
         }
 
         private static bool BolsasLivres(DescidaReta descida, int pisos)

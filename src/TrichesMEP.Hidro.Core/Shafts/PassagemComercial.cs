@@ -41,13 +41,17 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     }
         }
 
-        internal IEnumerable<IReadOnlyList<Ponto>> Opcoes(Ponto inicio, Ponto fim, Ponto face, double recuo)
+        internal IEnumerable<IReadOnlyList<Ponto>> Opcoes(Ponto inicio, Ponto fim, Ponto face, double recuo, bool exigirRecuo,
+            bool? somenteContorno)
         {
+            // Antes de gastar tentativas com contornos, esgote as soluções simples nas duas cotas.
+            foreach (var contorno in TracadoComercial.Etapas(_eixo, somenteContorno))
             foreach (var cota in new[] { _cota, _eixo.Pontos[0].Z }.Distinct())
             {
                 if (recuo > 0)
-                    foreach (var t in TracadoComercial.Opcoes(_eixo, inicio, fim, face, cota, recuo)) yield return t;
-                foreach (var t in TracadoComercial.Opcoes(_eixo, inicio, fim, face, cota, 0)) yield return t;
+                    foreach (var t in TracadoComercial.Opcoes(_eixo, inicio, fim, face, cota, recuo, contorno)) yield return t;
+                if (!exigirRecuo)
+                    foreach (var t in TracadoComercial.Opcoes(_eixo, inicio, fim, face, cota, 0, contorno)) yield return t;
             }
         }
 
