@@ -36,7 +36,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     (nova, notas) => Gerar(new[] { nova }, existentes, pedido.Alturas.PeDireitoMm, declividade,
                         curvaMm, null, cancelar, notas, rodada), cancelar);
             }
-            var revisao = new ReservaNaLaje(pedido, planta.Gerador, planta.Ambientes, existentes);
+            var revisao = new ReservaNaLaje(pedido, planta.Gerador, planta.Ambientes, existentes, declividade, curvaMm, planta.SemLugar,
+                lugares.Select(l => l.Aparelho).ToArray());
             var montadas = emEtapas ? plano.Escolhidas : MontagemDasTransicoes.Refinar(plano.Escolhidas, linhas,
                 pedido.Alturas.PeDireitoMm, curvaMm, rodada, avisos, cancelar, revisao: revisao);
             if (!linhas.SequenceEqual(tipo.Locais))
@@ -73,9 +74,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return new PlanoDeTransicoes(linhas.Where(TubosDaTransicao.DoTipo).ToList(), montadas, avisos);
         }
 
-        private static List<OpcaoDeTransicao> Gerar(IReadOnlyList<LocalAnalisado> linhas,
+        internal static List<OpcaoDeTransicao> Gerar(IReadOnlyList<LocalAnalisado> linhas,
             IReadOnlyList<IReadOnlyList<ShaftExistente>> existentes, double? peDireitoMm, double? declividade,
-            double curvaMm, IProgress<double> progresso, CancellationToken cancelar, List<string> avisos, RodadaDeTransicoes rodada)
+            double curvaMm, IProgress<double> progresso, CancellationToken cancelar, List<string> avisos, RodadaDeTransicoes rodada,
+            bool individuais = false)
         {
             cancelar.ThrowIfCancellationRequested();
             var origens = linhas.Where(TubosDaTransicao.DoTipo).ToList();
@@ -99,6 +101,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 var neste = origens.Where(o => o.Descida.Vencidos > i).ToList();
                 var primeiras = Lote(neste.Select(o => new[] { o }).ToList(), Calcular,
                     () => progresso?.Report(0.95 * ++feitos / passos), cancelar, rodada, opcoes, avisos);
+                if (individuais) continue;
                 // Só recalcula pares onde as primeiras reservas ou rotas disputam espaço na parada.
                 var paradas = neste.Where(o => o.Descida.Vencidos == i + 1).ToList();
                 var pares = new List<LocalAnalisado[]>();

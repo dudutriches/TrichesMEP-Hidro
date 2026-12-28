@@ -48,6 +48,47 @@ namespace TrichesMEP.Hidro.Core.Shafts
             Motivo = string.Join(" ", motivos.Distinct());
         }
 
+        internal AlteracaoDeShafts(LocalAnalisado anterior, IReadOnlyList<LocalAnalisado> novas, OpcaoDeTransicao desvio,
+            IReadOnlyList<string> ressalvas = null)
+        {
+            Indices = Array.Empty<int>();
+            Bloqueada = anterior;
+            Substitutas = novas;
+            Desvio = desvio;
+            Ressalvas = ressalvas ?? Array.Empty<string>();
+            Nome = anterior.Lugar.Nome;
+            Antes = TextoDeShafts.DoLocal(anterior.Local) + " · " + TextoDaDescida.Observacao(anterior.Descida);
+            string Descida(LocalAnalisado linha)
+            {
+                var d = linha.Local.Dimensoes;
+                return $"{linha.Lugar.Nome} · {TextoDeShafts.DoLocal(linha.Local)} · {Numero(d.LarguraMm)} × " +
+                    $"{Numero(d.ProfundidadeMm)} mm. Descida reta até a saída.";
+            }
+            Depois = desvio == null ? string.Join(Environment.NewLine, novas.Select(Descida)) : Descrever(desvio);
+            var motivos = new List<string>();
+            if (novas.Count > 1) motivos.Add("Separar as redes em duas reservas. Confira as prumadas adicionais.");
+            foreach (var linha in novas)
+            {
+                var area = new RegiaoEmPlanta(linha.Local.Retangulo);
+                var antes = new RegiaoEmPlanta(anterior.Local.Retangulo);
+                double deslocamento = Medida.Horizontal(anterior.Local.Centro, linha.Local.Centro);
+                motivos.Add($"Deslocamento de {Numero(deslocamento / 1000, "0.00")} m.");
+                foreach (var a in linha.Lugar.Aparelhos)
+                {
+                    string Metros(RegiaoEmPlanta r) => Numero(a.Pontos.Min(p => r.DistanciaMm(p)) / 1000, "0.00");
+                    motivos.Add($"{a.Nome} · distância em planta de {Metros(antes)} para {Metros(area)} m.");
+                }
+                motivos.AddRange(linha.Avisos);
+            }
+            motivos.Add("Confira ramais, queda, acesso e passagens nas lajes antes de inserir.");
+            Motivo = string.Join(" ", motivos.Distinct());
+        }
+
+        internal LocalAnalisado Bloqueada { get; }
+        internal IReadOnlyList<LocalAnalisado> Substitutas { get; }
+        internal OpcaoDeTransicao Desvio { get; }
+        internal IReadOnlyList<string> Ressalvas { get; }
+        public bool RecuperaDescida => Bloqueada != null;
         internal int[] Indices { get; }
         public string Nome { get; }
         public string Antes { get; }
@@ -89,6 +130,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private readonly IReadOnlyList<OpcaoDeTransicao> _novas;
         private readonly IReadOnlyList<string> _avisos;
         private readonly int _diretas;
+        private readonly ReservaNaLaje _revisao;
+        private readonly RefinamentoDeShafts _anterior;
+        public IReadOnlyList<string> AvisosDaBusca { get; } = Array.Empty<string>();
         private readonly Dictionary<OpcaoDeTransicao, string> _conferencia = new();
         private readonly string[] _retas;
         private readonly Dictionary<(LugarNoTipo, OpcaoDeTransicao), ClassificacaoDeShaft> _classes = new();
@@ -97,6 +141,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             double? peDireito, double curva, RodadaDeTransicoes rodada, ReservaNaLaje revisao,
             IProgress<double> progresso, CancellationToken cancelar)
         {
+            _revisao = revisao;
             Original = original;
             _avisos = avisos;
             _diretas = diretas;
@@ -157,6 +202,40 @@ namespace TrichesMEP.Hidro.Core.Shafts
             cancelar.ThrowIfCancellationRequested();
         }
 
+        internal RefinamentoDeShafts BuscarAlternativas(IProgress<double> progresso, CancellationToken cancelar)
+        {
+            if (_anterior != null) return this;
+            var notas = new List<string>();
+            var opcoes = Original.Plano.Escolhidas.Concat(_novas).Distinct().ToList();
+            var novas = _revisao.Buscar(Original.Locais, opcoes, notas, progresso, cancelar);
+            cancelar.ThrowIfCancellationRequested();
+            return new RefinamentoDeShafts(this, novas, notas);
+        }
+
+        private RefinamentoDeShafts(RefinamentoDeShafts anterior, List<AlteracaoDeShafts> novas, List<string> notas)
+        {
+            _anterior = anterior;
+            _revisao = anterior._revisao;
+            Original = anterior.Original;
+            _avisos = anterior._avisos;
+            _diretas = anterior._diretas;
+            _novas = anterior._novas;
+            _retas = anterior._retas;
+            _classes = new(anterior._classes);
+            _conferencia = new(anterior._conferencia);
+            Alteracoes = novas.Concat(anterior.Alteracoes).ToList().AsReadOnly();
+            AvisosDaBusca = notas.AsReadOnly();
+            foreach (var proposta in novas)
+            {
+                var chave = (proposta.Bloqueada.Lugar, (OpcaoDeTransicao)null);
+                _classes[chave] = _classes[chave].ComAlternativa(proposta.Depois);
+                if (proposta.Desvio != null) Avaliar(proposta.Desvio, false);
+                else foreach (var linha in proposta.Substitutas)
+                    _classes[(linha.Lugar, null)] = ClassificacaoDeShaft.SemTransicao(linha, Original.Conferido,
+                        ContatosDaArquitetura.Descrever(linha).ToArray());
+            }
+        }
+
         private CompatibilidadeDaTransicao Avaliar(OpcaoDeTransicao opcao, bool montagemPendente)
         {
             var compatibilidade = new CompatibilidadeDaTransicao(opcao);
@@ -180,7 +259,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         private void ConferirSelecao(ResultadoDaAnalise previa)
         {
-            if (previa != Original && previa?.Estudo != this)
+            if (previa != Original && previa?.Estudo != this && (_anterior == null || previa?.Estudo != _anterior))
                 throw new ArgumentException("Confira somente uma seleção deste refinamento.", nameof(previa));
         }
 
@@ -192,7 +271,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             ConferirSelecao(previa);
             return previa.Plano.Escolhidas.Select(o => _conferencia[o]).Where(n => n.Length > 0)
-                .Concat(_retas).ToList().AsReadOnly();
+                .Concat(_retas).Concat(previa.AlteracoesAceitas.Where(a => a.RecuperaDescida && a.Desvio == null)
+                    .SelectMany(a => a.Substitutas).Select(l => Classificacao(l, previa.Plano))
+                    .Where(c => c.Classe != ClasseDeShaft.Compativel).Select(c => c.Nome + " · " + c.Motivo))
+                .ToList().AsReadOnly();
         }
 
         private static bool Mudou(OpcaoDeTransicao a, OpcaoDeTransicao b) => a != b &&
@@ -237,14 +319,28 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 if (plano[i].Local.RecuoExtraEmDn > 0)
                     avisos.Add("Curvas ajustadas dentro das reservas de " + AlteracaoDeShafts.Nomes(plano[i]) + ".");
             }
-            MontagemDasTransicoes.AvisarPassagens(plano, avisos);
-            if (plano.Any(o => _conferencia[o].Length > 0) || _retas.Length > 0)
-                avisos.Add("Há pontos a conferir. Abra Refinar soluções e consulte a compatibilização da seleção antes de inserir.");
-            return new ResultadoDaAnalise(linhas, Original.Descartados, Original.Pendencias, Original.Avisos,
-                Original.AlturasDoAnalisado, Original.AlturasDoAbaixo, Original.Resumo)
+            var aceitos = Alteracoes.Where(selecao.Contains).ToList();
+            var recuperadas = aceitos.Where(a => a.RecuperaDescida).ToList();
+            var completo = plano.ToList();
+            int diretas = _diretas;
+            foreach (var a in recuperadas)
             {
-                Plano = new PlanoDeTransicoes(linhas.Where(TubosDaTransicao.DoTipo).ToList(), plano, avisos, _diretas),
-                AlteracoesAceitas = Alteracoes.Where(selecao.Contains).ToList().AsReadOnly(),
+                RevisaoDoTipo.Trocar(linhas, a.Bloqueada, a.Substitutas[0]);
+                linhas.InsertRange(linhas.IndexOf(a.Substitutas[0]) + 1, a.Substitutas.Skip(1));
+                if (a.Desvio == null) diretas += a.Substitutas.Count;
+                else completo.Add(a.Desvio);
+                avisos.AddRange(a.Ressalvas);
+                avisos.Add(a.Nome + " · " + a.Motivo);
+            }
+            MontagemDasTransicoes.AvisarPassagens(completo, avisos);
+            if (completo.Any(o => _conferencia[o].Length > 0) || _retas.Length > 0 || recuperadas.Count > 0)
+                avisos.Add("Há pontos a conferir. Abra Refinar soluções e consulte a compatibilização da seleção antes de inserir.");
+            var (notas, resumo) = _revisao.Atualizar(Original, recuperadas);
+            return new ResultadoDaAnalise(linhas, Original.Descartados, Original.Pendencias, notas,
+                Original.AlturasDoAnalisado, Original.AlturasDoAbaixo, resumo)
+            {
+                Plano = new PlanoDeTransicoes(linhas.Where(TubosDaTransicao.DoTipo).ToList(), completo, avisos, diretas),
+                AlteracoesAceitas = aceitos.AsReadOnly(),
                 Estudo = this,
                 Comparar = (_, __) => this
             };

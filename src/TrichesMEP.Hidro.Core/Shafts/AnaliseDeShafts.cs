@@ -93,7 +93,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             // A geometria vem primeiro: só o local que passa nela vai às rotas. Com a saída informada, o que há no pavimento de baixo
             // é da descida, e não descarta.
             var eixos = eixosComuns == null ? pontos : pontos.Concat(eixosComuns).ToList();
-            var locais = PrepararLocais(pedido, caminho, eixos, avisos, grupo);
+            var locais = PrepararLocais(pedido, caminho, eixos, avisos, grupo, cancelar);
             Avancar();
 
             foreach (PrumadaDeEntrada prumada in comRota)
@@ -113,10 +113,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (caminho != null)
             {
                 IReadOnlyList<TuboPedido> tubos = TubosDaDescida(pedido.Prumadas);
-                foreach (LocalEmAnalise local in locais.Where(l => l.Viavel))
+                for (int i = 0; i < locais.Count; i++)
                 {
+                    if (!locais[i].Viavel) continue;
                     cancelar.ThrowIfCancellationRequested();
-                    local.Descer(tubos, caminho);
+                    if (grupo == null) locais[i].Descer(tubos, caminho);
+                    else locais[i].UsarDescida(grupo.Candidatos[i].Descida);
                 }
                 Avancar();
             }
@@ -131,7 +133,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         }
 
         private static List<LocalEmAnalise> PrepararLocais(PedidoDeAnalise pedido, CaminhoDaDescida caminho,
-            IReadOnlyList<Ponto> eixos, List<string> avisos, DesviosCalculados grupo)
+            IReadOnlyList<Ponto> eixos, List<string> avisos, DesviosCalculados grupo, CancellationToken cancelar)
         {
             // A altura muda a queda e o percurso. O apoio e as interferências em planta continuam os mesmos.
             List<LocalEmAnalise> Reiniciar() => grupo.Candidatos
@@ -146,8 +148,19 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     .Select(l => new LocalEmAnalise(l, gerador.Verificar(l), pedido.Prumadas)).ToList();
 
             // O planejamento interno só consulta os viáveis. A análise aberta pelo usuário conserva os descartes e motivos.
-            grupo.Candidatos = achados.Select(l => (Local: l, Verificacao: gerador.VerificarNoPlano(l)))
-                .Where(c => c.Verificacao.Motivo == MotivoDeDescarte.Nenhum).ToList();
+            // Confira a vertical antes das rotas. Uma posição que nem vence a primeira laje
+            // nunca entra no plano e vem depois de todas as que descem na ordenação.
+            var tubos = TubosDaDescida(pedido.Prumadas);
+            var candidatos = new List<(LocalDeShaft, VerificacaoDoLocal, DescidaReta)>();
+            foreach (var local in achados)
+            {
+                cancelar.ThrowIfCancellationRequested();
+                var verificacao = gerador.VerificarNoPlano(local);
+                if (verificacao.Motivo != MotivoDeDescarte.Nenhum) continue;
+                var descida = DescidaReta.NaMelhorPosicao(local, tubos, local.Centro, caminho);
+                if (descida.Situacao != SituacaoDaDescida.NaoDesce) candidatos.Add((local, verificacao, descida));
+            }
+            grupo.Candidatos = candidatos;
             return Reiniciar();
         }
 

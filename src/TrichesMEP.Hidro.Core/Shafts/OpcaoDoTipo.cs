@@ -75,6 +75,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 if (indice < 0) return false;
                 antigos.RemoveAt(indice);
             }
+            return RespeitaAreas(local, descida, cancelar);
+        }
+
+        internal static bool RespeitaAreas(LocalDeShaft local, DescidaReta descida, CancellationToken cancelar)
+        {
             var caminho = descida.Caminho;
             var contato = local.Recuado(GeradorDeCandidatos.RecuoDeContatoMm, GeradorDeCandidatos.RecuoDeContatoMm);
             if (caminho.AreasSemTubo.Concat(caminho.Analisado.Vagas).Any(a => a.Sobrepoe(contato))) return false;
