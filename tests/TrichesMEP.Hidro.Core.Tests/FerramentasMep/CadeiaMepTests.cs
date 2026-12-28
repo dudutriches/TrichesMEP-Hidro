@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using TrichesMEP.Hidro.Core.FerramentasMep;
 using TrichesMEP.Hidro.Core.Geometria;
@@ -76,6 +77,50 @@ namespace TrichesMEP.Hidro.Core.Tests.FerramentasMep
             Assert.Equal(1, p[0].Par.Fixo.Id);
             Assert.Equal(0, p[0].Par.Movel.Id);
             AssertPonto(-1300, 0, 0, p[0].TranslacaoMm);
+        }
+
+        [Fact]
+        public void SubconjuntoMovelPreLigadoAvancaInteiroEExpandePontaLivre()
+        {
+            var fixo = El(1, 0, 0, 1000, 0);
+            fixo = new ElementoMep(1, new[] { Ligado(fixo.Conectores[0]), fixo.Conectores[1] });
+            var a = El(2, 1300, 0, 2300, 0);
+            var b = El(3, 2300, 0, 3300, 0);
+            a = new ElementoMep(2, new[] { a.Conectores[0], Ligado(a.Conectores[1]) });
+            b = new ElementoMep(3, new[] { Ligado(b.Conectores[0]), b.Conectores[1] });
+            var grupos = new IReadOnlyList<ElementoMep>[] { new[] { a, b }, new[] { El(4, 3600, 0, 4600, 0) } };
+
+            var p = CadeiaMep.Planejar(new[] { fixo }, grupos, 10, alinhar: false);
+
+            Assert.Equal(new[] { 2, 4 }, p.Select(x => x.IdElemento));
+            Assert.Equal(new[] { 1, 3 }, p.Select(x => x.IdElementoFixo));
+            AssertPonto(-300, 0, 0, p[0].TranslacaoMm);
+            AssertPonto(-600, 0, 0, p[1].TranslacaoMm);
+            AssertPonto(3000, 0, 0, p[1].Par.Fixo.OrigemMm);
+        }
+
+        [Fact]
+        public void SubconjuntoMovelPreLigadoNaoGeraSegundoPassoNaTraseiraDoFixoEGiraComoCorpoRigido()
+        {
+            var fixo = El(1, 0, 0, 1000, 0);
+            double c = Math.Cos(15 * Math.PI / 180) * 1000, s = Math.Sin(15 * Math.PI / 180) * 1000;
+            var a = El(2, 1300, 0, 1300 + c, s);
+            var b = El(3, 1300 + c, s, 1300 + 2 * c, 2 * s);
+            a = new ElementoMep(2, new[] { a.Conectores[0], Ligado(a.Conectores[1]) });
+            b = new ElementoMep(3, new[] { Ligado(b.Conectores[0]), b.Conectores[1] });
+            var grupos = new IReadOnlyList<ElementoMep>[] { new[] { a, b }, new[] { El(4, 3600, 0, 4600, 0) } };
+
+            var p = CadeiaMep.Planejar(new[] { fixo }, grupos, 10, alinhar: true);
+
+            Assert.Equal(new[] { 2, 4 }, p.Select(x => x.IdElemento));
+            Assert.Equal(new[] { 1, 3 }, p.Select(x => x.IdElementoFixo));
+            AssertPonto(1300, 0, 0, p[0].Rotacao.PivoMm);
+            Assert.Equal(-15 * Math.PI / 180, p[0].Rotacao.Radianos, 6);
+            AssertPonto(-300, 0, 0, p[0].TranslacaoMm);
+            AssertPonto(3000, 0, 0, p[1].Par.Fixo.OrigemMm);
+            AssertPonto(1, 0, 0, p[1].Par.Fixo.Direcao);
+            AssertPonto(-600, 0, 0, p[1].TranslacaoMm);
+            Assert.Equal(0, p[1].Rotacao.Radianos, 6);
         }
 
         private static ConectorMep Ligado(ConectorMep c) => new ConectorMep(c.Id, c.OrigemMm, c.Direcao, c.DnMm, true, c.Dominio, c.Forma);

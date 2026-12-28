@@ -76,21 +76,20 @@ namespace TrichesMEP.Hidro.Revit
                 return false;
             }
             PartType parte = conexao.PartType;
-            switch (parte)
+            if (ConexaoContinua(parte))
             {
-                case PartType.Union:
-                case PartType.Elbow:
-                case PartType.Tee:
-                case PartType.Cross:
-                case PartType.Transition:
-                case PartType.Cap:
-                    leitura.Notas.Add("Travessia pela classificação nativa PartType." + parte + "; continuidade interna não ensaiada.");
-                    return true;
-                default:
-                    leitura.Notas.Add("Conexão PartType." + parte + " fora da lista de peças contínuas do piloto: limite.");
-                    return false;
+                leitura.Notas.Add("Travessia pela classificação nativa PartType." + parte + "; continuidade interna não ensaiada.");
+                return true;
             }
+            leitura.Notas.Add("Conexão PartType." + parte + " fora da lista de peças contínuas do piloto: limite.");
+            return false;
         }
+
+        private static bool ConexaoContinua(PartType parte) =>
+            parte == PartType.Union || parte == PartType.Elbow || parte == PartType.Tee
+            || parte == PartType.LateralTee || parte == PartType.Wye || parte == PartType.Cross
+            || parte == PartType.Transition || parte == PartType.Cap || parte == PartType.EndCap;
+
         private static void LerEixo(Pipe tubo, Leitura leitura)
         {
             Curve eixo = leitura.Obter(() => (tubo.Location as LocationCurve)?.Curve, "Eixo do tubo");

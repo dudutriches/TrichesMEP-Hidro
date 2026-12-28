@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as motor from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/calculos.mjs';
+import { consolidarAmbientes, editarAdocao } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/arquitetura.mjs';
 import { escreverMemoria } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/memoria.mjs';
 
 const ambiente = (id, fonteId, adotado) => ({ id, origem: { fonteId }, lido: { nome: id },
@@ -74,6 +75,42 @@ test('parcela histórica mista ou sem correspondência exige reconsolidar sem us
     const r = populacao(e); assert.equal(r.ok, false); assert.equal(r.pessoasAgua, null);
     assert.ok(r.pendencias.some(p => /consolid/i.test(p.mensagem)));
   }
+});
+
+test('edição ou reclassificação de ambiente antes de reconsolidar invalida parcela antiga e impede dupla contagem', () => {
+  const e = estudo();
+  e.ambientes = [ambiente('amb-1', 'v1', { uso: 'dormitorio', dormitorios: 1, areaM2: 100, unidadeId: '101' })];
+  e.consumo.complementos = { areasComunsM2: 0, lojasM2: 0 };
+  const consolidado = consolidarAmbientes(e);
+  assert.equal(populacao(consolidado).pessoasAgua, 2);
+  assert.equal(motor.calcularConsumo(consolidado).estimadoLdia, 400);
+
+  const editado = structuredClone(consolidado);
+  editarAdocao(editado, 0, 'dormitorios', 3);
+  assert.equal(editado.ambientes[0].adotado.revisado, false);
+  const p = populacao(editado);
+  assert.equal(p.ok, false);
+  assert.equal(p.pessoasAgua, null);
+  assert.equal(motor.calcularConsumo(editado).estimadoLdia, null);
+  editado.ambientes[0].adotado.revisado = true;
+  assert.equal(populacao(editado).ok, false);
+  assert.equal(motor.calcularConsumo(consolidarAmbientes(editado)).estimadoLdia, 1200);
+
+  editarAdocao(consolidado, 0, 'uso', 'areaComum');
+  consolidado.ambientes[0].adotado.revisado = true;
+  const consumo = motor.calcularConsumo(consolidado);
+  assert.equal(consumo.ok, false);
+  assert.equal(consumo.estimadoLdia, null);
+  assert.equal(consumo.pessoasAgua, null);
+
+  const novoDormitorio = consolidarAmbientes(estudo());
+  editarAdocao(novoDormitorio, 2, 'uso', 'dormitorio');
+  editarAdocao(novoDormitorio, 2, 'dormitorios', 2);
+  editarAdocao(novoDormitorio, 2, 'unidadeId', '102');
+  novoDormitorio.ambientes[2].adotado.revisado = true;
+  assert.equal(populacao(novoDormitorio).ok, false);
+  assert.equal(motor.calcularConsumo(novoDormitorio).estimadoLdia, null);
+  assert.equal(populacao(consolidarAmbientes(novoDormitorio)).pessoasAgua, 6);
 });
 
 test('complementos do modelo usam áreas adotadas/revisadas da fonte, nunca o agregado antigo', () => {
