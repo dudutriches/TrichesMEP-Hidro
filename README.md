@@ -64,13 +64,15 @@ Execute também a comparação de regressão na estação quando a mudança afet
 
 ## Instalação e dados
 
+Baixe o **EXE para Windows x64** na [última versão do Hidro](https://github.com/dudutriches/TrichesMEP-Hidro/releases/latest). Salve os projetos, feche o Revit e execute o assistente na conta do Windows que usa o Revit 2023. Clique em **Instalar**. Se faltar o Microsoft Edge WebView2, será preciso acesso à internet. Reabra o Revit e confira a aba **TrichesMEP Hidro**.
+
 O suplemento usa `%APPDATA%\Autodesk\Revit\Addins\2023\TrichesMEP.Hidro`. As configurações e os logs ficam em `%APPDATA%\TrichesMEP.Hidro`, e o perfil WebView2 em `%LOCALAPPDATA%\TrichesMEP.Hidro`.
 
 Para gerar um pacote de distribuição, use um checkout limpo de um commit da `origin/main`. No exemplo, substitua a versão e a data pelos valores da pasta gerada. Após a homologação, feche o Revit para instalar.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\empacotar.ps1 -Versao 1.0.4
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\instalar.ps1 -Versao 1.0.4_AAAAMMDD
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\empacotar.ps1 -Versao 1.0.5
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\instalar.ps1 -Versao 1.0.5_AAAAMMDD -AtualizarLoader
 ```
 
 [Empacotamento, instalação de teste e reversão](docs/INSTALACAO.md).

@@ -5,7 +5,8 @@ param(
     [Parameter(Mandatory=$true)][string]$ZipAnterior,
     [Parameter(Mandatory=$true)][string]$VersaoAnterior,
     [string]$ZipConferencia = '',
-    [string]$PastaResultados = ''
+    [string]$PastaResultados = '',
+    [switch]$Inno
 )
 $ErrorActionPreference = 'Stop'
 $exe = (Get-Item -LiteralPath $Exe).FullName
@@ -14,15 +15,34 @@ $anterior = (Get-Item -LiteralPath $ZipAnterior).FullName
 $ps51 = Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
 if (!$PastaResultados) { $PastaResultados = Join-Path $PSScriptRoot '../../artifacts/ensaios-inst' }
 $PastaResultados = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($PastaResultados)
-$addinsReais = (Join-Path ([Environment]::GetFolderPath('ApplicationData')) 'Autodesk\Revit\Addins\2023').TrimEnd('\') + '\'
-if (($PastaResultados.TrimEnd('\') + '\').StartsWith($addinsReais, [StringComparison]::OrdinalIgnoreCase)) {
-    throw 'Escolha uma pasta de resultados fora da pasta de suplementos do Revit.'
+function ConferirCaminhoDeEnsaio([string]$caminho) {
+    $completo = [IO.Path]::GetFullPath($caminho).TrimEnd('\') + '\'
+    if ($completo.StartsWith('\\')) { throw 'Escolha uma pasta local para os ensaios.' }
+    foreach ($perfil in 'ApplicationData','CommonApplicationData') {
+        $reais = (Join-Path ([Environment]::GetFolderPath($perfil)) 'Autodesk\Revit\Addins') + '\'
+        if ($completo.StartsWith($reais, [StringComparison]::OrdinalIgnoreCase)) {
+            throw 'Escolha uma pasta de resultados fora da pasta de suplementos do Revit.'
+        }
+    }
+    for ($p = [IO.Path]::GetFullPath($caminho); $p; $p = [IO.Path]::GetDirectoryName($p)) {
+        if ((Test-Path -LiteralPath $p) -and ((Get-Item -LiteralPath $p -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw "Caminho de ensaio redirecionado: $p"
+        }
+    }
 }
+ConferirCaminhoDeEnsaio $PastaResultados
 $id = [Guid]::NewGuid().ToString('N').Substring(0,8)
-$dir = [IO.Directory]::CreateDirectory((Join-Path $PastaResultados $id)).FullName
+if ($Inno) { $id = 'hidro-qa-' + $id }
+$dir = (New-Item -ItemType Directory -Path (Join-Path $PastaResultados $id)).FullName
+$silencioso = '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 function Exigir($condicao, [string]$mensagem) { if (!$condicao) { throw $mensagem } }
+function ConferirPerfil([string]$teste) {
+    Exigir ((Get-Item -LiteralPath $teste).Parent.FullName -eq $dir) 'Perfil fora da pasta de ensaio.'
+    ConferirCaminhoDeEnsaio (Join-Path $teste 'Addins')
+    ConferirCaminhoDeEnsaio (Join-Path $teste 'Instalador-Revit2023/unins000.exe')
+}
 function Hash([string]$arquivo) { (Get-FileHash -LiteralPath $arquivo -Algorithm SHA256).Hash }
 function Extrair([string]$arquivo, [string]$nome) {
     $pasta = Join-Path $dir $nome
@@ -31,11 +51,12 @@ function Extrair([string]$arquivo, [string]$nome) {
 }
 function Inventario([string]$pasta) {
     $base = (Get-Item -LiteralPath $pasta).FullName.TrimEnd('\')+'\'
-    Get-ChildItem -LiteralPath $pasta -File -Recurse | ForEach-Object {
+    Get-ChildItem -LiteralPath $pasta -File -Recurse -Force | ForEach-Object {
         (Hash $_.FullName) + '  ' + $_.FullName.Substring($base.Length)
     }
 }
 function Semear([string]$pasta, [string]$versao, [string]$teste) {
+    ConferirPerfil $teste
     $mods = $env:PSModulePath
     try {
         $env:PSModulePath = Join-Path (Split-Path -Parent $ps51) 'Modules'
@@ -44,14 +65,24 @@ function Semear([string]$pasta, [string]$versao, [string]$teste) {
     } finally { $env:PSModulePath = $mods }
 }
 function Rodar([string]$destino, [int]$codigo, [string]$registro) {
-    $p = Start-Process -FilePath $exe -ArgumentList ('/teste "'+$destino+'"') -WindowStyle Hidden -Wait -PassThru
+    ConferirPerfil $destino
+    $argumentos = if ($Inno) { $silencioso + ' /TESTE="' + $destino + '"' } else { '/teste "' + $destino + '"' }
+    $p = Start-Process -FilePath $exe -ArgumentList $argumentos -WindowStyle Hidden -Wait -PassThru
     $recibo = Join-Path $destino 'recibo.txt'
     $texto = Get-Content -LiteralPath $recibo -Raw -Encoding UTF8
     $texto | Set-Content -LiteralPath (Join-Path $destino $registro) -Encoding UTF8
-    Exigir ($p.ExitCode -eq $codigo) "Codigo=$($p.ExitCode). Esperado=$codigo. $texto"
+    if ($Inno -and $codigo -ne 0) {
+        Exigir ($p.ExitCode -ne 0) "O instalador deveria recusar o ensaio $registro. $texto"
+        Exigir (!(Test-Path -LiteralPath (Join-Path $destino 'Instalador-Revit2023/unins000.exe'))) 'A falha deixou desinstalador registrado.'
+    } else {
+        Exigir ($p.ExitCode -eq $codigo) "Codigo=$($p.ExitCode). Esperado=$codigo. $texto"
+    }
     return $texto
 }
 function ConferirInstalada([string]$teste, [string]$oficial) {
+    if ($Inno) {
+        Exigir (Test-Path -LiteralPath (Join-Path $teste 'Instalador-Revit2023/unins000.exe') -PathType Leaf) 'Faltou o desinstalador.'
+    }
     $addins = Join-Path $teste 'Addins'
     $hidro = Join-Path $addins 'TrichesMEP.Hidro'
     $pasta = Join-Path $hidro ('versoes/' + $Versao)
@@ -61,19 +92,22 @@ function ConferirInstalada([string]$teste, [string]$oficial) {
     Exigir ((Hash (Join-Path $addins 'TrichesMEP.Hidro.addin')) -eq (Hash (Join-Path $oficial 'loader/TrichesMEP.Hidro.addin'))) 'Manifesto AddIn divergente.'
 }
 
+function PersonalizarManifesto([string]$addin) {
+    $hashOriginal = Hash $addin
+    [xml]$manifesto = Get-Content -LiteralPath $addin -Raw -Encoding UTF8
+    $nome = $manifesto.SelectSingleNode('/RevitAddIns/AddIn/Name')
+    $nome.InnerText += ' - manifesto personalizado de ensaio'
+    $manifesto.Save($addin)
+    Exigir ((Hash $addin) -cne $hashOriginal) 'A copia do manifesto nao foi personalizada.'
+}
 function ConferirRecusaDeManifesto([string]$origem, [string]$versao, [string]$pasta, [string]$caso) {
     $teste = [IO.Directory]::CreateDirectory((Join-Path $dir $pasta)).FullName
     Semear $origem $versao $teste
     $addins = Join-Path $teste 'Addins'
     $addin = Join-Path $addins 'TrichesMEP.Hidro.addin'
     $atual = Join-Path $addins 'TrichesMEP.Hidro/current.txt'
-    $hashOriginal = Hash $addin
-    [xml]$manifesto = Get-Content -LiteralPath $addin -Raw -Encoding UTF8
-    $nome = $manifesto.SelectSingleNode('/RevitAddIns/AddIn/Name')
-    $nome.InnerText += ' - manifesto personalizado de ensaio'
-    $manifesto.Save($addin)
+    PersonalizarManifesto $addin
     $hashPersonalizado = Hash $addin
-    Exigir ($hashPersonalizado -cne $hashOriginal) "A copia do manifesto nao foi personalizada em $caso."
     Exigir ((Get-Content -LiteralPath $atual -Raw).Trim() -ceq $versao) "Preparacao deixou a versao errada ativa em $caso."
     $hashAtual = Hash $atual
     $antes = @(Inventario $addins | Sort-Object)
@@ -91,6 +125,66 @@ function ConferirRecusaDeManifesto([string]$origem, [string]$versao, [string]$pa
     Exigir ((Hash $atual) -ceq $hashAtual) "current.txt mudou em $caso."
     Exigir (-not (Compare-Object $antes $depois)) "Addins foi alterado em $caso."
     "APROVADO: manifesto personalizado preservado em $caso."
+}
+
+function InventarioDoMotor([string]$pasta) {
+    # O unico arquivo gerado para comunicar a recusa ao assistente.
+    Inventario $pasta | Where-Object { $_ -notmatch '  resultado\.txt$' }
+}
+function DesinstalarInno([string]$teste, [string]$recusa = '') {
+    ConferirPerfil $teste
+    $addins = Join-Path $teste 'Addins'
+    $manutencao = Join-Path $teste 'Instalador-Revit2023'
+    $remover = Join-Path $manutencao 'unins000.exe'
+    if ($recusa) {
+        $antes = @(Inventario $addins)
+        $motor = @(InventarioDoMotor $manutencao)
+    }
+    $p = Start-Process -FilePath $remover -WorkingDirectory $teste -ArgumentList $silencioso -WindowStyle Hidden -Wait -PassThru
+    if ($recusa) {
+        Exigir ($p.ExitCode -ne 0) "A desinstalacao deveria recusar $recusa."
+        Exigir (!(Compare-Object $antes @(Inventario $addins))) "A recusa por $recusa alterou os suplementos."
+        Exigir (!(Compare-Object $motor @(InventarioDoMotor $manutencao))) "A recusa por $recusa alterou o desinstalador."
+        return
+    }
+    Exigir ($p.ExitCode -eq 0) "Desinstalacao falhou com codigo $($p.ExitCode)."
+    foreach ($nome in 'TrichesMEP.Hidro.addin','TrichesMEP.Hidro/current.txt','TrichesMEP.Hidro/loader/TrichesMEP.Hidro.Loader.dll',"TrichesMEP.Hidro/versoes/$Versao") {
+        Exigir (!(Test-Path -LiteralPath (Join-Path $addins $nome))) "A desinstalacao deixou $nome."
+    }
+}
+
+function ConferirDesinstalacao([string]$teste) {
+    ConferirPerfil $teste
+    $addin = Join-Path $teste 'Addins/TrichesMEP.Hidro.addin'
+    $atual = Join-Path $teste 'Addins/TrichesMEP.Hidro/current.txt'
+    $original = [IO.File]::ReadAllBytes($addin)
+    PersonalizarManifesto $addin
+    DesinstalarInno $teste 'manifesto personalizado'
+    [IO.File]::WriteAllBytes($addin, $original)
+
+    $original = [IO.File]::ReadAllBytes($atual)
+    [IO.File]::WriteAllText($atual, $VersaoAnterior)
+    DesinstalarInno $teste 'outra revisao ativa'
+    [IO.File]::WriteAllBytes($atual, $original)
+    $faixa = Join-Path $teste "Addins/TrichesMEP.Hidro/versoes/$Versao/faixa.json"
+    $atributos = [IO.File]::GetAttributes($faixa)
+    [IO.File]::SetAttributes($faixa, ($atributos -bor [IO.FileAttributes]::ReadOnly))
+    try { DesinstalarInno $teste 'arquivo de versao somente leitura' }
+    finally { [IO.File]::SetAttributes($faixa, $atributos) }
+    DesinstalarInno $teste
+}
+
+function ConferirAtualizacaoBloqueada([string]$origem) {
+    $teste = (New-Item -ItemType Directory -Path (Join-Path $dir 'i bloqueio')).FullName
+    Semear $origem $VersaoAnterior $teste
+    $addins = Join-Path $teste 'Addins'
+    $hidro = Join-Path $addins 'TrichesMEP.Hidro'
+    $antes = @(Inventario $addins)
+    $trava = [IO.File]::Open((Join-Path $hidro 'current.txt'), [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+    try { $erro = Rodar $teste 1 'falha-atualizacao.txt' } finally { $trava.Dispose() }
+    Exigir ($erro -match 'current\.txt') "A falha nao chegou ao bloqueio de current.txt. $erro"
+    Exigir (!(Compare-Object $antes @(Inventario $addins))) 'A falha nao restaurou o Loader, o manifesto e a revisao anterior.'
+    Exigir (!(Test-Path -LiteralPath (Join-Path $hidro "versoes/$Versao"))) 'A falha deixou a pasta da nova revisao.'
 }
 
 $oficial = Extrair $zip 'origem'
@@ -148,11 +242,20 @@ if ($ZipConferencia) {
 }
 $recusasDeManifesto += ConferirRecusaDeManifesto $antiga $VersaoAnterior 'g man-atualiza' 'atualizacao da versao anterior'
 $recusasDeManifesto += ConferirRecusaDeManifesto $oficial $Versao 'h man-repete' 'reinstalacao da versao oficial'
+if ($Inno) {
+    ConferirAtualizacaoBloqueada $antiga
+    ConferirDesinstalacao $subida
+    Exigir (!(Compare-Object $historico @(Inventario $antigaInstalada))) 'A desinstalacao alterou a revisao anterior.'
+}
 
 $linhas = @(
     'APROVADO: instalacao limpa, repeticao idempotente, atualizacao da versao anterior e recusa de colisao.'
     if ($validacaoConferencia) { $validacaoConferencia }
     $recusasDeManifesto
+    if ($Inno) {
+        'APROVADO: atualizacao com current.txt bloqueado restaurou a instalacao anterior.'
+        'APROVADO: desinstalacao preservou a revisao anterior e recusou manifesto personalizado e outra versao ativa.'
+    }
     "EXE SHA256: $(Hash $exe)"
     "ZIP SHA256: $(Hash $zip)"
     "Pasta de testes isolada: $dir"
