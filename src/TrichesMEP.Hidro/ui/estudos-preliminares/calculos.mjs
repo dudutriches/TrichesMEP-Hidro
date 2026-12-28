@@ -4,14 +4,14 @@
 import { ocupacoes, CRITERIO_PERSONALIZADO, catalogoTanques, dimensoesTanques, MARCA_PERSONALIZADA } from './catalogo.mjs';
 import { completarEstudo, completarParcelas, completarReservatorios, ehObjeto, calculaPelasParcelas,
   parcelaImportada, GRUPOS_DA_CONFIGURACAO, mensagemDaPendencia } from './documento.mjs';
-import { linhaConta, ambientesDaOrigem, criterioDoDormitorio, dormitoriosValidos, quantidadeDaOcupacao,
+import { linhaConta, ambientesDaOrigem, identidadesRepetidas, criterioDoDormitorio, dormitoriosValidos, quantidadeDaOcupacao,
   nomeDaLinha, COMPLEMENTO_DO_USO, usoComplementar, linhasDaPrevia, PreviaRecusada, pendenciasDaArquitetura } from './arquitetura.mjs';
 import { numero, validarResultado, erro, retorno, somar, capacidadeNecessaria, menorSobra, conferirCapacidade } from './medidas.mjs';
 import { memoria, TETO } from './memoria.mjs';
 import { residuosDoEstudo, residuosUsamOrigem } from './calculo-residuos.mjs';
 export { calcularResiduos, unidadesPelaArquitetura, populacaoDeResiduosPelasUnidades } from './calculo-residuos.mjs';
 
-/** @import { Estudo, EstudoCompleto, Parcela, Manual, Pendencia, Previa, SecaoDoEstudo } from './documento.mjs' */
+/** @import { Estudo, EstudoCompleto, Ambiente, Parcela, Manual, Pendencia, Previa, SecaoDoEstudo } from './documento.mjs' */
 /** @import { EntradaReservatorios, Reservatorios, Tanque, GrupoReservatorio } from './documento.mjs' */
 /** @import { DimensoesTanque } from './catalogo.mjs' */
 /** @import { Memoria } from './memoria.mjs' */
@@ -83,6 +83,28 @@ function populacaoManual(manual) {
   return r;
 }
 
+/**
+ * Confere se a parcela consolidada ainda corresponde aos valores adotados e revisados dos seus ambientes de origem.
+ * @param {Parcela} parcela
+ * @param {Ambiente[]} origens
+ */
+function parcelaSincronizada(parcela, origens) {
+  if ((parcela.repeticoes ?? 1) !== 1 || !origens.every(a => a.adotado.revisado)) return false;
+  const personalizado = parcela.criterio === CRITERIO_PERSONALIZADO;
+  /** @param {Ambiente['adotado']} a */
+  const mesmosCoeficientes = a => !personalizado ||
+    ((a.perBed ?? null) === (parcela.perBed ?? null) && (a.perCap ?? null) === (parcela.perCap ?? null));
+  if (origens.every(a => a.adotado.uso === 'dormitorio')) {
+    return origens.every(a => dormitoriosValidos(a.adotado) && criterioDoDormitorio(a.adotado) === parcela.criterio && mesmosCoeficientes(a.adotado)) &&
+      origens.reduce((soma, a) => soma + (a.adotado.dormitorios ?? 0), 0) === parcela.quantidade;
+  }
+  if (origens.length === 1 && origens[0].adotado.uso === 'ocupacao') {
+    const a = origens[0].adotado;
+    return Boolean(a.criterio) && a.criterio === parcela.criterio && quantidadeDaOcupacao(a) === parcela.quantidade && mesmosCoeficientes(a);
+  }
+  return false;
+}
+
 // Pela arquitetura entram só as parcelas consolidadas da origem selecionada; parcelas digitadas ficam guardadas.
 /** @param {EstudoCompleto} estudo */
 function populacaoDaOrigem(estudo) {
@@ -93,6 +115,8 @@ function populacaoDaOrigem(estudo) {
   else if (!fonte) erro(pendencias, 'coleta.fonteSelecionadaId', 'Escolha a arquitetura para calcular a população.');
   else {
     const ambientes = new Map(estudo.ambientes.map(a => [a.id, a]));
+    /** @type {Set<string>} */
+    const cobertos = new Set();
     for (const [i, parcela] of estudo.populacao.parcelas.entries()) {
       if (!parcelaImportada(parcela)) continue;
       const origens = parcela.origemIds.map(id => ambientes.get(id));
@@ -100,9 +124,19 @@ function populacaoDaOrigem(estudo) {
           (origens.some(a => a.origem.fonteId === fonte) && origens.some(a => a.origem.fonteId !== fonte)))
         erro(pendencias, `populacao.parcelas.${i}.origemIds`, 'Consolide novamente os ambientes: a parcela tem origens misturadas ou não identificadas.');
       else if (origens.every(a => a.origem.fonteId === fonte)) {
+        const repetida = origens.some(a => cobertos.has(a.id));
+        for (const a of origens) cobertos.add(a.id);
         if (!origens.every(linhaConta)) erro(pendencias, `populacao.parcelas.${i}.origemIds`, 'Consolide novamente os ambientes após alterar as ocorrências incluídas.');
+        else if (repetida || !parcelaSincronizada(parcela, origens))
+          erro(pendencias, `populacao.parcelas.${i}.origemIds`, 'Consolide novamente os ambientes após revisar ou alterar a classificação.');
         else parcelas.push(parcela);
       }
+    }
+    const contam = estudo.ambientes.filter(a => a.origem.fonteId === fonte && linhaConta(a));
+    const ignoradas = identidadesRepetidas(contam).depoisDaPrimeira;
+    for (const linha of contam) {
+      if (ignoradas.has(linha) || usoComplementar(linha.adotado.uso) || cobertos.has(linha.id)) continue;
+      erro(pendencias, `ambientes.${linha.id}`, 'Consolide novamente os ambientes após revisar ou alterar a classificação.');
     }
   }
   const r = calcularParcelas(parcelas);

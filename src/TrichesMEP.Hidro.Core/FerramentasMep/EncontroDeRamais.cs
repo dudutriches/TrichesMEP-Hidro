@@ -30,6 +30,7 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
     public static class EncontroDeRamais
     {
         private const double EpsilonDirecao = 1e-8;
+        private const double EpsilonOrtogonal = 1e-4;
 
         public static double AnguloAgudo(Ponto principal0, Ponto principal1, Ponto ramal0, Ponto ramal1)
         {
@@ -72,19 +73,8 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
             }
             if (!haVertical && anguloAlvoGraus.HasValue &&
                 Math.Abs(AnguloAgudo(principal0, principal1, ramal0, ramal1) - anguloAlvoGraus.Value) > toleranciaAngularGraus + 1e-9)
-            {
-                Ponto eixo = Unitario(Planta(u)), lateral = new Ponto(-eixo.Y, eixo.X, 0);
-                double angulo = anguloAlvoGraus.Value * Math.PI / 180;
-                double sentidoLongitudinal = Produto(v, eixo) < 0 ? -1 : 1;
-                Ponto giro = Somar(Escalar(eixo, sentidoLongitudinal * Math.Cos(angulo)),
-                    Escalar(lateral, Math.Sign(Produto(v, lateral)) * Math.Sin(angulo)));
-                // Como no plugin de referência, gira em torno da ponta já ligada, que chega como clique nela mesma,
-                // ou, com as duas livres, da mais perto do principal.
-                bool cliqueNaPonta = Norma(Planta(Subtrair(cliqueRamal, ladoRamal == 0 ? ramal0 : ramal1))) <= TracadoRamal.ToleranciaDeLigacaoMm;
-                int pivo = cliqueNaPonta ? ladoRamal : 1 - ExtremoDistante(antes.NoRamal, Norma(Subtrair(ramal1, ramal0)));
-                if (pivo == 1) ramal0 = new Ponto(ramal1.X - giro.X * comprimentoXY, ramal1.Y - giro.Y * comprimentoXY, ramal0.Z);
-                else ramal1 = new Ponto(ramal0.X + giro.X * comprimentoXY, ramal0.Y + giro.Y * comprimentoXY, ramal1.Z);
-            }
+                (ramal0, ramal1) = EndireitarRamal(principal0, u, ramal0, ramal1, v, antes, cliquePrincipal, cliqueRamal,
+                    ladoRamal, comprimentoXY, anguloAlvoGraus.Value);
 
             v = Direcao(ramal0, ramal1);
             var depois = Parametros(principal0, u, ramal0, v);
@@ -95,6 +85,36 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
             int ladoPrincipal = LadoMantido(principal0, principal1, u, depois.NoPrincipal, cliquePrincipal, exigirLadoPrincipal);
             return new PlanoDeEncontro(encontro, Somar(ramal0, translacao), Somar(ramal1, translacao),
                 ladoPrincipal, ladoRamal, ladoPrincipal == 0 ? principal0 : principal1);
+        }
+
+        private static (Ponto Ramal0, Ponto Ramal1) EndireitarRamal(Ponto principal0, Ponto u, Ponto ramal0, Ponto ramal1,
+            Ponto v, (double NoPrincipal, double NoRamal) antes, Ponto cliquePrincipal, Ponto cliqueRamal,
+            int ladoRamal, double comprimentoXY, double anguloAlvoGraus)
+        {
+            Ponto eixo = Unitario(Planta(u)), lateral = new Ponto(-eixo.Y, eixo.X, 0);
+            Ponto direcaoRamal = Unitario(Planta(v));
+            double projecao = Produto(direcaoRamal, eixo);
+            double sentidoLongitudinal = Math.Abs(projecao) > EpsilonOrtogonal
+                ? (projecao < 0 ? -1 : 1)
+                : (ladoRamal == 1 ? 1 : -1) * SentidoMontante(principal0, u, eixo, antes.NoPrincipal, cliquePrincipal);
+            double angulo = anguloAlvoGraus * Math.PI / 180;
+            Ponto giro = Somar(Escalar(eixo, sentidoLongitudinal * Math.Cos(angulo)),
+                Escalar(lateral, Math.Sign(Produto(direcaoRamal, lateral)) * Math.Sin(angulo)));
+            // Como no plugin de referência, gira em torno da ponta já ligada, que chega como clique nela mesma,
+            // ou, com as duas livres, da mais perto do principal.
+            bool cliqueNaPonta = Norma(Planta(Subtrair(cliqueRamal, ladoRamal == 0 ? ramal0 : ramal1))) <= TracadoRamal.ToleranciaDeLigacaoMm;
+            int pivo = cliqueNaPonta ? ladoRamal : 1 - ExtremoDistante(antes.NoRamal, Norma(Subtrair(ramal1, ramal0)));
+            return pivo == 1
+                ? (new Ponto(ramal1.X - giro.X * comprimentoXY, ramal1.Y - giro.Y * comprimentoXY, ramal0.Z), ramal1)
+                : (ramal0, new Ponto(ramal0.X + giro.X * comprimentoXY, ramal0.Y + giro.Y * comprimentoXY, ramal1.Z));
+        }
+
+        private static double SentidoMontante(Ponto principal0, Ponto u, Ponto eixo, double encontroPrincipal, Ponto cliquePrincipal)
+        {
+            if (Math.Abs(u.Z) > EpsilonDirecao) return u.Z < 0 ? -1 : 1;
+            Ponto cruzamento = Somar(principal0, Escalar(u, encontroPrincipal));
+            double clique = Produto(Planta(Subtrair(cliquePrincipal, cruzamento)), eixo);
+            return Math.Abs(clique) > Medida.Epsilon ? (clique < 0 ? -1 : 1) : 1;
         }
 
         // Par de pontos mais próximos nas retas ilimitadas. A diferença entre os dois pontos é o

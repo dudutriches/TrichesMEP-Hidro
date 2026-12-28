@@ -44,6 +44,12 @@ namespace TrichesMEP.Hidro.Core.Tests.EstudosPreliminares
         [InlineData("100 ft²", 9.290304, "ft²")]
         [InlineData("10 sq ft", 0.9290304, "sq ft")]
         [InlineData("+3 M2", 3.0, "M2")]
+        [InlineData("1.250,50 m²", 1250.5, "m²")]
+        [InlineData("1,250.50 sq ft", 116.17525152, "sq ft")]
+        [InlineData("1.250.000 mm²", 1.25, "mm²")]
+        [InlineData("1,250,000 mm2", 1.25, "mm2")]
+        [InlineData("0,125 m²", 0.125, "m²")]
+        [InlineData("0.125 m2", 0.125, "m2")]
         public void AreaEmTextoComUnidadeExplicitaVaiParaMetrosQuadrados(string texto, double m2, string unidade)
         {
             Assert.True(L.TentarAreaTexto(texto, out double lido, out string unidadeLida, out string conversao));
@@ -57,6 +63,11 @@ namespace TrichesMEP.Hidro.Core.Tests.EstudosPreliminares
         [InlineData("-3 m2")]
         [InlineData("m2")]
         [InlineData("doze m2")]
+        [InlineData("15,000 sq ft")]
+        [InlineData("1.250 m²")]
+        [InlineData("15,000 m²")]
+        [InlineData("1.25,5 m²")]
+        [InlineData("01.250,50 m²")]
         [InlineData(null)]
         public void TextoSemAreaInequivocaNaoEhLido(string texto) => Assert.False(L.TentarAreaTexto(texto, out _, out _, out _));
 

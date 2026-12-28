@@ -131,6 +131,36 @@ namespace TrichesMEP.Hidro.Core.Tests.FerramentasMep
         }
 
         [Theory]
+        [InlineData(false, false)]
+        [InlineData(false, true)]
+        [InlineData(true, false)]
+        [InlineData(true, true)]
+        public void RamalOrtogonalEndireitadoA45GrausSegueDeclividadeDoColetorEmQualquerOrdemDeDesenho(bool inverterPrincipal, bool inverterRamal)
+        {
+            Ponto pAlto = P(0, 0), pBaixo = P(3000, 0, -30), rPerto = P(1500, 400), rLonge = P(1500, 1400);
+            var plano = EncontroDeRamais.Calcular(inverterPrincipal ? pBaixo : pAlto, inverterPrincipal ? pAlto : pBaixo,
+                inverterRamal ? rLonge : rPerto, inverterRamal ? rPerto : rLonge,
+                P(900, 0, -9), P(1500, 1200), comDeclividade: true, anguloAlvoGraus: 45);
+            Perto(P(1899.922, 0, -18.999), plano.Encontro);
+            Perto(P(792.760, 1107.162, -3.342), plano.PontaMantidaRamal);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void RamalOrtogonalEmColetorPlanoUsaCliqueNoPrincipalSemDependerDoSentidoDoRamal(bool inverterRamal)
+        {
+            Ponto rPerto = P(1500, 400), rLonge = P(1500, 1400);
+            Ponto r0 = inverterRamal ? rLonge : rPerto, r1 = inverterRamal ? rPerto : rLonge;
+            var esquerda = EncontroDeRamais.Calcular(P(0, 0), P(3000, 0), r0, r1,
+                P(900, 0), P(1500, 1200), comDeclividade: false, anguloAlvoGraus: 45);
+            var direita = EncontroDeRamais.Calcular(P(0, 0), P(3000, 0), r0, r1,
+                P(2100, 0), P(1500, 1200), comDeclividade: false, anguloAlvoGraus: 45);
+            Perto(P(1900, 0), esquerda.Encontro);
+            Perto(P(1100, 0), direita.Encontro);
+        }
+
+        [Theory]
         [InlineData(1500, 400, 1596, 1500, 0.15, 1500, 1504.181)] // E105
         [InlineData(1500, 400, 1596, 1500, 0.85, 1500, 1504.181)] // E107
         [InlineData(1596, 1500, 1500, 400, 0.85, 1500, 1504.181)] // E109

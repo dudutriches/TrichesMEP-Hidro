@@ -36,7 +36,12 @@ namespace TrichesMEP.Hidro.Core.EstudosPreliminares
         private static readonly Regex ClasseIfc = new Regex(@"\bIfc[A-Za-z0-9]+\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         // GlobalId do IFC: 128 bits em 22 caracteres da base 64 do IFC; o primeiro guarda só 2 bits, por isso vai de 0 a 3.
         private static readonly Regex GuidIfc = new Regex("^[0-3][0-9A-Za-z_$]{21}$", RegexOptions.CultureInvariant);
-        private static readonly Regex AreaTexto = new Regex(@"^\s*([+]?[0-9]+(?:[.,][0-9]+)?)\s*(m²|m2|m\^2|cm²|cm2|cm\^2|mm²|mm2|mm\^2|ft²|ft2|ft\^2|sq\s*ft)\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        private static readonly Regex AreaTexto = new Regex(@"^\s*([+]?[0-9][0-9.,]*)\s*(m²|m2|m\^2|cm²|cm2|cm\^2|mm²|mm2|mm\^2|ft²|ft2|ft\^2|sq\s*ft)\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        private static readonly Regex MilharComVirgulaDecimal = new Regex(@"^[+]?[1-9][0-9]{0,2}(?:\.[0-9]{3})+,[0-9]+$", RegexOptions.CultureInvariant);
+        private static readonly Regex MilharComPontoDecimal = new Regex(@"^[+]?[1-9][0-9]{0,2}(?:,[0-9]{3})+\.[0-9]+$", RegexOptions.CultureInvariant);
+        private static readonly Regex MultiplosMilhares = new Regex(@"^[+]?[1-9][0-9]{0,2}(?:(?:\.[0-9]{3}){2,}|(?:,[0-9]{3}){2,})$", RegexOptions.CultureInvariant);
+        private static readonly Regex DecimalSimples = new Regex(@"^[+]?[0-9]+(?:[.,][0-9]+)?$", RegexOptions.CultureInvariant);
+        private static readonly Regex MilharOuTresDecimaisAmbiguo = new Regex(@"^[+]?[1-9][0-9]{0,2}[.,][0-9]{3}$", RegexOptions.CultureInvariant);
 
         private static readonly string[] NomesDeAreaLiquida = { "netfloorarea", "netarea", "arealiquida", "areautil" };
         private static readonly string[] NomesDeAreaBruta = { "grossfloorarea", "grossarea", "areabruta" };
@@ -80,7 +85,7 @@ namespace TrichesMEP.Hidro.Core.EstudosPreliminares
         {
             m2 = 0; unidade = null; conversao = null;
             Match match = AreaTexto.Match(texto ?? "");
-            if (!match.Success || !double.TryParse(match.Groups[1].Value.Replace(',', '.'), NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out double valor)) return false;
+            if (!match.Success || !TentarNumeroArea(match.Groups[1].Value, out double valor)) return false;
             unidade = match.Groups[2].Value;
             string chave = unidade.ToLowerInvariant().Replace(" ", "");
             double fator = chave.StartsWith("mm", StringComparison.Ordinal) ? 0.000001 : chave.StartsWith("cm", StringComparison.Ordinal) ? 0.0001
@@ -88,6 +93,24 @@ namespace TrichesMEP.Hidro.Core.EstudosPreliminares
             m2 = valor * fator;
             conversao = "Unidade explícita no texto: " + unidade + "; fator para m² = " + fator.ToString("R", CultureInfo.InvariantCulture);
             return true;
+        }
+
+        private static bool TentarNumeroArea(string numero, out double valor)
+        {
+            valor = 0;
+            string normalizado;
+            if (MilharComVirgulaDecimal.IsMatch(numero))
+                normalizado = numero.Replace(".", "").Replace(',', '.');
+            else if (MilharComPontoDecimal.IsMatch(numero))
+                normalizado = numero.Replace(",", "");
+            else if (MultiplosMilhares.IsMatch(numero))
+                normalizado = numero.Replace(".", "").Replace(",", "");
+            else if (DecimalSimples.IsMatch(numero) && !MilharOuTresDecimaisAmbiguo.IsMatch(numero))
+                normalizado = numero.Replace(',', '.');
+            else
+                return false;
+            return double.TryParse(normalizado, NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign,
+                CultureInfo.InvariantCulture, out valor);
         }
 
         /// <summary>A descrição de uma área que não foi lida.</summary>

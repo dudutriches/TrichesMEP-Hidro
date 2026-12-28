@@ -142,16 +142,22 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             var ids = new HashSet<int>(selecionados.Select(e => e.Id.IntegerValue));
             Element fixo = SelecaoMep.Pedir(ui, new FiltroEntre(ids), "Escolha, entre os selecionados, o elemento fixo");
 
-            // Os já ligados ao fixo, direta ou indiretamente pela seleção, não se movem: entram na cadeia como fixos.
-            var parados = new List<Element> { fixo };
-            for (int i = 0; i < parados.Count; i++)
-                parados.AddRange(selecionados.Where(e => !parados.Any(p => p.Id == e.Id) && Ligacoes(parados[i], e).Any()).ToList());
-            var outros = selecionados.Where(e => !parados.Any(p => p.Id == e.Id))
-                .Select(e => new ElementoMep(e.Id.IntegerValue, ConectoresRevit.Ler(e))).ToList();
-            var passos = CadeiaMep.Planejar(parados.Select(e => new ElementoMep(e.Id.IntegerValue, ConectoresRevit.Ler(e))).ToList(), outros,
+            // Os já ligados ao fixo não se movem; cada subconjunto solto pré-ligado anda e gira como corpo rígido.
+            var componentes = ComponentesConexos(selecionados);
+            var parados = componentes.First(g => g.Any(e => e.Id == fixo.Id));
+            var gruposMoveis = componentes.Where(g => g != parados).ToList();
+            var grupoPorId = gruposMoveis.SelectMany(g =>
+            {
+                ICollection<ElementId> idsDoGrupo = g.Select(e => e.Id).ToArray();
+                return g.Select(e => (Id: e.Id.IntegerValue, Grupo: idsDoGrupo));
+            }).ToDictionary(x => x.Id, x => x.Grupo);
+            var passos = CadeiaMep.Planejar(
+                parados.Select(e => new ElementoMep(e.Id.IntegerValue, ConectoresRevit.Ler(e))).ToList(),
+                gruposMoveis.Select(g => (IReadOnlyList<ElementoMep>)g.Select(e =>
+                    new ElementoMep(e.Id.IntegerValue, ConectoresRevit.Ler(e))).ToList()).ToList(),
                 EscolhaDePar.ToleranciaDoConectarGraus, alinhar);
             if (passos.Count == 0) throw new InvalidOperationException("Nenhum elemento tem par de conectores livre para ligar à cadeia.");
-            Log.Info(nome + ": " + passos.Count + " de " + outros.Count + " elementos ligados; ordem " +
+            Log.Info(nome + ": " + passos.Count + " de " + gruposMoveis.Count + " subconjuntos ligados; ordem " +
                 string.Join(", ", passos.Select(p => p.IdElemento)) + ".");
 
             OperacoesMep.EmTransacao(d, nome, () =>
@@ -165,10 +171,27 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                     ConectorMep cm = ConectoresRevit.Ler(movel).First(c => c.Id == passo.Par.Movel.Id);
                     var par = ParDeConectores.Medir(cf, cm);
                     // O giro é em torno da origem do conector do móvel, que por isso não muda antes da translação.
-                    OperacoesMep.Posicionar(d, new[] { movel.Id }, par, alinhar);
+                    OperacoesMep.Posicionar(d, grupoPorId[passo.IdElemento], par, alinhar);
                     Ligar(d, donoFixo, passo.Par.Fixo.Id, movel, passo.Par.Movel.Id);
                 }
             }, new ErrosMontagem(dialogoDoRevit: true));
+        }
+
+        private static List<List<Element>> ComponentesConexos(IReadOnlyList<Element> elementos)
+        {
+            var visitados = new HashSet<int>();
+            var grupos = new List<List<Element>>();
+            foreach (var origem in elementos)
+            {
+                if (!visitados.Add(origem.Id.IntegerValue)) continue;
+                var grupo = new List<Element> { origem };
+                for (int i = 0; i < grupo.Count; i++)
+                foreach (var candidato in elementos)
+                    if (Ligacoes(grupo[i], candidato).Any() && visitados.Add(candidato.Id.IntegerValue))
+                        grupo.Add(candidato);
+                grupos.Add(grupo);
+            }
+            return grupos;
         }
 
         /// <summary>Desliga o que liga um elemento ao outro; a geometria não muda.</summary>

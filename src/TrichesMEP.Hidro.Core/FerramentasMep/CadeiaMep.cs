@@ -41,20 +41,32 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
 
         /// <summary>Como o de um fixo só, com vários elementos que não se movem: o fixo e os que já estão ligados a ele.</summary>
         public static IReadOnlyList<PassoDaCadeia> Planejar(IReadOnlyList<ElementoMep> fixos, IReadOnlyList<ElementoMep> outros,
-            double toleranciaGraus, bool alinhar)
+            double toleranciaGraus, bool alinhar) =>
+            Planejar(fixos, outros.Select(e => (IReadOnlyList<ElementoMep>)new[] { e }).ToList(), toleranciaGraus, alinhar);
+
+        /// <summary>Como o anterior, tratando cada subconjunto já pré-ligado como um único corpo rígido móvel.</summary>
+        public static IReadOnlyList<PassoDaCadeia> Planejar(IReadOnlyList<ElementoMep> fixos,
+            IReadOnlyList<IReadOnlyList<ElementoMep>> grupos, double toleranciaGraus, bool alinhar)
         {
             var cadeia = fixos.SelectMany(f => f.Conectores.Select(c => (Dono: f.Id, Conector: c))).ToList();
-            var soltos = outros.ToList();
+            var soltos = grupos.Where(g => g != null && g.Count > 0).ToList();
             var passos = new List<PassoDaCadeia>();
             while (soltos.Count > 0)
             {
                 var conectores = cadeia.Select(p => p.Conector).ToList();
+                IReadOnlyList<ElementoMep> grupoEscolhido = null;
                 ElementoMep escolhido = null;
                 ParDeConectores melhor = null;
-                foreach (var el in soltos)
+                foreach (var grupo in soltos)
+                foreach (var el in grupo)
                 {
                     var par = EscolhaDePar.Escolher(conectores, el.Conectores, toleranciaGraus, exigirOpostos: !alinhar).Par;
-                    if (par != null && (melhor == null || par.DistanciaMm < melhor.DistanciaMm)) { melhor = par; escolhido = el; }
+                    if (par != null && (melhor == null || par.DistanciaMm < melhor.DistanciaMm))
+                    {
+                        melhor = par;
+                        escolhido = el;
+                        grupoEscolhido = grupo;
+                    }
                 }
                 if (melhor == null) break;
 
@@ -65,14 +77,15 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
                 passos.Add(new PassoDaCadeia(escolhido.Id, donoFixo, melhor, rotacao, translacao));
 
                 cadeia[indiceFixo] = (donoFixo, Ligado(melhor.Fixo));
-                foreach (var c in escolhido.Conectores)
+                foreach (var m in grupoEscolhido)
+                foreach (var c in m.Conectores)
                 {
                     var origem = rotacao?.AplicarEmPonto(c.OrigemMm) ?? c.OrigemMm;
                     var direcao = rotacao == null ? c.Direcao : Vetor.Girar(c.Direcao, rotacao.Eixo, rotacao.Radianos);
-                    cadeia.Add((escolhido.Id, new ConectorMep(c.Id, Vetor.Somar(origem, translacao), direcao, c.DnMm,
-                        c.Ligado || c == melhor.Movel, c.Dominio, c.Forma)));
+                    cadeia.Add((m.Id, new ConectorMep(c.Id, Vetor.Somar(origem, translacao), direcao, c.DnMm,
+                        c.Ligado || (m == escolhido && c == melhor.Movel), c.Dominio, c.Forma)));
                 }
-                soltos.Remove(escolhido);
+                soltos.Remove(grupoEscolhido);
             }
             return passos;
         }
