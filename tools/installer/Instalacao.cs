@@ -15,7 +15,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Win32;
 
-internal static class Instalacao
+internal static partial class Instalacao
 {
     private const string Hidro = "TrichesMEP.Hidro";
     private const string Loader = "TrichesMEP.Hidro.Loader.dll";

@@ -2,6 +2,27 @@
 
 O TrichesMEP Hidro usa um AddInId próprio no manifesto `TrichesMEP.Hidro.addin`. No Revit 2023, os comandos aparecem na aba **TrichesMEP Hidro**.
 
+## Assistente para Windows x64
+
+1. Baixe o EXE do [Hidro no GitHub](https://github.com/dudutriches/TrichesMEP-Hidro/releases/latest). Para conferir a integridade, compare a saída de `Get-FileHash -Algorithm SHA256` com o valor em `SHA256SUMS.txt`.
+2. Salve os projetos e feche o Revit. Execute o EXE na conta que usa o Revit 2023, sem elevar permissões. O assistente requer .NET Framework 4.8 e Windows PowerShell 5.1. Se faltar o WebView2, o instalador Evergreen da Microsoft precisa de internet.
+3. Clique em **Instalar**. O assistente confere o pacote, atualiza o Loader quando necessário e ativa a nova revisão. Abra o Revit 2023 e confira **TrichesMEP Hidro → Estudos Preliminares → Analisar Shafts**.
+
+Para remover, feche o Revit e escolha **TrichesMEP Hidro** em **Aplicativos instalados** do Windows. A remoção confere a revisão ativa e os arquivos do suplemento. Se encontrar outra revisão ativa ou arquivos modificados, interrompe a operação. Os estudos, as preferências, os logs e as pastas de revisões anteriores ficam preservados. A remoção não reativa uma revisão anterior.
+
+## Gerar o assistente
+
+O [gerador](../tools/installer/gerar-instalador.ps1) usa [Inno Setup 6](https://jrsoftware.org/isinfo.php), o [motor de instalação do Hidro](../tools/installer/Instalacao.cs) e o Evergreen Bootstrapper do Microsoft Edge WebView2 com assinatura Microsoft válida. Informe o caminho de `ISCC.exe` em `-CompiladorInno` se ele estiver fora do PATH. O ícone e as ilustrações do assistente usam a arte de **Ferramentas MEP**.
+
+Em um checkout limpo do commit publicado na `main`, com CI aprovado, informe a versão e uma revisão de assembly exclusiva. Para ensaios locais, acrescente `-Desenvolvimento`. O diretório de saída precisa ser novo.
+
+```powershell
+.\tools\installer\gerar-instalador.ps1 -Versao $versao -RevisaoAssembly $revisao -WebView2 $bootstrapper -Saida $saida
+.\tools\installer\testar-executavel.ps1 -Inno -Exe $exe -Zip "$saida\pacote.zip" -Versao $pastaVersao -ZipAnterior $zipAnterior -VersaoAnterior $pastaAnterior
+```
+
+No ensaio, use o EXE gerado e os nomes das pastas de versão dentro dos dois pacotes. O teste usa perfis temporários, sem registrar o produto no Windows. Confira a instalação limpa, a repetição, a atualização, a recuperação de falhas e a desinstalação antes de enviar ao GitHub somente o EXE e o arquivo de hashes de `publicar`. Guarde `pacote.zip` para o teste de atualização da próxima versão. O gerador legado `gerar-executavel.ps1` continua disponível para o formato offline.
+
 ## Gerar um pacote
 
 O empacotador PowerShell exige um checkout limpo de um commit presente em `origin/main` no GitHub. Ele separa a versão (`artifacts\<versao>_<aaaammdd>\`) do Loader e do manifesto do Revit (`artifacts\loader\`). Com `-RevisaoPacote` e `-RevisaoAssembly`, é possível gerar uma revisão interna com sufixo `_rNN` e identidade de assembly própria. [Script de empacotamento](../tools/empacotar.ps1)

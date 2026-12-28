@@ -4,8 +4,11 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 ## [Não lançado]
 
+## [1.0.5] - 2026-12-28
+
 ### Adicionado
 
+- O **instalador para Revit 2023** permite instalar o Hidro por usuário e removê-lo em **Aplicativos instalados** do Windows. O assistente atualiza o Loader e preserva os estudos, as preferências e as revisões anteriores. Antes, a remoção era manual.
 - Em **Analisar Shafts**, a conferência das lajes identifica as redes que ainda encontram material e sinaliza ventilação e pluvial em projeção, considerando a saliência da bolsa conforme o diâmetro de cada tubo e o espaço das curvas junto a prumadas retas. Em **Refinar soluções**, quando as rotas simples encontram paredes, pilares ou regiões bloqueadas, o cálculo também procura contornos com curvas comerciais de 45°. Preserva o recuo reto de chegada na face do shaft quando exigido, mantém a folga das bolsas junto às paredes e descarta traçados equivalentes repetidos.
 - Em **Analisar Shafts**, use **Buscar alternativas** para comparar outras posições quando uma prumada não passa da primeira laje, inclusive afastando a chegada da parede dentro da própria reserva. Confira a distância até cada aparelho, a necessidade de desvio e os avisos antes de aceitar. As escolhas anteriores de refinamento são preservadas e cada mudança pode ser desfeita.
 - **Refinar soluções** é uma etapa opcional depois de **Planejar transições do pavimento**. Compare as propostas, aplique só as escolhidas e reveja a seleção antes de inserir os shafts. Mudanças que dependem uma da outra aparecem juntas.
@@ -23,6 +26,8 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 ### Alterado
 
+- O **instalador** passou a incluir o instalador leve do WebView2. Se o componente estiver ausente, será preciso conectar a estação à internet. Antes, o EXE incluía o instalador offline completo.
+- Em **Ferramentas MEP** e no instalador, a chave fica na vertical, à direita do joelho, com a boca para cima. Antes, a chave cobria parte da conexão.
 - Nos 30 primeiros casos de `lista163.txt`, o tempo mediano de cálculo das rotas sanitárias com curvas de 45° no **One Click Modelling** caiu 58,2%, de 2.675,43 ms para 1.117,65 ms. O cálculo descarta direções e chegadas inviáveis antes de repetir as verificações de interferência e topologia.
 - Em **Planejar transições do pavimento**, se faltar trecho reto para uma curva, o cálculo testa outra saída da prumada ou outra chegada à face do shaft. O plano compara os percursos até os tubos de descida e mostra o aviso quando as curvas continuam sem espaço.
 - Em **Planejar transições do pavimento**, as prumadas independentes são calculadas em paralelo. Ao alterar um ponto na mesma leitura, o comando reaproveita os desvios que continuam válidos e confere novamente o conjunto. Mudanças no pé-direito refazem a verificação da queda e das rotas.
@@ -36,6 +41,10 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 ### Corrigido
 
+- Em **Analisar Shafts**, a verificação de pisos considera onde o tubo realmente cruza a faixa de altura do piso e a distância até suas bordas. Os contornos em planta também deixam de repetir vértices extremos. Antes, um piso baixo podia gerar um aviso em um desvio que passava acima dele.
+- No **One Click Modelling**, a leitura de paredes e ambientes percorre vínculos aninhados do tipo Anexo, respeitando as fases e transformações de cada nível. A verificação de interferências também considera trechos de comprimento nulo. Antes, o cálculo podia omitir um recinto ou uma colisão.
+- Em **Tê**, uma junção de 22,5° pode ser usada quando o projeto permite qualquer ângulo e a peça existe no catálogo. Antes, ela só entrava na lista com a configuração de ângulos específicos.
+- Em **Estudos Preliminares**, espaços nas extremidades da identificação da unidade não dividem a população entre duas unidades. O programa também recusa com aviso os inteiros grandes demais para a conversão. Antes, esses valores podiam interromper a abertura do estudo ou a geração do memorial.
 - Em **Planejar transições do pavimento** com shaft compartilhado, o cálculo descarta opções que interferem nas descidas retas antes de formar os pares. Para alinhar os tubos ao lado de chegada de cada desvio, pode trocar as posições de tubos com o mesmo DN e o mesmo diâmetro externo, inclusive entre esgoto, serviço e gordura. Cada tubo mantém a identidade da sua rede. Ventilação e pluvial não participam da permuta. Antes, um conflito com uma descida reta podia esconder um par válido e, dependendo da ordem das origens, os desvios podiam se cruzar na entrada do shaft.
 - No **One Click Modelling**, incluir pontos de serviço ou gordura na mesma seleção não descarta mais as alternativas válidas do banheiro. Cada rede independente é combinada sem choque entre os trechos, e os destinos atendidos continuam registrados quando falta queda apenas no esgoto. A conferência de ventilação também passa a reconhecer a bacia sanitária pelo tipo da peça, usando o diâmetro da boca só quando falta essa identificação e mantendo a exigência quando há duas bacias. Antes, outra rede na seleção fazia restar uma só opção e uma bacia com boca fora de DN 100 podia passar como ramal comum.
 - No **Tê** e no **Tê com Declividade**, quando as configurações de tubulação exigem endireitar um ramal ortogonal para 45° ou 22,5°, o giro acompanha o sentido de queda do coletor ou, em coletor em nível, o lado clicado no tubo principal, qualquer que seja o sentido em que os dois tubos foram desenhados. Antes, num ramal a 90°, inverter os extremos do desenho trocava o lado da junção e podia montar a entrada a 135°, contra o escoamento.
@@ -188,7 +197,8 @@ Primeira versão com o mesmo número no pacote, no instalador e na tag. As relea
 - Diagnóstico de redes com leitura das redes conectadas aos tubos selecionados e geração de relatório.
 - Protótipo de Traçar Ramal reto e a 45°, mantido em uma branch própria na entrega inicial. [Entrega da separação](docs/ENTREGA.md)
 
-[Não lançado]: https://github.com/dudutriches/TrichesMEP-Hidro/compare/v1.0.4...main
+[Não lançado]: https://github.com/dudutriches/TrichesMEP-Hidro/compare/v1.0.5...main
+[1.0.5]: https://github.com/dudutriches/TrichesMEP-Hidro/releases/tag/v1.0.5
 [1.0.4]: https://github.com/dudutriches/TrichesMEP-Hidro/releases/tag/v1.0.4
 [1.0.3]: https://github.com/dudutriches/TrichesMEP-Hidro/releases/tag/v1.0.3
 [1.0.2]: https://github.com/dudutriches/TrichesMEP-Hidro/releases/tag/v1.0.2
