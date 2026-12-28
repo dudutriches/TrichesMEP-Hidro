@@ -170,11 +170,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             var pontos = eixo.Tracado3D;
             for (int i = 1; i < pontos.Count; i++)
-            {
-                double raio = eixo.Raio(i - 1, true);
-                if (pontos[i].Z - raio < piso.TopoMm && pontos[i - 1].Z + raio > piso.FundoMm &&
-                    piso.Regiao.Cobre(pontos[i - 1], pontos[i], raio)) return true;
-            }
+                if (TravessiasDoDesvio.Atinge(piso, pontos[i - 1], pontos[i], eixo.Raio(i - 1, true))) return true;
             return false;
         }
     }
