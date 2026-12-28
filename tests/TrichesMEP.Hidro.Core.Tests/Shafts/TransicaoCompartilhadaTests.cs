@@ -33,6 +33,44 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void GeraParCompartilhadoQuandoPrimeiraOpcaoIndividualAtingeDescidaReta()
+        {
+            const CategoriaDoPrisma parede = CategoriaDoPrisma.ParedeLeve;
+            var torre = Padrao()
+                .So(Tipo3, Laje(), Elemento(parede, 11, 0, 0, 5100, 150, 0, 2850),
+                    Elemento(parede, 14, 1650, 150, 1800, 2550, 0, 2850),
+                    Elemento(parede, 15, 3300, 150, 3450, 2550, 0, 2850))
+                .So(Tipo2, Laje(), Elemento(CategoriaDoPrisma.Viga, 90, 1700, 0, 5500, 700, -500, 0),
+                    Elemento(parede, 21, 1000, 0, 1650, 150, 0, 2850),
+                    Elemento(parede, 22, 3000, 1400, 3380, 1550, 0, 2850))
+                .ComAreaSemShaft(Tipo2, Regiao(2000, 1000, 10000, 1450));
+            var cliques = new[] { 1270, 2200, 3900 }.Select(x => (TipoDeAparelho.Chuveiro, new Ponto(x, 520, 0))).ToArray();
+            var pedido = new PedidoPorAparelho(torre.Caminho(Tipo2), cliques, 450, 120, 1, 0,
+                Array.Empty<ShaftExistente>(), Array.Empty<Ponto>(), new AlturasInformadas(2500, null, false, false),
+                Array.Empty<string>(), Array.Empty<string>());
+            var existentes = pedido.Caminho.Pavimentos.Select(_ =>
+                (IReadOnlyList<ShaftExistente>)Array.Empty<ShaftExistente>()).ToArray();
+            var linhas = AnalisePorAparelho.Executar(pedido, null, default).Locais.Where(l => !l.Lugar.SegundaLinha).ToArray();
+
+            // Sem a primeira prumada, a segunda prefere justamente o espaço da descida reta.
+            var livre = AnaliseDasTransicoes.Planejar(linhas.Skip(1).ToList(), existentes, 2500, null, 80, null, default);
+            Assert.True(new RegiaoEmPlanta(linhas[0].Local.Retangulo).Sobrepoe(livre.Para(linhas[1]).Local.Local.Retangulo));
+            Conferir(AnaliseDasTransicoes.Planejar(linhas, existentes, 2500, null, 80, null, default), linhas);
+            var sessao = new SessaoDeTransicoes().Planejar(pedido, existentes, null, 80, null, default);
+            Conferir(sessao.Plano, sessao.Locais.Where(l => !l.Lugar.SegundaLinha).ToArray());
+
+            void Conferir(PlanoDeTransicoes plano, IReadOnlyList<LocalAnalisado> origens)
+            {
+                Assert.True(origens[0].Descida.ChegaAoFim);
+                var par = Assert.Single(plano.Escolhidas);
+                Assert.Same(par, plano.Para(origens[1]));
+                Assert.Same(par, plano.Para(origens[2]));
+                Assert.Equal("Parede 22 (ARQ)", par.Local.Local.Apoio);
+                Assert.DoesNotContain(plano.Pendencias, texto => texto.Contains("Sem combinação até a saída"));
+            }
+        }
+
+        [Fact]
         public void MesmaBarreiraAntesDaDistancia()
         {
             var a = Origem(1, 1000);

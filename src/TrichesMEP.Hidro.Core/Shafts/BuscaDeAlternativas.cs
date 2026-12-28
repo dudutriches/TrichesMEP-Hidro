@@ -74,9 +74,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     .Select(i => (Indice: i, Origem: faces[i][tentativa].FirstOrDefault(Livre)))
                     .Where(p => p.Origem != null).ToList();
                 if (lote.Count == 0) break;
-                var retas = ocupadas.Where(l => l.Descida?.ChegaAoFim == true && !l.Lugar.SegundaLinha).ToList();
+                var retas = PlanejamentoDeShafts.DescidasRetas(ocupadas);
                 var ressalvas = new List<string>();
-                var opcoes = AnaliseDasTransicoes.Gerar(lote.Select(p => p.Origem).ToList(), _existentes,
+                var opcoes = AnaliseDasTransicoes.Gerar(lote.Select(p => p.Origem).ToList(), retas, _existentes,
                     _pedido.Alturas.PeDireitoMm, _declividade, _curva, null, cancelar, ressalvas, rodada,
                     individuais: true).ToLookup(o => o.Origens[0]);
                 notas.AddRange(ressalvas.Except(notas).ToArray());

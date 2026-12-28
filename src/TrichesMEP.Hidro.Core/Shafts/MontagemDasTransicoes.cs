@@ -15,8 +15,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             Action<int, int> vincular = null, IProgress<double> progresso = null)
         {
             var resultado = escolhidas.ToArray();
-            var retas = linhas.Where(o => o.Lugar != null && !o.Lugar.SegundaLinha && !o.Local.DoUsuario &&
-                o.Descida?.ChegaAoFim == true).ToList();
+            var retas = PlanejamentoDeShafts.DescidasRetas(linhas);
             var informadas = new AlturasInformadas(peDireito, null, false, false);
             var niveis = new AlturasDoPavimento[resultado.Length];
             for (int n = 0; n < resultado.Length; n++)
