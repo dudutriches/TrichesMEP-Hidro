@@ -37,6 +37,137 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private static ResultadoDaAnalise Planejar(PedidoPorAparelho pedido) =>
             new SessaoDeTransicoes().Planejar(pedido, SemReservas(pedido), null, 80, null, default);
 
+        private static PredioEmTorre CantosBloqueados() => Padrao()
+            .Com(Tipo3, Peca(TipoDePeca.Tanque, 850, 1250, 1050, 1450))
+            .Com(Tipo3, Elemento(CategoriaDoPrisma.Viga, 96, 0, 0, 1900, 850, -500, 0),
+                Elemento(CategoriaDoPrisma.Viga, 97, 0, 1800, 1900, 2700, -500, 0));
+
+        [Fact]
+        public void BuscaForaDosCantosSemTrocarASelecaoAteOAplicar()
+        {
+            var plano = Planejar(Pedido(CantosBloqueados()));
+            Assert.True(plano.PodeBuscarAlternativas);
+            var anterior = plano.Refinar(null, default);
+            var estudo = plano.BuscarAlternativas(null, default);
+            var nova = Assert.Single(estudo.Alteracoes);
+            Assert.True(nova.RecuperaDescida);
+            Assert.Contains("Serviço 1", nova.Motivo);
+            Assert.Empty(Assert.Single(anterior.Classificacoes(plano)).Alternativa);
+            Assert.Equal(ClasseDeShaft.Inviavel, Assert.Single(estudo.Classificacoes(plano)).Classe);
+            Assert.NotEmpty(Assert.Single(estudo.Classificacoes(plano)).Alternativa);
+            Assert.Throws<ArgumentException>(() => anterior.Aplicar(estudo.Alteracoes));
+            Assert.Throws<ArgumentException>(() => estudo.Classificacoes(Planejar(Pedido(CantosBloqueados()))));
+            var aceito = estudo.Aplicar(estudo.Alteracoes);
+            var reta = Assert.Single(aceito.Locais, l => !l.Lugar.SegundaLinha);
+            Assert.True(reta.Descida.ChegaAoFim);
+            Assert.Empty(reta.Descida.DeFora);
+            Assert.InRange(reta.Local.Centro.Y, 850, 1800);
+            Assert.NotEqual(ClasseDeShaft.Inviavel, aceito.Classificacao(reta).Classe);
+            Assert.Contains("Sem lugar: 0.", aceito.Resumo);
+            Assert.DoesNotContain(aceito.Avisos, a => a.StartsWith("Serviço 1:"));
+            Assert.Same(estudo, aceito.BuscarAlternativas(null, default));
+            Assert.Same(plano, aceito.Refinar(null, default).Aplicar(Array.Empty<AlteracaoDeShafts>()));
+            Assert.Equal(SituacaoDaDescida.NaoDesce, plano.Locais[0].Descida.Situacao);
+            var inserido = aceito.ComInseridos(new Dictionary<LocalAnalisado, string> { [reta] = "S01" });
+            Assert.False(inserido.PodeBuscarAlternativas);
+            Assert.Equal(aceito.AlteracoesAceitas, inserido.AlteracoesAceitas);
+            Assert.Equal(estudo.Conferencia(aceito), estudo.Conferencia(inserido));
+        }
+
+        [Theory]
+        [InlineData(145, true)]
+        [InlineData(155, false)]
+        public void RecusaVigaQueDeixaPassarOTuboMasAtingeABolsa(double limite, bool cabe)
+        {
+            // Os eixos das duas paredes laterais ficam a 210 mm da borda. O tubo tem raio de 50,8 mm e a bolsa pede 60 mm.
+            var torre = CantosBloqueados().Com(Tipo3,
+                Elemento(CategoriaDoPrisma.Viga, 98, 0, 850, limite, 1800, -500, 0),
+                Elemento(CategoriaDoPrisma.Viga, 99, 1900 - limite, 850, 1900, 1800, -500, 0));
+            var plano = Planejar(Pedido(torre));
+            var estudo = plano.BuscarAlternativas(null, default);
+            Assert.Equal(cabe, estudo.Alteracoes.Any(a => a.RecuperaDescida));
+        }
+
+        [Fact]
+        public void RecuperaAPrimeiraLajeComDesvioNoAndarDeBaixo()
+        {
+            var torre = CantosBloqueados().Com(Tipo2, Elemento(CategoriaDoPrisma.Viga, 99, 0, 780, 1900, 1870, -500, 0));
+            var plano = Planejar(Pedido(torre));
+            var estudo = plano.BuscarAlternativas(null, default);
+            var final = estudo.Aplicar(estudo.Alteracoes);
+            var opcao = Assert.Single(final.Plano.Escolhidas);
+            var origem = Assert.Single(opcao.Origens);
+            Assert.Same(opcao, final.Plano.Para(origem));
+            Assert.Contains(origem, final.Locais);
+            Assert.Equal(SituacaoDaDescida.Para, origem.Descida.Situacao);
+            Assert.False(opcao.Simulacao.ComConflito);
+            Assert.True(opcao.Local.Descida.ChegaAoFim);
+            Assert.NotEqual(ClasseDeShaft.Inviavel, final.Classificacao(origem).Classe);
+            Assert.Empty(plano.Plano.Escolhidas);
+            Assert.Contains(final.Plano.Pendencias, p => p.Contains("pé-direito de 2,50 m"));
+            Assert.DoesNotContain(final.Plano.Pendencias, p => p.Contains("Grupos bloqueados"));
+        }
+
+        [Theory]
+        [InlineData(2900, true)]
+        [InlineData(4300, false)]
+        public void LimitaOAlcanceDoChuveiroMesmoAlemDoBox(double fimDaViga, bool alcanca)
+        {
+            var torre = Padrao().Com(Tipo3,
+                Elemento(CategoriaDoPrisma.ParedeLeve, 12, 0, 6550, 1900, 6700, 0, 2850),
+                Elemento(CategoriaDoPrisma.ParedeLeve, 13, 0, 150, 150, 6550, 0, 2850),
+                Elemento(CategoriaDoPrisma.ParedeLeve, 14, 1750, 150, 1900, 6550, 0, 2850),
+                Elemento(CategoriaDoPrisma.ParedeLeve, 15, 150, 1200, 1750, 1220, 100, 2200),
+                Elemento(CategoriaDoPrisma.Viga, 96, 0, 0, 1900, fimDaViga, -500, 0))
+                .Com(Tipo3, Peca(TipoDePeca.Chuveiro, 850, 650, 1050, 850),
+                    Peca(TipoDePeca.Bacia, 750, 1800, 1150, 2250, 89));
+            var busca = Planejar(Pedido(torre)).BuscarAlternativas(null, default);
+            Assert.Equal(alcanca, busca.Alteracoes.Any(a => a.Nome.Contains("Chuveiro")));
+        }
+
+        [Theory]
+        [InlineData(450, 1)]
+        [InlineData(350, 2)]
+        public void AceitaOGrupoInteiroMesmoQuandoAsBolsasExigemDuasReservas(double largura, int quantidade)
+        {
+            var torre = Padrao().Com(Tipo3, Elemento(CategoriaDoPrisma.Viga, 96, 0, 0, 1900, 850, -500, 0),
+                Elemento(CategoriaDoPrisma.Viga, 97, 0, 1800, 1900, 2700, -500, 0));
+            var cliques = new[] { (TipoDeAparelho.Pia, new Ponto(1300, 2400, 0)), (TipoDeAparelho.Servico, new Ponto(1600, 2400, 0)) };
+            var pedido = new PedidoPorAparelho(torre.Caminho(), cliques, largura, 120, 1, 1,
+                Array.Empty<ShaftExistente>(), Array.Empty<Ponto>(), new AlturasInformadas(2500, null, false, false),
+                Array.Empty<string>(), Array.Empty<string>());
+            var plano = Planejar(pedido);
+            var busca = plano.BuscarAlternativas(null, default);
+            Assert.Equal("Pia 1 e Serviço 1", Assert.Single(busca.Alteracoes).Nome);
+            var aceito = busca.Aplicar(busca.Alteracoes);
+            var linhas = aceito.Locais.Where(l => !l.Lugar.SegundaLinha).ToArray();
+            Assert.Equal(quantidade, linhas.Length);
+            Assert.Equal(quantidade, busca.Classificacoes(aceito).Count);
+            Assert.Equal(new[] { "Pia 1", "Serviço 1" }, linhas.SelectMany(l => l.Lugar.Aparelhos).Select(a => a.Nome));
+            Assert.All(linhas, l =>
+            {
+                Assert.True(l.Descida.ChegaAoFim);
+                Assert.Empty(l.Descida.DeFora);
+                Assert.Equal(largura, l.Local.Dimensoes.LarguraMm);
+                Assert.True(l.Descida.Tubos.Count * 130 - 10 <= largura);
+            });
+            Assert.Same(plano, busca.Aplicar(Array.Empty<AlteracaoDeShafts>()));
+        }
+
+        [Fact]
+        public void NaoOfereceReservaNaAreaProibidaNemDescartaOBloqueio()
+        {
+            var pedido = Pedido(CantosBloqueados().ComAreaSemTubo(Regiao(0, 820, 1900, 1820)));
+            var inicial = Planejar(pedido);
+            var estudo = inicial.BuscarAlternativas(null, default);
+            Assert.Empty(estudo.Alteracoes);
+            Assert.Contains(estudo.AvisosDaBusca, texto => texto.Contains("Serviço 1"));
+            Assert.Same(inicial, estudo.Aplicar(estudo.Alteracoes));
+            Assert.Throws<OperationCanceledException>(() => inicial.BuscarAlternativas(null, new CancellationToken(true)));
+            Assert.False(AnalisePorAparelho.Executar(pedido, null, default).PodeBuscarAlternativas);
+            Assert.False(Planejar(Pedido(Torre())).PodeBuscarAlternativas);
+        }
+
         [Theory]
         [InlineData(true, true, ClasseDeShaft.Compativel)]
         [InlineData(true, false, ClasseDeShaft.Revisar)]

@@ -516,6 +516,26 @@ namespace TrichesMEP.Hidro.Tests
         });
 
         [Fact]
+        public void BuscaSoApareceParaDescidasBloqueadasENaoAceitaAnaliseDesatualizada() => NaTorre(janela =>
+        {
+            PorAparelho(janela);
+            const string nome = "Buscar alternativas";
+            var botao = janela.Botao(nome);
+            Assert.False(botao.IsVisible);
+            janela.Clicar(janela.Controle<CheckBox>(Planejar));
+            janela.Mostrar(JanelaDeRefinamentoDeShaftsTests.Propostas().Original);
+            Assert.False(botao.IsVisible);
+            janela.Mostrar(JanelaDeRefinamentoDeShaftsTests.PlanoComBloqueio());
+            Assert.True(botao.IsVisible && botao.IsEnabled);
+            Assert.Contains("primeira laje", AutomationProperties.GetHelpText(botao));
+            Assert.True(janela.Botao("Refinar soluções").IsEnabled);
+            janela.Clicar(nome);
+            Assert.Equal("BuscarAlternativas", janela.Pedidos.Last());
+            janela.Clicar(janela.Controle<CheckBox>(Planejar));
+            Assert.False(botao.IsEnabled);
+        });
+
+        [Fact]
         public void RefinarSoFicaDisponivelComPlanoValidoEAListaSobreviveAoCancelamento() => NaTorre(janela =>
         {
             PorAparelho(janela);

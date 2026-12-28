@@ -12,7 +12,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         internal static ResultadoDaAnalise Executar(PedidoPorAparelho pedido, IProgress<double> progresso,
             CancellationToken cancelar, out List<LugaresDoAparelho> opcoes,
-            out (GeradorDeCandidatos Gerador, AmbientesDoPavimento Ambientes) planta)
+            out (GeradorDeCandidatos Gerador, AmbientesDoPavimento Ambientes,
+                Dictionary<Aparelho, (string Aviso, bool Contar)> SemLugar) planta)
         {
             if (pedido == null) throw new ArgumentNullException(nameof(pedido));
             var andar = new AparelhosDoPavimento(pedido, cancelar);
@@ -20,7 +21,6 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var tubo = new PrumadaDeEntrada("Esgoto", RedeDaPrumada.Esgoto, default, 100, TuboPedido.ExternoDoDn100Mm, null);
             var gerador = new GeradorDeCandidatos(analisado.Pavimento, null, false, analisado.AreasSemShaft,
                 Array.Empty<ShaftExistente>(), new[] { tubo }, analisado.Pecas);
-            planta = (gerador, andar.Ambientes);
             var avisos = pedido.AvisosDaLeitura.Concat(AnaliseDeShafts.AvisosDaDescida(pedido.Caminho)).ToList();
             if (pedido.Caminho.AreasSemTubo.Count == 0)
                 avisos.Add("Nenhuma área sem tubo foi marcada: um lugar pode descer por dentro de elevador, antecâmara ou duto. Marque-os em Sem shaft e sem tubo.");
@@ -47,12 +47,16 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 progresso?.Report((double)++feitos / (2 * andar.Aparelhos.Count));
             }
             var pendencias = pedido.PendenciasDaLeitura.Concat(PendenciasDaAnalise.DoTipo(analisado.Pavimento)).Distinct().ToList();
-            string resumo = $"Lidos: {Contar(andar.Aparelhos, false)}. Clicados: {Contar(andar.Aparelhos, true)}. Sem lugar: {linhas.SemLugar}.";
+            planta = (gerador, andar.Ambientes, linhas.SemLugar);
+            string resumo = Resumo(andar.Aparelhos, linhas.SemLugar.Values.Count(a => a.Contar));
             var locais = linhas.Montar(meus, cancelar);
             cancelar.ThrowIfCancellationRequested();
             return new ResultadoDaAnalise(locais, Array.Empty<LocalAnalisado>(), pendencias, avisos.Distinct().ToList(),
                 new AlturasDoPavimento(analisado.Pavimento, pedido.Alturas), null, resumo);
         }
+
+        internal static string Resumo(IReadOnlyList<Aparelho> aparelhos, int faltam) =>
+            $"Lidos: {Contar(aparelhos, false)}. Clicados: {Contar(aparelhos, true)}. Sem lugar: {faltam}.";
 
         private static string Contar(IReadOnlyList<Aparelho> aparelhos, bool clicado)
         {

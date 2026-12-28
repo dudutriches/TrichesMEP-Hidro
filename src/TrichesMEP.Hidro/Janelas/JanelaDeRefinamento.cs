@@ -16,7 +16,7 @@ namespace TrichesMEP.Hidro.Janelas
 
         internal JanelaDeRefinamento(RefinamentoDeShafts refinamento, ResultadoDaAnalise atual)
         {
-            Title = "Refinar soluções";
+            Title = refinamento.AvisosDaBusca.Count > 0 ? "Buscar alternativas" : "Refinar soluções";
             Width = Math.Min(800, SystemParameters.WorkArea.Width);
             Height = Math.Min(720, SystemParameters.WorkArea.Height);
             MinWidth = Math.Min(460, Width);
@@ -88,9 +88,7 @@ namespace TrichesMEP.Hidro.Janelas
             painel.RowDefinitions.Add(new RowDefinition());
             painel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             var cabecalho = new StackPanel();
-            cabecalho.Children.Add(BlocoDeTexto.Normal(refinamento.Alteracoes.Count == 0
-                ? "Nenhum ajuste adicional encontrado. Confira a classificação de cada local."
-                : "Marque as propostas que deseja aceitar. As demais mantêm a solução original."));
+            cabecalho.Children.Add(BlocoDeTexto.Normal(Instrucao(refinamento)));
             var botoes = new WrapPanel { Margin = new Thickness(0, 10, 0, 4) };
             var todas = GrupoDeEscolha.BotaoPequeno("Marcar todas", () => MarcarTodas(true));
             todas.Margin = new Thickness(0, 0, 8, 0);
@@ -101,14 +99,22 @@ namespace TrichesMEP.Hidro.Janelas
             painel.Children.Add(cabecalho);
 
             var lista = new StackPanel { Margin = new Thickness(0, 0, 10, 0) };
+            if (refinamento.AvisosDaBusca.Count > 0)
+            {
+                var avisos = new StackPanel();
+                AutomationProperties.SetAutomationId(avisos, "AvisosDaBusca");
+                foreach (string aviso in refinamento.AvisosDaBusca) avisos.Children.Add(BlocoDeTexto.Nota(aviso));
+                lista.Children.Add(avisos);
+            }
             lista.Children.Add(conferir);
             foreach (var proposta in refinamento.Alteracoes)
             {
-                var nome = BlocoDeTexto.Titulo(proposta.Nome);
+                var nome = BlocoDeTexto.Titulo(proposta.RecuperaDescida ? "Alternativa · " + proposta.Nome : proposta.Nome);
                 nome.Margin = new Thickness(4, 0, 0, 0);
                 var caixa = new CheckBox { Content = nome, IsChecked = anteriores.Contains(proposta),
                     HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center };
-                AutomationProperties.SetName(caixa, "Aceitar " + proposta.Nome);
+                if (proposta.RecuperaDescida) AutomationProperties.SetAutomationId(caixa, "AlternativaDeDescida");
+                AutomationProperties.SetName(caixa, "Aceitar " + nome.Text);
                 AutomationProperties.SetHelpText(caixa, $"Antes, {proposta.Antes} Depois, {proposta.Depois} {proposta.Motivo}");
                 caixa.Checked += (_, __) => Atualizar();
                 caixa.Unchecked += (_, __) => Atualizar();
@@ -133,6 +139,18 @@ namespace TrichesMEP.Hidro.Janelas
             Content = painel;
             aplicar.Click += (_, __) => { Escolhido = previa; DialogResult = true; };
             Atualizar();
+        }
+
+        private static string Instrucao(RefinamentoDeShafts estudo)
+        {
+            if (estudo.Alteracoes.Count == 0)
+                return "Nenhum ajuste adicional encontrado. Confira a classificação de cada local.";
+            if (estudo.AvisosDaBusca.Count == 0)
+                return "Marque as propostas que deseja aceitar. As demais mantêm a solução original.";
+            int alternativas = estudo.Alteracoes.Count(p => p.RecuperaDescida);
+            if (alternativas == 0) return "Confira abaixo as propostas do refinamento. As marcações anteriores foram mantidas.";
+            if (alternativas == estudo.Alteracoes.Count) return "Marque as alternativas que deseja aceitar para as descidas bloqueadas.";
+            return "As alternativas para descidas bloqueadas vêm primeiro. A seguir, confira as propostas do refinamento com as marcações anteriores.";
         }
 
         private static StackPanel Detalhes(IReadOnlyList<ClassificacaoDeShaft> locais)

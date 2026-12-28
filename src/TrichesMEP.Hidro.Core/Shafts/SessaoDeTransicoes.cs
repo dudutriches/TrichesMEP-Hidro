@@ -77,7 +77,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal IReadOnlyList<LocalAnalisado> Locais { get; }
         internal IReadOnlyList<string> Pendencias { get; }
 
-        internal IReadOnlyList<(LocalDeShaft Local, VerificacaoDoLocal Verificacao)> Candidatos { get; set; }
+        // A geometria vertical e os impedimentos em planta independem da altura do forro.
+        internal IReadOnlyList<(LocalDeShaft Local, VerificacaoDoLocal Verificacao, DescidaReta Descida)> Candidatos { get; set; }
 
         internal DesviosCalculados(PedidoDeAnalise pedido, IReadOnlyList<Ponto> eixos, GradesDaTransicao grades,
             IReadOnlyList<DesviosCalculados> anteriores, CancellationToken cancelar)

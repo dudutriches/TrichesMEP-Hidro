@@ -16,7 +16,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private readonly Dictionary<Aparelho, string> _perto = new();
 
         internal LinhasDoTipo(PedidoPorAparelho pedido) => _pedido = pedido;
-        internal int SemLugar { get; private set; }
+        internal Dictionary<Aparelho, (string Aviso, bool Contar)> SemLugar { get; } = new();
 
         internal void Incluir(LugaresDoAparelho lugares, List<string> avisos)
         {
@@ -28,8 +28,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             {
                 string aviso = primeiro == null ? $"{aparelho.Nome}: nenhum vão a até 2 m nem canto livre a até 3 m."
                     : $"{aparelho.Nome}: nenhum canto desce. O mais perto: {TextoDaDescida.Motivo(primeiro.Descida)}.";
-                if (nome == null) SemLugar++;
-                else aviso += $" O lugar de {nome} fica a {Numero(distanciaMm / 1000, "0.00")} m.";
+                if (nome != null) aviso += $" O lugar de {nome} fica a {Numero(distanciaMm / 1000, "0.00")} m.";
+                SemLugar.Add(aparelho, (aviso, nome == null));
                 avisos.Add(aviso);
             }
             if (primeiro == null) return;

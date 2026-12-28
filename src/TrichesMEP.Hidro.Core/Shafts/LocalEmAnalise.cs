@@ -46,6 +46,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public void Descer(IReadOnlyList<TuboPedido> tubos, CaminhoDaDescida caminho) =>
             _descida = DescidaReta.NaMelhorPosicao(_local, tubos, _local.Centro, caminho);
 
+        internal void UsarDescida(DescidaReta descida) => _descida = descida;
+
         /// <summary>Fica a referência de quem não tem rota até o local, que perde as rotas que já tinha.</summary>
         public void Reprovar(SituacaoDaBusca situacao, string referencia, double passagemGarantidaMm)
         {

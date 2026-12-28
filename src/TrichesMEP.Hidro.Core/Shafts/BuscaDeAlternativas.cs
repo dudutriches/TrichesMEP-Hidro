@@ -1,0 +1,317 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using TrichesMEP.Hidro.Core.Geometria;
+using static TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.ContornoImplantacao;
+
+namespace TrichesMEP.Hidro.Core.Shafts
+{
+    internal sealed partial class ReservaNaLaje
+    {
+        private const double AlcanceDoRamalMm = 3000;
+        private readonly double? _declividade;
+        private readonly double _curva;
+        private readonly IReadOnlyList<Aparelho> _aparelhos;
+        private readonly Dictionary<Aparelho, (string Aviso, bool Contar)> _semLugar;
+
+        internal static bool Bloqueada(LocalAnalisado l) => ClassificacaoDeShaft.Principal(l) &&
+            l.Verificacao.JaInserido == null && l.Lugar.Aparelhos.Count > 0 && l.Descida?.Situacao == SituacaoDaDescida.NaoDesce;
+
+        internal (IReadOnlyList<string>, string) Atualizar(ResultadoDaAnalise original, List<AlteracaoDeShafts> recuperadas)
+        {
+            if (recuperadas.Count == 0) return (original.Avisos, original.Resumo);
+            var atendidos = recuperadas.SelectMany(a => a.Bloqueada.Lugar.Aparelhos).ToList();
+            var retirar = _semLugar.Where(p => atendidos.Contains(p.Key)).Select(p => p.Value.Aviso);
+            int faltam = _semLugar.Count(p => p.Value.Contar && !atendidos.Contains(p.Key));
+            return (original.Avisos.Except(retirar).ToList(), AnalisePorAparelho.Resumo(_aparelhos, faltam));
+        }
+
+        // A mesma proposta precisa caber com qualquer seleção das etapas anteriores, inclusive a vazia.
+        internal List<AlteracaoDeShafts> Buscar(IReadOnlyList<LocalAnalisado> iniciais, List<OpcaoDeTransicao> desvios,
+            List<string> notas, IProgress<double> progresso, CancellationToken cancelar)
+        {
+            var bloqueadas = iniciais.Where(Bloqueada).ToList();
+            var ocupadas = iniciais.Concat(desvios.SelectMany(o => o.Origens)).Distinct().ToList();
+            var novas = new List<AlteracaoDeShafts>();
+            var candidatas = new List<LocalAnalisado>[bloqueadas.Count];
+            int feitas = 0;
+            CalculoEmParalelo.Para(bloqueadas.Count, cancelar, i =>
+            {
+                var antes = bloqueadas[i];
+                candidatas[i] = Reservas(antes.Lugar.Aparelhos, antes, ocupadas, cancelar);
+                lock (candidatas) progresso?.Report(0.2 * ++feitas / bloqueadas.Count);
+            });
+
+            bool Livre(LocalAnalisado l) => !novas.SelectMany(a => a.Substitutas).Any(n => n.Local.Sobrepoe(l.Local.Retangulo));
+            bool Reta(LocalAnalisado l) => l.Descida.ChegaAoFim && Livre(l) && !desvios.Any(o => o.AtingeVertical(l));
+            void Aceitar(AlteracaoDeShafts proposta)
+            {
+                novas.Add(proposta);
+                ocupadas.AddRange(proposta.Substitutas);
+                if (proposta.Desvio != null) desvios.Add(proposta.Desvio);
+            }
+
+            var pendentes = new List<int>();
+            for (int i = 0; i < bloqueadas.Count; i++)
+            {
+                cancelar.ThrowIfCancellationRequested();
+                var antes = bloqueadas[i];
+                var direta = candidatas[i].FirstOrDefault(Reta);
+                var proposta = direta != null ? new AlteracaoDeShafts(antes, new[] { direta }, null) :
+                    Separar(antes, ocupadas, Reta, cancelar);
+                if (proposta != null) Aceitar(proposta);
+                else pendentes.Add(i);
+            }
+
+            // Só o melhor apoio de cada origem entra no lote. A segunda face só entra se a primeira falhar.
+            var faces = pendentes.ToDictionary(i => i, i => candidatas[i].Where(TubosDaTransicao.DoTipo)
+                .Where(Livre).GroupBy(l => (l.Local.Apoio, l.Local.Face)).Take(2).ToList());
+            var rodada = new RodadaDeTransicoes(Array.Empty<DesviosCalculados>());
+            for (int tentativa = 0; tentativa < 2 && pendentes.Count > 0; tentativa++)
+            {
+                var lote = pendentes.Where(i => faces[i].Count > tentativa)
+                    .Select(i => (Indice: i, Origem: faces[i][tentativa].FirstOrDefault(Livre)))
+                    .Where(p => p.Origem != null).ToList();
+                if (lote.Count == 0) break;
+                var retas = ocupadas.Where(l => l.Descida?.ChegaAoFim == true && !l.Lugar.SegundaLinha).ToList();
+                var ressalvas = new List<string>();
+                var opcoes = AnaliseDasTransicoes.Gerar(lote.Select(p => p.Origem).ToList(), _existentes,
+                    _pedido.Alturas.PeDireitoMm, _declividade, _curva, null, cancelar, ressalvas, rodada,
+                    individuais: true).ToLookup(o => o.Origens[0]);
+                notas.AddRange(ressalvas.Except(notas).ToArray());
+                foreach (var (i, origem) in lote)
+                {
+                    cancelar.ThrowIfCancellationRequested();
+                    if (!Livre(origem)) continue;
+                    var desvio = Desviar(opcoes[origem], retas, desvios, rodada, cancelar);
+                    if (desvio == null) continue;
+                    Aceitar(new AlteracaoDeShafts(bloqueadas[i], desvio.Origens, desvio, ressalvas));
+                    pendentes.Remove(i);
+                }
+                progresso?.Report(0.6 + 0.3 * tentativa);
+            }
+            notas.Insert(0, $"Grupos bloqueados · {bloqueadas.Count}. Com alternativa até a saída · {novas.Count}.");
+            foreach (int i in pendentes)
+            {
+                var antes = bloqueadas[i];
+                string motivo = candidatas[i].Count == 0 ? "Sem outra reserva livre ao alcance com espaço para as bolsas." :
+                    "Nenhuma das rotas testadas chegou à saída sem conflito com o plano.";
+                notas.Add($"{antes.Lugar.Nome} · {TextoDaDescida.Observacao(antes.Descida)} {motivo}");
+            }
+            progresso?.Report(1);
+            return novas;
+        }
+
+        // Uma divisão só é oferecida em conjunto e com as duas redes completas.
+        private AlteracaoDeShafts Separar(LocalAnalisado antes, List<LocalAnalisado> ocupadas,
+            Func<LocalAnalisado, bool> reta, CancellationToken cancelar)
+        {
+            var grupo = antes.Lugar.Aparelhos;
+            if (grupo.Count != 2 || grupo[0].Tipo == grupo[1].Tipo) return null;
+            var a = Reservas(new[] { grupo[0] }, antes, ocupadas, cancelar).Where(reta).ToList();
+            if (a.Count == 0) return null;
+            var b = Reservas(new[] { grupo[1] }, antes, ocupadas, cancelar).Where(reta).ToList();
+            foreach (var primeira in a)
+            {
+                var segunda = b.FirstOrDefault(l => !l.Local.Sobrepoe(primeira.Local.Retangulo));
+                if (segunda != null) return new AlteracaoDeShafts(antes, new[] { primeira, segunda }, null);
+            }
+            return null;
+        }
+
+        private OpcaoDeTransicao Desviar(IEnumerable<OpcaoDeTransicao> opcoes, List<LocalAnalisado> retas,
+            List<OpcaoDeTransicao> desvios, RodadaDeTransicoes rodada, CancellationToken cancelar)
+        {
+            var informadas = new AlturasInformadas(_pedido.Alturas.PeDireitoMm, null, false, false);
+            bool Compativel(OpcaoDeTransicao o) => !o.Simulacao.ComConflito && !o.Simulacao.TemInterferenciaInterna &&
+                !retas.Any(o.AtingeVertical) && !desvios.Any(d => Conflito(o, d)) &&
+                BolsasLivres(o.Origens[0].Descida, o.Indice + 1) && BolsasLivres(o.Local.Descida, o.Local.Descida.Vencidos);
+            OpcaoDeTransicao melhor = null;
+            int restantes = 2;
+            foreach (var opcao in opcoes.OrderBy(o => o.RebaixoMm).ThenByDescending(Compativel)
+                .ThenBy(o => o.Alertas).ThenBy(o => o.PercursoMm).Take(8))
+            {
+                cancelar.ThrowIfCancellationRequested();
+                var alturas = rodada.NoNivel(opcao.Indice, opcao.Local.Descida.Caminho, informadas, _curva).Alturas;
+                var nova = MontagemDasTransicoes.Tentar(opcao, alturas, _curva, cancelar, Compativel, fixarPartida: false);
+                if (nova != null && (melhor == null || nova.RebaixoMm <= melhor.RebaixoMm &&
+                    new CompatibilidadeDaTransicao(nova).Melhora(new CompatibilidadeDaTransicao(melhor))))
+                    melhor = nova;
+                if (melhor != null && (--restantes == 0 || TravessiasDoDesvio.Conferir(melhor).CurvasEmParede == 0)) break;
+            }
+            return melhor;
+        }
+
+        private static bool BolsasLivres(DescidaReta descida, int pisos)
+        {
+            // A conferência da descida usa o diâmetro externo do tubo. A bolsa pode ser mais larga.
+            for (int i = 0; i < pisos; i++)
+            foreach (var tubo in TubosDaTransicao.NoAndar(descida, i - 1))
+            {
+                double raio = PosicoesNaLaje.RaioDaBolsaMm(tubo);
+                foreach (var (obstaculo, regiao) in descida.Caminho.Barreiras[i].PertoDe(tubo.Centro, raio))
+                    if (obstaculo.Motivo is MotivoDaDescida.Estrutura or MotivoDaDescida.VigaNoSolo &&
+                        regiao.Cobre(tubo.Centro, raio - Medida.Epsilon)) return false;
+            }
+            return true;
+        }
+
+        private List<LocalAnalisado> Reservas(IReadOnlyList<Aparelho> grupo, LocalAnalisado antes,
+            List<LocalAnalisado> ocupadas, CancellationToken cancelar)
+        {
+            var andar = _pedido.Caminho.Analisado;
+            var piso = andar.Pavimento;
+            var aceitas = new List<LocalAnalisado>();
+            if (!piso.EstruturaLida) return aceitas;
+            var apoios = piso.Apoios.Where(a => !GeradorDeCandidatos.EhParedeFina(a)).Select(a => a.Regiao).ToList();
+            var barreiras = MalhaDePlanta.BarreirasDe(piso).ToList();
+            var pontos = grupo.SelectMany(a => a.Pontos).ToArray();
+            foreach (var local in Posicoes(antes, grupo, pontos))
+            {
+                var linha = Conferir(local, false);
+                if (linha == null) continue;
+                if (BolsasLivres(linha.Descida, linha.Descida.Vencidos))
+                {
+                    aceitas.Add(linha);
+                    continue;
+                }
+                foreach (var ajuste in AfastarDaEstrutura(local, piso))
+                {
+                    var movida = Conferir(ajuste, true);
+                    if (movida != null && BolsasLivres(movida.Descida, movida.Descida.Vencidos)) aceitas.Add(movida);
+                }
+            }
+
+            LocalAnalisado Conferir(LocalDeShaft local, bool deslocada)
+            {
+                cancelar.ThrowIfCancellationRequested();
+                int ambiente = _ambientes.De(local.Centro);
+                if (ambiente == AmbientesDoPavimento.Nenhum || ambiente == AmbientesDoPavimento.Fora) return null;
+                bool vizinho = grupo.Any(a => a.Ambiente != ambiente);
+                if (!vizinho || AlemDoBox(grupo, local.Centro, ambiente))
+                {
+                    if (!grupo.All(a => CantosDoTipo.AoAlcance(local, a.Pontos, apoios))) return null;
+                }
+                else if (!OutraFace(grupo, local, ambiente, barreiras)) return null;
+                var contato = local.Recuado(GeradorDeCandidatos.RecuoDeContatoMm, GeradorDeCandidatos.RecuoDeContatoMm);
+                if (andar.Pecas.Any(p => (p.EhAparelho || p.Tipo is TipoDePeca.Bancada or TipoDePeca.Box) &&
+                    p.Corpo.Sobrepoe(contato))) return null;
+                var verificacao = _gerador.VerificarNoTipo(local, sugerirTamanho: false);
+                if (verificacao.Motivo != MotivoDeDescarte.Nenhum) return null;
+                var notas = verificacao.Avisos.ToList();
+                if (deslocada) notas.Add("Reserva deslocada para liberar as bolsas. Confira o acabamento na ponta da parede.");
+                if (vizinho) notas.Add("Reserva além da divisória. Confira o ambiente vizinho e a travessia do ramal.");
+                var opcao = new OpcaoDoTipo(_pedido, grupo[0], local, local.Centro, null, notas);
+                if (opcao.ComLouca) return null;
+                // A proposta aceita deve ficar visível mesmo quando a original estava recolhida junto ao banheiro.
+                var linha = opcao.Linha(_pedido, grupo, null);
+                var candidata = ConferirBolsas(linha, antes, cancelar);
+                return candidata != null && RevisaoDoTipo.Livre(candidata, antes, ocupadas, _pedido, _existentes) ? candidata : null;
+            }
+            double Distancia(LocalAnalisado l)
+            {
+                var area = new RegiaoEmPlanta(l.Local.Retangulo);
+                return grupo.Max((Aparelho a) => a.Pontos.Min(area.DistanciaMm));
+            }
+            return aceitas.OrderBy(l => l.Descida.Avisos.Count + l.Avisos.Count)
+                .ThenBy(l => PosicoesNaLaje.Interferencias(l.Descida.Tubos, piso, false))
+                .ThenBy(l => l.Local.Enchimento == null && l.Local.Recuo == null)
+                .ThenBy(l => l.Local.AvancoMm).ThenBy(Distancia)
+                .ThenBy(l => Medida.Horizontal(antes.Local.Centro, l.Local.Centro)).ToList();
+        }
+
+        // Se só a bolsa não cabe, desloque uma folga ao longo da parede, pela face do acabamento.
+        private static IEnumerable<LocalDeShaft> AfastarDaEstrutura(LocalDeShaft local, PavimentoLido piso)
+        {
+            if (local.Enchimento != null || local.Recuo != null ||
+                !piso.Apoios.Any(a => a.Referencia == local.Apoio && a.Categoria == CategoriaDoPrisma.ParedeLeve)) yield break;
+            var frente = LocalDeShaft.Frente(local.Direcao);
+            var acabamento = piso.Apoios.Where(p => GeradorDeCandidatos.EhParedeFina(p) &&
+                p.Regiao.Sobrepoe(local.Retangulo)).SelectMany(p => p.Regiao.Contorno)
+                .Select(p => Dot(Vetor(local.Centro, p), frente) + local.Dimensoes.ProfundidadeMm / 2)
+                .DefaultIfEmpty(0).Max();
+            double avanco = acabamento > 0 && acabamento <= GeradorDeCandidatos.ParedeFinaMm + Medida.Epsilon ? acabamento : 0;
+            // Uma segunda folga pode colocar a curva inteira no vazio vizinho. Limite o avanço
+            // além da extremidade da parede a metade da profundidade da reserva.
+            double passo = GradeDeRotas.FolgaDeObstaculoMm;
+            double limite = Math.Min(2 * passo, local.Dimensoes.ProfundidadeMm / 2);
+            for (double deslocamento = passo; deslocamento <= limite + Medida.Epsilon; deslocamento += passo)
+            foreach (int sentido in new[] { -1, 1 })
+            {
+                var centro = Somar(Somar(local.Centro, frente, avanco), local.Direcao, sentido * deslocamento);
+                yield return new LocalDeShaft(centro, local.Direcao, local.Dimensoes, local.Apoio, local.Face, false);
+            }
+        }
+
+        private IEnumerable<LocalDeShaft> Posicoes(LocalAnalisado antes, IReadOnlyList<Aparelho> grupo, Ponto[] pontos)
+        {
+            var tamanho = _pedido.Dimensoes(grupo[0].Tipo);
+            var tubos = OpcaoDoTipo.Tubos(_pedido, grupo.Select(a => a.Tipo), false);
+            double bolsas = tubos.Sum(t => 2 * PosicoesNaLaje.RaioDaBolsaMm(t.DnMm, t.ExternoMm)) +
+                (tubos.Count - 1) * ArranjoDosTubos.FolgaMm;
+            double largura = _pedido.LarguraMm ?? Math.Max(tamanho.LarguraMm, bolsas);
+            double minimo = _pedido.LarguraMm ?? Math.Max(400, bolsas);
+            foreach (var medida in new[] { largura, minimo }.Distinct())
+            {
+                var dimensoes = new DimensoesDoShaft(medida, tamanho.ProfundidadeMm);
+                foreach (var local in _gerador.Gerar(dimensoes, pontos, AlcanceDoRamalMm, pontos))
+                    yield return local;
+            }
+            if (antes.Descida.Obstaculo?.Motivo == MotivoDaDescida.Estrutura && antes.Local.Face >= 0 &&
+                grupo.Count == antes.Lugar.Aparelhos.Count && antes.Local.Dimensoes.LarguraMm >= minimo)
+                foreach (var local in _gerador.AlinhadosNaParada(antes.Local, antes.Descida, AlcanceDoRamalMm))
+                    yield return local;
+        }
+
+        private bool OutraFace(IReadOnlyList<Aparelho> grupo, LocalDeShaft local, int ambiente, List<Prisma> barreiras)
+        {
+            if (!_aparelhos.Any(a => a.Ambiente == ambiente)) return false;
+            bool Visivel(Aparelho a, Ponto ponto)
+            {
+                if (Medida.Horizontal(ponto, local.Centro) > AlcanceDoRamalMm) return false;
+                var cruzadas = barreiras.Where(b => b.Regiao.Cobre(ponto, local.Centro, Medida.Epsilon)).ToList();
+                if (a.Ambiente == ambiente) return cruzadas.Count == 0;
+                if (cruzadas.Count == 0 || cruzadas.Any(b => b.Categoria != CategoriaDoPrisma.ParedeLeve)) return false;
+                if (cruzadas.Count == 1 && cruzadas[0].Referencia == local.Apoio) return true;
+                // Dois ambientes do mesmo grupo podem compartilhar a reserva. Uma divisória pode ter
+                // mais de uma camada modelada, mas não pode haver espaço livre entre duas paredes.
+                if (!grupo.Any(outro => outro.Ambiente == ambiente)) return false;
+                var trechos = cruzadas.Select(b => b.Regiao.Cruzamentos(ponto, local.Centro).OrderBy(t => t).ToList())
+                    .Where(t => t.Count == 2).OrderBy(t => t[0]).ToList();
+                if (trechos.Count != cruzadas.Count) return false;
+                double fim = trechos[0][1];
+                foreach (var trecho in trechos.Skip(1))
+                {
+                    if ((trecho[0] - fim) * Medida.Horizontal(ponto, local.Centro) > Medida.Epsilon) return false;
+                    fim = Math.Max(fim, trecho[1]);
+                }
+                return true;
+            }
+            return grupo.All(a => a.Pontos.Any(p => Visivel(a, p)));
+        }
+
+        private LocalAnalisado ConferirBolsas(LocalAnalisado linha, LocalAnalisado antes, CancellationToken cancelar)
+        {
+            var d = linha.Descida;
+            if (d.DeFora.Count > 0 || d.VentilacaoAte < antes.Descida.VentilacaoAte) return null;
+            var local = linha.Local;
+            var piso = d.Caminho.Analisado.Pavimento;
+            var filas = PosicoesNaLaje.Opcoes(local, d.Tubos, piso, false).Prepend(d.Tubos);
+            DescidaReta melhor = null;
+            foreach (var fila in filas.Where(f => PassagemComercial.CabeNaFila(local, f))
+                .OrderBy(f => PosicoesNaLaje.Interferencias(f, piso, false)))
+            {
+                cancelar.ThrowIfCancellationRequested();
+                var nova = fila == d.Tubos ? d : DescidaReta.Conferir(local, fila, d.Caminho);
+                if (nova.Vencidos == 0 || nova.Avisos.Any(a => a.Motivo is MotivoDaDescida.EstruturaNaoLida or
+                    MotivoDaDescida.VidroDeBox or MotivoDaDescida.Bancada or MotivoDaDescida.DentroDaParede) ||
+                    !OpcaoDoTipo.RespeitaAreas(local, nova, cancelar)) continue;
+                if (melhor == null || nova.Vencidos > melhor.Vencidos ||
+                    nova.Vencidos == melhor.Vencidos && nova.Avisos.Count < melhor.Avisos.Count) melhor = nova;
+                if (nova.ChegaAoFim && nova.Avisos.Count == 0) break;
+            }
+            return melhor == null ? null : linha.ComDescida(melhor);
+        }
+    }
+}

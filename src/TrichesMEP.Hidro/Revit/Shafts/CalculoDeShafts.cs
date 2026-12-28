@@ -24,7 +24,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         internal bool Iniciar(Func<IProgress<double>, CancellationToken, ResultadoDaAnalise> conta, Action<ResultadoDaAnalise> guardar)
         {
             if (!_estado.Iniciar()) return false;
-            Rodar(conta, resultado =>
+            Rodar("análise", conta, resultado =>
             {
                 guardar(resultado);
                 _janela.MostrarResultado(resultado);
@@ -33,19 +33,21 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             return true;
         }
 
-        internal void Refinar(ResultadoDaAnalise plano, Action<RefinamentoDeShafts> comparar)
+        internal void Refinar(ResultadoDaAnalise plano, bool buscar, Action<RefinamentoDeShafts> comparar)
         {
-            if (!plano.PodeRefinar || !_estado.IniciarRefinamento()) return;
-            Rodar(plano.Refinar, comparar);
+            if (!(buscar ? plano.PodeBuscarAlternativas : plano.PodeRefinar) || !_estado.IniciarRefinamento()) return;
+            _janela.BuscandoAlternativas = buscar;
+            if (buscar) Rodar("busca de alternativas", plano.BuscarAlternativas, comparar);
+            else Rodar("refinamento", plano.Refinar, comparar);
         }
 
-        private void Rodar<T>(Func<IProgress<double>, CancellationToken, T> conta, Action<T> mostrar) where T : class
+        private void Rodar<T>(string operacao, Func<IProgress<double>, CancellationToken, T> conta, Action<T> mostrar) where T : class
         {
             _corte = new CancellationTokenSource();
             CancellationToken cancelar = _corte.Token;
             Task.Run(() =>
             {
-                var (resultado, recusa) = Executar(conta, cancelar);
+                var (resultado, recusa) = Executar(operacao, conta, cancelar);
                 NaJanela(() => Voltar(resultado, recusa, mostrar));
             });
             _janela.MostrarEstado();
@@ -68,7 +70,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
 
         void IProgress<double>.Report(double fracao) => NaJanela(() => { if (!_encerrado) _janela.MostrarProgresso(fracao); });
 
-        private (T Resultado, string Recusa) Executar<T>(Func<IProgress<double>, CancellationToken, T> conta,
+        private (T Resultado, string Recusa) Executar<T>(string operacao, Func<IProgress<double>, CancellationToken, T> conta,
             CancellationToken cancelar) where T : class
         {
             var relogio = Stopwatch.StartNew();
@@ -79,17 +81,17 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                     Log.Info($"Analisar Shafts: análise em {relogio.ElapsedMilliseconds} ms; " +
                         $"locais={analise.Locais.Count}, descartados={analise.Descartados.Count}, " +
                         $"pendências={analise.Pendencias.Count}.");
-                else Log.Info($"Analisar Shafts: refinamento em {relogio.ElapsedMilliseconds} ms.");
+                else Log.Info($"Analisar Shafts: {operacao} em {relogio.ElapsedMilliseconds} ms.");
                 return (resultado, null);
             }
             catch (OperationCanceledException)
             {
-                Log.Info($"Analisar Shafts: análise cancelada em {relogio.ElapsedMilliseconds} ms.");
+                Log.Info($"Analisar Shafts: {operacao}, cancelamento em {relogio.ElapsedMilliseconds} ms.");
                 return (null, null);
             }
             catch (InvalidOperationException recusa)
             {
-                Log.Info($"Analisar Shafts: análise recusada em {relogio.ElapsedMilliseconds} ms: {recusa.Message}");
+                Log.Info($"Analisar Shafts: {operacao}, recusa em {relogio.ElapsedMilliseconds} ms: {recusa.Message}");
                 return (null, recusa.Message);
             }
             catch (Exception ex)

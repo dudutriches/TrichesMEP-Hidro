@@ -9,7 +9,7 @@ using static TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.ContornoImplantacao;
 namespace TrichesMEP.Hidro.Core.Shafts
 {
     // A montagem já tentou reorganizar os tubos dentro da reserva. Mudar o apoio é a última opção.
-    internal sealed class ReservaNaLaje
+    internal sealed partial class ReservaNaLaje
     {
         private const double AlcanceMm = 2000;
         private readonly PedidoPorAparelho _pedido;
@@ -18,8 +18,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private readonly IReadOnlyList<IReadOnlyList<ShaftExistente>> _existentes;
 
         internal ReservaNaLaje(PedidoPorAparelho pedido, GeradorDeCandidatos gerador, AmbientesDoPavimento ambientes,
-            IReadOnlyList<IReadOnlyList<ShaftExistente>> existentes)
+            IReadOnlyList<IReadOnlyList<ShaftExistente>> existentes, double? declividade, double curva,
+            Dictionary<Aparelho, (string Aviso, bool Contar)> semLugar, IReadOnlyList<Aparelho> aparelhos)
         {
+            _declividade = declividade;
+            _curva = curva;
+            _semLugar = semLugar;
+            _aparelhos = aparelhos;
             _pedido = pedido;
             _gerador = gerador;
             _ambientes = ambientes;
