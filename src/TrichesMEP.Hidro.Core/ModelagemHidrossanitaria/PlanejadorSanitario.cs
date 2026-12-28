@@ -153,8 +153,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     string ultimaRecusa=null;
                     void Avaliar(List<TrechoSanitario> candidata)
                     {
-                        if (candidata.Any(t=>!Medida.Finito(t.InicioMm) || !Medida.Finito(t.FimMm) ||
-                            t.InicioMm.Equals(t.FimMm) || !Medida.Finito(Medida.Comprimento(t.InicioMm,t.FimMm)))) return;
+                        if (TemTrechoInvalido(candidata)) return;
                         var foraDaNorma=ConferirTomadas(candidata, pecas);
                         if(foraDaNorma!=null) { ultimaRecusa=recusaDaTomada=foraDaNorma; return; }
                         if (reservas != null)
@@ -225,6 +224,25 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             AcrescentarDesenho(alternativas, desenho, alvos.FirstOrDefault(), pendencias);
             return alternativas.AsReadOnly();
         }
+
+        private static bool TemTrechoInvalido(List<TrechoSanitario> trechos)
+        {
+            for (int i = 0; i < trechos.Count; i++)
+            {
+                var t = trechos[i];
+                var inicio = t.InicioMm;
+                var fim = t.FimMm;
+                if (!Medida.Finito(inicio) || !Medida.Finito(fim) ||
+                    MesmasCoordenadas(inicio, fim) || !Medida.Finito(Medida.Comprimento(inicio, fim))) return true;
+            }
+            return false;
+        }
+
+        // Ponto.Equals no .NET Framework distingue +0 de -0. Comparar os bits evita alocar os dois pontos.
+        private static bool MesmasCoordenadas(Ponto a, Ponto b) =>
+            BitConverter.DoubleToInt64Bits(a.X) == BitConverter.DoubleToInt64Bits(b.X) &&
+            BitConverter.DoubleToInt64Bits(a.Y) == BitConverter.DoubleToInt64Bits(b.Y) &&
+            BitConverter.DoubleToInt64Bits(a.Z) == BitConverter.DoubleToInt64Bits(b.Z);
 
         private static string SemQuedaEmLinhaReta(PecaSanitaria caixa, DestinoSanitario d)
         {

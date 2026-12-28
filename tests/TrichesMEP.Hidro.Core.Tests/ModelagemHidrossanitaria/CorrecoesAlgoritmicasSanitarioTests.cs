@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Reflection;
 using TrichesMEP.Hidro.Core.Geometria;
@@ -148,6 +149,23 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             Assert.Equal(new[] { gordura }, desenho.DestinosAtendidos);
             Assert.Equal(new[] { esgoto, gordura }, desenho.DestinosSelecionados);
             Assert.Equal(desenho.AvisoDeQueda, desenho.Pendencias[0]);
+        }
+
+        [Fact]
+        public void RoteamentoObliquoComJuncaoAntecipadaMantemAlternativasEOrcamentoDeTempo()
+        {
+            // varredura3d-1:108.880331152mm/45
+            var (caixa, bacia, esgoto) = Banheiro(180, -498.219, -509.51, 312.222, -684.764, 176.926, -30.243, 270);
+            var pecas = new[] { caixa, bacia };
+            var destinos = new[] { esgoto };
+            PlanejadorSanitario.Gerar(pecas, destinos);
+            var tempo = Stopwatch.StartNew();
+            var opcoes = PlanejadorSanitario.Gerar(pecas, destinos);
+            tempo.Stop();
+
+            Assert.Equal(18, opcoes.Count);
+            Assert.All(opcoes, o => Assert.Empty(TopologiaConexoesSanitarias.Analisar(o.Trechos).Pendencias));
+            Assert.True(tempo.ElapsedMilliseconds < 4000, $"Roteamento oblíquo em {tempo.ElapsedMilliseconds} ms.");
         }
     }
 }

@@ -7,37 +7,67 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 {
     internal static class InterferenciaSanitaria
     {
-        internal static bool TemChoque(IReadOnlyList<TrechoSanitario> trechos, int primeiroNovo = 0)
+        private struct CaixaTrecho
         {
-            var limites=new (double X0,double X1,double Y0,double Y1,double Z0,double Z1)[trechos.Count];
-            for(int i=0;i<trechos.Count;i++) limites[i]=Limites(trechos[i]);
-            for (int i = primeiroNovo; i < trechos.Count; i++)
+            internal double X0, X1, Y0, Y1, Z0, Z1, Raio;
+        }
+
+        [ThreadStatic] private static CaixaTrecho[] _bufferCaixas;
+
+        private static CaixaTrecho[] ObterBuffer(int tamanho)
+        {
+            var caixas = _bufferCaixas;
+            if (caixas == null || caixas.Length < tamanho)
+                _bufferCaixas = caixas = new CaixaTrecho[Math.Max(16, tamanho)];
+            return caixas;
+        }
+
+        internal static bool TemChoque(IReadOnlyList<TrechoSanitario> trechos, int primeiroNovo = 0)
+            => TemChoqueInterno(trechos, primeiroNovo, -1);
+
+        internal static bool TemChoqueExceto(IReadOnlyList<TrechoSanitario> trechos, int indiceIgnorado)
+            => TemChoqueInterno(trechos, 0, indiceIgnorado);
+
+        private static bool TemChoqueInterno(IReadOnlyList<TrechoSanitario> trechos, int primeiroNovo, int ignorar)
+        {
+            int n = trechos.Count;
+            var caixas = ObterBuffer(n);
+            for (int i = 0; i < n; i++)
+                if (i != ignorar) caixas[i] = CalcularCaixa(trechos[i]);
+
+            for (int i = primeiroNovo; i < n; i++)
             {
+                if (i == ignorar) continue;
                 var a = trechos[i];
                 for (int j = 0; j < i; j++)
                 {
+                    if (j == ignorar) continue;
+                    double folga = caixas[i].Raio + caixas[j].Raio - Medida.Epsilon;
+                    if (!CaixasProximas(in caixas[i], in caixas[j], folga)) continue;
                     var b = trechos[j];
-                    // Em baterias, a maioria dos trechos pertence a aparelhos distantes.
-                    // Descartar caixas separadas pelo diâmetro antes do ensaio exato de eixos.
-                    double folga = (a.DnMm + b.DnMm) / 2 - Medida.Epsilon;
-                    var atual=limites[i]; var outra=limites[j];
-                    if (atual.X0-outra.X1>=folga || outra.X0-atual.X1>=folga ||
-                        atual.Y0-outra.Y1>=folga || outra.Y0-atual.Y1>=folga ||
-                        atual.Z0-outra.Z1>=folga || outra.Z0-atual.Z1>=folga) continue;
-                    if (LigacaoPrevista(a, b) || TomadaNaPassagemAoColetor(a, b, trechos)) continue;
+                    if (LigacaoPrevista(a, b) || TomadaNaPassagemAoColetor(a, b, trechos, ignorar)) continue;
                     if (DistanciaQuadrada(a.InicioMm, a.FimMm, b.InicioMm, b.FimMm) < folga * folga) return true;
                 }
             }
             return false;
-
-            (double,double,double,double,double,double) Limites(TrechoSanitario t) =>
-                (Math.Min(t.InicioMm.X,t.FimMm.X),Math.Max(t.InicioMm.X,t.FimMm.X),
-                 Math.Min(t.InicioMm.Y,t.FimMm.Y),Math.Max(t.InicioMm.Y,t.FimMm.Y),
-                 Math.Min(t.InicioMm.Z,t.FimMm.Z),Math.Max(t.InicioMm.Z,t.FimMm.Z));
         }
 
+        private static CaixaTrecho CalcularCaixa(TrechoSanitario t) => new CaixaTrecho
+        {
+            X0 = Math.Min(t.InicioMm.X, t.FimMm.X), X1 = Math.Max(t.InicioMm.X, t.FimMm.X),
+            Y0 = Math.Min(t.InicioMm.Y, t.FimMm.Y), Y1 = Math.Max(t.InicioMm.Y, t.FimMm.Y),
+            Z0 = Math.Min(t.InicioMm.Z, t.FimMm.Z), Z1 = Math.Max(t.InicioMm.Z, t.FimMm.Z),
+            Raio = t.DnMm * 0.5
+        };
+
+        // Só medir os eixos quando as caixas estão a menos de um diâmetro médio.
+        private static bool CaixasProximas(in CaixaTrecho a, in CaixaTrecho b, double folga) =>
+            a.X0 - b.X1 < folga && b.X0 - a.X1 < folga &&
+            a.Y0 - b.Y1 < folga && b.Y0 - a.Y1 < folga &&
+            a.Z0 - b.Z1 < folga && b.Z0 - a.Z1 < folga;
+
         private static bool TomadaNaPassagemAoColetor(TrechoSanitario a, TrechoSanitario b,
-            IReadOnlyList<TrechoSanitario> trechos)
+            IReadOnlyList<TrechoSanitario> trechos, int ignorar)
         {
             // A tomada pode ser o próprio limite entre o braço da bacia e o coletor. As três
             // bocas formam uma única conexão física, mesmo que só o trecho a montante tenha ID da peça.
@@ -47,12 +77,16 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 coletor.Tipo==TipoTrechoSanitario.Ventilacao || !vent.InicioMm.Equals(coletor.InicioMm) ||
                 vent.FimMm.Z<=vent.InicioMm.Z || coletor.FimMm.Z>=coletor.InicioMm.Z) return false;
             var eixo=Diferenca(coletor.FimMm,coletor.InicioMm);
-            foreach (var t in trechos)
+            for (int i = 0; i < trechos.Count; i++)
+            {
+                if (i == ignorar) continue;
+                var t = trechos[i];
                 if (t.Tipo==coletor.Tipo && t.PecaId==vent.PecaId && t.FimMm.Equals(coletor.InicioMm))
                 {
                     var montante=Diferenca(t.FimMm,t.InicioMm);
                     if (ProdutoEscalar(eixo,montante)>=TracadoRamal.CossenoDeAlinhamento*Math.Sqrt(ProdutoEscalar(eixo,eixo)*ProdutoEscalar(montante,montante))) return true;
                 }
+            }
             return false;
         }
 
