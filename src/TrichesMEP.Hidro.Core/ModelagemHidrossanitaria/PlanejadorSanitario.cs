@@ -124,6 +124,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 return SoODesenho(desenho, alvos, pendencias, semReta);
             var referencias = sanitarios == null ? new[] { 0d } : EixosDaBateria(sanitarios.ToArray());
             bool orientar=rumo.HasValue && grupos.Any(g=>alvos.All(d=>d.Rede!=g.Key));
+            if ((alvos.Count > 0 || orientar) && grupos.Length > 1)
+                return GerarMultiRedeComDestinoOuRumo(pecas, grupos, saidas, cargas, baseTrechos, alvos, rumo, pendencias);
             IEnumerable<(int Lado,bool Antecipar,bool Compactar,bool TeAposJoelho)> Lados()
             {
                 yield return (1,false,false,false); yield return (-1,false,false,false);
@@ -145,12 +147,6 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 var recusasDestino = new RecusasDeChegada { PermitirBocaCurta=tentativa.Compactar };
                 try
                 {
-                    if ((alvos.Count>0 || orientar) && grupos.Length>1)
-                    {
-                        var combinada=CombinarRedesComDestino(grupos,saidas,cargas,baseTrechos,alvos,lado,rumo);
-                        alternativas.Add(new AlternativaSanitaria(nome,combinada,pendencias) { DestinosAtendidos=alvos });
-                        continue;
-                    }
                     List<TrechoSanitario> melhor = null;
                     (int JuncoesInvertidas,int,double,int,double) custoMelhor=default;
                     var reservas = tentativa.Antecipar ? new ReservasDaJuncao() : null;

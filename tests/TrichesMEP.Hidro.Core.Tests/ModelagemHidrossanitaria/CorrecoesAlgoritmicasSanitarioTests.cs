@@ -56,5 +56,98 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             Assert.Equal(recusa, Conferir(TipoPecaSanitaria.Bacia));
             Assert.Equal(recusa, new RetratoAlternativaSanitaria(alternativa, new[] { caixa, bacia }).ConferenciaDasTomadas);
         }
+
+        private static (PecaSanitaria Pia, DestinoSanitario Gordura) Cozinha()
+        {
+            var pia = new PecaSanitaria(4, TipoPecaSanitaria.PiaCozinha, P(10000, 10000, 600), 50)
+                { DirecaoSaida = P(0, -1) };
+            double n = Math.Sqrt(1.0004);
+            return (pia, new DestinoSanitario(5, 0, TipoTrechoSanitario.Gordura, P(10000, 9000, 580), P(0, 1 / n, .02 / n), 50));
+        }
+
+        // Mesma convenção de ângulos e cotas de tests/regressao/Comparar.cs.
+        private static (PecaSanitaria Caixa, PecaSanitaria Bacia, DestinoSanitario Esgoto) Banheiro(
+            double grausCaixa, double bx, double by, double bz, double dx, double dy, double dz, double grausDestino)
+        {
+            double ac = grausCaixa * Math.PI / 180, ad = grausDestino * Math.PI / 180;
+            var caixa = new PecaSanitaria(1, TipoPecaSanitaria.CaixaSifonada, P(0, 0), 50)
+                { DirecaoSaida = P(Math.Cos(ac), Math.Sin(ac)) };
+            var bacia = new PecaSanitaria(2, TipoPecaSanitaria.Bacia, P(bx, by, bz), 100) { DirecaoSaida = P(0, 0, -1) };
+            var esgoto = new DestinoSanitario(3, 0, TipoTrechoSanitario.Esgoto, P(dx, dy, dz),
+                P(Math.Cos(ad) * .99995, Math.Sin(ad) * .99995, .0099995), 100);
+            return (caixa, bacia, esgoto);
+        }
+
+        [Theory]
+        [InlineData(135, -527.179, 715.12, 367.559, 921.057, 1410.513, -47.903, 225)]
+        [InlineData(270, 183.609, -857.945, 316.05, -424.792, 291.042, -142.611, 270)]
+        [InlineData(180, -498.219, -509.51, 312.222, -684.764, 176.926, -30.243, 270)]
+        public void CozinhaIndependentePreservaTodasAsAlternativasAntecipadasEDaBocaDoBanheiro(
+            double grausCaixa, double bx, double by, double bz, double dx, double dy, double dz, double grausDestino)
+        {
+            var (caixa, bacia, esgoto) = Banheiro(grausCaixa, bx, by, bz, dx, dy, dz, grausDestino);
+            var (pia, gordura) = Cozinha();
+            var isoladas = PlanejadorSanitario.Gerar(new[] { caixa, bacia }, new[] { esgoto });
+            Assert.NotEmpty(isoladas);
+            var pecas = new[] { caixa, bacia, pia };
+            var destinos = new[] { esgoto, gordura };
+            var combinadas = PlanejadorSanitario.Gerar(pecas, destinos);
+            Assert.Equal(isoladas.Select(o => o.Nome), combinadas.Select(o => o.Nome));
+            for (int i = 0; i < combinadas.Count; i++)
+            {
+                var opcao = combinadas[i];
+                var banheiro = opcao.Trechos.Where(t => t.Tipo != TipoTrechoSanitario.Gordura && t.PecaId != pia.Id);
+                Assert.Equal(isoladas[i].Trechos.Select(Geometria), banheiro.Select(Geometria));
+                Assert.Equal(destinos, opcao.DestinosAtendidos);
+                var retrato = new RetratoAlternativaSanitaria(opcao, pecas);
+                Assert.Empty(retrato.PendenciasDaTopologia);
+                Assert.Null(retrato.ConferenciaDasTomadas);
+            }
+        }
+
+        private static (Ponto, Ponto, TipoTrechoSanitario, int?, double, int?) Geometria(TrechoSanitario t) =>
+            (t.InicioMm, t.FimMm, t.Tipo, t.PecaId, t.DnMm, t.VentilaPecaId);
+
+        [Fact]
+        public void CozinhaELavanderiaIndependentesMantemAsDezoitoOpcoesDoBanheiro()
+        {
+            var (caixa, bacia, esgoto) = Banheiro(180, -498.219, -509.51, 312.222, -684.764, 176.926, -30.243, 270);
+            var (pia, gordura) = Cozinha();
+            var tanque = new PecaSanitaria(6, TipoPecaSanitaria.Tanque, P(5000, 10000, 600), 50)
+                { DirecaoSaida = P(0, -1) };
+            var servico = new DestinoSanitario(7, 0, TipoTrechoSanitario.Servico, P(5000, 9000, 580), gordura.DirecaoExterna, 50);
+            var pecas = new[] { tanque, bacia, pia, caixa };
+            var opcoes = PlanejadorSanitario.Gerar(pecas, new[] { servico, gordura, esgoto });
+            Assert.Equal(18, opcoes.Count);
+            foreach (var opcao in opcoes)
+            {
+                Assert.Equal(new[] { esgoto, gordura, servico }, opcao.DestinosAtendidos);
+                foreach (var d in opcao.DestinosAtendidos)
+                    Assert.Contains(opcao.Trechos, t => t.Tipo == d.Rede && t.FimMm.Equals(d.PontoMm));
+                Assert.Equal(opcao.Pendencias.Distinct().Count(), opcao.Pendencias.Count);
+                var retrato = new RetratoAlternativaSanitaria(opcao, pecas);
+                Assert.Empty(retrato.PendenciasDaTopologia);
+                Assert.Null(retrato.ConferenciaDasTomadas);
+            }
+        }
+
+        [Fact]
+        public void DesenhoDoProjetistaSemQuedaComCozinhaAtendidaPreservaDestinosSelecionadosEAtendidos()
+        {
+            double d = 336 * Math.Sqrt(.5), n = Math.Sqrt(1.0001);
+            double queda = (130 + 336 - 98.3) * .02 + 98.3 * .01 * Math.Sqrt(.5) + .625 - 2.65;
+            var caixa = new PecaSanitaria(1, TipoPecaSanitaria.CaixaSifonada, P(-62.5 - d, 130 + d), 50)
+                { DirecaoSaida = P(0, -1) };
+            var bacia = new PecaSanitaria(2, TipoPecaSanitaria.Bacia, P(-509.5, 0, 350), 100) { DirecaoSaida = P(0, 0, -1) };
+            var esgoto = new DestinoSanitario(3, 0, TipoTrechoSanitario.Esgoto, P(0, 0, -queda), P(-1 / n, 0, .01 / n), 100);
+            var (pia, gordura) = Cozinha();
+            var opcoes = PlanejadorSanitario.Gerar(new[] { bacia, caixa, pia }, new[] { gordura, esgoto });
+            var desenho = Assert.Single(opcoes, o => o.DestinoSemQueda != null);
+            Assert.Same(esgoto, desenho.DestinoSemQueda);
+            Assert.Equal(2.65, desenho.QuedaFaltanteMm, 6);
+            Assert.Equal(new[] { gordura }, desenho.DestinosAtendidos);
+            Assert.Equal(new[] { esgoto, gordura }, desenho.DestinosSelecionados);
+            Assert.Equal(desenho.AvisoDeQueda, desenho.Pendencias[0]);
+        }
     }
 }
