@@ -100,7 +100,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             {
                 string partidaDeslocada = RotearTrecho1(locais.Where(l => l.Viavel).ToList(), prumada,
                     grades[prumada.DiametroExternoDoDesvioMm], gradesComForroBaixo[prumada.DiametroExternoDoDesvioMm],
-                    gradesDoNivel, cancelar);
+                    gradesDoNivel, caminho != null, cancelar);
                 if (partidaDeslocada != null) avisos.Add(partidaDeslocada);
                 Avancar();
             }
@@ -193,7 +193,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         // forro mais baixo, e quem falha também nela sai com o motivo da primeira. Uma busca por vez na memória. Devolve o aviso
         // da partida deslocada, ou nulo: sem nenhuma rota com o forro de hoje, vale a partida da segunda busca.
         private static string RotearTrecho1(IReadOnlyList<LocalEmAnalise> viaveis, PrumadaDeEntrada prumada, GradeDeRotas grade,
-            Lazy<GradeDeRotas> gradeComForroBaixo, GradesDaTransicao nivel, CancellationToken cancelar)
+            Lazy<GradeDeRotas> gradeComForroBaixo, GradesDaTransicao nivel, bool comDescida, CancellationToken cancelar)
         {
             BuscaDeRotas Buscar(GradeDeRotas naGrade) => nivel?.Buscar(naGrade, prumada, cancelar) ??
                 BuscaDeRotas.DaPrumada(naGrade, prumada.Ponto, prumada.DeclividadePercentual, cancelar);
@@ -205,17 +205,19 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
             BuscaDeRotas busca = Buscar(grade);
             string aviso = AvisoDaPartida(busca);
+            // Sem uma fila de descida a parear, o trecho termina no centro como na busca pelo destino.
+            var chegada = comDescida ? prumada : null;
             var falhas = new List<(LocalEmAnalise Local, SituacaoDaBusca Situacao)>();
             foreach (LocalEmAnalise local in viaveis)
             {
-                SituacaoDaBusca situacao = local.RotearTrecho1(busca);
+                SituacaoDaBusca situacao = local.RotearTrecho1(busca, chegada);
                 if (situacao != SituacaoDaBusca.ComRota) falhas.Add((local, situacao));
             }
             if (falhas.Count == 0) return aviso;
 
             busca = Buscar(gradeComForroBaixo.Value);
             foreach (var (local, situacao) in falhas)
-                if (local.RotearTrecho1(busca) != SituacaoDaBusca.ComRota)
+                if (local.RotearTrecho1(busca, chegada) != SituacaoDaBusca.ComRota)
                     local.Reprovar(situacao, prumada.Nome, busca.PassagemGarantidaMm);
             return falhas.Count < viaveis.Count ? aviso : AvisoDaPartida(busca);
         }

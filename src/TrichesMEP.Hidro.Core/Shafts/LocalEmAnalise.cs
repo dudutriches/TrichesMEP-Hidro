@@ -27,9 +27,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>O local reprovado não vai às buscas seguintes.</summary>
         public bool Viavel => _verificacao.Motivo == MotivoDeDescarte.Nenhum;
 
-        public SituacaoDaBusca RotearTrecho1(BuscaDeRotas daPrumada)
+        public SituacaoDaBusca RotearTrecho1(BuscaDeRotas daPrumada) => RotearTrecho1(daPrumada, null);
+
+        internal SituacaoDaBusca RotearTrecho1(BuscaDeRotas daPrumada, PrumadaDeEntrada prumada)
         {
-            ResultadoDaBusca resultado = daPrumada.Ate(_local, _prumadas);
+            Ponto alvo = prumada == null ? _local.Centro : PareamentoDePrumadas.AlvoNoShaft(_local, _prumadas, prumada);
+            ResultadoDaBusca resultado = daPrumada.Ate(_local, _prumadas, alvo);
             if (resultado.Situacao == SituacaoDaBusca.ComRota) _trecho1.Add(resultado.Rota);
             return resultado.Situacao;
         }
@@ -44,9 +47,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         /// <summary>Sem aparelho de que ficar perto, os tubos ficam no meio do shaft.</summary>
         public void Descer(IReadOnlyList<TuboPedido> tubos, CaminhoDaDescida caminho) =>
-            _descida = DescidaReta.NaMelhorPosicao(_local, tubos, _local.Centro, caminho);
+            UsarDescida(DescidaReta.NaMelhorPosicao(_local, tubos, _local.Centro, caminho));
 
-        internal void UsarDescida(DescidaReta descida) => _descida = descida;
+        internal void UsarDescida(DescidaReta descida) =>
+            _descida = PareamentoDePrumadas.AlinharChegadas(_local, descida, _prumadas, _trecho1);
 
         /// <summary>Fica a referência de quem não tem rota até o local, que perde as rotas que já tinha.</summary>
         public void Reprovar(SituacaoDaBusca situacao, string referencia, double passagemGarantidaMm)
