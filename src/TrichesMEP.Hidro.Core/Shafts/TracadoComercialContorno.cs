@@ -16,6 +16,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private static readonly int[] Ajustes = { 0, 1, -1, 2, -2 };
         private static readonly int[] DesviosMm = { 0, -100, 100, -200, 200 };
         private static readonly int[] SemDesvio = { 0 };
+        private static readonly MesmaGeometria Comparador = new MesmaGeometria();
 
         internal static IEnumerable<IReadOnlyList<Ponto>> Opcoes(EixoDoDesvio original, Ponto a, Ponto b, Ponto face,
             double minima, double recuo)
@@ -26,6 +27,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var normal = NormalDaChegada(original.Pontos, a, b, face);
             var alvo = Somar(b, normal, -recuo);
             double chanfro = Math.Max(240, 2.5 * tubo.DnDoDesvioMm);
+            HashSet<IReadOnlyList<Ponto>> emitidas = null;
 
             foreach (var pontos in Variantes(original, a, b, alvo, normal, recuo))
             foreach (double referencia in Referencias(pontos, face))
@@ -48,10 +50,31 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 {
                     foreach (int desvio in desvios)
                         foreach (var rota in FecharCadeia45(pernas, trecho, minima, ancora, rumo + ajuste * Grau,
-                            principal, desvio)) yield return rota;
+                            principal, desvio))
+                        {
+                            // Referências e cortes da grade diferentes podem fechar o mesmo contorno.
+                            emitidas ??= new HashSet<IReadOnlyList<Ponto>>(Comparador);
+                            if (emitidas.Add(rota)) yield return rota;
+                        }
                     if (recuo > 0) break;
                 }
             }
+        }
+
+        private sealed class MesmaGeometria : IEqualityComparer<IReadOnlyList<Ponto>>
+        {
+            private static (double X, double Y, double Z) Chave(Ponto p) => (SemRuido(p.X), SemRuido(p.Y), SemRuido(p.Z));
+
+            public bool Equals(IReadOnlyList<Ponto> a, IReadOnlyList<Ponto> b)
+            {
+                if (a.Count != b.Count) return false;
+                for (int i = 0; i < a.Count; i++)
+                    if (Chave(a[i]) != Chave(b[i])) return false;
+                return true;
+            }
+
+            public int GetHashCode(IReadOnlyList<Ponto> pontos) =>
+                (pontos.Count, Chave(pontos[1]), SemRuido(pontos[pontos.Count - 1].Z)).GetHashCode();
         }
 
         private static Ponto NormalDaChegada(IReadOnlyList<Ponto> pontos, Ponto a, Ponto b, Ponto face)
