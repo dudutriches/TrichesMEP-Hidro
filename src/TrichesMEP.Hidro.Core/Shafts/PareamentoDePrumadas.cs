@@ -37,12 +37,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var indices = Enumerable.Range(0, tubos.Count).Where(i => TemRota(tubos[i])).ToList();
             if (indices.Count != rotas.Count || entradas.Count != rotas.Count) return descida;
 
-            // Só os centros de tubos equivalentes podem trocar de lugar sem alterar a conferência da descida.
+            // Com o mesmo DN e diâmetro externo, só os centros trocam de lugar. A rede continua com a origem.
             TuboDaDescida[] novos = null;
             var grupos = Enumerable.Range(0, rotas.Count).GroupBy(i =>
             {
                 var t = tubos[indices[i]];
-                return (t.Rede, Math.Round(t.DnMm, 3), Math.Round(t.ExternoMm, 3));
+                return (Math.Round(t.DnMm, 3), Math.Round(t.ExternoMm, 3));
             });
             foreach (var grupo in grupos.Where(g => g.Count() > 1))
             {
