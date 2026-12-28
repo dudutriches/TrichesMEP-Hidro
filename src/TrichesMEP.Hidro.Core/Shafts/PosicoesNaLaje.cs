@@ -9,11 +9,24 @@ namespace TrichesMEP.Hidro.Core.Shafts
     /// <summary>Reorganiza só a fila de tubos, mantendo o retângulo e os índices de cada rede.</summary>
     public static class PosicoesNaLaje
     {
-        // A bolsa do joelho DN 100 mediu cerca de 115 mm. Reservamos 120 mm para o estudo.
+        // Envoltórias de estudo. A bolsa do joelho DN 100 mediu cerca de 115 mm e a reserva tem 120 mm.
+        private static readonly (double DnMm, double RaioMinimoMm, double FolgaRadialMm)[] BolsasComerciaisMm =
+        {
+            (40, 24, 4), (50, 30, 5), (75, 44, 6.5), (100, 60, 5), (150, 83, 8), (200, 109, 9)
+        };
+
         public static double RaioDaBolsaMm(TuboDaDescida tubo) => RaioDaBolsaMm(tubo.DnMm, tubo.ExternoMm);
 
-        internal static double RaioDaBolsaMm(double dn, double externo) =>
-            Math.Abs(dn - 100) <= Medida.Epsilon ? Math.Max(60, externo / 2) : externo / 2;
+        internal static double RaioDaBolsaMm(double dn, double externo)
+        {
+            if (Math.Abs(dn - 100) <= 0.5 && externo <= 110 + Medida.Epsilon) return 60;
+            foreach (var item in BolsasComerciaisMm)
+                if (Math.Abs(dn - item.DnMm) <= 0.5)
+                    return Math.Max(item.RaioMinimoMm, externo / 2 + item.FolgaRadialMm);
+            return externo / 2 + FolgaRadialPadraoMm(dn);
+        }
+
+        private static double FolgaRadialPadraoMm(double dn) => Math.Max(4, Math.Min(12, Math.Round(dn * 0.06, 1)));
 
         internal static double EntreEixosMm(TuboDaDescida a, TuboDaDescida b) =>
             RaioDaBolsaMm(a) + RaioDaBolsaMm(b) + ArranjoDosTubos.FolgaMm;

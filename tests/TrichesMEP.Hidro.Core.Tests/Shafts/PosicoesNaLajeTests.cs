@@ -14,6 +14,43 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private static Prisma Laje(double altura, params Ponto[][] furos) => new Prisma("Painel", CategoriaDoPrisma.Laje,
             new RegiaoEmPlanta(PredioFicticio.Retangulo(-900, -900, 900, 900), furos), altura - 150, altura);
 
+        [Theory]
+        [InlineData(40, 40, 24)]
+        [InlineData(50, 50, 30)]
+        [InlineData(75, 75, 44)]
+        [InlineData(100, 100, 60)]
+        [InlineData(100, 101.6, 60)]
+        [InlineData(100, 110, 60)]
+        [InlineData(100, 120, 65)]
+        [InlineData(150, 150, 83)]
+        [InlineData(150, 160, 88)]
+        [InlineData(200, 200, 109)]
+        [InlineData(125, 125, 70)]
+        [InlineData(50.5, 50, 30)]
+        [InlineData(25, 25, 16.5)]
+        [InlineData(300, 300, 162)]
+        public void RaioDaBolsaIncluiSalienciaComercialEmTodosOsDiametros(double dn, double externo, double raio)
+        {
+            var tubo = new TuboDaDescida(RedeDaPrumada.Esgoto, dn, externo, default);
+            Assert.Equal(raio, PosicoesNaLaje.RaioDaBolsaMm(tubo));
+        }
+
+        [Fact]
+        public void DetectaInterferenciaDaBolsaNaNervuraEmDn150EDn75()
+        {
+            var local = new LocalDeShaft(default, new Ponto(1, 0, 0), new DimensoesDoShaft(600, 200), "A", 0, false);
+            var piso = new PavimentoLido(0, 3150, new[] { Laje(3150, PredioFicticio.Retangulo(-150, -100, 150, 100)) });
+            foreach (double dn in new[] { 150, 75 })
+            {
+                var centro = new Ponto(-150 + dn / 2 + 2, 0, 0);
+                var fila = new[] { new TuboDaDescida(RedeDaPrumada.Esgoto, dn, dn, centro) };
+                Assert.False(piso.LajesDoTeto.Single().Regiao.Cobre(centro, dn / 2));
+                Assert.Equal(1, PosicoesNaLaje.Interferencias(fila, piso, true));
+                var ajuste = PosicoesNaLaje.Opcoes(local, fila, piso, true).First();
+                Assert.Equal(0, PosicoesNaLaje.Interferencias(ajuste, piso, true));
+            }
+        }
+
         [Fact]
         public void DeslizaAFilaAteOVazioDoTetoMesmoComCapaMacica()
         {
