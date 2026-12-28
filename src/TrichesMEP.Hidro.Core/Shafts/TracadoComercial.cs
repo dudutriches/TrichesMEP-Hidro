@@ -16,6 +16,21 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public static IEnumerable<IReadOnlyList<Ponto>> Opcoes(EixoDoDesvio original, Ponto inicio, Ponto fim,
             Ponto direcaoDaFace, double cotaInicialMm, double afastamentoNaChegadaMm)
         {
+            foreach (var contorno in Etapas(original))
+                foreach (var p in Opcoes(original, inicio, fim, direcaoDaFace, cotaInicialMm, afastamentoNaChegadaMm, contorno))
+                    yield return p;
+        }
+
+        internal static IEnumerable<bool> Etapas(EixoDoDesvio original, bool? somenteContorno = null)
+        {
+            if (original?.Pontos == null || original.Pontos.Count < 2) yield break;
+            if (somenteContorno != true) yield return false;
+            if (somenteContorno != false && original.Pontos.Count >= 4) yield return true;
+        }
+
+        internal static IEnumerable<IReadOnlyList<Ponto>> Opcoes(EixoDoDesvio original, Ponto inicio, Ponto fim,
+            Ponto direcaoDaFace, double cotaInicialMm, double afastamentoNaChegadaMm, bool contorno)
+        {
             var face = Unitario(direcaoDaFace);
             var trecho = Vetor(inicio, fim);
             var direto = Unitario(trecho);
@@ -25,6 +40,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var a = new Ponto(inicio.X, inicio.Y, cotaInicialMm);
             var b = new Ponto(fim.X, fim.Y, original.Pontos[original.Pontos.Count - 1].Z);
             double minima = original.Prumada.DeclividadePercentual / 100;
+            if (contorno)
+            {
+                foreach (var p in TracadoComercialContorno.Opcoes(original, a, b, face.Value, minima, afastamentoNaChegadaMm))
+                    yield return p;
+                yield break;
+            }
             if (afastamentoNaChegadaMm > 0)
             {
                 // Cada tubo chega em esquadro, com a última curva a uma distância própria da descida.
@@ -58,10 +79,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
             }
         }
 
-        private static Ponto Direcao(double angulo) => new Ponto(Math.Cos(angulo), Math.Sin(angulo), 0);
+        internal static Ponto Direcao(double angulo) => new Ponto(Math.Cos(angulo), Math.Sin(angulo), 0);
 
         // Com queda uniforme i, o cosseno em 3D é (cos em planta + i²) / (1 + i²).
-        private static double GiroEmPlanta(double i) => Math.Acos(Math.Cos(Passo) * (1 + i * i) - i * i);
+        internal static double GiroEmPlanta(double i) => Math.Acos(Math.Cos(Passo) * (1 + i * i) - i * i);
 
         private static IEnumerable<IReadOnlyList<Ponto>> Cotar(Ponto a, Ponto b, Ponto rumo, double minima, double recuo)
         {

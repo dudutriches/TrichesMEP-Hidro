@@ -51,7 +51,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     int j = Array.IndexOf(plano, conflitos[0]);
                     var vizinha = plano[j];
                     if (niveis[j] == null || vizinha.Simulacao.Eixos.Count < 2 ||
-                        vizinha.Simulacao.Eixos.Any(e => e.Pontos.Count != 4)) return false;
+                        vizinha.Simulacao.Eixos.Any(e => e.Pontos.Count < 4)) return false;
                     // Deslize os pares de curvas a 45° sem mover as pontas ou alongar os tubos da vizinha.
                     for (int passo = 2; passo <= 12; passo += 2)
                     {

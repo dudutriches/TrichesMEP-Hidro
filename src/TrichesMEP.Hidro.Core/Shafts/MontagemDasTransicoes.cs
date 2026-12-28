@@ -101,7 +101,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         internal static OpcaoDeTransicao Tentar(OpcaoDeTransicao anterior, AlturasDoPavimento alturas,
             double curva, CancellationToken cancelar, Func<OpcaoDeTransicao, bool> compativel, bool fixarPartida,
-            LocalAnalisado novaPartida = null, int recuoExtraEmDn = 0, bool compatibilizar = false)
+            LocalAnalisado novaPartida = null, int recuoExtraEmDn = 0, bool compatibilizar = false,
+            List<Func<OpcaoDeTransicao>> adiarContornos = null)
         {
             var local = anterior.Local;
             var caminho = local.Descida.Caminho;
@@ -126,9 +127,24 @@ namespace TrichesMEP.Hidro.Core.Shafts
                         orderby custo + saida.Custo, ativas
                         select (partida, chegada: saida.Descida);
             int limite = compatibilizar ? (novaPartida == null ? 8 : 4) : int.MaxValue;
-            foreach (var par in pares.Take(limite))
+            var filas = pares.Take(limite).ToArray();
+            var restantes = Enumerable.Repeat(96, filas.Length).ToArray();
+            return PriorizarSimples(eixos, Buscar, adiarContornos);
+
+            OpcaoDeTransicao Buscar(int primeiroContorno)
             {
-                cancelar.ThrowIfCancellationRequested();
+                for (int i = 0; i < filas.Length; i++)
+                {
+                    cancelar.ThrowIfCancellationRequested();
+                    if (restantes[i] <= 0) continue;
+                    var nova = Experimentar(filas[i], primeiroContorno, ref restantes[i]);
+                    if (nova != null) return nova;
+                }
+                return null;
+            }
+
+            OpcaoDeTransicao Experimentar((DescidaReta partida, DescidaReta chegada) par, int primeiroContorno, ref int saldo)
+            {
                 var origens = par.partida == anterior.Origens[0].Descida ? anterior.Origens : new[] { origem.ComDescida(par.partida) };
                 var fila = origens.SelectMany(o => TubosDaTransicao.NoAndar(o.Descida, anterior.Indice)).ToArray();
                 var entradas = fila.Zip(anterior.Prumadas, (t, p) => new PrumadaDeEntrada(p.Nome, t.Rede, t.Centro,
@@ -136,36 +152,63 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 var prumadas = entradas.Where(p => p.TemRota).ToArray();
                 var destinos = par.chegada.Tubos.Where(t => t.Rede != RedeDaPrumada.Pluvial &&
                     t.Rede != RedeDaPrumada.Ventilacao).ToArray();
-                var rotas = Montar(local.Local, prumadas, destinos, piso, testes, curva, fila, par.chegada.Tubos, cancelar, recuoExtraEmDn);
-                if (rotas == null) continue;
+                var rotas = Montar(local.Local, prumadas, destinos, piso, testes, curva, fila, par.chegada.Tubos,
+                    cancelar, recuoExtraEmDn, primeiroContorno, ref saldo);
+                if (rotas == null) return null;
                 var final = LocalEmAnalise.Fechar(local.Local, local.Verificacao, rotas, null, 0, par.chegada);
                 final.RecuoExtraEmDn = recuoExtraEmDn;
                 final.Simulacao = SimulacaoDoDesvio.De(final, entradas, curva);
                 var nova = new OpcaoDeTransicao(origens, anterior.Indice, final, entradas, curva);
-                if (!nova.Simulacao.ComConflito && nova.RebaixoMm <= anterior.RebaixoMm && compativel(nova)) return nova;
+                return !nova.Simulacao.ComConflito && nova.RebaixoMm <= anterior.RebaixoMm && compativel(nova) ? nova : null;
             }
+        }
+
+        // Só passe aos contornos depois de esgotar as combinações simples de todos os eixos e filas.
+        private static OpcaoDeTransicao PriorizarSimples(IReadOnlyList<EixoDoDesvio> eixos, Func<int, OpcaoDeTransicao> buscar,
+            List<Func<OpcaoDeTransicao>> adiar)
+        {
+            var simples = buscar(-1);
+            if (simples != null || !eixos.Any(e => e.Pontos.Count >= 4)) return simples;
+            if (adiar == null) return Contornar();
+            adiar.Add(Contornar);
             return null;
+
+            OpcaoDeTransicao Contornar()
+            {
+                for (int i = 0; i < eixos.Count; i++)
+                {
+                    if (eixos[i].Pontos.Count < 4) continue;
+                    var opcao = buscar(i);
+                    if (opcao != null) return opcao;
+                }
+                return null;
+            }
         }
 
         private static Rota[] Montar(LocalDeShaft local, PrumadaDeEntrada[] prumadas, TuboDaDescida[] destinos,
             PavimentoLido piso, PassagemComercial[] testes, double curva, TuboDaDescida[] fila,
-            IReadOnlyList<TuboDaDescida> chegada, CancellationToken cancelar, int recuoExtraEmDn)
+            IReadOnlyList<TuboDaDescida> chegada, CancellationToken cancelar, int recuoExtraEmDn,
+            int primeiroContorno, ref int saldo)
         {
             if (prumadas.Length != testes.Length || destinos.Length != testes.Length) return null;
             var rotas = new Rota[testes.Length];
             var montados = new List<EixoDoDesvio>();
-            int tentativas = 96;
-            return Encaixar(0) ? rotas : null;
+            int tentativas = saldo;
+            bool montou = Encaixar(0);
+            saldo = tentativas;
+            return montou ? rotas : null;
 
             bool Encaixar(int i)
             {
                 if (i == testes.Length) return true;
                 var p = prumadas[i];
                 double recuo = testes.Length > 1 ? p.DnDoDesvioMm * (2 + testes.Length - i + recuoExtraEmDn) : 0;
-                foreach (var pontos in testes[i].Opcoes(p.Ponto, destinos[i].Centro, local.Direcao, recuo))
+                // Antes do primeiro contorno só entram simples. Depois dele ambas as opções servem.
+                bool? contorno = primeiroContorno < 0 || i < primeiroContorno ? false : i == primeiroContorno ? true : (bool?)null;
+                foreach (var pontos in testes[i].Opcoes(p.Ponto, destinos[i].Centro, local.Direcao, recuo, recuoExtraEmDn > 0, contorno))
                 {
                     cancelar.ThrowIfCancellationRequested();
-                    if (recuoExtraEmDn > 0 && pontos.Count != 4) continue;
+                    if (recuoExtraEmDn > 0 && pontos.Count < 4) continue;
                     if (--tentativas < 0) return false;
                     var rota = testes[i].Conferir(pontos);
                     if (rota == null) continue;

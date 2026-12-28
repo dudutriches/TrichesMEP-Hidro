@@ -43,6 +43,35 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 Elemento(CategoriaDoPrisma.Viga, 97, 0, 1800, 1900, 2700, -500, 0));
 
         [Fact]
+        public void RefinaTransicaoQueContornaParedeDeElevadorEPromoveClassificacao()
+        {
+            var pilar = Elemento(CategoriaDoPrisma.Pilar, 15, 5500, 2000, 6000, 2800, 0, 2850);
+            var parede = Elemento(CategoriaDoPrisma.ParedeEstrutural, 14, 2850, 700, 3050, 3700, 0, 2850);
+            var torre = Padrao().Com(Tipo3, Peca(TipoDePeca.Tanque, 1300, 2110, 1500, 2310))
+                .So(Tipo2, Laje(), parede, pilar, Elemento(CategoriaDoPrisma.Forro, 16, 0, 0, 10000, 8000, 2350, 2400))
+                .Com(Primeiro, pilar, Elemento(CategoriaDoPrisma.Viga, 89, 0, 0, 2200, 2900, 2500, 3000))
+                .ComAreaSemShaft(Tipo2, Regiao(2300, 0, 3800, 8000));
+            var pedido = new PedidoPorAparelho(torre.Caminho(Primeiro), Array.Empty<(TipoDeAparelho, Ponto)>(),
+                450, 120, 1, 0, Array.Empty<ShaftExistente>(), Array.Empty<Ponto>(),
+                new AlturasInformadas(2500, null, false, false), Array.Empty<string>(), Array.Empty<string>());
+            var plano = Planejar(pedido);
+            var antes = Assert.Single(plano.Plano.Escolhidas);
+            var estudo = plano.Refinar(null, default);
+            var inicial = Assert.Single(estudo.Classificacoes(plano));
+            Assert.Equal(ClasseDeShaft.Revisar, inicial.Classe);
+            Assert.Contains("Falta conferir bolsas e ângulos do traçado inicial.", inicial.Motivo);
+
+            Assert.Single(estudo.Alteracoes);
+            var final = estudo.Aplicar(estudo.Alteracoes);
+            var depois = Assert.Single(final.Plano.Escolhidas);
+            Assert.Equal(ClasseDeShaft.Compatibilizar, Assert.Single(estudo.Classificacoes(final)).Classe);
+            Assert.Equal(antes.Local.Local.Apoio, depois.Local.Local.Apoio);
+            var eixo = Assert.Single(depois.Simulacao.Eixos);
+            Assert.True(eixo.Pontos.Count >= 4);
+            Assert.DoesNotContain(eixo.Pontos.Zip(eixo.Pontos.Skip(1), (a, b) => parede.Regiao.Cobre(a, b, 60)), bate => bate);
+        }
+
+        [Fact]
         public void BuscaForaDosCantosSemTrocarASelecaoAteOAplicar()
         {
             var plano = Planejar(Pedido(CantosBloqueados()));

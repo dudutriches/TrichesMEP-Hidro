@@ -131,12 +131,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
             CompatibilidadeDaTransicao referencia = null;
             AlturasDoPavimento nivel = null;
             int restantes = 2;
+            var contornos = new List<Func<OpcaoDeTransicao>>();
             foreach (var opcao in opcoes.OrderBy(o => o.RebaixoMm).ThenByDescending(Compativel)
                 .ThenBy(o => o.Alertas).ThenBy(o => o.PercursoMm).Take(8))
             {
                 cancelar.ThrowIfCancellationRequested();
                 var alturas = rodada.NoNivel(opcao.Indice, opcao.Local.Descida.Caminho, informadas, _curva).Alturas;
-                var nova = MontagemDasTransicoes.Tentar(opcao, alturas, _curva, cancelar, Compativel, fixarPartida: false);
+                var nova = MontagemDasTransicoes.Tentar(opcao, alturas, _curva, cancelar, Compativel,
+                    fixarPartida: false, adiarContornos: contornos);
                 if (nova != null && (melhor == null || nova.RebaixoMm <= melhor.RebaixoMm))
                 {
                     var proposta = new CompatibilidadeDaTransicao(nova);
@@ -145,7 +147,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 }
                 if (melhor != null && (--restantes == 0 || referencia.CurvasEmParede == 0)) break;
             }
-            if (melhor == null || referencia.CurvasEmParede == 0) return melhor;
+            if (melhor == null)
+            {
+                melhor = contornos.Select(tentar => tentar()).FirstOrDefault(o => o != null);
+                if (melhor == null) return null;
+                referencia = new CompatibilidadeDaTransicao(melhor);
+                nivel = rodada.NoNivel(melhor.Indice, melhor.Local.Descida.Caminho, informadas, _curva).Alturas;
+            }
+            if (referencia.CurvasEmParede == 0) return melhor;
             // Reaproveite a rota vencedora e mantenha a partida já liberada na primeira laje.
             return MontagemDasTransicoes.Tentar(melhor, nivel, _curva, cancelar,
                 n => MelhoraMontagem(melhor, n, referencia, liberarCurva: true) && Compativel(n),
