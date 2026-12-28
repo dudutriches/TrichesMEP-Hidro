@@ -110,6 +110,16 @@ namespace TrichesMEP.Hidro.Tests
         }
 
         [Fact]
+        public void TeAceitaJuncaoDe22MeioTambemComQualquerAngulo()
+        {
+            string te = File.ReadAllText(Path.Combine(Repositorio.Raiz, "src", "TrichesMEP.Hidro", "Revit", "FerramentasMep", "FluxoTe.cs"));
+            Assert.Contains("(!especificos || ajustes.GetSpecificFittingAngleStatus(22.5))", te);
+            Assert.DoesNotContain("especificos && ajustes.GetSpecificFittingAngleStatus(22.5)", te);
+            Assert.Contains("Math.Abs(medido - 22.5) <= tolerancia", te);
+            Assert.Contains("CatalogoJuncaoPrevia.NoReferencial(f, dn, dnRamal, 22.5) != null", te);
+        }
+
+        [Fact]
         public void ApararDaAoCotoveloABocaDoRamalAntesDaPrincipal()
         {
             // No plano horizontal o Revit normaliza a peça. No vertical, a ordem das bocas decide de que lado nascem a bolsa e a luva da família.

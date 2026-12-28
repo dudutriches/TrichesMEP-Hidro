@@ -134,7 +134,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             // Um ângulo permitido na tubulação também pode ser exclusivo de cotovelos. Só
             // aceitar a junção de 22,5° se as três bocas de uma peça da regra comprovarem o DN e o ângulo.
             double dn = principal.Diameter * Medida.MmPorPe, dnRamal = ramal.Diameter * Medida.MmPorPe;
-            if (especificos && ajustes.GetSpecificFittingAngleStatus(22.5) && Math.Abs(medido - 22.5) <= tolerancia &&
+            if ((!especificos || ajustes.GetSpecificFittingAngleStatus(22.5)) && Math.Abs(medido - 22.5) <= tolerancia &&
                 MontagemLateralMedida.Exemplares(principal, dn).Any(f =>
                     CatalogoJuncaoPrevia.NoReferencial(f, dn, dnRamal, 22.5) != null))
                 candidatos.Add(22.5);
