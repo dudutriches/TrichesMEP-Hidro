@@ -243,10 +243,11 @@ export function consolidarAmbientes(estudo) {
       grupo.quantidade += a.dormitorios;
       grupo.origemIds.push(linha.id);
       if (a.dormitorios > 0) {
-        if (!unidadeInformada(a)) {
+        const idUnidade = unidadeInformada(a);
+        if (!idUnidade) {
           if (!residuosAdotados) falhar(`ambientes.${linha.id}.unidadeId`, `Identifique a unidade de ${nome} ou adote uma população de resíduos justificada.`);
         } else {
-          const unidade = `${fonteId ?? 'manual'}|${a.unidadeId}`, soma = dormitoriosPorUnidade.get(unidade) ?? { nome: String(a.unidadeId), dormitorios: 0 };
+          const unidade = `${fonteId ?? 'manual'}|${idUnidade}`, soma = dormitoriosPorUnidade.get(unidade) ?? { nome: idUnidade, dormitorios: 0 };
           soma.dormitorios += a.dormitorios;
           dormitoriosPorUnidade.set(unidade, soma);
         }

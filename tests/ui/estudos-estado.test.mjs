@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { novoEstudo } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/documento.mjs';
 import { aplicarPrevia, consolidarAmbientes } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/arquitetura.mjs';
-import { calcularPopulacao } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/calculos.mjs';
+import { calcularEstudo, calcularPopulacao } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/calculos.mjs';
 
 const ambiente = (id, fonteId, unidade = '101', dormitorios = 1) => ({
   id, origem: { projetoId: 'projeto', fonteId, elementoUniqueId: id },
@@ -105,6 +105,21 @@ test('consolidação preserva parcelas manuais, separa áreas auxiliares e não 
   assert.equal(b.consumo.complementosModelo.lojasM2, 80);
   assert.equal(b.consumo.complementos.lojasM2, 0);
   assert.equal(b.coleta.pendencias.length, 0);
+});
+
+test('consolidação apara espaços em unidadeId igual ao cálculo de resíduos', () => {
+  const a = novoEstudo();
+  a.coleta.fontes = [{ id: 'v1' }];
+  a.coleta.fonteSelecionadaId = 'v1';
+  a.ambientes = [ambiente('a', 'v1', '101'), ambiente('b', 'v1', ' 101 ')];
+  const b = consolidarAmbientes(a);
+  const unidades = { u1: 0, u2: 1, u3: 0, u4: 0 };
+  assert.deepEqual(b.residuos.unidades, unidades);
+  assert.deepEqual(b.residuos.unidadesModelo, unidades);
+  assert.equal(b.residuos.unidadesEditadas, false);
+  assert.equal(calcularEstudo(b).residuos.populacao, 3);
+  b.residuos.unidadesEditadas = true;
+  assert.equal(calcularEstudo(b).residuos.populacao, 3);
 });
 
 test('unidade ausente não vira população de lixo confirmada, permitindo adoção justificada', () => {
