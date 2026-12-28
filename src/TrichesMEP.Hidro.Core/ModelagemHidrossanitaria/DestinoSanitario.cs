@@ -112,7 +112,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 
                 void Registrar(List<TrechoSanitario> ramal)
                 {
-                    var foraDaNorma=ConferirTomadas(ramal);
+                    var foraDaNorma=ConferirTomadas(ramal, saidas);
                     if(foraDaNorma!=null) { motivo=recusaDaTomada=foraDaNorma; return; }
                     if(orientar && !TentarOrientarSaida(ramal,grupo.Key,rumo.Value)) return;
                     if(destino.Length>0 ? !LigarDestino(ramal,destino[0],recusas) : InterferenciaSanitaria.TemChoque(ramal)) return;

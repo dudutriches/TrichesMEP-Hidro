@@ -98,9 +98,9 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     rede.Add(new TrechoSanitario(vent.Item1,A(vent.Item1,z,400),dc,vent.Item3,TipoTrechoSanitario.Ventilacao,vent.Item2));
                 projeto.Add((rede,sobra,desvio));
             }
-            // A tomada da bacia (VW) só é conferida na rede pronta: vale a de maior sobra entre as que atendem às tomadas.
-            // Se nenhuma atender, a melhor das que violam segue para o Avaliar registrar o motivo.
-            var melhor=projeto.OrderBy(p=>ConferirTomadas(p.Rede)!=null).ThenByDescending(p=>p.Folga).ThenBy(p=>p.Desvio).FirstOrDefault();
+            // Conferir o tê na rede pronta. Sem tomada válida, Avaliar recebe a melhor recusa para registrar o motivo.
+            var parPecas = new[] { bacia, caixa };
+            var melhor=projeto.OrderBy(p=>ConferirTomadas(p.Rede, parPecas)!=null).ThenByDescending(p=>p.Folga).ThenBy(p=>p.Desvio).FirstOrDefault();
             if(melhor.Rede!=null)yield return melhor.Rede;
         }
     }

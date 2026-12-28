@@ -34,7 +34,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             CurvasTotais = custo.CurvasTotais;
             ComprimentoMm = custo.Comprimento;
             DeficitBolsasMm = alternativa.DeficitBolsasMm;
-            ConferenciaDasTomadas = PlanejadorSanitario.ConferirTomadas(alternativa.Trechos);
+            ConferenciaDasTomadas = PlanejadorSanitario.ConferirTomadas(alternativa.Trechos, pecas);
         }
 
         public string Nome { get; }

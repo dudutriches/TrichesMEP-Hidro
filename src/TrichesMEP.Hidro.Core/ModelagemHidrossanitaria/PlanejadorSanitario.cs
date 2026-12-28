@@ -159,7 +159,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     {
                         if (candidata.Any(t=>!Medida.Finito(t.InicioMm) || !Medida.Finito(t.FimMm) ||
                             t.InicioMm.Equals(t.FimMm) || !Medida.Finito(Medida.Comprimento(t.InicioMm,t.FimMm)))) return;
-                        var foraDaNorma=ConferirTomadas(candidata);
+                        var foraDaNorma=ConferirTomadas(candidata, pecas);
                         if(foraDaNorma!=null) { ultimaRecusa=recusaDaTomada=foraDaNorma; return; }
                         if (reservas != null)
                         {

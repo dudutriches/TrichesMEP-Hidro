@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 using TrichesMEP.Hidro.Core.Geometria;
 
 namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
@@ -26,11 +25,12 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 
         /// <summary>Confere cada tomada individual da rede e a bacia sem tomada própria ventilada pelo tê de outra peça. A tomada de
         /// circuito, sem peça, fica fora desta regra.</summary>
-        public static string ConferirTomadas(IReadOnlyList<TrechoSanitario> trechos)
+        public static string ConferirTomadas(IReadOnlyList<TrechoSanitario> trechos) => ConferirTomadas(trechos, null);
+
+        internal static string ConferirTomadas(IReadOnlyList<TrechoSanitario> trechos, IReadOnlyList<PecaSanitaria> pecas)
         {
-            var ar = trechos.Where(t => t.Tipo == TipoTrechoSanitario.Ventilacao && t.PecaId.HasValue).ToArray();
-            // Só o trecho que sai do tê: ComEixo leva a marca a todos os trechos da alça refeita (SaidasDaAlca).
-            var tomadas = ar.Where(v => !ar.Any(o => o.PecaId == v.PecaId && Perto(o.FimMm, v.InicioMm))).ToArray();
+            var tomadas = ExtrairTomadasIndividuais(trechos, out bool temArIndividual, out bool temCircuito);
+            if (!temArIndividual) return null;
             foreach (var v in tomadas)
             {
                 var aoLongo = AoLongoDoRamal(trechos, v.PecaId.Value, v.InicioMm, out double dn);
@@ -38,53 +38,165 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     $"Peça {v.PecaId}: a tomada de ventilação não está no ramal de descarga da peça.";
                 if (motivo != null) return motivo;
             }
-            // Só a bacia sai em DN 100 (tabela 3): a boca é o 1º trecho do ramal da peça.
-            // shortcut: ralo ou caixa DN 100 conta como bacia (recusa à toa); trocar quando ConferirTomadas souber o tipo da peça.
-            var bacias = trechos.Where(t => t.Tipo != TipoTrechoSanitario.Ventilacao && t.PecaId.HasValue && t.DnMm >= 100 - TracadoRamal.ToleranciaDeDnMm &&
-                !trechos.Any(o => o.PecaId == t.PecaId && o.Tipo != TipoTrechoSanitario.Ventilacao && Perto(o.FimMm, t.InicioMm)))
-                .Select(t => t.PecaId.Value).Distinct().ToArray();
-            foreach (var v in tomadas.Where(v => v.VentilaPecaId.HasValue))
+            var bacias = IdentificarBaciasNaRede(trechos, pecas);
+            foreach (var v in tomadas)
             {
-                int bacia = v.VentilaPecaId.Value;
-                if (ar.Any(o => o.PecaId == bacia))
-                    return $"Peça {bacia}: a bacia ventilada pelo tê da peça {v.PecaId} não pode ter tomada própria.";
-                // Com bacias em bateria vale a 4.3.19.
-                if (bacias.Any(b => b != bacia))
-                    return $"Peça {bacia}: só uma bacia no ramal pode ser ventilada pelo tê de outra peça (NBR 8160, 4.3.19).";
-                int dnMinimo = DnVentilacao(v.Uhc, comBacia: true);
-                if (v.DnMm < dnMinimo - TracadoRamal.ToleranciaDeDnMm)
-                    return $"Peça {bacia}: a ventilação DN {v.DnMm.ToString("0.#", CultureInfo.GetCultureInfo("pt-BR"))} da peça {v.PecaId} serve a bacia com " +
-                        $"{v.Uhc.ToString("0.#", CultureInfo.GetCultureInfo("pt-BR"))} UHC. A tabela 8 da NBR 8160 pede DN {dnMinimo}.";
-                // Pelo tubo, da saída da bacia até a junção (o trecho que chega nela é do ramal comum) e, dela, subindo o ramal da
-                // peça até o tê (CK-C01).
-                Ponto? Fim(int id)
-                {
-                    var ramal = trechos.Where(t => t.Tipo != TipoTrechoSanitario.Ventilacao && t.PecaId == id).ToArray();
-                    return ramal.Where(t => !ramal.Any(o => Perto(o.InicioMm, t.FimMm))).Select(t => (Ponto?)t.FimMm).FirstOrDefault();
-                }
-                Ponto? fimBacia = Fim(bacia), juncao = Fim(v.PecaId.Value);
-                double dnBacia = 0;
-                var ateTe = AoLongoDoRamal(trechos, v.PecaId.Value, v.InicioMm, out _);
-                var ateJuncao = fimBacia.HasValue ? AoLongoDoRamal(trechos, bacia, fimBacia.Value, out dnBacia) : null;
-                var ramalPeca = juncao.HasValue ? AoLongoDoRamal(trechos, v.PecaId.Value, juncao.Value, out _) : null;
-                var ponto = fimBacia;
-                for (int passos = 0; ateJuncao.HasValue && juncao.HasValue && !Perto(ponto.Value, juncao.Value); passos++)
-                {
-                    var comum = trechos.FirstOrDefault(t => t.Tipo != TipoTrechoSanitario.Ventilacao && !t.PecaId.HasValue && Perto(t.InicioMm, ponto.Value));
-                    if (comum == null || passos == trechos.Count) { ateJuncao = null; break; }
-                    ateJuncao += Medida.Comprimento(comum.InicioMm, comum.FimMm);
-                    ponto = comum.FimMm;
-                }
-                if (!ateTe.HasValue || !ateJuncao.HasValue || !ramalPeca.HasValue)
-                    return $"Peça {bacia}: o ramal da bacia não chega à junção com o ramal ventilado da peça {v.PecaId}.";
-                var motivo = ConferirTomada(bacia, dnBacia, ateJuncao.Value + ramalPeca.Value - ateTe.Value);
+                if (!v.VentilaPecaId.HasValue) continue;
+                var motivo = ConferirBaciaVentiladaPeloTe(trechos, v, bacias);
                 if (motivo != null) return motivo;
             }
-            // A bacia sem tomada própria só passa pela regra acima, não por omissão. Rede sem tomada individual ou com ventilação de
-            // circuito (sem peça) fica de fora.
-            if (ar.Length > 0 && !trechos.Any(t => t.Tipo == TipoTrechoSanitario.Ventilacao && !t.PecaId.HasValue))
-                foreach (int bacia in bacias.Where(b => !ar.Any(v => v.PecaId == b) && !tomadas.Any(v => v.VentilaPecaId == b)))
-                    return $"Peça {bacia}: a bacia não tem tomada de ventilação própria nem é ventilada pelo tê de outra peça (NBR 8160, 4.3.16).";
+            if (!temCircuito)
+                foreach (int bacia in bacias)
+                    if (!TemVentilacaoDaBacia(trechos, bacia, tomadas))
+                        return $"Peça {bacia}: a bacia não tem tomada de ventilação própria nem é ventilada pelo tê de outra peça (NBR 8160, 4.3.16).";
+            return null;
+        }
+
+        private static List<TrechoSanitario> ExtrairTomadasIndividuais(IReadOnlyList<TrechoSanitario> trechos,
+            out bool temArIndividual, out bool temCircuito)
+        {
+            if (trechos == null) throw new ArgumentNullException(nameof(trechos));
+            var tomadas = new List<TrechoSanitario>();
+            temArIndividual = temCircuito = false;
+            for (int i = 0; i < trechos.Count; i++)
+            {
+                var v = trechos[i];
+                if (v.Tipo != TipoTrechoSanitario.Ventilacao) continue;
+                if (!v.PecaId.HasValue) { temCircuito = true; continue; }
+                temArIndividual = true;
+                // Uma alça refeita leva a marca em todos os trechos. Só o primeiro sai do tê.
+                if (!TemTrechoAnteriorDeAr(trechos, v.PecaId.Value, v.InicioMm)) tomadas.Add(v);
+            }
+            return tomadas;
+        }
+
+        private static bool TemTrechoAnteriorDeAr(IReadOnlyList<TrechoSanitario> trechos, int pecaId, Ponto inicio)
+        {
+            for (int i = 0; i < trechos.Count; i++)
+            {
+                var t = trechos[i];
+                if (t.Tipo == TipoTrechoSanitario.Ventilacao && t.PecaId == pecaId && Perto(t.FimMm, inicio)) return true;
+            }
+            return false;
+        }
+
+        private static List<int> IdentificarBaciasNaRede(IReadOnlyList<TrechoSanitario> trechos, IReadOnlyList<PecaSanitaria> pecas)
+        {
+            var bacias = new List<int>();
+            for (int i = 0; i < trechos.Count; i++)
+            {
+                var t = trechos[i];
+                if (t.Tipo != TipoTrechoSanitario.Ventilacao && t.PecaId.HasValue && !bacias.Contains(t.PecaId.Value) &&
+                    EhBocaDeBacia(trechos, t, pecas)) bacias.Add(t.PecaId.Value);
+            }
+            return bacias;
+        }
+
+        private static bool EhBocaDeBacia(IReadOnlyList<TrechoSanitario> trechos, TrechoSanitario t, IReadOnlyList<PecaSanitaria> pecas)
+        {
+            int id = t.PecaId.Value;
+            if (pecas != null)
+                for (int i = 0; i < pecas.Count; i++)
+                    if (pecas[i] != null && pecas[i].Id == id) return pecas[i].Tipo == TipoPecaSanitaria.Bacia;
+            // Redes avulsas sem identificação da peça ainda usam o DN da boca.
+            return t.DnMm >= 100 - TracadoRamal.ToleranciaDeDnMm && !TemTrechoAnteriorNoRamal(trechos, id, t.InicioMm);
+        }
+
+        private static bool TemTrechoAnteriorNoRamal(IReadOnlyList<TrechoSanitario> trechos, int pecaId, Ponto inicio)
+        {
+            for (int i = 0; i < trechos.Count; i++)
+            {
+                var t = trechos[i];
+                if (t.Tipo != TipoTrechoSanitario.Ventilacao && t.PecaId == pecaId && Perto(t.FimMm, inicio)) return true;
+            }
+            return false;
+        }
+
+        private static string ConferirBaciaVentiladaPeloTe(IReadOnlyList<TrechoSanitario> trechos, TrechoSanitario v, List<int> bacias)
+        {
+            int bacia = v.VentilaPecaId.Value;
+            if (TemVentilacaoDaBacia(trechos, bacia, null))
+                return $"Peça {bacia}: a bacia ventilada pelo tê da peça {v.PecaId} não pode ter tomada própria.";
+            foreach (int id in bacias)
+                if (id != bacia)
+                    return $"Peça {bacia}: só uma bacia no ramal pode ser ventilada pelo tê de outra peça (NBR 8160, 4.3.19).";
+            int dnMinimo = DnVentilacao(v.Uhc, comBacia: true);
+            if (v.DnMm < dnMinimo - TracadoRamal.ToleranciaDeDnMm)
+                return $"Peça {bacia}: a ventilação DN {v.DnMm.ToString("0.#", CultureInfo.GetCultureInfo("pt-BR"))} da peça {v.PecaId} serve a bacia com " +
+                    $"{v.Uhc.ToString("0.#", CultureInfo.GetCultureInfo("pt-BR"))} UHC. A tabela 8 da NBR 8160 pede DN {dnMinimo}.";
+            var percurso = PercursoAteTeCompartilhado(trechos, bacia, v.PecaId.Value, v.InicioMm, out double dnBacia);
+            if (!percurso.HasValue)
+                return $"Peça {bacia}: o ramal da bacia não chega à junção com o ramal ventilado da peça {v.PecaId}.";
+            return ConferirTomada(bacia, dnBacia, percurso.Value);
+        }
+
+        private static double? PercursoAteTeCompartilhado(IReadOnlyList<TrechoSanitario> trechos, int baciaId,
+            int pecaVentId, Ponto inicioTe, out double dnBacia)
+        {
+            dnBacia = 0;
+            var fim = FimDoRamalDaPeca(trechos, baciaId);
+            var juncao = FimDoRamalDaPeca(trechos, pecaVentId);
+            if (!fim.HasValue || !juncao.HasValue) return null;
+            var ateJuncao = AoLongoDoRamal(trechos, baciaId, fim.Value, out dnBacia);
+            var ponto = fim.Value;
+            for (int passos = 0; !Perto(ponto, juncao.Value); passos++)
+            {
+                var comum = ProximoTrechoComum(trechos, ponto);
+                if (comum == null || passos == trechos.Count) return null;
+                ateJuncao += Medida.Comprimento(comum.InicioMm, comum.FimMm);
+                ponto = comum.FimMm;
+            }
+            // Da junção até o tê, subindo o ramal da peça ventilada.
+            return ateJuncao + AoLongoDoRamal(trechos, pecaVentId, juncao.Value, out _) -
+                AoLongoDoRamal(trechos, pecaVentId, inicioTe, out _);
+        }
+
+        private static Ponto? FimDoRamalDaPeca(IReadOnlyList<TrechoSanitario> trechos, int id)
+        {
+            for (int i = 0; i < trechos.Count; i++)
+            {
+                var t = trechos[i];
+                if (t.Tipo != TipoTrechoSanitario.Ventilacao && t.PecaId == id &&
+                    !TemProximoTrechoNoRamal(trechos, id, t.FimMm)) return t.FimMm;
+            }
+            return null;
+        }
+
+        private static bool TemProximoTrechoNoRamal(IReadOnlyList<TrechoSanitario> trechos, int id, Ponto ponto) =>
+            ProximoTrechoDoRamal(trechos, id, ponto) != null;
+
+        private static TrechoSanitario ProximoTrechoComum(IReadOnlyList<TrechoSanitario> trechos, Ponto ponto) =>
+            ProximoTrechoDoRamal(trechos, null, ponto);
+
+        private static bool TemVentilacaoDaBacia(IReadOnlyList<TrechoSanitario> trechos, int id, List<TrechoSanitario> tomadas)
+        {
+            for (int i = 0; i < trechos.Count; i++)
+                if (trechos[i].Tipo == TipoTrechoSanitario.Ventilacao && trechos[i].PecaId == id) return true;
+            if (tomadas != null)
+                foreach (var v in tomadas)
+                    if (v.VentilaPecaId == id) return true;
+            return false;
+        }
+
+        private static TrechoSanitario PrimeiroTrechoDoRamal(IReadOnlyList<TrechoSanitario> trechos, int id)
+        {
+            if (trechos == null) throw new ArgumentNullException(nameof(trechos));
+            for (int i = 0; i < trechos.Count; i++)
+            {
+                var t = trechos[i];
+                if (t.Tipo != TipoTrechoSanitario.Ventilacao && t.PecaId == id &&
+                    !TemTrechoAnteriorNoRamal(trechos, id, t.InicioMm)) return t;
+            }
+            return null;
+        }
+
+        private static TrechoSanitario ProximoTrechoDoRamal(IReadOnlyList<TrechoSanitario> trechos, int? id, Ponto ponto)
+        {
+            for (int i = 0; i < trechos.Count; i++)
+            {
+                var t = trechos[i];
+                if (t.Tipo != TipoTrechoSanitario.Ventilacao && t.PecaId == id && Perto(t.InicioMm, ponto)) return t;
+            }
             return null;
         }
 
@@ -92,12 +204,10 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         /// primeiro trecho. Null quando o ponto não está no ramal.</summary>
         public static double? AoLongoDoRamal(IReadOnlyList<TrechoSanitario> trechos, int pecaId, Ponto ponto, out double dnRamalMm)
         {
-            var ramal = trechos.Where(t => t.Tipo != TipoTrechoSanitario.Ventilacao && t.PecaId == pecaId).ToArray();
-            var atual = ramal.FirstOrDefault(t => !ramal.Any(o => Perto(o.FimMm, t.InicioMm)));
+            var atual = PrimeiroTrechoDoRamal(trechos, pecaId);
             dnRamalMm = atual?.DnMm ?? 0;
             double percorrido = 0;
-            var vistos = new HashSet<TrechoSanitario>();
-            while (atual != null && vistos.Add(atual))
+            for (int passos = 0; atual != null && passos < trechos.Count; passos++)
             {
                 Ponto a = atual.InicioMm, b = atual.FimMm;
                 double comprimento = Medida.Comprimento(a, b);
@@ -106,7 +216,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 if (Perto(new Ponto(a.X + (b.X - a.X) * estacao, a.Y + (b.Y - a.Y) * estacao, a.Z + (b.Z - a.Z) * estacao), ponto))
                     return percorrido + estacao * comprimento;
                 percorrido += comprimento;
-                atual = ramal.FirstOrDefault(t => Perto(t.InicioMm, b));
+                atual = ProximoTrechoDoRamal(trechos, pecaId, b);
             }
             return null;
         }
