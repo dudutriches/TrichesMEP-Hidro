@@ -33,45 +33,86 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             public void Avaliar(List<TrechoSanitario> candidata, PecaSanitaria caixa, PecaSanitaria[] saidas,
                 DestinoSanitario destino, RecusasDeChegada recusas)
             {
-                if (candidata.Any(t => t.JuncaoMedida != null))
+                if (InspecionarCandidata(candidata, caixa, out bool emLinha, out bool baciaPelaCaixa))
                 {
-                    if (candidata.Any(t => t.Tipo == destino.Rede && t.FimMm.Equals(destino.PontoMm)) &&
-                        !InterferenciaSanitaria.TemChoque(candidata))
-                        Considerar((false, null, false), candidata, 0);
+                    if (ChegaAoDestino(candidata, destino) && !InterferenciaSanitaria.TemChoque(candidata))
+                        Considerar((false, null, false), candidata, saidas, 0);
                     return;
                 }
 
-                bool emLinha = candidata.Any(t => t.PecaId == caixa.Id && t.Tipo == TipoTrechoSanitario.Esgoto && t.DnMm > caixa.DnMm + 1);
-                bool baciaPelaCaixa = candidata.Any(t => t.VentilaPecaId.HasValue);
-                double deficit = DeficitBolsas(candidata, caixa.Id, emLinha);
+                int idxTerminal = UltimoColetorDaRede(candidata, destino.Rede);
+                if (idxTerminal < 0) return;
+                var terminal = candidata[idxTerminal];
+                double deficit = DeficitBolsas(candidata, caixa.Id, emLinha, terminal.InicioMm);
+                int afastamentos = CalcularAfastamentosDasCaixas(candidata, saidas);
+                var tronco = TroncoPassanteNaSaida(candidata, terminal);
+                bool conferida = false;
                 foreach (double reserva in ReservasMm)
                 {
                     var chave = (emLinha, (double?)reserva, baciaPelaCaixa);
-                    if (_melhores.TryGetValue(chave, out var anterior) && deficit > anterior.Custo.Deficit) continue;
+                    if (JaDominadaAntesDeLigar(chave, deficit, afastamentos) ||
+                        recusas.ChegadaJaRecusada(terminal, tronco, reserva)) continue;
+                    if (!conferida && InterferenciaSanitaria.TemChoqueExceto(candidata, idxTerminal)) return;
+                    conferida = true;
                     var completa = new List<TrechoSanitario>(candidata);
-                    if (LigarDestino(completa, destino, recusas, compacto: true, reservaInicial: reserva))
-                        Considerar(chave, completa, deficit);
-                }
-
-                void Considerar((bool, double?, bool) chave, List<TrechoSanitario> trechos, double falta)
-                {
-                    var c = CustoDeRota(trechos, saidas);
-                    var custo = (falta, c.Desvios, c.CurvasCaixa, c.CurvasTotais, c.Comprimento);
-                    if (!_melhores.TryGetValue(chave, out var anterior) || custo.CompareTo(anterior.Custo) < 0)
-                        _melhores[chave] = (trechos, custo);
+                    if (LigarDestino(completa, destino, recusas, compacto: true, reservaInicial: reserva, montanteSemChoque: true))
+                        Considerar(chave, completa, saidas, deficit);
                 }
             }
 
-            private static double DeficitBolsas(List<TrechoSanitario> trechos, int caixaId, bool emLinha)
+            private void Considerar((bool, double?, bool) chave, List<TrechoSanitario> trechos, PecaSanitaria[] saidas, double falta)
             {
-                var juncao = trechos.Last(t => t.Tipo == TipoTrechoSanitario.Esgoto && !t.PecaId.HasValue).InicioMm;
-                var braco = trechos.First(t => t.Tipo == TipoTrechoSanitario.Esgoto && t.FimMm.Equals(juncao) && t.PecaId != caixaId);
+                var c = CustoDeRota(trechos, saidas);
+                var custo = (falta, c.Desvios, c.CurvasCaixa, c.CurvasTotais, c.Comprimento);
+                if (!_melhores.TryGetValue(chave, out var anterior) || custo.CompareTo(anterior.Custo) < 0)
+                    _melhores[chave] = (trechos, custo);
+            }
+
+            private static bool InspecionarCandidata(List<TrechoSanitario> trechos, PecaSanitaria caixa,
+                out bool emLinha, out bool baciaPelaCaixa)
+            {
+                emLinha = baciaPelaCaixa = false;
+                for (int i = 0; i < trechos.Count; i++)
+                {
+                    var t = trechos[i];
+                    if (t.JuncaoMedida != null) return true;
+                    if (t.PecaId == caixa.Id && t.Tipo == TipoTrechoSanitario.Esgoto && t.DnMm > caixa.DnMm + 1)
+                        emLinha = true;
+                    if (t.VentilaPecaId.HasValue) baciaPelaCaixa = true;
+                }
+                return false;
+            }
+
+            private static bool ChegaAoDestino(List<TrechoSanitario> trechos, DestinoSanitario destino)
+            {
+                for (int i = 0; i < trechos.Count; i++)
+                    if (trechos[i].Tipo == destino.Rede && trechos[i].FimMm.Equals(destino.PontoMm)) return true;
+                return false;
+            }
+
+            private bool JaDominadaAntesDeLigar((bool, double?, bool) chave, double deficit, int afastamentos)
+            {
+                if (!_melhores.TryGetValue(chave, out var anterior)) return false;
+                // Ligar o coletor não encurta o ramal da caixa. Cada joelho só pode aumentar o custo.
+                return deficit > anterior.Custo.Deficit ||
+                    (deficit == anterior.Custo.Deficit && afastamentos > anterior.Custo.Desvios);
+            }
+
+            private static double DeficitBolsas(List<TrechoSanitario> trechos, int caixaId, bool emLinha, Ponto juncao)
+            {
+                TrechoSanitario braco = null, lateral = null;
+                for (int i = 0; i < trechos.Count; i++)
+                {
+                    var t = trechos[i];
+                    if (!MesmasCoordenadas(t.FimMm, juncao)) continue;
+                    if (t.PecaId == caixaId) lateral ??= t;
+                    else if (t.Tipo == TipoTrechoSanitario.Esgoto) braco ??= t;
+                }
                 // O tê de ventilação e a junção compartilham a perna da bacia. Seus
                 // corpos podem consumir mais de dois diâmetros mesmo com a caixa na lateral.
                 double falta = Math.Max(0, 2.1 * braco.DnMm - Medida.Comprimento(braco.InicioMm, juncao));
                 if (!emLinha)
                 {
-                    var lateral = trechos.First(t => t.PecaId == caixaId && t.FimMm.Equals(juncao));
                     falta += Math.Max(0, ReservaLateralMm(lateral.DnMm) - Medida.Comprimento(lateral.InicioMm, juncao));
                 }
                 return Math.Round(falta, 1);

@@ -112,7 +112,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 
                 void Registrar(List<TrechoSanitario> ramal)
                 {
-                    var foraDaNorma=ConferirTomadas(ramal);
+                    var foraDaNorma=ConferirTomadas(ramal, saidas);
                     if(foraDaNorma!=null) { motivo=recusaDaTomada=foraDaNorma; return; }
                     if(orientar && !TentarOrientarSaida(ramal,grupo.Key,rumo.Value)) return;
                     if(destino.Length>0 ? !LigarDestino(ramal,destino[0],recusas) : InterferenciaSanitaria.TemChoque(ramal)) return;
@@ -185,6 +185,12 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 return guardada.Caminho;
             }
 
+            internal bool ChegadaJaRecusada(TrechoSanitario trecho, Ponto? tronco, double reserva) =>
+                _chegadas.TryGetValue((trecho.InicioMm, trecho.FimMm, tronco, reserva, false, true), out var direta) &&
+                direta.Caminho == null && !direta.TentarVertical &&
+                _chegadas.TryGetValue((trecho.InicioMm, trecho.FimMm, tronco, reserva, true, true), out var contorno) &&
+                contorno.Caminho == null && !contorno.TentarVertical;
+
             public void Altura(DestinoSanitario d, double mm)
             {
                 if (mm >= _menorDeficit) return;
@@ -223,11 +229,39 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 { DestinosAtendidos = mesmaJuncao.DestinosAtendidos });
         }
 
+        private static int UltimoColetorDaRede(List<TrechoSanitario> trechos, TipoTrechoSanitario rede)
+        {
+            for (int i = trechos.Count - 1; i >= 0; i--)
+                if (trechos[i].Tipo == rede && !trechos[i].PecaId.HasValue) return i;
+            return -1;
+        }
+
+        // O tronco passante é o trecho mais alinhado com a saída. Um ramo de 45° não é tronco.
+        private static Ponto? TroncoPassanteNaSaida(List<TrechoSanitario> trechos, TrechoSanitario terminal)
+        {
+            var saida = Diferenca(terminal.FimMm, terminal.InicioMm);
+            double limite = Math.Cos(Math.PI / 18);
+            Ponto? tronco = null;
+            for (int i = 0; i < trechos.Count; i++)
+            {
+                var t = trechos[i];
+                if (t.Tipo != terminal.Tipo || Medida.Comprimento(t.FimMm, terminal.InicioMm) > Medida.Epsilon) continue;
+                var eixo = Diferenca(t.FimMm, t.InicioMm);
+                double cos = Cosseno(eixo, saida);
+                if (cos >= limite && (tronco == null || cos > limite))
+                {
+                    tronco = eixo;
+                    limite = cos;
+                }
+            }
+            return tronco;
+        }
+
         private static bool LigarDestino(List<TrechoSanitario> trechos, DestinoSanitario d,
-            RecusasDeChegada recusas,bool compacto=false,double reservaInicial=0,double reservaFinal=0)
+            RecusasDeChegada recusas,bool compacto=false,double reservaInicial=0,double reservaFinal=0, bool montanteSemChoque=false)
         {
             // O trecho final livre parte da última junção ou da última tomada do circuito.
-            int i = trechos.FindLastIndex(t => t.Tipo == d.Rede && !t.PecaId.HasValue);
+            int i = UltimoColetorDaRede(trechos, d.Rede);
             if (i < 0) { recusas.Geometria(d,"falta uma saída de coletor para esta rede."); return false; }
             var terminal = trechos[i];
             if (terminal.DnMm - d.DnMm > TracadoRamal.ToleranciaDeDnMm)
@@ -235,19 +269,13 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 recusas.Geometria(d,$"o coletor DN {terminal.DnMm:0} não pode descarregar em DN {d.DnMm:0}.");
                 return false;
             }
-            // O tronco que segue pela última junção: o passante quebra entre ele e a saída, com o desvio em planta.
-            // Um ramo de 45° não é tronco.
-            var saida=Diferenca(terminal.FimMm,terminal.InicioMm);
-            var tronco=trechos.Where(t=>t.Tipo==d.Rede && Medida.Comprimento(t.FimMm,terminal.InicioMm)<=Medida.Epsilon)
-                .Select(t=>Diferenca(t.FimMm,t.InicioMm))
-                .Where(v=>Cosseno(v,saida)>=Math.Cos(Math.PI/18))
-                .OrderByDescending(v=>Cosseno(v,saida)).Cast<Ponto?>().FirstOrDefault();
+            var tronco = TroncoPassanteNaSaida(trechos, terminal);
             trechos.RemoveAt(i);
-            if (InterferenciaSanitaria.TemChoque(trechos)) return false;
-            foreach (bool contornar in new[]{false,true})
+            if (!montanteSemChoque && InterferenciaSanitaria.TemChoque(trechos)) return false;
+            for (int tentativa = 0; tentativa < 2; tentativa++)
             {
-                var caminho=Chegada(true,contornar,out bool tentarVertical);
-                if (Encaixa(caminho)) return true;
+                bool contornar = tentativa == 1;
+                if (Encaixa(Chegada(true, contornar, out bool tentarVertical))) return true;
                 if (tentarVertical && Encaixa(Chegada(false,contornar,out _))) return true;
             }
             return false;

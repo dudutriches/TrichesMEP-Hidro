@@ -53,7 +53,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             foreach (var c in candidatas.OrderBy(c => c.Falta > 0).ThenBy(c => c.Rumos).ThenBy(c => c.Comprimento))
             {
                 var completa = entradas.Concat(c.Trechos).ToList();
-                if (ConferirTomadas(completa) == null && TopologiaConexoesSanitarias.Analisar(completa).Pendencias.Count == 0 &&
+                if (ConferirTomadas(completa, saidas) == null && TopologiaConexoesSanitarias.Analisar(completa).Pendencias.Count == 0 &&
                     !InterferenciaSanitaria.TemChoque(completa)) return (completa, c.Falta);
             }
             return null;

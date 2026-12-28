@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using TrichesMEP.Hidro.Core.Geometria;
 
 namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
@@ -104,7 +105,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         public DestinoSanitario DestinoSemQueda { get; internal set; }
         public double QuedaFaltanteMm { get; internal set; }
         public IReadOnlyList<DestinoSanitario> DestinosSelecionados =>
-            DestinoSemQueda == null ? DestinosAtendidos : new[] { DestinoSemQueda };
+            DestinoSemQueda == null ? DestinosAtendidos : DestinosAtendidos.Count == 0 ? new[] { DestinoSemQueda } :
+                DestinosAtendidos.Append(DestinoSemQueda).OrderBy(d => d.Rede).ToArray();
         public string AvisoDeQueda => DestinoSemQueda == null ? null :
             $"Faltam {(Math.Ceiling(QuedaFaltanteMm * 10 - 1e-6) / 10).ToString("0.0", CultureInfo.GetCultureInfo("pt-BR"))} mm de queda até a boca do coletor. " +
             "Baixe o coletor ou suba a saída da caixa nessa medida.";

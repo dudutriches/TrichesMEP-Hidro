@@ -9,26 +9,82 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
     {
         internal static (int Desvios,int CurvasCaixa,int CurvasTotais,double Comprimento) CustoDeRota(IReadOnlyList<TrechoSanitario> trechos,IReadOnlyList<PecaSanitaria> pecas)
         {
-            var caixas=pecas.Where(p=>p.Tipo==TipoPecaSanitaria.CaixaSifonada).ToArray();
-            var topologia=TopologiaConexoesSanitarias.Analisar(trechos);
-            var joelhos=topologia.Nos.Where(n=>n.Tipo==TipoConexaoSanitaria.Joelho).ToArray();
-            int nasCaixas=joelhos.Count(n=>n.Portas.Any(p=>
+            var topologia = TopologiaConexoesSanitarias.Analisar(trechos);
+            int total = ContarJoelhosDaTopologia(topologia, pecas, out int nasCaixas);
+            int desvios = nasCaixas + CalcularAfastamentosDasCaixas(trechos, pecas);
+            double comprimento = 0;
+            for (int i = 0; i < trechos.Count; i++) comprimento += Medida.Comprimento(trechos[i].InicioMm, trechos[i].FimMm);
+            return (desvios, nasCaixas, total, Math.Round(comprimento, 1));
+        }
+
+        private static int ContarJoelhosDaTopologia(TopologiaConexoesSanitarias topologia,
+            IReadOnlyList<PecaSanitaria> pecas, out int nasCaixas)
+        {
+            nasCaixas = 0;
+            int total = 0;
+            for (int i = 0; i < topologia.Nos.Count; i++)
             {
-                var t=topologia.Segmentos[p.IndiceSegmento].Trecho;
-                return t.Tipo==TipoTrechoSanitario.Esgoto && caixas.Any(c=>c.Id==t.PecaId);
-            }));
-            int afastamentos=0;
-            foreach (var caixa in caixas)
+                var no = topologia.Nos[i];
+                if (no.Tipo != TipoConexaoSanitaria.Joelho) continue;
+                total++;
+                if (JoelhoPertenceACaixa(no, topologia, pecas)) nasCaixas++;
+            }
+            return total;
+        }
+
+        private static bool JoelhoPertenceACaixa(NoConexaoSanitaria no, TopologiaConexoesSanitarias topologia,
+            IReadOnlyList<PecaSanitaria> pecas)
+        {
+            for (int i = 0; i < no.Portas.Count; i++)
             {
-                double comprimento=trechos.Where(t=>t.Tipo==TipoTrechoSanitario.Esgoto && t.PecaId==caixa.Id)
-                    .Sum(t=>Medida.Comprimento(t.InicioMm,t.FimMm));
-                double vao=pecas.Where(p=>p!=caixa).Select(p=>Medida.Horizontal(p.SaidaMm,caixa.SaidaMm)).DefaultIfEmpty(0).Min();
+                var t = topologia.Segmentos[no.Portas[i].IndiceSegmento].Trecho;
+                if (t.Tipo == TipoTrechoSanitario.Esgoto && t.PecaId.HasValue && EhCaixaSifonada(pecas, t.PecaId.Value))
+                    return true;
+            }
+            return false;
+        }
+
+        private static bool EhCaixaSifonada(IReadOnlyList<PecaSanitaria> pecas, int id)
+        {
+            for (int i = 0; i < pecas.Count; i++)
+                if (pecas[i].Id == id && pecas[i].Tipo == TipoPecaSanitaria.CaixaSifonada) return true;
+            return false;
+        }
+
+        private static int CalcularAfastamentosDasCaixas(IReadOnlyList<TrechoSanitario> trechos, IReadOnlyList<PecaSanitaria> pecas)
+        {
+            int afastamentos = 0;
+            for (int i = 0; i < pecas.Count; i++)
+            {
+                var caixa = pecas[i];
+                if (caixa.Tipo != TipoPecaSanitaria.CaixaSifonada) continue;
+                double comprimento = ComprimentoDoRamalDaCaixa(trechos, caixa.Id);
                 // Faixa de comparação, sem efeito no dimensionamento. Sair muito além do vão
                 // entre aparelhos para economizar uma curva também é um desvio de traçado.
-                double faixa=Math.Max(600,vao);
-                afastamentos+=(int)Math.Min(1000000,Math.Ceiling(Math.Max(0,comprimento-faixa)/Math.Max(600,faixa/2)));
+                double faixa = Math.Max(600, MenorVaoAteOutraPeca(pecas, caixa));
+                afastamentos += (int)Math.Min(1000000, Math.Ceiling(Math.Max(0, comprimento - faixa) / Math.Max(600, faixa / 2)));
             }
-            return (nasCaixas+afastamentos,nasCaixas,joelhos.Length,Math.Round(trechos.Sum(t=>Medida.Comprimento(t.InicioMm,t.FimMm)),1));
+            return afastamentos;
+        }
+
+        private static double ComprimentoDoRamalDaCaixa(IReadOnlyList<TrechoSanitario> trechos, int id)
+        {
+            double comprimento = 0;
+            for (int i = 0; i < trechos.Count; i++)
+            {
+                var t = trechos[i];
+                if (t.Tipo == TipoTrechoSanitario.Esgoto && t.PecaId == id)
+                    comprimento += Medida.Comprimento(t.InicioMm, t.FimMm);
+            }
+            return comprimento;
+        }
+
+        private static double MenorVaoAteOutraPeca(IReadOnlyList<PecaSanitaria> pecas, PecaSanitaria caixa)
+        {
+            double vao = double.PositiveInfinity;
+            for (int i = 0; i < pecas.Count; i++)
+                if (pecas[i] != caixa) vao = Math.Min(vao, Medida.Horizontal(pecas[i].SaidaMm, caixa.SaidaMm));
+            return double.IsPositiveInfinity(vao) ? 0 : vao;
         }
 
         internal static Dictionary<(int Caixa,int Fonte),(int Curvas,double Comprimento)> RamaisDeEntrada(ImplantacaoSanitaria opcao)
