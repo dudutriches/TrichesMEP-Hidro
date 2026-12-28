@@ -32,8 +32,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 Array.Empty<Rota>(), null, Array.Empty<string>(), 1, descida, lugar);
         }
 
-        [Fact]
-        public void GeraParCompartilhadoQuandoPrimeiraOpcaoIndividualAtingeDescidaReta()
+        private static (PedidoPorAparelho Pedido, IReadOnlyList<ShaftExistente>[] Existentes) PedidoDoPar(
+            TipoDeAparelho central, int yParede = 1400)
         {
             const CategoriaDoPrisma parede = CategoriaDoPrisma.ParedeLeve;
             var torre = Padrao()
@@ -42,14 +42,22 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                     Elemento(parede, 15, 3300, 150, 3450, 2550, 0, 2850))
                 .So(Tipo2, Laje(), Elemento(CategoriaDoPrisma.Viga, 90, 1700, 0, 5500, 700, -500, 0),
                     Elemento(parede, 21, 1000, 0, 1650, 150, 0, 2850),
-                    Elemento(parede, 22, 3000, 1400, 3380, 1550, 0, 2850))
+                    Elemento(parede, 22, 3000, yParede, 3380, yParede + 150, 0, 2850))
                 .ComAreaSemShaft(Tipo2, Regiao(2000, 1000, 10000, 1450));
-            var cliques = new[] { 1270, 2200, 3900 }.Select(x => (TipoDeAparelho.Chuveiro, new Ponto(x, 520, 0))).ToArray();
+            var cliques = new[] { 1270, 2200, 3900 }
+                .Select(x => (x == 2200 ? central : TipoDeAparelho.Chuveiro, new Ponto(x, 520, 0))).ToArray();
             var pedido = new PedidoPorAparelho(torre.Caminho(Tipo2), cliques, 450, 120, 1, 0,
                 Array.Empty<ShaftExistente>(), Array.Empty<Ponto>(), new AlturasInformadas(2500, null, false, false),
                 Array.Empty<string>(), Array.Empty<string>());
             var existentes = pedido.Caminho.Pavimentos.Select(_ =>
                 (IReadOnlyList<ShaftExistente>)Array.Empty<ShaftExistente>()).ToArray();
+            return (pedido, existentes);
+        }
+
+        [Fact]
+        public void GeraParCompartilhadoQuandoPrimeiraOpcaoIndividualAtingeDescidaReta()
+        {
+            var (pedido, existentes) = PedidoDoPar(TipoDeAparelho.Chuveiro);
             var linhas = AnalisePorAparelho.Executar(pedido, null, default).Locais.Where(l => !l.Lugar.SegundaLinha).ToArray();
 
             // Sem a primeira prumada, a segunda prefere justamente o espaço da descida reta.
@@ -74,40 +82,177 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void GeraParCompartilhadoEntreEsgotoEServicoSemCruzamento() => ConferirParAplicado(1400);
+
+        [Fact]
+        public void AplicaReposicionamentoDosTubosSemPerderAsDuasOrigens()
+        {
+            // Na planta original não há alteração a aplicar. Mais 100 mm permitem acomodar as bolsas.
+            var (antes, depois) = ConferirParAplicado(1500);
+            Assert.False(antes.Local.Descida.Tubos.Select(t => t.Centro)
+                .SequenceEqual(depois.Local.Descida.Tubos.Select(t => t.Centro)));
+        }
+
+        private static (OpcaoDeTransicao Antes, OpcaoDeTransicao Depois) ConferirParAplicado(int yParede)
+        {
+            var (pedido, existentes) = PedidoDoPar(TipoDeAparelho.Servico, yParede);
+            var inicial = new SessaoDeTransicoes().Planejar(pedido, existentes, null, 80, null, default);
+            var estudo = inicial.Refinar(null, default);
+            var plano = estudo.Aplicar(estudo.Alteracoes).Plano;
+            var par = Assert.Single(plano.Escolhidas);
+            Assert.Equal(2, par.Origens.Count);
+            Assert.All(par.Origens, origem => Assert.Same(par, plano.Para(origem)));
+            Assert.Equal(TubosDaTransicao.DoPlano(par).Tubos.Select(t => (t.Rede, t.Centro)),
+                par.Prumadas.Select(p => (p.Rede, p.Ponto)));
+            Assert.Equal(new[] { RedeDaPrumada.Esgoto, RedeDaPrumada.Servico },
+                par.Simulacao.Eixos.Select(e => e.Prumada.Rede).OrderBy(r => r));
+            ConferirCorrespondencia(par.Local, par.Prumadas, par.Simulacao);
+            Assert.True(par.Local.Descida.ChegaAoFim);
+            Assert.False(par.Simulacao.ComConflito);
+            Assert.DoesNotContain(plano.Pendencias, texto => texto.Contains("Sem combinação até a saída"));
+            return (Assert.Single(inicial.Plano.Escolhidas), par);
+        }
+
+        [Fact]
         public void DuasPrumadasDeMesmaRedeSimetricasNaoSeCruzamEDaoMesmoResultadoEmQualquerOrdem()
         {
+            foreach (var (largura, externo) in new[] { (450, 101.6), (450, 110.0), (550, 101.6) })
+                ConferirPrumadasSimetricas(largura, externo, RedeDaPrumada.Esgoto, RedeDaPrumada.Esgoto);
+        }
+
+        [Theory]
+        [InlineData(RedeDaPrumada.Esgoto, RedeDaPrumada.Servico)]
+        [InlineData(RedeDaPrumada.Esgoto, RedeDaPrumada.Gordura)]
+        [InlineData(RedeDaPrumada.Servico, RedeDaPrumada.Gordura)]
+        public void DuasPrumadasDeRedesDistintasComMesmoExternoNaoSeCruzamEmQualquerOrdem(
+            RedeDaPrumada redeEsquerda, RedeDaPrumada redeDireita)
+            => ConferirPrumadasSimetricas(450, 101.6, redeEsquerda, redeDireita);
+
+        private static IReadOnlyList<LocalAnalisado> AnalisarPrumadas(int largura, PrumadaDeEntrada[] lista)
+        {
             var laje = Elemento(CategoriaDoPrisma.Laje, 1, -2400, -200, 2400, 2400, -150, 0);
-            var caminho = Padrao().So(Tipo3, laje,
+            var torre = Padrao().So(Tipo3, laje,
                 Elemento(CategoriaDoPrisma.ParedeEstrutural, 11, -2000, -200, 2000, 0, 0, 2850),
                 Elemento(CategoriaDoPrisma.Forro, 12, -2400, -200, 2400, 2400, 2300, 2350))
-                .So("Cobertura", laje).Caminho(Tipo3);
-            foreach (var (largura, externo) in new[] { (450, 101.6), (450, 110.0), (550, 101.6) })
-            {
-                PrumadaDeEntrada Entrada(int x) => new PrumadaDeEntrada(x.ToString(), RedeDaPrumada.Esgoto,
-                    new Ponto(x, 1200, 0), 100, externo, 1);
-                var esquerda = Entrada(-1500);
-                var direita = Entrada(1500);
-                Assert.Equal(Conferir(largura, esquerda, direita), Conferir(largura, direita, esquerda));
-            }
+                .So("Cobertura", laje);
+            var caminho = lista.Any(p => p.Rede == RedeDaPrumada.Ventilacao)
+                ? torre.So(Tipo2, laje).Com(Tipo2, Peca(TipoDePeca.Bacia, 500, 700, 800, 1100)).Caminho(Tipo2)
+                : torre.Caminho(Tipo3);
+            var pedido = new PedidoDeAnalise(caminho.Analisado.Pavimento, null, null, null, lista,
+                new DimensoesDoShaft(largura, 200), 80, caminho.Analisado.AreasSemShaft, caminho.AreasSemTubo,
+                Array.Empty<RegiaoEmPlanta>(), Array.Empty<ShaftExistente>(), new[] { new Ponto(0, 100, 0) },
+                Array.Empty<string>(), descida: caminho);
+            return AnaliseDeShafts.Executar(pedido, null, default).Locais;
+        }
 
-            Ponto[] Conferir(int largura, params PrumadaDeEntrada[] lista)
+        private static void ConferirPrumadasSimetricas(int largura, double externo,
+            RedeDaPrumada redeEsquerda, RedeDaPrumada redeDireita)
+        {
+            PrumadaDeEntrada Entrada(int x, RedeDaPrumada rede) => new PrumadaDeEntrada(x.ToString(), rede,
+                new Ponto(x, 1200, 0), 100, externo, 1);
+            var esquerda = Entrada(-1500, redeEsquerda);
+            var direita = Entrada(1500, redeDireita);
+            Assert.Equal(Conferir(esquerda, direita), Conferir(direita, esquerda));
+
+            Ponto[] Conferir(params PrumadaDeEntrada[] lista)
             {
-                var pedido = new PedidoDeAnalise(caminho.Analisado.Pavimento, null, null, null, lista,
-                    new DimensoesDoShaft(largura, 200), 80, caminho.Analisado.AreasSemShaft, caminho.AreasSemTubo,
-                    Array.Empty<RegiaoEmPlanta>(), Array.Empty<ShaftExistente>(), new[] { new Ponto(0, 100, 0) },
-                    Array.Empty<string>(), descida: caminho);
-                var locais = AnaliseDeShafts.Executar(pedido, null, default).Locais;
+                var locais = AnalisarPrumadas(largura, lista);
                 Assert.Single(locais, l => l.Local.DoUsuario);
                 Assert.Contains(locais, l => !l.Local.DoUsuario);
                 Assert.All(locais, l =>
                 {
                     Assert.True(l.Viavel);
                     var simulacao = SimulacaoDoDesvio.De(l, lista, 80);
-                    Assert.Equal(2, simulacao.Eixos.Count);
+                    ConferirCorrespondencia(l, lista, simulacao);
+                    ConferirDescida(l, lista);
                     Assert.False(simulacao.TemInterferenciaInterna);
                     Assert.Equal(lista[0].Ponto.X > 0, l.Descida.Tubos[0].Centro.X > l.Descida.Tubos[1].Centro.X);
                 });
                 return locais.Where(l => !l.Local.DoUsuario).SelectMany(l => l.Local.Retangulo).ToArray();
+            }
+        }
+
+        private static void ConferirCorrespondencia(LocalAnalisado local, IReadOnlyList<PrumadaDeEntrada> lista,
+            SimulacaoDoDesvio simulacao)
+        {
+            var entradas = lista.Where(p => p.TemRota).ToArray();
+            var tubos = local.Descida.Tubos.Where(t => t.Rede != RedeDaPrumada.Ventilacao && t.Rede != RedeDaPrumada.Pluvial).ToArray();
+            Assert.Equal(entradas.Length, local.Trecho1.Count);
+            Assert.Equal(entradas.Length, simulacao.Eixos.Count);
+            Assert.Equal(entradas.Length, tubos.Length);
+            for (int i = 0; i < entradas.Length; i++)
+            {
+                var p = entradas[i];
+                var eixo = simulacao.Eixos[i];
+                var rota = local.Trecho1[i].Pontos;
+                Assert.Same(p, eixo.Prumada);
+                Assert.Equal((p.Rede, p.DnDoDesvioMm, p.DiametroExternoDoDesvioMm), (tubos[i].Rede, tubos[i].DnMm, tubos[i].ExternoMm));
+                Assert.Equal((p.Ponto.X, p.Ponto.Y), (rota[0].X, rota[0].Y));
+                Assert.Equal((p.Ponto.X, p.Ponto.Y), (eixo.Pontos[0].X, eixo.Pontos[0].Y));
+                var fim = eixo.Pontos.Last();
+                Assert.Equal(tubos[i].Centro.X, fim.X, 6);
+                Assert.Equal(tubos[i].Centro.Y, fim.Y, 6);
+            }
+        }
+
+        private static DescidaReta ConferirDescida(LocalAnalisado local, PrumadaDeEntrada[] lista)
+        {
+            var shaft = local.Local;
+            var depois = local.Descida;
+            var pedidos = lista.Select(p => new TuboPedido(p.Rede, p.DnDoDesvioMm, p.DiametroExternoDoDesvioMm, false)).ToArray();
+            var antes = DescidaReta.NaMelhorPosicao(shaft, pedidos, shaft.Centro, depois.Caminho);
+            var reconferida = DescidaReta.Conferir(shaft, depois.Tubos, depois.Caminho);
+            Assert.Equal(antes.Tubos.Select(t => t.Centro).OrderBy(c => c.X), depois.Tubos.Select(t => t.Centro).OrderBy(c => c.X));
+            foreach (var descida in new[] { depois, reconferida })
+            {
+                Assert.Equal(antes.Situacao, descida.Situacao);
+                Assert.Equal(antes.Vencidos, descida.Vencidos);
+                Assert.Equal(antes.Pavimento, descida.Pavimento);
+                Assert.Equal(antes.Obstaculo?.Motivo, descida.Obstaculo?.Motivo);
+                Assert.Equal(antes.VentilacaoAte, descida.VentilacaoAte);
+                Assert.Equal(antes.ComprimentoParaTodosMm, descida.ComprimentoParaTodosMm);
+                Assert.Equal(antes.Avisos.Select(a => (a.Motivo, a.Peca, a.Pavimento)),
+                    descida.Avisos.Select(a => (a.Motivo, a.Peca, a.Pavimento)));
+            }
+            return antes;
+        }
+
+        [Theory]
+        [InlineData(125, 140, 140)]
+        [InlineData(100, 101.6, 110)]
+        public void NaoTrocaCentrosQuandoApenasUmDosDiametrosCoincide(int dn, double externoA, double externoB)
+        {
+            foreach (int x in new[] { -1500, 1500 })
+            {
+                var entradas = new[]
+                {
+                    new PrumadaDeEntrada("A", RedeDaPrumada.Esgoto, new Ponto(x, 1200, 0), 100, externoA, 1),
+                    new PrumadaDeEntrada("B", RedeDaPrumada.Servico, new Ponto(-x, 1200, 0), dn, externoB, 1)
+                };
+                var local = Assert.Single(AnalisarPrumadas(450, entradas), l => l.Local.DoUsuario);
+                var antes = ConferirDescida(local, entradas);
+                Assert.Equal(antes.Tubos.Select(t => t.Centro), local.Descida.Tubos.Select(t => t.Centro));
+                ConferirCorrespondencia(local, entradas, local.Simulacao);
+            }
+        }
+
+        [Fact]
+        public void VentilacaoEPluvialConservamSeusCentrosAoPermutarOsDoisEsgotos()
+        {
+            PrumadaDeEntrada Entrada(int x, RedeDaPrumada rede) => new PrumadaDeEntrada(x.ToString(), rede,
+                new Ponto(x, 1200, 0), 100, 101.6, 1);
+            foreach (int x in new[] { -1500, 1500 })
+            {
+                var entradas = new[] { Entrada(x, RedeDaPrumada.Esgoto), Entrada(500, RedeDaPrumada.Ventilacao),
+                    Entrada(-500, RedeDaPrumada.Pluvial), Entrada(-x, RedeDaPrumada.Esgoto) };
+                var local = Assert.Single(AnalisarPrumadas(600, entradas), l => l.Local.DoUsuario);
+                var antes = ConferirDescida(local, entradas);
+                var tubos = local.Descida.Tubos;
+                Assert.Equal(entradas.Select(p => p.Rede), tubos.Select(t => t.Rede));
+                Assert.Equal(antes.Tubos[1].Centro, tubos[1].Centro);
+                Assert.Equal(antes.Tubos[2].Centro, tubos[2].Centro);
+                Assert.Equal(x > 0, tubos[0].Centro.X > tubos[3].Centro.X);
+                ConferirCorrespondencia(local, entradas, local.Simulacao);
             }
         }
 

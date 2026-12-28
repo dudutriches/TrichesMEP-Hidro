@@ -15,6 +15,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private const double QuebraMm = 1.5 * AlturasDoPavimento.CelulaDaGradeMm;
         private static readonly int[] Ajustes = { 0, 1, -1, 2, -2 };
         private static readonly int[] DesviosMm = { 0, -100, 100, -200, 200 };
+        private static readonly int[] SemDesvio = { 0 };
+        private static readonly MesmaGeometria Comparador = new MesmaGeometria();
 
         internal static IEnumerable<IReadOnlyList<Ponto>> Opcoes(EixoDoDesvio original, Ponto a, Ponto b, Ponto face,
             double minima, double recuo)
@@ -25,29 +27,54 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var normal = NormalDaChegada(original.Pontos, a, b, face);
             var alvo = Somar(b, normal, -recuo);
             double chanfro = Math.Max(240, 2.5 * tubo.DnDoDesvioMm);
-            var trecho = (a, alvo, b, recuo, minimoMm);
+            HashSet<IReadOnlyList<Ponto>> emitidas = null;
 
-            foreach (var pontos in Variantes(original, a, b, alvo, recuo))
+            foreach (var pontos in Variantes(original, a, b, alvo, normal, recuo))
             foreach (double referencia in Referencias(pontos, face))
             {
-                var pernas = ExtrairPernas(pontos, referencia, chanfro);
-                int livres = pernas.Count - (recuo > 0 ? 1 : 0);
-                if (livres < 3) continue;
+                var pernas = ExtrairPernas(pontos, referencia, chanfro, recuo > 0, out bool fundiuRecuo);
+                if (pernas.Count < 3) continue;
+                // Quando a reta final já contém o recuo, feche diretamente em b e reserve o comprimento na própria reta.
+                double recuoLivre = fundiuRecuo ? 0 : recuo;
+                int livres = pernas.Count - (recuoLivre > 0 ? 1 : 0);
+                var trecho = (a, fundiuRecuo ? b : alvo, b, recuoLivre, minimoMm, fundiuRecuo ? Math.Max(minimoMm, recuo) : minimoMm);
+                var desvios = livres > 2 ? DesviosMm : SemDesvio;
                 int principal = 0;
                 for (int i = 1; i < livres - 2; i++)
                     if (pernas[i].Mm > pernas[principal].Mm) principal = i;
 
                 // Com recuo o rumo é fixado pela última perna, em esquadro com a face.
-                int ancora = recuo > 0 ? livres : 0;
+                int ancora = recuo > 0 ? pernas.Count - 1 : 0;
                 double rumo = recuo > 0 ? Azimute(normal) : referencia + pernas[0].Octante * Passo;
                 foreach (int ajuste in Ajustes)
                 {
-                    foreach (int desvio in DesviosMm)
+                    foreach (int desvio in desvios)
                         foreach (var rota in FecharCadeia45(pernas, trecho, minima, ancora, rumo + ajuste * Grau,
-                            principal, desvio)) yield return rota;
+                            principal, desvio))
+                        {
+                            // Referências e cortes da grade diferentes podem fechar o mesmo contorno.
+                            emitidas ??= new HashSet<IReadOnlyList<Ponto>>(Comparador);
+                            if (emitidas.Add(rota)) yield return rota;
+                        }
                     if (recuo > 0) break;
                 }
             }
+        }
+
+        private sealed class MesmaGeometria : IEqualityComparer<IReadOnlyList<Ponto>>
+        {
+            private static (double X, double Y, double Z) Chave(Ponto p) => (SemRuido(p.X), SemRuido(p.Y), SemRuido(p.Z));
+
+            public bool Equals(IReadOnlyList<Ponto> a, IReadOnlyList<Ponto> b)
+            {
+                if (a.Count != b.Count) return false;
+                for (int i = 0; i < a.Count; i++)
+                    if (Chave(a[i]) != Chave(b[i])) return false;
+                return true;
+            }
+
+            public int GetHashCode(IReadOnlyList<Ponto> pontos) =>
+                (pontos.Count, Chave(pontos[1]), SemRuido(pontos[pontos.Count - 1].Z)).GetHashCode();
         }
 
         private static Ponto NormalDaChegada(IReadOnlyList<Ponto> pontos, Ponto a, Ponto b, Ponto face)
@@ -60,15 +87,20 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return sentido < 0 ? new Ponto(-normal.X, -normal.Y, 0) : normal;
         }
 
-        private static IEnumerable<List<Ponto>> Variantes(EixoDoDesvio eixo, Ponto a, Ponto b, Ponto alvo, double recuo)
+        private static IEnumerable<List<Ponto>> Variantes(EixoDoDesvio eixo, Ponto a, Ponto b, Ponto alvo, Ponto normal, double recuo)
         {
             var pontos = eixo.Pontos;
             int ultimo = pontos.Count - 2;
             int inicio = Horizontal(a, pontos[1]) < QuebraMm ? 2 : 1;
-            int fim = Horizontal(b, pontos[ultimo]) < Math.Max(QuebraMm, 2 * eixo.RaioDaCurvaMm) ? ultimo - 1 : ultimo;
+            double margemFim = Math.Max(QuebraMm, 2 * eixo.RaioDaCurvaMm);
+            int fim = Horizontal(b, pontos[ultimo]) < margemFim ? ultimo - 1 : ultimo;
+            bool NaRetaFinal(int i) => recuo > 0 && Math.Abs(Cross(Vetor(pontos[i], b), normal)) <= QuebraMm;
+            while (fim > 1 && NaRetaFinal(fim) && Dot(Vetor(pontos[fim], b), normal) < recuo + margemFim) fim--;
+            if (fim > 1 && NaRetaFinal(fim)) fim--;
             for (int de = inicio; de >= 1; de--)
             for (int ate = fim; ate <= ultimo; ate++)
             {
+                if (ate < de) continue;
                 var baseEmPlanta = new List<Ponto> { a };
                 for (int i = de; i <= ate; i++) baseEmPlanta.Add(pontos[i]);
                 baseEmPlanta.Add(alvo);
@@ -92,8 +124,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
             yield return daFace;
         }
 
-        private static List<(int Octante, double Mm)> ExtrairPernas(List<Ponto> pontos, double referencia, double chanfro)
+        private static List<(int Octante, double Mm)> ExtrairPernas(List<Ponto> pontos, double referencia, double chanfro,
+            bool comRecuo, out bool fundiuRecuo)
         {
+            fundiuRecuo = false;
             var pernas = new List<(int Octante, double Mm)>();
             for (int i = 1; i < pontos.Count; i++)
             {
@@ -116,6 +150,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 }
                 if (delta == 0)
                 {
+                    if (comRecuo && i == pontos.Count - 1) fundiuRecuo = true;
                     pernas[pernas.Count - 1] = (anterior.Octante, anterior.Mm + mm);
                     continue;
                 }
@@ -131,10 +166,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
         }
 
         private static IEnumerable<IReadOnlyList<Ponto>> FecharCadeia45(List<(int Octante, double Mm)> pernas,
-            (Ponto Inicio, Ponto Alvo, Ponto Fim, double Recuo, double MinimoMm) trecho, double minima,
+            (Ponto Inicio, Ponto Alvo, Ponto Fim, double Recuo, double MinimoMm, double MinimoFinalMm) trecho, double minima,
             int ancora, double rumo, int principal, int desvio)
         {
-            var (a, alvo, b, recuo, minimoMm) = trecho;
+            var (a, alvo, b, recuo, minimoMm, minimoFinalMm) = trecho;
             var pontos = Montar(minima, out double percurso);
             if (pontos == null) yield break;
             yield return pontos;
@@ -176,7 +211,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 double det = Cross(u, v);
                 double primeiro = Cross(restante, v) / det;
                 double segundo = Cross(u, restante) / det;
-                if (primeiro < minimoMm - Epsilon || segundo < minimoMm - Epsilon) return null;
+                if (primeiro < minimoMm - Epsilon || segundo < minimoFinalMm - Epsilon) return null;
                 vertices.Add(Cotado(Somar(atual, u, primeiro), total + primeiro));
                 total += primeiro + segundo;
                 vertices.Add(Cotado(alvo, total));
