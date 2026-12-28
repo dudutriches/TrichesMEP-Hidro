@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using TrichesMEP.Hidro.Core.Geometria;
+using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 
 namespace TrichesMEP.Hidro.Core.Shafts
 {
@@ -78,15 +79,39 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 (contato.Value ? _curvas : _tubos).Add(contato.Key);
         }
 
-        private static bool Atinge(Prisma parede, Ponto a, Ponto b, double raio)
+        internal static bool Atinge(Prisma prisma, Ponto a, Ponto b, double raio)
         {
             if (a.Z < b.Z) (a, b) = (b, a);
-            double acima = parede.TopoMm + raio, abaixo = parede.FundoMm - raio;
+            double acima = prisma.TopoMm + raio, abaixo = prisma.FundoMm - raio;
             if (b.Z >= acima || a.Z <= abaixo) return false;
-            // Uma parede baixa ao lado da partida não toca o tubo só porque ele desce mais adiante.
+            // Um obstáculo baixo na partida não toca o tubo só porque ele desce mais adiante.
             if (a.Z > acima) a = NaCota(a, b, acima);
             if (b.Z < abaixo) b = NaCota(a, b, abaixo);
-            return parede.Regiao.Cobre(a, b, raio);
+            if (!prisma.Regiao.Cobre(a, b, raio)) return false;
+            if (prisma.Categoria != CategoriaDoPrisma.Piso || a.Z <= prisma.TopoMm && b.Z >= prisma.FundoMm) return true;
+
+            // Perto da quina, aplicar o raio inteiro em Z e de novo em planta superestima o tubo.
+            if (a.Z > prisma.TopoMm)
+            {
+                if (AtingeBorda(prisma.TopoMm)) return true;
+                if (b.Z >= prisma.TopoMm) return prisma.Regiao.Contem(b);
+                a = NaCota(a, b, prisma.TopoMm);
+            }
+            if (b.Z < prisma.FundoMm)
+            {
+                if (AtingeBorda(prisma.FundoMm)) return true;
+                if (a.Z <= prisma.FundoMm) return prisma.Regiao.Contem(a);
+                b = NaCota(a, b, prisma.FundoMm);
+            }
+            return prisma.Regiao.Cobre(a, b, raio);
+
+            bool AtingeBorda(double z)
+            {
+                foreach (var (de, ate) in prisma.Regiao.Lados)
+                    if (InterferenciaSanitaria.DistanciaQuadrada(a, b, new Ponto(de.X, de.Y, z),
+                        new Ponto(ate.X, ate.Y, z)) < raio * raio) return true;
+                return false;
+            }
         }
 
         private static Ponto NaCota(Ponto a, Ponto b, double z)

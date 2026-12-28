@@ -277,9 +277,12 @@ namespace TrichesMEP.Hidro.Core.EstudosPreliminares
                     || !ids.Add((string)row["id"]) || !(row["origem"] is JObject) || !(row["lido"] is JObject) || !(row["adotado"] is JObject))
                     throw new ArgumentException("Há ambiente inválido ou com identidade repetida.");
             foreach (JValue valor in copia.DescendantsAndSelf().OfType<JValue>().Where(v => v.Type == JTokenType.Float || v.Type == JTokenType.Integer))
-                if (!Medida.Finito(Convert.ToDouble(valor.Value, CultureInfo.InvariantCulture)))
+                if (!NumeroFinito(valor))
                     throw new ArgumentException("Há um valor numérico não finito no estudo.");
             return copia;
         }
+
+        private static bool NumeroFinito(JValue valor) =>
+            valor.Value is IConvertible numero && Medida.Finito(numero.ToDouble(CultureInfo.InvariantCulture));
     }
 }

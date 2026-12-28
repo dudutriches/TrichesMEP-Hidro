@@ -437,6 +437,23 @@ namespace TrichesMEP.Hidro.Core.Tests.EstudosPreliminares
         }
 
         [Fact]
+        public void RecusaInteiroAcimaDeUInt64SemVazarInvalidCastException()
+        {
+            var s = new ServicoEstudosPreliminares();
+            JObject estudo = EstudoMinimo();
+            estudo["residuos"]["populacao"] = JToken.Parse("999999999999999999999999999999");
+            string caminho = Arquivo("inteiro.json");
+            File.WriteAllText(caminho, estudo.ToString());
+
+            ResultadoOperacao resultado = s.Executar(new JObject { ["cmd"] = "abrir" }, null, () => caminho);
+            Assert.False(resultado.Ok);
+            Assert.Contains("não finito", resultado.Mensagem);
+            var erro = Assert.Throws<ArgumentException>(() =>
+                s.PrepararMemorial(estudo, ServicoEstudosPreliminares.MemorialIntegrado));
+            Assert.Contains("não finito", erro.Message);
+        }
+
+        [Fact]
         public void NumeroNaoFinitoNaoEntraNoArquivoESelecaoRepetidaNaoFechaEstudo()
         {
             var s = new ServicoEstudosPreliminares(Fontes(Fonte("v1")));

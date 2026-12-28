@@ -121,11 +121,20 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         {
             Ponto u = Diferenca(fimA, inicioA), v = Diferenca(fimB, inicioB), w = Diferenca(inicioA, inicioB);
             double uu = ProdutoEscalar(u, u), vv = ProdutoEscalar(v, v), uv = ProdutoEscalar(u, v), uw = ProdutoEscalar(u, w), vw = ProdutoEscalar(v, w);
-            double det = uu * vv - uv * uv;
-            double s = det > 1e-12 * uu * vv ? Limitar((uv * vw - vv * uw) / det) : 0;
-            double t = (uv * s + vw) / vv;
-            if (t < 0) { t = 0; s = Limitar(-uw / uu); }
-            if (t > 1) { t = 1; s = Limitar((uv - uw) / uu); }
+            double s, t;
+            if (uu <= 1e-24 || vv <= 1e-24)
+            {
+                s = uu <= 1e-24 ? 0 : Limitar(-uw / uu);
+                t = vv <= 1e-24 ? 0 : Limitar(vw / vv);
+            }
+            else
+            {
+                double det = uu * vv - uv * uv;
+                s = det > 1e-12 * uu * vv ? Limitar((uv * vw - vv * uw) / det) : 0;
+                t = (uv * s + vw) / vv;
+                if (t < 0) { t = 0; s = Limitar(-uw / uu); }
+                if (t > 1) { t = 1; s = Limitar((uv - uw) / uu); }
+            }
             var delta = new Ponto(w.X + u.X * s - v.X * t, w.Y + u.Y * s - v.Y * t, w.Z + u.Z * s - v.Z * t);
             return ProdutoEscalar(delta, delta);
         }
