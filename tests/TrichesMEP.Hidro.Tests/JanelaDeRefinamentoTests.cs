@@ -16,8 +16,15 @@ namespace TrichesMEP.Hidro.Tests
     {
         private const BindingFlags Membros = BindingFlags.Instance | BindingFlags.NonPublic;
 
-        // Mesmo caso de ReservaNaLajeTests, com uma viga sob o tanque e uma abertura ao lado.
-        internal static RefinamentoDeShafts Propostas(bool comViga = true)
+        private enum Cenario { Livre, VigaNaSegunda, PrimeiraBloqueada, FaixaLivre }
+
+        internal static RefinamentoDeShafts Propostas(bool comViga = true) =>
+            Planejar(comViga ? Cenario.VigaNaSegunda : Cenario.Livre).Refinar(null, default);
+
+        internal static ResultadoDaAnalise PlanoComBloqueio() => Planejar(Cenario.PrimeiraBloqueada);
+
+        // Mesmo banheiro de ReservaNaLajeTests, variando a posição das vigas.
+        private static ResultadoDaAnalise Planejar(Cenario cenario)
         {
             Ponto[] Retangulo(int x, int y, int u, int v) => new[] {
                 new Ponto(x, y, 0), new Ponto(u, y, 0), new Ponto(u, v, 0), new Ponto(x, v, 0) };
@@ -36,9 +43,17 @@ namespace TrichesMEP.Hidro.Tests
                 elementos.Add(new Prisma("Porta", CategoriaDoPrisma.PortaOuJanela,
                     new RegiaoEmPlanta(Retangulo(200, 0, 900, 150)), z, z + 2100));
             }
-            if (comViga)
-                elementos.Add(new Prisma("Viga", CategoriaDoPrisma.Viga, new RegiaoEmPlanta(Retangulo(0, 1800, 1900, 2700)), 5500, 6000));
-            var tanque = new PecaLida(TipoDePeca.Tanque, new RegiaoEmPlanta(Retangulo(1300, 2110, 1500, 2310)), 9000, 9800, "Tanque");
+            void Viga(string nome, int y, int u, int v, int z) => elementos.Add(new Prisma(nome, CategoriaDoPrisma.Viga,
+                new RegiaoEmPlanta(Retangulo(0, y, u, v)), z - 500, z));
+            if (cenario == Cenario.VigaNaSegunda) Viga("Viga", 1800, 1900, 2700, 6000);
+            if (cenario == Cenario.PrimeiraBloqueada) Viga("Viga 98", 0, 3200, 3300, 9000);
+            if (cenario == Cenario.FaixaLivre)
+            {
+                Viga("Viga 98", 0, 1900, 850, 9000);
+                Viga("Viga 99", 1800, 1900, 2700, 9000);
+            }
+            var posicao = cenario == Cenario.FaixaLivre ? Retangulo(850, 1250, 1050, 1450) : Retangulo(1300, 2110, 1500, 2310);
+            var tanque = new PecaLida(TipoDePeca.Tanque, new RegiaoEmPlanta(posicao), 9000, 9800, "Tanque");
             var areas = Array.Empty<RegiaoEmPlanta>();
             PavimentoDaDescida Andar(int z) => new PavimentoDaDescida($"Andar {z}", new PavimentoLido(z, z + 3000, elementos),
                 areas, areas, z == 9000 ? new[] { tanque } : Array.Empty<PecaLida>());
@@ -48,7 +63,7 @@ namespace TrichesMEP.Hidro.Tests
                 Array.Empty<ShaftExistente>(), Array.Empty<Ponto>(), new AlturasInformadas(2500, null, false, false),
                 Array.Empty<string>(), Array.Empty<string>());
             var existentes = caminho.Pavimentos.Select(_ => (IReadOnlyList<ShaftExistente>)Array.Empty<ShaftExistente>()).ToArray();
-            return new SessaoDeTransicoes().Planejar(pedido, existentes, null, 80, null, default).Refinar(null, default);
+            return new SessaoDeTransicoes().Planejar(pedido, existentes, null, 80, null, default);
         }
 
         private static IEnumerable<DependencyObject> Controles(DependencyObject raiz)
@@ -57,6 +72,52 @@ namespace TrichesMEP.Hidro.Tests
             foreach (var filho in LogicalTreeHelper.GetChildren(raiz).OfType<DependencyObject>())
                 foreach (var item in Controles(filho)) yield return item;
         }
+
+        [Fact]
+        public void BuscaSemSaidaMostraOsAvisosEAClassificacaoSemOferecerAplicacao() => ThreadSta.EmSta(() =>
+        {
+            var plano = PlanoComBloqueio();
+            var busca = plano.BuscarAlternativas(null, default);
+            Assert.Empty(busca.Alteracoes);
+            Assert.NotEmpty(busca.AvisosDaBusca);
+            var tipo = Repositorio.Produto("TrichesMEP.Hidro").GetType("TrichesMEP.Hidro.Janelas.JanelaDeRefinamento", true);
+            var janela = (Window)Activator.CreateInstance(tipo, Membros, null, new object[] { busca, plano }, null);
+            var controles = Controles(janela).ToList();
+            Assert.Equal("Buscar alternativas", janela.Title);
+            var avisos = Assert.Single(controles.OfType<StackPanel>(), p => AutomationProperties.GetAutomationId(p) == "AvisosDaBusca");
+            Assert.Equal(busca.AvisosDaBusca, avisos.Children.Cast<TextBlock>().Select(t => t.Text));
+            var conferir = Assert.Single(controles.OfType<Expander>(), e => AutomationProperties.GetAutomationId(e) == "ClassificacaoDaSelecao");
+            Assert.True(conferir.IsExpanded);
+            Assert.Equal("Fechar", Assert.Single(controles.OfType<Button>()).Content);
+            Assert.Null(tipo.GetProperty("Escolhido", Membros).GetValue(janela));
+            janela.Close();
+        });
+
+        [Fact]
+        public void AlternativaSoEntraNaPreviaAoMarcarESuaAceitacaoPodeSerRevista() => ThreadSta.EmSta(() =>
+        {
+            var plano = Planejar(Cenario.FaixaLivre);
+            var busca = plano.BuscarAlternativas(null, default);
+            var alternativa = Assert.Single(busca.Alteracoes, a => a.RecuperaDescida);
+            var aceito = busca.Aplicar(new[] { alternativa });
+            var tipo = Repositorio.Produto("TrichesMEP.Hidro").GetType("TrichesMEP.Hidro.Janelas.JanelaDeRefinamento", true);
+            foreach (var atual in new[] { plano, aceito })
+            {
+                var janela = (Window)Activator.CreateInstance(tipo, Membros, null, new object[] { busca, atual }, null);
+                var controles = Controles(janela).ToList();
+                var caixa = controles.OfType<CheckBox>().First();
+                Assert.Equal("AlternativaDeDescida", AutomationProperties.GetAutomationId(caixa));
+                Assert.Contains(alternativa.Nome, AutomationProperties.GetName(caixa));
+                Assert.Equal(atual == aceito, caixa.IsChecked);
+                var aplicar = Assert.Single(controles.OfType<Button>(), b => b.IsDefault);
+                Assert.False(aplicar.IsEnabled);
+                caixa.IsChecked = atual == plano;
+                Assert.True(aplicar.IsEnabled);
+                Assert.Null(tipo.GetProperty("Escolhido", Membros).GetValue(janela));
+                Assert.Empty(plano.AlteracoesAceitas);
+                janela.Close();
+            }
+        });
 
         [Fact]
         public void SoDescidaRetaAbreAClassificacaoSemOferecerAjustes() => ThreadSta.EmSta(() =>

@@ -48,6 +48,15 @@ Para limitar o tempo de cálculo, a busca conserva até 96 combinações parciai
 
 Se o modelo ou os dados da análise mudarem, analise de novo. Após inserir uma reserva, faça nova análise antes de refinar. Ao levar uma sugestão para outra planta, o cálculo respeita a escolha de manter o traçado inicial ou revalida a montagem aceita na nova leitura.
 
+### Buscar alternativas
+
+Se uma posição principal não passa da primeira laje, use **Buscar alternativas** depois de planejar as transições e antes de inserir. A busca usa a leitura do plano. Ela mantém as escolhas de refinamento que você já aplicou e apresenta as novas propostas desmarcadas no início da lista.
+
+1. Compare o impedimento original, o novo apoio, as dimensões e a distância em planta até cada aparelho. A busca considera posições ao longo das paredes, enchimentos de pilares e recuos, com prioridade para descidas retas. Para um grupo de dois tipos de aparelho, também pode propor duas reservas quando ambas chegam retas à saída. As duas entram ou saem juntas.
+2. Se for preciso desviar, o cálculo testa até duas faces por grupo e até oito opções de montagem por face. Verifica posições dos tubos, espaço para bolsas, curvas e conflitos com as rotas iniciais e refinadas. Uma posição sem proposta continua bloqueada. O resultado informa o que foi testado e não garante que outras soluções sejam impossíveis.
+3. Marque uma alternativa para ver a classificação atualizada. Confira a parede e a passagem do ramal quando a reserva ficar no ambiente vizinho. As distâncias indicam a proximidade em planta, sem calcular o percurso completo ou a queda do ramal. Confirme também acesso, interferências com a marcenaria e aberturas com a estrutura.
+4. Use **Aplicar seleção** para atualizar a lista. A posição anterior fica disponível para comparação. Para desfazer só uma substituição, reabra a comparação, desmarque a proposta e aplique novamente.
+
 ### Compatibilização da seleção
 
 Em **Refinar soluções**, abra **Compatibilização da seleção**. A lista acompanha as caixas marcadas, inclusive quando você mantém uma posição original. Confira também os desvios sem proposta de melhoria. A troca de seleção reaproveita a conferência já calculada.

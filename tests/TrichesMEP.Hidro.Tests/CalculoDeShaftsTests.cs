@@ -43,6 +43,39 @@ namespace TrichesMEP.Hidro.Tests
         });
 
         [Fact]
+        public void BuscaPreservaOPlanoEAbreAComparacaoSoComAVoltaValida() => NaJanela(ensaio =>
+        {
+            var plano = JanelaDeRefinamentoDeShaftsTests.PlanoComBloqueio();
+            Assert.True(ensaio.Calcular((_, __) => plano));
+            ensaio.EsperarAVolta();
+            var voltas = new List<(RefinamentoDeShafts Estudo, Thread Thread)>();
+            void Buscar() => ensaio.Chamar("Refinar", plano, true, new Action<RefinamentoDeShafts>(
+                estudo => voltas.Add((estudo, Thread.CurrentThread))));
+
+            Buscar();
+            Assert.Contains("Buscando alternativas…", ensaio.Textos);
+            Assert.True(ensaio.CancelarLigado);
+            ensaio.Chamar("Cancelar");
+            ensaio.EsperarAVolta();
+            Assert.True(ensaio.Estado.PodeInserir);
+            Assert.Empty(voltas);
+
+            Buscar();
+            ensaio.EsperarAVolta();
+            var (busca, thread) = Assert.Single(voltas);
+            Assert.Same(Thread.CurrentThread, thread);
+            Assert.Same(plano, busca.Original);
+            Assert.NotEmpty(busca.AvisosDaBusca);
+
+            Buscar();
+            ensaio.Estado.Mudou();
+            ensaio.EsperarAVolta();
+            Assert.Equal(FaseDaAnalise.Desatualizada, ensaio.Estado.Fase);
+            Assert.Single(voltas);
+            Assert.Same(plano, Assert.Single(ensaio.Guardados).Resultado);
+        });
+
+        [Fact]
         public void MudancaNoMeioDoCalculoMostraOResultadoJaDesatualizado() => NaJanela(ensaio =>
         {
             ensaio.Iniciar(Aceito());

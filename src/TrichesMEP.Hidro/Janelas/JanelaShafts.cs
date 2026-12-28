@@ -16,7 +16,7 @@ namespace TrichesMEP.Hidro.Janelas
         SelecionarPrumadas, AdicionarPonto, LimparPrumadas,
         SelecionarSemShaft, LimparSemShaft, SelecionarSemTubo, LimparSemTubo, SelecionarDestino, LimparDestino,
         LerAlturas, Analisar, CancelarCalculo, MeuPonto, LimparPontos, Inserir, Fechar, ClicarAparelho, LimparAparelhos,
-        LevarParaATransicao, Refinar
+        LevarParaATransicao, Refinar, BuscarAlternativas
     }
 
     /// <summary>A janela do Analisar Shafts, ao lado da planta e sem bloquear o Revit. Não chama o Revit: mostra o que recebe,
@@ -34,12 +34,13 @@ namespace TrichesMEP.Hidro.Janelas
         private readonly DetalhesDoResultado _detalhes;
         private readonly ScrollViewer _rolagemDosDetalhes;
         private readonly RowDefinition _alturaDaLista = new RowDefinition(), _alturaDosDetalhes = new RowDefinition();
-        private readonly Button _inserir, _levar, _refinar;
+        private readonly Button _inserir, _levar, _refinar, _buscar;
         private readonly TextBlock _nota = BlocoDeTexto.Nota();
         private ResultadoDaAnalise _resultado;
         private LocalAnalisado _selecionado;
         private int _pontos;
         private bool _encerrando;
+        internal bool BuscandoAlternativas { private get; set; }
 
         internal JanelaShafts(IntPtr dono, EstadoDeShafts estado)
         {
@@ -74,11 +75,19 @@ namespace TrichesMEP.Hidro.Janelas
             ToolTipService.SetShowOnDisabled(_levar, true);
             _inserir = new Button { Margin = new Thickness(0, 0, 8, 0) };
             _inserir.Click += (_, __) => Pedir(AcaoDaJanelaShafts.Inserir);
-            _refinar = GrupoDeEscolha.BotaoPequeno("Refinar soluções", () => Pedir(AcaoDaJanelaShafts.Refinar));
+            Button BotaoDeEstudo(string titulo, AcaoDaJanelaShafts acao, string ajuda)
+            {
+                var botao = GrupoDeEscolha.BotaoPequeno(titulo, () => Pedir(acao));
+                botao.ToolTip = ajuda;
+                AutomationProperties.SetHelpText(botao, ajuda);
+                return botao;
+            }
+            _refinar = BotaoDeEstudo("Refinar soluções", AcaoDaJanelaShafts.Refinar,
+                "Compare reservas, bolsas e curvas. Escolha as alterações antes de inserir os shafts.");
             _refinar.Margin = new Thickness(0, 0, 10, 0);
-            _refinar.VerticalAlignment = VerticalAlignment.Center;
-            _refinar.ToolTip = "Compare reservas, bolsas e curvas. Escolha as alterações antes de inserir os shafts.";
-            AutomationProperties.SetHelpText(_refinar, (string)_refinar.ToolTip);
+            _buscar = BotaoDeEstudo("Buscar alternativas", AcaoDaJanelaShafts.BuscarAlternativas,
+                "Procure outros locais para os shafts com descida bloqueada na primeira laje. Compare antes de aplicar.");
+            _buscar.Margin = new Thickness(0, 4, 10, 0);
             Content = Montar();
             MostrarEstado();
 
@@ -175,9 +184,13 @@ namespace TrichesMEP.Hidro.Janelas
                     "A rota é um estudo: as curvas e as conexões se conferem no lançamento.";
             _barra.Mostrar(_estado, _ajustes.MotivoParaNaoAnalisar, Situacao(marcados), _pontos, !faltaInserir);
             _inserir.Content = $"Inserir marcados ({marcados})";
-            bool podeRefinar = _resultado?.PodeRefinar == true;
-            _refinar.Visibility = podeRefinar ? Visibility.Visible : Visibility.Collapsed;
-            BotoesDasJanelas.Ligar(_refinar, podeRefinar && _estado.PodeInserir, _lista);
+            void MostrarEstudo(Button botao, bool disponivel)
+            {
+                botao.Visibility = disponivel ? Visibility.Visible : Visibility.Collapsed;
+                BotoesDasJanelas.Ligar(botao, disponivel && _estado.PodeInserir, _lista);
+            }
+            MostrarEstudo(_refinar, _resultado?.PodeRefinar == true);
+            MostrarEstudo(_buscar, _resultado?.PodeBuscarAlternativas == true);
             BotoesDasJanelas.Ligar(_inserir, _estado.PodeInserir && marcados > 0, _lista);
             _inserir.Style = faltaInserir ? BotoesDasJanelas.Primario : BotoesDasJanelas.Secundario;
             LigarTransicao();
@@ -263,7 +276,8 @@ namespace TrichesMEP.Hidro.Janelas
 
         private string Situacao(int marcados) => _estado.Fase switch
         {
-            FaseDaAnalise.Calculando => _estado.Refinando ? "Refinando soluções…" : "Calculando…",
+            FaseDaAnalise.Calculando when _estado.Refinando => BuscandoAlternativas ? "Buscando alternativas…" : "Refinando soluções…",
+            FaseDaAnalise.Calculando => "Calculando…",
             FaseDaAnalise.Cancelando => "Cancelando…",
             FaseDaAnalise.Desatualizada => "O modelo ou uma escolha mudou. Analise de novo antes de inserir.",
             // As marcas também: quem marca com o Espaço só ouve o que muda aqui.
@@ -304,7 +318,10 @@ namespace TrichesMEP.Hidro.Janelas
             botoes.Children.Add(fechar);
             var rodape = new StackPanel();
             var estudo = new DockPanel();
-            estudo.Children.Add(_refinar);
+            var acoes = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            acoes.Children.Add(_refinar);
+            acoes.Children.Add(_buscar);
+            estudo.Children.Add(acoes);
             estudo.Children.Add(_nota);
             rodape.Children.Add(estudo);
             rodape.Children.Add(botoes);

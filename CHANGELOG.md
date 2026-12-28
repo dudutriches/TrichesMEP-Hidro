@@ -6,6 +6,8 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 ### Adicionado
 
+- Em **Analisar Shafts**, use **Buscar alternativas** para comparar outras posições quando uma prumada não passa da primeira laje. Confira a distância até cada aparelho, a necessidade de desvio e os avisos antes de aceitar. As escolhas anteriores de refinamento são preservadas e cada mudança pode ser desfeita.
+
 - **Refinar soluções** é uma etapa opcional depois de **Planejar transições do pavimento**. Compare as propostas, aplique só as escolhidas e reveja a seleção antes de inserir os shafts. Mudanças que dependem uma da outra aparecem juntas.
 - **Refinar soluções** classifica as posições principais como **Compatível**, **Compatibilizar**, **Revisar** ou **Inviável**. A contagem e os motivos acompanham a seleção. Consulte os detalhes técnicos e as propostas disponíveis antes de aplicar.
 - Em **Refinar soluções**, a compatibilização verifica lajes e possíveis capas, travessias de paredes, bancadas, boxes e folga de montagem. O cálculo testa outras posições de tubos para afastar as curvas das paredes. A lista de pendências acompanha a seleção.

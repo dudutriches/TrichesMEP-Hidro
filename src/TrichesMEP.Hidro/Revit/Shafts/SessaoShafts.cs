@@ -164,7 +164,8 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             {
                 case AcaoDaJanelaShafts.LerAlturas: _pedidos.Ler(); break;
                 case AcaoDaJanelaShafts.Analisar: Analisar(); break;
-                case AcaoDaJanelaShafts.Refinar: Refinar(); break;
+                case AcaoDaJanelaShafts.Refinar: Refinar(buscar: false); break;
+                case AcaoDaJanelaShafts.BuscarAlternativas: Refinar(buscar: true); break;
                 case AcaoDaJanelaShafts.MeuPonto: if (Escolher(acao)) Analisar(); break;
                 case AcaoDaJanelaShafts.Inserir: _insercao.Inserir(); break;
                 case AcaoDaJanelaShafts.LevarParaATransicao: LevarParaATransicao(); break;
@@ -188,15 +189,16 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             _calculo.Iniciar(conta, resultado => _insercao.Analise = new Analise(prumadas, resultado, analisado, abaixo, plantas));
         }
 
-        private void Refinar()
+        private void Refinar(bool buscar)
         {
             var analise = _insercao.Analise;
-            if (!_estado.PodeInserir || analise?.Resultado.PodeRefinar != true || !_insercao.ConferirAnalise())
+            bool? disponivel = buscar ? analise?.Resultado.PodeBuscarAlternativas : analise?.Resultado.PodeRefinar;
+            if (!_estado.PodeInserir || disponivel != true || !_insercao.ConferirAnalise())
             {
                 _estado.Mudou();
                 throw new InvalidOperationException(TextoDeShafts.AnaliseDesatualizada);
             }
-            _calculo.Refinar(analise.Resultado, propostas =>
+            _calculo.Refinar(analise.Resultado, buscar, propostas =>
             {
                 if (_fechando || _descartada || _insercao.Analise != analise) return;
                 var janela = new JanelaDeRefinamento(propostas, analise.Resultado) { Owner = _janela };
