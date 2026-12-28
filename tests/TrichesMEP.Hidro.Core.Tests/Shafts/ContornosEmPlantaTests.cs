@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.Shafts;
 using Xunit;
@@ -17,6 +18,23 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
         private static Ponto[] Contorno(params (double X, double Y)[] vertices) =>
             vertices.Select(v => new Ponto(v.X, v.Y, 0)).ToArray();
+
+        [Fact]
+        public void EnvoltoriaNaoDuplicaVerticesExtremosNemPontosRepetidos()
+        {
+            var metodo = typeof(ContornosEmPlanta).GetMethod("Envoltoria", BindingFlags.Static | BindingFlags.NonPublic);
+            List<Ponto> Envoltoria(params Ponto[] pontos) => (List<Ponto>)metodo.Invoke(null, new object[] { pontos });
+            var quadrado = Contorno((0, 0), (10, 0), (10, 10), (0, 10));
+            var casco = Envoltoria(quadrado.Concat(Contorno((0, 0), (10, 10), (5, 5), (10, 0))).ToArray());
+            Assert.Equal(quadrado, casco);
+            var lados = typeof(RegiaoEmPlanta).GetProperty("Lados", BindingFlags.Instance | BindingFlags.NonPublic);
+            var arestas = (IEnumerable<(Ponto De, Ponto Ate)>)lados.GetValue(new RegiaoEmPlanta(casco));
+            Assert.All(arestas, l => Assert.NotEqual(l.De, l.Ate));
+            Assert.Equal(Contorno((0, 0), (10, 10)), Envoltoria(Contorno((10, 10), (0, 0), (5, 5))));
+            Assert.Single(Envoltoria(Contorno((1, 1), (1, 1), (1, 1))));
+            Assert.Single(Envoltoria(new Ponto(1, 1, 0), new Ponto(1, 1, 10)));
+            Assert.Empty(Envoltoria());
+        }
 
         private static Ponto[] Circulo(double raioMm, int lados, double centroMm = 0) => Enumerable.Range(0, lados)
             .Select(i => 2 * Math.PI * i / lados)

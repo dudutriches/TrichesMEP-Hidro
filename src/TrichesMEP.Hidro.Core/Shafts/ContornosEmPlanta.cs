@@ -76,7 +76,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// carro tem milhares de pontos e de arestas.</summary>
         internal static List<Ponto> Envoltoria(IEnumerable<Ponto> pontos)
         {
-            List<Ponto> ordenados = pontos.OrderBy(p => p.X).ThenBy(p => p.Y).ToList();
+            var vistos = new HashSet<(double X, double Y)>();
+            var ordenados = pontos.Where(p => vistos.Add((p.X, p.Y))).OrderBy(p => p.X).ThenBy(p => p.Y).ToList();
+            if (ordenados.Count < 2) return ordenados;
             var cantos = new List<Ponto>();
             // Na ida, o lado de baixo; na volta, o de cima.
             foreach (IEnumerable<Ponto> sentido in new[] { ordenados, Enumerable.Reverse(ordenados) })
@@ -90,6 +92,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     while (cantos.Count >= antesDoLado + 2 && !ViraNoUltimo(ponto)) cantos.RemoveAt(cantos.Count - 1);
                     cantos.Add(ponto);
                 }
+                cantos.RemoveAt(cantos.Count - 1);
             }
             return cantos;
         }
