@@ -17,6 +17,36 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             (T)typeof(T).GetConstructors(BindingFlags.NonPublic | BindingFlags.Instance).Single().Invoke(valores);
 
         [Fact]
+        public void DistanciaQuadradaETemChoqueTratamSegmentosDegeneradosSemNaN()
+        {
+            var tipo = typeof(TrechoSanitario);
+            var geometria = tipo.Assembly.GetType(tipo.Namespace + ".InterferenciaSanitaria", true);
+            const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
+            var distancia = geometria.GetMethod("DistanciaQuadrada", flags);
+            var choque = geometria.GetMethod("TemChoque", flags);
+            TrechoSanitario Trecho(Ponto a, Ponto b, int id) =>
+                Criar<TrechoSanitario>(a, b, 100.0, 8.0, TipoTrechoSanitario.Esgoto, id);
+            var longo = Trecho(P(0, 0), P(500, 0), 1);
+            var meio = Trecho(P(250, 0), P(250, 0), 2);
+
+            void Conferir(TrechoSanitario a, TrechoSanitario b, double esperada, bool colidem)
+            {
+                foreach (var (x, y) in new[] { (a, b), (b, a) })
+                {
+                    var pontos = new object[] { x.InicioMm, x.FimMm, y.InicioMm, y.FimMm };
+                    Assert.Equal(esperada, (double)distancia.Invoke(null, pontos), 8);
+                    Assert.Equal(colidem, (bool)choque.Invoke(null, new object[] { new[] { x, y }, 0 }));
+                }
+            }
+
+            Conferir(longo, meio, 0, true);
+            Conferir(meio, Trecho(P(250, 0), P(250, 0), 3), 0, true);
+            Conferir(longo, Trecho(P(520, 0), P(520, 0), 2), 400, true);
+            Conferir(longo, Trecho(P(-500, 0), P(-500, 0), 2), 250000, false);
+            Conferir(longo, Trecho(P(250, 3, 4), P(250, 3, 4 + 1e-13), 2), 25, true);
+        }
+
+        [Fact]
         public void MetodosDeVentilacaoMantemRecusaDeListaNula()
         {
             Assert.Throws<ArgumentNullException>(() => PlanejadorSanitario.ConferirTomadas(null));
