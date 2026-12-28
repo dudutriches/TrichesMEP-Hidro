@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.Serialization;
 using TrichesMEP.Hidro.Core.Geometria;
 using Xunit;
 
@@ -43,6 +44,53 @@ namespace TrichesMEP.Hidro.Tests
             bool Dentro(int x,int y) => (bool)Metodo("ColetorLayoutSanitario","ContemXY").Invoke(null,
                 new object[]{loops,new Ponto(x,y,1000)});
             Assert.True(Dentro(14000,15000)); Assert.False(Dentro(12500,12500)); Assert.False(Dentro(9000,9000));
+        }
+
+        [Fact]
+        public void ColetorLayoutSanitarioPercorreVinculosAninhadosSemQuebrarChaveDeParede()
+        {
+            const string nome = "ColetorLayoutSanitario";
+            const BindingFlags interno = BindingFlags.Instance | BindingFlags.NonPublic;
+            var tipo = Metodo(nome, "ContemXY").DeclaringType;
+            var fonte = tipo.GetNestedType("Fonte", BindingFlags.NonPublic);
+            Assert.NotNull(tipo.GetMethod("ColetarVinculos", interno));
+            Assert.NotNull(Metodo(nome, "FaseNoVinculo"));
+            Assert.NotNull(tipo.GetMethod("AtivoNoPai", interno));
+
+            var host = Activator.CreateInstance(fonte, true);
+            var pai = Activator.CreateInstance(fonte, true);
+            var filho = Activator.CreateInstance(fonte, true);
+            FieldInfo Campo(string campo) => fonte.GetField(campo, interno);
+            // Só a identidade importa. Não chamar a API nativa nos objetos sem documento aberto.
+            object Identidade(string campo)
+            {
+                var objeto = FormatterServices.GetUninitializedObject(Campo(campo).FieldType);
+                GC.SuppressFinalize(objeto);
+                return objeto;
+            }
+            var doc = Identidade("Doc");
+            Campo("Doc").SetValue(host, doc);
+            bool Ciclo() => (bool)Metodo(nome, "JaNoCaminho").Invoke(null, new[] { pai, doc });
+            Assert.False(Ciclo());
+            Campo("Pai").SetValue(pai, host);
+            Campo("Pai").SetValue(filho, pai);
+            Assert.True(Ciclo());
+
+            string Chave(object origem, string id) =>
+                (string)Metodo(nome, "ChaveVinculo").Invoke(null, new[] { origem, id });
+            Campo("Chave").SetValue(host, "host");
+            Campo("Chave").SetValue(pai, Chave(host, "federado"));
+            Assert.Equal("federado/arquitetura", Chave(pai, "arquitetura"));
+
+            var coletor = FormatterServices.GetUninitializedObject(tipo);
+            bool Ativa(object f) => (bool)tipo.GetMethod("FonteAtiva", interno).Invoke(coletor, new[] { f });
+            Assert.False(Ativa(host));
+            var fase = Identidade("Fase");
+            Campo("Fase").SetValue(pai, fase);
+            Campo("Fase").SetValue(filho, fase);
+            Assert.False(Ativa(filho));
+            Campo("Fase").SetValue(host, fase);
+            Assert.True(Ativa(host));
         }
 
         [Theory]

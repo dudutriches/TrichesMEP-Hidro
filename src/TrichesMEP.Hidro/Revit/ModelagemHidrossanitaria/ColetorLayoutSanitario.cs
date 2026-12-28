@@ -12,6 +12,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
     {
         private sealed class Fonte
         {
+            internal Fonte Pai;
             internal Document Doc;
             internal Transform ParaHost;
             internal Phase Fase;
@@ -25,7 +26,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private readonly Dictionary<string, int> _idsVinculados = new Dictionary<string, int>();
         private readonly List<string> _motivos = new List<string>();
         private readonly HashSet<int> _opcoes = new HashSet<int>();
-        private readonly bool _haVinculoDescarregado;
+        private bool _haVinculoDescarregado;
 
         internal ColetorLayoutSanitario(Document doc)
         {
@@ -33,21 +34,40 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             var fase = doc.ActiveView?.get_Parameter(BuiltInParameter.VIEW_PHASE)?.AsElementId();
             _fontes.Add(new Fonte { Doc = doc, ParaHost = Transform.Identity, Chave = "host",
                 Fase = (fase == null ? null : doc.GetElement(fase) as Phase) ?? UltimaSeUnica(doc) });
-            using (var coletor = new FilteredElementCollector(doc))
+            ColetarVinculos(_fontes[0]);
+        }
+
+        private void ColetarVinculos(Fonte pai)
+        {
+            using (var coletor = new FilteredElementCollector(pai.Doc))
             foreach (var link in coletor.OfClass(typeof(RevitLinkInstance)).Cast<RevitLinkInstance>())
             {
+                var tipo = pai.Doc.GetElement(link.GetTypeId()) as RevitLinkType;
+                if (pai.Pai != null && tipo?.AttachmentType == AttachmentType.Overlay) continue;
                 var vinculo = link.GetLinkDocument();
                 if (vinculo == null) { _haVinculoDescarregado = true; continue; }
-                ElementId faseLink = null;
-                try
-                {
-                    if (fase != null && doc.GetElement(link.GetTypeId()) is RevitLinkType tipo)
-                        tipo.GetPhaseMap().TryGetValue(fase, out faseLink);
-                }
-                catch (Autodesk.Revit.Exceptions.InvalidOperationException) { /* Vínculo sem mapa de fases. */ }
-                _fontes.Add(new Fonte { Doc = vinculo, ParaHost = link.GetTotalTransform(), Chave = link.UniqueId,
-                    Link = link, Fase = (faseLink == null ? null : vinculo.GetElement(faseLink) as Phase) ?? UltimaSeUnica(vinculo) });
+                if (JaNoCaminho(pai, vinculo)) continue;
+                var fonte = new Fonte { Pai = pai, Link = link, Doc = vinculo, Chave = ChaveVinculo(pai, link.UniqueId),
+                    ParaHost = pai.ParaHost.Multiply(link.GetTotalTransform()), Fase = FaseNoVinculo(tipo, pai.Fase, vinculo) };
+                _fontes.Add(fonte);
+                ColetarVinculos(fonte);
             }
+        }
+
+        private static bool JaNoCaminho(Fonte fonte, Document documento)
+        {
+            for (var f = fonte; f != null; f = f.Pai)
+                if (Equals(f.Doc, documento)) return true;
+            return false;
+        }
+
+        private static Phase FaseNoVinculo(RevitLinkType tipo, Phase fase, Document vinculo)
+        {
+            ElementId faseLink = null;
+            if (fase != null && tipo != null)
+                try { tipo.GetPhaseMap().TryGetValue(fase.Id, out faseLink); }
+                catch (Autodesk.Revit.Exceptions.InvalidOperationException) { /* Vínculo sem mapa de fases. */ }
+            return (faseLink == null ? null : vinculo.GetElement(faseLink) as Phase) ?? UltimaSeUnica(vinculo);
         }
 
         private static Phase UltimaSeUnica(Document doc) => doc.Phases.Size == 1 ? doc.Phases.get_Item(0) : null;
@@ -92,14 +112,14 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             var face = f.HostFace;
             if (face != null && fonte.Doc.GetElement(face.ElementId) is RevitLinkInstance link &&
                 face.LinkedElementId != ElementId.InvalidElementId && Parede(link.GetLinkDocument()?.GetElement(face.LinkedElementId)))
-                g.ParedeHospedeiraId = Identidade(ChaveVinculo(fonte, link), face.LinkedElementId);
+                g.ParedeHospedeiraId = Identidade(ChaveVinculo(fonte, link.UniqueId), face.LinkedElementId);
             else if (Parede(f.Host))
                 g.ParedeHospedeiraId = Identidade(fonte.Chave, f.Host.Id);
             return g;
         }
 
-        private static string ChaveVinculo(Fonte fonte, RevitLinkInstance link) =>
-            fonte.Link == null ? link.UniqueId : fonte.Chave + "/" + link.UniqueId;
+        private static string ChaveVinculo(Fonte fonte, string id) =>
+            fonte.Pai == null ? id : fonte.Chave + "/" + id;
 
         internal static Level NivelDaPeca(FamilyInstance p)
         {
@@ -134,6 +154,19 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             return estado == ElementOnPhaseStatus.New || estado == ElementOnPhaseStatus.Existing;
         }
 
+        private bool FonteAtiva(Fonte fonte)
+        {
+            if (fonte.Fase == null) return false;
+            return fonte.Pai == null || FonteAtiva(fonte.Pai) && AtivoNoPai(fonte);
+        }
+
+        private bool AtivoNoPai(Fonte fonte)
+        {
+            if (fonte.Pai.Pai == null) return Ativo(fonte.Link, fonte.Pai);
+            // As opções selecionadas no host não identificam opções dentro de outro documento.
+            return fonte.Link.DesignOption?.IsPrimary != false && LeituraDeVinculos.NaFase(fonte.Link, fonte.Pai.Fase.Id);
+        }
+
         private AmbienteImplantacao EncontrarAmbiente(FamilyInstance f, Fonte origem, Ponto centro)
         {
             var baseHost = centro.EmPes();
@@ -152,7 +185,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             sondas.Add(baseHost + XYZ.BasisZ * (150 / Medida.MmPorPe));
             sondas.Add(baseHost);
             var opcoes = new List<AmbienteImplantacao>();
-            foreach (var fonte in _fontes.Where(s => s.Fase != null && (s.Link == null || Ativo(s.Link, _fontes[0]))))
+            foreach (var fonte in _fontes.Where(FonteAtiva))
             {
                 var inversa = fonte.ParaHost.Inverse;
                 foreach (var amostra in sondas)
@@ -184,7 +217,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 return null;
             }
             if (sondaHost == null) return null;
-            foreach (var fonte in _fontes.Where(s => s.Fase != null && (s.Link == null || Ativo(s.Link, _fontes[0]))))
+            foreach (var fonte in _fontes.Where(FonteAtiva))
             {
                 var recinto = RecintoEntreParedes.Ler(fonte.Doc, fonte.ParaHost, sondaHost.EmMm(), pisoHost.EmMm(), fonte.Chave,
                     e => Ativo(e, fonte), eid => Identidade(fonte.Chave, eid));
@@ -330,7 +363,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                         if (Parede(dono)) parede = Identidade(fonte.Chave, dono.Id);
                         else if (dono is RevitLinkInstance link && segmento.LinkElementId != ElementId.InvalidElementId &&
                             Parede(link.GetLinkDocument()?.GetElement(segmento.LinkElementId)))
-                            parede = Identidade(ChaveVinculo(fonte, link), segmento.LinkElementId);
+                            parede = Identidade(ChaveVinculo(fonte, link.UniqueId), segmento.LinkElementId);
                         using (var curva = segmento.GetCurve())
                         {
                             var amostras = curva.Tessellate().Select(p => fonte.ParaHost.OfPoint(p).EmMm()).ToList();
@@ -358,7 +391,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private void LerVizinhos(AmbienteImplantacao ambiente, List<GeometriaPecaImplantacao> geometrias, HashSet<int> ids)
         {
             var pontos = ambiente.ContornosMm.SelectMany(loop => loop).ToList();
-            foreach (var fonte in _fontes.Where(s => s.Fase != null && (s.Link == null || Ativo(s.Link, _fontes[0]))))
+            foreach (var fonte in _fontes.Where(FonteAtiva))
             {
                 var inv = fonte.ParaHost.Inverse;
                 var locais = pontos.SelectMany(p => new[] { inv.OfPoint(p.EmPes() - XYZ.BasisZ),
