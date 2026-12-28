@@ -88,6 +88,24 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal(cabe, estudo.Alteracoes.Any(a => a.RecuperaDescida));
         }
 
+        [Theory]
+        [InlineData(90, 40, 0)]
+        [InlineData(70, 0, 1)]
+        public void AfastaAChegadaDaAlternativaSomenteSeLiberarACurva(int recuo, int ajuste, int curvas)
+        {
+            var torre = CantosBloqueados().Com(Tipo2,
+                Elemento(CategoriaDoPrisma.Viga, 99, 0, 780, 1900, 1870, -500, 0),
+                Elemento(CategoriaDoPrisma.ParedeLeve, 14, 1750 + recuo, 150, 1900 + recuo, 2550, 0, 2850));
+            var busca = Planejar(Pedido(torre)).BuscarAlternativas(null, default);
+            var opcao = Assert.Single(busca.Aplicar(busca.Alteracoes).Plano.Escolhidas);
+            var parede = TravessiasDoDesvio.Conferir(opcao);
+            Assert.Equal(1, parede.Travessias);
+            Assert.Equal(curvas, parede.CurvasEmParede);
+            Assert.Equal(ajuste, opcao.Local.Descida.Tubos.First().Centro.X - opcao.Local.Local.Centro.X, 5);
+            Assert.Equal(0, opcao.RebaixoMm);
+            Assert.False(opcao.Simulacao.ComConflito);
+        }
+
         [Fact]
         public void RecuperaAPrimeiraLajeComDesvioNoAndarDeBaixo()
         {
@@ -355,6 +373,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             var estudo = plano.Refinar(null, default);
             var antes = estudo.Conferencia(plano);
             Assert.Contains(antes, a => a.Contains("Partida") && a.Contains("Laje 1"));
+            Assert.Contains(antes, a => a.Contains("Serviço") && a.Contains("Pluvial em projeção"));
             var aplicado = estudo.Aplicar(estudo.Alteracoes);
             var depois = estudo.Conferencia(aplicado);
             Assert.Equal(capa, depois.Any(a => a.Contains("possível capa, 50 mm")));

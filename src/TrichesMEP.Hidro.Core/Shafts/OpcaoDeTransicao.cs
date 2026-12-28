@@ -84,15 +84,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             foreach (var tubo in verticais)
             foreach (var eixo in Simulacao.Eixos)
-            {
-                double soma = (tubo.ExternoMm + eixo.Prumada.DiametroExternoDoDesvioMm) / 2;
-                var pontos = eixo.Tracado3D;
-                for (int i = 1; i < pontos.Count; i++)
-                {
-                    var perto = ModelagemHidrossanitaria.ContornoImplantacao.Projetar(tubo.Centro, pontos[i - 1], pontos[i]);
-                    if (Medida.Horizontal(tubo.Centro, perto) < soma - Medida.Epsilon) return true;
-                }
-            }
+                if (eixo.AtingeVertical(tubo)) return true;
             return false;
         }
     }

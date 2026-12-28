@@ -128,6 +128,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 !retas.Any(o.AtingeVertical) && !desvios.Any(d => Conflito(o, d)) &&
                 BolsasLivres(o.Origens[0].Descida, o.Indice + 1) && BolsasLivres(o.Local.Descida, o.Local.Descida.Vencidos);
             OpcaoDeTransicao melhor = null;
+            CompatibilidadeDaTransicao referencia = null;
+            AlturasDoPavimento nivel = null;
             int restantes = 2;
             foreach (var opcao in opcoes.OrderBy(o => o.RebaixoMm).ThenByDescending(Compativel)
                 .ThenBy(o => o.Alertas).ThenBy(o => o.PercursoMm).Take(8))
@@ -135,12 +137,19 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 cancelar.ThrowIfCancellationRequested();
                 var alturas = rodada.NoNivel(opcao.Indice, opcao.Local.Descida.Caminho, informadas, _curva).Alturas;
                 var nova = MontagemDasTransicoes.Tentar(opcao, alturas, _curva, cancelar, Compativel, fixarPartida: false);
-                if (nova != null && (melhor == null || nova.RebaixoMm <= melhor.RebaixoMm &&
-                    new CompatibilidadeDaTransicao(nova).Melhora(new CompatibilidadeDaTransicao(melhor))))
-                    melhor = nova;
-                if (melhor != null && (--restantes == 0 || TravessiasDoDesvio.Conferir(melhor).CurvasEmParede == 0)) break;
+                if (nova != null && (melhor == null || nova.RebaixoMm <= melhor.RebaixoMm))
+                {
+                    var proposta = new CompatibilidadeDaTransicao(nova);
+                    if (melhor == null || proposta.Melhora(referencia))
+                        (melhor, referencia, nivel) = (nova, proposta, alturas);
+                }
+                if (melhor != null && (--restantes == 0 || referencia.CurvasEmParede == 0)) break;
             }
-            return melhor;
+            if (melhor == null || referencia.CurvasEmParede == 0) return melhor;
+            // Reaproveite a rota vencedora e mantenha a partida já liberada na primeira laje.
+            return MontagemDasTransicoes.Tentar(melhor, nivel, _curva, cancelar,
+                n => MelhoraMontagem(melhor, n, referencia, liberarCurva: true) && Compativel(n),
+                fixarPartida: true, compatibilizar: true) ?? melhor;
         }
 
         private static bool BolsasLivres(DescidaReta descida, int pisos)

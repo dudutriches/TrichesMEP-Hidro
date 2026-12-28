@@ -200,6 +200,26 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Same(outra, plano.Para(b));
         }
 
+        [Theory]
+        [InlineData(2450, 106, false)]
+        [InlineData(2450, 111, true)]
+        [InlineData(1500, 106, true)]
+        [InlineData(1500, 101, false)]
+        public void ConsideraABolsaAoPassarPorUmaPrumadaReta(double y, double distancia, bool cabe)
+        {
+            var origem = Origem(1, 600);
+            var desvio = Opcao(origem, 0, 600, 490, 10);
+            var ponto = new Ponto(600 + distancia, y, 0);
+            var local = new LocalDeShaft(ponto, new Ponto(1, 0, 0), new DimensoesDoShaft(200, 120), "Parede", 0, false);
+            var tubos = new[] { new TuboDaDescida(RedeDaPrumada.Esgoto, 100, 101.6, ponto) };
+            var descida = new DescidaReta(_torre, SituacaoDaDescida.ChegaAoFim, _torre.Pavimentos.Count + 1,
+                null, null, Array.Empty<ObstaculoDaDescida>(), tubos, -1, Array.Empty<TuboPedido>(), 122);
+            var reta = new LocalAnalisado(local, origem.Verificacao, Array.Empty<Rota>(), null,
+                Array.Empty<string>(), 1, descida, Origem(2, ponto.X).Lugar);
+            var plano = PlanejamentoDeShafts.Escolher(new[] { origem, reta }, new[] { desvio }, default);
+            Assert.Equal(cabe, plano.Para(origem) == desvio);
+        }
+
         [Fact]
         public void OrigemFixaSemEspacoParaABolsaMantemAPropostaComRessalva()
         {

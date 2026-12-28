@@ -12,12 +12,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
     {
         private readonly List<Ponto> _tracado = new List<Ponto>();
         private readonly List<double> _raios = new List<double>();
+        private readonly double _minX, _maxX, _minY, _maxY, _bolsa;
 
         internal EixoDoDesvio(PrumadaDeEntrada prumada, Rota rota, TuboDaDescida tubo, PavimentoLido piso,
             double descidaDaCurvaMm, List<string> avisos, ObstaculosDoTubo obstaculos, LocalDeShaft shaft,
             IReadOnlyList<TuboDaDescida> tubos)
         {
             Prumada = prumada;
+            _bolsa = PosicoesNaLaje.RaioDaBolsaMm(prumada.DnDoDesvioMm, prumada.DiametroExternoDoDesvioMm);
             RaioDaCurvaMm = Math.Max(descidaDaCurvaMm, prumada.DiametroExternoDoDesvioMm / 2);
             var pontos = new List<Ponto>();
             foreach (var p in rota.Pontos)
@@ -60,6 +62,17 @@ namespace TrichesMEP.Hidro.Core.Shafts
             QuedaMm = pontos[0].Z - pontos.Last().Z;
             PercursoMm = pontos.Zip(pontos.Skip(1), Horizontal).Sum();
             Tracado3D = _tracado.AsReadOnly();
+            // A maioria dos pares fica longe em planta. Inclua as bolsas e a flecha das cordas no descarte rápido.
+            double margem = _raios.Count == 0 ? _bolsa : Math.Max(_bolsa, _raios.Max());
+            _minX = _minY = double.PositiveInfinity;
+            _maxX = _maxY = double.NegativeInfinity;
+            foreach (var p in _tracado)
+            {
+                _minX = Math.Min(_minX, p.X - margem);
+                _maxX = Math.Max(_maxX, p.X + margem);
+                _minY = Math.Min(_minY, p.Y - margem);
+                _maxY = Math.Max(_maxY, p.Y + margem);
+            }
         }
 
         public PrumadaDeEntrada Prumada { get; }
@@ -291,10 +304,25 @@ namespace TrichesMEP.Hidro.Core.Shafts
             _tracado.Add(ponto);
         }
 
+        internal bool AtingeVertical(TuboDaDescida tubo)
+        {
+            double raio = tubo.ExternoMm / 2;
+            if (tubo.Centro.X < _minX - raio || tubo.Centro.X > _maxX + raio ||
+                tubo.Centro.Y < _minY - raio || tubo.Centro.Y > _maxY + raio) return false;
+            for (int i = 0; i < _raios.Count; i++)
+            {
+                var perto = ContornoImplantacao.Projetar(tubo.Centro, _tracado[i], _tracado[i + 1]);
+                if (Horizontal(tubo.Centro, perto) < raio + Raio(i, true) - Epsilon) return true;
+            }
+            return false;
+        }
+
         internal bool InterfereCom(EixoDoDesvio outro) => InterfereCom(outro, false);
 
         internal bool InterfereCom(EixoDoDesvio outro, bool comBolsas)
         {
+            if (_maxX < outro._minX || _minX > outro._maxX || _maxY < outro._minY || _minY > outro._maxY)
+                return false;
             for (int i = 0; i < _raios.Count; i++)
             for (int j = 0; j < outro._raios.Count; j++)
             {
@@ -308,8 +336,6 @@ namespace TrichesMEP.Hidro.Core.Shafts
         // A corda pertence ao arco. Nas retas, o espaço das bolsas é conferido nas duas extremidades.
         internal bool NaCurva(int i) => _raios[i] > Prumada.DiametroExternoDoDesvioMm / 2;
 
-        internal double Raio(int i, bool comBolsas) => comBolsas && NaCurva(i)
-            ? Math.Max(_raios[i], PosicoesNaLaje.RaioDaBolsaMm(Prumada.DnDoDesvioMm, Prumada.DiametroExternoDoDesvioMm))
-            : _raios[i];
+        internal double Raio(int i, bool comBolsas) => comBolsas && NaCurva(i) ? Math.Max(_raios[i], _bolsa) : _raios[i];
     }
 }
