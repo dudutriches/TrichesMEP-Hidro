@@ -405,12 +405,15 @@ test('mix residencial admite população explícita sem substituir quantidade de
   const r = residuos({ populacao: 21 }); assert.equal(r.populacao, 21); assert.equal(r.populacaoUnidades, 30);
 });
 
-test('população de resíduos adotada abaixo da calculada pelas unidades é apontada sem virar pendência', () => {
+test('população de resíduos adotada fora da calculada pelas unidades é apontada sem virar pendência', () => {
+  const peloBotao = { justificativaPopulacao: 'Critério residencial por unidades de 1/2/3/4 dormitórios da referência.' };
   // As 10 unidades de 2 dormitórios dão 30 pessoas.
-  for (const [entrada, abaixo] of [[{ populacao: 29 }, true], [{ populacao: 0 }, true], [{ populacao: 30 }, false], [{ populacao: 31 }, false], [{}, false],
-    [{ populacao: 21, unidades: {} }, false], [{ unidades: {}, comercial: { ativo: true, areaM2: 100, tipo: 1 } }, false]]) {
+  for (const [entrada, lado] of [[{ populacao: 29 }, 'abaixo'], [{ populacao: 0 }, 'abaixo'], [{ populacao: 30 }, null], [{ populacao: 31 }, null], [{}, null],
+    [{ populacao: 29, ...peloBotao }, 'abaixo'], [{ populacao: 30, ...peloBotao }, null], [{ populacao: 31, ...peloBotao }, 'acima'], [peloBotao, null],
+    [{ populacao: 31, justificativaPopulacao: 'Contagem do síndico.' }, null], [{ populacao: 21, unidades: {}, ...peloBotao }, null],
+    [{ populacao: 21, unidades: {} }, null], [{ unidades: {}, comercial: { ativo: true, areaM2: 100, tipo: 1 } }, null]]) {
     const r = residuos(entrada);
-    assert.deepEqual([r.adotadaAbaixoDasUnidades, r.pendencias], [abaixo, []], JSON.stringify(entrada));
+    assert.deepEqual([r.foraDasUnidades, r.pendencias], [lado, []], JSON.stringify(entrada));
   }
 });
 

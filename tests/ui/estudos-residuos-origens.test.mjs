@@ -5,6 +5,7 @@ import { disparar, encontrar, instalarDomFalso, montarIdsDoHtml } from './dom-fa
 import { novoEstudo } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/documento.mjs';
 import { gerarMemorial } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/impressao.mjs';
 import { iniciarResiduos } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/secao-residuos.mjs';
+import { renderizarResultado } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/resultado-tela.mjs';
 import * as loja from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/loja.mjs';
 
 const doc = instalarDomFalso();
@@ -143,6 +144,49 @@ test('com a população aplicada pelo botão, a aba, o cálculo e os memoriais s
       assert.deepEqual(unidadesNoMemorial(memorial), [unidades, `P unidades = ${conta} pessoas . População de resíduos adotada = 2 pessoas .`], `${torre} ${memorial}`);
   }
   assert.deepEqual(loja.obterEstudo().residuos.unidadesModelo, ambas);
+});
+
+// Onde o aviso sai: a aba, o critério de geração e o resumo dos dois memoriais. O resumo do memorial de resíduos leva só o rótulo.
+const avisosDaPopulacao = () => {
+  const estudo = loja.obterEstudo();
+  return [renderizarResultado(loja.recalcular(), 'residuos'), ...['integrado', 'residuos'].map(memorial => gerarMemorial({ estudo, memorial }))]
+    .map(html => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').match(/População de resíduos adotada \([^)]*\) \S+ da calculada pelas unidades \([^)]*\)|(?:Abaixo|Acima) da calculada pelas unidades/g) ?? []);
+};
+const emTodos = (aviso, rotulo) => [[aviso], [aviso, aviso], [aviso, rotulo]];
+const SEM_AVISO = [[], [], []];
+
+test('a população aplicada pelo botão numa torre avisa nas outras, para mais e para menos', () => {
+  carregar(duasTorres());
+  loja.escolherOrigem('B');
+  loja.aplicarPopulacaoDeResiduos();
+  assert.deepEqual(avisosDaPopulacao(), SEM_AVISO);
+  loja.escolherOrigem('A');
+  assert.deepEqual(avisosDaPopulacao(), emTodos('População de resíduos adotada (5 pessoas) acima da calculada pelas unidades (2 pessoas)', 'Acima da calculada pelas unidades'));
+  assert.deepEqual([loja.recalcular().completo, loja.recalcular().residuos.populacao], [true, 5], 'O aviso não trava nem muda a conta');
+  loja.aplicarPopulacaoDeResiduos();
+  assert.deepEqual(avisosDaPopulacao(), SEM_AVISO);
+  loja.escolherOrigem('B');
+  assert.deepEqual(avisosDaPopulacao(), emTodos('População de resíduos adotada (2 pessoas) abaixo da calculada pelas unidades (5 pessoas)', 'Abaixo da calculada pelas unidades'));
+});
+
+test('o modelo que encolhe depois do botão avisa que a população adotada passou da das unidades', () => {
+  carregar(duasTorres());
+  loja.escolherOrigem('B');
+  loja.aplicarPopulacaoDeResiduos();
+  loja.editarAdocao(1, 'dormitorios', 2);
+  loja.gravar(['ambientes', 1, 'adotado', 'revisado'], true);
+  loja.consolidar();
+  assert.deepEqual(avisosDaPopulacao(), emTodos('População de resíduos adotada (5 pessoas) acima da calculada pelas unidades (3 pessoas)', 'Acima da calculada pelas unidades'));
+});
+
+test('a população maior que a das unidades só avisa com a justificativa do botão, também no estudo gravado pela 1.0.5', () => {
+  for (const [justificativaPopulacao, avisa] of [['Critério residencial por unidades de 1/2/3/4 dormitórios da referência.', true],
+    ['Lotação informada pela construtora.', false], ['População adotada explicitamente pelo responsável.', false]]) {
+    const e = duasTorres();
+    Object.assign(e.residuos, { populacao: 12, justificativaPopulacao });
+    carregar(e);
+    assert.deepEqual(avisosDaPopulacao(), avisa ? emTodos('População de resíduos adotada (12 pessoas) acima da calculada pelas unidades (2 pessoas)', 'Acima da calculada pelas unidades') : SEM_AVISO, justificativaPopulacao);
+  }
 });
 
 test('com a população de resíduos adotada, a origem que não determina as unidades não trava o cálculo nem vira zero unidade', () => {

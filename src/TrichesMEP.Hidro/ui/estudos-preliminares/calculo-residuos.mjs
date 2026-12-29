@@ -7,7 +7,7 @@ import { completarEstudo, completarResiduos, copiar, modoEscolhido, chaveDoFluxo
 import { ambientesDaOrigem, contarUnidades, origemUnica, unidadeInformada } from './arquitetura.mjs';
 import { numero, validarResultado, erro, retorno, somar, capacidadeNecessaria, menorSobra, conferirCapacidade } from './medidas.mjs';
 import { memoria } from './memoria.mjs';
-import { CAMPOS, FRACOES, campoDoItem, nomeDaFracaoNoCalculo, nomeDoFluxo, rotuloDasUnidades } from './rotulos.mjs';
+import { CAMPOS, FRACOES, campoDoItem, nomeDaFracaoNoCalculo, nomeDoFluxo, rotuloDasUnidades, JUSTIFICATIVA_PELAS_UNIDADES } from './rotulos.mjs';
 
 /** @import { Estudo, EstudoCompleto, Pendencia, EntradaResiduos, Residuos, GrupoResiduos, Fracao } from './documento.mjs' */
 /** @import { DimensoesContentor } from './catalogo.mjs' */
@@ -196,7 +196,7 @@ function dimensionarDeposito(fluxos, testadaM, pendencias) {
 
 /** @param {Pendencia[]} pendencias @param {number | null} populacaoUnidades */
 function residuosPendentes(pendencias, populacaoUnidades) {
-  return retorno(pendencias, { populacao: null, populacaoUnidades, adotadaAbaixoDasUnidades: false, grupos: [], fluxos: [], combinado: false, totais: null, deposito: null });
+  return retorno(pendencias, { populacao: null, populacaoUnidades, foraDasUnidades: null, grupos: [], fluxos: [], combinado: false, totais: null, deposito: null });
 }
 
 /** @param {Residuos} entrada */
@@ -223,9 +223,10 @@ function residuosDe(entrada) {
     memorias: porFracao(f => memoria`${nomeDaFracaoNoCalculo[f]}: ${grupos[0].volumesL[f]} L residencial + ${grupos[1].volumesL[f]} L comercial.`) }] : grupos;
   const fluxos = fontes.flatMap(grupo => FRACOES.map(fracao => fluxoDaFracao(grupo, fracao, entrada, pendencias)));
   const { totais, deposito } = dimensionarDeposito(fluxos, testadaM, pendencias);
-  // Como no consumo de água, adotar menos é do responsável e não trava o estudo, mas é dito.
-  const adotadaAbaixoDasUnidades = populacaoUnidades !== null && p < populacaoUnidades;
-  return retorno(pendencias, { populacao: p, populacaoUnidades, adotadaAbaixoDasUnidades, grupos, fluxos, combinado, totais, deposito });
+  // Como no consumo de água, adotar menos é do responsável e não trava o estudo, mas é dito. Adotar mais só é dito quando a justificativa são as unidades.
+  const diferenca = p - (populacaoUnidades ?? p);
+  const foraDasUnidades = diferenca < 0 ? 'abaixo' : diferenca > 0 && entrada.justificativaPopulacao === JUSTIFICATIVA_PELAS_UNIDADES ? 'acima' : null;
+  return retorno(pendencias, { populacao: p, populacaoUnidades, foraDasUnidades, grupos, fluxos, combinado, totais, deposito });
 }
 
 /** @param {EntradaResiduos} entrada */

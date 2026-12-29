@@ -53,9 +53,9 @@ export const descreverPopulacao = ({ populacao, criterioAdotado }) => `${n(popul
 export const avisoDoConsumo = ({ adotadoAbaixoDoEstimado, adotadoLdia, estimadoLdia } = {}) => adotadoAbaixoDoEstimado
   ? `Consumo adotado (${n(adotadoLdia)} L/dia) abaixo do estimado (${n(Math.round(estimadoLdia ?? 0))} L/dia)` : '';
 
-/** @param {Partial<ResultadoEstudo['residuos']>} [residuos] A frase de quem adotou menos gente que a das unidades; nos outros casos, vazia. */
-export const avisoDaPopulacaoDeResiduos = ({ adotadaAbaixoDasUnidades, populacao, populacaoUnidades } = {}) => adotadaAbaixoDasUnidades
-  ? `População de resíduos adotada (${n(populacao)} pessoas) abaixo da calculada pelas unidades (${n(populacaoUnidades)} pessoas)` : '';
+/** @param {Partial<ResultadoEstudo['residuos']>} [residuos] A frase de quem adotou outra população que não a das unidades, quando o cálculo a aponta; nos outros casos, vazia. */
+export const avisoDaPopulacaoDeResiduos = ({ foraDasUnidades, populacao, populacaoUnidades } = {}) => foraDasUnidades
+  ? `População de resíduos adotada (${n(populacao)} pessoas) ${foraDasUnidades} da calculada pelas unidades (${n(populacaoUnidades)} pessoas)` : '';
 
 const MEDIDAS_DO_TANQUE = /** @type {const} */ ([
   ['a', 'altura'], ['db', 'Ø base'], ['dt', 'Ø topo'], ['dh', 'Ø corpo'], ['c', 'comprimento'],

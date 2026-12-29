@@ -387,7 +387,7 @@ function resumoDocumento(resultado, somenteResiduos, completo) {
     /** @type {(rotulo: string, valor: string, criterio: string, estado: string) => string[]} */
     const texto = (rotulo, valor, criterio, estado) => [e(rotulo), `<strong>${e(valor)}</strong>`, e(criterio), e(estado)];
     const linhas = [
-      texto('População de resíduos', comUnidade(r.populacao, 'pessoas', 'Não informada'), 'População residencial adotada no estudo', r.adotadaAbaixoDasUnidades ? 'Abaixo da calculada pelas unidades' : Number.isFinite(r.populacao) ? 'Valor de cálculo' : 'Dados pendentes'),
+      texto('População de resíduos', comUnidade(r.populacao, 'pessoas', 'Não informada'), 'População residencial adotada no estudo', r.foraDasUnidades ? `${r.foraDasUnidades === 'acima' ? 'Acima' : 'Abaixo'} da calculada pelas unidades` : Number.isFinite(r.populacao) ? 'Valor de cálculo' : 'Dados pendentes'),
       ...(r.fluxos ?? []).map(f => [e(nomeDoFluxo(f)), `<strong>${e(`${n(f.volumeL)} L`)}</strong>`,
         f.adotado?.pev ? 'Encaminhamento a PEV de vidro' : `${f.sugerido ? 'Sugerido: ' : ''}${descreverContentores(f.adotado).replace(/<br>/g, ' ')}${semDado([f.adotado]) ? '' : `; capacidade ${n(f.adotado?.totalL)} L`}`,
         e(f.adotado?.pev ? 'Destinação a confirmar' : f.volumeL === 0 ? 'Sem geração nesta parcela'

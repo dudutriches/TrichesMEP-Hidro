@@ -7,6 +7,7 @@ import { novoEstudo, completarEstudo, copiar, novaParcela, calculaPelasParcelas,
 import * as arquitetura from './arquitetura.mjs';
 import { calcularEstudo, calcularConsumo, populacaoDeResiduosPelasUnidades } from './calculos.mjs';
 import { carregada, selecaoDaOrigem, ESCOLHAS_DA_ORIGEM } from './origens.mjs';
+import { JUSTIFICATIVA_PELAS_UNIDADES } from './rotulos.mjs';
 
 /** @import { Adocao, Estudo, EstudoCompleto, Previa } from './documento.mjs' */
 /** @import { Origem, Selecao } from './origens.mjs' */
@@ -344,7 +345,7 @@ export function aplicarPopulacaoDeResiduos() {
   editar(['residuos'], estudo => {
     estudo.residuos.populacao = populacao;
     estudo.residuos.justificativaPopulacao = registrada != null ? 'População adotada explicitamente pelo responsável.'
-      : 'Critério residencial por unidades de 1/2/3/4 dormitórios da referência.';
+      : JUSTIFICATIVA_PELAS_UNIDADES;
   });
   avisar('População de resíduos aplicada. Confira a justificativa e o critério.');
 }
