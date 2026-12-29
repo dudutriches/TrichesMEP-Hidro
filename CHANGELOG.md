@@ -6,12 +6,12 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 ### Alterado
 
-- Em **Planejar transições do pavimento**, a reserva já inserida entra no plano com o lugar e a descida dela. O resumo separa as **Já inseridas**, com o código, das que faltam, e as novas propostas desviam das inseridas. Antes, o plano propunha outra reserva para a mesma prumada.
+- Em **Planejar transições do pavimento**, a reserva já inserida entra no plano com o lugar e a descida dela. O resumo separa as **Já inseridas**, com o código, das que faltam, e as novas propostas desviam das inseridas. Um aviso diz quais reservas foram feitas a partir de outro andar que se repete. Antes, o plano propunha outra reserva para a mesma prumada.
 - **Inserir marcados** recusa um segundo shaft para o aparelho que já tem um e diz o código do que existe. Para trocar de lugar, marque o antigo como Descartado. Para um shaft a mais, use **Meu ponto**.
 
 ### Corrigido
 
-- Em **Analisar Shafts**, cada shaft inserido guarda os aparelhos que atende. A nova análise mostra o shaft na linha do aparelho, no lugar em que está, mesmo movido, refinado ou trocado por uma alternativa, e avisa quando dois shafts atendem o mesmo aparelho ou quando o aparelho mudou de lugar. Os shafts da 1.0.5 continuam reconhecidos pela sobreposição. Antes, a análise podia oferecer outro lugar para um aparelho que já tinha shaft.
+- Em **Analisar Shafts**, cada shaft inserido guarda os aparelhos que atende. A nova análise mostra o shaft na linha do aparelho, no lugar em que está, mesmo movido, refinado ou trocado por uma alternativa, e avisa quando dois shafts atendem o mesmo aparelho ou quando o aparelho mudou de lugar. Os shafts da 1.0.5 continuam reconhecidos pela sobreposição. A pia ou o serviço que já tem shaft próprio não fica mais escondido em **Mostrar**. Antes, a análise podia oferecer outro lugar para um aparelho que já tinha shaft.
 - Em **Refinar soluções**, a classe, os detalhes e a comparação dizem quanto o forro precisa baixar, em que pavimento e a folga que ainda falta para as abraçadeiras. Antes, o motivo dizia só "Faltam até 20 mm", mesmo quando o forro precisava descer 300 mm.
 - Depois de **Refinar soluções**, a coluna **Motivo** da lista mostra o que decidiu a classe e, quando há desvio, o percurso em planta e o pavimento. Antes, ela juntava a classe ao motivo da parada da prumada, que era outro, e o desvio só aparecia ao escolher a linha.
 - Em **Analisar Shafts**, trocar de vista não cancela mais o cálculo, e **Cancelar** devolve a lista anterior, com as marcas e as propostas aceitas. Antes, as duas ações apagavam a lista e as marcas.
