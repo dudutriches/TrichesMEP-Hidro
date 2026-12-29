@@ -146,6 +146,15 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                 _leitura.Atravessados.Select(pavimento => new ElementId(pavimento.Id)).ToList());
         }
 
+        /// <summary>As pendências e os avisos que a transição de uma das plantas do último pedido receberia.</summary>
+        internal (IReadOnlyList<string> Pendencias, IReadOnlyList<string> Avisos) NotasDe(int planta)
+        {
+            var (pendencias, avisos) = _leitura.NotasDe(planta);
+            var (_, daDescida) = CaminhoDaSessao.Montar(_leitura.Saida, _leitura.Atravessados.Skip(planta).ToList(),
+                _escolha.PorPlanta(PapelDaRegiao.SemShaft), _escolha.Regioes(PapelDaRegiao.SemTubo), DoPredio(Escolhas));
+            return (pendencias, avisos.Concat(daDescida).ToList());
+        }
+
         /// <summary>Se o modelo ainda é o do último pedido. Não é quando outra leitura tomou o lugar da dele, nem quando um vínculo
         /// foi recarregado ou descarregado, do que o Revit não avisa a sessão.</summary>
         internal bool AindaVale() => _leitura != null && ReferenceEquals(_leitura, _doPedido) &&

@@ -1259,6 +1259,15 @@ TrichesMEP.Hidro.Core.Shafts.LocalDeShaft method public special TrichesMEP.Hidro
 TrichesMEP.Hidro.Core.Shafts.LocalDeShaft method public special TrichesMEP.Hidro.Core.Geometria.Ponto get_Direcao()
 TrichesMEP.Hidro.Core.Shafts.LocalDeShaft method public special TrichesMEP.Hidro.Core.Shafts.DimensoesDoShaft get_Dimensoes()
 TrichesMEP.Hidro.Core.Shafts.LocalDeShaft type sealed extends System.Object
+TrichesMEP.Hidro.Core.Shafts.LoteDoTipo method public .ctor(TrichesMEP.Hidro.Core.Shafts.ResultadoDaAnalise tipo, System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.LocalAnalisado] marcados)
+TrichesMEP.Hidro.Core.Shafts.LoteDoTipo method public System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.ParteDoLote] Preparar(System.Collections.Generic.IEnumerable`1[System.String] codigosEmUso, System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.ShaftExistente] doModelo, System.Func`2[System.Int32,System.ValueTuple`2[System.Nullable`1[System.Double],System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.ShaftExistente]]] nivel, System.Func`2[System.Int32,System.ValueTuple`2[System.Collections.Generic.IReadOnlyList`1[System.String],System.Collections.Generic.IReadOnlyList`1[System.String]]] notas)
+TrichesMEP.Hidro.Core.Shafts.LoteDoTipo method public TrichesMEP.Hidro.Core.Shafts.ResultadoDaAnalise Inserido(System.Collections.Generic.IReadOnlyList`1[System.String] codigos)
+TrichesMEP.Hidro.Core.Shafts.LoteDoTipo method public special System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.LocalAnalisado] get_Marcados()
+TrichesMEP.Hidro.Core.Shafts.LoteDoTipo method public special System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.OpcaoDeTransicao] get_Reservas()
+TrichesMEP.Hidro.Core.Shafts.LoteDoTipo method public special System.String get_Falta()
+TrichesMEP.Hidro.Core.Shafts.LoteDoTipo method public special System.String get_Pendente()
+TrichesMEP.Hidro.Core.Shafts.LoteDoTipo method public special System.String get_Pergunta()
+TrichesMEP.Hidro.Core.Shafts.LoteDoTipo type sealed extends System.Object
 TrichesMEP.Hidro.Core.Shafts.LugarNoTipo method public .ctor(System.String nome, System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.Aparelho] aparelhos, System.Nullable`1[System.Double] distanciaMm, System.Boolean segundaLinha, System.Boolean vaoFechado, System.String pertoDe)
 TrichesMEP.Hidro.Core.Shafts.LugarNoTipo method public special System.Boolean get_SegundaLinha()
 TrichesMEP.Hidro.Core.Shafts.LugarNoTipo method public special System.Boolean get_VaoFechado()
@@ -1328,6 +1337,12 @@ TrichesMEP.Hidro.Core.Shafts.PapelDaFonte implements System.IComparable
 TrichesMEP.Hidro.Core.Shafts.PapelDaFonte implements System.IConvertible
 TrichesMEP.Hidro.Core.Shafts.PapelDaFonte implements System.IFormattable
 TrichesMEP.Hidro.Core.Shafts.PapelDaFonte type sealed extends System.Enum
+TrichesMEP.Hidro.Core.Shafts.ParteDoLote method public .ctor(System.Int32 planta, System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.ShaftAInserir] shafts, System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.PrumadaDeEntrada] prumadas, TrichesMEP.Hidro.Core.Shafts.ResultadoDaAnalise resultado)
+TrichesMEP.Hidro.Core.Shafts.ParteDoLote method public special System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.PrumadaDeEntrada] get_Prumadas()
+TrichesMEP.Hidro.Core.Shafts.ParteDoLote method public special System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.ShaftAInserir] get_Shafts()
+TrichesMEP.Hidro.Core.Shafts.ParteDoLote method public special System.Int32 get_Planta()
+TrichesMEP.Hidro.Core.Shafts.ParteDoLote method public special TrichesMEP.Hidro.Core.Shafts.ResultadoDaAnalise get_Resultado()
+TrichesMEP.Hidro.Core.Shafts.ParteDoLote type sealed extends System.Object
 TrichesMEP.Hidro.Core.Shafts.PavimentoDaDescida method public .ctor(System.String nome, TrichesMEP.Hidro.Core.Shafts.PavimentoLido pavimento, System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.RegiaoEmPlanta] areasSemShaft, System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.RegiaoEmPlanta] vagas, System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.PecaLida] pecas)
 TrichesMEP.Hidro.Core.Shafts.PavimentoDaDescida method public special System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.PecaLida] get_Pecas()
 TrichesMEP.Hidro.Core.Shafts.PavimentoDaDescida method public special System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.RegiaoEmPlanta] get_AreasSemShaft()

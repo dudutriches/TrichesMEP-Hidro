@@ -1,0 +1,132 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using TrichesMEP.Hidro.Core.Geometria;
+
+namespace TrichesMEP.Hidro.Core.Shafts
+{
+    /// <summary>Os shafts de um andar que entram juntos, com a análise de onde vieram.</summary>
+    public sealed class ParteDoLote
+    {
+        public ParteDoLote(int planta, IReadOnlyList<ShaftAInserir> shafts, IReadOnlyList<PrumadaDeEntrada> prumadas,
+            ResultadoDaAnalise resultado)
+        {
+            Planta = planta; Shafts = shafts; Prumadas = prumadas; Resultado = resultado;
+        }
+
+        /// <summary>Zero no pavimento analisado. O pavimento i de <see cref="CaminhoDaDescida.Pavimentos"/> é a planta i + 1.</summary>
+        public int Planta { get; }
+        public IReadOnlyList<ShaftAInserir> Shafts { get; }
+        /// <summary>As da análise de onde a parte vem. Vazia no tipo, em que valem os tubos de cada lugar.</summary>
+        public IReadOnlyList<PrumadaDeEntrada> Prumadas { get; }
+        public ResultadoDaAnalise Resultado { get; }
+    }
+
+    /// <summary>Os lugares marcados no tipo e as reservas de desvio que o plano propõe para eles. Entram todos, ou nenhum.</summary>
+    public sealed class LoteDoTipo
+    {
+        private readonly ResultadoDaAnalise _tipo;
+        private readonly CaminhoDaDescida _caminho;
+
+        /// <param name="tipo">Com o plano das transições.</param>
+        public LoteDoTipo(ResultadoDaAnalise tipo, IReadOnlyList<LocalAnalisado> marcados)
+        {
+            _tipo = tipo;
+            Marcados = marcados;
+            _caminho = marcados.Select(l => l.Descida?.Caminho).FirstOrDefault(c => c != null);
+            var prontos = tipo.Locais.Where(l => l.Verificacao.JaInserido != null).Concat(marcados).Select(l => l.Lugar).ToList();
+            bool Entra(OpcaoDeTransicao o) => o.Origens.All(origem => prontos.Contains(origem.Lugar));
+            var propostas = marcados.Select(tipo.Plano.Para).Where(o => o != null && !o.NoModelo).Distinct().ToList();
+            Reservas = propostas.Where(Entra).OrderBy(o => o.Indice).ToList().AsReadOnly();
+            SemMarca = propostas.Where(o => !Entra(o))
+                .Select(o => (o, o.Origens.Where(origem => !prontos.Contains(origem.Lugar)).ToList())).ToList();
+            SemProposta = marcados.Where(l => l.Descida?.Situacao == SituacaoDaDescida.Para && tipo.Plano.Para(l) == null).ToList();
+        }
+
+        public IReadOnlyList<LocalAnalisado> Marcados { get; }
+        /// <summary>De cima para baixo. A reserva comum a duas origens aparece uma vez.</summary>
+        public IReadOnlyList<OpcaoDeTransicao> Reservas { get; }
+        /// <summary>As reservas comuns que ficam de fora, com as origens que não estão marcadas nem inseridas.</summary>
+        internal IReadOnlyList<(OpcaoDeTransicao Reserva, List<LocalAnalisado> Faltam)> SemMarca { get; }
+        /// <summary>Os marcados que param no caminho e para os quais o plano não achou desvio.</summary>
+        internal IReadOnlyList<LocalAnalisado> SemProposta { get; }
+
+        /// <summary>Quantos shafts e quantas reservas, em que andares.</summary>
+        public string Pergunta => TextoDoLote.Pergunta(this, _caminho);
+        /// <summary>O que está pendente, para ler antes de responder.</summary>
+        public string Pendente => TextoDoLote.Pendente(this, _tipo);
+        /// <summary>O desvio que não entra com os marcados, e por quê. Nulo quando entram todos.</summary>
+        public string Falta => TextoDoLote.Falta(this);
+
+        /// <summary>Confere cada andar com o modelo de agora. O que não puder entrar recusa o lote inteiro, com
+        /// <see cref="InvalidOperationException"/> e o nome do lugar.</summary>
+        /// <param name="codigosEmUso">Os do projeto inteiro, em qualquer situação.</param>
+        /// <param name="doModelo">Os shafts de todos os níveis no momento da inserção.</param>
+        /// <param name="nivel">A cota de agora e os shafts do nível da planta. Nula a cota do nível apagado.</param>
+        /// <param name="notas">As pendências e os avisos da leitura, da planta até a saída.</param>
+        public IReadOnlyList<ParteDoLote> Preparar(IEnumerable<string> codigosEmUso, IReadOnlyList<ShaftExistente> doModelo,
+            Func<int, (double? CotaMm, IReadOnlyList<ShaftExistente> Existentes)> nivel,
+            Func<int, (IReadOnlyList<string> Pendencias, IReadOnlyList<string> Avisos)> notas)
+        {
+            var emUso = codigosEmUso.ToList();
+            var partes = new List<ParteDoLote>();
+            void Juntar(int planta, IReadOnlyList<LocalAnalisado> locais, IReadOnlyList<ShaftExistente> noNivel,
+                IReadOnlyList<PrumadaDeEntrada> prumadas, ResultadoDaAnalise resultado, IdentidadeDoShaft identidade)
+            {
+                var shafts = ShaftAInserir.Preparar(locais, emUso, noNivel, resultado.AlturasDoAnalisado, identidade, doModelo);
+                emUso.AddRange(shafts.Select(s => s.Codigo));
+                partes.Add(new ParteDoLote(planta, shafts, prumadas, resultado));
+            }
+            IReadOnlyList<ShaftExistente> No(int planta, PavimentoDaDescida andar)
+            {
+                var (cotaMm, noNivel) = nivel(planta);
+                if (!(Math.Abs((cotaMm ?? double.NaN) - andar.Pavimento.NivelMm) <= Medida.Epsilon))
+                    throw new InvalidOperationException($"O nível de {andar.Nome} mudou de cota ou foi apagado. Analise de novo.");
+                return noNivel;
+            }
+
+            Juntar(0, Marcados, No(0, _caminho.Analisado), Array.Empty<PrumadaDeEntrada>(), _tipo, null);
+            foreach (var reserva in Reservas)
+            {
+                try
+                {
+                    int planta = reserva.Indice + 1;
+                    var noNivel = No(planta, reserva.Local.Descida.Caminho.Analisado);
+                    // Na transição, o usuário compara lugares que se cruzam. O lote grava sem mostrar cada um.
+                    if (noNivel.FirstOrDefault(s => s.Situacao != SituacaoDoShaft.Descartado && reserva.Local.Local.Sobrepoe(s.Retangulo))
+                        is ShaftExistente ocupa)
+                        throw new InvalidOperationException($"{TextoDosInseridos.Codigo(ocupa.Codigo)} já ocupa o lugar. Marque-o como " +
+                            "Descartado ou desmarque este lugar.");
+                    Juntar(planta, new[] { reserva.Local }, noNivel, reserva.Prumadas, ComoNaTransicao(reserva, noNivel, notas(planta)),
+                        TubosDaTransicao.DoPlano(reserva).Identidade(null));
+                }
+                catch (InvalidOperationException recusa)
+                {
+                    throw new InvalidOperationException(TextoDoLote.Recusa(reserva, recusa.Message), recusa);
+                }
+            }
+            return partes;
+        }
+
+        // O pedido que a transição faria no andar. A curva só entra nas rotas, que o plano já tem.
+        private ResultadoDaAnalise ComoNaTransicao(OpcaoDeTransicao reserva, IReadOnlyList<ShaftExistente> existentes,
+            (IReadOnlyList<string> Pendencias, IReadOnlyList<string> Avisos) notas)
+        {
+            var caminho = reserva.Local.Descida.Caminho;
+            var andar = caminho.Analisado;
+            var alturas = _tipo.Classes.Alturas(reserva);
+            var pedido = new PedidoDeAnalise(andar.Pavimento, null, alturas.Informadas, null, reserva.Prumadas,
+                reserva.Local.Local.Dimensoes, AnaliseDeShafts.DescidaPadraoMm, andar.AreasSemShaft.Concat(andar.Vagas).ToList(),
+                caminho.AreasSemTubo, Array.Empty<RegiaoEmPlanta>(), existentes, Array.Empty<Ponto>(), notas.Pendencias, notas.Avisos,
+                caminho);
+            return AnaliseDeShafts.DaProposta(pedido, reserva.Local, alturas);
+        }
+
+        /// <summary>O tipo depois que o lote entrou: os marcados e as reservas, com o código de cada um.</summary>
+        /// <param name="codigos">Os que ficaram nas famílias, na ordem de <see cref="Preparar"/>: os marcados e depois as reservas.</param>
+        public ResultadoDaAnalise Inserido(IReadOnlyList<string> codigos) => _tipo
+            .ComInseridos(Marcados.Zip(codigos, (local, codigo) => (local, codigo)).ToDictionary(p => p.local, p => p.codigo))
+            .ComReservas(Reservas.Zip(codigos.Skip(Marcados.Count),
+                (reserva, codigo) => TubosDaTransicao.DoPlano(reserva).Inserida(reserva.Local, codigo, reserva.Prumadas)).ToList());
+    }
+}

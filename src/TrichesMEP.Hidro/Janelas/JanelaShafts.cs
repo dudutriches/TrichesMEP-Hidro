@@ -36,6 +36,8 @@ namespace TrichesMEP.Hidro.Janelas
         private readonly ScrollViewer _rolagemDosDetalhes;
         private readonly RowDefinition _alturaDaLista = new RowDefinition(), _alturaDosDetalhes = new RowDefinition();
         private readonly Button _inserir, _levar, _refinar, _buscar, _voltar;
+        private readonly CheckBox _comDesvios = new CheckBox { Content = "Inserir também os desvios", Margin = new Thickness(0, 8, 0, 0),
+            HorizontalAlignment = HorizontalAlignment.Right };
         private readonly TextBlock _nota = BlocoDeTexto.Nota();
         private ResultadoDaAnalise _resultado;
         private LocalAnalisado _selecionado;
@@ -92,6 +94,9 @@ namespace TrichesMEP.Hidro.Janelas
             _voltar = BotaoDeEstudo("Voltar ao tipo", AcaoDaJanelaShafts.VoltarAoTipo,
                 "Mostre de novo a lista do tipo, com o plano, as propostas aceitas e as marcas, sem analisar outra vez.");
             _voltar.Margin = new Thickness(0, 0, 10, 0);
+            const string desvios = "As reservas que o plano propõe para os marcados entram no mesmo lote. Antes, a janela mostra o que está pendente.";
+            _comDesvios.ToolTip = desvios;
+            AutomationProperties.SetHelpText(_comDesvios, desvios);
             Content = Montar();
             MostrarEstado();
 
@@ -124,6 +129,9 @@ namespace TrichesMEP.Hidro.Janelas
         internal string MotivoParaNaoAnalisar => _ajustes.MotivoParaNaoAnalisar; // nulo quando dá para analisar
         /// <summary>Na ordem da análise.</summary>
         internal IReadOnlyList<LocalAnalisado> Marcados => _lista.Marcados;
+        /// <summary>As reservas do plano entram com os marcados. A escolha só vale quando o plano tem alguma por inserir.</summary>
+        internal bool ComDesvios => TemDesvio && _comDesvios.IsChecked == true;
+        private bool TemDesvio => _resultado?.Plano?.Escolhidas.Any(o => o.Local.Verificacao.JaInserido == null) == true;
         internal LocalAnalisado LugarParaTransicao { get; private set; }
         internal IReadOnlyList<LocalAnalisado> GrupoParaTransicao { get; private set; }
         internal bool PlanejarTransicoes => _ajustes.PlanejarTransicoes;
@@ -224,6 +232,8 @@ namespace TrichesMEP.Hidro.Janelas
             MostrarEstudo(_refinar, _resultado?.PodeRefinar == true, _estado.PodeInserir);
             MostrarEstudo(_buscar, _resultado?.PodeBuscarAlternativas == true, _estado.PodeInserir);
             MostrarEstudo(_voltar, _comVolta, _estado.PodeAnalisar);
+            _comDesvios.Visibility = TemDesvio ? Visibility.Visible : Visibility.Collapsed;
+            _comDesvios.IsEnabled = _estado.PodeInserir;
             BotoesDasJanelas.Ligar(_inserir, _estado.PodeInserir && marcados > 0, _lista);
             _inserir.Style = faltaInserir ? BotoesDasJanelas.Primario : BotoesDasJanelas.Secundario;
             LigarTransicao();
@@ -359,6 +369,7 @@ namespace TrichesMEP.Hidro.Janelas
             estudo.Children.Add(acoes);
             estudo.Children.Add(_nota);
             rodape.Children.Add(estudo);
+            rodape.Children.Add(_comDesvios);
             rodape.Children.Add(botoes);
 
             var grade = new Grid { Margin = new Thickness(16, 12, 16, 12) };

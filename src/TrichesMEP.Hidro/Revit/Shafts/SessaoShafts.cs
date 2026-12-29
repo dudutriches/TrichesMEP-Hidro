@@ -136,12 +136,12 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             if (!_descartada && _previaPendente) Tentar(MostrarPrevia);
         }
 
-        /// <summary>Falso na recusa, na falha e na leitura cancelada.</summary>
+        /// <summary>Falso na recusa, na falha e no que o usuário cancelou: a leitura ou a pergunta antes de inserir.</summary>
         private bool Tentar(Action acao)
         {
             string texto = null;
             try { acao(); return true; }
-            catch (OperationCanceledException) { Log.Info("Analisar Shafts: leitura cancelada."); }
+            catch (OperationCanceledException) { Log.Info("Analisar Shafts: cancelado pelo usuário."); }
             catch (InvalidOperationException recusa)
             {
                 Log.Info("Analisar Shafts: recusado: " + TextoDeShafts.ParaOLog(recusa.Message));

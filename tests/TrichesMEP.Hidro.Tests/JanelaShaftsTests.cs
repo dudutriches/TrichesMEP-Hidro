@@ -1606,6 +1606,45 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Null(Atende());
         });
 
+        /// <summary>Dois aparelhos que param no caminho, com a sugestão do pavimento só para o primeiro.</summary>
+        internal static (ResultadoDaAnalise Resultado, OpcaoDeTransicao Opcao) ComSugestao()
+        {
+            var origem = DoTipo(1, 3);
+            var (desvio, entradas) = DesvioDoTipo2(30);
+            var opcao = new OpcaoDeTransicao(new[] { origem }, 0, desvio, entradas, 80);
+            var resultado = Resultado(new[] { origem, DoTipo(2, 3, xMm: -2000) });
+            typeof(ResultadoDaAnalise).GetProperty(nameof(ResultadoDaAnalise.Plano)).SetValue(resultado,
+                PlanejamentoDeShafts.Escolher(resultado.Locais, new[] { opcao }, default));
+            return (resultado, opcao);
+        }
+
+        [Fact]
+        public void OsDesviosSoSeOferecemComReservaPorInserir() => NaTorre(janela =>
+        {
+            bool ComDesvios() => (bool)Janela.Ler(janela.Alvo, "ComDesvios");
+            var caixa = janela.Controle<CheckBox>("Inserir também os desvios");
+            PorAparelho(janela);
+            janela.Mostrar(Resultado(new[] { DoTipo(1, 3) }));
+            Assert.False(caixa.IsVisible);
+
+            var (resultado, opcao) = ComSugestao();
+            janela.Mostrar(resultado);
+            Assert.True(caixa.IsVisible && caixa.IsEnabled);
+            Assert.False(ComDesvios()); // inserir continua levando só os marcados até o usuário escolher
+            janela.Clicar(caixa);
+            Assert.True(ComDesvios());
+
+            var pronta = TubosDaTransicao.DoPlano(opcao).Inserida(opcao.Local, "SH-07", opcao.Prumadas);
+            janela.Chamar("AtualizarResultado", resultado.ComReservas(new[] { pronta }), new LocalAnalisado[0]);
+            Assert.False(caixa.IsVisible);
+            Assert.False(ComDesvios());
+
+            janela.Mostrar(resultado);
+            janela.Estado.Mudou();
+            janela.Chamar("MostrarEstado");
+            Assert.False(caixa.IsEnabled);
+        });
+
         /// <summary>O tipo como a sessão o guarda ao levar a sugestão do primeiro aparelho: um pé-direito digitado, Planejar ligado, o
         /// segundo aparelho marcado e uma área sem shaft.</summary>
         private static (object Tipo, object Escolha, OpcaoDeTransicao Opcao) LevarAoAndarDeBaixo(Janela janela, bool leituraVale = true)
@@ -1614,12 +1653,8 @@ namespace TrichesMEP.Hidro.Tests
             janela.Clicar(janela.Controle<CheckBox>(Planejar));
             janela.Digitar("Pé-direito do pavimento analisado (m)", "2,60");
             janela.Digitar("Declividade (%)", "1,5");
-            var origem = DoTipo(1, 3);
-            var (desvio, entradas) = DesvioDoTipo2(30);
-            var opcao = new OpcaoDeTransicao(new[] { origem }, 0, desvio, entradas, 80);
-            var resultado = Resultado(new[] { origem, DoTipo(2, 3, xMm: -2000) });
-            typeof(ResultadoDaAnalise).GetProperty(nameof(ResultadoDaAnalise.Plano)).SetValue(resultado,
-                PlanejamentoDeShafts.Escolher(resultado.Locais, new[] { opcao }, default));
+            var (resultado, opcao) = ComSugestao();
+            var origem = resultado.Locais[0];
             janela.Mostrar(resultado);
             janela.Clicar(janela.Caixa(1));
             janela.Selecionar(janela.Lista, 0);

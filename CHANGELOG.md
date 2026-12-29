@@ -12,6 +12,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 - O shaft inserido a partir do plano do pavimento leva a classe e o pior fato em **Observações**, como em "Falta conferir: Forro não lido no ponto crítico do desvio em Tipo 2. E mais 2."
 - Na lista do tipo do **Analisar Shafts**, **Marcar todos** marca o lugar principal de cada aparelho. A segunda linha, o **Meu ponto** e o que fica recolhido em **Mostrar** continuam com a escolha à parte. Com todos marcados, o botão vira **Desmarcar todos** e tira todas as marcas.
 - **Voltar ao tipo** aparece depois de **Levar para a transição** e traz de volta a lista de onde você saiu, com o plano, as propostas aceitas, as marcas e os ajustes, sem analisar outra vez. A reserva inserida na transição já volta como pronta. Se o modelo mudou por fora da janela, ela pede para analisar de novo. Antes, a volta ao tipo custava refazer os níveis, as alturas, a análise e o refinamento.
+- **Inserir também os desvios** leva para o modelo, no mesmo lote, os shafts marcados no tipo e as reservas que o plano propõe para eles, cada uma no nível do andar dela. Antes, uma pergunta curta mostra quantos entram, em que andares, e o que está pendente. Entram todos ou nenhum, e um Ctrl+Z desfaz tudo. A reserva comum a duas origens entra uma vez e pede as duas marcadas ou já inseridas. O caminho de um desvio por vez continua.
 
 ### Alterado
 
@@ -56,6 +57,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 - O log do **Analisar Shafts** traz a quantidade de transições, as propostas aceitas e o nível de destino de **Levar para a transição**.
 - Em **Planejar transições do pavimento**, cada origem sem proposta sai com o nome, a causa em cada andar e o que mudar, como face curta, área marcada, falta de forro, caminho fechado, nova parada, tubos que se cruzam, shaft já inserido no lugar, ou lugar ou caminho usado por outra origem. "Prumada presa" só aparece para a origem que ficou sem proposta. Antes, a janela dizia só "Sem combinação até a saída" e citava a prumada presa sem dizer de quem era.
 - No **Analisar Shafts**, aplicar um refinamento, uma alternativa ou inserir uma parte da lista não apaga mais as marcas das linhas que continuam no mesmo lugar. Se um lugar marcado mudou de posição, ele perde a marca e a janela diz quantos foram.
+- Ao abrir por **Levar para a transição** uma sugestão do plano refinado, a posição e a montagem do plano se repetem enquanto couberem na leitura de agora. Antes, o cálculo de um desvio só não via as vizinhas: em parte dos casos, escolhia outro contorno ou deixava de achar o lugar.
 
 ## [1.0.5] - 2026-12-28
 

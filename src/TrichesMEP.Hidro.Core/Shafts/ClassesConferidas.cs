@@ -31,12 +31,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>As lajes, as paredes e as peças a conferir no traçado. Vazia sem nenhuma.</summary>
         internal string Nota(OpcaoDeTransicao opcao) => _notas[opcao];
 
+        /// <summary>As do andar do desvio.</summary>
+        internal AlturasDoPavimento Alturas(OpcaoDeTransicao opcao) => _rodada.Alturas(opcao, _peDireito);
+
         internal CompatibilidadeDaTransicao Conferir(OpcaoDeTransicao opcao, MontagemDoDesvio montagem)
         {
             var compatibilidade = new CompatibilidadeDaTransicao(opcao);
             string nota = compatibilidade.Descrever();
             _notas[opcao] = nota.Length == 0 ? "" : AlteracaoDeShafts.Nomes(opcao) + " · " + nota;
-            var alturas = _rodada.Alturas(opcao, _peDireito);
+            var alturas = Alturas(opcao);
             foreach (var origem in opcao.Origens)
                 _classes[(origem.Lugar, opcao)] = new ClassificacaoDeShaft(origem.Lugar.Nome,
                     compatibilidade.Fatos(origem, _conferido, montagem, alturas), nota);
