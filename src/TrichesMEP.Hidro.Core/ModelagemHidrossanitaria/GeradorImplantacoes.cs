@@ -124,30 +124,14 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             // Cada pose revalida contornos e bocas de entrada. O segundo giro fica como reserva
             // para o ensaio das peças físicas na mesma opção, na ordem de mérito já calculada.
             var idsCaixas=new HashSet<int>(caixas.Select(g=>g.Id));
-            var escolhidos=result.Select(c=>new { Cenario=c,Custo=PlanejadorSanitario.CustoDeRota(c.Rede.Trechos,c.Pecas),
-                Drenagem=contexto.DirecaoSaidaPreferida.HasValue || c.Rede.DestinosSelecionados.Count>0 ?
-                    PlanejadorSanitario.CustoParaEscolha(c.Rede.Trechos,c.Pecas,true,
-                        contexto.DirecaoSaidaPreferida.HasValue ? c.Rede.DestinosAtendidos : null) : default,
-                Giro=c.Posicoes.Where(p=>idsCaixas.Contains(p.Id)).Sum(p=>Math.Abs(p.RotacaoGraus)) }).GroupBy(a=>a.Cenario.Nome)
-                .Select(g=>
-                {
-                    var baseFixa=g.FirstOrDefault(a=>a.Giro<0.1);
-                    var entradas=baseFixa==null ? null : PlanejadorSanitario.RamaisDeEntrada(baseFixa.Cenario);
-                    var montagens = g.Where(a=>
-                    {
-                        if (baseFixa==null || a.Giro<0.1) return true;
-                        if (a.Custo.CurvasTotais>baseFixa.Custo.CurvasTotais || a.Custo.Comprimento>baseFixa.Custo.Comprimento+0.1) return false;
-                        var propostas=PlanejadorSanitario.RamaisDeEntrada(a.Cenario);
-                        return entradas.Count==propostas.Count && entradas.All(e=>propostas.TryGetValue(e.Key,out var p) &&
-                            p.Curvas<=e.Value.Curvas && p.Comprimento<=e.Value.Comprimento+0.1);
-                    }).OrderBy(a=>a.Cenario.Rede.Preferencia).ThenBy(a=>a.Drenagem).ThenBy(a=>a.Custo).ThenBy(a=>a.Giro).ToArray();
-                    var melhor = montagens[0];
-                    return new { melhor.Cenario, melhor.Custo, melhor.Drenagem, melhor.Giro,
-                        Reserva = montagens.FirstOrDefault(a=>!MesmaGeometria(a.Cenario, melhor.Cenario))?.Cenario };
-                }).ToArray();
+            var escolhidos=result.Select(c=>new GiroDaCaixa(c,
+                    c.Posicoes.Where(p=>idsCaixas.Contains(p.Id)).Sum(p=>Math.Abs(p.RotacaoGraus)),
+                    contexto.DirecaoSaidaPreferida.HasValue || c.Rede.DestinosSelecionados.Count>0 ?
+                        PlanejadorSanitario.CustoParaEscolha(c.Rede.Trechos,c.Pecas,true,
+                            contexto.DirecaoSaidaPreferida.HasValue ? c.Rede.DestinosAtendidos : null) : default((int,int,double,int,double)?)))
+                .GroupBy(a=>a.Cenario.Nome).Select(g=>GiroDaCaixa.Escolher(g.ToArray())).ToArray();
             var ordenados = escolhidos.GroupBy(a=>a.Cenario.Rede.GrupoDeEscolha).OrderBy(grupo=>grupo.Key).SelectMany(grupo=>
-                AlternarPosicoes(grupo,a=>a.Cenario.Nome,
-                    lista=>lista.OrderBy(a=>a.Cenario.Rede.Preferencia).ThenBy(a=>a.Drenagem).ThenBy(a=>a.Custo).ThenBy(a=>a.Giro)));
+                AlternarPosicoes(grupo,a=>a.Cenario.Nome,GiroDaCaixa.EmOrdem));
             ImplantacaoSanitaria ComAvisos(ImplantacaoSanitaria c) => new ImplantacaoSanitaria(c.Nome, c.Rede,
                 c.Pecas, c.Posicoes, comuns.Concat(c.Pendencias).Distinct().ToArray());
             return ordenados.Select(a => a.Reserva == null ? ComAvisos(a.Cenario) :
@@ -227,12 +211,6 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 
         // Tolerância zero pede igualdade. As demais ficam abertas no limite.
         private static bool Dentro(double diferenca, double tolerancia) => tolerancia == 0 ? diferenca == 0 : diferenca < tolerancia;
-
-        // O planejador repete a mesma rede em mais de uma tentativa. A reserva tem de ser outra geometria.
-        private static bool MesmaGeometria(ImplantacaoSanitaria a, ImplantacaoSanitaria b) =>
-            ReferenceEquals(a.Posicoes, b.Posicoes) && a.Rede.Trechos.Count == b.Rede.Trechos.Count &&
-            a.Rede.Trechos.Zip(b.Rede.Trechos, (t, o) => t.DnMm == o.DnMm && Medida.Comprimento(t.InicioMm, o.InicioMm) < 1 &&
-                Medida.Comprimento(t.FimMm, o.FimMm) < 1).All(igual => igual);
 
         private static IEnumerable<Dictionary<int, int>> Distribuicoes(IReadOnlyList<GeometriaPecaImplantacao> caixas)
         {
