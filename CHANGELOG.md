@@ -8,6 +8,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 - Em **Refinar soluções**, quando as curvas não cabem no desvio escolhido, o cálculo tenta as outras posições já comparadas para a mesma origem, sem baixar mais o forro e sem somar mais de 1 m de percurso àquele desvio. O contorno com curvas de 45° também ganhou tentativas próprias. No prédio medido, os desvios sem montagem caíram de 12 para 9 em 58, com um tubo de esgoto, e de 24 para 14 em 57, com esgoto e pluvial. O refinamento mais demorado ficou mais lento.
 - A janela de **Refinar soluções** mostra quantos desvios continuam sem montagem e o nome de cada um.
+- Na classificação do refinamento, o desvio que o cálculo tentou montar e não conseguiu mostra o motivo **Sem montagem com curvas de 45° e 90°** e pede para refazer o traçado. Antes, aparecia outro motivo, como a parede leve, que agora fica nos detalhes.
 
 ### Corrigido
 

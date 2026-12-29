@@ -6,6 +6,8 @@ using static TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TextoTracadoRamal;
 
 namespace TrichesMEP.Hidro.Core.Shafts
 {
+    internal enum MontagemDoDesvio { Conferida, Pendente, SemEncaixe }
+
     // Compara somente montagens já viáveis. Não compensa uma nova interferência com a redução de outra.
     internal sealed class CompatibilidadeDaTransicao
     {
@@ -78,7 +80,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             !piso.EstruturaLida || !piso.ArquiteturaLida || !piso.LajesDoTeto.Any(l => l.Categoria == CategoriaDoPrisma.Laje) ||
             !piso.LajesDoPiso.Any(l => l.Categoria == CategoriaDoPrisma.Laje);
 
-        internal ClassificacaoDeShaft Classificar(LocalAnalisado origem, string nota, bool conferido, bool montagemPendente)
+        internal ClassificacaoDeShaft Classificar(LocalAnalisado origem, string nota, bool conferido, MontagemDoDesvio montagem)
         {
             var o = _opcao;
             string nome = origem.Lugar.Nome;
@@ -86,7 +88,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var detalhes = new[] { nota }.Concat(o.Simulacao.Avisos).Concat(o.Local.Avisos).Concat(origem.Avisos)
                 .Where(t => !string.IsNullOrWhiteSpace(t)).Distinct().ToList();
             if (o.RebaixoMm > 0) detalhes.Add($"Rebaixo previsto de {Numero(o.RebaixoMm)} mm.");
-            if (montagemPendente) detalhes.Add("Confira as bolsas e os ângulos do traçado inicial.");
+            if (montagem == MontagemDoDesvio.Pendente) detalhes.Add("Confira as bolsas e os ângulos do traçado inicial.");
             var avisos = o.Local.Descida.Avisos.Concat(origem.Descida.Avisos.Where(a => a.Pavimento == origem.Descida.Caminho.Analisado.Nome ||
                 origem.Descida.Caminho.Pavimentos.Take(o.Indice).Any(p => p.Nome == a.Pavimento))).ToList();
             detalhes.AddRange(TextoDaDescida.Avisos(avisos, true));
@@ -96,6 +98,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 new ClassificacaoDeShaft(nome, classe, motivo, string.Join(Environment.NewLine, detalhes));
             if (o.Simulacao.TemInterferenciaInterna)
                 return Resultado(ClasseDeShaft.Inviavel, "Os tubos se interceptam no desvio.");
+            // O refinamento já tentou montar. Enquanto o traçado não mudar, os outros motivos ficam nos detalhes.
+            if (montagem == MontagemDoDesvio.SemEncaixe)
+                return Resultado(ClasseDeShaft.Revisar, "Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio.");
             if (o.Simulacao.Eixos.Count != o.Local.Trecho1.Count || o.Simulacao.ComConflito)
                 return Resultado(ClasseDeShaft.Revisar, "A montagem 3D está incompleta ou tem avisos.");
             if (_paredes.CurvasEmParede > 0)
@@ -112,7 +117,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 return Resultado(ClasseDeShaft.Revisar, "A leitura não cobre toda a descida.");
             if (ClassificacaoDeShaft.Revisao(avisos) is string motivo)
                 return Resultado(ClasseDeShaft.Revisar, motivo);
-            if (montagemPendente)
+            if (montagem == MontagemDoDesvio.Pendente)
                 return Resultado(ClasseDeShaft.Revisar, "Falta conferir bolsas e ângulos do traçado inicial.");
             if (acima.ComMaterial || abaixo.ComMaterial || _lajes.Count > 0)
                 return Resultado(ClasseDeShaft.Compatibilizar, "Confirme a passagem nas lajes com a estrutura.");

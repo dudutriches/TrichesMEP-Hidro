@@ -38,6 +38,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Elemento(CategoriaDoPrisma.ParedeEstrutural, 32, 4430, 2290, 6310, 2490, 0, 2850)
         };
 
+        private static readonly Prisma ParedeLeveNaCurva =
+            Elemento(CategoriaDoPrisma.ParedeLeve, 33, 3050, 650, 3250, 760, 0, 2850);
+
         private static double Percurso(OpcaoDeTransicao o) => o.Simulacao.Eixos.Sum(e => e.PercursoMm);
 
         // Curvas de 45° dentro do traçado, joelhos de 90° nas pontas e espaço para as duas peças em cada perna.
@@ -97,6 +100,28 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Empty(estudo.Alteracoes);
             Assert.Equal("1 desvio sem montagem com curvas de 45° e 90° · Serviço 1. Refaça o traçado deste desvio.", estudo.SemMontagem);
             Assert.Same(plano, estudo.Aplicar(estudo.Alteracoes));
+        }
+
+        [Fact]
+        public void DepoisDeTentarEFalharOMotivoPedeOutroTracadoEAParedeFicaNosDetalhes()
+        {
+            var plano = Planejar(1, 0, PilarEntreParedes.Append(ParedeLeveNaCurva).ToArray());
+            var estudo = plano.Refinar(null, default);
+            Assert.Empty(estudo.Alteracoes);
+            var classe = Assert.Single(estudo.Classificacoes(plano));
+            Assert.Equal(ClasseDeShaft.Revisar, classe.Classe);
+            Assert.Equal("Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio.", classe.Motivo);
+            Assert.Contains("Confira curvas e bolsas em Parede 33", classe.Detalhes);
+            Assert.DoesNotContain("traçado inicial", classe.Detalhes);
+        }
+
+        [Fact]
+        public void ComPropostaDeMontagemOMotivoDoPlanoInicialContinuaSendoAParede()
+        {
+            var plano = Planejar(1, 1, PilarEntreParedes.Append(ParedeLeveNaCurva).ToArray());
+            var estudo = plano.Refinar(null, default);
+            Assert.Single(estudo.Alteracoes);
+            Assert.StartsWith("Curva ou bolsa em parede leve.", Assert.Single(estudo.Classificacoes(plano)).Motivo);
         }
     }
 }

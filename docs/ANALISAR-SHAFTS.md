@@ -66,7 +66,7 @@ A contagem considera uma vez cada posição principal, inclusive as descidas ret
 | Classificação | O que verificar |
 | --- | --- |
 | **Inviável** | A posição foi reprovada ou a prumada não passa da primeira laje. Procure outro apoio no pavimento de origem. |
-| **Revisar** | Confira a execução e o acesso em corte. Uma curva na parede, folga insuficiente, rebaixo, contato estimado de tubo com bancada ou box e montagem pendente pedem revisão. A falta de uma solução calculada ou de dados para liberar a posição também entra aqui. |
+| **Revisar** | Confira a execução e o acesso em corte. Uma curva na parede, folga insuficiente, rebaixo, contato estimado de tubo com bancada ou box e montagem pendente pedem revisão. A falta de uma solução calculada ou de dados para liberar a posição também entra aqui. Se o motivo for **Sem montagem com curvas de 45° e 90°**, o refinamento já tentou e não encontrou encaixe: refaça o traçado do desvio. As paredes, bancadas e folgas continuam nos detalhes. |
 | **Compatibilizar** | Combine a passagem com a estrutura ou a arquitetura. A projeção sobre material de laje, o trecho reto em parede leve e o contato apenas da reserva com uma bancada são exemplos. |
 | **Compatível** | A leitura foi conferida e as verificações realizadas não apontaram interferência. Valide as dimensões reais e o uso das aberturas existentes. |
 

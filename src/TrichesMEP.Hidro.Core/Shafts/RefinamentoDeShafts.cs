@@ -182,9 +182,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
             {
                 cancelar.ThrowIfCancellationRequested();
                 var proposta = Alteracoes.FirstOrDefault(a => a.Indices.Contains(i));
-                var atual = Avaliar(antes[i], proposta != null || antes[i] == _novas[i]);
+                var atual = Avaliar(antes[i], antes[i] == _novas[i] ? MontagemDoDesvio.SemEncaixe :
+                    proposta != null ? MontagemDoDesvio.Pendente : MontagemDoDesvio.Conferida);
                 if (proposta == null) continue;
-                var ajuste = Avaliar(_novas[i], false);
+                var ajuste = Avaliar(_novas[i], MontagemDoDesvio.Conferida);
                 string diferenca = ajuste.CompararCom(atual);
                 for (int j = 0; j < antes[i].Origens.Count; j++)
                 {
@@ -240,20 +241,20 @@ namespace TrichesMEP.Hidro.Core.Shafts
             {
                 var chave = (proposta.Bloqueada.Lugar, (OpcaoDeTransicao)null);
                 _classes[chave] = _classes[chave].ComAlternativa(proposta.Depois);
-                if (proposta.Desvio != null) Avaliar(proposta.Desvio, false);
+                if (proposta.Desvio != null) Avaliar(proposta.Desvio, MontagemDoDesvio.Conferida);
                 else foreach (var linha in proposta.Substitutas)
                     _classes[(linha.Lugar, null)] = ClassificacaoDeShaft.SemTransicao(linha, Original.Conferido,
                         ContatosDaArquitetura.Descrever(linha).ToArray());
             }
         }
 
-        private CompatibilidadeDaTransicao Avaliar(OpcaoDeTransicao opcao, bool montagemPendente)
+        private CompatibilidadeDaTransicao Avaliar(OpcaoDeTransicao opcao, MontagemDoDesvio montagem)
         {
             var compatibilidade = new CompatibilidadeDaTransicao(opcao);
             string nota = compatibilidade.Descrever();
             _conferencia[opcao] = nota.Length == 0 ? "" : AlteracaoDeShafts.Nomes(opcao) + " · " + nota;
             foreach (var origem in opcao.Origens)
-                _classes[(origem.Lugar, opcao)] = compatibilidade.Classificar(origem, nota, Original.Conferido, montagemPendente);
+                _classes[(origem.Lugar, opcao)] = compatibilidade.Classificar(origem, nota, Original.Conferido, montagem);
             return compatibilidade;
         }
 
