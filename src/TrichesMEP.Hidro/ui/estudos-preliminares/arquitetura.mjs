@@ -60,6 +60,8 @@ export const mensagemComAmbiente = (nome, pendencia) => `${nome}: ${mensagemDaPe
 export const linhaConta = linha => Boolean(linha.adotado.incluir) && linha.adotado.uso !== 'ignorar';
 /** @param {Adocao} adotado Sem critério, vale o residencial. O de outra ocupação, que o estudo salvo pode trazer, não vale: null pede a escolha. */
 export const criterioDoDormitorio = ({ criterio }) => !criterio ? CRITERIO_RESIDENCIAL : criteriosDeDormitorio.has(criterio) ? criterio : null;
+/** @param {EstudoCompleto} estudo @param {Adocao} adotado Só a população de água usa o critério, e a manual não olha os ambientes. */
+const faltaCriterioDoDormitorio = (estudo, adotado) => estudo.populacao.modo !== 'manual' && criterioDoDormitorio(adotado) === null;
 /** @param {Adocao} adotado @returns {adotado is Adocao & { dormitorios: number }} */
 export const dormitoriosValidos = adotado => adotado.dormitorios !== null && Number.isSafeInteger(adotado.dormitorios) && adotado.dormitorios >= 0;
 /** @param {Adocao} adotado */
@@ -357,18 +359,20 @@ export function somarAmbientes(estudo) {
     if (!a.revisado) { falhar(`ambientes.${linha.id}`, `Revise o ambiente ${nome} antes de aplicar.`); continue; }
     if (a.uso === 'dormitorio') {
       if (!dormitoriosValidos(a)) { falhar(`ambientes.${linha.id}.dormitorios`, `Informe a quantidade de dormitórios de ${nome}${Number.isInteger(a.dormitorios ?? 0) ? '' : ', em número inteiro'}.`); continue; }
+      if (faltaCriterioDoDormitorio(estudo, a)) { falhar(`ambientes.${linha.id}.criterio`, `Escolha o critério de ${nome}.`); continue; }
       const criterio = criterioDoDormitorio(a);
-      if (criterio === null) { falhar(`ambientes.${linha.id}.criterio`, `Escolha o critério de ${nome}.`); continue; }
-      // Uma parcela por origem e critério: é o que deixa o cálculo escolher uma única origem depois.
-      const coeficientes = criterio === CRITERIO_PERSONALIZADO ? { perBed: a.perBed ?? null, perCap: a.perCap ?? null } : {};
-      const chave = JSON.stringify([fonteId ?? '', criterio, ...Object.values(coeficientes)]);
-      let grupo = gruposDeDormitorios.get(chave);
-      if (!grupo) {
-        grupo = { criterio, quantidade: 0, origemIds: [], ...coeficientes };
-        gruposDeDormitorios.set(chave, grupo);
+      if (criterio !== null) {
+        // Uma parcela por origem e critério: é o que deixa o cálculo escolher uma única origem depois.
+        const coeficientes = criterio === CRITERIO_PERSONALIZADO ? { perBed: a.perBed ?? null, perCap: a.perCap ?? null } : {};
+        const chave = JSON.stringify([fonteId ?? '', criterio, ...Object.values(coeficientes)]);
+        let grupo = gruposDeDormitorios.get(chave);
+        if (!grupo) {
+          grupo = { criterio, quantidade: 0, origemIds: [], ...coeficientes };
+          gruposDeDormitorios.set(chave, grupo);
+        }
+        grupo.quantidade += a.dormitorios;
+        grupo.origemIds.push(linha.id);
       }
-      grupo.quantidade += a.dormitorios;
-      grupo.origemIds.push(linha.id);
       if (a.dormitorios > 0) {
         const idUnidade = unidadeInformada(a);
         if (!idUnidade) {
@@ -455,7 +459,7 @@ export function pendenciasDaArquitetura(estudo, temParcelaImportada) {
     if (!linha.adotado.revisado || !coleta.revalidada)
       linha.pendencias.forEach((p, i) => falhar(typeof p === 'string' ? `ambientes.${linha.id || ''}.diagnostico.${i}` : p.campo, mensagemComAmbiente(nome, p)));
     // É o pedido da consolidação: o estudo salvo antes dele existir está consolidado sem a escolha.
-    if (linha.adotado.uso === 'dormitorio' && criterioDoDormitorio(linha.adotado) === null) falhar(`ambientes.${linha.id}.criterio`, `Escolha o critério de ${nome}.`);
+    if (linha.adotado.uso === 'dormitorio' && faltaCriterioDoDormitorio(estudo, linha.adotado)) falhar(`ambientes.${linha.id}.criterio`, `Escolha o critério de ${nome}.`);
     if (!linha.adotado.revisado) falhar(`ambientes.${linha.id || ''}.revisado`, `Revise o ambiente ${nome} antes de concluir.`);
   }
   return pendencias;

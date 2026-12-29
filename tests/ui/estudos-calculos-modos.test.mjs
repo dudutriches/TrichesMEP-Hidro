@@ -164,6 +164,20 @@ test('resíduos do modelo acompanham a origem sem somar a mesma unidade de arqui
   e.coleta.fonteSelecionadaId = 'v1'; assert.deepEqual(e, antes);
 });
 
+test('com a água manual, o dormitório com critério de outra ocupação conta nos resíduos e não deve a escolha, antes e depois de consolidar', () => {
+  const e = estudo(); e.populacao = { ...e.populacao, modo: 'manual', manual: { pessoas: 4, perCap: 200 }, parcelas: [] };
+  e.ambientes = [ambiente('q1', 'v1', { uso: 'dormitorio', criterio: 'casanEscritorio', dormitorios: 1, unidadeId: '101' })];
+  const pedidos = x => [...x.coleta.pendencias, ...motor.calcularEstudo(x).pendencias].filter(p => p.campo === 'ambientes.q1.criterio').length;
+  const consolidado = consolidarAmbientes(e);
+  assert.deepEqual([pedidos(e), pedidos(consolidado)], [0, 0]);
+  assert.deepEqual([consolidado.coleta.revalidada, consolidado.residuos.unidadesModelo.u1, motor.calcularEstudo(consolidado).residuos.populacao], [true, 1, 2]);
+  // Com a base no modelo, ou nas parcelas do estudo antigo, a conta precisa do critério.
+  for (const modo of ['modelo', undefined]) {
+    consolidado.populacao.modo = modo;
+    assert.ok(pedidos(consolidado) > 0 && consolidarAmbientes(consolidado).coleta.pendencias.some(p => p.campo === 'ambientes.q1.criterio'), String(modo));
+  }
+});
+
 test('resíduos manuais prevalecem e não recebem a população de água', () => {
   const e = estudo(); e.populacao.modo = 'manual';
   e.residuos.populacao = 21; e.residuos.justificativaPopulacao = 'Conferência própria';
