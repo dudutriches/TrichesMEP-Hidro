@@ -127,6 +127,10 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             return $"Faltou conferir o encaixe {(faltam.Length == 1 ? "da chegada" : "das chegadas")} {string.Join(" e ", faltam)}.";
         }
 
+        /// <summary>O que deixa a situação em vermelho na barra.</summary>
+        internal bool PedeAtencao(AlternativaSanitaria rede) => rede.FaltaDeQueda != null || rede.AvisosDeTuboIngreme.Count > 0 ||
+            InterferenciasEstruturais.Count > 0 || ImpedimentosDosDestinos.Count > 0;
+
         internal bool Impedida(ImplantacaoSanitaria opcao) => Impede(InterferenciasEstruturais.Count, ImpedimentosDosDestinos.Count,
             Pendencias.Count, DestinosConferidos.Count, opcao.Rede.DestinosAtendidos.Count);
 

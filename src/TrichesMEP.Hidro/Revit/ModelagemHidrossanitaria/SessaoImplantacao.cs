@@ -242,7 +242,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             }
             if (_restantesParaVerificar > 0) estado.Add("Verificando as próximas alternativas…");
             if (_unicaMontagem) estado.Add("Esta é a única alternativa disponível para prévia.");
-            _situacao.Foreground = Selecionada.Rede.AvisoDeQueda != null || Selecionada.Rede.AvisosDeTuboIngreme.Count > 0 || montagem.InterferenciasEstruturais.Count > 0 || montagem.ImpedimentosDosDestinos.Count > 0
+            _situacao.Foreground = montagem.PedeAtencao(Selecionada.Rede)
                 ? System.Windows.Media.Brushes.DarkRed : System.Windows.SystemColors.ControlTextBrush;
             _situacao.Text = string.Join(Environment.NewLine, estado);
             _detalhes.Content = avisos == 0 ? "Detalhes" : "Detalhes · " + avisos + " pend.";

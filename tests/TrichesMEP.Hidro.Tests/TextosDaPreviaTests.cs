@@ -89,6 +89,35 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Contains("string local = DestinosDeDescarga.Nome(d);", Fonte("ConexoesDaPrevia.cs"));
         }
 
+        // O tubo com mais de 5% deixa a barra vermelha, como a falta de queda, a viga e a chegada impedida.
+        [Fact]
+        public void ABarraFicaVermelhaComOTuboIngreme()
+        {
+            bool Vermelha(AlternativaSanitaria rede, string[] vigas = null, string[] chegadas = null) => (bool)Tipo(Espaco + "MontagemVisualDaPrevia")
+                .GetMethod("PedeAtencao", Membros).Invoke(Montagem(null, new string[0], vigas ?? new string[0], chegadas ?? new string[0]), new object[] { rede });
+            AlternativaSanitaria semAviso = ComLavatorio(80), ingreme = ComLavatorio(50);
+            Assert.Empty(semAviso.AvisosDeTuboIngreme);
+            Assert.Single(ingreme.AvisosDeTuboIngreme);
+            Assert.False(Vermelha(semAviso));
+            Assert.True(Vermelha(ingreme));
+            Assert.True(Vermelha(BanheiroSemQueda(350, -3.674).Opcao));
+            Assert.True(Vermelha(semAviso, vigas: new[] { "O tubo atravessa a viga." }));
+            Assert.True(Vermelha(semAviso, chegadas: new[] { "A boca está ocupada." }));
+            Assert.Contains("_situacao.Foreground = montagem.PedeAtencao(Selecionada.Rede)", Fonte("SessaoImplantacao.cs"));
+        }
+
+        // Um lavatório a 400 mm da entrada da caixa. A 80 mm de altura cabe a descida a 45°. A 50 mm, o tubo chega com 12,5%.
+        private static AlternativaSanitaria ComLavatorio(double cotaMm) => PlanejadorSanitario.Gerar(new[]
+        {
+            new PecaSanitaria(1, TipoPecaSanitaria.Bacia, new Ponto(-1000, -450, 300), 100) { DirecaoSaida = new Ponto(0, 0, -1) },
+            new PecaSanitaria(2, TipoPecaSanitaria.CaixaSifonada, new Ponto(90, -150, -100), 50)
+            {
+                DirecaoSaida = new Ponto(0, -1, 0), DiametroCorpoMm = 200, FechoHidricoMm = 50,
+                Entradas = new[] { new EntradaCaixaSanitaria(new Ponto(0, 0, 0), 40) { Direcao = new Ponto(0, 1, 0) } }
+            },
+            new PecaSanitaria(3, TipoPecaSanitaria.Lavatorio, new Ponto(0, 400, cotaMm), 40) { DirecaoSaida = new Ponto(0, -1, 0) }
+        })[0];
+
         // Uma bacia e uma caixa sifonada a 466 mm da junção. Os 2% do DN 50 chegam a -8,674 mm: a boca a -3,674 fica 5 mm acima.
         private static (PecaSanitaria[] Pecas, AlternativaSanitaria Opcao) BanheiroSemQueda(double cotaDaBacia, double cotaDaBoca)
         {
@@ -104,15 +133,19 @@ namespace TrichesMEP.Hidro.Tests
             return (pecas, opcao);
         }
 
-        private static object Montagem(double? folgaDeVigaMm, params string[] conferidos)
+        private static object Montagem(double? folgaDeVigaMm, params string[] conferidos) =>
+            Montagem(folgaDeVigaMm, conferidos, new string[0], new string[0]);
+
+        private static object Montagem(double? folgaDeVigaMm, string[] conferidos, string[] interferencias, string[] impedimentos)
         {
             Type tipoVigas = Tipo(Espaco + "VigasDaPrevia"), tipoMontagem = Tipo(Espaco + "MontagemVisualDaPrevia");
             object vigas = Activator.CreateInstance(tipoVigas, nonPublic: true);
             tipoVigas.GetProperty("FolgaMm", Membros).SetValue(vigas, folgaDeVigaMm);
+            ((HashSet<string>)tipoVigas.GetField("Interferencias", Membros).GetValue(vigas)).UnionWith(interferencias);
             Array Nenhum(string tipo) => Array.CreateInstance(Tipo(Espaco + tipo), 0);
             var textos = new string[0];
             return Activator.CreateInstance(tipoMontagem, Membros, null, new object[]
-                { Nenhum("EixoTuboDaPrevia"), Nenhum("ConexaoVisualDaPrevia"), textos, textos, conferidos, textos, vigas, 0 }, null);
+                { Nenhum("EixoTuboDaPrevia"), Nenhum("ConexaoVisualDaPrevia"), textos, textos, conferidos, impedimentos, vigas, 0 }, null);
         }
 
         private static string[] PendenciasNosDetalhes(PecaSanitaria[] pecas, AlternativaSanitaria opcao, object montagem)

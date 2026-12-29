@@ -155,10 +155,12 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         }
 
         // O mesmo arquivo na mesma posição, vinculado direto e dentro de outro vínculo, é uma arquitetura só: vale o caminho mais curto.
-        private IEnumerable<Fonte> FontesAtivas()
+        private IEnumerable<Fonte> FontesAtivas() => SemRepetidas(_fontes.Where(FonteAtiva), (a, b) => a.AlmostEqual(b));
+
+        private static IEnumerable<Fonte> SemRepetidas(IEnumerable<Fonte> fontes, Func<Transform, Transform, bool> mesmaPosicao)
         {
-            var ativas = _fontes.Where(FonteAtiva).OrderBy(Nivel).ToList();
-            return ativas.Where((f, i) => !ativas.Take(i).Any(o => Equals(o.Doc, f.Doc) && o.ParaHost.AlmostEqual(f.ParaHost)));
+            var ordem = fontes.OrderBy(Nivel).ToList();
+            return ordem.Where((f, i) => !ordem.Take(i).Any(o => Equals(o.Doc, f.Doc) && mesmaPosicao(o.ParaHost, f.ParaHost)));
         }
 
         private static int Nivel(Fonte fonte) => fonte.Pai == null ? 0 : 1 + Nivel(fonte.Pai);

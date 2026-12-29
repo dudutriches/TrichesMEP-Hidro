@@ -33,6 +33,6 @@ src/TrichesMEP.Hidro/Revit/ModelagemHidrossanitaria/PreviaRamal.cs#PreviaRamal.P
 src/TrichesMEP.Hidro/Revit/ModelagemHidrossanitaria/PrumadaDeDescarga.cs#PrumadaDeDescarga.Resolver(Document,Pipe,XYZ,IReadOnlyList<PecaSanitaria>,Func<string,string[],int>)	53	118
 src/TrichesMEP.Hidro/Revit/ModelagemHidrossanitaria/ReaproveitarTuboRamal.cs#MontadorRamal.Reaproveitar(Document,ReaproveitamentoRamal,AlternativaRamal,Action)	29	91
 src/TrichesMEP.Hidro/Revit/ModelagemHidrossanitaria/ReducaoExcentricaDaCaixa.cs#ReducaoExcentricaDaCaixa.Preparar(Document,TopologiaConexoesSanitarias,Pipe[],double,double,double,bool,string,Action)	30	115
-src/TrichesMEP.Hidro/Revit/ModelagemHidrossanitaria/SessaoImplantacao.cs#SessaoImplantacao.AtualizarTexto()	37	82
+src/TrichesMEP.Hidro/Revit/ModelagemHidrossanitaria/SessaoImplantacao.cs#SessaoImplantacao.AtualizarTexto()	34	78
 src/TrichesMEP.Hidro/Revit/ModelagemHidrossanitaria/SessaoTracadoRamal.cs#SessaoTracadoRamal.ProcessarAcao()	31	85
 src/TrichesMEP.Hidro/Revit/ModelagemHidrossanitaria/VentilacaoExistente.cs#VentilacaoExistente.DiagnosticarRamalDaCaixa(Connector)	28	47
