@@ -27,6 +27,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 cancelar.ThrowIfCancellationRequested();
                 progresso?.Report(0.5 * n / resultado.Length);
                 var anterior = resultado[n];
+                // A reserva do modelo sem rota já tem o aviso dela.
+                if (anterior.NoModelo && anterior.Local.Trecho1.Count == 0) continue;
                 AlturasDoPavimento alturas = null;
                 bool Compativel(OpcaoDeTransicao candidata) =>
                     !retas.Any(candidata.AtingeVertical) &&
@@ -73,9 +75,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return resultado;
         }
 
-        // O plano já calculou estas rotas para a mesma origem. Sem montagem na escolhida, tente as que não baixam mais o forro.
+        // O plano já calculou estas rotas para a mesma origem. Sem montagem na escolhida, tente as que não baixam mais o forro. A que
+        // está no modelo não troca de lugar.
         private static IEnumerable<OpcaoDeTransicao> OutrasOpcoes(OpcaoDeTransicao escolhida, IReadOnlyList<OpcaoDeTransicao> opcoes) =>
-            (opcoes ?? Array.Empty<OpcaoDeTransicao>()).Where(o => o != escolhida && o.Origens.SequenceEqual(escolhida.Origens) &&
+            ((escolhida.NoModelo ? null : opcoes) ?? Array.Empty<OpcaoDeTransicao>()).Where(o => o != escolhida && o.Origens.SequenceEqual(escolhida.Origens) &&
                 !o.Simulacao.TemInterferenciaInterna && o.RebaixoMm <= escolhida.RebaixoMm)
                 .OrderBy(o => o.RebaixoMm).ThenBy(o => o.Alertas).ThenBy(o => o.Antecipada).ThenBy(o => o.PercursoMm);
 

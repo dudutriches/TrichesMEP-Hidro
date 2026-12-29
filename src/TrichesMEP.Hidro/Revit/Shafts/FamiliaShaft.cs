@@ -43,7 +43,11 @@ namespace TrichesMEP.Hidro.Revit.Shafts
 
         /// <summary>Os shafts já inseridos no nível, em ordem de id.</summary>
         internal static IReadOnlyList<ShaftExistente> Existentes(Document doc, Level nivel) =>
-            Instancias(doc).Where(i => i.LevelId == nivel.Id).Select(Ler).ToList();
+            Instancias(doc).Where(i => i.LevelId == nivel.Id).Select(i => Ler(i, nivel)).ToList();
+
+        /// <summary>Os de todos os níveis: a reserva de um aparelho do tipo pode estar em outro andar.</summary>
+        internal static IReadOnlyList<ShaftExistente> DoModelo(Document doc) =>
+            Instancias(doc).Select(i => Ler(i, doc.GetElement(i.LevelId) as Level)).ToList();
 
         private static IEnumerable<FamilySymbol> Tipos(Document doc) =>
             new FilteredElementCollector(doc).OfClass(typeof(FamilySymbol)).Cast<FamilySymbol>()
@@ -60,14 +64,16 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             return (FamilySymbol)doc.GetElement(familia.GetFamilySymbolIds().First());
         }
 
-        private static ShaftExistente Ler(FamilyInstance instancia)
+        // Sem nível, a cota não se compara com a de nenhum outro: o shaft vale só pelo lugar que ocupa.
+        private static ShaftExistente Ler(FamilyInstance instancia, Level nivel)
         {
             double Mm(Guid guid) => Parametro(instancia, guid).AsDouble() * Medida.MmPorPe;
             Transform posicao = instancia.GetTransform();
             var local = new LocalDeShaft(posicao.Origin.EmMm(), posicao.BasisX.SemUnidade(),
                 new DimensoesDoShaft(Mm(Largura), Mm(Profundidade)), null, -1, doUsuario: false);
-            return new ShaftExistente(CodigoDe(instancia), TextoDeShafts.SituacaoDe(Parametro(instancia, Situacao).AsString()),
-                local.Retangulo);
+            string codigo = CodigoDe(instancia);
+            return new ShaftExistente(codigo, TextoDeShafts.SituacaoDe(Parametro(instancia, Situacao).AsString()), local.Retangulo,
+                DadosDoShaft.Ler(instancia, codigo), nivel == null ? double.NaN : ColetorDoPavimento.CotaMm(nivel));
         }
 
         /// <summary>Vazio na família sem código: o nulo diria que o lugar está livre.</summary>

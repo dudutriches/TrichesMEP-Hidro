@@ -128,7 +128,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
             }
 
             IReadOnlyList<LocalAnalisado> ordenados = Ordenar(locais.Select(l => l.Fechar(redes)));
-            var mantidos = ConferirMontagem(ordenados, pedido, grades, gradesDoNivel != null, planejado, cancelar, out bool tubosCruzados);
+            // O shaft que já está no modelo fica, mesmo com a montagem a conferir.
+            bool planejar = gradesDoNivel != null && grupo?.NoModelo != true;
+            var mantidos = ConferirMontagem(ordenados, pedido, grades, planejar, planejado, cancelar, out bool tubosCruzados);
             if (grupo != null && mantidos.Count == 0)
                 grupo.Causa = grupo.CausaDaPlanta ?? CausaSemProposta.DasPosicoes(ordenados, tubosCruzados);
             // As leituras dos dois pavimentos repetem o texto da mesma fonte: cada um sai uma vez só.
@@ -293,7 +295,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private static CaminhoDaDescida CaminhoAteASaida(PedidoDeAnalise pedido) => TemDestino(pedido) ? null : pedido.Descida;
 
         // Cada prumada desce com o tubo do desvio. A ventilação que o usuário não escolheu só entra no shaft em que couber.
-        private static IReadOnlyList<TuboPedido> TubosDaDescida(IReadOnlyList<PrumadaDeEntrada> prumadas)
+        internal static IReadOnlyList<TuboPedido> TubosDaDescida(IReadOnlyList<PrumadaDeEntrada> prumadas)
         {
             List<TuboPedido> tubos = prumadas
                 .Select(p => new TuboPedido(p.Rede, p.DnDoDesvioMm, p.DiametroExternoDoDesvioMm, soSeCouber: false)).ToList();
@@ -364,8 +366,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (motivo != null) throw new InvalidOperationException(motivo);
         }
 
+        internal const string PrumadaPresa = "Prumada presa";
+
         private static string MotivoDasPresas(IReadOnlyList<PrumadaDeEntrada> presas) => presas.Count == 0 ? null :
-            $"Prumada presa, sem espaço livre para o tubo por perto: {Nomes(presas)}. Confira ali {TextoDeShafts.OQueFechaOCaminho}.";
+            $"{PrumadaPresa}, sem espaço livre para o tubo por perto: {Nomes(presas)}. Confira ali {TextoDeShafts.OQueFechaOCaminho}.";
 
         // Aumentar a área do destino não resolve quando o tubo não cabe em lugar nenhum do pavimento.
         private static string MotivoDoDestinoSemEspaco(AlturasDoPavimento alturasDoAbaixo,

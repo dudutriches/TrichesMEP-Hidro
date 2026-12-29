@@ -10,7 +10,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
     {
         private const double ToleranciaMm = 1, ToleranciaDoEixo = 0.0001;
 
-        private ShaftAInserir(LocalAnalisado analisado, string codigo, AlturasDoPavimento alturas)
+        private ShaftAInserir(LocalAnalisado analisado, string codigo, AlturasDoPavimento alturas, IdentidadeDoShaft identidade)
         {
             if (!analisado.Viavel || analisado.Verificacao.JaInserido != null ||
                 (analisado.ComprimentoMm == null && analisado.Lugar == null))
@@ -21,7 +21,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (altura.Origem == OrigemDaMedida.Ausente)
                 throw new InvalidOperationException("O shaft fica numa abertura a mais de 1 m da laje. Informe a altura até a laje e " +
                     $"analise de novo. Local: {TextoDeShafts.DoLocal(analisado)}.");
-            Analisado = analisado; Codigo = codigo; AlturaMm = altura.ValorMm;
+            Analisado = analisado; Codigo = codigo; AlturaMm = altura.ValorMm; Identidade = identidade;
             Base = new Ponto(local.Centro.X, local.Centro.Y, piso.ValorMm);
         }
 
@@ -31,6 +31,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public Ponto Base { get; }
         /// <summary>Do piso acabado ao fundo da laje, no centro.</summary>
         public double AlturaMm { get; }
+        /// <summary>Quem ele atende, para gravar no modelo. Nula quando a análise não sabe de que aparelho são os tubos.</summary>
+        public IdentidadeDoShaft Identidade { get; }
         /// <summary>Do eixo X do modelo até a direção do local, em sentido anti-horário.</summary>
         public double GiroRadianos => Math.Atan2(Analisado.Local.Direcao.Y, Analisado.Local.Direcao.X);
 
@@ -40,13 +42,34 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <param name="existentes">Os do nível no momento da inserção, inclusive os que entraram depois da análise.</param>
         /// <param name="alturas">As que a análise mediu no pavimento dela.</param>
         public static IReadOnlyList<ShaftAInserir> Preparar(IReadOnlyList<LocalAnalisado> locais, IEnumerable<string> codigosEmUso,
-            IReadOnlyList<ShaftExistente> existentes, AlturasDoPavimento alturas)
+            IReadOnlyList<ShaftExistente> existentes, AlturasDoPavimento alturas) =>
+            Preparar(locais, codigosEmUso, existentes, alturas, null, existentes);
+
+        /// <param name="daTransicao">Quem os tubos da análise de transição atendem. No tipo, cada linha já diz os aparelhos dela.</param>
+        /// <param name="doModelo">Os de todos os níveis: a reserva de um aparelho pode estar em outro andar.</param>
+        public static IReadOnlyList<ShaftAInserir> Preparar(IReadOnlyList<LocalAnalisado> locais, IEnumerable<string> codigosEmUso,
+            IReadOnlyList<ShaftExistente> existentes, AlturasDoPavimento alturas, IdentidadeDoShaft daTransicao,
+            IReadOnlyList<ShaftExistente> doModelo)
         {
             if (locais.Count > 0 && alturas.FaltaAlturaAteALaje)
                 throw new InvalidOperationException(AnaliseDeShafts.SemAlturaAteALaje(AnaliseDeShafts.PavimentoAnalisado));
             for (int i = 0; i < locais.Count; i++) RecusarLugarRepetido(locais[i], locais.Skip(i + 1), existentes);
-            return locais.Zip(CodigoDeShaft.Proximos(codigosEmUso, locais.Count),
-                (local, codigo) => new ShaftAInserir(local, codigo, alturas)).ToList();
+            var shafts = locais.Zip(CodigoDeShaft.Proximos(codigosEmUso, locais.Count), (local, codigo) => new ShaftAInserir(local,
+                codigo, alturas, local.Lugar == null ? daTransicao?.No(local.Descida) : IdentidadeDoShaft.DoTipo(local))).ToList();
+            for (int i = 0; i < shafts.Count; i++) RecusarSegundoShaft(shafts[i], shafts.Skip(i + 1), doModelo);
+            return shafts;
+        }
+
+        private static void RecusarSegundoShaft(ShaftAInserir shaft, IEnumerable<ShaftAInserir> outros, IReadOnlyList<ShaftExistente> doModelo)
+        {
+            var identidade = shaft.Identidade;
+            if (identidade == null) return;
+            // As linhas da transição são alternativas dos mesmos tubos: marcar duas juntas é comparar no modelo.
+            if (shaft.Analisado.Lugar != null && outros.FirstOrDefault(o => o.Identidade?.Disputa(identidade) == true) is ShaftAInserir outro)
+                throw new InvalidOperationException(TextoDosInseridos.MarcadoDuasVezes(shaft.Analisado, outro.Analisado));
+            if (doModelo.FirstOrDefault(s => s.Situacao != SituacaoDoShaft.Descartado && s.Identidade?.Disputa(identidade) == true)
+                is ShaftExistente existente)
+                throw new InvalidOperationException(TextoDosInseridos.SegundoShaft(shaft, existente));
         }
 
         // Com rota, o usuário pode comparar alternativas parcialmente sobrepostas. No tipo, o espaço já está ocupado.

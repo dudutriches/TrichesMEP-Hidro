@@ -27,7 +27,9 @@ namespace TrichesMEP.Hidro.Janelas
         private IReadOnlyList<PrumadaDeEntrada> _prumadasEscolhidas;
         private DimensoesDoShaft _sugestao;
 
-        internal AjustesDaJanela(Action<AcaoDaJanelaShafts> pedir, Action aoMudar)
+        /// <param name="aoDigitarODn">O DN do ponto só vale para o próximo clique: não desatualiza a análise, mas o inválido desliga
+        /// o Analisar.</param>
+        internal AjustesDaJanela(Action<AcaoDaJanelaShafts> pedir, Action aoMudar, Action aoDigitarODn)
         {
             CampoDeNumero Campo(string rotulo, LeituraDeNumero ler, string oQueDigitar, TextBlock padrao) =>
                 new CampoDeNumero(rotulo, rotulo, ler, oQueDigitar, padrao, aoMudar);
@@ -45,9 +47,9 @@ namespace TrichesMEP.Hidro.Janelas
             TextElement.SetFontWeight(_prumadas, FontWeights.SemiBold); // a linha serve de título
             _redeDoPonto = new ComboBox { ItemsSource = Enum.GetValues(typeof(RedeDaPrumada)).Cast<RedeDaPrumada>()
                 .Select(r => new Opcao<RedeDaPrumada>(r, TextoDeShafts.DaRede(r))).ToList(), SelectedIndex = 0 };
-            _redeDoPonto.SelectionChanged += (_, __) => aoMudar();
-            _dnDoPonto = Campo("DN do ponto (mm)", CampoDeNumero.LerPositivo, "Digite o DN em milímetros, como 100.",
-                BlocoDeTexto.Nota($"Vazio: {DnPadraoDoPontoMm} mm"));
+            const string dn = "DN do ponto (mm)";
+            _dnDoPonto = new CampoDeNumero(dn, dn, CampoDeNumero.LerPositivo, "Digite o DN em milímetros, como 100.",
+                BlocoDeTexto.Nota($"Vazio: {DnPadraoDoPontoMm} mm"), aoDigitarODn);
             _semShaft = Area("Sem shaft", AcaoDaJanelaShafts.SelecionarSemShaft, AcaoDaJanelaShafts.LimparSemShaft);
             _semTubo = Area("Sem shaft e sem tubo", AcaoDaJanelaShafts.SelecionarSemTubo, AcaoDaJanelaShafts.LimparSemTubo);
             _destinos = Area("Destino, opcional", AcaoDaJanelaShafts.SelecionarDestino, AcaoDaJanelaShafts.LimparDestino);

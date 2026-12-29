@@ -12,11 +12,12 @@ namespace TrichesMEP.Hidro.Janelas
     {
         internal ResultadoDaAnalise Escolhido { get; private set; }
 
-        internal JanelaDeRefinamento(RefinamentoDeShafts refinamento) : this(refinamento, refinamento.Original) { }
+        internal JanelaDeRefinamento(RefinamentoDeShafts refinamento) : this(refinamento, refinamento.Original, false) { }
 
-        internal JanelaDeRefinamento(RefinamentoDeShafts refinamento, ResultadoDaAnalise atual)
+        /// <param name="buscar">O botão clicado. O estudo não serve: depois de aceita, a busca é o estudo também do Refinar soluções.</param>
+        internal JanelaDeRefinamento(RefinamentoDeShafts refinamento, ResultadoDaAnalise atual, bool buscar)
         {
-            Title = refinamento.AvisosDaBusca.Count > 0 ? "Buscar alternativas" : "Refinar soluções";
+            Title = buscar ? "Buscar alternativas" : "Refinar soluções";
             Width = Math.Min(800, SystemParameters.WorkArea.Width);
             Height = Math.Min(720, SystemParameters.WorkArea.Height);
             MinWidth = Math.Min(460, Width);

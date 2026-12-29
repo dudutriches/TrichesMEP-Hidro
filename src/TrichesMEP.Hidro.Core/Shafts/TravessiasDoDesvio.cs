@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
+using static TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TextoTracadoRamal;
 
 namespace TrichesMEP.Hidro.Core.Shafts
 {
@@ -19,6 +20,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public int Travessias => _curvas.Count + _tubos.Count;
         public int SemFolga { get; private set; }
         public double DeficitMm { get; private set; }
+        /// <summary>Quanto o forro baixa e o que ainda falta sob o tubo. Nulo com o forro de hoje.</summary>
+        internal string Rebaixo { get; private set; }
 
         public string Resumo
         {
@@ -27,7 +30,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 var avisos = new List<string>();
                 if (_curvas.Count > 0) avisos.Add("Confira curvas e bolsas em " + TextoDaDescida.Lista(_curvas.Distinct()) + ".");
                 if (_tubos.Count > 0) avisos.Add("Passagem de tubo em " + TextoDaDescida.Lista(_tubos.Distinct()) + ".");
-                if (SemFolga > 0) avisos.Add($"Faltam até {Math.Ceiling(DeficitMm)} mm para a folga estimada de " +
+                if (Rebaixo != null) avisos.Add(Rebaixo);
+                else if (SemFolga > 0) avisos.Add($"Faltam até {Math.Ceiling(DeficitMm)} mm para a folga estimada de " +
                     $"{FolgaEstimadaMm} mm sob o tubo para abraçadeiras e acesso.");
                 return string.Join(" ", avisos);
             }
@@ -40,6 +44,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var piso = opcao.Local.Descida.Caminho.Analisado.Pavimento;
             for (int i = 0; i < opcao.Simulacao.Eixos.Count; i++)
                 resultado.Medir(opcao.Simulacao.Eixos[i], opcao.Local.Trecho1[i], piso, opcao.RebaixoMm);
+            if (opcao.RebaixoMm > 0)
+                resultado.Rebaixo = $"Baixa o forro {Numero(opcao.RebaixoMm)} mm em {opcao.Local.Descida.Caminho.Analisado.Nome}" +
+                    (resultado.SemFolga == 0 ? "." : $" e ainda pede {Math.Ceiling(resultado.DeficitMm)} mm para abraçadeiras.");
             return resultado;
         }
 

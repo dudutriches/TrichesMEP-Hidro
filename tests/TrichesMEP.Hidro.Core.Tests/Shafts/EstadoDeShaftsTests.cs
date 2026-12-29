@@ -122,6 +122,39 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal(ComResultado, estado.Fase);
         }
 
+        /// <summary>O pedido cancelado não tira a lista que já valia. Se o modelo mudou no meio, ela volta desatualizada.</summary>
+        [Theory]
+        [InlineData(SemResultado, false, SemResultado)]
+        [InlineData(SemResultado, true, SemResultado)]
+        [InlineData(ComResultado, false, ComResultado)]
+        [InlineData(ComResultado, true, Desatualizada)]
+        [InlineData(Desatualizada, false, Desatualizada)]
+        [InlineData(Desatualizada, true, Desatualizada)]
+        public void CancelarDevolveAFaseDeAntes(FaseDaAnalise antes, bool mudou, FaseDaAnalise depois)
+        {
+            foreach (bool depoisDoPedido in new[] { false, true })
+            {
+                EstadoDeShafts estado = Em(antes);
+                estado.Iniciar();
+                if (mudou && !depoisDoPedido) estado.Mudou();
+                estado.Cancelar();
+                if (mudou && depoisDoPedido) estado.Mudou(); // o cálculo ainda roda
+                estado.Terminar(comResultado: true);
+                Assert.Equal(depois, estado.Fase);
+            }
+        }
+
+        [Theory]
+        [InlineData(ComResultado)]
+        [InlineData(Desatualizada)]
+        public void ARecusaNaoDevolveAListaDeAntes(FaseDaAnalise antes)
+        {
+            EstadoDeShafts estado = Em(antes);
+            estado.Iniciar();
+            estado.Terminar(comResultado: false);
+            Assert.Equal(SemResultado, estado.Fase);
+        }
+
         [Fact]
         public void CancelarVenceOResultadoQueChegaDepois()
         {

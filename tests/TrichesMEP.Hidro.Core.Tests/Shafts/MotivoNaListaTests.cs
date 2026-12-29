@@ -1,0 +1,73 @@
+using System.Linq;
+using TrichesMEP.Hidro.Core.Shafts;
+using Xunit;
+using static TrichesMEP.Hidro.Core.Tests.Shafts.CenarioDoTipo;
+using static TrichesMEP.Hidro.Core.Tests.Shafts.PredioEmTorre;
+using static TrichesMEP.Hidro.Core.Tests.Shafts.ReservasProntasTests;
+
+namespace TrichesMEP.Hidro.Core.Tests.Shafts
+{
+    /// <summary>A coluna Motivo da lista do tipo: o que decidiu a classe e o desvio, sem crescer sem limite.</summary>
+    public sealed class MotivoNaListaTests
+    {
+        private static string[] Linhas(ResultadoDaAnalise r, string aparelho = "Chuveiro 1") =>
+            TextoDaDescida.MotivoNaLista(Origem(r, aparelho), r).Split('\n');
+
+        private static ResultadoDaAnalise Refinado(ResultadoDaAnalise r)
+        {
+            var estudo = r.Refinar(null, default);
+            return estudo.Aplicar(estudo.Alteracoes);
+        }
+
+        [Fact]
+        public void AntesDeRefinarDizOQueParaAPrumadaEODesvio()
+        {
+            var r = Planejar(Pedido(Torre()));
+            Assert.Equal(new[] { "viga 89", "Desvio de 0,31 m em Tipo 2" }, Linhas(r));
+            Assert.Contains("Percurso em planta de 0,31 m", r.Plano.Para(Origem(r, "Chuveiro 1")).Descricao);
+            var semPlano = AnalisePorAparelho.Executar(Pedido(Torre()), null, default);
+            Assert.Equal(new[] { "viga 89" }, Linhas(semPlano));
+        }
+
+        [Fact]
+        public void DepoisDeRefinarOMotivoEODaClasse()
+        {
+            var r = Refinado(Planejar(Pedido(Torre())));
+            foreach (var linha in r.Locais.Where(l => r.Classificacao(l) != null))
+            {
+                var classe = r.Classificacao(linha);
+                string[] linhas = TextoDaDescida.MotivoNaLista(linha, r).Split('\n');
+                Assert.Equal(classe.Rotulo, linhas[0]);
+                Assert.StartsWith(linhas[1], classe.Motivo);
+                Assert.DoesNotContain("Confira", linhas[1]);
+                Assert.StartsWith("Desvio de ", Assert.Single(linhas.Skip(2)));
+            }
+        }
+
+        [Fact]
+        public void OShaftEAReservaQueJaExistemAparecemComOCodigo()
+        {
+            var pedido = Pedido(Torre());
+            var antes = Planejar(pedido);
+            var depois = Planejar(pedido, NoModelo(antes.Plano.Para(Origem(antes, "Chuveiro 1")), "SH-10"));
+            Assert.Equal(new[] { "viga 89", "Desvio de 0,31 m em Tipo 2, reserva SH-10" }, Linhas(depois));
+            var comOTipo = antes.ComInseridos(new[] { Origem(antes, "Chuveiro 1") }.ToDictionary(l => l, _ => "SH-01"));
+            Assert.Equal(new[] { "já inserido: SH-01", "Desvio de 0,31 m em Tipo 2" }, Linhas(comOTipo));
+        }
+
+        /// <summary>O nome do pavimento é do usuário, e pode ser longo. Sai a parte inteira, e nunca reticências.</summary>
+        [Fact]
+        public void OQuePassaDoLimiteSaiInteiroAComecarPeloDesvio()
+        {
+            string longo = new string('x', 110);
+            var pedido = Pedido(Torre());
+            var c = pedido.Caminho;
+            var caminho = new CaminhoDaDescida(c.Analisado, c.Pavimentos.Select(p => new PavimentoDaDescida(p.Nome + longo, p.Pavimento,
+                p.AreasSemShaft, p.Vagas, p.Pecas)).ToArray(), c.Saida, c.AreasSemTubo);
+            var r = Planejar(new PedidoPorAparelho(caminho, pedido.Clicados, 450, 120, 1, 1, pedido.Existentes, pedido.PontosDoUsuario,
+                pedido.Alturas, pedido.PendenciasDaLeitura, pedido.AvisosDaLeitura));
+            Assert.Equal(new[] { "viga 89" }, Linhas(r));
+            Assert.Contains(longo, r.Plano.Para(Origem(r, "Chuveiro 1")).Descricao);
+        }
+    }
+}

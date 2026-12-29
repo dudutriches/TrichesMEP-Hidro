@@ -124,6 +124,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return melhor;
         }
 
+        /// <summary>No shaft que já está no modelo. O usuário pode ter estreitado a família: o que não cabe sai como fora.</summary>
+        internal static DescidaReta NoModelo(LocalDeShaft shaft, IReadOnlyList<TuboPedido> tubos, Ponto perto, CaminhoDaDescida caminho)
+        {
+            if (tubos.Where(t => !t.SoSeCouber).Sum(t => t.ExternoMm) > shaft.Dimensoes.LarguraMm + Medida.Epsilon)
+                tubos = tubos.Select(t => new TuboPedido(t.Rede, t.DnMm, t.ExternoMm, soSeCouber: true)).ToList();
+            return NaMelhorPosicao(shaft, tubos, perto, caminho);
+        }
+
         /// <summary>A descida dos tubos nesta posição.</summary>
         public static DescidaReta Conferir(LocalDeShaft shaft, IReadOnlyList<TuboDaDescida> tubos, CaminhoDaDescida caminho) =>
             Conferir(shaft, tubos, caminho, BarreiraDaDescida.De(caminho, shaft), PavimentosComVentilacao(shaft, caminho),

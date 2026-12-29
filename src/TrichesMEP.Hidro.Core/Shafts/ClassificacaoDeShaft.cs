@@ -11,19 +11,25 @@ namespace TrichesMEP.Hidro.Core.Shafts
     /// <summary>Diagnóstico da posição selecionada. Não autoriza furação nem altera as regras de inserção.</summary>
     public sealed class ClassificacaoDeShaft
     {
-        internal ClassificacaoDeShaft(string nome, ClasseDeShaft classe, string motivo, string detalhes = "", string alternativa = "")
+        /// <param name="acao">O que fazer, quando há. A lista mostra só o fato, e o detalhe, os dois.</param>
+        internal ClassificacaoDeShaft(string nome, ClasseDeShaft classe, string fato, string detalhes = "", string alternativa = "",
+            string acao = null)
         {
             Nome = nome;
             Classe = classe;
-            Motivo = motivo;
+            Fato = fato;
+            _acao = acao;
             Detalhes = detalhes;
             Alternativa = alternativa;
         }
 
+        private readonly string _acao;
+
         public string Nome { get; }
         public ClasseDeShaft Classe { get; }
         public string Rotulo => RotuloDe(Classe);
-        public string Motivo { get; }
+        public string Motivo => _acao == null ? Fato : Fato + " " + _acao;
+        internal string Fato { get; }
         public string Detalhes { get; }
         public string Alternativa { get; }
 
@@ -37,10 +43,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
         };
 
         internal ClassificacaoDeShaft ComAlternativa(string texto) =>
-            new ClassificacaoDeShaft(Nome, Classe, Motivo, Detalhes, texto);
+            new ClassificacaoDeShaft(Nome, Classe, Fato, Detalhes, texto, _acao);
 
-        internal ClassificacaoDeShaft ComDetalhe(string texto) => texto == null ? this : new ClassificacaoDeShaft(Nome, Classe, Motivo,
-            Detalhes.Length == 0 ? texto : Detalhes + Environment.NewLine + texto, Alternativa);
+        internal ClassificacaoDeShaft ComDetalhe(string texto) => texto == null ? this : new ClassificacaoDeShaft(Nome, Classe, Fato,
+            Detalhes.Length == 0 ? texto : Detalhes + Environment.NewLine + texto, Alternativa, _acao);
 
         internal static bool Principal(LocalAnalisado l) => l.Lugar != null && !l.Lugar.SegundaLinha && !l.Local.DoUsuario;
 
@@ -65,11 +71,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var pisos = ConferirPisos(d, -1, d.Vencidos - 1, notas);
             notas.AddRange(TextoDaDescida.Avisos(d.Avisos, true));
             if (d.DeFora.Count > 0) notas.Add(TextoDaDescida.Observacao(d));
-            ClassificacaoDeShaft Resultado(ClasseDeShaft classe, string motivo) =>
-                new ClassificacaoDeShaft(nome, classe, motivo, string.Join(Environment.NewLine, notas.Distinct()));
-            if (d.DeFora.Count > 0) return Resultado(ClasseDeShaft.Revisar, "Há tubos fora da reserva. Confira as dimensões.");
+            ClassificacaoDeShaft Resultado(ClasseDeShaft classe, string fato, string acao = null) =>
+                new ClassificacaoDeShaft(nome, classe, fato, string.Join(Environment.NewLine, notas.Distinct()), acao: acao);
+            if (d.DeFora.Count > 0) return Resultado(ClasseDeShaft.Revisar, "Há tubos fora da reserva.", "Confira as dimensões.");
             if (contatos.Length > 0 && ContatosDaArquitetura.Contar(linha).Tubos > 0)
-                return Resultado(ClasseDeShaft.Revisar, "Possível contato de tubo com bancada ou box. Confira em corte.");
+                return Resultado(ClasseDeShaft.Revisar, "Possível contato de tubo com bancada ou box.", "Confira em corte.");
             if (pisos.Incompleta) return Resultado(ClasseDeShaft.Revisar, "A leitura não cobre toda a descida.");
             if (Revisao(d.Avisos) is string motivo) return Resultado(ClasseDeShaft.Revisar, motivo);
             if (contatos.Length > 0) return Resultado(ClasseDeShaft.Compatibilizar, "Confira a reserva com a bancada ou o box.");
@@ -117,6 +123,6 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         internal static ClassificacaoDeShaft SemContato(string nome, bool conferido, string detalhes) => conferido
             ? new ClassificacaoDeShaft(nome, ClasseDeShaft.Compativel, "Nenhuma interferência identificada nas verificações realizadas.", detalhes)
-            : new ClassificacaoDeShaft(nome, ClasseDeShaft.Revisar, "Há pendências de leitura. Confira os vínculos antes de liberar.", detalhes);
+            : new ClassificacaoDeShaft(nome, ClasseDeShaft.Revisar, "Há pendências de leitura.", detalhes, acao: "Confira os vínculos antes de liberar.");
     }
 }

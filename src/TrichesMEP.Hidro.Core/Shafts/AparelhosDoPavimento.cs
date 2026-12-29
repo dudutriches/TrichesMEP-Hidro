@@ -9,7 +9,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
     /// <summary>Os aparelhos lidos e clicados do pavimento tipo, com as repetições e os serviços reunidos.</summary>
     internal sealed class AparelhosDoPavimento
     {
-        private const double RepetidoMm = 300, MesmoServicoMm = 1500;
+        internal const double RepetidoMm = 300;
+        private const double MesmoServicoMm = 1500;
         private const double EmpateDosLadosMm = 1;
         private readonly IReadOnlyList<RegiaoEmPlanta> _paredes;
 
@@ -95,8 +96,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private bool Repetido(Ponto a, Ponto b)
         {
             Ponto[] entreEles = { a, b };
-            return Medida.SemRuido(Medida.Horizontal(a, b)) < RepetidoMm && !_paredes.Any(p => p.Sobrepoe(entreEles));
+            return NoMesmoPonto(a, b) && !_paredes.Any(p => p.Sobrepoe(entreEles));
         }
+
+        internal static bool NoMesmoPonto(Ponto a, Ponto b) => Medida.SemRuido(Medida.Horizontal(a, b)) < RepetidoMm;
 
         /// <summary>O meio do lado mais próximo da parede ou pilar. A distância negativa distingue o quanto o corpo entrou na parede.
         /// Com lados empatados, vale a média deles.</summary>

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
@@ -9,6 +10,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using TrichesMEP.Hidro.Core.Geometria;
+using TrichesMEP.Hidro.Core.Infra;
 using TrichesMEP.Hidro.Core.Shafts;
 using Xunit;
 using static TrichesMEP.Hidro.Tests.ThreadSta;
@@ -22,6 +24,7 @@ namespace TrichesMEP.Hidro.Tests
     {
         private const string TextoDaRecusa =
             "Indique ao menos uma prumada de esgoto, gordura ou serviço. A de ventilação e a pluvial só ocupam espaço no shaft.";
+        private const string Cancelada = "Análise cancelada.";
         private static readonly TimeSpan Limite = TimeSpan.FromSeconds(30);
 
         [Fact]
@@ -42,6 +45,35 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Equal(1, ensaio.Progresso.Max());
         });
 
+        /// <summary>O que a ação escreve no log do dia. O <see cref="Log"/> é estático: outra classe em paralelo pode somar linhas.</summary>
+        internal static string NoLog(Action acao)
+        {
+            string pasta = Path.Combine(Path.GetTempPath(), "log-shafts-" + Guid.NewGuid().ToString("N"));
+            Log.Configurar(pasta);
+            try
+            {
+                acao();
+                return File.ReadAllText(Log.ArquivoDeHoje);
+            }
+            finally
+            {
+                Log.Configurar(null);
+                Directory.Delete(pasta, true);
+            }
+        }
+
+        [Fact]
+        public void OLogDaAnaliseContaAsTransicoes() => NaJanela(ensaio =>
+        {
+            var plano = JanelaDeRefinamentoDeShaftsTests.Propostas().Original;
+            Assert.Single(plano.Plano.Escolhidas);
+            Assert.Matches(@"análise em \d+ ms; .*transições=1, pendências=", NoLog(() =>
+            {
+                Assert.True(ensaio.Calcular((_, __) => plano));
+                ensaio.EsperarAVolta();
+            }));
+        });
+
         [Fact]
         public void BuscaPreservaOPlanoEAbreAComparacaoSoComAVoltaValida() => NaJanela(ensaio =>
         {
@@ -59,8 +91,10 @@ namespace TrichesMEP.Hidro.Tests
             ensaio.EsperarAVolta();
             Assert.True(ensaio.Estado.PodeInserir);
             Assert.Empty(voltas);
+            Assert.Contains("Comparação cancelada.", ensaio.Textos);
 
             Buscar();
+            Assert.DoesNotContain("Comparação cancelada.", ensaio.Textos);
             ensaio.EsperarAVolta();
             var (busca, thread) = Assert.Single(voltas);
             Assert.Same(Thread.CurrentThread, thread);
@@ -111,7 +145,7 @@ namespace TrichesMEP.Hidro.Tests
         });
 
         [Fact]
-        public void CancelarCortaOCalculoEVoltaSemTexto() => NaJanela(ensaio =>
+        public void CancelarCortaOCalculoEDizQueCancelou() => NaJanela(ensaio =>
         {
             IReadOnlyList<string> antes = ensaio.Textos;
             ensaio.IniciarEPararNoPrimeiroAviso(Aceito(), () =>
@@ -125,14 +159,14 @@ namespace TrichesMEP.Hidro.Tests
 
             Assert.True(ensaio.Progresso.Max() < 1); // sem o corte, o cálculo iria até o fim
             Assert.Equal(FaseDaAnalise.SemResultado, ensaio.Estado.Fase);
-            Assert.Equal(antes, ensaio.Textos);
+            Assert.Equal(new[] { Cancelada }, ensaio.Textos.Except(antes));
             Assert.Empty(ensaio.Guardados);
         });
 
         [Theory]
         [InlineData(true)]
         [InlineData(false)]
-        public void CancelarComAVoltaJaACaminhoTambemNaoDeixaNada(bool aceito) => NaJanela(ensaio =>
+        public void CancelarComAVoltaJaACaminhoTambemDescartaOResultado(bool aceito) => NaJanela(ensaio =>
         {
             IReadOnlyList<string> antes = ensaio.Textos;
             ensaio.IniciarEEsperarAVoltaEntrarNaFila(aceito ? Aceito() : Recusado());
@@ -140,8 +174,23 @@ namespace TrichesMEP.Hidro.Tests
             ensaio.EsperarAVolta();
 
             Assert.Equal(FaseDaAnalise.SemResultado, ensaio.Estado.Fase);
-            Assert.Equal(antes, ensaio.Textos);
+            Assert.Equal(new[] { Cancelada }, ensaio.Textos.Except(antes));
             Assert.Empty(ensaio.Guardados);
+        });
+
+        [Fact]
+        public void CancelarASegundaAnaliseDevolveAPrimeira() => NaJanela(ensaio =>
+        {
+            ensaio.Iniciar(Aceito());
+            ensaio.EsperarAVolta();
+            var primeiro = Assert.Single(ensaio.Guardados).Resultado;
+            ensaio.IniciarEPararNoPrimeiroAviso(Aceito(), () => ensaio.Chamar("Cancelar"));
+            ensaio.EsperarAVolta();
+
+            Assert.Same(primeiro, Assert.Single(ensaio.Guardados).Resultado);
+            Assert.True(ensaio.Estado.PodeInserir);
+            Assert.Equal(1, ensaio.LinhasNaLista);
+            Assert.Contains(Cancelada, ensaio.Textos);
         });
 
         [Theory]

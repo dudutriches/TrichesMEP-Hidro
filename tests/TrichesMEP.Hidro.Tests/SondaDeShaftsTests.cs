@@ -71,8 +71,8 @@ namespace TrichesMEP.Hidro.Tests
             MethodInfo inserir = Metodo("InsercaoDeShafts", "Inserir");
             Type[] pedidos = inserir.GetParameters().Select(p => p.ParameterType).ToArray();
             Assert.Equal(new[] { "Document", "Level", "ElementId" }, pedidos.Take(3).Select(tipo => tipo.Name));
-            Assert.Equal(new[] { typeof(IReadOnlyList<LocalAnalisado>), typeof(IReadOnlyList<PrumadaDeEntrada>), typeof(ResultadoDaAnalise) },
-                pedidos.Skip(3));
+            Assert.Equal(new[] { typeof(IReadOnlyList<LocalAnalisado>), typeof(IReadOnlyList<PrumadaDeEntrada>), typeof(ResultadoDaAnalise),
+                typeof(IdentidadeDoShaft) }, pedidos.Skip(3));
             Assert.Equal(typeof(IReadOnlyList<>), inserir.ReturnType.GetGenericTypeDefinition());
             Assert.Equal("ElementId", inserir.ReturnType.GetGenericArguments().Single().Name);
 
@@ -81,7 +81,7 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Equal(typeof(IReadOnlyList<ShaftExistente>), existentes.ReturnType);
             string sonda = File.ReadAllText(Path.Combine(Pasta, "Insercao.cs"));
             Assert.Contains($".GetMethod(\"{existentes.Name}\", Estatico)", sonda);
-            Assert.Contains("inserir.Invoke(null, new object[] { doc, nivel, fase, locais, prumadas, resultado })", sonda);
+            Assert.Contains("inserir.Invoke(null, new object[] { doc, nivel, fase, locais, prumadas, resultado, null })", sonda);
             Assert.Contains($"\"{Constante("InsercaoDeShafts", "Grupo")}\"", sonda);
             string[] textos = { "Nome", "Arquivo" };
             Assert.All(textos, nome => Assert.NotEmpty(Constante("FamiliaShaft", nome)));

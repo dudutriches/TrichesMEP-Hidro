@@ -25,9 +25,22 @@ namespace TrichesMEP.Hidro.Core.Shafts
             Codigo = codigo; Situacao = situacao; Retangulo = retangulo.ToList().AsReadOnly();
         }
 
+        /// <param name="identidade">A que ele guarda. Sem ela, só a sobreposição diz de quem é o shaft.</param>
+        /// <param name="nivelMm">A cota do nível em que ele está agora. A cópia em outro andar não atende os aparelhos do original.</param>
+        public ShaftExistente(string codigo, SituacaoDoShaft situacao, IReadOnlyList<Ponto> retangulo, IdentidadeDoShaft identidade,
+            double nivelMm) : this(codigo, situacao, retangulo)
+        {
+            if (identidade != null && IdentidadeDoShaft.MesmoNivel(identidade.NivelMm, nivelMm)) Identidade = identidade;
+        }
+
         public string Codigo { get; }
         public SituacaoDoShaft Situacao { get; }
         public IReadOnlyList<Ponto> Retangulo { get; }
+        /// <summary>Nula no shaft sem o dado e na cópia que foi para outro andar.</summary>
+        public IdentidadeDoShaft Identidade { get; }
+
+        internal bool Atende(double tipoMm, int transicao) => Situacao != SituacaoDoShaft.Descartado &&
+            Identidade?.Transicao == transicao && IdentidadeDoShaft.MesmoNivel(Identidade.TipoMm, tipoMm);
 
         /// <summary>Por onde o tubo horizontal não passa: as áreas marcadas e o lugar de cada shaft aprovado, menos o daquele por onde
         /// uma destas prumadas já desce.</summary>

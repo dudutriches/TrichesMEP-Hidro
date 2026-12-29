@@ -68,7 +68,8 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                 // Apagar o nível desatualiza a análise: se a sessão não percebeu, a recusa é a mesma.
                 Level nivel = _doc.GetElement(Analise.Analisado) as Level
                     ?? throw new InvalidOperationException(TextoDeShafts.AnaliseDesatualizada);
-                ids = InsercaoDeShafts.Inserir(_doc, nivel, _pedidos.Fase, marcados, Analise.Prumadas, Analise.Resultado);
+                ids = InsercaoDeShafts.Inserir(_doc, nivel, _pedidos.Fase, marcados, Analise.Prumadas, Analise.Resultado,
+                    _pedidos.Atende);
             }, () =>
             {
                 Log.Info($"Analisar Shafts: {ids.Count} inseridos em {relogio.ElapsedMilliseconds} ms: {string.Join(", ", ids)}.");

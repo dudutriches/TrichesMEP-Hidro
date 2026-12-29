@@ -8,12 +8,13 @@ using TrichesMEP.Hidro.Core.Shafts;
 
 namespace TrichesMEP.Hidro.Janelas
 {
-    /// <summary>Abaixo da lista: o detalhe da linha escolhida, os descartados, as pendências e os avisos.</summary>
+    /// <summary>Abaixo da lista: a sugestão e o detalhe da linha escolhida, e depois os avisos que valem para o plano inteiro.</summary>
     internal sealed class DetalhesDoResultado : StackPanel
     {
         private readonly StackPanel _detalhe = new StackPanel(), _pendencias = new StackPanel(), _avisos = new StackPanel();
         private readonly StackPanel _grupo = new StackPanel(), _comparacao = new StackPanel();
         private readonly StackPanel _plano = new StackPanel(), _sugestao = new StackPanel(), _simulacao = new StackPanel();
+        private readonly StackPanel _avisosDoPlano = new StackPanel();
         // Altura fixa: sem ela, a tabela cria as mil linhas de um pavimento grande, e a janela trava por segundos.
         private readonly TabelaDeLocais _descartados = new TabelaDeLocais("Descartados")
             { Height = 180, Margin = new Thickness(0, 4, 0, 0) };
@@ -26,7 +27,7 @@ namespace TrichesMEP.Hidro.Janelas
             _descartados.SelectionChanged += (_, __) => aoSelecionar();
             _expansor.Content = _descartados;
             foreach (UIElement bloco in new UIElement[]
-                { _sugestao, _grupo, _plano, _comparacao, _simulacao, _detalhe, _expansor, _pendencias, _avisos }) Children.Add(bloco);
+                { _sugestao, _grupo, _plano, _comparacao, _simulacao, _detalhe, _expansor, _avisosDoPlano, _pendencias, _avisos }) Children.Add(bloco);
             Detalhar(null);
         }
 
@@ -49,8 +50,11 @@ namespace TrichesMEP.Hidro.Janelas
             LimparEscolhas();
             if (origem?.Lugar == null || resultado == null) return;
             if (resultado.Classificacao(origem) is ClassificacaoDeShaft classe) IndicadorDeShaft.Adicionar(_sugestao, classe);
-            if (resultado.Plano?.Para(origem) is OpcaoDeTransicao opcao) OferecerSugestao(opcao, resultado.Plano, aoMudar);
-            var opcoes = TubosDaTransicao.Parceiras(origem, resultado.Locais);
+            bool TemReserva(LocalAnalisado linha) => resultado.Plano?.Para(linha)?.Local.Verificacao.JaInserido != null;
+            if (resultado.Plano?.Para(origem) is OpcaoDeTransicao opcao) MostrarTransicao(opcao, resultado.Plano, TemReserva(origem) ? null : aoMudar);
+            // Quem já tem a reserva no modelo não entra em outra.
+            var opcoes = TemReserva(origem) ? new List<LocalAnalisado>()
+                : TubosDaTransicao.Parceiras(origem, resultado.Locais).Where(l => !TemReserva(l)).ToList();
             if (opcoes.Count == 0) return;
             _grupo.Children.Add(BlocoDeTexto.Titulo($"Estudar um shaft comum em {origem.Descida.Pavimento}"));
             _grupo.Children.Add(BlocoDeTexto.Nota("Escolha as outras origens e use Levar para a transição. Sem marcar, vai só a linha selecionada."));
@@ -65,7 +69,22 @@ namespace TrichesMEP.Hidro.Janelas
             }
         }
 
-        private void OferecerSugestao(OpcaoDeTransicao opcao, PlanoDeTransicoes plano, Action aoMudar)
+        /// <param name="aoMudar">Nulo na reserva que já está no modelo: não há sugestão para usar.</param>
+        private void MostrarTransicao(OpcaoDeTransicao opcao, PlanoDeTransicoes plano, Action aoMudar)
+        {
+            _sugestao.Children.Add(BlocoDeTexto.Titulo(aoMudar == null ? "Transição já inserida" : "Transição sugerida"));
+            // Antes dos textos: eles crescem depois de refinar, e a marca saía da vista.
+            if (aoMudar != null) OferecerSugestao(opcao, aoMudar);
+            _sugestao.Children.Add(BlocoDeTexto.Normal(opcao.Descricao));
+            foreach (var aviso in opcao.Local.Avisos.Distinct()) _sugestao.Children.Add(BlocoDeTexto.Alerta(aviso));
+            foreach (var aviso in new[] { plano.AvisoDaPendente(opcao), plano.AvisoDoCaminho(opcao) }.Where(a => a != null))
+                _sugestao.Children.Add(BlocoDeTexto.Alerta(aviso));
+            if (opcao.Simulacao != null)
+                foreach (var texto in ComAvisos(opcao.Simulacao.Resumo, opcao.Simulacao.Avisos)) _sugestao.Children.Add(texto);
+            PreviaDoDesvio.Oferecer(_sugestao, opcao.Simulacao, plano.NoCaminho(opcao));
+        }
+
+        private void OferecerSugestao(OpcaoDeTransicao opcao, Action aoMudar)
         {
             const string nome = "Usar sugestão do pavimento";
             const string ajuda = "Ao levar para a transição, use o nível e as prumadas sugeridos. Desmarque para escolher manualmente.";
@@ -80,24 +99,19 @@ namespace TrichesMEP.Hidro.Janelas
             }
             usar.Checked += Trocar;
             usar.Unchecked += Trocar;
-            _sugestao.Children.Add(BlocoDeTexto.Titulo("Transição sugerida"));
-            _sugestao.Children.Add(BlocoDeTexto.Normal(opcao.Descricao));
-            foreach (var aviso in opcao.Local.Avisos.Distinct()) _sugestao.Children.Add(BlocoDeTexto.Alerta(aviso));
-            foreach (var aviso in new[] { plano.AvisoDaPendente(opcao), plano.AvisoDoCaminho(opcao) }.Where(a => a != null))
-                _sugestao.Children.Add(BlocoDeTexto.Alerta(aviso));
-            if (opcao.Simulacao != null)
-                foreach (var texto in ComAvisos(opcao.Simulacao.Resumo, opcao.Simulacao.Avisos)) _sugestao.Children.Add(texto);
             _sugestao.Children.Add(usar);
             _sugestao.Children.Add(BlocoDeTexto.Nota(ajuda));
-            PreviaDoDesvio.Oferecer(_sugestao, opcao.Simulacao, plano.NoCaminho(opcao));
         }
 
         /// <param name="resultado">Nulo sem resultado: a janela esconde o bloco inteiro.</param>
         internal void Mostrar(ResultadoDaAnalise resultado)
         {
             LimparEscolhas();
-            Preencher(_plano, "Transições do pavimento", resultado?.Plano == null ? Array.Empty<TextBlock>()
-                : ComAvisos(resultado.Plano.Resumo, resultado.Plano.Pendencias));
+            var plano = resultado?.Plano;
+            Preencher(_plano, "Transições do pavimento", plano == null ? Array.Empty<TextBlock>()
+                : ComAvisos(plano.Resumo, plano.Impedimentos));
+            Preencher(_avisosDoPlano, "Avisos do plano", plano == null ? Array.Empty<TextBlock>()
+                : plano.Pendencias.Except(plano.Impedimentos).Select(BlocoDeTexto.Alerta));
             Preencher(_comparacao, "Compartilhamento na transição", resultado?.Comparacao == null
                 ? Array.Empty<TextBlock>() : new[] { BlocoDeTexto.Normal(resultado.Comparacao) });
             _descartados.ItemsSource = resultado?.Descartados

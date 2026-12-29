@@ -1,0 +1,87 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using TrichesMEP.Hidro.Core.Geometria;
+
+namespace TrichesMEP.Hidro.Core.Shafts
+{
+    /// <summary>Quem o shaft atende. Fica gravado nele e continua valendo quando ele muda de lugar, de tamanho ou de código.</summary>
+    public sealed class IdentidadeDoShaft
+    {
+        private const string Versao = "1";
+
+        /// <param name="transicao">Zero no tipo, 1 na primeira reserva abaixo dele, 2 na reserva que continua a primeira.</param>
+        /// <param name="tipoMm">Cota do pavimento em que os aparelhos foram lidos.</param>
+        /// <param name="nivelMm">Cota do nível em que o shaft entrou. É ela que denuncia a cópia em outro andar.</param>
+        public IdentidadeDoShaft(int transicao, double tipoMm, double nivelMm,
+            IReadOnlyList<(TipoDeAparelho Tipo, Ponto Ponto)> atende)
+        {
+            if (transicao < 0) throw new ArgumentOutOfRangeException(nameof(transicao));
+            if (!Medida.Finito(tipoMm) || !Medida.Finito(nivelMm))
+                throw new ArgumentException("As cotas do shaft precisam ser finitas.");
+            if (atende.Count == 0 || atende.Any(a => !Medida.Finito(a.Ponto) || !Enum.IsDefined(typeof(TipoDeAparelho), a.Tipo)))
+                throw new ArgumentException("O shaft precisa de um ou mais aparelhos com tipo e ponto.", nameof(atende));
+            Transicao = transicao; TipoMm = tipoMm; NivelMm = nivelMm;
+            Atende = atende.ToList().AsReadOnly();
+        }
+
+        public int Transicao { get; }
+        public double TipoMm { get; }
+        public double NivelMm { get; }
+        public IReadOnlyList<(TipoDeAparelho Tipo, Ponto Ponto)> Atende { get; }
+
+        /// <summary>A que o shaft desta linha do tipo vai guardar. Nula em Meu ponto, que não é de aparelho nenhum.</summary>
+        internal static IdentidadeDoShaft DoTipo(LocalAnalisado linha)
+        {
+            if (linha.Descida?.Caminho == null || linha.Lugar.Aparelhos.Count == 0) return null;
+            double nivelMm = linha.Descida.Caminho.Analisado.Pavimento.NivelMm;
+            return new IdentidadeDoShaft(0, nivelMm, nivelMm, linha.Lugar.Aparelhos.Select(a => (a.Tipo, a.Meio)).ToList());
+        }
+
+        /// <summary>O usuário pode analisar a transição em outro andar: vale a cota de onde a descida parte.</summary>
+        internal IdentidadeDoShaft No(DescidaReta descida) => descida == null ? this
+            : new IdentidadeDoShaft(Transicao, TipoMm, descida.Caminho.Analisado.Pavimento.NivelMm, Atende);
+
+        /// <summary>Os dois guardam a mesma etapa da descida de um mesmo aparelho.</summary>
+        internal bool Disputa(IdentidadeDoShaft outra) => outra.Transicao == Transicao && MesmoNivel(outra.TipoMm, TipoMm) &&
+            Atende.Any(a => outra.Atende.Any(b => MesmoAparelho(a, b)));
+
+        internal static bool MesmoAparelho((TipoDeAparelho Tipo, Ponto Ponto) a, (TipoDeAparelho Tipo, Ponto Ponto) b) =>
+            a.Tipo == b.Tipo && AparelhosDoPavimento.NoMesmoPonto(a.Ponto, b.Ponto);
+
+        internal static bool MesmoNivel(double aMm, double bMm) => Math.Abs(aMm - bMm) < RegrasDaLeitura.EntrePavimentosMm;
+
+        /// <summary>O texto gravado no modelo: versão, etapa, cota do tipo, cota do nível e os aparelhos, em milímetros.</summary>
+        public override string ToString()
+        {
+            string Mm(double valor) => valor.ToString("0.###", CultureInfo.InvariantCulture);
+            return string.Join("|", new[] { Versao, Transicao.ToString(CultureInfo.InvariantCulture), Mm(TipoMm), Mm(NivelMm) }
+                .Concat(Atende.Select(a => $"{a.Tipo};{Mm(a.Ponto.X)};{Mm(a.Ponto.Y)}")));
+        }
+
+        /// <summary>Nula no texto de outra versão ou estragado: o shaft segue como os que nunca tiveram o dado.</summary>
+        public static IdentidadeDoShaft Ler(string texto)
+        {
+            var partes = (texto ?? "").Split('|');
+            if (partes.Length < 5 || partes[0] != Versao || !Inteiro(partes[1], out int transicao) ||
+                !Mm(partes[2], out double tipoMm) || !Mm(partes[3], out double nivelMm)) return null;
+            var atende = new List<(TipoDeAparelho, Ponto)>();
+            foreach (string parte in partes.Skip(4))
+            {
+                var campos = parte.Split(';');
+                if (campos.Length != 3 || !Enum.GetNames(typeof(TipoDeAparelho)).Contains(campos[0]) ||
+                    !Mm(campos[1], out double x) || !Mm(campos[2], out double y)) return null;
+                atende.Add(((TipoDeAparelho)Enum.Parse(typeof(TipoDeAparelho), campos[0]), new Ponto(x, y, 0)));
+            }
+            return new IdentidadeDoShaft(transicao, tipoMm, nivelMm, atende);
+        }
+
+        private static bool Inteiro(string texto, out int valor) =>
+            int.TryParse(texto, NumberStyles.None, CultureInfo.InvariantCulture, out valor);
+
+        private static bool Mm(string texto, out double valor) =>
+            double.TryParse(texto, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture,
+                out valor) && Medida.Finito(valor);
+    }
+}

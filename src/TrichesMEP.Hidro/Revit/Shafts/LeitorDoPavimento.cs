@@ -27,6 +27,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         private readonly LeitorDePecas _pecas = new LeitorDePecas();
         private readonly List<(Origem Origem, Element Elemento, IReadOnlyList<PavimentoEmLeitura> Onde)> _vaos =
             new List<(Origem, Element, IReadOnlyList<PavimentoEmLeitura>)>();
+        private readonly List<(string Fonte, ElementId Id, PecaLida Peca)> _ignoradas = new List<(string, ElementId, PecaLida)>();
         // Os pavimentos do elemento em leitura, para as notas dele. Nulo antes de a caixa dizer quais são: aí a nota vale para todos.
         private List<int> _tocados;
 
@@ -66,18 +67,45 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                 Pendencias.Somar($"{nome}: fase não identificada, e os elementos de todas as fases foram lidos. Mapeie a fase da vista " +
                     "nas propriedades de tipo do vínculo e analise de novo.");
             ConferirConjuntosDeTrabalho(fonte.Documento, nome);
+            var origem = new Origem(fonte, papel, nome, ElementoDoModelo.PaineisDeCortina(fonte.Documento));
+            foreach (Element elemento in NaFaixa(fonte, papel)) Tentar(origem, elemento, LerElemento);
+        }
+
+        /// <summary>As louças da fonte em Ignorar. Nenhuma entra na análise: servem ao aviso do que só ela tem.</summary>
+        internal void VerLoucas(FonteDoModelo fonte, string nome)
+        {
+            var origem = new Origem(fonte, PapelDaFonte.Arq, nome, Array.Empty<ElementId>());
+            var pecas = new LeitorDePecas();
+            foreach (Element elemento in NaFaixa(fonte, PapelDaFonte.Ignorar))
+            {
+                _cancelar.ThrowIfCancellationRequested();
+                try { VerLouca(origem, elemento, pecas); }
+                catch (Exception ex) when (VigasDaPrevia.FalhaGeometrica(ex)) { Registrar(origem, elemento, ex); }
+            }
+        }
+
+        private void VerLouca(Origem origem, Element elemento, LeitorDePecas pecas)
+        {
+            if (!LeituraDeVinculos.NaFase(elemento, origem.Fonte.Fase) || ElementoDoModelo.EhShaft(elemento) ||
+                ElementoDoModelo.EmOpcaoSecundaria(elemento)) return;
+            TipoDePeca tipo = pecas.Reconhecer(elemento, origem.Papel,
+                ElementoDoModelo.DaCategoria(elemento, origem.PaineisDeCortina), ElementoDoModelo.ClasseIfc(elemento));
+            if (tipo != TipoDePeca.Nenhuma &&
+                pecas.Ler(elemento, tipo, PartesOuCaixa(origem, elemento), origem.Vinculo, origem.Fonte.ParaHost))
+                _ignoradas.Add((origem.Nome, elemento.Id, pecas.Lidas.Last()));
+        }
+
+        private IEnumerable<Element> NaFaixa(FonteDoModelo fonte, PapelDaFonte papel)
+        {
             using (Outline faixa = Faixa(fonte.ParaHost.Inverse))
             using (var naFaixa = new BoundingBoxIntersectsFilter(faixa))
             using (var dasCategorias = new ElementMulticategoryFilter(ElementoDoModelo.Categorias(papel)))
             using (var busca = new FilteredElementCollector(fonte.Documento))
-            {
-                var origem = new Origem(fonte, papel, nome, ElementoDoModelo.PaineisDeCortina(fonte.Documento));
                 foreach (Element elemento in busca.WhereElementIsNotElementType().WherePasses(dasCategorias).WherePasses(naFaixa))
                 {
                     ElementosVistos++;
-                    Tentar(origem, elemento, LerElemento);
+                    yield return elemento;
                 }
-            }
         }
 
         // O Revit não expande o que está em conjunto de trabalho fechado, e a busca pode não o devolver.
@@ -104,10 +132,15 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         }
 
         /// <summary>Os pavimentos, na ordem pedida, com tudo o que foi lido.</summary>
-        internal IReadOnlyList<LeituraDoPavimento> Concluir() => _pavimentos.Select(pavimento =>
+        internal IReadOnlyList<LeituraDoPavimento> Concluir() => _pavimentos.Select((pavimento, posicao) =>
         {
             _cancelar.ThrowIfCancellationRequested();
-            return pavimento.Concluir(_pecas.Lidas);
+            LeituraDoPavimento lido = pavimento.Concluir(_pecas.Lidas);
+            var faltam = RegrasDaLeitura.LoucasQueFaltam(
+                PecaLida.DoPavimento(_ignoradas.Select(i => i.Peca), pavimento.NivelMm, pavimento.AcimaMm), lido.Pecas);
+            foreach (var (fonte, id, _) in _ignoradas.Where(i => faltam.Contains(i.Peca)))
+                Avisos.Somar(RegrasDaLeitura.LoucasEmIgnorar(fonte), id, new[] { posicao });
+            return lido;
         }).ToList();
 
         // Do mais baixo ao mais alto dos pavimentos, para a posição da fonte. Vão os oito cantos, porque a caixa do filtro não gira.

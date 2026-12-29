@@ -47,10 +47,14 @@ namespace TrichesMEP.Hidro.Revit.Shafts
 
         internal TubosDaTransicao Grupo { get; private set; }
 
+        /// <summary>Os aparelhos dos tubos que vieram da descida. Os tubos somados à mão entram no mesmo shaft.</summary>
+        internal IdentidadeDoShaft Atende { get; private set; }
+
         /// <summary>Os pontos trazidos da descida já têm o diâmetro externo. As regiões sem shaft e os aparelhos ficam.</summary>
         internal void TrocarPorPontos(TubosDaTransicao transicao, bool compartilhar)
         {
             Grupo = compartilhar ? transicao : null;
+            Atende = transicao.Identidade(Atende);
             _tubos.Clear();
             _pontos.Clear();
             _meusPontos.Clear();
@@ -94,7 +98,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                 case AcaoDaJanelaShafts.SelecionarSemShaft: return PedirRegioes(PapelDaRegiao.SemShaft);
                 case AcaoDaJanelaShafts.SelecionarSemTubo: return PedirRegioes(PapelDaRegiao.SemTubo);
                 case AcaoDaJanelaShafts.SelecionarDestino: return PedirRegioes(PapelDaRegiao.Destino);
-                case AcaoDaJanelaShafts.LimparPrumadas: Grupo = null; _tubos.Clear(); _pontos.Clear(); return true;
+                case AcaoDaJanelaShafts.LimparPrumadas: Grupo = null; Atende = null; _tubos.Clear(); _pontos.Clear(); return true;
                 case AcaoDaJanelaShafts.LimparSemShaft: _regioes[PapelDaRegiao.SemShaft].Clear(); return true;
                 case AcaoDaJanelaShafts.LimparSemTubo: _regioes[PapelDaRegiao.SemTubo].Clear(); return true;
                 case AcaoDaJanelaShafts.LimparDestino: _regioes[PapelDaRegiao.Destino].Clear(); return true;

@@ -138,10 +138,14 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                     if (!fonte.Carregada && !fonte.EmOpcaoSecundaria && papel != PapelDaFonte.Ignorar)
                         leitor.Pendencias.Somar(
                             $"{nomes[i]}: vínculo descarregado, não lido. Recarregue-o no Revit ou escolha Ignorar.");
-                    if (!SeraLida(fonte, papel)) continue;
-                    informar?.Invoke($"Lendo {nomes[i]} ({++lidas} de {paraLer})…");
+                    if (!PodeSerLida(fonte)) continue;
                     var daFonte = Stopwatch.StartNew();
-                    leitor.Ler(fonte, papel, nomes[i]);
+                    if (papel == PapelDaFonte.Ignorar) leitor.VerLoucas(fonte, nomes[i]);
+                    else
+                    {
+                        informar?.Invoke($"Lendo {nomes[i]} ({++lidas} de {paraLer})…");
+                        leitor.Ler(fonte, papel, nomes[i]);
+                    }
                     tempos.Add($"fonte {i + 1}, {papel}: {daFonte.ElapsedMilliseconds} ms");
                 }
                 informar?.Invoke("Lendo portas e janelas…");

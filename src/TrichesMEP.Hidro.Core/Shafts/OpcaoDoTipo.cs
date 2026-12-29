@@ -19,7 +19,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var retangulo = new RegiaoEmPlanta(local.Retangulo);
             _perto = aparelho.Pontos.OrderBy(p => Medida.SemRuido(retangulo.DistanciaMm(p))).First();
             DistanciaMm = Medida.SemRuido(retangulo.DistanciaMm(_perto));
-            Descida = DescidaReta.NaMelhorPosicao(local, Tubos(pedido, new[] { aparelho.Tipo }, vao != null), _perto, pedido.Caminho);
+            Descida = Descer(pedido, new[] { aparelho.Tipo });
             var motivos = new List<string>();
             if (vao != null)
             {
@@ -105,8 +105,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (evita != null) nome += $" · evita desvio em {evita.Descida.Pavimento}";
             var lugar = new LugarNoTipo(nome, aparelhos, DistanciaMm, segunda != null, Vao != null, pertoDe);
             var verificacao = new VerificacaoDoLocal(MotivoDeDescarte.Nenhum, null, null, Array.Empty<string>());
-            var descida = aparelhos.Count == 1 ? Descida : DescidaReta.NaMelhorPosicao(Local,
-                Tubos(pedido, aparelhos.Select(a => a.Tipo), Vao != null), _perto, pedido.Caminho);
+            var descida = aparelhos.Count == 1 ? Descida : Descer(pedido, aparelhos.Select(a => a.Tipo));
             var avisos = Avisos;
             if (Vao != null && aparelhos.Any(a => Vao.Donos.Contains(a.Ambiente)) && aparelhos.Any(a => !Vao.Donos.Contains(a.Ambiente)))
             {
@@ -116,6 +115,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
             }
             return new LocalAnalisado(Local, verificacao, Array.Empty<Rota>(), null, avisos, 0, descida, lugar);
         }
+
+        private DescidaReta Descer(PedidoPorAparelho pedido, IEnumerable<TipoDeAparelho> tipos) =>
+            DescidaReta.NoModelo(Local, Tubos(pedido, tipos, Vao != null), _perto, pedido.Caminho);
 
         internal static IReadOnlyList<TuboPedido> Tubos(PedidoPorAparelho pedido, IEnumerable<TipoDeAparelho> tipos, bool vao)
         {

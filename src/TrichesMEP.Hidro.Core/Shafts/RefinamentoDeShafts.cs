@@ -14,10 +14,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             Indices = indices;
             Nome = string.Join(" + ", indices.Select(i => Nomes(antes[i])));
-            string Coluna(IReadOnlyList<OpcaoDeTransicao> plano) => string.Join(Environment.NewLine,
-                indices.Select(i => (indices.Length > 1 ? Nomes(plano[i]) + " · " : "") + Descrever(plano[i])));
-            Antes = Coluna(antes);
-            Depois = Coluna(depois);
+            var mudancas = indices.Select(i => Comparar(antes[i], depois[i])).ToList();
+            string Coluna(Func<(List<string> Antes, List<string> Depois), List<string>> lado) => string.Join(Environment.NewLine,
+                indices.SelectMany((i, n) => (indices.Length > 1 ? new[] { Nomes(antes[i]) + ":" } : new string[0]).Concat(lado(mudancas[n]))));
+            Antes = Coluna(m => m.Antes);
+            Depois = Coluna(m => m.Depois);
             var motivos = new List<string>();
             if (indices.Length > 1) motivos.Add("Aplique em conjunto para manter espaço entre as redes.");
             foreach (int i in indices)
@@ -126,22 +127,56 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         internal static string Nomes(OpcaoDeTransicao o) => TextoDaDescida.Lista(o.Origens.Select(l => l.Lugar.Nome));
 
-        private static string Descrever(OpcaoDeTransicao o)
+        // Cada posição é um assunto. O lugar vem primeiro, e o que se diz da reserva não se mistura com o traçado.
+        private static string[] Assuntos(OpcaoDeTransicao o)
         {
             var local = o.Origens[0].Local;
             var tamanho = local.Dimensoes;
             var eixos = o.Simulacao.Eixos;
-            var lajes = PosicoesNaLaje.Passagens(o).Distinct().ToList();
-            string passagem = lajes.Count == 0 ? "Sem contato nas lajes lidas." : "Conferir " + TextoDaDescida.Lista(lajes) + ".";
             double complemento = eixos.Sum(e => e.ComplementoMm);
-            string ligacao = complemento > Medida.Epsilon ? $"Complemento até os tubos de {Numero(complemento, "0.#")} mm." : "Chegada direta aos tubos.";
-            string forro = o.RebaixoMm > 0 ? $"Rebaixo de {Numero(o.RebaixoMm)} mm." : "Forro atual.";
             var contatos = TravessiasDoDesvio.Conferir(o);
-            string paredes = contatos.Travessias == 0 ? "Sem contato com paredes leves." :
-                $"Travessias em paredes leves · {contatos.Travessias} no total, {contatos.CurvasEmParede} com curva ou bolsa.";
-            return $"{TextoDeShafts.DoLocal(local)} · {Numero(tamanho.LarguraMm)} × {Numero(tamanho.ProfundidadeMm)} mm. " +
-                $"{Numero(o.PercursoMm / 1000, "0.00")} m em planta · {eixos.Sum(e => e.Curvas)} curvas. " +
-                $"{ligacao} {forro} {paredes} {passagem}";
+            return new[]
+            {
+                TextoDeShafts.DoLocal(local),
+                $"{Numero(tamanho.LarguraMm)} × {Numero(tamanho.ProfundidadeMm)} mm",
+                Numero(o.PercursoMm / 1000, "0.00") + " m em planta",
+                eixos.Sum(e => e.Curvas) + " curvas",
+                complemento > Medida.Epsilon ? $"Complemento até os tubos de {Numero(complemento, "0.#")} mm" : "Chegada direta aos tubos",
+                contatos.Rebaixo?.TrimEnd('.') ?? "Forro atual",
+                contatos.Travessias == 0 ? "Sem contato com paredes leves" :
+                    $"Travessias em paredes leves · {contatos.Travessias} no total, {contatos.CurvasEmParede} com curva ou bolsa",
+            };
+        }
+
+        private static List<string> Lajes(OpcaoDeTransicao o) => PosicoesNaLaje.Passagens(o).Distinct().ToList();
+
+        private static string Descrever(OpcaoDeTransicao o)
+        {
+            var a = Assuntos(o);
+            var lajes = Lajes(o);
+            string passagem = lajes.Count == 0 ? "Sem contato nas lajes lidas." : "Conferir " + TextoDaDescida.Lista(lajes) + ".";
+            return $"{a[0]} · {a[1]}. {a[2]} · {a[3]}. {string.Join(". ", a.Skip(4))}. {passagem}";
+        }
+
+        // Uma linha por assunto que mudou, com o mesmo assunto na mesma linha dos dois lados.
+        private static (List<string> Antes, List<string> Depois) Comparar(OpcaoDeTransicao a, OpcaoDeTransicao b)
+        {
+            string[] antes = Assuntos(a), depois = Assuntos(b);
+            double andou = Medida.Horizontal(a.Origens[0].Local.Centro, b.Origens[0].Local.Centro);
+            if (andou >= 5) depois[0] += $", a {Numero(andou / 1000, "0.00")} m da reserva anterior"; // menos que isso lê 0,00
+            var mudaram = antes.Zip(depois, (x, y) => (Antes: x, Depois: y)).Where(m => m.Antes != m.Depois).ToList();
+            List<string> de = Lajes(a), para = Lajes(b);
+            void Contato(List<string> so, bool livrou)
+            {
+                if (so.Count == 0) return;
+                string lajes = TextoDaDescida.Lista(so);
+                string com = "Em contato com " + lajes, sem = "Sem contato com " + lajes;
+                mudaram.Add(livrou ? (com, sem) : (sem, com));
+            }
+            Contato(de.Except(para).ToList(), true);
+            Contato(para.Except(de).ToList(), false);
+            if (mudaram.Count == 0) mudaram.Add(("Traçado inicial", "Traçado ajustado, com os mesmos números"));
+            return (mudaram.Select(m => m.Antes + ".").ToList(), mudaram.Select(m => m.Depois + ".").ToList());
         }
     }
 

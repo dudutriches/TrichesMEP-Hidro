@@ -50,7 +50,28 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal OpcaoDoTipo Evitada { get; private set; }
         /// <summary>Evita o desvio, mas encosta em uma parede só: aparece embaixo, sem tomar a vez do canto.</summary>
         internal OpcaoDoTipo Solta { get; private set; }
-        internal bool SemLugar => Vao?.Desce != true && !Cantos.Any(c => c.Desce);
+        /// <summary>O shaft do modelo em que o aparelho está ou, sem um dele, o que já ocupa o lugar proposto.</summary>
+        internal ShaftExistente Shaft { get; private set; }
+        internal bool Atendido { get; private set; }
+        internal bool SemLugar => !Atendido && Vao?.Desce != true && !Cantos.Any(c => c.Desce);
+
+        internal void Reconhecer(ShaftsInseridos inseridos, PedidoPorAparelho pedido, GeradorDeCandidatos gerador)
+        {
+            Shaft = inseridos.De(Aparelho)?[0];
+            Atendido = Shaft != null;
+            if (!Atendido)
+            {
+                Shaft = Primeiro == null ? null : inseridos.Em(Primeiro.Local);
+                return;
+            }
+            // Vale o lugar em que o shaft está, mesmo movido, e não o que a busca escolheria de novo.
+            Evitada = Solta = null;
+            Primeiro = Cantos.Prepend(Vao).FirstOrDefault(o => o?.Local.Coincide(Shaft.Retangulo) == true);
+            if (Primeiro != null) return;
+            var local = gerador.DoModelo(Shaft.Retangulo);
+            Primeiro = new OpcaoDoTipo(pedido, Aparelho, local, local.Centro, null,
+                local.Apoio == null ? Array.Empty<string>() : gerador.VerificarNoTipo(local, sugerirTamanho: false).Avisos);
+        }
 
         internal void Antecipar(PedidoPorAparelho pedido, AparelhosDoPavimento andar, GeradorDeCandidatos gerador,
             List<LocalDeShaft> reservas, CancellationToken cancelar)
@@ -100,6 +121,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         internal IEnumerable<OpcaoDoTipo> Alternativas()
         {
+            if (Atendido) yield break;
             if (Evitada != null)
             {
                 yield return Evitada;

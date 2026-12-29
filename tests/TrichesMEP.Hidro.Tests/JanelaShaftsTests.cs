@@ -576,13 +576,19 @@ namespace TrichesMEP.Hidro.Tests
 
             janela.Mostrar(aplicado);
             Assert.Equal(cabecalhos, janela.Cabecalhos);
-            Assert.StartsWith(classe.Rotulo + "\n", janela.Celulas(janela.Lista)[0].Last());
+            // A classe, o que a decidiu e o desvio. O que fazer e o motivo da parada ficam no detalhe.
+            var linhas = janela.Celulas(janela.Lista)[0].Last().Split('\n');
+            Assert.Equal(3, linhas.Length);
+            Assert.Equal(classe.Rotulo, linhas[0]);
+            Assert.StartsWith(linhas[1], classe.Motivo);
+            Assert.Matches(@"^Desvio de \d+,\d\d m em Andar 6000$", linhas[2]);
             Assert.Contains(classe.Rotulo, UIElementAutomationPeer.CreatePeerForElement(janela.Lista)
                 .GetChildren().OfType<DataGridItemAutomationPeer>().First().GetName());
             janela.Selecionar(janela.Lista, 0);
             string titulo = $"{classe.Rotulo} · {classe.Nome}";
             Assert.Contains(titulo, janela.Texto);
             Assert.Contains(classe.Motivo, janela.Texto);
+            Assert.All(TextoDaDescida.Detalhes(aplicado.Locais[0].Descida, aplicado.Locais[0].Local), d => Assert.Contains(d, janela.Texto));
             Assert.Equal(classe.Detalhes,
                 ((TextBlock)janela.Controle<Expander>("Detalhes técnicos de " + classe.Nome).Content).Text);
             janela.Mostrar(estudo.Original);
@@ -1471,6 +1477,109 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Null(Janela.Ler(janela.Alvo, "PlanoParaTransicao"));
         });
 
+        /// <summary>O DN inválido não desatualiza a análise, e o Levar continua ligado.</summary>
+        [Fact]
+        public void LevarAteASaidaComODnDoPontoInvalidoDizOQueCorrigir() => NaTorre(janela =>
+        {
+            PorAparelho(janela);
+            var origem = DoTipo(1, 3);
+            janela.Mostrar(Resultado(new[] { origem }));
+            janela.Digitar("DN do ponto (mm)", "0");
+            janela.Selecionar(janela.Lista, 0);
+            janela.Clicar(Levar);
+            var levar = DaSessao("TransicaoDoShaft").GetMethod("Levar", BindingFlags.Static | BindingFlags.NonPublic);
+            var erro = Assert.Throws<TargetInvocationException>(() => levar.Invoke(null, new object[] { janela.Estado, janela.Alvo,
+                EscolhaDaVista(janela), origem, new[] { 5 }, new Func<bool>(() => true) }));
+            Assert.Equal("Corrija o campo DN do ponto (mm).", Assert.IsType<InvalidOperationException>(erro.InnerException).Message);
+        });
+
+        [Fact]
+        public void LevarEscreveNoLogOAndarDeDestinoSemONome() => NaTorre(janela =>
+        {
+            PorAparelho(janela);
+            var origem = DoTipo(1, 3);
+            janela.Mostrar(Resultado(new[] { origem }));
+            janela.Selecionar(janela.Lista, 0);
+            janela.Clicar(Levar);
+            string log = CalculoDeShaftsTests.NoLog(() => LevarLinha(janela, EscolhaDaVista(janela), origem));
+            int destino = janela.Escolha<int>("Analisado");
+            Assert.Contains($"Analisar Shafts: transição levada para o nível id {destino}, ", log);
+        });
+
+        [Fact]
+        public void ODetalheDaLinhaVemAntesDosAvisosDoPlano() => NaTorre(janela =>
+        {
+            PorAparelho(janela);
+            var origem = DoTipo(1, 3);
+            var (desvio, entradas) = DesvioDoTipo2(30);
+            var resultado = Resultado(new[] { origem, DoTipo(2, 3, xMm: -2000) });
+            var opcao = new OpcaoDeTransicao(new[] { origem }, 0, desvio, entradas, 80);
+            var plano = (PlanoDeTransicoes)Activator.CreateInstance(typeof(PlanoDeTransicoes), Membros, null,
+                new object[] { resultado.Locais, new[] { opcao }, new[] { "Tipo 2 · Nenhuma viga do teto lida." }, 0, null, false }, null);
+            typeof(ResultadoDaAnalise).GetProperty(nameof(ResultadoDaAnalise.Plano)).SetValue(resultado, plano);
+            janela.Mostrar(resultado);
+            janela.Selecionar(janela.Lista, 0);
+            string[] ordem = { UsarSugestao, opcao.Descricao, "Transições do pavimento", "Sem combinação até a saída para Chuveiro 2.",
+                TextoDeShafts.DoLocal(origem) + "\n", "Descartados (0)", "Avisos do plano", "Tipo 2 · Nenhuma viga do teto lida." };
+            Assert.Equal(ordem.OrderBy(t => janela.Texto.LastIndexOf(t, StringComparison.Ordinal)), ordem);
+            Assert.All(ordem, t => Assert.Contains(t, janela.Texto));
+        });
+
+        [Fact]
+        public void TransicaoJaInseridaMostraOCodigoENaoOfereceOutra() => NaTorre(janela =>
+        {
+            PorAparelho(janela);
+            var origem = DoTipo(1, 3);
+            var outra = DoTipo(2, 3, xMm: -2000);
+            var (desvio, entradas) = DesvioDoTipo2(30);
+            var inserido = new LocalAnalisado(desvio.Local, new VerificacaoDoLocal(MotivoDeDescarte.Nenhum, null, "SH-10",
+                Array.Empty<string>()), desvio.Trecho1, null, Array.Empty<string>(), 1, desvio.Descida);
+            var opcao = new OpcaoDeTransicao(new[] { origem }, 0, inserido, entradas, 80);
+            var resultado = Resultado(new[] { origem, outra });
+            var plano = PlanejamentoDeShafts.Escolher(resultado.Locais, new[] { opcao }, default);
+            typeof(ResultadoDaAnalise).GetProperty(nameof(ResultadoDaAnalise.Plano)).SetValue(resultado, plano);
+            janela.Mostrar(resultado);
+            Assert.Contains("Já inseridas: Chuveiro 1 em SH-10. ", janela.Texto);
+            janela.Selecionar(janela.Lista, 0);
+            Assert.Contains("Transição já inserida", janela.Texto);
+            Assert.Contains(opcao.Descricao, janela.Texto);
+            Assert.False(janela.Controle<Expander>("Ver desvios em 3D").IsExpanded);
+            Assert.DoesNotContain(UsarSugestao, janela.Texto);
+            Assert.DoesNotContain("Estudar um shaft comum", janela.Texto);
+            // A vizinha sem reserva também não a chama para um shaft comum.
+            janela.Selecionar(janela.Lista, 1);
+            Assert.DoesNotContain("Transição já inserida", janela.Texto);
+            Assert.DoesNotContain("Estudar um shaft comum", janela.Texto);
+        });
+
+        /// <summary>A reserva guarda os aparelhos do tipo, também quando os tubos já vêm de outra reserva.</summary>
+        [Fact]
+        public void LevarGuardaQuemOsTubosAtendemAteLimparAsPrumadas() => NaTorre(janela =>
+        {
+            PorAparelho(janela);
+            var origem = DoTipo(1, 3);
+            janela.Mostrar(Resultado(new[] { origem }));
+            janela.Selecionar(janela.Lista, 0);
+            janela.Clicar(Levar);
+            var escolha = EscolhaDaVista(janela);
+            IdentidadeDoShaft Atende() => (IdentidadeDoShaft)escolha.GetType().GetProperty("Atende", Membros).GetValue(escolha);
+            Assert.Null(Atende());
+            LevarLinha(janela, escolha, origem);
+            Assert.Equal(1, Atende().Transicao);
+            Assert.Equal(origem.Descida.Caminho.Analisado.Pavimento.NivelMm, Atende().TipoMm);
+            Assert.Equal((TipoDeAparelho.Chuveiro, new Ponto(400, 100, 0)), Assert.Single(Atende().Atende));
+
+            // A linha da transição não tem aparelho: vale o que os tubos já traziam.
+            escolha.GetType().GetMethod("TrocarPorPontos", Membros)
+                .Invoke(escolha, new object[] { TubosDaTransicao.De(QueDesce(Viavel("Parede 3"), 3)), false });
+            Assert.Equal(2, Atende().Transicao);
+            Assert.Equal((TipoDeAparelho.Chuveiro, new Ponto(400, 100, 0)), Assert.Single(Atende().Atende));
+
+            MethodInfo fazer = escolha.GetType().GetMethod("Fazer", Membros);
+            fazer.Invoke(escolha, new[] { Enum.Parse(fazer.GetParameters()[0].ParameterType, "LimparPrumadas") });
+            Assert.Null(Atende());
+        });
+
         [Fact]
         public void MarcasDeInserirEParceirasDaTransicaoSaoIndependentes() => NaTorre(janela =>
         {
@@ -1861,12 +1970,14 @@ namespace TrichesMEP.Hidro.Tests
                 () => janela.Chamar("MostrarMensagem", "texto"),
                 () => janela.Clicar(janela.Caixa(0)),
                 () => janela.Escolher("Ordenar por", "Vigas"),
+                // Valem para o próximo clique em Clicar ponto. A análise só muda quando o ponto entra.
+                () => janela.Escolher("Rede do ponto", "Serviço"),
+                () => janela.Digitar("DN do ponto (mm)", "75"),
             }) Conferir(mostrar, FaseDaAnalise.ComResultado);
             foreach (Action mudar in new Action[]
             {
                 () => janela.Escolher("De baixo", "Nenhum"),
                 () => janela.Escolher("Arquitetura", "Ignorar"),
-                () => janela.Escolher("Rede do ponto", "Serviço"),
                 () => janela.Digitar("Descida da curva (mm)", "90"),
                 () => janela.Digitar("Pé-direito do pavimento analisado (m)", "2,60"),
                 () => janela.Clicar(janela.Controle<CheckBox>("Usar em todo o pavimento: Pé-direito do pavimento analisado")),
@@ -1910,6 +2021,54 @@ namespace TrichesMEP.Hidro.Tests
             Assert.False(janela.Botao("Cancelar").IsEnabled);
             Assert.DoesNotContain("Cancelando…", janela.Texto);
             Assert.False(janela.Controle<ProgressBar>("Progresso do cálculo").IsVisible);
+        });
+
+        /// <summary>"Nenhum local serviu" escondia que o motivo era não haver aparelho, ou ele não ter lugar.</summary>
+        [Fact]
+        public void AListaVaziaDoTipoContaOsAparelhosEApontaOsAvisos() => NaTorre(janela =>
+        {
+            PorAparelho(janela);
+            const string resumo = "Lidos: nenhum. Clicados: nenhum. Sem lugar: 0.", louca = "Projeto aberto: está em Ignorar e tem louças.";
+            janela.Mostrar((ResultadoDaAnalise)Activator.CreateInstance(typeof(ResultadoDaAnalise), Membros, null, new object[]
+                { new LocalAnalisado[0], new LocalAnalisado[0], new string[0], new[] { louca }, Alturas(), null, resumo }, null));
+            Assert.Contains(resumo + " Veja o motivo em Avisos da análise.", janela.Texto);
+            Assert.Contains("Avisos da análise\n" + louca, janela.Texto);
+            Assert.DoesNotContain("Nenhum local serviu", janela.Texto);
+        });
+
+        /// <summary>A lista some enquanto o cálculo roda, e o cancelamento a devolve com as marcas e com o plano aceito.</summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void CancelarDevolveAListaComAsMarcas(bool mudou) => NaTorre(janela =>
+        {
+            PorAparelho(janela);
+            var estudo = JanelaDeRefinamentoDeShaftsTests.Propostas();
+            var aplicado = estudo.Aplicar(estudo.Alteracoes);
+            janela.Mostrar(aplicado);
+            janela.Clicar(janela.Caixa(0));
+            var celulas = janela.Celulas(janela.Lista)[0];
+            var marcado = Assert.Single(janela.Marcados);
+            janela.Selecionar(janela.Lista, 0);
+
+            Assert.True(janela.Estado.Iniciar());
+            janela.Chamar("MostrarEstado");
+            janela.Atualizar();
+            Assert.False(janela.Lista.IsVisible);
+            Assert.Null(janela.Selecionados.Last());
+            if (mudou) janela.Estado.Mudou();
+            Assert.True(janela.Estado.Cancelar());
+            janela.Estado.Terminar(false);
+            janela.Chamar("MostrarEstado");
+            janela.Atualizar();
+
+            Assert.True(janela.Lista.IsVisible);
+            Assert.Equal(celulas, janela.Celulas(janela.Lista)[0]);
+            Assert.Same(marcado, Assert.Single(janela.Marcados));
+            Assert.Equal(!mudou, janela.Inserir.IsEnabled);
+            Assert.Equal(!mudou, janela.Botao("Refinar soluções").IsEnabled);
+            Assert.Equal(mudou, janela.Texto.Contains("Analise de novo antes de inserir."));
+            Assert.Contains("Transições do pavimento", janela.Texto);
         });
 
         [Fact]

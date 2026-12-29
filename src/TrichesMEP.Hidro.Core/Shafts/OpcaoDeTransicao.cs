@@ -17,14 +17,16 @@ namespace TrichesMEP.Hidro.Core.Shafts
             IReadOnlyList<PrumadaDeEntrada> prumadas, double descidaDaCurvaMm, AlturasDoPavimento alturas,
             IReadOnlyList<RegiaoEmPlanta> areasSemTubo)
         {
+            // A reserva do modelo pode atender origens que hoje não formariam um grupo, e pode ter saído do alcance das rotas.
+            string codigo = local?.Verificacao.JaInserido;
             if (origens == null || origens.Count == 0 || origens.Any(o => !TubosDaTransicao.DoTipo(o)) ||
-                origens.Count > 1 && TubosDaTransicao.MotivoDoGrupo(origens) != null)
+                origens.Count > 1 && codigo == null && TubosDaTransicao.MotivoDoGrupo(origens) != null)
                 throw new ArgumentException("Confira as origens da transição.", nameof(origens));
             var caminho = origens[0].Descida.Caminho;
             if (indice < 0 || indice >= caminho.Pavimentos.Count || indice >= origens[0].Descida.Vencidos)
                 throw new ArgumentOutOfRangeException(nameof(indice));
             var nivel = caminho.Pavimentos[indice];
-            if (local?.Descida == null || !local.Viavel || !local.ComprimentoMm.HasValue ||
+            if (local?.Descida == null || !local.Viavel || codigo == null && !local.ComprimentoMm.HasValue ||
                 Math.Abs(local.Descida.Caminho.Analisado.Pavimento.NivelMm - nivel.Pavimento.NivelMm) > Medida.Epsilon)
                 throw new ArgumentException("A posição precisa ter rota e descida no nível escolhido.", nameof(local));
             Origens = origens.ToList().AsReadOnly();
@@ -35,8 +37,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 : SimulacaoDoDesvio.De(local, prumadas, descidaDaCurvaMm, alturas, areasSemTubo));
             string onde = Antecipada ? $"Em {nivel.Nome}, antes da parada em {origens[0].Descida.Pavimento}" : $"Em {nivel.Nome}";
             string forro = RebaixoMm == 0 ? "forro atual" : $"rebaixo de {Numero(RebaixoMm)} mm";
-            Descricao = $"{onde}. {TextoDaDescida.Lista(origens.Select(o => o.Lugar.Nome))} em {TextoDeShafts.DoLocal(local)}. " +
-                $"Percurso em planta de {Numero(PercursoMm / 1000, "0.00")} m, {forro}.";
+            string lugar = NoModelo ? TextoDosInseridos.Codigo(codigo) + ", já inserido" : TextoDeShafts.DoLocal(local);
+            Descricao = $"{onde}. {TextoDaDescida.Lista(origens.Select(o => o.Lugar.Nome))} em {lugar}. " +
+                (local.Trecho1.Count == 0 ? "Sem rota até ele." : $"Percurso em planta de {Numero(PercursoMm / 1000, "0.00")} m, {forro}.");
             if (local.SobraMm >= 0 && local.SobraMm < LocalEmAnalise.SobraQueAvisaMm)
                 Descricao += local.SobraMm < 0.1 ? " Sobra de queda inferior a 0,1 mm." :
                     $" Sobra de queda de {Numero(Math.Floor(local.SobraMm.Value * 10) / 10, "0.#")} mm.";
@@ -50,9 +53,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public IReadOnlyList<PrumadaDeEntrada> Prumadas { get; }
         public SimulacaoDoDesvio Simulacao { get; }
         public string Descricao { get; }
+        /// <summary>A reserva já está inserida: o plano parte dela, e nada nela é proposta.</summary>
+        internal bool NoModelo => Local.Verificacao.JaInserido != null;
         internal bool PlanoInicial { get; set; }
         public bool Antecipada => Indice + 1 < Origens[0].Descida.Vencidos;
-        public double RebaixoMm => Math.Max(0, -TextoDeShafts.SobraInteiraMm(Local).Value);
+        public double RebaixoMm => Math.Max(0, -(TextoDeShafts.SobraInteiraMm(Local) ?? 0));
         // Uma bancada atingida por três tubos representa uma única interferência a resolver nesse pavimento.
         internal int Alertas => Local.Descida.Avisos.Select(a => (a.Motivo, a.Pavimento, a.Peca)).Distinct().Count() +
             Local.Avisos.Distinct().Count();

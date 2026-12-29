@@ -18,6 +18,8 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 - Em **Refinar soluções**, a reserva com dois tubos em laje nervurada também tenta um tubo em cada ponta, com a nervura no meio. Antes, essa posição só era testada com três tubos ou mais.
 - Em **Planejar transições do pavimento**, a prumada desce reta até onde para antes de contar o percurso. Um desvio antecipado só vence quando atende mais origens ou reduz alertas de montagem, rebaixo ou avisos. O percurso somado pode crescer. Antes, um percurso menor bastava para desviar a prumada em um pavimento de cima.
 - Em **Planejar transições do pavimento**, o cálculo ficou mais rápido, principalmente em plantas com muitos furos de laje: no estudo medido mais pesado, o trabalho do processador caiu para cerca de um terço. As propostas são as mesmas de antes.
+- Em **Planejar transições do pavimento**, a reserva já inserida entra no plano com o lugar e a descida dela. O resumo separa as **Já inseridas**, com o código, das que faltam, e as novas propostas desviam das inseridas. Antes, o plano propunha outra reserva para a mesma prumada.
+- **Inserir marcados** recusa um segundo shaft para o aparelho que já tem um e diz o código do que existe. Para trocar de lugar, marque o antigo como Descartado. Para um shaft a mais, use **Meu ponto**.
 
 ### Corrigido
 
@@ -35,6 +37,16 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 - Em **Analisar Shafts**, o tubo horizontal contorna o lugar dos shafts marcados como **Aprovado** no andar, na análise, no plano e em **Refinar soluções**. Antes, só a nova reserva evitava esse lugar, e o desvio podia passar por dentro dele. O shaft por onde a própria prumada já desce não a impede de sair.
 - Em **Planejar transições do pavimento**, a sugestão avisa quando a prumada desce encostada ou por dentro de um pilar, viga ou escada e o desvio começa ali. O aviso pesa na escolha, como os outros. O plano também passa a mostrar, uma vez e com o nome dos pavimentos, os avisos de altura de piso e forro. Antes, só a análise de um pavimento dava esses avisos.
 - Em **Planejar transições do pavimento**, analisar de novo com áreas ou vagas marcadas na planta aproveita os desvios já calculados. Antes, a janela lia as marcas outra vez e o cálculo recomeçava do zero, mesmo sem mudança.
+- Em **Analisar Shafts**, cada shaft inserido guarda os aparelhos que atende. A nova análise mostra o shaft na linha do aparelho, no lugar em que está, mesmo movido, refinado ou trocado por uma alternativa, e avisa quando dois shafts atendem o mesmo aparelho ou quando o aparelho mudou de lugar. Os shafts da 1.0.5 continuam reconhecidos pela sobreposição. Antes, a análise podia oferecer outro lugar para um aparelho que já tinha shaft.
+- Em **Refinar soluções**, a classe, os detalhes e a comparação dizem quanto o forro precisa baixar, em que pavimento e a folga que ainda falta para as abraçadeiras. Antes, o motivo dizia só "Faltam até 20 mm", mesmo quando o forro precisava descer 300 mm.
+- Depois de **Refinar soluções**, a coluna **Motivo** da lista mostra o que decidiu a classe e, quando há desvio, o percurso em planta e o pavimento. Antes, ela juntava a classe ao motivo da parada da prumada, que era outro, e o desvio só aparecia ao escolher a linha.
+- Em **Analisar Shafts**, trocar de vista não cancela mais o cálculo, e **Cancelar** devolve a lista anterior, com as marcas e as propostas aceitas. Antes, as duas ações apagavam a lista e as marcas.
+- Em **Planejar transições do pavimento**, o detalhe da linha escolhida vem antes dos avisos gerais, e **Usar sugestão do pavimento** fica à vista também depois de refinar. O mesmo aviso em vários pavimentos sai numa frase só, com os nomes deles. As origens sem saída e as prumadas presas vêm primeiro.
+- Em **Analisar Shafts**, o arquivo em **Ignorar** que tem louças que nenhum outro trouxe, como o projeto hidrossanitário aberto, sai em aviso, com a quantidade e o que trocar em **Fontes**. Sem nenhum lugar para mostrar, a lista conta os aparelhos lidos e aponta o motivo. Antes, a janela dizia só que nenhum aparelho foi lido.
+- Em **Refinar soluções**, **Antes** e **Depois** mostram só o que muda, um assunto por linha, e dizem quantos metros a reserva andou. O título da comparação é o do botão clicado. Antes, eram duas descrições longas quase iguais, e o título ficava em **Buscar alternativas** depois de uma busca aceita.
+- Em **Analisar Shafts**, mudar **Rede do ponto** ou **DN do ponto** não desatualiza mais a análise, porque só vale para o próximo ponto.
+- O guia do **Analisar Shafts** diz o que já foi conferido no Revit, manda refinar antes de inserir e explica a troca de vista durante o cálculo.
+- O log do **Analisar Shafts** traz a quantidade de transições, as propostas aceitas e o nível de destino de **Levar para a transição**.
 
 ## [1.0.5] - 2026-12-28
 

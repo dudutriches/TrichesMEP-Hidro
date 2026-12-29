@@ -19,63 +19,74 @@ namespace TrichesMEP.Hidro.Core.Shafts
             Escolhidas = escolhidas.ToList().AsReadOnly();
             var principais = linhas.ToList();
             var origens = principais.Where(TubosDaTransicao.DoTipo).ToList();
-            var faltam = _faltam = origens.Where(o => Para(o) == null).ToList();
-            int comConflito = Escolhidas.Count(o => o.Simulacao.ComConflito);
-            double comprimento = Escolhidas.Sum(o => o.PercursoMm);
-            var pendencias = avisos.Distinct().ToList();
+            _faltam = origens.Where(o => Para(o) == null).ToList();
+            // O resumo conta só o que falta inserir. O rebaixo é o do conjunto, com as reservas que já estão no modelo.
+            var prontas = origens.Select(Para).Where(o => o?.NoModelo == true).Distinct().ToList();
+            var novas = Escolhidas.Except(prontas).ToList();
             // A recusa do andar inteiro sai uma vez: na frase da origem que ficou sem proposta ou, sem ela, sozinha.
-            pendencias.RemoveAll(p => faltam.SelectMany(DosAndares).Any(c => p == $"{c.Andar} · {c.Causa}"));
-            pendencias = JuntarAndares(pendencias, principais);
-            pendencias.AddRange(faltam.GroupBy(CausaDe, o => o.Lugar.Nome).Select(g =>
-                $"Sem combinação até a saída para {TextoDaDescida.Lista(g)}.{(g.Key.Length == 0 ? "" : " " + g.Key)}"));
+            var ditas = new HashSet<string>(_faltam.SelectMany(DosAndares).Select(c => $"{c.Andar} · {c.Causa}"));
+            var gerais = AvisosDoPlano.Juntar(avisos.Where(a => !ditas.Contains(a)), principais);
+            Impedimentos = SemSaida(principais).Concat(gerais.Where(a => a.Contains(AnaliseDeShafts.PrumadaPresa))).ToList().AsReadOnly();
+            Pendencias = Impedimentos.Union(gerais).Concat(AConferir(novas, prontas)).ToList().AsReadOnly();
+            Resumo = Resumir(origens.Count + diretas - prontas.Sum(o => o.Origens.Count), diretas, novas, prontas);
+        }
+
+        private IEnumerable<string> SemSaida(IEnumerable<LocalAnalisado> principais)
+        {
+            foreach (var g in _faltam.GroupBy(CausaDe, o => o.Lugar.Nome))
+                yield return $"Sem combinação até a saída para {TextoDaDescida.Lista(g)}.{(g.Key.Length == 0 ? "" : " " + g.Key)}";
             var fora = principais.Where(TubosDaTransicao.ForaDoPlano).Select(o => o.Lugar.Nome).ToList();
             if (fora.Count > 0)
-                pendencias.Add((fora.Count == 1 ? "1 origem ficou" : $"{fora.Count} origens ficaram") + " fora do plano por ter tubo de " +
-                    $"fora do shaft: {TextoDaDescida.Lista(fora)}. Aumente o shaft no tipo e analise de novo.");
+                yield return (fora.Count == 1 ? "1 origem ficou" : $"{fora.Count} origens ficaram") + " fora do plano por ter tubo de " +
+                    $"fora do shaft: {TextoDaDescida.Lista(fora)}. Aumente o shaft no tipo e analise de novo.";
+        }
+
+        private IEnumerable<string> AConferir(IEnumerable<OpcaoDeTransicao> novas, IEnumerable<OpcaoDeTransicao> prontas)
+        {
+            int comConflito = novas.Count(o => o.Simulacao.ComConflito);
             if (comConflito > 0)
-                pendencias.Add($"Confira a montagem 3D em {comConflito} das reservas propostas. Veja os avisos de cada origem.");
+                yield return $"Confira a montagem 3D em {comConflito} das reservas propostas. Veja os avisos de cada origem.";
+            var inseridas = prontas.Where(o => o.Local.Trecho1.Count > 0 && o.Simulacao.ComConflito).ToList();
+            if (inseridas.Count > 0)
+                yield return $"Confira a montagem 3D até {TextoDaDescida.Lista(inseridas.Select(TextoDosInseridos.Codigo))}, já no modelo.";
             int passam = Escolhidas.Count(o => NoCaminho(o).Count > 0);
             if (passam > 0)
-                pendencias.Add($"{(passam == 1 ? "1 desvio passa" : $"{passam} desvios passam")} pelo lugar do pluvial ou da ventilação. " +
-                    (inicial ? "Use Refinar soluções para ver quais tubos." : "Veja quais tubos em cada sugestão."));
-            Pendencias = pendencias.AsReadOnly();
-            int antecipadas = Escolhidas.Count(o => o.Antecipada);
-            string reservas = Escolhidas.Count == 1 ? "1 reserva de transição" : $"{Escolhidas.Count} reservas de transição";
-            string antes = antecipadas == 1 ? "1 antecipada" : $"{antecipadas} antecipadas";
-            int total = origens.Count + diretas;
+                yield return $"{(passam == 1 ? "1 desvio passa" : $"{passam} desvios passam")} pelo lugar do pluvial ou da ventilação. " +
+                    (_inicial ? "Use Refinar soluções para ver quais tubos." : "Veja quais tubos em cada sugestão.");
+        }
+
+        private string Resumir(int total, int diretas, IReadOnlyList<OpcaoDeTransicao> novas, IReadOnlyList<OpcaoDeTransicao> prontas)
+        {
+            string rebaixo = $"Maior rebaixo de {Numero(Escolhidas.Select(o => o.RebaixoMm).DefaultIfEmpty().Max())} mm.";
+            string inseridas = prontas.Count == 0 ? "" : "Já inseridas: " + string.Join(", ", prontas.Select(o =>
+                $"{TextoDaDescida.Lista(o.Origens.Select(l => l.Lugar.Nome))} em {TextoDosInseridos.Codigo(o)}")) + ". ";
+            if (total == 0)
+                return prontas.Count == 0 ? "Nenhuma parada com todos os tubos para planejar."
+                    : inseridas + "Nenhuma transição falta inserir. " + rebaixo;
+            int antecipadas = novas.Count(o => o.Antecipada);
             string retas = diretas == 0 ? "" : diretas == 1 ? "1 passou a descer reta. " : $"{diretas} passaram a descer retas. ";
-            Resumo = total == 0 ? "Nenhuma parada com todos os tubos para planejar." :
-                $"{total - faltam.Count} de {total} origens com proposta até a saída{SoComRota()} " + retas +
-                $"{reservas}, {antes}. " +
-                $"Percurso em planta de {Numero(comprimento / 1000, "0.00")} m. " +
-                $"Maior rebaixo de {Numero(Escolhidas.Select(o => o.RebaixoMm).DefaultIfEmpty().Max())} mm.";
+            return $"{inseridas}{total - _faltam.Count} de {total} origens com proposta até a saída{SoComRota(novas)} {retas}" +
+                (novas.Count == 1 ? "1 reserva de transição, " : $"{novas.Count} reservas de transição, ") +
+                (antecipadas == 1 ? "1 antecipada. " : $"{antecipadas} antecipadas. ") +
+                $"Percurso em planta de {Numero(novas.Sum(o => o.PercursoMm) / 1000, "0.00")} m. {rebaixo}";
         }
 
         public IReadOnlyList<OpcaoDeTransicao> Escolhidas { get; }
         public string Resumo { get; }
+        /// <summary>Todos os avisos do plano. Os impedimentos vêm primeiro.</summary>
         public IReadOnlyList<string> Pendencias { get; }
+        /// <summary>O que deixa uma origem sem saída ou um pavimento sem desvio.</summary>
+        public IReadOnlyList<string> Impedimentos { get; }
         private readonly bool _inicial;
         private readonly IReadOnlyList<LocalAnalisado> _faltam;
 
         /// <summary>O estudo só traça esgoto, gordura e serviço. Os outros tubos do desvio só têm o lugar guardado no shaft novo.</summary>
-        private string SoComRota()
+        private static string SoComRota(IEnumerable<OpcaoDeTransicao> novas)
         {
-            var sem = Escolhidas.SelectMany(o => o.Prumadas).Where(p => !p.TemRota).Select(p => p.Rede).Distinct().ToList();
+            var sem = novas.SelectMany(o => o.Prumadas).Where(p => !p.TemRota).Select(p => p.Rede).Distinct().ToList();
             if (sem.Count == 0) return ".";
             return " para esgoto, gordura e serviço. " + (sem.Count > 1 ? "O pluvial e a ventilação ainda precisam"
                 : sem[0] == RedeDaPrumada.Pluvial ? "O pluvial ainda precisa" : "A ventilação ainda precisa") + " de rota até o shaft novo.";
-        }
-
-        /// <summary>O mesmo aviso em mais de um andar sai em uma linha, com os andares de cima para baixo.</summary>
-        private static List<string> JuntarAndares(List<string> avisos, IEnumerable<LocalAnalisado> linhas)
-        {
-            var andares = linhas.FirstOrDefault(l => l?.Descida != null)?.Descida.Caminho.Pavimentos.Select(p => p.Nome).ToList()
-                ?? new List<string>();
-            return avisos.Select(a => (Aviso: a, Andar: andares.FindIndex(n => a.StartsWith(n + " · ", StringComparison.Ordinal))))
-                .GroupBy(a => a.Andar < 0 ? a.Aviso : a.Aviso.Substring(andares[a.Andar].Length))
-                .Select(g => g.First().Andar < 0 ? g.Key
-                    : TextoDaDescida.Lista(g.OrderBy(a => a.Andar).Select(a => andares[a.Andar])) + g.Key)
-                .ToList();
         }
 
         /// <summary>De quem é a prumada por onde a proposta passa, quando essa origem ficou sem proposta. Nulo sem nenhuma.</summary>
@@ -127,9 +138,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 throw new ArgumentException("Planeje apenas posições da mesma análise.");
             var porOrigem = opcoes.Where(o => !o.Simulacao.TemInterferenciaInterna && o.Local.Descida.ChegaAoFim &&
                 o.Local.Descida.DeFora.Count == 0 && o.Simulacao.Eixos.Count == o.Local.Trecho1.Count &&
-                o.Local.Verificacao.JaInserido == null && !retas.Any(o.AtingeVertical))
+                !o.NoModelo && !retas.Any(o.AtingeVertical))
                 .SelectMany(o => o.Origens.Select(l => (Origem: l, Opcao: o))).ToLookup(t => t.Origem, t => t.Opcao);
-            var combinacoes = new List<Combinacao> { new Combinacao() };
+            // As que já estão no modelo entram antes de todas: as outras escolhem em volta delas, com o rebaixo delas na conta.
+            var prontas = opcoes.Where(o => o.NoModelo).ToList();
+            var combinacoes = new List<Combinacao> { prontas.Aggregate(new Combinacao(), (c, o) => new Combinacao(c, o)) };
             var processadas = new HashSet<LocalAnalisado>();
             var conflitos = new Dictionary<(OpcaoDeTransicao, OpcaoDeTransicao), bool>();
             bool Conflito(OpcaoDeTransicao a, OpcaoDeTransicao b)
@@ -137,7 +150,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 if (!conflitos.TryGetValue((a, b), out bool houve)) conflitos[(a, b)] = houve = a.IncompativelCom(b);
                 return houve;
             }
-            foreach (var origem in alvos.OrderBy(o => porOrigem[o].Count()))
+            foreach (var origem in alvos.Except(prontas.SelectMany(o => o.Origens)).OrderBy(o => porOrigem[o].Count()))
             {
                 cancelar.ThrowIfCancellationRequested();
                 var escolhas = porOrigem[origem].Where(o => !o.Origens.Any(processadas.Contains)).ToList();

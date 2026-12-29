@@ -32,7 +32,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 Array.Empty<Rota>(), null, Array.Empty<string>(), 1, descida, lugar);
         }
 
-        private static (PedidoPorAparelho Pedido, IReadOnlyList<ShaftExistente>[] Existentes) PedidoDoPar(
+        internal static (PedidoPorAparelho Pedido, IReadOnlyList<ShaftExistente>[] Existentes) PedidoDoPar(
             TipoDeAparelho central, int yParede = 1400)
         {
             const CategoriaDoPrisma parede = CategoriaDoPrisma.ParedeLeve;
@@ -456,6 +456,23 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.NotEmpty(parcial.Pendencias);
         }
 
+        /// <summary>O forro já baixa por causa da inserida, e o caminho curto não o baixa mais. São mais combinações longas do que a
+        /// busca guarda: se a inserida só entrasse na conta no fim, as curtas já teriam saído.</summary>
+        [Fact]
+        public void ORebaixoDaReservaInseridaContaDesdeOInicioDaBusca()
+        {
+            var origens = new[] { Origem(1, 600), Origem(2, 3000), Origem(3, 6000) };
+            var inserida = Opcao(origens[0], 1, 600, 900, -60, "SH-01");
+            OpcaoDeTransicao A(int origem, double y, double sobra) => Opcao(origens[origem], 1, origens[origem].Local.Centro.X, y, sobra);
+            var curtas = new[] { A(1, 1990, -40), A(2, 1990, -40) };
+            var longas = Enumerable.Range(0, 11).SelectMany(i => new[] { A(1, 900 - 20 * i, 10), A(2, 900 - 20 * i, 10) });
+            var plano = PlanejamentoDeShafts.Escolher(origens, longas.Concat(curtas).Append(inserida).ToList(), default);
+            Assert.Same(inserida, plano.Para(origens[0]));
+            Assert.Same(curtas[0], plano.Para(origens[1]));
+            Assert.Same(curtas[1], plano.Para(origens[2]));
+            Assert.StartsWith("Já inseridas: Chuveiro 1 em SH-01. 2 de 2 origens com proposta até a saída.", plano.Resumo);
+        }
+
         [Fact]
         public void AReservaInferiorNaoPodeCoincidirComOutraQueJaDesceDeCima()
         {
@@ -515,7 +532,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 2500, null, 80, null, new CancellationToken(true)));
         }
 
-        private OpcaoDeTransicao Opcao(LocalAnalisado origem, int indice, double x, double y, double sobra)
+        private OpcaoDeTransicao Opcao(LocalAnalisado origem, int indice, double x, double y, double sobra, string inserida = null)
         {
             var caminho = new CaminhoDaDescida(_torre.Pavimentos[indice], _torre.Pavimentos.Skip(indice + 1).ToList(),
                 _torre.Saida, _torre.AreasSemTubo);
@@ -529,7 +546,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             var tubos = new[] { new TuboDaDescida(RedeDaPrumada.Esgoto, 100, 101.6, ponto) };
             var descida = new DescidaReta(caminho, SituacaoDaDescida.ChegaAoFim, caminho.Pavimentos.Count + 1,
                 null, null, Array.Empty<ObstaculoDaDescida>(), tubos, -1, Array.Empty<TuboPedido>(), 122);
-            var opcao = new LocalAnalisado(local, origem.Verificacao, new[] { rota }, null, Array.Empty<string>(), 1, descida);
+            var verificacao = new VerificacaoDoLocal(MotivoDeDescarte.Nenhum, null, inserida, Array.Empty<string>());
+            var opcao = new LocalAnalisado(local, verificacao, new[] { rota }, null, Array.Empty<string>(), 1, descida);
             var entradas = origem.Descida.Tubos.Where(t => t.Rede != RedeDaPrumada.Ventilacao || indice < origem.Descida.VentilacaoAte)
                 .Select(t => new PrumadaDeEntrada("Tubo", t.Rede, t.Centro, t.DnMm, t.ExternoMm, null)).ToList();
             return new OpcaoDeTransicao(new[] { origem }, indice, opcao, entradas, 80);

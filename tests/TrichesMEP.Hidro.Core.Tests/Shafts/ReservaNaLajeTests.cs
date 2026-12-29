@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Threading;
 using TrichesMEP.Hidro.Core.Geometria;
+using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 using TrichesMEP.Hidro.Core.Shafts;
 using Xunit;
 using static TrichesMEP.Hidro.Core.Tests.Shafts.PredioEmTorre;
@@ -422,6 +424,38 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal(pendencias, original.Plano.Pendencias);
             Assert.Empty(original.AlteracoesAceitas);
             Assert.Same(nova, aprovado.Plano.Para(partida));
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void AComparacaoMostraSoOQueMudouEEmMetrosQuantoAReservaAndou(bool podeAndar)
+        {
+            var torre = podeAndar ? Torre() : Torre().ComAreaSemShaft(Tipo3, Regiao(900, 2410, 1290, 2550));
+            var original = Planejar(Pedido(torre));
+            var estudo = original.Refinar(null, default);
+            var proposta = Assert.Single(estudo.Alteracoes);
+            var antes = proposta.Antes.Split(new[] { Environment.NewLine }, StringSplitOptions.None);
+            var depois = proposta.Depois.Split(new[] { Environment.NewLine }, StringSplitOptions.None);
+            Assert.Equal(antes.Length, depois.Length);
+            Assert.All(antes.Zip(depois, (a, b) => (a, b)), linha => Assert.NotEqual(linha.a, linha.b));
+            Assert.DoesNotContain("450 × 120 mm", proposta.Antes + proposta.Depois); // o tamanho não muda
+            var (de, para) = (original.Locais[0].Local, Assert.Single(estudo.Aplicar(estudo.Alteracoes).Plano.Escolhidas).Origens[0].Local);
+            string metros = TextoTracadoRamal.Numero(PredioFicticio.DistanciaMm(de.Centro, para.Centro) / 1000, "0.00");
+            if (podeAndar)
+            {
+                Assert.Equal(TextoDeShafts.DoLocal(de) + ".", antes[0]);
+                Assert.Equal($"{TextoDeShafts.DoLocal(para)}, a {metros} m da reserva anterior.", depois[0]);
+            }
+            else Assert.DoesNotContain("Parede", proposta.Antes + proposta.Depois);
+
+            // Com mais de um desvio na mesma proposta, o nome da origem abre as linhas de cada um.
+            var (velho, novo) = (original.Plano.Escolhidas[0], estudo.Aplicar(estudo.Alteracoes).Plano.Escolhidas[0]);
+            var conjunto = (AlteracaoDeShafts)Activator.CreateInstance(typeof(AlteracaoDeShafts),
+                BindingFlags.Instance | BindingFlags.NonPublic, null,
+                new object[] { new[] { 0, 1 }, new[] { velho, velho }, new[] { novo, novo } }, null);
+            var bloco = new[] { proposta.Nome + ":" }.Concat(antes).ToList();
+            Assert.Equal(string.Join(Environment.NewLine, bloco.Concat(bloco)), conjunto.Antes);
         }
 
         [Theory]

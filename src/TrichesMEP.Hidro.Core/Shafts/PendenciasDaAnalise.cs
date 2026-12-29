@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using static TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TextoTracadoRamal;
 
 namespace TrichesMEP.Hidro.Core.Shafts
@@ -10,6 +11,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
     internal static class PendenciasDaAnalise
     {
         private const int NomesNoTexto = 5;
+
+        /// <summary>O que muda de um pavimento para outro no mesmo aviso: "9 (Laje 1, Laje 2)" e "12 m² (Forro 3)".</summary>
+        internal static readonly Regex ContaENomes = new Regex(@"[\d.,]+( m²)? \(.*\)");
 
         /// <summary>A laje e as vigas entre os dois pavimentos são o piso de um e o teto do outro: com destino, faltam quando um dos
         /// lados não as leu.</summary>

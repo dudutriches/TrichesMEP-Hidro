@@ -318,7 +318,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             _ => throw new ArgumentOutOfRangeException(nameof(motivo), motivo, null),
         };
 
-        private static string DoJaInserido(LocalAnalisado local) =>
+        internal static string DoJaInserido(LocalAnalisado local) =>
             local.Verificacao.JaInserido.Length == 0 ? "já inserido" : "já inserido: " + local.Verificacao.JaInserido;
 
         private static string Metros(double mm, string formato) => Numero(mm / 1000, formato);

@@ -58,9 +58,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal LocalAnalisado ComDescida(DescidaReta descida) =>
             new LocalAnalisado(Local, Verificacao, Trecho1, Trecho2, Avisos, _redes, descida, Lugar);
 
-        internal LocalAnalisado ComoInserido(string codigo) =>
-            new LocalAnalisado(Local, Verificacao.ComoInserido(codigo), Trecho1, Trecho2, Avisos, _redes, Descida, Lugar)
-                { Simulacao = Simulacao };
+        internal LocalAnalisado ComoInserido(string codigo, string aviso = null) =>
+            new LocalAnalisado(Local, Verificacao.ComoInserido(codigo), Trecho1, Trecho2,
+                aviso == null ? Avisos : Avisos.Append(aviso).ToList(), _redes, Descida, Lugar) { Simulacao = Simulacao };
     }
 
     public sealed class ResultadoDaAnalise
