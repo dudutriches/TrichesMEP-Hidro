@@ -161,7 +161,7 @@ namespace TrichesMEP.Hidro.Tests
             var conferencia = Assert.Single(controles.OfType<Expander>(),
                 e => AutomationProperties.GetAutomationId(e) == "ClassificacaoDaSelecao");
             Assert.True(conferencia.IsExpanded);
-            Assert.Contains(controles.OfType<TextBlock>(), t => t.Text == $"{local.Rotulo} · {local.Nome}");
+            Assert.Contains(controles.OfType<TextBlock>(), t => t.Text == $"{local.Titulo} · {local.Nome}");
             Assert.Contains(controles.OfType<TextBlock>(), t => t.Text == local.Motivo);
             Assert.Empty(controles.OfType<CheckBox>());
             var fechar = Assert.Single(controles.OfType<Button>());
@@ -189,17 +189,18 @@ namespace TrichesMEP.Hidro.Tests
                 Assert.False(conferencia.IsExpanded);
                 var contagem = Assert.Single(controles.OfType<WrapPanel>(), p => AutomationProperties.GetAutomationId(p) == "ContagemDeShafts");
                 var indicadores = contagem.Children.Cast<TextBlock>().ToList();
-                Assert.Equal(4, indicadores.Count);
-                if (!SystemParameters.HighContrast) Assert.Equal(4, indicadores.Select(t => t.Foreground).Distinct().Count());
+                Assert.Equal(5, indicadores.Count);
+                if (!SystemParameters.HighContrast) Assert.Equal(5, indicadores.Select(t => t.Foreground).Distinct().Count());
                 conferencia.IsExpanded = true;
                 string Conferir(ResultadoDaAnalise selecao)
                 {
                     var local = Assert.Single(propostas.Classificacoes(selecao));
-                    var classes = new[] { ClasseDeShaft.Inviavel, ClasseDeShaft.Revisar, ClasseDeShaft.Compatibilizar, ClasseDeShaft.Compativel };
+                    var classes = new[] { ClasseDeShaft.SemSaida, ClasseDeShaft.MudaProjetoDeOutro, ClasseDeShaft.FaltaConferir,
+                        ClasseDeShaft.SoPedirOFuro, ClasseDeShaft.Pronto };
                     Assert.Equal(classes.Select(c => $"{ClassificacaoDeShaft.RotuloDe(c)} · {(c == local.Classe ? 1 : 0)}"),
                         indicadores.Select(t => t.Text));
                     var itens = Controles(conferencia).ToList();
-                    var titulo = Assert.Single(itens.OfType<TextBlock>(), t => t.Text == $"{local.Rotulo} · {local.Nome}");
+                    var titulo = Assert.Single(itens.OfType<TextBlock>(), t => t.Text == $"{local.Titulo} · {local.Nome}");
                     Assert.Equal(indicadores[Array.IndexOf(classes, local.Classe)].Foreground, titulo.Foreground);
                     Assert.Contains(itens.OfType<TextBlock>(), t => t.Text == local.Motivo);
                     if (!string.IsNullOrEmpty(local.Alternativa))
@@ -210,7 +211,8 @@ namespace TrichesMEP.Hidro.Tests
                     detalhes.IsExpanded = true;
                     var texto = Assert.IsType<TextBlock>(detalhes.Content);
                     Assert.Equal(local.Detalhes, texto.Text);
-                    Assert.Contains(Assert.Single(propostas.Conferencia(selecao)), $"{local.Nome} · {texto.Text}");
+                    // Os fatos vêm antes, e a conferência das lajes e das paredes fecha o texto.
+                    Assert.EndsWith(Assert.Single(propostas.Conferencia(selecao)).Substring((local.Nome + " · ").Length), texto.Text);
                     return texto.Text;
                 }
                 string antes = Conferir(reabrir ? aceito : propostas.Original);

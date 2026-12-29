@@ -196,6 +196,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private readonly Dictionary<OpcaoDeTransicao, string> _conferencia = new();
         private readonly string[] _retas;
         private readonly Dictionary<(LugarNoTipo, OpcaoDeTransicao), ClassificacaoDeShaft> _classes = new();
+        private readonly double? _peDireito;
 
         internal RefinamentoDeShafts(ResultadoDaAnalise original, IReadOnlyList<string> avisos, int diretas,
             double? peDireito, double curva, RodadaDeTransicoes rodada,
@@ -204,6 +205,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             _revisao = revisao;
             _rodada = rodada;
+            _peDireito = peDireito;
             Original = original;
             _avisos = avisos;
             _diretas = diretas;
@@ -248,9 +250,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     var chave = (antes[i].Origens[j].Lugar, antes[i]);
                     var inicial = _classes[chave];
                     var nova = _classes[(_novas[i].Origens[j].Lugar, _novas[i])];
-                    if (nova.Classe > inicial.Classe || nova.Classe == ClasseDeShaft.Inviavel) continue;
+                    if (nova.Classe > inicial.Classe || nova.Classe == ClasseDeShaft.SemSaida) continue;
                     string conjunto = proposta.Indices.Length > 1 ? " em conjunto" : "";
-                    _classes[chave] = inicial.ComAlternativa($"Compare{conjunto} a proposta “{proposta.Nome}” · {nova.Rotulo}. " +
+                    _classes[chave] = inicial.ComAlternativa($"Compare{conjunto} a proposta “{proposta.Nome}” · {nova.Titulo}. " +
                         (diferenca ?? proposta.Motivo));
                 }
             }
@@ -262,8 +264,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 string[] contatos = linha.Descida?.ChegaAoFim == true
                     ? ContatosDaArquitetura.Descrever(linha).ToArray() : Array.Empty<string>();
                 retas.AddRange(contatos.Select(a => linha.Lugar.Nome + " · " + a));
-                _classes[(linha.Lugar, null)] = ClassificacaoDeShaft.SemTransicao(linha, original.Conferido, contatos,
-                    original.Plano.CausaDe(linha));
+                _classes[(linha.Lugar, null)] = new ClassificacaoDeShaft(linha.Lugar.Nome,
+                    FatosDoLugar.SemTransicao(linha, original.Conferido, original.Plano.CausaDe(linha)));
             }
             _retas = retas.ToArray();
             progresso?.Report(1);
@@ -285,6 +287,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             _anterior = anterior;
             _revisao = anterior._revisao;
             _rodada = anterior._rodada;
+            _peDireito = anterior._peDireito;
             Original = anterior.Original;
             _avisos = anterior._avisos;
             _diretas = anterior._diretas;
@@ -301,8 +304,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 _classes[chave] = _classes[chave].ComAlternativa(proposta.Depois);
                 if (proposta.Desvio != null) Avaliar(proposta.Desvio, MontagemDoDesvio.Conferida);
                 else foreach (var linha in proposta.Substitutas)
-                    _classes[(linha.Lugar, null)] = ClassificacaoDeShaft.SemTransicao(linha, Original.Conferido,
-                        ContatosDaArquitetura.Descrever(linha).ToArray());
+                    _classes[(linha.Lugar, null)] = new ClassificacaoDeShaft(linha.Lugar.Nome,
+                        FatosDoLugar.SemTransicao(linha, Original.Conferido));
             }
         }
 
@@ -311,23 +314,26 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var compatibilidade = new CompatibilidadeDaTransicao(opcao);
             string nota = compatibilidade.Descrever();
             _conferencia[opcao] = nota.Length == 0 ? "" : AlteracaoDeShafts.Nomes(opcao) + " · " + nota;
+            var alturas = _rodada.Alturas(opcao, _peDireito);
             foreach (var origem in opcao.Origens)
-                _classes[(origem.Lugar, opcao)] = compatibilidade.Classificar(origem, nota, Original.Conferido, montagem);
+                _classes[(origem.Lugar, opcao)] = new ClassificacaoDeShaft(origem.Lugar.Nome,
+                    compatibilidade.Fatos(origem, Original.Conferido, montagem, alturas), nota);
             return compatibilidade;
         }
 
-        internal ClassificacaoDeShaft Classificacao(LocalAnalisado linha, PlanoDeTransicoes plano) =>
-            linha?.Lugar != null && _classes.TryGetValue((linha.Lugar, plano.Para(linha)), out var classe) ? classe : null;
+        internal ClassificacaoDeShaft Classificacao(LocalAnalisado linha, PlanoDeTransicoes plano)
+        {
+            var opcao = plano.Para(linha);
+            if (linha?.Lugar == null || !_classes.TryGetValue((linha.Lugar, opcao), out var classe)) return null;
+            return opcao == null ? classe : classe.Com(plano.Fatos(opcao).ToList());
+        }
 
         /// <summary>Uma classificação por posição principal, na ordem da seleção, sem contar alternativas duas vezes.</summary>
         public IReadOnlyList<ClassificacaoDeShaft> Classificacoes(ResultadoDaAnalise previa)
         {
             ConferirSelecao(previa);
             return previa.Locais.Where(ClassificacaoDeShaft.Principal)
-                .Select(l => previa.Plano.Para(l) is OpcaoDeTransicao opcao
-                    ? Classificacao(l, previa.Plano).ComDetalhe(TuboNoCaminho.Aviso(previa.Plano.NoCaminho(opcao)))
-                        .ComDetalhe(previa.Plano.AvisoDaPendente(opcao))
-                    : Classificacao(l, previa.Plano)).ToList().AsReadOnly();
+                .Select(l => Classificacao(l, previa.Plano)).ToList().AsReadOnly();
         }
 
         private void ConferirSelecao(ResultadoDaAnalise previa)
@@ -346,7 +352,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return previa.Plano.Escolhidas.Select(o => _conferencia[o]).Where(n => n.Length > 0)
                 .Concat(_retas).Concat(previa.AlteracoesAceitas.Where(a => a.RecuperaDescida && a.Desvio == null)
                     .SelectMany(a => a.Substitutas).Select(l => Classificacao(l, previa.Plano))
-                    .Where(c => c.Classe != ClasseDeShaft.Compativel).Select(c => c.Nome + " · " + c.Motivo))
+                    .Where(c => c.Classe != ClasseDeShaft.Pronto).Select(c => c.Nome + " · " + c.Motivo))
                 .ToList().AsReadOnly();
         }
 

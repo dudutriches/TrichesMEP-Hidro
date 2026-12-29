@@ -14,7 +14,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private readonly LocalDeShaft _local;
         private readonly IReadOnlyList<PrumadaDeEntrada> _prumadas;
         private readonly List<Rota> _trecho1 = new List<Rota>();
-        private readonly List<string> _daPartida = new List<string>();
+        private readonly List<FatoDoShaft> _daPartida = new List<FatoDoShaft>();
         private VerificacaoDoLocal _verificacao;
         private Rota _trecho2;
         private DescidaReta _descida;
@@ -38,7 +38,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (resultado.Situacao == SituacaoDaBusca.ComRota)
             {
                 _trecho1.Add(resultado.Rota);
-                if (avisoDaPartida != null) _daPartida.Add(avisoDaPartida);
+                if (avisoDaPartida != null) _daPartida.Add(new FatoDoShaft(MotivoDoFato.PrumadaNaPeca, avisoDaPartida));
             }
             return resultado.Situacao;
         }
@@ -62,7 +62,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public void Reprovar(SituacaoDaBusca situacao, string referencia, double passagemGarantidaMm)
         {
             _verificacao = new VerificacaoDoLocal(situacao == SituacaoDaBusca.SemRota
-                ? MotivoDeDescarte.SemRota : MotivoDeDescarte.SemQueda, referencia, _verificacao.JaInserido, _verificacao.Avisos,
+                ? MotivoDeDescarte.SemRota : MotivoDeDescarte.SemQueda, referencia, _verificacao.JaInserido, _verificacao.Fatos,
                 passagemGarantidaMm, comOutraPrumada: _prumadas.Count(p => p.TemRota) > 1);
             _trecho1.Clear();
             _daPartida.Clear();
@@ -72,18 +72,19 @@ namespace TrichesMEP.Hidro.Core.Shafts
             => Fechar(_local, _verificacao, _trecho1, _trecho2, redes, _descida, _daPartida);
 
         internal static LocalAnalisado Fechar(LocalDeShaft local, VerificacaoDoLocal verificacao,
-            IReadOnlyList<Rota> trecho1, Rota trecho2, int redes, DescidaReta descida, IReadOnlyList<string> daPartida = null)
+            IReadOnlyList<Rota> trecho1, Rota trecho2, int redes, DescidaReta descida, IReadOnlyList<FatoDoShaft> daPartida = null)
         {
-            var avisos = verificacao.Avisos.Concat(daPartida ?? Array.Empty<string>()).ToList();
+            var fatos = verificacao.Fatos.Concat(daPartida ?? Array.Empty<FatoDoShaft>()).ToList();
+            void Avisar(string texto) => fatos.Add(new FatoDoShaft(MotivoDoFato.QuedaDaRota, texto));
             double? sobraMm = trecho1.Append(trecho2).Min(r => r?.SobraMm);
             // O rebaixo sai arredondado para cima, para não faltar queda depois de baixar o forro. A sobra traz o ruído da
             // conta: 20 mm exatos não avisam. O texto dela trunca, para 19,97 não aparecer como 20.
             if (sobraMm < 0)
-                avisos.Add($"O forro teria de baixar {Numero(Math.Ceiling(Medida.SemRuido(-sobraMm.Value)))} mm.");
+                Avisar($"O forro teria de baixar {Numero(Math.Ceiling(Medida.SemRuido(-sobraMm.Value)))} mm.");
             else if (sobraMm < SobraQueAvisaMm - Medida.Epsilon)
-                avisos.Add($"Sobra de queda de só {Numero(Math.Floor(Medida.SemRuido(sobraMm.Value * 10)) / 10, "0.#")} mm: " +
+                Avisar($"Sobra de queda de só {Numero(Math.Floor(Medida.SemRuido(sobraMm.Value * 10)) / 10, "0.#")} mm: " +
                     "confira o forro e as vigas no caminho.");
-            return new LocalAnalisado(local, verificacao, trecho1, trecho2, avisos, redes, descida);
+            return new LocalAnalisado(local, verificacao, trecho1, trecho2, fatos, redes, descida);
         }
     }
 }

@@ -232,10 +232,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     p.Corpo.Sobrepoe(contato))) return null;
                 var verificacao = _gerador.VerificarNoTipo(local, sugerirTamanho: false);
                 if (verificacao.Motivo != MotivoDeDescarte.Nenhum) return null;
-                var notas = verificacao.Avisos.ToList();
-                if (deslocada) notas.Add("Reserva deslocada para liberar as bolsas. Confira o acabamento na ponta da parede.");
-                if (vizinho) notas.Add("Reserva além da divisória. Confira o ambiente vizinho e a travessia do ramal.");
-                var opcao = new OpcaoDoTipo(_pedido, grupo[0], local, local.Centro, null, notas);
+                var fatos = verificacao.Fatos.ToList();
+                void Avisar(string texto) => fatos.Add(new FatoDoShaft(MotivoDoFato.ReservaDeslocada, texto));
+                if (deslocada) Avisar("Reserva deslocada para liberar as bolsas. Confira o acabamento na ponta da parede.");
+                if (vizinho) Avisar("Reserva além da divisória. Confira o ambiente vizinho e a travessia do ramal.");
+                var opcao = new OpcaoDoTipo(_pedido, grupo[0], local, local.Centro, null, fatos);
                 if (opcao.ComLouca) return null;
                 // A proposta aceita deve ficar visível mesmo quando a original estava recolhida junto ao banheiro.
                 var linha = opcao.Linha(_pedido, grupo, null);

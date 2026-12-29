@@ -105,6 +105,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
             .Concat(Escolhidas.Where(o => o != opcao && o.Indice == opcao.Indice).SelectMany(o => TuboNoCaminho.De(
                 opcao.Simulacao.Eixos, o.Prumadas, o.Local.Descida.Tubos, AlteracaoDeShafts.Nomes(o)))).ToList().AsReadOnly();
 
+        /// <summary>O que o conjunto dos desvios acrescenta aos fatos de cada um.</summary>
+        internal IEnumerable<FatoDoShaft> Fatos(OpcaoDeTransicao opcao)
+        {
+            if (TuboNoCaminho.Aviso(NoCaminho(opcao)) is string caminho) yield return new FatoDoShaft(MotivoDoFato.TuboNoCaminho, caminho);
+            if (AvisoDaPendente(opcao) is string pendente) yield return new FatoDoShaft(MotivoDoFato.PrumadaPendente, pendente);
+        }
+
         /// <summary>Quais são esses tubos e o que fazer. Nulo sem nenhum e no plano inicial, que só dá a contagem.</summary>
         public string AvisoDoCaminho(OpcaoDeTransicao opcao) => _inicial ? null : TuboNoCaminho.Aviso(NoCaminho(opcao));
 

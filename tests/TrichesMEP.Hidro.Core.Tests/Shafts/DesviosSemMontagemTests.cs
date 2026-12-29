@@ -213,8 +213,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             var estudo = plano.Refinar(null, default);
             Assert.Empty(estudo.Alteracoes);
             var classe = Assert.Single(estudo.Classificacoes(plano));
-            Assert.Equal(ClasseDeShaft.Revisar, classe.Classe);
-            Assert.Equal("Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio.", classe.Motivo);
+            Assert.Equal(ClasseDeShaft.FaltaConferir, classe.Classe);
+            Assert.StartsWith("Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio.", classe.Motivo);
             Assert.Contains("Confira curvas e bolsas em Parede 33", classe.Detalhes);
             Assert.DoesNotContain("traçado inicial", classe.Detalhes);
         }
@@ -225,7 +225,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             var plano = Planejar(1, 1, PilarEntreParedes.Append(ParedeLeveNaCurva).ToArray());
             var estudo = plano.Refinar(null, default);
             Assert.Single(estudo.Alteracoes);
-            Assert.StartsWith("Curva ou bolsa em parede leve.", Assert.Single(estudo.Classificacoes(plano)).Motivo);
+            Assert.StartsWith("Curva ou bolsa em parede leve no meio do caminho.", Assert.Single(estudo.Classificacoes(plano)).Motivo);
         }
     }
 }

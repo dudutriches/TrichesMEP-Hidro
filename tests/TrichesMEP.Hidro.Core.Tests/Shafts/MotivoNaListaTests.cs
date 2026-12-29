@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Text.RegularExpressions;
 using TrichesMEP.Hidro.Core.Shafts;
 using Xunit;
 using static TrichesMEP.Hidro.Core.Tests.Shafts.CenarioDoTipo;
@@ -37,8 +38,10 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             {
                 var classe = r.Classificacao(linha);
                 string[] linhas = TextoDaDescida.MotivoNaLista(linha, r).Split('\n');
-                Assert.Equal(classe.Rotulo, linhas[0]);
-                Assert.StartsWith(linhas[1], classe.Motivo);
+                Assert.Equal(classe.Titulo, linhas[0]);
+                // O mesmo fato e a mesma conta dos outros, sem o que fazer.
+                Assert.StartsWith(Regex.Replace(linhas[1], " E mais [0-9]+[.]$", ""), classe.Motivo);
+                Assert.Equal(Regex.Match(linhas[1], " E mais [0-9]+[.]$").Value, Regex.Match(classe.Motivo, " E mais [0-9]+[.]$").Value);
                 Assert.DoesNotContain("Confira", linhas[1]);
                 Assert.StartsWith("Desvio de ", Assert.Single(linhas.Skip(2)));
             }

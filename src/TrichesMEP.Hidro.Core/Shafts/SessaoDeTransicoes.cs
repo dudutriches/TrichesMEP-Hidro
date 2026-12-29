@@ -79,13 +79,22 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             if (indice != _indice)
             {
-                if (!_alturas.TryGetValue(indice, out var alturas))
-                    _alturas[indice] = alturas = new Lazy<AlturasDoPavimento>(
-                        () => new AlturasDoPavimento(caminho.Analisado.Pavimento, informadas));
-                _grades = new GradesDaTransicao(caminho, alturas, curva);
+                _grades = new GradesDaTransicao(caminho, AlturasDe(indice, caminho, informadas), curva);
                 _indice = indice;
             }
             return _grades;
+        }
+
+        /// <summary>As do andar do desvio, sem trocar as grades guardadas.</summary>
+        internal AlturasDoPavimento Alturas(OpcaoDeTransicao opcao, double? peDireitoMm) => AlturasDe(opcao.Indice,
+            opcao.Local.Descida.Caminho, new AlturasInformadas(peDireitoMm, null, false, false)).Value;
+
+        private Lazy<AlturasDoPavimento> AlturasDe(int indice, CaminhoDaDescida caminho, AlturasInformadas informadas)
+        {
+            if (!_alturas.TryGetValue(indice, out var alturas))
+                _alturas[indice] = alturas = new Lazy<AlturasDoPavimento>(
+                    () => new AlturasDoPavimento(caminho.Analisado.Pavimento, informadas));
+            return alturas;
         }
     }
 

@@ -17,11 +17,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <param name="descida">Nula com destino, sem a saída do esgoto informada e no local reprovado.</param>
         public LocalAnalisado(LocalDeShaft local, VerificacaoDoLocal verificacao, IReadOnlyList<Rota> trecho1, Rota trecho2,
             IReadOnlyList<string> avisos, int redes, DescidaReta descida = null, LugarNoTipo lugar = null)
+            : this(local, verificacao, trecho1, trecho2, FatoDoShaft.DosTextos(avisos), redes, descida, lugar) { }
+
+        internal LocalAnalisado(LocalDeShaft local, VerificacaoDoLocal verificacao, IReadOnlyList<Rota> trecho1, Rota trecho2,
+            IReadOnlyList<FatoDoShaft> fatos, int redes, DescidaReta descida = null, LugarNoTipo lugar = null)
         {
             if (verificacao.Motivo != MotivoDeDescarte.Nenhum && (trecho1.Count > 0 || trecho2 != null || descida != null))
                 throw new ArgumentException("O local reprovado não tem rota nem descida.");
             Local = local; Verificacao = verificacao; Trecho2 = trecho2; Descida = descida; Lugar = lugar; _redes = redes;
-            Trecho1 = trecho1.ToList().AsReadOnly(); Avisos = avisos.ToList().AsReadOnly();
+            Trecho1 = trecho1.ToList().AsReadOnly(); Fatos = fatos; Avisos = fatos.Select(f => f.Texto).ToList().AsReadOnly();
             List<Rota> rotas = trecho2 == null ? Trecho1.ToList() : Trecho1.Append(trecho2).ToList();
             if (rotas.Count > 0) ComprimentoMm = Trecho1.Sum(r => r.ComprimentoMm) + redes * (trecho2?.ComprimentoMm ?? 0);
             SobraMm = rotas.Min(r => (double?)r.SobraMm);
@@ -35,6 +39,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public IReadOnlyList<Rota> Trecho1 { get; }
         public Rota Trecho2 { get; }
         public IReadOnlyList<string> Avisos { get; }
+        /// <summary>Os avisos, cada um com o que falta para o shaft existir.</summary>
+        internal IReadOnlyList<FatoDoShaft> Fatos { get; }
         /// <summary>Soma dos trechos, em planta, com o trecho 2 uma vez por rede. Nulo no local reprovado, que não tem rota.</summary>
         public double? ComprimentoMm { get; }
         /// <summary>A menor entre os trechos. Negativa quando o forro do pavimento teria de baixar: é quanto falta. Nula no local
@@ -56,11 +62,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public bool Viavel => Verificacao.Motivo == MotivoDeDescarte.Nenhum;
 
         internal LocalAnalisado ComDescida(DescidaReta descida) =>
-            new LocalAnalisado(Local, Verificacao, Trecho1, Trecho2, Avisos, _redes, descida, Lugar);
+            new LocalAnalisado(Local, Verificacao, Trecho1, Trecho2, Fatos, _redes, descida, Lugar);
 
         internal LocalAnalisado ComoInserido(string codigo, string aviso = null) =>
             new LocalAnalisado(Local, Verificacao.ComoInserido(codigo), Trecho1, Trecho2,
-                aviso == null ? Avisos : Avisos.Append(aviso).ToList(), _redes, Descida, Lugar) { Simulacao = Simulacao };
+                aviso == null ? Fatos : Fatos.Append(new FatoDoShaft(MotivoDoFato.InseridoSoParte, aviso)).ToList(), _redes, Descida, Lugar) { Simulacao = Simulacao };
     }
 
     public sealed class ResultadoDaAnalise

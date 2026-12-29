@@ -11,8 +11,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
     public sealed class TravessiasDoDesvio
     {
         private const double FolgaEstimadaMm = 50;
+        private const double EncostadaMm = 50; // o reboco não separa o shaft da parede em que ele se apoia
         private readonly List<string> _curvas = new List<string>();
         private readonly List<string> _tubos = new List<string>();
+        private readonly List<(EixoDoDesvio Eixo, Prisma Parede)> _comCurva = new List<(EixoDoDesvio, Prisma)>();
 
         private TravessiasDoDesvio() { }
 
@@ -79,11 +81,31 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     contatos.TryGetValue(referencia, out bool curva);
                     curva |= eixo.NaCurva(i);
                     contatos[referencia] = curva;
-                    if (curva) break;
+                    if (!curva) continue;
+                    _comCurva.Add((eixo, parede));
+                    break;
                 }
             }
             foreach (var contato in contatos)
                 (contato.Value ? _curvas : _tubos).Add(contato.Key);
+        }
+
+        /// <summary>As paredes que uma curva ou bolsa toca no meio do caminho. Todo shaft se apoia numa parede, e a curva que sai dele ou
+        /// chega nele passa por ela como o tubo reto.</summary>
+        internal IReadOnlyList<string> CurvasNoCaminho(OpcaoDeTransicao opcao) => _comCurva
+            .Where(c => TocaNoCaminho(c.Eixo, c.Parede, opcao)).Select(c => RegrasDaLeitura.SemParte(c.Parede.Referencia)).Distinct().ToList();
+
+        private static bool TocaNoCaminho(EixoDoDesvio eixo, Prisma parede, OpcaoDeTransicao opcao)
+        {
+            bool Apoia(LocalAnalisado shaft) => new RegiaoEmPlanta(shaft.Local.Retangulo).Lados
+                .Any(l => parede.Regiao.Cobre(l.De, l.Ate, EncostadaMm));
+            var pontos = eixo.Tracado3D;
+            bool Percorre(int i) => !eixo.NaCurva(i) && Medida.Horizontal(pontos[i], pontos[i + 1]) > Medida.Epsilon;
+            var trechos = Enumerable.Range(0, pontos.Count - 1).ToList();
+            int primeiro = trechos.FindIndex(Percorre), ultimo = trechos.FindLastIndex(Percorre);
+            bool naSaida = opcao.Origens.Any(Apoia), naChegada = Apoia(opcao.Local);
+            return trechos.Any(i => eixo.NaCurva(i) && !(naSaida && (i < primeiro || primeiro < 0)) && !(naChegada && i > ultimo) &&
+                Atinge(parede, pontos[i], pontos[i + 1], eixo.Raio(i, true)));
         }
 
         internal static bool Atinge(Prisma prisma, Ponto a, Ponto b, double raio)

@@ -15,7 +15,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private const double AlemDaPontaMm = 10, FracaoDoFundo = 0.4;
         private const double ContatoMm = GeradorDeCandidatos.RecuoDeContatoMm + Medida.Epsilon;
 
-        internal static IEnumerable<(Ponto Quina, LocalDeShaft Local, bool EmDuasParedes, IReadOnlyList<string> Avisos)> Gerar(
+        internal static IEnumerable<(Ponto Quina, LocalDeShaft Local, bool EmDuasParedes, IReadOnlyList<FatoDoShaft> Fatos)> Gerar(
             GeradorDeCandidatos gerador, PavimentoLido pavimento, AmbientesDoPavimento ambientes, Aparelho aparelho,
             DimensoesDoShaft dimensoes, double minimoMm, CancellationToken cancelar)
         {
@@ -42,7 +42,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                         // Se cobre a face toda, a outra quina já tem o mesmo lugar em tamanho integral.
                         if (local.Enchimento != null || local.Recuo != null)
                             aceitos.Add((local.Apoio, local.Face, 1 - ponta, local.Retangulo[1 - ponta]));
-                        yield return (quina, local, EmDuasParedes(local, apoios), verificacao.Avisos);
+                        yield return (quina, local, EmDuasParedes(local, apoios), verificacao.Fatos);
                         if (local.Enchimento != null || local.Recuo != null) break;
                     }
                 }

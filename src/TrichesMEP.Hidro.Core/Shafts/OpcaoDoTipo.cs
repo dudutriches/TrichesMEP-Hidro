@@ -13,20 +13,20 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private const double RecuoDaLoucaMm = 50, AcrescimoDaLoucaMm = 1000;
 
         internal OpcaoDoTipo(PedidoPorAparelho pedido, Aparelho aparelho, LocalDeShaft local, Ponto quina, VaoFechado vao,
-            IReadOnlyList<string> avisos, bool emDuasParedes = false)
+            IReadOnlyList<FatoDoShaft> doLugar, bool emDuasParedes = false)
         {
             Aparelho = aparelho; Local = local; Quina = quina; Vao = vao; EmDuasParedes = emDuasParedes;
             var retangulo = new RegiaoEmPlanta(local.Retangulo);
             _perto = aparelho.Pontos.OrderBy(p => Medida.SemRuido(retangulo.DistanciaMm(p))).First();
             DistanciaMm = Medida.SemRuido(retangulo.DistanciaMm(_perto));
             Descida = Descer(pedido, new[] { aparelho.Tipo });
-            var motivos = new List<string>();
+            var fatos = new List<FatoDoShaft>();
             if (vao != null)
             {
                 string nome = vao.Cheio ? "bloco" : "vão";
-                motivos.Add((vao.Cheio ? "bloco de parede" : "vão fechado") + " na arquitetura: confira se é shaft");
-                if (DoVizinho) motivos.Add(nome + " do ambiente ao lado: confira");
-                else if (vao.Donos.Count > 1) motivos.Add(nome + " dividido com o ambiente ao lado: confira");
+                fatos.Add(DoVao((vao.Cheio ? "bloco de parede" : "vão fechado") + " na arquitetura: confira se é shaft"));
+                if (DoVizinho) fatos.Add(DoVao(nome + " do ambiente ao lado: confira"));
+                else if (vao.Donos.Count > 1) fatos.Add(DoVao(nome + " dividido com o ambiente ao lado: confira"));
             }
 
             double ateMm = local.Dimensoes.LarguraMm / 2 - RecuoDaLoucaMm;
@@ -39,10 +39,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 string referencia = string.IsNullOrWhiteSpace(peca.Referencia)
                     ? RegrasDaLeitura.Referencia(peca.Tipo, "", null).Trim() : peca.Referencia;
                 string nome = referencia.Split(new[] { " (" }, StringSplitOptions.None)[0].ToLowerInvariant();
-                motivos.Add($"em cima de {nome}: confira");
+                fatos.Add(new FatoDoShaft(MotivoDoFato.EmCimaDePeca, $"em cima de {nome}: confira"));
             }
-            Avisos = motivos.Concat(avisos).Distinct().ToList();
+            Fatos = fatos.Concat(doLugar).Distinct().ToList();
         }
+
+        private static FatoDoShaft DoVao(string texto) => new FatoDoShaft(MotivoDoFato.ConfirmarVao, texto);
 
         private readonly Ponto _perto;
         internal Aparelho Aparelho { get; }
@@ -59,8 +61,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal double OrdemMm => Math.Round(DistanciaMm) + (ComLouca ? AcrescimoDaLoucaMm : 0);
         internal DescidaReta Descida { get; }
         internal bool Desce => Descida.Vencidos > 0;
-        internal IReadOnlyList<string> Avisos { get; }
-        internal int QuantosAvisos => Avisos.Count + Descida.Avisos.Count + Descida.DeFora.Count;
+        internal IReadOnlyList<FatoDoShaft> Fatos { get; }
+        internal int QuantosAvisos => Fatos.Count + Descida.Avisos.Count + Descida.DeFora.Count;
         // O pedido de conferir o vão ou a abertura na laje continua na linha. Só um aviso da descida
         // ou o uso do ambiente vizinho justifica mostrar outro canto que para no mesmo teto.
         internal bool PedeAlternativa => DoVizinho || Descida.DeFora.Count > 0 ||
@@ -106,14 +108,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var lugar = new LugarNoTipo(nome, aparelhos, DistanciaMm, segunda != null, Vao != null, pertoDe);
             var verificacao = new VerificacaoDoLocal(MotivoDeDescarte.Nenhum, null, null, Array.Empty<string>());
             var descida = aparelhos.Count == 1 ? Descida : Descer(pedido, aparelhos.Select(a => a.Tipo));
-            var avisos = Avisos;
+            var fatos = Fatos;
             if (Vao != null && aparelhos.Any(a => Vao.Donos.Contains(a.Ambiente)) && aparelhos.Any(a => !Vao.Donos.Contains(a.Ambiente)))
             {
                 string tipo = Vao.Cheio ? "bloco" : "vão";
-                avisos = Avisos.Except(new[] { tipo + " do ambiente ao lado: confira" })
-                    .Append(tipo + " dividido com o ambiente ao lado: confira").Distinct().ToList();
+                fatos = Fatos.Except(new[] { DoVao(tipo + " do ambiente ao lado: confira") })
+                    .Append(DoVao(tipo + " dividido com o ambiente ao lado: confira")).Distinct().ToList();
             }
-            return new LocalAnalisado(Local, verificacao, Array.Empty<Rota>(), null, avisos, 0, descida, lugar);
+            return new LocalAnalisado(Local, verificacao, Array.Empty<Rota>(), null, fatos, 0, descida, lugar);
         }
 
         private DescidaReta Descer(PedidoPorAparelho pedido, IEnumerable<TipoDeAparelho> tipos) =>

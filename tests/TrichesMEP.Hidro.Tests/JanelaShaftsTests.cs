@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
@@ -579,13 +580,13 @@ namespace TrichesMEP.Hidro.Tests
             // A classe, o que a decidiu e o desvio. O que fazer e o motivo da parada ficam no detalhe.
             var linhas = janela.Celulas(janela.Lista)[0].Last().Split('\n');
             Assert.Equal(3, linhas.Length);
-            Assert.Equal(classe.Rotulo, linhas[0]);
-            Assert.StartsWith(linhas[1], classe.Motivo);
+            Assert.Equal(classe.Titulo, linhas[0]);
+            Assert.StartsWith(Regex.Replace(linhas[1], " E mais [0-9]+[.]$", ""), classe.Motivo);
             Assert.Matches(@"^Desvio de \d+,\d\d m em Andar 6000$", linhas[2]);
             Assert.Contains(classe.Rotulo, UIElementAutomationPeer.CreatePeerForElement(janela.Lista)
                 .GetChildren().OfType<DataGridItemAutomationPeer>().First().GetName());
             janela.Selecionar(janela.Lista, 0);
-            string titulo = $"{classe.Rotulo} · {classe.Nome}";
+            string titulo = $"{classe.Titulo} · {classe.Nome}";
             Assert.Contains(titulo, janela.Texto);
             Assert.Contains(classe.Motivo, janela.Texto);
             Assert.All(TextoDaDescida.Detalhes(aplicado.Locais[0].Descida, aplicado.Locais[0].Local), d => Assert.Contains(d, janela.Texto));

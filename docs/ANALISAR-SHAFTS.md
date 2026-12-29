@@ -79,14 +79,19 @@ Se uma posição principal não passa da primeira laje, use **Buscar alternativa
 
 Em **Refinar soluções**, abra **Compatibilização da seleção**. A lista acompanha as caixas marcadas, inclusive quando você mantém uma posição original. Confira também os desvios sem proposta de melhoria. A troca de seleção reaproveita a conferência já calculada.
 
-A contagem considera uma vez cada posição principal, inclusive as descidas retas e as posições bloqueadas. Um shaft que atende vários aparelhos conta uma vez. As alternativas e as posições anteriores ficam fora da contagem. A lista começa pelos casos mais graves e mostra o motivo de cada classificação. Abra **Detalhes técnicos** para conferir os elementos e as medidas.
+A contagem considera uma vez cada posição principal, inclusive as descidas retas e as posições bloqueadas. Um shaft que atende vários aparelhos conta uma vez. As alternativas e as posições anteriores ficam fora da contagem. A lista começa pelos casos que mais impedem o shaft. Cada um mostra o pior fato, com a medida, e quantos outros há, como em "E mais 2." Abra **Detalhes técnicos** para ver todos os fatos, do pior para o mais leve, os elementos e as medidas.
 
-| Classificação | O que verificar |
+A classificação responde o que falta para o shaft existir. Ela é a do pior fato que é só daquele lugar.
+
+| Classificação | O que leva a ela e o que fazer |
 | --- | --- |
-| **Inviável** | A posição foi reprovada ou a prumada não passa da primeira laje. Procure outro apoio no pavimento de origem. |
-| **Revisar** | Confira a execução e o acesso em corte. Uma curva na parede, folga insuficiente, rebaixo, contato estimado de tubo com bancada ou box e montagem pendente pedem revisão. A falta de uma solução calculada ou de dados para liberar a posição também entra aqui. Se o motivo for **Sem montagem com curvas de 45° e 90°**, o refinamento já tentou e não encontrou encaixe: refaça o traçado do desvio. Se for **Sem rota até a reserva inserida**, nenhum caminho chega ao lugar em que ela está: confira o desvio em corte ou mude o shaft de lugar. As paredes, bancadas e folgas continuam nos detalhes. |
-| **Compatibilizar** | Combine a passagem com a estrutura ou a arquitetura. A projeção sobre material de laje, o trecho reto em parede leve e o contato apenas da reserva com uma bancada são exemplos. |
-| **Compatível** | A leitura foi conferida e as verificações realizadas não apontaram interferência. Valide as dimensões reais e o uso das aberturas existentes. |
+| **Sem saída** | O lugar foi reprovado, a prumada não passa da primeira laje, nenhum desvio chega à saída ou os tubos se cruzam no desvio. Mude o lugar do shaft. Se for **Sem rota até a reserva inserida**, nenhum caminho chega ao lugar em que ela está: confira o desvio em corte ou mude o shaft. |
+| **Muda projeto de outro** | A classificação diz de quem é o projeto. Da estrutura: menos de 3 cm até a viga, viga no nível em que o tubo sai, ou reserva que passa da borda da laje. Da arquitetura: o forro lido precisa baixar, há contato com bancada ou box, a reserva fica sobre uma peça ou armário, ou não tem parede nem pilar de apoio. |
+| **Falta conferir** | Meça ou desenhe o corte. O forro não foi lido no ponto crítico do desvio, as curvas não fecharam, uma curva ou bolsa toca uma parede no meio do caminho, falta folga para as abraçadeiras, ou a descida passa por um vazio grande da laje. Antes de refinar, todo desvio fica aqui: as bolsas e os ângulos do traçado inicial ainda não foram conferidos. Se o motivo for **Sem montagem com curvas de 45° e 90°**, o refinamento já tentou e não encontrou encaixe: refaça o traçado do desvio. |
+| **Só pedir o furo** | Falta apenas a passagem: a laje no caminho da prumada, uma laje no meio do pé-direito ou uma parede leve que o tubo atravessa. Reúna os lugares numa lista só para a estrutura. |
+| **Pronto** | A passagem já existe em todas as lajes e as verificações não apontaram interferência. Valide as dimensões reais e o uso das aberturas existentes. |
+
+A curva que sai do shaft ou chega a ele junto da parede em que ele se apoia não conta como curva no meio do caminho. O forro que não foi lido usa o pé-direito informado e pede medida, sem mandar a arquitetura baixar. Laje sem furo, vão a confirmar como shaft e leitura incompleta valem para quase todos os lugares: ficam nos detalhes e não mudam a ordem da lista.
 
 Quando houver uma proposta de refinamento com classificação igual ou melhor, a posição inicial indica qual proposta comparar. Marque o conjunto para ver o resultado, inclusive as pendências que permanecem. Depois de aplicar, a coluna **Motivo** da lista mostra a classe, o que a decidiu e, quando há desvio, o percurso em planta e o pavimento, como em "Desvio de 2,40 m em Tipo 2". Escolha a linha para ver o que fazer, até onde a prumada desce reto e o que a para. Se o pavimento tiver apenas descidas retas, também é possível abrir a conferência. A classificação orienta a revisão e mantém as regras de inserção do plano.
 

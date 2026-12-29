@@ -257,13 +257,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 if (!grupo.All(a => CantosDoTipo.AoAlcance(local, a.Pontos, apoios))) continue;
                 var verificacao = _gerador.VerificarNoTipo(local, sugerirTamanho: false);
                 if (verificacao.Motivo != MotivoDeDescarte.Nenhum ||
-                    verificacao.Avisos.Except(antes.Avisos).Any(a => a != GeradorDeCandidatos.AvisoDeAbertura)) continue;
+                    verificacao.Fatos.Except(antes.Fatos).Any(f => f.Motivo != MotivoDoFato.AberturaExistente)) continue;
                 // Não gaste uma das tentativas com uma face atraente onde as bolsas continuam sobre concreto.
                 if (exigirVazio && !LiberaLaje(local, antes.Descida, piso, lajes, indice)) continue;
-                var notas = verificacao.Avisos.ToList();
+                var fatos = verificacao.Fatos.ToList();
                 if (divisoria)
-                    notas.Add("Reserva além da divisória fina do banho. Confira o box e o ramal dos chuveiros.");
-                var opcao = new OpcaoDoTipo(_pedido, grupo[0], local, local.Centro, null, notas);
+                    fatos.Add(new FatoDoShaft(MotivoDoFato.ReservaDeslocada,
+                        "Reserva além da divisória fina do banho. Confira o box e o ramal dos chuveiros."));
+                var opcao = new OpcaoDoTipo(_pedido, grupo[0], local, local.Centro, null, fatos);
                 if (opcao.ComLouca || opcao.DistanciaMm > antes.Lugar.DistanciaMm + 500) continue;
                 var nova = opcao.Linha(_pedido, grupo, antes.Lugar.PertoDe);
                 if (!TubosDaTransicao.DoTipo(nova) || nova.Descida.Vencidos != antes.Descida.Vencidos ||

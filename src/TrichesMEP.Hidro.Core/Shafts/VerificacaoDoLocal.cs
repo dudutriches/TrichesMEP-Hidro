@@ -58,13 +58,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
     public sealed class VerificacaoDoLocal
     {
         public VerificacaoDoLocal(MotivoDeDescarte motivo, string referencia, string jaInserido, IReadOnlyList<string> avisos)
-            : this(motivo, referencia, jaInserido, avisos, null) { }
+            : this(motivo, referencia, jaInserido, FatoDoShaft.DosTextos(avisos)) { }
 
-        internal VerificacaoDoLocal(MotivoDeDescarte motivo, string referencia, string jaInserido, IReadOnlyList<string> avisos,
+        internal VerificacaoDoLocal(MotivoDeDescarte motivo, string referencia, string jaInserido, IReadOnlyList<FatoDoShaft> fatos,
             double? passagemGarantidaMm = null, DimensoesDoShaft tamanhoQueResolve = null, bool noMeioDoPavimento = false,
             bool comOutraPrumada = false, bool bastaAProfundidade = false)
         {
-            Motivo = motivo; Referencia = referencia; JaInserido = jaInserido; Avisos = avisos.ToList().AsReadOnly();
+            Motivo = motivo; Referencia = referencia; JaInserido = jaInserido; Fatos = fatos;
             PassagemGarantidaMm = passagemGarantidaMm; TamanhoQueResolve = tamanhoQueResolve; NoMeioDoPavimento = noMeioDoPavimento;
             ComOutraPrumada = comOutraPrumada; BastaAProfundidade = bastaAProfundidade;
         }
@@ -75,7 +75,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public string Referencia { get; }
         /// <summary>Código do shaft sugerido que está neste mesmo lugar. O que só sobrepõe o local vira aviso.</summary>
         public string JaInserido { get; }
-        public IReadOnlyList<string> Avisos { get; }
+        public IReadOnlyList<string> Avisos => Fatos.Select(f => f.Texto).ToList();
+        /// <summary>Os avisos, cada um com o que falta para o shaft existir.</summary>
+        internal IReadOnlyList<FatoDoShaft> Fatos { get; }
         /// <summary>A mais estreita que a busca de rotas sempre vê. Nula no local que não chegou a ela.</summary>
         internal double? PassagemGarantidaMm { get; }
         /// <summary>Um tamanho de shaft que acaba com o motivo. Nulo quando aumentar o shaft não resolve.</summary>
@@ -87,7 +89,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>A prumada sem queda divide o shaft com outra que tem rota: mais perto dela pode ser longe demais da outra.</summary>
         internal bool ComOutraPrumada { get; }
 
-        internal VerificacaoDoLocal ComoInserido(string codigo) => new VerificacaoDoLocal(Motivo, Referencia, codigo, Avisos,
+        internal VerificacaoDoLocal ComoInserido(string codigo) => new VerificacaoDoLocal(Motivo, Referencia, codigo, Fatos,
             PassagemGarantidaMm, TamanhoQueResolve, NoMeioDoPavimento, ComOutraPrumada, BastaAProfundidade);
     }
 }

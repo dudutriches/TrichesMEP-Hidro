@@ -9,6 +9,7 @@ namespace TrichesMEP.Hidro.Janelas
     internal static class IndicadorDeShaft
     {
         private static readonly Brush Verde = Pincel(0x17, 0x72, 0x3B);
+        private static readonly Brush Azul = Pincel(0x1B, 0x5E, 0x9E);
         private static readonly Brush Ocre = Pincel(0x89, 0x66, 0x00);
         private static readonly Brush Laranja = Pincel(0xA3, 0x40, 0x00);
         private static readonly Brush Vermelho = Pincel(0xB4, 0x23, 0x18);
@@ -17,16 +18,17 @@ namespace TrichesMEP.Hidro.Janelas
             ? SystemColors.WindowTextBrush
             : classe switch
             {
-                ClasseDeShaft.Compativel => Verde,
-                ClasseDeShaft.Compatibilizar => Ocre,
-                ClasseDeShaft.Revisar => Laranja,
-                ClasseDeShaft.Inviavel => Vermelho,
+                ClasseDeShaft.Pronto => Verde,
+                ClasseDeShaft.SoPedirOFuro => Azul,
+                ClasseDeShaft.FaltaConferir => Ocre,
+                ClasseDeShaft.MudaProjetoDeOutro => Laranja,
+                ClasseDeShaft.SemSaida => Vermelho,
                 _ => SystemColors.WindowTextBrush
             };
 
         internal static void Adicionar(StackPanel painel, ClassificacaoDeShaft local)
         {
-            var titulo = BlocoDeTexto.Titulo($"{local.Rotulo} · {local.Nome}");
+            var titulo = BlocoDeTexto.Titulo($"{local.Titulo} · {local.Nome}");
             titulo.Foreground = Cor(local.Classe);
             painel.Children.Add(titulo);
             painel.Children.Add(BlocoDeTexto.Normal(local.Motivo));

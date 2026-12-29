@@ -50,7 +50,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 if (partes.Count > 0 && partes.Sum(p => p.Length) + parte.Length > limite) break;
                 partes.Add(parte);
             }
-            if (classe != null) partes.Insert(0, classe.Rotulo);
+            if (classe != null) partes.Insert(0, classe.Titulo);
             return partes.Count == 0 ? null : string.Join("\n", partes);
         }
 
