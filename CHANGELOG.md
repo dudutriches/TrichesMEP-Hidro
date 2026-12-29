@@ -15,6 +15,10 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 - No **One Click Modelling**, ao clicar em um tubo de queda sem espera livre, a junção desce até caber em um trecho sem emenda, dentro do pavimento. Se não couber, a recusa diz o comprimento de tubo que falta e entre que alturas. Antes, uma emenda perto da altura pedida bastava para recusar.
 - No **One Click Modelling**, a junção nova no tubo de queda só é oferecida depois que o cálculo confirma que o ramal chega a ela. O comando tenta a junção a 45°, descendo de 25 em 25 mm, e depois o tê, nos rumos em que o traçado sai das peças. Se o Revit não montar a junção a 45° na primeira altura, tenta de novo 1 DN abaixo antes de recusar. Antes, a junção apontava para o meio das peças, numa altura só, e o clique em um tubo de queda sem espera acabava em recusa.
 
+### Alterado
+
+- O **One Click Modelling** estuda as posições da caixa e do ralo ao mesmo tempo, em vários núcleos do processador, e a prévia aparece em bem menos tempo. As opções, a ordem e os avisos são os mesmos. Antes, uma posição esperava a outra.
+
 ## [1.0.5] - 2026-12-28
 
 ### Adicionado

@@ -4,7 +4,7 @@ src/TrichesMEP.Hidro.Core/FerramentasMep/PlanoJuncaoOrtogonal.cs#PlanoJuncaoOrto
 src/TrichesMEP.Hidro.Core/ModelagemHidrossanitaria/DestinoSanitario.cs#PlanejadorSanitario.ChegadaAoConector(TrechoSanitario,Ponto?,DestinoSanitario,RecusasDeChegada,bool,bool,bool,bool,double,double)	55	141
 src/TrichesMEP.Hidro.Core/ModelagemHidrossanitaria/DestinoSanitario.cs#PlanejadorSanitario.CombinarRedesComDestino(IEnumerable<IGrouping<TipoTrechoSanitario,PecaSanitaria>>,PecaSanitaria[],Dictionary<PecaSanitaria,double>,List<TrechoSanitario>,IReadOnlyList<DestinoSanitario>,int,Ponto?)	42	107
 src/TrichesMEP.Hidro.Core/ModelagemHidrossanitaria/EntradasDaCaixaSanitaria.cs#PlanejadorSanitario.LigarEntradas(IReadOnlyList<PecaSanitaria>)	35	110
-src/TrichesMEP.Hidro.Core/ModelagemHidrossanitaria/GeradorImplantacoes.cs#GeradorImplantacoes.Gerar(IReadOnlyList<PecaSanitaria>,ContextoImplantacao)	88	175
+src/TrichesMEP.Hidro.Core/ModelagemHidrossanitaria/GeradorImplantacoes.cs#GeradorImplantacoes.Gerar(IReadOnlyList<PecaSanitaria>,ContextoImplantacao)	79	168
 src/TrichesMEP.Hidro.Core/ModelagemHidrossanitaria/InterferenciaSanitaria.cs#InterferenciaSanitaria.LigacaoPrevista(TrechoSanitario,TrechoSanitario)	27	25
 src/TrichesMEP.Hidro.Core/ModelagemHidrossanitaria/JuncaoAntecipadaSanitaria.cs#PlanejadorSanitario.JuncoesAntecipadas(Ponto,Ponto,Ponto,Ponto,Ponto,int,int,double,double,int,bool,double?)	27	67
 src/TrichesMEP.Hidro.Core/ModelagemHidrossanitaria/LigacaoCaixaSanitaria.cs#LigacaoCaixaSanitaria.CaminhoDe45(Ponto,Ponto,Ponto?,Ponto?,int,double,int,bool,bool,double,double)	36	81
