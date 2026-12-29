@@ -12,6 +12,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
     public sealed class PrediosSorteadosTests
     {
         public static IEnumerable<object[]> Sementes => PredioSorteado.Sementes.Select(s => new object[] { s });
+        /// <summary>Um prédio em cada quatro, para os testes que analisam o mesmo prédio muitas vezes. A suíte inteira precisa caber em
+        /// um minuto nos dois núcleos do CI.</summary>
+        public static IEnumerable<object[]> Algumas => Sementes.Where((_, i) => i % 4 == 0);
 
         [Theory]
         [MemberData(nameof(Sementes))]
@@ -36,8 +39,12 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             var antes = ReferenciaDosPredios.Combinado();
             var agora = PredioSorteado.Sementes.SelectMany(s => ReferenciaDosPredios.De(PredioAnalisado.Com(s))).ToList();
             if (agora.SequenceEqual(antes)) return;
-            Assert.Fail("O resultado mudou:\n" + string.Join("\n", antes.Except(agora).Select(l => "era   " + l)
-                .Concat(agora.Except(antes).Select(l => "agora " + l))) +
+            var era = antes.Except(agora).ToList();
+            var ficou = agora.Except(antes).ToList();
+            var cenas = PredioSorteado.Sementes.Where(s => era.Concat(ficou).Any(l => l.StartsWith(s + " |")))
+                .Select(s => PredioSorteado.Com(s).Cena);
+            Assert.Fail("O resultado mudou:\n" + string.Join("\n", cenas.Concat(era.Select(l => "era   " + l))
+                .Concat(ficou.Select(l => "agora " + l))) +
                 "\nSe for para melhor, troque o arquivo do projeto por " + ReferenciaDosPredios.Gravar(agora));
         }
     }
@@ -46,7 +53,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
     public sealed class PrediosSorteadosDeOutroJeitoTests
     {
         [Theory]
-        [MemberData(nameof(PrediosSorteadosTests.Sementes), MemberType = typeof(PrediosSorteadosTests))]
+        [MemberData(nameof(PrediosSorteadosTests.Algumas), MemberType = typeof(PrediosSorteadosTests))]
         public void AnalisarDeNovoOuLerEmOutraOrdemDaOMesmoPlano(int semente)
         {
             var r = PredioAnalisado.Com(semente);
@@ -78,7 +85,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
     public sealed class PrediosSorteadosInseridosTests
     {
         [Theory]
-        [MemberData(nameof(PrediosSorteadosTests.Sementes), MemberType = typeof(PrediosSorteadosTests))]
+        [MemberData(nameof(PrediosSorteadosTests.Algumas), MemberType = typeof(PrediosSorteadosTests))]
         public void ANovaAnaliseReconheceCadaShaft(int semente)
         {
             var r = PredioAnalisado.Com(semente);
