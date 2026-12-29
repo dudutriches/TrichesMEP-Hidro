@@ -12,6 +12,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         private const double AlongamentoDoAcertoMm = 150;
 
         private readonly double _graus;
+        private Dictionary<(int Caixa, int Fonte), (int Curvas, double Comprimento)> _entradas;
         private readonly (int Desvios, int CurvasCaixa, int CurvasTotais, double Comprimento) _custo;
         private readonly (int JuncoesInvertidas, int Curvas, double Comprimento, int CurvasDeVentilacao, double ComprimentoDeVentilacao)? _drenagem;
 
@@ -28,6 +29,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         public ImplantacaoSanitaria Reserva { get; private set; }
         private int TubosIngremes => Cenario.Rede.AvisosDeTuboIngreme.Count;
         private bool Parada => _graus < 0.1;
+        private Dictionary<(int Caixa, int Fonte), (int Curvas, double Comprimento)> Entradas =>
+            _entradas ??= PlanejadorSanitario.RamaisDeEntrada(Cenario);
 
         public static IEnumerable<GiroDaCaixa> EmOrdem(IEnumerable<GiroDaCaixa> opcoes) =>
             opcoes.OrderBy(a => a.Cenario.Rede.Preferencia).ThenBy(a => a._drenagem).ThenBy(a => a._custo).ThenBy(a => a._graus);
@@ -35,36 +38,28 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         public static GiroDaCaixa Escolher(IReadOnlyList<GiroDaCaixa> giros)
         {
             var parada = giros.FirstOrDefault(a => a.Parada);
-            var entradas = parada == null ? null : PlanejadorSanitario.RamaisDeEntrada(parada.Cenario);
-            var aceitos = giros.Where(a => parada == null || a.Parada || a.NaoPiora(parada, entradas)).OrderBy(a => a.Cenario.Rede.Preferencia)
-                .ThenBy(a => a.DrenagemComAcerto()).ThenBy(a => a.CustoComAcerto()).ThenBy(a => a._graus).ToArray();
-            var melhor = aceitos[0];
+            // A caixa só gira quando a rota e os ramais que entram nela não pioram.
+            var aceitos = EmOrdem(giros.Where(a => parada == null || a.Parada || a.CustaAte(parada, 0))).ToArray();
+            // O tubo íngreme sai quando o giro que o tira custa no máximo o acerto dele, contado sobre a rota que apareceria.
+            var melhor = EmOrdem(giros.Where(a => a.TiraTuboIngreme(aceitos[0]))).FirstOrDefault() ?? aceitos[0];
             melhor.Reserva = aceitos.FirstOrDefault(a => !MesmaGeometria(a.Cenario, melhor.Cenario))?.Cenario;
             return melhor;
         }
 
-        // Entre os giros, o tubo íngreme custa o que o acerto dele custaria. Sem isso, os joelhos do ramal acertado fariam o giro dele perder
-        // para outro ainda íngreme, e a medida que o aviso manda subir ou baixar não resolveria.
-        private (int, int, int, double) CustoComAcerto() => (_custo.Desvios, _custo.CurvasCaixa,
-            _custo.CurvasTotais + JoelhosDoAcerto * TubosIngremes, _custo.Comprimento + AlongamentoDoAcertoMm * TubosIngremes);
+        private bool TiraTuboIngreme(GiroDaCaixa mostrado) => TubosIngremes < mostrado.TubosIngremes &&
+            Cenario.Rede.Preferencia.CompareTo(mostrado.Cenario.Rede.Preferencia) <= 0 &&
+            !(_drenagem?.JuncoesInvertidas > mostrado._drenagem?.JuncoesInvertidas) &&
+            _custo.Desvios <= mostrado._custo.Desvios && _custo.CurvasCaixa <= mostrado._custo.CurvasCaixa &&
+            CustaAte(mostrado, mostrado.TubosIngremes - TubosIngremes);
 
-        private (int, int, double, int, double)? DrenagemComAcerto()
+        // O total e cada ramal que entra na caixa, com o custo de tantos acertos sobre o outro giro.
+        private bool CustaAte(GiroDaCaixa outro, int acertos)
         {
-            if (!(_drenagem is var (invertidas, curvas, comprimento, curvasDeVentilacao, comprimentoDeVentilacao))) return null;
-            return (invertidas, curvas + JoelhosDoAcerto * TubosIngremes, comprimento + AlongamentoDoAcertoMm * TubosIngremes,
-                curvasDeVentilacao, comprimentoDeVentilacao);
-        }
-
-        // A caixa só gira quando a rota e os ramais que entram nela não pioram. Tubo que fica íngreme é piora.
-        private bool NaoPiora(GiroDaCaixa parada, Dictionary<(int Caixa, int Fonte), (int Curvas, double Comprimento)> entradas)
-        {
-            int acertos = parada.TubosIngremes - TubosIngremes, joelhos = JoelhosDoAcerto * acertos;
-            if (acertos < 0) return false;
+            int joelhos = JoelhosDoAcerto * acertos;
             double folga = 0.1 + AlongamentoDoAcertoMm * acertos;
-            if (_custo.CurvasTotais > parada._custo.CurvasTotais + joelhos || _custo.Comprimento > parada._custo.Comprimento + folga) return false;
-            var ramais = PlanejadorSanitario.RamaisDeEntrada(Cenario);
-            return entradas.Count == ramais.Count && entradas.All(e => ramais.TryGetValue(e.Key, out var ramal) &&
-                ramal.Curvas <= e.Value.Curvas + joelhos && ramal.Comprimento <= e.Value.Comprimento + folga);
+            return _custo.CurvasTotais <= outro._custo.CurvasTotais + joelhos && _custo.Comprimento <= outro._custo.Comprimento + folga &&
+                outro.Entradas.Count == Entradas.Count && outro.Entradas.All(e => Entradas.TryGetValue(e.Key, out var ramal) &&
+                    ramal.Curvas <= e.Value.Curvas + joelhos && ramal.Comprimento <= e.Value.Comprimento + folga);
         }
 
         // O planejador repete a mesma rede em mais de uma tentativa. A reserva tem de ser outra geometria.
