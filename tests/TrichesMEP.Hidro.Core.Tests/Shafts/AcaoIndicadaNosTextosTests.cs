@@ -324,6 +324,31 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal(cabe ? null : "Ocupado por W2.", TextoCom(452));
         }
 
+        /// <summary>O shaft mais fundo também precisa ficar sob o teto. A passagem entre painéis conta como teto, e a borda da laje,
+        /// não. A 5600, o shaft de 201,6 mm ainda fica sob a laje, e o de 452 mm passa dela.</summary>
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void AProfundidadeDoTextoFicaSobOTeto(bool comPassagem)
+        {
+            Prisma Teto(string referencia, double x0, double y0, double x1, double y1) =>
+                PredioFicticio.Bloco(referencia, CategoriaDoPrisma.Laje, x0, y0, x1, y1, 3000, 3150);
+            Prisma[] teto = comPassagem
+                ? new[]
+                {
+                    Teto("L1", 0, 0, 10000, 5500), Teto("L2", 0, 6000, 10000, 8000), Teto("L3", 0, 5500, 3700, 6000),
+                    Teto("L4", 4300, 5500, 10000, 6000),
+                }
+                : new[] { Teto("L1", 0, 5600, 10000, 8000) };
+            PrumadaDeEntrada[] prumadas = PrumadasDe(new[] { 101.6 });
+            GeradorDeCandidatos gerador = Gerador(new PavimentoLido(0, 3150, PredioFicticio.SemLajeDoTeto().Elementos
+                .Where(e => e.Referencia != "P1").Concat(teto).Append(W1())
+                .Append(PredioFicticio.Bloco("V9", CategoriaDoPrisma.Viga, 500, 5875, 9500, 6275, -600, 0)).ToList()), null, prumadas);
+            LocalDeShaft local = gerador.DoUsuario(new Ponto(4000, 5895, 0), DimensoesDoShaft.Sugerir(prumadas));
+            Assert.Equal("V9, na laje do pavimento, impede a descida. Mude o shaft de lugar" +
+                (comPassagem ? " ou aumente a profundidade dele para 0,452 m." : "."), Texto(gerador, local));
+        }
+
         /// <summary>A mesma ação, na análise inteira: com a profundidade do texto, a face que só tinha recusas recebe um local.</summary>
         [Theory]
         [InlineData(1)]
