@@ -93,6 +93,60 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Contains(depois.Avisos, a => a.Contains($"tem mais de um shaft no modelo: SH-01 e {codigoDaCopia}."));
         }
 
+        /// <summary>A viga do Primeiro toma as duas quinas junto da parede do meio. Cada um troca de canto do seu lado, e inserir um não
+        /// muda o outro.</summary>
+        [Fact]
+        public void CadaUmEvitaODesvioDoSeuLado()
+        {
+            var torre = DeCostas(ParedeMm, Chuveiro(1100), Chuveiro(1100, 2650 + ParedeMm, 10))
+                .Com(Primeiro, Elemento(CategoriaDoPrisma.Viga, 81, 1000, 2100, 1900, 3300, -500, 0));
+            var antes = Analisar(torre);
+            var linhas = Principais(antes).OrderBy(l => l.Lugar.Aparelhos[0].Pontos[0].Y).ToArray();
+            Assert.All(linhas, l => Assert.EndsWith("evita desvio em Primeiro", TextoDeShafts.DoLocal(l)));
+            Assert.True(linhas[0].Local.Centro.Y < 2550 && linhas[1].Local.Centro.Y > 2550 + ParedeMm);
+
+            var shafts = Preparar(antes, Array.Empty<ShaftExistente>(), linhas).Select(s => NoModelo(s)).ToArray();
+            Assert.Equal(new[] { "SH-01", "SH-02" }, Codigos(Analisar(torre, shafts)));
+            for (int i = 0; i < 2; i++)
+            {
+                var depois = Analisar(torre, shafts[i]);
+                var outra = Principais(depois).Single(l => l.Verificacao.JaInserido == null);
+                Assert.Equal(TextoDeShafts.DoLocal(linhas[1 - i]), TextoDeShafts.DoLocal(outra));
+                MesmoRetangulo(linhas[1 - i].Local.Retangulo, outra.Local.Retangulo);
+            }
+        }
+
+        /// <summary>Dois banheiros dividem um vão, e a viga para o shaft dele na primeira laje. A busca separa o grupo, com uma descida reta
+        /// de cada lado, e a análise seguinte acha cada shaft no aparelho dele.</summary>
+        [Fact]
+        public void DoisPresosNoMesmoVaoGanhamUmaDescidaDeCadaLado()
+        {
+            var torre = new[] { Tipo2, Primeiro, Terreo }.Aggregate(Padrao(), (t, nivel) =>
+                    t.Com(nivel, Parede(40, 0, 2700, 150, 5700), Parede(41, 1750, 2700, 1900, 5700)))
+                .Com(Tipo3, Parede(40, 0, 2700, 150, 5700), Parede(41, 1750, 2700, 1900, 5700), Parede(42, 0, 5700, 1900, 5850),
+                    Parede(45, 150, 2950, 1750, 3100),
+                    Elemento(CategoriaDoPrisma.Viga, 96, 0, 0, 1900, 850, -500, 0), Elemento(CategoriaDoPrisma.Viga, 97, 0, 1800, 1900, 4000, -500, 0),
+                    Elemento(CategoriaDoPrisma.Viga, 98, 0, 5000, 1900, 5850, -500, 0))
+                .Com(Tipo3, Chuveiro(1000, 2400), Chuveiro(1000, 3250, 10));
+            var pedido = ReservasProntasTests.Pedido(torre);
+            var antes = ReservasProntasTests.Planejar(pedido);
+            Assert.Equal(2, Assert.Single(Principais(antes)).Lugar.Aparelhos.Count);
+            var busca = antes.BuscarAlternativas(null, default);
+            Assert.StartsWith("Separar o grupo em 2 reservas", Assert.Single(busca.Alteracoes).Motivo);
+            var aceito = busca.Aplicar(busca.Alteracoes);
+            var linhas = Principais(aceito).OrderBy(l => l.Lugar.Aparelhos[0].Pontos[0].Y).ToArray();
+            Assert.Equal(2, linhas.Length);
+            Assert.All(linhas, l => Assert.True(l.Descida.ChegaAoFim));
+            Assert.True(linhas[0].Local.Centro.Y < 2550 && linhas[1].Local.Centro.Y > 3100);
+
+            var shafts = Preparar(aceito, Array.Empty<ShaftExistente>(), linhas).Select(s => NoModelo(s)).ToArray();
+            var comOsDois = ReservasProntasTests.Planejar(new PedidoPorAparelho(torre.Caminho(), Array.Empty<(TipoDeAparelho, Ponto)>(), 450, 120, 1, 1,
+                shafts, Array.Empty<Ponto>(), new AlturasInformadas(2500, null, false, false), Array.Empty<string>(), Array.Empty<string>()));
+            Assert.Equal(new[] { "SH-01", "SH-02" }, Codigos(comOsDois));
+            Assert.False(comOsDois.PodeBuscarAlternativas);
+            Assert.DoesNotContain(comOsDois.Avisos, a => a.Contains("SH-0"));
+        }
+
         /// <summary>Uma viga para os dois no mesmo andar, e cada um ganha a própria reserva.</summary>
         [Fact]
         public void AsReservasDeTransicaoTambemNaoSeConfundem()

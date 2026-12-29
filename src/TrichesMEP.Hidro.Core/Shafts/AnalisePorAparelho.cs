@@ -44,7 +44,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             foreach (var lugares in opcoes)
             {
                 cancelar.ThrowIfCancellationRequested();
-                lugares.Antecipar(pedido, andar, gerador, reservas, cancelar);
+                // Quem já tem o shaft não procura outro canto, e assim não guarda um que serviria ao vizinho.
+                if (inseridos.De(lugares.Aparelho) == null) lugares.Antecipar(pedido, andar, gerador, reservas, cancelar);
                 lugares.Reconhecer(inseridos, pedido, gerador);
                 linhas.Incluir(lugares, avisos);
                 progresso?.Report((double)++feitos / (2 * andar.Aparelhos.Count));

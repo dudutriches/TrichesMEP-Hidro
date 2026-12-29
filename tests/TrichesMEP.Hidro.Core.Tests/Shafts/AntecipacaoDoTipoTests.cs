@@ -70,6 +70,30 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Empty(linhas[2].Descida.Avisos);
         }
 
+        /// <summary>Banheiro de 1000 × 1200 mm, com a viga do Primeiro sob as duas quinas da direita. Cada lavabo passa para a quina da
+        /// esquerda do seu lado, e quem já tem o shaft não guarda a outra para si.</summary>
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        public void QuemJaTemOShaftNaoTiraOCantoDoVizinho(int inserido)
+        {
+            var torre = new[] { Tipo3, Tipo2, Primeiro, Terreo }.Aggregate(Padrao(), (t, nivel) =>
+                    t.Com(nivel, Parede(51, 650, 150, 750, 2550), Parede(52, 750, 1250, 1750, 1350)))
+                .Com(Primeiro, Elemento(CategoriaDoPrisma.Viga, 81, 1200, 1250, 1900, 2700, -500, 0));
+            var cliques = new[] { (TipoDeAparelho.Lavabo, new Ponto(1300, 2110, 0)), (TipoDeAparelho.Lavabo, new Ponto(1300, 1790, 0)) };
+            ResultadoDaAnalise Resultado(params ShaftExistente[] shafts) =>
+                Analisar(torre, larguraMm: 400, clicados: cliques, existentes: shafts);
+            LocalAnalisado[] Linhas(ResultadoDaAnalise r) => r.Locais.Where(l => !l.Lugar.SegundaLinha).OrderBy(l => l.Lugar.Aparelhos[0].Nome).ToArray();
+            var original = Resultado();
+            var antes = Linhas(original);
+            Assert.Equal(2, antes.Length);
+            Assert.All(antes, l => Assert.EndsWith("evita desvio em " + Primeiro, TextoDeShafts.DoLocal(l)));
+
+            var depois = Linhas(Resultado(ShaftsInseridosTests.NoModelo(ShaftsInseridosTests.Inserir(original, antes[inserido]).Single())));
+            Assert.Equal("SH-01", depois[inserido].Verificacao.JaInserido);
+            ShaftsInseridosTests.MesmoRetangulo(antes[1 - inserido].Local.Retangulo, depois[1 - inserido].Local.Retangulo);
+        }
+
         [Theory]
         [InlineData(0)]
         [InlineData(30)]

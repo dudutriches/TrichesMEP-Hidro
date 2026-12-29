@@ -29,7 +29,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 IdentidadeDoShaft.Ler(shaft.Identidade?.ToString()), nivelMm);
         }
 
-        private static IReadOnlyList<ShaftAInserir> Inserir(ResultadoDaAnalise resultado, params LocalAnalisado[] linhas) =>
+        internal static IReadOnlyList<ShaftAInserir> Inserir(ResultadoDaAnalise resultado, params LocalAnalisado[] linhas) =>
             ShaftAInserir.Preparar(linhas, Array.Empty<string>(), Array.Empty<ShaftExistente>(), resultado.AlturasDoAnalisado);
 
         private static LocalAnalisado[] Principais(ResultadoDaAnalise r) => r.Locais.Where(l => !l.Lugar.SegundaLinha).ToArray();

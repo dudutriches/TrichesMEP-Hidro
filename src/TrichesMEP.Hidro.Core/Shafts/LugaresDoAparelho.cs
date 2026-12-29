@@ -65,7 +65,6 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 return;
             }
             // Vale o lugar em que o shaft está, mesmo movido, e não o que a busca escolheria de novo.
-            Evitada = Solta = null;
             Primeiro = Cantos.Prepend(Vao).FirstOrDefault(o => o?.Local.Coincide(Shaft.Retangulo) == true);
             if (Primeiro != null) return;
             var local = gerador.DoModelo(Shaft.Retangulo);
