@@ -158,7 +158,7 @@ Na janela, Esc cancela o cálculo em andamento ou fecha a janela ociosa. Abrir o
 
 Na análise por aparelho e nas transições com descida, o detalhe da linha identifica o pilar e sua face. No **enchimento frontal**, a largura do shaft acompanha a face. No **enchimento lateral**, a ponta do shaft encosta nela. Em um pilar isolado, o cálculo testa o prolongamento de um lado reto até o comprimento desse lado. O retângulo conserva as dimensões da fila de tubos.
 
-Uma quina alinhada ao pilar também pode receber o shaft onde falta uma segunda parede. O cálculo procura os limites do pilar na face acabada da parede, mesmo entre os passos de 25 cm. Para reconhecer o alinhamento, admite até 30 mm entre a borda da reserva e a face estrutural. Essa medida é uma hipótese de acabamento e não muda a folga exigida dos tubos. A parede, o pilar, as áreas proibidas e os vãos continuam sujeitos às verificações da análise.
+O canto livre encostado em duas paredes vem primeiro. Uma quina alinhada ao pilar também pode receber o shaft onde falta uma segunda parede. O cálculo procura os limites do pilar na face acabada da parede, mesmo entre os passos de 25 cm. Para reconhecer o alinhamento, admite até 30 mm entre a borda da reserva e a face estrutural. Essa medida é uma hipótese de acabamento e não muda a folga exigida dos tubos. A parede, o pilar, as áreas proibidas e os vãos continuam sujeitos às verificações da análise.
 
 O vão existente da arquitetura mantém a preferência no pavimento tipo. Ao comparar opções da mesma quina com o mesmo avanço, interferência com louças, quantidade de avisos e largura, o cálculo favorece o encaixe no pilar. Confira as bancadas, o espaço de montagem e os pavimentos em que a seção do pilar muda.
 
@@ -168,7 +168,7 @@ Entre dois retornos de parede ou pilar, a análise testa as duas pontas do espa�
 
 Se a primeira opção já chega à saída, mas avança no ambiente, a nota abaixo da tabela pode indicar outra que cabe inteira num recuo. A nota mostra a rota e o efeito no forro quando essa alternativa leva todos os tubos à saída e pede no máximo 20 mm de rebaixo. Esse limite serve apenas para destacar uma opção na lista.
 
-**Fundo de armário** sinaliza uma possibilidade a compatibilizar com a marcenaria. A análise exige um móvel retangular encostado no apoio, com frente identificada e voltada para o ambiente, base até 20 cm do piso e espaço para toda a reserva na metade traseira. Confira prateleiras, gavetas e instalações antes de aprovar.
+**Fundo de armário** sinaliza uma possibilidade a compatibilizar com a marcenaria, para onde falta um canto de duas paredes. A análise exige um móvel retangular encostado no apoio, com frente identificada e voltada para o ambiente, base até 20 cm do piso e espaço para toda a reserva na metade traseira. Confira prateleiras, gavetas e instalações antes de aprovar.
 
 ### No pavimento tipo
 

@@ -1,3 +1,4 @@
+using System.Linq;
 using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.Shafts;
 using Xunit;
@@ -10,6 +11,11 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
     {
         private static Prisma Pilar() => Elemento(CategoriaDoPrisma.Pilar, 71, 300, 1270, 1050, 1470, 0, 2850);
 
+        // Com as quinas do banheiro fora da conta: o pilar só recebe o shaft onde falta um canto de duas paredes.
+        private static PredioEmTorre SemCantos(params Prisma[] elementos) => Padrao().Com(Tipo3, elementos)
+            .ComAreaSemShaft(Tipo3, Regiao(150, 150, 1750, 1200)).ComAreaSemShaft(Tipo3, Regiao(150, 1620, 1750, 2550))
+            .ComAreaSemShaft(Tipo3, Regiao(150, 1480, 300, 1620)).ComAreaSemShaft(Tipo3, Regiao(1050, 1480, 1750, 1620));
+
         [Theory]
         [InlineData(0)]
         [InlineData(31)]
@@ -17,8 +23,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         public void AceitaAFrenteDoPilarSemSegundaParede(double graus)
         {
             // Reserva a passagem à direita para que só a frente do pilar possa receber o shaft.
-            var torre = Padrao().Com(Tipo3, Pilar()).Com(Tipo3, Chuveiro(700, 1700))
-                .ComAreaSemShaft(Tipo3, Regiao(1051, 1200, 1740, 1500));
+            var torre = SemCantos(Pilar()).Com(Tipo3, Chuveiro(700, 1700)).ComAreaSemShaft(Tipo3, Regiao(1051, 1200, 1740, 1500));
             var resultado = Analisar(torre, graus: graus);
             AssertCanto(resultado, graus, 675, 1530);
             var linha = Assert.Single(resultado.Locais, l => !l.Lugar.SegundaLinha);
@@ -26,14 +31,41 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Contains(Pilar().Referencia, TextoDeShafts.DoLocal(linha));
         }
 
+        [Theory]
+        [InlineData(0)]
+        [InlineData(31)]
+        [InlineData(90)]
+        public void CantoDeDuasParedesVemAntesDaFaceDoPilar(double graus)
+        {
+            // Cozinha de 4,85 × 2,85 m com a pia entre o canto oeste, a 1,15 m, e um pilar escondido na mesma parede, a 0,90 m.
+            Prisma[] andar = { Laje(), Parede(11, 0, 0, 5150, 150), Parede(12, 0, 3000, 5150, 3150), Parede(13, 0, 150, 150, 3000),
+                Parede(14, 5000, 150, 5150, 3000), Elemento(CategoriaDoPrisma.Pilar, 71, 2650, 5, 3650, 145, 0, 2850) };
+            var cozinha = Padrao().So(Tipo3, andar).So(Tipo2, andar).So(Primeiro, andar).So(Terreo, andar)
+                .Com(Tipo3, Peca(TipoDePeca.Pia, 1450, 150, 2050, 650));
+
+            AssertCanto(Analisar(cozinha, graus: graus), graus, 375, 210, 450);
+            // Sem canto livre, o pilar continua servindo.
+            var semCantos = cozinha.ComAreaSemShaft(Tipo3, Regiao(150, 150, 1000, 3000))
+                .ComAreaSemShaft(Tipo3, Regiao(4400, 150, 5000, 3000));
+            AssertCanto(Analisar(semCantos, graus: graus), graus, 2875, 210, 450);
+        }
+
+        [Fact]
+        public void CantoDeDuasParedesQueNaoDesceDaAVezAoPilar()
+        {
+            var torre = Padrao().Com(Tipo3, Pilar(), Elemento(CategoriaDoPrisma.Viga, 81, 0, 0, 1900, 400, -500, 0),
+                Elemento(CategoriaDoPrisma.Viga, 82, 0, 2300, 1900, 2700, -500, 0)).Com(Tipo3, Chuveiro(700, 1700))
+                .ComAreaSemShaft(Tipo3, Regiao(1051, 400, 1750, 2300)).ComAreaSemShaft(Tipo3, Regiao(150, 400, 299, 2300));
+            var linhas = Analisar(torre).Locais;
+            Assert.Contains("enchimento", TextoDeShafts.DoLocal(linhas[0]));
+            Assert.True(linhas[0].Descida.Vencidos > 0);
+        }
+
         [Fact]
         public void NaoConfundeParedeAfastadaComAcabamentoDoPilar()
         {
             var parede = Parede(77, 150, 1200, 1750, 1520);
-            var torre = Padrao().Com(Tipo3, Pilar(), parede).Com(Tipo3, Chuveiro(700, 1700));
-            var resultado = Analisar(torre);
-            Assert.NotEmpty(resultado.Locais);
-            Assert.DoesNotContain(resultado.Locais, l => TextoDeShafts.DoLocal(l).Contains("enchimento"));
+            Assert.Empty(Analisar(SemCantos(Pilar(), parede).Com(Tipo3, Chuveiro(700, 1700))).Locais);
         }
 
         [Theory]
@@ -42,7 +74,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [InlineData(90)]
         public void ProlongaALateralComAProfundidadeNaFaceCurta(double graus)
         {
-            var torre = Padrao().Com(Tipo3, Pilar()).Com(Tipo3, Chuveiro(1440, 1290));
+            var torre = SemCantos(Pilar()).Com(Tipo3, Chuveiro(1440, 1290));
             var resultado = Analisar(torre, larguraMm: 500, graus: graus);
             AssertCanto(resultado, graus, 1300, 1330, 500);
             var linha = Assert.Single(resultado.Locais, l => !l.Lugar.SegundaLinha);
@@ -56,7 +88,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         public void LeOAlinhamentoDoPilarAtrasDoAcabamentoSemEntrarNaParede(double graus)
         {
             var parede = Parede(77, 150, 1250, 1750, 1490);
-            var torre = Padrao().Com(Tipo3, Pilar(), parede).Com(Tipo3, Chuveiro(700, 1700));
+            var torre = SemCantos(Pilar(), parede).Com(Tipo3, Chuveiro(700, 1700));
             var resultado = Analisar(torre, graus: graus);
             AssertCanto(resultado, graus, 675, 1550);
             var linha = Assert.Single(resultado.Locais, l => !l.Lugar.SegundaLinha);
@@ -67,11 +99,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Fact]
         public void AreaProibidaContinuaValendoNoEnchimento()
         {
-            var torre = Padrao().Com(Tipo3, Pilar()).Com(Tipo3, Chuveiro(700, 1700))
-                .ComAreaSemShaft(Tipo3, Regiao(160, 950, 1740, 1620));
-            var resultado = Analisar(torre);
-            Assert.NotEmpty(resultado.Locais);
-            Assert.DoesNotContain(resultado.Locais, l => TextoDeShafts.DoLocal(l).Contains("enchimento"));
+            var torre = SemCantos(Pilar()).Com(Tipo3, Chuveiro(700, 1700));
+            Assert.Contains("enchimento", TextoDeShafts.DoLocal(Analisar(torre).Locais[0]));
+            Assert.Empty(Analisar(torre.ComAreaSemShaft(Tipo3, Regiao(160, 950, 1740, 1620))).Locais);
         }
 
         private static void AssertCanto(ResultadoDaAnalise resultado, double graus, double x, double y, double larguraMm = 750)

@@ -21,21 +21,23 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var pavimento = pedido.Caminho.Analisado.Pavimento;
             Vao = MelhorVao(pedido, andar, gerador, cancelar);
             var posicoes = new List<OpcaoDoTipo>();
-            foreach (var (quina, local, avisos) in CantosDoTipo.Gerar(gerador, pavimento, andar.Ambientes, aparelho,
+            foreach (var (quina, local, emDuasParedes, avisos) in CantosDoTipo.Gerar(gerador, pavimento, andar.Ambientes, aparelho,
                 pedido.Dimensoes(aparelho.Tipo), pedido.MinimoMm, cancelar))
             {
                 cancelar.ThrowIfCancellationRequested();
-                posicoes.Add(new OpcaoDoTipo(pedido, aparelho, local, quina, null, avisos));
+                posicoes.Add(new OpcaoDoTipo(pedido, aparelho, local, quina, null, avisos, emDuasParedes));
             }
 
             var quinas = AparelhosDoPavimento.Ligados(posicoes,
                 (a, b) => Medida.SemRuido(Medida.Horizontal(a.Quina, b.Quina)) < MesmaQuinaMm, cancelar);
-            Cantos = quinas.Select(grupo => grupo.OrderByDescending(o => o.Descida.Vencidos).ThenBy(o => o.ComLouca)
+            // A face solta de um pilar só serve onde nenhum canto de duas paredes desce.
+            Cantos = quinas.Select(grupo => grupo.OrderByDescending(o => o.Desce).ThenByDescending(o => o.EmDuasParedes)
+                .ThenByDescending(o => o.Descida.Vencidos).ThenBy(o => o.ComLouca)
                 .ThenBy(o => o.QuantosAvisos).ThenByDescending(o => Medida.SemRuido(o.Local.Dimensoes.LarguraMm))
                 .ThenBy(o => o.Local.AvancoMm).ThenBy(o => o.Local.Enchimento == null).ThenBy(o => o.DistanciaMm)
                 .ThenByDescending(o => Medida.SemRuido(Cross(Vetor(aparelho.Meio, o.Quina),
                     Vetor(o.Quina, o.Local.Centro)))).First())
-                .OrderBy(o => o.OrdemMm).ThenBy(o => o, Comparer<OpcaoDoTipo>.Create(Desempatar)).ToList();
+                .OrderByDescending(o => o.EmDuasParedes).ThenBy(o => o.OrdemMm).ThenBy(o => o, Comparer<OpcaoDoTipo>.Create(Desempatar)).ToList();
             Primeiro = Vao ?? Cantos.FirstOrDefault(c => c.Desce) ?? Cantos.FirstOrDefault();
         }
 
