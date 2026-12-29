@@ -25,7 +25,147 @@ namespace TrichesMEP.Hidro.Core.Tests.EstudosPreliminares
         [InlineData("GrossFloorArea", L.AreaBruta)]
         [InlineData("Área", L.AreaSemNatureza)]
         [InlineData("Perímetro", null)]
+        [InlineData(null, null)]
         public void NaturezaDaAreaVemDoNomeDaPropriedade(string nome, string esperada) => Assert.Equal(esperada, L.NaturezaDaArea(nome));
+
+        [Theory]
+        [InlineData("NetFloorArea(BaseQuantities)", L.AreaLiquida)]
+        [InlineData("GrossFloorArea(BaseQuantities)", L.AreaBruta)]
+        [InlineData("Área(Cotas)", L.AreaSemNatureza)]
+        [InlineData("NetFloorArea (BaseQuantities)", L.AreaLiquida)]
+        [InlineData("Área (líquida)(Dados)", L.AreaLiquida)]
+        [InlineData("NetFloorArea(Dados v1.2)", L.AreaLiquida)]
+        [InlineData("Área(Tabela da área (Área construída))", L.AreaSemNatureza)] // tabela do Revit exportada como conjunto
+        public void ConjuntoDepoisDoNomeNaoEscondeAArea(string nome, string esperada) => Assert.Equal(esperada, L.NaturezaDaArea(nome));
+
+        // Lida do tipo do elemento, a propriedade ganha " Type" nas duas formas de escrever o conjunto.
+        [Theory]
+        [InlineData("NetFloorArea(BaseQuantities Type)", L.AreaLiquida)]
+        [InlineData("Área(Cotas Type)", L.AreaSemNatureza)]
+        [InlineData("Pset_SpaceCommon.NetFloorArea Type", L.AreaLiquida)]
+        [InlineData("Pset_SpaceCommon.GrossFloorArea Type", L.AreaBruta)]
+        public void SufixoDoTipoNaoEscondeAArea(string nome, string esperada) => Assert.Equal(esperada, L.NaturezaDaArea(nome));
+
+        [Theory]
+        [InlineData("AREA DO LOTE(Geral)")]
+        [InlineData("TotalArea(Pset_RoofCommon)")]
+        [InlineData("Área da Superfície da Base (Líquida)(ArchiCADQuantities)")]
+        [InlineData("Nível(Área)")] // aqui "Área" é o conjunto
+        [InlineData("Área útil (apartamentos).Nível")] // e aqui, "Área útil (apartamentos)"
+        [InlineData("Area Type(Other)")] // propriedade do Revit que diz o tipo da área, em texto
+        [InlineData("Other.Area Type")]
+        public void NomeQueNaoEhDeAreaNaoViraArea(string nome) => Assert.Null(L.NaturezaDaArea(nome));
+
+        [Fact]
+        public void ParentesesDoProprioNomeContinuamNoNome() => Assert.Equal(L.AreaLiquida, L.NaturezaDaArea("Área (líquida)"));
+
+        // Nomes medidos em ambientes IFC reais. O nome do conjunto não conta: "Área(Nível)" não é o pavimento.
+        [Theory]
+        [InlineData("Nível(Restrições)", "level", "nivel", "pavimento")]
+        [InlineData("Level(Constraints)", "level", "nivel", "pavimento")]
+        [InlineData("Nível(Tabela da área (Área construída))", "level", "nivel", "pavimento")]
+        [InlineData("Nome(Dados de identidade)", "name", "nome")]
+        [InlineData("Name(Identity Data)", "name", "nome")]
+        public void ConjuntoDepoisDoNomeNaoEscondeOCampo(string nome, params string[] doCampo) =>
+            Assert.Equal(new[] { nome }, L.PropriedadesDoCampo(new[] { "Área(Nível)", nome, "Área(Nome)" }, n => n, doCampo));
+
+        // No ambiente IFC, "IfcName" e "Nome(Dados de identidade)" guardam textos diferentes: juntos, dariam conflito.
+        [Fact]
+        public void NomeInteiroGanhaDoNomeComConjunto() => Assert.Equal(new[] { "IfcName" },
+            L.PropriedadesDoCampo(new[] { "Nome(Dados de identidade)", "IfcName", "Name(Identity Data)" }, n => n, "name", "ifcname", "nome"));
+
+        [Fact]
+        public void SoDisputamPropriedadesDoMesmoGrau()
+        {
+            Assert.Equal(new[] { "Nível(Restrições)", "Level(Constraints)" },
+                L.PropriedadesDoCampo(new[] { "Nível(Restrições)", "Level(Constraints)" }, n => n, "level", "nivel"));
+            Assert.Equal(new[] { "Nível", "Dados.Level" },
+                L.PropriedadesDoCampo(new[] { "Nível", "Nível(Restrições)", "Dados.Level" }, n => n, "level", "nivel"));
+        }
+
+        // As propriedades de um ambiente IFC, em pares, como o coletor as entrega. Os nomes são os medidos em vínculos reais.
+        private static (string Nome, string Valor)[] Propriedades(string pares) =>
+            pares.Split(';').Select(p => p.Split('=')).Select(p => (p[0].Trim(), p[1])).ToArray();
+
+        [Theory]
+        [InlineData("IfcName=101; LongNameOverride=Dormitório", "Dormitório", "101")]
+        [InlineData("IfcName=A1; LongNameOverride=Dormitório; Número(Dados de identidade)=101", "Dormitório", "101")]
+        [InlineData("IfcName=101; Número(Dados de identidade)=101", "101", "101")]
+        [InlineData("IfcName=Sala; LongNameOverride=Sala ", "Sala", null)] // iguais, a menos do espaço no fim: o Name pode ser o nome
+        [InlineData("IfcName=101", "101", null)]
+        [InlineData("IfcName=101; Nome(Dados de identidade)=Dormitório", "101", null)]
+        [InlineData("LongNameOverride=Dormitório", "Dormitório", null)]
+        // Pset_SpaceCommon.Reference é a referência do tipo de ambiente; nos vínculos medidos, guarda nome e número juntos.
+        [InlineData("Reference(Pset_SpaceCommon)=Dormitório 101", null, null)]
+        [InlineData("Pset_SpaceCommon.Reference=Dormitório 101", null, null)]
+        // Tudo o que a exportação do Revit traz, nas duas formas de escrever o conjunto.
+        [InlineData("IfcName=101; LongNameOverride=Dormitório; Nome(Dados de identidade)=Dormitório; Número(Dados de identidade)=101; Reference(Pset_SpaceCommon)=Dormitório 101", "Dormitório", "101")]
+        [InlineData("IfcName=101; LongNameOverride=Dormitório; Dados de identidade.Nome=Dormitório; Dados de identidade.Número=101; Pset_SpaceCommon.Reference=Dormitório 101", "Dormitório", "101")]
+        public void NomeENumeroDoAmbienteIfc(string propriedades, string nome, string numero)
+        {
+            var pendencias = new JArray();
+            Assert.Equal(nome, L.NomeDoAmbienteIfc(Propriedades(propriedades), pendencias));
+            Assert.Equal(numero, L.NumeroDoAmbienteIfc(Propriedades(propriedades), pendencias));
+            Assert.Empty(pendencias);
+        }
+
+        [Theory]
+        [InlineData("IfcDecomposes=Térreo", "Térreo")]
+        [InlineData("IfcDecomposes=101", null)] // o ambiente faz parte de outro, como um apartamento
+        [InlineData("IfcDecomposes=Edifício", null)]
+        [InlineData("IfcDecomposes=Cobertura | Terraço", "Cobertura | Terraço")] // o Revit recusa "|", e o importador o troca no nome do nível
+        [InlineData("Nível(Restrições)=2º Pavimento; IfcDecomposes=Térreo", "2º Pavimento")]
+        public void PavimentoDoAmbienteIfc(string propriedades, string pavimento)
+        {
+            var pendencias = new JArray();
+            Assert.Equal(pavimento, L.PavimentoDoAmbienteIfc(Propriedades(propriedades), new[] { "Subsolo", "Térreo", "Cobertura / Terraço" }, pendencias));
+            Assert.Empty(pendencias);
+        }
+
+        // Com valores diferentes no mesmo grau, o campo fica em branco: o grau seguinte não decide pelo projetista.
+        [Fact]
+        public void ConflitoNoAmbienteIfcNaoPassaParaOGrauSeguinte()
+        {
+            var pendencias = new JArray();
+            Assert.Null(L.NomeDoAmbienteIfc(Propriedades("LongNameOverride=Dormitório; LongName=Suíte; IfcName=101"), pendencias));
+            Assert.Null(L.NumeroDoAmbienteIfc(Propriedades("Número(Dados de identidade)=101; Number(Identity Data)=102; LongNameOverride=Dormitório; IfcName=101"), pendencias));
+            Assert.Null(L.PavimentoDoAmbienteIfc(Propriedades("Nível(Restrições)=Térreo; Level(Constraints)=Subsolo; IfcDecomposes=Térreo"), new[] { "Térreo" }, pendencias));
+            Assert.Equal(new[] { "nome", "número", "pavimento" }.Select(c => "Valores conflitantes de " + c + " IFC entre propriedades/instância/tipo; escolha manualmente."),
+                pendencias.Values<string>());
+        }
+
+        // O número não depende de qual dos nomes longos vale, desde que nenhum seja o próprio Name.
+        [Theory]
+        [InlineData("LongNameOverride=Dormitório; LongName=Suíte; IfcName=101", "101")]
+        [InlineData("LongNameOverride=Dormitório; LongName=101; IfcName=101", null)]
+        public void NameEhONumeroSeNenhumNomeLongoForIgualAEle(string propriedades, string numero) =>
+            Assert.Equal(numero, L.NumeroDoAmbienteIfc(Propriedades(propriedades), new JArray()));
+
+        // O parâmetro do vínculo existe em toda a categoria, também nos ambientes que não o preenchem.
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData("  ")]
+        public void PropriedadeEmBrancoNaoContaParaOGrau(string emBranco)
+        {
+            var pendencias = new JArray();
+            Assert.Equal("101", L.NomeDoAmbienteIfc(new[] { ("LongNameOverride", emBranco), ("IfcName", "101") }, pendencias));
+            Assert.Null(L.NumeroDoAmbienteIfc(new[] { ("LongNameOverride", emBranco), ("IfcName", "101") }, pendencias));
+            Assert.Equal("101", L.NumeroDoAmbienteIfc(new[] { ("Number", emBranco), ("LongNameOverride", "Dormitório"), ("IfcName", "101") }, pendencias));
+            Assert.Equal("Térreo", L.PavimentoDoAmbienteIfc(new[] { ("Nível", emBranco), ("Nível(Restrições)", "Térreo") }, new string[0], pendencias));
+            Assert.Empty(pendencias);
+        }
+
+        [Fact]
+        public void ValorUnicoIgnoraVaziosEEspacosEApontaOConflito()
+        {
+            var pendencias = new JArray();
+            Assert.Equal("101", L.ValorUnico(new[] { null, " 101 ", "101", "" }, "unidade/apartamento", pendencias));
+            Assert.Null(L.ValorUnico(new[] { null, " " }, "unidade/apartamento", pendencias));
+            Assert.Empty(pendencias);
+            Assert.Null(L.ValorUnico(new[] { "101", "102" }, "unidade/apartamento", pendencias));
+            Assert.Equal("Valores conflitantes de unidade/apartamento entre propriedades/instância/tipo; escolha manualmente.", (string)pendencias.Single());
+        }
 
         [Fact]
         public void NaturezaAdotadaPrefereLiquidaDepoisANaoDeclaradaEABrutaPorUltimo()

@@ -129,11 +129,15 @@ function conferirPrevia(previa) {
 /** Naturezas da área lida que se adotam sem confirmação: a líquida e a do Room (LeituraDaArquitetura, no C#). */
 export const AREAS_CONFIAVEIS = ['liquida', 'ambiente_revit'];
 
+// O nome tem de começar pelo do quarto: "Banho Suíte" e "Varanda Quarto 2" só o citam. O segundo "s" é o de "semissuíte".
+// shortcut: "Suíte 1 - Closet" também passa; quem revisa a linha corrige, até a leitura trazer outro sinal do uso.
+const NOME_DE_DORMITORIO = /^(?:(?:demi|semi)[\s-]*s?)?(?:dormitorio|dorm|quarto|suite)\b/;
+
 // Da leitura só se adota sozinho o que é seguro: o nome sugere dormitório, e a área vale quando é líquida ou de Room.
 /** @param {AmbienteLido} lida */
 function adotarLinhaLida(lida) {
   const linha = copiar(lida), lido = linha.lido ?? {};
-  const dormitorio = /\b(dormitorio|quarto|suite)\b/.test(semAcentos(lido.nome));
+  const dormitorio = NOME_DE_DORMITORIO.test(semAcentos(lido.nome).trim());
   const areaConfiavel = AREAS_CONFIAVEIS.includes(lido.area?.natureza ?? '');
   linha.adotado = { ...adocaoVazia(), incluir: linha.adotado?.incluir !== false, uso: dormitorio ? 'dormitorio' : null,
     areaM2: areaConfiavel ? lido.area?.valorM2 ?? null : null, dormitorios: dormitorio ? 1 : null, unidadeId: lido.unidade ?? null };

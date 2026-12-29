@@ -34,6 +34,16 @@ test('prévia não confirma classificação e recoleta igual preserva correçõe
   assert.equal(p.ambientes[0].adotado.areaM2, 12);
 });
 
+test('vira dormitório o ambiente cujo nome começa pelo do quarto; quem só cita o quarto espera classificação', () => {
+  const viram = ['Dormitório 1', 'DORM. 01', 'Dorm 2', 'Suíte Master', 'DEMI-SUÍTE', 'Demi Suíte 2', 'Semi suíte', 'Semissuíte', 'semi-dormitório', 'Quarto de Serviço', '  Quarto 3 '];
+  const naoViram = ['Banho Suíte', 'BWC Suíte 1', 'Closet da Suíte', 'Sacada Suíte', 'Varanda Quarto 2', 'Hall Quartos', 'Circulação Dormitórios', 'Dormitórios', 'Semi-enterrado', 'Sala', null];
+  const adotados = [...viram, ...naoViram].map(nome => {
+    const { uso, dormitorios } = aplicarPrevia(novoEstudo(), previa([lido('a', nome, '1')])).ambientes[0].adotado;
+    return [nome, uso, dormitorios];
+  });
+  assert.deepEqual(adotados, [...viram.map(nome => [nome, 'dormitorio', 1]), ...naoViram.map(nome => [nome, null, null])]);
+});
+
 test('mudança na origem pede substituição explícita e mantém original ao cancelar', () => {
   const a = aplicarPrevia(novoEstudo(), previa([ambiente('a', 'v1')]));
   a.ambientes[0].adotado.areaM2 = 16;
