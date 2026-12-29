@@ -7,7 +7,7 @@ import { completarEstudo, completarAmbiente, copiar, adocaoVazia, contagemZerada
   numeroNaoNegativo, textoOuObjeto, mensagemDaPendencia, FAIXAS_DE_UNIDADE } from './documento.mjs';
 import { semAcentos } from './rotulos.mjs';
 
-/** @import { Adocao, Ambiente, AmbienteLido, Aviso, Coeficientes, Estudo, EstudoCompleto, Parcela, Pendencia, Previa } from './documento.mjs' */
+/** @import { Adocao, Ambiente, AmbienteLido, Aviso, Coeficientes, Estudo, EstudoCompleto, Leitura, Parcela, Pendencia, Previa } from './documento.mjs' */
 
 // ---------- O que uma linha revisada significa ----------
 
@@ -162,18 +162,44 @@ export const AREAS_CONFIAVEIS = ['liquida', 'ambiente_revit'];
 const NOME_DE_DORMITORIO = /^(?:(?:demi|semi)[\s-]*s?)?(?:dormitorio|dorm|quarto|suite)\b/;
 
 // Da leitura só se adota sozinho o que é seguro: o nome sugere dormitório, e a área vale quando é líquida ou de Room.
-/** @param {AmbienteLido} lida */
-function adotarLinhaLida(lida) {
-  const linha = copiar(lida), lido = linha.lido ?? {};
+/** @param {Leitura} lido @returns {Pick<Adocao, 'uso' | 'areaM2' | 'dormitorios' | 'unidadeId'>} */
+function propostaDaLeitura(lido) {
   const dormitorio = NOME_DE_DORMITORIO.test(semAcentos(lido.nome).trim());
   const areaConfiavel = AREAS_CONFIAVEIS.includes(lido.area?.natureza ?? '');
-  linha.adotado = { ...adocaoVazia(), incluir: linha.adotado?.incluir !== false, uso: dormitorio ? 'dormitorio' : null,
-    areaM2: areaConfiavel ? lido.area?.valorM2 ?? null : null, dormitorios: dormitorio ? 1 : null, unidadeId: lido.unidade ?? null };
+  return { uso: dormitorio ? 'dormitorio' : null, areaM2: areaConfiavel ? lido.area?.valorM2 ?? null : null,
+    dormitorios: dormitorio ? 1 : null, unidadeId: lido.unidade ?? null };
+}
+
+/** @param {AmbienteLido} lida */
+function adotarLinhaLida(lida) {
+  const linha = copiar(lida);
+  linha.adotado = { ...adocaoVazia(), incluir: linha.adotado?.incluir !== false, ...propostaDaLeitura(linha.lido ?? {}) };
   return linha;
 }
 
 /**
- * A linha relida igual conserva a adoção. Se só mudou a duplicidade, reavalie a inclusão e peça nova revisão
+ * A adoção de um ambiente que não mudou no modelo. O campo que ainda está como a leitura anterior o propôs recebe o que
+ * a nova propõe de diferente; o que o projetista mudou fica, e nada lido antes se apaga.
+ * @param {Ambiente} anterior
+ * @param {Leitura} lido
+ */
+function conservarAdocao({ adotado: anterior, lido: lidoAntes }, lido) {
+  const adotado = copiar(anterior), antes = propostaDaLeitura(lidoAntes), agora = propostaDaLeitura(lido);
+  /** @param {keyof typeof agora} campo */
+  const acompanha = campo => agora[campo] !== null && agora[campo] !== antes[campo] && adotado[campo] === antes[campo];
+  if (acompanha('areaM2')) adotado.areaM2 = agora.areaM2;
+  if (acompanha('unidadeId')) adotado.unidadeId = agora.unidadeId;
+  // Área e unidade são dados do modelo; o uso pelo nome é só um palpite, e quem revisou a linha não o viu.
+  if (acompanha('uso')) {
+    adotado.uso = agora.uso;
+    adotado.dormitorios ??= agora.dormitorios;
+    adotado.revisado = false;
+  }
+  return adotado;
+}
+
+/**
+ * A linha que não mudou no modelo conserva a adoção. Se só mudou a duplicidade, reavalie a inclusão e peça nova revisão
  * sem perder área, uso ou outras escolhas do projetista.
  * @param {EstudoCompleto} estudo
  * @param {Previa} previa
@@ -187,8 +213,8 @@ export function linhasDaPrevia(estudo, previa) {
 function adotarLinhas(previa, { porId, conflitosAlterados }) {
   return previa.ambientes.map(lida => {
     const linha = completarAmbiente(adotarLinhaLida(lida)), anterior = porId.get(linha.id);
-    if (!anterior || !mesmoLido(anterior, linha)) return linha;
-    const adotado = copiar(anterior.adotado);
+    if (!anterior || !mesmoNoModelo(anterior, linha)) return linha;
+    const adotado = conservarAdocao(anterior, linha.lido);
     if (conflitosAlterados.has(linha.id)) {
       adotado.incluir = linha.adotado.incluir && !adotado.exclusaoManual;
       adotado.revisado = false;
@@ -197,9 +223,12 @@ function adotarLinhas(previa, { porId, conflitosAlterados }) {
   });
 }
 
-// Qualquer diferença no que foi lido conta como ambiente alterado, inclusive de formato: a comparação é do registro inteiro.
+// O ambiente mudou se mudou o que o modelo guarda dele. Nome, número, pavimento, área e unidade são deduzidos dos
+// parâmetros e mudam também com a versão do plugin e com o parâmetro de unidade escolhido. Sem parâmetros, vale tudo o que foi lido.
+/** @param {Leitura} [lido] */
+const dadosDoModelo = lido => JSON.stringify(lido?.parametros ? [lido.parametros, lido.faseId, lido.opcaoId] : lido);
 /** @param {Ambiente} a @param {AmbienteLido} b */
-const mesmoLido = (a, b) => JSON.stringify(a.lido) === JSON.stringify(b.lido);
+const mesmoNoModelo = (a, b) => dadosDoModelo(a.lido) === dadosDoModelo(b.lido);
 
 /** @param {EstudoCompleto} estudo @param {Previa} previa */
 export function compararComPrevia(estudo, previa) {
@@ -215,7 +244,7 @@ export function compararComPrevia(estudo, previa) {
   const novos = lidas.filter(a => !porId.has(a.id)).length;
   const alterados = lidas.filter(a => {
     const anterior = porId.get(a.id);
-    return anterior && (conflitosAlterados.has(a.id) || !mesmoLido(anterior, a));
+    return anterior && (conflitosAlterados.has(a.id) || !mesmoNoModelo(anterior, a));
   }).length;
   const retirados = anteriores.filter(a => !idsLidos.has(a.id)).length;
   const avisoDeConflito = conflitosAlterados.size

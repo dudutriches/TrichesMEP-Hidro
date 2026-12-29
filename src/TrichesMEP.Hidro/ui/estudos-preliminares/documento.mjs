@@ -43,7 +43,8 @@ const formato = /** @type {const} */ ({ tipo: 'TrichesMEP.EstudosPreliminares', 
  * @typedef {{ natureza?: string, valorM2?: number | null, valorOriginal?: number | string | null,
  *   unidadeOriginal?: string, propriedade?: string }} AreaLida
  * @typedef {{ nome?: string, numero?: string, nivel?: string, unidade?: string | null,
- *   faseId?: string, opcaoId?: string, area?: AreaLida | null }} Leitura
+ *   faseId?: string, opcaoId?: string, area?: AreaLida | null,
+ *   parametros?: unknown[] }} Leitura `parametros`: os do elemento, como o modelo os guarda; o resto é deduzido deles.
  * @typedef {{ projetoId?: string, fonteId?: string, ifcGuid?: string | null,
  *   elementoId?: string, elementoUniqueId?: string }} OrigemAmbiente
  * @typedef {{ perBed?: number | null, perCap?: number | null }} Coeficientes

@@ -83,7 +83,7 @@ function desenharPrevia() {
   $('btn-aplicar-previa').disabled = !previa;
   if (!previa) { $('previa').textContent = ''; return; }
   const { novos, alterados, retirados, avisoDeConflito } = compararComPrevia(estado.estudo, previa);
-  const aviso = avisoDeConflito || 'Aplicar troca as correções só dos ambientes alterados; os retirados saem, e os demais permanecem como estão.';
+  const aviso = avisoDeConflito || 'Aplicar troca as correções só dos ambientes alterados; os retirados saem, e os demais conservam as correções.';
   $('previa').textContent = `Prévia: ${previa.ambientes?.length ?? 0} ambientes, ${previa.fontes?.length ?? 0} origens. ${novos} novos, ${alterados} alterados, ${retirados} retirados. ${aviso} ${(previa.pendencias ?? []).map(mensagemDaPendencia).join(' · ')}`;
 }
 

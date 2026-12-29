@@ -109,6 +109,51 @@ test('a releitura conserva a adoção de quem não mudou; só alterado ou retira
   assert.deepEqual(aplicarPrevia(revisado, soUmNovo).ambientes.map(linha => linha.adotado.revisado), [...Array(9).fill(true), false]);
 });
 
+// O mesmo IfcSpace, com os mesmos parâmetros, como cada versão do coletor o descreve: a 1.0.5 punha o Name no nome e não lia
+// número, pavimento nem área.
+const espacoIfc = (id, { unidade = null, nome = 'Dormitório', area = 12.08 } = {}) => {
+  const parametros = [{ nome: 'IfcName', valorOriginal: id }, { nome: 'LongNameOverride', valorOriginal: nome }, { nome: 'NetFloorArea(BaseQuantities)', valorOriginal: area },
+    { nome: 'Apartamento', valorOriginal: '101' }];
+  const linha = lido => ({ id, origem: { fonteId: 'v1', elementoId: id, ifcGuid: `guid-${id}` },
+    lido: { ...lido, faseId: '1', opcaoId: '-1', unidade, entidadeIfc: 'IfcSpace', parametros }, adotado: { incluir: true }, pendencias: [] });
+  return { v105: linha({ nome: id, numero: null, nivel: null, area: { natureza: 'ausente', valorM2: null } }),
+    atual: linha({ nome, numero: id, nivel: 'Térreo', area: { natureza: 'liquida', valorM2: area } }) };
+};
+
+test('estudo de IFC salvo na 1.0.5: só o modo de ler mudou, e a releitura conserva revisões e valores digitados', () => {
+  const ids = ['1', '2', '3', '4'], salvo = aplicarPrevia(novoEstudo(), previa(ids.map(id => espacoIfc(id).v105)));
+  Object.assign(salvo.ambientes[0].adotado, { uso: 'dormitorio', dormitorios: 2, areaM2: 15, unidadeId: 'A', revisado: true });
+  Object.assign(salvo.ambientes[1].adotado, { uso: 'areaComum', revisado: true });
+  salvo.ambientes[2].adotado.revisado = true;
+  const relida = previa(ids.map(id => espacoIfc(id).atual)), e = aplicarPrevia(JSON.parse(JSON.stringify(salvo)), relida);
+  assert.deepEqual(e.ambientes.map(a => a.lido), relida.ambientes.map(a => a.lido));
+  assert.deepEqual(e.ambientes.map(a => a.adotado), [
+    { incluir: true, uso: 'dormitorio', areaM2: 15, dormitorios: 2, unidadeId: 'A', revisado: true },
+    // A área que faltava vem do modelo; o uso escolhido não muda pelo nome.
+    { incluir: true, uso: 'areaComum', areaM2: 12.08, dormitorios: null, unidadeId: null, revisado: true },
+    // O uso pelo nome é palpite: a linha que o recebe espera a revisão, mesmo a já revisada sem uso.
+    { incluir: true, uso: 'dormitorio', areaM2: 12.08, dormitorios: 1, unidadeId: null, revisado: false },
+    { incluir: true, uso: 'dormitorio', areaM2: 12.08, dormitorios: 1, unidadeId: null, revisado: false },
+  ]);
+  // O que mudou no modelo continua a pedir autorização, também na primeira releitura: área, nome, fase.
+  for (const mudado of [espacoIfc('4', { area: 20 }).atual, espacoIfc('4', { nome: 'Sala' }).atual, { ...relida.ambientes[3], lido: { ...relida.ambientes[3].lido, faseId: '2' } }])
+    assert.throws(() => aplicarPrevia(salvo, previa([...relida.ambientes.slice(0, 3), mudado])), { message: /alterados \(1\) e os retirados \(0\)/ });
+});
+
+test('escolher o parâmetro de unidade depois de revisar leva a unidade lida a quem não a digitou, sem desfazer revisões', () => {
+  const ler = unidade => previa(['1', '2', '3'].map(id => espacoIfc(id, { unidade }).atual));
+  const e = aplicarPrevia(novoEstudo(), ler(null));
+  for (const linha of e.ambientes) linha.adotado.revisado = true;
+  editarAdocao(e, 1, 'unidadeId', 'B-7'); e.ambientes[1].adotado.revisado = true;
+  editarAdocao(e, 2, 'areaM2', null); e.ambientes[2].adotado.revisado = true; // Área apagada de propósito não volta.
+  const situacao = estudo => estudo.ambientes.map(({ adotado }) => [adotado.unidadeId, adotado.areaM2, adotado.revisado]);
+  const comUnidade = aplicarPrevia(e, ler('101'));
+  assert.deepEqual(situacao(comUnidade), [['101', 12.08, true], ['B-7', 12.08, true], ['101', null, true]]);
+  // Outro parâmetro troca o que veio da leitura; ler sem parâmetro não apaga nada.
+  assert.deepEqual(situacao(aplicarPrevia(comUnidade, ler('Torre 1'))).map(([unidade]) => unidade), ['Torre 1', 'B-7', 'Torre 1']);
+  assert.deepEqual(situacao(aplicarPrevia(comUnidade, ler(null))), situacao(comUnidade));
+});
+
 function quartosComGuid(duplicado) {
   const quartos = [ambiente('a', 'v1'), ambiente('b', 'v1')];
   if (duplicado) quartos.push(ambiente('c', 'v1'));

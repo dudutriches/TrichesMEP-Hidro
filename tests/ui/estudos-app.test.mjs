@@ -104,7 +104,7 @@ test('na releitura, a recusa diz a caixa que autoriza, e a tabela só desmarca o
   estudo.ambientes=lidos().map(linha=>({...linha,adotado:{incluir:true,revisado:true,uso:'loja',areaM2:10}}));
   const ambientes=lidos();ambientes[1].lido.area.valorM2=20;
   loja.receberCarga({estudo,fontes:[],previa:{ambientes,fontes:[{id:'f'}],pendencias:[]}});
-  assert.match($('previa').textContent,/0 novos, 1 alterados, 0 retirados\. Aplicar troca as correções só dos ambientes alterados; os retirados saem, e os demais permanecem como estão\./);
+  assert.match($('previa').textContent,/0 novos, 1 alterados, 0 retirados\. Aplicar troca as correções só dos ambientes alterados; os retirados saem, e os demais conservam as correções\./);
   disparar($('btn-aplicar-previa'),'click');
   const [,rotulo]=/id="substituir-correcoes">\s*([^<]+?)\s*<\/label>/.exec(html);
   assert.ok($('mensagem').textContent.includes(`“${rotulo}”`),$('mensagem').textContent);
