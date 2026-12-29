@@ -6,7 +6,9 @@ A referência preserva as 1.448 entradas do commit `16ede27` e inclui dez adiç�
 `EscolhaDePar.ToleranciaDoConectarGraus`, `EscolhaDePar.PerguntaDeGiro`,
 `PlanoJuncaoOrtogonal.MedirInspecaoHorizontal`, `DeclividadeRamal.PodeInformarNaPonta` e quatro de
 `AlternativaSanitaria` sobre a queda que falta. O Analisar Shafts soma 548,
-540 no Core, quatro no Loader e quatro no add-in. As 2.006 linhas
+540 no Core, quatro no Loader e quatro no add-in. O One Click Modelling soma 28: 27 no Core
+(`EntradaNaPrumada`, `TrechoDaPrumada`, `FaltaDeQueda`, `DestinoSanitario.BocaDeTubo` e três de
+`AlternativaSanitaria`) e `ProgressoOperacao.Calcular` no add-in. As 2.035 linhas
 incluem três cabeçalhos de assembly, os quatro métodos de impressão anteriores
 e os dois acessores de `ImprimirPdfEmRetrato`.
 
