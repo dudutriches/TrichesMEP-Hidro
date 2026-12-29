@@ -39,7 +39,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private static ResultadoDaAnalise Planejar(PedidoPorAparelho pedido) =>
             new SessaoDeTransicoes().Planejar(pedido, SemReservas(pedido), null, 80, null, default);
 
-        private static PredioEmTorre CantosBloqueados() => Padrao()
+        internal static PredioEmTorre CantosBloqueados() => Padrao()
             .Com(Tipo3, Peca(TipoDePeca.Tanque, 850, 1250, 1050, 1450))
             .Com(Tipo3, Elemento(CategoriaDoPrisma.Viga, 96, 0, 0, 1900, 850, -500, 0),
                 Elemento(CategoriaDoPrisma.Viga, 97, 0, 1800, 1900, 2700, -500, 0));

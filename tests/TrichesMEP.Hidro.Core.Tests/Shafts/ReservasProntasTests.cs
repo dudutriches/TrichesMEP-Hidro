@@ -36,7 +36,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         internal static ResultadoDaAnalise Planejar(PedidoPorAparelho pedido, params (int Nivel, ShaftExistente Shaft)[] reservas) =>
             new SessaoDeTransicoes().Planejar(pedido, Existentes(pedido, reservas), null, 80, null, default);
 
-        private static IReadOnlyList<ShaftExistente>[] Existentes(PedidoPorAparelho pedido, (int Nivel, ShaftExistente Shaft)[] reservas) =>
+        internal static IReadOnlyList<ShaftExistente>[] Existentes(PedidoPorAparelho pedido, (int Nivel, ShaftExistente Shaft)[] reservas) =>
             pedido.Caminho.Pavimentos.Select((_, i) =>
                 (IReadOnlyList<ShaftExistente>)reservas.Where(r => r.Nivel == i).Select(r => r.Shaft).ToArray()).ToArray();
 
