@@ -108,8 +108,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             for (int i = 1; i < e.Pontos.Count; i++)
             {
                 double trecho = Planta(e.Pontos[i - 1], e.Pontos[i]), queda = (e.Pontos[i - 1].Z - e.Pontos[i].Z) / trecho;
-                // A busca conta cada passo em centésimos de milímetro. Num trecho de poucos centímetros, isso passa de um milionésimo da queda.
-                if (queda < QuedaMinima - 1e-6 - 1e-4 / trecho) yield return $"{e.Prumada.Nome} cai {queda:0.0000} no trecho {i}";
+                // A busca arredonda cada passo em até 0,005 mm, que a 1% são 0,00005 mm de altura. Num trecho curto, passa de um milionésimo.
+                if (queda < QuedaMinima - 1e-6 - 5e-5 / trecho) yield return $"{e.Prumada.Nome} cai {queda:0.0000} no trecho {i}";
                 if (Montado(o) && queda > QuedaMaxima + 1e-6)
                     yield return $"{e.Prumada.Nome} cai {queda:0.0000} no trecho {i}, mais de 1°";
             }
