@@ -81,7 +81,7 @@ Em **Refinar soluções**, abra **Compatibilização da seleção**. A lista aco
 
 A contagem considera uma vez cada posição principal, inclusive as descidas retas e as posições bloqueadas. Um shaft que atende vários aparelhos conta uma vez. As alternativas e as posições anteriores ficam fora da contagem. A lista começa pelos casos que mais impedem o shaft. Cada um mostra o pior fato, com a medida, e quantos outros há, como em "E mais 2." Abra **Detalhes técnicos** para ver todos os fatos, do pior para o mais leve, os elementos e as medidas.
 
-A classificação responde o que falta para o shaft existir. Ela é a do pior fato que é só daquele lugar.
+A classificação responde o que falta para o shaft existir. Ela é a do pior fato que é só daquele lugar. Conta a prumada inteira: a parte reta acima do desvio, o desvio e a descida abaixo dele, até a saída. Uma viga perto do tubo três andares abaixo pesa como a do andar do desvio.
 
 | Classificação | O que leva a ela e o que fazer |
 | --- | --- |

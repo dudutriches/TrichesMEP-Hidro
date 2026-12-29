@@ -12,7 +12,10 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private static TravessiasDoDesvio Conferir(double sobra, params Prisma[] paredes) =>
             TravessiasDoDesvio.Conferir(Transicao(PredioEmTorre.Padrao().So(PredioEmTorre.Tipo2, paredes), sobra, 8690));
 
-        internal static OpcaoDeTransicao Transicao(PredioEmTorre predio, double sobra, double fim, Ponto? meio = null)
+        /// <param name="descidasDoPredio">As duas descidas como o prédio as deixa. Sem isto, a origem para no Tipo 2 e a chegada desce
+        /// sem aviso.</param>
+        internal static OpcaoDeTransicao Transicao(PredioEmTorre predio, double sobra, double fim, Ponto? meio = null,
+            bool descidasDoPredio = false)
         {
             var torre = predio.Caminho();
             var abaixo = new CaminhoDaDescida(torre.Pavimentos[0], torre.Pavimentos.Skip(1).ToArray(), torre.Saida, torre.AreasSemTubo);
@@ -30,6 +33,11 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 Array.Empty<ObstaculoDaDescida>(), Fila(0), -1, Array.Empty<TuboPedido>(), 450);
             var descida = new DescidaReta(abaixo, SituacaoDaDescida.ChegaAoFim, 2,
                 null, null, Array.Empty<ObstaculoDaDescida>(), Fila(1), -1, Array.Empty<TuboPedido>(), 450);
+            if (descidasDoPredio)
+            {
+                parada = DescidaReta.Conferir(Shaft(0), Fila(0), torre);
+                descida = DescidaReta.Conferir(Shaft(1), Fila(1), abaixo);
+            }
             var linha = new LocalAnalisado(Shaft(0), verificacao, Array.Empty<Rota>(), null, Array.Empty<string>(), 0, parada, lugar);
             var local = new LocalAnalisado(Shaft(1), verificacao, new[] { rota }, null, Array.Empty<string>(), 1, descida);
             return new OpcaoDeTransicao(new[] { linha }, 0, local, new[] { entrada }, 80);
