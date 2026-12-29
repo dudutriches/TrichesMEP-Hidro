@@ -103,7 +103,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             if (_pedido.Analisado != novo.Analisado ||
                 !_pedido.Prumadas.Select(Dados).SequenceEqual(novo.Prumadas.Select(Dados)) ||
-                !_eixos.SequenceEqual(eixos) || !_pedido.AreasSemTubo.SequenceEqual(novo.AreasSemTubo)) return false;
+                !_eixos.SequenceEqual(eixos) || !RegiaoEmPlanta.Iguais(_pedido.AreasSemTubo, novo.AreasSemTubo)) return false;
             var a = _pedido.Descida;
             var b = novo.Descida;
             return a.Saida.NoSolo == b.Saida.NoSolo && a.Saida.NivelMm == b.Saida.NivelMm &&
@@ -117,7 +117,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             (p.Nome, p.Rede, p.Ponto, p.DnMm, p.DiametroExternoDoDesvioMm, p.DeclividadePercentual);
 
         private static bool MesmoPiso(PavimentoDaDescida a, PavimentoDaDescida b) => a.Pavimento == b.Pavimento &&
-            a.Nome == b.Nome && a.AreasSemShaft.SequenceEqual(b.AreasSemShaft) && a.Vagas.SequenceEqual(b.Vagas) &&
+            a.Nome == b.Nome && RegiaoEmPlanta.Iguais(a.AreasSemShaft, b.AreasSemShaft) && RegiaoEmPlanta.Iguais(a.Vagas, b.Vagas) &&
             a.Pecas.SequenceEqual(b.Pecas);
     }
 }

@@ -79,6 +79,30 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Same(resultado.Locais.First(), revisada.Origens.Single());
         }
 
+        /// <summary>A janela lê as marcas da vista a cada análise: vêm com o mesmo desenho, em outros objetos.</summary>
+        [Fact]
+        public void MarcasRelidasComOMesmoDesenhoMantemOsDesviosCalculados()
+        {
+            PedidoPorAparelho Marcado(PedidoPorAparelho pedido, double fimDaMarcaMm)
+            {
+                RegiaoEmPlanta Marca() => new RegiaoEmPlanta(PredioFicticio.Retangulo(5000, 5000, fimDaMarcaMm, 7000),
+                    new[] { PredioFicticio.Retangulo(5200, 5200, 5500, 5500) });
+                PavimentoDaDescida Ler(PavimentoDaDescida piso) =>
+                    new PavimentoDaDescida(piso.Nome, piso.Pavimento, new[] { Marca() }, new[] { Marca() }, piso.Pecas);
+                var caminho = pedido.Caminho;
+                return new PedidoPorAparelho(new CaminhoDaDescida(Ler(caminho.Analisado), caminho.Pavimentos.Select(Ler).ToList(),
+                    caminho.Saida, new[] { Marca() }), pedido.Clicados, 450, 120, 1, 1, pedido.Existentes, pedido.PontosDoUsuario,
+                    pedido.Alturas, Array.Empty<string>(), Array.Empty<string>());
+            }
+            var sessao = new SessaoDeTransicoes();
+            var pedido = Pedido(Torre);
+            LocalAnalisado Planejado(double fimDaMarcaMm) =>
+                Assert.Single(Analisar(Marcado(pedido, fimDaMarcaMm), sessao: sessao).Plano.Escolhidas).Local;
+            var primeiro = Planejado(6000);
+            Assert.Same(primeiro, Planejado(6000));
+            Assert.NotSame(primeiro, Planejado(6001));
+        }
+
         [Theory]
         [InlineData(2450, null, 80)]
         [InlineData(2500, 2.0, 80)]

@@ -156,7 +156,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             {
                 cancelar.ThrowIfCancellationRequested();
                 var verificacao = gerador.VerificarNoPlano(local);
-                if (verificacao.Motivo != MotivoDeDescarte.Nenhum) continue;
+                if (verificacao == null) continue;
                 var descida = DescidaReta.NaMelhorPosicao(local, tubos, local.Centro, caminho);
                 if (descida.Situacao != SituacaoDaDescida.NaoDesce) candidatos.Add((local, verificacao, descida));
             }

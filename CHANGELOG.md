@@ -4,6 +4,14 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 ## [Não lançado]
 
+### Alterado
+
+- Em **Planejar transições do pavimento**, o cálculo ficou mais rápido, principalmente em plantas com muitos furos de laje: no estudo medido mais pesado, o trabalho do processador caiu para cerca de um terço. As propostas são as mesmas de antes.
+
+### Corrigido
+
+- Em **Planejar transições do pavimento**, analisar de novo com áreas ou vagas marcadas na planta aproveita os desvios já calculados. Antes, a janela lia as marcas outra vez e o cálculo recomeçava do zero, mesmo sem mudança.
+
 ## [1.0.5] - 2026-12-28
 
 ### Adicionado
