@@ -182,6 +182,16 @@ namespace TrichesMEP.Hidro.Tests
             Assert.DoesNotMatch(@"\.Name\b|\bnomes\b|\.Nome\b", linha);
         }
 
+        /// <summary>A sessão só existe dentro do Revit: é ela que sabe qual botão abriu a comparação e o que o usuário aceitou.</summary>
+        [Fact]
+        public void AComparacaoRecebeOBotaoEOLogContaAsAceitas()
+        {
+            string sessao = File.ReadAllText(Path.Combine(Pasta, "SessaoShafts.cs"));
+            Assert.Contains("new JanelaDeRefinamento(propostas, analise.Resultado, buscar)", sessao);
+            Assert.Matches(@"_insercao\.Analise = analise\.Com\(janela\.Escolhido\);\s+Log\.Info\(\$""Analisar Shafts: " +
+                @"\{janela\.Escolhido\.AlteracoesAceitas\.Count\} de \{propostas\.Alteracoes\.Count\} propostas aceitas\.""\);", sessao);
+        }
+
         /// <summary>O IFC guarda LoadBearing num conjunto por classe, com um nome por importador. A regra e os testes dela ficam no
         /// Core, e um nome escrito aqui passaria por fora deles.</summary>
         [Fact]

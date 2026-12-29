@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
@@ -9,6 +10,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using TrichesMEP.Hidro.Core.Geometria;
+using TrichesMEP.Hidro.Core.Infra;
 using TrichesMEP.Hidro.Core.Shafts;
 using Xunit;
 using static TrichesMEP.Hidro.Tests.ThreadSta;
@@ -41,6 +43,35 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Equal(1, ensaio.LinhasNaLista); // zero, se a lista for mostrada antes de o estado mudar
             Assert.Contains("3,00 m (lido)", ensaio.Textos);
             Assert.Equal(1, ensaio.Progresso.Max());
+        });
+
+        /// <summary>O que a ação escreve no log do dia. O <see cref="Log"/> é estático: outra classe em paralelo pode somar linhas.</summary>
+        internal static string NoLog(Action acao)
+        {
+            string pasta = Path.Combine(Path.GetTempPath(), "log-shafts-" + Guid.NewGuid().ToString("N"));
+            Log.Configurar(pasta);
+            try
+            {
+                acao();
+                return File.ReadAllText(Log.ArquivoDeHoje);
+            }
+            finally
+            {
+                Log.Configurar(null);
+                Directory.Delete(pasta, true);
+            }
+        }
+
+        [Fact]
+        public void OLogDaAnaliseContaAsTransicoes() => NaJanela(ensaio =>
+        {
+            var plano = JanelaDeRefinamentoDeShaftsTests.Propostas().Original;
+            Assert.Single(plano.Plano.Escolhidas);
+            Assert.Matches(@"análise em \d+ ms; .*transições=1, pendências=", NoLog(() =>
+            {
+                Assert.True(ensaio.Calcular((_, __) => plano));
+                ensaio.EsperarAVolta();
+            }));
         });
 
         [Fact]

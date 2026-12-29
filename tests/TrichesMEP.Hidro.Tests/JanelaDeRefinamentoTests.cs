@@ -81,7 +81,7 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Empty(busca.Alteracoes);
             Assert.NotEmpty(busca.AvisosDaBusca);
             var tipo = Repositorio.Produto("TrichesMEP.Hidro").GetType("TrichesMEP.Hidro.Janelas.JanelaDeRefinamento", true);
-            var janela = (Window)Activator.CreateInstance(tipo, Membros, null, new object[] { busca, plano }, null);
+            var janela = (Window)Activator.CreateInstance(tipo, Membros, null, new object[] { busca, plano, true }, null);
             var controles = Controles(janela).ToList();
             Assert.Equal("Buscar alternativas", janela.Title);
             var avisos = Assert.Single(controles.OfType<StackPanel>(), p => AutomationProperties.GetAutomationId(p) == "AvisosDaBusca");
@@ -101,9 +101,11 @@ namespace TrichesMEP.Hidro.Tests
             var alternativa = Assert.Single(busca.Alteracoes, a => a.RecuperaDescida);
             var aceito = busca.Aplicar(new[] { alternativa });
             var tipo = Repositorio.Produto("TrichesMEP.Hidro").GetType("TrichesMEP.Hidro.Janelas.JanelaDeRefinamento", true);
-            foreach (var atual in new[] { plano, aceito })
+            foreach (var (atual, buscar, titulo) in new[] { (plano, true, "Buscar alternativas"), (aceito, true, "Buscar alternativas"),
+                (aceito, false, "Refinar soluções") }) // o título é o do botão clicado, e não o da busca que já foi aceita
             {
-                var janela = (Window)Activator.CreateInstance(tipo, Membros, null, new object[] { busca, atual }, null);
+                var janela = (Window)Activator.CreateInstance(tipo, Membros, null, new object[] { busca, atual, buscar }, null);
+                Assert.Equal(titulo, janela.Title);
                 var controles = Controles(janela).ToList();
                 var caixa = controles.OfType<CheckBox>().First();
                 Assert.Equal("AlternativaDeDescida", AutomationProperties.GetAutomationId(caixa));
@@ -150,7 +152,7 @@ namespace TrichesMEP.Hidro.Tests
             var tipo = Repositorio.Produto("TrichesMEP.Hidro").GetType("TrichesMEP.Hidro.Janelas.JanelaDeRefinamento", true);
             foreach (bool reabrir in new[] { false, true })
             {
-                var args = reabrir ? new object[] { propostas, aceito } : new object[] { propostas };
+                var args = reabrir ? new object[] { propostas, aceito, false } : new object[] { propostas };
                 var janela = (Window)Activator.CreateInstance(tipo, Membros, null, args, null);
                 var controles = Controles(janela).ToList();
                 var caixa = Assert.Single(controles.OfType<CheckBox>());

@@ -1433,6 +1433,35 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Null(Janela.Ler(janela.Alvo, "PlanoParaTransicao"));
         });
 
+        /// <summary>O DN inválido não desatualiza a análise, e o Levar continua ligado.</summary>
+        [Fact]
+        public void LevarAteASaidaComODnDoPontoInvalidoDizOQueCorrigir() => NaTorre(janela =>
+        {
+            PorAparelho(janela);
+            var origem = DoTipo(1, 3);
+            janela.Mostrar(Resultado(new[] { origem }));
+            janela.Digitar("DN do ponto (mm)", "0");
+            janela.Selecionar(janela.Lista, 0);
+            janela.Clicar(Levar);
+            var levar = DaSessao("TransicaoDoShaft").GetMethod("Levar", BindingFlags.Static | BindingFlags.NonPublic);
+            var erro = Assert.Throws<TargetInvocationException>(() => levar.Invoke(null, new object[] { janela.Estado, janela.Alvo,
+                EscolhaDaVista(janela), origem, new[] { 5 }, new Func<bool>(() => true) }));
+            Assert.Equal("Corrija o campo DN do ponto (mm).", Assert.IsType<InvalidOperationException>(erro.InnerException).Message);
+        });
+
+        [Fact]
+        public void LevarEscreveNoLogOAndarDeDestinoSemONome() => NaTorre(janela =>
+        {
+            PorAparelho(janela);
+            var origem = DoTipo(1, 3);
+            janela.Mostrar(Resultado(new[] { origem }));
+            janela.Selecionar(janela.Lista, 0);
+            janela.Clicar(Levar);
+            string log = CalculoDeShaftsTests.NoLog(() => LevarLinha(janela, EscolhaDaVista(janela), origem));
+            int destino = janela.Escolha<int>("Analisado");
+            Assert.Contains($"Analisar Shafts: transição levada para o nível id {destino}, ", log);
+        });
+
         [Fact]
         public void ODetalheDaLinhaVemAntesDosAvisosDoPlano() => NaTorre(janela =>
         {
@@ -1897,12 +1926,14 @@ namespace TrichesMEP.Hidro.Tests
                 () => janela.Chamar("MostrarMensagem", "texto"),
                 () => janela.Clicar(janela.Caixa(0)),
                 () => janela.Escolher("Ordenar por", "Vigas"),
+                // Valem para o próximo clique em Clicar ponto. A análise só muda quando o ponto entra.
+                () => janela.Escolher("Rede do ponto", "Serviço"),
+                () => janela.Digitar("DN do ponto (mm)", "75"),
             }) Conferir(mostrar, FaseDaAnalise.ComResultado);
             foreach (Action mudar in new Action[]
             {
                 () => janela.Escolher("De baixo", "Nenhum"),
                 () => janela.Escolher("Arquitetura", "Ignorar"),
-                () => janela.Escolher("Rede do ponto", "Serviço"),
                 () => janela.Digitar("Descida da curva (mm)", "90"),
                 () => janela.Digitar("Pé-direito do pavimento analisado (m)", "2,60"),
                 () => janela.Clicar(janela.Controle<CheckBox>("Usar em todo o pavimento: Pé-direito do pavimento analisado")),

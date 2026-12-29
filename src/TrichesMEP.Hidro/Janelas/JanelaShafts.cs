@@ -53,7 +53,7 @@ namespace TrichesMEP.Hidro.Janelas
             FontFamily = FonteDasJanelas.Familia;
             FontSize = 13;
 
-            _ajustes = new AjustesDaJanela(Pedir, AoMudar);
+            _ajustes = new AjustesDaJanela(Pedir, AoMudar, MostrarEstado);
             _barra = new BarraDaAnalise(Pedir);
             void AoEscolherLinha()
             {

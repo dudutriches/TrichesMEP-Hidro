@@ -81,7 +81,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                 if (resultado is ResultadoDaAnalise analise)
                     Log.Info($"Analisar Shafts: análise em {relogio.ElapsedMilliseconds} ms; " +
                         $"locais={analise.Locais.Count}, descartados={analise.Descartados.Count}, " +
-                        $"pendências={analise.Pendencias.Count}.");
+                        $"transições={analise.Plano?.Escolhidas.Count ?? 0}, pendências={analise.Pendencias.Count}.");
                 else Log.Info($"Analisar Shafts: {operacao} em {relogio.ElapsedMilliseconds} ms.");
                 return (resultado, null);
             }

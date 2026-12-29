@@ -24,7 +24,7 @@ A leitura do modelo, a prévia e a inserção ainda não foram conferidas no Rev
 
 Em **Áreas**, use **Escolher** na planta que contém a região preenchida. **Sem shaft** vale naquele nível e permite a passagem de tubo. As vagas lidas entram automaticamente. **Sem shaft e sem tubo** vale ao longo da descida. Use essa opção nos elevadores, antecâmaras e dutos. A escada modelada já bloqueia. **Destino** indica a chegada da rota no entreforro inferior.
 
-Para estudar uma transição diretamente, use **Selecionar tubos** em **Prumadas** ou informe a rede e o DN e use **Clicar ponto**. Tubos no mesmo eixo e da mesma rede contam uma vez. Esgoto, gordura e serviço têm rota. Pluvial e ventilação reservam espaço. Confira as alturas e analise. A comparação automática mantém até 20 locais, um por face, além dos pontos do usuário.
+Para estudar uma transição diretamente, use **Selecionar tubos** em **Prumadas** ou informe a rede e o DN e use **Clicar ponto**. Mudar a rede ou o DN vale para o próximo ponto e não desatualiza a análise. Tubos no mesmo eixo e da mesma rede contam uma vez. Esgoto, gordura e serviço têm rota. Pluvial e ventilação reservam espaço. Confira as alturas e analise. A comparação automática mantém até 20 locais, um por face, além dos pontos do usuário.
 
 ### Planejar as transições do pavimento
 
@@ -43,7 +43,7 @@ Para limitar o tempo de cálculo, a busca conserva até 96 combinações parciai
 ### Refinar soluções
 
 1. Para estudar apenas as posições iniciais, deixe **Planejar transições do pavimento** desmarcado. Para comparar desvios, marque a opção e clique em **Analisar**. O plano inicial já procura saída para as origens pendentes.
-2. Com um plano válido e antes de inserir, clique em **Refinar soluções**. O cálculo usa a mesma leitura e compara cada proposta com a posição e o traçado iniciais. Verifique apoio, dimensões, percurso, curvas, rebaixo e lajes em contato. Se a mudança de uma prumada exigir a mudança de outra, as duas aparecem juntas.
+2. Com um plano válido e antes de inserir, clique em **Refinar soluções**. O cálculo usa a mesma leitura e compara cada proposta com a posição e o traçado iniciais. **Antes** e **Depois** mostram só o que muda, um assunto por linha: reserva, dimensões, percurso, curvas, ligação aos tubos, rebaixo, paredes e lajes em contato. Quando a reserva sai do lugar, a linha dela diz quantos metros. Se a mudança de uma prumada exigir a mudança de outra, as duas aparecem juntas.
 3. Marque as propostas que deseja aceitar. As demais mantêm a solução inicial. O resumo mostra o efeito da seleção no conjunto. **Aplicar seleção** atualiza a lista e as sugestões da janela. **Cancelar** ou **Esc** mantém a escolha anterior.
 4. Reabra **Refinar soluções** para rever as decisões. Para voltar ao plano inicial, use **Desmarcar todas** e **Aplicar seleção**. Confira os avisos das rotas mantidas e marque novamente as posições para inserção. Só **Inserir marcados** grava as famílias no modelo.
 

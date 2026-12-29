@@ -203,9 +203,10 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             _calculo.Refinar(analise.Resultado, buscar, propostas =>
             {
                 if (_fechando || _descartada || _insercao.Analise != analise) return;
-                var janela = new JanelaDeRefinamento(propostas, analise.Resultado) { Owner = _janela };
+                var janela = new JanelaDeRefinamento(propostas, analise.Resultado, buscar) { Owner = _janela };
                 if (janela.ShowDialog() != true || !_estado.PodeInserir || _insercao.Analise != analise) return;
                 _insercao.Analise = analise.Com(janela.Escolhido);
+                Log.Info($"Analisar Shafts: {janela.Escolhido.AlteracoesAceitas.Count} de {propostas.Alteracoes.Count} propostas aceitas.");
                 _janela.MostrarResultado(janela.Escolhido);
                 Dizer("Plano atualizado. Confira a lista e marque os shafts que deseja inserir.");
             });
