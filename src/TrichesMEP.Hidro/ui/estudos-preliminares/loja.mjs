@@ -259,7 +259,11 @@ export function adicionarParcela(criterio = CRITERIO_RESIDENCIAL, descricao = 'N
 
 /** Volta ao cálculo dos estudos antigos: a população é a das parcelas guardadas. */
 export function calcularPelasParcelasGuardadas() {
-  editar(['populacao', 'modo'], estudo => { delete estudo.populacao.modo; });
+  editar(['populacao', 'modo'], ({ populacao, residuos }) => {
+    delete populacao.modo;
+    // As parcelas guardadas são de todas as origens; a contagem que veio do modelo volta a ser a delas.
+    if (residuos.unidadesEditadas === false) residuos.unidades = { ...residuos.unidadesModelo };
+  });
   avisar('Cálculo pelas parcelas preservadas ativado. Dados manuais e do modelo continuam guardados.');
 }
 

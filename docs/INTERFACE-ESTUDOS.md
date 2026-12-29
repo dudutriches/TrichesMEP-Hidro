@@ -30,6 +30,7 @@ O esquema do estudo, os coeficientes, o motor de cálculo, a coleta e o conteúd
 
 - **Consolidar.** Depois de consolidar, o ambiente que ficou de fora diz o que falta, e a população dos outros continua na tela. "Consolide novamente os ambientes" só aparece quando uma mudança posterior altera a conta.
 - **Critério do dormitório.** O dormitório só aceita critérios contados por dormitório. O ambiente que era "Outra ocupação" volta a "Residência multifamiliar". O estudo salvo com o critério de outra ocupação mostra "Escolher…" e pede a escolha.
+- **Contagem de unidades.** **Usar contagem do modelo** devolve a contagem à arquitetura, que passa a ser seguida nas consolidações e trocas de origem. Digitar numa das faixas torna a contagem manual.
 
 ## Verificação
 

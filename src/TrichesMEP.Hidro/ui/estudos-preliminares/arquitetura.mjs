@@ -312,11 +312,11 @@ export function consolidarAmbientes(estudo) {
   const falhar = (campo, mensagem) => pendencias.push({ campo, mensagem });
   novo.populacao.parcelas = [...novo.populacao.parcelas.filter(p => !parcelaImportada(p)), ...parcelas];
   novo.consumo.complementosModelo = complementos;
-  // A contagem adotada só acompanha o modelo enquanto ninguém a editou: diferir da contagem anterior do modelo já é edição.
-  // Faixa ausente do arquivo não é edição: o estudo ainda não tinha contagem.
+  // A contagem adotada só acompanha o modelo enquanto ninguém a editou, e a janela marca quando editam. Sem a marca no
+  // arquivo, diferir da contagem anterior do modelo é edição; faixa ausente não é: o estudo ainda não tinha contagem.
   const anterior = novo.residuos.unidadesModelo;
-  const editada = novo.residuos.unidadesEditadas === true
-    || FAIXAS_DE_UNIDADE.some(k => novo.residuos.unidades[k] !== undefined && novo.residuos.unidades[k] !== anterior[k]);
+  const editada = novo.residuos.unidadesEditadas
+    ?? FAIXAS_DE_UNIDADE.some(k => novo.residuos.unidades[k] !== undefined && novo.residuos.unidades[k] !== anterior[k]);
   novo.residuos.unidadesEditadas = editada;
   novo.residuos.unidadesModelo = unidades;
   if (!editada) novo.residuos.unidades = copiar(unidades);

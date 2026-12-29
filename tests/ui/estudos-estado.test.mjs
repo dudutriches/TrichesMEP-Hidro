@@ -205,7 +205,8 @@ test('leitura incompleta exige complementação manual identificada e conferida'
   a.coleta.leituraParcialConfirmada = true;
   assert.equal(consolidarAmbientes(a).coleta.revalidada, false);
   a.coleta.justificativaLeitura = '10 unidades de dois dormitórios, conferidas manualmente na planta.';
-  a.residuos.unidades.u2 = 10;
+  // Como a janela grava a contagem digitada: o valor e a marca de edição.
+  a.residuos.unidades.u2 = 10; a.residuos.unidadesEditadas = true;
   b = consolidarAmbientes(a);
   assert.equal(b.coleta.revalidada, true);
   assert.equal(b.residuos.unidades.u2, 10);
@@ -213,7 +214,7 @@ test('leitura incompleta exige complementação manual identificada e conferida'
 });
 
 test('reconsolidação preserva contagem manual de unidades e atualiza somente o rastro do modelo', () => {
-  const a = novoEstudo(); a.residuos.unidades.u2 = 10;
+  const a = novoEstudo(); a.residuos.unidades.u2 = 10; a.residuos.unidadesEditadas = true;
   assert.equal(consolidarAmbientes(a).residuos.unidades.u2, 10);
   a.ambientes = [ambiente('a', 'v1', '101', 2)];
   const b = consolidarAmbientes(a);
@@ -315,7 +316,7 @@ test('origem manual da contagem permanece quando o modelo passa pelo mesmo valor
   let a = novoEstudo();
   a.ambientes = [ambiente('a', 'v1', '101', 2)];
   a = consolidarAmbientes(a);
-  a.residuos.unidades.u2 = 2;
+  a.residuos.unidades.u2 = 2; a.residuos.unidadesEditadas = true;
   a.ambientes.push(ambiente('b', 'v1', '102', 2));
   a = consolidarAmbientes(a);
   assert.equal(a.residuos.unidades.u2, 2);
