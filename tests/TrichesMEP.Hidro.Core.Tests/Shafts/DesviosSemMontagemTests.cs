@@ -24,12 +24,13 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             return Planejar(torre.Caminho(Primeiro), esgoto, pluvial);
         }
 
-        private static ResultadoDaAnalise Planejar(CaminhoDaDescida caminho, int esgoto, int pluvial)
+        private static ResultadoDaAnalise Planejar(CaminhoDaDescida caminho, int esgoto, int pluvial, params ShaftExistente[] noPrimeiroAbaixo)
         {
             var pedido = new PedidoPorAparelho(caminho, Array.Empty<(TipoDeAparelho, Ponto)>(),
                 450, 120, esgoto, pluvial, Array.Empty<ShaftExistente>(), Array.Empty<Ponto>(),
                 new AlturasInformadas(2500, null, false, false), Array.Empty<string>(), Array.Empty<string>());
-            var existentes = pedido.Caminho.Pavimentos.Select(p => (IReadOnlyList<ShaftExistente>)Array.Empty<ShaftExistente>()).ToArray();
+            var existentes = pedido.Caminho.Pavimentos.Select(p => p == pedido.Caminho.Pavimentos[0]
+                ? noPrimeiroAbaixo : (IReadOnlyList<ShaftExistente>)Array.Empty<ShaftExistente>()).ToArray();
             return new SessaoDeTransicoes().Planejar(pedido, existentes, null, 80, null, default);
         }
 
@@ -131,6 +132,27 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 .Com(Primeiro, PilarEntreParedes.Append(Forro(16, 0, 0, 10000, 8000, 2350)).ToArray())
                 .Com(Primeiro, Peca(TipoDePeca.Bancada, 3100, 700, 4300, 1600, 77))
                 .Com(Terreo, PilarEntreParedes[0], Elemento(CategoriaDoPrisma.Viga, 89, 0, 0, 2200, 2900, 2500, 3000));
+
+        /// <summary>A outra opção do refinamento foi calculada com o shaft aprovado no lugar: nenhum traçado entra nele.</summary>
+        [Fact]
+        public void AOutraOpcaoDoRefinamentoContornaOShaftAprovado()
+        {
+            var livre = Planejar(TorreEmQueATrocaMudaDeAndar().Caminho(), 1, 0);
+            var estudo = livre.Refinar(null, default);
+            var tubo = Assert.Single(Assert.Single(estudo.Aplicar(estudo.Alteracoes).Plano.Escolhidas).Simulacao.Eixos).Pontos;
+            var noMeio = ShaftAprovadoNoCaminhoTests.NoMeio(tubo);
+            Assert.True(ShaftAprovadoNoCaminhoTests.Entra(tubo, noMeio));
+
+            var plano = Planejar(TorreEmQueATrocaMudaDeAndar().Caminho(), 1, 0,
+                new ShaftExistente("SH-01", SituacaoDoShaft.Aprovado, noMeio.Contorno));
+            estudo = plano.Refinar(null, default);
+            foreach (var resultado in new[] { plano, estudo.Aplicar(estudo.Alteracoes) })
+            {
+                var opcao = Assert.Single(resultado.Plano.Escolhidas);
+                if (opcao.Indice == 0) Assert.False(ShaftAprovadoNoCaminhoTests.Entra(opcao.Simulacao.Eixos[0].Pontos, noMeio));
+            }
+            Assert.Equal(0, Assert.Single(estudo.Aplicar(estudo.Alteracoes).Plano.Escolhidas).Indice);
+        }
 
         /// <summary>O aviso é do andar em que o desvio está em cada resultado, e não do andar de onde ele saiu.</summary>
         [Theory]

@@ -29,10 +29,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
             {
                 cancelar.ThrowIfCancellationRequested();
                 int i = _niveis[shaft];
-                var restante = AnaliseDasTransicoes.Restante(caminho, i);
+                // As grades do nível levam todos os shafts aprovados. Só o caminho até este entra no lugar dele.
+                var restante = AnaliseDasTransicoes.Restante(caminho, i).ComExistentes(existentes[i]);
                 var local = LocalDeShaft.De(shaft.Retangulo);
                 var pedido = AnaliseDasTransicoes.Pedido(daReserva, i, restante, alturas, declividade, curvaMm,
-                    Array.Empty<ShaftExistente>(), local.Dimensoes);
+                    existentes[i].Where(s => s != shaft).ToList(), local.Dimensoes);
                 var analisado = NoLugar(shaft, daReserva, pedido, local, rodada.NoNivel(i, restante, alturas, curvaMm), cancelar);
                 if (!analisado.Descida.ChegaAoFim || analisado.Descida.DeFora.Count > 0)
                     Avisos.Add(TextoDosInseridos.ParaAntes(shaft, analisado.Descida));

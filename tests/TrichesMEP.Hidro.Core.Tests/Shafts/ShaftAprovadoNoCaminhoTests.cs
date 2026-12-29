@@ -38,7 +38,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 Array.Empty<string>(), descida: caminho);
         }
 
-        private static bool Entra(IReadOnlyList<Ponto> tubo, RegiaoEmPlanta shaft) =>
+        internal static bool Entra(IReadOnlyList<Ponto> tubo, RegiaoEmPlanta shaft) =>
             Enumerable.Range(1, tubo.Count - 1).Any(i => shaft.Cobre(tubo[i - 1], tubo[i], 101.6 / 2));
 
         private static IReadOnlyList<Ponto> Tubo(PlanoDeTransicoes plano, LocalAnalisado origem) =>
@@ -103,6 +103,48 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 o => Assert.All(o.Simulacao.Eixos, e => Assert.False(Entra(e.Pontos, NoCaminho))));
             Assert.NotNull(plano.Para(vizinha));
             Assert.NotNull(plano.Para(origem));
+        }
+
+        /// <summary>A reserva inserida e aprovada não prende a prumada que chega a ela, e o caminho até ela respeita os outros aprovados.</summary>
+        [Theory]
+        [InlineData(SituacaoDoShaft.Sugerido)]
+        [InlineData(SituacaoDoShaft.Aprovado)]
+        public void OCaminhoAteAReservaInseridaContornaOutroAprovado(SituacaoDoShaft situacao)
+        {
+            var origem = Origem(1, Partida);
+            var reserva = ReservasProntasTests.NoModelo(Planejar(new[] { origem }).Para(origem), "SH-10", situacao).Shaft;
+            Assert.True(Entra(Tubo(Planejar(new[] { origem }, reserva), origem), NoCaminho));
+
+            var opcao = Planejar(new[] { origem }, reserva, Aprovado(NoCaminho)).Para(origem);
+            Assert.Equal("SH-10", opcao.Local.Verificacao.JaInserido);
+            Assert.False(opcao.Simulacao.ComConflito);
+            Assert.False(Entra(Assert.Single(opcao.Simulacao.Eixos).Pontos, NoCaminho));
+            Assert.False(Entra(Assert.Single(opcao.Local.Trecho1).Pontos, NoCaminho));
+        }
+
+        /// <summary>No plano inicial, com a reserva da vizinha já no andar: as grades do andar são as mesmas para as duas.</summary>
+        [Fact]
+        public void ComAVizinhaInseridaNoAndarAOutraContinuaContornandoOAprovado()
+        {
+            var pedido = ReservasProntasTests.Pedido(ReservasProntasTests.Torre()
+                .ComAreaSemShaft(Tipo2, Regiao(0, 0, 2900, 8000)));
+            var livre = ReservasProntasTests.Planejar(pedido);
+            OpcaoDeTransicao De(ResultadoDaAnalise r, string nome) => r.Plano.Para(ReservasProntasTests.Origem(r, nome));
+            var reserva = ReservasProntasTests.NoModelo(De(livre, "Chuveiro 3"), "SH-10");
+            var tubo = Assert.Single(De(livre, "Chuveiro 1").Simulacao.Eixos).Pontos;
+            var noMeio = NoMeio(tubo);
+
+            var opcao = De(ReservasProntasTests.Planejar(pedido, reserva, (reserva.Nivel, Aprovado(noMeio))), "Chuveiro 1");
+            Assert.False(Entra(Assert.Single(opcao.Simulacao.Eixos).Pontos, noMeio));
+            var sozinho = De(ReservasProntasTests.Planejar(pedido, (reserva.Nivel, Aprovado(noMeio))), "Chuveiro 1");
+            Assert.Equal(Assert.Single(sozinho.Simulacao.Eixos).Pontos, Assert.Single(opcao.Simulacao.Eixos).Pontos);
+        }
+
+        internal static RegiaoEmPlanta NoMeio(IReadOnlyList<Ponto> tubo)
+        {
+            var (a, b) = tubo.Zip(tubo.Skip(1), (x, y) => (x, y)).OrderByDescending(t => Math.Abs(t.x.X - t.y.X) + Math.Abs(t.x.Y - t.y.Y)).First();
+            double x = (a.X + b.X) / 2, y = (a.Y + b.Y) / 2;
+            return Regiao(x - 200, y - 200, x + 200, y + 200);
         }
     }
 }

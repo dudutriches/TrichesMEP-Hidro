@@ -157,6 +157,23 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.DoesNotContain(final.Plano.Pendencias, p => p.Contains("Grupos bloqueados"));
         }
 
+        [Fact]
+        public void ODesvioDaAlternativaContornaOShaftAprovado()
+        {
+            var pedido = Pedido(CantosBloqueados().Com(Tipo2, Elemento(CategoriaDoPrisma.Viga, 99, 0, 780, 1900, 1870, -500, 0)));
+            IReadOnlyList<Ponto> Tubo(params ShaftExistente[] aprovados)
+            {
+                var existentes = SemReservas(pedido);
+                existentes[0] = aprovados;
+                var estudo = new SessaoDeTransicoes().Planejar(pedido, existentes, null, 80, null, default).BuscarAlternativas(null, default);
+                return Assert.Single(Assert.Single(estudo.Aplicar(estudo.Alteracoes).Plano.Escolhidas).Simulacao.Eixos).Pontos;
+            }
+            var livre = Tubo();
+            var noMeio = ShaftAprovadoNoCaminhoTests.NoMeio(livre);
+            Assert.True(ShaftAprovadoNoCaminhoTests.Entra(livre, noMeio));
+            Assert.False(ShaftAprovadoNoCaminhoTests.Entra(Tubo(new ShaftExistente("SH-01", SituacaoDoShaft.Aprovado, noMeio.Contorno)), noMeio));
+        }
+
         [Theory]
         [InlineData(2900, 100, 2200, true)]
         [InlineData(2900, 0, 2200, true)]
