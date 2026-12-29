@@ -1639,6 +1639,11 @@ namespace TrichesMEP.Hidro.Tests
             Assert.False(caixa.IsVisible);
             Assert.False(ComDesvios());
 
+            // Depois que o shaft do tipo entrou, a linha não aceita mais a marca: a reserva dela vai pela transição.
+            janela.Chamar("AtualizarResultado", resultado.ComInseridos(new Dictionary<LocalAnalisado, string>
+                { [resultado.Locais[0]] = "SH-01" }), new LocalAnalisado[0]);
+            Assert.False(caixa.IsVisible);
+
             janela.Mostrar(resultado);
             janela.Estado.Mudou();
             janela.Chamar("MostrarEstado");

@@ -129,9 +129,10 @@ namespace TrichesMEP.Hidro.Janelas
         internal string MotivoParaNaoAnalisar => _ajustes.MotivoParaNaoAnalisar; // nulo quando dá para analisar
         /// <summary>Na ordem da análise.</summary>
         internal IReadOnlyList<LocalAnalisado> Marcados => _lista.Marcados;
-        /// <summary>As reservas do plano entram com os marcados. A escolha só vale quando o plano tem alguma por inserir.</summary>
+        /// <summary>As reservas do plano entram com os marcados. A escolha só vale quando alguma linha que aceita a marca tem uma.</summary>
         internal bool ComDesvios => TemDesvio && _comDesvios.IsChecked == true;
-        private bool TemDesvio => _resultado?.Plano?.Escolhidas.Any(o => o.Local.Verificacao.JaInserido == null) == true;
+        private bool TemDesvio => _resultado?.Plano != null && _resultado.Locais.Any(l => l.Verificacao.JaInserido == null &&
+            _resultado.Plano.Para(l) is OpcaoDeTransicao o && o.Local.Verificacao.JaInserido == null);
         internal LocalAnalisado LugarParaTransicao { get; private set; }
         internal IReadOnlyList<LocalAnalisado> GrupoParaTransicao { get; private set; }
         internal bool PlanejarTransicoes => _ajustes.PlanejarTransicoes;
