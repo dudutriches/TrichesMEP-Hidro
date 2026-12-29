@@ -157,12 +157,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public static string DasVigas(LocalAnalisado local) =>
             local.Vigas.Count == 0 ? "0" : $"{local.Vigas.Count}: {string.Join("; ", local.Vigas)}";
 
-        /// <summary>Um texto por linha, sem repetir: até onde a prumada desce, o que não foi conferido, os avisos do local e os da
-        /// análise.</summary>
+        /// <summary>Um texto por linha, sem repetir: até onde a prumada desce, o que falta para o shaft existir, o que não foi conferido, os
+        /// avisos do local e os da análise.</summary>
         public static string DasObservacoes(LocalAnalisado local, ResultadoDaAnalise resultado)
         {
             IEnumerable<string> textos =
                 resultado.Pendencias.Select(p => "Não conferido: " + p).Concat(local.Avisos).Concat(resultado.Avisos);
+            if (resultado.Classificacao(local) is ClassificacaoDeShaft classe) textos = textos.Prepend($"{classe.Titulo}: {classe.Fato}");
             if (local.Descida != null)
             {
                 string observacao = TextoDaDescida.Observacao(local.Descida);

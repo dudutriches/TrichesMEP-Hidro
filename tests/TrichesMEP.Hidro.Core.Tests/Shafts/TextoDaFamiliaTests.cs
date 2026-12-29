@@ -41,6 +41,18 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                     Resultado(local, new[] { "Nenhuma laje do piso lida." }, new[] { "Nenhuma viga lida.", "Redes diferentes." })));
         }
 
+        /// <summary>No plano do pavimento, quem abre a família vê o que falta sem voltar à análise.</summary>
+        [Fact]
+        public void AsObservacoesTrazemAClasseEOPiorFatoDepoisDoLugar()
+        {
+            var plano = ReservasProntasTests.Planejar(ReservasProntasTests.Pedido(ReservasProntasTests.Torre()));
+            var local = ReservasProntasTests.Origem(plano, "Chuveiro 1");
+            string[] linhas = TextoDeShafts.DasObservacoes(local, plano).Split(new[] { "\r\n" }, System.StringSplitOptions.None);
+            Assert.StartsWith("Sem rota: lugar de Chuveiro 1.", linhas[0]);
+            Assert.Equal("Falta conferir: Forro não lido no ponto crítico do desvio em Tipo 2. E mais 2.", linhas[1]);
+            Assert.Single(linhas, l => l.StartsWith("Falta conferir"));
+        }
+
         [Fact]
         public void SemPendenciaNemAvisoAsObservacoesFicamVazias()
         {
