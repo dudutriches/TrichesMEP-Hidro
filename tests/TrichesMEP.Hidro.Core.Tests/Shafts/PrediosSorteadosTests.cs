@@ -1,0 +1,104 @@
+using System.Collections.Generic;
+using System.Linq;
+using TrichesMEP.Hidro.Core.Geometria;
+using Xunit;
+using static TrichesMEP.Hidro.Core.Tests.Shafts.CicloDaInsercao;
+using static TrichesMEP.Hidro.Core.Tests.Shafts.PredioAnalisado;
+
+namespace TrichesMEP.Hidro.Core.Tests.Shafts
+{
+    /// <summary>Prédios inteiros, sempre os mesmos, conferidos por quem não usa a conta do produto. Para repetir uma queda, use a
+    /// semente que ela escreve: <c>PredioSorteado.Com(semente)</c> monta a mesma cena.</summary>
+    public sealed class PrediosSorteadosTests
+    {
+        public static IEnumerable<object[]> Sementes => PredioSorteado.Sementes.Select(s => new object[] { s });
+        /// <summary>Um prédio em cada quatro, para os testes que analisam o mesmo prédio muitas vezes. A suíte inteira precisa caber em
+        /// um minuto nos dois núcleos do CI.</summary>
+        public static IEnumerable<object[]> Algumas => Sementes.Where((_, i) => i % 4 == 0);
+
+        [Theory]
+        [MemberData(nameof(Sementes))]
+        public void OPlanoORefinoEABuscaDizemAVerdade(int semente)
+        {
+            var r = PredioAnalisado.Com(semente);
+            foreach (var (etapa, resultado, estudo) in new[] { ("plano", r.Plano, r.Estudo), ("refino", r.Refinado, r.Estudo),
+                ("busca", r.ComBusca, r.Busca) })
+            {
+                if (resultado == null) continue;
+                // No plano inicial as curvas ainda não foram montadas. A busca parte da montagem do refino.
+                string semMontagem = etapa == "plano" ? null : r.Estudo?.SemMontagem;
+                SemAchados(r.Predio, ConferenteDoTipo.Conferir(r.Predio, resultado)
+                    .Concat(ConferenteDoDesvio.Conferir(r.Predio, resultado, semMontagem))
+                    .Concat(ConferenteDaClasse.Conferir(resultado, estudo)).Select(a => $"{etapa}: {a}"));
+            }
+        }
+
+        [Fact]
+        public void OResultadoContinuaTaoBomQuantoOCombinado()
+        {
+            var antes = ReferenciaDosPredios.Combinado();
+            var agora = PredioSorteado.Sementes.SelectMany(s => ReferenciaDosPredios.De(PredioAnalisado.Com(s))).ToList();
+            if (agora.SequenceEqual(antes)) return;
+            var era = antes.Except(agora).ToList();
+            var ficou = agora.Except(antes).ToList();
+            var cenas = PredioSorteado.Sementes.Where(s => era.Concat(ficou).Any(l => l.StartsWith(s + " |")))
+                .Select(s => PredioSorteado.Com(s).Cena);
+            Assert.Fail("O resultado mudou:\n" + string.Join("\n", cenas.Concat(era.Select(l => "era   " + l))
+                .Concat(ficou.Select(l => "agora " + l))) +
+                "\nSe for para melhor, troque o arquivo do projeto por " + ReferenciaDosPredios.Gravar(agora));
+        }
+    }
+
+    /// <summary>O mesmo prédio, lido de outro jeito.</summary>
+    public sealed class PrediosSorteadosDeOutroJeitoTests
+    {
+        [Theory]
+        [MemberData(nameof(PrediosSorteadosTests.Algumas), MemberType = typeof(PrediosSorteadosTests))]
+        public void AnalisarDeNovoOuLerEmOutraOrdemDaOMesmoPlano(int semente)
+        {
+            var r = PredioAnalisado.Com(semente);
+            var primeiro = new RetratoDoResultado(r.Predio, r.Plano);
+            foreach (var outro in new[] { r.Predio, r.Predio.Embaralhado(semente + 1) })
+                SemAchados(outro, new RetratoDoResultado(outro, Planejar(outro)).Diferencas(primeiro, p => p));
+        }
+
+        // Só os lugares do tipo e até onde cada um desce. O traçado do desvio segue uma malha alinhada ao modelo e muda com o giro.
+        [Theory]
+        [MemberData(nameof(PrediosSorteadosTests.Sementes), MemberType = typeof(PrediosSorteadosTests))]
+        public void GirarOuEspelharNaoMudaOLugarNemADescida(int semente)
+        {
+            var predio = PredioSorteado.Com(semente);
+            var primeiro = new RetratoDoResultado(predio, SoOTipo(predio));
+            foreach (double graus in new[] { 37.0, 90, 180 })
+            {
+                var girado = predio.Girado(graus);
+                SemAchados(girado, new RetratoDoResultado(girado, SoOTipo(girado))
+                    .Diferencas(primeiro, p => PredioEmTorre.Girado(p, graus, default)));
+            }
+            var espelhado = predio.Espelhado();
+            SemAchados(espelhado, new RetratoDoResultado(espelhado, SoOTipo(espelhado))
+                .Diferencas(primeiro, p => new Ponto(-p.X, p.Y, 0), noEspelho: true));
+        }
+    }
+
+    /// <summary>Depois de inserir tudo, ninguém ganha outro shaft, e os desvios até as reservas continuam certos.</summary>
+    public sealed class PrediosSorteadosInseridosTests
+    {
+        [Theory]
+        [MemberData(nameof(PrediosSorteadosTests.Algumas), MemberType = typeof(PrediosSorteadosTests))]
+        public void ANovaAnaliseReconheceCadaShaft(int semente)
+        {
+            var r = PredioAnalisado.Com(semente);
+            var (noTipo, reservas) = Inserir(r.Refinado);
+            foreach (var agora in new[] { r.Predio, r.Predio.ComArquiteturaMovida(2), r.Predio.ComArquiteturaMovida(20),
+                r.Predio.ComPecaAMais() })
+            {
+                var segunda = Planejar(agora, noTipo, reservas);
+                var (refinada, estudo) = NaCena(agora, () => Refinar(segunda));
+                foreach (var (resultado, semMontagem) in new[] { (segunda, null), (refinada, estudo?.SemMontagem) })
+                    SemAchados(agora, Esquecidos(r.Predio, r.Refinado, agora, resultado, noTipo, reservas)
+                        .Concat(ConferenteDoDesvio.Conferir(agora, resultado, semMontagem)));
+            }
+        }
+    }
+}

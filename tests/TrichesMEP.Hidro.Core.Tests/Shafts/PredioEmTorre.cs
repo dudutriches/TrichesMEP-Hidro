@@ -84,14 +84,16 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Copia(torre => torre._areasSemTubo = _areasSemTubo.Append(area).ToList());
 
         /// <summary>O prédio inteiro, com cada ponto levado para outro lugar em planta: girado, deslocado ou os dois.</summary>
-        internal PredioEmTorre Movido(Func<Ponto, Ponto> mover)
+        /// <param name="quais">Só estes elementos, com as peças, as vagas e as áreas. Nulo leva todos.</param>
+        internal PredioEmTorre Movido(Func<Ponto, Ponto> mover, Func<Prisma, bool> quais = null)
         {
             RegiaoEmPlanta Mover(RegiaoEmPlanta regiao) => new RegiaoEmPlanta(regiao.Contorno.Select(mover).ToList(),
                 regiao.Furos.Select(furo => furo.Select(mover).ToList()).ToList());
             return Copia(torre =>
             {
-                torre._elementos = _elementos.Select(e => (e.Pavimento, new Prisma(e.Elemento.Referencia, e.Elemento.Categoria,
-                    Mover(e.Elemento.Regiao), e.Elemento.FundoMm, e.Elemento.TopoMm))).ToList();
+                torre._elementos = _elementos.Select(e => quais?.Invoke(e.Elemento) == false ? e : (e.Pavimento,
+                    new Prisma(e.Elemento.Referencia, e.Elemento.Categoria, Mover(e.Elemento.Regiao), e.Elemento.FundoMm,
+                        e.Elemento.TopoMm))).ToList();
                 torre._pecas = _pecas.Select(p => new PecaLida(p.Tipo, Mover(p.Corpo), p.FundoMm, p.TopoMm, p.Referencia,
                     p.Frente is Ponto frente ? new Ponto(mover(frente).X - mover(default).X,
                         mover(frente).Y - mover(default).Y, 0) : (Ponto?)null)).ToList();

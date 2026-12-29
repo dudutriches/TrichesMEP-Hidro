@@ -50,6 +50,19 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             }
         }
 
+        // A chegada fica 100 mm abaixo em 2,2 m. Conservar essa cota pediria uma queda de mais de 4%, e a de um grau é de 1,75%.
+        [Theory]
+        [InlineData(0)]
+        [InlineData(500)]
+        public void AQuedaNaoPassaDeUmGrauParaAlcancarACotaDaChegada(int recuo)
+        {
+            Ponto inicio = new Ponto(0, 0, Cota), fim = new Ponto(2200, 700, Cota - 100);
+            var opcoes = Opcoes(Original(1, inicio, new Ponto(1500, 0, Cota - 60), fim), inicio, fim, Face, Cota, recuo).ToList();
+            Assert.NotEmpty(opcoes);
+            Assert.All(opcoes, p => Assert.All(p.Zip(p.Skip(1), (a, b) => (a.Z - b.Z) / Distancia(a, b)),
+                queda => Assert.InRange(queda, 0.01 - 1e-9, Math.Tan(Math.PI / 180))));
+        }
+
         [Fact]
         public void ContornaObstaculoComMultiplasCurvasDeQuarentaECincoExatosNoEspaco()
         {

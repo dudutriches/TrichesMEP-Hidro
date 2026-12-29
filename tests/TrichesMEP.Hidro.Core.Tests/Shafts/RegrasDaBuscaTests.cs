@@ -1,0 +1,69 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using TrichesMEP.Hidro.Core.Geometria;
+using TrichesMEP.Hidro.Core.Shafts;
+using Xunit;
+using static TrichesMEP.Hidro.Core.Tests.Shafts.PredioEmTorre;
+
+namespace TrichesMEP.Hidro.Core.Tests.Shafts
+{
+    /// <summary>Uma cena por regra da busca de alternativas. A sala do Tipo 3 tem 9600 × 2400 mm, com uma viga sobre o aparelho. Só o
+    /// trecho sem viga recebe a reserva.</summary>
+    public sealed class RegrasDaBuscaTests
+    {
+        private static readonly Prisma[] Sala =
+        {
+            Laje(), Parede(11, 0, 0, 9900, 150), Parede(12, 0, 2550, 9900, 2700), Parede(13, 0, 150, 150, 2550),
+            Parede(14, 9750, 150, 9900, 2550), Elemento(CategoriaDoPrisma.PortaOuJanela, 20, 8900, 0, 9600, 150, 0, 2100)
+        };
+
+        private static Prisma Parede(int id, double x0, double y0, double x1, double y1, bool estrutural = false) =>
+            Elemento(estrutural ? CategoriaDoPrisma.ParedeEstrutural : CategoriaDoPrisma.ParedeLeve, id, x0, y0, x1, y1, 0, 2850);
+
+        private static Prisma Viga(int id, double x0, double y0, double x1, double y1) =>
+            Elemento(CategoriaDoPrisma.Viga, id, x0, y0, x1, y1, -500, 0);
+
+        private static List<LocalAnalisado> Buscar(PredioEmTorre torre)
+        {
+            var busca = RegrasDoDesvioTests.Planejar(torre).BuscarAlternativas(null, default);
+            return ConferenteDoTipo.Principais(busca.Aplicar(busca.Alteracoes)).ToList();
+        }
+
+        // O apartamento do outro lado da parede norte tem um chuveiro longe. A viga dele vai até o fim dado.
+        [Theory]
+        [InlineData(3000, true)]
+        [InlineData(3500, false)]
+        public void AOutraFaceDaParedeTambemRespeitaOAlcanceDoRamal(double fimDaViga, bool alcanca)
+        {
+            var torre = Padrao().So(Tipo3, Sala.Concat(new[] { Parede(31, 0, 5250, 9900, 5400), Parede(32, 0, 2700, 150, 5250),
+                    Parede(33, 9750, 2700, 9900, 5250), Viga(96, 0, 0, 9900, 2550), Viga(97, 0, 2550, fimDaViga, 5400) }).ToArray())
+                .Com(Tipo3, Peca(TipoDePeca.Tanque, 400, 2300, 600, 2500), Peca(TipoDePeca.Chuveiro, 8700, 4900, 8900, 5100, 90));
+            var tanque = Buscar(torre).Single(l => l.Lugar.Nome == "Serviço 1");
+            Assert.Equal(alcanca, tanque.Descida.Vencidos > 0);
+            if (alcanca) Assert.True(tanque.Local.Centro.Y > 2700);
+        }
+
+        [Fact]
+        public void DoisAparelhosPresosNaoRecebemOMesmoLugar()
+        {
+            var torre = Padrao().So(Tipo3, Sala.Concat(new[] { Viga(96, 0, 0, 2000, 2700), Viga(97, 2600, 0, 9900, 2700),
+                    Viga(98, 2000, 600, 2600, 2700) }).ToArray())
+                .Com(Tipo3, Peca(TipoDePeca.Tanque, 1200, 200, 1400, 400), Peca(TipoDePeca.Chuveiro, 1700, 2300, 1900, 2500, 90));
+            Assert.Single(Buscar(torre), l => l.Descida.Vencidos > 0);
+        }
+
+        // No Tipo 2, quatro paredes estruturais fecham o lugar da parede sul. A outra face livre é a da parede norte.
+        [Fact]
+        public void TentaASegundaFaceQuandoAPrimeiraNaoTemSaida()
+        {
+            var torre = Padrao().So(Tipo3, Sala.Concat(new[] { Viga(96, 0, 0, 2000, 2700), Viga(97, 2600, 0, 9900, 2700),
+                    Viga(98, 2000, 600, 2600, 2000) }).ToArray())
+                .Com(Tipo3, Peca(TipoDePeca.Tanque, 1200, 200, 1400, 400))
+                .Com(Tipo2, Viga(89, 1900, 0, 2700, 2700), Parede(61, 1900, -100, 2000, 800, true), Parede(62, 2600, -100, 2700, 800, true),
+                    Parede(63, 2000, 700, 2600, 800, true), Parede(64, 2000, -100, 2600, 0, true));
+            var tanque = Assert.Single(Buscar(torre));
+            Assert.True(tanque.Descida.Vencidos > 0 && tanque.Local.Centro.Y > 2000);
+        }
+    }
+}

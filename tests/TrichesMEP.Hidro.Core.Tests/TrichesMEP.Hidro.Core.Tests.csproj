@@ -4,6 +4,9 @@
     <RootNamespace>TrichesMEP.Hidro.Core.Tests</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Shafts\predios-sorteados.txt" LogicalName="predios-sorteados.txt" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\src\TrichesMEP.Hidro.Core\TrichesMEP.Hidro.Core.csproj" />
   </ItemGroup>
 </Project>
