@@ -102,8 +102,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>Por que nenhuma posição serviu. Nula quando há <see cref="Locais"/>. A da planta vale enquanto a planta for a mesma.</summary>
         internal string Causa { get; set; }
         internal string CausaDaPlanta { get; set; }
-        /// <summary>O código do shaft que está no único lugar que servia.</summary>
-        internal string Inserido { get; set; }
+        /// <summary>O shaft que está no único lugar que servia.</summary>
+        internal ShaftExistente Inserido { get; set; }
 
         // A geometria vertical e os impedimentos em planta independem da altura do forro.
         internal IReadOnlyList<(LocalDeShaft Local, VerificacaoDoLocal Verificacao, DescidaReta Descida)> Candidatos { get; set; }

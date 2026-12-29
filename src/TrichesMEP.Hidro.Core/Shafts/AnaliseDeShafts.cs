@@ -131,10 +131,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
             // O shaft que já está no modelo fica, mesmo com a montagem a conferir.
             bool planejar = gradesDoNivel != null && grupo?.NoModelo != true;
             var mantidos = ConferirMontagem(ordenados, pedido, grades, planejar, planejado, cancelar,
-                out bool tubosCruzados, out string inserido);
+                out bool tubosCruzados, out ShaftExistente inserido);
             if (grupo != null && mantidos.Count == 0)
             {
-                grupo.Causa = grupo.CausaDaPlanta ?? CausaSemProposta.DasPosicoes(ordenados, tubosCruzados, inserido);
+                grupo.Causa = grupo.CausaDaPlanta ?? CausaSemProposta.DasPosicoes(ordenados, tubosCruzados, inserido?.Codigo);
                 grupo.Inserido = inserido;
             }
             // As leituras dos dois pavimentos repetem o texto da mesma fonte: cada um sai uma vez só.
@@ -187,10 +187,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         private static List<LocalAnalisado> ConferirMontagem(IReadOnlyList<LocalAnalisado> ordenados, PedidoDeAnalise pedido,
             IReadOnlyDictionary<double, GradeDeRotas> grades, bool planejar, LocalDeShaft planejado, CancellationToken cancelar,
-            out bool tubosCruzados, out string inserido)
+            out bool tubosCruzados, out ShaftExistente inserido)
         {
             bool cruzam = false;
-            string noLugar = null;
+            ShaftExistente noLugar = null;
             if (planejado != null)
                 ordenados = ordenados.OrderByDescending(l => l.Viavel && l.Descida?.ChegaAoFim == true &&
                     l.Local.Coincide(planejado.Retangulo)).ToList();
@@ -203,7 +203,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 if (simulacao.TemInterferenciaInterna || simulacao.Eixos.Count != local.Trecho1.Count) return false;
                 if (local.Verificacao.JaInserido != null)
                 {
-                    noLugar ??= local.Verificacao.JaInserido;
+                    noLugar ??= pedido.Existentes.First(s => s.Situacao == SituacaoDoShaft.Sugerido && s.Codigo != null &&
+                        local.Local.Coincide(s.Retangulo));
                     return false;
                 }
                 local.Simulacao = simulacao;
