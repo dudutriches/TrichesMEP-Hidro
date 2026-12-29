@@ -39,9 +39,24 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 
         public static AlternativaSanitaria Propor(AlternativaSanitaria alternativa, double? topoAparelhosMm,
             IReadOnlyList<ColunaVentilacao> colunas, string sistemasComClasseSanitaria)
-            => Propor(alternativa, topoAparelhosMm, colunas, sistemasComClasseSanitaria, null);
+            => Propor(alternativa, topoAparelhosMm, colunas, sistemasComClasseSanitaria, new Dictionary<TrechoSanitario,int>());
 
+        // Com falta de queda, o ajuste de cota oferecido muda o lugar do tê e da alça. Ele só continua oferecido se o desenho refeito liga à
+        // coluna todas as esperas que este liga. As saídas da alça (SaidasDaAlca) partem do que sai daqui e não perdem ligação.
         private static AlternativaSanitaria Propor(AlternativaSanitaria alternativa, double? topoAparelhosMm,
+            IReadOnlyList<ColunaVentilacao> colunas, string sistemasComClasseSanitaria, Dictionary<TrechoSanitario,int> receptores)
+        {
+            var encaminhada = Ligar(alternativa, topoAparelhosMm, colunas, sistemasComClasseSanitaria, receptores);
+            if (alternativa.FaltaDeQueda == null || receptores.Count == 0) return encaminhada;
+            return encaminhada.ComQueda(alternativa.FaltaDeQueda.ConferirVentilacao(trechos =>
+            {
+                var comAjuste = new Dictionary<TrechoSanitario,int>();
+                Ligar(new AlternativaSanitaria(null, trechos, new List<string>()), topoAparelhosMm, colunas, null, comAjuste);
+                return receptores.Keys.All(espera => comAjuste.Keys.Any(e => e.PecaId == espera.PecaId));
+            }));
+        }
+
+        private static AlternativaSanitaria Ligar(AlternativaSanitaria alternativa, double? topoAparelhosMm,
             IReadOnlyList<ColunaVentilacao> colunas, string sistemasComClasseSanitaria, Dictionary<TrechoSanitario,int> receptores)
         {
             var trechos = alternativa.Trechos.ToList();
@@ -81,7 +96,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                             ocupadas.Add(altura);
                             ocupadas.Sort();
                             ligacoes[coluna.Id] = ocupadas;
-                            if (receptores != null) receptores.Add(espera.Trecho,coluna.Id);
+                            receptores.Add(espera.Trecho,coluna.Id);
                             propostas++;
                             ligada = true;
                             break;

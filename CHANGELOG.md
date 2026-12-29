@@ -7,6 +7,8 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 ### Alterado
 
 - Com outras peças de tubulação selecionadas, **Conectar**, **Conectar e Alinhar** e **Alinhar 3D** perguntam, antes de mover, se elas vão junto. Dá para mover só o elemento escolhido, mover também as outras ou cancelar. Quando o **Conectar** também oferece o giro, a pergunta é uma só. Antes, as outras peças giravam e andavam com o móvel sem aviso.
+- O **One Click Modelling** estuda as posições da caixa e do ralo ao mesmo tempo, em vários núcleos do processador, e a prévia aparece em bem menos tempo. As opções, a ordem e os avisos são os mesmos. Antes, uma posição esperava a outra.
+- Enquanto calcula, o **One Click Modelling** mostra uma janela com o andamento e o botão **Cancelar**, que também para o cálculo. Antes, o Revit ficava parado sem dizer nada.
 
 ### Corrigido
 
@@ -41,6 +43,17 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 - Nos **Estudos Preliminares**, sem o volume ou a quantidade do tanque ou do contentor, a situação é "Configuração com pendência", e o total e a sobra saem como não informados. Antes, a janela e os memoriais diziam que a capacidade era insuficiente, como se faltasse o volume todo.
 - Nos **Estudos Preliminares**, o ambiente com uso "Ignorar" não entra na conta nem é cobrado de revisão, com a linha incluída ou não, e o memorial o conta entre os excluídos. Antes, a consolidação passava, e o cálculo pedia "Revise o ambiente", o que deixava o estudo como preliminar.
 - Nos **Estudos Preliminares**, editar um campo e clicar em seguida em **Calcular estudo**, em **Adicionar tanque**, em **Usar contagem do modelo** ou numa caixa, como **Região Norte da ilha**, funciona no primeiro clique. Antes, ao sair do campo, a página se redesenhava com o mouse ainda apertado: o controle saía do lugar ou era trocado por outro, e era preciso clicar de novo. Agora a página só se redesenha depois do clique.
+- No **One Click Modelling**, quando falta queda até o coletor, o aviso só manda baixar o coletor ou subir a caixa se o cálculo refeito com a cota nova fechar, inclusive com a cozinha e a lavanderia da seleção. Quando um dos dois não serve, o aviso diz por quê. Antes, subir a caixa na medida pedida podia deixar a bacia sem os 200 mm de descida e apagar todas as opções.
+- O **One Click Modelling** diz qual peça não chega à caixa sifonada e quantos milímetros faltam. Também avisa quando o tubo escolhido como destino está quase plano. Antes, a recusa trazia uma lista geral do que conferir, e o tubo sem caimento passava sem aviso.
+- No **One Click Modelling**, o tubo que chega à caixa sifonada com mais de 5% de queda passa a descer com dois joelhos de 45° ou vai a outra entrada livre. Onde não cabe, o tubo fica como está, e a barra da prévia diz a peça, a declividade e quantos milímetros subir ou baixar a saída dela. Antes, o tubo chegava torto à boca da caixa, a quase 20%, sem aviso.
+- No **One Click Modelling**, a alça de ventilação que passa dentro de uma coluna só continua na lista quando nenhuma outra saída cabe, com a distância entre os eixos e o mínimo em **Pendências**. Antes, ela podia aparecer sem aviso.
+- O **One Click Modelling** aceita a coluna de ventilação com até 0,5 mm de desvio entre as pontas e a boca vertical a até 0,81° do prumo. Antes, um desvio que não se vê na tela tirava a coluna da busca ou apagava todas as opções.
+- No **One Click Modelling**, com a junção a 45° e o tê já medidos no projeto, a caixa sifonada vai à boca lateral da junção sempre que uma posição fecha a queda e o encaixe. Antes, o comando testava só algumas medidas de tubo e podia dar por impossível uma ligação que existe.
+- No **One Click Modelling**, ao clicar em um tubo de queda sem espera livre, a junção desce até caber em um trecho sem emenda, dentro do pavimento. Se não couber, a recusa diz o comprimento de tubo que falta e entre que alturas. Antes, uma emenda perto da altura pedida bastava para recusar.
+- Quando a cozinha ou a lavanderia da seleção tira opções do banheiro, o **One Click Modelling** diz em **Pendências** quantas saíram e por quê, inclusive quando saem todas, e acrescenta as rotas montadas junto com essas redes. Antes, as opções sumiam da lista sem explicação.
+- No **One Click Modelling**, a geometria de reserva de cada opção é sempre diferente da primeira. Antes, ela quase sempre era a mesma: quando a montagem falhava, o Revit repetia o mesmo ensaio antes de passar adiante.
+- O **One Click Modelling** lê uma vez só a arquitetura que está vinculada direto no projeto e também dentro de outro vínculo, no mesmo lugar. Antes, ela contava como dois ambientes, e as posições novas da caixa e do ralo sumiam da lista.
+- No **One Click Modelling**, a junção nova no tubo de queda só é oferecida depois que o cálculo confirma que o ramal chega a ela. O comando tenta a junção a 45°, descendo de 25 em 25 mm, e depois o tê, nos rumos em que o traçado sai das peças. Se o Revit não montar a junção a 45° na primeira altura, tenta de novo 1 DN abaixo antes de recusar. Antes, a junção apontava para o meio das peças, numa altura só, e o clique em um tubo de queda sem espera acabava em recusa.
 
 ## [1.0.5] - 2026-12-28
 

@@ -408,8 +408,11 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         [Theory]
         [InlineData(261.109,89.383,512.324,965.351,404.211,-12.4835,true)]
         [InlineData(239.455,90.651,445.060,945.094,404.586,-10.914,false)]
-        // 0,2 mm mais alto só cabe 145,8 mm de tubo da caixa: com a tomada a 2 DN, o corpo do tê passaria da face.
-        [InlineData(261.109,89.383,512.324,965.351,404.211,-12.2835,false)]
+        // 0,2 mm mais alto cabem de 156,65 a 158,27 mm de tubo da caixa. As sobras de amostra davam 145,8 mm, em que o corpo do tê da
+        // tomada passa da face, e 158,3 mm, que erra o encaixe por 0,03 mm: a rota existia e era dada como impossível.
+        [InlineData(261.109,89.383,512.324,965.351,404.211,-12.2835,true)]
+        // 0,25 mm mais alto não há lugar: no menor tubo em que o tê cabe, 156,65 mm, a queda só chega a 1,99%.
+        [InlineData(261.109,89.383,512.324,965.351,404.211,-12.2335,false)]
         // Bacia baixa: a junção de maior sobra põe a tomada da bacia a 196,5 mm, abaixo dos 2 DN; uma sobra menor a deixa
         // a 201,7 mm. A rota não pode sumir por causa da primeira candidata.
         [InlineData(221.109,129.383,374,965.351,404.211,-12.4835,true)]

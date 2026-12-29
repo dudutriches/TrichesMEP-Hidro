@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.Serialization;
+using System.Text.RegularExpressions;
 using TrichesMEP.Hidro.Core.Geometria;
 using Xunit;
 
@@ -46,6 +48,49 @@ namespace TrichesMEP.Hidro.Tests
             Assert.True(Dentro(14000,15000)); Assert.False(Dentro(12500,12500)); Assert.False(Dentro(9000,9000));
         }
 
+        // A mesma arquitetura, vinculada direto e dentro de outro vínculo, valeria por dois recintos no mesmo lugar, e a sessão ficaria sem posições.
+        [Fact]
+        public void AArquiteturaRepetidaNosVinculosELidaUmaVez()
+        {
+            string coletor = File.ReadAllText(Path.Combine(Repositorio.Raiz, "src", "TrichesMEP.Hidro", "Revit", "ModelagemHidrossanitaria",
+                "ColetorLayoutSanitario.cs"));
+            int Usos(string texto) => Regex.Matches(coletor, Regex.Escape(texto)).Count;
+            Assert.Equal(1, Usos("SemRepetidas(_fontes.Where(FonteAtiva), (a, b) => a.AlmostEqual(b))"));
+            Assert.Equal(1, Usos("_fontes.Where(FonteAtiva)"));
+            Assert.Equal(3, Usos("in FontesAtivas())"));
+
+            var tipo = Metodo("ColetorLayoutSanitario", "SemRepetidas").DeclaringType.GetNestedType("Fonte", BindingFlags.NonPublic);
+            FieldInfo Campo(string nome) => tipo.GetField(nome, BindingFlags.Instance | BindingFlags.NonPublic);
+            object Fonte(object pai, object doc, object posicao)
+            {
+                var fonte = Activator.CreateInstance(tipo, true);
+                Campo("Pai").SetValue(fonte, pai); Campo("Doc").SetValue(fonte, doc); Campo("ParaHost").SetValue(fonte, posicao);
+                return fonte;
+            }
+            // Sem o Revit aberto, só a identidade do documento e da posição importa. O documento nulo faz as vezes de outro arquivo.
+            object arquitetura = SemConstruir(Campo("Doc").FieldType), aqui = SemConstruir(Campo("ParaHost").FieldType), ali = SemConstruir(Campo("ParaHost").FieldType);
+            var host = Fonte(null, null, ali);
+            var estrutura = Fonte(host, null, aqui);
+            var aninhada = Fonte(estrutura, arquitetura, aqui);
+            var direta = Fonte(host, arquitetura, aqui);
+            var outraPosicao = Fonte(estrutura, arquitetura, ali);
+            var fontes = Array.CreateInstance(tipo, 5);
+            new[] { host, estrutura, aninhada, direta, outraPosicao }.CopyTo(fontes, 0);
+            var mesma = Delegate.CreateDelegate(typeof(Func<,,>).MakeGenericType(Campo("ParaHost").FieldType, Campo("ParaHost").FieldType, typeof(bool)),
+                typeof(object).GetMethod("ReferenceEquals"));
+            // A direta vale pela aninhada, mesmo lida depois. A cópia em outra posição e o outro arquivo no mesmo lugar continuam.
+            Assert.Equal(new[] { host, estrutura, direta, outraPosicao },
+                ((System.Collections.IEnumerable)Metodo("ColetorLayoutSanitario", "SemRepetidas").Invoke(null, new object[] { fontes, mesma })).Cast<object>());
+        }
+
+        // Não chamar a API nativa nos objetos sem documento aberto.
+        private static object SemConstruir(Type tipo)
+        {
+            var objeto = FormatterServices.GetUninitializedObject(tipo);
+            GC.SuppressFinalize(objeto);
+            return objeto;
+        }
+
         [Fact]
         public void ColetorLayoutSanitarioPercorreVinculosAninhadosSemQuebrarChaveDeParede()
         {
@@ -61,13 +106,7 @@ namespace TrichesMEP.Hidro.Tests
             var pai = Activator.CreateInstance(fonte, true);
             var filho = Activator.CreateInstance(fonte, true);
             FieldInfo Campo(string campo) => fonte.GetField(campo, interno);
-            // Só a identidade importa. Não chamar a API nativa nos objetos sem documento aberto.
-            object Identidade(string campo)
-            {
-                var objeto = FormatterServices.GetUninitializedObject(Campo(campo).FieldType);
-                GC.SuppressFinalize(objeto);
-                return objeto;
-            }
+            object Identidade(string campo) => SemConstruir(Campo(campo).FieldType);
             var doc = Identidade("Doc");
             Campo("Doc").SetValue(host, doc);
             bool Ciclo() => (bool)Metodo(nome, "JaNoCaminho").Invoke(null, new[] { pai, doc });

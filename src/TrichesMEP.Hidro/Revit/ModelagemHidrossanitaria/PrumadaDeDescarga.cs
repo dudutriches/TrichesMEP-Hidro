@@ -60,9 +60,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             {
                 double? piso = zNivel-altura/2;
                 if (Nivel(doc,e)?.Id != nivel.Id) return piso;
-                double zInstalacao = origens.Min(p => p.SaidaMm.Z/Mm -
-                    Math.Sqrt(Math.Pow(p.SaidaMm.X/Mm-pos.X,2)+Math.Pow(p.SaidaMm.Y/Mm-pos.Y,2)) *
-                    DeclividadeRamal.MinimoUsual(dn)/100) - 2*dn/Mm;
+                double zInstalacao = (origens.Min(p => EntradaNaPrumada.ChegadaMm(p,pos.EmMm(),dn)) - 2*dn)/Mm;
                 return Math.Min(piso ?? zInstalacao,zInstalacao);
             }
             var entradas = new Dictionary<(int,int),DestinoSanitario>();
@@ -80,11 +78,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 if (dn+0.5 < dnMinimo || !cotaInferior.HasValue || c.Origin.Z < cotaInferior.Value-0.001/Mm) return;
                 // Queda geométrica mínima até esta boca. O planejador e o ensaio de famílias
                 // verificam a queda ao longo do traçado real com bolsas, desvios e reduções.
-                double minimo = DeclividadeRamal.MinimoUsual(dn)/100;
-                if (origens.Any(p => p.SaidaMm.Z-ponto.Z+0.001 <
-                    Math.Sqrt(Math.Pow(p.SaidaMm.X-ponto.X,2)+Math.Pow(p.SaidaMm.Y-ponto.Y,2))*minimo)) return;
+                if (origens.Any(p => EntradaNaPrumada.ChegadaMm(p,ponto,dn)+0.001 < ponto.Z)) return;
                 entradas[(c.Owner.Id.IntegerValue,c.Id)] = new DestinoSanitario(c.Owner.Id.IntegerValue,c.Id,rede.Value,ponto,
-                    c.CoordinateSystem.BasisZ.Normalize().SemUnidade(),dn);
+                    c.CoordinateSystem.BasisZ.Normalize().SemUnidade(),dn){BocaDeTubo=c.Owner is Pipe};
             }
             void SeguirEspera(Connector boca)
             {
@@ -132,7 +128,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 .ThenByDescending(d => d.PontoMm.Z).ThenBy(d => d.ElementoId).ThenBy(d => d.ConectorId).ToArray();
             if (opcoes.Length == 0)
             {
-                var proposta = DerivacaoNaPrumada.Ensaiar(doc,segmentos,origens,rede.Value,dnMinimo,
+                var proposta = DerivacaoNaPrumada.Ensaiar(doc,segmentos,pecas,rede.Value,dnMinimo,
                     LimiteDoPavimento,clique,out string motivo);
                 if (proposta != null) return proposta;
                 throw new ArgumentException($"A prumada {coluna.Id} não ofereceu entrada compatível em {nivel.Name}, DN {dnMinimo:0}. {motivo} Indique uma espera desta coluna ou instale uma derivação no pavimento.");

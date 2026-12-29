@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using System.Linq;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Plumbing;
+using TrichesMEP.Hidro.Core.FerramentasMep;
 using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
+using TrichesMEP.Hidro.Janelas;
 
 namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 {
@@ -16,7 +18,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         internal static IReadOnlyList<ImplantacaoSanitaria> NoModelo(Document doc, IReadOnlyList<PecaSanitaria> pecas,
             ContextoImplantacao contexto)
         {
-            var cenarios = GeradorImplantacoes.Gerar(pecas, contexto);
+            var cenarios = ProgressoOperacao.Calcular("TrichesMEP Hidro — One Click Modelling",
+                "Calculando os traçados de cada posição das peças…", cancelar => GeradorImplantacoes.Gerar(pecas, contexto, cancelar));
             var reservas = cenarios.Where(c => c.ReservaDeMontagem != null).Select(c => c.ReservaDeMontagem).ToArray();
             var redes = Ventilar(doc, pecas.Select(p => p.Id), cenarios.Concat(reservas).Select(c => c.Rede).ToList());
             return CombinarCenariosVentilados(cenarios, reservas, redes);
@@ -84,7 +87,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     if (!((tubo.Location as LocationCurve)?.Curve is Line linha)) continue;
                     var a = linha.GetEndPoint(0).EmMm();
                     var b = linha.GetEndPoint(1).EmMm();
-                    if (Math.Abs(a.X - b.X) > Medida.Epsilon || Math.Abs(a.Y - b.Y) > Medida.Epsilon) continue;
+                    if (!PlanoInspecao.EhColuna(a, b)) continue;
                     if (!classeVent) { sistemasComClasseSanitaria.Add(sistema.Name); continue; }
                     var baseMm = a.Z < b.Z ? a : b;
                     colunas.Add(new ColunaVentilacao(tubo.Id.IntegerValue, baseMm, Math.Max(a.Z, b.Z), tubo.Diameter * Medida.MmPorPe));

@@ -496,6 +496,8 @@ TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.AlternativaRamal method public sp
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.AlternativaRamal method public special System.String get_Nome()
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.AlternativaRamal method public special TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.RotaRamal get_Rota()
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.AlternativaRamal type sealed extends System.Object
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.AlternativaSanitaria method public System.Collections.Generic.IReadOnlyList`1[System.String] PendenciasComFolgaDeViga(System.Nullable`1[System.Double] folgaMm)
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.AlternativaSanitaria method public special System.Collections.Generic.IReadOnlyList`1[System.String] get_AvisosDeTuboIngreme()
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.AlternativaSanitaria method public special System.Collections.Generic.IReadOnlyList`1[System.String] get_Pendencias()
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.AlternativaSanitaria method public special System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.DestinoSanitario] get_DestinosAtendidos()
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.AlternativaSanitaria method public special System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.DestinoSanitario] get_DestinosSelecionados()
@@ -504,6 +506,7 @@ TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.AlternativaSanitaria method publi
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.AlternativaSanitaria method public special System.String get_AvisoDeQueda()
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.AlternativaSanitaria method public special System.String get_Nome()
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.AlternativaSanitaria method public special TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.DestinoSanitario get_DestinoSemQueda()
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.AlternativaSanitaria method public special TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.FaltaDeQueda get_FaltaDeQueda()
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.AlternativaSanitaria type sealed extends System.Object
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.AmbienteImplantacao method public .ctor(System.String id, System.Collections.Generic.IReadOnlyList`1[System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Geometria.Ponto]] contornosMm, System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.ParedeImplantacao] paredes)
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.AmbienteImplantacao method public special System.Boolean get_BoxConfirmado()
@@ -590,10 +593,12 @@ TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.DestinoRamal method public static
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.DestinoRamal method public static TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.DestinoRamal DoContraEscoamento(TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TracadoContraEscoamento contra)
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.DestinoRamal type sealed extends System.Object
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.DestinoSanitario method public .ctor(System.Int32 elementoId, System.Int32 conectorId, TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TipoTrechoSanitario rede, TrichesMEP.Hidro.Core.Geometria.Ponto pontoMm, TrichesMEP.Hidro.Core.Geometria.Ponto direcaoExterna, System.Double dnMm)
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.DestinoSanitario method public special System.Boolean get_BocaDeTubo()
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.DestinoSanitario method public special System.Double get_DnMm()
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.DestinoSanitario method public special System.Int32 get_ConectorId()
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.DestinoSanitario method public special System.Int32 get_ElementoId()
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.DestinoSanitario method public special System.Nullable`1[System.Double] get_RecuoCurva45Mm()
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.DestinoSanitario method public special System.Void set_BocaDeTubo(System.Boolean value)
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.DestinoSanitario method public special System.Void set_PerfilLateral(TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.PerfilJuncaoLateral value)
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.DestinoSanitario method public special System.Void set_RecuoCurva45Mm(System.Nullable`1[System.Double] value)
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.DestinoSanitario method public special TrichesMEP.Hidro.Core.Geometria.Ponto get_DirecaoExterna()
@@ -614,6 +619,10 @@ TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.EntradaCaixaSanitaria method publ
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.EntradaCaixaSanitaria method public special System.Void set_FontesLigadas(System.Collections.Generic.IReadOnlyList`1[System.Int32] value)
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.EntradaCaixaSanitaria method public special TrichesMEP.Hidro.Core.Geometria.Ponto get_PontoMm()
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.EntradaCaixaSanitaria type sealed extends System.Object
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.EntradaNaPrumada method public static System.Collections.Generic.IReadOnlyList`1[System.ValueTuple`2[TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TrechoDaPrumada,System.Double]] Alturas(System.Collections.Generic.IReadOnlyCollection`1[TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TrechoDaPrumada] trechos, System.Collections.Generic.IReadOnlyCollection`1[TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.PecaSanitaria] pecas, System.Double dnMm, out System.String& motivo)
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.EntradaNaPrumada method public static System.Double ChegadaMm(TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.PecaSanitaria peca, TrichesMEP.Hidro.Core.Geometria.Ponto pontoMm, System.Double dnMm)
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.EntradaNaPrumada method public static TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.DestinoSanitario Procurar(System.Collections.Generic.IReadOnlyCollection`1[TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TrechoDaPrumada] trechos, System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.PecaSanitaria] pecas, TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TipoTrechoSanitario rede, System.Double dnMm, System.Func`4[TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TrechoDaPrumada,System.Double,TrichesMEP.Hidro.Core.Geometria.Ponto,System.ValueTuple`2[TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.DestinoSanitario,System.String]] ensaiar, out System.String& motivo)
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.EntradaNaPrumada type abstract sealed extends System.Object
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.EntradaTracadoRamal field public static System.Int32 BotaoDireito = 2
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.EntradaTracadoRamal field public static System.Int32 BotaoEsquerdo = 1
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.EntradaTracadoRamal field public static System.Int32 Enter = 13
@@ -657,6 +666,15 @@ TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.EstadoTracadoRamal type sealed ex
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.FaixaRamal method public static System.Collections.Generic.IReadOnlyList`1[System.ValueTuple`2[System.Boolean,TrichesMEP.Hidro.Core.Geometria.Ponto[]]] Pecas(System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Geometria.Ponto] eixo, System.Double largura, System.Nullable`1[System.Double] alcanceCurva = null)
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.FaixaRamal method public static TrichesMEP.Hidro.Core.Geometria.Ponto[] Contorno(System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Geometria.Ponto] eixo, System.Double largura)
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.FaixaRamal type abstract sealed extends System.Object
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.FaltaDeQueda method public System.String AvisoComFolgaDeViga(System.Nullable`1[System.Double] folgaMm)
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.FaltaDeQueda method public special System.Boolean get_BaixarColetorResolve()
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.FaltaDeQueda method public special System.Boolean get_SubirCaixaResolve()
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.FaltaDeQueda method public special System.Double get_AjusteMm()
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.FaltaDeQueda method public special System.Double get_FaltaMm()
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.FaltaDeQueda method public special System.String get_AConfirmar()
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.FaltaDeQueda method public special System.String get_Aviso()
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.FaltaDeQueda method public special TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.DestinoSanitario get_Destino()
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.FaltaDeQueda type sealed extends System.Object
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.FormaRota field public System.Int32 value__
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.FormaRota field public static TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.FormaRota Reto = 2
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.FormaRota field public static TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.FormaRota SegueEVira = 0
@@ -689,6 +707,7 @@ TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.GeometriaPecaImplantacao method p
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.GeometriaPecaImplantacao method public special TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TipoPecaSanitaria get_Tipo()
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.GeometriaPecaImplantacao type sealed extends System.Object
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.GeradorImplantacoes method public static System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.ImplantacaoSanitaria] Gerar(System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.PecaSanitaria] pecas, TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.ContextoImplantacao contexto)
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.GeradorImplantacoes method public static System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.ImplantacaoSanitaria] Gerar(System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.PecaSanitaria] pecas, TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.ContextoImplantacao contexto, System.Threading.CancellationToken cancelar)
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.GeradorImplantacoes type abstract sealed extends System.Object
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.ImplantacaoSanitaria method public System.Double ComprimentoDaRedeMm(TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TipoTrechoSanitario tipo)
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.ImplantacaoSanitaria method public TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.ImplantacaoSanitaria ComRede(TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.AlternativaSanitaria rede)
@@ -1014,6 +1033,15 @@ TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TracadoRamal method public static
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TracadoRamal method public static TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.AlternativaRamal AteACota(TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.AlternativaRamal alternativa, System.Double cotaDestinoMm, System.Double comprimentoMinimoMm)
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TracadoRamal method public static TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.RotaRamal RotaDeEnsaio(TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.SaidaRamal saida)
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TracadoRamal type abstract sealed extends System.Object
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TrechoDaPrumada method public .ctor(System.Int32 elementoId, TrichesMEP.Hidro.Core.Geometria.Ponto baseMm, System.Double topoMm, System.Double dnMm, System.Double zMinimoMm, System.Double distanciaDoCliqueMm, System.Boolean livre)
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TrechoDaPrumada method public special System.Boolean get_Livre()
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TrechoDaPrumada method public special System.Double get_DistanciaDoCliqueMm()
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TrechoDaPrumada method public special System.Double get_DnMm()
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TrechoDaPrumada method public special System.Double get_TopoMm()
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TrechoDaPrumada method public special System.Double get_ZMinimoMm()
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TrechoDaPrumada method public special System.Int32 get_ElementoId()
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TrechoDaPrumada method public special TrichesMEP.Hidro.Core.Geometria.Ponto get_BaseMm()
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TrechoDaPrumada type sealed extends System.Object
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TrechoPrincipalRamal method public .ctor(System.Int32 tuboId, TrichesMEP.Hidro.Core.Geometria.Ponto inicioMm, TrichesMEP.Hidro.Core.Geometria.Ponto fimMm, System.Double diametroMm, System.Int32 sistemaId)
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TrechoPrincipalRamal method public TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.DerivacaoRamal Projetar(System.Double xMm, System.Double yMm, System.Double margemMm)
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TrechoPrincipalRamal method public special System.Double get_DeclividadePercentual()

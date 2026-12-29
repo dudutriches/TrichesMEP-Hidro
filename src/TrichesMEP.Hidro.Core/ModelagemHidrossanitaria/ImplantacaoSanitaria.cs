@@ -85,18 +85,16 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             Ponto relativo = Girar(new Ponto(p.X - CentroOriginalMm.X, p.Y - CentroOriginalMm.Y, p.Z - CentroOriginalMm.Z));
             return new Ponto(CentroPropostoMm.X + relativo.X, CentroPropostoMm.Y + relativo.Y, CentroPropostoMm.Z + relativo.Z);
         }
-        internal PecaSanitaria Transformar(PecaSanitaria p)
+        internal PecaSanitaria Transformar(PecaSanitaria p) => Movida ? NaPosicaoProposta(p) : p;
+        // A peça com as bocas na posição proposta, também quando só a cota muda.
+        internal PecaSanitaria NaPosicaoProposta(PecaSanitaria p) => new PecaSanitaria(p.Id, p.Tipo, Transformar(p.SaidaMm), p.DnMm)
         {
-            if (!Movida) return p;
-            return new PecaSanitaria(p.Id, p.Tipo, Transformar(p.SaidaMm), p.DnMm)
-            {
-                DirecaoSaida = p.DirecaoSaida.HasValue ? Girar(p.DirecaoSaida.Value) : (Ponto?)null,
-                UhcInformada = p.UhcInformada, DiametroCorpoMm = p.DiametroCorpoMm, FechoHidricoMm = p.FechoHidricoMm,
-                UnidadeAutonoma = p.UnidadeAutonoma, GiroDeCaixaBloqueado = p.GiroDeCaixaBloqueado,
-                Entradas = (p.Entradas ?? Array.Empty<EntradaCaixaSanitaria>()).Select(e => new EntradaCaixaSanitaria(Transformar(e.PontoMm), e.DnMm)
-                    { Direcao = e.Direcao.HasValue ? Girar(e.Direcao.Value) : (Ponto?)null, FontesLigadas = e.FontesLigadas }).ToArray()
-            };
-        }
+            DirecaoSaida = p.DirecaoSaida.HasValue ? Girar(p.DirecaoSaida.Value) : (Ponto?)null,
+            UhcInformada = p.UhcInformada, DiametroCorpoMm = p.DiametroCorpoMm, FechoHidricoMm = p.FechoHidricoMm,
+            UnidadeAutonoma = p.UnidadeAutonoma, GiroDeCaixaBloqueado = p.GiroDeCaixaBloqueado,
+            Entradas = (p.Entradas ?? Array.Empty<EntradaCaixaSanitaria>()).Select(e => new EntradaCaixaSanitaria(Transformar(e.PontoMm), e.DnMm)
+                { Direcao = e.Direcao.HasValue ? Girar(e.Direcao.Value) : (Ponto?)null, FontesLigadas = e.FontesLigadas }).ToArray()
+        };
     }
 
     public sealed class ImplantacaoSanitaria

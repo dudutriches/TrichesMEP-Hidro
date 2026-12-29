@@ -114,7 +114,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 Math.Abs(p.DirecaoSaida.Value.Z)<0.03);
             if (caixa==null) yield break;
             var principal=grupo.First(p=>p!=caixa);
-            if (principal.Tipo!=TipoPecaSanitaria.Bacia || !(principal.DirecaoSaida?.Z < -0.999999)) yield break;
+            if (principal.Tipo!=TipoPecaSanitaria.Bacia || !principal.SaidaVertical) yield break;
             var b=principal.SaidaMm; var c=caixa.SaidaMm;
             var db=DnRamal(cargas[principal],Diametro(principal)); var dc=DnRamal(cargas[caixa],Diametro(caixa));
             int dnColetor=DnRamal(cargas[principal]+cargas[caixa],Math.Max(db,dc));
@@ -225,7 +225,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             var n=eixoDeAproximacao ?? destino.DirecaoExterna;
             if(antecipar && (n.Z>0.1 || Medida.Horizontal(caixa.SaidaMm,destino.PontoMm)*qb/100 >
                 caixa.SaidaMm.Z-destino.PontoMm.Z)) yield break;
-            if(n.Z>0.999999)
+            if(n.Z>=TracadoRamal.CossenoDeAlinhamento)
             {
                 // Uma boca vertical aceita a queda vinda de qualquer azimute. O último
                 // cotovelo fica acima da boca e o ramal comum ainda precisa alcançá-lo.
@@ -282,7 +282,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 if(qCaixa<qc || Math.Abs(Math.Atan(qCaixa/100)-Math.Atan(q))>TracadoRamal.LimiteDeAlinhamentoGraus*Math.PI/180) yield break;
                 var curva=Avancar(caixa.SaidaMm,c.X,c.Y,inicial,qCaixa);
                 var reducao=Avancar(curva,u.X,u.Y,braco,qCaixa);
-                double inclinada=Math.Tan(Math.PI/4+Math.Atan(q));
+                double inclinada=LigacaoCaixaSanitaria.InclinacaoA45(q);
                 var tomadoC=Avancar(curva,u.X,u.Y,.42*braco,qCaixa);
                 double nipleVertical=.4*db;
                 double avancar=(b.Z-nipleVertical-destino.PontoMm.Z-ateBacia*q)/(inclinada-q);

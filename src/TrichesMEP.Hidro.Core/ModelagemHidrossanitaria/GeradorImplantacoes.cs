@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using TrichesMEP.Hidro.Core.Geometria;
 using static TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.ContornoImplantacao;
 
@@ -20,7 +22,11 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 .SelectMany(i => ordenar(porPosicao.Where(g => i < g.Length).Select(g => g[i])));
         }
 
-        public static IReadOnlyList<ImplantacaoSanitaria> Gerar(IReadOnlyList<PecaSanitaria> pecas, ContextoImplantacao contexto)
+        public static IReadOnlyList<ImplantacaoSanitaria> Gerar(IReadOnlyList<PecaSanitaria> pecas, ContextoImplantacao contexto) =>
+            Gerar(pecas, contexto, CancellationToken.None);
+
+        /// <summary>Cancelar interrompe também os estudos em andamento: com muitos núcleos, nenhum fica na fila.</summary>
+        public static IReadOnlyList<ImplantacaoSanitaria> Gerar(IReadOnlyList<PecaSanitaria> pecas, ContextoImplantacao contexto, CancellationToken cancelar)
         {
             if (pecas == null || pecas.Count < 2 || pecas.Any(p => p == null) || pecas.Select(p => p.Id).Distinct().Count() != pecas.Count)
                 throw new ArgumentException("Selecione duas ou mais peças de esgoto distintas para o estudo.");
@@ -56,8 +62,11 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 avisos.Add("A seleção não contém caixa sifonada ou ralo linear móvel com referência espacial para comparar posições.");
             var result = new List<ImplantacaoSanitaria>();
             var cenarios = new List<Dictionary<int, PosicaoPecaImplantacao>>();
+            // Cada posição é um estudo à parte: todas são calculadas em paralelo, e as opções e os avisos entram na ordem dos passos.
+            var estudos = new List<(Dictionary<int, PosicaoPecaImplantacao> Mudancas, Task<IReadOnlyList<AlternativaSanitaria>> Redes)>();
+            var passos = new List<Action>();
             // A implantação atual permanece disponível mesmo quando faltam ambiente, referências ou dimensões.
-            Avaliar("Implantação atual", new Dictionary<int, PosicaoPecaImplantacao>());
+            Estudar("Implantação atual", new Dictionary<int, PosicaoPecaImplantacao>());
             foreach (var lados in Distribuicoes(caixas))
             foreach (bool moverRalo in ralos.Count > 0 ? new[] { false, true } : new[] { false })
             foreach (double giro in Giros(lados))
@@ -98,28 +107,12 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                             propostas[g.Id] = PosicionarRalo(g, chuveiro, ambiente);
                         }
                     if (propostas.Values.All(p => !p.Movida)) continue;
-                    foreach (var p in propostas.Values.Where(p => p.Movida))
-                    {
-                        var g = geometria.First(x => x.Id == p.Id);
-                        if (!Cabe(ambientes[g.AmbienteId], p.ContornoPropostoMm))
-                            throw new ArgumentException($"O contorno da peça {p.Id} alcança o limite ou uma abertura do ambiente.");
-                        foreach (var outra in geometria.Where(x => x.Id != p.Id && x.AmbienteId == g.AmbienteId))
-                        {
-                            var vizinha = propostas.TryGetValue(outra.Id, out var movida) ? movida : originais[outra.Id];
-                            if (!Valido(vizinha.ContornoPropostoMm))
-                            {
-                                // Chuveiro de parede é referência aérea. Demais corpos desconhecidos podem ocupar o piso.
-                                if (outra.Tipo == TipoPecaSanitaria.Chuveiro) continue;
-                                throw new ArgumentException($"Peça {outra.Id}: falta o contorno para excluir sobreposição.");
-                            }
-                            if (Sobrepoe(p.ContornoPropostoMm, vizinha.ContornoPropostoMm))
-                                throw new ArgumentException($"Os contornos das peças {p.Id} e {outra.Id} se sobrepõem.");
-                        }
-                    }
-                    Avaliar(nome, propostas);
+                    ConferirContornos(propostas, geometria, ambientes, originais);
+                    Estudar(nome, propostas);
                 }
-                catch (ArgumentException e) { if (giro==0) avisos.Add(nome + " — " + e.Message); }
+                catch (ArgumentException e) { if (giro==0) passos.Add(() => avisos.Add(nome + " — " + e.Message)); }
             }
+            foreach (var passo in passos) passo();
             if (result.Count == 0)
             {
                 var mensagens=avisos.Distinct();
@@ -147,10 +140,10 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                         var propostas=PlanejadorSanitario.RamaisDeEntrada(a.Cenario);
                         return entradas.Count==propostas.Count && entradas.All(e=>propostas.TryGetValue(e.Key,out var p) &&
                             p.Curvas<=e.Value.Curvas && p.Comprimento<=e.Value.Comprimento+0.1);
-                    }).OrderBy(a=>a.Cenario.Rede.Preferencia).ThenBy(a=>a.Drenagem).ThenBy(a=>a.Custo).ThenBy(a=>a.Giro).Take(2).ToArray();
+                    }).OrderBy(a=>a.Cenario.Rede.Preferencia).ThenBy(a=>a.Drenagem).ThenBy(a=>a.Custo).ThenBy(a=>a.Giro).ToArray();
                     var melhor = montagens[0];
                     return new { melhor.Cenario, melhor.Custo, melhor.Drenagem, melhor.Giro,
-                        Reserva = montagens.Length > 1 ? montagens[1].Cenario : null };
+                        Reserva = montagens.FirstOrDefault(a=>!MesmaGeometria(a.Cenario, melhor.Cenario))?.Cenario };
                 }).ToArray();
             var ordenados = escolhidos.GroupBy(a=>a.Cenario.Rede.GrupoDeEscolha).OrderBy(grupo=>grupo.Key).SelectMany(grupo=>
                 AlternarPosicoes(grupo,a=>a.Cenario.Nome,
@@ -167,16 +160,25 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 foreach(int graus in new[]{45,-45,90,-90,135,-135,180}) yield return graus*Math.PI/180;
             }
 
-            void Avaliar(string nome, Dictionary<int, PosicaoPecaImplantacao> propostas)
+            void Estudar(string nome, Dictionary<int, PosicaoPecaImplantacao> propostas)
             {
                 var poses = geometria.Where(g => selecionadas.Contains(g.Id) || g.Tipo == TipoPecaSanitaria.Chuveiro)
                     .OrderBy(g => g.Id).Select(g => propostas.TryGetValue(g.Id, out var p) ? p : originais[g.Id]).ToArray();
                 var mudancas = poses.Where(p => p.Movida).ToDictionary(p => p.Id);
-                if (cenarios.Any(c => c.Count == mudancas.Count && mudancas.All(m => c.TryGetValue(m.Key, out var p) &&
-                    Medida.Horizontal(p.CentroPropostoMm, m.Value.CentroPropostoMm) < 1 && Math.Abs(p.RotacaoGraus - m.Value.RotacaoGraus) < 0.1))) return;
                 var projetadas = pecas.Select(p => propostas.TryGetValue(p.Id, out var posicao) ? posicao.Transformar(p) : p).ToArray();
+                // A caixa com entradas ligadas não gira: os oito giros dão a mesma posição, e um estudo serve a todos.
+                var redes = estudos.FirstOrDefault(e => MesmaPosicao(e.Mudancas, mudancas, 0, 0)).Redes;
+                if (redes == null)
+                    estudos.Add((mudancas, redes = Task.Run(() => PlanejadorSanitario.GerarComRumoResolvido(projetadas, contexto.Destinos, rumo, cancelar), cancelar)));
+                passos.Add(() => Registrar(nome, poses, mudancas, projetadas, redes));
+            }
+
+            void Registrar(string nome, PosicaoPecaImplantacao[] poses, Dictionary<int, PosicaoPecaImplantacao> mudancas,
+                PecaSanitaria[] projetadas, Task<IReadOnlyList<AlternativaSanitaria>> estudo)
+            {
+                if (cenarios.Any(c => MesmaPosicao(c, mudancas, 1, 0.1))) return;
                 IReadOnlyList<AlternativaSanitaria> redes;
-                try { redes = PlanejadorSanitario.GerarComRumoResolvido(projetadas, contexto.Destinos, rumo); }
+                try { redes = estudo.GetAwaiter().GetResult(); }
                 catch (ArgumentException e) { avisos.Add(nome + " — " + e.Message); return; }
                 cenarios.Add(mudancas);
                 var criterios = new List<string>();
@@ -192,6 +194,45 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     result.Add(new ImplantacaoSanitaria(nome + " · " + rede.Nome, rede, projetadas, poses, criterios));
             }
         }
+
+        // A peça movida precisa caber no ambiente e não encostar nas vizinhas.
+        private static void ConferirContornos(Dictionary<int, PosicaoPecaImplantacao> propostas, List<GeometriaPecaImplantacao> geometria,
+            Dictionary<string, AmbienteImplantacao> ambientes, Dictionary<int, PosicaoPecaImplantacao> originais)
+        {
+            foreach (var p in propostas.Values.Where(p => p.Movida))
+            {
+                var g = geometria.First(x => x.Id == p.Id);
+                if (!Cabe(ambientes[g.AmbienteId], p.ContornoPropostoMm))
+                    throw new ArgumentException($"O contorno da peça {p.Id} alcança o limite ou uma abertura do ambiente.");
+                foreach (var outra in geometria.Where(x => x.Id != p.Id && x.AmbienteId == g.AmbienteId))
+                {
+                    var vizinha = propostas.TryGetValue(outra.Id, out var movida) ? movida : originais[outra.Id];
+                    if (!Valido(vizinha.ContornoPropostoMm))
+                    {
+                        // Chuveiro de parede é referência aérea. Demais corpos desconhecidos podem ocupar o piso.
+                        if (outra.Tipo == TipoPecaSanitaria.Chuveiro) continue;
+                        throw new ArgumentException($"Peça {outra.Id}: falta o contorno para excluir sobreposição.");
+                    }
+                    if (Sobrepoe(p.ContornoPropostoMm, vizinha.ContornoPropostoMm))
+                        throw new ArgumentException($"Os contornos das peças {p.Id} e {outra.Id} se sobrepõem.");
+                }
+            }
+        }
+
+        private static bool MesmaPosicao(Dictionary<int, PosicaoPecaImplantacao> a, Dictionary<int, PosicaoPecaImplantacao> b,
+            double toleranciaMm, double toleranciaGraus) =>
+            a.Count == b.Count && b.All(m => a.TryGetValue(m.Key, out var p) &&
+                Dentro(Medida.Horizontal(p.CentroPropostoMm, m.Value.CentroPropostoMm), toleranciaMm) &&
+                Dentro(Math.Abs(p.RotacaoGraus - m.Value.RotacaoGraus), toleranciaGraus));
+
+        // Tolerância zero pede igualdade. As demais ficam abertas no limite.
+        private static bool Dentro(double diferenca, double tolerancia) => tolerancia == 0 ? diferenca == 0 : diferenca < tolerancia;
+
+        // O planejador repete a mesma rede em mais de uma tentativa. A reserva tem de ser outra geometria.
+        private static bool MesmaGeometria(ImplantacaoSanitaria a, ImplantacaoSanitaria b) =>
+            ReferenceEquals(a.Posicoes, b.Posicoes) && a.Rede.Trechos.Count == b.Rede.Trechos.Count &&
+            a.Rede.Trechos.Zip(b.Rede.Trechos, (t, o) => t.DnMm == o.DnMm && Medida.Comprimento(t.InicioMm, o.InicioMm) < 1 &&
+                Medida.Comprimento(t.FimMm, o.FimMm) < 1).All(igual => igual);
 
         private static IEnumerable<Dictionary<int, int>> Distribuicoes(IReadOnlyList<GeometriaPecaImplantacao> caixas)
         {

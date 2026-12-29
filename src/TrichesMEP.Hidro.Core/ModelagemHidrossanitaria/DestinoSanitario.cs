@@ -26,6 +26,28 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         /// <summary>Distância em planta do encontro dos eixos à face da curva de 45° medida no tipo de tubo.</summary>
         public double? RecuoCurva45Mm { get; set; }
         public PerfilJuncaoLateral PerfilLateral { get; set; }
+        /// <summary>A boca é a ponta livre de um tubo do modelo, e a normal dela dá a declividade desse tubo.</summary>
+        public bool BocaDeTubo { get; set; }
+
+        internal DestinoSanitario MaisBaixo(double mm) => new DestinoSanitario(ElementoId, ConectorId, Rede,
+            new Ponto(PontoMm.X, PontoMm.Y, PontoMm.Z - mm), DirecaoExterna, DnMm)
+            { RecuoCurva45Mm = RecuoCurva45Mm, PerfilLateral = PerfilLateral, BocaDeTubo = BocaDeTubo };
+
+        // A chegada encaixa numa boca plana ou em contraqueda dentro da folga da luva: a rede nova sai certa, e o tubo do modelo não. É também
+        // o que resta quando só a ponta dele é baixada. Não recusa, só avisa. Uma boca vertical dá queda infinita e não avisa.
+        internal string AvisoDeDeclividade
+        {
+            get
+            {
+                const double ruidoPercentual = .05;
+                double minimo = DeclividadeRamal.MinimoUsual(DnMm);
+                double queda = DeclividadeRamal.QuedaPercentual(-DirecaoExterna.Z, Horizontal(default, DirecaoExterna));
+                if (!BocaDeTubo || queda >= minimo - ruidoPercentual) return null;
+                string situacao = queda < -ruidoPercentual ? $"em contraqueda de {TextoTracadoRamal.Numero(-queda)}%, e o mínimo usual é {minimo}%"
+                    : $"a {TextoTracadoRamal.Numero(Math.Max(0, queda))}%, abaixo do mínimo usual de {minimo}%";
+                return $"Destino {ElementoId}: o tubo DN {DnMm:0} está {situacao}. Confira a declividade dele antes de ligar.";
+            }
+        }
 
         internal static IReadOnlyList<DestinoSanitario> Validar(IReadOnlyList<DestinoSanitario> destinos,
             IEnumerable<TipoTrechoSanitario> redes)
@@ -320,7 +342,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             var a = terminal.InicioMm;
             int dn = (int)Math.Round(terminal.DnMm);
             var n = d.DirecaoExterna;
-            bool vertical = n.Z > 0.999999;
+            bool vertical = n.Z >= TracadoRamal.CossenoDeAlinhamento;
             bool diagonal = Math.Abs(n.Z - Math.Sqrt(0.5)) < 0.015;
             if (!vertical && !diagonal && (n.Z < -0.025 || n.Z > 0.1))
             { recusas.Geometria(d,"a orientação da boca não admite chegada por gravidade com as conexões previstas."); return null; }
@@ -378,8 +400,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 bool SaiDoNo(double i) => Cosseno(chega,new Ponto(u.X,u.Y,-i)) >= cossenoMinimo;
                 // Na boca, a família liga direto com ajuste de declividade: aceita o ramal a 2% numa boca plana (1,15°).
                 // A boca diagonal recebe a chegada num joelho de 45°, com o mesmo encaixe.
-                // shortcut: o destino não diz se é tubo; a boca com caimento de tubo (desde o mínimo) fica no limite da luva,
-                // e um tubo de destino mais plano ainda passa até 1,25°. Separar quando o destino disser.
+                // shortcut: a boca com caimento de tubo (desde o mínimo) fica no limite da luva, e um tubo mais plano ainda passa até 1,25°,
+                // com o aviso de declividade. Separar por BocaDeTubo se a luva não montar num deles.
                 double naBoca = !diagonal && nominalFinal >= DeclividadeRamal.MinimoUsual(d.DnMm)/100-1e-6 ?
                     TracadoRamal.LimiteDeAlinhamentoGraus*Math.PI/180 : Math.PI/144;
                 // Pequenas diferenças se acomodam no encaixe. Saltos maiores exigem uma queda
