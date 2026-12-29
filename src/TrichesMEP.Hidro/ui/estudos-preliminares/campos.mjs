@@ -15,7 +15,8 @@ import { CAMPOS } from './rotulos.mjs';
  * @param {GravarNumero} gravar
  */
 export const numero = (valor, nome, gravar) => entradaDeNumero(valor, nome, (lido, valido) => {
-  gravar(lido);
+  // O estudo tipa o campo como número; o texto recusado fica nele até o responsável corrigir, e `medidas.mjs` o aponta.
+  gravar(/** @type {number | null} */ (lido));
   if (!valido) loja.avisar(`${nome}: informe um número válido, sem valores negativos nem ponto de milhar.`);
 });
 

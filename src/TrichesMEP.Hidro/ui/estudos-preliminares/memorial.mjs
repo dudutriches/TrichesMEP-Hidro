@@ -79,7 +79,7 @@ function proveniencia(estudo, resultado) {
 function premissas(estudo, unidades, somenteResiduos) {
   const r = estudo.residuos, reserva = estudo.reservatorios;
   return `${somenteResiduos ? '' : `<p>Reserva de consumo = consumo adotado × ${comUnidade(reserva.dias, 'dias', 'autonomia não informada')}.
-      Inferior = reserva × ${reserva.inferiorPercentual == null ? 'parcela não informada' : `${n(reserva.inferiorPercentual)}%`}. Superior = reserva restante + RTI ${comUnidade(reserva.rtiL, 'L')}.
+      Inferior = reserva × ${Number.isFinite(reserva.inferiorPercentual) ? `${n(reserva.inferiorPercentual)}%` : 'parcela não informada'}. Superior = reserva restante + RTI ${comUnidade(reserva.rtiL, 'L')}.
       Único = reserva de consumo + RTI.</p>`}
     <p>Frequências residenciais de coleta (vezes/semana): secos ${n(r.frequencias.seco)}, rejeito ${n(r.frequencias.rejeito)},
       orgânicos ${n(r.frequencias.organico)}. Indicador de vidro: ${comUnidade(r.vidroIndicador, 'L/pessoa', 'não informado')}.

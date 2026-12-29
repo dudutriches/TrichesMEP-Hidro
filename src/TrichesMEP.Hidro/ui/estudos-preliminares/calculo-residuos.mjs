@@ -208,7 +208,7 @@ function residuosDe(entrada) {
   const populacaoUnidades = FAIXAS_DE_UNIDADE.every(faixa => unidades[faixa] === undefined) ? null : somar(FAIXAS_DE_UNIDADE.map((faixa, i) =>
     (unidades[faixa] === undefined ? 0 : numero(unidades[faixa], `residuos.unidades.${faixa}`, pendencias, { nome: rotuloDasUnidades(i + 1), inteiro: true }) ?? 0) * pessoasPorUnidade(i + 1)));
   const populacao = entrada.populacao == null ? populacaoUnidades : numero(entrada.populacao, 'residuos.populacao', pendencias, { nome: CAMPOS.residuos.populacao });
-  if (populacao === null && !comercial.ativo) erro(pendencias, 'residuos.populacao', 'Informe população para resíduos ou quantidades de unidades.');
+  if (populacao === null && entrada.populacao == null && !comercial.ativo) erro(pendencias, 'residuos.populacao', 'Informe população para resíduos ou quantidades de unidades.');
   const p = populacao ?? 0;
   const testadaM = numero(entrada.testadaM, 'residuos.testadaM', pendencias, { nome: CAMPOS.residuos.testadaM });
   numero(entrada.alturaSacosM, 'residuos.alturaSacosM', pendencias, { nome: CAMPOS.residuos.alturaSacosM, positivo: true });
