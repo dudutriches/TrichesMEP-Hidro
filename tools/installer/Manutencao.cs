@@ -117,10 +117,9 @@ internal static partial class Instalacao
         // Quem voltou a outra versão continua com ela no Revit: o Loader, o .addin e o current.txt são dela.
         var comuns = OutraAtiva(atual, versoes) ? new string[0] : new[] { addin, atual, Path.Combine(raiz, "loader", Loader) };
         foreach (var arquivo in comuns.Concat(ArquivosDaVersao().Keys.Select(nome => CaminhoInterno(pasta, nome))))
-        {
             SemRedirecionamento(arquivo);
-            if (File.Exists(arquivo)) ExigirLivre(arquivo, FileAccess.Read);
-        }
+        foreach (var arquivo in comuns.Where(File.Exists)) ExigirLivre(arquivo, FileAccess.Read);
+        if (Directory.Exists(pasta)) ExigirPastaLivre(pasta);
         if (!executar) return;
 
         var originais = comuns.Select(arquivo => new Retrato(arquivo)).ToArray();

@@ -279,13 +279,23 @@ function ConferirConsertoInterrompido {
 }
 
 function ConferirDesinstalacao([string]$teste) {
-    $preso = Join-Path $teste "Addins/TrichesMEP.Hidro/versoes/$Versao/TrichesMEP.Hidro.dll"
-    $trava = [IO.File]::Open($preso, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
-    try { $aviso = DesinstalarInno $teste 'arquivo preso por outro programa' } finally { $trava.Dispose() }
-    Exigir ($aviso -match 'TrichesMEP\.Hidro\.dll') "A recusa nao disse qual arquivo esta preso. $aviso"
+    $versoes = Join-Path $teste 'Addins/TrichesMEP.Hidro/versoes'
+    $pasta = Join-Path $versoes $Versao
+    $meu = Join-Path $pasta 'familias/meu.txt'
+    [IO.File]::WriteAllText($meu, 'do usuario')
+    foreach ($preso in (Join-Path $pasta 'TrichesMEP.Hidro.dll'), $meu) {
+        ExigirRecusaComNome $teste $preso { DesinstalarInno $teste 'arquivo preso por outro programa' } | Out-Null
+    }
+    Remove-Item -LiteralPath $meu
+    # Uma janela de comando parada na pasta so aparece na hora de mover: nenhum arquivo esta preso.
+    $antes = [Environment]::CurrentDirectory
+    [Environment]::CurrentDirectory = Join-Path $pasta 'familias'
+    try { $aviso = DesinstalarInno $teste 'pasta em uso' } finally { [Environment]::CurrentDirectory = $antes }
+    Exigir ($aviso.Contains($Versao) -and $aviso -notmatch 'Runtime error') "A janela mostrou um texto tecnico. $aviso"
+
     DesinstalarInno $teste
     ExigirSemSuplemento $teste
-    Exigir (!(Test-Path -LiteralPath (Join-Path $teste "Addins/TrichesMEP.Hidro/versoes/$Versao"))) 'A desinstalacao deixou a pasta da versao.'
+    Exigir (!(Test-Path -LiteralPath $pasta)) 'A desinstalacao deixou a pasta da versao.'
 }
 
 # O motor roda sem o Inno, que recusa sozinho uma juncao criada por usuario comum (RedirectionGuard).

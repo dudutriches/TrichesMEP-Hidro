@@ -136,6 +136,9 @@ var
 begin
   if Etapa = usUninstall then begin
     Erro := Manutencao(ExpandConstant('{app}'), '/remover');
-    if Erro <> '' then RaiseException(Erro);
+    if Erro <> '' then begin
+      SuppressibleMsgBox(Erro, mbError, MB_OK, IDOK);
+      Abort;
+    end;
   end;
 end;
