@@ -155,6 +155,19 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.DoesNotContain(final.Plano.Pendencias, p => p.Contains("Grupos bloqueados"));
         }
 
+        /// <summary>O pilar do Primeiro alonga o desvio na parada, e mesmo assim a prumada nova não é desviada um andar antes.</summary>
+        [Fact]
+        public void AAlternativaSegueRetaAteAParadaMesmoComPercursoMaior()
+        {
+            var torre = CantosBloqueados().So(Primeiro, Laje(), Elemento(CategoriaDoPrisma.Viga, 99, 0, 780, 1900, 1870, -500, 0),
+                Elemento(CategoriaDoPrisma.ParedeLeve, 11, 150, 0, 1750, 150, 0, 2850),
+                Elemento(CategoriaDoPrisma.Pilar, 5, 1400, 450, 2000, 600, 0, 2850));
+            var busca = Planejar(Pedido(torre)).BuscarAlternativas(null, default);
+            var opcao = Assert.Single(busca.Aplicar(busca.Alteracoes).Plano.Escolhidas);
+            Assert.Equal(2, opcao.Origens[0].Descida.Vencidos);
+            Assert.False(opcao.Antecipada);
+        }
+
         [Theory]
         [InlineData(2900, true)]
         [InlineData(4300, false)]

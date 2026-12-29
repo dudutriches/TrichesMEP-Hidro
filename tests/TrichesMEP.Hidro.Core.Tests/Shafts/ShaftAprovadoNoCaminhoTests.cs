@@ -44,16 +44,20 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private static IReadOnlyList<Ponto> Tubo(PlanoDeTransicoes plano, LocalAnalisado origem) =>
             Assert.Single(plano.Para(origem).Simulacao.Eixos).Pontos;
 
-        [Fact]
-        public void OPlanoMontadoContornaOAprovado()
+        /// <summary>O segundo shaft fica só na rota que a montagem prefere, e não na da grade: ela também tem de vê-lo.</summary>
+        [Theory]
+        [InlineData(2250, 1700, 2550, 2100)]
+        [InlineData(2100, 2400, 2200, 2500)]
+        public void OPlanoMontadoContornaOAprovado(double x0, double y0, double x1, double y1)
         {
             var origem = Origem(1, Partida);
-            Assert.True(Entra(Tubo(Planejar(new[] { origem }), origem), NoCaminho));
+            var shaft = Regiao(x0, y0, x1, y1);
+            Assert.True(Entra(Tubo(Planejar(new[] { origem }), origem), shaft));
 
-            var opcao = Planejar(new[] { origem }, Aprovado(NoCaminho)).Para(origem);
+            var opcao = Planejar(new[] { origem }, Aprovado(shaft)).Para(origem);
             Assert.False(opcao.Simulacao.ComConflito);
-            Assert.False(Entra(Assert.Single(opcao.Simulacao.Eixos).Pontos, NoCaminho));
-            Assert.False(Entra(Assert.Single(opcao.Local.Trecho1).Pontos, NoCaminho));
+            Assert.False(Entra(Assert.Single(opcao.Simulacao.Eixos).Pontos, shaft));
+            Assert.False(Entra(Assert.Single(opcao.Local.Trecho1).Pontos, shaft));
         }
 
         [Fact]
@@ -81,12 +85,14 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.All(reaberta.Locais.Where(l => l.Viavel), l => Assert.All(l.Simulacao.Eixos, e => Assert.False(Entra(e.Pontos, NoCaminho))));
         }
 
-        /// <summary>O shaft aprovado por onde a própria prumada desce não a prende.</summary>
-        [Fact]
-        public void OAprovadoDaPropriaPrumadaNaoAPrende()
+        /// <summary>O shaft aprovado por onde a própria prumada desce não a prende, nem quando ela sai longe da borda dele.</summary>
+        [Theory]
+        [InlineData(1200, 2380, 1550, 2550)]
+        [InlineData(600, 1700, 2200, 3300)]
+        public void OAprovadoDaPropriaPrumadaNaoAPrende(double x0, double y0, double x1, double y1)
         {
             var origem = Origem(1, Partida);
-            var daOrigem = Aprovado(Regiao(1200, 2380, 1550, 2550));
+            var daOrigem = Aprovado(Regiao(x0, y0, x1, y1));
             Assert.Equal(Tubo(Planejar(new[] { origem }), origem), Tubo(Planejar(new[] { origem }, daOrigem), origem));
             Assert.Equal(AnaliseDeShafts.Executar(NoAndar(), null, default).Locais.First().Trecho1[0].Pontos,
                 AnaliseDeShafts.Executar(NoAndar(daOrigem), null, default).Locais.First().Trecho1[0].Pontos);
