@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.Serialization;
+using System.Text.RegularExpressions;
 using TrichesMEP.Hidro.Core.Geometria;
 using Xunit;
 
@@ -44,6 +46,17 @@ namespace TrichesMEP.Hidro.Tests
             bool Dentro(int x,int y) => (bool)Metodo("ColetorLayoutSanitario","ContemXY").Invoke(null,
                 new object[]{loops,new Ponto(x,y,1000)});
             Assert.True(Dentro(14000,15000)); Assert.False(Dentro(12500,12500)); Assert.False(Dentro(9000,9000));
+        }
+
+        // A mesma arquitetura, vinculada direto e dentro de outro vínculo, valeria por dois recintos no mesmo lugar, e a sessão ficaria sem posições.
+        [Fact]
+        public void AArquiteturaRepetidaNosVinculosELidaUmaVez()
+        {
+            string coletor = File.ReadAllText(Path.Combine(Repositorio.Raiz, "src", "TrichesMEP.Hidro", "Revit", "ModelagemHidrossanitaria",
+                "ColetorLayoutSanitario.cs"));
+            int Usos(string texto) => Regex.Matches(coletor, Regex.Escape(texto)).Count;
+            Assert.Equal(1, Usos("_fontes.Where(FonteAtiva)"));
+            Assert.Equal(3, Usos("in FontesAtivas())"));
         }
 
         [Fact]

@@ -154,6 +154,15 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             return estado == ElementOnPhaseStatus.New || estado == ElementOnPhaseStatus.Existing;
         }
 
+        // O mesmo arquivo na mesma posição, vinculado direto e dentro de outro vínculo, é uma arquitetura só: vale o caminho mais curto.
+        private IEnumerable<Fonte> FontesAtivas()
+        {
+            var ativas = _fontes.Where(FonteAtiva).OrderBy(Nivel).ToList();
+            return ativas.Where((f, i) => !ativas.Take(i).Any(o => Equals(o.Doc, f.Doc) && o.ParaHost.AlmostEqual(f.ParaHost)));
+        }
+
+        private static int Nivel(Fonte fonte) => fonte.Pai == null ? 0 : 1 + Nivel(fonte.Pai);
+
         private bool FonteAtiva(Fonte fonte)
         {
             if (fonte.Fase == null) return false;
@@ -185,7 +194,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             sondas.Add(baseHost + XYZ.BasisZ * (150 / Medida.MmPorPe));
             sondas.Add(baseHost);
             var opcoes = new List<AmbienteImplantacao>();
-            foreach (var fonte in _fontes.Where(FonteAtiva))
+            foreach (var fonte in FontesAtivas())
             {
                 var inversa = fonte.ParaHost.Inverse;
                 foreach (var amostra in sondas)
@@ -217,7 +226,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 return null;
             }
             if (sondaHost == null) return null;
-            foreach (var fonte in _fontes.Where(FonteAtiva))
+            foreach (var fonte in FontesAtivas())
             {
                 var recinto = RecintoEntreParedes.Ler(fonte.Doc, fonte.ParaHost, sondaHost.EmMm(), pisoHost.EmMm(), fonte.Chave,
                     e => Ativo(e, fonte), eid => Identidade(fonte.Chave, eid));
@@ -391,7 +400,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private void LerVizinhos(AmbienteImplantacao ambiente, List<GeometriaPecaImplantacao> geometrias, HashSet<int> ids)
         {
             var pontos = ambiente.ContornosMm.SelectMany(loop => loop).ToList();
-            foreach (var fonte in _fontes.Where(FonteAtiva))
+            foreach (var fonte in FontesAtivas())
             {
                 var inv = fonte.ParaHost.Inverse;
                 var locais = pontos.SelectMany(p => new[] { inv.OfPoint(p.EmPes() - XYZ.BasisZ),
