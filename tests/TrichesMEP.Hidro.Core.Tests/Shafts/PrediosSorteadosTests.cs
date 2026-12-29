@@ -45,7 +45,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 .Select(s => PredioSorteado.Com(s).Cena);
             Assert.Fail("O resultado mudou:\n" + string.Join("\n", cenas.Concat(era.Select(l => "era   " + l))
                 .Concat(ficou.Select(l => "agora " + l))) +
-                "\nSe for para melhor, troque o arquivo do projeto por " + ReferenciaDosPredios.Gravar(agora));
+                "\nLeia cada linha. Se for para melhor, troque o arquivo do projeto por " + ReferenciaDosPredios.Gravar(agora) +
+                " e escreva no commit por que mudou.");
         }
     }
 
