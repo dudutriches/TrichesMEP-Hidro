@@ -1359,6 +1359,7 @@ TrichesMEP.Hidro.Core.Shafts.PerfilDaRota method public special System.Double ge
 TrichesMEP.Hidro.Core.Shafts.PerfilDaRota method public special System.Double get_SobraMm()
 TrichesMEP.Hidro.Core.Shafts.PerfilDaRota method public static TrichesMEP.Hidro.Core.Shafts.PerfilDaRota Calcular(System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.PontoDoPerfil] pontos, System.Double eixoNaPartidaMm, System.Double declividadePercentual)
 TrichesMEP.Hidro.Core.Shafts.PerfilDaRota type sealed extends System.Object
+TrichesMEP.Hidro.Core.Shafts.PlanoDeTransicoes method public special System.Collections.Generic.IReadOnlyList`1[System.String] get_Impedimentos()
 TrichesMEP.Hidro.Core.Shafts.PontoDoPerfil method public .ctor(System.Double distanciaMm, System.Double eixoMaximoMm, System.Double eixoMinimoMm)
 TrichesMEP.Hidro.Core.Shafts.PontoDoPerfil method public special System.Double get_DistanciaMm()
 TrichesMEP.Hidro.Core.Shafts.PontoDoPerfil method public special System.Double get_EixoMaximoMm()

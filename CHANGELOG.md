@@ -15,6 +15,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 - Em **Refinar soluções**, a classe, os detalhes e a comparação dizem quanto o forro precisa baixar, em que pavimento e a folga que ainda falta para as abraçadeiras. Antes, o motivo dizia só "Faltam até 20 mm", mesmo quando o forro precisava descer 300 mm.
 - Depois de **Refinar soluções**, a coluna **Motivo** da lista mostra o que decidiu a classe e, quando há desvio, o percurso em planta e o pavimento. Antes, ela juntava a classe ao motivo da parada da prumada, que era outro, e o desvio só aparecia ao escolher a linha.
 - Em **Analisar Shafts**, trocar de vista não cancela mais o cálculo, e **Cancelar** devolve a lista anterior, com as marcas e as propostas aceitas. Antes, as duas ações apagavam a lista e as marcas.
+- Em **Planejar transições do pavimento**, o detalhe da linha escolhida vem antes dos avisos gerais, e **Usar sugestão do pavimento** fica à vista também depois de refinar. O mesmo aviso em vários pavimentos sai numa frase só, com os nomes deles. As origens sem saída e as prumadas presas vêm primeiro.
 
 ## [1.0.5] - 2026-12-28
 

@@ -18,15 +18,18 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var novas = Escolhidas.Except(prontas).ToList();
             int comConflito = novas.Count(o => o.Simulacao.ComConflito);
             double comprimento = novas.Sum(o => o.PercursoMm);
-            var pendencias = avisos.Distinct().ToList();
+            var juntos = AvisosDoPlano.Juntar(avisos);
+            var impedimentos = juntos.Where(a => a.Contains(AnaliseDeShafts.PrumadaPresa)).ToList();
+            var pendencias = juntos.Except(impedimentos).ToList();
             if (faltam.Count > 0)
-                pendencias.Add("Sem combinação até a saída para " + TextoDaDescida.Lista(faltam.Select(o => o.Lugar.Nome)) + ".");
+                impedimentos.Insert(0, "Sem combinação até a saída para " + TextoDaDescida.Lista(faltam.Select(o => o.Lugar.Nome)) + ".");
             if (comConflito > 0)
                 pendencias.Add($"Confira a montagem 3D em {comConflito} das reservas propostas. Veja os avisos de cada origem.");
             var aConferir = prontas.Where(o => o.Local.Trecho1.Count > 0 && o.Simulacao.ComConflito).ToList();
             if (aConferir.Count > 0)
                 pendencias.Add($"Confira a montagem 3D até {TextoDaDescida.Lista(aConferir.Select(TextoDosInseridos.Codigo))}, já no modelo.");
-            Pendencias = pendencias.AsReadOnly();
+            Impedimentos = impedimentos.AsReadOnly();
+            Pendencias = impedimentos.Concat(pendencias).ToList().AsReadOnly();
             int antecipadas = novas.Count(o => o.Antecipada);
             string reservas = novas.Count == 1 ? "1 reserva de transição" : $"{novas.Count} reservas de transição";
             string antes = antecipadas == 1 ? "1 antecipada" : $"{antecipadas} antecipadas";
@@ -44,7 +47,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         public IReadOnlyList<OpcaoDeTransicao> Escolhidas { get; }
         public string Resumo { get; }
+        /// <summary>Todos os avisos do plano. Os impedimentos vêm primeiro.</summary>
         public IReadOnlyList<string> Pendencias { get; }
+        /// <summary>O que deixa uma origem sem saída ou um pavimento sem desvio.</summary>
+        public IReadOnlyList<string> Impedimentos { get; }
         public OpcaoDeTransicao Para(LocalAnalisado origem) => origem == null ? null :
             Escolhidas.FirstOrDefault(o => o.Origens.Any(l => l.Local == origem.Local && l.Descida == origem.Descida));
     }

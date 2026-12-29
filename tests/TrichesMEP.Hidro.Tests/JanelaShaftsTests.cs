@@ -1434,6 +1434,25 @@ namespace TrichesMEP.Hidro.Tests
         });
 
         [Fact]
+        public void ODetalheDaLinhaVemAntesDosAvisosDoPlano() => NaTorre(janela =>
+        {
+            PorAparelho(janela);
+            var origem = DoTipo(1, 3);
+            var (desvio, entradas) = DesvioDoTipo2(30);
+            var resultado = Resultado(new[] { origem, DoTipo(2, 3, xMm: -2000) });
+            var opcao = new OpcaoDeTransicao(new[] { origem }, 0, desvio, entradas, 80);
+            var plano = (PlanoDeTransicoes)Activator.CreateInstance(typeof(PlanoDeTransicoes), Membros, null,
+                new object[] { resultado.Locais, new[] { opcao }, new[] { "Tipo 2 · Nenhuma viga do teto lida." }, 0 }, null);
+            typeof(ResultadoDaAnalise).GetProperty(nameof(ResultadoDaAnalise.Plano)).SetValue(resultado, plano);
+            janela.Mostrar(resultado);
+            janela.Selecionar(janela.Lista, 0);
+            string[] ordem = { UsarSugestao, opcao.Descricao, "Transições do pavimento", "Sem combinação até a saída para Chuveiro 2.",
+                TextoDeShafts.DoLocal(origem) + "\n", "Descartados (0)", "Avisos do plano", "Tipo 2 · Nenhuma viga do teto lida." };
+            Assert.Equal(ordem.OrderBy(t => janela.Texto.LastIndexOf(t, StringComparison.Ordinal)), ordem);
+            Assert.All(ordem, t => Assert.Contains(t, janela.Texto));
+        });
+
+        [Fact]
         public void TransicaoJaInseridaMostraOCodigoENaoOfereceOutra() => NaTorre(janela =>
         {
             PorAparelho(janela);

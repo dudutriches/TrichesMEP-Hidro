@@ -298,13 +298,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var plano = Original.Plano.Escolhidas.ToArray();
             var linhas = Original.Locais.ToList();
             var avisos = _avisos.ToList();
+            var aConferir = new List<OpcaoDeTransicao>();
             var indices = new HashSet<int>(selecao.SelectMany(a => a.Indices));
             for (int i = 0; i < plano.Length; i++)
             {
                 if (!indices.Contains(i))
                 {
                     if (plano[i] == _novas[i] || Mudou(plano[i], _novas[i]))
-                        avisos.Add("Conferir bolsas e ângulos no traçado inicial de " + AlteracaoDeShafts.Nomes(plano[i]) + ".");
+                        aConferir.Add(plano[i]);
                     continue;
                 }
                 var antiga = plano[i].Origens[0];
@@ -319,6 +320,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 if (plano[i].Local.RecuoExtraEmDn > 0)
                     avisos.Add("Curvas ajustadas dentro das reservas de " + AlteracaoDeShafts.Nomes(plano[i]) + ".");
             }
+            if (aConferir.Count > 0)
+                avisos.Add("Conferir bolsas e ângulos no traçado inicial de " +
+                    TextoDaDescida.Lista(aConferir.SelectMany(o => o.Origens).Select(o => o.Lugar.Nome)) + ".");
             var aceitos = Alteracoes.Where(selecao.Contains).ToList();
             var recuperadas = aceitos.Where(a => a.RecuperaDescida).ToList();
             var completo = plano.ToList();

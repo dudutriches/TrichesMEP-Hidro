@@ -342,8 +342,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (motivo != null) throw new InvalidOperationException(motivo);
         }
 
+        internal const string PrumadaPresa = "Prumada presa";
+
         private static string MotivoDasPresas(IReadOnlyList<PrumadaDeEntrada> presas) => presas.Count == 0 ? null :
-            $"Prumada presa, sem espaço livre para o tubo por perto: {Nomes(presas)}. Confira ali {TextoDeShafts.OQueFechaOCaminho}.";
+            $"{PrumadaPresa}, sem espaço livre para o tubo por perto: {Nomes(presas)}. Confira ali {TextoDeShafts.OQueFechaOCaminho}.";
 
         // Aumentar a área do destino não resolve quando o tubo não cabe em lugar nenhum do pavimento.
         private static string MotivoDoDestinoSemEspaco(AlturasDoPavimento alturasDoAbaixo,
