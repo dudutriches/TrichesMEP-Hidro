@@ -50,7 +50,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 lock (candidatas) progresso?.Report(0.2 * ++feitas / semSaida.Count);
             });
 
-            bool Livre(LocalAnalisado l) => !novas.SelectMany(a => a.Substitutas).Any(n => n.Local.Sobrepoe(l.Local.Retangulo));
+            IEnumerable<LocalAnalisado> DestaBusca() => novas.SelectMany(a => a.Substitutas);
+            bool Livre(LocalAnalisado l) => !DestaBusca().Any(n => n.Local.Sobrepoe(l.Local.Retangulo));
             bool Reta(LocalAnalisado l) => l.Descida.ChegaAoFim && Livre(l) && !desvios.Any(o => o.AtingeVertical(l));
             bool RetaLivre(LocalAnalisado l) => !EncostaEmPeca(l.Descida) && Reta(l);
             void Aceitar(AlteracaoDeShafts proposta)
@@ -60,11 +61,19 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 if (proposta.Desvio != null) desvios.Add(proposta.Desvio);
             }
 
+            // Quem perdeu um lugar para outra proposta desta busca procura de novo, agora ao lado da reserva dela.
+            bool Perdeu(int i) => candidatas[i].Any(l => !Livre(l));
+            void Atualizar(int i)
+            {
+                if (Perdeu(i)) candidatas[i] = Reservas(semSaida[i].Lugar.Aparelhos, semSaida[i], ocupadas, cancelar, DestaBusca());
+            }
+
             var pendentes = new List<int>();
             for (int i = 0; i < semSaida.Count; i++)
             {
                 cancelar.ThrowIfCancellationRequested();
                 var antes = semSaida[i];
+                Atualizar(i);
                 var direta = candidatas[i].FirstOrDefault(RetaLivre);
                 var proposta = direta != null ? new AlteracaoDeShafts(antes, new[] { direta }, null) :
                     Separar(antes, ocupadas, RetaLivre, cancelar);
@@ -72,10 +81,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 else pendentes.Add(i);
             }
 
-            var lote = LugaresParaDesviar(pendentes, i => candidatas[i].Where(l => TubosDaTransicao.DoTipo(l) && Livre(l)).ToList(),
-                Math.Max(ContasGarantidas, doPlano.Concluidos.Count / ParteDoPlano));
-            if (lote.Count > 0)
+            for (var daVez = pendentes.ToList(); daVez.Count > 0; daVez = pendentes.Where(Perdeu).ToList())
             {
+                daVez.ForEach(Atualizar);
+                var lote = LugaresParaDesviar(daVez, i => candidatas[i].Where(l => TubosDaTransicao.DoTipo(l)).ToList(),
+                    Math.Max(ContasGarantidas, doPlano.Concluidos.Count / ParteDoPlano));
+                if (lote.Count == 0) break;
+
                 var rodada = doPlano.OutraNosMesmosAndares();
                 var retas = PlanejamentoDeShafts.DescidasRetas(ocupadas);
                 var ressalvas = new List<string>();
@@ -94,13 +106,17 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     pendentes.Remove(i);
                 }
             }
+
             // Só depois de tudo falhar: a descida reta que pede uma conferência a mais com a arquitetura.
             foreach (int i in pendentes.ToArray())
+            {
+                Atualizar(i);
                 if (candidatas[i].FirstOrDefault(Reta) is LocalAnalisado reta)
                 {
                     Aceitar(new AlteracaoDeShafts(semSaida[i], new[] { reta }, null));
                     pendentes.Remove(i);
                 }
+            }
             notas.Insert(0, $"Sem saída · {semSaida.Count}. Com alternativa até a saída · {novas.Count}.");
             foreach (int i in pendentes)
             {
@@ -223,7 +239,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         }
 
         private List<LocalAnalisado> Reservas(IReadOnlyList<Aparelho> grupo, LocalAnalisado antes,
-            List<LocalAnalisado> ocupadas, CancellationToken cancelar)
+            List<LocalAnalisado> ocupadas, CancellationToken cancelar, IEnumerable<LocalAnalisado> vizinhas = null)
         {
             var andar = _pedido.Caminho.Analisado;
             var piso = andar.Pavimento;
@@ -232,7 +248,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var apoios = piso.Apoios.Where(a => !GeradorDeCandidatos.EhParedeFina(a)).Select(a => a.Regiao).ToList();
             var barreiras = MalhaDePlanta.BarreirasDe(piso).ToList();
             var pontos = grupo.SelectMany(a => a.Pontos).ToArray();
-            foreach (var local in Posicoes(antes, grupo, pontos))
+            foreach (var local in Posicoes(antes, grupo, pontos, vizinhas))
             {
                 var linha = Conferir(local, false);
                 if (linha == null) continue;
@@ -311,7 +327,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             }
         }
 
-        private IEnumerable<LocalDeShaft> Posicoes(LocalAnalisado antes, IReadOnlyList<Aparelho> grupo, Ponto[] pontos)
+        private IEnumerable<LocalDeShaft> Posicoes(LocalAnalisado antes, IReadOnlyList<Aparelho> grupo, Ponto[] pontos,
+            IEnumerable<LocalAnalisado> vizinhas)
         {
             var tamanho = _pedido.Dimensoes(grupo[0].Tipo);
             var tubos = OpcaoDoTipo.Tubos(_pedido, grupo.Select(a => a.Tipo), false);
@@ -319,10 +336,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 (tubos.Count - 1) * ArranjoDosTubos.FolgaMm;
             double largura = _pedido.LarguraMm ?? Math.Max(tamanho.LarguraMm, bolsas);
             double minimo = _pedido.LarguraMm ?? Math.Max(400, bolsas);
+            var reservas = vizinhas?.Select(l => new RegiaoEmPlanta(l.Local.Retangulo)).ToList();
             foreach (var medida in new[] { largura, minimo }.Distinct())
             {
                 var dimensoes = new DimensoesDoShaft(medida, tamanho.ProfundidadeMm);
-                foreach (var local in _gerador.Gerar(dimensoes, pontos, AlcanceDoRamalMm, pontos))
+                foreach (var local in _gerador.Gerar(dimensoes, pontos, AlcanceDoRamalMm, pontos, reservas))
                     yield return local;
             }
             if (antes.Descida.Obstaculo?.Motivo == MotivoDaDescida.Estrutura && antes.Local.Face >= 0 &&

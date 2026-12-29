@@ -53,6 +53,22 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Single(Buscar(torre), l => l.Descida.Vencidos > 0);
         }
 
+        // As vigas do Tipo 2 deixam 1100 mm da parede sul sem nada embaixo, e fora dali nenhum tubo passa. A busca do primeiro aparelho
+        // não conhece esse limite: ele fica no meio do trecho, e o segundo só cabe encostado na reserva dele.
+        [Fact]
+        public void OSegundoAparelhoPresoFicaNoQueSobraDoTrechoLivre()
+        {
+            const double de = 2000, ate = de + 1100;
+            var torre = new[] { Tipo3, Tipo2, Primeiro, Terreo }.Aggregate(Padrao(), (t, andar) => t.So(andar, Sala))
+                .Com(Tipo2, Viga(96, 0, 0, de, 2700), Viga(97, ate, 0, 9900, 2700), Viga(98, 0, 600, 9900, 2700))
+                .Com(Tipo3, Peca(TipoDePeca.Tanque, 1200, 1200, 1400, 1400), Peca(TipoDePeca.Chuveiro, 2800, 2300, 3000, 2500, 90));
+            torre = new[] { Regiao(-900, -900, de, 9000), Regiao(ate, -900, 12000, 9000), Regiao(de, 600, ate, 9000), Regiao(de, -900, ate, 0) }
+                .Aggregate(torre, (t, fora) => t.ComAreaSemTubo(fora));
+            var retas = Buscar(torre).Where(l => l.Descida.ChegaAoFim).ToList();
+            Assert.Equal(2, retas.Count);
+            Assert.Equal(retas[0].Local.Dimensoes.LarguraMm, Math.Abs(retas[0].Local.Centro.X - retas[1].Local.Centro.X), 3);
+        }
+
         // No Tipo 2, quatro paredes estruturais fecham o lugar da parede sul. A outra face livre é a da parede norte.
         [Fact]
         public void TentaASegundaFaceQuandoAPrimeiraNaoTemSaida()
