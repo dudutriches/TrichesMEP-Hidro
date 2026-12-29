@@ -473,6 +473,25 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.StartsWith("Já inseridas: Chuveiro 1 em SH-01. 2 de 2 origens com proposta até a saída.", plano.Resumo);
         }
 
+        /// <summary>A busca limitada guarda só os desvios que cruzam o único lugar do vizinho. A inserida não pode custar a proposta
+        /// dele: quem bloqueia vai para o lugar em que os dois cabem, mesmo com mais rebaixo.</summary>
+        [Fact]
+        public void ComReservaInseridaQuemBloqueiaCedeOLugarAQuemFicouSemProposta()
+        {
+            var a = Origem(1, 600);
+            var b = Origem(2, 1550);
+            var c = Origem(3, 6000);
+            var inserida = Opcao(c, 1, 6000, 900, 10, "SH-01");
+            var livre = Opcao(a, 1, 400, 200, -10);
+            var opcoes = Enumerable.Range(0, 100).Select(i => Opcao(a, 1, 1950, 600 - i, 10)).Append(livre)
+                .Concat(Enumerable.Range(0, 110).Select(i => Opcao(b, 1, 1550, 200 - i, 10))).Append(inserida).ToList();
+            var plano = PlanejamentoDeShafts.Escolher(new[] { a, b, c }, opcoes, default);
+            Assert.Same(inserida, plano.Para(c));
+            Assert.Same(livre, plano.Para(a));
+            Assert.NotNull(plano.Para(b));
+            Assert.StartsWith("Já inseridas: Chuveiro 3 em SH-01. 2 de 2 origens com proposta até a saída.", plano.Resumo);
+        }
+
         [Fact]
         public void AReservaInferiorNaoPodeCoincidirComOutraQueJaDesceDeCima()
         {
