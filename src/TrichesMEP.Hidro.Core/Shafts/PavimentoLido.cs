@@ -102,8 +102,24 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         /// <summary>A mesma pergunta, para o retângulo inteiro.</summary>
         /// <param name="aberturaConta">Falso para a abertura da laje contar como fora dela.</param>
-        internal bool SobreOPiso(IReadOnlyList<Ponto> retangulo, bool aberturaConta) => Inteiro(retangulo,
+        internal bool SobreOPiso(IReadOnlyList<Ponto> retangulo, bool aberturaConta) =>
+            NaPeca(retangulo, aberturaConta) || aberturaConta && NoVaoDoPiso(retangulo);
+
+        /// <summary>O que a laje do piso é para o shaft que ocupa este retângulo.</summary>
+        internal LajeNoShaft LajeDoPiso(IReadOnlyList<Ponto> retangulo) => LajesDoPiso.Count == 0 ? LajeNoShaft.NaoLida
+            : NaPeca(retangulo, aberturaConta: false) ? LajeNoShaft.Cheia
+            : NoVaoDoPiso(retangulo) ? LajeNoShaft.Abertura
+            : NaPeca(retangulo, aberturaConta: true) ? LajeNoShaft.VazioGrande : LajeNoShaft.ForaDaLaje;
+
+        /// <summary>O shaft fica sob a laje do teto ou sob uma passagem dela.</summary>
+        internal bool ShaftSobOTeto(IReadOnlyList<Ponto> retangulo) => SobOTeto(retangulo) ||
+            LajesDoTeto.Count > 0 && VaoNaLaje.Cercado(retangulo, CoberturaDoTeto);
+
+        private bool NaPeca(IReadOnlyList<Ponto> retangulo, bool aberturaConta) => Inteiro(retangulo,
             (centro, raioMm) => NoEdificio(centro, raioMm, LajesDoPiso, _pisoPerto, aberturaConta));
+
+        private bool NoVaoDoPiso(IReadOnlyList<Ponto> retangulo) =>
+            LajesDoPiso.Count > 0 && VaoNaLaje.Cercado(retangulo, LajesDoPiso.Concat(VigasDoPiso).ToList());
 
         /// <summary>O forro a mais de 500 mm de toda laje e viga do teto, dentro da envoltória das lajes: ali a laje pode ter ficado
         /// fora da leitura. A abertura tem laje. Vazio sem nenhuma laje do teto, que é outra pendência.</summary>

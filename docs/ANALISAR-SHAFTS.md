@@ -192,6 +192,8 @@ A distância ao aparelho pode aumentar até 50 cm nessa comparação. Os limites
 |---|---|
 | A prumada para | Área bloqueada, escada, vaga, porta, janela, louça, interferência estrutural ou falta de apoio próximo. Confira o obstáculo na planta indicada e estude a transição |
 | A prumada segue com aviso | Folga pequena, parede comum, vidro do box, bancada, trecho fora da laje ou viga no solo. Confira a posição e o espaço para montagem |
+| O shaft passa por uma abertura da laje | Conta o furo na peça e também o vão cercado por lajes e vigas em toda a volta, até o tamanho de um shaft: 0,60 m² e 2 m de lado. Confira se a passagem está livre |
+| O shaft fica fora da laje | É o lado aberto: a borda do prédio, ou um vazio maior entre as peças, como pátio, poço de luz, escada e elevador. Confira em corte |
 | A leitura ficou incompleta | Confira níveis, vínculos, fontes e estrutura. Sem arquitetura suficiente, a descida pode ficar sem conferência. No solo, confira a fundação separadamente |
 
 ### Na lista com rota

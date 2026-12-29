@@ -45,6 +45,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public IReadOnlyList<string> Travessias { get; }
         /// <summary>Até onde as prumadas descem retas neste lugar.</summary>
         public DescidaReta Descida { get; }
+        /// <summary>O que os tubos encontram na laje de piso de cada pavimento que cruzam, de cima para baixo. Vazia sem descida.</summary>
+        public IReadOnlyList<(string Pavimento, LajeNoShaft Laje)> LajesDaDescida() =>
+            Descida?.Lajes(Local) ?? Array.Empty<(string, LajeNoShaft)>();
         public LugarNoTipo Lugar { get; }
         public SimulacaoDoDesvio Simulacao { get; internal set; }
         internal int RecuoExtraEmDn { get; set; }

@@ -11,6 +11,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 - Em **Analisar Shafts**, o canto livre encostado em duas paredes vem antes da face solta de um pilar e do fundo de armário, que ficam para onde esse canto falta. Antes, um pilar escondido na parede tirava o shaft da cozinha do canto e o deixava no meio da parede.
 - Em **Analisar Shafts**, **Evita desvio em** só troca o canto por outro lugar encostado em duas paredes. O deslocamento solto na mesma parede fica na linha de baixo. O outro canto a até 1 m que chega à saída volta a aparecer.
 - Em **Analisar Shafts**, quando uma viga toma metade de um vão fundo, os tubos descem junto da outra face. Antes, a fila só era testada no meio da profundidade e o vão saía como **Inviável**.
+- Em **Analisar Shafts**, o vão cercado por lajes e vigas em toda a volta conta como abertura existente, como o furo numa laje só. **Fora da laje** fica para a borda e para os vazios maiores, como pátio, escada e elevador. Antes, a passagem entre painéis saía como borda do prédio e, no pavimento analisado, o shaft nem entrava na lista.
 
 ## [1.0.5] - 2026-12-28
 

@@ -1192,7 +1192,18 @@ TrichesMEP.Hidro.Core.Shafts.GeradorDeCandidatos method public TrichesMEP.Hidro.
 TrichesMEP.Hidro.Core.Shafts.GeradorDeCandidatos type sealed extends System.Object
 TrichesMEP.Hidro.Core.Shafts.GradeDeRotas method public .ctor(TrichesMEP.Hidro.Core.Shafts.PavimentoLido pavimento, TrichesMEP.Hidro.Core.Shafts.AlturasDoPavimento alturas, System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.RegiaoEmPlanta] areasSemTubo, System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Geometria.Ponto] prumadas, System.Double diametroExternoMm, System.Double descidaDaCurvaMm, System.Double rebaixoDoForroMm = 0)
 TrichesMEP.Hidro.Core.Shafts.GradeDeRotas type sealed extends System.Object
+TrichesMEP.Hidro.Core.Shafts.LajeNoShaft field public System.Int32 value__
+TrichesMEP.Hidro.Core.Shafts.LajeNoShaft field public static TrichesMEP.Hidro.Core.Shafts.LajeNoShaft Abertura = 2
+TrichesMEP.Hidro.Core.Shafts.LajeNoShaft field public static TrichesMEP.Hidro.Core.Shafts.LajeNoShaft Cheia = 1
+TrichesMEP.Hidro.Core.Shafts.LajeNoShaft field public static TrichesMEP.Hidro.Core.Shafts.LajeNoShaft ForaDaLaje = 4
+TrichesMEP.Hidro.Core.Shafts.LajeNoShaft field public static TrichesMEP.Hidro.Core.Shafts.LajeNoShaft NaoLida = 0
+TrichesMEP.Hidro.Core.Shafts.LajeNoShaft field public static TrichesMEP.Hidro.Core.Shafts.LajeNoShaft VazioGrande = 3
+TrichesMEP.Hidro.Core.Shafts.LajeNoShaft implements System.IComparable
+TrichesMEP.Hidro.Core.Shafts.LajeNoShaft implements System.IConvertible
+TrichesMEP.Hidro.Core.Shafts.LajeNoShaft implements System.IFormattable
+TrichesMEP.Hidro.Core.Shafts.LajeNoShaft type sealed extends System.Enum
 TrichesMEP.Hidro.Core.Shafts.LocalAnalisado method public .ctor(TrichesMEP.Hidro.Core.Shafts.LocalDeShaft local, TrichesMEP.Hidro.Core.Shafts.VerificacaoDoLocal verificacao, System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.Rota] trecho1, TrichesMEP.Hidro.Core.Shafts.Rota trecho2, System.Collections.Generic.IReadOnlyList`1[System.String] avisos, System.Int32 redes, TrichesMEP.Hidro.Core.Shafts.DescidaReta descida = null, TrichesMEP.Hidro.Core.Shafts.LugarNoTipo lugar = null)
+TrichesMEP.Hidro.Core.Shafts.LocalAnalisado method public System.Collections.Generic.IReadOnlyList`1[System.ValueTuple`2[System.String,TrichesMEP.Hidro.Core.Shafts.LajeNoShaft]] LajesDaDescida()
 TrichesMEP.Hidro.Core.Shafts.LocalAnalisado method public special System.Boolean get_Viavel()
 TrichesMEP.Hidro.Core.Shafts.LocalAnalisado method public special System.Collections.Generic.IReadOnlyList`1[System.String] get_Avisos()
 TrichesMEP.Hidro.Core.Shafts.LocalAnalisado method public special System.Collections.Generic.IReadOnlyList`1[System.String] get_Travessias()

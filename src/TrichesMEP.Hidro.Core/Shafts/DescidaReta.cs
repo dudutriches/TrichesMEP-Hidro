@@ -169,8 +169,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private static bool EntraNaConta(RedeDaPrumada rede, int ventilacaoAte) => ventilacaoAte > 0 || rede != RedeDaPrumada.Ventilacao;
 
         private static bool ForaDaLaje(LocalDeShaft shaft, PavimentoLido pavimento) =>
-            pavimento.LajesDoPiso.Count > 0 && !pavimento.SobreOPiso(
-                shaft.Recuado(GeradorDeCandidatos.RecuoDeContatoMm, GeradorDeCandidatos.RecuoDeContatoMm), aberturaConta: true);
+            pavimento.LajesDoPiso.Count > 0 && !pavimento.SobreOPiso(Contato(shaft), aberturaConta: true);
+
+        private static Ponto[] Contato(LocalDeShaft shaft) =>
+            shaft.Recuado(GeradorDeCandidatos.RecuoDeContatoMm, GeradorDeCandidatos.RecuoDeContatoMm);
+
+        /// <summary>A laje de piso de cada pavimento que os tubos cruzam, de cima para baixo, a do analisado inclusive.</summary>
+        internal IReadOnlyList<(string Pavimento, LajeNoShaft Laje)> Lajes(LocalDeShaft shaft) =>
+            Caminho.Pavimentos.Prepend(Caminho.Analisado).Take(Vencidos).Select(p => (p.Nome, p.Pavimento.LajeDoPiso(Contato(shaft)))).ToList();
 
         /// <summary>Até o mais baixo do caminho com aparelho a até 3 m do shaft.</summary>
         private static int PavimentosComVentilacao(LocalDeShaft shaft, CaminhoDaDescida caminho)

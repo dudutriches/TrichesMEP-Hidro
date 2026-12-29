@@ -272,7 +272,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 else if (local.Sobrepoe(sugerido.Retangulo)) avisos.Add(DoSobreposto(sugerido.Codigo));
 
             // Do lado de fora da fachada não há entreforro.
-            string foraDe = !noContorno ? "laje do pavimento" : !_analisado.SobOTeto(contato) ? "laje do teto" : null;
+            string foraDe = !noContorno ? "laje do pavimento" : !_analisado.ShaftSobOTeto(contato) ? "laje do teto" : null;
             if (foraDe != null) return new VerificacaoDoLocal(MotivoDeDescarte.ForaDaLaje, foraDe, jaInserido, avisos);
             var impedimento = noTipo ? _impedimentosNoTipo.Value.FirstOrDefault(i => i.Regiao.Sobrepoe(contato))
                 : PrimeiroImpedimento(local);
@@ -325,7 +325,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             LocalDeShaft maisFundo = local.MaisFundo(maisMm);
             Ponto[] contato = maisFundo.Recuado(RecuoDeContatoMm, RecuoDeContatoMm);
             return PrimeiroImpedimento(maisFundo).Motivo == MotivoDeDescarte.Nenhum &&
-                _analisado.SobreOPiso(contato, aberturaConta: true) && _analisado.SobOTeto(contato) ? maisFundo.Dimensoes : null;
+                _analisado.SobreOPiso(contato, aberturaConta: true) && _analisado.ShaftSobOTeto(contato) ? maisFundo.Dimensoes : null;
         }
 
         /// <summary>Os centros do shaft ao longo de uma face com comprimento para ele, do início ao fim: as duas pontas, rente
