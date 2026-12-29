@@ -146,10 +146,37 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                 _leitura.Atravessados.Select(pavimento => new ElementId(pavimento.Id)).ToList());
         }
 
+        /// <summary>As pendências e os avisos que a transição de uma das plantas do último pedido receberia.</summary>
+        internal (IReadOnlyList<string> Pendencias, IReadOnlyList<string> Avisos) NotasDe(int planta)
+        {
+            var (pendencias, avisos) = _leitura.NotasDe(planta);
+            var (_, daDescida) = CaminhoDaSessao.Montar(_leitura.Saida, _leitura.Atravessados.Skip(planta).ToList(),
+                _escolha.PorPlanta(PapelDaRegiao.SemShaft), _escolha.Regioes(PapelDaRegiao.SemTubo), DoPredio(Escolhas));
+            return (pendencias, avisos.Concat(daDescida).ToList());
+        }
+
         /// <summary>Se o modelo ainda é o do último pedido. Não é quando outra leitura tomou o lugar da dele, nem quando um vínculo
         /// foi recarregado ou descarregado, do que o Revit não avisa a sessão.</summary>
         internal bool AindaVale() => _leitura != null && ReferenceEquals(_leitura, _doPedido) &&
             LeituraDaSessao.MesmasFontes(FontesDoModelo.Ler(_doc, Planta), _leitura.Fontes);
+
+        /// <summary>A leitura de agora. A função devolvida a põe de volta, com as alturas dela: falsa, sem leitura nenhuma, quando o modelo
+        /// ou o papel de uma fonte não é mais o mesmo.</summary>
+        internal Func<bool> Guardar()
+        {
+            var (leitura, doPedido, transicoes) = (_leitura, _doPedido, _transicoes);
+            return () =>
+            {
+                (_leitura, _doPedido, _transicoes) = (leitura, doPedido, transicoes);
+                if (!AindaVale() || !(_janela.Escolhas is EscolhasDoUsuario escolhas) || !_leitura.ComPapeis(escolhas.Papeis))
+                {
+                    Esquecer();
+                    return false;
+                }
+                _janela.MostrarAlturas(_leitura.AlturasDoAnalisado, _leitura.AlturasDoAbaixo);
+                return true;
+            };
+        }
 
         /// <summary>Mostra na janela o que está escolhido, depois de tirar o que não existe mais, e a mensagem com as pendências
         /// da leitura guardada e o que saiu.</summary>

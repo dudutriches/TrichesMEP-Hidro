@@ -323,8 +323,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal("", estudo.SemMontagem);
             Assert.DoesNotContain(refinado.Plano.Pendencias, p => p.Contains("bolsas e ângulos"));
             var classe = refinado.Classificacao(Origem(refinado, "Chuveiro 2"));
-            Assert.Equal((ClasseDeShaft.Revisar, "Sem rota até a reserva inserida. Confira o desvio em corte ou o lugar do shaft."),
-                (classe.Classe, classe.Motivo));
+            Assert.Equal(ClasseDeShaft.SemSaida, classe.Classe);
+            Assert.StartsWith("Sem rota até a reserva inserida. Confira o desvio em corte ou o lugar do shaft.", classe.Motivo);
         }
 
         /// <summary>O modelo guarda o lugar do shaft, e não o dos tubos dentro dele: a montagem que levou à inserção continua valendo.</summary>

@@ -15,6 +15,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             IReadOnlyDictionary<(LocalAnalisado, int), (string Andar, string Causa)> causas = null, bool inicial = false)
         {
             _inicial = inicial;
+            _avisos = avisos.ToList();
+            _diretas = diretas;
             Causas = causas ?? new Dictionary<(LocalAnalisado, int), (string, string)>();
             Escolhidas = escolhidas.ToList().AsReadOnly();
             var principais = linhas.ToList();
@@ -25,10 +27,26 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var novas = Escolhidas.Except(prontas).ToList();
             // A recusa do andar inteiro sai uma vez: na frase da origem que ficou sem proposta ou, sem ela, sozinha.
             var ditas = new HashSet<string>(_faltam.SelectMany(DosAndares).Select(c => $"{c.Andar} · {c.Causa}"));
-            var gerais = AvisosDoPlano.Juntar(avisos.Where(a => !ditas.Contains(a)), principais);
+            var gerais = AvisosDoPlano.Juntar(_avisos.Where(a => !ditas.Contains(a)), principais);
             Impedimentos = SemSaida(principais).Concat(gerais.Where(a => a.Contains(AnaliseDeShafts.PrumadaPresa))).ToList().AsReadOnly();
             Pendencias = Impedimentos.Union(gerais).Concat(AConferir(novas, prontas)).ToList().AsReadOnly();
             Resumo = Resumir(origens.Count + diretas - prontas.Sum(o => o.Origens.Count), diretas, novas, prontas);
+        }
+
+        /// <summary>O plano depois que reservas entraram no modelo. Refinar passa a pedir outra análise: o que falta conferir fica em cada
+        /// lugar.</summary>
+        /// <param name="linhas">As de agora: a que entrou no modelo é outro objeto, do mesmo lugar.</param>
+        /// <param name="perdidas">As origens que ficaram sem a proposta, o andar em que ela estava e por quê.</param>
+        internal PlanoDeTransicoes Com(IReadOnlyList<LocalAnalisado> linhas, IEnumerable<OpcaoDeTransicao> escolhidas,
+            IEnumerable<(LocalAnalisado Origem, int Indice, string Causa)> perdidas, IEnumerable<string> avisos)
+        {
+            LocalAnalisado Linha(LocalAnalisado origem) => linhas.FirstOrDefault(l => l.Lugar == origem.Lugar) ?? origem;
+            var causas = new Dictionary<(LocalAnalisado, int), (string, string)>();
+            foreach (var causa in Causas) causas[(Linha(causa.Key.Item1), causa.Key.Item2)] = causa.Value;
+            foreach (var (origem, indice, causa) in perdidas)
+                causas[(Linha(origem), indice)] = (origem.Descida.Caminho.Pavimentos[indice].Nome, causa);
+            return new PlanoDeTransicoes(linhas, escolhidas,
+                _avisos.Where(a => a != RefinamentoDeShafts.PontosAConferir).Concat(avisos), _diretas, causas);
         }
 
         private IEnumerable<string> SemSaida(IEnumerable<LocalAnalisado> principais)
@@ -43,6 +61,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         private IEnumerable<string> AConferir(IEnumerable<OpcaoDeTransicao> novas, IEnumerable<OpcaoDeTransicao> prontas)
         {
+            if (_inicial && novas.Any())
+                yield return "Plano inicial. Use Refinar soluções para conferir as reservas, as bolsas e as curvas antes de inserir.";
             int comConflito = novas.Count(o => o.Simulacao.ComConflito);
             if (comConflito > 0)
                 yield return $"Confira a montagem 3D em {comConflito} das reservas propostas. Veja os avisos de cada origem.";
@@ -78,6 +98,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>O que deixa uma origem sem saída ou um pavimento sem desvio.</summary>
         public IReadOnlyList<string> Impedimentos { get; }
         private readonly bool _inicial;
+        private readonly IReadOnlyList<string> _avisos;
+        private readonly int _diretas;
         private readonly IReadOnlyList<LocalAnalisado> _faltam;
 
         /// <summary>O estudo só traça esgoto, gordura e serviço. Os outros tubos do desvio só têm o lugar guardado no shaft novo.</summary>
@@ -104,6 +126,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public IReadOnlyList<TuboNoCaminho> NoCaminho(OpcaoDeTransicao opcao) => opcao.Simulacao.NoCaminho
             .Concat(Escolhidas.Where(o => o != opcao && o.Indice == opcao.Indice).SelectMany(o => TuboNoCaminho.De(
                 opcao.Simulacao.Eixos, o.Prumadas, o.Local.Descida.Tubos, AlteracaoDeShafts.Nomes(o)))).ToList().AsReadOnly();
+
+        /// <summary>O que o conjunto dos desvios acrescenta aos fatos de cada um.</summary>
+        internal IEnumerable<FatoDoShaft> Fatos(OpcaoDeTransicao opcao)
+        {
+            if (TuboNoCaminho.Aviso(NoCaminho(opcao)) is string caminho) yield return new FatoDoShaft(MotivoDoFato.TuboNoCaminho, caminho);
+            if (AvisoDaPendente(opcao) is string pendente) yield return new FatoDoShaft(MotivoDoFato.PrumadaPendente, pendente);
+        }
 
         /// <summary>Quais são esses tubos e o que fazer. Nulo sem nenhum e no plano inicial, que só dá a contagem.</summary>
         public string AvisoDoCaminho(OpcaoDeTransicao opcao) => _inicial ? null : TuboNoCaminho.Aviso(NoCaminho(opcao));

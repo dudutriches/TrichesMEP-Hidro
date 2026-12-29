@@ -13,11 +13,11 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
     {
         private const string OQueFazer = " Troque a ordem dos tubos no shaft ou confira em corte.";
 
-        private static TuboDaDescida Pluvial(double x, double y) =>
+        internal static TuboDaDescida Pluvial(double x, double y) =>
             new TuboDaDescida(RedeDaPrumada.Pluvial, 100, 101.6, new Ponto(x, y, 0));
 
         // No Tipo 2, a prumada fica a oeste, e a única parede, a leste.
-        private static CaminhoDaDescida Caminho() => Padrao().So(Tipo2, Laje(),
+        internal static CaminhoDaDescida Caminho() => Padrao().So(Tipo2, Laje(),
             Elemento(CategoriaDoPrisma.ParedeLeve, 22, 3300, 1000, 4800, 1150, 0, 2850)).Caminho(Tipo2);
 
         private static void Confere(OpcaoDeTransicao opcao, TuboNoCaminho tubo) => Assert.Contains(opcao.Simulacao.Eixos, e =>

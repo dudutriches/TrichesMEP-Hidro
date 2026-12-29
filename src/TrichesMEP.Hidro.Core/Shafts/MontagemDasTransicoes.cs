@@ -127,10 +127,24 @@ namespace TrichesMEP.Hidro.Core.Shafts
             }
         }
 
+        /// <summary>A montagem que o plano mostrou, conferida com a leitura de agora. Nula quando ela não cabe mais.</summary>
+        /// <param name="lugar">A mesma reserva, verificada na leitura de agora.</param>
+        internal static OpcaoDeTransicao Repetir(OpcaoDeTransicao doPlano, LocalAnalisado lugar, IReadOnlyList<PrumadaDeEntrada> prumadas,
+            AlturasDoPavimento alturas, double curva, CancellationToken cancelar)
+        {
+            var antes = doPlano.Local;
+            var descida = DescidaReta.Conferir(lugar.Local, antes.Descida.Tubos, lugar.Descida.Caminho);
+            if (!descida.ChegaAoFim || descida.DeFora.Count > 0) return null;
+            var linha = new LocalAnalisado(lugar.Local, lugar.Verificacao, antes.Trecho1, null, Array.Empty<FatoDoShaft>(), 0, descida)
+                { Simulacao = antes.Simulacao };
+            return Tentar(new OpcaoDeTransicao(doPlano.Origens, doPlano.Indice, linha, prumadas, curva), alturas, curva, cancelar, _ => true,
+                fixarPartida: true, recuoExtraEmDn: antes.RecuoExtraEmDn, repetir: true);
+        }
+
         internal static OpcaoDeTransicao Tentar(OpcaoDeTransicao anterior, AlturasDoPavimento alturas,
             double curva, CancellationToken cancelar, Func<OpcaoDeTransicao, bool> compativel, bool fixarPartida,
             LocalAnalisado novaPartida = null, int recuoExtraEmDn = 0, bool compatibilizar = false,
-            List<Func<OpcaoDeTransicao>> adiarContornos = null)
+            List<Func<OpcaoDeTransicao>> adiarContornos = null, bool repetir = false)
         {
             var local = anterior.Local;
             var caminho = local.Descida.Caminho;
@@ -142,11 +156,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 ? anterior.Prumadas.Select(p => p.Ponto) : TubosDaTransicao.NoAndar(novaPartida.Descida, anterior.Indice).Select(t => t.Centro));
             var dados = eixos.Select(e => new ObstaculosDoTubo(piso, alturas, semTubo,
                 e.Prumada.DiametroExternoDoDesvioMm, curva, 0)).ToArray();
-            var testes = dados.Select((d, i) => new PassagemComercial(anterior, i, d)).ToArray();
+            var testes = dados.Select((d, i) => new PassagemComercial(anterior, i, d) { Repetir = repetir }).ToArray();
             var origem = novaPartida ?? anterior.Origens[0];
             var partidas = Filas(origem, piso, true, fixarPartida || anterior.Origens.Count > 1);
             // Na segunda passagem tente primeiro afastar a fila da parede. A reabertura repete a mesma busca.
-            bool fixa = recuoExtraEmDn > 0 && !compatibilizar;
+            bool fixa = repetir || recuoExtraEmDn > 0 && !compatibilizar;
             var saidas = Filas(local, piso, false, fixa, compatibilizar).Select(s => (Descida: s,
                 Custo: PosicoesNaLaje.Interferencias(s.Tubos, piso, false))).ToArray();
             var pares = from partida in partidas

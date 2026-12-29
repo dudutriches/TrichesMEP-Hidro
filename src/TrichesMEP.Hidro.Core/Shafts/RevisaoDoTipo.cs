@@ -70,7 +70,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var grupo = anterior.Lugar.Aparelhos;
             // Não desmembra um shaft comum. O mesmo canto precisa estar ao alcance de todos os aparelhos.
             var opcoes = lugares[grupo[0]].Cantos.Where(c => c.Desce && !c.ComLouca &&
-                !c.Local.Coincide(anterior.Local.Retangulo) && !c.Avisos.Except(anterior.Avisos).Any() &&
+                !c.Local.Coincide(anterior.Local.Retangulo) && !c.Fatos.Except(anterior.Fatos).Any() &&
                 grupo.Skip(1).All(a => lugares[a].Cantos.Any(o => o.Local.Coincide(c.Local.Retangulo))));
             return opcoes.Select(o => o.Linha(pedido, grupo, anterior.Lugar.PertoDe))
                 .Where(l => Livre(l, anterior, linhas, pedido, existentes) &&
@@ -99,7 +99,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var lugar = anterior.Lugar;
             var antes = new LugarNoTipo("posição anterior de " + lugar.Nome, lugar.Aparelhos, lugar.DistanciaMm,
                 true, lugar.VaoFechado, lugar.PertoDe);
-            var segunda = new LocalAnalisado(anterior.Local, anterior.Verificacao, anterior.Trecho1, null, anterior.Avisos,
+            var segunda = new LocalAnalisado(anterior.Local, anterior.Verificacao, anterior.Trecho1, null, anterior.Fatos,
                 0, anterior.Descida, antes);
             linhas[indice] = nova;
             linhas.RemoveAll(l => l.Lugar.SegundaLinha && l.Lugar.Aparelhos.Any(lugar.Aparelhos.Contains) &&

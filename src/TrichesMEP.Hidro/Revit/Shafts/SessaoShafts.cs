@@ -136,12 +136,12 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             if (!_descartada && _previaPendente) Tentar(MostrarPrevia);
         }
 
-        /// <summary>Falso na recusa, na falha e na leitura cancelada.</summary>
+        /// <summary>Falso na recusa, na falha e no que o usuário cancelou: a leitura ou a pergunta antes de inserir.</summary>
         private bool Tentar(Action acao)
         {
             string texto = null;
             try { acao(); return true; }
-            catch (OperationCanceledException) { Log.Info("Analisar Shafts: leitura cancelada."); }
+            catch (OperationCanceledException) { Log.Info("Analisar Shafts: cancelado pelo usuário."); }
             catch (InvalidOperationException recusa)
             {
                 Log.Info("Analisar Shafts: recusado: " + TextoDeShafts.ParaOLog(recusa.Message));
@@ -169,6 +169,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                 case AcaoDaJanelaShafts.MeuPonto: if (Escolher(acao)) Analisar(); break;
                 case AcaoDaJanelaShafts.Inserir: _insercao.Inserir(); break;
                 case AcaoDaJanelaShafts.LevarParaATransicao: LevarParaATransicao(); break;
+                case AcaoDaJanelaShafts.VoltarAoTipo: VoltarAoTipo(); break;
                 default: Escolher(acao); break;
             }
         }
@@ -188,7 +189,17 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             if (!_pedidos.AindaVale()) _estado.Mudou();
             var (conta, prumadas, analisado, abaixo, plantas) = _pedidos.Montar();
             if (conta == null) return; // a janela já diz o que falta
-            _calculo.Iniciar(conta, resultado => _insercao.Analise = new Analise(prumadas, resultado, analisado, abaixo, plantas));
+            _calculo.Iniciar(conta, resultado =>
+            {
+                if (_escolha.Transicao == null) GuardarTipo(null); // é outro estudo
+                _insercao.Analise = new Analise(prumadas, resultado, analisado, abaixo, plantas);
+            });
+        }
+
+        private void GuardarTipo(EstudoDoTipo tipo)
+        {
+            _insercao.Tipo = tipo;
+            _janela.OferecerVolta(tipo != null);
         }
 
         private void Refinar(bool buscar)
@@ -207,8 +218,9 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                 if (janela.ShowDialog() != true || !_estado.PodeInserir || _insercao.Analise != analise) return;
                 _insercao.Analise = analise.Com(janela.Escolhido);
                 Log.Info($"Analisar Shafts: {janela.Escolhido.AlteracoesAceitas.Count} de {propostas.Alteracoes.Count} propostas aceitas.");
-                _janela.MostrarResultado(janela.Escolhido);
-                Dizer("Plano atualizado. Confira a lista e marque os shafts que deseja inserir.");
+                int marcados = _janela.Marcados.Count;
+                _janela.AtualizarResultado(janela.Escolhido, _janela.Marcados);
+                Dizer(TextoDeShafts.DoPlanoAtualizado(semMarca: marcados - _janela.Marcados.Count));
             });
         }
 
@@ -217,17 +229,30 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             var lugar = _janela.LugarParaTransicao ?? throw new InvalidOperationException(
                 "A linha selecionada mudou. Confira a seleção e clique de novo em Levar para a transição.");
             var plantas = _insercao.Analise.Plantas.Select(id => id.IntegerValue).ToList();
+            // De uma transição para a seguinte, a volta continua sendo ao tipo.
+            var tipo = _escolha.Transicao != null ? _insercao.Tipo : new EstudoDoTipo(_janela, _escolha, _insercao.Analise, _pedidos.Guardar());
             string mensagem = TransicaoDoShaft.Levar(_estado, _janela, _escolha, lugar, plantas, _insercao.ConferirAnalise);
             _insercao.Analise = null;
+            GuardarTipo(tipo);
             _pedidos.MostrarEscolhas();
             Dizer(mensagem);
+        }
+
+        private void VoltarAoTipo()
+        {
+            if (!(_insercao.Tipo is EstudoDoTipo tipo)) return; // o segundo clique
+            _insercao.Analise = tipo.Devolver();
+            GuardarTipo(null);
+            _pedidos.MostrarEscolhas();
+            Dizer(tipo.Inseridos);
+            Log.Info($"Analisar Shafts: de volta ao tipo, {(_estado.PodeInserir ? "com a análise valendo" : "desatualizado")}.");
         }
 
         private void MostrarPrevia()
         {
             _previaPendente = false;
             ElementId nivel = PreviaRamal.PlantaDePiso(_app.ActiveUIDocument.ActiveGraphicalView)?.GenLevel?.Id;
-            LocalNaPlanta naPlanta = _local == null ? null : LocalNaPlanta.De(nivel, _local, _insercao.Analise);
+            PrumadaNaPlanta naPlanta = _local == null ? null : LocalNaPlanta.De(nivel, _local, _insercao.Analise);
             if (naPlanta != null) { _previa.Mostrar(naPlanta); return; }
             _previa.Ocultar();
             if (_local != null) Instruir(LocalNaPlanta.OndeVer(_local, _insercao.Analise, id => _doc.GetElement(id)?.Name));
@@ -247,6 +272,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         {
             if (_insercao.Inserindo || !e.GetDocument().Equals(_doc)) return;
             _estado.Mudou();
+            if (_insercao.Tipo != null) _insercao.Tipo.Desatualizado = true;
             _pedidos.Esquecer(); // também mostra o estado
         });
 

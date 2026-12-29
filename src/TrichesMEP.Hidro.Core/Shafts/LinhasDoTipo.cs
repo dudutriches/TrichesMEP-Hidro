@@ -99,7 +99,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 var tubos = OpcaoDoTipo.Tubos(_pedido, new[] { TipoDeAparelho.Chuveiro }, false);
                 var descida = verificacao.Motivo == MotivoDeDescarte.Nenhum
                     ? DescidaReta.NaMelhorPosicao(local, tubos, ponto, _pedido.Caminho) : null;
-                yield return new LocalAnalisado(local, verificacao, Array.Empty<Rota>(), null, verificacao.Avisos, 0, descida, lugar);
+                yield return new LocalAnalisado(local, verificacao, Array.Empty<Rota>(), null, verificacao.Fatos, 0, descida, lugar);
             }
         }
 

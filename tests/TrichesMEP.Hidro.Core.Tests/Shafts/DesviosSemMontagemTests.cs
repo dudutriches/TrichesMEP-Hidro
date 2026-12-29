@@ -103,11 +103,13 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Same(plano, estudo.Aplicar(Array.Empty<AlteracaoDeShafts>()));
         }
 
+        // Sem o pluvial, a chegada do plano fica mais perto e a única que monta passa do limite.
+        internal static ResultadoDaAnalise SemMontagem() => Planejar(1, 0, PilarEntreParedes);
+
         [Fact]
         public void NaoTrocaODesvioPorOutroMaisDeUmMetroMaiorEDizQualFicouSemMontagem()
         {
-            // Sem o pluvial, a chegada do plano fica mais perto e a única que monta passa do limite.
-            var plano = Planejar(1, 0, PilarEntreParedes);
+            var plano = SemMontagem();
             var estudo = plano.Refinar(null, default);
             Assert.Empty(estudo.Alteracoes);
             Assert.Equal("1 desvio sem montagem com curvas de 45° e 90° · Serviço 1. Refaça o traçado deste desvio.", estudo.SemMontagem);
@@ -127,10 +129,10 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         /// <summary>O tanque para no Primeiro, onde as curvas não cabem. No Tipo 2 cabem, mas a descida passa pela bancada do Primeiro.</summary>
-        private static PredioEmTorre TorreEmQueATrocaMudaDeAndar() => Padrao().Com(Tipo3, Peca(TipoDePeca.Tanque, 1300, 2110, 1500, 2310))
+        private static PredioEmTorre TorreEmQueATrocaMudaDeAndar(string daBancada = Primeiro) => Padrao().Com(Tipo3, Peca(TipoDePeca.Tanque, 1300, 2110, 1500, 2310))
                 .Com(Tipo2, PilarEntreParedes[0], Forro(16, 0, 0, 10000, 8000, 2350))
                 .Com(Primeiro, PilarEntreParedes.Append(Forro(16, 0, 0, 10000, 8000, 2350)).ToArray())
-                .Com(Primeiro, Peca(TipoDePeca.Bancada, 3100, 700, 4300, 1600, 77))
+                .Com(daBancada, Peca(TipoDePeca.Bancada, 3100, 700, 4300, 1600, 77))
                 .Com(Terreo, PilarEntreParedes[0], Elemento(CategoriaDoPrisma.Viga, 89, 0, 0, 2200, 2900, 2500, 3000));
 
         /// <summary>A outra opção do refinamento foi calculada com o shaft aprovado no lugar: nenhum traçado entra nele.</summary>
@@ -186,6 +188,29 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void APropostaMostraAClasseAntesEDepoisESoERecomendadaQuandoNaoPiora()
+        {
+            // No Tipo 2 as curvas cabem, mas a reserva passa a descer pela bancada dele. Antes, ela só começava no Primeiro.
+            var pior = Planejar(TorreEmQueATrocaMudaDeAndar(daBancada: Tipo2).Caminho(), 1, 0);
+            var estudo = pior.Refinar(null, default);
+            var proposta = Assert.Single(estudo.Alteracoes);
+            Assert.Equal(ClasseDeShaft.FaltaConferir, Assert.Single(proposta.ClassesAntes).Classe);
+            var depois = Assert.Single(proposta.ClassesDepois);
+            Assert.Equal((ClasseDeShaft.MudaProjetoDeOutro, "arquitetura"), (depois.Classe, depois.QuemResolve));
+            Assert.Equal("Não recomendada: Serviço 1 passa de Falta conferir para Muda projeto de outro.", proposta.Piora);
+            Assert.Empty(Assert.Single(estudo.Classificacoes(pior)).Alternativa);
+            // A mesma classe, com os mesmos fatos, que a seleção mostra ao marcar a proposta.
+            Assert.Equal(Assert.Single(estudo.Classificacoes(estudo.Aplicar(estudo.Alteracoes))).Detalhes, depois.Detalhes);
+
+            var igual = Planejar(1, 1, PilarEntreParedes);
+            estudo = igual.Refinar(null, default);
+            proposta = Assert.Single(estudo.Alteracoes);
+            Assert.True(Assert.Single(proposta.ClassesDepois).Classe <= Assert.Single(proposta.ClassesAntes).Classe);
+            Assert.Empty(proposta.Piora);
+            Assert.Contains(proposta.Nome, Assert.Single(estudo.Classificacoes(igual)).Alternativa);
+        }
+
+        [Fact]
         public void VoltarAUmAndarNaoRefazAsAlturasDele()
         {
             // O refinamento alterna de andar entre as opções de uma mesma origem.
@@ -213,8 +238,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             var estudo = plano.Refinar(null, default);
             Assert.Empty(estudo.Alteracoes);
             var classe = Assert.Single(estudo.Classificacoes(plano));
-            Assert.Equal(ClasseDeShaft.Revisar, classe.Classe);
-            Assert.Equal("Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio.", classe.Motivo);
+            Assert.Equal(ClasseDeShaft.FaltaConferir, classe.Classe);
+            Assert.StartsWith("Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio.", classe.Motivo);
             Assert.Contains("Confira curvas e bolsas em Parede 33", classe.Detalhes);
             Assert.DoesNotContain("traçado inicial", classe.Detalhes);
         }
@@ -227,7 +252,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Single(estudo.Alteracoes);
             var classe = Assert.Single(estudo.Classificacoes(plano));
             Assert.Contains("passa pelo lugar", classe.Detalhes);
-            Assert.Equal("Curva ou bolsa em parede leve. Confira o espaço para montagem e manutenção.", classe.Motivo);
+            Assert.StartsWith("Curva ou bolsa em parede leve no meio do caminho.", classe.Motivo);
         }
     }
 }

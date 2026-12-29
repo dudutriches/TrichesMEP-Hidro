@@ -43,6 +43,16 @@ namespace TrichesMEP.Hidro.Janelas
             _peDireitoEmTodo.IsChecked = _lajeEmTodo.IsChecked = false;
         }
 
+        internal Action Guardar()
+        {
+            bool? peDireitoEmTodo = _peDireitoEmTodo.IsChecked, lajeEmTodo = _lajeEmTodo.IsChecked;
+            return _peDireito.Guardar() + _ateALaje.Guardar() + (() =>
+            {
+                _peDireitoEmTodo.IsChecked = peDireitoEmTodo;
+                _lajeEmTodo.IsChecked = lajeEmTodo;
+            });
+        }
+
         /// <summary>O que o usuário digitou. Exige os campos válidos.</summary>
         internal AlturasInformadas Informadas => new AlturasInformadas(_peDireito.Valor, _ateALaje.Valor,
             _peDireitoEmTodo.IsChecked == true, _lajeEmTodo.IsChecked == true);

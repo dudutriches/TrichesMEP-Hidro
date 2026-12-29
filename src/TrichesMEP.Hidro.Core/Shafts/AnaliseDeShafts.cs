@@ -97,7 +97,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             // A geometria vem primeiro: só o local que passa nela vai às rotas. Com a saída informada, o que há no pavimento de baixo
             // é da descida, e não descarta.
             var eixos = eixosComuns == null ? pontos : pontos.Concat(eixosComuns).ToList();
-            var locais = PrepararLocais(pedido, caminho, eixos, avisos, grupo, cancelar);
+            var locais = PrepararLocais(pedido, caminho, eixos, planejado, avisos, grupo, cancelar);
             Avancar();
 
             foreach (PrumadaDeEntrada prumada in comRota)
@@ -137,15 +137,25 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 grupo.Causa = grupo.CausaDaPlanta ?? CausaSemProposta.DasPosicoes(ordenados, tubosCruzados, inserido?.Codigo);
                 grupo.Inserido = inserido;
             }
-            // As leituras dos dois pavimentos repetem o texto da mesma fonte: cada um sai uma vez só.
-            return new ResultadoDaAnalise(mantidos,
-                ordenados.Where(l => !l.Viavel && !l.Local.DoUsuario).ToList(),
-                pedido.PendenciasDaLeitura.Concat(PendenciasDaAnalise.De(pedido, comDestino)).Distinct().ToList(),
-                pedido.AvisosDaLeitura.Concat(avisos).Distinct().ToList(), alturas, alturasDoAbaixo);
+            return ComNotas(pedido, mantidos, ordenados.Where(l => !l.Viavel && !l.Local.DoUsuario).ToList(), avisos, alturas,
+                alturasDoAbaixo);
         }
 
+        /// <summary>O resultado da transição só com a proposta do plano, que já tem a rota e a descida. As pendências e os avisos são os
+        /// que a análise do andar daria.</summary>
+        internal static ResultadoDaAnalise DaProposta(PedidoDeAnalise pedido, LocalAnalisado proposta, AlturasDoPavimento alturas) =>
+            ComNotas(pedido, new[] { proposta }, Array.Empty<LocalAnalisado>(), AvisosDoPedido(pedido, alturas, null,
+                pedido.Prumadas.Where(p => p.TemRota).ToList(), default, 1), alturas, null);
+
+        // As leituras dos dois pavimentos repetem o texto da mesma fonte: cada um sai uma vez só.
+        private static ResultadoDaAnalise ComNotas(PedidoDeAnalise pedido, IReadOnlyList<LocalAnalisado> locais,
+            IReadOnlyList<LocalAnalisado> descartados, IEnumerable<string> avisos, AlturasDoPavimento alturas,
+            AlturasDoPavimento alturasDoAbaixo) => new ResultadoDaAnalise(locais, descartados,
+                pedido.PendenciasDaLeitura.Concat(PendenciasDaAnalise.De(pedido, TemDestino(pedido))).Distinct().ToList(),
+                pedido.AvisosDaLeitura.Concat(avisos).Distinct().ToList(), alturas, alturasDoAbaixo);
+
         private static List<LocalEmAnalise> PrepararLocais(PedidoDeAnalise pedido, CaminhoDaDescida caminho,
-            IReadOnlyList<Ponto> eixos, List<string> avisos, DesviosCalculados grupo, CancellationToken cancelar)
+            IReadOnlyList<Ponto> eixos, LocalDeShaft planejado, List<string> avisos, DesviosCalculados grupo, CancellationToken cancelar)
         {
             // A altura muda a queda e o percurso. O apoio e as interferências em planta continuam os mesmos.
             List<LocalEmAnalise> Reiniciar() => grupo.Candidatos
@@ -154,6 +164,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var gerador = new GeradorDeCandidatos(pedido.Analisado, caminho == null ? pedido.Abaixo : null, TemDestino(pedido),
                 pedido.AreasSemShaft.Concat(pedido.AreasSemTubo).ToList(), pedido.Existentes, pedido.Prumadas, caminho?.Analisado.Pecas);
             var achados = gerador.Gerar(pedido.Dimensoes, perto: null, alcanceMm: 0, eixos: caminho == null ? null : eixos);
+            // As posições seguem os tubos, e refinar pode ter mudado a fila de onde a do plano saiu. A face dela ainda tem de existir.
+            if (planejado != null && !achados.Any(l => l.Coincide(planejado.Retangulo)))
+            {
+                var centro = new[] { planejado.Centro };
+                achados = achados.Concat(gerador.Gerar(pedido.Dimensoes, centro, GeradorDeCandidatos.MesmaPosicaoMm, centro)
+                    .Where(l => l.Coincide(planejado.Retangulo)).Take(1)).ToList();
+            }
             if (achados.Count == 0) avisos.Add(SemFaceParaOShaft(gerador.MaiorFaceMm, pedido, grupo != null));
             if (grupo == null)
                 return achados.Concat(pedido.PontosDoUsuario.Select(p => gerador.DoUsuario(p, pedido.Dimensoes)))

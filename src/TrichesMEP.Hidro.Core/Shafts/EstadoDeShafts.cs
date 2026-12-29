@@ -66,6 +66,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (PodeAnalisar) Fase = FaseDaAnalise.SemResultado;
         }
 
+        /// <summary>De volta a um resultado guardado.</summary>
+        /// <param name="atual">Falso quando o modelo ou uma escolha mudou depois dele.</param>
+        public void Retomar(bool atual)
+        {
+            if (PodeAnalisar) Fase = atual ? FaseDaAnalise.ComResultado : FaseDaAnalise.Desatualizada;
+        }
+
         public void Encerrar()
         {
             Refinando = false;

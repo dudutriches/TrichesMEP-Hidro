@@ -52,7 +52,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         // Com as quinas do banheiro fora da conta: o fundo do armário só recebe o shaft onde falta um canto de duas paredes.
-        private static PredioEmTorre ComArmario(Ponto? frente, double pe = 100, double fundo = 560) => Padrao().Com(Tipo3,
+        internal static PredioEmTorre ComArmario(Ponto? frente, double pe = 100, double fundo = 560) => Padrao().Com(Tipo3,
                 Chuveiro(950, 1830), new PecaLida(TipoDePeca.Armario, Regiao(433, 2550 - fundo, 1320, 2550), pe, 2200,
                     "Armário 41", frente))
             .ComAreaSemShaft(Tipo3, Regiao(150, 150, 1750, 1000)).ComAreaSemShaft(Tipo3, Regiao(150, 1000, 433, 2550))

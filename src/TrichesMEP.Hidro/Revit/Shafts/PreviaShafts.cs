@@ -12,13 +12,15 @@ using TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria;
 namespace TrichesMEP.Hidro.Revit.Shafts
 {
     /// <summary>O local escolhido na lista, desenhado na planta ativa: o shaft, a rota do trecho 1 cheia, a do trecho 2 tracejada e os
-    /// tubos que descem, em círculo, com a ventilação só no contorno. O pluvial e a
-    /// ventilação no caminho do desvio saem na cor de aviso. O reprovado sai só com o shaft, em cinza. Mostrar, ocultar e
-    /// descartar rodam no contexto da API; o Revit desenha em outra hora, às vezes em outra thread, o último quadro publicado.</summary>
+    /// tubos que descem, em círculo, com a ventilação só no contorno. A reserva que o plano só propõe sai sem preenchimento, com o
+    /// contorno tracejado. O pluvial e a ventilação no caminho do desvio saem na cor de aviso. O reprovado sai só com o shaft, em
+    /// cinza. Mostrar, ocultar e descartar rodam no contexto da API; o Revit desenha em outra hora, às vezes em outra thread, o último
+    /// quadro publicado.</summary>
     internal sealed class PreviaShafts : ServidorDaPrevia
     {
         private const int LinhasPorLote = 16000; // os índices do buffer têm 16 bits
         private const double PassoDoTracoMm = 300;
+        private const double PassoDaPropostaMm = 60; // o lado menor de um shaft tem uns 120 mm
         private const double MeiaAlturaDaCaixaPes = 0.5; // o Revit descarta a caixa sem altura
         private const int LadosDoCirculo = 24;
         private const double BracoDaCruzMm = 100;
@@ -38,7 +40,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         }
 
         /// <summary>Troca o que está desenhado pelo local. Sem planta de piso ativa, não desenha nada.</summary>
-        internal void Mostrar(LocalNaPlanta local)
+        internal void Mostrar(PrumadaNaPlanta local)
         {
             ViewPlan planta = PreviaRamal.PlantaDePiso(_ui.ActiveGraphicalView);
             if (planta == null || (_quadro != null && _quadro.Vista != planta.Id)) Ocultar();
@@ -69,32 +71,33 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             if (_quadro == null || !ReferenceEquals(_desenhado, _quadro)) _ui.UpdateAllOpenViews();
         }
 
-        private static Quadro Montar(ViewPlan planta, LocalNaPlanta naPlanta)
+        private static Quadro Montar(ViewPlan planta, PrumadaNaPlanta naPlanta)
         {
-            LocalAnalisado local = naPlanta.Local;
+            LocalAnalisado local = naPlanta.Linha;
             Ponto centro = local.Local.Centro;
             // Longe da origem, o buffer de floats perderia precisão: as coordenadas são relativas ao centro do shaft.
             XYZ NaPlanta(Ponto p) => new XYZ((p.X - centro.X) / Medida.MmPorPe, (p.Y - centro.Y) / Medida.MmPorPe, 0);
-            XYZ[] shaft = local.Local.Retangulo.Select(NaPlanta).ToArray();
+            XYZ[][] shafts = naPlanta.Shafts.Select(shaft => shaft.Retangulo.Select(NaPlanta).ToArray()).ToArray();
             XYZ[] Borda(TuboDaDescida tubo) =>
                 Circulo(tubo).Select(ponto => NaPlanta(ponto) + XYZ.BasisZ * DoShaftAoTuboPes).ToArray();
-            var rotas = new List<(XYZ, XYZ)>();
-            if (naPlanta.ComRota)
-            {
-                foreach (Rota rota in local.Trecho1) rotas.AddRange(Trechos(rota.Pontos.Select(NaPlanta).ToList()));
-                if (local.Trecho2 != null)
-                    rotas.AddRange(Trechos(local.Trecho2.Pontos.Select(NaPlanta).ToList())
-                        .SelectMany(t => LoteDaPrevia.Tracejar(t.Item1, t.Item2, PassoDoTracoMm / Medida.MmPorPe)));
-            }
+            IEnumerable<(XYZ, XYZ)> Tracejado(IReadOnlyList<XYZ> pontos, double passoMm) => Trechos(pontos)
+                .SelectMany(t => LoteDaPrevia.Tracejar(t.Item1, t.Item2, passoMm / Medida.MmPorPe));
+            var rotas = naPlanta.Trecho1.SelectMany(rota => Trechos(rota.Pontos.Select(NaPlanta).ToList())).ToList();
+            if (naPlanta.Trecho2 != null) rotas.AddRange(Tracejado(naPlanta.Trecho2.Pontos.Select(NaPlanta).ToList(), PassoDoTracoMm));
             // O ponto do aparelho aparece também nas plantas de baixo, que não mostram a rota.
             rotas.AddRange(Cruzes(local.Lugar).Select(c => (NaPlanta(c.De), NaPlanta(c.Ate))));
             // Na cota do corte da planta, o desenho fica à vista.
             var origem = new XYZ(centro.X / Medida.MmPorPe, centro.Y / Medida.MmPorPe, CotaDoCorte(planta) ?? 0);
-            return new Quadro(planta.Id, origem, Faixa(shaft), naPlanta.Preenchidos.Select(tubo => Faixa(Borda(tubo))).ToArray(),
-                naPlanta.Tubos.Select(Borda).Prepend(shaft).SelectMany(borda => Trechos(borda.Append(borda[0]).ToList())).ToList(),
-                rotas, local.Viavel, naPlanta.Atingidos.Select(tubo => Borda(tubo)
-                    .Select(p => p + XYZ.BasisZ * DoShaftAoTuboPes).ToArray()).ToArray()); // por cima dos outros
+            var contornos = shafts.Concat(naPlanta.Tubos.Select(Borda)).SelectMany(borda => Trechos(Fechado(borda))).ToList();
+            if (naPlanta.Proposta != null)
+                contornos.AddRange(Tracejado(Fechado(naPlanta.Proposta.Retangulo.Select(NaPlanta)), PassoDaPropostaMm));
+            return new Quadro(planta.Id, origem, shafts.Select(Faixa).ToArray(),
+                naPlanta.Preenchidos.Select(tubo => Faixa(Borda(tubo))).ToArray(), contornos, rotas, local.Viavel,
+                naPlanta.Atingidos.Select(tubo => Borda(tubo).Select(p => p + XYZ.BasisZ * DoShaftAoTuboPes).ToArray())
+                    .ToArray()); // por cima dos outros
         }
+
+        private static IReadOnlyList<XYZ> Fechado(IEnumerable<XYZ> borda) => borda.Append(borda.First()).ToList();
 
         private static IEnumerable<(XYZ, XYZ)> Trechos(IReadOnlyList<XYZ> pontos) =>
             pontos.Skip(1).Select((ponto, i) => (pontos[i], ponto));
@@ -162,24 +165,23 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             internal readonly ElementId Vista;
             internal readonly XYZ Minimo, Maximo;
             private readonly Transform _transformacao;
-            private readonly XYZ[] _shaft;
-            private readonly XYZ[][] _tubos;
+            private readonly XYZ[][] _shafts, _tubos;
             private readonly IReadOnlyList<(XYZ De, XYZ Ate)> _contornos, _rotas;
             private readonly bool _viavel;
             private readonly XYZ[][] _atingidos;
             private readonly IReadOnlyList<(XYZ De, XYZ Ate)> _doAviso;
 
-            /// <param name="shaft">A faixa dele, como as dos <paramref name="tubos"/>.</param>
+            /// <param name="shafts">A faixa de cada um, como as dos <paramref name="tubos"/>.</param>
             /// <param name="tubos">Só os preenchidos.</param>
-            /// <param name="contornos">O do shaft e o de cada tubo.</param>
+            /// <param name="contornos">O de cada shaft, com o da proposta já em traços, e o de cada tubo.</param>
             /// <param name="atingidos">As bordas dos tubos no caminho do desvio.</param>
-            internal Quadro(ElementId vista, XYZ origem, XYZ[] shaft, XYZ[][] tubos, IReadOnlyList<(XYZ, XYZ)> contornos,
+            internal Quadro(ElementId vista, XYZ origem, XYZ[][] shafts, XYZ[][] tubos, IReadOnlyList<(XYZ, XYZ)> contornos,
                 IReadOnlyList<(XYZ, XYZ)> rotas, bool viavel, XYZ[][] atingidos)
             {
                 Vista = vista; _transformacao = Transform.CreateTranslation(origem);
-                _shaft = shaft; _tubos = tubos; _contornos = contornos; _rotas = rotas; _viavel = viavel;
+                _shafts = shafts; _tubos = tubos; _contornos = contornos; _rotas = rotas; _viavel = viavel;
                 _atingidos = atingidos.Select(Faixa).ToArray();
-                _doAviso = atingidos.SelectMany(borda => Trechos(borda.Append(borda[0]).ToList())).ToList();
+                _doAviso = atingidos.SelectMany(borda => Trechos(Fechado(borda))).ToList();
                 List<XYZ> pontos = contornos.Concat(rotas).Concat(_doAviso).SelectMany(linha => new[] { linha.Item1, linha.Item2 }).ToList();
                 var folga = new XYZ(0, 0, MeiaAlturaDaCaixaPes);
                 Minimo = origem + new XYZ(pontos.Min(p => p.X), pontos.Min(p => p.Y), 0) - folga;
@@ -188,8 +190,9 @@ namespace TrichesMEP.Hidro.Revit.Shafts
 
             internal void DesenharFaces()
             {
-                using (ColorWithTransparency doShaft = CorDoShaft(165))
-                    LoteDaPrevia.EnviarFaixas(_transformacao, new[] { _shaft }, doShaft);
+                if (_shafts.Length > 0)
+                    using (ColorWithTransparency doShaft = CorDoShaft(165))
+                        LoteDaPrevia.EnviarFaixas(_transformacao, _shafts, doShaft);
                 if (_tubos.Length > 0)
                     using (ColorWithTransparency doTubo = CorDoShaft(65))
                         LoteDaPrevia.EnviarFaixas(_transformacao, _tubos, doTubo);

@@ -31,6 +31,8 @@ namespace TrichesMEP.Hidro.Janelas
         public bool SegundaLinha => Local.Lugar?.SegundaLinha == true;
         /// <summary>A que já tem shaft próprio aparece sempre.</summary>
         internal bool Recolhida => Local.Lugar?.PertoDe != null && Local.Verificacao.JaInserido == null;
+        /// <summary>A que Marcar todos marca: uma por aparelho. O ponto do usuário é outra posição para comparar.</summary>
+        internal bool Principal => PodeMarcar && Local.Lugar != null && !SegundaLinha && !Recolhida && !Local.Local.DoUsuario;
         public string Dica => Local.Lugar?.PertoDe != null ? "perto de " + Local.Lugar.PertoDe : null;
         public double? DistanciaM => Local.Lugar?.DistanciaMm / 1000;
         public double? RotaM => Local.ComprimentoMm / 1000;

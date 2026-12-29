@@ -1,128 +1,105 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using TrichesMEP.Hidro.Core.Geometria;
 
 namespace TrichesMEP.Hidro.Core.Shafts
 {
-    /// <summary>Em ordem de atenção crescente. Uma pendência de leitura nunca libera a solução.</summary>
-    public enum ClasseDeShaft { Compativel, Compatibilizar, Revisar, Inviavel }
-
-    /// <summary>Diagnóstico da posição selecionada. Não autoriza furação nem altera as regras de inserção.</summary>
+    /// <summary>O que falta para o shaft de uma posição existir. Não autoriza furação nem altera as regras de inserção.</summary>
     public sealed class ClassificacaoDeShaft
     {
-        /// <param name="acao">O que fazer, quando há. A lista mostra só o fato, e o detalhe, os dois.</param>
-        internal ClassificacaoDeShaft(string nome, ClasseDeShaft classe, string fato, string detalhes = "", string alternativa = "",
-            string acao = null)
+        private readonly IReadOnlyList<FatoDoShaft> _fatos;
+        private readonly string _nota;
+
+        /// <param name="fatos">Todos os do lugar, em qualquer ordem.</param>
+        /// <param name="nota">A conferência da montagem, que fecha os detalhes.</param>
+        internal ClassificacaoDeShaft(string nome, IEnumerable<FatoDoShaft> fatos, string nota = "", string alternativa = "")
         {
             Nome = nome;
-            Classe = classe;
-            Fato = fato;
-            _acao = acao;
-            Detalhes = detalhes;
+            _nota = nota;
             Alternativa = alternativa;
+            var todos = fatos.Distinct().ToList();
+            // A leitura incompleta não rebaixa o lugar que já tem o que fazer, mas nenhum sai pronto com ela.
+            Classe = Maior(todos.Where(f => !f.DeTodos || f.Classe <= ClasseDeShaft.SoPedirOFuro));
+            if (Classe == ClasseDeShaft.Pronto) Classe = Maior(todos);
+            _fatos = todos.OrderBy(Lembrete).ThenByDescending(f => f.Classe).ThenBy(f => f.Motivo).ToList();
+            QuemResolve = string.Join(" e ", _fatos.Where(f => f.Classe == Classe && f.Quem != null).Select(f => f.Quem).Distinct());
         }
-
-        private readonly string _acao;
 
         public string Nome { get; }
         public ClasseDeShaft Classe { get; }
+        /// <summary>"estrutura", "arquitetura" ou os dois. Vazio quando é do próprio projetista.</summary>
+        public string QuemResolve { get; }
         public string Rotulo => RotuloDe(Classe);
-        public string Motivo => _acao == null ? Fato : Fato + " " + _acao;
-        internal string Fato { get; }
-        public string Detalhes { get; }
+        /// <summary>A classe e, quando o projeto que muda é de outro, de quem ele é.</summary>
+        public string Titulo => TituloDe(Classe, QuemResolve);
+        /// <summary>O pior fato, o que fazer e quantos outros há.</summary>
+        public string Motivo => Pior == null ? SemFato : Frase(Pior) + EMais;
+        /// <summary>O mesmo, sem o que fazer: cabe na lista.</summary>
+        internal string Fato => Pior == null ? SemFato : Texto(Pior) + EMais;
+        /// <summary>Todos os fatos, do pior para o mais leve, um por linha.</summary>
+        public string Detalhes => string.Join(Environment.NewLine, _fatos.Select(f =>
+            (Lembrete(f) ? "Lembrete" : TituloDe(f.Classe, f.Quem)) + " · " + Frase(f) + (f.Detalhe == null ? "" : " " + f.Detalhe))
+            .Append(_nota).Where(t => t.Length > 0));
         public string Alternativa { get; }
 
         public static string RotuloDe(ClasseDeShaft classe) => classe switch
         {
-            ClasseDeShaft.Compativel => "Compatível",
-            ClasseDeShaft.Compatibilizar => "Compatibilizar",
-            ClasseDeShaft.Revisar => "Revisar",
-            ClasseDeShaft.Inviavel => "Inviável",
+            ClasseDeShaft.Pronto => "Pronto",
+            ClasseDeShaft.SoPedirOFuro => "Só pedir o furo",
+            ClasseDeShaft.FaltaConferir => "Falta conferir",
+            ClasseDeShaft.MudaProjetoDeOutro => "Muda projeto de outro",
+            ClasseDeShaft.SemSaida => "Sem saída",
             _ => throw new ArgumentOutOfRangeException(nameof(classe))
         };
 
-        internal ClassificacaoDeShaft ComAlternativa(string texto) =>
-            new ClassificacaoDeShaft(Nome, Classe, Fato, Detalhes, texto, _acao);
+        /// <summary>"3 a conferir": quantos lugares estão nesta classe, para a conta do pavimento.</summary>
+        internal static string Contar(ClasseDeShaft classe, int n) => n + " " + (classe switch
+        {
+            ClasseDeShaft.Pronto => n == 1 ? "pronto" : "prontos",
+            ClasseDeShaft.SoPedirOFuro => n == 1 ? "só pede o furo" : "só pedem o furo",
+            ClasseDeShaft.FaltaConferir => "a conferir",
+            ClasseDeShaft.MudaProjetoDeOutro => n == 1 ? "muda projeto de outro" : "mudam projeto de outro",
+            ClasseDeShaft.SemSaida => "sem saída",
+            _ => throw new ArgumentOutOfRangeException(nameof(classe))
+        });
 
-        internal ClassificacaoDeShaft ComDetalhe(string texto) => texto == null ? this : new ClassificacaoDeShaft(Nome, Classe, Fato,
-            Detalhes.Length == 0 ? texto : Detalhes + Environment.NewLine + texto, Alternativa, _acao);
+        private const string SemFato = "Nenhuma interferência identificada nas verificações realizadas.";
+
+        private FatoDoShaft Pior => _fatos.FirstOrDefault(f => !Lembrete(f));
+
+        // Dois fatos do mesmo assunto contam uma vez. O que vale para todos fica só nos detalhes.
+        private string EMais => _fatos.Where(f => !f.DeTodos && f.Motivo != Pior.Motivo).Select(f => f.Motivo).Distinct().Count() is int n and > 0
+            ? $" E mais {n}." : "";
+
+        // O que não decidiu a classe do lugar.
+        private bool Lembrete(FatoDoShaft fato) => fato.Classe == ClasseDeShaft.Pronto || fato.Classe > Classe;
+
+        private static ClasseDeShaft Maior(IEnumerable<FatoDoShaft> fatos) => fatos.Select(f => f.Classe).DefaultIfEmpty().Max();
+
+        private static string TituloDe(ClasseDeShaft classe, string quem) =>
+            RotuloDe(classe) + (classe == ClasseDeShaft.MudaProjetoDeOutro ? " · " + quem : "");
+
+        private static string Frase(FatoDoShaft fato) => fato.Acao == null ? Texto(fato) : Texto(fato) + " " + fato.Acao;
+
+        // Parte dos avisos começa por minúscula e sem ponto, porque também entra no meio de uma frase.
+        private static string Texto(FatoDoShaft fato) =>
+            char.ToUpperInvariant(fato.Texto[0]) + fato.Texto.Substring(1) + (fato.Texto.EndsWith(".") ? "" : ".");
+
+        internal ClassificacaoDeShaft ComAlternativa(string texto) => new ClassificacaoDeShaft(Nome, _fatos, _nota, texto);
+
+        internal ClassificacaoDeShaft Com(IReadOnlyCollection<FatoDoShaft> outros) =>
+            outros.Count == 0 ? this : new ClassificacaoDeShaft(Nome, _fatos.Concat(outros), _nota, Alternativa);
+
+        internal bool Tem(MotivoDoFato motivo) => _fatos.Any(f => f.Motivo == motivo);
+
+        internal IEnumerable<string> AndaresSemLeitura =>
+            _fatos.Where(f => f.Motivo == MotivoDoFato.LeituraIncompleta).Select(f => f.Andar).Distinct();
+
+        /// <summary>A leitura que falta só no caminho deste lugar passa a contar como fato dele.</summary>
+        internal ClassificacaoDeShaft ComLeituraPropria(ISet<string> andares) => !AndaresSemLeitura.Any(andares.Contains) ? this
+            : new ClassificacaoDeShaft(Nome, _fatos.Select(f => f.Motivo == MotivoDoFato.LeituraIncompleta && andares.Contains(f.Andar)
+                ? new FatoDoShaft(MotivoDoFato.LeituraDoLugar, f.Texto, f.Acao, f.Detalhe) : f), _nota, Alternativa);
 
         internal static bool Principal(LocalAnalisado l) => l.Lugar != null && !l.Lugar.SegundaLinha && !l.Local.DoUsuario;
-
-        internal static ClassificacaoDeShaft SemTransicao(LocalAnalisado linha, bool conferido, string[] contatos,
-            string causa = "")
-        {
-            string nome = linha.Lugar.Nome;
-            var d = linha.Descida;
-            if (!linha.Viavel)
-                return new ClassificacaoDeShaft(nome, ClasseDeShaft.Inviavel, TextoDeShafts.DoMotivo(linha));
-            if (d == null || d.Situacao == SituacaoDaDescida.NaoConferida)
-                return new ClassificacaoDeShaft(nome, ClasseDeShaft.Revisar,
-                    d == null ? "Falta conferir a descida até a saída." : TextoDaDescida.Observacao(d));
-            if (d.Situacao == SituacaoDaDescida.NaoDesce)
-                return new ClassificacaoDeShaft(nome, ClasseDeShaft.Inviavel, TextoDaDescida.Observacao(d),
-                    "A prumada não passa da primeira laje nesta posição. Procure outro apoio no pavimento de origem.");
-            if (!d.ChegaAoFim)
-                return new ClassificacaoDeShaft(nome, ClasseDeShaft.Revisar, "Sem proposta de transição até a saída.",
-                    TextoDaDescida.Observacao(d) + " " + (causa.Length > 0 ? causa : "Confira outro nível ou uma posição alternativa."));
-
-            var notas = contatos.Concat(linha.Avisos).ToList();
-            var pisos = ConferirPisos(d, -1, d.Vencidos - 1, notas);
-            notas.AddRange(TextoDaDescida.Avisos(d.Avisos, true));
-            if (d.DeFora.Count > 0) notas.Add(TextoDaDescida.Observacao(d));
-            ClassificacaoDeShaft Resultado(ClasseDeShaft classe, string fato, string acao = null) =>
-                new ClassificacaoDeShaft(nome, classe, fato, string.Join(Environment.NewLine, notas.Distinct()), acao: acao);
-            if (d.DeFora.Count > 0) return Resultado(ClasseDeShaft.Revisar, "Há tubos fora da reserva.", "Confira as dimensões.");
-            if (contatos.Length > 0 && ContatosDaArquitetura.Contar(linha).Tubos > 0)
-                return Resultado(ClasseDeShaft.Revisar, "Possível contato de tubo com bancada ou box.", "Confira em corte.");
-            if (pisos.Incompleta) return Resultado(ClasseDeShaft.Revisar, "A leitura não cobre toda a descida.");
-            if (Revisao(d.Avisos) is string motivo) return Resultado(ClasseDeShaft.Revisar, motivo);
-            if (contatos.Length > 0) return Resultado(ClasseDeShaft.Compatibilizar, "Confira a reserva com a bancada ou o box.");
-            if (pisos.ComMaterial)
-                return Resultado(ClasseDeShaft.Compatibilizar, "A descida reta exige confirmação de passagem na laje.");
-            if (d.Avisos.Count > 0 || linha.Avisos.Any(a => a != GeradorDeCandidatos.AvisoDeAbertura))
-                return Resultado(ClasseDeShaft.Compatibilizar, "Confira a posição com a arquitetura.");
-            return SemContato(nome, conferido, string.Join(Environment.NewLine, notas));
-        }
-
-        // Intervalo de pisos da parte vertical, sem repetir o teto e o piso já medidos no desvio.
-        internal static (bool Incompleta, bool ComMaterial) ConferirPisos(DescidaReta d, int inicio, int fim, List<string> notas)
-        {
-            var lajes = new HashSet<string>();
-            bool incompleta = false;
-            // Uma barreira por piso vencido. A ventilação termina no andar do último aparelho.
-            for (int i = inicio; i < fim; i++)
-            {
-                var nivel = i < 0 ? d.Caminho.Analisado : d.Caminho.Pavimentos[i];
-                var piso = nivel.Pavimento;
-                bool lida = false;
-                var tubos = TubosDaTransicao.NoAndar(d, i).ToList();
-                foreach (var laje in piso.LajesDoPiso.Where(p => p.Categoria == CategoriaDoPrisma.Laje))
-                {
-                    lida = true;
-                    if (tubos.Any(t => laje.Regiao.Cobre(t.Centro, PosicoesNaLaje.RaioDaBolsaMm(t))))
-                        lajes.Add(laje.Referencia);
-                }
-                if (!lida || !piso.EstruturaLida || !piso.ArquiteturaLida || piso.LajesDoPiso.Any(l => l.Categoria == CategoriaDoPrisma.LajeSuposta))
-                {
-                    incompleta = true;
-                    notas.Add($"Confira a leitura da laje, da estrutura e da arquitetura em {nivel.Nome}.");
-                }
-            }
-            if (lajes.Count > 0) notas.Add("Confirme a passagem com a estrutura em " + TextoDaDescida.Lista(lajes) + ".");
-            return (incompleta, lajes.Count > 0);
-        }
-
-        internal static string Revisao(IEnumerable<ObstaculoDaDescida> avisos) =>
-            TextoDaDescida.Avisos(avisos.Where(ExigeRevisao), false).Select(t => "Confira em corte · " + t + ".").FirstOrDefault();
-
-        private static bool ExigeRevisao(ObstaculoDaDescida a) =>
-            a.Motivo is MotivoDaDescida.PoucaFolga or MotivoDaDescida.ForaDaLaje or MotivoDaDescida.VigaNoSolo or
-                MotivoDaDescida.EstruturaNaoLida;
-
-        internal static ClassificacaoDeShaft SemContato(string nome, bool conferido, string detalhes) => conferido
-            ? new ClassificacaoDeShaft(nome, ClasseDeShaft.Compativel, "Nenhuma interferência identificada nas verificações realizadas.", detalhes)
-            : new ClassificacaoDeShaft(nome, ClasseDeShaft.Revisar, "Há pendências de leitura.", detalhes, acao: "Confira os vínculos antes de liberar.");
     }
 }

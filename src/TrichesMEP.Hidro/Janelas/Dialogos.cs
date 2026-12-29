@@ -20,7 +20,10 @@ namespace TrichesMEP.Hidro.Janelas
         }
 
         /// <summary>Pergunta Sim/Não da seção 10 (Não é o padrão); true só com Sim.</summary>
-        public static bool Perguntar(string texto)
+        public static bool Perguntar(string texto) => Perguntar(texto, null);
+
+        /// <param name="detalhes">O que se lê antes de responder, abaixo da pergunta.</param>
+        internal static bool Perguntar(string texto, string detalhes)
         {
             try
             {
@@ -31,6 +34,7 @@ namespace TrichesMEP.Hidro.Janelas
                     CommonButtons = TaskDialogCommonButtons.Yes | TaskDialogCommonButtons.No,
                     DefaultButton = TaskDialogResult.No
                 };
+                if (detalhes != null) dialogo.MainContent = detalhes;
                 return dialogo.Show() == TaskDialogResult.Yes;
             }
             catch (Exception ex)
@@ -38,7 +42,8 @@ namespace TrichesMEP.Hidro.Janelas
                 Log.Erro("TaskDialog indisponível; usando MessageBox.", ex);
                 try
                 {
-                    return System.Windows.MessageBox.Show(texto, TituloPadrao, System.Windows.MessageBoxButton.YesNo,
+                    return System.Windows.MessageBox.Show(detalhes == null ? texto : texto + "\n\n" + detalhes, TituloPadrao,
+                        System.Windows.MessageBoxButton.YesNo,
                         System.Windows.MessageBoxImage.Question, System.Windows.MessageBoxResult.No) == System.Windows.MessageBoxResult.Yes;
                 }
                 catch (Exception exReserva)

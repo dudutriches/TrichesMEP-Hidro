@@ -5,11 +5,13 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -564,6 +566,32 @@ namespace TrichesMEP.Hidro.Tests
         });
 
         [Fact]
+        public void OQueValeParaOPavimentoFicaAcimaDaLista() => NaTorre(janela =>
+        {
+            PorAparelho(janela);
+            var plano = JanelaDeRefinamentoDeShaftsTests.Propostas().Original;
+            Assert.NotEmpty(plano.Quadro.DeTodos);
+            Assert.NotEmpty(plano.Quadro.SemLeitura); // nenhuma viga no teto do andar do desvio
+            StackPanel Alto() => Janela.Todos<StackPanel>(janela.Raiz).Single(p => AutomationProperties.GetAutomationId(p) == "AltoDaLista");
+            Assert.False(Alto().IsVisible);
+            janela.Mostrar(plano);
+            Assert.True(Alto().IsVisible);
+            var textos = Alto().Children.Cast<TextBlock>().ToList();
+            // O que impede a conferência vem primeiro e com mais peso, sem depender da cor. Depois, a conta e o que vale para todos.
+            Assert.Equal(plano.Quadro.SemLeitura, textos[0].Text);
+            Assert.Equal(plano.Quadro.Resumo, string.Concat(textos[1].Inlines.Cast<Run>().Select(r => r.Text)));
+            Assert.Equal(plano.Quadro.Resumo, AutomationProperties.GetName(textos[1]));
+            Assert.Equal(plano.Quadro.DeTodos, textos.Skip(2).Select(t => t.Text));
+            Assert.All(textos.Take(2), t => Assert.Equal(FontWeights.SemiBold, t.FontWeight));
+            Assert.All(textos.Skip(2), t => Assert.Equal(FontWeights.Normal, t.FontWeight));
+            Rect ultimo = janela.Area(textos.Last()),
+                lista = janela.Area((FrameworkElement)janela.Alvo.GetType().GetField("_painelDaLista", Membros).GetValue(janela.Alvo));
+            Assert.InRange(lista.Top - ultimo.Bottom, 0, 20); // encostado na lista, sem sobra
+            janela.Mostrar(Resultado(new[] { Viavel("Pilar 1") }));
+            Assert.False(Alto().IsVisible);
+        });
+
+        [Fact]
         public void ClassificacaoAcompanhaASelecaoESeLimpaAoRetomarOPlanoInicial() => NaTorre(janela =>
         {
             PorAparelho(janela);
@@ -579,13 +607,13 @@ namespace TrichesMEP.Hidro.Tests
             // A classe, o que a decidiu e o desvio. O que fazer e o motivo da parada ficam no detalhe.
             var linhas = janela.Celulas(janela.Lista)[0].Last().Split('\n');
             Assert.Equal(3, linhas.Length);
-            Assert.Equal(classe.Rotulo, linhas[0]);
-            Assert.StartsWith(linhas[1], classe.Motivo);
+            Assert.Equal(classe.Titulo, linhas[0]);
+            Assert.StartsWith(Regex.Replace(linhas[1], " E mais [0-9]+[.]$", ""), classe.Motivo);
             Assert.Matches(@"^Desvio de \d+,\d\d m em Andar 6000$", linhas[2]);
             Assert.Contains(classe.Rotulo, UIElementAutomationPeer.CreatePeerForElement(janela.Lista)
                 .GetChildren().OfType<DataGridItemAutomationPeer>().First().GetName());
             janela.Selecionar(janela.Lista, 0);
-            string titulo = $"{classe.Rotulo} · {classe.Nome}";
+            string titulo = $"{classe.Titulo} · {classe.Nome}";
             Assert.Contains(titulo, janela.Texto);
             Assert.Contains(classe.Motivo, janela.Texto);
             Assert.All(TextoDaDescida.Detalhes(aplicado.Locais[0].Descida, aplicado.Locais[0].Local), d => Assert.Contains(d, janela.Texto));
@@ -1580,6 +1608,158 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Null(Atende());
         });
 
+        /// <summary>Dois aparelhos que param no caminho, com a sugestão do pavimento só para o primeiro.</summary>
+        internal static (ResultadoDaAnalise Resultado, OpcaoDeTransicao Opcao) ComSugestao()
+        {
+            var origem = DoTipo(1, 3);
+            var (desvio, entradas) = DesvioDoTipo2(30);
+            var opcao = new OpcaoDeTransicao(new[] { origem }, 0, desvio, entradas, 80);
+            var resultado = Resultado(new[] { origem, DoTipo(2, 3, xMm: -2000) });
+            typeof(ResultadoDaAnalise).GetProperty(nameof(ResultadoDaAnalise.Plano)).SetValue(resultado,
+                PlanejamentoDeShafts.Escolher(resultado.Locais, new[] { opcao }, default));
+            return (resultado, opcao);
+        }
+
+        [Fact]
+        public void OsDesviosSoSeOferecemComReservaPorInserir() => NaTorre(janela =>
+        {
+            bool ComDesvios() => (bool)Janela.Ler(janela.Alvo, "ComDesvios");
+            var caixa = janela.Controle<CheckBox>("Inserir também os desvios");
+            PorAparelho(janela);
+            janela.Mostrar(Resultado(new[] { DoTipo(1, 3) }));
+            Assert.False(caixa.IsVisible);
+
+            var (resultado, opcao) = ComSugestao();
+            janela.Mostrar(resultado);
+            Assert.True(caixa.IsVisible && caixa.IsEnabled);
+            Assert.False(ComDesvios()); // inserir continua levando só os marcados até o usuário escolher
+            janela.Clicar(caixa);
+            Assert.True(ComDesvios());
+
+            var pronta = TubosDaTransicao.DoPlano(opcao).Inserida(opcao.Local, "SH-07", opcao.Prumadas);
+            janela.Chamar("AtualizarResultado", resultado.ComReservas(new[] { pronta }), new LocalAnalisado[0]);
+            Assert.False(caixa.IsVisible);
+            Assert.False(ComDesvios());
+
+            // Depois que o shaft do tipo entrou, a linha não aceita mais a marca: a reserva dela vai pela transição.
+            janela.Chamar("AtualizarResultado", resultado.ComInseridos(new Dictionary<LocalAnalisado, string>
+                { [resultado.Locais[0]] = "SH-01" }), new LocalAnalisado[0]);
+            Assert.False(caixa.IsVisible);
+
+            janela.Mostrar(resultado);
+            janela.Estado.Mudou();
+            janela.Chamar("MostrarEstado");
+            Assert.False(caixa.IsEnabled);
+        });
+
+        /// <summary>O tipo como a sessão o guarda ao levar a sugestão do primeiro aparelho: um pé-direito digitado, Planejar ligado, o
+        /// segundo aparelho marcado e uma área sem shaft.</summary>
+        private static (object Tipo, object Escolha, OpcaoDeTransicao Opcao) LevarAoAndarDeBaixo(Janela janela, bool leituraVale = true)
+        {
+            PorAparelho(janela);
+            janela.Clicar(janela.Controle<CheckBox>(Planejar));
+            janela.Digitar("Pé-direito do pavimento analisado (m)", "2,60");
+            janela.Digitar("Declividade (%)", "1,5");
+            var (resultado, opcao) = ComSugestao();
+            var origem = resultado.Locais[0];
+            janela.Mostrar(resultado);
+            janela.Clicar(janela.Caixa(1));
+            janela.Selecionar(janela.Lista, 0);
+            janela.Clicar(janela.Controle<CheckBox>(UsarSugestao));
+            janela.Clicar(Levar);
+            object escolha = EscolhaDaVista(janela);
+            AreaSemShaft(escolha, 42);
+            Array plantas = Array.CreateInstance(Repositorio.Produto("RevitAPI").GetType("Autodesk.Revit.DB.ElementId", true), 0);
+            object analise = Activator.CreateInstance(DaSessao("Analise"), Membros, null, new object[] { null, resultado, null, null, plantas }, null);
+            object tipo = Activator.CreateInstance(DaSessao("EstudoDoTipo"), Membros, null,
+                new[] { janela.Alvo, escolha, analise, new Func<bool>(() => leituraVale) }, null);
+            LevarLinha(janela, escolha, origem);
+            janela.Chamar("OferecerVolta", true);
+            return (tipo, escolha, opcao);
+        }
+
+        private static void AreaSemShaft(object escolha, int id)
+        {
+            var regioes = (System.Collections.IDictionary)escolha.GetType().GetField("_regioes", Membros).GetValue(escolha);
+            ((System.Collections.IList)regioes[Enum.Parse(DaSessao("PapelDaRegiao"), "SemShaft")]).Add(
+                Activator.CreateInstance(Repositorio.Produto("RevitAPI").GetType("Autodesk.Revit.DB.ElementId"), id));
+        }
+
+        private static ResultadoDaAnalise Devolver(object tipo) =>
+            (ResultadoDaAnalise)Janela.Ler(tipo.GetType().GetMethod("Devolver", Membros).Invoke(tipo, null), "Resultado");
+
+        [Fact]
+        public void VoltarAoTipoSoApareceDepoisDeLevarEEsperaOCalculo() => NaTorre(janela =>
+        {
+            Button voltar = janela.Botao("Voltar ao tipo");
+            Assert.False(voltar.IsVisible);
+            LevarAoAndarDeBaixo(janela);
+            Assert.True(voltar.IsVisible && voltar.IsEnabled); // antes mesmo de analisar a transição
+            janela.Clicar(voltar);
+            Assert.Equal("VoltarAoTipo", janela.Pedidos.Last());
+            janela.Estado.Iniciar();
+            janela.Chamar("MostrarEstado");
+            Assert.False(voltar.IsEnabled);
+            janela.Chamar("OferecerVolta", false);
+            Assert.False(voltar.IsVisible);
+        });
+
+        [Fact]
+        public void VoltarAoTipoDevolveAListaAsMarcasEOsAjustes() => NaTorre(janela =>
+        {
+            var (tipo, escolha, opcao) = LevarAoAndarDeBaixo(janela);
+            Assert.Single(PrumadasDaVista(escolha));
+            Assert.Equal(4, janela.Escolha<int>("Analisado"));
+            Assert.False(janela.Controle<CheckBox>(Planejar).IsChecked);
+            Assert.False(janela.Inserir.IsEnabled);
+            janela.Digitar("Pé-direito do pavimento analisado (m)", "2,40"); // o do andar da transição
+            var resultado = Devolver(tipo);
+            janela.Atualizar();
+            Assert.Equal(FaseDaAnalise.ComResultado, janela.Estado.Fase);
+            Assert.Equal(new[] { "Chuveiro 1", "Chuveiro 2" }, janela.NomesNaLista);
+            Assert.Equal("Chuveiro 2", Assert.Single(janela.Marcados).Lugar.Nome);
+            Assert.True(janela.Inserir.IsEnabled);
+            Assert.Same(opcao, Assert.Single(resultado.Plano.Escolhidas));
+            Assert.Empty(PrumadasDaVista(escolha));
+            Assert.Equal((5, 6, (int?)4), (janela.Escolha<int>("Analisado"), janela.Escolha<int>("Acima"), janela.Escolha<int?>("Abaixo")));
+            Assert.Equal("teto: Subsolo", SaidaEm(janela));
+            Assert.True(janela.Controle<CheckBox>(Planejar).IsChecked);
+            Assert.Equal(2600, PeDireitoMm(janela.Escolha<AlturasInformadas>("AlturasDoAnalisado")));
+            Assert.Equal("1,5", janela.Controle<TextBox>("Declividade (%)").Text);
+        });
+
+        [Fact]
+        public void AReservaInseridaNaTransicaoVoltaPronta() => NaTorre(janela =>
+        {
+            var (tipo, _, opcao) = LevarAoAndarDeBaixo(janela);
+            Assert.Null(Janela.Ler(tipo, "Inseridos"));
+            tipo.GetType().GetMethod("Receber", Membros).Invoke(tipo, new object[] { new[] { opcao.Local }, new[] { "SH-07" }, opcao.Prumadas });
+            Assert.Equal("Inserido na transição: SH-07.", Janela.Ler(tipo, "Inseridos"));
+            var plano = Devolver(tipo).Plano;
+            janela.Atualizar();
+            Assert.Contains("Já inseridas: Chuveiro 1 em SH-07.", janela.Texto);
+            Assert.Equal("SH-07", Assert.Single(plano.Escolhidas).Local.Verificacao.JaInserido);
+            Assert.Equal("Chuveiro 2", Assert.Single(janela.Marcados).Lugar.Nome);
+            Assert.True(janela.Inserir.IsEnabled);
+        });
+
+        [Theory]
+        [InlineData("o modelo mudou")]
+        [InlineData("a leitura não vale")]
+        [InlineData("outra área sem shaft")]
+        public void ComMudancaPorForaOTipoVoltaPedindoOutraAnalise(string mudanca) => NaTorre(janela =>
+        {
+            var (tipo, escolha, _) = LevarAoAndarDeBaixo(janela, leituraVale: mudanca != "a leitura não vale");
+            if (mudanca == "o modelo mudou") tipo.GetType().GetProperty("Desatualizado", Membros).SetValue(tipo, true);
+            if (mudanca == "outra área sem shaft") AreaSemShaft(escolha, 43);
+            Devolver(tipo);
+            janela.Atualizar();
+            Assert.Equal(FaseDaAnalise.Desatualizada, janela.Estado.Fase);
+            Assert.Contains("O modelo ou uma escolha mudou. Analise de novo antes de inserir.", janela.Texto);
+            Assert.False(janela.Inserir.IsEnabled);
+            Assert.Equal(new[] { "Chuveiro 1", "Chuveiro 2" }, janela.NomesNaLista);
+        });
+
         [Fact]
         public void MarcasDeInserirEParceirasDaTransicaoSaoIndependentes() => NaTorre(janela =>
         {
@@ -1851,6 +2031,73 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Equal("Pia 1 e Serviço 1", Assert.Single(janela.NomesNaLista));
         });
 
+        /// <summary>Um por aparelho. Ficam de fora o que não desce, o que já está no modelo, a segunda linha, o recolhido, também à vista,
+        /// e o ponto do usuário, que é outra posição para comparar.</summary>
+        [Fact]
+        public void MarcarTodosMarcaALinhaPrincipalDeCadaAparelho() => NaJanela(janela =>
+        {
+            var ponto = QueDesce(Viavel(Lugar(null, doUsuario: true), 12.4, 150, 0, 0, null), 4);
+            var meuPonto = new LocalAnalisado(ponto.Local, ponto.Verificacao, Array.Empty<Rota>(), null, Array.Empty<string>(), 1,
+                ponto.Descida, new LugarNoTipo("Meu ponto 1", Array.Empty<Aparelho>(), null, false, false, null));
+            janela.Mostrar(Resultado(new[] { DoTipo(1), DoTipo(1, 2, segunda: true), DoTipo(2, 0), DoTipo(3, 2),
+                DoTipo(4, inserido: "SH-04"), DoTipo(1, perto: true), meuPonto }));
+            string[] Marcados() => janela.Marcados.Select(l => l.Lugar.Nome).ToArray();
+            int avisos = janela.Selecionados.Count;
+            janela.Clicar("Marcar todos");
+            Assert.Equal(new[] { "Chuveiro 1", "Chuveiro 3" }, Marcados());
+            Assert.True(janela.Caixa(0).IsChecked);
+            Assert.Contains("2 marcados", janela.Texto);
+            Assert.Equal("Inserir marcados (2)", janela.Inserir.Content);
+            Assert.Equal(avisos, janela.Selecionados.Count); // a linha escolhida não muda
+
+            janela.Clicar(janela.Caixa(0)); // com uma a menos, volta a oferecer todas
+            janela.Clicar(janela.Controle<CheckBox>("Mostrar 1 perto de shaft de banheiro"));
+            janela.Clicar(janela.Caixa(1));
+            janela.Clicar("Marcar todos");
+            Assert.Equal(new[] { "Chuveiro 1", "outro canto", "Chuveiro 3" }, Marcados());
+            janela.Clicar("Desmarcar todos"); // também a que o usuário marcou à parte
+            Assert.Empty(janela.Marcados);
+            Assert.False(janela.Inserir.IsEnabled);
+            Assert.True(janela.Botao("Marcar todos").IsVisible);
+        });
+
+        [Fact]
+        public void MarcarTodosSoApareceNaListaDoTipoComOQueMarcar() => NaJanela(janela =>
+        {
+            void SemBotao() => Assert.DoesNotContain(Janela.Todos<Button>(janela.Raiz), b => b.IsVisible && Janela.NomeDe(b).EndsWith("arcar todos"));
+            SemBotao();
+            janela.Mostrar(Resultado(new[] { Viavel("Pilar 1"), Viavel("Pilar 2") })); // as posições disputam os mesmos tubos
+            SemBotao();
+            janela.Mostrar(Resultado(new[] { DoTipo(1, inserido: "SH-01") }));
+            SemBotao();
+            janela.Mostrar(Resultado(new[] { DoTipo(1) }));
+            janela.Focar(janela.Botao("Marcar todos"));
+            janela.Tab(FocusNavigationDirection.Next);
+            Assert.Equal("Chuveiro 1", Janela.NomeDe(janela.Foco)); // a tabela vem logo depois
+        });
+
+        /// <summary>O refinamento, as alternativas e a inserção trocam o resultado do mesmo estudo. A recolhida que segue marcada fica à
+        /// vista: ninguém insere o que não vê.</summary>
+        [Fact]
+        public void AsMarcasFicamNaLinhaQueContinuouNoLugar() => NaJanela(janela =>
+        {
+            LocalAnalisado[] linhas = { DoTipo(1), DoTipo(2), DoTipo(3), DoTipo(1, perto: true) };
+            // Como o Core devolve a linha: outra análise dela, com o mesmo lugar.
+            LocalAnalisado De(int i, LocalAnalisado nova) => new LocalAnalisado(linhas[i].Local, nova.Verificacao, nova.Trecho1, null,
+                nova.Avisos, 1, nova.Descida, nova.Lugar);
+            janela.Mostrar(Resultado(linhas));
+            janela.Clicar("Marcar todos");
+            janela.Clicar(janela.Controle<CheckBox>("Mostrar 1 perto de shaft de banheiro"));
+            janela.Clicar(janela.Caixa(3));
+            janela.Chamar("AtualizarResultado", Resultado(new[] { De(0, DoTipo(1, inserido: "SH-01")), De(1, DoTipo(2, 2)),
+                DoTipo(3, xMm: 900), De(2, DoTipo(3, segunda: true)), De(3, DoTipo(1, perto: true)) }), janela.Marcados);
+            Assert.Equal(new[] { "Chuveiro 2", "Pia 1" }, janela.Marcados.Select(l => l.Lugar.Nome));
+            Assert.Contains("Pia 1", janela.NomesNaLista);
+            Assert.Equal("Inserir marcados (2)", janela.Inserir.Content);
+            janela.Mostrar(Resultado(new[] { DoTipo(2, 2) })); // de outra análise, nenhuma
+            Assert.Empty(janela.Marcados);
+        });
+
         /// <summary>Perto de um shaft de banheiro, a pia que já tem o dela não se esconde.</summary>
         [Fact]
         public void APiaComShaftProprioFicaNaLista() => NaJanela(janela =>
@@ -1931,6 +2178,27 @@ namespace TrichesMEP.Hidro.Tests
                 rolagem.ScrollToEnd();
                 janela.Atualizar();
                 Assert.Contains("Chuveiro 40", janela.NomesNaLista);
+            }
+        });
+
+        /// <summary>Com o plano, o que vale para o pavimento fica acima da lista e rola quando a tela é baixa: os botões de baixo não
+        /// podem sair da janela.</summary>
+        [Fact]
+        public void ComOPlanoOInserirContinuaNaMenorTela() => EmSta(() =>
+        {
+            using (var janela = new Janela(MenorAltura))
+            {
+                janela.Mostrar(JanelaDeRefinamentoDeShaftsTests.Propostas().Original);
+                var alto = Janela.Todos<StackPanel>(janela.Raiz).Single(p => AutomationProperties.GetAutomationId(p) == "AltoDaLista");
+                alto.Children.Cast<TextBlock>().First().Text = "Leitura incompleta em " + // numa torre, a frase tem todos os andares
+                    string.Join(", ", Enumerable.Range(1, 15).Select(i => $"Pavimento {i}")) + ".";
+                janela.Atualizar();
+                double cabem = MenorAltura - janela.Raiz.Margin.Top - janela.Raiz.Margin.Bottom; // a raiz cresce com o que não coube
+                foreach (var bloco in new FrameworkElement[] { janela.Controle<CheckBox>("Inserir também os desvios"),
+                    janela.Botao("Refinar soluções"), janela.Lista, janela.Inserir, janela.Botao("Fechar") })
+                    Assert.InRange(janela.Area(bloco).Bottom, 1, cabem);
+                var rolagem = Janela.Todos<ScrollViewer>(janela.Raiz).Single(r => r.Content == alto);
+                Assert.True(rolagem.ViewportHeight > 10 && rolagem.ScrollableHeight > 0, $"{rolagem.ViewportHeight} de {rolagem.ExtentHeight}");
             }
         });
 

@@ -12,12 +12,15 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private static TravessiasDoDesvio Conferir(double sobra, params Prisma[] paredes) =>
             TravessiasDoDesvio.Conferir(Transicao(PredioEmTorre.Padrao().So(PredioEmTorre.Tipo2, paredes), sobra, 8690));
 
-        private static OpcaoDeTransicao Transicao(PredioEmTorre predio, double sobra, double fim)
+        /// <param name="descidasDoPredio">As duas descidas como o prédio as deixa. Sem isto, a origem para no Tipo 2 e a chegada desce
+        /// sem aviso.</param>
+        internal static OpcaoDeTransicao Transicao(PredioEmTorre predio, double sobra, double fim, Ponto? meio = null,
+            bool descidasDoPredio = false)
         {
             var torre = predio.Caminho();
             var abaixo = new CaminhoDaDescida(torre.Pavimentos[0], torre.Pavimentos.Skip(1).ToArray(), torre.Saida, torre.AreasSemTubo);
             var pontos = new[] { new Ponto(0, 0, 8700), new Ponto(1000, 0, fim) };
-            var rota = new Rota(pontos, 1000, sobra, Array.Empty<string>(), Array.Empty<string>());
+            var rota = new Rota(meio == null ? pontos : new[] { pontos[0], meio.Value, pontos[1] }, 1000, sobra, Array.Empty<string>(), Array.Empty<string>());
             var entrada = new PrumadaDeEntrada("Esgoto", RedeDaPrumada.Esgoto, pontos[0], 100, 100, 1);
             var peca = new Aparelho(TipoDeAparelho.Pia, 1, new[] { pontos[0] }, 1, false);
             var lugar = new LugarNoTipo(peca.Nome, new[] { peca }, 0, false, false, null);
@@ -30,6 +33,11 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 Array.Empty<ObstaculoDaDescida>(), Fila(0), -1, Array.Empty<TuboPedido>(), 450);
             var descida = new DescidaReta(abaixo, SituacaoDaDescida.ChegaAoFim, 2,
                 null, null, Array.Empty<ObstaculoDaDescida>(), Fila(1), -1, Array.Empty<TuboPedido>(), 450);
+            if (descidasDoPredio)
+            {
+                parada = DescidaReta.Conferir(Shaft(0), Fila(0), torre);
+                descida = DescidaReta.Conferir(Shaft(1), Fila(1), abaixo);
+            }
             var linha = new LocalAnalisado(Shaft(0), verificacao, Array.Empty<Rota>(), null, Array.Empty<string>(), 0, parada, lugar);
             var local = new LocalAnalisado(Shaft(1), verificacao, new[] { rota }, null, Array.Empty<string>(), 1, descida);
             return new OpcaoDeTransicao(new[] { linha }, 0, local, new[] { entrada }, 80);
@@ -39,7 +47,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             new[] { PredioFicticio.Retangulo(-200, -200, 1200, 200) });
 
         // O Tipo 2 começa em 6000 mm. As lajes têm abertura para as duas verticais.
-        private static PredioEmTorre SemContato(params Prisma[] noTipo2)
+        internal static PredioEmTorre SemContato(params Prisma[] noTipo2)
         {
             var laje = new Prisma(PredioEmTorre.Laje().Referencia, CategoriaDoPrisma.Laje, Vazada, -150, 0);
             var viga = PredioEmTorre.Elemento(CategoriaDoPrisma.Viga, 80, 3000, 0, 3200, 2000, -500, 0);
@@ -56,14 +64,18 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private static T Chamar<T>(object exame, string metodo, params object[] args) =>
             (T)exame.GetType().GetMethod(metodo, Internos).Invoke(exame, args);
 
-        private static ClassificacaoDeShaft Classificar(OpcaoDeTransicao opcao)
+        internal static ClassificacaoDeShaft Classificar(OpcaoDeTransicao opcao, AlturasInformadas informadas = null)
         {
             var exame = Exame(opcao);
-            var conferida = Enum.Parse(exame.GetType().GetMethod("Classificar", Internos).GetParameters().Last().ParameterType, "Conferida");
-            return Chamar<ClassificacaoDeShaft>(exame, "Classificar", opcao.Origens[0], Chamar<string>(exame, "Descrever"), true, conferida);
+            var conferida = Enum.Parse(exame.GetType().GetMethod("Fatos", Internos).GetParameters()[2].ParameterType, "Conferida");
+            var alturas = new AlturasDoPavimento(opcao.Local.Descida.Caminho.Analisado.Pavimento,
+                informadas ?? AlturasInformadas.Nenhuma);
+            var fatos = Chamar<object>(exame, "Fatos", opcao.Origens[0], true, conferida, alturas);
+            return (ClassificacaoDeShaft)Activator.CreateInstance(typeof(ClassificacaoDeShaft), Internos, null,
+                new[] { opcao.Origens[0].Lugar.Nome, fatos, Chamar<string>(exame, "Descrever"), "" }, null);
         }
 
-        private static Prisma Parede(string nome, double x, double z0 = 0, double z1 = 3000, double y = -100) =>
+        internal static Prisma Parede(string nome, double x, double z0 = 0, double z1 = 3000, double y = -100) =>
             new Prisma(nome, CategoriaDoPrisma.ParedeLeve, PredioEmTorre.Regiao(x, y, x + 80, 100), z0, z1);
 
         [Fact]
@@ -125,16 +137,16 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 return classe;
             }
 
-            Assert.Equal(ClasseDeShaft.Compativel, Classificar(predio).Classe);
+            Assert.Equal(ClasseDeShaft.Pronto, Classificar(predio).Classe);
             var comPiso = Classificar(predio.Com(PredioEmTorre.Tipo2, pisoDepois));
             Assert.Contains("pisoDepois", comPiso.Detalhes);
-            Assert.Equal(ClasseDeShaft.Compatibilizar, comPiso.Classe);
+            Assert.Equal(ClasseDeShaft.SoPedirOFuro, comPiso.Classe);
 
             // A 298 mm, a borda já fica a menos de 50 mm da reta inclinada no espaço.
             var borda = new Prisma("borda", CategoriaDoPrisma.Piso, PredioEmTorre.Regiao(200, -100, 298, 100), 0, 2590);
             Assert.Contains("borda", Classificar(predio.Com(PredioEmTorre.Tipo2, borda)).Detalhes);
             var comFuro = new Prisma("pisoVazado", CategoriaDoPrisma.Piso, Vazada, 0, 2590);
-            Assert.Equal(ClasseDeShaft.Compativel, Classificar(predio.Com(PredioEmTorre.Tipo2, comFuro)).Classe);
+            Assert.Equal(ClasseDeShaft.Pronto, Classificar(predio.Com(PredioEmTorre.Tipo2, comFuro)).Classe);
         }
 
         [Theory]
@@ -159,7 +171,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             var baixa = Transicao(SemContato(), -153.5, 8500);
             string esperado = $"Baixa o forro 154 mm em {PredioEmTorre.Tipo2} e ainda pede 20 mm para abraçadeiras.";
             var classe = Classificar(baixa);
-            Assert.Equal(esperado, classe.Motivo);
+            Assert.Equal(esperado + " Combine com a arquitetura.", classe.Motivo);
+            Assert.Equal((ClasseDeShaft.MudaProjetoDeOutro, "arquitetura"), (classe.Classe, classe.QuemResolve));
             Assert.Contains(esperado, classe.Detalhes);
             string Descrever(OpcaoDeTransicao opcao) =>
                 (string)typeof(AlteracaoDeShafts).GetMethod("Descrever", Internos).Invoke(null, new object[] { opcao });
@@ -167,7 +180,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
             // Sem baixar o forro, a folga curta continua sozinha.
             var justa = Transicao(SemContato(), 5, 8500);
-            Assert.Equal("Faltam até 15 mm de folga estimada para montagem.", Classificar(justa).Motivo);
+            Assert.Equal("Faltam até 15 mm de folga estimada para montagem. Confira o espaço das abraçadeiras.", Classificar(justa).Motivo);
             Assert.Contains("Forro atual.", Descrever(justa));
             Assert.Contains("Rebaixo do forro de 154 para 0 mm.", Chamar<string>(Exame(justa), "CompararCom", Exame(baixa)));
         }

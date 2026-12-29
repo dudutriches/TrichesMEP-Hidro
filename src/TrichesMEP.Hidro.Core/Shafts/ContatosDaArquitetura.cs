@@ -16,6 +16,19 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         public static IEnumerable<string> Descrever(LocalAnalisado reta) => Verticais(reta).Select(Descricao);
 
+        /// <summary>Os da descida inteira do lugar: até o andar do desvio, na posição da origem, e dali para baixo, na reserva nova.</summary>
+        internal static IEnumerable<FatoDoShaft> Fatos(LocalAnalisado linha, OpcaoDeTransicao opcao = null)
+        {
+            var contatos = (opcao == null ? Verticais(linha) : Verticais(linha, opcao.Indice).Concat(Verticais(opcao.Local)))
+                .ToLookup(c => c.Tubos > 0, Descricao);
+            if (contatos[true].Any())
+                yield return new FatoDoShaft(MotivoDoFato.TuboNaArquitetura, "Possível contato de tubo com bancada ou box.",
+                    "Confira em corte.", string.Join(" ", contatos[true]));
+            if (contatos[false].Any())
+                yield return new FatoDoShaft(MotivoDoFato.ReservaNaArquitetura, "A reserva pega bancada ou box.",
+                    "Confira em corte.", string.Join(" ", contatos[false]));
+        }
+
         private static (int Reservas, int Tubos) Contar(IEnumerable<(string Nivel, PecaLida Peca, bool Reserva, int Tubos)> contatos)
         {
             int reservas = 0, tubos = 0;

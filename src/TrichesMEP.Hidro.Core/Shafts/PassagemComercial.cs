@@ -18,6 +18,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private readonly double _rebaixo;
         private readonly Dictionary<string, double> _paredes = new();
 
+        /// <summary>Confere só o traçado que a opção já tem.</summary>
+        internal bool Repetir { private get; set; }
+
         internal PassagemComercial(OpcaoDeTransicao opcao, int indice, ObstaculosDoTubo dados)
         {
             _dados = dados;
@@ -42,6 +45,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal IEnumerable<IReadOnlyList<Ponto>> Opcoes(Ponto inicio, Ponto fim, Ponto face, double recuo, bool exigirRecuo,
             bool? somenteContorno)
         {
+            if (Repetir) { yield return _eixo.Pontos; yield break; }
             // Antes de gastar tentativas com contornos, esgote as soluções simples nas duas cotas.
             foreach (var contorno in TracadoComercial.Etapas(_eixo, somenteContorno))
             foreach (var cota in new[] { _cota, _eixo.Pontos[0].Z }.Distinct())

@@ -15,7 +15,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private const double EncostoDoUsuarioMm = 300;
         internal const double ApoioEmbaixoMm = 100; // em cada direção, a partir da borda do shaft
         internal const double ParedeFinaMm = 60;
-        internal const string AvisoDeAbertura = "Abertura existente na laje. Confira se ela está livre.";
+        internal static readonly FatoDoShaft NaAbertura =
+            new FatoDoShaft(MotivoDoFato.AberturaExistente, "Abertura existente na laje. Confira se ela está livre.");
         internal const double RecuoDeContatoMm = 1; // encostar não é sobrepor
         // Mais perto que isto, duas posições são uma só: nenhuma delas bate no que limita a outra.
         internal const double MesmaPosicaoMm = RecuoDeContatoMm - Tolerancia;
@@ -257,52 +258,52 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var avanco = local.Dimensoes.AvancoAceitoMm(_prumadas);
             Ponto[] contato = local.Recuado(RecuoDeContatoMm, RecuoDeContatoMm);
 
-            var avisos = new List<string>();
+            var fatos = new List<FatoDoShaft>();
             foreach (var armario in _pecas.Where(p => p.Tipo == TipoDePeca.Armario && p.Corpo.Sobrepoe(contato)))
             {
                 string nome = armario.Referencia ?? "Armário";
-                avisos.Add(armario == local.Recuo?.Armario
+                fatos.Add(new FatoDoShaft(MotivoDoFato.SobreArmario, armario == local.Recuo?.Armario
                     ? $"{nome} · Confira o espaço útil e o acesso com a marcenaria antes de ocupar o fundo."
-                    : $"Sobreposição com {nome}. Confira a marcenaria.");
+                    : $"Sobreposição com {nome}. Confira a marcenaria."));
             }
             bool sobreALaje = _analisado.SobreOPiso(contato, aberturaConta: false);
             bool noContorno = sobreALaje || _analisado.SobreOPiso(contato, aberturaConta: true);
-            if (noContorno && !sobreALaje) avisos.Add(AvisoDeAbertura);
+            if (noContorno && !sobreALaje) fatos.Add(NaAbertura);
             // Só a que entra no shaft: o justo encosta na parede leve, e a mesma parede continua embaixo.
             Ponto[] descidaNoShaft = local.Recuado(RecuoDeContatoMm + Math.Max(0, avanco.NaLarguraMm),
                 RecuoDeContatoMm + Math.Max(0, avanco.NaProfundidadeMm));
-            avisos.AddRange(_paredesLevesAbaixo.Where(p => p.Regiao.Sobrepoe(descidaNoShaft))
-                .Select(p => $"Parede no pavimento de baixo: {p.Referencia}. Combine com a arquitetura."));
-            avisos.AddRange(_analisado.LajesNoMeio.Where(l => l.Regiao.Sobrepoe(contato))
-                .Select(l => $"Laje no meio do pavimento: {l.Referencia}. Combine o furo com a estrutura."));
-            if (local.Apoio == null) avisos.Add("Solto no ambiente: pede aval da ARQ");
-            avisos.AddRange(_paredesFinas.Where(p => p.Regiao.Sobrepoe(contato))
-                .Select(p => $"Sobre parede fina: {p.Referencia}. Combine com a arquitetura."));
+            fatos.AddRange(_paredesLevesAbaixo.Where(p => p.Regiao.Sobrepoe(descidaNoShaft)).Select(p => new FatoDoShaft(
+                MotivoDoFato.ParedeNaDescida, $"Parede no pavimento de baixo: {p.Referencia}. Combine com a arquitetura.")));
+            fatos.AddRange(_analisado.LajesNoMeio.Where(l => l.Regiao.Sobrepoe(contato)).Select(l => new FatoDoShaft(
+                MotivoDoFato.LajeNoMeio, $"Laje no meio do pavimento: {l.Referencia}. Combine o furo com a estrutura.")));
+            if (local.Apoio == null) fatos.Add(new FatoDoShaft(MotivoDoFato.SoltoNoAmbiente, "Solto no ambiente: pede aval da ARQ"));
+            fatos.AddRange(_paredesFinas.Where(p => p.Regiao.Sobrepoe(contato)).Select(p => new FatoDoShaft(
+                MotivoDoFato.SobreParedeFina, $"Sobre parede fina: {p.Referencia}. Combine com a arquitetura.")));
             Ponto[] alcanceEmbaixo = local.Recuado(-ApoioEmbaixoMm, -ApoioEmbaixoMm);
             if (_apoiosAbaixo != null && !_apoiosAbaixo.Any(a => a.Regiao.Sobrepoe(alcanceEmbaixo)))
-                avisos.Add("Sem pilar nem parede embaixo: a prumada fica solta no pavimento de baixo. Marque um destino ou combine com a " +
-                    "arquitetura.");
+                fatos.Add(new FatoDoShaft(MotivoDoFato.SemApoioEmbaixo, "Sem pilar nem parede embaixo: a prumada fica solta no " +
+                    "pavimento de baixo. Marque um destino ou combine com a arquitetura."));
             // Já inserido é só o que está no mesmo lugar: o que apenas sobrepõe continua livre para ser escolhido.
             string jaInserido = null;
             foreach (ShaftExistente sugerido in _sugeridos)
                 if (local.Coincide(sugerido.Retangulo)) jaInserido = jaInserido ?? sugerido.Codigo;
-                else if (local.Sobrepoe(sugerido.Retangulo)) avisos.Add(DoSobreposto(sugerido.Codigo));
+                else if (local.Sobrepoe(sugerido.Retangulo)) fatos.Add(DoSobreposto(sugerido.Codigo));
 
             // Do lado de fora da fachada não há entreforro.
             string foraDe = !noContorno ? "laje do pavimento" : !_analisado.SobOTeto(contato) ? "laje do teto" : null;
-            if (foraDe != null) return new VerificacaoDoLocal(MotivoDeDescarte.ForaDaLaje, foraDe, jaInserido, avisos);
+            if (foraDe != null) return new VerificacaoDoLocal(MotivoDeDescarte.ForaDaLaje, foraDe, jaInserido, fatos);
             var impedimento = noTipo ? _impedimentosNoTipo.Value.FirstOrDefault(i => i.Regiao.Sobrepoe(contato))
                 : PrimeiroImpedimento(local);
             var resolve = sugerirTamanho && impedimento.SoNaDescida ? TamanhoQueResolve(local, impedimento.Motivo) : default;
-            return new VerificacaoDoLocal(impedimento.Motivo, impedimento.Referencia, jaInserido, avisos,
+            return new VerificacaoDoLocal(impedimento.Motivo, impedimento.Referencia, jaInserido, fatos,
                 tamanhoQueResolve: resolve.Tamanho, bastaAProfundidade: resolve.BastaAProfundidade,
                 noMeioDoPavimento: impedimento.Motivo == MotivoDeDescarte.Obstruido && impedimento.SoNaDescida);
         }
 
         // O código pode estar vazio na família.
-        private static string DoSobreposto(string codigo) =>
+        private static FatoDoShaft DoSobreposto(string codigo) => new FatoDoShaft(MotivoDoFato.SobrepoeSugerido,
             $"Sobrepõe {(string.IsNullOrEmpty(codigo) ? "um shaft sugerido" : "o shaft sugerido " + codigo)}. Se este local vale, " +
-            "marque o outro como Descartado.";
+            "marque o outro como Descartado.");
 
         /// <summary>Com o motivo Nenhum quando nada impede.</summary>
         private (MotivoDeDescarte Motivo, string Referencia, RegiaoEmPlanta Regiao, bool SoNaDescida) PrimeiroImpedimento(

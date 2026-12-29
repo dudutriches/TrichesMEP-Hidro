@@ -66,6 +66,17 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Equal(new[] { "já inserido: SH-01", "já inserido: SH-02", null }, ensaio.Situacoes);
         });
 
+        /// <summary>A marca feita depois da leitura dos marcados não entrou no lote e continua na lista.</summary>
+        [Fact]
+        public void QuemFicouDeForaDoLoteSegueMarcado() => NaJanela(ensaio =>
+        {
+            ensaio.Marcar("Pilar 1");
+            ensaio.AoInserir = () => ensaio.Marcar("Pilar 3");
+            Assert.True(ensaio.Inserir());
+            Assert.Equal(new[] { "Pilar 1" }, ensaio.NoModelo);
+            Assert.Equal(new[] { "Pilar 3" }, ensaio.Marcados);
+        });
+
         [Fact]
         public void OLocalRepetidoNaListaEntraUmaVez() => EmSta(() =>
         {
@@ -77,6 +88,69 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Equal(new[] { "Pilar 1" }, ensaio.NoModelo);
             Assert.Equal(new[] { "já inserido: SH-01", "já inserido: SH-01" }, ensaio.Situacoes);
         });
+
+        /// <summary>O lote põe no modelo as reservas depois dos marcados: a lista e o plano ficam com o código de cada um.</summary>
+        [Fact]
+        public void ComOsDesviosOPlanoTambemGanhaOsCodigos() => EmSta(() =>
+        {
+            var ensaio = new Ensaio(JanelaShaftsTests.ComSugestao().Resultado);
+            ensaio.MarcarTodos();
+            ensaio.LevarOsDesvios();
+            ensaio.AoInserir = () => ensaio.NoModelo.Add("a reserva de Chuveiro 1");
+            Assert.True(ensaio.Inserir());
+
+            Assert.Equal(new[] { "SH-01", "SH-02" }, ensaio.Resultado.Locais.Select(l => l.Verificacao.JaInserido));
+            Assert.Equal("SH-03", Assert.Single(ensaio.Resultado.Plano.Escolhidas).Local.Verificacao.JaInserido);
+            Assert.Contains("Falta o desvio de Chuveiro 2.", ensaio.Textos);
+            Assert.Equal(FaseDaAnalise.ComResultado, ensaio.Estado.Fase);
+        });
+
+        [Fact]
+        public void SemACaixaOsDesviosFicamNoPlano() => EmSta(() =>
+        {
+            var ensaio = new Ensaio(JanelaShaftsTests.ComSugestao().Resultado);
+            ensaio.MarcarTodos();
+            Assert.True(ensaio.Inserir());
+            Assert.Null(Assert.Single(ensaio.Resultado.Plano.Escolhidas).Local.Verificacao.JaInserido);
+            Assert.Equal(2, ensaio.NoModelo.Count);
+        });
+
+        [Fact]
+        public void ONaoNaConfirmacaoMantemAsMarcasSemMensagem() => EmSta(() =>
+        {
+            var ensaio = new Ensaio(JanelaShaftsTests.ComSugestao().Resultado);
+            ensaio.MarcarTodos();
+            ensaio.LevarOsDesvios();
+            ensaio.AoInserir = () => throw new OperationCanceledException();
+            Assert.False(ensaio.Inserir());
+            Assert.Equal(2, ensaio.Marcados.Count());
+            Assert.True(ensaio.InserirLigado);
+            Assert.DoesNotContain(ensaio.Textos, texto => texto.StartsWith(NadaEntrou));
+            Assert.False(ensaio.Inserindo);
+        });
+
+        /// <summary>Só o Revit roda a gravação: aqui dá para prender a ordem no fonte. O que seria recusado não chega à pergunta, e
+        /// nada entra sem o Sim.</summary>
+        [Fact]
+        public void OLoteConfereCadaAndarPerguntaESoEntaoGrava()
+        {
+            string Fonte(string classe) => System.Text.RegularExpressions.Regex.Replace(File.ReadAllText(Path.Combine(Repositorio.Raiz,
+                "src", "TrichesMEP.Hidro", "Revit", "Shafts", classe + ".cs")), @"\s+", " ");
+            string insercao = Fonte("InsercaoPelaJanela");
+            int[] ordem = new[] { "_lote.Preparar(", "ColetorDoPavimento.CotaMm(nivel), FamiliaShaft.Existentes(_doc, nivel)", "_pedidos.NotasDe)",
+                "if (!Dialogos.Perguntar(_lote.Pergunta, _lote.Pendente)) throw new OperationCanceledException();", "if (!_estado.PodeInserir)",
+                "InsercaoDeShafts.InserirPartes(_doc, _pedidos.Fase, partes" }
+                .Select(trecho => insercao.IndexOf(trecho, StringComparison.Ordinal)).ToArray();
+            Assert.DoesNotContain(-1, ordem);
+            Assert.Equal(ordem.OrderBy(i => i), ordem);
+            // Um grupo e uma transação para todos os andares: um Ctrl+Z desfaz tudo.
+            string noModelo = Fonte("InsercaoDeShafts");
+            Assert.Single(System.Text.RegularExpressions.Regex.Matches(noModelo, @"new TransactionGroup\(").Cast<object>());
+            Assert.Contains("OperacoesMep.EmTransacao(doc, Grupo, () => { FamilySymbol tipo = FamiliaShaft.CarregarSeFaltar(doc); " +
+                "foreach (var (nivel, parte, shaft) in shafts)", noModelo);
+            Assert.Contains("CaminhoDaSessao.DasNotas(_posicoes.Skip(planta).ToList(), Saida)", Fonte("LeituraDaSessao"));
+            Assert.Contains("_leitura.Atravessados.Skip(planta).ToList(), _escolha.PorPlanta(PapelDaRegiao.SemShaft)", Fonte("PedidoDaSessao"));
+        }
 
         [Fact]
         public void ARecusaTrazOMotivoEMantemAsMarcas() => NaJanela(ensaio =>
@@ -218,14 +292,16 @@ namespace TrichesMEP.Hidro.Tests
             internal Action AoInserir, AoLerOsCodigos;
             internal Func<bool> AindaVale = () => true;
 
-            internal Ensaio(params LocalAnalisado[] locais)
+            internal Ensaio(params LocalAnalisado[] locais) : this(
+                new ResultadoDaAnalise(locais, new LocalAnalisado[0], new string[0], new string[0], null, null)) { }
+
+            internal Ensaio(ResultadoDaAnalise resultado)
             {
                 _janela = (Window)Criar("Janelas.JanelaShafts", IntPtr.Zero, Estado);
                 _insercao = Criar("Revit.Shafts.InsercaoPelaJanela", null, _janela, Estado, null);
                 _sessao = FormatterServices.GetUninitializedObject(Tipo("Revit.Shafts.SessaoShafts"));
                 _sessao.GetType().GetField("_janela", Membros).SetValue(_sessao, _janela);
 
-                var resultado = new ResultadoDaAnalise(locais, new LocalAnalisado[0], new string[0], new string[0], null, null);
                 Array plantas = Array.CreateInstance(Repositorio.Produto("RevitAPI").GetType("Autodesk.Revit.DB.ElementId", true), 0);
                 _insercao.GetType().GetProperty("Analise", Membros)
                     .SetValue(_insercao, Criar("Revit.Shafts.Analise", null, resultado, null, null, plantas));
@@ -265,12 +341,21 @@ namespace TrichesMEP.Hidro.Tests
                 inserir(AindaVale, noModelo, codigos);
             }
 
+            internal ResultadoDaAnalise Resultado => (ResultadoDaAnalise)Ler(Ler(_insercao, "Analise"), "Resultado");
+            internal void LevarOsDesvios() =>
+                Dentro<CheckBox>().Single(c => Equals(c.Content, "Inserir também os desvios")).IsChecked = true;
+
             internal bool Inserindo => (bool)Ler(_insercao, "Inserindo");
 
             internal void Marcar(params string[] apoios)
             {
                 foreach (object linha in Linhas.Where(l => apoios.Contains(((LocalAnalisado)Ler(l, "Local")).Local.Apoio)))
                     linha.GetType().GetProperty("Marcado").SetValue(linha, true);
+            }
+
+            internal void MarcarTodos()
+            {
+                foreach (object linha in Linhas) linha.GetType().GetProperty("Marcado").SetValue(linha, true);
             }
 
             internal IEnumerable<string> Marcados => ((IReadOnlyList<LocalAnalisado>)Ler(_janela, "Marcados")).Select(l => l.Local.Apoio);

@@ -10,6 +10,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
     public sealed class TubosDaTransicao
     {
         private const double AlcanceMm = 4000;
+        /// <summary>Fala da lista da janela, e não do shaft.</summary>
+        internal const string MesmaPosicao =
+            "Posição planejada na primeira linha. Confira as cotas e as demais reservas com a leitura atual.";
         private readonly IReadOnlyList<LocalAnalisado> _origens;
         private readonly OpcaoDeTransicao _sugestao;
 
@@ -54,6 +57,21 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 return anterior?.Seguinte(nivelMm);
             return _origens.All(o => o.Lugar.Aparelhos.Count == 0) ? null
                 : IdentidadeDoShaft.De(1, caminho.Analisado.Pavimento, nivelMm, _origens);
+        }
+
+        /// <summary>A reserva desta transição, depois de entrar no modelo, como o plano do tipo a mostra. Nula quando o plano não atende a
+        /// origem: os tubos vêm de outra transição, algum ficou fora do shaft ou a reserva não está no caminho deles.</summary>
+        /// <param name="local">A linha inserida, com a rota e a descida da análise.</param>
+        /// <param name="prumadas">As da análise.</param>
+        public OpcaoDeTransicao Inserida(LocalAnalisado local, string codigo, IReadOnlyList<PrumadaDeEntrada> prumadas)
+        {
+            if (local?.Descida == null || !_origens.All(DoTipo)) return null;
+            double nivelMm = local.Descida.Caminho.Analisado.Pavimento.NivelMm;
+            int indice = _origens[0].Descida.Caminho.Pavimentos.Take(_origens[0].Descida.Vencidos).ToList()
+                .FindIndex(p => Math.Abs(p.Pavimento.NivelMm - nivelMm) <= Medida.Epsilon);
+            // A linha com descida já traz a montagem: a descida da curva só serviria para refazê-la.
+            return indice < 0 ? null
+                : new OpcaoDeTransicao(_origens, indice, local.ComoInserido(codigo), prumadas, AnaliseDeShafts.DescidaPadraoMm);
         }
 
         /// <summary>O texto para o usuário quando não dá para levar. Nulo quando dá.</summary>
@@ -137,24 +155,17 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (!_sugestao.PlanoInicial && alvo != null && alvo.Verificacao.JaInserido == null && alvo.Simulacao != null &&
                 pedido.Prumadas.Count == Tubos.Count && Tubos.Zip(pedido.Prumadas, TransicaoCompartilhada.MesmoTubo).All(t => t))
             {
-                var atual = new OpcaoDeTransicao(_origens, Niveis.Analisado, alvo, pedido.Prumadas, pedido.DescidaDaCurvaMm);
-                var nova = MontagemDasTransicoes.Tentar(atual, resultado.AlturasDoAnalisado, pedido.DescidaDaCurvaMm,
-                    cancelar, _ => true, fixarPartida: true);
-                // A vizinha que motivou o recuo não participa do cálculo isolado. Revalide os giros do plano.
-                if (nova != null && _sugestao.Local.RecuoExtraEmDn > 0)
-                    nova = MontagemDasTransicoes.Tentar(nova, resultado.AlturasDoAnalisado, pedido.DescidaDaCurvaMm,
-                        cancelar, v => MontagemDasTransicoes.MesmoTracado(_sugestao.Local, v.Local),
-                        fixarPartida: true, recuoExtraEmDn: _sugestao.Local.RecuoExtraEmDn) ?? nova;
-                if (nova != null && !MontagemDasTransicoes.MesmoTracado(_sugestao.Local, nova.Local))
-                    nova = MontagemDasTransicoes.Tentar(nova, resultado.AlturasDoAnalisado, pedido.DescidaDaCurvaMm,
-                        cancelar, v => MontagemDasTransicoes.MesmoTracado(_sugestao.Local, v.Local),
-                        fixarPartida: true, recuoExtraEmDn: _sugestao.Local.RecuoExtraEmDn, compatibilizar: true) ?? nova;
+                // O cálculo isolado não vê as vizinhas que levaram o plano a esta montagem. Vale a do plano, se ela ainda couber.
+                var nova = MontagemDasTransicoes.Repetir(_sugestao, alvo, pedido.Prumadas, resultado.AlturasDoAnalisado,
+                    pedido.DescidaDaCurvaMm, cancelar) ??
+                    MontagemDasTransicoes.Tentar(new OpcaoDeTransicao(_origens, Niveis.Analisado, alvo, pedido.Prumadas,
+                        pedido.DescidaDaCurvaMm), resultado.AlturasDoAnalisado, pedido.DescidaDaCurvaMm, cancelar, _ => true, fixarPartida: true);
                 if (nova != null) linhas[linhas.IndexOf(alvo)] = alvo = nova.Local;
             }
             string aviso = alvo == null
                 ? "A posição planejada não se repetiu. Confira o nível, as alturas e as demais reservas antes de escolher outra."
                 : MontagemDasTransicoes.MesmoTracado(_sugestao.Local, alvo)
-                    ? "Posição planejada na primeira linha. Confira as cotas e as demais reservas com a leitura atual."
+                    ? MesmaPosicao
                     : "O contorno planejado se repetiu, mas a montagem mudou. Confira os tubos e as outras reservas.";
             return new ResultadoDaAnalise(linhas, resultado.Descartados, resultado.Pendencias, resultado.Avisos.Prepend(aviso).ToList(),
                 resultado.AlturasDoAnalisado, resultado.AlturasDoAbaixo, resultado.Resumo) { Comparacao = resultado.Comparacao };
