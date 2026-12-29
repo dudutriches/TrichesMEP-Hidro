@@ -13,7 +13,7 @@ A leitura do modelo, a prévia e a inserção ainda não foram conferidas no Rev
 
 ## Uso
 
-1. Abra a planta de piso mais alta em que os banheiros se repetem. Confira **Nível analisado**, **De cima**, **De baixo** e **Fontes**. Atribua **ARQ**, **EST**, **ARQ e EST** ou **Ignorar** a cada arquivo. Em **Esgoto sai em**, indique onde termina a descida.
+1. Abra a planta de piso mais alta em que os banheiros se repetem. Confira **Nível analisado**, **De cima**, **De baixo** e **Fontes**. Atribua **ARQ**, **EST**, **ARQ e EST** ou **Ignorar** a cada arquivo. O projeto aberto só com tubos e louças começa em **Ignorar**. Se ele tem louças que nenhum outro arquivo trouxe, **Avisos da análise** diz quantas são: troque-o para **ARQ** e analise de novo. Em **Esgoto sai em**, indique onde termina a descida.
 2. Marque as áreas que precisam ficar livres. Sem selecionar prumadas, clique em **Analisar**. A lista do tipo inclui todos os lugares encontrados. As alturas em branco não impedem esta análise.
 3. Confira as contagens de aparelhos lidos, clicados e sem lugar. Para completar a leitura ou incluir um lavabo, escolha o tipo em **Aparelhos**, use **Clicar aparelho** na planta analisada e termine com Esc. **Limpar** nesse grupo apaga os cliques desse nível. Ajuste **Tubos por shaft** e analise de novo.
 4. Selecione cada linha para ver o shaft, as cruzes dos aparelhos e os tubos na planta. Para comparar outra posição, use **Meu ponto**. Confira a altura até a laje antes de usar **Inserir marcados**. Se dois marcados ocuparem o mesmo lugar, desmarque um deles e repita a inserção.

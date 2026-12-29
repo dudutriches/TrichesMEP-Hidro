@@ -40,10 +40,14 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         private static readonly string[] ClassesSemCorpo = { "IfcStair", "IfcRamp", "IfcCurtainWall" };
         private static readonly string[] ClassesDePortaOuJanela = { "IfcDoor", "IfcWindow" };
 
-        /// <summary>As que a busca traz de uma fonte. O elemento de outra categoria não chega à leitura. Da estrutura não sai peça.
-        /// </summary>
-        internal static ICollection<BuiltInCategory> Categorias(PapelDaFonte papel) => papel == PapelDaFonte.Est
-            ? TipoPelaCategoria.Keys.ToList() : TipoPelaCategoria.Keys.Union(CategoriasDePeca).ToList();
+        /// <summary>As que a busca traz de uma fonte. O elemento de outra categoria não chega à leitura. Da estrutura não sai peça, e da
+        /// fonte em Ignorar, só ela.</summary>
+        internal static ICollection<BuiltInCategory> Categorias(PapelDaFonte papel) => papel switch
+        {
+            PapelDaFonte.Est => TipoPelaCategoria.Keys.ToList(),
+            PapelDaFonte.Ignorar => CategoriasDePeca,
+            _ => TipoPelaCategoria.Keys.Union(CategoriasDePeca).ToList(),
+        };
 
         internal static Element TipoDoRevit(Element elemento) => elemento.Document.GetElement(elemento.GetTypeId());
 

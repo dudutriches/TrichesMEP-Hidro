@@ -12,6 +12,7 @@ namespace TrichesMEP.Hidro.Janelas
     internal sealed class ListaDeLugares : ListaMarcavel
     {
         private const double LarguraDaMarca = 30, RecuoDaAlternativa = 14, LarguraDoMotivo = 115;
+        private readonly TextBlock _semLinhas = BlocoDeTexto.Normal();
         private readonly CheckBox _mostrar = new CheckBox { Margin = new Thickness(0, 4, 0, 0) };
 
         internal ListaDeLugares(Action aoMarcar, Action aoSelecionar) : base(aoMarcar, aoSelecionar)
@@ -44,6 +45,8 @@ namespace TrichesMEP.Hidro.Janelas
                 Filtrar();
                 AoMarcar();
             };
+            SetDock(_semLinhas, Dock.Top);
+            Children.Add(_semLinhas);
             Children.Add(Tabela);
         }
 
@@ -51,6 +54,8 @@ namespace TrichesMEP.Hidro.Janelas
         {
             int quantos = Linhas.Where(l => l.Recolhida).SelectMany(l => l.Local.Lugar.Aparelhos)
                 .Select(a => (a.Tipo, a.Numero)).Distinct().Count();
+            BlocoDeTexto.Trocar(_semLinhas, resultado != null && Linhas.Count == 0
+                ? $"{resultado.Resumo} Veja o motivo em Avisos da análise.".TrimStart() : null);
             _mostrar.IsChecked = false;
             _mostrar.Content = $"Mostrar {quantos} perto de shaft de banheiro";
             if (quantos == 0) Children.Remove(_mostrar);

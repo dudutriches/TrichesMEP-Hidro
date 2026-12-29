@@ -51,6 +51,7 @@ namespace TrichesMEP.Hidro.Tests
 
             Assert.Equal(dePeca, Nomes((IEnumerable)Campo("CategoriasDePeca")));
             Assert.Equal(daAnalise, Buscadas(PapelDaFonte.Est));
+            Assert.Equal(dePeca, Buscadas(PapelDaFonte.Ignorar)); // só para o aviso das louças que faltam
             foreach (PapelDaFonte papel in new[] { PapelDaFonte.Arq, PapelDaFonte.ArqEEst })
                 Assert.Equal(daAnalise.Union(dePeca), Buscadas(papel));
             Assert.Contains("new ElementMulticategoryFilter(ElementoDoModelo.Categorias(papel))", Leitura);
@@ -155,6 +156,18 @@ namespace TrichesMEP.Hidro.Tests
                 "Niveis().Where(nivel => ids.Contains(nivel.Id.IntegerValue))");
             Assert.Equal(2, Regex.Matches(Leitura, Regex.Escape("_contados = null;")).Count);
             Assert.Matches(@"fontes\.Where\(PodeSerLida\)\s+\.SelectMany\(fonte => Pisos\(fonte\)", Leitura);
+        }
+
+        /// <summary>A fonte em Ignorar não entra na análise. Dela saem só as louças que faltam nas outras, contadas em cada pavimento.</summary>
+        [Fact]
+        public void AFonteEmIgnorarAvisaDasLoucasQueSoElaTem()
+        {
+            string coletor = File.ReadAllText(Path.Combine(Pasta, "ColetorDoPavimento.cs"));
+            string doLeitor = File.ReadAllText(Path.Combine(Pasta, "LeitorDoPavimento.cs"));
+
+            Assert.Contains("if (papel == PapelDaFonte.Ignorar) leitor.VerLoucas(fonte, nomes[i]);", coletor);
+            Assert.Contains("RegrasDaLeitura.LoucasQueFaltam(", doLeitor);
+            Assert.Contains("Avisos.Somar(RegrasDaLeitura.LoucasEmIgnorar(", doLeitor);
         }
 
         /// <summary>O log sai da máquina do usuário quando ele pede ajuda.</summary>

@@ -1948,6 +1948,19 @@ namespace TrichesMEP.Hidro.Tests
             Assert.False(janela.Controle<ProgressBar>("Progresso do cálculo").IsVisible);
         });
 
+        /// <summary>"Nenhum local serviu" escondia que o motivo era não haver aparelho, ou ele não ter lugar.</summary>
+        [Fact]
+        public void AListaVaziaDoTipoContaOsAparelhosEApontaOsAvisos() => NaTorre(janela =>
+        {
+            PorAparelho(janela);
+            const string resumo = "Lidos: nenhum. Clicados: nenhum. Sem lugar: 0.", louca = "Projeto aberto: está em Ignorar e tem louças.";
+            janela.Mostrar((ResultadoDaAnalise)Activator.CreateInstance(typeof(ResultadoDaAnalise), Membros, null, new object[]
+                { new LocalAnalisado[0], new LocalAnalisado[0], new string[0], new[] { louca }, Alturas(), null, resumo }, null));
+            Assert.Contains(resumo + " Veja o motivo em Avisos da análise.", janela.Texto);
+            Assert.Contains("Avisos da análise\n" + louca, janela.Texto);
+            Assert.DoesNotContain("Nenhum local serviu", janela.Texto);
+        });
+
         /// <summary>A lista some enquanto o cálculo roda, e o cancelamento a devolve com as marcas e com o plano aceito.</summary>
         [Theory]
         [InlineData(false)]

@@ -116,6 +116,7 @@ Use uma cópia descartável. Registre a versão, a escala da tela, as fontes e o
 | S58 | Abrir um projeto com shafts inseridos pela 1.0.5 e analisar o tipo | Os que coincidem com uma sugestão mostram o código, como antes |
 | S59 | Durante o cálculo do plano, ativar a planta de baixo e um 3D. No fim, escolher uma linha em cada vista. Repetir movendo uma parede no meio e cancelando | O cálculo vai até o fim. O desenho aparece só nas plantas do caminho, e no 3D sai qual planta abrir. Na repetição, a lista de antes volta desatualizada, com **Inserir marcados** desligado |
 | S60 | Planejar um prédio de vários andares, refinar e escolher cada linha com sugestão, na altura normal da janela | **Usar sugestão do pavimento** aparece sem rolar, também depois de refinar. O detalhe da linha vem antes de **Avisos do plano**, e nenhum aviso se repete por andar |
+| S61 | Projeto hidrossanitário com louças, e a arquitetura vinculada sem elas. Analisar o tipo com o projeto aberto em **Ignorar** e em **ARQ**. Repetir com uma arquitetura que também tem as louças | Em **Ignorar**, **Avisos da análise** diz quantas louças ele tem e manda trocar para **ARQ**. Em **ARQ**, os aparelhos entram na lista. Com as louças nos dois arquivos, o aviso não sai. No log, a leitura da fonte em **Ignorar** leva pouco |
 
 ### Instalação
 
