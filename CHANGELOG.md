@@ -18,6 +18,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 ### Alterado
 
 - O **One Click Modelling** estuda as posições da caixa e do ralo ao mesmo tempo, em vários núcleos do processador, e a prévia aparece em bem menos tempo. As opções, a ordem e os avisos são os mesmos. Antes, uma posição esperava a outra.
+- Enquanto calcula, o **One Click Modelling** mostra uma janela com o andamento e o botão **Cancelar**. Antes, o Revit ficava parado sem dizer nada.
 
 ## [1.0.5] - 2026-12-28
 

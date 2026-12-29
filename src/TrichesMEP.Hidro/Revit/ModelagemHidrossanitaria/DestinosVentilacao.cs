@@ -6,6 +6,7 @@ using Autodesk.Revit.DB.Plumbing;
 using TrichesMEP.Hidro.Core.FerramentasMep;
 using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
+using TrichesMEP.Hidro.Janelas;
 
 namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 {
@@ -17,7 +18,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         internal static IReadOnlyList<ImplantacaoSanitaria> NoModelo(Document doc, IReadOnlyList<PecaSanitaria> pecas,
             ContextoImplantacao contexto)
         {
-            var cenarios = GeradorImplantacoes.Gerar(pecas, contexto);
+            var cenarios = ProgressoOperacao.Calcular("TrichesMEP Hidro — One Click Modelling",
+                "Calculando os traçados de cada posição das peças…", () => GeradorImplantacoes.Gerar(pecas, contexto));
             var reservas = cenarios.Where(c => c.ReservaDeMontagem != null).Select(c => c.ReservaDeMontagem).ToArray();
             var redes = Ventilar(doc, pecas.Select(p => p.Id), cenarios.Concat(reservas).Select(c => c.Rede).ToList());
             return CombinarCenariosVentilados(cenarios, reservas, redes);
