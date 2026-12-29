@@ -148,6 +148,22 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             Assert.EndsWith($" O comando também precisa poder cortar esse tubo: desafixado, fora de grupo e com DN {pedido}.",
                 Motivo(Tubo(-440, -60, dn: dn, livre: false)));
 
+        [Theory]
+        [InlineData(100)]
+        // O tubo mais fino que o ramal também tem o espaço, e a causa está no DN dele.
+        [InlineData(75)]
+        public void ARecusaDizQueOTuboComEspacoEstaPreso(double dn) =>
+            Assert.Equal("O tubo 2 da prumada tem lugar para a junção, mas o comando não pode cortá-lo. Ele precisa estar desafixado, fora de " +
+                "grupo e com DN 100 ou maior.", Motivo(Tubo(-440, -60, id: 1), Tubo(-2800, 2800, id: 2, dn: dn, livre: false)));
+
+        [Fact]
+        public void EntreOsPresosARecusaDizOPrimeiroQueReceberiaAJuncao() => Assert.StartsWith("O tubo 3 da prumada", Motivo(
+            Tubo(-2800, -700, id: 1, livre: false), Tubo(-650, 2800, id: 2, clique: 900, livre: false), Tubo(-600, 2800, id: 3, livre: false)));
+
+        [Fact]
+        public void ComUmTuboLivreParaAJuncaoOPresoNaoEntraNaRecusa() =>
+            Assert.Null(Motivo(Tubo(-2800, -700, id: 1), Tubo(-650, 2800, id: 2, livre: false)));
+
         [Fact]
         public void OTuboPresoLongeDaAlturaNaoEntraNaRecusa() =>
             Assert.DoesNotContain("desafixado", Motivo(Tubo(-440, -60), Tubo(-2800, -1500, id: 2, livre: false)));
@@ -180,8 +196,6 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         public void ARecusaSoFalaDoEspacoQuandoEleEACausa()
         {
             Assert.Null(Motivo(Tubo(-2800, 2800)));
-            // O tubo preso tem o espaço: a causa é outra.
-            Assert.Null(Motivo(Tubo(-440, -60, id: 1), Tubo(-2800, 2800, id: 2, livre: false)));
             // O ramal chega abaixo do limite do pavimento: nenhum tubo resolve.
             Assert.Null(Motivo(Tubo(-2800, 2800, zMinimo: 0)));
             Assert.Null(Motivo());
