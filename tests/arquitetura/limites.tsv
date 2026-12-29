@@ -11,7 +11,6 @@ src/TrichesMEP.Hidro.Core/ModelagemHidrossanitaria/LigacaoCaixaSanitaria.cs#Liga
 src/TrichesMEP.Hidro.Core/ModelagemHidrossanitaria/PlanejadorSanitario.cs#PlanejadorSanitario.GerarComRumoResolvido(IReadOnlyList<PecaSanitaria>,IReadOnlyList<DestinoSanitario>,Ponto?)	114	219
 src/TrichesMEP.Hidro.Core/ModelagemHidrossanitaria/PlanejadorSanitario.cs#PlanejadorSanitario.TracarGrupo(PecaSanitaria[],Dictionary<PecaSanitaria,double>,int,int,TipoTrechoSanitario,List<TrechoSanitario>,bool,double?,bool,bool,int)	35	140
 src/TrichesMEP.Hidro.Core/ModelagemHidrossanitaria/ProjecaoCursorRamal.cs#ProjecaoCursorRamal.TentarProjetar(double,double,double,double,double,double,Ponto,Ponto,Ponto,Ponto,Ponto)	28	29
-src/TrichesMEP.Hidro.Core/ModelagemHidrossanitaria/RamalLateralMedido.cs#PlanejadorSanitario.RamalLateralMedido(PecaSanitaria,PecaSanitaria,double,double,int,int,double,double,int,DestinoSanitario)	32	71
 src/TrichesMEP.Hidro.Core/ModelagemHidrossanitaria/ReaproveitamentoRamal.cs#ReaproveitamentoRamal.Calcular(double)	27	54
 src/TrichesMEP.Hidro.Core/ModelagemHidrossanitaria/RotaDaCaixaSanitaria.cs#PlanejadorSanitario.CaixaAoDestino(PecaSanitaria,PecaSanitaria,double,double,int,int,double,double,int,DestinoSanitario,Ponto?,bool,bool,bool)	133	367
 src/TrichesMEP.Hidro.Core/ModelagemHidrossanitaria/RotaDaCaixaSanitaria.cs#PlanejadorSanitario.RotasDaCaixa(PecaSanitaria[],Dictionary<PecaSanitaria,double>,int,DestinoSanitario,bool,bool,bool)	37	108

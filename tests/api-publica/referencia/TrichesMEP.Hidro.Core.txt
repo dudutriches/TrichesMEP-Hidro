@@ -606,6 +606,8 @@ TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.EntradaCaixaSanitaria method publ
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.EntradaCaixaSanitaria method public special System.Void set_FontesLigadas(System.Collections.Generic.IReadOnlyList`1[System.Int32] value)
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.EntradaCaixaSanitaria method public special TrichesMEP.Hidro.Core.Geometria.Ponto get_PontoMm()
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.EntradaCaixaSanitaria type sealed extends System.Object
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.EntradaNaPrumada method public static System.Collections.Generic.IReadOnlyList`1[System.ValueTuple`2[TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TrechoDaPrumada,System.Double]] Alturas(System.Collections.Generic.IReadOnlyCollection`1[TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TrechoDaPrumada] trechos, System.Collections.Generic.IReadOnlyCollection`1[TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.PecaSanitaria] pecas, System.Double dnMm, out System.String& motivo)
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.EntradaNaPrumada type abstract sealed extends System.Object
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.EntradaTracadoRamal field public static System.Int32 BotaoDireito = 2
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.EntradaTracadoRamal field public static System.Int32 BotaoEsquerdo = 1
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.EntradaTracadoRamal field public static System.Int32 Enter = 13
@@ -1015,6 +1017,15 @@ TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TracadoRamal method public static
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TracadoRamal method public static TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.AlternativaRamal AteACota(TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.AlternativaRamal alternativa, System.Double cotaDestinoMm, System.Double comprimentoMinimoMm)
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TracadoRamal method public static TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.RotaRamal RotaDeEnsaio(TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.SaidaRamal saida)
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TracadoRamal type abstract sealed extends System.Object
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TrechoDaPrumada method public .ctor(System.Int32 elementoId, TrichesMEP.Hidro.Core.Geometria.Ponto baseMm, System.Double topoMm, System.Double dnMm, System.Double zMinimoMm, System.Double distanciaDoCliqueMm, System.Boolean livre)
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TrechoDaPrumada method public special System.Boolean get_Livre()
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TrechoDaPrumada method public special System.Double get_DistanciaDoCliqueMm()
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TrechoDaPrumada method public special System.Double get_DnMm()
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TrechoDaPrumada method public special System.Double get_TopoMm()
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TrechoDaPrumada method public special System.Double get_ZMinimoMm()
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TrechoDaPrumada method public special System.Int32 get_ElementoId()
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TrechoDaPrumada method public special TrichesMEP.Hidro.Core.Geometria.Ponto get_BaseMm()
+TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TrechoDaPrumada type sealed extends System.Object
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TrechoPrincipalRamal method public .ctor(System.Int32 tuboId, TrichesMEP.Hidro.Core.Geometria.Ponto inicioMm, TrichesMEP.Hidro.Core.Geometria.Ponto fimMm, System.Double diametroMm, System.Int32 sistemaId)
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TrechoPrincipalRamal method public TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.DerivacaoRamal Projetar(System.Double xMm, System.Double yMm, System.Double margemMm)
 TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TrechoPrincipalRamal method public special System.Double get_DeclividadePercentual()

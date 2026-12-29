@@ -36,21 +36,13 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             motivo=null;
             if (doc.IsModifiable || doc.IsReadOnly) {motivo="O modelo precisa permitir um ensaio reversível."; return null;}
             var media = new XYZ(origens.Average(p=>p.SaidaMm.X)/Mm,origens.Average(p=>p.SaidaMm.Y)/Mm,0);
-            foreach (var t in coluna.OrderBy(c => clique==null ? 0 : ((LocationCurve)c.Location).Curve.Distance(clique)))
+            var trechos=coluna.Select(c=>Ler(c,dn,limiteDoPavimento,clique)).Where(c=>c!=null).ToArray();
+            foreach (var (trecho,zMm) in EntradaNaPrumada.Alturas(trechos,origens,dn,out motivo))
             {
-                if (t.Pinned || t.GroupId!=ElementId.InvalidElementId || t.ReferenceLevel==null || t.Diameter*Mm+.5<dn) continue;
-                var eixo = ((LocationCurve)t.Location).Curve;
-                var a = eixo.GetEndPoint(0); var b = eixo.GetEndPoint(1); if(a.Z>b.Z){var tmp=a;a=b;b=tmp;}
-                var zMin = limiteDoPavimento(t,a,dn);
-                if (!zMin.HasValue) continue;
-                // Reservar comprimento de tubo de cada lado do corte, e queda até o centro
-                // calculada a partir das saídas selecionadas, com folga para o corpo da junção.
-                double folga=2*Math.Max(t.Diameter,dn/Mm);
-                double limite = origens.Min(p=>p.SaidaMm.Z/Mm-Math.Sqrt(Math.Pow(p.SaidaMm.X/Mm-a.X,2)+Math.Pow(p.SaidaMm.Y/Mm-a.Y,2))*
-                    DeclividadeRamal.MinimoUsual(dn)/100);
-                double z = Math.Max(limite-folga,zMin.Value+1/Mm);
-                if(z<=a.Z+folga || z>=b.Z-folga || z>limite) continue;
-                var centro=a+(b-a)*((z-a.Z)/(b.Z-a.Z));
+                var t=(Pipe)doc.GetElement(new ElementId(trecho.ElementoId));
+                var eixo=((LocationCurve)t.Location).Curve;
+                var a=eixo.GetEndPoint(0);var b=eixo.GetEndPoint(1);
+                var centro=a+(b-a)*((zMm/Mm-a.Z)/(b.Z-a.Z));
                 var horizontal = new XYZ(media.X-centro.X,media.Y-centro.Y,0);
                 if(horizontal.GetLength()<.001)continue;
                 horizontal=horizontal.Normalize();
@@ -67,7 +59,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                             motivo=ConexoesDaPrevia.Transacao(doc,"Ensaiar junção do catálogo na coluna",()=>
                             {
                                 tentativa.Criar(doc,out var boca,out _);
-                                if (boca.Origin.Z<zMin.Value || origens.Any(p => p.SaidaMm.Z/Mm-boca.Origin.Z+0.001/Mm <
+                                if (boca.Origin.Z<trecho.ZMinimoMm/Mm || origens.Any(p => p.SaidaMm.Z/Mm-boca.Origin.Z+0.001/Mm <
                                     Math.Sqrt(Math.Pow(p.SaidaMm.X/Mm-boca.Origin.X,2)+Math.Pow(p.SaidaMm.Y/Mm-boca.Origin.Y,2))*
                                     DeclividadeRamal.MinimoUsual(dn)/100))
                                     throw new InvalidOperationException("A boca desta família não cabe no intervalo de cotas do ramal.");
@@ -87,6 +79,18 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 }
             }
             return null;
+        }
+
+        // Sem limite conhecido para o pavimento das peças, o tubo fica fora.
+        private static TrechoDaPrumada Ler(Pipe t,double dn,Func<Element,XYZ,double,double?> limiteDoPavimento,XYZ clique)
+        {
+            var eixo=((LocationCurve)t.Location).Curve;
+            var a=eixo.GetEndPoint(0);var b=eixo.GetEndPoint(1);if(a.Z>b.Z){var tmp=a;a=b;b=tmp;}
+            var zMin=limiteDoPavimento(t,a,dn);
+            if(!zMin.HasValue)return null;
+            bool livre=!t.Pinned && t.GroupId==ElementId.InvalidElementId && t.ReferenceLevel!=null && t.Diameter*Mm+.5>=dn;
+            return new TrechoDaPrumada(t.Id.IntegerValue,a.EmMm(),b.Z*Mm,t.Diameter*Mm,zMin.Value*Mm,
+                clique==null ? 0 : eixo.Distance(clique)*Mm,livre);
         }
 
         private FamilyInstance Criar(Document doc,out Connector lateral,out Action conferirColuna)
