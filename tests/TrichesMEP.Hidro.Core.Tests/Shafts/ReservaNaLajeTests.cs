@@ -201,6 +201,59 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Same(plano, busca.Aplicar(Array.Empty<AlteracaoDeShafts>()));
         }
 
+        // Sala comprida com um vão no meio, sobre vigas. As descidas retas ficam nos cantos, longe do outro aparelho.
+        private static Prisma[] Vestiario()
+        {
+            Prisma Parede(int id, double x0, double y0, double x1, double y1) =>
+                Elemento(CategoriaDoPrisma.ParedeLeve, id, x0, y0, x1, y1, 0, 2700);
+            return new[]
+            {
+                Laje(), Parede(41, 0, 0, 7700, 150), Parede(42, 0, 2150, 7700, 2300), Parede(43, 0, 150, 150, 2150),
+                Parede(44, 7550, 150, 7700, 2150), Parede(45, 3450, 150, 3550, 550), Parede(46, 4150, 150, 4250, 550),
+                Parede(47, 3550, 450, 4150, 550),
+                Elemento(CategoriaDoPrisma.PortaOuJanela, 48, 1650, 2150, 2450, 2300, 0, 2100)
+            };
+        }
+
+        [Theory]
+        [InlineData(TipoDePeca.Chuveiro, TipoDePeca.Chuveiro, true)]
+        [InlineData(TipoDePeca.Pia, TipoDePeca.Pia, true)]
+        [InlineData(TipoDePeca.Pia, TipoDePeca.Pia, false)]
+        [InlineData(TipoDePeca.Chuveiro, TipoDePeca.Pia, false)]
+        public void OfereceUmaDescidaRetaParaCadaAparelhoDoGrupoOuNenhuma(TipoDePeca um, TipoDePeca outro, bool cantoLivre)
+        {
+            var sala = Vestiario();
+            var vigas = new[]
+            {
+                Elemento(CategoriaDoPrisma.Viga, 96, 1050, 0, cantoLivre ? 6650 : 7700, 450, -500, 0),
+                Elemento(CategoriaDoPrisma.Viga, 97, 1050, 1850, cantoLivre ? 6650 : 7700, 2300, -500, 0),
+                Elemento(CategoriaDoPrisma.Viga, 98, cantoLivre ? 3150 : 6650, 0, cantoLivre ? 4550 : 7700, 2300, -500, 0)
+            };
+            var torre = Padrao().So(Tipo3, sala.Concat(vigas).ToArray()).So(Tipo2, sala).So(Primeiro, sala).So(Terreo, sala)
+                .Com(Tipo3, Peca(um, 1850, 150, 2150, 450), Peca(outro, 5550, 150, 5850, 450, 89));
+            var pedido = new PedidoPorAparelho(torre.Caminho(), Array.Empty<(TipoDeAparelho, Ponto)>(), null, null, 1, 0,
+                Array.Empty<ShaftExistente>(), Array.Empty<Ponto>(), new AlturasInformadas(2500, null, false, false),
+                Array.Empty<string>(), Array.Empty<string>());
+            var plano = Planejar(pedido);
+            var grupo = Assert.Single(plano.Locais, l => !l.Lugar.SegundaLinha);
+            Assert.Equal(2, grupo.Lugar.Aparelhos.Count);
+            Assert.Equal(SituacaoDaDescida.NaoDesce, grupo.Descida.Situacao);
+            var busca = plano.BuscarAlternativas(null, default);
+            if (!cantoLivre)
+            {
+                Assert.Empty(busca.Alteracoes);
+                Assert.Contains(busca.AvisosDaBusca, a => a.Contains("não há uma descida reta separada para cada um"));
+                return;
+            }
+            var proposta = Assert.Single(busca.Alteracoes);
+            Assert.Equal(grupo.Lugar.Nome, proposta.Nome);
+            Assert.StartsWith("Separar o grupo em 2 reservas, uma para cada aparelho.", proposta.Motivo);
+            var linhas = busca.Aplicar(busca.Alteracoes).Locais.Where(l => !l.Lugar.SegundaLinha).ToArray();
+            Assert.Equal(grupo.Lugar.Aparelhos.Select(a => a.Nome), linhas.Select(l => l.Lugar.Nome));
+            Assert.All(linhas, l => Assert.True(l.Descida.ChegaAoFim));
+            Assert.False(new RegiaoEmPlanta(linhas[0].Local.Retangulo).Sobrepoe(linhas[1].Local.Retangulo));
+        }
+
         [Fact]
         public void NaoOfereceReservaNaAreaProibidaNemDescartaOBloqueio()
         {

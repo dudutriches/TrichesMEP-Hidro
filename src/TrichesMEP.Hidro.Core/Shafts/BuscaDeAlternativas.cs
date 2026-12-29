@@ -95,29 +95,43 @@ namespace TrichesMEP.Hidro.Core.Shafts
             foreach (int i in pendentes)
             {
                 var antes = bloqueadas[i];
-                string motivo = candidatas[i].Count == 0 ? "Sem outra reserva livre ao alcance com espaço para as bolsas." :
-                    "Nenhuma das rotas testadas chegou à saída sem conflito com o plano.";
+                string motivo = candidatas[i].Count > 0 ? "Nenhuma das rotas testadas chegou à saída sem conflito com o plano." :
+                    antes.Lugar.Aparelhos.Count == 1 ? "Sem outra reserva livre ao alcance com espaço para as bolsas." :
+                    "Nenhuma reserva livre atende os aparelhos juntos, e não há uma descida reta separada para cada um. Confira os outros cantos da lista.";
                 notas.Add($"{antes.Lugar.Nome} · {TextoDaDescida.Observacao(antes.Descida)} {motivo}");
             }
             progresso?.Report(1);
             return novas;
         }
 
-        // Uma divisão só é oferecida em conjunto e com as duas redes completas.
+        // Uma divisão só é oferecida em conjunto: uma descida reta para cada aparelho do grupo, com as redes completas.
         private AlteracaoDeShafts Separar(LocalAnalisado antes, List<LocalAnalisado> ocupadas,
             Func<LocalAnalisado, bool> reta, CancellationToken cancelar)
         {
             var grupo = antes.Lugar.Aparelhos;
-            if (grupo.Count != 2 || grupo[0].Tipo == grupo[1].Tipo) return null;
-            var a = Reservas(new[] { grupo[0] }, antes, ocupadas, cancelar).Where(reta).ToList();
-            if (a.Count == 0) return null;
-            var b = Reservas(new[] { grupo[1] }, antes, ocupadas, cancelar).Where(reta).ToList();
-            foreach (var primeira in a)
+            if (grupo.Count < 2) return null;
+            var retas = new List<List<LocalAnalisado>>();
+            foreach (var aparelho in grupo)
             {
-                var segunda = b.FirstOrDefault(l => !l.Local.Sobrepoe(primeira.Local.Retangulo));
-                if (segunda != null) return new AlteracaoDeShafts(antes, new[] { primeira, segunda }, null);
+                retas.Add(Reservas(new[] { aparelho }, antes, ocupadas, cancelar).Where(reta).ToList());
+                if (retas.Last().Count == 0) return null;
             }
-            return null;
+            var escolhidas = new List<LocalAnalisado>();
+            return Completar() ? new AlteracaoDeShafts(antes, escolhidas, null) : null;
+
+            bool Completar()
+            {
+                if (escolhidas.Count == grupo.Count) return true;
+                foreach (var linha in retas[escolhidas.Count])
+                {
+                    cancelar.ThrowIfCancellationRequested();
+                    if (escolhidas.Any(e => e.Local.Sobrepoe(linha.Local.Retangulo))) continue;
+                    escolhidas.Add(linha);
+                    if (Completar()) return true;
+                    escolhidas.RemoveAt(escolhidas.Count - 1);
+                }
+                return false;
+            }
         }
 
         private OpcaoDeTransicao Desviar(IEnumerable<OpcaoDeTransicao> opcoes, List<LocalAnalisado> retas,

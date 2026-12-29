@@ -69,7 +69,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             }
             Depois = desvio == null ? string.Join(Environment.NewLine, novas.Select(Descida)) : Descrever(desvio);
             var motivos = new List<string>();
-            if (novas.Count > 1) motivos.Add("Separar as redes em duas reservas. Confira as prumadas adicionais.");
+            if (novas.Count > 1) motivos.Add($"Separar o grupo em {novas.Count} reservas, uma para cada aparelho. Confira as prumadas adicionais.");
             foreach (var linha in novas)
             {
                 var area = new RegiaoEmPlanta(linha.Local.Retangulo);
