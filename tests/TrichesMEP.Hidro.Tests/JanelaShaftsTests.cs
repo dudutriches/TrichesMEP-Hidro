@@ -1523,13 +1523,13 @@ namespace TrichesMEP.Hidro.Tests
             LevarLinha(janela, escolha, origem);
             Assert.Equal(1, Atende().Transicao);
             Assert.Equal(origem.Descida.Caminho.Analisado.Pavimento.NivelMm, Atende().TipoMm);
-            Assert.Equal((TipoDeAparelho.Chuveiro, new Ponto(400, 100, 0)), Assert.Single(Atende().Atende));
+            Assert.Equal(new Ponto(400, 100, 0), Assert.Single(Assert.Single(Atende().Atende, a => a.Tipo == TipoDeAparelho.Chuveiro).Pecas));
 
             // A linha da transição não tem aparelho: vale o que os tubos já traziam.
             escolha.GetType().GetMethod("TrocarPorPontos", Membros)
                 .Invoke(escolha, new object[] { TubosDaTransicao.De(QueDesce(Viavel("Parede 3"), 3)), false });
             Assert.Equal(2, Atende().Transicao);
-            Assert.Equal((TipoDeAparelho.Chuveiro, new Ponto(400, 100, 0)), Assert.Single(Atende().Atende));
+            Assert.Equal(new Ponto(400, 100, 0), Assert.Single(Assert.Single(Atende().Atende, a => a.Tipo == TipoDeAparelho.Chuveiro).Pecas));
 
             MethodInfo fazer = escolha.GetType().GetMethod("Fazer", Membros);
             fazer.Invoke(escolha, new[] { Enum.Parse(fazer.GetParameters()[0].ParameterType, "LimparPrumadas") });

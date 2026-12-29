@@ -52,7 +52,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             double nivelMm = caminho.Pavimentos[Niveis.Analisado].Pavimento.NivelMm;
             if (_origens[0].Lugar == null)
                 return anterior == null ? null : new IdentidadeDoShaft(anterior.Transicao + 1, anterior.TipoMm, nivelMm, anterior.Atende);
-            var atende = _origens.SelectMany(o => o.Lugar.Aparelhos).Select(a => (a.Tipo, a.Meio)).ToList();
+            var atende = _origens.SelectMany(o => o.Lugar.Aparelhos).Select(a => (a.Tipo, a.Pecas)).ToList();
             return atende.Count == 0 ? null : new IdentidadeDoShaft(1, caminho.Analisado.Pavimento.NivelMm, nivelMm, atende);
         }
 

@@ -18,15 +18,23 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 var ausentes = new List<TipoDeAparelho>();
                 foreach (var atendido in shaft.Identidade.Atende)
                 {
-                    var aparelho = aparelhos.Where(a => IdentidadeDoShaft.MesmoAparelho((a.Tipo, a.Meio), atendido))
-                        .OrderBy(a => Medida.Horizontal(a.Meio, atendido.Ponto)).FirstOrDefault();
-                    if (aparelho == null) { ausentes.Add(atendido.Tipo); continue; }
-                    if (!_porAparelho.TryGetValue(aparelho, out var shafts)) _porAparelho.Add(aparelho, shafts = new List<ShaftExistente>());
-                    if (!shafts.Contains(shaft)) shafts.Add(shaft);
+                    // As peças de um serviço podem se separar em dois na arquitetura nova: o shaft continua sendo dos dois.
+                    var donos = atendido.Pecas.Select(p => aparelhos
+                            .Where(a => IdentidadeDoShaft.MesmoAparelho((a.Tipo, a.Pecas), (atendido.Tipo, new[] { p })))
+                            .OrderBy(a => a.Pecas.Min(q => Medida.Horizontal(p, q))).FirstOrDefault())
+                        .Where(a => a != null).Distinct().ToList();
+                    if (donos.Count == 0) ausentes.Add(atendido.Tipo);
+                    foreach (var aparelho in donos) Incluir(aparelho, shaft);
                 }
                 if (ausentes.Count > 0) Avisos.Add(TextoDosInseridos.Ausentes(shaft, ausentes));
             }
             Avisos.AddRange(aparelhos.Where(a => De(a)?.Count > 1).Select(a => TextoDosInseridos.Repetidos(a, De(a))));
+        }
+
+        private void Incluir(Aparelho aparelho, ShaftExistente shaft)
+        {
+            if (!_porAparelho.TryGetValue(aparelho, out var shafts)) _porAparelho.Add(aparelho, shafts = new List<ShaftExistente>());
+            if (!shafts.Contains(shaft)) shafts.Add(shaft);
         }
 
         internal List<string> Avisos { get; } = new();

@@ -241,7 +241,7 @@ Ao inserir pela lista do tipo ou por **Levar para a transição**, o plugin grav
 - **Para trocar de lugar**, mova o shaft no Revit e analise de novo. Para voltar a receber sugestões, marque-o como **Descartado**. O **Inserir marcados** recusa um segundo shaft para o mesmo aparelho e diz o código do que já existe. Se quiser mesmo um shaft a mais, use **Meu ponto**.
 - **Dois shafts para o mesmo aparelho**, por exemplo depois de copiar um deles no mesmo pavimento: o aviso traz os dois códigos. Vale o Aprovado ou, sem Aprovado, o de menor código. Marque o outro como Descartado.
 - **Shaft copiado para outro pavimento:** a cópia não atende os aparelhos do original. Ela conta só pelo lugar que ocupa.
-- **Aparelho que mudou mais de 30 cm na arquitetura:** a linha dele volta a receber sugestão, e um aviso diz qual shaft ficou sem aparelho. O aparelho incluído com **Clicar aparelho** precisa ser clicado de novo ao reabrir a janela.
+- **Aparelho que mudou mais de 30 cm na arquitetura:** a distância é medida no centro da peça. Na área de serviço, basta um dos tanques ou lavadoras continuar no lugar. Se nenhum continuar, a linha dele volta a receber sugestão, e um aviso diz qual shaft ficou sem aparelho. O aparelho incluído com **Clicar aparelho** precisa ser clicado de novo ao reabrir a janela.
 - **Reserva de transição que deixou de servir**, porque a prumada agora desce reto ou para mais acima: ela sai do plano com aviso e continua ocupando o lugar. Se não vale mais, marque-a como Descartado.
 
 Os shafts inseridos até a versão 1.0.5, os de **Meu ponto** no tipo e os de tubos escolhidos à mão não têm esse dado. No tipo, eles valem pelo lugar: a sugestão que se sobrepõe a um deles mostra o código, e, se houver vários, aparece o de maior área em comum.

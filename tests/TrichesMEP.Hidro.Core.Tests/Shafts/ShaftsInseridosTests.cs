@@ -159,6 +159,62 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             if (achado) Assert.Empty(Livres(depois));
         }
 
+        [Theory]
+        [InlineData(900, 2)]
+        [InlineData(900, 5)]
+        [InlineData(1000, 5)]
+        public void OBoxDeCantoQueAndaPoucoContinuaComOShaft(double ladoMm, double andaMm)
+        {
+            var antes = Analisar(Padrao().Com(Tipo3, BoxNoCanto(ladoMm)), larguraMm: 400);
+            var shaft = NoModelo(Inserir(antes, antes.Locais[0]).Single(), deslocadoMm: -600);
+            var depois = Analisar(Padrao().Com(Tipo3, BoxNoCanto(ladoMm, andaMm)), larguraMm: 400, existentes: new[] { shaft });
+            Assert.Equal("SH-01", Assert.Single(depois.Locais).Verificacao.JaInserido);
+            Assert.DoesNotContain(depois.Avisos, a => a.Contains("SH-01"));
+        }
+
+        [Theory]
+        [InlineData(TipoDePeca.Tanque)]
+        [InlineData(TipoDePeca.Lavadora)]
+        public void OServicoQueGanhaOuPerdeUmTanqueContinuaComOShaft(TipoDePeca primeira)
+        {
+            PecaLida Servico(TipoDePeca tipo, double x) => new PecaLida(tipo, Regiao(x - 250, 2050, x + 250, 2550), 0, 900, $"{tipo} (ARQ)");
+            var uma = Padrao().Com(Tipo3, Servico(primeira, 1400));
+            var duas = uma.Com(Tipo3, Servico(TipoDePeca.Tanque, 700));
+            foreach (var (de, para) in new[] { (uma, duas), (duas, uma) })
+            {
+                var antes = Analisar(de, larguraMm: 400);
+                var shaft = NoModelo(Inserir(antes, antes.Locais[0]).Single(), deslocadoMm: -500);
+                var depois = Analisar(para, larguraMm: 400, existentes: new[] { shaft });
+                Assert.Equal("SH-01", Assert.Single(depois.Locais).Verificacao.JaInserido);
+                Assert.DoesNotContain(depois.Avisos, a => a.Contains("SH-01"));
+            }
+        }
+
+        [Fact]
+        public void OServicoQueUmaParedeDivideContinuaComOShaftNasDuasPartes()
+        {
+            PecaLida Tanque(double x) => new PecaLida(TipoDePeca.Tanque, Regiao(x - 200, 2150, x + 200, 2550), 0, 900, "Tanque (ARQ)");
+            var tanques = Padrao().Com(Tipo3, Tanque(450), Tanque(1450));
+            var antes = Analisar(tanques, larguraMm: 400);
+            var shaft = NoModelo(Inserir(antes, antes.Locais[0]).Single());
+            var depois = Analisar(tanques.Com(Tipo3, Parede(60, 900, 150, 1000, 2550)), larguraMm: 400, existentes: new[] { shaft });
+            var linha = Assert.Single(depois.Locais);
+            Assert.Equal("Serviço 1 e Serviço 2", linha.Lugar.Nome);
+            Assert.Equal("SH-01", linha.Verificacao.JaInserido);
+        }
+
+        [Fact]
+        public void OCliqueSobreUmaPecaValeTambemQuandoSoAPecaVolta()
+        {
+            var torre = Padrao().Com(Tipo3, BoxNoCanto(900, 20));
+            var clique = new[] { (TipoDeAparelho.Chuveiro, new Ponto(1700, 2000, 0)) };
+            var antes = Analisar(torre, larguraMm: 400, clicados: clique);
+            var shaft = NoModelo(Inserir(antes, antes.Locais[0]).Single(), deslocadoMm: -600);
+            foreach (var cliques in new[] { null, clique })
+                Assert.Equal("SH-01", Assert.Single(Analisar(torre, larguraMm: 400, clicados: cliques, existentes: new[] { shaft })
+                    .Locais).Verificacao.JaInserido);
+        }
+
         [Fact]
         public void ACopiaEmOutroAndarNaoAtendeOsAparelhosDoOriginal()
         {

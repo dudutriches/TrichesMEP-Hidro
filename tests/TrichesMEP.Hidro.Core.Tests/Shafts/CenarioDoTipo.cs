@@ -11,6 +11,10 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         internal static PecaLida Chuveiro(double x = 1400, double y = 2450, int id = 9) =>
             new PecaLida(TipoDePeca.Chuveiro, Regiao(x - 100, y - 100, x + 100, y + 100), 2000, 2200, $"Chuveiro {id} (ARQ)");
 
+        /// <summary>Encosta no canto de dois lados: o ponto junto da parede é a média deles enquanto as folgas empatam.</summary>
+        internal static PecaLida BoxNoCanto(double ladoMm, double folgaMm = 0) => new PecaLida(TipoDePeca.Chuveiro,
+            Regiao(1750 - folgaMm - ladoMm, 2550 - ladoMm, 1750 - folgaMm, 2550), 0, 100, "Chuveiro 9 (ARQ)");
+
         internal static Prisma Parede(int id, double x, double y, double ateX, double ateY) =>
             Elemento(CategoriaDoPrisma.ParedeLeve, id, x, y, ateX, ateY, 0, 2850);
 

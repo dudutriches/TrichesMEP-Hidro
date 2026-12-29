@@ -221,6 +221,17 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void AReservaDoBoxDeCantoQueAndaPoucoContinuaPronta()
+        {
+            PedidoPorAparelho Com(double folgaMm) => Pedido(Padrao().Com(Tipo3, BoxNoCanto(900, folgaMm))
+                .Com(Tipo2, Elemento(CategoriaDoPrisma.Viga, 89, 0, 1800, 9000, 2700, -500, 0)));
+            var antes = Planejar(Com(0));
+            var depois = Planejar(Com(2), NoModelo(Assert.Single(antes.Plano.Escolhidas), "SH-10"));
+            Assert.StartsWith("Já inseridas: Chuveiro 1 em SH-10. " + Pronta, depois.Plano.Resumo);
+            Assert.DoesNotContain(depois.Plano.Pendencias, p => p.Contains("não foi encontrado"));
+        }
+
+        [Fact]
         public void DuasReservasDaMesmaOrigemDizemOsDoisCodigos()
         {
             var pedido = Pedido(Torre());
