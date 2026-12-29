@@ -340,6 +340,7 @@ TrichesMEP.Hidro.Core.FerramentasMep.MotivoSemPar implements System.IComparable
 TrichesMEP.Hidro.Core.FerramentasMep.MotivoSemPar implements System.IConvertible
 TrichesMEP.Hidro.Core.FerramentasMep.MotivoSemPar implements System.IFormattable
 TrichesMEP.Hidro.Core.FerramentasMep.MotivoSemPar type sealed extends System.Enum
+TrichesMEP.Hidro.Core.FerramentasMep.MovimentoMep method public static System.Boolean SaiDoLugar(TrichesMEP.Hidro.Core.FerramentasMep.ParDeConectores par, System.Boolean alinhar)
 TrichesMEP.Hidro.Core.FerramentasMep.MovimentoMep method public static TrichesMEP.Hidro.Core.FerramentasMep.Rotacao ParaOpor(TrichesMEP.Hidro.Core.FerramentasMep.ParDeConectores par)
 TrichesMEP.Hidro.Core.FerramentasMep.MovimentoMep method public static TrichesMEP.Hidro.Core.Geometria.Ponto Translacao(TrichesMEP.Hidro.Core.FerramentasMep.ParDeConectores par)
 TrichesMEP.Hidro.Core.FerramentasMep.MovimentoMep type abstract sealed extends System.Object

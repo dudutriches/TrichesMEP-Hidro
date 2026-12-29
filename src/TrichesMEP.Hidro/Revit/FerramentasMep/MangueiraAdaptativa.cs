@@ -91,7 +91,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                 else movida.RecusarPresa();
             }
 
-            var grupo = new HashSet<ElementId>(quemAcompanha());
+            var grupo = new HashSet<ElementId>(FluxoConectar.Acompanhantes(MovimentoMep.SaiDoLugar(par, alinhar: true), quemAcompanha));
             grupo.Remove(fixo.Id);
             grupo.Remove(movel.Id);
             fixa?.RemoverDoGrupo(grupo);

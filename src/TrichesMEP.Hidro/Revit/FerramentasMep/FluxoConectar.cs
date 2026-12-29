@@ -110,6 +110,10 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             ICollection<ElementId> acompanhantes, OperacaoDeConexao operacao) =>
             ExecutarPar(d, fixo, movel, () => acompanhantes ?? Array.Empty<ElementId>(), operacao);
 
+        /// <summary>Sem movimento, as outras peças ficam onde estão em qualquer resposta, e não há o que perguntar.</summary>
+        internal static ICollection<ElementId> Acompanhantes(bool move, Func<ICollection<ElementId>> quemAcompanha) =>
+            move ? quemAcompanha() : Array.Empty<ElementId>();
+
         /// <summary><paramref name="quemAcompanha"/> pode perguntar ao usuário: roda depois das recusas que já dá para conhecer e antes de
         /// qualquer mudança no modelo.</summary>
         private static ElementId ExecutarPar(Document d, Element fixo, Element movel,
@@ -149,7 +153,7 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             OperacoesMep.RecusarFixados(d, new[] { movel.Id });
 
             // O fixo nunca anda, mesmo pré-selecionado.
-            var grupo = new HashSet<ElementId>(quemAcompanha()) { movel.Id };
+            var grupo = new HashSet<ElementId>(Acompanhantes(mudarPlano || MovimentoMep.SaiDoLugar(par, alinhar), quemAcompanha)) { movel.Id };
             grupo.Remove(fixo.Id);
             OperacoesMep.RecusarFixados(d, grupo);
             var fixoAntes = new EstadoDoFixo(fixo);

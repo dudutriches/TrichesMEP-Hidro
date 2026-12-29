@@ -62,6 +62,20 @@ namespace TrichesMEP.Hidro.Core.Tests.FerramentasMep
             Assert.Equal(0, MovimentoMep.ParaOpor(Par(Tubo(0, 0, 1500, 0), Tubo(2000, 0, 3500, 0), 10, true)).Radianos, 9);
         }
 
+        [Theory]
+        [InlineData(1500, 0, 3000, 0, false, false)]
+        // O arredondamento do Revit na origem do conector não é movimento.
+        [InlineData(1500.004, 0, 3000, 0, false, false)]
+        [InlineData(1500.1, 0, 3000, 0, true, true)]
+        [InlineData(1500, 40, 3000, 40, true, true)]
+        // Encostado e torto: só quem alinha gira o móvel.
+        [InlineData(1500, 0, 3000, 30, false, true)]
+        public void SoSaiDoLugarOMovelAfastadoOuTorto(double x0, double y0, double x1, double y1, bool aoConectar, bool aoAlinhar)
+        {
+            var par = Par(Tubo(0, 0, 1500, 0), Tubo(x0, y0, x1, y1), 10, true);
+            Assert.Equal((aoConectar, aoAlinhar), (MovimentoMep.SaiDoLugar(par, alinhar: false), MovimentoMep.SaiDoLugar(par, alinhar: true)));
+        }
+
         private static ParDeConectores ParDeDirecoes(Ponto direcaoFixo, Ponto direcaoMovel) => new ParDeConectores(
             new ConectorMep(1, new Ponto(0, 0, 0), direcaoFixo, 100, false, "Piping", "Round"),
             new ConectorMep(2, new Ponto(500, 0, 0), direcaoMovel, 100, false, "Piping", "Round"), 500, 1);
