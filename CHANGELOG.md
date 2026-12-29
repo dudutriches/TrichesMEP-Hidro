@@ -31,6 +31,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 - Nos **Estudos Preliminares**, quando os resíduos usam o modelo e há mais de uma origem lida, a aba **Resíduos sólidos** e os dois memoriais dizem qual origem o cálculo deles usa e quais ficam guardadas. Antes, com a população informada à mão, só a origem selecionada contava, sem aviso.
 - Nos **Estudos Preliminares**, a parcela sai com o que o critério conta, como "40 habitantes" ou "149 refeições", e a população de água soma só pessoas, na janela e no memorial integrado. Refeição, veículo, animal, quilo de roupa e máquina ficam fora do total. O consumo não muda. Antes, 149 refeições apareciam como "149 pessoas" na tabela do memorial e entravam na população de água.
 - Nos **Estudos Preliminares**, a situação do reservatório e do contentor separa três casos, na janela e nos memoriais: "Não adotado", "Capacidade insuficiente" e "Configuração com pendência". Antes, os três saíam como "Insuficiente / não adotado", mesmo na linha que dizia "Configuração adotada".
+- Nos **Estudos Preliminares**, o consumo adotado abaixo do estimado gera um aviso no resumo da janela, na seção do consumo e no resumo do memorial integrado: "Consumo adotado (8.000 L/dia) abaixo do estimado (16.000 L/dia)". A escolha continua do responsável: não é pendência, e o estudo segue completo. Antes, quem mudava a população depois de aplicar o consumo ficava com o reservatório do valor antigo, sem nenhum aviso.
 
 ## [1.0.5] - 2026-12-28
 

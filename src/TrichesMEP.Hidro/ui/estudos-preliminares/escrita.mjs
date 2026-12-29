@@ -38,6 +38,14 @@ export function quadroDePendencias(lista) {
 /** @param {ResultadoEstudo['populacao']['parcelas'][number]} parcela A população vai com o termo do critério: habitantes, refeições, veículos. */
 export const descreverPopulacao = ({ populacao, criterioAdotado }) => `${n(populacao)}${populacao === null ? '' : ` ${e(criterioAdotado.termo)}`}`;
 
+/**
+ * A frase de quem adotou menos que o estimado; nos outros casos, vazia. O estimado sai como o cálculo o compara e o botão o
+ * adota: arredondado ao litro.
+ * @param {Partial<ResultadoEstudo['consumo']>} [consumo]
+ */
+export const avisoDoConsumo = ({ adotadoAbaixoDoEstimado, adotadoLdia, estimadoLdia } = {}) => adotadoAbaixoDoEstimado
+  ? `Consumo adotado (${n(adotadoLdia)} L/dia) abaixo do estimado (${n(Math.round(estimadoLdia ?? 0))} L/dia)` : '';
+
 const MEDIDAS_DO_TANQUE = /** @type {const} */ ([
   ['a', 'altura'], ['db', 'Ø base'], ['dt', 'Ø topo'], ['dh', 'Ø corpo'], ['c', 'comprimento'],
 ]);

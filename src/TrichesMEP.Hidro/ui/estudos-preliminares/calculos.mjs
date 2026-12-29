@@ -316,7 +316,9 @@ function consumoDoEstudo(estudo, populacao) {
   // O consumo adotado é sempre uma decisão explícita: o estimado nunca o substitui sozinho.
   const adotadoLdia = c.adotadoLdia == null ? null : numero(c.adotadoLdia, 'consumo.adotadoLdia', pendencias, { nome: CAMPOS.consumoAdotado });
   if (c.adotadoLdia == null) erro(pendencias, 'consumo.adotadoLdia', 'Aplique explicitamente o consumo estimado ou informe o consumo adotado em L/dia.');
-  return retorno(pendencias, { estimadoLdia, adotadoLdia, pessoasAgua: estimadoLdia === null ? null : pessoasAgua, complementos });
+  // Adotar menos é do responsável e não trava o estudo, mas é dito. O botão adota o estimado arredondado ao litro.
+  const adotadoAbaixoDoEstimado = estimadoLdia !== null && adotadoLdia !== null && adotadoLdia < Math.round(estimadoLdia);
+  return retorno(pendencias, { estimadoLdia, adotadoLdia, adotadoAbaixoDoEstimado, pessoasAgua: estimadoLdia === null ? null : pessoasAgua, complementos });
 }
 
 /** @param {Estudo} documento */

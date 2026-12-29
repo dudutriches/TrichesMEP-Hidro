@@ -86,6 +86,18 @@ test('consumo adotado permanece distinto e alimenta reserva única', () => {
   assert.deepEqual(r.reservatorios.grupos.map(g => g.id), ['unico']);
 });
 
+test('consumo adotado abaixo do estimado, arredondado ao litro como o botão o adota, é apontado sem virar pendência', () => {
+  const s = estudo(); s.populacao.parcelas = [parcela('multifam', 40)];
+  const r = motor.calcularEstudo(s);
+  assert.deepEqual([r.consumo.estimadoLdia, r.consumo.adotadoLdia, r.consumo.adotadoAbaixoDoEstimado], [16000, 8000, true]);
+  assert.deepEqual([r.completo, r.pendencias], [true, []]);
+  // 62 m² × 6,665 L = 413,23 L/dia, que o botão adota como 413; 61 m² dão 406,565, adotados como 407.
+  for (const [m2, adotadoLdia, abaixo] of [[62, 413, false], [62, 412, true], [61, 407, false], [61, 406, true], [62, 5000, false], [62, null, false], [null, 1, false]]) {
+    s.populacao.parcelas = [parcela('comercial', m2)]; s.consumo.adotadoLdia = adotadoLdia;
+    assert.equal(motor.calcularConsumo(s).adotadoAbaixoDoEstimado, abaixo, `${m2} m², ${adotadoLdia} L/dia`);
+  }
+});
+
 test('consumo estimado só alimenta reservatórios após adoção explícita', () => {
   const s = estudo(); s.consumo.adotadoLdia = null;
   let r = motor.calcularEstudo(s);

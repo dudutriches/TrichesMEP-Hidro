@@ -1,7 +1,7 @@
 // @ts-check
 // Painel de resultado da janela: o resumo de um dos dois estudos (água ou resíduos) depois de "Calcular estudo".
 import { recorteDoResultado } from './calculos.mjs';
-import { escapar as e, n, tabela, quadroDePendencias, descreverPopulacao, descreverTanque, descreverContentores, porQueNaoAtende, escreverRecuo, quadroDoDeposito } from './escrita.mjs';
+import { escapar as e, n, tabela, quadroDePendencias, avisoDoConsumo, descreverPopulacao, descreverTanque, descreverContentores, porQueNaoAtende, escreverRecuo, quadroDoDeposito } from './escrita.mjs';
 import { escreverMemoria } from './memoria.mjs';
 import { nomeDaFracao, nomeDoGrupoDeResiduos, nomeDoReservatorio, SUGESTAO } from './rotulos.mjs';
 
@@ -75,7 +75,7 @@ function residuos(resultado) {
  * @param {SecaoDoEstudo} qual
  */
 export function renderizarResultado(resultado, qual) {
-  const { pendencias, completo } = recorteDoResultado(resultado, qual);
+  const { pendencias, completo } = recorteDoResultado(resultado, qual), aviso = qual === 'agua' && avisoDoConsumo(resultado.consumo);
   const resumos = qual === 'residuos' ? resumo('População de resíduos', resultado.residuos?.populacao, 'pessoas') : `
     ${resumo('População de água', resultado.consumo?.pessoasAgua, 'pessoas')}
     ${resumo('Consumo estimado', resultado.consumo?.estimadoLdia, 'L/dia')}
@@ -83,6 +83,6 @@ export function renderizarResultado(resultado, qual) {
   return `<p class="situacao${completo ? ' ok' : ''}">
       ${completo ? (resultado.completo ? 'Cálculo atualizado — confira critérios e premissas'
         : 'Seção calculada; estudo integrado PRELIMINAR — confira as outras abas.') : 'PRELIMINAR — existem pendências ou capacidade insuficiente'}</p>
-    <div class="resumos">${resumos}</div>
+    <div class="resumos">${resumos}</div>${aviso ? `<p class="aviso aviso-atencao">${e(aviso)}.</p>` : ''}
     ${quadroDePendencias(pendencias)}${qual === 'residuos' ? residuos(resultado.residuos ?? {}) : agua(resultado)}`;
 }

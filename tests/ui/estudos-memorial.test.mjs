@@ -293,6 +293,30 @@ test('com um grupo adotado e outro só sugerido, cada um diz o que é, e nenhum 
   assert.match(soResiduos, /Inclui sugestão do cálculo; PEV contabilizado separadamente/);
 });
 
+test('consumo adotado abaixo do estimado avisa no resumo da tela, na seção do consumo e no resumo do memorial', () => {
+  const estudo = adotarTudo(estudoComVolumes()), aviso = 'Consumo adotado (8.000 L/dia) abaixo do estimado (16.000 L/dia)';
+  for (const texto of textosDoEstudo(estudo)) assert.doesNotMatch(texto, /abaixo do estimado/);
+  estudo.populacao.parcelas[0].quantidade = 4;
+  const [agua, residuos, integrado, soResiduos] = textosDoEstudo(estudo);
+  assert.ok(agua.includes(` Consumo adotado 8.000 L/dia ${aviso}. População e consumo por parcela `));
+  assert.ok(integrado.includes(` C adotado = 8.000 L/dia . ${aviso}. O consumo adotado é informado `));
+  assert.ok(integrado.includes(` Consumo adotado 8.000 L/dia Valor aplicado explicitamente pelo responsável. ${aviso} Reservatório inferior `));
+  assert.deepEqual([agua, residuos, integrado, soResiduos].map(texto => vezes(texto, 'abaixo do estimado')), [1, 0, 2, 0]);
+  for (const texto of [agua, integrado]) assert.match(texto, /Cálculo atualizado — confira critérios e premissas/);
+});
+
+test('o aviso do consumo diz o estimado com que compara: o arredondado ao litro, que o botão adota', () => {
+  const estudo = adotarTudo(estudoComVolumes()), aviso = 'Consumo adotado (406,8 L/dia) abaixo do estimado (407 L/dia)';
+  // 61 m² × 0,1333 × 50 L = 406,565 L/dia: o botão adota 407.
+  estudo.populacao.parcelas = [{ id: 'l', descricao: 'Loja', criterio: 'comercial', quantidade: 61, repeticoes: 1, origemIds: [] }];
+  const avisos = adotadoLdia => {
+    estudo.consumo.adotadoLdia = adotadoLdia;
+    return textosDoEstudo(estudo).map(texto => texto.match(/Consumo adotado \([^)]*\) abaixo do estimado \([^)]*\)/g) ?? []);
+  };
+  assert.deepEqual(avisos(406.8), [[aviso], [], [aviso, aviso], []]);
+  assert.deepEqual(avisos(407), [[], [], [], []]);
+});
+
 test('a situação separa o que falta adotar, o que não tem capacidade e o que tem pendência, na tela e nos memoriais', () => {
   for (const [inferior, litros, situacao] of [
     [[], ['0', '-9.600'], 'Não adotado'],

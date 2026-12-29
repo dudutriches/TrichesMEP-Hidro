@@ -5,7 +5,7 @@ import { avisoDeOrigemUnica } from './arquitetura.mjs';
 import { avisoDeOrigemDosResiduos, recorteDoResultado } from './calculos.mjs';
 import { referencia, pessoasPorUnidade, criteriosDoDeposito } from './catalogo.mjs';
 import { calculaPelasParcelas, parcelaImportada, mensagemDaPendencia, localDaAssinatura, FAIXAS_DE_UNIDADE } from './documento.mjs';
-import { escapar as e, n, tabela, quadroDePendencias, descreverPopulacao, descreverTanque, descreverContentores, porQueNaoAtende, escreverRecuo, quadroDoDeposito } from './escrita.mjs';
+import { escapar as e, n, tabela, quadroDePendencias, avisoDoConsumo, descreverPopulacao, descreverTanque, descreverContentores, porQueNaoAtende, escreverRecuo, quadroDoDeposito } from './escrita.mjs';
 import { escreverMemoria, escreverNumero } from './memoria.mjs';
 import { nomeDoFluxo, nomeDoReservatorio, SUGESTAO, COM_SUGESTAO } from './rotulos.mjs';
 
@@ -172,7 +172,7 @@ function populacaoDocumento(estudo, resultado, numero) {
  * @param {number} numero
  */
 function consumoDocumento(resultado, numero) {
-  const consumo = resultado.consumo;
+  const consumo = resultado.consumo, aviso = avisoDoConsumo(consumo);
   const nomes = { areasComuns: 'Áreas comuns', lojas: 'Lojas complementares', zeladoria: 'Zeladoria', lavanderia: 'Lavanderia' };
   return subsecao(`${numero}.1`, 'Estimativa de consumo diário',
     formula('C<sub>d</sub> = Σ C<sub>i</sub>', [['C<sub>d</sub>', 'consumo diário estimado do empreendimento, em L/dia'],
@@ -181,7 +181,7 @@ function consumoDocumento(resultado, numero) {
     + subsecao(`${numero}.2`, 'Complementos de consumo',
       consumo.complementos.map(p => `<p class="mem-parcela">${e(nomes[p.id] ?? p.id)}</p>${conta(p.memoria)}`).join(''))
     + subsecao(`${numero}.3`, 'Consumo adotado para os reservatórios',
-      `<div class="mem-calculo"><p>C<sub>adotado</sub> = <strong>${n(consumo.adotadoLdia)} L/dia</strong>.</p></div>
+      `<div class="mem-calculo"><p>C<sub>adotado</sub> = <strong>${n(consumo.adotadoLdia)} L/dia</strong>.</p>${aviso ? `<p><strong>${e(aviso)}.</strong></p>` : ''}</div>
       <p>O consumo adotado é informado ou aplicado explicitamente pelo responsável. A estimativa não substitui esse valor automaticamente.</p>`);
 }
 
@@ -400,10 +400,11 @@ function resumoDocumento(resultado, somenteResiduos, completo) {
     ];
     return situacao + tabela(['Grandeza', 'Valor', 'Critério', 'Situação'], linhas, 'mem-resumo-tabela');
   }
+  const aviso = avisoDoConsumo(resultado.consumo);
   const linhas = [
     ['População de água', `${n(resultado.consumo.pessoasAgua)} pessoas`, 'Parcelas e complementos do estudo'],
     ['Consumo estimado', `${n(resultado.consumo.estimadoLdia)} L/dia`, 'Estimativa pelos critérios adotados'],
-    ['Consumo adotado', `${n(resultado.consumo.adotadoLdia)} L/dia`, 'Valor aplicado explicitamente pelo responsável'],
+    ['Consumo adotado', `${n(resultado.consumo.adotadoLdia)} L/dia`, `Valor aplicado explicitamente pelo responsável${aviso ? `. ${aviso}` : ''}`],
     ...resultado.reservatorios.grupos.map(g => [`Reservatório ${nomeDoReservatorio[g.id].toLowerCase()}`, `${n(g.adotadoL)} L úteis`,
       `Necessário ${n(g.necessarioL)} L; ${g.atende ? 'capacidade suficiente para o volume calculado' : porQueNaoAtende(g.adotados[0], g.sobraL).toLowerCase()}${g.sugerido ? `. ${SUGESTAO}` : ''}`]),
     ['População de resíduos', `${n(r.populacao)} pessoas`, 'Critério residencial adotado'],
