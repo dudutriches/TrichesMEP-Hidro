@@ -9,21 +9,29 @@ namespace TrichesMEP.Hidro.Core.Shafts
 {
     public sealed class PlanoDeTransicoes
     {
-        internal PlanoDeTransicoes(IReadOnlyList<LocalAnalisado> origens, IEnumerable<OpcaoDeTransicao> escolhidas,
+        /// <param name="linhas">As do tipo. O plano separa as origens que atende.</param>
+        internal PlanoDeTransicoes(IEnumerable<LocalAnalisado> linhas, IEnumerable<OpcaoDeTransicao> escolhidas,
             IEnumerable<string> avisos, int diretas = 0,
             IReadOnlyDictionary<(LocalAnalisado, int), (string Andar, string Causa)> causas = null, bool inicial = false)
         {
             _inicial = inicial;
             Causas = causas ?? new Dictionary<(LocalAnalisado, int), (string, string)>();
             Escolhidas = escolhidas.ToList().AsReadOnly();
-            var faltam = origens.Where(o => Para(o) == null).ToList();
+            var principais = linhas.ToList();
+            var origens = principais.Where(TubosDaTransicao.DoTipo).ToList();
+            var faltam = _faltam = origens.Where(o => Para(o) == null).ToList();
             int comConflito = Escolhidas.Count(o => o.Simulacao.ComConflito);
             double comprimento = Escolhidas.Sum(o => o.PercursoMm);
             var pendencias = avisos.Distinct().ToList();
             // A recusa do andar inteiro sai uma vez: na frase da origem que ficou sem proposta ou, sem ela, sozinha.
             pendencias.RemoveAll(p => faltam.SelectMany(DosAndares).Any(c => p == $"{c.Andar} · {c.Causa}"));
+            pendencias = JuntarAndares(pendencias, principais);
             pendencias.AddRange(faltam.GroupBy(CausaDe, o => o.Lugar.Nome).Select(g =>
                 $"Sem combinação até a saída para {TextoDaDescida.Lista(g)}.{(g.Key.Length == 0 ? "" : " " + g.Key)}"));
+            var fora = principais.Where(TubosDaTransicao.ForaDoPlano).Select(o => o.Lugar.Nome).ToList();
+            if (fora.Count > 0)
+                pendencias.Add((fora.Count == 1 ? "1 origem ficou" : $"{fora.Count} origens ficaram") + " fora do plano por ter tubo de " +
+                    $"fora do shaft: {TextoDaDescida.Lista(fora)}. Aumente o shaft no tipo e analise de novo.");
             if (comConflito > 0)
                 pendencias.Add($"Confira a montagem 3D em {comConflito} das reservas propostas. Veja os avisos de cada origem.");
             int passam = Escolhidas.Count(o => NoCaminho(o).Count > 0);
@@ -37,7 +45,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             int total = origens.Count + diretas;
             string retas = diretas == 0 ? "" : diretas == 1 ? "1 passou a descer reta. " : $"{diretas} passaram a descer retas. ";
             Resumo = total == 0 ? "Nenhuma parada com todos os tubos para planejar." :
-                $"{total - faltam.Count} de {total} origens com proposta até a saída. " + retas +
+                $"{total - faltam.Count} de {total} origens com proposta até a saída{SoComRota()} " + retas +
                 $"{reservas}, {antes}. " +
                 $"Percurso em planta de {Numero(comprimento / 1000, "0.00")} m. " +
                 $"Maior rebaixo de {Numero(Escolhidas.Select(o => o.RebaixoMm).DefaultIfEmpty().Max())} mm.";
@@ -47,6 +55,37 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public string Resumo { get; }
         public IReadOnlyList<string> Pendencias { get; }
         private readonly bool _inicial;
+        private readonly IReadOnlyList<LocalAnalisado> _faltam;
+
+        /// <summary>O estudo só traça esgoto, gordura e serviço. Os outros tubos do desvio só têm o lugar guardado no shaft novo.</summary>
+        private string SoComRota()
+        {
+            var sem = Escolhidas.SelectMany(o => o.Prumadas).Where(p => !p.TemRota).Select(p => p.Rede).Distinct().ToList();
+            if (sem.Count == 0) return ".";
+            return " para esgoto, gordura e serviço. " + (sem.Count > 1 ? "O pluvial e a ventilação ainda precisam"
+                : sem[0] == RedeDaPrumada.Pluvial ? "O pluvial ainda precisa" : "A ventilação ainda precisa") + " de rota até o shaft novo.";
+        }
+
+        /// <summary>O mesmo aviso em mais de um andar sai em uma linha, com os andares de cima para baixo.</summary>
+        private static List<string> JuntarAndares(List<string> avisos, IEnumerable<LocalAnalisado> linhas)
+        {
+            var andares = linhas.FirstOrDefault(l => l?.Descida != null)?.Descida.Caminho.Pavimentos.Select(p => p.Nome).ToList()
+                ?? new List<string>();
+            return avisos.Select(a => (Aviso: a, Andar: andares.FindIndex(n => a.StartsWith(n + " · ", StringComparison.Ordinal))))
+                .GroupBy(a => a.Andar < 0 ? a.Aviso : a.Aviso.Substring(andares[a.Andar].Length))
+                .Select(g => g.First().Andar < 0 ? g.Key
+                    : TextoDaDescida.Lista(g.OrderBy(a => a.Andar).Select(a => andares[a.Andar])) + g.Key)
+                .ToList();
+        }
+
+        /// <summary>De quem é a prumada por onde a proposta passa, quando essa origem ficou sem proposta. Nulo sem nenhuma.</summary>
+        public string AvisoDaPendente(OpcaoDeTransicao opcao)
+        {
+            var donas = _faltam.Where(f => f.Descida.Vencidos > opcao.Indice && opcao.AtingeVertical(f)).Select(f => f.Lugar.Nome).ToList();
+            return donas.Count == 0 ? null : $"A proposta ocupa o lugar da prumada de {TextoDaDescida.Lista(donas)}, que " +
+                (donas.Count == 1 ? "ficou sem proposta. Resolva essa origem" : "ficaram sem proposta. Resolva essas origens") +
+                " antes de inserir.";
+        }
 
         /// <summary>O pluvial e a ventilação, do próprio shaft e dos outros desvios do andar, por cujo lugar este passa em planta. As
         /// descidas retas e as que passam a caminho de outro andar o plano já evita.</summary>
@@ -116,7 +155,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 combinacoes = proximas.OrderBy(c => c.Ordem).Take(AlternativasMantidas).ToList();
             }
             var escolhida = Trocar(combinacoes[0], porOrigem.SelectMany(g => g).Distinct().ToList(), Conflito, cancelar);
-            return new PlanoDeTransicoes(alvos, escolhida.Escolhas, Array.Empty<string>());
+            return new PlanoDeTransicoes(principais, escolhida.Escolhas, Array.Empty<string>());
         }
 
         /// <summary>A busca limitada pode descartar cedo a escolha que o conjunto pediria no fim. Troca uma de cada vez, só quando a

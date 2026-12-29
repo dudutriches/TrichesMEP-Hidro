@@ -46,8 +46,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (!linhas.SequenceEqual(tipo.Locais))
                 tipo = new ResultadoDaAnalise(linhas, tipo.Descartados, tipo.Pendencias, tipo.Avisos,
                     tipo.AlturasDoAnalisado, tipo.AlturasDoAbaixo, tipo.Resumo);
-            var restantes = linhas.Where(TubosDaTransicao.DoTipo).ToList();
-            int diretas = paradas - restantes.Count;
+            int diretas = paradas - linhas.Count(TubosDaTransicao.DoTipo);
             var notasDoPlano = avisos.ToList();
             if (emEtapas && linhas.Any(ClassificacaoDeShaft.Principal))
             {
@@ -57,7 +56,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 tipo.Comparar = (avanco, token) => new RefinamentoDeShafts(tipo, avisos, diretas,
                     pedido.Alturas.PeDireitoMm, curvaMm, rodada, revisao, avanco, token);
             }
-            tipo.Plano = new PlanoDeTransicoes(restantes, montadas, notasDoPlano, diretas, rodada.Causas, emEtapas);
+            tipo.Plano = new PlanoDeTransicoes(linhas, montadas, notasDoPlano, diretas, rodada.Causas, emEtapas);
             progresso?.Report(1);
             return tipo;
         }
@@ -77,7 +76,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var montadas = MontagemDasTransicoes.Refinar(plano.Escolhidas, linhas.ToList(), peDireitoMm,
                 curvaMm, rodada, avisos, cancelar, fixarPartida: true);
             progresso?.Report(1);
-            return new PlanoDeTransicoes(linhas.Where(TubosDaTransicao.DoTipo).ToList(), montadas, avisos, causas: rodada.Causas);
+            return new PlanoDeTransicoes(linhas, montadas, avisos, causas: rodada.Causas);
         }
 
         internal static List<OpcaoDeTransicao> Gerar(IReadOnlyList<LocalAnalisado> linhas, IReadOnlyList<LocalAnalisado> retas,

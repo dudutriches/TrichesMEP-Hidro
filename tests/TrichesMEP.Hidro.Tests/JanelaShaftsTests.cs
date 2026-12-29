@@ -1412,6 +1412,22 @@ namespace TrichesMEP.Hidro.Tests
         });
 
         [Fact]
+        public void SugestaoNoLugarDaPrumadaPendenteAvisa() => NaTorre(janela =>
+        {
+            PorAparelho(janela);
+            var origem = DoTipo(1, 3);
+            var pendente = DoTipo(2, 3, xMm: 1500);
+            var (desvio, entradas) = DesvioDoTipo2(30);
+            var opcao = new OpcaoDeTransicao(new[] { origem }, 0, desvio, entradas, 80);
+            var resultado = Resultado(new[] { origem, pendente });
+            var plano = PlanejamentoDeShafts.Escolher(resultado.Locais, new[] { opcao }, default);
+            typeof(ResultadoDaAnalise).GetProperty(nameof(ResultadoDaAnalise.Plano)).SetValue(resultado, plano);
+            janela.Mostrar(resultado);
+            janela.Selecionar(janela.Lista, 0);
+            Assert.Contains($"A proposta ocupa o lugar da prumada de {pendente.Lugar.Nome}, que ficou sem proposta.", janela.Texto);
+        });
+
+        [Fact]
         public void SugestaoAntecipaONivelEIgnoraAMarcacaoManualEnquantoAtiva() => NaTorre(janela =>
         {
             PorAparelho(janela);

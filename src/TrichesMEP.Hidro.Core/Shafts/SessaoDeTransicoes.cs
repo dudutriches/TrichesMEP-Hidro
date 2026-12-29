@@ -115,8 +115,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var resultado = AnaliseDeShafts.Executar(pedido, null, cancelar, eixos, grades, grupo: this);
             Locais = resultado.Locais;
             Pendencias = resultado.Pendencias;
-            Avisos = pedido.Prumadas.All(p => p.TemRota) ? grades.Alturas.Avisos
-                : grades.Alturas.Avisos.Append($"{AnaliseDeShafts.SemTracado} até o shaft.").ToList();
+            Avisos = grades.Alturas.Avisos;
         }
 
         private bool MesmaPlanta(PedidoDeAnalise novo, IReadOnlyList<Ponto> eixos)

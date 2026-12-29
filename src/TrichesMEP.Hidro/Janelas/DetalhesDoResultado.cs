@@ -83,7 +83,8 @@ namespace TrichesMEP.Hidro.Janelas
             _sugestao.Children.Add(BlocoDeTexto.Titulo("Transição sugerida"));
             _sugestao.Children.Add(BlocoDeTexto.Normal(opcao.Descricao));
             foreach (var aviso in opcao.Local.Avisos.Distinct()) _sugestao.Children.Add(BlocoDeTexto.Alerta(aviso));
-            if (plano.AvisoDoCaminho(opcao) is string caminho) _sugestao.Children.Add(BlocoDeTexto.Alerta(caminho));
+            foreach (var aviso in new[] { plano.AvisoDaPendente(opcao), plano.AvisoDoCaminho(opcao) }.Where(a => a != null))
+                _sugestao.Children.Add(BlocoDeTexto.Alerta(aviso));
             if (opcao.Simulacao != null)
                 foreach (var texto in ComAvisos(opcao.Simulacao.Resumo, opcao.Simulacao.Avisos)) _sugestao.Children.Add(texto);
             _sugestao.Children.Add(usar);

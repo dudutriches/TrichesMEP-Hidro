@@ -17,7 +17,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             string parada = caminho.Pavimentos[pavimentosVencidos - 1].Nome;
             var descida = new DescidaReta(caminho, SituacaoDaDescida.Para, pavimentosVencidos, parada,
                 new ObstaculoDaDescida(MotivoDaDescida.Estrutura, "Viga 89 (EST)", null, parada), Array.Empty<ObstaculoDaDescida>(),
-                outros.Prepend(new TuboDaDescida(RedeDaPrumada.Esgoto, 100, 101.6, ponto)).ToList(), -1, Array.Empty<TuboPedido>(), 122);
+                outros.Prepend(new TuboDaDescida(RedeDaPrumada.Esgoto, 100, 101.6, ponto)).ToList(),
+                outros.Any(t => t.Rede == RedeDaPrumada.Ventilacao) ? caminho.Pavimentos.Count : -1, Array.Empty<TuboPedido>(), 122);
             return new LocalAnalisado(local, new VerificacaoDoLocal(MotivoDeDescarte.Nenhum, null, null, Array.Empty<string>()),
                 Array.Empty<Rota>(), null, Array.Empty<string>(), 1, descida,
                 new LugarNoTipo(aparelho.Nome, new[] { aparelho }, 0, false, false, null));

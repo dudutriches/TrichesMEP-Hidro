@@ -18,6 +18,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var retas = PlanejamentoDeShafts.DescidasRetas(linhas);
             var informadas = new AlturasInformadas(peDireito, null, false, false);
             var niveis = new AlturasDoPavimento[resultado.Length];
+            var iniciais = new List<OpcaoDeTransicao>();
             for (int n = 0; n < resultado.Length; n++)
             {
                 cancelar.ThrowIfCancellationRequested();
@@ -31,8 +32,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 var nova = Tentar(anterior, alturas, curva, cancelar, Compativel, fixarPartida);
                 if (nova == null)
                 {
-                    avisos.Add("Conferir bolsas e ângulos no traçado inicial de " +
-                        TextoDaDescida.Lista(anterior.Origens.Select(o => o.Lugar.Nome)) + ".");
+                    iniciais.Add(anterior);
                     continue;
                 }
                 niveis[n] = alturas;
@@ -40,6 +40,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 if (nova.Origens[0] != anterior.Origens[0])
                     linhas[linhas.IndexOf(anterior.Origens[0])] = nova.Origens[0];
             }
+            AvisarIniciais(iniciais, avisos);
             if (revisao != null && !fixarPartida)
             {
                 revisao.Rever(resultado, niveis, linhas, retas, curva, avisos, cancelar, vincular, progresso);
@@ -59,6 +60,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
             }
             AvisarPassagens(resultado, avisos);
             return resultado;
+        }
+
+        internal static void AvisarIniciais(IReadOnlyCollection<OpcaoDeTransicao> mantidas, List<string> avisos)
+        {
+            if (mantidas.Count > 0)
+                avisos.Add("Conferir bolsas e ângulos no traçado inicial de " +
+                    TextoDaDescida.Lista(mantidas.SelectMany(o => o.Origens).Select(l => l.Lugar.Nome)) + ".");
         }
 
         internal static void AvisarPassagens(IEnumerable<OpcaoDeTransicao> resultado, List<string> avisos)

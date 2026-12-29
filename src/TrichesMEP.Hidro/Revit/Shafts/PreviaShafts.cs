@@ -12,7 +12,8 @@ using TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria;
 namespace TrichesMEP.Hidro.Revit.Shafts
 {
     /// <summary>O local escolhido na lista, desenhado na planta ativa: o shaft, a rota do trecho 1 cheia, a do trecho 2 tracejada e os
-    /// tubos que descem, em círculo, com a ventilação só no contorno. O pluvial e a ventilação no caminho do desvio saem na cor de aviso. O reprovado sai só com o shaft, em cinza. Mostrar, ocultar e
+    /// tubos que descem, em círculo, com a ventilação só no contorno. O pluvial e a
+    /// ventilação no caminho do desvio saem na cor de aviso. O reprovado sai só com o shaft, em cinza. Mostrar, ocultar e
     /// descartar rodam no contexto da API; o Revit desenha em outra hora, às vezes em outra thread, o último quadro publicado.</summary>
     internal sealed class PreviaShafts : ServidorDaPrevia
     {
