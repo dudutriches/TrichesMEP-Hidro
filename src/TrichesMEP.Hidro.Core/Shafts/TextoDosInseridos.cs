@@ -12,7 +12,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         internal static string Codigo(OpcaoDeTransicao pronta) => Codigo(pronta.Local.Verificacao.JaInserido);
 
-        private static string Codigo(ShaftExistente shaft) => Codigo(shaft.Codigo);
+        internal static string Codigo(ShaftExistente shaft) => Codigo(shaft.Codigo);
 
         internal static string Ausentes(ShaftExistente shaft, IReadOnlyList<TipoDeAparelho> tipos)
         {
@@ -60,6 +60,22 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal static string SoParte(ShaftExistente shaft, IEnumerable<Aparelho> com, IEnumerable<Aparelho> sem) =>
             $"{Codigo(shaft)} foi inserido só para {TextoDaDescida.Lista(com.Select(a => a.Nome))}. " +
             $"Confira se ele comporta também {TextoDaDescida.Lista(sem.Select(a => a.Nome))}.";
+
+        internal static string DeOutroAparelho(ShaftExistente shaft, LocalAnalisado linha) =>
+            $"{Codigo(shaft)} ocupa o lugar de {linha.Lugar.Nome}, mas não foi inserido para esta descida. Confira se ele a atende.";
+
+        internal static string ForaDoLugar(ShaftExistente shaft, LocalAnalisado linha) =>
+            $"{Codigo(shaft)} ocupa só parte do lugar de {linha.Lugar.Nome}, e os tubos da proposta ficam fora dele. Confira se ele a atende.";
+
+        /// <summary>Uma frase por andar. Das reservas de outro andar do tipo já fala <see cref="DeOutroPavimento"/>.</summary>
+        internal static IEnumerable<string> SemDado(IEnumerable<(int Indice, ShaftExistente Shaft)> semDono, CaminhoDaDescida caminho) =>
+            semDono.Where(s => s.Shaft.Identidade == null).GroupBy(s => s.Indice, s => Codigo(s.Shaft)).Select(g =>
+                $"{caminho.Pavimentos[g.Key].Nome} · {PodeSerReserva(g.ToList())}, mas não " +
+                (g.Count() == 1 ? "guarda quem atende. Se for, não insira outra. Se não vale mais, marque-o como Descartado."
+                    : "guardam quem atendem. Se forem, não insira outras. Se não valem mais, marque-os como Descartado."));
+
+        internal static string PodeSerReserva(IReadOnlyList<string> codigos) =>
+            TextoDaDescida.Lista(codigos) + (codigos.Count == 1 ? " pode já ser a reserva de uma destas prumadas" : " podem já ser as reservas destas prumadas");
 
         /// <param name="nome">Nulo quando o pavimento está fora da descida analisada.</param>
         internal static string DeOutroPavimento(string nome, IEnumerable<ShaftExistente> reservas) =>

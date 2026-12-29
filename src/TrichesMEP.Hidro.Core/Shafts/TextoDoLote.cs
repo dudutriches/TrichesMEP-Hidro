@@ -16,24 +16,27 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 .Select(g => $"{g.Count()} em {caminho.Pavimentos[g.Key].Nome}"));
             string reservas = lote.Reservas.Count == 0 ? "nenhuma reserva de desvio"
                 : Quantas(lote.Reservas.Count, "reserva de desvio", "reservas de desvio") + $" ({andares})";
-            return $"Inserir {Quantas(lote.Marcados.Count, "shaft", "shafts")} em {caminho.Analisado.Nome} e {reservas}?";
+            return lote.Marcados.Count == 0 ? $"Inserir {reservas}?"
+                : $"Inserir {Quantas(lote.Marcados.Count, "shaft", "shafts")} em {caminho.Analisado.Nome} e {reservas}?";
         }
 
-        internal static string Pendente(LoteDoTipo lote, ResultadoDaAnalise tipo) => string.Join("\n",
-            Pendencias(lote, tipo).Append(Falta(lote)).Append("Entram todos ou nenhum. Um Ctrl+Z desfaz tudo.").Where(l => l != null));
+        internal static string Pendente(LoteDoTipo lote, ResultadoDaAnalise tipo, CaminhoDaDescida caminho) => string.Join("\n",
+            Pendencias(lote, tipo).Concat(DoModelo(lote, caminho)).Append(Falta(lote)).Append("Entram todos ou nenhum. Um Ctrl+Z desfaz tudo.").Where(l => l != null));
 
         private static IEnumerable<string> Pendencias(LoteDoTipo lote, ResultadoDaAnalise tipo)
         {
             string leitura = tipo.Quadro?.DaLeitura(Nomes, "");
             if (!string.IsNullOrEmpty(leitura)) yield return leitura;
-            var classes = lote.Marcados.Select(tipo.Classificacao).Where(c => c != null).GroupBy(c => c.Classe)
-                .OrderByDescending(g => g.Key).ToList();
+            var classes = tipo.Locais.Where(l => lote.Marcados.Contains(l) || lote.Reservas.Contains(tipo.Plano.Para(l)))
+                .Select(tipo.Classificacao).Where(c => c != null).GroupBy(c => c.Classe).OrderByDescending(g => g.Key).ToList();
             if (classes.Count > 0)
             {
                 string conta = string.Join(" · ", classes.Select(g => ClassificacaoDeShaft.Contar(g.Key, g.Count())));
                 yield return classes[0].Key <= ClasseDeShaft.SoPedirOFuro ? $"{conta}."
                     : $"{conta}. {ClassificacaoDeShaft.RotuloDe(classes[0].Key)}: {Nomes(classes[0].Select(c => c.Nome))}.";
             }
+            if (lote.Reservas.OrderByDescending(o => o.PercursoMm).FirstOrDefault() is OpcaoDeTransicao longa)
+                yield return $"Maior percurso de desvio: {Numero(longa.PercursoMm / 1000, "0.00")} m em {Nome(longa)}.";
             var forros = lote.Reservas.Select(o => (Reserva: o, Forro: ForroNoDesvio.Sobras(o, tipo.Classes.Alturas(o)))).ToList();
             string baixa = Rebaixos(forros.Select(f => (f.Reserva, f.Forro.BaixaMm)));
             if (baixa != null) yield return "O forro baixa em " + baixa;
@@ -45,8 +48,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var semBolsas = lote.Reservas.Where(o => o.PlanoInicial).ToList();
             if (semBolsas.Count > 0)
                 yield return tipo.Estudo == null
-                    ? "As bolsas e as curvas ainda não foram conferidas. Para isso, use antes Refinar soluções."
+                    ? $"As bolsas e as curvas ainda não foram conferidas. Para isso, {(tipo.PodeRefinar ? "" : "analise de novo e ")}use antes Refinar soluções."
                     : $"Falta conferir as bolsas e as curvas em {Nomes(semBolsas.Select(Nome))}.";
+        }
+
+        private static IEnumerable<string> DoModelo(LoteDoTipo lote, CaminhoDaDescida caminho)
+        {
+            if (lote.AConferir.Count > 0) yield return string.Join(" ", lote.AConferir);
+            foreach (var g in lote.SemDono.GroupBy(s => s.Indice, s => TextoDosInseridos.Codigo(s.Shaft)))
+                yield return $"Em {caminho.Pavimentos[g.Key].Nome}, {TextoDosInseridos.PodeSerReserva(g.ToList())}. Confira antes.";
         }
 
         // "3 reservas: 154 mm em Pia 1, o maior." Nulo quando o forro fica como está em todas.
@@ -61,6 +71,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             var frases = lote.SemMarca.Select(par => $"A reserva comum de {Nome(par.Reserva)} fica de fora: " +
                 $"{TextoDaDescida.Lista(par.Faltam.Select(o => o.Lugar.Nome))} não {(par.Faltam.Count == 1 ? "está marcado" : "estão marcados")}.").ToList();
+            if (lote.Duvidosas.Count > 0)
+                frases.Add($"Fica de fora o desvio de {Nomes(lote.Duvidosas.Select(Nome))}. Confira e, se for o caso, use Levar para a transição.");
             if (lote.SemProposta.Count > 0) frases.Add($"Falta o desvio de {Nomes(lote.SemProposta.Select(o => TextoDeShafts.Nome(o.Lugar)))}.");
             return frases.Count == 0 ? null : string.Join(" ", frases);
         }

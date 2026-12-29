@@ -70,9 +70,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal LocalAnalisado ComDescida(DescidaReta descida) =>
             new LocalAnalisado(Local, Verificacao, Trecho1, Trecho2, Fatos, _redes, descida, Lugar);
 
-        internal LocalAnalisado ComoInserido(string codigo, string aviso = null) =>
-            new LocalAnalisado(Local, Verificacao.ComoInserido(codigo), Trecho1, Trecho2,
-                aviso == null ? Fatos : Fatos.Append(new FatoDoShaft(MotivoDoFato.InseridoSoParte, aviso)).ToList(), _redes, Descida, Lugar) { Simulacao = Simulacao };
+        /// <param name="aviso">O que conferir no shaft inserido.</param>
+        internal LocalAnalisado ComoInserido(string codigo, string aviso = null, bool soPeloLugar = false) =>
+            new LocalAnalisado(Local, Verificacao.ComoInserido(codigo, soPeloLugar), Trecho1, Trecho2,
+                aviso == null ? Fatos : Fatos.Append(new FatoDoShaft(MotivoDoFato.InseridoAConferir, aviso)).ToList(), _redes, Descida, Lugar) { Simulacao = Simulacao };
     }
 
     public sealed class ResultadoDaAnalise
@@ -119,6 +120,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>O que falta em cada lugar da seleção. Nulo sem o plano do pavimento.</summary>
         public QuadroDeShafts Quadro { get; internal set; }
         internal ClassesConferidas Classes { get; set; }
+        /// <summary>Os shafts dos andares de baixo que podem já ser uma das reservas do plano, com o índice do pavimento no caminho.</summary>
+        internal IReadOnlyList<(int Indice, ShaftExistente Shaft)> SemDono { get; set; } = Array.Empty<(int, ShaftExistente)>();
         /// <summary>A da posição principal. Nula sem plano ou em uma alternativa.</summary>
         public ClassificacaoDeShaft Classificacao(LocalAnalisado local) => Quadro?.De(local);
         public IReadOnlyList<AlteracaoDeShafts> AlteracoesAceitas { get; internal set; } = Array.Empty<AlteracaoDeShafts>();
@@ -144,6 +147,6 @@ namespace TrichesMEP.Hidro.Core.Shafts
         // Sem Comparar: o que entrou no modelo não muda mais de lugar.
         internal ResultadoDaAnalise Com(IReadOnlyList<LocalAnalisado> locais, PlanoDeTransicoes plano, QuadroDeShafts quadro, ClassesConferidas classes) =>
             new ResultadoDaAnalise(locais, Descartados, Pendencias, Avisos, AlturasDoAnalisado, AlturasDoAbaixo, Resumo)
-            { Comparacao = Comparacao, Plano = plano, Quadro = quadro, Classes = classes, Estudo = Estudo, AlteracoesAceitas = AlteracoesAceitas };
+            { Comparacao = Comparacao, Plano = plano, Quadro = quadro, Classes = classes, SemDono = SemDono, Estudo = Estudo, AlteracoesAceitas = AlteracoesAceitas };
     }
 }

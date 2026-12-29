@@ -38,7 +38,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         private readonly JanelaShafts _janela;
         private readonly EstadoDeShafts _estado;
         private readonly PedidoDaSessao _pedidos;
-        private LoteDoTipo _lote; // nulo quando só entram os marcados
+        private LoteDoTipo _lote; // nulo sem os desvios
 
         internal InsercaoPelaJanela(Document doc, JanelaShafts janela, EstadoDeShafts estado, PedidoDaSessao pedidos)
         {
@@ -102,7 +102,8 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             Func<IReadOnlyList<string>> codigos)
         {
             List<LocalAnalisado> marcados = _janela.Marcados.Distinct().ToList();
-            if (marcados.Count == 0) return; // o segundo clique: o primeiro já inseriu e desmarcou
+            _lote = _janela.ComDesvios ? new LoteDoTipo(Analise.Resultado, marcados) : null;
+            if (marcados.Count + (_lote?.Reservas.Count ?? 0) == 0) return; // o segundo clique: o primeiro já inseriu e desmarcou
             try
             {
                 // Entre o clique e a vez do evento, o modelo ou uma escolha pode ter mudado.
@@ -111,7 +112,6 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                     _estado.Mudou();
                     throw new InvalidOperationException(TextoDeShafts.AnaliseDesatualizada);
                 }
-                _lote = _janela.ComDesvios ? new LoteDoTipo(Analise.Resultado, marcados) : null;
                 Montando(() => noModelo(marcados));
             }
             catch (OperationCanceledException) { throw; } // o usuário respondeu Não: as marcas ficam

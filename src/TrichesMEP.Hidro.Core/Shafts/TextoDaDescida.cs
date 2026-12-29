@@ -36,7 +36,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         }
 
         /// <summary>A coluna Motivo da lista do tipo, uma coisa por linha: a classe, o shaft que já existe, o que decidiu a classe ou,
-        /// antes dela, o que para a prumada, e o desvio. O pior fato fica inteiro: o que passa do limite é o desvio, que sai.</summary>
+        /// antes dela, o que para a prumada, e o desvio. O pior fato fica inteiro: ao passar do limite, do desvio sai o pavimento.</summary>
         public static string MotivoNaLista(LocalAnalisado local, ResultadoDaAnalise resultado)
         {
             const int limite = 120; // sete linhas na coluna mais estreita
@@ -45,19 +45,20 @@ namespace TrichesMEP.Hidro.Core.Shafts
             string fato = classe?.Fato ?? (!local.Viavel ? TextoDeShafts.DoMotivo(local)
                 : inserido == null && local.Descida != null ? Motivo(local.Descida, local.Avisos.FirstOrDefault()) : null);
             var partes = new[] { inserido, fato }.Where(p => p != null).ToList();
-            if (Desvio(resultado.Plano?.Para(local)) is string desvio && (partes.Count == 0 || partes.Sum(p => p.Length) + desvio.Length <= limite))
+            if (resultado.Plano?.Para(local) is OpcaoDeTransicao opcao)
+            {
+                string desvio = Desvio(opcao);
+                if (partes.Count > 0 && partes.Sum(p => p.Length) + desvio.Length > limite) desvio = Desvio(opcao, comPavimento: false);
                 partes.Add(desvio);
+            }
             if (classe != null) partes.Insert(0, classe.Titulo);
             return partes.Count == 0 ? null : string.Join("\n", partes);
         }
 
-        private static string Desvio(OpcaoDeTransicao opcao)
-        {
-            if (opcao == null) return null;
-            string medida = opcao.Local.Trecho1.Count == 0 ? "" : $" de {Numero(opcao.PercursoMm / 1000, "0.00")} m";
-            return $"Desvio{medida} em {opcao.Local.Descida.Caminho.Analisado.Nome}" +
+        private static string Desvio(OpcaoDeTransicao opcao, bool comPavimento = true) =>
+            (opcao.SemRota ? "Desvio" : $"Desvio de {Numero(opcao.PercursoMm / 1000, "0.00")} m") +
+                (comPavimento ? " em " + opcao.Local.Descida.Caminho.Analisado.Nome : "") +
                 (opcao.NoModelo ? ", reserva " + TextoDosInseridos.Codigo(opcao) : "");
-        }
 
         /// <summary>Até onde os tubos descem e, quando algum não coube, qual. Vai para o parâmetro do shaft inserido.</summary>
         public static string Observacao(DescidaReta descida) => Frase(descida, comTudo: false);

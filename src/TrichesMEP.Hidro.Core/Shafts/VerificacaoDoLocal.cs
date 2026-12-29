@@ -75,6 +75,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public string Referencia { get; }
         /// <summary>Código do shaft sugerido que está neste mesmo lugar. O que só sobrepõe o local vira aviso.</summary>
         public string JaInserido { get; }
+        /// <summary>Ninguém disse que <see cref="JaInserido"/> atende esta linha: ele só ocupa o lugar dela.</summary>
+        internal bool SoPeloLugar { get; private set; }
         public IReadOnlyList<string> Avisos => Fatos.Select(f => f.Texto).ToList();
         /// <summary>Os avisos, cada um com o que falta para o shaft existir.</summary>
         internal IReadOnlyList<FatoDoShaft> Fatos { get; }
@@ -89,7 +91,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>A prumada sem queda divide o shaft com outra que tem rota: mais perto dela pode ser longe demais da outra.</summary>
         internal bool ComOutraPrumada { get; }
 
-        internal VerificacaoDoLocal ComoInserido(string codigo) => new VerificacaoDoLocal(Motivo, Referencia, codigo, Fatos,
-            PassagemGarantidaMm, TamanhoQueResolve, NoMeioDoPavimento, ComOutraPrumada, BastaAProfundidade);
+        internal VerificacaoDoLocal ComoInserido(string codigo, bool soPeloLugar) => new VerificacaoDoLocal(Motivo, Referencia, codigo, Fatos,
+            PassagemGarantidaMm, TamanhoQueResolve, NoMeioDoPavimento, ComOutraPrumada, BastaAProfundidade) { SoPeloLugar = soPeloLugar };
     }
 }

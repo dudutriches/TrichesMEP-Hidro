@@ -39,7 +39,9 @@ namespace TrichesMEP.Hidro.Janelas
 
         /// <summary>Na ordem da análise, qualquer que seja a da tela.</summary>
         internal IReadOnlyList<LocalAnalisado> Marcados => Linhas.Where(l => l.Marcado).Select(l => l.Local).ToList();
-        internal bool TemOQueMarcar => Tabela.Items.Cast<LinhaDeLocal>().Any(l => l.PodeMarcar);
+        /// <summary>Só as que estão à vista.</summary>
+        internal IReadOnlyList<LocalAnalisado> Marcaveis =>
+            Tabela.Items.Cast<LinhaDeLocal>().Where(l => l.PodeMarcar).Select(l => l.Local).ToList();
         internal int Quantidade => Tabela.Items.Count;
 
         /// <param name="resultado">Nulo sem resultado.</param>

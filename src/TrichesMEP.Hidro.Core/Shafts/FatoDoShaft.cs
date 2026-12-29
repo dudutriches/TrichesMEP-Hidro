@@ -15,7 +15,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         VigaNaSaida, PertoDaViga, BordaDaLaje, ForroBaixa, TuboNaArquitetura, ReservaNaArquitetura, EmCimaDePeca, SobreArmario,
         SoltoNoAmbiente, SemApoioEmbaixo,
         DescidaNaoConferida, ContinuaEmOutraReserva, TuboForaDaReserva, SemMontagem, MontagemComAviso, CurvaEmParede, ForroSuposto,
-        FolgaCurta, QuedaDaRota, PrumadaNaPeca, TuboNoCaminho, PrumadaPendente, LajeSuposta, VazioGrande, SobrepoeSugerido, ReservaDeslocada, InseridoSoParte,
+        FolgaCurta, QuedaDaRota, PrumadaNaPeca, TuboNoCaminho, PrumadaPendente, LajeSuposta, VazioGrande, SobrepoeSugerido, ReservaDeslocada, InseridoAConferir,
         LeituraDoLugar, AvisoDoLugar, TracadoInicial, LeituraIncompleta, LeituraPendente,
         LajeSemFuro, LajeNoMeio, PassagemEmParede, SobreParedeFina, ParedeNaDescida, PisoDaArquitetura,
         ConfirmarVao, AberturaExistente
@@ -59,7 +59,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 MotivoDoFato.SemMontagem or MotivoDoFato.MontagemComAviso or
                 MotivoDoFato.CurvaEmParede or MotivoDoFato.ForroSuposto or MotivoDoFato.FolgaCurta or MotivoDoFato.QuedaDaRota or
                 MotivoDoFato.PrumadaNaPeca or MotivoDoFato.TuboNoCaminho or MotivoDoFato.PrumadaPendente or MotivoDoFato.LajeSuposta or
-                MotivoDoFato.VazioGrande or MotivoDoFato.SobrepoeSugerido or MotivoDoFato.ReservaDeslocada or MotivoDoFato.InseridoSoParte or
+                MotivoDoFato.VazioGrande or MotivoDoFato.SobrepoeSugerido or MotivoDoFato.ReservaDeslocada or MotivoDoFato.InseridoAConferir or
                 MotivoDoFato.LeituraDoLugar or MotivoDoFato.AvisoDoLugar or MotivoDoFato.TracadoInicial => (ClasseDeShaft.FaltaConferir, null, false),
             MotivoDoFato.LeituraIncompleta or MotivoDoFato.LeituraPendente => (ClasseDeShaft.FaltaConferir, null, true),
             MotivoDoFato.LajeSemFuro => (ClasseDeShaft.SoPedirOFuro, Estrutura, true),

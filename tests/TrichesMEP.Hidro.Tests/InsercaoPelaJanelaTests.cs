@@ -106,13 +106,27 @@ namespace TrichesMEP.Hidro.Tests
         });
 
         [Fact]
-        public void SemACaixaOsDesviosFicamNoPlano() => EmSta(() =>
+        public void SemACaixaOsDesviosFicamNoPlanoEVaoDepoisSozinhos() => EmSta(() =>
         {
             var ensaio = new Ensaio(JanelaShaftsTests.ComSugestao().Resultado);
+            string Codigo() => Assert.Single(ensaio.Resultado.Plano.Escolhidas).Local.Verificacao.JaInserido;
             ensaio.MarcarTodos();
             Assert.True(ensaio.Inserir());
-            Assert.Null(Assert.Single(ensaio.Resultado.Plano.Escolhidas).Local.Verificacao.JaInserido);
+            Assert.Null(Codigo());
             Assert.Equal(2, ensaio.NoModelo.Count);
+            Assert.True(ensaio.Inserir()); // sem marca e sem a caixa, nada a fazer
+            Assert.Null(Codigo());
+
+            ensaio.LevarOsDesvios();
+            Assert.True(ensaio.InserirLigado);
+            ensaio.AoInserir = () => ensaio.NoModelo.Add("a reserva de Chuveiro 1");
+            Assert.True(ensaio.Inserir());
+            Assert.Equal("SH-03", Codigo());
+            Assert.Equal(new[] { "SH-01", "SH-02" }, ensaio.Resultado.Locais.Select(l => l.Verificacao.JaInserido));
+            Assert.False(ensaio.InserirLigado);
+
+            Assert.True(ensaio.Inserir()); // o segundo clique, que esperava a vez na fila
+            Assert.Equal(3, ensaio.NoModelo.Count);
         });
 
         [Fact]
@@ -342,8 +356,8 @@ namespace TrichesMEP.Hidro.Tests
             }
 
             internal ResultadoDaAnalise Resultado => (ResultadoDaAnalise)Ler(Ler(_insercao, "Analise"), "Resultado");
-            internal void LevarOsDesvios() =>
-                Dentro<CheckBox>().Single(c => Equals(c.Content, "Inserir também os desvios")).IsChecked = true;
+            internal void LevarOsDesvios() => typeof(CheckBox).GetMethod("OnClick", Membros)
+                .Invoke(Dentro<CheckBox>().Single(c => Equals(c.Content, "Inserir também os desvios")), null);
 
             internal bool Inserindo => (bool)Ler(_insercao, "Inserindo");
 
@@ -366,7 +380,7 @@ namespace TrichesMEP.Hidro.Tests
             internal object Plantas => Ler(Ler(_insercao, "Analise"), "Plantas");
             internal IReadOnlyList<string> Textos =>
                 Dentro<TextBlock>().Where(t => t.Visibility == Visibility.Visible).Select(t => t.Text).ToList();
-            internal bool InserirLigado => Dentro<Button>().Single(b => $"{b.Content}".StartsWith("Inserir marcados")).IsEnabled;
+            internal bool InserirLigado => Dentro<Button>().Single(b => $"{b.Content}".StartsWith("Inserir ")).IsEnabled;
 
             private DataGrid Tabela => Dentro<DataGrid>().Single(t => AutomationProperties.GetName(t) == "Locais");
             private IReadOnlyList<object> Linhas => Tabela.Items.Cast<object>().ToList();
