@@ -106,7 +106,8 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         public void ABaciaAbaixoDoColetorNaoRecebeAJuncaoMedida() =>
             // A descida compara quadrados e não vê o sinal. A saída da bacia fica 80 mm abaixo da boca do coletor, e sem a altura a rede sairia
             // com o tubo subindo 374 mm.
-            Assert.Throws<ArgumentException>(() => ComJuncaoMedida(Banheiro(1610, 410, -20, -10, -220, -100)));
+            Assert.Contains("cm de queda neste traçado", Assert.Throws<ArgumentException>(() =>
+                ComJuncaoMedida(Banheiro(1610, 410, -20, -10, -220, -100))).Message);
 
         [Fact]
         public void ASobraMinimaE065Dn()

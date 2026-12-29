@@ -24,6 +24,13 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         private static string Motivo(params TrechoDaPrumada[] tubos) { EntradaNaPrumada.Alturas(tubos, Bacia, 100, out string motivo); return motivo; }
 
         [Theory]
+        // 1% a 1 m. Até o DN 75, 2%.
+        [InlineData(100, -10)]
+        [InlineData(75, -20)]
+        public void ORamalChegaComAQuedaMinimaDaDistanciaEmPlanta(double dn, double z) =>
+            Assert.Equal(z, EntradaNaPrumada.ChegadaMm(Bacia[0], new Ponto(0, 0, -500), dn));
+
+        [Theory]
         [InlineData(-2800, 2800)]
         // 1 mm além dos 2 DN em cada ponta.
         [InlineData(-2800, -9)]
@@ -111,11 +118,25 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         [Fact]
         public void SemEspacoARecusaDizOTuboQueFalta()
         {
-            // O DN que vale é o do tubo mais perto da altura pedida, e não o dos tubos maiores, acima e abaixo.
-            Assert.Equal("Nenhum trecho livre da prumada tem 2 DN de cada lado na altura do ramal. Para a junção caber, a prumada precisa de um " +
-                "tubo sem emenda de 42 cm ou mais, com o meio entre 21 cm e 140 cm abaixo da saída da peça 7. Quanto mais baixo, mais queda sobra " +
-                "para o ramal.",
+            // O DN que vale é o do tubo mais perto da altura pedida, e não o dos tubos maiores, acima e abaixo. A altura pedida fica a 21 cm da
+            // saída, e ali sobram 200 mm entre o centro e a chegada do ramal. A junção a 45° usa mais de 300: a boca sobe 95 mm, e a reserva do
+            // traçado, 212 mm.
+            Assert.Equal("Nenhum trecho livre da prumada tem 2 DN de cada lado na altura do ramal. Para a junção caber e o ramal chegar a ela, a " +
+                "prumada precisa de um tubo sem emenda de 42 cm ou mais, com o meio entre 81 cm e 140 cm abaixo da saída da peça 7. Quanto mais " +
+                "baixo, mais queda sobra para o ramal.",
                 Motivo(Tubo(-1550, -1000, dn: 150), Tubo(2200, 2700, dn: 150), Tubo(-440, -60)));
+        }
+
+        [Theory]
+        // O ramal DN 50 pede a junção a 22 cm da saída, numa prumada DN 100. A faixa começa 6 DN do ramal abaixo.
+        [InlineData(-1400, "entre 52 cm e 140 cm")]
+        // O limite do pavimento vem antes.
+        [InlineData(-400, "40 cm")]
+        public void AFaixaDoTuboPedidoDeixaAJuncaoDescer(double zMinimo, string faixa)
+        {
+            var pia = new PecaSanitaria(8, TipoPecaSanitaria.PiaCozinha, new Ponto(1000, 0, 0), 50);
+            EntradaNaPrumada.Alturas(new[] { Tubo(-380, -90, zMinimo: zMinimo) }, new[] { pia }, 50, out string motivo);
+            Assert.Contains($", com o meio {faixa} abaixo da saída da peça 8.", motivo);
         }
 
         [Theory]

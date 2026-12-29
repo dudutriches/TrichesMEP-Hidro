@@ -30,55 +30,47 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         internal static bool Consultar(DestinoSanitario destino,out DerivacaoNaPrumada indicacao) =>
             Indicacoes.TryGetValue(destino,out indicacao);
 
-        internal static DestinoSanitario Ensaiar(Document doc,IEnumerable<Pipe> coluna,IReadOnlyList<PecaSanitaria> origens,
+        internal static DestinoSanitario Ensaiar(Document doc,IEnumerable<Pipe> coluna,IReadOnlyList<PecaSanitaria> pecas,
             TipoTrechoSanitario rede,double dn,Func<Element,XYZ,double,double?> limiteDoPavimento,XYZ clique,out string motivo)
         {
-            motivo=null;
             if (doc.IsModifiable || doc.IsReadOnly) {motivo="O modelo precisa permitir um ensaio reversível."; return null;}
-            var media = new XYZ(origens.Average(p=>p.SaidaMm.X)/Mm,origens.Average(p=>p.SaidaMm.Y)/Mm,0);
             var trechos=coluna.Select(c=>Ler(c,dn,limiteDoPavimento,clique)).Where(c=>c!=null).ToArray();
-            foreach (var (trecho,zMm) in EntradaNaPrumada.Alturas(trechos,origens,dn,out motivo))
+            return EntradaNaPrumada.Procurar(trechos,pecas,rede,dn,(trecho,zMm,direcao)=>Montar(doc,trecho,zMm,direcao,rede,dn),out motivo);
+        }
+
+        // Monta a junção na coluna, mede a boca e desfaz. A coluna volta ao que era antes da próxima montagem.
+        private static (DestinoSanitario Boca,string Motivo) Montar(Document doc,TrechoDaPrumada trecho,double zMm,Ponto direcao,
+            TipoTrechoSanitario rede,double dn)
+        {
+            var t=(Pipe)doc.GetElement(new ElementId(trecho.ElementoId));
+            var eixo=((LocationCurve)t.Location).Curve;
+            var a=eixo.GetEndPoint(0);var b=eixo.GetEndPoint(1);
+            var centro=a+(b-a)*((zMm/Mm-a.Z)/(b.Z-a.Z));
+            var tentativa=new DerivacaoNaPrumada(t,centro,direcao.EmPes().Normalize(),dn);
+            int ancoraDoSistema=ConexoesDaPrevia.Ponta(t,centro).Id;
+            using (var grupo=new TransactionGroup(doc,"One Click · testar derivação na prumada"))
             {
-                var t=(Pipe)doc.GetElement(new ElementId(trecho.ElementoId));
-                var eixo=((LocationCurve)t.Location).Curve;
-                var a=eixo.GetEndPoint(0);var b=eixo.GetEndPoint(1);
-                var centro=a+(b-a)*((zMm/Mm-a.Z)/(b.Z-a.Z));
-                var horizontal = new XYZ(media.X-centro.X,media.Y-centro.Y,0);
-                if(horizontal.GetLength()<.001)continue;
-                horizontal=horizontal.Normalize();
-                int ancoraDoSistema=ConexoesDaPrevia.Ponta(t,centro).Id;
-                using (var grupo=new TransactionGroup(doc,"One Click · testar derivação na prumada"))
+                if(grupo.Start()!=TransactionStatus.Started)return (null,"O Revit recusou o ensaio na coluna.");
+                try
                 {
-                    if(grupo.Start()!=TransactionStatus.Started){motivo="O Revit recusou o ensaio na coluna.";return null;}
-                    try
+                    DestinoSanitario destino=null;
+                    string motivo=ConexoesDaPrevia.Transacao(doc,"Ensaiar junção do catálogo na coluna",()=>
                     {
-                        foreach(var dir in new[]{(horizontal+XYZ.BasisZ).Normalize(),horizontal})
-                        {
-                            var tentativa=new DerivacaoNaPrumada(t,centro,dir,dn);
-                            DestinoSanitario destino=null;
-                            motivo=ConexoesDaPrevia.Transacao(doc,"Ensaiar junção do catálogo na coluna",()=>
-                            {
-                                tentativa.Criar(doc,out var boca,out _);
-                                if (boca.Origin.Z<trecho.ZMinimoMm/Mm || origens.Any(p => p.SaidaMm.Z/Mm-boca.Origin.Z+0.001/Mm <
-                                    Math.Sqrt(Math.Pow(p.SaidaMm.X/Mm-boca.Origin.X,2)+Math.Pow(p.SaidaMm.Y/Mm-boca.Origin.Y,2))*
-                                    DeclividadeRamal.MinimoUsual(dn)/100))
-                                    throw new InvalidOperationException("A boca desta família não cabe no intervalo de cotas do ramal.");
-                                if(boca.AssignedFlowDirection==FlowDirectionType.Out || boca.CoordinateSystem.BasisZ.Z<-.0001)
-                                    throw new InvalidOperationException("A boca da junção tem sentido incompatível com a descarga.");
-                                destino=new DestinoSanitario(t.Id.IntegerValue,ancoraDoSistema,rede,boca.Origin.EmMm(),
-                                    boca.CoordinateSystem.BasisZ.Normalize().SemUnidade(),dn);
-                            });
-                            if(motivo==null)
-                            {
-                                Indicacoes.Add(destino,tentativa);
-                                return destino;
-                            }
-                        }
-                    }
-                    finally {if(grupo.RollBack()!=TransactionStatus.RolledBack)throw new InvalidOperationException("O Revit não confirmou a restituição da prumada após o ensaio.");}
+                        tentativa.Criar(doc,out var boca,out _);
+                        var ponto=boca.Origin.EmMm();
+                        if(ponto.Z<trecho.ZMinimoMm)
+                            throw new InvalidOperationException("A boca desta família fica abaixo do pavimento das peças.");
+                        if(boca.AssignedFlowDirection==FlowDirectionType.Out || boca.CoordinateSystem.BasisZ.Z<-.0001)
+                            throw new InvalidOperationException("A boca da junção tem sentido incompatível com a descarga.");
+                        destino=new DestinoSanitario(t.Id.IntegerValue,ancoraDoSistema,rede,ponto,
+                            boca.CoordinateSystem.BasisZ.Normalize().SemUnidade(),dn);
+                    });
+                    if(motivo!=null)return (null,motivo);
+                    Indicacoes.Add(destino,tentativa);
+                    return (destino,null);
                 }
+                finally {if(grupo.RollBack()!=TransactionStatus.RolledBack)throw new InvalidOperationException("O Revit não confirmou a restituição da prumada após o ensaio.");}
             }
-            return null;
         }
 
         // Sem limite conhecido para o pavimento das peças, o tubo fica fora.
