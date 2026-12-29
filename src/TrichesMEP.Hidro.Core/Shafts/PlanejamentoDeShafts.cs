@@ -162,6 +162,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
             linhas.Where(o => o != null && ClassificacaoDeShaft.Principal(o) && o.Descida?.ChegaAoFim == true)
                 .Distinct().ToList();
 
+        /// <summary>O conjunto de desvios que não se atrapalham, entre os lugares e as rotas já calculados. Primeiro combina origem por
+        /// origem, com as do modelo na frente, e guarda só as melhores combinações. Depois <see cref="Melhorar"/> revê a vencedora. Quem
+        /// ainda assim ficar sem proposta procura lugares e rotas novos em <see cref="BuscaDasPendentes"/>.</summary>
         public static PlanoDeTransicoes Escolher(IReadOnlyList<LocalAnalisado> origens,
             IReadOnlyList<OpcaoDeTransicao> opcoes, CancellationToken cancelar)
         {
@@ -200,66 +203,36 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     cancelar.ThrowIfCancellationRequested();
                     if (anterior.Escolhas.Any(o => o.Origens.Contains(origem))) { proximas.Add(anterior); continue; }
                     foreach (var candidata in escolhas)
-                        if (!anterior.Escolhas.Any(o => candidata.Origens.Any(o.Origens.Contains) || Conflito(o, candidata)))
+                        if (anterior.Aceita(candidata, Conflito))
                             proximas.Add(new Combinacao(anterior, candidata));
                     if (!escolhas.Any(o => o.SemRota)) proximas.Add(new Combinacao(anterior, null));
                 }
                 processadas.Add(origem);
                 combinacoes = proximas.OrderBy(c => c.Ordem).Take(AlternativasMantidas).ToList();
             }
-            var todas = porOrigem.SelectMany(g => g).Distinct().ToList();
-            var escolhida = Trocar(combinacoes[0], todas, Conflito, cancelar);
-            // shortcut: só com reserva inserida, para não mudar os planos já medidos. Vale para todos quando eles forem medidos de novo.
-            if (jaProntas.Count > 0) escolhida = Ceder(escolhida, porOrigem, Conflito, cancelar);
-            return new PlanoDeTransicoes(principais, escolhida.Escolhas, Array.Empty<string>());
+            return new PlanoDeTransicoes(principais, Melhorar(combinacoes[0], porOrigem, Conflito, cancelar).Escolhas, Array.Empty<string>());
         }
 
-        /// <summary>A busca limitada pode descartar cedo a escolha que o conjunto pediria no fim. Troca uma de cada vez, só quando a
-        /// ordem do plano melhora, e por isso termina.</summary>
-        private static Combinacao Trocar(Combinacao melhor, IReadOnlyList<OpcaoDeTransicao> candidatas,
+        /// <summary>A busca limitada pode descartar cedo a escolha que o conjunto pediria no fim. Cada opção de fora tenta entrar, e quem a
+        /// bloqueia procura outro lugar. Só vale quando a ordem do plano melhora, e por isso termina.</summary>
+        private static Combinacao Melhorar(Combinacao melhor, ILookup<LocalAnalisado, OpcaoDeTransicao> porOrigem,
             Func<OpcaoDeTransicao, OpcaoDeTransicao, bool> conflito, CancellationToken cancelar)
         {
-            for (bool trocou = true; trocou;)
+            var candidatas = porOrigem.SelectMany(g => g).Distinct().ToList();
+            for (bool melhorou = true; melhorou;)
             {
-                trocou = false;
-                foreach (var candidata in candidatas)
+                melhorou = false;
+                foreach (var candidata in candidatas.Except(melhor.Escolhas).ToList())
                 {
                     cancelar.ThrowIfCancellationRequested();
-                    if (melhor.Escolhas.Contains(candidata)) continue;
-                    var ficam = melhor.Escolhas.Where(o => !candidata.Origens.Any(o.Origens.Contains)).ToList();
-                    if (ficam.Any(o => conflito(o, candidata))) continue;
+                    var ficam = melhor.Escolhas.Where(o => !candidata.Origens.Any(o.Origens.Contains) && !conflito(o, candidata)).ToList();
                     var nova = Combinacao.De(ficam.Append(candidata), melhor.Origens);
+                    foreach (var origem in melhor.Escolhas.Except(ficam).SelectMany(o => o.Origens))
+                        nova = porOrigem[origem].Where(o => nova.Aceita(o, conflito))
+                            .Select(o => Combinacao.De(nova.Escolhas.Append(o), melhor.Origens)).OrderBy(c => c.Ordem).FirstOrDefault() ?? nova;
                     if (nova.Ordem.CompareTo(melhor.Ordem) >= 0) continue;
                     melhor = nova;
-                    trocou = true;
-                }
-            }
-            return melhor;
-        }
-
-        /// <summary>Aceitar uma proposta não pode custar a de outra origem só porque a busca é limitada. Quem ficou sem proposta entra, e
-        /// quem o bloqueava procura outro lugar. Só vale se o plano atende mais origens, e por isso termina.</summary>
-        private static Combinacao Ceder(Combinacao melhor, ILookup<LocalAnalisado, OpcaoDeTransicao> porOrigem,
-            Func<OpcaoDeTransicao, OpcaoDeTransicao, bool> conflito, CancellationToken cancelar)
-        {
-            for (bool cedeu = true; cedeu && melhor.SemOpcao > 0;)
-            {
-                cedeu = false;
-                var atual = melhor;
-                foreach (var candidata in porOrigem.Where(g => !atual.Atende(g.Key)).SelectMany(g => g).Distinct())
-                {
-                    cancelar.ThrowIfCancellationRequested();
-                    var saem = atual.Escolhas.Where(o => candidata.Origens.Any(o.Origens.Contains) || conflito(o, candidata)).ToList();
-                    var nova = Combinacao.De(atual.Escolhas.Except(saem).Append(candidata), atual.Origens);
-                    foreach (var origem in saem.SelectMany(o => o.Origens))
-                    {
-                        if (nova.Atende(origem)) continue;
-                        nova = porOrigem[origem].Where(o => !nova.Escolhas.Any(e => o.Origens.Any(e.Origens.Contains) || conflito(e, o)))
-                            .Select(o => Combinacao.De(nova.Escolhas.Append(o), atual.Origens)).OrderBy(c => c.Ordem).FirstOrDefault() ?? nova;
-                    }
-                    if (nova.SemOpcao >= atual.SemOpcao || nova.Ordem.CompareTo(melhor.Ordem) >= 0) continue;
-                    melhor = nova;
-                    cedeu = true;
+                    melhorou = true;
                 }
             }
             return melhor;
@@ -279,7 +252,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 Math.Ceiling(Medida.SemRuido(Rebaixo) / 10), Alertas, Rebaixadas, Antecipadas, Medida.SemRuido(Percurso), Escolhas.Count);
             internal int Origens => SemOpcao + Escolhas.Where(o => !o.SemRota).Sum(o => o.Origens.Count);
             private int NoModeloSemRota => Escolhas.Count(o => o.SemRota);
-            internal bool Atende(LocalAnalisado origem) => Escolhas.Any(o => !o.SemRota && o.Origens.Contains(origem));
+
+            internal bool Aceita(OpcaoDeTransicao opcao, Func<OpcaoDeTransicao, OpcaoDeTransicao, bool> conflito) =>
+                !Escolhas.Any(o => opcao.Origens.Any(o.Origens.Contains) || conflito(o, opcao));
 
             internal static Combinacao De(IEnumerable<OpcaoDeTransicao> escolhas, int origens)
             {
