@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Media;
 using TrichesMEP.Hidro.Core.Shafts;
 
@@ -25,6 +26,30 @@ namespace TrichesMEP.Hidro.Janelas
                 ClasseDeShaft.SemSaida => Vermelho,
                 _ => SystemColors.WindowTextBrush
             };
+
+        /// <summary>A conta do pavimento, cada classe na cor dela. O texto diz tudo: a cor só ajuda a achar.</summary>
+        internal static void Contar(TextBlock bloco, QuadroDeShafts quadro)
+        {
+            bloco.Inlines.Clear();
+            foreach (var classe in quadro.Contagem)
+            {
+                if (bloco.Inlines.Count > 0) bloco.Inlines.Add(new Run(" · "));
+                bloco.Inlines.Add(new Run(classe.Value) { Foreground = Cor(classe.Key) });
+            }
+            AutomationProperties.SetName(bloco, quadro.Resumo);
+        }
+
+        /// <summary>A classe e o pior fato, em poucas linhas, para comparar o antes e o depois de uma proposta.</summary>
+        internal static void Resumir(StackPanel painel, ClassificacaoDeShaft local, bool comNome)
+        {
+            var titulo = BlocoDeTexto.Titulo(comNome ? $"{local.Titulo} · {local.Nome}" : local.Titulo);
+            titulo.Foreground = Cor(local.Classe);
+            titulo.Margin = new Thickness(0, 0, 0, 2);
+            painel.Children.Add(titulo);
+            var motivo = BlocoDeTexto.Normal(local.Motivo);
+            motivo.Margin = new Thickness(0, 0, 0, 6);
+            painel.Children.Add(motivo);
+        }
 
         internal static void Adicionar(StackPanel painel, ClassificacaoDeShaft local)
         {

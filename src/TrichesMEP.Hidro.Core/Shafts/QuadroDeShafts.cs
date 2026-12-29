@@ -17,6 +17,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var deUmSo = new HashSet<string>(andares.GroupBy(a => a).Where(g => g.Count() == 1).Select(g => g.Key));
             foreach (var (lugar, classe) in todos) _doLugar[lugar] = classe.ComLeituraPropria(deUmSo);
             Classificacoes = todos.Select(l => _doLugar[l.Lugar]).ToList().AsReadOnly();
+            Contagem = Classificacoes.GroupBy(c => c.Classe).OrderByDescending(g => g.Key).Select(g =>
+                new KeyValuePair<ClasseDeShaft, string>(g.Key, ClassificacaoDeShaft.Contar(g.Key, g.Count()))).ToList().AsReadOnly();
             SemLeitura = DaLeitura(andares.Distinct().ToList(), Quantos(MotivoDoFato.LeituraPendente) > 0);
             DeTodos = new[]
             {
@@ -29,6 +31,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         /// <summary>Uma por posição principal, na ordem da seleção.</summary>
         public IReadOnlyList<ClassificacaoDeShaft> Classificacoes { get; }
+        /// <summary>Quantos lugares há em cada classe, da pior para a mais leve. A classe sem nenhum não aparece.</summary>
+        public IReadOnlyList<KeyValuePair<ClasseDeShaft, string>> Contagem { get; }
+        /// <summary>A conta inteira: "3 sem saída · 8 mudam projeto de outro · 3 a conferir · 8 só pedem o furo".</summary>
+        public string Resumo => string.Join(" · ", Contagem.Select(c => c.Value));
         /// <summary>O que se repete em quase todos os lugares e por isso não entra na classe deles.</summary>
         public IReadOnlyList<string> DeTodos { get; }
         /// <summary>O que impede a conferência, para vir no alto e com destaque. Vazio com a leitura completa.</summary>

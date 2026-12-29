@@ -52,6 +52,17 @@ namespace TrichesMEP.Hidro.Core.Shafts
             _ => throw new ArgumentOutOfRangeException(nameof(classe))
         };
 
+        /// <summary>"3 a conferir": quantos lugares estão nesta classe, para a conta do pavimento.</summary>
+        internal static string Contar(ClasseDeShaft classe, int n) => n + " " + (classe switch
+        {
+            ClasseDeShaft.Pronto => n == 1 ? "pronto" : "prontos",
+            ClasseDeShaft.SoPedirOFuro => n == 1 ? "só pede o furo" : "só pedem o furo",
+            ClasseDeShaft.FaltaConferir => "a conferir",
+            ClasseDeShaft.MudaProjetoDeOutro => n == 1 ? "muda projeto de outro" : "mudam projeto de outro",
+            ClasseDeShaft.SemSaida => "sem saída",
+            _ => throw new ArgumentOutOfRangeException(nameof(classe))
+        });
+
         private const string SemFato = "Nenhuma interferência identificada nas verificações realizadas.";
 
         private FatoDoShaft Pior => _fatos.FirstOrDefault(f => !Lembrete(f));

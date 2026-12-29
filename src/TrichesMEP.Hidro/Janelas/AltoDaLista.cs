@@ -5,7 +5,7 @@ using TrichesMEP.Hidro.Core.Shafts;
 
 namespace TrichesMEP.Hidro.Janelas
 {
-    /// <summary>Acima da lista do tipo: o que vale para o pavimento inteiro, dito uma vez só.</summary>
+    /// <summary>Acima da lista do tipo: quantos lugares há em cada classe e o que vale para o pavimento inteiro.</summary>
     internal sealed class AltoDaLista : StackPanel
     {
         internal AltoDaLista()
@@ -28,6 +28,14 @@ namespace TrichesMEP.Hidro.Janelas
                 var alerta = BlocoDeTexto.Alerta(quadro.SemLeitura);
                 alerta.FontWeight = FontWeights.SemiBold;
                 Children.Add(alerta);
+            }
+            if (quadro.Contagem.Count > 0)
+            {
+                var contagem = BlocoDeTexto.Titulo("");
+                contagem.Margin = new Thickness(0, 4, 0, 4);
+                AutomationProperties.SetAutomationId(contagem, "ContagemDeShafts");
+                IndicadorDeShaft.Contar(contagem, quadro);
+                Children.Add(contagem);
             }
             foreach (string texto in quadro.DeTodos) Children.Add(BlocoDeTexto.Nota(texto));
         }

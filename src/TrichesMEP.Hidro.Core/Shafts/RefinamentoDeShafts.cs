@@ -88,6 +88,23 @@ namespace TrichesMEP.Hidro.Core.Shafts
             Motivo = string.Join(" ", motivos.Distinct());
         }
 
+        /// <summary>O que falta em cada lugar da proposta, sem ela e com ela sozinha.</summary>
+        public IReadOnlyList<ClassificacaoDeShaft> ClassesAntes { get; private set; }
+        public IReadOnlyList<ClassificacaoDeShaft> ClassesDepois { get; private set; }
+        /// <summary>Os lugares que ficam numa classe pior. Vazio quando nenhum fica: só essa proposta pode ser recomendada.</summary>
+        public string Piora { get; private set; }
+
+        internal void Classificar(QuadroDeShafts sem, QuadroDeShafts com, IReadOnlyList<OpcaoDeTransicao> antes, IReadOnlyList<OpcaoDeTransicao> depois)
+        {
+            ClassesAntes = (RecuperaDescida ? new[] { Bloqueada } : Indices.SelectMany(i => antes[i].Origens)).Select(sem.De).ToList().AsReadOnly();
+            ClassesDepois = (RecuperaDescida ? Substitutas : Indices.SelectMany(i => depois[i].Origens)).Select(com.De).ToList().AsReadOnly();
+            // O grupo que se separa em vários compara cada reserva nova com a única anterior.
+            var piores = ClassesDepois.Select((c, i) => (Antes: ClassesAntes[RecuperaDescida ? 0 : i], Depois: c))
+                .Where(p => p.Depois.Classe > p.Antes.Classe)
+                .Select(p => $"{p.Depois.Nome} passa de {p.Antes.Rotulo} para {p.Depois.Rotulo}").ToList();
+            Piora = piores.Count == 0 ? "" : "Não recomendada: " + TextoDaDescida.Lista(piores) + ".";
+        }
+
         internal LocalAnalisado Bloqueada { get; }
         internal IReadOnlyList<LocalAnalisado> Substitutas { get; }
         internal OpcaoDeTransicao Desvio { get; }
@@ -235,25 +252,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 " sem montagem com curvas de 45° e 90° · " + string.Join("; ", falhas) + ". " +
                 (falhas.Count == 1 ? "Refaça o traçado deste desvio." : "Refaça o traçado destes desvios.");
             // Uma leitura por traçado. A seleção só consulta os resultados da origem e da opção escolhida.
+            var diferencas = new string[antes.Count];
             for (int i = 0; i < antes.Count; i++)
             {
                 cancelar.ThrowIfCancellationRequested();
-                var proposta = Alteracoes.FirstOrDefault(a => a.Indices.Contains(i));
+                bool mudou = mudancas.Contains(i);
                 var atual = _classes.Conferir(antes[i], antes[i] == _novas[i] ? MontagemDoDesvio.SemEncaixe :
-                    proposta != null ? MontagemDoDesvio.Pendente : MontagemDoDesvio.Conferida);
-                if (proposta == null) continue;
-                var ajuste = _classes.Conferir(_novas[i], MontagemDoDesvio.Conferida);
-                string diferenca = ajuste.CompararCom(atual);
-                for (int j = 0; j < antes[i].Origens.Count; j++)
-                {
-                    var origem = antes[i].Origens[j];
-                    var inicial = _classes[origem, antes[i]];
-                    var nova = _classes[_novas[i].Origens[j], _novas[i]];
-                    if (nova.Classe > inicial.Classe || nova.Classe == ClasseDeShaft.SemSaida) continue;
-                    string conjunto = proposta.Indices.Length > 1 ? " em conjunto" : "";
-                    _classes.Comparar(origem, antes[i], $"Compare{conjunto} a proposta “{proposta.Nome}” · {nova.Titulo}. " +
-                        (diferenca ?? proposta.Motivo));
-                }
+                    mudou ? MontagemDoDesvio.Pendente : MontagemDoDesvio.Conferida);
+                if (mudou) diferencas[i] = _classes.Conferir(_novas[i], MontagemDoDesvio.Conferida).CompararCom(atual);
             }
             var retas = new List<string>();
             foreach (var linha in original.Locais.Where(ClassificacaoDeShaft.Principal))
@@ -266,6 +272,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 _classes.Conferir(linha, original.Plano.CausaDe(linha));
             }
             _retas = retas.ToArray();
+            Classificar(Alteracoes, cancelar);
+            foreach (var proposta in Alteracoes.Where(a => a.Piora.Length == 0))
+            {
+                string conjunto = proposta.Indices.Length > 1 ? " em conjunto" : "";
+                var lugares = proposta.Indices.SelectMany(i => antes[i].Origens.Select(origem => (Desvio: i, Origem: origem))).ToList();
+                foreach (var (lugar, nova) in lugares.Zip(proposta.ClassesDepois, (l, c) => (l, c)).Where(l => l.c.Classe != ClasseDeShaft.SemSaida))
+                    _classes.Comparar(lugar.Origem, antes[lugar.Desvio], $"Compare{conjunto} a proposta “{proposta.Nome}” · {nova.Titulo}. " +
+                        (diferencas[lugar.Desvio] ?? proposta.Motivo));
+            }
             _doOriginal = _classes.Quadro(original.Locais, original.Plano);
             progresso?.Report(1);
             cancelar.ThrowIfCancellationRequested();
@@ -296,12 +311,23 @@ namespace TrichesMEP.Hidro.Core.Shafts
             Alteracoes = novas.Concat(anterior.Alteracoes).ToList().AsReadOnly();
             AvisosDaBusca = notas.AsReadOnly();
             foreach (var proposta in novas)
-            {
-                _classes.Comparar(proposta.Bloqueada, null, proposta.Depois);
                 if (proposta.Desvio != null) _classes.Conferir(proposta.Desvio, MontagemDoDesvio.Conferida);
                 else foreach (var linha in proposta.Substitutas) _classes.Conferir(linha);
-            }
+            Classificar(novas, default);
+            foreach (var proposta in novas.Where(a => a.Piora.Length == 0))
+                _classes.Comparar(proposta.Bloqueada, null, proposta.Depois);
             _doOriginal = _classes.Quadro(Original.Locais, Original.Plano);
+        }
+
+        // Cada proposta sozinha: o conjunto marcado tem a conta dele.
+        private void Classificar(IEnumerable<AlteracaoDeShafts> propostas, CancellationToken cancelar)
+        {
+            var sem = _classes.Quadro(Original.Locais, Original.Plano);
+            foreach (var proposta in propostas)
+            {
+                cancelar.ThrowIfCancellationRequested();
+                proposta.Classificar(sem, Aplicar(new[] { proposta }).Quadro, Original.Plano.Escolhidas, _novas);
+            }
         }
 
         /// <summary>O que falta em cada lugar de uma seleção deste refinamento.</summary>

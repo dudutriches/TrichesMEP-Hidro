@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Reflection;
 using TrichesMEP.Hidro.Core.Shafts;
 using Xunit;
 using static TrichesMEP.Hidro.Core.Tests.Shafts.PredioEmTorre;
@@ -46,6 +47,32 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.All(r.Locais.Where(l => l.Lugar.SegundaLinha), l => Assert.Null(r.Classificacao(l)));
             Assert.All(r.Quadro.Classificacoes, c => Assert.Contains("traçado inicial", c.Detalhes));
             Assert.Null(AnalisePorAparelho.Executar(Pedido(Torre()), null, default).Quadro);
+        }
+
+        [Fact]
+        public void AContaVaiDaPiorClasseParaAMaisLeveSemAsVazias()
+        {
+            var quadro = Planejar(Pedido(Torre(vigaAte: 1900).Com(Tipo2, Elemento(CategoriaDoPrisma.Forro, 16, 0, 0, 10000, 8000, 2350, 2400))
+                .Com(Tipo3, Elemento(CategoriaDoPrisma.Viga, 90, 9500, 7000, 9700, 7900, -500, 0))
+                .Com(Primeiro, Elemento(CategoriaDoPrisma.Viga, 90, 9500, 7000, 9700, 7900, -500, 0))
+                .Com(Terreo, Elemento(CategoriaDoPrisma.Viga, 90, 9500, 7000, 9700, 7900, -500, 0)))).Quadro;
+            Assert.Equal(quadro.Classificacoes.Select(c => c.Classe).Distinct().OrderByDescending(c => c), quadro.Contagem.Select(c => c.Key));
+            Assert.Equal("1 a conferir · 2 só pedem o furo", quadro.Resumo);
+            Assert.Equal("3 prontos", Planejar(Pedido(ComAberturas(Retas()))).Quadro.Resumo);
+        }
+
+        [Theory]
+        [InlineData(ClasseDeShaft.SemSaida, "1 sem saída", "3 sem saída")]
+        [InlineData(ClasseDeShaft.MudaProjetoDeOutro, "1 muda projeto de outro", "8 mudam projeto de outro")]
+        [InlineData(ClasseDeShaft.FaltaConferir, "1 a conferir", "3 a conferir")]
+        [InlineData(ClasseDeShaft.SoPedirOFuro, "1 só pede o furo", "8 só pedem o furo")]
+        [InlineData(ClasseDeShaft.Pronto, "1 pronto", "2 prontos")]
+        public void CadaClasseTemOSingularEOPlural(ClasseDeShaft classe, string um, string varios)
+        {
+            string Contar(int n) => (string)typeof(ClassificacaoDeShaft).GetMethod("Contar", BindingFlags.Static | BindingFlags.NonPublic)
+                .Invoke(null, new object[] { classe, n });
+            Assert.Equal(um, Contar(1));
+            Assert.Equal(varios, Contar(int.Parse(varios.Split(' ')[0])));
         }
 
         [Fact]

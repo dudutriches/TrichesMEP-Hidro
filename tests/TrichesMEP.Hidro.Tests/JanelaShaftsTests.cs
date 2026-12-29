@@ -11,6 +11,7 @@ using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -576,10 +577,13 @@ namespace TrichesMEP.Hidro.Tests
             janela.Mostrar(plano);
             Assert.True(Alto().IsVisible);
             var textos = Alto().Children.Cast<TextBlock>().ToList();
-            // O que impede a conferência vem primeiro e com mais peso, sem depender da cor.
-            Assert.Equal(new[] { plano.Quadro.SemLeitura }.Concat(plano.Quadro.DeTodos), textos.Select(t => t.Text));
-            Assert.Equal(FontWeights.SemiBold, textos[0].FontWeight);
-            Assert.All(textos.Skip(1), t => Assert.Equal(FontWeights.Normal, t.FontWeight));
+            // O que impede a conferência vem primeiro e com mais peso, sem depender da cor. Depois, a conta e o que vale para todos.
+            Assert.Equal(plano.Quadro.SemLeitura, textos[0].Text);
+            Assert.Equal(plano.Quadro.Resumo, string.Concat(textos[1].Inlines.Cast<Run>().Select(r => r.Text)));
+            Assert.Equal(plano.Quadro.Resumo, AutomationProperties.GetName(textos[1]));
+            Assert.Equal(plano.Quadro.DeTodos, textos.Skip(2).Select(t => t.Text));
+            Assert.All(textos.Take(2), t => Assert.Equal(FontWeights.SemiBold, t.FontWeight));
+            Assert.All(textos.Skip(2), t => Assert.Equal(FontWeights.Normal, t.FontWeight));
             Assert.True(Alto().TranslatePoint(default, janela.Raiz).Y + Alto().ActualHeight <= janela.Lista.TranslatePoint(default, janela.Raiz).Y);
             janela.Mostrar(Resultado(new[] { Viavel("Pilar 1") }));
             Assert.False(Alto().IsVisible);
