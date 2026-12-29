@@ -166,15 +166,17 @@ test('resíduos do modelo acompanham a origem sem somar a mesma unidade de arqui
 
 test('com a água manual, o dormitório com critério de outra ocupação conta nos resíduos e não deve a escolha, antes e depois de consolidar', () => {
   const e = estudo(); e.populacao = { ...e.populacao, modo: 'manual', manual: { pessoas: 4, perCap: 200 }, parcelas: [] };
-  e.ambientes = [ambiente('q1', 'v1', { uso: 'dormitorio', criterio: 'casanEscritorio', dormitorios: 1, unidadeId: '101' })];
+  e.ambientes = [ambiente('q1', 'v1', { uso: 'dormitorio', criterio: 'casanEscritorio', dormitorios: 1, unidadeId: '101' })]; e.coleta.ocorrenciasDistintasConfirmadas = true;
   const pedidos = x => [...x.coleta.pendencias, ...motor.calcularEstudo(x).pendencias].filter(p => p.campo === 'ambientes.q1.criterio').length;
   const consolidado = consolidarAmbientes(e);
   assert.deepEqual([pedidos(e), pedidos(consolidado)], [0, 0]);
   assert.deepEqual([consolidado.coleta.revalidada, consolidado.residuos.unidadesModelo.u1, motor.calcularEstudo(consolidado).residuos.populacao], [true, 1, 2]);
-  // Com a base no modelo, ou nas parcelas do estudo antigo, a conta precisa do critério.
+  // Com a base no modelo, ou nas parcelas do estudo antigo, a população de água precisa do critério; a contagem de unidades, não.
   for (const modo of ['modelo', undefined]) {
     consolidado.populacao.modo = modo;
-    assert.ok(pedidos(consolidado) > 0 && consolidarAmbientes(consolidado).coleta.pendencias.some(p => p.campo === 'ambientes.q1.criterio'), String(modo));
+    const { coleta, populacao: { parcelas }, residuos } = consolidarAmbientes(consolidado);
+    assert.ok(pedidos(consolidado) > 0, String(modo));
+    assert.deepEqual([coleta.pendencias.map(p => p.campo), parcelas, residuos.unidadesModelo.u1], [['ambientes.q1.criterio'], [], 1], String(modo));
   }
 });
 

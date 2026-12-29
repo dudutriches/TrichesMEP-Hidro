@@ -360,7 +360,7 @@ export function somarAmbientes(estudo) {
     if (!a.revisado) { falhar(`ambientes.${linha.id}`, `Revise o ambiente ${nome} antes de aplicar.`); continue; }
     if (a.uso === 'dormitorio') {
       if (!dormitoriosValidos(a)) { falhar(`ambientes.${linha.id}.dormitorios`, `Informe a quantidade de dormitórios de ${nome}${Number.isInteger(a.dormitorios ?? 0) ? '' : ', em número inteiro'}.`); continue; }
-      if (faltaCriterioDoDormitorio(estudo, a)) { falhar(`ambientes.${linha.id}.criterio`, `Escolha o critério de ${nome}.`); continue; }
+      if (faltaCriterioDoDormitorio(estudo, a)) falhar(`ambientes.${linha.id}.criterio`, `Escolha o critério de ${nome}.`);
       const criterio = criterioDoDormitorio(a);
       if (criterio !== null) {
         // Uma parcela por origem e critério: é o que deixa o cálculo escolher uma única origem depois.
