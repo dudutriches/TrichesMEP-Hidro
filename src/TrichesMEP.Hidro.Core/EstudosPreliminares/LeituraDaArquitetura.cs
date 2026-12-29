@@ -9,9 +9,10 @@ using Newtonsoft.Json.Linq;
 namespace TrichesMEP.Hidro.Core.EstudosPreliminares
 {
     /// <summary>
-    /// Regras da leitura de arquitetura dos Estudos Preliminares que não dependem do Revit: o nome de uma propriedade, a
-    /// área escrita em texto e a sua natureza, a identidade IFC de um objeto e quando um Room e a sua representação IFC são
-    /// o mesmo ambiente. O coletor do add-in (Revit/ColetorEstudosPreliminares.cs) lê o modelo e decide com estas regras.
+    /// Regras da leitura de arquitetura dos Estudos Preliminares que não dependem do Revit: o nome de uma propriedade, o
+    /// nome, o número e o pavimento de um ambiente IFC, a área escrita em texto e a sua natureza, a identidade IFC de um
+    /// objeto e quando um Room e a sua representação IFC são o mesmo ambiente. O coletor do add-in
+    /// (Revit/ColetorEstudosPreliminares.cs) lê o modelo e decide com estas regras.
     /// </summary>
     public static class LeituraDaArquitetura
     {
@@ -46,6 +47,10 @@ namespace TrichesMEP.Hidro.Core.EstudosPreliminares
         private static readonly string[] NomesDeAreaLiquida = { "netfloorarea", "netarea", "arealiquida", "areautil" };
         private static readonly string[] NomesDeAreaBruta = { "grossfloorarea", "grossarea", "areabruta" };
         private static readonly string[] NomesDeAreaSemNatureza = { "area", "floorarea", "areaofspace" };
+        // O vínculo IFC de fábrica do Revit 2023 escreve o conjunto depois do nome. O conjunto pode ter parêntese, como em
+        // "Área(Tabela da área (Área construída))".
+        private static readonly Regex ConjuntoNoFim = new Regex(@"\((?:[^()]|\([^()]*\))*\)\s*$", RegexOptions.CultureInvariant);
+        private const string SufixoDoTipo = "type";
         // O que precisa coincidir, e estar preenchido, para um Room e uma representação IFC serem o mesmo ambiente.
         private static readonly string[] LeiturasConciliadas = { "nome", "numero", "nivel", "unidade", "faseId", "opcaoId" };
         private static readonly string[] OrigensConciliadas = { "projetoId", "fonteId" };
@@ -61,13 +66,89 @@ namespace TrichesMEP.Hidro.Core.EstudosPreliminares
         /// <summary>A última parte do nome comparável: "Pset_SpaceCommon.NetFloorArea" vira "netfloorarea".</summary>
         public static string UltimoNome(string nome) => Chave(nome).Split('.').Last();
 
-        /// <summary>A natureza da área que a propriedade guarda, pelo nome dela, ou null se ela não for uma área.</summary>
-        public static string NaturezaDaArea(string nomeDaPropriedade)
+        /// <summary>O mesmo que <see cref="UltimoNome"/>, sem o conjunto do fim: "Nível(Restrições)" vira "nivel".</summary>
+        private static string UltimoNomeSemConjunto(string nome) => UltimoNome(ConjuntoNoFim.Replace(nome ?? "", ""));
+
+        /// <summary>
+        /// Das propriedades de um objeto, as que dizem um campo, pelos nomes comparáveis que ele pode ter. O nome inteiro ganha;
+        /// só se nenhuma o tiver, vale o nome sem o conjunto do fim, como em "Nível(Restrições)". As que voltam são do mesmo
+        /// grau: só elas disputam o valor.
+        /// </summary>
+        public static IReadOnlyList<T> PropriedadesDoCampo<T>(IReadOnlyCollection<T> propriedades, Func<T, string> nome, params string[] nomesDoCampo)
         {
-            string chave = UltimoNome(nomeDaPropriedade);
-            if (NomesDeAreaLiquida.Contains(chave)) return AreaLiquida;
-            if (NomesDeAreaBruta.Contains(chave)) return AreaBruta;
-            return NomesDeAreaSemNatureza.Contains(chave) ? AreaSemNatureza : null;
+            var peloNomeInteiro = propriedades.Where(p => nomesDoCampo.Contains(UltimoNome(nome(p)))).ToList();
+            return peloNomeInteiro.Count > 0 ? peloNomeInteiro
+                : propriedades.Where(p => nomesDoCampo.Contains(UltimoNomeSemConjunto(nome(p)))).ToList();
+        }
+
+        // Ambiente IFC. Pela norma, o Name de IfcSpace é o nome único ou o número da planta, e o LongName, o nome completo de
+        // quem tem número. O importador do Revit grava o Name em IfcName, o LongName em LongNameOverride e o Name de quem contém
+        // o ambiente em IfcDecomposes. Em cada campo, só a falta do dado passa para o grau seguinte; o conflito fica pendente.
+
+        /// <summary>O nome do ambiente IFC, pelas suas propriedades: o nome longo ou, sem ele, o Name. Null sem nenhum ou em conflito.</summary>
+        public static string NomeDoAmbienteIfc(IReadOnlyCollection<(string Nome, string Valor)> propriedades, JArray pendencias)
+        {
+            var valores = NomesLongos(propriedades);
+            if (valores.Count == 0) valores = ValoresDoCampo(propriedades, "name", "ifcname", "nome");
+            return ValorUnico(valores, "nome IFC", pendencias);
+        }
+
+        /// <summary>
+        /// O número do ambiente IFC, pelas suas propriedades: a chamada número ou, sem ela, o Name, se houver nome longo diferente
+        /// dele; de outro modo, o Name pode ser o nome. "Reference" não conta: é a referência do tipo de ambiente.
+        /// </summary>
+        public static string NumeroDoAmbienteIfc(IReadOnlyCollection<(string Nome, string Valor)> propriedades, JArray pendencias)
+        {
+            var valores = ValoresDoCampo(propriedades, "number", "ifcnumber", "roomnumber", "numero");
+            var longos = NomesLongos(propriedades);
+            if (valores.Count == 0 && longos.Count > 0) valores = ValoresDoCampo(propriedades, "ifcname").Except(longos).ToList();
+            return ValorUnico(valores, "número IFC", pendencias);
+        }
+
+        /// <summary>
+        /// O pavimento do ambiente IFC, pelas suas propriedades: a de nível ou, sem ela, o nome de quem contém o ambiente, se for o
+        /// de um nível do documento. O ambiente também pode fazer parte de outro, como um apartamento, ou do edifício.
+        /// </summary>
+        public static string PavimentoDoAmbienteIfc(IReadOnlyCollection<(string Nome, string Valor)> propriedades, IReadOnlyCollection<string> niveis, JArray pendencias)
+        {
+            var valores = ValoresDoCampo(propriedades, "storey", "buildingstorey", "ifcbuildingstorey", "level", "nivel", "pavimento");
+            // Pelo nome comparável: o importador troca, no nome do nível, os sinais que o Revit recusa, como "|" por "/".
+            if (valores.Count == 0) valores = ValoresDoCampo(propriedades, "ifcdecomposes").Where(v => niveis.Select(Chave).Contains(Chave(v))).ToList();
+            return ValorUnico(valores, "pavimento IFC", pendencias);
+        }
+
+        private static List<string> NomesLongos(IReadOnlyCollection<(string Nome, string Valor)> propriedades) =>
+            ValoresDoCampo(propriedades, "longnameoverride", "longname");
+
+        // Propriedade em branco não conta: vazia, a de nome inteiro esconderia a que tem o valor.
+        private static List<string> ValoresDoCampo(IReadOnlyCollection<(string Nome, string Valor)> propriedades, params string[] nomesDoCampo) =>
+            PropriedadesDoCampo(propriedades.Where(p => !string.IsNullOrWhiteSpace(p.Valor)).ToList(), p => p.Nome, nomesDoCampo)
+                .Select(p => p.Valor.Trim()).ToList();
+
+        /// <summary>O único valor lido de um campo, sem contar os em branco. Com valores diferentes, null e a pendência de escolher.</summary>
+        public static string ValorUnico(IEnumerable<string> valores, string campo, JArray pendencias)
+        {
+            var distintos = valores.Select(v => v?.Trim()).Where(v => !string.IsNullOrEmpty(v)).Distinct(StringComparer.Ordinal).ToList();
+            if (distintos.Count > 1) { pendencias.Add("Valores conflitantes de " + campo + " entre propriedades/instância/tipo; escolha manualmente."); return null; }
+            return distintos.FirstOrDefault();
+        }
+
+        /// <summary>
+        /// A natureza da área que a propriedade guarda, pelo nome dela, ou null se ela não for uma área. Vale o nome inteiro,
+        /// como "Área (líquida)"; se ele não for de área, vale sem o conjunto do fim, como em "NetFloorArea(BaseQuantities)".
+        /// </summary>
+        public static string NaturezaDaArea(string nomeDaPropriedade) =>
+            NaturezaDaChave(UltimoNome(nomeDaPropriedade)) ?? NaturezaDaChave(UltimoNomeSemConjunto(nomeDaPropriedade));
+
+        private static string NaturezaDaChave(string chave)
+        {
+            // Lida do tipo do elemento, a propriedade com o conjunto na frente ganha " Type" no fim. "Area Type" fica de fora:
+            // é a propriedade do Revit que diz o tipo da área.
+            string nome = chave.EndsWith(SufixoDoTipo, StringComparison.Ordinal) && chave != "area" + SufixoDoTipo
+                ? chave.Substring(0, chave.Length - SufixoDoTipo.Length) : chave;
+            if (NomesDeAreaLiquida.Contains(nome)) return AreaLiquida;
+            if (NomesDeAreaBruta.Contains(nome)) return AreaBruta;
+            return NomesDeAreaSemNatureza.Contains(nome) ? AreaSemNatureza : null;
         }
 
         /// <summary>

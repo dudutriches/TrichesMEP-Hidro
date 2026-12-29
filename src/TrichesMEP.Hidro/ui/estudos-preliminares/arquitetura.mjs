@@ -3,28 +3,71 @@
 // a revisão ainda deve antes de o estudo fechar. Dados lidos e dados adotados permanecem separados; aplicar e
 // consolidar são ações explícitas.
 import { ocupacoes, CRITERIO_PERSONALIZADO, CRITERIO_RESIDENCIAL } from './catalogo.mjs';
-import { completarEstudo, completarAmbiente, copiar, adocaoVazia, contagemZerada, parcelaImportada,
-  numeroNaoNegativo, textoOuObjeto, FAIXAS_DE_UNIDADE } from './documento.mjs';
+import { completarEstudo, completarAmbiente, copiar, adocaoVazia, contagemZerada, parcelaImportada, calculaPelasParcelas,
+  numeroNaoNegativo, textoOuObjeto, mensagemDaPendencia, FAIXAS_DE_UNIDADE } from './documento.mjs';
 import { semAcentos } from './rotulos.mjs';
 
-/** @import { Adocao, Ambiente, AmbienteLido, Aviso, Coeficientes, Estudo, EstudoCompleto, Parcela, Pendencia, Previa } from './documento.mjs' */
+/** @import { Adocao, Ambiente, AmbienteLido, Aviso, Coeficientes, Estudo, EstudoCompleto, Leitura, Parcela, Pendencia, Previa } from './documento.mjs' */
 
 // ---------- O que uma linha revisada significa ----------
 
 const criteriosPorArea = new Set(ocupacoes.filter(regra => regra.baseLabel === 'm² de área').map(regra => regra.id));
+const criteriosDeDormitorio = new Set(ocupacoes.filter(regra => regra.dorm).map(regra => regra.id));
 
-/** @param {Ambiente} linha O nome lido ou, sem nome, a identidade. */
-export const nomeDaLinha = linha => linha.lido.nome || linha.id;
+/** @param {Ambiente} ambiente Nome e número lidos, sem repetir o número que já encerra o nome, como em "Dormitório 101". */
+export function tituloDoAmbiente({ id, lido }) {
+  // O C# não confere os campos do estudo aberto: o número pode não ser texto.
+  const nome = String(lido.nome ?? '').trim(), numero = String(lido.numero ?? '').trim();
+  if (!nome || !numero) return nome || numero || id;
+  const encerra = nome.endsWith(numero) && !/[\p{L}\p{N}]$/u.test(nome.slice(0, -numero.length));
+  return encerra ? nome : `${nome} ${numero}`;
+}
+
+/** @param {string[]} nomes */
+function repetidosEm(nomes) {
+  const ordenados = [...nomes].sort();
+  return new Set(ordenados.filter((nome, i) => nome === ordenados[i - 1]));
+}
+
+/**
+ * O ambiente como as mensagens o chamam. A pendência não leva à linha da tabela: quando nome e número se repetem no
+ * estudo, o pavimento vai junto; se ele também se repete, vai o elemento.
+ * @param {Ambiente[]} ambientes Todos os do estudo: a tabela mostra também os que não contam.
+ */
+export function nomesNasMensagens(ambientes) {
+  const titulosRepetidos = repetidosEm(ambientes.map(tituloDoAmbiente));
+  /** @param {Ambiente} linha */
+  const pavimento = linha => titulosRepetidos.has(tituloDoAmbiente(linha)) ? String(linha.lido.nivel ?? '').trim() : '';
+  /** @param {Ambiente} linha */
+  const lugar = linha => `${tituloDoAmbiente(linha)}|${pavimento(linha)}`;
+  const lugaresRepetidos = repetidosEm(ambientes.map(lugar));
+  /** @param {Ambiente} linha */
+  return linha => {
+    const { elementoId } = linha.origem;
+    const complementos = [pavimento(linha), elementoId && lugaresRepetidos.has(lugar(linha)) ? `elemento ${elementoId}` : ''].filter(Boolean);
+    return `${tituloDoAmbiente(linha)}${complementos.length ? ` (${complementos.join(', ')})` : ''}`;
+  };
+}
+
+/**
+ * A pendência que sai da linha leva o ambiente na frente. Na tabela, o nome dele já está em cima.
+ * @param {string} nome
+ * @param {string | Pendencia} pendencia
+ */
+export const mensagemComAmbiente = (nome, pendencia) => `${nome}: ${mensagemDaPendencia(pendencia)}`;
+
 /** @param {Ambiente} linha Só entram nas contas linhas incluídas e sem a classificação "ignorar". */
 export const linhaConta = linha => Boolean(linha.adotado.incluir) && linha.adotado.uso !== 'ignorar';
-/** @param {Adocao} adotado */
-export const criterioDoDormitorio = adotado => adotado.criterio || CRITERIO_RESIDENCIAL;
+/** @param {Adocao} adotado Sem critério, vale o residencial. O de outra ocupação, que o estudo salvo pode trazer, não vale: null pede a escolha. */
+export const criterioDoDormitorio = ({ criterio }) => !criterio ? CRITERIO_RESIDENCIAL : criteriosDeDormitorio.has(criterio) ? criterio : null;
+/** @param {EstudoCompleto} estudo @param {Adocao} adotado Só a população de água usa o critério, e a manual não olha os ambientes. */
+const faltaCriterioDoDormitorio = (estudo, adotado) => estudo.populacao.modo !== 'manual' && criterioDoDormitorio(adotado) === null;
 /** @param {Adocao} adotado @returns {adotado is Adocao & { dormitorios: number }} */
 export const dormitoriosValidos = adotado => adotado.dormitorios !== null && Number.isSafeInteger(adotado.dormitorios) && adotado.dormitorios >= 0;
 /** @param {Adocao} adotado */
 export const unidadeInformada = adotado => String(adotado.unidadeId ?? '').trim();
-/** @param {Adocao} adotado Em critérios por área, a quantidade não digitada é a área adotada. */
-export const quantidadeDaOcupacao = adotado => adotado.quantidade ?? (criteriosPorArea.has(adotado.criterio ?? '') ? adotado.areaM2 : null);
+/** @param {Adocao} adotado Em critérios por área, a quantidade não digitada é a área adotada. Sem critério escolhido, ela ainda pode ser. */
+export const quantidadeDaOcupacao = adotado => adotado.quantidade ?? (!adotado.criterio || criteriosPorArea.has(adotado.criterio) ? adotado.areaM2 : null);
 /** Complemento de consumo que recebe a área de cada uso. */
 export const COMPLEMENTO_DO_USO = /** @type {const} */ ({ areaComum: 'areasComunsM2', loja: 'lojasM2' });
 /** @param {Adocao['uso']} uso @returns {uso is keyof typeof COMPLEMENTO_DO_USO} */
@@ -35,17 +78,18 @@ export const usoComplementar = uso => uso != null && Object.hasOwn(COMPLEMENTO_D
  * A consolidação aproveita a primeira ocorrência e recusa as seguintes; a estimativa e o cálculo pela origem
  * selecionada não aproveitam nenhuma. As duas políticas são anteriores a este módulo e só diferem em estudo que já
  * tem a pendência do GUID; igualá-las muda os números desse estudo.
- * @param {Ambiente[]} linhasQueContam
+ * @template {AmbienteLido} T
+ * @param {T[]} linhasQueContam
  */
 export function identidadesRepetidas(linhasQueContam) {
-  /** @type {Map<string, Ambiente>} */
+  /** @type {Map<string, T>} */
   const primeira = new Map();
-  /** @type {Set<Ambiente>} */
+  /** @type {Set<T>} */
   const todas = new Set();
-  /** @type {Set<Ambiente>} */
+  /** @type {Set<T>} */
   const depoisDaPrimeira = new Set();
   for (const linha of linhasQueContam) {
-    if (!linha.origem.ifcGuid) continue;
+    if (!linha.origem?.ifcGuid) continue;
     const identidade = `${linha.origem.fonteId}|${linha.origem.ifcGuid}`;
     const original = primeira.get(identidade);
     if (!original) { primeira.set(identidade, linha); continue; }
@@ -63,8 +107,25 @@ export function identidadesRepetidas(linhasQueContam) {
  */
 export function ambientesDaOrigem(ambientes, fonteId) {
   const linhas = ambientes.filter(linha => linha.origem.fonteId === fonteId && linhaConta(linha));
-  return { linhas, repetidas: identidadesRepetidas(linhas).todas };
+  return { linhas, repetidas: identidadesRepetidas(linhas).todas, nomeDe: nomesNasMensagens(ambientes) };
 }
+
+/**
+ * A conta pelo modelo é de uma origem por vez: diz qual é e quais das lidas ficam de fora.
+ * @param {EstudoCompleto['coleta']} coleta
+ * @param {string} conta
+ * @param {string} foraDe
+ */
+export function origemUnica({ fontes, fonteSelecionadaId }, conta, foraDe) {
+  if (!fonteSelecionadaId || fontes.length < 2) return null;
+  const usada = fontes.find(f => f.id === fonteSelecionadaId)?.nome ?? 'a origem selecionada';
+  const guardadas = fontes.filter(f => f.id !== fonteSelecionadaId).map(f => f.nome ?? f.id);
+  return `${conta} usa só ${usada}. Ficam guardadas, fora ${foraDe}: ${guardadas.join(', ')}.`;
+}
+
+/** @param {EstudoCompleto} estudo Só com a base da população no modelo. */
+export const avisoDeOrigemUnica = ({ populacao, coleta }) =>
+  populacao.modo === 'modelo' ? origemUnica(coleta, 'O cálculo', 'da população, do consumo e dos resíduos') : null;
 
 /** @param {Iterable<[string, number]>} dormitoriosPorUnidade Fora das faixas, a adoção é manual. */
 export function contarUnidades(dormitoriosPorUnidade) {
@@ -98,59 +159,122 @@ function conferirPrevia(previa) {
 /** Naturezas da área lida que se adotam sem confirmação: a líquida e a do Room (LeituraDaArquitetura, no C#). */
 export const AREAS_CONFIAVEIS = ['liquida', 'ambiente_revit'];
 
+// O nome tem de começar pelo do quarto: "Banho Suíte" e "Varanda Quarto 2" só o citam. Na frente cabe só o número, como em
+// "1º Dormitório" e "01 - Quarto", ou "Master". O segundo "s" é o de "semissuíte".
+// shortcut: "Suíte 1 - Closet" também passa; quem revisa a linha corrige, até a leitura trazer outro sinal do uso.
+const NOME_DE_DORMITORIO = /^(?:\d+[ºª°oa]?[\s.–-]+)?(?:master\s+)?(?:(?:demi|semi)[\s-]*s?)?(?:dormitorio|dorm|quarto|suite)\b/;
+
 // Da leitura só se adota sozinho o que é seguro: o nome sugere dormitório, e a área vale quando é líquida ou de Room.
+/** @param {Leitura} lido @returns {Pick<Adocao, 'uso' | 'areaM2' | 'dormitorios' | 'unidadeId'>} */
+function propostaDaLeitura(lido) {
+  const dormitorio = NOME_DE_DORMITORIO.test(semAcentos(lido.nome).trim());
+  const areaConfiavel = AREAS_CONFIAVEIS.includes(lido.area?.natureza ?? '');
+  return { uso: dormitorio ? 'dormitorio' : null, areaM2: areaConfiavel ? lido.area?.valorM2 ?? null : null,
+    dormitorios: dormitorio ? 1 : null, unidadeId: lido.unidade ?? null };
+}
+
 /** @param {AmbienteLido} lida */
 function adotarLinhaLida(lida) {
-  const linha = copiar(lida), lido = linha.lido ?? {};
-  const dormitorio = /\b(dormitorio|quarto|suite)\b/.test(semAcentos(lido.nome));
-  const areaConfiavel = AREAS_CONFIAVEIS.includes(lido.area?.natureza ?? '');
-  linha.adotado = { ...adocaoVazia(), incluir: linha.adotado?.incluir !== false, uso: dormitorio ? 'dormitorio' : null,
-    areaM2: areaConfiavel ? lido.area?.valorM2 ?? null : null, dormitorios: dormitorio ? 1 : null, unidadeId: lido.unidade ?? null };
+  const linha = copiar(lida);
+  linha.adotado = { ...adocaoVazia(), incluir: linha.adotado?.incluir !== false, ...propostaDaLeitura(linha.lido ?? {}) };
   return linha;
 }
 
-/** @param {Previa} previa Linhas que entrariam no estudo sem correções, já com a adoção inicial. */
-export function linhasDaPrevia(previa) {
-  conferirPrevia(previa);
-  return previa.ambientes.map(lida => completarAmbiente(adotarLinhaLida(lida)));
+/**
+ * A adoção de um ambiente que não mudou no modelo. O campo que ainda está como a leitura anterior o propôs recebe o que
+ * a nova propõe de diferente; o que o projetista mudou fica, e nada lido antes se apaga.
+ * @param {Ambiente} anterior
+ * @param {Leitura} lido
+ */
+function conservarAdocao({ adotado: anterior, lido: lidoAntes }, lido) {
+  const adotado = copiar(anterior), antes = propostaDaLeitura(lidoAntes), agora = propostaDaLeitura(lido);
+  /** @param {keyof typeof agora} campo */
+  const acompanha = campo => agora[campo] !== null && agora[campo] !== antes[campo] && adotado[campo] === antes[campo];
+  if (acompanha('areaM2')) adotado.areaM2 = agora.areaM2;
+  if (acompanha('unidadeId')) adotado.unidadeId = agora.unidadeId;
+  // Área e unidade são dados do modelo; o uso pelo nome é só um palpite, e quem revisou a linha não o viu.
+  if (acompanha('uso')) {
+    adotado.uso = agora.uso;
+    adotado.dormitorios ??= agora.dormitorios;
+    adotado.revisado = false;
+  }
+  return adotado;
 }
 
-// Qualquer diferença no que foi lido conta como origem alterada, inclusive de formato: a comparação é do registro inteiro.
+/**
+ * A linha que não mudou no modelo conserva a adoção. Se só mudou a duplicidade, reavalie a inclusão e peça nova revisão
+ * sem perder área, uso ou outras escolhas do projetista.
+ * @param {EstudoCompleto} estudo
+ * @param {Previa} previa
+ */
+export function linhasDaPrevia(estudo, previa) {
+  conferirPrevia(previa);
+  return adotarLinhas(previa, compararComPrevia(estudo, previa));
+}
+
+/** @param {Previa} previa @param {ReturnType<typeof compararComPrevia>} comparacao */
+function adotarLinhas(previa, { porId, conflitosAlterados }) {
+  return previa.ambientes.map(lida => {
+    const linha = completarAmbiente(adotarLinhaLida(lida)), anterior = porId.get(linha.id);
+    if (!anterior || !mesmoNoModelo(anterior, linha)) return linha;
+    const adotado = conservarAdocao(anterior, linha.lido);
+    if (conflitosAlterados.has(linha.id)) {
+      adotado.incluir = linha.adotado.incluir && !adotado.exclusaoManual;
+      adotado.revisado = false;
+    }
+    return { ...linha, adotado };
+  });
+}
+
+// O ambiente mudou se mudou o que o modelo guarda dele. Nome, número, pavimento, área e unidade são deduzidos dos
+// parâmetros e mudam também com a versão do plugin e com o parâmetro de unidade escolhido. Sem parâmetros, vale tudo o que foi lido.
+/** @param {Leitura} [lido] */
+const dadosDoModelo = lido => JSON.stringify(lido?.parametros ? [lido.parametros, lido.faseId, lido.opcaoId] : lido);
 /** @param {Ambiente} a @param {AmbienteLido} b */
-const mesmoLido = (a, b) => JSON.stringify(a.lido) === JSON.stringify(b.lido);
+const mesmoNoModelo = (a, b) => dadosDoModelo(a.lido) === dadosDoModelo(b.lido);
 
 /** @param {EstudoCompleto} estudo @param {Previa} previa */
 export function compararComPrevia(estudo, previa) {
   const lidas = previa.ambientes ?? [], origens = new Set((previa.fontes ?? []).map(f => f.id));
   const anteriores = estudo.ambientes.filter(a => origens.has(a.origem.fonteId));
   const porId = new Map(anteriores.map(a => [a.id, a])), idsLidos = new Set(lidas.map(a => a.id));
+  // O coletor exclui todas as ocorrências conflitantes sem mudar "lido". Compare inclusive as excluídas.
+  const antes = identidadesRepetidas(anteriores).todas, agora = identidadesRepetidas(lidas).todas;
+  const conflitosAlterados = new Set(lidas.filter(a => {
+    const anterior = porId.get(a.id);
+    return anterior && antes.has(anterior) !== agora.has(a);
+  }).map(a => a.id));
   const novos = lidas.filter(a => !porId.has(a.id)).length;
   const alterados = lidas.filter(a => {
     const anterior = porId.get(a.id);
-    return anterior && !mesmoLido(anterior, a);
+    return anterior && (conflitosAlterados.has(a.id) || !mesmoNoModelo(anterior, a));
   }).length;
   const retirados = anteriores.filter(a => !idsLidos.has(a.id)).length;
-  return { origens, anteriores, porId, novos, alterados, retirados, iguais: novos + alterados + retirados === 0 };
+  const avisoDeConflito = conflitosAlterados.size
+    ? 'A duplicidade de GUID IFC mudou. Confira a inclusão dos ambientes afetados e revise os que devem entrar no cálculo.'
+    : '';
+  return { origens, porId, novos, alterados, retirados, conflitosAlterados, avisoDeConflito };
 }
 
 /**
- * Releitura igual preserva as correções. Mudanças exigem autorização.
+ * Alterações na leitura, mudanças de conflito de GUID e retiradas pedem autorização.
  * @param {Estudo} estudo
  * @param {Previa} previa
  */
 export function aplicarPrevia(estudo, previa, substituirCorrecoes = false) {
   conferirPrevia(previa);
   const novo = completarEstudo(estudo);
-  const { origens, anteriores, porId, iguais } = compararComPrevia(novo, previa);
-  if (!iguais && anteriores.length && !substituirCorrecoes)
-    throw new PreviaRecusada('A origem mudou. Confirme a substituição dos dados importados e das correções antes de aplicar.');
+  const comparacao = compararComPrevia(novo, previa);
+  const { origens, alterados, retirados, avisoDeConflito } = comparacao;
+  if (alterados + retirados > 0 && !substituirCorrecoes) {
+    const motivo = avisoDeConflito ? `${avisoDeConflito} Confira os ambientes alterados (${alterados}) e os retirados (${retirados}).`
+      : `A origem mudou: perdem as correções os ambientes alterados (${alterados}) e os retirados (${retirados}).`;
+    throw new PreviaRecusada(`${motivo} Marque “Autorizar substituir correções adotadas” para aplicar.`);
+  }
 
   // Quem marca as origens a reler é o C#, ao abrir o arquivo; aqui só sai da lista o que acabou de ser relido.
   const desatualizadas = novo.coleta.fontesDesatualizadas.filter(id => !origens.has(id));
-  const importadas = linhasDaPrevia(previa).map(linha => {
-    const anterior = porId.get(linha.id);
-    return iguais && anterior ? { ...linha, adotado: copiar(anterior.adotado) } : linha;
-  });
+  const importadas = adotarLinhas(previa, comparacao);
   // Cada aviso guarda as origens da leitura que o gerou e sai quando todas elas são relidas; o gravado antes desse
   // registro conta como de todas as origens que o estudo tinha.
   const todas = novo.coleta.fontes.map(f => f.id), lidas = [...origens].filter(id => typeof id === 'string');
@@ -196,6 +320,12 @@ export function editarAdocao(estudo, indice, chave, valor) {
   adotado.revisado = false;
   exigirReconsolidacao(estudo, 'Ambientes editados. Revise e consolide os dados novamente.');
   adotado[chave] = valor;
+  if (chave === 'incluir') {
+    if (adotado.incluir) delete adotado.exclusaoManual;
+    else adotado.exclusaoManual = true;
+  }
+  // O dormitório só tem os critérios por dormitório: o que veio de outra ocupação não vale, e a tela não o mostraria.
+  if (chave === 'uso' && valor === 'dormitorio' && criterioDoDormitorio(adotado) === null) delete adotado.criterio;
 }
 
 /** @param {EstudoCompleto} estudo @param {string} justificativa */
@@ -206,12 +336,11 @@ export function justificarLeitura(estudo, justificativa) {
 }
 
 /**
- * Transforma as linhas revisadas de todas as origens em parcelas de população, complementos de consumo e contagem
- * de unidades guardados no estudo, e registra em coleta.pendencias o que impede a conclusão.
- * @param {Estudo} estudo
+ * O que as linhas revisadas de todas as origens somam agora (parcelas de população, complementos de consumo e contagem
+ * de unidades) e o que falta às que não entram.
+ * @param {EstudoCompleto} estudo
  */
-export function consolidarAmbientes(estudo) {
-  const novo = completarEstudo(estudo);
+export function somarAmbientes(estudo) {
   /** @type {Pendencia[]} */
   const pendencias = [];
   /** @type {Parcela[]} */
@@ -221,27 +350,30 @@ export function consolidarAmbientes(estudo) {
   /** @type {Map<string, { nome: string, dormitorios: number }>} */
   const dormitoriosPorUnidade = new Map();
   const complementos = { areasComunsM2: 0, lojasM2: 0 };
-  const residuosAdotados = numeroNaoNegativo(novo.residuos.populacao) && String(novo.residuos.justificativaPopulacao ?? '').trim().length > 0;
+  const residuosAdotados = numeroNaoNegativo(estudo.residuos.populacao) && String(estudo.residuos.justificativaPopulacao ?? '').trim().length > 0;
   /** @param {string} campo @param {string} mensagem */
   const falhar = (campo, mensagem) => pendencias.push({ campo, mensagem });
-  const contam = novo.ambientes.filter(linhaConta), repetidas = identidadesRepetidas(contam).depoisDaPrimeira;
+  const contam = estudo.ambientes.filter(linhaConta), repetidas = identidadesRepetidas(contam).depoisDaPrimeira, nomeDe = nomesNasMensagens(estudo.ambientes);
   for (const linha of contam) {
-    const a = linha.adotado, nome = nomeDaLinha(linha), fonteId = linha.origem.fonteId;
-    if (repetidas.has(linha)) { falhar(`ambientes.${linha.id}.ifcGuid`, 'GUID IFC duplicado na mesma instância. Exclua a representação equivalente ou resolva a identidade antes de consolidar.'); continue; }
+    const a = linha.adotado, nome = nomeDe(linha), fonteId = linha.origem.fonteId;
+    if (repetidas.has(linha)) { falhar(`ambientes.${linha.id}.ifcGuid`, `GUID IFC de ${nome} duplicado na mesma instância. Exclua a representação equivalente ou resolva a identidade antes de consolidar.`); continue; }
     if (!a.revisado) { falhar(`ambientes.${linha.id}`, `Revise o ambiente ${nome} antes de aplicar.`); continue; }
     if (a.uso === 'dormitorio') {
-      if (!dormitoriosValidos(a)) { falhar(`ambientes.${linha.id}.dormitorios`, `Informe a quantidade de dormitórios de ${nome}.`); continue; }
-      // Uma parcela por origem e critério: é o que deixa o cálculo escolher uma única origem depois.
+      if (!dormitoriosValidos(a)) { falhar(`ambientes.${linha.id}.dormitorios`, `Informe a quantidade de dormitórios de ${nome}${Number.isInteger(a.dormitorios ?? 0) ? '' : ', em número inteiro'}.`); continue; }
+      if (faltaCriterioDoDormitorio(estudo, a)) falhar(`ambientes.${linha.id}.criterio`, `Escolha o critério de ${nome}.`);
       const criterio = criterioDoDormitorio(a);
-      const coeficientes = criterio === CRITERIO_PERSONALIZADO ? { perBed: a.perBed ?? null, perCap: a.perCap ?? null } : {};
-      const chave = JSON.stringify([fonteId ?? '', criterio, ...Object.values(coeficientes)]);
-      let grupo = gruposDeDormitorios.get(chave);
-      if (!grupo) {
-        grupo = { criterio, quantidade: 0, origemIds: [], ...coeficientes };
-        gruposDeDormitorios.set(chave, grupo);
+      if (criterio !== null) {
+        // Uma parcela por origem e critério: é o que deixa o cálculo escolher uma única origem depois.
+        const coeficientes = criterio === CRITERIO_PERSONALIZADO ? { perBed: a.perBed ?? null, perCap: a.perCap ?? null } : {};
+        const chave = JSON.stringify([fonteId ?? '', criterio, ...Object.values(coeficientes)]);
+        let grupo = gruposDeDormitorios.get(chave);
+        if (!grupo) {
+          grupo = { criterio, quantidade: 0, origemIds: [], ...coeficientes };
+          gruposDeDormitorios.set(chave, grupo);
+        }
+        grupo.quantidade += a.dormitorios;
+        grupo.origemIds.push(linha.id);
       }
-      grupo.quantidade += a.dormitorios;
-      grupo.origemIds.push(linha.id);
       if (a.dormitorios > 0) {
         const idUnidade = unidadeInformada(a);
         if (!idUnidade) {
@@ -257,8 +389,9 @@ export function consolidarAmbientes(estudo) {
       else complementos[COMPLEMENTO_DO_USO[a.uso]] += a.areaM2;
     } else if (a.uso === 'ocupacao') {
       const quantidade = quantidadeDaOcupacao(a);
-      if (!a.criterio || !numeroNaoNegativo(quantidade)) falhar(`ambientes.${linha.id}.quantidade`, `Escolha o critério e a quantidade adotada de ${nome}.`);
-      else ocupacoesDoModelo.push({ id: `modelo-${linha.id}`, descricao: nome, criterio: a.criterio, quantidade, repeticoes: 1, origemIds: [linha.id],
+      if (!numeroNaoNegativo(quantidade)) falhar(`ambientes.${linha.id}.quantidade`, `${a.criterio ? 'Informe' : 'Escolha o critério e'} a quantidade adotada de ${nome}.`);
+      else if (!a.criterio) falhar(`ambientes.${linha.id}.criterio`, `Escolha o critério de ${nome}.`);
+      else ocupacoesDoModelo.push({ id: `modelo-${linha.id}`, descricao: tituloDoAmbiente(linha), criterio: a.criterio, quantidade, repeticoes: 1, origemIds: [linha.id],
         ...(a.perBed != null ? { perBed: a.perBed } : {}), ...(a.perCap != null ? { perCap: a.perCap } : {}) });
     } else falhar(`ambientes.${linha.id}.uso`, `Classifique o uso de ${nome} ou exclua essa linha.`);
   }
@@ -266,19 +399,29 @@ export function consolidarAmbientes(estudo) {
     ({ id: `modelo-dormitorios-${encodeURIComponent(chave)}`, descricao: 'Dormitórios do modelo', ...grupo, repeticoes: 1 }));
   const contagem = contarUnidades([...dormitoriosPorUnidade.values()].map(soma => [soma.nome, soma.dormitorios]));
   if (!residuosAdotados) for (const mensagem of contagem.foraDaFaixa) falhar('residuos.populacao', mensagem);
+  return { parcelas: [...ocupacoesDoModelo, ...dormitoriosDoModelo], complementos, unidades: contagem.unidades, pendencias };
+}
 
-  novo.populacao.parcelas = [...novo.populacao.parcelas.filter(p => !parcelaImportada(p)), ...ocupacoesDoModelo, ...dormitoriosDoModelo];
+/**
+ * Guarda no estudo a soma das linhas revisadas e registra em coleta.pendencias o que impede a conclusão.
+ * @param {Estudo} estudo
+ */
+export function consolidarAmbientes(estudo) {
+  const novo = completarEstudo(estudo), { parcelas, complementos, unidades, pendencias } = somarAmbientes(novo);
+  /** @param {string} campo @param {string} mensagem */
+  const falhar = (campo, mensagem) => pendencias.push({ campo, mensagem });
+  novo.populacao.parcelas = [...novo.populacao.parcelas.filter(p => !parcelaImportada(p)), ...parcelas];
   novo.consumo.complementosModelo = complementos;
-  // A contagem adotada só acompanha o modelo enquanto ninguém a editou: diferir da contagem anterior do modelo já é edição.
-  // Faixa ausente do arquivo não é edição: o estudo ainda não tinha contagem.
+  // A contagem adotada só acompanha o modelo enquanto ninguém a editou, e a janela marca quando editam. Sem a marca no
+  // arquivo, diferir da contagem anterior do modelo é edição; faixa ausente não é: o estudo ainda não tinha contagem.
   const anterior = novo.residuos.unidadesModelo;
-  const editada = novo.residuos.unidadesEditadas === true
-    || FAIXAS_DE_UNIDADE.some(k => novo.residuos.unidades[k] !== undefined && novo.residuos.unidades[k] !== anterior[k]);
+  const editada = novo.residuos.unidadesEditadas
+    ?? FAIXAS_DE_UNIDADE.some(k => novo.residuos.unidades[k] !== undefined && novo.residuos.unidades[k] !== anterior[k]);
   novo.residuos.unidadesEditadas = editada;
-  novo.residuos.unidadesModelo = contagem.unidades;
-  if (!editada) novo.residuos.unidades = copiar(contagem.unidades);
+  novo.residuos.unidadesModelo = unidades;
+  if (!editada) novo.residuos.unidades = copiar(unidades);
 
-  if (novo.coleta.fontes.length > 1 && !novo.coleta.ocorrenciasDistintasConfirmadas)
+  if (calculaPelasParcelas(novo) && novo.coleta.fontes.length > 1 && !novo.coleta.ocorrenciasDistintasConfirmadas)
     falhar('coleta.ocorrenciasDistintasConfirmadas', 'Confirme que as instâncias escolhidas representam partes distintas do empreendimento.');
   if (novo.coleta.exigeRecoleta) falhar('coleta.exigeRecoleta', MENSAGEM_RECOLETA);
   if (novo.coleta.avisos.length && (!novo.coleta.leituraParcialConfirmada || !String(novo.coleta.justificativaLeitura ?? '').trim()))
@@ -295,7 +438,7 @@ export function consolidarAmbientes(estudo) {
  * @param {boolean} temParcelaImportada
  */
 export function pendenciasDaArquitetura(estudo, temParcelaImportada) {
-  const { coleta, ambientes } = estudo;
+  const { coleta, ambientes } = estudo, nomeDe = nomesNasMensagens(ambientes);
   /** @type {Pendencia[]} */
   const pendencias = [];
   /** @param {string} campo @param {string} mensagem */
@@ -307,16 +450,18 @@ export function pendenciasDaArquitetura(estudo, temParcelaImportada) {
   if (coleta.exigeRecoleta) falhar('coleta.exigeRecoleta', MENSAGEM_RECOLETA);
   if (coleta.fontes.length) {
     if (!coleta.revalidada) falhar('coleta.revalidada', 'Revalide os dados da arquitetura vinculada.');
-    if (coleta.fontes.length > 1 && !coleta.ocorrenciasDistintasConfirmadas)
+    if (calculaPelasParcelas(estudo) && coleta.fontes.length > 1 && !coleta.ocorrenciasDistintasConfirmadas)
       falhar('coleta.ocorrenciasDistintasConfirmadas', 'Confirme quais origens representam ocorrências distintas.');
   }
-  for (const linha of ambientes) if (linha.adotado.incluir) {
+  for (const linha of ambientes.filter(linhaConta)) {
+    const nome = nomeDe(linha);
     // O que a leitura apontou em cada linha fica na origem. Depois de revisar e consolidar, vale o que
     // coleta.pendencias registra, derivado dos valores adotados.
     if (!linha.adotado.revisado || !coleta.revalidada)
-      pendencias.push(...linha.pendencias.map((p, i) => typeof p === 'string'
-        ? { campo: `ambientes.${linha.id || ''}.diagnostico.${i}`, mensagem: p } : p));
-    if (!linha.adotado.revisado) falhar(`ambientes.${linha.id || ''}.revisado`, 'Revise a ocorrência da arquitetura antes de concluir.');
+      linha.pendencias.forEach((p, i) => falhar(typeof p === 'string' ? `ambientes.${linha.id || ''}.diagnostico.${i}` : p.campo, mensagemComAmbiente(nome, p)));
+    // É o pedido da consolidação: o estudo salvo antes dele existir está consolidado sem a escolha.
+    if (linha.adotado.uso === 'dormitorio' && faltaCriterioDoDormitorio(estudo, linha.adotado)) falhar(`ambientes.${linha.id}.criterio`, `Escolha o critério de ${nome}.`);
+    if (!linha.adotado.revisado) falhar(`ambientes.${linha.id || ''}.revisado`, `Revise o ambiente ${nome} antes de concluir.`);
   }
   return pendencias;
 }

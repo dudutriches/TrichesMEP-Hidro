@@ -1,12 +1,18 @@
 # Compatibilidade da API pública
 
 O verificador compara as DLLs de `Release/net48` com os contratos em `referencia/`.
-A referência preserva as 1.448 entradas do commit `16ede27` e inclui dez adições,
+A referência preserva as 1.448 entradas do commit `16ede27` e inclui 23 adições,
 `ParDeConectores.Medir`, `JanelaWeb.ImprimirMemorialAsync`,
 `EscolhaDePar.ToleranciaDoConectarGraus`, `EscolhaDePar.PerguntaDeGiro`,
-`PlanoJuncaoOrtogonal.MedirInspecaoHorizontal`, `DeclividadeRamal.PodeInformarNaPonta` e quatro de
-`AlternativaSanitaria` sobre a queda que falta. O Analisar Shafts soma 587,
-579 no Core, quatro no Loader e quatro no add-in. As 2.046 linhas
+`PlanoJuncaoOrtogonal.MedirInspecaoHorizontal`, `DeclividadeRamal.PodeInformarNaPonta`, quatro de
+`AlternativaSanitaria` sobre a queda que falta, as classes
+`AcompanhantesDoMovel` (seis linhas) e `Enumeracao` (duas) e cinco de `LeituraDaArquitetura` sobre os campos do
+ambiente (`PropriedadesDoCampo`, `ValorUnico`, `NomeDoAmbienteIfc`, `NumeroDoAmbienteIfc` e
+`PavimentoDoAmbienteIfc`). O Analisar Shafts soma 587,
+579 no Core, quatro no Loader e quatro no add-in. O One Click Modelling soma 29: 28 no Core
+(`EntradaNaPrumada`, `TrechoDaPrumada`, `FaltaDeQueda`, `DestinoSanitario.BocaDeTubo`,
+`GeradorImplantacoes.Gerar` com cancelamento e três de `AlternativaSanitaria`) e
+`ProgressoOperacao.Calcular` no add-in. As 2.088 linhas
 incluem três cabeçalhos de assembly, os quatro métodos de impressão anteriores
 e os dois acessores de `ImprimirPdfEmRetrato`.
 

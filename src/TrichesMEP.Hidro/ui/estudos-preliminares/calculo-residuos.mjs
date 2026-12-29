@@ -4,10 +4,10 @@
 import { tiposComerciais, indicadoresResiduos, indicadoresVidro, fatoresComerciais,
   contentores, pessoasPorUnidade, criteriosDoDeposito } from './catalogo.mjs';
 import { completarEstudo, completarResiduos, copiar, modoEscolhido, chaveDoFluxo, FAIXAS_DE_UNIDADE, FRACOES_COM_COLETA } from './documento.mjs';
-import { ambientesDaOrigem, contarUnidades, unidadeInformada } from './arquitetura.mjs';
+import { ambientesDaOrigem, contarUnidades, origemUnica, unidadeInformada } from './arquitetura.mjs';
 import { numero, validarResultado, erro, retorno, somar, capacidadeNecessaria, menorSobra, conferirCapacidade } from './medidas.mjs';
 import { memoria } from './memoria.mjs';
-import { FRACOES, nomeDaFracaoNoCalculo } from './rotulos.mjs';
+import { CAMPOS, FRACOES, campoDoItem, nomeDaFracaoNoCalculo, nomeDoFluxo, rotuloDasUnidades } from './rotulos.mjs';
 
 /** @import { Estudo, EstudoCompleto, Pendencia, EntradaResiduos, Residuos, GrupoResiduos, Fracao } from './documento.mjs' */
 /** @import { DimensoesContentor } from './catalogo.mjs' */
@@ -104,7 +104,7 @@ function gruposDeResiduos({ comercial, frequencias, vidroIndicador }, p, pendenc
   for (const fracao of FRACOES_COM_COLETA) {
     const f = frequencias[fracao];
     if (!Number.isSafeInteger(f) || !Object.hasOwn(indicadoresResiduos[fracao], f)) erro(pendencias, `residuos.frequencias.${fracao}`, `Frequência não suportada para ${nomeDaFracaoNoCalculo[fracao]}.`);
-    indicadores[fracao] = indicadoresResiduos[fracao][f];
+    else indicadores[fracao] = indicadoresResiduos[fracao][f];
   }
   if (!indicadoresVidro.includes(vidroIndicador)) erro(pendencias, 'residuos.vidroIndicador', `Adote indicador de vidro de ${indicadoresVidro.join(' ou ')} L/pessoa; não é frequência de coleta.`);
   const volumesL = /** @type {Record<Fracao, number>} */ (Object.fromEntries(Object.entries(indicadores).map(([fracao, indicador]) => [fracao, p * indicador])));
@@ -114,17 +114,17 @@ function gruposDeResiduos({ comercial, frequencias, vidroIndicador }, p, pendenc
     : memoria`${nomeDaFracaoNoCalculo[f]}: ${p} pessoas × ${indicadores[f]} L/pessoa = ${volumesL[f]} L de dimensionamento (${frequencias[f]} coletas/semana).`) }];
   if (comercial.ativo) {
     const tipo = tiposComerciais.find(t => t.id === comercial.tipo);
-    const areaM2 = numero(comercial.areaM2, 'residuos.comercial.areaM2', pendencias);
+    const areaM2 = numero(comercial.areaM2, 'residuos.comercial.areaM2', pendencias, { nome: CAMPOS.comercial.areaM2 });
     if (!tipo) erro(pendencias, 'residuos.comercial.tipo', 'Selecione um tipo comercial disponível.');
     else if (tipo.special || tipo.K1 == null || tipo.K2 == null || tipo.K3 == null) erro(pendencias, 'residuos.comercial.tipo', `${tipo.label}: dimensione por quartos/leitos pelo método residencial e adote explicitamente a população; não se aplica n×A×f×K.`);
     else {
-      const vidro = numero(comercial.vidroL, 'residuos.comercial.vidroL', pendencias);
+      const vidro = numero(comercial.vidroL, 'residuos.comercial.vidroL', pendencias, { nome: CAMPOS.comercial.vidroL });
       const v = { vidro, seco: 0, rejeito: 0, organico: 0 };
       const memorias = /** @type {Record<Fracao, Memoria>} */ ({});
       const coeficientes = /** @type {const} */ ([['seco', tipo.K1], ['rejeito', tipo.K2], ['organico', tipo.K3]]);
       for (const [fracao, k] of coeficientes) {
         const f = comercial.frequencias[fracao];
-        if (!Number.isSafeInteger(f) || !Object.hasOwn(fatoresComerciais, f)) erro(pendencias, `residuos.comercial.frequencias.${fracao}`, 'Frequência comercial não suportada.');
+        if (!Number.isSafeInteger(f) || !Object.hasOwn(fatoresComerciais, f)) { erro(pendencias, `residuos.comercial.frequencias.${fracao}`, 'Frequência comercial não suportada.'); continue; }
         v[fracao] = tipo.n * (areaM2 ?? 0) * fatoresComerciais[f] * k;
         memorias[fracao] = memoria`${nomeDaFracaoNoCalculo[fracao]}: n ${tipo.n} × ${areaM2} m² × f ${fatoresComerciais[f]} (${f} coletas/semana) × K ${k} = ${v[fracao]} L de dimensionamento.`;
       }
@@ -148,17 +148,20 @@ function fluxoDaFracao(grupo, fracao, entrada, pendencias) {
   /** @type {ContentorCalculado | null} */
   let adotado = alternativas.at(0) ?? null;
   const escolha = entrada.adotados[chave];
+  // PEV e fração sem volume não têm contentor que o responsável possa adotar.
+  const sugerido = escolha == null && adotado?.tamanhoL != null;
   if (escolha != null) {
     // As alternativas param em oito peças; a escolha do responsável vale para qualquer tamanho permitido à fração.
-    const campo = `residuos.adotados.${chave}`;
-    const tamanhoL = numero(escolha.tamanhoL, `${campo}.tamanhoL`, pendencias, { positivo: true });
-    const quantidade = numero(escolha.quantidade, `${campo}.quantidade`, pendencias, { positivo: true, inteiro: true });
-    if (tamanhoL === null || !permitidos.includes(tamanhoL)) erro(pendencias, campo, 'Contentor não permitido para esta fração, região e volume.');
-    const totalL = validarResultado((tamanhoL ?? 0) * (quantidade ?? 0), campo, pendencias);
-    const sobraL = conferirCapacidade(totalL, volumeL, campo, pendencias);
+    const campo = `residuos.adotados.${chave}`, nome = nomeDoFluxo({ fracao, grupo: grupo.id });
+    const tamanhoL = numero(escolha.tamanhoL, `${campo}.tamanhoL`, pendencias, { nome: campoDoItem(nome, CAMPOS.contentor.tamanhoL), positivo: true });
+    const quantidade = numero(escolha.quantidade, `${campo}.quantidade`, pendencias, { nome: campoDoItem(nome, CAMPOS.contentor.quantidade), positivo: true, inteiro: true });
+    if (tamanhoL !== null && !permitidos.includes(tamanhoL)) erro(pendencias, campo, `${nome}: contentor não permitido para esta fração, região e volume.`);
+    const totalL = validarResultado((tamanhoL ?? 0) * (quantidade ?? 0), campo, pendencias), sobraL = (totalL ?? 0) - volumeL;
+    // Sem um dos dois não há total a comparar, e a pendência é a do campo.
+    if (tamanhoL !== null && quantidade !== null) conferirCapacidade(sobraL, nome, campo, pendencias);
     adotado = { tamanhoL, quantidade, totalL, sobraL, dimensoes: tamanhoL === null ? undefined : contentores[tamanhoL] };
   }
-  return { chave, grupo: grupo.id, fracao, volumeL, alternativas, adotado, memoria: grupo.memorias[fracao] };
+  return { chave, grupo: grupo.id, fracao, volumeL, alternativas, adotado, sugerido, memoria: grupo.memorias[fracao] };
 }
 
 /**
@@ -203,13 +206,13 @@ function residuosDe(entrada) {
   const { unidades, comercial } = entrada;
   // Faixa não informada soma zero; nenhuma das quatro informada é população não informada.
   const populacaoUnidades = somar(FAIXAS_DE_UNIDADE.map((faixa, i) =>
-    (unidades[faixa] === undefined ? 0 : numero(unidades[faixa], `residuos.unidades.${faixa}`, pendencias, { inteiro: true }) ?? 0) * pessoasPorUnidade(i + 1)));
+    (unidades[faixa] === undefined ? 0 : numero(unidades[faixa], `residuos.unidades.${faixa}`, pendencias, { nome: rotuloDasUnidades(i + 1), inteiro: true }) ?? 0) * pessoasPorUnidade(i + 1)));
   const temUnidades = FAIXAS_DE_UNIDADE.some(faixa => unidades[faixa] !== undefined);
-  const populacao = entrada.populacao == null ? (temUnidades ? populacaoUnidades : null) : numero(entrada.populacao, 'residuos.populacao', pendencias);
+  const populacao = entrada.populacao == null ? (temUnidades ? populacaoUnidades : null) : numero(entrada.populacao, 'residuos.populacao', pendencias, { nome: CAMPOS.residuos.populacao });
   if (populacao === null && !comercial.ativo) erro(pendencias, 'residuos.populacao', 'Informe população para resíduos ou quantidades de unidades.');
   const p = populacao ?? 0;
-  const testadaM = numero(entrada.testadaM, 'residuos.testadaM', pendencias);
-  numero(entrada.alturaSacosM, 'residuos.alturaSacosM', pendencias, { positivo: true });
+  const testadaM = numero(entrada.testadaM, 'residuos.testadaM', pendencias, { nome: CAMPOS.residuos.testadaM });
+  numero(entrada.alturaSacosM, 'residuos.alturaSacosM', pendencias, { nome: CAMPOS.residuos.alturaSacosM, positivo: true });
   const grupos = gruposDeResiduos(entrada, p, pendencias);
   validarResultado(populacaoUnidades, 'residuos.populacaoUnidades', pendencias);
   if (pendencias.length || testadaM === null) return residuosPendentes(pendencias, populacaoUnidades);
@@ -234,6 +237,8 @@ const origemContaUnidades = estudo => modoEscolhido(estudo) &&
 // População adotada ou quantidades editadas pelo responsável prevalecem sobre a contagem da origem.
 /** @param {EstudoCompleto} estudo */
 export const residuosUsamOrigem = estudo => origemContaUnidades(estudo) && estudo.residuos.populacao == null && estudo.residuos.unidadesEditadas !== true;
+/** @param {EstudoCompleto} estudo Os resíduos podem usar o modelo também com a população de água informada à mão. */
+export const avisoDeOrigemDosResiduos = estudo => residuosUsamOrigem(estudo) ? origemUnica(estudo.coleta, 'O cálculo dos resíduos', 'dele') : null;
 
 /** @param {EstudoCompleto} estudo */
 function unidadesDaOrigem(estudo) {
@@ -245,17 +250,17 @@ function unidadesDaOrigem(estudo) {
   let residenciais = 0;
   if (!fonteId) erro(pendencias, 'coleta.fonteSelecionadaId', 'Escolha a arquitetura para calcular as unidades de resíduos ou informe os dados de resíduos manualmente.');
   else {
-    const { linhas, repetidas } = ambientesDaOrigem(estudo.ambientes, fonteId);
+    const { linhas, repetidas, nomeDe } = ambientesDaOrigem(estudo.ambientes, fonteId);
     for (const linha of linhas) {
-      const a = linha.adotado;
+      const a = linha.adotado, nome = nomeDe(linha);
       if (a.uso !== 'dormitorio') continue;
-      if (repetidas.has(linha)) { erro(pendencias, `ambientes.${linha.id}.ifcGuid`, 'Resolva o GUID IFC duplicado antes de calcular as unidades de resíduos.'); continue; }
-      if (!a.revisado) { erro(pendencias, `ambientes.${linha.id}.revisado`, 'Revise o ambiente antes de calcular as unidades de resíduos.'); continue; }
-      const dormitorios = numero(a.dormitorios, `ambientes.${linha.id}.dormitorios`, pendencias, { inteiro: true });
+      if (repetidas.has(linha)) { erro(pendencias, `ambientes.${linha.id}.ifcGuid`, `Resolva o GUID IFC duplicado de ${nome} antes de calcular as unidades de resíduos.`); continue; }
+      if (!a.revisado) { erro(pendencias, `ambientes.${linha.id}.revisado`, `Revise o ambiente ${nome} antes de calcular as unidades de resíduos.`); continue; }
+      const dormitorios = numero(a.dormitorios, `ambientes.${linha.id}.dormitorios`, pendencias, { inteiro: true, nome: `a quantidade de dormitórios de ${nome}` });
       if (dormitorios === null) continue;
       if (dormitorios === 0) { residenciais++; continue; }
       const unidade = unidadeInformada(a);
-      if (!unidade) { erro(pendencias, `ambientes.${linha.id}.unidadeId`, 'Identifique a unidade ou informe a população de resíduos manualmente.'); continue; }
+      if (!unidade) { erro(pendencias, `ambientes.${linha.id}.unidadeId`, `Identifique a unidade de ${nome} ou informe a população de resíduos manualmente.`); continue; }
       residenciais++;
       dormitoriosPorUnidade.set(unidade, (dormitoriosPorUnidade.get(unidade) || 0) + dormitorios);
     }

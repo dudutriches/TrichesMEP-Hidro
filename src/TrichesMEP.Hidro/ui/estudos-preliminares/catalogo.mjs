@@ -13,6 +13,7 @@ export const referencia = Object.freeze({ arquivo:'recalque-potavel_49.html', sh
  * @property {string} popTermo
  * @property {string | null} fonte
  * @property {boolean} [dorm]
+ * @property {boolean} [foraDaPopulacao] O que o critério conta não é pessoa: consome água e não soma na população.
  * @property {string} [nota]
  * @typedef {Readonly<Criterio & { id: string }>} Ocupacao
  */
@@ -29,16 +30,16 @@ const TIPO_EDIF={
   saudeSemInter:{label:'Estab. de saúde sem internação', perCap:10, perBed:1, capUnit:'L/paciente·dia', popLabel:'Pacientes / unidade', baseLabel:'pacientes', popTermo:'pacientes', fonte:'OT 04 · Vigilância Sanitária', nota:'Acrescentar 50 L/dia por funcionário (somar à parte).'},
   educacional:{label:'Estab. educacional · por período', perCap:25, perBed:1, capUnit:'L/pessoa·período', popLabel:'Pessoas / período', baseLabel:'pessoas·período', popTermo:'pessoas', fonte:'OT 04 · Vigilância Sanitária', nota:'Até 3 períodos; população conforme regulamentação do órgão de educação.'},
   comercial:  {label:'Edificação comercial', perCap:50, perBed:0.1333, capUnit:'L/hab·dia', popLabel:'Pessoas / m²', baseLabel:'m² de área', popTermo:'habitantes', fonte:'OT 04 · Vigilância Sanitária', nota:'1 pessoa por 7,5 m².'},
-  alimentacao:{label:'Serviços de alimentação', perCap:25, perBed:1, capUnit:'L/refeição', popLabel:'Refeições / unidade', baseLabel:'refeições', popTermo:'refeições', fonte:'OT 04 · Vigilância Sanitária'},
-  lavacao:    {label:'Lavação de veículos', perCap:150, perBed:1, capUnit:'L/veículo·dia', popLabel:'Veículos / unidade', baseLabel:'veículos', popTermo:'veículos', fonte:'OT 04 · Vigilância Sanitária'},
+  alimentacao:{label:'Serviços de alimentação', perCap:25, perBed:1, capUnit:'L/refeição', popLabel:'Refeições / unidade', baseLabel:'refeições', popTermo:'refeições', fonte:'OT 04 · Vigilância Sanitária', foraDaPopulacao:true},
+  lavacao:    {label:'Lavação de veículos', perCap:150, perBed:1, capUnit:'L/veículo·dia', popLabel:'Veículos / unidade', baseLabel:'veículos', popTermo:'veículos', fonte:'OT 04 · Vigilância Sanitária', foraDaPopulacao:true},
   automotivo: {label:'Serviços automotivos', perCap:50, perBed:0.1, capUnit:'L/hab·dia', popLabel:'Pessoas / m²', baseLabel:'m² de área', popTermo:'habitantes', fonte:'OT 04 · Vigilância Sanitária', nota:'1 pessoa por 10 m². Lavagem de veículo, se houver, soma à parte.'},
-  estacionamento:{label:'Estacionamentos e garagens', perCap:5, perBed:1, capUnit:'L/veículo·dia', popLabel:'Veículos / unidade', baseLabel:'veículos', popTermo:'veículos', fonte:'OT 04 · Vigilância Sanitária'},
+  estacionamento:{label:'Estacionamentos e garagens', perCap:5, perBed:1, capUnit:'L/veículo·dia', popLabel:'Veículos / unidade', baseLabel:'veículos', popTermo:'veículos', fonte:'OT 04 · Vigilância Sanitária', foraDaPopulacao:true},
   mercado:    {label:'Mercados/Supermercados/Atacadistas', perCap:5, perBed:0.5, capUnit:'L/ocupante·dia', popLabel:'Ocupantes / m²', baseLabel:'m² de área', popTermo:'ocupantes', fonte:'OT 04 · Vigilância Sanitária', nota:'1 ocupante temporário por 2 m²; acrescentar 50 L/dia por funcionário (somar à parte).'},
   deposito:   {label:'Depósitos/Similares', perCap:50, perBed:0.02, capUnit:'L/hab·dia', popLabel:'Pessoas / m²', baseLabel:'m² de área', popTermo:'pessoas', fonte:'OT 04 · Vigilância Sanitária', nota:'1 pessoa por 50 m².'},
-  petSaude:   {label:'Saúde/hospedagem de pequenos animais', perCap:25, perBed:1, capUnit:'L/animal·dia', popLabel:'Animais / unidade', baseLabel:'animais', popTermo:'animais', fonte:'OT 04 · Vigilância Sanitária'},
-  cavalarica: {label:'Cavalariças', perCap:100, perBed:1, capUnit:'L/cavalo·dia', popLabel:'Cavalos / unidade', baseLabel:'cavalos', popTermo:'cavalos', fonte:'OT 04 · Vigilância Sanitária'},
-  lavanderia: {label:'Serviços de lavanderia', perCap:30, perBed:1, capUnit:'L/kg de roupa', popLabel:'kg / unidade', baseLabel:'kg de roupa', popTermo:'kg de roupa', fonte:'OT 04 · Vigilância Sanitária'},
-  cozinhaSaude:{label:'Cozinha de estab. de saúde', perCap:25, perBed:1, capUnit:'L/refeição', popLabel:'Refeições / unidade', baseLabel:'refeições', popTermo:'refeições', fonte:'OT 04 · Vigilância Sanitária'},
+  petSaude:   {label:'Saúde/hospedagem de pequenos animais', perCap:25, perBed:1, capUnit:'L/animal·dia', popLabel:'Animais / unidade', baseLabel:'animais', popTermo:'animais', fonte:'OT 04 · Vigilância Sanitária', foraDaPopulacao:true},
+  cavalarica: {label:'Cavalariças', perCap:100, perBed:1, capUnit:'L/cavalo·dia', popLabel:'Cavalos / unidade', baseLabel:'cavalos', popTermo:'cavalos', fonte:'OT 04 · Vigilância Sanitária', foraDaPopulacao:true},
+  lavanderia: {label:'Serviços de lavanderia', perCap:30, perBed:1, capUnit:'L/kg de roupa', popLabel:'kg / unidade', baseLabel:'kg de roupa', popTermo:'kg de roupa', fonte:'OT 04 · Vigilância Sanitária', foraDaPopulacao:true},
+  cozinhaSaude:{label:'Cozinha de estab. de saúde', perCap:25, perBed:1, capUnit:'L/refeição', popLabel:'Refeições / unidade', baseLabel:'refeições', popTermo:'refeições', fonte:'OT 04 · Vigilância Sanitária', foraDaPopulacao:true},
   areasAdmin: {label:'Áreas administrativas / não específicas', perCap:50, perBed:0.1333, capUnit:'L/hab·dia', popLabel:'Pessoas / m²', baseLabel:'m² de área', popTermo:'habitantes', fonte:'OT 04 · Vigilância Sanitária', nota:'1 pessoa por 7,5 m².'},
   casanBaln:  {label:'Residencial · Região Balneária', perCap:250, perBed:2, capUnit:'L/hab·dia', popLabel:'Pessoas / dormitório', baseLabel:'dormitórios', popTermo:'habitantes', fonte:'CASAN · Anexo 2', dorm:true},
   casanDemais:{label:'Residencial · Demais localidades', perCap:200, perBed:2, capUnit:'L/hab·dia', popLabel:'Pessoas / dormitório', baseLabel:'dormitórios', popTermo:'habitantes', fonte:'CASAN · Anexo 2', dorm:true},
@@ -53,9 +54,9 @@ const TIPO_EDIF={
   casanHotelHosp:{label:'Hotel · hóspede', perCap:200, perBed:1, capUnit:'L/hóspede·dia', popLabel:'Hóspedes / unidade', baseLabel:'hóspedes', popTermo:'hóspedes', fonte:'CASAN · Anexo 2'},
   casanHotelEmp:{label:'Hotel · empregado', perCap:50, perBed:1, capUnit:'L/empregado·dia', popLabel:'Empregados / unidade', baseLabel:'empregados', popTermo:'empregados', fonte:'CASAN · Anexo 2'},
   casanIndustria:{label:'Indústria', perCap:100, perBed:1, capUnit:'L/empregado·dia', popLabel:'Empregados / unidade', baseLabel:'empregados', popTermo:'empregados', fonte:'CASAN · Anexo 2', nota:'Acrescentar o consumo do processo industrial.'},
-  casanLavanderia:{label:'Lavanderia', perCap:3000, perBed:1, capUnit:'L/máquina·dia', popLabel:'Máquinas / unidade', baseLabel:'máquinas', popTermo:'máquinas', fonte:'CASAN · Anexo 2'},
+  casanLavanderia:{label:'Lavanderia', perCap:3000, perBed:1, capUnit:'L/máquina·dia', popLabel:'Máquinas / unidade', baseLabel:'máquinas', popTermo:'máquinas', fonte:'CASAN · Anexo 2', foraDaPopulacao:true},
   casanLojas: {label:'Lojas', perCap:60, perBed:1, capUnit:'L/empregado·dia', popLabel:'Empregados / unidade', baseLabel:'empregados', popTermo:'empregados', fonte:'CASAN · Anexo 2', nota:'1 empregado por 6 m² de área de sala.'},
-  casanRestaurante:{label:'Restaurante', perCap:40, perBed:1, capUnit:'L/refeição', popLabel:'Refeições / unidade', baseLabel:'refeições', popTermo:'refeições', fonte:'CASAN · Anexo 2'},
+  casanRestaurante:{label:'Restaurante', perCap:40, perBed:1, capUnit:'L/refeição', popLabel:'Refeições / unidade', baseLabel:'refeições', popTermo:'refeições', fonte:'CASAN · Anexo 2', foraDaPopulacao:true},
   custom:     {label:'Personalizado', perCap:null, perBed:null, capUnit:'L/hab·dia', popLabel:'Pessoas / dormitório', baseLabel:'dormitórios', popTermo:'habitantes', fonte:null, dorm:true}
 };
 

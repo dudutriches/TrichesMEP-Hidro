@@ -11,19 +11,26 @@ using Xunit.Abstractions;
 
 namespace TrichesMEP.Hidro.Core.Tests.Shafts
 {
-    /// <summary>Os dois estudos são privados. Sem eles, o relatório mostra o teste pulado.</summary>
+    /// <summary>Os estudos são privados. Sem a pasta deles, o teste é pulado. Com a pasta incompleta, falha e diz o que falta.</summary>
     public sealed class FatoComReferenciaDoTipoAttribute : FactAttribute
     {
-        public FatoComReferenciaDoTipoAttribute(string estudo)
+        public FatoComReferenciaDoTipoAttribute()
         {
-            if (!File.Exists(Arquivo(estudo))) Skip = $"Sem {estudo}.json em .local/shafts.";
+            if (!Directory.Exists(Pasta())) Skip = "Sem a pasta .local/shafts.";
         }
 
-        internal static string Arquivo(string estudo)
+        internal static string Pasta()
         {
             var pasta = new DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory);
             while (pasta != null && !File.Exists(Path.Combine(pasta.FullName, "TrichesMEP.Hidro.sln"))) pasta = pasta.Parent;
-            return pasta == null ? null : Path.Combine(pasta.FullName, ".local", "shafts", estudo + ".json");
+            return pasta == null ? null : Path.Combine(pasta.FullName, ".local", "shafts");
+        }
+
+        internal static JObject Ler(string pasta, string nome)
+        {
+            string arquivo = Path.Combine(pasta, nome + ".json");
+            if (!File.Exists(arquivo)) throw new FileNotFoundException($"Falta o arquivo {nome}.json em {pasta}.");
+            return JObject.Parse(File.ReadAllText(arquivo));
         }
     }
 
@@ -36,20 +43,27 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
         public LugarNoTipoDeReferenciaTests(ITestOutputHelper saida) => _saida = saida;
 
-        [FatoComReferenciaDoTipo(Com)]
+        [FatoComReferenciaDoTipo]
         public void OitoBanheirosComOsShaftsDaArquitetura() => Conferir(Com, (3, 3, 2));
 
-        [FatoComReferenciaDoTipo(Sem)]
+        [FatoComReferenciaDoTipo]
         public void OitoBanheirosSemOsShaftsDaArquitetura() => Conferir(Sem, (4, 2, 2), (4, 4, 0));
+
+        [Fact]
+        public void PastaIncompletaDizQualArquivoFalta()
+        {
+            string vazia = Path.Combine(Path.GetTempPath(), "hidro-" + Guid.NewGuid().ToString("N"));
+            var falta = Assert.Throws<FileNotFoundException>(() => FatoComReferenciaDoTipoAttribute.Ler(vazia, "alternativas-do-prototipo"));
+            Assert.Contains("Falta o arquivo alternativas-do-prototipo.json", falta.Message);
+        }
 
         private void Conferir(string arquivo, (int, int, int) primeiras, (int, int, int)? melhores = null)
         {
-            var estudo = JObject.Parse(File.ReadAllText(FatoComReferenciaDoTipoAttribute.Arquivo(arquivo)));
+            string pasta = FatoComReferenciaDoTipoAttribute.Pasta();
+            var estudo = FatoComReferenciaDoTipoAttribute.Ler(pasta, arquivo);
             // A lista inicial e os ensaios posteriores do protótipo divergem nas alternativas.
             // A primeira linha vem sempre do estudo, e o relatório conserva as duas leituras da segunda.
-            string arquivoDoPrototipo = FatoComReferenciaDoTipoAttribute.Arquivo("alternativas-do-prototipo");
-            var alternativas = File.Exists(arquivoDoPrototipo)
-                ? Campo(JObject.Parse(File.ReadAllText(arquivoDoPrototipo)), arquivo) : null;
+            var alternativas = Campo(FatoComReferenciaDoTipoAttribute.Ler(pasta, "alternativas-do-prototipo"), arquivo);
             var chuveiros = Campo(estudo, "chuveiros").ToList();
             Assert.Equal(8, chuveiros.Count);
             PedidoPorAparelho pedido = Pedido(estudo, chuveiros);
@@ -68,14 +82,10 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 if (principal.Count == 1) antes.Add(principal[0].Descida);
                 if (locais.Count > 0) melhor.Add(locais.OrderByDescending(l => l.Descida.Vencidos).First().Descida);
                 ConferirLinha(nome, Campo(esperado, "primeira"), principal, false, erros);
-                if (alternativas == null) ConferirLinha(nome, esperado["segunda"], outras, true, erros);
-                else
-                {
-                    var divergencias = new List<string>();
-                    ConferirLinha(nome, esperado["segunda"], outras, true, divergencias);
-                    foreach (string diferenca in divergencias) _saida.WriteLine("Divergência do estudo inicial: " + diferenca);
-                    ConferirLinha(nome, alternativas[nome], outras, true, erros);
-                }
+                var divergencias = new List<string>();
+                ConferirLinha(nome, esperado["segunda"], outras, true, divergencias);
+                foreach (string diferenca in divergencias) _saida.WriteLine("Divergência do estudo inicial: " + diferenca);
+                ConferirLinha(nome, alternativas[nome], outras, true, erros);
             }
 
             var caminho = pedido.Caminho.Pavimentos;

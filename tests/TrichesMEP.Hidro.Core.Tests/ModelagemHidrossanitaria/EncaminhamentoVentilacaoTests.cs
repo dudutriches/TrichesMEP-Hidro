@@ -315,6 +315,105 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             });
         }
 
+        // A coluna passa a 48 mm da alça original, que sobe a 45° de (0, 0, 0) a (-150, 200, 250). Um tubo de outra peça 400 mm acima da tomada barra
+        // as outras saídas. A espera liga à própria coluna, a outra ou, com a coluna em dois tubos no mesmo prumo, ao tubo de cima.
+        [Theory]
+        [InlineData("receptora")]
+        [InlineData("de topo baixo")]
+        [InlineData("em dois tubos")]
+        public void OriginalDentroDeUmaColunaSoFicaSozinhaEComAPendencia(string caso)
+        {
+            ColunaVentilacao Coluna(int id, double x, double y, double de, double ate) => new ColunaVentilacao(id, new Ponto(x, y, de), ate, 100);
+            var colunas = caso == "receptora" ? new[] { Coluna(43, -30, 120, -1200, 4700) }
+                : caso == "de topo baixo" ? new[] { Coluna(43, -30, 120, -1200, 900), Coluna(44, 2100, 1700, -1200, 4700) }
+                : new[] { Coluna(43, -30, 120, -1200, 1200), Coluna(44, -30, 120, 1300, 4700) };
+            var travessa = Trecho(new Ponto(300, -400, 400), new Ponto(-300, 400, 400), 100, TipoTrechoSanitario.Esgoto, 8);
+            var rede = Rede(RamalComAlca(0, 1, true).Concat(new[] { travessa }).ToArray());
+            var encaminhada = EncaminhamentoVentilacao.Propor(rede, 1000, colunas);
+            Assert.Single(Entradas(rede, encaminhada, colunas.Last()));
+            var unica = Assert.Single(EncaminhamentoVentilacao.ProporComSaidas(rede, 1000, colunas));
+            Assert.Equal(encaminhada.Trechos, unica.Trechos, MesmoEixo);
+            Assert.Equal(encaminhada.Pendencias.Concat(new[] { "Alça da peça 1: passa a 48 mm do eixo da coluna de ventilação 43, e o mínimo é 75 mm. " +
+                "Afaste a peça ou monte essa ventilação à mão." }), unica.Pendencias);
+            // Sem o tubo da outra peça há saída que passa, e ela fica no lugar da original.
+            var outras = EncaminhamentoVentilacao.ProporComSaidas(Rede(RamalComAlca(0, 1, true)), 1000, colunas);
+            Assert.NotEmpty(outras);
+            Assert.All(outras, a => Assert.True(a.Nome != rede.Nome && !AvisosDeAlca(a).Any() && ForaDaColuna(a, 1, -30, 120)));
+        }
+
+        private static bool MesmoEixo(TrechoSanitario a, TrechoSanitario b) => (a.InicioMm, a.FimMm, a.Tipo, a.PecaId).Equals((b.InicioMm, b.FimMm, b.Tipo, b.PecaId));
+
+        private static IEnumerable<string> AvisosDeAlca(AlternativaSanitaria alternativa) => alternativa.Pendencias.Where(p => p.StartsWith("Alça d"));
+
+        // Tubos da peça a pelo menos 75 mm do eixo da coluna, menos o que chega a ela.
+        private static bool ForaDaColuna(AlternativaSanitaria alternativa, int peca, double x, double y) =>
+            alternativa.Trechos.Where(t => t.Tipo == TipoTrechoSanitario.Ventilacao && t.PecaId == peca && !(t.FimMm.X == x && t.FimMm.Y == y))
+                .All(t => AfastamentoEmPlanta(t, x, y) >= 75 - Medida.Epsilon);
+
+        // Peça 1 com alça inclinada e, 3 m ao lado, peça 2 com alça vertical. O arranjo misto do executivo continua na lista, menos quando uma das
+        // alças passa dentro da coluna.
+        [Theory]
+        [InlineData(-30, 120, false)]
+        [InlineData(-240, 320, true)]
+        public void ArranjoMistoSoFicaQuandoNaoPassaDentroDaColuna(double x, double y, bool fica)
+        {
+            var coluna = new ColunaVentilacao(43, new Ponto(x, y, -1200), 4700, 100);
+            var rede = Rede(RamalComAlca(0, 1, true).Concat(RamalComAlca(3000, 2, false)).ToArray());
+            var alternativas = EncaminhamentoVentilacao.ProporComSaidas(rede, 1000, new[] { coluna });
+            Assert.Equal(fica ? 3 : 2, alternativas.Count);
+            Assert.Equal(fica, alternativas.Any(a => a.Nome == rede.Nome));
+            Assert.All(alternativas, a => Assert.True(!AvisosDeAlca(a).Any() && ForaDaColuna(a, 1, x, y)));
+        }
+
+        // Duas peças com a tomada dentro de uma coluna: nenhuma saída passa. Sai uma pendência por peça e coluna, com a menor distância, sempre
+        // abaixo do mínimo também no texto: 74,96 mm não vira 75.
+        [Fact]
+        public void ACadaAlcaDentroDeUmaColunaAPendenciaDizAMenorDistancia()
+        {
+            ColunaVentilacao Coluna(int id, double x, double y, double dn) => new ColunaVentilacao(id, new Ponto(x, y, -1200), 900, dn);
+            string[] Avisos(double entrePecasMm, params ColunaVentilacao[] colunas) => AvisosDeAlca(Assert.Single(EncaminhamentoVentilacao
+                .ProporComSaidas(Rede(RamalComAlca(0, 1, true).Concat(RamalComAlca(entrePecasMm, 2, true)).ToArray()), 1000, colunas))).ToArray();
+            string Aviso(int peca, string distancia, int coluna, string minimo) => $"Alça da peça {peca}: passa a {distancia} mm do eixo da coluna de " +
+                $"ventilação {coluna}, e o mínimo é {minimo} mm. Afaste a peça ou monte essa ventilação à mão.";
+            Assert.Equal(new[] { Aviso(1, "0", 43, "75"), Aviso(2, "0", 44, "62,5") }, Avisos(3000, Coluna(43, 0, 0, 100), Coluna(44, 3000, 0, 75)));
+            Assert.Equal(new[] { Aviso(1, "30", 43, "75"), Aviso(2, "24", 43, "75") }, Avisos(60, Coluna(43, 30, 0, 100)));
+            // O tubo a 45° passa a 1 mm do eixo da coluna 45, e o vertical a 32. A 46 está a 74,96 mm do primeiro.
+            Assert.Equal(new[] { Aviso(1, "0", 43, "75"), Aviso(1, "1", 45, "75"), Aviso(1, "74,9", 46, "75") },
+                Avisos(3000, Coluna(43, 0, 0, 100), Coluna(45, -130, 175, 100), Coluna(46, -15.032, 144.976, 100)));
+        }
+
+        // A alça de circuito sai do ramal comum das duas bacias: não há uma peça para afastar.
+        [Fact]
+        public void AAlcaDoRamalComumDentroDaColunaPedeAMontagemAMao()
+        {
+            foreach (var rede in PlanejadorSanitario.Gerar(new[] { new PecaSanitaria(1, TipoPecaSanitaria.Bacia, new Ponto(0, 0, 0), 100),
+                new PecaSanitaria(2, TipoPecaSanitaria.Bacia, new Ponto(1200, 0, 0), 100) }))
+            {
+                var tomada = rede.Trechos.First(t => t.Tipo == TipoTrechoSanitario.Ventilacao && t.PecaId == null).InicioMm;
+                var coluna = new ColunaVentilacao(43, new Ponto(tomada.X, tomada.Y, tomada.Z - 1200), tomada.Z + 900, 100);
+                var unica = Assert.Single(EncaminhamentoVentilacao.ProporComSaidas(rede, 1000, new[] { coluna }));
+                Assert.Equal("Alça do ramal comum: passa a 0 mm do eixo da coluna de ventilação 43, e o mínimo é 100 mm. Monte essa ventilação à mão.",
+                    Assert.Single(AvisosDeAlca(unica)));
+            }
+        }
+
+        // No ramal a 45° nenhuma saída é refeita: a alça da peça 1 fica dentro da coluna em todas as opções, e todas dizem isso. Ela não tira da
+        // lista o arranjo misto das outras peças: a 2 com alça inclinada e a 3 com alça vertical.
+        [Theory]
+        [InlineData(0, 1, true)]
+        [InlineData(1, 2, false)]
+        [InlineData(2, 3, true)]
+        public void AAlcaQueNenhumaSaidaRefazLevaAPendenciaATodasAsOpcoes(int outrasPecas, int opcoes, bool comOriginal)
+        {
+            var outras = new[] { RamalComAlca(3000, 2, true), RamalComAlca(6000, 3, false) }.Take(outrasPecas).SelectMany(ramal => ramal);
+            var rede = Rede(RamalComAlca(0, 1, true, 50, 100).Concat(outras).ToArray());
+            var alternativas = EncaminhamentoVentilacao.ProporComSaidas(rede, 1000, new[] { new ColunaVentilacao(43, new Ponto(-30, 120, -1200), 4700, 100) });
+            Assert.Equal(opcoes, alternativas.Count);
+            Assert.Equal(comOriginal, alternativas.Any(a => a.Nome == rede.Nome));
+            Assert.All(alternativas, a => Assert.StartsWith("Alça da peça 1: passa a 48 mm do eixo da coluna de ventilação 43,",
+                Assert.Single(AvisosDeAlca(a))));
+        }
+
         // Critérios do roteador para todas as opções: afastamento mínimo de max(2 DN, (DN + DN da coluna) / 2) entre o tubo
         // que sobe e o eixo da coluna, inflexão e chegada nunca abaixo das escolhidas, inflexão 150 mm acima dos aparelhos,
         // chegada 2 DN abaixo do topo da coluna, trecho a 1% e diagonal de 45°. Com a inflexão em 1150, o tê a 90° fica
@@ -525,6 +624,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
                 Assert.Contains(proposta.Pendencias, p => p.Contains("sem coluna com passagem livre"));
         }
 
+        // Os seis metros são os do guia (docs/ONE-CLICK-MODELLING.md) e os da pendência que a tela mostra.
         [Fact]
         public void LimitesDeAfastamentoValemEmTodosOsAzimutesDoModelo()
         {
@@ -538,7 +638,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
                     a.Y + Math.Sin(rad) * distancia, 0), 2400, 100);
                 var proposta = EncaminhamentoVentilacao.Propor(rede, 1000, new[] { coluna });
                 var chegada = Entradas(rede, proposta, coluna);
-                if (distancia < 100 || distancia > EncaminhamentoVentilacao.AlcanceMm)
+                if (distancia < 100 || distancia > 6000)
                 {
                     Assert.Empty(chegada);
                     Assert.Contains(proposta.Pendencias, s => s.Contains("sem coluna"));

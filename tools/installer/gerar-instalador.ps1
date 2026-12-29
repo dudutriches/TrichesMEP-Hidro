@@ -97,8 +97,6 @@ internal static class PacoteInfo
     internal const string ShaZip = "$(Hash $zip)";
     internal const string ShaWebView2 = "$(Hash $runtime)";
     internal const string ShaAddin = "$(Hash "$conteudo/loader/TrichesMEP.Hidro.addin")";
-    internal const string ShaLoader = "$(Hash "$conteudo/loader/TrichesMEP.Hidro.Loader.dll")";
-    internal const string ShaManifesto = "$(Hash "$conteudo/$revisao/manifesto.sha256")";
 }
 "@
 [IO.File]::WriteAllText("$stage/PacoteInfo.cs",$info,[Text.Encoding]::ASCII)

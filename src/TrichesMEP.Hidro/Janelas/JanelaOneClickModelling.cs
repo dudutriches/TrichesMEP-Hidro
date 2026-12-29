@@ -127,7 +127,9 @@ namespace TrichesMEP.Hidro.Janelas
                     Comprimento = Formatar(Comprimento(t), "0.00"), Inicial = Formatar(t.InicioMm.Z / 1000, "0.000"),
                     Final = Formatar(t.FimMm.Z / 1000, "0.000")
                 }).ToArray();
-                var pendencias = alternativa.Pendencias.Concat(pendenciasImplantacao).Distinct().ToList();
+                // Com a montagem, o conselho de cota é o da barra: a folga até a viga pode tirar a caixa da oferta.
+                var pendencias = (montagem == null ? alternativa.Pendencias : alternativa.PendenciasComFolgaDeViga(montagem.FolgaMinimaComprovadaMm))
+                    .Concat(pendenciasImplantacao).Distinct().ToList();
                 abaVerificacoes.Header = "Pendências (" + pendencias.Count + ")";
                 verificacoes.Children.Clear();
                 if (pendencias.Count == 0) verificacoes.Children.Add(Texto("Nenhuma pendência registrada nesta alternativa."));

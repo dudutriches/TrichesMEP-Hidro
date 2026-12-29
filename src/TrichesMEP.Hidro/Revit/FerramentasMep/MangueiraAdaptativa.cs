@@ -26,6 +26,9 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             return new MangueiraAdaptativa(corpo, fi.Id);
         }
 
+        /// <summary>O corpo da mangueira e os terminais dele são uma peça só, qualquer que seja o selecionado.</summary>
+        internal static ElementId IdDaPeca(Element e) => Identificar(e)?.Corpo.Id ?? e.Id;
+
         // As portas podem ter o mesmo Connector.Id por pertencerem a famílias distintas.
         // A posição na lista representa apenas o lado durante a escolha. Após regenerar, resolvemos o dono físico de novo.
         private Connector[] Portas()
@@ -68,11 +71,11 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             grupo.ExceptWith(AdaptiveComponentInstanceUtils.GetInstancePlacementPointElementRefIds(Corpo));
         }
 
+        /// <summary><paramref name="quemAcompanha"/> pode perguntar ao usuário: roda depois das recusas que já dá para conhecer e antes de
+        /// qualquer mudança no modelo.</summary>
         internal static void Conectar(Document d, Element fixo, MangueiraAdaptativa fixa, Element movel,
-            MangueiraAdaptativa movida, ICollection<ElementId> acompanhantes)
+            MangueiraAdaptativa movida, Func<ICollection<ElementId>> quemAcompanha)
         {
-            ElementId idFixo = fixa?.Corpo.Id ?? fixo.Id, idMovel = movida?.Corpo.Id ?? movel.Id;
-            if (idFixo == idMovel) throw new InvalidOperationException("Escolha dois elementos diferentes.");
             if (fixa != null && movida == null && ConectoresRevit.Pontas(movel).Any(c => c.IsConnected))
                 throw new InvalidOperationException("O elemento móvel já está ligado à rede. Escolha-o como fixo e selecione a mangueira como móvel.");
             var par = ConectoresRevit.EscolherPar(fixa?.ParaEscolha() ?? ConectoresRevit.Ler(fixo),
@@ -81,14 +84,22 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             var b = Atual(movel, movida, par.Movel.Id);
             Log.Info($"Conectar e alinhar: par {a.Owner.Id}/{a.Id} e {b.Owner.Id}/{b.Id}; corpo adaptativo {movida?.Corpo.Id ?? fixa.Corpo.Id}.");
 
-            var grupo = new HashSet<ElementId>(acompanhantes ?? Array.Empty<ElementId>());
-            grupo.Remove(idFixo);
-            fixa?.RemoverDoGrupo(grupo);
-            if (movida == null) grupo.Add(movel.Id);
-            else movida.RemoverDoGrupo(grupo);
-            var fixos = (fixa == null ? new[] { fixo } : fixa.Portas().Select(c => c.Owner)).Select(e => new EstadoDoFixo(e)).ToArray();
-            var fixosEsperados = fixa?.Retrato(Transform.Identity);
             Transform deslocamento = Transformacao(par);
+            if (!deslocamento.IsIdentity)
+            {
+                if (movida == null) OperacoesMep.RecusarFixados(d, new[] { movel.Id });
+                else movida.RecusarPresa();
+            }
+
+            var grupo = new HashSet<ElementId>(quemAcompanha());
+            grupo.Remove(fixo.Id);
+            grupo.Remove(movel.Id);
+            fixa?.RemoverDoGrupo(grupo);
+            movida?.RemoverDoGrupo(grupo);
+            var fixos = (fixa == null ? new[] { fixo } : fixa.Portas().Select(c => c.Owner)).Select(e => new EstadoDoFixo(e)).ToArray();
+            foreach (var estado in fixos) estado.RecusarAcompanhantes(grupo);
+            if (movida == null) grupo.Add(movel.Id);
+            var fixosEsperados = fixa?.Retrato(Transform.Identity);
             var esperados = movida?.Retrato(deslocamento);
             ElementId reducao = ElementId.InvalidElementId;
             using (var operacao = new TransactionGroup(d, "Conectar e alinhar"))
@@ -99,11 +110,9 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                     movida?.SincronizarFixacaoDasPontas();
                     if (movida != null && !deslocamento.IsIdentity)
                     {
-                        if (movida.Corpo.Pinned || movida.Corpo.GroupId != ElementId.InvalidElementId ||
-                            movida.Corpo.AssemblyInstanceId != ElementId.InvalidElementId || movida.Apoios().Any(p => p.Pinned))
+                        // Só depois de sincronizar: as pontas que o próprio plugin fixou e estão soltas acabam de ser desafixadas.
+                        if (movida.Apoios().Any(p => p.Pinned))
                             throw new InvalidOperationException("A mangueira ou seus pontos estão fixados, agrupados ou em montagem.");
-                        if (movida.Portas().Any(c => c.IsConnected))
-                            throw new InvalidOperationException("O movimento alteraria a outra extremidade da mangueira, que já está ligada à rede.");
                         // Preserva qualquer referência de hospedagem especificada ao colocar os pontos.
                         AdaptiveComponentInstanceUtils.MoveAdaptiveComponentInstance(movida.Corpo, deslocamento, false);
                     }
@@ -124,6 +133,14 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                 OperacoesMep.ConferirLigacao(d, a.Owner, a.Id, b.Owner, b.Id, reducao, exigirDiretaAlinhada: reducao == ElementId.InvalidElementId);
                 if (operacao.Assimilate() != TransactionStatus.Committed) throw new InvalidOperationException("O Revit reverteu a ligação da mangueira.");
             }
+        }
+
+        private void RecusarPresa()
+        {
+            if (Corpo.Pinned || Corpo.GroupId != ElementId.InvalidElementId || Corpo.AssemblyInstanceId != ElementId.InvalidElementId)
+                throw new InvalidOperationException("A mangueira ou seus pontos estão fixados, agrupados ou em montagem.");
+            if (Portas().Any(c => c.IsConnected))
+                throw new InvalidOperationException("O movimento alteraria a outra extremidade da mangueira, que já está ligada à rede.");
         }
 
         private static Transform Transformacao(ParDeConectores par)

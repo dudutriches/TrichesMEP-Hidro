@@ -32,7 +32,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             double inclinacaoDaBoca = d.DirecaoExterna.Z / Medida.Horizontal(default, d.DirecaoExterna);
             bool atende = Math.Abs(d.DnMm - 100) <= TracadoRamal.ToleranciaDeDnMm && DnRamal(cargas[caixa], Diametro(caixa)) == 50 &&
                 DnRamal(cargas[bacia] + cargas[caixa], Diametro(bacia)) == 100 && DnVentilacao(cargas[bacia] + cargas[caixa], comBacia: true) == 50 &&
-                caixa.DirecaoSaida.HasValue && Math.Abs(caixa.DirecaoSaida.Value.Z) < 0.03 && bacia.DirecaoSaida?.Z < -0.999999 &&
+                caixa.DirecaoSaida.HasValue && Math.Abs(caixa.DirecaoSaida.Value.Z) < 0.03 && bacia.SaidaVertical &&
                 Math.Abs(Math.Atan(inclinacaoDaBoca) - Math.Atan(.01)) * 180 / Math.PI <= TracadoRamal.LimiteDeAlinhamentoGraus;
             if (!atende) return null;
             var candidatas = new List<(double Falta, int Rumos, double Comprimento, List<TrechoSanitario> Trechos)>();
@@ -60,31 +60,26 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         }
 
         private static void AcrescentarDesenho(List<AlternativaSanitaria> alternativas,
-            (List<TrechoSanitario> Trechos, double FaltaMm)? desenho, DestinoSanitario d, List<string> pendencias)
+            (List<TrechoSanitario> Trechos, FaltaDeQueda Queda)? desenho, DestinoSanitario d, List<string> pendencias)
         {
             if (!desenho.HasValue) return;
             const string nome = "Junção na boca do coletor (caixa a 45°, bacia ventilada pela caixa)";
-            var (trechos, falta) = desenho.Value;
-            if (falta <= 0)
+            var (trechos, queda) = desenho.Value;
+            if (queda == null)
             {
                 alternativas.Insert(0, new AlternativaSanitaria(nome, trechos, pendencias)
                     { DestinosAtendidos = new[] { d }, DesenhoDoProjetista = true });
                 return;
             }
-            // Lista própria: o aviso de queda é só desta opção.
-            var comAviso = new List<string>();
-            var semQueda = new AlternativaSanitaria(nome + ", sem queda suficiente", trechos, comAviso) { DestinoSemQueda = d, QuedaFaltanteMm = falta };
-            comAviso.Add(semQueda.AvisoDeQueda);
-            comAviso.AddRange(pendencias);
-            alternativas.Add(semQueda);
+            alternativas.Add(new AlternativaSanitaria(nome + ", sem queda suficiente", trechos, pendencias).ComQueda(queda));
         }
 
         // Nenhuma outra rota chegou: fica o desenho, se houver, com o motivo da recusa quando lhe falta queda.
-        private static IReadOnlyList<AlternativaSanitaria> SoODesenho((List<TrechoSanitario> Trechos, double FaltaMm)? desenho,
+        private static IReadOnlyList<AlternativaSanitaria> SoODesenho((List<TrechoSanitario> Trechos, FaltaDeQueda Queda)? desenho,
             IReadOnlyList<DestinoSanitario> alvos, List<string> pendencias, string motivo)
         {
             if (!desenho.HasValue) throw new ArgumentException(motivo);
-            if (desenho.Value.FaltaMm > 0) pendencias.Add(motivo);
+            if (desenho.Value.Queda != null) pendencias.Add(motivo);
             var alternativas = new List<AlternativaSanitaria>();
             AcrescentarDesenho(alternativas, desenho, alvos[0], pendencias);
             return alternativas.AsReadOnly();

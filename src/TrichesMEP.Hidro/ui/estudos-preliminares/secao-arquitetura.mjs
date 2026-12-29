@@ -1,10 +1,11 @@
 // @ts-check
 // Seção Arquitetura e a revisão dos dados do modelo: escolha da origem, leitura, prévia, avisos e ambientes.
-import { ocupacoes, CRITERIO_PERSONALIZADO, CRITERIO_RESIDENCIAL } from './catalogo.mjs';
+import { ocupacoes, CRITERIO_PERSONALIZADO } from './catalogo.mjs';
 import { mensagemDaPendencia } from './documento.mjs';
-import { compararComPrevia, nomeDaLinha } from './arquitetura.mjs';
+import { n } from './escrita.mjs';
+import { compararComPrevia, criterioDoDormitorio, tituloDoAmbiente } from './arquitetura.mjs';
 import { carregada, ESCOLHAS_DA_ORIGEM, ORIGEM_IFC, valorDaOpcao, rotuloDaOpcao } from './origens.mjs';
-import { OPCOES_DE_CRITERIO } from './rotulos.mjs';
+import { OPCOES_DE_CRITERIO, nomeDaNatureza } from './rotulos.mjs';
 import * as loja from './loja.mjs';
 import * as sessao from './sessao.mjs';
 import { $, el, campo, confirmacao, seletor, caixa, entradaDeTexto, tabela, celula } from './dom.mjs';
@@ -16,8 +17,12 @@ import { numero, coeficientes } from './campos.mjs';
 const { estado } = loja;
 /** @type {[NonNullable<Adocao['uso']>, string][]} */
 const USOS = [['', 'Classificar…'], ['dormitorio', 'Dormitório'], ['areaComum', 'Área comum'], ['loja', 'Loja complementar'], ['ocupacao', 'Outra ocupação'], ['ignorar', 'Ignorar']];
+/** @type {Opcao} */
+const ESCOLHER = ['', 'Escolher…'];
 /** @type {Opcao[]} */
 const CRITERIOS_DE_DORMITORIO = ocupacoes.filter(o => o.dorm).map(o => [o.id, o.label]);
+/** @type {Opcao[]} */
+const CRITERIOS_DE_OCUPACAO = [ESCOLHER, ...OPCOES_DE_CRITERIO];
 
 /** @param {loja.Painel} painel */
 function desenharSeletorDeOrigem(painel) {
@@ -66,7 +71,8 @@ function desenharOpcoesDaOrigem(painel) {
   }
   const host = $('confirmacao-origens'), texto = 'Confirmo que estas origens representam ocorrências distintas, sem duplicar a mesma arquitetura no projeto atual e nos vínculos RVT/IFC.';
   host.replaceChildren();
-  if (new Set((estado.previa?.fontes ?? estado.estudo.coleta.fontes).map(f => f.id)).size > 1)
+  // Só a conta pelas parcelas guardadas soma as origens; com a base escolhida, ela usa uma por vez.
+  if (loja.parcelasEntramNoCalculo() && new Set((estado.previa?.fontes ?? estado.estudo.coleta.fontes).map(f => f.id)).size > 1)
     confirmacao(host, texto, caixa(estado.estudo.coleta.ocorrenciasDistintasConfirmadas, texto,
       valor => loja.confirmarNaColeta('ocorrenciasDistintasConfirmadas', valor, painel)));
 }
@@ -76,8 +82,9 @@ function desenharPrevia() {
   $('previa').hidden = !previa;
   $('btn-aplicar-previa').disabled = !previa;
   if (!previa) { $('previa').textContent = ''; return; }
-  const { novos, alterados, retirados } = compararComPrevia(estado.estudo, previa);
-  $('previa').textContent = `Prévia: ${previa.ambientes?.length ?? 0} ambientes, ${previa.fontes?.length ?? 0} origens. ${novos} novos, ${alterados} alterados, ${retirados} retirados. Aplicar pode substituir os dados destas origens; os demais permanecem. ${(previa.pendencias ?? []).map(mensagemDaPendencia).join(' · ')}`;
+  const { novos, alterados, retirados, avisoDeConflito } = compararComPrevia(estado.estudo, previa);
+  const aviso = avisoDeConflito || 'Aplicar troca as correções só dos ambientes alterados; os retirados saem, e os demais conservam as correções.';
+  $('previa').textContent = `Prévia: ${previa.ambientes?.length ?? 0} ambientes, ${previa.fontes?.length ?? 0} origens. ${novos} novos, ${alterados} alterados, ${retirados} retirados. ${aviso} ${(previa.pendencias ?? []).map(mensagemDaPendencia).join(' · ')}`;
 }
 
 /** @param {loja.Painel} painel */
@@ -99,21 +106,26 @@ function desenharAvisosDaLeitura(painel) {
   host.append(bloco);
 }
 
+// Sem m², só o texto que a leitura não converteu ajuda quem vai informar a área à mão; o número está em pés do Revit.
+/** @param {Ambiente['lido']['area']} area */
+const areaLida = area => area?.valorM2 != null ? `${n(area.valorM2)} m²`
+  : typeof area?.valorOriginal === 'string' ? area.valorOriginal : 'não informada';
+
 /**
  * @param {loja.Painel} painel
  * @param {Ambiente} ambiente
  * @param {number} indice
  */
 function linhaDoAmbiente(painel, ambiente, indice) {
-  const { adotado, lido, origem } = ambiente, nome = nomeDaLinha(ambiente), linha = el('tr');
+  const { adotado, lido, origem } = ambiente, nome = tituloDoAmbiente(ambiente), linha = el('tr');
   const revisado = caixa(adotado.revisado, `Revisado · ${nome}`, valor => loja.gravar(['ambientes', indice, 'adotado', 'revisado'], valor, painel));
   // Editar o adotado retira a confirmação da linha. Uso e critério decidem quais campos a linha tem: a tabela é refeita.
   /** @type {<K extends keyof Adocao>(chave: K) => (valor: Adocao[K]) => void} */
   const editar = chave => valor => { revisado.checked = false; loja.editarAdocao(indice, chave, valor, painel); };
   celula(linha, caixa(adotado.incluir, `Incluir ${nome}`, editar('incluir')));
-  const identidade = celula(linha, el('strong', `${nome} ${lido.numero ?? ''}`),
+  const identidade = celula(linha, el('strong', nome),
     el('small', `${lido.nivel ?? 'Nível não informado'} · ${lido.unidade ?? 'Unidade não lida'}`),
-    el('small', `Área lida: ${lido.area?.valorOriginal ?? 'não informada'} ${lido.area?.unidadeOriginal ?? ''} · ${lido.area?.natureza ?? 'natureza não definida'}`),
+    el('small', `Área lida: ${areaLida(lido.area)} · ${nomeDaNatureza[lido.area?.natureza ?? ''] ?? 'natureza não definida'}`),
     el('small', `Propriedade: ${lido.area?.propriedade ?? 'não identificada'}`),
     el('small', `Origem ${origem.fonteId ?? ''} · elemento ${origem.elementoId ?? ''}`));
   if (ambiente.pendencias.length) identidade.append(el('small', ambiente.pendencias.map(mensagemDaPendencia).join(' · ')));
@@ -121,9 +133,15 @@ function linhaDoAmbiente(painel, ambiente, indice) {
     const escolhido = USOS.find(([id]) => id === valor);
     if (escolhido) loja.editarAdocao(indice, 'uso', escolhido[0]);
   }));
-  if (adotado.uso === 'ocupacao' || adotado.uso === 'dormitorio')
-    uso.append(seletor(adotado.criterio ?? CRITERIO_RESIDENCIAL, adotado.uso === 'dormitorio' ? CRITERIOS_DE_DORMITORIO : OPCOES_DE_CRITERIO, `Critério · ${nome}`, valor => loja.editarAdocao(indice, 'criterio', valor)));
-  if (adotado.uso === 'ocupacao') uso.append(numero(adotado.quantidade, `Quantidade · ${nome}`, editar('quantidade')));
+  /** @type {(criterio: string | undefined, opcoes: Opcao[]) => HTMLSelectElement} */
+  const seletorDeCriterio = (criterio, opcoes) => seletor(criterio, opcoes, `Critério · ${nome}`, valor => loja.editarAdocao(indice, 'criterio', valor || undefined));
+  // Sem escolha, o dormitório mostra o critério que a conta usa. A ocupação não tem padrão, e o critério dela não serve ao
+  // dormitório: nos dois, a consolidação espera a escolha.
+  if (adotado.uso === 'dormitorio') {
+    const criterio = criterioDoDormitorio(adotado);
+    uso.append(seletorDeCriterio(criterio ?? '', criterio ? CRITERIOS_DE_DORMITORIO : [ESCOLHER, ...CRITERIOS_DE_DORMITORIO]));
+  }
+  if (adotado.uso === 'ocupacao') uso.append(seletorDeCriterio(adotado.criterio, CRITERIOS_DE_OCUPACAO), numero(adotado.quantidade, `Quantidade · ${nome}`, editar('quantidade')));
   if (adotado.criterio === CRITERIO_PERSONALIZADO) uso.append(...coeficientes(adotado, editar, ` · ${nome}`));
   celula(linha, numero(adotado.areaM2, `Área adotada · ${nome}`, editar('areaM2')));
   celula(linha, numero(adotado.dormitorios, `Dormitórios · ${nome}`, editar('dormitorios')), entradaDeTexto(adotado.unidadeId, `Unidade · ${nome}`, editar('unidadeId')));
@@ -157,8 +175,11 @@ function lerModelo() {
 export function iniciarArquitetura() {
   const coleta = ['estudo', 'coleta'], origem = [...coleta, 'fonteSelecionadaId'];
   loja.observar([['fontes'], origem], desenharSeletorDeOrigem);
-  loja.observar([['fontes'], ['selecoes'], ['previa'], origem, [...coleta, 'fontes'], [...coleta, 'ocorrenciasDistintasConfirmadas']], desenharOpcoesDaOrigem);
+  loja.observar([['fontes'], ['selecoes'], ['previa'], origem, [...coleta, 'fontes'], [...coleta, 'ocorrenciasDistintasConfirmadas'],
+    ['estudo', 'populacao', 'modo']], desenharOpcoesDaOrigem);
   loja.observar([['previa'], ['estudo', 'ambientes']], desenharPrevia);
+  // Quem autorizou olhava esta prévia desta origem: a próxima pede de novo.
+  loja.observar([['previa'], origem], () => { $('substituir-correcoes').checked = false; });
   loja.observar([[...coleta, 'avisos'], [...coleta, 'fontesDesatualizadas'], [...coleta, 'fontes'], [...coleta, 'justificativaLeitura'], [...coleta, 'leituraParcialConfirmada']], desenharAvisosDaLeitura);
   loja.observar([['estudo', 'ambientes']], desenharAmbientes);
   $('btn-coletar').addEventListener('click', lerModelo);

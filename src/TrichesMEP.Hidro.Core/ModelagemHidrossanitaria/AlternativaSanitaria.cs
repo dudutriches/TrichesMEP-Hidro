@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using TrichesMEP.Hidro.Core.Geometria;
 
@@ -32,6 +31,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         public Ponto SaidaMm { get; }
         public double DnMm { get; }
         public Ponto? DirecaoSaida { get; set; }
+        // A saída para baixo recebe o tubo no prumo. Até o limite da luva, a parte dela em planta é só o desvio do desenho.
+        internal bool SaidaVertical => DirecaoSaida?.Z <= -TracadoRamal.CossenoDeAlinhamento;
         public double? UhcInformada { get; set; }
         public double? DiametroCorpoMm { get; set; }
         public double? FechoHidricoMm { get; set; }
@@ -101,22 +102,37 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         public IReadOnlyList<TrechoSanitario> Trechos { get; }
         public IReadOnlyList<string> Pendencias { get; }
         public IReadOnlyList<DestinoSanitario> DestinosAtendidos { get; internal set; } = Array.Empty<DestinoSanitario>();
+        /// <summary>Quanto falta de queda e que ajustes de cota o motor confirmou; nulo quando o traçado chega à boca.</summary>
+        public FaltaDeQueda FaltaDeQueda { get; internal set; }
         /// <summary>O destino a que o traçado, na declividade mínima, chega abaixo da boca. Ele não conta como atendido.</summary>
-        public DestinoSanitario DestinoSemQueda { get; internal set; }
-        public double QuedaFaltanteMm { get; internal set; }
+        public DestinoSanitario DestinoSemQueda => FaltaDeQueda?.Destino;
+        public double QuedaFaltanteMm => FaltaDeQueda?.FaltaMm ?? 0;
         public IReadOnlyList<DestinoSanitario> DestinosSelecionados =>
             DestinoSemQueda == null ? DestinosAtendidos : DestinosAtendidos.Count == 0 ? new[] { DestinoSemQueda } :
                 DestinosAtendidos.Append(DestinoSemQueda).OrderBy(d => d.Rede).ToArray();
-        public string AvisoDeQueda => DestinoSemQueda == null ? null :
-            $"Faltam {(Math.Ceiling(QuedaFaltanteMm * 10 - 1e-6) / 10).ToString("0.0", CultureInfo.GetCultureInfo("pt-BR"))} mm de queda até a boca do coletor. " +
-            "Baixe o coletor ou suba a saída da caixa nessa medida.";
+        public string AvisoDeQueda => FaltaDeQueda?.Aviso;
+        /// <summary>Os ramais que chegam à caixa sifonada acima da declividade máxima. Também estão nas pendências; a barra da prévia os repete.</summary>
+        public IReadOnlyList<string> AvisosDeTuboIngreme { get; internal set; } = Array.Empty<string>();
+        /// <summary>As pendências com a folga até a viga mais próxima, medida na montagem do Revit. Sem folga para a medida inteira, nem o aviso
+        /// de queda nem a conferência que ele pede oferecem subir a caixa.</summary>
+        public IReadOnlyList<string> PendenciasComFolgaDeViga(double? folgaMm) =>
+            FaltaDeQueda == null ? Pendencias : ComQueda(FaltaDeQueda.ComFolgaDeViga(folgaMm)).Pendencias;
 
         // As etapas da ventilação trocam os trechos e as pendências; o resto da opção acompanha.
         internal AlternativaSanitaria ComTrechos(string nome, List<TrechoSanitario> trechos, List<string> pendencias) =>
             new AlternativaSanitaria(nome, trechos, pendencias)
             {
-                DestinosAtendidos = DestinosAtendidos, DestinoSemQueda = DestinoSemQueda, QuedaFaltanteMm = QuedaFaltanteMm,
-                DesenhoDoProjetista = DesenhoDoProjetista
+                DestinosAtendidos = DestinosAtendidos, FaltaDeQueda = FaltaDeQueda, DesenhoDoProjetista = DesenhoDoProjetista,
+                AvisosDeTuboIngreme = AvisosDeTuboIngreme
             };
+
+        // O aviso de queda e a conferência que ele pede abrem as pendências da opção: os dois mudam juntos.
+        internal AlternativaSanitaria ComQueda(FaltaDeQueda queda)
+        {
+            var demais = Pendencias.Skip(FaltaDeQueda?.Pendencias.Length ?? 0);
+            var opcao = ComTrechos(Nome, Trechos.ToList(), queda.Pendencias.Concat(demais).ToList());
+            opcao.FaltaDeQueda = queda;
+            return opcao;
+        }
     }
 }

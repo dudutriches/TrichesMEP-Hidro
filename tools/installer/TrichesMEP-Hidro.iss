@@ -49,7 +49,7 @@ InstallingLabel=Aguarde enquanto o TrichesMEP Hidro {#VERSAO} é configurado par
 FinishedHeadingLabel=TrichesMEP Hidro {#VERSAO} instalado
 FinishedLabelNoIcons=Abra o Revit 2023 e procure a aba TrichesMEP Hidro. O comando Analisar Shafts fica no painel Estudos Preliminares.
 FinishedLabel=Abra o Revit 2023 e procure a aba TrichesMEP Hidro.
-ConfirmUninstall=Remover o TrichesMEP Hidro {#VERSAO} do Revit 2023 nesta conta?%n%nSuas configurações, estudos e versões anteriores serão preservados.
+ConfirmUninstall=Remover o TrichesMEP Hidro {#VERSAO} do Revit 2023 nesta conta?%n%nSuas configurações, estudos e outras versões serão preservados. Se outra versão estiver em uso, ela continua no Revit.
 
 [Files]
 Source: "{#PASTA}\Manutencao.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -103,7 +103,7 @@ begin
   else if Codigo <> 0 then begin
     Result := 'Não foi possível concluir a operação. Confira a instalação do Revit 2023 e do .NET Framework 4.8.';
     if LoadStringsFromFile(Relato, Texto) then begin
-      if GetArrayLength(Texto) > 0 then Result := Texto[0];
+      if GetArrayLength(Texto) > 0 then Result := StringJoin(#13#10, Texto);
       DeleteFile(Relato);
     end;
   end;
@@ -136,6 +136,9 @@ var
 begin
   if Etapa = usUninstall then begin
     Erro := Manutencao(ExpandConstant('{app}'), '/remover');
-    if Erro <> '' then RaiseException(Erro);
+    if Erro <> '' then begin
+      SuppressibleMsgBox(Erro, mbError, MB_OK, IDOK);
+      Abort;
+    end;
   end;
 end;

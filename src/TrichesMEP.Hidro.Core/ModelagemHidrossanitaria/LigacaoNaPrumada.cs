@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using TrichesMEP.Hidro.Core.FerramentasMep;
 using TrichesMEP.Hidro.Core.Geometria;
+using TrichesMEP.Hidro.Core.Infra;
 
 namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 {
@@ -140,10 +141,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             var alturas = doPavimento.Where(p => p.Boca.HasValue && p.BocaLivre && !ServeDeEspera(p, dnVentMm))
                                      .OrderBy(p => p.ZMm).Select(p => Metros(Math.Round((p.ZMm - zPisoMm) / 10)) + " m").ToList();
             if (alturas.Count > 0)
-            {
-                var lista = alturas.Count == 1 ? alturas[0] : string.Join(", ", alturas.Take(alturas.Count - 1)) + " e " + alturas.Last();
-                frases.Add($"A prumada tem boca livre que não serve de espera (tê, braço para cima ou outro DN) a {lista}.");
-            }
+                frases.Add($"A prumada tem boca livre que não serve de espera (tê, braço para cima ou outro DN) a {Enumeracao.Texto(alturas)}.");
             return frases.Count == 0 ? null : string.Join(" ", frases);
         }
     }

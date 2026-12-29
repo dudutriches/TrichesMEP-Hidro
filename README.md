@@ -35,6 +35,7 @@ A `main` é a base estável. Abra branches `feat/*` para funcionalidades e `fix/
 | Node.js 24 ou superior | Testes da interface com `node:test`. |
 | Referências locais licenciadas do Revit 2023 | Compilação e testes do add-in e do Loader. |
 | WebView2 Runtime (Evergreen) | Janelas de Estudos Preliminares no Revit. |
+| Inno Setup 6 (opcional) | Compilar e ensaiar o instalador na verificação completa. |
 
 Na raiz do repositório, use o [verificador local](tools/verificar.ps1) antes de integrar alterações.
 
@@ -58,13 +59,15 @@ O [CI](.github/workflows/verificar.yml) usa esse mesmo verificador. Ele compila 
 
 O modo completo também compila e testa o Loader e o add-in. Os testes do add-in rodam fora do Revit e verificam os nomes usados pelo harness nativo, os comandos de `faixa.json` e os enums da API referenciados pelo Core. O `xunit.runner.json` mantém os testes no domínio padrão do processo, onde a API do Revit carrega.
 
-O verificador completo compila a sonda de integração, a [sonda do Analisar Shafts](tests/nativo/shafts/LEIA-ME.md) e o [construtor da família de shaft](familias/desenvolvimento/LEIA-ME.md). Para executar os [cinco casos da sonda de integração dentro do Revit 2023](tests/nativo/LEIA-ME.md#integração-das-ferramentas-mep-sem-modelo-de-bancada), use a PonteRevit com o Revit na tela inicial e sem projeto aberto. O ensaio cria um documento em memória e o fecha sem salvar.
+O verificador completo compila a sonda de integração, a [sonda do Analisar Shafts](tests/nativo/shafts/LEIA-ME.md) e o [construtor da família de shaft](familias/desenvolvimento/LEIA-ME.md). Com o Inno Setup 6 na máquina, também gera um [instalador de ensaio](tests/ferramentas/instalador.tests.ps1) e o testa em perfis temporários, o que leva cerca de cinco minutos. Sem o Inno, o resumo mostra a etapa como PULADA. O resumo também conta os testes pulados e diz quais foram.
+
+Para executar os [cinco casos da sonda de integração dentro do Revit 2023](tests/nativo/LEIA-ME.md#integração-das-ferramentas-mep-sem-modelo-de-bancada), use a PonteRevit com o Revit na tela inicial e sem projeto aberto. O ensaio cria um documento em memória e o fecha sem salvar.
 
 Execute também a comparação de regressão na estação quando a mudança afetar as redes. Para os ensaios dentro do Revit, siga a matriz de homologação. [Redes de regressão](tests/regressao/README.md) · [Homologação](docs/HOMOLOGACAO.md)
 
 ## Instalação e dados
 
-Baixe o **EXE para Windows x64** na [última versão do Hidro](https://github.com/dudutriches/TrichesMEP-Hidro/releases/latest). Salve os projetos, feche o Revit e execute o assistente na conta do Windows que usa o Revit 2023. Clique em **Instalar**. Se faltar o Microsoft Edge WebView2, será preciso acesso à internet. Reabra o Revit e confira a aba **TrichesMEP Hidro**.
+Baixe o **EXE para Windows x64** na [última versão do Hidro](https://github.com/dudutriches/TrichesMEP-Hidro/releases/latest). Confira o SHA-256 do arquivo, salve os projetos, feche o Revit e execute o assistente na conta do Windows que usa o Revit 2023. O EXE não tem assinatura digital: se o Windows abrir uma tela azul, veja [como conferir o arquivo, continuar por **Mais informações** e quando parar](docs/INSTALACAO.md#conferir-o-exe-e-passar-pelo-aviso-do-windows). Clique em **Instalar**. Se faltar o Microsoft Edge WebView2, será preciso acesso à internet. Reabra o Revit e confira a aba **TrichesMEP Hidro**.
 
 O suplemento usa `%APPDATA%\Autodesk\Revit\Addins\2023\TrichesMEP.Hidro`. As configurações e os logs ficam em `%APPDATA%\TrichesMEP.Hidro`, e o perfil WebView2 em `%LOCALAPPDATA%\TrichesMEP.Hidro`.
 

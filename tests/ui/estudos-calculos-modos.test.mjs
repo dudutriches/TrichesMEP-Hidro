@@ -6,8 +6,9 @@ import { escreverMemoria } from '../../src/TrichesMEP.Hidro/ui/estudos-prelimina
 
 const ambiente = (id, fonteId, adotado) => ({ id, origem: { fonteId }, lido: { nome: id },
   adotado: { incluir: true, revisado: true, ...adotado }, pendencias: [] });
+const linha = (id, nome, numero, nivel, adotado, fonteId = 'v1') => ({ ...ambiente(id, fonteId, adotado), lido: { nome, numero, nivel } });
 const estudo = () => ({
-  coleta: { fonteSelecionadaId: 'v1', fontes: [{ id: 'v1' }, { id: 'host' }], revalidada: true, ocorrenciasDistintasConfirmadas: true, pendencias: [] },
+  coleta: { fonteSelecionadaId: 'v1', fontes: [{ id: 'v1' }, { id: 'host' }], revalidada: true, ocorrenciasDistintasConfirmadas: false, pendencias: [] },
   ambientes: [ambiente('a', 'v1', { uso: 'dormitorio', dormitorios: 1, unidadeId: '101' }),
     ambiente('b', 'host', { uso: 'dormitorio', dormitorios: 2, unidadeId: '101' }),
     ambiente('c', 'v1', { uso: 'areaComum', areaM2: 2.1 }), ambiente('d', 'v1', { uso: 'loja', areaM2: 15 }),
@@ -29,7 +30,7 @@ test('manual substitui toda população de água e mantém apenas complementos e
   assert.equal(r.populacao.consumoLdia, 12000);
   assert.equal(r.populacao.parcelas.length, 1);
   const memoria = escreverMemoria(r.populacao.parcelas[0].memoria);
-  assert.match(memoria, /80 pessoas × 150 L\/pessoa·dia = 12000 L\/dia/);
+  assert.match(memoria, /80 pessoas × 150 L\/pessoa·dia = 12\.000 L\/dia/);
   assert.doesNotMatch(memoria, /dormitório/i);
   assert.equal(r.consumo.estimadoLdia, 12055);
   assert.equal(r.consumo.pessoasAgua, 82);
@@ -113,6 +114,28 @@ test('edição ou reclassificação de ambiente antes de reconsolidar invalida p
   assert.equal(populacao(consolidarAmbientes(novoDormitorio)).pessoasAgua, 6);
 });
 
+test('só pede nova consolidação quando ela muda a população: o que falta em um ambiente não esconde a conta dos outros', () => {
+  const novo = () => {
+    const e = estudo();
+    e.ambientes = [ambiente('q1', 'v1', { uso: 'dormitorio', dormitorios: 1, unidadeId: '101' }), ambiente('q2', 'v1', { uso: 'dormitorio', dormitorios: 1, unidadeId: '102' }),
+      ambiente('semUso', 'v1', {}), ambiente('semArea', 'v1', { uso: 'areaComum' }), ambiente('semQuantidade', 'v1', { uso: 'ocupacao', criterio: 'casanEscritorio' }),
+      ambiente('porRevisar', 'v1', { uso: 'dormitorio', dormitorios: 1, unidadeId: '103', revisado: false })];
+    return consolidarAmbientes(e);
+  };
+  const pedidos = e => populacao(e).pendencias.filter(p => p.mensagem.startsWith('Consolide novamente')).map(p => p.campo);
+  const consolidado = novo();
+  assert.deepEqual([populacao(consolidado).pessoasAgua, populacao(consolidado).consumoLdia, pedidos(consolidado)], [4, 800, []]);
+  assert.deepEqual(consolidado.coleta.pendencias.map(p => p.campo), ['ambientes.semUso.uso', 'ambientes.semArea.areaM2', 'ambientes.semQuantidade.quantidade', 'ambientes.porRevisar']);
+  // Corrigido sem consolidar, o ambiente já entraria na conta: a população fica pendente até a nova consolidação.
+  for (const [indice, valores] of [[2, { uso: 'dormitorio', dormitorios: 1 }], [3, { uso: 'dormitorio', dormitorios: 1 }], [4, { quantidade: 6 }], [5, {}]]) {
+    const e = novo();
+    for (const [chave, valor] of Object.entries(valores)) editarAdocao(e, indice, chave, valor);
+    e.ambientes[indice].adotado.revisado = true;
+    assert.deepEqual([populacao(e).pessoasAgua, pedidos(e)], [null, [`ambientes.${e.ambientes[indice].id}`]]);
+    assert.deepEqual([populacao(consolidarAmbientes(e)).pessoasAgua, pedidos(consolidarAmbientes(e))], [indice === 4 ? 10 : 6, []]);
+  }
+});
+
 test('complementos do modelo usam áreas adotadas/revisadas da fonte, nunca o agregado antigo', () => {
   const e = estudo(); const antes = structuredClone(e); const r = motor.calcularConsumo(e);
   assert.equal(r.estimadoLdia, 570); assert.equal(r.pessoasAgua, 9); assert.deepEqual(e, antes);
@@ -141,6 +164,22 @@ test('resíduos do modelo acompanham a origem sem somar a mesma unidade de arqui
   e.coleta.fonteSelecionadaId = 'v1'; assert.deepEqual(e, antes);
 });
 
+test('com a água manual, o dormitório com critério de outra ocupação conta nos resíduos e não deve a escolha, antes e depois de consolidar', () => {
+  const e = estudo(); e.populacao = { ...e.populacao, modo: 'manual', manual: { pessoas: 4, perCap: 200 }, parcelas: [] };
+  e.ambientes = [ambiente('q1', 'v1', { uso: 'dormitorio', criterio: 'casanEscritorio', dormitorios: 1, unidadeId: '101' })]; e.coleta.ocorrenciasDistintasConfirmadas = true;
+  const pedidos = x => [...x.coleta.pendencias, ...motor.calcularEstudo(x).pendencias].filter(p => p.campo === 'ambientes.q1.criterio').length;
+  const consolidado = consolidarAmbientes(e);
+  assert.deepEqual([pedidos(e), pedidos(consolidado)], [0, 0]);
+  assert.deepEqual([consolidado.coleta.revalidada, consolidado.residuos.unidadesModelo.u1, motor.calcularEstudo(consolidado).residuos.populacao], [true, 1, 2]);
+  // Com a base no modelo, ou nas parcelas do estudo antigo, a população de água precisa do critério; a contagem de unidades, não.
+  for (const modo of ['modelo', undefined]) {
+    consolidado.populacao.modo = modo;
+    const { coleta, populacao: { parcelas }, residuos } = consolidarAmbientes(consolidado);
+    assert.ok(pedidos(consolidado) > 0, String(modo));
+    assert.deepEqual([coleta.pendencias.map(p => p.campo), parcelas, residuos.unidadesModelo.u1], [['ambientes.q1.criterio'], [], 1], String(modo));
+  }
+});
+
 test('resíduos manuais prevalecem e não recebem a população de água', () => {
   const e = estudo(); e.populacao.modo = 'manual';
   e.residuos.populacao = 21; e.residuos.justificativaPopulacao = 'Conferência própria';
@@ -155,6 +194,37 @@ test('falta de unidade ou revisão não transforma resíduos derivados em zero c
     const r = motor.calcularEstudo(e); assert.equal(r.residuos.ok, false);
     assert.equal(r.residuos.populacao, null); assert.equal(r.completo, false);
   }
+});
+
+test('cada conta diz o ambiente por revisar: nome e número, e o pavimento quando os dois se repetem', () => {
+  const e = estudo(), suite = { uso: 'dormitorio', revisado: false }, loja = { uso: 'loja', revisado: false };
+  // A repetição está em outra origem e num ambiente excluído: não entram na conta, mas estão na tabela.
+  e.ambientes = [linha('a', 'Suíte', '101', 'Térreo', suite), linha('b', 'Suíte', '102', 'Térreo', suite), linha('c', 'Suíte', '101', 'Superior', suite, 'host'),
+    linha('d', 'Loja', '1', 'Térreo', loja), linha('e', 'Loja', '2', 'Térreo', loja), linha('f', 'Loja', '1', 'Superior', { ...loja, incluir: false })];
+  const r = motor.calcularEstudo(e), mensagens = lista => lista.map(p => p.mensagem).filter(m => m.startsWith('Revise '));
+  assert.deepEqual(mensagens(r.consumo.pendencias), ['Loja 1 (Térreo)', 'Loja 2'].map(nome => `Revise a área de ${nome} antes de calcular o complemento.`));
+  assert.deepEqual(mensagens(r.residuos.pendencias), ['Suíte 101 (Térreo)', 'Suíte 102'].map(nome => `Revise o ambiente ${nome} antes de calcular as unidades de resíduos.`));
+  assert.deepEqual(mensagens(r.pendencias).filter(m => m.endsWith(' concluir.')),
+    ['Suíte 101 (Térreo)', 'Suíte 102', 'Suíte 101 (Superior)', 'Loja 1 (Térreo)', 'Loja 2'].map(nome => `Revise o ambiente ${nome} antes de concluir.`));
+});
+
+test('GUID repetido, número inválido e unidade ausente dizem o ambiente, e o pavimento quando ele se repete', () => {
+  const e = estudo(), suite = { uso: 'dormitorio', dormitorios: 1 }, loja = { uso: 'loja', areaM2: 10 };
+  e.ambientes = [linha('a', 'Suíte', '101', 'Térreo', suite), linha('b', 'Suíte', '101', 'Superior', suite), linha('c', 'Suíte', '101', 'Ático', { uso: 'dormitorio' }), linha('d', 'Suíte', '101', 'Subsolo', suite),
+    linha('e', 'Loja', '1', 'Térreo', loja), linha('f', 'Loja', '1', 'Superior', loja), linha('g', 'Loja', '1', 'Subsolo', { uso: 'loja' })];
+  e.ambientes[0].origem.ifcGuid = e.ambientes[1].origem.ifcGuid = 'suite-repetida';
+  e.ambientes[4].origem.ifcGuid = e.ambientes[5].origem.ifcGuid = 'loja-repetida';
+  // Sem consolidar, a Suíte do Subsolo, já revisada, pediria também a nova consolidação.
+  const r = motor.calcularEstudo(consolidarAmbientes(e)), dosAmbientes = lista => lista.filter(p => p.campo.startsWith('ambientes.')).map(p => [p.campo, p.mensagem]);
+  assert.deepEqual(dosAmbientes(r.consumo.pendencias), [
+    ['ambientes.e.ifcGuid', 'Resolva o GUID IFC duplicado de Loja 1 (Térreo) antes de calcular o complemento.'],
+    ['ambientes.f.ifcGuid', 'Resolva o GUID IFC duplicado de Loja 1 (Superior) antes de calcular o complemento.'],
+    ['ambientes.g.areaM2', 'Informe a área adotada de Loja 1 (Subsolo), em m²: número finito não negativo dentro da faixa segura.']]);
+  assert.deepEqual(dosAmbientes(r.residuos.pendencias), [
+    ['ambientes.a.ifcGuid', 'Resolva o GUID IFC duplicado de Suíte 101 (Térreo) antes de calcular as unidades de resíduos.'],
+    ['ambientes.b.ifcGuid', 'Resolva o GUID IFC duplicado de Suíte 101 (Superior) antes de calcular as unidades de resíduos.'],
+    ['ambientes.c.dormitorios', 'Informe a quantidade de dormitórios de Suíte 101 (Ático): número finito não negativo, inteiro dentro da faixa segura.'],
+    ['ambientes.d.unidadeId', 'Identifique a unidade de Suíte 101 (Subsolo) ou informe a população de resíduos manualmente.']]);
 });
 
 test('manual não precisa selecionar fonte quando nenhum cálculo depende do modelo', () => {
