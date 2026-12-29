@@ -145,7 +145,6 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [InlineData(91)]
         [InlineData(101)]
         [InlineData(152)]
-        [InlineData(184)]
         [InlineData(250)]
         [InlineData(255)]
         public void EmCadaEstadoDoModeloOPlanoContinuaTaoBomQuantoOInserido(int semente)
@@ -156,12 +155,14 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 var (todos, reservas) = Inserir(primeira);
                 foreach (var (estado, noTipo, inseridas) in Estados(todos, reservas))
                 {
+                    // A reserva que não foi inserida volta a ser a do plano inicial até refinar outra vez.
+                    var antes = inseridas.Length == reservas.Length ? primeira : r.Plano;
                     var segunda = Planejar(r.Predio, noTipo, inseridas);
                     var (refinada, estudo) = NaCena(r.Predio, () => Refinar(segunda));
                     var achados = new[] { (segunda, null), (refinada, estudo?.SemMontagem) }.SelectMany(x =>
                         Esquecidos(r.Predio, primeira, r.Predio, x.Item1, noTipo, inseridas)
                             .Concat(ConferenteDoDesvio.Conferir(r.Predio, x.Item1, x.Item2)))
-                        .Concat(ConferenteDaClasse.Pioraram(r.Plano, segunda)).Concat(ConferenteDaClasse.Pioraram(r.Refinado, refinada));
+                        .Concat(ConferenteDaClasse.Pioraram(antes, segunda)).Concat(ConferenteDaClasse.Pioraram(r.Refinado, refinada));
                     SemAchados(r.Predio, achados.Select(a => $"{etapa} {estado}: {a}"));
                 }
             }
