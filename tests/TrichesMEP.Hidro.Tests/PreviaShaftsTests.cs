@@ -181,6 +181,7 @@ namespace TrichesMEP.Hidro.Tests
             "_leitura.Atravessados.Select(pavimento => new ElementId(pavimento.Id)).ToList());")]
         [InlineData("SessaoShafts", "var (conta, prumadas, analisado, abaixo, plantas) = _pedidos.Montar();")]
         [InlineData("SessaoShafts", "new Analise(prumadas, resultado, analisado, abaixo, plantas)")]
+        [InlineData("SessaoShafts", "_janela.AtualizarResultado(janela.Escolhido, _janela.Marcados);")] // as marcas ficam
         [InlineData("SessaoShafts", "ElementId nivel = PreviaRamal.PlantaDePiso(_app.ActiveUIDocument.ActiveGraphicalView)?.GenLevel?.Id;" +
             " PrumadaNaPlanta naPlanta = _local == null ? null : LocalNaPlanta.De(nivel, _local, _insercao.Analise);")]
         [InlineData("PreviaShafts", "naPlanta.Trecho1.SelectMany(rota => Trechos(rota.Pontos.Select(NaPlanta).ToList())).ToList();")]

@@ -65,7 +65,7 @@ namespace TrichesMEP.Hidro.Janelas
                 .Select(a => (a.Tipo, a.Numero)).Distinct().Count();
             BlocoDeTexto.Trocar(_semLinhas, resultado != null && Linhas.Count == 0
                 ? $"{resultado.Resumo} Veja o motivo em Avisos da análise.".TrimStart() : null);
-            _mostrar.IsChecked = false;
+            _mostrar.IsChecked = Linhas.Any(l => l.Marcado && l.Recolhida); // nenhuma marca fora da vista
             _mostrar.Content = $"Mostrar {quantos} perto de shaft de banheiro";
             if (quantos == 0) Children.Remove(_mostrar);
             else if (!Children.Contains(_mostrar)) Children.Insert(0, _mostrar);

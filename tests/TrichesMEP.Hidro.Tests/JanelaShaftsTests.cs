@@ -1922,6 +1922,28 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Equal("Chuveiro 1", Janela.NomeDe(janela.Foco)); // a tabela vem logo depois
         });
 
+        /// <summary>O refinamento, as alternativas e a inserção trocam o resultado do mesmo estudo. A recolhida que segue marcada fica à
+        /// vista: ninguém insere o que não vê.</summary>
+        [Fact]
+        public void AsMarcasFicamNaLinhaQueContinuouNoLugar() => NaJanela(janela =>
+        {
+            LocalAnalisado[] linhas = { DoTipo(1), DoTipo(2), DoTipo(3), DoTipo(1, perto: true) };
+            // Como o Core devolve a linha: outra análise dela, com o mesmo lugar.
+            LocalAnalisado De(int i, LocalAnalisado nova) => new LocalAnalisado(linhas[i].Local, nova.Verificacao, nova.Trecho1, null,
+                nova.Avisos, 1, nova.Descida, nova.Lugar);
+            janela.Mostrar(Resultado(linhas));
+            janela.Clicar("Marcar todos");
+            janela.Clicar(janela.Controle<CheckBox>("Mostrar 1 perto de shaft de banheiro"));
+            janela.Clicar(janela.Caixa(3));
+            janela.Chamar("AtualizarResultado", Resultado(new[] { De(0, DoTipo(1, inserido: "SH-01")), De(1, DoTipo(2, 2)),
+                DoTipo(3, xMm: 900), De(2, DoTipo(3, segunda: true)), De(3, DoTipo(1, perto: true)) }), janela.Marcados);
+            Assert.Equal(new[] { "Chuveiro 2", "Pia 1" }, janela.Marcados.Select(l => l.Lugar.Nome));
+            Assert.Contains("Pia 1", janela.NomesNaLista);
+            Assert.Equal("Inserir marcados (2)", janela.Inserir.Content);
+            janela.Mostrar(Resultado(new[] { DoTipo(2, 2) })); // de outra análise, nenhuma
+            Assert.Empty(janela.Marcados);
+        });
+
         /// <summary>Perto de um shaft de banheiro, a pia que já tem o dela não se esconde.</summary>
         [Fact]
         public void APiaComShaftProprioFicaNaLista() => NaJanela(janela =>

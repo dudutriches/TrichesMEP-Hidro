@@ -66,6 +66,17 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Equal(new[] { "já inserido: SH-01", "já inserido: SH-02", null }, ensaio.Situacoes);
         });
 
+        /// <summary>A marca feita depois da leitura dos marcados não entrou no lote e continua na lista.</summary>
+        [Fact]
+        public void QuemFicouDeForaDoLoteSegueMarcado() => NaJanela(ensaio =>
+        {
+            ensaio.Marcar("Pilar 1");
+            ensaio.AoInserir = () => ensaio.Marcar("Pilar 3");
+            Assert.True(ensaio.Inserir());
+            Assert.Equal(new[] { "Pilar 1" }, ensaio.NoModelo);
+            Assert.Equal(new[] { "Pilar 3" }, ensaio.Marcados);
+        });
+
         [Fact]
         public void OLocalRepetidoNaListaEntraUmaVez() => EmSta(() =>
         {

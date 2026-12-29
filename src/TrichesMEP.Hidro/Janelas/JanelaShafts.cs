@@ -159,7 +159,13 @@ namespace TrichesMEP.Hidro.Janelas
             Atualizar(() => _ajustes.MostrarAlturas(analisado, abaixo));
 
         /// <summary>Depois de o estado receber a volta do cálculo: fora de um resultado, a lista fica vazia.</summary>
-        internal void MostrarResultado(ResultadoDaAnalise resultado) => Atualizar(() => TrocarResultado(resultado));
+        internal void MostrarResultado(ResultadoDaAnalise resultado) =>
+            Atualizar(() => TrocarResultado(resultado, Array.Empty<LocalAnalisado>()));
+
+        /// <summary>O mesmo estudo depois de refinar, de aceitar uma alternativa ou de inserir.</summary>
+        /// <param name="marcados">As linhas que seguem marcadas, se ainda estiverem no mesmo lugar.</param>
+        internal void AtualizarResultado(ResultadoDaAnalise resultado, IReadOnlyList<LocalAnalisado> marcados) =>
+            Atualizar(() => TrocarResultado(resultado, marcados));
 
         /// <param name="texto">Recusa, falha ou instrução. Nulo limpa.</param>
         internal void MostrarMensagem(string texto) => _barra.Dizer(texto);
@@ -179,7 +185,7 @@ namespace TrichesMEP.Hidro.Janelas
                 _lista.TirarSelecao();
                 _detalhes.TirarSelecao();
             }
-            else if (!comResultado && _resultado != null) TrocarResultado(null);
+            else if (!comResultado && _resultado != null) TrocarResultado(null, Array.Empty<LocalAnalisado>());
             _painelDaLista.Visibility = comResultado || !calculando ? Visibility.Visible : Visibility.Collapsed;
             _alto.Ligar(comResultado);
             int marcados = Marcados.Count;
@@ -233,17 +239,17 @@ namespace TrichesMEP.Hidro.Janelas
 
         private void Atualizar(Action mostrar) { mostrar(); MostrarEstado(); }
 
-        private void TrocarResultado(ResultadoDaAnalise resultado)
+        private void TrocarResultado(ResultadoDaAnalise resultado, IReadOnlyList<LocalAnalisado> marcados)
         {
             _resultado = resultado;
             var proxima = resultado?.Resumo != null || resultado?.Locais.Any(l => l.Lugar != null) == true ? _lugares : _locais;
             if (proxima != _lista)
             {
-                _lista.Mostrar(null);
+                _lista.Mostrar(null, Array.Empty<LocalAnalisado>());
                 _painelDaLista.Child = proxima;
             }
             _alto.Mostrar(resultado?.Quadro);
-            _lista.Mostrar(resultado);
+            _lista.Mostrar(resultado, marcados);
             _detalhes.Mostrar(resultado);
         }
 

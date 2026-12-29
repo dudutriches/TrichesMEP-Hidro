@@ -293,6 +293,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>Continua a frase de cima. Vazio sem desvio ou com o nível dele apagado.</summary>
         public static string DoDesvioNaPlanta(string nivel) => nivel == null ? "" : $" O desvio aparece na planta de {nivel}.";
 
+        /// <summary>Depois de aceitar propostas do refinamento ou das alternativas.</summary>
+        /// <param name="semMarca">Quantos lugares marcados mudaram de posição.</param>
+        public static string DoPlanoAtualizado(int semMarca) => "Plano atualizado. " + semMarca switch
+        {
+            0 => "",
+            1 => "1 lugar marcado mudou de posição e perdeu a marca. ",
+            _ => $"{semMarca} lugares marcados mudaram de posição e perderam a marca. "
+        } + "Confira a lista antes de inserir.";
+
         /// <summary>Para a inserção que não mudou o modelo. A recusa já vem escrita para o usuário.</summary>
         public static string DoNaoInserido(Exception falha) => "Nenhum shaft foi inserido, e o modelo não foi alterado. " +
             (falha is InvalidOperationException ? falha.Message : PrimeiraLinha(falha) + " Os detalhes estão no log.");

@@ -54,6 +54,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 - O guia do **Analisar Shafts** diz o que já foi conferido no Revit, manda refinar antes de inserir e explica a troca de vista durante o cálculo.
 - O log do **Analisar Shafts** traz a quantidade de transições, as propostas aceitas e o nível de destino de **Levar para a transição**.
 - Em **Planejar transições do pavimento**, cada origem sem proposta sai com o nome, a causa em cada andar e o que mudar, como face curta, área marcada, falta de forro, caminho fechado, nova parada, tubos que se cruzam, shaft já inserido no lugar, ou lugar ou caminho usado por outra origem. "Prumada presa" só aparece para a origem que ficou sem proposta. Antes, a janela dizia só "Sem combinação até a saída" e citava a prumada presa sem dizer de quem era.
+- No **Analisar Shafts**, aplicar um refinamento, uma alternativa ou inserir uma parte da lista não apaga mais as marcas das linhas que continuam no mesmo lugar. Se um lugar marcado mudou de posição, ele perde a marca e a janela diz quantos foram.
 
 ## [1.0.5] - 2026-12-28
 

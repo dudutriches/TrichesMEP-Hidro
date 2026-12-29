@@ -61,6 +61,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>Passou na geometria e tem todas as rotas com queda, mesmo que o forro tenha de baixar.</summary>
         public bool Viavel => Verificacao.Motivo == MotivoDeDescarte.Nenhum;
 
+        /// <summary>A mesma linha do mesmo estudo, depois de refinar, de aceitar uma alternativa ou de inserir. Os tubos dentro do shaft
+        /// e a descida podem ter mudado. A posição que a alternativa trocou vira segunda linha, e não é mais a mesma.</summary>
+        public bool MesmaLinha(LocalAnalisado outra) => Local == outra.Local && Lugar?.SegundaLinha == outra.Lugar?.SegundaLinha;
+
         internal LocalAnalisado ComDescida(DescidaReta descida) =>
             new LocalAnalisado(Local, Verificacao, Trecho1, Trecho2, Fatos, _redes, descida, Lugar);
 

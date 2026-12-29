@@ -121,7 +121,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         {
             Analise = Analise.Com(Analise.Resultado.ComInseridos(
                 Enumerable.Range(0, locais.Count).ToDictionary(i => locais[i], i => codigos[i])));
-            _janela.MostrarResultado(Analise.Resultado); // as linhas novas nascem sem marca
+            _janela.AtualizarResultado(Analise.Resultado, _janela.Marcados); // o já inserido não aceita a marca
             _janela.MostrarMensagem(null);
         }
     }

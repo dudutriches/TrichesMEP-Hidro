@@ -43,10 +43,11 @@ namespace TrichesMEP.Hidro.Janelas
         internal int Quantidade => Tabela.Items.Count;
 
         /// <param name="resultado">Nulo sem resultado.</param>
-        internal void Mostrar(ResultadoDaAnalise resultado)
+        /// <param name="marcados">As linhas que nascem marcadas, se ainda estiverem no mesmo lugar.</param>
+        internal void Mostrar(ResultadoDaAnalise resultado, IReadOnlyList<LocalAnalisado> marcados)
         {
-            Linhas = resultado == null ? new List<LinhaDeLocal>()
-                : resultado.Locais.Select((local, i) => new LinhaDeLocal(local, i, resultado)).ToList();
+            Linhas = resultado == null ? new List<LinhaDeLocal>() : resultado.Locais.Select((local, i) =>
+                new LinhaDeLocal(local, i, resultado) { Marcado = marcados.Any(local.MesmaLinha) }).ToList();
             foreach (LinhaDeLocal linha in Linhas) linha.PropertyChanged += (_, __) => { if (!_emLote) AoMarcar(); };
             Preencher(resultado);
         }
