@@ -206,12 +206,11 @@ export function justificarLeitura(estudo, justificativa) {
 }
 
 /**
- * Transforma as linhas revisadas de todas as origens em parcelas de população, complementos de consumo e contagem
- * de unidades guardados no estudo, e registra em coleta.pendencias o que impede a conclusão.
- * @param {Estudo} estudo
+ * O que as linhas revisadas de todas as origens somam agora (parcelas de população, complementos de consumo e contagem
+ * de unidades) e o que falta às que não entram.
+ * @param {EstudoCompleto} estudo
  */
-export function consolidarAmbientes(estudo) {
-  const novo = completarEstudo(estudo);
+export function somarAmbientes(estudo) {
   /** @type {Pendencia[]} */
   const pendencias = [];
   /** @type {Parcela[]} */
@@ -221,10 +220,10 @@ export function consolidarAmbientes(estudo) {
   /** @type {Map<string, { nome: string, dormitorios: number }>} */
   const dormitoriosPorUnidade = new Map();
   const complementos = { areasComunsM2: 0, lojasM2: 0 };
-  const residuosAdotados = numeroNaoNegativo(novo.residuos.populacao) && String(novo.residuos.justificativaPopulacao ?? '').trim().length > 0;
+  const residuosAdotados = numeroNaoNegativo(estudo.residuos.populacao) && String(estudo.residuos.justificativaPopulacao ?? '').trim().length > 0;
   /** @param {string} campo @param {string} mensagem */
   const falhar = (campo, mensagem) => pendencias.push({ campo, mensagem });
-  const contam = novo.ambientes.filter(linhaConta), repetidas = identidadesRepetidas(contam).depoisDaPrimeira;
+  const contam = estudo.ambientes.filter(linhaConta), repetidas = identidadesRepetidas(contam).depoisDaPrimeira;
   for (const linha of contam) {
     const a = linha.adotado, nome = nomeDaLinha(linha), fonteId = linha.origem.fonteId;
     if (repetidas.has(linha)) { falhar(`ambientes.${linha.id}.ifcGuid`, 'GUID IFC duplicado na mesma instância. Exclua a representação equivalente ou resolva a identidade antes de consolidar.'); continue; }
@@ -266,8 +265,18 @@ export function consolidarAmbientes(estudo) {
     ({ id: `modelo-dormitorios-${encodeURIComponent(chave)}`, descricao: 'Dormitórios do modelo', ...grupo, repeticoes: 1 }));
   const contagem = contarUnidades([...dormitoriosPorUnidade.values()].map(soma => [soma.nome, soma.dormitorios]));
   if (!residuosAdotados) for (const mensagem of contagem.foraDaFaixa) falhar('residuos.populacao', mensagem);
+  return { parcelas: [...ocupacoesDoModelo, ...dormitoriosDoModelo], complementos, unidades: contagem.unidades, pendencias };
+}
 
-  novo.populacao.parcelas = [...novo.populacao.parcelas.filter(p => !parcelaImportada(p)), ...ocupacoesDoModelo, ...dormitoriosDoModelo];
+/**
+ * Guarda no estudo a soma das linhas revisadas e registra em coleta.pendencias o que impede a conclusão.
+ * @param {Estudo} estudo
+ */
+export function consolidarAmbientes(estudo) {
+  const novo = completarEstudo(estudo), { parcelas, complementos, unidades, pendencias } = somarAmbientes(novo);
+  /** @param {string} campo @param {string} mensagem */
+  const falhar = (campo, mensagem) => pendencias.push({ campo, mensagem });
+  novo.populacao.parcelas = [...novo.populacao.parcelas.filter(p => !parcelaImportada(p)), ...parcelas];
   novo.consumo.complementosModelo = complementos;
   // A contagem adotada só acompanha o modelo enquanto ninguém a editou: diferir da contagem anterior do modelo já é edição.
   // Faixa ausente do arquivo não é edição: o estudo ainda não tinha contagem.
@@ -275,8 +284,8 @@ export function consolidarAmbientes(estudo) {
   const editada = novo.residuos.unidadesEditadas === true
     || FAIXAS_DE_UNIDADE.some(k => novo.residuos.unidades[k] !== undefined && novo.residuos.unidades[k] !== anterior[k]);
   novo.residuos.unidadesEditadas = editada;
-  novo.residuos.unidadesModelo = contagem.unidades;
-  if (!editada) novo.residuos.unidades = copiar(contagem.unidades);
+  novo.residuos.unidadesModelo = unidades;
+  if (!editada) novo.residuos.unidades = copiar(unidades);
 
   if (novo.coleta.fontes.length > 1 && !novo.coleta.ocorrenciasDistintasConfirmadas)
     falhar('coleta.ocorrenciasDistintasConfirmadas', 'Confirme que as instâncias escolhidas representam partes distintas do empreendimento.');

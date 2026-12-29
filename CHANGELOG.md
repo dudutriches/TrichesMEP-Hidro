@@ -4,6 +4,10 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 ## [Não lançado]
 
+### Corrigido
+
+- Nos **Estudos Preliminares**, "Consolide novamente os ambientes" só aparece quando consolidar de novo muda a população. O ambiente que a consolidação recusou, por falta de uso, de área ou de revisão, tem só a própria pendência, e a população dos outros continua na tela. Quando ele é corrigido e revisado, a população espera a nova consolidação. Antes, um ambiente incompleto pedia para consolidar logo depois de consolidar e apagava o resultado de todos.
+
 ## [1.0.5] - 2026-12-28
 
 ### Adicionado

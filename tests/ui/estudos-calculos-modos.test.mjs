@@ -113,6 +113,28 @@ test('edição ou reclassificação de ambiente antes de reconsolidar invalida p
   assert.equal(populacao(consolidarAmbientes(novoDormitorio)).pessoasAgua, 6);
 });
 
+test('só pede nova consolidação quando ela muda a população: o que falta em um ambiente não esconde a conta dos outros', () => {
+  const novo = () => {
+    const e = estudo();
+    e.ambientes = [ambiente('q1', 'v1', { uso: 'dormitorio', dormitorios: 1, unidadeId: '101' }), ambiente('q2', 'v1', { uso: 'dormitorio', dormitorios: 1, unidadeId: '102' }),
+      ambiente('semUso', 'v1', {}), ambiente('semArea', 'v1', { uso: 'areaComum' }), ambiente('semQuantidade', 'v1', { uso: 'ocupacao', criterio: 'casanEscritorio' }),
+      ambiente('porRevisar', 'v1', { uso: 'dormitorio', dormitorios: 1, unidadeId: '103', revisado: false })];
+    return consolidarAmbientes(e);
+  };
+  const pedidos = e => populacao(e).pendencias.filter(p => p.mensagem.startsWith('Consolide novamente')).map(p => p.campo);
+  const consolidado = novo();
+  assert.deepEqual([populacao(consolidado).pessoasAgua, populacao(consolidado).consumoLdia, pedidos(consolidado)], [4, 800, []]);
+  assert.deepEqual(consolidado.coleta.pendencias.map(p => p.campo), ['ambientes.semUso.uso', 'ambientes.semArea.areaM2', 'ambientes.semQuantidade.quantidade', 'ambientes.porRevisar']);
+  // Corrigido sem consolidar, o ambiente já entraria na conta: a população fica pendente até a nova consolidação.
+  for (const [indice, valores] of [[2, { uso: 'dormitorio', dormitorios: 1 }], [3, { uso: 'dormitorio', dormitorios: 1 }], [4, { quantidade: 6 }], [5, {}]]) {
+    const e = novo();
+    for (const [chave, valor] of Object.entries(valores)) editarAdocao(e, indice, chave, valor);
+    e.ambientes[indice].adotado.revisado = true;
+    assert.deepEqual([populacao(e).pessoasAgua, pedidos(e)], [null, [`ambientes.${e.ambientes[indice].id}`]]);
+    assert.deepEqual([populacao(consolidarAmbientes(e)).pessoasAgua, pedidos(consolidarAmbientes(e))], [indice === 4 ? 10 : 6, []]);
+  }
+});
+
 test('complementos do modelo usam áreas adotadas/revisadas da fonte, nunca o agregado antigo', () => {
   const e = estudo(); const antes = structuredClone(e); const r = motor.calcularConsumo(e);
   assert.equal(r.estimadoLdia, 570); assert.equal(r.pessoasAgua, 9); assert.deepEqual(e, antes);

@@ -26,6 +26,10 @@ O esquema do estudo, os coeficientes, o motor de cálculo, a coleta e o conteúd
 - A legenda informa quando a foto representa a linha de catálogo. Volumes sem imagem apresentam mensagem explícita; não recebem imagem aproximada. Não houve nova verificação dos catálogos dos fabricantes.
 - A mudança de volume atualiza apenas a figura, preservando foco do seletor, quantidade e volume útil.
 
+## Revisão, cálculo e memoriais
+
+- **Consolidar.** Depois de consolidar, o ambiente que ficou de fora diz o que falta, e a população dos outros continua na tela. "Consolide novamente os ambientes" só aparece quando uma mudança posterior altera a conta.
+
 ## Verificação
 
 - 87 testes Node aprovados, incluindo adoção explícita, preservação de dados manuais, inclusão pela tabela, correspondência das imagens, foco do seletor e emissão dos memoriais.

@@ -4,7 +4,7 @@
 import { ocupacoes, CRITERIO_PERSONALIZADO, catalogoTanques, dimensoesTanques, MARCA_PERSONALIZADA } from './catalogo.mjs';
 import { completarEstudo, completarParcelas, completarReservatorios, ehObjeto, calculaPelasParcelas,
   parcelaImportada, GRUPOS_DA_CONFIGURACAO, mensagemDaPendencia } from './documento.mjs';
-import { linhaConta, ambientesDaOrigem, identidadesRepetidas, criterioDoDormitorio, dormitoriosValidos, quantidadeDaOcupacao,
+import { linhaConta, ambientesDaOrigem, somarAmbientes, criterioDoDormitorio, dormitoriosValidos, quantidadeDaOcupacao,
   nomeDaLinha, COMPLEMENTO_DO_USO, usoComplementar, linhasDaPrevia, PreviaRecusada, pendenciasDaArquitetura } from './arquitetura.mjs';
 import { numero, validarResultado, erro, retorno, somar, capacidadeNecessaria, menorSobra, conferirCapacidade } from './medidas.mjs';
 import { memoria, TETO } from './memoria.mjs';
@@ -132,11 +132,10 @@ function populacaoDaOrigem(estudo) {
         else parcelas.push(parcela);
       }
     }
-    const contam = estudo.ambientes.filter(a => a.origem.fonteId === fonte && linhaConta(a));
-    const ignoradas = identidadesRepetidas(contam).depoisDaPrimeira;
-    for (const linha of contam) {
-      if (ignoradas.has(linha) || usoComplementar(linha.adotado.uso) || cobertos.has(linha.id)) continue;
-      erro(pendencias, `ambientes.${linha.id}`, 'Consolide novamente os ambientes após revisar ou alterar a classificação.');
+    // Só pede nova consolidação o ambiente que ela aproveitaria agora: o que ela recusa já tem a própria pendência.
+    for (const id of somarAmbientes(estudo).parcelas.flatMap(p => p.origemIds)) {
+      if (cobertos.has(id) || ambientes.get(id)?.origem.fonteId !== fonte) continue;
+      erro(pendencias, `ambientes.${id}`, 'Consolide novamente os ambientes após revisar ou alterar a classificação.');
     }
   }
   const r = calcularParcelas(parcelas);
