@@ -18,10 +18,10 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         {
             Predio = PredioSorteado.Com(semente);
             Plano = CicloDaInsercao.Planejar(Predio);
-            (Refinado, Estudo) = Refinar(Plano);
+            (Refinado, Estudo) = NaCena(Predio, () => Refinar(Plano));
             if (!Refinado.PodeBuscarAlternativas) return;
-            Busca = Refinado.BuscarAlternativas(null, default);
-            ComBusca = Busca.Aplicar(Busca.Alteracoes);
+            Busca = NaCena(Predio, () => Refinado.BuscarAlternativas(null, default));
+            ComBusca = NaCena(Predio, () => Busca.Aplicar(Busca.Alteracoes));
         }
 
         internal static PredioAnalisado Com(int semente) =>
@@ -41,6 +41,13 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             if (!plano.PodeRefinar) return (plano, null);
             var estudo = plano.Refinar(null, default);
             return (estudo.Aplicar(estudo.Alteracoes), estudo);
+        }
+
+        /// <summary>Quando o cálculo lança uma exceção, a queda também diz a semente e a cena.</summary>
+        internal static T NaCena<T>(PredioSorteado predio, Func<T> calcular)
+        {
+            try { return calcular(); }
+            catch (Exception e) { throw new InvalidOperationException($"{predio.Cena}\n{e.Message}", e); }
         }
 
         /// <summary>Falha com a semente, a cena e cada achado, para repetir o caso.</summary>

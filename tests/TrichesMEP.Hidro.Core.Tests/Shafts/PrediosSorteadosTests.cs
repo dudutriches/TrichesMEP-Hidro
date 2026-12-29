@@ -94,7 +94,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 r.Predio.ComPecaAMais() })
             {
                 var segunda = Planejar(agora, noTipo, reservas);
-                foreach (var resultado in new[] { segunda, Refinar(segunda).Item1 })
+                foreach (var resultado in new[] { segunda, NaCena(agora, () => Refinar(segunda)).Item1 })
                     SemAchados(agora, Esquecidos(r.Predio, r.Refinado, agora, resultado, noTipo, reservas));
             }
         }

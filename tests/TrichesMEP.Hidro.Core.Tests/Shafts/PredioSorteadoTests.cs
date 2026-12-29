@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using TrichesMEP.Hidro.Core.Shafts;
@@ -21,6 +22,16 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             string cena = PredioSorteado.Com(3).Girado(90).Espelhado().Cena;
             Assert.StartsWith("semente 3: ", cena);
             Assert.EndsWith(", girado 90°, espelhado", cena);
+        }
+
+        [Fact]
+        public void AExcecaoDoCalculoDizACena()
+        {
+            var predio = PredioSorteado.Com(3);
+            var queda = Assert.Throws<InvalidOperationException>(() =>
+                PredioAnalisado.NaCena<object>(predio, () => throw new ArgumentException("estourou")));
+            Assert.Equal(predio.Cena + "\nestourou", queda.Message);
+            Assert.IsType<ArgumentException>(queda.InnerException);
         }
 
         [Fact]

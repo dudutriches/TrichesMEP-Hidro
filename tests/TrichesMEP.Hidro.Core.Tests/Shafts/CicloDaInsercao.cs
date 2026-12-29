@@ -15,10 +15,11 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         {
             var pedido = Pedido(p, noTipo);
             var existentes = ReservasProntasTests.Existentes(pedido, p.Existentes.Concat(reservas).ToArray());
-            return new SessaoDeTransicoes().Planejar(pedido, existentes, null, 80, null, default);
+            return PredioAnalisado.NaCena(p, () => new SessaoDeTransicoes().Planejar(pedido, existentes, null, 80, null, default));
         }
 
-        internal static ResultadoDaAnalise SoOTipo(PredioSorteado p) => AnalisePorAparelho.Executar(Pedido(p, null), null, default);
+        internal static ResultadoDaAnalise SoOTipo(PredioSorteado p) =>
+            PredioAnalisado.NaCena(p, () => AnalisePorAparelho.Executar(Pedido(p, null), null, default));
 
         private static PedidoPorAparelho Pedido(PredioSorteado p, ShaftExistente[] noTipo) => new PedidoPorAparelho(p.Torre.Caminho(),
             Array.Empty<(TipoDeAparelho, Ponto)>(), null, null, p.Esgoto, p.Pluvial, noTipo ?? Array.Empty<ShaftExistente>(),
