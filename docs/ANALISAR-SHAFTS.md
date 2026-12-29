@@ -244,6 +244,7 @@ Ao inserir pela lista do tipo ou por **Levar para a transição**, o plugin grav
 - **Shaft copiado para outro pavimento:** a cópia não atende os aparelhos do original. Ela conta só pelo lugar que ocupa.
 - **Aparelho que mudou mais de 30 cm na arquitetura:** a distância é medida no centro da peça. Na área de serviço, basta um dos tanques ou lavadoras continuar no lugar. Se nenhum continuar, a linha dele volta a receber sugestão, e um aviso diz qual shaft ficou sem aparelho. O aparelho incluído com **Clicar aparelho** precisa ser clicado de novo ao reabrir a janela.
 - **Reserva de transição que deixou de servir**, porque a prumada agora desce reto ou para mais acima: ela sai do plano com aviso e continua ocupando o lugar. Se não vale mais, marque-a como Descartado.
+- **Reservas feitas a partir de outro andar que se repete:** o plano parte só das reservas do pavimento analisado. Um aviso diz quais foram feitas a partir de outro, para aparelhos no mesmo lugar em planta. Se as prumadas são as mesmas, analise a partir daquele andar ou marque as antigas como Descartado antes de inserir outras.
 
 Os shafts inseridos até a versão 1.0.5, os de **Meu ponto** no tipo e os de tubos escolhidos à mão não têm esse dado. No tipo, eles valem pelo lugar: a sugestão que se sobrepõe a um deles mostra o código, e, se houver vários, aparece o de maior área em comum.
 

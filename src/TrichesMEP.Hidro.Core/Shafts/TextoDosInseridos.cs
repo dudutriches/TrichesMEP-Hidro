@@ -51,6 +51,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
             $"{Codigo(shaft)} foi inserido só para {TextoDaDescida.Lista(com.Select(a => a.Nome))}. " +
             $"Confira se ele comporta também {TextoDaDescida.Lista(sem.Select(a => a.Nome))}.";
 
+        /// <param name="nome">Nulo quando o pavimento está fora da descida analisada.</param>
+        internal static string DeOutroPavimento(string nome, IEnumerable<ShaftExistente> reservas) =>
+            $"Já há reservas feitas a partir {(nome == null ? "de outro pavimento" : "do pavimento " + nome)} para aparelhos que estão no " +
+            $"mesmo lugar em planta: {TextoDaDescida.Lista(reservas.Select(Codigo))}. Se as prumadas são as mesmas, analise a partir dele " +
+            "ou marque essas reservas como Descartado antes de inserir outras.";
+
         /// <summary>A reserva de transição que a descida de hoje não usa.</summary>
         internal static string SemUso(ShaftExistente shaft, string nivel, string nome, DescidaReta descida)
         {

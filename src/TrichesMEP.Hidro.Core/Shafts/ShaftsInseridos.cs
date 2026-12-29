@@ -43,6 +43,18 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal ShaftExistente Em(LocalDeShaft local) => _porAparelho.Values.Select(s => s[0]).Distinct()
             .Where(s => local.Sobrepoe(s.Retangulo)).OrderByDescending(s => local.AreaEmComumMm2(s.Retangulo)).FirstOrDefault();
 
+        /// <summary>O tipo se repete, e as reservas podem ter sido feitas a partir de outro andar dele. Só o projetista sabe se a prumada
+        /// é a mesma.</summary>
+        internal static IEnumerable<string> DeOutroPavimento(IEnumerable<ShaftExistente> existentes, IReadOnlyList<Aparelho> aparelhos,
+            CaminhoDaDescida caminho) => existentes
+            .Where(s => s.Situacao != SituacaoDoShaft.Descartado && s.Identidade?.Transicao > 0 &&
+                !IdentidadeDoShaft.MesmoNivel(s.Identidade.TipoMm, caminho.Analisado.Pavimento.NivelMm) &&
+                s.Identidade.Atende.Any(x => aparelhos.Any(a => IdentidadeDoShaft.MesmoAparelho((a.Tipo, a.Pecas), x))))
+            .OrderBy(s => s.Codigo, StringComparer.Ordinal)
+            .GroupBy(s => caminho.Pavimentos.FirstOrDefault(p =>
+                IdentidadeDoShaft.MesmoNivel(p.Pavimento.NivelMm, s.Identidade.TipoMm))?.Nome)
+            .Select(g => TextoDosInseridos.DeOutroPavimento(g.Key, g));
+
         private void Incluir(Aparelho aparelho, ShaftExistente shaft)
         {
             if (!_porAparelho.TryGetValue(aparelho, out var shafts)) _porAparelho.Add(aparelho, shafts = new List<ShaftExistente>());
