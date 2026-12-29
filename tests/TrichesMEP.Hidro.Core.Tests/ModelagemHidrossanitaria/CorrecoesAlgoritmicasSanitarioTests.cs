@@ -97,7 +97,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         }
 
         // Mesma convenção de ângulos e cotas de tests/regressao/Comparar.cs.
-        private static (PecaSanitaria Caixa, PecaSanitaria Bacia, DestinoSanitario Esgoto) Banheiro(
+        internal static (PecaSanitaria Caixa, PecaSanitaria Bacia, DestinoSanitario Esgoto) Banheiro(
             double grausCaixa, double bx, double by, double bz, double dx, double dy, double dz, double grausDestino)
         {
             double ac = grausCaixa * Math.PI / 180, ad = grausDestino * Math.PI / 180;
@@ -180,12 +180,17 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             Assert.Equal(new[] { esgoto, gordura }, desenho.DestinosSelecionados);
             Assert.Equal(desenho.AvisoDeQueda, desenho.Pendencias[0]);
         }
+    }
 
+    // Medido depois dos outros testes, sozinho: ao lado deles, o relógio conta também a fila do processador.
+    [Collection(ImplantacoesEmParaleloTests.Sozinho)]
+    public sealed class TempoDoRoteamentoObliquoTests
+    {
         [Fact]
         public void RoteamentoObliquoComJuncaoAntecipadaMantemAlternativasEOrcamentoDeTempo()
         {
             // varredura3d-1:108.880331152mm/45
-            var (caixa, bacia, esgoto) = Banheiro(180, -498.219, -509.51, 312.222, -684.764, 176.926, -30.243, 270);
+            var (caixa, bacia, esgoto) = CorrecoesAlgoritmicasSanitarioTests.Banheiro(180, -498.219, -509.51, 312.222, -684.764, 176.926, -30.243, 270);
             var pecas = new[] { caixa, bacia };
             var destinos = new[] { esgoto };
             PlanejadorSanitario.Gerar(pecas, destinos);
