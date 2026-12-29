@@ -10,7 +10,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 - A janela de **Refinar soluções** mostra quantos desvios continuam sem montagem e o nome de cada um.
 - Na classificação do refinamento, o desvio que o cálculo tentou montar e não conseguiu mostra o motivo **Sem montagem com curvas de 45° e 90°** e pede para refazer o traçado. Antes, aparecia outro motivo, como a parede leve, que agora fica nos detalhes.
 - **Buscar alternativas** também separa aparelhos do mesmo tipo presos no mesmo shaft, como dois chuveiros ou duas pias de banheiros geminados. A proposta traz uma descida reta para cada um, e todas entram ou saem juntas. Antes, só separava dois aparelhos de tipos diferentes e dizia que não havia reserva livre mesmo quando havia.
-- Em **Refinar soluções** e **Buscar alternativas**, o box modelado desde o piso, como parede fina, também conta como divisória, e a reserva do chuveiro pode ficar além dele. Antes, só valia o box que começava acima do piso.
+- Em **Refinar soluções** e **Buscar alternativas**, o box modelado desde o piso, como parede fina, também conta como divisória, e a reserva do chuveiro pode ficar além dele. A divisória que chega à laje ou à viga do teto não conta como box. Antes, só valia o box que começava acima do piso.
 - Em **Refinar soluções**, a reserva com dois tubos em laje nervurada também tenta um tubo em cada ponta, com a nervura no meio. Antes, essa posição só era testada com três tubos ou mais.
 
 ### Corrigido
