@@ -52,6 +52,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private readonly double _raioMm, _alcanceMm;
         private readonly MedidaDeAltura _sobreOForro, _sobALaje;
         private readonly List<Obstaculo> _porPerto;
+        // A face de cada obstáculo mais próxima da prumada vale para todas as saídas, e uma laje com furos tem milhares de lados.
+        private readonly Dictionary<Obstaculo, Ponto> _naFace = new Dictionary<Obstaculo, Ponto>();
 
         public SaidasDaPrumada(GradeDeRotas grade, Ponto prumada)
         {
@@ -99,7 +101,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 .Where(l => Medida.Horizontal(_prumada, Projetar(_prumada, l.De, l.Ate)) < pertoMm)
                 .Select(l => Unitario(Vetor(l.De, l.Ate))).Where(u => u.HasValue)
                 .SelectMany(u => new[] { u.Value, new Ponto(-u.Value.Y, u.Value.X, 0) })
-                .SelectMany(u => new[] { u, new Ponto(-u.X, -u.Y, 0) });
+                .SelectMany(u => new[] { u, new Ponto(-u.X, -u.Y, 0) }).Distinct();
             foreach (Ponto rumo in rumos.ToList())
                 for (double mm = PassoDaViradaMm; mm < LimiteMm; mm += PassoDaViradaMm) yield return Somar(_prumada, rumo, mm);
         }
@@ -148,7 +150,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             RegiaoEmPlanta regiao = obstaculo.Regiao;
             bool jaPassaPorBaixo = obstaculo.EixoMaximoMm >= minimoNaPrumadaMm && regiao.Cobre(_prumada, _raioMm);
             if (jaPassaPorBaixo || regiao.Cobre(ate, _alcanceMm)) return false;
-            Ponto naFace = regiao.MaisProximo(_prumada);
+            if (!_naFace.TryGetValue(obstaculo, out Ponto naFace)) _naFace[obstaculo] = naFace = regiao.MaisProximo(_prumada);
             double daFaceMm = Medida.Horizontal(_prumada, naFace);
             if (daFaceMm <= Tolerancia) return !regiao.Cruzamentos(naFace, ate).Any();
             if (regiao.Contem(_prumada)) return regiao.Cruzamentos(_prumada, ate).Count() == 1;
