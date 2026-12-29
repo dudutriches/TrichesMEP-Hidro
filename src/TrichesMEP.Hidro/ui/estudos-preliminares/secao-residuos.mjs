@@ -16,7 +16,7 @@ const { estado } = loja;
 const frequencias = tabela => Object.keys(tabela).map(vezes => [vezes, vezes]);
 const semContagem = () => Object.fromEntries(FAIXAS_DE_UNIDADE.map(faixa => [faixa, null]));
 
-// As quatro quantidades de unidades vêm da origem selecionada enquanto ninguém as edita nem adota uma população.
+// As quatro quantidades de unidades vêm da origem selecionada enquanto ninguém as edita.
 // Digitar em uma delas copia as quatro para o estudo: o que não foi determinado continua vazio, nunca zero.
 /** @param {HTMLElement} host */
 function desenharUnidades(host) {
@@ -36,7 +36,7 @@ function desenharUnidades(host) {
     entrada.parentElement.append(el('small', determinadas ? 'Calculado do modelo' : 'Não determinado', 'rotulo-calculado'));
     if (!determinadas) entrada.placeholder = 'Não determinado';
   });
-  if (!determinadas) host.append(el('p', 'Contagem de unidades não determinada para a origem selecionada. Revise os ambientes ou preencha manualmente as quatro quantidades; dados ausentes não são zero.', 'aviso aviso-atencao'));
+  if (!determinadas && atual.residuos.populacao == null) host.append(el('p', 'Contagem de unidades não determinada para a origem selecionada. Revise os ambientes ou preencha manualmente as quatro quantidades; dados ausentes não são zero.', 'aviso aviso-atencao'));
   if (origemUnica) host.append(el('p', origemUnica, 'aviso aviso-atencao'));
 
   // Voltar à contagem do modelo: a da origem selecionada ou, no estudo que ainda calcula pelas parcelas, a que a consolidação guardou.

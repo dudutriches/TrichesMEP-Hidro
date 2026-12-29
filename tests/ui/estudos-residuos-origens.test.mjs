@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { disparar, encontrar, instalarDomFalso, montarIdsDoHtml } from './dom-falso.mjs';
 import { novoEstudo } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/documento.mjs';
+import { gerarMemorial } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/impressao.mjs';
 import { iniciarResiduos } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/secao-residuos.mjs';
 import * as loja from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/loja.mjs';
 
@@ -122,6 +123,37 @@ test('a população de resíduos adotada prevalece até o responsável limpar o 
   assert.equal(loja.recalcular().residuos.populacao, 21);
   loja.gravar(['residuos', 'populacao'], null);
   assert.equal(loja.recalcular().residuos.populacao, 5);
+});
+
+const quantidades = () => [1, 2, 3, 4].map(n => encontrar(doc.body, e => e.getAttribute('aria-label') === `Unidades de ${n} dormitório${n > 1 ? 's' : ''}`).value);
+const unidadesNoMemorial = memorial => gerarMemorial({ estudo: loja.obterEstudo(), memorial }).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+  .match(/Unidades residenciais adotadas: [^.]*\.|P unidades = 2 × [^.]*\. População de resíduos adotada = [^.]*\./g);
+
+test('com a população aplicada pelo botão, a aba, o cálculo e os memoriais seguem mostrando as unidades da torre escolhida, e não a soma', () => {
+  carregar(duasTorres());
+  assert.deepEqual(quantidades(), ['1', '0', '0', '0']);
+  loja.aplicarPopulacaoDeResiduos();
+  for (const [torre, contagem, unidades, conta] of [
+    ['A', [1, 0, 0, 0], 'Unidades residenciais adotadas: 1 dormitório 1; 2 dormitórios 0; 3 dormitórios 0; 4 dormitórios 0.', '2 × 1 + 3 × 0 + 4 × 0 + 5 × 0 = 2'],
+    ['B', [0, 0, 0, 1], 'Unidades residenciais adotadas: 1 dormitório 0; 2 dormitórios 0; 3 dormitórios 0; 4 dormitórios 1.', '2 × 0 + 3 × 0 + 4 × 0 + 5 × 1 = 5']]) {
+    loja.escolherOrigem(torre);
+    const { populacao, unidades: usadas } = loja.recalcular().residuos;
+    assert.deepEqual([populacao, Object.values(usadas), quantidades()], [2, contagem, contagem.map(String)], torre);
+    for (const memorial of ['integrado', 'residuos'])
+      assert.deepEqual(unidadesNoMemorial(memorial), [unidades, `P unidades = ${conta} pessoas . População de resíduos adotada = 2 pessoas .`], `${torre} ${memorial}`);
+  }
+  assert.deepEqual(loja.obterEstudo().residuos.unidadesModelo, ambas);
+});
+
+test('com a população de resíduos adotada, a origem que não determina as unidades não trava o cálculo nem vira zero unidade', () => {
+  const e = duasTorres(); e.ambientes[0].adotado.dormitorios = 5;
+  Object.assign(e.residuos, { populacao: 6, justificativaPopulacao: 'Cobertura de 5 dormitórios' });
+  carregar(e);
+  const { residuos, completo } = loja.recalcular();
+  assert.deepEqual([completo, residuos.populacao, residuos.unidades, residuos.populacaoUnidades], [true, 6, null, null]);
+  assert.deepEqual(quantidades(), ['', '', '', '']);
+  assert.doesNotMatch(doc.getElementById('campos-residuos').textContent, /preencha manualmente/, 'Com a população adotada, nada falta preencher');
+  assert.equal(unidadesNoMemorial('residuos')[1], 'P unidades = 2 × Não informado + 3 × Não informado + 4 × Não informado + 5 × Não informado = não informada . População de resíduos adotada = 6 pessoas .');
 });
 
 test('ao voltar às parcelas preservadas, a contagem automática soma as duas torres', () => {
