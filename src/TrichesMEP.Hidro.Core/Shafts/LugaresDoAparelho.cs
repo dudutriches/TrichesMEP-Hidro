@@ -13,12 +13,16 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private const double EmpateDeVaoMm = 1;
         private const double AlcanceDaAlternativaMm = 1000;
         private const double DistanciaAMaisMm = 500;
+        private readonly AmbientesDoPavimento _ambientes;
+        private readonly List<RegiaoEmPlanta> _apoios;
 
         internal LugaresDoAparelho(PedidoPorAparelho pedido, AparelhosDoPavimento andar, Aparelho aparelho,
             GeradorDeCandidatos gerador, CancellationToken cancelar)
         {
             Aparelho = aparelho;
             var pavimento = pedido.Caminho.Analisado.Pavimento;
+            _ambientes = andar.Ambientes;
+            _apoios = pavimento.Apoios.Where(a => !GeradorDeCandidatos.EhParedeFina(a)).Select(a => a.Regiao).ToList();
             Vao = MelhorVao(pedido, andar, gerador, cancelar);
             var posicoes = new List<OpcaoDoTipo>();
             foreach (var (quina, local, avisos) in CantosDoTipo.Gerar(gerador, pavimento, andar.Ambientes, aparelho,
@@ -48,6 +52,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal ShaftExistente Shaft { get; private set; }
         internal bool Atendido { get; private set; }
         internal bool SemLugar => !Atendido && Vao?.Desce != true && !Cantos.Any(c => c.Desce);
+
+        /// <summary>O shaft está onde a análise procuraria lugar para o aparelho.</summary>
+        internal bool Alcanca(ShaftExistente shaft) => AoAlcance(LocalDeShaft.De(shaft.Retangulo)) ||
+            Cantos.Prepend(Vao).Any(o => o?.Local.Sobrepoe(shaft.Retangulo) == true);
+
+        private bool AoAlcance(LocalDeShaft local) => _ambientes.De(local.Centro) == Aparelho.Ambiente &&
+            CantosDoTipo.AoAlcance(local, Aparelho.Pontos, _apoios);
 
         internal void Reconhecer(ShaftsInseridos inseridos, PedidoPorAparelho pedido, GeradorDeCandidatos gerador)
         {
@@ -84,22 +95,19 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var direta = Melhor(Cantos.Where(c => c.DistanciaMm <= AlcanceDaAlternativaMm &&
                 c.Local.AvancoMm <= Primeiro.Local.AvancoMm && (Primeiro.Local.Enchimento == null || c.Local.Enchimento != null)));
             if (direta == null && Primeiro.Local.Enchimento == null && Primeiro.Local.Recuo == null)
-                direta = Melhor(Alinhados(pedido, andar.Ambientes, gerador, cancelar));
+                direta = Melhor(Alinhados(pedido, gerador, cancelar));
             if (direta == null) return;
             Evitada = Primeiro;
             Primeiro = direta;
             reservas.Add(direta.Local);
         }
 
-        private IEnumerable<OpcaoDoTipo> Alinhados(PedidoPorAparelho pedido, AmbientesDoPavimento ambientes,
-            GeradorDeCandidatos gerador, CancellationToken cancelar)
+        private IEnumerable<OpcaoDoTipo> Alinhados(PedidoPorAparelho pedido, GeradorDeCandidatos gerador, CancellationToken cancelar)
         {
-            var apoios = pedido.Caminho.Analisado.Pavimento.Apoios.Where(a => !GeradorDeCandidatos.EhParedeFina(a))
-                .Select(a => a.Regiao).ToList();
             foreach (var local in gerador.AlinhadosNaParada(Primeiro.Local, Primeiro.Descida, AlcanceDaAlternativaMm))
             {
                 cancelar.ThrowIfCancellationRequested();
-                if (ambientes.De(local.Centro) != Aparelho.Ambiente || !CantosDoTipo.AoAlcance(local, Aparelho.Pontos, apoios)) continue;
+                if (!AoAlcance(local)) continue;
                 var verificacao = gerador.VerificarNoTipo(local);
                 if (verificacao.Motivo == MotivoDeDescarte.Nenhum)
                     yield return new OpcaoDoTipo(pedido, Aparelho, local, local.Centro, null, verificacao.Avisos);

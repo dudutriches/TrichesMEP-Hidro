@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using TrichesMEP.Hidro.Core.Geometria;
@@ -14,10 +14,12 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
     {
         private const double NivelDoTipoMm = 9000;
 
-        // Dois banheiros iguais, lado a lado. No de baixo, o chuveiro para no Primeiro e a análise troca o lugar dele.
-        private static PredioEmTorre Torre => Padrao().Com(Tipo3, Chuveiro(), Chuveiro(5400, 2450, 10))
-            .Com(Tipo3, Parede(50, 4000, 0, 5900, 150), Parede(51, 4000, 2550, 5900, 2700), Parede(52, 4000, 150, 4150, 2550),
-                Parede(53, 5750, 150, 5900, 2550))
+        // Dois banheiros iguais, lado a lado.
+        private static PredioEmTorre Banheiros => Padrao().Com(Tipo3, Parede(50, 4000, 0, 5900, 150),
+            Parede(51, 4000, 2550, 5900, 2700), Parede(52, 4000, 150, 4150, 2550), Parede(53, 5750, 150, 5900, 2550));
+
+        // No de baixo, o chuveiro para no Primeiro e a análise troca o lugar dele.
+        private static PredioEmTorre Torre => Banheiros.Com(Tipo3, Chuveiro(), Chuveiro(5400, 2450, 10))
             .So(Primeiro, Laje(), Parede(71, 700, 2100, 850, 2700), Parede(72, 5000, 2550, 5900, 2700));
 
         internal static ShaftExistente NoModelo(ShaftAInserir shaft, SituacaoDoShaft situacao = SituacaoDoShaft.Sugerido,
@@ -222,6 +224,75 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             var shaft = Inserir(antes, antes.Locais[0]).Single();
             Assert.Null(NoModelo(shaft, nivelMm: NivelDoTipoMm + 3000).Identidade);
             Assert.NotNull(NoModelo(shaft, nivelMm: NivelDoTipoMm + 1000).Identidade);
+        }
+
+        // A cópia leva o código e os aparelhos do original. O segundo banheiro fica 4 m ao lado do primeiro.
+        [Theory]
+        [InlineData(SituacaoDoShaft.Sugerido, SituacaoDoShaft.Sugerido, "SH-01", 0)]
+        [InlineData(SituacaoDoShaft.Sugerido, SituacaoDoShaft.Aprovado, "SH-01", 0)]
+        [InlineData(SituacaoDoShaft.Sugerido, SituacaoDoShaft.Aprovado, "SH-02", -100)]
+        [InlineData(SituacaoDoShaft.Aprovado, SituacaoDoShaft.Sugerido, "SH-00", 0)]
+        public void ACopiaNoBanheiroVizinhoEDoAparelhoDele(SituacaoDoShaft doOriginal, SituacaoDoShaft daCopia, string codigo,
+            double originalMovidoMm)
+        {
+            foreach (var torre in new[] { Torre, Torre.So(Primeiro, Laje()) })
+            {
+                var antes = Analisar(torre, larguraMm: 400);
+                var original = NoModelo(Inserir(antes, Principais(antes)[0]).Single(), doOriginal, originalMovidoMm);
+                var copia = new ShaftExistente(codigo, daCopia, original.Retangulo.Select(p => new Ponto(p.X + 4000, p.Y, 0)).ToList(),
+                    original.Identidade, NivelDoTipoMm);
+                foreach (var existentes in new[] { new[] { original, copia }, new[] { copia, original } })
+                {
+                    var depois = Analisar(torre, larguraMm: 400, existentes: existentes);
+                    Assert.Equal(new[] { "Chuveiro 1", "Chuveiro 2" }, depois.Locais.Select(l => l.Lugar.Nome));
+                    Assert.Equal(new[] { "SH-01", codigo }, depois.Locais.Select(l => l.Verificacao.JaInserido));
+                    MesmoRetangulo(original.Retangulo, depois.Locais[0].Local.Retangulo);
+                    MesmoRetangulo(copia.Retangulo, depois.Locais[1].Local.Retangulo);
+                    Assert.DoesNotContain(depois.Avisos, a => a.Contains("SH-0"));
+                }
+            }
+        }
+
+        [Fact]
+        public void ACopiaDoShaftDeDoisAparelhosAtendeOsDoisDoVizinho()
+        {
+            var cliques = new[] { (TipoDeAparelho.Pia, new Ponto(1300, 2400, 0)), (TipoDeAparelho.Servico, new Ponto(1600, 2400, 0)),
+                (TipoDeAparelho.Pia, new Ponto(5300, 2400, 0)), (TipoDeAparelho.Servico, new Ponto(5600, 2400, 0)) };
+            var antes = Analisar(Banheiros, clicados: cliques);
+            var linha = antes.Locais.Single(l => l.Lugar.Nome == "Pia 1 e Serviço 1");
+            var original = NoModelo(Inserir(antes, linha).Single());
+            var copia = new ShaftExistente("SH-02", SituacaoDoShaft.Aprovado,
+                original.Retangulo.Select(p => new Ponto(p.X + 4000, p.Y, 0)).ToList(), original.Identidade, NivelDoTipoMm);
+            var depois = Analisar(Banheiros, clicados: cliques, existentes: new[] { original, copia });
+            Assert.Equal("SH-01", depois.Locais.Single(l => l.Lugar.Nome == "Pia 1 e Serviço 1").Verificacao.JaInserido);
+            Assert.Equal("SH-02", depois.Locais.Single(l => l.Lugar.Nome == "Pia 2 e Serviço 2").Verificacao.JaInserido);
+            Assert.DoesNotContain(depois.Avisos, a => a.Contains("SH-0"));
+        }
+
+        [Fact]
+        public void OLevadoParaTrasDaParedeContinuaDoAparelhoMaisPerto()
+        {
+            // No cômodo do outro lado da parede há uma pia, mais longe do shaft que o chuveiro.
+            var torre = Padrao().Com(Tipo3, Chuveiro()).Com(Tipo3, Parede(50, 1900, 0, 4900, 150), Parede(51, 1900, 2550, 4900, 2700),
+                Parede(52, 4900, 0, 5050, 2700));
+            var pia = new[] { (TipoDeAparelho.Pia, new Ponto(3800, 2000, 0)) };
+            var antes = Analisar(torre, larguraMm: 400, clicados: pia);
+            var shaft = NoModelo(Inserir(antes, antes.Locais.First(l => l.Lugar.Nome == "Chuveiro 1")).Single());
+            var atras = new ShaftExistente("SH-02", SituacaoDoShaft.Sugerido,
+                shaft.Retangulo.Select(p => new Ponto(p.X + 650, p.Y, 0)).ToList(), shaft.Identidade, NivelDoTipoMm);
+            var depois = Analisar(torre, larguraMm: 400, clicados: pia, existentes: new[] { shaft, atras });
+            Assert.Contains(depois.Avisos, a => a.StartsWith("Chuveiro 1 tem mais de um shaft no modelo: SH-01 e SH-02."));
+        }
+
+        [Fact]
+        public void ACopiaEmCimaDoShaftDoVizinhoAvisaOVizinho()
+        {
+            var antes = Analisar(Torre, larguraMm: 400);
+            var shafts = Inserir(antes, Principais(antes)).Select(s => NoModelo(s)).ToArray();
+            var copia = new ShaftExistente("SH-03", SituacaoDoShaft.Sugerido, shafts[1].Retangulo, shafts[0].Identidade, NivelDoTipoMm);
+            var depois = Analisar(Torre, larguraMm: 400, existentes: shafts.Append(copia).ToArray());
+            Assert.Equal(new[] { "SH-01", "SH-02" }, depois.Locais.Select(l => l.Verificacao.JaInserido));
+            Assert.Contains(depois.Avisos, a => a.StartsWith("Chuveiro 2 tem mais de um shaft no modelo: SH-02 e SH-03."));
         }
 
         [Fact]

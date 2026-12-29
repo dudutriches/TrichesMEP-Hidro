@@ -20,7 +20,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             _caminho = caminho;
             for (int i = 0; i < existentes.Count; i++)
                 foreach (var shaft in existentes[i]) _niveis[shaft] = i;
-            var inseridas = new ShaftsInseridos(_niveis.Keys, aparelhos, caminho.Analisado.Pavimento.NivelMm, 1);
+            var inseridas = new ShaftsInseridos(_niveis.Keys, aparelhos, caminho.Analisado.Pavimento.NivelMm, 1,
+                Array.Empty<LugaresDoAparelho>());
             Avisos = inseridas.Avisos;
             var origens = OrigensDe(inseridas, linhas, aparelhos);
             var alturas = new AlturasInformadas(peDireitoMm, null, false, false);
