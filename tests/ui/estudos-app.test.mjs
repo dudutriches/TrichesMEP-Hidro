@@ -98,6 +98,67 @@ test('prévia permanece separada; aplicação explícita conserva dado lido e co
   assert.equal(loja.recalcular().populacao.pessoasAgua,4);
 });
 
+test('na releitura, a recusa diz a caixa que autoriza, e a tabela só desmarca o ambiente alterado', () => {
+  const lidos=()=>['1','2'].map(numero=>({id:`a${numero}`,origem:{fonteId:'f'},lido:{nome:'Quarto',numero,area:{valorM2:12}},adotado:{incluir:true},pendencias:[]}));
+  const estudo=novoEstudo();estudo.coleta.fontes=[{id:'f'}];
+  estudo.ambientes=lidos().map(linha=>({...linha,adotado:{incluir:true,revisado:true,uso:'loja',areaM2:10}}));
+  const ambientes=lidos();ambientes[1].lido.area.valorM2=20;
+  loja.receberCarga({estudo,fontes:[],previa:{ambientes,fontes:[{id:'f'}],pendencias:[]}});
+  assert.match($('previa').textContent,/0 novos, 1 alterados, 0 retirados\. Aplicar troca as correções só dos ambientes alterados; os retirados saem, e os demais permanecem como estão\./);
+  disparar($('btn-aplicar-previa'),'click');
+  const [,rotulo]=/id="substituir-correcoes">\s*([^<]+?)\s*<\/label>/.exec(html);
+  assert.ok($('mensagem').textContent.includes(`“${rotulo}”`),$('mensagem').textContent);
+  $('substituir-correcoes').checked=true;
+  disparar($('btn-aplicar-previa'),'click');
+  assert.deepEqual(['1','2'].map(numero=>porRotulo('ambientes',`Revisado · Quarto ${numero}`).checked),[true,false]);
+  assert.deepEqual(['1','2'].map(numero=>porRotulo('ambientes',`Uso adotado · Quarto ${numero}`).value),['loja','dormitorio']);
+});
+
+test('a prévia avisa quando a duplicidade some e a tabela pede a revisão do quarto recuperado', () => {
+  const estudo = novoEstudo();
+  estudo.coleta.fontes = [{ id: 'f' }];
+  const quarto = numero => ({ id: numero, origem: { fonteId: 'f', ifcGuid: 'repetido' },
+    lido: { nome: 'Quarto', numero }, adotado: { incluir: false, revisado: false }, pendencias: ['GUID duplicado'] });
+  estudo.ambientes = [quarto('1'), quarto('2')];
+  const corrigido = { ...quarto('1'), adotado: { incluir: true }, pendencias: [] };
+  loja.receberCarga({ estudo, fontes: [], previa: { ambientes: [corrigido], fontes: [{ id: 'f' }], pendencias: [] } });
+  assert.match($('previa').textContent, /GUID IFC.*inclusão/);
+  disparar($('btn-aplicar-previa'), 'click');
+  assert.match($('mensagem').textContent, /GUID IFC/);
+  assert.equal(loja.obterEstudo().ambientes.length, 2);
+  $('substituir-correcoes').checked = true;
+  disparar($('btn-aplicar-previa'), 'click');
+  assert.equal(porRotulo('ambientes', 'Incluir Quarto 1').checked, true);
+  assert.equal(porRotulo('ambientes', 'Revisado · Quarto 1').checked, false);
+});
+
+test('a autorização para substituir correções vale para uma releitura só', () => {
+  const autorizada=$('substituir-correcoes'),fontes=['f','g'].map(id=>({id,nome:id,carregado:true}));
+  const quarto=(valorM2,adotado)=>({id:'a',origem:{fonteId:'f'},lido:{nome:'Quarto',area:{valorM2}},adotado,pendencias:[]});
+  const estudo=novoEstudo();Object.assign(estudo.coleta,{fontes:[{id:'f'}],fonteSelecionadaId:'f'});
+  estudo.ambientes=[quarto(12,{incluir:true,revisado:true,uso:'loja',areaM2:10})];
+  const carga={estudo,fontes,previa:{ambientes:[quarto(20,{incluir:true})],fontes:[{id:'f'}],pendencias:[]}};
+  loja.receberCarga(carga);
+  // Marcada, ela espera o clique: corrigir uma linha não a desmarca.
+  autorizada.checked=true;
+  mudar(porRotulo('ambientes','Área adotada · Quarto'),'11');
+  assert.equal(autorizada.checked,true);
+  disparar($('btn-aplicar-previa'),'click');
+  assert.equal(loja.obterEstudo().ambientes[0].lido.area.valorM2,20);
+  assert.equal(autorizada.checked,false,'Aplicar');
+  const desmarcam={
+    'Trocar a origem':()=>mudar($('origem-arquitetura'),'g'),
+    'Abrir um estudo do arquivo':()=>doCSharp({tipo:'resultado',cmd:'abrir',ok:true,mensagem:'',erros:[],dados:{estudo:novoEstudo(),alteracoesPendentes:false}}),
+    'Receber a carga da janela':()=>loja.receberCarga(carga),
+  };
+  for(const [nome,agir] of Object.entries(desmarcam)){
+    loja.receberCarga(carga);
+    autorizada.checked=true;
+    agir();
+    assert.equal(autorizada.checked,false,nome);
+  }
+});
+
 test('título e rótulos do ambiente juntam nome e número sem repetir o número', () => {
   const casos=[
     ['Dormitório','101','Dormitório 101'],['Dormitório 101','101','Dormitório 101'],['Dormitório-101','101','Dormitório-101'],['101','101','101'],

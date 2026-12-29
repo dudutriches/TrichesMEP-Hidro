@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { novoEstudo } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/documento.mjs';
-import { aplicarPrevia, consolidarAmbientes } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/arquitetura.mjs';
+import { aplicarPrevia, consolidarAmbientes, editarAdocao, linhasDaPrevia } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/arquitetura.mjs';
 import { calcularEstudo, calcularPopulacao, estimarPopulacaoDoModelo } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/calculos.mjs';
 
 const ambiente = (id, fonteId, unidade = '101', dormitorios = 1) => ({
@@ -43,6 +43,74 @@ test('mudança na origem pede substituição explícita e mantém original ao ca
   assert.throws(() => aplicarPrevia(a, p), /substitu|correç/i);
   assert.equal(a.ambientes[0].adotado.areaM2, 16);
   assert.equal(aplicarPrevia(a, p, true).ambientes[0].adotado.areaM2, 13);
+});
+
+test('a releitura conserva a adoção de quem não mudou; só alterado ou retirado pede autorização', () => {
+  const lidos = () => Array.from({ length: 9 }, (_, i) => ambiente(`a${i}`, 'v1', `10${i}`));
+  const a = aplicarPrevia(novoEstudo(), previa(lidos()));
+  for (const linha of a.ambientes) Object.assign(linha.adotado, { uso: 'ocupacao', criterio: 'casanEscritorio', quantidade: 3, areaM2: 15, revisado: true });
+  const revisado = consolidarAmbientes(a), adotados = revisado.ambientes.map(linha => linha.adotado);
+  assert.equal(revisado.coleta.revalidada, true);
+
+  const umAlterado = previa(lidos()); umAlterado.ambientes[4].lido.area.valorM2 = 13;
+  assert.throws(() => aplicarPrevia(revisado, umAlterado), { message: 'A origem mudou: perdem as correções os ambientes alterados (1) e os retirados (0). Marque “Autorizar substituir correções adotadas” para aplicar.' });
+  const b = aplicarPrevia(revisado, umAlterado, true);
+  const inicial = { incluir: true, uso: 'dormitorio', areaM2: 13, dormitorios: 1, unidadeId: '104', revisado: false };
+  assert.deepEqual(b.ambientes.map(linha => linha.adotado), adotados.map((adotado, i) => i === 4 ? inicial : adotado));
+  assert.equal(b.coleta.revalidada, false);
+
+  const doisRetirados = previa(lidos().slice(2));
+  assert.throws(() => aplicarPrevia(revisado, doisRetirados), { message: /alterados \(0\) e os retirados \(2\)/ });
+  assert.deepEqual(aplicarPrevia(revisado, doisRetirados, true).ambientes.map(linha => linha.adotado), adotados.slice(2));
+
+  const soUmNovo = previa([...lidos(), ambiente('z', 'v1', '110')]);
+  assert.deepEqual(aplicarPrevia(revisado, soUmNovo).ambientes.map(linha => linha.adotado.revisado), [...Array(9).fill(true), false]);
+});
+
+function quartosComGuid(duplicado) {
+  const quartos = [ambiente('a', 'v1'), ambiente('b', 'v1')];
+  if (duplicado) quartos.push(ambiente('c', 'v1'));
+  for (const linha of quartos.slice(1)) {
+    linha.origem.ifcGuid = 'guid-b';
+    linha.adotado.incluir = !duplicado;
+    if (duplicado) linha.pendencias = ['Conflito de identidade'];
+  }
+  return previa(quartos);
+}
+
+test('corrigir o GUID duplicado devolve o quarto à prévia e exige revisão antes de consolidar', () => {
+  const e = aplicarPrevia(novoEstudo(), quartosComGuid(true));
+  e.coleta.fonteSelecionadaId = 'v1';
+  e.ambientes[0].adotado.revisado = true;
+  const corrigida = quartosComGuid(false);
+  assert.throws(() => aplicarPrevia(e, corrigida), /alterados \(1\) e os retirados \(1\)/);
+  const relido = aplicarPrevia(e, corrigida, true);
+  assert.deepEqual(relido.ambientes, linhasDaPrevia(e, corrigida));
+  assert.deepEqual(relido.ambientes.map(a => [a.adotado.incluir, a.adotado.revisado]), [[true, true], [true, false]]);
+  assert.equal(consolidarAmbientes(relido).coleta.revalidada, false);
+  relido.ambientes[1].adotado.revisado = true;
+  const consolidado = consolidarAmbientes(relido);
+  assert.equal(consolidado.coleta.revalidada, true);
+  const resultado = calcularEstudo(consolidado);
+  assert.equal(resultado.populacao.pessoasAgua, 4);
+  assert.equal(resultado.consumo.estimadoLdia, 800);
+});
+
+test('o início do conflito retira a confirmação e a resolução preserva área e exclusão manuais', () => {
+  const e = aplicarPrevia(novoEstudo(), quartosComGuid(false));
+  editarAdocao(e, 1, 'areaM2', 16);
+  editarAdocao(e, 1, 'incluir', false);
+  e.ambientes[1].adotado.revisado = true;
+  assert.throws(() => aplicarPrevia(e, quartosComGuid(true)), /alterados \(1\)/);
+  const conflito = aplicarPrevia(e, quartosComGuid(true), true);
+  assert.equal(conflito.ambientes[1].adotado.revisado, false);
+  const resolvido = aplicarPrevia(JSON.parse(JSON.stringify(conflito)), quartosComGuid(false), true);
+  assert.equal(resolvido.ambientes[1].adotado.incluir, false);
+  assert.equal(resolvido.ambientes[1].adotado.areaM2, 16);
+  editarAdocao(resolvido, 1, 'incluir', true);
+  const novoConflito = aplicarPrevia(resolvido, quartosComGuid(true), true);
+  assert.equal(novoConflito.ambientes[1].adotado.incluir, false);
+  assert.equal(aplicarPrevia(novoConflito, quartosComGuid(false), true).ambientes[1].adotado.incluir, true);
 });
 
 test('instâncias distintas permanecem distintas e reconsolidação não soma pavimentos novamente', () => {

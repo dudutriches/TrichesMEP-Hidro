@@ -50,7 +50,7 @@ const formato = /** @type {const} */ ({ tipo: 'TrichesMEP.EstudosPreliminares', 
  * @typedef {Coeficientes & {
  *   incluir: boolean, revisado: boolean, uso: 'dormitorio' | 'areaComum' | 'loja' | 'ocupacao' | 'ignorar' | '' | null,
  *   areaM2: number | null, dormitorios: number | null, unidadeId: string | null,
- *   criterio?: string, quantidade?: number | null
+ *   criterio?: string, quantidade?: number | null, exclusaoManual?: boolean
  * }} Adocao
  * @typedef {{ id: string, origem: OrigemAmbiente, lido: Leitura, adotado: Adocao,
  *   pendencias: (string | Pendencia)[] }} Ambiente

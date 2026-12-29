@@ -80,8 +80,9 @@ function desenharPrevia() {
   $('previa').hidden = !previa;
   $('btn-aplicar-previa').disabled = !previa;
   if (!previa) { $('previa').textContent = ''; return; }
-  const { novos, alterados, retirados } = compararComPrevia(estado.estudo, previa);
-  $('previa').textContent = `Prévia: ${previa.ambientes?.length ?? 0} ambientes, ${previa.fontes?.length ?? 0} origens. ${novos} novos, ${alterados} alterados, ${retirados} retirados. Aplicar pode substituir os dados destas origens; os demais permanecem. ${(previa.pendencias ?? []).map(mensagemDaPendencia).join(' · ')}`;
+  const { novos, alterados, retirados, avisoDeConflito } = compararComPrevia(estado.estudo, previa);
+  const aviso = avisoDeConflito || 'Aplicar troca as correções só dos ambientes alterados; os retirados saem, e os demais permanecem como estão.';
+  $('previa').textContent = `Prévia: ${previa.ambientes?.length ?? 0} ambientes, ${previa.fontes?.length ?? 0} origens. ${novos} novos, ${alterados} alterados, ${retirados} retirados. ${aviso} ${(previa.pendencias ?? []).map(mensagemDaPendencia).join(' · ')}`;
 }
 
 /** @param {loja.Painel} painel */
@@ -169,6 +170,8 @@ export function iniciarArquitetura() {
   loja.observar([['fontes'], origem], desenharSeletorDeOrigem);
   loja.observar([['fontes'], ['selecoes'], ['previa'], origem, [...coleta, 'fontes'], [...coleta, 'ocorrenciasDistintasConfirmadas']], desenharOpcoesDaOrigem);
   loja.observar([['previa'], ['estudo', 'ambientes']], desenharPrevia);
+  // Quem autorizou olhava esta prévia desta origem: a próxima pede de novo.
+  loja.observar([['previa'], origem], () => { $('substituir-correcoes').checked = false; });
   loja.observar([[...coleta, 'avisos'], [...coleta, 'fontesDesatualizadas'], [...coleta, 'fontes'], [...coleta, 'justificativaLeitura'], [...coleta, 'leituraParcialConfirmada']], desenharAvisosDaLeitura);
   loja.observar([['estudo', 'ambientes']], desenharAmbientes);
   $('btn-coletar').addEventListener('click', lerModelo);

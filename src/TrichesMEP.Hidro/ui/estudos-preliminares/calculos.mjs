@@ -154,8 +154,9 @@ function populacaoDoEstudo(estudo) {
 export const calcularPopulacaoEstudo = estudo => populacaoDoEstudo(completarEstudo(estudo));
 
 /**
- * População que a origem selecionada daria se as linhas fossem adotadas como estão: da prévia, quando ela relê essa
- * origem; senão, do que já está no estudo. É uma estimativa para a tela: não aplica a prévia nem confirma revisão.
+ * População que a origem selecionada daria se as linhas fossem adotadas como estão: as da prévia, quando ela relê essa
+ * origem, como ficariam depois de aplicá-la; senão, as que já estão no estudo. É uma estimativa para a tela: não aplica
+ * a prévia nem confirma revisão.
  * @param {Estudo} documento
  * @param {Previa | null} [previa]
  */
@@ -172,7 +173,7 @@ export function estimarPopulacaoDoModelo(documento, previa = null) {
   }
   let ambientes = estudo.ambientes;
   if (previa?.fontes?.some(f => f.id === fonteId)) {
-    try { ambientes = linhasDaPrevia(previa); } catch (recusa) {
+    try { ambientes = linhasDaPrevia(estudo, previa); } catch (recusa) {
       if (!(recusa instanceof PreviaRecusada)) throw recusa;
       avisar('coleta.previa', recusa.message);
       return { ...resumo, parcial: true };

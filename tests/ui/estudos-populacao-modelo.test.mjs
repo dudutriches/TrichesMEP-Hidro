@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { novoEstudo } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/documento.mjs';
-import { consolidarAmbientes } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/arquitetura.mjs';
+import { aplicarPrevia, consolidarAmbientes } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/arquitetura.mjs';
 import { estimarPopulacaoDoModelo } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/calculos.mjs';
 
 const quarto = (id, fonteId = 'v1') => ({ id, origem: { fonteId }, lido: { nome: 'Suíte', unidade: '101' },
@@ -60,6 +60,28 @@ test('prévia de outra fonte não substitui correções adotadas da fonte atual'
   e.ambientes[0].adotado.dormitorios = 3;
   const p = { fontes: [{ id: 'host' }], ambientes: [quarto('b', 'host')], pendencias: [] };
   assert.equal(estimarPopulacaoDoModelo(e, p).pessoasAgua, 6);
+});
+
+test('com a prévia pendente, a população reconhecida é a que fica depois de aplicar: quem não mudou conserva a correção', () => {
+  const linha = (id, nome) => ({ id, origem: { fonteId: 'v1' }, lido: { nome, numero: id }, adotado: { incluir: true }, pendencias: [] });
+  const ler = sala => ({ fontes: [{ id: 'v1' }], ambientes: [linha('1', 'Dormitório'), linha('2', 'Circulação'), linha('3', sala)], pendencias: [] });
+  const e = aplicarPrevia(estudo(), ler('Sala')), correcoes = [{}, { uso: 'areaComum' }, { uso: 'ocupacao', criterio: 'casanEscritorio', quantidade: 6 }];
+  e.ambientes.forEach((a, i) => Object.assign(a.adotado, correcoes[i], { revisado: true }));
+  const reconhecida = (estudo, previa) => {
+    const { pessoasAgua, reconhecidos, totalAmbientes, revisaoPendente, pendencias } = estimarPopulacaoDoModelo(estudo, previa);
+    return [pessoasAgua, reconhecidos, totalAmbientes, revisaoPendente, pendencias.map(p => p.mensagem)];
+  };
+  // 1 dormitório × 2 pessoas + 6 pessoas do escritório = 8. A circulação é área comum e entra no consumo, não na população.
+  assert.deepEqual(reconhecida(e, ler('Sala')), [8, 2, 3, false, []]);
+  const mudou = ler('Sala de estar'), soODormitorio = [2, 1, 3, true, ['Classifique Sala de estar 3 para completar a população.']];
+  assert.deepEqual([reconhecida(e, mudou), reconhecida(aplicarPrevia(e, mudou, true))], [soODormitorio, soODormitorio]);
+});
+
+test('a prévia que não pode entrar no estudo é recusada também na estimativa', () => {
+  for (const ambientes of [undefined, {}, [null], [quarto('a'), quarto('a')]]) {
+    const { pessoasAgua, parcial, pendencias } = estimarPopulacaoDoModelo(estudo(), { fontes: [{ id: 'v1' }], ambientes });
+    assert.deepEqual([pessoasAgua, parcial, pendencias.map(p => p.campo)], [null, true, ['coleta.previa']]);
+  }
 });
 
 test('GUID duplicado não duplica população e zero explícito é distinto de ausência', () => {

@@ -65,17 +65,18 @@ export const usoComplementar = uso => uso != null && Object.hasOwn(COMPLEMENTO_D
  * A consolidação aproveita a primeira ocorrência e recusa as seguintes; a estimativa e o cálculo pela origem
  * selecionada não aproveitam nenhuma. As duas políticas são anteriores a este módulo e só diferem em estudo que já
  * tem a pendência do GUID; igualá-las muda os números desse estudo.
- * @param {Ambiente[]} linhasQueContam
+ * @template {AmbienteLido} T
+ * @param {T[]} linhasQueContam
  */
 export function identidadesRepetidas(linhasQueContam) {
-  /** @type {Map<string, Ambiente>} */
+  /** @type {Map<string, T>} */
   const primeira = new Map();
-  /** @type {Set<Ambiente>} */
+  /** @type {Set<T>} */
   const todas = new Set();
-  /** @type {Set<Ambiente>} */
+  /** @type {Set<T>} */
   const depoisDaPrimeira = new Set();
   for (const linha of linhasQueContam) {
-    if (!linha.origem.ifcGuid) continue;
+    if (!linha.origem?.ifcGuid) continue;
     const identidade = `${linha.origem.fonteId}|${linha.origem.ifcGuid}`;
     const original = primeira.get(identidade);
     if (!original) { primeira.set(identidade, linha); continue; }
@@ -139,13 +140,32 @@ function adotarLinhaLida(lida) {
   return linha;
 }
 
-/** @param {Previa} previa Linhas que entrariam no estudo sem correções, já com a adoção inicial. */
-export function linhasDaPrevia(previa) {
+/**
+ * A linha relida igual conserva a adoção. Se só mudou a duplicidade, reavalie a inclusão e peça nova revisão
+ * sem perder área, uso ou outras escolhas do projetista.
+ * @param {EstudoCompleto} estudo
+ * @param {Previa} previa
+ */
+export function linhasDaPrevia(estudo, previa) {
   conferirPrevia(previa);
-  return previa.ambientes.map(lida => completarAmbiente(adotarLinhaLida(lida)));
+  return adotarLinhas(previa, compararComPrevia(estudo, previa));
 }
 
-// Qualquer diferença no que foi lido conta como origem alterada, inclusive de formato: a comparação é do registro inteiro.
+/** @param {Previa} previa @param {ReturnType<typeof compararComPrevia>} comparacao */
+function adotarLinhas(previa, { porId, conflitosAlterados }) {
+  return previa.ambientes.map(lida => {
+    const linha = completarAmbiente(adotarLinhaLida(lida)), anterior = porId.get(linha.id);
+    if (!anterior || !mesmoLido(anterior, linha)) return linha;
+    const adotado = copiar(anterior.adotado);
+    if (conflitosAlterados.has(linha.id)) {
+      adotado.incluir = linha.adotado.incluir && !adotado.exclusaoManual;
+      adotado.revisado = false;
+    }
+    return { ...linha, adotado };
+  });
+}
+
+// Qualquer diferença no que foi lido conta como ambiente alterado, inclusive de formato: a comparação é do registro inteiro.
 /** @param {Ambiente} a @param {AmbienteLido} b */
 const mesmoLido = (a, b) => JSON.stringify(a.lido) === JSON.stringify(b.lido);
 
@@ -154,33 +174,43 @@ export function compararComPrevia(estudo, previa) {
   const lidas = previa.ambientes ?? [], origens = new Set((previa.fontes ?? []).map(f => f.id));
   const anteriores = estudo.ambientes.filter(a => origens.has(a.origem.fonteId));
   const porId = new Map(anteriores.map(a => [a.id, a])), idsLidos = new Set(lidas.map(a => a.id));
+  // O coletor exclui todas as ocorrências conflitantes sem mudar "lido". Compare inclusive as excluídas.
+  const antes = identidadesRepetidas(anteriores).todas, agora = identidadesRepetidas(lidas).todas;
+  const conflitosAlterados = new Set(lidas.filter(a => {
+    const anterior = porId.get(a.id);
+    return anterior && antes.has(anterior) !== agora.has(a);
+  }).map(a => a.id));
   const novos = lidas.filter(a => !porId.has(a.id)).length;
   const alterados = lidas.filter(a => {
     const anterior = porId.get(a.id);
-    return anterior && !mesmoLido(anterior, a);
+    return anterior && (conflitosAlterados.has(a.id) || !mesmoLido(anterior, a));
   }).length;
   const retirados = anteriores.filter(a => !idsLidos.has(a.id)).length;
-  return { origens, anteriores, porId, novos, alterados, retirados, iguais: novos + alterados + retirados === 0 };
+  const avisoDeConflito = conflitosAlterados.size
+    ? 'A duplicidade de GUID IFC mudou. Confira a inclusão dos ambientes afetados e revise os que devem entrar no cálculo.'
+    : '';
+  return { origens, porId, novos, alterados, retirados, conflitosAlterados, avisoDeConflito };
 }
 
 /**
- * Releitura igual preserva as correções. Mudanças exigem autorização.
+ * Alterações na leitura, mudanças de conflito de GUID e retiradas pedem autorização.
  * @param {Estudo} estudo
  * @param {Previa} previa
  */
 export function aplicarPrevia(estudo, previa, substituirCorrecoes = false) {
   conferirPrevia(previa);
   const novo = completarEstudo(estudo);
-  const { origens, anteriores, porId, iguais } = compararComPrevia(novo, previa);
-  if (!iguais && anteriores.length && !substituirCorrecoes)
-    throw new PreviaRecusada('A origem mudou. Confirme a substituição dos dados importados e das correções antes de aplicar.');
+  const comparacao = compararComPrevia(novo, previa);
+  const { origens, alterados, retirados, avisoDeConflito } = comparacao;
+  if (alterados + retirados > 0 && !substituirCorrecoes) {
+    const motivo = avisoDeConflito ? `${avisoDeConflito} Confira os ambientes alterados (${alterados}) e os retirados (${retirados}).`
+      : `A origem mudou: perdem as correções os ambientes alterados (${alterados}) e os retirados (${retirados}).`;
+    throw new PreviaRecusada(`${motivo} Marque “Autorizar substituir correções adotadas” para aplicar.`);
+  }
 
   // Quem marca as origens a reler é o C#, ao abrir o arquivo; aqui só sai da lista o que acabou de ser relido.
   const desatualizadas = novo.coleta.fontesDesatualizadas.filter(id => !origens.has(id));
-  const importadas = linhasDaPrevia(previa).map(linha => {
-    const anterior = porId.get(linha.id);
-    return iguais && anterior ? { ...linha, adotado: copiar(anterior.adotado) } : linha;
-  });
+  const importadas = adotarLinhas(previa, comparacao);
   // Cada aviso guarda as origens da leitura que o gerou e sai quando todas elas são relidas; o gravado antes desse
   // registro conta como de todas as origens que o estudo tinha.
   const todas = novo.coleta.fontes.map(f => f.id), lidas = [...origens].filter(id => typeof id === 'string');
@@ -226,6 +256,10 @@ export function editarAdocao(estudo, indice, chave, valor) {
   adotado.revisado = false;
   exigirReconsolidacao(estudo, 'Ambientes editados. Revise e consolide os dados novamente.');
   adotado[chave] = valor;
+  if (chave === 'incluir') {
+    if (adotado.incluir) delete adotado.exclusaoManual;
+    else adotado.exclusaoManual = true;
+  }
   // O dormitório só tem os critérios por dormitório: o que veio de outra ocupação não vale, e a tela não o mostraria.
   if (chave === 'uso' && valor === 'dormitorio' && criterioDoDormitorio(adotado) === null) delete adotado.criterio;
 }
