@@ -22,7 +22,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             Classificacoes = todos.Select(l => _doLugar[l.Lugar]).ToList().AsReadOnly();
             Contagem = Classificacoes.GroupBy(c => c.Classe).OrderByDescending(g => g.Key).Select(g =>
                 new KeyValuePair<ClasseDeShaft, string>(g.Key, ClassificacaoDeShaft.Contar(g.Key, g.Count()))).ToList().AsReadOnly();
-            SemLeitura = DaLeitura(andares.Distinct().ToList(), Quantos(MotivoDoFato.LeituraPendente) > 0);
+            AndaresSemLeitura = andares.Distinct().ToList();
+            SemLeitura = DaLeitura(TextoDaDescida.Lista, ", listadas em Resultado não conferido");
             DeTodos = new[]
             {
                 Contar(MotivoDoFato.LajeSemFuro, "1 lugar atravessa laje sem furo: peça a passagem à estrutura.",
@@ -42,6 +43,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public IReadOnlyList<string> DeTodos { get; }
         /// <summary>O que impede a conferência, para vir no alto e com destaque. Vazio com a leitura completa.</summary>
         public string SemLeitura { get; }
+        private IReadOnlyList<string> AndaresSemLeitura { get; }
 
         /// <summary>Nula na alternativa e no ponto do usuário.</summary>
         internal ClassificacaoDeShaft De(LocalAnalisado local) =>
@@ -59,11 +61,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return n == 0 ? null : n == 1 ? um : n + " " + varios;
         }
 
-        private static string DaLeitura(IReadOnlyCollection<string> andares, bool pendente)
+        /// <param name="lista">Como juntar os nomes dos andares.</param>
+        /// <param name="onde">Onde a janela lista as pendências.</param>
+        internal string DaLeitura(Func<IEnumerable<string>, string> lista, string onde)
         {
-            if (andares.Count == 0 && !pendente) return "";
-            return (andares.Count == 0 ? "" : $"Leitura incompleta em {TextoDaDescida.Lista(andares)}. ") +
-                (pendente ? "Há pendências de leitura, listadas em Resultado não conferido. " : "") +
+            bool pendente = Quantos(MotivoDoFato.LeituraPendente) > 0;
+            if (AndaresSemLeitura.Count == 0 && !pendente) return "";
+            return (AndaresSemLeitura.Count == 0 ? "" : $"Leitura incompleta em {lista(AndaresSemLeitura)}. ") +
+                (pendente ? $"Há pendências de leitura{onde}. " : "") +
                 "Confira a laje, a estrutura e a arquitetura antes de liberar os shafts.";
         }
     }

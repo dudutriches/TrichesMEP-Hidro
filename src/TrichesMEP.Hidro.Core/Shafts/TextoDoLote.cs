@@ -24,6 +24,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         private static IEnumerable<string> Pendencias(LoteDoTipo lote, ResultadoDaAnalise tipo)
         {
+            string leitura = tipo.Quadro?.DaLeitura(Nomes, "");
+            if (!string.IsNullOrEmpty(leitura)) yield return leitura;
             var classes = lote.Marcados.Select(tipo.Classificacao).Where(c => c != null).GroupBy(c => c.Classe)
                 .OrderByDescending(g => g.Key).ToList();
             if (classes.Count > 0)

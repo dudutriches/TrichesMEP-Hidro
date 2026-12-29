@@ -36,6 +36,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public string Motivo => Pior == null ? SemFato : Frase(Pior) + EMais;
         /// <summary>O mesmo, sem o que fazer: cabe na lista.</summary>
         internal string Fato => Pior == null ? SemFato : Texto(Pior) + EMais;
+        /// <summary>Os andares sem leitura que o pior fato não diz. Nulo sem nenhum.</summary>
+        internal string Leitura
+        {
+            get
+            {
+                var andares = _fatos.Select(f => f.Andar).Where(a => a != null && a != Pior?.Andar).Distinct().ToList();
+                return andares.Count == 0 ? null : $"leitura incompleta em {TextoDaDescida.Lista(andares)}.";
+            }
+        }
         /// <summary>Todos os fatos, do pior para o mais leve, um por linha.</summary>
         public string Detalhes => string.Join(Environment.NewLine, _fatos.Select(f =>
             (Lembrete(f) ? "Lembrete" : TituloDe(f.Classe, f.Quem)) + " · " + Frase(f) + (f.Detalhe == null ? "" : " " + f.Detalhe))
@@ -98,7 +107,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>A leitura que falta só no caminho deste lugar passa a contar como fato dele.</summary>
         internal ClassificacaoDeShaft ComLeituraPropria(ISet<string> andares) => !AndaresSemLeitura.Any(andares.Contains) ? this
             : new ClassificacaoDeShaft(Nome, _fatos.Select(f => f.Motivo == MotivoDoFato.LeituraIncompleta && andares.Contains(f.Andar)
-                ? new FatoDoShaft(MotivoDoFato.LeituraDoLugar, f.Texto, f.Acao, f.Detalhe) : f), _nota, Alternativa);
+                ? new FatoDoShaft(MotivoDoFato.LeituraDoLugar, f.Texto, f.Acao, f.Detalhe, f.Andar) : f), _nota, Alternativa);
 
         internal static bool Principal(LocalAnalisado l) => l.Lugar != null && !l.Lugar.SegundaLinha && !l.Local.DoUsuario;
     }

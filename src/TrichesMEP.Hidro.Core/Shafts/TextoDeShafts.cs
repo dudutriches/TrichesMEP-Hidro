@@ -166,7 +166,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var daPartida = local.Fatos.Where(f => f.Motivo == MotivoDoFato.PrumadaNaPeca).Select(f => f.Texto).ToList();
             IEnumerable<string> textos = resultado.Pendencias.Select(p => "Não conferido: " + p).Concat(local.Avisos.Except(daPartida))
                 .Concat(resultado.Avisos.Where(a => a != TubosDaTransicao.MesmaPosicao)).Concat(daPartida);
-            if (resultado.Classificacao(local) is ClassificacaoDeShaft classe) textos = textos.Prepend($"{classe.Titulo}: {classe.Fato}");
+            if (resultado.Classificacao(local) is ClassificacaoDeShaft classe)
+            {
+                if (classe.Leitura is string leitura) textos = textos.Prepend("Não conferido: " + leitura);
+                textos = textos.Prepend($"{classe.Titulo}: {classe.Fato}");
+            }
             if (local.Descida != null)
             {
                 string observacao = TextoDaDescida.Observacao(local.Descida);
