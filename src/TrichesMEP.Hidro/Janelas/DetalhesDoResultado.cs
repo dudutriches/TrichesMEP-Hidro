@@ -49,8 +49,11 @@ namespace TrichesMEP.Hidro.Janelas
             LimparEscolhas();
             if (origem?.Lugar == null || resultado == null) return;
             if (resultado.Classificacao(origem) is ClassificacaoDeShaft classe) IndicadorDeShaft.Adicionar(_sugestao, classe);
-            if (resultado.Plano?.Para(origem) is OpcaoDeTransicao opcao) OferecerSugestao(opcao, aoMudar);
-            var opcoes = TubosDaTransicao.Parceiras(origem, resultado.Locais);
+            bool TemReserva(LocalAnalisado linha) => resultado.Plano?.Para(linha)?.Local.Verificacao.JaInserido != null;
+            if (resultado.Plano?.Para(origem) is OpcaoDeTransicao opcao) MostrarTransicao(opcao, TemReserva(origem) ? null : aoMudar);
+            // Quem já tem a reserva no modelo não entra em outra.
+            var opcoes = TemReserva(origem) ? new List<LocalAnalisado>()
+                : TubosDaTransicao.Parceiras(origem, resultado.Locais).Where(l => !TemReserva(l)).ToList();
             if (opcoes.Count == 0) return;
             _grupo.Children.Add(BlocoDeTexto.Titulo($"Estudar um shaft comum em {origem.Descida.Pavimento}"));
             _grupo.Children.Add(BlocoDeTexto.Nota("Escolha as outras origens e use Levar para a transição. Sem marcar, vai só a linha selecionada."));
@@ -63,6 +66,18 @@ namespace TrichesMEP.Hidro.Janelas
                 caixa.Unchecked += (_, __) => aoMudar();
                 _grupo.Children.Add(caixa);
             }
+        }
+
+        /// <param name="aoMudar">Nulo na reserva que já está no modelo: não há sugestão para usar.</param>
+        private void MostrarTransicao(OpcaoDeTransicao opcao, Action aoMudar)
+        {
+            _sugestao.Children.Add(BlocoDeTexto.Titulo(aoMudar == null ? "Transição já inserida" : "Transição sugerida"));
+            _sugestao.Children.Add(BlocoDeTexto.Normal(opcao.Descricao));
+            foreach (var aviso in opcao.Local.Avisos.Distinct()) _sugestao.Children.Add(BlocoDeTexto.Alerta(aviso));
+            if (opcao.Simulacao != null)
+                foreach (var texto in ComAvisos(opcao.Simulacao.Resumo, opcao.Simulacao.Avisos)) _sugestao.Children.Add(texto);
+            if (aoMudar != null) OferecerSugestao(opcao, aoMudar);
+            PreviaDoDesvio.Oferecer(_sugestao, opcao.Simulacao);
         }
 
         private void OferecerSugestao(OpcaoDeTransicao opcao, Action aoMudar)
@@ -80,14 +95,8 @@ namespace TrichesMEP.Hidro.Janelas
             }
             usar.Checked += Trocar;
             usar.Unchecked += Trocar;
-            _sugestao.Children.Add(BlocoDeTexto.Titulo("Transição sugerida"));
-            _sugestao.Children.Add(BlocoDeTexto.Normal(opcao.Descricao));
-            foreach (var aviso in opcao.Local.Avisos.Distinct()) _sugestao.Children.Add(BlocoDeTexto.Alerta(aviso));
-            if (opcao.Simulacao != null)
-                foreach (var texto in ComAvisos(opcao.Simulacao.Resumo, opcao.Simulacao.Avisos)) _sugestao.Children.Add(texto);
             _sugestao.Children.Add(usar);
             _sugestao.Children.Add(BlocoDeTexto.Nota(ajuda));
-            PreviaDoDesvio.Oferecer(_sugestao, opcao.Simulacao);
         }
 
         /// <param name="resultado">Nulo sem resultado: a janela esconde o bloco inteiro.</param>

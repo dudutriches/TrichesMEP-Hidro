@@ -19,15 +19,16 @@ namespace TrichesMEP.Hidro.Revit.Shafts
 
         /// <param name="fase">A da planta analisada: o usuário pode ter outra vista na frente.</param>
         /// <param name="prumadas">As da análise. No tipo, a lista é vazia e valem os tubos de cada lugar.</param>
+        /// <param name="daTransicao">Quem os tubos da análise atendem. Nula no tipo e nas prumadas escolhidas à mão.</param>
         /// <returns>Os ids, na ordem de <paramref name="locais"/>.</returns>
         internal static IReadOnlyList<ElementId> Inserir(Document doc, Level nivel, ElementId fase, IReadOnlyList<LocalAnalisado> locais,
-            IReadOnlyList<PrumadaDeEntrada> prumadas, ResultadoDaAnalise resultado)
+            IReadOnlyList<PrumadaDeEntrada> prumadas, ResultadoDaAnalise resultado, IdentidadeDoShaft daTransicao)
         {
             if (locais.Count == 0) return new ElementId[0];
             IEnumerable<string> codigosEmUso = FamiliaShaft.Instancias(doc).Select(FamiliaShaft.CodigoDe);
             // Antes de abrir o grupo, confira também os shafts que entraram depois da análise.
             IReadOnlyList<ShaftAInserir> shafts = ShaftAInserir.Preparar(locais, codigosEmUso, FamiliaShaft.Existentes(doc, nivel),
-                resultado.AlturasDoAnalisado);
+                resultado.AlturasDoAnalisado, daTransicao, FamiliaShaft.DoModelo(doc));
             double minimoMm = doc.Application.ShortCurveTolerance * Medida.MmPorPe;
             foreach (ShaftAInserir shaft in shafts) ConferirDimensoes(shaft.Analisado, shaft.AlturaMm, minimoMm);
             var ids = new List<ElementId>(); // só eles atravessam o commit
@@ -47,6 +48,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                             // Antes da posição: são os parâmetros que reconhecem a família alheia de mesmo nome.
                             Preencher(novo, shaft, prumadas, resultado);
                             Posicionar(novo, nivel, fase, shaft);
+                            DadosDoShaft.Gravar(novo, shaft.Identidade);
                             ids.Add(novo.Id);
                         }
                     });

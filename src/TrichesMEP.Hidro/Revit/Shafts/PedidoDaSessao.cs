@@ -39,6 +39,9 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         /// <summary>A da planta da sessão, qualquer que seja a vista da frente.</summary>
         internal ElementId Fase => Planta.get_Parameter(BuiltInParameter.VIEW_PHASE)?.AsElementId();
 
+        /// <summary>Quem os tubos escolhidos atendem. Mudar a escolha desatualiza a análise, e só a que vale é inserida.</summary>
+        internal IdentidadeDoShaft Atende => _escolha.Atende;
+
         private EscolhasDoUsuario Escolhas =>
             _janela.Escolhas ?? throw new InvalidOperationException(_janela.MotivoParaNaoAnalisar);
 

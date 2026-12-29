@@ -1428,6 +1428,61 @@ namespace TrichesMEP.Hidro.Tests
         });
 
         [Fact]
+        public void TransicaoJaInseridaMostraOCodigoENaoOfereceOutra() => NaTorre(janela =>
+        {
+            PorAparelho(janela);
+            var origem = DoTipo(1, 3);
+            var outra = DoTipo(2, 3, xMm: -2000);
+            var (desvio, entradas) = DesvioDoTipo2(30);
+            var inserido = new LocalAnalisado(desvio.Local, new VerificacaoDoLocal(MotivoDeDescarte.Nenhum, null, "SH-10",
+                Array.Empty<string>()), desvio.Trecho1, null, Array.Empty<string>(), 1, desvio.Descida);
+            var opcao = new OpcaoDeTransicao(new[] { origem }, 0, inserido, entradas, 80);
+            var resultado = Resultado(new[] { origem, outra });
+            var plano = PlanejamentoDeShafts.Escolher(resultado.Locais, new[] { opcao }, default);
+            typeof(ResultadoDaAnalise).GetProperty(nameof(ResultadoDaAnalise.Plano)).SetValue(resultado, plano);
+            janela.Mostrar(resultado);
+            Assert.Contains("Já inseridas: Chuveiro 1 em SH-10. ", janela.Texto);
+            janela.Selecionar(janela.Lista, 0);
+            Assert.Contains("Transição já inserida", janela.Texto);
+            Assert.Contains(opcao.Descricao, janela.Texto);
+            Assert.False(janela.Controle<Expander>("Ver desvios em 3D").IsExpanded);
+            Assert.DoesNotContain(UsarSugestao, janela.Texto);
+            Assert.DoesNotContain("Estudar um shaft comum", janela.Texto);
+            // A vizinha sem reserva também não a chama para um shaft comum.
+            janela.Selecionar(janela.Lista, 1);
+            Assert.DoesNotContain("Transição já inserida", janela.Texto);
+            Assert.DoesNotContain("Estudar um shaft comum", janela.Texto);
+        });
+
+        /// <summary>A reserva guarda os aparelhos do tipo, também quando os tubos já vêm de outra reserva.</summary>
+        [Fact]
+        public void LevarGuardaQuemOsTubosAtendemAteLimparAsPrumadas() => NaTorre(janela =>
+        {
+            PorAparelho(janela);
+            var origem = DoTipo(1, 3);
+            janela.Mostrar(Resultado(new[] { origem }));
+            janela.Selecionar(janela.Lista, 0);
+            janela.Clicar(Levar);
+            var escolha = EscolhaDaVista(janela);
+            IdentidadeDoShaft Atende() => (IdentidadeDoShaft)escolha.GetType().GetProperty("Atende", Membros).GetValue(escolha);
+            Assert.Null(Atende());
+            LevarLinha(janela, escolha, origem);
+            Assert.Equal(1, Atende().Transicao);
+            Assert.Equal(origem.Descida.Caminho.Analisado.Pavimento.NivelMm, Atende().TipoMm);
+            Assert.Equal((TipoDeAparelho.Chuveiro, new Ponto(400, 100, 0)), Assert.Single(Atende().Atende));
+
+            // A linha da transição não tem aparelho: vale o que os tubos já traziam.
+            escolha.GetType().GetMethod("TrocarPorPontos", Membros)
+                .Invoke(escolha, new object[] { TubosDaTransicao.De(QueDesce(Viavel("Parede 3"), 3)), false });
+            Assert.Equal(2, Atende().Transicao);
+            Assert.Equal((TipoDeAparelho.Chuveiro, new Ponto(400, 100, 0)), Assert.Single(Atende().Atende));
+
+            MethodInfo fazer = escolha.GetType().GetMethod("Fazer", Membros);
+            fazer.Invoke(escolha, new[] { Enum.Parse(fazer.GetParameters()[0].ParameterType, "LimparPrumadas") });
+            Assert.Null(Atende());
+        });
+
+        [Fact]
         public void MarcasDeInserirEParceirasDaTransicaoSaoIndependentes() => NaTorre(janela =>
         {
             PorAparelho(janela);

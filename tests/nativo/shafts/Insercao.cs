@@ -145,6 +145,12 @@ internal static partial class Ensaio
         SemTextos(_avisosDoRevit, "avisos da inserção");
         Igual(string.Join(", ", AnalisarPorAparelho(andar).Locais.Select(l => l.Verificacao.JaInserido)),
             "SH-01, SH-02, SH-01", "códigos do chuveiro, da pia e do ponto sobreposto na nova análise");
+
+        // Movido, ele continua na linha do chuveiro e no lugar novo: quem liga os dois é o dado gravado na inserção.
+        Montar(doc, delegate { ElementTransformUtils.MoveElement(doc, ids[0], new XYZ(500 / Medida.MmPorPe, 0, 0)); });
+        LocalAnalisado movido = AnalisarPorAparelho(andar).Locais[0];
+        Igual(movido.Verificacao.JaInserido, "SH-01", "código do chuveiro depois de mover o shaft");
+        Perto(movido.Local.Centro.X, 1000 + 750 / 2 + 500, "X do shaft movido");
     }
 
     private static ResultadoDaAnalise AnalisarPorAparelho(Andar andar)
@@ -300,7 +306,7 @@ internal static partial class Ensaio
         _app.Application.FailuresProcessing += GuardarAvisos;
         try
         {
-            return (IReadOnlyList<ElementId>)inserir.Invoke(null, new object[] { doc, nivel, fase, locais, prumadas, resultado });
+            return (IReadOnlyList<ElementId>)inserir.Invoke(null, new object[] { doc, nivel, fase, locais, prumadas, resultado, null });
         }
         finally { _app.Application.FailuresProcessing -= GuardarAvisos; }
     }
