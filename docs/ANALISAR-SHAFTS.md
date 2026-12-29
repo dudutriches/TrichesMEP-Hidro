@@ -57,6 +57,8 @@ O planejamento considera linhas principais com todos os tubos de entrada e rota 
 
 Para limitar o tempo de cálculo, a busca conserva até 96 combinações parciais por etapa. Prioriza, nesta ordem: atender mais origens; reduzir alertas de montagem; reduzir o rebaixo máximo do plano, contado de 10 em 10 mm; reduzir os demais avisos; deixar como está o maior número de forros; manter a prumada reta até onde ela para; e só depois reduzir percurso e quantidade de reservas. Por isso, um desvio antes da parada não vence só por ter o percurso menor, mas vence quando evita mexer em um forro que pode ficar como está. No fim, o cálculo tenta trocar cada escolha por outra da mesma origem e fica com a troca que melhora o conjunto nessa mesma ordem. A busca ainda pode deixar de encontrar uma combinação possível. Confira os grupos de pavimentos de origem diferentes em conjunto antes de aprovar.
 
+A lista de cada origem é feita antes de o cálculo saber quais lugares as outras vão usar. Se alguma ficar sem proposta, ele procura de novo só para ela, com as reservas e os tubos das outras no lugar. O tubo passa em volta deles com 30 mm de folga. Só passa com menos folga quando não há outro caminho, e nunca por dentro de outro tubo. A queda é conferida no caminho novo. As propostas das outras origens não mudam. O contorno pode deixar o percurso longo ou baixar o forro. Confira essas medidas na sugestão antes de aceitar.
+
 ### Refinar soluções
 
 1. Para estudar apenas as posições iniciais, deixe **Planejar transições do pavimento** desmarcado. Para comparar desvios, marque a opção e clique em **Analisar**. O plano inicial já procura saída para as origens pendentes.

@@ -82,7 +82,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             _quinas = new QuinasNoPasso(this);
         }
 
-        private GradeDeRotas(GradeDeRotas outra, ObstaculosDoTubo doTubo, IEnumerable<RegiaoEmPlanta> tiradas)
+        private GradeDeRotas(GradeDeRotas outra, ObstaculosDoTubo doTubo, IEnumerable<RegiaoEmPlanta> mudadas)
         {
             DoTubo = doTubo;
             _origemXMm = outra._origemXMm; _origemYMm = outra._origemYMm; _colunas = outra._colunas; _linhas = outra._linhas;
@@ -91,16 +91,22 @@ namespace TrichesMEP.Hidro.Core.Shafts
             _aoLadoDaDiagonal = outra._aoLadoDaDiagonal == outra._livre ? _livre : _noPredio;
             _eixoMinimoMm = (double[])outra._eixoMinimoMm.Clone(); _eixoMaximoMm = (double[])outra._eixoMaximoMm.Clone();
             foreach (var par in outra._vigas) _vigas.Add(par.Key, par.Value);
-            foreach (int celula in tiradas.SelectMany(t => NaCaixa(t.Contorno, DoTubo.AlcanceMm)))
-                if (!_livre[celula]) Avaliar(celula);
+            foreach (var area in mudadas)
+                foreach (int celula in NaCaixa(area.Contorno, DoTubo.AlcanceMm))
+                {
+                    if (!area.Cobre(Centro(celula), DoTubo.AlcanceMm)) continue;
+                    _livre[celula] = false;
+                    _vigas.Remove(celula);
+                    Avaliar(celula);
+                }
             IndexarParedes();
             _quinas = new QuinasNoPasso(this);
         }
 
-        /// <summary>A mesma grade com menos áreas sem tubo. Medir as células é quase todo o custo da grade, e tirar uma área só libera
-        /// as que ficam ao alcance dela.</summary>
-        internal GradeDeRotas Sem(IEnumerable<RegiaoEmPlanta> tiradas, ObstaculosDoTubo doTubo) =>
-            new GradeDeRotas(this, doTubo, tiradas);
+        /// <summary>A mesma grade com outras áreas sem tubo. Medir as células é quase todo o custo da grade, e pôr ou tirar uma área só
+        /// muda as que ficam ao alcance dela.</summary>
+        internal GradeDeRotas ComOutrasAreas(IEnumerable<RegiaoEmPlanta> mudadas, ObstaculosDoTubo doTubo) =>
+            new GradeDeRotas(this, doTubo, mudadas);
 
         internal int Celulas => _livre.Length;
         internal ObstaculosDoTubo DoTubo { get; }

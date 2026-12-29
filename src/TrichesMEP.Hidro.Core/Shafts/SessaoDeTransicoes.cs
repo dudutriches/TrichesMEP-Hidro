@@ -46,6 +46,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal Dictionary<LocalAnalisado, LocalAnalisado> Montagens { get; } = new();
         /// <summary>Por que cada origem não teve desvio em cada andar do caminho.</summary>
         internal Dictionary<(LocalAnalisado Origem, int Indice), (string Andar, string Causa)> Causas { get; } = new();
+        /// <summary>Onde cada origem tinha lugar na primeira busca, ainda que outro já o ocupasse. Só ali vale procurar de novo.</summary>
+        internal HashSet<(LocalAnalisado Origem, int Indice)> ComLugar { get; } = new();
         /// <summary>As transições que já estão no modelo.</summary>
         internal IReadOnlyList<OpcaoDeTransicao> Prontas { get; set; } = Array.Empty<OpcaoDeTransicao>();
         private int _vagas = 20000;
@@ -107,16 +109,19 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         // A geometria vertical e os impedimentos em planta independem da altura do forro.
         internal IReadOnlyList<(LocalDeShaft Local, VerificacaoDoLocal Verificacao, DescidaReta Descida)> Candidatos { get; set; }
+        /// <summary>Se a posição cabe em volta do que o plano já escolheu. Nulo na primeira busca, que ainda não sabe.</summary>
+        internal Func<LocalAnalisado, bool> Livre { get; }
 
         internal DesviosCalculados(PedidoDeAnalise pedido, IReadOnlyList<Ponto> eixos, GradesDaTransicao grades,
-            IReadOnlyList<DesviosCalculados> anteriores, CancellationToken cancelar)
+            IReadOnlyList<DesviosCalculados> anteriores, CancellationToken cancelar, Func<LocalAnalisado, bool> livre = null)
         {
             _pedido = pedido;
             _eixos = eixos;
+            Livre = livre;
             var anterior = anteriores.FirstOrDefault(a => a.MesmaPlanta(pedido, eixos));
             Candidatos = anterior?.Candidatos;
             CausaDaPlanta = anterior?.CausaDaPlanta;
-            if (anterior != null && anterior._pedido.DescidaDaCurvaMm == pedido.DescidaDaCurvaMm &&
+            if (livre == null && anterior != null && anterior._pedido.DescidaDaCurvaMm == pedido.DescidaDaCurvaMm &&
                 anterior._pedido.AlturasDoAnalisado.PeDireitoMm == pedido.AlturasDoAnalisado.PeDireitoMm)
             {
                 Locais = anterior.Locais;

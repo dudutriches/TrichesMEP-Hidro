@@ -10,6 +10,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
     /// <summary>Compara, para cada parada, os entreforros que a prumada ainda consegue alcançar.</summary>
     public static class AnaliseDasTransicoes
     {
+        // Onde cada parte termina na barra. As duas últimas só existem quando alguma origem fica sem proposta.
+        private const double FimDoTipo = 0.1, FimDaBusca = 0.8, FimDaRevisao = 0.85;
+
         public static ResultadoDaAnalise Executar(PedidoPorAparelho pedido,
             IReadOnlyList<IReadOnlyList<ShaftExistente>> existentes, double? declividade, double curvaMm,
             IProgress<double> progresso, CancellationToken cancelar) =>
@@ -20,9 +23,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             IProgress<double> progresso, CancellationToken cancelar, RodadaDeTransicoes rodada, bool emEtapas)
         {
             cancelar.ThrowIfCancellationRequested();
-            var etapas = new Etapas(progresso);
-            var tipo = AnalisePorAparelho.Executar(pedido, etapas, cancelar, out var lugares, out var planta);
-            etapas.Transicoes = true;
+            var tipo = AnalisePorAparelho.Executar(pedido, new Faixa(progresso, 0, FimDoTipo), cancelar, out var lugares, out var planta);
             var aparelhos = lugares.Select(l => l.Aparelho).ToArray();
             var prontas = new ReservasProntas(tipo.Locais, aparelhos, pedido.Caminho, existentes, pedido.Alturas.PeDireitoMm,
                 declividade, curvaMm, rodada, cancelar);
@@ -30,7 +31,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             avisos.AddRange(ShaftsInseridos.DeOutroPavimento(pedido.Existentes.Concat(existentes.SelectMany(e => e)), aparelhos,
                 pedido.Caminho));
             var retas = PlanejamentoDeShafts.DescidasRetas(tipo.Locais);
-            var opcoes = Gerar(prontas.Faltam, retas, existentes, pedido.Alturas.PeDireitoMm, declividade, curvaMm, etapas, cancelar, avisos, rodada);
+            var opcoes = Gerar(prontas.Faltam, retas, existentes, pedido.Alturas.PeDireitoMm, declividade, curvaMm,
+                new Faixa(progresso, FimDoTipo, FimDaBusca), cancelar, avisos, rodada);
             var calculadas = opcoes.ToList();
             opcoes.AddRange(prontas.Opcoes);
             var linhas = tipo.Locais.ToList();
@@ -38,7 +40,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             int paradas = linhas.Count(TubosDaTransicao.DoTipo);
             if (linhas.Any(l => TubosDaTransicao.DoTipo(l) && plano.Para(l) == null))
             {
-                progresso?.Report(0.97);
+                progresso?.Report(FimDaBusca);
                 cancelar.ThrowIfCancellationRequested();
                 plano = RevisaoDoTipo.Tentar(linhas, lugares, pedido, existentes, plano, opcoes, avisos,
                     (nova, notas) =>
@@ -48,6 +50,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
                         calculadas.AddRange(novas);
                         return novas;
                     }, cancelar);
+                int daPrimeira = opcoes.Count;
+                plano = BuscaDasPendentes.Completar(plano, linhas, opcoes, existentes, pedido.Alturas.PeDireitoMm, declividade, curvaMm,
+                    new Faixa(progresso, FimDaRevisao, 1), cancelar, rodada);
+                calculadas.AddRange(opcoes.Skip(daPrimeira));
             }
             CausaSemProposta.Ocupadas(rodada.Causas, linhas, plano, opcoes);
             var revisao = new ReservaNaLaje(pedido, planta.Gerador, planta.Ambientes, existentes, declividade, curvaMm, planta.SemLugar,
@@ -82,9 +88,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 linhas.FirstOrDefault(l => l.Descida != null)?.Descida.Caminho, existentes, peDireitoMm, declividade, curvaMm, rodada, cancelar);
             var avisos = prontas.Avisos;
             var opcoes = Gerar(prontas.Faltam, PlanejamentoDeShafts.DescidasRetas(linhas), existentes,
-                peDireitoMm, declividade, curvaMm, progresso, cancelar, avisos, rodada);
+                peDireitoMm, declividade, curvaMm, new Faixa(progresso, 0, FimDaRevisao), cancelar, avisos, rodada);
             opcoes.AddRange(prontas.Opcoes);
-            var plano = PlanejamentoDeShafts.Escolher(linhas, opcoes, cancelar);
+            var plano = BuscaDasPendentes.Completar(PlanejamentoDeShafts.Escolher(linhas, opcoes, cancelar), linhas, opcoes, existentes,
+                peDireitoMm, declividade, curvaMm, new Faixa(progresso, FimDaRevisao, 1), cancelar, rodada);
             CausaSemProposta.Ocupadas(rodada.Causas, linhas, plano, opcoes);
             var montadas = MontagemDasTransicoes.Refinar(plano.Escolhidas, linhas.ToList(), peDireitoMm,
                 curvaMm, rodada, avisos, cancelar, fixarPartida: true, opcoes: opcoes);
@@ -93,10 +100,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return new PlanoDeTransicoes(linhas, montadas, avisos, causas: rodada.Causas);
         }
 
+        /// <param name="ocupadas">O que o plano já escolheu, na busca de quem ficou sem proposta. Os avisos e as causas do andar já saíram
+        /// na primeira.</param>
         internal static List<OpcaoDeTransicao> Gerar(IReadOnlyList<LocalAnalisado> linhas, IReadOnlyList<LocalAnalisado> retas,
             IReadOnlyList<IReadOnlyList<ShaftExistente>> existentes, double? peDireitoMm, double? declividade,
             double curvaMm, IProgress<double> progresso, CancellationToken cancelar, List<string> avisos, RodadaDeTransicoes rodada,
-            bool individuais = false)
+            bool individuais = false, IReadOnlyList<OpcaoDeTransicao> ocupadas = null)
         {
             cancelar.ThrowIfCancellationRequested();
             var origens = linhas.Where(TubosDaTransicao.DoTipo).ToList();
@@ -108,15 +117,18 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var alturas = new AlturasInformadas(peDireitoMm, null, false, false);
             if (peDireitoMm.HasValue && andares > 0)
                 avisos.Add($"Onde faltou forro na leitura foi usado o pé-direito de {Numero(peDireitoMm.Value / 1000, "0.00")} m.");
-            int passos = origens.Sum(o => o.Descida.Vencidos), feitos = 0;
+            bool Procurar(LocalAnalisado o, int i) => o.Descida.Vencidos > i && (ocupadas == null || rodada.ComLugar.Contains((o, i)));
+            int passos = origens.Sum(o => Enumerable.Range(0, andares).Count(i => Procurar(o, i))), feitos = 0;
             for (int i = andares - 1; i >= 0; i--)
             {
                 cancelar.ThrowIfCancellationRequested();
+                var neste = origens.Where(o => Procurar(o, i)).ToList();
+                if (neste.Count == 0) continue;
                 var restante = Restante(origens[0].Descida.Caminho, i).ComExistentes(existentes[i]);
                 var grades = rodada.NoNivel(i, restante, alturas, curvaMm);
-                var neste = origens.Where(o => o.Descida.Vencidos > i).ToList();
+                var emVolta = ocupadas == null ? null : grades.EmVolta(BuscaDasPendentes.TubosNoAndar(i, ocupadas, retas));
                 var primeiras = Lote(i, neste.Select(o => new[] { o }).ToList(), Calcular,
-                    () => progresso?.Report(0.95 * ++feitos / passos), cancelar, rodada, opcoes, avisos);
+                    () => progresso?.Report(0.95 * ++feitos / passos), cancelar, ocupadas == null ? rodada : null, opcoes, avisos);
                 if (individuais) continue;
                 // Só recalcula pares onde as primeiras reservas ou rotas disputam espaço na parada.
                 var paradas = neste.Where(o => o.Descida.Vencidos == i + 1).ToList();
@@ -126,13 +138,17 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     if (!primeiras.TryGetValue(paradas[n], out var um) || !primeiras.TryGetValue(outra, out var dois) ||
                         um.IncompativelCom(dois))
                         pares.Add(new[] { paradas[n], outra });
-                Lote(i, pares, Calcular, null, cancelar, rodada, opcoes, avisos);
+                Lote(i, pares, Calcular, null, cancelar, ocupadas == null ? rodada : null, opcoes, avisos);
 
                 ResultadoDoGrupo Calcular(LocalAnalisado[] grupo)
                 {
                     cancelar.ThrowIfCancellationRequested();
                     var analise = Pedido(grupo, i, restante, alturas, declividade, curvaMm, existentes[i]);
-                    return DoGrupo(grupo, i, analise, grades, existentes, retas, rodada, cancelar);
+                    ResultadoDoGrupo Com(GradesDaTransicao estas) =>
+                        DoGrupo(grupo, i, analise, estas, existentes, retas, rodada, ocupadas, cancelar);
+                    var resultado = emVolta == null ? null : Com(emVolta);
+                    // Sem passagem com a folga, ainda vale o caminho que não bate em nenhum tubo.
+                    return resultado?.Opcoes.Count > 0 ? resultado : Com(grades);
                 }
             }
             return opcoes;
@@ -166,14 +182,26 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         private static ResultadoDoGrupo DoGrupo(LocalAnalisado[] grupo, int i, PedidoDeAnalise analise,
             GradesDaTransicao grades, IReadOnlyList<IReadOnlyList<ShaftExistente>> existentes,
-            IReadOnlyList<LocalAnalisado> retas, RodadaDeTransicoes rodada, CancellationToken cancelar)
+            IReadOnlyList<LocalAnalisado> retas, RodadaDeTransicoes rodada, IReadOnlyList<OpcaoDeTransicao> ocupadas,
+            CancellationToken cancelar)
         {
             var retorno = new ResultadoDoGrupo();
             var eixos = grupo.Length == 1 ? Array.Empty<Ponto>() : TransicaoCompartilhada.Eixos(grupo);
             var nome = analise.Descida.Analisado.Nome;
+            // Reservas aprovadas abaixo do andar do desvio podem ter mudado desde a última análise.
+            var aprovados = existentes.Skip(i + 1).SelectMany(e => e).Where(s => s.Situacao == SituacaoDoShaft.Aprovado).ToList();
+            OpcaoDeTransicao Opcao(LocalAnalisado local) =>
+                new OpcaoDeTransicao(grupo, i, local, analise.Prumadas, analise.DescidaDaCurvaMm);
+            bool Livre(LocalAnalisado local)
+            {
+                if (aprovados.Any(s => local.Local.Sobrepoe(s.Retangulo))) return false;
+                var opcao = Opcao(local);
+                return !retas.Any(opcao.AtingeVertical) && !ocupadas.Any(opcao.IncompativelCom);
+            }
             try
             {
-                retorno.Calculo = new DesviosCalculados(analise, eixos, grades, rodada.Anteriores, cancelar);
+                retorno.Calculo = ocupadas == null ? new DesviosCalculados(analise, eixos, grades, rodada.Anteriores, cancelar)
+                    : new DesviosCalculados(analise, eixos, grades, rodada.Concluidos, cancelar, Livre);
             }
             catch (InvalidOperationException recusa)
             {
@@ -183,12 +211,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 return retorno;
             }
             retorno.Avisos.AddRange(retorno.Calculo.Pendencias.Select(p => $"{nome} · {p}"));
-            // Reservas aprovadas abaixo do andar do desvio podem ter mudado desde a última análise.
-            var aprovados = existentes.Skip(i + 1).SelectMany(e => e).Where(s => s.Situacao == SituacaoDoShaft.Aprovado).ToList();
             var livres = retorno.Calculo.Locais.Where(l => l.Viavel && l.Descida?.ChegaAoFim == true &&
                     l.Descida.DeFora.Count == 0 && l.Verificacao.JaInserido == null &&
                     !aprovados.Any(s => l.Local.Sobrepoe(s.Retangulo)))
-                .Select(l => new OpcaoDeTransicao(grupo, i, l, analise.Prumadas, analise.DescidaDaCurvaMm)).ToList();
+                .Select(Opcao).ToList();
             retorno.Opcoes.AddRange(livres.Where(o => !retas.Any(o.AtingeVertical)));
             if (retorno.Opcoes.Count > 0) return retorno;
             var dona = rodada.Prontas.FirstOrDefault(o => o.Indice == i && o.Local.Verificacao.JaInserido == retorno.Calculo.Inserido);
@@ -197,6 +223,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return retorno;
         }
 
+        /// <param name="rodada">Guarda o cálculo e a causa de cada origem. Nula na busca das pendentes.</param>
         private static Dictionary<LocalAnalisado, OpcaoDeTransicao> Lote(int i, List<LocalAnalisado[]> grupos,
             Func<LocalAnalisado[], ResultadoDoGrupo> calcular, Action avancar, CancellationToken cancelar,
             RodadaDeTransicoes rodada, List<OpcaoDeTransicao> opcoes, List<string> avisos)
@@ -212,22 +239,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
             for (int n = 0; n < resultados.Length; n++)
             {
                 var r = resultados[n];
-                if (r.Calculo != null) rodada.Guardar(r.Calculo);
+                if (r.Calculo != null) rodada?.Guardar(r.Calculo);
                 if (grupos[n].Length == 1 && r.Opcoes.Count > 0) primeiras.Add(grupos[n][0], r.Opcoes[0]);
-                if (grupos[n].Length == 1 && r.Causa != null)
+                if (grupos[n].Length == 1 && r.Calculo?.Locais.Count > 0) rodada?.ComLugar.Add((grupos[n][0], i));
+                if (grupos[n].Length == 1 && r.Causa != null && rodada != null)
                     rodada.Causas[(grupos[n][0], i)] = (grupos[n][0].Descida.Caminho.Pavimentos[i].Nome, r.Causa);
                 opcoes.AddRange(r.Opcoes);
                 avisos.AddRange(r.Avisos);
             }
             return primeiras;
-        }
-
-        private sealed class Etapas : IProgress<double>
-        {
-            private readonly IProgress<double> _destino;
-            internal Etapas(IProgress<double> destino) { _destino = destino; }
-            internal bool Transicoes { get; set; }
-            public void Report(double valor) => _destino?.Report(Transicoes ? 0.1 + 0.9 * valor : valor / 10);
         }
     }
 }

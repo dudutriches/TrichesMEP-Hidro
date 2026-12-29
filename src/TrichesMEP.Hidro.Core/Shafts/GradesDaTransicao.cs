@@ -17,6 +17,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private readonly Lazy<AlturasDoPavimento> _alturas;
         private readonly Dictionary<(GradeDeRotas, Ponto, double), BuscaDeRotas> _buscas = new();
         private long _disponivel = 96L * 1024 * 1024;
+        // As grades sem os tubos das outras origens, e onde eles passam. Nulas na busca que ainda não sabe quais são.
+        private readonly GradesDaTransicao _livres;
+        private readonly IReadOnlyList<RegiaoEmPlanta> _ocupado;
+        private readonly ConcurrentDictionary<GradeDeRotas, Lazy<GradeDeRotas>> _ocupadas = new();
 
         internal GradesDaTransicao(CaminhoDaDescida caminho, Lazy<AlturasDoPavimento> alturas, double curva)
         {
@@ -25,6 +29,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
             _curva = curva;
             _alturas = alturas;
         }
+
+        private GradesDaTransicao(GradesDaTransicao livres, IReadOnlyList<RegiaoEmPlanta> ocupado)
+        {
+            (_piso, _semTubo, _curva, _alturas) = (livres._piso, livres._semTubo, livres._curva, livres._alturas);
+            (_livres, _ocupado) = (livres, ocupado);
+        }
+
+        /// <summary>As mesmas grades com estes lugares ocupados: o tubo passa em volta, com a folga de qualquer obstáculo.</summary>
+        internal GradesDaTransicao EmVolta(IReadOnlyList<RegiaoEmPlanta> ocupado) => new GradesDaTransicao(this, ocupado);
 
         internal AlturasDoPavimento Alturas => _alturas.Value;
 
@@ -53,6 +66,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal GradeDeRotas Obter(IReadOnlyList<Ponto> pontos, double diametro, double rebaixo,
             IReadOnlyList<RegiaoEmPlanta> semTubo)
         {
+            if (_livres != null)
+                return _ocupadas.GetOrAdd(_livres.Obter(pontos, diametro, rebaixo, semTubo), livre => new Lazy<GradeDeRotas>(() =>
+                    livre.ComOutrasAreas(_ocupado, new ObstaculosDoTubo(_piso, Alturas, semTubo.Concat(_ocupado).ToList(), diametro,
+                        _curva, rebaixo)))).Value;
             // Uma origem distante pode recortar a grade de outra. Só reutiliza quando a cobertura inteira cabe no alcance.
             double alcance = GradeDeRotas.AlcanceDasPrumadasMm - PavimentoLido.ForroOuPisoProximoMm;
             bool inteira = _piso.CoberturaDoTeto.SelectMany(e => e.Regiao.Contorno).All(p =>
@@ -62,7 +79,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (!inteira) return Criar(semTubo);
             var doNivel = _grades.GetOrAdd((diametro, rebaixo), _ => new Lazy<GradeDeRotas>(() => Criar(_semTubo))).Value;
             if (semTubo.Count == _semTubo.Count) return doNivel;
-            return doNivel.Sem(_semTubo.Where(a => !semTubo.Any(b => a.Contorno.SequenceEqual(b.Contorno))),
+            return doNivel.ComOutrasAreas(_semTubo.Where(a => !semTubo.Any(b => a.Contorno.SequenceEqual(b.Contorno))),
                 new ObstaculosDoTubo(_piso, Alturas, semTubo, diametro, _curva, rebaixo));
         }
     }

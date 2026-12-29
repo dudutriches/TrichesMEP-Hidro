@@ -215,7 +215,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             internal AoRever(CancellationTokenSource cancelar) => _cancelar = cancelar;
             public void Report(double valor)
             {
-                if (valor > 0.96 && valor < 1) _cancelar.Cancel();
+                if (valor > 0.79 && valor < 1) _cancelar.Cancel();
             }
         }
 
