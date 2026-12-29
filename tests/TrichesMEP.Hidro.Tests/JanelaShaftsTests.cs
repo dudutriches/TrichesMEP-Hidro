@@ -1685,6 +1685,27 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Equal(Colors.White, Fundo(janela.Botao("Analisar")));
         });
 
+        /// <summary>O desvio de uma pia recolhida ninguém pode levar: o próximo passo é outra análise, até ela ficar à vista.</summary>
+        [Fact]
+        public void ODesvioDeUmaLinhaRecolhidaNaoSeOferece() => NaTorre(janela =>
+        {
+            PorAparelho(janela);
+            var pia = DoTipo(1, 3, perto: true);
+            var (desvio, entradas) = DesvioDoTipo2(30);
+            var resultado = Resultado(new[] { DoTipo(2, inserido: "SH-01", xMm: -2000), pia });
+            typeof(ResultadoDaAnalise).GetProperty(nameof(ResultadoDaAnalise.Plano)).SetValue(resultado, PlanejamentoDeShafts.Escolher(
+                resultado.Locais, new[] { new OpcaoDeTransicao(new[] { pia }, 0, desvio, entradas, 80) }, default));
+            janela.Mostrar(resultado);
+            var caixa = janela.Controle<CheckBox>("Inserir também os desvios");
+            Color Fundo(Button botao) => ((SolidColorBrush)botao.Background).Color;
+            Assert.False(caixa.IsVisible);
+            Assert.Equal((Colors.White, Color.FromRgb(0x3D, 0x6B, 0xDB)), (Fundo(janela.Inserir), Fundo(janela.Botao("Analisar"))));
+
+            janela.Clicar(janela.Controle<CheckBox>("Mostrar 1 perto de shaft de banheiro"));
+            Assert.True(caixa.IsVisible);
+            Assert.Equal((Color.FromRgb(0x3D, 0x6B, 0xDB), Colors.White), (Fundo(janela.Inserir), Fundo(janela.Botao("Analisar"))));
+        });
+
         /// <summary>O tipo como a sessão o guarda ao levar a sugestão do primeiro aparelho: um pé-direito digitado, Planejar ligado, o
         /// segundo aparelho marcado e uma área sem shaft.</summary>
         private static (object Tipo, object Escolha, OpcaoDeTransicao Opcao) LevarAoAndarDeBaixo(Janela janela, bool leituraVale = true)

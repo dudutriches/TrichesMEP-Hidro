@@ -135,7 +135,7 @@ namespace TrichesMEP.Hidro.Janelas
         internal IReadOnlyList<LocalAnalisado> Marcados => _lista.Marcados;
         /// <summary>As reservas do plano entram com os marcados. A escolha só vale enquanto falta inserir alguma.</summary>
         internal bool ComDesvios => TemDesvio && _comDesvios.IsChecked == true;
-        private bool TemDesvio => _resultado?.Plano?.Escolhidas.Any(o => o.Local.Verificacao.JaInserido == null) == true;
+        private bool TemDesvio => _resultado?.Plano != null && new LoteDoTipo(_resultado, _lista.Marcaveis).Reservas.Count > 0;
         internal LocalAnalisado LugarParaTransicao { get; private set; }
         internal IReadOnlyList<LocalAnalisado> GrupoParaTransicao { get; private set; }
         internal bool PlanejarTransicoes => _ajustes.PlanejarTransicoes;
@@ -218,7 +218,7 @@ namespace TrichesMEP.Hidro.Janelas
             _alto.Ligar(comResultado);
             int marcados = Marcados.Count;
             // Um botão azul só, o do próximo passo.
-            bool faltaInserir = _estado.PodeInserir && (_lista.TemOQueMarcar || TemDesvio);
+            bool faltaInserir = _estado.PodeInserir && (_lista.Marcaveis.Count > 0 || TemDesvio);
             int soReservas = marcados == 0 && ComDesvios ? new LoteDoTipo(_resultado, Marcados).Reservas.Count : 0;
 
             _ajustes.IsEnabled = _estado.PodeAnalisar;
