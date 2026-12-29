@@ -268,6 +268,40 @@ function ConferirDesinstalacao([string]$teste) {
     Exigir (!(Test-Path -LiteralPath (Join-Path $teste "Addins/TrichesMEP.Hidro/versoes/$Versao"))) 'A desinstalacao deixou a pasta da versao.'
 }
 
+# O motor roda sem o Inno, que recusa sozinho uma juncao criada por usuario comum (RedirectionGuard).
+function RodarMotor([string]$motor, [string]$teste, [string]$temp) {
+    ConferirPerfil $teste
+    $antes = $env:TEMP, $env:TMP
+    try {
+        $env:TEMP = $env:TMP = $temp
+        $p = Start-Process -FilePath $motor -ArgumentList ('/teste "' + $teste + '"') -WindowStyle Hidden -Wait -PassThru
+    } finally { $env:TEMP, $env:TMP = $antes }
+    return $p.ExitCode
+}
+function ConferirPerfilEmOutroDisco([string]$motorInstalado) {
+    $teste = NovoPerfil 'k disco'
+    $alvo = NovoPerfil 'l alvo'
+    $juncao = Join-Path $dir 'm'
+    New-Item -ItemType Junction -Path $juncao -Value $alvo | Out-Null
+    try {
+        $temp = (New-Item -ItemType Directory -Path (Join-Path $juncao 'Temp')).FullName
+        $motor = Join-Path $temp 'Manutencao.exe'
+        Copy-Item -LiteralPath $motorInstalado -Destination $motor
+        Exigir ((RodarMotor $motor $teste $temp) -eq 0) 'O motor recusou um perfil que o Windows guarda em outro disco.'
+        Exigir (Test-Path -LiteralPath (Join-Path $teste "Addins/TrichesMEP.Hidro/versoes/$Versao/manifesto.sha256")) 'O motor nao instalou com o perfil em outro disco.'
+    } finally { [IO.Directory]::Delete($juncao) }
+
+    # Da pasta do Hidro para dentro, nada pode apontar para fora.
+    $hidro = Join-Path $teste 'Addins/TrichesMEP.Hidro'
+    Move-Item -LiteralPath $hidro -Destination (Join-Path $alvo 'Hidro')
+    New-Item -ItemType Junction -Path $hidro -Value (Join-Path $alvo 'Hidro') | Out-Null
+    try {
+        Exigir ((RodarMotor $motorInstalado $teste $env:TEMP) -eq 1) 'O motor aceitou a pasta do Hidro redirecionada.'
+        $recusa = Get-Content -LiteralPath (Join-Path $teste 'recibo.txt') -Raw -Encoding UTF8
+        Exigir ($recusa -match 'redirecionamento') "A recusa nao falou do redirecionamento. $recusa"
+    } finally { [IO.Directory]::Delete($hidro) }
+}
+
 function ConferirAtualizacaoBloqueada([string]$origem) {
     $teste = NovoPerfil 'i preso'
     Semear $origem $VersaoAnterior $teste
@@ -308,6 +342,7 @@ $recusasDeManifesto += ConferirRecusaDeManifesto $antiga $VersaoAnterior 'g man'
 $recusasDeManifesto += ConferirRecusaDeManifesto $oficial $Versao 'h man' 'reinstalacao da versao oficial'
 if ($Inno) {
     ConferirAtualizacaoBloqueada $antiga
+    ConferirPerfilEmOutroDisco (Join-Path $nova 'Instalador-Revit2023/Manutencao.exe')
     ConferirDesinstalacao $subida
     Exigir (!(Compare-Object $historico @(Inventario $antigaInstalada))) 'A desinstalacao alterou a revisao anterior.'
 }
@@ -318,6 +353,7 @@ $linhas = @(
     $recusasDeManifesto
     if ($Inno) {
         'APROVADO: atualizacao com current.txt bloqueado restaurou a instalacao anterior.'
+        'APROVADO: perfil do Windows em outro disco aceito e pasta do Hidro redirecionada recusada.'
         'APROVADO: desinstalacao de versao integra, danificada, desligada e apagada a mao. Outra versao e arquivos alheios preservados.'
     }
     "EXE SHA256: $(Hash $exe)"

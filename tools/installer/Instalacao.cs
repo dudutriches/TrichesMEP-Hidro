@@ -31,6 +31,11 @@ internal static partial class Instalacao
         @"SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}";
     private static readonly string AddinsDoUsuario = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"Autodesk\Revit\Addins\2023");
+    // Quem escolhe onde ficam é o Windows ou o dono da conta, que pode ter levado o AppData para outro disco.
+    private static readonly string[] PastasDaConta =
+    {
+        AddinsDoUsuario, Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Path.GetTempPath()
+    };
 
     internal static string PastaDeTeste(string caminho)
     {
@@ -474,9 +479,11 @@ internal static partial class Instalacao
         return Prefixo(filho).StartsWith(Prefixo(pai), StringComparison.OrdinalIgnoreCase);
     }
 
+    // Vai do caminho até a pasta da conta que o contém: daí para cima, um desvio não é do Hidro.
     private static void SemRedirecionamento(string caminho)
     {
-        for (string atual = Path.GetFullPath(caminho); atual != null; atual = Path.GetDirectoryName(atual))
+        for (string atual = Path.GetFullPath(caminho); atual != null && !PastasDaConta.Any(pasta => Dentro(pasta, atual));
+            atual = Path.GetDirectoryName(atual))
         {
             FileAttributes atributos;
             try { atributos = File.GetAttributes(atual); }
