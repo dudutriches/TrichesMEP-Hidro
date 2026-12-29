@@ -56,7 +56,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     new Faixa(progresso, FimDaRevisao, 1), cancelar, rodada);
                 calculadas.AddRange(opcoes.Skip(daPrimeira));
             }
-            CausaSemProposta.Ocupadas(rodada.Causas, linhas, plano, opcoes);
+            CausaSemProposta.Ocupadas(rodada.Causas, linhas, plano, opcoes.Concat(VoltasSemAsOutras(linhas, plano, existentes,
+                pedido.Alturas.PeDireitoMm, declividade, curvaMm, rodada, cancelar)).ToList());
             var revisao = new ReservaNaLaje(pedido, planta.Gerador, planta.Ambientes, existentes, declividade, curvaMm, planta.SemLugar,
                 aparelhos);
             var montadas = emEtapas ? plano.Escolhidas : MontagemDasTransicoes.Refinar(plano.Escolhidas, linhas,
@@ -104,7 +105,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             opcoes.AddRange(prontas.Opcoes);
             var plano = BuscaDasPendentes.Completar(PlanejamentoDeShafts.Escolher(linhas, opcoes, cancelar), linhas, opcoes, existentes,
                 peDireitoMm, declividade, curvaMm, new Faixa(progresso, FimDaRevisao, 1), cancelar, rodada);
-            CausaSemProposta.Ocupadas(rodada.Causas, linhas, plano, opcoes);
+            CausaSemProposta.Ocupadas(rodada.Causas, linhas, plano, opcoes.Concat(VoltasSemAsOutras(linhas, plano, existentes, peDireitoMm,
+                declividade, curvaMm, rodada, cancelar)).ToList());
             var montadas = MontagemDasTransicoes.Refinar(plano.Escolhidas, linhas.ToList(), peDireitoMm,
                 curvaMm, rodada, avisos, cancelar, fixarPartida: true, opcoes: opcoes);
             avisos.AddRange(rodada.AvisosDosAndares(montadas));
@@ -169,16 +171,48 @@ namespace TrichesMEP.Hidro.Core.Shafts
         }
 
         /// <summary>Em volta dos tubos das outras e, sem passagem com a folga, pelo caminho que não bate em nenhum deles. Só quando nada
-        /// disso serve, um tubo da origem dá a volta no outro.</summary>
+        /// disso serve, um tubo da origem dá a volta no outro, também primeiro com a folga.</summary>
         private static ResultadoDoGrupo DaPendente(LocalAnalisado[] grupo, int i, GradesDaTransicao grades, GradesDaTransicao emVolta,
             RodadaDeTransicoes rodada, Func<GradesDaTransicao, IReadOnlyList<LocalAnalisado>, ResultadoDoGrupo> com)
         {
-            if (grupo.Length == 1 && rodada.Cruzados.TryGetValue((grupo[0], i), out var cruzados)) return com(emVolta, cruzados);
-            var comFolga = com(emVolta, null);
-            if (comFolga.Opcoes.Count > 0) return comFolga;
-            var semFolga = com(grades, null);
-            if (semFolga.Opcoes.Count > 0 || grupo.Length > 1 || comFolga.Calculo?.Cruzados == null) return semFolga;
-            return com(emVolta, comFolga.Calculo.Cruzados);
+            if (grupo.Length > 1 || !rodada.Cruzados.TryGetValue((grupo[0], i), out var cruzados))
+            {
+                var comFolga = com(emVolta, null);
+                if (comFolga.Opcoes.Count > 0) return comFolga;
+                var semFolga = com(grades, null);
+                if (semFolga.Opcoes.Count > 0 || grupo.Length > 1 || comFolga.Calculo?.Cruzados == null) return semFolga;
+                cruzados = comFolga.Calculo.Cruzados;
+            }
+            var volta = com(emVolta, cruzados);
+            return volta.Opcoes.Count > 0 ? volta : com(grades, cruzados);
+        }
+
+        /// <summary>De quem ficou sem proposta porque os tubos se cruzam, a volta que caberia se as outras origens não estivessem no andar.
+        /// Com ela, o que falta é o lugar ou o caminho que as outras ocupam.</summary>
+        private static List<OpcaoDeTransicao> VoltasSemAsOutras(IEnumerable<LocalAnalisado> linhas, PlanoDeTransicoes plano,
+            IReadOnlyList<IReadOnlyList<ShaftExistente>> existentes, double? peDireitoMm, double? declividade, double curvaMm,
+            RodadaDeTransicoes rodada, CancellationToken cancelar)
+        {
+            var alturas = new AlturasInformadas(peDireitoMm, null, false, false);
+            var faltam = linhas.Where(l => TubosDaTransicao.DoTipo(l) && plano.Para(l) == null).ToList();
+            var voltas = new List<OpcaoDeTransicao>();
+            foreach (var noAndar in rodada.Cruzados.Where(c => faltam.Contains(c.Key.Origem)).GroupBy(c => c.Key.Indice).ToList())
+            {
+                int i = noAndar.Key;
+                var cruzados = noAndar.ToList();
+                var restante = Restante(faltam[0].Descida.Caminho, i).ComExistentes(existentes[i]);
+                var grades = rodada.NoNivel(i, restante, alturas, curvaMm);
+                var achadas = new IReadOnlyList<OpcaoDeTransicao>[cruzados.Count];
+                CalculoEmParalelo.Para(achadas.Length, cancelar, n =>
+                {
+                    var grupo = new[] { cruzados[n].Key.Origem };
+                    achadas[n] = DoGrupo(grupo, i, Pedido(grupo, i, restante, alturas, declividade, curvaMm, existentes[i]), grades, existentes,
+                        Array.Empty<LocalAnalisado>(), rodada, Array.Empty<OpcaoDeTransicao>(), cruzados[n].Value, cancelar).Opcoes;
+                });
+                voltas.AddRange(achadas.SelectMany(a => a));
+            }
+            foreach (var volta in voltas) rodada.Causas.Remove((volta.Origens[0], volta.Indice));
+            return voltas;
         }
 
         internal static CaminhoDaDescida Restante(CaminhoDaDescida caminho, int i) =>

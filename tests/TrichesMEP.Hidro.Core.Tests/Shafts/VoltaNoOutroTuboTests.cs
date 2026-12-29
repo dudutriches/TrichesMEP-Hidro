@@ -48,6 +48,36 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.StartsWith("Posição planejada na primeira linha.", estudo.Avisos.First());
         }
 
+        // Só a face sul da parede fica livre, e ela só dá para uma reserva.
+        private static PredioEmTorre SoUmaFace => Torre(Cruza).ComAreaSemShaft(Tipo2, Regiao(500, 1160, 2500, 1600));
+
+        /// <summary>Sem as outras origens a volta caberia. O que falta é o que elas ocupam, e separar os tubos não resolveria.</summary>
+        [Fact]
+        public void QuemPassariaSemAsOutrasNaoCulpaOsPropriosTubos()
+        {
+            var origem = Origem(SoUmaFace);
+            var caminho = origem.Descida.Caminho;
+            Assert.NotNull(OrigemParada.Planejar(new[] { origem }).Para(origem));
+
+            string FraseCom(LocalAnalisado outra) => Assert.Single(OrigemParada.Planejar(new[] { origem, outra }).Pendencias,
+                p => p.StartsWith("Sem combinação até a saída para Chuveiro 1."));
+            Assert.EndsWith("Tipo 2 · O lugar que serve foi usado na proposta de Chuveiro 2. Estude as origens juntas ou outro lugar com " +
+                "Levar para a transição.", FraseCom(OrigemParada.De(caminho, 2, new Ponto(3500, 2000, 0))));
+            Assert.EndsWith("Tipo 2 · O desvio passaria pela descida reta de Chuveiro 2. Teste outro lugar com Meu ponto no estudo do andar.",
+                FraseCom(OrigemParada.Reta(caminho, 2, new Ponto(1075, 2275, 0))));
+        }
+
+        /// <summary>A prumada vizinha deixa passar o tubo, mas não os 30 mm de folga em volta dela.</summary>
+        [Fact]
+        public void SemEspacoParaAFolgaDaVizinhaAVoltaPassaMaisPerto()
+        {
+            var origem = Origem(SoUmaFace);
+            var reta = OrigemParada.Reta(origem.Descida.Caminho, 2, new Ponto(1025, 2275, 0));
+            var proposta = OrigemParada.Planejar(new[] { origem, reta }).Para(origem);
+            Assert.NotNull(proposta);
+            Assert.False(proposta.Simulacao.TemInterferenciaInterna);
+        }
+
         /// <summary>O contorno levaria a um lugar mais perto. Ele só vale quando nenhum lugar serve sem isso.</summary>
         [Fact]
         public void ComUmLugarEmQueNaoSeCruzamNinguemDaAVolta()

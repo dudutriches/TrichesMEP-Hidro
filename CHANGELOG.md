@@ -111,6 +111,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 - No **Analisar Shafts**, aplicar um refinamento, uma alternativa ou inserir uma parte da lista não apaga mais as marcas das linhas que continuam no mesmo lugar. Se um lugar marcado mudou de posição, ele perde a marca e a janela diz quantos foram.
 - Ao abrir por **Levar para a transição** uma sugestão do plano refinado, a posição e a montagem do plano se repetem enquanto couberem na leitura de agora. Antes, o cálculo de um desvio só não via as vizinhas: em parte dos casos, escolhia outro contorno ou deixava de achar o lugar.
 - **Levar para a transição** repete o traçado do plano também quando o tubo passa em volta do desvio de outra origem. Se a leitura do andar não deixa repetir, o aviso diz em qual proposta o traçado novo bate. Antes, o estudo do andar voltava ao caminho mais curto, que passava por dentro do tubo da outra, e a janela dizia só que a montagem mudou.
+- Em **Planejar transições do pavimento**, a causa "Os tubos desta origem se cruzam" só aparece quando isso acontece mesmo sem as outras origens no andar. Quando o que falta é o lugar ou o caminho, a frase diz qual origem ou descida reta o ocupa. A volta de um tubo no outro também passa com menos de 30 mm de folga até os tubos das vizinhas quando não há outro caminho. Antes, em três de cada quatro casos medidos, a janela mandava separar os tubos sem que isso resolvesse.
 
 ## [1.0.5] - 2026-12-28
 

@@ -223,10 +223,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.StartsWith(Sem + "Chuveiro 1. Tipo 2 · A reserva nova desceria sobre o shaft aprovado SH-03, mais abaixo. ",
                 FraseDe(Planejar(caminho, 2500, new[] { aprovado }, origem)));
 
-            var outra = OrigemParada.De(caminho, 2, new Ponto(3405, 930, 0));
-            var reta = new LocalAnalisado(outra.Local, outra.Verificacao, outra.Trecho1, null, outra.Avisos, 0,
-                new DescidaReta(caminho, SituacaoDaDescida.ChegaAoFim, 3, null, null, Array.Empty<ObstaculoDaDescida>(),
-                    outra.Descida.Tubos, -1, Array.Empty<TuboPedido>(), 122), outra.Lugar);
+            var reta = OrigemParada.Reta(caminho, 2, new Ponto(3405, 930, 0));
             Assert.StartsWith(Sem + "Chuveiro 1. Tipo 2 · O desvio passaria pela descida reta de Chuveiro 2. ",
                 FraseDe(Planejar(caminho, 2500, null, origem, reta)));
         }

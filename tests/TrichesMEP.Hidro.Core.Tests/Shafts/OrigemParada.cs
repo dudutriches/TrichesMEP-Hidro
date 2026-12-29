@@ -24,6 +24,15 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 new LugarNoTipo(aparelho.Nome, new[] { aparelho }, 0, false, false, null));
         }
 
+        /// <summary>A prumada que desce reta até a saída e só ocupa o lugar dela em cada andar.</summary>
+        internal static LocalAnalisado Reta(CaminhoDaDescida caminho, int n, Ponto ponto)
+        {
+            var origem = De(caminho, n, ponto);
+            return new LocalAnalisado(origem.Local, origem.Verificacao, origem.Trecho1, null, origem.Avisos, 0,
+                new DescidaReta(caminho, SituacaoDaDescida.ChegaAoFim, caminho.Pavimentos.Count, null, null, Array.Empty<ObstaculoDaDescida>(),
+                    origem.Descida.Tubos, -1, Array.Empty<TuboPedido>(), 122), origem.Lugar);
+        }
+
         internal static PlanoDeTransicoes Planejar(IReadOnlyList<LocalAnalisado> origens, double? peDireitoMm = 2500) =>
             AnaliseDasTransicoes.Planejar(origens, origens[0].Descida.Caminho.Pavimentos
                 .Select(_ => (IReadOnlyList<ShaftExistente>)Array.Empty<ShaftExistente>()).ToArray(), peDireitoMm, null, 80, null, default);

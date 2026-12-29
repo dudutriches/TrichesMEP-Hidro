@@ -58,24 +58,32 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 return $"A reserva nova desceria sobre {Codigo("um shaft aprovado", "o shaft aprovado", codigo)}, mais abaixo. " +
                     "Reveja a situação dele. " + TestarOutroLugar;
             }
-            string reta = MaisComum(livres.SelectMany(o => retas.Where(o.AtingeVertical)).Select(l => l.Lugar.Nome));
-            return $"O desvio passaria pela descida reta de {reta}. {TestarOutroLugar}";
+            return DaReta(livres, retas);
         }
 
-        /// <summary>O andar tinha posições para a origem, e a proposta de outra ficou no lugar ou no caminho.</summary>
+        private static string DaReta(IEnumerable<OpcaoDeTransicao> opcoes, IReadOnlyList<LocalAnalisado> retas) =>
+            $"O desvio passaria pela descida reta de {MaisComum(opcoes.SelectMany(o => retas.Where(o.AtingeVertical)).Select(l => l.Lugar.Nome))}. " +
+            TestarOutroLugar;
+
+        /// <summary>O andar tinha posições para a origem, e a proposta ou a descida reta de outra ficou no lugar ou no caminho.</summary>
         internal static void Ocupadas(IDictionary<(LocalAnalisado, int), (string Andar, string Causa)> causas,
-            IEnumerable<LocalAnalisado> linhas, PlanoDeTransicoes plano, IReadOnlyList<OpcaoDeTransicao> opcoes)
+            IReadOnlyList<LocalAnalisado> linhas, PlanoDeTransicoes plano, IReadOnlyList<OpcaoDeTransicao> opcoes)
         {
+            var retas = PlanejamentoDeShafts.DescidasRetas(linhas);
             foreach (var origem in linhas.Where(l => TubosDaTransicao.DoTipo(l) && plano.Para(l) == null))
             foreach (var noAndar in opcoes.Where(o => o.Origens.Contains(origem)).GroupBy(o => o.Indice))
             {
                 if (causas.ContainsKey((origem, noAndar.Key))) continue;
                 var choques = noAndar.SelectMany(o => plano.Escolhidas.Where(o.IncompativelCom)
                     .Select(dona => (Dona: dona, NoLugar: o.Local.Local.Sobrepoe(dona.Local.Local.Retangulo)))).ToList();
-                if (choques.Count == 0) continue;
-                var (dona, noLugar) = MaisComum(choques);
                 var andares = origem.Descida.Caminho.Pavimentos;
-                causas[(origem, noAndar.Key)] = (andares[noAndar.Key].Nome, DoChoque(dona, noLugar, andares[dona.Indice].Nome));
+                if (choques.Count > 0)
+                {
+                    var (dona, noLugar) = MaisComum(choques);
+                    causas[(origem, noAndar.Key)] = (andares[noAndar.Key].Nome, DoChoque(dona, noLugar, andares[dona.Indice].Nome));
+                }
+                else if (noAndar.Any(o => retas.Any(o.AtingeVertical)))
+                    causas[(origem, noAndar.Key)] = (andares[noAndar.Key].Nome, DaReta(noAndar, retas));
             }
         }
 
