@@ -12,7 +12,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 {
     public sealed class IdentidadeDoShaftTests
     {
-        private const string Gravada = "1|2|9000|-150.25|Chuveiro;1400;2450.125|Servico;-30.5;0;800;0.5";
+        private const string Gravada = "1|2|9000|-150.25|Chuveiro;1400;2450.125@0;0;450.5;0;450.5;200;0;200|Servico;-30.5;0;800;0.5";
 
         [Theory]
         [InlineData("pt-BR")]
@@ -47,6 +47,10 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [InlineData("1|0|9000|9000|Banheira;1400;2450")]
         [InlineData("1|0|9000|9000|0;1400;2450")]
         [InlineData("1|0|9000|9000|Chuveiro;1400;2450|")]
+        [InlineData("1|1|9000|6000|Chuveiro;1400;2450@")]
+        [InlineData("1|1|9000|6000|Chuveiro;1400;2450@0;0;450;0;450;200")]
+        [InlineData("1|1|9000|6000|Chuveiro;1400;2450@0;0;450;0;900;0;0;0")]
+        [InlineData("1|1|9000|6000|Chuveiro;1400;2450@0;0;450;0;450;200;0;200@")]
         public void OutraVersaoOuTextoEstragadoFicaSemODado(string texto) => Assert.Null(IdentidadeDoShaft.Ler(texto));
 
         [Fact]

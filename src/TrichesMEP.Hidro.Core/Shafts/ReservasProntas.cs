@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using TrichesMEP.Hidro.Core.Geometria;
 
 namespace TrichesMEP.Hidro.Core.Shafts
 {
@@ -11,9 +12,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private readonly CaminhoDaDescida _caminho;
         private readonly Dictionary<ShaftExistente, int> _niveis = new();
 
+        /// <param name="retomar">Leva a linha ao lugar do tipo de onde sai a reserva, no pavimento deste índice. Nulo quando as linhas são
+        /// fixas.</param>
         internal ReservasProntas(IReadOnlyList<LocalAnalisado> linhas, IReadOnlyList<Aparelho> aparelhos, CaminhoDaDescida caminho,
             IReadOnlyList<IReadOnlyList<ShaftExistente>> existentes, double? peDireitoMm, double? declividade, double curvaMm,
-            RodadaDeTransicoes rodada, CancellationToken cancelar)
+            RodadaDeTransicoes rodada, CancellationToken cancelar,
+            Func<LocalAnalisado, IReadOnlyList<Ponto>, int, LocalAnalisado> retomar = null)
         {
             Faltam = linhas;
             if (caminho == null) return;
@@ -22,7 +26,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 foreach (var shaft in existentes[i]) _niveis[shaft] = i;
             var inseridas = new ShaftsInseridos(_niveis.Keys, aparelhos, caminho.Analisado.Pavimento, 1, Array.Empty<LugaresDoAparelho>());
             Avisos = inseridas.Avisos;
-            var origens = OrigensDe(inseridas, linhas, aparelhos);
+            var origens = OrigensDe(inseridas, linhas, aparelhos, retomar);
             var alturas = new AlturasInformadas(peDireitoMm, null, false, false);
             // Do pavimento mais baixo para cima, como a busca: as grades de um nível servem a todas as reservas dele.
             foreach (var (shaft, daReserva) in origens.OrderByDescending(p => _niveis[p.Key]).Select(p => (p.Key, p.Value)))
@@ -50,16 +54,23 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         // Uma reserva pode atender várias origens. A origem de um grupo está pronta mesmo quando só parte dele foi inserida.
         private Dictionary<ShaftExistente, List<LocalAnalisado>> OrigensDe(ShaftsInseridos inseridas,
-            IReadOnlyList<LocalAnalisado> linhas, IReadOnlyList<Aparelho> aparelhos)
+            IReadOnlyList<LocalAnalisado> linhas, IReadOnlyList<Aparelho> aparelhos,
+            Func<LocalAnalisado, IReadOnlyList<Ponto>, int, LocalAnalisado> retomar)
         {
             var origens = new Dictionary<ShaftExistente, List<LocalAnalisado>>();
             void SemUso(IEnumerable<ShaftExistente> shafts, string nome, DescidaReta descida) => Avisos.AddRange(shafts.Select(s =>
                 TextoDosInseridos.SemUso(s, _caminho.Pavimentos[_niveis[s]].Nome, nome, descida)));
 
             var principais = linhas.Where(ClassificacaoDeShaft.Principal).ToList();
-            foreach (var linha in principais)
+            foreach (var atual in principais)
             {
-                var shafts = linha.Lugar.Aparelhos.SelectMany(a => inseridas.De(a) ?? Array.Empty<ShaftExistente>()).Distinct().ToList();
+                var grupo = atual.Lugar.Aparelhos;
+                var shafts = grupo.SelectMany(a => inseridas.De(a) ?? Array.Empty<ShaftExistente>()).Distinct().ToList();
+                var linha = atual;
+                if (retomar != null && shafts.Count > 0 && inseridas.Partida(shafts[0], grupo) is IReadOnlyList<Ponto> partida)
+                    linha = retomar(atual, partida, _niveis[shafts[0]]);
+                if (linha != atual)
+                    Avisos.Add(RevisaoDoTipo.Descrever(atual, linha, "chegar à reserva " + TextoDosInseridos.Codigo(shafts[0].Codigo)));
                 var shaft = TubosDaTransicao.DoTipo(linha) ? shafts.FirstOrDefault(s => _niveis[s] < linha.Descida.Vencidos) : null;
                 if (shaft == null) { SemUso(shafts, linha.Lugar.Nome, linha.Descida); continue; }
                 if (!origens.TryGetValue(shaft, out var daReserva)) origens.Add(shaft, daReserva = new List<LocalAnalisado>());

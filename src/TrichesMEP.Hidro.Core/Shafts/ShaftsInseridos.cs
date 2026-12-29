@@ -9,6 +9,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
     internal sealed class ShaftsInseridos
     {
         private readonly Dictionary<Aparelho, List<ShaftExistente>> _porAparelho = new();
+        private readonly Dictionary<(Aparelho, ShaftExistente), IReadOnlyList<Ponto>> _partidas = new();
 
         /// <param name="lugares">Os do tipo, que dizem quem a cópia de um shaft alcança. Na transição não há.</param>
         internal ShaftsInseridos(IEnumerable<ShaftExistente> existentes, IReadOnlyList<Aparelho> aparelhos, PavimentoLido tipo, int transicao,
@@ -18,7 +19,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             foreach (var shaft in existentes.Where(s => s.Atende(tipo.NivelMm, transicao)))
             {
                 var ausentes = new List<TipoDeAparelho>();
-                foreach (var atendido in shaft.Identidade.Atende)
+                foreach (var (atendido, partida) in shaft.Identidade.Atende.Zip(shaft.Identidade.Partidas, (a, p) => (a, p)))
                 {
                     // As peças de um serviço podem se separar em dois na arquitetura nova: o shaft continua sendo dos dois.
                     var donos = atendido.Pecas.Select(p => aparelhos
@@ -26,7 +27,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
                             .OrderBy(a => a.Pecas.Min(q => Medida.Horizontal(p, q))).FirstOrDefault())
                         .Where(a => a != null).Distinct().ToList();
                     if (donos.Count == 0) ausentes.Add(atendido.Tipo);
-                    foreach (var aparelho in donos) Incluir(aparelho, shaft);
+                    foreach (var aparelho in donos)
+                    {
+                        Incluir(aparelho, shaft);
+                        _partidas[(aparelho, shaft)] = partida;
+                    }
                 }
                 if (ausentes.Count > 0) Avisos.Add(TextoDosInseridos.Ausentes(shaft, ausentes));
             }
@@ -39,6 +44,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>Nulo sem shaft. Com mais de um, o aprovado vem antes.</summary>
         internal IReadOnlyList<ShaftExistente> De(Aparelho aparelho) =>
             _porAparelho.TryGetValue(aparelho, out var shafts) ? shafts : null;
+
+        /// <summary>De onde, no tipo, saíram os tubos que esta reserva recebe do grupo. Nulo sem o dado ou se ela não foi feita para ele
+        /// inteiro.</summary>
+        internal IReadOnlyList<Ponto> Partida(ShaftExistente reserva, IReadOnlyList<Aparelho> grupo)
+        {
+            var partidas = grupo.Select(a => _partidas.TryGetValue((a, reserva), out var p) ? p : null).ToList();
+            return partidas.All(p => p != null && p.SequenceEqual(partidas[0])) ? partidas[0] : null;
+        }
 
         /// <summary>O shaft com dono que mais ocupa este lugar.</summary>
         internal ShaftExistente Em(LocalDeShaft local) => _porAparelho.Values.Select(s => s[0]).Distinct()

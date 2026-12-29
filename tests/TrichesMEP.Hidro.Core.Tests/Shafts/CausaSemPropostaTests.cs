@@ -139,6 +139,26 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 "Levar para a transição ou marque SH-07 como Descartado.", FraseDe(plano));
         }
 
+        /// <summary>O shaft copiado mantém o código, e o apagado fica vazio. Quem ocupa o lugar é o que está nele, e não outro igual no
+        /// nome.</summary>
+        [Theory]
+        [InlineData("SH-07", "o shaft sugerido SH-07")]
+        [InlineData("", "um shaft sugerido")]
+        public void CodigoRepetidoNaoTrocaODonoDoLugar(string codigo, string ocupante)
+        {
+            var origem = ComServico(3300, 3300);
+            var caminho = origem.Descida.Caminho;
+            var outra = OrigemParada.De(caminho, 3, new Ponto(5200, 2490, 0));
+            var serve = Planejar(caminho, 2500, null, origem).Para(origem).Local.Local.Retangulo;
+            var longe = Planejar(caminho, 2500, null, outra).Para(outra);
+            var identidade = TubosDaTransicao.DoPlano(longe).Identidade(null);
+            var reserva = new ShaftExistente(codigo, SituacaoDoShaft.Sugerido, longe.Local.Local.Retangulo, identidade, identidade.NivelMm);
+            var plano = Planejar(caminho, 2500, new[] { reserva, new ShaftExistente(codigo, SituacaoDoShaft.Sugerido, serve) }, origem, outra);
+            Assert.Equal(codigo, plano.Para(outra).Local.Verificacao.JaInserido);
+            Assert.Equal(Sem + $"Chuveiro 1. Tipo 2 · O lugar da reserva já tem {ocupante}. Marque-o como Descartado para o plano usar o " +
+                "lugar.", FraseDe(plano));
+        }
+
         /// <summary>Descartar o shaft não adianta quando os tubos se cruzam também no lugar dele.</summary>
         [Fact]
         public void SugeridoOndeOsTubosSeCruzamNaoMandaDescartar()
