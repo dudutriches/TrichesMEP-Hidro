@@ -61,6 +61,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         {
             var (motivo, aceita, depois) = Buscar(SoODesvio());
             Assert.Contains("Aviso novo · Sobreposição com Armário 30 (ARQ). Confira a marcenaria.", motivo);
+            Assert.DoesNotContain("fora do canto", motivo);
             Assert.Equal(SituacaoDaDescida.Para, aceita.Descida.Situacao);
             var opcao = Assert.Single(depois.Escolhidas);
             Assert.Same(opcao, depois.Para(aceita));

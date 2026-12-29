@@ -115,6 +115,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 - Em **Planejar transições do pavimento**, o limite de 5 m a mais, na volta de um tubo em torno do outro, vale para os dois tubos e para cada lugar. Antes, com um lugar longe na lista, o primeiro tubo podia dar uma volta maior até um lugar perto.
 - Em **Planejar transições do pavimento**, a volta de um tubo no outro também é tentada com espaço para as bolsas das curvas entre os dois. Antes, ela passava tão perto que a curva encostava no outro tubo: o lugar era recusado, e a origem ficava sem proposta ou ia para um lugar mais longe.
 - Em **Buscar alternativas**, quando uma proposta ocupa o lugar que serviria a outro aparelho preso, a busca testa também a posição encostada nela, no que sobra da parede. Antes, o segundo aparelho ficava sem proposta mesmo com espaço ao lado.
+- Em **Buscar alternativas**, a proposta diz quando a reserva encosta em uma parede só, fora do canto. Antes, ela trazia só o deslocamento, e o lugar no meio da parede passava sem aviso.
 
 ## [1.0.5] - 2026-12-28
 

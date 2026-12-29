@@ -245,7 +245,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var piso = andar.Pavimento;
             var aceitas = new List<LocalAnalisado>();
             if (!piso.EstruturaLida) return aceitas;
-            var apoios = piso.Apoios.Where(a => !GeradorDeCandidatos.EhParedeFina(a)).Select(a => a.Regiao).ToList();
+            var apoios = CantosDoTipo.Apoios(piso);
             var barreiras = MalhaDePlanta.BarreirasDe(piso).ToList();
             var pontos = grupo.SelectMany(a => a.Pontos).ToArray();
             foreach (var local in Posicoes(antes, grupo, pontos, vizinhas))

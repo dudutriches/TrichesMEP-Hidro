@@ -82,6 +82,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     string Metros(RegiaoEmPlanta r) => Numero(a.Pontos.Min(p => r.DistanciaMm(p)) / 1000, "0.00");
                     motivos.Add($"{a.Nome} · distância em planta de {Metros(antes)} para {Metros(area)} m.");
                 }
+                if (CantosDoTipo.ForaDoCanto(linha)) motivos.Add($"A reserva de {linha.Lugar.Nome} encosta em uma parede só, fora do canto.");
                 motivos.AddRange(linha.Avisos.Intersect(anterior.Avisos));
                 motivos.AddRange(AvisosNovos(anterior.Descida.Avisos, desvio?.AvisosDaPrumada(linha) ?? linha.Descida.Avisos,
                     linha.Avisos.Concat(desvio?.Local.Avisos ?? Array.Empty<string>()).Except(anterior.Avisos)));

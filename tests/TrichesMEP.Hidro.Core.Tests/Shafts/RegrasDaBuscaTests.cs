@@ -69,6 +69,17 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal(retas[0].Local.Dimensoes.LarguraMm, Math.Abs(retas[0].Local.Centro.X - retas[1].Local.Centro.X), 3);
         }
 
+        // O trecho livre fica no meio da parede sul.
+        [Fact]
+        public void APropostaDizQuandoAReservaNaoFicaNoCanto()
+        {
+            var torre = Padrao().So(Tipo3, Sala.Concat(new[] { Viga(96, 0, 0, 2000, 2700), Viga(97, 2600, 0, 9900, 2700),
+                    Viga(98, 2000, 600, 2600, 2700) }).ToArray())
+                .Com(Tipo3, Peca(TipoDePeca.Tanque, 1200, 200, 1400, 400));
+            var busca = RegrasDoDesvioTests.Planejar(torre).BuscarAlternativas(null, default);
+            Assert.Contains("A reserva de Serviço 1 encosta em uma parede só, fora do canto.", Assert.Single(busca.Alteracoes).Motivo);
+        }
+
         // No Tipo 2, quatro paredes estruturais fecham o lugar da parede sul. A outra face livre é a da parede norte.
         [Fact]
         public void TentaASegundaFaceQuandoAPrimeiraNaoTemSaida()
