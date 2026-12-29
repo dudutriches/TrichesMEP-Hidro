@@ -63,7 +63,7 @@ O ajuste pode ser baixar a linha do coletor ou subir a caixa sifonada, na medida
 
 O cálculo não garante o que ele não vê. Para baixar o coletor, baixe a linha inteira, com as ligações dela, e confira forro e vigas. Quando a caixa sobe, a rede sobe junto: confira a grelha no piso acabado, a laje e as vigas. A montagem das peças no Revit com a cota nova também fica por conferir. Depois de ajustar o modelo, abra o comando de novo. A prévia seguinte refaz o traçado, a montagem e as conferências com as cotas do modelo.
 
-Com a cozinha ou a lavanderia na mesma seleção, o cálculo estuda o banheiro sozinho e procura para as outras redes um caminho que não encoste nele. As opções do banheiro sem caminho livre saem da lista. A aba **Pendências** diz quantas saíram, e a lista ganha as rotas em que todas as redes são montadas juntas.
+Com a cozinha ou a lavanderia na mesma seleção, o cálculo estuda o banheiro sozinho e procura para as outras redes um caminho que não encoste nele. As opções do banheiro sem caminho livre saem da lista. A aba **Pendências** diz quantas saíram, e a lista ganha as rotas em que todas as redes são montadas juntas. Se nenhuma opção do banheiro servir, a lista traz só essas rotas, e o aviso diz isso.
 
 A aba **Pendências** também avisa quando o tubo de destino está abaixo da declividade mínima usual do DN, inclusive quando é plano. A luva aceita uma pequena diferença de declividade e a rede nova sai com a queda certa, mas o tubo existente continua sem o caimento. É o que pode acontecer quando só a ponta do coletor é baixada. Um tubo em contraqueda não entra como destino: a boca dele aponta para baixo, como a ponta de saída de um tubo, e o comando pede outra boca.
 

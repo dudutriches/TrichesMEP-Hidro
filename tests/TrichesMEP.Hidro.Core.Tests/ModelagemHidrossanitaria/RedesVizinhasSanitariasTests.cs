@@ -81,9 +81,9 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             // As opções do banheiro continuam as mesmas, com a mesma falta de espaço para as bolsas.
             var originais = new HashSet<string>(isoladas.Select(DoBanheiro));
             Assert.All(conjuntas.Take(doBanheiro), o => Assert.Contains(DoBanheiro(o), originais));
-            // Se os vizinhos tiraram alguma, a lista diz quantas.
+            // Se os vizinhos tiraram alguma, a lista diz quantas, mesmo quando não sobra nenhuma.
             int nomes = isoladas.Select(i => i.Nome).Distinct().Count(), ficaram = conjuntas.Take(doBanheiro).Select(c => c.Nome).Distinct().Count();
-            Assert.Equal(ficaram > 0 && ficaram < nomes, conjuntas[0].Pendencias.Any(p =>
+            Assert.Equal(ficaram < nomes, conjuntas[0].Pendencias.Any(p =>
                 p.StartsWith($"{nomes - ficaram} de {nomes} opções do banheiro ficaram fora da lista")));
         }
 

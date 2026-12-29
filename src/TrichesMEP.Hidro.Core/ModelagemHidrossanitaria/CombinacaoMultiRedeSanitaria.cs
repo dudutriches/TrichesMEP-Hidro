@@ -76,8 +76,9 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             // A janela mostra uma opção por nome: conta como perdida a que não sobrou em nenhuma geometria.
             int total = opcoes.Select(o => o.Nome).Distinct().Count(), ficaram = livres.Select(p => p.Opcao.Nome).Distinct().Count();
             completa = ficaram == total;
-            if (!completa && ficaram != 0)
-                pendencias.Add($"{total - ficaram} de {total} opções do banheiro ficaram fora da lista: as outras redes da seleção interferem nelas.");
+            if (!completa)
+                pendencias.Add($"{total - ficaram} de {total} opções do banheiro ficaram fora da lista: as outras redes da seleção interferem nelas." +
+                    (ficaram == 0 ? " A lista traz só a rede montada junto com elas." : ""));
             var combinadas = new List<AlternativaSanitaria>(livres.Length);
             foreach (var (opcao, rede) in livres)
             {
