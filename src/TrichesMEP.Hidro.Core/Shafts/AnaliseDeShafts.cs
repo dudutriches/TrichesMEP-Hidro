@@ -204,9 +204,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             bool cruzam = false;
             ShaftExistente noLugar = null;
-            if (planejado != null)
-                ordenados = ordenados.OrderByDescending(l => l.Viavel && l.Descida?.ChegaAoFim == true &&
-                    l.Local.Coincide(planejado.Retangulo)).ToList();
+            // No canto, o mesmo quadrado encosta em duas faces, e a fila de tubos segue a face.
+            int DoPlano(LocalAnalisado l) => !l.Viavel || l.Descida?.ChegaAoFim != true || !l.Local.Coincide(planejado.Retangulo) ? 0
+                : l.Local.Apoio == planejado.Apoio && l.Local.Face == planejado.Face ? 2 : 1;
+            if (planejado != null) ordenados = ordenados.OrderByDescending(DoPlano).ToList();
             bool CabeNoPlano(LocalAnalisado local)
             {
                 cancelar.ThrowIfCancellationRequested();

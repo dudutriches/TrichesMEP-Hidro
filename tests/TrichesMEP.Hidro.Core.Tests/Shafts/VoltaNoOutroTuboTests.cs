@@ -16,9 +16,12 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
         private static PredioEmTorre Torre(params Prisma[] paredes) => Padrao().So(Tipo2, paredes.Append(Laje()).ToArray());
 
+        private static LocalAnalisado Origem(PredioEmTorre torre) =>
+            OrigemParada.De(torre.Caminho(Tipo2), 1, DeTras, 1, new TuboDaDescida(RedeDaPrumada.Servico, 100, 101.6, DaFrente));
+
         private static OpcaoDeTransicao Planejar(PredioEmTorre torre)
         {
-            var origem = OrigemParada.De(torre.Caminho(Tipo2), 1, DeTras, 1, new TuboDaDescida(RedeDaPrumada.Servico, 100, 101.6, DaFrente));
+            var origem = Origem(torre);
             return OrigemParada.Planejar(new[] { origem }).Para(origem);
         }
 
@@ -39,12 +42,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Fact]
         public void OEstudoDoAndarRepeteAVoltaDoPlano()
         {
-            var proposta = Planejar(Torre(Cruza));
-            var caminho = proposta.Local.Descida.Caminho;
-            var estudo = TubosDaTransicao.DoPlano(proposta).Analisar(new PedidoDeAnalise(caminho.Analisado.Pavimento, null,
-                new AlturasInformadas(2500, null, false, false), null, proposta.Prumadas, DimensoesDoShaft.Sugerir(proposta.Prumadas), 80,
-                Array.Empty<RegiaoEmPlanta>(), Array.Empty<RegiaoEmPlanta>(), Array.Empty<RegiaoEmPlanta>(), Array.Empty<ShaftExistente>(),
-                Array.Empty<Ponto>(), Array.Empty<string>(), descida: caminho), null, default);
+            var origem = Origem(Torre(Cruza));
+            var estudo = OrigemParada.Levar(OrigemParada.Planejar(new[] { origem }), origem);
             Assert.False(estudo.Locais.First().Simulacao.TemInterferenciaInterna);
             Assert.StartsWith("Posição planejada na primeira linha.", estudo.Avisos.First());
         }

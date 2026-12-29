@@ -50,6 +50,24 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
     }
 
+    /// <summary>O estudo do andar, aberto por Levar para a transição, só conhece uma proposta. Ela sai como o plano a mostrou.</summary>
+    public sealed class PrediosSorteadosNaTransicaoTests
+    {
+        [Theory]
+        [MemberData(nameof(PrediosSorteadosTests.Sementes), MemberType = typeof(PrediosSorteadosTests))]
+        public void CadaPropostaSeRepeteNoEstudoDoAndar(int semente)
+        {
+            var r = PredioAnalisado.Com(semente);
+            SemAchados(r.Predio, from tipo in new[] { r.Plano, r.Refinado }
+                                 from opcao in tipo.Plano.Escolhidas
+                                 let noAndar = r.Predio.Existentes.Where(e => e.Item1 == opcao.Indice).Select(e => e.Item2).ToArray()
+                                 let aviso = OrigemParada.Levar(tipo, opcao, r.Predio.Torre.Caminho(), r.Predio.PeDireitoMm, noAndar)
+                                     .Avisos.First()
+                                 where !aviso.StartsWith("Posição planejada")
+                                 select $"{opcao.Descricao} {aviso}");
+        }
+    }
+
     /// <summary>O mesmo prédio, lido de outro jeito.</summary>
     public sealed class PrediosSorteadosDeOutroJeitoTests
     {

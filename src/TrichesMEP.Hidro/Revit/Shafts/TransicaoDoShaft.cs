@@ -23,7 +23,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             bool compartilhar = grupo?.Count > 1;
             if (plano != null ? !grupo.Any(o => o.Local == local?.Local && o.Descida == local.Descida) : compartilhar && grupo[0] != local)
                 throw new InvalidOperationException(TextoDeShafts.AnaliseDesatualizada);
-            var transicao = plano != null ? TubosDaTransicao.DoPlano(plano) :
+            var transicao = plano != null ? TubosDaTransicao.DoPlano(plano, janela.Resultado) :
                 compartilhar ? TubosDaTransicao.DoGrupo(grupo) : TubosDaTransicao.De(local);
             var (analisado, acima, abaixo) = transicao.Niveis;
             // O índice −1 do caminho é a primeira planta. A planta que só recebe o esgoto no teto não foi atravessada.

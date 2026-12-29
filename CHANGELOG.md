@@ -110,6 +110,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 - O **instalador** deixa de recusar um perfil do Windows que o administrador levou para outro disco por uma junção de pastas. A pasta do Hidro continua precisando ser uma pasta comum. Uma junção criada sem permissão de administrador ainda é recusada pelo Windows.
 - No **Analisar Shafts**, aplicar um refinamento, uma alternativa ou inserir uma parte da lista não apaga mais as marcas das linhas que continuam no mesmo lugar. Se um lugar marcado mudou de posição, ele perde a marca e a janela diz quantos foram.
 - Ao abrir por **Levar para a transição** uma sugestão do plano refinado, a posição e a montagem do plano se repetem enquanto couberem na leitura de agora. Antes, o cálculo de um desvio só não via as vizinhas: em parte dos casos, escolhia outro contorno ou deixava de achar o lugar.
+- **Levar para a transição** repete o traçado do plano também quando o tubo passa em volta do desvio de outra origem. Se a leitura do andar não deixa repetir, o aviso diz em qual proposta o traçado novo bate. Antes, o estudo do andar voltava ao caminho mais curto, que passava por dentro do tubo da outra, e a janela dizia só que a montagem mudou.
 
 ## [1.0.5] - 2026-12-28
 

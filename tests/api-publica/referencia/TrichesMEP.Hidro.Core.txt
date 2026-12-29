@@ -1722,6 +1722,7 @@ TrichesMEP.Hidro.Core.Shafts.TubosDaTransicao method public special System.Colle
 TrichesMEP.Hidro.Core.Shafts.TubosDaTransicao method public special System.ValueTuple`3[System.Int32,System.Int32,System.Nullable`1[System.Int32]] get_Niveis()
 TrichesMEP.Hidro.Core.Shafts.TubosDaTransicao method public static System.String MotivoParaNaoLevar(TrichesMEP.Hidro.Core.Shafts.LocalAnalisado local)
 TrichesMEP.Hidro.Core.Shafts.TubosDaTransicao method public static TrichesMEP.Hidro.Core.Shafts.TubosDaTransicao De(TrichesMEP.Hidro.Core.Shafts.LocalAnalisado local)
+TrichesMEP.Hidro.Core.Shafts.TubosDaTransicao method public static TrichesMEP.Hidro.Core.Shafts.TubosDaTransicao DoPlano(TrichesMEP.Hidro.Core.Shafts.OpcaoDeTransicao opcao, TrichesMEP.Hidro.Core.Shafts.ResultadoDaAnalise doTipo)
 TrichesMEP.Hidro.Core.Shafts.TubosDaTransicao type sealed extends System.Object
 TrichesMEP.Hidro.Core.Shafts.VaoFechado method public .ctor(TrichesMEP.Hidro.Core.Shafts.LocalDeShaft lugar, System.Collections.Generic.IReadOnlyList`1[System.Int32] donos, System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.VistaDoVao] vistas, System.Boolean cheio)
 TrichesMEP.Hidro.Core.Shafts.VaoFechado method public special System.Boolean get_Cheio()

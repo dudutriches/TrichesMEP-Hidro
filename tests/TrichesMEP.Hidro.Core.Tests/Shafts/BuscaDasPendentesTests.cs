@@ -49,16 +49,57 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.True(SemMudarADaPrimeira(origens).Local.Local.Centro.X > melhores[1].Centro.X);
         }
 
-        /// <summary>A parede estrutural vai até a fachada: o único caminho até a outra ponta cruza o desvio da primeira. O tubo dá a volta
-        /// por trás da prumada dela, com a queda do caminho novo.</summary>
+        // A parede estrutural vai até a fachada: o único caminho até a outra ponta cruza o desvio da primeira.
+        private static PredioEmTorre UmCaminho =>
+            UmaFace(CategoriaDoPrisma.ParedeEstrutural, 10000).ComAreaSemShaft(Tipo2, Regiao(4160, 0, 10000, 999));
+
+        /// <summary>O tubo dá a volta por trás da prumada da primeira, com a queda do caminho novo.</summary>
         [Fact]
         public void OCaminhoDaPendenteDaAVoltaNoDesvioDaOutra()
         {
-            var origens = Origens(UmaFace(CategoriaDoPrisma.ParedeEstrutural, 10000).ComAreaSemShaft(Tipo2, Regiao(4160, 0, 10000, 999)),
-                Perto, Longe);
+            var origens = Origens(UmCaminho, Perto, Longe);
             var eixo = SemMudarADaPrimeira(origens).Simulacao.Eixos.Single();
             Assert.Contains(eixo.Pontos, p => p.X < Perto.X);
             Assert.True(eixo.QuedaMm >= eixo.PercursoMm * eixo.Prumada.DeclividadePercentual / 100 - 1);
+        }
+
+        /// <summary>O estudo do andar não vê a outra origem: sozinho, o tubo voltaria ao caminho mais curto e passaria por ela.</summary>
+        [Fact]
+        public void LevarParaATransicaoRepeteAVoltaNoDesvioDaOutra()
+        {
+            var origens = Origens(UmCaminho, Perto, Longe);
+            var plano = OrigemParada.Planejar(origens);
+            var estudo = OrigemParada.Levar(plano, origens[1]);
+            Assert.Equal(plano.Para(origens[1]).Simulacao.Eixos.Single().Pontos, estudo.Locais.First().Simulacao.Eixos.Single().Pontos);
+            Assert.StartsWith("Posição planejada na primeira linha.", estudo.Avisos.First());
+        }
+
+        /// <summary>Uma área sem tubo nova fecha a volta por trás. O que resta passa pelo desvio da outra, e a janela diz de quem ele é.</summary>
+        [Fact]
+        public void QuandoALeituraNaoDeixaRepetirAJanelaDizEmQuemARotaBate()
+        {
+            var origens = Origens(UmCaminho, Perto, Longe);
+            var plano = OrigemParada.Planejar(origens);
+            var estudo = OrigemParada.Levar(plano, origens[1], UmCaminho.ComAreaSemTubo(Regiao(0, 0, 850, 9000)).Caminho(Tipo2));
+            Assert.Equal(plano.Para(origens[1]).Local.Local.Centro, estudo.Locais.First().Local.Centro);
+            Assert.Equal("O contorno planejado se repetiu, mas a montagem mudou. O traçado novo bate no que o plano propôs para Chuveiro 1. " +
+                "Veja o que mudou no caminho ou estude outro lugar antes de inserir.", estudo.Avisos.First());
+        }
+
+        /// <summary>No canto, o mesmo quadrado encosta em duas paredes, e a fila de tubos segue a face. Quando o plano foi feito, a do norte
+        /// ainda não tinha sido lida como parede.</summary>
+        [Fact]
+        public void LevarParaATransicaoFicaNaFaceDoPlano()
+        {
+            PredioEmTorre Canto(CategoriaDoPrisma norte) => Padrao().So(Tipo2, Laje(), Elemento(norte, 22, 3000, 3000, 6150, 3150, 0, 2850),
+                    Elemento(CategoriaDoPrisma.ParedeLeve, 23, 6000, 500, 6150, 3000, 0, 2850))
+                .ComAreaSemShaft(Tipo2, Regiao(0, 0, 5798, 8000)).ComAreaSemShaft(Tipo2, Regiao(0, 0, 10000, 2798))
+                .ComAreaSemShaft(Tipo2, Regiao(6010, 0, 10000, 8000)).ComAreaSemShaft(Tipo2, Regiao(0, 3010, 10000, 8000));
+            var origem = Origens(Canto(CategoriaDoPrisma.NaoClassificado), Perto).Single();
+            var plano = OrigemParada.Planejar(new[] { origem });
+            var estudo = OrigemParada.Levar(plano, origem, Canto(CategoriaDoPrisma.ParedeLeve).Caminho(Tipo2));
+            Assert.Equal(plano.Para(origem).Local.Local.Apoio, estudo.Locais.First().Local.Apoio);
+            Assert.StartsWith("Posição planejada na primeira linha.", estudo.Avisos.First());
         }
 
         /// <summary>As duas que sobraram acham o mesmo lugar, e só uma fica com ele. A outra procura mais uma vez.</summary>
