@@ -105,11 +105,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal bool SobreOPiso(IReadOnlyList<Ponto> retangulo, bool aberturaConta) =>
             NaPeca(retangulo, aberturaConta) || aberturaConta && NoVaoDoPiso(retangulo);
 
-        /// <summary>O que a laje do piso é para o shaft que ocupa este retângulo.</summary>
-        internal LajeNoShaft LajeDoPiso(IReadOnlyList<Ponto> retangulo) => LajesDoPiso.Count == 0 ? LajeNoShaft.NaoLida
-            : NaPeca(retangulo, aberturaConta: false) ? LajeNoShaft.Cheia
-            : NoVaoDoPiso(retangulo) ? LajeNoShaft.Abertura
-            : NaPeca(retangulo, aberturaConta: true) ? LajeNoShaft.VazioGrande : LajeNoShaft.ForaDaLaje;
+        /// <summary>O que o tubo, com a bolsa, encontra na laje do piso.</summary>
+        internal LajeNoShaft LajeDoPiso(Ponto centro, double raioMm)
+        {
+            if (LajesDoPiso.Count == 0) return LajeNoShaft.NaoLida;
+            if (_pisoPerto.PertoDe(centro, raioMm).Any(e => e.Regiao.Cobre(centro, raioMm))) return LajeNoShaft.Cheia;
+            Ponto Canto(double x, double y) => new Ponto(centro.X + x * raioMm, centro.Y + y * raioMm, 0);
+            return NoVaoDoPiso(new[] { Canto(-1, -1), Canto(1, -1), Canto(1, 1), Canto(-1, 1) }) ? LajeNoShaft.Abertura
+                : LajesDoPiso.Any(l => l.Regiao.ContemNoContorno(centro)) ? LajeNoShaft.VazioGrande : LajeNoShaft.ForaDaLaje;
+        }
 
         /// <summary>O shaft fica sob a laje do teto ou sob uma passagem dela.</summary>
         internal bool ShaftSobOTeto(IReadOnlyList<Ponto> retangulo) => SobOTeto(retangulo) ||

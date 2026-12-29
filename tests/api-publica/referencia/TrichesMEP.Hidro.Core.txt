@@ -1193,9 +1193,9 @@ TrichesMEP.Hidro.Core.Shafts.GeradorDeCandidatos type sealed extends System.Obje
 TrichesMEP.Hidro.Core.Shafts.GradeDeRotas method public .ctor(TrichesMEP.Hidro.Core.Shafts.PavimentoLido pavimento, TrichesMEP.Hidro.Core.Shafts.AlturasDoPavimento alturas, System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.RegiaoEmPlanta] areasSemTubo, System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Geometria.Ponto] prumadas, System.Double diametroExternoMm, System.Double descidaDaCurvaMm, System.Double rebaixoDoForroMm = 0)
 TrichesMEP.Hidro.Core.Shafts.GradeDeRotas type sealed extends System.Object
 TrichesMEP.Hidro.Core.Shafts.LajeNoShaft field public System.Int32 value__
-TrichesMEP.Hidro.Core.Shafts.LajeNoShaft field public static TrichesMEP.Hidro.Core.Shafts.LajeNoShaft Abertura = 2
+TrichesMEP.Hidro.Core.Shafts.LajeNoShaft field public static TrichesMEP.Hidro.Core.Shafts.LajeNoShaft Abertura = 4
 TrichesMEP.Hidro.Core.Shafts.LajeNoShaft field public static TrichesMEP.Hidro.Core.Shafts.LajeNoShaft Cheia = 1
-TrichesMEP.Hidro.Core.Shafts.LajeNoShaft field public static TrichesMEP.Hidro.Core.Shafts.LajeNoShaft ForaDaLaje = 4
+TrichesMEP.Hidro.Core.Shafts.LajeNoShaft field public static TrichesMEP.Hidro.Core.Shafts.LajeNoShaft ForaDaLaje = 2
 TrichesMEP.Hidro.Core.Shafts.LajeNoShaft field public static TrichesMEP.Hidro.Core.Shafts.LajeNoShaft NaoLida = 0
 TrichesMEP.Hidro.Core.Shafts.LajeNoShaft field public static TrichesMEP.Hidro.Core.Shafts.LajeNoShaft VazioGrande = 3
 TrichesMEP.Hidro.Core.Shafts.LajeNoShaft implements System.IComparable

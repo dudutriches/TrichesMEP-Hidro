@@ -55,22 +55,22 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         };
 
         [Theory]
-        [InlineData("maciça", LajeNoShaft.Cheia)]
-        [InlineData("furo na peça", LajeNoShaft.Abertura)]
-        [InlineData("quatro painéis", LajeNoShaft.Abertura)]
-        [InlineData("painéis e vigas", LajeNoShaft.Abertura)]
-        [InlineData("painéis com emenda", LajeNoShaft.Abertura)]
-        [InlineData("só vigas em volta", LajeNoShaft.Abertura)]
-        [InlineData("shaft maior que a passagem", LajeNoShaft.Abertura)]
-        [InlineData("passagem em L", LajeNoShaft.Abertura)]
-        [InlineData("borda", LajeNoShaft.ForaDaLaje)]
-        [InlineData("aberta de um lado", LajeNoShaft.ForaDaLaje)]
-        [InlineData("aberta por um rasgo de 150 mm", LajeNoShaft.ForaDaLaje)]
-        [InlineData("pátio", LajeNoShaft.ForaDaLaje)]
-        [InlineData("elevador", LajeNoShaft.ForaDaLaje)]
-        [InlineData("fresta comprida", LajeNoShaft.ForaDaLaje)]
-        [InlineData("pátio na peça", LajeNoShaft.VazioGrande)]
-        public void OVaoCercadoEAberturaEOLadoAbertoFicaForaDaLaje(string cena, LajeNoShaft esperada)
+        [InlineData("maciça", false, LajeNoShaft.Cheia)]
+        [InlineData("furo na peça", false, LajeNoShaft.Abertura)]
+        [InlineData("quatro painéis", false, LajeNoShaft.Abertura)]
+        [InlineData("painéis e vigas", false, LajeNoShaft.Abertura)]
+        [InlineData("painéis com emenda", false, LajeNoShaft.Abertura)]
+        [InlineData("só vigas em volta", false, LajeNoShaft.Abertura)]
+        [InlineData("shaft maior que a passagem", false, LajeNoShaft.Abertura)]
+        [InlineData("passagem em L", false, LajeNoShaft.Abertura)]
+        [InlineData("borda", true, LajeNoShaft.Cheia)] // metade do tubo ainda pega a laje
+        [InlineData("aberta de um lado", true, LajeNoShaft.ForaDaLaje)]
+        [InlineData("aberta por um rasgo de 150 mm", true, LajeNoShaft.ForaDaLaje)]
+        [InlineData("pátio", true, LajeNoShaft.ForaDaLaje)]
+        [InlineData("elevador", true, LajeNoShaft.ForaDaLaje)]
+        [InlineData("fresta comprida", true, LajeNoShaft.ForaDaLaje)]
+        [InlineData("pátio na peça", false, LajeNoShaft.VazioGrande)]
+        public void OVaoCercadoEAberturaEOLadoAbertoFicaForaDaLaje(string cena, bool foraDaLaje, LajeNoShaft doTubo)
         {
             foreach (double graus in new[] { 0, 30, 90, -17.3 })
             {
@@ -84,23 +84,42 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 var descida = DescidaReta.Conferir(shaft, new[] { tubo }, predio.Embaralhado((int)graus).Movido(Mover).Caminho());
 
                 Assert.True(descida.ChegaAoFim);
-                Assert.Equal(esperada == LajeNoShaft.ForaDaLaje ? 3 : 0, descida.Avisos.Count(a => a.Motivo == MotivoDaDescida.ForaDaLaje));
-                var local = new LocalAnalisado(shaft, new VerificacaoDoLocal(MotivoDeDescarte.Nenhum, null, null, new string[0]), new Rota[0],
-                    null, new string[0], 0, descida);
-                Assert.Equal(new[] { (Tipo3, LajeNoShaft.Cheia), (Tipo2, esperada), (Primeiro, esperada), (Terreo, esperada) },
-                    local.LajesDaDescida());
+                Assert.Equal(foraDaLaje ? 3 : 0, descida.Avisos.Count(a => a.Motivo == MotivoDaDescida.ForaDaLaje));
+                Assert.Equal(new[] { (Tipo3, LajeNoShaft.Cheia), (Tipo2, doTubo), (Primeiro, doTubo), (Terreo, doTubo) }, Lajes(shaft, descida));
             }
         }
 
-        [Fact]
-        public void SemLajeLidaNaoHaBorda()
+        private static IReadOnlyList<(string, LajeNoShaft)> Lajes(LocalDeShaft shaft, DescidaReta descida) => new LocalAnalisado(shaft,
+            new VerificacaoDoLocal(MotivoDeDescarte.Nenhum, null, null, new string[0]), new Rota[0], null, new string[0], 0, descida)
+            .LajesDaDescida();
+
+        private static IReadOnlyList<(string, LajeNoShaft)> Lajes(PredioEmTorre predio, params (RedeDaPrumada Rede, double X)[] tubos)
         {
             var shaft = new LocalDeShaft(new Ponto(1375, 2490, 0), new Ponto(1, 0, 0), new DimensoesDoShaft(750, 120), null, -1, false);
-            var tubo = new TuboDaDescida(RedeDaPrumada.Esgoto, 100, 101.6, new Ponto(1300, 2490, 0));
-            var descida = DescidaReta.Conferir(shaft, new[] { tubo }, Padrao().So(Terreo, Banheiro()).Caminho());
-            var local = new LocalAnalisado(shaft, new VerificacaoDoLocal(MotivoDeDescarte.Nenhum, null, null, new string[0]), new Rota[0],
-                null, new string[0], 0, descida);
-            Assert.Equal((Terreo, LajeNoShaft.NaoLida), local.LajesDaDescida().Last());
+            return Lajes(shaft, DescidaReta.Conferir(shaft, tubos.Select(t => new TuboDaDescida(t.Rede, 100, 101.6, new Ponto(t.X, 2490, 0)))
+                .ToList(), predio.Caminho()));
+        }
+
+        [Fact]
+        public void SemLajeLidaNaoHaBorda() => Assert.Equal((Terreo, LajeNoShaft.NaoLida),
+            Lajes(Padrao().So(Terreo, Banheiro()), (RedeDaPrumada.Esgoto, 1300)).Last());
+
+        [Theory]
+        [InlineData(1100, LajeNoShaft.Cheia)] // a bolsa toda na laje
+        [InlineData(1259, LajeNoShaft.Cheia)] // a bolsa, de 60 mm de raio, ainda raspa na borda
+        [InlineData(1261, LajeNoShaft.Abertura)]
+        public void QuemDizSeAPassagemEstaProntaEOTubo(double x, LajeNoShaft esperada)
+        {
+            // O shaft começa em X = 1000 e a passagem em X = 1200: ele fica sobre as duas coisas em qualquer caso.
+            foreach (var laje in new[] { new[] { Laje(PredioFicticio.Retangulo(1200, Sul, Leste, Norte)) }, EmQuatroPaineis(x0: 1200) })
+            {
+                var predio = Padrao().So(Terreo, Banheiro().Concat(laje).ToArray());
+                Assert.Equal((Terreo, esperada), Lajes(predio, (RedeDaPrumada.Esgoto, x)).Last());
+                // Com dois tubos, basta um pedir furo.
+                Assert.Equal((Terreo, esperada), Lajes(predio, (RedeDaPrumada.Esgoto, 1500), (RedeDaPrumada.Pluvial, x)).Last());
+                // Sem aparelho embaixo, a ventilação não chega ao Térreo.
+                Assert.Equal((Terreo, LajeNoShaft.Abertura), Lajes(predio, (RedeDaPrumada.Esgoto, 1500), (RedeDaPrumada.Ventilacao, x)).Last());
+            }
         }
 
         [Fact]

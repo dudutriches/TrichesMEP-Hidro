@@ -6,10 +6,10 @@ using static TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.ContornoImplantacao;
 
 namespace TrichesMEP.Hidro.Core.Shafts
 {
-    /// <summary>O que a laje de piso de um pavimento é para o shaft. Abertura é a passagem do tamanho de um shaft, num furo da peça ou
-    /// cercada por lajes e vigas. Vazio grande é o furo maior que isso, como o de escada. Fora da laje é o lado aberto: a borda ou um
-    /// vazio grande entre as peças.</summary>
-    public enum LajeNoShaft { NaoLida, Cheia, Abertura, VazioGrande, ForaDaLaje }
+    /// <summary>O que o tubo encontra na laje de piso de um pavimento, do que mais pede ao que menos pede. Cheia é a bolsa sobre alguma
+    /// peça. Fora da laje é o lado aberto: a borda ou um vazio grande entre as peças. Vazio grande é o furo maior que um shaft, como o de
+    /// escada. Abertura é a passagem do tamanho de um shaft, num furo da peça ou cercada por lajes e vigas.</summary>
+    public enum LajeNoShaft { NaoLida, Cheia, ForaDaLaje, VazioGrande, Abertura }
 
     /// <summary>Procura, a partir do shaft, até onde vai o espaço sem laje nem viga.</summary>
     internal static class VaoNaLaje
