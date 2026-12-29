@@ -88,11 +88,6 @@ internal static partial class Instalacao
         }
     }
 
-    private static void ExigirLivre(string arquivo, FileAccess acesso)
-    {
-        using (File.Open(arquivo, FileMode.Open, acesso, FileShare.None)) { }
-    }
-
     private static string Desinstalar(string teste, bool executar)
     {
         using (var trava = new Mutex(false, @"Local\TrichesMEP.Hidro.Instalador.Revit2023"))

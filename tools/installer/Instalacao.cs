@@ -152,6 +152,7 @@ internal static partial class Instalacao
         var guardada = Path.Combine(raiz, Guardada + Guid.NewGuid().ToString("N").Substring(0, 8));
         try
         {
+            ExigirPastaLivre(versao);
             Directory.Move(versao, guardada);
             return instalar();
         }
@@ -211,6 +212,32 @@ internal static partial class Instalacao
         File.Delete(arquivo);
     }
 
+    private static void ExigirLivre(string arquivo, FileAccess acesso)
+    {
+        using (File.Open(arquivo, FileMode.Open, acesso, FileShare.None)) { }
+    }
+
+    // O Windows recusa mover a pasta sem dizer qual arquivo está preso.
+    private static void ExigirPastaLivre(string pasta)
+    {
+        foreach (var entrada in Entradas(pasta).Where(entrada => !Redirecionada(entrada))) ExigirLivre(entrada, FileAccess.Read);
+    }
+
+    // Arquivos e redirecionamentos da árvore, sem entrar no que aponta para fora dela.
+    private static IEnumerable<string> Entradas(string pasta)
+    {
+        foreach (string entrada in Directory.EnumerateFileSystemEntries(pasta))
+        {
+            if (!Directory.Exists(entrada) || Redirecionada(entrada)) yield return entrada;
+            else foreach (string interna in Entradas(entrada)) yield return interna;
+        }
+    }
+
+    private static bool Redirecionada(string caminho)
+    {
+        return (File.GetAttributes(caminho) & FileAttributes.ReparsePoint) != 0;
+    }
+
     // O SHA-256 vem do pacote embutido: o manifesto da pasta pode ter sumido ou mudado.
     private static Dictionary<string, string> ArquivosDaVersao()
     {
@@ -243,6 +270,8 @@ internal static partial class Instalacao
         var originais = new[] { new Retrato(atual), new Retrato(destinoLoader), new Retrato(destinoAddin), new Retrato(atual + ".tmp") };
         try
         {
+            foreach (var comum in new[] { atual, destinoLoader, destinoAddin }.Where(File.Exists))
+                File.SetAttributes(comum, FileAttributes.Normal);
             string saida = integra ? Ativar(atual, origemLoader, origemAddin, destinoLoader, destinoAddin)
                 : RodarPowerShell(pacote, addins);
             string erro = ConferirVersao(origemVersao, pastaVersao, arquivos);
@@ -275,16 +304,20 @@ internal static partial class Instalacao
     {
         private readonly string caminho;
         private readonly byte[] bytes;
+        private readonly FileAttributes atributos;
         internal Retrato(string caminho)
         {
             this.caminho = caminho;
-            if (File.Exists(caminho)) bytes = File.ReadAllBytes(caminho);
+            if (!File.Exists(caminho)) return;
+            bytes = File.ReadAllBytes(caminho);
+            atributos = File.GetAttributes(caminho);
         }
         internal void Restaurar()
         {
             SemRedirecionamento(caminho);
-            if (bytes == null) Apagar(caminho);
-            else Gravar(caminho, bytes);
+            if (bytes == null) { Apagar(caminho); return; }
+            Gravar(caminho, bytes);
+            File.SetAttributes(caminho, atributos);
         }
     }
 
@@ -299,6 +332,8 @@ internal static partial class Instalacao
             if (File.Exists(caminho)) File.Replace(temp, caminho, null);
             else File.Move(temp, caminho);
         }
+        // O erro do Windows nesta troca não traz o nome do arquivo.
+        catch (Exception erro) { throw new IOException("Não foi possível gravar " + caminho + "\n" + erro.Message, erro); }
         finally { if (File.Exists(temp)) File.Delete(temp); }
     }
 
@@ -429,18 +464,11 @@ internal static partial class Instalacao
                 return arquivo.Key + " não confere";
         }
         var conhecidos = new HashSet<string>(manifestos.Keys, StringComparer.OrdinalIgnoreCase) { Manifesto };
-        var dirs = new Stack<string>();
-        dirs.Push(instalada);
         string prefixo = Prefixo(instalada);
-        while (dirs.Count != 0)
+        foreach (string entrada in Entradas(instalada))
         {
-            foreach (string entrada in Directory.EnumerateFileSystemEntries(dirs.Pop()))
-            {
-                var attrs = File.GetAttributes(entrada);
-                if ((attrs & FileAttributes.ReparsePoint) != 0) return "arquivo redirecionado: " + Path.GetFileName(entrada);
-                if ((attrs & FileAttributes.Directory) != 0) dirs.Push(entrada);
-                else if (!conhecidos.Contains(entrada.Substring(prefixo.Length))) return "arquivo extra: " + Path.GetFileName(entrada);
-            }
+            if (Redirecionada(entrada)) return "arquivo redirecionado: " + Path.GetFileName(entrada);
+            if (!conhecidos.Contains(entrada.Substring(prefixo.Length))) return "arquivo extra: " + Path.GetFileName(entrada);
         }
         return null;
     }

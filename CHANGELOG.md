@@ -6,7 +6,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 ### Corrigido
 
-- Quando a instalação ou a remoção falha, a janela do **instalador** mostra o motivo inteiro, com o arquivo que impediu a operação e a confirmação de que a versão anterior continua ativa. Antes, mostrava só "O instalador oficial encontrou um erro."
+- Quando a instalação ou a remoção falha, a janela do **instalador** mostra o motivo inteiro, com o arquivo ou a pasta que impediu a operação e a confirmação de que a versão anterior continua ativa. Antes, mostrava só "O instalador oficial encontrou um erro."
 - Executar o **instalador** de novo conserta uma instalação danificada: arquivo que sumiu, arquivo a mais, versão anterior em uso ou queda de energia no meio. Se o conserto falhar, tudo volta como estava. A família que você editou dentro da pasta da versão fica em uma pasta `guardada-`. Antes, o assistente recusava e mandava consultar o suporte.
 - A remoção em **Aplicativos instalados** termina mesmo com a pasta danificada ou já apagada. Tira só o que está como veio no pacote: a família editada e os seus arquivos ficam. Se você voltou a uma versão anterior, ela continua no Revit. Antes, a remoção recusava e o Hidro ficava preso na lista do Windows.
 - O **instalador** deixa de recusar um perfil do Windows que o administrador levou para outro disco por uma junção de pastas. A pasta do Hidro continua precisando ser uma pasta comum. Uma junção criada sem permissão de administrador ainda é recusada pelo Windows.

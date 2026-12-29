@@ -184,6 +184,16 @@ function MexerNaPasta([string]$pasta) {
     [IO.File]::WriteAllText((Join-Path $pasta 'familias/meu.txt'), 'do usuario')
     return Inventario $pasta | Where-Object { $_ -match 'meu\.txt$|\.rfa$' }
 }
+# Segura o arquivo como outro programa faria e exige que a recusa diga o nome dele, sem mudar nada.
+function ExigirRecusaComNome([string]$teste, [string]$arquivo, [scriptblock]$acao) {
+    $antes = @(Inventario (Join-Path $teste 'Addins'))
+    $trava = [IO.File]::Open($arquivo, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+    try { $aviso = & $acao } finally { $trava.Dispose() }
+    $nome = Split-Path -Leaf $arquivo
+    Exigir ($aviso -match [regex]::Escape($nome)) "A recusa nao disse que $nome esta preso. $aviso"
+    Exigir (!(Compare-Object $antes @(Inventario (Join-Path $teste 'Addins')))) "A recusa com $nome preso nao deixou tudo como estava."
+    return $aviso
+}
 
 function ConferirArquivosDanificados {
     $teste = NovoPerfil 'c danos'
@@ -216,7 +226,11 @@ function ConferirVersaoDesligada {
     Semear $antiga $VersaoAnterior $teste
     Semear $oficial $Versao $teste
     [IO.File]::WriteAllText($atual, $VersaoAnterior)
-    [IO.File]::WriteAllText((Join-Path $hidro 'loader/TrichesMEP.Hidro.Loader.dll'), 'loader de outra versao')
+    $loader = Join-Path $hidro 'loader/TrichesMEP.Hidro.Loader.dll'
+    [IO.File]::WriteAllText($loader, 'loader de outra versao')
+    ExigirRecusaComNome $teste $loader { Rodar $teste 1 'desligada-loader-preso.txt' } | Out-Null
+    ExigirRecusaComNome $teste $atual { Rodar $teste 1 'desligada-current-preso.txt' } | Out-Null
+    foreach ($comum in $loader, $atual) { [IO.File]::SetAttributes($comum, [IO.FileAttributes]::ReadOnly) }
     $pasta = Get-Item -LiteralPath (Join-Path $hidro "versoes/$Versao")
     ConferirConserto $teste 'versao-desligada.txt'
     Exigir ((Get-Item -LiteralPath $pasta.FullName).CreationTimeUtc -eq $pasta.CreationTimeUtc) 'O instalador recriou uma pasta de versao integra.'
@@ -253,11 +267,11 @@ function ConferirConsertoInterrompido {
     Semear $oficial $Versao $teste
     Remove-Item -LiteralPath (Join-Path $hidro "versoes/$Versao/TrichesMEP.Hidro.Core.dll")
     [IO.File]::WriteAllText($loader, 'loader de outra versao')
-    $antes = @(Inventario (Join-Path $teste 'Addins'))
-    $trava = [IO.File]::Open($loader, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
-    try { $falha = Rodar $teste 1 'loader-preso.txt' } finally { $trava.Dispose() }
-    Exigir ($falha -match 'Loader\.dll' -and $falha -match 'como estava') "A falha no conserto nao disse o motivo e o estado. $falha"
-    Exigir (!(Compare-Object $antes @(Inventario (Join-Path $teste 'Addins')))) 'A falha no conserto nao devolveu tudo como estava.'
+    [IO.File]::SetAttributes($loader, [IO.FileAttributes]::ReadOnly)
+    ExigirRecusaComNome $teste (Join-Path $hidro "versoes/$Versao/faixa.json") { Rodar $teste 1 'faixa-presa.txt' } | Out-Null
+    $falha = ExigirRecusaComNome $teste $loader { Rodar $teste 1 'loader-preso.txt' }
+    Exigir ($falha -match 'como estava') "A falha no conserto nao disse o estado. $falha"
+    Exigir (Get-Item -LiteralPath $loader).IsReadOnly 'A falha no conserto mudou o atributo do Loader.'
     Exigir (!(Guardadas $teste)) 'A falha no conserto deixou uma pasta guardada.'
     ConferirConserto $teste 'loader-livre.txt'
 }
