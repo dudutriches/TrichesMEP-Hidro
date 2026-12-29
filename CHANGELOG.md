@@ -4,6 +4,10 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 ## [Não lançado]
 
+### Alterado
+
+- Com outras peças de tubulação selecionadas, **Conectar**, **Conectar e Alinhar** e **Alinhar 3D** perguntam, antes de mover, se elas vão junto. Dá para mover só o elemento escolhido, mover também as outras ou cancelar. Quando o **Conectar** também oferece o giro, a pergunta é uma só. Antes, as outras peças giravam e andavam com o móvel sem aviso.
+
 ### Corrigido
 
 - Nos **Estudos Preliminares**, "Consolide novamente os ambientes" só aparece quando consolidar de novo muda a população. O ambiente que a consolidação recusou, por falta de uso, de área ou de revisão, tem só a própria pendência, e a população dos outros continua na tela. Quando ele é corrigido e revisado, a população espera a nova consolidação. Antes, um ambiente incompleto pedia para consolidar logo depois de consolidar e apagava o resultado de todos.

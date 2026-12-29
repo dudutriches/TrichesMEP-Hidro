@@ -4,6 +4,7 @@ using System.Linq;
 using Autodesk.Revit.DB;
 using TrichesMEP.Hidro.Core.FerramentasMep;
 using TrichesMEP.Hidro.Core.Geometria;
+using TrichesMEP.Hidro.Core.Infra;
 using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 
 namespace TrichesMEP.Hidro.Revit.FerramentasMep
@@ -135,10 +136,12 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             if (a.IsConnectedTo(b)) a.DisconnectFrom(b);
         }
 
-        private static void RecusarFixados(Document d, IEnumerable<ElementId> ids)
+        internal static void RecusarFixados(Document d, IEnumerable<ElementId> ids)
         {
-            if (ids.Any(id => d.GetElement(id)?.Pinned == true))
-                throw new InvalidOperationException("O elemento está fixado. Desafixe e tente de novo.");
+            var fixados = ids.Where(id => d.GetElement(id)?.Pinned == true).Select(id => id.ToString()).ToList();
+            if (fixados.Count > 0)
+                throw new InvalidOperationException(fixados.Count == 1 ? $"O elemento {fixados[0]} está fixado. Desafixe e tente de novo."
+                    : $"Os elementos {Enumeracao.Texto(fixados)} estão fixados. Desafixe-os e tente de novo.");
         }
     }
 }
