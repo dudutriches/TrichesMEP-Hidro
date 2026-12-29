@@ -12,6 +12,7 @@ import { AREAS_CONFIAVEIS } from '../../src/TrichesMEP.Hidro/ui/estudos-prelimin
 const fonte = caminho => readFileSync(new URL(`../../src/${caminho}`, import.meta.url), 'utf8');
 const servico = fonte('TrichesMEP.Hidro.Core/EstudosPreliminares/ServicoEstudosPreliminares.cs');
 const leitura = fonte('TrichesMEP.Hidro.Core/EstudosPreliminares/LeituraDaArquitetura.cs');
+const coletor = fonte('TrichesMEP.Hidro/Revit/ColetorEstudosPreliminares.cs');
 const preferencias = fonte('TrichesMEP.Hidro.Core/Config/RepositorioPreferencias.cs');
 const comando = fonte('TrichesMEP.Hidro/Comandos/EstudosPreliminares.cs');
 const janela = fonte('TrichesMEP.Hidro/Janelas/JanelaWeb.cs');
@@ -25,6 +26,12 @@ function constante(codigo, nome) {
   return achadas[0][1] ?? Number(achadas[0][2]);
 }
 const textosEntreAspas = trecho => [...trecho.matchAll(/"([^"]*)"/g)].map(m => m[1]);
+
+// O coletor só roda dentro do Revit: aqui se confere o que ele escreve em cada linha.
+test('o coletor não cobra unidade de todo ambiente e entrega desmarcado o Room que não está no desenho', () => {
+  assert.doesNotMatch(coletor, /Unidade\/apartamento não identificado/);
+  assert.match(coletor, /\["incluir"\] = room != null \? room\.Location != null : ifc\.Valido,/);
+});
 
 test('o envelope do estudo novo é o que o C# aceita', () => {
   const estudo = novoEstudo();

@@ -33,6 +33,7 @@ namespace TrichesMEP.Hidro.Core.Tests.EstudosPreliminares
         [InlineData("GrossFloorArea(BaseQuantities)", L.AreaBruta)]
         [InlineData("Área(Cotas)", L.AreaSemNatureza)]
         [InlineData("NetFloorArea (BaseQuantities)", L.AreaLiquida)]
+        [InlineData("NetFloorArea(BaseQuantities) ", L.AreaLiquida)] // espaço depois do conjunto
         [InlineData("Área (líquida)(Dados)", L.AreaLiquida)]
         [InlineData("NetFloorArea(Dados v1.2)", L.AreaLiquida)]
         [InlineData("Área(Tabela da área (Área construída))", L.AreaSemNatureza)] // tabela do Revit exportada como conjunto
@@ -101,6 +102,12 @@ namespace TrichesMEP.Hidro.Core.Tests.EstudosPreliminares
         // Tudo o que a exportação do Revit traz, nas duas formas de escrever o conjunto.
         [InlineData("IfcName=101; LongNameOverride=Dormitório; Nome(Dados de identidade)=Dormitório; Número(Dados de identidade)=101; Reference(Pset_SpaceCommon)=Dormitório 101", "Dormitório", "101")]
         [InlineData("IfcName=101; LongNameOverride=Dormitório; Dados de identidade.Nome=Dormitório; Dados de identidade.Número=101; Pset_SpaceCommon.Reference=Dormitório 101", "Dormitório", "101")]
+        // Os outros nomes que cada campo aceita, um por caso.
+        [InlineData("Name(Identity Data)=Sala", "Sala", null)]
+        [InlineData("Nome(Dados de identidade)=Sala", "Sala", null)]
+        [InlineData("IfcNumber=7", null, "7")]
+        [InlineData("RoomNumber=7", null, "7")]
+        [InlineData("Name=Sala; LongNameOverride=Dormitório", "Dormitório", null)] // só IfcName vira número
         public void NomeENumeroDoAmbienteIfc(string propriedades, string nome, string numero)
         {
             var pendencias = new JArray();
@@ -115,6 +122,11 @@ namespace TrichesMEP.Hidro.Core.Tests.EstudosPreliminares
         [InlineData("IfcDecomposes=Edifício", null)]
         [InlineData("IfcDecomposes=Cobertura | Terraço", "Cobertura | Terraço")] // o Revit recusa "|", e o importador o troca no nome do nível
         [InlineData("Nível(Restrições)=2º Pavimento; IfcDecomposes=Térreo", "2º Pavimento")]
+        // Os outros nomes que o campo aceita, um por caso.
+        [InlineData("Storey=2º Pavimento", "2º Pavimento")]
+        [InlineData("BuildingStorey=2º Pavimento", "2º Pavimento")]
+        [InlineData("IfcBuildingStorey=2º Pavimento", "2º Pavimento")]
+        [InlineData("Pavimento=2º Pavimento", "2º Pavimento")]
         public void PavimentoDoAmbienteIfc(string propriedades, string pavimento)
         {
             var pendencias = new JArray();

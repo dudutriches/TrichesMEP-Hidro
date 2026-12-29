@@ -176,6 +176,16 @@ test('título e rótulos do ambiente juntam nome e número sem repetir o número
     'Consumo por pessoa (L/dia)','Área adotada','Dormitórios','Unidade','Revisado'].map(campo=>`${campo} · ${titulo}`)]));
 });
 
+test('a área lida aparece em m²; o texto que a leitura não converteu, como está no modelo', () => {
+  const lida=(valorM2,valorOriginal,unidadeOriginal=null)=>({valorM2,valorOriginal,unidadeOriginal,natureza:'liquida'}),pes='ft² (valor interno Revit)';
+  const estudo=novoEstudo();
+  estudo.ambientes=[lida(10.2,109.79,pes),lida(1250.456,1250.456,'m²'),lida(null,'1.250 m²'),lida(null,0,pes),undefined]
+    .map((area,i)=>({id:`a${i}`,origem:{},lido:{nome:'Sala',numero:`${i+1}`,area},adotado:{incluir:true},pendencias:[]}));
+  loja.receberCarga({estudo,fontes:[]});
+  assert.deepEqual(encontrarTodos($('ambientes'),e=>e.tagName==='SMALL'&&e.textContent.startsWith('Área lida')).map(e=>e.textContent),
+    ['10,2 m² · liquida','1.250,46 m² · liquida','1.250 m² · liquida','não informada · liquida','não informada · natureza não definida'].map(texto=>`Área lida: ${texto}`));
+});
+
 test('na ocupação, o critério da tela é o do estudo: escolher grava, e voltar para “Escolher…” apaga', () => {
   const estudo=novoEstudo();Object.assign(estudo.coleta,{fonteSelecionadaId:'f',fontes:[{id:'f'}]});
   estudo.ambientes=[{id:'a',origem:{fonteId:'f'},lido:{nome:'Sala',numero:'8'},adotado:{incluir:true},pendencias:[]}];
@@ -252,7 +262,7 @@ test('estudo salvo com dormitório e critério de outra ocupação abre em “Es
 });
 
 test('o que a leitura apontou diz o ambiente no Resumo, no memorial e na estimativa; na tabela, ele já está em cima', () => {
-  const apontado='Unidade/apartamento não identificado; agrupe manualmente antes de contar unidades para resíduos.';
+  const apontado='Nível/pavimento não identificado.';
   const estudo=novoEstudo();Object.assign(estudo.coleta,{fonteSelecionadaId:'f',fontes:[{id:'f'}]});
   estudo.ambientes=[['101','Térreo'],['102','Térreo'],['103','Térreo'],['103','Superior']].map(([numero,nivel],i)=>({id:`a${i}`,origem:{fonteId:'f'},
     lido:{nome:'Dormitório',numero,nivel},adotado:{incluir:true,uso:'dormitorio',dormitorios:1},pendencias:[apontado]}));
@@ -265,6 +275,19 @@ test('o que a leitura apontou diz o ambiente no Resumo, no memorial e na estimat
   assert.deepEqual(encontrarTodos($('pendencias-populacao'),e=>e.tagName==='LI').map(e=>e.textContent),esperado);
   assert.deepEqual(encontrarTodos($('ambientes'),e=>e.tagName==='SMALL'&&e.textContent.includes(apontado)).map(e=>e.textContent),Array(4).fill(apontado));
   assert.deepEqual(loja.obterEstudo().ambientes.map(a=>a.pendencias),Array(4).fill([apontado]),'O texto gravado na linha não muda');
+});
+
+test('Room não posicionado fica na tabela, desmarcado e com o motivo, e não entra na população reconhecida', () => {
+  const linha=(id,numero,incluir,pendencias)=>({id,origem:{fonteId:'f'},lido:{nome:'Suíte',numero},adotado:{incluir},pendencias});
+  const previa={ambientes:[linha('a','1',true,[]),linha('b','2',false,['Room não posicionado.'])],fontes:[{id:'f'}],pendencias:[]};
+  const estudo=novoEstudo();estudo.coleta.fonteSelecionadaId='f';
+  loja.receberCarga({estudo,fontes:[{id:'f',nome:'Projeto atual',carregado:true}],previa});
+  assert.equal(porRotulo('resultados-populacao','População reconhecida no modelo (pessoas)').value,'2');
+  loja.aplicarPreviaAtual();
+  assert.deepEqual(['Suíte 1','Suíte 2'].map(nome=>porRotulo('ambientes',`Incluir ${nome}`).checked),[true,false]);
+  assert.equal(encontrarTodos($('ambientes'),e=>e.tagName==='SMALL'&&e.textContent==='Room não posicionado.').length,1);
+  assert.equal(porRotulo('resultados-populacao','População reconhecida no modelo (pessoas)').value,'2');
+  assert.doesNotMatch($('pendencias-populacao').textContent,/posicionado/);
 });
 
 test('38 critérios expostos e vazio numérico não adota zero', () => {

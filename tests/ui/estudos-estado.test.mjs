@@ -34,6 +34,38 @@ test('prévia não confirma classificação e recoleta igual preserva correçõe
   assert.equal(p.ambientes[0].adotado.areaM2, 12);
 });
 
+test('circulação e loja sem unidade não devem nada; o dormitório tem de dizer de qual unidade é', () => {
+  const e = aplicarPrevia(novoEstudo(), previa([lido('a', 'Dormitório', '1'), lido('b', 'Circulação', '1'), lido('c', 'Loja', '1')]));
+  e.coleta.fonteSelecionadaId = 'v1';
+  const adotados = [{ uso: 'dormitorio', dormitorios: 1 }, { uso: 'areaComum', areaM2: 12 }, { uso: 'loja', areaM2: 30 }];
+  e.ambientes.forEach((a, i) => Object.assign(a.adotado, adotados[i], { revisado: true }));
+  const daUnidade = lista => lista.filter(p => /unidade/i.test(p.mensagem)).map(p => p.campo);
+  assert.deepEqual(consolidarAmbientes(e).coleta.pendencias, [{ campo: 'ambientes.a.unidadeId', mensagem: 'Identifique a unidade de Dormitório 1 ou adote uma população de resíduos justificada.' }]);
+  e.ambientes[0].adotado.unidadeId = '101';
+  const consolidado = consolidarAmbientes(e);
+  assert.deepEqual([consolidado.coleta.pendencias, daUnidade(calcularEstudo(consolidado).pendencias)], [[], []]);
+});
+
+test('Room não posicionado chega desmarcado e não conta na estimativa, na população, nos resíduos nem nas pendências', () => {
+  // Como o ColetorEstudosPreliminares o entrega.
+  const semLugar = { ...lido('b', 'Suíte', '2', { incluir: false }), pendencias: ['Room não posicionado.'] };
+  const p = previa([lido('a', 'Suíte', '1'), semLugar]), estudo = novoEstudo();
+  estudo.coleta.fonteSelecionadaId = 'v1';
+  const { pessoasAgua, totalAmbientes, pendencias } = estimarPopulacaoDoModelo(estudo, p);
+  assert.deepEqual([pessoasAgua, totalAmbientes, pendencias], [2, 1, []]);
+  const e = aplicarPrevia(estudo, p);
+  assert.deepEqual(e.ambientes.map(a => [a.id, a.adotado.incluir, a.pendencias]), [['a', true, []], ['b', false, ['Room não posicionado.']]]);
+  Object.assign(e.ambientes[0].adotado, { revisado: true, unidadeId: '101' });
+  const fechar = () => {
+    const consolidado = consolidarAmbientes(e), r = calcularEstudo(consolidado);
+    return [r.populacao.pessoasAgua, r.residuos.unidades?.u1, [...consolidado.coleta.pendencias, ...r.pendencias].filter(x => x.mensagem.includes('Suíte 2')).length];
+  };
+  assert.deepEqual(fechar(), [2, 1, 0]);
+  // Quem o marca à mão passa a responder por ele.
+  e.ambientes[1].adotado.incluir = true;
+  assert.ok(fechar()[2] > 0);
+});
+
 test('vira dormitório o ambiente cujo nome começa pelo do quarto; quem só cita o quarto espera classificação', () => {
   const viram = ['Dormitório 1', 'DORM. 01', 'Dorm 2', 'Suíte Master', 'DEMI-SUÍTE', 'Demi Suíte 2', 'Semi suíte', 'Semissuíte', 'semi-dormitório', 'Quarto de Serviço', '  Quarto 3 '];
   const naoViram = ['Banho Suíte', 'BWC Suíte 1', 'Closet da Suíte', 'Sacada Suíte', 'Varanda Quarto 2', 'Hall Quartos', 'Circulação Dormitórios', 'Dormitórios', 'Semi-enterrado', 'Sala', null];

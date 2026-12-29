@@ -250,7 +250,6 @@ namespace TrichesMEP.Hidro.Revit
             var propriedades = parametros.Select(p => (Nome: p.Parametro.Definition.Name, Valor: Texto(p.Parametro))).ToList();
             string unidade = string.IsNullOrEmpty(parametroUnidade) ? null
                 : Leitura.ValorUnico(propriedades.Where(p => p.Nome == parametroUnidade).Select(p => p.Valor), "unidade/apartamento", pendencias);
-            if (string.IsNullOrEmpty(unidade)) pendencias.Add("Unidade/apartamento não identificado; agrupe manualmente antes de contar unidades para resíduos.");
             JObject area;
             if (room != null)
             {
@@ -276,7 +275,8 @@ namespace TrichesMEP.Hidro.Revit
                 ["lido"] = new JObject { ["nome"] = nome, ["numero"] = numero, ["nivel"] = nivel, ["faseId"] = fase,
                     ["opcaoId"] = elemento.DesignOption == null ? Leitura.ModeloPrincipal : Id(elemento.DesignOption.Id), ["unidade"] = unidade,
                     ["entidadeIfc"] = ifc.Entidade, ["area"] = area, ["parametros"] = new JArray(parametros.Select(SerializarParametro)) },
-                ["adotado"] = new JObject { ["incluir"] = room != null || ifc.Valido, ["uso"] = JValue.CreateNull(), ["areaM2"] = JValue.CreateNull(),
+                // O Room sem lugar no desenho fica na tabela, desmarcado; contá-lo é escolha de quem revisa.
+                ["adotado"] = new JObject { ["incluir"] = room != null ? room.Location != null : ifc.Valido, ["uso"] = JValue.CreateNull(), ["areaM2"] = JValue.CreateNull(),
                     ["dormitorios"] = JValue.CreateNull(), ["unidadeId"] = JValue.CreateNull(), ["revisado"] = false },
                 ["pendencias"] = pendencias
             };

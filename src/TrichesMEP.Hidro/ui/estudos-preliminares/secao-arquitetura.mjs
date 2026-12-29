@@ -2,6 +2,7 @@
 // Seção Arquitetura e a revisão dos dados do modelo: escolha da origem, leitura, prévia, avisos e ambientes.
 import { ocupacoes, CRITERIO_PERSONALIZADO } from './catalogo.mjs';
 import { mensagemDaPendencia } from './documento.mjs';
+import { n } from './escrita.mjs';
 import { compararComPrevia, criterioDoDormitorio, tituloDoAmbiente } from './arquitetura.mjs';
 import { carregada, ESCOLHAS_DA_ORIGEM, ORIGEM_IFC, valorDaOpcao, rotuloDaOpcao } from './origens.mjs';
 import { OPCOES_DE_CRITERIO } from './rotulos.mjs';
@@ -104,6 +105,11 @@ function desenharAvisosDaLeitura(painel) {
   host.append(bloco);
 }
 
+// Sem m², só o texto que a leitura não converteu ajuda quem vai informar a área à mão; o número está em pés do Revit.
+/** @param {Ambiente['lido']['area']} area */
+const areaLida = area => area?.valorM2 != null ? `${n(area.valorM2)} m²`
+  : typeof area?.valorOriginal === 'string' ? area.valorOriginal : 'não informada';
+
 /**
  * @param {loja.Painel} painel
  * @param {Ambiente} ambiente
@@ -118,7 +124,7 @@ function linhaDoAmbiente(painel, ambiente, indice) {
   celula(linha, caixa(adotado.incluir, `Incluir ${nome}`, editar('incluir')));
   const identidade = celula(linha, el('strong', nome),
     el('small', `${lido.nivel ?? 'Nível não informado'} · ${lido.unidade ?? 'Unidade não lida'}`),
-    el('small', `Área lida: ${lido.area?.valorOriginal ?? 'não informada'} ${lido.area?.unidadeOriginal ?? ''} · ${lido.area?.natureza ?? 'natureza não definida'}`),
+    el('small', `Área lida: ${areaLida(lido.area)} · ${lido.area?.natureza ?? 'natureza não definida'}`),
     el('small', `Propriedade: ${lido.area?.propriedade ?? 'não identificada'}`),
     el('small', `Origem ${origem.fonteId ?? ''} · elemento ${origem.elementoId ?? ''}`));
   if (ambiente.pendencias.length) identidade.append(el('small', ambiente.pendencias.map(mensagemDaPendencia).join(' · ')));
