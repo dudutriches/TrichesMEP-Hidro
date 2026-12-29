@@ -76,11 +76,24 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 return;
             }
             // Vale o lugar em que o shaft está, mesmo movido, e não o que a busca escolheria de novo.
-            Primeiro = Cantos.Prepend(Vao).FirstOrDefault(o => o?.Local.Coincide(Shaft.Retangulo) == true);
+            Primeiro = Achado(Shaft.Retangulo);
             if (Primeiro != null) return;
             var local = gerador.DoModelo(Shaft.Retangulo);
             Primeiro = new OpcaoDoTipo(pedido, Aparelho, local, local.Centro, null,
                 local.Apoio == null ? Array.Empty<string>() : gerador.VerificarNoTipo(local, sugerirTamanho: false).Avisos);
+        }
+
+        private OpcaoDoTipo Achado(IReadOnlyList<Ponto> contorno) => Cantos.Prepend(Vao).FirstOrDefault(o => o?.Local.Coincide(contorno) == true);
+
+        /// <summary>O lugar de onde sai uma reserva já inserida, mesmo que a busca não o ache mais, como o que o refinamento encostou num
+        /// vazio da laje. Nulo quando a arquitetura de hoje o impede.</summary>
+        internal OpcaoDoTipo DaPartida(IReadOnlyList<Ponto> partida, PedidoPorAparelho pedido, GeradorDeCandidatos gerador)
+        {
+            if (Achado(partida) is OpcaoDoTipo achado) return achado;
+            var local = gerador.DoModelo(partida);
+            var verificacao = gerador.VerificarNoTipo(local, sugerirTamanho: false);
+            return verificacao.Motivo != MotivoDeDescarte.Nenhum || !CantosDoTipo.AoAlcance(local, Aparelho.Pontos, _apoios) ? null
+                : new OpcaoDoTipo(pedido, Aparelho, local, local.Centro, null, verificacao.Avisos);
         }
 
         internal void Antecipar(PedidoPorAparelho pedido, AparelhosDoPavimento andar, GeradorDeCandidatos gerador,

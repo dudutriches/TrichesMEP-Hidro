@@ -48,6 +48,21 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return plano;
         }
 
+        /// <summary>A reserva pode entrar antes do shaft do tipo. A linha volta ao lugar de onde os tubos dela saem, que não é o primeiro da
+        /// busca quando o plano ou o refinamento o mudou. Devolve a mesma linha quando ele já não serve.</summary>
+        internal static LocalAnalisado Retomar(LocalAnalisado atual, IReadOnlyList<Ponto> partida, int indice, List<LocalAnalisado> linhas,
+            List<LugaresDoAparelho> lugares, PedidoPorAparelho pedido, GeradorDeCandidatos gerador)
+        {
+            if (atual.Verificacao.JaInserido != null || atual.Descida.ChegaAoFim || atual.Local.Coincide(partida)) return atual;
+            var grupo = atual.Lugar.Aparelhos;
+            var opcoes = lugares.Where(l => grupo.Contains(l.Aparelho)).Select(l => l.DaPartida(partida, pedido, gerador)).ToList();
+            if (opcoes.Contains(null)) return atual;
+            var nova = opcoes[0].Linha(pedido, grupo, atual.Lugar.PertoDe);
+            if (!TubosDaTransicao.DoTipo(nova) || nova.Descida.Vencidos <= indice || Ocupado(nova, atual, linhas, pedido.Existentes)) return atual;
+            Trocar(linhas, atual, nova);
+            return nova;
+        }
+
         private static IEnumerable<LocalAnalisado> Candidatas(LocalAnalisado anterior, List<LocalAnalisado> linhas,
             Dictionary<Aparelho, LugaresDoAparelho> lugares, PedidoPorAparelho pedido,
             IReadOnlyList<IReadOnlyList<ShaftExistente>> existentes, CancellationToken cancelar)
@@ -68,12 +83,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
             PedidoPorAparelho pedido, IReadOnlyList<IReadOnlyList<ShaftExistente>> existentes)
         {
             var descida = nova.Descida;
-            if ((!descida.ChegaAoFim && !TubosDaTransicao.DoTipo(nova)) ||
-                linhas.Any(l => l != anterior && !l.Lugar.SegundaLinha && nova.Local.Sobrepoe(l.Local.Retangulo))) return false;
             // A entrada do desvio ocupa o teto do andar da parada, mesmo sem atravessar seu piso.
-            return !pedido.Existentes.Concat(existentes.Take(descida.Vencidos).SelectMany(p => p))
-                .Any(e => e.Situacao != SituacaoDoShaft.Descartado && nova.Local.Sobrepoe(e.Retangulo));
+            return (descida.ChegaAoFim || TubosDaTransicao.DoTipo(nova)) &&
+                !Ocupado(nova, anterior, linhas, pedido.Existentes.Concat(existentes.Take(descida.Vencidos).SelectMany(p => p)));
         }
+
+        private static bool Ocupado(LocalAnalisado nova, LocalAnalisado anterior, List<LocalAnalisado> linhas,
+            IEnumerable<ShaftExistente> existentes) =>
+            linhas.Any(l => l != anterior && !l.Lugar.SegundaLinha && nova.Local.Sobrepoe(l.Local.Retangulo)) ||
+            existentes.Any(e => e.Situacao != SituacaoDoShaft.Descartado && nova.Local.Sobrepoe(e.Retangulo));
 
         internal static void Trocar(List<LocalAnalisado> linhas, LocalAnalisado anterior, LocalAnalisado nova)
         {

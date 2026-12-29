@@ -24,16 +24,17 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var tipo = AnalisePorAparelho.Executar(pedido, etapas, cancelar, out var lugares, out var planta);
             etapas.Transicoes = true;
             var aparelhos = lugares.Select(l => l.Aparelho).ToArray();
-            var prontas = new ReservasProntas(tipo.Locais, aparelhos, pedido.Caminho, existentes, pedido.Alturas.PeDireitoMm,
-                declividade, curvaMm, rodada, cancelar);
+            var linhas = tipo.Locais.ToList();
+            var prontas = new ReservasProntas(linhas, aparelhos, pedido.Caminho, existentes, pedido.Alturas.PeDireitoMm,
+                declividade, curvaMm, rodada, cancelar, (linha, partida, indice) =>
+                    RevisaoDoTipo.Retomar(linha, partida, indice, linhas, lugares, pedido, planta.Gerador));
             var avisos = prontas.Avisos;
             avisos.AddRange(ShaftsInseridos.DeOutroPavimento(pedido.Existentes.Concat(existentes.SelectMany(e => e)), aparelhos,
                 pedido.Caminho));
-            var retas = PlanejamentoDeShafts.DescidasRetas(tipo.Locais);
+            var retas = PlanejamentoDeShafts.DescidasRetas(linhas);
             var opcoes = Gerar(prontas.Faltam, retas, existentes, pedido.Alturas.PeDireitoMm, declividade, curvaMm, etapas, cancelar, avisos, rodada);
             var calculadas = opcoes.ToList();
             opcoes.AddRange(prontas.Opcoes);
-            var linhas = tipo.Locais.ToList();
             var plano = PlanejamentoDeShafts.Escolher(linhas, opcoes, cancelar);
             int paradas = linhas.Count(TubosDaTransicao.DoTipo);
             if (linhas.Any(l => TubosDaTransicao.DoTipo(l) && plano.Para(l) == null))
