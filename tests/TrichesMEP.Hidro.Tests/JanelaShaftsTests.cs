@@ -1929,6 +1929,41 @@ namespace TrichesMEP.Hidro.Tests
             Assert.False(janela.Controle<ProgressBar>("Progresso do cálculo").IsVisible);
         });
 
+        /// <summary>A lista some enquanto o cálculo roda, e o cancelamento a devolve com as marcas e com o plano aceito.</summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void CancelarDevolveAListaComAsMarcas(bool mudou) => NaTorre(janela =>
+        {
+            PorAparelho(janela);
+            var estudo = JanelaDeRefinamentoDeShaftsTests.Propostas();
+            var aplicado = estudo.Aplicar(estudo.Alteracoes);
+            janela.Mostrar(aplicado);
+            janela.Clicar(janela.Caixa(0));
+            var celulas = janela.Celulas(janela.Lista)[0];
+            var marcado = Assert.Single(janela.Marcados);
+            janela.Selecionar(janela.Lista, 0);
+
+            Assert.True(janela.Estado.Iniciar());
+            janela.Chamar("MostrarEstado");
+            janela.Atualizar();
+            Assert.False(janela.Lista.IsVisible);
+            Assert.Null(janela.Selecionados.Last());
+            if (mudou) janela.Estado.Mudou();
+            Assert.True(janela.Estado.Cancelar());
+            janela.Estado.Terminar(false);
+            janela.Chamar("MostrarEstado");
+            janela.Atualizar();
+
+            Assert.True(janela.Lista.IsVisible);
+            Assert.Equal(celulas, janela.Celulas(janela.Lista)[0]);
+            Assert.Same(marcado, Assert.Single(janela.Marcados));
+            Assert.Equal(!mudou, janela.Inserir.IsEnabled);
+            Assert.Equal(!mudou, janela.Botao("Refinar soluções").IsEnabled);
+            Assert.Equal(mudou, janela.Texto.Contains("Analise de novo antes de inserir."));
+            Assert.Contains("Transições do pavimento", janela.Texto);
+        });
+
         [Fact]
         public void SoUmBotaoEAzulODoProximoPasso() => NaJanela(janela =>
         {

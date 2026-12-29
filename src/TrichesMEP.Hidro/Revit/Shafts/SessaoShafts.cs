@@ -184,6 +184,8 @@ namespace TrichesMEP.Hidro.Revit.Shafts
 
         private void Analisar()
         {
+            // Se este cálculo for cancelado, a lista de antes volta: ela só vale para inserir com a mesma leitura.
+            if (!_pedidos.AindaVale()) _estado.Mudou();
             var (conta, prumadas, analisado, abaixo, plantas) = _pedidos.Montar();
             if (conta == null) return; // a janela já diz o que falta
             _calculo.Iniciar(conta, resultado => _insercao.Analise = new Analise(prumadas, resultado, analisado, abaixo, plantas));
@@ -234,7 +236,6 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         {
             if (e.Status != RevitAPIEventStatus.Succeeded) return;
             if (!ContextoAtual()) { Encerrar("outro documento ativado"); return; }
-            _calculo.Cancelar();
             if (_local == null) return;
             // O Execute apaga a prévia da vista de antes e, na planta de um dos níveis, a desenha na nova.
             _previaPendente = true;

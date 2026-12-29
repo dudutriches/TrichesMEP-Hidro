@@ -171,7 +171,15 @@ namespace TrichesMEP.Hidro.Janelas
         {
             bool comResultado = _estado.Refinando || _estado.Fase == FaseDaAnalise.ComResultado || _estado.Fase == FaseDaAnalise.Desatualizada;
             if (!_estado.PodeInserir) EsquecerTransicao();
-            if (!comResultado && _resultado != null) TrocarResultado(null);
+            bool calculando = _estado.Fase == FaseDaAnalise.Calculando || _estado.Fase == FaseDaAnalise.Cancelando;
+            if (!comResultado && calculando)
+            {
+                // A lista só se esconde: se o usuário cancelar, ela volta com as marcas.
+                _lista.TirarSelecao();
+                _detalhes.TirarSelecao();
+            }
+            else if (!comResultado && _resultado != null) TrocarResultado(null);
+            _painelDaLista.Visibility = comResultado || !calculando ? Visibility.Visible : Visibility.Collapsed;
             int marcados = Marcados.Count;
             // Um botão azul só, o do próximo passo.
             bool faltaInserir = _estado.PodeInserir && _lista.TemOQueMarcar;
@@ -195,7 +203,7 @@ namespace TrichesMEP.Hidro.Janelas
             _inserir.Style = faltaInserir ? BotoesDasJanelas.Primario : BotoesDasJanelas.Secundario;
             LigarTransicao();
 
-            bool comLinhas = _lista.Quantidade > 0;
+            bool comLinhas = comResultado && _lista.Quantidade > 0;
             _alturaDaLista.Height = comLinhas ? new GridLength(3, GridUnitType.Star) : GridLength.Auto;
             _alturaDaLista.MinHeight = comLinhas ? AlturaDeTresLinhas : 0;
             _alturaDosDetalhes.Height = comResultado ? new GridLength(2, GridUnitType.Star) : GridLength.Auto;

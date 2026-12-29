@@ -202,6 +202,19 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Contains("if (_pedidos.AindaVale()) return true;", Leitura);
         }
 
+        /// <summary>O cálculo só usa o que já foi lido, e outra vista não muda nada dele. Quem o cancela é o usuário. A lista de antes,
+        /// que o cancelamento devolve, não vale para inserir quando a análise releu o modelo.</summary>
+        [Fact]
+        public void TrocarDeVistaNaoCancelaEAReleituraDesatualizaALista()
+        {
+            string sessao = Regex.Replace(File.ReadAllText(Path.Combine(Repositorio.Raiz, "src", "TrichesMEP.Hidro", "Revit", "Shafts",
+                "SessaoShafts.cs")), @"\s+", " ");
+            string troca = Regex.Match(sessao, @"private void VistaAtivada\(.*?\}\);").Value;
+            Assert.Contains("_previaPendente = true;", troca);
+            Assert.DoesNotContain("Cancelar", troca);
+            Assert.Contains("if (!_pedidos.AindaVale()) _estado.Mudou(); var (conta,", sessao);
+        }
+
         /// <summary>A leitura só avisa do que chega a ela, e a busca filtra por esta tabela.</summary>
         [Theory]
         [InlineData("OST_Roofs")]

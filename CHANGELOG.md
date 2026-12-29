@@ -14,6 +14,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 - Em **Analisar Shafts**, cada shaft inserido guarda os aparelhos que atende. A nova análise mostra o shaft na linha do aparelho, no lugar em que está, mesmo movido, refinado ou trocado por uma alternativa, e avisa quando dois shafts atendem o mesmo aparelho ou quando o aparelho mudou de lugar. Os shafts da 1.0.5 continuam reconhecidos pela sobreposição. Antes, a análise podia oferecer outro lugar para um aparelho que já tinha shaft.
 - Em **Refinar soluções**, a classe, os detalhes e a comparação dizem quanto o forro precisa baixar, em que pavimento e a folga que ainda falta para as abraçadeiras. Antes, o motivo dizia só "Faltam até 20 mm", mesmo quando o forro precisava descer 300 mm.
 - Depois de **Refinar soluções**, a coluna **Motivo** da lista mostra o que decidiu a classe e, quando há desvio, o percurso em planta e o pavimento. Antes, ela juntava a classe ao motivo da parada da prumada, que era outro, e o desvio só aparecia ao escolher a linha.
+- Em **Analisar Shafts**, trocar de vista não cancela mais o cálculo, e **Cancelar** devolve a lista anterior, com as marcas e as propostas aceitas. Antes, as duas ações apagavam a lista e as marcas.
 
 ## [1.0.5] - 2026-12-28
 

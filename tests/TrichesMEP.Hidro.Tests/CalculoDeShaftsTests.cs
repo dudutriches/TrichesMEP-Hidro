@@ -22,6 +22,7 @@ namespace TrichesMEP.Hidro.Tests
     {
         private const string TextoDaRecusa =
             "Indique ao menos uma prumada de esgoto, gordura ou serviço. A de ventilação e a pluvial só ocupam espaço no shaft.";
+        private const string Cancelada = "Análise cancelada.";
         private static readonly TimeSpan Limite = TimeSpan.FromSeconds(30);
 
         [Fact]
@@ -59,8 +60,10 @@ namespace TrichesMEP.Hidro.Tests
             ensaio.EsperarAVolta();
             Assert.True(ensaio.Estado.PodeInserir);
             Assert.Empty(voltas);
+            Assert.Contains("Comparação cancelada.", ensaio.Textos);
 
             Buscar();
+            Assert.DoesNotContain("Comparação cancelada.", ensaio.Textos);
             ensaio.EsperarAVolta();
             var (busca, thread) = Assert.Single(voltas);
             Assert.Same(Thread.CurrentThread, thread);
@@ -111,7 +114,7 @@ namespace TrichesMEP.Hidro.Tests
         });
 
         [Fact]
-        public void CancelarCortaOCalculoEVoltaSemTexto() => NaJanela(ensaio =>
+        public void CancelarCortaOCalculoEDizQueCancelou() => NaJanela(ensaio =>
         {
             IReadOnlyList<string> antes = ensaio.Textos;
             ensaio.IniciarEPararNoPrimeiroAviso(Aceito(), () =>
@@ -125,14 +128,14 @@ namespace TrichesMEP.Hidro.Tests
 
             Assert.True(ensaio.Progresso.Max() < 1); // sem o corte, o cálculo iria até o fim
             Assert.Equal(FaseDaAnalise.SemResultado, ensaio.Estado.Fase);
-            Assert.Equal(antes, ensaio.Textos);
+            Assert.Equal(new[] { Cancelada }, ensaio.Textos.Except(antes));
             Assert.Empty(ensaio.Guardados);
         });
 
         [Theory]
         [InlineData(true)]
         [InlineData(false)]
-        public void CancelarComAVoltaJaACaminhoTambemNaoDeixaNada(bool aceito) => NaJanela(ensaio =>
+        public void CancelarComAVoltaJaACaminhoTambemDescartaOResultado(bool aceito) => NaJanela(ensaio =>
         {
             IReadOnlyList<string> antes = ensaio.Textos;
             ensaio.IniciarEEsperarAVoltaEntrarNaFila(aceito ? Aceito() : Recusado());
@@ -140,8 +143,23 @@ namespace TrichesMEP.Hidro.Tests
             ensaio.EsperarAVolta();
 
             Assert.Equal(FaseDaAnalise.SemResultado, ensaio.Estado.Fase);
-            Assert.Equal(antes, ensaio.Textos);
+            Assert.Equal(new[] { Cancelada }, ensaio.Textos.Except(antes));
             Assert.Empty(ensaio.Guardados);
+        });
+
+        [Fact]
+        public void CancelarASegundaAnaliseDevolveAPrimeira() => NaJanela(ensaio =>
+        {
+            ensaio.Iniciar(Aceito());
+            ensaio.EsperarAVolta();
+            var primeiro = Assert.Single(ensaio.Guardados).Resultado;
+            ensaio.IniciarEPararNoPrimeiroAviso(Aceito(), () => ensaio.Chamar("Cancelar"));
+            ensaio.EsperarAVolta();
+
+            Assert.Same(primeiro, Assert.Single(ensaio.Guardados).Resultado);
+            Assert.True(ensaio.Estado.PodeInserir);
+            Assert.Equal(1, ensaio.LinhasNaLista);
+            Assert.Contains(Cancelada, ensaio.Textos);
         });
 
         [Theory]
