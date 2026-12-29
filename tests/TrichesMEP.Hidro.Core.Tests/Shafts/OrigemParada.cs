@@ -9,14 +9,15 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
     /// <summary>Uma prumada do tipo que já parou numa viga: o ponto de partida do plano, sem depender da busca de lugares.</summary>
     internal static class OrigemParada
     {
-        internal static LocalAnalisado De(CaminhoDaDescida caminho, int n, Ponto ponto, int pavimentosVencidos = 1)
+        internal static LocalAnalisado De(CaminhoDaDescida caminho, int n, Ponto ponto, int pavimentosVencidos = 1,
+            params TuboDaDescida[] outros)
         {
             var local = new LocalDeShaft(ponto, new Ponto(1, 0, 0), new DimensoesDoShaft(200, 120), "Parede 12 (ARQ)", 0, false);
             var aparelho = new Aparelho(TipoDeAparelho.Chuveiro, n, new[] { ponto }, 1, false);
             string parada = caminho.Pavimentos[pavimentosVencidos - 1].Nome;
             var descida = new DescidaReta(caminho, SituacaoDaDescida.Para, pavimentosVencidos, parada,
                 new ObstaculoDaDescida(MotivoDaDescida.Estrutura, "Viga 89 (EST)", null, parada), Array.Empty<ObstaculoDaDescida>(),
-                new[] { new TuboDaDescida(RedeDaPrumada.Esgoto, 100, 101.6, ponto) }, -1, Array.Empty<TuboPedido>(), 122);
+                outros.Prepend(new TuboDaDescida(RedeDaPrumada.Esgoto, 100, 101.6, ponto)).ToList(), -1, Array.Empty<TuboPedido>(), 122);
             return new LocalAnalisado(local, new VerificacaoDoLocal(MotivoDeDescarte.Nenhum, null, null, Array.Empty<string>()),
                 Array.Empty<Rota>(), null, Array.Empty<string>(), 1, descida,
                 new LugarNoTipo(aparelho.Nome, new[] { aparelho }, 0, false, false, null));

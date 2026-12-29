@@ -233,13 +233,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal VerificacaoDoLocal VerificarNoTipo(LocalDeShaft local, bool sugerirTamanho = true) =>
             Verificar(local, noTipo: true, sugerirTamanho: sugerirTamanho);
 
-        /// <summary>Nula quando algo impede o lugar: o plano só fica com os livres, e o motivo é de <see cref="Verificar(LocalDeShaft)"/>.
+        /// <summary>Nula quando algo impede o lugar: o plano só fica com os livres e conta os motivos.
         /// O impedimento custa pouco e vem antes das lajes e dos avisos.</summary>
-        internal VerificacaoDoLocal VerificarNoPlano(LocalDeShaft local)
+        internal VerificacaoDoLocal VerificarNoPlano(LocalDeShaft local, out MotivoDeDescarte motivo)
         {
-            if (PrimeiroImpedimento(local).Motivo != MotivoDeDescarte.Nenhum) return null;
+            motivo = PrimeiroImpedimento(local).Motivo;
+            if (motivo != MotivoDeDescarte.Nenhum) return null;
             var verificacao = Verificar(local, noTipo: false, sugerirTamanho: false);
-            return verificacao.Motivo == MotivoDeDescarte.Nenhum ? verificacao : null;
+            motivo = verificacao.Motivo;
+            return motivo == MotivoDeDescarte.Nenhum ? verificacao : null;
         }
 
         private VerificacaoDoLocal Verificar(LocalDeShaft local, bool noTipo, bool sugerirTamanho = true)

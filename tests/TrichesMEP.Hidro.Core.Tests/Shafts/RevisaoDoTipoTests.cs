@@ -103,6 +103,21 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.NotSame(primeiro, Planejado(6001));
         }
 
+        /// <summary>A reanálise aproveita o cálculo do andar e, com outra curva, só a planta dele. A causa vem junto nos dois casos.</summary>
+        [Theory]
+        [InlineData(80)]
+        [InlineData(100)]
+        public void ReanaliseMantemACausaDaOrigemSemProposta(double curva)
+        {
+            var pedido = Pedido(Torre.ComAreaSemShaft(Tipo2, Regiao(-1000, -1000, 11000, 9000)));
+            var sessao = new SessaoDeTransicoes();
+            string Causa(double c) => Assert.Single(Analisar(pedido, sessao: sessao, curva: c).Plano.Pendencias,
+                p => p.StartsWith("Sem combinação até a saída para "));
+            string primeira = Causa(80);
+            Assert.Contains("Tipo 2 · Nenhum lugar livre para a reserva.", primeira);
+            Assert.Equal(primeira, Causa(curva));
+        }
+
         [Theory]
         [InlineData(2450, null, 80)]
         [InlineData(2500, 2.0, 80)]

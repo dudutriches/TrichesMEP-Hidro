@@ -44,6 +44,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal List<DesviosCalculados> Concluidos { get; } = new();
         internal Dictionary<LocalAnalisado, LocalAnalisado> MontagensAnteriores { get; set; }
         internal Dictionary<LocalAnalisado, LocalAnalisado> Montagens { get; } = new();
+        /// <summary>Por que cada origem não teve desvio em cada andar do caminho.</summary>
+        internal Dictionary<(LocalAnalisado Origem, int Indice), (string Andar, string Causa)> Causas { get; } = new();
         private int _vagas = 20000;
 
         internal void Guardar(DesviosCalculados grupo)
@@ -86,6 +88,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>Os do andar. O da partida fica em cada proposta; o tamanho justo, as áreas e os tubos lado a lado, o plano já trata.</summary>
         internal IReadOnlyList<string> Avisos { get; }
         internal PavimentoLido Pavimento => _pedido.Analisado;
+        /// <summary>Por que nenhuma posição serviu. Nula quando há <see cref="Locais"/>. A da planta vale enquanto a planta for a mesma.</summary>
+        internal string Causa { get; set; }
+        internal string CausaDaPlanta { get; set; }
 
         // A geometria vertical e os impedimentos em planta independem da altura do forro.
         internal IReadOnlyList<(LocalDeShaft Local, VerificacaoDoLocal Verificacao, DescidaReta Descida)> Candidatos { get; set; }
@@ -97,12 +102,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
             _eixos = eixos;
             var anterior = anteriores.FirstOrDefault(a => a.MesmaPlanta(pedido, eixos));
             Candidatos = anterior?.Candidatos;
+            CausaDaPlanta = anterior?.CausaDaPlanta;
             if (anterior != null && anterior._pedido.DescidaDaCurvaMm == pedido.DescidaDaCurvaMm &&
                 anterior._pedido.AlturasDoAnalisado.PeDireitoMm == pedido.AlturasDoAnalisado.PeDireitoMm)
             {
                 Locais = anterior.Locais;
                 Pendencias = anterior.Pendencias;
                 Avisos = anterior.Avisos;
+                Causa = anterior.Causa;
                 return;
             }
             var resultado = AnaliseDeShafts.Executar(pedido, null, cancelar, eixos, grades, grupo: this);

@@ -29,9 +29,23 @@ Para estudar uma transição diretamente, use **Selecionar tubos** em **Prumadas
 ### Planejar as transições do pavimento
 
 1. Em **Aparelhos**, marque **Planejar transições do pavimento** antes de analisar o tipo. Deixe a lista de prumadas vazia e informe a saída do esgoto. O planejamento é opcional, leva mais tempo e pode ser cancelado. Confira os forros dos níveis inferiores. Onde faltar a leitura do forro, o cálculo usa o pé-direito digitado no tipo. Se faltar também essa medida, o nível fica pendente. Cada andar usa sua própria laje.
-2. Na seção **Transições do pavimento**, confira quantas origens receberam uma proposta e quais ainda precisam de revisão. O total de percurso e o maior rebaixo se referem às propostas encontradas. Uma origem sem combinação fica indicada como pendência.
+2. Na seção **Transições do pavimento**, confira quantas origens receberam uma proposta e quais ainda precisam de revisão. O total de percurso e o maior rebaixo se referem às propostas encontradas. Uma origem sem combinação fica indicada como pendência, com a causa em cada andar e o que mudar.
 3. Selecione uma linha principal que parou. A sugestão mostra o pavimento, o apoio e o custo do desvio. Abra **Ver desvios em 3D**, gire a vista e confira a chegada de cada rede e os avisos de montagem. A prévia também aparece nos detalhes das rotas com descida calculada.
 4. Marque **Usar sugestão do pavimento** e clique em **Levar para a transição**. A janela usa o nível sugerido e as origens da proposta. Abra a planta indicada, releia as alturas e clique em **Analisar**. O plugin busca a posição na nova leitura e avisa se ela não se repetir. Confira as demais reservas antes de marcar a inserção. Para estudar outras combinações, deixe a sugestão desmarcada.
+
+Para cada origem sem proposta, a frase começa por **Sem combinação até a saída para** e diz o nome dela. Depois traz a causa em cada andar por onde ela poderia sair. Andares com a mesma causa aparecem juntos. Vale o passo mais adiante a que alguma posição chegou:
+
+| Causa na frase | O que mudar |
+| --- | --- |
+| Falta forro lido, laje do teto ou apoio | Informe o pé-direito ou confira os vínculos. |
+| Prumada presa, sem espaço livre por perto | Confira ali as peças citadas e as áreas sem tubo. |
+| Face curta ou nenhum lugar livre | Reveja as áreas marcadas ou teste **Meu ponto** no estudo do andar. |
+| Nenhuma rota ou rota sem queda | Confira o que fecha o caminho ou aproxime a reserva da prumada. |
+| A reserva nova para de novo | Resolva a parada citada ou faça outro desvio a partir dela. |
+| Os tubos da origem se cruzam | Estude um tubo por shaft. |
+| Outra origem, uma descida reta ou um shaft aprovado ocupa o lugar | Estude as duas origens juntas ou outro lugar. |
+
+O estudo do andar é a análise que abre com **Levar para a transição**. A mesma causa aparece nos detalhes da origem em **Refinar soluções**.
 
 O cálculo percorre os pavimentos entre o primeiro abaixo do tipo e a parada de cada origem. A ventilação acompanha a prumada enquanto houver aparelho atendido. Na parada, quando duas primeiras escolhas disputam espaço ou falta uma posição individual, são avaliados também pares compatíveis a até 4 m. O comando manual continua permitindo escolher mais origens.
 

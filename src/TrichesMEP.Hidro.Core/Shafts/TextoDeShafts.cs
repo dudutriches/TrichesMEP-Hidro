@@ -304,7 +304,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             (quantidade == 1 ? "O shaft entrou" : $"Os {quantidade} shafts entraram") +
             " no modelo, mas a lista não foi atualizada. Analise de novo. Os detalhes estão no log.";
 
-        private static string NomeCurto(MotivoDeDescarte motivo) => motivo switch
+        internal static string NomeCurto(MotivoDeDescarte motivo) => motivo switch
         {
             MotivoDeDescarte.ForaDaLaje => "fora do contorno da laje",
             MotivoDeDescarte.AreaSemShaft => "em área sem shaft, vaga ou escada",

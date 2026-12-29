@@ -10,15 +10,19 @@ namespace TrichesMEP.Hidro.Core.Shafts
     public sealed class PlanoDeTransicoes
     {
         internal PlanoDeTransicoes(IReadOnlyList<LocalAnalisado> origens, IEnumerable<OpcaoDeTransicao> escolhidas,
-            IEnumerable<string> avisos, int diretas = 0)
+            IEnumerable<string> avisos, int diretas = 0,
+            IReadOnlyDictionary<(LocalAnalisado, int), (string Andar, string Causa)> causas = null)
         {
+            Causas = causas ?? new Dictionary<(LocalAnalisado, int), (string, string)>();
             Escolhidas = escolhidas.ToList().AsReadOnly();
             var faltam = origens.Where(o => Para(o) == null).ToList();
             int comConflito = Escolhidas.Count(o => o.Simulacao.ComConflito);
             double comprimento = Escolhidas.Sum(o => o.PercursoMm);
             var pendencias = avisos.Distinct().ToList();
-            if (faltam.Count > 0)
-                pendencias.Add("Sem combinação até a saída para " + TextoDaDescida.Lista(faltam.Select(o => o.Lugar.Nome)) + ".");
+            // A recusa do andar inteiro sai uma vez: na frase da origem que ficou sem proposta ou, sem ela, sozinha.
+            pendencias.RemoveAll(p => faltam.SelectMany(DosAndares).Any(c => p == $"{c.Andar} · {c.Causa}"));
+            pendencias.AddRange(faltam.GroupBy(CausaDe, o => o.Lugar.Nome).Select(g =>
+                $"Sem combinação até a saída para {TextoDaDescida.Lista(g)}.{(g.Key.Length == 0 ? "" : " " + g.Key)}"));
             if (comConflito > 0)
                 pendencias.Add($"Confira a montagem 3D em {comConflito} das reservas propostas. Veja os avisos de cada origem.");
             Pendencias = pendencias.AsReadOnly();
@@ -37,6 +41,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public IReadOnlyList<OpcaoDeTransicao> Escolhidas { get; }
         public string Resumo { get; }
         public IReadOnlyList<string> Pendencias { get; }
+        internal IReadOnlyDictionary<(LocalAnalisado, int), (string Andar, string Causa)> Causas { get; }
+        /// <summary>De cada andar por que a origem poderia sair, de cima para baixo. Vazia quando nada foi registrado.</summary>
+        internal string CausaDe(LocalAnalisado origem) => string.Join(" ", DosAndares(origem).GroupBy(c => c.Causa, c => c.Andar)
+            .Select(g => $"{TextoDaDescida.Lista(g)} · {g.Key}"));
+        private IEnumerable<(string Andar, string Causa)> DosAndares(LocalAnalisado origem) =>
+            Enumerable.Range(0, origem.Descida?.Vencidos ?? 0).Where(i => Causas.ContainsKey((origem, i))).Select(i => Causas[(origem, i)]);
         public OpcaoDeTransicao Para(LocalAnalisado origem) => origem == null ? null :
             Escolhidas.FirstOrDefault(o => o.Origens.Any(l => l.Local == origem.Local && l.Descida == origem.Descida));
     }
