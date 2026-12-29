@@ -65,7 +65,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         /// <summary>O fundo e uma das pontas encostam em parede ou pilar. A face do pilar sozinha e o fundo de um armário não bastam; no
         /// recuo, o retorno da parede pode ser mais curto que o shaft.</summary>
-        private static bool EmDuasParedes(LocalDeShaft local, List<RegiaoEmPlanta> apoios)
+        internal static bool EmDuasParedes(LocalDeShaft local, List<RegiaoEmPlanta> apoios)
         {
             Ponto fundo = Somar(local.Centro, LocalDeShaft.Frente(local.Direcao), -local.Dimensoes.ProfundidadeMm / 2 - AlemDaPontaMm);
             return apoios.Any(a => a.Cobre(fundo, ContatoMm)) && (local.PontaNoRecuo.HasValue && local.Recuo.Armario == null ||

@@ -172,9 +172,9 @@ Se a primeira opção já chega à saída, mas avança no ambiente, a nota abaix
 
 ### No pavimento tipo
 
-**Evita desvio em** identifica o pavimento em que a posição original parava. Compare a nova posição com o canto anterior na linha de baixo. A distância exibida vai do aparelho à borda do shaft em planta. Confira o percurso e a queda do ramal antes de inserir.
+**Evita desvio em** identifica o pavimento em que a posição original parava. Compare a nova posição com o canto anterior, na linha de cima ou na de baixo. A distância exibida vai do aparelho à borda do shaft em planta. Confira o percurso e a queda do ramal antes de inserir.
 
-Quando um canto vence a primeira laje e para antes da saída, o cálculo procura outro canto a até 1 m do aparelho. Se precisar, testa um deslocamento de até 1 m na mesma face, alinhado com as bordas do apoio ou do obstáculo no pavimento da parada. A reserva continua no ambiente do aparelho. Vãos da arquitetura e reservas compartilhadas ou já inseridas mantêm sua posição.
+Quando um canto vence a primeira laje e para antes da saída, o cálculo procura outro canto a até 1 m do aparelho. Se precisar, testa um deslocamento de até 1 m na mesma face, alinhado com as bordas do apoio ou do obstáculo no pavimento da parada. Só um lugar encostado em duas paredes toma a vez do canto. O deslocamento que encosta em uma parede só aparece na linha de baixo, como **na mesma parede**, quando nenhum canto a até 1 m chega à saída. Outro canto a até 1 m que chega à saída também aparece embaixo. A reserva continua no ambiente do aparelho. Vãos da arquitetura e reservas compartilhadas ou já inseridas mantêm sua posição.
 
 A nova opção só passa à frente se chegar à saída com todos os tubos, preservar a ventilação considerada e não acrescentar interferências. Se o canto original aproveita um pilar, o substituto também precisa aproveitar um pilar. A troca de canto não pode aumentar o avanço no ambiente. O cálculo confere o fechamento inteiro diante das esquadrias nos andares inferiores.
 
