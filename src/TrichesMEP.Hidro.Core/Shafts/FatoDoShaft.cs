@@ -11,11 +11,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
     /// está em <see cref="FatoDoShaft.Regra"/>. Dentro de Muda projeto de outro, a estrutura vem antes da arquitetura, porque muda menos.</summary>
     internal enum MotivoDoFato
     {
-        LugarReprovado, NaoDesce, TubosSeCruzam, SemProposta, SemRotaAteAReserva,
+        LugarReprovado, NaoDesce, TubosSeCruzam, SemProposta, SemRotaAteAReserva, DesvioSemSaida,
         VigaNaSaida, PertoDaViga, BordaDaLaje, ForroBaixa, TuboNaArquitetura, ReservaNaArquitetura, EmCimaDePeca, SobreArmario,
         SoltoNoAmbiente, SemApoioEmbaixo,
-        DescidaNaoConferida, TuboForaDaReserva, SemMontagem, MontagemComAviso, CurvaEmParede, ForroSuposto, FolgaCurta, QuedaDaRota,
-        PrumadaNaPeca, TuboNoCaminho, PrumadaPendente, LajeSuposta, VazioGrande, SobrepoeSugerido, ReservaDeslocada, InseridoSoParte,
+        DescidaNaoConferida, ContinuaEmOutraReserva, TuboForaDaReserva, SemMontagem, MontagemComAviso, CurvaEmParede, ForroSuposto,
+        FolgaCurta, QuedaDaRota, PrumadaNaPeca, TuboNoCaminho, PrumadaPendente, LajeSuposta, VazioGrande, SobrepoeSugerido, ReservaDeslocada, InseridoSoParte,
         LeituraDoLugar, AvisoDoLugar, TracadoInicial, LeituraIncompleta, LeituraPendente,
         LajeSemFuro, LajeNoMeio, PassagemEmParede, SobreParedeFina, ParedeNaDescida, PisoDaArquitetura,
         ConfirmarVao, AberturaExistente
@@ -49,13 +49,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal static (ClasseDeShaft Classe, string Quem, bool DeTodos) Regra(MotivoDoFato motivo) => motivo switch
         {
             MotivoDoFato.LugarReprovado or MotivoDoFato.NaoDesce or MotivoDoFato.TubosSeCruzam or MotivoDoFato.SemProposta or
-                MotivoDoFato.SemRotaAteAReserva => (ClasseDeShaft.SemSaida, null, false),
+                MotivoDoFato.DesvioSemSaida or MotivoDoFato.SemRotaAteAReserva => (ClasseDeShaft.SemSaida, null, false),
             MotivoDoFato.VigaNaSaida or MotivoDoFato.PertoDaViga or MotivoDoFato.BordaDaLaje =>
                 (ClasseDeShaft.MudaProjetoDeOutro, Estrutura, false),
             MotivoDoFato.ForroBaixa or MotivoDoFato.TuboNaArquitetura or MotivoDoFato.ReservaNaArquitetura or MotivoDoFato.EmCimaDePeca or
                 MotivoDoFato.SobreArmario or MotivoDoFato.SoltoNoAmbiente or MotivoDoFato.SemApoioEmbaixo =>
                 (ClasseDeShaft.MudaProjetoDeOutro, Arquitetura, false),
-            MotivoDoFato.DescidaNaoConferida or MotivoDoFato.TuboForaDaReserva or MotivoDoFato.SemMontagem or MotivoDoFato.MontagemComAviso or
+            MotivoDoFato.DescidaNaoConferida or MotivoDoFato.ContinuaEmOutraReserva or MotivoDoFato.TuboForaDaReserva or
+                MotivoDoFato.SemMontagem or MotivoDoFato.MontagemComAviso or
                 MotivoDoFato.CurvaEmParede or MotivoDoFato.ForroSuposto or MotivoDoFato.FolgaCurta or MotivoDoFato.QuedaDaRota or
                 MotivoDoFato.PrumadaNaPeca or MotivoDoFato.TuboNoCaminho or MotivoDoFato.PrumadaPendente or MotivoDoFato.LajeSuposta or
                 MotivoDoFato.VazioGrande or MotivoDoFato.SobrepoeSugerido or MotivoDoFato.ReservaDeslocada or MotivoDoFato.InseridoSoParte or

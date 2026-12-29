@@ -53,7 +53,23 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal Dictionary<(LocalAnalisado Origem, int Indice), IReadOnlyList<LocalAnalisado>> Cruzados { get; } = new();
         /// <summary>As transições que já estão no modelo.</summary>
         internal IReadOnlyList<OpcaoDeTransicao> Prontas { get; set; } = Array.Empty<OpcaoDeTransicao>();
+        /// <summary>As reservas do modelo que continuam uma transição, com o pavimento de cada uma.</summary>
+        internal IReadOnlyList<(int Indice, ShaftExistente Shaft)> Continuacoes { get; set; } = Array.Empty<(int, ShaftExistente)>();
         private int _vagas = 20000;
+
+        /// <summary>O código da reserva que continua a descida desta origem, entre o desvio e o andar em que ela para. Nulo quando a
+        /// descida chega à saída ou nenhuma continua.</summary>
+        internal string Continuacao(OpcaoDeTransicao opcao, LocalAnalisado origem)
+        {
+            var descida = opcao.Local.Descida;
+            var noCaminho = Continuacoes.Where(c => c.Indice > opcao.Indice && c.Indice <= opcao.Indice + descida.Vencidos).ToList();
+            if (descida.ChegaAoFim || noCaminho.Count == 0) return null;
+            var divisorias = AparelhosDoPavimento.Divisorias(origem.Descida.Caminho.Analisado.Pavimento);
+            var shaft = noCaminho.OrderBy(c => c.Indice).ThenBy(c => c.Shaft.Codigo, StringComparer.Ordinal).Select(c => c.Shaft)
+                .FirstOrDefault(s => s.Identidade.Atende.Any(x => origem.Lugar.Aparelhos.Any(a =>
+                    IdentidadeDoShaft.MesmoAparelho((a.Tipo, a.Pecas), x, divisorias))));
+            return shaft == null ? null : TextoDosInseridos.Codigo(shaft.Codigo);
+        }
 
         internal void Guardar(DesviosCalculados grupo)
         {

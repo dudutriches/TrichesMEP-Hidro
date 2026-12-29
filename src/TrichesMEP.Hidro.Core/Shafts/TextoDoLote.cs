@@ -24,6 +24,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         private static IEnumerable<string> Pendencias(LoteDoTipo lote, ResultadoDaAnalise tipo)
         {
+            string leitura = tipo.Quadro?.DaLeitura(Nomes, "");
+            if (!string.IsNullOrEmpty(leitura)) yield return leitura;
             var classes = lote.Marcados.Select(tipo.Classificacao).Where(c => c != null).GroupBy(c => c.Classe)
                 .OrderByDescending(g => g.Key).ToList();
             if (classes.Count > 0)
@@ -32,10 +34,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 yield return classes[0].Key <= ClasseDeShaft.SoPedirOFuro ? $"{conta}."
                     : $"{conta}. {ClassificacaoDeShaft.RotuloDe(classes[0].Key)}: {Nomes(classes[0].Select(c => c.Nome))}.";
             }
-            var rebaixos = lote.Reservas.Where(o => o.RebaixoMm > 0).OrderByDescending(o => o.RebaixoMm).ToList();
-            if (rebaixos.Count > 0)
-                yield return $"O forro baixa em {Quantas(rebaixos.Count, "reserva", "reservas")}: {Numero(rebaixos[0].RebaixoMm)} mm em " +
-                    $"{Nome(rebaixos[0])}" + (rebaixos.Count > 1 ? ", o maior." : ".");
+            var forros = lote.Reservas.Select(o => (Reserva: o, Forro: ForroNoDesvio.Sobras(o, tipo.Classes.Alturas(o)))).ToList();
+            string baixa = Rebaixos(forros.Select(f => (f.Reserva, f.Forro.BaixaMm)));
+            if (baixa != null) yield return "O forro baixa em " + baixa;
+            string baixaria = Rebaixos(forros.Where(f => f.Forro.SemLeitura).Select(f => (f.Reserva, f.Reserva.RebaixoMm)));
+            if (baixaria != null) yield return $"Pelo pé-direito informado, o forro não lido baixaria em {baixaria} Meça antes.";
             var justas = lote.Reservas.Where(o => o.Local.SobraMm >= 0 && o.Local.SobraMm < LocalEmAnalise.SobraQueAvisaMm).ToList();
             if (justas.Count > 0)
                 yield return $"Sobra de queda menor que {Numero(LocalEmAnalise.SobraQueAvisaMm)} mm em {Nomes(justas.Select(Nome))}.";
@@ -44,6 +47,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 yield return tipo.Estudo == null
                     ? "As bolsas e as curvas ainda não foram conferidas. Para isso, use antes Refinar soluções."
                     : $"Falta conferir as bolsas e as curvas em {Nomes(semBolsas.Select(Nome))}.";
+        }
+
+        // "3 reservas: 154 mm em Pia 1, o maior." Nulo quando o forro fica como está em todas.
+        private static string Rebaixos(IEnumerable<(OpcaoDeTransicao Reserva, double Mm)> reservas)
+        {
+            var baixam = reservas.Where(r => r.Mm > 0).OrderByDescending(r => r.Mm).ToList();
+            return baixam.Count == 0 ? null : $"{Quantas(baixam.Count, "reserva", "reservas")}: {Numero(baixam[0].Mm)} mm em " +
+                Nome(baixam[0].Reserva) + (baixam.Count > 1 ? ", o maior." : ".");
         }
 
         internal static string Falta(LoteDoTipo lote)

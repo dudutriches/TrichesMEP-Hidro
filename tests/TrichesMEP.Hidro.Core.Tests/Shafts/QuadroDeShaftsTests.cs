@@ -148,6 +148,19 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Contains("Primeiro", semLeitura.SemLeitura);
         }
 
+        /// <summary>Com alguma viga lida a descida não avisa nada, e a laje que faltou não tem como pedir o furo.</summary>
+        [Fact]
+        public void OPavimentoComVigaESemLajeLidaNaoSaiPronto()
+        {
+            var torre = SemEstruturaNoPrimeiro(ComAberturas(Retas()))
+                .Com(Primeiro, Elemento(CategoriaDoPrisma.Viga, 89, 9500, 7000, 9700, 7900, -500, 0));
+            Assert.All(Planejar(Pedido(torre)).Quadro.Classificacoes, c =>
+            {
+                Assert.Equal(ClasseDeShaft.FaltaConferir, c.Classe);
+                Assert.StartsWith("Leitura incompleta em Primeiro.", c.Motivo);
+            });
+        }
+
         // Só o primeiro banheiro desvia no Tipo 2, e as vigas do teto dele não vieram.
         internal static ResultadoDaAnalise SemVigasSoNoDesvio()
         {

@@ -110,8 +110,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             var antes = Planejar(pedido);
             var levada = De(Planejar(pedido, NoModelo(De(antes, "Chuveiro 2"), "SH-10", dx: 700)), "Chuveiro 2");
             var nova = TubosDaTransicao.DoPlano(De(antes, "Chuveiro 2")).Inserida(levada.Local, "SH-10", levada.Prumadas);
-            Assert.Contains("SH-10: reto até o teto: Térreo (viga 95). Confira se a continuação já está no modelo.",
-                antes.ComReservas(new[] { nova }).Plano.Pendencias);
+            var depois = antes.ComReservas(new[] { nova });
+            Assert.Contains("SH-10: reto até o teto: Térreo (viga 95). Confira se a continuação já está no modelo.", depois.Plano.Pendencias);
+            Assert.Equal(ClasseDeShaft.SemSaida, depois.Classificacao(Origem(depois, "Chuveiro 2")).Classe);
             // A continuação é outra transição, que o plano do tipo não mostra.
             Assert.Null(TubosDaTransicao.De(levada.Local).Inserida(levada.Local, "SH-11", levada.Prumadas));
         }

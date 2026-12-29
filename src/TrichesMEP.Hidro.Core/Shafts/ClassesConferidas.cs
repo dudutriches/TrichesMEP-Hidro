@@ -37,12 +37,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal CompatibilidadeDaTransicao Conferir(OpcaoDeTransicao opcao, MontagemDoDesvio montagem)
         {
             var compatibilidade = new CompatibilidadeDaTransicao(opcao);
-            string nota = compatibilidade.Descrever();
-            _notas[opcao] = nota.Length == 0 ? "" : AlteracaoDeShafts.Nomes(opcao) + " · " + nota;
             var alturas = Alturas(opcao);
+            string nota = compatibilidade.Descrever(alturas);
+            _notas[opcao] = nota.Length == 0 ? "" : AlteracaoDeShafts.Nomes(opcao) + " · " + nota;
             foreach (var origem in opcao.Origens)
                 _classes[(origem.Lugar, opcao)] = new ClassificacaoDeShaft(origem.Lugar.Nome,
-                    compatibilidade.Fatos(origem, _conferido, montagem, alturas), nota);
+                    compatibilidade.Fatos(origem, _conferido, montagem, alturas, _rodada.Continuacao(opcao, origem)), nota);
             return compatibilidade;
         }
 

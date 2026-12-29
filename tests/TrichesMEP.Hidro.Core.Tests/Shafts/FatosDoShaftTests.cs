@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.Shafts;
 using Xunit;
@@ -33,7 +34,17 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             var classe = Classificar(Transicao(SemContato().Com(Tipo3, Laje()).Com(Tipo2, Laje()), -153.5, 8500));
             Assert.Equal(ClasseDeShaft.MudaProjetoDeOutro, classe.Classe);
             Assert.DoesNotContain("E mais", classe.Motivo);
-            Assert.Contains(Linhas(classe), l => l.StartsWith("Só pedir o furo · Atravessa laje sem furo em 2 pavimentos. Peça a passagem à estrutura."));
+            Assert.Contains(Linhas(classe), l => l.StartsWith("Lembrete · Atravessa laje sem furo em 2 pavimentos. Peça a passagem à estrutura."));
+        }
+
+        /// <summary>O piso da arquitetura vale para todos. O furo na laje também, mas foi ele que decidiu a classe.</summary>
+        [Fact]
+        public void EMaisContaAsLinhasQueNaoSaoLembrete()
+        {
+            var classe = RegraDosFatosTests.Com("Chuveiro 1", "SobreParedeFina", "PisoDaArquitetura", "LajeSemFuro");
+            Assert.EndsWith("E mais 1.", classe.Motivo);
+            Assert.Equal(new[] { "Só pedir o furo", "Só pedir o furo", "Lembrete" },
+                Linhas(classe).Select(l => l.Split(new[] { " · " }, StringSplitOptions.None)[0]));
         }
 
         [Fact]
@@ -47,6 +58,10 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal(ClasseDeShaft.FaltaConferir, suposto.Classe);
             Assert.StartsWith($"Forro não lido no ponto crítico do desvio em {Tipo2}. Meça o forro nesse trecho.", suposto.Motivo);
             Assert.Contains("Pelo pé-direito informado, o tubo passaria ", suposto.Detalhes);
+            // Nem a nota do traçado, que fecha os detalhes, manda baixar o forro que ninguém leu.
+            Assert.DoesNotContain("Baixa o forro", suposto.Detalhes);
+            Assert.StartsWith($"{Tipo2} · ", Linhas(suposto).Last());
+            Assert.Contains($"Forro não lido no ponto crítico do desvio em {Tipo2}. Pelo pé-direito informado", Linhas(suposto).Last());
 
             var lido = Classificar(Transicao(SemContato(Forro(-500, 2000, 2600)), -153.5, 8500), peDireito);
             Assert.Equal((ClasseDeShaft.MudaProjetoDeOutro, "arquitetura"), (lido.Classe, lido.QuemResolve));

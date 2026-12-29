@@ -197,12 +197,44 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         {
             var tipo = Refinado(Planejar(Pedido(Torre())));
             var lote = new LoteDoTipo(tipo, Principais(tipo));
-            Assert.Equal(new[] { "3 a conferir. Falta conferir: Chuveiro 1; Chuveiro 2; Chuveiro 3.",
+            Assert.Equal(new[] { "Leitura incompleta em Tipo 2. Há pendências de leitura. Confira a laje, a estrutura e a arquitetura " +
+                "antes de liberar os shafts.", "3 a conferir. Falta conferir: Chuveiro 1; Chuveiro 2; Chuveiro 3.",
                 "Entram todos ou nenhum. Um Ctrl+Z desfaz tudo." }, lote.Pendente.Split('\n'));
             var inicial = Planejar(Pedido(Torre(), peDireitoMm: 2700));
             string pendente = new LoteDoTipo(inicial, Principais(inicial)).Pendente;
             Assert.Contains("As bolsas e as curvas ainda não foram conferidas. Para isso, use antes Refinar soluções.", pendente);
-            Assert.Matches(@"O forro baixa em 3 reservas: \d+ mm em Chuveiro \d, o maior\.", pendente);
+            // Ninguém leu o forro desta torre.
+            Assert.DoesNotContain("O forro baixa", pendente);
+            Assert.Matches(@"\nPelo pé-direito informado, o forro não lido baixaria em 3 reservas: \d+ mm em Chuveiro \d, o maior\. Meça antes\.\n", pendente);
+        }
+
+        [Fact]
+        public void SoOForroLidoContaNoQueBaixa()
+        {
+            // O forro lido cobre só o primeiro banheiro.
+            var torre = Torre().Com(Tipo2, Elemento(CategoriaDoPrisma.Forro, 16, -100, -100, 2400, 3000, 2650, 2700));
+            var r = Planejar(Pedido(torre, peDireitoMm: 2700));
+            string pendente = new LoteDoTipo(r, Principais(r)).Pendente;
+            Assert.StartsWith("Baixa o forro ", r.Classificacao(Origem(r, "Chuveiro 1")).Motivo);
+            Assert.Matches(@"\nO forro baixa em 1 reserva: \d+ mm em Chuveiro 1\.\n", pendente);
+            Assert.Matches(@"\nPelo pé-direito informado, o forro não lido baixaria em 2 reservas: \d+ mm em Chuveiro [23], o maior\. Meça antes\.\n", pendente);
+        }
+
+        /// <summary>A pergunta é a última tela antes de gravar. A leitura que falta não rebaixa a classe, e por isso não está na conta.</summary>
+        [Fact]
+        public void AConfirmacaoComecaPelaLeituraQueFalta()
+        {
+            string Pendente(ResultadoDaAnalise r) => new LoteDoTipo(r, Principais(r)).Pendente;
+            Assert.StartsWith("Leitura incompleta em Tipo 2. Há pendências de leitura. Confira a laje, a estrutura e a arquitetura " +
+                "antes de liberar os shafts.\n1 a conferir",
+                Pendente(QuadroDeShaftsTests.SemVigasSoNoDesvio()));
+
+            var p = Pedido(QuadroDeShaftsTests.SemEstruturaNoPrimeiro(QuadroDeShaftsTests.Retas()));
+            var pendente = Planejar(new PedidoPorAparelho(p.Caminho, p.Clicados, p.LarguraMm, p.ProfundidadeMm, p.TubosDeEsgoto,
+                p.TubosDePluvial, p.Existentes, p.PontosDoUsuario, p.Alturas, Pendencias, Avisos));
+            Assert.StartsWith("Leitura incompleta em Primeiro. Há pendências de leitura. Confira a laje, a estrutura e a arquitetura " +
+                "antes de liberar os shafts.\n3 só pedem o furo.\n", Pendente(pendente));
+            Assert.StartsWith("3 só pedem o furo.\n", Pendente(Planejar(Pedido(QuadroDeShaftsTests.Retas()))));
         }
 
         [Fact]

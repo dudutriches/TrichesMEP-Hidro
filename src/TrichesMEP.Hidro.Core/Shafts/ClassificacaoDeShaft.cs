@@ -8,6 +8,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
     public sealed class ClassificacaoDeShaft
     {
         private readonly IReadOnlyList<FatoDoShaft> _fatos;
+        // O que decidiu a classe. Nulo no pronto.
+        private readonly FatoDoShaft _pior;
         private readonly string _nota;
 
         /// <param name="fatos">Todos os do lugar, em qualquer ordem.</param>
@@ -21,6 +23,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             // A leitura incompleta não rebaixa o lugar que já tem o que fazer, mas nenhum sai pronto com ela.
             Classe = Maior(todos.Where(f => !f.DeTodos || f.Classe <= ClasseDeShaft.SoPedirOFuro));
             if (Classe == ClasseDeShaft.Pronto) Classe = Maior(todos);
+            _pior = Classe == ClasseDeShaft.Pronto ? null : todos.Where(f => f.Classe == Classe).OrderBy(f => f.Motivo).First();
             _fatos = todos.OrderBy(Lembrete).ThenByDescending(f => f.Classe).ThenBy(f => f.Motivo).ToList();
             QuemResolve = string.Join(" e ", _fatos.Where(f => f.Classe == Classe && f.Quem != null).Select(f => f.Quem).Distinct());
         }
@@ -33,9 +36,18 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>A classe e, quando o projeto que muda é de outro, de quem ele é.</summary>
         public string Titulo => TituloDe(Classe, QuemResolve);
         /// <summary>O pior fato, o que fazer e quantos outros há.</summary>
-        public string Motivo => Pior == null ? SemFato : Frase(Pior) + EMais;
+        public string Motivo => _pior == null ? SemFato : Frase(_pior) + EMais;
         /// <summary>O mesmo, sem o que fazer: cabe na lista.</summary>
-        internal string Fato => Pior == null ? SemFato : Texto(Pior) + EMais;
+        internal string Fato => _pior == null ? SemFato : Texto(_pior) + EMais;
+        /// <summary>Os andares sem leitura que o pior fato não diz. Nulo sem nenhum.</summary>
+        internal string Leitura
+        {
+            get
+            {
+                var andares = _fatos.Select(f => f.Andar).Where(a => a != null && a != _pior?.Andar).Distinct().ToList();
+                return andares.Count == 0 ? null : $"leitura incompleta em {TextoDaDescida.Lista(andares)}.";
+            }
+        }
         /// <summary>Todos os fatos, do pior para o mais leve, um por linha.</summary>
         public string Detalhes => string.Join(Environment.NewLine, _fatos.Select(f =>
             (Lembrete(f) ? "Lembrete" : TituloDe(f.Classe, f.Quem)) + " · " + Frase(f) + (f.Detalhe == null ? "" : " " + f.Detalhe))
@@ -65,14 +77,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         private const string SemFato = "Nenhuma interferência identificada nas verificações realizadas.";
 
-        private FatoDoShaft Pior => _fatos.FirstOrDefault(f => !Lembrete(f));
-
-        // Dois fatos do mesmo assunto contam uma vez. O que vale para todos fica só nos detalhes.
-        private string EMais => _fatos.Where(f => !f.DeTodos && f.Motivo != Pior.Motivo).Select(f => f.Motivo).Distinct().Count() is int n and > 0
+        // Dois fatos do mesmo assunto contam uma vez.
+        private string EMais => _fatos.Where(f => !Lembrete(f) && f.Motivo != _pior.Motivo).Select(f => f.Motivo).Distinct().Count() is int n and > 0
             ? $" E mais {n}." : "";
 
-        // O que não decidiu a classe do lugar.
-        private bool Lembrete(FatoDoShaft fato) => fato.Classe == ClasseDeShaft.Pronto || fato.Classe > Classe;
+        // O que vale para todos fica só nos detalhes, menos quando foi ele que decidiu a classe.
+        private bool Lembrete(FatoDoShaft fato) => _pior == null || fato.Classe == ClasseDeShaft.Pronto ||
+            fato.DeTodos && fato.Motivo != _pior.Motivo;
 
         private static ClasseDeShaft Maior(IEnumerable<FatoDoShaft> fatos) => fatos.Select(f => f.Classe).DefaultIfEmpty().Max();
 
@@ -98,7 +109,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>A leitura que falta só no caminho deste lugar passa a contar como fato dele.</summary>
         internal ClassificacaoDeShaft ComLeituraPropria(ISet<string> andares) => !AndaresSemLeitura.Any(andares.Contains) ? this
             : new ClassificacaoDeShaft(Nome, _fatos.Select(f => f.Motivo == MotivoDoFato.LeituraIncompleta && andares.Contains(f.Andar)
-                ? new FatoDoShaft(MotivoDoFato.LeituraDoLugar, f.Texto, f.Acao, f.Detalhe) : f), _nota, Alternativa);
+                ? new FatoDoShaft(MotivoDoFato.LeituraDoLugar, f.Texto, f.Acao, f.Detalhe, f.Andar) : f), _nota, Alternativa);
 
         internal static bool Principal(LocalAnalisado l) => l.Lugar != null && !l.Lugar.SegundaLinha && !l.Local.DoUsuario;
     }
