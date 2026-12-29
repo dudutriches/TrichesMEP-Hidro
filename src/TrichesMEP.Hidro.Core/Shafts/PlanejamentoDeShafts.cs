@@ -200,13 +200,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private sealed class Combinacao
         {
             internal readonly List<OpcaoDeTransicao> Escolhas = new List<OpcaoDeTransicao>();
-            internal readonly int SemOpcao, Conflitos, Alertas, Antecipadas;
+            internal readonly int SemOpcao, Conflitos, Alertas, Rebaixadas, Antecipadas;
             internal readonly double Rebaixo, Percurso;
 
-            /// <summary>A ordem do plano, do que pesa mais ao que pesa menos. A prumada segue reta enquanto pode: o desvio antes da
-            /// parada só vence pelo atendimento, pela montagem, pelo maior rebaixo ou pelos avisos, e não por um percurso menor.</summary>
-            internal (int, int, double, int, int, double, int) Ordem =>
-                (SemOpcao, Conflitos, Rebaixo, Alertas, Antecipadas, Medida.SemRuido(Percurso), Escolhas.Count);
+            /// <summary>A ordem do plano, do que pesa mais ao que pesa menos. O maior rebaixo conta de 10 em 10 mm: poucos milímetros não
+            /// valem um aviso a mais. O forro que serve fica como está, mesmo quando outra reserva já baixa o dela. Depois disso a
+            /// prumada segue reta enquanto pode, e percurso menor não antecipa o desvio.</summary>
+            internal (int, int, double, int, int, int, double, int) Ordem => (SemOpcao, Conflitos,
+                Math.Ceiling(Medida.SemRuido(Rebaixo) / 10), Alertas, Rebaixadas, Antecipadas, Medida.SemRuido(Percurso), Escolhas.Count);
             internal int Origens => SemOpcao + Escolhas.Sum(o => o.Origens.Count);
 
             internal static Combinacao De(IEnumerable<OpcaoDeTransicao> escolhas, int origens)
@@ -224,6 +225,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 Conflitos = anterior.Conflitos + (opcao?.Simulacao.ComConflito == true ? 1 : 0);
                 Rebaixo = Math.Max(anterior.Rebaixo, opcao?.RebaixoMm ?? 0);
                 Alertas = anterior.Alertas + (opcao?.Alertas ?? 0);
+                Rebaixadas = anterior.Rebaixadas + (opcao?.RebaixoMm > 0 ? 1 : 0);
                 Percurso = anterior.Percurso + (opcao?.PercursoMm ?? 0);
                 Antecipadas = anterior.Antecipadas + (opcao?.Antecipada == true ? 1 : 0);
                 if (opcao != null) Escolhas.Add(opcao);

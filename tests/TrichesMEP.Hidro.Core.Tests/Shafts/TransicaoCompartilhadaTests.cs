@@ -422,7 +422,38 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Same(naParada, PlanejamentoDeShafts.Escolher(new[] { origem }, new[] { antes, naParada }, default).Para(origem));
         }
 
-        /// <summary>O rebaixo do plano é o maior de todos. Quando a última origem o impõe, evitar rebaixo menor nas outras com
+        /// <summary>O maior rebaixo do plano conta de 10 em 10 mm: quatro milímetros a menos não tiram a prumada da reta.</summary>
+        [Theory]
+        [InlineData(-45, -41, false)]
+        [InlineData(-45, -39, true)]
+        [InlineData(-4, 0, true)]
+        public void PoucosMilimetrosDeForroNaoAntecipamODesvio(double sobraNaParada, double sobraAntes, bool antecipa)
+        {
+            var origem = Origem(1, 600);
+            var naParada = Opcao(origem, 1, 600, 900, sobraNaParada);
+            var antes = Opcao(origem, 0, 600, 300, sobraAntes);
+            Assert.Same(antecipa ? antes : naParada,
+                PlanejamentoDeShafts.Escolher(new[] { origem }, new[] { naParada, antes }, default).Para(origem));
+        }
+
+        /// <summary>A outra origem impõe 45 mm. Baixar 20 mm no lugar desta não aumentaria o maior rebaixo, e mesmo assim o forro dela
+        /// fica como está: é ele que decide antes da reta e do percurso. Com rebaixo nos dois lugares, vale a reta.</summary>
+        [Theory]
+        [InlineData(-20, 20, true)]
+        [InlineData(-20, -10, false)]
+        [InlineData(20, 20, false)]
+        public void OForroQueServeFicaComoEstaMesmoQueOutraReservaBaixeODela(double sobraNaParada, double sobraAntes, bool antecipa)
+        {
+            var a = Origem(1, 600);
+            var b = Origem(2, 1550);
+            var naParada = Opcao(a, 1, 600, 900, sobraNaParada);
+            var antes = Opcao(a, 0, 600, 300, sobraAntes);
+            var plano = PlanejamentoDeShafts.Escolher(new[] { a, b }, new[] { naParada, antes, Opcao(b, 1, 1550, 900, -45) }, default);
+            Assert.Equal(2, plano.Escolhidas.Count);
+            Assert.Same(antecipa ? antes : naParada, plano.Para(a));
+        }
+
+        /// <summary>O rebaixo do plano é o maior de todos. Quando a última origem o impõe, baixar menos no lugar das outras com
         /// percurso maior perde o sentido, e a busca limitada já largou a escolha curta.</summary>
         [Fact]
         public void AEscolhaDescartadaCedoVoltaQuandoMelhoraOConjunto()
@@ -430,7 +461,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             var a = Origem(1, 600);
             var b = Origem(2, 1550);
             var curta = Opcao(a, 1, 600, 1800, -20);
-            var opcoes = Enumerable.Range(0, 120).Select(i => Opcao(a, 1, 600, 900 - i, 20)).Append(curta)
+            var opcoes = Enumerable.Range(0, 120).Select(i => Opcao(a, 1, 600, 900 - i, -10)).Append(curta)
                 .Concat(Enumerable.Range(0, 130).Select(i => Opcao(b, 1, 1550, 900 - i, -45))).ToList();
             var plano = PlanejamentoDeShafts.Escolher(new[] { a, b }, opcoes, default);
             Assert.Equal(2, plano.Escolhidas.Count);
@@ -456,7 +487,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.NotEmpty(parcial.Pendencias);
         }
 
-        /// <summary>O forro já baixa por causa da inserida, e o caminho curto não o baixa mais. São mais combinações longas do que a
+        /// <summary>Todo caminho pede rebaixo, e o curto não passa do que a inserida já impõe. São mais combinações longas do que a
         /// busca guarda: se a inserida só entrasse na conta no fim, as curtas já teriam saído.</summary>
         [Fact]
         public void ORebaixoDaReservaInseridaContaDesdeOInicioDaBusca()
@@ -465,7 +496,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             var inserida = Opcao(origens[0], 1, 600, 900, -60, "SH-01");
             OpcaoDeTransicao A(int origem, double y, double sobra) => Opcao(origens[origem], 1, origens[origem].Local.Centro.X, y, sobra);
             var curtas = new[] { A(1, 1990, -40), A(2, 1990, -40) };
-            var longas = Enumerable.Range(0, 11).SelectMany(i => new[] { A(1, 900 - 20 * i, 10), A(2, 900 - 20 * i, 10) });
+            var longas = Enumerable.Range(0, 11).SelectMany(i => new[] { A(1, 900 - 20 * i, -10), A(2, 900 - 20 * i, -10) });
             var plano = PlanejamentoDeShafts.Escolher(origens, longas.Concat(curtas).Append(inserida).ToList(), default);
             Assert.Same(inserida, plano.Para(origens[0]));
             Assert.Same(curtas[0], plano.Para(origens[1]));
