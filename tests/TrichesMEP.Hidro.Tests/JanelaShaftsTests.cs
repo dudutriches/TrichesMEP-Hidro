@@ -1316,20 +1316,22 @@ namespace TrichesMEP.Hidro.Tests
             Assert.True(janela.Botao(Levar).IsEnabled);
         });
 
-        private static (LocalAnalisado, PrumadaDeEntrada[]) DesvioDoTipo2(double quedaMm)
+        private static (LocalAnalisado, PrumadaDeEntrada[]) DesvioDoTipo2(double quedaMm, params TuboDaDescida[] semRota)
         {
             var chegada = Lugar("Parede 2", xMm: 3000);
             var tubo = new TuboDaDescida(RedeDaPrumada.Esgoto, 100, 101.6, chegada.Centro);
             var caminho = new CaminhoDaDescida(Caminho.Pavimentos[0], Caminho.Pavimentos.Skip(1).ToList(),
                 Caminho.Saida, Caminho.AreasSemTubo);
             var descida = new DescidaReta(caminho, SituacaoDaDescida.ChegaAoFim, 3, null, null,
-                Array.Empty<ObstaculoDaDescida>(), new[] { tubo }, 0, Array.Empty<TuboPedido>(), 121.6);
+                Array.Empty<ObstaculoDaDescida>(), semRota.Prepend(tubo).ToArray(), 0, Array.Empty<TuboPedido>(), 121.6);
             var entrada = new PrumadaDeEntrada("Chuveiro 1", tubo.Rede, new Ponto(0, 0, 0), tubo.DnMm, tubo.ExternoMm, 1);
             var rota = new Rota(new[] { new Ponto(0, 0, 2800), new Ponto(3000, 0, 2800 - quedaMm) },
                 3000, 150, Array.Empty<string>(), Array.Empty<string>());
             var local = new LocalAnalisado(chegada, Viavel("Parede 2").Verificacao, new[] { rota }, null,
                 Array.Empty<string>(), 1, descida);
-            return (local, new[] { entrada });
+            // Na partida, eles vêm 1,5 m antes do lugar em que descem.
+            return (local, semRota.Select(t => new PrumadaDeEntrada("Sem rota", t.Rede, new Ponto(t.Centro.X - 1500, t.Centro.Y, 0),
+                t.DnMm, t.ExternoMm, null)).Prepend(entrada).ToArray());
         }
 
         [Fact]
@@ -1381,6 +1383,32 @@ namespace TrichesMEP.Hidro.Tests
             Assert.True(camera.Width < antes);
             janela.Clicar("Restaurar");
             Assert.Equal(direcao, camera.LookDirection);
+        });
+
+        /// <summary>O pluvial no caminho sai com o nome na sugestão e com a cor do aviso no desenho.</summary>
+        [Fact]
+        public void PluvialNoCaminhoDoDesvioSaiNaSugestaoENaPrevia3D() => NaTorre(janela =>
+        {
+            PorAparelho(janela);
+            var origem = DoTipo(1, 3);
+            var (desvio, entradas) = DesvioDoTipo2(30, new TuboDaDescida(RedeDaPrumada.Pluvial, 100, 101.6, new Ponto(3112, 0, 0)));
+            var opcao = new OpcaoDeTransicao(new[] { origem }, 0, desvio, entradas, 80);
+            var resultado = Resultado(new[] { origem });
+            var plano = PlanejamentoDeShafts.Escolher(resultado.Locais, new[] { opcao }, default);
+            typeof(ResultadoDaAnalise).GetProperty(nameof(ResultadoDaAnalise.Plano)).SetValue(resultado, plano);
+            janela.Mostrar(resultado);
+            janela.Selecionar(janela.Lista, 0);
+            const string tubo = "pluvial do próprio shaft, na partida";
+            Assert.Contains($"O desvio passa pelo lugar do {tubo}. Troque a ordem dos tubos no shaft ou confira em corte.", janela.Texto);
+
+            var abrir = janela.Controle<Expander>("Ver desvios em 3D");
+            abrir.IsExpanded = true;
+            janela.Atualizar();
+            Assert.Contains($"No caminho: {tubo}. Confira em corte.", janela.Texto);
+            var cores = Assert.IsType<Model3DGroup>(Assert.IsType<ModelVisual3D>(Assert.Single(Janela.Todos<Viewport3D>(abrir)).Children[0])
+                .Content).Children.OfType<GeometryModel3D>().Select(m => Assert.IsType<DiffuseMaterial>(m.Material).Brush).ToList();
+            Assert.Equal(2, cores.Count);
+            Assert.Equal(System.Windows.Media.Brushes.SaddleBrown, cores[1]);
         });
 
         [Fact]

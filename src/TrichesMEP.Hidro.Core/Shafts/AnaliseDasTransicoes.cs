@@ -57,7 +57,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 tipo.Comparar = (avanco, token) => new RefinamentoDeShafts(tipo, avisos, diretas,
                     pedido.Alturas.PeDireitoMm, curvaMm, rodada, revisao, avanco, token);
             }
-            tipo.Plano = new PlanoDeTransicoes(restantes, montadas, notasDoPlano, diretas, rodada.Causas);
+            tipo.Plano = new PlanoDeTransicoes(restantes, montadas, notasDoPlano, diretas, rodada.Causas, emEtapas);
             progresso?.Report(1);
             return tipo;
         }

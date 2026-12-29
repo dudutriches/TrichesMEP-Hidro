@@ -4,6 +4,10 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 ## [Não lançado]
 
+### Adicionado
+
+- Em **Planejar transições do pavimento**, a janela avisa quando o desvio passa pelo lugar do pluvial ou da ventilação, do próprio shaft ou do vizinho. O plano inicial dá a quantidade. Depois de **Refinar soluções**, a sugestão diz qual é o tubo, de quem é e o que fazer. **Ver desvios em 3D** e a planta mostram esse tubo na cor de aviso. O aviso não muda as propostas nem a ordem delas. Antes, nada avisava.
+
 ### Alterado
 
 - Em **Planejar transições do pavimento**, a prumada desce reta até onde para antes de contar o percurso. Um desvio antecipado só vence quando atende mais origens ou reduz alertas de montagem, rebaixo ou avisos. O percurso somado pode crescer. Antes, um percurso menor bastava para desviar a prumada em um pavimento de cima.

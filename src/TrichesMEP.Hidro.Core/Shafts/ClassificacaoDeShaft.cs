@@ -39,6 +39,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal ClassificacaoDeShaft ComAlternativa(string texto) =>
             new ClassificacaoDeShaft(Nome, Classe, Motivo, Detalhes, texto);
 
+        internal ClassificacaoDeShaft ComDetalhe(string texto) => texto == null ? this : new ClassificacaoDeShaft(Nome, Classe, Motivo,
+            Detalhes.Length == 0 ? texto : Detalhes + Environment.NewLine + texto, Alternativa);
+
         internal static bool Principal(LocalAnalisado l) => l.Lugar != null && !l.Lugar.SegundaLinha && !l.Local.DoUsuario;
 
         internal static ClassificacaoDeShaft SemTransicao(LocalAnalisado linha, bool conferido, string[] contatos,

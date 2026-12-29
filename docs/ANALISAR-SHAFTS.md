@@ -137,6 +137,15 @@ Em **Planejar transições do pavimento**, a comparação, a descrição e o tot
 
 O volume considera o diâmetro externo e as curvas são aproximadas por segmentos. Se não couber uma curva, a vista mantém os vértices teóricos e avisa. Não aprove a montagem com esse aviso sem conferir as conexões. Verifique as peças de catálogo, bolsas, abraçadeiras, inclinações e interferências das curvas com os sólidos reais em corte. Pluvial e ventilação ocupam espaço na reserva e ficam fora das rotas horizontais simuladas. A prévia não cria tubos nem conexões no modelo.
 
+### Desvio no lugar do pluvial ou da ventilação
+
+O estudo não traça o pluvial nem a ventilação, mas sabe onde eles sobem e descem no shaft de origem e no novo. Quando um desvio de esgoto passa por esse lugar em planta, a janela avisa. O plano inicial dá só a quantidade de desvios. Depois de **Refinar soluções**, cada sugestão diz qual é o tubo e de quem ele é, por exemplo, **pluvial do próprio shaft, na partida** ou **ventilação do shaft de Chuveiro 2, na chegada**.
+
+- Troque a ordem dos tubos no shaft para tirar o pluvial ou a ventilação da frente do esgoto.
+- Se a ordem não puder mudar, confira em corte. O desvio pode caber por baixo ou por cima do outro tubo.
+
+**Ver desvios em 3D** e a planta do pavimento da transição mostram o tubo atingido na cor de aviso. No 3D, a altura dele é só a do desenho. A planta mostra os tubos do próprio shaft; os do shaft vizinho saem no texto e no 3D. A conferência é em planta, com o diâmetro das bolsas do desvio, e não muda as propostas nem a ordem delas.
+
 ### Compartilhar uma transição
 
 Em **Estudar um shaft comum**, a janela lista as posições principais do mesmo estudo que param no mesmo pavimento, com prioridade para a mesma barreira e depois para as mais próximas. Cada par de origens deve estar a até 4 m entre centros, sem sobrepor as reservas de origem nem repetir aparelhos. Esse raio limita a busca. Só entram linhas com todos os tubos e pelo menos uma rede com rota. Sem marcar outra origem, o comando leva apenas a linha selecionada. A escolha é independente das marcas de inserção e se desfaz ao trocar de linha.

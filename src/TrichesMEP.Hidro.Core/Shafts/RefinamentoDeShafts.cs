@@ -255,7 +255,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             ConferirSelecao(previa);
             return previa.Locais.Where(ClassificacaoDeShaft.Principal)
-                .Select(l => Classificacao(l, previa.Plano)).ToList().AsReadOnly();
+                .Select(l => previa.Plano.Para(l) is OpcaoDeTransicao opcao
+                    ? Classificacao(l, previa.Plano).ComDetalhe(TuboNoCaminho.Aviso(previa.Plano.NoCaminho(opcao)))
+                    : Classificacao(l, previa.Plano)).ToList().AsReadOnly();
         }
 
         private void ConferirSelecao(ResultadoDaAnalise previa)

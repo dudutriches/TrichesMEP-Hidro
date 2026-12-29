@@ -12,7 +12,7 @@ using TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria;
 namespace TrichesMEP.Hidro.Revit.Shafts
 {
     /// <summary>O local escolhido na lista, desenhado na planta ativa: o shaft, a rota do trecho 1 cheia, a do trecho 2 tracejada e os
-    /// tubos que descem, em círculo, com a ventilação só no contorno. O reprovado sai só com o shaft, em cinza. Mostrar, ocultar e
+    /// tubos que descem, em círculo, com a ventilação só no contorno. O pluvial e a ventilação no caminho do desvio saem na cor de aviso. O reprovado sai só com o shaft, em cinza. Mostrar, ocultar e
     /// descartar rodam no contexto da API; o Revit desenha em outra hora, às vezes em outra thread, o último quadro publicado.</summary>
     internal sealed class PreviaShafts : ServidorDaPrevia
     {
@@ -91,7 +91,8 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             var origem = new XYZ(centro.X / Medida.MmPorPe, centro.Y / Medida.MmPorPe, CotaDoCorte(planta) ?? 0);
             return new Quadro(planta.Id, origem, Faixa(shaft), naPlanta.Preenchidos.Select(tubo => Faixa(Borda(tubo))).ToArray(),
                 naPlanta.Tubos.Select(Borda).Prepend(shaft).SelectMany(borda => Trechos(borda.Append(borda[0]).ToList())).ToList(),
-                rotas, local.Viavel);
+                rotas, local.Viavel, naPlanta.Atingidos.Select(tubo => Borda(tubo)
+                    .Select(p => p + XYZ.BasisZ * DoShaftAoTuboPes).ToArray()).ToArray()); // por cima dos outros
         }
 
         private static IEnumerable<(XYZ, XYZ)> Trechos(IReadOnlyList<XYZ> pontos) =>
@@ -164,16 +165,21 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             private readonly XYZ[][] _tubos;
             private readonly IReadOnlyList<(XYZ De, XYZ Ate)> _contornos, _rotas;
             private readonly bool _viavel;
+            private readonly XYZ[][] _atingidos;
+            private readonly IReadOnlyList<(XYZ De, XYZ Ate)> _doAviso;
 
             /// <param name="shaft">A faixa dele, como as dos <paramref name="tubos"/>.</param>
             /// <param name="tubos">Só os preenchidos.</param>
             /// <param name="contornos">O do shaft e o de cada tubo.</param>
+            /// <param name="atingidos">As bordas dos tubos no caminho do desvio.</param>
             internal Quadro(ElementId vista, XYZ origem, XYZ[] shaft, XYZ[][] tubos, IReadOnlyList<(XYZ, XYZ)> contornos,
-                IReadOnlyList<(XYZ, XYZ)> rotas, bool viavel)
+                IReadOnlyList<(XYZ, XYZ)> rotas, bool viavel, XYZ[][] atingidos)
             {
                 Vista = vista; _transformacao = Transform.CreateTranslation(origem);
                 _shaft = shaft; _tubos = tubos; _contornos = contornos; _rotas = rotas; _viavel = viavel;
-                List<XYZ> pontos = contornos.Concat(rotas).SelectMany(linha => new[] { linha.Item1, linha.Item2 }).ToList();
+                _atingidos = atingidos.Select(Faixa).ToArray();
+                _doAviso = atingidos.SelectMany(borda => Trechos(borda.Append(borda[0]).ToList())).ToList();
+                List<XYZ> pontos = contornos.Concat(rotas).Concat(_doAviso).SelectMany(linha => new[] { linha.Item1, linha.Item2 }).ToList();
                 var folga = new XYZ(0, 0, MeiaAlturaDaCaixaPes);
                 Minimo = origem + new XYZ(pontos.Min(p => p.X), pontos.Min(p => p.Y), 0) - folga;
                 Maximo = origem + new XYZ(pontos.Max(p => p.X), pontos.Max(p => p.Y), 0) + folga;
@@ -183,24 +189,32 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             {
                 using (ColorWithTransparency doShaft = CorDoShaft(165))
                     LoteDaPrevia.EnviarFaixas(_transformacao, new[] { _shaft }, doShaft);
-                if (_tubos.Length == 0) return;
-                using (ColorWithTransparency doTubo = CorDoShaft(65))
-                    LoteDaPrevia.EnviarFaixas(_transformacao, _tubos, doTubo);
+                if (_tubos.Length > 0)
+                    using (ColorWithTransparency doTubo = CorDoShaft(65))
+                        LoteDaPrevia.EnviarFaixas(_transformacao, _tubos, doTubo);
+                if (_atingidos.Length > 0)
+                    using (ColorWithTransparency doAviso = CorDoAviso(65))
+                        LoteDaPrevia.EnviarFaixas(_transformacao, _atingidos, doAviso);
             }
 
             internal void DesenharLinhas()
             {
                 using (ColorWithTransparency doShaft = CorDoShaft(0))
+                using (ColorWithTransparency doAviso = CorDoAviso(0))
                 using (var daRota = new ColorWithTransparency(24, 105, 230, 0))
                 {
                     Enviar(_contornos, doShaft);
                     Enviar(_rotas, daRota);
+                    Enviar(_doAviso, doAviso);
                 }
             }
 
             // A cor não é o único sinal: o motivo do reprovado está na janela.
             private ColorWithTransparency CorDoShaft(uint transparencia) => _viavel
                 ? new ColorWithTransparency(0, 150, 70, transparencia) : new ColorWithTransparency(120, 120, 120, transparencia);
+
+            // A mesma dos avisos da janela, que dizem o nome do tubo.
+            private static ColorWithTransparency CorDoAviso(uint transparencia) => new ColorWithTransparency(139, 69, 19, transparencia);
 
             private void Enviar(IReadOnlyList<(XYZ De, XYZ Ate)> linhas, ColorWithTransparency cor)
             {

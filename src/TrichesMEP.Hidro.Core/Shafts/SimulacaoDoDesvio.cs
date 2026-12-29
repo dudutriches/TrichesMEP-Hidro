@@ -9,8 +9,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
     /// <summary>Estudo dos volumes entre os níveis do pavimento, sem criar tubulações no modelo.</summary>
     public sealed class SimulacaoDoDesvio
     {
-        private SimulacaoDoDesvio(List<EixoDoDesvio> eixos, List<string> avisos, bool interferencia = false)
+        private readonly Lazy<IReadOnlyList<TuboNoCaminho>> _noCaminho;
+
+        private SimulacaoDoDesvio(List<EixoDoDesvio> eixos, List<string> avisos, IReadOnlyList<PrumadaDeEntrada> prumadas,
+            DescidaReta descida, bool interferencia = false)
         {
+            _noCaminho = new Lazy<IReadOnlyList<TuboNoCaminho>>(() => eixos.Count == 0 ? Array.Empty<TuboNoCaminho>()
+                : TuboNoCaminho.De(eixos, prumadas, descida.Tubos, null).ToList().AsReadOnly());
             Eixos = eixos.AsReadOnly();
             Avisos = avisos.AsReadOnly();
             TemInterferenciaInterna = interferencia;
@@ -28,6 +33,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public bool ComConflito => Avisos.Count > 0;
         public bool TemInterferenciaInterna { get; }
         public string Resumo { get; }
+        /// <summary>O pluvial e a ventilação do próprio shaft por cujo lugar o desvio passa em planta. Fica fora de <see cref="Avisos"/>
+        /// para não mudar a escolha das propostas.</summary>
+        public IReadOnlyList<TuboNoCaminho> NoCaminho => _noCaminho.Value;
+        /// <summary>Quais são esses tubos e o que fazer. Nulo sem nenhum.</summary>
+        public string AvisoDoCaminho => TuboNoCaminho.Aviso(NoCaminho);
 
         public static SimulacaoDoDesvio De(LocalAnalisado local, IReadOnlyList<PrumadaDeEntrada> prumadas,
             double descidaDaCurvaMm = AnaliseDeShafts.DescidaPadraoMm) =>
@@ -61,7 +71,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 tubos.Count != entradas.Count)
             {
                 avisos.Add("Confira as prumadas, as rotas e a posição dos tubos de descida.");
-                return new SimulacaoDoDesvio(eixos, avisos);
+                return new SimulacaoDoDesvio(eixos, avisos, prumadas, null);
             }
             bool interferencia = false;
             for (int i = 0; i < entradas.Count; i++)
@@ -87,7 +97,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     }
                 eixos.Add(eixo);
             }
-            return new SimulacaoDoDesvio(eixos, avisos, interferencia);
+            return new SimulacaoDoDesvio(eixos, avisos, prumadas, local.Descida, interferencia);
         }
 
         /// <summary>Compara apenas os volumes de dois desvios independentes. Veja também os avisos de cada um.</summary>

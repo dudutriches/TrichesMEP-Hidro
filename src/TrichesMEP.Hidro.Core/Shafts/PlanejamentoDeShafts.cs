@@ -11,8 +11,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
     {
         internal PlanoDeTransicoes(IReadOnlyList<LocalAnalisado> origens, IEnumerable<OpcaoDeTransicao> escolhidas,
             IEnumerable<string> avisos, int diretas = 0,
-            IReadOnlyDictionary<(LocalAnalisado, int), (string Andar, string Causa)> causas = null)
+            IReadOnlyDictionary<(LocalAnalisado, int), (string Andar, string Causa)> causas = null, bool inicial = false)
         {
+            _inicial = inicial;
             Causas = causas ?? new Dictionary<(LocalAnalisado, int), (string, string)>();
             Escolhidas = escolhidas.ToList().AsReadOnly();
             var faltam = origens.Where(o => Para(o) == null).ToList();
@@ -25,6 +26,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 $"Sem combinação até a saída para {TextoDaDescida.Lista(g)}.{(g.Key.Length == 0 ? "" : " " + g.Key)}"));
             if (comConflito > 0)
                 pendencias.Add($"Confira a montagem 3D em {comConflito} das reservas propostas. Veja os avisos de cada origem.");
+            int passam = Escolhidas.Count(o => NoCaminho(o).Count > 0);
+            if (passam > 0)
+                pendencias.Add($"{(passam == 1 ? "1 desvio passa" : $"{passam} desvios passam")} pelo lugar do pluvial ou da ventilação. " +
+                    (inicial ? "Use Refinar soluções para ver quais tubos." : "Veja quais tubos em cada sugestão."));
             Pendencias = pendencias.AsReadOnly();
             int antecipadas = Escolhidas.Count(o => o.Antecipada);
             string reservas = Escolhidas.Count == 1 ? "1 reserva de transição" : $"{Escolhidas.Count} reservas de transição";
@@ -41,6 +46,17 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public IReadOnlyList<OpcaoDeTransicao> Escolhidas { get; }
         public string Resumo { get; }
         public IReadOnlyList<string> Pendencias { get; }
+        private readonly bool _inicial;
+
+        /// <summary>O pluvial e a ventilação, do próprio shaft e dos outros desvios do andar, por cujo lugar este passa em planta. As
+        /// descidas retas e as que passam a caminho de outro andar o plano já evita.</summary>
+        public IReadOnlyList<TuboNoCaminho> NoCaminho(OpcaoDeTransicao opcao) => opcao.Simulacao.NoCaminho
+            .Concat(Escolhidas.Where(o => o != opcao && o.Indice == opcao.Indice).SelectMany(o => TuboNoCaminho.De(
+                opcao.Simulacao.Eixos, o.Prumadas, o.Local.Descida.Tubos, AlteracaoDeShafts.Nomes(o)))).ToList().AsReadOnly();
+
+        /// <summary>Quais são esses tubos e o que fazer. Nulo sem nenhum e no plano inicial, que só dá a contagem.</summary>
+        public string AvisoDoCaminho(OpcaoDeTransicao opcao) => _inicial ? null : TuboNoCaminho.Aviso(NoCaminho(opcao));
+
         internal IReadOnlyDictionary<(LocalAnalisado, int), (string Andar, string Causa)> Causas { get; }
         /// <summary>De cada andar por que a origem poderia sair, de cima para baixo. Vazia quando nada foi registrado.</summary>
         internal string CausaDe(LocalAnalisado origem) => string.Join(" ", DosAndares(origem).GroupBy(c => c.Causa, c => c.Andar)
