@@ -117,25 +117,36 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             }
         }
 
-        /// <summary>Prédios em que a rota mais curta até duas reservas não serve às duas, ou em que os tubos de uma se cruzam nela. O plano
-        /// saiu limpo: com tudo no modelo e nada mudado, sai limpo de novo, com a mesma classe ou melhor.</summary>
+        /// <summary>Prédios que já acusaram algum erro depois de inserir: rotas que se cruzavam até as reservas, tubos que se cruzavam numa
+        /// delas, origem que perdia a proposta e classe que piorava. Nada mudou no projeto, e nada pode piorar, seja o que for que o projetista
+        /// inseriu até ali.</summary>
         [Theory]
         [InlineData(24)]
+        [InlineData(30)]
+        [InlineData(58)]
         [InlineData(62)]
         [InlineData(91)]
+        [InlineData(101)]
         [InlineData(152)]
         [InlineData(184)]
-        public void OPlanoLimpoContinuaLimpoDepoisDeInserido(int semente)
+        [InlineData(250)]
+        [InlineData(255)]
+        public void EmCadaEstadoDoModeloOPlanoContinuaTaoBomQuantoOInserido(int semente)
         {
             var r = PredioAnalisado.Com(semente);
-            foreach (var primeira in new[] { r.Plano, r.Refinado })
+            foreach (var (etapa, primeira) in new[] { ("plano", r.Plano), ("refinado", r.Refinado) })
             {
-                var (noTipo, reservas) = Inserir(primeira);
-                var segunda = Planejar(r.Predio, noTipo, reservas);
-                var (refinada, estudo) = NaCena(r.Predio, () => Refinar(segunda));
-                SemAchados(r.Predio, ConferenteDoDesvio.Conferir(r.Predio, segunda, null)
-                    .Concat(ConferenteDoDesvio.Conferir(r.Predio, refinada, estudo?.SemMontagem))
-                    .Concat(ConferenteDaClasse.Pioraram(r.Plano, segunda)).Concat(ConferenteDaClasse.Pioraram(r.Refinado, refinada)));
+                var (todos, reservas) = Inserir(primeira);
+                foreach (var (estado, noTipo, inseridas) in Estados(todos, reservas))
+                {
+                    var segunda = Planejar(r.Predio, noTipo, inseridas);
+                    var (refinada, estudo) = NaCena(r.Predio, () => Refinar(segunda));
+                    var achados = new[] { (segunda, null), (refinada, estudo?.SemMontagem) }.SelectMany(x =>
+                        Esquecidos(r.Predio, primeira, r.Predio, x.Item1, noTipo, inseridas)
+                            .Concat(ConferenteDoDesvio.Conferir(r.Predio, x.Item1, x.Item2)))
+                        .Concat(ConferenteDaClasse.Pioraram(r.Plano, segunda)).Concat(ConferenteDaClasse.Pioraram(r.Refinado, refinada));
+                    SemAchados(r.Predio, achados.Select(a => $"{etapa} {estado}: {a}"));
+                }
             }
         }
     }

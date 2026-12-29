@@ -29,12 +29,26 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         internal static (ShaftExistente[] NoTipo, (int Nivel, ShaftExistente Shaft)[] Reservas) Inserir(ResultadoDaAnalise r)
         {
             var linhas = ConferenteDoTipo.Principais(r).Where(l => l.Descida.Vencidos > 0).ToArray();
-            return (ShaftsInseridosTests.Inserir(r, linhas).Select(s => ShaftsInseridosTests.NoModelo(s)).ToArray(),
+            return (ShaftsInseridosTests.Inserir(r, linhas).Select(s => ShaftsInseridosTests.NoModelo(s, nivelMm: s.Identidade.NivelMm)).ToArray(),
                 r.Plano.Escolhidas.Select((o, i) => ReservasProntasTests.NoModelo(o, $"TR-{i + 1}")).ToArray());
         }
 
-        /// <summary>O que a segunda análise esqueceu do que está no modelo. O mesmo shaft fica no mesmo lugar, e ninguém ganha
-        /// outro.</summary>
+        /// <summary>O projetista pode inserir tudo, só uma das partes ou aos poucos. Na última, metade dos shafts entra sem a reserva dele, e
+        /// metade das reservas, sem o shaft.</summary>
+        internal static IEnumerable<(string Nome, ShaftExistente[] NoTipo, (int Nivel, ShaftExistente Shaft)[] Reservas)> Estados(
+            ShaftExistente[] noTipo, (int Nivel, ShaftExistente Shaft)[] reservas)
+        {
+            T[] Metade<T>(T[] todos, int resto) => todos.Where((_, i) => i % 2 == resto).ToArray();
+            yield return ("com tudo", noTipo, reservas);
+            if (reservas.Length == 0) yield break;
+            yield return ("só com os shafts do tipo", noTipo, new (int, ShaftExistente)[0]);
+            yield return ("só com as reservas", new ShaftExistente[0], reservas);
+            yield return ("com metade de cada", Metade(noTipo, 0), Metade(reservas, 0));
+            yield return ("com metades trocadas", Metade(noTipo, 1), Metade(reservas, 0));
+        }
+
+        /// <summary>O que a segunda análise esqueceu do que está no modelo. O mesmo shaft fica no mesmo lugar, ninguém ganha outro, e quem
+        /// tinha proposta não a perde.</summary>
         internal static IEnumerable<string> Esquecidos(PredioSorteado antes, ResultadoDaAnalise primeira, PredioSorteado agora,
             ResultadoDaAnalise segunda, ShaftExistente[] noTipo, (int Nivel, ShaftExistente Shaft)[] reservas)
         {
@@ -43,17 +57,19 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 string nome = $"{antes.Aparelhos[i].Tipo} {i}";
                 var linha = RetratoDoResultado.LinhaDe(antes, primeira, i);
                 if (linha == null || linha.Descida.Vencidos == 0) continue;
-                var shaft = noTipo.Single(s => MesmoRetangulo(s, linha.Local));
+                var shaft = noTipo.SingleOrDefault(s => MesmoRetangulo(s, linha.Local));
                 var depois = RetratoDoResultado.LinhaDe(agora, segunda, i);
-                if (depois?.Verificacao.JaInserido != shaft.Codigo || !MesmoRetangulo(shaft, depois.Local))
+                if (shaft != null && (depois?.Verificacao.JaInserido != shaft.Codigo || !MesmoRetangulo(shaft, depois.Local)))
                 {
                     yield return $"{nome} tem {shaft.Codigo} e a nova análise lhe dá {depois?.Verificacao.JaInserido ?? "um shaft novo"}";
                     continue;
                 }
                 var desvio = primeira.Plano.Para(linha);
                 if (desvio == null) continue;
-                var (nivel, reserva) = reservas.Single(r => r.Nivel == desvio.Indice && MesmoRetangulo(r.Shaft, desvio.Local.Local));
-                var novo = segunda.Plano.Para(depois);
+                var novo = depois == null ? null : segunda.Plano.Para(depois);
+                var (nivel, reserva) = reservas.SingleOrDefault(r => r.Nivel == desvio.Indice && MesmoRetangulo(r.Shaft, desvio.Local.Local));
+                if (reserva == null && novo == null) yield return $"{nome} tinha proposta e a nova análise não acha nenhuma";
+                if (reserva == null) continue;
                 if (novo?.Local.Verificacao.JaInserido != reserva.Codigo || novo.Indice != nivel ||
                     !MesmoRetangulo(reserva, novo.Local.Local))
                     yield return $"{nome} tem a reserva {reserva.Codigo} no andar {nivel} e a nova análise propõe " +

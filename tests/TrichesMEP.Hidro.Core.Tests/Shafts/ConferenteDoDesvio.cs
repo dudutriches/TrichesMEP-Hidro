@@ -107,8 +107,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             double raio = e.Prumada.DiametroExternoDoDesvioMm / 2;
             for (int i = 1; i < e.Pontos.Count; i++)
             {
-                double queda = (e.Pontos[i - 1].Z - e.Pontos[i].Z) / Planta(e.Pontos[i - 1], e.Pontos[i]);
-                if (queda < QuedaMinima - 1e-6) yield return $"{e.Prumada.Nome} cai {queda:0.0000} no trecho {i}";
+                double trecho = Planta(e.Pontos[i - 1], e.Pontos[i]), queda = (e.Pontos[i - 1].Z - e.Pontos[i].Z) / trecho;
+                // A busca conta cada passo em centésimos de milímetro. Num trecho de poucos centímetros, isso passa de um milionésimo da queda.
+                if (queda < QuedaMinima - 1e-6 - 1e-4 / trecho) yield return $"{e.Prumada.Nome} cai {queda:0.0000} no trecho {i}";
                 if (Montado(o) && queda > QuedaMaxima + 1e-6)
                     yield return $"{e.Prumada.Nome} cai {queda:0.0000} no trecho {i}, mais de 1°";
             }
