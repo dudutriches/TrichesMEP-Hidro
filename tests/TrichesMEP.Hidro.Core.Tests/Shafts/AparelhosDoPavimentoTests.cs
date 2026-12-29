@@ -78,12 +78,6 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal(new[] { "Chuveiro 1", "Chuveiro 2" }, ComDistancia(300).Select(a => a.Nome));
         }
 
-        // A parede do meio separa dois banheiros de 1600 × 2400 mm, com uma peça de cada lado, encostada nela.
-        private static PredioEmTorre DeCostas(double paredeMm, params PecaLida[] pecas) => Padrao().Com(Tipo3,
-                Parede(12, 0, 2550, 1900, 2550 + paredeMm), Parede(40, 0, 2550 + paredeMm, 150, 5700),
-                Parede(41, 1750, 2550 + paredeMm, 1900, 5700), Parede(42, 0, 5700, 1900, 5850))
-            .Com(Tipo3, pecas);
-
         [Theory]
         [InlineData(TipoDePeca.Chuveiro, 90, 0)]
         [InlineData(TipoDePeca.Chuveiro, 150, 0)]

@@ -10,15 +10,16 @@ namespace TrichesMEP.Hidro.Core.Shafts
     {
         private readonly Dictionary<Aparelho, List<ShaftExistente>> _porAparelho = new();
 
-        internal ShaftsInseridos(IEnumerable<ShaftExistente> existentes, IReadOnlyList<Aparelho> aparelhos, double tipoMm, int transicao)
+        internal ShaftsInseridos(IEnumerable<ShaftExistente> existentes, IReadOnlyList<Aparelho> aparelhos, PavimentoLido tipo, int transicao)
         {
-            foreach (var shaft in existentes.Where(s => s.Atende(tipoMm, transicao))
+            var divisorias = AparelhosDoPavimento.Divisorias(tipo);
+            foreach (var shaft in existentes.Where(s => s.Atende(tipo.NivelMm, transicao))
                 .OrderByDescending(s => s.Situacao == SituacaoDoShaft.Aprovado).ThenBy(s => s.Codigo, StringComparer.Ordinal))
             {
                 var ausentes = new List<TipoDeAparelho>();
                 foreach (var atendido in shaft.Identidade.Atende)
                 {
-                    var aparelho = aparelhos.Where(a => IdentidadeDoShaft.MesmoAparelho((a.Tipo, a.Meio), atendido))
+                    var aparelho = aparelhos.Where(a => IdentidadeDoShaft.MesmoAparelho((a.Tipo, a.Meio), atendido, divisorias))
                         .OrderBy(a => Medida.Horizontal(a.Meio, atendido.Ponto)).FirstOrDefault();
                     if (aparelho == null) { ausentes.Add(atendido.Tipo); continue; }
                     if (!_porAparelho.TryGetValue(aparelho, out var shafts)) _porAparelho.Add(aparelho, shafts = new List<ShaftExistente>());

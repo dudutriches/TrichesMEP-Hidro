@@ -23,6 +23,12 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             .Com(Tipo3, bloco ? new[] { Parede(43, 950, 2700, 1750, 2820) }
                 : new[] { Parede(44, 950, 2700, 1000, 2870), Parede(45, 1000, 2820, 1750, 2870) });
 
+        // A parede do meio separa dois banheiros de 1600 × 2400 mm, com uma peça de cada lado, encostada nela.
+        internal static PredioEmTorre DeCostas(double paredeMm, params PecaLida[] pecas) => Padrao().Com(Tipo3,
+                Parede(12, 0, 2550, 1900, 2550 + paredeMm), Parede(40, 0, 2550 + paredeMm, 150, 5700),
+                Parede(41, 1750, 2550 + paredeMm, 1900, 5700), Parede(42, 0, 5700, 1900, 5850))
+            .Com(Tipo3, pecas);
+
         internal static ResultadoDaAnalise Analisar(PredioEmTorre torre, double? larguraMm = null, double? profundidadeMm = null,
             int esgoto = 1, int pluvial = 1, (TipoDeAparelho Tipo, Ponto Ponto)[] clicados = null, double graus = 0,
             ShaftExistente[] existentes = null, Ponto[] meus = null)

@@ -30,25 +30,35 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public double TipoMm { get; }
         public double NivelMm { get; }
         public IReadOnlyList<(TipoDeAparelho Tipo, Ponto Ponto)> Atende { get; }
+        /// <summary>As do pavimento em que os aparelhos foram lidos, para não confundir dois de costas. Não vão para o modelo.</summary>
+        internal IReadOnlyList<RegiaoEmPlanta> Divisorias { get; private set; } = Array.Empty<RegiaoEmPlanta>();
 
         /// <summary>A que o shaft desta linha do tipo vai guardar. Nula em Meu ponto, que não é de aparelho nenhum.</summary>
         internal static IdentidadeDoShaft DoTipo(LocalAnalisado linha)
         {
             if (linha.Descida?.Caminho == null || linha.Lugar.Aparelhos.Count == 0) return null;
-            double nivelMm = linha.Descida.Caminho.Analisado.Pavimento.NivelMm;
-            return new IdentidadeDoShaft(0, nivelMm, nivelMm, linha.Lugar.Aparelhos.Select(a => (a.Tipo, a.Meio)).ToList());
+            var tipo = linha.Descida.Caminho.Analisado.Pavimento;
+            return De(0, tipo, tipo.NivelMm, linha.Lugar.Aparelhos);
         }
+
+        internal static IdentidadeDoShaft De(int transicao, PavimentoLido tipo, double nivelMm, IEnumerable<Aparelho> aparelhos) =>
+            new IdentidadeDoShaft(transicao, tipo.NivelMm, nivelMm, aparelhos.Select(a => (a.Tipo, a.Meio)).ToList())
+                { Divisorias = AparelhosDoPavimento.Divisorias(tipo) };
+
+        /// <summary>A da reserva que continua a descida desta, em outro nível.</summary>
+        internal IdentidadeDoShaft Seguinte(double nivelMm) =>
+            new IdentidadeDoShaft(Transicao + 1, TipoMm, nivelMm, Atende) { Divisorias = Divisorias };
 
         /// <summary>O usuário pode analisar a transição em outro andar: vale a cota de onde a descida parte.</summary>
         internal IdentidadeDoShaft No(DescidaReta descida) => descida == null ? this
-            : new IdentidadeDoShaft(Transicao, TipoMm, descida.Caminho.Analisado.Pavimento.NivelMm, Atende);
+            : new IdentidadeDoShaft(Transicao, TipoMm, descida.Caminho.Analisado.Pavimento.NivelMm, Atende) { Divisorias = Divisorias };
 
         /// <summary>Os dois guardam a mesma etapa da descida de um mesmo aparelho.</summary>
         internal bool Disputa(IdentidadeDoShaft outra) => outra.Transicao == Transicao && MesmoNivel(outra.TipoMm, TipoMm) &&
-            Atende.Any(a => outra.Atende.Any(b => MesmoAparelho(a, b)));
+            Atende.Any(a => outra.Atende.Any(b => MesmoAparelho(a, b, Divisorias.Concat(outra.Divisorias))));
 
-        internal static bool MesmoAparelho((TipoDeAparelho Tipo, Ponto Ponto) a, (TipoDeAparelho Tipo, Ponto Ponto) b) =>
-            a.Tipo == b.Tipo && AparelhosDoPavimento.NoMesmoPonto(a.Ponto, b.Ponto);
+        internal static bool MesmoAparelho((TipoDeAparelho Tipo, Ponto Ponto) a, (TipoDeAparelho Tipo, Ponto Ponto) b,
+            IEnumerable<RegiaoEmPlanta> divisorias) => a.Tipo == b.Tipo && AparelhosDoPavimento.MesmaPeca(a.Ponto, b.Ponto, divisorias);
 
         internal static bool MesmoNivel(double aMm, double bMm) => Math.Abs(aMm - bMm) < RegrasDaLeitura.EntrePavimentosMm;
 

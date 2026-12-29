@@ -51,9 +51,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var caminho = _origens[0].Descida.Caminho;
             double nivelMm = caminho.Pavimentos[Niveis.Analisado].Pavimento.NivelMm;
             if (_origens[0].Lugar == null)
-                return anterior == null ? null : new IdentidadeDoShaft(anterior.Transicao + 1, anterior.TipoMm, nivelMm, anterior.Atende);
-            var atende = _origens.SelectMany(o => o.Lugar.Aparelhos).Select(a => (a.Tipo, a.Meio)).ToList();
-            return atende.Count == 0 ? null : new IdentidadeDoShaft(1, caminho.Analisado.Pavimento.NivelMm, nivelMm, atende);
+                return anterior?.Seguinte(nivelMm);
+            var aparelhos = _origens.SelectMany(o => o.Lugar.Aparelhos).ToList();
+            return aparelhos.Count == 0 ? null : IdentidadeDoShaft.De(1, caminho.Analisado.Pavimento, nivelMm, aparelhos);
         }
 
         /// <summary>O texto para o usuário quando não dá para levar. Nulo quando dá.</summary>

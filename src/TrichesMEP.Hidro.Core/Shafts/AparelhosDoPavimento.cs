@@ -12,7 +12,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal const double RepetidoMm = 300;
         private const double MesmoServicoMm = 1500;
         private const double EmpateDosLadosMm = 1;
-        private readonly IReadOnlyList<RegiaoEmPlanta> _paredes;
+        private readonly IReadOnlyList<RegiaoEmPlanta> _divisorias;
 
         internal AparelhosDoPavimento(PedidoPorAparelho pedido, CancellationToken cancelar)
         {
@@ -23,8 +23,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var perto = pecas.Select(Centro).Concat(pedido.Clicados.Select(c => c.Ponto)).Concat(pedido.PontosDoUsuario)
                 .OrderBy(p => p.X).ThenBy(p => p.Y).ToList();
             Ambientes = new AmbientesDoPavimento(andar.Pavimento, perto, cancelar);
-            _paredes = MalhaDePlanta.BarreirasDe(andar.Pavimento).Where(e => e.Categoria != CategoriaDoPrisma.PortaOuJanela)
-                .Select(e => e.Regiao).ToList();
+            _divisorias = Divisorias(andar.Pavimento);
 
             var grupos = new List<(TipoDeAparelho Tipo, int Ambiente, IReadOnlyList<Ponto> Pontos, bool Clicado)>();
             foreach (var (tipo, ponto) in pedido.Clicados)
@@ -37,7 +36,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             {
                 // O clique substitui a sugestão do modelo. Dois cliques continuam sendo dois pedidos.
                 if (grupos.Any(g => g.Clicado && g.Tipo == lido.Tipo && g.Ambiente == lido.Ambiente &&
-                    lido.Pontos.Any(p => Repetido(g.Pontos[0], p)))) continue;
+                    lido.Pontos.Any(p => MesmaPeca(g.Pontos[0], p, _divisorias)))) continue;
                 grupos.Add((lido.Tipo, lido.Ambiente, lido.Pontos, false));
             }
             Aparelhos = grupos.GroupBy(g => g.Tipo).OrderBy(t => t.Key).SelectMany(tipo => tipo
@@ -60,12 +59,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var lidos = pecas.Select(peca =>
             {
                 cancelar.ThrowIfCancellationRequested();
-                var local = Ambientes.MaisProximo(JuntoDaParede(peca, _paredes), Centro(peca));
+                var local = Ambientes.MaisProximo(JuntoDaParede(peca, _divisorias), Centro(peca));
                 return (peca.Tipo, local.Ambiente, local.Ponto);
             }).OrderBy(l => l.Ponto.X).ThenBy(l => l.Ponto.Y).ToList();
 
-            var unicos = Ligados(lidos, (a, b) => a.Tipo == b.Tipo && a.Ambiente == b.Ambiente && Repetido(a.Ponto, b.Ponto),
-                cancelar).Select(grupo =>
+            var unicos = Ligados(lidos, (a, b) => a.Tipo == b.Tipo && a.Ambiente == b.Ambiente &&
+                MesmaPeca(a.Ponto, b.Ponto, _divisorias), cancelar).Select(grupo =>
             {
                 var primeiro = grupo[0];
                 if (grupo.Count == 1) return primeiro;
@@ -92,14 +91,19 @@ namespace TrichesMEP.Hidro.Core.Shafts
             }
         }
 
-        /// <summary>A mesma peça, lida ou clicada outra vez. Com uma parede no meio, são duas peças de costas.</summary>
-        private bool Repetido(Ponto a, Ponto b)
-        {
-            Ponto[] entreEles = { a, b };
-            return NoMesmoPonto(a, b) && !_paredes.Any(p => p.Sobrepoe(entreEles));
-        }
+        /// <summary>As paredes e os pilares que separam dois aparelhos.</summary>
+        internal static IReadOnlyList<RegiaoEmPlanta> Divisorias(PavimentoLido pavimento) => MalhaDePlanta.BarreirasDe(pavimento)
+            .Where(e => e.Categoria != CategoriaDoPrisma.PortaOuJanela).Select(e => e.Regiao).ToList();
 
-        internal static bool NoMesmoPonto(Ponto a, Ponto b) => Medida.SemRuido(Medida.Horizontal(a, b)) < RepetidoMm;
+        /// <summary>A mesma peça, lida, clicada ou gravada outra vez. Com uma parede inteira no meio, são duas peças de costas. O ponto
+        /// dentro da parede não está do outro lado dela: a arquitetura mudou, e a peça é a mesma.</summary>
+        internal static bool MesmaPeca(Ponto a, Ponto b, IEnumerable<RegiaoEmPlanta> divisorias)
+        {
+            if (Medida.SemRuido(Medida.Horizontal(a, b)) >= RepetidoMm) return false;
+            Ponto[] entreEles = { a, b };
+            var noMeio = divisorias.Where(d => d.Sobrepoe(entreEles)).ToList();
+            return noMeio.Count == 0 || noMeio.Any(d => d.Contem(a) || d.Contem(b));
+        }
 
         /// <summary>O meio do lado mais próximo da parede ou pilar. A distância negativa distingue o quanto o corpo entrou na parede.
         /// Com lados empatados, vale a média deles.</summary>
