@@ -154,6 +154,17 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void OAvisoDoAndarContinuaDepoisDeInserirTodas()
+        {
+            var pedido = Pedido(Torre().Com(Tipo2, Elemento(CategoriaDoPrisma.Forro, 61, 12000, 5000, 13000, 7500, 2840, 2900),
+                Elemento(CategoriaDoPrisma.Laje, 62, 12000, 5000, 13000, 7500, 2850, 3000)));
+            const string aviso = "Tipo 2 · Em parte do pavimento, o forro fica acima do fundo da laje: confira as alturas.";
+            var antes = Planejar(pedido);
+            Assert.Contains(aviso, antes.Plano.Pendencias);
+            Assert.Contains(aviso, Planejar(pedido, Todas(antes)).Plano.Pendencias);
+        }
+
+        [Fact]
         public void ADescartadaNaoContaEOLugarVoltaLivre()
         {
             var pedido = Pedido(Torre());

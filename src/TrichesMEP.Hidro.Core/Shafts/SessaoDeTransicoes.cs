@@ -57,12 +57,16 @@ namespace TrichesMEP.Hidro.Core.Shafts
             Concluidos.Add(grupo);
         }
 
-        /// <summary>O que o estudo avisa do andar inteiro, uma vez por texto e só dos andares em que o plano propõe um desvio.</summary>
-        internal IEnumerable<string> AvisosDosAndares(IEnumerable<OpcaoDeTransicao> escolhidas) => escolhidas.OrderBy(o => o.Indice)
-            .Select(o => o.Local.Descida.Caminho.Analisado).GroupBy(andar => andar.Pavimento).Select(g => g.First())
-            .SelectMany(andar => Concluidos.Where(c => c.Pavimento == andar.Pavimento).SelectMany(c => c.Avisos).Distinct()
-                .Select(aviso => (aviso, andar.Nome)))
-            .GroupBy(a => a.aviso, a => a.Nome).Select(g => $"{TextoDaDescida.Lista(g)} · {g.Key}");
+        /// <summary>O que o estudo avisa do andar inteiro, só dos andares em que estes desvios estão. O refinamento pode levar um desvio a
+        /// outro andar: peça os avisos do plano que vai para a janela.</summary>
+        internal IEnumerable<string> AvisosDosAndares(IEnumerable<OpcaoDeTransicao> doPlano) => doPlano.OrderBy(o => o.Indice)
+            .Select(o => (o.Indice, Andar: o.Local.Descida.Caminho.Analisado)).GroupBy(a => a.Indice, a => a.Andar)
+            .SelectMany(g => DoAndar(g.Key, g.First().Pavimento).Select(aviso => $"{g.First().Nome} · {aviso}"));
+
+        // Só com reservas inseridas, o andar não tem desvio calculado, e as alturas foram medidas para as rotas delas.
+        private IReadOnlyList<string> DoAndar(int indice, PavimentoLido pavimento) =>
+            Concluidos.FirstOrDefault(c => c.Pavimento == pavimento)?.Avisos ??
+            (_alturas.TryGetValue(indice, out var alturas) ? alturas.Value.Avisos : Array.Empty<string>());
 
         // O último nível visitado é o primeiro na descida. A revisão do tipo pode voltar a ele.
         private int _indice = -1;

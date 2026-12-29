@@ -187,6 +187,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private readonly IReadOnlyList<string> _avisos;
         private readonly int _diretas;
         private readonly ReservaNaLaje _revisao;
+        private readonly RodadaDeTransicoes _rodada;
         private readonly RefinamentoDeShafts _anterior;
         public IReadOnlyList<string> AvisosDaBusca { get; } = Array.Empty<string>();
         /// <summary>Quantos desvios o refinamento não conseguiu montar, com os nomes. Vazio quando todos montam.</summary>
@@ -201,6 +202,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             IProgress<double> progresso, CancellationToken cancelar)
         {
             _revisao = revisao;
+            _rodada = rodada;
             Original = original;
             _avisos = avisos;
             _diretas = diretas;
@@ -281,6 +283,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             _anterior = anterior;
             _revisao = anterior._revisao;
+            _rodada = anterior._rodada;
             Original = anterior.Original;
             _avisos = anterior._avisos;
             _diretas = anterior._diretas;
@@ -402,6 +405,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 avisos.AddRange(a.Ressalvas);
                 avisos.Add(a.Nome + " · " + a.Motivo);
             }
+            avisos.AddRange(_rodada.AvisosDosAndares(completo));
             MontagemDasTransicoes.AvisarPassagens(completo, avisos);
             if (completo.Any(o => _conferencia[o].Length > 0) || _retas.Length > 0 || recuperadas.Count > 0)
                 avisos.Add("Há pontos a conferir. Abra Refinar soluções e consulte a compatibilização da seleção antes de inserir.");

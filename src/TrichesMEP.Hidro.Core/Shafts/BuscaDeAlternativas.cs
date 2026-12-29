@@ -86,7 +86,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     if (!Livre(origem)) continue;
                     var desvio = Desviar(opcoes[origem], retas, desvios, rodada, cancelar);
                     if (desvio == null) continue;
-                    Aceitar(new AlteracaoDeShafts(bloqueadas[i], desvio.Origens, desvio, ressalvas));
+                    Aceitar(new AlteracaoDeShafts(bloqueadas[i], desvio.Origens, desvio,
+                        ressalvas.Concat(rodada.AvisosDosAndares(new[] { desvio })).ToList()));
                     pendentes.Remove(i);
                 }
                 progresso?.Report(0.6 + 0.3 * tentativa);

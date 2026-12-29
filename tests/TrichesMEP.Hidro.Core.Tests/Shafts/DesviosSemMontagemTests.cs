@@ -125,16 +125,35 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal("1 desvio sem montagem com curvas de 45° e 90° · Serviço 1. Refaça o traçado deste desvio.", estudo.SemMontagem);
         }
 
-        [Fact]
-        public void QuandoATrocaMudaDeAndarOMotivoDizOsDoisAndaresAParadaEOsAvisosNovos()
-        {
-            // O tanque para no Primeiro, onde as curvas não cabem. No Tipo 2 cabem, mas a descida passa pela bancada do Primeiro.
-            var torre = Padrao().Com(Tipo3, Peca(TipoDePeca.Tanque, 1300, 2110, 1500, 2310))
+        /// <summary>O tanque para no Primeiro, onde as curvas não cabem. No Tipo 2 cabem, mas a descida passa pela bancada do Primeiro.</summary>
+        private static PredioEmTorre TorreEmQueATrocaMudaDeAndar() => Padrao().Com(Tipo3, Peca(TipoDePeca.Tanque, 1300, 2110, 1500, 2310))
                 .Com(Tipo2, PilarEntreParedes[0], Forro(16, 0, 0, 10000, 8000, 2350))
                 .Com(Primeiro, PilarEntreParedes.Append(Forro(16, 0, 0, 10000, 8000, 2350)).ToArray())
                 .Com(Primeiro, Peca(TipoDePeca.Bancada, 3100, 700, 4300, 1600, 77))
                 .Com(Terreo, PilarEntreParedes[0], Elemento(CategoriaDoPrisma.Viga, 89, 0, 0, 2200, 2900, 2500, 3000));
-            var plano = Planejar(torre.Caminho(), 1, 0);
+
+        /// <summary>O aviso é do andar em que o desvio está em cada resultado, e não do andar de onde ele saiu.</summary>
+        [Theory]
+        [InlineData(Primeiro)]
+        [InlineData(Tipo2)]
+        public void OAvisoDoAndarAcompanhaODesvioQueMudaDeAndar(string comForroAlto)
+        {
+            const string aviso = "Em parte do pavimento, o forro fica acima do fundo da laje: confira as alturas.";
+            var plano = Planejar(TorreEmQueATrocaMudaDeAndar().Com(comForroAlto, Forro(61, 12000, 5000, 13000, 7500, 2840),
+                Elemento(CategoriaDoPrisma.Laje, 62, 12000, 5000, 13000, 7500, 2850, 3000)).Caminho(), 1, 0);
+            var estudo = plano.Refinar(null, default);
+            foreach (var (resultado, andar) in new[] { (plano, Primeiro), (estudo.Aplicar(estudo.Alteracoes), Tipo2) })
+            {
+                Assert.Equal(andar, Assert.Single(resultado.Plano.Escolhidas).Local.Descida.Caminho.Analisado.Nome);
+                Assert.Equal(andar == comForroAlto ? new[] { $"{andar} · {aviso}" } : Array.Empty<string>(),
+                    resultado.Plano.Pendencias.Where(p => p.Contains(aviso)));
+            }
+        }
+
+        [Fact]
+        public void QuandoATrocaMudaDeAndarOMotivoDizOsDoisAndaresAParadaEOsAvisosNovos()
+        {
+            var plano = Planejar(TorreEmQueATrocaMudaDeAndar().Caminho(), 1, 0);
             Assert.False(Assert.Single(plano.Plano.Escolhidas).Antecipada);
             var estudo = plano.Refinar(null, default);
             string motivo = Assert.Single(estudo.Alteracoes).Motivo;

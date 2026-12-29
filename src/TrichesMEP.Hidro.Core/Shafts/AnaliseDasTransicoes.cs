@@ -48,7 +48,6 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     }, cancelar);
             }
             CausaSemProposta.Ocupadas(rodada.Causas, linhas, plano, opcoes);
-            avisos.AddRange(rodada.AvisosDosAndares(plano.Escolhidas));
             var revisao = new ReservaNaLaje(pedido, planta.Gerador, planta.Ambientes, existentes, declividade, curvaMm, planta.SemLugar,
                 aparelhos);
             var montadas = emEtapas ? plano.Escolhidas : MontagemDasTransicoes.Refinar(plano.Escolhidas, linhas,
@@ -57,7 +56,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 tipo = new ResultadoDaAnalise(linhas, tipo.Descartados, tipo.Pendencias, tipo.Avisos,
                     tipo.AlturasDoAnalisado, tipo.AlturasDoAbaixo, tipo.Resumo);
             int diretas = paradas - linhas.Count(TubosDaTransicao.DoTipo);
-            var notasDoPlano = avisos.ToList();
+            var notasDoPlano = avisos.Concat(rodada.AvisosDosAndares(montadas)).ToList();
             if (emEtapas && linhas.Any(ClassificacaoDeShaft.Principal))
             {
                 foreach (var opcao in montadas) opcao.PlanoInicial = true;
@@ -85,9 +84,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
             opcoes.AddRange(prontas.Opcoes);
             var plano = PlanejamentoDeShafts.Escolher(linhas, opcoes, cancelar);
             CausaSemProposta.Ocupadas(rodada.Causas, linhas, plano, opcoes);
-            avisos.AddRange(rodada.AvisosDosAndares(plano.Escolhidas));
             var montadas = MontagemDasTransicoes.Refinar(plano.Escolhidas, linhas.ToList(), peDireitoMm,
                 curvaMm, rodada, avisos, cancelar, fixarPartida: true, opcoes: opcoes);
+            avisos.AddRange(rodada.AvisosDosAndares(montadas));
             progresso?.Report(1);
             return new PlanoDeTransicoes(linhas, montadas, avisos, causas: rodada.Causas);
         }
