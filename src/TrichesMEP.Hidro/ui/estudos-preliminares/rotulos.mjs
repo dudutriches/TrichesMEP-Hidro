@@ -15,6 +15,9 @@ export const nomeDoGrupoDeResiduos = { residencial: 'Residencial', comercial: 'C
 /** @param {{ fracao: keyof typeof nomeDaFracao, grupo: keyof typeof nomeDoGrupoDeResiduos }} fluxo */
 export const nomeDoFluxo = ({ fracao, grupo }) => `${nomeDaFracao[fracao]} · ${nomeDoGrupoDeResiduos[grupo]}`;
 export const nomeDoReservatorio = { inf: 'Inferior', sup: 'Superior', unico: 'Único' };
+export const nomeDoComplemento = { areasComuns: 'Áreas comuns', lojas: 'Lojas complementares', zeladoria: 'Zeladoria', lavanderia: 'Lavanderia' };
+/** @type {Record<string, string>} A natureza da área lida, pelos valores que o C# grava (LeituraDaArquitetura). A área ausente não tem natureza. */
+export const nomeDaNatureza = { liquida: 'líquida', ambiente_revit: 'Room do Revit', bruta: 'bruta', nao_identificada: 'natureza não identificada' };
 /**
  * O botão que adota um tanque na aba Reservatórios, citado também na ajuda e na pendência que mandam usá-lo.
  * @param {keyof typeof nomeDoReservatorio} grupo

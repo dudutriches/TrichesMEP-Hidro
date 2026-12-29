@@ -5,7 +5,7 @@ import { mensagemDaPendencia } from './documento.mjs';
 import { n } from './escrita.mjs';
 import { compararComPrevia, criterioDoDormitorio, tituloDoAmbiente } from './arquitetura.mjs';
 import { carregada, ESCOLHAS_DA_ORIGEM, ORIGEM_IFC, valorDaOpcao, rotuloDaOpcao } from './origens.mjs';
-import { OPCOES_DE_CRITERIO } from './rotulos.mjs';
+import { OPCOES_DE_CRITERIO, nomeDaNatureza } from './rotulos.mjs';
 import * as loja from './loja.mjs';
 import * as sessao from './sessao.mjs';
 import { $, el, campo, confirmacao, seletor, caixa, entradaDeTexto, tabela, celula } from './dom.mjs';
@@ -125,7 +125,7 @@ function linhaDoAmbiente(painel, ambiente, indice) {
   celula(linha, caixa(adotado.incluir, `Incluir ${nome}`, editar('incluir')));
   const identidade = celula(linha, el('strong', nome),
     el('small', `${lido.nivel ?? 'Nível não informado'} · ${lido.unidade ?? 'Unidade não lida'}`),
-    el('small', `Área lida: ${areaLida(lido.area)} · ${lido.area?.natureza ?? 'natureza não definida'}`),
+    el('small', `Área lida: ${areaLida(lido.area)} · ${nomeDaNatureza[lido.area?.natureza ?? ''] ?? 'natureza não definida'}`),
     el('small', `Propriedade: ${lido.area?.propriedade ?? 'não identificada'}`),
     el('small', `Origem ${origem.fonteId ?? ''} · elemento ${origem.elementoId ?? ''}`));
   if (ambiente.pendencias.length) identidade.append(el('small', ambiente.pendencias.map(mensagemDaPendencia).join(' · ')));

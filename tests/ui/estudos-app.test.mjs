@@ -176,14 +176,16 @@ test('título e rótulos do ambiente juntam nome e número sem repetir o número
     'Consumo por pessoa (L/dia)','Área adotada','Dormitórios','Unidade','Revisado'].map(campo=>`${campo} · ${titulo}`)]));
 });
 
-test('a área lida aparece em m²; o texto que a leitura não converteu, como está no modelo', () => {
-  const lida=(valorM2,valorOriginal,unidadeOriginal=null)=>({valorM2,valorOriginal,unidadeOriginal,natureza:'liquida'}),pes='ft² (valor interno Revit)';
+test('a área lida aparece em m², com a natureza por extenso; o texto que a leitura não converteu, como está no modelo', () => {
+  const lida=(valorM2,valorOriginal,unidadeOriginal=null,natureza='liquida')=>({valorM2,valorOriginal,unidadeOriginal,natureza}),pes='ft² (valor interno Revit)';
   const estudo=novoEstudo();
-  estudo.ambientes=[lida(10.2,109.79,pes),lida(1250.456,1250.456,'m²'),lida(null,'1.250 m²'),lida(null,0,pes),undefined]
+  estudo.ambientes=[lida(10.2,109.79,pes),lida(1250.456,1250.456,'m²'),lida(null,'1.250 m²'),lida(null,0,pes),undefined,
+    ...['ambiente_revit','bruta','nao_identificada'].map(natureza=>lida(12,12,'m²',natureza)),lida(null,null,null,'ausente')]
     .map((area,i)=>({id:`a${i}`,origem:{},lido:{nome:'Sala',numero:`${i+1}`,area},adotado:{incluir:true},pendencias:[]}));
   loja.receberCarga({estudo,fontes:[]});
   assert.deepEqual(encontrarTodos($('ambientes'),e=>e.tagName==='SMALL'&&e.textContent.startsWith('Área lida')).map(e=>e.textContent),
-    ['10,2 m² · liquida','1.250,46 m² · liquida','1.250 m² · liquida','não informada · liquida','não informada · natureza não definida'].map(texto=>`Área lida: ${texto}`));
+    ['10,2 m² · líquida','1.250,46 m² · líquida','1.250 m² · líquida','não informada · líquida','não informada · natureza não definida',
+      '12 m² · Room do Revit','12 m² · bruta','12 m² · natureza não identificada','não informada · natureza não definida'].map(texto=>`Área lida: ${texto}`));
 });
 
 test('na ocupação, o critério da tela é o do estudo: escolher grava, e voltar para “Escolher…” apaga', () => {

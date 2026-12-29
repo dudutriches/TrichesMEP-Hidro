@@ -67,6 +67,26 @@ test('a parcela sai no termo do critério e o total de população só em pessoa
   for (const texto of [agua, integrado]) assert.doesNotMatch(texto, /1[48]9 pessoas/);
 });
 
+test('a medida que falta sai sem a unidade, na tela e nos memoriais, e a população diz "não informada"', () => {
+  const [agua, residuos, integrado, soResiduos] = textosDoEstudo(novoEstudo()), faltam = (texto, trechos) => trechos.filter(trecho => !texto.includes(trecho));
+  assert.deepEqual(faltam(agua, [' População de água Não informada Consumo estimado Não informado Consumo adotado Não informado Pendências']), []);
+  assert.deepEqual(faltam(residuos, [' População de resíduos Não informada Pendências', ' Manobra: não informada.']), []);
+  assert.deepEqual(faltam(integrado, [' População das parcelas = não informada .', ' Consumo estimado = não informado .', ' População de água, incluindo complementos = não informada .', ' C adotado = não informado .',
+    // Sem o consumo adotado, a reserva e a divisão dela não têm conta a mostrar.
+    ' autonomia informada, em dias Cálculo pendente: confira os dados e as premissas.', ' reserva técnica informado, em L Cálculo pendente: confira os dados e as premissas.',
+    ' População de água Não informada Parcelas e complementos do estudo Consumo estimado Não informado Estimativa pelos critérios adotados Consumo adotado Não informado ']), []);
+  for (const memorial of [integrado, soResiduos]) assert.deepEqual(faltam(memorial, [' + 5 × Não informado = não informada .', ' População de resíduos adotada = não informada .',
+    ' Total de contentores: não informado. ', ' Área de piso (base dos contentores): não informada.', ' Manobra: não informada.', ' População de resíduos Não informada ', ' Contentores Não informado ', ' Área do depósito Não informada ']), []);
+
+  const completo = estudoComVolumes(), semUnidade = /ão informad[oa] ?(?:%|pessoas|unidades|dias|fluxos|m\b|L\b)/;
+  for (const emBranco of [s => { s.populacao.parcelas[0].quantidade = null; }, s => { Object.assign(s.reservatorios, { dias: null, inferiorPercentual: null, rtiL: null }); },
+    s => { s.reservatorios.adotados.inf = [{ marca: 'Fortlev', tamanhoL: null, quantidade: 1 }]; }, s => { s.residuos.adotados['residencial:seco'] = { tamanhoL: null, quantidade: 2 }; },
+    s => { Object.assign(s.residuos.comercial, { ativo: true, areaM2: null }); }, s => { s.residuos.vidroIndicador = null; }, s => { Object.assign(s, novoEstudo()); }]) {
+    const estudo = structuredClone(completo); emBranco(estudo);
+    for (const texto of textosDoEstudo(estudo)) assert.doesNotMatch(texto, semUnidade, String(emBranco));
+  }
+});
+
 test('documentos usam capa Triches e corpo numerado sem cartões da interface', () => {
   for (const memorial of ['integrado', 'residuos']) {
     const html = gerarMemorial({ estudo: estudoLegado(), memorial, emitidoUtc: '2026-11-04T12:00:00Z' });
@@ -233,7 +253,7 @@ test('tanque e contentor que ninguém escolheu saem como sugestão na tela, nos 
   // Tela: uma sugestão por reservatório e por fração, na tabela, e a memória de cada reservatório.
   assert.match(agua, /Reservatórios · volumes necessários e configuração Grupo Necessário \(L\) Capacidade \(L\) Sobra \/ déficit \(L\) Situação Configuração Inferior/);
   assert.equal(vezes(agua, SUGESTAO), 2);
-  assert.match(agua, /inf: necessário 9\.600 L; sugerido 9\.750 L úteis; sobra 150 L\./);
+  assert.match(agua, /Inferior: necessário 9\.600 L; sugerido 9\.750 L úteis; sobra 150 L\./);
   assert.match(residuos, /Volume \(L\) Contentores Alternativas/);
   assert.equal(vezes(residuos, SUGESTAO), 4);
   // Memorial de água: título, cartão, conta, nota das alternativas e resumo.
@@ -256,7 +276,7 @@ test('com tudo adotado pelo responsável, a tela e os memoriais dizem adotado e 
   const [agua, residuos, integrado, soResiduos] = textosDoEstudo(adotarTudo(estudoComVolumes()));
   for (const texto of [agua, residuos, integrado, soResiduos]) assert.doesNotMatch(texto, /suger|sugest/i);
   assert.match(agua, /Reservatórios · volumes necessários e adotados Grupo Necessário \(L\) Adotado \(L\) Sobra \/ déficit \(L\) Situação Configuração adotada Inferior/);
-  assert.match(agua, /inf: necessário 9\.600 L; adotado 10\.000 L úteis; sobra 400 L\./);
+  assert.match(agua, /Inferior: necessário 9\.600 L; adotado 10\.000 L úteis; sobra 400 L\./);
   assert.match(residuos, /Contentores adotados Alternativas/);
   assert.match(integrado, /Volumes necessários e configuração adotada Inferior/);
   assert.match(integrado, /Configuração adotada · Inferior .* Conjunto inferior: necessário 9\.600 L; adotado 10\.000 L úteis ;/);
@@ -341,6 +361,32 @@ test('a situação separa o que falta adotar, o que não tem capacidade e o que 
   assert.doesNotMatch(soResiduos, /não adotado/i);
 });
 
+test('sem a quantidade ou o volume, a situação é a pendência do campo, sem déficit nem capacidade de 0 L, na tela e nos memoriais', () => {
+  const tanque = (tamanhoL, quantidade) => ({ marca: 'Fortlev', tamanhoL, quantidade });
+  const semFalta = texto => assert.doesNotMatch(texto, /(?:C|; c)apacidade insuficiente|capacidade 0 L| 0 L úteis| -\d/);
+  for (const inferior of [[tanque(10000, null)], [tanque(null, 2)], [tanque(5000, 1), tanque(5000, null)], [tanque(10000, 1), tanque(null, 1)]]) {
+    const estudo = adotarTudo(estudoComVolumes());
+    estudo.reservatorios.adotados.inf = inferior;
+    const [agua, , integrado] = textosDoEstudo(estudo);
+    assert.ok(agua.includes(' Inferior 9.600 Não informado Não informado Configuração com pendência Fortlev'));
+    assert.deepEqual([vezes(agua, ' Inferior: necessário '), vezes(agua, ' Superior: necessário ')], [0, 1], 'A conta que supõe zero não aparece');
+    assert.ok(integrado.includes('Conjunto inferior: necessário 9.600 L; adotado não informado ; sobra / déficit não informada . Configuração com pendência.'));
+    assert.ok(integrado.includes(' Reservatório inferior Não informado Necessário 9.600 L; configuração com pendência '));
+    assert.ok(integrado.includes('Volume útil desta configuração: não informado .'));
+    for (const texto of [agua, integrado]) semFalta(texto);
+  }
+  for (const [seco, descrito] of [[{ tamanhoL: 240, quantidade: null }, 'Contentor · Não informado × 240 L'], [{ tamanhoL: null, quantidade: 2 }, 'Contentor · 2 × capacidade não informada']]) {
+    const estudo = adotarTudo(estudoComVolumes());
+    estudo.residuos.adotados['residencial:seco'] = seco;
+    const [, , integrado, soResiduos] = textosDoEstudo(estudo);
+    for (const memorial of [integrado, soResiduos]) {
+      assert.ok(memorial.includes(`Adotar ${descrito} = não informado . Sobra / déficit: não informada .`), descrito);
+      semFalta(memorial);
+    }
+    assert.ok(soResiduos.includes(` Recicláveis secos · Residencial 390 L ${descrito} Configuração com pendência Vidro`), descrito);
+  }
+});
+
 test('a alternativa que passa do limite de células diz qual é o limite, na tela e no memorial de quem usa a sugestão', () => {
   const estudo = estudoComVolumes();
   Object.assign(estudo.reservatorios, { configuracao: 'unico', rtiL: 0 });
@@ -379,6 +425,20 @@ test('a tela escreve a memória na notação do memorial, cada parcela uma vez; 
   for (const texto of [agua, residuos]) assert.doesNotMatch(texto, /\d\.(?!\d{3}(?!\d))\d|ceil\(/);
   assert.match(integrado, /Edificação comercial 92,6 × 1 repetições × 0,1333 .* Personalizado 8 × 1 repetições × 1,375 /);
   assert.match(integrado, /Personalizado dormitórios 151,255 L\/hab·dia/);
+});
+
+test('na tela, a conta de cada complemento e de cada reservatório começa pelo nome, o mesmo do memorial', () => {
+  const estudo = estudoComVolumes(), contas = { 'Áreas comuns': 'arredondar para cima (0 + 0 m²) × 5 L', 'Lojas complementares': 'arredondar para cima ((0 + 0 m²) ÷ 7,5) × 50 L',
+    Zeladoria: '0 pessoas × 200 L', Lavanderia: '0 máquinas × 3.000 L' };
+  const [agua, , integrado] = textosDoEstudo(estudo);
+  for (const [nome, conta] of Object.entries(contas)) assert.deepEqual([vezes(agua, ` ${nome}: ${conta}`), vezes(integrado, ` ${nome} ${conta}`)], [1, 1], nome);
+  for (const reservatorio of [' Inferior: necessário 9.600 L; ', ' Superior: necessário 11.400 L; ']) assert.equal(vezes(agua, reservatorio), 1, reservatorio);
+  estudo.reservatorios.configuracao = 'unico';
+  // Com o campo em branco, o complemento não tem conta, e o nome não fica sozinho.
+  estudo.consumo.complementos.zeladores = null;
+  const [unico] = textosDoEstudo(estudo);
+  assert.equal(vezes(unico, ' Único: necessário 21.000 L; '), 1);
+  assert.equal(vezes(unico, 'Zeladoria:'), 0);
 });
 
 test('em milhares de litros, o resto da conta em ponto flutuante não aparece na memória nem na pendência de capacidade', () => {
@@ -573,6 +633,7 @@ test('cards preservam PEV, geração comercial combinada e cenário sem populaç
   const vidro = html.match(/<article class="mem-fracao-card[^>]*data-fracao="vidro"[\s\S]*?<\/article>/)?.[0];
   assert.match(vidro, /Vidro comercial informado: 0 L/);
   assert.ok(!vidro.includes('Orgânico:'));
+  assert.match(textoDocumento(html), /Vidro · Combinado 0 L Não adotado Sem geração nesta parcela/);
 });
 
 test('notação das memórias preserva coeficiente e identificadores externos', () => {

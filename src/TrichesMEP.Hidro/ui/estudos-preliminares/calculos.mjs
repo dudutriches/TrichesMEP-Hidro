@@ -403,7 +403,7 @@ function grupoReservatorio(id, necessarioL, adocao, pendencias) {
   // Sem o volume ou a quantidade de um tanque não há total a comparar.
   if (adotados.every(tanque => tanque.tamanhoL !== null && tanque.quantidade !== null)) conferirCapacidade(sobraL, `Reservatório ${posicao}`, `reservatorios.${id}`, pendencias);
   return { id, necessarioL, adotadoL, sobraL, atende: pendencias.length === antes, configuracoes, adotados, sugerido,
-    memoria: memoria`${id}: necessário ${necessarioL} L; ${sugerido ? 'sugerido' : 'adotado'} ${adotadoL} L úteis; sobra ${sobraL} L.` };
+    memoria: memoria`${nomeDoReservatorio[id]}: necessário ${necessarioL} L; ${sugerido ? 'sugerido' : 'adotado'} ${adotadoL} L úteis; sobra ${sobraL} L.` };
 }
 
 /**

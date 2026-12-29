@@ -1,9 +1,9 @@
 // @ts-check
 // Painel de resultado da janela: o resumo de um dos dois estudos (água ou resíduos) depois de "Calcular estudo".
 import { recorteDoResultado } from './calculos.mjs';
-import { escapar as e, n, tabela, quadroDePendencias, avisoDoConsumo, descreverPopulacao, descreverTanque, descreverContentores, porQueNaoAtende, escreverRecuo, quadroDoDeposito } from './escrita.mjs';
+import { escapar as e, n, comUnidade, tabela, quadroDePendencias, avisoDoConsumo, descreverPopulacao, descreverTanque, descreverContentores, semDado, totalDe, porQueNaoAtende, escreverRecuo, quadroDoDeposito } from './escrita.mjs';
 import { escreverMemoria } from './memoria.mjs';
-import { nomeDaFracao, nomeDoGrupoDeResiduos, nomeDoReservatorio, SUGESTAO } from './rotulos.mjs';
+import { nomeDaFracao, nomeDoComplemento, nomeDoGrupoDeResiduos, nomeDoReservatorio, SUGESTAO } from './rotulos.mjs';
 
 /** @import { ResultadoEstudo } from './calculos.mjs' */
 /** @import { Memoria } from './memoria.mjs' */
@@ -17,9 +17,10 @@ const paragrafo = frase => `<p class="memorias">${e(escreverMemoria(frase))}</p>
  * @param {string} rotulo
  * @param {number | null} valor
  * @param {string} unidade
+ * @param {string} falta O que aparece sem o valor.
  */
-function resumo(rotulo, valor, unidade) {
-  return `<div class="resumo-valor"><span>${e(rotulo)}</span><strong>${n(valor)} <small>${e(unidade)}</small></strong></div>`;
+function resumo(rotulo, valor, unidade, falta) {
+  return `<div class="resumo-valor"><span>${e(rotulo)}</span><strong>${comUnidade(valor, `<small>${e(unidade)}</small>`, falta)}</strong></div>`;
 }
 
 /** @param {ResultadoEstudo} resultado */
@@ -28,19 +29,22 @@ function agua(resultado) {
   // Com alguma sugestão na tabela, os títulos ficam neutros, e a linha dela diz o que é.
   const comSugestao = grupos.some(g => g.sugerido);
   const linhasDaPopulacao = parcelas.map(p => [e(p.descricao ?? p.criterioAdotado.nome), descreverPopulacao(p), n(p.consumoLdia), paragrafo(p.memoria)]);
+  // A conta do complemento não diz de quem é, e o complemento com campo em branco não tem conta.
+  const complementos = (resultado.consumo?.complementos ?? []).filter(p => p.memoria)
+    .map(p => `<p class="memorias">${e(`${nomeDoComplemento[p.id] ?? p.id}: ${escreverMemoria(p.memoria)}`)}</p>`).join('');
   const linhasDaReserva = grupos.map(g => [
-    e(nomeDoReservatorio[g.id] ?? g.id), n(g.necessarioL), n(g.adotadoL), n(g.sobraL),
-    g.atende ? 'Capacidade suficiente' : porQueNaoAtende(g.adotados[0], g.sobraL), `${g.sugerido ? `${SUGESTAO}:<br>` : ''}${g.adotados.map(descreverTanque).join('<br>')}`,
+    e(nomeDoReservatorio[g.id] ?? g.id), n(g.necessarioL), n(totalDe(g.adotados, g.adotadoL)), n(totalDe(g.adotados, g.sobraL)),
+    g.atende ? 'Capacidade suficiente' : porQueNaoAtende(g.adotados, g.sobraL), `${g.sugerido ? `${SUGESTAO}:<br>` : ''}${g.adotados.map(descreverTanque).join('<br>')}`,
   ]);
   const alternativas = grupos.map(g => {
     const configuracoes = g.configuracoes.map(c => `<p>${descreverTanque(c)} · total ${n(c.totalL)} L</p>`).join('');
     return `<details><summary>${e(nomeDoReservatorio[g.id] ?? g.id)} · memória e alternativas de catálogo</summary>
-      ${paragrafo(g.memoria)}${configuracoes}</details>`;
+      ${semDado(g.adotados) ? '' : paragrafo(g.memoria)}${configuracoes}</details>`;
   }).join('');
   return `
     <h3>População e consumo por parcela</h3>
     ${tabela(['Parcela', 'População água', 'Consumo (L/dia)', 'Memória'], linhasDaPopulacao)}
-    ${(resultado.consumo?.complementos ?? []).map(p => paragrafo(p.memoria)).join('')}<h3>Reservatórios · volumes necessários e ${comSugestao ? 'configuração' : 'adotados'}</h3>
+    ${complementos}<h3>Reservatórios · volumes necessários e ${comSugestao ? 'configuração' : 'adotados'}</h3>
     ${tabela(['Grupo', 'Necessário (L)', comSugestao ? 'Capacidade (L)' : 'Adotado (L)', 'Sobra / déficit (L)', 'Situação', `Configuração${comSugestao ? '' : ' adotada'}`], linhasDaReserva)}
     ${alternativas}`;
 }
@@ -65,7 +69,7 @@ function residuos(resultado) {
     ${fluxos.map(f => paragrafo(f.memoria)).join('')}
     <h3>Depósito · organização preliminar</h3>
     ${quadroDoDeposito(deposito)}
-    <p class="ajuda">Manobra: ${n(deposito.manobraM)} m. Recuo para caminhão: ${e(escreverRecuo(deposito))}. Croqui esquemático, sem escala.</p>
+    <p class="ajuda">Manobra: ${comUnidade(deposito.manobraM, 'm')}. Recuo para caminhão: ${e(escreverRecuo(deposito))}. Croqui esquemático, sem escala.</p>
     <div class="croqui">${croqui}</div>${parcelasDaSoma.map(paragrafo).join('')}`;
 }
 
@@ -76,10 +80,10 @@ function residuos(resultado) {
  */
 export function renderizarResultado(resultado, qual) {
   const { pendencias, completo } = recorteDoResultado(resultado, qual), aviso = qual === 'agua' && avisoDoConsumo(resultado.consumo);
-  const resumos = qual === 'residuos' ? resumo('População de resíduos', resultado.residuos?.populacao, 'pessoas') : `
-    ${resumo('População de água', resultado.consumo?.pessoasAgua, 'pessoas')}
-    ${resumo('Consumo estimado', resultado.consumo?.estimadoLdia, 'L/dia')}
-    ${resumo('Consumo adotado', resultado.consumo?.adotadoLdia, 'L/dia')}`;
+  const resumos = qual === 'residuos' ? resumo('População de resíduos', resultado.residuos?.populacao, 'pessoas', 'Não informada') : `
+    ${resumo('População de água', resultado.consumo?.pessoasAgua, 'pessoas', 'Não informada')}
+    ${resumo('Consumo estimado', resultado.consumo?.estimadoLdia, 'L/dia', 'Não informado')}
+    ${resumo('Consumo adotado', resultado.consumo?.adotadoLdia, 'L/dia', 'Não informado')}`;
   return `<p class="situacao${completo ? ' ok' : ''}">
       ${completo ? (resultado.completo ? 'Cálculo atualizado — confira critérios e premissas'
         : 'Seção calculada; estudo integrado PRELIMINAR — confira as outras abas.') : 'PRELIMINAR — existem pendências ou capacidade insuficiente'}</p>

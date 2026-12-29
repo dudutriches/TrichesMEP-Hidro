@@ -5,9 +5,9 @@ import { avisoDeOrigemUnica } from './arquitetura.mjs';
 import { avisoDeOrigemDosResiduos, recorteDoResultado } from './calculos.mjs';
 import { referencia, pessoasPorUnidade, criteriosDoDeposito } from './catalogo.mjs';
 import { calculaPelasParcelas, parcelaImportada, mensagemDaPendencia, localDaAssinatura, FAIXAS_DE_UNIDADE } from './documento.mjs';
-import { escapar as e, n, tabela, quadroDePendencias, avisoDoConsumo, descreverPopulacao, descreverTanque, descreverContentores, porQueNaoAtende, escreverRecuo, quadroDoDeposito } from './escrita.mjs';
+import { escapar as e, n, comUnidade, tabela, quadroDePendencias, avisoDoConsumo, descreverPopulacao, descreverTanque, descreverContentores, semDado, totalDe, porQueNaoAtende, escreverRecuo, quadroDoDeposito } from './escrita.mjs';
 import { escreverMemoria, escreverNumero } from './memoria.mjs';
-import { nomeDoFluxo, nomeDoReservatorio, SUGESTAO, COM_SUGESTAO } from './rotulos.mjs';
+import { nomeDoFluxo, nomeDoComplemento, nomeDoReservatorio, SUGESTAO, COM_SUGESTAO } from './rotulos.mjs';
 
 /** @import { EstudoCompleto, FonteLida, Identificacao, Unidades } from './documento.mjs' */
 /** @import { ResultadoEstudo, TanqueCalculado, ContentorCalculado } from './calculos.mjs' */
@@ -22,7 +22,7 @@ export const MEMORIAL_INTEGRADO = 'integrado', MEMORIAL_DE_RESIDUOS = 'residuos'
 /** @typedef {typeof MEMORIAL_INTEGRADO | typeof MEMORIAL_DE_RESIDUOS} Memorial */
 /** Quantas alternativas de catálogo cada grupo de reservatórios mostra. */
 const ALTERNATIVAS_POR_GRUPO = 3;
-const SEM_DATA = 'Data não informada';
+const SEM_DATA = 'Data não informada', CALCULO_PENDENTE = 'Cálculo pendente: confira os dados e as premissas.';
 /**
  * @param {string | undefined} emissao
  * @param {Intl.DateTimeFormatOptions} partes
@@ -79,16 +79,16 @@ function proveniencia(estudo, resultado) {
  */
 function premissas(estudo, unidades, somenteResiduos) {
   const r = estudo.residuos, reserva = estudo.reservatorios;
-  return `${somenteResiduos ? '' : `<p>Reserva de consumo = consumo adotado × ${n(reserva.dias)} dias.
-      Inferior = reserva × ${n(reserva.inferiorPercentual)}%. Superior = reserva restante + RTI ${n(reserva.rtiL)} L.
+  return `${somenteResiduos ? '' : `<p>Reserva de consumo = consumo adotado × ${comUnidade(reserva.dias, 'dias', 'autonomia não informada')}.
+      Inferior = reserva × ${reserva.inferiorPercentual == null ? 'parcela não informada' : `${n(reserva.inferiorPercentual)}%`}. Superior = reserva restante + RTI ${comUnidade(reserva.rtiL, 'L')}.
       Único = reserva de consumo + RTI.</p>`}
     <p>Frequências residenciais de coleta (vezes/semana): secos ${n(r.frequencias.seco)}, rejeito ${n(r.frequencias.rejeito)},
-      orgânicos ${n(r.frequencias.organico)}. Indicador de vidro: ${n(r.vidroIndicador)} L/pessoa.
+      orgânicos ${n(r.frequencias.organico)}. Indicador de vidro: ${comUnidade(r.vidroIndicador, 'L/pessoa', 'não informado')}.
       Região Norte: ${r.regiaoNorte ? 'Sim' : 'Não'}. Coleta seletiva de vidro: ${r.coletaSeletivaVidro === false ? 'Não' : 'Sim'}.</p>
     <p>Unidades residenciais adotadas: 1 dormitório ${n(unidades.u1)}; 2 dormitórios ${n(unidades.u2)};
       3 dormitórios ${n(unidades.u3)}; 4 dormitórios ${n(unidades.u4)}.
       Justificativa da população adotada: ${e(r.justificativaPopulacao || 'Critério residencial da referência, quando aplicável')}.</p>
-    <p>Comercial: ${r.comercial.ativo ? 'Incluído' : 'Não incluído'}; área ${n(r.comercial.areaM2)} m²;
+    <p>Comercial: ${r.comercial.ativo ? 'Incluído' : 'Não incluído'}; área ${comUnidade(r.comercial.areaM2, 'm²')};
       frequências secos/rejeito/orgânicos ${n(r.comercial.frequencias.seco)}/${n(r.comercial.frequencias.rejeito)}/${n(r.comercial.frequencias.organico)} vezes/semana;
       dimensionamento ${r.comercial.combinar ? 'combinado' : 'separado'}.</p>`;
 }
@@ -125,7 +125,7 @@ function formula(equacao, variaveis, calculo) {
 
 /** @param {Memoria | null} frase */
 function conta(frase) {
-  return `<div class="mem-calculo"><p>${e(escreverMemoria(frase) || 'Cálculo pendente: confira os dados e as premissas.')}</p></div>`;
+  return `<div class="mem-calculo"><p>${e(escreverMemoria(frase) || CALCULO_PENDENTE)}</p></div>`;
 }
 
 /**
@@ -157,12 +157,12 @@ function populacaoDocumento(estudo, resultado, numero) {
   const parcelas = resultado.populacao.parcelas ?? [], origemUnica = avisoDeOrigemUnica(estudo);
   const linhas = parcelas.map(p => [e(p.descricao || 'Parcela sem descrição'),
     `${e(p.criterioAdotado.nome)}<br>${n(p.quantidade)} × ${n(p.repeticoes)} repetições × ${coeficiente(p.perBed)}`,
-    descreverPopulacao(p), `${n(p.consumoLdia)} L/dia`]);
+    descreverPopulacao(p), comUnidade(p.consumoLdia, 'L/dia', 'Não informado')]);
   return subsecao(`${numero}.1`, 'Parcelas e critérios de ocupação',
     (origemUnica ? `<p>${e(origemUnica)}</p>` : '') + formula('P<sub>i</sub> = q<sub>i</sub> × r<sub>i</sub> × k<sub>i</sub>', [
       ['P<sub>i</sub>', 'população da parcela, em pessoas ou no que o critério conta, como refeições e veículos'], ['q<sub>i</sub>', 'quantidade informada na base do critério escolhido'],
       ['r<sub>i</sub>', 'número de repetições da parcela'], ['k<sub>i</sub>', 'população por unidade da base do critério'],
-    ], `<p>População das parcelas = <strong>${n(resultado.populacao.pessoasAgua)} pessoas</strong>.</p>`)
+    ], `<p>População das parcelas = <strong>${comUnidade(resultado.populacao.pessoasAgua, 'pessoas')}</strong>.</p>`)
     + tabela(['Parcela', 'Critério / quantidade', 'População', 'Consumo'], linhas)
     + parcelas.map(p => `<p class="mem-parcela">${e(p.descricao || 'Parcela sem descrição')}</p>${conta(p.memoria)}`).join(''));
 }
@@ -173,15 +173,14 @@ function populacaoDocumento(estudo, resultado, numero) {
  */
 function consumoDocumento(resultado, numero) {
   const consumo = resultado.consumo, aviso = avisoDoConsumo(consumo);
-  const nomes = { areasComuns: 'Áreas comuns', lojas: 'Lojas complementares', zeladoria: 'Zeladoria', lavanderia: 'Lavanderia' };
   return subsecao(`${numero}.1`, 'Estimativa de consumo diário',
     formula('C<sub>d</sub> = Σ C<sub>i</sub>', [['C<sub>d</sub>', 'consumo diário estimado do empreendimento, em L/dia'],
       ['C<sub>i</sub>', 'consumo de cada parcela e complemento, em L/dia']],
-    `<p>Consumo estimado = <strong>${n(consumo.estimadoLdia)} L/dia</strong>.</p><p>População de água, incluindo complementos = <strong>${n(consumo.pessoasAgua)} pessoas</strong>.</p>`))
+    `<p>Consumo estimado = <strong>${comUnidade(consumo.estimadoLdia, 'L/dia', 'não informado')}</strong>.</p><p>População de água, incluindo complementos = <strong>${comUnidade(consumo.pessoasAgua, 'pessoas')}</strong>.</p>`))
     + subsecao(`${numero}.2`, 'Complementos de consumo',
-      consumo.complementos.map(p => `<p class="mem-parcela">${e(nomes[p.id] ?? p.id)}</p>${conta(p.memoria)}`).join(''))
+      consumo.complementos.map(p => `<p class="mem-parcela">${e(nomeDoComplemento[p.id] ?? p.id)}</p>${conta(p.memoria)}`).join(''))
     + subsecao(`${numero}.3`, 'Consumo adotado para os reservatórios',
-      `<div class="mem-calculo"><p>C<sub>adotado</sub> = <strong>${n(consumo.adotadoLdia)} L/dia</strong>.</p>${aviso ? `<p><strong>${e(aviso)}.</strong></p>` : ''}</div>
+      `<div class="mem-calculo"><p>C<sub>adotado</sub> = <strong>${comUnidade(consumo.adotadoLdia, 'L/dia', 'não informado')}</strong>.</p>${aviso ? `<p><strong>${e(aviso)}.</strong></p>` : ''}</div>
       <p>O consumo adotado é informado ou aplicado explicitamente pelo responsável. A estimativa não substitui esse valor automaticamente.</p>`);
 }
 
@@ -191,17 +190,19 @@ function consumoDocumento(resultado, numero) {
  */
 function reservatoriosDocumento(resultado, numero) {
   const r = resultado.reservatorios;
+  /** @param {string} linhas As contas da reserva, que só existem com todos os dados dela. */
+  const contas = linhas => r.consumoL === null ? `<p>${CALCULO_PENDENTE}</p>` : linhas;
   /** @param {GrupoCalculado} g */
   const nomeDe = g => nomeDoReservatorio[g.id] ?? g.id;
   /** @type {(g: GrupoCalculado, c: TanqueCalculado, titulo: string, adotada?: boolean) => string} */
   const card = (g, c, titulo, adotada = false) => `<article class="mem-reservatorio-card${adotada ? ' mem-adotada' : ''}">
     <h4>${e(titulo)} · ${e(nomeDe(g))}</h4><p class="mem-valor">${descreverTanque(c)}</p>
-    <p>Volume útil desta configuração: <strong>${n(c.totalL)} L</strong>${adotada ? '.' : ` · Sobra / déficit: <strong>${n(c.sobraL)} L</strong>.`}</p></article>`;
+    <p>Volume útil desta configuração: <strong>${comUnidade(totalDe([c], c.totalL), 'L', 'não informado')}</strong>${adotada ? '.' : ` · Sobra / déficit: <strong>${n(c.sobraL)} L</strong>.`}</p></article>`;
   const adotadas = r.grupos.map(g => `<div class="mem-adocao-grupo"><h4>${e(nomeDe(g))} — necessário ${n(g.necessarioL)} L</h4>
     <div class="mem-card-grid">${g.adotados.map(c => card(g, c, g.sugerido ? SUGESTAO : 'Configuração adotada', true)).join('')}</div>
     <div class="mem-calculo"><p>Conjunto ${e(nomeDe(g).toLowerCase())}: necessário ${n(g.necessarioL)} L;
-    ${g.sugerido ? 'sugerido' : 'adotado'} <strong>${n(g.adotadoL)} L úteis</strong>; sobra / déficit <strong>${n(g.sobraL)} L</strong>.
-    ${g.atende ? 'Capacidade suficiente para o volume calculado' : porQueNaoAtende(g.adotados[0], g.sobraL)}.</p></div></div>`).join('') || '<p>Dados de reservação pendentes.</p>';
+    ${g.sugerido ? 'sugerido' : 'adotado'} <strong>${comUnidade(totalDe(g.adotados, g.adotadoL), 'L úteis', 'não informado')}</strong>; sobra / déficit <strong>${comUnidade(totalDe(g.adotados, g.sobraL), 'L')}</strong>.
+    ${g.atende ? 'Capacidade suficiente para o volume calculado' : porQueNaoAtende(g.adotados, g.sobraL)}.</p></div></div>`).join('') || '<p>Dados de reservação pendentes.</p>';
   const alternativas = r.grupos.map(g => {
     const todas = g.configuracoes, marcas = [...new Set(todas.map(c => c.marca))];
     const primeiras = marcas.map(marca => todas.find(c => c.marca === marca)).filter(c => c !== undefined);
@@ -214,13 +215,13 @@ function reservatoriosDocumento(resultado, numero) {
   return subsecao(`${numero}.1`, 'Reserva de consumo',
     formula('V<sub>c</sub> = C<sub>adotado</sub> × d', [['V<sub>c</sub>', 'reserva de consumo, em L'],
       ['C<sub>adotado</sub>', 'consumo diário adotado, em L/dia'], ['d', 'autonomia informada, em dias']],
-    `<p>V<sub>c</sub> = ${n(resultado.consumo.adotadoLdia)} L/dia × ${n(r.dias)} dias = <strong>${n(r.consumoL)} L</strong>.</p>`))
+    contas(`<p>V<sub>c</sub> = ${n(resultado.consumo.adotadoLdia)} L/dia × ${n(r.dias)} dias = <strong>${n(r.consumoL)} L</strong>.</p>`)))
     + subsecao(`${numero}.2`, 'Divisão inferior / superior e reserva técnica informada',
       formula('V<sub>inf</sub> = V<sub>c</sub> × p / 100<br>V<sub>sup</sub> = V<sub>c</sub> × (1 − p / 100) + RTI<br>V<sub>único</sub> = V<sub>c</sub> + RTI',
       [['p', 'percentual adotado para a reserva inferior'], ['RTI', 'volume de reserva técnica informado, em L']],
-      `<p>Inferior = ${n(r.inferiorPercentual)}% × ${n(r.consumoL)} = <strong>${n(r.inferiorL)} L</strong>.</p>
+      contas(`<p>Inferior = ${n(r.inferiorPercentual)}% × ${n(r.consumoL)} = <strong>${n(r.inferiorL)} L</strong>.</p>
       <p>Superior = ${n(r.superiorPercentual)}% × ${n(r.consumoL)} + ${n(r.rtiL)} = <strong>${n(r.superiorL)} L</strong>.</p>
-      <p>Reservatório único = ${n(r.consumoL)} + ${n(r.rtiL)} = <strong>${n(r.unicoL)} L</strong>.</p>`)
+      <p>Reservatório único = ${n(r.consumoL)} + ${n(r.rtiL)} = <strong>${n(r.unicoL)} L</strong>.</p>`))
       + '<p>O volume de RTI é uma premissa informada neste estudo; seu dimensionamento não é realizado por este memorial.</p>')
     + subsecao(`${numero}.3`, `Volumes necessários e configuração${r.grupos.some(g => g.sugerido) ? '' : ' adotada'}`,
       adotadas)
@@ -340,8 +341,8 @@ function residuosDocumento(estudo, resultado, unidades, numero) {
       <p class="mem-valor">${n(f.volumeL)} <small>L</small></p>
       <div class="mem-fracao-memoria">${[...new Set(memorias)].map(m => `<p>${e(m)}</p>`).join('')}</div>
       ${adotado?.pev ? '<p><strong>PEV — Ponto de Entrega Voluntária</strong>. Fluxo de vidro sem contentor no depósito.</p>'
-        : adotado ? `<p>${f.sugerido ? `${SUGESTAO}:` : 'Adotar'} <strong>${descreverContentores(adotado)}</strong> = <strong>${n(adotado.totalL)} L</strong>.
-          Sobra / déficit: <strong>${n(adotado.sobraL)} L</strong>.</p>`
+        : adotado ? `<p>${f.sugerido ? `${SUGESTAO}:` : 'Adotar'} <strong>${descreverContentores(adotado)}</strong> = <strong>${comUnidade(totalDe([adotado], adotado.totalL), 'L', 'não informado')}</strong>.
+          Sobra / déficit: <strong>${comUnidade(totalDe([adotado], adotado.sobraL), 'L')}</strong>.</p>`
           : `<p>${f.volumeL === 0 ? 'Volume nulo: nenhum contentor necessário.' : 'Contentores não adotados; conferir pendências.'}</p>`}
       ${alternativas.length ? `<div class="mem-fracao-alternativas">Alternativas: ${alternativas.map(c => `${descreverContentores(c)} · total ${n(c.totalL)} L · sobra ${n(c.sobraL)} L`).join('<br>')}</div>` : ''}
       ${adotado?.dimensoes ? `<p class="mem-nota">Dimensões L × P × A: ${n(adotado.dimensoes.larguraCm)} × ${n(adotado.dimensoes.profundidadeCm)} × ${n(adotado.dimensoes.alturaCm)} cm.</p>` : ''}</article>`;
@@ -351,8 +352,8 @@ function residuosDocumento(estudo, resultado, unidades, numero) {
   return subsecao(`${numero}.1`, 'População residencial e critério de geração',
     (origemUnica ? `<p>${e(origemUnica)}</p>` : '') + formula(`P<sub>unidades</sub> = ${dormitorios.map(d => `${pessoasPorUnidade(d)}U<sub>${d}</sub>`).join(' + ')}`,
       [['U<sub>1</sub> … U<sub>4</sub>', 'unidades residenciais adotadas de 1, 2, 3 e 4 dormitórios'], ['P<sub>unidades</sub>', 'população obtida pelo critério residencial da referência']],
-      `<p>P<sub>unidades</sub> = ${FAIXAS_DE_UNIDADE.map((faixa, i) => `${pessoasPorUnidade(i + 1)} × ${n(unidades[faixa])}`).join(' + ')} = <strong>${n(r.populacaoUnidades)} pessoas</strong>.</p>
-      <p>População de resíduos adotada = <strong>${n(r.populacao)} pessoas</strong>.</p>`))
+      `<p>P<sub>unidades</sub> = ${FAIXAS_DE_UNIDADE.map((faixa, i) => `${pessoasPorUnidade(i + 1)} × ${n(unidades[faixa])}`).join(' + ')} = <strong>${comUnidade(r.populacaoUnidades, 'pessoas')}</strong>.</p>
+      <p>População de resíduos adotada = <strong>${comUnidade(r.populacao, 'pessoas')}</strong>.</p>`))
     + subsecao(`${numero}.2`, `Volumes de dimensionamento e contentores${comSugestao ? '' : ' adotados'}`,
       formula('V<sub>f</sub> = P × i<sub>f</sub>', [['V<sub>f</sub>', 'volume residencial de dimensionamento da fração, em L'],
         ['P', 'população residencial adotada para resíduos, em pessoas'], ['i<sub>f</sub>', 'indicador da fração e frequência adotadas, em L/pessoa']],
@@ -361,11 +362,11 @@ function residuosDocumento(estudo, resultado, unidades, numero) {
         [['n', 'coeficiente da atividade comercial'], ['A', 'área comercial adotada, em m²'], ['f', 'fator da frequência de coleta'], ['K', 'indicador da fração comercial']],
         '<p>Parcelas comerciais e eventual soma com a geração residencial nos respectivos quadros de fração.</p>') : '')
       + `<div class="mem-card-grid">${cards || '<p>Dados de resíduos pendentes; confira as premissas.</p>'}</div>
-        <div class="mem-total-fracao"><p><strong>Total de contentores: ${n(r.totais?.quantidade)} unidades · ${n(r.totais?.capacidadeL)} L úteis.</strong>${tamanhos ? `<br>${tamanhos}.` : ''}${comSugestao ? `<br>${COM_SUGESTAO}.` : ''}</p>
-        <p>Área de piso (base dos contentores): ${n(r.totais?.areaPisoM2)} m².${r.totais?.pev ? `<br>PEV de vidro: ${n(r.totais.pev)} fluxo${r.totais.pev === 1 ? '' : 's'}, contabilizado separadamente; sem área de piso no depósito.` : ''}</p></div>`)
+        <div class="mem-total-fracao"><p><strong>Total de contentores: ${r.totais ? `${n(r.totais.quantidade)} unidades · ${n(r.totais.capacidadeL)} L úteis` : 'não informado'}.</strong>${tamanhos ? `<br>${tamanhos}.` : ''}${comSugestao ? `<br>${COM_SUGESTAO}.` : ''}</p>
+        <p>Área de piso (base dos contentores): ${comUnidade(r.totais?.areaPisoM2, 'm²')}.${r.totais?.pev ? `<br>PEV de vidro: ${n(r.totais.pev)} fluxo${r.totais.pev === 1 ? '' : 's'}, contabilizado separadamente; sem área de piso no depósito.` : ''}</p></div>`)
     + subsecao(`${numero}.3`, 'Depósito e área de armazenamento',
       quadroDoDeposito(deposito)
-      + `<p>Manobra: ${n(deposito.manobraM)} m. Recuo para caminhão: ${e(escreverRecuo(deposito))}. Área de piso corresponde à base dos contentores; a área do depósito inclui a organização calculada.</p>
+      + `<p>Manobra: ${comUnidade(deposito.manobraM, 'm')}. Recuo para caminhão: ${e(escreverRecuo(deposito))}. Área de piso corresponde à base dos contentores; a área do depósito inclui a organização calculada.</p>
       <div class="mem-croqui">${croquiDocumento(deposito)}</div><p class="mem-nota">Croqui em escala esquemática, com cotas do arranjo calculado; conferir a implantação arquitetônica.</p>`);
 }
 
@@ -378,6 +379,7 @@ function resumoDocumento(resultado, somenteResiduos, completo) {
   const r = resultado.residuos, comSugestao = (r.fluxos ?? []).some(f => f.sugerido);
   /** @type {DadosDeposito} */
   const d = r.deposito ?? {};
+  const contentores = r.totais ? `${n(r.totais.quantidade)} unidades · ${n(r.totais.capacidadeL)} L` : 'Não informado';
   const situacao = `<p class="mem-situacao${completo ? ' mem-situacao-ok' : ''}">${completo
     ? 'Cálculo atualizado — confira critérios e premissas' : 'PRELIMINAR — existem pendências ou capacidade insuficiente'}</p>`;
   if (somenteResiduos) {
@@ -386,14 +388,14 @@ function resumoDocumento(resultado, somenteResiduos, completo) {
     /** @type {(rotulo: string, valor: string, criterio: string, estado: string) => string[]} */
     const texto = (rotulo, valor, criterio, estado) => [e(rotulo), `<strong>${e(valor)}</strong>`, e(criterio), e(estado)];
     const linhas = [
-      texto('População de resíduos', `${n(r.populacao)} pessoas`, 'População residencial adotada no estudo', Number.isFinite(r.populacao) ? 'Valor de cálculo' : 'Dados pendentes'),
+      texto('População de resíduos', comUnidade(r.populacao, 'pessoas', 'Não informada'), 'População residencial adotada no estudo', Number.isFinite(r.populacao) ? 'Valor de cálculo' : 'Dados pendentes'),
       ...(r.fluxos ?? []).map(f => [e(nomeDoFluxo(f)), `<strong>${e(`${n(f.volumeL)} L`)}</strong>`,
-        f.adotado?.pev ? 'Encaminhamento a PEV de vidro' : `${f.sugerido ? 'Sugerido: ' : ''}${descreverContentores(f.adotado).replace(/<br>/g, ' ')}${f.adotado ? `; capacidade ${n(f.adotado.totalL)} L` : ''}`,
+        f.adotado?.pev ? 'Encaminhamento a PEV de vidro' : `${f.sugerido ? 'Sugerido: ' : ''}${descreverContentores(f.adotado).replace(/<br>/g, ' ')}${semDado([f.adotado]) ? '' : `; capacidade ${n(f.adotado?.totalL)} L`}`,
         e(f.adotado?.pev ? 'Destinação a confirmar' : f.volumeL === 0 ? 'Sem geração nesta parcela'
-          : f.adotado?.totalL != null && f.adotado.totalL >= f.volumeL ? 'Capacidade suficiente para o volume calculado' : porQueNaoAtende(f.adotado, f.adotado?.sobraL))]),
-      texto('Contentores', `${n(r.totais?.quantidade)} unidades · ${n(r.totais?.capacidadeL)} L`, `${comSugestao ? 'Inclui sugestão do cálculo' : 'Soma das adoções'}; PEV contabilizado separadamente`, r.ok ? 'Totais calculados' : 'Existem pendências de resíduos'),
-      texto('Área de piso', `${n(r.totais?.areaPisoM2)} m²`, 'Soma das bases dos contentores', 'Não inclui circulação'),
-      texto('Área do depósito', `${n(d.areaM2)} m²`, `${n(d.larguraM)} m × ${n(d.profundidadeM)} m; fileiras + manobra`,
+          : f.adotado?.totalL != null && f.adotado.totalL >= f.volumeL ? 'Capacidade suficiente para o volume calculado' : porQueNaoAtende([f.adotado], f.adotado?.sobraL))]),
+      texto('Contentores', contentores, `${comSugestao ? 'Inclui sugestão do cálculo' : 'Soma das adoções'}; PEV contabilizado separadamente`, r.ok ? 'Totais calculados' : 'Existem pendências de resíduos'),
+      texto('Área de piso', comUnidade(r.totais?.areaPisoM2, 'm²', 'Não informada'), 'Soma das bases dos contentores', 'Não inclui circulação'),
+      texto('Área do depósito', comUnidade(d.areaM2, 'm²', 'Não informada'), d.larguraM == null ? 'Fileiras + manobra' : `${n(d.larguraM)} m × ${n(d.profundidadeM)} m; fileiras + manobra`,
         d.limitouProfundidade ? `Profundidade excede ${n(criteriosDoDeposito.profundidadeMaximaCm / 100)} m da referência` : 'Conferência de implantação pendente'),
       texto('Recuo para caminhão', escreverRecuo(d),
         `Limiar de referência: volume de dimensionamento acima de ${n(criteriosDoDeposito.volumeComRecuoL)} L`, 'Conferir acesso e implantação'),
@@ -402,14 +404,14 @@ function resumoDocumento(resultado, somenteResiduos, completo) {
   }
   const aviso = avisoDoConsumo(resultado.consumo);
   const linhas = [
-    ['População de água', `${n(resultado.consumo.pessoasAgua)} pessoas`, 'Parcelas e complementos do estudo'],
-    ['Consumo estimado', `${n(resultado.consumo.estimadoLdia)} L/dia`, 'Estimativa pelos critérios adotados'],
-    ['Consumo adotado', `${n(resultado.consumo.adotadoLdia)} L/dia`, `Valor aplicado explicitamente pelo responsável${aviso ? `. ${aviso}` : ''}`],
-    ...resultado.reservatorios.grupos.map(g => [`Reservatório ${nomeDoReservatorio[g.id].toLowerCase()}`, `${n(g.adotadoL)} L úteis`,
-      `Necessário ${n(g.necessarioL)} L; ${g.atende ? 'capacidade suficiente para o volume calculado' : porQueNaoAtende(g.adotados[0], g.sobraL).toLowerCase()}${g.sugerido ? `. ${SUGESTAO}` : ''}`]),
-    ['População de resíduos', `${n(r.populacao)} pessoas`, 'Critério residencial adotado'],
-    ['Contentores', `${n(r.totais?.quantidade)} unidades · ${n(r.totais?.capacidadeL)} L`, `${n(r.totais?.pev)} fluxos de vidro em PEV, separados${comSugestao ? `. ${COM_SUGESTAO}` : ''}`],
-    ['Área do depósito', `${n(d.areaM2)} m²`, 'Arranjo calculado; conferir implantação arquitetônica'],
+    ['População de água', comUnidade(resultado.consumo.pessoasAgua, 'pessoas', 'Não informada'), 'Parcelas e complementos do estudo'],
+    ['Consumo estimado', comUnidade(resultado.consumo.estimadoLdia, 'L/dia', 'Não informado'), 'Estimativa pelos critérios adotados'],
+    ['Consumo adotado', comUnidade(resultado.consumo.adotadoLdia, 'L/dia', 'Não informado'), `Valor aplicado explicitamente pelo responsável${aviso ? `. ${aviso}` : ''}`],
+    ...resultado.reservatorios.grupos.map(g => [`Reservatório ${nomeDoReservatorio[g.id].toLowerCase()}`, comUnidade(totalDe(g.adotados, g.adotadoL), 'L úteis', 'Não informado'),
+      `Necessário ${n(g.necessarioL)} L; ${g.atende ? 'capacidade suficiente para o volume calculado' : porQueNaoAtende(g.adotados, g.sobraL).toLowerCase()}${g.sugerido ? `. ${SUGESTAO}` : ''}`]),
+    ['População de resíduos', comUnidade(r.populacao, 'pessoas', 'Não informada'), 'Critério residencial adotado'],
+    ['Contentores', contentores, `${comUnidade(r.totais?.pev, 'fluxos de vidro em PEV, separados', 'Fluxos de vidro em PEV, separados')}${comSugestao ? `. ${COM_SUGESTAO}` : ''}`],
+    ['Área do depósito', comUnidade(d.areaM2, 'm²', 'Não informada'), 'Arranjo calculado; conferir implantação arquitetônica'],
   ];
   return situacao + tabela(null, linhas.map(([rotulo, valor, contexto]) => [e(rotulo), `<strong>${e(valor)}</strong>`, e(contexto)]), 'mem-resumo-tabela');
 }

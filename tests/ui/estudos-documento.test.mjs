@@ -8,6 +8,7 @@ import { referencia } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/c
 import { MEMORIAL_INTEGRADO, MEMORIAL_DE_RESIDUOS } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/memorial.mjs';
 import { ORIGEM_IFC } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/origens.mjs';
 import { AREAS_CONFIAVEIS } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/arquitetura.mjs';
+import { nomeDaNatureza } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/rotulos.mjs';
 
 const fonte = caminho => readFileSync(new URL(`../../src/${caminho}`, import.meta.url), 'utf8');
 const servico = fonte('TrichesMEP.Hidro.Core/EstudosPreliminares/ServicoEstudosPreliminares.cs');
@@ -63,6 +64,7 @@ test('memoriais, tipo de origem, natureza da área e tema têm os mesmos nomes n
   assert.equal(MEMORIAL_DE_RESIDUOS, constante(servico, 'MemorialDeResiduos'));
   assert.equal(ORIGEM_IFC, constante(leitura, 'OrigemIfc'));
   assert.deepEqual(AREAS_CONFIAVEIS, [constante(leitura, 'AreaLiquida'), constante(leitura, 'AreaDoAmbienteRevit')]);
+  assert.deepEqual(Object.keys(nomeDaNatureza), ['AreaLiquida', 'AreaDoAmbienteRevit', 'AreaBruta', 'AreaSemNatureza'].map(nome => constante(leitura, nome)));
   const tema = constante(preferencias, 'ChaveDoTemaEscuro');
   assert.match(comando, /\["preferencias"\]\s*=\s*new\s+JObject\s*\{\s*\[RepositorioPreferencias\.ChaveDoTemaEscuro\]/);
   assert.ok(loja.includes(`preferencias?.${tema}`), 'a página lê o tema da carga pela mesma chave');

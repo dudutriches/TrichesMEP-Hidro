@@ -204,8 +204,8 @@ test('o cálculo diz se o tanque e o contentor são sugestão ou adoção do res
   assert.equal(unico([daSugestao]).sugerido, false, 'A mesma configuração, escolhida pelo responsável, é adoção');
   assert.equal(unico([]).sugerido, false, 'Lista vazia também é do responsável');
   assert.equal(unico(null, 0).sugerido, false, 'Sem volume, nada é sugerido');
-  assert.equal(escreverMemoria(unico(null).memoria), 'unico: necessário 16.000 L; sugerido 20.000 L úteis; sobra 4.000 L.');
-  assert.equal(escreverMemoria(unico([daSugestao]).memoria), 'unico: necessário 16.000 L; adotado 20.000 L úteis; sobra 4.000 L.');
+  assert.equal(escreverMemoria(unico(null).memoria), 'Único: necessário 16.000 L; sugerido 20.000 L úteis; sobra 4.000 L.');
+  assert.equal(escreverMemoria(unico([daSugestao]).memoria), 'Único: necessário 16.000 L; adotado 20.000 L úteis; sobra 4.000 L.');
   // Vidro em PEV e fração sem volume não têm contentor que o responsável possa adotar.
   const fluxos = entrada => residuos(entrada).fluxos.map(f => [f.fracao, f.sugerido]);
   assert.deepEqual(fluxos({ populacao: 600, coletaSeletivaVidro: false, adotados: { 'residencial:seco': { tamanhoL: 1000, quantidade: 8 } } }),
