@@ -272,6 +272,21 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void DetalhesDizemQuandoAFilaSaiDoMeioDaProfundidade()
+        {
+            var vao = new LocalDeShaft(Shaft.Centro, Shaft.Direcao, new DimensoesDoShaft(700, 450), null, -1, doUsuario: false);
+            // A parede do fundo fica ao norte.
+            IReadOnlyList<string> Com(double paraOSulMm)
+            {
+                var tubo = new TuboDaDescida(RedeDaPrumada.Esgoto, 100, 101.6, new Ponto(vao.Centro.X, vao.Centro.Y - paraOSulMm, 0));
+                return TextoDaDescida.Detalhes(Descida(SituacaoDaDescida.ChegaAoFim, tubos: new[] { tubo }), vao);
+            }
+            Assert.DoesNotContain(Com(0), d => d.Contains("profundidade"));
+            Assert.Contains("Eixo a 0,06 m da parede do fundo, fora do meio da profundidade.", Com(-164.2));
+            Assert.Contains("Eixo a 0,39 m da parede do fundo, fora do meio da profundidade.", Com(164.2));
+        }
+
+        [Fact]
         public void AEsquerdaEADeQuemOlhaParaAParede()
         {
             // o mesmo shaft com a frente para o norte: quem olha para a parede tem o leste à esquerda

@@ -13,22 +13,61 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private static PredioEmTorre Torre => Padrao().Com(Tipo3, Chuveiro())
             .So(Primeiro, Laje(), Parede(71, 700, 2100, 850, 2700));
 
+        private static void AssertNaoEvita(ResultadoDaAnalise resultado, string para = Primeiro)
+        {
+            Assert.Equal(para, resultado.Locais.First().Descida.Pavimento);
+            Assert.DoesNotContain(resultado.Locais, l => l.Lugar.Nome.Contains("evita desvio"));
+        }
+
         [Theory]
         [InlineData(0)]
         [InlineData(31)]
         [InlineData(90)]
-        public void AntecipaAParadaAlinhandoAPontaComAParedeDeBaixo(double graus)
+        public void MostraEmbaixoOLugarSoltoQueAlinhaAPontaComAParedeDeBaixo(double graus)
         {
             var linhas = Analisar(Torre.Embaralhado((int)graus), larguraMm: 400, graus: graus).Locais;
             Assert.Equal(new[] { false, true }, linhas.Select(l => l.Lugar.SegundaLinha));
-            var nova = linhas[0];
-            Assert.True(nova.Descida.ChegaAoFim);
-            Assert.Empty(nova.Descida.DeFora);
-            Assert.Contains("evita desvio em " + Primeiro, nova.Lugar.Nome);
-            Assert.Equal(1050, Girado(nova.Local.Centro, -graus, default).X, 3);
-            Assert.Equal(150, nova.Lugar.DistanciaMm.Value, 3);
-            Assert.Equal(Primeiro, linhas[1].Descida.Pavimento);
-            Assert.Equal(MotivoDaDescida.LongeDaParede, linhas[1].Descida.Obstaculo.Motivo);
+            // Solto no meio da parede, ele não toma a vez do canto de duas paredes.
+            Assert.Equal("Chuveiro 1", linhas[0].Lugar.Nome);
+            Assert.Equal(Primeiro, linhas[0].Descida.Pavimento);
+            Assert.Equal(MotivoDaDescida.LongeDaParede, linhas[0].Descida.Obstaculo.Motivo);
+            var solto = linhas[1];
+            Assert.True(solto.Descida.ChegaAoFim);
+            Assert.Empty(solto.Descida.DeFora);
+            Assert.Equal("Chuveiro 1 na mesma parede · evita desvio em " + Primeiro, TextoDeShafts.DoLocal(solto));
+            Assert.Equal(1050, Girado(solto.Local.Centro, -graus, default).X, 3);
+            Assert.Equal(150, solto.Lugar.DistanciaMm.Value, 3);
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(30)]
+        [InlineData(90)]
+        public void OCantoAteUmMetroQueChegaASaidaVemNoLugarDoSolto(double graus)
+        {
+            // A porta fica embaixo da quina NE. O canto NO, de x = 150 a 550, está a 1 m do chuveiro e chega à saída.
+            var torre = Padrao().Com(Tipo3, Chuveiro(1550))
+                .Com(Terreo, Elemento(CategoriaDoPrisma.PortaOuJanela, 21, 1100, 2550, 1850, 2700, 0, 2100));
+            var linhas = Analisar(torre.Embaralhado((int)graus), larguraMm: 400, graus: graus).Locais;
+            Assert.Equal(new[] { "Chuveiro 1", "outro canto de Chuveiro 1" }, linhas.Select(TextoDeShafts.DoLocal));
+            Assert.Equal(Terreo, linhas[0].Descida.Pavimento);
+            Assert.True(linhas[1].Descida.ChegaAoFim);
+            Assert.Equal(1000, linhas[1].Lugar.DistanciaMm.Value, 3);
+        }
+
+        [Fact]
+        public void ATrocaDeCantoNaoEscondeOutroCantoMelhor()
+        {
+            // Banheiro de 1000 × 1200 mm. A viga do Primeiro toma a quina NE, a 50 mm. A SE, a 350 mm, evita o desvio e passa sobre a mesma
+            // bancada. A NO, longe demais para a troca, chega à saída sem ela.
+            var torre = Padrao().Com(Tipo3, Parede(51, 650, 150, 750, 2550), Parede(52, 750, 1250, 1750, 1350))
+                .Com(Tipo2, Peca(TipoDePeca.Bancada, 1200, 1300, 1750, 2550))
+                .Com(Primeiro, Elemento(CategoriaDoPrisma.Viga, 81, 1200, 2100, 1900, 2700, -500, 0));
+            var linhas = Analisar(torre, larguraMm: 400, clicados: new[] { (TipoDeAparelho.Lavabo, new Ponto(1700, 2100, 0)) }).Locais;
+            Assert.Equal(new[] { "Lavabo 1 · evita desvio em " + Primeiro, "outro canto de Lavabo 1", "outro canto de Lavabo 1" },
+                linhas.Select(TextoDeShafts.DoLocal));
+            Assert.Equal(new[] { true, false, true }, linhas.Select(l => l.Descida.ChegaAoFim));
+            Assert.Empty(linhas[2].Descida.Avisos);
         }
 
         [Theory]
@@ -37,13 +76,14 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [InlineData(90)]
         public void EvitaAPortaNoTerreoSemInvadirABordaDoVao(double graus)
         {
-            var torre = Padrao().Com(Tipo3, Chuveiro(1550))
+            // O canto NO fica a mais de 1 m.
+            var torre = Padrao().Com(Tipo3, Chuveiro(1551))
                 .Com(Terreo, Elemento(CategoriaDoPrisma.PortaOuJanela, 21, 1100, 2550, 1850, 2700, 0, 2100));
             var linhas = Analisar(torre.Embaralhado((int)graus), larguraMm: 400, graus: graus).Locais;
-            Assert.True(linhas[0].Descida.ChegaAoFim);
-            Assert.Equal(1100, linhas[0].Local.Retangulo.Max(p => Girado(p, -graus, default).X), 3);
-            Assert.Equal(Terreo, linhas[1].Descida.Pavimento);
-            Assert.Equal(MotivoDaDescida.Porta, linhas[1].Descida.Obstaculo.Motivo);
+            Assert.True(linhas[1].Descida.ChegaAoFim);
+            Assert.Equal(1100, linhas[1].Local.Retangulo.Max(p => Girado(p, -graus, default).X), 3);
+            Assert.Equal(Terreo, linhas[0].Descida.Pavimento);
+            Assert.Equal(MotivoDaDescida.Porta, linhas[0].Descida.Obstaculo.Motivo);
         }
 
         [Fact]
@@ -52,9 +92,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             var torre = Padrao().Com(Tipo3, Chuveiro(1550)).Com(Terreo,
                 Elemento(CategoriaDoPrisma.PortaOuJanela, 21, 1100, 2550, 1850, 2700, 0, 2100),
                 Elemento(CategoriaDoPrisma.PortaOuJanela, 22, 150, 2550, 800, 2700, 0, 2100));
-            var linha = Analisar(torre, larguraMm: 400).Locais.First();
-            Assert.Equal(Terreo, linha.Descida.Pavimento);
-            Assert.Equal(MotivoDaDescida.Porta, linha.Descida.Obstaculo.Motivo);
+            AssertNaoEvita(Analisar(torre, larguraMm: 400), Terreo);
         }
 
         [Fact]
@@ -72,7 +110,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         public void ResolverUmaParadaNaoBastaQuandoHaOutraAbaixo()
         {
             var torre = Torre.Com(Terreo, Elemento(CategoriaDoPrisma.Viga, 80, 830, 2100, 1290, 2700, -500, 0));
-            Assert.Equal(Primeiro, Analisar(torre, larguraMm: 400).Locais.First().Descida.Pavimento);
+            AssertNaoEvita(Analisar(torre, larguraMm: 400));
         }
 
         [Fact]
@@ -87,23 +125,23 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 Analisar(Torre, larguraMm: 400, existentes: new[] { existente }),
                 Analisar(Torre, larguraMm: 400, meus: new[] { new Ponto(1020, 2490, 0) })
             })
-                Assert.Equal(Primeiro, resultado.Locais.First().Descida.Pavimento);
+                AssertNaoEvita(resultado);
         }
 
         [Fact]
         public void NaoSeparaDoisAparelhosQueDividemOCanto()
         {
             var cliques = new[] { (TipoDeAparelho.Pia, new Ponto(1470, 2460, 0)) };
-            var linha = Analisar(Torre, larguraMm: 400, clicados: cliques).Locais.First();
-            Assert.Equal(2, linha.Lugar.Aparelhos.Count);
-            Assert.Equal(Primeiro, linha.Descida.Pavimento);
+            var resultado = Analisar(Torre, larguraMm: 400, clicados: cliques);
+            Assert.Equal(2, resultado.Locais.First().Lugar.Aparelhos.Count);
+            AssertNaoEvita(resultado);
         }
 
         [Fact]
         public void NaoTrocaPorUmaDescidaEmCimaDeBancada()
         {
             var torre = Torre.Com(Tipo2, Peca(TipoDePeca.Bancada, 850, 2100, 1250, 2550));
-            Assert.Equal(Primeiro, Analisar(torre, larguraMm: 400).Locais.First().Descida.Pavimento);
+            AssertNaoEvita(Analisar(torre, larguraMm: 400));
         }
 
         [Fact]
@@ -112,10 +150,10 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             var mesma = Torre.Com(Tipo2, Peca(TipoDePeca.Bancada, 840, 2100, 1750, 2550, 91));
             var duas = Torre.Com(Tipo2, Peca(TipoDePeca.Bancada, 840, 2100, 1290, 2550, 92),
                 Peca(TipoDePeca.Bancada, 1300, 2100, 1750, 2550, 91));
-            var direta = Analisar(mesma, larguraMm: 400).Locais.First().Descida;
+            var direta = Analisar(mesma, larguraMm: 400).Locais.Last().Descida;
             Assert.True(direta.ChegaAoFim);
             Assert.Contains(direta.Avisos, a => a.Motivo == MotivoDaDescida.Bancada);
-            Assert.Equal(Primeiro, Analisar(duas, larguraMm: 400).Locais.First().Descida.Pavimento);
+            AssertNaoEvita(Analisar(duas, larguraMm: 400));
         }
 
         [Fact]
@@ -123,7 +161,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         {
             var suposta = new Prisma(Laje().Referencia, CategoriaDoPrisma.LajeSuposta, Laje().Regiao, -150, 0);
             foreach (var torre in new[] { Torre.So(Terreo, Laje()), Torre.Com(Terreo, suposta) })
-                Assert.Equal(Primeiro, Analisar(torre, larguraMm: 400).Locais.First().Descida.Pavimento);
+                AssertNaoEvita(Analisar(torre, larguraMm: 400));
         }
     }
 }

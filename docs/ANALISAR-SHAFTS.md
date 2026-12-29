@@ -15,7 +15,7 @@ A leitura do modelo, a prévia e a inserção ainda não foram conferidas no Rev
 
 1. Abra a planta de piso mais alta em que os banheiros se repetem. Confira **Nível analisado**, **De cima**, **De baixo** e **Fontes**. Atribua **ARQ**, **EST**, **ARQ e EST** ou **Ignorar** a cada arquivo. Em **Esgoto sai em**, indique onde termina a descida.
 2. Marque as áreas que precisam ficar livres. Sem selecionar prumadas, clique em **Analisar**. A lista do tipo inclui todos os lugares encontrados. As alturas em branco não impedem esta análise.
-3. Confira as contagens de aparelhos lidos, clicados e sem lugar. Para completar a leitura ou incluir um lavabo, escolha o tipo em **Aparelhos**, use **Clicar aparelho** na planta analisada e termine com Esc. **Limpar** nesse grupo apaga os cliques desse nível. Ajuste **Tubos por shaft** e analise de novo.
+3. Confira as contagens de aparelhos lidos, clicados e sem lugar. A mesma peça lida duas vezes conta uma vez. Dois aparelhos de costas, um de cada lado da parede, contam como dois. Para completar a leitura ou incluir um lavabo, escolha o tipo em **Aparelhos**, use **Clicar aparelho** na planta analisada e termine com Esc. **Limpar** nesse grupo apaga os cliques desse nível. Ajuste **Tubos por shaft** e analise de novo.
 4. Selecione cada linha para ver o shaft, as cruzes dos aparelhos e os tubos na planta. Para comparar outra posição, use **Meu ponto**. Confira a altura até a laje antes de usar **Inserir marcados**. Se dois marcados ocuparem o mesmo lugar, desmarque um deles e repita a inserção.
 5. Selecione uma linha que parou num pavimento. Para estudar um shaft comum, marque também as outras origens nos detalhes da linha. Clique em **Levar para a transição**. A janela ajusta os níveis, leva os tubos com seus diâmetros e conserva a saída. Abra a planta indicada, use **Ler alturas**, complete as medidas e clique em **Analisar**. Se algum tubo ficou fora do shaft, confira se precisa incluir seu ponto.
 6. Repita o passo anterior nos próximos desvios. Cada transição limpa a prévia, a lista, as dimensões e alturas digitadas, **Meu ponto** e **Destino**. Os aparelhos clicados, as áreas e os papéis das fontes ficam guardados.
@@ -158,7 +158,7 @@ Na janela, Esc cancela o cálculo em andamento ou fecha a janela ociosa. Abrir o
 
 Na análise por aparelho e nas transições com descida, o detalhe da linha identifica o pilar e sua face. No **enchimento frontal**, a largura do shaft acompanha a face. No **enchimento lateral**, a ponta do shaft encosta nela. Em um pilar isolado, o cálculo testa o prolongamento de um lado reto até o comprimento desse lado. O retângulo conserva as dimensões da fila de tubos.
 
-Uma quina alinhada ao pilar também pode receber o shaft onde falta uma segunda parede. O cálculo procura os limites do pilar na face acabada da parede, mesmo entre os passos de 25 cm. Para reconhecer o alinhamento, admite até 30 mm entre a borda da reserva e a face estrutural. Essa medida é uma hipótese de acabamento e não muda a folga exigida dos tubos. A parede, o pilar, as áreas proibidas e os vãos continuam sujeitos às verificações da análise.
+O canto livre encostado em duas paredes vem primeiro. O canto em cima de louça, tanque ou lavadora conta como se estivesse 1 m mais longe. Uma quina alinhada ao pilar também pode receber o shaft onde falta uma segunda parede. O cálculo procura os limites do pilar na face acabada da parede, mesmo entre os passos de 25 cm. Para reconhecer o alinhamento, admite até 30 mm entre a borda da reserva e a face estrutural. Essa medida é uma hipótese de acabamento e não muda a folga exigida dos tubos. A parede, o pilar, as áreas proibidas e os vãos continuam sujeitos às verificações da análise.
 
 O vão existente da arquitetura mantém a preferência no pavimento tipo. Ao comparar opções da mesma quina com o mesmo avanço, interferência com louças, quantidade de avisos e largura, o cálculo favorece o encaixe no pilar. Confira as bancadas, o espaço de montagem e os pavimentos em que a seção do pilar muda.
 
@@ -168,13 +168,13 @@ Entre dois retornos de parede ou pilar, a análise testa as duas pontas do espa�
 
 Se a primeira opção já chega à saída, mas avança no ambiente, a nota abaixo da tabela pode indicar outra que cabe inteira num recuo. A nota mostra a rota e o efeito no forro quando essa alternativa leva todos os tubos à saída e pede no máximo 20 mm de rebaixo. Esse limite serve apenas para destacar uma opção na lista.
 
-**Fundo de armário** sinaliza uma possibilidade a compatibilizar com a marcenaria. A análise exige um móvel retangular encostado no apoio, com frente identificada e voltada para o ambiente, base até 20 cm do piso e espaço para toda a reserva na metade traseira. Confira prateleiras, gavetas e instalações antes de aprovar.
+**Fundo de armário** sinaliza uma possibilidade a compatibilizar com a marcenaria, para onde falta um canto de duas paredes. A análise exige um móvel retangular encostado no apoio, com frente identificada e voltada para o ambiente, base até 20 cm do piso e espaço para toda a reserva na metade traseira. Confira prateleiras, gavetas e instalações antes de aprovar.
 
 ### No pavimento tipo
 
-**Evita desvio em** identifica o pavimento em que a posição original parava. Compare a nova posição com o canto anterior na linha de baixo. A distância exibida vai do aparelho à borda do shaft em planta. Confira o percurso e a queda do ramal antes de inserir.
+**Evita desvio em** identifica o pavimento em que a posição original parava. Compare a nova posição com o canto anterior, na linha de cima ou na de baixo. A distância exibida vai do aparelho à borda do shaft em planta. Confira o percurso e a queda do ramal antes de inserir.
 
-Quando um canto vence a primeira laje e para antes da saída, o cálculo procura outro canto a até 1 m do aparelho. Se precisar, testa um deslocamento de até 1 m na mesma face, alinhado com as bordas do apoio ou do obstáculo no pavimento da parada. A reserva continua no ambiente do aparelho. Vãos da arquitetura e reservas compartilhadas ou já inseridas mantêm sua posição.
+Quando um canto vence a primeira laje e para antes da saída, o cálculo procura outro canto a até 1 m do aparelho. Se precisar, testa um deslocamento de até 1 m na mesma face, alinhado com as bordas do apoio ou do obstáculo no pavimento da parada. Só um lugar encostado em duas paredes toma a vez do canto. O deslocamento que encosta em uma parede só aparece na linha de baixo, como **na mesma parede**, quando nenhum canto a até 1 m chega à saída. Outro canto a até 1 m que chega à saída também aparece embaixo. A reserva continua no ambiente do aparelho. Vãos da arquitetura e reservas compartilhadas ou já inseridas mantêm sua posição.
 
 A nova opção só passa à frente se chegar à saída com todos os tubos, preservar a ventilação considerada e não acrescentar interferências. Se o canto original aproveita um pilar, o substituto também precisa aproveitar um pilar. A troca de canto não pode aumentar o avanço no ambiente. O cálculo confere o fechamento inteiro diante das esquadrias nos andares inferiores.
 
@@ -182,6 +182,7 @@ A distância ao aparelho pode aumentar até 50 cm nessa comparação. Os limites
 
 - **Local** junta os aparelhos que dividem um vão ou ocupam o mesmo lugar. A linha recuada permite comparar outro canto. **Distância** mede do aparelho ao retângulo do shaft. Em uma linha compartilhada vale o primeiro aparelho.
 - **Reto até** mostra a saída ou o teto em que a descida parou. Veja **Motivo** e os detalhes antes de aceitar o lugar. Um vão ou bloco pode ser apenas parte da parede. Se precisar descartá-lo, marque **Sem shaft** ali e repita.
+- A fila de tubos desce no meio da profundidade do shaft. Se ela parar numa peça e o shaft for mais fundo que a fila, o cálculo também a testa junto de cada face e fica com a que desce mais. O detalhe da linha diz a que distância da parede do fundo ela ficou.
 - A caixa **Mostrar** no fim da lista revela pias e áreas de serviço a menos de 2,50 m de um shaft de chuveiro. A dica indica qual. Ao esconder as linhas, a janela desmarca essas opções. A proximidade sozinha não reserva lugar para a gordura.
 - Se o botão de transição estiver desativado, veja a dica. Se a descida já chega à saída, encerre ali. Se não vence a laje inicial, tente outro lugar. Se faltou a descida, confira a saída, retire **Destino** e repita a análise. Reanalise também após mudar o modelo ou recarregar um vínculo.
 
@@ -191,6 +192,8 @@ A distância ao aparelho pode aumentar até 50 cm nessa comparação. Os limites
 |---|---|
 | A prumada para | Área bloqueada, escada, vaga, porta, janela, louça, interferência estrutural ou falta de apoio próximo. Confira o obstáculo na planta indicada e estude a transição |
 | A prumada segue com aviso | Folga pequena, parede comum, vidro do box, bancada, trecho fora da laje ou viga no solo. Confira a posição e o espaço para montagem |
+| O shaft passa por uma abertura da laje | Conta o furo na peça e também o vão cercado por lajes e vigas em toda a volta, até o tamanho de um shaft: 0,60 m² e 2 m de lado. O desvio também parte dela. Um pátio cortado por vigas em vãos pequenos pode cair aqui. Confira se a passagem está livre |
+| O shaft fica fora da laje | É o lado aberto: a borda do prédio, ou um vazio maior entre as peças, como pátio, poço de luz, escada e elevador. Confira em corte |
 | A leitura ficou incompleta | Confira níveis, vínculos, fontes e estrutura. Sem arquitetura suficiente, a descida pode ficar sem conferência. No solo, confira a fundação separadamente |
 
 ### Na lista com rota

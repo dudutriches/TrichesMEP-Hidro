@@ -72,7 +72,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
                         if (grupo.Count > 1 && primeiro.Local.Sobrepoe(outra.Local.Retangulo)) continue;
                         // Um enchimento já reservado na linha principal não é um segundo lugar.
                         if (_grupos.Any(g => g[0].Primeiro.Local.Coincide(outra.Local.Retangulo))) continue;
-                        locais.Add(outra.Linha(_pedido, new[] { lugares.Aparelho }, pertoDe, nome));
+                        bool solta = outra == lugares.Solta;
+                        locais.Add(outra.Linha(_pedido, new[] { lugares.Aparelho }, pertoDe,
+                            solta ? lugares.Aparelho.Nome + " na mesma parede" : nome, solta ? lugares.Primeiro : null));
                     }
                 }
             }

@@ -13,9 +13,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private const double RecuoDaLoucaMm = 50, AcrescimoDaLoucaMm = 1000;
 
         internal OpcaoDoTipo(PedidoPorAparelho pedido, Aparelho aparelho, LocalDeShaft local, Ponto quina, VaoFechado vao,
-            IReadOnlyList<string> avisos)
+            IReadOnlyList<string> avisos, bool emDuasParedes = false)
         {
-            Aparelho = aparelho; Local = local; Quina = quina; Vao = vao;
+            Aparelho = aparelho; Local = local; Quina = quina; Vao = vao; EmDuasParedes = emDuasParedes;
             var retangulo = new RegiaoEmPlanta(local.Retangulo);
             _perto = aparelho.Pontos.OrderBy(p => Medida.SemRuido(retangulo.DistanciaMm(p))).First();
             DistanciaMm = Medida.SemRuido(retangulo.DistanciaMm(_perto));
@@ -49,9 +49,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal LocalDeShaft Local { get; }
         internal Ponto Quina { get; }
         internal VaoFechado Vao { get; }
-        internal bool DoVizinho => Vao != null && Vao.Donos.Count > 0 && !Vao.Donos.Contains(Aparelho.Ambiente);
+        internal bool VaoProprio => Vao != null && Vao.Donos.Contains(Aparelho.Ambiente);
+        internal bool DoVizinho => Vao != null && Vao.Donos.Count > 0 && !VaoProprio;
         internal double DistanciaMm { get; }
         internal bool ComLouca { get; }
+        /// <summary>Só é conferido nos cantos do tipo.</summary>
+        internal bool EmDuasParedes { get; }
+        internal bool CantoLivre => EmDuasParedes && !ComLouca;
         internal double OrdemMm => Math.Round(DistanciaMm) + (ComLouca ? AcrescimoDaLoucaMm : 0);
         internal DescidaReta Descida { get; }
         internal bool Desce => Descida.Vencidos > 0;

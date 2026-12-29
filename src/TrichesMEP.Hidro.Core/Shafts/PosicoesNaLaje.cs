@@ -58,33 +58,38 @@ namespace TrichesMEP.Hidro.Core.Shafts
             {
                 var lajes = Vazadas(piso, partida).ToArray();
                 var fila = Enumerable.Range(0, tubos.Count).OrderBy(i => Dot(Vetor(local.Centro, tubos[i].Centro), local.Direcao)).ToArray();
-                Testar(fila);
-                if (fila.Length > 1)
+                double paraFrenteMm = 0;
+                TestarOrdens(fila);
+                // No meio pode haver uma viga: tente também a profundidade em que a fila desceu.
+                paraFrenteMm = ParaFrenteMm(local, tubos[0]);
+                if (paraFrenteMm != 0) TestarOrdens(fila);
+
+                void TestarOrdens(int[] ordem)
                 {
-                    Array.Reverse(fila);
-                    Testar(fila);
+                    Testar(ordem);
+                    if (ordem.Length <= 1) return;
+                    ordem = ordem.Reverse().ToArray();
+                    Testar(ordem);
                     // Onde uma nervura separa dois vazios, tente os extremos da reserva.
-                    if (partida && lajes.Length > 0 && tubos.Count > 2)
-                    {
-                        fila = fila.OrderBy(i => tubos[i].Rede == RedeDaPrumada.Pluvial ? 1 :
-                            tubos[i].Rede == RedeDaPrumada.Ventilacao ? 0 : -1).ToArray();
-                        if (Dot(Vetor(tubos[fila[0]].Centro, tubos[fila.Last()].Centro), local.Direcao) < 0)
-                            Array.Reverse(fila);
-                        Esticar();
-                        Array.Reverse(fila);
-                        Esticar();
-                    }
+                    if (!partida || lajes.Length == 0 || tubos.Count <= 2) return;
+                    ordem = ordem.OrderBy(i => tubos[i].Rede == RedeDaPrumada.Pluvial ? 1 :
+                        tubos[i].Rede == RedeDaPrumada.Ventilacao ? 0 : -1).ToArray();
+                    if (Dot(Vetor(tubos[ordem[0]].Centro, tubos[ordem.Last()].Centro), local.Direcao) < 0)
+                        Array.Reverse(ordem);
+                    Esticar(ordem);
+                    Array.Reverse(ordem);
+                    Esticar(ordem);
                 }
 
-                void Esticar()
+                void Esticar(int[] ordem)
                 {
-                    var nova = Distribuir(local, tubos, fila, lajes, partida, true).FirstOrDefault();
+                    var nova = Distribuir(local, tubos, ordem, lajes, partida, paraFrenteMm, true).FirstOrDefault();
                     if (nova != null && !opcoes.Any(o => MesmaFila(o, nova))) opcoes.Add(nova);
                 }
 
                 void Testar(int[] ordem)
                 {
-                    foreach (var nova in Distribuir(local, tubos, ordem, lajes, partida))
+                    foreach (var nova in Distribuir(local, tubos, ordem, lajes, partida, paraFrenteMm))
                         if (!opcoes.Any(o => MesmaFila(o, nova))) opcoes.Add(nova);
                 }
             }
@@ -92,14 +97,21 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return opcoes;
         }
 
+        /// <summary>Do meio da profundidade até a fila junto da face, com lugar para a bolsa.</summary>
+        internal static double AteAFaceMm(LocalDeShaft local, IReadOnlyList<TuboDaDescida> tubos) => local.Dimensoes.ProfundidadeMm / 2 -
+            tubos.Max(t => Math.Max(RaioDaBolsaMm(t), t.ExternoMm / 2 + ArranjoDosTubos.FolgaMm));
+
+        /// <summary>Do meio da profundidade até o eixo do tubo, para a frente do shaft.</summary>
+        internal static double ParaFrenteMm(LocalDeShaft local, TuboDaDescida tubo) =>
+            Medida.SemRuido(Dot(Vetor(local.Centro, tubo.Centro), LocalDeShaft.Frente(local.Direcao)));
+
         // Afasta a curva da parede de apoio sem tirar a bolsa do contorno ou encostar o tubo no fechamento.
         internal static IEnumerable<IReadOnlyList<TuboDaDescida>> AfastarDaParede(LocalDeShaft local,
             IReadOnlyList<TuboDaDescida> tubos)
         {
             if (tubos.Count == 0) yield break;
             var frente = LocalDeShaft.Frente(local.Direcao);
-            double margem = tubos.Max(t => Math.Max(RaioDaBolsaMm(t), t.ExternoMm / 2 + ArranjoDosTubos.FolgaMm));
-            double limite = local.Dimensoes.ProfundidadeMm / 2 - margem;
+            double limite = AteAFaceMm(local, tubos);
             if (limite <= Medida.Epsilon) yield break;
             double sobra = limite - tubos.Max(t => Dot(Vetor(local.Centro, t.Centro), frente));
             if (sobra > Medida.Epsilon)
@@ -115,7 +127,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         }
 
         private static IEnumerable<IReadOnlyList<TuboDaDescida>> Distribuir(LocalDeShaft local, IReadOnlyList<TuboDaDescida> tubos,
-            int[] ordem, Prisma[] lajes, bool partida, bool extremos = false)
+            int[] ordem, Prisma[] lajes, bool partida, double paraFrenteMm, bool extremos = false)
         {
             var afastamentos = new double[tubos.Count];
             for (int i = 1; i < ordem.Length; i++)
@@ -135,7 +147,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 tubos[i].Rede != RedeDaPrumada.Pluvial && tubos[i].Rede != RedeDaPrumada.Ventilacao);
             double inicio = Dot(Vetor(local.Centro, tubos[ancora].Centro), local.Direcao) - afastamentos[ancora];
             inicio = Math.Max(de, Math.Min(inicio, ate));
-            Ponto Centro(double posicao, int i) => Somar(local.Centro, local.Direcao, posicao + afastamentos[i]);
+            Ponto meio = Somar(local.Centro, LocalDeShaft.Frente(local.Direcao), paraFrenteMm);
+            Ponto Centro(double posicao, int i) => Somar(meio, local.Direcao, posicao + afastamentos[i]);
             TuboDaDescida[] Fila(double posicao, double avancar = 0) => tubos.Select((t, i) =>
                 new TuboDaDescida(t.Rede, t.DnMm, t.ExternoMm,
                     Somar(Centro(posicao, i), LocalDeShaft.Frente(local.Direcao), avancar))).ToArray();
@@ -159,7 +172,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             yield return Fila(melhor);
 
             double recuo = local.Dimensoes.ProfundidadeMm / 2 - tubos.Max(t => t.ExternoMm) / 2 - GradeDeRotas.FolgaDeObstaculoMm;
-            if (!partida && recuo > Medida.Epsilon) yield return Fila(melhor, -recuo);
+            if (!partida && paraFrenteMm == 0 && recuo > Medida.Epsilon) yield return Fila(melhor, -recuo);
             if (Math.Abs(inicio - melhor) > Medida.Epsilon) yield return Fila(inicio);
             yield return Fila((de + ate) / 2);
         }

@@ -123,6 +123,41 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void AReordenacaoDaPartidaTambemTentaAFaceEmQueAFilaDesce()
+        {
+            var local = new LocalDeShaft(default, new Ponto(1, 0, 0), new DimensoesDoShaft(700, 450), "D", 0, false);
+            var piso = new PavimentoLido(0, 3150, new[] { Laje(3150, PredioFicticio.Retangulo(50, 90, 340, 230)) });
+            var atuais = new[] { Tubo(RedeDaPrumada.Esgoto, -200, 164.2), Tubo(RedeDaPrumada.Pluvial, -80, 164.2) };
+            var opcoes = PosicoesNaLaje.Opcoes(local, atuais, piso, true).ToList();
+            Assert.Equal(0, opcoes[0][0].Centro.Y, 3);
+            Assert.Contains(opcoes, fila => PosicoesNaLaje.Interferencias(fila, piso, true) == 0 &&
+                fila.All(t => Math.Abs(t.Centro.Y - 164.2) < .001));
+        }
+
+        [Theory]
+        [InlineData(2, true)]
+        [InlineData(3, true)]
+        [InlineData(2, false)]
+        [InlineData(3, false)]
+        public void AChegadaTambemTentaAFaceEmQueAFilaDesce(int tubos, bool vigaNoFundo)
+        {
+            // Shaft de 750 × 450 junto da parede do norte. No andar de baixo, uma viga toma uma das faces dele e o meio.
+            const double sulMm = 2100, norteMm = 2550;
+            var torre = PredioEmTorre.Padrao().Com(PredioEmTorre.Primeiro, PredioEmTorre.Elemento(CategoriaDoPrisma.Viga, 81,
+                500, vigaNoFundo ? 2302.5 : sulMm, 1900, vigaNoFundo ? norteMm : 2347.5, -500, 0));
+            var shaft = new LocalDeShaft(new Ponto(1375, 2325, 0), new Ponto(1, 0, 0), new DimensoesDoShaft(750, 450), null, -1, false);
+            var redes = new[] { RedeDaPrumada.Esgoto, RedeDaPrumada.Pluvial, RedeDaPrumada.Ventilacao };
+            var descida = DescidaReta.NaMelhorPosicao(shaft, redes.Take(tubos).Select(r => new TuboPedido(r, 100, 101.6, false)).ToArray(),
+                shaft.Centro, torre.Caminho());
+            Assert.Equal(vigaNoFundo, descida.Tubos[0].Centro.Y < shaft.Centro.Y); // desceu junto da face livre
+            // A própria fila que desceu volta sempre, sem o espaço das bolsas entre os tubos.
+            var filas = PosicoesNaLaje.Opcoes(shaft, descida.Tubos, descida.Caminho.Analisado.Pavimento, false)
+                .Where(f => f != descida.Tubos).ToList();
+            Assert.Contains(filas, fila => DescidaReta.Conferir(shaft, fila, descida.Caminho).Vencidos == descida.Vencidos);
+            Assert.All(filas.SelectMany(f => f), t => Assert.InRange(t.Centro.Y, sulMm + 50.8, norteMm - 50.8));
+        }
+
+        [Fact]
         public void MantemAUnicaOpcaoSeNaoHaEspacoParaAsBolsas()
         {
             var local = new LocalDeShaft(default, new Ponto(1, 0, 0), new DimensoesDoShaft(230, 120), "D", 0, false);
