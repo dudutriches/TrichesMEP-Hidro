@@ -54,7 +54,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             return Math.Sqrt(naVertical * naVertical + naPlanta * naPlanta);
         }
 
-        /// <summary>A malha do retângulo de quatro cantos, com as bordas recuadas.</summary>
+        /// <summary>A malha do retângulo de quatro cantos, com as bordas recuadas ou, com recuo negativo, crescidas.</summary>
         internal static IEnumerable<Ponto> Malha(IReadOnlyList<Ponto> r, double recuoMm)
         {
             double largura = Planta(r[0], r[1]), fundo = Planta(r[1], r[2]);

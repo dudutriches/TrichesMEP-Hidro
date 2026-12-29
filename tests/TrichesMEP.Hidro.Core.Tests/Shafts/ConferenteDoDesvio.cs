@@ -159,7 +159,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 let vao = Math.Min(doTubo, daBolsa) - raio
                 where vao < -RuidoMm select $"{e.Prumada.Nome} entra {-vao:0.0} mm em {nome}";
             // Montado, vale o vértice de cada peça. Antes disso, a curva que a prévia desenha.
-            // shortcut: o vértice fica até 8 mm fora da curva, medir a bolsa sobre Tracado3D se um par justo for acusado.
+            // shortcut: o vértice fica fora da curva até 7 mm a 45° e 33 mm a 90°, medir a bolsa sobre Tracado3D se acusar um par justo.
             IReadOnlyList<Ponto> Eixo(EixoDoDesvio e) => Montado(o) ? Completo(e, topo, fundo) : e.Tracado3D;
             Ponto[] Reta(TuboDaDescida t) =>
                 new[] { new Ponto(t.Centro.X, t.Centro.Y, topo), new Ponto(t.Centro.X, t.Centro.Y, fundo) };
