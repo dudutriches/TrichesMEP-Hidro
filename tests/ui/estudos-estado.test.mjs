@@ -422,6 +422,27 @@ test('mensagem de nome e número repetidos no estudo ganha o pavimento', () => {
     ['Hall (Térreo)', 'Hall (Superior)', 'Copa'].map(nome => `Revise o ambiente ${nome} antes de aplicar.`));
 });
 
+test('nome e pavimento iguais, sem número, ganham o elemento, que a tabela também mostra', () => {
+  const dormitorio = (elementoId, nivel) => {
+    const linha = lido(`id-${elementoId}`, 'Dormitório', null, { uso: 'dormitorio', dormitorios: 1, revisado: false });
+    return { ...linha, origem: { ...linha.origem, elementoId }, lido: { ...linha.lido, nivel } };
+  };
+  const a = { ...novoEstudo(), ambientes: [dormitorio('4711', 'Tipo'), dormitorio('4712', 'Tipo'), dormitorio('4713', 'Ático'), dormitorio('4714'), dormitorio('4715')] };
+  a.coleta.fonteSelecionadaId = 'v1'; a.coleta.fontes = [{ id: 'v1' }];
+  const nomes = ['Dormitório (Tipo, elemento 4711)', 'Dormitório (Tipo, elemento 4712)', 'Dormitório (Ático)', 'Dormitório (elemento 4714)', 'Dormitório (elemento 4715)'];
+  assert.deepEqual(consolidarAmbientes(a).coleta.pendencias.map(p => p.mensagem), nomes.map(nome => `Revise o ambiente ${nome} antes de aplicar.`));
+  const mensagens = calcularEstudo(a).pendencias.map(p => p.mensagem);
+  for (const nome of nomes) for (const fim of ['calcular as unidades de resíduos.', 'concluir.'])
+    assert.ok(mensagens.includes(`Revise o ambiente ${nome} antes de ${fim}`), `${nome} ${fim}`);
+});
+
+test('com casa decimal, a quantidade de dormitórios é pedida em número inteiro', () => {
+  const a = novoEstudo();
+  a.ambientes = [1.5, null, -1].map((dormitorios, i) => lido(`a${i}`, 'Suíte', String(i), { uso: 'dormitorio', dormitorios }));
+  assert.deepEqual(consolidarAmbientes(a).coleta.pendencias.map(p => p.mensagem), ['Informe a quantidade de dormitórios de Suíte 0, em número inteiro.',
+    'Informe a quantidade de dormitórios de Suíte 1.', 'Informe a quantidade de dormitórios de Suíte 2.']);
+});
+
 test('origem manual da contagem permanece quando o modelo passa pelo mesmo valor adotado', () => {
   let a = novoEstudo();
   a.ambientes = [ambiente('a', 'v1', '101', 2)];

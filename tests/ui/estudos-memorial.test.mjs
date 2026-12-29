@@ -210,7 +210,7 @@ test('tanque e contentor que ninguém escolheu saem como sugestão na tela, nos 
   // Tela: uma sugestão por reservatório e por fração, na tabela, e a memória de cada reservatório.
   assert.match(agua, /Reservatórios · volumes necessários e configuração Grupo Necessário \(L\) Capacidade \(L\) Sobra \/ déficit \(L\) Situação Configuração Inferior/);
   assert.equal(vezes(agua, SUGESTAO), 2);
-  assert.match(agua, /inf: necessário 9600 L; sugerido 9750 L úteis; sobra 150 L\./);
+  assert.match(agua, /inf: necessário 9\.600 L; sugerido 9\.750 L úteis; sobra 150 L\./);
   assert.match(residuos, /Volume \(L\) Contentores Alternativas/);
   assert.equal(vezes(residuos, SUGESTAO), 4);
   // Memorial de água: título, cartão, conta, nota das alternativas e resumo.
@@ -233,7 +233,7 @@ test('com tudo adotado pelo responsável, a tela e os memoriais dizem adotado e 
   const [agua, residuos, integrado, soResiduos] = textosDoEstudo(adotarTudo(estudoComVolumes()));
   for (const texto of [agua, residuos, integrado, soResiduos]) assert.doesNotMatch(texto, /suger|sugest/i);
   assert.match(agua, /Reservatórios · volumes necessários e adotados Grupo Necessário \(L\) Adotado \(L\) Sobra \/ déficit \(L\) Situação Configuração adotada Inferior/);
-  assert.match(agua, /inf: necessário 9600 L; adotado 10000 L úteis; sobra 400 L\./);
+  assert.match(agua, /inf: necessário 9\.600 L; adotado 10\.000 L úteis; sobra 400 L\./);
   assert.match(residuos, /Contentores adotados Alternativas/);
   assert.match(integrado, /Volumes necessários e configuração adotada Inferior/);
   assert.match(integrado, /Configuração adotada · Inferior .* Conjunto inferior: necessário 9\.600 L; adotado 10\.000 L úteis ;/);
@@ -291,6 +291,49 @@ test('a sugestão que passa do limite de células diz qual é o limite, como a a
   const sugerida = 'Acqualimp · 20 × 20.000 L · útil 20.000 L/un. · passa do limite de 3 células altura';
   assert.ok(agua.includes(`${SUGESTAO}: ${sugerida}`), 'Linha da sugestão na tela');
   assert.ok(integrado.includes(`${SUGESTAO} · Único ${sugerida}`), 'Cartão da sugestão no memorial');
+});
+
+test('a tela escreve a memória na notação do memorial, cada parcela uma vez; o memorial dá o coeficiente com as casas que ele tem', () => {
+  const estudo = estudoComVolumes();
+  estudo.populacao.parcelas = [{ id: 'c', descricao: 'Lojas', criterio: 'comercial', quantidade: 92.6, repeticoes: 1, origemIds: [] },
+    { id: 'p', descricao: 'Alojamento', criterio: 'custom', quantidade: 8, repeticoes: 1, perBed: 1.375, perCap: 151.255, origemIds: [] }];
+  estudo.consumo.complementos.areasComunsM2 = 2.1;
+  estudo.residuos.populacao = 9;
+  const [agua, residuos, integrado] = textosDoEstudo(estudo);
+  // 92,6 × 0,1333 = 12,34358, e × 50 = 617,179 L/dia. 9 × 5,8 = 52,2 L, que o cálculo guarda como 52.199999999999996.
+  for (const memoria of ['92,6 m² de área × 1 repetições × 0,1333 = 12,34358 habitantes; × 50 L/hab·dia = 617,179 L/dia.',
+    'arredondar para cima (2,1 + 0 m²) × 5 L/pessoa·dia = 15 L/dia.']) assert.deepEqual([agua, integrado].map(texto => vezes(texto, memoria)), [1, 1], memoria);
+  assert.deepEqual([residuos, integrado].map(texto => vezes(texto, 'Rejeito: 9 pessoas × 5,8 L/pessoa = 52,2 L de dimensionamento')), [1, 1]);
+  // Na tela, o ponto só separa milhar: depois dele vêm três algarismos.
+  for (const texto of [agua, residuos]) assert.doesNotMatch(texto, /\d\.(?!\d{3}(?!\d))\d|ceil\(/);
+  assert.match(integrado, /Edificação comercial 92,6 × 1 repetições × 0,1333 .* Personalizado 8 × 1 repetições × 1,375 /);
+  assert.match(integrado, /Personalizado dormitórios 151,255 L\/hab·dia/);
+});
+
+test('em milhares de litros, o resto da conta em ponto flutuante não aparece na memória nem na pendência de capacidade', () => {
+  // O cálculo guarda 707 × 5,8 como 4100.599999999999, e 752 × 5,8 menos os 240 L do contentor como 4121.599999999999.
+  for (const [pessoas, volume, falta] of [[707, '4.100,6', '3.860,6'], [752, '4.361,6', '4.121,6']]) {
+    const estudo = estudoComVolumes();
+    Object.assign(estudo.residuos, { populacao: pessoas, adotados: { 'residencial:rejeito': { tamanhoL: 240, quantidade: 1 } } });
+    const [, ...textos] = textosDoEstudo(estudo);
+    for (const texto of textos) {
+      for (const trecho of [`Rejeito: ${pessoas} pessoas × 5,8 L/pessoa = ${volume} L de dimensionamento`,
+        `Rejeito · Residencial: capacidade insuficiente, faltam ${falta} L.`]) assert.ok(texto.includes(trecho), trecho);
+      assert.doesNotMatch(texto, /4\.100,59|,\d{7}/);
+    }
+  }
+});
+
+test('parcela do modelo sem coeficiente diz o ambiente e o campo, na tela e no memorial', () => {
+  const estudo = novoEstudo(), ambiente = (numero, nome, adotado) => ({ id: `a${numero}`, origem: { fonteId: 'v1' }, lido: { nome, numero },
+    adotado: { incluir: true, revisado: true, criterio: 'custom', ...adotado }, pendencias: [] });
+  estudo.coleta.fontes = [{ id: 'v1', nome: 'Torre' }]; estudo.coleta.fonteSelecionadaId = 'v1';
+  estudo.ambientes = [ambiente('1', 'Salão', { uso: 'ocupacao', quantidade: 30 }), ambiente('2', 'Sala', { uso: 'ocupacao', quantidade: 5, perBed: 1 }),
+    ...['101', '102', '103'].map(numero => ambiente(numero, 'Suíte', { uso: 'dormitorio', dormitorios: 1, unidadeId: numero }))];
+  const [agua, , integrado] = textosDoEstudo(consolidarAmbientes(estudo));
+  const pendencias = [...['Salão 1', 'Suíte 101 e mais 2 ambientes'].flatMap(nome => [`${nome}: Informe Pessoas por unidade: `, `${nome}: Informe Consumo por pessoa (L/dia): `]),
+    'Sala 2: Informe Consumo por pessoa (L/dia): '].map(inicio => `${inicio}número finito positivo dentro da faixa segura.`);
+  for (const pendencia of pendencias) assert.deepEqual([agua, integrado].map(texto => vezes(texto, pendencia)), [1, 1], pendencia);
 });
 
 test('croqui SVG usa pegadas, fileiras e cotas do layout calculado', () => {

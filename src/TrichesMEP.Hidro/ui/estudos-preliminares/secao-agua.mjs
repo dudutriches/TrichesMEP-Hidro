@@ -3,23 +3,16 @@
 import { formatarNumero } from '../comum/numeros.mjs';
 import { catalogoTanques, MARCA_PERSONALIZADA } from './catalogo.mjs';
 import { modoEscolhido, GRUPOS_DA_CONFIGURACAO, ehObjeto } from './documento.mjs';
-import { nomeDoReservatorio, botaoAdicionarTanque, USANDO_SUGESTAO } from './rotulos.mjs';
+import { CAMPOS, nomeDoReservatorio, botaoAdicionarTanque, USANDO_SUGESTAO } from './rotulos.mjs';
 import { criarFiguraTanque } from './reservatorios-imagens.mjs';
 import * as loja from './loja.mjs';
 import { $, el, campo, seletor, botao } from './dom.mjs';
 import { numerico, escolhido } from './campos.mjs';
 
 /** @import { Opcao } from './dom.mjs' */
-/** @import { Consumo, Reservatorios } from './documento.mjs' */
+/** @import { Reservatorios } from './documento.mjs' */
 
 const { estado } = loja;
-/** @type {[keyof Consumo['complementos'], string][]} */
-const COMPLEMENTOS = [['areasComunsM2', 'Áreas comuns manuais (m²)'], ['lojasM2', 'Lojas complementares manuais (m²)'],
-  ['lojasDivisor', 'Área por pessoa nas lojas (m²/pessoa)'], ['zeladores', 'Zeladoria (pessoas)'],
-  ['zeladoriaLdiaPorPessoa', 'Consumo zeladoria (L/pessoa·dia, opcional)'], ['lavanderiaMaquinas', 'Lavanderia (máquinas)'],
-  ['lavanderiaLmaquina', 'Lavanderia (L/máquina·dia)']];
-/** @type {[keyof Reservatorios, string][]} */
-const RESERVA = [['dias', 'Autonomia (dias)'], ['inferiorPercentual', 'Parcela inferior (%)'], ['rtiL', 'RTI informada (L)']];
 /** @type {[Reservatorios['configuracao'], string][]} */
 const CONFIGURACOES = [['dividido', 'Inferior + superior'], ['unico', 'Reservatório único']];
 // A tela oferece as marcas do catálogo e o tanque personalizado; as cisternas da referência só entram por arquivo.
@@ -30,8 +23,8 @@ const MARCAS = [...Object.keys(catalogoTanques), MARCA_PERSONALIZADA].map(marca 
 function desenharConsumo(painel) {
   const host = $('campos-consumo'), { estudo } = estado, guardadas = estudo.consumo.complementosModelo;
   host.replaceChildren();
-  for (const [chave, nome] of COMPLEMENTOS) numerico(painel, host, nome, ['consumo', 'complementos', chave]);
-  numerico(painel, host, 'Consumo adotado (L/dia)', ['consumo', 'adotadoLdia']);
+  for (const [chave, nome] of Object.entries(CAMPOS.complementos)) numerico(painel, host, nome, ['consumo', 'complementos', chave]);
+  numerico(painel, host, CAMPOS.consumoAdotado, ['consumo', 'adotadoLdia']);
   // Com a base escolhida (modelo ou manual), as áreas guardadas pela consolidação não entram mais no cálculo.
   if (!modoEscolhido(estudo))
     host.append(el('p', `Consolidados da arquitetura: áreas comuns ${formatarNumero(guardadas.areasComunsM2)} m²; lojas ${formatarNumero(guardadas.lojasM2)} m².`, 'ajuda'));
@@ -41,7 +34,7 @@ function desenharConsumo(painel) {
 function desenharReserva(painel) {
   const host = $('campos-reservatorios');
   host.replaceChildren();
-  for (const [chave, nome] of RESERVA) numerico(painel, host, nome, ['reservatorios', chave]);
+  for (const [chave, nome] of Object.entries(CAMPOS.reservatorios)) numerico(painel, host, nome, ['reservatorios', chave]);
   escolhido(painel, host, 'Configuração', ['reservatorios', 'configuracao'], CONFIGURACOES, { nome: 'Configuração dos reservatórios' });
 }
 
@@ -106,8 +99,8 @@ function desenharTanques(painel) {
           foto.replaceChildren(criarFiguraTanque(tanque.marca, volume));
         }));
       }
-      numerico(painel, linha, 'Quantidade', [...item, 'quantidade']);
-      numerico(painel, linha, 'Volume útil por tanque (L, opcional)', [...item, 'utilL']);
+      numerico(painel, linha, CAMPOS.tanque.quantidade, [...item, 'quantidade']);
+      numerico(painel, linha, CAMPOS.tanque.utilL, [...item, 'utilL']);
       linha.append(remover);
       const ficha = el('div', undefined, 'tanque-adotado');
       ficha.append(foto, linha);
@@ -126,7 +119,7 @@ function desenharTanques(painel) {
 export function iniciarAgua() {
   const reserva = ['estudo', 'reservatorios'];
   loja.observar([['estudo', 'consumo'], ['estudo', 'populacao', 'modo']], desenharConsumo);
-  loja.observar([...RESERVA.map(([chave]) => [...reserva, chave]), [...reserva, 'configuracao']], desenharReserva);
+  loja.observar([...Object.keys(CAMPOS.reservatorios), 'configuracao'].map(chave => [...reserva, chave]), desenharReserva);
   loja.observar([[...reserva, 'configuracao'], [...reserva, 'adotados']], desenharTanques);
   loja.observar([['calculo']], desenharSituacoes);
   $('btn-aplicar-consumo').addEventListener('click', loja.aplicarConsumoEstimado);

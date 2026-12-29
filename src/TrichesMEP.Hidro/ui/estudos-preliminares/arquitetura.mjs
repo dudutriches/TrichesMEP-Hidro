@@ -23,18 +23,29 @@ export function tituloDoAmbiente({ id, lido }) {
   return encerra ? nome : `${nome} ${numero}`;
 }
 
+/** @param {string[]} nomes */
+function repetidosEm(nomes) {
+  const ordenados = [...nomes].sort();
+  return new Set(ordenados.filter((nome, i) => nome === ordenados[i - 1]));
+}
+
 /**
  * O ambiente como as mensagens o chamam. A pendência não leva à linha da tabela: quando nome e número se repetem no
- * estudo, o pavimento vai junto.
+ * estudo, o pavimento vai junto; se ele também se repete, vai o elemento.
  * @param {Ambiente[]} ambientes Todos os do estudo: a tabela mostra também os que não contam.
  */
-function nomesNasMensagens(ambientes) {
-  const titulos = ambientes.map(tituloDoAmbiente).sort();
-  const repetidos = new Set(titulos.filter((titulo, i) => titulo === titulos[i - 1]));
+export function nomesNasMensagens(ambientes) {
+  const titulosRepetidos = repetidosEm(ambientes.map(tituloDoAmbiente));
+  /** @param {Ambiente} linha */
+  const pavimento = linha => titulosRepetidos.has(tituloDoAmbiente(linha)) ? String(linha.lido.nivel ?? '').trim() : '';
+  /** @param {Ambiente} linha */
+  const lugar = linha => `${tituloDoAmbiente(linha)}|${pavimento(linha)}`;
+  const lugaresRepetidos = repetidosEm(ambientes.map(lugar));
   /** @param {Ambiente} linha */
   return linha => {
-    const titulo = tituloDoAmbiente(linha), nivel = String(linha.lido.nivel ?? '').trim();
-    return nivel && repetidos.has(titulo) ? `${titulo} (${nivel})` : titulo;
+    const { elementoId } = linha.origem;
+    const complementos = [pavimento(linha), elementoId && lugaresRepetidos.has(lugar(linha)) ? `elemento ${elementoId}` : ''].filter(Boolean);
+    return `${tituloDoAmbiente(linha)}${complementos.length ? ` (${complementos.join(', ')})` : ''}`;
   };
 }
 
@@ -299,7 +310,7 @@ export function somarAmbientes(estudo) {
     if (repetidas.has(linha)) { falhar(`ambientes.${linha.id}.ifcGuid`, `GUID IFC de ${nome} duplicado na mesma instância. Exclua a representação equivalente ou resolva a identidade antes de consolidar.`); continue; }
     if (!a.revisado) { falhar(`ambientes.${linha.id}`, `Revise o ambiente ${nome} antes de aplicar.`); continue; }
     if (a.uso === 'dormitorio') {
-      if (!dormitoriosValidos(a)) { falhar(`ambientes.${linha.id}.dormitorios`, `Informe a quantidade de dormitórios de ${nome}.`); continue; }
+      if (!dormitoriosValidos(a)) { falhar(`ambientes.${linha.id}.dormitorios`, `Informe a quantidade de dormitórios de ${nome}${Number.isInteger(a.dormitorios ?? 0) ? '' : ', em número inteiro'}.`); continue; }
       const criterio = criterioDoDormitorio(a);
       if (criterio === null) { falhar(`ambientes.${linha.id}.criterio`, `Escolha o critério de ${nome}.`); continue; }
       // Uma parcela por origem e critério: é o que deixa o cálculo escolher uma única origem depois.

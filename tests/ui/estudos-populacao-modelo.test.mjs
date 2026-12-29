@@ -107,9 +107,9 @@ test('na estimativa, o número que falta no ambiente diz o campo da tabela, e n�
   for (const [adotado, ...mensagens] of [
     [{ uso: 'ocupacao', criterio: 'casanEscritorio' }, 'Suíte 104: Informe a quantidade adotada: número finito não negativo dentro da faixa segura.'],
     [{ uso: 'ocupacao', areaM2: 25 }, 'Suíte 104: Escolha um critério de população disponível.'],
-    [{ uso: 'dormitorio', dormitorios: 1.5 }, 'Suíte 104: Informe a quantidade de dormitórios: número finito não negativo dentro da faixa segura.'],
-    [{ uso: 'ocupacao', criterio: 'custom', quantidade: 3 }, 'Suíte 104: Informe as pessoas por unidade: número finito positivo dentro da faixa segura.',
-      'Suíte 104: Informe o consumo por pessoa, em L/dia: número finito positivo dentro da faixa segura.']]) {
+    [{ uso: 'dormitorio', dormitorios: 1.5 }, 'Suíte 104: Informe a quantidade de dormitórios: número finito não negativo, inteiro dentro da faixa segura.'],
+    [{ uso: 'ocupacao', criterio: 'custom', quantidade: 3 }, 'Suíte 104: Informe Pessoas por unidade: número finito positivo dentro da faixa segura.',
+      'Suíte 104: Informe Consumo por pessoa (L/dia): número finito positivo dentro da faixa segura.']]) {
     const e = estudo(); e.ambientes = [{ ...quarto('a'), lido: { nome: 'Suíte', numero: '104' }, adotado: { incluir: true, ...adotado } }];
     assert.deepEqual(estimarPopulacaoDoModelo(e).pendencias.filter(p => p.campo.startsWith('ambientes.')), mensagens.map(mensagem => ({ campo: 'ambientes.a', mensagem })));
   }

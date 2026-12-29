@@ -5,7 +5,7 @@ import { ocupacoes, CRITERIO_PERSONALIZADO } from './catalogo.mjs';
 import { parcelaImportada } from './documento.mjs';
 import { calcularPopulacaoEstudo, estimarPopulacaoDoModelo } from './calculos.mjs';
 import { renderizarCriterios } from './criterios-consumo.mjs';
-import { OPCOES_DE_CRITERIO } from './rotulos.mjs';
+import { CAMPOS, OPCOES_DE_CRITERIO } from './rotulos.mjs';
 import * as loja from './loja.mjs';
 import { $, el, campo, seletor, entradaDeTexto, tabela, celula, botao } from './dom.mjs';
 import { numero, numerico, coeficientes } from './campos.mjs';
@@ -32,8 +32,7 @@ function desenharBase(painel) {
   manual.replaceChildren();
   manual.hidden = modo !== 'manual';
   if (modo === 'manual') {
-    numerico(painel, manual, 'População informada (pessoas)', ['populacao', 'manual', 'pessoas']);
-    numerico(painel, manual, 'Consumo por pessoa (L/pessoa·dia)', ['populacao', 'manual', 'perCap']);
+    for (const [chave, nome] of Object.entries(CAMPOS.populacaoManual)) numerico(painel, manual, nome, ['populacao', 'manual', chave]);
   }
 }
 
@@ -92,8 +91,8 @@ function desenharParcelas(painel) {
     criterio.append(el('small', `${regra?.baseLabel ?? ''} · ${regra?.fonte ?? ''}`));
     if (regra?.nota) criterio.append(el('small', regra.nota));
     if (parcela.criterio === CRITERIO_PERSONALIZADO) criterio.append(...coeficientes(parcela, gravar));
-    celula(linha, numero(parcela.quantidade, 'Quantidade da parcela', gravar('quantidade')));
-    celula(linha, numero(parcela.repeticoes, 'Repetições da parcela', gravar('repeticoes')));
+    celula(linha, numero(parcela.quantidade, CAMPOS.parcela.quantidade, gravar('quantidade')));
+    celula(linha, numero(parcela.repeticoes, CAMPOS.parcela.repeticoes, gravar('repeticoes')));
     celula(linha, botao('Remover', () => loja.editar(['populacao', 'parcelas'], estudo => { estudo.populacao.parcelas.splice(indice, 1); })));
     corpo.append(linha);
   });
@@ -103,7 +102,7 @@ function desenharParcelas(painel) {
 function desenharPopulacaoRegistrada(painel) {
   const host = $('campos-populacao');
   host.replaceChildren();
-  numerico(painel, host, 'População de água registrada (pessoas, informativo)', ['populacao', 'adotadaAgua']);
+  numerico(painel, host, CAMPOS.populacaoRegistrada.adotadaAgua, ['populacao', 'adotadaAgua']);
   host.append(el('p', 'O consumo é calculado pelas parcelas e complementos. A população de água registrada acima não altera esses cálculos.', 'ajuda'));
 }
 

@@ -3,7 +3,7 @@
 import { indicadoresResiduos, indicadoresVidro, fatoresComerciais, tiposComerciais } from './catalogo.mjs';
 import { modoEscolhido, FAIXAS_DE_UNIDADE, FRACOES_COM_COLETA } from './documento.mjs';
 import { unidadesPelaArquitetura } from './calculos.mjs';
-import { nomeDaFracao, nomeDoGrupoDeResiduos, USANDO_SUGESTAO } from './rotulos.mjs';
+import { CAMPOS, nomeDaFracao, nomeDoFluxo, rotuloDasUnidades, USANDO_SUGESTAO } from './rotulos.mjs';
 import * as loja from './loja.mjs';
 import { $, el, campo, confirmacao, caixa, botao } from './dom.mjs';
 import { numero, numerico, textual, booleano, escolhido } from './campos.mjs';
@@ -25,7 +25,7 @@ function desenharUnidades(host) {
   const derivadas = pelaOrigem.adotada, determinadas = !derivadas || contagemDaOrigem !== null;
   const mostradas = derivadas ? contagemDaOrigem ?? semContagem() : atual.residuos.unidades;
   FAIXAS_DE_UNIDADE.forEach((faixa, i) => {
-    const nome = `Unidades de ${i + 1} dormitório${i ? 's' : ''}`;
+    const nome = rotuloDasUnidades(i + 1);
     const entrada = campo(host, nome, numero(mostradas[faixa], nome, valor => loja.editar(['residuos', 'unidades'], ({ residuos }) => {
       if (derivadas) residuos.unidades = { ...mostradas };
       residuos.unidades[faixa] = valor;
@@ -53,9 +53,9 @@ function desenharUnidades(host) {
 function desenharResiduos(painel) {
   const host = $('campos-residuos');
   host.replaceChildren();
-  numerico(painel, host, 'População resíduos a transferir (pessoas, opcional)', ['populacao', 'adotadaResiduos']);
+  numerico(painel, host, CAMPOS.populacaoRegistrada.adotadaResiduos, ['populacao', 'adotadaResiduos']);
   // Adotar ou limpar a população decide se as unidades voltam a vir da origem: o painel é refeito.
-  const adotada = 'População residencial adotada para resíduos (pessoas)';
+  const adotada = CAMPOS.residuos.populacao;
   campo(host, adotada, numero(estado.estudo.residuos.populacao, adotada, valor => loja.gravar(['residuos', 'populacao'], valor)));
   textual(painel, host, 'Justificativa da população adotada', ['residuos', 'justificativaPopulacao']);
   desenharUnidades(host);
@@ -66,8 +66,8 @@ function desenharResiduos(painel) {
     { nome: 'Indicador de vidro', ler: Number });
   booleano(painel, host, 'Região Norte da ilha', ['residuos', 'regiaoNorte']);
   booleano(painel, host, 'Coleta seletiva de vidro disponível', ['residuos', 'coletaSeletivaVidro']);
-  numerico(painel, host, 'Testada do depósito (m)', ['residuos', 'testadaM']);
-  numerico(painel, host, 'Altura para sacos (m)', ['residuos', 'alturaSacosM']);
+  numerico(painel, host, CAMPOS.residuos.testadaM, ['residuos', 'testadaM']);
+  numerico(painel, host, CAMPOS.residuos.alturaSacosM, ['residuos', 'alturaSacosM']);
 }
 
 /** @param {loja.Painel} painel */
@@ -75,13 +75,13 @@ function desenharComercial(painel) {
   const host = $('campos-comercial'), comercial = ['residuos', 'comercial'];
   host.replaceChildren();
   booleano(painel, host, 'Incluir resíduos comerciais', [...comercial, 'ativo']);
-  numerico(painel, host, 'Área comercial (m²)', [...comercial, 'areaM2']);
+  numerico(painel, host, CAMPOS.comercial.areaM2, [...comercial, 'areaM2']);
   escolhido(painel, host, 'Atividade comercial', [...comercial, 'tipo'], tiposComerciais.map(tipo => [tipo.id, tipo.label]), { ler: Number });
   booleano(painel, host, 'Combinar contentores residenciais e comerciais por fração', [...comercial, 'combinar']);
   for (const fracao of FRACOES_COM_COLETA)
     escolhido(painel, host, `Coleta comercial ${fracao} (vezes/semana)`, [...comercial, 'frequencias', fracao], frequencias(fatoresComerciais),
       { nome: `Frequência comercial ${fracao}`, ler: Number });
-  numerico(painel, host, 'Vidro comercial informado (L)', [...comercial, 'vidroL']);
+  numerico(painel, host, CAMPOS.comercial.vidroL, [...comercial, 'vidroL']);
 }
 
 // Os fluxos são os do último cálculo, mesmo depois de editar o estudo: o painel não some e as adoções feitas seguem
@@ -98,7 +98,7 @@ function desenharContentores(painel) {
   if (!estado.fluxosAtuais) host.append(el('p', 'O estudo mudou desde o último cálculo: calcule de novo para adotar outros contentores.', 'ajuda'));
   for (const fluxo of fluxos) {
     const { chave } = fluxo, adotado = adotados[chave], caminho = ['residuos', 'adotados', chave], grupo = el('div', undefined, 'fonte');
-    grupo.append(el('strong', `${nomeDoGrupoDeResiduos[fluxo.grupo] ?? fluxo.grupo} · ${nomeDaFracao[fluxo.fracao] ?? fluxo.fracao}`));
+    grupo.append(el('strong', nomeDoFluxo(fluxo)));
     // Marcar começa pelo que o cálculo sugeriu; desmarcar devolve a escolha ao cálculo e sempre pode. Fração sem volume
     // ou atendida por PEV não tem contentor com tamanho para adotar.
     const tamanhoL = fluxo.adotado?.tamanhoL ?? fluxo.alternativas.find(c => c.tamanhoL)?.tamanhoL;
@@ -111,8 +111,8 @@ function desenharContentores(painel) {
       const grade = el('div', undefined, 'grade-campos');
       const capacidades = [...fluxo.alternativas, adotado].map(c => c.tamanhoL);
       const volumes = [...new Set(capacidades.filter(v => v != null).filter(Number.isFinite))];
-      escolhido(painel, grade, 'Capacidade por contentor (L)', [...caminho, 'tamanhoL'], volumes.map(v => [v, `${v} L`]), { nome: `Capacidade ${chave}`, ler: Number });
-      numerico(painel, grade, 'Quantidade de contentores', [...caminho, 'quantidade']);
+      escolhido(painel, grade, CAMPOS.contentor.tamanhoL, [...caminho, 'tamanhoL'], volumes.map(v => [v, `${v} L`]), { nome: `Capacidade ${chave}`, ler: Number });
+      numerico(painel, grade, CAMPOS.contentor.quantidade, [...caminho, 'quantidade']);
       grupo.append(grade);
     } else grupo.append(el('p', tamanhoL == null ? 'Sem contentor a adotar: fração sem volume ou atendida por PEV.'
       : USANDO_SUGESTAO, 'ajuda'));

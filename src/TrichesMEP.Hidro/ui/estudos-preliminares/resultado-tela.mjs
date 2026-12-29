@@ -10,7 +10,6 @@ import { nomeDaFracao, nomeDoGrupoDeResiduos, nomeDoReservatorio, SUGESTAO } fro
 /** @import { DadosDeposito } from './escrita.mjs' */
 /** @import { SecaoDoEstudo } from './documento.mjs' */
 
-// Na tela a memória sai com os números como o cálculo os tem.
 /** @param {Memoria | null} frase */
 const paragrafo = frase => `<p class="memorias">${e(escreverMemoria(frase))}</p>`;
 
@@ -41,7 +40,7 @@ function agua(resultado) {
   return `
     <h3>População e consumo por parcela</h3>
     ${tabela(['Parcela', 'População água (pessoas)', 'Consumo (L/dia)', 'Memória'], linhasDaPopulacao)}
-    ${[...parcelas, ...(resultado.consumo?.complementos ?? [])].map(p => paragrafo(p.memoria)).join('')}<h3>Reservatórios · volumes necessários e ${comSugestao ? 'configuração' : 'adotados'}</h3>
+    ${(resultado.consumo?.complementos ?? []).map(p => paragrafo(p.memoria)).join('')}<h3>Reservatórios · volumes necessários e ${comSugestao ? 'configuração' : 'adotados'}</h3>
     ${tabela(['Grupo', 'Necessário (L)', comSugestao ? 'Capacidade (L)' : 'Adotado (L)', 'Sobra / déficit (L)', 'Situação', `Configuração${comSugestao ? '' : ' adotada'}`], linhasDaReserva)}
     ${alternativas}`;
 }

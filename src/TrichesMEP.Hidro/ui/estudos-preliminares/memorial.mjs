@@ -5,8 +5,8 @@ import { recorteDoResultado } from './calculos.mjs';
 import { referencia, pessoasPorUnidade, criteriosDoDeposito } from './catalogo.mjs';
 import { calculaPelasParcelas, parcelaImportada, mensagemDaPendencia, localDaAssinatura, FAIXAS_DE_UNIDADE } from './documento.mjs';
 import { escapar as e, n, tabela, quadroDePendencias, descreverTanque, descreverContentores, escreverRecuo, quadroDoDeposito } from './escrita.mjs';
-import { escreverMemoria } from './memoria.mjs';
-import { nomeDaFracao, nomeDoGrupoDeResiduos, nomeDoReservatorio, SUGESTAO, COM_SUGESTAO } from './rotulos.mjs';
+import { escreverMemoria, escreverNumero } from './memoria.mjs';
+import { nomeDoFluxo, nomeDoReservatorio, SUGESTAO, COM_SUGESTAO } from './rotulos.mjs';
 
 /** @import { EstudoCompleto, FonteLida, Identificacao, Unidades } from './documento.mjs' */
 /** @import { ResultadoEstudo, TanqueCalculado, ContentorCalculado } from './calculos.mjs' */
@@ -14,15 +14,8 @@ import { nomeDaFracao, nomeDoGrupoDeResiduos, nomeDoReservatorio, SUGESTAO, COM_
 /** @import { Memoria } from './memoria.mjs' */
 /** @typedef {ResultadoEstudo['reservatorios']['grupos'][number]} GrupoCalculado */
 
-// No memorial as memórias saem em português: vírgula decimal, ponto de milhar e o arredondamento por extenso. Só
-// muda de notação o número que o cálculo escreve como decimal simples; os demais (1e-7, Infinity) ficam como estão.
-const NOTACAO = {
-  /** @param {number} valor */
-  numero: valor => /^-?\d+(?:\.\d+)?$/.test(String(valor)) ? valor.toLocaleString('pt-BR', { maximumFractionDigits: 12 }) : String(valor),
-  teto: 'arredondar para cima ',
-};
-/** @param {Memoria | null} frase */
-const escreverConta = frase => escreverMemoria(frase, NOTACAO);
+/** @param {number | null | undefined} valor Coeficiente do critério: com duas casas, 0,1333 sairia 0,13. */
+const coeficiente = valor => valor == null ? n(valor) : escreverNumero(valor);
 /** Os dois memoriais que se emitem: o integrado (água e resíduos) e o só de resíduos. O C# os aceita pelos mesmos nomes. */
 export const MEMORIAL_INTEGRADO = 'integrado', MEMORIAL_DE_RESIDUOS = 'residuos';
 /** @typedef {typeof MEMORIAL_INTEGRADO | typeof MEMORIAL_DE_RESIDUOS} Memorial */
@@ -131,7 +124,7 @@ function formula(equacao, variaveis, calculo) {
 
 /** @param {Memoria | null} frase */
 function conta(frase) {
-  return `<div class="mem-calculo"><p>${e(escreverConta(frase) || 'Cálculo pendente: confira os dados e as premissas.')}</p></div>`;
+  return `<div class="mem-calculo"><p>${e(escreverMemoria(frase) || 'Cálculo pendente: confira os dados e as premissas.')}</p></div>`;
 }
 
 /**
@@ -161,7 +154,7 @@ function capa(estudo, somenteResiduos, emissao) {
 function populacaoDocumento(resultado, numero) {
   const parcelas = resultado.populacao.parcelas ?? [];
   const linhas = parcelas.map(p => [e(p.descricao || 'Parcela sem descrição'),
-    `${e(p.criterioAdotado.nome)}<br>${n(p.quantidade)} × ${n(p.repeticoes)} repetições × ${n(p.perBed)}`,
+    `${e(p.criterioAdotado.nome)}<br>${n(p.quantidade)} × ${n(p.repeticoes)} repetições × ${coeficiente(p.perBed)}`,
     `${n(p.pessoasAgua)} pessoas`, `${n(p.consumoLdia)} L/dia`]);
   return subsecao(`${numero}.1`, 'Parcelas e critérios de ocupação',
     formula('P<sub>i</sub> = q<sub>i</sub> × r<sub>i</sub> × k<sub>i</sub>', [
@@ -338,9 +331,9 @@ function residuosDocumento(resultado, unidades, numero) {
   const cards = fluxos.map(f => {
     const adotado = f.adotado, alternativas = f.alternativas.filter(c => !mesmaConfiguracao(c, adotado));
     // No fluxo combinado, as parcelas residencial e comercial vêm antes da soma.
-    const memorias = [...(r.combinado ? r.grupos.map(g => g.memorias[f.fracao]) : []), f.memoria].filter(Boolean).map(escreverConta);
+    const memorias = [...(r.combinado ? r.grupos.map(g => g.memorias[f.fracao]) : []), f.memoria].filter(Boolean).map(escreverMemoria);
     return `<article class="mem-fracao-card${adotado?.pev ? ' mem-pev' : ''}" data-fracao="${e(f.fracao)}">
-      <h4><span class="mem-fracao-marcador" style="background:${cores[f.fracao] ?? '#189048'}"></span>${e(nomeDaFracao[f.fracao] ?? f.fracao)} · ${e(nomeDoGrupoDeResiduos[f.grupo] ?? f.grupo)}</h4>
+      <h4><span class="mem-fracao-marcador" style="background:${cores[f.fracao] ?? '#189048'}"></span>${e(nomeDoFluxo(f))}</h4>
       <p class="mem-valor">${n(f.volumeL)} <small>L</small></p>
       <div class="mem-fracao-memoria">${[...new Set(memorias)].map(m => `<p>${e(m)}</p>`).join('')}</div>
       ${adotado?.pev ? '<p><strong>PEV — Ponto de Entrega Voluntária</strong>. Fluxo de vidro sem contentor no depósito.</p>'
@@ -391,7 +384,7 @@ function resumoDocumento(resultado, somenteResiduos, completo) {
     const texto = (rotulo, valor, criterio, estado) => [e(rotulo), `<strong>${e(valor)}</strong>`, e(criterio), e(estado)];
     const linhas = [
       texto('População de resíduos', `${n(r.populacao)} pessoas`, 'População residencial adotada no estudo', Number.isFinite(r.populacao) ? 'Valor de cálculo' : 'Dados pendentes'),
-      ...(r.fluxos ?? []).map(f => [e(`${nomeDaFracao[f.fracao]} · ${nomeDoGrupoDeResiduos[f.grupo] ?? f.grupo}`), `<strong>${e(`${n(f.volumeL)} L`)}</strong>`,
+      ...(r.fluxos ?? []).map(f => [e(nomeDoFluxo(f)), `<strong>${e(`${n(f.volumeL)} L`)}</strong>`,
         f.adotado?.pev ? 'Encaminhamento a PEV de vidro' : `${f.sugerido ? 'Sugerido: ' : ''}${descreverContentores(f.adotado).replace(/<br>/g, ' ')}${f.adotado ? `; capacidade ${n(f.adotado.totalL)} L` : ''}`,
         e(f.adotado?.pev ? 'Destinação a confirmar' : f.volumeL === 0 ? 'Sem geração nesta parcela'
           : f.adotado?.totalL != null && f.adotado.totalL >= f.volumeL ? 'Capacidade suficiente para o volume calculado' : 'Insuficiente / não adotado')]),
@@ -455,7 +448,7 @@ export function escreverMemorial({ estudo, resultado, memorial, emitidoUtc }) {
   const { completo, pendencias } = somenteResiduos ? recorteDoResultado(resultado, 'residuos') : resultado;
   const titulo = somenteResiduos ? 'Memorial de Resíduos sólidos' : 'Memorial integrado hidrossanitário';
   const criterios = [...new Map((resultado.populacao.parcelas ?? []).map(p => {
-    const c = p.criterioAdotado, linha = [e(c.nome), e(c.base), n(p.perCap), e(c.unidadeDoConsumo), e(c.fonte)];
+    const c = p.criterioAdotado, linha = [e(c.nome), e(c.base), coeficiente(p.perCap), e(c.unidadeDoConsumo), e(c.fonte)];
     return [JSON.stringify(linha), linha];
   })).values()];
   const unidades = resultado.residuos.unidades ?? {};

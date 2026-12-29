@@ -903,14 +903,14 @@ test('cada memória de resíduos aparece uma vez no painel de resultado', () => 
   loja.recalcular();
   const painel=$('painel-resultado').innerHTML;
   const vezes=trecho=>painel.split(trecho).length-1;
-  for(const memoria of ['Rejeito: 30 pessoas','Recicláveis secos: 30 pessoas','Vidro: 30 pessoas','Orgânico: 30 pessoas','Rejeito: n 0.7','Vidro comercial informado: 10 L'])
+  for(const memoria of ['Rejeito: 30 pessoas','Recicláveis secos: 30 pessoas','Vidro: 30 pessoas','Orgânico: 30 pessoas','Rejeito: n 0,7','Vidro comercial informado: 10 L'])
     assert.equal(vezes(memoria),1,memoria);
   mudar(porRotulo('campos-comercial','Área comercial (m²)'),'100');
   marcar(porRotulo('campos-comercial','Combinar contentores residenciais e comerciais por fração'),true);
   loja.recalcular();
   const combinado=$('painel-resultado').innerHTML;
   // Combinados, a soma de cada fração aparece uma vez e cada parcela dela também.
-  for(const memoria of ['Rejeito: 174 L residencial + 21 L comercial.','Rejeito: 30 pessoas','Rejeito: n 0.7','Vidro comercial informado: 10 L'])
+  for(const memoria of ['Rejeito: 174 L residencial + 21 L comercial.','Rejeito: 30 pessoas','Rejeito: n 0,7','Vidro comercial informado: 10 L'])
     assert.equal(combinado.split(memoria).length-1,1,memoria);
 });
 
@@ -949,7 +949,7 @@ test('item do arquivo que não é origem, parcela nem tanque não quebra a tela'
   assert.deepEqual(loja.obterEstudo().coleta.fontes,[{},{},host]);
   assert.deepEqual(loja.obterEstudo().populacao.parcelas,[{repeticoes:1,origemIds:[]}]);
   const pendencias=loja.recalcular().pendencias.map(p=>typeof p==='string'?p:p.mensagem);
-  assert.ok(pendencias.includes('Escolha um critério de população disponível.'));
+  assert.ok(pendencias.includes('Parcela 1: Escolha um critério de população disponível.'));
   assert.ok(pendencias.includes('Configuração de tanque inválida.'));
   assert.match($('parcelas').textContent,/Parcela manual/);
   assert.match($('tanques').textContent,/não descreve um tanque/);
@@ -958,6 +958,35 @@ test('item do arquivo que não é origem, parcela nem tanque não quebra a tela'
   assert.equal(loja.obterEstudo().reservatorios.adotados.inf,null);
   disparar(encontrarTodos($('parcelas'),e=>e.tagName==='BUTTON'&&e.textContent==='Remover')[0],'click');
   assert.deepEqual(loja.obterEstudo().populacao.parcelas,[]);
+});
+
+test('a pendência de cada campo começa pelo rótulo que ele tem na tela', () => {
+  // Vazios, estes não têm pendência de número: três são opcionais, e o consumo pede para ser aplicado ou informado.
+  const semPendencia = ['Consumo zeladoria (L/pessoa·dia, opcional)', 'População resíduos a transferir (pessoas, opcional)', 'População residencial adotada para resíduos (pessoas)', 'Consumo adotado (L/dia)'];
+  const abrir = () => {
+    const estudo=novoEstudo();
+    Object.assign(estudo.populacao,{modo:'manual',manual:{pessoas:40,perCap:200}});estudo.consumo.adotadoLdia=8000;
+    Object.assign(estudo.residuos,{unidades:{u1:0,u2:10,u3:0,u4:0},unidadesEditadas:true,testadaM:12});Object.assign(estudo.residuos.comercial,{ativo:true,areaM2:100});
+    loja.receberCarga({estudo,fontes:[]});
+  };
+  abrir();
+  assert.deepEqual(loja.recalcular().pendencias,[]);
+  for (const [painel,campos] of [['entrada-populacao-manual',2],['campos-consumo',6],['campos-reservatorios',3],['campos-residuos',6],['campos-comercial',2]]) {
+    const rotulos=encontrarTodos($(painel),no=>no.getAttribute('inputmode')==='decimal').map(no=>no.getAttribute('aria-label')).filter(rotulo=>!semPendencia.includes(rotulo));
+    assert.equal(rotulos.length,campos,painel);
+    for (const rotulo of rotulos) {
+      abrir();mudar(porRotulo(painel,rotulo),'');
+      const mensagens=loja.recalcular().pendencias.map(p=>p.mensagem);
+      assert.ok(mensagens[0]?.startsWith(`Informe ${rotulo}: `),`${rotulo}: ${mensagens}`);
+    }
+  }
+  // No contentor, o título do painel vai na frente do campo.
+  const contentores='contentores-adotados',titulo='Recicláveis secos · Residencial';
+  abrir();loja.recalcular();
+  assert.equal(encontrarTodos($(contentores),no=>no.tagName==='STRONG'&&no.textContent===titulo).length,1);
+  marcar(porRotulo(contentores,'Adoção manual residencial:seco'),true);
+  mudar(porRotulo(contentores,'Quantidade de contentores'),'');
+  assert.ok(loja.recalcular().pendencias[0].mensagem.startsWith(`Informe ${titulo}: quantidade de contentores: `));
 });
 
 test('erro ao tratar mensagem do C# aparece na faixa de mensagens', () => {

@@ -30,7 +30,7 @@ test('manual substitui toda população de água e mantém apenas complementos e
   assert.equal(r.populacao.consumoLdia, 12000);
   assert.equal(r.populacao.parcelas.length, 1);
   const memoria = escreverMemoria(r.populacao.parcelas[0].memoria);
-  assert.match(memoria, /80 pessoas × 150 L\/pessoa·dia = 12000 L\/dia/);
+  assert.match(memoria, /80 pessoas × 150 L\/pessoa·dia = 12\.000 L\/dia/);
   assert.doesNotMatch(memoria, /dormitório/i);
   assert.equal(r.consumo.estimadoLdia, 12055);
   assert.equal(r.consumo.pessoasAgua, 82);
