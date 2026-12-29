@@ -584,7 +584,9 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Equal(plano.Quadro.DeTodos, textos.Skip(2).Select(t => t.Text));
             Assert.All(textos.Take(2), t => Assert.Equal(FontWeights.SemiBold, t.FontWeight));
             Assert.All(textos.Skip(2), t => Assert.Equal(FontWeights.Normal, t.FontWeight));
-            Assert.True(Alto().TranslatePoint(default, janela.Raiz).Y + Alto().ActualHeight <= janela.Lista.TranslatePoint(default, janela.Raiz).Y);
+            Rect ultimo = janela.Area(textos.Last()),
+                lista = janela.Area((FrameworkElement)janela.Alvo.GetType().GetField("_painelDaLista", Membros).GetValue(janela.Alvo));
+            Assert.InRange(lista.Top - ultimo.Bottom, 0, 20); // encostado na lista, sem sobra
             janela.Mostrar(Resultado(new[] { Viavel("Pilar 1") }));
             Assert.False(Alto().IsVisible);
         });
@@ -2176,6 +2178,27 @@ namespace TrichesMEP.Hidro.Tests
                 rolagem.ScrollToEnd();
                 janela.Atualizar();
                 Assert.Contains("Chuveiro 40", janela.NomesNaLista);
+            }
+        });
+
+        /// <summary>Com o plano, o que vale para o pavimento fica acima da lista e rola quando a tela é baixa: os botões de baixo não
+        /// podem sair da janela.</summary>
+        [Fact]
+        public void ComOPlanoOInserirContinuaNaMenorTela() => EmSta(() =>
+        {
+            using (var janela = new Janela(MenorAltura))
+            {
+                janela.Mostrar(JanelaDeRefinamentoDeShaftsTests.Propostas().Original);
+                var alto = Janela.Todos<StackPanel>(janela.Raiz).Single(p => AutomationProperties.GetAutomationId(p) == "AltoDaLista");
+                alto.Children.Cast<TextBlock>().First().Text = "Leitura incompleta em " + // numa torre, a frase tem todos os andares
+                    string.Join(", ", Enumerable.Range(1, 15).Select(i => $"Pavimento {i}")) + ".";
+                janela.Atualizar();
+                double cabem = MenorAltura - janela.Raiz.Margin.Top - janela.Raiz.Margin.Bottom; // a raiz cresce com o que não coube
+                foreach (var bloco in new FrameworkElement[] { janela.Controle<CheckBox>("Inserir também os desvios"),
+                    janela.Botao("Refinar soluções"), janela.Lista, janela.Inserir, janela.Botao("Fechar") })
+                    Assert.InRange(janela.Area(bloco).Bottom, 1, cabem);
+                var rolagem = Janela.Todos<ScrollViewer>(janela.Raiz).Single(r => r.Content == alto);
+                Assert.True(rolagem.ViewportHeight > 10 && rolagem.ScrollableHeight > 0, $"{rolagem.ViewportHeight} de {rolagem.ExtentHeight}");
             }
         });
 

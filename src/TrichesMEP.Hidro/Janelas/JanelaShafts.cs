@@ -34,7 +34,8 @@ namespace TrichesMEP.Hidro.Janelas
         private ListaMarcavel _lista => (ListaMarcavel)_painelDaLista.Child;
         private readonly DetalhesDoResultado _detalhes;
         private readonly ScrollViewer _rolagemDosDetalhes;
-        private readonly RowDefinition _alturaDaLista = new RowDefinition(), _alturaDosDetalhes = new RowDefinition();
+        private readonly RowDefinition _alturaDoAlto = new RowDefinition(), _alturaDaLista = new RowDefinition(),
+            _alturaDosDetalhes = new RowDefinition();
         private readonly Button _inserir, _levar, _refinar, _buscar, _voltar;
         private readonly CheckBox _comDesvios = new CheckBox { Content = "Inserir também os desvios", Margin = new Thickness(0, 8, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Right };
@@ -213,6 +214,7 @@ namespace TrichesMEP.Hidro.Janelas
             else if (!comResultado && _resultado != null) TrocarResultado(null, Array.Empty<LocalAnalisado>());
             _painelDaLista.Visibility = comResultado || !calculando ? Visibility.Visible : Visibility.Collapsed;
             _alto.Ligar(comResultado);
+            _alturaDoAlto.Height = _alto.Visibility == Visibility.Visible ? new GridLength(3, GridUnitType.Star) : GridLength.Auto;
             int marcados = Marcados.Count;
             // Um botão azul só, o do próximo passo.
             bool faltaInserir = _estado.PodeInserir && _lista.TemOQueMarcar;
@@ -373,13 +375,18 @@ namespace TrichesMEP.Hidro.Janelas
             rodape.Children.Add(_comDesvios);
             rodape.Children.Add(botoes);
 
+            // Ocupa só o que tem a dizer. Na tela baixa, rola: os botões de baixo não podem sair da janela.
+            _alto.VerticalAlignment = VerticalAlignment.Top;
+            _alto.SizeChanged += (_, __) => _alturaDoAlto.MaxHeight = _alto.ActualHeight + _alto.Margin.Bottom;
+            var rolagemDoAlto = new ScrollViewer { Content = _alto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
+
             var grade = new Grid { Margin = new Thickness(16, 12, 16, 12) };
             foreach (var (bloco, altura) in new (UIElement, RowDefinition)[]
             {
                 (Rolagem(new RolagemDosAjustes { Focusable = false }, _ajustes),
                     new RowDefinition { Height = new GridLength(2, GridUnitType.Star) }),
                 (Separado(_barra), new RowDefinition { Height = GridLength.Auto }),
-                (_alto, new RowDefinition { Height = GridLength.Auto }), (_painelDaLista, _alturaDaLista), (_rolagemDosDetalhes, _alturaDosDetalhes),
+                (rolagemDoAlto, _alturaDoAlto), (_painelDaLista, _alturaDaLista), (_rolagemDosDetalhes, _alturaDosDetalhes),
                 (Separado(rodape), new RowDefinition { Height = GridLength.Auto }),
             })
             {
