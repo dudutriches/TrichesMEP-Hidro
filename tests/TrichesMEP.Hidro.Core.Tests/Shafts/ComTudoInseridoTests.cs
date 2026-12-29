@@ -91,7 +91,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 using (var fim = new CancellationTokenSource())
                     Assert.ThrowsAny<OperationCanceledException>(() => Fazer(fase, pedido, new Avanco(_ => { if (n++ == parte) fim.Cancel(); }),
                         fim.Token, sessao, reservas));
-                Assert.InRange(n, parte + 1, parte + 2);
+                Assert.InRange(n, parte + 1, parte + 3); // as outras duas origens do lote ainda podem relatar
                 var refeito = Fazer(fase, pedido, sessao: sessao, reservas: reservas);
                 Assert.Equal(certo.Plano.Resumo, refeito.Plano.Resumo);
                 Assert.Equal(certo.Plano.Pendencias, refeito.Plano.Pendencias);
