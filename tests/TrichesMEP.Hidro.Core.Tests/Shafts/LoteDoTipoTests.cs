@@ -203,7 +203,21 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             var inicial = Planejar(Pedido(Torre(), peDireitoMm: 2700));
             string pendente = new LoteDoTipo(inicial, Principais(inicial)).Pendente;
             Assert.Contains("As bolsas e as curvas ainda não foram conferidas. Para isso, use antes Refinar soluções.", pendente);
-            Assert.Matches(@"O forro baixa em 3 reservas: \d+ mm em Chuveiro \d, o maior\.", pendente);
+            // Ninguém leu o forro desta torre.
+            Assert.DoesNotContain("O forro baixa", pendente);
+            Assert.Matches(@"\nPelo pé-direito informado, o forro não lido baixaria em 3 reservas: \d+ mm em Chuveiro \d, o maior\. Meça antes\.\n", pendente);
+        }
+
+        [Fact]
+        public void SoOForroLidoContaNoQueBaixa()
+        {
+            // O forro lido cobre só o primeiro banheiro.
+            var torre = Torre().Com(Tipo2, Elemento(CategoriaDoPrisma.Forro, 16, -100, -100, 2400, 3000, 2650, 2700));
+            var r = Planejar(Pedido(torre, peDireitoMm: 2700));
+            string pendente = new LoteDoTipo(r, Principais(r)).Pendente;
+            Assert.StartsWith("Baixa o forro ", r.Classificacao(Origem(r, "Chuveiro 1")).Motivo);
+            Assert.Matches(@"\nO forro baixa em 1 reserva: \d+ mm em Chuveiro 1\.\n", pendente);
+            Assert.Matches(@"\nPelo pé-direito informado, o forro não lido baixaria em 2 reservas: \d+ mm em Chuveiro [23], o maior\. Meça antes\.\n", pendente);
         }
 
         /// <summary>A pergunta é a última tela antes de gravar. A leitura que falta não rebaixa a classe, e por isso não está na conta.</summary>

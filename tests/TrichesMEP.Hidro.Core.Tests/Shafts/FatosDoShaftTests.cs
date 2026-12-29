@@ -58,6 +58,10 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal(ClasseDeShaft.FaltaConferir, suposto.Classe);
             Assert.StartsWith($"Forro não lido no ponto crítico do desvio em {Tipo2}. Meça o forro nesse trecho.", suposto.Motivo);
             Assert.Contains("Pelo pé-direito informado, o tubo passaria ", suposto.Detalhes);
+            // Nem a nota do traçado, que fecha os detalhes, manda baixar o forro que ninguém leu.
+            Assert.DoesNotContain("Baixa o forro", suposto.Detalhes);
+            Assert.StartsWith($"{Tipo2} · ", Linhas(suposto).Last());
+            Assert.Contains($"Forro não lido no ponto crítico do desvio em {Tipo2}. Pelo pé-direito informado", Linhas(suposto).Last());
 
             var lido = Classificar(Transicao(SemContato(Forro(-500, 2000, 2600)), -153.5, 8500), peDireito);
             Assert.Equal((ClasseDeShaft.MudaProjetoDeOutro, "arquitetura"), (lido.Classe, lido.QuemResolve));

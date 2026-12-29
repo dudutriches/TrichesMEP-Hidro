@@ -72,7 +72,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 informadas ?? AlturasInformadas.Nenhuma);
             var fatos = Chamar<object>(exame, "Fatos", opcao.Origens[0], true, conferida, alturas, null);
             return (ClassificacaoDeShaft)Activator.CreateInstance(typeof(ClassificacaoDeShaft), Internos, null,
-                new[] { opcao.Origens[0].Lugar.Nome, fatos, Chamar<string>(exame, "Descrever"), "" }, null);
+                new[] { opcao.Origens[0].Lugar.Nome, fatos, Chamar<string>(exame, "Descrever", alturas), "" }, null);
         }
 
         internal static Prisma Parede(string nome, double x, double z0 = 0, double z1 = 3000, double y = -100) =>

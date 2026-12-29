@@ -25,16 +25,18 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>Quanto o forro baixa e o que ainda falta sob o tubo. Nulo com o forro de hoje.</summary>
         internal string Rebaixo { get; private set; }
 
-        public string Resumo
+        public string Resumo => string.Join(" ", new[] { NasParedes, NoForro }.Where(t => t.Length > 0));
+
+        internal string NoForro => Rebaixo ?? (SemFolga == 0 ? "" : $"Faltam até {Math.Ceiling(DeficitMm)} mm para a folga estimada de " +
+            $"{FolgaEstimadaMm} mm sob o tubo para abraçadeiras e acesso.");
+
+        internal string NasParedes
         {
             get
             {
                 var avisos = new List<string>();
                 if (_curvas.Count > 0) avisos.Add("Confira curvas e bolsas em " + TextoDaDescida.Lista(_curvas.Distinct()) + ".");
                 if (_tubos.Count > 0) avisos.Add("Passagem de tubo em " + TextoDaDescida.Lista(_tubos.Distinct()) + ".");
-                if (Rebaixo != null) avisos.Add(Rebaixo);
-                else if (SemFolga > 0) avisos.Add($"Faltam até {Math.Ceiling(DeficitMm)} mm para a folga estimada de " +
-                    $"{FolgaEstimadaMm} mm sob o tubo para abraçadeiras e acesso.");
                 return string.Join(" ", avisos);
             }
         }

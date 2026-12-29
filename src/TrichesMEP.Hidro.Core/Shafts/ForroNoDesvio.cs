@@ -8,8 +8,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
     /// lido diz o que a arquitetura muda: no suposto, é preciso medir antes.</summary>
     internal static class ForroNoDesvio
     {
-        /// <summary>Infinita quando nenhum ponto do desvio é daquele tipo.</summary>
-        internal static (double LidoMm, double SupostoMm) Sobras(OpcaoDeTransicao opcao, AlturasDoPavimento alturas)
+        /// <summary>A sobra é infinita quando nenhum ponto do desvio é daquele tipo. <c>SemLeitura</c> diz que o ponto crítico é suposto, e
+        /// <c>BaixaMm</c> é só o que o forro lido baixa.</summary>
+        internal static (double LidoMm, double SupostoMm, bool SemLeitura, double BaixaMm) Sobras(OpcaoDeTransicao opcao, AlturasDoPavimento alturas)
         {
             double lido = double.PositiveInfinity, suposto = double.PositiveInfinity;
             var reserva = new RegiaoEmPlanta(opcao.Local.Local.Retangulo);
@@ -36,7 +37,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     else if (forro.Origem == OrigemDaMedida.Informada) suposto = Math.Min(suposto, sobra);
                 }
             }
-            return (lido, suposto);
+            bool semLeitura = suposto < lido - Medida.Epsilon;
+            return (lido, suposto, semLeitura, semLeitura ? Math.Max(0, -Math.Floor(lido)) : opcao.RebaixoMm);
         }
     }
 }

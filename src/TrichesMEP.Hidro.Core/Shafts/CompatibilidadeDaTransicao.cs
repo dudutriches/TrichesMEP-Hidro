@@ -130,9 +130,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private IEnumerable<FatoDoShaft> DoForro(AlturasDoPavimento alturas)
         {
             string andar = _opcao.Local.Descida.Caminho.Analisado.Nome;
-            var (lido, suposto) = ForroNoDesvio.Sobras(_opcao, alturas);
-            bool semLeitura = suposto < lido - Medida.Epsilon;
-            double baixa = semLeitura ? Math.Max(0, -Math.Floor(lido)) : _opcao.RebaixoMm;
+            var (lido, suposto, semLeitura, baixa) = ForroNoDesvio.Sobras(_opcao, alturas);
             double falta = semLeitura ? LocalEmAnalise.SobraQueAvisaMm - lido : _paredes.DeficitMm;
             if (baixa > 0)
                 yield return new FatoDoShaft(MotivoDoFato.ForroBaixa, semLeitura ? $"Baixa o forro {Numero(baixa)} mm em {andar}." : _paredes.Rebaixo,
@@ -157,7 +155,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 _opcao.Simulacao.Eixos.Any(e => AtravessaPiso(p, e))).Select(p => RegrasDaLeitura.SemParte(p.Referencia)).Distinct().ToList();
         }
 
-        internal string Descrever()
+        /// <param name="alturas">As do andar do desvio.</param>
+        internal string Descrever(AlturasDoPavimento alturas)
         {
             var andar = _opcao.Local.Descida.Caminho.Analisado;
             var piso = andar.Pavimento;
@@ -190,9 +189,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (pisos.Count > 0) notas.Add("Confira o piso da arquitetura em " + TextoDaDescida.Lista(pisos) + ".");
             if (_opcao.Simulacao.Eixos.Count != _opcao.Local.Trecho1.Count)
                 notas.Add("Traçado incompleto. Confira todas as travessias em corte.");
-            string paredes = _paredes.Resumo;
-            if (paredes.Length > 0) notas.Add(paredes);
+            notas.Add(_paredes.NasParedes);
+            // A folga da montagem não separa o forro lido do suposto. Os fatos separam.
+            notas.Add(ForroNoDesvio.Sobras(_opcao, alturas).SemLeitura
+                ? string.Join(" ", DoForro(alturas).Select(f => f.Detalhe == null ? f.Texto : f.Texto + " " + f.Detalhe)) : _paredes.NoForro);
             notas.AddRange(ContatosDaArquitetura.Descrever(_opcao));
+            notas.RemoveAll(string.IsNullOrEmpty);
             return notas.Count == 0 ? "" : $"{andar.Nome} · " + string.Join(" ", notas);
         }
 
