@@ -62,7 +62,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return $"O desvio passaria pela descida reta de {reta}. {TestarOutroLugar}";
         }
 
-        /// <summary>O andar tinha posições para a origem, e o plano as deu a outras.</summary>
+        /// <summary>O andar tinha posições para a origem, e a proposta de outra ficou no lugar ou no caminho.</summary>
         internal static void Ocupadas(IDictionary<(LocalAnalisado, int), (string Andar, string Causa)> causas,
             IEnumerable<LocalAnalisado> linhas, PlanoDeTransicoes plano, IReadOnlyList<OpcaoDeTransicao> opcoes)
         {
@@ -70,11 +70,16 @@ namespace TrichesMEP.Hidro.Core.Shafts
             foreach (var noAndar in opcoes.Where(o => o.Origens.Contains(origem)).GroupBy(o => o.Indice))
             {
                 if (causas.ContainsKey((origem, noAndar.Key))) continue;
-                var donas = noAndar.SelectMany(o => plano.Escolhidas.Where(o.IncompativelCom)).ToList();
-                if (donas.Count == 0) continue;
-                causas[(origem, noAndar.Key)] = (origem.Descida.Caminho.Pavimentos[noAndar.Key].Nome,
-                    $"O lugar que serve foi usado na proposta de {AlteracaoDeShafts.Nomes(MaisComum(donas))}. " +
-                    "Estude as origens juntas ou outro lugar com Levar para a transição.");
+                var choques = noAndar.SelectMany(o => plano.Escolhidas.Where(o.IncompativelCom)
+                    .Select(dona => (Dona: dona, NoLugar: o.Local.Local.Sobrepoe(dona.Local.Local.Retangulo)))).ToList();
+                if (choques.Count == 0) continue;
+                var (dona, noLugar) = MaisComum(choques);
+                var andares = origem.Descida.Caminho.Pavimentos;
+                causas[(origem, noAndar.Key)] = (andares[noAndar.Key].Nome, noLugar
+                    ? $"O lugar que serve foi usado na proposta de {AlteracaoDeShafts.Nomes(dona)}. " +
+                        "Estude as origens juntas ou outro lugar com Levar para a transição."
+                    : $"O caminho desta origem bate na proposta de {AlteracaoDeShafts.Nomes(dona)} em {andares[dona.Indice].Nome}. " +
+                        "Estude outro desvio para uma delas com Levar para a transição.");
             }
         }
 

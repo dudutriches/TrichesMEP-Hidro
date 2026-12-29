@@ -45,6 +45,7 @@ Para cada origem sem proposta, a frase começa por **Sem combinação até a sa�
 | O lugar já tem um shaft sugerido | Se ele já atende esta origem, mantenha-o. Se não, marque-o como **Descartado** e analise de novo. |
 | Os tubos da origem se cruzam | Estude um tubo por shaft. |
 | Outra origem, uma descida reta ou um shaft aprovado ocupa o lugar | Estude as duas origens juntas ou outro lugar. |
+| O caminho bate na proposta de outra origem | Estude outro desvio para uma das duas. |
 
 O estudo do andar é a análise que abre com **Levar para a transição**. A mesma causa aparece nos detalhes da origem em **Refinar soluções**.
 
