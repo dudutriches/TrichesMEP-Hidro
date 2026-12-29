@@ -60,9 +60,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 var fila = Enumerable.Range(0, tubos.Count).OrderBy(i => Dot(Vetor(local.Centro, tubos[i].Centro), local.Direcao)).ToArray();
                 double paraFrenteMm = 0;
                 TestarOrdens(fila);
-                // No meio pode haver uma viga. A partida também tenta a profundidade em que desceu.
+                // No meio pode haver uma viga: tente também a profundidade em que a fila desceu.
                 paraFrenteMm = ParaFrenteMm(local, tubos[0]);
-                if (partida && paraFrenteMm != 0) TestarOrdens(fila);
+                if (paraFrenteMm != 0) TestarOrdens(fila);
 
                 void TestarOrdens(int[] ordem)
                 {
@@ -172,7 +172,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             yield return Fila(melhor);
 
             double recuo = local.Dimensoes.ProfundidadeMm / 2 - tubos.Max(t => t.ExternoMm) / 2 - GradeDeRotas.FolgaDeObstaculoMm;
-            if (!partida && recuo > Medida.Epsilon) yield return Fila(melhor, -recuo);
+            if (!partida && paraFrenteMm == 0 && recuo > Medida.Epsilon) yield return Fila(melhor, -recuo);
             if (Math.Abs(inicio - melhor) > Medida.Epsilon) yield return Fila(inicio);
             yield return Fila((de + ate) / 2);
         }
