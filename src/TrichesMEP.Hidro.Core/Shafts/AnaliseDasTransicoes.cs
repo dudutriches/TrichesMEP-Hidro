@@ -117,7 +117,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var alturas = new AlturasInformadas(peDireitoMm, null, false, false);
             if (peDireitoMm.HasValue && andares > 0)
                 avisos.Add($"Onde faltou forro na leitura foi usado o pé-direito de {Numero(peDireitoMm.Value / 1000, "0.00")} m.");
-            bool Procurar(LocalAnalisado o, int i) => o.Descida.Vencidos > i && (ocupadas == null || rodada.ComLugar.Contains((o, i)));
+            bool TinhaLugar(LocalAnalisado o, int i) => ocupadas == null || rodada.ComLugar.Contains((o, i));
+            bool Procurar(LocalAnalisado o, int i) => o.Descida.Vencidos > i && (TinhaLugar(o, i) || rodada.Cruzados.ContainsKey((o, i)));
             int passos = origens.Sum(o => Enumerable.Range(0, andares).Count(i => Procurar(o, i))), feitos = 0;
             for (int i = andares - 1; i >= 0; i--)
             {
@@ -131,7 +132,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     () => progresso?.Report(0.95 * ++feitos / passos), cancelar, ocupadas == null ? rodada : null, opcoes, avisos);
                 if (individuais) continue;
                 // Só recalcula pares onde as primeiras reservas ou rotas disputam espaço na parada.
-                var paradas = neste.Where(o => o.Descida.Vencidos == i + 1).ToList();
+                var paradas = neste.Where(o => o.Descida.Vencidos == i + 1 && TinhaLugar(o, i)).ToList();
                 var pares = new List<LocalAnalisado[]>();
                 for (int n = 0; n < paradas.Count; n++)
                 foreach (var outra in TubosDaTransicao.Parceiras(paradas[n], paradas.Skip(n + 1).ToList()))
@@ -144,14 +145,25 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 {
                     cancelar.ThrowIfCancellationRequested();
                     var analise = Pedido(grupo, i, restante, alturas, declividade, curvaMm, existentes[i]);
-                    ResultadoDoGrupo Com(GradesDaTransicao estas) =>
-                        DoGrupo(grupo, i, analise, estas, existentes, retas, rodada, ocupadas, cancelar);
-                    var resultado = emVolta == null ? null : Com(emVolta);
-                    // Sem passagem com a folga, ainda vale o caminho que não bate em nenhum tubo.
-                    return resultado?.Opcoes.Count > 0 ? resultado : Com(grades);
+                    ResultadoDoGrupo Com(GradesDaTransicao estas, IReadOnlyList<LocalAnalisado> cruzados) =>
+                        DoGrupo(grupo, i, analise, estas, existentes, retas, rodada, ocupadas, cruzados, cancelar);
+                    return emVolta == null ? Com(grades, null) : DaPendente(grupo, i, grades, emVolta, rodada, Com);
                 }
             }
             return opcoes;
+        }
+
+        /// <summary>Em volta dos tubos das outras e, sem passagem com a folga, pelo caminho que não bate em nenhum deles. Só quando nada
+        /// disso serve, um tubo da origem dá a volta no outro.</summary>
+        private static ResultadoDoGrupo DaPendente(LocalAnalisado[] grupo, int i, GradesDaTransicao grades, GradesDaTransicao emVolta,
+            RodadaDeTransicoes rodada, Func<GradesDaTransicao, IReadOnlyList<LocalAnalisado>, ResultadoDoGrupo> com)
+        {
+            if (grupo.Length == 1 && rodada.Cruzados.TryGetValue((grupo[0], i), out var cruzados)) return com(emVolta, cruzados);
+            var comFolga = com(emVolta, null);
+            if (comFolga.Opcoes.Count > 0) return comFolga;
+            var semFolga = com(grades, null);
+            if (semFolga.Opcoes.Count > 0 || grupo.Length > 1 || comFolga.Calculo?.Cruzados == null) return semFolga;
+            return com(emVolta, comFolga.Calculo.Cruzados);
         }
 
         internal static CaminhoDaDescida Restante(CaminhoDaDescida caminho, int i) =>
@@ -180,10 +192,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
             internal readonly List<OpcaoDeTransicao> Opcoes = new();
         }
 
+        /// <param name="cruzados">Nas que sobraram, só falta um tubo dar a volta no outro.</param>
         private static ResultadoDoGrupo DoGrupo(LocalAnalisado[] grupo, int i, PedidoDeAnalise analise,
             GradesDaTransicao grades, IReadOnlyList<IReadOnlyList<ShaftExistente>> existentes,
             IReadOnlyList<LocalAnalisado> retas, RodadaDeTransicoes rodada, IReadOnlyList<OpcaoDeTransicao> ocupadas,
-            CancellationToken cancelar)
+            IReadOnlyList<LocalAnalisado> cruzados, CancellationToken cancelar)
         {
             var retorno = new ResultadoDoGrupo();
             var eixos = grupo.Length == 1 ? Array.Empty<Ponto>() : TransicaoCompartilhada.Eixos(grupo);
@@ -197,6 +210,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 if (aprovados.Any(s => local.Local.Sobrepoe(s.Retangulo))) return false;
                 var opcao = Opcao(local);
                 return !retas.Any(opcao.AtingeVertical) && !ocupadas.Any(opcao.IncompativelCom);
+            }
+            if (cruzados != null)
+            {
+                var vagos = cruzados.Where(l => !aprovados.Select(s => s.Retangulo).Concat(retas.Select(r => r.Local.Retangulo))
+                    .Concat(ocupadas.Select(o => o.Local.Local.Retangulo)).Any(l.Local.Sobrepoe));
+                if (VoltaNoOutroTubo.Tracar(vagos, analise, grades, Livre, cancelar) is LocalAnalisado local) retorno.Opcoes.Add(Opcao(local));
+                return retorno;
             }
             try
             {
@@ -242,6 +262,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 if (r.Calculo != null) rodada?.Guardar(r.Calculo);
                 if (grupos[n].Length == 1 && r.Opcoes.Count > 0) primeiras.Add(grupos[n][0], r.Opcoes[0]);
                 if (grupos[n].Length == 1 && r.Calculo?.Locais.Count > 0) rodada?.ComLugar.Add((grupos[n][0], i));
+                if (grupos[n].Length == 1 && r.Calculo?.Cruzados != null && rodada != null)
+                    rodada.Cruzados[(grupos[n][0], i)] = r.Calculo.Cruzados;
                 if (grupos[n].Length == 1 && r.Causa != null && rodada != null)
                     rodada.Causas[(grupos[n][0], i)] = (grupos[n][0].Descida.Caminho.Pavimentos[i].Nome, r.Causa);
                 opcoes.AddRange(r.Opcoes);

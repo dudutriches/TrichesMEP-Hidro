@@ -8,6 +8,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 - Em **Planejar transições do pavimento**, a janela avisa quando o desvio passa pelo lugar do pluvial ou da ventilação, do próprio shaft ou do vizinho. O plano inicial dá a quantidade. Depois de **Refinar soluções**, a sugestão diz qual é o tubo, de quem é e o que fazer. **Ver desvios em 3D** e a planta mostram esse tubo na cor de aviso. O aviso não muda as propostas nem a ordem delas. Antes, nada avisava.
 - Em **Planejar transições do pavimento**, a origem que ficou sem proposta passa por uma segunda busca, com as reservas e os tubos das outras já no lugar. O tubo dela passa em volta deles, com a queda conferida no caminho novo, e nenhuma proposta das outras muda. Em um pavimento tipo medido, as origens com proposta passaram de 12 para 13 em 13. Antes, a lista de lugares de cada origem era feita sem saber quais as outras usariam, e uma podia ficar sem proposta com lugar livre na mesma face.
+- Em **Planejar transições do pavimento**, quando os dois tubos de uma origem se cruzam em todos os lugares, um deles passa em volta do outro, com a queda conferida no comprimento novo. A volta só entra quando nenhum lugar serve sem ela. Antes, a origem ficava sem proposta e a janela mandava estudar um tubo por shaft.
 
 ### Alterado
 

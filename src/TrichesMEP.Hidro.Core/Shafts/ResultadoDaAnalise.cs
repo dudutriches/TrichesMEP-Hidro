@@ -51,6 +51,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             Descida?.Lajes() ?? Array.Empty<(string, LajeNoShaft)>();
         public LugarNoTipo Lugar { get; }
         public SimulacaoDoDesvio Simulacao { get; internal set; }
+        /// <summary>Os de falta de folga onde as prumadas estão, que valem para qualquer rota que saia delas.</summary>
+        internal IReadOnlyList<string> AvisosDaPartida { get; set; } = Array.Empty<string>();
         internal int RecuoExtraEmDn { get; set; }
         /// <summary>Passou na geometria e tem todas as rotas com queda, mesmo que o forro tenha de baixar.</summary>
         public bool Viavel => Verificacao.Motivo == MotivoDeDescarte.Nenhum;

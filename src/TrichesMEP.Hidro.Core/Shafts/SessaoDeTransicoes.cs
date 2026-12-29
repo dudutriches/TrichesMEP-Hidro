@@ -46,8 +46,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal Dictionary<LocalAnalisado, LocalAnalisado> Montagens { get; } = new();
         /// <summary>Por que cada origem não teve desvio em cada andar do caminho.</summary>
         internal Dictionary<(LocalAnalisado Origem, int Indice), (string Andar, string Causa)> Causas { get; } = new();
-        /// <summary>Onde cada origem tinha lugar na primeira busca, ainda que outro já o ocupasse. Só ali vale procurar de novo.</summary>
+        /// <summary>Onde cada origem tinha lugar na primeira busca, ainda que outro já o ocupasse. Só ali e nos <see cref="Cruzados"/> vale
+        /// procurar de novo.</summary>
         internal HashSet<(LocalAnalisado Origem, int Indice)> ComLugar { get; } = new();
+        /// <summary>As posições de cada origem em que só faltou os tubos dela não se cruzarem.</summary>
+        internal Dictionary<(LocalAnalisado Origem, int Indice), IReadOnlyList<LocalAnalisado>> Cruzados { get; } = new();
         /// <summary>As transições que já estão no modelo.</summary>
         internal IReadOnlyList<OpcaoDeTransicao> Prontas { get; set; } = Array.Empty<OpcaoDeTransicao>();
         private int _vagas = 20000;
@@ -102,15 +105,17 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal IReadOnlyList<string> Avisos { get; }
         internal PavimentoLido Pavimento => _pedido.Analisado;
         /// <summary>Por que nenhuma posição serviu. Nula quando há <see cref="Locais"/>. A da planta vale enquanto a planta for a mesma.</summary>
-        internal string Causa { get; set; }
+        internal string Causa { get; private set; }
         internal string CausaDaPlanta { get; set; }
         /// <summary>O código do shaft que está no único lugar que servia.</summary>
-        internal string Inserido { get; set; }
+        internal string Inserido { get; private set; }
 
         // A geometria vertical e os impedimentos em planta independem da altura do forro.
         internal IReadOnlyList<(LocalDeShaft Local, VerificacaoDoLocal Verificacao, DescidaReta Descida)> Candidatos { get; set; }
         /// <summary>Se a posição cabe em volta do que o plano já escolheu. Nulo na primeira busca, que ainda não sabe.</summary>
         internal Func<LocalAnalisado, bool> Livre { get; }
+        /// <summary>As posições completas, da melhor à pior, quando nenhuma serviu e em alguma os tubos da própria origem se cruzam.</summary>
+        internal IReadOnlyList<LocalAnalisado> Cruzados { get; private set; }
 
         internal DesviosCalculados(PedidoDeAnalise pedido, IReadOnlyList<Ponto> eixos, GradesDaTransicao grades,
             IReadOnlyList<DesviosCalculados> anteriores, CancellationToken cancelar, Func<LocalAnalisado, bool> livre = null)
@@ -129,6 +134,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 Avisos = anterior.Avisos;
                 Causa = anterior.Causa;
                 Inserido = anterior.Inserido;
+                Cruzados = anterior.Cruzados;
                 return;
             }
             var resultado = AnaliseDeShafts.Executar(pedido, null, cancelar, eixos, grades, grupo: this);
@@ -145,6 +151,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
         }
 
         internal bool NoModelo { get; }
+
+        internal void NenhumServiu(IReadOnlyList<LocalAnalisado> ordenados, bool tubosCruzados, string inserido)
+        {
+            Causa = CausaDaPlanta ?? CausaSemProposta.DasPosicoes(ordenados, tubosCruzados, inserido);
+            Inserido = inserido;
+            if (tubosCruzados)
+                Cruzados = ordenados.Where(l => l.Viavel && l.Descida.ChegaAoFim && l.Descida.DeFora.Count == 0 &&
+                    l.Verificacao.JaInserido == null).ToList();
+        }
 
         /// <summary>As rotas até o shaft que já está no modelo, sem procurar outro lugar.</summary>
         internal static ResultadoDaAnalise AteOShaft(PedidoDeAnalise pedido, LocalDeShaft local, DescidaReta descida,

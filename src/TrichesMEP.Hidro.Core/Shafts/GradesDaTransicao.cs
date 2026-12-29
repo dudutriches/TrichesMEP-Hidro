@@ -33,7 +33,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private GradesDaTransicao(GradesDaTransicao livres, IReadOnlyList<RegiaoEmPlanta> ocupado)
         {
             (_piso, _semTubo, _curva, _alturas) = (livres._piso, livres._semTubo, livres._curva, livres._alturas);
-            (_livres, _ocupado) = (livres, ocupado);
+            (_livres, _ocupado) = (livres, livres._ocupado == null ? ocupado : livres._ocupado.Concat(ocupado).ToList());
         }
 
         /// <summary>As mesmas grades com estes lugares ocupados: o tubo passa em volta, com a folga de qualquer obstáculo.</summary>
