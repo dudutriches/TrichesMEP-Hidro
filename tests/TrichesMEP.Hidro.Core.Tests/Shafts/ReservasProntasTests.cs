@@ -111,6 +111,20 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             }
         }
 
+        /// <summary>A troca depois da busca melhora a ordem do plano, e a reserva do modelo só tem o lugar em que está.</summary>
+        [Fact]
+        public void UmaOpcaoMelhorNaoTiraAProntaDoPlano()
+        {
+            var pedido = Pedido(Torre());
+            var livre = De(Planejar(pedido), "Chuveiro 2");
+            var depois = Planejar(pedido, NoModelo(livre, "SH-10", dx: 500));
+            var pronta = De(depois, "Chuveiro 2");
+            Assert.True(livre.Simulacao.Eixos.Sum(e => e.PercursoMm) < pronta.Simulacao.Eixos.Sum(e => e.PercursoMm));
+            var melhor = new OpcaoDeTransicao(pronta.Origens, livre.Indice, livre.Local, livre.Prumadas, 80);
+            var plano = PlanejamentoDeShafts.Escolher(depois.Locais, new[] { melhor }.Concat(depois.Plano.Escolhidas).ToList(), default);
+            Assert.Same(pronta, plano.Para(pronta.Origens[0]));
+        }
+
         [Fact]
         public void OLugarEADescidaDaProntaSaoObstaculoParaAsOutras()
         {

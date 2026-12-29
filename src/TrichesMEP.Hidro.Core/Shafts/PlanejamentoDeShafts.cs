@@ -136,12 +136,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (principais.Where(o => o.Descida != null).Select(o => o.Descida.Caminho).Distinct().Skip(1).Any() ||
                 opcoes.Any(o => o.Origens.Any(l => !alvos.Contains(l))))
                 throw new ArgumentException("Planeje apenas posições da mesma análise.");
+            // As que já estão no modelo entram antes de todas: as outras escolhem em volta delas, com o rebaixo delas na conta.
+            // A origem delas não tem outra opção, nem na troca do fim da busca.
+            var prontas = opcoes.Where(o => o.NoModelo).ToList();
+            var jaProntas = new HashSet<LocalAnalisado>(prontas.SelectMany(o => o.Origens));
             var porOrigem = opcoes.Where(o => !o.Simulacao.TemInterferenciaInterna && o.Local.Descida.ChegaAoFim &&
                 o.Local.Descida.DeFora.Count == 0 && o.Simulacao.Eixos.Count == o.Local.Trecho1.Count &&
-                !o.NoModelo && !retas.Any(o.AtingeVertical))
+                !o.Origens.Any(jaProntas.Contains) && !retas.Any(o.AtingeVertical))
                 .SelectMany(o => o.Origens.Select(l => (Origem: l, Opcao: o))).ToLookup(t => t.Origem, t => t.Opcao);
-            // As que já estão no modelo entram antes de todas: as outras escolhem em volta delas, com o rebaixo delas na conta.
-            var prontas = opcoes.Where(o => o.NoModelo).ToList();
             var combinacoes = new List<Combinacao> { prontas.Aggregate(new Combinacao(), (c, o) => new Combinacao(c, o)) };
             var processadas = new HashSet<LocalAnalisado>();
             var conflitos = new Dictionary<(OpcaoDeTransicao, OpcaoDeTransicao), bool>();
@@ -150,7 +152,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 if (!conflitos.TryGetValue((a, b), out bool houve)) conflitos[(a, b)] = houve = a.IncompativelCom(b);
                 return houve;
             }
-            foreach (var origem in alvos.Except(prontas.SelectMany(o => o.Origens)).OrderBy(o => porOrigem[o].Count()))
+            foreach (var origem in alvos.Where(o => !jaProntas.Contains(o)).OrderBy(o => porOrigem[o].Count()))
             {
                 cancelar.ThrowIfCancellationRequested();
                 var escolhas = porOrigem[origem].Where(o => !o.Origens.Any(processadas.Contains)).ToList();
