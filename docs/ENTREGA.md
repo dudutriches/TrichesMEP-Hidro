@@ -1,6 +1,6 @@
 # Entrega da separação — 13/11/2026
 
-Repositório privado: [dudutriches/TrichesMEP-Hidro](https://github.com/dudutriches/TrichesMEP-Hidro).
+Repositório público: [dudutriches/TrichesMEP-Hidro](https://github.com/dudutriches/TrichesMEP-Hidro).
 
 | Branch | Base de código verificada | Conteúdo |
 |---|---|---|

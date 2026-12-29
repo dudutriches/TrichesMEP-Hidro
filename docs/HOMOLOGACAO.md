@@ -114,7 +114,7 @@ Use uma cópia descartável. Registre a versão, a escala da tela, as fontes e o
 
 | Id | Cenário | Roteiro |
 |---|---|---|
-| I1 | EXE em pasta de teste: instalação limpa, repetição, atualização, colisão e manifesto personalizado | `tools/installer/testar-executavel.ps1` |
+| I1 | EXE em pasta de teste: instalação limpa, repetição, atualização, conserto de instalação danificada, manifesto personalizado e remoção | `tools/installer/testar-executavel.ps1` |
 | I2 | `instalar.ps1` em pasta `-Addins` temporária com o pacote real | README, seção Instalação |
 | I3 | Coexistência com o TrichesMEP original instalado: as duas abas aparecem | Abrir o Revit com os dois |
 
