@@ -214,7 +214,6 @@ namespace TrichesMEP.Hidro.Janelas
             else if (!comResultado && _resultado != null) TrocarResultado(null, Array.Empty<LocalAnalisado>());
             _painelDaLista.Visibility = comResultado || !calculando ? Visibility.Visible : Visibility.Collapsed;
             _alto.Ligar(comResultado);
-            _alturaDoAlto.Height = _alto.Visibility == Visibility.Visible ? new GridLength(3, GridUnitType.Star) : GridLength.Auto;
             int marcados = Marcados.Count;
             // Um botão azul só, o do próximo passo.
             bool faltaInserir = _estado.PodeInserir && _lista.TemOQueMarcar;
@@ -241,13 +240,19 @@ namespace TrichesMEP.Hidro.Janelas
             _inserir.Style = faltaInserir ? BotoesDasJanelas.Primario : BotoesDasJanelas.Secundario;
             LigarTransicao();
 
+            DividirAltura(comResultado);
+            string nivel = _ajustes.NivelAnalisado;
+            Title = nivel == null ? "Analisar Shafts" : "Analisar Shafts · " + nivel;
+        }
+
+        private void DividirAltura(bool comResultado)
+        {
+            _alturaDoAlto.Height = _alto.Visibility == Visibility.Visible ? new GridLength(3, GridUnitType.Star) : GridLength.Auto;
             bool comLinhas = comResultado && _lista.Quantidade > 0;
             _alturaDaLista.Height = comLinhas ? new GridLength(3, GridUnitType.Star) : GridLength.Auto;
             _alturaDaLista.MinHeight = comLinhas ? AlturaDeTresLinhas : 0;
             _alturaDosDetalhes.Height = comResultado ? new GridLength(2, GridUnitType.Star) : GridLength.Auto;
             _rolagemDosDetalhes.Visibility = comResultado ? Visibility.Visible : Visibility.Collapsed;
-            string nivel = _ajustes.NivelAnalisado;
-            Title = nivel == null ? "Analisar Shafts" : "Analisar Shafts · " + nivel;
         }
 
         /// <summary>Só ele fecha de verdade: o X, o Esc e o Fechar escondem a janela e pedem à sessão.</summary>
