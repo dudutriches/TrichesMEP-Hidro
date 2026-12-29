@@ -135,10 +135,10 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                         var propostas=PlanejadorSanitario.RamaisDeEntrada(a.Cenario);
                         return entradas.Count==propostas.Count && entradas.All(e=>propostas.TryGetValue(e.Key,out var p) &&
                             p.Curvas<=e.Value.Curvas && p.Comprimento<=e.Value.Comprimento+0.1);
-                    }).OrderBy(a=>a.Cenario.Rede.Preferencia).ThenBy(a=>a.Drenagem).ThenBy(a=>a.Custo).ThenBy(a=>a.Giro).Take(2).ToArray();
+                    }).OrderBy(a=>a.Cenario.Rede.Preferencia).ThenBy(a=>a.Drenagem).ThenBy(a=>a.Custo).ThenBy(a=>a.Giro).ToArray();
                     var melhor = montagens[0];
                     return new { melhor.Cenario, melhor.Custo, melhor.Drenagem, melhor.Giro,
-                        Reserva = montagens.Length > 1 ? montagens[1].Cenario : null };
+                        Reserva = montagens.FirstOrDefault(a=>!MesmaGeometria(a.Cenario, melhor.Cenario))?.Cenario };
                 }).ToArray();
             var ordenados = escolhidos.GroupBy(a=>a.Cenario.Rede.GrupoDeEscolha).OrderBy(grupo=>grupo.Key).SelectMany(grupo=>
                 AlternarPosicoes(grupo,a=>a.Cenario.Nome,
@@ -222,6 +222,12 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 
         // Tolerância zero pede igualdade. As demais ficam abertas no limite.
         private static bool Dentro(double diferenca, double tolerancia) => tolerancia == 0 ? diferenca == 0 : diferenca < tolerancia;
+
+        // O planejador repete a mesma rede em mais de uma tentativa. A reserva tem de ser outra geometria.
+        private static bool MesmaGeometria(ImplantacaoSanitaria a, ImplantacaoSanitaria b) =>
+            ReferenceEquals(a.Posicoes, b.Posicoes) && a.Rede.Trechos.Count == b.Rede.Trechos.Count &&
+            a.Rede.Trechos.Zip(b.Rede.Trechos, (t, o) => t.DnMm == o.DnMm && Medida.Comprimento(t.InicioMm, o.InicioMm) < 1 &&
+                Medida.Comprimento(t.FimMm, o.FimMm) < 1).All(igual => igual);
 
         private static IEnumerable<Dictionary<int, int>> Distribuicoes(IReadOnlyList<GeometriaPecaImplantacao> caixas)
         {
