@@ -8,10 +8,12 @@ import { referencia } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/c
 import { MEMORIAL_INTEGRADO, MEMORIAL_DE_RESIDUOS } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/memorial.mjs';
 import { ORIGEM_IFC } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/origens.mjs';
 import { AREAS_CONFIAVEIS } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/arquitetura.mjs';
+import { nomeDaNatureza } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/rotulos.mjs';
 
 const fonte = caminho => readFileSync(new URL(`../../src/${caminho}`, import.meta.url), 'utf8');
 const servico = fonte('TrichesMEP.Hidro.Core/EstudosPreliminares/ServicoEstudosPreliminares.cs');
 const leitura = fonte('TrichesMEP.Hidro.Core/EstudosPreliminares/LeituraDaArquitetura.cs');
+const coletor = fonte('TrichesMEP.Hidro/Revit/ColetorEstudosPreliminares.cs');
 const preferencias = fonte('TrichesMEP.Hidro.Core/Config/RepositorioPreferencias.cs');
 const comando = fonte('TrichesMEP.Hidro/Comandos/EstudosPreliminares.cs');
 const janela = fonte('TrichesMEP.Hidro/Janelas/JanelaWeb.cs');
@@ -25,6 +27,12 @@ function constante(codigo, nome) {
   return achadas[0][1] ?? Number(achadas[0][2]);
 }
 const textosEntreAspas = trecho => [...trecho.matchAll(/"([^"]*)"/g)].map(m => m[1]);
+
+// O coletor só roda dentro do Revit: aqui se confere o que ele escreve em cada linha.
+test('o coletor não cobra unidade de todo ambiente e entrega desmarcado o Room que não está no desenho', () => {
+  assert.doesNotMatch(coletor, /Unidade\/apartamento não identificado/);
+  assert.match(coletor, /\["incluir"\] = room != null \? room\.Location != null : ifc\.Valido,/);
+});
 
 test('o envelope do estudo novo é o que o C# aceita', () => {
   const estudo = novoEstudo();
@@ -56,6 +64,7 @@ test('memoriais, tipo de origem, natureza da área e tema têm os mesmos nomes n
   assert.equal(MEMORIAL_DE_RESIDUOS, constante(servico, 'MemorialDeResiduos'));
   assert.equal(ORIGEM_IFC, constante(leitura, 'OrigemIfc'));
   assert.deepEqual(AREAS_CONFIAVEIS, [constante(leitura, 'AreaLiquida'), constante(leitura, 'AreaDoAmbienteRevit')]);
+  assert.deepEqual(Object.keys(nomeDaNatureza), ['AreaLiquida', 'AreaDoAmbienteRevit', 'AreaBruta', 'AreaSemNatureza'].map(nome => constante(leitura, nome)));
   const tema = constante(preferencias, 'ChaveDoTemaEscuro');
   assert.match(comando, /\["preferencias"\]\s*=\s*new\s+JObject\s*\{\s*\[RepositorioPreferencias\.ChaveDoTemaEscuro\]/);
   assert.ok(loja.includes(`preferencias?.${tema}`), 'a página lê o tema da carga pela mesma chave');

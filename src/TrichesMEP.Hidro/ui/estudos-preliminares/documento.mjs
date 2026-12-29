@@ -43,14 +43,15 @@ const formato = /** @type {const} */ ({ tipo: 'TrichesMEP.EstudosPreliminares', 
  * @typedef {{ natureza?: string, valorM2?: number | null, valorOriginal?: number | string | null,
  *   unidadeOriginal?: string, propriedade?: string }} AreaLida
  * @typedef {{ nome?: string, numero?: string, nivel?: string, unidade?: string | null,
- *   faseId?: string, opcaoId?: string, area?: AreaLida | null }} Leitura
+ *   faseId?: string, opcaoId?: string, area?: AreaLida | null,
+ *   parametros?: unknown[] }} Leitura `parametros`: os do elemento, como o modelo os guarda; o resto é deduzido deles.
  * @typedef {{ projetoId?: string, fonteId?: string, ifcGuid?: string | null,
  *   elementoId?: string, elementoUniqueId?: string }} OrigemAmbiente
  * @typedef {{ perBed?: number | null, perCap?: number | null }} Coeficientes
  * @typedef {Coeficientes & {
  *   incluir: boolean, revisado: boolean, uso: 'dormitorio' | 'areaComum' | 'loja' | 'ocupacao' | 'ignorar' | '' | null,
  *   areaM2: number | null, dormitorios: number | null, unidadeId: string | null,
- *   criterio?: string, quantidade?: number | null
+ *   criterio?: string, quantidade?: number | null, exclusaoManual?: boolean
  * }} Adocao
  * @typedef {{ id: string, origem: OrigemAmbiente, lido: Leitura, adotado: Adocao,
  *   pendencias: (string | Pendencia)[] }} Ambiente
@@ -95,7 +96,7 @@ const formato = /** @type {const} */ ({ tipo: 'TrichesMEP.EstudosPreliminares', 
  * @typedef {{ tamanhoL?: number | null, quantidade: number | null }} Contentor
  * @typedef {{
  *   populacao: number | null, justificativaPopulacao: string,
- *   unidades: Unidades, unidadesModelo: Record<Faixa, number>, unidadesEditadas: boolean,
+ *   unidades: Unidades, unidadesModelo: Record<Faixa, number>, unidadesEditadas?: boolean,
  *   frequencias: Frequencias, vidroIndicador: number, regiaoNorte: boolean, coletaSeletivaVidro: boolean,
  *   comercial: { ativo: boolean, areaM2: number | null, tipo: number, frequencias: Frequencias,
  *     vidroL: number | null, combinar: boolean },
@@ -181,16 +182,18 @@ export function novoEstudo() {
   };
 }
 
-// O que cada chave vale quando falta no arquivo: o mesmo que no estudo novo, menos três ausências que têm significado
+// O que cada chave vale quando falta no arquivo: o mesmo que no estudo novo, menos quatro ausências que têm significado
 // próprio e por isso continuam ausentes.
 //   populacao.modo: estudo anterior à escolha da base da população (ver calculaPelasParcelas);
 //   residuos.unidades.u1…u4: sem nenhuma das quatro, a população de resíduos não foi informada, o que não é zero;
+//   residuos.unidadesEditadas: o arquivo não diz se a contagem é do modelo ou do responsável (ver consolidarAmbientes);
 //   consumo.complementos.zeladoriaLdiaPorPessoa: ausente, acompanha o consumo per capita residencial do estudo.
 // `tipo`, `schema` e `referencia` não são completados: sem eles o C# recusa o arquivo.
 function valoresDaAusencia() {
   const { tipo, schema, referencia, ...padrao } = novoEstudo();
   delete padrao.populacao.modo;
   padrao.residuos.unidades = {};
+  delete padrao.residuos.unidadesEditadas;
   return padrao;
 }
 

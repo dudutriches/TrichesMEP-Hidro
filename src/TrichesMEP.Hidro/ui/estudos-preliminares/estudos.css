@@ -134,7 +134,7 @@
   #referencia { overflow-wrap: anywhere; }
   .etiqueta { color: var(--texto-secundario); font-size: 12px; }
   .grade-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr)); gap: 12px 14px; align-items: end; }
-  .grade-campos > .ajuda { grid-column: 1 / -1; margin: 0; }
+  .grade-campos > .ajuda, .grade-campos > .aviso { grid-column: 1 / -1; margin: 0; }
   .grade-campos > .botao { justify-self: start; }
   #campos-populacao { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #modo-populacao { max-width: 520px; margin-bottom: 10px; }

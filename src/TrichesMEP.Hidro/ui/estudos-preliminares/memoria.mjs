@@ -1,29 +1,30 @@
 // @ts-check
-// Uma memória de cálculo é uma frase com os valores ainda como valores. O motor a monta com a etiqueta memoria`…`
-// e quem a mostra escolhe a notação: a tela escreve os números como o cálculo os tem; o memorial, em português.
-
-/** Marca, dentro da frase, o arredondamento para cima; cada meio o nomeia do seu jeito. */
-export const TETO = Object.freeze({ operacao: 'arredondar para cima' });
+// Uma memória de cálculo é uma frase com os valores ainda como valores. O motor a monta com a etiqueta memoria`…`, e a
+// tela e o memorial a escrevem com a mesma notação: em português, com vírgula decimal e ponto de milhar.
 
 /**
  * @typedef {ReturnType<typeof memoria>} Memoria
  * @param {TemplateStringsArray} textos
- * @param {...(string | number | null | typeof TETO)} valores
+ * @param {...(string | number | null)} valores
  */
 export function memoria(textos, ...valores) {
   return { textos: [...textos], valores };
 }
 
 /**
- * @param {Memoria | null} frase
- * @param {{ numero?: (valor: number) => string, teto?: string }} [formato]
- * @returns {string}
+ * O número com as casas que ele tem, como 0,1333. Só muda de notação o que o cálculo escreve como decimal simples; os
+ * demais (1e-7, Infinity) ficam como estão. Seis casas guardam os coeficientes e tiram o resto da conta em ponto flutuante.
+ * @param {number} valor
  */
-export function escreverMemoria(frase, { numero = String, teto = 'ceil' } = {}) {
+export const escreverNumero = valor =>
+  /^-?\d+(?:\.\d+)?$/.test(String(valor)) ? valor.toLocaleString('pt-BR', { maximumFractionDigits: 6 }) : String(valor);
+
+/** @param {Memoria | null} frase */
+export function escreverMemoria(frase) {
   if (!frase) return '';
   let texto = frase.textos[0];
   for (const [i, valor] of frase.valores.entries()) {
-    texto += valor === TETO ? teto : typeof valor === 'number' ? numero(valor) : String(valor);
+    texto += typeof valor === 'number' ? escreverNumero(valor) : String(valor);
     texto += frase.textos[i + 1];
   }
   return texto;

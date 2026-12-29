@@ -25,82 +25,141 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             _ => throw new ArgumentOutOfRangeException(nameof(operacao))
         };
 
-        /// <summary>Fixo e móvel pedidos um a um. Os pré-selecionados acompanham o móvel. Alinhar 3D gira e leva
-        /// o conector do móvel até o do fixo, sem ligar.</summary>
+        /// <summary>Fixo e móvel pedidos um a um. Com outras peças selecionadas, pergunta se elas acompanham o móvel. Alinhar 3D gira
+        /// e leva o conector do móvel até o do fixo, sem ligar.</summary>
         internal static void Executar(UIDocument ui, OperacaoDeConexao operacao)
         {
             // Um Revit já aberto pode estar com o loader anterior, que só carrega a nova versão ao clicar.
             ServicoMangueiras.Iniciar(ui.Application.ActiveAddInId);
             Document d = ui.Document;
             var filtro = new FiltroMep(d, incluirAdaptativas: operacao == OperacaoDeConexao.ConectarAlinhar);
-            var juntos = SelecaoMep.PreSelecao(ui, filtro);
+            var selecao = ui.Selection.GetElementIds();
+            var daTubulacao = SelecaoMep.PreSelecao(ui, filtro);
             Element fixo = SelecaoMep.Pedir(ui, filtro, "Escolha o elemento fixo");
             Element movel = SelecaoMep.Pedir(ui, filtro, "Escolha o elemento que vai se mover");
-            // O mesmo elemento nos dois cliques segue para a recusa de ExecutarElementos.
+            // O mesmo elemento nos dois cliques segue para a recusa de ExecutarPar.
             string giro = operacao == OperacaoDeConexao.Conectar && fixo.Id != movel.Id
                 ? EscolhaDePar.PerguntaDeGiro(ConectoresRevit.Ler(fixo), ConectoresRevit.Ler(movel)) : null;
-            if (giro != null)
+            if (giro != null) operacao = OperacaoDeConexao.ConectarAlinhar;
+            ElementId original = movel.Id;
+            ElementId final = ExecutarPar(d, fixo, movel, QuemAcompanha, operacao);
+            if (final != original)
+                Dialogos.Aviso($"Mangueira conectada em um novo plano. A instância {original.IntegerValue} foi substituída pela {final.IntegerValue}.");
+
+            ICollection<ElementId> QuemAcompanha()
             {
-                Log.Info("Conectar: conectores desalinhados; oferecido Conectar e alinhar.");
+                if (giro != null) Log.Info("Conectar: conectores desalinhados; oferecido Conectar e alinhar.");
+                var outras = AcompanhantesDoMovel.Outras(daTubulacao.Select(IdDaPeca), IdDaPeca(fixo), IdDaPeca(movel))
+                    .Select(id => new ElementId(id)).ToList();
+                if (outras.Count > 0)
+                    return PerguntarDasOutras(ui, operacao, giro, outras, selecao, selecao.Except(daTubulacao.Select(e => e.Id)).ToList());
+                if (giro == null) return outras;
                 bool aceito = Dialogos.Perguntar(giro);
                 Log.Info("Conectar: giro " + (aceito ? "aceito." : "recusado pelo usuário."));
                 if (!aceito) throw new OperationCanceledException();
-                operacao = OperacaoDeConexao.ConectarAlinhar;
+                return outras;
             }
-            ElementId original = movel.Id;
-            ElementId final = ExecutarElementos(d, fixo, movel, juntos.Select(e => e.Id).ToList(), operacao);
-            if (final != original)
-                Dialogos.Aviso($"Mangueira conectada em um novo plano. A instância {original.IntegerValue} foi substituída pela {final.IntegerValue}.");
+        }
+
+        private static int IdDaPeca(Element e) => MangueiraAdaptativa.IdDaPeca(e).IntegerValue;
+
+        /// <summary>As outras peças ficam realçadas enquanto a pergunta está na tela. Devolve as que acompanham o móvel; Cancelar encerra o comando.</summary>
+        private static ICollection<ElementId> PerguntarDasOutras(UIDocument ui, OperacaoDeConexao operacao, string giro,
+            ICollection<ElementId> outras, ICollection<ElementId> selecao, ICollection<ElementId> semTubulacao)
+        {
+            int Quantas(BuiltInCategory categoria) =>
+                outras.Count(id => ui.Document.GetElement(id).Category?.Id.IntegerValue == (int)categoria);
+            int tubos = Quantas(BuiltInCategory.OST_PipeCurves), conexoes = Quantas(BuiltInCategory.OST_PipeFitting);
+            string alcance = AcompanhantesDoMovel.Alcance(tubos, conexoes, outras.Count - tubos - conexoes);
+            Log.Info($"pedido: {Titulo(operacao)}, outras peças selecionadas: {string.Join(", ", outras)}.");
+            var escolha = TaskDialogResult.Cancel;
+            try
+            {
+                ui.Selection.SetElementIds(outras);
+                using (var dialogo = CriarDialogo(giro, alcance, operacao != OperacaoDeConexao.Conectar, outras.Count)) escolha = dialogo.Show();
+            }
+            finally
+            {
+                // Com as outras ainda selecionadas, o Conectar seguinte repetiria a pergunta.
+                ui.Selection.SetElementIds(escolha == TaskDialogResult.CommandLink1 ? semTubulacao : selecao);
+            }
+            bool soOEscolhido = escolha == TaskDialogResult.CommandLink1, todas = escolha == TaskDialogResult.CommandLink2;
+            Log.Info($"{Titulo(operacao)}, escolha: {(soOEscolhido ? "só o elemento escolhido" : todas ? "também as outras peças" : "cancelar")}.");
+            if (!soOEscolhido && !todas) throw new OperationCanceledException();
+            return todas ? outras : Array.Empty<ElementId>();
+        }
+
+        private static TaskDialog CriarDialogo(string giro, string alcance, bool alinhar, int outras)
+        {
+            var dialogo = new TaskDialog(Dialogos.TituloPadrao)
+            {
+                Id = "TrichesMEPHidro_Conectar_OutrasPecas",
+                TitleAutoPrefix = false,
+                MainInstruction = AcompanhantesDoMovel.Pergunta(giro, alinhar, outras),
+                MainContent = alcance,
+                CommonButtons = TaskDialogCommonButtons.Cancel,
+                AllowCancellation = true,
+                DefaultButton = TaskDialogResult.Cancel
+            };
+            dialogo.AddCommandLink(TaskDialogCommandLinkId.CommandLink1, AcompanhantesDoMovel.SoOEscolhido(alinhar));
+            dialogo.AddCommandLink(TaskDialogCommandLinkId.CommandLink2, AcompanhantesDoMovel.TambemAsOutras(alinhar, outras));
+            return dialogo;
         }
 
         internal static ElementId ExecutarElementos(Document d, Element fixo, Element movel,
-            ICollection<ElementId> acompanhantes, OperacaoDeConexao operacao)
+            ICollection<ElementId> acompanhantes, OperacaoDeConexao operacao) =>
+            ExecutarPar(d, fixo, movel, () => acompanhantes ?? Array.Empty<ElementId>(), operacao);
+
+        /// <summary><paramref name="quemAcompanha"/> pode perguntar ao usuário: roda depois das recusas que já dá para conhecer e antes de
+        /// qualquer mudança no modelo.</summary>
+        private static ElementId ExecutarPar(Document d, Element fixo, Element movel,
+            Func<ICollection<ElementId>> quemAcompanha, OperacaoDeConexao operacao)
         {
             string nome = Titulo(operacao);
             ElementId idMovel = movel.Id;
             bool conectarAlinhar = operacao == OperacaoDeConexao.ConectarAlinhar;
             bool alinhar = operacao != OperacaoDeConexao.Conectar;
             bool ligar = operacao != OperacaoDeConexao.Alinhar3D;
+            string recusa = ValidacaoDeEscolha.DoisElementos(IdDaPeca(fixo), IdDaPeca(movel));
+            if (recusa != null) throw new InvalidOperationException(recusa);
             if (conectarAlinhar)
             {
                 var fixa = MangueiraAdaptativa.Identificar(fixo);
                 var movida = MangueiraAdaptativa.Identificar(movel);
                 if (fixa != null || movida != null)
                 {
-                    MangueiraAdaptativa.Conectar(d, fixo, fixa, movel, movida, acompanhantes);
+                    MangueiraAdaptativa.Conectar(d, fixo, fixa, movel, movida, quemAcompanha);
                     return idMovel;
                 }
             }
-            string recusa = ValidacaoDeEscolha.DoisElementos(fixo.Id.IntegerValue, movel.Id.IntegerValue);
-            if (recusa != null) throw new InvalidOperationException(recusa);
 
             var par = ConectoresRevit.EscolherPar(ConectoresRevit.Ler(fixo), ConectoresRevit.Ler(movel),
                 exigirOpostos: operacao == OperacaoDeConexao.Conectar);
             Log.Info(nome + ": par " + fixo.Id.IntegerValue + "/" + par.Fixo.Id + " e " + movel.Id.IntegerValue + "/" + par.Movel.Id +
                 ", distância " + par.DistanciaMm.ToString("0.#", CultureInfo.InvariantCulture) + " mm.");
 
-            // O fixo nunca anda, mesmo pré-selecionado.
-            var grupo = new HashSet<ElementId>(acompanhantes ?? Array.Empty<ElementId>()) { movel.Id };
-            grupo.Remove(fixo.Id);
-            var fixoAntes = new EstadoDoFixo(fixo);
             FamiliaEmPlano mangueira = conectarAlinhar ? FamiliaEmPlano.Identificar(movel) : null;
             if (conectarAlinhar && FamiliaEmPlano.Identificar(fixo) != null &&
                 ConectoresRevit.Pontas(movel).Any(c => c.IsConnected))
                 throw new InvalidOperationException("O elemento móvel já está ligado à rede. Escolha-o como fixo e selecione a mangueira como móvel.");
-
             int idPorta = par.Movel.Id;
+            bool mudarPlano = mangueira != null && mangueira.PrecisaDePlano(ConectoresRevit.DoRevit(fixo, par.Fixo.Id), idPorta);
+            if (mudarPlano && ConectoresRevit.Pontas(movel).Any(c => c.IsConnected))
+                throw new InvalidOperationException("A mangueira já tem uma ponta ligada. A mudança de plano alteraria essa ligação.");
+            OperacoesMep.RecusarFixados(d, new[] { movel.Id });
+
+            // O fixo nunca anda, mesmo pré-selecionado.
+            var grupo = new HashSet<ElementId>(quemAcompanha()) { movel.Id };
+            grupo.Remove(fixo.Id);
+            OperacoesMep.RecusarFixados(d, grupo);
+            var fixoAntes = new EstadoDoFixo(fixo);
+            fixoAntes.RecusarAcompanhantes(grupo.Where(id => id != movel.Id));
+
             ElementId reducao = ElementId.InvalidElementId;
             using (var transacoes = new TransactionGroup(d, nome))
             {
                 if (transacoes.Start() != TransactionStatus.Started) throw new InvalidOperationException("O Revit não iniciou a operação.");
-                bool mudarPlano = mangueira != null && mangueira.PrecisaDePlano(ConectoresRevit.DoRevit(fixo, par.Fixo.Id), idPorta);
-                bool posicionada = false;
-                if (mudarPlano)
-                {
-                    if (ConectoresRevit.Pontas(movel).Any(c => c.IsConnected))
-                        throw new InvalidOperationException("A mangueira já tem uma ponta ligada. A mudança de plano alteraria essa ligação.");
-                    posicionada = mangueira.TentarPosicionarNoProprioHost(fixo, par, grupo);
-                }
+                bool posicionada = mudarPlano && mangueira.TentarPosicionarNoProprioHost(fixo, par, grupo);
                 // Erro do Revit vai ao diálogo nativo, salvo na mangueira em plano, que depende da reversão silenciosa e do PlanoDeColocacao.
                 var falhas = new ErrosMontagem(dialogoDoRevit: mangueira == null);
                 OperacoesMep.EmTransacao(d, nome, () =>
@@ -109,7 +168,8 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
                     if (mudarPlano && !posicionada)
                     {
                         if (grupo.Count != 1)
-                            throw new InvalidOperationException("Para recolocar a mangueira no plano do conector, selecione apenas a mangueira como móvel.");
+                            throw new InvalidOperationException("Para mudar para o plano do conector, a mangueira não pode levar outras peças. " +
+                                "Repita o comando e escolha “" + AcompanhantesDoMovel.SoOEscolhido(alinhar) + "”.");
                         Connector nova = mangueira.Recolocar(destino, idPorta, falhas);
                         idMovel = nova.Owner.Id;
                         idPorta = nova.Id;

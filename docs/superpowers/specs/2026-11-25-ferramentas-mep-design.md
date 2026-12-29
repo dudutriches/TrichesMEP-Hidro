@@ -58,7 +58,7 @@ Regras medidas no plugin de referência. "Não medido" indica o que a bancada n�
 ### Conectar
 
 - Pede o elemento fixo e depois o móvel.
-- Translada o móvel (e os elementos pré-selecionados junto, se houver) até o conector escolhido coincidir com o do fixo, e liga os dois conectores. Com diâmetros iguais, liga direto, sem conexão nova.
+- Translada o móvel (e os elementos pré-selecionados junto, se houver) até o conector escolhido coincidir com o do fixo, e liga os dois conectores. Com diâmetros iguais, liga direto, sem conexão nova. Emenda de 24/12/2026: com outras peças de tubulação selecionadas, o Conectar, o Conectar e alinhar e o Alinhar 3D perguntam antes de mover, num diálogo só, que junta a pergunta do giro quando ela existe. As saídas são só o elemento escolhido, também as outras peças e cancelar, que é o padrão. As outras peças ficam realçadas enquanto o diálogo está aberto. "Só o elemento escolhido" tira da seleção as peças de tubulação, e a peça ligada ao móvel segue o que o Revit fizer para manter a ligação; "também as outras peças" e cancelar devolvem a seleção como estava.
 - Tubos em L (sem par válido) não se ligam: aviso.
 
 ### Conectar e alinhar

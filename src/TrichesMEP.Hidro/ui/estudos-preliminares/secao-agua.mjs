@@ -3,23 +3,16 @@
 import { formatarNumero } from '../comum/numeros.mjs';
 import { catalogoTanques, MARCA_PERSONALIZADA } from './catalogo.mjs';
 import { modoEscolhido, GRUPOS_DA_CONFIGURACAO, ehObjeto } from './documento.mjs';
-import { nomeDoReservatorio } from './rotulos.mjs';
+import { CAMPOS, nomeDoReservatorio, botaoAdicionarTanque, USANDO_SUGESTAO } from './rotulos.mjs';
 import { criarFiguraTanque } from './reservatorios-imagens.mjs';
 import * as loja from './loja.mjs';
 import { $, el, campo, seletor, botao } from './dom.mjs';
 import { numerico, escolhido } from './campos.mjs';
 
 /** @import { Opcao } from './dom.mjs' */
-/** @import { Consumo, Reservatorios } from './documento.mjs' */
+/** @import { Reservatorios } from './documento.mjs' */
 
 const { estado } = loja;
-/** @type {[keyof Consumo['complementos'], string][]} */
-const COMPLEMENTOS = [['areasComunsM2', 'Áreas comuns manuais (m²)'], ['lojasM2', 'Lojas complementares manuais (m²)'],
-  ['lojasDivisor', 'Área por pessoa nas lojas (m²/pessoa)'], ['zeladores', 'Zeladoria (pessoas)'],
-  ['zeladoriaLdiaPorPessoa', 'Consumo zeladoria (L/pessoa·dia, opcional)'], ['lavanderiaMaquinas', 'Lavanderia (máquinas)'],
-  ['lavanderiaLmaquina', 'Lavanderia (L/máquina·dia)']];
-/** @type {[keyof Reservatorios, string][]} */
-const RESERVA = [['dias', 'Autonomia (dias)'], ['inferiorPercentual', 'Parcela inferior (%)'], ['rtiL', 'RTI informada (L)']];
 /** @type {[Reservatorios['configuracao'], string][]} */
 const CONFIGURACOES = [['dividido', 'Inferior + superior'], ['unico', 'Reservatório único']];
 // A tela oferece as marcas do catálogo e o tanque personalizado; as cisternas da referência só entram por arquivo.
@@ -30,8 +23,8 @@ const MARCAS = [...Object.keys(catalogoTanques), MARCA_PERSONALIZADA].map(marca 
 function desenharConsumo(painel) {
   const host = $('campos-consumo'), { estudo } = estado, guardadas = estudo.consumo.complementosModelo;
   host.replaceChildren();
-  for (const [chave, nome] of COMPLEMENTOS) numerico(painel, host, nome, ['consumo', 'complementos', chave]);
-  numerico(painel, host, 'Consumo adotado (L/dia)', ['consumo', 'adotadoLdia']);
+  for (const [chave, nome] of Object.entries(CAMPOS.complementos)) numerico(painel, host, nome, ['consumo', 'complementos', chave]);
+  numerico(painel, host, CAMPOS.consumoAdotado, ['consumo', 'adotadoLdia']);
   // Com a base escolhida (modelo ou manual), as áreas guardadas pela consolidação não entram mais no cálculo.
   if (!modoEscolhido(estudo))
     host.append(el('p', `Consolidados da arquitetura: áreas comuns ${formatarNumero(guardadas.areasComunsM2)} m²; lojas ${formatarNumero(guardadas.lojasM2)} m².`, 'ajuda'));
@@ -41,20 +34,40 @@ function desenharConsumo(painel) {
 function desenharReserva(painel) {
   const host = $('campos-reservatorios');
   host.replaceChildren();
-  for (const [chave, nome] of RESERVA) numerico(painel, host, nome, ['reservatorios', chave]);
+  for (const [chave, nome] of Object.entries(CAMPOS.reservatorios)) numerico(painel, host, nome, ['reservatorios', chave]);
   escolhido(painel, host, 'Configuração', ['reservatorios', 'configuracao'], CONFIGURACOES, { nome: 'Configuração dos reservatórios' });
+}
+
+const gruposDaTela = () => GRUPOS_DA_CONFIGURACAO[estado.estudo.reservatorios.configuracao === 'unico' ? 'unico' : 'dividido'];
+
+// O título e a ajuda de cada reservatório seguem o cálculo, e só eles se refazem quando ele muda: um campo de tanque
+// trocado perderia o foco de quem acabou de clicar nele.
+function desenharSituacoes() {
+  for (const grupo of gruposDaTela()) {
+    const host = $(`situacao-${grupo}`), adotados = estado.estudo.reservatorios.adotados[grupo], adicionar = botaoAdicionarTanque(grupo);
+    // Reservatório sem volume no cálculo em dia não tem sugestão nem alternativa: a aba não as promete.
+    const semVolume = estado.calculoAtual && estado.calculo?.reservatorios.grupos.some(g => g.id === grupo && g.necessarioL === 0);
+    host.replaceChildren(el('h3', `${nomeDoReservatorio[grupo]} · ${adotados ? 'capacidade adotada' : semVolume ? 'sem volume a reservar' : 'sugestão do cálculo'}`));
+    if (!adotados) host.append(el('p', semVolume ? `Sem tanque a sugerir: reservatório sem volume. Para adotar mesmo assim, use “${adicionar}”.`
+      : `${USANDO_SUGESTAO} Para adotar, use “${adicionar}”.`, 'ajuda'));
+    else if (adotados.length && !semVolume) host.append(el('p', 'Remover o último tanque devolve o reservatório à sugestão do cálculo.', 'ajuda'));
+  }
 }
 
 /** @param {loja.Painel} painel */
 function desenharTanques(painel) {
-  const host = $('tanques'), { configuracao } = estado.estudo.reservatorios;
+  const host = $('tanques');
   host.replaceChildren();
-  for (const grupo of GRUPOS_DA_CONFIGURACAO[configuracao === 'unico' ? 'unico' : 'dividido']) {
-    const titulo = nomeDoReservatorio[grupo], caminho = ['reservatorios', 'adotados', grupo];
-    host.append(el('h3', `${titulo} · capacidade adotada`));
-    estado.estudo.reservatorios.adotados[grupo]?.forEach((tanque, indice) => {
-      const remover = botao('Remover tanque', () => loja.editar(caminho, estudo => {
-        estudo.reservatorios.adotados[grupo]?.splice(indice, 1);
+  for (const grupo of gruposDaTela()) {
+    const titulo = nomeDoReservatorio[grupo], caminho = ['reservatorios', 'adotados', grupo], adotados = estado.estudo.reservatorios.adotados[grupo];
+    const situacao = el('div');
+    situacao.id = `situacao-${grupo}`;
+    host.append(situacao);
+    adotados?.forEach((tanque, indice) => {
+      // Sem nenhum tanque, a escolha volta ao cálculo (null). A lista vazia só vem de estudo salvo, e ali é adoção.
+      const remover = botao('Remover tanque', () => loja.editar(caminho, ({ reservatorios }) => {
+        reservatorios.adotados[grupo]?.splice(indice, 1);
+        if (!reservatorios.adotados[grupo]?.length) reservatorios.adotados[grupo] = null;
       }));
       // Algo na lista que não é tanque veio do arquivo: o cálculo já o aponta como pendência; aqui ele só pode sair.
       if (!ehObjeto(tanque)) {
@@ -86,8 +99,8 @@ function desenharTanques(painel) {
           foto.replaceChildren(criarFiguraTanque(tanque.marca, volume));
         }));
       }
-      numerico(painel, linha, 'Quantidade', [...item, 'quantidade']);
-      numerico(painel, linha, 'Volume útil por tanque (L, opcional)', [...item, 'utilL']);
+      numerico(painel, linha, CAMPOS.tanque.quantidade, [...item, 'quantidade']);
+      numerico(painel, linha, CAMPOS.tanque.utilL, [...item, 'utilL']);
       linha.append(remover);
       const ficha = el('div', undefined, 'tanque-adotado');
       ficha.append(foto, linha);
@@ -95,17 +108,19 @@ function desenharTanques(painel) {
     });
     const grade = el('div', undefined, 'grade-campos');
     // Sem tanque adotado (null), o cálculo sugere um; o primeiro tanque adicionado passa a ser a adoção do responsável.
-    grade.append(botao(`Adicionar tanque ${titulo.toLowerCase()}`, () => loja.editar(caminho, estudo => {
+    grade.append(botao(botaoAdicionarTanque(grupo), () => loja.editar(caminho, estudo => {
       (estudo.reservatorios.adotados[grupo] ??= []).push({ marca: MARCAS[0][0], tamanhoL: null, quantidade: 1 });
     })));
     host.append(grade);
   }
+  desenharSituacoes();
 }
 
 export function iniciarAgua() {
   const reserva = ['estudo', 'reservatorios'];
   loja.observar([['estudo', 'consumo'], ['estudo', 'populacao', 'modo']], desenharConsumo);
-  loja.observar([...RESERVA.map(([chave]) => [...reserva, chave]), [...reserva, 'configuracao']], desenharReserva);
+  loja.observar([...Object.keys(CAMPOS.reservatorios), 'configuracao'].map(chave => [...reserva, chave]), desenharReserva);
   loja.observar([[...reserva, 'configuracao'], [...reserva, 'adotados']], desenharTanques);
+  loja.observar([['calculo']], desenharSituacoes);
   $('btn-aplicar-consumo').addEventListener('click', loja.aplicarConsumoEstimado);
 }
