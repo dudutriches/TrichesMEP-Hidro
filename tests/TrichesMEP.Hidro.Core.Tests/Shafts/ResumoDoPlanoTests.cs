@@ -70,6 +70,11 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Null(plano.Para(noCaminho));
             Assert.Equal("A proposta ocupa o lugar da prumada de Chuveiro 2, que ficou sem proposta. Resolva essa origem antes de inserir.",
                 plano.AvisoDaPendente(plano.Para(atendida)));
+            var o = plano.Para(atendida);
+            var noModelo = new LocalAnalisado(o.Local.Local, new VerificacaoDoLocal(MotivoDeDescarte.Nenhum, null, "SH-10", Array.Empty<string>()),
+                o.Local.Trecho1, null, Array.Empty<string>(), 1, o.Local.Descida);
+            Assert.Equal("SH-10 ocupa o lugar da prumada de Chuveiro 2, que ficou sem proposta. Resolva essa origem ou mude SH-10 de lugar.",
+                plano.AvisoDaPendente(new OpcaoDeTransicao(o.Origens, o.Indice, noModelo, o.Prumadas, 80)));
 
             var livre = OrigemParada.Planejar(new[] { atendida, fora });
             Assert.Null(livre.AvisoDaPendente(livre.Para(atendida)));

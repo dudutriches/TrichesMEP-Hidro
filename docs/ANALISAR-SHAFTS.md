@@ -61,7 +61,7 @@ Para limitar o tempo de cálculo, a busca conserva até 96 combinações parciai
 3. Marque as propostas que deseja aceitar. As demais mantêm a solução inicial. O resumo mostra o efeito da seleção no conjunto. **Aplicar seleção** atualiza a lista e as sugestões da janela. **Cancelar** ou **Esc** mantém a escolha anterior.
 4. Reabra **Refinar soluções** para rever as decisões. Para voltar ao plano inicial, use **Desmarcar todas** e **Aplicar seleção**. Confira os avisos das rotas mantidas e marque novamente as posições para inserção. Só **Inserir marcados** grava as famílias no modelo.
 
-Refine antes de inserir os shafts do tipo. O que já está no modelo fica como foi inserido, e o refinamento não propõe mais nada para as origens dele. Se o modelo ou os dados da análise mudarem, analise de novo. Ao levar uma sugestão para outra planta, o cálculo respeita a escolha de manter o traçado inicial ou revalida a montagem aceita na nova leitura.
+Refine antes de inserir os shafts do tipo. O shaft que já está no modelo não muda de lugar nem de tamanho. Para ele, o refinamento só ajusta a posição dos tubos dentro do shaft e o traçado do desvio. Se o modelo ou os dados da análise mudarem, analise de novo. Ao levar uma sugestão para outra planta, o cálculo respeita a escolha de manter o traçado inicial ou revalida a montagem aceita na nova leitura.
 
 ### Buscar alternativas
 
@@ -81,7 +81,7 @@ A contagem considera uma vez cada posição principal, inclusive as descidas ret
 | Classificação | O que verificar |
 | --- | --- |
 | **Inviável** | A posição foi reprovada ou a prumada não passa da primeira laje. Procure outro apoio no pavimento de origem. |
-| **Revisar** | Confira a execução e o acesso em corte. Uma curva na parede, folga insuficiente, rebaixo, contato estimado de tubo com bancada ou box e montagem pendente pedem revisão. A falta de uma solução calculada ou de dados para liberar a posição também entra aqui. Se o motivo for **Sem montagem com curvas de 45° e 90°**, o refinamento já tentou e não encontrou encaixe: refaça o traçado do desvio. As paredes, bancadas e folgas continuam nos detalhes. |
+| **Revisar** | Confira a execução e o acesso em corte. Uma curva na parede, folga insuficiente, rebaixo, contato estimado de tubo com bancada ou box e montagem pendente pedem revisão. A falta de uma solução calculada ou de dados para liberar a posição também entra aqui. Se o motivo for **Sem montagem com curvas de 45° e 90°**, o refinamento já tentou e não encontrou encaixe: refaça o traçado do desvio. Se for **Sem rota até a reserva inserida**, nenhum caminho chega ao lugar em que ela está: confira o desvio em corte ou mude o shaft de lugar. As paredes, bancadas e folgas continuam nos detalhes. |
 | **Compatibilizar** | Combine a passagem com a estrutura ou a arquitetura. A projeção sobre material de laje, o trecho reto em parede leve e o contato apenas da reserva com uma bancada são exemplos. |
 | **Compatível** | A leitura foi conferida e as verificações realizadas não apontaram interferência. Valide as dimensões reais e o uso das aberturas existentes. |
 

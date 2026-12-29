@@ -39,7 +39,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             string forro = RebaixoMm == 0 ? "forro atual" : $"rebaixo de {Numero(RebaixoMm)} mm";
             string lugar = NoModelo ? TextoDosInseridos.Codigo(codigo) + ", já inserido" : TextoDeShafts.DoLocal(local);
             Descricao = $"{onde}. {TextoDaDescida.Lista(origens.Select(o => o.Lugar.Nome))} em {lugar}. " +
-                (local.Trecho1.Count == 0 ? "Sem rota até ele." : $"Percurso em planta de {Numero(PercursoMm / 1000, "0.00")} m, {forro}.");
+                (SemRota ? "Sem rota até ele." : $"Percurso em planta de {Numero(PercursoMm / 1000, "0.00")} m, {forro}.");
             if (local.SobraMm >= 0 && local.SobraMm < LocalEmAnalise.SobraQueAvisaMm)
                 Descricao += local.SobraMm < 0.1 ? " Sobra de queda inferior a 0,1 mm." :
                     $" Sobra de queda de {Numero(Math.Floor(local.SobraMm.Value * 10) / 10, "0.#")} mm.";
@@ -55,6 +55,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public string Descricao { get; }
         /// <summary>A reserva já está inserida: o plano parte dela, e nada nela é proposta.</summary>
         internal bool NoModelo => Local.Verificacao.JaInserido != null;
+        /// <summary>Só acontece com a reserva do modelo: nenhum caminho chega a ela, e não há o que montar.</summary>
+        internal bool SemRota => Local.Trecho1.Count == 0;
         internal bool PlanoInicial { get; set; }
         public bool Antecipada => Indice + 1 < Origens[0].Descida.Vencidos;
         public double RebaixoMm => Math.Max(0, -(TextoDeShafts.SobraInteiraMm(Local) ?? 0));

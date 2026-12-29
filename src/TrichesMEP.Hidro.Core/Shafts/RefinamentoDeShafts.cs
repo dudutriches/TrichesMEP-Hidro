@@ -44,6 +44,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 var b = depois[indices[0]];
                 double maior = a.Prumadas.Zip(b.Prumadas, (x, y) => Medida.Horizontal(x.Ponto, y.Ponto))
                     .Concat(a.Local.Descida.Tubos.Zip(b.Local.Descida.Tubos, (x, y) => Medida.Horizontal(x.Centro, y.Centro))).Max();
+                if (a.NoModelo) motivos.Add($"A reserva {TextoDosInseridos.Codigo(a)} fica no lugar em que está no modelo.");
                 if (maior > Medida.Epsilon)
                     motivos.Add($"Reposicionar os tubos em até {Numero(maior, "0.#")} mm dentro das reservas para acomodar as bolsas.");
                 motivos.Add("Ajustar o traçado aos ângulos comerciais e conferir a queda.");
@@ -228,7 +229,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             }
             Alteracoes = mudancas.GroupBy(i => grupo[i])
                 .Select(g => new AlteracaoDeShafts(g.ToArray(), antes, _novas)).ToList().AsReadOnly();
-            var falhas = antes.Where((o, i) => o == _novas[i]).Select(AlteracaoDeShafts.Nomes).ToList();
+            var falhas = antes.Where((o, i) => o == _novas[i] && !o.SemRota).Select(AlteracaoDeShafts.Nomes).ToList();
             SemMontagem = falhas.Count == 0 ? "" : (falhas.Count == 1 ? "1 desvio" : $"{falhas.Count} desvios") +
                 " sem montagem com curvas de 45° e 90° · " + string.Join("; ", falhas) + ". " +
                 (falhas.Count == 1 ? "Refaça o traçado deste desvio." : "Refaça o traçado destes desvios.");
@@ -376,7 +377,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             {
                 if (!indices.Contains(i))
                 {
-                    if (plano[i] == _novas[i] || Mudou(plano[i], _novas[i])) iniciais.Add(plano[i]);
+                    if (Mudou(plano[i], _novas[i])) iniciais.Add(plano[i]);
                     continue;
                 }
                 var antiga = plano[i].Origens[0];
@@ -391,6 +392,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 if (plano[i].Local.RecuoExtraEmDn > 0)
                     avisos.Add("Curvas ajustadas dentro das reservas de " + AlteracaoDeShafts.Nomes(plano[i]) + ".");
             }
+            if (SemMontagem.Length > 0) avisos.Add(SemMontagem);
             MontagemDasTransicoes.AvisarIniciais(iniciais, avisos);
             var aceitos = Alteracoes.Where(selecao.Contains).ToList();
             var recuperadas = aceitos.Where(a => a.RecuperaDescida).ToList();

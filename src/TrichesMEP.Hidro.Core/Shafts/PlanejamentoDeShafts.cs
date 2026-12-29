@@ -93,9 +93,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public string AvisoDaPendente(OpcaoDeTransicao opcao)
         {
             var donas = _faltam.Where(f => f.Descida.Vencidos > opcao.Indice && opcao.AtingeVertical(f)).Select(f => f.Lugar.Nome).ToList();
-            return donas.Count == 0 ? null : $"A proposta ocupa o lugar da prumada de {TextoDaDescida.Lista(donas)}, que " +
+            string codigo = opcao.NoModelo ? TextoDosInseridos.Codigo(opcao) : null;
+            return donas.Count == 0 ? null : $"{codigo ?? "A proposta"} ocupa o lugar da prumada de {TextoDaDescida.Lista(donas)}, que " +
                 (donas.Count == 1 ? "ficou sem proposta. Resolva essa origem" : "ficaram sem proposta. Resolva essas origens") +
-                " antes de inserir.";
+                (codigo == null ? " antes de inserir." : $" ou mude {codigo} de lugar.");
         }
 
         /// <summary>O pluvial e a ventilação, do próprio shaft e dos outros desvios do andar, por cujo lugar este passa em planta. As

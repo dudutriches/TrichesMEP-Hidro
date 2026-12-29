@@ -72,9 +72,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 if (causas.ContainsKey((origem, noAndar.Key))) continue;
                 var donas = noAndar.SelectMany(o => plano.Escolhidas.Where(o.IncompativelCom)).ToList();
                 if (donas.Count == 0) continue;
-                causas[(origem, noAndar.Key)] = (origem.Descida.Caminho.Pavimentos[noAndar.Key].Nome,
-                    $"O lugar que serve foi usado na proposta de {AlteracaoDeShafts.Nomes(MaisComum(donas))}. " +
-                    "Estude as origens juntas ou outro lugar com Levar para a transição.");
+                var dona = MaisComum(donas);
+                string nomes = AlteracaoDeShafts.Nomes(dona), codigo = dona.NoModelo ? TextoDosInseridos.Codigo(dona) : null;
+                causas[(origem, noAndar.Key)] = (origem.Descida.Caminho.Pavimentos[noAndar.Key].Nome, codigo == null
+                    ? $"O lugar que serve foi usado na proposta de {nomes}. " +
+                        "Estude as origens juntas ou outro lugar com Levar para a transição."
+                    : $"O lugar que serve já tem a reserva {codigo}, de {nomes}. " +
+                        $"Estude outro lugar com Levar para a transição ou marque {codigo} como Descartado.");
             }
         }
 

@@ -27,8 +27,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 cancelar.ThrowIfCancellationRequested();
                 progresso?.Report(0.5 * n / resultado.Length);
                 var anterior = resultado[n];
-                // A reserva do modelo sem rota já tem o aviso dela.
-                if (anterior.NoModelo && anterior.Local.Trecho1.Count == 0) continue;
+                if (anterior.SemRota) continue;
                 AlturasDoPavimento alturas = null;
                 bool Compativel(OpcaoDeTransicao candidata) =>
                     !retas.Any(candidata.AtingeVertical) &&
@@ -107,7 +106,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private static IEnumerable<DescidaReta> Filas(LocalAnalisado local, PavimentoLido piso, bool partida, bool fixa = false, bool afastar = false)
         {
             var antes = local.Descida;
-            if (fixa || local.Local.DoUsuario || local.Verificacao.JaInserido != null)
+            // O shaft do modelo não muda de lugar. Os tubos dentro dele não estão no modelo, e a fila ainda pode mudar.
+            if (fixa || local.Local.DoUsuario)
             {
                 if (PassagemComercial.CabeNaFila(local.Local, antes.Tubos)) yield return antes;
                 yield break;

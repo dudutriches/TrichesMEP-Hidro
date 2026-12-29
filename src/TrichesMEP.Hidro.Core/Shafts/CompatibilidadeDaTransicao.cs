@@ -97,6 +97,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 new ClassificacaoDeShaft(nome, classe, fato, string.Join(Environment.NewLine, detalhes), acao: acao);
             if (o.Simulacao.TemInterferenciaInterna)
                 return Resultado(ClasseDeShaft.Inviavel, "Os tubos se interceptam no desvio.");
+            if (o.SemRota)
+                return Resultado(ClasseDeShaft.Revisar, "Sem rota até a reserva inserida.", "Confira o desvio em corte ou o lugar do shaft.");
             // O refinamento já tentou montar. Enquanto o traçado não mudar, os outros motivos ficam nos detalhes.
             if (montagem == MontagemDoDesvio.SemEncaixe)
                 return Resultado(ClasseDeShaft.Revisar, "Sem montagem com curvas de 45° e 90°.", "Refaça o traçado deste desvio.");

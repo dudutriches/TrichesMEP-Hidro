@@ -279,6 +279,65 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             var estudo = depois.Refinar(null, default);
             var refinado = estudo.Aplicar(estudo.Alteracoes);
             Assert.Equal("SH-10", De(refinado, "Chuveiro 2").Local.Verificacao.JaInserido);
+            // Falta a rota, e não a montagem dela: o detalhe, a comparação e o plano dizem o mesmo motivo.
+            Assert.Equal("", estudo.SemMontagem);
+            Assert.DoesNotContain(refinado.Plano.Pendencias, p => p.Contains("bolsas e ângulos"));
+            var classe = refinado.Classificacao(Origem(refinado, "Chuveiro 2"));
+            Assert.Equal((ClasseDeShaft.Revisar, "Sem rota até a reserva inserida. Confira o desvio em corte ou o lugar do shaft."),
+                (classe.Classe, classe.Motivo));
+        }
+
+        /// <summary>O modelo guarda o lugar do shaft, e não o dos tubos dentro dele: a montagem que levou à inserção continua valendo.</summary>
+        [Fact]
+        public void InserirOQueFoiRefinadoNaoDeixaODesvioSemMontagem()
+        {
+            var pedido = Pedido(Torre());
+            var estudo = Planejar(pedido).Refinar(null, default);
+            Assert.Equal("", estudo.SemMontagem);
+            Assert.Contains(estudo.Alteracoes, a => a.Motivo.Contains("Reposicionar os tubos"));
+            var antes = estudo.Aplicar(estudo.Alteracoes);
+            var depois = Planejar(pedido, Todas(antes)).Refinar(null, default);
+            Assert.Equal("", depois.SemMontagem);
+            Assert.NotEmpty(depois.Alteracoes);
+            Assert.All(depois.Alteracoes, a => Assert.Matches(
+                "^A reserva SH-0[1-3] fica no lugar em que está no modelo[.] Reposicionar os tubos em até .* mm dentro das reservas", a.Motivo));
+            var refinado = depois.Aplicar(depois.Alteracoes);
+            foreach (var a in antes.Plano.Escolhidas)
+            {
+                var d = De(refinado, a.Origens[0].Lugar.Nome);
+                Iguais(a, d);
+                Assert.Equal(antes.Classificacao(a.Origens[0]).Motivo, refinado.Classificacao(d.Origens[0]).Motivo);
+            }
+        }
+
+        /// <summary>O que o refinamento tentou e não montou não é traçado a conferir: o plano repete a frase da janela.</summary>
+        [Fact]
+        public void OPlanoRefinadoDizOMesmoQueAJanelaDoDesvioSemMontagem()
+        {
+            var pedido = Pedido(Torre());
+            var estudo = Planejar(pedido, NoModelo(De(Planejar(pedido), "Chuveiro 2"), "SH-10", dy: -300)).Refinar(null, default);
+            Assert.Equal("1 desvio sem montagem com curvas de 45° e 90° · Chuveiro 2. Refaça o traçado deste desvio.", estudo.SemMontagem);
+            var refinado = estudo.Aplicar(estudo.Alteracoes);
+            Assert.Contains(estudo.SemMontagem, refinado.Plano.Pendencias);
+            Assert.DoesNotContain(refinado.Plano.Pendencias, p => p.Contains("bolsas e ângulos"));
+        }
+
+        /// <summary>Só há lugar onde a reserva do vizinho já está: a causa dá o código dela, porque não há mais o que juntar.</summary>
+        [Fact]
+        public void QuemFicouSemLugarPorUmaReservaInseridaSabeQual()
+        {
+            var livre = Planejar(Pedido(Torre()));
+            var lugar = De(livre, "Chuveiro 2").Local.Local.Retangulo;
+            double x0 = lugar.Min(p => p.X) - 60, x1 = lugar.Max(p => p.X) + 60, y0 = lugar.Min(p => p.Y) - 5, y1 = lugar.Max(p => p.Y) + 5;
+            var torre = Torre();
+            foreach (var area in new[] { Regiao(-500, -500, x0, 12000), Regiao(x1, -500, 12000, 12000), Regiao(x0, -500, x1, y0), Regiao(x0, y1, x1, 12000) })
+                torre = torre.ComAreaSemShaft(Tipo2, area).ComAreaSemShaft(Primeiro, area);
+            Assert.NotNull(De(Planejar(Pedido(torre)), "Chuveiro 2"));
+            var vizinha = NoModelo(De(livre, "Chuveiro 1"), "SH-10", dx: 3000 + 30);
+            var depois = Planejar(Pedido(torre), vizinha);
+            Assert.Null(De(depois, "Chuveiro 2"));
+            Assert.Contains(depois.Plano.Pendencias, p => p.Contains("Chuveiro 2") && p.Contains("O lugar que serve já tem a reserva SH-10, " +
+                "de Chuveiro 1. Estude outro lugar com Levar para a transição ou marque SH-10 como Descartado."));
         }
 
         [Fact]
