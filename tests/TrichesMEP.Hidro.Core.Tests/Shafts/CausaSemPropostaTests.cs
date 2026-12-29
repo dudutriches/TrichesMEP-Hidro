@@ -20,7 +20,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
         private static PredioEmTorre Torre(params Prisma[] noTipo2) => Padrao().So(Tipo2, noTipo2.Append(Laje()).ToArray());
 
-        private static PlanoDeTransicoes Planejar(CaminhoDaDescida caminho, double? peDireitoMm, IReadOnlyList<ShaftExistente> noUltimo,
+        internal static PlanoDeTransicoes Planejar(CaminhoDaDescida caminho, double? peDireitoMm, IReadOnlyList<ShaftExistente> noUltimo,
             params LocalAnalisado[] linhas)
         {
             var existentes = caminho.Pavimentos.Select(_ => (IReadOnlyList<ShaftExistente>)Array.Empty<ShaftExistente>()).ToArray();
@@ -102,13 +102,13 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private const string Cruzam = "Os tubos desta origem se cruzam em todas as posições que chegam à saída.";
 
         // Esgoto e serviço, um atrás do outro. A parede só dá para uma reserva em cada face.
-        private static LocalAnalisado ComServico(double x0, double y0, params RegiaoEmPlanta[] semTubo) => OrigemParada.De(
+        internal static LocalAnalisado ComServico(double x0, double y0, params RegiaoEmPlanta[] semTubo) => OrigemParada.De(
             semTubo.Aggregate(Torre(Elemento(CategoriaDoPrisma.ParedeLeve, 22, x0, y0, x0 + 353.2, y0 + 150, 0, 2850)),
                 (torre, area) => torre.ComAreaSemTubo(area)).Caminho(Tipo2), 1, Partida, 1,
             new TuboDaDescida(RedeDaPrumada.Servico, 100, 101.6, new Ponto(1375, 2330, 0)));
 
         // Um corredor em que só cabe um tubo.
-        private static readonly RegiaoEmPlanta[] SemLugarParaAVolta =
+        internal static readonly RegiaoEmPlanta[] SemLugarParaAVolta =
             { Regiao(0, 1500, 1250, 8000), Regiao(1500, 1500, 10000, 8000), Regiao(1250, 2620, 1500, 8000) };
 
         /// <summary>Numa face os tubos se cruzam, e a que serve já tem o shaft de uma análise anterior: falta decidir sobre ele.</summary>

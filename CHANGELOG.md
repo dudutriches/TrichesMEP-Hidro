@@ -111,6 +111,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 - No **Analisar Shafts**, aplicar um refinamento, uma alternativa ou inserir uma parte da lista não apaga mais as marcas das linhas que continuam no mesmo lugar. Se um lugar marcado mudou de posição, ele perde a marca e a janela diz quantos foram.
 - Ao abrir por **Levar para a transição** uma sugestão do plano refinado, a posição e a montagem do plano se repetem enquanto couberem na leitura de agora. Antes, o cálculo de um desvio só não via as vizinhas: em parte dos casos, escolhia outro contorno ou deixava de achar o lugar.
 - Em **Planejar transições do pavimento**, depois de inserir o tipo e as reservas, a nova análise escolhe junto as rotas até elas: o plano que saiu sem cruzamento continua sem cruzamento, e a ordem em que as reservas entraram não muda o resultado. Antes, cada reserva inserida ficava com a rota mais curta, sem olhar as outras, e um desvio podia passar por dentro de outro.
+- Em **Planejar transições do pavimento**, o desvio que cruza outro até uma reserva já inserida, ou passa pela prumada de outra origem, sai em **Sem saída** nas duas linhas e no alto da lista, com os nomes e o que mover: "O desvio de Chuveiro 1 cruza o de Chuveiro 2 em Tipo 2. Mova TR-1 ou TR-2." Antes, a janela dizia só "Confira a montagem 3D", sem dizer com quem, ou não dizia nada.
 
 ## [1.0.5] - 2026-12-28
 

@@ -95,7 +95,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal bool AtingeVertical(LocalAnalisado reta) => Local.Local.Sobrepoe(reta.Local.Retangulo) ||
             Atravessa(TubosDaTransicao.NoAndar(reta.Descida, Indice));
 
-        private bool Atravessa(IEnumerable<TuboDaDescida> verticais)
+        internal bool Atravessa(IEnumerable<TuboDaDescida> verticais)
         {
             foreach (var tubo in verticais)
             foreach (var eixo in Simulacao.Eixos)

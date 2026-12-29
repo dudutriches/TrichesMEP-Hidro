@@ -101,7 +101,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
             string conferencia = string.Join(" ", o.Simulacao.Avisos);
             if (o.Simulacao.TemInterferenciaInterna)
-                Fato(MotivoDoFato.TubosSeCruzam, "Os tubos se interceptam no desvio.", detalhe: conferencia);
+                Fato(MotivoDoFato.TubosSeCruzam, "Os tubos se interceptam no desvio.",
+                    o.NoModelo ? $"Mova {TextoDosInseridos.Codigo(o)}." : null, conferencia);
             else if (!o.SemRota && (o.Simulacao.Eixos.Count != o.Local.Trecho1.Count || o.Simulacao.ComConflito))
                 Fato(MotivoDoFato.MontagemComAviso, "A montagem 3D está incompleta ou tem avisos.", detalhe: conferencia);
             if (o.SemRota)

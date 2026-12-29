@@ -64,11 +64,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         /// <summary>Com o que o conjunto dos desvios acrescenta a cada lugar.</summary>
         internal QuadroDeShafts Quadro(IEnumerable<LocalAnalisado> linhas, PlanoDeTransicoes plano) =>
-            new QuadroDeShafts(linhas.Where(ClassificacaoDeShaft.Principal).Select(linha =>
-            {
-                var opcao = plano.Para(linha);
-                var classe = this[linha, opcao];
-                return (linha.Lugar, opcao == null ? classe : classe.Com(plano.Fatos(opcao).ToList()));
-            }));
+            new QuadroDeShafts(linhas.Where(ClassificacaoDeShaft.Principal)
+                .Select(linha => (linha.Lugar, this[linha, plano.Para(linha)].Com(plano.Fatos(linha).ToList()))));
     }
 }

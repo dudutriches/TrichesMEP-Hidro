@@ -73,7 +73,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 1, AvisosDoEstudoNoPlanoTests.Partida)),
             ["TuboNoCaminho"] = () => NoPlano(OrigemParada.De(TuboNoCaminhoTests.Caminho(), 1, new Ponto(1375, 2490, 0), 1,
                 TuboNoCaminhoTests.Pluvial(1487, 2490))),
-            ["PrumadaPendente"] = OutraSemProposta
+            ["PrumadaPendente"] = OutraSemProposta,
+            ["CruzaComOutro"] = () => De(CruzamentoNoPlanoTests.Movendo(Torre(), "Chuveiro 1", 3300))
         };
 
         [Theory]
@@ -129,7 +130,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         {
             var plano = OrigemParada.Planejar(origens);
             var opcao = plano.Para(origens[0]);
-            var fatos = ((IEnumerable)typeof(PlanoDeTransicoes).GetMethod("Fatos", Internos).Invoke(plano, new object[] { opcao }))
+            var fatos = ((IEnumerable)typeof(PlanoDeTransicoes).GetMethod("Fatos", Internos).Invoke(plano, new object[] { origens[0] }))
                 .Cast<object>().ToArray();
             var lista = Array.CreateInstance(Interno("FatoDoShaft"), fatos.Length);
             fatos.CopyTo(lista, 0);

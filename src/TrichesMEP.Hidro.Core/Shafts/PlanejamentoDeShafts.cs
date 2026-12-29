@@ -28,7 +28,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             // A recusa do andar inteiro sai uma vez: na frase da origem que ficou sem proposta ou, sem ela, sozinha.
             var ditas = new HashSet<string>(_faltam.SelectMany(DosAndares).Select(c => $"{c.Andar} · {c.Causa}"));
             var gerais = AvisosDoPlano.Juntar(_avisos.Where(a => !ditas.Contains(a)), principais);
-            Impedimentos = SemSaida(principais).Concat(gerais.Where(a => a.Contains(AnaliseDeShafts.PrumadaPresa))).ToList().AsReadOnly();
+            _cruzamentos = CruzamentoNoPlano.De(principais, Escolhidas);
+            Impedimentos = SemSaida(principais).Concat(_cruzamentos.Select(c => c.Frase)).Concat(gerais.Where(a => a.Contains(AnaliseDeShafts.PrumadaPresa))).ToList().AsReadOnly();
             Pendencias = Impedimentos.Union(gerais).Concat(AConferir(novas, prontas)).ToList().AsReadOnly();
             Resumo = Resumir(origens.Count + diretas - prontas.Sum(o => o.Origens.Count), diretas, novas, prontas);
         }
@@ -66,7 +67,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             int comConflito = novas.Count(o => o.Simulacao.ComConflito);
             if (comConflito > 0)
                 yield return $"Confira a montagem 3D em {comConflito} das reservas propostas. Veja os avisos de cada origem.";
-            var inseridas = prontas.Where(o => o.Local.Trecho1.Count > 0 && o.Simulacao.ComConflito).ToList();
+            var inseridas = prontas.Where(o => !o.SemRota && o.Simulacao.ComConflito && !o.Simulacao.TemInterferenciaInterna).ToList();
             if (inseridas.Count > 0)
                 yield return $"Confira a montagem 3D até {TextoDaDescida.Lista(inseridas.Select(TextoDosInseridos.Codigo))}, já no modelo.";
             int passam = Escolhidas.Count(o => NoCaminho(o).Count > 0);
@@ -95,12 +96,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public string Resumo { get; }
         /// <summary>Todos os avisos do plano. Os impedimentos vêm primeiro.</summary>
         public IReadOnlyList<string> Pendencias { get; }
-        /// <summary>O que deixa uma origem sem saída ou um pavimento sem desvio.</summary>
+        /// <summary>O que deixa uma origem sem saída ou um pavimento sem desvio, e os tubos no mesmo lugar.</summary>
         public IReadOnlyList<string> Impedimentos { get; }
         private readonly bool _inicial;
         private readonly IReadOnlyList<string> _avisos;
         private readonly int _diretas;
         private readonly IReadOnlyList<LocalAnalisado> _faltam;
+        private readonly IReadOnlyList<CruzamentoNoPlano> _cruzamentos;
 
         /// <summary>O estudo só traça esgoto, gordura e serviço. Os outros tubos do desvio só têm o lugar guardado no shaft novo.</summary>
         private static string SoComRota(IEnumerable<OpcaoDeTransicao> novas)
@@ -127,9 +129,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
             .Concat(Escolhidas.Where(o => o != opcao && o.Indice == opcao.Indice).SelectMany(o => TuboNoCaminho.De(
                 opcao.Simulacao.Eixos, o.Prumadas, o.Local.Descida.Tubos, AlteracaoDeShafts.Nomes(o)))).ToList().AsReadOnly();
 
-        /// <summary>O que o conjunto dos desvios acrescenta aos fatos de cada um.</summary>
-        internal IEnumerable<FatoDoShaft> Fatos(OpcaoDeTransicao opcao)
+        /// <summary>O que o conjunto dos desvios acrescenta aos fatos de cada lugar.</summary>
+        internal IEnumerable<FatoDoShaft> Fatos(LocalAnalisado linha)
         {
+            foreach (var cruzamento in _cruzamentos.SelectMany(c => c.Fatos(linha))) yield return cruzamento;
+            if (!(Para(linha) is OpcaoDeTransicao opcao)) yield break;
             if (TuboNoCaminho.Aviso(NoCaminho(opcao)) is string caminho) yield return new FatoDoShaft(MotivoDoFato.TuboNoCaminho, caminho);
             if (AvisoDaPendente(opcao) is string pendente) yield return new FatoDoShaft(MotivoDoFato.PrumadaPendente, pendente);
         }
