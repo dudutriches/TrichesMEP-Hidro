@@ -46,7 +46,7 @@ export function descreverTanque(tanque) {
     .map(([chave, nome]) => `${nome} ${n(dim[chave])} m`).join('; ') : '';
   // Sem marca (tanque inválido ou sem marca no arquivo), a tela e o memorial sempre escreveram "Contentor".
   return `${e(tanque.marca ?? 'Contentor')} · ${n(tanque.quantidade)} × ${n(tanque.tamanhoL)} L
-    ${tanque.utilL !== undefined ? ` · útil ${n(tanque.utilL)} L/un.` : ''}${medidas ? `<br>${medidas}` : ''}`;
+    ${tanque.utilL !== undefined ? ` · útil ${n(tanque.utilL)} L/un.` : ''}${tanque.limiteExcedido ? ` · passa do limite de ${tanque.limiteExcedido} células` : ''}${medidas ? `<br>${medidas}` : ''}`;
 }
 
 /** @param {ContentorCalculado | null} adotado Contentores, PEV de vidro ou nenhuma adoção. */

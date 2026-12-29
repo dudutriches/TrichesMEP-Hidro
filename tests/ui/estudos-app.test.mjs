@@ -333,6 +333,99 @@ test('selecionar volume atualiza a foto sem alterar quantidade ou capacidade út
   assert.match(imagens[0].getAttribute('alt'),/Fortlev/);
   assert.match($('tanques').textContent,/2[.\s]?000|2000/);
 });
+test('sem tanque escolhido, a aba diz que usa a sugestão do cálculo e qual botão adota', () => {
+  const ajuda='Usando sugestão do cálculo. As alternativas aparecem no resumo.';
+  const textos=()=>encontrarTodos($('tanques'),e=>e.tagName==='H3'||e.tagName==='P'||e.tagName==='BUTTON').map(e=>e.textContent);
+  loja.receberCarga({estudo:estudoLegado(),fontes:[]});
+  assert.deepEqual(textos(),[
+    'Inferior · sugestão do cálculo',`${ajuda} Para adotar, use “Adicionar tanque inferior”.`,'Adicionar tanque inferior',
+    'Superior · sugestão do cálculo',`${ajuda} Para adotar, use “Adicionar tanque superior”.`,'Adicionar tanque superior']);
+  disparar(encontrarTodos($('tanques'),e=>e.tagName==='BUTTON'&&e.textContent==='Adicionar tanque inferior')[0],'click');
+  assert.ok(textos().includes('Inferior · capacidade adotada'));
+  assert.ok(!textos().includes(`${ajuda} Para adotar, use “Adicionar tanque inferior”.`));
+  assert.ok(textos().includes('Superior · sugestão do cálculo'),'O outro reservatório continua com a sugestão');
+  mudar(porRotulo('campos-reservatorios','Configuração dos reservatórios'),'unico');
+  assert.deepEqual(textos(),['Único · sugestão do cálculo',`${ajuda} Para adotar, use “Adicionar tanque único”.`,'Adicionar tanque único']);
+  // A lista vazia também é escolha do responsável: o cálculo não sugere nada no lugar dela.
+  const estudo=estudoLegado();estudo.reservatorios.adotados.inf=[];
+  loja.receberCarga({estudo,fontes:[]});
+  assert.deepEqual(textos().slice(0,2),['Inferior · capacidade adotada','Adicionar tanque inferior']);
+});
+test('remover o último tanque devolve o reservatório à sugestão do cálculo, como a ajuda diz; a lista vazia do arquivo fica', () => {
+  const tanque=(tamanhoL,quantidade)=>({marca:'Fortlev',tamanhoL,quantidade}),inferior=()=>loja.obterEstudo().reservatorios.adotados.inf;
+  const textos=()=>encontrarTodos($('tanques'),e=>e.tagName==='H3'||e.tagName==='P').map(e=>e.textContent).slice(0,2);
+  const clicar=texto=>disparar(encontrarTodos($('tanques'),e=>e.tagName==='BUTTON'&&e.textContent===texto)[0],'click');
+  const estudo=estudoLegado(),adotada=['Inferior · capacidade adotada','Remover o último tanque devolve o reservatório à sugestão do cálculo.'];
+  estudo.populacao.parcelas=[{id:'r',criterio:'multifam',quantidade:20,repeticoes:1}];estudo.consumo.adotadoLdia=8000;
+  loja.receberCarga({estudo,fontes:[]});
+  const inferiorCalculado=()=>loja.recalcular().reservatorios.grupos[0],sugestao=inferiorCalculado();
+  assert.equal(sugestao.sugerido,true);
+  estudo.reservatorios.adotados.inf=[tanque(5000,1),tanque(2000,3)];
+  loja.receberCarga({estudo,fontes:[]});
+  assert.deepEqual(textos(),adotada);
+  clicar('Remover tanque');
+  assert.deepEqual([inferior(),textos()],[[tanque(2000,3)],adotada]);
+  clicar('Remover tanque');
+  assert.equal(inferior(),null);
+  assert.deepEqual(textos(),['Inferior · sugestão do cálculo','Usando sugestão do cálculo. As alternativas aparecem no resumo. Para adotar, use “Adicionar tanque inferior”.']);
+  assert.deepEqual(inferiorCalculado(),sugestao);
+  // Só a remoção desfaz a adoção: a lista vazia gravada no arquivo continua sendo a escolha do responsável.
+  estudo.reservatorios.adotados.inf=[];
+  loja.receberCarga({estudo,fontes:[]});
+  assert.deepEqual([inferior(),inferiorCalculado().sugerido,inferiorCalculado().adotados],[[],false,[]]);
+  clicar('Adicionar tanque inferior');clicar('Remover tanque');
+  assert.equal(inferior(),null);
+});
+test('reservatório sem volume no cálculo em dia: a aba não promete sugestão nem alternativa', () => {
+  const textos=()=>encontrarTodos($('tanques'),e=>e.tagName==='H3'||e.className==='ajuda').map(e=>e.textContent);
+  const comSugestao=nome=>[`${nome} · sugestão do cálculo`,`Usando sugestão do cálculo. As alternativas aparecem no resumo. Para adotar, use “Adicionar tanque ${nome.toLowerCase()}”.`];
+  const semVolume=['Inferior · sem volume a reservar','Sem tanque a sugerir: reservatório sem volume. Para adotar mesmo assim, use “Adicionar tanque inferior”.'];
+  const botao=nome=>encontrarTodos($('tanques'),e=>e.tagName==='BUTTON'&&e.textContent===nome)[0];
+  const percentual=()=>porRotulo('campos-reservatorios','Parcela inferior (%)');
+  const estudo=novoEstudo();
+  Object.assign(estudo.populacao,{modo:'manual',manual:{pessoas:100,perCap:200}});
+  estudo.consumo.adotadoLdia=20000;estudo.reservatorios.inferiorPercentual=0;
+  loja.receberCarga({estudo,fontes:[],aba:'agua'});
+  assert.deepEqual(textos(),[...comSugestao('Inferior'),...comSugestao('Superior')],'Antes de calcular, a aba não conhece o volume');
+  disparar($('btn-calcular'),'click');
+  assert.deepEqual(textos(),[...semVolume,...comSugestao('Superior')]);
+  // Quem sai do campo clicando no botão solta o mouse no mesmo botão em que apertou: só o título e a ajuda se refazem.
+  const adicionar=botao('Adicionar tanque inferior');
+  mudar(percentual(),'50');
+  assert.deepEqual(textos(),[...comSugestao('Inferior'),...comSugestao('Superior')],'O cálculo venceu');
+  assert.equal(botao('Adicionar tanque inferior'),adicionar,'O botão foi trocado');
+  // A edição de um tanque também vence o cálculo, e o campo editado continua o mesmo.
+  mudar(percentual(),'0');
+  disparar(botao('Adicionar tanque superior'),'click');
+  disparar($('btn-calcular'),'click');
+  const superiorAdotado=['Superior · capacidade adotada','Remover o último tanque devolve o reservatório à sugestão do cálculo.'];
+  assert.deepEqual(textos(),[...semVolume,...superiorAdotado]);
+  const quantidade=porRotulo('tanques','Quantidade');
+  mudar(quantidade,'2');
+  assert.deepEqual(textos(),[...comSugestao('Inferior'),...superiorAdotado]);
+  assert.equal(porRotulo('tanques','Quantidade'),quantidade,'O campo editado foi trocado');
+  // Adotado sem volume: remover o tanque não traria sugestão, e a ajuda não a promete.
+  disparar(botao('Adicionar tanque inferior'),'click');
+  disparar($('btn-calcular'),'click');
+  assert.deepEqual(textos(),['Inferior · capacidade adotada',...superiorAdotado]);
+});
+test('a pendência do limite de células some ao fazer na aba o que ela manda', () => {
+  const estudo=novoEstudo();
+  Object.assign(estudo.populacao,{modo:'manual',manual:{pessoas:1000,perCap:200}});
+  estudo.consumo.adotadoLdia=200000;estudo.reservatorios.configuracao='unico';
+  loja.receberCarga({estudo,fontes:[],aba:'agua'});
+  disparar($('btn-calcular'),'click');
+  const painel=()=>$('painel-resultado').innerHTML;
+  const [,quantidade,volume,nome]=/<li>Reservatório único: .+ A sugestão tem (\d+) × ([\d.]+) L\. Adote a configuração do projeto em “(.+?)”\.<\/li>/.exec(painel());
+  // Só com o que o texto diz: o botão, a quantidade e o volume.
+  disparar(encontrarTodos($('tanques'),e=>e.tagName==='BUTTON'&&e.textContent===nome)[0],'click');
+  mudar(porRotulo('tanques','Volume Único'),volume.replaceAll('.',''));
+  mudar(porRotulo('tanques','Quantidade'),quantidade);
+  assert.deepEqual(loja.obterEstudo().reservatorios.adotados.unico,[{marca:'Fortlev',tamanhoL:20000,quantidade:20}]);
+  disparar($('btn-calcular'),'click');
+  assert.doesNotMatch(painel(),/Pendências|células/);
+  assert.match(painel(),/Cálculo atualizado/);
+});
 test('mapeamento explícito de fase/opção/unidade segue no pedido de uma única origem', () => {
   loja.receberCarga({estudo:estudoLegado(),fontes:[{id:'f',nome:'Arquitetura',tipo:'RVT',carregado:true,fases:[{id:'fase',nome:'Nova construção'}],opcoes:[{id:'op',nome:'Modelo principal'}],parametrosUnidade:['Apartamento']}]});
   mudar($('origem-arquitetura'),'f');
@@ -834,7 +927,8 @@ test('estudo esparso aceito pelo C# é mostrado e calculado, sem erro engolido p
   assert.equal(porRotulo('campos-reservatorios','Autonomia (dias)').value,'2','O campo mostra o valor que o cálculo usa para a chave ausente');
   assert.equal(porRotulo('campos-residuos','Unidades de 2 dormitórios').value,'','Unidades ausentes não viram zero');
   assert.equal(porRotulo('campos-consumo','Consumo adotado (L/dia)').value,'5500');
-  assert.equal($('tanques').textContent.includes('Inferior · capacidade adotada'),true);
+  // Era "capacidade adotada", mas neste estudo ninguém escolheu tanque: `reservatorios` vem vazio.
+  assert.equal($('tanques').textContent.includes('Inferior · sugestão do cálculo'),true);
   assert.equal(loja.obterEstudo().populacao.modo,undefined,'Completar não escolhe a base da população');
   const calculo=loja.recalcular();
   assert.equal(calculo.reservatorios.consumoL,11000);
@@ -861,7 +955,7 @@ test('item do arquivo que não é origem, parcela nem tanque não quebra a tela'
   assert.match($('tanques').textContent,/não descreve um tanque/);
   assert.match(impressao.gerarMemorial({estudo:loja.obterEstudo(),memorial:'integrado',emitidoUtc:'2026-11-20T12:00:00Z'}),/Projeto atual — Teste/);
   disparar(encontrarTodos($('tanques'),e=>e.tagName==='BUTTON'&&e.textContent==='Remover tanque')[0],'click');
-  assert.deepEqual(loja.obterEstudo().reservatorios.adotados.inf,[]);
+  assert.equal(loja.obterEstudo().reservatorios.adotados.inf,null);
   disparar(encontrarTodos($('parcelas'),e=>e.tagName==='BUTTON'&&e.textContent==='Remover')[0],'click');
   assert.deepEqual(loja.obterEstudo().populacao.parcelas,[]);
 });

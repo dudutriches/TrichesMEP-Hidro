@@ -3,7 +3,7 @@
 import { indicadoresResiduos, indicadoresVidro, fatoresComerciais, tiposComerciais } from './catalogo.mjs';
 import { modoEscolhido, FAIXAS_DE_UNIDADE, FRACOES_COM_COLETA } from './documento.mjs';
 import { unidadesPelaArquitetura } from './calculos.mjs';
-import { nomeDaFracao, nomeDoGrupoDeResiduos } from './rotulos.mjs';
+import { nomeDaFracao, nomeDoGrupoDeResiduos, USANDO_SUGESTAO } from './rotulos.mjs';
 import * as loja from './loja.mjs';
 import { $, el, campo, confirmacao, caixa, botao } from './dom.mjs';
 import { numero, numerico, textual, booleano, escolhido } from './campos.mjs';
@@ -115,7 +115,7 @@ function desenharContentores(painel) {
       numerico(painel, grade, 'Quantidade de contentores', [...caminho, 'quantidade']);
       grupo.append(grade);
     } else grupo.append(el('p', tamanhoL == null ? 'Sem contentor a adotar: fração sem volume ou atendida por PEV.'
-      : 'Usando sugestão do cálculo. As alternativas aparecem no resumo.', 'ajuda'));
+      : USANDO_SUGESTAO, 'ajuda'));
     host.append(grupo);
   }
 }

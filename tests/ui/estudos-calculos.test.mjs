@@ -166,6 +166,67 @@ test('sugestão automática conserva preferência por duas células e não adota
   assert.equal(g.adotados[0].marca, 'Fortlev'); assert.equal(g.adotadoL, 20000);
 });
 
+test('o cálculo diz se o tanque e o contentor são sugestão ou adoção do responsável', () => {
+  const unico = (adotados, consumoLdia = 8000) => motor.calcularReservatorios({ configuracao: 'unico', adotados: { unico: adotados } }, consumoLdia).grupos[0];
+  const daSugestao = { marca: 'Fortlev', tamanhoL: 10000, quantidade: 2 };
+  assert.equal(unico(null).sugerido, true);
+  assert.equal(unico([daSugestao]).sugerido, false, 'A mesma configuração, escolhida pelo responsável, é adoção');
+  assert.equal(unico([]).sugerido, false, 'Lista vazia também é do responsável');
+  assert.equal(unico(null, 0).sugerido, false, 'Sem volume, nada é sugerido');
+  assert.equal(escreverMemoria(unico(null).memoria), 'unico: necessário 16000 L; sugerido 20000 L úteis; sobra 4000 L.');
+  assert.equal(escreverMemoria(unico([daSugestao]).memoria), 'unico: necessário 16000 L; adotado 20000 L úteis; sobra 4000 L.');
+  // Vidro em PEV e fração sem volume não têm contentor que o responsável possa adotar.
+  const fluxos = entrada => residuos(entrada).fluxos.map(f => [f.fracao, f.sugerido]);
+  assert.deepEqual(fluxos({ populacao: 600, coletaSeletivaVidro: false, adotados: { 'residencial:seco': { tamanhoL: 1000, quantidade: 8 } } }),
+    [['rejeito', true], ['seco', false], ['vidro', false], ['organico', true]]);
+  assert.deepEqual(fluxos({ populacao: 0 }), [['rejeito', false], ['seco', false], ['vidro', false], ['organico', false]]);
+});
+
+/** O grupo de reservatório do consumo dado, com as pendências que são dele. Sem `adotados`, vale a sugestão. */
+const reservatorio = (id, consumoLdia, adotados = null) => {
+  const r = motor.calcularReservatorios({ configuracao: id === 'unico' ? 'unico' : 'dividido', adotados: { [id]: adotados } }, consumoLdia);
+  return { ...r.grupos.find(g => g.id === id), avisos: r.pendencias.filter(p => p.campo.split('.').includes(id)) };
+};
+const configuracaoCurta = c => [c.marca, c.quantidade, c.tamanhoL];
+
+test('a sugestão é a de menor sobra dentro do limite de células, e a que passa dele fica na lista, marcada', () => {
+  // Pela sobra, sem olhar o limite, sairiam 11 × 20.000 L embaixo e 4 × 20.000 L em cima e no único.
+  for (const [id, consumoLdia, sugestao] of [['inf', 180000, ['Bakof Tec', 9, 25000]], ['sup', 95000, ['Fortlev', 3, 30000]], ['unico', 38000, ['Fortlev', 3, 30000]]]) {
+    const g = reservatorio(id, consumoLdia);
+    assert.deepEqual(g.adotados.map(configuracaoCurta), [sugestao], id);
+    assert.deepEqual(g.avisos, [], id);
+  }
+  assert.deepEqual(reservatorio('unico', 38000).configuracoes.map(c => [...configuracaoCurta(c), c.limiteExcedido]),
+    [['Fortlev', 3, 30000, undefined], ['Acqualimp', 4, 20000, 3], ['Bakof Tec', 3, 30000, undefined]]);
+  assert.deepEqual(reservatorio('inf', 180000).configuracoes.filter(c => c.limiteExcedido).map(c => [...configuracaoCurta(c), c.limiteExcedido]), [['Acqualimp', 11, 20000, 10]]);
+  const adotado = reservatorio('unico', 38000, [{ marca: 'Acqualimp', tamanhoL: 20000, quantidade: 4 }]);
+  assert.deepEqual(adotado.configuracoes.map(configuracaoCurta), reservatorio('unico', 38000).configuracoes.map(configuracaoCurta));
+  assert.ok(adotado.configuracoes.every(c => !c.limiteExcedido), 'A lista de quem já adotou sai sem a marca');
+});
+
+test('sem tanque dentro do limite de células, a sugestão continua, e a pendência diz o que resolve', () => {
+  for (const [id, consumoLdia, mensagem] of [
+    ['inf', 300000, 'Reservatório inferior: nenhum tanque do catálogo atende com até 10 células. A sugestão tem 12 × 30.000 L. Adote a configuração do projeto em “Adicionar tanque inferior”.'],
+    ['sup', 113000, 'Reservatório superior: nenhum tanque do catálogo atende com até 3 células. A sugestão tem 5 × 20.000 L. Adote a configuração do projeto em “Adicionar tanque superior”.'],
+    ['unico', 200000, 'Reservatório único: nenhum tanque do catálogo atende com até 3 células. A sugestão tem 20 × 20.000 L. Adote a configuração do projeto em “Adicionar tanque único”.'],
+  ]) {
+    const g = reservatorio(id, consumoLdia);
+    assert.deepEqual(g.avisos, [{ campo: `reservatorios.adotados.${id}`, mensagem }]);
+    assert.equal(g.sugerido, true, id);
+    assert.equal(g.atende, true, 'A capacidade basta: o que falta é a escolha do responsável');
+    // A sugestão leva a marca do limite, como a alternativa igual a ela na lista.
+    const [{ marca, tamanhoL, quantidade, limiteExcedido }] = g.adotados;
+    assert.equal(limiteExcedido, id === 'inf' ? 10 : 3, id);
+    // Adotar resolve, inclusive a própria sugestão: a escolha do responsável não tem limite de células.
+    for (const adotado of [{ marca, tamanhoL, quantidade }, { marca: catalogo.MARCA_PERSONALIZADA, tamanhoL: 10000, quantidade: 60 }]) {
+      const comAdocao = reservatorio(id, consumoLdia, [adotado]);
+      assert.deepEqual(comAdocao.avisos, [], id);
+      assert.ok(!('limiteExcedido' in comAdocao.adotados[0]), id);
+    }
+  }
+  assert.deepEqual(reservatorio('unico', 0).avisos, [], 'Sem volume não há o que adotar');
+});
+
 test('não aceita reserva inválida, marca falsa nem capacidade útil maior que nominal', () => {
   for (const entrada of [{ dias: -1 }, { dias: null }, { inferiorPercentual: 101 }, { rtiL: NaN }, { configuracao: 'outra' }, { configuracao: 'unico', adotados: { unico: { marca: 'Inexistente', tamanhoL: 5000, quantidade: 2 } } }, { configuracao: 'unico', adotados: { unico: { marca: 'Fortlev', tamanhoL: 5000, quantidade: 2, utilL: 6000 } } }])
     assert.equal(motor.calcularReservatorios(entrada, 8000).ok, false);

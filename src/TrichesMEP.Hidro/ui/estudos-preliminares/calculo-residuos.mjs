@@ -148,6 +148,8 @@ function fluxoDaFracao(grupo, fracao, entrada, pendencias) {
   /** @type {ContentorCalculado | null} */
   let adotado = alternativas.at(0) ?? null;
   const escolha = entrada.adotados[chave];
+  // PEV e fração sem volume não têm contentor que o responsável possa adotar.
+  const sugerido = escolha == null && adotado?.tamanhoL != null;
   if (escolha != null) {
     // As alternativas param em oito peças; a escolha do responsável vale para qualquer tamanho permitido à fração.
     const campo = `residuos.adotados.${chave}`;
@@ -158,7 +160,7 @@ function fluxoDaFracao(grupo, fracao, entrada, pendencias) {
     const sobraL = conferirCapacidade(totalL, volumeL, campo, pendencias);
     adotado = { tamanhoL, quantidade, totalL, sobraL, dimensoes: tamanhoL === null ? undefined : contentores[tamanhoL] };
   }
-  return { chave, grupo: grupo.id, fracao, volumeL, alternativas, adotado, memoria: grupo.memorias[fracao] };
+  return { chave, grupo: grupo.id, fracao, volumeL, alternativas, adotado, sugerido, memoria: grupo.memorias[fracao] };
 }
 
 /**

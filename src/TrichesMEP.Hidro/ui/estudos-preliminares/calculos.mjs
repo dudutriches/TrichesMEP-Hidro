@@ -8,6 +8,7 @@ import { linhaConta, ambientesDaOrigem, somarAmbientes, criterioDoDormitorio, do
   COMPLEMENTO_DO_USO, usoComplementar, linhasDaPrevia, PreviaRecusada, pendenciasDaArquitetura, mensagemComAmbiente } from './arquitetura.mjs';
 import { numero, validarResultado, erro, retorno, somar, capacidadeNecessaria, menorSobra, conferirCapacidade } from './medidas.mjs';
 import { memoria, TETO } from './memoria.mjs';
+import { nomeDoReservatorio, botaoAdicionarTanque } from './rotulos.mjs';
 import { residuosDoEstudo, residuosUsamOrigem } from './calculo-residuos.mjs';
 export { calcularResiduos, unidadesPelaArquitetura, populacaoDeResiduosPelasUnidades } from './calculo-residuos.mjs';
 
@@ -296,6 +297,7 @@ export function calcularConsumo(documento) {
 
 // ---------- Reservatórios ----------
 
+/** Limite de células da sugestão. A configuração escolhida pelo responsável não tem limite. */
 const MAXIMO_DE_TANQUES = { inf: 10, sup: 3, unico: 3 };
 
 /**
@@ -317,21 +319,32 @@ function configuracoesTanques(volume, tamanhos, maxN) {
 }
 
 /**
- * Um item inválido do arquivo é exibido apenas com seu total zerado e uma pendência.
- * @typedef {Partial<Tanque> & { totalL: number | null, sobraL?: number, dimensoes?: DimensoesTanque | null }} TanqueCalculado
+ * Um item inválido do arquivo é exibido apenas com seu total zerado e uma pendência. `limiteExcedido` é o máximo de
+ * células do reservatório, na alternativa e na sugestão que passam dele.
+ * @typedef {Partial<Tanque> & { totalL: number | null, sobraL?: number, dimensoes?: DimensoesTanque | null, limiteExcedido?: number }} TanqueCalculado
  * @param {GrupoReservatorio} id
  * @param {number} necessarioL
  * @param {Reservatorios['adotados'][GrupoReservatorio]} adocao
  * @param {Pendencia[]} pendencias
  */
 function grupoReservatorio(id, necessarioL, adocao, pendencias) {
-  const antes = pendencias.length;
+  const limite = MAXIMO_DE_TANQUES[id];
   const configuracoes = Object.entries(catalogoTanques).flatMap(([marca, tamanhos]) =>
-    configuracoesTanques(necessarioL, tamanhos, MAXIMO_DE_TANQUES[id]).map(c => ({ ...c, marca, dimensoes: dimensoesTanques[marca]?.[c.tamanhoL] || null })));
-  const primeiras = Object.keys(catalogoTanques).map(m => configuracoes.find(c => c.marca === m)).filter(c => c !== undefined)
-    .sort(menorSobra);
+    configuracoesTanques(necessarioL, tamanhos, limite).map(c => ({ ...c, marca, dimensoes: dimensoesTanques[marca]?.[c.tamanhoL] || null,
+      // Quem já adotou não tem limite de células, e a lista dele sai sem a marca.
+      ...(adocao == null && c.quantidade > limite ? { limiteExcedido: limite } : {}) })));
+  const cabem = configuracoes.filter(c => c.quantidade <= limite);
+  const sugestao = [...(cabem.length ? cabem : configuracoes)].sort(menorSobra).slice(0, 1);
   /** @type {(Tanque | null)[]} */
-  const escolhidos = adocao ?? primeiras.slice(0, 1);
+  const escolhidos = adocao ?? sugestao;
+  // Reservatório sem volume não recebe sugestão.
+  const sugerido = adocao == null && escolhidos.length > 0;
+  if (sugerido && !cabem.length) {
+    const [{ quantidade, tamanhoL }] = sugestao;
+    erro(pendencias, `reservatorios.adotados.${id}`, `Reservatório ${nomeDoReservatorio[id].toLowerCase()}: nenhum tanque do catálogo atende com até ${limite} células. A sugestão tem ${quantidade} × ${tamanhoL.toLocaleString('pt-BR')} L. Adote a configuração do projeto em “${botaoAdicionarTanque(id)}”.`);
+  }
+  // `atende` fala da capacidade, e a da sugestão basta mesmo acima do limite.
+  const antes = pendencias.length;
   /** @type {TanqueCalculado[]} */
   const adotados = escolhidos.map((p, indice) => {
     const campo = `reservatorios.adotados.${id}.${indice}`;
@@ -347,12 +360,14 @@ function grupoReservatorio(id, necessarioL, adocao, pendencias) {
     if ((utilL ?? 0) > (tamanhoL ?? 0)) erro(pendencias, `${campo}.utilL`, 'Volume útil não pode superar a capacidade nominal.');
     const totalL = validarResultado((utilL ?? 0) * (quantidade ?? 0), campo, pendencias);
     const dimensoes = tamanhoL === null ? null : medidas?.[tamanhoL] ?? null;
-    return { marca: p.marca, tamanhoL, quantidade, utilL, totalL, sobraL: (totalL ?? 0) - necessarioL, dimensoes };
+    // A sugestão que passa do limite leva a mesma marca que tem na lista de alternativas.
+    return { marca: p.marca, tamanhoL, quantidade, utilL, totalL, sobraL: (totalL ?? 0) - necessarioL, dimensoes,
+      ...(sugerido && !cabem.length ? { limiteExcedido: limite } : {}) };
   });
   const adotadoL = validarResultado(somar(adotados.map(p => p.totalL || 0)), `reservatorios.${id}.adotadoL`, pendencias);
   const sobraL = conferirCapacidade(adotadoL, necessarioL, `reservatorios.${id}`, pendencias);
-  return { id, necessarioL, adotadoL, sobraL, atende: pendencias.length === antes, configuracoes, adotados,
-    memoria: memoria`${id}: necessário ${necessarioL} L; adotado ${adotadoL} L úteis; sobra ${sobraL} L.` };
+  return { id, necessarioL, adotadoL, sobraL, atende: pendencias.length === antes, configuracoes, adotados, sugerido,
+    memoria: memoria`${id}: necessário ${necessarioL} L; ${sugerido ? 'sugerido' : 'adotado'} ${adotadoL} L úteis; sobra ${sobraL} L.` };
 }
 
 /**

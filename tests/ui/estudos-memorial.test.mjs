@@ -189,6 +189,110 @@ test('adoção mista apresenta sobra e situação uma vez para o conjunto, sem d
   assert.match(textoDocumento(html), /Conjunto inferior:.*10\.000 L.*400 L.*Capacidade suficiente/);
 });
 
+const SUGESTAO = 'Sugestão do cálculo, ainda não adotada pelo responsável', COM_SUGESTAO = 'Inclui sugestão do cálculo, ainda não adotada pelo responsável';
+/** O texto da tela de cada aba e o dos dois memoriais. */
+const textosDoEstudo = estudo => {
+  const resultado = calcularEstudo(estudo);
+  return [renderizarResultado(resultado, 'agua'), renderizarResultado(resultado, 'residuos'),
+    gerarMemorial({ estudo, memorial: 'integrado' }), gerarMemorial({ estudo, memorial: 'residuos' })].map(textoDocumento);
+};
+const adotarTudo = estudo => {
+  estudo.reservatorios.adotados = { inf: [{ marca: 'Fortlev', tamanhoL: 5000, quantidade: 2 }], sup: [{ marca: 'Fortlev', tamanhoL: 7500, quantidade: 2 }], unico: null };
+  for (const { chave, adotado } of calcularEstudo(estudo).residuos.fluxos) estudo.residuos.adotados[chave] = { tamanhoL: adotado.tamanhoL, quantidade: adotado.quantidade };
+  return estudo;
+};
+const vezes = (texto, trecho) => texto.split(trecho).length - 1;
+
+test('tanque e contentor que ninguém escolheu saem como sugestão na tela, nos cartões, nas contas, nos totais e no resumo', () => {
+  const [agua, residuos, integrado, soResiduos] = textosDoEstudo(estudoComVolumes());
+  for (const texto of [agua, residuos, integrado, soResiduos])
+    assert.doesNotMatch(texto, /configuração adotada|volumes necessários e adotados|Adotado \(L\)|; adotado|alterar a adoção|contentores adotados|Adotar |Soma das adoções/i);
+  // Tela: uma sugestão por reservatório e por fração, na tabela, e a memória de cada reservatório.
+  assert.match(agua, /Reservatórios · volumes necessários e configuração Grupo Necessário \(L\) Capacidade \(L\) Sobra \/ déficit \(L\) Situação Configuração Inferior/);
+  assert.equal(vezes(agua, SUGESTAO), 2);
+  assert.match(agua, /inf: necessário 9600 L; sugerido 9750 L úteis; sobra 150 L\./);
+  assert.match(residuos, /Volume \(L\) Contentores Alternativas/);
+  assert.equal(vezes(residuos, SUGESTAO), 4);
+  // Memorial de água: título, cartão, conta, nota das alternativas e resumo.
+  assert.match(integrado, /Volumes necessários e configuração Inferior — necessário 9\.600 L/);
+  assert.match(integrado, new RegExp(`${SUGESTAO} · Inferior .* Conjunto inferior: necessário 9\\.600 L; sugerido 9\\.750 L úteis ; sobra / déficit 150 L \\. Capacidade suficiente`));
+  assert.equal(vezes(integrado, 'seleção de apresentação, sem alterar a sugestão.'), 2);
+  assert.match(integrado, new RegExp(`Reservatório inferior 9\\.750 L úteis Necessário 9\\.600 L; capacidade suficiente para o volume calculado\\. ${SUGESTAO}`));
+  assert.match(integrado, new RegExp(`5 unidades · 1\\.080 L 0 fluxos de vidro em PEV, separados\\. ${COM_SUGESTAO}`));
+  // Resíduos: o cartão da fração e o total saem nos dois memoriais; o resumo por fração, só no de resíduos.
+  for (const memorial of [integrado, soResiduos]) {
+    assert.match(memorial, /Volumes de dimensionamento e contentores V f =/);
+    assert.match(memorial, new RegExp(`${SUGESTAO}: Contentor · 1 × 240 L = 240 L \\. Sobra / déficit: 66 L`));
+    assert.match(memorial, new RegExp(`Total de contentores: 5 unidades · 1\\.080 L úteis\\. .*${COM_SUGESTAO}\\. Área de piso`));
+  }
+  assert.match(soResiduos, /Rejeito · Residencial 174 L Sugerido: Contentor · 1 × 240 L ; capacidade 240 L/);
+  assert.match(soResiduos, /Inclui sugestão do cálculo; PEV contabilizado separadamente/);
+});
+
+test('com tudo adotado pelo responsável, a tela e os memoriais dizem adotado e não falam em sugestão', () => {
+  const [agua, residuos, integrado, soResiduos] = textosDoEstudo(adotarTudo(estudoComVolumes()));
+  for (const texto of [agua, residuos, integrado, soResiduos]) assert.doesNotMatch(texto, /suger|sugest/i);
+  assert.match(agua, /Reservatórios · volumes necessários e adotados Grupo Necessário \(L\) Adotado \(L\) Sobra \/ déficit \(L\) Situação Configuração adotada Inferior/);
+  assert.match(agua, /inf: necessário 9600 L; adotado 10000 L úteis; sobra 400 L\./);
+  assert.match(residuos, /Contentores adotados Alternativas/);
+  assert.match(integrado, /Volumes necessários e configuração adotada Inferior/);
+  assert.match(integrado, /Configuração adotada · Inferior .* Conjunto inferior: necessário 9\.600 L; adotado 10\.000 L úteis ;/);
+  assert.equal(vezes(integrado, 'seleção de apresentação, sem alterar a adoção.'), 2);
+  assert.match(integrado, /Reservatório inferior 10\.000 L úteis Necessário 9\.600 L; capacidade suficiente/);
+  assert.match(integrado, /5 unidades · 1\.080 L 0 fluxos de vidro em PEV/);
+  for (const memorial of [integrado, soResiduos]) {
+    assert.match(memorial, /Volumes de dimensionamento e contentores adotados/);
+    assert.match(memorial, /Adotar Contentor · 1 × 240 L = 240 L/);
+  }
+  assert.match(soResiduos, /Soma das adoções; PEV contabilizado separadamente/);
+});
+
+test('com um grupo adotado e outro só sugerido, cada um diz o que é, e nenhum título vale por adoção', () => {
+  const estudo = estudoComVolumes(), adotado = adotarTudo(estudoComVolumes());
+  estudo.reservatorios.adotados.inf = adotado.reservatorios.adotados.inf;
+  estudo.residuos.adotados['residencial:seco'] = adotado.residuos.adotados['residencial:seco'];
+  const [agua, residuos, integrado, soResiduos] = textosDoEstudo(estudo);
+  assert.match(agua, /Situação Configuração Inferior 9\.600 10\.000 400 Capacidade suficiente Fortlev/);
+  assert.match(agua, new RegExp(`Superior 11\\.400 .* Capacidade suficiente ${SUGESTAO}: `));
+  assert.equal(vezes(agua, SUGESTAO), 1);
+  assert.match(residuos, /Contentores Alternativas/);
+  assert.match(residuos, /Residencial Recicláveis secos 390 Contentor · 2 × 240 L/);
+  assert.equal(vezes(residuos, SUGESTAO), 3);
+  assert.match(integrado, /Configuração adotada · Inferior/);
+  assert.match(integrado, new RegExp(`${SUGESTAO} · Superior`));
+  assert.match(integrado, /Conjunto inferior: necessário 9\.600 L; adotado .* Conjunto superior: necessário 11\.400 L; sugerido /);
+  assert.match(integrado, /Volumes necessários e configuração Inferior/);
+  for (const memorial of [integrado, soResiduos]) {
+    assert.match(memorial, /Adotar Contentor · 2 × 240 L = 480 L/);
+    assert.match(memorial, /Volumes de dimensionamento e contentores V f =/);
+    assert.match(memorial, new RegExp(`${COM_SUGESTAO}\\. Área de piso`));
+  }
+  assert.match(soResiduos, /Inclui sugestão do cálculo; PEV contabilizado separadamente/);
+});
+
+test('a alternativa que passa do limite de células diz qual é o limite, na tela e no memorial de quem usa a sugestão', () => {
+  const estudo = estudoComVolumes();
+  Object.assign(estudo.reservatorios, { configuracao: 'unico', rtiL: 0 });
+  estudo.consumo.adotadoLdia = 38000;
+  const [agua, , integrado] = textosDoEstudo(estudo);
+  for (const texto of [agua, integrado]) {
+    assert.match(texto, /Acqualimp · 4 × 20\.000 L · passa do limite de 3 células altura/);
+    assert.equal(vezes(texto, 'passa do limite'), 1);
+  }
+  estudo.reservatorios.adotados.unico = [{ marca: 'Acqualimp', tamanhoL: 20000, quantidade: 4 }];
+  for (const texto of textosDoEstudo(estudo)) assert.doesNotMatch(texto, /passa do limite/);
+});
+
+test('a sugestão que passa do limite de células diz qual é o limite, como a alternativa igual a ela', () => {
+  const estudo = estudoComVolumes();
+  Object.assign(estudo.reservatorios, { configuracao: 'unico', rtiL: 0 });
+  estudo.consumo.adotadoLdia = 200000;
+  const [agua, , integrado] = textosDoEstudo(estudo);
+  const sugerida = 'Acqualimp · 20 × 20.000 L · útil 20.000 L/un. · passa do limite de 3 células altura';
+  assert.ok(agua.includes(`${SUGESTAO}: ${sugerida}`), 'Linha da sugestão na tela');
+  assert.ok(integrado.includes(`${SUGESTAO} · Único ${sugerida}`), 'Cartão da sugestão no memorial');
+});
+
 test('croqui SVG usa pegadas, fileiras e cotas do layout calculado', () => {
   const estudo = estudoComVolumes(), r = calcularEstudo(estudo).residuos;
   const html = gerarMemorial({ estudo, memorial: 'residuos' });

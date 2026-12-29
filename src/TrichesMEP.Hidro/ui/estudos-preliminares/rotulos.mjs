@@ -13,6 +13,18 @@ export const nomeDaFracao = { seco: 'Recicláveis secos', rejeito: 'Rejeito', or
 export const nomeDaFracaoNoCalculo = { ...nomeDaFracao, organico: 'Orgânico' };
 export const nomeDoGrupoDeResiduos = { residencial: 'Residencial', comercial: 'Comercial', combinado: 'Combinado' };
 export const nomeDoReservatorio = { inf: 'Inferior', sup: 'Superior', unico: 'Único' };
+/**
+ * O botão que adota um tanque na aba Reservatórios, citado também na ajuda e na pendência que mandam usá-lo.
+ * @param {keyof typeof nomeDoReservatorio} grupo
+ */
+export const botaoAdicionarTanque = grupo => `Adicionar tanque ${nomeDoReservatorio[grupo].toLowerCase()}`;
+
+// Tanque ou contentor que ninguém escolheu: o cálculo sugere um, e nenhum lugar o chama de adotado.
+export const SUGESTAO = 'Sugestão do cálculo, ainda não adotada pelo responsável';
+/** Para totais e resumos em que alguma parte é sugestão. */
+export const COM_SUGESTAO = 'Inclui sugestão do cálculo, ainda não adotada pelo responsável';
+/** Nas abas em que se escolhe o tanque ou o contentor. */
+export const USANDO_SUGESTAO = 'Usando sugestão do cálculo. As alternativas aparecem no resumo.';
 
 /** @param {string | null | undefined} texto Nome digitado ou lido do modelo. */
 export const semAcentos = texto => String(texto ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();

@@ -33,6 +33,7 @@ O esquema do estudo, os coeficientes, o motor de cálculo, a coleta e o conteúd
 - **Contagem de unidades.** **Usar contagem do modelo** devolve a contagem à arquitetura, que passa a ser seguida nas consolidações e trocas de origem. Digitar numa das faixas torna a contagem manual.
 - **Ler de novo.** O ambiente que não mudou no modelo conserva a revisão e as correções. A prévia diz quantos são novos, alterados e retirados. Só os alterados e os retirados pedem **Autorizar substituir correções adotadas**, a cada releitura.
 - **Leitura do IFC.** A área, o nome, o número e o pavimento são lidos nas formas que o vínculo IFC do Revit 2023 grava. O ambiente só entra como dormitório quando o nome começa por "Dormitório", "Dorm.", "Quarto" ou "Suíte"; os outros ficam em "Classificar…".
+- **Sugerido e adotado.** O tanque e o contentor que ninguém escolheu aparecem como sugestão do cálculo, na janela e nos memoriais. Para adotar, use **Adicionar tanque** ou **Adotar contentor manualmente**. A sugestão tem até 10 células no inferior e 3 no superior e no único; a configuração do responsável não tem limite.
 
 ## Verificação
 

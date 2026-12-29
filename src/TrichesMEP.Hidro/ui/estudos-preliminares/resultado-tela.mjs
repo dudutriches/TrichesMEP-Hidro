@@ -3,7 +3,7 @@
 import { recorteDoResultado } from './calculos.mjs';
 import { escapar as e, n, tabela, quadroDePendencias, descreverTanque, descreverContentores, escreverRecuo, quadroDoDeposito } from './escrita.mjs';
 import { escreverMemoria } from './memoria.mjs';
-import { nomeDaFracao, nomeDoGrupoDeResiduos, nomeDoReservatorio } from './rotulos.mjs';
+import { nomeDaFracao, nomeDoGrupoDeResiduos, nomeDoReservatorio, SUGESTAO } from './rotulos.mjs';
 
 /** @import { ResultadoEstudo } from './calculos.mjs' */
 /** @import { Memoria } from './memoria.mjs' */
@@ -26,10 +26,12 @@ function resumo(rotulo, valor, unidade) {
 /** @param {ResultadoEstudo} resultado */
 function agua(resultado) {
   const parcelas = resultado.populacao?.parcelas ?? [], grupos = resultado.reservatorios?.grupos ?? [];
+  // Com alguma sugestão na tabela, os títulos ficam neutros, e a linha dela diz o que é.
+  const comSugestao = grupos.some(g => g.sugerido);
   const linhasDaPopulacao = parcelas.map(p => [e(p.descricao ?? p.criterioAdotado.nome), n(p.pessoasAgua), n(p.consumoLdia), paragrafo(p.memoria)]);
   const linhasDaReserva = grupos.map(g => [
     e(nomeDoReservatorio[g.id] ?? g.id), n(g.necessarioL), n(g.adotadoL), n(g.sobraL),
-    g.atende ? 'Capacidade suficiente' : 'Insuficiente / não adotado', g.adotados.map(descreverTanque).join('<br>'),
+    g.atende ? 'Capacidade suficiente' : 'Insuficiente / não adotado', `${g.sugerido ? `${SUGESTAO}:<br>` : ''}${g.adotados.map(descreverTanque).join('<br>')}`,
   ]);
   const alternativas = grupos.map(g => {
     const configuracoes = g.configuracoes.map(c => `<p>${descreverTanque(c)} · total ${n(c.totalL)} L</p>`).join('');
@@ -39,8 +41,8 @@ function agua(resultado) {
   return `
     <h3>População e consumo por parcela</h3>
     ${tabela(['Parcela', 'População água (pessoas)', 'Consumo (L/dia)', 'Memória'], linhasDaPopulacao)}
-    ${[...parcelas, ...(resultado.consumo?.complementos ?? [])].map(p => paragrafo(p.memoria)).join('')}<h3>Reservatórios · volumes necessários e adotados</h3>
-    ${tabela(['Grupo', 'Necessário (L)', 'Adotado (L)', 'Sobra / déficit (L)', 'Situação', 'Configuração adotada'], linhasDaReserva)}
+    ${[...parcelas, ...(resultado.consumo?.complementos ?? [])].map(p => paragrafo(p.memoria)).join('')}<h3>Reservatórios · volumes necessários e ${comSugestao ? 'configuração' : 'adotados'}</h3>
+    ${tabela(['Grupo', 'Necessário (L)', comSugestao ? 'Capacidade (L)' : 'Adotado (L)', 'Sobra / déficit (L)', 'Situação', `Configuração${comSugestao ? '' : ' adotada'}`], linhasDaReserva)}
     ${alternativas}`;
 }
 
@@ -51,7 +53,7 @@ function residuos(resultado) {
   const fluxos = resultado.fluxos ?? [];
   const linhas = fluxos.map(f => [
     e(nomeDoGrupoDeResiduos[f.grupo] ?? f.grupo), e(nomeDaFracao[f.fracao] ?? f.fracao), n(f.volumeL),
-    descreverContentores(f.adotado), f.alternativas.map(descreverContentores).join('<br>'),
+    `${f.sugerido ? `${SUGESTAO}:<br>` : ''}${descreverContentores(f.adotado)}`, f.alternativas.map(descreverContentores).join('<br>'),
   ]);
   const croqui = deposito.layout?.fileiras?.length ? deposito.layout.fileiras.map((fileira, i) =>
     `<div>Fileira ${i + 1}: ${fileira.map(c =>
@@ -60,7 +62,7 @@ function residuos(resultado) {
   // Cada fluxo traz a sua memória. Só nos fluxos combinados falta dizer de onde vem cada parcela da soma.
   const parcelasDaSoma = resultado.combinado ? resultado.grupos.flatMap(g => Object.values(g.memorias)) : [];
   return `<h3>Resíduos sólidos · volumes de dimensionamento</h3>
-    ${tabela(['Grupo', 'Fração', 'Volume (L)', 'Contentores adotados', 'Alternativas'], linhas)}
+    ${tabela(['Grupo', 'Fração', 'Volume (L)', `Contentores${fluxos.some(f => f.sugerido) ? '' : ' adotados'}`, 'Alternativas'], linhas)}
     ${fluxos.map(f => paragrafo(f.memoria)).join('')}
     <h3>Depósito · organização preliminar</h3>
     ${quadroDoDeposito(deposito)}
