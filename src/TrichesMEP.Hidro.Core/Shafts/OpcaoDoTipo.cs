@@ -49,7 +49,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal LocalDeShaft Local { get; }
         internal Ponto Quina { get; }
         internal VaoFechado Vao { get; }
-        internal bool DoVizinho => Vao != null && Vao.Donos.Count > 0 && !Vao.Donos.Contains(Aparelho.Ambiente);
+        internal bool VaoProprio => Vao != null && Vao.Donos.Contains(Aparelho.Ambiente);
+        internal bool DoVizinho => Vao != null && Vao.Donos.Count > 0 && !VaoProprio;
         internal double DistanciaMm { get; }
         internal bool ComLouca { get; }
         internal double OrdemMm => Math.Round(DistanciaMm) + (ComLouca ? AcrescimoDaLoucaMm : 0);

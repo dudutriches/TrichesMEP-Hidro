@@ -7,6 +7,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 ### Corrigido
 
 - Em **Analisar Shafts**, dois aparelhos de costas, um de cada lado da parede, contam como dois. Cada chuveiro, pia, tanque ou lavadora ganha o próprio lugar na lista, e clicar um deles não apaga o do vizinho. Antes, com parede de até uns 25 cm, os dois viravam um e faltava um shaft sem aviso.
+- Em **Analisar Shafts**, o aparelho sem vão no próprio ambiente usa o vão mais próximo. Antes, na cozinha aberta para a varanda, um vão mais longe e sem ambiente dono passava à frente do que está atrás da pia.
 
 ## [1.0.5] - 2026-12-28
 

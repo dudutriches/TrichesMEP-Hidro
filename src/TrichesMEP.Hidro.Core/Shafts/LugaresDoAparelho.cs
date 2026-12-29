@@ -143,7 +143,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 opcoes.Add(new OpcaoDoTipo(pedido, Aparelho, gerador.LerEnchimento(local), local.Centro, vao, Array.Empty<string>()));
             }
             if (opcoes.Count == 0) return null;
-            if (opcoes.Any(o => !o.DoVizinho)) opcoes.RemoveAll(o => o.DoVizinho);
+            if (opcoes.Any(o => o.VaoProprio)) opcoes.RemoveAll(o => !o.VaoProprio);
             double minimo = opcoes.Min(o => o.DistanciaMm);
             return opcoes.Where(o => o.DistanciaMm <= minimo + EmpateDeVaoMm)
                 .OrderBy(o => o, Comparer<OpcaoDoTipo>.Create(Desempatar)).First();

@@ -95,5 +95,31 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.True(linha.Lugar.VaoFechado);
             Assert.DoesNotContain(linha.Avisos, a => a.Contains("ambiente ao lado"));
         }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(30)]
+        [InlineData(90)]
+        public void VaoSemDonoNaoPassaAFrenteDoMaisPerto(double graus)
+        {
+            // Cozinha aberta para o norte e o leste. O vão da parede sul é do banheiro que o vê por trás; o da parede oeste só é visto
+            // de fora do prédio e não tem dono.
+            Prisma[] semDono = { Parede(61, -500, 900, -400, 1700), Parede(62, -400, 900, -100, 1000), Parede(63, -400, 1600, -100, 1700) };
+            var perto = Padrao().So(Tipo3, Laje(), Parede(51, -100, -100, 3000, 0), Parede(52, -100, 0, 0, 3000),
+                    Parede(53, 900, -350, 1700, -300), Parede(54, 900, -300, 1000, -100), Parede(55, 1600, -300, 1700, -100),
+                    Parede(56, -100, -2500, 0, -100), Parede(57, 2900, -2500, 3000, -100), Parede(58, -100, -2600, 3000, -2500),
+                    Elemento(CategoriaDoPrisma.PortaOuJanela, 59, 1500, -2600, 2200, -2500, 0, 2100))
+                .Com(Tipo3, Peca(TipoDePeca.Pia, 1000, 0, 1600, 500));
+
+            var linha = Analisar(perto.Com(Tipo3, semDono).Embaralhado((int)graus), graus: graus).Locais.First();
+            Assert.True(linha.Lugar.VaoFechado);
+            Assert.Equal(120, linha.Lugar.DistanciaMm.Value, 2);
+            Assert.Contains("vão do ambiente ao lado: confira", linha.Avisos);
+
+            var sozinho = Analisar(perto.So(Tipo3, Laje(), Parede(51, -100, -100, 3000, 0), Parede(52, -100, 0, 0, 3000))
+                .Com(Tipo3, semDono), graus: graus).Locais.First();
+            Assert.True(sozinho.Lugar.VaoFechado);
+            Assert.DoesNotContain(sozinho.Avisos, a => a.Contains("ambiente ao lado"));
+        }
     }
 }
