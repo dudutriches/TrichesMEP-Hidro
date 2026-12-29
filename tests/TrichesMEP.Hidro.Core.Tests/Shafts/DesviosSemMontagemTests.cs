@@ -17,7 +17,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private static ResultadoDaAnalise Planejar(int esgoto, int pluvial, params Prisma[] estrutura)
         {
             var torre = Padrao().Com(Tipo3, Peca(TipoDePeca.Tanque, 1300, 2110, 1500, 2310))
-                .So(Tipo2, estrutura.Append(Laje()).Append(Elemento(CategoriaDoPrisma.Forro, 16, 0, 0, 10000, 8000, 2350, 2400)).ToArray())
+                .So(Tipo2, estrutura.Append(Laje()).Append(Forro(16, 0, 0, 10000, 8000, 2350)).ToArray())
                 .Com(Primeiro, estrutura.Where(e => e.Categoria == CategoriaDoPrisma.Pilar)
                     .Append(Elemento(CategoriaDoPrisma.Viga, 89, 0, 0, 2200, 2900, 2500, 3000)).ToArray());
             var pedido = new PedidoPorAparelho(torre.Caminho(Primeiro), Array.Empty<(TipoDeAparelho, Ponto)>(),
@@ -29,6 +29,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
         private static Prisma Pilar(double x0, double y0, double x1, double y1) =>
             Elemento(CategoriaDoPrisma.Pilar, 30, x0, y0, x1, y1, 0, 2850);
+
+        private static Prisma Forro(int id, double x0, double y0, double x1, double y1, double fundo) =>
+            Elemento(CategoriaDoPrisma.Forro, id, x0, y0, x1, y1, fundo, fundo + 50);
 
         // O plano prefere a face do pilar encostada numa parede estrutural, onde as curvas não cabem.
         private static readonly Prisma[] PilarEntreParedes =
@@ -100,6 +103,18 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Empty(estudo.Alteracoes);
             Assert.Equal("1 desvio sem montagem com curvas de 45° e 90° · Serviço 1. Refaça o traçado deste desvio.", estudo.SemMontagem);
             Assert.Same(plano, estudo.Aplicar(estudo.Alteracoes));
+        }
+
+        [Fact]
+        public void FicaSemMontagemQuandoAUnicaOpcaoQueMontaBaixariaMaisOForro()
+        {
+            // As duas faces em que as curvas cabem ficam sob um forro mais alto, e os tubos passariam por baixo dele.
+            var plano = Planejar(1, 1, PilarEntreParedes.Append(Forro(17, 3900, 0, 10000, 8000, 2600))
+                .Append(Forro(18, 3380, 1250, 3900, 8000, 2600)).ToArray());
+            Assert.Equal(0, Assert.Single(plano.Plano.Escolhidas).RebaixoMm);
+            var estudo = plano.Refinar(null, default);
+            Assert.Empty(estudo.Alteracoes);
+            Assert.Equal("1 desvio sem montagem com curvas de 45° e 90° · Serviço 1. Refaça o traçado deste desvio.", estudo.SemMontagem);
         }
 
         [Fact]
