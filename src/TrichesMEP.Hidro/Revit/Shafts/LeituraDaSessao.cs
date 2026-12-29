@@ -78,6 +78,10 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             Serve(_pares, Papeis(_fontes), Pares(pavimentos), Papeis(fontes)) &&
             MesmasFontes(fontes.Select(par => par.Fonte).ToList(), Fontes);
 
+        /// <summary>Se as fontes foram lidas com estes papéis. A que a janela não mostra não tem papel para mudar.</summary>
+        internal bool ComPapeis(IReadOnlyDictionary<string, PapelDaFonte> papeis) =>
+            _fontes.All(par => !papeis.TryGetValue(par.Fonte.Id, out PapelDaFonte papel) || papel == par.Papel);
+
         /// <summary>A mesma leitura, que tem de servir, com os níveis de agora. Só quando eles mudam as alturas são medidas de novo.
         /// </summary>
         internal LeituraDaSessao Para((Level Analisado, Level Acima, Level Abaixo) niveis) =>

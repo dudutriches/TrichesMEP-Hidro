@@ -27,10 +27,20 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal static string Repetidos(Aparelho aparelho, IReadOnlyList<ShaftExistente> shafts)
         {
             bool mesmoCodigo = shafts.Select(Codigo).Distinct().Count() < shafts.Count;
-            return $"{aparelho.Nome} tem mais de {(shafts[0].Identidade.Transicao == 0 ? "um shaft" : "uma reserva de transição")} no modelo: " +
-                TextoDaDescida.Lista(shafts.Select(s => Codigo(s) + (mesmoCodigo && s.Id != null ? $" (id {s.Id})" : ""))) +
-                ". Fique com um só e marque o que sobra como Descartado.";
+            return Repetidos(aparelho.Nome, shafts[0].Identidade.Transicao == 0 ? "um shaft" : "uma reserva de transição",
+                shafts.Select(s => Codigo(s) + (mesmoCodigo && s.Id != null ? $" (id {s.Id})" : "")));
         }
+
+        internal static string Repetidas(string nomes, IEnumerable<string> codigos) => Repetidos(nomes, "uma reserva de transição", codigos);
+
+        private static string Repetidos(string nomes, string um, IEnumerable<string> shafts) =>
+            $"{nomes} tem mais de {um} no modelo: {TextoDaDescida.Lista(shafts)}. Fique com um só e marque o que sobra como Descartado.";
+
+        /// <summary>Por que a origem ficou sem a proposta que tinha.</summary>
+        /// <param name="comum">A proposta era uma reserva só para as duas origens.</param>
+        internal static string TirouAProposta(string codigo, string nomes, bool comum) =>
+            (comum ? $"A reserva seria comum com {nomes}, que ficou com {codigo}." : $"A reserva {codigo}, de {nomes}, entrou no lugar ou no caminho desta.") +
+            " Analise de novo para procurar outra.";
 
         internal static string MarcadoDuasVezes(LocalAnalisado um, LocalAnalisado outro) =>
             $"{TextoDeShafts.DoLocal(um)} e {TextoDeShafts.DoLocal(outro)} atendem o mesmo aparelho. Desmarque um dos dois.";
@@ -71,8 +81,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal static string SemRota(ShaftExistente shaft, string nomes, string motivo) =>
             $"Não encontrei caminho de {nomes} até {Codigo(shaft)}. {motivo} Confira o desvio em corte ou o lugar do shaft.";
 
-        internal static string ParaAntes(ShaftExistente shaft, DescidaReta descida) =>
-            $"{Codigo(shaft)}: {char.ToLowerInvariant(TextoDaDescida.Observacao(descida)[0])}{TextoDaDescida.Observacao(descida).Substring(1)} " +
+        internal static string ParaAntes(string codigo, DescidaReta descida) =>
+            $"{Codigo(codigo)}: {char.ToLowerInvariant(TextoDaDescida.Observacao(descida)[0])}{TextoDaDescida.Observacao(descida).Substring(1)} " +
             "Confira se a continuação já está no modelo.";
     }
 }

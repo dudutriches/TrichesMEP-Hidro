@@ -182,6 +182,10 @@ namespace TrichesMEP.Hidro.Tests
         [InlineData("SessaoShafts", "var (conta, prumadas, analisado, abaixo, plantas) = _pedidos.Montar();")]
         [InlineData("SessaoShafts", "new Analise(prumadas, resultado, analisado, abaixo, plantas)")]
         [InlineData("SessaoShafts", "_janela.AtualizarResultado(janela.Escolhido, _janela.Marcados);")] // as marcas ficam
+        [InlineData("SessaoShafts", "if (_escolha.Transicao == null) GuardarTipo(null);")] // a análise da transição não perde o tipo
+        [InlineData("SessaoShafts", "_escolha.Transicao != null ? _insercao.Tipo : new EstudoDoTipo(")] // nem a transição seguinte
+        [InlineData("SessaoShafts", "_estado.Mudou(); if (_insercao.Tipo != null) _insercao.Tipo.Desatualizado = true;")]
+        [InlineData("InsercaoPelaJanela", "Tipo?.Receber(locais, codigos, Analise.Prumadas);")]
         [InlineData("SessaoShafts", "ElementId nivel = PreviaRamal.PlantaDePiso(_app.ActiveUIDocument.ActiveGraphicalView)?.GenLevel?.Id;" +
             " PrumadaNaPlanta naPlanta = _local == null ? null : LocalNaPlanta.De(nivel, _local, _insercao.Analise);")]
         [InlineData("PreviaShafts", "naPlanta.Trecho1.SelectMany(rota => Trechos(rota.Pontos.Select(NaPlanta).ToList())).ToList();")]

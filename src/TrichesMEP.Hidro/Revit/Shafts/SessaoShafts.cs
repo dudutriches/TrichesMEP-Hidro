@@ -169,6 +169,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                 case AcaoDaJanelaShafts.MeuPonto: if (Escolher(acao)) Analisar(); break;
                 case AcaoDaJanelaShafts.Inserir: _insercao.Inserir(); break;
                 case AcaoDaJanelaShafts.LevarParaATransicao: LevarParaATransicao(); break;
+                case AcaoDaJanelaShafts.VoltarAoTipo: VoltarAoTipo(); break;
                 default: Escolher(acao); break;
             }
         }
@@ -188,7 +189,17 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             if (!_pedidos.AindaVale()) _estado.Mudou();
             var (conta, prumadas, analisado, abaixo, plantas) = _pedidos.Montar();
             if (conta == null) return; // a janela já diz o que falta
-            _calculo.Iniciar(conta, resultado => _insercao.Analise = new Analise(prumadas, resultado, analisado, abaixo, plantas));
+            _calculo.Iniciar(conta, resultado =>
+            {
+                if (_escolha.Transicao == null) GuardarTipo(null); // é outro estudo
+                _insercao.Analise = new Analise(prumadas, resultado, analisado, abaixo, plantas);
+            });
+        }
+
+        private void GuardarTipo(EstudoDoTipo tipo)
+        {
+            _insercao.Tipo = tipo;
+            _janela.OferecerVolta(tipo != null);
         }
 
         private void Refinar(bool buscar)
@@ -218,10 +229,23 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             var lugar = _janela.LugarParaTransicao ?? throw new InvalidOperationException(
                 "A linha selecionada mudou. Confira a seleção e clique de novo em Levar para a transição.");
             var plantas = _insercao.Analise.Plantas.Select(id => id.IntegerValue).ToList();
+            // De uma transição para a seguinte, a volta continua sendo ao tipo.
+            var tipo = _escolha.Transicao != null ? _insercao.Tipo : new EstudoDoTipo(_janela, _escolha, _insercao.Analise, _pedidos.Guardar());
             string mensagem = TransicaoDoShaft.Levar(_estado, _janela, _escolha, lugar, plantas, _insercao.ConferirAnalise);
             _insercao.Analise = null;
+            GuardarTipo(tipo);
             _pedidos.MostrarEscolhas();
             Dizer(mensagem);
+        }
+
+        private void VoltarAoTipo()
+        {
+            if (!(_insercao.Tipo is EstudoDoTipo tipo)) return; // o segundo clique
+            _insercao.Analise = tipo.Devolver();
+            GuardarTipo(null);
+            _pedidos.MostrarEscolhas();
+            Dizer(tipo.Inseridos);
+            Log.Info($"Analisar Shafts: de volta ao tipo, {(_estado.PodeInserir ? "com a análise valendo" : "desatualizado")}.");
         }
 
         private void MostrarPrevia()
@@ -248,6 +272,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         {
             if (_insercao.Inserindo || !e.GetDocument().Equals(_doc)) return;
             _estado.Mudou();
+            if (_insercao.Tipo != null) _insercao.Tipo.Desatualizado = true;
             _pedidos.Esquecer(); // também mostra o estado
         });
 

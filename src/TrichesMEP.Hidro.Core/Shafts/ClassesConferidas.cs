@@ -43,6 +43,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return compatibilidade;
         }
 
+        /// <summary>A proposta entrou no modelo como estava, e falta nela o mesmo que faltava. Sem uma igual, a reserva é conferida como as
+        /// do modelo.</summary>
+        internal void Passar(OpcaoDeTransicao proposta, OpcaoDeTransicao inserida)
+        {
+            if (proposta == null) { Conferir(inserida, MontagemDoDesvio.Pendente); return; }
+            _notas[inserida] = _notas[proposta];
+            foreach (var origem in proposta.Origens) _classes[(origem.Lugar, inserida)] = this[origem, proposta];
+        }
+
         /// <summary>A descida sem desvio: a que chega reta e a que não tem saída.</summary>
         internal void Conferir(LocalAnalisado linha, string causa = "") => _classes[(linha.Lugar, null)] =
             new ClassificacaoDeShaft(linha.Lugar.Nome, FatosDoLugar.SemTransicao(linha, _conferido, causa));

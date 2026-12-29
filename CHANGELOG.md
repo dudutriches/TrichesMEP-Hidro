@@ -11,6 +11,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 - A conta das classes aparece acima da lista e em **Refinar soluções**, com as mesmas palavras: "3 sem saída · 8 mudam projeto de outro · 3 a conferir · 8 só pedem o furo". Cada proposta e cada alternativa mostra a classe e o pior fato antes e depois. A que piora a classe de algum lugar traz **Não recomendada**. Antes, numa proposta em conjunto, um lugar podia indicar a troca que piorava o outro.
 - O shaft inserido a partir do plano do pavimento leva a classe e o pior fato em **Observações**, como em "Falta conferir: Forro não lido no ponto crítico do desvio em Tipo 2. E mais 2."
 - Na lista do tipo do **Analisar Shafts**, **Marcar todos** marca o lugar principal de cada aparelho. A segunda linha, o **Meu ponto** e o que fica recolhido em **Mostrar** continuam com a escolha à parte. Com todos marcados, o botão vira **Desmarcar todos** e tira todas as marcas.
+- **Voltar ao tipo** aparece depois de **Levar para a transição** e traz de volta a lista de onde você saiu, com o plano, as propostas aceitas, as marcas e os ajustes, sem analisar outra vez. A reserva inserida na transição já volta como pronta. Se o modelo mudou por fora da janela, ela pede para analisar de novo. Antes, a volta ao tipo custava refazer os níveis, as alturas, a análise e o refinamento.
 
 ### Alterado
 

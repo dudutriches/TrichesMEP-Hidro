@@ -47,6 +47,9 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         /// <summary>A que a lista mostra. A inserção usa as prumadas, o resultado e o nível dessa análise.</summary>
         internal Analise Analise { get; set; }
 
+        /// <summary>O estudo de onde a transição analisada veio. Nulo fora de uma transição.</summary>
+        internal EstudoDoTipo Tipo { get; set; }
+
         /// <summary>O modelo muda por obra da própria sessão: enquanto isso a análise e a leitura continuam valendo.</summary>
         internal bool Inserindo { get; private set; }
 
@@ -119,6 +122,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
 
         private void MostrarInseridos(IReadOnlyList<LocalAnalisado> locais, IReadOnlyList<string> codigos)
         {
+            Tipo?.Receber(locais, codigos, Analise.Prumadas);
             Analise = Analise.Com(Analise.Resultado.ComInseridos(
                 Enumerable.Range(0, locais.Count).ToDictionary(i => locais[i], i => codigos[i])));
             _janela.AtualizarResultado(Analise.Resultado, _janela.Marcados); // o já inserido não aceita a marca

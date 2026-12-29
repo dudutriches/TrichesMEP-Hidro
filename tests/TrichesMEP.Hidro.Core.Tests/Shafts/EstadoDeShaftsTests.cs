@@ -155,6 +155,21 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal(SemResultado, estado.Fase);
         }
 
+        [Theory]
+        [InlineData(SemResultado, true, ComResultado)]
+        [InlineData(ComResultado, true, ComResultado)]
+        [InlineData(Desatualizada, true, ComResultado)]
+        [InlineData(SemResultado, false, Desatualizada)]
+        [InlineData(ComResultado, false, Desatualizada)]
+        [InlineData(Calculando, true, Calculando)]
+        [InlineData(Encerrada, true, Encerrada)]
+        public void OResultadoGuardadoVoltaValendoOuDesatualizado(FaseDaAnalise antes, bool atual, FaseDaAnalise depois)
+        {
+            EstadoDeShafts estado = Em(antes);
+            estado.Retomar(atual);
+            Assert.Equal(depois, estado.Fase);
+        }
+
         [Fact]
         public void CancelarVenceOResultadoQueChegaDepois()
         {

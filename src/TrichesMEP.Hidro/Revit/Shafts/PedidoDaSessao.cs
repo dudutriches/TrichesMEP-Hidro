@@ -151,6 +151,24 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         internal bool AindaVale() => _leitura != null && ReferenceEquals(_leitura, _doPedido) &&
             LeituraDaSessao.MesmasFontes(FontesDoModelo.Ler(_doc, Planta), _leitura.Fontes);
 
+        /// <summary>A leitura de agora. A função devolvida a põe de volta, com as alturas dela: falsa, sem leitura nenhuma, quando o modelo
+        /// ou o papel de uma fonte não é mais o mesmo.</summary>
+        internal Func<bool> Guardar()
+        {
+            var (leitura, doPedido, transicoes) = (_leitura, _doPedido, _transicoes);
+            return () =>
+            {
+                (_leitura, _doPedido, _transicoes) = (leitura, doPedido, transicoes);
+                if (!AindaVale() || !(_janela.Escolhas is EscolhasDoUsuario escolhas) || !_leitura.ComPapeis(escolhas.Papeis))
+                {
+                    Esquecer();
+                    return false;
+                }
+                _janela.MostrarAlturas(_leitura.AlturasDoAnalisado, _leitura.AlturasDoAbaixo);
+                return true;
+            };
+        }
+
         /// <summary>Mostra na janela o que está escolhido, depois de tirar o que não existe mais, e a mensagem com as pendências
         /// da leitura guardada e o que saiu.</summary>
         internal void MostrarEscolhas()

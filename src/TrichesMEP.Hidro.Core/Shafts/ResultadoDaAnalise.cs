@@ -116,6 +116,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         /// <summary>O que falta em cada lugar da seleção. Nulo sem o plano do pavimento.</summary>
         public QuadroDeShafts Quadro { get; internal set; }
+        internal ClassesConferidas Classes { get; set; }
         /// <summary>A da posição principal. Nula sem plano ou em uma alternativa.</summary>
         public ClassificacaoDeShaft Classificacao(LocalAnalisado local) => Quadro?.De(local);
         public IReadOnlyList<AlteracaoDeShafts> AlteracoesAceitas { get; internal set; } = Array.Empty<AlteracaoDeShafts>();
@@ -130,9 +131,17 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         /// <summary>O mesmo resultado, com os locais que acabaram de entrar no modelo marcados como já inseridos.</summary>
         /// <param name="codigos">O código de cada inserido.</param>
-        public ResultadoDaAnalise ComInseridos(IReadOnlyDictionary<LocalAnalisado, string> codigos) => new ResultadoDaAnalise(
-            Locais.Select(l => codigos.TryGetValue(l, out string codigo) ? l.ComoInserido(codigo) : l).ToList(), Descartados,
-            Pendencias, Avisos, AlturasDoAnalisado, AlturasDoAbaixo, Resumo)
-            { Comparacao = Comparacao, Plano = Plano, Quadro = Quadro, Estudo = Estudo, AlteracoesAceitas = AlteracoesAceitas };
+        public ResultadoDaAnalise ComInseridos(IReadOnlyDictionary<LocalAnalisado, string> codigos) =>
+            Com(Locais.Select(l => codigos.TryGetValue(l, out string codigo) ? l.ComoInserido(codigo) : l).ToList(), Plano, Quadro, Classes);
+
+        /// <summary>O mesmo estudo do tipo, com as reservas de transição que entraram no modelo depois dele. A origem de cada uma fica
+        /// pronta. A proposta que ficou sem lugar sai do plano, que pede outra análise.</summary>
+        /// <param name="inseridas">Já com o código, como em <see cref="TubosDaTransicao.Inserida"/>.</param>
+        public ResultadoDaAnalise ComReservas(IReadOnlyList<OpcaoDeTransicao> inseridas) => ReservasInseridas.No(this, inseridas);
+
+        // Sem Comparar: o que entrou no modelo não muda mais de lugar.
+        internal ResultadoDaAnalise Com(IReadOnlyList<LocalAnalisado> locais, PlanoDeTransicoes plano, QuadroDeShafts quadro, ClassesConferidas classes) =>
+            new ResultadoDaAnalise(locais, Descartados, Pendencias, Avisos, AlturasDoAnalisado, AlturasDoAbaixo, Resumo)
+            { Comparacao = Comparacao, Plano = plano, Quadro = quadro, Classes = classes, Estudo = Estudo, AlteracoesAceitas = AlteracoesAceitas };
     }
 }

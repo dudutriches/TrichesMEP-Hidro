@@ -204,6 +204,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
     /// <summary>Compara uma montagem com o plano que lhe deu origem, sem recalcular a planta ao mudar a seleção.</summary>
     public sealed class RefinamentoDeShafts
     {
+        internal const string PontosAConferir =
+            "Há pontos a conferir. Abra Refinar soluções e consulte a compatibilização da seleção antes de inserir.";
         private readonly IReadOnlyList<OpcaoDeTransicao> _novas;
         private readonly IReadOnlyList<string> _avisos;
         private readonly int _diretas;
@@ -420,7 +422,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             avisos.AddRange(_rodada.AvisosDosAndares(completo));
             MontagemDasTransicoes.AvisarPassagens(completo, avisos);
             if (completo.Any(o => _classes.Nota(o).Length > 0) || _retas.Length > 0 || recuperadas.Count > 0)
-                avisos.Add("Há pontos a conferir. Abra Refinar soluções e consulte a compatibilização da seleção antes de inserir.");
+                avisos.Add(PontosAConferir);
             var (notas, resumo) = _revisao.Atualizar(Original, recuperadas);
             var final = new PlanoDeTransicoes(linhas, completo, avisos, diretas, Original.Plano.Causas);
             return new ResultadoDaAnalise(linhas, Original.Descartados, Original.Pendencias, notas,
@@ -428,6 +430,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             {
                 Plano = final,
                 Quadro = _classes.Quadro(linhas, final),
+                Classes = _classes,
                 AlteracoesAceitas = aceitos.AsReadOnly(),
                 Estudo = this,
                 Comparar = (_, __) => this

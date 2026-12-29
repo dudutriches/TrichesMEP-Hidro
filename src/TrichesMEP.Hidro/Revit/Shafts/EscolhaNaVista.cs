@@ -45,6 +45,10 @@ namespace TrichesMEP.Hidro.Revit.Shafts
 
         internal EscolhaNaVista(UIDocument ui, JanelaShafts janela) { _ui = ui; _janela = janela; }
 
+        /// <summary>De onde os tubos vieram, quando desceram de outra análise.</summary>
+        internal TubosDaTransicao Transicao { get; private set; }
+
+        /// <summary>A mesma, quando a análise compara as origens ou parte da sugestão do plano.</summary>
         internal TubosDaTransicao Grupo { get; private set; }
 
         /// <summary>Os aparelhos dos tubos que vieram da descida. Os tubos somados à mão entram no mesmo shaft.</summary>
@@ -53,6 +57,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         /// <summary>Os pontos trazidos da descida já têm o diâmetro externo. As regiões sem shaft e os aparelhos ficam.</summary>
         internal void TrocarPorPontos(TubosDaTransicao transicao, bool compartilhar)
         {
+            Transicao = transicao;
             Grupo = compartilhar ? transicao : null;
             Atende = transicao.Identidade(Atende);
             _tubos.Clear();
@@ -60,6 +65,28 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             _meusPontos.Clear();
             _regioes[PapelDaRegiao.Destino].Clear();
             foreach (TuboDaDescida tubo in transicao.Tubos) _pontos.Add((tubo.Rede, tubo.DnMm, tubo.ExternoMm, tubo.Centro));
+        }
+
+        /// <summary>As escolhas de agora. A função devolvida põe de volta as que a transição troca. As áreas sem shaft e sem tubo e os
+        /// aparelhos valem para os dois estudos: ela é falsa quando eles mudaram.</summary>
+        internal Func<bool> Guardar()
+        {
+            var (transicao, grupo, atende) = (Transicao, Grupo, Atende);
+            var (tubos, pontos, meusPontos) = (_tubos.ToList(), _pontos.ToList(), _meusPontos.ToList());
+            var (destinos, aparelhos) = (_regioes[PapelDaRegiao.Destino].ToList(), _aparelhos.ToList());
+            List<(PapelDaRegiao, ElementId)> Areas() => new[] { PapelDaRegiao.SemShaft, PapelDaRegiao.SemTubo }
+                .SelectMany(papel => _regioes[papel].Select(id => (papel, id))).ToList();
+            var areas = Areas();
+            void Repor<T>(List<T> escolhidos, List<T> antes) { escolhidos.Clear(); escolhidos.AddRange(antes); }
+            return () =>
+            {
+                (Transicao, Grupo, Atende) = (transicao, grupo, atende);
+                Repor(_tubos, tubos);
+                Repor(_pontos, pontos);
+                Repor(_meusPontos, meusPontos);
+                Repor(_regioes[PapelDaRegiao.Destino], destinos);
+                return areas.SequenceEqual(Areas()) && aparelhos.SequenceEqual(_aparelhos);
+            };
         }
 
         /// <summary>Os lugares que o usuário quer analisar.</summary>
@@ -98,7 +125,12 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                 case AcaoDaJanelaShafts.SelecionarSemShaft: return PedirRegioes(PapelDaRegiao.SemShaft);
                 case AcaoDaJanelaShafts.SelecionarSemTubo: return PedirRegioes(PapelDaRegiao.SemTubo);
                 case AcaoDaJanelaShafts.SelecionarDestino: return PedirRegioes(PapelDaRegiao.Destino);
-                case AcaoDaJanelaShafts.LimparPrumadas: Grupo = null; Atende = null; _tubos.Clear(); _pontos.Clear(); return true;
+                case AcaoDaJanelaShafts.LimparPrumadas:
+                    Transicao = Grupo = null;
+                    Atende = null;
+                    _tubos.Clear();
+                    _pontos.Clear();
+                    return true;
                 case AcaoDaJanelaShafts.LimparSemShaft: _regioes[PapelDaRegiao.SemShaft].Clear(); return true;
                 case AcaoDaJanelaShafts.LimparSemTubo: _regioes[PapelDaRegiao.SemTubo].Clear(); return true;
                 case AcaoDaJanelaShafts.LimparDestino: _regioes[PapelDaRegiao.Destino].Clear(); return true;

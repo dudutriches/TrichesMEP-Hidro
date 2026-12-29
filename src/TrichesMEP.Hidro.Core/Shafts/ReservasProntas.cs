@@ -36,7 +36,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     existentes[i].Where(s => s != shaft).ToList(), local.Dimensoes);
                 var analisado = NoLugar(shaft, daReserva, pedido, local, rodada.NoNivel(i, restante, alturas, curvaMm), cancelar);
                 if (!analisado.Descida.ChegaAoFim || analisado.Descida.DeFora.Count > 0)
-                    Avisos.Add(TextoDosInseridos.ParaAntes(shaft, analisado.Descida));
+                    Avisos.Add(TextoDosInseridos.ParaAntes(shaft.Codigo, analisado.Descida));
                 Opcoes.Add(new OpcaoDeTransicao(daReserva, i, analisado.ComoInserido(shaft.Codigo), pedido.Prumadas, curvaMm));
             }
             Faltam = linhas.Except(Opcoes.SelectMany(o => o.Origens)).ToList();

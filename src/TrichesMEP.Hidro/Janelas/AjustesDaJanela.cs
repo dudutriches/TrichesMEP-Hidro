@@ -163,6 +163,15 @@ namespace TrichesMEP.Hidro.Janelas
             MostrarAlturas(null, null);
         }
 
+        /// <summary>O que o usuário digitou e escolheu, menos a rede e o DN do próximo ponto e o papel das fontes. A ação devolvida põe tudo
+        /// de volta. As alturas lidas são outras: quem tem a leitura as mostra depois.</summary>
+        internal Action Guardar()
+        {
+            Action repor = _niveis.Guardar() + _aparelhos.Guardar() + _analisado.Guardar() + _abaixo.Guardar();
+            foreach (var campo in new[] { _largura, _profundidade, _declividade, _descida }) repor += campo.Guardar();
+            return repor + (() => MostrarAlturas(null, null));
+        }
+
         internal void MostrarFontes(IReadOnlyList<(string Id, string Nome, PapelDaFonte Sugerido)> fontes) => _niveis.MostrarFontes(fontes);
 
         internal void MostrarPrumadas(IReadOnlyList<PrumadaDeEntrada> prumadas)

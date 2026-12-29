@@ -88,6 +88,20 @@ namespace TrichesMEP.Hidro.Janelas
 
         internal void NaTransicao(int analisado, int acima, int? abaixo) => MostrarNiveis(_niveis, analisado, acima, abaixo);
 
+        /// <summary>Os três níveis e a saída. O papel das fontes fica com a última correção do usuário.</summary>
+        internal Action Guardar()
+        {
+            int? analisado = Analisado?.Valor, acima = Acima, abaixo = Abaixo;
+            SaidaDoEsgoto saida = Saida;
+            return () => Montar(() =>
+            {
+                Preencher(_analisado, Opcoes(_niveis), analisado);
+                Oferecer(acima, abaixo);
+                EsquecerSaidaPerdida();
+                OferecerSaidas(saida);
+            });
+        }
+
         internal void MostrarNiveis(IReadOnlyList<(int Id, string Nome, double NivelMm)> niveis, int analisado, int? acima,
             int? abaixo) => Montar(() =>
         {
@@ -148,7 +162,9 @@ namespace TrichesMEP.Hidro.Janelas
             OferecerSaidas();
         }
 
-        private void OferecerSaidas()
+        private void OferecerSaidas() => OferecerSaidas(Saida); // a mesma, pela cota
+
+        private void OferecerSaidas(SaidaDoEsgoto escolhida)
         {
             IReadOnlyCollection<int> contados = _contados(PapelPorFonte);
             _pavimentos = _niveis.Where(n => contados.Contains(n.Id)).ToList();
@@ -157,7 +173,7 @@ namespace TrichesMEP.Hidro.Janelas
             if (analisado.HasValue)
                 saidas.AddRange(SaidaDoEsgoto.Opcoes(Pavimentos, analisado.Value, Nivel(Abaixo))
                     .Select(saida => new Opcao<SaidaDoEsgoto>(saida, TextoDaDescida.DaSaida(saida))));
-            Preencher(_saida, saidas, Saida); // a mesma, pela cota
+            Preencher(_saida, saidas, escolhida);
             if (_saida.SelectedItem != null) return;
             _saida.SelectedIndex = 0;
             BlocoDeTexto.Anunciar(_avisoDaSaida, SaidaPerdida);

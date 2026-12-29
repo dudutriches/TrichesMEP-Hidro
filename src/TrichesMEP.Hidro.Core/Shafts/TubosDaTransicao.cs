@@ -56,6 +56,21 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return aparelhos.Count == 0 ? null : IdentidadeDoShaft.De(1, caminho.Analisado.Pavimento, nivelMm, aparelhos);
         }
 
+        /// <summary>A reserva desta transição, depois de entrar no modelo, como o plano do tipo a mostra. Nula quando o plano não atende a
+        /// origem: os tubos vêm de outra transição, algum ficou fora do shaft ou a reserva não está no caminho deles.</summary>
+        /// <param name="local">A linha inserida, com a rota e a descida da análise.</param>
+        /// <param name="prumadas">As da análise.</param>
+        public OpcaoDeTransicao Inserida(LocalAnalisado local, string codigo, IReadOnlyList<PrumadaDeEntrada> prumadas)
+        {
+            if (local?.Descida == null || !_origens.All(DoTipo)) return null;
+            double nivelMm = local.Descida.Caminho.Analisado.Pavimento.NivelMm;
+            int indice = _origens[0].Descida.Caminho.Pavimentos.Take(_origens[0].Descida.Vencidos).ToList()
+                .FindIndex(p => Math.Abs(p.Pavimento.NivelMm - nivelMm) <= Medida.Epsilon);
+            // A linha com descida já traz a montagem: a descida da curva só serviria para refazê-la.
+            return indice < 0 ? null
+                : new OpcaoDeTransicao(_origens, indice, local.ComoInserido(codigo), prumadas, AnaliseDeShafts.DescidaPadraoMm);
+        }
+
         /// <summary>O texto para o usuário quando não dá para levar. Nulo quando dá.</summary>
         /// <param name="local">Nulo sem linha selecionada.</param>
         public static string MotivoParaNaoLevar(LocalAnalisado local) => local == null

@@ -1606,6 +1606,118 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Null(Atende());
         });
 
+        /// <summary>O tipo como a sessão o guarda ao levar a sugestão do primeiro aparelho: um pé-direito digitado, Planejar ligado, o
+        /// segundo aparelho marcado e uma área sem shaft.</summary>
+        private static (object Tipo, object Escolha, OpcaoDeTransicao Opcao) LevarAoAndarDeBaixo(Janela janela, bool leituraVale = true)
+        {
+            PorAparelho(janela);
+            janela.Clicar(janela.Controle<CheckBox>(Planejar));
+            janela.Digitar("Pé-direito do pavimento analisado (m)", "2,60");
+            janela.Digitar("Declividade (%)", "1,5");
+            var origem = DoTipo(1, 3);
+            var (desvio, entradas) = DesvioDoTipo2(30);
+            var opcao = new OpcaoDeTransicao(new[] { origem }, 0, desvio, entradas, 80);
+            var resultado = Resultado(new[] { origem, DoTipo(2, 3, xMm: -2000) });
+            typeof(ResultadoDaAnalise).GetProperty(nameof(ResultadoDaAnalise.Plano)).SetValue(resultado,
+                PlanejamentoDeShafts.Escolher(resultado.Locais, new[] { opcao }, default));
+            janela.Mostrar(resultado);
+            janela.Clicar(janela.Caixa(1));
+            janela.Selecionar(janela.Lista, 0);
+            janela.Clicar(janela.Controle<CheckBox>(UsarSugestao));
+            janela.Clicar(Levar);
+            object escolha = EscolhaDaVista(janela);
+            AreaSemShaft(escolha, 42);
+            Array plantas = Array.CreateInstance(Repositorio.Produto("RevitAPI").GetType("Autodesk.Revit.DB.ElementId", true), 0);
+            object analise = Activator.CreateInstance(DaSessao("Analise"), Membros, null, new object[] { null, resultado, null, null, plantas }, null);
+            object tipo = Activator.CreateInstance(DaSessao("EstudoDoTipo"), Membros, null,
+                new[] { janela.Alvo, escolha, analise, new Func<bool>(() => leituraVale) }, null);
+            LevarLinha(janela, escolha, origem);
+            janela.Chamar("OferecerVolta", true);
+            return (tipo, escolha, opcao);
+        }
+
+        private static void AreaSemShaft(object escolha, int id)
+        {
+            var regioes = (System.Collections.IDictionary)escolha.GetType().GetField("_regioes", Membros).GetValue(escolha);
+            ((System.Collections.IList)regioes[Enum.Parse(DaSessao("PapelDaRegiao"), "SemShaft")]).Add(
+                Activator.CreateInstance(Repositorio.Produto("RevitAPI").GetType("Autodesk.Revit.DB.ElementId"), id));
+        }
+
+        private static ResultadoDaAnalise Devolver(object tipo) =>
+            (ResultadoDaAnalise)Janela.Ler(tipo.GetType().GetMethod("Devolver", Membros).Invoke(tipo, null), "Resultado");
+
+        [Fact]
+        public void VoltarAoTipoSoApareceDepoisDeLevarEEsperaOCalculo() => NaTorre(janela =>
+        {
+            Button voltar = janela.Botao("Voltar ao tipo");
+            Assert.False(voltar.IsVisible);
+            LevarAoAndarDeBaixo(janela);
+            Assert.True(voltar.IsVisible && voltar.IsEnabled); // antes mesmo de analisar a transição
+            janela.Clicar(voltar);
+            Assert.Equal("VoltarAoTipo", janela.Pedidos.Last());
+            janela.Estado.Iniciar();
+            janela.Chamar("MostrarEstado");
+            Assert.False(voltar.IsEnabled);
+            janela.Chamar("OferecerVolta", false);
+            Assert.False(voltar.IsVisible);
+        });
+
+        [Fact]
+        public void VoltarAoTipoDevolveAListaAsMarcasEOsAjustes() => NaTorre(janela =>
+        {
+            var (tipo, escolha, opcao) = LevarAoAndarDeBaixo(janela);
+            Assert.Single(PrumadasDaVista(escolha));
+            Assert.Equal(4, janela.Escolha<int>("Analisado"));
+            Assert.False(janela.Controle<CheckBox>(Planejar).IsChecked);
+            Assert.False(janela.Inserir.IsEnabled);
+            janela.Digitar("Pé-direito do pavimento analisado (m)", "2,40"); // o do andar da transição
+            var resultado = Devolver(tipo);
+            janela.Atualizar();
+            Assert.Equal(FaseDaAnalise.ComResultado, janela.Estado.Fase);
+            Assert.Equal(new[] { "Chuveiro 1", "Chuveiro 2" }, janela.NomesNaLista);
+            Assert.Equal("Chuveiro 2", Assert.Single(janela.Marcados).Lugar.Nome);
+            Assert.True(janela.Inserir.IsEnabled);
+            Assert.Same(opcao, Assert.Single(resultado.Plano.Escolhidas));
+            Assert.Empty(PrumadasDaVista(escolha));
+            Assert.Equal((5, 6, (int?)4), (janela.Escolha<int>("Analisado"), janela.Escolha<int>("Acima"), janela.Escolha<int?>("Abaixo")));
+            Assert.Equal("teto: Subsolo", SaidaEm(janela));
+            Assert.True(janela.Controle<CheckBox>(Planejar).IsChecked);
+            Assert.Equal(2600, PeDireitoMm(janela.Escolha<AlturasInformadas>("AlturasDoAnalisado")));
+            Assert.Equal("1,5", janela.Controle<TextBox>("Declividade (%)").Text);
+        });
+
+        [Fact]
+        public void AReservaInseridaNaTransicaoVoltaPronta() => NaTorre(janela =>
+        {
+            var (tipo, _, opcao) = LevarAoAndarDeBaixo(janela);
+            Assert.Null(Janela.Ler(tipo, "Inseridos"));
+            tipo.GetType().GetMethod("Receber", Membros).Invoke(tipo, new object[] { new[] { opcao.Local }, new[] { "SH-07" }, opcao.Prumadas });
+            Assert.Equal("Inserido na transição: SH-07.", Janela.Ler(tipo, "Inseridos"));
+            var plano = Devolver(tipo).Plano;
+            janela.Atualizar();
+            Assert.Contains("Já inseridas: Chuveiro 1 em SH-07.", janela.Texto);
+            Assert.Equal("SH-07", Assert.Single(plano.Escolhidas).Local.Verificacao.JaInserido);
+            Assert.Equal("Chuveiro 2", Assert.Single(janela.Marcados).Lugar.Nome);
+            Assert.True(janela.Inserir.IsEnabled);
+        });
+
+        [Theory]
+        [InlineData("o modelo mudou")]
+        [InlineData("a leitura não vale")]
+        [InlineData("outra área sem shaft")]
+        public void ComMudancaPorForaOTipoVoltaPedindoOutraAnalise(string mudanca) => NaTorre(janela =>
+        {
+            var (tipo, escolha, _) = LevarAoAndarDeBaixo(janela, leituraVale: mudanca != "a leitura não vale");
+            if (mudanca == "o modelo mudou") tipo.GetType().GetProperty("Desatualizado", Membros).SetValue(tipo, true);
+            if (mudanca == "outra área sem shaft") AreaSemShaft(escolha, 43);
+            Devolver(tipo);
+            janela.Atualizar();
+            Assert.Equal(FaseDaAnalise.Desatualizada, janela.Estado.Fase);
+            Assert.Contains("O modelo ou uma escolha mudou. Analise de novo antes de inserir.", janela.Texto);
+            Assert.False(janela.Inserir.IsEnabled);
+            Assert.Equal(new[] { "Chuveiro 1", "Chuveiro 2" }, janela.NomesNaLista);
+        });
+
         [Fact]
         public void MarcasDeInserirEParceirasDaTransicaoSaoIndependentes() => NaTorre(janela =>
         {

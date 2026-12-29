@@ -1188,6 +1188,7 @@ TrichesMEP.Hidro.Core.Shafts.EstadoDeShafts method public System.Boolean Iniciar
 TrichesMEP.Hidro.Core.Shafts.EstadoDeShafts method public System.Void Encerrar()
 TrichesMEP.Hidro.Core.Shafts.EstadoDeShafts method public System.Void EsquecerResultado()
 TrichesMEP.Hidro.Core.Shafts.EstadoDeShafts method public System.Void Mudou()
+TrichesMEP.Hidro.Core.Shafts.EstadoDeShafts method public System.Void Retomar(System.Boolean atual)
 TrichesMEP.Hidro.Core.Shafts.EstadoDeShafts method public System.Void Terminar(System.Boolean comResultado)
 TrichesMEP.Hidro.Core.Shafts.EstadoDeShafts method public special System.Boolean get_PodeAnalisar()
 TrichesMEP.Hidro.Core.Shafts.EstadoDeShafts method public special System.Boolean get_PodeInserir()
@@ -1483,6 +1484,7 @@ TrichesMEP.Hidro.Core.Shafts.RegrasDaLeitura type abstract sealed extends System
 TrichesMEP.Hidro.Core.Shafts.ResultadoDaAnalise method public .ctor(System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.LocalAnalisado] locais, System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.LocalAnalisado] descartados, System.Collections.Generic.IReadOnlyList`1[System.String] pendencias, System.Collections.Generic.IReadOnlyList`1[System.String] avisos, TrichesMEP.Hidro.Core.Shafts.AlturasDoPavimento alturasDoAnalisado, TrichesMEP.Hidro.Core.Shafts.AlturasDoPavimento alturasDoAbaixo, System.String resumo = null)
 TrichesMEP.Hidro.Core.Shafts.ResultadoDaAnalise method public TrichesMEP.Hidro.Core.Shafts.ClassificacaoDeShaft Classificacao(TrichesMEP.Hidro.Core.Shafts.LocalAnalisado local)
 TrichesMEP.Hidro.Core.Shafts.ResultadoDaAnalise method public TrichesMEP.Hidro.Core.Shafts.ResultadoDaAnalise ComInseridos(System.Collections.Generic.IReadOnlyDictionary`2[TrichesMEP.Hidro.Core.Shafts.LocalAnalisado,System.String] codigos)
+TrichesMEP.Hidro.Core.Shafts.ResultadoDaAnalise method public TrichesMEP.Hidro.Core.Shafts.ResultadoDaAnalise ComReservas(System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.OpcaoDeTransicao] inseridas)
 TrichesMEP.Hidro.Core.Shafts.ResultadoDaAnalise method public special System.Boolean get_Conferido()
 TrichesMEP.Hidro.Core.Shafts.ResultadoDaAnalise method public special System.Collections.Generic.IReadOnlyList`1[System.String] get_Avisos()
 TrichesMEP.Hidro.Core.Shafts.ResultadoDaAnalise method public special System.Collections.Generic.IReadOnlyList`1[System.String] get_Pendencias()
@@ -1659,6 +1661,7 @@ TrichesMEP.Hidro.Core.Shafts.TuboPedido method public special System.Double get_
 TrichesMEP.Hidro.Core.Shafts.TuboPedido method public special TrichesMEP.Hidro.Core.Shafts.RedeDaPrumada get_Rede()
 TrichesMEP.Hidro.Core.Shafts.TuboPedido type sealed extends System.Object
 TrichesMEP.Hidro.Core.Shafts.TubosDaTransicao method public TrichesMEP.Hidro.Core.Shafts.IdentidadeDoShaft Identidade(TrichesMEP.Hidro.Core.Shafts.IdentidadeDoShaft anterior)
+TrichesMEP.Hidro.Core.Shafts.TubosDaTransicao method public TrichesMEP.Hidro.Core.Shafts.OpcaoDeTransicao Inserida(TrichesMEP.Hidro.Core.Shafts.LocalAnalisado local, System.String codigo, System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.PrumadaDeEntrada] prumadas)
 TrichesMEP.Hidro.Core.Shafts.TubosDaTransicao method public special System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.TuboDaDescida] get_Tubos()
 TrichesMEP.Hidro.Core.Shafts.TubosDaTransicao method public special System.ValueTuple`3[System.Int32,System.Int32,System.Nullable`1[System.Int32]] get_Niveis()
 TrichesMEP.Hidro.Core.Shafts.TubosDaTransicao method public static System.String MotivoParaNaoLevar(TrichesMEP.Hidro.Core.Shafts.LocalAnalisado local)
