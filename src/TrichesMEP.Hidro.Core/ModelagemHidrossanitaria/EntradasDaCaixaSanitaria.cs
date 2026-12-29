@@ -37,6 +37,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 reservadas.Add(id, entrada);
             }
             var candidatas = new Dictionary<PecaSanitaria, List<Ligacao>>();
+            var faltas = new List<(PecaSanitaria Fonte, (double Mm, double DescidaMm)? Falta)>();
             foreach (var p in aparelhos)
             {
                 reservadas.TryGetValue(p.Id, out var entradaExistente);
@@ -49,7 +50,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     if (entrada.DnMm + TracadoRamal.ToleranciaDeDnMm < dn) continue;
                     if (!string.IsNullOrWhiteSpace(caixa.UnidadeAutonoma) && !string.IsNullOrWhiteSpace(p.UnidadeAutonoma) &&
                         !string.Equals(caixa.UnidadeAutonoma.Trim(), p.UnidadeAutonoma.Trim(), StringComparison.OrdinalIgnoreCase)) continue;
-                    var caminho = LigacaoCaixaSanitaria.Calcular(p, entrada, dn);
+                    var (caminho, falta) = LigacaoCaixaSanitaria.Calcular(p, entrada, dn);
+                    faltas.Add((p, falta));
                     if (caminho == null) continue;
                     var trechos = Enumerable.Range(1, caminho.Count - 1).Select(i =>
                         new TrechoSanitario(caminho[i - 1], caminho[i], dn, Carga(p), TipoTrechoSanitario.Esgoto, p.Id)).ToArray();
@@ -122,12 +124,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     previstas.Length <= previstas.SelectMany(p => candidatas[p]).Select(l => l.Entrada).Distinct().Count() && Buscar(0);
             }
             if (!Resolver(obrigatorios, out var ligacoes))
-            {
-                var ids = obrigatorios.Where(p => candidatas[p].Count == 0).Select(p => p.Id).ToArray();
-                string fontes = string.Join(", ", ids.Length > 0 ? ids : obrigatorios.Select(p => p.Id));
-                throw new ArgumentException($"Peça(s) {fontes}: selecione uma caixa sifonada da mesma unidade autônoma com capacidade e entrada livre " +
-                    "de diâmetro, orientação e cota compatíveis, ou mantenha a entrada existente identificada. Os ramais precisam chegar sem interferir entre si.");
-            }
+                throw new ArgumentException(MotivoSemLigacao(obrigatorios, candidatas, faltas, reservadas.Keys));
             // Um lavatório sem vínculo físico pode escoar diretamente. Só incluí-lo na caixa
             // se todas as ligações já atendidas ainda tiverem uma combinação válida de bocas.
             foreach (var p in aparelhos.Where(p => !obrigatorios.Contains(p) && candidatas[p].Count > 0)
@@ -138,6 +135,29 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 ligacoes = novas;
             }
             return ligacoes.OrderBy(l => l.Fonte.Id).ToArray();
+        }
+
+        // Cada peça sem entrada diz a sua causa. Quando uma entrada servia e só faltou queda ou altura para a descida até ela, a causa é essa,
+        // com a menor medida. Menos de 1 mm de descida é a própria declividade.
+        private static string MotivoSemLigacao(List<PecaSanitaria> obrigatorios, Dictionary<PecaSanitaria, List<Ligacao>> candidatas,
+            List<(PecaSanitaria Fonte, (double Mm, double DescidaMm)? Falta)> faltas, ICollection<int> ligadas)
+        {
+            (double Mm, double DescidaMm)? Falta(PecaSanitaria p) =>
+                faltas.Where(f => f.Fonte == p && f.Falta.HasValue).Select(f => f.Falta).OrderBy(f => f.Value.Mm).FirstOrDefault();
+            string Motivo(PecaSanitaria p, (double Mm, double DescidaMm) falta)
+            {
+                string medida = $"até a entrada {(ligadas.Contains(p.Id) ? "existente " : "")}da caixa: faltam {FaltaDeQueda.ParaCima(falta.Mm)} mm.";
+                return falta.DescidaMm < 1 ? $"Peça {p.Id}: o ramal não tem queda {medida}"
+                    : $"Peça {p.Id}: falta altura para o ramal descer {medida} A descida pede {falta.DescidaMm:0} mm além da declividade mínima.";
+            }
+            var semEntrada = obrigatorios.Where(p => candidatas[p].Count == 0).ToList();
+            var motivos = semEntrada.Where(p => Falta(p).HasValue).Select(p => Motivo(p, Falta(p).Value)).ToList();
+            var demais = semEntrada.Count == 0 ? obrigatorios : semEntrada.Where(p => !Falta(p).HasValue).ToList();
+            if (demais.Count > 0)
+                motivos.Add($"Peça(s) {string.Join(", ", demais.Select(p => p.Id))}: selecione uma caixa sifonada da mesma unidade autônoma com capacidade e " +
+                    "entrada livre de diâmetro, orientação e cota compatíveis, ou mantenha a entrada existente identificada. " +
+                    "Os ramais precisam chegar com queda e sem interferir entre si.");
+            return string.Join(" ", motivos);
         }
     }
 }

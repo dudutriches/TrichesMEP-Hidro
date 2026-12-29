@@ -4,6 +4,11 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 ## [Não lançado]
 
+### Corrigido
+
+- No **One Click Modelling**, quando falta queda até o coletor, o aviso só manda baixar o coletor ou subir a caixa se o cálculo refeito com a cota nova fechar, inclusive com a cozinha e a lavanderia da seleção. Quando um dos dois não serve, o aviso diz por quê. Antes, subir a caixa na medida pedida podia deixar a bacia sem os 200 mm de descida e apagar todas as opções.
+- O **One Click Modelling** diz qual peça não chega à caixa sifonada e quantos milímetros faltam. Também avisa quando o tubo escolhido como destino está quase plano. Antes, a recusa trazia uma lista geral do que conferir, e o tubo sem caimento passava sem aviso.
+
 ## [1.0.5] - 2026-12-28
 
 ### Adicionado

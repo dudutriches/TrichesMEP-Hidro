@@ -84,7 +84,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 if (origens.Any(p => p.SaidaMm.Z-ponto.Z+0.001 <
                     Math.Sqrt(Math.Pow(p.SaidaMm.X-ponto.X,2)+Math.Pow(p.SaidaMm.Y-ponto.Y,2))*minimo)) return;
                 entradas[(c.Owner.Id.IntegerValue,c.Id)] = new DestinoSanitario(c.Owner.Id.IntegerValue,c.Id,rede.Value,ponto,
-                    c.CoordinateSystem.BasisZ.Normalize().SemUnidade(),dn);
+                    c.CoordinateSystem.BasisZ.Normalize().SemUnidade(),dn){BocaDeTubo=c.Owner is Pipe};
             }
             void SeguirEspera(Connector boca)
             {

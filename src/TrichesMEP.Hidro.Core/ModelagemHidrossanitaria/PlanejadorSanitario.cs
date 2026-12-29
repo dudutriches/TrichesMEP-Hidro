@@ -64,15 +64,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             if (pecas.Count(p => p.Tipo == TipoPecaSanitaria.Bacia) > 1)
                 pendencias.Add("Bacias em bateria: confirmar a posição do tubo de queda, a conexão das esperas de circuito e suplementares à coluna e o DN do circuito pelo comprimento total (tabela 2).");
 
-            var ligacoes = LigarEntradas(pecas);
-            var baseTrechos = new List<TrechoSanitario>();
-            var cargas = pecas.ToDictionary(p => p, Carga);
-            foreach (var ligacao in ligacoes)
-            {
-                var fonte = ligacao.Fonte;
-                cargas[ligacao.Caixa] += cargas[fonte];
-                baseTrechos.AddRange(ligacao.Trechos);
-            }
+            var (ligacoes, cargas, baseTrechos) = Encaminhar(pecas);
             if (ligacoes.Count > 0)
                 pendencias.Add("Ligações às caixas usam as cotas das entradas identificadas no modelo. Conferir alinhamento das bocas e espaço para curvas nas famílias.");
             if (ligacoes.Any(l => string.IsNullOrWhiteSpace(l.Caixa.UnidadeAutonoma) || string.IsNullOrWhiteSpace(l.Fonte.UnidadeAutonoma)))
@@ -114,12 +106,13 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             {
                 foreach (var rede in grupos.Where(g => alvos.All(d => d.Rede != g.Key)))
                     pendencias.Add($"O destino de {rede.Key} ainda é proposto.");
+                pendencias.AddRange(alvos.Select(d => d.AvisoDeDeclividade).Where(aviso => aviso != null));
             }
             var sanitarios = grupos.FirstOrDefault(g => g.Key == TipoTrechoSanitario.Esgoto);
             var caixaNoPar=saidas.Length==2 && saidas.Any(p=>p.Tipo==TipoPecaSanitaria.Bacia) ?
                 saidas.FirstOrDefault(p=>p.Tipo==TipoPecaSanitaria.CaixaSifonada) : null;
             bool parComDestino = caixaNoPar != null && alvos.Count == 1;
-            var desenho = parComDestino ? DesenhoDoProjetista(saidas, cargas, baseTrechos, alvos[0]) : null;
+            var desenho = parComDestino ? DesenhoConferido(pecas, saidas, cargas, baseTrechos, alvos[0]) : null;
             if (parComDestino && SemQuedaEmLinhaReta(caixaNoPar, alvos[0]) is string semReta)
                 return SoODesenho(desenho, alvos, pendencias, semReta);
             var referencias = sanitarios == null ? new[] { 0d } : EixosDaBateria(sanitarios.ToArray());

@@ -192,7 +192,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 return;
             }
             _detalhes.IsEnabled = true;
-            int avisos = Selecionada.Pendencias.Concat(Selecionada.Rede.Pendencias).Concat(montagem.TodosOsAvisos).Distinct().Count();
+            int avisos = Selecionada.Pendencias.Concat(Selecionada.Rede.PendenciasComFolgaDeViga(montagem.FolgaMinimaComprovadaMm))
+                .Concat(montagem.TodosOsAvisos).Distinct().Count();
             if (montagem != null)
             {
                 _resumoConexoes.Text = (ConexoesDesenhadas == 1 ? "1 conexão na vista" : ConexoesDesenhadas + " conexões na vista") +
@@ -225,7 +226,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             var destinos = Selecionada.Rede.DestinosAtendidos;
             var livres = redes.Where(rede => !Selecionada.Rede.DestinosSelecionados.Any(d => d.Rede == rede)).Select(NomeRede).ToArray();
             var estado = new List<string>();
-            if (Selecionada.Rede.AvisoDeQueda != null) estado.Add(Selecionada.Rede.AvisoDeQueda);
+            if (Selecionada.Rede.FaltaDeQueda != null) estado.Add(Selecionada.Rede.FaltaDeQueda.AvisoComFolgaDeViga(montagem.FolgaMinimaComprovadaMm));
             if (montagem.InterferenciasEstruturais.Count > 0)
                 estado.Add("Traçado bloqueado · " + montagem.InterferenciasEstruturais[0]);
             if (montagem.ImpedimentosDosDestinos.Count > 0)
@@ -353,8 +354,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             var motivos = montagem.ImpedimentosDosDestinos.Concat(montagem.InterferenciasEstruturais)
                 .Concat(montagem.Pendencias).Distinct().ToList();
             if (motivos.Count == 0)
-                motivos.Add($"Encaixe conferido em {montagem.DestinosConferidos.Count} de {opcao.Rede.DestinosAtendidos.Count} chegadas.");
-            if (opcao.Rede.AvisoDeQueda != null) motivos.Insert(0, opcao.Rede.AvisoDeQueda);
+                motivos.Add(montagem.EncaixesSemConferencia(opcao.Rede.DestinosAtendidos));
+            if (opcao.Rede.FaltaDeQueda != null) motivos.Insert(0, opcao.Rede.FaltaDeQueda.AvisoComFolgaDeViga(montagem.FolgaMinimaComprovadaMm));
             var nome = reserva ? opcao.Nome + " · giro de reserva" : opcao.Nome;
             _motivosDeRecusa.AddRange(motivos.Select(m => $"{nome} · {m}"));
         }

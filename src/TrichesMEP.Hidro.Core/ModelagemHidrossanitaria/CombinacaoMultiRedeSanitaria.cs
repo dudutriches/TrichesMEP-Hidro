@@ -66,7 +66,10 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             foreach (var opcao in opcoes)
             {
                 var rede = EscolherSecundariasSemChoque(opcao.Trechos, bancos);
-                if (rede != null) combinadas.Add(MontarAlternativaCombinada(opcao, rede, alvos, pendencias));
+                if (rede == null) continue;
+                var esgoto = opcao.FaltaDeQueda == null ? opcao :
+                    opcao.ComQueda(opcao.FaltaDeQueda.ComAsOutrasRedes(trechos => EscolherSecundariasSemChoque(trechos, bancos)));
+                combinadas.Add(MontarAlternativaCombinada(esgoto, rede, alvos, pendencias));
             }
             return combinadas.AsReadOnly();
         }
@@ -78,8 +81,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             return new AlternativaSanitaria(esgoto.Nome, rede, notas)
             {
                 DeficitBolsasMm = esgoto.DeficitBolsasMm, ReducaoNaJuncao = esgoto.ReducaoNaJuncao,
-                DesenhoDoProjetista = esgoto.DesenhoDoProjetista, DestinoSemQueda = esgoto.DestinoSemQueda,
-                QuedaFaltanteMm = esgoto.QuedaFaltanteMm,
+                DesenhoDoProjetista = esgoto.DesenhoDoProjetista, FaltaDeQueda = esgoto.FaltaDeQueda,
                 DestinosAtendidos = esgoto.DestinoSemQueda == null ? alvos : alvos.Where(d => d != esgoto.DestinoSemQueda).ToArray()
             };
         }

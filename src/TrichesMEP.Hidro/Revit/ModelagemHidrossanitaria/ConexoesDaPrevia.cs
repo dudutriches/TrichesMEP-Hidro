@@ -120,6 +120,13 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         internal IEnumerable<string> TodosOsAvisos =>
             Pendencias.Concat(ImpedimentosDosDestinos).Concat(InterferenciasEstruturais).Concat(PendenciasEstruturais);
 
+        /// <summary>As chegadas que o ensaio não alcançou. O texto de cada conferida começa pelo nome do destino.</summary>
+        internal string EncaixesSemConferencia(IReadOnlyList<DestinoSanitario> destinos)
+        {
+            var faltam = destinos.Select(DestinosDeDescarga.Nome).Where(nome => !DestinosConferidos.Any(c => c.StartsWith(nome, StringComparison.Ordinal))).ToArray();
+            return $"Faltou conferir o encaixe {(faltam.Length == 1 ? "da chegada" : "das chegadas")} {string.Join(" e ", faltam)}.";
+        }
+
         internal bool Impedida(ImplantacaoSanitaria opcao) => Impede(InterferenciasEstruturais.Count, ImpedimentosDosDestinos.Count,
             Pendencias.Count, DestinosConferidos.Count, opcao.Rede.DestinosAtendidos.Count);
 
@@ -434,8 +441,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             {
                 foreach (var d in _opcao.Rede.DestinosAtendidos)
                 {
-                    string local = DerivacaoNaPrumada.Consultar(d, out _) ? $"{d.Rede} · nova derivação na prumada {d.ElementoId}, Z {d.PontoMm.Z:0} mm" :
-                        $"{d.Rede} · destino {d.ElementoId}, boca {d.ConectorId}";
+                    string local = DestinosDeDescarga.Nome(d);
                     var ponto = d.PontoMm.EmPes();
                     var finais = Enumerable.Range(0, _tubos.Length).Where(i => _topologia.Segmentos[i].Trecho.Tipo == d.Rede &&
                         _topologia.Segmentos[i].Trecho.FimMm.EmPes().DistanceTo(ponto) < 0.5 / Medida.MmPorPe).ToArray();

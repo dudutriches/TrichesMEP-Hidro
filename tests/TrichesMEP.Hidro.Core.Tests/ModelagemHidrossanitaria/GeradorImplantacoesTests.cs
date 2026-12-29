@@ -200,7 +200,9 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             var c = new ContextoImplantacao { Ambientes = new[] {ambiente}, Geometrias = new[] {ralo, caixa, chuveiro} };
             var planos = GeradorImplantacoes.Gerar(pecas, c);
             Assert.All(planos, plano => Assert.True(plano.Existente));
-            Assert.Contains(planos[0].Pendencias, s => s.Contains("parede oposta") && s.Contains("entrada livre"));
+            // O aviso mandava procurar "entrada livre de diâmetro, orientação e cota compatíveis", e a entrada está livre e serve: só falta queda.
+            // Do ralo na parede oposta, em (1100, 3930), até ela, em (1420, 500), são 3.444,9 mm. A 2% o ramal desce 68,9 mm, e só há 15.
+            Assert.Contains(planos[0].Pendencias, s => s.Contains("parede oposta") && s.Contains("faltam 53,9 mm"));
         }
 
         [Fact]

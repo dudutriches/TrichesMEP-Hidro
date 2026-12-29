@@ -10,13 +10,14 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         internal const double ReservaNormalEmDn = 2;
         internal const double ReservaCompactaEmDn = 1.25;
 
-        // Usa as normais externas das bocas. A chegada permanece do lado externo da face de entrada.
-        internal static List<Ponto> Calcular(PecaSanitaria fonte, EntradaCaixaSanitaria entrada, int dn)
+        // Usa as normais externas das bocas. A chegada permanece do lado externo da face de entrada. Quando só falta altura, vem a medida que faria
+        // sair a primeira rota e a descida que ela pede além da declividade mínima. A do desvio pede mais 3 DN.
+        internal static (List<Ponto> Rota, (double Mm, double DescidaMm)? Falta) Calcular(PecaSanitaria fonte, EntradaCaixaSanitaria entrada, int dn)
         {
             Ponto saida = fonte.SaidaMm, fim = entrada.PontoMm;
             var eixoFinal = entrada.Direcao;
-            if (eixoFinal.HasValue && (!Medida.Finito(eixoFinal.Value) || Math.Abs(eixoFinal.Value.Z) > 0.1)) return null;
-            if (eixoFinal.HasValue && Projecao(fim, saida, eixoFinal.Value) < -Medida.Epsilon) return null;
+            if (eixoFinal.HasValue && (!Medida.Finito(eixoFinal.Value) || Math.Abs(eixoFinal.Value.Z) > 0.1)) return (null, null);
+            if (eixoFinal.HasValue && Projecao(fim, saida, eixoFinal.Value) < -Medida.Epsilon) return (null, null);
             bool vertical = fonte.DirecaoSaida.HasValue && fonte.DirecaoSaida.Value.Z < -0.999999;
             var eixoInicial = vertical ? null : fonte.DirecaoSaida;
             if (eixoInicial.HasValue && eixoInicial.Value.Z < -DeclividadeRamal.MinimoUsual(dn) / 100)
@@ -37,6 +38,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     }
                 }
             }
+            (double, double)? falta = null;
             foreach (var candidata in Plantas())
             {
                 var planta = candidata.Pontos;
@@ -45,7 +47,14 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 for (int j = 1; j < planta.Count; j++) comprimento += Medida.Horizontal(planta[j - 1], planta[j]);
                 double declive = DeclividadeRamal.MinimoUsual(dn) / 100;
                 double excesso = saida.Z - fim.Z - comprimento * declive;
-                if (excesso < -1e-7 || (vertical && excesso < 2 * dn) || (candidata.QuedaObrigatoria && excesso < 3 * dn)) continue;
+                double exigido = vertical ? 2 * dn : candidata.QuedaObrigatoria ? 3 * dn : -1e-7;
+                if (excesso < exigido)
+                {
+                    // A saída inclinada já desce nos primeiros 2 DN: o que passa da declividade mínima também é descida.
+                    double daSaida = fonte.SaidaMm.Z - saida.Z - Medida.Horizontal(fonte.SaidaMm, saida) * declive;
+                    falta ??= (exigido - excesso, Math.Max(0, exigido) + daSaida);
+                    continue;
+                }
                 // Pequeno saldo de cota cabe numa declividade constante. Reservar espaço para as duas curvas quando houver queda vertical.
                 int indiceDescida = excesso < 2 * dn ? -1 : eixoInicial.HasValue ? 1 : 0;
                 if (indiceDescida < 0) declive = (saida.Z - fim.Z) / comprimento;
@@ -67,9 +76,9 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                         rota.Add(new Ponto(planta[j].X, planta[j].Y, z));
                     }
                 }
-                return rota;
+                return (rota, null);
             }
-            return null;
+            return (null, falta);
         }
 
         private static double Projecao(Ponto a, Ponto b, Ponto dir) => (b.X - a.X) * dir.X + (b.Y - a.Y) * dir.Y;
