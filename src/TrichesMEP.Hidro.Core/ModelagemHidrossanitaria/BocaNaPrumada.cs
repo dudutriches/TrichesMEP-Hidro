@@ -18,7 +18,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             var saidas = origens.Except(Encaminhar(pecas).Ligacoes.Select(l => l.Fonte)).ToArray();
             var eixos = EixosDaBateria(saidas);
             // Só com saídas verticais, o traçado ensaia o alinhamento das peças e o eixo X do modelo. O eixo X fica por último: não gira com a obra.
-            bool soVerticais = !saidas.Any(p => p.DirecaoSaida?.Z > -0.999999);
+            bool soVerticais = !saidas.Any(p => p.DirecaoSaida.HasValue && !p.SaidaVertical);
             double x = origens.Average(p => p.SaidaMm.X) - prumadaMm.X, y = origens.Average(p => p.SaidaMm.Y) - prumadaMm.Y;
             // Com as peças em volta da prumada não há direção: vale o primeiro eixo.
             double alvo = Math.Sqrt(x * x + y * y) < 1 ? eixos[0] : Math.Atan2(y, x);

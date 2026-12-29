@@ -69,33 +69,49 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         {
             var origens = pecas.Where(p => PlanejadorSanitario.Rede(p) == rede).ToArray();
             string semMontagem = null, semChegada = null;
+            var semMedida = new List<Lugar>();
             var lugares = Lugares(trechos, origens, dnMm, out string semTubo);
             foreach (var lugar in lugares)
             {
                 var rumos = PlanejadorSanitario.RumosDaBoca(pecas, rede, lugar.Trecho.BaseMm);
                 foreach (bool inclinada in new[] { true, false })
                 {
-                    var boca = NoLugar(lugar, rumos, inclinada);
+                    var boca = NoLugar(lugar, rumos, inclinada, lugar.ZMm);
                     if (boca == null) continue;
                     motivo = null;
                     return boca;
                 }
             }
+            // Antes da recusa, a junção a 45° que falhou tenta 1 DN abaixo: a causa pode ser só a altura.
+            foreach (var lugar in semMedida)
+            {
+                var boca = NoLugar(lugar, PlanejadorSanitario.RumosDaBoca(pecas, rede, lugar.Trecho.BaseMm), true, lugar.ZMm - lugar.FolgaMm / 2);
+                if (boca == null) continue;
+                motivo = null;
+                return boca;
+            }
             motivo = semChegada ?? semMontagem ?? semTubo;
             return null;
 
-            DestinoSanitario NoLugar(Lugar lugar, double[] rumos, bool inclinada)
+            DestinoSanitario NoLugar(Lugar lugar, double[] rumos, bool inclinada, double altoMm)
             {
-                // A distância do centro à boca vem da peça do catálogo, medida nesta montagem. Nas outras posições, a boca é prevista com ela.
-                var (medida, recusa) = ensaiar(lugar.Trecho, lugar.ZMm, Direcao(rumos[0], inclinada));
-                if (medida == null) { semMontagem = recusa; return null; }
                 // Só a junção a 45° desce: a boca dela fica acima do centro, e o traçado reserva um tubo a 45° antes dela.
-                double[] alturas = inclinada ? lugar.Descida().ToArray() : new[] { lugar.ZMm };
+                double[] alturas = inclinada ? lugar.Descida().Where(z => z <= altoMm).ToArray() : new[] { altoMm };
+                if (alturas.Length == 0) return null;
+                // A distância do centro à boca vem da peça do catálogo, medida nesta montagem. Nas outras posições, a boca é prevista com ela.
+                var (medida, recusa) = ensaiar(lugar.Trecho, alturas[0], Direcao(rumos[0], inclinada));
+                if (medida == null)
+                {
+                    if (altoMm < lugar.ZMm) return null;
+                    semMontagem = recusa;
+                    if (inclinada) semMedida.Add(lugar);
+                    return null;
+                }
                 foreach (double rumo in rumos)
                 {
                     double? zMm = alturas.Cast<double?>().FirstOrDefault(z => PlanejadorSanitario.RamalChega(pecas,
-                        Levar(medida, lugar.Trecho.BaseMm, rumo - rumos[0], z.Value - lugar.ZMm), out recusa));
-                    if (rumo == rumos[0] && zMm == lugar.ZMm) return medida;
+                        Levar(medida, lugar.Trecho.BaseMm, rumo - rumos[0], z.Value - alturas[0]), out recusa));
+                    if (rumo == rumos[0] && zMm == alturas[0]) return medida;
                     if (zMm.HasValue)
                     {
                         // A prévia parte da boca montada, e não da prevista.

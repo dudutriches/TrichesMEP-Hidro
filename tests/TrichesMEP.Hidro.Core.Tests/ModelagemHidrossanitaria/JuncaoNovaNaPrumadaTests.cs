@@ -181,6 +181,19 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             Assert.Equal(new[] { 0, desce }, catalogo.Montagens.Select(m => Math.Round(AlturaPedida - m.ZMm, 6)));
         }
 
+        // Sem tê que sirva, a junção a 45° que falhou tenta de novo 1 DN abaixo, antes da recusa. Se ela falhar também ali, a causa é a peça.
+        [Theory]
+        [InlineData(10, true, "0 0 100 150")]
+        [InlineData(110, false, "0 0 100")]
+        public void AntesDaRecusaAJuncaoQueFalhouTentaMaisAbaixo(double falhaAteMm, bool achou, string descidas)
+        {
+            var catalogo = new Catalogo { BocaDoTeMm = null };
+            catalogo.Montar = b => AlturaPedida - (b.PontoMm.Z - catalogo.Boca45Mm.Value * Math.Sqrt(.5)) < falhaAteMm ? null : b;
+            Assert.Equal(achou, Procurar(BaciaECaixa, catalogo, out string motivo) != null);
+            Assert.Equal(achou ? null : "O catálogo não ofereceu derivação direta no DN do ramal.", motivo);
+            Assert.Equal(descidas, string.Join(" ", catalogo.Montagens.Select(m => Math.Round(AlturaPedida - m.ZMm))));
+        }
+
         [Fact]
         public void ABocaQueORamalAlcancaTemRotaNoPlanejador()
         {
@@ -227,7 +240,8 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             var catalogo = new Catalogo { Boca45Mm = null, Montar = b => Graus(b.DirecaoExterna) < 0 ? b : null };
             Assert.Null(Procurar(SemChegadaNoRumoMaisPerto, catalogo, out string motivo));
             Assert.Equal("O Revit não aceitou a divisão da prumada nessa cota.", motivo);
-            Assert.Equal(new[] { -15, -15, 30, 75d }, RumosMontados(catalogo));
+            // A última é a segunda tentativa da junção a 45°, antes da recusa.
+            Assert.Equal(new[] { -15, -15, 30, 75, -15d }, RumosMontados(catalogo));
         }
 
         [Fact]
