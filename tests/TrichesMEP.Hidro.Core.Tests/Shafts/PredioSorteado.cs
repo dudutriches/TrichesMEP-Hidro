@@ -9,7 +9,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 {
     /// <summary>Um prédio inteiro, sorteado com semente fixa: a mesma semente dá sempre a mesma cena. No tipo, dois a quatro
     /// banheiros numa fila, de costas dois a dois, e a cozinha com a área de serviço na outra. Embaixo, o tipo se repete ou muda,
-    /// com vigas, pilares, lajes com e sem furo, forro, vaga, elevador e shaft aprovado sorteados.</summary>
+    /// com vigas, pilares, lajes com e sem furo, forro, vaga, escada, porta, janela, elevador e shaft aprovado sorteados.</summary>
     internal sealed class PredioSorteado
     {
         private const double PeMm = 2850, FachadaNorteMm = 7850;
@@ -32,11 +32,13 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Pilares();
             Torre = Padrao().So(Tipo3, Andar(Tipo3)).Com(Tipo3, _pecas.ToArray());
             bool repete = true;
+            var abertos = new List<string>();
             foreach (string andar in Abaixo)
             {
                 repete = repete && Vez(andar == Tipo2 ? 0.6 : 0.4);
                 Torre = Torre.So(andar, repete ? Andar(andar) : Aberto(andar));
                 if (repete) Torre = Torre.Com(andar, _pecas.ToArray());
+                else abertos.Add(andar);
                 _cena.Add($"{andar} {(repete ? "repete o tipo" : "aberto")}");
             }
             Vagas();
@@ -46,11 +48,14 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             PeDireitoMm = 2400 + 50 * U(0, 5);
             _cena.Add($"{Esgoto} de esgoto e {Pluvial} de pluvial, forro a {PeDireitoMm} mm");
             Presos();
+            // Por último: o resto da cena não muda quando uma peça nova entra no sorteio.
+            foreach (string andar in abertos) VaosEEscada(andar);
+            ElevadorAoLado();
         }
 
-        /// <summary>Os prédios da suíte. De 260 sorteados, são os que juntos acusam os erros plantados no cálculo.</summary>
+        /// <summary>Os prédios da suíte. De 1300 sorteados, são os que juntos acusam os erros plantados no cálculo.</summary>
         internal static readonly IReadOnlyList<int> Sementes =
-            new[] { 4, 10, 11, 12, 14, 18, 22, 28, 30, 35, 45, 58, 68, 69, 72, 78, 84, 107, 113, 251 };
+            new[] { 4, 10, 11, 12, 14, 18, 22, 28, 30, 35, 45, 58, 68, 69, 72, 78, 84, 107, 113, 251, 57, 138, 243, 751 };
 
         internal static PredioSorteado Com(int semente) => new PredioSorteado(semente);
 
@@ -243,6 +248,36 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             double x = U(0, 70) * 100;
             if (Vez(0.6)) Torre = Torre.ComVaga(Terreo, Regiao(x, 2900, x + 2500, 7900));
             if (Vez(0.3)) Torre = Torre.ComAreaSemShaft(Primeiro, Regiao(x, 200, x + 1500, 1800));
+        }
+
+        // No andar aberto, a porta ou a janela na fachada e a escada caem perto de onde a prumada desce.
+        private void VaosEEscada(string andar)
+        {
+            if (Vez(0.5))
+            {
+                var p = _molhados[U(0, _molhados.Count - 1)];
+                bool porta = Vez(0.5);
+                double x = Math.Max(0, p.X + U(-12, 4) * 100), y = p.Y < 4000 ? 0 : FachadaNorteMm;
+                Torre = Torre.Com(andar, E(CategoriaDoPrisma.PortaOuJanela, x, y, x + U(8, 16) * 100, y + 150, porta ? 0 : 1000, 2100));
+                _cena.Add($"{(porta ? "porta" : "janela")} em {andar}");
+            }
+            if (!Vez(0.3)) return;
+            var c = _molhados[U(0, _molhados.Count - 1)];
+            double oeste = Math.Max(0, c.X + U(-15, 5) * 100), sul = Math.Max(150, Math.Min(4850, c.Y + U(-15, 5) * 100));
+            Torre = Torre.Com(andar, E(CategoriaDoPrisma.Escada, oeste, sul, oeste + 1200, sul + 3000));
+            _cena.Add($"escada em {andar}");
+        }
+
+        // Em alvenaria, que não para o tubo: só a área marcada diz que ali não passa.
+        private void ElevadorAoLado()
+        {
+            double x = _banheiros[_banheiros.Count - 1].X1;
+            if (_elevador != null || x > 8200 || !Vez(0.5)) return;
+            var paredes = new[] { (x, 150.0, x + 150, 1650.0), (x + 1650, 150.0, x + 1800, 1650.0), (x + 150, 150.0, x + 1650, 300.0) }
+                .Select(p => E(CategoriaDoPrisma.ParedeLeve, p.Item1, p.Item2, p.Item3, p.Item4)).ToArray();
+            Torre = Abaixo.Prepend(Tipo3).Aggregate(Torre, (torre, andar) => torre.Com(andar, paredes))
+                .ComAreaSemTubo(Regiao(x, 150, x + 1800, 1650));
+            _cena.Add("elevador ao lado do último banheiro");
         }
 
         // O banheiro que não desce em canto nenhum, para a busca, e a cozinha em que nenhum shaft cabe.

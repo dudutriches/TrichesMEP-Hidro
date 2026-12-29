@@ -97,7 +97,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private IEnumerable<string> Eixo(OpcaoDeTransicao o, EixoDoDesvio e)
         {
             var piso = Andar(o).Pavimento;
-            var solidos = NoAndar(o.Origens[0].Descida.Caminho, o.Indice + 1)
+            var caminho = o.Origens[0].Descida.Caminho;
+            var solidos = NoAndar(caminho, o.Indice + 1)
                 .Where(s => Duros.Contains(s.Categoria) || s.Categoria == CategoriaDoPrisma.Laje).ToList();
             var forros = piso.Elementos.Where(f => f.Categoria == CategoriaDoPrisma.Forro && f.FundoMm > piso.NivelMm &&
                 f.TopoMm < piso.NivelAcimaMm).ToList();
@@ -109,14 +110,18 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 if (Montado(o) && queda > QuedaMaxima + 1e-6)
                     yield return $"{e.Prumada.Nome} cai {queda:0.0000} no trecho {i}, mais de 1°";
             }
-            // O pilar de onde a prumada já sai é aviso próprio do produto, e não um choque da rota.
-            var daPartida = solidos.Where(s => AteMm(e.Pontos[0], s.Regiao) < raio + FolgaMm).ToList();
-            foreach (var s in solidos.Except(daPartida))
+            // O pilar ou a escada de onde a prumada já sai é aviso próprio do produto, e não um choque da rota.
+            bool DaPartida(RegiaoEmPlanta r) => AteMm(e.Pontos[0], r) < raio + FolgaMm;
+            foreach (var s in solidos.Where(s => !DaPartida(s.Regiao)))
             {
                 double perto = AoLongo(e.Pontos).Min(p => AteOSolidoMm(p, s)) - raio;
                 if (perto < (s.Categoria == CategoriaDoPrisma.Laje ? 0 : FolgaMm) - RuidoMm)
                     yield return $"{e.Prumada.Nome} passa a {perto:0.0} mm de {s.Referencia}";
             }
+            foreach (var (onde, regiao) in NoAndar(caminho, o.Indice + 1).Where(s => s.Categoria == CategoriaDoPrisma.Escada)
+                .Select(s => (s.Referencia, s.Regiao)).Concat(caminho.AreasSemTubo.Select(a => ("área sem tubo", a))))
+                if (!DaPartida(regiao) && AoLongo(e.Pontos).Min(p => AteMm(p, regiao)) < raio - RuidoMm)
+                    yield return $"{e.Prumada.Nome} passa por {onde}";
             // Dentro da reserva não há forro: o rebaixo é o do caminho até ela.
             double TopoDoForro(Ponto p) => forros.Where(f => AteMm(p, f.Regiao) == 0).Select(f => f.TopoMm)
                 .DefaultIfEmpty(piso.NivelMm + _predio.PeDireitoMm + 50).Max();
