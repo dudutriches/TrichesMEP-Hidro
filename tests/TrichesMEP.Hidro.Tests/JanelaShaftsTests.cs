@@ -1877,6 +1877,51 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Equal("Pia 1 e Serviço 1", Assert.Single(janela.NomesNaLista));
         });
 
+        /// <summary>Um por aparelho. Ficam de fora o que não desce, o que já está no modelo, a segunda linha, o recolhido, também à vista,
+        /// e o ponto do usuário, que é outra posição para comparar.</summary>
+        [Fact]
+        public void MarcarTodosMarcaALinhaPrincipalDeCadaAparelho() => NaJanela(janela =>
+        {
+            var ponto = QueDesce(Viavel(Lugar(null, doUsuario: true), 12.4, 150, 0, 0, null), 4);
+            var meuPonto = new LocalAnalisado(ponto.Local, ponto.Verificacao, Array.Empty<Rota>(), null, Array.Empty<string>(), 1,
+                ponto.Descida, new LugarNoTipo("Meu ponto 1", Array.Empty<Aparelho>(), null, false, false, null));
+            janela.Mostrar(Resultado(new[] { DoTipo(1), DoTipo(1, 2, segunda: true), DoTipo(2, 0), DoTipo(3, 2),
+                DoTipo(4, inserido: "SH-04"), DoTipo(1, perto: true), meuPonto }));
+            string[] Marcados() => janela.Marcados.Select(l => l.Lugar.Nome).ToArray();
+            int avisos = janela.Selecionados.Count;
+            janela.Clicar("Marcar todos");
+            Assert.Equal(new[] { "Chuveiro 1", "Chuveiro 3" }, Marcados());
+            Assert.True(janela.Caixa(0).IsChecked);
+            Assert.Contains("2 marcados", janela.Texto);
+            Assert.Equal("Inserir marcados (2)", janela.Inserir.Content);
+            Assert.Equal(avisos, janela.Selecionados.Count); // a linha escolhida não muda
+
+            janela.Clicar(janela.Caixa(0)); // com uma a menos, volta a oferecer todas
+            janela.Clicar(janela.Controle<CheckBox>("Mostrar 1 perto de shaft de banheiro"));
+            janela.Clicar(janela.Caixa(1));
+            janela.Clicar("Marcar todos");
+            Assert.Equal(new[] { "Chuveiro 1", "outro canto", "Chuveiro 3" }, Marcados());
+            janela.Clicar("Desmarcar todos"); // também a que o usuário marcou à parte
+            Assert.Empty(janela.Marcados);
+            Assert.False(janela.Inserir.IsEnabled);
+            Assert.True(janela.Botao("Marcar todos").IsVisible);
+        });
+
+        [Fact]
+        public void MarcarTodosSoApareceNaListaDoTipoComOQueMarcar() => NaJanela(janela =>
+        {
+            void SemBotao() => Assert.DoesNotContain(Janela.Todos<Button>(janela.Raiz), b => b.IsVisible && Janela.NomeDe(b).EndsWith("arcar todos"));
+            SemBotao();
+            janela.Mostrar(Resultado(new[] { Viavel("Pilar 1"), Viavel("Pilar 2") })); // as posições disputam os mesmos tubos
+            SemBotao();
+            janela.Mostrar(Resultado(new[] { DoTipo(1, inserido: "SH-01") }));
+            SemBotao();
+            janela.Mostrar(Resultado(new[] { DoTipo(1) }));
+            janela.Focar(janela.Botao("Marcar todos"));
+            janela.Tab(FocusNavigationDirection.Next);
+            Assert.Equal("Chuveiro 1", Janela.NomeDe(janela.Foco)); // a tabela vem logo depois
+        });
+
         /// <summary>Perto de um shaft de banheiro, a pia que já tem o dela não se esconde.</summary>
         [Fact]
         public void APiaComShaftProprioFicaNaLista() => NaJanela(janela =>

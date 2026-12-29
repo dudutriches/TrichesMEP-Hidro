@@ -10,6 +10,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 - Em **Planejar transições do pavimento**, acima da lista ficam as linhas que valem para o pavimento: quantos lugares atravessam laje sem furo, quantos usam vão a confirmar como shaft e, em negrito, os pavimentos com leitura incompleta. Nenhum lugar sai como **Pronto** com a leitura incompleta. A classificação aparece já no plano. Antes, só vinha depois de refinar, e uma falta na leitura rebaixava todos os lugares.
 - A conta das classes aparece acima da lista e em **Refinar soluções**, com as mesmas palavras: "3 sem saída · 8 mudam projeto de outro · 3 a conferir · 8 só pedem o furo". Cada proposta e cada alternativa mostra a classe e o pior fato antes e depois. A que piora a classe de algum lugar traz **Não recomendada**. Antes, numa proposta em conjunto, um lugar podia indicar a troca que piorava o outro.
 - O shaft inserido a partir do plano do pavimento leva a classe e o pior fato em **Observações**, como em "Falta conferir: Forro não lido no ponto crítico do desvio em Tipo 2. E mais 2."
+- Na lista do tipo do **Analisar Shafts**, **Marcar todos** marca o lugar principal de cada aparelho. A segunda linha, o **Meu ponto** e o que fica recolhido em **Mostrar** continuam com a escolha à parte. Com todos marcados, o botão vira **Desmarcar todos** e tira todas as marcas.
 
 ### Alterado
 

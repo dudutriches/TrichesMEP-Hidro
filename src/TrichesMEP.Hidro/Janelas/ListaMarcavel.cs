@@ -16,12 +16,13 @@ namespace TrichesMEP.Hidro.Janelas
     {
         protected const string Marcado = "Marcado";
         protected readonly TabelaDeLocais Tabela = new TabelaDeLocais("Locais");
-        protected readonly Action AoMarcar;
+        private readonly Action _aoMarcar;
+        private bool _emLote;
         protected List<LinhaDeLocal> Linhas { get; private set; } = new List<LinhaDeLocal>();
 
         protected ListaMarcavel(Action aoMarcar, Action aoSelecionar)
         {
-            AoMarcar = aoMarcar;
+            _aoMarcar = aoMarcar;
             // Na menor tela, uma linha pode ser mais alta que a tabela.
             VirtualizingPanel.SetScrollUnit(Tabela, ScrollUnit.Pixel);
             Tabela.SelectionChanged += (_, __) => aoSelecionar();
@@ -46,9 +47,20 @@ namespace TrichesMEP.Hidro.Janelas
         {
             Linhas = resultado == null ? new List<LinhaDeLocal>()
                 : resultado.Locais.Select((local, i) => new LinhaDeLocal(local, i, resultado)).ToList();
-            foreach (LinhaDeLocal linha in Linhas) linha.PropertyChanged += (_, __) => AoMarcar();
+            foreach (LinhaDeLocal linha in Linhas) linha.PropertyChanged += (_, __) => { if (!_emLote) AoMarcar(); };
             Preencher(resultado);
         }
+
+        /// <summary>Várias marcas de uma vez: a janela responde, e o leitor de tela fala, uma vez só.</summary>
+        protected void Marcar(IEnumerable<LinhaDeLocal> linhas, bool marcado)
+        {
+            _emLote = true;
+            foreach (LinhaDeLocal linha in linhas) linha.Marcado = marcado;
+            _emLote = false;
+            AoMarcar();
+        }
+
+        protected virtual void AoMarcar() => _aoMarcar();
 
         protected abstract void Preencher(ResultadoDaAnalise resultado);
 
