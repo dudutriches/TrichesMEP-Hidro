@@ -55,6 +55,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal bool ComLouca { get; }
         /// <summary>Só é conferido nos cantos do tipo.</summary>
         internal bool EmDuasParedes { get; }
+        internal bool CantoLivre => EmDuasParedes && !ComLouca;
         internal double OrdemMm => Math.Round(DistanciaMm) + (ComLouca ? AcrescimoDaLoucaMm : 0);
         internal DescidaReta Descida { get; }
         internal bool Desce => Descida.Vencidos > 0;

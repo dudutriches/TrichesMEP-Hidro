@@ -30,14 +30,16 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
             var quinas = AparelhosDoPavimento.Ligados(posicoes,
                 (a, b) => Medida.SemRuido(Medida.Horizontal(a.Quina, b.Quina)) < MesmaQuinaMm, cancelar);
-            // A face solta de um pilar só serve onde nenhum canto de duas paredes desce.
-            Cantos = quinas.Select(grupo => grupo.OrderByDescending(o => o.Desce).ThenByDescending(o => o.EmDuasParedes)
+            var melhores = quinas.Select(grupo => grupo.OrderByDescending(o => o.Desce).ThenByDescending(o => o.CantoLivre)
                 .ThenByDescending(o => o.Descida.Vencidos).ThenBy(o => o.ComLouca)
                 .ThenBy(o => o.QuantosAvisos).ThenByDescending(o => Medida.SemRuido(o.Local.Dimensoes.LarguraMm))
                 .ThenBy(o => o.Local.AvancoMm).ThenBy(o => o.Local.Enchimento == null).ThenBy(o => o.DistanciaMm)
                 .ThenByDescending(o => Medida.SemRuido(Cross(Vetor(aparelho.Meio, o.Quina),
-                    Vetor(o.Quina, o.Local.Centro)))).First())
-                .OrderByDescending(o => o.EmDuasParedes).ThenBy(o => o.OrdemMm).ThenBy(o => o, Comparer<OpcaoDoTipo>.Create(Desempatar)).ToList();
+                    Vetor(o.Quina, o.Local.Centro)))).First()).ToList();
+            // A face solta de um pilar só fica para trás quando um canto de duas paredes, sem louça, desce.
+            bool temCantoLivre = melhores.Any(o => o.Desce && o.CantoLivre);
+            Cantos = melhores.OrderBy(o => temCantoLivre && !o.EmDuasParedes).ThenBy(o => o.OrdemMm)
+                .ThenBy(o => o, Comparer<OpcaoDoTipo>.Create(Desempatar)).ToList();
             Primeiro = Vao ?? Cantos.FirstOrDefault(c => c.Desce) ?? Cantos.FirstOrDefault();
         }
 
