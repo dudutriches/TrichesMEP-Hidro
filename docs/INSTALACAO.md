@@ -4,9 +4,29 @@ O TrichesMEP Hidro usa um AddInId próprio no manifesto `TrichesMEP.Hidro.addin`
 
 ## Assistente para Windows x64
 
-1. Baixe o EXE do [Hidro no GitHub](https://github.com/dudutriches/TrichesMEP-Hidro/releases/latest). Para conferir a integridade, compare a saída de `Get-FileHash -Algorithm SHA256` com o valor em `SHA256SUMS.txt`.
+1. Baixe o EXE e o `SHA256SUMS.txt` do [Hidro no GitHub](https://github.com/dudutriches/TrichesMEP-Hidro/releases/latest) e [confira o arquivo](#conferir-o-exe-e-passar-pelo-aviso-do-windows).
 2. Salve os projetos e feche o Revit. Execute o EXE na conta que usa o Revit 2023, sem elevar permissões. O assistente requer .NET Framework 4.8 e Windows PowerShell 5.1. Se faltar o WebView2, o instalador Evergreen da Microsoft precisa de internet.
 3. Clique em **Instalar**. O assistente confere o pacote, atualiza o Loader quando necessário e ativa a nova revisão. Abra o Revit 2023 e confira **TrichesMEP Hidro → Estudos Preliminares → Analisar Shafts**.
+
+### Conferir o EXE e passar pelo aviso do Windows
+
+O EXE não tem assinatura digital. Por isso, o Windows pode abrir uma tela azul com o título **O Windows protegeu o computador**. Antes de continuar, confira se o arquivo é o publicado. Abra o PowerShell, troque o nome do arquivo pelo que você baixou e compare o resultado com o código do `SHA256SUMS.txt`. Letras maiúsculas ou minúsculas não fazem diferença.
+
+```powershell
+Get-FileHash -Algorithm SHA256 "$env:USERPROFILE\Downloads\TrichesMEP-Hidro-1.0.5-Revit2023-x64.exe"
+```
+
+Se os códigos forem iguais, escolha **Mais informações** e depois **Executar assim mesmo**.
+
+Pare e não execute o arquivo se:
+
+- os códigos forem diferentes, mesmo depois de baixar de novo;
+- o arquivo tiver vindo de outro lugar que não a página de versões do GitHub;
+- o antivírus acusar um vírus pelo nome;
+- o Windows pedir senha de administrador, porque o Hidro não precisa dela;
+- a tela não mostrar **Executar assim mesmo**. O Controle Inteligente de Aplicativos ou uma regra da empresa está bloqueando o arquivo: fale com quem cuida dos computadores, sem desligar a proteção.
+
+### Consertar ou remover
 
 Se o Hidro parar de abrir ou faltar algum arquivo, feche o Revit e execute o mesmo EXE de novo. O assistente troca a pasta danificada por uma nova e, se algo falhar no meio, devolve tudo como estava. Os arquivos do Hidro voltam ao original: se você editou a família dentro da pasta da versão, salve antes uma cópia em outro lugar. Arquivos que não vieram no pacote ficam em uma pasta `guardada-` ao lado de `versoes`.
 
