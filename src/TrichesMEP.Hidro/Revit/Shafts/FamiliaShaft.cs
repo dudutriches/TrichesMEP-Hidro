@@ -73,7 +73,8 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                 new DimensoesDoShaft(Mm(Largura), Mm(Profundidade)), null, -1, doUsuario: false);
             string codigo = CodigoDe(instancia);
             return new ShaftExistente(codigo, TextoDeShafts.SituacaoDe(Parametro(instancia, Situacao).AsString()), local.Retangulo,
-                DadosDoShaft.Ler(instancia, codigo), nivel == null ? double.NaN : ColetorDoPavimento.CotaMm(nivel));
+                DadosDoShaft.Ler(instancia, codigo), nivel == null ? double.NaN : ColetorDoPavimento.CotaMm(nivel),
+                instancia.Id.ToString());
         }
 
         /// <summary>Vazio na família sem código: o nulo diria que o lugar está livre.</summary>

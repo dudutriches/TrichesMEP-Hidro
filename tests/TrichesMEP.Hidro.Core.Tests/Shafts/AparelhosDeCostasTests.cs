@@ -42,9 +42,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
             // Os dois de uma vez ou um depois do outro.
             var shafts = Preparar(antes, Array.Empty<ShaftExistente>(), Principais(antes)).Select(s => NoModelo(s))
-                .OrderBy(s => s.Identidade.Atende[0].Ponto.Y).ToArray();
-            Preparar(antes, shafts.Take(1).ToArray(), Principais(antes)
-                .Where(l => l.Lugar.Aparelhos[0].Pontos[0].Y > shafts[0].Identidade.Atende[0].Ponto.Y).ToArray());
+                .OrderBy(s => s.Identidade.Atende[0].Pecas[0].Y).ToArray();
+            Preparar(antes, shafts.Take(1).ToArray(), Principais(antes).OrderBy(l => l.Lugar.Aparelhos[0].Pontos[0].Y).Skip(1).ToArray());
 
             for (int vez = 0; vez < 3; vez++)
             {
@@ -81,7 +80,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Theory]
         [InlineData("SH-02")]
         [InlineData("SH-01")] // o Revit repete o código na cópia
-        public void ACopiaNoLugarDoOutroSaiEmAviso(string codigoDaCopia)
+        public void ACopiaNoLugarDoOutroPassaASerDele(string codigoDaCopia)
         {
             var antes = Analisar(Torre());
             var linhas = Principais(antes).OrderBy(l => l.Lugar.Aparelhos[0].Pontos[0].Y).ToArray();
@@ -90,7 +89,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             var depois = Analisar(Torre(), sul, copia);
             Assert.Equal(new[] { "SH-01", codigoDaCopia }, Codigos(depois));
             MesmoRetangulo(sul.Retangulo, Principais(depois).Single(l => l.Lugar.Aparelhos[0].Pontos[0].Y < 2550).Local.Retangulo);
-            Assert.Contains(depois.Avisos, a => a.Contains($"tem mais de um shaft no modelo: SH-01 e {codigoDaCopia}."));
+            Assert.DoesNotContain(depois.Avisos, a => a.Contains("SH-0"));
         }
 
         /// <summary>A viga do Primeiro toma as duas quinas junto da parede do meio. Cada um troca de canto do seu lado, e inserir um não

@@ -25,25 +25,29 @@ namespace TrichesMEP.Hidro.Core.Shafts
             Ambientes = new AmbientesDoPavimento(andar.Pavimento, perto, cancelar);
             _divisorias = Divisorias(andar.Pavimento);
 
-            var grupos = new List<(TipoDeAparelho Tipo, int Ambiente, IReadOnlyList<Ponto> Pontos, bool Clicado)>();
+            var grupos = new List<(TipoDeAparelho Tipo, int Ambiente, IReadOnlyList<Ponto> Pontos, bool Clicado, List<Ponto> Pecas)>();
             foreach (var (tipo, ponto) in pedido.Clicados)
             {
                 cancelar.ThrowIfCancellationRequested();
                 var clique = Ambientes.MaisProximo(ponto, ponto);
-                grupos.Add((tipo, clique.Ambiente, new[] { clique.Ponto }, true));
+                grupos.Add((tipo, clique.Ambiente, new[] { clique.Ponto }, true, new List<Ponto> { ponto }));
             }
             foreach (var lido in Lidos(pecas, cancelar))
             {
                 // O clique substitui a sugestão do modelo. Dois cliques continuam sendo dois pedidos.
-                if (grupos.Any(g => g.Clicado && g.Tipo == lido.Tipo && g.Ambiente == lido.Ambiente &&
-                    lido.Pontos.Any(p => MesmaPeca(g.Pontos[0], p, _divisorias)))) continue;
-                grupos.Add((lido.Tipo, lido.Ambiente, lido.Pontos, false));
+                var clique = grupos.Where(g => g.Clicado && g.Tipo == lido.Tipo && g.Ambiente == lido.Ambiente &&
+                        lido.Pontos.Any(p => MesmaPeca(g.Pontos[0], p, _divisorias)))
+                    .OrderBy(g => lido.Pontos.Min(p => Medida.Horizontal(g.Pontos[0], p))).FirstOrDefault();
+                // O clique some quando a janela fecha, e a peça fica.
+                if (clique.Clicado) clique.Pecas.AddRange(lido.Pecas);
+                else grupos.Add((lido.Tipo, lido.Ambiente, lido.Pontos, false, lido.Pecas));
             }
             Aparelhos = grupos.GroupBy(g => g.Tipo).OrderBy(t => t.Key).SelectMany(tipo => tipo
                 .Select(g => (Grupo: g, Meio: Aparelho.Media(g.Pontos)))
                 .OrderBy(g => Math.Round(Medida.SemRuido(g.Meio.X))).ThenBy(g => Math.Round(Medida.SemRuido(g.Meio.Y)))
                 .ThenBy(g => g.Meio.X).ThenBy(g => g.Meio.Y)
-                .Select((g, i) => new Aparelho(tipo.Key, i + 1, g.Grupo.Pontos, g.Grupo.Ambiente, g.Grupo.Clicado)))
+                .Select((g, i) => new Aparelho(tipo.Key, i + 1, g.Grupo.Pontos, g.Grupo.Ambiente, g.Grupo.Clicado,
+                    g.Grupo.Pecas)))
                 .ToList().AsReadOnly();
         }
 
@@ -53,14 +57,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>O leitor já entrega o menor retângulo em planta.</summary>
         internal static Ponto Centro(PecaLida peca) => Aparelho.Media(peca.Corpo.Contorno);
 
-        private IEnumerable<(TipoDeAparelho Tipo, int Ambiente, IReadOnlyList<Ponto> Pontos)> Lidos(IReadOnlyList<PecaLida> pecas,
-            CancellationToken cancelar)
+        private IEnumerable<(TipoDeAparelho Tipo, int Ambiente, IReadOnlyList<Ponto> Pontos, List<Ponto> Pecas)> Lidos(
+            IReadOnlyList<PecaLida> pecas, CancellationToken cancelar)
         {
             var lidos = pecas.Select(peca =>
             {
                 cancelar.ThrowIfCancellationRequested();
                 var local = Ambientes.MaisProximo(JuntoDaParede(peca, _divisorias), Centro(peca));
-                return (peca.Tipo, local.Ambiente, local.Ponto);
+                return (peca.Tipo, local.Ambiente, local.Ponto, Pecas: new List<Ponto> { Centro(peca) });
             }).OrderBy(l => l.Ponto.X).ThenBy(l => l.Ponto.Y).ToList();
 
             var unicos = Ligados(lidos, (a, b) => a.Tipo == b.Tipo && a.Ambiente == b.Ambiente &&
@@ -70,7 +74,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 if (grupo.Count == 1) return primeiro;
                 Ponto media = Aparelho.Media(grupo.Select(p => p.Ponto).ToList());
                 var local = Ambientes.MaisProximo(media, media);
-                return (primeiro.Tipo, local.Ambiente, local.Ponto);
+                return (primeiro.Tipo, local.Ambiente, local.Ponto, Pecas: grupo.SelectMany(p => p.Pecas).ToList());
             }).ToList();
 
             bool Servico(TipoDePeca tipo) => tipo is TipoDePeca.Tanque or TipoDePeca.Lavadora;
@@ -87,7 +91,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 bool temTanque = grupo.Any(p => p.Tipo == TipoDePeca.Tanque);
                 var pontos = grupo.Where(p => !temTanque || p.Tipo == TipoDePeca.Tanque).Select(p => p.Ponto)
                     .OrderBy(p => Math.Round(Medida.SemRuido(p.X))).ThenBy(p => Math.Round(Medida.SemRuido(p.Y))).ToList();
-                yield return (tipo, grupo[0].Ambiente, pontos);
+                yield return (tipo, grupo[0].Ambiente, pontos, grupo.SelectMany(p => p.Pecas).ToList());
             }
         }
 

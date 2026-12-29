@@ -12,7 +12,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 {
     public sealed class IdentidadeDoShaftTests
     {
-        private const string Gravada = "1|2|9000|-150.25|Chuveiro;1400;2450.125|Servico;-30.5;0";
+        private const string Gravada = "1|2|9000|-150.25|Chuveiro;1400;2450.125|Servico;-30.5;0;800;0.5";
 
         [Theory]
         [InlineData("pt-BR")]
@@ -26,7 +26,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 var lida = IdentidadeDoShaft.Ler(Gravada);
                 Assert.Equal((2, 9000.0, -150.25), (lida.Transicao, lida.TipoMm, lida.NivelMm));
                 Assert.Equal(new[] { TipoDeAparelho.Chuveiro, TipoDeAparelho.Servico }, lida.Atende.Select(a => a.Tipo));
-                Assert.Equal(2450.125, lida.Atende[0].Ponto.Y);
+                Assert.Equal(new Ponto(1400, 2450.125, 0), Assert.Single(lida.Atende[0].Pecas));
+                Assert.Equal(new[] { new Ponto(-30.5, 0, 0), new Ponto(800, 0.5, 0) }, lida.Atende[1].Pecas);
                 Assert.Equal(Gravada, lida.ToString());
             }
             finally { Thread.CurrentThread.CurrentCulture = antes; }
@@ -40,6 +41,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [InlineData("1|-1|9000|9000|Chuveiro;1400;2450")]
         [InlineData("1|0|9000|NaN|Chuveiro;1400;2450")]
         [InlineData("1|0|9000|9000|Chuveiro;1400")]
+        [InlineData("1|0|9000|9000|Chuveiro")]
+        [InlineData("1|0|9000|9000|Chuveiro;1400;2450;700")]
         [InlineData("1|0|9000|9000|Chuveiro;1400;2450,5")]
         [InlineData("1|0|9000|9000|Banheira;1400;2450")]
         [InlineData("1|0|9000|9000|0;1400;2450")]
@@ -53,7 +56,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             var r = Analisar(Padrao(), clicados: cliques);
             var identidade = Preparar(r, r.Locais[0]).Identidade;
             Assert.Equal((0, 9000.0, 9000.0), (identidade.Transicao, identidade.TipoMm, identidade.NivelMm));
-            Assert.Equal(cliques, identidade.Atende);
+            Assert.Equal(cliques, identidade.Atende.Select(a => (a.Tipo, Assert.Single(a.Pecas))));
         }
 
         [Fact]

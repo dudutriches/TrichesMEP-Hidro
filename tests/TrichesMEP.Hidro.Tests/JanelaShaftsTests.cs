@@ -1567,13 +1567,13 @@ namespace TrichesMEP.Hidro.Tests
             LevarLinha(janela, escolha, origem);
             Assert.Equal(1, Atende().Transicao);
             Assert.Equal(origem.Descida.Caminho.Analisado.Pavimento.NivelMm, Atende().TipoMm);
-            Assert.Equal((TipoDeAparelho.Chuveiro, new Ponto(400, 100, 0)), Assert.Single(Atende().Atende));
+            Assert.Equal(new Ponto(400, 100, 0), Assert.Single(Assert.Single(Atende().Atende, a => a.Tipo == TipoDeAparelho.Chuveiro).Pecas));
 
             // A linha da transição não tem aparelho: vale o que os tubos já traziam.
             escolha.GetType().GetMethod("TrocarPorPontos", Membros)
                 .Invoke(escolha, new object[] { TubosDaTransicao.De(QueDesce(Viavel("Parede 3"), 3)), false });
             Assert.Equal(2, Atende().Transicao);
-            Assert.Equal((TipoDeAparelho.Chuveiro, new Ponto(400, 100, 0)), Assert.Single(Atende().Atende));
+            Assert.Equal(new Ponto(400, 100, 0), Assert.Single(Assert.Single(Atende().Atende, a => a.Tipo == TipoDeAparelho.Chuveiro).Pecas));
 
             MethodInfo fazer = escolha.GetType().GetMethod("Fazer", Membros);
             fazer.Invoke(escolha, new[] { Enum.Parse(fazer.GetParameters()[0].ParameterType, "LimparPrumadas") });
@@ -1849,6 +1849,16 @@ namespace TrichesMEP.Hidro.Tests
             janela.Mostrar(Resultado(new[] { DoTipo(1, perto: true, dividida: true) }));
             janela.Clicar(janela.Controle<CheckBox>(MostrarPerto));
             Assert.Equal("Pia 1 e Serviço 1", Assert.Single(janela.NomesNaLista));
+        });
+
+        /// <summary>Perto de um shaft de banheiro, a pia que já tem o dela não se esconde.</summary>
+        [Fact]
+        public void APiaComShaftProprioFicaNaLista() => NaJanela(janela =>
+        {
+            janela.Mostrar(Resultado(new[] { DoTipo(1), DoTipo(1, perto: true, inserido: "SH-04"), DoTipo(2, perto: true) }));
+            Assert.Equal(new[] { "Chuveiro 1", "Pia 1" }, janela.NomesNaLista);
+            janela.Clicar(janela.Controle<CheckBox>("Mostrar 1 perto de shaft de banheiro"));
+            Assert.Equal(new[] { "Chuveiro 1", "Pia 1", "Pia 2" }, janela.NomesNaLista);
         });
 
         [Fact]

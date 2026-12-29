@@ -27,9 +27,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         /// <param name="identidade">A que ele guarda. Sem ela, só a sobreposição diz de quem é o shaft.</param>
         /// <param name="nivelMm">A cota do nível em que ele está agora. A cópia em outro andar não atende os aparelhos do original.</param>
+        /// <param name="id">O do elemento, para dizer qual é qual quando a cópia mantém o código.</param>
         public ShaftExistente(string codigo, SituacaoDoShaft situacao, IReadOnlyList<Ponto> retangulo, IdentidadeDoShaft identidade,
-            double nivelMm) : this(codigo, situacao, retangulo)
+            double nivelMm, string id = null) : this(codigo, situacao, retangulo)
         {
+            Id = id;
             if (identidade != null && IdentidadeDoShaft.MesmoNivel(identidade.NivelMm, nivelMm)) Identidade = identidade;
         }
 
@@ -38,6 +40,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public IReadOnlyList<Ponto> Retangulo { get; }
         /// <summary>Nula no shaft sem o dado e na cópia que foi para outro andar.</summary>
         public IdentidadeDoShaft Identidade { get; }
+
+        internal string Id { get; }
 
         internal bool Atende(double tipoMm, int transicao) => Situacao != SituacaoDoShaft.Descartado &&
             Identidade?.Transicao == transicao && IdentidadeDoShaft.MesmoNivel(Identidade.TipoMm, tipoMm);

@@ -246,6 +246,17 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void AReservaDoBoxDeCantoQueAndaPoucoContinuaPronta()
+        {
+            PedidoPorAparelho Com(double folgaMm) => Pedido(Padrao().Com(Tipo3, BoxNoCanto(900, folgaMm))
+                .Com(Tipo2, Elemento(CategoriaDoPrisma.Viga, 89, 0, 1800, 9000, 2700, -500, 0)));
+            var antes = Planejar(Com(0));
+            var depois = Planejar(Com(2), NoModelo(Assert.Single(antes.Plano.Escolhidas), "SH-10"));
+            Assert.StartsWith("Já inseridas: Chuveiro 1 em SH-10. " + Pronta, depois.Plano.Resumo);
+            Assert.DoesNotContain(depois.Plano.Pendencias, p => p.Contains("não foi encontrado"));
+        }
+
+        [Fact]
         public void DuasReservasDaMesmaOrigemDizemOsDoisCodigos()
         {
             var pedido = Pedido(Torre());
@@ -263,6 +274,35 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             var antes = Planejar(pedido);
             var depois = Planejar(pedido, NoModelo(De(antes, "Chuveiro 2"), "SH-10", outroNivel: 1));
             Assert.Equal(antes.Plano.Resumo, depois.Plano.Resumo);
+        }
+
+        // Os mesmos banheiros no Tipo 2 e no Tipo 3: o projetista troca de andar no meio do trabalho.
+        [Fact]
+        public void AsReservasFeitasDeOutroAndarRepetidoSaemEmAviso()
+        {
+            var doTres = Pedido(Torre(Primeiro).Com(Tipo2, Chuveiro(id: 19), Chuveiro(4400, id: 20), Chuveiro(7400, id: 21)));
+            var c = doTres.Caminho;
+            PedidoPorAparelho DoDois(params ShaftExistente[] nele) => new PedidoPorAparelho(
+                new CaminhoDaDescida(c.Pavimentos[0], c.Pavimentos.Skip(1).ToList(), c.Saida, c.AreasSemTubo), doTres.Clicados, 450, 120,
+                1, 1, nele, Array.Empty<Ponto>(), doTres.Alturas, Array.Empty<string>(), Array.Empty<string>());
+            string Aviso(string onde, string codigos) => $"Já há reservas feitas a partir {onde} para aparelhos que estão no mesmo lugar " +
+                $"em planta: {codigos}. Se as prumadas são as mesmas, analise a partir dele ou marque essas reservas como Descartado " +
+                "antes de inserir outras.";
+
+            var doTipo2 = Todas(Planejar(DoDois())).Select(r => (r.Item1 + 1, r.Item2)).ToArray();
+            Assert.Contains(Aviso("do pavimento Tipo 2", "SH-01, SH-02 e SH-03"), Planejar(doTres, doTipo2).Plano.Pendencias);
+            // O chuveiro do meio fica em outro lugar no Tipo 3.
+            Assert.Contains(Aviso("do pavimento Tipo 2", "SH-01 e SH-03"),
+                Planejar(Pedido(Torre(Primeiro, chuveiro2: 5000)), doTipo2).Plano.Pendencias);
+            // Com a viga no Tipo 2, as do Tipo 3 ficam nele, e a descida que parte dele não tem o nome do andar de cima.
+            var doTipo3 = Todas(Planejar(Pedido(Torre())));
+            Assert.All(doTipo3, r => Assert.Equal(0, r.Item1));
+            Assert.Contains(Aviso("de outro pavimento", "SH-01, SH-02 e SH-03"),
+                Planejar(DoDois(doTipo3.Select(r => r.Item2).ToArray())).Plano.Pendencias);
+
+            var descartadas = doTipo2.Select(r => (r.Item1, new ShaftExistente(r.Item2.Codigo, SituacaoDoShaft.Descartado,
+                r.Item2.Retangulo, r.Item2.Identidade, r.Item2.Identidade.NivelMm))).ToArray();
+            Assert.DoesNotContain(Planejar(doTres, descartadas).Plano.Pendencias, p => p.Contains("reservas feitas a partir"));
         }
 
         [Fact]

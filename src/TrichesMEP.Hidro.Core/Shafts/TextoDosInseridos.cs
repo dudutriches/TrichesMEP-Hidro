@@ -24,10 +24,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 "Aparelho clicado precisa ser clicado de novo.";
         }
 
-        internal static string Repetidos(Aparelho aparelho, IReadOnlyList<ShaftExistente> shafts) =>
-            $"{aparelho.Nome} tem mais de {(shafts[0].Identidade.Transicao == 0 ? "um shaft" : "uma reserva de transição")} no modelo: " +
-            $"{TextoDaDescida.Lista(shafts.Select(Codigo))}. " +
-            "Fique com um só e marque o que sobra como Descartado.";
+        internal static string Repetidos(Aparelho aparelho, IReadOnlyList<ShaftExistente> shafts)
+        {
+            bool mesmoCodigo = shafts.Select(Codigo).Distinct().Count() < shafts.Count;
+            return $"{aparelho.Nome} tem mais de {(shafts[0].Identidade.Transicao == 0 ? "um shaft" : "uma reserva de transição")} no modelo: " +
+                TextoDaDescida.Lista(shafts.Select(s => Codigo(s) + (mesmoCodigo && s.Id != null ? $" (id {s.Id})" : ""))) +
+                ". Fique com um só e marque o que sobra como Descartado.";
+        }
 
         internal static string MarcadoDuasVezes(LocalAnalisado um, LocalAnalisado outro) =>
             $"{TextoDeShafts.DoLocal(um)} e {TextoDeShafts.DoLocal(outro)} atendem o mesmo aparelho. Desmarque um dos dois.";
@@ -47,6 +50,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal static string SoParte(ShaftExistente shaft, IEnumerable<Aparelho> com, IEnumerable<Aparelho> sem) =>
             $"{Codigo(shaft)} foi inserido só para {TextoDaDescida.Lista(com.Select(a => a.Nome))}. " +
             $"Confira se ele comporta também {TextoDaDescida.Lista(sem.Select(a => a.Nome))}.";
+
+        /// <param name="nome">Nulo quando o pavimento está fora da descida analisada.</param>
+        internal static string DeOutroPavimento(string nome, IEnumerable<ShaftExistente> reservas) =>
+            $"Já há reservas feitas a partir {(nome == null ? "de outro pavimento" : "do pavimento " + nome)} para aparelhos que estão no " +
+            $"mesmo lugar em planta: {TextoDaDescida.Lista(reservas.Select(Codigo))}. Se as prumadas são as mesmas, analise a partir dele " +
+            "ou marque essas reservas como Descartado antes de inserir outras.";
 
         /// <summary>A reserva de transição que a descida de hoje não usa.</summary>
         internal static string SemUso(ShaftExistente shaft, string nivel, string nome, DescidaReta descida)

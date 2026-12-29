@@ -11,12 +11,17 @@ namespace TrichesMEP.Hidro.Core.Shafts
     public sealed class Aparelho
     {
         public Aparelho(TipoDeAparelho tipo, int numero, IReadOnlyList<Ponto> pontos, int ambiente, bool clicado)
+            : this(tipo, numero, pontos, ambiente, clicado, pontos) { }
+
+        internal Aparelho(TipoDeAparelho tipo, int numero, IReadOnlyList<Ponto> pontos, int ambiente, bool clicado,
+            IReadOnlyList<Ponto> pecas)
         {
             if (pontos == null) throw new ArgumentNullException(nameof(pontos));
             if (pontos.Count == 0 || !pontos.All(Medida.Finito))
                 throw new ArgumentException("O aparelho precisa de um ou mais pontos finitos.", nameof(pontos));
             Tipo = tipo; Numero = numero; Ambiente = ambiente; Clicado = clicado;
-            Pontos = pontos.Select(p => new Ponto(p.X, p.Y, 0)).ToList().AsReadOnly();
+            Pontos = EmPlanta(pontos);
+            Pecas = EmPlanta(pecas);
             Meio = Media(Pontos);
         }
 
@@ -30,6 +35,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public string Nome => (Tipo == TipoDeAparelho.Servico ? "Serviço" : Tipo.ToString()) + " " + Numero;
 
         internal Ponto Meio { get; }
+        /// <summary>O centro de cada peça reunida nele e o ponto do clique. É por eles que outra análise o reconhece: o ponto junto da
+        /// parede salta de um lado da peça para o outro com poucos milímetros de diferença.</summary>
+        internal IReadOnlyList<Ponto> Pecas { get; }
+
+        private static IReadOnlyList<Ponto> EmPlanta(IEnumerable<Ponto> pontos) =>
+            pontos.Select(p => new Ponto(p.X, p.Y, 0)).ToList().AsReadOnly();
 
         internal static Ponto Media(IReadOnlyList<Ponto> pontos) =>
             new Ponto(pontos.Average(p => p.X), pontos.Average(p => p.Y), 0);

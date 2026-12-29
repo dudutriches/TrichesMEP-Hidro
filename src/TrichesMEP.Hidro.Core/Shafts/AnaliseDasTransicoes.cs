@@ -27,6 +27,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var prontas = new ReservasProntas(tipo.Locais, aparelhos, pedido.Caminho, existentes, pedido.Alturas.PeDireitoMm,
                 declividade, curvaMm, rodada, cancelar);
             var avisos = prontas.Avisos;
+            avisos.AddRange(ShaftsInseridos.DeOutroPavimento(pedido.Existentes.Concat(existentes.SelectMany(e => e)), aparelhos,
+                pedido.Caminho));
             var retas = PlanejamentoDeShafts.DescidasRetas(tipo.Locais);
             var opcoes = Gerar(prontas.Faltam, retas, existentes, pedido.Alturas.PeDireitoMm, declividade, curvaMm, etapas, cancelar, avisos, rodada);
             var calculadas = opcoes.ToList();
