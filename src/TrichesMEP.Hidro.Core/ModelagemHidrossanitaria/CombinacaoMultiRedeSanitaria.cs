@@ -18,10 +18,19 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             {
                 var secundarios = grupos.Where(g => g.Key != TipoTrechoSanitario.Esgoto).OrderBy(g => g.Key);
                 var bancos = MontarBancosSecundarios(secundarios, saidas, cargas, entradas, alvos, rumo);
-                var combinadas = CombinarParDeEsgotoComRedesSecundarias(pecas, alvoEsgoto, alvos, pendencias, bancos);
-                if (combinadas.Count != 0) return combinadas;
+                var combinadas = CombinarParDeEsgotoComRedesSecundarias(pecas, alvoEsgoto, alvos, pendencias, bancos, out bool completa);
+                if (completa) return combinadas;
+                if (combinadas.Count != 0)
+                {
+                    try { combinadas.AddRange(TodasDeUmaVez()); }
+                    catch (ArgumentException) { /* A recusa do outro caminho não invalida as opções já combinadas. */ }
+                    return combinadas;
+                }
             }
-            return SemTuboIngreme(pecas, CombinarRedesPadraoPorLado(grupos, saidas, cargas, entradas, alvos, rumo, pendencias));
+            return TodasDeUmaVez();
+
+            IReadOnlyList<AlternativaSanitaria> TodasDeUmaVez() =>
+                SemTuboIngreme(pecas, CombinarRedesPadraoPorLado(grupos, saidas, cargas, entradas, alvos, rumo, pendencias));
         }
 
         private static bool EhParBaciaECaixaNoEsgoto(IEnumerable<IGrouping<TipoTrechoSanitario, PecaSanitaria>> grupos)
@@ -55,23 +64,28 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             return alternativas.AsReadOnly();
         }
 
-        private static IReadOnlyList<AlternativaSanitaria> CombinarParDeEsgotoComRedesSecundarias(
+        private static List<AlternativaSanitaria> CombinarParDeEsgotoComRedesSecundarias(
             IReadOnlyList<PecaSanitaria> pecas, DestinoSanitario alvoEsgoto, IReadOnlyList<DestinoSanitario> alvos,
-            List<string> pendencias, ColetorDeBancoSecundario[] bancos)
+            List<string> pendencias, ColetorDeBancoSecundario[] bancos, out bool completa)
         {
             // As peças encaminhadas às entradas da caixa também participam do cálculo do banheiro.
             var pecasEsgoto = pecas.Where(p => Rede(p) == TipoTrechoSanitario.Esgoto).ToArray();
             var opcoes = GerarComRumoResolvido(pecasEsgoto, new[] { alvoEsgoto }, null);
-            var combinadas = new List<AlternativaSanitaria>(opcoes.Count);
-            foreach (var opcao in opcoes)
+            var livres = opcoes.Select(o => (Opcao: o, Rede: EscolherSecundariasSemChoque(o.Trechos, bancos)))
+                .Where(p => p.Rede != null).ToArray();
+            // A janela mostra uma opção por nome: conta como perdida a que não sobrou em nenhuma geometria.
+            int total = opcoes.Select(o => o.Nome).Distinct().Count(), ficaram = livres.Select(p => p.Opcao.Nome).Distinct().Count();
+            completa = ficaram == total;
+            if (!completa && ficaram != 0)
+                pendencias.Add($"{total - ficaram} de {total} opções do banheiro ficaram fora da lista: as outras redes da seleção interferem nelas.");
+            var combinadas = new List<AlternativaSanitaria>(livres.Length);
+            foreach (var (opcao, rede) in livres)
             {
-                var rede = EscolherSecundariasSemChoque(opcao.Trechos, bancos);
-                if (rede == null) continue;
                 var esgoto = opcao.FaltaDeQueda == null ? opcao :
                     opcao.ComQueda(opcao.FaltaDeQueda.ComAsOutrasRedes(trechos => EscolherSecundariasSemChoque(trechos, bancos)));
                 combinadas.Add(MontarAlternativaCombinada(esgoto, rede, alvos, pendencias));
             }
-            return combinadas.AsReadOnly();
+            return combinadas;
         }
 
         private static AlternativaSanitaria MontarAlternativaCombinada(AlternativaSanitaria esgoto,
