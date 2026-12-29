@@ -89,8 +89,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 .Where(t => !string.IsNullOrWhiteSpace(t)).Distinct().ToList();
             if (o.RebaixoMm > 0) detalhes.Add($"Rebaixo previsto de {Numero(o.RebaixoMm)} mm.");
             if (montagem == MontagemDoDesvio.Pendente) detalhes.Add("Confira as bolsas e os ângulos do traçado inicial.");
-            var avisos = o.Local.Descida.Avisos.Concat(origem.Descida.Avisos.Where(a => a.Pavimento == origem.Descida.Caminho.Analisado.Nome ||
-                origem.Descida.Caminho.Pavimentos.Take(o.Indice).Any(p => p.Nome == a.Pavimento))).ToList();
+            var avisos = o.AvisosDaPrumada(origem).ToList();
             detalhes.AddRange(TextoDaDescida.Avisos(avisos, true));
             var acima = ClassificacaoDeShaft.ConferirPisos(origem.Descida, -1, o.Indice - 1, detalhes);
             var abaixo = ClassificacaoDeShaft.ConferirPisos(o.Local.Descida, 0, o.Local.Descida.Vencidos - 1, detalhes);

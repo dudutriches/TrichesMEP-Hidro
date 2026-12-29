@@ -21,7 +21,12 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 .So(Tipo2, estrutura.Append(Laje()).Append(Forro(16, 0, 0, 10000, 8000, 2350)).ToArray())
                 .Com(Primeiro, estrutura.Where(e => e.Categoria == CategoriaDoPrisma.Pilar)
                     .Append(Elemento(CategoriaDoPrisma.Viga, 89, 0, 0, 2200, 2900, 2500, 3000)).ToArray());
-            var pedido = new PedidoPorAparelho(torre.Caminho(Primeiro), Array.Empty<(TipoDeAparelho, Ponto)>(),
+            return Planejar(torre.Caminho(Primeiro), esgoto, pluvial);
+        }
+
+        private static ResultadoDaAnalise Planejar(CaminhoDaDescida caminho, int esgoto, int pluvial)
+        {
+            var pedido = new PedidoPorAparelho(caminho, Array.Empty<(TipoDeAparelho, Ponto)>(),
                 450, 120, esgoto, pluvial, Array.Empty<ShaftExistente>(), Array.Empty<Ponto>(),
                 new AlturasInformadas(2500, null, false, false), Array.Empty<string>(), Array.Empty<string>());
             var existentes = pedido.Caminho.Pavimentos.Select(p => (IReadOnlyList<ShaftExistente>)Array.Empty<ShaftExistente>()).ToArray();
@@ -84,6 +89,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Contains("Levar o desvio de Serviço 1 para ", proposta.Motivo);
             Assert.Contains("em Tipo 2, onde cabem as curvas de 45° e 90°.", proposta.Motivo);
             Assert.DoesNotContain("Reposicionar os tubos", proposta.Motivo);
+            Assert.DoesNotContain("O desvio sai de", proposta.Motivo);
+            Assert.DoesNotContain("Aviso", proposta.Motivo);
 
             var depois = Assert.Single(estudo.Aplicar(estudo.Alteracoes).Plano.Escolhidas);
             Assert.NotEqual(antes.Local.Local.Centro, depois.Local.Local.Centro);
@@ -116,6 +123,25 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             var estudo = plano.Refinar(null, default);
             Assert.Empty(estudo.Alteracoes);
             Assert.Equal("1 desvio sem montagem com curvas de 45° e 90° · Serviço 1. Refaça o traçado deste desvio.", estudo.SemMontagem);
+        }
+
+        [Fact]
+        public void QuandoATrocaMudaDeAndarOMotivoDizOsDoisAndaresAParadaEOsAvisosNovos()
+        {
+            // O tanque para no Primeiro, onde as curvas não cabem. No Tipo 2 cabem, mas a descida passa pela bancada do Primeiro.
+            var torre = Padrao().Com(Tipo3, Peca(TipoDePeca.Tanque, 1300, 2110, 1500, 2310))
+                .Com(Tipo2, PilarEntreParedes[0], Forro(16, 0, 0, 10000, 8000, 2350))
+                .Com(Primeiro, PilarEntreParedes.Append(Forro(16, 0, 0, 10000, 8000, 2350)).ToArray())
+                .Com(Primeiro, Peca(TipoDePeca.Bancada, 3100, 700, 4300, 1600, 77))
+                .Com(Terreo, PilarEntreParedes[0], Elemento(CategoriaDoPrisma.Viga, 89, 0, 0, 2200, 2900, 2500, 3000));
+            var plano = Planejar(torre.Caminho(), 1, 0);
+            Assert.False(Assert.Single(plano.Plano.Escolhidas).Antecipada);
+            var estudo = plano.Refinar(null, default);
+            string motivo = Assert.Single(estudo.Alteracoes).Motivo;
+            Assert.Contains("em Tipo 2, onde cabem as curvas de 45° e 90°.", motivo);
+            Assert.Contains("O desvio sai de Primeiro e vai para Tipo 2, antes da parada em Primeiro.", motivo);
+            Assert.EndsWith("Aviso novo · bancada 77 (ARQ) (Primeiro).", motivo);
+            Assert.True(Assert.Single(estudo.Aplicar(estudo.Alteracoes).Plano.Escolhidas).Antecipada);
         }
 
         [Fact]

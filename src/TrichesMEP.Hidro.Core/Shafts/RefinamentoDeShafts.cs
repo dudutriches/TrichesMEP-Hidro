@@ -33,8 +33,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     motivos.AddRange(b.Avisos);
                 }
                 if (antes[i].Local.Local != depois[i].Local.Local)
-                    motivos.Add($"Levar o desvio de {Nomes(depois[i])} para {TextoDeShafts.DoLocal(depois[i].Local)} em " +
-                        $"{depois[i].Local.Descida.Caminho.Analisado.Nome}, onde cabem as curvas de 45° e 90°.");
+                    motivos.AddRange(TrocaDeLugar(antes[i], depois[i]));
                 if (depois[i].Local.RecuoExtraEmDn > 0)
                     motivos.Add("Recuar as curvas de " + Nomes(depois[i]) + " com a queda prevista.");
             }
@@ -97,6 +96,25 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public string Antes { get; }
         public string Depois { get; }
         public string Motivo { get; }
+
+        // As colunas de antes e depois mostram a reserva da origem. O andar do desvio e o que a troca piora são ditos aqui.
+        private static IEnumerable<string> TrocaDeLugar(OpcaoDeTransicao a, OpcaoDeTransicao b)
+        {
+            string andar = b.Local.Descida.Caminho.Analisado.Nome;
+            yield return $"Levar o desvio de {Nomes(b)} para {TextoDeShafts.DoLocal(b.Local)} em {andar}, onde cabem as curvas de 45° e 90°.";
+            if (a.Indice != b.Indice)
+                yield return $"O desvio sai de {a.Local.Descida.Caminho.Analisado.Nome} e vai para {andar}" +
+                    (b.Antecipada ? $", antes da parada em {b.Origens[0].Descida.Pavimento}." : ".");
+            var antes = a.Origens.SelectMany(a.AvisosDaPrumada).Select(Chave).ToList();
+            // O aviso de pouca queda traz a medida no texto. Só é novo quando antes a queda sobrava.
+            bool sobrava = a.Local.SobraMm >= LocalEmAnalise.SobraQueAvisaMm - Medida.Epsilon;
+            var novos = TextoDaDescida.Avisos(b.Origens.SelectMany(b.AvisosDaPrumada).Where(o => !antes.Contains(Chave(o))), true)
+                .Concat((sobrava ? b.Local.Avisos : b.Local.Verificacao.Avisos).Except(a.Local.Avisos).Select(t => t.TrimEnd('.'))).ToList();
+            if (novos.Count > 0)
+                yield return (novos.Count == 1 ? "Aviso novo · " : "Avisos novos · ") + string.Join("; ", novos) + ".";
+
+            (MotivoDaDescida, string, string) Chave(ObstaculoDaDescida o) => (o.Motivo, o.Pavimento, o.Peca);
+        }
 
         internal static string Objetivo(OpcaoDeTransicao a, OpcaoDeTransicao b)
         {
