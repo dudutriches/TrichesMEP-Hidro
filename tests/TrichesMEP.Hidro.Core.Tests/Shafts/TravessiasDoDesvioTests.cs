@@ -70,7 +70,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             var conferida = Enum.Parse(exame.GetType().GetMethod("Fatos", Internos).GetParameters()[2].ParameterType, "Conferida");
             var alturas = new AlturasDoPavimento(opcao.Local.Descida.Caminho.Analisado.Pavimento,
                 informadas ?? AlturasInformadas.Nenhuma);
-            var fatos = Chamar<object>(exame, "Fatos", opcao.Origens[0], true, conferida, alturas);
+            var fatos = Chamar<object>(exame, "Fatos", opcao.Origens[0], true, conferida, alturas, null);
             return (ClassificacaoDeShaft)Activator.CreateInstance(typeof(ClassificacaoDeShaft), Internos, null,
                 new[] { opcao.Origens[0].Lugar.Nome, fatos, Chamar<string>(exame, "Descrever"), "" }, null);
         }

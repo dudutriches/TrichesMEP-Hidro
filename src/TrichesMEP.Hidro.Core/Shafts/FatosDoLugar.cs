@@ -19,20 +19,36 @@ namespace TrichesMEP.Hidro.Core.Shafts
             else if (d == null) fatos.Add(new FatoDoShaft(MotivoDoFato.DescidaNaoConferida, "A descida até a saída não foi conferida."));
             if (d == null) return fatos;
 
-            string observacao = TextoDaDescida.Observacao(d);
-            if (d.Situacao == SituacaoDaDescida.NaoConferida) fatos.Add(new FatoDoShaft(MotivoDoFato.DescidaNaoConferida, observacao));
-            else if (d.Situacao == SituacaoDaDescida.NaoDesce)
-                fatos.Add(new FatoDoShaft(MotivoDoFato.NaoDesce, observacao, detalhe:
-                    "A prumada não passa da primeira laje nesta posição. Procure outro apoio no pavimento de origem."));
-            else if (!d.ChegaAoFim)
-                fatos.Add(new FatoDoShaft(MotivoDoFato.SemProposta, "Sem proposta de transição até a saída.", detalhe:
-                    observacao + " " + (causa.Length > 0 ? causa : "Confira outro nível ou uma posição alternativa.")));
-            if (d.DeFora.Count > 0)
-                fatos.Add(new FatoDoShaft(MotivoDoFato.TuboForaDaReserva, "Há tubos fora da reserva.", "Confira as dimensões.", observacao));
+            fatos.AddRange(DaChegada(d, observacao => d.Situacao == SituacaoDaDescida.NaoDesce
+                ? new FatoDoShaft(MotivoDoFato.NaoDesce, observacao, detalhe:
+                    "A prumada não passa da primeira laje nesta posição. Procure outro apoio no pavimento de origem.")
+                : new FatoDoShaft(MotivoDoFato.SemProposta, "Sem proposta de transição até a saída.", detalhe:
+                    observacao + " " + (causa.Length > 0 ? causa : "Confira outro nível ou uma posição alternativa."))));
             fatos.AddRange(ContatosDaArquitetura.Fatos(linha));
             fatos.AddRange(DaVertical(d.Avisos, (d, d.Vencidos)));
             return fatos;
         }
+
+        /// <summary>Se a descida chega à saída com todos os tubos.</summary>
+        /// <param name="parou">O fato da que para antes, a partir do texto da parada.</param>
+        private static IEnumerable<FatoDoShaft> DaChegada(DescidaReta descida, Func<string, FatoDoShaft> parou)
+        {
+            string observacao = TextoDaDescida.Observacao(descida);
+            if (descida.Situacao == SituacaoDaDescida.NaoConferida) yield return new FatoDoShaft(MotivoDoFato.DescidaNaoConferida, observacao);
+            else if (!descida.ChegaAoFim) yield return parou(observacao);
+            if (descida.DeFora.Count > 0)
+                yield return new FatoDoShaft(MotivoDoFato.TuboForaDaReserva, "Há tubos fora da reserva.", "Confira as dimensões.", observacao);
+        }
+
+        /// <summary>O plano só propõe desvio que chega à saída. A reserva do modelo fica onde está, e o prédio pode ter mudado embaixo
+        /// dela.</summary>
+        /// <param name="continuacao">O código da reserva que continua a descida. Nulo sem nenhuma.</param>
+        internal static IEnumerable<FatoDoShaft> AbaixoDoDesvio(DescidaReta descida, string continuacao) =>
+            DaChegada(descida, observacao => continuacao == null
+                ? new FatoDoShaft(MotivoDoFato.DesvioSemSaida, "O desvio não chega à saída.",
+                    "Mude a reserva de lugar ou continue a descida em outra transição.", observacao)
+                : new FatoDoShaft(MotivoDoFato.ContinuaEmOutraReserva, $"A descida continua na reserva {continuacao}.",
+                    "Confira nela o caminho até a saída.", observacao));
 
         internal static readonly FatoDoShaft PendenciasDaLeitura = new FatoDoShaft(MotivoDoFato.LeituraPendente,
             "Há pendências de leitura.", "Confira os vínculos antes de liberar.");

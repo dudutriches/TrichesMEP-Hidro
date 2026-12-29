@@ -393,6 +393,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 identidade.NivelMm)));
             Assert.NotEmpty(De(depois, "Chuveiro 2").Local.Descida.DeFora);
             Assert.Contains(depois.Plano.Pendencias, p => p.StartsWith("SH-10: ") && p.Contains("fora"));
+            var classe = depois.Classificacao(Origem(depois, "Chuveiro 2"));
+            Assert.True(classe.Classe >= ClasseDeShaft.FaltaConferir, classe.Titulo);
+            Assert.Contains("Falta conferir · Há tubos fora da reserva.", classe.Detalhes);
         }
 
         [Fact]

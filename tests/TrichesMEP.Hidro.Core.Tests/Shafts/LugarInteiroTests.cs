@@ -4,6 +4,7 @@ using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.Shafts;
 using Xunit;
 using static TrichesMEP.Hidro.Core.Tests.Shafts.PredioEmTorre;
+using static TrichesMEP.Hidro.Core.Tests.Shafts.ReservasProntasTests;
 using static TrichesMEP.Hidro.Core.Tests.Shafts.TravessiasDoDesvioTests;
 
 namespace TrichesMEP.Hidro.Core.Tests.Shafts
@@ -84,6 +85,81 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Contains($"Atravessa laje sem furo em {Tipo3}.", Classe((Tipo3, cheia)).Detalhes);
             Assert.Contains($"Atravessa laje sem furo em {Terreo}.", Classe((Terreo, cheia)).Detalhes);
             Assert.Contains("Atravessa laje sem furo em 2 pavimentos.", Classe((Tipo3, cheia), (Terreo, cheia)).Detalhes);
+        }
+
+        // Leitura completa e forro lido. A viga do Tipo 2 para só o Chuveiro 1.
+        private static PredioEmTorre TresBanheiros()
+        {
+            var longe = Elemento(CategoriaDoPrisma.Viga, 90, 9500, 7000, 9700, 7900, -500, 0);
+            return ReservasProntasTests.Torre(vigaAte: 1900).Com(Tipo2, Elemento(CategoriaDoPrisma.Forro, 16, 0, 0, 10000, 8000, 2350, 2400))
+                .Com(Tipo3, longe).Com(Primeiro, longe).Com(Terreo, longe);
+        }
+
+        /// <summary>A reserva do Chuveiro 1 entrou no Tipo 2, e depois apareceu uma viga embaixo dela, no Primeiro.</summary>
+        internal static ResultadoDaAnalise ReservaQuePara(params (int Nivel, ShaftExistente Shaft)[] outras)
+        {
+            var antes = Planejar(Pedido(TresBanheiros()));
+            var opcao = antes.Plano.Para(Origem(antes, "Chuveiro 1"));
+            Ponto c = opcao.Local.Local.Centro;
+            var torre = TresBanheiros().Com(Primeiro, Elemento(CategoriaDoPrisma.Viga, 97, c.X - 300, c.Y - 300, c.X + 300, c.Y + 300, -500, 0));
+            var r = Planejar(Pedido(torre), outras.Prepend(NoModelo(opcao, "SH-10")).ToArray());
+            Assert.Equal(SituacaoDaDescida.Para, r.Plano.Para(Origem(r, "Chuveiro 1")).Local.Descida.Situacao);
+            return r;
+        }
+
+        /// <summary>A segunda reserva da mesma descida, como a transição que parte da primeira a grava.</summary>
+        internal static (int Nivel, ShaftExistente Shaft) Continuacao(string andar, string de = "Chuveiro 1",
+            SituacaoDoShaft situacao = SituacaoDoShaft.Sugerido)
+        {
+            var r = Planejar(Pedido(ReservasProntasTests.Torre()));
+            var opcao = r.Plano.Para(Origem(r, de));
+            var primeira = TubosDaTransicao.DoPlano(opcao).Identidade(null);
+            var pavimentos = opcao.Origens[0].Descida.Caminho.Pavimentos.ToList();
+            int nivel = pavimentos.FindIndex(p => p.Nome == andar);
+            double nivelMm = pavimentos[nivel].Pavimento.NivelMm;
+            return (nivel, new ShaftExistente("SH-11", situacao, PredioFicticio.Retangulo(8500, 7000, 8950, 7200),
+                new IdentidadeDoShaft(2, primeira.TipoMm, nivelMm, primeira.Atende), nivelMm));
+        }
+
+        private static ResultadoDaAnalise Refinado(ResultadoDaAnalise r)
+        {
+            var estudo = r.Refinar(null, default);
+            return estudo.Aplicar(estudo.Alteracoes);
+        }
+
+        [Fact]
+        public void ODesvioQueNaoChegaASaidaDeixaOLugarSemSaida()
+        {
+            var plano = ReservaQuePara();
+            foreach (var r in new[] { plano, Refinado(plano) })
+            {
+                var linha = Origem(r, "Chuveiro 1");
+                var classe = r.Classificacao(linha);
+                Assert.Equal(ClasseDeShaft.SemSaida, classe.Classe);
+                Assert.StartsWith("O desvio não chega à saída. ", classe.Motivo);
+                Assert.Contains("Reto até o teto: Primeiro (viga 97).", classe.Detalhes);
+                Assert.StartsWith("Sem saída\nO desvio não chega à saída.", TextoDaDescida.MotivoNaLista(linha, r));
+                Assert.Contains("Sem saída: O desvio não chega à saída.", TextoDeShafts.DasObservacoes(linha, r));
+                Assert.StartsWith("1 sem saída · ", r.Quadro.Resumo);
+            }
+        }
+
+        [Fact]
+        public void AReservaQueContinuaADescidaPedeConferenciaDela()
+        {
+            var r = Refinado(ReservaQuePara(Continuacao(Primeiro)));
+            var classe = r.Classificacao(Origem(r, "Chuveiro 1"));
+            Assert.Equal(ClasseDeShaft.FaltaConferir, classe.Classe);
+            Assert.StartsWith("A descida continua na reserva SH-11. Confira nela o caminho até a saída.", classe.Motivo);
+            Assert.Contains("Reto até o teto: Primeiro (viga 97).", classe.Detalhes);
+
+            // Abaixo da parada, de outro aparelho ou descartada, ela não continua esta descida.
+            foreach (var outra in new[] { Continuacao(Terreo), Continuacao(Primeiro, "Chuveiro 2"),
+                Continuacao(Primeiro, situacao: SituacaoDoShaft.Descartado) })
+            {
+                var sem = ReservaQuePara(outra);
+                Assert.Equal(ClasseDeShaft.SemSaida, sem.Classificacao(Origem(sem, "Chuveiro 1")).Classe);
+            }
         }
     }
 }

@@ -42,7 +42,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var alturas = Alturas(opcao);
             foreach (var origem in opcao.Origens)
                 _classes[(origem.Lugar, opcao)] = new ClassificacaoDeShaft(origem.Lugar.Nome,
-                    compatibilidade.Fatos(origem, _conferido, montagem, alturas), nota);
+                    compatibilidade.Fatos(origem, _conferido, montagem, alturas, _rodada.Continuacao(opcao, origem)), nota);
             return compatibilidade;
         }
 

@@ -40,6 +40,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             ["NaoDesce"] = () => Unica(ReservaNaLajeTests.CantosBloqueados()),
             // A viga do Tipo 2 para a prumada, e nele não há parede nem pilar em que outro shaft se apoie.
             ["SemProposta"] = () => De(Torre().So(Tipo2, Laje(), Elemento(CategoriaDoPrisma.Viga, 89, 0, 1800, 9000, 2700, -500, 0))),
+            ["DesvioSemSaida"] = () => De(LugarInteiroTests.ReservaQuePara()),
+            ["ContinuaEmOutraReserva"] = () => De(LugarInteiroTests.ReservaQuePara(LugarInteiroTests.Continuacao(Primeiro))),
             ["TuboForaDaReserva"] = ReservaEstreita,
             ["VigaNaSaida"] = VigaNoSolo,
             ["PertoDaViga"] = () => LugarInteiroTests.Classe(NaPrumada.Com(Terreo, LugarInteiroTests.Viga(82, 730))),

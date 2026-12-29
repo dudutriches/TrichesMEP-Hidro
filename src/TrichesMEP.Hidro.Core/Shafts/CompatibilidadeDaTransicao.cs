@@ -79,13 +79,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         /// <summary>Os fatos do lugar com este desvio: a prumada até ele, o desvio e a descida abaixo dele.</summary>
         /// <param name="alturas">As do andar do desvio.</param>
-        internal IReadOnlyList<FatoDoShaft> Fatos(LocalAnalisado origem, bool conferido, MontagemDoDesvio montagem, AlturasDoPavimento alturas)
+        /// <param name="continuacao">O código da reserva que continua a descida desta. Nulo sem nenhuma.</param>
+        internal IReadOnlyList<FatoDoShaft> Fatos(LocalAnalisado origem, bool conferido, MontagemDoDesvio montagem, AlturasDoPavimento alturas,
+            string continuacao)
         {
             var o = _opcao;
             var andar = o.Local.Descida.Caminho.Analisado;
             // A sobra e o rebaixo da rota viram os fatos do forro, que separam o lido do suposto.
             var fatos = o.Local.Fatos.Where(f => f.Motivo != MotivoDoFato.QuedaDaRota).Concat(origem.Fatos)
-                .Concat(ContatosDaArquitetura.Fatos(origem, o))
+                .Concat(ContatosDaArquitetura.Fatos(origem, o)).Concat(FatosDoLugar.AbaixoDoDesvio(o.Local.Descida, continuacao))
                 .Concat(FatosDoLugar.DaVertical(o.AvisosDaPrumada(origem), (origem.Descida, o.Indice + 1), (o.Local.Descida, o.Local.Descida.Vencidos)))
                 .ToList();
             void Fato(MotivoDoFato motivo, string texto, string acao = null, string detalhe = null) =>
