@@ -51,6 +51,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             var parede = Elemento(CategoriaDoPrisma.ParedeEstrutural, 14, 2850, 700, 3050, 3700, 0, 2850);
             var torre = Padrao().Com(Tipo3, Peca(TipoDePeca.Tanque, 1300, 2110, 1500, 2310))
                 .So(Tipo2, Laje(), parede, pilar, Elemento(CategoriaDoPrisma.Forro, 16, 0, 0, 10000, 8000, 2350, 2400))
+                // Uma viga longe em cada laje: sem nenhuma, o andar do desvio conta como leitura incompleta.
+                .Com(Tipo3, Elemento(CategoriaDoPrisma.Viga, 90, 9500, 7000, 9700, 7900, -500, 0))
+                .Com(Tipo2, Elemento(CategoriaDoPrisma.Viga, 90, 9500, 7000, 9700, 7900, -500, 0))
                 .Com(Primeiro, pilar, Elemento(CategoriaDoPrisma.Viga, 89, 0, 0, 2200, 2900, 2500, 3000))
                 .ComAreaSemShaft(Tipo2, Regiao(2300, 0, 3800, 8000));
             var pedido = new PedidoPorAparelho(torre.Caminho(Primeiro), Array.Empty<(TipoDeAparelho, Ponto)>(),
@@ -61,7 +64,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             var estudo = plano.Refinar(null, default);
             var inicial = Assert.Single(estudo.Classificacoes(plano));
             Assert.Equal(ClasseDeShaft.FaltaConferir, inicial.Classe);
-            Assert.Contains("Falta conferir bolsas e ângulos do traçado inicial.", inicial.Detalhes);
+            Assert.Contains("As bolsas e os ângulos do traçado inicial ainda não foram conferidos.", inicial.Detalhes);
 
             Assert.Single(estudo.Alteracoes);
             var final = estudo.Aplicar(estudo.Alteracoes);
@@ -374,7 +377,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Empty(atual.Alternativa);
             Assert.Contains("possível capa", atual.Detalhes);
             Assert.DoesNotContain("Partida · confirmar furação com a estrutura em Laje 1", atual.Detalhes);
-            Assert.Null(plano.Classificacao(plano.Locais.First()));
+            Assert.Contains("traçado inicial", plano.Classificacao(plano.Locais.First()).Detalhes);
             Assert.Same(atual, aceito.Classificacao(aceito.Locais.First()));
             Assert.Null(aceito.Classificacao(aceito.Locais.First(l => l.Lugar.SegundaLinha)));
             Assert.Same(inicial, Assert.Single(estudo.Classificacoes(estudo.Aplicar(Array.Empty<AlteracaoDeShafts>()))));

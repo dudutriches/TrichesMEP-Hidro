@@ -19,7 +19,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             Alternativa = alternativa;
             var todos = fatos.Distinct().ToList();
             // A leitura incompleta não rebaixa o lugar que já tem o que fazer, mas nenhum sai pronto com ela.
-            Classe = Maior(todos.Where(f => f.Motivo != MotivoDoFato.LeituraIncompleta));
+            Classe = Maior(todos.Where(f => !f.DeTodos || f.Classe <= ClasseDeShaft.SoPedirOFuro));
             if (Classe == ClasseDeShaft.Pronto) Classe = Maior(todos);
             _fatos = todos.OrderBy(Lembrete).ThenByDescending(f => f.Classe).ThenBy(f => f.Motivo).ToList();
             QuemResolve = string.Join(" e ", _fatos.Where(f => f.Classe == Classe && f.Quem != null).Select(f => f.Quem).Distinct());
@@ -78,6 +78,16 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         internal ClassificacaoDeShaft Com(IReadOnlyCollection<FatoDoShaft> outros) =>
             outros.Count == 0 ? this : new ClassificacaoDeShaft(Nome, _fatos.Concat(outros), _nota, Alternativa);
+
+        internal bool Tem(MotivoDoFato motivo) => _fatos.Any(f => f.Motivo == motivo);
+
+        internal IEnumerable<string> AndaresSemLeitura =>
+            _fatos.Where(f => f.Motivo == MotivoDoFato.LeituraIncompleta).Select(f => f.Andar).Distinct();
+
+        /// <summary>A leitura que falta só no caminho deste lugar passa a contar como fato dele.</summary>
+        internal ClassificacaoDeShaft ComLeituraPropria(ISet<string> andares) => !AndaresSemLeitura.Any(andares.Contains) ? this
+            : new ClassificacaoDeShaft(Nome, _fatos.Select(f => f.Motivo == MotivoDoFato.LeituraIncompleta && andares.Contains(f.Andar)
+                ? new FatoDoShaft(MotivoDoFato.LeituraDoLugar, f.Texto, f.Acao, f.Detalhe) : f), _nota, Alternativa);
 
         internal static bool Principal(LocalAnalisado l) => l.Lugar != null && !l.Lugar.SegundaLinha && !l.Local.DoUsuario;
     }

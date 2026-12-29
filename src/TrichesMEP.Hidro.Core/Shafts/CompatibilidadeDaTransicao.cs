@@ -109,7 +109,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             else if (montagem == MontagemDoDesvio.SemEncaixe)
                 Fato(MotivoDoFato.SemMontagem, "Sem montagem com curvas de 45° e 90°.", "Refaça o traçado deste desvio.");
             else if (montagem == MontagemDoDesvio.Pendente)
-                Fato(MotivoDoFato.TracadoInicial, "Falta conferir bolsas e ângulos do traçado inicial.", "Use Refinar soluções.");
+                Fato(MotivoDoFato.TracadoInicial, "As bolsas e os ângulos do traçado inicial ainda não foram conferidos.", "Use Refinar soluções.");
 
             var noCaminho = _paredes.CurvasNoCaminho(o);
             if (noCaminho.Count > 0)

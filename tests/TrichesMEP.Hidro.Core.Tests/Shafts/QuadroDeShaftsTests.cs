@@ -1,0 +1,107 @@
+using System;
+using System.Linq;
+using TrichesMEP.Hidro.Core.Shafts;
+using Xunit;
+using static TrichesMEP.Hidro.Core.Tests.Shafts.PredioEmTorre;
+using static TrichesMEP.Hidro.Core.Tests.Shafts.ReservasProntasTests;
+
+namespace TrichesMEP.Hidro.Core.Tests.Shafts
+{
+    /// <summary>O alto da lista: o que vale para todos os lugares sai da classe deles e é dito uma vez só.</summary>
+    public sealed class QuadroDeShaftsTests
+    {
+        private static readonly string[] Niveis = { Tipo3, Tipo2, Primeiro, Terreo };
+
+        private static string[] Linhas(ClassificacaoDeShaft classe) =>
+            classe.Detalhes.Split(new[] { Environment.NewLine }, StringSplitOptions.None);
+
+        // Três banheiros. Uma viga longe dos shafts em cada laje: a leitura é completa e as três prumadas descem retas.
+        private static PredioEmTorre Retas()
+        {
+            Prisma longe = Elemento(CategoriaDoPrisma.Viga, 89, 9500, 7000, 9700, 7900, -500, 0);
+            return Niveis.Aggregate(Torre(), (t, nivel) => t.Com(nivel, longe));
+        }
+
+        // A leitura do Primeiro só trouxe as paredes dos três banheiros: a laje e as vigas faltaram.
+        private static PredioEmTorre SemEstruturaNoPrimeiro(PredioEmTorre torre) => torre.So(Primeiro, new[] { 0.0, 3000, 6000 }.SelectMany(x => new[]
+        {
+            CenarioDoTipo.Parede((int)x + 11, x, 0, x + 1900, 150), CenarioDoTipo.Parede((int)x + 12, x, 2550, x + 1900, 2700),
+            CenarioDoTipo.Parede((int)x + 13, x, 150, x + 150, 2550), CenarioDoTipo.Parede((int)x + 14, x + 1750, 150, x + 1900, 2550)
+        }).ToArray());
+
+        // Em cada laje, uma abertura de shaft sob cada um dos lugares que a mesma torre escolheria.
+        private static PredioEmTorre ComAberturas(PredioEmTorre torre)
+        {
+            var aberturas = Planejar(Pedido(torre)).Locais.Where(l => !l.Lugar.SegundaLinha).Select(l => PredioFicticio.Retangulo(
+                l.Local.Centro.X - 350, l.Local.Centro.Y - 350, l.Local.Centro.X + 350, l.Local.Centro.Y + 350)).ToArray();
+            return Niveis.Aggregate(torre, (t, nivel) => t.Com(nivel, Laje(aberturas)));
+        }
+
+        [Fact]
+        public void OPlanoJaDizOQueFaltaAntesDeRefinar()
+        {
+            var r = Planejar(Pedido(Torre()));
+            Assert.Equal(3, r.Quadro.Classificacoes.Count);
+            Assert.All(r.Locais.Where(l => !l.Lugar.SegundaLinha), l => Assert.Contains(r.Classificacao(l), r.Quadro.Classificacoes));
+            Assert.All(r.Locais.Where(l => l.Lugar.SegundaLinha), l => Assert.Null(r.Classificacao(l)));
+            Assert.All(r.Quadro.Classificacoes, c => Assert.Contains("traçado inicial", c.Detalhes));
+            Assert.Null(AnalisePorAparelho.Executar(Pedido(Torre()), null, default).Quadro);
+        }
+
+        [Fact]
+        public void OFuroDeTodosViraUmaLinhaNoAltoENaoContaEmCadaLugar()
+        {
+            var quadro = Planejar(Pedido(Retas())).Quadro;
+            Assert.Equal(new[] { "3 lugares atravessam laje sem furo: peça as passagens à estrutura numa lista só." }, quadro.DeTodos);
+            Assert.Empty(quadro.SemLeitura);
+            Assert.All(quadro.Classificacoes, c =>
+            {
+                Assert.Equal(ClasseDeShaft.SoPedirOFuro, c.Classe);
+                Assert.Equal("Atravessa laje sem furo em 4 pavimentos. Peça a passagem à estrutura.", c.Motivo);
+            });
+        }
+
+        [Fact]
+        public void ALeituraQueFaltaAoPavimentoVaiParaOAltoSemRebaixarNinguem()
+        {
+            var quadro = Planejar(Pedido(SemEstruturaNoPrimeiro(Retas()))).Quadro;
+            Assert.StartsWith("Leitura incompleta em Primeiro. Confira a laje", quadro.SemLeitura);
+            Assert.All(quadro.Classificacoes, c =>
+            {
+                Assert.Equal(ClasseDeShaft.SoPedirOFuro, c.Classe);
+                Assert.DoesNotContain("E mais", c.Motivo);
+                Assert.Contains(Linhas(c), l => l.StartsWith("Lembrete · Leitura incompleta em Primeiro."));
+            });
+        }
+
+        [Fact]
+        public void NenhumLugarSaiProntoComAlgoSemLeitura()
+        {
+            var aberto = ComAberturas(Retas());
+            var pronto = Planejar(Pedido(aberto)).Quadro;
+            Assert.All(pronto.Classificacoes, c => Assert.Equal(ClasseDeShaft.Pronto, c.Classe));
+            Assert.Empty(pronto.DeTodos);
+
+            var semLeitura = Planejar(Pedido(SemEstruturaNoPrimeiro(aberto))).Quadro;
+            Assert.All(semLeitura.Classificacoes, c =>
+            {
+                Assert.Equal(ClasseDeShaft.FaltaConferir, c.Classe);
+                Assert.StartsWith("Leitura incompleta em Primeiro.", c.Motivo);
+            });
+            Assert.Contains("Primeiro", semLeitura.SemLeitura);
+        }
+
+        [Fact]
+        public void ALeituraQueFaltaSoNoCaminhoDeUmLugarContaComoFatoDele()
+        {
+            // Só o primeiro banheiro desvia no Tipo 2, e as vigas do teto dele não vieram.
+            var torre = Torre(vigaAte: 1900).So(Tipo3, Banheiro().Append(Laje()).ToArray());
+            var longe = Elemento(CategoriaDoPrisma.Viga, 90, 9500, 7000, 9700, 7900, -500, 0);
+            var r = Planejar(Pedido(torre.Com(Tipo2, longe).Com(Primeiro, longe).Com(Terreo, longe)));
+            var desvia = r.Classificacao(Origem(r, "Chuveiro 1"));
+            Assert.Contains(Linhas(desvia), l => l.StartsWith("Falta conferir · Leitura incompleta em Tipo 2."));
+            Assert.All(r.Quadro.Classificacoes.Where(c => c != desvia), c => Assert.DoesNotContain("Leitura incompleta", c.Detalhes));
+            Assert.Contains("Leitura incompleta em Tipo 2.", r.Quadro.SemLeitura);
+        }
+    }
+}

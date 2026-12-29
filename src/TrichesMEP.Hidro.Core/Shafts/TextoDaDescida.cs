@@ -36,7 +36,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         }
 
         /// <summary>A coluna Motivo da lista do tipo, uma coisa por linha: a classe, o shaft que já existe, o que decidiu a classe ou,
-        /// antes dela, o que para a prumada, e o desvio. O que passa do limite sai inteiro, a começar pelo desvio.</summary>
+        /// antes dela, o que para a prumada, e o desvio. O pior fato fica inteiro: o que passa do limite é o desvio, que sai.</summary>
         public static string MotivoNaLista(LocalAnalisado local, ResultadoDaAnalise resultado)
         {
             const int limite = 120; // sete linhas na coluna mais estreita
@@ -44,12 +44,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
             string inserido = local.Verificacao.JaInserido == null ? null : TextoDeShafts.DoJaInserido(local);
             string fato = classe?.Fato ?? (!local.Viavel ? TextoDeShafts.DoMotivo(local)
                 : inserido == null && local.Descida != null ? Motivo(local.Descida, local.Avisos.FirstOrDefault()) : null);
-            var partes = new List<string>();
-            foreach (string parte in new[] { inserido, fato, Desvio(resultado.Plano?.Para(local)) }.Where(p => p != null))
-            {
-                if (partes.Count > 0 && partes.Sum(p => p.Length) + parte.Length > limite) break;
-                partes.Add(parte);
-            }
+            var partes = new[] { inserido, fato }.Where(p => p != null).ToList();
+            if (Desvio(resultado.Plano?.Para(local)) is string desvio && (partes.Count == 0 || partes.Sum(p => p.Length) + desvio.Length <= limite))
+                partes.Add(desvio);
             if (classe != null) partes.Insert(0, classe.Titulo);
             return partes.Count == 0 ? null : string.Join("\n", partes);
         }

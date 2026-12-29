@@ -565,6 +565,27 @@ namespace TrichesMEP.Hidro.Tests
         });
 
         [Fact]
+        public void OQueValeParaOPavimentoFicaAcimaDaLista() => NaTorre(janela =>
+        {
+            PorAparelho(janela);
+            var plano = JanelaDeRefinamentoDeShaftsTests.Propostas().Original;
+            Assert.NotEmpty(plano.Quadro.DeTodos);
+            Assert.NotEmpty(plano.Quadro.SemLeitura); // nenhuma viga no teto do andar do desvio
+            StackPanel Alto() => Janela.Todos<StackPanel>(janela.Raiz).Single(p => AutomationProperties.GetAutomationId(p) == "AltoDaLista");
+            Assert.False(Alto().IsVisible);
+            janela.Mostrar(plano);
+            Assert.True(Alto().IsVisible);
+            var textos = Alto().Children.Cast<TextBlock>().ToList();
+            // O que impede a conferência vem primeiro e com mais peso, sem depender da cor.
+            Assert.Equal(new[] { plano.Quadro.SemLeitura }.Concat(plano.Quadro.DeTodos), textos.Select(t => t.Text));
+            Assert.Equal(FontWeights.SemiBold, textos[0].FontWeight);
+            Assert.All(textos.Skip(1), t => Assert.Equal(FontWeights.Normal, t.FontWeight));
+            Assert.True(Alto().TranslatePoint(default, janela.Raiz).Y + Alto().ActualHeight <= janela.Lista.TranslatePoint(default, janela.Raiz).Y);
+            janela.Mostrar(Resultado(new[] { Viavel("Pilar 1") }));
+            Assert.False(Alto().IsVisible);
+        });
+
+        [Fact]
         public void ClassificacaoAcompanhaASelecaoESeLimpaAoRetomarOPlanoInicial() => NaTorre(janela =>
         {
             PorAparelho(janela);

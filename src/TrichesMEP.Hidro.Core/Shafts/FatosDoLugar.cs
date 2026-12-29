@@ -16,7 +16,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var d = linha.Descida;
             if (!conferido) fatos.Add(PendenciasDaLeitura);
             if (!linha.Viavel) fatos.Add(new FatoDoShaft(MotivoDoFato.LugarReprovado, TextoDeShafts.DoMotivo(linha)));
-            else if (d == null) fatos.Add(new FatoDoShaft(MotivoDoFato.DescidaNaoConferida, "Falta conferir a descida até a saída."));
+            else if (d == null) fatos.Add(new FatoDoShaft(MotivoDoFato.DescidaNaoConferida, "A descida até a saída não foi conferida."));
             if (d == null) return fatos;
 
             string observacao = TextoDaDescida.Observacao(d);
@@ -34,11 +34,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return fatos;
         }
 
-        internal static readonly FatoDoShaft PendenciasDaLeitura = new FatoDoShaft(MotivoDoFato.LeituraIncompleta,
+        internal static readonly FatoDoShaft PendenciasDaLeitura = new FatoDoShaft(MotivoDoFato.LeituraPendente,
             "Há pendências de leitura.", "Confira os vínculos antes de liberar.");
 
         internal static FatoDoShaft LeituraIncompleta(string pavimento, string detalhe = null) => new FatoDoShaft(MotivoDoFato.LeituraIncompleta,
-            $"Leitura incompleta em {pavimento}.", "Confira a laje, a estrutura e a arquitetura.", detalhe);
+            $"Leitura incompleta em {pavimento}.", "Confira a laje, a estrutura e a arquitetura.", detalhe, pavimento);
 
         /// <param name="avisos">Os da prumada inteira.</param>
         /// <param name="trechos">Cada descida reta e quantos pisos ela atravessa, a começar pelo do pavimento de onde sai.</param>

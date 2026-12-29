@@ -7,6 +7,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 ### Adicionado
 
 - Em **Planejar transições do pavimento**, a janela avisa quando o desvio passa pelo lugar do pluvial ou da ventilação, do próprio shaft ou do vizinho. O plano inicial dá a quantidade. Depois de **Refinar soluções**, a sugestão diz qual é o tubo, de quem é e o que fazer. **Ver desvios em 3D** e a planta mostram esse tubo na cor de aviso. O aviso não muda as propostas nem a ordem delas. Antes, nada avisava.
+- Em **Planejar transições do pavimento**, acima da lista ficam as linhas que valem para o pavimento: quantos lugares atravessam laje sem furo, quantos usam vão a confirmar como shaft e, em negrito, os pavimentos com leitura incompleta. Nenhum lugar sai como **Pronto** com a leitura incompleta. A classificação aparece já no plano. Antes, só vinha depois de refinar, e uma falta na leitura rebaixava todos os lugares.
 
 ### Alterado
 

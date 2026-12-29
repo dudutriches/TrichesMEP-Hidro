@@ -110,8 +110,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return Refinar(null, cancelar).BuscarAlternativas(progresso, cancelar);
         }
 
-        /// <summary>Diagnóstico da posição principal após aplicar a seleção. Nulo sem refinamento ou em uma alternativa.</summary>
-        public ClassificacaoDeShaft Classificacao(LocalAnalisado local) => Estudo?.Classificacao(local, Plano);
+        /// <summary>O que falta em cada lugar da seleção. Nulo sem o plano do pavimento.</summary>
+        public QuadroDeShafts Quadro { get; internal set; }
+        /// <summary>A da posição principal. Nula sem plano ou em uma alternativa.</summary>
+        public ClassificacaoDeShaft Classificacao(LocalAnalisado local) => Quadro?.De(local);
         public IReadOnlyList<AlteracaoDeShafts> AlteracoesAceitas { get; internal set; } = Array.Empty<AlteracaoDeShafts>();
 
         /// <summary>Compara as montagens sobre a leitura do plano. A seleção só muda ao aplicar o resultado.</summary>
@@ -127,6 +129,6 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public ResultadoDaAnalise ComInseridos(IReadOnlyDictionary<LocalAnalisado, string> codigos) => new ResultadoDaAnalise(
             Locais.Select(l => codigos.TryGetValue(l, out string codigo) ? l.ComoInserido(codigo) : l).ToList(), Descartados,
             Pendencias, Avisos, AlturasDoAnalisado, AlturasDoAbaixo, Resumo)
-            { Comparacao = Comparacao, Plano = Plano, Estudo = Estudo, AlteracoesAceitas = AlteracoesAceitas };
+            { Comparacao = Comparacao, Plano = Plano, Quadro = Quadro, Estudo = Estudo, AlteracoesAceitas = AlteracoesAceitas };
     }
 }

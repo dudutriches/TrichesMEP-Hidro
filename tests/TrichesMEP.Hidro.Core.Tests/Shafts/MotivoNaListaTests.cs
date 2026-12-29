@@ -11,6 +11,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
     /// <summary>A coluna Motivo da lista do tipo: o que decidiu a classe e o desvio, sem crescer sem limite.</summary>
     public sealed class MotivoNaListaTests
     {
+        private const string SemForro = "Forro não lido no ponto crítico do desvio em Tipo 2. E mais 2.";
+
         private static string[] Linhas(ResultadoDaAnalise r, string aparelho = "Chuveiro 1") =>
             TextoDaDescida.MotivoNaLista(Origem(r, aparelho), r).Split('\n');
 
@@ -21,10 +23,10 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
-        public void AntesDeRefinarDizOQueParaAPrumadaEODesvio()
+        public void AntesDeRefinarDizAClasseOPiorFatoEODesvio()
         {
             var r = Planejar(Pedido(Torre()));
-            Assert.Equal(new[] { "viga 89", "Desvio de 0,31 m em Tipo 2" }, Linhas(r));
+            Assert.Equal(new[] { "Falta conferir", SemForro, "Desvio de 0,31 m em Tipo 2" }, Linhas(r));
             Assert.Contains("Percurso em planta de 0,31 m", r.Plano.Para(Origem(r, "Chuveiro 1")).Descricao);
             var semPlano = AnalisePorAparelho.Executar(Pedido(Torre()), null, default);
             Assert.Equal(new[] { "viga 89" }, Linhas(semPlano));
@@ -53,12 +55,12 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             var pedido = Pedido(Torre());
             var antes = Planejar(pedido);
             var depois = Planejar(pedido, NoModelo(antes.Plano.Para(Origem(antes, "Chuveiro 1")), "SH-10"));
-            Assert.Equal(new[] { "viga 89", "Desvio de 0,31 m em Tipo 2, reserva SH-10" }, Linhas(depois));
+            Assert.Equal(new[] { "Falta conferir", SemForro, "Desvio de 0,31 m em Tipo 2, reserva SH-10" }, Linhas(depois));
             var comOTipo = antes.ComInseridos(new[] { Origem(antes, "Chuveiro 1") }.ToDictionary(l => l, _ => "SH-01"));
-            Assert.Equal(new[] { "já inserido: SH-01", "Desvio de 0,31 m em Tipo 2" }, Linhas(comOTipo));
+            Assert.Equal(new[] { "Falta conferir", "já inserido: SH-01", SemForro }, Linhas(comOTipo).Take(3));
         }
 
-        /// <summary>O nome do pavimento é do usuário, e pode ser longo. Sai a parte inteira, e nunca reticências.</summary>
+        /// <summary>O nome do pavimento é do usuário, e pode ser longo. O pior fato fica inteiro, o desvio sai e nunca há reticências.</summary>
         [Fact]
         public void OQuePassaDoLimiteSaiInteiroAComecarPeloDesvio()
         {
@@ -69,7 +71,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 p.AreasSemShaft, p.Vagas, p.Pecas)).ToArray(), c.Saida, c.AreasSemTubo);
             var r = Planejar(new PedidoPorAparelho(caminho, pedido.Clicados, 450, 120, 1, 1, pedido.Existentes, pedido.PontosDoUsuario,
                 pedido.Alturas, pedido.PendenciasDaLeitura, pedido.AvisosDaLeitura));
-            Assert.Equal(new[] { "viga 89" }, Linhas(r));
+            Assert.Equal(new[] { "Falta conferir", SemForro.Replace("Tipo 2", "Tipo 2" + longo) }, Linhas(r));
             Assert.Contains(longo, r.Plano.Para(Origem(r, "Chuveiro 1")).Descricao);
         }
     }

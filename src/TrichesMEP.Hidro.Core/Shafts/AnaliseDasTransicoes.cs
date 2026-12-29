@@ -59,7 +59,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     tipo.AlturasDoAnalisado, tipo.AlturasDoAbaixo, tipo.Resumo);
             int diretas = paradas - linhas.Count(TubosDaTransicao.DoTipo);
             var notasDoPlano = avisos.Concat(rodada.AvisosDosAndares(montadas)).ToList();
-            if (emEtapas && linhas.Any(ClassificacaoDeShaft.Principal))
+            bool comEstudo = emEtapas && linhas.Any(ClassificacaoDeShaft.Principal);
+            if (comEstudo)
             {
                 foreach (var opcao in montadas) opcao.PlanoInicial = true;
                 MontagemDasTransicoes.AvisarPassagens(montadas, notasDoPlano);
@@ -68,8 +69,18 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     pedido.Alturas.PeDireitoMm, curvaMm, rodada, calculadas, revisao, avanco, token);
             }
             tipo.Plano = new PlanoDeTransicoes(linhas, montadas, notasDoPlano, diretas, rodada.Causas, emEtapas);
+            if (comEstudo) tipo.Quadro = DoPlano(tipo, new ClassesConferidas(tipo.Conferido, rodada, pedido.Alturas.PeDireitoMm));
             progresso?.Report(1);
             return tipo;
+        }
+
+        // Nenhum traçado do plano inicial foi montado ainda.
+        private static QuadroDeShafts DoPlano(ResultadoDaAnalise tipo, ClassesConferidas classes)
+        {
+            foreach (var opcao in tipo.Plano.Escolhidas) classes.Conferir(opcao, MontagemDoDesvio.Pendente);
+            foreach (var linha in tipo.Locais.Where(l => ClassificacaoDeShaft.Principal(l) && tipo.Plano.Para(l) == null))
+                classes.Conferir(linha, tipo.Plano.CausaDe(linha));
+            return classes.Quadro(tipo.Locais, tipo.Plano);
         }
 
         /// <summary>Mantém as origens fornecidas. Para comparar também os cantos do tipo, use Executar com o pedido dos aparelhos.</summary>

@@ -193,10 +193,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public IReadOnlyList<string> AvisosDaBusca { get; } = Array.Empty<string>();
         /// <summary>Quantos desvios o refinamento não conseguiu montar, com os nomes. Vazio quando todos montam.</summary>
         public string SemMontagem { get; }
-        private readonly Dictionary<OpcaoDeTransicao, string> _conferencia = new();
         private readonly string[] _retas;
-        private readonly Dictionary<(LugarNoTipo, OpcaoDeTransicao), ClassificacaoDeShaft> _classes = new();
-        private readonly double? _peDireito;
+        private readonly ClassesConferidas _classes;
+        private readonly QuadroDeShafts _doOriginal;
 
         internal RefinamentoDeShafts(ResultadoDaAnalise original, IReadOnlyList<string> avisos, int diretas,
             double? peDireito, double curva, RodadaDeTransicoes rodada,
@@ -205,7 +204,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             _revisao = revisao;
             _rodada = rodada;
-            _peDireito = peDireito;
+            _classes = new ClassesConferidas(original.Conferido, rodada, peDireito);
             Original = original;
             _avisos = avisos;
             _diretas = diretas;
@@ -240,19 +239,19 @@ namespace TrichesMEP.Hidro.Core.Shafts
             {
                 cancelar.ThrowIfCancellationRequested();
                 var proposta = Alteracoes.FirstOrDefault(a => a.Indices.Contains(i));
-                var atual = Avaliar(antes[i], antes[i] == _novas[i] ? MontagemDoDesvio.SemEncaixe :
+                var atual = _classes.Conferir(antes[i], antes[i] == _novas[i] ? MontagemDoDesvio.SemEncaixe :
                     proposta != null ? MontagemDoDesvio.Pendente : MontagemDoDesvio.Conferida);
                 if (proposta == null) continue;
-                var ajuste = Avaliar(_novas[i], MontagemDoDesvio.Conferida);
+                var ajuste = _classes.Conferir(_novas[i], MontagemDoDesvio.Conferida);
                 string diferenca = ajuste.CompararCom(atual);
                 for (int j = 0; j < antes[i].Origens.Count; j++)
                 {
-                    var chave = (antes[i].Origens[j].Lugar, antes[i]);
-                    var inicial = _classes[chave];
-                    var nova = _classes[(_novas[i].Origens[j].Lugar, _novas[i])];
+                    var origem = antes[i].Origens[j];
+                    var inicial = _classes[origem, antes[i]];
+                    var nova = _classes[_novas[i].Origens[j], _novas[i]];
                     if (nova.Classe > inicial.Classe || nova.Classe == ClasseDeShaft.SemSaida) continue;
                     string conjunto = proposta.Indices.Length > 1 ? " em conjunto" : "";
-                    _classes[chave] = inicial.ComAlternativa($"Compare{conjunto} a proposta “{proposta.Nome}” · {nova.Titulo}. " +
+                    _classes.Comparar(origem, antes[i], $"Compare{conjunto} a proposta “{proposta.Nome}” · {nova.Titulo}. " +
                         (diferenca ?? proposta.Motivo));
                 }
             }
@@ -264,10 +263,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 string[] contatos = linha.Descida?.ChegaAoFim == true
                     ? ContatosDaArquitetura.Descrever(linha).ToArray() : Array.Empty<string>();
                 retas.AddRange(contatos.Select(a => linha.Lugar.Nome + " · " + a));
-                _classes[(linha.Lugar, null)] = new ClassificacaoDeShaft(linha.Lugar.Nome,
-                    FatosDoLugar.SemTransicao(linha, original.Conferido, original.Plano.CausaDe(linha)));
+                _classes.Conferir(linha, original.Plano.CausaDe(linha));
             }
             _retas = retas.ToArray();
+            _doOriginal = _classes.Quadro(original.Locais, original.Plano);
             progresso?.Report(1);
             cancelar.ThrowIfCancellationRequested();
         }
@@ -287,60 +286,36 @@ namespace TrichesMEP.Hidro.Core.Shafts
             _anterior = anterior;
             _revisao = anterior._revisao;
             _rodada = anterior._rodada;
-            _peDireito = anterior._peDireito;
             Original = anterior.Original;
             _avisos = anterior._avisos;
             _diretas = anterior._diretas;
             _novas = anterior._novas;
             _retas = anterior._retas;
             SemMontagem = anterior.SemMontagem;
-            _classes = new(anterior._classes);
-            _conferencia = new(anterior._conferencia);
+            _classes = new ClassesConferidas(anterior._classes);
             Alteracoes = novas.Concat(anterior.Alteracoes).ToList().AsReadOnly();
             AvisosDaBusca = notas.AsReadOnly();
             foreach (var proposta in novas)
             {
-                var chave = (proposta.Bloqueada.Lugar, (OpcaoDeTransicao)null);
-                _classes[chave] = _classes[chave].ComAlternativa(proposta.Depois);
-                if (proposta.Desvio != null) Avaliar(proposta.Desvio, MontagemDoDesvio.Conferida);
-                else foreach (var linha in proposta.Substitutas)
-                    _classes[(linha.Lugar, null)] = new ClassificacaoDeShaft(linha.Lugar.Nome,
-                        FatosDoLugar.SemTransicao(linha, Original.Conferido));
+                _classes.Comparar(proposta.Bloqueada, null, proposta.Depois);
+                if (proposta.Desvio != null) _classes.Conferir(proposta.Desvio, MontagemDoDesvio.Conferida);
+                else foreach (var linha in proposta.Substitutas) _classes.Conferir(linha);
             }
+            _doOriginal = _classes.Quadro(Original.Locais, Original.Plano);
         }
 
-        private CompatibilidadeDaTransicao Avaliar(OpcaoDeTransicao opcao, MontagemDoDesvio montagem)
+        /// <summary>O que falta em cada lugar de uma seleção deste refinamento.</summary>
+        public QuadroDeShafts Quadro(ResultadoDaAnalise previa)
         {
-            var compatibilidade = new CompatibilidadeDaTransicao(opcao);
-            string nota = compatibilidade.Descrever();
-            _conferencia[opcao] = nota.Length == 0 ? "" : AlteracaoDeShafts.Nomes(opcao) + " · " + nota;
-            var alturas = _rodada.Alturas(opcao, _peDireito);
-            foreach (var origem in opcao.Origens)
-                _classes[(origem.Lugar, opcao)] = new ClassificacaoDeShaft(origem.Lugar.Nome,
-                    compatibilidade.Fatos(origem, Original.Conferido, montagem, alturas), nota);
-            return compatibilidade;
-        }
-
-        internal ClassificacaoDeShaft Classificacao(LocalAnalisado linha, PlanoDeTransicoes plano)
-        {
-            var opcao = plano.Para(linha);
-            if (linha?.Lugar == null || !_classes.TryGetValue((linha.Lugar, opcao), out var classe)) return null;
-            return opcao == null ? classe : classe.Com(plano.Fatos(opcao).ToList());
+            if (previa == Original) return _doOriginal;
+            if (previa?.Estudo == this) return previa.Quadro;
+            if (_anterior == null || previa?.Estudo != _anterior)
+                throw new ArgumentException("Confira somente uma seleção deste refinamento.", nameof(previa));
+            return _classes.Quadro(previa.Locais, previa.Plano);
         }
 
         /// <summary>Uma classificação por posição principal, na ordem da seleção, sem contar alternativas duas vezes.</summary>
-        public IReadOnlyList<ClassificacaoDeShaft> Classificacoes(ResultadoDaAnalise previa)
-        {
-            ConferirSelecao(previa);
-            return previa.Locais.Where(ClassificacaoDeShaft.Principal)
-                .Select(l => Classificacao(l, previa.Plano)).ToList().AsReadOnly();
-        }
-
-        private void ConferirSelecao(ResultadoDaAnalise previa)
-        {
-            if (previa != Original && previa?.Estudo != this && (_anterior == null || previa?.Estudo != _anterior))
-                throw new ArgumentException("Confira somente uma seleção deste refinamento.", nameof(previa));
-        }
+        public IReadOnlyList<ClassificacaoDeShaft> Classificacoes(ResultadoDaAnalise previa) => Quadro(previa).Classificacoes;
 
         public ResultadoDaAnalise Original { get; }
         public IReadOnlyList<AlteracaoDeShafts> Alteracoes { get; }
@@ -348,10 +323,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>Conferência da seleção na janela, incluindo desvios sem alternativa melhor.</summary>
         public IReadOnlyList<string> Conferencia(ResultadoDaAnalise previa)
         {
-            ConferirSelecao(previa);
-            return previa.Plano.Escolhidas.Select(o => _conferencia[o]).Where(n => n.Length > 0)
+            var quadro = Quadro(previa);
+            return previa.Plano.Escolhidas.Select(o => _classes.Nota(o)).Where(n => n.Length > 0)
                 .Concat(_retas).Concat(previa.AlteracoesAceitas.Where(a => a.RecuperaDescida && a.Desvio == null)
-                    .SelectMany(a => a.Substitutas).Select(l => Classificacao(l, previa.Plano))
+                    .SelectMany(a => a.Substitutas).Select(quadro.De)
                     .Where(c => c.Classe != ClasseDeShaft.Pronto).Select(c => c.Nome + " · " + c.Motivo))
                 .ToList().AsReadOnly();
         }
@@ -415,13 +390,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
             }
             avisos.AddRange(_rodada.AvisosDosAndares(completo));
             MontagemDasTransicoes.AvisarPassagens(completo, avisos);
-            if (completo.Any(o => _conferencia[o].Length > 0) || _retas.Length > 0 || recuperadas.Count > 0)
+            if (completo.Any(o => _classes.Nota(o).Length > 0) || _retas.Length > 0 || recuperadas.Count > 0)
                 avisos.Add("Há pontos a conferir. Abra Refinar soluções e consulte a compatibilização da seleção antes de inserir.");
             var (notas, resumo) = _revisao.Atualizar(Original, recuperadas);
+            var final = new PlanoDeTransicoes(linhas, completo, avisos, diretas, Original.Plano.Causas);
             return new ResultadoDaAnalise(linhas, Original.Descartados, Original.Pendencias, notas,
                 Original.AlturasDoAnalisado, Original.AlturasDoAbaixo, resumo)
             {
-                Plano = new PlanoDeTransicoes(linhas, completo, avisos, diretas, Original.Plano.Causas),
+                Plano = final,
+                Quadro = _classes.Quadro(linhas, final),
                 AlteracoesAceitas = aceitos.AsReadOnly(),
                 Estudo = this,
                 Comparar = (_, __) => this

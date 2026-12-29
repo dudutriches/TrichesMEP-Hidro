@@ -16,7 +16,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         SoltoNoAmbiente, SemApoioEmbaixo,
         DescidaNaoConferida, TuboForaDaReserva, SemMontagem, MontagemComAviso, CurvaEmParede, ForroSuposto, FolgaCurta, QuedaDaRota,
         PrumadaNaPeca, TuboNoCaminho, PrumadaPendente, LajeSuposta, VazioGrande, SobrepoeSugerido, ReservaDeslocada, InseridoSoParte,
-        AvisoDoLugar, TracadoInicial, LeituraIncompleta,
+        LeituraDoLugar, AvisoDoLugar, TracadoInicial, LeituraIncompleta, LeituraPendente,
         LajeSemFuro, LajeNoMeio, PassagemEmParede, SobreParedeFina, ParedeNaDescida, PisoDaArquitetura,
         ConfirmarVao, AberturaExistente
     }
@@ -28,9 +28,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         /// <param name="acao">O que fazer. A lista mostra só o texto; o detalhe, os dois.</param>
         /// <param name="detalhe">As peças e os pavimentos, que só cabem nos detalhes.</param>
-        internal FatoDoShaft(MotivoDoFato motivo, string texto, string acao = null, string detalhe = null)
+        /// <param name="andar">O pavimento que a leitura não trouxe inteiro.</param>
+        internal FatoDoShaft(MotivoDoFato motivo, string texto, string acao = null, string detalhe = null, string andar = null)
         {
-            Motivo = motivo; Texto = texto; Acao = acao; Detalhe = detalhe;
+            Motivo = motivo; Texto = texto; Acao = acao; Detalhe = detalhe; Andar = andar;
             (Classe, Quem, DeTodos) = Regra(motivo);
         }
 
@@ -43,6 +44,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal string Texto { get; }
         internal string Acao { get; }
         internal string Detalhe { get; }
+        internal string Andar { get; }
 
         internal static (ClasseDeShaft Classe, string Quem, bool DeTodos) Regra(MotivoDoFato motivo) => motivo switch
         {
@@ -57,8 +59,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 MotivoDoFato.CurvaEmParede or MotivoDoFato.ForroSuposto or MotivoDoFato.FolgaCurta or MotivoDoFato.QuedaDaRota or
                 MotivoDoFato.PrumadaNaPeca or MotivoDoFato.TuboNoCaminho or MotivoDoFato.PrumadaPendente or MotivoDoFato.LajeSuposta or
                 MotivoDoFato.VazioGrande or MotivoDoFato.SobrepoeSugerido or MotivoDoFato.ReservaDeslocada or MotivoDoFato.InseridoSoParte or
-                MotivoDoFato.AvisoDoLugar or MotivoDoFato.TracadoInicial => (ClasseDeShaft.FaltaConferir, null, false),
-            MotivoDoFato.LeituraIncompleta => (ClasseDeShaft.FaltaConferir, null, true),
+                MotivoDoFato.LeituraDoLugar or MotivoDoFato.AvisoDoLugar or MotivoDoFato.TracadoInicial => (ClasseDeShaft.FaltaConferir, null, false),
+            MotivoDoFato.LeituraIncompleta or MotivoDoFato.LeituraPendente => (ClasseDeShaft.FaltaConferir, null, true),
             MotivoDoFato.LajeSemFuro => (ClasseDeShaft.SoPedirOFuro, Estrutura, true),
             MotivoDoFato.LajeNoMeio => (ClasseDeShaft.SoPedirOFuro, Estrutura, false),
             MotivoDoFato.PassagemEmParede or MotivoDoFato.SobreParedeFina or MotivoDoFato.ParedeNaDescida =>

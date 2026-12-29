@@ -29,6 +29,7 @@ namespace TrichesMEP.Hidro.Janelas
         private readonly AjustesDaJanela _ajustes;
         private readonly BarraDaAnalise _barra;
         private readonly ListaMarcavel _locais, _lugares;
+        private readonly AltoDaLista _alto = new AltoDaLista();
         private readonly Border _painelDaLista = new Border();
         private ListaMarcavel _lista => (ListaMarcavel)_painelDaLista.Child;
         private readonly DetalhesDoResultado _detalhes;
@@ -180,6 +181,7 @@ namespace TrichesMEP.Hidro.Janelas
             }
             else if (!comResultado && _resultado != null) TrocarResultado(null);
             _painelDaLista.Visibility = comResultado || !calculando ? Visibility.Visible : Visibility.Collapsed;
+            _alto.Ligar(comResultado);
             int marcados = Marcados.Count;
             // Um botão azul só, o do próximo passo.
             bool faltaInserir = _estado.PodeInserir && _lista.TemOQueMarcar;
@@ -240,6 +242,7 @@ namespace TrichesMEP.Hidro.Janelas
                 _lista.Mostrar(null);
                 _painelDaLista.Child = proxima;
             }
+            _alto.Mostrar(resultado?.Quadro);
             _lista.Mostrar(resultado);
             _detalhes.Mostrar(resultado);
         }
@@ -340,7 +343,7 @@ namespace TrichesMEP.Hidro.Janelas
                 (Rolagem(new RolagemDosAjustes { Focusable = false }, _ajustes),
                     new RowDefinition { Height = new GridLength(2, GridUnitType.Star) }),
                 (Separado(_barra), new RowDefinition { Height = GridLength.Auto }),
-                (_painelDaLista, _alturaDaLista), (_rolagemDosDetalhes, _alturaDosDetalhes),
+                (_alto, new RowDefinition { Height = GridLength.Auto }), (_painelDaLista, _alturaDaLista), (_rolagemDosDetalhes, _alturaDosDetalhes),
                 (Separado(rodape), new RowDefinition { Height = GridLength.Auto }),
             })
             {
