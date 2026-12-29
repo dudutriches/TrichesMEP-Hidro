@@ -18,12 +18,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private readonly Dictionary<(GradeDeRotas, Ponto, double), BuscaDeRotas> _buscas = new();
         private long _disponivel = 96L * 1024 * 1024;
 
-        internal GradesDaTransicao(CaminhoDaDescida caminho, AlturasInformadas informadas, double curva)
+        internal GradesDaTransicao(CaminhoDaDescida caminho, Lazy<AlturasDoPavimento> alturas, double curva)
         {
             _piso = caminho.Analisado.Pavimento;
             _semTubo = caminho.AreasSemTubo;
             _curva = curva;
-            _alturas = new Lazy<AlturasDoPavimento>(() => new AlturasDoPavimento(_piso, informadas));
+            _alturas = alturas;
         }
 
         internal AlturasDoPavimento Alturas => _alturas.Value;

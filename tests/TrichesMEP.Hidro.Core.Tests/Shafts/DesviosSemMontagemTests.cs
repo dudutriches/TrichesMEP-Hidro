@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.Shafts;
 using Xunit;
@@ -115,6 +116,27 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             var estudo = plano.Refinar(null, default);
             Assert.Empty(estudo.Alteracoes);
             Assert.Equal("1 desvio sem montagem com curvas de 45° e 90° · Serviço 1. Refaça o traçado deste desvio.", estudo.SemMontagem);
+        }
+
+        [Fact]
+        public void VoltarAUmAndarNaoRefazAsAlturasDele()
+        {
+            // O refinamento alterna de andar entre as opções de uma mesma origem.
+            const BindingFlags internos = BindingFlags.Instance | BindingFlags.NonPublic;
+            var tipo = typeof(SessaoDeTransicoes).Assembly.GetType("TrichesMEP.Hidro.Core.Shafts.RodadaDeTransicoes", true);
+            var rodada = tipo.GetConstructors(internos).Single().Invoke(new object[] { null });
+            var noNivel = tipo.GetMethod("NoNivel", internos);
+            var informadas = new AlturasInformadas(2500, null, false, false);
+            object Alturas(int indice, CaminhoDaDescida caminho)
+            {
+                var grades = noNivel.Invoke(rodada, new object[] { indice, caminho, informadas, 80.0 });
+                return grades.GetType().GetProperty("Alturas", internos).GetValue(grades);
+            }
+            var inteiro = Padrao().Caminho();
+            var restante = new CaminhoDaDescida(inteiro.Pavimentos[0], inteiro.Pavimentos.Skip(1).ToList(), inteiro.Saida, inteiro.AreasSemTubo);
+            var antes = Alturas(0, inteiro);
+            Assert.NotSame(antes, Alturas(1, restante));
+            Assert.Same(antes, Alturas(0, inteiro));
         }
 
         [Fact]
