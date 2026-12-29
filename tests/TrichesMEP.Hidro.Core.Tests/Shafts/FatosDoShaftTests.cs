@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.Shafts;
 using Xunit;
@@ -33,7 +34,17 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             var classe = Classificar(Transicao(SemContato().Com(Tipo3, Laje()).Com(Tipo2, Laje()), -153.5, 8500));
             Assert.Equal(ClasseDeShaft.MudaProjetoDeOutro, classe.Classe);
             Assert.DoesNotContain("E mais", classe.Motivo);
-            Assert.Contains(Linhas(classe), l => l.StartsWith("Só pedir o furo · Atravessa laje sem furo em 2 pavimentos. Peça a passagem à estrutura."));
+            Assert.Contains(Linhas(classe), l => l.StartsWith("Lembrete · Atravessa laje sem furo em 2 pavimentos. Peça a passagem à estrutura."));
+        }
+
+        /// <summary>O piso da arquitetura vale para todos. O furo na laje também, mas foi ele que decidiu a classe.</summary>
+        [Fact]
+        public void EMaisContaAsLinhasQueNaoSaoLembrete()
+        {
+            var classe = RegraDosFatosTests.Com("Chuveiro 1", "SobreParedeFina", "PisoDaArquitetura", "LajeSemFuro");
+            Assert.EndsWith("E mais 1.", classe.Motivo);
+            Assert.Equal(new[] { "Só pedir o furo", "Só pedir o furo", "Lembrete" },
+                Linhas(classe).Select(l => l.Split(new[] { " · " }, StringSplitOptions.None)[0]));
         }
 
         [Fact]
