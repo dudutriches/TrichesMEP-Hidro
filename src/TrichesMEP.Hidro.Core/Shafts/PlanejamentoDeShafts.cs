@@ -188,7 +188,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             internal readonly double Rebaixo, Percurso;
 
             /// <summary>A ordem do plano, do que pesa mais ao que pesa menos. A prumada segue reta enquanto pode: o desvio antes da
-            /// parada só vence pelo atendimento, pela montagem, pelo rebaixo ou pelos avisos, e não por um percurso menor.</summary>
+            /// parada só vence pelo atendimento, pela montagem, pelo maior rebaixo ou pelos avisos, e não por um percurso menor.</summary>
             internal (int, int, double, int, int, double, int) Ordem =>
                 (SemOpcao, Conflitos, Rebaixo, Alertas, Antecipadas, Medida.SemRuido(Percurso), Escolhas.Count);
             internal int Origens => SemOpcao + Escolhas.Sum(o => o.Origens.Count);

@@ -10,7 +10,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 ### Alterado
 
-- Em **Planejar transições do pavimento**, a prumada desce reta até onde para antes de contar o percurso. Um desvio antecipado só vence quando atende mais origens ou reduz alertas de montagem, rebaixo ou avisos. O percurso somado pode crescer. Antes, um percurso menor bastava para desviar a prumada em um pavimento de cima.
+- Em **Planejar transições do pavimento**, a prumada desce reta até onde para antes de contar o percurso. Um desvio antecipado só vence quando atende mais origens ou reduz alertas de montagem, o maior rebaixo do plano ou avisos. O percurso somado pode crescer. Uma origem que ficava com o forro atual pode passar a pedir rebaixo, sem passar do maior do plano. Antes, um percurso menor bastava para desviar a prumada em um pavimento de cima.
 - Em **Planejar transições do pavimento**, o cálculo ficou mais rápido, principalmente em plantas com muitos furos de laje: no estudo medido mais pesado, o trabalho do processador caiu para cerca de um terço. As propostas são as mesmas de antes.
 
 ### Corrigido
