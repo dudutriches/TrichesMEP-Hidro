@@ -80,6 +80,23 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Null(livre.AvisoDaPendente(livre.Para(atendida)));
         }
 
+        /// <summary>A pendente que para no Tipo 2 não desce até o Primeiro, onde o desvio da outra passa.</summary>
+        [Theory]
+        [InlineData(1, false)]
+        [InlineData(2, true)]
+        public void OAvisoDaPendenteValeAteOndeElaDesce(int vencidos, bool avisa)
+        {
+            var caminho = Padrao().So(Tipo2, Laje()).So(Primeiro, Laje(),
+                Elemento(CategoriaDoPrisma.ParedeLeve, 22, 3300, 1000, 4800, 1150, 0, 2850)).Caminho(Primeiro);
+            LocalAnalisado atendida = OrigemParada.De(caminho, 1, new Ponto(1375, 2490, 0), 2),
+                pendente = OrigemParada.De(caminho, 2, new Ponto(2742, 1900, 0), vencidos,
+                    Enumerable.Range(0, 14).Select(_ => Tubo(RedeDaPrumada.Pluvial, 300, 3800)).ToArray());
+            var plano = OrigemParada.Planejar(new[] { atendida, pendente });
+            Assert.Null(plano.Para(pendente));
+            Assert.Equal(1, plano.Para(atendida).Indice);
+            Assert.Equal(avisa, plano.AvisoDaPendente(plano.Para(atendida)) != null);
+        }
+
         [Fact]
         public void OMesmoAvisoEmDoisAndaresSaiEmUmaLinha()
         {

@@ -101,6 +101,46 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 "No estudo do andar, analise um tubo por shaft.", FraseDe(Planejar(caminho, 2500, null, origem)));
         }
 
+        private const string Cruzam = "Os tubos desta origem se cruzam em todas as posições que chegam à saída.";
+
+        // Esgoto e serviço, um atrás do outro. A parede só dá para uma reserva em cada face.
+        private static LocalAnalisado ComServico(double x0, double y0) => OrigemParada.De(Torre(Elemento(CategoriaDoPrisma.ParedeLeve,
+            22, x0, y0, x0 + 353.2, y0 + 150, 0, 2850)).Caminho(Tipo2), 1, Partida, 1,
+            new TuboDaDescida(RedeDaPrumada.Servico, 100, 101.6, new Ponto(1375, 2330, 0)));
+
+        /// <summary>Numa face os tubos se cruzam, e a que serve já tem o shaft de uma análise anterior: falta decidir sobre ele.</summary>
+        [Fact]
+        public void SugeridoNoUnicoLugarQueServeDizQualE()
+        {
+            var origem = ComServico(3300, 3300);
+            var caminho = origem.Descida.Caminho;
+            var serve = Planejar(caminho, 2500, null, origem).Para(origem).Local.Local.Retangulo;
+            var inserido = new ShaftExistente("SH-07", SituacaoDoShaft.Sugerido, serve);
+            Assert.Equal(Sem + "Chuveiro 1. Tipo 2 · O lugar da reserva já tem o shaft sugerido SH-07. Marque-o como Descartado para o " +
+                "plano usar o lugar.", FraseDe(Planejar(caminho, 2500, new[] { inserido }, origem)));
+            // O conselho resolve.
+            var descartado = new ShaftExistente("SH-07", SituacaoDoShaft.Descartado, serve);
+            Assert.NotNull(Planejar(caminho, 2500, new[] { descartado }, origem).Para(origem));
+        }
+
+        /// <summary>Descartar o shaft não adianta quando os tubos se cruzam também no lugar dele.</summary>
+        [Fact]
+        public void SugeridoOndeOsTubosSeCruzamNaoMandaDescartar()
+        {
+            var origem = ComServico(1100, 1000);
+            var caminho = origem.Descida.Caminho;
+            Assert.Contains(Cruzam, FraseDe(Planejar(caminho, 2500, null, origem)));
+
+            var prumadas = origem.Descida.Tubos.Select((t, i) => new PrumadaDeEntrada("Tubo " + i, t.Rede, t.Centro, t.DnMm, t.ExternoMm, null)).ToList();
+            var andar = new CaminhoDaDescida(caminho.Pavimentos[0], Array.Empty<PavimentoDaDescida>(), caminho.Saida, caminho.AreasSemTubo);
+            var estudo = AnaliseDeShafts.Executar(new PedidoDeAnalise(andar.Analisado.Pavimento, null, new AlturasInformadas(2500, null, false, false),
+                null, prumadas, DimensoesDoShaft.Sugerir(prumadas), 80, Array.Empty<RegiaoEmPlanta>(), Array.Empty<RegiaoEmPlanta>(),
+                Array.Empty<RegiaoEmPlanta>(), Array.Empty<ShaftExistente>(), Array.Empty<Ponto>(), Array.Empty<string>(), descida: andar), null, default);
+            var inseridos = estudo.Locais.Select((l, i) => new ShaftExistente("SH-0" + i, SituacaoDoShaft.Sugerido, l.Local.Retangulo)).ToArray();
+            Assert.NotEmpty(inseridos);
+            Assert.Contains(Cruzam, FraseDe(Planejar(caminho, 2500, inseridos, origem)));
+        }
+
         /// <summary>A face só dá para uma reserva: a frase diz quem ficou com ela.</summary>
         [Fact]
         public void LugarUsadoPorOutraOrigemDizQual()
@@ -110,6 +150,24 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             string dona = Assert.Single(plano.Escolhidas).Origens.Single().Lugar.Nome;
             Assert.Equal($"{Sem}{(dona == "Chuveiro 1" ? "Chuveiro 2" : "Chuveiro 1")}. Tipo 2 · O lugar que serve foi usado na proposta de " +
                 $"{dona}. Estude as origens juntas ou outro lugar com Levar para a transição.", FraseDe(plano));
+        }
+
+        /// <summary>O lugar no Primeiro está livre: é o desvio da outra, um andar acima, que passa pela prumada desta.</summary>
+        [Fact]
+        public void CaminhoQueBateNaPropostaDeOutraNaoDizLugarUsado()
+        {
+            // Só a face sul é livre, e as paredes de 210 mm só dão para o Chuveiro 1.
+            var aoNorte = Regiao(3000, 1160, 6000, 1500);
+            var caminho = Torre(Parede(3300, 3510)).So(Primeiro, Laje(), Parede(3300, 3510), Parede(5000, 5400, 23))
+                .ComAreaSemShaft(Tipo2, aoNorte).ComAreaSemShaft(Primeiro, aoNorte).Caminho(Primeiro);
+            LocalAnalisado dona = OrigemParada.De(caminho, 1, Partida), origem = OrigemParada.De(caminho, 2, new Ponto(2400, 1900, 0), 2,
+                new TuboDaDescida(RedeDaPrumada.Pluvial, 100, 101.6, new Ponto(2400, 1788, 0)));
+            Assert.Equal(1, Planejar(caminho, 2500, null, origem).Para(origem).Indice);
+
+            var plano = Planejar(caminho, 2500, null, dona, origem);
+            Assert.NotNull(plano.Para(dona));
+            Assert.EndsWith(" Primeiro · O caminho desta origem bate na proposta de Chuveiro 1 em Tipo 2. " +
+                "Estude outro desvio para uma delas com Levar para a transição.", FraseDe(plano));
         }
 
         [Fact]

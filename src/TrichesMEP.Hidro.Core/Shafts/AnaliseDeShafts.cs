@@ -130,9 +130,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
             IReadOnlyList<LocalAnalisado> ordenados = Ordenar(locais.Select(l => l.Fechar(redes)));
             // O shaft que já está no modelo fica, mesmo com a montagem a conferir.
             bool planejar = gradesDoNivel != null && grupo?.NoModelo != true;
-            var mantidos = ConferirMontagem(ordenados, pedido, grades, planejar, planejado, cancelar, out bool tubosCruzados);
+            var mantidos = ConferirMontagem(ordenados, pedido, grades, planejar, planejado, cancelar,
+                out bool tubosCruzados, out string inserido);
             if (grupo != null && mantidos.Count == 0)
-                grupo.Causa = grupo.CausaDaPlanta ?? CausaSemProposta.DasPosicoes(ordenados, tubosCruzados);
+                grupo.Causa = grupo.CausaDaPlanta ?? CausaSemProposta.DasPosicoes(ordenados, tubosCruzados, inserido);
             // As leituras dos dois pavimentos repetem o texto da mesma fonte: cada um sai uma vez só.
             return new ResultadoDaAnalise(mantidos,
                 ordenados.Where(l => !l.Viavel && !l.Local.DoUsuario).ToList(),
@@ -183,25 +184,30 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         private static List<LocalAnalisado> ConferirMontagem(IReadOnlyList<LocalAnalisado> ordenados, PedidoDeAnalise pedido,
             IReadOnlyDictionary<double, GradeDeRotas> grades, bool planejar, LocalDeShaft planejado, CancellationToken cancelar,
-            out bool tubosCruzados)
+            out bool tubosCruzados, out string inserido)
         {
             bool cruzam = false;
+            string noLugar = null;
             if (planejado != null)
                 ordenados = ordenados.OrderByDescending(l => l.Viavel && l.Descida?.ChegaAoFim == true &&
                     l.Local.Coincide(planejado.Retangulo)).ToList();
             bool CabeNoPlano(LocalAnalisado local)
             {
                 cancelar.ThrowIfCancellationRequested();
-                if (local.Descida?.ChegaAoFim != true || local.Descida.DeFora.Count > 0 || local.Verificacao.JaInserido != null)
-                    return false;
+                if (local.Descida?.ChegaAoFim != true || local.Descida.DeFora.Count > 0) return false;
                 var simulacao = SimulacaoDoDesvio.ComGrades(local, pedido.Prumadas, pedido.DescidaDaCurvaMm, grades);
                 cruzam |= simulacao.TemInterferenciaInterna;
                 if (simulacao.TemInterferenciaInterna || simulacao.Eixos.Count != local.Trecho1.Count) return false;
+                if (local.Verificacao.JaInserido != null)
+                {
+                    noLugar ??= local.Verificacao.JaInserido;
+                    return false;
+                }
                 local.Simulacao = simulacao;
                 return true;
             }
             var mantidos = ManterNaLista(ordenados, pedido.Existentes, planejar ? CabeNoPlano : null);
-            tubosCruzados = cruzam;
+            (tubosCruzados, inserido) = (cruzam, noLugar);
             foreach (var local in mantidos.Where(l => l.Descida != null && l.Trecho1.Count > 0))
             {
                 cancelar.ThrowIfCancellationRequested();

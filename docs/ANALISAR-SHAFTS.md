@@ -43,8 +43,10 @@ Para cada origem sem proposta, a frase começa por **Sem combinação até a sa�
 | Face curta ou nenhum lugar livre | Reveja as áreas marcadas ou teste **Meu ponto** no estudo do andar. |
 | Nenhuma rota ou rota sem queda | Confira o que fecha o caminho ou aproxime a reserva da prumada. |
 | A reserva nova para de novo | Resolva a parada citada ou faça outro desvio a partir dela. |
+| O lugar já tem um shaft sugerido | Se ele já atende esta origem, mantenha-o. Se não, marque-o como **Descartado** e analise de novo. |
 | Os tubos da origem se cruzam | Estude um tubo por shaft. |
 | Outra origem, uma descida reta ou um shaft aprovado ocupa o lugar | Estude as duas origens juntas ou outro lugar. |
+| O caminho bate na proposta de outra origem | Estude outro desvio para uma das duas. |
 
 O estudo do andar é a análise que abre com **Levar para a transição**. A mesma causa aparece nos detalhes da origem em **Refinar soluções**.
 
@@ -52,7 +54,7 @@ O cálculo percorre os pavimentos entre o primeiro abaixo do tipo e a parada de 
 
 O planejamento considera linhas principais com todos os tubos de entrada e rota de esgoto, gordura ou serviço. Só combina alternativas que chegam à saída sem outro desvio, com todos os tubos previstos. A conferência de volumes dentro de cada alternativa precede o limite de 20 posições. A seleção verifica as reservas das descidas retas, as posições já aprovadas e os encontros entre os desvios escolhidos. Entre posições independentes no mesmo nível, também evita trechos de eixo coincidentes e chegadas à mesma célula em planta.
 
-Para limitar o tempo de cálculo, a busca conserva até 96 combinações parciais por etapa. Prioriza atender mais origens, reduzir alertas de montagem, rebaixo máximo e demais avisos, manter a prumada reta até onde ela para, e só depois reduzir percurso e quantidade de reservas. Por isso, um desvio antes da parada não vence só por ter o percurso menor. No fim, o cálculo tenta trocar cada escolha por outra da mesma origem e fica com a troca que melhora o conjunto nessa mesma ordem. A busca ainda pode deixar de encontrar uma combinação possível. Confira os grupos de pavimentos de origem diferentes em conjunto antes de aprovar.
+Para limitar o tempo de cálculo, a busca conserva até 96 combinações parciais por etapa. Prioriza atender mais origens, reduzir alertas de montagem, rebaixo máximo e demais avisos, manter a prumada reta até onde ela para, e só depois reduzir percurso e quantidade de reservas. Por isso, um desvio antes da parada não vence só por ter o percurso menor. Também não vence por pedir menos rebaixo em uma origem, se o rebaixo máximo do plano continuar o mesmo: confira o rebaixo de cada sugestão. No fim, o cálculo tenta trocar cada escolha por outra da mesma origem e fica com a troca que melhora o conjunto nessa mesma ordem. A busca ainda pode deixar de encontrar uma combinação possível. Confira os grupos de pavimentos de origem diferentes em conjunto antes de aprovar.
 
 ### Refinar soluções
 

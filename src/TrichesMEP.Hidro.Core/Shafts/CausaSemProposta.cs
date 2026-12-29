@@ -26,7 +26,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         /// <summary>Há lugar livre, mas nenhum serve ao plano.</summary>
         /// <param name="tubosCruzados">Alguma posição completa só falhou porque os tubos da própria origem se cruzam.</param>
-        internal static string DasPosicoes(IReadOnlyList<LocalAnalisado> posicoes, bool tubosCruzados)
+        /// <param name="inserido">Código do shaft sugerido que já ocupa uma posição que serviria. Nulo sem nenhuma.</param>
+        internal static string DasPosicoes(IReadOnlyList<LocalAnalisado> posicoes, bool tubosCruzados, string inserido)
         {
             var comRota = posicoes.Where(l => l.Viavel).ToList();
             if (comRota.Count == 0) return MaisComum(posicoes.Select(TextoDeShafts.DoMotivo));
@@ -36,15 +37,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     ? $"A reserva nova para de novo no {TextoDaDescida.Valor(l.Descida)} ({TextoDaDescida.DaParada(l.Descida, false)}). " +
                         "Resolva essa parada ou desvie por etapas com Levar para a transição."
                     : $"A descida da reserva nova não foi conferida: {TextoDaDescida.DaParada(l.Descida, false)}. Confira os vínculos."));
-            var completas = chegam.Where(l => l.Descida.DeFora.Count == 0).ToList();
-            if (completas.Count == 0)
+            if (chegam.All(l => l.Descida.DeFora.Count > 0))
                 return $"Na reserva nova, {MaisComum(chegam.Select(l => TextoDaDescida.DosDeFora(l.Descida)))}. " +
                     "Aumente a largura no estudo do andar.";
+            if (inserido != null)
+                return $"O lugar da reserva já tem {Codigo("um shaft sugerido", "o shaft sugerido", inserido)}. " +
+                    "Marque-o como Descartado para o plano usar o lugar.";
             if (tubosCruzados)
                 return "Os tubos desta origem se cruzam em todas as posições que chegam à saída. No estudo do andar, analise um tubo por shaft.";
-            if (completas.FirstOrDefault(l => l.Verificacao.JaInserido != null) is LocalAnalisado inserido)
-                return $"O lugar da reserva já tem {Codigo("um shaft sugerido", "o shaft sugerido", inserido.Verificacao.JaInserido)}. " +
-                    "Marque-o como Descartado para o plano usar o lugar.";
             return "As curvas do desvio não puderam ser montadas em nenhuma posição. " + TestarOutroLugar;
         }
 
@@ -62,7 +62,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return $"O desvio passaria pela descida reta de {reta}. {TestarOutroLugar}";
         }
 
-        /// <summary>O andar tinha posições para a origem, e o plano as deu a outras.</summary>
+        /// <summary>O andar tinha posições para a origem, e a proposta de outra ficou no lugar ou no caminho.</summary>
         internal static void Ocupadas(IDictionary<(LocalAnalisado, int), (string Andar, string Causa)> causas,
             IEnumerable<LocalAnalisado> linhas, PlanoDeTransicoes plano, IReadOnlyList<OpcaoDeTransicao> opcoes)
         {
@@ -70,16 +70,26 @@ namespace TrichesMEP.Hidro.Core.Shafts
             foreach (var noAndar in opcoes.Where(o => o.Origens.Contains(origem)).GroupBy(o => o.Indice))
             {
                 if (causas.ContainsKey((origem, noAndar.Key))) continue;
-                var donas = noAndar.SelectMany(o => plano.Escolhidas.Where(o.IncompativelCom)).ToList();
-                if (donas.Count == 0) continue;
-                var dona = MaisComum(donas);
-                string nomes = AlteracaoDeShafts.Nomes(dona), codigo = dona.NoModelo ? TextoDosInseridos.Codigo(dona) : null;
-                causas[(origem, noAndar.Key)] = (origem.Descida.Caminho.Pavimentos[noAndar.Key].Nome, codigo == null
-                    ? $"O lugar que serve foi usado na proposta de {nomes}. " +
-                        "Estude as origens juntas ou outro lugar com Levar para a transição."
-                    : $"O lugar que serve já tem a reserva {codigo}, de {nomes}. " +
-                        $"Estude outro lugar com Levar para a transição ou marque {codigo} como Descartado.");
+                var choques = noAndar.SelectMany(o => plano.Escolhidas.Where(o.IncompativelCom)
+                    .Select(dona => (Dona: dona, NoLugar: o.Local.Local.Sobrepoe(dona.Local.Local.Retangulo)))).ToList();
+                if (choques.Count == 0) continue;
+                var (dona, noLugar) = MaisComum(choques);
+                var andares = origem.Descida.Caminho.Pavimentos;
+                causas[(origem, noAndar.Key)] = (andares[noAndar.Key].Nome, DoChoque(dona, noLugar, andares[dona.Indice].Nome));
             }
+        }
+
+        private static string DoChoque(OpcaoDeTransicao dona, bool noLugar, string andar)
+        {
+            string nomes = AlteracaoDeShafts.Nomes(dona), codigo = dona.NoModelo ? TextoDosInseridos.Codigo(dona) : null;
+            if (codigo != null)
+                return (noLugar ? $"O lugar que serve já tem a reserva {codigo}, de {nomes}. Estude outro lugar"
+                    : $"O caminho desta origem bate na reserva {codigo}, de {nomes}, em {andar}. Estude outro desvio") +
+                    $" com Levar para a transição ou marque {codigo} como Descartado.";
+            return noLugar
+                ? $"O lugar que serve foi usado na proposta de {nomes}. Estude as origens juntas ou outro lugar com Levar para a transição."
+                : $"O caminho desta origem bate na proposta de {nomes} em {andar}. " +
+                    "Estude outro desvio para uma delas com Levar para a transição.";
         }
 
         private static string Codigo(string sem, string com, string codigo) => string.IsNullOrEmpty(codigo) ? sem : $"{com} {codigo}";
