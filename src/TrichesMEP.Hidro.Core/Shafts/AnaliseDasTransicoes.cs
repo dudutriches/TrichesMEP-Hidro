@@ -26,6 +26,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var avisos = new List<string>();
             var retas = PlanejamentoDeShafts.DescidasRetas(tipo.Locais);
             var opcoes = Gerar(tipo.Locais, retas, existentes, pedido.Alturas.PeDireitoMm, declividade, curvaMm, etapas, cancelar, avisos, rodada);
+            var calculadas = opcoes.ToList();
             var linhas = tipo.Locais.ToList();
             var plano = PlanejamentoDeShafts.Escolher(linhas, opcoes, cancelar);
             int paradas = linhas.Count(TubosDaTransicao.DoTipo);
@@ -34,13 +35,18 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 progresso?.Report(0.97);
                 cancelar.ThrowIfCancellationRequested();
                 plano = RevisaoDoTipo.Tentar(linhas, lugares, pedido, existentes, plano, opcoes, avisos,
-                    (nova, notas) => Gerar(new[] { nova }, PlanejamentoDeShafts.DescidasRetas(linhas), existentes,
-                        pedido.Alturas.PeDireitoMm, declividade, curvaMm, null, cancelar, notas, rodada), cancelar);
+                    (nova, notas) =>
+                    {
+                        var novas = Gerar(new[] { nova }, PlanejamentoDeShafts.DescidasRetas(linhas), existentes,
+                            pedido.Alturas.PeDireitoMm, declividade, curvaMm, null, cancelar, notas, rodada);
+                        calculadas.AddRange(novas);
+                        return novas;
+                    }, cancelar);
             }
             var revisao = new ReservaNaLaje(pedido, planta.Gerador, planta.Ambientes, existentes, declividade, curvaMm, planta.SemLugar,
                 lugares.Select(l => l.Aparelho).ToArray());
             var montadas = emEtapas ? plano.Escolhidas : MontagemDasTransicoes.Refinar(plano.Escolhidas, linhas,
-                pedido.Alturas.PeDireitoMm, curvaMm, rodada, avisos, cancelar, revisao: revisao);
+                pedido.Alturas.PeDireitoMm, curvaMm, rodada, avisos, cancelar, revisao: revisao, opcoes: calculadas);
             if (!linhas.SequenceEqual(tipo.Locais))
                 tipo = new ResultadoDaAnalise(linhas, tipo.Descartados, tipo.Pendencias, tipo.Avisos,
                     tipo.AlturasDoAnalisado, tipo.AlturasDoAbaixo, tipo.Resumo);
@@ -53,7 +59,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 MontagemDasTransicoes.AvisarPassagens(montadas, notasDoPlano);
                 if (montadas.Count > 0) notasDoPlano.Add("Plano inicial. Use Refinar soluções para conferir as reservas, as bolsas e as curvas antes de inserir.");
                 tipo.Comparar = (avanco, token) => new RefinamentoDeShafts(tipo, avisos, diretas,
-                    pedido.Alturas.PeDireitoMm, curvaMm, rodada, revisao, avanco, token);
+                    pedido.Alturas.PeDireitoMm, curvaMm, rodada, calculadas, revisao, avanco, token);
             }
             tipo.Plano = new PlanoDeTransicoes(restantes, montadas, notasDoPlano, diretas);
             progresso?.Report(1);
@@ -71,7 +77,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 peDireitoMm, declividade, curvaMm, progresso, cancelar, avisos, rodada);
             var plano = PlanejamentoDeShafts.Escolher(linhas, opcoes, cancelar);
             var montadas = MontagemDasTransicoes.Refinar(plano.Escolhidas, linhas.ToList(), peDireitoMm,
-                curvaMm, rodada, avisos, cancelar, fixarPartida: true);
+                curvaMm, rodada, avisos, cancelar, fixarPartida: true, opcoes: opcoes);
             progresso?.Report(1);
             return new PlanoDeTransicoes(linhas.Where(TubosDaTransicao.DoTipo).ToList(), montadas, avisos);
         }

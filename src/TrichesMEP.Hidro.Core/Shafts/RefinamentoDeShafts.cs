@@ -32,6 +32,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
                         $"para {Numero(b.Lugar.DistanciaMm.Value / 1000, "0.00")} m.");
                     motivos.AddRange(b.Avisos);
                 }
+                if (antes[i].Local.Local != depois[i].Local.Local)
+                    motivos.Add($"Levar o desvio de {Nomes(depois[i])} para {TextoDeShafts.DoLocal(depois[i].Local)} em " +
+                        $"{depois[i].Local.Descida.Caminho.Analisado.Nome}, onde cabem as curvas de 45° e 90°.");
                 if (depois[i].Local.RecuoExtraEmDn > 0)
                     motivos.Add("Recuar as curvas de " + Nomes(depois[i]) + " com a queda prevista.");
             }
@@ -133,12 +136,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private readonly ReservaNaLaje _revisao;
         private readonly RefinamentoDeShafts _anterior;
         public IReadOnlyList<string> AvisosDaBusca { get; } = Array.Empty<string>();
+        /// <summary>Quantos desvios o refinamento não conseguiu montar, com os nomes. Vazio quando todos montam.</summary>
+        public string SemMontagem { get; }
         private readonly Dictionary<OpcaoDeTransicao, string> _conferencia = new();
         private readonly string[] _retas;
         private readonly Dictionary<(LugarNoTipo, OpcaoDeTransicao), ClassificacaoDeShaft> _classes = new();
 
         internal RefinamentoDeShafts(ResultadoDaAnalise original, IReadOnlyList<string> avisos, int diretas,
-            double? peDireito, double curva, RodadaDeTransicoes rodada, ReservaNaLaje revisao,
+            double? peDireito, double curva, RodadaDeTransicoes rodada,
+            IReadOnlyList<OpcaoDeTransicao> opcoes, ReservaNaLaje revisao,
             IProgress<double> progresso, CancellationToken cancelar)
         {
             _revisao = revisao;
@@ -155,7 +161,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             }
 
             _novas = MontagemDasTransicoes.Refinar(antes, original.Locais.ToList(), peDireito, curva,
-                rodada, new List<string>(), cancelar, revisao: revisao, vincular: Vincular, progresso: progresso);
+                rodada, new List<string>(), cancelar, revisao: revisao, vincular: Vincular, progresso: progresso, opcoes: opcoes);
             var mudancas = Enumerable.Range(0, antes.Count).Where(i => Mudou(antes[i], _novas[i])).ToList();
             // Confira os dois planos mistos. Dois desvios livres no plano completo podem disputar a mesma passagem
             // quando o projetista mantém somente um dos traçados antigos.
@@ -167,6 +173,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
             }
             Alteracoes = mudancas.GroupBy(i => grupo[i])
                 .Select(g => new AlteracaoDeShafts(g.ToArray(), antes, _novas)).ToList().AsReadOnly();
+            var falhas = antes.Where((o, i) => o == _novas[i]).Select(AlteracaoDeShafts.Nomes).ToList();
+            SemMontagem = falhas.Count == 0 ? "" : (falhas.Count == 1 ? "1 desvio" : $"{falhas.Count} desvios") +
+                " sem montagem com curvas de 45° e 90° · " + string.Join("; ", falhas) + ". " +
+                (falhas.Count == 1 ? "Refaça o traçado deste desvio." : "Refaça o traçado destes desvios.");
             // Uma leitura por traçado. A seleção só consulta os resultados da origem e da opção escolhida.
             for (int i = 0; i < antes.Count; i++)
             {
@@ -221,6 +231,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             _diretas = anterior._diretas;
             _novas = anterior._novas;
             _retas = anterior._retas;
+            SemMontagem = anterior.SemMontagem;
             _classes = new(anterior._classes);
             _conferencia = new(anterior._conferencia);
             Alteracoes = novas.Concat(anterior.Alteracoes).ToList().AsReadOnly();

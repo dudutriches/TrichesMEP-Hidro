@@ -96,6 +96,12 @@ namespace TrichesMEP.Hidro.Janelas
             botoes.Children.Add(GrupoDeEscolha.BotaoPequeno("Desmarcar todas", () => MarcarTodas(false)));
             if (refinamento.Alteracoes.Count > 0) cabecalho.Children.Add(botoes);
             cabecalho.Children.Add(contagem);
+            if (refinamento.SemMontagem.Length > 0)
+            {
+                var falta = BlocoDeTexto.Alerta(refinamento.SemMontagem);
+                AutomationProperties.SetAutomationId(falta, "DesviosSemMontagem");
+                cabecalho.Children.Add(falta);
+            }
             painel.Children.Add(cabecalho);
 
             var lista = new StackPanel { Margin = new Thickness(0, 0, 10, 0) };

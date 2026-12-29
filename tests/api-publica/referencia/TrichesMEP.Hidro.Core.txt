@@ -1385,6 +1385,7 @@ TrichesMEP.Hidro.Core.Shafts.RedeDaPrumada implements System.IComparable
 TrichesMEP.Hidro.Core.Shafts.RedeDaPrumada implements System.IConvertible
 TrichesMEP.Hidro.Core.Shafts.RedeDaPrumada implements System.IFormattable
 TrichesMEP.Hidro.Core.Shafts.RedeDaPrumada type sealed extends System.Enum
+TrichesMEP.Hidro.Core.Shafts.RefinamentoDeShafts method public special System.String get_SemMontagem()
 TrichesMEP.Hidro.Core.Shafts.RegiaoEmPlanta method public .ctor(System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Geometria.Ponto] contorno, System.Collections.Generic.IReadOnlyList`1[System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Geometria.Ponto]] furos = null)
 TrichesMEP.Hidro.Core.Shafts.RegiaoEmPlanta method public System.Boolean Cobre(TrichesMEP.Hidro.Core.Geometria.Ponto de, TrichesMEP.Hidro.Core.Geometria.Ponto ate, System.Double alcanceMm)
 TrichesMEP.Hidro.Core.Shafts.RegiaoEmPlanta method public System.Boolean Cobre(TrichesMEP.Hidro.Core.Geometria.Ponto ponto, System.Double alcanceMm)

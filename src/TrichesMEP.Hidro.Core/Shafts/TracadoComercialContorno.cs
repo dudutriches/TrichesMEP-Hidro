@@ -22,8 +22,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             double minima, double recuo)
         {
             var tubo = original.Prumada;
-            double minimoMm = 2 * PosicoesNaLaje.RaioDaBolsaMm(tubo.DnDoDesvioMm, tubo.DiametroExternoDoDesvioMm);
-            if (recuo > 0 && recuo < minimoMm - Epsilon) yield break;
+            // Uma reta final de várias pernas começa num joelho de 45° e termina no de 90°.
+            if (recuo > 0 && recuo < EspacoEntreCurvas.MinimoMm(tubo.DnDoDesvioMm, 1, 2) - Epsilon) yield break;
             var normal = NormalDaChegada(original.Pontos, a, b, face);
             var alvo = Somar(b, normal, -recuo);
             double chanfro = Math.Max(240, 2.5 * tubo.DnDoDesvioMm);
@@ -37,7 +37,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 // Quando a reta final já contém o recuo, feche diretamente em b e reserve o comprimento na própria reta.
                 double recuoLivre = fundiuRecuo ? 0 : recuo;
                 int livres = pernas.Count - (recuoLivre > 0 ? 1 : 0);
-                var trecho = (a, fundiuRecuo ? b : alvo, b, recuoLivre, minimoMm, fundiuRecuo ? Math.Max(minimoMm, recuo) : minimoMm);
+                var trecho = (a, fundiuRecuo ? b : alvo, b, recuoLivre, tubo.DnDoDesvioMm, fundiuRecuo ? recuo : 0);
                 var desvios = livres > 2 ? DesviosMm : SemDesvio;
                 int principal = 0;
                 for (int i = 1; i < livres - 2; i++)
@@ -166,10 +166,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
         }
 
         private static IEnumerable<IReadOnlyList<Ponto>> FecharCadeia45(List<(int Octante, double Mm)> pernas,
-            (Ponto Inicio, Ponto Alvo, Ponto Fim, double Recuo, double MinimoMm, double MinimoFinalMm) trecho, double minima,
+            (Ponto Inicio, Ponto Alvo, Ponto Fim, double Recuo, double DnMm, double RetaFinalMm) trecho, double minima,
             int ancora, double rumo, int principal, int desvio)
         {
-            var (a, alvo, b, recuo, minimoMm, minimoFinalMm) = trecho;
+            var (a, alvo, b, recuo, dn, retaFinalMm) = trecho;
             var pontos = Montar(minima, out double percurso);
             if (pontos == null) yield break;
             yield return pontos;
@@ -191,6 +191,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 double giro = GiroEmPlanta(queda);
                 if (!Finito(giro) || giro >= Math.PI / 2) return null;
                 Ponto Rumo(int i) => Direcao(rumo + (pernas[i].Octante - pernas[ancora].Octante) * giro);
+                double Minimo(int i) => EspacoEntreCurvas.MinimoMm(dn, i, pernas.Count);
                 Ponto Cotado(Ponto ponto, double mm) => new Ponto(ponto.X, ponto.Y, a.Z - mm * queda);
 
                 var vertices = new List<Ponto>(pernas.Count + 1) { a };
@@ -198,7 +199,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 var atual = a;
                 for (int i = 0; i < penultima; i++)
                 {
-                    double mm = Math.Max(minimoMm, pernas[i].Mm + (i == principal ? desvio : 0));
+                    double mm = Math.Max(Minimo(i), pernas[i].Mm + (i == principal ? desvio : 0));
                     atual = Somar(atual, Rumo(i), mm);
                     total += mm;
                     vertices.Add(Cotado(atual, total));
@@ -211,7 +212,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 double det = Cross(u, v);
                 double primeiro = Cross(restante, v) / det;
                 double segundo = Cross(u, restante) / det;
-                if (primeiro < minimoMm - Epsilon || segundo < minimoFinalMm - Epsilon) return null;
+                if (primeiro < Minimo(penultima) - Epsilon ||
+                    segundo < Math.Max(Minimo(penultima + 1), retaFinalMm) - Epsilon) return null;
                 vertices.Add(Cotado(Somar(atual, u, primeiro), total + primeiro));
                 total += primeiro + segundo;
                 vertices.Add(Cotado(alvo, total));

@@ -16,7 +16,7 @@ namespace TrichesMEP.Hidro.Tests
     {
         private const BindingFlags Membros = BindingFlags.Instance | BindingFlags.NonPublic;
 
-        private enum Cenario { Livre, VigaNaSegunda, PrimeiraBloqueada, FaixaLivre }
+        private enum Cenario { Livre, VigaNaSegunda, PrimeiraBloqueada, FaixaLivre, SemMontagem }
 
         internal static RefinamentoDeShafts Propostas(bool comViga = true) =>
             Planejar(comViga ? Cenario.VigaNaSegunda : Cenario.Livre).Refinar(null, default);
@@ -34,6 +34,7 @@ namespace TrichesMEP.Hidro.Tests
                 var furos = z == 9000 ? new[] { Retangulo(900, 2380, 1300, 2600) } : null;
                 elementos.Add(new Prisma("Laje 1", CategoriaDoPrisma.Laje,
                     new RegiaoEmPlanta(Retangulo(0, 0, 10000, 8000), furos), z - 150, z));
+                if (cenario == Cenario.SemMontagem && z == 6000) continue;
                 void Parede(int id, int x, int y, int u, int v) => elementos.Add(new Prisma(
                     $"Parede {id}", CategoriaDoPrisma.ParedeLeve, new RegiaoEmPlanta(Retangulo(x, y, u, v)), z, z + 2850));
                 Parede(11, 0, 0, 1900, 150);
@@ -52,6 +53,17 @@ namespace TrichesMEP.Hidro.Tests
                 Viga("Viga 98", 0, 1900, 850, 9000);
                 Viga("Viga 99", 1800, 1900, 2700, 9000);
             }
+            if (cenario == Cenario.SemMontagem)
+            {
+                // A face do pilar fica encostada numa parede estrutural, onde as curvas não cabem.
+                Viga("Viga", 0, 2200, 2900, 6000);
+                void Peca(string nome, CategoriaDoPrisma tipo, int x, int y, int u, int v, int z, int topo) =>
+                    elementos.Add(new Prisma(nome, tipo, new RegiaoEmPlanta(Retangulo(x, y, u, v)), z, topo));
+                Peca("Forro", CategoriaDoPrisma.Forro, 0, 0, 10000, 8000, 8350, 8400);
+                foreach (int z in new[] { 0, 3000, 6000 }) Peca("Pilar 30", CategoriaDoPrisma.Pilar, 3320, 900, 3880, 1250, z, z + 2850);
+                Peca("Parede 31", CategoriaDoPrisma.ParedeEstrutural, 3170, 870, 3370, 2800, 6000, 8850);
+                Peca("Parede 32", CategoriaDoPrisma.ParedeEstrutural, 4430, 2290, 6310, 2490, 6000, 8850);
+            }
             var posicao = cenario == Cenario.FaixaLivre ? Retangulo(850, 1250, 1050, 1450) : Retangulo(1300, 2110, 1500, 2310);
             var tanque = new PecaLida(TipoDePeca.Tanque, new RegiaoEmPlanta(posicao), 9000, 9800, "Tanque");
             var areas = Array.Empty<RegiaoEmPlanta>();
@@ -59,7 +71,7 @@ namespace TrichesMEP.Hidro.Tests
                 areas, areas, z == 9000 ? new[] { tanque } : Array.Empty<PecaLida>());
             var caminho = new CaminhoDaDescida(Andar(9000), new[] { Andar(6000), Andar(3000), Andar(0) },
                 new SaidaDoEsgoto("Subsolo", -3000, false), areas);
-            var pedido = new PedidoPorAparelho(caminho, Array.Empty<(TipoDeAparelho, Ponto)>(), 450, 120, 1, 1,
+            var pedido = new PedidoPorAparelho(caminho, Array.Empty<(TipoDeAparelho, Ponto)>(), 450, 120, 1, cenario == Cenario.SemMontagem ? 0 : 1,
                 Array.Empty<ShaftExistente>(), Array.Empty<Ponto>(), new AlturasInformadas(2500, null, false, false),
                 Array.Empty<string>(), Array.Empty<string>());
             var existentes = caminho.Pavimentos.Select(_ => (IReadOnlyList<ShaftExistente>)Array.Empty<ShaftExistente>()).ToArray();
@@ -117,6 +129,21 @@ namespace TrichesMEP.Hidro.Tests
                 Assert.Empty(plano.AlteracoesAceitas);
                 janela.Close();
             }
+        });
+
+        [Fact]
+        public void DizQuaisDesviosFicaramSemMontagem() => ThreadSta.EmSta(() =>
+        {
+            var tipo = Repositorio.Produto("TrichesMEP.Hidro").GetType("TrichesMEP.Hidro.Janelas.JanelaDeRefinamento", true);
+            foreach (var estudo in new[] { Planejar(Cenario.SemMontagem).Refinar(null, default), Propostas() })
+            {
+                var janela = (Window)Activator.CreateInstance(tipo, Membros, null, new object[] { estudo }, null);
+                var aviso = Controles(janela).OfType<TextBlock>()
+                    .SingleOrDefault(t => AutomationProperties.GetAutomationId(t) == "DesviosSemMontagem");
+                Assert.Equal(estudo.SemMontagem, aviso?.Text ?? "");
+                janela.Close();
+            }
+            Assert.StartsWith("1 desvio sem montagem com curvas de 45° e 90° · ", Planejar(Cenario.SemMontagem).Refinar(null, default).SemMontagem);
         });
 
         [Fact]

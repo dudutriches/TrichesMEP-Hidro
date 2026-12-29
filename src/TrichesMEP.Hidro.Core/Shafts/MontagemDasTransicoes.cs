@@ -9,10 +9,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
     // A grade já escolheu as reservas compatíveis. Só as vencedoras pagam pela montagem contínua.
     internal static class MontagemDasTransicoes
     {
+        // Quanto um desvio pode crescer em planta para ganhar uma montagem.
+        private const double AcrescimoMm = 1000;
+
         internal static IReadOnlyList<OpcaoDeTransicao> Refinar(IReadOnlyList<OpcaoDeTransicao> escolhidas,
             List<LocalAnalisado> linhas, double? peDireito, double curva, RodadaDeTransicoes rodada,
             List<string> avisos, CancellationToken cancelar, bool fixarPartida = false, ReservaNaLaje revisao = null,
-            Action<int, int> vincular = null, IProgress<double> progresso = null)
+            Action<int, int> vincular = null, IProgress<double> progresso = null, IReadOnlyList<OpcaoDeTransicao> opcoes = null)
         {
             var resultado = escolhidas.ToArray();
             var retas = PlanejamentoDeShafts.DescidasRetas(linhas);
@@ -23,12 +26,20 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 cancelar.ThrowIfCancellationRequested();
                 progresso?.Report(0.5 * n / resultado.Length);
                 var anterior = resultado[n];
-                var caminho = anterior.Local.Descida.Caminho;
-                var alturas = rodada.NoNivel(anterior.Indice, caminho, informadas, curva).Alturas;
+                AlturasDoPavimento alturas = null;
                 bool Compativel(OpcaoDeTransicao candidata) =>
                     !retas.Any(candidata.AtingeVertical) &&
                     !resultado.Any(o => o != anterior && candidata.IncompativelCom(o));
-                var nova = Tentar(anterior, alturas, curva, cancelar, Compativel, fixarPartida);
+                OpcaoDeTransicao nova = null;
+                foreach (var opcao in OutrasOpcoes(anterior, opcoes).Prepend(anterior))
+                {
+                    bool Serve(OpcaoDeTransicao o) => Compativel(o) &&
+                        (opcao == anterior || o.PercursoMm <= anterior.PercursoMm + AcrescimoMm);
+                    if (opcao != anterior && !Serve(opcao)) continue;
+                    alturas = rodada.NoNivel(opcao.Indice, opcao.Local.Descida.Caminho, informadas, curva).Alturas;
+                    nova = Tentar(opcao, alturas, curva, cancelar, Serve, fixarPartida);
+                    if (nova != null) break;
+                }
                 if (nova == null)
                 {
                     avisos.Add("Conferir bolsas e ângulos no traçado inicial de " +
@@ -60,6 +71,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
             AvisarPassagens(resultado, avisos);
             return resultado;
         }
+
+        // O plano já calculou estas rotas para a mesma origem. Sem montagem na escolhida, tente as que não baixam mais o forro.
+        private static IEnumerable<OpcaoDeTransicao> OutrasOpcoes(OpcaoDeTransicao escolhida, IReadOnlyList<OpcaoDeTransicao> opcoes) =>
+            (opcoes ?? Array.Empty<OpcaoDeTransicao>()).Where(o => o != escolhida && o.Origens.SequenceEqual(escolhida.Origens) &&
+                !o.Simulacao.TemInterferenciaInterna && o.RebaixoMm <= escolhida.RebaixoMm)
+                .OrderBy(o => o.RebaixoMm).ThenBy(o => o.Alertas).ThenBy(o => o.Antecipada).ThenBy(o => o.PercursoMm);
 
         internal static void AvisarPassagens(IEnumerable<OpcaoDeTransicao> resultado, List<string> avisos)
         {
@@ -128,11 +145,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
                         select (partida, chegada: saida.Descida);
             int limite = compatibilizar ? (novaPartida == null ? 8 : 4) : int.MaxValue;
             var filas = pares.Take(limite).ToArray();
-            var restantes = Enumerable.Repeat(96, filas.Length).ToArray();
+            // Os contornos têm as próprias tentativas. As simples não podem gastar o saldo deles.
+            var simples = Enumerable.Repeat(96, filas.Length).ToArray();
+            var contornos = simples.ToArray();
             return PriorizarSimples(eixos, Buscar, adiarContornos);
 
             OpcaoDeTransicao Buscar(int primeiroContorno)
             {
+                var restantes = primeiroContorno < 0 ? simples : contornos;
                 for (int i = 0; i < filas.Length; i++)
                 {
                     cancelar.ThrowIfCancellationRequested();
