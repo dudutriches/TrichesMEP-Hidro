@@ -60,8 +60,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal(new[] { "Falta conferir", "já inserido: SH-01", SemForro }, Linhas(comOTipo).Take(3));
         }
 
-        /// <summary>O nome do pavimento é do usuário, e pode ser longo. O pior fato fica inteiro, nunca há reticências, e do desvio fica
-        /// o percurso: é por ele que se vê o tubo comprido.</summary>
+        /// <summary>O nome do pavimento é do usuário, e pode ser longo. O pior fato fica inteiro, nunca há reticências, e do desvio sai só
+        /// o pavimento: é pelo percurso que se vê o tubo comprido.</summary>
         [Fact]
         public void QuandoOTextoPassaDoLimiteOPercursoContinuaNaLista()
         {
@@ -74,6 +74,10 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 pedido.Alturas, pedido.PendenciasDaLeitura, pedido.AvisosDaLeitura));
             Assert.Equal(new[] { "Falta conferir", SemForro.Replace("Tipo 2", "Tipo 2" + longo), "Desvio de 0,31 m" }, Linhas(r));
             Assert.Contains(longo, r.Plano.Para(Origem(r, "Chuveiro 1")).Descricao);
+            // Sem o código, o desvio que já entrou fica igual ao que falta.
+            var opcao = r.Plano.Para(Origem(r, "Chuveiro 1"));
+            var depois = r.ComReservas(new[] { TubosDaTransicao.DoPlano(opcao).Inserida(opcao.Local, "SH-10", opcao.Prumadas) });
+            Assert.Equal("Desvio de 0,31 m, reserva SH-10", Linhas(depois).Last());
         }
     }
 }
