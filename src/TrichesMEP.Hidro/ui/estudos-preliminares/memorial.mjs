@@ -1,7 +1,7 @@
 // @ts-check
 // Memorial em papel (A4, impresso em PDF pelo C#): escreve em HTML um estudo e o resultado calculado para ele.
 // Não calcula nada. O estilo é o de memorial.css; as classes mem-* e os atributos data-* fazem parte do documento.
-import { avisoDeOrigemUnica, linhaConta } from './arquitetura.mjs';
+import { avisoDeOrigemUnica, linhaConta, situacaoDaConsolidacao } from './arquitetura.mjs';
 import { avisoDeOrigemDosResiduos, recorteDoResultado } from './calculos.mjs';
 import { referencia, pessoasPorUnidade, criteriosDoDeposito } from './catalogo.mjs';
 import { calculaPelasParcelas, parcelaImportada, mensagemDaPendencia, localDaAssinatura, FAIXAS_DE_UNIDADE } from './documento.mjs';
@@ -64,7 +64,7 @@ function proveniencia(estudo, resultado) {
       + quadroDeOrigens(historico);
   }
   const avisos = coleta.avisos.map(p => `<li>${e(mensagemDaPendencia(p))}</li>`).join('');
-  return `<p>Coleta UTC: ${e(coleta.coletadoUtc ?? 'Não realizada')}. Arquitetura revalidada: ${coleta.revalidada ? 'Sim' : 'Não'}.${porParcelas ? `
+  return `<p>Coleta UTC: ${e(coleta.coletadoUtc ?? 'Não realizada')}. Arquitetura revalidada: ${situacaoDaConsolidacao(estudo).revalidada ? 'Sim' : 'Não'}.${porParcelas ? `
       Origens distintas confirmadas: ${coleta.ocorrenciasDistintasConfirmadas ? 'Sim' : 'Não'}.` : ''}</p>
     ${origem}${ambientes.length ? `<p>Revisão: ${n(incluidos.length)} registros incluídos; ${n(revisados.length)} incluídos e revisados; ${n(ambientes.length - incluidos.length)} excluídos.</p>` : ''}
     ${avisos ? `<h3>Informações completadas manualmente</h3><ul>${avisos}</ul>

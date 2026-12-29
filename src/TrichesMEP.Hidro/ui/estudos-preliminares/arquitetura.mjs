@@ -332,7 +332,7 @@ export function editarAdocao(estudo, indice, chave, valor) {
 export function justificarLeitura(estudo, justificativa) {
   estudo.coleta.justificativaLeitura = justificativa;
   estudo.coleta.leituraParcialConfirmada = false;
-  estudo.coleta.revalidada = false;
+  exigirReconsolidacao(estudo);
 }
 
 /**
@@ -431,6 +431,19 @@ export function consolidarAmbientes(estudo) {
   return novo;
 }
 
+const CAMPO_DA_UNIDADE = /^(residuos\.populacao|ambientes\..*\.unidadeId)$/;
+
+/**
+ * O que a última consolidação deixou por resolver e se ela ainda vale. A unidade só faz falta aos resíduos, e adotar a
+ * população deles a dispensa fora da revisão dos ambientes: a cobrança dela sai do estudo de agora, e não da guardada.
+ * @param {EstudoCompleto} estudo
+ */
+export function situacaoDaConsolidacao(estudo) {
+  const { coleta } = estudo;
+  const pendencias = [...coleta.pendencias.filter(p => !CAMPO_DA_UNIDADE.test(p.campo)), ...somarAmbientes(estudo).pendencias.filter(p => CAMPO_DA_UNIDADE.test(p.campo))];
+  return { pendencias, revalidada: coleta.revalidada || (!coleta.exigeRecoleta && coleta.pendencias.length > 0 && !pendencias.length) };
+}
+
 /**
  * O que a arquitetura ainda deve para o estudo fechar. `temParcelaImportada` diz se o cálculo usou parcela vinda do
  * modelo. Um estudo que não usa a arquitetura em nenhum cálculo não chama esta função.
@@ -438,26 +451,23 @@ export function consolidarAmbientes(estudo) {
  * @param {boolean} temParcelaImportada
  */
 export function pendenciasDaArquitetura(estudo, temParcelaImportada) {
-  const { coleta, ambientes } = estudo, nomeDe = nomesNasMensagens(ambientes);
+  const { coleta, ambientes } = estudo, nomeDe = nomesNasMensagens(ambientes), consolidacao = situacaoDaConsolidacao(estudo);
   /** @type {Pendencia[]} */
   const pendencias = [];
   /** @param {string} campo @param {string} mensagem */
   const falhar = (campo, mensagem) => pendencias.push({ campo, mensagem });
   const temImportacao = temParcelaImportada || ambientes.length > 0;
   if (temImportacao && !coleta.fontes.length) falhar('coleta.fontes', 'Confirme a origem das parcelas importadas antes de concluir.');
-  if (temImportacao && !coleta.revalidada) falhar('coleta.revalidada', 'Revalide os dados da arquitetura vinculada.');
-  pendencias.push(...coleta.pendencias);
+  if ((temImportacao || coleta.fontes.length) && !consolidacao.revalidada) falhar('coleta.revalidada', 'Arquitetura por consolidar. Revise os ambientes e clique em “Consolidar dados revisados”.');
+  pendencias.push(...consolidacao.pendencias);
   if (coleta.exigeRecoleta) falhar('coleta.exigeRecoleta', MENSAGEM_RECOLETA);
-  if (coleta.fontes.length) {
-    if (!coleta.revalidada) falhar('coleta.revalidada', 'Revalide os dados da arquitetura vinculada.');
-    if (calculaPelasParcelas(estudo) && coleta.fontes.length > 1 && !coleta.ocorrenciasDistintasConfirmadas)
-      falhar('coleta.ocorrenciasDistintasConfirmadas', 'Confirme quais origens representam ocorrências distintas.');
-  }
+  if (calculaPelasParcelas(estudo) && coleta.fontes.length > 1 && !coleta.ocorrenciasDistintasConfirmadas)
+    falhar('coleta.ocorrenciasDistintasConfirmadas', 'Confirme quais origens representam ocorrências distintas.');
   for (const linha of ambientes.filter(linhaConta)) {
     const nome = nomeDe(linha);
     // O que a leitura apontou em cada linha fica na origem. Depois de revisar e consolidar, vale o que
     // coleta.pendencias registra, derivado dos valores adotados.
-    if (!linha.adotado.revisado || !coleta.revalidada)
+    if (!linha.adotado.revisado || !consolidacao.revalidada)
       linha.pendencias.forEach((p, i) => falhar(typeof p === 'string' ? `ambientes.${linha.id || ''}.diagnostico.${i}` : p.campo, mensagemComAmbiente(nome, p)));
     // É o pedido da consolidação: o estudo salvo antes dele existir está consolidado sem a escolha.
     if (linha.adotado.uso === 'dormitorio' && faltaCriterioDoDormitorio(estudo, linha.adotado)) falhar(`ambientes.${linha.id}.criterio`, `Escolha o critério de ${nome}.`);

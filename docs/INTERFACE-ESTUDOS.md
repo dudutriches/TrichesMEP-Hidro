@@ -28,7 +28,7 @@ O esquema do estudo, os coeficientes, o motor de cálculo, a coleta e o conteúd
 
 ## Revisão, cálculo e memoriais
 
-- **Consolidar.** Depois de consolidar, o ambiente que ficou de fora diz o que falta, e a população dos outros continua na tela. "Consolide novamente os ambientes" só aparece quando uma mudança posterior altera a conta.
+- **Consolidar.** Depois de consolidar, o ambiente que ficou de fora diz o que falta, e a população dos outros continua na tela. "Consolide novamente os ambientes" só aparece quando uma mudança posterior altera a conta. A unidade sem identificação ou com 5 dormitórios ou mais é cobrada até a população de resíduos ser adotada e justificada; aí o estudo fecha sem consolidar de novo.
 - **Critério do dormitório.** O dormitório só aceita critérios contados por dormitório. O ambiente que era "Outra ocupação" volta a "Residência multifamiliar". O estudo salvo com o critério de outra ocupação mostra "Escolher…" e pede a escolha, menos com a população informada à mão, que não usa o critério.
 - **Contagem de unidades.** **Usar contagem do modelo** devolve a contagem à arquitetura, que passa a ser seguida nas consolidações e trocas de origem. Digitar numa das faixas torna a contagem manual. **Aplicar população resíduos** não muda a contagem: ela continua a ser a da origem selecionada, na aba e nos memoriais.
 - **Valor adotado e modelo que cresce.** O consumo e a população de resíduos adotados não acompanham o modelo. Quando ficam abaixo do estimado ou do que as unidades dão, a janela e os memoriais avisam, sem travar o estudo. Para atualizar, use **Aplicar consumo estimado** ou **Aplicar população resíduos** de novo, ou limpe a população adotada.
